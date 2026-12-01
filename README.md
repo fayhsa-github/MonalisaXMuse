@@ -1,0 +1,234 @@
+# MONALISA — Sistem Bapas Kelas I Jakarta Barat
+
+**MONALISA** adalah sistem terpadu Balai Pemasyarakatan (Bapas) Kelas I Jakarta Barat:
+Litmas → Registrasi Klien → Rencana Bimbingan → Wajib Lapor / Home Visit / Konseling →
+Pengawasan & Pelanggaran → Kerja Sosial / Program Kerja → Penutupan.
+
+Satu **database terpusat (SQLite, file lokal)**, bisa diakses dari HP / laptop / komputer mana saja
+di jaringan yang sama atau lewat internet setelah dipublish. Beda user, beda tampilan dan beda data.
+
+## Dasar hukum
+
+- UU No. 22 Tahun 2022 tentang Pemasyarakatan
+- UU No. 11 Tahun 2012 tentang Sistem Peradilan Pidana Anak (SPPA)
+- **KUHP baru — UU No. 1 Tahun 2023, berlaku 2 Januari 2026:**
+  - Pidana pokok Pasal 65 (penjara, tutupan, pengawasan, denda, kerja sosial)
+  - Pidana Pengawasan Pasal 75–77 — ancaman maks. 5 tahun, masa pengawasan maks. 36 bulan
+  - Pidana Kerja Sosial Pasal 85 — **8 sampai 240 jam**, maks. 8 jam/hari, perlu persetujuan terdakwa
+  - Pertimbangan pemidanaan Pasal 54 (di Litmas)
+- **KUHAP baru — UU No. 20 Tahun 2025, berlaku 2 Januari 2026:**
+  Keadilan Restoratif, Pengakuan Bersalah, Diversi Anak
+- Wilayah kerja: 8 kecamatan Jakarta Barat — Palmerah, Kebon Jeruk, Tambora, Kembangan,
+  Grogol Petamburan, Cengkareng, Taman Sari, Kalideres.
+
+## Kenapa tidak bisa dites di Spaces? (penjelasan untuk Fayhsa)
+
+Versi sebelumnya tinggal di **Spaces / artifact**: itu halaman demo yang datanya tidak tersimpan
+di database sungguhan dan tidak punya login multi-user. Karena itu tidak bisa dites sungguhan,
+tidak bisa dipindah, dan tidak bisa dipakai rame-rame.
+
+**MONALISA versi ini beda:** ini aplikasi sungguhan (Node.js + SQLite) yang filenya ada di
+komputer Anda, datanya di `data/monalisa.db`, dan bisa dipindah, di-backup, di-push ke GitHub,
+lalu dipublish ke internet. Itulah yang dibangun di folder ini.
+
+## Cara kerja user & peran (RBAC)
+
+| Peran | Yang bisa diakses |
+|---|---|
+| Kepala Bapas | Semua data Anak & Dewasa, semua modul, kelola user, persetujuan |
+| Kasi BKD / BKA | Semua data di seksinya saja (BKD = Dewasa, BKA = Anak) |
+| Kasubsi Registrasi | Registrasi klien, penunjukan PK, referensi |
+| Kasubsi Bimbingan Klien (Bimkemas) | Litmas, jadwal, konseling, pengawasan, pelanggaran |
+| Kasubsi Bimbingan Kerja (Bimker) | Program kerja & kerja sosial, mitra |
+| PK | **Hanya caseload miliknya sendiri** (filter di server, bukan cuma di layar) |
+| Admin TU | Kelola user, referensi, administrasi |
+
+Akun awal (wajib ganti password saat login pertama):
+
+| Username | Password | Peran |
+|---|---|---|
+| `admin` | `admin123` | Admin TU |
+| `kepala` | `kepala123` | Kepala Bapas |
+| `kasi_bkd` | `kasi123` | Kasi BKD |
+| `kasubsi_reg` | `reg123` | Kasubsi Registrasi |
+| `fayhsa` | `fayhsa123` | PK (Fayhsa) |
+| `pk_anak` | `pk123` | PK Anak |
+
+> ⚠️ Segera ganti semua password awal setelah instalasi, terutama `admin`.
+> Data klien yang sudah terisi adalah **CONTOH** (bertanda CONTOH) untuk tes — bukan data asli.
+
+## Instalasi di komputer pribadi
+
+### 1. Windows
+1. Install **Node.js 22 LTS** dari https://nodejs.org — centang “Add to PATH”.
+2. Install **Git** dari https://git-scm.com/download/win.
+3. Buka **PowerShell**, lalu:
+```powershell
+cd C:\Users\NamaAnda\Documents
+git clone <URL-repo-Anda> monalisa
+cd monalisa
+npm install
+npm start
+```
+4. Buka browser: **http://localhost:3000** — login `admin` / `admin123`.
+
+### 2. Mac
+1. Install Node.js 22 LTS dari https://nodejs.org dan Git (biasanya sudah ada; cek `git --version`).
+2. Di Terminal:
+```bash
+cd ~/Documents
+git clone <URL-repo-Anda> monalisa
+cd monalisa
+npm install
+npm start
+```
+3. Buka **http://localhost:3000**.
+
+### 3. Linux
+```bash
+sudo apt install nodejs npm git   # atau pakai Node 22 dari nodejs.org
+git clone <URL-repo-Anda> monalisa
+cd monalisa && npm install && npm start
+```
+
+Tidak perlu install database server: SQLite sudah termasuk lewat `node:sqlite` bawaan Node 22+,
+datanya tersimpan di file `data/monalisa.db`.
+
+## Cara menjalankan terus di komputer pribadi
+
+**Pilihan A — PM2 (disarankan, Windows/Mac/Linux):**
+```bash
+npm install -g pm2
+pm2 start server.js --name monalisa
+pm2 save
+pm2 startup   # ikuti perintah yang ditampilkan agar jalan saat komputer nyala
+```
+
+**Pilihan B — Docker:**
+```bash
+cp .env.example .env   # isi SESSION_SECRET dengan teks acak yang panjang
+docker compose up -d
+```
+Data tetap tersimpan karena folder `data/` dan `uploads/` di-mount sebagai volume.
+
+**Pilihan C — Autostart sederhana (Windows):** buat shortcut `npm start` di folder Startup,
+atau jalankan lewat Task Scheduler saat logon.
+
+## Push ke GitHub
+
+```bash
+cd monalisa
+git init
+git add .
+git commit -m "MONALISA v1.0 — Bapas Jakarta Barat"
+git branch -M main
+git remote add origin https://github.com/USERNAME/monalisa.git
+git push -u origin main
+```
+
+> Jangan pernah commit file `.env`, `data/monalisa.db`, atau isi `uploads/` —
+> semuanya sudah ada di `.gitignore`. Jangan push password atau token apa pun.
+> Repo ini **tidak** di-push otomatis oleh siapa pun; Anda yang menjalankan perintah di atas.
+
+## Publish ke internet
+
+### Pilihan 1 — Railway / Render (paling mudah, tanpa server sendiri)
+1. Push kode ke GitHub (lihat atas).
+2. Di Railway/Render: **New Project → Deploy from GitHub → pilih repo monalisa**.
+3. Set environment variable: `SESSION_SECRET` (teks acak panjang), `PORT=3000`.
+4. **Penting — SQLite di hosting serverless bisa hilang saat redeploy.**
+   Di Railway: tambahkan **Volume** dan mount ke `/app/data` dan `/app/uploads`.
+   Di Render: tambahkan **Persistent Disk** ke `/app/data` dan `/app/uploads`.
+5. Backup berkala: unduh file `data/monalisa.db` dari volume/disk tersebut (lihat Backup).
+
+### Pilihan 2 — VPS + Cloudflare Tunnel (lebih terkontrol)
+1. Sewa VPS (Ubuntu), install Node 20 + PM2 + Git, clone repo, `npm install`, `pm2 start server.js`.
+2. Install `cloudflared`, jalankan `cloudflared tunnel --url http://localhost:3000`
+   — Anda dapat URL publik tanpa membuka port / setting domain.
+3. Pasang HTTPS (Cloudflare memberi HTTPS otomatis) dan batasi akses bila perlu
+   (mis. hanya email kantor / IP kantor via Cloudflare Access).
+
+### Keamanan sebelum publish
+- Ganti semua password awal dan `SESSION_SECRET`.
+- Jangan publish dengan akun `admin/admin123`.
+- Aktifkan HTTPS (Railway/Render/Cloudflare sudah menyediakannya).
+- Backup `data/monalisa.db` secara berkala — lihat bawah.
+- Data klien adalah data sensitif: hanya petugas berwenang yang boleh punya akun.
+
+## Backup & restore database lokal
+
+**Backup (cukup salin 2 hal ini):**
+```bash
+# Hentikan dulu servernya (Ctrl+C), lalu:
+cp data/monalisa.db "backup/monalisa-2026-12-01.db"
+cp -r uploads "backup/uploads-2026-12-01"
+# Atau di Windows: copy lewat File Explorer.
+```
+Simpan salinan di flashdisk / Google Drive kantor, jangan di folder yang sama.
+
+**Restore:**
+```bash
+# Hentikan server, lalu timpa file lama dengan file backup:
+cp backup/monalisa-2026-12-01.db data/monalisa.db
+cp -r backup/uploads-2026-12-01/* uploads/
+npm start
+```
+
+**Reset ke data contoh awal:** hapus `data/monalisa.db` lalu `npm start` — seed otomatis dibuat ulang.
+
+## Fitur
+
+1. **Login + RBAC** — username/password (bcrypt), session, filter caseload PK di server.
+2. **Manajemen User** — tambah/edit/nonaktifkan user, ganti peran & seksi, reset password
+   (hanya Kepala Bapas & Admin TU).
+3. **Manajemen Referensi** — Provinsi, Kota/Kabupaten, Kecamatan, Kelurahan, Lapas, Rutan,
+   Tindak Pidana (pasal KUHP lama & baru), Jenis Program, Mitra Kerja Sosial.
+   Form registrasi & Litmas memakai dropdown dari referensi ini.
+4. **Registrasi Klien & Litmas** — identitas, alamat wilayah, penjamin, perkara, jenis program
+   (PB/CB/CMB/Asimilasi/Diversi/Pidana Pengawasan/Pidana Kerja Sosial), penunjukan PK,
+   asesmen risiko, jalur KUHAP, pertimbangan Pasal 54.
+5. **Upload Dokumen** — surat permintaan Litmas, putusan, KTP, surat penjamin, dll
+   (PDF/JPG/PNG, maks 10MB) di `uploads/`, bisa unduh & hapus per klien.
+6. **Profil Klien 360** — data diri, penjamin, dokumen, Litmas, jadwal, pelanggaran,
+   program kerja & kerja sosial (progres jam + validasi), Timeline/History Aktivitas lengkap,
+   tombol **Cetak Laporan Klien** (print-friendly, simpan sebagai PDF lewat browser).
+7. **Dashboard per peran** — deadline Litmas, jadwal hari ini, klien hampir selesai.
+8. **Validasi KUHP baru** — kerja sosial ditolak bila di luar 8–240 jam (Pasal 85),
+   pengawasan ditolak bila > 36 bulan (Pasal 76), dengan pesan yang menyebut pasal.
+
+## Struktur folder
+
+```
+monalisa/
+├── server.js            # Backend Express + API + RBAC + upload
+├── package.json
+├── .env.example         # PORT, SESSION_SECRET
+├── .gitignore
+├── Dockerfile
+├── docker-compose.yml
+├── db/
+│   ├── schema.sql       # Skema SQLite
+│   └── seed.sql         # Referensi Jakarta Barat + klien CONTOH
+├── public/
+│   ├── index.html       # Halaman utama (login + aplikasi)
+│   ├── app.js           # Frontend vanilla JS
+│   └── style.css        # Responsif HP/laptop + print
+├── data/                # monalisa.db (dibuat otomatis, jangan di-commit)
+└── uploads/             # File dokumen (jangan di-commit, kecuali .gitkeep)
+```
+
+## Troubleshooting
+
+| Gejala | Solusi |
+|---|---|
+| `npm install` gagal (better-sqlite3) | SQLite di sini memakai `node:sqlite` bawaan Node 22+, jadi tidak perlu build tools / compiler sama sekali. Bila memakai Node 20, pakai Docker saja |
+| Port 3000 sudah dipakai | Ubah `PORT=3001` di file `.env`, lalu `npm start` |
+| Lupa password admin | Hapus `data/monalisa.db` lalu `npm start` (data kembali ke seed contoh), atau reset lewat database |
+| File upload tidak muncul | Cek folder `uploads/` ada dan server punya izin tulis |
+| Data hilang setelah redeploy di Railway/Render | Volume / Persistent Disk belum dipasang — lihat “Publish ke internet” |
+
+## Catatan
+
+MONALISA v1.0 adalah sistem bantu administrasi teknis. Keputusan hukum
+(PB/CB/CMB, pencabutan, rekomendasi Litmas) tetap di tangan pejabat yang berwenang.
+Peraturan pelaksana KUHP/KUHAP baru agar dicek berkala di peraturan resmi Ditjenpas.

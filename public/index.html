@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MONALISA — Bapas Kelas I Jakarta Barat</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header><div><h1>MONALISA <small>— Bapas Kelas I Jakarta Barat</small></h1><small>Litmas • Registrasi • Bimbingan Klien • Bimbingan Kerja — UU 22/2022, KUHP UU 1/2023, KUHAP UU 20/2025</small></div>
+<div id="userBox" class="hidden"><span id="userInfo"></span> <button class="ghost" style="color:#fff;border-color:#fff" onclick="logout()">Keluar</button></div></header>
+<nav id="nav" class="hidden"></nav>
+<main>
+  <div id="loginView" class="card" style="max-width:420px;margin:40px auto">
+    <h2>Masuk MONALISA</h2>
+    <div id="loginMsg"></div>
+    <label>Username</label><input id="lgUser" value="admin" autocomplete="username">
+    <label>Password</label><input id="lgPass" type="password" value="admin123" autocomplete="current-password">
+    <p><button class="primary" onclick="login()">Masuk</button></p>
+    <p style="font-size:13px;color:#475569">Akun awal: <b>admin / admin123</b> (wajib ganti password saat login pertama).<br>PK: fayhsa / fayhsa123 &nbsp;•&nbsp; Kepala: kepala / kepala123</p>
+  </div>
+  <div id="changePwView" class="card hidden" style="max-width:420px;margin:40px auto">
+    <h2>Ganti Password</h2><p>Password awal harus diganti sebelum memakai MONALISA.</p>
+    <div id="pwMsg"></div>
+    <label>Password lama</label><input id="pwLama" type="password">
+    <label>Password baru (min. 6 karakter)</label><input id="pwBaru" type="password">
+    <p><button class="primary" onclick="changePw()">Simpan Password Baru</button></p>
+  </div>
+  <div id="appView" class="hidden"></div>
+</main>
+<script src="app.js"></script>
+</body></html>
