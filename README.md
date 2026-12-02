@@ -300,6 +300,26 @@ npm start
     dalam kotak rapi; Data Referensi: tab aktif jelas (latar emas muda),
     baris cari + filter + tombol Tambah sejajar, state kosong menampilkan pesan
     yang baik (bukan tabel kosong).
+14. **Fungsi Tugas (v1.10)** — hak akses dibedakan per TUGAS/FUNGSI, bukan
+    hanya per jabatan: Tugas PK, Anev, Operator TPP, Operator Registrasi,
+    Operator Bimkemas, Operator Bimker, dan Pejabat (Kepala + Kasi + Kasubsi).
+    Satu pegawai boleh memegang **lebih dari satu fungsi** — hak efektif =
+    gabungan (union) matriks peran + semua fungsi yang dipegang; fungsi hanya
+    **menambah** izin, tidak pernah mencabut. Pejabat dan Tugas PK **otomatis
+    dari jabatan** (tidak bisa di-assign/cabut manual); 5 fungsi lain di-assign
+    oleh Admin TU di Manajemen User → **Atur Fungsi** (centang beberapa
+    sekaligus — mis. PK + Operator, atau PK + Anev untuk memverifikasi laporan
+    PK lain; larangan memeriksa Litmas sendiri tetap berlaku). Menu **Fungsi
+    Tugas** (Admin TU saja): daftar 7 fungsi + editor hak per modul (Lihat /
+    Submit / Edit / Hapus — "Submit" = mengajukan/mengirim dalam alur;
+    **Hapus tidak bisa diberikan lewat fungsi**, hanya Kepala/Kasi/Admin TU
+    lewat matriks Hak Akses; modul Manajemen User & Hak Akses juga tidak bisa
+    diberikan lewat fungsi) + tombol **Kembalikan ke bawaan**. Beranda
+    menampilkan baris chip **Fungsi saya** untuk user yang login. Contoh yang
+    dibuka fungsi: PK pemegang Operator Registrasi bisa membuka menu Registrasi
+    (membuat antrean, penjamin, layanan, menunjuk PK) walau peran PK tidak
+    bisa; PK pemegang Anev bisa memeriksa Litmas PK lain (tetap 400 untuk
+    Litmasnya sendiri); PK tanpa fungsi Anev tetap 403 di anev.
 
 ## Menerapkan SQL Data Perlu Perbaikan (v1.9)
 

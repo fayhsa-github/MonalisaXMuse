@@ -771,3 +771,42 @@ CREATE INDEX IF NOT EXISTS idx_perbaikan_jenis ON perbaikan_data(jenis);
 CREATE INDEX IF NOT EXISTS idx_perbaikan_status ON perbaikan_data(status);
 CREATE INDEX IF NOT EXISTS idx_perbaikan_nama ON perbaikan_data(nama);
 CREATE INDEX IF NOT EXISTS idx_perbaikan_no_register ON perbaikan_data(no_register);
+
+-- ============ v1.10 (Fungsi Tugas) ============
+-- Hak akses dibedakan per TUGAS/FUNGSI (keputusan Fayhsa 2 Des 2026
+-- 12:58 + 13:00 WIB, dikonfirmasi 16:27-16:28 WIB). Satu pegawai boleh
+-- pegang lebih dari satu fungsi; hak efektif = gabungan (union) matriks
+-- peran v1.7 + fungsi yang dipegang. Fungsi hanya MENAMBAH izin.
+-- PEJABAT + TUGAS_PK otomatis dari jabatan (kolom otomatis=1); 5 fungsi
+-- lain di-assign manual oleh Admin TU. Modul 'users' & 'hak-akses'
+-- tidak bisa diberikan lewat fungsi; hapus tidak pernah lewat fungsi.
+CREATE TABLE IF NOT EXISTS fungsi_tugas (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kode TEXT NOT NULL UNIQUE,
+  nama TEXT NOT NULL,
+  deskripsi TEXT,
+  otomatis INTEGER NOT NULL DEFAULT 0,
+  aktif INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS user_fungsi (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  fungsi_id INTEGER NOT NULL REFERENCES fungsi_tugas(id),
+  diberikan_oleh INTEGER REFERENCES users(id),
+  tgl_diberikan TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  UNIQUE(user_id, fungsi_id)
+);
+
+CREATE TABLE IF NOT EXISTS fungsi_hak (
+  fungsi_id INTEGER NOT NULL REFERENCES fungsi_tugas(id),
+  modul TEXT NOT NULL,
+  boleh_lihat INTEGER NOT NULL DEFAULT 0,
+  boleh_submit INTEGER NOT NULL DEFAULT 0,
+  boleh_edit INTEGER NOT NULL DEFAULT 0,
+  boleh_hapus INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (fungsi_id, modul)
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_fungsi_user ON user_fungsi(user_id);
+CREATE INDEX IF NOT EXISTS idx_user_fungsi_fungsi ON user_fungsi(fungsi_id);

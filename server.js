@@ -477,7 +477,7 @@ const MODUL_HAK_AKSES = [
   { kode: 'registrasi', label: 'Registrasi', deskripsi: 'Antrean penerimaan, verifikasi, penjamin, layanan & penunjukan PK', menu: 'registrasi', cakupan: 'Buat/Ubah: antrean registrasi, penjamin & assign layanan.' },
   { kode: 'klien', label: 'Klien & Registrasi', deskripsi: 'Daftar klien, Profil 360, kedudukan hukum, pelimpahan & pengakhiran', menu: 'klien', cakupan: 'Buat: klien baru, pelimpahan, pengakhiran & penolakan. Kedudukan hukum & status/tahapan tetap memakai aturan lama.' },
   { kode: 'perbaikan', label: 'Data Perlu Perbaikan', deskripsi: 'Baris impor yang perlu diverifikasi manual (klien, Litmas, Sidang TPP) — dibenahi lalu diterapkan ke data', menu: 'perbaikan', cakupan: 'Lihat: tampil di menu & ringkasan. Buat: menerapkan perbaikan ke data (tulis klien/Litmas/sidang). Ubah: mengedit data baris & menolak. Hapus: tidak dipakai — baris yang ditolak tetap tersimpan sebagai riwayat.' },
-  { kode: 'litmas', label: 'Litmas', deskripsi: 'Penelitian kemasyarakatan, deadline & anev', menu: 'litmas', cakupan: 'Lihat: tampil di menu. Buat/Ubah Litmas tetap terbuka; gerbang Anev tetap aturan khusus (Kepala/Kasi/Kasubsi).' },
+  { kode: 'litmas', label: 'Litmas', deskripsi: 'Penelitian kemasyarakatan, deadline & anev', menu: 'litmas', cakupan: 'Lihat: tampil di menu. Buat/Ubah Litmas tetap terbuka; gerbang Anev tetap aturan khusus (Kepala/Kasi/Kasubsi atau pemegang fungsi Anev; penulis Litmas tidak boleh memeriksa sendiri).' },
   { kode: 'sidang', label: 'Sidang TPP', deskripsi: 'Sidang TPP, keputusan & finalisasi laporan Srikandi', menu: 'sidang', cakupan: 'Buat: membuat sidang. Keputusan peserta & finalisasi tetap aturan khusus.' },
   { kode: 'pembimbingan', label: 'Pembimbingan', deskripsi: 'Jadwal, catatan bimbingan & evaluasi berkala', menu: 'pembimbingan', cakupan: 'Lihat: tampil di menu. Jadwal & evaluasi tetap terbuka.' },
   { kode: 'izin', label: 'Izin Luar Kota/Negeri', deskripsi: 'Permohonan izin, dokumen & pengawasan pelaksanaan', menu: 'izin', cakupan: 'Buat/Ubah: permohonan, langkah alur & pengawasan pelaksanaan. Keputusan TPP di dalam alur tetap Kepala/Kasi.' },
@@ -657,6 +657,90 @@ function migrateV19() {
 }
 migrateV19();
 
+// ---------- Migrasi v1.10 — Fungsi Tugas ----------
+// (Keputusan Fayhsa 2 Des 2026 12:58 + 13:00 WIB, dikonfirmasi 16:27–
+// 16:28 WIB: hak akses dibedakan per TUGAS/FUNGSI; satu pegawai boleh
+// pegang lebih dari satu fungsi; Pejabat + Tugas PK otomatis dari
+// jabatan; hapus hanya Kepala/Kasi/Admin TU; fungsi BOLEH menambah izin
+// ke modul yang jabatannya tidak punya.)
+const FUNGSI_TUGAS_SEED = [
+  { kode: 'TUGAS_PK', nama: 'Tugas PK', deskripsi: 'Pembimbing Kemasyarakatan: Litmas, pembimbingan & pengawasan klien caseload-nya', otomatis: 1 },
+  { kode: 'ANEV', nama: 'Anev', deskripsi: 'Analisis dan evaluasi: memeriksa laporan Litmas sebelum Sidang TPP', otomatis: 0 },
+  { kode: 'OPERATOR_TPP', nama: 'Operator TPP', deskripsi: 'Mengelola Sidang TPP: menjadwalkan, mencatat peserta & keputusan', otomatis: 0 },
+  { kode: 'OPERATOR_REGISTRASI', nama: 'Operator Registrasi', deskripsi: 'Mengelola antrean registrasi, penjamin, layanan & penunjukan PK', otomatis: 0 },
+  { kode: 'OPERATOR_BIMKEMAS', nama: 'Operator Bimkemas', deskripsi: 'Mengelola pembimbingan, pengawasan, izin & tahap bimbingan', otomatis: 0 },
+  { kode: 'OPERATOR_BIMKER', nama: 'Operator Bimker', deskripsi: 'Mengelola Bimbingan Kerja: asesmen, program & penempatan kerja', otomatis: 0 },
+  { kode: 'PEJABAT', nama: 'Pejabat', deskripsi: 'Kepala Bapas + Kasi + Kasubsi (otomatis dari jabatan)', otomatis: 1 },
+];
+// Hak bawaan per fungsi (§5 rancangan; Fayhsa "OK semua" 16:28 WIB —
+// bisa dikoreksi lewat menu Fungsi Tugas). Kolom: [lihat, submit, edit,
+// hapus]. "Submit" = mengajukan/mengirim dalam alur (≈ "buat" di
+// matriks peran); "edit" = ubah. Fungsi TIDAK PERNAH memberi hapus —
+// hapus hanya Kepala/Kasi/Admin TU lewat matriks peran (Fayhsa 16:28 WIB).
+const FUNGSI_HAK_DEFAULT = {
+  TUGAS_PK: {
+    klien: [1, 0, 1, 0], litmas: [1, 1, 1, 0], sidang: [1, 0, 0, 0], pembimbingan: [1, 1, 1, 0],
+    'tugas-saya': [1, 1, 1, 0], agenda: [1, 1, 0, 0], laporan: [1, 0, 0, 0],
+  },
+  ANEV: { litmas: [1, 1, 0, 0], sidang: [1, 0, 0, 0] },
+  OPERATOR_TPP: { sidang: [1, 1, 1, 0], litmas: [1, 0, 0, 0], laporan: [1, 0, 0, 0] },
+  OPERATOR_REGISTRASI: { registrasi: [1, 1, 1, 0], klien: [1, 0, 0, 0], 'tugas-pk': [1, 1, 0, 0] },
+  OPERATOR_BIMKEMAS: { pembimbingan: [1, 1, 1, 0], pengawasan: [1, 1, 1, 0], izin: [1, 1, 1, 0], tahap: [1, 0, 1, 0], kelompok: [1, 1, 1, 0] },
+  OPERATOR_BIMKER: { bimker: [1, 1, 1, 0], klien: [1, 0, 0, 0], laporan: [1, 0, 0, 0] },
+};
+// Pejabat: lihat SEMUA modul (kecuali 'users' & 'hak-akses' yang terkunci
+// Admin TU — tidak bisa diberikan lewat fungsi), submit+edit pada sidang,
+// pengawasan, izin & pelanggaran (keputusan/persetujuan pejabat).
+FUNGSI_HAK_DEFAULT.PEJABAT = {};
+for (const m of MODUL_HAK_AKSES) {
+  if (m.kode === 'users' || m.kode === 'hak-akses') continue;
+  FUNGSI_HAK_DEFAULT.PEJABAT[m.kode] = ['sidang', 'pengawasan', 'izin', 'pelanggaran'].includes(m.kode) ? [1, 1, 1, 0] : [1, 0, 0, 0];
+}
+function seedFungsiTugas() {
+  const insF = db.prepare('INSERT OR IGNORE INTO fungsi_tugas (kode,nama,deskripsi,otomatis,aktif) VALUES (?,?,?,?,1)');
+  for (const f of FUNGSI_TUGAS_SEED) insF.run(f.kode, f.nama, f.deskripsi, f.otomatis);
+  const idF = db.prepare('SELECT id FROM fungsi_tugas WHERE kode=?');
+  const insH = db.prepare('INSERT OR IGNORE INTO fungsi_hak (fungsi_id,modul,boleh_lihat,boleh_submit,boleh_edit,boleh_hapus) VALUES (?,?,?,?,?,?)');
+  for (const [kode, perModul] of Object.entries(FUNGSI_HAK_DEFAULT)) {
+    const row = idF.get(kode);
+    if (!row) continue;
+    for (const [modul, v] of Object.entries(perModul)) insH.run(row.id, modul, v[0], v[1], v[2], v[3]);
+  }
+}
+function migrateV110() {
+  try {
+    db.exec(`CREATE TABLE IF NOT EXISTS fungsi_tugas (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      kode TEXT NOT NULL UNIQUE,
+      nama TEXT NOT NULL,
+      deskripsi TEXT,
+      otomatis INTEGER NOT NULL DEFAULT 0,
+      aktif INTEGER NOT NULL DEFAULT 1
+    )`);
+    db.exec(`CREATE TABLE IF NOT EXISTS user_fungsi (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      fungsi_id INTEGER NOT NULL REFERENCES fungsi_tugas(id),
+      diberikan_oleh INTEGER REFERENCES users(id),
+      tgl_diberikan TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+      UNIQUE(user_id, fungsi_id)
+    )`);
+    db.exec(`CREATE TABLE IF NOT EXISTS fungsi_hak (
+      fungsi_id INTEGER NOT NULL REFERENCES fungsi_tugas(id),
+      modul TEXT NOT NULL,
+      boleh_lihat INTEGER NOT NULL DEFAULT 0,
+      boleh_submit INTEGER NOT NULL DEFAULT 0,
+      boleh_edit INTEGER NOT NULL DEFAULT 0,
+      boleh_hapus INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (fungsi_id, modul)
+    )`);
+    db.exec(`CREATE INDEX IF NOT EXISTS idx_user_fungsi_user ON user_fungsi(user_id)`);
+    db.exec(`CREATE INDEX IF NOT EXISTS idx_user_fungsi_fungsi ON user_fungsi(fungsi_id)`);
+  } catch (e) { console.log('Migrasi v1.10: tabel fungsi dilewati:', e.message); return; }
+  try { seedFungsiTugas(); } catch (e) { console.log('Migrasi v1.10: seed fungsi dilewati:', e.message); }
+}
+migrateV110();
+
 // ---------- Helper hak akses (v1.7) ----------
 // bolehAkses: baca matriks; null bila baris tidak ada (fallback ke aturan lama).
 const HAK_AKSI_KOLOM = { lihat: 'boleh_lihat', buat: 'boleh_buat', ubah: 'boleh_ubah', hapus: 'boleh_hapus' };
@@ -679,6 +763,95 @@ function requireMatrix(modul, aksi, ...legacyRoles) {
     next();
   };
 }
+// ---------- Helper Fungsi Tugas (v1.10) ----------
+// Fungsi yang dipegang user = yang di-assign manual (user_fungsi) +
+// yang otomatis dari jabatan: PEJABAT bila Kepala/Kasi/Kasubsi,
+// TUGAS_PK bila PK. Baris yang otomatis ditandai otomatis_dari_jabatan.
+// Pemetaan aksi matriks → kolom fungsi_hak: lihat→lihat, buat→submit,
+// ubah→edit, hapus→hapus.
+const FUNGSI_OTOMATIS_DARI_JABATAN = {
+  PEJABAT: (u) => ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'].includes(u.peran),
+  TUGAS_PK: (u) => u.peran === 'PK',
+};
+function fungsiYangDipegang(userId) {
+  const u = db.prepare('SELECT * FROM users WHERE id=?').get(userId);
+  if (!u) return [];
+  const out = db.prepare(`SELECT f.* FROM user_fungsi uf JOIN fungsi_tugas f ON f.id=uf.fungsi_id WHERE uf.user_id=?`).all(userId);
+  for (const f of db.prepare(`SELECT * FROM fungsi_tugas WHERE otomatis=1`).all()) {
+    if (FUNGSI_OTOMATIS_DARI_JABATAN[f.kode] && FUNGSI_OTOMATIS_DARI_JABATAN[f.kode](u) && !out.some(x => x.kode === f.kode)) out.push({ ...f, otomatis_dari_jabatan: 1 });
+  }
+  return out;
+}
+function punyaFungsi(userId, kode) {
+  return fungsiYangDipegang(userId).some(f => f.kode === kode);
+}
+// Hak gabungan semua fungsi yang dipegang: {modul: {lihat,submit,edit,hapus}}.
+function fungsiHak(userId) {
+  const dipegang = fungsiYangDipegang(userId);
+  const out = {};
+  if (!dipegang.length) return out;
+  const ids = dipegang.map(f => f.id);
+  const rows = db.prepare(`SELECT * FROM fungsi_hak WHERE fungsi_id IN (${ids.map(() => '?').join(',')})`).all(...ids);
+  for (const r of rows) {
+    const m = out[r.modul] || (out[r.modul] = { lihat: 0, submit: 0, edit: 0, hapus: 0 });
+    m.lihat = m.lihat || r.boleh_lihat; m.submit = m.submit || r.boleh_submit; m.edit = m.edit || r.boleh_edit; m.hapus = m.hapus || r.boleh_hapus;
+  }
+  return out;
+}
+const FUNGSI_AKSI_KOLOM = { lihat: 'lihat', buat: 'submit', ubah: 'edit', hapus: 'hapus' };
+function bolehFungsi(user, modul, aksi) {
+  const kol = FUNGSI_AKSI_KOLOM[aksi];
+  if (!kol) return false;
+  const hak = fungsiHak(user.id);
+  return !!(hak[modul] && hak[modul][kol]);
+}
+// requireMatrixOrFungsi(modul, aksi, fungsiKode[], ...legacyRoles):
+// lolos bila matriks peran v1.7 mengizinkan ATAU salah satu fungsi yang
+// dipegang mengizinkan (fungsi_hak). Bila matriks tidak punya baris,
+// pakai daftar peran lama. Fungsi hanya MENAMBAH izin — tidak pernah
+// mencabut (pencabutan tetap lewat matriks peran).
+function requireMatrixOrFungsi(modul, aksi, fungsiKode, ...legacyRoles) {
+  return (req, res, next) => {
+    const hasil = bolehAkses(req.user, modul, aksi);
+    if (hasil === true) return next();
+    if (fungsiKode && fungsiKode.length) {
+      const kol = FUNGSI_AKSI_KOLOM[aksi];
+      const dipegang = fungsiYangDipegang(req.user.id).map(f => f.kode);
+      if (fungsiKode.some(k => dipegang.includes(k))) {
+        const hak = fungsiHak(req.user.id);
+        if (kol && hak[modul] && hak[modul][kol]) return next();
+      }
+    }
+    if (hasil === false) return res.status(403).json({ error: 'Peran Anda tidak berhak melakukan ini (hak akses: ' + modul + ' — ' + aksi + ')' });
+    if (!legacyRoles.includes(req.user.peran)) return res.status(403).json({ error: 'Peran Anda tidak berhak melakukan ini' });
+    next();
+  };
+}
+// requireRolesAtauFungsi(roles, fungsiKode[]): lolos bila peran ada di
+// daftar ATAU user memegang salah satu fungsi yang disebut.
+function requireRolesAtauFungsi(roles, fungsiKode) {
+  return (req, res, next) => {
+    if (roles.includes(req.user.peran)) return next();
+    if (fungsiKode && fungsiKode.some(k => punyaFungsi(req.user.id, k))) return next();
+    return res.status(403).json({ error: 'Peran Anda tidak berhak melakukan ini' });
+  };
+}
+
+// v1.10 — klien yang boleh diakses untuk Anev: cakupan getKlienFor biasa,
+// DITAMBAH lintas-caseload dalam seksi sendiri bagi pemegang fungsi ANEV
+// yang bukan Kepala/Kasi/Kasubsi (mis. PK + Anev memeriksa laporan PK lain
+// — keputusan Fayhsa 16:27 WIB). Di luar seksi tetap 'forbidden'.
+function klienUntukAnev(user, litmas) {
+  const klienRow = db.prepare('SELECT * FROM klien WHERE id=?').get(litmas.klien_id);
+  if (!klienRow) return null;
+  const k = getKlienFor(user, litmas.klien_id);
+  if (k && k !== 'forbidden') return k;
+  if (!ANEV_ROLES.includes(user.peran) && punyaFungsi(user.id, 'ANEV')) {
+    const katCocok = user.seksi === 'UMUM' || (user.seksi === 'BKA' ? klienRow.kategori === 'Anak' : klienRow.kategori === 'Dewasa');
+    if (katCocok) return klienRow;
+  }
+  return 'forbidden';
+}
 // ---------- Endpoint Hak Akses (v1.7) ----------
 // Matriks lengkap — HANYA Admin TU (keputusan Fayhsa 2 Des 2026;
 // Kepala pun tidak boleh mengubah hak akses).
@@ -692,12 +865,21 @@ app.get('/api/hak-akses', requireAuth, requireRoles('ADMIN_TU'), (req, res) => {
 });
 // Matriks untuk user yang sedang login — dipakai menu & gating tombol di UI.
 // Mengembalikan flag per modul untuk peran user tersebut saja.
+// v1.10 — flag di sini adalah HAK EFEKTIF (union): matriks peran v1.7
+// ATAU hak fungsi tugas yang dipegang (buat←submit, ubah←edit).
 app.get('/api/hak-akses/saya', requireAuth, (req, res) => {
   const rows = db.prepare('SELECT * FROM hak_akses WHERE peran=?').all(req.user.peran);
+  const fh = fungsiHak(req.user.id);
   const out = {};
   for (const m of MODUL_HAK_AKSES) {
     const r = rows.find(x => x.modul === m.kode);
-    out[m.kode] = r ? { lihat: !!r.boleh_lihat, buat: !!r.boleh_buat, ubah: !!r.boleh_ubah, hapus: !!r.boleh_hapus } : null;
+    const f = fh[m.kode];
+    out[m.kode] = r ? {
+      lihat: !!r.boleh_lihat || !!(f && f.lihat),
+      buat: !!r.boleh_buat || !!(f && f.submit),
+      ubah: !!r.boleh_ubah || !!(f && f.edit),
+      hapus: !!r.boleh_hapus || !!(f && f.hapus),
+    } : null;
   }
   res.json({ peran: req.user.peran, modul: out });
 });
@@ -745,6 +927,85 @@ app.put('/api/hak-akses', requireAuth, requireRoles('ADMIN_TU'), (req, res) => {
 });
 app.post('/api/hak-akses/reset', requireAuth, requireRoles('ADMIN_TU'), (req, res) => {
   jalankanTransaksi(() => { db.exec('DELETE FROM hak_akses'); seedHakAkses(); });
+  res.json({ ok: true });
+});
+
+// ---------- Endpoint Fungsi Tugas (v1.10) ----------
+// Fungsi hanya menambah izin (union dengan matriks peran v1.7).
+// Modul 'users' & 'hak-akses' TIDAK bisa diberikan lewat fungsi —
+// tetap terkunci untuk Admin TU (keputusan Fayhsa 2 Des 2026 12:27 WIB).
+// Hak hapus juga tidak bisa diberikan lewat fungsi (hapus hanya
+// Kepala/Kasi/Admin TU lewat matriks peran — Fayhsa 16:28 WIB).
+const FUNGSI_MODUL_TERKUNCI = ['users', 'hak-akses'];
+function fungsiDenganHak(f) {
+  const hak = db.prepare('SELECT modul,boleh_lihat,boleh_submit,boleh_edit,boleh_hapus FROM fungsi_hak WHERE fungsi_id=?').all(f.id);
+  const out = {};
+  for (const h of hak) out[h.modul] = { lihat: !!h.boleh_lihat, submit: !!h.boleh_submit, edit: !!h.boleh_edit, hapus: !!h.boleh_hapus };
+  return { ...f, hak: out };
+}
+app.get('/api/fungsi', requireAuth, requireRoles('ADMIN_TU'), (req, res) => {
+  const daftar = db.prepare('SELECT * FROM fungsi_tugas ORDER BY id').all().map(fungsiDenganHak);
+  res.json({ fungsi: daftar, modul: MODUL_HAK_AKSES });
+});
+app.get('/api/fungsi/saya', requireAuth, (req, res) => {
+  res.json({ fungsi: fungsiYangDipegang(req.user.id), hak: fungsiHak(req.user.id) });
+});
+app.put('/api/fungsi/:id/hak', requireAuth, requireRoles('ADMIN_TU'), (req, res) => {
+  const f = db.prepare('SELECT * FROM fungsi_tugas WHERE id=?').get(req.params.id);
+  if (!f) return res.status(404).json({ error: 'Fungsi tidak ditemukan' });
+  const hak = (req.body || {}).hak;
+  if (!Array.isArray(hak)) return res.status(400).json({ error: 'hak wajib diisi (daftar modul)' });
+  const modulValid = new Set(MODUL_HAK_AKSES.map(m => m.kode));
+  const normal = [];
+  for (const h of hak) {
+    if (!h || !modulValid.has(h.modul)) return res.status(400).json({ error: 'Modul tidak dikenal: ' + (h && h.modul) });
+    if (FUNGSI_MODUL_TERKUNCI.includes(h.modul)) return res.status(400).json({ error: 'Modul ' + h.modul + ' tidak bisa diberikan lewat fungsi (terkunci untuk Admin TU)' });
+    const v = {};
+    for (const k of ['lihat', 'submit', 'edit', 'hapus']) {
+      const x = h[k];
+      if (x !== 0 && x !== 1 && x !== true && x !== false && x !== undefined) return res.status(400).json({ error: 'Nilai ' + k + ' harus 0 atau 1' });
+      v[k] = x ? 1 : 0;
+    }
+    if (v.hapus) return res.status(400).json({ error: 'Hak hapus tidak bisa diberikan lewat fungsi — hapus hanya Kepala/Kasi/Admin TU (atur di matriks Hak Akses)' });
+    normal.push({ modul: h.modul, ...v });
+  }
+  const ups = db.prepare('INSERT INTO fungsi_hak (fungsi_id,modul,boleh_lihat,boleh_submit,boleh_edit,boleh_hapus) VALUES (?,?,?,?,?,0) ON CONFLICT(fungsi_id,modul) DO UPDATE SET boleh_lihat=excluded.boleh_lihat, boleh_submit=excluded.boleh_submit, boleh_edit=excluded.boleh_edit, boleh_hapus=0');
+  jalankanTransaksi(() => { for (const h of normal) ups.run(f.id, h.modul, h.lihat, h.submit, h.edit); });
+  res.json({ ok: true, diubah: normal.length });
+});
+app.post('/api/fungsi/:id/reset', requireAuth, requireRoles('ADMIN_TU'), (req, res) => {
+  const f = db.prepare('SELECT * FROM fungsi_tugas WHERE id=?').get(req.params.id);
+  if (!f) return res.status(404).json({ error: 'Fungsi tidak ditemukan' });
+  jalankanTransaksi(() => {
+    db.prepare('DELETE FROM fungsi_hak WHERE fungsi_id=?').run(f.id);
+    const perModul = FUNGSI_HAK_DEFAULT[f.kode] || {};
+    const ins = db.prepare('INSERT INTO fungsi_hak (fungsi_id,modul,boleh_lihat,boleh_submit,boleh_edit,boleh_hapus) VALUES (?,?,?,?,?,?)');
+    for (const [modul, v] of Object.entries(perModul)) ins.run(f.id, modul, v[0], v[1], v[2], v[3]);
+  });
+  res.json({ ok: true });
+});
+// Fungsi yang dipegang satu user (manual + otomatis dari jabatan).
+app.get('/api/users/:id/fungsi', requireAuth, requireMatrix('users', 'lihat', 'KEPALA', 'ADMIN_TU'), (req, res) => {
+  const t = db.prepare('SELECT * FROM users WHERE id=?').get(req.params.id);
+  if (!t) return res.status(404).json({ error: 'User tidak ditemukan' });
+  res.json({ user_id: t.id, fungsi: fungsiYangDipegang(t.id) });
+});
+app.post('/api/users/:id/fungsi', requireAuth, requireRoles('ADMIN_TU'), (req, res) => {
+  const t = db.prepare('SELECT * FROM users WHERE id=?').get(req.params.id);
+  if (!t) return res.status(404).json({ error: 'User tidak ditemukan' });
+  const f = db.prepare('SELECT * FROM fungsi_tugas WHERE id=?').get((req.body || {}).fungsi_id);
+  if (!f) return res.status(404).json({ error: 'Fungsi tidak ditemukan' });
+  if (f.otomatis) return res.status(400).json({ error: 'Fungsi ' + f.nama + ' otomatis dari jabatan — tidak bisa di-assign manual' });
+  db.prepare('INSERT OR IGNORE INTO user_fungsi (user_id,fungsi_id,diberikan_oleh) VALUES (?,?,?)').run(t.id, f.id, req.user.id);
+  res.json({ ok: true });
+});
+app.delete('/api/users/:id/fungsi/:fungsi_id', requireAuth, requireRoles('ADMIN_TU'), (req, res) => {
+  const t = db.prepare('SELECT * FROM users WHERE id=?').get(req.params.id);
+  if (!t) return res.status(404).json({ error: 'User tidak ditemukan' });
+  const f = db.prepare('SELECT * FROM fungsi_tugas WHERE id=?').get(req.params.fungsi_id);
+  if (!f) return res.status(404).json({ error: 'Fungsi tidak ditemukan' });
+  if (f.otomatis) return res.status(400).json({ error: 'Fungsi ' + f.nama + ' otomatis dari jabatan — dicabut dengan mengganti jabatan user' });
+  db.prepare('DELETE FROM user_fungsi WHERE user_id=? AND fungsi_id=?').run(t.id, f.id);
   res.json({ ok: true });
 });
 
@@ -1390,7 +1651,9 @@ app.delete('/api/ref/:type/:id', requireAuth, requireMatrix('referensi', 'hapus'
 
 // ---------- Manajemen User (v1.7: ditegakkan lewat matriks hak akses) ----------
 app.get('/api/users', requireAuth, requireMatrix('users', 'lihat', 'KEPALA', 'ADMIN_TU'), (req, res) => {
-  res.json(db.prepare('SELECT id,username,nama,peran,seksi,aktif,must_change_password,created_at FROM users ORDER BY id').all().map(u => ({ ...u, peran_label: PERAN_LABEL[u.peran] })));
+  // v1.10 — tiap user ikut membawa daftar fungsi tugas yang dipegang
+  // (manual + otomatis dari jabatan), dipakai chip fungsi di Manajemen User.
+  res.json(db.prepare('SELECT id,username,nama,peran,seksi,aktif,must_change_password,created_at FROM users ORDER BY id').all().map(u => ({ ...u, peran_label: PERAN_LABEL[u.peran], fungsi: fungsiYangDipegang(u.id) })));
 });
 app.post('/api/users', requireAuth, requireMatrix('users', 'buat', 'KEPALA', 'ADMIN_TU'), (req, res) => {
   const { username, password, nama, peran, seksi } = req.body || {};
@@ -1577,7 +1840,7 @@ app.put('/api/klien/:id/status', requireAuth, (req, res) => {
 // menunjuk PK Monalisa yang aktif, sesuai seksi klien: BKA=Anak, BKD=Dewasa).
 // PK tidak boleh menetapkan PK (bukan tugasnya); Kasi/Kasubsi hanya seksi
 // yang sama (ditegakkan getKlienFor).
-app.put('/api/klien/:id/pk', requireAuth, requireRoles('KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'ADMIN_TU'), (req, res) => {
+app.put('/api/klien/:id/pk', requireAuth, requireRolesAtauFungsi(['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'ADMIN_TU'], ['OPERATOR_REGISTRASI']), (req, res) => {
   const k = getKlienFor(req.user, req.params.id);
   if (!k || k === 'forbidden') return res.status(403).json({ error: 'Tidak berhak atas klien ini' });
   const pkId = Number(req.body.pk_id);
@@ -1704,7 +1967,7 @@ app.post('/api/klien/:id/penolakan', requireAuth, requireMatrix('klien', 'buat',
 // jenis_penyerahan diubah, wajib_sidik_jari dihitung ulang otomatis; bila
 // tgl_pemberitahuan_putusan diisi dan program PENGAWASAN/KERJA_SOSIAL,
 // tgl_batas_lapor_diri = +7 hari kalender (kecuali diisi manual).
-app.put('/api/klien/:id/tahapan', requireAuth, (req, res) => {
+app.put('/api/klien/:id/tahapan', requireAuth, requireMatrixOrFungsi('tahap', 'ubah', ['OPERATOR_BIMKEMAS'], 'KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU'), (req, res) => {
   const k = getKlienFor(req.user, req.params.id);
   if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
   if (k === 'forbidden') return res.status(403).json({ error: 'Klien ini bukan caseload Anda / bukan seksi Anda' });
@@ -1998,18 +2261,20 @@ const MENUNGGU_ANEV_SQL = `l.status='Selesai' AND l.tgl_diterima >= date('now','
 app.get('/api/litmas/:id/anev', requireAuth, (req, res) => {
   const l = db.prepare('SELECT * FROM litmas WHERE id=?').get(req.params.id);
   if (!l) return res.status(404).json({ error: 'Litmas tidak ditemukan' });
-  const k = getKlienFor(req.user, l.klien_id);
+  const k = klienUntukAnev(req.user, l);
   if (!k || k === 'forbidden') return res.status(403).json({ error: 'Tidak berhak' });
   const rows = db.prepare(`SELECT a.*, u.nama AS pemeriksa_nama FROM anev_litmas a LEFT JOIN users u ON u.id=a.pemeriksa_id WHERE a.litmas_id=? ORDER BY a.id DESC`).all(l.id);
   res.json({ litmas_id: l.id, status: anevStatusDariHasil(rows.length ? rows[0].hasil : null), riwayat: rows });
 });
-app.post('/api/litmas/:id/anev', requireAuth, requireRoles(...ANEV_ROLES), (req, res) => {
+app.post('/api/litmas/:id/anev', requireAuth, requireRolesAtauFungsi(ANEV_ROLES, ['ANEV']), (req, res) => {
   const l = db.prepare('SELECT * FROM litmas WHERE id=?').get(req.params.id);
   if (!l) return res.status(404).json({ error: 'Litmas tidak ditemukan' });
-  const k = getKlienFor(req.user, l.klien_id);
+  const k = klienUntukAnev(req.user, l);
   if (!k || k === 'forbidden') return res.status(403).json({ error: 'Tidak berhak atas klien ini' });
-  // PK penulis Litmas tidak boleh memeriksa Litmas-nya sendiri.
-  if (l.pk_id && Number(l.pk_id) === Number(req.user.id)) return res.status(400).json({ error: 'PK penulis Litmas tidak boleh memeriksa (anev) Litmas-nya sendiri — minta Kasi/Kasubsi/Kepala lain' });
+  // PK penulis Litmas tidak boleh memeriksa Litmas-nya sendiri — berlaku
+  // juga untuk PK pemegang fungsi Anev (Fayhsa 16:27 WIB: Anev boleh
+  // dipegang PK, untuk memverifikasi laporan PK lain).
+  if (l.pk_id && Number(l.pk_id) === Number(req.user.id)) return res.status(400).json({ error: 'PK penulis Litmas tidak boleh memeriksa (anev) Litmas-nya sendiri — minta pemeriksa lain' });
   const hasil = String(req.body.hasil || '').toUpperCase();
   if (!['LAYAK_SIDANG', 'PERLU_PERBAIKAN'].includes(hasil)) return res.status(400).json({ error: 'hasil harus LAYAK_SIDANG atau PERLU_PERBAIKAN' });
   const catatan = (req.body.catatan || '').trim();
@@ -2119,7 +2384,7 @@ app.get('/api/sidang', requireAuth, (req, res) => {
   const rows = db.prepare(sql + ' LIMIT ? OFFSET ?').all(...params, limit, offset);
   res.json({ rows, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) });
 });
-app.post('/api/sidang', requireAuth, requireMatrix('sidang', 'buat', 'KEPALA', 'KASI', 'KASUBSI_BIMKEMAS', 'ADMIN_TU'), (req, res) => {
+app.post('/api/sidang', requireAuth, requireMatrixOrFungsi('sidang', 'buat', ['OPERATOR_TPP'], 'KEPALA', 'KASI', 'KASUBSI_BIMKEMAS', 'ADMIN_TU'), (req, res) => {
   const b = req.body || {};
   if (!b.tanggal) return res.status(400).json({ error: 'Tanggal sidang wajib diisi' });
   const no = b.no_sidang || ('TPP-' + String(b.tanggal).replace(/-/g, '') + '-' + String(Date.now()).slice(-4));
@@ -2135,7 +2400,7 @@ app.get('/api/sidang/:id', requireAuth, (req, res) => {
     WHERE sk.sidang_id=? ORDER BY sk.id`).all(s.id);
   res.json({ ...s, items, finalisasi: finalisasiDenganDokumen(s.id) });
 });
-app.put('/api/sidang/:id', requireAuth, (req, res) => {
+app.put('/api/sidang/:id', requireAuth, requireMatrixOrFungsi('sidang', 'ubah', ['OPERATOR_TPP'], 'KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU'), (req, res) => {
   const s = db.prepare('SELECT * FROM sidang_tpp WHERE id=?').get(req.params.id);
   if (!s) return res.status(404).json({ error: 'Sidang tidak ditemukan' });
   // Gerbang finalisasi (revisi v1.6, Fayhsa 2 Des 2026, dikonfirmasi 12:17
@@ -2305,7 +2570,7 @@ app.get('/api/asesmen-kerja', requireAuth, (req, res) => {
   if (req.query.klien_id) { where += ' AND a.klien_id = ?'; params.push(req.query.klien_id); }
   res.json(db.prepare(`SELECT a.*, k.nama AS klien_nama FROM asesmen_kerja a JOIN klien k ON k.id=a.klien_id WHERE ${where} ORDER BY a.tanggal DESC, a.id DESC`).all(...params));
 });
-app.post('/api/asesmen-kerja', requireAuth, requireMatrix('bimker', 'buat', 'KASUBSI_BIMKER', 'PK', 'KEPALA', 'ADMIN_TU', 'KASI'), (req, res) => {
+app.post('/api/asesmen-kerja', requireAuth, requireMatrixOrFungsi('bimker', 'buat', ['OPERATOR_BIMKER'], 'KASUBSI_BIMKER', 'PK', 'KEPALA', 'ADMIN_TU', 'KASI'), (req, res) => {
   const b = req.body || {};
   if (!b.klien_id || !b.tanggal) return res.status(400).json({ error: 'klien_id dan tanggal wajib diisi' });
   if (b.tingkat_kemandirian && !['Belum Mandiri', 'Cukup Mandiri', 'Mandiri'].includes(b.tingkat_kemandirian)) return res.status(400).json({ error: 'tingkat_kemandirian tidak dikenal' });
@@ -2443,7 +2708,7 @@ app.get('/api/evaluasi', requireAuth, (req, res) => {
   // (konsisten dengan dokumen_checklist usulan & matriks program pengakhiran).
   res.json(db.prepare(`SELECT e.*, k.nama AS klien_nama FROM evaluasi_klien e JOIN klien k ON k.id=e.klien_id WHERE ${where} ORDER BY e.periode DESC, e.id DESC`).all(...params).map(e => ({ ...e, indikator: parseJsonField(e.indikator, null) })));
 });
-app.post('/api/evaluasi', requireAuth, (req, res) => {
+app.post('/api/evaluasi', requireAuth, requireMatrixOrFungsi('pembimbingan', 'buat', ['OPERATOR_BIMKEMAS'], 'KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU'), (req, res) => {
   const b = req.body || {};
   if (!b.klien_id || !b.periode) return res.status(400).json({ error: 'klien_id dan periode wajib diisi' });
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(b.periode)) return res.status(400).json({ error: 'periode harus format YYYY-MM' });
@@ -2716,7 +2981,7 @@ app.get('/api/agenda', requireAuth, (req, res) => {
 });
 
 // ---------- Jadwal / Pelanggaran ----------
-app.post('/api/jadwal', requireAuth, (req, res) => {
+app.post('/api/jadwal', requireAuth, requireMatrixOrFungsi('pembimbingan', 'buat', ['OPERATOR_BIMKEMAS'], 'KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU'), (req, res) => {
   const b = req.body || {};
   const k = getKlienFor(req.user, b.klien_id);
   if (!k || k === 'forbidden') return res.status(403).json({ error: 'Tidak berhak atas klien ini' });
@@ -2729,7 +2994,7 @@ app.post('/api/jadwal', requireAuth, (req, res) => {
   logAkt(b.klien_id, req.user.id, 'Jadwal dibuat', `${b.jenis} pada ${tanggal}`);
   res.json({ ok: true, id: info.lastInsertRowid, tanggal });
 });
-app.put('/api/jadwal/:id', requireAuth, (req, res) => {
+app.put('/api/jadwal/:id', requireAuth, requireMatrixOrFungsi('pembimbingan', 'ubah', ['OPERATOR_BIMKEMAS'], 'KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU'), (req, res) => {
   const j = db.prepare('SELECT * FROM jadwal WHERE id=?').get(req.params.id);
   if (!j) return res.status(404).json({ error: 'Jadwal tidak ditemukan' });
   db.prepare('UPDATE jadwal SET status=? WHERE id=?').run(req.body.status, j.id);
@@ -4487,7 +4752,9 @@ app.get('/api/registrasi', requireAuth, (req, res) => {
   // PK: hanya baris yang kliennya caseload dia; klien_id NULL tidak terlihat
   // PK. Kasi/Kasubsi: kategori kliennya, tapi baris klien_id NULL tetap
   // terlihat (belum terikat klien).
-  if (req.user.peran === 'PK') {
+  // v1.10 — PK pemegang fungsi Operator Registrasi melihat antrean penuh
+  // seperti staff (bukan hanya caseload-nya).
+  if (req.user.peran === 'PK' && !punyaFungsi(req.user.id, 'OPERATOR_REGISTRASI')) {
     where += ' AND k.pk_id = ?'; params.push(req.user.id);
   } else if (req.user.peran === 'KASI' || req.user.peran.startsWith('KASUBSI')) {
     const kat = req.user.seksi === 'BKA' ? 'Anak' : 'Dewasa';
@@ -4505,7 +4772,7 @@ app.get('/api/registrasi', requireAuth, (req, res) => {
   else { const { limit, offset } = pageParams(req); rows = db.prepare(sql + ' LIMIT ? OFFSET ?').all(...params, limit, offset); }
   res.json(pagedResult(req, rows.map(r => ({ ...r, batas_tolak: batasTolakReg(r) })), total));
 });
-app.post('/api/registrasi', requireAuth, requireMatrix('registrasi', 'buat', ...REG_KELOLA_ROLES), (req, res) => {
+app.post('/api/registrasi', requireAuth, requireMatrixOrFungsi('registrasi', 'buat', ['OPERATOR_REGISTRASI'], ...REG_KELOLA_ROLES), (req, res) => {
   const b = req.body || {};
   if (!b.jenis_masuk || !JENIS_MASUK_REG.includes(b.jenis_masuk))
     return res.status(400).json({ error: 'jenis_masuk harus PERMINTAAN_LITMAS, PENYERAHAN_PUTUSAN, SK_PB, PELIMPAHAN, atau POS_BAPAS' });
@@ -4523,12 +4790,12 @@ app.get('/api/registrasi/:id', requireAuth, (req, res) => {
     if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
     if (k === 'forbidden') return res.status(403).json({ error: 'Klien ini bukan caseload Anda / bukan seksi Anda' });
     klien = klienDetail(k);
-  } else if (req.user.peran === 'PK') {
+  } else if (req.user.peran === 'PK' && !punyaFungsi(req.user.id, 'OPERATOR_REGISTRASI')) {
     return res.status(403).json({ error: 'Registrasi ini belum terikat klien' });
   }
   res.json({ ...r, batas_tolak: batasTolakReg(r), klien });
 });
-app.put('/api/registrasi/:id/tahap', requireAuth, requireMatrix('registrasi', 'ubah', ...REG_KELOLA_ROLES), (req, res) => {
+app.put('/api/registrasi/:id/tahap', requireAuth, requireMatrixOrFungsi('registrasi', 'ubah', ['OPERATOR_REGISTRASI'], ...REG_KELOLA_ROLES), (req, res) => {
   const r = db.prepare('SELECT * FROM registrasi WHERE id=?').get(req.params.id);
   if (!r) return res.status(404).json({ error: 'Registrasi tidak ditemukan' });
   const b = req.body || {};
@@ -4547,7 +4814,7 @@ app.put('/api/registrasi/:id/tahap', requireAuth, requireMatrix('registrasi', 'u
   if (r.klien_id) logAkt(r.klien_id, req.user.id, 'Tahap registrasi', `Registrasi #${r.id} (${r.jenis_masuk}) tahap menjadi ${tahap}` + (tahap === 'DITOLAK' ? ` — alasan: ${alasanPenolakan}` : ''));
   res.json({ ok: true });
 });
-app.put('/api/registrasi/:id', requireAuth, requireMatrix('registrasi', 'ubah', ...REG_KELOLA_ROLES), (req, res) => {
+app.put('/api/registrasi/:id', requireAuth, requireMatrixOrFungsi('registrasi', 'ubah', ['OPERATOR_REGISTRASI'], ...REG_KELOLA_ROLES), (req, res) => {
   const r = db.prepare('SELECT * FROM registrasi WHERE id=?').get(req.params.id);
   if (!r) return res.status(404).json({ error: 'Registrasi tidak ditemukan' });
   const b = req.body || {};
@@ -4581,7 +4848,7 @@ app.get('/api/klien/:id/penjamin', requireAuth, (req, res) => {
   if (k === 'forbidden') return res.status(403).json({ error: 'Klien ini bukan caseload Anda / bukan seksi Anda' });
   res.json(db.prepare("SELECT * FROM penjamin WHERE klien_id=? ORDER BY (status <> 'Aktif'), id DESC").all(k.id));
 });
-app.post('/api/klien/:id/penjamin', requireAuth, requireMatrix('registrasi', 'buat', ...PENJAMIN_KELOLA_ROLES), (req, res) => {
+app.post('/api/klien/:id/penjamin', requireAuth, requireMatrixOrFungsi('registrasi', 'buat', ['OPERATOR_REGISTRASI'], ...PENJAMIN_KELOLA_ROLES), (req, res) => {
   const k = getKlienFor(req.user, req.params.id);
   if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
   if (k === 'forbidden') return res.status(403).json({ error: 'Klien ini bukan caseload Anda / bukan seksi Anda' });
@@ -4599,7 +4866,7 @@ app.post('/api/klien/:id/penjamin', requireAuth, requireMatrix('registrasi', 'bu
   logAkt(k.id, req.user.id, 'Penjamin didaftarkan', `${b.nama} (${b.hubungan || '-'}) — ${status}`);
   res.json({ ok: true, id: info.lastInsertRowid });
 });
-app.put('/api/klien/:id/penjamin/:pid', requireAuth, requireMatrix('registrasi', 'ubah', ...PENJAMIN_KELOLA_ROLES), (req, res) => {
+app.put('/api/klien/:id/penjamin/:pid', requireAuth, requireMatrixOrFungsi('registrasi', 'ubah', ['OPERATOR_REGISTRASI'], ...PENJAMIN_KELOLA_ROLES), (req, res) => {
   const k = getKlienFor(req.user, req.params.id);
   if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
   if (k === 'forbidden') return res.status(403).json({ error: 'Klien ini bukan caseload Anda / bukan seksi Anda' });
@@ -4649,7 +4916,7 @@ const LAYANAN_PROGRAM = {
 // 'Litmas Sidang/Pengadilan' dipetakan dari kategori klien (Anak -> SIDANG,
 // Dewasa -> PERADILAN_DEWASA); 'Pembimbingan' memakai body.program (wajib).
 const PROGRAM_DIKENAL = ['DIVERSI', 'SIDANG', 'DIVERSI_PENGADILAN', 'PERADILAN_ANAK', 'ANAK_DI_BAWAH_12', 'PERAWATAN_LPAS', 'PEMBINAAN_LPKA', 'SAKSI_KORBAN', 'ASIMILASI_PIHAK3', 'CUTI_KELUARGA', 'ASIMILASI_NON_PIHAK3', 'ASIMILASI', 'PB', 'CB', 'CMB', 'MUTASI', 'PEMBIMBINGAN_AWAL', 'PERADILAN_DEWASA', 'PELAYANAN_RUTAN', 'PEMBINAAN_AWAL', 'PRA_PENUNTUTAN', 'PENDAMPINGAN', 'ANTAR_BAPAS', 'PENGAWASAN', 'KERJA_SOSIAL', 'AFTER_CARE'];
-app.post('/api/klien/:id/layanan', requireAuth, requireMatrix('registrasi', 'buat', 'KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'ADMIN_TU'), (req, res) => {
+app.post('/api/klien/:id/layanan', requireAuth, requireMatrixOrFungsi('registrasi', 'buat', ['OPERATOR_REGISTRASI'], 'KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'ADMIN_TU'), (req, res) => {
   const k = getKlienFor(req.user, req.params.id);
   if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
   if (k === 'forbidden') return res.status(403).json({ error: 'Klien ini bukan caseload Anda / bukan seksi Anda' });
@@ -4744,8 +5011,10 @@ const TUGAS_BUAT_ROLES = ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKE
 const TUGAS_ALIH_ROLES = ['KEPALA', 'KASI', 'ADMIN_TU', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'];
 app.get('/api/tugas', requireAuth, (req, res) => {
   let where = '1=1', params = [];
-  // PK: HANYA tugas dengan pk_id = dia (?pk_id dari PK diabaikan).
-  if (req.user.peran === 'PK') {
+  // PK: HANYA tugas dengan pk_id = dia (?pk_id dari PK diabaikan) —
+  // kecuali PK pemegang fungsi Operator Registrasi/Bimkemas (v1.10),
+  // yang melihat semua tugas seperti staff.
+  if (req.user.peran === 'PK' && !punyaFungsi(req.user.id, 'OPERATOR_REGISTRASI') && !punyaFungsi(req.user.id, 'OPERATOR_BIMKEMAS')) {
     where += ' AND t.pk_id = ?'; params.push(req.user.id);
   } else if (req.query.pk_id) {
     where += ' AND t.pk_id = ?'; params.push(req.query.pk_id);
@@ -4761,7 +5030,7 @@ app.get('/api/tugas', requireAuth, (req, res) => {
   else { const { limit, offset } = pageParams(req); rows = db.prepare(sql + ' LIMIT ? OFFSET ?').all(...params, limit, offset); }
   res.json(pagedResult(req, rows, total));
 });
-app.post('/api/tugas', requireAuth, requireMatrix('tugas-pk', 'buat', ...TUGAS_BUAT_ROLES), (req, res) => {
+app.post('/api/tugas', requireAuth, requireMatrixOrFungsi('tugas-pk', 'buat', ['OPERATOR_REGISTRASI', 'OPERATOR_BIMKEMAS'], ...TUGAS_BUAT_ROLES), (req, res) => {
   const b = req.body || {};
   if (!b.pk_id) return res.status(400).json({ error: 'pk_id wajib diisi' });
   const pk = db.prepare("SELECT * FROM users WHERE id=? AND peran='PK' AND aktif=1").get(b.pk_id);
@@ -4880,7 +5149,7 @@ app.get('/api/izin', requireAuth, (req, res) => {
   else { const { limit, offset } = pageParams(req); rows = db.prepare(sql + ' LIMIT ? OFFSET ?').all(...params, limit, offset); }
   res.json(pagedResult(req, rows.map(izinView), total));
 });
-app.post('/api/izin', requireAuth, requireMatrix('izin', 'buat', ...IZIN_KELOLA_ROLES), (req, res) => {
+app.post('/api/izin', requireAuth, requireMatrixOrFungsi('izin', 'buat', ['OPERATOR_BIMKEMAS'], ...IZIN_KELOLA_ROLES), (req, res) => {
   const b = req.body || {};
   const k = getKlienFor(req.user, b.klien_id);
   if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
@@ -4902,7 +5171,7 @@ app.get('/api/izin/:id', requireAuth, (req, res) => {
   if (!k || k === 'forbidden') return res.status(403).json({ error: 'Tidak berhak atas klien ini' });
   res.json(izinView(row));
 });
-app.put('/api/izin/:id', requireAuth, requireMatrix('izin', 'ubah', ...IZIN_KELOLA_ROLES), (req, res) => {
+app.put('/api/izin/:id', requireAuth, requireMatrixOrFungsi('izin', 'ubah', ['OPERATOR_BIMKEMAS'], ...IZIN_KELOLA_ROLES), (req, res) => {
   const row = db.prepare('SELECT * FROM izin WHERE id=?').get(req.params.id);
   if (!row) return res.status(404).json({ error: 'Izin tidak ditemukan' });
   const k = getKlienFor(req.user, row.klien_id);
@@ -4932,7 +5201,7 @@ app.put('/api/izin/:id', requireAuth, requireMatrix('izin', 'ubah', ...IZIN_KELO
   logAkt(row.klien_id, req.user.id, 'Izin diperbarui', `Izin #${row.id} (${row.jenis}) diperbarui`);
   res.json({ ok: true });
 });
-app.put('/api/izin/:id/langkah', requireAuth, requireMatrix('izin', 'ubah', ...IZIN_KELOLA_ROLES), (req, res) => {
+app.put('/api/izin/:id/langkah', requireAuth, requireMatrixOrFungsi('izin', 'ubah', ['OPERATOR_BIMKEMAS'], ...IZIN_KELOLA_ROLES), (req, res) => {
   const row = db.prepare('SELECT * FROM izin WHERE id=?').get(req.params.id);
   if (!row) return res.status(404).json({ error: 'Izin tidak ditemukan' });
   const k = getKlienFor(req.user, row.klien_id);
@@ -4969,7 +5238,7 @@ app.put('/api/izin/:id/langkah', requireAuth, requireMatrix('izin', 'ubah', ...I
   logAkt(row.klien_id, req.user.id, 'Izin maju tahap', `Izin #${row.id} (${row.jenis}) → ${IZIN_STEP_LABEL[tahap] || tahap}`);
   res.json({ ok: true, status: tahap });
 });
-app.post('/api/izin/:id/pengawasan', requireAuth, requireMatrix('izin', 'ubah', ...IZIN_KELOLA_ROLES), (req, res) => {
+app.post('/api/izin/:id/pengawasan', requireAuth, requireMatrixOrFungsi('izin', 'ubah', ['OPERATOR_BIMKEMAS'], ...IZIN_KELOLA_ROLES), (req, res) => {
   const row = db.prepare('SELECT * FROM izin WHERE id=?').get(req.params.id);
   if (!row) return res.status(404).json({ error: 'Izin tidak ditemukan' });
   const k = getKlienFor(req.user, row.klien_id);
@@ -4997,7 +5266,7 @@ app.get('/api/pengawasan', requireAuth, (req, res) => {
   else { const { limit, offset } = pageParams(req); rows = db.prepare(sql + ' LIMIT ? OFFSET ?').all(...params, limit, offset); }
   res.json(pagedResult(req, rows, total));
 });
-app.post('/api/pengawasan', requireAuth, requireMatrix('pengawasan', 'buat', ...IZIN_KELOLA_ROLES), (req, res) => {
+app.post('/api/pengawasan', requireAuth, requireMatrixOrFungsi('pengawasan', 'buat', ['OPERATOR_BIMKEMAS'], ...IZIN_KELOLA_ROLES), (req, res) => {
   const b = req.body || {};
   const k = getKlienFor(req.user, b.klien_id);
   if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
@@ -5025,7 +5294,7 @@ app.get('/api/pengawasan/:id', requireAuth, (req, res) => {
   if (!k || k === 'forbidden') return res.status(403).json({ error: 'Tidak berhak atas klien ini' });
   res.json(row);
 });
-app.put('/api/pengawasan/:id', requireAuth, requireMatrix('pengawasan', 'ubah', ...IZIN_KELOLA_ROLES), (req, res) => {
+app.put('/api/pengawasan/:id', requireAuth, requireMatrixOrFungsi('pengawasan', 'ubah', ['OPERATOR_BIMKEMAS'], ...IZIN_KELOLA_ROLES), (req, res) => {
   const row = db.prepare('SELECT * FROM pengawasan WHERE id=?').get(req.params.id);
   if (!row) return res.status(404).json({ error: 'Pengawasan tidak ditemukan' });
   const k = getKlienFor(req.user, row.klien_id);
@@ -5049,7 +5318,7 @@ app.put('/api/pengawasan/:id', requireAuth, requireMatrix('pengawasan', 'ubah', 
   logAkt(row.klien_id, req.user.id, 'Pengawasan diperbarui', `Pengawasan #${row.id} (${row.jenis_pengawasan}) diperbarui`);
   res.json({ ok: true });
 });
-app.put('/api/pengawasan/:id/langkah', requireAuth, requireMatrix('pengawasan', 'ubah', ...IZIN_KELOLA_ROLES), (req, res) => {
+app.put('/api/pengawasan/:id/langkah', requireAuth, requireMatrixOrFungsi('pengawasan', 'ubah', ['OPERATOR_BIMKEMAS'], ...IZIN_KELOLA_ROLES), (req, res) => {
   const row = db.prepare('SELECT * FROM pengawasan WHERE id=?').get(req.params.id);
   if (!row) return res.status(404).json({ error: 'Pengawasan tidak ditemukan' });
   const k = getKlienFor(req.user, row.klien_id);
@@ -5078,7 +5347,7 @@ app.get('/api/pemanggilan', requireAuth, (req, res) => {
   if (req.query.pelanggaran_id) { where += ' AND pm.pelanggaran_id = ?'; params.push(req.query.pelanggaran_id); }
   res.json(db.prepare(`SELECT pm.*, k.nama AS klien_nama FROM pemanggilan pm JOIN klien k ON k.id=pm.klien_id WHERE ${where} ORDER BY pm.klien_id, pm.nomor`).all(...params));
 });
-app.post('/api/pemanggilan', requireAuth, requireMatrix('pengawasan', 'buat', ...IZIN_KELOLA_ROLES), (req, res) => {
+app.post('/api/pemanggilan', requireAuth, requireMatrixOrFungsi('pengawasan', 'buat', ['OPERATOR_BIMKEMAS'], ...IZIN_KELOLA_ROLES), (req, res) => {
   const b = req.body || {};
   const k = getKlienFor(req.user, b.klien_id);
   if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
@@ -5108,7 +5377,7 @@ app.post('/api/pemanggilan', requireAuth, requireMatrix('pengawasan', 'buat', ..
   logAkt(k.id, req.user.id, 'Surat pemanggilan dibuat', `Pemanggilan ke-${nomor} (${cara})`);
   res.json({ ok: true, id: info.lastInsertRowid, nomor });
 });
-app.put('/api/pemanggilan/:id', requireAuth, requireMatrix('pengawasan', 'ubah', ...IZIN_KELOLA_ROLES), (req, res) => {
+app.put('/api/pemanggilan/:id', requireAuth, requireMatrixOrFungsi('pengawasan', 'ubah', ['OPERATOR_BIMKEMAS'], ...IZIN_KELOLA_ROLES), (req, res) => {
   const p = db.prepare('SELECT * FROM pemanggilan WHERE id=?').get(req.params.id);
   if (!p) return res.status(404).json({ error: 'Pemanggilan tidak ditemukan' });
   const k = getKlienFor(req.user, p.klien_id);
@@ -5327,7 +5596,7 @@ app.post('/api/klien/:id/klasifikasi', requireAuth, (req, res) => {
 });
 // Transisi tahap: DIAJUKAN -> (re-assessment: Litmas + klasifikasi baru) ->
 // Sidang TPP tahap -> SELESAI. Program tahap berikutnya ditetapkan TPP.
-app.post('/api/klien/:id/transisi-tahap', requireAuth, (req, res) => {
+app.post('/api/klien/:id/transisi-tahap', requireAuth, requireMatrixOrFungsi('tahap', 'buat', ['OPERATOR_BIMKEMAS'], 'KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU'), (req, res) => {
   const k = getKlienFor(req.user, req.params.id);
   if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
   if (k === 'forbidden') return res.status(403).json({ error: 'Klien ini bukan caseload Anda / bukan seksi Anda' });
@@ -5379,7 +5648,7 @@ app.post('/api/klien/:id/transisi-tahap', requireAuth, (req, res) => {
 // Lengkapi transisi yang sudah DIAJUKAN: re-assessment (Litmas + klasifikasi
 // risiko baru) lalu Sidang TPP tahap. Bila keduanya sudah ada, transisi
 // SELESAI dan tahap klien maju.
-app.put('/api/transisi-tahap/:id', requireAuth, (req, res) => {
+app.put('/api/transisi-tahap/:id', requireAuth, requireMatrixOrFungsi('tahap', 'ubah', ['OPERATOR_BIMKEMAS'], 'KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU'), (req, res) => {
   const t = db.prepare('SELECT * FROM transisi_tahap WHERE id=?').get(req.params.id);
   if (!t) return res.status(404).json({ error: 'Transisi tidak ditemukan' });
   const k = getKlienFor(req.user, t.klien_id);
@@ -5459,7 +5728,7 @@ app.post('/api/klien/:id/program-pengakhiran', requireAuth, (req, res) => {
   logAkt(k.id, req.user.id, 'Matriks program pengakhiran disusun', `Program pengakhiran #${info.lastInsertRowid} (${b.matriks.length} program)`);
   res.json({ ok: true, id: info.lastInsertRowid });
 });
-app.put('/api/program-pengakhiran/:id', requireAuth, (req, res) => {
+app.put('/api/program-pengakhiran/:id', requireAuth, requireMatrixOrFungsi('tahap', 'ubah', ['OPERATOR_BIMKEMAS'], 'KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU'), (req, res) => {
   const pp = db.prepare('SELECT * FROM program_pengakhiran WHERE id=?').get(req.params.id);
   if (!pp) return res.status(404).json({ error: 'Program pengakhiran tidak ditemukan' });
   const k = getKlienFor(req.user, pp.klien_id);
@@ -5496,7 +5765,7 @@ app.get('/api/kelompok-layanan', requireAuth, (req, res) => {
   if (req.query.id) return res.json(rows.filter(r => String(r.id) === String(req.query.id)));
   res.json(rows);
 });
-app.post('/api/kelompok-layanan', requireAuth, requireMatrix('kelompok', 'buat', ...KELOMPOK_ROLES), (req, res) => {
+app.post('/api/kelompok-layanan', requireAuth, requireMatrixOrFungsi('kelompok', 'buat', ['OPERATOR_BIMKEMAS'], ...KELOMPOK_ROLES), (req, res) => {
   const b = req.body || {};
   if (!['WILAYAH', 'UPT'].includes(b.tingkat)) return res.status(400).json({ error: 'tingkat harus WILAYAH atau UPT' });
   if (!b.nama || !String(b.nama).trim()) return res.status(400).json({ error: 'nama kelompok wajib diisi' });
@@ -5514,7 +5783,7 @@ app.get('/api/kelompok-layanan/:id', requireAuth, (req, res) => {
     info_klien: db.prepare('SELECT ki.*, k.nama AS klien_nama FROM kelompok_info_klien ki JOIN klien k ON k.id=ki.klien_id WHERE ki.kelompok_id=? ORDER BY ki.tgl_lapor DESC').all(kl.id),
   });
 });
-app.put('/api/kelompok-layanan/:id', requireAuth, requireMatrix('kelompok', 'ubah', ...KELOMPOK_ROLES), (req, res) => {
+app.put('/api/kelompok-layanan/:id', requireAuth, requireMatrixOrFungsi('kelompok', 'ubah', ['OPERATOR_BIMKEMAS'], ...KELOMPOK_ROLES), (req, res) => {
   const kl = db.prepare('SELECT * FROM kelompok_layanan WHERE id=?').get(req.params.id);
   if (!kl) return res.status(404).json({ error: 'Kelompok tidak ditemukan' });
   const b = req.body || {};
@@ -5522,7 +5791,7 @@ app.put('/api/kelompok-layanan/:id', requireAuth, requireMatrix('kelompok', 'uba
     .run(b.nama || null, b.no_sk !== undefined ? b.no_sk : kl.no_sk, b.tgl_sk !== undefined ? b.tgl_sk : kl.tgl_sk, b.ketua !== undefined ? b.ketua : kl.ketua, kl.id);
   res.json({ ok: true });
 });
-app.post('/api/kelompok-layanan/:id/anggota', requireAuth, requireMatrix('kelompok', 'ubah', ...KELOMPOK_ROLES), (req, res) => {
+app.post('/api/kelompok-layanan/:id/anggota', requireAuth, requireMatrixOrFungsi('kelompok', 'ubah', ['OPERATOR_BIMKEMAS'], ...KELOMPOK_ROLES), (req, res) => {
   const kl = db.prepare('SELECT * FROM kelompok_layanan WHERE id=?').get(req.params.id);
   if (!kl) return res.status(404).json({ error: 'Kelompok tidak ditemukan' });
   const b = req.body || {};
@@ -5531,7 +5800,7 @@ app.post('/api/kelompok-layanan/:id/anggota', requireAuth, requireMatrix('kelomp
     .run(kl.id, b.unsur, b.nama_anggota || null, b.peran || null, b.kontak || null);
   res.json({ ok: true, id: info.lastInsertRowid });
 });
-app.post('/api/kelompok-layanan/:id/rapat', requireAuth, requireMatrix('kelompok', 'ubah', ...KELOMPOK_ROLES), (req, res) => {
+app.post('/api/kelompok-layanan/:id/rapat', requireAuth, requireMatrixOrFungsi('kelompok', 'ubah', ['OPERATOR_BIMKEMAS'], ...KELOMPOK_ROLES), (req, res) => {
   const kl = db.prepare('SELECT * FROM kelompok_layanan WHERE id=?').get(req.params.id);
   if (!kl) return res.status(404).json({ error: 'Kelompok tidak ditemukan' });
   const b = req.body || {};
@@ -5540,7 +5809,7 @@ app.post('/api/kelompok-layanan/:id/rapat', requireAuth, requireMatrix('kelompok
     .run(kl.id, b.tanggal, b.agenda || null, b.hasil || null, req.user.id);
   res.json({ ok: true, id: info.lastInsertRowid });
 });
-app.post('/api/kelompok-layanan/:id/info-klien', requireAuth, requireMatrix('kelompok', 'ubah', ...KELOMPOK_ROLES), (req, res) => {
+app.post('/api/kelompok-layanan/:id/info-klien', requireAuth, requireMatrixOrFungsi('kelompok', 'ubah', ['OPERATOR_BIMKEMAS'], ...KELOMPOK_ROLES), (req, res) => {
   const kl = db.prepare('SELECT * FROM kelompok_layanan WHERE id=?').get(req.params.id);
   if (!kl) return res.status(404).json({ error: 'Kelompok tidak ditemukan' });
   const b = req.body || {};

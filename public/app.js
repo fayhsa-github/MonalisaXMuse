@@ -229,6 +229,20 @@ async function loadHakAksesSaya() {
 }
 function hakLihat(modul) { return HAK && HAK[modul] ? !!HAK[modul].lihat : null; }
 function hakAksi(modul, aksi) { return HAK && HAK[modul] ? !!HAK[modul][aksi] : null; }
+
+/* ---------- Fungsi Tugas v1.10 ---------- */
+// FUNGSI_SAYA = {fungsi: [...yang dipegang...], hak: {modul: {lihat,submit,edit,hapus}}}
+// — dipakai chip "Fungsi saya" di Beranda & modal Atur Fungsi.
+let FUNGSI_SAYA = null;
+async function loadFungsiSaya() {
+  try { FUNGSI_SAYA = await api('/api/fungsi/saya'); }
+  catch (e) { FUNGSI_SAYA = null; }
+}
+function fungsiSayaList() { return (FUNGSI_SAYA && FUNGSI_SAYA.fungsi) || []; }
+function fungsiChipHTML(f) {
+  const oto = f.otomatis_dari_jabatan || f.otomatis;
+  return `<span class="chip${oto ? '' : ' gold'}" title="${esc(f.deskripsi || f.nama)}">${esc(f.nama)}${oto ? ' <span class="muted">• Otomatis</span>' : ''}</span>`;
+}
 function toggleSidebar(force) {
   const sb = $('#sidebar'), sc = $('#sideScrim');
   const open = force !== undefined ? force : !sb.classList.contains('open');
@@ -258,6 +272,7 @@ function navItems() {
     ['referensi', 'Referensi', 'book', 'Data Master'],
     ['users', 'Manajemen User', 'shield', 'Data Master', ['KEPALA', 'ADMIN_TU']],
     ['hak-akses', 'Hak Akses', 'shield', 'Data Master', ['ADMIN_TU']],
+    ['fungsi', 'Fungsi Tugas', 'shield', 'Data Master', ['ADMIN_TU']],
   ];
   // v1.7 — menu dirender dari matriks hak akses (GET /api/hak-akses/saya
   // saat login). Bila matriks belum dimuat, pakai daftar peran lama.
@@ -297,7 +312,8 @@ async function start() {
   $('#sideAvatar').textContent = av; $('#sideAvatar').className = 'avatar ' + cls;
   $('#topAvatar').textContent = av; $('#topAvatar').className = 'avatar sm ' + cls;
   // v1.7 — matriks hak akses dimuat dulu supaya menu dirender sesuai hak user.
-  await loadHakAksesSaya(); bangunNav();
+  // v1.10 — fungsi tugas yang dipegang ikut dimuat (chip "Fungsi saya").
+  await loadHakAksesSaya(); await loadFungsiSaya(); bangunNav();
   $('#todayChip').textContent = '📅 ' + new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   await loadRefs(); show('dashboard');
 }
@@ -432,6 +448,7 @@ async function show(view, arg) {
   if (view === 'referensi') { setPage('Referensi', 'Master data dropdown — bukan ketik bebas'); v.innerHTML = skeleton(2); await renderReferensi(v); return; }
   if (view === 'users') { setPage('Manajemen User', 'Akun, peran, seksi & status aktif'); v.innerHTML = skeleton(2); await renderUsers(v); return; }
   if (view === 'hak-akses') { setPage('Hak Akses', 'Matriks hak akses modul × peran — hanya Admin TU'); v.innerHTML = skeleton(2); await renderHakAkses(v); return; }
+  if (view === 'fungsi') { setPage('Fungsi Tugas', 'Tugas & fungsi pegawai — hak akses per fungsi (hanya Admin TU)'); v.innerHTML = skeleton(2); await renderFungsi(v); return; }
 }
 
 /* ---------- Dashboard ---------- */
@@ -474,6 +491,7 @@ async function renderDashboard(v) {
 
   ${dashboardV16HTML(d)}
   ${dashboardPerbaikanHTML(d)}
+  ${dashboardFungsiHTML()}
 
   <div class="card anim-in-2">
     <div class="card-head"><h3>Alur Proses Bisnis — Pipeline Pembimbingan</h3><span class="chip">Registrasi → Selesai</span></div>
@@ -1741,12 +1759,13 @@ function renderUsersList() {
   const bisaUbah = userBisaUbah();
   const saya = ME ? ME.id : null;
   if (!rows.length) { box.innerHTML = '<p class="muted">Tidak ada user yang cocok dengan filter.</p>'; return; }
-  box.innerHTML = `<div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>User</th><th>Peran</th><th>Seksi</th><th>Status</th>${bisaUbah ? '<th></th>' : ''}</tr></thead><tbody>
+  box.innerHTML = `<div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>User</th><th>Peran</th><th>Fungsi</th><th>Seksi</th><th>Status</th>${bisaUbah ? '<th></th>' : ''}</tr></thead><tbody>
   ${rows.map(u => `<tr><td><div class="cell-name"><div class="avatar sm ${avClass(u.nama)}">${initials(u.nama)}</div><div><b>${esc(u.nama)}</b><span>@${esc(u.username)}</span></div></div></td>
-    <td>${peranBadge(u)}</td><td>${esc(u.seksi)}</td>
+    <td>${peranBadge(u)}</td><td><div class="info-chips" style="margin-top:0">${(u.fungsi || []).map(fungsiChipHTML).join('') || '<span class="muted small">—</span>'}</div></td><td>${esc(u.seksi)}</td>
     <td>${u.aktif ? '<span class="badge"><span class="dot"></span>Aktif</span>' : '<span class="badge danger">Nonaktif</span>'} ${u.must_change_password ? '<span class="badge warn">Wajib ganti password</span>' : ''}</td>
     ${bisaUbah ? `<td style="white-space:nowrap">
       <button class="ghost sm" onclick="openUserEditor(${u.id})">Ubah</button>
+      ${can(['ADMIN_TU']) ? `<button class="ghost sm" onclick="openAturFungsiModal(${u.id})">Atur Fungsi</button>` : ''}
       <button class="ghost sm" onclick="openResetPwModal(${u.id},'${esc(u.username)}')">Reset password</button>
       ${u.id === saya ? '' : `<button class="${u.aktif ? 'danger' : 'primary'} sm" onclick="askToggleAktif(${u.id}, ${u.aktif ? 0 : 1}, '${esc(u.nama)}')">${u.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>`}
     </td>` : ''}</tr>`).join('')}
@@ -1899,6 +1918,99 @@ function resetHakAkses() {
     try { await api('/api/hak-akses/reset', { method: 'POST' }); toast('Hak akses dikembalikan ke bawaan.'); await loadHakAksesSaya(); bangunNav(); show('hak-akses'); }
     catch (e) { toast(e.message, 'err'); }
   });
+}
+
+/* ---------- Fungsi Tugas (v1.10 — hanya Admin TU) ---------- */
+// Kolom hak per fungsi: Lihat / Submit / Edit / Hapus. "Submit" =
+// mengajukan/mengirim dalam alur (≈ "Buat" di matriks peran). Hapus
+// TIDAK bisa diberikan lewat fungsi (hanya Kepala/Kasi/Admin TU lewat
+// matriks Hak Akses) — kolomnya tampil terkunci. Modul 'users' &
+// 'hak-akses' juga tidak bisa diberikan lewat fungsi.
+const FUNGSI_AKSI = [['lihat', 'Lihat', 'L'], ['submit', 'Submit', 'S'], ['edit', 'Edit', 'E'], ['hapus', 'Hapus', 'H']];
+const FUNGSI_MODUL_TERKUNCI = ['users', 'hak-akses'];
+let FUNGSI_ALL = null, FUNGSI_PILIH = null;
+async function renderFungsi(v) {
+  let d;
+  try { d = await api('/api/fungsi'); } catch (e) { v.innerHTML = `<div class="alert">Gagal memuat fungsi tugas: ${esc(e.message)}</div>`; return; }
+  FUNGSI_ALL = d;
+  if (!FUNGSI_PILIH || !d.fungsi.some(f => f.kode === FUNGSI_PILIH)) FUNGSI_PILIH = d.fungsi[0] ? d.fungsi[0].kode : null;
+  const pilih = d.fungsi.find(f => f.kode === FUNGSI_PILIH);
+  const modulTampil = (d.modul || []).filter(m => !FUNGSI_MODUL_TERKUNCI.includes(m.kode));
+  const cellHTML = (m) => {
+    const awal = (pilih.hak && pilih.hak[m.kode]) || { lihat: false, submit: false, edit: false, hapus: false };
+    return FUNGSI_AKSI.map(([aksi, label, huruf]) => {
+      const on = awal[aksi] ? ' checked' : '';
+      const dis = aksi === 'hapus' ? ' disabled' : '';
+      return `<label class="hak-cb cb-${aksi === 'submit' ? 'buat' : aksi === 'edit' ? 'ubah' : aksi}" title="${label}${aksi === 'hapus' ? ' — tidak bisa lewat fungsi' : ''}"><input type="checkbox" data-modul="${m.kode}" data-aksi="${aksi}"${on}${dis}>${huruf}</label>`;
+    }).join('');
+  };
+  v.innerHTML = `<div class="card anim-in-1"><div class="card-head"><div><h2>Fungsi Tugas</h2>
+    <p class="muted" style="margin:0">Satu pegawai boleh memegang <b>lebih dari satu fungsi</b> — haknya digabung (union) dengan hak peran. Fungsi hanya <b>menambah</b> izin, tidak pernah mencabut. Perubahan berlaku <b>segera</b>.</p></div>
+    <div class="btn-row"><button class="ghost" onclick="resetFungsiHak()">Kembalikan ke bawaan</button><button class="primary" onclick="simpanFungsiHak()">Simpan Perubahan</button></div></div>
+  <p class="hint">Legenda: <b class="cb-lihat-txt">L</b> = Lihat (menu tampil) &nbsp;•&nbsp; <b class="cb-buat-txt">S</b> = Submit (mengajukan/mengirim dalam alur — mis. membuat registrasi, memberi hasil Anev) &nbsp;•&nbsp; <b class="cb-ubah-txt">E</b> = Edit &nbsp;•&nbsp; <b class="cb-hapus-txt">H</b> = Hapus — <b>terkunci</b>: hapus hanya Kepala/Kasi/Admin TU (atur di matriks Hak Akses). Modul Manajemen User &amp; Hak Akses tidak bisa diberikan lewat fungsi.</p>
+  <div class="tabs" role="tablist">${d.fungsi.map(f => `<button type="button" role="tab" aria-selected="${f.kode === FUNGSI_PILIH}" class="${f.kode === FUNGSI_PILIH ? 'active' : ''}" onclick="pilihFungsi('${f.kode}')">${esc(f.nama)} ${f.otomatis ? '<span class="tab-count">• Otomatis</span>' : ''}</button>`).join('')}</div>
+  ${pilih ? `<div class="card anim-in-2"><div class="card-head"><div><h3>${esc(pilih.nama)} ${pilih.otomatis ? '<span class="badge gold">Otomatis dari jabatan</span>' : '<span class="badge">Di-assign manual</span>'}</h3>
+    <p class="muted" style="margin:0">${esc(pilih.deskripsi || '')}${pilih.otomatis ? ' — tidak bisa di-assign/cabut manual; dipegang otomatis sesuai jabatan pegawai.' : ' — di-assign ke pegawai lewat Manajemen User → Atur Fungsi.'}</p></div></div>
+  <div class="table-wrap"><table class="hak-table"><thead><tr><th>Modul</th><th>Hak fungsi ini</th></tr></thead><tbody>
+  ${modulTampil.map(m => `<tr><td><b>${esc(m.label)}</b><div class="muted small">${esc(m.deskripsi)}</div></td><td><div class="hak-cell">${cellHTML(m)}</div></td></tr>`).join('')}
+  </tbody></table></div></div>` : '<p class="muted">Belum ada fungsi.</p>'}</div>`;
+}
+function pilihFungsi(kode) { FUNGSI_PILIH = kode; show('fungsi'); }
+function kumpulFungsiHak() {
+  const out = [];
+  document.querySelectorAll('#appView input[type="checkbox"][data-modul]').forEach(el => {
+    let m = out.find(x => x.modul === el.dataset.modul);
+    if (!m) { m = { modul: el.dataset.modul, lihat: 0, submit: 0, edit: 0, hapus: 0 }; out.push(m); }
+    m[el.dataset.aksi] = el.checked ? 1 : 0;
+  });
+  return out;
+}
+async function simpanFungsiHak() {
+  const pilih = (FUNGSI_ALL && FUNGSI_ALL.fungsi || []).find(f => f.kode === FUNGSI_PILIH);
+  if (!pilih) { toast('Pilih fungsi dulu.', 'err'); return; }
+  const hak = kumpulFungsiHak();
+  if (!hak.length) { toast('Tidak ada perubahan.', 'err'); return; }
+  try {
+    await api('/api/fungsi/' + pilih.id + '/hak', { method: 'PUT', body: JSON.stringify({ hak }) });
+    toast('Hak fungsi ' + pilih.nama + ' diperbarui — berlaku segera.');
+    await loadHakAksesSaya(); await loadFungsiSaya(); bangunNav(); show('fungsi');
+  } catch (e) { toast(e.message, 'err'); }
+}
+function resetFungsiHak() {
+  const pilih = (FUNGSI_ALL && FUNGSI_ALL.fungsi || []).find(f => f.kode === FUNGSI_PILIH);
+  if (!pilih) { toast('Pilih fungsi dulu.', 'err'); return; }
+  confirmModal('Kembalikan hak fungsi ke bawaan?', 'Hak fungsi ' + pilih.nama + ' dikembalikan ke aturan bawaan (§5 rancangan v1.10). Lanjutkan?', 'Ya, kembalikan', async () => {
+    try { await api('/api/fungsi/' + pilih.id + '/reset', { method: 'POST' }); toast('Hak fungsi ' + pilih.nama + ' dikembalikan ke bawaan.'); await loadHakAksesSaya(); await loadFungsiSaya(); show('fungsi'); }
+    catch (e) { toast(e.message, 'err'); }
+  });
+}
+// --- Atur Fungsi di Manajemen User (Admin TU; Kepala bisa lihat) ---
+async function openAturFungsiModal(userId) {
+  const u = USERS_ALL.find(x => x.id === userId);
+  if (!u) { toast('User tidak ditemukan.', 'err'); return; }
+  let d;
+  try { d = await api('/api/fungsi'); } catch (e) { toast(e.message, 'err'); return; }
+  const dipegang = new Set((u.fungsi || []).filter(f => !f.otomatis).map(f => f.kode));
+  const manual = d.fungsi.filter(f => !f.otomatis);
+  const oto = d.fungsi.filter(f => f.otomatis);
+  openModal('Atur Fungsi — ' + u.nama,
+    `<p class="muted">Satu pegawai boleh memegang <b>lebih dari satu fungsi</b> — haknya digabung (union) dengan hak peran. Fungsi otomatis dari jabatan tidak bisa diubah di sini.</p>
+    <div class="form-grid">${manual.map(f => `<label class="chk"><input type="checkbox" data-fungsi-kode="${f.kode}" data-fungsi-id="${f.id}" ${dipegang.has(f.kode) ? 'checked' : ''}> <span><b>${esc(f.nama)}</b><br><span class="muted small">${esc(f.deskripsi)}</span></span></label>`).join('')}</div>
+    <p class="hint">Otomatis dari jabatan: ${oto.map(f => esc(f.nama) + ' — ' + ((u.fungsi || []).some(x => x.kode === f.kode) ? 'dipegang ✓' : 'tidak dipegang (' + (f.kode === 'PEJABAT' ? 'jabatan bukan Kepala/Kasi/Kasubsi' : 'jabatan bukan PK') + ')')).join(' • ')}</p>`,
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="submitAturFungsi(${u.id})">Simpan Fungsi</button>`);
+}
+async function submitAturFungsi(userId) {
+  const u = USERS_ALL.find(x => x.id === userId);
+  const dipegang = new Set((u.fungsi || []).filter(f => !f.otomatis).map(f => f.kode));
+  const rows = [...document.querySelectorAll('input[data-fungsi-kode]')];
+  try {
+    for (const el of rows) {
+      const kode = el.dataset.fungsiKode, id = Number(el.dataset.fungsiId);
+      if (el.checked && !dipegang.has(kode)) await api('/api/users/' + userId + '/fungsi', { method: 'POST', body: JSON.stringify({ fungsi_id: id }) });
+      if (!el.checked && dipegang.has(kode)) await api('/api/users/' + userId + '/fungsi/' + id, { method: 'DELETE' });
+    }
+    closeModal(); toast('Fungsi diperbarui.'); show('users');
+  } catch (e) { toast(e.message, 'err'); }
 }
 
 /* ================= MONALISA v1.2 — modul baru ================= */
@@ -4168,6 +4280,15 @@ function dashboardV16HTML(d) {
     <div class="stat accent-red"><div class="stat-icon">${ico('gavel', 20)}</div><b data-count="${d.sidangMenungguFinalisasi || 0}">0</b><span>Sidang menunggu finalisasi</span><div class="stat-sub">Menunggu upload laporan bertandatangan • <button class="linklike" onclick="show('sidang')">Buka Sidang →</button></div></div>
   </div>
   ${beban.length ? `<div class="notice" style="margin-top:12px"><b>⚠ Rasio beban PK 1:10 (Standar Bimbingan 2016):</b> ${beban.map(p => esc(p.nama) + ' (' + p.jumlah + ' klien aktif)').join(', ')} — peringatan, bukan pembatas keras.</div>` : ''}</div>`;
+}
+
+/* ---------- v1.10: Fungsi Tugas ---------- */
+// Kartu dashboard — baris chip fungsi yang dipegang user yang login.
+function dashboardFungsiHTML() {
+  const list = fungsiSayaList();
+  if (!list.length) return '';
+  return `<div class="card anim-in-2"><div class="card-head"><div><h3>Fungsi saya</h3><p class="muted" style="margin:0">Tugas/fungsi yang Anda pegang — haknya digabung (union) dengan hak peran Anda. Satu orang boleh memegang lebih dari satu fungsi.</p></div>${can(['ADMIN_TU']) ? '<button class="ghost sm" onclick="show(\'fungsi\')">Kelola Fungsi Tugas →</button>' : ''}</div>
+  <div class="info-chips">${list.map(fungsiChipHTML).join('')}</div></div>`;
 }
 
 /* ---------- v1.9: Data Perlu Perbaikan ---------- */
