@@ -2558,5 +2558,25 @@
  {
   "nama": "Badan Reserse Kriminal",
   "jenis": "APH"
+ },
+ {
+  "nama": "Polsek Tanjung Duren",
+  "jenis": "APH"
+ },
+ {
+  "nama": "Lapas Kelas II B Garut",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Gunung Sindur",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Warung Kiara",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Anak Wanita Tangerang",
+  "jenis": "LAPAS"
  }
 ]

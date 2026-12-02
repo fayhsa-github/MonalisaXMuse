@@ -547,6 +547,64 @@ function migrateV17() {
 }
 migrateV17();
 
+// ---------- Migrasi v1.8 — upsert seed referensi baru (jawaban §11 no.4/5/6) ----------
+// seedJson v1.5 hanya jalan saat tabel masih kosong, jadi DB yang sudah
+// ter-seed tidak mendapat baris referensi baru. migrateV18 meng-upsert isi
+// db/ref-*.json ke DB yang sudah ada (idempotent, aman di-start ulang):
+//  - tabel master ber-UNIQUE(nama): INSERT OR IGNORE.
+//  - ref_jenis_litmas: cocokkan (kelompok, kode); gabung ejaan 'Assesment' -> 'Asesmen'.
+//  - ref_tindak_pidana (tanpa UNIQUE): cocokkan (pasal, undang_undang, perkara);
+//    baris baru di-INSERT; baris lama yang masih perlu_dilengkapi=1 &
+//    kategorinya masih NULL dilengkapi dari JSON (edit manual dihormati:
+//    baris yang kategorinya sudah terisi tidak disentuh).
+function migrateV18() {
+  const bacaJson = (berkas) => {
+    try { const p = path.join(__dirname, 'db', berkas); return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : []; }
+    catch (e) { console.log('Migrasi v1.8: baca ' + berkas + ' gagal:', e.message); return []; }
+  };
+  const upsertMaster = (tabel, berkas, kolom) => {
+    try {
+      const seed = bacaJson(berkas);
+      const ins = db.prepare(`INSERT OR IGNORE INTO ${tabel} (${kolom.join(',')}) VALUES (${kolom.map(() => '?').join(',')})`);
+      let n = 0;
+      for (const r of seed) n += ins.run(...kolom.map(k => r[k] ?? null)).changes;
+      if (n > 0) console.log(`Migrasi v1.8: ${tabel} ditambah ${n} baris seed baru`);
+    } catch (e) { console.log(`Migrasi v1.8: upsert ${tabel} dilewati:`, e.message); }
+  };
+  upsertMaster('ref_upt_aph', 'ref-upt-aph.json', ['nama', 'jenis']);
+  upsertMaster('ref_pendidikan', 'ref-pendidikan.json', ['nama', 'urutan']);
+  upsertMaster('ref_pekerjaan', 'ref-pekerjaan.json', ['nama']);
+  upsertMaster('ref_hubungan', 'ref-hubungan.json', ['nama']);
+  try {
+    db.prepare(`UPDATE ref_jenis_litmas SET jenis='Asesmen' WHERE jenis='Assesment'`).run();
+    const seed = bacaJson('ref-jenis-litmas.json');
+    const cari = db.prepare(`SELECT id FROM ref_jenis_litmas WHERE kelompok=? AND COALESCE(kode,'')=COALESCE(?,'')`);
+    const ins = db.prepare(`INSERT INTO ref_jenis_litmas (kelompok,jenis,kode,nama_litmas) VALUES (?,?,?,?)`);
+    let n = 0;
+    for (const r of seed) if (!cari.get(r.kelompok, r.kode ?? null)) { ins.run(r.kelompok, r.jenis, r.kode ?? null, r.nama_litmas ?? null); n++; }
+    if (n > 0) console.log(`Migrasi v1.8: ref_jenis_litmas ditambah ${n} baris seed baru`);
+  } catch (e) { console.log('Migrasi v1.8: upsert ref_jenis_litmas dilewati:', e.message); }
+  try {
+    const seed = bacaJson('ref-tindak-pidana.json');
+    const cari = db.prepare(`SELECT id, kategori, perlu_dilengkapi FROM ref_tindak_pidana WHERE COALESCE(pasal,'')=COALESCE(?,'') AND COALESCE(undang_undang,'')=COALESCE(?,'') AND COALESCE(perkara,'')=COALESCE(?,'')`);
+    const upd = db.prepare(`UPDATE ref_tindak_pidana SET kategori=?, kategori_nama=?, tindak_pidana=?, perlu_dilengkapi=? WHERE id=?`);
+    const ins = db.prepare(`INSERT INTO ref_tindak_pidana (perkara,pasal,undang_undang,aturan_uu,pasal_uu_perkara,kategori,kategori_nama,tindak_pidana,perlu_dilengkapi) VALUES (?,?,?,?,?,?,?,?,?)`);
+    let tambah = 0, lengkapi = 0;
+    for (const r of seed) {
+      const lama = cari.get(r.pasal ?? null, r.undang_undang ?? null, r.perkara ?? null);
+      if (!lama) {
+        ins.run(r.perkara || null, r.pasal || null, r.undang_undang || null, r.aturan_uu || null, r.pasal_uu_perkara || null, r.kategori ?? null, r.kategori_nama || null, r.tindak_pidana || null, r.perlu_dilengkapi ? 1 : 0);
+        tambah++;
+      } else if (lama.perlu_dilengkapi === 1 && (lama.kategori === null || lama.kategori === undefined)) {
+        upd.run(r.kategori ?? null, r.kategori_nama || null, r.tindak_pidana || null, r.perlu_dilengkapi ? 1 : 0, lama.id);
+        lengkapi++;
+      }
+    }
+    if (tambah || lengkapi) console.log(`Migrasi v1.8: ref_tindak_pidana ditambah ${tambah} baris, dilengkapi ${lengkapi} baris`);
+  } catch (e) { console.log('Migrasi v1.8: upsert ref_tindak_pidana dilewati:', e.message); }
+}
+migrateV18();
+
 // ---------- Helper hak akses (v1.7) ----------
 // bolehAkses: baca matriks; null bila baris tidak ada (fallback ke aturan lama).
 const HAK_AKSI_KOLOM = { lihat: 'boleh_lihat', buat: 'boleh_buat', ubah: 'boleh_ubah', hapus: 'boleh_hapus' };
@@ -2866,13 +2924,35 @@ function inferJenisDariNoRegister(noRegister) {
 // Varian ejaan nilai sumber -> nama kanonik referensi master. HARUS sama
 // dengan VARIAN_REF di migrasi_lib.py.
 const VARIAN_REF = {
-  pendidikan: { 'lulus sma/smk/ma': 'Lulus SMA', 'lulus smp/mts': 'Lulus SMP' },
+  // v1.8 (jawaban §11 no.6): 'Lulus SMA/SMK/MA' & 'Lulus SMP/MTs' kini entri
+  // kanonis sendiri — alias lama ke 'Lulus SMA'/'Lulus SMP' dihapus.
+  pendidikan: { s1: 'S-1', sarjana: 'S-1', slta: 'SMA', 'lulus/smk/ma': 'Lulus SMA/SMK/MA' },
   pekerjaan: {
-    wiraswasta: 'Wiraswasta / Wirausaha', wirausaha: 'Wiraswasta / Wirausaha',
-    security: 'Sekuriti', 'tukang parkir': 'Juru Parkir',
+    // v1.8: 'Wiraswasta' kini entri kanonis sendiri — alias lama
+    // 'wiraswasta' -> 'Wiraswasta / Wirausaha' dihapus.
+    wirausaha: 'Wiraswasta / Wirausaha',
+    security: 'Sekuriti', satpam: 'Sekuriti',
+    'tukang parkir': 'Juru Parkir', parkir: 'Juru Parkir',
     'tidak bekerja': 'Tidak Kerja / Pengangguran', 'tidak kerja': 'Tidak Kerja / Pengangguran',
+    berwirausaha: 'Wiraswasta', tunakarya: 'Tuna Karya',
+    mekanik: 'Teknisi Otomotif / Montir', montir: 'Teknisi Otomotif / Montir',
+    spg: 'SPG / SPB / Pramuniaga', sales: 'Sales/Marketing',
+    'sopir angkutan umum': 'Sopir Angkot', swasta: 'Karyawan Swasta',
+    ngamen: 'Pengamen',
   },
-  upt_aph: {}, hubungan: {},
+  // v1.8: nama panjang di data -> nama kanonis Fayhsa (Lapas Anak Wanita).
+  upt_aph: { 'lapas anak wanita kelas ii b tangerang': 'Lapas Anak Wanita Tangerang' },
+  // v1.8: varian ejaan/typo hubungan penjamin -> entri kanonis.
+  hubungan: {
+    'adik kandungg': 'Adik Kandung', 'adi kandung': 'Adik Kandung',
+    'kakak kandung klien': 'Kakak Kandung', 'adik kandungg klien': 'Adik Kandung',
+    isteri: 'Istri', sepupuh: 'Sepupu', 'bapak kandung': 'Ayah Kandung',
+    'kakak klien': 'Kakak', 'adik klien': 'Adik', 'ibu klien': 'Ibu',
+    'anak klien': 'Anak', 'anak kandung klien': 'Anak Kandung',
+    yayasan: 'Pihak Yayasan', 'ayah sambung': 'Ayah Tiri',
+    ipar: 'Saudara Ipar', 'kakek kandung': 'Kakek', 'ayah mertua': 'Mertua',
+    'kakak ipar klien': 'Kakak Ipar', 'paman klien': 'Paman',
+  },
 };
 const REF_MASTER_TABLES = { pendidikan: 'ref_pendidikan', pekerjaan: 'ref_pekerjaan', upt_aph: 'ref_upt_aph', hubungan: 'ref_hubungan' };
 // Cocokkan nilai sumber ke referensi master (case-insensitive + spasi +

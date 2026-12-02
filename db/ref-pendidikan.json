@@ -94,5 +94,77 @@
  {
   "nama": "S-3",
   "urutan": 24
+ },
+ {
+  "nama": "Lulus SMA/SMK/MA",
+  "urutan": 25
+ },
+ {
+  "nama": "Lulus SMP/MTs",
+  "urutan": 26
+ },
+ {
+  "nama": "SD",
+  "urutan": 27
+ },
+ {
+  "nama": "SMP",
+  "urutan": 28
+ },
+ {
+  "nama": "SMA",
+  "urutan": 29
+ },
+ {
+  "nama": "SMK",
+  "urutan": 30
+ },
+ {
+  "nama": "SMP/MTs/Setara",
+  "urutan": 31
+ },
+ {
+  "nama": "SMA/SMK/MA/Setara",
+  "urutan": 32
+ },
+ {
+  "nama": "Tidak Lulus SD",
+  "urutan": 33
+ },
+ {
+  "nama": "Tidak Lulus SMP/MTs",
+  "urutan": 34
+ },
+ {
+  "nama": "Tidak Lulus SMA/SMK/MA",
+  "urutan": 35
+ },
+ {
+  "nama": "Tidak Lulus SMP",
+  "urutan": 36
+ },
+ {
+  "nama": "Tidak Lulus SMA",
+  "urutan": 37
+ },
+ {
+  "nama": "PKBM PAKET A",
+  "urutan": 38
+ },
+ {
+  "nama": "PKBM PAKET B",
+  "urutan": 39
+ },
+ {
+  "nama": "Paket B",
+  "urutan": 40
+ },
+ {
+  "nama": "Paket C",
+  "urutan": 41
+ },
+ {
+  "nama": "STM",
+  "urutan": 42
  }
 ]

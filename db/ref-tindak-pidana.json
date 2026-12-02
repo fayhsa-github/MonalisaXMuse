@@ -555,10 +555,10 @@
   "undang_undang": "KUHP",
   "aturan_uu": "KUHP",
   "pasal_uu_perkara": "Pasal 204 KUHP",
-  "kategori": null,
-  "kategori_nama": null,
+  "kategori": 5,
+  "kategori_nama": "Ketertiban / Harta Benda (pencurian, pemerasan, pengancaman, pembakaran)",
   "tindak_pidana": "Membahayakan Nyawa",
-  "perlu_dilengkapi": 1
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Penyuapan",
@@ -3635,10 +3635,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "UU No. 1 Tahun 2023/ Pengeroyokan",
   "pasal_uu_perkara": "UU No. 1 Tahun 2023/ Pengeroyokan",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Pengeroyokan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Penganiayaan",
@@ -3646,10 +3646,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "UU No. 1 Tahun 2023/ Penganiayaan",
   "pasal_uu_perkara": "UU No. 1 Tahun 2023/ Penganiayaan",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Penganiayaan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Kepemilikan Senjata Tajam dan Api",
@@ -3657,10 +3657,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "UU No. 1 Tahun 2023/ Kepemilikan Senjata Tajam dan Api",
   "pasal_uu_perkara": "UU No. 1 Tahun 2023/ Kepemilikan Senjata Tajam dan Api",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Kepemilikan Senjata Tajam dan Api",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Perkelahian Masal",
@@ -3668,10 +3668,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "UU No. 1 Tahun 2023/ Perkelahian Masal",
   "pasal_uu_perkara": "UU No. 1 Tahun 2023/ Perkelahian Masal",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Perkelahian Masal",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Cukai",
@@ -3692,7 +3692,7 @@
   "pasal_uu_perkara": "Pasal 17 KUHP 2023",
   "kategori": null,
   "kategori_nama": null,
-  "tindak_pidana": "",
+  "tindak_pidana": "Percobaan",
   "perlu_dilengkapi": 1
  },
  {
@@ -3703,7 +3703,7 @@
   "pasal_uu_perkara": "Pasal 18 KUHP 2023",
   "kategori": null,
   "kategori_nama": null,
-  "tindak_pidana": "",
+  "tindak_pidana": "Percobaan",
   "perlu_dilengkapi": 1
  },
  {
@@ -3714,7 +3714,7 @@
   "pasal_uu_perkara": "Pasal 20 KUHP 2023",
   "kategori": null,
   "kategori_nama": null,
-  "tindak_pidana": "",
+  "tindak_pidana": "Penyertaan",
   "perlu_dilengkapi": 1
  },
  {
@@ -3725,7 +3725,7 @@
   "pasal_uu_perkara": "Pasal 21 KUHP 2023",
   "kategori": null,
   "kategori_nama": null,
-  "tindak_pidana": "",
+  "tindak_pidana": "Penyertaan",
   "perlu_dilengkapi": 1
  },
  {
@@ -3736,7 +3736,7 @@
   "pasal_uu_perkara": "Pasal 29 KUHP 2023",
   "kategori": null,
   "kategori_nama": null,
-  "tindak_pidana": "",
+  "tindak_pidana": "Daluarsa Aduan",
   "perlu_dilengkapi": 1
  },
  {
@@ -3745,10 +3745,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 170 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Pengeroyokan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Masuk Pekarangan Tanpa Hak",
@@ -3756,10 +3756,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 257 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 5,
+  "kategori_nama": "Ketertiban / Harta Benda (pencurian, pemerasan, pengancaman, pembakaran)",
+  "tindak_pidana": "Masuk Pekarangan Tanpa Hak",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Kekerasan Bersama Terhadap Orang/ Barang",
@@ -3767,10 +3767,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 262 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Kekerasan Bersama Terhadap Orang/ Barang",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Perintangan Penyidikan",
@@ -3778,10 +3778,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 278 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 2,
+  "kategori_nama": "Pidana Khusus (UU sektoral, korupsi, terorisme, pembunuhan)",
+  "tindak_pidana": "Perintangan Penyidikan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Senjata Api, Amunisi Bahan Peledak, dan Senjata Lain",
@@ -3789,10 +3789,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 306 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Senjata Api, Amunisi Bahan Peledak, dan Senjata Lain",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pembakaran dengan Sengaja",
@@ -3800,10 +3800,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 308 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 5,
+  "kategori_nama": "Ketertiban / Harta Benda (pencurian, pemerasan, pengancaman, pembakaran)",
+  "tindak_pidana": "Pembakaran dengan Sengaja",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Memaksa Orang Lain dengan kekerasan/ Ancaman Kekerasan",
@@ -3811,10 +3811,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 448 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Memaksa Orang Lain dengan kekerasan/ Ancaman Kekerasan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Laporan atau Pengaduan Palsu",
@@ -3822,10 +3822,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 361 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Laporan atau Pengaduan Palsu",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Keterangan Palsu diatas Sumpah",
@@ -3833,10 +3833,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 373 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Keterangan Palsu diatas Sumpah",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pemalsuan Surat/ Akta Otentik",
@@ -3844,10 +3844,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 395 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Pemalsuan Surat/ Akta Otentik",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pemalsuan Surat/ Akta Otentik",
@@ -3855,10 +3855,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 396 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Pemalsuan Surat/ Akta Otentik",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pemalsuan Surat/ Akta Otentik",
@@ -3866,10 +3866,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 397 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Pemalsuan Surat/ Akta Otentik",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pemalsuan Surat/ Akta Otentik",
@@ -3877,10 +3877,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 398 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Pemalsuan Surat/ Akta Otentik",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pemalsuan Surat/ Akta Otentik",
@@ -3888,10 +3888,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 399 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Pemalsuan Surat/ Akta Otentik",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pemalsuan Surat/ Akta Otentik",
@@ -3899,10 +3899,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 400 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Pemalsuan Surat/ Akta Otentik",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pemalsuan Mata Uang",
@@ -3910,10 +3910,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 374 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Pemalsuan Mata Uang",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pemalsuan Mata Uang",
@@ -3921,10 +3921,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 375 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Pemalsuan Mata Uang",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pemalsuan Mata Uang",
@@ -3932,10 +3932,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 376 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Pemalsuan Mata Uang",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pemalsuan Mata Uang",
@@ -3943,10 +3943,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 377 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Pemalsuan Mata Uang",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pemalsuan Mata Uang",
@@ -3954,10 +3954,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 378 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Pemalsuan Mata Uang",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pemalsuan Mata Uang",
@@ -3965,10 +3965,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 379 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Pemalsuan Mata Uang",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pemalsuan Mata Uang",
@@ -3976,10 +3976,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 380 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Pemalsuan Mata Uang",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pemalsuan Mata Uang",
@@ -3987,10 +3987,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 381 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Pemalsuan Mata Uang",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pemalsuan Materai",
@@ -3998,10 +3998,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 382 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Pemalsuan Materai",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Asal Usul Perkawinan",
@@ -4009,10 +4009,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 401 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Asal Usul Perkawinan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Asal Usul Perkawinan",
@@ -4020,10 +4020,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 402 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Asal Usul Perkawinan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Asal Usul Perkawinan",
@@ -4031,10 +4031,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 403 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Asal Usul Perkawinan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Asal Usul Perkawinan",
@@ -4042,10 +4042,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 404 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Asal Usul Perkawinan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Perzinaan",
@@ -4053,10 +4053,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 411 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Perzinaan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Perzinaan",
@@ -4064,10 +4064,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 412 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Perzinaan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Perzinaan",
@@ -4075,10 +4075,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 413 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Perzinaan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pencabulan",
@@ -4086,10 +4086,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 415 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Pencabulan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Perjudian",
@@ -4097,10 +4097,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 426 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 6,
+  "kategori_nama": "Pelanggaran / Penadahan / Perjudian",
+  "tindak_pidana": "Perjudian",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Perjudian",
@@ -4108,10 +4108,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 427 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 6,
+  "kategori_nama": "Pelanggaran / Penadahan / Perjudian",
+  "tindak_pidana": "Perjudian",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Penelantaran Orang",
@@ -4119,10 +4119,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 428 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Penelantaran Orang",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Penelantaran Orang",
@@ -4130,10 +4130,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 429 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Penelantaran Orang",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Penelantaran Anak",
@@ -4141,10 +4141,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 430 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Penelantaran Anak",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Penelantaran Orang",
@@ -4152,10 +4152,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 431 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Penelantaran Orang",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Penelantaran Orang",
@@ -4163,10 +4163,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 432 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Penelantaran Orang",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pencemaran",
@@ -4174,10 +4174,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 433 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Pencemaran",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Fitnah",
@@ -4185,10 +4185,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 434 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Fitnah",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Fitnah",
@@ -4196,10 +4196,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 435 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Fitnah",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Penghinaan Ringan",
@@ -4207,10 +4207,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 436 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Penghinaan Ringan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pengaduan Fitnah",
@@ -4218,10 +4218,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 437 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Pengaduan Fitnah",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Persangkaan Palsu",
@@ -4229,10 +4229,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 438 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Persangkaan Palsu",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pencemaran Orang Mati",
@@ -4240,10 +4240,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 439 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Pencemaran Orang Mati",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pengaduan, Pemberatan Pidana dan Pidana Tambahan",
@@ -4253,7 +4253,7 @@
   "pasal_uu_perkara": "Pasal 440 KUHP 2023",
   "kategori": null,
   "kategori_nama": null,
-  "tindak_pidana": "",
+  "tindak_pidana": "Pengaduan, Pemberatan Pidana dan Pidana Tambahan",
   "perlu_dilengkapi": 1
  },
  {
@@ -4264,7 +4264,7 @@
   "pasal_uu_perkara": "Pasal 441 KUHP 2023",
   "kategori": null,
   "kategori_nama": null,
-  "tindak_pidana": "",
+  "tindak_pidana": "Pengaduan, Pemberatan Pidana dan Pidana Tambahan",
   "perlu_dilengkapi": 1
  },
  {
@@ -4275,7 +4275,7 @@
   "pasal_uu_perkara": "Pasal 442 KUHP 2023",
   "kategori": null,
   "kategori_nama": null,
-  "tindak_pidana": "",
+  "tindak_pidana": "Pengaduan, Pemberatan Pidana dan Pidana Tambahan",
   "perlu_dilengkapi": 1
  },
  {
@@ -4284,10 +4284,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 443 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Pembukaan Rahasia",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pembukaan Rahasia",
@@ -4295,10 +4295,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 444 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Pembukaan Rahasia",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pembukaan Rahasia",
@@ -4306,10 +4306,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 445 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Pembukaan Rahasia",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Perampasan Kemerdekaan Orang dan Pemaksaan",
@@ -4317,10 +4317,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 446 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Perampasan Kemerdekaan Orang dan Pemaksaan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Perampasan Kemerdekaan Orang dan Pemaksaan",
@@ -4328,10 +4328,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 447 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Perampasan Kemerdekaan Orang dan Pemaksaan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Perampasan Kemerdekaan Orang dan Pemaksaan",
@@ -4339,10 +4339,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 448 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Perampasan Kemerdekaan Orang dan Pemaksaan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Perampasan Kemerdekaan Orang dan Pemaksaan",
@@ -4350,10 +4350,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 449 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Perampasan Kemerdekaan Orang dan Pemaksaan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Penculikan",
@@ -4361,10 +4361,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 450 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Penculikan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Penyanderaan",
@@ -4372,10 +4372,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 451 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Penyanderaan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Perampasan Kemerdekaan terhadap Anak dan Perempuan",
@@ -4383,10 +4383,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 452 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Perampasan Kemerdekaan terhadap Anak dan Perempuan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Menyembunyikan Anak",
@@ -4394,10 +4394,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 453 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Menyembunyikan Anak",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Melarikan Anak dan Perempuan",
@@ -4405,10 +4405,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 454 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Melarikan Anak dan Perempuan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Perdagangan Orang",
@@ -4416,10 +4416,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 455 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 1,
+  "kategori_nama": "Politik / Makar / Keamanan Negara",
+  "tindak_pidana": "Perdagangan Orang",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pidana Tambahan",
@@ -4429,7 +4429,7 @@
   "pasal_uu_perkara": "Pasal 456 KUHP 2023",
   "kategori": null,
   "kategori_nama": null,
-  "tindak_pidana": "",
+  "tindak_pidana": "Pidana Tambahan",
   "perlu_dilengkapi": 1
  },
  {
@@ -4438,10 +4438,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 457 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Penyelundupan Manusia",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pembunuhan",
@@ -4449,10 +4449,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 458 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 2,
+  "kategori_nama": "Pidana Khusus (UU sektoral, korupsi, terorisme, pembunuhan)",
+  "tindak_pidana": "Pembunuhan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pembunuhan",
@@ -4460,10 +4460,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 459 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 2,
+  "kategori_nama": "Pidana Khusus (UU sektoral, korupsi, terorisme, pembunuhan)",
+  "tindak_pidana": "Pembunuhan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pembunuhan",
@@ -4471,10 +4471,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 460 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 2,
+  "kategori_nama": "Pidana Khusus (UU sektoral, korupsi, terorisme, pembunuhan)",
+  "tindak_pidana": "Pembunuhan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pembunuhan",
@@ -4482,10 +4482,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 461 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 2,
+  "kategori_nama": "Pidana Khusus (UU sektoral, korupsi, terorisme, pembunuhan)",
+  "tindak_pidana": "Pembunuhan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pembunuhan",
@@ -4493,10 +4493,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 462 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 2,
+  "kategori_nama": "Pidana Khusus (UU sektoral, korupsi, terorisme, pembunuhan)",
+  "tindak_pidana": "Pembunuhan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Aborsi",
@@ -4504,10 +4504,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 463 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 2,
+  "kategori_nama": "Pidana Khusus (UU sektoral, korupsi, terorisme, pembunuhan)",
+  "tindak_pidana": "Aborsi",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Aborsi",
@@ -4515,10 +4515,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 464 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 2,
+  "kategori_nama": "Pidana Khusus (UU sektoral, korupsi, terorisme, pembunuhan)",
+  "tindak_pidana": "Aborsi",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Aborsi",
@@ -4526,10 +4526,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 465 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 2,
+  "kategori_nama": "Pidana Khusus (UU sektoral, korupsi, terorisme, pembunuhan)",
+  "tindak_pidana": "Aborsi",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Penganiayaan",
@@ -4537,10 +4537,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 466 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Penganiayaan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Penganiayaan",
@@ -4548,10 +4548,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 467 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Penganiayaan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Penganiayaan",
@@ -4559,10 +4559,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 468 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Penganiayaan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Penganiayaan",
@@ -4570,10 +4570,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 469 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Penganiayaan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Penganiayaan",
@@ -4581,10 +4581,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 470 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Penganiayaan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Penganiayaan Ringan",
@@ -4592,10 +4592,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 471 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Penganiayaan Ringan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Penyerangan dan Perkelahian secara Berkelompok",
@@ -4603,10 +4603,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 472 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Penyerangan dan Perkelahian secara Berkelompok",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Perkosaan",
@@ -4614,10 +4614,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 473 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Perkosaan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Menyebabkan Mati atau Luka karena Kealpaan",
@@ -4625,10 +4625,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 474 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Menyebabkan Mati atau Luka karena Kealpaan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Menyebabkan Mati atau Luka karena Kealpaan",
@@ -4636,10 +4636,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 475 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Menyebabkan Mati atau Luka karena Kealpaan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pencurian",
@@ -4647,10 +4647,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 476 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 5,
+  "kategori_nama": "Ketertiban / Harta Benda (pencurian, pemerasan, pengancaman, pembakaran)",
+  "tindak_pidana": "Pencurian",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pencurian",
@@ -4658,10 +4658,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 477 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 5,
+  "kategori_nama": "Ketertiban / Harta Benda (pencurian, pemerasan, pengancaman, pembakaran)",
+  "tindak_pidana": "Pencurian",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pencurian",
@@ -4669,10 +4669,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 478 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 5,
+  "kategori_nama": "Ketertiban / Harta Benda (pencurian, pemerasan, pengancaman, pembakaran)",
+  "tindak_pidana": "Pencurian",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pencurian",
@@ -4680,10 +4680,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 479 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 5,
+  "kategori_nama": "Ketertiban / Harta Benda (pencurian, pemerasan, pengancaman, pembakaran)",
+  "tindak_pidana": "Pencurian",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pemerasan dan Pengancaman",
@@ -4691,10 +4691,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 482 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 5,
+  "kategori_nama": "Ketertiban / Harta Benda (pencurian, pemerasan, pengancaman, pembakaran)",
+  "tindak_pidana": "Pemerasan dan Pengancaman",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pemerasan dan Pengancaman",
@@ -4702,10 +4702,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 483 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 5,
+  "kategori_nama": "Ketertiban / Harta Benda (pencurian, pemerasan, pengancaman, pembakaran)",
+  "tindak_pidana": "Pemerasan dan Pengancaman",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Penggelapan",
@@ -4713,10 +4713,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 486 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Penggelapan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Penggelapan",
@@ -4724,10 +4724,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 487 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Penggelapan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Penggelapan",
@@ -4735,10 +4735,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 488 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Penggelapan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Penipuan/ Perbuatan Curang",
@@ -4746,10 +4746,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 492 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Penipuan/ Perbuatan Curang",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Penipuan/ Perbuatan Curang",
@@ -4757,10 +4757,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 493 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Penipuan/ Perbuatan Curang",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Penipuan/ Perbuatan Curang",
@@ -4768,10 +4768,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 494 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Penipuan/ Perbuatan Curang",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Penadahan",
@@ -4779,10 +4779,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 591 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 6,
+  "kategori_nama": "Pelanggaran / Penadahan / Perjudian",
+  "tindak_pidana": "Penadahan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Penadahan",
@@ -4790,10 +4790,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 592 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 6,
+  "kategori_nama": "Pelanggaran / Penadahan / Perjudian",
+  "tindak_pidana": "Penadahan",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Penyalahgunaan Narkotika",
@@ -4801,10 +4801,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 609 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Penyalahgunaan Narkotika",
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Penyalahgunaan Narkotika",
@@ -4812,9 +4812,130 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 610 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
-  "tindak_pidana": "",
-  "perlu_dilengkapi": 1
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Penyalahgunaan Narkotika",
+  "perlu_dilengkapi": 0
+ },
+ {
+  "perkara": "Narkotika",
+  "pasal": "112",
+  "undang_undang": "UU No. 35 Tahun 2009",
+  "aturan_uu": "UU No. 35 Tahun 2009/ Narkotika",
+  "pasal_uu_perkara": "Pasal 112 UU No. 35 Tahun 2009",
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Narkotika",
+  "perlu_dilengkapi": 0
+ },
+ {
+  "perkara": "Narkotika",
+  "pasal": "114",
+  "undang_undang": "UU No. 35 Tahun 2009",
+  "aturan_uu": "UU No. 35 Tahun 2009/ Narkotika",
+  "pasal_uu_perkara": "Pasal 114 UU No. 35 Tahun 2009",
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Narkotika",
+  "perlu_dilengkapi": 0
+ },
+ {
+  "perkara": "Narkotika",
+  "pasal": "111",
+  "undang_undang": "UU No. 35 Tahun 2009",
+  "aturan_uu": "UU No. 35 Tahun 2009/ Narkotika",
+  "pasal_uu_perkara": "Pasal 111 UU No. 35 Tahun 2009",
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Narkotika",
+  "perlu_dilengkapi": 0
+ },
+ {
+  "perkara": "Narkotika",
+  "pasal": "127",
+  "undang_undang": "UU No. 35 Tahun 2009",
+  "aturan_uu": "UU No. 35 Tahun 2009/ Narkotika",
+  "pasal_uu_perkara": "Pasal 127 UU No. 35 Tahun 2009",
+  "kategori": 3,
+  "kategori_nama": "Pemalsuan / Penipuan / Kesusilaan / Mata Uang",
+  "tindak_pidana": "Narkotika",
+  "perlu_dilengkapi": 0
+ },
+ {
+  "perkara": "Senjata Api/ Senjata Tajam",
+  "pasal": "2",
+  "undang_undang": "UU Darurat No. 12 Tahun 1951",
+  "aturan_uu": "UU Darurat No. 12 Tahun 1951/ Senjata Api/ Senjata Tajam",
+  "pasal_uu_perkara": "Pasal 2 UU Darurat No. 12 Tahun 1951",
+  "kategori": 4,
+  "kategori_nama": "Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)",
+  "tindak_pidana": "Senjata Api/ Senjata Tajam",
+  "perlu_dilengkapi": 0
+ },
+ {
+  "perkara": "Perlindungan Anak",
+  "pasal": "80",
+  "undang_undang": "UU No. 35 Tahun 2014",
+  "aturan_uu": "UU No. 35 Tahun 2014/ Perlindungan Anak",
+  "pasal_uu_perkara": "Pasal 80 UU No. 35 Tahun 2014",
+  "kategori": 2,
+  "kategori_nama": "Pidana Khusus (UU sektoral, korupsi, terorisme, pembunuhan)",
+  "tindak_pidana": "Perlindungan Anak",
+  "perlu_dilengkapi": 0
+ },
+ {
+  "perkara": "Perlindungan Anak",
+  "pasal": "81",
+  "undang_undang": "UU No. 35 Tahun 2014",
+  "aturan_uu": "UU No. 35 Tahun 2014/ Perlindungan Anak",
+  "pasal_uu_perkara": "Pasal 81 UU No. 35 Tahun 2014",
+  "kategori": 2,
+  "kategori_nama": "Pidana Khusus (UU sektoral, korupsi, terorisme, pembunuhan)",
+  "tindak_pidana": "Perlindungan Anak",
+  "perlu_dilengkapi": 0
+ },
+ {
+  "perkara": "Perlindungan Anak",
+  "pasal": "82",
+  "undang_undang": "UU No. 35 Tahun 2014",
+  "aturan_uu": "UU No. 35 Tahun 2014/ Perlindungan Anak",
+  "pasal_uu_perkara": "Pasal 82 UU No. 35 Tahun 2014",
+  "kategori": 2,
+  "kategori_nama": "Pidana Khusus (UU sektoral, korupsi, terorisme, pembunuhan)",
+  "tindak_pidana": "Perlindungan Anak",
+  "perlu_dilengkapi": 0
+ },
+ {
+  "perkara": "Perlindungan Anak",
+  "pasal": "80",
+  "undang_undang": "UU No. 17 Tahun 2016",
+  "aturan_uu": "UU No. 17 Tahun 2016/ Perlindungan Anak",
+  "pasal_uu_perkara": "Pasal 80 UU No. 17 Tahun 2016",
+  "kategori": 2,
+  "kategori_nama": "Pidana Khusus (UU sektoral, korupsi, terorisme, pembunuhan)",
+  "tindak_pidana": "Perlindungan Anak",
+  "perlu_dilengkapi": 0
+ },
+ {
+  "perkara": "Perlindungan Anak",
+  "pasal": "81",
+  "undang_undang": "UU No. 17 Tahun 2016",
+  "aturan_uu": "UU No. 17 Tahun 2016/ Perlindungan Anak",
+  "pasal_uu_perkara": "Pasal 81 UU No. 17 Tahun 2016",
+  "kategori": 2,
+  "kategori_nama": "Pidana Khusus (UU sektoral, korupsi, terorisme, pembunuhan)",
+  "tindak_pidana": "Perlindungan Anak",
+  "perlu_dilengkapi": 0
+ },
+ {
+  "perkara": "Perlindungan Anak",
+  "pasal": "82",
+  "undang_undang": "UU No. 17 Tahun 2016",
+  "aturan_uu": "UU No. 17 Tahun 2016/ Perlindungan Anak",
+  "pasal_uu_perkara": "Pasal 82 UU No. 17 Tahun 2016",
+  "kategori": 2,
+  "kategori_nama": "Pidana Khusus (UU sektoral, korupsi, terorisme, pembunuhan)",
+  "tindak_pidana": "Perlindungan Anak",
+  "perlu_dilengkapi": 0
  }
 ]
