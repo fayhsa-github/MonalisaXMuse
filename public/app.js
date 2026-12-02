@@ -235,6 +235,10 @@ function navItems() {
     ['litmas', 'Litmas', 'doc', 'Litmas & Sidang'],
     ['sidang', 'Sidang TPP', 'gavel', 'Litmas & Sidang'],
     ['pembimbingan', 'Pembimbingan', 'clipboard', 'Pembimbingan'],
+    ['izin', 'Izin Luar Kota/Negeri', 'doc', 'Pembimbingan'],
+    ['pengawasan', 'Pengawasan', 'shield', 'Pembimbingan'],
+    ['tahap', 'Tahap & Re-assessment', 'clock', 'Pembimbingan'],
+    ['kelompok', 'Kelompok Layanan', 'users', 'Pembimbingan', ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'ADMIN_TU']],
     ['tugas-pk', 'Tugas PK', 'check', 'Pembimbingan', ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'ADMIN_TU']],
     ['bimker', 'Bimbingan Kerja', 'briefcase', 'Pembimbingan'],
     ['pelanggaran', 'Pelanggaran & Pencabutan', 'alert', 'Pembimbingan'],
@@ -383,6 +387,10 @@ async function show(view, arg) {
   if (view === 'sidang') { if (arg) { setPage('Sidang TPP', 'Detail sidang, peserta, keputusan & berita acara'); v.innerHTML = skeleton(3); await renderSidangDetail(v, arg); return; } setPage('Sidang TPP', 'Sidang Tim Pengamat Pemasyarakatan'); v.innerHTML = skeleton(2); await renderSidang(v); return; }
   if (view === 'bimker') { setPage('Bimbingan Kerja', 'Asesmen kemandirian, program, penempatan & rekap mitra'); v.innerHTML = skeleton(2); await renderBimker(v); return; }
   if (view === 'pembimbingan') { setPage('Pembimbingan', 'Agenda jadwal, catatan bimbingan & evaluasi berkala'); v.innerHTML = skeleton(2); await renderPembimbingan(v); return; }
+  if (view === 'izin') { if (arg) { setPage('Detail Izin', 'Alur izin luar kota / luar negeri, dokumen & pengawasan pelaksanaan'); v.innerHTML = skeleton(2); await renderIzinDetail(v, arg); return; } setPage('Izin Luar Kota/Negeri', 'Permohonan izin klien: alur berjenjang, dokumen, dan pengawasan pelaksanaan'); v.innerHTML = skeleton(2); await renderIzin(v); return; }
+  if (view === 'pengawasan') { setPage('Pengawasan', 'Jenis pengawasan (berkala/insidentil/berbasis risiko/terpadu) + prosedur 5 langkah'); v.innerHTML = skeleton(2); await renderPengawasan(v); return; }
+  if (view === 'tahap') { setPage('Tahap & Re-assessment', 'Tahapan 1/4–3/4, klasifikasi risiko ber-riwayat & matriks program pengakhiran'); v.innerHTML = skeleton(2); await renderTahap(v); return; }
+  if (view === 'kelompok') { if (arg) { setPage('Detail Kelompok Layanan', 'Anggota, rapat berkala & info keberadaan klien berjenjang'); v.innerHTML = skeleton(2); await renderKelompokDetail(v, arg); return; } setPage('Kelompok Layanan Bimbingan Integrasi', 'Pengawasan berbasis masyarakat: pemerintah setempat, Babinsa, Babinkamtibmas & tokoh masyarakat'); v.innerHTML = skeleton(2); await renderKelompok(v); return; }
   if (view === 'pelanggaran') { setPage('Pelanggaran & Pencabutan', 'Pelanggaran, pelanggar berulang & usulan pencabutan'); v.innerHTML = skeleton(2); await renderPelanggaran(v); return; }
   if (view === 'laporan') { setPage('Laporan & Statistik', 'Rekap bulanan administratif MONALISA'); v.innerHTML = skeleton(2); await renderLaporan(v); return; }
   if (view === 'agenda') { setPage('Agenda & Pengingat', 'Agenda gabungan: Litmas, jadwal, sidang & akhir bimbingan'); v.innerHTML = skeleton(2); await renderAgenda(v); return; }
@@ -427,6 +435,8 @@ async function renderDashboard(v) {
   </div>
 
   ${dashboardRegTugasHTML(d)}
+
+  ${dashboardV16HTML(d)}
 
   <div class="card anim-in-2">
     <div class="card-head"><h3>Alur Proses Bisnis — Pipeline Pembimbingan</h3><span class="chip">Registrasi → Selesai</span></div>
@@ -821,6 +831,8 @@ async function profil(id) {
   if (!Array.isArray(CUR_KLIEN.penjamin)) { try { CUR_KLIEN.penjamin = await api('/api/klien/' + id + '/penjamin'); } catch (e) { CUR_KLIEN.penjamin = []; } }
   if (!Array.isArray(CUR_KLIEN.tugas)) { try { CUR_KLIEN.tugas = pagedRows(await api('/api/tugas?klien_id=' + id)).rows; } catch (e) { CUR_KLIEN.tugas = []; } }
   renderProfile();
+  loadOrientasiSection(id);
+  loadTahapSection(id);
 }
 function setProfileTab(tab) { CUR_TAB = tab; renderProfile(); }
 function renderProfile() {
@@ -924,6 +936,8 @@ function tabBodyHTML(k, ks, ksPct) {
     ${pelimpahanSectionHTML(k)}
     ${pengakhiranSectionHTML(k)}
     ${pernyataanSectionHTML(k)}
+    <div id="orientasiSection"><p class="muted small">Memuat orientasi &amp; kartu pembimbingan…</p></div>
+    <div id="tahapSection"><p class="muted small">Memuat tahap bimbingan &amp; re-assessment…</p></div>
     ${ks ? `<div class="divider"></div><h3>Pidana Kerja Sosial</h3>
       <div class="chart-wrap">${donutSVG([{ label: 'Selesai', value: ks.jam_selesai }, { label: 'Sisa', value: Math.max(ks.total_jam - ks.jam_selesai, 0) }], ks.total_jam, 'jam')}
       <div style="flex:1;min-width:220px"><p><b>${ks.jam_selesai}/${ks.total_jam} jam</b> • ${ksPct}% selesai • Status: ${esc(ks.status)}</p>
@@ -1429,12 +1443,24 @@ function openJadwalModal(kid) {
   const today = new Date().toISOString().slice(0, 10);
   openModal('Tambah Jadwal',
     `<form id="jadwalForm" onsubmit="event.preventDefault(); submitJadwal(${kid})">
-      <label>Jenis jadwal <span class="req">*</span></label><select id="mJadJenis">${JENIS_JADWAL.map(j => `<option>${j}</option>`).join('')}</select>
+      <label>Jenis jadwal <span class="req">*</span></label><select id="mJadJenis" onchange="jadwalJenisChange(${kid})">${JENIS_JADWAL.map(j => `<option>${j}</option>`).join('')}</select>
       <label>Tanggal <span class="req">*</span></label><input id="mJadTgl" type="date" value="${today}" required>
-      <label>Keterangan</label><textarea id="mJadKet" rows="3" placeholder="cth: Wajib lapor mingguan di Bapas Jakarta Barat"></textarea>
-      <p class="hint">Jadwal yang dibuat hari ini akan muncul di <b>Jadwal hari ini</b> pada Beranda.</p>
+      <label>Keterangan</label><textarea id="mJadKet" rows="3" placeholder="cth: Wajib lapor bulanan di Bapas Jakarta Barat"></textarea>
+      <p class="hint" id="mJadHint">Wajib Lapor di Bapas Jakarta Barat dijadwalkan <b>bulanan</b> — tanggal default diisi otomatis (jadwal terakhir + 1 bulan). Jadwal yang dibuat hari ini akan muncul di <b>Jadwal hari ini</b> pada Beranda.</p>
     </form>`,
     `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('jadwalForm').requestSubmit()">Simpan Jadwal</button>`);
+  jadwalJenisChange(kid);
+}
+// v1.6 — Wajib Lapor bulanan (keputusan Fayhsa 2 Des 2026): bila jenis
+// Wajib Lapor dipilih, tanggal default = jadwal terakhir + 1 bulan.
+async function jadwalJenisChange(kid) {
+  const sel = $('#mJadJenis'), tgl = $('#mJadTgl');
+  if (!sel || !tgl) return;
+  if (sel.value !== 'Wajib Lapor') return;
+  try {
+    const d = await api('/api/klien/' + kid + '/wajib-lapor-berikutnya');
+    if (d && d.tanggal) { tgl.value = d.tanggal; const h = $('#mJadHint'); if (h) h.innerHTML = `Wajib lapor berikutnya (bulanan): <b>${fmtTgl(d.tanggal)}</b>${d.ada_jadwal_sebelumnya ? ' — berdasarkan jadwal terakhir ' + fmtTgl(d.dasar) : ' — belum ada jadwal sebelumnya, dihitung dari hari ini'} + 1 bulan.`; }
+  } catch (e) { /* biarkan tanggal hari ini */ }
 }
 async function submitJadwal(kid) {
   const body = { klien_id: kid, jenis: $('#mJadJenis').value, tanggal: $('#mJadTgl').value, keterangan: $('#mJadKet').value.trim() };
@@ -2273,8 +2299,18 @@ async function renderPembimbingan(v) {
     ${klienPickerHTML('evKlien', 'Pilih klien untuk melihat evaluasi')}
     <p><button class="ghost" onclick="loadEvaluasiList()">Tampilkan Evaluasi</button></p>
     <div id="evalList"><p class="muted small">Pilih klien di atas, lalu tekan "Tampilkan Evaluasi".</p></div>
+  </div>
+  <div class="card anim-in-3">
+    <div class="card-head"><div><h3>Tim Pengawasan Pidana Kerja Sosial</h3><p class="muted" style="margin:0">Bila klien kerja sosial diduga melanggar syarat: Kepala Bapas bentuk Tim Pengawasan → investigasi &amp; verifikasi maks 7 hari → Sidang TPP Bapas → rekomendasi ke Jaksa.</p></div>
+    <button class="primary sm" onclick="openTimPengawasanModal()">+ Bentuk Tim Pengawasan</button></div>
+    <div id="timList"><p class="muted">Memuat tim pengawasan…</p></div>
+  </div>
+  <div class="card anim-in-3">
+    <div class="card-head"><div><h3>After Care — Register Bimbingan Tambahan</h3><p class="muted" style="margin:0">Bimbingan tambahan maks 6 bulan, dikuatkan SK Kepala Bapas, PK sedapat mungkin yang menangani sejak awal.</p></div>
+    <button class="primary sm" onclick="openAfterCareModal()">+ Ajukan After Care</button></div>
+    <div id="afterCareList"><p class="muted">Memuat After Care…</p></div>
   </div>`;
-  loadPembimbinganList();
+  loadPembimbinganList(); loadTimPengawasanList(); loadAfterCareList();
 }
 async function loadPembimbinganList() {
   const el = $('#bimbList'); if (!el) return;
@@ -2344,6 +2380,7 @@ async function loadEvaluasiList() {
     </tbody></table></div>`;
   } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat evaluasi: ${esc(e.message)}</div>`; }
 }
+const EVAL_INDIKATOR = ['Kepatuhan syarat umum & khusus', 'Kehadiran & partisipasi bimbingan', 'Perubahan perilaku & sikap', 'Keterampilan & kemandirian', 'Respons terhadap program', 'Kondisi keluarga & lingkungan', 'Risiko pengulangan tindak pidana', 'Dukungan mitra / penjamin'];
 function openEvaluasiModal() {
   openModal('Tambah Evaluasi Berkala',
     `<form id="evalForm" onsubmit="event.preventDefault(); submitEvaluasi()">
@@ -2352,9 +2389,11 @@ function openEvaluasiModal() {
         <div><label>Periode (YYYY-MM) <span class="req">*</span></label><input id="mEvPeriode" type="month" value="${monthISO()}" required></div>
         <div><label>Tanggal evaluasi</label><input id="mEvTgl" type="date" value="${todayISO(0)}"></div>
         <div><label>Aspek yang dievaluasi</label><input id="mEvAspek" placeholder="cth: Kepatuhan wajib lapor"></div>
-        <div><label>Nilai</label><select id="mEvNilai"><option>Baik</option><option>Cukup</option><option>Kurang</option></select></div>
+        <div><label>Nilai umum</label><select id="mEvNilai"><option>Baik</option><option>Cukup</option><option>Kurang</option></select></div>
       </div>
       <label>Catatan</label><textarea id="mEvCatatan" rows="2"></textarea>
+      <div class="section-label">Indikator evaluasi (PAS-05 Bab III.B.7) — tersimpan terstruktur</div>
+      ${EVAL_INDIKATOR.map((ind, i) => `<div class="form-grid" style="grid-template-columns:1fr 150px;align-items:center"><div><label>${i + 1}. ${ind}</label></div><div><select class="evInd" data-ind="${esc(ind)}"><option value="">— tidak dinilai —</option><option>Baik</option><option>Cukup</option><option>Kurang</option></select></div></div>`).join('')}
     </form>`,
     `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('evalForm').requestSubmit()">Simpan Evaluasi</button>`);
 }
@@ -2363,6 +2402,9 @@ async function submitEvaluasi() {
   if (!kid) { toast('Pilih klien dulu (Cari → pilih dari daftar).', 'err'); return; }
   const body = { klien_id: Number(kid), periode: $('#mEvPeriode').value, tanggal: $('#mEvTgl').value || null, aspek: $('#mEvAspek').value.trim(), nilai: $('#mEvNilai').value, catatan: $('#mEvCatatan').value.trim() };
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(body.periode || '')) { toast('Periode harus format YYYY-MM.', 'err'); return; }
+  const indikator = {};
+  document.querySelectorAll('.evInd').forEach(s => { if (s.value) indikator[s.dataset.ind] = s.value; });
+  if (Object.keys(indikator).length) body.indikator = indikator;
   try { await api('/api/evaluasi', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('Evaluasi tersimpan.'); loadEvaluasiList(); }
   catch (e) { toast(e.message, 'err'); }
 }
@@ -2387,6 +2429,13 @@ async function renderPelanggaran(v) {
     <div class="card-head"><h3>Usulan Pencabutan</h3><button class="primary sm" onclick="openUsulanModal()">+ Usul Pencabutan</button></div>
     <div class="toolbar"><select onchange="PEL.usulanStatus=this.value; loadUsulanList()"><option value="">Semua status usulan</option>${['Diajukan', 'Disetujui', 'Ditolak'].map(s => `<option ${PEL.usulanStatus === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
     <div id="usulanList"></div>
+  </div>
+  <div class="card anim-in-3">
+    <div class="card-head"><div><h3>Surat Pemanggilan 1 / 2 / 3</h3><p class="muted" style="margin:0">Pemanggilan bertahap sebelum usulan pencabutan (PAS-05 Bab III.C). Pemanggilan ke-3 yang diabaikan → kunjungan rumah &amp; usulan pencabutan.</p></div>
+    <button class="primary sm" onclick="openPemanggilanModal()">+ Buat Pemanggilan</button></div>
+    ${klienPickerHTML('pmKlien', 'Pilih klien untuk melihat pemanggilan')}
+    <p><button class="ghost" onclick="loadPemanggilanList()">Tampilkan Pemanggilan</button></p>
+    <div id="pemanggilanList"><p class="muted small">Pilih klien di atas, lalu tekan "Tampilkan Pemanggilan".</p></div>
   </div>`;
   loadPelanggaranRekap(); loadPelanggaranList(); loadUsulanList();
 }
@@ -2467,12 +2516,29 @@ async function loadUsulanList() {
     USULAN_ROWS = rows;
     if (!rows.length) { el.innerHTML = emptyState('📝', 'Belum ada usulan pencabutan', 'Usulan diajukan bila klien berulang kali melanggar syarat program.'); return; }
     const canDecide = can(['KEPALA', 'KASI']);
-    el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Klien</th><th>Pelanggaran Terkait</th><th>Alasan</th><th>Tgl Usulan</th><th>Status</th><th>Diputuskan Oleh</th><th></th></tr></thead><tbody>
-    ${rows.map(u => `<tr><td><button class="linklike" onclick="show('profil',${u.klien_id})">${esc(u.klien_nama)}</button><br><span class="muted small">${esc(u.klien_no_registrasi || '')}</span></td>
+    const JENJANG_LABEL = { TPP_BAPAS: 'TPP Bapas', KANWIL: 'Kanwil', DITJENPAS: 'Ditjenpas', TPP_PUSAT: 'TPP Pusat', DIPUTUSKAN: 'Diputuskan' };
+    const JENJANG_URUTAN = ['TPP_BAPAS', 'KANWIL', 'DITJENPAS', 'TPP_PUSAT', 'DIPUTUSKAN'];
+    el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Klien</th><th>Pelanggaran Terkait</th><th>Alasan</th><th>Tgl Usulan</th><th>Jenjang</th><th>Status</th><th>Diputuskan Oleh</th><th></th></tr></thead><tbody>
+    ${rows.map(u => {
+      const jenjangIdx = JENJANG_URUTAN.indexOf(u.jenjang || 'TPP_BAPAS');
+      const nextJenjang = JENJANG_URUTAN[jenjangIdx + 1];
+      const dok = Array.isArray(u.dokumen_checklist) ? u.dokumen_checklist : [];
+      const dokLengkap = dok.length ? dok.filter(x => x.ada).length + '/' + dok.length : '—';
+      return `<tr><td><button class="linklike" onclick="show('profil',${u.klien_id})">${esc(u.klien_nama)}</button><br><span class="muted small">${esc(u.klien_no_registrasi || '')}</span>${u.dpo ? '<br><span class="badge danger">DPO</span>' : ''}</td>
       <td>${u.pelanggaran_jenis ? esc(u.pelanggaran_jenis) + ' (' + fmtTgl(u.pelanggaran_tanggal) + ')' : '—'}</td>
-      <td class="small">${esc(u.alasan)}${u.catatan ? `<br><span class="muted">${esc(u.catatan)}</span>` : ''}</td><td>${fmtTgl(u.tgl_usulan)}</td>
+      <td class="small">${esc(u.alasan)}${u.catatan ? `<br><span class="muted">${esc(u.catatan)}</span>` : ''}<br>${u.alasan_terverifikasi ? '<span class="badge">Alasan terverifikasi ✓</span>' : '<span class="badge warn">Alasan belum terverifikasi</span>'}</td><td>${fmtTgl(u.tgl_usulan)}</td>
+      <td><span class="badge info">${esc(JENJANG_LABEL[u.jenjang || 'TPP_BAPAS'] || u.jenjang)}</span><br><span class="muted small">Dokumen: ${dokLengkap}</span></td>
       <td>${usulanBadge(u.status)}</td><td>${esc(u.diputuskan_oleh || '—')}${u.catatan_keputusan ? `<br><span class="muted small">${esc(u.catatan_keputusan)}</span>` : ''}</td>
-      <td><div class="btn-row">${canDecide && u.status === 'Diajukan' ? `<button class="primary sm" onclick="decideUsulan(${u.id}, 'Disetujui')">Setujui</button><button class="danger sm" onclick="decideUsulan(${u.id}, 'Ditolak')">Tolak</button>` : ''}<button class="ghost sm" onclick="openUsulanStatusModal(${u.id})">Ubah Status</button></div></td></tr>`).join('')}
+      <td><div class="btn-row">
+        ${!u.alasan_terverifikasi ? `<button class="primary sm" onclick="openVerifikasiModal(${u.id})">Verifikasi Alasan</button>` : ''}
+        <button class="ghost sm" onclick="openDokumenChecklistModal(${u.id})">Checklist Dokumen</button>
+        ${canDecide && nextJenjang && u.status !== 'Ditolak' ? `<button class="ghost sm" onclick="naikJenjang(${u.id}, '${nextJenjang}')">→ ${esc(JENJANG_LABEL[nextJenjang])}</button>` : ''}
+        ${canDecide && u.status === 'Diajukan' ? `<button class="primary sm" onclick="decideUsulan(${u.id}, 'Disetujui')">Setujui</button><button class="danger sm" onclick="decideUsulan(${u.id}, 'Ditolak')">Tolak</button>` : ''}
+        ${canDecide && !u.penghentian_tetap_diawasi ? `<button class="ghost sm" onclick="tetapkanPenghentian(${u.id})">Hentikan (tetap diawasi)</button>` : ''}
+        ${canDecide && !u.dpo ? `<button class="danger sm" onclick="tetapkanDPO(${u.id})">Tetapkan DPO</button>` : ''}
+        <button class="ghost sm" onclick="cetakUsulanPencabutan(${u.id})">🖨 Cetak Usulan</button>
+        <button class="ghost sm" onclick="openUsulanStatusModal(${u.id})">Ubah Status</button>
+      </div></td></tr>`; }).join('')}
     </tbody></table></div>`;
   } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat usulan: ${esc(e.message)}</div>`; }
 }
@@ -2699,7 +2765,16 @@ async function loadLaporan() {
         <div class="table-wrap"><table><tbody>${(d.perPK || []).map(p => `<tr><td>${esc(p.nama)}</td><td><b>${p.jumlah}</b></td></tr>`).join('') || '<tr><td colspan="2" class="muted">Belum ada data.</td></tr>'}</tbody></table></div></div>
     </div>
     <p class="hint" style="margin-top:14px">Definisi: Litmas dihitung sepanjang waktu per status; "selesai bulan ini" = klien yang masa bimbingannya (tgl_akhir) berakhir pada bulan ${esc(d.bulan)}; sidang bulan ini = sidang berpeserta dalam scope Anda.</p>
-    ${(d.registrasiBulanIni !== undefined || d.litmas_masuk_bulan !== undefined || d.litmas_selesai_bulan !== undefined) ? `<div class="notice" style="margin-top:14px"><b>Pelaporan bulanan ke Kanwil (tembusan Kabid Bimkemas) — bulan ${esc(d.bulan)}:</b> Registrasi bulan ini <b>${d.registrasiBulanIni ?? d.klienBaruBulanIni ?? '—'}</b> • Litmas masuk bulan ini <b>${d.litmas_masuk_bulan ?? '—'}</b> • Litmas selesai bulan ini <b>${d.litmas_selesai_bulan ?? '—'}</b>.</div>` : `<p class="hint" style="margin-top:14px">Laporan pelaksanaan registrasi Klien + Litmas disampaikan Kepala Bapas setiap bulan ke Kanwil (tembusan Kabid Bimkemas).</p>`}`;
+    ${(d.registrasiBulanIni !== undefined || d.litmas_masuk_bulan !== undefined || d.litmas_selesai_bulan !== undefined) ? `<div class="notice" style="margin-top:14px"><b>Pelaporan bulanan ke Kanwil (tembusan Kabid Bimkemas) — bulan ${esc(d.bulan)}:</b> Registrasi bulan ini <b>${d.registrasiBulanIni ?? d.klienBaruBulanIni ?? '—'}</b> • Litmas masuk bulan ini <b>${d.litmas_masuk_bulan ?? '—'}</b> • Litmas selesai bulan ini <b>${d.litmas_selesai_bulan ?? '—'}</b>.</div>` : `<p class="hint" style="margin-top:14px">Laporan pelaksanaan registrasi Klien + Litmas disampaikan Kepala Bapas setiap bulan ke Kanwil (tembusan Kabid Bimkemas).</p>`}
+    <div class="divider"></div>
+    <h3>Rekap Pengawasan, Izin &amp; Penindakan (v1.6 — PAS-05/2026)</h3>
+    <div class="grid" style="margin-top:6px">
+      <div class="stat"><div class="stat-icon">${ico('doc', 20)}</div><b>${d.izinAktif ?? 0}</b><span>Izin aktif (luar kota/negeri)</span><div class="stat-sub">${(d.izinPerJenis || []).map(x => (x.jenis === 'LUAR_KOTA' ? 'Luar kota' : 'Luar negeri') + ': ' + x.jumlah).join(' • ') || 'Belum ada izin'}</div></div>
+      <div class="stat accent-green"><div class="stat-icon">${ico('shield', 20)}</div><b>${d.pengawasanAktif ?? 0}</b><span>Pengawasan aktif</span><div class="stat-sub">${(d.pengawasanPerJenis || []).map(x => esc(x.jenis) + ': ' + x.jumlah).join(' • ') || 'Belum ada pengawasan'}</div></div>
+      <div class="stat accent-amber"><div class="stat-icon">${ico('alert', 20)}</div><b>${d.dpoJumlah ?? 0}</b><span>Klien berstatus DPO</span><div class="stat-sub">${d.afterCareAktif ?? 0} After Care aktif • ${d.kelompokJumlah ?? 0} Kelompok Layanan</div></div>
+      <div class="stat accent-red"><div class="stat-icon">${ico('gavel', 20)}</div><b>${(d.usulanPerJenjang || []).reduce((a, x) => a + x.jumlah, 0)}</b><span>Usulan pencabutan (semua jenjang)</span><div class="stat-sub">${(d.usulanPerJenjang || []).map(x => esc(x.jenjang) + ': ' + x.jumlah).join(' • ') || 'Belum ada usulan'}</div></div>
+    </div>
+    ${(d.perPK || []).some(p => p.beban_lebih) ? `<div class="notice" style="margin-top:14px"><b>⚠ Peringatan rasio beban PK 1:10 (Standar Bimbingan 2016):</b> ${(d.perPK || []).filter(p => p.beban_lebih).map(p => esc(p.nama) + ' (' + p.jumlah + ' klien aktif)').join(', ')} — peringatan, bukan pembatas keras; PK tetap bisa ditugaskan dengan alasan.</div>` : ''}`;
     animateCounters(el);
     const pr = $('#lapPrint');
     if (pr) pr.innerHTML = `<h2>Laporan Bulanan MONALISA — ${esc(d.bulan)}</h2><p class="muted">Bapas Kelas I Jakarta Barat • Dicetak ${new Date().toLocaleDateString('id-ID')}</p>
@@ -3696,3 +3771,1072 @@ async function togglePenjaminStatus(kid, pid, curStatus) {
     else start();
   } catch (e) { /* tetap di halaman login */ }
 })();
+
+/* ================================================================
+   v1.6 — PAS-05.OT.02.02/2026 Pedoman Pengawasan + Standar
+   Bimbingan Klien Pemasyarakatan 2016
+   Izin luar kota/negeri • Pengawasan 5 langkah • Penindakan
+   bertingkat • Tim Pengawasan kerja sosial • Mesin tahap 1/4–3/4
+   • Kelompok Layanan • Orientasi + Kartu Pembimbingan • After Care
+   ================================================================ */
+
+/* ---------- Cetak dokumen generik (kop Bapas + tabel + tanda tangan) ---------- */
+function cetakV16(judul, subjudul, isiHTML) {
+  let el = document.getElementById('v16Print');
+  if (!el) { el = document.createElement('div'); el.id = 'v16Print'; el.className = 'print-only'; document.body.appendChild(el); }
+  el.innerHTML = `<p style="text-align:center;margin-bottom:0"><b>BALAI PEMASYARAKATAN KELAS I JAKARTA BARAT</b></p>
+  <p style="text-align:center;margin-top:0" class="muted">Jl. Letjen S. Parman No. 97, Jakarta Barat • Direktorat Jenderal Pemasyarakatan</p>
+  <hr>
+  <h2 style="text-align:center">${esc(judul)}</h2>
+  ${subjudul ? `<p style="text-align:center" class="muted">${esc(subjudul)}</p>` : ''}
+  ${isiHTML}
+  <br><br>
+  <table style="width:100%;text-align:center"><tr>
+    <td>Jakarta Barat, ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}<br><b>Pembimbing Kemasyarakatan</b><br><br><br><br>(........................)</td>
+    <td><br><b>Mengetahui,<br>Kepala Bapas Kelas I Jakarta Barat</b><br><br><br><br>(........................)</td>
+  </tr></table>
+  <p class="muted small">Dicetak dari MONALISA v1.6 • ${new Date().toLocaleDateString('id-ID')} — dokumen ini rekap administratif; keputusan hukum tetap diputuskan pejabat berwenang.</p>`;
+  window.print();
+}
+function kopKlienHTML(k) {
+  return `<table class="print-table"><tbody>
+    <tr><td>Nama klien</td><td><b>${esc(k.nama || '-')}</b></td></tr>
+    <tr><td>No. Register</td><td><b>${esc(k.no_registrasi || '-')}</b></td></tr>
+    <tr><td>Tempat / Tanggal Lahir</td><td>${esc(k.tempat_lahir || '-')} / ${fmtTgl(k.tgl_lahir)}</td></tr>
+    <tr><td>Alamat</td><td>${esc(k.alamat || '-')}</td></tr>
+    <tr><td>Program</td><td>${programLabel(k.jenis_program)} • Periode ${fmtTgl(k.tgl_mulai)} s.d. ${fmtTgl(k.tgl_akhir)}</td></tr>
+  </tbody></table>`;
+}
+const IZIN_JENIS_LABEL = { LUAR_KOTA: 'Izin ke Luar Kota', LUAR_NEGERI: 'Izin ke Luar Negeri' };
+const IZIN_STEP_LABEL_FE = { DIAJUKAN: 'Permohonan diajukan', VERIFIKASI_PK: 'Verifikasi PK', REKOMENDASI_KEJAKSAAN: 'Rekomendasi Kejaksaan Negeri', TPP_BAPAS: 'Sidang TPP Bapas', KANWIL_VERIFIKASI: 'Verifikasi Kanwil', TPP_KANWIL: 'Sidang TPP Kanwil', DITJENPAS_VERIFIKASI: 'Verifikasi Ditjenpas', IMIGRASI_BEBAS_CEKAL: 'Bebas cekal (Imigrasi)', TPP_PUSAT: 'Sidang TPP Pusat', PERSETUJUAN_MENTERI: 'Persetujuan Menteri', DISETUJUI: 'Disetujui Kepala Bapas', SK_DITERBITKAN: 'SK Izin diterbitkan', DITERBITKAN_DIRJENPAS: 'Surat izin diterbitkan Dirjenpas', BERJALAN: 'Izin berjalan', SELESAI: 'Selesai', DITOLAK: 'Ditolak', DIBATALKAN: 'Dibatalkan/dicabut' };
+
+/* ---------- Dashboard v1.6 ---------- */
+function dashboardV16HTML(d) {
+  const beban = (d.bebanPKLebih || []);
+  return `<div class="card anim-in-2"><div class="card-head"><div><h3>Pengawasan &amp; Izin (PAS-05/2026)</h3><p class="muted" style="margin:0">Ringkasan modul v1.6 — klik untuk membuka menunya.</p></div></div>
+  <div class="grid" style="margin-top:6px">
+    <div class="stat"><div class="stat-icon">${ico('doc', 20)}</div><b data-count="${d.izinAktif || 0}">0</b><span>Izin aktif</span><div class="stat-sub"><button class="linklike" onclick="show('izin')">Lihat izin →</button></div></div>
+    <div class="stat accent-green"><div class="stat-icon">${ico('shield', 20)}</div><b data-count="${d.pengawasanAktif || 0}">0</b><span>Pengawasan aktif</span><div class="stat-sub"><button class="linklike" onclick="show('pengawasan')">Lihat pengawasan →</button></div></div>
+    <div class="stat accent-amber"><div class="stat-icon">${ico('clock', 20)}</div><b data-count="${d.transisiJatuhTempo || 0}">0</b><span>Transisi tahap jatuh tempo</span><div class="stat-sub"><button class="linklike" onclick="show('tahap')">Re-assessment →</button></div></div>
+    <div class="stat accent-red"><div class="stat-icon">${ico('alert', 20)}</div><b data-count="${d.verifikasiPencabutan || 0}">0</b><span>Usulan pencabutan belum terverifikasi</span><div class="stat-sub">Verifikasi maks 7 hari kerja • <button class="linklike" onclick="show('pelanggaran')">Buka →</button></div></div>
+  </div>
+  ${beban.length ? `<div class="notice" style="margin-top:12px"><b>⚠ Rasio beban PK 1:10 (Standar Bimbingan 2016):</b> ${beban.map(p => esc(p.nama) + ' (' + p.jumlah + ' klien aktif)').join(', ')} — peringatan, bukan pembatas keras.</div>` : ''}</div>`;
+}
+
+/* ---------- Izin Luar Kota / Luar Negeri ---------- */
+const IZIN_F = { jenis: '', status: '', q: '' };
+let IZIN_ROWS = [];
+async function renderIzin(v) {
+  v.innerHTML = `
+  <div class="card anim-in-1">
+    <div class="card-head"><div><h2>Izin Luar Kota &amp; Luar Negeri</h2><p class="muted" style="margin:0">Luar kota: permohonan → verifikasi PK → TPP Bapas → SK Kepala Bapas. Luar negeri: + Kejaksaan → Kanwil → Ditjenpas → Imigrasi (bebas cekal) → TPP Pusat → Menteri → Dirjenpas terbitkan. Penetapan pertama oleh Menteri, berikutnya oleh Dirjenpas.</p></div>
+    <button class="gold" onclick="openIzinModal()">+ Ajukan Izin</button></div>
+    <div class="toolbar">
+      <select onchange="IZIN_F.jenis=this.value; loadIzinList()"><option value="">Semua jenis</option><option value="LUAR_KOTA">Luar Kota</option><option value="LUAR_NEGERI">Luar Negeri</option></select>
+      <select onchange="IZIN_F.status=this.value; loadIzinList()"><option value="">Semua status</option>${['DIAJUKAN', 'VERIFIKASI_PK', 'REKOMENDASI_KEJAKSAAN', 'TPP_BAPAS', 'KANWIL_VERIFIKASI', 'TPP_KANWIL', 'DITJENPAS_VERIFIKASI', 'IMIGRASI_BEBAS_CEKAL', 'TPP_PUSAT', 'PERSETUJUAN_MENTERI', 'DISETUJUI', 'SK_DITERBITKAN', 'DITERBITKAN_DIRJENPAS', 'BERJALAN', 'SELESAI', 'DITOLAK', 'DIBATALKAN'].map(s => `<option value="${s}">${IZIN_STEP_LABEL_FE[s]}</option>`).join('')}</select>
+    </div>
+    <div id="izinList"></div>
+  </div>`;
+  loadIzinList();
+}
+async function loadIzinList() {
+  const el = $('#izinList'); if (!el) return;
+  el.innerHTML = '<p class="muted">Memuat izin…</p>';
+  const qs = new URLSearchParams();
+  if (IZIN_F.jenis) qs.set('jenis', IZIN_F.jenis);
+  if (IZIN_F.status) qs.set('status', IZIN_F.status);
+  try {
+    const d = await api('/api/izin' + (qs.toString() ? '?' + qs.toString() : ''));
+    const rows = Array.isArray(d) ? d : (d.rows || []);
+    IZIN_ROWS = rows;
+    if (!rows.length) { el.innerHTML = emptyState('✈️', 'Belum ada permohonan izin', 'Ajukan izin luar kota atau luar negeri untuk klien yang sedang dibimbing.'); return; }
+    el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Klien</th><th>Jenis</th><th>Tujuan</th><th>Berangkat–Pulang</th><th>Status</th><th>Surat Izin</th><th></th></tr></thead><tbody>
+    ${rows.map(i => `<tr><td><button class="linklike" onclick="show('profil',${i.klien_id})">${esc(i.klien_nama)}</button><br><span class="muted small">${esc(i.klien_no_registrasi || '')}</span></td>
+      <td><b>${IZIN_JENIS_LABEL[i.jenis] || i.jenis}</b><br><span class="muted small">Izin ke-${i.izin_ke} • ${esc(i.alasan || '')}</span></td>
+      <td>${esc(i.tujuan)}</td><td>${fmtTgl(i.tgl_berangkat)} – ${fmtTgl(i.tgl_pulang)}</td>
+      <td><span class="badge ${['SELESAI'].includes(i.status) ? 'slate' : ['DITOLAK', 'DIBATALKAN'].includes(i.status) ? 'danger' : 'info'}">${esc(IZIN_STEP_LABEL_FE[i.status] || i.status)}</span></td>
+      <td class="small">${esc(i.no_surat_izin || '—')}${i.penetapan_oleh ? `<br><span class="muted">Ditetapkan: ${i.penetapan_oleh === 'MENTERI' ? 'Menteri' : 'Dirjenpas'}</span>` : ''}</td>
+      <td><button class="ghost sm" onclick="show('izin', ${i.id})">Detail →</button></td></tr>`).join('')}
+    </tbody></table></div>`;
+  } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat izin: ${esc(e.message)}</div>`; }
+}
+function openIzinModal() {
+  openModal('Ajukan Izin Luar Kota / Luar Negeri',
+    `<form id="izinForm" onsubmit="event.preventDefault(); submitIzin()">
+      ${klienPickerHTML('izKlien', 'Klien <span class="req">*</span>')}
+      <div class="form-grid">
+        <div><label>Jenis izin <span class="req">*</span></label><select id="mIzJenis"><option value="LUAR_KOTA">Luar Kota</option><option value="LUAR_NEGERI">Luar Negeri</option></select></div>
+        <div><label>Izin ke- <span class="req">*</span></label><input id="mIzKe" type="number" min="1" value="1"></div>
+        <div><label>Tanggal berangkat</label><input id="mIzBerangkat" type="date"></div>
+        <div><label>Tanggal pulang</label><input id="mIzPulang" type="date"></div>
+      </div>
+      <label>Tujuan <span class="req">*</span></label><input id="mIzTujuan" placeholder="cth: Bandung / Mekkah, Arab Saudi" required>
+      <label>Alasan / kepentingan</label><textarea id="mIzAlasan" rows="2" placeholder="cth: Menjenguk keluarga / Ibadah umroh / Berobat"></textarea>
+      <label>Tanggal permohonan</label><input id="mIzTgl" type="date" value="${todayISO(0)}">
+      <p class="hint">Dokumen checklist per jenis izin dibuat otomatis (surat permohonan, pernyataan klien, jaminan keluarga, rekomendasi kepatuhan; luar negeri + rekomendasi Kejaksaan, catatan bimbingan, SK Integrasi, bebas cekal Imigrasi). Lengkapi di Detail Izin sebelum Sidang TPP Bapas.</p>
+    </form>`,
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('izinForm').requestSubmit()">Ajukan Izin</button>`);
+}
+async function submitIzin() {
+  const kid = pickedKlien('izKlien');
+  if (!kid) { toast('Pilih klien dulu (Cari → pilih dari daftar).', 'err'); return; }
+  const body = { klien_id: Number(kid), jenis: $('#mIzJenis').value, tujuan: $('#mIzTujuan').value.trim(), alasan: $('#mIzAlasan').value.trim(), tgl_berangkat: $('#mIzBerangkat').value || null, tgl_pulang: $('#mIzPulang').value || null, tgl_permohonan: $('#mIzTgl').value || null, izin_ke: Number($('#mIzKe').value) || 1 };
+  if (!body.tujuan) { toast('Tujuan wajib diisi.', 'err'); return; }
+  try { const d = await api('/api/izin', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('Permohonan izin diajukan (id ' + d.id + ').'); show('izin', d.id); }
+  catch (e) { toast(e.message, 'err'); }
+}
+async function renderIzinDetail(v, id) {
+  let iz;
+  try { iz = await api('/api/izin/' + id); } catch (e) { v.innerHTML = `<div class="alert">Gagal memuat izin: ${esc(e.message)}</div>`; return; }
+  const steps = iz.langkah || [];
+  const idx = steps.findIndex(s => s.kode === iz.status);
+  const nextStep = ['SELESAI', 'DITOLAK', 'DIBATALKAN'].includes(iz.status) ? null : steps[idx + 1];
+  const dok = iz.dokumen_checklist || [];
+  const dokWajibKurang = dok.filter(x => x.wajib && !x.ada);
+  const canDecide = can(['KEPALA', 'KASI']);
+  v.innerHTML = `
+  <div class="card anim-in-1">
+    <div class="card-head"><div><h2>${IZIN_JENIS_LABEL[iz.jenis] || iz.jenis} — ${esc(iz.tujuan)}</h2>
+    <p class="muted" style="margin:0"><button class="linklike" onclick="show('profil',${iz.klien_id})">${esc(iz.klien_nama)}</button> • ${esc(iz.klien_no_registrasi || '')} • Izin ke-${iz.izin_ke} • Permohonan ${fmtTgl(iz.tgl_permohonan)}</p></div>
+    <span class="badge ${['SELESAI'].includes(iz.status) ? 'slate' : ['DITOLAK', 'DIBATALKAN'].includes(iz.status) ? 'danger' : 'info'}">${esc(IZIN_STEP_LABEL_FE[iz.status] || iz.status)}</span></div>
+    <div class="section-label" style="margin-top:0">Alur (PAS-05 Bab III.D)</div>
+    <div class="pipeline">${steps.map((s, i) => `<div class="pipe-step ${i < idx ? 'done' : i === idx ? 'active' : ''}"><div class="pipe-dot">${i < idx ? '✓' : i + 1}</div><div class="pipe-label">${esc(s.label)}</div></div>`).join('')}</div>
+    <p class="muted small">Tahap saat ini: <b>${esc(IZIN_STEP_LABEL_FE[iz.status] || iz.status)}</b>${iz.no_surat_izin ? ` • Surat izin: <b>${esc(iz.no_surat_izin)}</b>${iz.tgl_surat_izin ? ' (' + fmtTgl(iz.tgl_surat_izin) + ')' : ''}` : ''}${iz.penetapan_oleh ? ` • Ditetapkan oleh: <b>${iz.penetapan_oleh === 'MENTERI' ? 'Menteri' : 'Dirjenpas'}</b>` : ''}</p>
+    <div class="btn-row noprint">
+      ${nextStep ? `<button class="primary" onclick="openIzinLangkahModal(${iz.id}, '${nextStep.kode}')">${nextStep.kode === 'TPP_BAPAS' || nextStep.kode === 'TPP_KANWIL' || nextStep.kode === 'TPP_PUSAT' ? 'Lanjut ke ' + esc(nextStep.label) + (canDecide ? '' : ' (Kepala/Kasi)') : 'Lanjut: ' + esc(nextStep.label)}</button>` : ''}
+      ${!['SELESAI', 'DITOLAK', 'DIBATALKAN'].includes(iz.status) && canDecide ? `<button class="danger" onclick="batalkanIzin(${iz.id})">Batalkan / Cabut Izin</button>` : ''}
+      <button class="ghost" onclick="cetakSuratPermohonanIzin(${iz.id})">🖨 Cetak Surat Permohonan</button>
+      ${iz.no_surat_izin ? `<button class="ghost" onclick="cetakSuratIzin(${iz.id})">🖨 Cetak Surat Izin</button>` : ''}
+      <button class="ghost" onclick="show('izin')">← Kembali ke Daftar</button>
+    </div>
+  </div>
+  <div class="card anim-in-2">
+    <div class="card-head"><h3>Checklist Dokumen</h3><span class="badge ${dokWajibKurang.length ? 'warn' : ''}">${dok.filter(x => x.ada).length}/${dok.length} terpenuhi</span></div>
+    ${dokWajibKurang.length ? `<p class="muted small">⚠ Dokumen wajib yang belum ada: ${dokWajibKurang.map(x => esc(x.dokumen)).join('; ')} — wajib lengkap sebelum Sidang TPP Bapas.</p>` : '<p class="muted small">✅ Semua dokumen wajib sudah ada.</p>'}
+    <div id="izinDokList">${dok.map((x, i) => `<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" data-dok="${esc(x.dokumen)}" ${x.ada ? 'checked' : ''} onchange="simpanIzinDokumen(${iz.id})"> ${esc(x.dokumen)} ${x.wajib ? '<span class="badge warn">wajib</span>' : '<span class="badge slate">opsional</span>'}</label>`).join('')}</div>
+    <div class="divider"></div>
+    <h3>Riwayat Tahap</h3>
+    ${(iz.tahap_riwayat || []).map(r => `<div class="list-row"><div class="grow"><b>${esc(IZIN_STEP_LABEL_FE[r.tahap] || r.tahap)}</b><div class="meta">${fmtTgl(r.tanggal)} • oleh ${esc(r.oleh || '-')} ${r.catatan ? ' • ' + esc(r.catatan) : ''}</div></div></div>`).join('') || '<p class="muted">Belum ada riwayat.</p>'}
+  </div>
+  <div class="card anim-in-3">
+    <div class="card-head"><h3>Pengawasan Pelaksanaan Izin</h3><span class="badge slate">${iz.status === 'BERJALAN' || iz.status === 'SELESAI' ? 'aktif' : 'belum berjalan'}</span></div>
+    <p class="muted small">Dicatat saat izin berjalan: tiket berangkat/pulang, laporan pelaksanaan; bila melanggar tanpa alasan sah, izin dapat dibatalkan/dicabut.</p>
+    <div class="form-grid noprint">
+      <div><label>Tiket berangkat</label><input id="izTiketBr" value="${esc(iz.tiket_berangkat || '')}" placeholder="cth: GA-123, 10 Des 2026"></div>
+      <div><label>Tiket pulang</label><input id="izTiketPl" value="${esc(iz.tiket_pulang || '')}" placeholder="cth: GA-124, 12 Des 2026"></div>
+    </div>
+    <label class="noprint">Laporan pelaksanaan izin</label><textarea id="izLapPel" rows="3" class="noprint" placeholder="Hasil pengawasan: kepatuhan, keberangkatan/kepulangan, temuan…">${esc(iz.laporan_pelaksanaan || '')}</textarea>
+    <p class="noprint"><button class="primary sm" onclick="simpanPengawasanIzin(${iz.id})">Simpan Pengawasan Pelaksanaan</button> <button class="ghost sm" onclick="cetakLaporanPengawasanILN(${iz.id})">🖨 Cetak Laporan Pengawasan ILN</button></p>
+  </div>`;
+}
+async function simpanIzinDokumen(izinId) {
+  const boxes = document.querySelectorAll('#izinDokList input[type=checkbox]');
+  const checklist = [...boxes].map(b => ({ dokumen: b.dataset.dok, ada: b.checked ? 1 : 0 }));
+  try { await api('/api/izin/' + izinId, { method: 'PUT', body: JSON.stringify({ dokumen_checklist: checklist }) }); toast('Checklist dokumen tersimpan.'); }
+  catch (e) { toast(e.message, 'err'); }
+}
+function openIzinLangkahModal(izinId, tahap) {
+  const label = IZIN_STEP_LABEL_FE[tahap] || tahap;
+  const butuhPejabat = ['TPP_BAPAS', 'TPP_KANWIL', 'TPP_PUSAT', 'DISETUJUI', 'SK_DITERBITKAN', 'PERSETUJUAN_MENTERI', 'DITERBITKAN_DIRJENPAS', 'DITOLAK'].includes(tahap);
+  openModal('Lanjut ke: ' + label,
+    `<form id="izLangkahForm" onsubmit="event.preventDefault(); submitIzinLangkah(${izinId}, '${tahap}')">
+      ${butuhPejabat ? '<p class="hint">Tahap ini diputuskan pejabat berwenang (Kepala Bapas / Kasi) — dicatat atas nama Anda sebagai keputusan pejabat.</p>' : ''}
+      ${(tahap === 'SK_DITERBITKAN' || tahap === 'DITERBITKAN_DIRJENPAS') ? `<label>Nomor surat izin <span class="req">*</span></label><input id="mIzNoSurat" placeholder="cth: IZIN-001/XII/2026" required>` : ''}
+      ${tahap === 'DITERBITKAN_DIRJENPAS' ? `<label>Penetapan oleh <span class="req">*</span></label><select id="mIzPenetapan"><option value="MENTERI">Menteri (izin pertama)</option><option value="DIRJENPAS">Dirjenpas (izin ke-2 dan seterusnya, kepentingan sama)</option></select>` : ''}
+      <label>Catatan tahap</label><textarea id="mIzCatatan" rows="2" placeholder="cth: TPP Bapas menyetujui, 2 Des 2026"></textarea>
+    </form>`,
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('izLangkahForm').requestSubmit()">Simpan Tahap</button>`);
+}
+async function submitIzinLangkah(izinId, tahap) {
+  const body = { tahap, catatan: ($('#mIzCatatan') ? $('#mIzCatatan').value.trim() : '') };
+  const noSurat = $('#mIzNoSurat'); if (noSurat) body.no_surat_izin = noSurat.value.trim();
+  const penetapan = $('#mIzPenetapan'); if (penetapan) body.penetapan_oleh = penetapan.value;
+  try { await api('/api/izin/' + izinId + '/langkah', { method: 'PUT', body: JSON.stringify(body) }); closeModal(); toast('Izin maju ke tahap: ' + (IZIN_STEP_LABEL_FE[tahap] || tahap)); show('izin', izinId); }
+  catch (e) { toast(e.message, 'err'); }
+}
+function batalkanIzin(izinId) {
+  confirmModal('Batalkan / Cabut Izin', 'Batalkan izin ini? Alasan pembatalan akan dicatat (mis. klien melanggar syarat selama izin).', 'Batalkan Izin', async () => {
+    try { await api('/api/izin/' + izinId + '/langkah', { method: 'PUT', body: JSON.stringify({ tahap: 'DIBATALKAN', catatan: 'Izin dibatalkan — melanggar syarat selama izin' }) }); toast('Izin dibatalkan.'); show('izin', izinId); }
+    catch (e) { toast(e.message, 'err'); }
+  });
+}
+async function simpanPengawasanIzin(izinId) {
+  const body = { tiket_berangkat: $('#izTiketBr').value.trim(), tiket_pulang: $('#izTiketPl').value.trim(), laporan_pelaksanaan: $('#izLapPel').value.trim() };
+  try { await api('/api/izin/' + izinId + '/pengawasan', { method: 'POST', body: JSON.stringify(body) }); toast('Pengawasan pelaksanaan izin tersimpan.'); }
+  catch (e) { toast(e.message, 'err'); }
+}
+async function cetakSuratPermohonanIzin(izinId) {
+  try {
+    const iz = await api('/api/izin/' + izinId);
+    const k = await api('/api/klien/' + iz.klien_id);
+    cetakV16('SURAT PERMOHONAN ' + (iz.jenis === 'LUAR_KOTA' ? 'IZIN KE LUAR KOTA' : 'IZIN KE LUAR NEGERI'), 'Lampiran PAS-05/2026 Bab III.D • Bapas Kelas I Jakarta Barat',
+      kopKlienHTML(k) + `<table class="print-table"><tbody>
+      <tr><td>Jenis izin</td><td><b>${IZIN_JENIS_LABEL[iz.jenis]}</b> (izin ke-${iz.izin_ke})</td></tr>
+      <tr><td>Tujuan</td><td>${esc(iz.tujuan)}</td></tr>
+      <tr><td>Alasan / kepentingan</td><td>${esc(iz.alasan || '-')}</td></tr>
+      <tr><td>Berangkat – pulang</td><td>${fmtTgl(iz.tgl_berangkat)} – ${fmtTgl(iz.tgl_pulang)}</td></tr>
+      <tr><td>Tanggal permohonan</td><td>${fmtTgl(iz.tgl_permohonan)}</td></tr></tbody></table>
+      <p>Dengan ini saya mengajukan permohonan ${iz.jenis === 'LUAR_KOTA' ? 'izin ke luar kota' : 'izin ke luar negeri'} sebagaimana tersebut di atas. Saya menyatakan tidak akan melarikan diri dan tidak akan melanggar hukum selama izin, serta bersedia dibimbing dan diawasi oleh Bapas.</p>
+      <h3>Dokumen terlampir</h3><ol>${(iz.dokumen_checklist || []).map(x => `<li>${esc(x.dokumen)} ${x.ada ? '✓' : '(belum ada)'}</li>`).join('')}</ol>`);
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function cetakSuratIzin(izinId) {
+  try {
+    const iz = await api('/api/izin/' + izinId);
+    const k = await api('/api/klien/' + iz.klien_id);
+    cetakV16('SURAT ' + (iz.jenis === 'LUAR_KOTA' ? 'IZIN KE LUAR KOTA' : 'IZIN KE LUAR NEGERI'), 'Bapas Kelas I Jakarta Barat',
+      kopKlienHTML(k) + `<table class="print-table"><tbody>
+      <tr><td>Nomor surat izin</td><td><b>${esc(iz.no_surat_izin || '-')}</b></td></tr>
+      <tr><td>Tanggal surat</td><td>${fmtTgl(iz.tgl_surat_izin)}</td></tr>
+      <tr><td>Ditetapkan oleh</td><td>${iz.penetapan_oleh === 'MENTERI' ? 'Menteri Imigrasi dan Pemasyarakatan' : iz.penetapan_oleh === 'DIRJENPAS' ? 'Direktur Jenderal Pemasyarakatan' : 'Kepala Bapas Kelas I Jakarta Barat'}</td></tr>
+      <tr><td>Tujuan</td><td>${esc(iz.tujuan)}</td></tr>
+      <tr><td>Berangkat – pulang</td><td>${fmtTgl(iz.tgl_berangkat)} – ${fmtTgl(iz.tgl_pulang)}</td></tr></tbody></table>
+      <p>Klien tersebut di atas diizinkan bepergian sebagaimana dimaksud, dengan ketentuan tetap mematuhi syarat umum dan syarat khusus pembimbingan serta melapor kembali kepada PK setelah pulang. Pelanggaran terhadap ketentuan ini dapat berakibat pembatalan/pencabutan izin.</p>`);
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function cetakLaporanPengawasanILN(izinId) {
+  try {
+    const iz = await api('/api/izin/' + izinId);
+    const k = await api('/api/klien/' + iz.klien_id);
+    cetakV16('LAPORAN HASIL PENGAWASAN KLIEN IZIN KELUAR NEGERI', 'Lampiran PAS-05/2026 butir 31 • Bapas Kelas I Jakarta Barat',
+      kopKlienHTML(k) + `<h3>Pendahuluan</h3><p>Pengawasan pelaksanaan ${IZIN_JENIS_LABEL[iz.jenis]} ke ${esc(iz.tujuan)} (${fmtTgl(iz.tgl_berangkat)} – ${fmtTgl(iz.tgl_pulang)}), surat izin ${esc(iz.no_surat_izin || '-')}.</p>
+      <h3>Pelaksanaan</h3><p>Pengamatan, wawancara, dan koordinasi selama izin. Tiket berangkat: ${esc(iz.tiket_berangkat || '-')}. Tiket pulang: ${esc(iz.tiket_pulang || '-')}.</p>
+      <h3>Hasil</h3><p>${esc(iz.laporan_pelaksanaan || 'Belum ada laporan pelaksanaan.')}</p>
+      <h3>Simpulan &amp; Saran</h3><p>....................................................................................................................................</p>
+      <p class="muted small">Lampiran: dokumentasi + tiket berangkat/pulang.</p>`);
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+/* ---------- Pengawasan (jenis + 5 langkah) ---------- */
+const PNG = { jenis: '', status: '', q: '' };
+const LANGKAH_PENGAWASAN_FE = [
+  ['persiapan', 'Persiapan', 'langkah_persiapan', 'langkah_persiapan_tgl'],
+  ['lapangan', 'Pelaksanaan lapangan', 'langkah_lapangan', 'langkah_lapangan_tgl'],
+  ['pencatatan', 'Pencatatan & evaluasi', 'langkah_pencatatan', 'langkah_pencatatan_tgl'],
+  ['pelaporan', 'Pelaporan & tindak lanjut', 'langkah_pelaporan', 'langkah_pelaporan_tgl'],
+  ['monitoring', 'Monitoring & pembinaan lanjutan', 'langkah_monitoring', 'langkah_monitoring_tgl'],
+];
+const DOK_PENGAWASAN = [['rencana_pengawasan', 'Rencana Pengawasan'], ['berita_acara_kunjungan', 'Berita Acara Kunjungan'], ['catatan_hasil', 'Catatan Hasil Pengawasan'], ['laporan_pengawasan', 'Laporan Pengawasan'], ['laporan_monitoring', 'Laporan Monitoring']];
+async function renderPengawasan(v) {
+  v.innerHTML = `
+  <div class="card anim-in-1">
+    <div class="card-head"><div><h2>Pengawasan</h2><p class="muted" style="margin:0">Setiap kegiatan pengawasan punya jenis (Berkala / Insidentil / Berbasis Risiko / Terpadu) dan mengikuti prosedur 5 langkah: persiapan → lapangan → pencatatan &amp; evaluasi → pelaporan &amp; tindak lanjut → monitoring. Output: rencana pengawasan, berita acara kunjungan, catatan hasil, laporan pengawasan, laporan monitoring.</p></div>
+    <button class="gold" onclick="openPengawasanModal()">+ Buat Pengawasan</button></div>
+    <div class="toolbar">
+      <select onchange="PNG.jenis=this.value; loadPengawasanList()"><option value="">Semua jenis</option>${['Berkala', 'Insidentil', 'Berbasis Risiko', 'Terpadu'].map(j => `<option>${j}</option>`).join('')}</select>
+      <select onchange="PNG.status=this.value; loadPengawasanList()"><option value="">Semua status</option><option>Aktif</option><option>Selesai</option></select>
+    </div>
+    <div id="pngList"></div>
+  </div>`;
+  loadPengawasanList();
+}
+async function loadPengawasanList() {
+  const el = $('#pngList'); if (!el) return;
+  el.innerHTML = '<p class="muted">Memuat pengawasan…</p>';
+  const qs = new URLSearchParams();
+  if (PNG.jenis) qs.set('jenis_pengawasan', PNG.jenis);
+  if (PNG.status) qs.set('status', PNG.status);
+  try {
+    const d = await api('/api/pengawasan' + (qs.toString() ? '?' + qs.toString() : ''));
+    const rows = Array.isArray(d) ? d : (d.rows || []);
+    if (!rows.length) { el.innerHTML = emptyState('🛡', 'Belum ada kegiatan pengawasan', 'Buat pengawasan berkala, insidentil, berbasis risiko, atau terpadu untuk klien.'); return; }
+    el.innerHTML = rows.map(p => {
+      const done = LANGKAH_PENGAWASAN_FE.filter(([, , col]) => p[col] === 'Selesai').length;
+      return `<div class="list-row"><div class="grow"><b>${esc(p.judul || 'Pengawasan ' + p.jenis_pengawasan)}</b> <span class="badge info">${esc(p.jenis_pengawasan)}</span> ${p.risiko_saat ? risikoBadge(p.risiko_saat) : ''} <span class="badge ${p.status === 'Selesai' ? 'slate' : ''}">${esc(p.status)}</span>
+      <div class="meta"><button class="linklike" onclick="show('profil',${p.klien_id})">${esc(p.klien_nama)}</button> • PK: ${esc(p.pk_nama || '-')} • ${fmtTgl(p.tgl_mulai)}${p.tgl_selesai ? ' – ' + fmtTgl(p.tgl_selesai) : ''}</div>
+      <div class="progress" style="max-width:320px"><i style="width:${done / 5 * 100}%"></i></div><div class="meta">Prosedur 5 langkah: ${done}/5 selesai</div></div>
+      <div class="btn-row"><button class="primary sm" onclick="openPengawasanDetailModal(${p.id})">Kelola 5 Langkah →</button></div></div>`;
+    }).join('');
+  } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat pengawasan: ${esc(e.message)}</div>`; }
+}
+function openPengawasanModal() {
+  openModal('Buat Kegiatan Pengawasan',
+    `<form id="pngForm" onsubmit="event.preventDefault(); submitPengawasan()">
+      ${klienPickerHTML('pngKlien', 'Klien <span class="req">*</span>')}
+      <div class="form-grid">
+        <div><label>Jenis pengawasan <span class="req">*</span></label><select id="mPngJenis"><option>Berkala</option><option>Insidentil</option><option>Berbasis Risiko</option><option>Terpadu</option></select></div>
+        <div><label>Tanggal mulai</label><input id="mPngTgl" type="date" value="${todayISO(0)}"></div>
+      </div>
+      <label>Judul kegiatan</label><input id="mPngJudul" placeholder="cth: Pengawasan berkala Desember — home visit & wawancara">
+      <p class="hint">Berbasis Risiko memakai klasifikasi risiko terakhir klien (intensitas mengikuti risiko). Bila klien belum punya klasifikasi risiko, buat dulu di menu Tahap &amp; Re-assessment.</p>
+    </form>`,
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('pngForm').requestSubmit()">Buat Pengawasan</button>`);
+}
+async function submitPengawasan() {
+  const kid = pickedKlien('pngKlien');
+  if (!kid) { toast('Pilih klien dulu (Cari → pilih dari daftar).', 'err'); return; }
+  const body = { klien_id: Number(kid), jenis_pengawasan: $('#mPngJenis').value, judul: $('#mPngJudul').value.trim(), tgl_mulai: $('#mPngTgl').value || null };
+  try { const d = await api('/api/pengawasan', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('Pengawasan dibuat' + (d.risiko_saat ? ' (risiko ' + d.risiko_saat + ')' : '') + '.'); loadPengawasanList(); }
+  catch (e) { toast(e.message, 'err'); }
+}
+async function openPengawasanDetailModal(id) {
+  let p;
+  try { p = await api('/api/pengawasan/' + id); } catch (e) { toast(e.message, 'err'); return; }
+  openModal('Pengawasan — ' + (p.judul || p.jenis_pengawasan),
+    `<p class="muted small">Klien ID ${p.klien_id} • ${esc(p.jenis_pengawasan)}${p.risiko_saat ? ' • Risiko ' + esc(p.risiko_saat) : ''} • Status: <b>${esc(p.status)}</b></p>
+    <div class="section-label" style="margin-top:0">Prosedur 5 langkah (berurutan)</div>
+    ${LANGKAH_PENGAWASAN_FE.map(([key, label, col, colTgl]) => `<div class="list-row"><div class="grow"><b>${label}</b><div class="meta">${p[col] === 'Selesai' ? 'Selesai ' + fmtTgl(p[colTgl]) : 'Belum selesai'}</div></div>${p[col] === 'Selesai' ? '<span class="badge">✓ Selesai</span>' : `<button class="primary sm" onclick="selesaikanLangkahPengawasan(${p.id}, '${key}')">Tandai Selesai</button>`}</div>`).join('')}
+    <div class="section-label">Dokumen output pengawasan</div>
+    ${DOK_PENGAWASAN.map(([f, label]) => `<label>${label}</label><textarea id="pngDok_${f}" rows="2" placeholder="Isi ${label.toLowerCase()}…">${esc(p[f] || '')}</textarea>`).join('')}
+    <p><button class="ghost sm" onclick="simpanDokPengawasan(${p.id})">Simpan Dokumen Output</button> <button class="ghost sm" onclick="cetakLaporanPengawasan(${p.id})">🖨 Cetak Laporan Pengawasan</button></p>
+    ${p.status === 'Aktif' ? `<p><button class="primary sm" onclick="selesaikanPengawasan(${p.id})">Selesaikan Pengawasan</button> <span class="hint">Hanya bila 5 langkah sudah selesai.</span></p>` : ''}`,
+    `<button class="ghost" onclick="closeModal()">Tutup</button>`);
+}
+async function selesaikanLangkahPengawasan(id, langkah) {
+  try { await api('/api/pengawasan/' + id + '/langkah', { method: 'PUT', body: JSON.stringify({ langkah }) }); toast('Langkah selesai.'); closeModal(); loadPengawasanList(); }
+  catch (e) { toast(e.message, 'err'); }
+}
+async function simpanDokPengawasan(id) {
+  const body = {};
+  for (const [f] of DOK_PENGAWASAN) { const el = document.getElementById('pngDok_' + f); if (el) body[f] = el.value.trim(); }
+  try { await api('/api/pengawasan/' + id, { method: 'PUT', body: JSON.stringify(body) }); toast('Dokumen output pengawasan tersimpan.'); }
+  catch (e) { toast(e.message, 'err'); }
+}
+async function selesaikanPengawasan(id) {
+  try { await api('/api/pengawasan/' + id, { method: 'PUT', body: JSON.stringify({ status: 'Selesai' }) }); toast('Pengawasan selesai.'); closeModal(); loadPengawasanList(); }
+  catch (e) { toast(e.message, 'err'); }
+}
+async function cetakLaporanPengawasan(id) {
+  try {
+    const p = await api('/api/pengawasan/' + id);
+    const k = await api('/api/klien/' + p.klien_id);
+    cetakV16('LAPORAN PENGAWASAN', 'PAS-05/2026 Bab III • Bapas Kelas I Jakarta Barat',
+      kopKlienHTML(k) + `<table class="print-table"><tbody>
+      <tr><td>Jenis pengawasan</td><td><b>${esc(p.jenis_pengawasan)}</b>${p.risiko_saat ? ' • Risiko ' + esc(p.risiko_saat) : ''}</td></tr>
+      <tr><td>Judul</td><td>${esc(p.judul || '-')}</td></tr>
+      <tr><td>Periode</td><td>${fmtTgl(p.tgl_mulai)} – ${fmtTgl(p.tgl_selesai)}</td></tr>
+      <tr><td>Status</td><td>${esc(p.status)}</td></tr></tbody></table>
+      <h3>Prosedur 5 langkah</h3><ol>${LANGKAH_PENGAWASAN_FE.map(([, label, col, colTgl]) => `<li>${label}: ${p[col] === 'Selesai' ? 'Selesai ' + fmtTgl(p[colTgl]) : 'Belum selesai'}</li>`).join('')}</ol>
+      ${DOK_PENGAWASAN.map(([f, label]) => `<h3>${label}</h3><p>${esc(p[f] || '—')}</p>`).join('')}`);
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+/* ---------- Tahap & Re-assessment (1/4–3/4) ---------- */
+let TAHAP_KLIEN = null;
+async function renderTahap(v) {
+  v.innerHTML = `
+  <div class="card anim-in-1">
+    <div class="card-head"><div><h2>Tahap &amp; Re-assessment</h2><p class="muted" style="margin:0">Tahapan pembimbingan: Awal (0–1/4) → Lanjutan (1/4–3/4) → Akhir (3/4–selesai). Tiap pergantian tahap wajib Litmas/penilaian kembali + klasifikasi risiko baru + Sidang TPP. Di tahap akhir: matriks program pengakhiran ditentukan Sidang TPP.</p></div></div>
+    <div class="section-label" style="margin-top:0">⚠ Transisi tahap jatuh tempo (batas 1/4 atau 3/4 sudah lewat, belum ada transisi selesai)</div>
+    <div id="transisiJatuhTempo"><p class="muted">Memuat…</p></div>
+    <div class="divider"></div>
+    ${klienPickerHTML('thKlien', 'Pilih klien untuk melihat tahap & riwayat re-assessment')}
+    <p><button class="ghost" onclick="loadTahapKlien()">Tampilkan Tahap Klien</button></p>
+    <div id="tahapDetail"></div>
+  </div>`;
+  try {
+    const rows = await api('/api/transisi-jatuh-tempo');
+    const el = $('#transisiJatuhTempo');
+    if (!rows.length) { el.innerHTML = '<p class="muted small">Tidak ada transisi jatuh tempo. Bagus — semua tahap masih dalam jadwalnya.</p>'; }
+    else el.innerHTML = rows.map(r => `<div class="list-row"><div class="grow"><b>${esc(r.klien_nama)}</b> <span class="muted">• ${esc(r.no_registrasi || '')} • ${programLabel(r.jenis_program)}</span><div class="meta">Tahap ${esc(r.tahap_saat_ini)} → ${esc(r.tahap_berikutnya)} • Batas ${fmtTgl(r.batas_tahap)} • Periode ${fmtTgl(r.tgl_mulai)} – ${fmtTgl(r.tgl_akhir)}</div></div><button class="primary sm" onclick="ajukanTransisiCepat(${r.klien_id}, '${r.tahap_berikutnya}')">Ajukan Transisi →</button></div>`).join('');
+  } catch (e) { const el = $('#transisiJatuhTempo'); if (el) el.innerHTML = `<div class="alert">Gagal memuat: ${esc(e.message)}</div>`; }
+}
+async function ajukanTransisiCepat(klienId, tahapKe) {
+  try { const d = await api('/api/klien/' + klienId + '/transisi-tahap', { method: 'POST', body: JSON.stringify({ tahap_ke: tahapKe }) }); toast('Transisi ke ' + tahapKe + ' diajukan — lengkapi re-assessment & Sidang TPP.'); renderTahap($('#appView')); }
+  catch (e) { toast(e.message, 'err'); }
+}
+async function loadTahapKlien() {
+  const el = $('#tahapDetail'); if (!el) return;
+  const kid = pickedKlien('thKlien');
+  if (!kid) { el.innerHTML = '<p class="muted small">Pilih klien dulu (Cari → pilih dari daftar).</p>'; return; }
+  el.innerHTML = '<p class="muted">Memuat tahap…</p>';
+  try {
+    const d = await api('/api/klien/' + kid + '/tahap');
+    TAHAP_KLIEN = { id: Number(kid), ...d };
+    const labelTahap = { AWAL: 'Tahap Awal (0–1/4)', LANJUTAN: 'Tahap Lanjutan (1/4–3/4)', AKHIR: 'Tahap Akhir (3/4–selesai)' };
+    el.innerHTML = `
+    <div class="grid" style="margin-top:6px">
+      <div class="stat"><div class="stat-icon">${ico('clock', 20)}</div><b>${d.tahap ? esc(labelTahap[d.tahap] || d.tahap) : '—'}</b><span>Tahap kalender saat ini</span><div class="stat-sub">Periode ${fmtTgl(d.tgl_mulai)} – ${fmtTgl(d.tgl_akhir)}</div></div>
+      <div class="stat"><div class="stat-icon">${ico('cal', 20)}</div><b>${fmtTgl(d.batas_seperempat)}</b><span>Batas 1/4 masa bimbingan</span><div class="stat-sub">Batas 3/4: ${fmtTgl(d.batas_tigaperempat)}</div></div>
+      <div class="stat accent-gold"><div class="stat-icon">${ico('check', 20)}</div><b>${d.tahap_berikutnya ? esc(labelTahap[d.tahap_berikutnya] || d.tahap_berikutnya) : '—'}</b><span>Tahap berikutnya</span><div class="stat-sub">${d.perlu_transisi ? '<span class="badge danger">Batas sudah lewat — wajib re-assessment</span>' : d.batas_tahap_berikutnya ? 'Batas: ' + fmtTgl(d.batas_tahap_berikutnya) : 'Sudah tahap akhir'}</div></div>
+    </div>
+    <div class="btn-row" style="margin-top:12px">
+      ${d.tahap_berikutnya ? `<button class="primary sm" onclick="openTransisiModal(${kid}, '${d.tahap_berikutnya}')">+ Ajukan Transisi ke ${esc(labelTahap[d.tahap_berikutnya] || d.tahap_berikutnya)}</button>` : ''}
+      <button class="ghost sm" onclick="openKlasifikasiModal(${kid})">+ Catat Klasifikasi Risiko</button>
+      ${d.tahap === 'AKHIR' ? `<button class="gold sm" onclick="openMatriksModal(${kid})">+ Susun Matriks Program Pengakhiran</button>` : ''}
+    </div>
+    <div class="divider"></div>
+    <h3>Riwayat Transisi Tahap</h3>
+    ${(d.transisi || []).length ? d.transisi.map(t => `<div class="list-row"><div class="grow"><b>${esc(t.tahap_dari)} → ${esc(t.tahap_ke)}</b> <span class="badge ${t.status === 'SELESAI' ? '' : 'warn'}">${esc(t.status)}</span><div class="meta">${fmtTgl(t.tgl_transisi)}${t.catatan ? ' • ' + esc(t.catatan) : ''}</div></div>${t.status !== 'SELESAI' ? `<button class="primary sm" onclick="openLengkapiTransisiModal(${t.id})">Lengkapi Re-assessment / TPP →</button>` : ''}</div>`).join('') : '<p class="muted small">Belum ada transisi tahap.</p>'}
+    <h3>Riwayat Klasifikasi Risiko</h3>
+    ${(d.klasifikasi_terakhir || []).length ? `<div class="table-wrap"><table><thead><tr><th>Tahap</th><th>Tingkat</th><th>Tanggal</th><th>Catatan</th></tr></thead><tbody>${d.klasifikasi_terakhir.map(c => `<tr><td>${esc(c.tahap)}</td><td>${risikoBadge(c.tingkat)}</td><td>${fmtTgl(c.tgl_klasifikasi)}</td><td class="small">${esc(c.catatan || '—')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted small">Belum ada klasifikasi risiko — klasifikasi pertama dibuat saat re-assessment.</p>'}
+    <div id="matriksList"></div>`;
+    loadMatriksList(kid);
+  } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat tahap: ${esc(e.message)}</div>`; }
+}
+async function loadMatriksList(kid) {
+  const el = $('#matriksList'); if (!el) return;
+  try {
+    const rows = await api('/api/klien/' + kid + '/program-pengakhiran');
+    if (!rows.length) return;
+    el.innerHTML = `<div class="divider"></div><h3>Matriks Program Pengakhiran</h3>` + rows.map(m => `<div class="list-row"><div class="grow"><b>Status: ${esc(m.status)}</b><div class="meta">${(m.matriks || []).map(x => esc(typeof x === 'string' ? x : (x.program || x.nama || JSON.stringify(x)))).join(' • ')}</div>${m.keputusan_tpp ? `<div class="meta">Keputusan TPP: ${esc(m.keputusan_tpp)}</div>` : ''}</div>${m.status === 'DISUSUN' || m.status === 'DIAJUKAN_TPP' ? `<button class="ghost sm" onclick="openMatriksKeputusanModal(${m.id})">Keputusan TPP →</button>` : ''}</div>`).join('');
+  } catch (e) { /* abaikan */ }
+}
+function openTransisiModal(kid, tahapKe) {
+  openModal('Ajukan Transisi Tahap → ' + tahapKe,
+    `<form id="trForm" onsubmit="event.preventDefault(); submitTransisi(${kid}, '${tahapKe}')">
+      <p class="hint">Transisi tahap wajib diawali Litmas/penilaian kembali (re-assessment) + klasifikasi risiko baru, lalu dibahas di Sidang TPP. Bila Litmas &amp; klasifikasi sudah siap, isi langsung — transisi bisa selesai dalam satu langkah; bila belum, ajukan dulu lalu lengkapi dari daftar riwayat.</p>
+      <label>Litmas re-assessment (opsional — pilih Litmas yang sudah ada)</label><select id="mTrLitmas"><option value="">— Belum ada / buat Litmas dulu —</option></select>
+      <label>Klasifikasi risiko baru (opsional)</label><select id="mTrTingkat"><option value="">— Belum diklasifikasi —</option><option>Rendah</option><option>Sedang</option><option>Tinggi</option></select>
+      <label>Sidang TPP tahap (opsional)</label><select id="mTrSidang"><option value="">— Belum ada sidang —</option></select>
+      <label>Catatan</label><textarea id="mTrCatatan" rows="2" placeholder="cth: Hasil tahap awal: klien patuh, risiko menurun"></textarea>
+    </form>`,
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('trForm').requestSubmit()">Ajukan Transisi</button>`);
+  muatLitmasSidangOptions(kid);
+}
+async function muatLitmasSidangOptions(kid) {
+  try {
+    const k = await api('/api/klien/' + kid);
+    const selL = $('#mTrLitmas'), selS = $('#mTrSidang');
+    if (selL && k.litmas) selL.innerHTML = '<option value="">— Belum ada / buat Litmas dulu —</option>' + k.litmas.map(l => `<option value="${l.id}">${esc(l.no_permintaan || 'Litmas #' + l.id)} — ${esc(l.jenis_litmas || '')} (${esc(l.status)})</option>`).join('');
+    if (selS) {
+      const sid = await api('/api/sidang');
+      const rows = Array.isArray(sid) ? sid : (sid.rows || []);
+      selS.innerHTML = '<option value="">— Belum ada sidang —</option>' + rows.map(s => `<option value="${s.id}">${esc(s.no_sidang || 'Sidang #' + s.id)} — ${fmtTgl(s.tanggal)} (${esc(s.status)})</option>`).join('');
+    }
+  } catch (e) { /* abaikan */ }
+}
+async function submitTransisi(kid, tahapKe) {
+  const body = { tahap_ke: tahapKe, catatan: $('#mTrCatatan').value.trim() };
+  const lit = $('#mTrLitmas').value; if (lit) body.litmas_id = Number(lit);
+  const ting = $('#mTrTingkat').value; if (ting) body.tingkat = ting;
+  const sid = $('#mTrSidang').value; if (sid) body.sidang_tpp_id = Number(sid);
+  try { const d = await api('/api/klien/' + kid + '/transisi-tahap', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('Transisi diajukan — status: ' + d.status + (d.status === 'SELESAI' ? ' (tahap klien maju).' : ' (lengkapi re-assessment & TPP dari daftar riwayat).')); loadTahapKlien(); }
+  catch (e) { toast(e.message, 'err'); }
+}
+function openLengkapiTransisiModal(transisiId) {
+  openModal('Lengkapi Transisi — Re-assessment & Sidang TPP',
+    `<form id="trLengkapForm" onsubmit="event.preventDefault(); submitLengkapiTransisi(${transisiId})">
+      <p class="hint">Langkah 1: isi Litmas re-assessment + klasifikasi risiko baru. Langkah 2 (setelah langkah 1): pilih Sidang TPP tahap — transisi selesai dan tahap klien maju.</p>
+      <label>Litmas re-assessment</label><select id="mTrLLitmas"><option value="">— Pilih Litmas —</option></select>
+      <label>Klasifikasi risiko baru <span class="req">*</span></label><select id="mTrLTingkat"><option value="">— Pilih —</option><option>Rendah</option><option>Sedang</option><option>Tinggi</option></select>
+      <label>Catatan klasifikasi</label><input id="mTrLCatatan" placeholder="cth: Risiko sedang — pengawasan lebih intensif">
+      <label>Sidang TPP tahap (isi bila re-assessment sudah selesai)</label><select id="mTrLSidang"><option value="">— Belum ada sidang —</option></select>
+    </form>`,
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('trLengkapForm').requestSubmit()">Simpan</button>`);
+  const kid = TAHAP_KLIEN ? TAHAP_KLIEN.id : null;
+  if (kid) muatLitmasSidangOptionsLengkap(kid);
+}
+async function muatLitmasSidangOptionsLengkap(kid) {
+  try {
+    const k = await api('/api/klien/' + kid);
+    const selL = $('#mTrLLitmas'), selS = $('#mTrLSidang');
+    if (selL && k.litmas) selL.innerHTML = '<option value="">— Pilih Litmas —</option>' + k.litmas.map(l => `<option value="${l.id}">${esc(l.no_permintaan || 'Litmas #' + l.id)} — ${esc(l.jenis_litmas || '')} (${esc(l.status)})</option>`).join('');
+    if (selS) {
+      const sid = await api('/api/sidang');
+      const rows = Array.isArray(sid) ? sid : (sid.rows || []);
+      selS.innerHTML = '<option value="">— Belum ada sidang —</option>' + rows.map(s => `<option value="${s.id}">${esc(s.no_sidang || 'Sidang #' + s.id)} — ${fmtTgl(s.tanggal)} (${esc(s.status)})</option>`).join('');
+    }
+  } catch (e) { /* abaikan */ }
+}
+async function submitLengkapiTransisi(transisiId) {
+  const body = {};
+  const lit = $('#mTrLLitmas').value; if (lit) body.litmas_id = Number(lit);
+  const ting = $('#mTrLTingkat').value; if (ting) { body.tingkat = ting; body.catatan_klasifikasi = $('#mTrLCatatan').value.trim(); }
+  const sid = $('#mTrLSidang').value; if (sid) body.sidang_tpp_id = Number(sid);
+  if (!Object.keys(body).length) { toast('Isi minimal klasifikasi risiko atau sidang TPP.', 'err'); return; }
+  try { const d = await api('/api/transisi-tahap/' + transisiId, { method: 'PUT', body: JSON.stringify(body) }); closeModal(); toast('Transisi diperbarui — status: ' + d.status); loadTahapKlien(); }
+  catch (e) { toast(e.message, 'err'); }
+}
+function openKlasifikasiModal(kid) {
+  openModal('Catat Klasifikasi Risiko',
+    `<form id="klForm" onsubmit="event.preventDefault(); submitKlasifikasi(${kid})">
+      <div class="form-grid">
+        <div><label>Tahap <span class="req">*</span></label><select id="mKlTahap"><option>AWAL</option><option>LANJUTAN</option><option>AKHIR</option></select></div>
+        <div><label>Tingkat risiko <span class="req">*</span></label><select id="mKlTingkat"><option>Rendah</option><option>Sedang</option><option>Tinggi</option></select></div>
+      </div>
+      <label>Tanggal klasifikasi</label><input id="mKlTgl" type="date" value="${todayISO(0)}">
+      <label>Catatan</label><textarea id="mKlCatatan" rows="2" placeholder="cth: Risiko sedang — fokus kemandirian + pengawasan lebih intensif"></textarea>
+      <p class="hint">Klasifikasi disimpan sebagai riwayat (tidak menimpa klasifikasi lama). Rendah → fokus kemandirian; Sedang → pengawasan lebih intensif; Tinggi → pengawasan lebih ketat + bimbingan kepribadian intensif.</p>
+    </form>`,
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('klForm').requestSubmit()">Simpan Klasifikasi</button>`);
+}
+async function submitKlasifikasi(kid) {
+  const body = { tahap: $('#mKlTahap').value, tingkat: $('#mKlTingkat').value, tgl_klasifikasi: $('#mKlTgl').value || null, catatan: $('#mKlCatatan').value.trim() };
+  try { await api('/api/klien/' + kid + '/klasifikasi', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('Klasifikasi risiko tercatat.'); loadTahapKlien(); }
+  catch (e) { toast(e.message, 'err'); }
+}
+function openMatriksModal(kid) {
+  openModal('Susun Matriks Program Pengakhiran',
+    `<form id="mxForm" onsubmit="event.preventDefault(); submitMatriks(${kid})">
+      <label>Program pengakhiran (satu per baris) <span class="req">*</span></label>
+      <textarea id="mMxIsi" rows="5" placeholder="cth:&#10;Pendampingan pasca-bimbingan 3 bulan&#10;Pelatihan keterampilan lanjutan (las)&#10;Rujukan kerja ke mitra — PT Contoh&#10;Konseling keluarga bulanan" required></textarea>
+      <p class="hint">Matriks ini dibahas di Sidang TPP — Sidang TPP yang menentukan program pengakhiran. Setelah disusun, ajukan ke TPP dari daftar matriks.</p>
+    </form>`,
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('mxForm').requestSubmit()">Simpan Matriks</button>`);
+}
+async function submitMatriks(kid) {
+  const matriks = $('#mMxIsi').value.split('\n').map(s => s.trim()).filter(Boolean).map(program => ({ program }));
+  if (!matriks.length) { toast('Isi minimal satu program.', 'err'); return; }
+  try { await api('/api/klien/' + kid + '/program-pengakhiran', { method: 'POST', body: JSON.stringify({ matriks }) }); closeModal(); toast('Matriks program pengakhiran disusun.'); loadTahapKlien(); }
+  catch (e) { toast(e.message, 'err'); }
+}
+function openMatriksKeputusanModal(matriksId) {
+  openModal('Keputusan Sidang TPP — Program Pengakhiran',
+    `<form id="mxKForm" onsubmit="event.preventDefault(); submitMatriksKeputusan(${matriksId})">
+      <label>ID Sidang TPP <span class="req">*</span></label><input id="mMxSidang" type="number" placeholder="cth: 2" required>
+      <label>Keputusan TPP</label><textarea id="mMxKeputusan" rows="2" placeholder="cth: Program pengakhiran disetujui: pendampingan 3 bulan + pelatihan las"></textarea>
+      <label>Status</label><select id="mMxStatus"><option value="DIAJUKAN_TPP">Diajukan ke TPP</option><option value="DISETUJUI">Disetujui TPP</option><option value="DITOLAK">Ditolak TPP</option></select>
+      <p class="hint">Disetujui/Ditolak dicatat Kepala Bapas / Kasi atas hasil Sidang TPP.</p>
+    </form>`,
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('mxKForm').requestSubmit()">Simpan Keputusan</button>`);
+}
+async function submitMatriksKeputusan(matriksId) {
+  const body = { sidang_tpp_id: Number($('#mMxSidang').value), keputusan_tpp: $('#mMxKeputusan').value.trim(), status: $('#mMxStatus').value };
+  try { await api('/api/program-pengakhiran/' + matriksId, { method: 'PUT', body: JSON.stringify(body) }); closeModal(); toast('Keputusan program pengakhiran tersimpan.'); loadTahapKlien(); }
+  catch (e) { toast(e.message, 'err'); }
+}
+
+/* ---------- Kelompok Layanan Bimbingan Integrasi ---------- */
+async function renderKelompok(v) {
+  v.innerHTML = `
+  <div class="card anim-in-1">
+    <div class="card-head"><div><h2>Kelompok Layanan Bimbingan Integrasi</h2><p class="muted" style="margin:0">Pengawasan berbasis masyarakat karena jumlah PK tidak sebanding dengan luas wilayah &amp; banyaknya klien. Unsur: pemerintah setempat (Kades/Lurah/RT/RW), Babinsa, Babinkamtibmas, tokoh masyarakat &amp; tokoh agama. Ditetapkan SK Kepala Kanwil (tingkat Wilayah) / SK Kepala Bapas (tingkat UPT).</p></div>
+    <button class="gold" onclick="openKelompokModal()">+ Bentuk Kelompok</button></div>
+    <div id="kelList"></div>
+  </div>`;
+  try {
+    const rows = await api('/api/kelompok-layanan');
+    const el = $('#kelList');
+    if (!rows.length) {
+      el.innerHTML = emptyState('🤝', 'Belum ada Kelompok Layanan', 'Kelompok Layanan Bimbingan Integrasi belum dibentuk di Bapas Jakarta Barat. Bentuk kelompok pertama di sini begitu SK penetapannya terbit — data mulai kosong.');
+      return;
+    }
+    el.innerHTML = rows.map(k => `<div class="list-row"><div class="grow"><b>${esc(k.nama)}</b> <span class="badge info">${k.tingkat === 'WILAYAH' ? 'Tingkat Wilayah' : 'Tingkat UPT Bapas'}</span><div class="meta">SK: ${esc(k.no_sk || '-')} ${k.tgl_sk ? '• ' + fmtTgl(k.tgl_sk) : ''} • Ketua: ${esc(k.ketua || '-')} • ${k.jumlah_anggota} anggota • ${k.jumlah_rapat} rapat</div></div><button class="primary sm" onclick="show('kelompok', ${k.id})">Detail →</button></div>`).join('');
+  } catch (e) { const el = $('#kelList'); if (el) el.innerHTML = `<div class="alert">Gagal memuat: ${esc(e.message)}</div>`; }
+}
+function openKelompokModal() {
+  openModal('Bentuk Kelompok Layanan',
+    `<form id="kelForm" onsubmit="event.preventDefault(); submitKelompok()">
+      <div class="form-grid">
+        <div><label>Tingkat <span class="req">*</span></label><select id="mKelTingkat"><option value="UPT">UPT Bapas</option><option value="WILAYAH">Wilayah</option></select></div>
+        <div><label>Ketua kelompok</label><input id="mKelKetua" placeholder="cth: Lurah Palmerah"></div>
+      </div>
+      <label>Nama kelompok <span class="req">*</span></label><input id="mKelNama" placeholder="cth: Kelompok Layanan Palmerah" required>
+      <div class="form-grid">
+        <div><label>No. SK penetapan</label><input id="mKelSk" placeholder="cth: SK-001/2026"></div>
+        <div><label>Tanggal SK</label><input id="mKelTglSk" type="date"></div>
+      </div>
+      <p class="hint">Tingkat Wilayah: unsur Kanwil Ditjenpas, Kanwil Imigrasi, Pemda, Kejati, Kodam, Polda, Bapas, Lapas/Rutan/LPKA, tokoh masyarakat/agama/adat. Tingkat UPT: Bapas, Pemda, Kejari, Kodim, Polres, Kantor Imigrasi, Lapas/Rutan/LPKA, tokoh masyarakat/agama/adat.</p>
+    </form>`,
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('kelForm').requestSubmit()">Simpan Kelompok</button>`);
+}
+async function submitKelompok() {
+  const body = { tingkat: $('#mKelTingkat').value, nama: $('#mKelNama').value.trim(), no_sk: $('#mKelSk').value.trim(), tgl_sk: $('#mKelTglSk').value || null, ketua: $('#mKelKetua').value.trim() };
+  try { const d = await api('/api/kelompok-layanan', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('Kelompok layanan dibentuk.'); show('kelompok', d.id); }
+  catch (e) { toast(e.message, 'err'); }
+}
+async function renderKelompokDetail(v, id) {
+  let k;
+  try { k = await api('/api/kelompok-layanan/' + id); } catch (e) { v.innerHTML = `<div class="alert">Gagal memuat: ${esc(e.message)}</div>`; return; }
+  v.innerHTML = `
+  <div class="card anim-in-1">
+    <div class="card-head"><div><h2>${esc(k.nama)}</h2><p class="muted" style="margin:0">${k.tingkat === 'WILAYAH' ? 'Tingkat Wilayah — SK Kepala Kanwil' : 'Tingkat UPT Bapas — SK Kepala Bapas'} • SK ${esc(k.no_sk || '-')} ${k.tgl_sk ? '• ' + fmtTgl(k.tgl_sk) : ''} • Ketua: ${esc(k.ketua || '-')}</p></div>
+    <button class="ghost" onclick="show('kelompok')">← Kembali</button></div>
+    <div class="grid-2">
+      <div>
+        <div class="section-label" style="margin-top:0">Anggota (${(k.anggota || []).length})</div>
+        ${(k.anggota || []).map(a => `<div class="list-row"><div class="grow"><b>${esc(a.unsur)}</b> — ${esc(a.nama_anggota || '-')}<div class="meta">${esc(a.peran || '')} ${a.kontak ? '• ' + esc(a.kontak) : ''}</div></div></div>`).join('') || '<p class="muted small">Belum ada anggota.</p>'}
+        <p><button class="primary sm" onclick="openAnggotaModal(${k.id})">+ Tambah Anggota</button></p>
+      </div>
+      <div>
+        <div class="section-label" style="margin-top:0">Rapat Berkala (${(k.rapat || []).length})</div>
+        ${(k.rapat || []).map(r => `<div class="list-row"><div class="grow"><b>${fmtTgl(r.tanggal)}</b><div class="meta">Agenda: ${esc(r.agenda || '-')}</div><div class="meta">Hasil: ${esc(r.hasil || '-')}</div></div></div>`).join('') || '<p class="muted small">Belum ada rapat.</p>'}
+        <p><button class="primary sm" onclick="openRapatModal(${k.id})">+ Catat Rapat</button></p>
+      </div>
+    </div>
+  </div>
+  <div class="card anim-in-2">
+    <div class="card-head"><h3>Info Keberadaan Klien (berjenjang: kelurahan → kecamatan → kota)</h3><button class="primary sm" onclick="openInfoKlienModal(${k.id})">+ Catat Info Klien</button></div>
+    ${(k.info_klien || []).map(i => `<div class="list-row"><div class="grow"><b>${esc(i.klien_nama)}</b> <span class="badge info">${esc(i.tingkat_info)}</span><div class="meta">${fmtTgl(i.tgl_lapor)} • ${esc(i.keterangan || '-')}</div></div></div>`).join('') || '<p class="muted small">Belum ada info keberadaan klien dari kelompok ini.</p>'}
+    <p class="hint">Tugas kelompok: koordinasi pengawasan, rapat berkala, pengawasan gabungan, pertukaran data, pengumpulan info keberadaan klien berjenjang, saran pelaksanaan pengawasan, dan laporan ke Ketua Kelompok.</p>
+  </div>`;
+}
+function openAnggotaModal(kelId) {
+  openModal('Tambah Anggota Kelompok',
+    `<form id="angForm" onsubmit="event.preventDefault(); submitAnggota(${kelId})">
+      <label>Unsur <span class="req">*</span></label><input id="mAngUnsur" list="unsurList" placeholder="cth: Lurah / Babinsa / Babinkamtibmas / Tokoh Masyarakat" required>
+      <datalist id="unsurList"><option>Lurah</option><option>Kepala Desa</option><option>RT</option><option>RW</option><option>Babinsa</option><option>Babinkamtibmas</option><option>Tokoh Masyarakat</option><option>Tokoh Agama</option><option>Kelompok Peduli Pemasyarakatan</option></datalist>
+      <label>Nama anggota</label><input id="mAngNama">
+      <label>Peran dalam kelompok</label><input id="mAngPeran" placeholder="cth: Ketua / Sekretaris / Anggota">
+      <label>Kontak</label><input id="mAngKontak" placeholder="No. HP / alamat">
+    </form>`,
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('angForm').requestSubmit()">Simpan Anggota</button>`);
+}
+async function submitAnggota(kelId) {
+  const body = { unsur: $('#mAngUnsur').value.trim(), nama_anggota: $('#mAngNama').value.trim(), peran: $('#mAngPeran').value.trim(), kontak: $('#mAngKontak').value.trim() };
+  try { await api('/api/kelompok-layanan/' + kelId + '/anggota', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('Anggota ditambahkan.'); show('kelompok', kelId); }
+  catch (e) { toast(e.message, 'err'); }
+}
+function openRapatModal(kelId) {
+  openModal('Catat Rapat Berkala',
+    `<form id="rapForm" onsubmit="event.preventDefault(); submitRapat(${kelId})">
+      <label>Tanggal rapat <span class="req">*</span></label><input id="mRapTgl" type="date" value="${todayISO(0)}" required>
+      <label>Agenda</label><textarea id="mRapAgenda" rows="2" placeholder="cth: Koordinasi pengawasan klien integrasi wilayah Palmerah"></textarea>
+      <label>Hasil rapat</label><textarea id="mRapHasil" rows="2" placeholder="cth: Disepakati patroli gabungan tiap bulan"></textarea>
+    </form>`,
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('rapForm').requestSubmit()">Simpan Rapat</button>`);
+}
+async function submitRapat(kelId) {
+  const body = { tanggal: $('#mRapTgl').value, agenda: $('#mRapAgenda').value.trim(), hasil: $('#mRapHasil').value.trim() };
+  try { await api('/api/kelompok-layanan/' + kelId + '/rapat', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('Rapat tercatat.'); show('kelompok', kelId); }
+  catch (e) { toast(e.message, 'err'); }
+}
+function openInfoKlienModal(kelId) {
+  openModal('Catat Info Keberadaan Klien',
+    `<form id="infoForm" onsubmit="event.preventDefault(); submitInfoKlien(${kelId})">
+      ${klienPickerHTML('infoKlien', 'Klien <span class="req">*</span>')}
+      <label>Tingkat info <span class="req">*</span></label><select id="mInfoTingkat"><option>KELURAHAN</option><option>KECAMATAN</option><option>KOTA</option></select>
+      <label>Tanggal laporan</label><input id="mInfoTgl" type="date" value="${todayISO(0)}">
+      <label>Keterangan</label><textarea id="mInfoKet" rows="2" placeholder="cth: Klien terlihat bekerja di bengkel RT 03, kondisi baik"></textarea>
+    </form>`,
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('infoForm').requestSubmit()">Simpan Info</button>`);
+}
+async function submitInfoKlien(kelId) {
+  const kid = pickedKlien('infoKlien');
+  if (!kid) { toast('Pilih klien dulu (Cari → pilih dari daftar).', 'err'); return; }
+  const body = { klien_id: Number(kid), tingkat_info: $('#mInfoTingkat').value, tgl_lapor: $('#mInfoTgl').value || null, keterangan: $('#mInfoKet').value.trim() };
+  try { await api('/api/kelompok-layanan/' + kelId + '/info-klien', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('Info keberadaan klien tercatat.'); show('kelompok', kelId); }
+  catch (e) { toast(e.message, 'err'); }
+}
+
+/* ---------- Pemanggilan 1/2/3 (di menu Pelanggaran) ---------- */
+let PM_ROWS = [];
+async function loadPemanggilanList() {
+  const el = $('#pemanggilanList'); if (!el) return;
+  const kid = pickedKlien('pmKlien');
+  if (!kid) { el.innerHTML = '<p class="muted small">Pilih klien dulu (Cari → pilih dari daftar).</p>'; return; }
+  el.innerHTML = '<p class="muted">Memuat pemanggilan…</p>';
+  try {
+    const rows = await api('/api/pemanggilan?klien_id=' + kid);
+    PM_ROWS = Array.isArray(rows) ? rows : [];
+    if (!PM_ROWS.length) { el.innerHTML = emptyState('✉️', 'Belum ada pemanggilan', 'Buat Surat Pemanggilan Pertama bila klien tidak wajib lapor.'); return; }
+    el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Pemanggilan</th><th>Tgl Kirim</th><th>Cara Kirim</th><th>Status</th><th>Keterangan</th><th></th></tr></thead><tbody>
+    ${PM_ROWS.map(p => `<tr><td><b>Pemanggilan ke-${p.nomor}</b>${p.usulan_id ? `<br><span class="muted small">Usulan #${p.usulan_id}</span>` : ''}</td>
+      <td>${fmtTgl(p.tgl_kirim)}</td><td>${esc(p.cara_kirim)}</td>
+      <td><span class="badge ${p.status === 'Diabaikan' || p.status === 'Tidak Hadir' ? 'danger' : p.status === 'Diterima' ? '' : 'info'}">${esc(p.status)}</span></td>
+      <td class="small">${esc(p.keterangan || '—')}</td>
+      <td><div class="btn-row">${p.status === 'Terkirim' ? `<button class="primary sm" onclick="setPemanggilanStatus(${p.id}, 'Diterima')">Diterima</button><button class="danger sm" onclick="setPemanggilanStatus(${p.id}, 'Diabaikan')">Diabaikan</button>` : ''}<button class="ghost sm" onclick="cetakPemanggilan(${p.id})">🖨 Cetak Surat</button></div></td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="hint">Pemanggilan ke-1 → ke-2 → ke-3 (selama 30 hari). Bila ke-3 diabaikan: kunjungan rumah + surat keterangan pemerintah setempat → Sidang TPP → rekomendasi pencabutan sementara.</p>`;
+  } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat pemanggilan: ${esc(e.message)}</div>`; }
+}
+function openPemanggilanModal() {
+  openModal('Buat Surat Pemanggilan',
+    `<form id="pmForm" onsubmit="event.preventDefault(); submitPemanggilan()">
+      ${klienPickerHTML('pmAdd', 'Klien <span class="req">*</span>')}
+      <p><button type="button" class="ghost sm" onclick="loadPelanggaranForKlien2('pmAdd')">Muat pelanggaran klien ini ↓</button></p>
+      <label>Pelanggaran terkait (opsional)</label><select id="pmPel"><option value="">— Tanpa pelanggaran spesifik —</option></select>
+      <div class="form-grid">
+        <div><label>Tanggal kirim <span class="req">*</span></label><input id="mPmTgl" type="date" value="${todayISO(0)}" required></div>
+        <div><label>Cara kirim</label><select id="mPmCara"><option>Surat</option><option>Langsung</option><option>Daring</option></select></div>
+      </div>
+      <label>Keterangan</label><textarea id="mPmKet" rows="2" placeholder="cth: Klien tidak wajib lapor bulan Desember tanpa alasan sah"></textarea>
+      <p class="hint">Nomor pemanggilan (1/2/3) dihitung otomatis dari pemanggilan sebelumnya untuk klien/pelanggaran yang sama. Maksimal 3.</p>
+    </form>`,
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('pmForm').requestSubmit()">Buat Pemanggilan</button>`);
+}
+async function loadPelanggaranForKlien2(prefix) {
+  const kid = pickedKlien(prefix), sel = $('#pmPel');
+  if (!kid) { toast('Pilih klien dulu (Cari → pilih dari daftar).', 'err'); return; }
+  try {
+    const k = await api('/api/klien/' + kid);
+    const rows = k.pelanggaran || [];
+    sel.innerHTML = '<option value="">— Tanpa pelanggaran spesifik —</option>' + rows.map(p => `<option value="${p.id}">${esc(p.jenis)} — ${fmtTgl(p.tanggal)}</option>`).join('');
+    if (!rows.length) toast('Klien ini belum punya catatan pelanggaran.');
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function submitPemanggilan() {
+  const kid = pickedKlien('pmAdd');
+  if (!kid) { toast('Pilih klien dulu (Cari → pilih dari daftar).', 'err'); return; }
+  const body = { klien_id: Number(kid), pelanggaran_id: $('#pmPel').value ? Number($('#pmPel').value) : null, tgl_kirim: $('#mPmTgl').value, cara_kirim: $('#mPmCara').value, keterangan: $('#mPmKet').value.trim() };
+  try { const d = await api('/api/pemanggilan', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('Surat Pemanggilan ke-' + d.nomor + ' dibuat.'); loadPemanggilanList(); }
+  catch (e) { toast(e.message, 'err'); }
+}
+async function setPemanggilanStatus(id, status) {
+  try { await api('/api/pemanggilan/' + id, { method: 'PUT', body: JSON.stringify({ status }) }); toast('Pemanggilan menjadi ' + status + '.'); loadPemanggilanList(); }
+  catch (e) { toast(e.message, 'err'); }
+}
+async function cetakPemanggilan(id) {
+  try {
+    const rows = await api('/api/pemanggilan?klien_id=' + (PM_ROWS.find(p => p.id === id) || {}).klien_id);
+    const p = (Array.isArray(rows) ? rows : []).find(x => x.id === id) || PM_ROWS.find(x => x.id === id);
+    if (!p) { toast('Pemanggilan tidak ditemukan.', 'err'); return; }
+    const k = await api('/api/klien/' + p.klien_id);
+    const romawi = ['', 'PERTAMA', 'KEDUA', 'KETIGA'][p.nomor] || p.nomor;
+    cetakV16('SURAT PEMANGGILAN ' + romawi, 'Lampiran PAS-05/2026 butir ' + (8 + p.nomor) + ' • Bapas Kelas I Jakarta Barat',
+      kopKlienHTML(k) + `<p>Dengan ini kami memanggil Saudara untuk menghadap Pembimbing Kemasyarakatan di Bapas Kelas I Jakarta Barat, sehubungan dengan ${esc(p.keterangan || 'pelanggaran syarat pembimbingan')}.</p>
+      <table class="print-table"><tbody>
+      <tr><td>Pemanggilan ke-</td><td><b>${p.nomor} (${romawi})</b></td></tr>
+      <tr><td>Tanggal kirim</td><td>${fmtTgl(p.tgl_kirim)}</td></tr>
+      <tr><td>Cara kirim</td><td>${esc(p.cara_kirim)}</td></tr>
+      <tr><td>Status</td><td>${esc(p.status)}</td></tr></tbody></table>
+      <p>Apabila Saudara tidak hadir tanpa alasan yang sah, maka akan diterbitkan ${p.nomor < 3 ? 'Surat Pemanggilan ' + ['', 'Kedua', 'Ketiga'][p.nomor] : 'kunjungan rumah dan tindakan administratif sesuai ketentuan'}.</p>`);
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+/* ---------- Usulan Pencabutan bertingkat (aksi di menu Pelanggaran) ---------- */
+function openVerifikasiModal(usulanId) {
+  openModal('Verifikasi Alasan Ketidakpatuhan',
+    `<form id="verForm" onsubmit="event.preventDefault(); submitVerifikasi(${usulanId})">
+      <p class="hint">PK <b>wajib memastikan alasan ketidakpatuhan</b> sebelum usulan pencabutan diproses (PAS-05 Bab III.C.1). Verifikasi membuka tenggat <b>7 hari kerja</b> menuju Sidang TPP Bapas (muncul di Agenda).</p>
+      <label>Alasan ketidakpatuhan yang sudah dipastikan <span class="req">*</span></label>
+      <textarea id="mVerCatatan" rows="3" placeholder="cth: PK memastikan klien tidak lapor 3x tanpa alasan sah; sudah dikunjungi, penjamin dikonfirmasi" required></textarea>
+    </form>`,
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('verForm').requestSubmit()">Simpan Verifikasi</button>`);
+}
+async function submitVerifikasi(usulanId) {
+  const catatan = $('#mVerCatatan').value.trim();
+  if (!catatan) { toast('Catatan verifikasi wajib diisi.', 'err'); return; }
+  try { const d = await api('/api/usulan-pencabutan/' + usulanId + '/verifikasi', { method: 'POST', body: JSON.stringify({ catatan }) }); closeModal(); toast('Alasan terverifikasi — tenggat Sidang TPP Bapas ' + fmtTgl(d.deadline_tpp_bapas) + '.'); loadUsulanList(); }
+  catch (e) { toast(e.message, 'err'); }
+}
+async function openDokumenChecklistModal(usulanId) {
+  let d;
+  try { d = await api('/api/usulan-pencabutan/' + usulanId + '/dokumen-checklist'); } catch (e) { toast(e.message, 'err'); return; }
+  openModal('Checklist Dokumen Usulan Pencabutan',
+    `<p class="muted small">Alasan: <b>${esc(d.alasan)}</b>${d.pelanggaran_jenis ? ' • Pelanggaran: ' + esc(d.pelanggaran_jenis) : ''}<br>Paket dokumen berbeda per alasan (PAS-05 Bab III.C.2.b). Centang dokumen yang sudah tersedia.</p>
+    <div id="dokCheckList">${d.checklist.map((x, i) => `<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" data-dok="${esc(x.dokumen)}" ${x.ada ? 'checked' : ''}> ${esc(x.dokumen)}</label>`).join('')}</div>
+    <p><button class="ghost sm" onclick="cetakBAP(${usulanId})">🖨 Cetak BAP (18 pertanyaan)</button> <button class="ghost sm" onclick="cetakLaporanRingkasEvaluasi(${usulanId})">🖨 Cetak Laporan Ringkas Evaluasi</button> <button class="ghost sm" onclick="cetakSuratPenghentian(${usulanId})">🖨 Cetak Surat Penghentian</button> <button class="ghost sm" onclick="cetakHomeVisitUsulan(${usulanId}, true)">🖨 Home Visit — diketahui</button> <button class="ghost sm" onclick="cetakHomeVisitUsulan(${usulanId}, false)">🖨 Home Visit — tidak diketahui</button> <button class="ghost sm" onclick="cetakCatatanBimbinganUsulan(${usulanId})">🖨 Catatan Hasil Bimbingan</button></p>`,
+    `<button class="ghost" onclick="closeModal()">Tutup</button><button class="primary" onclick="simpanDokumenChecklist(${usulanId})">Simpan Checklist</button>`);
+}
+async function simpanDokumenChecklist(usulanId) {
+  const boxes = document.querySelectorAll('#dokCheckList input[type=checkbox]');
+  const checklist = [...boxes].map(b => ({ dokumen: b.dataset.dok, ada: b.checked ? 1 : 0 }));
+  try { const d = await api('/api/usulan-pencabutan/' + usulanId + '/dokumen', { method: 'PUT', body: JSON.stringify({ checklist }) }); toast(d.lengkap ? 'Checklist dokumen LENGKAP (' + d.terpenuhi + '/' + d.total + ').' : 'Checklist tersimpan (' + d.terpenuhi + '/' + d.total + ' dokumen).'); closeModal(); loadUsulanList(); }
+  catch (e) { toast(e.message, 'err'); }
+}
+async function naikJenjang(usulanId, jenjang) {
+  const label = { KANWIL: 'Kanwil', DITJENPAS: 'Ditjenpas', TPP_PUSAT: 'TPP Pusat', DIPUTUSKAN: 'Diputuskan' }[jenjang] || jenjang;
+  confirmModal('Naik Jenjang — ' + label, 'Majukan usulan pencabutan ke jenjang ' + label + '? Alasan harus sudah terverifikasi.', 'Majukan', async () => {
+    try { await api('/api/usulan-pencabutan/' + usulanId + '/jenjang', { method: 'PUT', body: JSON.stringify({ jenjang }) }); toast('Usulan naik ke jenjang ' + label + '.'); loadUsulanList(); }
+    catch (e) { toast(e.message, 'err'); }
+  });
+}
+function tetapkanPenghentian(usulanId) {
+  confirmModal('Penghentian Bimbingan — Tetap Diawasi', 'Kepala Bapas menghentikan pembimbingan klien, namun pengawasan TETAP berjalan (Permenkumham 7/2022 Pasal 141 ayat 6) sambil menunggu SK Pencabutan Integrasi.', 'Tetapkan Penghentian', async () => {
+    try { await api('/api/usulan-pencabutan/' + usulanId + '/penghentian', { method: 'POST', body: JSON.stringify({}) }); toast('Penghentian bimbingan ditetapkan — klien tetap diawasi.'); loadUsulanList(); }
+    catch (e) { toast(e.message, 'err'); }
+  });
+}
+function tetapkanDPO(usulanId) {
+  openModal('Tetapkan DPO & Pengembalian Paksa',
+    `<form id="dpoForm" onsubmit="event.preventDefault(); submitDPO(${usulanId})">
+      <p class="hint">Bila keberadaan klien tidak diketahui (pindah alamat tanpa melapor): koordinasi dengan Kepolisian untuk mengusulkan Daftar Pencarian Orang (DPO). Bila keberadaan diketahui: koordinasi pengembalian paksa ke Lapas/Rutan terdekat.</p>
+      <label>Catatan pengembalian paksa / koordinasi</label><textarea id="mDpoCatatan" rows="2" placeholder="cth: Koordinasi Polsek Palmerah untuk pengembalian paksa ke Rutan Jakbar"></textarea>
+    </form>`,
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="danger" onclick="document.getElementById('dpoForm').requestSubmit()">Tetapkan DPO</button>`);
+}
+async function submitDPO(usulanId) {
+  try { await api('/api/usulan-pencabutan/' + usulanId + '/dpo', { method: 'POST', body: JSON.stringify({ pengembalian_paksa: $('#mDpoCatatan').value.trim() }) }); closeModal(); toast('Klien ditetapkan DPO.'); loadUsulanList(); }
+  catch (e) { toast(e.message, 'err'); }
+}
+async function cetakUsulanPencabutan(usulanId) {
+  try {
+    const rows = await api('/api/usulan-pencabutan');
+    const u = (Array.isArray(rows) ? rows : []).find(x => x.id === usulanId);
+    if (!u) { toast('Usulan tidak ditemukan.', 'err'); return; }
+    const k = await api('/api/klien/' + u.klien_id);
+    const dok = Array.isArray(u.dokumen_checklist) ? u.dokumen_checklist : [];
+    cetakV16('SURAT USULAN PENCABUTAN', 'Lampiran PAS-05/2026 butir ' + (u.alasan && u.alasan.includes('tidak wajib lapor') ? '17' : '18–21') + ' • Bapas Kelas I Jakarta Barat',
+      kopKlienHTML(k) + `<table class="print-table"><tbody>
+      <tr><td>Alasan usulan</td><td><b>${esc(u.alasan)}</b></td></tr>
+      <tr><td>Pelanggaran terkait</td><td>${esc(u.pelanggaran_jenis || '-')} ${u.pelanggaran_tanggal ? '(' + fmtTgl(u.pelanggaran_tanggal) + ')' : ''}</td></tr>
+      <tr><td>Tanggal usulan</td><td>${fmtTgl(u.tgl_usulan)}</td></tr>
+      <tr><td>Jenjang</td><td>${esc(u.jenjang || 'TPP_BAPAS')}</td></tr>
+      <tr><td>Alasan terverifikasi</td><td>${u.alasan_terverifikasi ? 'Ya — ' + esc(u.alasan_terverifikasi_catatan || '') : 'Belum'}</td></tr>
+      <tr><td>Status</td><td>${esc(u.status)}${u.diputuskan_oleh ? ' oleh ' + esc(u.diputuskan_oleh) : ''}</td></tr></tbody></table>
+      <h3>Lampiran dokumen (${dok.filter(x => x.ada).length}/${dok.length})</h3><ol>${dok.map(x => `<li>${esc(x.dokumen)} ${x.ada ? '✓' : '(belum ada)'}</li>`).join('')}</ol>
+      <p>Usulan ini ditujukan kepada Direktur Jenderal Pemasyarakatan c.q. Direktur Bimbingan Kemasyarakatan, dengan tembusan Kepala Kantor Wilayah.</p>`);
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function cetakLaporanRingkasEvaluasi(usulanId) {
+  try {
+    const rows = await api('/api/usulan-pencabutan');
+    const u = (Array.isArray(rows) ? rows : []).find(x => x.id === usulanId);
+    if (!u) { toast('Usulan tidak ditemukan.', 'err'); return; }
+    const k = await api('/api/klien/' + u.klien_id);
+    cetakV16('LAPORAN RINGKAS EVALUASI BIMBINGAN', 'Lampiran PAS-05/2026 • Bapas Kelas I Jakarta Barat',
+      kopKlienHTML(k) + `<h3>Pendahuluan</h3><p>Evaluasi pembimbingan klien sehubungan dengan usulan pencabutan: ${esc(u.alasan)} (usulan ${fmtTgl(u.tgl_usulan)}).</p>
+      <h3>Proses Bimbingan</h3><p>Konseling individual, frekuensi pertemuan, dan program yang telah diikuti klien selama masa pembimbingan.</p>
+      <h3>Perkembangan</h3><p>Perkembangan negatif yang mendasari usulan pencabutan: ${esc(u.alasan)}.</p>
+      <h3>Kesimpulan</h3><p>....................................................................................................................................</p>
+      <h3>Saran</h3><p>....................................................................................................................................</p>
+      <p class="muted small">Tembusan: Kepala Kantor Wilayah • Arsip.</p>`);
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function cetakSuratPenghentian(usulanId) {
+  try {
+    const rows = await api('/api/usulan-pencabutan');
+    const u = (Array.isArray(rows) ? rows : []).find(x => x.id === usulanId);
+    if (!u) { toast('Usulan tidak ditemukan.', 'err'); return; }
+    const k = await api('/api/klien/' + u.klien_id);
+    cetakV16('SURAT PENGHENTIAN PEMBIMBINGAN', 'Lampiran PAS-05/2026 • merujuk Permenkumham 7/2022 Pasal 139 & Pasal 141 ayat (6)',
+      kopKlienHTML(k) + `<p>Sehubungan dengan ${esc(u.alasan)}, dengan ini pembimbingan terhadap klien tersebut di atas <b>DIHENTIKAN</b>. Terhadap klien yang dikenakan penghentian pembimbingan, Kepala Bapas <b>tetap melakukan pengawasan</b> (Pasal 141 ayat 6).</p>
+      <p>Surat penghentian ini dapat menjadi dasar sementara penahanan sambil menunggu Surat Keputusan Pencabutan Integrasi. Setelah SK pencabutan diterbitkan, klien dikembalikan ke Lapas/Rutan terdekat dengan berkoordinasi dengan Kepolisian dan Kanwil.</p>
+      <p class="muted small">Tembusan: Kepala Kantor Wilayah • Kepolisian setempat.</p>`);
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+/* ---------- Tim Pengawasan Kerja Sosial + After Care (menu Pembimbingan) ---------- */
+let TIM_ROWS = [];
+async function loadTimPengawasanList() {
+  const el = $('#timList'); if (!el) return;
+  try {
+    const rows = await api('/api/tim-pengawasan');
+    TIM_ROWS = Array.isArray(rows) ? rows : [];
+    if (!TIM_ROWS.length) { el.innerHTML = '<p class="muted small">Belum ada Tim Pengawasan. Tim dibentuk Kepala Bapas bila klien kerja sosial diduga melanggar syarat.</p>'; return; }
+    el.innerHTML = TIM_ROWS.map(t => `<div class="list-row"><div class="grow"><b>Tim Pengawasan — ${esc(t.klien_nama)}</b> <span class="badge ${t.status === 'SELESAI' ? 'slate' : 'warn'}">${esc(t.status)}</span>
+      <div class="meta">Surat perintah: ${esc(t.no_surat_perintah || '-')} • Dibentuk ${fmtTgl(t.tgl_pembentukan)} • Deadline investigasi ${fmtTgl(t.deadline_investigasi)} • Kerja sosial ${t.jam_selesai}/${t.total_jam} jam</div>
+      ${t.rekomendasi_jaksa ? `<div class="meta">Rekomendasi ke Jaksa: <b>${esc(t.rekomendasi_jaksa)}</b>${t.rincian_rekomendasi ? ' — ' + esc(t.rincian_rekomendasi) : ''}</div>` : ''}</div>
+      <div class="btn-row"><button class="primary sm" onclick="openTimDetailModal(${t.id})">Kelola →</button></div></div>`).join('');
+  } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat tim: ${esc(e.message)}</div>`; }
+}
+function openTimPengawasanModal() {
+  openModal('Bentuk Tim Pengawasan — Pidana Kerja Sosial',
+    `<form id="timForm" onsubmit="event.preventDefault(); submitTimPengawasan()">
+      ${klienPickerHTML('timKlien', 'Klien (program Kerja Sosial) <span class="req">*</span>')}
+      <label>ID Kerja Sosial <span class="req">*</span></label><input id="mTimKs" type="number" placeholder="Lihat ID di Profil 360 klien (bagian Pidana Kerja Sosial)" required>
+      <label>No. Surat Perintah Kepala Bapas</label><input id="mTimSp" placeholder="cth: SP-001/XII/2026">
+      <label>Anggota tim</label><input id="mTimAnggota" placeholder="cth: PK A, PK B, Kasubsi Bimkemas">
+      <label>Tanggal pembentukan</label><input id="mTimTgl" type="date" value="${todayISO(0)}">
+      <p class="hint">Tim melakukan investigasi &amp; verifikasi <b>maksimal 7 hari</b> (deadline dihitung otomatis), lalu hasilnya dibawa ke Sidang TPP Bapas.</p>
+    </form>`,
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('timForm').requestSubmit()">Bentuk Tim</button>`);
+}
+async function submitTimPengawasan() {
+  const kid = pickedKlien('timKlien');
+  if (!kid) { toast('Pilih klien dulu (Cari → pilih dari daftar).', 'err'); return; }
+  const body = { klien_id: Number(kid), kerja_sosial_id: Number($('#mTimKs').value), no_surat_perintah: $('#mTimSp').value.trim(), anggota: $('#mTimAnggota').value.trim(), tgl_pembentukan: $('#mTimTgl').value || null };
+  try { const d = await api('/api/tim-pengawasan', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('Tim Pengawasan dibentuk — deadline investigasi ' + fmtTgl(d.deadline_investigasi) + '.'); loadTimPengawasanList(); }
+  catch (e) { toast(e.message, 'err'); }
+}
+async function openTimDetailModal(id) {
+  const t = TIM_ROWS.find(x => x.id === id);
+  if (!t) { toast('Tim tidak ditemukan.', 'err'); return; }
+  const URUTAN = ['DIBENTUK', 'INVESTIGASI', 'TPP', 'REKOMENDASI_JAKSA', 'SELESAI'];
+  const next = URUTAN[URUTAN.indexOf(t.status) + 1];
+  openModal('Tim Pengawasan — ' + t.klien_nama,
+    `<p class="muted small">Surat perintah: ${esc(t.no_surat_perintah || '-')} • Anggota: ${esc(t.anggota || '-')} • Deadline investigasi: <b>${fmtTgl(t.deadline_investigasi)}</b> • Status: <b>${esc(t.status)}</b></p>
+    <label>Hasil investigasi &amp; verifikasi</label><textarea id="mTimHasil" rows="3" placeholder="Dokumen yang diperiksa, wawancara klien & pihak terkait, temuan…">${esc(t.hasil_investigasi || '')}</textarea>
+    <label>ID Sidang TPP Bapas (wajib sebelum rekomendasi ke Jaksa)</label><input id="mTimSidang" type="number" value="${t.sidang_tpp_id || ''}" placeholder="cth: 2">
+    <p><button class="ghost sm" onclick="simpanTimHasil(${t.id})">Simpan Hasil Investigasi</button></p>
+    ${next ? `<div class="divider"></div><p><button class="primary sm" onclick="majuTimStatus(${t.id}, '${next}')">Lanjut: ${next === 'INVESTIGASI' ? 'Mulai Investigasi' : next === 'TPP' ? 'Ke Sidang TPP Bapas' : next === 'REKOMENDASI_JAKSA' ? 'Rekomendasi ke Jaksa' : 'Selesai'}</button></p>` : '<p class="muted small">Tim sudah selesai.</p>'}
+    ${t.status === 'TPP' || t.status === 'REKOMENDASI_JAKSA' ? `<div class="divider"></div><h3>Rekomendasi ke Jaksa</h3>
+      <label>Rekomendasi</label><select id="mTimRek"><option value="ULANGI_KERJA_SOSIAL">Mengulangi seluruh/sebagian kerja sosial</option><option value="PENJARA_PENGGANTI">Menjalani seluruh/sebagian pidana penjara pengganti</option><option value="DENDA_PENGGANTI">Membayar seluruh/sebagian denda pengganti / penjara pengganti denda</option><option value="TIDAK_TERBUKTI">Tidak terbukti melanggar</option></select>
+      <label>Rincian rekomendasi</label><textarea id="mTimRincian" rows="2"></textarea>
+      <p><button class="primary sm" onclick="submitTimRekomendasi(${t.id})">Kirim Rekomendasi ke Jaksa</button></p>` : ''}`,
+    `<button class="ghost" onclick="closeModal()">Tutup</button>`);
+}
+async function simpanTimHasil(id) {
+  const body = { hasil_investigasi: $('#mTimHasil').value.trim() };
+  const sid = $('#mTimSidang').value; if (sid) body.sidang_tpp_id = Number(sid);
+  try { await api('/api/tim-pengawasan/' + id, { method: 'PUT', body: JSON.stringify(body) }); toast('Hasil investigasi tersimpan.'); closeModal(); loadTimPengawasanList(); }
+  catch (e) { toast(e.message, 'err'); }
+}
+async function majuTimStatus(id, status) {
+  const body = { status };
+  const hasil = $('#mTimHasil'); if (hasil && hasil.value.trim()) body.hasil_investigasi = hasil.value.trim();
+  const sid = $('#mTimSidang'); if (sid && sid.value) body.sidang_tpp_id = Number(sid.value);
+  try { await api('/api/tim-pengawasan/' + id, { method: 'PUT', body: JSON.stringify(body) }); toast('Tim maju ke status ' + status + '.'); closeModal(); loadTimPengawasanList(); }
+  catch (e) { toast(e.message, 'err'); }
+}
+async function submitTimRekomendasi(id) {
+  const body = { rekomendasi_jaksa: $('#mTimRek').value, rincian_rekomendasi: $('#mTimRincian').value.trim() };
+  try { await api('/api/tim-pengawasan/' + id + '/rekomendasi', { method: 'POST', body: JSON.stringify(body) }); toast('Rekomendasi ke Jaksa tercatat.'); closeModal(); loadTimPengawasanList(); }
+  catch (e) { toast(e.message, 'err'); }
+}
+async function loadAfterCareList() {
+  const el = $('#afterCareList'); if (!el) return;
+  try {
+    const rows = await api('/api/after-care');
+    const list = Array.isArray(rows) ? rows : [];
+    if (!list.length) { el.innerHTML = '<p class="muted small">Belum ada After Care. After Care diajukan bila klien tidak menunjukkan perubahan sikap — maks 6 bulan, dikuatkan SK Kepala Bapas.</p>'; return; }
+    el.innerHTML = list.map(a => `<div class="list-row"><div class="grow"><b>${esc(a.klien_nama)}</b> <span class="badge ${a.status === 'Selesai' ? 'slate' : ''}">${esc(a.status)}</span><div class="meta">${fmtTgl(a.tgl_mulai)} – ${fmtTgl(a.tgl_akhir)} • SK Kepala Bapas: ${esc(a.no_sk_kepala)} • PK: ${esc(a.pk_nama || '-')}</div>${a.catatan_khusus ? `<div class="meta">Catatan khusus: ${esc(a.catatan_khusus)}</div>` : ''}</div>${a.status === 'Aktif' ? `<button class="ghost sm" onclick="selesaikanAfterCare(${a.id})">Selesaikan</button>` : ''}</div>`).join('');
+  } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat After Care: ${esc(e.message)}</div>`; }
+}
+function openAfterCareModal() {
+  openModal('Ajukan After Care / Bimbingan Tambahan',
+    `<form id="acForm" onsubmit="event.preventDefault(); submitAfterCare()">
+      ${klienPickerHTML('acKlien', 'Klien <span class="req">*</span>')}
+      <div class="form-grid">
+        <div><label>Tanggal mulai <span class="req">*</span></label><input id="mAcMulai" type="date" value="${todayISO(0)}" required></div>
+        <div><label>Tanggal akhir (maks 6 bulan) <span class="req">*</span></label><input id="mAcAkhir" type="date" required></div>
+      </div>
+      <label>No. SK Kepala Bapas <span class="req">*</span></label><input id="mAcSk" placeholder="cth: SK-002/2026" required>
+      <label>Catatan khusus PK</label><textarea id="mAcCatatan" rows="2" placeholder="cth: Klien belum menunjukkan perubahan sikap setelah pembimbingan"></textarea>
+      <p class="hint">PK After Care sedapat mungkin PK yang menangani sejak awal. Register bimbingan tambahan: daftar di atas.</p>
+    </form>`,
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('acForm').requestSubmit()">Ajukan After Care</button>`);
+}
+async function submitAfterCare() {
+  const kid = pickedKlien('acKlien');
+  if (!kid) { toast('Pilih klien dulu (Cari → pilih dari daftar).', 'err'); return; }
+  const body = { tgl_mulai: $('#mAcMulai').value, tgl_akhir: $('#mAcAkhir').value, no_sk_kepala: $('#mAcSk').value.trim(), catatan_khusus: $('#mAcCatatan').value.trim() };
+  try { const d = await api('/api/klien/' + kid + '/after-care', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('After Care diajukan.' + (d.peringatan ? ' ' + d.peringatan : '')); loadAfterCareList(); }
+  catch (e) { toast(e.message, 'err'); }
+}
+async function selesaikanAfterCare(id) {
+  try { await api('/api/after-care/' + id, { method: 'PUT', body: JSON.stringify({ status: 'Selesai' }) }); toast('After Care selesai.'); loadAfterCareList(); }
+  catch (e) { toast(e.message, 'err'); }
+}
+
+/* ---------- Orientasi + Kartu Pembimbingan (Profil 360) ---------- */
+async function loadOrientasiSection(kid) {
+  const el = $('#orientasiSection'); if (!el) return;
+  try {
+    const rows = await api('/api/klien/' + kid + '/orientasi');
+    const list = Array.isArray(rows) ? rows : [];
+    const o = list[0];
+    el.innerHTML = `<div class="divider"></div>
+    <div class="card-head"><h3>Orientasi &amp; Kartu Pembimbingan (Standar Bimbingan 2016)</h3>${o ? `<button class="ghost sm noprint" onclick="cetakKartuPembimbingan(${kid})">🪪 Cetak Kartu Pembimbingan</button>` : `<button class="primary sm noprint" onclick="openOrientasiModal(${kid})">+ Catat Orientasi</button>`}</div>
+    ${o ? `<dl class="kv">
+      <dt>Tanggal orientasi</dt><dd>${fmtTgl(o.tgl_orientasi)}</dd>
+      <dt>Hak dijelaskan</dt><dd>${o.hak_dijelaskan ? 'Ya (10 hak)' : 'Belum'}</dd>
+      <dt>Kewajiban dijelaskan</dt><dd>${o.kewajiban_dijelaskan ? 'Ya (6 kewajiban)' : 'Belum'}</dd>
+      <dt>Larangan dijelaskan</dt><dd>${o.larangan_dijelaskan ? 'Ya (5 larangan)' : 'Belum'}</dd>
+      <dt>Sanksi dijelaskan</dt><dd>${o.sanksi_dijelaskan ? 'Ya' : 'Belum'}</dd>
+      <dt>Pernyataan kesanggupan</dt><dd>${o.pernyataan_kesanggupan ? 'Ditandatangani' : 'Belum'}</dd>
+      <dt>Saksi penjamin / PK</dt><dd>${esc(o.saksi_penjamin || '-')} / ${esc(o.saksi_pk || '-')}</dd>
+      <dt>Dikukuhkan Kepala Bapas</dt><dd>${o.dikukuhkan_kepala ? 'Ya' : 'Belum'}</dd>
+      <dt>No. Kartu Pembimbingan</dt><dd><b>${esc(o.no_kartu_pembimbingan || '-')}</b></dd></dl>
+      <p class="noprint"><button class="ghost sm" onclick="openOrientasiModal(${kid}, ${o.id})">Perbarui Orientasi</button></p>`
+    : `<p class="muted small">Belum ada orientasi tercatat. Orientasi menjelaskan hak (10), kewajiban (6), larangan (5), dan sanksi kepada klien — dicatat di awal pembimbingan.</p>`}`;
+  } catch (e) { el.innerHTML = ''; }
+}
+async function loadTahapSection(kid) {
+  const el = $('#tahapSection'); if (!el) return;
+  try {
+    const d = await api('/api/klien/' + kid + '/tahap');
+    if (!d || !d.tahap) { el.innerHTML = ''; return; }
+    const labelTahap = { AWAL: 'Tahap Awal (0–1/4)', LANJUTAN: 'Tahap Lanjutan (1/4–3/4)', AKHIR: 'Tahap Akhir (3/4–selesai)' };
+    el.innerHTML = `<div class="divider"></div>
+    <div class="card-head"><h3>Tahap Bimbingan &amp; Re-assessment</h3><button class="ghost sm noprint" onclick="show('tahap')">Buka Tahap &amp; Re-assessment →</button></div>
+    <dl class="kv">
+      <dt>Tahap saat ini</dt><dd><b>${esc(labelTahap[d.tahap] || d.tahap)}</b> — periode ${fmtTgl(d.tgl_mulai)} s.d. ${fmtTgl(d.tgl_akhir)}</dd>
+      <dt>Batas 1/4 / 3/4</dt><dd>${fmtTgl(d.batas_seperempat)} / ${fmtTgl(d.batas_tigaperempat)}</dd>
+      <dt>Tahap berikutnya</dt><dd>${d.tahap_berikutnya ? esc(labelTahap[d.tahap_berikutnya] || d.tahap_berikutnya) + (d.batas_tahap_berikutnya ? ' (batas ' + fmtTgl(d.batas_tahap_berikutnya) + ')' : '') : '— (sudah tahap akhir)'}</dd>
+      <dt>Klasifikasi risiko terakhir</dt><dd>${(d.klasifikasi_terakhir || [])[0] ? esc((d.klasifikasi_terakhir[0]).tahap) + ': ' + esc((d.klasifikasi_terakhir[0]).tingkat) + ' (' + fmtTgl((d.klasifikasi_terakhir[0]).tgl_klasifikasi) + ')' : 'Belum ada'}</dd>
+    </dl>
+    ${d.perlu_transisi ? '<p><span class="badge danger">Batas tahap sudah lewat — wajib re-assessment + Sidang TPP tahap</span></p>' : ''}`;
+  } catch (e) { el.innerHTML = ''; }
+}
+function openOrientasiModal(kid, orientasiId) {
+  openModal(orientasiId ? 'Perbarui Orientasi' : 'Catat Orientasi Klien',
+    `<form id="orForm" onsubmit="event.preventDefault(); submitOrientasi(${kid}${orientasiId ? ', ' + orientasiId : ''})">
+      <p class="hint">Materi orientasi (Standar Bimbingan 2016): <b>Hak</b> (pembimbingan, konseling, keterampilan, perawatan, hidup layak, pekerjaan, informasi, izin keluar negeri, kartu pembimbingan, beribadah) • <b>Kewajiban</b> (melapor, melaksanakan bimbingan, menaati peraturan/program, lapor perubahan alamat, lapor ancaman, komunikasi selama masa bimbingan &amp; percobaan) • <b>Larangan</b> (tidak melanggar hukum lagi, tidak meresahkan, tidak malas bekerja, tidak mengabaikan program, tidak pindah tanpa melapor) • <b>Sanksi</b> (3x ketidakpatuhan → pencabutan).</p>
+      <label>Tanggal orientasi</label><input id="mOrTgl" type="date" value="${todayISO(0)}">
+      <div class="form-grid">
+        <div><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="mOrHak" checked> Hak dijelaskan (10 hak)</label></div>
+        <div><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="mOrKewajiban" checked> Kewajiban dijelaskan (6)</label></div>
+        <div><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="mOrLarangan" checked> Larangan dijelaskan (5)</label></div>
+        <div><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="mOrSanksi" checked> Sanksi dijelaskan</label></div>
+        <div><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="mOrPernyataan" checked> Pernyataan kesanggupan ditandatangani</label></div>
+        <div><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="mOrKukuh"> Dikukuhkan Kepala Bapas</label></div>
+      </div>
+      <div class="form-grid">
+        <div><label>Saksi penjamin</label><input id="mOrSaksiPenjamin" placeholder="Nama penjamin"></div>
+        <div><label>Saksi PK</label><input id="mOrSaksiPk" placeholder="Nama PK"></div>
+      </div>
+    </form>`,
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('orForm').requestSubmit()">Simpan Orientasi</button>`);
+}
+async function submitOrientasi(kid, orientasiId) {
+  const body = {
+    tgl_orientasi: $('#mOrTgl').value || null,
+    hak_dijelaskan: $('#mOrHak').checked ? 1 : 0, kewajiban_dijelaskan: $('#mOrKewajiban').checked ? 1 : 0,
+    larangan_dijelaskan: $('#mOrLarangan').checked ? 1 : 0, sanksi_dijelaskan: $('#mOrSanksi').checked ? 1 : 0,
+    pernyataan_kesanggupan: $('#mOrPernyataan').checked ? 1 : 0, dikukuhkan_kepala: $('#mOrKukuh').checked ? 1 : 0,
+    saksi_penjamin: $('#mOrSaksiPenjamin').value.trim(), saksi_pk: $('#mOrSaksiPk').value.trim(),
+  };
+  try {
+    if (orientasiId) await api('/api/orientasi/' + orientasiId, { method: 'PUT', body: JSON.stringify(body) });
+    else { const d = await api('/api/klien/' + kid + '/orientasi', { method: 'POST', body: JSON.stringify(body) }); toast('Orientasi tercatat — kartu pembimbingan ' + d.no_kartu_pembimbingan + '.'); }
+    closeModal(); await profil(kid);
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function cetakKartuPembimbingan(kid) {
+  try {
+    const k = CUR_KLIEN && CUR_KLIEN.id === kid ? CUR_KLIEN : await api('/api/klien/' + kid);
+    const rows = await api('/api/klien/' + kid + '/orientasi');
+    const o = (Array.isArray(rows) ? rows : [])[0];
+    if (!o) { toast('Belum ada orientasi — catat orientasi dulu.', 'err'); return; }
+    cetakV16('KARTU PEMBIMBINGAN', 'Bapas Kelas I Jakarta Barat • Standar Bimbingan Klien Pemasyarakatan 2016',
+      `<table class="print-table"><tbody>
+      <tr><td>No. Kartu</td><td><b>${esc(o.no_kartu_pembimbingan || '-')}</b></td></tr>
+      <tr><td>Nama klien</td><td><b>${esc(k.nama)}</b></td></tr>
+      <tr><td>No. Register</td><td>${esc(k.no_registrasi)}</td></tr>
+      <tr><td>Program</td><td>${programLabel(k.jenis_program)} • Periode ${fmtTgl(k.tgl_mulai)} s.d. ${fmtTgl(k.tgl_akhir)}</td></tr>
+      <tr><td>PK</td><td>${esc(k.pk_nama || '-')}</td></tr>
+      <tr><td>Orientasi</td><td>${fmtTgl(o.tgl_orientasi)} — hak/kewajiban/larangan/sanksi dijelaskan</td></tr>
+      <tr><td>Wajib lapor</td><td>Bulanan, sesuai jadwal yang ditetapkan PK</td></tr></tbody></table>
+      <p class="muted small">Kartu ini wajib dibawa klien saat wajib lapor dan kegiatan pembimbingan. Kehilangan kartu dilaporkan segera kepada PK.</p>`);
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+/* ---------- BAP & Laporan Home Visit (template cetak PAS-05/2026) ---------- */
+const BAP_18_PERTANYAAN = [
+  'Identitas klien (nama, tempat/tanggal lahir, alamat, pekerjaan)',
+  'Status integrasi klien (PB/CB/CMB/Asimilasi) dan masa bimbingan',
+  'Apakah klien memahami syarat umum dan syarat khusus pembimbingan?',
+  'Kapan terakhir kali klien wajib lapor? Apakah tepat waktu?',
+  'Kegiatan sehari-hari klien (pekerjaan, kegiatan di rumah/lingkungan)',
+  'Hubungan klien dengan keluarga dan penjamin',
+  'Hubungan klien dengan lingkungan/masyarakat sekitar',
+  'Kronologi tindak pidana / pelanggaran yang dilakukan klien',
+  'Motif klien melakukan pelanggaran tersebut',
+  'Apakah pelanggaran dilakukan sendiri atau bersama orang lain?',
+  'Apakah klien sadar saat melakukan pelanggaran, atau di bawah pengaruh zat?',
+  'Apakah klien menyadari perbuatannya melanggar hukum?',
+  'Apakah klien menyadari perbuatannya melanggar syarat integrasi?',
+  'Apakah klien memahami konsekuensi pelanggaran terhadap program integrasinya?',
+  'Apa alasan klien tetap melakukan pelanggaran?',
+  'Apakah klien menyesali perbuatannya?',
+  'Hal lain yang perlu disampaikan klien',
+  'Keterangan tambahan pemeriksa',
+];
+async function cetakBAP(usulanId) {
+  try {
+    const rows = await api('/api/usulan-pencabutan');
+    const u = (Array.isArray(rows) ? rows : []).find(x => x.id === usulanId);
+    if (!u) { toast('Usulan tidak ditemukan.', 'err'); return; }
+    const k = await api('/api/klien/' + u.klien_id);
+    cetakV16('BERITA ACARA PEMERIKSAAN', 'Lampiran PAS-05/2026 butir 1 — Kelengkapan Usulan Pencabutan Klien',
+      kopKlienHTML(k) + `<p>Pada hari ini, tim pemeriksa Bapas Kelas I Jakarta Barat melakukan pemeriksaan terhadap klien tersebut di atas sehubungan dengan usulan pencabutan (${esc(u.alasan)}). Berita acara ini dibacakan ulang kepada klien dan ditandatangani.</p>
+      <p class="muted small">Tim pemeriksa (3 orang): 1) ........................ (NIP ............) 2) ........................ (NIP ............) 3) ........................ (NIP ............)</p>
+      <h3>18 Pertanyaan Baku</h3><ol>${BAP_18_PERTANYAAN.map(q => `<li>${esc(q)}<br><span class="muted">Jawaban: ....................................................................................................................................</span></li>`).join('')}</ol>`);
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function cetakHomeVisitUsulan(usulanId, diketahui) {
+  try {
+    const rows = await api('/api/usulan-pencabutan');
+    const u = (Array.isArray(rows) ? rows : []).find(x => x.id === usulanId);
+    if (!u) { toast('Usulan tidak ditemukan.', 'err'); return; }
+    cetakHomeVisit(u.klien_id, diketahui);
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function cetakCatatanBimbinganUsulan(usulanId) {
+  try {
+    const rows = await api('/api/usulan-pencabutan');
+    const u = (Array.isArray(rows) ? rows : []).find(x => x.id === usulanId);
+    if (!u) { toast('Usulan tidak ditemukan.', 'err'); return; }
+    cetakCatatanBimbingan(u.klien_id);
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function cetakCatatanBimbingan(klienId) {
+  try {
+    const k = await api('/api/klien/' + klienId);
+    const cb = k.catatan_bimbingan || [];
+    cetakV16('CATATAN HASIL BIMBINGAN', 'Lampiran PAS-05/2026 • Bapas Kelas I Jakarta Barat',
+      kopKlienHTML(k) + `<h3>Catatan Bimbingan</h3>` + (cb.length ? `<ol>${cb.map(c => `<li><b>${fmtTgl(c.tanggal)}</b> — ${esc(c.catatan || c.hasil || c.isi || '—')} ${c.pk_nama ? '(PK: ' + esc(c.pk_nama) + ')' : ''}</li>`).join('')}</ol>` : '<p>Belum ada catatan bimbingan.</p>') + `<h3>Catatan tambahan</h3><p>....................................................................................................................................</p>`);
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function cetakHomeVisit(klienId, diketahui) {
+  try {
+    const k = await api('/api/klien/' + klienId);
+    cetakV16('LAPORAN HASIL KUNJUNGAN RUMAH', 'Lampiran PAS-05/2026 butir ' + (diketahui ? '2 — Klien diketahui keberadaannya' : '3 — Klien tidak diketahui keberadaannya'),
+      kopKlienHTML(k) + `<h3>Permasalahan</h3><p>${diketahui ? 'Klien tidak wajib lapor 3x berturut-turut; Surat Pemanggilan 1, 2, dan 3 sudah diterima namun diabaikan.' : 'Klien tidak diketahui keberadaannya; dilampirkan surat pernyataan RT/Lurah/Camat dan warga sekitar.'}</p>
+      <h3>Evaluasi</h3><p>${diketahui ? 'Pelanggaran Pasal 139 — diberikan peringatan terakhir; bila tetap melanggar, diusulkan pencabutan dan pengembalian ke Lapas/Rutan terdekat.' : 'Pindah alamat tanpa melapor — diusulkan pencabutan dan penetapan DPO.'}</p>
+      <h3>Catatan kunjungan</h3><p>....................................................................................................................................</p>`);
+  } catch (e) { toast(e.message, 'err'); }
+}

@@ -195,6 +195,44 @@ npm start
 7. **Dashboard per peran** — deadline Litmas, jadwal hari ini, klien hampir selesai.
 8. **Validasi KUHP baru** — kerja sosial ditolak bila di luar 8–240 jam (Pasal 85),
    pengawasan ditolak bila > 36 bulan (Pasal 76), dengan pesan yang menyebut pasal.
+9. **Registrasi terpisah (v1.4)** — antrean registrasi (Diterima → Verifikasi → Terdaftar →
+   Penjamin → Layanan → PK Ditugaskan → Selesai/Ditolak), wizard 5 langkah, penjamin,
+   tugas PK (PK hanya lihat tugasnya sendiri).
+10. **Migrasi data (v1.5)** — impor CSV klien / Litmas / Sidang TPP (POST
+    `/api/import/klien`, `/litmas`, `/sidang-tpp`) dengan penautan nama + tgl lahir,
+    6 tabel referensi (tindak pidana, UPT/APH, pendidikan, pekerjaan, hubungan,
+    kode Litmas) + endpoint CRUD `/api/ref/*`.
+11. **Pengawasan & Pembimbingan — PAS-05/2026 (v1.6)** — menu baru di sidebar:
+    - **Izin Luar Kota/Negeri** — alur berjenjang (luar kota: permohonan → verifikasi PK →
+      TPP Bapas → SK Kepala Bapas; luar negeri: + Kejaksaan → Kanwil → Ditjenpas →
+      Imigrasi bebas cekal → TPP Pusat → Menteri/Dirjenpas), checklist dokumen per jenis,
+      pengawasan pelaksanaan (tiket + laporan), pembatalan bila melanggar.
+    - **Pengawasan** — jenis Berkala / Insidentil / Berbasis Risiko / Terpadu + prosedur
+      5 langkah (persiapan → lapangan → pencatatan & evaluasi → pelaporan & tindak lanjut
+      → monitoring) + dokumen output (rencana, berita acara kunjungan, catatan hasil,
+      laporan pengawasan, laporan monitoring).
+    - **Tahap & Re-assessment** — mesin tahap 1/4–3/4 (berdasarkan tgl_mulai–tgl_akhir);
+      pergantian tahap wajib Litmas/re-assessment + klasifikasi risiko baru (riwayat,
+      bukan timpa) + Sidang TPP; tahap akhir: matriks program pengakhiran.
+    - **Kelompok Layanan Bimbingan Integrasi** — anggota (Lurah, Babinsa, Babinkamtibmas,
+      tokoh masyarakat/agama), rapat berkala, info keberadaan klien berjenjang
+      kelurahan → kecamatan → kota. Saat ini **belum dibentuk di Jakbar — data mulai kosong**.
+    - **Penindakan bertingkat** — Surat Pemanggilan 1/2/3, verifikasi alasan maks 7 hari
+      kerja (muncul di Agenda), checklist dokumen per alasan, jenjang usulan pencabutan
+      TPP Bapas → Kanwil → Ditjenpas/TPP Pusat → diputuskan, status "Penghentian
+      bimbingan — tetap diawasi" (Pasal 141 ayat 6), flag DPO + pengembalian paksa.
+    - **Tim Pengawasan Kerja Sosial** — investigasi maks 7 hari → Sidang TPP Bapas →
+      rekomendasi ke Jaksa (ulangi kerja sosial / penjara pengganti / denda pengganti).
+    - **Orientasi & Kartu Pembimbingan** — hak (10), kewajiban (6), larangan (5), sanksi
+      di Profil 360 + cetak kartu pembimbingan (`KB-YYYY-NNN`); **After Care** maks 6 bulan
+      + SK Kepala Bapas; **Wajib Lapor bulanan** sebagai default (frekuensi baku Jakbar).
+    - **Template cetak lampiran PAS-05/2026** — BAP (18 pertanyaan), laporan home visit
+      (2 varian), laporan ringkas evaluasi (5 varian), surat pemanggilan 1/2/3, surat
+      penghentian (5 varian), surat usulan pencabutan (5 varian), catatan hasil bimbingan,
+      surat permohonan izin + laporan pengawasan ILN.
+    - Dasar hukum bertambah: SOP PAS-08/11/12.OT.02.02/2026 (izin luar negeri) +
+      Standar Bimbingan Klien Pemasyarakatan 2016 (judul + tahun saja, tanpa nomor —
+      atas permintaan Fayhsa).
 
 ## Struktur folder
 

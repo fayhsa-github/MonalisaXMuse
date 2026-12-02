@@ -442,3 +442,257 @@ CREATE INDEX IF NOT EXISTS idx_penjamin_klien ON penjamin(klien_id);
 CREATE INDEX IF NOT EXISTS idx_tugas_pk ON tugas_pk(pk_id);
 CREATE INDEX IF NOT EXISTS idx_tugas_klien ON tugas_pk(klien_id);
 CREATE INDEX IF NOT EXISTS idx_tugas_status ON tugas_pk(status);
+
+-- ============ v1.6 (PAS-05/2026 Pedoman Pengawasan + Standar Bimbingan 2016) ============
+-- P1: modul Izin Luar Kota/Negeri; entitas Pengawasan (jenis + prosedur
+-- 5 langkah + 5 dokumen output); Pemanggilan 1/2/3; Tim Pengawasan Pidana
+-- Kerja Sosial; mesin tahap 1/4-3/4 (transisi + re-assessment + klasifikasi
+-- risiko ber-riwayat + matriks program pengakhiran).
+-- P2: Kelompok Layanan Bimbingan Integrasi (seed KOSONG — belum dibentuk di
+-- Jakbar, konfirmasi Fayhsa 2 Des 2026); Orientasi + Kartu Pembimbingan;
+-- After Care (maks 6 bulan + SK Kepala Bapas + register bimbingan tambahan);
+-- Rencana Program Pembimbingan + Kontrak Bimbingan.
+-- Kolom tambahan pada tabel lama TIDAK ditulis di sini (ALTER dilarang di
+-- schema.sql — lihat migrateV16() di server.js); hanya tabel & indeks baru.
+CREATE TABLE IF NOT EXISTS izin (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+  jenis TEXT NOT NULL CHECK (jenis IN ('LUAR_KOTA','LUAR_NEGERI')),
+  tujuan TEXT NOT NULL,
+  alasan TEXT,
+  tgl_berangkat TEXT,
+  tgl_pulang TEXT,
+  tgl_permohonan TEXT,
+  status TEXT NOT NULL DEFAULT 'DIAJUKAN',
+  tahap_riwayat TEXT,
+  dokumen_checklist TEXT,
+  no_surat_izin TEXT,
+  tgl_surat_izin TEXT,
+  penetapan_oleh TEXT CHECK (penetapan_oleh IN ('MENTERI','DIRJENPAS')),
+  izin_ke INTEGER NOT NULL DEFAULT 1,
+  tiket_berangkat TEXT,
+  tiket_pulang TEXT,
+  laporan_pelaksanaan TEXT,
+  pembatalan_alasan TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS pengawasan (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+  jenis_pengawasan TEXT NOT NULL CHECK (jenis_pengawasan IN ('Berkala','Insidentil','Berbasis Risiko','Terpadu')),
+  judul TEXT,
+  risiko_saat TEXT CHECK (risiko_saat IN ('Rendah','Sedang','Tinggi')),
+  tgl_mulai TEXT,
+  tgl_selesai TEXT,
+  langkah_persiapan TEXT NOT NULL DEFAULT 'Belum',
+  langkah_persiapan_tgl TEXT,
+  langkah_lapangan TEXT NOT NULL DEFAULT 'Belum',
+  langkah_lapangan_tgl TEXT,
+  langkah_pencatatan TEXT NOT NULL DEFAULT 'Belum',
+  langkah_pencatatan_tgl TEXT,
+  langkah_pelaporan TEXT NOT NULL DEFAULT 'Belum',
+  langkah_pelaporan_tgl TEXT,
+  langkah_monitoring TEXT NOT NULL DEFAULT 'Belum',
+  langkah_monitoring_tgl TEXT,
+  rencana_pengawasan TEXT,
+  berita_acara_kunjungan TEXT,
+  catatan_hasil TEXT,
+  laporan_pengawasan TEXT,
+  laporan_monitoring TEXT,
+  status TEXT NOT NULL DEFAULT 'Aktif' CHECK (status IN ('Aktif','Selesai')),
+  pk_id INTEGER REFERENCES users(id),
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS pemanggilan (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+  pelanggaran_id INTEGER REFERENCES pelanggaran(id),
+  usulan_id INTEGER REFERENCES usulan_pencabutan(id),
+  nomor INTEGER NOT NULL CHECK (nomor IN (1,2,3)),
+  tgl_kirim TEXT NOT NULL,
+  cara_kirim TEXT CHECK (cara_kirim IN ('Langsung','Daring','Surat')),
+  status TEXT NOT NULL DEFAULT 'Terkirim' CHECK (status IN ('Terkirim','Diterima','Diabaikan','Tidak Hadir')),
+  keterangan TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS tim_pengawasan (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+  kerja_sosial_id INTEGER REFERENCES kerja_sosial(id),
+  no_surat_perintah TEXT,
+  tgl_pembentukan TEXT,
+  anggota TEXT,
+  tgl_investigasi_mulai TEXT,
+  tgl_investigasi_selesai TEXT,
+  deadline_investigasi TEXT,
+  hasil_investigasi TEXT,
+  sidang_tpp_id INTEGER REFERENCES sidang_tpp(id),
+  rekomendasi_jaksa TEXT CHECK (rekomendasi_jaksa IN ('ULANGI_KERJA_SOSIAL','PENJARA_PENGGANTI','DENDA_PENGGANTI','TIDAK_TERBUKTI')),
+  rincian_rekomendasi TEXT,
+  status TEXT NOT NULL DEFAULT 'DIBENTUK' CHECK (status IN ('DIBENTUK','INVESTIGASI','TPP','REKOMENDASI_JAKSA','SELESAI')),
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS klasifikasi_risiko (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+  tahap TEXT NOT NULL CHECK (tahap IN ('AWAL','LANJUTAN','AKHIR')),
+  tingkat TEXT NOT NULL CHECK (tingkat IN ('Rendah','Sedang','Tinggi')),
+  tgl_klasifikasi TEXT,
+  litmas_id INTEGER REFERENCES litmas(id),
+  sidang_tpp_id INTEGER REFERENCES sidang_tpp(id),
+  transisi_id INTEGER,
+  catatan TEXT,
+  dibuat_oleh INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS transisi_tahap (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+  kedudukan_id INTEGER REFERENCES kedudukan_hukum(id),
+  tahap_dari TEXT NOT NULL CHECK (tahap_dari IN ('AWAL','LANJUTAN','AKHIR')),
+  tahap_ke TEXT NOT NULL CHECK (tahap_ke IN ('AWAL','LANJUTAN','AKHIR')),
+  tgl_transisi TEXT,
+  litmas_id INTEGER REFERENCES litmas(id),
+  klasifikasi_id INTEGER REFERENCES klasifikasi_risiko(id),
+  sidang_tpp_id INTEGER REFERENCES sidang_tpp(id),
+  status TEXT NOT NULL DEFAULT 'DIAJUKAN' CHECK (status IN ('DIAJUKAN','REASSESSMENT_SELESAI','TPP_SELESAI','SELESAI')),
+  catatan TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS program_pengakhiran (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+  kedudukan_id INTEGER REFERENCES kedudukan_hukum(id),
+  transisi_id INTEGER REFERENCES transisi_tahap(id),
+  matriks TEXT,
+  sidang_tpp_id INTEGER REFERENCES sidang_tpp(id),
+  keputusan_tpp TEXT,
+  status TEXT NOT NULL DEFAULT 'DISUSUN' CHECK (status IN ('DISUSUN','DIAJUKAN_TPP','DISETUJUI','DITOLAK')),
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS kelompok_layanan (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  tingkat TEXT NOT NULL CHECK (tingkat IN ('WILAYAH','UPT')),
+  nama TEXT NOT NULL,
+  no_sk TEXT,
+  tgl_sk TEXT,
+  ketua TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS kelompok_anggota (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kelompok_id INTEGER NOT NULL REFERENCES kelompok_layanan(id) ON DELETE CASCADE,
+  unsur TEXT NOT NULL,
+  nama_anggota TEXT,
+  peran TEXT,
+  kontak TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS kelompok_rapat (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kelompok_id INTEGER NOT NULL REFERENCES kelompok_layanan(id) ON DELETE CASCADE,
+  tanggal TEXT NOT NULL,
+  agenda TEXT,
+  hasil TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS kelompok_info_klien (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kelompok_id INTEGER NOT NULL REFERENCES kelompok_layanan(id) ON DELETE CASCADE,
+  klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+  tingkat_info TEXT NOT NULL CHECK (tingkat_info IN ('KELURAHAN','KECAMATAN','KOTA')),
+  keterangan TEXT,
+  tgl_lapor TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS orientasi (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+  registrasi_id INTEGER REFERENCES registrasi(id),
+  tgl_orientasi TEXT,
+  hak_dijelaskan INTEGER NOT NULL DEFAULT 0,
+  kewajiban_dijelaskan INTEGER NOT NULL DEFAULT 0,
+  larangan_dijelaskan INTEGER NOT NULL DEFAULT 0,
+  sanksi_dijelaskan INTEGER NOT NULL DEFAULT 0,
+  pernyataan_kesanggupan INTEGER NOT NULL DEFAULT 0,
+  saksi_penjamin TEXT,
+  saksi_pk TEXT,
+  dikukuhkan_kepala INTEGER NOT NULL DEFAULT 0,
+  no_kartu_pembimbingan TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS after_care (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+  kedudukan_id INTEGER REFERENCES kedudukan_hukum(id),
+  tgl_mulai TEXT,
+  tgl_akhir TEXT,
+  no_sk_kepala TEXT NOT NULL,
+  pk_id INTEGER REFERENCES users(id),
+  catatan_khusus TEXT,
+  status TEXT NOT NULL DEFAULT 'Aktif' CHECK (status IN ('Aktif','Selesai')),
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS rencana_program (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+  kedudukan_id INTEGER REFERENCES kedudukan_hukum(id),
+  isi_program TEXT,
+  status TEXT NOT NULL DEFAULT 'DISUSUN' CHECK (status IN ('DISUSUN','DIAJUKAN_TPP','DISETUJUI_TPP','DIKUKUHKAN')),
+  sidang_tpp_id INTEGER REFERENCES sidang_tpp(id),
+  tgl_pengukuhan TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS kontrak_bimbingan (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+  rencana_program_id INTEGER REFERENCES rencana_program(id),
+  tgl_kontrak TEXT,
+  isi TEXT,
+  persetujuan_klien INTEGER NOT NULL DEFAULT 0,
+  saksi_penjamin TEXT,
+  saksi_masyarakat TEXT,
+  status TEXT NOT NULL DEFAULT 'Aktif' CHECK (status IN ('Aktif','Berakhir')),
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_izin_klien ON izin(klien_id);
+CREATE INDEX IF NOT EXISTS idx_izin_status ON izin(status);
+CREATE INDEX IF NOT EXISTS idx_pengawasan_klien ON pengawasan(klien_id);
+CREATE INDEX IF NOT EXISTS idx_pemanggilan_klien ON pemanggilan(klien_id);
+CREATE INDEX IF NOT EXISTS idx_tim_klien ON tim_pengawasan(klien_id);
+CREATE INDEX IF NOT EXISTS idx_klasifikasi_klien ON klasifikasi_risiko(klien_id);
+CREATE INDEX IF NOT EXISTS idx_transisi_klien ON transisi_tahap(klien_id);
+CREATE INDEX IF NOT EXISTS idx_kelompok_anggota ON kelompok_anggota(kelompok_id);
+CREATE INDEX IF NOT EXISTS idx_kelompok_info ON kelompok_info_klien(klien_id);
+CREATE INDEX IF NOT EXISTS idx_orientasi_klien ON orientasi(klien_id);
+CREATE INDEX IF NOT EXISTS idx_after_care_klien ON after_care(klien_id);
+CREATE INDEX IF NOT EXISTS idx_rencana_klien ON rencana_program(klien_id);
+CREATE INDEX IF NOT EXISTS idx_kontrak_klien ON kontrak_bimbingan(klien_id);
