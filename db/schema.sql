@@ -743,3 +743,31 @@ CREATE INDEX IF NOT EXISTS idx_rencana_klien ON rencana_program(klien_id);
 CREATE INDEX IF NOT EXISTS idx_kontrak_klien ON kontrak_bimbingan(klien_id);
 CREATE INDEX IF NOT EXISTS idx_anev_litmas ON anev_litmas(litmas_id, id);
 CREATE INDEX IF NOT EXISTS idx_finalisasi_sidang ON finalisasi_laporan(sidang_id);
+
+-- ============ v1.9 (Data Perlu Perbaikan) ============
+-- Baris-baris impor yang dipisah konverter v1.5 karena tidak bisa
+-- diputuskan mesin (nama sama tanpa tgl lahir, nama kosong, no register
+-- tidak ditemukan). Satu baris = satu baris CSV manual; data_json memuat
+-- seluruh baris terkonversi (legacy_json sebagai objek bersarang).
+-- Baris di sini TIDAK mengubah data klien/Litmas/sidang yang sudah ada —
+-- data baru terbentuk hanya lewat aksi "Terapkan" di aplikasi.
+CREATE TABLE IF NOT EXISTS perbaikan_data (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  jenis TEXT NOT NULL CHECK (jenis IN ('KLIEN','LITMAS','SIDANG_TPP')),
+  status TEXT NOT NULL DEFAULT 'MENUNGGU' CHECK (status IN ('MENUNGGU','DIPERBAIKI','DITOLAK')),
+  alasan TEXT NOT NULL,
+  data_json TEXT NOT NULL,
+  sumber TEXT,
+  nama TEXT,
+  no_register TEXT,
+  hasil_json TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  diperbaiki_oleh INTEGER REFERENCES users(id),
+  tgl_perbaiki TEXT,
+  catatan_perbaikan TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_perbaikan_jenis ON perbaikan_data(jenis);
+CREATE INDEX IF NOT EXISTS idx_perbaikan_status ON perbaikan_data(status);
+CREATE INDEX IF NOT EXISTS idx_perbaikan_nama ON perbaikan_data(nama);
+CREATE INDEX IF NOT EXISTS idx_perbaikan_no_register ON perbaikan_data(no_register);

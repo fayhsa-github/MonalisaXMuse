@@ -270,6 +270,58 @@ npm start
     dalam tab (jumlah isi di label tab), cari + filter, tambah/ubah/hapus,
     validasi duplikat case-insensitive; datalist/autocomplete di form lain
     tetap jalan.
+13. **Data Perlu Perbaikan (v1.9)** — 519 baris impor yang tidak bisa diputuskan
+    mesin (nama sama tanpa tgl lahir, nama kosong, atau no register Litmas tidak
+    ditemukan) ditampung di tabel `perbaikan_data` (jenis KLIEN/LITMAS/SIDANG_TPP,
+    status MENUNGGU/DIPERBAIKI/DITOLAK, alasan spesifik per baris, `data_json`
+    berisi seluruh baris terkonversi + `legacy_json`, `sumber` = file asal + no
+    urut/baris sumber). Menu sidebar **Data Perlu Perbaikan** (badge jumlah
+    MENUNGGU) + kartu di Beranda. Di halaman ini staff bisa: melihat alasan
+    (kotak menonjol), mengedit field kunci (nama, tgl lahir, pasal, no register,
+    dsb — nilai lama yang tidak ada di daftar opsi dipertahankan), **Terapkan ke
+    Data** (KLIEN: buat klien baru atau tambah kedudukan ke klien yang sudah ada;
+    LITMAS: tautkan ke klien yang cocok/dipilih atau buat klien baru — deadline
+    historis tidak dihitung ulang; SIDANG_TPP: tautkan ke Litmas via no register
+    atau tandai `litmas_tidak_ditemukan`), atau **Tolak** (alasan wajib).
+    Data yang belum lengkap ditolak server dengan pesan field yang kurang (400).
+    Hak akses modul `perbaikan` (matriks kini 21 modul): Kepala/Kasi/Kasubsi
+    Registrasi/Admin TU lihat+buat+ubah+hapus; Kasubsi Bimkemas/Bimker
+    lihat+ubah (boleh edit & tolak, tidak boleh terapkan); PK lihat saja.
+    **PK kosong** — klien/Litmas impor yang `pk_id`-nya NULL bisa difilter di
+    Daftar Klien & Litmas (centang "PK kosong") dan di halaman ini (kartu
+    "PK Kosong" + tautan ke daftar yang sudah terfilter); per baris ada tombol
+    **Tetapkan PK** (pilih PK aktif sesuai seksi: BKA→Anak, BKD→Dewasa,
+    UMUM→keduanya; `PUT /api/klien/:id/pk`). Nama PK historis tetap dibiarkan
+    kosong — tidak ada akun user yang dibuat untuk nama PK lama.
+    **Polish tampilan (v1.9)** — sidebar: state aktif emas lebih jelas + badge
+    angka + scrollbar rapi; semua tabel: header menempel saat scroll
+    (`position: sticky`), wadah tabel bisa di-scroll vertikal (maks 560px) &
+    horizontal, zebra + hover halus, kolom aksi tidak terpotong; pagination
+    dalam kotak rapi; Data Referensi: tab aktif jelas (latar emas muda),
+    baris cari + filter + tombol Tambah sejajar, state kosong menampilkan pesan
+    yang baik (bukan tabel kosong).
+
+## Menerapkan SQL Data Perlu Perbaikan (v1.9)
+
+File `monalisa-data-perbaikan.sql.gz` (519 baris) dikirim terpisah via WhatsApp
+— **bukan lewat GitHub** (berisi data klien). Urutan penerapan di komputer
+yang sudah berisi data impor pertama:
+
+```powershell
+cd C:\Users\Monalisa\monalisa
+git pull            # pastikan kode v1.9 sudah masuk
+npm start           # sekali saja — migrasi v1.9 membuat tabel perbaikan_data
+# hentikan server (Ctrl+C), lalu:
+node monalisa-apply-perbaikan.js monalisa-data-perbaikan.sql.gz
+npm start
+```
+
+Skrip apply memeriksa tabel `perbaikan_data` sudah ada (bila belum: pull v1.9
+dulu), membuat backup otomatis (`data/monalisa.db.bak-YYYYMMDD-HHMMSS`),
+menolak bila tabel sudah berisi baris (anti double-apply), lalu mengeksekusi
+secara transaksional dan melaporkan jumlah per jenis (39 KLIEN / 443 LITMAS /
+37 SIDANG_TPP). Setelah diterapkan, buka menu **Data Perlu Perbaikan** di
+aplikasi — 519 baris berstatus MENUNGGU siap dibenahi.
 
 ## Struktur folder
 

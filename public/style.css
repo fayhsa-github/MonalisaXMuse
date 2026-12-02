@@ -48,8 +48,10 @@ button.primary:active{transform:translateY(0)}
 button.primary:disabled{opacity:.6;cursor:wait;transform:none}
 button.gold{background:linear-gradient(135deg,#D9B64A,var(--gold));color:#231F05;border:0;border-radius:10px;padding:11px 18px;cursor:pointer;font-weight:700;font-size:14.5px;box-shadow:0 4px 12px rgba(201,162,39,.35);transition:transform .15s,filter .15s}
 button.gold:hover{transform:translateY(-1px);filter:brightness(1.06)}
-button.danger{background:#B91C1C;color:#fff;border:0;border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:600}
-button.danger:hover{background:#991B1B}
+button.danger{background:#B91C1C;color:#fff;border:0;border-radius:10px;padding:11px 18px;cursor:pointer;font-weight:650;font-size:14.5px;box-shadow:0 4px 12px rgba(185,28,28,.25);transition:transform .15s,filter .15s}
+button.danger:hover{background:#991B1B;transform:translateY(-1px);filter:brightness(1.05)}
+button.danger:active{transform:translateY(0)}
+button.danger:disabled{opacity:.6;cursor:wait;transform:none}
 button.ghost{border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px 13px;cursor:pointer;font-weight:600;color:var(--ink-2);transition:border-color .15s,background .15s,transform .15s}
 button.ghost:hover{border-color:var(--navy-2);background:#F8FAFC;transform:translateY(-1px)}
 button.ghost.light{border-color:rgba(255,255,255,.4);background:transparent;color:#fff}
@@ -207,13 +209,24 @@ input[type=checkbox]{width:auto}
 .bar-fill.green{background:linear-gradient(90deg,var(--emerald),#34D399)}
 
 /* ---------- Tabel ---------- */
-.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+/* v1.9 polish: header menempel saat scroll, wadah bisa di-scroll vertikal +
+   horizontal dengan scrollbar rapi, zebra + hover halus, kolom aksi aman. */
+.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:12px;max-height:560px;scrollbar-width:thin;scrollbar-color:#CBD5E1 transparent}
+.table-wrap::-webkit-scrollbar{width:10px;height:10px}
+.table-wrap::-webkit-scrollbar-thumb{background:#CBD5E1;border-radius:8px;border:2px solid #fff}
+.table-wrap::-webkit-scrollbar-thumb:hover{background:#94A3B8}
+.table-wrap::-webkit-scrollbar-track{background:transparent}
 table{width:100%;border-collapse:collapse;font-size:14px;background:#fff}
 th,td{border-bottom:1px solid var(--line-2);padding:11px 12px;text-align:left;vertical-align:middle}
 th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:#F8FAFC;white-space:nowrap}
+.table-wrap thead th{position:sticky;top:0;z-index:2;box-shadow:0 1px 0 var(--line)}
 tbody tr{transition:background .12s}
-tbody tr:hover{background:#F8FAFC}
+tbody tr:nth-child(even){background:#FAFBFC}
+tbody tr:hover{background:#EFF6FF}
 tbody tr:last-child td{border-bottom:0}
+td.actions,th.actions{white-space:nowrap;text-align:right}
+td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
+.perb-alasan{max-width:340px}
 .cell-name{display:flex;align-items:center;gap:11px;min-width:170px}
 .cell-name b{display:block;font-size:14.5px}
 .cell-name span{font-size:12.5px;color:var(--muted)}
@@ -244,10 +257,12 @@ tbody tr:last-child td{border-bottom:0}
 .review-table td:first-child{color:var(--muted);width:38%;font-weight:600}
 
 /* ---------- Tabs ---------- */
-.tabs{display:flex;gap:4px;border-bottom:1.5px solid var(--line);margin-bottom:18px;overflow-x:auto}
-.tabs button{border:0;background:transparent;padding:10px 14px;font-size:14px;font-weight:650;color:var(--muted);cursor:pointer;border-bottom:2.5px solid transparent;margin-bottom:-1.5px;white-space:nowrap}
-.tabs button:hover{color:var(--ink)}
-.tabs button.active{color:var(--navy-2);border-bottom-color:var(--gold)}
+/* v1.9 polish: tab aktif jelas — latar emas muda + teks navy + garis emas. */
+.tabs{display:flex;gap:4px;border-bottom:1.5px solid var(--line);margin-bottom:18px;overflow-x:auto;scrollbar-width:thin}
+.tabs button{border:0;background:transparent;padding:10px 14px;font-size:14px;font-weight:650;color:var(--muted);cursor:pointer;border-bottom:2.5px solid transparent;margin-bottom:-1.5px;white-space:nowrap;border-radius:8px 8px 0 0;transition:background .15s,color .15s}
+.tabs button:hover{color:var(--ink);background:#F1F5F9}
+.tabs button.active{color:var(--navy-2);border-bottom-color:var(--gold);background:var(--gold-soft)}
+.tabs button:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
 
 /* ---------- Timeline / list ---------- */
 .timeline{list-style:none;padding:0;margin:0}
@@ -371,3 +386,44 @@ tbody tr:last-child td{border-bottom:0}
 .hak-level{font-size:11px;font-weight:700;color:var(--navy-2);background:var(--gold-soft);border-radius:999px;padding:1px 8px}
 .tab-count{font-weight:500;color:var(--muted);font-size:12px}
 .tabs button .tab-count{color:inherit;opacity:.75}
+
+/* ---------- v1.9: polish sidebar, tabel, pager, referensi ---------- */
+/* Sidebar: tombol menu konsisten, state aktif jelas (emas), badge angka
+   menempel di kanan, scrollbar sidebar rapi, judul seksi diberi jarak. */
+.side-nav{scrollbar-width:thin;scrollbar-color:rgba(201,162,39,.45) transparent}
+.side-nav::-webkit-scrollbar{width:8px}
+.side-nav::-webkit-scrollbar-thumb{background:rgba(201,162,39,.4);border-radius:8px}
+.side-nav::-webkit-scrollbar-track{background:transparent}
+.side-nav .nav-label{margin-top:10px}
+.side-nav .nav-label:first-child{margin-top:0}
+.side-nav button span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.side-nav button.active{background:linear-gradient(90deg,rgba(201,162,39,.28),rgba(201,162,39,.08));color:#fff;border-left-color:var(--gold);box-shadow:inset 0 0 0 1px rgba(201,162,39,.18)}
+.nav-badge{display:inline-flex;align-items:center;justify-content:center;min-width:21px;height:21px;padding:0 6px;border-radius:999px;background:var(--gold);color:#231F05;font-size:11.5px;font-weight:800;flex:none}
+/* Checkbox filter di toolbar (mis. "PK kosong") — sejajar dengan select. */
+.chk{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;font-weight:600;color:var(--ink-2);cursor:pointer;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;white-space:nowrap}
+.chk:hover{border-color:var(--navy-2);background:#F8FAFC}
+.chk input{accent-color:var(--navy-2);width:15px;height:15px;margin:0;cursor:pointer}
+.chk:has(input:checked){border-color:var(--gold);background:var(--gold-soft)}
+/* Pagination: kotak rapi dengan latar, bukan teks melayang. */
+.pager{background:#F8FAFC;border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.pager .btn-row{flex-wrap:nowrap}
+/* Data Referensi: baris cari + filter + tombol tambah sejajar rapi. */
+.ref-toolbar{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px}
+.ref-toolbar .search{flex:1;min-width:220px;position:relative}
+.ref-toolbar .search input{padding-left:36px;width:100%}
+.ref-toolbar .search::before{content:"⌕";position:absolute;left:12px;bottom:11px;font-size:18px;color:var(--faint)}
+.ref-toolbar label{display:block;font-size:13px;font-weight:600;margin:0 0 5px;color:var(--ink-2)}
+.ref-toolbar select{width:auto;min-width:170px}
+.ref-toolbar .btn-row{align-items:flex-end}
+/* Data Perlu Perbaikan: kotak alasan menonjol + legacy_json. */
+.perb-alasan-box{border-color:#FDE68A;background:var(--gold-soft);color:#713F12}
+.perb-legacy{white-space:pre-wrap;background:var(--slate-soft);padding:10px;border-radius:8px;max-height:180px;overflow:auto}
+@media print{
+  .table-wrap{max-height:none;overflow:visible}
+  .table-wrap thead th{position:static}
+  .pager{border:0;background:none}
+}
+@media(max-width:1280px){
+  .app-shell{grid-template-columns:244px 1fr}
+  .card{padding:20px}
+}

@@ -476,6 +476,7 @@ const MODUL_HAK_AKSES = [
   { kode: 'tugas-saya', label: 'Tugas Saya', deskripsi: 'Tugas pembimbingan yang ditugaskan kepada PK', menu: 'tugas-saya', cakupan: 'Lihat: tampil di menu. Ubah status tugas tetap terbuka (logika internal PUT /api/tugas/:id).' },
   { kode: 'registrasi', label: 'Registrasi', deskripsi: 'Antrean penerimaan, verifikasi, penjamin, layanan & penunjukan PK', menu: 'registrasi', cakupan: 'Buat/Ubah: antrean registrasi, penjamin & assign layanan.' },
   { kode: 'klien', label: 'Klien & Registrasi', deskripsi: 'Daftar klien, Profil 360, kedudukan hukum, pelimpahan & pengakhiran', menu: 'klien', cakupan: 'Buat: klien baru, pelimpahan, pengakhiran & penolakan. Kedudukan hukum & status/tahapan tetap memakai aturan lama.' },
+  { kode: 'perbaikan', label: 'Data Perlu Perbaikan', deskripsi: 'Baris impor yang perlu diverifikasi manual (klien, Litmas, Sidang TPP) — dibenahi lalu diterapkan ke data', menu: 'perbaikan', cakupan: 'Lihat: tampil di menu & ringkasan. Buat: menerapkan perbaikan ke data (tulis klien/Litmas/sidang). Ubah: mengedit data baris & menolak. Hapus: tidak dipakai — baris yang ditolak tetap tersimpan sebagai riwayat.' },
   { kode: 'litmas', label: 'Litmas', deskripsi: 'Penelitian kemasyarakatan, deadline & anev', menu: 'litmas', cakupan: 'Lihat: tampil di menu. Buat/Ubah Litmas tetap terbuka; gerbang Anev tetap aturan khusus (Kepala/Kasi/Kasubsi).' },
   { kode: 'sidang', label: 'Sidang TPP', deskripsi: 'Sidang TPP, keputusan & finalisasi laporan Srikandi', menu: 'sidang', cakupan: 'Buat: membuat sidang. Keputusan peserta & finalisasi tetap aturan khusus.' },
   { kode: 'pembimbingan', label: 'Pembimbingan', deskripsi: 'Jadwal, catatan bimbingan & evaluasi berkala', menu: 'pembimbingan', cakupan: 'Lihat: tampil di menu. Jadwal & evaluasi tetap terbuka.' },
@@ -501,6 +502,10 @@ const HAK_AKSES_DEFAULT = {
   'tugas-saya':  { 'KEPALA': [0, 0, 0, 0], 'KASI': [0, 0, 0, 0], 'KASUBSI_REGISTRASI': [0, 0, 0, 0], 'KASUBSI_BIMKEMAS': [0, 0, 0, 0], 'KASUBSI_BIMKER': [0, 0, 0, 0], 'PK': [1, 0, 1, 0], 'ADMIN_TU': [0, 0, 0, 0] },
   'registrasi':  { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 1, 1, 0], 'KASUBSI_REGISTRASI': [1, 1, 1, 0], 'KASUBSI_BIMKEMAS': [1, 0, 0, 0], 'KASUBSI_BIMKER': [1, 0, 0, 0], 'PK': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 0] },
   'klien':       { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 1, 1, 0], 'KASUBSI_REGISTRASI': [1, 1, 1, 0], 'KASUBSI_BIMKEMAS': [1, 0, 1, 0], 'KASUBSI_BIMKER': [1, 0, 1, 0], 'PK': [1, 0, 1, 0], 'ADMIN_TU': [1, 1, 1, 0] },
+  // v1.9 — Data Perlu Perbaikan: staf penuh (Kepala/Kasi/Kasubsi
+  // Registrasi/Admin TU); Kasubsi Bimkemas/Bimker lihat+ubah (boleh
+  // mengedit & menolak, tidak menerapkan); PK lihat saja.
+  'perbaikan':   { 'KEPALA': [1, 1, 1, 1], 'KASI': [1, 1, 1, 1], 'KASUBSI_REGISTRASI': [1, 1, 1, 1], 'KASUBSI_BIMKEMAS': [1, 0, 1, 0], 'KASUBSI_BIMKER': [1, 0, 1, 0], 'PK': [1, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 1] },
   'litmas':      { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 1, 1, 0], 'KASUBSI_REGISTRASI': [1, 1, 1, 0], 'KASUBSI_BIMKEMAS': [1, 1, 1, 0], 'KASUBSI_BIMKER': [1, 1, 1, 0], 'PK': [1, 1, 1, 0], 'ADMIN_TU': [1, 1, 1, 0] },
   'sidang':      { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 1, 1, 0], 'KASUBSI_REGISTRASI': [1, 0, 1, 0], 'KASUBSI_BIMKEMAS': [1, 1, 1, 0], 'KASUBSI_BIMKER': [1, 0, 1, 0], 'PK': [1, 0, 1, 0], 'ADMIN_TU': [1, 1, 1, 0] },
   'pembimbingan': { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 1, 1, 0], 'KASUBSI_REGISTRASI': [1, 1, 1, 0], 'KASUBSI_BIMKEMAS': [1, 1, 1, 0], 'KASUBSI_BIMKER': [1, 1, 1, 0], 'PK': [1, 1, 1, 0], 'ADMIN_TU': [1, 1, 1, 0] },
@@ -620,6 +625,37 @@ function migrateV181() {
   } catch (e) { console.log('Migrasi v1.8.1: upsert ref_upt_aph dilewati:', e.message); }
 }
 migrateV181();
+
+// ---------- Migrasi v1.9 — tabel Data Perlu Perbaikan ----------
+// (keputusan Fayhsa 2 Des 2026 14:23 WIB §11g: 519 baris manual
+// ditampilkan di Monalisa supaya bisa dibenahi di aplikasi.)
+// Baris matriks modul 'perbaikan' TIDAK dibuat di sini: seedHakAkses()
+// (INSERT OR IGNORE) dipanggil tiap startup oleh migrateV17, jadi DB
+// lama mendapat baris modul baru otomatis tanpa menimpa perubahan Admin TU.
+function migrateV19() {
+  try {
+    db.exec(`CREATE TABLE IF NOT EXISTS perbaikan_data (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      jenis TEXT NOT NULL CHECK (jenis IN ('KLIEN','LITMAS','SIDANG_TPP')),
+      status TEXT NOT NULL DEFAULT 'MENUNGGU' CHECK (status IN ('MENUNGGU','DIPERBAIKI','DITOLAK')),
+      alasan TEXT NOT NULL,
+      data_json TEXT NOT NULL,
+      sumber TEXT,
+      nama TEXT,
+      no_register TEXT,
+      hasil_json TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+      diperbaiki_oleh INTEGER REFERENCES users(id),
+      tgl_perbaiki TEXT,
+      catatan_perbaikan TEXT
+    )`);
+    db.exec(`CREATE INDEX IF NOT EXISTS idx_perbaikan_jenis ON perbaikan_data(jenis)`);
+    db.exec(`CREATE INDEX IF NOT EXISTS idx_perbaikan_status ON perbaikan_data(status)`);
+    db.exec(`CREATE INDEX IF NOT EXISTS idx_perbaikan_nama ON perbaikan_data(nama)`);
+    db.exec(`CREATE INDEX IF NOT EXISTS idx_perbaikan_no_register ON perbaikan_data(no_register)`);
+  } catch (e) { console.log('Migrasi v1.9: tabel perbaikan_data dilewati:', e.message); }
+}
+migrateV19();
 
 // ---------- Helper hak akses (v1.7) ----------
 // bolehAkses: baca matriks; null bila baris tidak ada (fallback ke aturan lama).
@@ -1126,7 +1162,14 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   // Peringatan rasio beban PK 1:10 (Standar Bimbingan 2016 §3i) — peringatan,
   // bukan pembatas keras.
   const bebanPKLebih = db.prepare(`SELECT u.id, u.nama, COUNT(k.id) AS jumlah FROM users u LEFT JOIN klien k ON k.pk_id=u.id AND k.status IN ('Pembimbingan','Program Aktif') WHERE u.peran='PK' AND u.aktif=1 GROUP BY u.id HAVING jumlah > 10 ORDER BY jumlah DESC`).all();
-  res.json({ totalKlien, litmasJalan, litmasDeadline, jadwalHariIni, akhirBimbingan, pengakhiranH7, antreanRegistrasi, tugasBaru: { jumlah: tugasBaruJumlah, items: tugasBaruItems }, izinAktif, pengawasanAktif, verifikasiPencabutan, litmasMenungguAnev, sidangMenungguFinalisasi, transisiJatuhTempo, bebanPKLebih });
+  // v1.9 — Data Perlu Perbaikan: antrean baris manual yang menunggu
+  // diverifikasi + klien/Litmas impor yang PK-nya masih kosong.
+  const perbaikanMenunggu = q(`SELECT COUNT(*) c FROM perbaikan_data WHERE status='MENUNGGU'`).c;
+  const pkKosong = {
+    klien: q(`SELECT COUNT(*) c FROM klien k WHERE k.pk_id IS NULL AND ${s.where}`, s.params).c,
+    litmas: q(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE l.pk_id IS NULL AND ${s.where}`, s.params).c,
+  };
+  res.json({ totalKlien, litmasJalan, litmasDeadline, jadwalHariIni, akhirBimbingan, pengakhiranH7, antreanRegistrasi, tugasBaru: { jumlah: tugasBaruJumlah, items: tugasBaruItems }, izinAktif, pengawasanAktif, verifikasiPencabutan, litmasMenungguAnev, sidangMenungguFinalisasi, transisiJatuhTempo, bebanPKLebih, perbaikanMenunggu, pkKosong });
 });
 
 // ---------- Referensi (Master Data) ----------
@@ -1404,6 +1447,10 @@ app.get('/api/klien', requireAuth, (req, res) => {
   if (req.query.status) { where += ' AND k.status = ?'; params.push(req.query.status); }
   if (req.query.program) { where += ' AND k.jenis_program = ?'; params.push(req.query.program); }
   if (req.query.kategori) { where += ' AND k.kategori = ?'; params.push(req.query.kategori); }
+  // v1.9 — filter "PK kosong": klien impor yang pk_id-nya masih NULL
+  // (nama PK historis dibiarkan kosong per keputusan Fayhsa; di sini
+  // staff menunjuk PK Monalisa yang aktif lewat PUT /api/klien/:id/pk).
+  if (req.query.pk_kosong === '1') { where += ' AND k.pk_id IS NULL'; }
   // v1.4 — klien yang masih dalam antrean Registrasi aktif disembunyikan
   // dari Daftar Klien (diurus lewat modul Registrasi). ?antrean=1 menampilkan
   // justru yang masih dalam antrean. Klien lama tanpa baris registrasi
@@ -1524,6 +1571,30 @@ app.put('/api/klien/:id/status', requireAuth, (req, res) => {
   db.prepare("UPDATE klien SET status=?, updated_at=datetime('now','localtime') WHERE id=?").run(req.body.status, k.id);
   logAkt(k.id, req.user.id, 'Ubah status', `Status menjadi ${req.body.status}`);
   res.json({ ok: true });
+});
+// v1.9 — tetapkan PK pada klien yang PK-nya masih kosong (khususnya klien
+// hasil impor; nama PK historis TIDAK dibuatkan akun — di sini staff
+// menunjuk PK Monalisa yang aktif, sesuai seksi klien: BKA=Anak, BKD=Dewasa).
+// PK tidak boleh menetapkan PK (bukan tugasnya); Kasi/Kasubsi hanya seksi
+// yang sama (ditegakkan getKlienFor).
+app.put('/api/klien/:id/pk', requireAuth, requireRoles('KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'ADMIN_TU'), (req, res) => {
+  const k = getKlienFor(req.user, req.params.id);
+  if (!k || k === 'forbidden') return res.status(403).json({ error: 'Tidak berhak atas klien ini' });
+  const pkId = Number(req.body.pk_id);
+  if (!pkId) return res.status(400).json({ error: 'pk_id wajib diisi' });
+  const pk = db.prepare("SELECT * FROM users WHERE id=? AND peran='PK' AND aktif=1").get(pkId);
+  if (!pk) return res.status(400).json({ error: 'PK tidak ditemukan / tidak aktif' });
+  if (pk.seksi === 'BKA' && k.kategori !== 'Anak') return res.status(400).json({ error: 'PK ini Seksi Anak (BKA) — tidak bisa ditunjuk untuk klien Dewasa' });
+  if (pk.seksi === 'BKD' && k.kategori !== 'Dewasa') return res.status(400).json({ error: 'PK ini Seksi Dewasa (BKD) — tidak bisa ditunjuk untuk klien Anak' });
+  jalankanTransaksi(() => {
+    db.prepare("UPDATE klien SET pk_id=?, tgl_tunjuk_pk=COALESCE(tgl_tunjuk_pk,?), updated_at=datetime('now','localtime') WHERE id=?").run(pkId, hariIniLocal(), k.id);
+    // Kedudukan terbaru yang PK-nya masih kosong ikut diisi (supaya
+    // riwayat kedudukan konsisten dengan penunjukan ini).
+    const ked = db.prepare('SELECT id FROM kedudukan_hukum WHERE klien_id=? AND pk_id IS NULL ORDER BY id DESC LIMIT 1').get(k.id);
+    if (ked) db.prepare('UPDATE kedudukan_hukum SET pk_id=? WHERE id=?').run(pkId, ked.id);
+  });
+  logAkt(k.id, req.user.id, 'PK ditunjuk', `PK ${pk.nama} ditunjuk untuk ${k.nama} (sebelumnya PK kosong)`);
+  res.json({ ok: true, pk_id: pkId, pk_nama: pk.nama });
 });
 
 // ---------- Kedudukan Hukum v1.3 (riwayat, living document) ----------
@@ -1776,6 +1847,8 @@ app.get('/api/litmas', requireAuth, (req, res) => {
   if (req.query.program) { where += ' AND k.jenis_program = ?'; params.push(req.query.program); }
   if (req.query.kategori) { where += ' AND k.kategori = ?'; params.push(req.query.kategori); }
   if (req.query.jenis_litmas) { where += ' AND l.jenis_litmas = ?'; params.push(req.query.jenis_litmas); }
+  // v1.9 — filter "PK kosong": Litmas impor yang pk_id-nya masih NULL.
+  if (req.query.pk_kosong === '1') { where += ' AND l.pk_id IS NULL'; }
   // Filter tahap kedudukan: klien yang punya kedudukan pada tahap itu.
   if (req.query.tahap) { where += ' AND EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE kh.klien_id=k.id AND kh.tahap=?)'; params.push(req.query.tahap); }
   if (q) { where += ' AND (k.nama LIKE ? OR k.no_registrasi LIKE ? OR l.no_permintaan LIKE ?)'; params.push(`%${q}%`, `%${q}%`, `%${q}%`); }
@@ -3825,6 +3898,466 @@ app.post('/api/import/sidang-tpp', requireAuth, requireRoles('KEPALA', 'KASI', '
     residivis_diset: residivisDiset, konflik_residivis: konflikResidivis,
     kode_register_vs_jenis_kolom: kodeKonflik,
     ...pencatat.ringkasan() });
+});
+
+// ============ v1.9 — Data Perlu Perbaikan ============
+// 519 baris manual dari impor v1.5 yang dipisah konverter karena tidak
+// bisa diputuskan mesin (nama sama tanpa tgl lahir, nama kosong, no
+// register tidak ditemukan). Barisnya tinggal di tabel perbaikan_data
+// (diisi SQL monalisa-data-perbaikan.sql); staff membenahi datanya di
+// aplikasi lalu "Terapkan" — baru saat itulah data ditulis ke tabel
+// klien/litmas/sidang_klien. Baris yang sudah DIPERBAIKI/DITOLAK adalah
+// riwayat (tidak bisa diedit/diterapkan lagi).
+// Matriks modul 'perbaikan' (v1.7): lihat = semua peran; ubah (edit +
+// tolak) = staf kecuali PK; buat (terapkan) = Kepala/Kasi/Kasubsi
+// Registrasi/Admin TU. PK hanya melihat (tidak bisa menyelesaikan).
+const PERBAIKAN_LIHAT_ROLES = ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU'];
+const PERBAIKAN_UBAH_ROLES = ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'ADMIN_TU'];
+const PERBAIKAN_TERAPKAN_ROLES = ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'ADMIN_TU'];
+const PERBAIKAN_PROGRAMS = ['PB', 'CB', 'CMB', 'ASIMILASI', 'DIVERSI', 'PENGAWASAN', 'KERJA_SOSIAL', 'ANAK_DI_BAWAH_12', 'MUTASI'];
+const normNoReg = (s) => String(s || '').replace(/\s+/g, '').toLowerCase();
+function perbaikanGet(id) {
+  return db.prepare(`SELECT p.*, u.nama AS diperbaiki_nama FROM perbaikan_data p LEFT JOIN users u ON u.id=p.diperbaiki_oleh WHERE p.id=?`).get(id);
+}
+function perbaikanParse(row) {
+  if (!row) return null;
+  let data = {}, hasil = null;
+  try { data = JSON.parse(row.data_json || '{}'); } catch (e) { data = {}; }
+  try { hasil = row.hasil_json ? JSON.parse(row.hasil_json) : null; } catch (e) { hasil = null; }
+  const { data_json, hasil_json, ...rest } = row;
+  return { ...rest, data, hasil };
+}
+// Kolom klien yang dipakai impor v1.5 — dipakai ulang saat "Terapkan"
+// membuat klien baru dari baris perbaikan (nilai dibangun dari data_json).
+const PERBAIKAN_KLIEN_COLS = ['no_registrasi', 'nama', 'nik', 'tgl_lahir', 'jenis_kelamin', 'kategori', 'alamat', 'provinsi_id', 'kota_id', 'kecamatan_id', 'kelurahan_id', 'no_hp', 'penjamin_nama', 'penjamin_hubungan', 'penjamin_hp', 'tindak_pidana_id', 'pasal', 'jenis_program', 'asal', 'tgl_mulai', 'tgl_akhir', 'masa_pengawasan_bulan', 'pk_id', 'status', 'asesmen_risiko', 'catatan',
+  'tempat_lahir', 'kewarganegaraan', 'agama', 'pekerjaan', 'pendidikan_terakhir', 'lama_pidana', 'instansi_penahan', 'perkara_lain', 'residivis', 'riwayat_medis', 'no_laporan_polisi', 'no_putusan', 'tgl_putusan', 'hasil_putusan', 'kode_buku', 'no_urut_buku',
+  'no_register_lama', 'no_register_litmas_lama', 'no_sk', 'tgl_sk', 'vonis', 'no_eksekusi', 'tgl_eksekusi', 'tahap_bimbingan', 'tgl_terima', 'tgl_daftar', 'legacy_json',
+  'kategori_tindak_pidana', 'ref_tindak_pidana_id'];
+function perbaikanSisipKlien(values, userId) {
+  const info = db.prepare(`INSERT INTO klien (${PERBAIKAN_KLIEN_COLS.join(',')},created_by) VALUES (${PERBAIKAN_KLIEN_COLS.map(() => '?').join(',')},?)`)
+    .run(...PERBAIKAN_KLIEN_COLS.map(c => values[c] ?? null), userId);
+  return info.lastInsertRowid;
+}
+function perbaikanTambahKedudukan(klienId, ctx, userId) {
+  const { tahap, program, tglMulai, tglAkhir, pkId, statusBaris, legacyJson, noRegisterLama } = ctx;
+  if (kedudukanSudahAda(klienId, program, tglMulai, noRegisterLama)) throw new Error(`Kedudukan ${program} mulai ${tglMulai || '-'} sudah ada pada klien ini`);
+  const statusKed = statusBaris === 'Selesai' ? 'Selesai' : 'Aktif';
+  if (statusKed === 'Aktif') db.prepare("UPDATE kedudukan_hukum SET status='Selesai' WHERE klien_id=? AND status='Aktif'").run(klienId);
+  const info = db.prepare('INSERT INTO kedudukan_hukum (klien_id,tahap,jenis,program,tgl_mulai,tgl_akhir,pk_id,status,created_by,legacy_json,no_register_lama) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+    .run(klienId, tahap, jenisLayananDariProgram(program), program, tglMulai, tglAkhir, pkId, statusKed, userId, legacyJson, noRegisterLama || null);
+  if (statusKed === 'Aktif') {
+    const kRow = db.prepare('SELECT * FROM klien WHERE id=?').get(klienId);
+    aktifkanKedudukan(kRow, { tahap, jenis: jenisLayananDariProgram(program), program }, userId);
+  }
+  return info.lastInsertRowid;
+}
+function perbaikanPenjamin(klienId, d, normRef, userId) {
+  const b = {
+    nama: d.penjamin_nama, hubungan: normRef(d.penjamin_hubungan, 'hubungan', 'hubungan'),
+    tempat_lahir: d.penjamin_tempat_lahir || null, tgl_lahir: d.penjamin_tgl_lahir || null,
+    alamat: d.penjamin_alamat || null, no_telp: d.penjamin_hp || d.penjamin_no_telp || null,
+    no_ktp: d.penjamin_no_ktp || null, no_kk: d.penjamin_no_kk || null,
+  };
+  return imporPenjamin(klienId, b, userId);
+}
+// KLIEN: tambah kedudukan ke klien yang dipilih, atau buat klien baru.
+function perbaikanTerapkanKlien(d, body, req, perbaikanId) {
+  const nama = (d.nama || '').trim();
+  const kategori = (d.kategori || '').trim();
+  const program = (d.jenis_program || '').toUpperCase();
+  if (!nama) throw new Error('Nama klien kosong — lengkapi dulu sebelum diterapkan');
+  if (!['Dewasa', 'Anak'].includes(kategori)) throw new Error('Kategori harus Dewasa atau Anak — lengkapi dulu');
+  if (!PERBAIKAN_PROGRAMS.includes(program)) throw new Error('Jenis program tidak dikenal: ' + (program || '(kosong)') + ' — lengkapi dulu');
+  const errKUHP = validasiKUHAP_Baru({ jenis_program: program, total_jam_kerja_sosial: d.total_jam_kerja_sosial ? Number(d.total_jam_kerja_sosial) : null, masa_pengawasan_bulan: d.masa_pengawasan_bulan ? Number(d.masa_pengawasan_bulan) : null });
+  if (errKUHP) throw new Error(errKUHP);
+  const pencatat = buatPencatatRef();
+  const normRef = pencatat.normRef;
+  const tpRes = pencatat.catatTP(d.tindak_pidana, d.pasal, d.uu);
+  const katNama = KATEGORI_TP[d.kategori_tindak_pidana] || null;
+  const tahapBaris = (String(d.tahap || '').toUpperCase() && TAHAP_SET.includes(String(d.tahap).toUpperCase())) ? String(d.tahap).toUpperCase()
+    : (tahapDariJenis(program) || (program === 'DIVERSI' ? 'PRA_AJUDIKASI' : 'PASCA_AJUDIKASI'));
+  const statusBaris = d.status || 'Registrasi';
+  const legacyJson = typeof d.legacy_json === 'string' ? d.legacy_json : JSON.stringify(d.legacy_json || {});
+  const pkId = resolvePK(d.pk);
+  const ctxKed = { tahap: tahapBaris, program, tglMulai: d.tgl_mulai || null, tglAkhir: d.tgl_akhir || null, pkId, statusBaris, legacyJson, noRegisterLama: d.no_register_lama || null };
+  if (body.klien_id) {
+    const klien = getKlienFor(req.user, Number(body.klien_id));
+    if (!klien) throw new Error('Klien yang dipilih tidak ditemukan');
+    if (klien === 'forbidden') throw new Error('Klien yang dipilih bukan seksi Anda');
+    const kedId = perbaikanTambahKedudukan(klien.id, ctxKed, req.user.id);
+    perbaikanPenjamin(klien.id, d, normRef, req.user.id);
+    logAkt(klien.id, req.user.id, 'Data Perlu Perbaikan diterapkan', `Baris perbaikan #${perbaikanId} (${nama}) ditambahkan sebagai kedudukan ${program} pada klien ${klien.nama}`);
+    return { klien_id: klien.id, kedudukan_id: kedId, klien_baru: false };
+  }
+  const tahun = new Date().getFullYear();
+  let noReg = (d.no_registrasi || '').trim();
+  if (noReg && db.prepare('SELECT 1 FROM klien WHERE no_registrasi=?').get(noReg)) noReg = '';
+  if (!noReg) noReg = `REG-${tahun}-${String(Date.now()).slice(-6)}${String(perbaikanId).padStart(4, '0')}`;
+  const jk = (d.jenis_kelamin || '').toUpperCase();
+  const kodeBuku = hitungKodeBuku(kategori, d.tgl_lahir || null);
+  const values = {
+    no_registrasi: noReg, nama, nik: (d.nik || '').trim() || null, tgl_lahir: d.tgl_lahir || null,
+    jenis_kelamin: ['L', 'P'].includes(jk) ? jk : null, kategori,
+    alamat: d.alamat || null,
+    provinsi_id: resolveRef('provinsi', d.provinsi), kota_id: resolveRef('kota', d.kota),
+    kecamatan_id: resolveRef('kecamatan', d.kecamatan), kelurahan_id: resolveRef('kelurahan', d.kelurahan),
+    no_hp: d.no_hp || null, penjamin_nama: d.penjamin_nama || null,
+    penjamin_hubungan: normRef(d.penjamin_hubungan, 'hubungan', 'hubungan'), penjamin_hp: d.penjamin_hp || null,
+    tindak_pidana_id: tpRes.tindak_pidana_id, ref_tindak_pidana_id: tpRes.ref_id,
+    kategori_tindak_pidana: katNama, pasal: d.pasal || null, jenis_program: program,
+    asal: normRef(d.asal, 'upt_aph', 'upt'),
+    tgl_mulai: d.tgl_mulai || null, tgl_akhir: d.tgl_akhir || null,
+    masa_pengawasan_bulan: d.masa_pengawasan_bulan ? Number(d.masa_pengawasan_bulan) : null,
+    pk_id: pkId, status: statusBaris, asesmen_risiko: d.asesmen_risiko || null, catatan: null,
+    tempat_lahir: d.tempat_lahir || null, kewarganegaraan: d.kewarganegaraan || null,
+    agama: d.agama || null, pekerjaan: normRef(d.pekerjaan, 'pekerjaan', 'pekerjaan'),
+    pendidikan_terakhir: normRef(d.pendidikan_terakhir, 'pendidikan', 'pendidikan'),
+    lama_pidana: d.lama_pidana || null, instansi_penahan: d.instansi_penahan || null,
+    perkara_lain: toIntBool(d.perkara_lain), residivis: toIntBool(d.residivis),
+    riwayat_medis: d.riwayat_medis || null, no_laporan_polisi: d.no_laporan_polisi || null,
+    no_putusan: d.no_putusan || null, tgl_putusan: d.tgl_putusan || null, hasil_putusan: d.hasil_putusan || null,
+    kode_buku: kodeBuku.kode_buku, no_urut_buku: kodeBuku.no_urut_buku,
+    no_register_lama: d.no_register_lama || null, no_register_litmas_lama: d.no_register_litmas_lama || null,
+    no_sk: d.no_sk || null, tgl_sk: d.tgl_sk || null, vonis: d.vonis || null,
+    no_eksekusi: d.no_eksekusi || null, tgl_eksekusi: d.tgl_eksekusi || null,
+    tahap_bimbingan: d.tahap_bimbingan || null, tgl_terima: d.tgl_terima || null, tgl_daftar: d.tgl_daftar || null,
+    legacy_json: legacyJson,
+  };
+  const klienId = perbaikanSisipKlien(values, req.user.id);
+  perbaikanPenjamin(klienId, d, normRef, req.user.id);
+  if (program === 'KERJA_SOSIAL' && d.total_jam_kerja_sosial) {
+    db.prepare('INSERT INTO kerja_sosial (klien_id,mitra_id,total_jam,tgl_mulai) VALUES (?,?,?,?)')
+      .run(klienId, null, Number(d.total_jam_kerja_sosial), values.tgl_mulai);
+  }
+  const statusKedAwal = statusBaris === 'Selesai' ? 'Selesai' : 'Aktif';
+  db.prepare('INSERT INTO kedudukan_hukum (klien_id,tahap,jenis,program,tgl_mulai,tgl_akhir,pk_id,status,created_by,legacy_json,no_register_lama) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+    .run(klienId, tahapBaris, jenisLayananDariProgram(program), program, values.tgl_mulai, values.tgl_akhir, values.pk_id, statusKedAwal, req.user.id, legacyJson, values.no_register_lama);
+  logAkt(klienId, req.user.id, 'Data Perlu Perbaikan diterapkan', `Baris perbaikan #${perbaikanId} (${nama}) dibuat menjadi klien baru ${noReg} (${program})`);
+  return { klien_id: klienId, klien_baru: true, no_registrasi: noReg };
+}
+// LITMAS: tautkan ke klien yang dipilih / cocok otomatis / buat klien baru
+// dari data baris, lalu buat Litmas. Deadline TIDAK dihitung untuk data
+// historis (konsisten dengan impor v1.5); status dibawa dari baris.
+function perbaikanTerapkanLitmas(d, body, req, perbaikanId) {
+  const nama = (d.klien_nama || '').trim();
+  const kodeLitmas = (d.jenis_litmas || '').toUpperCase();
+  if (!nama) throw new Error('Nama klien kosong — lengkapi dulu sebelum diterapkan');
+  const jenisAda = db.prepare('SELECT 1 FROM jenis_litmas WHERE kode=?').get(kodeLitmas);
+  if (!jenisAda) throw new Error('Jenis Litmas tidak dikenal: ' + (kodeLitmas || '(kosong)') + ' — lengkapi dulu');
+  const pencatat = buatPencatatRef();
+  const normRef = pencatat.normRef;
+  const tpRes = pencatat.catatTP(d.tindak_pidana, d.pasal, d.uu);
+  const hubNorm = normRef(d.penjamin_hubungan, 'hubungan', 'hubungan');
+  const kategori = ['Dewasa', 'Anak'].includes(d.klien_kategori) ? d.klien_kategori : 'Dewasa';
+  const statusLitmas = ['Masuk', 'Diproses', 'Selesai'].includes(d.status) ? d.status : 'Masuk';
+  const tahapLitmas = tahapDariJenis(kodeLitmas) || 'PASCA_AJUDIKASI';
+  const legacyJson = typeof d.legacy_json === 'string' ? d.legacy_json : JSON.stringify(d.legacy_json || {});
+  const pkId = resolvePK(d.pk);
+  const peta = bangunPetaKlien();
+  let klienId;
+  if (body.klien_id) {
+    const klien = getKlienFor(req.user, Number(body.klien_id));
+    if (!klien) throw new Error('Klien yang dipilih tidak ditemukan');
+    if (klien === 'forbidden') throw new Error('Klien yang dipilih bukan seksi Anda');
+    klienId = klien.id;
+  } else {
+    const cocok = cocokkanKlien(peta, nama, d.klien_tgl_lahir || null, d.klien_tempat_lahir || null, true);
+    if (cocok.cara === 'manual') throw new Error(`Nama '${nama}' masih ambigu (cocok dengan beberapa klien) — pilih klien pemiliknya secara manual`);
+    if (cocok.klien) {
+      klienId = cocok.klien.id;
+      if (cocok.cara === 'nama_tunggal_isi_dob') db.prepare('UPDATE klien SET tgl_lahir=? WHERE id=?').run(d.klien_tgl_lahir, klienId);
+    } else {
+      // Klien baru dari baris Litmas (PAS-147/2025) — sama seperti impor v1.5.
+      const kodeBuku = hitungKodeBuku(kategori, d.klien_tgl_lahir || null);
+      const tahunIni = new Date().getFullYear();
+      const noReg = `REG-${tahunIni}-${String(Date.now()).slice(-6)}${String(perbaikanId).padStart(4, '0')}`;
+      const jk = (d.klien_jenis_kelamin || '').toUpperCase();
+      const legacyKlien = JSON.stringify({ sumber: 'Database_Litmas__ALL__', no_register_lapas_rutan: d.no_register_lapas_rutan || undefined, tahun: d.tahun || undefined, no_permintaan: d.no_permintaan || undefined });
+      const values = {
+        no_registrasi: noReg, nama, nik: null, tgl_lahir: d.klien_tgl_lahir || null,
+        jenis_kelamin: ['L', 'P'].includes(jk) ? jk : null, kategori,
+        alamat: d.klien_alamat || null,
+        provinsi_id: resolveRef('provinsi', 'DKI Jakarta'), kota_id: resolveRef('kota', 'Jakarta Barat'),
+        kecamatan_id: resolveRef('kecamatan', d.klien_kecamatan), kelurahan_id: resolveRef('kelurahan', d.klien_kelurahan),
+        no_hp: d.klien_no_hp || null, penjamin_nama: d.penjamin_nama || null,
+        penjamin_hubungan: hubNorm, penjamin_hp: d.penjamin_no_telp || null,
+        tindak_pidana_id: tpRes.tindak_pidana_id, ref_tindak_pidana_id: tpRes.ref_id,
+        pasal: d.pasal || null, jenis_program: kodeLitmas,
+        asal: normRef(d.upt_asal, 'upt_aph', 'upt'),
+        tgl_mulai: d.tgl_diterima || null, tgl_akhir: null, masa_pengawasan_bulan: null,
+        pk_id: pkId, status: statusLitmas === 'Selesai' ? 'Selesai' : (tahapLitmas === 'PRA_AJUDIKASI' || tahapLitmas === 'AJUDIKASI' ? 'Litmas' : 'Pembimbingan'),
+        asesmen_risiko: null, catatan: null,
+        tempat_lahir: d.klien_tempat_lahir || null, kewarganegaraan: null,
+        agama: d.klien_agama || null, pekerjaan: normRef(d.klien_pekerjaan, 'pekerjaan', 'pekerjaan'),
+        pendidikan_terakhir: normRef(d.klien_pendidikan, 'pendidikan', 'pendidikan'),
+        lama_pidana: d.vonis || null, instansi_penahan: null,
+        perkara_lain: null, residivis: null, riwayat_medis: null,
+        no_laporan_polisi: null, no_putusan: d.no_putusan || null, tgl_putusan: d.tgl_putusan || null,
+        hasil_putusan: null, kode_buku: kodeBuku.kode_buku, no_urut_buku: kodeBuku.no_urut_buku,
+        no_register_lama: null, no_register_litmas_lama: d.no_permintaan || null,
+        no_sk: null, tgl_sk: null, vonis: d.vonis || null,
+        no_eksekusi: d.no_eksekusi || null, tgl_eksekusi: d.tgl_eksekusi || null,
+        tahap_bimbingan: null, tgl_terima: null, tgl_daftar: null, legacy_json: legacyKlien,
+        kategori_tindak_pidana: null,
+      };
+      klienId = perbaikanSisipKlien(values, req.user.id);
+      const statusKed = statusLitmas === 'Selesai' ? 'Selesai' : 'Aktif';
+      db.prepare('INSERT INTO kedudukan_hukum (klien_id,tahap,jenis,program,tgl_mulai,pk_id,status,created_by,legacy_json,no_register_lama) VALUES (?,?,?,?,?,?,?,?,?,?)')
+        .run(klienId, tahapLitmas, jenisLayananDariProgram(kodeLitmas), kodeLitmas, d.tgl_diterima || null, pkId, statusKed, req.user.id, JSON.stringify({ sumber: 'Database_Litmas__ALL__', no_permintaan: d.no_permintaan || undefined }), null);
+      logAkt(klienId, req.user.id, 'Registrasi klien (dari perbaikan Litmas)', `${nama} dibuat dari baris perbaikan #${perbaikanId} (${kodeLitmas})`);
+    }
+  }
+  // Perkaya klien (hanya kolom yang masih kosong — seperti impor v1.5).
+  // Untuk klien yang baru dibuat di atas ini no-op (field sudah diisi
+  // dari data yang sama), jadi dijalankan apa adanya untuk kedua jalur.
+  {
+    const lama = db.prepare('SELECT * FROM klien WHERE id=?').get(klienId);
+    const isi = {};
+    if (!lama.pasal && d.pasal) isi.pasal = d.pasal;
+    if (!lama.tindak_pidana_id && tpRes.tindak_pidana_id) isi.tindak_pidana_id = tpRes.tindak_pidana_id;
+    if (!lama.ref_tindak_pidana_id && tpRes.ref_id) isi.ref_tindak_pidana_id = tpRes.ref_id;
+    if (!lama.vonis && d.vonis) isi.vonis = d.vonis;
+    if (!lama.lama_pidana && d.vonis) isi.lama_pidana = d.vonis;
+    if (!lama.asal && normRef(d.upt_asal, 'upt_aph', 'upt')) isi.asal = normRef(d.upt_asal, 'upt_aph', 'upt');
+    if (!lama.pekerjaan && normRef(d.klien_pekerjaan, 'pekerjaan', 'pekerjaan')) isi.pekerjaan = normRef(d.klien_pekerjaan, 'pekerjaan', 'pekerjaan');
+    if (!lama.pendidikan_terakhir && normRef(d.klien_pendidikan, 'pendidikan', 'pendidikan')) isi.pendidikan_terakhir = normRef(d.klien_pendidikan, 'pendidikan', 'pendidikan');
+    if (!lama.no_putusan && d.no_putusan) isi.no_putusan = d.no_putusan;
+    if (!lama.tgl_putusan && d.tgl_putusan) isi.tgl_putusan = d.tgl_putusan;
+    if (!lama.no_eksekusi && d.no_eksekusi) isi.no_eksekusi = d.no_eksekusi;
+    if (!lama.tgl_eksekusi && d.tgl_eksekusi) isi.tgl_eksekusi = d.tgl_eksekusi;
+    if (Object.keys(isi).length) db.prepare(`UPDATE klien SET ${Object.keys(isi).map(k => k + '=?').join(', ')} WHERE id=?`).run(...Object.values(isi), klienId);
+  }
+  perbaikanPenjamin(klienId, { ...d, penjamin_hp: d.penjamin_no_telp }, normRef, req.user.id);
+  let noPermintaan = (d.no_permintaan || '').trim();
+  if (noPermintaan && db.prepare('SELECT 1 FROM litmas WHERE no_permintaan=?').get(noPermintaan)) throw new Error(`No register Litmas ${noPermintaan} sudah ada di data Litmas — ubah dulu nomornya atau pilih Litmas yang sudah ada`);
+  if (!noPermintaan) {
+    const tahunIni = new Date().getFullYear();
+    const n = db.prepare('SELECT COUNT(*) c FROM litmas WHERE no_permintaan LIKE ?').get(`LIT-${tahunIni}-%`).c + 1;
+    noPermintaan = `LIT-${tahunIni}-${String(n).padStart(3, '0')}`;
+  }
+  const tempatTglPenjamin = [d.penjamin_tempat_lahir, d.penjamin_tgl_lahir].filter(Boolean).join(', ') || null;
+  const info = db.prepare('INSERT INTO litmas (klien_id,no_permintaan,pemohon,tgl_permintaan,deadline,pk_id,status,jenis_litmas,tgl_diterima,bapas_asal,bapas_tujuan,penjamin_nama,penjamin_hubungan,penjamin_alamat,penjamin_tempat_tgl_lahir,penjamin_telp,legacy_json,pasal,tindak_pidana_id,ref_tindak_pidana_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    .run(klienId, noPermintaan, d.pemohon || null, d.tgl_permintaan || null, null, pkId, statusLitmas, kodeLitmas,
+      d.tgl_diterima || null, d.bapas_asal || null, d.bapas_tujuan || null,
+      d.penjamin_nama || null, hubNorm, d.penjamin_alamat || null,
+      tempatTglPenjamin, d.penjamin_no_telp || null, legacyJson,
+      d.pasal || null, tpRes.tindak_pidana_id, tpRes.ref_id);
+  logAkt(klienId, req.user.id, 'Data Perlu Perbaikan diterapkan', `Baris perbaikan #${perbaikanId} (${nama}) dibuat menjadi Litmas ${noPermintaan} (${kodeLitmas})`);
+  return { klien_id: klienId, litmas_id: info.lastInsertRowid, no_permintaan: noPermintaan };
+}
+// SIDANG_TPP: tautkan ke Litmas yang dipilih / dicari via no register,
+// atau buat usulan dengan litmas_tidak_ditemukan=1 (seperti impor v1.5).
+// Sidang historis dibuat berstatus 'Selesai'.
+function perbaikanTerapkanSidang(d, body, req, perbaikanId) {
+  const tglSidang = (d.tgl_sidang || '').trim();
+  const jenisUsulan = (d.jenis_usulan || '').toUpperCase();
+  if (!tglSidang) throw new Error('Tanggal sidang kosong — lengkapi dulu sebelum diterapkan');
+  if (!JENIS_USULAN_TPP.has(jenisUsulan)) throw new Error('Jenis usulan tidak dikenal: ' + (jenisUsulan || '(kosong)') + ' — lengkapi dulu');
+  const noRegLitmas = (d.no_register_litmas || '').trim();
+  const isLimpah = ['1', 'true', 'ya'].includes(String(d.is_limpah || '').toLowerCase()) ? 1 : 0;
+  const pencatat = buatPencatatRef();
+  const normRef = pencatat.normRef;
+  const hubNorm = normRef(d.penjamin_hubungan, 'hubungan', 'hubungan');
+  const pkId = resolvePK(d.pk);
+  let klienId = null, litmasId = null, litmasTidakDitemukan = 0;
+  if (body.litmas_id) {
+    const lit = db.prepare('SELECT * FROM litmas WHERE id=?').get(Number(body.litmas_id));
+    if (!lit) throw new Error('Litmas yang dipilih tidak ditemukan');
+    litmasId = lit.id; klienId = lit.klien_id;
+  } else if (noRegLitmas) {
+    const lit = db.prepare('SELECT * FROM litmas WHERE no_permintaan IS NOT NULL').all()
+      .find(l => normNoReg(l.no_permintaan) === normNoReg(noRegLitmas));
+    if (lit) { litmasId = lit.id; klienId = lit.klien_id; }
+  }
+  if (!litmasId) {
+    litmasTidakDitemukan = 1;
+    if (body.klien_id) {
+      const klien = getKlienFor(req.user, Number(body.klien_id));
+      if (!klien) throw new Error('Klien yang dipilih tidak ditemukan');
+      if (klien === 'forbidden') throw new Error('Klien yang dipilih bukan seksi Anda');
+      klienId = klien.id;
+    } else {
+      const nama = (d.klien_nama || '').trim();
+      const peta = bangunPetaKlien();
+      const cocok = cocokkanKlien(peta, nama, d.klien_tgl_lahir || null, d.klien_tempat_lahir || null, true);
+      if (cocok.cara === 'manual') throw new Error(`Nama '${nama}' masih ambigu (cocok dengan beberapa klien) — pilih klien pemiliknya secara manual`);
+      if (cocok.klien) {
+        klienId = cocok.klien.id;
+        if (cocok.cara === 'nama_tunggal_isi_dob') db.prepare('UPDATE klien SET tgl_lahir=? WHERE id=?').run(d.klien_tgl_lahir, klienId);
+      } else if (nama) {
+        // Klien baru dari baris TPP (Litmas tidak ditemukan) — seperti impor v1.5.
+        const kategori = ['Dewasa', 'Anak'].includes(d.klien_kategori) ? d.klien_kategori : 'Dewasa';
+        const kodeBuku = hitungKodeBuku(kategori, d.klien_tgl_lahir || null);
+        const tahunIni = new Date().getFullYear();
+        const noReg = `REG-${tahunIni}-${String(Date.now()).slice(-6)}${String(perbaikanId).padStart(4, '0')}`;
+        const jk = (d.klien_jenis_kelamin || '').toUpperCase();
+        const legacyKlien = JSON.stringify({ sumber: 'Database_SIDANG_TPP_-_KompilasiSidangTPP', no_sidang: d.no_sidang || undefined, no_register_litmas_lama: noRegLitmas || undefined, tahun: d.tahun || undefined });
+        const values = {
+          no_registrasi: noReg, nama, nik: null, tgl_lahir: d.klien_tgl_lahir || null,
+          jenis_kelamin: ['L', 'P'].includes(jk) ? jk : null, kategori,
+          alamat: d.klien_alamat || null, provinsi_id: null, kota_id: null,
+          kecamatan_id: resolveRef('kecamatan', d.klien_kecamatan), kelurahan_id: resolveRef('kelurahan', d.klien_kelurahan),
+          no_hp: d.klien_no_hp || null, penjamin_nama: d.penjamin_nama || null,
+          penjamin_hubungan: hubNorm, penjamin_hp: d.penjamin_no_telp || null,
+          tindak_pidana_id: null, ref_tindak_pidana_id: null, pasal: null,
+          jenis_program: jenisUsulan, asal: normRef(d.asal_permohonan, 'upt_aph', 'upt'),
+          tgl_mulai: tglSidang, tgl_akhir: null, masa_pengawasan_bulan: null,
+          pk_id: pkId, status: 'Selesai', asesmen_risiko: null, catatan: null,
+          tempat_lahir: d.klien_tempat_lahir || null, kewarganegaraan: null,
+          agama: d.klien_agama || null, pekerjaan: normRef(d.klien_pekerjaan, 'pekerjaan', 'pekerjaan'),
+          pendidikan_terakhir: normRef(d.klien_pendidikan, 'pendidikan', 'pendidikan'),
+          lama_pidana: d.lama_pidana || null, instansi_penahan: null,
+          perkara_lain: null, residivis: toIntBool(d.residivis), riwayat_medis: null,
+          no_laporan_polisi: null, no_putusan: null, tgl_putusan: null, hasil_putusan: null,
+          kode_buku: kodeBuku.kode_buku, no_urut_buku: kodeBuku.no_urut_buku,
+          no_register_lama: null, no_register_litmas_lama: noRegLitmas || null,
+          no_sk: null, tgl_sk: null, vonis: d.pidana || null,
+          no_eksekusi: null, tgl_eksekusi: null, tahap_bimbingan: null,
+          tgl_terima: null, tgl_daftar: null, legacy_json: legacyKlien,
+          kategori_tindak_pidana: d.kategori_tindak_pidana || null,
+        };
+        klienId = perbaikanSisipKlien(values, req.user.id);
+        const tahapTpp = tahapDariJenis(jenisUsulan) || 'PASCA_AJUDIKASI';
+        db.prepare('INSERT INTO kedudukan_hukum (klien_id,tahap,jenis,program,tgl_mulai,pk_id,status,created_by,legacy_json) VALUES (?,?,?,?,?,?,?,?,?)')
+          .run(klienId, tahapTpp, jenisLayananDariProgram(jenisUsulan), jenisUsulan, tglSidang, pkId, 'Selesai', req.user.id, JSON.stringify({ sumber: 'Database_SIDANG_TPP_-_KompilasiSidangTPP', no_sidang: d.no_sidang || undefined }));
+        logAkt(klienId, req.user.id, 'Registrasi klien (dari perbaikan Sidang TPP)', `${nama} dibuat dari baris perbaikan #${perbaikanId} (${jenisUsulan}; Litmas tidak ditemukan)`);
+      } else {
+        throw new Error('Nama klien kosong dan Litmas tidak ditemukan — lengkapi nama klien, atau pilih Litmas/klien yang benar');
+      }
+    }
+  }
+  // Sidang: pakai yang dipilih, atau cari/buat dari no_sidang + tanggal.
+  let sidangId;
+  if (body.sidang_id) {
+    const sg = db.prepare('SELECT * FROM sidang_tpp WHERE id=?').get(Number(body.sidang_id));
+    if (!sg) throw new Error('Sidang yang dipilih tidak ditemukan');
+    sidangId = sg.id;
+  } else {
+    const noSidang = (body.no_sidang || d.no_sidang || `TPP-${tglSidang}-${d.tpp_ke || '0'}`).trim();
+    const ada = db.prepare('SELECT id FROM sidang_tpp WHERE no_sidang=?').get(noSidang);
+    if (ada) sidangId = ada.id;
+    else {
+      const infoS = db.prepare("INSERT INTO sidang_tpp (no_sidang,tanggal,tempat,status,created_by) VALUES (?,?,?,'Selesai',?)")
+        .run(noSidang, tglSidang, 'Bapas Kelas I Jakarta Barat', req.user.id);
+      sidangId = infoS.lastInsertRowid;
+    }
+  }
+  // Residivis: set bila klien belum ber-flag (seperti impor v1.5).
+  if (d.residivis === '0' || d.residivis === '1') {
+    const kRow = db.prepare('SELECT residivis FROM klien WHERE id=?').get(klienId);
+    if (kRow && kRow.residivis === null) db.prepare('UPDATE klien SET residivis=? WHERE id=?').run(Number(d.residivis), klienId);
+  }
+  perbaikanPenjamin(klienId, { ...d, penjamin_hp: d.penjamin_no_telp }, normRef, req.user.id);
+  const dup = db.prepare('SELECT 1 FROM sidang_klien WHERE sidang_id=? AND COALESCE(litmas_id,0)=COALESCE(?,0) AND klien_id=? AND jenis_usulan=?').get(sidangId, litmasId, klienId, jenisUsulan);
+  if (dup) throw new Error(`Usulan ${jenisUsulan} untuk klien ini sudah ada di sidang tersebut — tidak bisa diterapkan dua kali`);
+  const keputusan = ['Disetujui', 'Ditolak', 'Ditunda', 'Perlu Perbaikan'].includes(d.rekomendasi) ? d.rekomendasi : 'Diajukan';
+  const legacyJson = typeof d.legacy_json === 'string' ? d.legacy_json : JSON.stringify(d.legacy_json || {});
+  const info = db.prepare(`INSERT INTO sidang_klien (sidang_id,litmas_id,klien_id,keputusan,catatan_keputusan,jenis_usulan,is_limpah,rri_kategori,ispn_nilai,faktor_kriminogenik,latar_belakang,kelengkapan,draft_litmas_url,pencatat_email,anev_pk,no_register_litmas_lama,litmas_tidak_ditemukan,kategori_tindak_pidana,asal_permohonan,legacy_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .run(sidangId, litmasId, klienId, keputusan, d.deskripsi_usulan || null,
+      jenisUsulan, isLimpah, d.rri_kategori || null, d.ispn_nilai || null,
+      d.faktor_kriminogenik || null, d.latar_belakang || null,
+      d.kelengkapan || null, d.draft_litmas_url || null,
+      d.pencatat_email || null, d.anev_pk || null,
+      noRegLitmas || null, litmasTidakDitemukan,
+      d.kategori_tindak_pidana || null, normRef(d.asal_permohonan, 'upt_aph', 'upt'), legacyJson);
+  logAkt(klienId, req.user.id, 'Data Perlu Perbaikan diterapkan', `Baris perbaikan #${perbaikanId} dibuat menjadi usulan ${jenisUsulan} (${keputusan}) di sidang #${sidangId}${litmasTidakDitemukan ? ' — Litmas tidak ditemukan' : ''}`);
+  return { klien_id: klienId, litmas_id: litmasId, sidang_id: sidangId, usulan_id: info.lastInsertRowid, litmas_tidak_ditemukan: litmasTidakDitemukan };
+}
+// Ringkasan untuk dashboard + kartu halaman: per jenis & per status,
+// plus jumlah klien/Litmas impor yang PK-nya masih kosong.
+app.get('/api/perbaikan/ringkasan', requireAuth, requireMatrix('perbaikan', 'lihat', ...PERBAIKAN_LIHAT_ROLES), (req, res) => {
+  const perJenis = {};
+  for (const j of ['KLIEN', 'LITMAS', 'SIDANG_TPP']) {
+    perJenis[j] = {
+      menunggu: db.prepare("SELECT COUNT(*) c FROM perbaikan_data WHERE jenis=? AND status='MENUNGGU'").get(j).c,
+      diperbaiki: db.prepare("SELECT COUNT(*) c FROM perbaikan_data WHERE jenis=? AND status='DIPERBAIKI'").get(j).c,
+      ditolak: db.prepare("SELECT COUNT(*) c FROM perbaikan_data WHERE jenis=? AND status='DITOLAK'").get(j).c,
+    };
+  }
+  const total = db.prepare('SELECT COUNT(*) c FROM perbaikan_data').get().c;
+  const menunggu = db.prepare("SELECT COUNT(*) c FROM perbaikan_data WHERE status='MENUNGGU'").get().c;
+  const pkKosong = {
+    klien: db.prepare('SELECT COUNT(*) c FROM klien WHERE pk_id IS NULL').get().c,
+    litmas: db.prepare('SELECT COUNT(*) c FROM litmas WHERE pk_id IS NULL').get().c,
+  };
+  res.json({ total, menunggu, per_jenis: perJenis, pk_kosong: pkKosong });
+});
+app.get('/api/perbaikan', requireAuth, requireMatrix('perbaikan', 'lihat', ...PERBAIKAN_LIHAT_ROLES), (req, res) => {
+  let where = '1=1'; const params = [];
+  if (req.query.jenis) { where += ' AND jenis = ?'; params.push(req.query.jenis); }
+  if (req.query.status) { where += ' AND status = ?'; params.push(req.query.status); }
+  const q = (req.query.q || '').trim();
+  if (q) { where += ' AND (nama LIKE ? OR no_register LIKE ? OR alasan LIKE ?)'; params.push(`%${q}%`, `%${q}%`, `%${q}%`); }
+  const sql = `SELECT id, jenis, status, alasan, sumber, nama, no_register, created_at, diperbaiki_oleh, tgl_perbaiki, catatan_perbaikan FROM perbaikan_data WHERE ${where} ORDER BY id`;
+  const { page, limit, offset } = pageParams(req);
+  const total = db.prepare(`SELECT COUNT(*) c FROM perbaikan_data WHERE ${where}`).get(...params).c;
+  const rows = db.prepare(sql + ' LIMIT ? OFFSET ?').all(...params, limit, offset);
+  res.json({ rows, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) });
+});
+app.get('/api/perbaikan/:id', requireAuth, requireMatrix('perbaikan', 'lihat', ...PERBAIKAN_LIHAT_ROLES), (req, res) => {
+  const row = perbaikanGet(req.params.id);
+  if (!row) return res.status(404).json({ error: 'Baris perbaikan tidak ditemukan' });
+  res.json(perbaikanParse(row));
+});
+// Edit field-field kunci di data_json (hanya baris MENUNGGU). Kunci yang
+// boleh diubah = kunci yang sudah ada di data_json (kecuali legacy_json).
+// Nama/no_register pembantu ikut diperbarui bila field nama/register diubah.
+app.put('/api/perbaikan/:id', requireAuth, requireMatrix('perbaikan', 'ubah', ...PERBAIKAN_UBAH_ROLES), (req, res) => {
+  const row = perbaikanGet(req.params.id);
+  if (!row) return res.status(404).json({ error: 'Baris perbaikan tidak ditemukan' });
+  if (row.status !== 'MENUNGGU') return res.status(400).json({ error: 'Hanya baris MENUNGGU yang bisa diedit — baris ini sudah ' + row.status });
+  const data = JSON.parse(row.data_json || '{}');
+  const perubahan = (req.body || {}).data || req.body || {};
+  for (const [k, v] of Object.entries(perubahan)) {
+    if (k === 'legacy_json' || k === '_alasan' || !(k in data)) continue;
+    data[k] = v === '' ? null : v;
+  }
+  if (row.jenis === 'KLIEN' && !(data.nama || '').trim()) return res.status(400).json({ error: 'Nama klien tidak boleh kosong' });
+  if (row.jenis === 'LITMAS' && !(data.klien_nama || '').trim()) return res.status(400).json({ error: 'Nama klien tidak boleh kosong' });
+  if (row.jenis === 'SIDANG_TPP' && !(data.klien_nama || '').trim() && !(data.no_register_litmas || '').trim()) return res.status(400).json({ error: 'Nama klien dan no register Litmas tidak boleh dua-duanya kosong' });
+  let nama = row.nama, noRegister = row.no_register;
+  if (row.jenis === 'KLIEN') { nama = (data.nama || '').trim(); noRegister = (data.no_register_lama || data.no_register_litmas_lama || data.no_registrasi || '').trim(); }
+  if (row.jenis === 'LITMAS') { nama = (data.klien_nama || '').trim(); noRegister = (data.no_permintaan || '').trim(); }
+  if (row.jenis === 'SIDANG_TPP') { nama = (data.klien_nama || '').trim(); noRegister = (data.no_register_litmas || '').trim(); }
+  db.prepare('UPDATE perbaikan_data SET data_json=?, nama=?, no_register=? WHERE id=?').run(JSON.stringify(data), nama, noRegister, row.id);
+  res.json({ ok: true, id: row.id });
+});
+// Terapkan perbaikan: tulis baris ke tabel asli sesuai jenisnya, lalu
+// tandai DIPERBAIKI. Satu transaksi — gagal di tengah = tidak ada yang tertulis.
+app.post('/api/perbaikan/:id/selesaikan', requireAuth, requireMatrix('perbaikan', 'buat', ...PERBAIKAN_TERAPKAN_ROLES), (req, res) => {
+  const row = perbaikanGet(req.params.id);
+  if (!row) return res.status(404).json({ error: 'Baris perbaikan tidak ditemukan' });
+  if (row.status !== 'MENUNGGU') return res.status(400).json({ error: 'Baris ini sudah ' + row.status + ' — tidak bisa diterapkan lagi' });
+  const d = JSON.parse(row.data_json || '{}');
+  const body = req.body || {};
+  try {
+    const hasil = jalankanTransaksi(() => {
+      let h;
+      if (row.jenis === 'KLIEN') h = perbaikanTerapkanKlien(d, body, req, row.id);
+      else if (row.jenis === 'LITMAS') h = perbaikanTerapkanLitmas(d, body, req, row.id);
+      else if (row.jenis === 'SIDANG_TPP') h = perbaikanTerapkanSidang(d, body, req, row.id);
+      else throw new Error('Jenis perbaikan tidak dikenal: ' + row.jenis);
+      // Penanda DIPERBAIKI ditulis dalam transaksi yang sama — gagal di
+      // tengah = data tidak tertulis DAN status tetap MENUNGGU.
+      db.prepare("UPDATE perbaikan_data SET status='DIPERBAIKI', hasil_json=?, diperbaiki_oleh=?, tgl_perbaiki=?, catatan_perbaikan=? WHERE id=?")
+        .run(JSON.stringify(h), req.user.id, hariIniLocal(), body.catatan || null, row.id);
+      return h;
+    });
+    res.json({ ok: true, id: row.id, hasil });
+  } catch (e) {
+    res.status(400).json({ error: e.message || 'Gagal menerapkan perbaikan' });
+  }
+});
+// Tolak baris (alasan wajib) — baris tetap tersimpan sebagai riwayat.
+app.post('/api/perbaikan/:id/tolak', requireAuth, requireMatrix('perbaikan', 'ubah', ...PERBAIKAN_UBAH_ROLES), (req, res) => {
+  const row = perbaikanGet(req.params.id);
+  if (!row) return res.status(404).json({ error: 'Baris perbaikan tidak ditemukan' });
+  if (row.status !== 'MENUNGGU') return res.status(400).json({ error: 'Baris ini sudah ' + row.status + ' — tidak bisa ditolak lagi' });
+  const alasan = ((req.body || {}).alasan || '').trim();
+  if (!alasan) return res.status(400).json({ error: 'Alasan penolakan wajib diisi' });
+  db.prepare("UPDATE perbaikan_data SET status='DITOLAK', diperbaiki_oleh=?, tgl_perbaiki=?, catatan_perbaikan=? WHERE id=?")
+    .run(req.user.id, hariIniLocal(), alasan, row.id);
+  res.json({ ok: true, id: row.id });
 });
 
 // ---------- Buku Register (v1.3 koreksi SE 208 / Kepdirjen PAS-147.OT.02.02/2025) ----------
