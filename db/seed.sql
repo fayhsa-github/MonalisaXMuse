@@ -70,3 +70,18 @@ INSERT OR IGNORE INTO aktivitas (id, klien_id, user_id, aksi, detail) VALUES
   (1,1,1,'Registrasi klien','Klien CONTOH didaftarkan dengan program Pidana Kerja Sosial'),
   (2,1,5,'Litmas selesai','Litmas LIT-2026-001 selesai, rekomendasi kerja sosial 120 jam'),
   (3,2,1,'Registrasi klien','Klien CONTOH didaftarkan dengan program Pidana Pengawasan 24 bulan');
+
+-- ============ v1.2 (CONTOH) ============
+-- Sidang TPP contoh. sidang_klien TIDAK diisi di seed agar Litmas contoh tidak terkunci
+-- (satu Litmas hanya bisa diajukan sekali ke sidang aktif).
+INSERT OR IGNORE INTO sidang_tpp (id, no_sidang, tanggal, tempat, ketua, peserta, status, created_by) VALUES
+  (1,'TPP-2026-001','2026-12-10','Bapas Jakarta Barat','Kepala Bapas (CONTOH)','Kasi BKD, Kasubsi Bimkemas, PK','Terjadwal',2);
+INSERT OR IGNORE INTO asesmen_kerja (id, klien_id, tanggal, tingkat_kemandirian, keterampilan, minat, catatan, created_by) VALUES
+  (1,1,'2026-12-01','Cukup Mandiri','Barista dasar','Kuliner','Contoh asesmen kerja. Bukan data asli.',5);
+INSERT OR IGNORE INTO penempatan_kerja (id, klien_id, mitra_id, posisi, jenis, tgl_mulai, status, catatan, created_by) VALUES
+  (1,1,4,'Asisten Barista','Kerja','2026-12-01','Aktif','Contoh penempatan kerja. Bukan data asli.',5);
+INSERT OR IGNORE INTO catatan_bimbingan (id, jadwal_id, klien_id, tanggal, catatan, created_by) VALUES
+  (1,1,1,'2026-12-02','Klien hadir wajib lapor tepat waktu, sikap kooperatif. Contoh. Bukan data asli.',5);
+INSERT OR IGNORE INTO evaluasi_klien (id, klien_id, periode, tanggal, aspek, nilai, catatan, created_by) VALUES
+  (1,1,'2026-12','2026-12-01','Kepatuhan wajib lapor','Baik','Contoh evaluasi. Bukan data asli.',5);
+-- Usulan pencabutan contoh SENGAJA tidak di-seed (bisa membingungkan).

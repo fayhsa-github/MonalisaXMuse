@@ -316,3 +316,25 @@ tbody tr:last-child td{border-bottom:0}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
 }
+
+/* ---------- v1.2: pager, picker, mini-stepper, agenda, print ---------- */
+.pager{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+.picker{display:flex;gap:8px}
+.picker input{flex:1}
+.mini-steps{display:flex;gap:2px;margin:6px 0 4px}
+.mini-step{flex:1;text-align:center}
+.mini-dot{width:20px;height:20px;border-radius:50%;margin:0 auto 4px;display:grid;place-items:center;font-size:10.5px;font-weight:700;background:#fff;border:2px solid var(--line);color:var(--faint)}
+.mini-step.done .mini-dot{background:var(--emerald);border-color:var(--emerald);color:#fff}
+.mini-step.active .mini-dot{background:var(--gold);border-color:var(--gold);color:#231F05}
+.mini-label{font-size:10px;font-weight:650;color:var(--muted);line-height:1.2}
+.mini-step.active .mini-label{color:var(--ink)}
+.agenda-date{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--slate-soft);border-radius:10px;padding:9px 12px;margin:16px 0 4px}
+.agenda-date:first-child{margin-top:4px}
+.clickable{cursor:pointer}
+.print-only{display:none}
+.print-table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
+.print-table th,.print-table td{border:1px solid #CBD5E1;padding:7px 9px;text-align:left}
+@media print{
+  .print-only{display:block!important}
+  .toolbar,.pager{display:none!important}
+}

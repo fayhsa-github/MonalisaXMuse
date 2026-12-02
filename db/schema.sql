@@ -161,3 +161,119 @@ CREATE INDEX IF NOT EXISTS idx_klien_status ON klien(status);
 CREATE INDEX IF NOT EXISTS idx_litmas_deadline ON litmas(deadline);
 CREATE INDEX IF NOT EXISTS idx_jadwal_tanggal ON jadwal(tanggal);
 CREATE INDEX IF NOT EXISTS idx_aktivitas_klien ON aktivitas(klien_id);
+-- v1.2: indeks skala besar (nama sudah ada jangan diduplikasi: idx_klien_pk, idx_klien_status, idx_litmas_deadline, idx_jadwal_tanggal)
+CREATE INDEX IF NOT EXISTS idx_klien_nama ON klien(nama);
+CREATE INDEX IF NOT EXISTS idx_klien_no_registrasi ON klien(no_registrasi);
+CREATE INDEX IF NOT EXISTS idx_klien_jenis_program ON klien(jenis_program);
+CREATE INDEX IF NOT EXISTS idx_klien_kategori ON klien(kategori);
+CREATE INDEX IF NOT EXISTS idx_klien_kecamatan ON klien(kecamatan_id);
+CREATE INDEX IF NOT EXISTS idx_litmas_status ON litmas(status);
+CREATE INDEX IF NOT EXISTS idx_litmas_klien ON litmas(klien_id);
+CREATE INDEX IF NOT EXISTS idx_jadwal_klien ON jadwal(klien_id);
+
+-- ============ v1.2 ============
+CREATE TABLE IF NOT EXISTS sidang_tpp (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  no_sidang TEXT,
+  tanggal TEXT NOT NULL,
+  tempat TEXT,
+  ketua TEXT,
+  peserta TEXT,
+  status TEXT NOT NULL DEFAULT 'Terjadwal' CHECK (status IN ('Terjadwal','Berlangsung','Selesai','Ditunda')),
+  berita_acara TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS sidang_klien (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  sidang_id INTEGER NOT NULL REFERENCES sidang_tpp(id) ON DELETE CASCADE,
+  litmas_id INTEGER REFERENCES litmas(id),
+  klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+  keputusan TEXT NOT NULL DEFAULT 'Diajukan' CHECK (keputusan IN ('Diajukan','Disetujui','Ditolak','Ditunda','Perlu Perbaikan')),
+  catatan_keputusan TEXT,
+  tindak_lanjut TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS asesmen_kerja (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+  tanggal TEXT NOT NULL,
+  tingkat_kemandirian TEXT CHECK (tingkat_kemandirian IN ('Belum Mandiri','Cukup Mandiri','Mandiri')),
+  keterampilan TEXT,
+  minat TEXT,
+  catatan TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS penempatan_kerja (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+  mitra_id INTEGER REFERENCES mitra(id),
+  posisi TEXT,
+  jenis TEXT CHECK (jenis IN ('Kerja','Usaha Mandiri')),
+  tgl_mulai TEXT,
+  tgl_selesai TEXT,
+  status TEXT NOT NULL DEFAULT 'Aktif' CHECK (status IN ('Aktif','Selesai','Berhenti')),
+  catatan TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS monitoring_penempatan (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  penempatan_id INTEGER NOT NULL REFERENCES penempatan_kerja(id) ON DELETE CASCADE,
+  tanggal TEXT NOT NULL,
+  catatan TEXT,
+  status TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS catatan_bimbingan (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  jadwal_id INTEGER REFERENCES jadwal(id),
+  klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+  tanggal TEXT NOT NULL,
+  catatan TEXT NOT NULL,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS evaluasi_klien (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+  periode TEXT NOT NULL,
+  tanggal TEXT,
+  aspek TEXT,
+  nilai TEXT CHECK (nilai IN ('Baik','Cukup','Kurang')),
+  catatan TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS usulan_pencabutan (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+  pelanggaran_id INTEGER REFERENCES pelanggaran(id),
+  alasan TEXT NOT NULL,
+  tgl_usulan TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'Diajukan' CHECK (status IN ('Diajukan','Disetujui','Ditolak')),
+  diputuskan_oleh TEXT,
+  catatan_keputusan TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_sidang_tanggal ON sidang_tpp(tanggal);
+CREATE INDEX IF NOT EXISTS idx_pelanggaran_klien ON pelanggaran(klien_id);
+CREATE INDEX IF NOT EXISTS idx_penempatan_klien ON penempatan_kerja(klien_id);
+CREATE INDEX IF NOT EXISTS idx_sidang_klien_sidang ON sidang_klien(sidang_id);
+CREATE INDEX IF NOT EXISTS idx_sidang_klien_litmas ON sidang_klien(litmas_id);
+CREATE INDEX IF NOT EXISTS idx_asesmen_klien ON asesmen_kerja(klien_id);
+CREATE INDEX IF NOT EXISTS idx_monitoring_penempatan ON monitoring_penempatan(penempatan_id);
+CREATE INDEX IF NOT EXISTS idx_catatan_klien ON catatan_bimbingan(klien_id);
+CREATE INDEX IF NOT EXISTS idx_evaluasi_klien ON evaluasi_klien(klien_id);
+CREATE INDEX IF NOT EXISTS idx_usulan_klien ON usulan_pencabutan(klien_id);
