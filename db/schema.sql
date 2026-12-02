@@ -277,3 +277,97 @@ CREATE INDEX IF NOT EXISTS idx_monitoring_penempatan ON monitoring_penempatan(pe
 CREATE INDEX IF NOT EXISTS idx_catatan_klien ON catatan_bimbingan(klien_id);
 CREATE INDEX IF NOT EXISTS idx_evaluasi_klien ON evaluasi_klien(klien_id);
 CREATE INDEX IF NOT EXISTS idx_usulan_klien ON usulan_pencabutan(klien_id);
+
+-- ============ v1.3 (Pedoman Standar Registrasi 2025; SE Litmas PAS-1736.PK.07.01/2026) ============
+-- Registrasi berbasis klien (bukan berbasis layanan): satu klien = satu orang,
+-- riwayat kedudukan hukumnya dicatat di kedudukan_hukum; klien.jenis_program +
+-- klien.status tetap dipertahankan sebagai kedudukan AKTIF saat ini (denormalisasi).
+-- Kolom baru klien/litmas TIDAK ditulis di sini (ALTER TABLE dilarang di schema.sql,
+-- lihat migrateV13() di server.js) — hanya tabel & indeks baru.
+CREATE TABLE IF NOT EXISTS jenis_litmas (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kode TEXT UNIQUE NOT NULL,
+  nama TEXT NOT NULL,
+  hari_kerja INTEGER NOT NULL DEFAULT 7,
+  tahap TEXT CHECK (tahap IN ('PRA_AJUDIKASI','AJUDIKASI','PASCA_AJUDIKASI')),
+  kategori TEXT
+);
+
+CREATE TABLE IF NOT EXISTS kedudukan_hukum (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+  tahap TEXT NOT NULL CHECK (tahap IN ('PRA_AJUDIKASI','AJUDIKASI','PASCA_AJUDIKASI')),
+  jenis TEXT,
+  program TEXT,
+  tgl_mulai TEXT,
+  tgl_akhir TEXT,
+  pk_id INTEGER REFERENCES users(id),
+  status TEXT NOT NULL DEFAULT 'Aktif',
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS litmas_revisi (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  litmas_id INTEGER NOT NULL REFERENCES litmas(id) ON DELETE CASCADE,
+  versi INTEGER NOT NULL,
+  tanggal TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  perubahan TEXT,
+  snapshot TEXT,
+  diubah_oleh INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS registrasi_checklist (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+  jenis_dokumen TEXT NOT NULL,
+  status TEXT,
+  catatan TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS penutupan_register (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  tahun INTEGER NOT NULL,
+  kode_buku TEXT NOT NULL,
+  jumlah INTEGER NOT NULL DEFAULT 0,
+  tanggal_tutup TEXT,
+  catatan_ba TEXT,
+  ditutup_oleh TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_klien_nik ON klien(nik);
+CREATE INDEX IF NOT EXISTS idx_kedudukan_klien ON kedudukan_hukum(klien_id);
+CREATE INDEX IF NOT EXISTS idx_litmas_revisi_litmas ON litmas_revisi(litmas_id);
+CREATE INDEX IF NOT EXISTS idx_checklist_klien ON registrasi_checklist(klien_id);
+
+-- ============ v1.3 koreksi SE PAS-208.UM.01.01/2026 ============
+-- Pelimpahan klien antar-Bapas (SE 208): permohonan klien wajib melalui
+-- Litmas + Sidang TPP; pemanggilan bila tidak menghadap 7 hari; lapor diri
+-- maks 30 hari sejak surat pelimpahan; pengakhiran setelah konfirmasi maks
+-- 30 hari; pencabutan bila tidak hadir/tidak teregistrasi (Permenkumham 7/2022
+-- Pasal 139).
+CREATE TABLE IF NOT EXISTS pelimpahan (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+  bapas_asal TEXT,
+  bapas_tujuan TEXT,
+  jenis TEXT CHECK (jenis IN ('PERMOHONAN_KLIEN','PEMINDAHAN','SK_INTEGRASI')),
+  tgl_surat_pelimpahan TEXT,
+  tgl_surat_penghadapan TEXT,
+  tgl_batas_lapor TEXT,
+  status TEXT NOT NULL DEFAULT 'Diajukan' CHECK (status IN ('Diajukan','Diterima','Ditolak','Tidak Hadir','Pencabutan Diusulkan','Selesai')),
+  litmas_id INTEGER REFERENCES litmas(id),
+  sidang_tpp_id INTEGER REFERENCES sidang_tpp(id),
+  penolakan_tertulis TEXT,
+  konfirmasi_diterima INTEGER NOT NULL DEFAULT 0,
+  tgl_konfirmasi TEXT,
+  catatan TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_pelimpahan_klien ON pelimpahan(klien_id);
