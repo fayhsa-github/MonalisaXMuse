@@ -432,6 +432,21 @@ npm start
     kartu finalisasi menampilkan dua centang dan tombol "Tandai Finalisasi Selesai" nonaktif
     bila ada syarat belum terpenuhi. Sidang yang sudah SELESAI sebelum v1.13 tidak diubah.
     Tidak ada dependensi baru — setelah pull cukup restart.
+
+20. **Kolom Pegawai + Akun 84 Pegawai (v1.14)** — daftar pegawai (19:12 WIB, 84 orang)
+    kini masuk sebagai akun: kolom baru `users.pangkat_golongan`, `users.jabatan`,
+    `users.bagian` (migrasi v1.14, idempotent; tampil sebagai kolom Pangkat/Gol.,
+    Jabatan, Bagian di Manajemen User + bisa dicari + bisa diisi lewat form
+    tambah/ubah user). Akun dibuat lewat `monalisa-pegawai.sql` (dikirim terpisah,
+    lihat "Menerapkan SQL Akun Pegawai (v1.14)" di bawah): KEPALA 1, KASI 2,
+    KASUBSI_REGISTRASI 2, KASUBSI_BIMKEMAS 2, KASUBSI_BIMKER 2, PK 52, ADMIN_TU 23;
+    aktif 65 / nonaktif 19 (staf TU non-PK/non-struktural dibuat nonaktif — Admin
+    bisa mengaktifkan bila butuh akses). Semua akun baru berpassword sementara
+    `Monalisa2026` dan wajib ganti saat login pertama; login memakai NIP.
+    Akun seed (admin/kepala/fayhsa/dll.) tidak diubah; akun Kepala baru
+    (Raden Mas Kristyo Nugroho) terpisah dari seed "kepala". Kolom sensitif
+    (NIK, gaji, agama, gol. darah, tempat/tgl lahir) TIDAK dimasukkan ke Monalisa.
+    Tidak ada dependensi baru — setelah pull cukup restart, lalu jalankan skrip apply.
 ## Menerapkan SQL Data Perlu Perbaikan (v1.9)
 
 File `monalisa-data-perbaikan.sql.gz` (519 baris) dikirim terpisah via WhatsApp
@@ -453,6 +468,31 @@ menolak bila tabel sudah berisi baris (anti double-apply), lalu mengeksekusi
 secara transaksional dan melaporkan jumlah per jenis (39 KLIEN / 443 LITMAS /
 37 SIDANG_TPP). Setelah diterapkan, buka menu **Data Perlu Perbaikan** di
 aplikasi — 519 baris berstatus MENUNGGU siap dibenahi.
+
+## Menerapkan SQL Akun Pegawai (v1.14)
+
+File `monalisa-pegawai.sql` (84 akun) + `monalisa-apply-pegawai.js` dikirim
+terpisah — **bukan lewat GitHub** (berisi NIP pegawai). Urutan penerapan di
+komputer yang sudah berisi data:
+
+```powershell
+cd C:\Users\Monalisa\monalisa
+git pull            # pastikan kode v1.14 sudah masuk
+npm start           # sekali saja — migrasi v1.14 menambah kolom pangkat/jabatan/bagian
+# hentikan server (Ctrl+C), lalu:
+node monalisa-apply-pegawai.js monalisa-pegawai.sql
+npm start
+```
+
+Skrip apply memeriksa ketiga kolom baru sudah ada (bila belum: pull v1.14
+dulu), membuat backup otomatis (`data/monalisa.db.bak-YYYYMMDD-HHMMSS`),
+menolak bila ada satu pun dari 84 NIP sudah ada di `users` (anti
+double-apply), lalu mengeksekusi secara transaksional dan melaporkan jumlah
+per peran (KEPALA 1, KASI 2, KASUBSI_REGISTRASI 2, KASUBSI_BIMKEMAS 2,
+KASUBSI_BIMKER 2, PK 52, ADMIN_TU 23) dan per seksi (BKD 33, BKA 17, UMUM 34).
+Password sementara semua akun baru: `Monalisa2026` — wajib diganti saat login
+pertama. Setelah diterapkan, buka menu **Manajemen User** — 84 akun baru
+tampil dengan kolom Pangkat/Gol., Jabatan, dan Bagian.
 
 ## Struktur folder
 

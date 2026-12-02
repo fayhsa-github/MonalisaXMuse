@@ -13,6 +13,9 @@ CREATE TABLE IF NOT EXISTS users (
   must_change_password INTEGER NOT NULL DEFAULT 0,
   jabatan_fungsional TEXT CHECK (jabatan_fungsional IS NULL OR jabatan_fungsional IN ('PK_PERTAMA','PK_MUDA','PK_MADYA','PK_UTAMA')),
   nip TEXT,
+  pangkat_golongan TEXT,
+  jabatan TEXT,
+  bagian TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 

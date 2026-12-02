@@ -997,6 +997,26 @@ function migrateV113() {
 }
 migrateV113();
 
+// ---------- Migrasi v1.14 — Kolom pegawai di users (Fayhsa 19:13 WIB) ----------
+// users.pangkat_golongan / users.jabatan / users.bagian — kolom yang tampil
+// di daftar pegawai (Manajemen User). Pola sama seperti migrasi ringan
+// sebelumnya: tambah hanya bila kolom belum ada (idempotent, aman di-restart).
+// Tidak ada statement tiap-start yang memakai ketiga kolom ini sebelum
+// migrasi (SELECT /api/users baru dibaca setelah migrasi jalan).
+function migrateV114() {
+  const cols = (t) => db.prepare(`PRAGMA table_info(${t})`).all().map(c => c.name);
+  const addCol = (t, col, def) => {
+    if (!cols(t).includes(col)) {
+      db.exec(`ALTER TABLE ${t} ADD COLUMN ${col} ${def}`);
+      console.log(`Migrasi v1.14: ${t}.${col} ditambahkan`);
+    }
+  };
+  addCol('users', 'pangkat_golongan', 'TEXT');
+  addCol('users', 'jabatan', 'TEXT');
+  addCol('users', 'bagian', 'TEXT');
+}
+migrateV114();
+
 // ---------- Helper hak akses (v1.7) ----------
 // bolehAkses: baca matriks; null bila baris tidak ada (fallback ke aturan lama).
 const HAK_AKSI_KOLOM = { lihat: 'boleh_lihat', buat: 'boleh_buat', ubah: 'boleh_ubah', hapus: 'boleh_hapus' };
@@ -1599,7 +1619,7 @@ seedUsers();
 
 // ---------- Helpers ----------
 const PERAN_LABEL = { KEPALA: 'Kepala Bapas', KASI: 'Kasi Bimbingan Klien', KASUBSI_REGISTRASI: 'Kasubsi Registrasi', KASUBSI_BIMKEMAS: 'Kasubsi Bimbingan Klien', KASUBSI_BIMKER: 'Kasubsi Bimbingan Kerja', PK: 'Pembimbing Kemasyarakatan', ADMIN_TU: 'Admin TU' };
-function pub(u) { return u ? { id: u.id, username: u.username, nip: u.nip || null, nama: u.nama, peran: u.peran, peran_label: PERAN_LABEL[u.peran], seksi: u.seksi, must_change_password: !!u.must_change_password } : null; }
+function pub(u) { return u ? { id: u.id, username: u.username, nip: u.nip || null, nama: u.nama, peran: u.peran, peran_label: PERAN_LABEL[u.peran], seksi: u.seksi, pangkat_golongan: u.pangkat_golongan || null, jabatan: u.jabatan || null, bagian: u.bagian || null, must_change_password: !!u.must_change_password } : null; }
 function logAkt(klienId, userId, aksi, detail) {
   db.prepare('INSERT INTO aktivitas (klien_id,user_id,aksi,detail) VALUES (?,?,?,?)').run(klienId || null, userId || null, aksi, detail || '');
 }
@@ -2134,13 +2154,20 @@ app.delete('/api/ref/:type/:id', requireAuth, requireMatrix('referensi', 'hapus'
 });
 
 // ---------- Manajemen User (v1.7: ditegakkan lewat matriks hak akses) ----------
+// v1.14 — normalisasi kolom pegawai (pangkat_golongan/jabatan/bagian):
+// string, trim, maks 100 karakter; kosong = NULL (tampil '—' di daftar).
+function kolomPegawai(v) {
+  if (v === undefined || v === null) return null;
+  const s = String(v).trim().slice(0, 100);
+  return s === '' ? null : s;
+}
 app.get('/api/users', requireAuth, requireMatrix('users', 'lihat', 'KEPALA', 'ADMIN_TU'), (req, res) => {
   // v1.10 — tiap user ikut membawa daftar fungsi tugas yang dipegang
   // (manual + otomatis dari jabatan), dipakai chip fungsi di Manajemen User.
-  res.json(db.prepare('SELECT id,username,nip,nama,peran,seksi,jabatan_fungsional,aktif,must_change_password,created_at FROM users ORDER BY id').all().map(u => ({ ...u, peran_label: PERAN_LABEL[u.peran], fungsi: fungsiYangDipegang(u.id) })));
+  res.json(db.prepare('SELECT id,username,nip,nama,peran,seksi,jabatan_fungsional,pangkat_golongan,jabatan,bagian,aktif,must_change_password,created_at FROM users ORDER BY id').all().map(u => ({ ...u, peran_label: PERAN_LABEL[u.peran], fungsi: fungsiYangDipegang(u.id) })));
 });
 app.post('/api/users', requireAuth, requireMatrix('users', 'buat', 'KEPALA', 'ADMIN_TU'), (req, res) => {
-  const { username, password, nama, peran, seksi, jabatan_fungsional, nip } = req.body || {};
+  const { username, password, nama, peran, seksi, jabatan_fungsional, nip, pangkat_golongan, jabatan, bagian } = req.body || {};
   if (!username || !password || !nama || !peran) return res.status(400).json({ error: 'Username, password, nama, dan peran wajib diisi' });
   // v1.13 — NIP wajib untuk user baru (login pakai NIP); harus unik.
   const nipBaru = nip !== undefined && nip !== null ? String(nip).trim() : '';
@@ -2156,15 +2183,19 @@ app.post('/api/users', requireAuth, requireMatrix('users', 'buat', 'KEPALA', 'AD
     if (!JABATAN_FUNGSIONAL.includes(jabatan_fungsional)) return res.status(400).json({ error: 'jabatan_fungsional tidak dikenal' });
     jab = jabatan_fungsional;
   }
+  // v1.14 — pangkat/golongan, jabatan, bagian: string, trim, maks 100 karakter.
+  const pgBaru = kolomPegawai(pangkat_golongan);
+  const jbBaru = kolomPegawai(jabatan);
+  const bgBaru = kolomPegawai(bagian);
   try {
-    const info = db.prepare('INSERT INTO users (username,nip,password_hash,nama,peran,seksi,jabatan_fungsional,must_change_password) VALUES (?,?,?,?,?,?,?,1)').run(username.trim(), nipBaru, bcrypt.hashSync(password, 10), nama.trim(), peran, seksi || 'UMUM', jab);
+    const info = db.prepare('INSERT INTO users (username,nip,password_hash,nama,peran,seksi,jabatan_fungsional,pangkat_golongan,jabatan,bagian,must_change_password) VALUES (?,?,?,?,?,?,?,?,?,?,1)').run(username.trim(), nipBaru, bcrypt.hashSync(password, 10), nama.trim(), peran, seksi || 'UMUM', jab, pgBaru, jbBaru, bgBaru);
     res.json({ ok: true, id: info.lastInsertRowid });
   } catch (e) { res.status(400).json({ error: 'Username sudah dipakai' }); }
 });
 app.put('/api/users/:id', requireAuth, requireMatrix('users', 'ubah', 'KEPALA', 'ADMIN_TU'), (req, res) => {
   const target = db.prepare('SELECT * FROM users WHERE id=?').get(req.params.id);
   if (!target) return res.status(404).json({ error: 'User tidak ditemukan' });
-  const { nama, peran, seksi, aktif, jabatan_fungsional, nip } = req.body || {};
+  const { nama, peran, seksi, aktif, jabatan_fungsional, nip, pangkat_golongan, jabatan, bagian } = req.body || {};
   const namaBaru = nama !== undefined ? String(nama).trim() : target.nama;
   const peranBaru = peran !== undefined ? peran : target.peran;
   const seksiBaru = seksi !== undefined ? seksi : target.seksi;
@@ -2183,6 +2214,11 @@ app.put('/api/users/:id', requireAuth, requireMatrix('users', 'ubah', 'KEPALA', 
     jabBaru = jabatan_fungsional || null;
   }
   if (peranBaru !== 'PK') jabBaru = null;
+  // v1.14 — pangkat/golongan, jabatan, bagian: bila field dikirim, simpan
+  // (kosong = NULL); bila tidak dikirim, pertahankan nilai lama.
+  const pgBaru = pangkat_golongan !== undefined ? kolomPegawai(pangkat_golongan) : (target.pangkat_golongan || null);
+  const jbBaru = jabatan !== undefined ? kolomPegawai(jabatan) : (target.jabatan || null);
+  const bgBaru = bagian !== undefined ? kolomPegawai(bagian) : (target.bagian || null);
   if (!namaBaru) return res.status(400).json({ error: 'Nama wajib diisi' });
   if (!PERAN_ALL.includes(peranBaru)) return res.status(400).json({ error: 'Peran tidak dikenal' });
   if (!['UMUM', 'BKD', 'BKA'].includes(seksiBaru)) return res.status(400).json({ error: 'Seksi harus UMUM, BKD, atau BKA' });
@@ -2195,7 +2231,7 @@ app.put('/api/users/:id', requireAuth, requireMatrix('users', 'ubah', 'KEPALA', 
   if (saya && !aktifBaru) return res.status(400).json({ error: 'Anda tidak bisa menonaktifkan akun Anda sendiri' });
   if (targetAdalahSatuSatunyaAdmin && !aktifBaru) return res.status(400).json({ error: 'Ditolak: ini satu-satunya Admin TU aktif — buat Admin TU lain dulu sebelum menonaktifkan' });
   if (targetAdalahSatuSatunyaAdmin && peranBaru !== 'ADMIN_TU') return res.status(400).json({ error: 'Ditolak: ini satu-satunya Admin TU aktif — buat Admin TU lain dulu sebelum mengubah perannya' });
-  db.prepare('UPDATE users SET nama=?, peran=?, seksi=?, aktif=?, jabatan_fungsional=?, nip=? WHERE id=?').run(namaBaru, peranBaru, seksiBaru, aktifBaru, jabBaru, nipBaru, req.params.id);
+  db.prepare('UPDATE users SET nama=?, peran=?, seksi=?, aktif=?, jabatan_fungsional=?, nip=?, pangkat_golongan=?, jabatan=?, bagian=? WHERE id=?').run(namaBaru, peranBaru, seksiBaru, aktifBaru, jabBaru, nipBaru, pgBaru, jbBaru, bgBaru, req.params.id);
   res.json({ ok: true });
 });
 app.post('/api/users/:id/reset-password', requireAuth, requireMatrix('users', 'ubah', 'KEPALA', 'ADMIN_TU'), (req, res) => {

@@ -464,7 +464,7 @@ async function show(view, arg) {
   if (view === 'laporan') { setPage('Laporan & Statistik', 'Rekap bulanan administratif MONALISA'); v.innerHTML = skeleton(2); await renderLaporan(v); return; }
   if (view === 'agenda') { setPage('Agenda & Pengingat', 'Agenda gabungan: Litmas, jadwal, sidang & akhir bimbingan'); v.innerHTML = skeleton(2); await renderAgenda(v); return; }
   if (view === 'referensi') { setPage('Referensi', 'Master data dropdown — bukan ketik bebas'); v.innerHTML = skeleton(2); await renderReferensi(v); return; }
-  if (view === 'users') { setPage('Manajemen User', 'Akun, peran, seksi & status aktif'); v.innerHTML = skeleton(2); await renderUsers(v); return; }
+  if (view === 'users') { setPage('Manajemen User', 'Akun, peran, seksi, pangkat, jabatan & bagian'); v.innerHTML = skeleton(2); await renderUsers(v); return; }
   if (view === 'hak-akses') { setPage('Hak Akses', 'Matriks hak akses modul × peran — hanya Admin TU'); v.innerHTML = skeleton(2); await renderHakAkses(v); return; }
   if (view === 'fungsi') { setPage('Fungsi Tugas', 'Tugas & fungsi pegawai — hak akses per fungsi (hanya Admin TU)'); v.innerHTML = skeleton(2); await renderFungsi(v); return; }
 }
@@ -1772,7 +1772,7 @@ async function renderUsers(v) {
   v.innerHTML = `<div class="card anim-in-1"><div class="card-head"><div><h2>Manajemen User</h2>
     <p class="muted" style="margin:0">${USERS_ALL.length} akun • password baru memaksa user ganti saat login pertama • user nonaktif tidak bisa login • login memakai NIP (user baru wajib punya NIP).</p></div></div>
   <div class="form-grid">
-    <div><label>Cari</label><input id="uQ" placeholder="Nama, username, atau NIP…" oninput="debounced('users-q', () => { USERS_FILTER.q = document.getElementById('uQ').value; renderUsersList(); }, 300)"></div>
+    <div><label>Cari</label><input id="uQ" placeholder="Nama, username, NIP, jabatan, atau bagian…" oninput="debounced('users-q', () => { USERS_FILTER.q = document.getElementById('uQ').value; renderUsersList(); }, 300)"></div>
     <div><label>Peran</label><select id="uFPeran" onchange="USERS_FILTER.peran = this.value; renderUsersList()"><option value="">Semua peran</option>${Object.entries(PERAN_INFO).map(([k, x]) => `<option value="${k}">${x.label}</option>`).join('')}</select></div>
     <div><label>Seksi</label><select id="uFSeksi" onchange="USERS_FILTER.seksi = this.value; renderUsersList()"><option value="">Semua seksi</option><option>UMUM</option><option>BKD</option><option>BKA</option></select></div>
   </div>
@@ -1783,6 +1783,9 @@ async function renderUsers(v) {
       <div><label>NIP <span class="req">*</span></label><input id="uNip" placeholder="cth: 199001012015011001"></div>
       <div><label>Nama <span class="req">*</span></label><input id="uNama" placeholder="Nama lengkap"></div>
       <div><label>Password awal <span class="req">*</span></label><input id="uPass" type="password" placeholder="Min. 6 karakter"></div>
+      <div><label>Pangkat/Gol.</label><input id="uPangkat" placeholder="cth: Penata (III/c)"></div>
+      <div><label>Jabatan</label><input id="uJabatanTxt" placeholder="cth: Pembimbing Kemasyarakatan Muda"></div>
+      <div><label>Bagian</label><input id="uBagian" placeholder="cth: Bimkemas Dewasa"></div>
       <div><label>Seksi</label><select id="uSeksi"><option>UMUM</option><option>BKD</option><option>BKA</option></select></div>
       <div><label>Jabatan fungsional (khusus PK)</label><select id="uJabatan"><option value="">— PK Pertama (bawaan) —</option><option value="PK_PERTAMA">PK Pertama</option><option value="PK_MUDA">PK Muda</option><option value="PK_MADYA">PK Madya</option><option value="PK_UTAMA">PK Utama</option></select></div>
     </div>
@@ -1795,13 +1798,16 @@ async function renderUsers(v) {
 function renderUsersList() {
   const box = $('#usersList'); if (!box) return;
   const q = (USERS_FILTER.q || '').trim().toLowerCase();
-  const rows = USERS_ALL.filter(u => (!q || u.nama.toLowerCase().includes(q) || u.username.toLowerCase().includes(q) || (u.nip || '').toLowerCase().includes(q)) && (!USERS_FILTER.peran || u.peran === USERS_FILTER.peran) && (!USERS_FILTER.seksi || u.seksi === USERS_FILTER.seksi));
+  const rows = USERS_ALL.filter(u => (!q || u.nama.toLowerCase().includes(q) || u.username.toLowerCase().includes(q) || (u.nip || '').toLowerCase().includes(q) || (u.jabatan || '').toLowerCase().includes(q) || (u.bagian || '').toLowerCase().includes(q) || (u.pangkat_golongan || '').toLowerCase().includes(q)) && (!USERS_FILTER.peran || u.peran === USERS_FILTER.peran) && (!USERS_FILTER.seksi || u.seksi === USERS_FILTER.seksi));
   const bisaUbah = userBisaUbah();
   const saya = ME ? ME.id : null;
   if (!rows.length) { box.innerHTML = '<p class="muted">Tidak ada user yang cocok dengan filter.</p>'; return; }
-  box.innerHTML = `<div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>User</th><th>NIP</th><th>Peran</th><th>Fungsi</th><th>Seksi</th><th>Status</th>${bisaUbah ? '<th></th>' : ''}</tr></thead><tbody>
+  box.innerHTML = `<div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>User</th><th>NIP</th><th>Pangkat/Gol.</th><th>Jabatan</th><th>Bagian</th><th>Peran</th><th>Fungsi</th><th>Seksi</th><th>Status</th>${bisaUbah ? '<th></th>' : ''}</tr></thead><tbody>
   ${rows.map(u => `<tr><td><div class="cell-name"><div class="avatar sm ${avClass(u.nama)}">${initials(u.nama)}</div><div><b>${esc(u.nama)}</b><span>@${esc(u.username)}</span></div></div></td>
     <td>${u.nip ? esc(u.nip) : '<span class="badge warn">Belum diisi</span>'}</td>
+    <td>${u.pangkat_golongan ? esc(u.pangkat_golongan) : '<span class="muted">—</span>'}</td>
+    <td>${u.jabatan ? esc(u.jabatan) : '<span class="muted">—</span>'}</td>
+    <td>${u.bagian ? esc(u.bagian) : '<span class="muted">—</span>'}</td>
     <td>${peranBadge(u)}${u.jabatan_fungsional ? `<br><span class="muted small">${JABATAN_LABEL_FE[u.jabatan_fungsional] || u.jabatan_fungsional}</span>` : ''}</td><td><div class="info-chips" style="margin-top:0">${(u.fungsi || []).map(fungsiChipHTML).join('') || '<span class="muted small">—</span>'}</div></td><td>${esc(u.seksi)}</td>
     <td>${u.aktif ? '<span class="badge"><span class="dot"></span>Aktif</span>' : '<span class="badge danger">Nonaktif</span>'} ${u.must_change_password ? '<span class="badge warn">Wajib ganti password</span>' : ''}</td>
     ${bisaUbah ? `<td style="white-space:nowrap">
@@ -1826,8 +1832,11 @@ async function addUser() {
   if (pass.length < 6) { toast('Password awal minimal 6 karakter.', 'err'); return; }
   if (!peran) { toast('Pilih peran user.', 'err'); return; }
   const jabatan = peran === 'PK' ? ($('#uJabatan').value || null) : null;
+  const pangkat_golongan = $('#uPangkat').value.trim() || null;
+  const jabatanTxt = $('#uJabatanTxt').value.trim() || null;
+  const bagian = $('#uBagian').value.trim() || null;
   try {
-    await api('/api/users', { method: 'POST', body: JSON.stringify({ username, nip, nama, password: pass, peran, seksi, jabatan_fungsional: jabatan }) });
+    await api('/api/users', { method: 'POST', body: JSON.stringify({ username, nip, nama, password: pass, peran, seksi, jabatan_fungsional: jabatan, pangkat_golongan, jabatan: jabatanTxt, bagian }) });
     toast('User dibuat. Minta user ganti password saat login pertama.'); show('users');
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -1845,6 +1854,9 @@ function openUserEditor(id) {
       <label>Peran <span class="req">*</span></label>
       <div class="role-grid">${Object.entries(PERAN_INFO).map(([k, x]) => `<label class="role-card${kunciPeran ? ' disabled' : ''}"><input type="radio" name="mUserPeran" value="${k}" ${u.peran === k ? 'checked' : ''} ${kunciPeran ? 'disabled' : ''}><b>${x.label}</b><span>${x.desc}</span></label>`).join('')}</div>
       ${kunciPeran ? '<p class="hint">Peran tidak bisa diubah di sini: ' + (saya ? 'ini akun Anda sendiri.' : 'ini satu-satunya Admin TU aktif — buat Admin TU lain dulu.') + '</p>' : ''}
+      <div class="form-grid"><div><label>Pangkat/Gol.</label><input id="mUserPangkat" value="${esc(u.pangkat_golongan || '')}" placeholder="cth: Penata (III/c)"></div>
+      <div><label>Jabatan</label><input id="mUserJabatanTxt" value="${esc(u.jabatan || '')}" placeholder="cth: Pembimbing Kemasyarakatan Muda"></div>
+      <div><label>Bagian</label><input id="mUserBagian" value="${esc(u.bagian || '')}" placeholder="cth: Bimkemas Dewasa"></div></div>
       <div class="form-grid"><div><label>Seksi</label><select id="mUserSeksi">${['UMUM', 'BKD', 'BKA'].map(s => `<option ${u.seksi === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
       <div><label>Status</label><select id="mUserAktif"><option value="1" ${u.aktif ? 'selected' : ''}>Aktif</option><option value="0" ${!u.aktif ? 'selected' : ''} ${(saya || satuSatunyaAdmin) ? 'disabled' : ''}>Nonaktif</option></select></div>
       <div><label>Jabatan fungsional (khusus PK)</label><select id="mUserJabatan"><option value="">— PK Pertama (bawaan) —</option>${['PK_PERTAMA', 'PK_MUDA', 'PK_MADYA', 'PK_UTAMA'].map(j => `<option value="${j}" ${u.jabatan_fungsional === j ? 'selected' : ''}>${JABATAN_LABEL_FE[j]}</option>`).join('')}</select></div></div>
@@ -1861,9 +1873,12 @@ async function submitEditUser(id) {
   const seksi = $('#mUserSeksi').value;
   const aktif = $('#mUserAktif').value === '1' ? 1 : 0;
   const jabatan = peran === 'PK' ? ($('#mUserJabatan').value || null) : null;
+  const pangkat_golongan = $('#mUserPangkat').value.trim() || null;
+  const jabatanTxt = $('#mUserJabatanTxt').value.trim() || null;
+  const bagian = $('#mUserBagian').value.trim() || null;
   if (!nama) { toast('Nama wajib diisi.', 'err'); return; }
   try {
-    await api('/api/users/' + id, { method: 'PUT', body: JSON.stringify({ nama, nip, peran, seksi, aktif, jabatan_fungsional: jabatan }) });
+    await api('/api/users/' + id, { method: 'PUT', body: JSON.stringify({ nama, nip, peran, seksi, aktif, jabatan_fungsional: jabatan, pangkat_golongan, jabatan: jabatanTxt, bagian }) });
     closeModal(); toast('User diperbarui.'); show('users');
   } catch (e) { toast(e.message, 'err'); }
 }
