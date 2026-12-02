@@ -683,6 +683,39 @@ CREATE TABLE IF NOT EXISTS kontrak_bimbingan (
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 
+-- Revisi v1.6 (2 Des 2026, Fayhsa): Anev Litmas — gerbang sebelum Sidang TPP.
+-- Satu Litmas bisa punya riwayat anev berulang; yang berlaku hasil terakhir.
+CREATE TABLE IF NOT EXISTS anev_litmas (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  litmas_id INTEGER NOT NULL REFERENCES litmas(id) ON DELETE CASCADE,
+  pemeriksa_id INTEGER NOT NULL REFERENCES users(id),
+  hasil TEXT NOT NULL CHECK (hasil IN ('LAYAK_SIDANG','PERLU_PERBAIKAN')),
+  catatan TEXT,
+  tgl_periksa TEXT NOT NULL DEFAULT (date('now','localtime')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+-- Revisi v1.6 (2 Des 2026, Fayhsa): Finalisasi Laporan pasca-TPP.
+-- Laporan hasil TPP dikirim via Srikandi (di luar Monalisa; Monalisa hanya
+-- mencatat pengiriman), lalu PDF bertandatangan Kepala diunggah kembali +
+-- nomor surat keluar. Satu sidang = satu finalisasi. Berlaku untuk SEMUA
+-- hasil sidang yang sudah diputuskan (disetujui maupun ditolak).
+CREATE TABLE IF NOT EXISTS finalisasi_laporan (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  sidang_id INTEGER NOT NULL UNIQUE REFERENCES sidang_tpp(id) ON DELETE CASCADE,
+  litmas_id INTEGER REFERENCES litmas(id),
+  status TEXT NOT NULL DEFAULT 'DRAFT_FINALISASI' CHECK (status IN ('DRAFT_FINALISASI','DIKIRIM_SRIKANDI','MENUNGGU_TTD','SELESAI')),
+  tgl_kirim_srikandi TEXT,
+  dikirim_oleh INTEGER REFERENCES users(id),
+  nomor_surat_keluar TEXT,
+  perihal TEXT,
+  dokumen_id INTEGER REFERENCES dokumen(id),
+  tgl_upload TEXT,
+  diupload_oleh INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
 CREATE INDEX IF NOT EXISTS idx_izin_klien ON izin(klien_id);
 CREATE INDEX IF NOT EXISTS idx_izin_status ON izin(status);
 CREATE INDEX IF NOT EXISTS idx_pengawasan_klien ON pengawasan(klien_id);
@@ -696,3 +729,5 @@ CREATE INDEX IF NOT EXISTS idx_orientasi_klien ON orientasi(klien_id);
 CREATE INDEX IF NOT EXISTS idx_after_care_klien ON after_care(klien_id);
 CREATE INDEX IF NOT EXISTS idx_rencana_klien ON rencana_program(klien_id);
 CREATE INDEX IF NOT EXISTS idx_kontrak_klien ON kontrak_bimbingan(klien_id);
+CREATE INDEX IF NOT EXISTS idx_anev_litmas ON anev_litmas(litmas_id, id);
+CREATE INDEX IF NOT EXISTS idx_finalisasi_sidang ON finalisasi_laporan(sidang_id);

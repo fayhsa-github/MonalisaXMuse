@@ -219,8 +219,21 @@ npm start
       kelurahan → kecamatan → kota. Saat ini **belum dibentuk di Jakbar — data mulai kosong**.
     - **Penindakan bertingkat** — Surat Pemanggilan 1/2/3, verifikasi alasan maks 7 hari
       kerja (muncul di Agenda), checklist dokumen per alasan, jenjang usulan pencabutan
-      TPP Bapas → Kanwil → Ditjenpas/TPP Pusat → diputuskan, status "Penghentian
-      bimbingan — tetap diawasi" (Pasal 141 ayat 6), flag DPO + pengembalian paksa.
+      HANYA di Bapas (TPP Bapas → Diputuskan; revisi 2 Des 2026 — tanpa Kanwil/Ditjenpas),
+      status "Penghentian bimbingan — tetap diawasi" (Pasal 141 ayat 6), flag DPO +
+      pengembalian paksa.
+    - **Anev Litmas — gerbang Sidang TPP** (revisi 2 Des 2026) — laporan Litmas wajib
+      diperiksa melalui Anev (analisis dan evaluasi) oleh Kepala/Kasi/Kasubsi sebelum
+      diajukan ke Sidang TPP; PK penulis tidak boleh memeriksa Litmas-nya sendiri;
+      hasil PERLU_PERBAIKAN mengembalikan Litmas ke PK sebagai tugas perbaikan.
+    - **Finalisasi Laporan pasca-TPP + Srikandi** (revisi 2 Des 2026) — setelah Sidang
+      TPP diputuskan (hasil apa pun: disetujui maupun ditolak), laporan difinalisasi dan
+      dikirim via Srikandi (pengiriman dilakukan di aplikasi Srikandi; Monalisa hanya
+      mencatat tanggal kirim), lalu PDF bertandatangan Kepala diunggah kembali — nomor
+      surat keluar + perihal dibaca otomatis dari halaman pertama PDF (pdf-parse,
+      pure-JS; gagal baca → isi manual). Sidang hanya bisa SELESAI bila finalisasi
+      sudah SELESAI (PDF + nomor terisi). Perlu `npm install` setelah pull (dependensi
+      baru `pdf-parse`).
     - **Tim Pengawasan Kerja Sosial** — investigasi maks 7 hari → Sidang TPP Bapas →
       rekomendasi ke Jaksa (ulangi kerja sosial / penjara pengganti / denda pengganti).
     - **Orientasi & Kartu Pembimbingan** — hak (10), kewajiban (6), larangan (5), sanksi
