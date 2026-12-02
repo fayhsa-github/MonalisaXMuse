@@ -605,6 +605,22 @@ function migrateV18() {
 }
 migrateV18();
 
+// v1.8.1 (jawaban Fayhsa 2 Des 2026 14:50): 4 UPT baru (Polres Jakarta
+// Barat, Bapas Serang, Polsek Metro Taman Sari, Polsek Ciledug) masuk ke
+// DB lama lewat upsert dari JSON (idempotent, aman di-start ulang).
+function migrateV181() {
+  try {
+    const p = path.join(__dirname, 'db', 'ref-upt-aph.json');
+    if (!fs.existsSync(p)) return;
+    const seed = JSON.parse(fs.readFileSync(p, 'utf8'));
+    const ins = db.prepare('INSERT OR IGNORE INTO ref_upt_aph (nama, jenis) VALUES (?, ?)');
+    let n = 0;
+    for (const r of seed) n += ins.run(r.nama ?? null, r.jenis ?? null).changes;
+    if (n > 0) console.log(`Migrasi v1.8.1: ref_upt_aph ditambah ${n} baris seed baru`);
+  } catch (e) { console.log('Migrasi v1.8.1: upsert ref_upt_aph dilewati:', e.message); }
+}
+migrateV181();
+
 // ---------- Helper hak akses (v1.7) ----------
 // bolehAkses: baca matriks; null bila baris tidak ada (fallback ke aturan lama).
 const HAK_AKSI_KOLOM = { lihat: 'boleh_lihat', buat: 'boleh_buat', ubah: 'boleh_ubah', hapus: 'boleh_hapus' };
@@ -2805,9 +2821,18 @@ function buatPetaNamaTP() {
   petaNamaTP = peta;
   return peta;
 }
-function cariRefTindakPidana({ pasal, uu, tindakPidana }) {
+// v1.8.1 (jawaban Fayhsa 2 Des 2026 14:50): Pasal 358 yang tertulis
+// dengan UU Darurat No. 12 Tahun 1951 sebenarnya KUHP Pasal 358
+// (Penganiayaan) — UU Darurat 12/1951 tidak punya Pasal 358.
+// HARUS sama dengan normalisasi_pasangan_pasal di migrasi_lib.py.
+function normalisasiPasanganPasal(pasal, uu) {
   const psl = angkaPasal(pasal);
-  const uuN = normalisasiUU(uu);
+  let uuN = normalisasiUU(uu);
+  if (psl === '358' && uuN === 'UU Darurat No. 12 Tahun 1951') uuN = 'KUHP';
+  return [psl, uuN];
+}
+function cariRefTindakPidana({ pasal, uu, tindakPidana }) {
+  const [psl, uuN] = normalisasiPasanganPasal(pasal, uu);
   if (psl && uuN) {
     const r = db.prepare("SELECT * FROM ref_tindak_pidana WHERE pasal=? AND undang_undang=? ORDER BY (tindak_pidana IS NULL OR tindak_pidana=''), id LIMIT 1").get(psl, uuN);
     if (r) return { ref: r, cara: 'pasal_uu' };
@@ -2835,9 +2860,8 @@ function cariRefTindakPidana({ pasal, uu, tindakPidana }) {
 // Apakah nomor pasal (dengan UU bila ada) terdapat di ref_tindak_pidana?
 // Dipakai untuk melaporkan pasal yang tidak ada di referensi.
 function pasalDiRef(pasal, uu) {
-  const psl = angkaPasal(pasal);
+  const [psl, uuN] = normalisasiPasanganPasal(pasal, uu);
   if (!psl) return false;
-  const uuN = normalisasiUU(uu);
   if (uuN) return !!db.prepare('SELECT 1 FROM ref_tindak_pidana WHERE pasal=? AND undang_undang=?').get(psl, uuN);
   return !!db.prepare('SELECT 1 FROM ref_tindak_pidana WHERE pasal=?').get(psl);
 }
@@ -2941,7 +2965,9 @@ const VARIAN_REF = {
     ngamen: 'Pengamen',
   },
   // v1.8: nama panjang di data -> nama kanonis Fayhsa (Lapas Anak Wanita).
-  upt_aph: { 'lapas anak wanita kelas ii b tangerang': 'Lapas Anak Wanita Tangerang' },
+  // v1.8.1 (jawaban Fayhsa 14:50): ejaan lain UPT yang sama bendanya.
+  upt_aph: { 'lapas anak wanita kelas ii b tangerang': 'Lapas Anak Wanita Tangerang',
+    'bapas kelas ii serang': 'Bapas Serang', 'polsek taman sari': 'Polsek Metro Taman Sari' },
   // v1.8: varian ejaan/typo hubungan penjamin -> entri kanonis.
   hubungan: {
     'adik kandungg': 'Adik Kandung', 'adi kandung': 'Adik Kandung',
@@ -2975,7 +3001,61 @@ function normalisasiNilaiRef(nilai, tabel) {
     const k = r.nama.toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
     if (k === kunci || k === kunci2) return { nilai: r.nama, ditemukan: true };
   }
+  if (tabel === 'pendidikan') {
+    // v1.8.1: varian tingkat kelas -> jenjang kanonis.
+    const j = normalisasiPendidikan(asli);
+    if (j) return { nilai: j, ditemukan: true };
+  }
   return { nilai: asli, ditemukan: false };
+}
+// v1.8.1 (jawaban Fayhsa 2 Des 2026 14:50): varian pendidikan tingkat
+// kelas ('SD Kelas 8', 'SMP SMK Kelas 2', 'Tidak Lulus SD Kelas 6', ...)
+// dipetakan ke jenjang kanonisnya (SD/SMP/SMA/SMK/dll).
+// HARUS sama dengan normalisasi_pendidikan di migrasi_lib.py.
+const ROMAN_KELAS = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9, x: 10, xi: 11, xii: 12 };
+function normalisasiPendidikan(v) {
+  if (!v) return '';
+  const s = String(v).toLowerCase().replace(/\s+/g, ' ').trim();
+  if (s.includes('paket b')) return 'Paket B';
+  if (s.includes('paket c')) return 'Paket C';
+  if (s.includes('paket a')) return 'PKBM PAKET A';
+  const ada = (...pola) => pola.some((p) => p.test(s));
+  const sd = ada(/\bsd\b/);
+  const smp = ada(/\bsmp\b/, /\bmts\b/);
+  const sma = ada(/\bsma\b/);
+  const smk = ada(/\bsmk\b/);
+  const ma = ada(/\bma\b/, /\bman\b/, /madrasah/);
+  const stm = ada(/\bstm\b/);
+  const setara = s.includes('setara');
+  if (ada(/tidak lulus/, /tidak ada ijazah/, /tdk tamat/, /tak tamat/, /tidak tamat/, /berhenti/)) {
+    if (sma || smk || ma || stm) return 'Tidak Lulus SMA';
+    if (smp) return 'Tidak Lulus SMP';
+    if (sd) return 'Tidak Lulus SD';
+    return '';
+  }
+  const m = s.match(/kelas\s+([ivxl]+|\d{1,2})/);
+  let kelas = 0;
+  if (m) kelas = /^\d+$/.test(m[1]) ? parseInt(m[1], 10) : (ROMAN_KELAS[m[1]] || 0);
+  const tingkatToken = (sma || smk || ma || stm) ? 3 : (smp ? 2 : (sd ? 1 : 0));
+  if (tingkatToken === 0) {
+    // Ada nomor kelas tapi tanpa token jenjang (cth. 'LAPAS KELAS II A
+    // SALEMBA' — nama UPT yang nyasar ke kolom pendidikan): jangan
+    // dipetakan, biarkan dilaporkan sebagai di luar referensi.
+    return '';
+  }
+  const tingkatKelas = (kelas >= 1 && kelas <= 6) ? 1 : ((kelas >= 7 && kelas <= 9) ? 2 : ((kelas >= 10 && kelas <= 12) ? 3 : 0));
+  const tingkat = Math.max(tingkatToken, tingkatKelas);
+  if (tingkat === 3) {
+    if (smk) return 'SMK';
+    if (sma) return 'SMA';
+    if (stm) return 'STM';
+    if (setara) return 'SMA/SMK/MA/Setara';
+    if (ma) return 'SMA';
+    return 'SMA';
+  }
+  if (tingkat === 2) return (s.includes('mts') || setara) ? 'SMP/MTs/Setara' : 'SMP';
+  if (tingkat === 1) return 'SD';
+  return '';
 }
 // Pencatat hasil pencocokan referensi untuk impor (dipakai klien, Litmas,
 // Sidang TPP). Menghitung tindak pidana/pasal yang tidak ada di ref dan

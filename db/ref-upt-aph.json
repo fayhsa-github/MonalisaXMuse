@@ -2578,5 +2578,21 @@
  {
   "nama": "Lapas Anak Wanita Tangerang",
   "jenis": "LAPAS"
+ },
+ {
+  "nama": "Polres Jakarta Barat",
+  "jenis": "APH"
+ },
+ {
+  "nama": "Bapas Serang",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Polsek Metro Taman Sari",
+  "jenis": "APH"
+ },
+ {
+  "nama": "Polsek Ciledug",
+  "jenis": "APH"
  }
 ]
