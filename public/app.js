@@ -219,6 +219,16 @@ async function changePw() {
 }
 async function logout() { try { await fetch('/api/logout', { method: 'POST' }); } catch (e) {} location.reload(); }
 function can(roles) { return ME && roles.includes(ME.peran); }
+/* ---------- Hak Akses v1.7 (matriks dari server) ---------- */
+// HAK = flag per modul untuk peran user yang login ({modul: {lihat,buat,ubah,hapus}}).
+// null = belum dimuat/gagal dimuat → pakai daftar peran hardcode lama (fallback).
+let HAK = null;
+async function loadHakAksesSaya() {
+  try { const d = await api('/api/hak-akses/saya'); HAK = d && d.modul ? d.modul : null; }
+  catch (e) { HAK = null; }
+}
+function hakLihat(modul) { return HAK && HAK[modul] ? !!HAK[modul].lihat : null; }
+function hakAksi(modul, aksi) { return HAK && HAK[modul] ? !!HAK[modul][aksi] : null; }
 function toggleSidebar(force) {
   const sb = $('#sidebar'), sc = $('#sideScrim');
   const open = force !== undefined ? force : !sb.classList.contains('open');
@@ -245,9 +255,23 @@ function navItems() {
     ['laporan', 'Laporan & Statistik', 'chart', 'Laporan & Agenda'],
     ['agenda', 'Agenda & Pengingat', 'cal', 'Laporan & Agenda'],
     ['referensi', 'Referensi', 'book', 'Data Master'],
-    ['users', 'Manajemen User', 'shield', 'Data Master'],
+    ['users', 'Manajemen User', 'shield', 'Data Master', ['KEPALA', 'ADMIN_TU']],
+    ['hak-akses', 'Hak Akses', 'shield', 'Data Master', ['ADMIN_TU']],
   ];
-  return all.filter(([k, , , , roles]) => (k !== 'users' || can(['KEPALA', 'ADMIN_TU'])) && (!roles || can(roles)));
+  // v1.7 — menu dirender dari matriks hak akses (GET /api/hak-akses/saya
+  // saat login). Bila matriks belum dimuat, pakai daftar peran lama.
+  return all.filter(([k, , , , roles]) => {
+    const m = hakLihat(k);
+    if (m !== null) return m;
+    return (!roles || can(roles));
+  });
+}
+function bangunNav() {
+  const items = navItems(); let lastLabel = '';
+  $('#nav').innerHTML = items.map(([k, l, ic, grp]) => {
+    const head = grp !== lastLabel ? `<div class="nav-label">${grp}</div>` : ''; lastLabel = grp;
+    return head + `<button data-nav="${k}" onclick="show('${k}')">${ico(ic)}<span>${l}</span></button>`;
+  }).join('');
 }
 function markNavActive(k) { document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.nav === k)); }
 async function start() {
@@ -259,11 +283,8 @@ async function start() {
   const av = initials(ME.nama), cls = avClass(ME.nama);
   $('#sideAvatar').textContent = av; $('#sideAvatar').className = 'avatar ' + cls;
   $('#topAvatar').textContent = av; $('#topAvatar').className = 'avatar sm ' + cls;
-  const items = navItems(); let lastLabel = '';
-  $('#nav').innerHTML = items.map(([k, l, ic, grp]) => {
-    const head = grp !== lastLabel ? `<div class="nav-label">${grp}</div>` : ''; lastLabel = grp;
-    return head + `<button data-nav="${k}" onclick="show('${k}')">${ico(ic)}<span>${l}</span></button>`;
-  }).join('');
+  // v1.7 — matriks hak akses dimuat dulu supaya menu dirender sesuai hak user.
+  await loadHakAksesSaya(); bangunNav();
   $('#todayChip').textContent = '📅 ' + new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   await loadRefs(); show('dashboard');
 }
@@ -395,7 +416,8 @@ async function show(view, arg) {
   if (view === 'laporan') { setPage('Laporan & Statistik', 'Rekap bulanan administratif MONALISA'); v.innerHTML = skeleton(2); await renderLaporan(v); return; }
   if (view === 'agenda') { setPage('Agenda & Pengingat', 'Agenda gabungan: Litmas, jadwal, sidang & akhir bimbingan'); v.innerHTML = skeleton(2); await renderAgenda(v); return; }
   if (view === 'referensi') { setPage('Referensi', 'Master data dropdown — bukan ketik bebas'); v.innerHTML = skeleton(2); await renderReferensi(v); return; }
-  if (view === 'users') { setPage('Manajemen User', 'Hanya Kepala Bapas & Admin TU'); v.innerHTML = skeleton(2); await renderUsers(v); return; }
+  if (view === 'users') { setPage('Manajemen User', 'Akun, peran, seksi & status aktif'); v.innerHTML = skeleton(2); await renderUsers(v); return; }
+  if (view === 'hak-akses') { setPage('Hak Akses', 'Matriks hak akses modul × peran — hanya Admin TU'); v.innerHTML = skeleton(2); await renderHakAkses(v); return; }
 }
 
 /* ---------- Dashboard ---------- */
@@ -1493,7 +1515,7 @@ async function renderReferensi(v) {
   const types = [['provinsi', 'Provinsi'], ['kota', 'Kota/Kabupaten'], ['kecamatan', 'Kecamatan'], ['kelurahan', 'Kelurahan'], ['lapas', 'Lapas'], ['rutan', 'Rutan'], ['tindak_pidana', 'Tindak Pidana'], ['jenis_program', 'Jenis Program'], ['mitra', 'Mitra Kerja Sosial']];
   v.innerHTML = `<div class="card anim-in-1"><div class="card-head"><div><h2>Referensi (Master Data)</h2><p class="muted" style="margin:0">Semua dropdown di form registrasi &amp; Litmas berasal dari sini — bukan ketik bebas.</p></div><span class="chip">${types.reduce((a, [t]) => a + (REFS[t] || []).length, 0)} item</span></div>
   ${types.map(([t, l]) => `<div class="section-label">${l} (${(REFS[t] || []).length})</div><p>${(REFS[t] || []).map(x => `<span class="chip" style="margin:0 4px 6px 0">${esc(x.nama || x.kode)}${x.pasal_baru ? ` <span class="muted">• ${esc(x.pasal_baru)}</span>` : ''}</span>`).join('') || '<span class="muted">— belum ada —</span>'}</p>`).join('')}
-  ${can(['KEPALA', 'ADMIN_TU', 'KASUBSI_REGISTRASI']) ? `<div class="divider"></div><h3>Tambah referensi</h3><div id="refMsg"></div>
+  ${(can(['KEPALA', 'ADMIN_TU', 'KASUBSI_REGISTRASI']) && refBisa('buat')) ? `<div class="divider"></div><h3>Tambah referensi</h3><div id="refMsg"></div>
     <div class="form-grid"><div><label>Jenis</label><select id="refType">${types.map(([t, l]) => `<option value="${t}">${l}</option>`).join('')}</select></div>
     <div><label>Nama</label><input id="refNama" placeholder="Nama referensi baru"></div>
     <div><label>Pasal lama (khusus tindak pidana)</label><input id="refPasalLama" placeholder="cth: Pasal 362 KUHP lama"></div>
@@ -1543,16 +1565,35 @@ const REF_BARU_CFG = {
       { k: 'nama_litmas', l: 'Nama Litmas (cth: Litmas Pembebasan Bersyarat)' }],
     filter: { label: 'Kelompok', opts: [['', 'Semua kelompok'], ['DEWASA', 'Dewasa'], ['ANAK', 'Anak'], ['PENDAMPINGAN_ANAK', 'Pendampingan Anak'], ['UMUM', 'Umum']] } },
 };
-const REF_BARU_CAN_MANAGE = () => can(['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'ADMIN_TU']);
+// v1.7 — tombol kelola referensi mengikuti matriks (fallback: daftar lama).
+function refBisa(aksi) { const h = hakAksi('referensi', aksi); return h !== null ? h : can(['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'ADMIN_TU']); }
+const REF_BARU_CAN_MANAGE = () => refBisa('buat');
+// v1.7 — 6 tabel referensi dalam tab (satu tab aktif; hitungan isi tampil
+// di label tab setelah data dimuat).
+let REF_TAB_AKTIF = 'tindak-pidana';
+function showRefTab(key) {
+  REF_TAB_AKTIF = key;
+  Object.keys(REF_BARU_CFG).forEach(k => {
+    const panel = document.getElementById('refTab-' + k);
+    if (panel) panel.hidden = k !== key;
+    const btn = document.getElementById('refTabBtn-' + k);
+    if (btn) btn.classList.toggle('active', k === key);
+  });
+  cariRefBaru(key);
+}
 function refBaruSectionsHTML() {
-  const manage = REF_BARU_CAN_MANAGE();
-  return Object.entries(REF_BARU_CFG).map(([key, cfg]) => `
-  <div class="divider"></div>
-  <div class="card-head"><div><h3>${cfg.label}</h3><p class="muted" style="margin:0">${key === 'tindak-pidana' ? 'Referensi pasal & tindak pidana (seed 440 baris) — dipakai autocomplete Pasal di form registrasi & Litmas.' : key === 'jenis-litmas' ? 'Kode di dalam nomor register Litmas lama (seed 42 baris) — dipakai membaca nomor register saat impor.' : 'Referensi master dari file Fayhsa — dipakai dropdown di form.'}</p></div><span class="chip" id="refBaruCount-${key}">…</span></div>
+  const keys = Object.keys(REF_BARU_CFG);
+  const tabs = `<div class="tabs" role="tablist">${keys.map((key, i) => `<button type="button" role="tab" id="refTabBtn-${key}" class="${i === 0 ? 'active' : ''}" onclick="showRefTab('${key}')">${REF_BARU_CFG[key].label} <span class="tab-count" id="refTabCount-${key}"></span></button>`).join('')}</div>`;
+  return tabs + keys.map((key, i) => {
+    const cfg = REF_BARU_CFG[key];
+    return `
+  <div class="ref-tab-panel" id="refTab-${key}" ${i === 0 ? '' : 'hidden'}>
+  <div class="card-head"><div><h3>${cfg.label}</h3><p class="muted" style="margin:0">${key === 'tindak-pidana' ? 'Referensi pasal & tindak pidana (seed 438 baris) — dipakai autocomplete Pasal di form registrasi & Litmas.' : key === 'jenis-litmas' ? 'Kode di dalam nomor register Litmas lama (seed 42 baris) — dipakai membaca nomor register saat impor.' : key === 'upt-aph' ? 'UPT & APH (seed 640 baris) — dipakai dropdown UPT asal & instansi penahan.' : 'Referensi master dari file Fayhsa — dipakai dropdown di form.'}</p></div><span class="chip" id="refBaruCount-${key}">…</span></div>
   <div class="form-grid"><div><label>Cari</label><input id="refBaruQ-${key}" placeholder="Cari ${cfg.label.toLowerCase()}…" oninput="debounced('refbaru-${key}', () => cariRefBaru('${key}'), 400)"></div>
   ${cfg.filter ? `<div><label>${cfg.filter.label}</label><select id="refBaruF-${key}" onchange="cariRefBaru('${key}')">${cfg.filter.opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></div>` : ''}
-  ${manage ? `<div><label>&nbsp;</label><button class="primary sm" onclick="openRefBaruEditor('${key}')">+ Tambah</button></div>` : ''}</div>
-  <div id="refBaruList-${key}"><p class="muted small">Memuat…</p></div>`).join('');
+  ${refBisa('buat') ? `<div><label>&nbsp;</label><button class="primary sm" onclick="openRefBaruEditor('${key}')">+ Tambah</button></div>` : ''}</div>
+  <div id="refBaruList-${key}"><p class="muted small">Memuat…</p></div></div>`;
+  }).join('');
 }
 async function cariRefBaru(key) {
   const cfg = REF_BARU_CFG[key];
@@ -1575,15 +1616,18 @@ async function cariRefBaru(key) {
     window._refBaruRows[key] = rows;
     const countEl = document.getElementById('refBaruCount-' + key);
     if (countEl) countEl.textContent = d.total + ' ' + cfg.plural;
+    const tabCountEl = document.getElementById('refTabCount-' + key);
+    if (tabCountEl) tabCountEl.textContent = '(' + d.total + ')';
     if (!rows.length) { box.innerHTML = '<p class="muted small">Tidak ada hasil.</p>'; return; }
-    const manage = REF_BARU_CAN_MANAGE();
+    const bisaUbah = refBisa('ubah'), bisaHapus = refBisa('hapus');
+    const manage = bisaUbah || bisaHapus;
     const cellVal = (r, k) => {
       if (k === 'kategori_nama') return r.kategori_nama || KATEGORI_TP_LABEL[r.kategori] || '— perlu dilengkapi';
       if (k === 'tindak_pidana' && key === 'tindak-pidana' && r.perlu_dilengkapi) return (r.tindak_pidana || '—') + ' ⚠';
       return r[k] ?? '—';
     };
     box.innerHTML = `<div class="table-wrap"><table><thead><tr>${cfg.cols.map(([, l]) => `<th>${l}</th>`).join('')}${manage ? '<th></th>' : ''}</tr></thead><tbody>
-      ${rows.map(r => `<tr>${cfg.cols.map(([k]) => `<td>${esc(cellVal(r, k))}</td>`).join('')}${manage ? `<td style="white-space:nowrap"><button class="ghost sm" onclick="openRefBaruEditor('${key}', ${r.id})">Ubah</button> <button class="danger sm" onclick="askHapusRefBaru('${key}', ${r.id})">Hapus</button></td>` : ''}</tr>`).join('')}
+      ${rows.map(r => `<tr>${cfg.cols.map(([k]) => `<td>${esc(cellVal(r, k))}</td>`).join('')}${manage ? `<td style="white-space:nowrap">${bisaUbah ? `<button class="ghost sm" onclick="openRefBaruEditor('${key}', ${r.id})">Ubah</button>` : ''} ${bisaHapus ? `<button class="danger sm" onclick="askHapusRefBaru('${key}', ${r.id})">Hapus</button>` : ''}</td>` : ''}</tr>`).join('')}
     </tbody></table></div>${d.total > rows.length ? `<p class="muted small">Menampilkan ${rows.length} dari ${d.total} — persempit dengan pencarian.</p>` : ''}`;
   } catch (e) { box.innerHTML = `<p class="muted small">Gagal memuat: ${esc(e.message)}</p>`; }
 }
@@ -1628,33 +1672,117 @@ function askHapusRefBaru(key, id) {
 }
 
 /* ---------- Manajemen User ---------- */
+const PERAN_INFO = {
+  KEPALA: { label: 'Kepala Bapas', desc: 'Pimpinan Bapas — memutus Sidang TPP, menandatangani surat, melihat semua data.' },
+  KASI: { label: 'Kasi Bimbingan Klien', desc: 'Mengawasi Litmas, sidang & bimbingan satu seksi (Dewasa/Anak).' },
+  KASUBSI_REGISTRASI: { label: 'Kasubsi Registrasi', desc: 'Menerima & memverifikasi pendaftaran klien baru.' },
+  KASUBSI_BIMKEMAS: { label: 'Kasubsi Bimbingan Klien', desc: 'Pembimbingan, pengawasan, izin & kelompok layanan.' },
+  KASUBSI_BIMKER: { label: 'Kasubsi Bimbingan Kerja', desc: 'Asesmen kerja, program & penempatan mitra kerja sosial.' },
+  PK: { label: 'Pembimbing Kemasyarakatan (PK)', desc: 'Membuat Litmas, mendampingi & membimbing klien — hanya melihat caseload sendiri.' },
+  ADMIN_TU: { label: 'Admin TU', desc: 'Mengelola user, data referensi & hak akses. Satu-satunya yang boleh mengubah hak akses.' },
+};
+const PERAN_BADGE = { KEPALA: 'gold', KASI: 'info', KASUBSI_REGISTRASI: 'violet', KASUBSI_BIMKEMAS: 'violet', KASUBSI_BIMKER: 'violet', PK: '', ADMIN_TU: 'danger' };
+let USERS_ALL = [];
+let USERS_FILTER = { q: '', peran: '', seksi: '' };
+function peranBadge(u) {
+  const cls = PERAN_BADGE[u.peran] ? ' ' + PERAN_BADGE[u.peran] : '';
+  return `<span class="badge${cls}" title="${esc((PERAN_INFO[u.peran] || {}).desc || '')}">${esc(u.peran_label || u.peran)}</span>`;
+}
+function userBisaUbah() { const h = hakAksi('users', 'ubah'); return h !== false; }
 async function renderUsers(v) {
-  let users = [];
-  try { users = await api('/api/users'); } catch (e) { v.innerHTML = `<div class="alert">Gagal memuat user: ${esc(e.message)}</div>`; return; }
-  const PERAN = { KEPALA: 'Kepala Bapas', KASI: 'Kasi', KASUBSI_REGISTRASI: 'Kasubsi Registrasi', KASUBSI_BIMKEMAS: 'Kasubsi Bimbingan Klien', KASUBSI_BIMKER: 'Kasubsi Bimbingan Kerja', PK: 'PK', ADMIN_TU: 'Admin TU' };
-  v.innerHTML = `<div class="card anim-in-1"><div class="card-head"><div><h2>Manajemen User</h2><p class="muted" style="margin:0">Hanya Kepala Bapas &amp; Admin TU • ${users.length} akun • password baru memaksa user ganti saat login pertama.</p></div></div>
-  <div class="table-wrap"><table><thead><tr><th>User</th><th>Peran</th><th>Seksi</th><th>Status</th><th></th></tr></thead><tbody>
-  ${users.map(u => `<tr><td><div class="cell-name"><div class="avatar sm ${avClass(u.nama)}">${initials(u.nama)}</div><div><b>${esc(u.nama)}</b><span>@${esc(u.username)}</span></div></div></td>
-    <td>${esc(u.peran_label)}</td><td>${esc(u.seksi)}</td>
-    <td>${u.aktif ? '<span class="badge">Aktif</span>' : '<span class="badge danger">Nonaktif</span>'} ${u.must_change_password ? '<span class="badge warn">Wajib ganti password</span>' : ''}</td>
-    <td><button class="ghost sm" onclick="openResetPwModal(${u.id},'${esc(u.username)}')">Reset password</button></td></tr>`).join('')}
-  </tbody></table></div></div>
-  <div class="card anim-in-2"><h3>Tambah user</h3><div id="uMsg"></div>
+  try { USERS_ALL = await api('/api/users'); } catch (e) { v.innerHTML = `<div class="alert">Gagal memuat user: ${esc(e.message)}</div>`; return; }
+  USERS_FILTER = { q: '', peran: '', seksi: '' };
+  const bisaUbah = userBisaUbah();
+  v.innerHTML = `<div class="card anim-in-1"><div class="card-head"><div><h2>Manajemen User</h2>
+    <p class="muted" style="margin:0">${USERS_ALL.length} akun • password baru memaksa user ganti saat login pertama • user nonaktif tidak bisa login.</p></div></div>
+  <div class="form-grid">
+    <div><label>Cari</label><input id="uQ" placeholder="Nama atau username…" oninput="debounced('users-q', () => { USERS_FILTER.q = document.getElementById('uQ').value; renderUsersList(); }, 300)"></div>
+    <div><label>Peran</label><select id="uFPeran" onchange="USERS_FILTER.peran = this.value; renderUsersList()"><option value="">Semua peran</option>${Object.entries(PERAN_INFO).map(([k, x]) => `<option value="${k}">${x.label}</option>`).join('')}</select></div>
+    <div><label>Seksi</label><select id="uFSeksi" onchange="USERS_FILTER.seksi = this.value; renderUsersList()"><option value="">Semua seksi</option><option>UMUM</option><option>BKD</option><option>BKA</option></select></div>
+  </div>
+  <div id="usersList"></div></div>
+  ${bisaUbah ? `<div class="card anim-in-2"><h3>Tambah user</h3><div id="uMsg"></div>
     <div class="form-grid">
       <div><label>Username <span class="req">*</span></label><input id="uUser" placeholder="cth: pk_baru"></div>
       <div><label>Nama <span class="req">*</span></label><input id="uNama" placeholder="Nama lengkap"></div>
       <div><label>Password awal <span class="req">*</span></label><input id="uPass" type="password" placeholder="Min. 6 karakter"></div>
-      <div><label>Peran</label><select id="uPeran">${Object.entries(PERAN).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
       <div><label>Seksi</label><select id="uSeksi"><option>UMUM</option><option>BKD</option><option>BKA</option></select></div>
     </div>
-    <p><button class="primary" onclick="addUser()">Simpan User</button></p></div>`;
+    <label style="margin-top:10px">Peran <span class="req">*</span></label>
+    <div class="role-grid">${Object.entries(PERAN_INFO).map(([k, x]) => `<label class="role-card"><input type="radio" name="uPeran" value="${k}" ${k === 'PK' ? 'checked' : ''}><b>${x.label}</b><span>${x.desc}</span></label>`).join('')}</div>
+    <p><button class="primary" onclick="addUser()">Simpan User</button></p></div>` : '<p class="muted small">Anda bisa melihat daftar user, tetapi tidak bisa mengubahnya (hak akses: Manajemen User — Ubah).</p>'}`;
+  renderUsersList();
+}
+function renderUsersList() {
+  const box = $('#usersList'); if (!box) return;
+  const q = (USERS_FILTER.q || '').trim().toLowerCase();
+  const rows = USERS_ALL.filter(u => (!q || u.nama.toLowerCase().includes(q) || u.username.toLowerCase().includes(q)) && (!USERS_FILTER.peran || u.peran === USERS_FILTER.peran) && (!USERS_FILTER.seksi || u.seksi === USERS_FILTER.seksi));
+  const bisaUbah = userBisaUbah();
+  const saya = ME ? ME.id : null;
+  if (!rows.length) { box.innerHTML = '<p class="muted">Tidak ada user yang cocok dengan filter.</p>'; return; }
+  box.innerHTML = `<div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>User</th><th>Peran</th><th>Seksi</th><th>Status</th>${bisaUbah ? '<th></th>' : ''}</tr></thead><tbody>
+  ${rows.map(u => `<tr><td><div class="cell-name"><div class="avatar sm ${avClass(u.nama)}">${initials(u.nama)}</div><div><b>${esc(u.nama)}</b><span>@${esc(u.username)}</span></div></div></td>
+    <td>${peranBadge(u)}</td><td>${esc(u.seksi)}</td>
+    <td>${u.aktif ? '<span class="badge"><span class="dot"></span>Aktif</span>' : '<span class="badge danger">Nonaktif</span>'} ${u.must_change_password ? '<span class="badge warn">Wajib ganti password</span>' : ''}</td>
+    ${bisaUbah ? `<td style="white-space:nowrap">
+      <button class="ghost sm" onclick="openUserEditor(${u.id})">Ubah</button>
+      <button class="ghost sm" onclick="openResetPwModal(${u.id},'${esc(u.username)}')">Reset password</button>
+      ${u.id === saya ? '' : `<button class="${u.aktif ? 'danger' : 'primary'} sm" onclick="askToggleAktif(${u.id}, ${u.aktif ? 0 : 1}, '${esc(u.nama)}')">${u.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>`}
+    </td>` : ''}</tr>`).join('')}
+  </tbody></table></div>
+  <p class="muted small" style="margin:8px 0 0">Menampilkan ${rows.length} dari ${USERS_ALL.length} akun.</p>`;
+}
+function peranDipilih(name) {
+  const el = document.querySelector(`input[name="${name}"]:checked`);
+  return el ? el.value : null;
 }
 async function addUser() {
-  if (!$('#uUser').value.trim() || !$('#uNama').value.trim() || !$('#uPass').value) { toast('Username, nama, dan password awal wajib diisi.', 'err'); return; }
+  const username = $('#uUser').value.trim(), nama = $('#uNama').value.trim(), pass = $('#uPass').value;
+  const peran = peranDipilih('uPeran'), seksi = $('#uSeksi').value;
+  if (!username || !nama || !pass) { toast('Username, nama, dan password awal wajib diisi.', 'err'); return; }
+  if (pass.length < 6) { toast('Password awal minimal 6 karakter.', 'err'); return; }
+  if (!peran) { toast('Pilih peran user.', 'err'); return; }
   try {
-    await api('/api/users', { method: 'POST', body: JSON.stringify({ username: $('#uUser').value.trim(), nama: $('#uNama').value.trim(), password: $('#uPass').value, peran: $('#uPeran').value, seksi: $('#uSeksi').value }) });
+    await api('/api/users', { method: 'POST', body: JSON.stringify({ username, nama, password: pass, peran, seksi }) });
     toast('User dibuat. Minta user ganti password saat login pertama.'); show('users');
   } catch (e) { toast(e.message, 'err'); }
+}
+function openUserEditor(id) {
+  const u = USERS_ALL.find(x => x.id === id);
+  if (!u) { toast('User tidak ditemukan.', 'err'); return; }
+  const saya = ME && ME.id === u.id;
+  const adminAktif = USERS_ALL.filter(x => x.peran === 'ADMIN_TU' && x.aktif).length;
+  const satuSatunyaAdmin = u.peran === 'ADMIN_TU' && u.aktif && adminAktif <= 1;
+  const kunciPeran = saya || satuSatunyaAdmin;
+  openModal('Ubah User — @' + u.username,
+    `<form id="editUserForm" onsubmit="event.preventDefault(); submitEditUser(${u.id})">
+      <label>Nama <span class="req">*</span></label><input id="mUserNama" value="${esc(u.nama)}" required>
+      <label>Peran <span class="req">*</span></label>
+      <div class="role-grid">${Object.entries(PERAN_INFO).map(([k, x]) => `<label class="role-card${kunciPeran ? ' disabled' : ''}"><input type="radio" name="mUserPeran" value="${k}" ${u.peran === k ? 'checked' : ''} ${kunciPeran ? 'disabled' : ''}><b>${x.label}</b><span>${x.desc}</span></label>`).join('')}</div>
+      ${kunciPeran ? '<p class="hint">Peran tidak bisa diubah di sini: ' + (saya ? 'ini akun Anda sendiri.' : 'ini satu-satunya Admin TU aktif — buat Admin TU lain dulu.') + '</p>' : ''}
+      <div class="form-grid"><div><label>Seksi</label><select id="mUserSeksi">${['UMUM', 'BKD', 'BKA'].map(s => `<option ${u.seksi === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+      <div><label>Status</label><select id="mUserAktif"><option value="1" ${u.aktif ? 'selected' : ''}>Aktif</option><option value="0" ${!u.aktif ? 'selected' : ''} ${(saya || satuSatunyaAdmin) ? 'disabled' : ''}>Nonaktif</option></select></div></div>
+      ${(saya || satuSatunyaAdmin) ? '<p class="hint">Status tidak bisa diubah menjadi Nonaktif: ' + (saya ? 'ini akun Anda sendiri.' : 'ini satu-satunya Admin TU aktif.') + '</p>' : '<p class="hint">User nonaktif tidak bisa login sampai diaktifkan kembali.</p>'}
+    </form>`,
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('editUserForm').requestSubmit()">Simpan</button>`);
+}
+async function submitEditUser(id) {
+  const u = USERS_ALL.find(x => x.id === id);
+  const nama = $('#mUserNama').value.trim();
+  const peran = peranDipilih('mUserPeran') || (u && u.peran);
+  const seksi = $('#mUserSeksi').value;
+  const aktif = $('#mUserAktif').value === '1' ? 1 : 0;
+  if (!nama) { toast('Nama wajib diisi.', 'err'); return; }
+  try {
+    await api('/api/users/' + id, { method: 'PUT', body: JSON.stringify({ nama, peran, seksi, aktif }) });
+    closeModal(); toast('User diperbarui.'); show('users');
+  } catch (e) { toast(e.message, 'err'); }
+}
+function askToggleAktif(id, keAktif, nama) {
+  confirmModal(keAktif ? 'Aktifkan user?' : 'Nonaktifkan user?', (keAktif ? 'Aktifkan akun ' : 'Nonaktifkan akun ') + nama + (keAktif ? '?' : '? User nonaktif tidak bisa login sampai diaktifkan kembali.'), keAktif ? 'Aktifkan' : 'Nonaktifkan', async () => {
+    try { await api('/api/users/' + id, { method: 'PUT', body: JSON.stringify({ aktif: keAktif }) }); toast(keAktif ? 'User diaktifkan.' : 'User dinonaktifkan.'); show('users'); }
+    catch (e) { toast(e.message, 'err'); }
+  });
 }
 function openResetPwModal(id, username) {
   openModal('Reset Password — @' + username,
@@ -1671,6 +1799,85 @@ async function submitResetPw(id) {
   if (pw !== pw2) { toast('Password baru dan ulangannya tidak sama.', 'err'); return; }
   try { await api('/api/users/' + id + '/reset-password', { method: 'POST', body: JSON.stringify({ password: pw }) }); closeModal(); toast('Password berhasil direset.'); }
   catch (e) { toast(e.message, 'err'); }
+}
+
+/* ---------- Hak Akses (v1.7 — hanya Admin TU) ---------- */
+const HAK_AKSI = [['boleh_lihat', 'Lihat', 'L', 'lihat'], ['boleh_buat', 'Buat', 'B', 'buat'], ['boleh_ubah', 'Ubah', 'U', 'ubah'], ['boleh_hapus', 'Hapus', 'H', 'hapus']];
+const HAK_PERAN_SINGKAT = { KEPALA: 'Kepala', KASI: 'Kasi', KASUBSI_REGISTRASI: 'Kasubsi Reg.', KASUBSI_BIMKEMAS: 'Kasubsi Bimkemas', KASUBSI_BIMKER: 'Kasubsi Bimker', PK: 'PK', ADMIN_TU: 'Admin TU' };
+let HAK_DATA = null;
+let HAK_AWAL = {};
+function hakLevel(f) {
+  if (f.hapus) return 'Penuh';
+  if (f.buat || f.ubah) return 'Kelola';
+  if (f.lihat) return 'Lihat';
+  return '—';
+}
+function hakCellFlags(modul, peran) {
+  const f = { lihat: false, buat: false, ubah: false, hapus: false };
+  document.querySelectorAll(`input[data-modul="${modul}"][data-peran="${peran}"]`).forEach(el => { f[el.dataset.aksi] = el.checked; });
+  return f;
+}
+function hakCellChanged(el) {
+  const lvl = document.getElementById('hakLvl-' + el.dataset.modul + '-' + el.dataset.peran);
+  if (lvl) lvl.textContent = hakLevel(hakCellFlags(el.dataset.modul, el.dataset.peran));
+}
+async function renderHakAkses(v) {
+  let d;
+  try { d = await api('/api/hak-akses'); } catch (e) { v.innerHTML = `<div class="alert">Gagal memuat hak akses: ${esc(e.message)}</div>`; return; }
+  HAK_DATA = d;
+  HAK_AWAL = {};
+  (d.matriks || []).forEach(r => { HAK_AWAL[r.modul + '|' + r.peran] = { lihat: !!r.boleh_lihat, buat: !!r.boleh_buat, ubah: !!r.boleh_ubah, hapus: !!r.boleh_hapus }; });
+  const peranList = d.peran || [];
+  const cellHTML = (m, p) => {
+    const awal = HAK_AWAL[m.kode + '|' + p.kode] || { lihat: false, buat: false, ubah: false, hapus: false };
+    const terkunci = m.kode === 'hak-akses'; // baris Hak Akses terkunci untuk Admin TU
+    const boxes = HAK_AKSI.map(([kol, label, huruf, aksi]) => {
+      const on = awal[aksi] ? ' checked' : '';
+      const dis = terkunci ? ' disabled' : '';
+      return `<label class="hak-cb cb-${aksi}" title="${label}"><input type="checkbox" data-modul="${m.kode}" data-peran="${p.kode}" data-aksi="${aksi}"${on}${dis} onchange="hakCellChanged(this)">${huruf}</label>`;
+    }).join('');
+    return `<div class="hak-cell">${boxes}<div class="hak-level" id="hakLvl-${m.kode}-${p.kode}">${hakLevel(awal)}</div></div>`;
+  };
+  v.innerHTML = `<div class="card anim-in-1"><div class="card-head"><div><h2>Hak Akses</h2>
+    <p class="muted" style="margin:0">Siapa boleh membuka modul apa, dan boleh apa di dalamnya. Perubahan berlaku <b>segera</b> untuk semua user yang sedang memakai sistem.</p></div>
+    <div class="btn-row"><button class="ghost" onclick="resetHakAkses()">Kembalikan ke bawaan</button><button class="primary" onclick="simpanHakAkses()">Simpan Perubahan</button></div></div>
+  <p class="hint">Legenda: <b class="cb-lihat-txt">L</b> = Lihat (menu tampil) &nbsp;•&nbsp; <b class="cb-buat-txt">B</b> = Buat &nbsp;•&nbsp; <b class="cb-ubah-txt">U</b> = Ubah &nbsp;•&nbsp; <b class="cb-hapus-txt">H</b> = Hapus &nbsp;•&nbsp; Tingkat akses: <b>Lihat</b> &lt; <b>Kelola</b> (Buat/Ubah) &lt; <b>Penuh</b> (termasuk Hapus). Baris <b>Hak Akses</b> terkunci 🔒 — hanya Admin TU, tidak bisa diberikan ke peran lain dan tidak bisa dicabut dari Admin TU.</p>
+  <div class="table-wrap"><table class="hak-table"><thead><tr><th>Modul</th>${peranList.map(p => `<th title="${esc(p.deskripsi)}">${esc(HAK_PERAN_SINGKAT[p.kode] || p.label)}<div class="th-sub">${esc(p.label)}</div></th>`).join('')}</tr></thead><tbody>
+  ${d.modul.map(m => `<tr><td><b>${esc(m.label)}</b><div class="muted small">${esc(m.deskripsi)}</div>${m.kode === 'hak-akses' ? '<span class="badge gold">🔒 Terkunci</span>' : ''}</td>${peranList.map(p => `<td>${cellHTML(m, p)}</td>`).join('')}</tr>`).join('')}
+  </tbody></table></div></div>
+  <div class="card anim-in-2"><h3>Yang ditegakkan matriks per modul</h3>
+  <p class="muted small" style="margin-top:0">Supaya tidak ada yang dikira-kira: di bawah ini aksi yang benar-benar dicek sistem dari matriks. Aksi lain (mis. keputusan Sidang TPP, gerbang Anev, keputusan TPP di alur Izin) tetap memakai aturan khususnya sendiri.</p>
+  ${d.modul.map(m => `<p class="small" style="margin:6px 0"><b>${esc(m.label)}:</b> <span class="muted">${esc(m.cakupan)}</span></p>`).join('')}</div>`;
+}
+function kumpulPerubahanHak() {
+  const out = [];
+  for (const [k, awal] of Object.entries(HAK_AWAL)) {
+    const [modul, peran] = k.split('|');
+    const kini = hakCellFlags(modul, peran);
+    if (kini.lihat !== awal.lihat || kini.buat !== awal.buat || kini.ubah !== awal.ubah || kini.hapus !== awal.hapus)
+      out.push({ modul, peran, boleh_lihat: kini.lihat ? 1 : 0, boleh_buat: kini.buat ? 1 : 0, boleh_ubah: kini.ubah ? 1 : 0, boleh_hapus: kini.hapus ? 1 : 0, _cabut: (awal.lihat && !kini.lihat) || (awal.buat && !kini.buat) || (awal.ubah && !kini.ubah) || (awal.hapus && !kini.hapus) });
+  }
+  return out;
+}
+async function simpanHakAkses() {
+  const ubah = kumpulPerubahanHak();
+  if (!ubah.length) { toast('Tidak ada perubahan.'); return; }
+  const jalankan = async () => {
+    try {
+      await api('/api/hak-akses', { method: 'PUT', body: JSON.stringify({ perubahan: ubah.map(({ _cabut, ...r }) => r) }) });
+      toast(`Hak akses diperbarui (${ubah.length} sel berubah) — berlaku segera.`);
+      await loadHakAksesSaya(); bangunNav(); show('hak-akses');
+    } catch (e) { toast(e.message, 'err'); }
+  };
+  const cabut = ubah.filter(u => u._cabut).length;
+  if (cabut) confirmModal('Simpan perubahan hak akses?', `Ada ${cabut} sel yang aksesnya DICABUT. Peran yang kehilangan akses langsung tidak bisa membuka modul/aksi itu lagi — termasuk menu yang hilang dari layar mereka. Lanjutkan?`, 'Ya, simpan', jalankan);
+  else jalankan();
+}
+function resetHakAkses() {
+  confirmModal('Kembalikan ke bawaan?', 'Semua perubahan matriks sejak awal akan dihapus dan dikembalikan ke aturan bawaan hasil audit (sama seperti sebelum fitur ini ada). Lanjutkan?', 'Ya, kembalikan', async () => {
+    try { await api('/api/hak-akses/reset', { method: 'POST' }); toast('Hak akses dikembalikan ke bawaan.'); await loadHakAksesSaya(); bangunNav(); show('hak-akses'); }
+    catch (e) { toast(e.message, 'err'); }
+  });
 }
 
 /* ================= MONALISA v1.2 — modul baru ================= */

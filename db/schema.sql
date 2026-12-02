@@ -716,6 +716,18 @@ CREATE TABLE IF NOT EXISTS finalisasi_laporan (
   updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 
+-- v1.7 — Matriks Hak Akses (Fayhsa, 2 Des 2026): aturan hardcode dipindah
+-- ke tabel; seed dilakukan migrateV17() di server.js (hanya bila kosong).
+CREATE TABLE IF NOT EXISTS hak_akses (
+  modul TEXT NOT NULL,
+  peran TEXT NOT NULL CHECK (peran IN ('KEPALA','KASI','KASUBSI_REGISTRASI','KASUBSI_BIMKEMAS','KASUBSI_BIMKER','PK','ADMIN_TU')),
+  boleh_lihat INTEGER NOT NULL DEFAULT 0,
+  boleh_buat INTEGER NOT NULL DEFAULT 0,
+  boleh_ubah INTEGER NOT NULL DEFAULT 0,
+  boleh_hapus INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (modul, peran)
+);
+
 CREATE INDEX IF NOT EXISTS idx_izin_klien ON izin(klien_id);
 CREATE INDEX IF NOT EXISTS idx_izin_status ON izin(status);
 CREATE INDEX IF NOT EXISTS idx_pengawasan_klien ON pengawasan(klien_id);

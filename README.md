@@ -41,7 +41,14 @@ lalu dipublish ke internet. Itulah yang dibangun di folder ini.
 | Kasubsi Bimbingan Klien (Bimkemas) | Litmas, jadwal, konseling, pengawasan, pelanggaran |
 | Kasubsi Bimbingan Kerja (Bimker) | Program kerja & kerja sosial, mitra |
 | PK | **Hanya caseload miliknya sendiri** (filter di server, bukan cuma di layar) |
-| Admin TU | Kelola user, referensi, administrasi |
+| Admin TU | Kelola user, referensi, administrasi, **dan satu-satunya yang boleh mengubah Hak Akses** |
+
+Sejak v1.7, aturan peran di atas tidak lagi tertanam di kode — tersimpan di tabel
+`hak_akses` (menu **Hak Akses**, hanya Admin TU) dan bisa diubah dari layar:
+20 modul × 7 peran × Lihat/Buat/Ubah/Hapus. Perubahan berlaku segera. Aturan
+bawaan sama persis dengan tabel di atas (hasil audit); tombol "Kembalikan ke
+bawaan" mengembalikan aturan awal. Data scope tidak berubah: PK tetap hanya
+caseload sendiri, Kasi/Kasubsi tetap hanya seksinya.
 
 Akun awal (wajib ganti password saat login pertama):
 
@@ -246,6 +253,23 @@ npm start
     - Dasar hukum bertambah: SOP PAS-08/11/12.OT.02.02/2026 (izin luar negeri) +
       Standar Bimbingan Klien Pemasyarakatan 2016 (judul + tahun saja, tanpa nomor —
       atas permintaan Fayhsa).
+12. **Matriks Hak Akses (v1.7)** — aturan peran yang tadinya tertanam di kode kini
+    tersimpan di tabel `hak_akses` (20 modul × 7 peran × Lihat/Buat/Ubah/Hapus),
+    di-seed dari audit perilaku lama sehingga hari pertama tidak ada yang berubah.
+    Menu sidebar dirender dari matriks; endpoint tulis utama ditegakkan lewat
+    `requireMatrix()` (fallback ke daftar peran lama bila baris matriks tidak ada).
+    Menu baru **Hak Akses** (hanya Admin TU) berisi tabel matriks dengan centang
+    L/B/U/H per sel, tombol Simpan (konfirmasi bila ada pencabutan akses),
+    "Kembalikan ke bawaan", dan penjelasan cakupan tiap modul. Yang boleh
+    mengubah hak akses HANYA Admin TU (Kepala pun tidak); Admin TU tidak bisa
+    mencabut aksesnya sendiri hingga terkunci dan tidak bisa memberikan modul
+    Hak Akses ke peran lain. **Manajemen User** dirapikan: cari + filter peran/
+    seksi, lencana peran berwarna, ubah user (kartu pilihan peran dengan
+    penjelasan), aktif/nonaktifkan (tidak bisa menonaktifkan diri sendiri atau
+    satu-satunya Admin TU aktif), reset password. **Data Referensi**: 6 tabel
+    dalam tab (jumlah isi di label tab), cari + filter, tambah/ubah/hapus,
+    validasi duplikat case-insensitive; datalist/autocomplete di form lain
+    tetap jalan.
 
 ## Struktur folder
 

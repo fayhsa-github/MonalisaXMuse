@@ -343,3 +343,31 @@ tbody tr:last-child td{border-bottom:0}
   .print-only{display:block!important}
   .toolbar,.pager{display:none!important}
 }
+
+/* ---------- v1.7: Hak Akses & Manajemen User ---------- */
+.role-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-top:6px}
+.role-card{display:block;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;background:#fff;transition:border-color .15s,box-shadow .15s}
+.role-card:hover{border-color:var(--gold)}
+.role-card input{position:absolute;opacity:0;pointer-events:none}
+.role-card b{display:block;font-size:13.5px;margin-bottom:3px}
+.role-card span{display:block;font-size:12.5px;color:var(--muted);line-height:1.45}
+.role-card:has(input:checked){border-color:var(--gold);box-shadow:0 0 0 3px var(--gold-soft);background:#FFFBEB}
+.role-card:has(input:disabled){opacity:.55;cursor:not-allowed}
+.role-card.disabled{opacity:.55;cursor:not-allowed}
+.hak-table{font-size:13px}
+.hak-table th{vertical-align:bottom}
+.hak-table .th-sub{font-weight:500;font-size:11px;color:var(--muted);white-space:nowrap}
+.hak-table td:first-child{min-width:220px}
+.hak-cell{display:flex;flex-direction:column;gap:4px;align-items:flex-start;min-width:92px}
+.hak-cb{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;font-weight:700;cursor:pointer;color:var(--muted)}
+.hak-cb input{accent-color:#64748B;width:15px;height:15px;cursor:pointer;margin:0}
+.hak-cb:has(input:checked){color:var(--ink)}
+.hak-cb.cb-lihat input{accent-color:#0284C7}
+.hak-cb.cb-buat input{accent-color:#059669}
+.hak-cb.cb-ubah input{accent-color:#D97706}
+.hak-cb.cb-hapus input{accent-color:#DC2626}
+.hak-cb input:disabled{cursor:not-allowed;opacity:.6}
+.cb-lihat-txt{color:#0284C7}.cb-buat-txt{color:#059669}.cb-ubah-txt{color:#D97706}.cb-hapus-txt{color:#DC2626}
+.hak-level{font-size:11px;font-weight:700;color:var(--navy-2);background:var(--gold-soft);border-radius:999px;padding:1px 8px}
+.tab-count{font-weight:500;color:var(--muted);font-size:12px}
+.tabs button .tab-count{color:inherit;opacity:.75}
