@@ -10,7 +10,22 @@ INSERT OR IGNORE INTO kecamatan (id, nama, kota_id) VALUES
 INSERT OR IGNORE INTO kelurahan (id, nama, kecamatan_id) VALUES
   (1,'Palmerah',1),(2,'Kemanggisan',1),(3,'Kebon Jeruk',2),(4,'Duri Kepa',2),
   (5,'Tambora',3),(6,'Kembangan Selatan',4),(7,'Grogol',5),(8,'Cengkareng Barat',6),
-  (9,'Taman Sari',7),(10,'Kalideres',8);
+  (9,'Taman Sari',7),(10,'Kalideres',8),
+  (11,'Slipi',1),(12,'Jati Pulo',1),(13,'Kota Bambu Utara',1),(14,'Kota Bambu Selatan',1),
+  (15,'Kedoya Selatan',2),(16,'Kedoya Utara',2),(17,'Kelapa Dua',2),(18,'Sukabumi Utara',2),
+  (19,'Sukabumi Selatan',2),
+  (20,'Angke',3),(21,'Duri Selatan',3),(22,'Duri Utara',3),(23,'Jembatan Besi',3),
+  (24,'Jembatan Lima',3),(25,'Kali Anyar',3),(26,'Krendang',3),(27,'Pekojan',3),
+  (28,'Roa Malaka',3),(29,'Tanah Sereal',3),
+  (30,'Kembangan Utara',4),(31,'Joglo',4),(32,'Meruya Selatan',4),(33,'Meruya Utara',4),
+  (34,'Srengseng',4),
+  (35,'Jelambar',5),(36,'Jelambar Baru',5),(37,'Tanjung Duren Selatan',5),
+  (38,'Tanjung Duren Utara',5),(39,'Tomang',5),(40,'Wijaya Kusuma',5),
+  (41,'Cengkareng Timur',6),(42,'Duri Kosambi',6),(43,'Kapuk',6),
+  (44,'Kedaung Kali Angke',6),(45,'Rawa Buaya',6),
+  (46,'Glodok',7),(47,'Keagungan',7),(48,'Krukut',7),(49,'Mangga Besar',7),
+  (50,'Maphar',7),(51,'Pinangsia',7),(52,'Tangki',7),
+  (53,'Kamal',8),(54,'Pegadungan',8),(55,'Semanan',8),(56,'Tegal Alur',8);
 
 -- CONTOH, bisa diedit/dihapus di menu Referensi
 INSERT OR IGNORE INTO lapas (id, nama, kota) VALUES
@@ -28,6 +43,28 @@ INSERT OR IGNORE INTO tindak_pidana (id, nama, pasal_lama, pasal_baru, kategori)
   (3,'Penipuan','Pasal 378 KUHP lama','Pasal 492 KUHP UU 1/2023','Harta Benda'),
   (4,'Narkotika (pengguna)','Pasal 127 UU 35/2009','Pasal 127 UU 35/2009 jo. KUHP UU 1/2023','Narkotika'),
   (5,'Pengeroyokan','Pasal 170 KUHP lama','Pasal 469 KUHP UU 1/2023','Terhadap Orang');
+
+-- v1.5: tindak pidana dari file Excel Bapas (migrasi Des 2026; jumlah gabungan >= 10)
+INSERT OR IGNORE INTO tindak_pidana (id, nama, kategori) VALUES
+  (6,'Narkotika','Narkotika'),(7,'Senjata Api/ Senjata Tajam','Terhadap Orang'),
+  (8,'Perlindungan Anak','Terhadap Anak'),(9,'Perampokan','Harta Benda'),
+  (10,'Perdagangan Manusia/Trafficking','Terhadap Orang'),
+  (11,'Penggelapan','Harta Benda'),
+  (12,'Informasi dan Transaksi Elektronik','ITE'),
+  (13,'Penggelapan dalam Jabatan','Harta Benda'),
+  (14,'Penadahan','Harta Benda'),(15,'Pemalsuan Materai/Surat','Pemalsuan'),
+  (16,'Perjudian','Ketertiban'),(17,'Korupsi','Korupsi'),
+  (18,'Pembunuhan','Terhadap Orang'),(19,'Pencucian Uang','Pencucian Uang'),
+  (20,'Kekerasan Bersama Terhadap Orang/ Barang','Terhadap Orang'),
+  (21,'Kesehatan','Kesehatan'),(22,'Pemerasan','Harta Benda'),
+  (23,'Psikotropika','Narkotika'),
+  (24,'Penyerangan dan Perkelahian secara Berkelompok','Terhadap Orang'),
+  (25,'Kesusilaan','Kesusilaan'),(26,'Cukai','Cukai'),
+  (27,'Ketertiban','Ketertiban'),(28,'Terorisme','Terorisme'),
+  (29,'Mata Uang','Mata Uang'),
+  (30,'Peradilan Tindak Pidana Ekonomi','Ekonomi'),(31,'KDRT','Terhadap Orang'),
+  (32,'Migas','Migas'),(33,'Politik/ Makar','Politik'),
+  (34,'Kepemilikan Senjata Tajam dan Api','Terhadap Orang');
 
 INSERT OR IGNORE INTO jenis_program (id, kode, nama, deskripsi) VALUES
   (1,'PB','Pembebasan Bersyarat','Integrasi sosial — UU 22/2022'),
@@ -65,7 +102,11 @@ INSERT OR IGNORE INTO jenis_litmas (kode, nama, hari_kerja, tahap, kategori) VAL
   ('PEMBINAAN_AWAL','Pembinaan Awal',7,'PASCA_AJUDIKASI','Umum'),
   ('PRA_PENUNTUTAN','Pra-Penuntutan',7,'PRA_AJUDIKASI','Dewasa'),
   ('PENDAMPINGAN','Pendampingan',7,'PRA_AJUDIKASI','Umum'),
-  ('ANTAR_BAPAS','Litmas Antar-Bapas',7,'PASCA_AJUDIKASI','Umum');
+  ('ANTAR_BAPAS','Litmas Antar-Bapas',7,'PASCA_AJUDIKASI','Umum'),
+  -- v1.5: jenis Litmas baru dari file Litmas (perlu konfirmasi Fayhsa)
+  ('ASESMEN','Asesmen',7,'PASCA_AJUDIKASI','Umum'),
+  ('PERUBAHAN_PIDANA','Perubahan Pidana',7,'PASCA_AJUDIKASI','Umum'),
+  ('GRASI','Grasi',7,'PASCA_AJUDIKASI','Umum');
 
 INSERT OR IGNORE INTO mitra (id, nama, jenis, alamat, kecamatan_id) VALUES
   (1,'Panti Asuhan Kasih Bunda (CONTOH)','Lembaga Sosial','Jl. Contoh No. 1, Palmerah',1),

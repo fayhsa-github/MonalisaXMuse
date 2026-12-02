@@ -1,0 +1,98 @@
+[
+ {
+  "nama": "Tidak Sekolah",
+  "urutan": 1
+ },
+ {
+  "nama": "TK",
+  "urutan": 2
+ },
+ {
+  "nama": "SD Kelas 1",
+  "urutan": 3
+ },
+ {
+  "nama": "SD Kelas 2",
+  "urutan": 4
+ },
+ {
+  "nama": "SD Kelas 3",
+  "urutan": 5
+ },
+ {
+  "nama": "SD Kelas 4",
+  "urutan": 6
+ },
+ {
+  "nama": "SD Kelas 5",
+  "urutan": 7
+ },
+ {
+  "nama": "SD Kelas 6",
+  "urutan": 8
+ },
+ {
+  "nama": "Lulus SD",
+  "urutan": 9
+ },
+ {
+  "nama": "SMP/MTs Kelas 1",
+  "urutan": 10
+ },
+ {
+  "nama": "SMP/MTs Kelas 2",
+  "urutan": 11
+ },
+ {
+  "nama": "SMP/MTs Kelas 3",
+  "urutan": 12
+ },
+ {
+  "nama": "Lulus SMP",
+  "urutan": 13
+ },
+ {
+  "nama": "SMA/SMK/MA Kelas 1",
+  "urutan": 14
+ },
+ {
+  "nama": "SMA/SMK/MA Kelas 2",
+  "urutan": 15
+ },
+ {
+  "nama": "SMA/SMK/MA Kelas 3",
+  "urutan": 16
+ },
+ {
+  "nama": "Lulus SMA",
+  "urutan": 17
+ },
+ {
+  "nama": "D-1",
+  "urutan": 18
+ },
+ {
+  "nama": "D-2",
+  "urutan": 19
+ },
+ {
+  "nama": "D-3",
+  "urutan": 20
+ },
+ {
+  "nama": "D-4",
+  "urutan": 21
+ },
+ {
+  "nama": "S-1",
+  "urutan": 22
+ },
+ {
+  "nama": "S-2",
+  "urutan": 23
+ },
+ {
+  "nama": "S-3",
+  "urutan": 24
+ }
+]

@@ -183,6 +183,178 @@ function migrateV14() {
 }
 migrateV14();
 
+// ---------- Migrasi ringan v1.5 (idempotent, pola migrateV12/V13/V14) ----------
+// Migrasi data historis Bapas Jakbar (Excel pembimbingan 5.936 baris +
+// Litmas 11.314 baris, Des 2026):
+// (a) Kolom legacy di klien: no_register_lama (nomor register Excel lama,
+//     TIDAK unik — 60 nomor dipakai >1 orang), no_register_litmas_lama,
+//     no_sk/tgl_sk, vonis, no_eksekusi/tgl_eksekusi, tahap_bimbingan
+//     (ringkasan tahap terjauh), legacy_json (seluruh sisa kolom sumber
+//     sebagai JSON — tidak ada data yang dibuang), + legacy_json di
+//     kedudukan_hukum (detail per episode/program) dan litmas.
+// (b) Jenis Litmas baru dari file Litmas: ASESMEN, PERUBAHAN_PIDANA, GRASI
+//     (7 hari kerja, PASCA_AJUDIKASI; perlu konfirmasi Fayhsa).
+// (c) Referensi tindak pidana dari kedua file sumber (nama kanonik,
+//     jumlah gabungan >= 10; 'Narkotika' dsb. belum ada di seed).
+// (d) 56 kelurahan Jakarta Barat (mayoritas data sumber; kecamatan 8 yang
+//     sudah ada). Kelurahan di luar Jakbar / ambigu tidak di-seed —
+//     resolveRef mengembalikan null dan nilai aslinya tetap di legacy_json.
+function migrateV15() {
+  const cols = (t) => db.prepare(`PRAGMA table_info(${t})`).all().map(c => c.name);
+  const addCol = (t, col, def) => {
+    if (!cols(t).includes(col)) {
+      db.exec(`ALTER TABLE ${t} ADD COLUMN ${col} ${def}`);
+      console.log(`Migrasi v1.5: ${t}.${col} ditambahkan`);
+    }
+  };
+  addCol('klien', 'no_register_lama', 'TEXT');
+  addCol('klien', 'no_register_litmas_lama', 'TEXT');
+  addCol('klien', 'no_sk', 'TEXT');
+  addCol('klien', 'tgl_sk', 'TEXT');
+  addCol('klien', 'vonis', 'TEXT');
+  addCol('klien', 'no_eksekusi', 'TEXT');
+  addCol('klien', 'tgl_eksekusi', 'TEXT');
+  addCol('klien', 'tahap_bimbingan', 'TEXT');
+  addCol('klien', 'legacy_json', 'TEXT');
+  addCol('kedudukan_hukum', 'legacy_json', 'TEXT');
+  // v1.5 revisi: no_register_lama per episode (kedudukan) — dipakai pelindung
+  // impor ulang: satu episode dikenali dari (program + tgl_mulai) ATAU
+  // (program + no_register_lama). Nomor register lama TIDAK unik secara
+  // global (60 nomor dipakai >1 orang), jadi selalu dipasangkan klien_id.
+  addCol('kedudukan_hukum', 'no_register_lama', 'TEXT');
+  addCol('litmas', 'legacy_json', 'TEXT');
+  try { db.exec('CREATE INDEX IF NOT EXISTS idx_klien_no_register_lama ON klien(no_register_lama)'); } catch (e) { /* abaikan */ }
+  // (b) jenis Litmas baru.
+  const jenisBaru = [
+    ['ASESMEN', 'Asesmen', 7, 'PASCA_AJUDIKASI', 'Umum'],
+    ['PERUBAHAN_PIDANA', 'Perubahan Pidana', 7, 'PASCA_AJUDIKASI', 'Umum'],
+    ['GRASI', 'Grasi', 7, 'PASCA_AJUDIKASI', 'Umum'],
+  ];
+  const insJenis = db.prepare('INSERT OR IGNORE INTO jenis_litmas (kode,nama,hari_kerja,tahap,kategori) VALUES (?,?,?,?,?)');
+  for (const row of jenisBaru) insJenis.run(...row);
+  // (c) tindak pidana dari file sumber (nama kanonik; yang sudah ada dilewati).
+  const tpBaru = ['Narkotika', 'Senjata Api/ Senjata Tajam', 'Perlindungan Anak',
+    'Perampokan', 'Perdagangan Manusia/Trafficking', 'Penggelapan',
+    'Informasi dan Transaksi Elektronik',
+    'Penggelapan dalam Jabatan', 'Penadahan', 'Pemalsuan Materai/Surat',
+    'Perjudian', 'Korupsi', 'Pembunuhan', 'Pencucian Uang',
+    'Kekerasan Bersama Terhadap Orang/ Barang', 'Kesehatan', 'Pemerasan',
+    'Psikotropika', 'Penyerangan dan Perkelahian secara Berkelompok',
+    'Kesusilaan', 'Cukai', 'Ketertiban', 'Terorisme', 'Mata Uang',
+    'Peradilan Tindak Pidana Ekonomi', 'KDRT', 'Migas', 'Politik/ Makar',
+    'Kepemilikan Senjata Tajam dan Api'];
+  const insTp = db.prepare(`INSERT INTO tindak_pidana (nama, kategori) SELECT ?, 'Migrasi Excel 2026' WHERE NOT EXISTS (SELECT 1 FROM tindak_pidana WHERE LOWER(nama)=LOWER(?))`);
+  for (const nama of tpBaru) insTp.run(nama, nama);
+  // (d) 56 kelurahan Jakarta Barat (pasangan kelurahan, kecamatan).
+  const kelurahanSeed = [
+    ['Palmerah', 'Palmerah'], ['Kemanggisan', 'Palmerah'], ['Slipi', 'Palmerah'],
+    ['Jati Pulo', 'Palmerah'], ['Kota Bambu Utara', 'Palmerah'], ['Kota Bambu Selatan', 'Palmerah'],
+    ['Kebon Jeruk', 'Kebon Jeruk'], ['Duri Kepa', 'Kebon Jeruk'], ['Kedoya Selatan', 'Kebon Jeruk'],
+    ['Kedoya Utara', 'Kebon Jeruk'], ['Kelapa Dua', 'Kebon Jeruk'], ['Sukabumi Utara', 'Kebon Jeruk'],
+    ['Sukabumi Selatan', 'Kebon Jeruk'],
+    ['Tambora', 'Tambora'], ['Angke', 'Tambora'], ['Duri Selatan', 'Tambora'],
+    ['Duri Utara', 'Tambora'], ['Jembatan Besi', 'Tambora'], ['Jembatan Lima', 'Tambora'],
+    ['Kali Anyar', 'Tambora'], ['Krendang', 'Tambora'], ['Pekojan', 'Tambora'],
+    ['Roa Malaka', 'Tambora'], ['Tanah Sereal', 'Tambora'],
+    ['Kembangan Utara', 'Kembangan'], ['Kembangan Selatan', 'Kembangan'], ['Joglo', 'Kembangan'],
+    ['Meruya Selatan', 'Kembangan'], ['Meruya Utara', 'Kembangan'], ['Srengseng', 'Kembangan'],
+    ['Grogol', 'Grogol Petamburan'], ['Jelambar', 'Grogol Petamburan'], ['Jelambar Baru', 'Grogol Petamburan'],
+    ['Tanjung Duren Selatan', 'Grogol Petamburan'], ['Tanjung Duren Utara', 'Grogol Petamburan'],
+    ['Tomang', 'Grogol Petamburan'], ['Wijaya Kusuma', 'Grogol Petamburan'],
+    ['Cengkareng Barat', 'Cengkareng'], ['Cengkareng Timur', 'Cengkareng'], ['Duri Kosambi', 'Cengkareng'],
+    ['Kapuk', 'Cengkareng'], ['Kedaung Kali Angke', 'Cengkareng'], ['Rawa Buaya', 'Cengkareng'],
+    ['Taman Sari', 'Taman Sari'], ['Glodok', 'Taman Sari'], ['Keagungan', 'Taman Sari'],
+    ['Krukut', 'Taman Sari'], ['Mangga Besar', 'Taman Sari'], ['Maphar', 'Taman Sari'],
+    ['Pinangsia', 'Taman Sari'], ['Tangki', 'Taman Sari'],
+    ['Kalideres', 'Kalideres'], ['Kamal', 'Kalideres'], ['Pegadungan', 'Kalideres'],
+    ['Semanan', 'Kalideres'], ['Tegal Alur', 'Kalideres'],
+  ];
+  const insKel = db.prepare(`INSERT INTO kelurahan (nama, kecamatan_id) SELECT ?, k.id FROM kecamatan k WHERE k.nama=? AND NOT EXISTS (SELECT 1 FROM kelurahan WHERE nama=? AND kecamatan_id=k.id)`);
+  for (const [kel, kec] of kelurahanSeed) insKel.run(kel, kec, kel);
+  // (e) Referensi tindak pidana (file REF Tindak Pidana, 441 baris; seed
+  // dibersihkan di db/ref-tindak-pidana.json — data referensi publik,
+  // BOLEH masuk repo). Satu pasal bisa punya >1 tindak pidana
+  // (cth. Pasal 368 KUHP = Pemerasan dan Pengancaman), jadi TIDAK ada
+  // UNIQUE(pasal, undang_undang); seed hanya sekali (bila tabel kosong).
+  db.exec(`CREATE TABLE IF NOT EXISTS ref_tindak_pidana (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, perkara TEXT, pasal TEXT,
+    undang_undang TEXT, aturan_uu TEXT, pasal_uu_perkara TEXT,
+    kategori INTEGER, kategori_nama TEXT, tindak_pidana TEXT,
+    perlu_dilengkapi INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')))`);
+  try {
+    db.exec('CREATE INDEX IF NOT EXISTS idx_ref_tp_pasal ON ref_tindak_pidana(pasal, undang_undang)');
+    db.exec('CREATE INDEX IF NOT EXISTS idx_ref_tp_nama ON ref_tindak_pidana(tindak_pidana)');
+    db.exec('CREATE INDEX IF NOT EXISTS idx_ref_tp_kat ON ref_tindak_pidana(kategori)');
+  } catch (e) { /* abaikan */ }
+  try {
+    const jumlahRef = db.prepare('SELECT COUNT(*) c FROM ref_tindak_pidana').get().c;
+    if (jumlahRef === 0) {
+      const seedPath = path.join(__dirname, 'db', 'ref-tindak-pidana.json');
+      if (fs.existsSync(seedPath)) {
+        const seedRef = JSON.parse(fs.readFileSync(seedPath, 'utf8'));
+        const insRef = db.prepare('INSERT INTO ref_tindak_pidana (perkara,pasal,undang_undang,aturan_uu,pasal_uu_perkara,kategori,kategori_nama,tindak_pidana,perlu_dilengkapi) VALUES (?,?,?,?,?,?,?,?,?)');
+        for (const r of seedRef) insRef.run(r.perkara || null, r.pasal || null, r.undang_undang || null, r.aturan_uu || null, r.pasal_uu_perkara || null, r.kategori ?? null, r.kategori_nama || null, r.tindak_pidana || null, r.perlu_dilengkapi ? 1 : 0);
+        console.log(`Migrasi v1.5: ref_tindak_pidana di-seed ${seedRef.length} baris`);
+      }
+    }
+  } catch (e) { console.log('Migrasi v1.5: seed ref_tindak_pidana dilewati:', e.message); }
+  // (f) kolom baru klien/litmas/sidang untuk referensi + impor TPP.
+  addCol('klien', 'kategori_tindak_pidana', 'TEXT');
+  addCol('klien', 'ref_tindak_pidana_id', 'INTEGER');
+  addCol('litmas', 'pasal', 'TEXT');
+  addCol('litmas', 'tindak_pidana_id', 'INTEGER');
+  addCol('litmas', 'ref_tindak_pidana_id', 'INTEGER');
+  addCol('sidang_klien', 'jenis_usulan', 'TEXT');
+  addCol('sidang_klien', 'is_limpah', 'INTEGER DEFAULT 0');
+  addCol('sidang_klien', 'rri_kategori', 'TEXT');
+  addCol('sidang_klien', 'ispn_nilai', 'TEXT');
+  addCol('sidang_klien', 'faktor_kriminogenik', 'TEXT');
+  addCol('sidang_klien', 'latar_belakang', 'TEXT');
+  addCol('sidang_klien', 'kelengkapan', 'TEXT');
+  addCol('sidang_klien', 'draft_litmas_url', 'TEXT');
+  addCol('sidang_klien', 'pencatat_email', 'TEXT');
+  addCol('sidang_klien', 'anev_pk', 'TEXT');
+  addCol('sidang_klien', 'no_register_litmas_lama', 'TEXT');
+  addCol('sidang_klien', 'litmas_tidak_ditemukan', 'INTEGER DEFAULT 0');
+  addCol('sidang_klien', 'kategori_tindak_pidana', 'TEXT');
+  addCol('sidang_klien', 'asal_permohonan', 'TEXT');
+  addCol('sidang_klien', 'legacy_json', 'TEXT');
+  try { db.exec('CREATE INDEX IF NOT EXISTS idx_sidang_klien_litmas ON sidang_klien(litmas_id)'); } catch (e) { /* abaikan */ }
+  // (g) 4 tabel referensi master (file ref 4 kolom; seed JSON di db/).
+  db.exec(`CREATE TABLE IF NOT EXISTS ref_upt_aph (id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT UNIQUE NOT NULL, jenis TEXT NOT NULL DEFAULT 'APH' CHECK (jenis IN ('LAPAS','RUTAN','LPKA','BAPAS','APH','LAINNYA')), created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')))`);
+  db.exec(`CREATE TABLE IF NOT EXISTS ref_pendidikan (id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT UNIQUE NOT NULL, urutan INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')))`);
+  db.exec(`CREATE TABLE IF NOT EXISTS ref_pekerjaan (id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT UNIQUE NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')))`);
+  db.exec(`CREATE TABLE IF NOT EXISTS ref_hubungan (id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT UNIQUE NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')))`);
+  // (h) kode Litmas (file ref-kode-litmas; 42 baris). 'Asimilasi di Rumah'
+  // tanpa kode tetap di-seed (kode NULL) — perlu ditanyakan ke Fayhsa.
+  db.exec(`CREATE TABLE IF NOT EXISTS ref_jenis_litmas (id INTEGER PRIMARY KEY AUTOINCREMENT, kelompok TEXT NOT NULL CHECK (kelompok IN ('DEWASA','ANAK','PENDAMPINGAN_ANAK','UMUM')), jenis TEXT NOT NULL, kode TEXT, nama_litmas TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')))`);
+  const seedJson = (tabel, berkas, kolom) => {
+    try {
+      const jumlah = db.prepare(`SELECT COUNT(*) c FROM ${tabel}`).get().c;
+      if (jumlah > 0) return;
+      const seedPath = path.join(__dirname, 'db', berkas);
+      if (!fs.existsSync(seedPath)) return;
+      const seed = JSON.parse(fs.readFileSync(seedPath, 'utf8'));
+      const ins = db.prepare(`INSERT OR IGNORE INTO ${tabel} (${kolom.join(',')}) VALUES (${kolom.map(() => '?').join(',')})`);
+      for (const r of seed) ins.run(...kolom.map(k => r[k] ?? null));
+      console.log(`Migrasi v1.5: ${tabel} di-seed ${seed.length} baris`);
+    } catch (e) { console.log(`Migrasi v1.5: seed ${tabel} dilewati:`, e.message); }
+  };
+  seedJson('ref_upt_aph', 'ref-upt-aph.json', ['nama', 'jenis']);
+  seedJson('ref_pendidikan', 'ref-pendidikan.json', ['nama', 'urutan']);
+  seedJson('ref_pekerjaan', 'ref-pekerjaan.json', ['nama']);
+  seedJson('ref_hubungan', 'ref-hubungan.json', ['nama']);
+  seedJson('ref_jenis_litmas', 'ref-jenis-litmas.json', ['kelompok', 'jenis', 'kode', 'nama_litmas']);
+  // (i) jenis Litmas baru dari tabel kode: CMK (Cuti Mengunjungi Keluarga)
+  // dan PENDAMPINGAN (pendampingan anak pra-ajudikasi). Keduanya tidak
+  // muncul di file data, tapi valid dan harus didukung.
+  const insJenis2 = db.prepare('INSERT OR IGNORE INTO jenis_litmas (kode,nama,hari_kerja,tahap,kategori) VALUES (?,?,?,?,?)');
+  insJenis2.run('CMK', 'Cuti Mengunjungi Keluarga', 7, 'PASCA_AJUDIKASI', 'Umum');
+  insJenis2.run('PENDAMPINGAN', 'Pendampingan Anak', 3, 'PRA_AJUDIKASI', 'Anak');
+}
+migrateV15();
+
 function seedUsers() {
   const count = db.prepare('SELECT COUNT(*) c FROM users').get().c;
   if (count > 0) return;
@@ -345,6 +517,7 @@ function tahapDariJenis(kodeJenis) {
 function jenisLayananDariProgram(program) {
   const p = String(program || '').trim().toUpperCase();
   if (p === 'DIVERSI') return 'Diversi';
+  if (p === 'ANAK_DI_BAWAH_12') return 'Diversi'; // v1.5: anak <12 thn ditangani via diversi
   if (p === 'PENGAWASAN') return 'Pengawasan';
   return 'Pembimbingan';
 }
@@ -514,6 +687,90 @@ app.get('/api/dasar-hukum', requireAuth, (req, res) => {
     { nama: 'Penguatan Tata Kelola Litmas', nomor: 'SE PAS-1736.PK.07.01/2026', tahun: 2026, keterangan: 'Litmas paling lama 7 hari kerja (dewasa) dan 3 hari kerja (anak)' },
   ]);
 });
+// ---------- Referensi baru v1.5 (tabel ref_*) ----------
+// Rute spesifik ini HARUS terdaftar sebelum rute generik /api/ref/:type di
+// bawah (Express mencocokkan berdasarkan urutan pendaftaran).
+const REF_BARU = {
+  'tindak-pidana': { table: 'ref_tindak_pidana', cols: ['perkara', 'pasal', 'undang_undang', 'aturan_uu', 'pasal_uu_perkara', 'kategori', 'kategori_nama', 'tindak_pidana', 'perlu_dilengkapi'], order: 'id', searchCols: ['perkara', 'pasal', 'undang_undang', 'tindak_pidana', 'pasal_uu_perkara'] },
+  'upt-aph': { table: 'ref_upt_aph', cols: ['nama', 'jenis'], order: 'nama', searchCols: ['nama'] },
+  'pendidikan': { table: 'ref_pendidikan', cols: ['nama', 'urutan'], order: 'urutan, id', searchCols: ['nama'] },
+  'pekerjaan': { table: 'ref_pekerjaan', cols: ['nama'], order: 'nama', searchCols: ['nama'] },
+  'hubungan': { table: 'ref_hubungan', cols: ['nama'], order: 'id', searchCols: ['nama'] },
+  'jenis-litmas': { table: 'ref_jenis_litmas', cols: ['kelompok', 'jenis', 'kode', 'nama_litmas'], order: 'kelompok, id', searchCols: ['jenis', 'kode', 'nama_litmas'] },
+};
+const REF_BARU_ROLES = ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'ADMIN_TU'];
+for (const [key, cfg] of Object.entries(REF_BARU)) {
+  app.get(`/api/ref/${key}`, requireAuth, (req, res) => {
+    const q = (req.query.q || '').trim();
+    const filterKolom = { 'tindak-pidana': ['kategori', 'undang_undang', 'perlu_dilengkapi'], 'upt-aph': ['jenis'], 'jenis-litmas': ['kelompok'] };
+    let sqlWhere = '1=1', sqlParams = [];
+    if (q) {
+      sqlWhere += ' AND (' + cfg.searchCols.map(c => `${c} LIKE ?`).join(' OR ') + ')';
+      sqlParams = cfg.searchCols.map(() => `%${q}%`);
+    }
+    for (const col of (filterKolom[key] || [])) {
+      if (req.query[col] !== undefined && req.query[col] !== '') { sqlWhere += ` AND ${col} = ?`; sqlParams.push(req.query[col]); }
+    }
+    const total = db.prepare(`SELECT COUNT(*) c FROM ${cfg.table} WHERE ${sqlWhere}`).get(...sqlParams).c;
+    if (req.query.page == null && req.query.limit == null) {
+      const rows = db.prepare(`SELECT * FROM ${cfg.table} WHERE ${sqlWhere} ORDER BY ${cfg.order} LIMIT 500`).all(...sqlParams);
+      return res.json({ rows, total, page: 1, limit: 500, totalPages: 1 });
+    }
+    const { page, limit, offset } = pageParams(req);
+    const rows = db.prepare(`SELECT * FROM ${cfg.table} WHERE ${sqlWhere} ORDER BY ${cfg.order} LIMIT ? OFFSET ?`).all(...sqlParams, limit, offset);
+    res.json({ rows, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) });
+  });
+  app.post(`/api/ref/${key}`, requireAuth, requireRoles(...REF_BARU_ROLES), (req, res) => {
+    const b = req.body || {};
+    const vals = cfg.cols.map(c => b[c] ?? null);
+    if (!vals[0] && !vals[1]) return res.status(400).json({ error: 'Nama/perkara wajib diisi' });
+    if (key === 'tindak-pidana') {
+      if (vals[5] !== null && vals[5] !== undefined && vals[5] !== '') {
+        vals[5] = Number(vals[5]);
+        vals[6] = KATEGORI_TP[String(vals[5])] || vals[6] || null;
+      }
+      vals[8] = (!vals[5] || !vals[7]) ? 1 : 0;
+    }
+    try {
+      const info = db.prepare(`INSERT INTO ${cfg.table} (${cfg.cols.join(',')}) VALUES (${cfg.cols.map(() => '?').join(',')})`).run(...vals);
+      if (key === 'tindak-pidana') petaNamaTP = null;
+      res.json({ ok: true, id: info.lastInsertRowid });
+    } catch (e) { res.status(400).json({ error: 'Gagal menyimpan (kemungkinan duplikat): ' + e.message }); }
+  });
+  app.put(`/api/ref/${key}/:id`, requireAuth, requireRoles(...REF_BARU_ROLES), (req, res) => {
+    const b = req.body || {};
+    const lama = db.prepare(`SELECT * FROM ${cfg.table} WHERE id=?`).get(req.params.id);
+    if (!lama) return res.status(404).json({ error: 'Data tidak ditemukan' });
+    const vals = cfg.cols.map(c => (b[c] !== undefined ? b[c] : lama[c]));
+    if (key === 'tindak-pidana') {
+      if (vals[5] !== null && vals[5] !== undefined && vals[5] !== '') {
+        vals[5] = Number(vals[5]);
+        vals[6] = KATEGORI_TP[String(vals[5])] || vals[6] || null;
+      }
+      vals[8] = (!vals[5] || !vals[7]) ? 1 : 0;
+    }
+    db.prepare(`UPDATE ${cfg.table} SET ${cfg.cols.map(c => `${c}=?`).join(',')} WHERE id=?`).run(...vals, req.params.id);
+    if (key === 'tindak-pidana') petaNamaTP = null;
+    res.json({ ok: true });
+  });
+  app.delete(`/api/ref/${key}/:id`, requireAuth, requireRoles(...REF_BARU_ROLES), (req, res) => {
+    try { db.prepare(`DELETE FROM ${cfg.table} WHERE id=?`).run(req.params.id); if (key === 'tindak-pidana') petaNamaTP = null; res.json({ ok: true }); }
+    catch (e) { res.status(400).json({ error: 'Tidak bisa dihapus: masih dipakai data lain' }); }
+  });
+}
+app.get('/api/ref/tindak-pidana/meta', requireAuth, (req, res) => {
+  const kategori = db.prepare('SELECT kategori, COUNT(*) jumlah FROM ref_tindak_pidana GROUP BY kategori ORDER BY kategori').all();
+  const uu = db.prepare("SELECT undang_undang, COUNT(*) jumlah FROM ref_tindak_pidana WHERE undang_undang IS NOT NULL AND undang_undang<>'' GROUP BY undang_undang ORDER BY jumlah DESC").all();
+  const total = db.prepare('SELECT COUNT(*) c FROM ref_tindak_pidana').get().c;
+  const perluDilengkapi = db.prepare('SELECT COUNT(*) c FROM ref_tindak_pidana WHERE perlu_dilengkapi=1').get().c;
+  res.json({ kategori, uu, total, perluDilengkapi, kategoriNama: KATEGORI_TP });
+});
+app.get('/api/ref/jenis-litmas/meta', requireAuth, (req, res) => {
+  const kelompok = db.prepare('SELECT kelompok, COUNT(*) jumlah FROM ref_jenis_litmas GROUP BY kelompok ORDER BY kelompok').all();
+  const total = db.prepare('SELECT COUNT(*) c FROM ref_jenis_litmas').get().c;
+  const tanpaKode = db.prepare("SELECT COUNT(*) c FROM ref_jenis_litmas WHERE kode IS NULL OR kode=''").get().c;
+  res.json({ kelompok, total, tanpaKode });
+});
 app.get('/api/ref/:type', requireAuth, (req, res) => {
   const r = REF_TABLES[req.params.type];
   if (!r) return res.status(404).json({ error: 'Referensi tidak dikenal' });
@@ -567,7 +824,7 @@ app.get('/api/klien', requireAuth, (req, res) => {
   const s = klienScope(req.user);
   const q = (req.query.q || '').trim();
   let where = s.where, params = [...s.params];
-  if (q) { where += ' AND (k.nama LIKE ? OR k.no_registrasi LIKE ?)'; params.push(`%${q}%`, `%${q}%`); }
+  if (q) { where += ' AND (k.nama LIKE ? OR k.no_registrasi LIKE ? OR k.no_register_lama LIKE ?)'; params.push(`%${q}%`, `%${q}%`, `%${q}%`); }
   if (req.query.status) { where += ' AND k.status = ?'; params.push(req.query.status); }
   if (req.query.program) { where += ' AND k.jenis_program = ?'; params.push(req.query.program); }
   if (req.query.kategori) { where += ' AND k.kategori = ?'; params.push(req.query.kategori); }
@@ -617,12 +874,25 @@ app.post('/api/klien', requireAuth, requireRoles('KEPALA', 'KASI', 'KASUBSI_REGI
       ? tambahHariKalender(b.tgl_pemberitahuan_putusan, 7) : null);
   const cols = ['no_registrasi','nama','nik','tgl_lahir','jenis_kelamin','kategori','alamat','provinsi_id','kota_id','kecamatan_id','kelurahan_id','no_hp','penjamin_nama','penjamin_hubungan','penjamin_hp','tindak_pidana_id','pasal','jenis_program','asal','tgl_mulai','tgl_akhir','masa_pengawasan_bulan','pk_id','status','asesmen_risiko','catatan',
     'tempat_lahir','kewarganegaraan','agama','pekerjaan','pendidikan_terakhir','lama_pidana','instansi_penahan','perkara_lain','perkara_lain_rincian','residivis','riwayat_medis','tgl_terima','tgl_daftar','tgl_tunjuk_pk','tgl_pengenalan','no_laporan_polisi','no_putusan','tgl_putusan','hasil_putusan','identitas_aparat','tuntutan','hasil_diversi','lembaga_rujukan','barang_bukti','kode_buku','no_urut_buku',
-    'jenis_penyerahan','lokasi_serah_terima','wajib_sidik_jari','buku_bantu','tgl_serah_terima_pos','pernyataan_kesanggupan','pernyataan_kesanggupan_tgl','tgl_pemberitahuan_putusan','tgl_batas_lapor_diri'];
+    'jenis_penyerahan','lokasi_serah_terima','wajib_sidik_jari','buku_bantu','tgl_serah_terima_pos','pernyataan_kesanggupan','pernyataan_kesanggupan_tgl','tgl_pemberitahuan_putusan','tgl_batas_lapor_diri',
+    'no_register_lama','no_register_litmas_lama','no_sk','tgl_sk','vonis','no_eksekusi','tgl_eksekusi','tahap_bimbingan',
+    'kategori_tindak_pidana','ref_tindak_pidana_id'];
   const nilai = { ...b, nik: nik || null, perkara_lain: toIntBool(b.perkara_lain), residivis: toIntBool(b.residivis),
     kode_buku: b.kode_buku || kode.kode_buku, no_urut_buku: b.no_urut_buku != null ? Number(b.no_urut_buku) : kode.no_urut_buku,
     wajib_sidik_jari: wajibSidik != null ? wajibSidik : (toIntBool(b.wajib_sidik_jari) ?? 0),
     pernyataan_kesanggupan: toIntBool(b.pernyataan_kesanggupan),
     tgl_batas_lapor_diri: batasLaporDiri };
+  // v1.5 — pasal dipilih dari ref_tindak_pidana: tindak pidana + kategori
+  // terisi otomatis dari baris referensi itu (bila tindak pidana belum dipilih).
+  if (b.ref_tindak_pidana_id) {
+    const ref = db.prepare('SELECT * FROM ref_tindak_pidana WHERE id=?').get(Number(b.ref_tindak_pidana_id));
+    if (ref) {
+      const tpRes = resolveTindakPidana(ref.tindak_pidana || ref.perkara, b.pasal || ref.pasal, b.uu || ref.undang_undang);
+      nilai.ref_tindak_pidana_id = ref.id;
+      if (!nilai.tindak_pidana_id && tpRes.tindak_pidana_id) nilai.tindak_pidana_id = tpRes.tindak_pidana_id;
+      if (!nilai.kategori_tindak_pidana && tpRes.kategori_nama) nilai.kategori_tindak_pidana = tpRes.kategori_nama;
+    }
+  }
   try {
     const info = db.prepare(`INSERT INTO klien (${cols.join(',')},created_by) VALUES (${cols.map(() => '?').join(',')},?)`)
       .run(...cols.map(c => nilai[c] ?? null), req.user.id);
@@ -968,13 +1238,23 @@ app.post('/api/litmas', requireAuth, (req, res) => {
   if (String(b.jenis_litmas || '').toUpperCase() === 'ANTAR_BAPAS' && !deadlinePemenuhan) {
     deadlinePemenuhan = tambahHariKerja(tglDiterima, k.kategori === 'Anak' ? 2 : 3);
   }
-  const info = db.prepare('INSERT INTO litmas (klien_id,no_permintaan,pemohon,tgl_permintaan,deadline,pk_id,jalur_kuhap,pasal54,status,rekomendasi,jenis_litmas,tgl_diterima,kelengkapan,alasan_penolakan,penilaian_mutu,deadline_alasan,penjamin_nama,penjamin_hubungan,penjamin_ktp,penjamin_kk,penjamin_alamat,penjamin_pernyataan,bapas_asal,bapas_tujuan,deadline_pemenuhan_data,penggalian_penjamin,penggalian_masyarakat,penggalian_pemerintah,penggalian_lain,penjamin_tempat_tgl_lahir,penjamin_telp) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+  // v1.5 — pasal dari ref_tindak_pidana (bila dipilih di form Litmas):
+  // tindak pidana + kategori terisi otomatis dari baris referensi itu.
+  let tpLitmas = { tindak_pidana_id: null, ref_id: null };
+  if (b.ref_tindak_pidana_id) {
+    const ref = db.prepare('SELECT * FROM ref_tindak_pidana WHERE id=?').get(Number(b.ref_tindak_pidana_id));
+    if (ref) tpLitmas = resolveTindakPidana(ref.tindak_pidana || ref.perkara, b.pasal || ref.pasal, b.uu || ref.undang_undang);
+  } else if (b.tindak_pidana || b.pasal) {
+    tpLitmas = resolveTindakPidana(b.tindak_pidana, b.pasal, b.uu);
+  }
+  const info = db.prepare('INSERT INTO litmas (klien_id,no_permintaan,pemohon,tgl_permintaan,deadline,pk_id,jalur_kuhap,pasal54,status,rekomendasi,jenis_litmas,tgl_diterima,kelengkapan,alasan_penolakan,penilaian_mutu,deadline_alasan,penjamin_nama,penjamin_hubungan,penjamin_ktp,penjamin_kk,penjamin_alamat,penjamin_pernyataan,bapas_asal,bapas_tujuan,deadline_pemenuhan_data,penggalian_penjamin,penggalian_masyarakat,penggalian_pemerintah,penggalian_lain,penjamin_tempat_tgl_lahir,penjamin_telp,pasal,tindak_pidana_id,ref_tindak_pidana_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
     .run(b.klien_id, b.no_permintaan || null, b.pemohon || null, b.tgl_permintaan || null, deadline, b.pk_id || req.user.id, b.jalur_kuhap || null, b.pasal54 || null, b.status || 'Masuk', b.rekomendasi || null,
       b.jenis_litmas || null, tglDiterima, b.kelengkapan || null, b.alasan_penolakan || null, b.penilaian_mutu || null, deadlineAlasan,
       b.penjamin_nama || null, b.penjamin_hubungan || null, b.penjamin_ktp || null, b.penjamin_kk || null, b.penjamin_alamat || null, toIntBool(b.penjamin_pernyataan),
       b.bapas_asal || null, b.bapas_tujuan || null, deadlinePemenuhan,
       b.penggalian_penjamin || null, b.penggalian_masyarakat || null, b.penggalian_pemerintah || null, b.penggalian_lain || null,
-      b.penjamin_tempat_tgl_lahir || null, b.penjamin_telp || null);
+      b.penjamin_tempat_tgl_lahir || null, b.penjamin_telp || null,
+      b.pasal || null, b.tindak_pidana_id || tpLitmas.tindak_pidana_id, tpLitmas.ref_id);
   logAkt(b.klien_id, req.user.id, 'Litmas dibuat', `Permintaan ${b.no_permintaan || ''} (${b.pemohon || ''})${b.jenis_litmas ? ` — ${b.jenis_litmas}` : ''}, deadline ${deadline || '-'}`);
   res.json({ ok: true, id: info.lastInsertRowid, deadline, deadline_pemenuhan_data: deadlinePemenuhan });
 });
@@ -984,9 +1264,19 @@ app.put('/api/litmas/:id', requireAuth, (req, res) => {
   const k = getKlienFor(req.user, l.klien_id);
   if (!k || k === 'forbidden') return res.status(403).json({ error: 'Tidak berhak' });
   const b = req.body || {};
+  // v1.5 — pasal dari ref_tindak_pidana (bila dipilih di form Litmas).
+  if (b.ref_tindak_pidana_id) {
+    const ref = db.prepare('SELECT * FROM ref_tindak_pidana WHERE id=?').get(Number(b.ref_tindak_pidana_id));
+    if (ref) {
+      const tpRes = resolveTindakPidana(ref.tindak_pidana || ref.perkara, b.pasal || ref.pasal, b.uu || ref.undang_undang);
+      if (b.tindak_pidana_id === undefined && tpRes.tindak_pidana_id) b.tindak_pidana_id = tpRes.tindak_pidana_id;
+      b.ref_tindak_pidana_id = ref.id;
+    }
+  }
   // v1.3 — living document: field yang diizinkan diubah, nilai baru vs lama.
   const boleh = ['status', 'rekomendasi', 'pk_id', 'deadline', 'jenis_litmas', 'tgl_diterima', 'tgl_permintaan', 'no_permintaan', 'pemohon', 'jalur_kuhap', 'pasal54', 'kelengkapan', 'alasan_penolakan', 'penilaian_mutu', 'deadline_alasan', 'penjamin_nama', 'penjamin_hubungan', 'penjamin_ktp', 'penjamin_kk', 'penjamin_alamat', 'penjamin_pernyataan',
-    'bapas_asal', 'bapas_tujuan', 'deadline_pemenuhan_data', 'penggalian_penjamin', 'penggalian_masyarakat', 'penggalian_pemerintah', 'penggalian_lain', 'penjamin_tempat_tgl_lahir', 'penjamin_telp'];
+    'bapas_asal', 'bapas_tujuan', 'deadline_pemenuhan_data', 'penggalian_penjamin', 'penggalian_masyarakat', 'penggalian_pemerintah', 'penggalian_lain', 'penjamin_tempat_tgl_lahir', 'penjamin_telp',
+    'pasal', 'tindak_pidana_id', 'ref_tindak_pidana_id'];
   const baru = {};
   for (const f of boleh) {
     if (f === 'penjamin_pernyataan') baru[f] = b[f] !== undefined ? toIntBool(b[f]) : l[f];
@@ -1499,11 +1789,364 @@ function parseCSV(text) {
   if (field !== '' || row.length) { row.push(field); rows.push(row); }
   return rows.filter(r => !(r.length === 1 && r[0].trim() === ''));
 }
-const IMPORT_CSV_HEADER = 'nama,nik,kategori,jenis_kelamin,tgl_lahir,provinsi,kota,kecamatan,kelurahan,alamat,no_hp,penjamin_nama,penjamin_hubungan,penjamin_hp,tindak_pidana,jenis_program,masa_pengawasan_bulan,total_jam_kerja_sosial,asal,tgl_mulai,tgl_akhir,pk,asesmen_risiko,status,no_registrasi,tempat_lahir,kewarganegaraan,agama,pekerjaan,pendidikan_terakhir,lama_pidana,instansi_penahan,perkara_lain,residivis,riwayat_medis,no_laporan_polisi,no_putusan,tgl_putusan,hasil_putusan,tahap';
+// ---------- Helpers impor & migrasi v1.5 ----------
+// normalisasiNama HARUS sama persis dengan normalisasi_nama() di
+// migrasi-klien/migrasi_lib.py (konverter). Bila mengubah salah satu,
+// ubah juga yang lain dan uji ulang impor.
+const GELAR_NAMA = new Set(['alm', 'almarhum', 'als', 'alias', 'bin', 'binti']);
+function normalisasiNama(n) {
+  return String(n || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ')
+    .split(/\s+/).filter(w => w && !GELAR_NAMA.has(w)).join(' ');
+}
+// Gelar akademik/profesi di akhir nama PK (', S.H.', ' S.Sos', dsb.) diabaikan
+// saat mencocokkan nama PK sumber dengan user Monalisa.
+const GELAR_PK = ['s.h', 'm.h', 's.sos', 's.pd', 'm.si', 's.e', 's.kom', 's.psi', 's.ip', 's.st', 'm.m', 'drs', 'dr', 's.hum', 'm.kn', 's.ap'];
+function normalisasiNamaPK(n) {
+  let s = String(n || '').toLowerCase().replace(/[.,]/g, ' ').replace(/\s+/g, ' ').trim();
+  let berubah = true;
+  while (berubah) {
+    berubah = false;
+    for (const g of GELAR_PK) {
+      if (s.endsWith(' ' + g)) { s = s.slice(0, -(g.length + 1)).trim(); berubah = true; }
+    }
+  }
+  return s;
+}
+function resolvePK(v) {
+  if (!v) return null;
+  const r = db.prepare(`SELECT id FROM users WHERE peran='PK' AND aktif=1 AND (LOWER(username)=LOWER(?) OR LOWER(nama)=LOWER(?))`).get(v, v);
+  if (r) return r.id;
+  const norm = normalisasiNamaPK(v);
+  if (!norm) return null;
+  for (const u of db.prepare(`SELECT id, nama FROM users WHERE peran='PK' AND aktif=1`).all()) {
+    if (normalisasiNamaPK(u.nama) === norm) return u.id;
+  }
+  return null;
+}
+function resolveRef(table, name) {
+  if (!name) return null;
+  const r = db.prepare(`SELECT id FROM ${table} WHERE LOWER(nama) = LOWER(?)`).get(name);
+  return r ? r.id : null;
+}
+// Kategori tindak pidana 1-6 (file REF Tindak Pidana). Label diturunkan dari
+// isi file; sementara, menunggu konfirmasi Fayhsa. HARUS sama dengan
+// KATEGORI_TP di migrasi_lib.py.
+const KATEGORI_TP = {
+  '1': 'Politik / Makar / Keamanan Negara',
+  '2': 'Pidana Khusus (UU sektoral, korupsi, terorisme, pembunuhan)',
+  '3': 'Pemalsuan / Penipuan / Kesusilaan / Mata Uang',
+  '4': 'Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)',
+  '5': 'Ketertiban / Harta Benda (pencurian, pemerasan, pengancaman, pembakaran)',
+  '6': 'Pelanggaran / Penadahan / Perjudian',
+};
+// Seragamkan nama UU: 'KUHP 2023' == 'UU No. 1 Tahun 2023' (KUHP baru);
+// 'UU No.1 Tahun 2024' -> 'UU No. 1 Tahun 2024'; bagian '/ ...' dibuang.
+function normalisasiUU(u) {
+  if (!u) return '';
+  let s = String(u).trim();
+  if (['#VALUE!', '#N/A', '#REF!', '0', '-'].includes(s)) return '';
+  s = s.split('/')[0].trim().replace(/\s+/g, ' ');
+  if (/^kuhp 2023$/i.test(s)) return 'UU No. 1 Tahun 2023';
+  s = s.replace(/^UU\s+No\.?\s*(\d+)\s+Tahun\s+(\d{4})/i, 'UU No. $1 Tahun $2');
+  s = s.replace(/^UU\s+Darurat\s+No\.?\s*(\d+)\s+Tahun\s+(\d{4})/i, 'UU Darurat No. $1 Tahun $2');
+  return s;
+}
+function normalisasiNamaTP(nama) {
+  if (!nama) return '';
+  return String(nama).toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function angkaPasal(pasal) {
+  if (!pasal) return '';
+  const m = String(pasal).trim().match(/^(\d+[a-z]?)/i);
+  return m ? m[1] : '';
+}
+// Cari baris ref_tindak_pidana. Urutan: (1) pasal + UU (paling kuat —
+// pasal yang sama di UU berbeda adalah tindak pidana berbeda, cth. Pasal
+// 114 KUHP (Politik/Makar) vs Pasal 114 UU 35/2009 (Narkotika)); (2) nama
+// tindak pidana / perkara (nama dasar, tanpa imbuhan '(ITE)').
+// Mengembalikan baris ref atau null.
+// Cache peta nama tindak pidana (nama dinormalisasi kedua sisi) —
+// pencocokan nama HARUS di JS, bukan di SQL: normalisasiNamaTP mengubah
+// '/' menjadi spasi, sedangkan SQL membandingkan dengan kolom mentah,
+// sehingga nama ber-'/' (mis. 'Senjata Api/ Senjata Tajam',
+// 'Perdagangan Manusia/Trafficking') tidak pernah cocok di SQL.
+// Dibuat malas saat pertama dipakai; dihapus setiap kali ref berubah.
+let petaNamaTP = null;
+function buatPetaNamaTP() {
+  if (petaNamaTP) return petaNamaTP;
+  const peta = new Map();
+  for (const r of db.prepare('SELECT * FROM ref_tindak_pidana ORDER BY id').all()) {
+    for (const kunci of [r.tindak_pidana, r.perkara]) {
+      const n = normalisasiNamaTP(kunci);
+      if (!n) continue;
+      if (!peta.has(n)) peta.set(n, []);
+      peta.get(n).push(r);
+    }
+  }
+  petaNamaTP = peta;
+  return peta;
+}
+function cariRefTindakPidana({ pasal, uu, tindakPidana }) {
+  const psl = angkaPasal(pasal);
+  const uuN = normalisasiUU(uu);
+  if (psl && uuN) {
+    const r = db.prepare("SELECT * FROM ref_tindak_pidana WHERE pasal=? AND undang_undang=? ORDER BY (tindak_pidana IS NULL OR tindak_pidana=''), id LIMIT 1").get(psl, uuN);
+    if (r) return { ref: r, cara: 'pasal_uu' };
+  }
+  if (psl && !uuN) {
+    // Pasal tanpa UU: hanya pakai bila nomor pasal itu unik di ref.
+    const rows = db.prepare('SELECT * FROM ref_tindak_pidana WHERE pasal=?').all(psl);
+    const uuUnik = [...new Set(rows.map(x => x.undang_undang))];
+    if (rows.length && uuUnik.length === 1) return { ref: rows[0], cara: 'pasal_unik' };
+  }
+  const namaN = normalisasiNamaTP(tindakPidana);
+  if (namaN) {
+    const rows = (buatPetaNamaTP().get(namaN) || []).slice();
+    if (rows.length) {
+      // Bila UU diketahui, utamakan baris dengan UU itu; bila tidak, utamakan
+      // baris yang kategorinya terisi, lalu KUHP 2023 (UU 1/2023).
+      let pilih = rows;
+      if (uuN) { const cocok = rows.filter(x => x.undang_undang === uuN); if (cocok.length) pilih = cocok; }
+      pilih.sort((a, b) => ((b.kategori ? 1 : 0) - (a.kategori ? 1 : 0)) || ((b.undang_undang === 'UU No. 1 Tahun 2023') - (a.undang_undang === 'UU No. 1 Tahun 2023')) || (a.id - b.id));
+      return { ref: pilih[0], cara: 'nama' };
+    }
+  }
+  return null;
+}
+// Apakah nomor pasal (dengan UU bila ada) terdapat di ref_tindak_pidana?
+// Dipakai untuk melaporkan pasal yang tidak ada di referensi.
+function pasalDiRef(pasal, uu) {
+  const psl = angkaPasal(pasal);
+  if (!psl) return false;
+  const uuN = normalisasiUU(uu);
+  if (uuN) return !!db.prepare('SELECT 1 FROM ref_tindak_pidana WHERE pasal=? AND undang_undang=?').get(psl, uuN);
+  return !!db.prepare('SELECT 1 FROM ref_tindak_pidana WHERE pasal=?').get(psl);
+}
+// Resolusi tindak pidana untuk impor/form: cari di ref_tindak_pidana dulu;
+// bila tidak ada, pastikan ada baris di tabel tindak_pidana sederhana
+// (dibuat bila belum ada, kategori 'Migrasi Excel 2026') agar teks aslinya
+// tidak hilang. Mengembalikan { tindak_pidana_id, ref_id, kategori_nama,
+// cara } — cara 'tidak_ditemukan' bila tidak ada di ref pasal.
+function resolveTindakPidana(nama, pasal, uu) {
+  const hit = cariRefTindakPidana({ pasal, uu, tindakPidana: nama });
+  const namaRef = hit && (hit.ref.tindak_pidana || hit.ref.perkara);
+  const namaPakai = namaRef || nama;
+  let tpId = namaPakai ? resolveRef('tindak_pidana', namaPakai) : null;
+  if (!tpId && namaPakai) {
+    const info = db.prepare(`INSERT INTO tindak_pidana (nama, kategori) SELECT ?, 'Migrasi Excel 2026' WHERE NOT EXISTS (SELECT 1 FROM tindak_pidana WHERE LOWER(nama)=LOWER(?))`).run(namaPakai, namaPakai);
+    tpId = info.lastInsertRowid || resolveRef('tindak_pidana', namaPakai);
+  }
+  return {
+    tindak_pidana_id: tpId,
+    ref_id: hit ? hit.ref.id : null,
+    kategori_nama: hit && hit.ref.kategori ? (KATEGORI_TP[String(hit.ref.kategori)] || null) : null,
+    cara: hit ? hit.cara : 'tidak_ditemukan',
+    ref: hit ? hit.ref : null,
+  };
+}
+// Alias segmen kode di Nomor Register Litmas lama -> kode jenis_litmas.
+// Kunci = segmen dinormalisasi (huruf kecil, tanpa titik/spasi/tanda hubung).
+// HARUS sama dengan KODE_REGISTER_KE_JENIS di migrasi_lib.py.
+// 'Wal' (Lit.Wal.An, 194 baris, Jenis selalu Pembinaan Awal) dan 'I.D.'
+// (Lit.I.D.An, 116 baris, Jenis selalu Perawatan) dipetakan dari bukti
+// kolom Jenis — perlu konfirmasi Fayhsa (lihat LAPORAN-PEMETAAN.md).
+const KODE_REGISTER_KE_JENIS = {
+  pb: 'PB', pban: 'PB', pbd: 'PB', litpb: 'PB', litpban: 'PB',
+  cb: 'CB', cban: 'CB', cbd: 'CB', litcb: 'CB', litcban: 'CB',
+  cmb: 'CMB', cmbd: 'CMB', litcmb: 'CMB',
+  cmk: 'CMK', cmkd: 'CMK', litcmk: 'CMK',
+  ass: 'ASIMILASI', assd: 'ASIMILASI', litass: 'ASIMILASI',
+  asirum: 'ASIMILASI_NON_PIHAK3', litasirum: 'ASIMILASI_NON_PIHAK3', litasiruman: 'ASIMILASI_NON_PIHAK3',
+  perpid: 'PERUBAHAN_PIDANA', litperpid: 'PERUBAHAN_PIDANA', perpidd: 'PERUBAHAN_PIDANA',
+  perubahanpidana: 'PERUBAHAN_PIDANA', litperubahanpidana: 'PERUBAHAN_PIDANA',
+  grasi: 'GRASI', grasid: 'GRASI', litgrasi: 'GRASI',
+  pindah: 'ANTAR_BAPAS', pindahd: 'ANTAR_BAPAS', litpindah: 'ANTAR_BAPAS', pindbim: 'ANTAR_BAPAS',
+  rwt: 'PERAWATAN_LPAS', rwtd: 'PERAWATAN_LPAS', litrwt: 'PERAWATAN_LPAS',
+  awal: 'PEMBINAAN_AWAL', awald: 'PEMBINAAN_AWAL', litawal: 'PEMBINAAN_AWAL', litawalan: 'PEMBINAAN_AWAL',
+  wal: 'PEMBINAAN_AWAL', litwal: 'PEMBINAAN_AWAL', litwalan: 'PEMBINAAN_AWAL',
+  bimb: 'PEMBINAAN_AWAL', bimbd: 'PEMBINAAN_AWAL', litbimb: 'PEMBINAAN_AWAL', litbimban: 'PEMBINAAN_AWAL',
+  bimbawal: 'PEMBINAAN_AWAL', litbimbawal: 'PEMBINAAN_AWAL',
+  perawatan: 'PERAWATAN_LPAS', litperawatan: 'PERAWATAN_LPAS', litperawatanan: 'PERAWATAN_LPAS',
+  id: 'PERAWATAN_LPAS', litid: 'PERAWATAN_LPAS', litidan: 'PERAWATAN_LPAS',
+  mutasi: 'MUTASI', litmutasi: 'MUTASI', litmutasian: 'MUTASI',
+  asesmen: 'ASESMEN', assessment: 'ASESMEN', assessmentan: 'ASESMEN', litassessment: 'ASESMEN',
+  pa: 'SIDANG', litpa: 'SIDANG',
+  div: 'DIVERSI', litdiv: 'DIVERSI',
+  divpol: 'PENDAMPINGAN', divkjk: 'PENDAMPINGAN', divpn: 'PENDAMPINGAN',
+  pendampinganpol: 'PENDAMPINGAN', pendampingankjk: 'PENDAMPINGAN', pendampinganpn: 'PENDAMPINGAN',
+  '12th': 'ANAK_DI_BAWAH_12', lit12th: 'ANAK_DI_BAWAH_12', '12tha': 'ANAK_DI_BAWAH_12',
+  saksi: 'SAKSI_KORBAN', asaksi: 'SAKSI_KORBAN',
+};
+function segmenKodeRegister(noRegister) {
+  for (const p of String(noRegister || '').split('/')) {
+    const ps = p.trim();
+    if (!ps) continue;
+    if (/^\d+$/.test(ps)) continue;
+    if (['JB', 'JAKARTA BARAT'].includes(ps.toUpperCase())) continue;
+    if (/^[IVX]+$/i.test(ps)) continue;
+    if (/^\d{4}$/.test(ps)) continue;
+    return ps;
+  }
+  return '';
+}
+// Uraikan kode di nomor register lama -> { jenis, isLimpah, segmen } atau null.
+// 'Limpah' di depan segmen berarti pelimpahan (jenis dasar dari sisanya).
+function inferJenisDariNoRegister(noRegister) {
+  const segmen = segmenKodeRegister(noRegister);
+  if (!segmen) return null;
+  let kunci = segmen.toLowerCase().replace(/[^a-z0-9]/g, '');
+  let isLimpah = false;
+  if (kunci.startsWith('litlimpah')) { isLimpah = true; kunci = kunci.slice('litlimpah'.length); }
+  else if (kunci.startsWith('limpah')) { isLimpah = true; kunci = kunci.slice('limpah'.length); }
+  const jenis = KODE_REGISTER_KE_JENIS[kunci];
+  if (!jenis) return { jenis: null, isLimpah, segmen };
+  return { jenis, isLimpah, segmen };
+}
+// Varian ejaan nilai sumber -> nama kanonik referensi master. HARUS sama
+// dengan VARIAN_REF di migrasi_lib.py.
+const VARIAN_REF = {
+  pendidikan: { 'lulus sma/smk/ma': 'Lulus SMA', 'lulus smp/mts': 'Lulus SMP' },
+  pekerjaan: {
+    wiraswasta: 'Wiraswasta / Wirausaha', wirausaha: 'Wiraswasta / Wirausaha',
+    security: 'Sekuriti', 'tukang parkir': 'Juru Parkir',
+    'tidak bekerja': 'Tidak Kerja / Pengangguran', 'tidak kerja': 'Tidak Kerja / Pengangguran',
+  },
+  upt_aph: {}, hubungan: {},
+};
+const REF_MASTER_TABLES = { pendidikan: 'ref_pendidikan', pekerjaan: 'ref_pekerjaan', upt_aph: 'ref_upt_aph', hubungan: 'ref_hubungan' };
+// Cocokkan nilai sumber ke referensi master (case-insensitive + spasi +
+// imbuhan '(...)' + alias varian). Mengembalikan { nilai, ditemukan } —
+// bila tidak ditemukan, teks aslinya dipertahankan (jangan dibuang).
+function normalisasiNilaiRef(nilai, tabel) {
+  if (!nilai) return { nilai: '', ditemukan: false };
+  const asli = String(nilai).trim();
+  if (!asli || ['#VALUE!', '#N/A', '#REF!', '-', '0'].includes(asli)) return { nilai: '', ditemukan: false };
+  const kunci = asli.toLowerCase().replace(/\s+/g, ' ').trim();
+  const varian = VARIAN_REF[tabel] || {};
+  if (varian[kunci]) return { nilai: varian[kunci], ditemukan: true };
+  const table = REF_MASTER_TABLES[tabel];
+  if (!table) return { nilai: asli, ditemukan: false };
+  const row = db.prepare(`SELECT nama FROM ${table} WHERE LOWER(nama)=LOWER(?)`).get(asli);
+  if (row) return { nilai: row.nama, ditemukan: true };
+  const kunci2 = kunci.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+  const rows = db.prepare(`SELECT nama FROM ${table}`).all();
+  for (const r of rows) {
+    const k = r.nama.toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+    if (k === kunci || k === kunci2) return { nilai: r.nama, ditemukan: true };
+  }
+  return { nilai: asli, ditemukan: false };
+}
+// Pencatat hasil pencocokan referensi untuk impor (dipakai klien, Litmas,
+// Sidang TPP). Menghitung tindak pidana/pasal yang tidak ada di ref dan
+// nilai master (pendidikan/pekerjaan/UPT/hubungan) di luar referensi —
+// nilai asli tetap disimpan, tidak dibuang dan tidak dipaksa cocok.
+function buatPencatatRef() {
+  const tpTidakDitemukan = new Map(), pasalTidakDitemukan = new Map();
+  const diLuarRef = { pendidikan: new Map(), pekerjaan: new Map(), upt: new Map(), hubungan: new Map() };
+  const catat = (map, nilai) => { if (nilai) map.set(nilai, (map.get(nilai) || 0) + 1); };
+  const normRef = (nilai, tabel, kunci) => {
+    const r = normalisasiNilaiRef(nilai, tabel);
+    if (nilai && !r.ditemukan && r.nilai) catat(diLuarRef[kunci], nilai);
+    return r.nilai || null;
+  };
+  const catatTP = (tpTeks, pasalTeks, uuTeks) => {
+    const tpRes = resolveTindakPidana(tpTeks, pasalTeks, uuTeks);
+    if (tpTeks && tpRes.cara === 'tidak_ditemukan') catat(tpTidakDitemukan, tpTeks);
+    if (pasalTeks && !pasalDiRef(pasalTeks, uuTeks)) {
+      const kunciPasal = `${angkaPasal(pasalTeks) || pasalTeks}${normalisasiUU(uuTeks) ? ' (' + normalisasiUU(uuTeks) + ')' : ''}`;
+      catat(pasalTidakDitemukan, kunciPasal);
+    }
+    return tpRes;
+  };
+  const keArray = (m) => [...m.entries()].map(([nilai, jumlah]) => ({ nilai, jumlah })).sort((a, b) => b.jumlah - a.jumlah);
+  return { tpTidakDitemukan, pasalTidakDitemukan, diLuarRef, catat, normRef, catatTP, keArray,
+    ringkasan: () => ({ tindak_pidana_tidak_ditemukan: keArray(tpTidakDitemukan), pasal_tidak_ditemukan: keArray(pasalTidakDitemukan),
+      di_luar_referensi: { pendidikan: keArray(diLuarRef.pendidikan), pekerjaan: keArray(diLuarRef.pekerjaan), upt: keArray(diLuarRef.upt), hubungan: keArray(diLuarRef.hubungan) } }) };
+}
+// Peta dedup klien tanpa NIK (file Excel tidak punya kolom NIK):
+// (nama normalisasi + tgl lahir) -> klien; tanpa tgl lahir -> (nama +
+// tempat lahir); tanpa keduanya -> nama saja (ambigu -> manual).
+// Aturan pencocokan (sama dengan PetaKlien.cocok di migrasi_lib.py):
+// - tgl lahir cocok persis -> 'nama_tgl_lahir'
+// - tgl lahir ada, tidak cocok, TAPI hanya ada 1 kandidat bernama sama dan
+//   kandidat itu tgl lahirnya kosong -> 'nama_tunggal_isi_dob' (gabung +
+//   isi tgl lahirnya — bukan diam-diam menggabung orang berbeda, karena
+//   hanya ada satu kandidat)
+// - tanpa tgl lahir + tempat lahir cocok -> 'nama_tempat_lahir'
+// - tanpa keduanya: impor klien -> 'manual' bila ada kandidat bernama sama;
+//   impor Litmas (izinkanNamaTunggal) -> 'nama_tunggal' bila hanya ada 1
+//   kandidat bernama sama DAN kandidat itu punya tgl lahir; bila semua
+//   kandidat tgl lahirnya kosong -> 'manual' (jangan gabung diam-diam).
+function bangunPetaKlien() {
+  const byDob = new Map(), byTempat = new Map(), byNama = new Map();
+  const tambah = (k) => {
+    const norm = normalisasiNama(k.nama);
+    k._norm = norm;
+    if (k.tgl_lahir) byDob.set(norm + '|' + k.tgl_lahir, k);
+    const tNorm = k.tempat_lahir ? normalisasiNama(k.tempat_lahir) : '';
+    k._tempatNorm = tNorm;
+    if (tNorm && !byTempat.has(norm + '|' + tNorm)) byTempat.set(norm + '|' + tNorm, k);
+    if (!byNama.has(norm)) byNama.set(norm, []);
+    byNama.get(norm).push(k);
+  };
+  for (const k of db.prepare('SELECT id, nama, tgl_lahir, tempat_lahir FROM klien').all()) tambah(k);
+  return { byDob, byTempat, byNama, tambah,
+    isiTglLahir(k, tgl) { k.tgl_lahir = tgl; byDob.set(k._norm + '|' + tgl, k); } };
+}
+function cocokkanKlien(peta, nama, tglLahir, tempatLahir, izinkanNamaTunggal) {
+  const norm = normalisasiNama(nama);
+  const tNorm = tempatLahir ? normalisasiNama(tempatLahir) : '';
+  if (tglLahir) {
+    const k = peta.byDob.get(norm + '|' + tglLahir);
+    if (k) return { klien: k, cara: 'nama_tgl_lahir' };
+    const cands = peta.byNama.get(norm) || [];
+    if (cands.length === 1 && !cands[0].tgl_lahir) return { klien: cands[0], cara: 'nama_tunggal_isi_dob' };
+    return { klien: null, cara: null };
+  }
+  if (tNorm) {
+    const k = peta.byTempat.get(norm + '|' + tNorm);
+    if (k) return { klien: k, cara: 'nama_tempat_lahir' };
+    return { klien: null, cara: null };
+  }
+  const cands = peta.byNama.get(norm) || [];
+  if (!cands.length) return { klien: null, cara: null };
+  if (izinkanNamaTunggal) {
+    const dgnDob = cands.filter(c => c.tgl_lahir);
+    const tanpaDob = cands.filter(c => !c.tgl_lahir);
+    if (dgnDob.length === 1 && tanpaDob.length === 0) return { klien: dgnDob[0], cara: 'nama_tunggal' };
+    return { klien: null, cara: 'manual' };
+  }
+  return { klien: null, cara: 'manual' };
+}
+// Pelindung impor ulang: kedudukan dengan program yang sama DAN (tgl_mulai
+// yang sama ATAU no_register_lama yang sama) sudah ada -> jangan tambah
+// lagi (impor kedua menjadi no-op). Tanggal kosong TIDAK pernah cocok
+// (episode tanpa tanggal tidak bisa dibedakan dari tanggalnya saja);
+// no_register_lama kosong juga tidak pernah cocok.
+function kedudukanSudahAda(klienId, program, tglMulai, noRegisterLama) {
+  return !!db.prepare(`SELECT 1 FROM kedudukan_hukum WHERE klien_id=? AND program=? AND ((tgl_mulai IS NOT NULL AND tgl_mulai IS ?) OR (no_register_lama IS NOT NULL AND no_register_lama=?))`).get(klienId, program, tglMulai || null, noRegisterLama || null);
+}
+// Buat baris penjamin dari data impor bila belum ada penjamin Aktif bernama
+// sama pada klien itu; sinkronkan juga ke kolom penjamin_* di klien.
+function imporPenjamin(klienId, b, userId) {
+  const nama = (b.nama || '').trim();
+  if (!nama) return false;
+  const ada = db.prepare("SELECT id FROM penjamin WHERE klien_id=? AND status='Aktif' AND LOWER(nama)=LOWER(?)").get(klienId, nama);
+  if (ada) return false;
+  const info = db.prepare('INSERT INTO penjamin (klien_id,nama,hubungan,tempat_lahir,tgl_lahir,alamat,no_telp,no_ktp,no_kk,surat_pernyataan_kesanggupan,status,dibuat_oleh,tgl_daftar) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    .run(klienId, nama, b.hubungan || null, b.tempat_lahir || null, b.tgl_lahir || null,
+      b.alamat || null, b.no_telp || null, b.no_ktp || null, b.no_kk || null,
+      toIntBool(b.surat_pernyataan_kesanggupan) ?? 0, 'Aktif', userId, hariIniLocal());
+  nonaktifkanPenjaminLain(klienId, info.lastInsertRowid);
+  sinkronPenjaminKeKlien(klienId, { nama, hubungan: b.hubungan, no_telp: b.no_telp });
+  return true;
+}
+
+const IMPORT_CSV_HEADER = 'nama,nik,kategori,jenis_kelamin,tgl_lahir,provinsi,kota,kecamatan,kelurahan,alamat,no_hp,penjamin_nama,penjamin_hubungan,penjamin_hp,tindak_pidana,jenis_program,masa_pengawasan_bulan,total_jam_kerja_sosial,asal,tgl_mulai,tgl_akhir,pk,asesmen_risiko,status,no_registrasi,tempat_lahir,kewarganegaraan,agama,pekerjaan,pendidikan_terakhir,lama_pidana,instansi_penahan,perkara_lain,residivis,riwayat_medis,no_laporan_polisi,no_putusan,tgl_putusan,hasil_putusan,tahap,pasal,no_register_lama,no_register_litmas_lama,no_sk,tgl_sk,vonis,no_eksekusi,tgl_eksekusi,tahap_bimbingan,penjamin_tempat_lahir,penjamin_tgl_lahir,penjamin_alamat,penjamin_no_ktp,penjamin_no_kk,tgl_terima,tgl_daftar,kategori_tindak_pidana,uu,legacy_json';
 app.get('/api/import/template', requireAuth, (req, res) => {
   const contoh = [
-    'Budi Santoso (CONTOH),3173010101900001,Dewasa,L,1990-01-01,DKI Jakarta,Jakarta Barat,Palmerah,Palmerah,"Jl. Contoh No. 10",081200000001,Siti Aminah,Ibu,081200000002,Pencurian,KERJA_SOSIAL,,120,Rutan Kelas I Jakarta Barat (CONTOH),2026-01-05,2026-07-05,fayhsa,Sedang,Pembimbingan,,Jakarta,Indonesia,Islam,Buruh Harian,SMA,,Rutan Kelas I Jakarta Barat (CONTOH),0,0,,LP/001/I/2026,,,,PASCA_AJUDIKASI',
-    'Rina Maharani (CONTOH),3173030308100003,Anak,P,2008-03-03,DKI Jakarta,Jakarta Barat,Tambora,Tambora,"Jl. Contoh No. 30",081200000005,Agus Wijaya,Ayah,081200000006,Penganiayaan,DIVERSI,,,Polres Metro Jakarta Barat (CONTOH),2026-02-01,2026-08-01,pk_anak,Sedang,Pembimbingan,,Jakarta,Indonesia,Islam,Pelajar,SMP,,Polres Metro Jakarta Barat (CONTOH),0,0,,LP/002/II/2026,,,,PRA_AJUDIKASI',
+    'Budi Santoso (CONTOH),3173010101900001,Dewasa,L,1990-01-01,DKI Jakarta,Jakarta Barat,Palmerah,Palmerah,"Jl. Contoh No. 10",081200000001,Siti Aminah,Ibu,081200000002,Pencurian,KERJA_SOSIAL,,120,Rutan Kelas I Jakarta Barat (CONTOH),2026-01-05,2026-07-05,fayhsa,Sedang,Pembimbingan,,Jakarta,Indonesia,Islam,Buruh Harian,SMA,,Rutan Kelas I Jakarta Barat (CONTOH),0,0,,LP/001/I/2026,,,,PASCA_AJUDIKASI,362,,,,,,,,,,,,,,,,5,KUHP,',
+    'Rina Maharani (CONTOH),3173030308100003,Anak,P,2008-03-03,DKI Jakarta,Jakarta Barat,Tambora,Tambora,"Jl. Contoh No. 30",081200000005,Agus Wijaya,Ayah,081200000006,Penganiayaan,DIVERSI,,,Polres Metro Jakarta Barat (CONTOH),2026-02-01,2026-08-01,pk_anak,Sedang,Pembimbingan,,Jakarta,Indonesia,Islam,Pelajar,SMP,,Polres Metro Jakarta Barat (CONTOH),0,0,,LP/002/II/2026,,,,PRA_AJUDIKASI,351,,,,,,,,,,,,,,,,4,KUHP,',
   ];
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="template-impor-klien.csv"');
@@ -1526,24 +2169,51 @@ app.post('/api/import/klien', requireAuth, requireRoles('KEPALA', 'KASI', 'KASUB
   if (colIdx('nama') < 0 || colIdx('kategori') < 0 || colIdx('jenis_program') < 0)
     return res.status(400).json({ error: 'Header CSV harus memuat minimal kolom nama, kategori, jenis_program. Unduh template di /api/import/template' });
   const val = (r, name) => { const i = colIdx(name); return i < 0 ? '' : (r[i] || '').trim(); };
-  const PROGRAMS = ['PB', 'CB', 'CMB', 'ASIMILASI', 'DIVERSI', 'PENGAWASAN', 'KERJA_SOSIAL'];
-  const resolveRef = (table, name) => {
-    if (!name) return null;
-    const r = db.prepare(`SELECT id FROM ${table} WHERE LOWER(nama) = LOWER(?)`).get(name);
-    return r ? r.id : null;
-  };
-  const resolvePK = (v) => {
-    if (!v) return null;
-    const r = db.prepare(`SELECT id FROM users WHERE peran='PK' AND aktif=1 AND (LOWER(username)=LOWER(?) OR LOWER(nama)=LOWER(?))`).get(v, v);
-    return r ? r.id : null;
-  };
+  // v1.5: ANAK_DI_BAWAH_12 (<12 thn) dan MUTASI (pindah bimbingan) kini dikenal.
+  const PROGRAMS = ['PB', 'CB', 'CMB', 'ASIMILASI', 'DIVERSI', 'PENGAWASAN', 'KERJA_SOSIAL', 'ANAK_DI_BAWAH_12', 'MUTASI'];
   const seenNoReg = new Set(db.prepare('SELECT no_registrasi FROM klien').all().map(r => r.no_registrasi));
   const seenNik = new Set(db.prepare('SELECT nik FROM klien WHERE nik IS NOT NULL AND nik <> ?').all('').map(r => r.nik));
+  // v1.5 — dedup tanpa NIK (file Excel tidak punya kolom NIK): peta nama+dob.
+  const peta = bangunPetaKlien();
+  const pkCache = new Map();
+  const pkTidakDikenal = new Map(); // nama PK sumber -> jumlah baris
+  const resolvePKCached = (v) => {
+    if (!v) return null;
+    const key = String(v).trim().toLowerCase();
+    if (pkCache.has(key)) return pkCache.get(key);
+    const id = resolvePK(v);
+    pkCache.set(key, id);
+    return id;
+  };
   const tahun = new Date().getFullYear();
   const klienCols = ['no_registrasi', 'nama', 'nik', 'tgl_lahir', 'jenis_kelamin', 'kategori', 'alamat', 'provinsi_id', 'kota_id', 'kecamatan_id', 'kelurahan_id', 'no_hp', 'penjamin_nama', 'penjamin_hubungan', 'penjamin_hp', 'tindak_pidana_id', 'pasal', 'jenis_program', 'asal', 'tgl_mulai', 'tgl_akhir', 'masa_pengawasan_bulan', 'pk_id', 'status', 'asesmen_risiko', 'catatan',
-    'tempat_lahir', 'kewarganegaraan', 'agama', 'pekerjaan', 'pendidikan_terakhir', 'lama_pidana', 'instansi_penahan', 'perkara_lain', 'residivis', 'riwayat_medis', 'no_laporan_polisi', 'no_putusan', 'tgl_putusan', 'hasil_putusan', 'kode_buku', 'no_urut_buku'];
-  let imported = 0, kedudukanDitambahkan = 0, skipped = 0;
+    'tempat_lahir', 'kewarganegaraan', 'agama', 'pekerjaan', 'pendidikan_terakhir', 'lama_pidana', 'instansi_penahan', 'perkara_lain', 'residivis', 'riwayat_medis', 'no_laporan_polisi', 'no_putusan', 'tgl_putusan', 'hasil_putusan', 'kode_buku', 'no_urut_buku',
+    'no_register_lama', 'no_register_litmas_lama', 'no_sk', 'tgl_sk', 'vonis', 'no_eksekusi', 'tgl_eksekusi', 'tahap_bimbingan', 'tgl_terima', 'tgl_daftar', 'legacy_json',
+    'kategori_tindak_pidana', 'ref_tindak_pidana_id'];
+  let imported = 0, kedudukanDitambahkan = 0, skipped = 0, penjaminDitambahkan = 0, tglLahirDiisi = 0, kategoriTerpetakan = 0;
   const errors = [];
+  const perluVerifikasi = []; // baris nama-saja yang ambigu (tanpa tgl lahir)
+  // v1.5 — hasil pencocokan ke referensi (dilaporkan; nilai asli tetap disimpan).
+  const pencatat = buatPencatatRef();
+  const normRef = pencatat.normRef;
+  // Tambah kedudukan dari satu baris CSV ke klien yang sudah ada.
+  // Mengembalikan 'ditambahkan' | 'sudah_ada'. Baris berstatus Selesai ->
+  // kedudukan 'Selesai' TANPA mengaktifkan (program aktif klien tidak berubah).
+  const tambahKedudukan = (klienRow, ctx) => {
+    const { tahapBaris, jenis_program, tglMulai, tglAkhir, pkId, statusBaris, legacyJson, rowNum, nama, noRegisterLama } = ctx;
+    if (kedudukanSudahAda(klienRow.id, jenis_program, tglMulai, noRegisterLama)) return 'sudah_ada';
+    const statusKed = statusBaris === 'Selesai' ? 'Selesai' : 'Aktif';
+    if (statusKed === 'Aktif') {
+      db.prepare("UPDATE kedudukan_hukum SET status='Selesai' WHERE klien_id=? AND status='Aktif'").run(klienRow.id);
+    }
+    db.prepare('INSERT INTO kedudukan_hukum (klien_id,tahap,jenis,program,tgl_mulai,tgl_akhir,pk_id,status,created_by,legacy_json,no_register_lama) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+      .run(klienRow.id, tahapBaris, jenisLayananDariProgram(jenis_program), jenis_program, tglMulai, tglAkhir, pkId, statusKed, req.user.id, legacyJson, noRegisterLama || null);
+    if (statusKed === 'Aktif') {
+      aktifkanKedudukan(klienRow, { tahap: tahapBaris, jenis: jenisLayananDariProgram(jenis_program), program: jenis_program }, req.user.id);
+    }
+    logAkt(klienRow.id, req.user.id, 'Kedudukan ditambahkan (impor CSV)', `${nama} — kedudukan baru ${jenis_program} (${tahapBaris}, ${statusKed}) dari CSV baris ${rowNum}`);
+    return 'ditambahkan';
+  };
   rows.slice(1).forEach((r, i) => {
     const rowNum = i + 2; // baris 1 = header
     if (r.every(c => !c.trim())) return; // baris kosong dilewati diam-diam
@@ -1566,15 +2236,76 @@ app.post('/api/import/klien', requireAuth, requireRoles('KEPALA', 'KASI', 'KASUB
       const tahapCsv = (val(r, 'tahap') || '').toUpperCase();
       const tahapBaris = TAHAP_SET.includes(tahapCsv) ? tahapCsv
         : (tahapDariJenis(jenis_program) || (jenis_program === 'DIVERSI' ? 'PRA_AJUDIKASI' : 'PASCA_AJUDIKASI'));
+      const statusBaris = val(r, 'status') || 'Registrasi';
+      const legacyJson = val(r, 'legacy_json') || null;
+      const pkNama = val(r, 'pk');
+      const pkId = resolvePKCached(pkNama);
+      if (pkNama && !pkId) pkTidakDikenal.set(pkNama, (pkTidakDikenal.get(pkNama) || 0) + 1);
+      // v1.5 — resolusi referensi: tindak pidana + pasal + UU (ref pasal),
+      // kategori tindak pidana angka 1-6 -> nama, dan normalisasi
+      // pendidikan/pekerjaan/asal/hubungan ke referensi master. Nilai asli
+      // tetap disimpan bila tidak ada di referensi (dicatat di hasil impor).
+      const tpTeks = val(r, 'tindak_pidana');
+      const pasalTeks = val(r, 'pasal');
+      const uuTeks = val(r, 'uu');
+      const tpRes = pencatat.catatTP(tpTeks, pasalTeks, uuTeks);
+      const katAngka = val(r, 'kategori_tindak_pidana');
+      const katNama = KATEGORI_TP[katAngka] || null;
+      if (katNama) kategoriTerpetakan++;
+      const pendNorm = normRef(val(r, 'pendidikan_terakhir'), 'pendidikan', 'pendidikan');
+      const pekNorm = normRef(val(r, 'pekerjaan'), 'pekerjaan', 'pekerjaan');
+      const asalNorm = normRef(val(r, 'asal'), 'upt_aph', 'upt');
+      const hubNorm = normRef(val(r, 'penjamin_hubungan'), 'hubungan', 'hubungan');
+      const penjaminBaris = {
+        nama: val(r, 'penjamin_nama'), hubungan: hubNorm,
+        tempat_lahir: val(r, 'penjamin_tempat_lahir') || null,
+        tgl_lahir: val(r, 'penjamin_tgl_lahir') || null,
+        alamat: val(r, 'penjamin_alamat') || null,
+        no_telp: val(r, 'penjamin_hp') || null,
+        no_ktp: val(r, 'penjamin_no_ktp') || null,
+        no_kk: val(r, 'penjamin_no_kk') || null,
+      };
+      const ctxKed = { tahapBaris, jenis_program, tglMulai: val(r, 'tgl_mulai') || null, tglAkhir: val(r, 'tgl_akhir') || null, pkId, statusBaris, legacyJson, rowNum, nama, noRegisterLama: val(r, 'no_register_lama') || null };
       if (nikCsv && seenNik.has(nikCsv)) {
         const lama = db.prepare('SELECT * FROM klien WHERE nik=?').get(nikCsv);
-        db.prepare("UPDATE kedudukan_hukum SET status='Selesai' WHERE klien_id=? AND status='Aktif'").run(lama.id);
-        db.prepare('INSERT INTO kedudukan_hukum (klien_id,tahap,jenis,program,tgl_mulai,tgl_akhir,pk_id,status,created_by) VALUES (?,?,?,?,?,?,?,?,?)')
-          .run(lama.id, tahapBaris, jenisLayananDariProgram(jenis_program), jenis_program, val(r, 'tgl_mulai') || null, val(r, 'tgl_akhir') || null, resolvePK(val(r, 'pk')), 'Aktif', req.user.id);
-        aktifkanKedudukan(lama, { tahap: tahapBaris, jenis: jenisLayananDariProgram(jenis_program), program: jenis_program }, req.user.id);
-        logAkt(lama.id, req.user.id, 'Kedudukan ditambahkan (impor CSV)', `${nama} — kedudukan baru ${jenis_program} (${tahapBaris}) dari CSV baris ${rowNum}`);
+        const hasil = tambahKedudukan(lama, ctxKed);
+        if (hasil === 'sudah_ada') {
+          skipped++;
+          errors.push({ row: rowNum, reason: `kedudukan ${jenis_program} mulai ${ctxKed.tglMulai || '-'} sudah ada pada klien ini — dilewati` });
+          return;
+        }
+        if (imporPenjamin(lama.id, penjaminBaris, req.user.id)) penjaminDitambahkan++;
         kedudukanDitambahkan++;
         return;
+      }
+      // v1.5 — dedup tanpa NIK (file Excel Bapas tidak punya kolom NIK):
+      // nama normalisasi + tgl lahir, lalu nama + tempat lahir. Nama saja
+      // (tanpa tgl lahir & tempat lahir) yang cocok dengan klien lain TIDAK
+      // digabung diam-diam — baris dilewati sebagai perlu verifikasi manual.
+      if (!nikCsv) {
+        const tglLahirCsv = val(r, 'tgl_lahir') || null;
+        const cocok = cocokkanKlien(peta, nama, tglLahirCsv, val(r, 'tempat_lahir') || null, false);
+        if (cocok.cara === 'manual') {
+          skipped++;
+          perluVerifikasi.push({ row: rowNum, nama, reason: 'nama sama dengan klien lain tanpa tanggal lahir/tempat lahir — perlu verifikasi manual' });
+          return;
+        }
+        if (cocok.klien) {
+          if (cocok.cara === 'nama_tunggal_isi_dob') {
+            db.prepare('UPDATE klien SET tgl_lahir=? WHERE id=?').run(tglLahirCsv, cocok.klien.id);
+            peta.isiTglLahir(cocok.klien, tglLahirCsv);
+            tglLahirDiisi++;
+          }
+          const hasil = tambahKedudukan(cocok.klien, ctxKed);
+          if (hasil === 'sudah_ada') {
+            skipped++;
+            errors.push({ row: rowNum, reason: `kedudukan ${jenis_program} mulai ${ctxKed.tglMulai || '-'} sudah ada pada klien ini — dilewati` });
+            return;
+          }
+          if (imporPenjamin(cocok.klien.id, penjaminBaris, req.user.id)) penjaminDitambahkan++;
+          kedudukanDitambahkan++;
+          return;
+        }
       }
       let noReg = val(r, 'no_registrasi');
       if (noReg) {
@@ -1596,19 +2327,21 @@ app.post('/api/import/klien', requireAuth, requireRoles('KEPALA', 'KASI', 'KASUB
         kelurahan_id: resolveRef('kelurahan', val(r, 'kelurahan')),
         no_hp: val(r, 'no_hp') || null,
         penjamin_nama: val(r, 'penjamin_nama') || null,
-        penjamin_hubungan: val(r, 'penjamin_hubungan') || null,
+        penjamin_hubungan: hubNorm,
         penjamin_hp: val(r, 'penjamin_hp') || null,
-        tindak_pidana_id: resolveRef('tindak_pidana', val(r, 'tindak_pidana')),
-        pasal: null, jenis_program, asal: val(r, 'asal') || null,
+        tindak_pidana_id: tpRes.tindak_pidana_id,
+        ref_tindak_pidana_id: tpRes.ref_id,
+        kategori_tindak_pidana: katNama,
+        pasal: pasalTeks || null, jenis_program, asal: asalNorm,
         tgl_mulai: val(r, 'tgl_mulai') || null, tgl_akhir: val(r, 'tgl_akhir') || null,
-        masa_pengawasan_bulan: masaBulan, pk_id: resolvePK(val(r, 'pk')),
-        status: val(r, 'status') || 'Registrasi',
+        masa_pengawasan_bulan: masaBulan, pk_id: pkId,
+        status: statusBaris,
         asesmen_risiko: val(r, 'asesmen_risiko') || null, catatan: null,
         tempat_lahir: val(r, 'tempat_lahir') || null,
         kewarganegaraan: val(r, 'kewarganegaraan') || null,
         agama: val(r, 'agama') || null,
-        pekerjaan: val(r, 'pekerjaan') || null,
-        pendidikan_terakhir: val(r, 'pendidikan_terakhir') || null,
+        pekerjaan: pekNorm,
+        pendidikan_terakhir: pendNorm,
         lama_pidana: val(r, 'lama_pidana') || null,
         instansi_penahan: val(r, 'instansi_penahan') || null,
         perkara_lain: toIntBool(val(r, 'perkara_lain')),
@@ -1619,18 +2352,34 @@ app.post('/api/import/klien', requireAuth, requireRoles('KEPALA', 'KASI', 'KASUB
         tgl_putusan: val(r, 'tgl_putusan') || null,
         hasil_putusan: val(r, 'hasil_putusan') || null,
         kode_buku: kodeCsv.kode_buku, no_urut_buku: kodeCsv.no_urut_buku,
+        // v1.5 — kolom legacy migrasi Excel.
+        no_register_lama: val(r, 'no_register_lama') || null,
+        no_register_litmas_lama: val(r, 'no_register_litmas_lama') || null,
+        no_sk: val(r, 'no_sk') || null, tgl_sk: val(r, 'tgl_sk') || null,
+        vonis: val(r, 'vonis') || null,
+        no_eksekusi: val(r, 'no_eksekusi') || null, tgl_eksekusi: val(r, 'tgl_eksekusi') || null,
+        tahap_bimbingan: val(r, 'tahap_bimbingan') || null,
+        tgl_terima: val(r, 'tgl_terima') || null, tgl_daftar: val(r, 'tgl_daftar') || null,
+        legacy_json: legacyJson,
       };
       const info = db.prepare(`INSERT INTO klien (${klienCols.join(',')},created_by) VALUES (${klienCols.map(() => '?').join(',')},?)`)
         .run(...klienCols.map(c => values[c] ?? null), req.user.id);
       seenNoReg.add(noReg);
       if (nikCsv) seenNik.add(nikCsv);
+      // v1.5 — daftarkan klien baru ke peta dedup agar baris berikutnya
+      // dalam file yang sama bisa menempel sebagai kedudukan.
+      peta.tambah({ id: info.lastInsertRowid, nama, tgl_lahir: values.tgl_lahir, tempat_lahir: values.tempat_lahir });
+      if (imporPenjamin(info.lastInsertRowid, penjaminBaris, req.user.id)) penjaminDitambahkan++;
       if (jenis_program === 'KERJA_SOSIAL' && totalJam) {
         db.prepare('INSERT INTO kerja_sosial (klien_id,mitra_id,total_jam,tgl_mulai) VALUES (?,?,?,?)')
           .run(info.lastInsertRowid, null, totalJam, values.tgl_mulai);
       }
       // v1.3 — klien baru impor juga mendapat kedudukan hukum awal.
-      db.prepare('INSERT INTO kedudukan_hukum (klien_id,tahap,jenis,program,tgl_mulai,pk_id,status,created_by) VALUES (?,?,?,?,?,?,?,?)')
-        .run(info.lastInsertRowid, tahapBaris, jenisLayananDariProgram(jenis_program), jenis_program, values.tgl_mulai, values.pk_id, 'Aktif', req.user.id);
+      // v1.5: baris historis berstatus Selesai -> kedudukan 'Selesai'
+      // (bukan 'Aktif'); detail episode disimpan di legacy_json.
+      const statusKedAwal = statusBaris === 'Selesai' ? 'Selesai' : 'Aktif';
+      db.prepare('INSERT INTO kedudukan_hukum (klien_id,tahap,jenis,program,tgl_mulai,tgl_akhir,pk_id,status,created_by,legacy_json,no_register_lama) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+        .run(info.lastInsertRowid, tahapBaris, jenisLayananDariProgram(jenis_program), jenis_program, values.tgl_mulai, values.tgl_akhir, values.pk_id, statusKedAwal, req.user.id, legacyJson, values.no_register_lama);
       logAkt(info.lastInsertRowid, req.user.id, 'Registrasi klien', `${nama} diimpor dari CSV (${jenis_program}, Buku ${kodeCsv.kode_buku} No. ${kodeCsv.no_urut_buku})`);
       imported++;
     } catch (e) {
@@ -1638,8 +2387,423 @@ app.post('/api/import/klien', requireAuth, requireRoles('KEPALA', 'KASI', 'KASUB
       errors.push({ row: rowNum, reason: e.message });
     }
   });
-  logAkt(null, req.user.id, 'Impor klien', `Impor CSV: ${imported} berhasil, ${kedudukanDitambahkan} kedudukan ditambahkan, ${skipped} dilewati`);
-  res.json({ ok: true, imported, kedudukan_ditambahkan: kedudukanDitambahkan, skipped, errors });
+  logAkt(null, req.user.id, 'Impor klien', `Impor CSV: ${imported} berhasil, ${kedudukanDitambahkan} kedudukan ditambahkan, ${skipped} dilewati, ${perluVerifikasi.length} perlu verifikasi manual, ${penjaminDitambahkan} penjamin dibuat`);
+  res.json({ ok: true, imported, kedudukan_ditambahkan: kedudukanDitambahkan, skipped, errors,
+    pk_tidak_dikenal: [...pkTidakDikenal.entries()].map(([nama, jumlah]) => ({ nama, jumlah })),
+    perlu_verifikasi_manual: perluVerifikasi,
+    penjamin_ditambahkan: penjaminDitambahkan, tgl_lahir_diisi: tglLahirDiisi,
+    kategori_tindak_pidana_terpetakan: kategoriTerpetakan,
+    ...pencatat.ringkasan() });
+});
+
+// ---------- Impor Litmas (v1.5, migrasi data historis) ----------
+// Format: GET /api/import/litmas-template. Per baris: Litmas ditautkan ke
+// klien hasil impor file pembimbingan via nama + tgl lahir (cocokkanKlien,
+// izinkanNamaTunggal=true). Bila orangnya tidak ada -> klien BARU dibuat
+// dari baris Litmas itu (PAS-147/2025: orang yang dimintakan Litmas sudah
+// terhitung Klien Bapas). Deadline TIDAK dihitung untuk data historis
+// (deadline otomatis 7/3 hari kerja hanya untuk Litmas baru via
+// POST /api/litmas); status historis dibawa dari kolom status CSV
+// (Selesai untuk Tahun < 2026, Masuk untuk 2026). Litmas yang tertaut ke
+// klien lama TIDAK menambah kedudukan (riwayat program sudah dibawa file
+// pembimbingan); klien baru mendapat 1 kedudukan awal.
+const IMPORT_LITMAS_HEADER = 'no_permintaan,klien_nama,klien_kategori,klien_tgl_lahir,klien_tempat_lahir,klien_jenis_kelamin,klien_alamat,klien_kelurahan,klien_kecamatan,klien_no_hp,klien_agama,klien_pekerjaan,klien_pendidikan,jenis_litmas,tgl_diterima,tgl_permintaan,pemohon,bapas_asal,bapas_tujuan,no_surat_pelimpahan,tgl_surat_pelimpahan,pasal,uu,tindak_pidana,vonis,upt_asal,no_putusan,tgl_putusan,no_eksekusi,tgl_eksekusi,pk,status,tahun,penjamin_nama,penjamin_hubungan,penjamin_tempat_lahir,penjamin_tgl_lahir,penjamin_alamat,penjamin_no_telp,no_register_lapas_rutan,legacy_json';
+app.get('/api/import/litmas-template', requireAuth, (req, res) => {
+  const contoh = [
+    '1/Lit.PB/8/I/2020,Budi Santoso (CONTOH),Dewasa,1990-01-01,Jakarta,L,"Jl. Contoh No. 10",Palmerah,Palmerah,081200000001,Islam,Buruh Harian,SMA,PB,2020-01-08,2020-01-02,Rutan Kelas I Jakarta Barat (CONTOH),,,,,124,KUHP,Pencurian,5 Tahun,Rutan Kelas I Jakarta Barat (CONTOH),LP/001/I/2020,2020-01-02,,,fayhsa,Selesai,2020,Siti Aminah,Ibu,Jakarta,1965-05-05,"Jl. Contoh No. 10",081200000002,BI.440/18-JKT BAR,',
+  ];
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="template-impor-litmas.csv"');
+  res.send(IMPORT_LITMAS_HEADER + '\n' + contoh.join('\n') + '\n');
+});
+app.post('/api/import/litmas', requireAuth, requireRoles('KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'ADMIN_TU'), uploadCSV.single('file'), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'File CSV wajib diunggah (maks 20MB, hanya .csv)' });
+  const rows = parseCSV(req.file.buffer.toString('utf8'));
+  if (rows.length < 2) return res.status(400).json({ error: 'CSV kosong atau tanpa baris data' });
+  const header = rows[0].map(h => h.trim().toLowerCase());
+  const colIdx = (name) => header.indexOf(name);
+  if (colIdx('klien_nama') < 0 || colIdx('jenis_litmas') < 0)
+    return res.status(400).json({ error: 'Header CSV harus memuat minimal kolom klien_nama, jenis_litmas. Unduh template di /api/import/litmas-template' });
+  const val = (r, name) => { const i = colIdx(name); return i < 0 ? '' : (r[i] || '').trim(); };
+  const jenisDikenal = new Set(db.prepare('SELECT kode FROM jenis_litmas').all().map(x => x.kode));
+  const seenNoPermintaan = new Set(db.prepare('SELECT no_permintaan FROM litmas WHERE no_permintaan IS NOT NULL').all().map(x => x.no_permintaan));
+  let litCounter = db.prepare('SELECT COUNT(*) c FROM litmas WHERE no_permintaan LIKE ?').get(`LIT-${new Date().getFullYear()}-%`).c;
+  const peta = bangunPetaKlien();
+  const pkCache = new Map();
+  const pkTidakDikenal = new Map();
+  const resolvePKCached = (v) => {
+    if (!v) return null;
+    const key = String(v).trim().toLowerCase();
+    if (pkCache.has(key)) return pkCache.get(key);
+    const id = resolvePK(v);
+    pkCache.set(key, id);
+    return id;
+  };
+  const tahunIni = new Date().getFullYear();
+  let imported = 0, klienBaru = 0, tertaut = 0, kedudukanDitambahkan = 0, klienDiperkaya = 0, skipped = 0, penjaminDitambahkan = 0, tglLahirDiisi = 0;
+  let jenisDiinfer = 0, kodeLimpah = 0;
+  const kodeKonflik = []; // kode register vs kolom Jenis berbeda (kolom Jenis menang)
+  const errors = [];
+  const perluVerifikasi = [];
+  const pencatat = buatPencatatRef();
+  const normRef = pencatat.normRef;
+  rows.slice(1).forEach((r, i) => {
+    const rowNum = i + 2;
+    if (r.every(c => !c.trim())) return;
+    try {
+      const klienNama = val(r, 'klien_nama');
+      // v1.5 — inferensi jenis dari kode di nomor register lama
+      // (ref_jenis_litmas): bila kolom Jenis kosong/tidak dikenal, pakai
+      // inferensi; bila kode bertentangan dengan kolom Jenis, kolom Jenis
+      // menang + baris dicatat sebagai konflik (bukan dikoreksi diam-diam).
+      let kodeLitmas = (val(r, 'jenis_litmas') || '').toUpperCase();
+      const infer = inferJenisDariNoRegister(val(r, 'no_permintaan'));
+      if (infer && infer.jenis) {
+        if (infer.isLimpah) kodeLimpah++;
+        if (!kodeLitmas || !jenisDikenal.has(kodeLitmas)) { kodeLitmas = infer.jenis; jenisDiinfer++; }
+        else if (infer.jenis !== kodeLitmas) {
+          kodeKonflik.push({ row: rowNum, no_permintaan: val(r, 'no_permintaan') || '', segmen: infer.segmen, kode: infer.jenis, kolom: kodeLitmas });
+        }
+      }
+      if (!klienNama) throw new Error('klien_nama wajib diisi');
+      if (!kodeLitmas || !jenisDikenal.has(kodeLitmas)) throw new Error('jenis_litmas tidak dikenal: ' + (kodeLitmas || '(kosong)'));
+      let noPermintaan = val(r, 'no_permintaan');
+      if (noPermintaan) {
+        if (seenNoPermintaan.has(noPermintaan)) { skipped++; errors.push({ row: rowNum, reason: `no_permintaan ${noPermintaan} sudah ada — dilewati` }); return; }
+      } else {
+        litCounter++;
+        noPermintaan = `LIT-${tahunIni}-${String(litCounter).padStart(3, '0')}`;
+      }
+      const tglLahirCsv = val(r, 'klien_tgl_lahir') || null;
+      const cocok = cocokkanKlien(peta, klienNama, tglLahirCsv, val(r, 'klien_tempat_lahir') || null, true);
+      if (cocok.cara === 'manual') {
+        skipped++;
+        perluVerifikasi.push({ row: rowNum, nama: klienNama, no_permintaan: noPermintaan, reason: 'nama sama dengan beberapa klien / tgl lahir kosong di kedua file — perlu verifikasi manual' });
+        return;
+      }
+      const pkNama = val(r, 'pk');
+      const pkId = resolvePKCached(pkNama);
+      if (pkNama && !pkId) pkTidakDikenal.set(pkNama, (pkTidakDikenal.get(pkNama) || 0) + 1);
+      // v1.5 — resolusi referensi (sama seperti impor klien): tindak pidana
+      // + pasal + UU, dan normalisasi pendidikan/pekerjaan/UPT/hubungan.
+      const tpRes = pencatat.catatTP(val(r, 'tindak_pidana'), val(r, 'pasal'), val(r, 'uu'));
+      const pekNorm = normRef(val(r, 'klien_pekerjaan'), 'pekerjaan', 'pekerjaan');
+      const pendNorm = normRef(val(r, 'klien_pendidikan'), 'pendidikan', 'pendidikan');
+      const uptNorm = normRef(val(r, 'upt_asal'), 'upt_aph', 'upt');
+      const hubNorm = normRef(val(r, 'penjamin_hubungan'), 'hubungan', 'hubungan');
+      const kategori = ['Dewasa', 'Anak'].includes(val(r, 'klien_kategori')) ? val(r, 'klien_kategori') : 'Dewasa';
+      const statusLitmas = ['Masuk', 'Diproses', 'Selesai'].includes(val(r, 'status')) ? val(r, 'status') : 'Masuk';
+      const tahapLitmas = tahapDariJenis(kodeLitmas) || 'PASCA_AJUDIKASI';
+      const legacyJson = val(r, 'legacy_json') || null;
+      let klienId;
+      if (cocok.klien) {
+        klienId = cocok.klien.id;
+        tertaut++;
+        if (cocok.cara === 'nama_tunggal_isi_dob') {
+          db.prepare('UPDATE klien SET tgl_lahir=? WHERE id=?').run(tglLahirCsv, klienId);
+          peta.isiTglLahir(cocok.klien, tglLahirCsv);
+          tglLahirDiisi++;
+        }
+        // v1.5 — perkaya klien lama dengan data perkara dari file Litmas,
+        // HANYA bila kolomnya masih kosong (tidak menimpa data pembimbingan).
+        const lama = db.prepare('SELECT * FROM klien WHERE id=?').get(klienId);
+        const isi = {};
+        if (!lama.pasal && val(r, 'pasal')) isi.pasal = val(r, 'pasal');
+        if (!lama.tindak_pidana_id && tpRes.tindak_pidana_id) isi.tindak_pidana_id = tpRes.tindak_pidana_id;
+        if (!lama.ref_tindak_pidana_id && tpRes.ref_id) isi.ref_tindak_pidana_id = tpRes.ref_id;
+        if (!lama.vonis && val(r, 'vonis')) isi.vonis = val(r, 'vonis');
+        if (!lama.lama_pidana && val(r, 'vonis')) isi.lama_pidana = val(r, 'vonis');
+        if (!lama.asal && uptNorm) isi.asal = uptNorm;
+        if (!lama.pekerjaan && pekNorm) isi.pekerjaan = pekNorm;
+        if (!lama.pendidikan_terakhir && pendNorm) isi.pendidikan_terakhir = pendNorm;
+        if (!lama.no_putusan && val(r, 'no_putusan')) isi.no_putusan = val(r, 'no_putusan');
+        if (!lama.tgl_putusan && val(r, 'tgl_putusan')) isi.tgl_putusan = val(r, 'tgl_putusan');
+        if (!lama.no_eksekusi && val(r, 'no_eksekusi')) isi.no_eksekusi = val(r, 'no_eksekusi');
+        if (!lama.tgl_eksekusi && val(r, 'tgl_eksekusi')) isi.tgl_eksekusi = val(r, 'tgl_eksekusi');
+        if (Object.keys(isi).length) {
+          db.prepare(`UPDATE klien SET ${Object.keys(isi).map(k => k + '=?').join(', ')} WHERE id=?`).run(...Object.values(isi), klienId);
+          klienDiperkaya++;
+        }
+      } else {
+        // Klien baru dari baris Litmas (PAS-147/2025).
+        const kodeCsv = hitungKodeBuku(kategori, tglLahirCsv);
+        const noReg = `REG-${tahunIni}-${String(Date.now()).slice(-6)}${String(rowNum).padStart(4, '0')}`;
+        const jk = (val(r, 'klien_jenis_kelamin') || '').toUpperCase();
+        const legacyKlien = JSON.stringify({ sumber: 'Database_Litmas__ALL__', no_register_lapas_rutan: val(r, 'no_register_lapas_rutan') || undefined, tahun: val(r, 'tahun') || undefined, no_permintaan: noPermintaan });
+        const infoK = db.prepare(`INSERT INTO klien (no_registrasi,nama,nik,tgl_lahir,jenis_kelamin,kategori,alamat,provinsi_id,kota_id,kecamatan_id,kelurahan_id,no_hp,tindak_pidana_id,ref_tindak_pidana_id,pasal,jenis_program,asal,tgl_mulai,pk_id,status,tempat_lahir,agama,pekerjaan,pendidikan_terakhir,lama_pidana,no_putusan,tgl_putusan,vonis,no_eksekusi,tgl_eksekusi,no_register_litmas_lama,kode_buku,no_urut_buku,legacy_json,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+          .run(noReg, klienNama, null, tglLahirCsv, ['L', 'P'].includes(jk) ? jk : null, kategori,
+            val(r, 'klien_alamat') || null, resolveRef('provinsi', 'DKI Jakarta'), resolveRef('kota', 'Jakarta Barat'),
+            resolveRef('kecamatan', val(r, 'klien_kecamatan')), resolveRef('kelurahan', val(r, 'klien_kelurahan')),
+            val(r, 'klien_no_hp') || null, tpRes.tindak_pidana_id, tpRes.ref_id,
+            val(r, 'pasal') || null, kodeLitmas, uptNorm,
+            val(r, 'tgl_diterima') || null, pkId,
+            statusLitmas === 'Selesai' ? 'Selesai' : (tahapLitmas === 'PRA_AJUDIKASI' || tahapLitmas === 'AJUDIKASI' ? 'Litmas' : 'Pembimbingan'),
+            val(r, 'klien_tempat_lahir') || null, val(r, 'klien_agama') || null,
+            pekNorm, pendNorm,
+            val(r, 'vonis') || null, val(r, 'no_putusan') || null, val(r, 'tgl_putusan') || null,
+            val(r, 'vonis') || null, val(r, 'no_eksekusi') || null, val(r, 'tgl_eksekusi') || null,
+            noPermintaan, kodeCsv.kode_buku, kodeCsv.no_urut_buku, legacyKlien, req.user.id);
+        klienId = infoK.lastInsertRowid;
+        peta.tambah({ id: klienId, nama: klienNama, tgl_lahir: tglLahirCsv, tempat_lahir: val(r, 'klien_tempat_lahir') || null });
+        // Kedudukan awal untuk klien baru (hanya klien baru — klien lama
+        // riwayat programnya sudah dibawa file pembimbingan).
+        const statusKed = statusLitmas === 'Selesai' ? 'Selesai' : 'Aktif';
+        db.prepare('INSERT INTO kedudukan_hukum (klien_id,tahap,jenis,program,tgl_mulai,pk_id,status,created_by,legacy_json,no_register_lama) VALUES (?,?,?,?,?,?,?,?,?,?)')
+          .run(klienId, tahapLitmas, jenisLayananDariProgram(kodeLitmas), kodeLitmas, val(r, 'tgl_diterima') || null, pkId, statusKed, req.user.id, JSON.stringify({ sumber: 'Database_Litmas__ALL__', no_permintaan: noPermintaan }), null);
+        kedudukanDitambahkan++;
+        klienBaru++;
+        logAkt(klienId, req.user.id, 'Registrasi klien (dari Litmas)', `${klienNama} dibuat dari impor Litmas (${kodeLitmas}, Buku ${kodeCsv.kode_buku} No. ${kodeCsv.no_urut_buku})`);
+      }
+      // Penjamin (bila ada) — baris penjamin dibuat otomatis seperti v1.4.
+      const penjaminBaris = {
+        nama: val(r, 'penjamin_nama'), hubungan: hubNorm,
+        tempat_lahir: val(r, 'penjamin_tempat_lahir') || null,
+        tgl_lahir: val(r, 'penjamin_tgl_lahir') || null,
+        alamat: val(r, 'penjamin_alamat') || null,
+        no_telp: val(r, 'penjamin_no_telp') || null,
+      };
+      if (imporPenjamin(klienId, penjaminBaris, req.user.id)) penjaminDitambahkan++;
+      // Litmas historis: deadline TIDAK dihitung (NULL); status dari CSV.
+      const tempatTglPenjamin = [val(r, 'penjamin_tempat_lahir'), val(r, 'penjamin_tgl_lahir')].filter(Boolean).join(', ') || null;
+      db.prepare('INSERT INTO litmas (klien_id,no_permintaan,pemohon,tgl_permintaan,deadline,pk_id,status,jenis_litmas,tgl_diterima,bapas_asal,bapas_tujuan,penjamin_nama,penjamin_hubungan,penjamin_alamat,penjamin_tempat_tgl_lahir,penjamin_telp,legacy_json,pasal,tindak_pidana_id,ref_tindak_pidana_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+        .run(klienId, noPermintaan, val(r, 'pemohon') || null, val(r, 'tgl_permintaan') || null, null, pkId, statusLitmas, kodeLitmas,
+          val(r, 'tgl_diterima') || null, val(r, 'bapas_asal') || null, val(r, 'bapas_tujuan') || null,
+          val(r, 'penjamin_nama') || null, hubNorm, val(r, 'penjamin_alamat') || null,
+          tempatTglPenjamin, val(r, 'penjamin_no_telp') || null, legacyJson,
+          val(r, 'pasal') || null, tpRes.tindak_pidana_id, tpRes.ref_id);
+      seenNoPermintaan.add(noPermintaan);
+      logAkt(klienId, req.user.id, 'Litmas diimpor', `Litmas ${noPermintaan} (${kodeLitmas}, ${statusLitmas}) dari CSV baris ${rowNum}`);
+      imported++;
+    } catch (e) {
+      skipped++;
+      errors.push({ row: rowNum, reason: e.message });
+    }
+  });
+  logAkt(null, req.user.id, 'Impor Litmas', `Impor CSV: ${imported} Litmas, ${klienBaru} klien baru, ${tertaut} tertaut, ${skipped} dilewati`);
+  res.json({ ok: true, imported, klien_baru: klienBaru, tertaut, kedudukan_ditambahkan: kedudukanDitambahkan, klien_diperkaya: klienDiperkaya, skipped, errors,
+    pk_tidak_dikenal: [...pkTidakDikenal.entries()].map(([nama, jumlah]) => ({ nama, jumlah })),
+    perlu_verifikasi_manual: perluVerifikasi,
+    penjamin_ditambahkan: penjaminDitambahkan, tgl_lahir_diisi: tglLahirDiisi,
+    jenis_diinfer_dari_kode_register: jenisDiinfer,
+    kode_register_limpah: kodeLimpah,
+    kode_register_vs_jenis_kolom: kodeKonflik,
+    ...pencatat.ringkasan() });
+});
+
+// ---------- Impor Sidang TPP (v1.5, migrasi data historis) ----------
+// Format: GET /api/import/sidang-tpp-template. Satu baris = satu usulan
+// dalam satu sidang. Sidang dikelompokkan dari (tgl_sidang, tpp_ke, tahun)
+// dengan no_sidang TPP-YYYY-MM-DD-KE; sidang historis dibuat berstatus
+// 'Selesai'. Penautan: No Register Litmas -> Litmas hasil impor file
+// Litmas (no_permintaan); fallback No Register Klien lama; fallback
+// nama + tgl lahir; bila tetap tidak ketemu -> klien BARU dari baris ini
+// (litmas_tidak_ditemukan=1). Aturan sidang manual TIDAK diberlakukan di
+// sini: Litmas tidak harus berstatus Selesai, satu Litmas BOLEH muncul di
+// beberapa sidang historis (mis. PB 2024 lalu Pencabutan 2026), dan status
+// klien yang tertaut TIDAK diubah (sidang historis tidak menimpa status
+// berjalan dari file pembimbingan). Residivis: di-set bila klien belum
+// ber-flag; bila konflik dengan flag yang sudah ada, dilaporkan, tidak
+// ditimpa diam-diam. Link Google Drive draft Litmas hanya disimpan sebagai
+// tautan (file tidak diunduh).
+const IMPORT_SIDANG_TPP_HEADER = 'tgl_sidang,tpp_ke,tahun,no_sidang,no_register_litmas,jenis_usulan,is_limpah,klien_nama,klien_kategori,klien_tgl_lahir,klien_tempat_lahir,klien_jenis_kelamin,klien_alamat,klien_kelurahan,klien_kecamatan,klien_no_hp,klien_agama,klien_pekerjaan,klien_pendidikan,pidana,lama_pidana,rri_kategori,ispn_nilai,faktor_kriminogenik,latar_belakang,kelengkapan,residivis,rekomendasi,deskripsi_usulan,draft_litmas_url,anev_pk,pencatat_email,asal_permohonan,kategori_tindak_pidana,pk,penjamin_nama,penjamin_hubungan,penjamin_tempat_lahir,penjamin_tgl_lahir,penjamin_alamat,penjamin_no_telp,legacy_json';
+const JENIS_USULAN_TPP = new Set(['PB', 'CB', 'CMB', 'DIVERSI', 'SIDANG', 'PERAWATAN_LPAS', 'PENCABUTAN', 'MUTASI', 'PEMBINAAN_AWAL', 'PERUBAHAN_PIDANA', 'IZIN', 'ASIMILASI', 'SAKSI_KORBAN', 'ANAK_DI_BAWAH_12', 'ASESMEN', 'GRASI', 'CMK', 'PENDAMPINGAN', 'ANTAR_BAPAS', 'ASIMILASI_NON_PIHAK3', 'PENGAWASAN', 'KERJA_SOSIAL']);
+app.get('/api/import/sidang-tpp-template', requireAuth, (req, res) => {
+  const contoh = [
+    '2024-01-05,1,2024,TPP-2024-01-05-1,1/Lit.PB/8/I/2020,PB,0,Budi Santoso (CONTOH),Dewasa,1990-01-01,Jakarta,L,"Jl. Contoh No. 10",Palmerah,Palmerah,081200000001,Islam,Buruh Harian,SMA,5 Tahun,5 Tahun,Rendah,Minimum,,Latar belakang contoh,Lengkap,0,Disetujui,Disetujui memenuhi syarat PB,,Anev Contoh,pencatat@contoh.id,Rutan Kelas I Jakarta Barat (CONTOH),"Ketertiban / Harta Benda (pencurian, pemerasan, pengancaman, pembakaran)",fayhsa,Siti Aminah,Ibu,Jakarta,1965-05-05,"Jl. Contoh No. 10",081200000002,',
+  ];
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="template-impor-sidang-tpp.csv"');
+  res.send(IMPORT_SIDANG_TPP_HEADER + '\n' + contoh.join('\n') + '\n');
+});
+app.post('/api/import/sidang-tpp', requireAuth, requireRoles('KEPALA', 'KASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_REGISTRASI', 'ADMIN_TU'), uploadCSV.single('file'), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'File CSV wajib diunggah (maks 20MB, hanya .csv)' });
+  const rows = parseCSV(req.file.buffer.toString('utf8'));
+  if (rows.length < 2) return res.status(400).json({ error: 'CSV kosong atau tanpa baris data' });
+  const header = rows[0].map(h => h.trim().toLowerCase());
+  const colIdx = (name) => header.indexOf(name);
+  if (colIdx('tgl_sidang') < 0 || colIdx('jenis_usulan') < 0)
+    return res.status(400).json({ error: 'Header CSV harus memuat minimal kolom tgl_sidang, jenis_usulan. Unduh template di /api/import/sidang-tpp-template' });
+  const val = (r, name) => { const i = colIdx(name); return i < 0 ? '' : (r[i] || '').trim(); };
+  const normNo = (s) => String(s || '').replace(/\s+/g, '').toLowerCase();
+  // Peta penautan (dibangun sekali di awal agar impor 3.387 baris cepat).
+  const litmasByNo = new Map();
+  for (const l of db.prepare('SELECT id, klien_id, no_permintaan FROM litmas WHERE no_permintaan IS NOT NULL').all()) {
+    const k = normNo(l.no_permintaan);
+    if (k && !litmasByNo.has(k)) litmasByNo.set(k, l);
+  }
+  const klienByNoReg = new Map();
+  for (const k of db.prepare('SELECT id, no_register_lama, no_register_litmas_lama FROM klien').all()) {
+    for (const n of [k.no_register_lama, k.no_register_litmas_lama]) {
+      const key = normNo(n);
+      if (key && !klienByNoReg.has(key)) klienByNoReg.set(key, k);
+    }
+  }
+  const peta = bangunPetaKlien();
+  const sidangByNo = new Map(db.prepare('SELECT id, no_sidang FROM sidang_tpp').all().map(s => [s.no_sidang, s.id]));
+  const skAda = new Set(db.prepare('SELECT sidang_id, litmas_id, klien_id, jenis_usulan FROM sidang_klien').all()
+    .map(sk => `${sk.sidang_id}|${sk.litmas_id || ''}|${sk.klien_id}|${sk.jenis_usulan}`));
+  const pkCache = new Map();
+  const pkTidakDikenal = new Map();
+  const resolvePKCached = (v) => {
+    if (!v) return null;
+    const key = String(v).trim().toLowerCase();
+    if (pkCache.has(key)) return pkCache.get(key);
+    const id = resolvePK(v);
+    pkCache.set(key, id);
+    return id;
+  };
+  const tahunIni = new Date().getFullYear();
+  const pencatat = buatPencatatRef();
+  const normRef = pencatat.normRef;
+  let imported = 0, sidangBaru = 0, sidangDipakai = 0, tertautLitmas = 0, fallbackNoReg = 0, fallbackNama = 0, klienBaru = 0, skipped = 0, penjaminDitambahkan = 0, tglLahirDiisi = 0, residivisDiset = 0;
+  const errors = [];
+  const perluVerifikasi = [];
+  const kodeKonflik = [];
+  const konflikResidivis = [];
+  rows.slice(1).forEach((r, i) => {
+    const rowNum = i + 2;
+    if (r.every(c => !c.trim())) return;
+    try {
+      const tglSidang = val(r, 'tgl_sidang');
+      const jenisUsulan = (val(r, 'jenis_usulan') || '').toUpperCase();
+      if (!tglSidang) throw new Error('tgl_sidang wajib diisi');
+      if (!JENIS_USULAN_TPP.has(jenisUsulan)) throw new Error('jenis_usulan tidak dikenal: ' + (jenisUsulan || '(kosong)'));
+      const tppKe = val(r, 'tpp_ke');
+      const tahun = val(r, 'tahun') || tglSidang.slice(0, 4);
+      const noSidang = val(r, 'no_sidang') || `TPP-${tglSidang}-${tppKe || '0'}`;
+      const noRegLitmas = val(r, 'no_register_litmas');
+      const isLimpah = ['1', 'true', 'ya'].includes((val(r, 'is_limpah') || '').toLowerCase()) ? 1 : 0;
+      // Inferensi silang kode register vs Jenis Usulan (kolom Jenis menang).
+      const infer = inferJenisDariNoRegister(noRegLitmas);
+      if (infer && infer.jenis && infer.jenis !== jenisUsulan) {
+        kodeKonflik.push({ row: rowNum, no_register: noRegLitmas, segmen: infer.segmen, kode: infer.jenis, kolom: jenisUsulan });
+      }
+      // Sidang (grup tgl + KE): pakai yang sudah ada, atau buat baru.
+      let sidangId = sidangByNo.get(noSidang);
+      if (sidangId) sidangDipakai++;
+      else {
+        const infoS = db.prepare("INSERT INTO sidang_tpp (no_sidang,tanggal,tempat,status,created_by) VALUES (?,?,?,'Selesai',?)")
+          .run(noSidang, tglSidang, 'Bapas Kelas I Jakarta Barat', req.user.id);
+        sidangId = infoS.lastInsertRowid;
+        sidangByNo.set(noSidang, sidangId);
+        sidangBaru++;
+      }
+      const pkNama = val(r, 'pk');
+      const pkId = resolvePKCached(pkNama);
+      if (pkNama && !pkId) pkTidakDikenal.set(pkNama, (pkTidakDikenal.get(pkNama) || 0) + 1);
+      const keputusan = ['Disetujui', 'Ditolak', 'Ditunda', 'Perlu Perbaikan'].includes(val(r, 'rekomendasi')) ? val(r, 'rekomendasi') : 'Diajukan';
+      const asalNorm = normRef(val(r, 'asal_permohonan'), 'upt_aph', 'upt');
+      const pekNorm = normRef(val(r, 'klien_pekerjaan'), 'pekerjaan', 'pekerjaan');
+      const pendNorm = normRef(val(r, 'klien_pendidikan'), 'pendidikan', 'pendidikan');
+      const hubNorm = normRef(val(r, 'penjamin_hubungan'), 'hubungan', 'hubungan');
+      // ---- Penautan ----
+      let klienId = null, litmasId = null, litmasTidakDitemukan = 0, cara = '';
+      const lit = normNo(noRegLitmas) ? litmasByNo.get(normNo(noRegLitmas)) : null;
+      if (lit) {
+        klienId = lit.klien_id; litmasId = lit.id; cara = 'litmas'; tertautLitmas++;
+      } else {
+        litmasTidakDitemukan = 1;
+        const kNoReg = normNo(noRegLitmas) ? klienByNoReg.get(normNo(noRegLitmas)) : null;
+        if (kNoReg) { klienId = kNoReg.id; cara = 'no_register_klien'; fallbackNoReg++; }
+        else {
+          const nama = val(r, 'klien_nama');
+          const tglLahirCsv = val(r, 'klien_tgl_lahir') || null;
+          const cocok = cocokkanKlien(peta, nama, tglLahirCsv, val(r, 'klien_tempat_lahir') || null, true);
+          if (cocok.cara === 'manual') {
+            skipped++;
+            perluVerifikasi.push({ row: rowNum, nama, no_register: noRegLitmas, reason: 'nama sama dengan beberapa klien / tgl lahir kosong di kedua file — perlu verifikasi manual' });
+            return;
+          }
+          if (cocok.klien) {
+            klienId = cocok.klien.id; cara = 'nama_' + cocok.cara; fallbackNama++;
+            if (cocok.cara === 'nama_tunggal_isi_dob') {
+              db.prepare('UPDATE klien SET tgl_lahir=? WHERE id=?').run(tglLahirCsv, klienId);
+              peta.isiTglLahir(cocok.klien, tglLahirCsv);
+              tglLahirDiisi++;
+            }
+          } else if (nama) {
+            // Klien baru dari baris TPP (Litmas tidak ditemukan).
+            const kategori = ['Dewasa', 'Anak'].includes(val(r, 'klien_kategori')) ? val(r, 'klien_kategori') : 'Dewasa';
+            const kodeCsv = hitungKodeBuku(kategori, tglLahirCsv);
+            const noReg = `REG-${tahunIni}-${String(Date.now()).slice(-6)}${String(rowNum).padStart(4, '0')}`;
+            const jk = (val(r, 'klien_jenis_kelamin') || '').toUpperCase();
+            const legacyKlien = JSON.stringify({ sumber: 'Database_SIDANG_TPP_-_KompilasiSidangTPP', no_sidang: noSidang, no_register_litmas_lama: noRegLitmas || undefined, tahun: tahun || undefined });
+            const infoK = db.prepare(`INSERT INTO klien (no_registrasi,nama,nik,tgl_lahir,jenis_kelamin,kategori,alamat,kecamatan_id,kelurahan_id,no_hp,jenis_program,asal,tgl_mulai,pk_id,status,tempat_lahir,agama,pekerjaan,pendidikan_terakhir,lama_pidana,vonis,no_register_litmas_lama,kode_buku,no_urut_buku,legacy_json,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+              .run(noReg, nama, null, tglLahirCsv, ['L', 'P'].includes(jk) ? jk : null, kategori,
+                val(r, 'klien_alamat') || null,
+                resolveRef('kecamatan', val(r, 'klien_kecamatan')), resolveRef('kelurahan', val(r, 'klien_kelurahan')),
+                val(r, 'klien_no_hp') || null, jenisUsulan, asalNorm, tglSidang, pkId, 'Selesai',
+                val(r, 'klien_tempat_lahir') || null, val(r, 'klien_agama') || null,
+                pekNorm, pendNorm, val(r, 'lama_pidana') || null, val(r, 'pidana') || null,
+                noRegLitmas || null, kodeCsv.kode_buku, kodeCsv.no_urut_buku, legacyKlien, req.user.id);
+            klienId = infoK.lastInsertRowid;
+            peta.tambah({ id: klienId, nama, tgl_lahir: tglLahirCsv, tempat_lahir: val(r, 'klien_tempat_lahir') || null });
+            const tahapTpp = tahapDariJenis(jenisUsulan) || 'PASCA_AJUDIKASI';
+            db.prepare('INSERT INTO kedudukan_hukum (klien_id,tahap,jenis,program,tgl_mulai,pk_id,status,created_by,legacy_json) VALUES (?,?,?,?,?,?,?,?,?)')
+              .run(klienId, tahapTpp, jenisLayananDariProgram(jenisUsulan), jenisUsulan, tglSidang, pkId, 'Selesai', req.user.id, JSON.stringify({ sumber: 'Database_SIDANG_TPP_-_KompilasiSidangTPP', no_sidang: noSidang }));
+            klienBaru++;
+            cara = 'klien_baru';
+            logAkt(klienId, req.user.id, 'Registrasi klien (dari Sidang TPP)', `${nama} dibuat dari impor Sidang TPP (${jenisUsulan}, sidang ${noSidang}; Litmas tidak ditemukan)`);
+          } else {
+            skipped++;
+            perluVerifikasi.push({ row: rowNum, nama: '', no_register: noRegLitmas, reason: 'nama kosong dan nomor register Litmas tidak ditemukan di file Litmas/klien' });
+            return;
+          }
+        }
+      }
+      // Residivis: set bila klien belum ber-flag; konflik dilaporkan saja.
+      const residivisCsv = val(r, 'residivis');
+      if (residivisCsv === '0' || residivisCsv === '1') {
+        const kRow = db.prepare('SELECT residivis FROM klien WHERE id=?').get(klienId);
+        if (kRow && kRow.residivis === null) {
+          db.prepare('UPDATE klien SET residivis=? WHERE id=?').run(Number(residivisCsv), klienId);
+          residivisDiset++;
+        } else if (kRow && kRow.residivis !== Number(residivisCsv)) {
+          konflikResidivis.push({ row: rowNum, klien_id: klienId, no_register: noRegLitmas, nilai_klien: kRow.residivis, nilai_tpp: Number(residivisCsv) });
+        }
+      }
+      // Penjamin (bila ada).
+      const penjaminBaris = {
+        nama: val(r, 'penjamin_nama'), hubungan: hubNorm,
+        tempat_lahir: val(r, 'penjamin_tempat_lahir') || null,
+        tgl_lahir: val(r, 'penjamin_tgl_lahir') || null,
+        alamat: val(r, 'penjamin_alamat') || null,
+        no_telp: val(r, 'penjamin_no_telp') || null,
+      };
+      if (imporPenjamin(klienId, penjaminBaris, req.user.id)) penjaminDitambahkan++;
+      // Dedup usulan dalam sidang yang sama (idempotensi re-impor).
+      const kunciSk = `${sidangId}|${litmasId || ''}|${klienId}|${jenisUsulan}`;
+      if (skAda.has(kunciSk)) {
+        skipped++;
+        errors.push({ row: rowNum, reason: `usulan ${jenisUsulan} untuk klien ini sudah ada di sidang ${noSidang} — dilewati` });
+        return;
+      }
+      db.prepare(`INSERT INTO sidang_klien (sidang_id,litmas_id,klien_id,keputusan,catatan_keputusan,jenis_usulan,is_limpah,rri_kategori,ispn_nilai,faktor_kriminogenik,latar_belakang,kelengkapan,draft_litmas_url,pencatat_email,anev_pk,no_register_litmas_lama,litmas_tidak_ditemukan,kategori_tindak_pidana,asal_permohonan,legacy_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+        .run(sidangId, litmasId, klienId, keputusan, val(r, 'deskripsi_usulan') || null,
+          jenisUsulan, isLimpah, val(r, 'rri_kategori') || null, val(r, 'ispn_nilai') || null,
+          val(r, 'faktor_kriminogenik') || null, val(r, 'latar_belakang') || null,
+          val(r, 'kelengkapan') || null, val(r, 'draft_litmas_url') || null,
+          val(r, 'pencatat_email') || null, val(r, 'anev_pk') || null,
+          noRegLitmas || null, litmasTidakDitemukan,
+          val(r, 'kategori_tindak_pidana') || null, asalNorm, val(r, 'legacy_json') || null);
+      skAda.add(kunciSk);
+      logAkt(klienId, req.user.id, 'Sidang TPP diimpor', `Usulan ${jenisUsulan} (${keputusan}) sidang ${noSidang} dari CSV baris ${rowNum} — penautan: ${cara}`);
+      imported++;
+    } catch (e) {
+      skipped++;
+      errors.push({ row: rowNum, reason: e.message });
+    }
+  });
+  logAkt(null, req.user.id, 'Impor Sidang TPP', `Impor CSV: ${imported} usulan, ${sidangBaru} sidang baru, ${tertautLitmas} tertaut Litmas, ${fallbackNoReg} fallback no register, ${fallbackNama} fallback nama, ${klienBaru} klien baru, ${skipped} dilewati`);
+  res.json({ ok: true, imported, sidang_baru: sidangBaru, sidang_dipakai: sidangDipakai,
+    tertaut_litmas: tertautLitmas, fallback_no_register_klien: fallbackNoReg, fallback_nama: fallbackNama,
+    klien_baru: klienBaru, skipped, errors,
+    pk_tidak_dikenal: [...pkTidakDikenal.entries()].map(([nama, jumlah]) => ({ nama, jumlah })),
+    perlu_verifikasi_manual: perluVerifikasi,
+    penjamin_ditambahkan: penjaminDitambahkan, tgl_lahir_diisi: tglLahirDiisi,
+    residivis_diset: residivisDiset, konflik_residivis: konflikResidivis,
+    kode_register_vs_jenis_kolom: kodeKonflik,
+    ...pencatat.ringkasan() });
 });
 
 // ---------- Buku Register (v1.3 koreksi SE 208 / Kepdirjen PAS-147.OT.02.02/2025) ----------

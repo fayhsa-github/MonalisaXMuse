@@ -1,0 +1,2562 @@
+[
+ {
+  "nama": "Sekjen Kementerian Hukum dan HAM RI",
+  "jenis": "APH"
+ },
+ {
+  "nama": "Dirjen Pemasyarakatan",
+  "jenis": "APH"
+ },
+ {
+  "nama": "Kanwil Kemenkumham DKI Jakarta",
+  "jenis": "APH"
+ },
+ {
+  "nama": "Polda Metro Jaya",
+  "jenis": "APH"
+ },
+ {
+  "nama": "Polres Metro Jakarta Barat",
+  "jenis": "APH"
+ },
+ {
+  "nama": "Polsek Cengkareng",
+  "jenis": "APH"
+ },
+ {
+  "nama": "Polsek Kalideres",
+  "jenis": "APH"
+ },
+ {
+  "nama": "Polsek Kebon Jeruk",
+  "jenis": "APH"
+ },
+ {
+  "nama": "Polsek Metro Tamansari",
+  "jenis": "APH"
+ },
+ {
+  "nama": "Polsek Palmerah",
+  "jenis": "APH"
+ },
+ {
+  "nama": "Polsek Tamansari",
+  "jenis": "APH"
+ },
+ {
+  "nama": "Polsek Tambora",
+  "jenis": "APH"
+ },
+ {
+  "nama": "Polsek Grogol Petamburan",
+  "jenis": "APH"
+ },
+ {
+  "nama": "Polsek Kembangan",
+  "jenis": "APH"
+ },
+ {
+  "nama": "Mabes Polri",
+  "jenis": "APH"
+ },
+ {
+  "nama": "Kepolisian Luar Jakarta",
+  "jenis": "APH"
+ },
+ {
+  "nama": "Pengadilan Negeri Jakarta Barat",
+  "jenis": "APH"
+ },
+ {
+  "nama": "Kejaksaan Negeri Jakarta Barat",
+  "jenis": "APH"
+ },
+ {
+  "nama": "Walikota Jakarta Barat",
+  "jenis": "APH"
+ },
+ {
+  "nama": "Bapas Kelas I Bandung",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas I Banjarmasin",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas I Cirebon",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas I Denpasar",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas I Jakarta Barat",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas I Jakarta Pusat",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas I Jakarta Selatan",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas I Jakarta Timur-Utara",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas I Makassar",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas I Malang",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas I Manado",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas I Manokwari",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas I Medan",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas I Padang",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas I Palangkaraya",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas I Palembang",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas I Semarang",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas I Surabaya",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas I Surakarta",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas I Tangerang",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas I Yogyakarta",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Aceh",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Ambon",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Amuntai",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Balikpapan",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Bandar Lampung",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Batulicin",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Bau-Bau",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Bekasi",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Bengkulu",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Bogor",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Bojonegoro",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Bukittinggi",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Ciangir",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Fakfak",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Garut",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Gorontalo",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Jambi",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Jayapura",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Jember",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Karangasem",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Kediri",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Kendari",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Klaten",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Kotabumi",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Kupang",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Kutacane",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Lahat",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Lhok Semawe",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Luwuk",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Madiun",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Magelang",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Mataram",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Merauke",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Metro",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Muara Bungo",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Muara Tewe",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Musi Rawas Utara",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Nagan Raya",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Nusakambangan",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Oku Induk",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Palopo",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Palu",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Pamekasan",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Pangkal Pinang",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Pangkalan Bun",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Pati",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Pekalongan",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Pekanbaru",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Polewali",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Pontianak",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Pringsewu",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Purwokerto",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Samarinda",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Sambas",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Sampit",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Saumlaki",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas I Serang",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Sibolga",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Sintang",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Sorong",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Subang",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Sumbawa Besar",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Tanjung Pinang",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Tarakan",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Ternate",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Tidore",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Waikabubak",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Watampone",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Bapas Kelas II Wonosari",
+  "jenis": "BAPAS"
+ },
+ {
+  "nama": "Lapas Kelas I Bandar Lampung",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas I Batu High Risk Narkotika Nusakambangan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas I Cipinang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas I Cirebon",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas I Madiun",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas I Makassar",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas I Malang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas I Medan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas I Palembang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas I Semarang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas I Sukamiskin",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas I Surabaya",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas I Tangerang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Abepura",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Ambarawa",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Ambon",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Bagan Siapi-Api",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Balikpapan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Banceuy Bandung",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Banda Aceh",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Bangkinang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Banjarmasin",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Banyuasin",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Banyuwangi",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Batam",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Baubau",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Bekasi",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Bengkalis",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Bengkulu",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Besi Nusakambangan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Binjai",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Bogor",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Bojonegoro",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Bontang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Bukittinggi",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Bulukumba",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Cibinong",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Cikarang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Cilegon",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Curup",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Gorontalo",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Jambi",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Jember",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Kalianda",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Karawang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Kediri",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Kembang Kuning Nusakambangan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Kendal",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Kendari",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Kerobokan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Kotabaru",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Kotabumi",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Kuningan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Kupang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Labuhan Ruku",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Lahat",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Lhok Seumawe",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Lubuk Linggau",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Magelang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Manado",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Mataram",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Metro",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Padang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Palangkaraya",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Palopo",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Palu",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Pamekasan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Pancur Batu",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Pangkal Pinang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Pare-Pare",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Pasir Putih Nusakambangan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Pekalongan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Pekanbaru",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Pematang Siantar",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Permisan Nusakambangan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Pontianak",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Purwokerto",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Rantau Prapat",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Salemba",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Samarinda",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Serang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Sibolga",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Sidoarjo",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Sragen",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Subang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Sumbawa Besar",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Tangerang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Tanjung Pinang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Tanjung Raja",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Tarakan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Tembilahan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Tenggarong",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Ternate",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Waingapu",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Watampone",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Yogyakarta",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Ampana",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Amuntai",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Argamakmur",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Atambua",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Bangko",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Banjar",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Banjar Baru",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Biak",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Bireun",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Bitung",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Blangkejeren",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Blangpidie",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Blitar",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Boalemo",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Bondowoso",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Brebes",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Ciamis",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Cianjur",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Cilacap",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Dompu",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Empat Lawang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Ende",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Fakfak",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Garut",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Gunung Sitoli",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Gunung Sugih",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Idi",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Indramayu",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Jailolo",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Jombang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Kalabahi",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Karangasem",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Kayu Agung",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Ketapang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Klaten",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Kota Agung",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Kota Bakti",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Kuala Simpang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Kuala Tungkal",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Kutacane",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Lamongan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Langsa",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Lhoksukon",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Lubuk Basung",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Lubuk Pakam",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Lumajang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Luwuk",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Majalengka",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Manokwari",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Martapura",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Merauke",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Meulaboh",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Mojokerto",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Muara Bulian",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Muara Bungo",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Muara Dua",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Muara Enim",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Muara Sijunjung",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Muara Tebo",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Muara Teweh",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Nabire",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Ngawi",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Nunukan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Padang Sidempuan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Pahuwato",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Pangkalan Bun",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Panyabungan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Pariaman",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Pasir Pangarayan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Pasuruan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Pati",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Payakumbuh",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Piru",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Polewali",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Probolinggo",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Purwakarta",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Sampit",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Sanana",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Sarolangun",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Sekayu",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Selat Panjang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Selong",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Serui",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Siborong-Borong",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Singaraja",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Singkawang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Sintang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Slawi",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Sleman",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Solok",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Sorong",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Sukabumi",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Sumedang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Sungai Liat",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Tabanan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Tahuna",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Takalar",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Tanjung",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Tanjung Balai Asahan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Tanjung Pandan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Tasikmalaya",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Tebing Tinggi Deli",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Tegal",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Teluk Kuantan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Timika",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Tobello",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Toli-Toli",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Tondano",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Tual",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Tuban",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Tulungagung",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Ulu Siau",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Waikabubak",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Wamena",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II A Warung Kiara",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas II B Waykanan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Alahan Panjang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Amurang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Arjasa",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Baa",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Bandanaira",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Barus",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Calang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Dabo Singkep",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Dharmasraya",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Dobo",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Enemawira",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Geser",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Gunung Tua",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Kaimana",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Kolonedale",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Kota Pinang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Kotanopan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Labuha",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Labuhan Bilik",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Lembata",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Leok",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Lhok Nga",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Lirung",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Mamasa",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Namlea",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Pagar Alam",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Pangururan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Parigi",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Rangkasbitung",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Saparua",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Sarolangun Rawas",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Saumlaki",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Sinabang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Sukamara",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Suliki",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Tagulandang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Talu",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Tamako",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Tanah Merah",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Teluk Dalam",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Teminabuhan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Wahai",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas III Wonreli",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Khusus Kelas II A Gunung Sindur",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Khusus Kelas II A Karanganyar",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Khusus Kelas II B Sentul",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Narkotika Kelas II A Bandar Lampung",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Narkotika Kelas II A Bandung",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Narkotika Kelas II A Bangli",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Narkotika Kelas II A Cirebon",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Narkotika Kelas II A Gunung Sindur",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Narkotika Kelas II A Jakarta",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Narkotika Kelas II A Jayapura",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Narkotika Kelas II A Karang Intan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Narkotika Kelas II A Kasongan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Narkotika Kelas II A Langkat",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Narkotika Kelas II A Muara Beliti",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Narkotika Kelas II A Nusakambangan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Narkotika Kelas II A Pamekasan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Narkotika Kelas II A Pangkal Pinang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Narkotika Kelas II A Pematang Siantar",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Narkotika Kelas II A Samarinda",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Narkotika Kelas II A Sungguminasa",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Narkotika Kelas II A Tanjung Pinang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Narkotika Kelas II A Yogyakarta",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Narkotika Kelas II B Banyuasin",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Narkotika Kelas II B Langsa",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Narkotika Kelas II B Muara Sabak",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Narkotika Kelas II B Purwokerto",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Narkotika Kelas II B Rumbai",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Narkotika Kelas III Sawahlunto",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Pemuda Kelas II A Madiun",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Pemuda Kelas II A Tangerang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Pemuda Kelas II B Plantungan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Pemuda Kelas III Langkat",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas II A Bandar Lampung",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas II A Bandung",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas II A Denpasar",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas II A Jakarta",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas II A Malang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas II A Martapura",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas II A Medan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas II A Palangkaraya",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas II A Palembang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas II A Pekanbaru",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas II A Pontianak",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas II A Samarinda",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas II A Semarang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas II A Sungguminasa",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas II A Tangerang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas II B Batam",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas II B Bengkulu",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas II B Jambi",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas II B Kupang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas II B Manado",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas II B Padang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas II B Sigli",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas II B Yogyakarta",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas III Ambon",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas III Gorontalo",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas III Jayapura",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas III Kendari",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas III Mamuju",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas III Manokwari",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas III Mataram",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas III Palu",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas III Pangkalpinang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Perempuan Kelas III Ternate",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Terbuka Kelas II B Ciangir",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Terbuka Kelas II B Kendal",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Terbuka Kelas II B Lombok Tengah",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Terbuka Kelas II B Nusakambangan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Terbuka Kelas II B Pasaman",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Terbuka Kelas II B Waikabubak",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Terbuka Kelas III Rumbai",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas I Blitar",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas I Kupang",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas I Kutoarjo",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas I Martapura",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas I Medan",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas I Palembang",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas I Tangerang",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas II Ambon",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas II Banda Aceh",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas II Bandar Lampung",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas II Bandung",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas II Batam",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas II Bengkulu",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas II Gorontalo",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas II Jakarta",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas II Jayapura",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas II Karangasem",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas II Kendari",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas II Lombok Tengah",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas II Mamuju",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas II Manokwari",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas II Maros",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas II Muara Bulian",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas II Palangkaraya",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas II Palu",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas II Pangkalpinang",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas II Pekanbaru",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas II Samarinda",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas II Sungai Raya",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas II Tanjung Pati",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas II Ternate",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas II Tomohon",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Lembaga Pembinaan Khusus Anak Kelas II Yogyakarta",
+  "jenis": "LPKA"
+ },
+ {
+  "nama": "Rutan Kelas I Bandar Lampung",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas I Bandung",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas I Cipinang",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas I Cirebon",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas I Depok",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas I Jakarta Pusat",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas I Labuhan Deli",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas I Makassar",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas I Medan",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas I Palembang",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas I Pekanbaru",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas I Pondok Bambu",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas I Surabaya",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas I Surakarta",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas I Tangerang",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas I Tanjung Pinang",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II A Ambon",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II A Batam",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II A Kendari",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II A Manado",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II A Palangkaraya",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II A Palu",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II A Pekalongan",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II A Pontianak",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II A Samarinda",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II A Yogyakarta",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Bajawa",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Balige",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Balikpapan",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Banda Aceh",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Bangil",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Bangkalan",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Bangli",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Banjarnegara",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Bantaeng",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Bantul",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Banyumas",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Barabai",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Barru",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Batang",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Baturaja",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Batusangkar",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Bener Meriah",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Bengkayang",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Bengkulu",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Bintuni",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Blora",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Boyolali",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Buntok",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Demak",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Donggala",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Dumai",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Enrekang",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Garut",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Gresik",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Humbang Hasundutan",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Jantho",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Jeneponto",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Jepara",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Kabanjahe",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Kandangan",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Kebumen",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Kefamenanu",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Klungkung",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Kolaka",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Kota Agung",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Kotabumi",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Kotamobagu",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Kraksaan",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Krui",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Kuala Kapuas",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Kudus",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Kupang",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Landak",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Larantuka",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Lubuk Sikaping",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Magetan",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Majene",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Makale",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Malino",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Mamuju",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Maninjau",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Manna",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Marabahan",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Masamba",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Masohi",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Maumere",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Mempawah",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Menggala",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Muara Labuh",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Muntok",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Natal",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Negara",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Nganjuk",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Pacitan",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Padang",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Padang Panjang",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Painan",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Pandeglang",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Pangkajene",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Pangkalan Brandan",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Pasangkayu",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Pelaihari",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Pemalang",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Pinrang",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Ponorogo",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Poso",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Prabumulih",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Praya",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Purbalingga",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Purwodadi",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Purworejo",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Putussibau",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Raba Bima",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Raha",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Rantau",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Rembang",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Rengat",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Ruteng",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Sabang",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Salatiga",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Sambas",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Sampang",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Sanggau",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Sawahlunto",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Selayar",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Sengkang",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Serang",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Siak Sri Indrapura",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Sibuhuan",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Sidenreng Rapang",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Sidikalang",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Sigli",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Singkel",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Sinjai",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Sipirok",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Situbondo",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Soa Siu",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Soe",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Sukadana",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Sumenep",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Sungai Penuh",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Takengon",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Tamiang Layang",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Tanah Grogot",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Tanjung",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Tanjung Balai Karimun",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Tanjung Pura",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Tanjung Redeb",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Tapaktuan",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Tarutung",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Temanggung",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Ternate",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Trenggalek",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Unaaha",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Watansoppeng",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Wates",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Weda",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Wonogiri",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Wonosari",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Kelas II B Wonosobo",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Perempuan Kelas II A Bandung",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Perempuan Kelas II A Medan",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "Rutan Perempuan Kelas II A Surabaya",
+  "jenis": "RUTAN"
+ },
+ {
+  "nama": "LPKA Jakarta",
+  "jenis": "APH"
+ },
+ {
+  "nama": "Instansi Lain",
+  "jenis": "LAINNYA"
+ },
+ {
+  "nama": "Lapas Kelas II B Batang",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Lapas Kelas IIA Nusa Kambangan",
+  "jenis": "LAPAS"
+ },
+ {
+  "nama": "Internal",
+  "jenis": "LAINNYA"
+ },
+ {
+  "nama": "Polres Kota Tangerang",
+  "jenis": "APH"
+ },
+ {
+  "nama": "Badan Reserse Kriminal",
+  "jenis": "APH"
+ }
+]

@@ -1,0 +1,335 @@
+[
+ {
+  "nama": "Anggota BPK"
+ },
+ {
+  "nama": "Anggota DPD"
+ },
+ {
+  "nama": "Anggota DPR-RI"
+ },
+ {
+  "nama": "Anggota DPRD Kabupaten/Kota"
+ },
+ {
+  "nama": "Anggota DPRD Provinsi"
+ },
+ {
+  "nama": "Anggota Kabinet/Kementerian"
+ },
+ {
+  "nama": "Anggota Mahkamah Konstitusi"
+ },
+ {
+  "nama": "Apoteker"
+ },
+ {
+  "nama": "Arsitek"
+ },
+ {
+  "nama": "Asisten Rumah Tangga (Art)"
+ },
+ {
+  "nama": "Biarawati"
+ },
+ {
+  "nama": "Bidan"
+ },
+ {
+  "nama": "Bupati"
+ },
+ {
+  "nama": "Buruh Harian Lepas"
+ },
+ {
+  "nama": "Buruh Nelayan/Perikanan"
+ },
+ {
+  "nama": "Buruh Pabrik"
+ },
+ {
+  "nama": "Buruh Peternakan"
+ },
+ {
+  "nama": "Buruh Tani/Perkebunan"
+ },
+ {
+  "nama": "Content Creator"
+ },
+ {
+  "nama": "Designer"
+ },
+ {
+  "nama": "Dokter"
+ },
+ {
+  "nama": "Dosen"
+ },
+ {
+  "nama": "Duta Besar"
+ },
+ {
+  "nama": "Fotografer"
+ },
+ {
+  "nama": "Gubernur"
+ },
+ {
+  "nama": "Guru"
+ },
+ {
+  "nama": "Ibu Rumah Tangga (Irt)"
+ },
+ {
+  "nama": "Imam Mesjid"
+ },
+ {
+  "nama": "Industri"
+ },
+ {
+  "nama": "Juru Masak"
+ },
+ {
+  "nama": "Karyawan Bumd"
+ },
+ {
+  "nama": "Karyawan Bumn"
+ },
+ {
+  "nama": "Karyawan Honorer"
+ },
+ {
+  "nama": "Karyawan Swasta"
+ },
+ {
+  "nama": "Kepala Desa"
+ },
+ {
+  "nama": "Koki"
+ },
+ {
+  "nama": "Konsultan"
+ },
+ {
+  "nama": "Kontraktor"
+ },
+ {
+  "nama": "Kurir"
+ },
+ {
+  "nama": "Mahasiswa"
+ },
+ {
+  "nama": "Manajer"
+ },
+ {
+  "nama": "Marketing"
+ },
+ {
+  "nama": "Mekanik"
+ },
+ {
+  "nama": "Musisi"
+ },
+ {
+  "nama": "Nelayan/Perikanan"
+ },
+ {
+  "nama": "Notaris"
+ },
+ {
+  "nama": "Ojek Online"
+ },
+ {
+  "nama": "Ojek Pangkalan"
+ },
+ {
+  "nama": "Paraji"
+ },
+ {
+  "nama": "Paranormal"
+ },
+ {
+  "nama": "Pastor"
+ },
+ {
+  "nama": "Pedagang"
+ },
+ {
+  "nama": "Pelajar"
+ },
+ {
+  "nama": "Pelaut"
+ },
+ {
+  "nama": "Pemandu Karaoke"
+ },
+ {
+  "nama": "Pembantu Rumah Tangga"
+ },
+ {
+  "nama": "Penata Busana"
+ },
+ {
+  "nama": "Penata Rambut"
+ },
+ {
+  "nama": "Penata Rias"
+ },
+ {
+  "nama": "Pendeta"
+ },
+ {
+  "nama": "Peneliti"
+ },
+ {
+  "nama": "Pengacara"
+ },
+ {
+  "nama": "Pengamen"
+ },
+ {
+  "nama": "Penterjemah"
+ },
+ {
+  "nama": "Penyiar Radio"
+ },
+ {
+  "nama": "Penyiar Televisi"
+ },
+ {
+  "nama": "Perancang Busana"
+ },
+ {
+  "nama": "Perangkat Desa"
+ },
+ {
+  "nama": "Perawat"
+ },
+ {
+  "nama": "Petani"
+ },
+ {
+  "nama": "Pialang"
+ },
+ {
+  "nama": "Pilot"
+ },
+ {
+  "nama": "PNS"
+ },
+ {
+  "nama": "Polisi / TNI"
+ },
+ {
+  "nama": "Presiden"
+ },
+ {
+  "nama": "Promotor Acara"
+ },
+ {
+  "nama": "Psikiater/Psikolog"
+ },
+ {
+  "nama": "PSK"
+ },
+ {
+  "nama": "Sekuriti"
+ },
+ {
+  "nama": "Seniman"
+ },
+ {
+  "nama": "Sopir"
+ },
+ {
+  "nama": "SPG / SPB / Pramuniaga"
+ },
+ {
+  "nama": "Staff Gudang"
+ },
+ {
+  "nama": "Staff Restoran"
+ },
+ {
+  "nama": "Tabib"
+ },
+ {
+  "nama": "Teknisi Jaringan"
+ },
+ {
+  "nama": "Teknisi Otomotif / Montir"
+ },
+ {
+  "nama": "Tidak Kerja / Pengangguran"
+ },
+ {
+  "nama": "Transportasi"
+ },
+ {
+  "nama": "Tukang Bangunan"
+ },
+ {
+  "nama": "Tukang Batu"
+ },
+ {
+  "nama": "Tukang Cukur"
+ },
+ {
+  "nama": "Tukang Es Batu"
+ },
+ {
+  "nama": "Tukang Gigi"
+ },
+ {
+  "nama": "Tukang Jahit"
+ },
+ {
+  "nama": "Tukang Kayu"
+ },
+ {
+  "nama": "Tukang Las/Pandai Besi"
+ },
+ {
+  "nama": "Tukang Listrik"
+ },
+ {
+  "nama": "Juru Parkir"
+ },
+ {
+  "nama": "Tukang Sol Sepatu"
+ },
+ {
+  "nama": "Ustadz/Mubaligh"
+ },
+ {
+  "nama": "Wakil Bupati"
+ },
+ {
+  "nama": "Wakil Gubernur"
+ },
+ {
+  "nama": "Wakil Presiden"
+ },
+ {
+  "nama": "Wakil Walikota"
+ },
+ {
+  "nama": "Walikota"
+ },
+ {
+  "nama": "Wartawan"
+ },
+ {
+  "nama": "Wiraswasta / Wirausaha"
+ },
+ {
+  "nama": "Pemulung"
+ },
+ {
+  "nama": "Serabutan"
+ },
+ {
+  "nama": "Pelayan Rumah Makan (Waiter/Waitress)"
+ }
+]

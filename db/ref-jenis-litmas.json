@@ -1,0 +1,296 @@
+[
+ {
+  "kelompok": "DEWASA",
+  "kelompok_asli": "Litmas Dewasa",
+  "jenis": "Pembebasan Bersyarat",
+  "kode": "PB.D",
+  "nama_litmas": null
+ },
+ {
+  "kelompok": "DEWASA",
+  "kelompok_asli": "Litmas Dewasa",
+  "jenis": "Cuti Bersyarat",
+  "kode": "CB.D",
+  "nama_litmas": null
+ },
+ {
+  "kelompok": "DEWASA",
+  "kelompok_asli": "Litmas Dewasa",
+  "jenis": "Cuti Menjelang Bebas",
+  "kode": "CMB.D",
+  "nama_litmas": null
+ },
+ {
+  "kelompok": "DEWASA",
+  "kelompok_asli": "Litmas Dewasa",
+  "jenis": "Cuti Mengunjungi Keluarga",
+  "kode": "CMK.D",
+  "nama_litmas": null
+ },
+ {
+  "kelompok": "DEWASA",
+  "kelompok_asli": "Litmas Dewasa",
+  "jenis": "Asimilasi",
+  "kode": "ASS.D",
+  "nama_litmas": null
+ },
+ {
+  "kelompok": "DEWASA",
+  "kelompok_asli": "Litmas Dewasa",
+  "jenis": "Perubahan Pidana",
+  "kode": "PERPID.D",
+  "nama_litmas": null
+ },
+ {
+  "kelompok": "DEWASA",
+  "kelompok_asli": "Litmas Dewasa",
+  "jenis": "Grasi",
+  "kode": "GRASI.D",
+  "nama_litmas": null
+ },
+ {
+  "kelompok": "DEWASA",
+  "kelompok_asli": "Litmas Dewasa",
+  "jenis": "Pindah Bimbingan",
+  "kode": "PINDAH.D",
+  "nama_litmas": null
+ },
+ {
+  "kelompok": "DEWASA",
+  "kelompok_asli": "Litmas Dewasa",
+  "jenis": "Perawatan",
+  "kode": "RWT.D",
+  "nama_litmas": null
+ },
+ {
+  "kelompok": "DEWASA",
+  "kelompok_asli": "Litmas Dewasa",
+  "jenis": "Awal",
+  "kode": "AWAL.D",
+  "nama_litmas": null
+ },
+ {
+  "kelompok": "DEWASA",
+  "kelompok_asli": "Litmas Dewasa",
+  "jenis": "Pembimbingan",
+  "kode": "BIMB.D",
+  "nama_litmas": null
+ },
+ {
+  "kelompok": "PENDAMPINGAN_ANAK",
+  "kelompok_asli": "Pendampingan Anak",
+  "jenis": "Kepolisian",
+  "kode": "Pendampingan.Pol",
+  "nama_litmas": null
+ },
+ {
+  "kelompok": "PENDAMPINGAN_ANAK",
+  "kelompok_asli": "Pendampingan Anak",
+  "jenis": "Diversi Kepolisian",
+  "kode": "Div.Pol",
+  "nama_litmas": null
+ },
+ {
+  "kelompok": "PENDAMPINGAN_ANAK",
+  "kelompok_asli": "Pendampingan Anak",
+  "jenis": "Diversi Kejaksaan",
+  "kode": "Div.Kjk",
+  "nama_litmas": null
+ },
+ {
+  "kelompok": "PENDAMPINGAN_ANAK",
+  "kelompok_asli": "Pendampingan Anak",
+  "jenis": "Diversi Pengadilan",
+  "kode": "Div.PN",
+  "nama_litmas": null
+ },
+ {
+  "kelompok": "PENDAMPINGAN_ANAK",
+  "kelompok_asli": "Pendampingan Anak",
+  "jenis": "Kejaksaan",
+  "kode": "Pendampingan.Kjk",
+  "nama_litmas": null
+ },
+ {
+  "kelompok": "PENDAMPINGAN_ANAK",
+  "kelompok_asli": "Pendampingan Anak",
+  "jenis": "Pengadilan",
+  "kode": "Pendampingan.PN",
+  "nama_litmas": null
+ },
+ {
+  "kelompok": "ANAK",
+  "kelompok_asli": "Litmas Anak",
+  "jenis": "Persidangan",
+  "kode": "Lit.PA",
+  "nama_litmas": null
+ },
+ {
+  "kelompok": "ANAK",
+  "kelompok_asli": "Litmas Anak",
+  "jenis": "Diversi",
+  "kode": "Lit.Div",
+  "nama_litmas": null
+ },
+ {
+  "kelompok": "ANAK",
+  "kelompok_asli": "Litmas Anak",
+  "jenis": "Pembinaan Awal",
+  "kode": "Lit.Awal.An",
+  "nama_litmas": null
+ },
+ {
+  "kelompok": "ANAK",
+  "kelompok_asli": "Litmas Anak",
+  "jenis": "Cuti Bersyarat",
+  "kode": "Lit.CB.An",
+  "nama_litmas": null
+ },
+ {
+  "kelompok": "ANAK",
+  "kelompok_asli": "Litmas Anak",
+  "jenis": "Pembebasan Bersyarat",
+  "kode": "Lit.PB.An",
+  "nama_litmas": null
+ },
+ {
+  "kelompok": "ANAK",
+  "kelompok_asli": "Litmas Anak",
+  "jenis": "Perawatan",
+  "kode": "Lit.Perawatan.An",
+  "nama_litmas": null
+ },
+ {
+  "kelompok": "ANAK",
+  "kelompok_asli": "Litmas Anak",
+  "jenis": "Asimilasi Rumah",
+  "kode": "Lit.Asirum.An",
+  "nama_litmas": null
+ },
+ {
+  "kelompok": "ANAK",
+  "kelompok_asli": "Litmas Anak",
+  "jenis": "Mutasi",
+  "kode": "Lit.Mutasi.An",
+  "nama_litmas": null
+ },
+ {
+  "kelompok": "ANAK",
+  "kelompok_asli": "Litmas Anak",
+  "jenis": "Assesment",
+  "kode": "Assessment.An",
+  "nama_litmas": null
+ },
+ {
+  "kelompok": "ANAK",
+  "kelompok_asli": "Litmas Anak",
+  "jenis": "Bimbingan",
+  "kode": "Lit.Bimb.An",
+  "nama_litmas": null
+ },
+ {
+  "kelompok": "ANAK",
+  "kelompok_asli": "Litmas Anak",
+  "jenis": "<12 Tahun",
+  "kode": "12TH.A",
+  "nama_litmas": null
+ },
+ {
+  "kelompok": "UMUM",
+  "kelompok_asli": "Kode Umum",
+  "jenis": "Pembebasan Bersyarat",
+  "kode": "PB",
+  "nama_litmas": "Pembebasan Bersyarat"
+ },
+ {
+  "kelompok": "UMUM",
+  "kelompok_asli": "Kode Umum",
+  "jenis": "Cuti Bersyarat",
+  "kode": "CB",
+  "nama_litmas": "Cuti Bersyarat"
+ },
+ {
+  "kelompok": "UMUM",
+  "kelompok_asli": "Kode Umum",
+  "jenis": "Cuti Menjelang Bebas",
+  "kode": "CMB",
+  "nama_litmas": "Cuti Menjelang Bebas"
+ },
+ {
+  "kelompok": "UMUM",
+  "kelompok_asli": "Kode Umum",
+  "jenis": "Cuti Mengunjungi Keluarga",
+  "kode": "CMK",
+  "nama_litmas": "Cuti Mengunjungi Keluarga"
+ },
+ {
+  "kelompok": "UMUM",
+  "kelompok_asli": "Kode Umum",
+  "jenis": "Asimilasi",
+  "kode": "ASS",
+  "nama_litmas": "Asimilasi"
+ },
+ {
+  "kelompok": "UMUM",
+  "kelompok_asli": "Kode Umum",
+  "jenis": "Perubahan Pidana",
+  "kode": "PERPID",
+  "nama_litmas": "Perubahan Pidana"
+ },
+ {
+  "kelompok": "UMUM",
+  "kelompok_asli": "Kode Umum",
+  "jenis": "Grasi",
+  "kode": "GRASI",
+  "nama_litmas": "Grasi"
+ },
+ {
+  "kelompok": "UMUM",
+  "kelompok_asli": "Kode Umum",
+  "jenis": "Pindah Bimbingan",
+  "kode": "PINDAH",
+  "nama_litmas": "Pindah Bimbingan"
+ },
+ {
+  "kelompok": "UMUM",
+  "kelompok_asli": "Kode Umum",
+  "jenis": "Perawatan",
+  "kode": "PERAWATAN",
+  "nama_litmas": "Perawatan Tahanan"
+ },
+ {
+  "kelompok": "UMUM",
+  "kelompok_asli": "Kode Umum",
+  "jenis": "Awal",
+  "kode": "AWAL",
+  "nama_litmas": "Pembinaan Awal"
+ },
+ {
+  "kelompok": "UMUM",
+  "kelompok_asli": "Kode Umum",
+  "jenis": "Pembimbingan",
+  "kode": "BIMB",
+  "nama_litmas": "Bimbingan"
+ },
+ {
+  "kelompok": "UMUM",
+  "kelompok_asli": "Kode Umum",
+  "jenis": "Asesmen",
+  "kode": "ASESMEN",
+  "nama_litmas": "Asesmen"
+ },
+ {
+  "kelompok": "UMUM",
+  "kelompok_asli": "Kode Umum",
+  "jenis": "Mutasi",
+  "kode": "MUTASI",
+  "nama_litmas": "Mutasi"
+ },
+ {
+  "kelompok": "UMUM",
+  "kelompok_asli": "Kode Umum",
+  "jenis": "",
+  "kode": null,
+  "nama_litmas": "Asimilasi di Rumah"
+ }
+]
