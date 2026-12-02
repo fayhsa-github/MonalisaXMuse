@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS users (
   seksi TEXT NOT NULL DEFAULT 'UMUM' CHECK (seksi IN ('UMUM','BKD','BKA')),
   aktif INTEGER NOT NULL DEFAULT 1,
   must_change_password INTEGER NOT NULL DEFAULT 0,
+  jabatan_fungsional TEXT CHECK (jabatan_fungsional IS NULL OR jabatan_fungsional IN ('PK_PERTAMA','PK_MUDA','PK_MADYA','PK_UTAMA')),
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 
@@ -433,6 +434,7 @@ CREATE TABLE IF NOT EXISTS tugas_pk (
   tgl_dibuat TEXT DEFAULT (datetime('now','localtime')),
   tgl_selesai TEXT,
   alasan_alih TEXT,
+  alur_id INTEGER REFERENCES alur_kasus(id),
   created_at TEXT DEFAULT (datetime('now','localtime'))
 );
 
@@ -810,3 +812,76 @@ CREATE TABLE IF NOT EXISTS fungsi_hak (
 
 CREATE INDEX IF NOT EXISTS idx_user_fungsi_user ON user_fungsi(user_id);
 CREATE INDEX IF NOT EXISTS idx_user_fungsi_fungsi ON user_fungsi(fungsi_id);
+
+-- ============ v1.11 (Alur Otomatis + Monitoring Real-Time) ============
+-- Satu usulan/layanan = satu alur kasus (registrasi → surat tugas →
+-- pelaksanaan → anev → sidang TPP → finalisasi Srikandi → selesai).
+-- Seed + backfill dilakukan migrateV111() di server.js.
+CREATE TABLE IF NOT EXISTS alur_kasus (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  klien_id INTEGER REFERENCES klien(id),
+  registrasi_id INTEGER REFERENCES registrasi(id),
+  kedudukan_id INTEGER REFERENCES kedudukan_hukum(id),
+  litmas_id INTEGER REFERENCES litmas(id) UNIQUE,
+  jenis_usulan TEXT NOT NULL,
+  tahap TEXT NOT NULL DEFAULT 'USULAN_MASUK' CHECK (tahap IN ('USULAN_MASUK','REGISTRASI','PENJAMIN','LAYANAN','SURAT_TUGAS','PELAKSANAAN','LITMAS_SELESAI','ANEV','ANTRIAN_TPP','SIDANG_TPP','FINALISASI','SELESAI','DITOLAK','PERLU_PERBAIKAN')),
+  status TEXT NOT NULL DEFAULT 'BERJALAN' CHECK (status IN ('BERJALAN','SELESAI','DITOLAK')),
+  pk_id INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS alur_event (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  alur_id INTEGER NOT NULL REFERENCES alur_kasus(id),
+  jenis TEXT NOT NULL,
+  judul TEXT NOT NULL,
+  catatan TEXT,
+  actor_id INTEGER REFERENCES users(id),
+  ref_tabel TEXT,
+  ref_id INTEGER,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS surat_tugas (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  nomor TEXT NOT NULL UNIQUE,
+  alur_id INTEGER NOT NULL REFERENCES alur_kasus(id),
+  klien_id INTEGER REFERENCES klien(id),
+  pk_id INTEGER REFERENCES users(id),
+  jenis_layanan TEXT,
+  tgl_terbit TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  deadline TEXT,
+  diterbitkan_oleh INTEGER REFERENCES users(id),
+  status TEXT NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT','TERBIT')),
+  template_version TEXT NOT NULL DEFAULT 'v1.11-draft'
+);
+
+CREATE TABLE IF NOT EXISTS bukti_pelaksanaan (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  alur_id INTEGER NOT NULL REFERENCES alur_kasus(id),
+  tugas_id INTEGER REFERENCES tugas_pk(id),
+  jenis TEXT NOT NULL CHECK (jenis IN ('MULAI_KERJA','DOKUMEN','CATATAN','LITMAS')),
+  judul TEXT NOT NULL,
+  catatan TEXT,
+  dokumen_id INTEGER REFERENCES dokumen(id),
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS anev_penugasan (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  litmas_id INTEGER NOT NULL REFERENCES litmas(id),
+  pemeriksa_id INTEGER NOT NULL REFERENCES users(id),
+  ditugaskan_oleh INTEGER REFERENCES users(id),
+  tgl_ditugaskan TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  status TEXT NOT NULL DEFAULT 'DITUGASKAN' CHECK (status IN ('DITUGASKAN','SELESAI','DIBATALKAN'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_alur_klien ON alur_kasus(klien_id);
+CREATE INDEX IF NOT EXISTS idx_alur_tahap ON alur_kasus(tahap);
+CREATE INDEX IF NOT EXISTS idx_alur_pk ON alur_kasus(pk_id);
+CREATE INDEX IF NOT EXISTS idx_alur_event_alur ON alur_event(alur_id);
+CREATE INDEX IF NOT EXISTS idx_surat_tugas_alur ON surat_tugas(alur_id);
+CREATE INDEX IF NOT EXISTS idx_bukti_alur ON bukti_pelaksanaan(alur_id);
+CREATE INDEX IF NOT EXISTS idx_anev_tugas_litmas ON anev_penugasan(litmas_id);

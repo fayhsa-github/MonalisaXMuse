@@ -320,7 +320,64 @@ npm start
     (membuat antrean, penjamin, layanan, menunjuk PK) walau peran PK tidak
     bisa; PK pemegang Anev bisa memeriksa Litmas PK lain (tetap 400 untuk
     Litmasnya sendiri); PK tanpa fungsi Anev tetap 403 di anev.
+15. **Logo MONALISA (v1.10.1)** — logo pilihan Fayhsa (portico: pediment +
+    tiga pilar membentuk huruf M) dibuat ulang sebagai SVG, warna navy
+    `#0B1F3A` + emas `#C9A227` (pilar tengah + berlian di pediment berwarna
+    emas). File: `public/logo-mark.svg` (mark navy/emas untuk latar terang),
+    `public/logo-mark-light.svg` (mark putih/emas untuk latar gelap),
+    `public/logo.svg` (lockup lengkap + tulisan MONALISA & BAPAS KELAS I
+    JAKARTA BARAT), `public/favicon.svg` (favicon tab browser). Logo tampil
+    di halaman login, halaman ganti password, dan sidebar (varian terang).
+16. **Halaman login ala referensi Kemimipas (v1.10.2)** — layar login
+    dua panel: kiri putih (logo MONALISA di kotak abu-abu muda, judul
+    MONALISA, kartu "Login Pegawai" berisi Username + Password dengan ikon,
+    tombol lihat password, tautan "Lupa password?" — menampilkan pesan
+    hubungi Admin TU — tombol navy "Masuk Aplikasi", dan keterangan
+    Aplikasi Internal / Bapas Kelas I Jakarta Barat), kanan foto Gedung
+    Kementerian Imigrasi dan Pemasyarakatan (foto disisipkan langsung
+    di `public/style.css` sebagai data URI base64 — karena GitHub
+    snapshot hanya menerima file teks, file JPG terpisah dihapus dari
+    repo; salinan aslinya tersimpan di luar repo. Sumber foto: situs
+    Inspektorat Jenderal Kemenimipas, itjen.kemenimipas.go.id) dengan
+    header Kementerian Imigrasi dan Pemasyarakatan RI + kutipan PASTI
+    di bawah. Login tetap
+    memakai Username (bukan NIP); halaman ganti password memakai tata
+    letak yang sama. Di layar kecil (≤860px) panel foto disembunyikan.
 
+17. **Alur Otomatis + Monitoring Real-Time (v1.11)** — satu usulan/layanan =
+    satu **alur kasus** yang terbentuk OTOMATIS (bukan manual): usulan masuk
+    (registrasi) → registrasi klien → penjamin → assign layanan sesuai tahapan
+    → **surat tugas diterbitkan otomatis** (nomor `ST-YYYY-NNNN`, status DRAFT —
+    template resmi menyusul dari Kepala Bapas; cetak dari detail alur) → PK
+    klik "Mulai" = bukti PK sedang melaksanakan (bukti MULAI_KERJA otomatis) →
+    upload dokumen bukti / catatan kemajuan di tiap tahap → Litmas Selesai =
+    bukti Litmas dikirim → **anev** (pemeriksa dipilih manual: PK di atas /
+    setingkat penulis — Pertama→Muda, Muda→Muda/Madya, Madya→Madya; struktural
+    Kepala/Kasi/Kasubsi tanpa cek jenjang; jabatan fungsional PK diisi di
+    Manajemen User, kosong = PK Pertama; bila ditugaskan, hanya pemeriksa itu
+    — atau Kepala/Kasi — yang boleh memutuskan; PERLU_PERBAIKAN mengembalikan
+    alur ke Pelaksanaan + tugas perbaikan untuk PK) → lolos anev = masuk
+    **Antrean Sidang TPP** (tanggal sidang ditentukan PK pemilik kasus,
+    atau Operator TPP / Kepala / Kasi / Kasubsi Bimkemas) → keputusan sidang
+    dicatat → **finalisasi laporan via Srikandi** → upload PDF bertandatangan
+    + nomor surat keluar → alur SELESAI. Setiap langkah tercatat di
+    **timeline alur** (siapa, kapan, apa, bukti apa). Menu **Monitoring**
+    (Kepala/Kasi/Kasubsi/Admin TU; PK hanya caseload-nya): pipeline per tahap,
+    beban per PK (alur aktif, Litmas ≤7 hari / lewat deadline, menunggu anev,
+    menunggu sidang, selesai bulan ini), alur yang **butuh perhatian**
+    (Litmas melewati deadline; anev belum ditugaskan > 3 hari; antrean TPP
+    > 7 hari; PERLU_PERBAIKAN tidak dikerjakan > 7 hari — ambang ini asumsi
+    dan bisa dikoreksi), dan daftar alur (filter tahap/PK/cari). **Profil 360**
+    mendapat seksi **Timeline Alur** (semua alur klien + event-nya). Beranda
+    mendapat kartu "Menunggu Jadwal Sidang" + "Alur Butuh Perhatian"; Agenda
+    mendapat pengingat yang sama. **Usulan berikutnya** untuk klien lama =
+    alur BARU di bawah nomor register yang sama (satu klien = satu nomor
+    register seumur hidup, PAS-147/2025). Data lama di-backfill otomatis saat
+    start (`migrateV111()`: satu alur per Litmas lama, tahap diturunkan dari
+    kondisi Litmas/sidang/anev/finalisasi saat ini; tanpa backfill surat
+    tugas — surat tugas hanya untuk penugasan PK baru). Modul matriks baru:
+    `alur` + `monitoring` (kini 23 modul). Tidak ada dependensi baru — setelah
+    pull cukup restart.
 ## Menerapkan SQL Data Perlu Perbaikan (v1.9)
 
 File `monalisa-data-perbaikan.sql.gz` (519 baris) dikirim terpisah via WhatsApp

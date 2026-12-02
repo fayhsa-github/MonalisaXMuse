@@ -2,7 +2,7 @@
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MONALISA — Bapas Kelas I Jakarta Barat</title>
 <link rel="stylesheet" href="style.css">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B1F3A'/%3E%3Ctext x='32' y='42' font-size='28' font-family='Arial' font-weight='bold' fill='%23C9A227' text-anchor='middle'%3EM%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 </head>
 <body>
 <div id="toastRoot" aria-live="polite"></div>
@@ -18,66 +18,92 @@
 
 <!-- ============ LOGIN ============ -->
 <section id="loginView" class="auth-wrap">
-  <div class="auth-brand">
-    <div class="brand-mark anim-in">
-      <div class="brand-logo">M</div>
-      <div><h1>MONALISA</h1><small>Bapas Kelas I Jakarta Barat</small></div>
+  <div class="auth-left">
+    <div class="login-head">
+      <div class="login-logo-box"><img src="logo-mark.svg" alt="Logo MONALISA"></div>
+      <h1>MONALISA</h1>
+      <p>Sistem Pembimbingan Klien Pemasyarakatan</p>
     </div>
-    <div class="auth-hero anim-in-1">
-      <h2>Satu sistem, satu data.<br><span class="gold-text">Pembimbingan klien</span> yang tertib &amp; terukur.</h2>
-      <p>Registrasi, Litmas, bimbingan, dan pengawasan klien dewasa &amp; anak di 8 kecamatan Jakarta Barat — berdasarkan UU 22/2022, KUHP UU 1/2023, dan KUHAP UU 20/2025.</p>
-      <ul class="auth-points">
-        <li><span class="tick">✓</span><span><b>Alur yang jelas</b> — Registrasi → Litmas → Sidang TPP → Program → Bimbingan → Selesai.</span></li>
-        <li><span class="tick">✓</span><span><b>Peran terpisah</b> — PK hanya melihat caseload-nya sendiri; Kepala &amp; TU melihat semua.</span></li>
-        <li><span class="tick">✓</span><span><b>Data tetap lokal</b> — database SQLite di komputer ini, tidak ke internet.</span></li>
-      </ul>
-    </div>
-    <p class="auth-foot">Balai Pemasyarakatan Kelas I Jakarta Barat &nbsp;•&nbsp; Litmas • Registrasi • Bimbingan Klien • Bimbingan Kerja</p>
-  </div>
-  <div class="auth-form-side">
-    <div class="auth-card">
-      <h2>Selamat datang</h2>
-      <p class="sub">Masuk dengan akun MONALISA Anda.</p>
+    <div class="login-card">
+      <h2>Login Pegawai</h2>
+      <p class="sub">Masuk menggunakan Username dan Password</p>
       <div id="loginMsg"></div>
       <form onsubmit="event.preventDefault(); login();">
         <label for="lgUser">Username</label>
-        <input id="lgUser" value="admin" autocomplete="username" placeholder="cth: fayhsa">
-        <label for="lgPass">Password</label>
-        <input id="lgPass" type="password" value="admin123" autocomplete="current-password" placeholder="••••••••">
-        <button class="primary" type="submit" id="loginBtn">Masuk ke MONALISA →</button>
+        <div class="field">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
+          <input id="lgUser" value="admin" autocomplete="username" placeholder="cth: fayhsa">
+        </div>
+        <div class="field-label-row"><label for="lgPass">Password</label><a href="#" onclick="event.preventDefault(); toast('Untuk reset password, hubungi Admin TU.');">Lupa password?</a></div>
+        <div class="field">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          <input id="lgPass" type="password" value="admin123" autocomplete="current-password" placeholder="••••••••">
+          <button type="button" class="eye-btn" onclick="togglePw('lgPass', this)" aria-label="Tampilkan password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        </div>
+        <button class="primary" type="submit" id="loginBtn">Masuk Aplikasi</button>
       </form>
       <div class="auth-accounts">
         <b>Akun awal (wajib ganti password saat login pertama):</b><br>
         Admin TU: <b>admin / admin123</b> &nbsp;•&nbsp; PK: <b>fayhsa / fayhsa123</b> &nbsp;•&nbsp; Kepala: <b>kepala / kepala123</b>
       </div>
     </div>
+    <p class="login-foot"><span>Aplikasi Internal</span><b>Bapas Kelas I Jakarta Barat</b></p>
+  </div>
+  <div class="auth-right">
+    <div class="auth-ministry">
+      <img src="logo-mark-light.svg" alt="Logo MONALISA">
+      <div><b>Kementerian Imigrasi dan Pemasyarakatan RI</b><span>Balai Pemasyarakatan Kelas I Jakarta Barat</span></div>
+    </div>
+    <div class="auth-quote">
+      <p>&ldquo;Transformasi digital layanan pemasyarakatan untuk mewujudkan pelayanan publik yang PASTI (Profesional, Akuntabel, Sinergi, Transparan, dan Inovatif).&rdquo;</p>
+      <span class="quote-bar"></span>
+    </div>
   </div>
 </section>
 
 <!-- ============ GANTI PASSWORD ============ -->
 <section id="changePwView" class="auth-wrap hidden">
-  <div class="auth-brand">
-    <div class="brand-mark"><div class="brand-logo">M</div><div><h1>MONALISA</h1><small>Bapas Kelas I Jakarta Barat</small></div></div>
-    <div class="auth-hero">
-      <h2>Amankan akun Anda <span class="gold-text">sebelum mulai.</span></h2>
-      <p>Password awal harus diganti sebelum memakai MONALISA. Pilih password baru yang hanya Anda yang tahu, minimal 6 karakter.</p>
+  <div class="auth-left">
+    <div class="login-head">
+      <div class="login-logo-box"><img src="logo-mark.svg" alt="Logo MONALISA"></div>
+      <h1>MONALISA</h1>
+      <p>Sistem Pembimbingan Klien Pemasyarakatan</p>
     </div>
-    <p class="auth-foot">Balai Pemasyarakatan Kelas I Jakarta Barat</p>
-  </div>
-  <div class="auth-form-side">
-    <div class="auth-card">
+    <div class="login-card">
       <h2>Ganti Password</h2>
       <p class="sub">Password awal harus diganti sebelum memakai MONALISA.</p>
       <div id="pwMsg"></div>
       <form onsubmit="event.preventDefault(); changePw();">
         <label for="pwLama">Password lama</label>
-        <input id="pwLama" type="password" autocomplete="current-password">
+        <div class="field">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          <input id="pwLama" type="password" autocomplete="current-password">
+        </div>
         <label for="pwBaru">Password baru <span class="muted">(min. 6 karakter)</span></label>
-        <input id="pwBaru" type="password" autocomplete="new-password">
+        <div class="field">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          <input id="pwBaru" type="password" autocomplete="new-password">
+          <button type="button" class="eye-btn" onclick="togglePw('pwBaru', this)" aria-label="Tampilkan password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        </div>
         <label for="pwBaru2">Ulangi password baru</label>
-        <input id="pwBaru2" type="password" autocomplete="new-password">
+        <div class="field">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          <input id="pwBaru2" type="password" autocomplete="new-password">
+          <button type="button" class="eye-btn" onclick="togglePw('pwBaru2', this)" aria-label="Tampilkan password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        </div>
         <button class="primary" type="submit">Simpan Password Baru</button>
       </form>
+    </div>
+    <p class="login-foot"><span>Aplikasi Internal</span><b>Bapas Kelas I Jakarta Barat</b></p>
+  </div>
+  <div class="auth-right">
+    <div class="auth-ministry">
+      <img src="logo-mark-light.svg" alt="Logo MONALISA">
+      <div><b>Kementerian Imigrasi dan Pemasyarakatan RI</b><span>Balai Pemasyarakatan Kelas I Jakarta Barat</span></div>
+    </div>
+    <div class="auth-quote">
+      <p>&ldquo;Transformasi digital layanan pemasyarakatan untuk mewujudkan pelayanan publik yang PASTI (Profesional, Akuntabel, Sinergi, Transparan, dan Inovatif).&rdquo;</p>
+      <span class="quote-bar"></span>
     </div>
   </div>
 </section>
@@ -87,7 +113,7 @@
   <div id="sideScrim" class="side-scrim hidden" onclick="toggleSidebar(false)"></div>
   <aside id="sidebar" class="sidebar">
     <div class="side-brand">
-      <div class="brand-logo">M</div>
+      <div class="brand-logo"><img src="logo-mark-light.svg" alt="Logo MONALISA"></div>
       <div><h1>MONALISA</h1><small>Bapas Jakarta Barat</small></div>
     </div>
     <nav id="nav" class="side-nav" aria-label="Navigasi utama"></nav>
