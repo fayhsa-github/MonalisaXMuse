@@ -26,13 +26,13 @@
     </div>
     <div class="login-card">
       <h2>Login Pegawai</h2>
-      <p class="sub">Masuk menggunakan Username dan Password</p>
+      <p class="sub">Masuk menggunakan NIP dan Password</p>
       <div id="loginMsg"></div>
       <form onsubmit="event.preventDefault(); login();">
-        <label for="lgUser">Username</label>
+        <label for="lgUser">NIP</label>
         <div class="field">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
-          <input id="lgUser" value="admin" autocomplete="username" placeholder="cth: fayhsa">
+          <input id="lgUser" value="" autocomplete="username" placeholder="Masukkan NIP">
         </div>
         <div class="field-label-row"><label for="lgPass">Password</label><a href="#" onclick="event.preventDefault(); toast('Untuk reset password, hubungi Admin TU.');">Lupa password?</a></div>
         <div class="field">
@@ -44,7 +44,8 @@
       </form>
       <div class="auth-accounts">
         <b>Akun awal (wajib ganti password saat login pertama):</b><br>
-        Admin TU: <b>admin / admin123</b> &nbsp;•&nbsp; PK: <b>fayhsa / fayhsa123</b> &nbsp;•&nbsp; Kepala: <b>kepala / kepala123</b>
+        Admin TU: <b>admin / admin123</b> &nbsp;•&nbsp; PK: <b>fayhsa / fayhsa123</b> &nbsp;•&nbsp; Kepala: <b>kepala / kepala123</b><br>
+        Login memakai NIP. Bila NIP belum diisi Admin, masih bisa memakai Username.
       </div>
     </div>
     <p class="login-foot"><span>Aplikasi Internal</span><b>Bapas Kelas I Jakarta Barat</b></p>

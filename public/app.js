@@ -201,7 +201,9 @@ function barsHTML(parts, max) {
 async function login() {
   const btn = $('#loginBtn'); if (btn) { btn.disabled = true; btn.textContent = 'Memeriksa…'; }
   try {
-    const d = await api('/api/login', { method: 'POST', body: JSON.stringify({ username: $('#lgUser').value.trim(), password: $('#lgPass').value }) });
+    // v1.13 — kolom login menerima NIP maupun Username (masa transisi);
+    // server mencari berdasarkan NIP dulu, lalu Username.
+    const d = await api('/api/login', { method: 'POST', body: JSON.stringify({ nip: $('#lgUser').value.trim(), username: $('#lgUser').value.trim(), password: $('#lgPass').value }) });
     ME = d.user;
     if (ME.must_change_password) { $('#loginView').classList.add('hidden'); $('#changePwView').classList.remove('hidden'); }
     else start();
@@ -1768,9 +1770,9 @@ async function renderUsers(v) {
   USERS_FILTER = { q: '', peran: '', seksi: '' };
   const bisaUbah = userBisaUbah();
   v.innerHTML = `<div class="card anim-in-1"><div class="card-head"><div><h2>Manajemen User</h2>
-    <p class="muted" style="margin:0">${USERS_ALL.length} akun • password baru memaksa user ganti saat login pertama • user nonaktif tidak bisa login.</p></div></div>
+    <p class="muted" style="margin:0">${USERS_ALL.length} akun • password baru memaksa user ganti saat login pertama • user nonaktif tidak bisa login • login memakai NIP (user baru wajib punya NIP).</p></div></div>
   <div class="form-grid">
-    <div><label>Cari</label><input id="uQ" placeholder="Nama atau username…" oninput="debounced('users-q', () => { USERS_FILTER.q = document.getElementById('uQ').value; renderUsersList(); }, 300)"></div>
+    <div><label>Cari</label><input id="uQ" placeholder="Nama, username, atau NIP…" oninput="debounced('users-q', () => { USERS_FILTER.q = document.getElementById('uQ').value; renderUsersList(); }, 300)"></div>
     <div><label>Peran</label><select id="uFPeran" onchange="USERS_FILTER.peran = this.value; renderUsersList()"><option value="">Semua peran</option>${Object.entries(PERAN_INFO).map(([k, x]) => `<option value="${k}">${x.label}</option>`).join('')}</select></div>
     <div><label>Seksi</label><select id="uFSeksi" onchange="USERS_FILTER.seksi = this.value; renderUsersList()"><option value="">Semua seksi</option><option>UMUM</option><option>BKD</option><option>BKA</option></select></div>
   </div>
@@ -1778,6 +1780,7 @@ async function renderUsers(v) {
   ${bisaUbah ? `<div class="card anim-in-2"><h3>Tambah user</h3><div id="uMsg"></div>
     <div class="form-grid">
       <div><label>Username <span class="req">*</span></label><input id="uUser" placeholder="cth: pk_baru"></div>
+      <div><label>NIP <span class="req">*</span></label><input id="uNip" placeholder="cth: 199001012015011001"></div>
       <div><label>Nama <span class="req">*</span></label><input id="uNama" placeholder="Nama lengkap"></div>
       <div><label>Password awal <span class="req">*</span></label><input id="uPass" type="password" placeholder="Min. 6 karakter"></div>
       <div><label>Seksi</label><select id="uSeksi"><option>UMUM</option><option>BKD</option><option>BKA</option></select></div>
@@ -1792,12 +1795,13 @@ async function renderUsers(v) {
 function renderUsersList() {
   const box = $('#usersList'); if (!box) return;
   const q = (USERS_FILTER.q || '').trim().toLowerCase();
-  const rows = USERS_ALL.filter(u => (!q || u.nama.toLowerCase().includes(q) || u.username.toLowerCase().includes(q)) && (!USERS_FILTER.peran || u.peran === USERS_FILTER.peran) && (!USERS_FILTER.seksi || u.seksi === USERS_FILTER.seksi));
+  const rows = USERS_ALL.filter(u => (!q || u.nama.toLowerCase().includes(q) || u.username.toLowerCase().includes(q) || (u.nip || '').toLowerCase().includes(q)) && (!USERS_FILTER.peran || u.peran === USERS_FILTER.peran) && (!USERS_FILTER.seksi || u.seksi === USERS_FILTER.seksi));
   const bisaUbah = userBisaUbah();
   const saya = ME ? ME.id : null;
   if (!rows.length) { box.innerHTML = '<p class="muted">Tidak ada user yang cocok dengan filter.</p>'; return; }
-  box.innerHTML = `<div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>User</th><th>Peran</th><th>Fungsi</th><th>Seksi</th><th>Status</th>${bisaUbah ? '<th></th>' : ''}</tr></thead><tbody>
+  box.innerHTML = `<div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>User</th><th>NIP</th><th>Peran</th><th>Fungsi</th><th>Seksi</th><th>Status</th>${bisaUbah ? '<th></th>' : ''}</tr></thead><tbody>
   ${rows.map(u => `<tr><td><div class="cell-name"><div class="avatar sm ${avClass(u.nama)}">${initials(u.nama)}</div><div><b>${esc(u.nama)}</b><span>@${esc(u.username)}</span></div></div></td>
+    <td>${u.nip ? esc(u.nip) : '<span class="badge warn">Belum diisi</span>'}</td>
     <td>${peranBadge(u)}${u.jabatan_fungsional ? `<br><span class="muted small">${JABATAN_LABEL_FE[u.jabatan_fungsional] || u.jabatan_fungsional}</span>` : ''}</td><td><div class="info-chips" style="margin-top:0">${(u.fungsi || []).map(fungsiChipHTML).join('') || '<span class="muted small">—</span>'}</div></td><td>${esc(u.seksi)}</td>
     <td>${u.aktif ? '<span class="badge"><span class="dot"></span>Aktif</span>' : '<span class="badge danger">Nonaktif</span>'} ${u.must_change_password ? '<span class="badge warn">Wajib ganti password</span>' : ''}</td>
     ${bisaUbah ? `<td style="white-space:nowrap">
@@ -1815,13 +1819,15 @@ function peranDipilih(name) {
 }
 async function addUser() {
   const username = $('#uUser').value.trim(), nama = $('#uNama').value.trim(), pass = $('#uPass').value;
+  const nip = $('#uNip').value.trim();
   const peran = peranDipilih('uPeran'), seksi = $('#uSeksi').value;
   if (!username || !nama || !pass) { toast('Username, nama, dan password awal wajib diisi.', 'err'); return; }
+  if (!nip) { toast('NIP wajib diisi untuk user baru (login memakai NIP).', 'err'); return; }
   if (pass.length < 6) { toast('Password awal minimal 6 karakter.', 'err'); return; }
   if (!peran) { toast('Pilih peran user.', 'err'); return; }
   const jabatan = peran === 'PK' ? ($('#uJabatan').value || null) : null;
   try {
-    await api('/api/users', { method: 'POST', body: JSON.stringify({ username, nama, password: pass, peran, seksi, jabatan_fungsional: jabatan }) });
+    await api('/api/users', { method: 'POST', body: JSON.stringify({ username, nip, nama, password: pass, peran, seksi, jabatan_fungsional: jabatan }) });
     toast('User dibuat. Minta user ganti password saat login pertama.'); show('users');
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -1835,6 +1841,7 @@ function openUserEditor(id) {
   openModal('Ubah User — @' + u.username,
     `<form id="editUserForm" onsubmit="event.preventDefault(); submitEditUser(${u.id})">
       <label>Nama <span class="req">*</span></label><input id="mUserNama" value="${esc(u.nama)}" required>
+      <label>NIP</label><input id="mUserNip" value="${esc(u.nip || '')}" placeholder="Kosong = belum diisi (login pakai Username dulu)">
       <label>Peran <span class="req">*</span></label>
       <div class="role-grid">${Object.entries(PERAN_INFO).map(([k, x]) => `<label class="role-card${kunciPeran ? ' disabled' : ''}"><input type="radio" name="mUserPeran" value="${k}" ${u.peran === k ? 'checked' : ''} ${kunciPeran ? 'disabled' : ''}><b>${x.label}</b><span>${x.desc}</span></label>`).join('')}</div>
       ${kunciPeran ? '<p class="hint">Peran tidak bisa diubah di sini: ' + (saya ? 'ini akun Anda sendiri.' : 'ini satu-satunya Admin TU aktif — buat Admin TU lain dulu.') + '</p>' : ''}
@@ -1849,13 +1856,14 @@ function openUserEditor(id) {
 async function submitEditUser(id) {
   const u = USERS_ALL.find(x => x.id === id);
   const nama = $('#mUserNama').value.trim();
+  const nip = $('#mUserNip').value.trim();
   const peran = peranDipilih('mUserPeran') || (u && u.peran);
   const seksi = $('#mUserSeksi').value;
   const aktif = $('#mUserAktif').value === '1' ? 1 : 0;
   const jabatan = peran === 'PK' ? ($('#mUserJabatan').value || null) : null;
   if (!nama) { toast('Nama wajib diisi.', 'err'); return; }
   try {
-    await api('/api/users/' + id, { method: 'PUT', body: JSON.stringify({ nama, peran, seksi, aktif, jabatan_fungsional: jabatan }) });
+    await api('/api/users/' + id, { method: 'PUT', body: JSON.stringify({ nama, nip, peran, seksi, aktif, jabatan_fungsional: jabatan }) });
     closeModal(); toast('User diperbarui.'); show('users');
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -2170,7 +2178,7 @@ async function loadAnevAssignBox(litmasId) {
     const d = await api('/api/litmas/' + litmasId + '/anev/calon');
     const pen = d.penugasan;
     el.innerHTML = `<div class="form" style="margin-top:10px">
-      <div class="row"><label>Tugaskan pemeriksa Anev (manual)<select id="mAnevCalon">
+      <div class="row"><label>Pilih pemeriksa Anev (manual)<select id="mAnevCalon">
         <option value="">— Pilih pemeriksa —</option>
         ${(d.calon || []).map(c => `<option value="${c.id}">${esc(c.nama)} — ${esc(c.peran_label)}${c.jabatan_label ? ' • ' + esc(c.jabatan_label) : ''} • Seksi ${esc(c.seksi)}${c.sumber === 'FUNGSI_ANEV' ? ' (fungsi Anev)' : ''}</option>`).join('')}
       </select></label></div>
@@ -2185,6 +2193,29 @@ async function submitAnevAssign(litmasId) {
     await api('/api/litmas/' + litmasId + '/anev/assign', { method: 'POST', body: JSON.stringify({ pemeriksa_id: Number(sel.value) }) });
     toast('Pemeriksa anev ditugaskan.');
     openLitmasDetail(litmasId);
+  } catch (e) { toast(e.message, 'err'); }
+}
+// v1.12 — Chat diskusi anev: gelembung chat (kanan = sendiri, kiri =
+// lawan bicara), pesan sistem = baris tengah abu-abu.
+async function loadDiskusiAnev(litmasId) {
+  const el = document.getElementById('diskusiAnevBox');
+  if (!el) return;
+  try {
+    const d = await api('/api/litmas/' + litmasId + '/diskusi');
+    const rows = d.pesan || [];
+    el.innerHTML = `<div class="chat-wrap">${rows.length ? rows.map(m => m.sistem
+      ? `<div class="chat-sistem">${esc(m.pesan)}<br><span class="muted small">${fmtTgl(m.created_at)} • ${String(m.created_at || '').slice(11, 16)}</span></div>`
+      : `<div class="chat-bubble ${Number(m.pengirim_id) === Number(ME.id) ? 'chat-me' : 'chat-other'}"><div class="chat-meta"><b>${esc(m.pengirim_nama || '—')}</b> • ${fmtTgl(m.created_at)} ${String(m.created_at || '').slice(11, 16)}</div>${esc(m.pesan)}</div>`).join('')
+      : '<p class="muted small">Belum ada pesan — mulai diskusi dengan pemeriksa di sini.</p>'}</div>
+      ${d.boleh_tulis ? `<div class="chat-input-row"><input id="mDiskusiPesan" maxlength="2000" placeholder="Tulis pesan untuk pemeriksa / PK…" onkeydown="if(event.key==='Enter') submitDiskusiAnev(${litmasId})"><button class="primary" onclick="submitDiskusiAnev(${litmasId})">Kirim</button></div>` : '<p class="muted small">Anda hanya bisa membaca diskusi ini.</p>'}`;
+  } catch (e) { el.innerHTML = `<p class="muted small">Diskusi tidak bisa dimuat: ${esc(e.message)}</p>`; }
+}
+async function submitDiskusiAnev(litmasId) {
+  const inp = document.getElementById('mDiskusiPesan');
+  if (!inp || !inp.value.trim()) { toast('Tulis pesan dulu.', 'err'); return; }
+  try {
+    await api('/api/litmas/' + litmasId + '/diskusi', { method: 'POST', body: JSON.stringify({ pesan: inp.value.trim() }) });
+    loadDiskusiAnev(litmasId);
   } catch (e) { toast(e.message, 'err'); }
 }
 
@@ -2246,6 +2277,10 @@ async function openLitmasDetail(id) {
     const l = await api('/api/litmas/' + id);
     const jl = jenisLitmasByKode(l.jenis_litmas);
     const revisi = l.revisi || [];
+    // v1.12 — penulis boleh memilih pemeriksa; pemeriksa yang ditunjuk
+    // (termasuk PK pemegang fungsi Anev) bisa memberi putusan dari sini.
+    const isPenulis = l.pk_id && Number(l.pk_id) === Number(ME.id);
+    const isPemeriksa = l.penugasan && Number(l.penugasan.pemeriksa_id) === Number(ME.id);
     openModal('Litmas ' + (l.no_permintaan || '#' + l.id),
       `<div class="section-label" style="margin-top:0">Alur Litmas</div>${litmasMiniStepper(l)}
       <dl class="kv" style="margin-top:14px">
@@ -2269,12 +2304,16 @@ async function openLitmasDetail(id) {
       <h3>Anev — Analisis dan Evaluasi (gerbang Sidang TPP)</h3>
       <p>${anevBadge(l.anev_status || 'Belum Diperiksa')} <span class="muted small">Litmas hanya bisa diajukan ke Sidang TPP bila anev terakhir menyatakan <b>Lolos Anev</b>. Pemeriksa: Kepala / Kasi / Kasubsi Bimkemas / Kasubsi Bimker. PK penulis tidak boleh memeriksa Litmas-nya sendiri.</span></p>
       ${(l.anev || []).length ? `<ul class="timeline">${l.anev.map(a => `<li><b>${esc(a.hasil === 'LAYAK_SIDANG' ? 'Lolos Anev' : 'Perlu Perbaikan')}</b> — ${fmtTgl(a.tgl_periksa)} oleh ${esc(a.pemeriksa_nama || '—')}${a.catatan ? `<br><span class="muted small">${esc(a.catatan)}</span>` : ''}</li>`).join('')}</ul>` : '<p class="muted small">Belum pernah diperiksa (anev).</p>'}
-      ${canAnev() && !(l.pk_id && Number(l.pk_id) === Number(ME.id)) ? `<div class="form" style="margin-top:10px">
+      ${((canAnev() || isPemeriksa) && !isPenulis) ? `<div class="form" style="margin-top:10px">
         <div class="row"><label>Hasil pemeriksaan Anev<select id="mAnevHasil"><option value="LAYAK_SIDANG">Lolos Anev — layak dibawa ke Sidang TPP</option><option value="PERLU_PERBAIKAN">Perlu Perbaikan — kembalikan ke PK</option></select></label></div>
         <div class="row"><label>Catatan (wajib bila Perlu Perbaikan)<textarea id="mAnevCatatan" rows="2" placeholder="Tulis apa yang harus diperbaiki PK…"></textarea></label></div>
         <div class="modal-actions"><button class="primary" onclick="submitAnev(${l.id})">Simpan Hasil Anev</button></div>
-      </div>` : (l.pk_id && Number(l.pk_id) === Number(ME.id) ? '<p class="muted small">Anda penulis Litmas ini — pemeriksaan Anev harus dilakukan Kasi/Kasubsi/Kepala lain.</p>' : '')}
-      ${canAnev() ? `<div id="anevAssignBox" style="margin-top:10px"><p class="muted small">Memuat calon pemeriksa anev…</p></div>` : ''}
+      </div>` : (isPenulis ? '<p class="muted small">Anda penulis Litmas ini — pemeriksaan Anev dilakukan oleh pemeriksa yang Anda pilih (atau Kasi/Kasubsi/Kepala).</p>' : '')}
+      ${(canAnev() || isPenulis) ? `<div id="anevAssignBox" style="margin-top:10px"><p class="muted small">Memuat calon pemeriksa anev…</p></div>` : ''}
+      <div class="divider"></div>
+      <h3>Diskusi Anev</h3>
+      <p class="muted small">Diskusi antara PK penulis dan pemeriksa sampai Litmas disetujui anev. Diskusi ini tidak menggantikan putusan formal Anev di atas.</p>
+      <div id="diskusiAnevBox" style="margin-top:10px"><p class="muted small">Memuat diskusi…</p></div>
       <div class="divider"></div>
       <h3>Hasil Penggalian Data (Program Integrasi) — Lampiran V SE 208</h3>
       ${(l.penggalian_penjamin || l.penggalian_masyarakat || l.penggalian_pemerintah || l.penggalian_lain) ? `<dl class="kv">
@@ -2287,7 +2326,8 @@ async function openLitmasDetail(id) {
       ${revisi.length ? `<ul class="timeline">${revisi.map(r => `<li><b>Versi ${esc(r.versi)}</b> — ${fmtTgl(r.tanggal)}<br><span class="muted">${esc(r.perubahan || '')}</span><br><small class="muted">diubah oleh ${esc(r.diubah_oleh || '-')}</small></li>`).join('')}</ul>` : '<p class="muted small">Belum ada revisi — Litmas ini masih versi awal. Setiap perubahan rekomendasi akan tercatat di sini sebagai versi baru.</p>'}
       <p class="hint">Tahap ditentukan dari status Litmas dan rekomendasi: Masuk → Ditugaskan ke PK → Penelitian Berjalan → Laporan Selesai → Rekomendasi → Sidang TPP.</p>`,
       `<button class="ghost" onclick="closeModal()">Tutup</button><button class="ghost" onclick="closeModal(); show('profil',${l.klien_id})">Profil Klien →</button><button class="primary" onclick="closeModal(); openLitmasEditModal(${l.id})">Perbarui Litmas</button>`);
-    if (canAnev()) loadAnevAssignBox(l.id);
+    if (canAnev() || isPenulis) loadAnevAssignBox(l.id);
+    loadDiskusiAnev(l.id);
   } catch (e) { toast(e.message, 'err'); }
 }
 async function openLitmasEditModal(id) {
@@ -2380,7 +2420,14 @@ function finalisasiCardHTML(s) {
   } else {
     const pdfAda = !!f.dokumen_id;
     const diputuskan = (s.items || []).some(it => ['Disetujui', 'Ditolak', 'Perlu Perbaikan'].includes(it.keputusan));
+    // v1.13 — finalisasi SELESAI butuh DUA syarat: (a) tercatat terkirim via
+    // Srikandi, (b) PDF hasil Srikandi di-upload + nomor surat keluar terisi.
+    const terkirim = !!f.tgl_kirim_srikandi;
+    const terupload = !!(f.dokumen_id && f.nomor_surat_keluar);
+    const bisaSelesai = terkirim && terupload;
+    const kurang = [!terkirim ? 'laporan belum tercatat terkirim via Srikandi' : '', !terupload ? 'PDF hasil Srikandi / nomor surat keluar belum ada' : ''].filter(Boolean);
     isi = `<p>${finalisasiBadge(f.status)} ${f.status !== 'SELESAI' && diputuskan ? '<span class="badge danger">Menunggu upload laporan bertandatangan</span>' : ''}</p>
+    <p class="small" style="margin:8px 0 0">${terkirim ? '✅' : '⬜'} Terkirim via Srikandi${f.tgl_kirim_srikandi ? ' (' + fmtTgl(f.tgl_kirim_srikandi) + ')' : ''} &nbsp;•&nbsp; ${terupload ? '✅' : '⬜'} Hasil Srikandi di-upload (nomor surat keluar)</p>
     <dl class="kv">
       <dt>Tgl kirim Srikandi</dt><dd>${f.tgl_kirim_srikandi ? fmtTgl(f.tgl_kirim_srikandi) + ' oleh ' + esc(f.dikirim_nama || '—') : '—'}</dd>
       <dt>Nomor surat keluar</dt><dd>${esc(f.nomor_surat_keluar || '—')}</dd>
@@ -2398,7 +2445,7 @@ function finalisasiCardHTML(s) {
     <div class="btn-row" style="margin-top:12px">
       ${f.status === 'DRAFT_FINALISASI' ? `<button class="gold" onclick="kirimSrikandi(${s.id})">Kirim via Srikandi</button>` : ''}
       ${f.status === 'DIKIRIM_SRIKANDI' ? `<button class="gold" onclick="updateFinalisasi(${s.id}, {status:'MENUNGGU_TTD'})">Sudah Ditandatangani di Srikandi</button>` : ''}
-      ${f.status !== 'SELESAI' ? `<button class="primary" onclick="updateFinalisasi(${s.id}, {status:'SELESAI'})">Tandai Finalisasi Selesai</button>` : '<span class="badge">Finalisasi selesai — sidang bisa ditutup (status Selesai).</span>'}
+      ${f.status !== 'SELESAI' ? (bisaSelesai ? `<button class="primary" onclick="updateFinalisasi(${s.id}, {status:'SELESAI'})">Tandai Finalisasi Selesai</button>` : `<button class="primary" disabled title="Belum bisa selesai: ${esc(kurang.join('; '))}">Tandai Finalisasi Selesai</button><p class="hint">Belum bisa ditandai selesai — ${esc(kurang.join('; '))}.</p>`) : '<span class="badge">Finalisasi selesai — sidang bisa ditutup (status Selesai).</span>'}
     </div>` : ''}`;
   }
   return `<div class="card anim-in-3"><h3>Finalisasi Laporan — Srikandi</h3>
@@ -4865,11 +4912,11 @@ let IZIN_ROWS = [];
 async function renderIzin(v) {
   v.innerHTML = `
   <div class="card anim-in-1">
-    <div class="card-head"><div><h2>Izin Luar Kota &amp; Luar Negeri</h2><p class="muted" style="margin:0">Luar kota: permohonan → verifikasi PK → TPP Bapas → SK Kepala Bapas. Luar negeri: + Kejaksaan → Kanwil → Ditjenpas → Imigrasi (bebas cekal) → TPP Pusat → Menteri → Dirjenpas terbitkan. Penetapan pertama oleh Menteri, berikutnya oleh Dirjenpas.</p></div>
+    <div class="card-head"><div><h2>Izin Luar Kota &amp; Luar Negeri</h2><p class="muted" style="margin:0">Luar kota: permohonan → verifikasi PK → TPP Bapas → SK Kepala Bapas. Luar negeri: sama, di Bapas saja (disederhanakan, keputusan 2 Des 2026 — menyimpang dari alur 18 langkah PAS-05/2026). Rekomendasi Kejaksaan + bebas cekal Imigrasi tetap sebagai dokumen wajib.</p></div>
     <button class="gold" onclick="openIzinModal()">+ Ajukan Izin</button></div>
     <div class="toolbar">
       <select onchange="IZIN_F.jenis=this.value; loadIzinList()"><option value="">Semua jenis</option><option value="LUAR_KOTA">Luar Kota</option><option value="LUAR_NEGERI">Luar Negeri</option></select>
-      <select onchange="IZIN_F.status=this.value; loadIzinList()"><option value="">Semua status</option>${['DIAJUKAN', 'VERIFIKASI_PK', 'REKOMENDASI_KEJAKSAAN', 'TPP_BAPAS', 'KANWIL_VERIFIKASI', 'TPP_KANWIL', 'DITJENPAS_VERIFIKASI', 'IMIGRASI_BEBAS_CEKAL', 'TPP_PUSAT', 'PERSETUJUAN_MENTERI', 'DISETUJUI', 'SK_DITERBITKAN', 'DITERBITKAN_DIRJENPAS', 'BERJALAN', 'SELESAI', 'DITOLAK', 'DIBATALKAN'].map(s => `<option value="${s}">${IZIN_STEP_LABEL_FE[s]}</option>`).join('')}</select>
+      <select onchange="IZIN_F.status=this.value; loadIzinList()"><option value="">Semua status</option>${['DIAJUKAN', 'VERIFIKASI_PK', 'TPP_BAPAS', 'DISETUJUI', 'SK_DITERBITKAN', 'BERJALAN', 'SELESAI', 'DITOLAK', 'DIBATALKAN'].map(s => `<option value="${s}">${IZIN_STEP_LABEL_FE[s]}</option>`).join('')}</select>
     </div>
     <div id="izinList"></div>
   </div>`;
@@ -4891,7 +4938,7 @@ async function loadIzinList() {
       <td><b>${IZIN_JENIS_LABEL[i.jenis] || i.jenis}</b><br><span class="muted small">Izin ke-${i.izin_ke} • ${esc(i.alasan || '')}</span></td>
       <td>${esc(i.tujuan)}</td><td>${fmtTgl(i.tgl_berangkat)} – ${fmtTgl(i.tgl_pulang)}</td>
       <td><span class="badge ${['SELESAI'].includes(i.status) ? 'slate' : ['DITOLAK', 'DIBATALKAN'].includes(i.status) ? 'danger' : 'info'}">${esc(IZIN_STEP_LABEL_FE[i.status] || i.status)}</span></td>
-      <td class="small">${esc(i.no_surat_izin || '—')}${i.penetapan_oleh ? `<br><span class="muted">Ditetapkan: ${i.penetapan_oleh === 'MENTERI' ? 'Menteri' : 'Dirjenpas'}</span>` : ''}</td>
+      <td class="small">${esc(i.no_surat_izin || '—')}${i.penetapan_oleh ? `<br><span class="muted">Ditetapkan: ${i.penetapan_oleh === 'MENTERI' ? 'Menteri' : i.penetapan_oleh === 'KEPALA_BAPAS' ? 'Kepala Bapas' : 'Dirjenpas'}</span>` : ''}</td>
       <td><button class="ghost sm" onclick="show('izin', ${i.id})">Detail →</button></td></tr>`).join('')}
     </tbody></table></div>`;
   } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat izin: ${esc(e.message)}</div>`; }
@@ -4937,9 +4984,9 @@ async function renderIzinDetail(v, id) {
     <span class="badge ${['SELESAI'].includes(iz.status) ? 'slate' : ['DITOLAK', 'DIBATALKAN'].includes(iz.status) ? 'danger' : 'info'}">${esc(IZIN_STEP_LABEL_FE[iz.status] || iz.status)}</span></div>
     <div class="section-label" style="margin-top:0">Alur (PAS-05 Bab III.D)</div>
     <div class="pipeline">${steps.map((s, i) => `<div class="pipe-step ${i < idx ? 'done' : i === idx ? 'active' : ''}"><div class="pipe-dot">${i < idx ? '✓' : i + 1}</div><div class="pipe-label">${esc(s.label)}</div></div>`).join('')}</div>
-    <p class="muted small">Tahap saat ini: <b>${esc(IZIN_STEP_LABEL_FE[iz.status] || iz.status)}</b>${iz.no_surat_izin ? ` • Surat izin: <b>${esc(iz.no_surat_izin)}</b>${iz.tgl_surat_izin ? ' (' + fmtTgl(iz.tgl_surat_izin) + ')' : ''}` : ''}${iz.penetapan_oleh ? ` • Ditetapkan oleh: <b>${iz.penetapan_oleh === 'MENTERI' ? 'Menteri' : 'Dirjenpas'}</b>` : ''}</p>
+    <p class="muted small">Tahap saat ini: <b>${esc(IZIN_STEP_LABEL_FE[iz.status] || iz.status)}</b>${iz.no_surat_izin ? ` • Surat izin: <b>${esc(iz.no_surat_izin)}</b>${iz.tgl_surat_izin ? ' (' + fmtTgl(iz.tgl_surat_izin) + ')' : ''}` : ''}${iz.penetapan_oleh ? ` • Ditetapkan oleh: <b>${iz.penetapan_oleh === 'MENTERI' ? 'Menteri' : iz.penetapan_oleh === 'KEPALA_BAPAS' ? 'Kepala Bapas' : 'Dirjenpas'}</b>` : ''}</p>
     <div class="btn-row noprint">
-      ${nextStep ? `<button class="primary" onclick="openIzinLangkahModal(${iz.id}, '${nextStep.kode}')">${nextStep.kode === 'TPP_BAPAS' || nextStep.kode === 'TPP_KANWIL' || nextStep.kode === 'TPP_PUSAT' ? 'Lanjut ke ' + esc(nextStep.label) + (canDecide ? '' : ' (Kepala/Kasi)') : 'Lanjut: ' + esc(nextStep.label)}</button>` : ''}
+      ${nextStep ? `<button class="primary" onclick="openIzinLangkahModal(${iz.id}, '${nextStep.kode}')">${nextStep.kode === 'TPP_BAPAS' ? 'Lanjut ke ' + esc(nextStep.label) + (canDecide ? '' : ' (Kepala/Kasi)') : 'Lanjut: ' + esc(nextStep.label)}</button>` : ''}
       ${!['SELESAI', 'DITOLAK', 'DIBATALKAN'].includes(iz.status) && canDecide ? `<button class="danger" onclick="batalkanIzin(${iz.id})">Batalkan / Cabut Izin</button>` : ''}
       <button class="ghost" onclick="cetakSuratPermohonanIzin(${iz.id})">🖨 Cetak Surat Permohonan</button>
       ${iz.no_surat_izin ? `<button class="ghost" onclick="cetakSuratIzin(${iz.id})">🖨 Cetak Surat Izin</button>` : ''}
@@ -4973,12 +5020,11 @@ async function simpanIzinDokumen(izinId) {
 }
 function openIzinLangkahModal(izinId, tahap) {
   const label = IZIN_STEP_LABEL_FE[tahap] || tahap;
-  const butuhPejabat = ['TPP_BAPAS', 'TPP_KANWIL', 'TPP_PUSAT', 'DISETUJUI', 'SK_DITERBITKAN', 'PERSETUJUAN_MENTERI', 'DITERBITKAN_DIRJENPAS', 'DITOLAK'].includes(tahap);
+  const butuhPejabat = ['TPP_BAPAS', 'DISETUJUI', 'SK_DITERBITKAN', 'DITOLAK'].includes(tahap);
   openModal('Lanjut ke: ' + label,
     `<form id="izLangkahForm" onsubmit="event.preventDefault(); submitIzinLangkah(${izinId}, '${tahap}')">
       ${butuhPejabat ? '<p class="hint">Tahap ini diputuskan pejabat berwenang (Kepala Bapas / Kasi) — dicatat atas nama Anda sebagai keputusan pejabat.</p>' : ''}
-      ${(tahap === 'SK_DITERBITKAN' || tahap === 'DITERBITKAN_DIRJENPAS') ? `<label>Nomor surat izin <span class="req">*</span></label><input id="mIzNoSurat" placeholder="cth: IZIN-001/XII/2026" required>` : ''}
-      ${tahap === 'DITERBITKAN_DIRJENPAS' ? `<label>Penetapan oleh <span class="req">*</span></label><select id="mIzPenetapan"><option value="MENTERI">Menteri (izin pertama)</option><option value="DIRJENPAS">Dirjenpas (izin ke-2 dan seterusnya, kepentingan sama)</option></select>` : ''}
+      ${tahap === 'SK_DITERBITKAN' ? `<label>Nomor surat izin <span class="req">*</span></label><input id="mIzNoSurat" placeholder="cth: IZIN-001/XII/2026" required><p class="hint">SK diterbitkan Kepala Bapas.</p>` : ''}
       <label>Catatan tahap</label><textarea id="mIzCatatan" rows="2" placeholder="cth: TPP Bapas menyetujui, 2 Des 2026"></textarea>
     </form>`,
     `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('izLangkahForm').requestSubmit()">Simpan Tahap</button>`);
@@ -5182,7 +5228,7 @@ async function loadTahapKlien() {
     const labelTahap = { AWAL: 'Tahap Awal (0–1/4)', LANJUTAN: 'Tahap Lanjutan (1/4–3/4)', AKHIR: 'Tahap Akhir (3/4–selesai)' };
     el.innerHTML = `
     <div class="grid" style="margin-top:6px">
-      <div class="stat"><div class="stat-icon">${ico('clock', 20)}</div><b>${d.tahap ? esc(labelTahap[d.tahap] || d.tahap) : '—'}</b><span>Tahap kalender saat ini</span><div class="stat-sub">Periode ${fmtTgl(d.tgl_mulai)} – ${fmtTgl(d.tgl_akhir)}</div></div>
+      <div class="stat"><div class="stat-icon">${ico('clock', 20)}</div><b>${d.tahap ? esc(labelTahap[d.tahap] || d.tahap) : '—'}</b><span>Tahap Bimbingan (kalender)</span><div class="stat-sub">Periode ${fmtTgl(d.tgl_mulai)} – ${fmtTgl(d.tgl_akhir)}${d.tahap_tpp ? `<br>Disetujui TPP: ${esc(labelTahap[d.tahap_tpp.tahap] || d.tahap_tpp.tahap)} (${fmtTgl(d.tahap_tpp.tanggal)})` : ''}</div></div>
       <div class="stat"><div class="stat-icon">${ico('cal', 20)}</div><b>${fmtTgl(d.batas_seperempat)}</b><span>Batas 1/4 masa bimbingan</span><div class="stat-sub">Batas 3/4: ${fmtTgl(d.batas_tigaperempat)}</div></div>
       <div class="stat accent-gold"><div class="stat-icon">${ico('check', 20)}</div><b>${d.tahap_berikutnya ? esc(labelTahap[d.tahap_berikutnya] || d.tahap_berikutnya) : '—'}</b><span>Tahap berikutnya</span><div class="stat-sub">${d.perlu_transisi ? '<span class="badge danger">Batas sudah lewat — wajib re-assessment</span>' : d.batas_tahap_berikutnya ? 'Batas: ' + fmtTgl(d.batas_tahap_berikutnya) : 'Sudah tahap akhir'}</div></div>
     </div>
@@ -5237,7 +5283,7 @@ async function submitTransisi(kid, tahapKe) {
   const lit = $('#mTrLitmas').value; if (lit) body.litmas_id = Number(lit);
   const ting = $('#mTrTingkat').value; if (ting) body.tingkat = ting;
   const sid = $('#mTrSidang').value; if (sid) body.sidang_tpp_id = Number(sid);
-  try { const d = await api('/api/klien/' + kid + '/transisi-tahap', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('Transisi diajukan — status: ' + d.status + (d.status === 'SELESAI' ? ' (tahap klien maju).' : ' (lengkapi re-assessment & TPP dari daftar riwayat).')); loadTahapKlien(); }
+  try { const d = await api('/api/klien/' + kid + '/transisi-tahap', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('Transisi diajukan — status: ' + d.status + (d.status === 'SELESAI' ? ' (transisi tercatat sebagai riwayat yang disetujui TPP; tahap kalender tidak berubah).' : ' (lengkapi re-assessment & TPP dari daftar riwayat).')); loadTahapKlien(); }
   catch (e) { toast(e.message, 'err'); }
 }
 function openLengkapiTransisiModal(transisiId) {

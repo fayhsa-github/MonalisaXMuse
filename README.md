@@ -62,6 +62,9 @@ Akun awal (wajib ganti password saat login pertama):
 | `pk_anak` | `pk123` | PK Anak |
 
 > ⚠️ Segera ganti semua password awal setelah instalasi, terutama `admin`.
+> Sejak v1.13 login memakai **NIP** — akun awal di atas belum punya NIP, jadi login
+> sementara masih memakai Username di atas (fallback masa transisi) sampai Admin TU
+> mengisi NIP tiap pegawai di Manajemen User. User baru wajib punya NIP.
 > Data klien yang sudah terisi adalah **CONTOH** (bertanda CONTOH) untuk tes — bukan data asli.
 
 ## Instalasi di komputer pribadi
@@ -211,16 +214,20 @@ npm start
     kode Litmas) + endpoint CRUD `/api/ref/*`.
 11. **Pengawasan & Pembimbingan — PAS-05/2026 (v1.6)** — menu baru di sidebar:
     - **Izin Luar Kota/Negeri** — alur berjenjang (luar kota: permohonan → verifikasi PK →
-      TPP Bapas → SK Kepala Bapas; luar negeri: + Kejaksaan → Kanwil → Ditjenpas →
-      Imigrasi bebas cekal → TPP Pusat → Menteri/Dirjenpas), checklist dokumen per jenis,
-      pengawasan pelaksanaan (tiket + laporan), pembatalan bila melanggar.
+      TPP Bapas → SK Kepala Bapas; **luar negeri: sama, di Bapas saja — disederhanakan
+      v1.13 atas keputusan Fayhsa 2 Des 2026, menyimpang dari alur 18 langkah PAS-05/2026**,
+      seperti penyederhanaan jenjang TPP v1.6 revisi; rekomendasi Kejaksaan + bebas cekal
+      Imigrasi tetap sebagai dokumen wajib, bukan langkah alur; SK diterbitkan Kepala Bapas),
+      checklist dokumen per jenis, pengawasan pelaksanaan (tiket + laporan), pembatalan bila melanggar.
     - **Pengawasan** — jenis Berkala / Insidentil / Berbasis Risiko / Terpadu + prosedur
       5 langkah (persiapan → lapangan → pencatatan & evaluasi → pelaporan & tindak lanjut
       → monitoring) + dokumen output (rencana, berita acara kunjungan, catatan hasil,
       laporan pengawasan, laporan monitoring).
-    - **Tahap & Re-assessment** — mesin tahap 1/4–3/4 (berdasarkan tgl_mulai–tgl_akhir);
-      pergantian tahap wajib Litmas/re-assessment + klasifikasi risiko baru (riwayat,
-      bukan timpa) + Sidang TPP; tahap akhir: matriks program pengakhiran.
+    - **Tahap & Re-assessment** — mesin tahap 1/4–3/4 (berdasarkan tgl_mulai–tgl_akhir,
+      **tahap yang tampil selalu tahap kalender — v1.13**); pergantian tahap wajib
+      Litmas/re-assessment + klasifikasi risiko baru (riwayat, bukan timpa) + Sidang TPP;
+      hasil TPP yang disetujui tercatat sebagai **riwayat transisi** (ditampilkan sebagai
+      info "Disetujui TPP: …", tidak menimpa tahap kalender); tahap akhir: matriks program pengakhiran.
     - **Kelompok Layanan Bimbingan Integrasi** — anggota (Lurah, Babinsa, Babinkamtibmas,
       tokoh masyarakat/agama), rapat berkala, info keberadaan klien berjenjang
       kelurahan → kecamatan → kota. Saat ini **belum dibentuk di Jakbar — data mulai kosong**.
@@ -233,13 +240,15 @@ npm start
       diperiksa melalui Anev (analisis dan evaluasi) oleh Kepala/Kasi/Kasubsi sebelum
       diajukan ke Sidang TPP; PK penulis tidak boleh memeriksa Litmas-nya sendiri;
       hasil PERLU_PERBAIKAN mengembalikan Litmas ke PK sebagai tugas perbaikan.
-    - **Finalisasi Laporan pasca-TPP + Srikandi** (revisi 2 Des 2026) — setelah Sidang
-      TPP diputuskan (hasil apa pun: disetujui maupun ditolak), laporan difinalisasi dan
-      dikirim via Srikandi (pengiriman dilakukan di aplikasi Srikandi; Monalisa hanya
+    - **Finalisasi Laporan pasca-TPP + Srikandi** (revisi 2 Des 2026, **diperketat v1.13**) —
+      setelah Sidang TPP diputuskan (hasil apa pun: disetujui maupun ditolak), laporan difinalisasi
+      dan dikirim via Srikandi (pengiriman dilakukan di aplikasi Srikandi; Monalisa hanya
       mencatat tanggal kirim), lalu PDF bertandatangan Kepala diunggah kembali — nomor
       surat keluar + perihal dibaca otomatis dari halaman pertama PDF (pdf-parse,
       pure-JS; gagal baca → isi manual). Sidang hanya bisa SELESAI bila finalisasi
-      sudah SELESAI (PDF + nomor terisi). Perlu `npm install` setelah pull (dependensi
+      sudah SELESAI — dan finalisasi hanya bisa SELESAI bila **dua-duanya** terpenuhi:
+      (a) laporan tercatat terkirim via Srikandi, (b) PDF hasil Srikandi sudah di-upload +
+      nomor surat keluar terisi (upload saja tidak lagi otomatis menyelesaikan). Perlu `npm install` setelah pull (dependensi
       baru `pdf-parse`).
     - **Tim Pengawasan Kerja Sosial** — investigasi maks 7 hari → Sidang TPP Bapas →
       rekomendasi ke Jaksa (ulangi kerja sosial / penjara pengganti / denda pengganti).
@@ -328,9 +337,9 @@ npm start
     `public/logo.svg` (lockup lengkap + tulisan MONALISA & BAPAS KELAS I
     JAKARTA BARAT), `public/favicon.svg` (favicon tab browser). Logo tampil
     di halaman login, halaman ganti password, dan sidebar (varian terang).
-16. **Halaman login ala referensi Kemimipas (v1.10.2)** — layar login
+16. **Halaman login ala referensi Kemimipas (v1.10.2; login NIP sejak v1.13)** — layar login
     dua panel: kiri putih (logo MONALISA di kotak abu-abu muda, judul
-    MONALISA, kartu "Login Pegawai" berisi Username + Password dengan ikon,
+    MONALISA, kartu "Login Pegawai" berisi NIP + Password dengan ikon,
     tombol lihat password, tautan "Lupa password?" — menampilkan pesan
     hubungi Admin TU — tombol navy "Masuk Aplikasi", dan keterangan
     Aplikasi Internal / Bapas Kelas I Jakarta Barat), kanan foto Gedung
@@ -340,9 +349,11 @@ npm start
     repo; salinan aslinya tersimpan di luar repo. Sumber foto: situs
     Inspektorat Jenderal Kemenimipas, itjen.kemenimipas.go.id) dengan
     header Kementerian Imigrasi dan Pemasyarakatan RI + kutipan PASTI
-    di bawah. Login tetap
-    memakai Username (bukan NIP); halaman ganti password memakai tata
-    letak yang sama. Di layar kecil (≤860px) panel foto disembunyikan.
+    di bawah. Login memakai **NIP** (v1.13): kolom `users.nip` (unik),
+    NIP wajib untuk user baru; selama NIP pegawai lama belum diisi
+    Admin, login Username lama tetap bisa dipakai (fallback masa
+    transisi) supaya tidak ada yang terkunci. Halaman ganti password
+    memakai tata letak yang sama. Di layar kecil (≤860px) panel foto disembunyikan.
 
 17. **Alur Otomatis + Monitoring Real-Time (v1.11)** — satu usulan/layanan =
     satu **alur kasus** yang terbentuk OTOMATIS (bukan manual): usulan masuk
@@ -378,6 +389,49 @@ npm start
     tugas — surat tugas hanya untuk penugasan PK baru). Modul matriks baru:
     `alur` + `monitoring` (kini 23 modul). Tidak ada dependensi baru — setelah
     pull cukup restart.
+
+18. **PK Memilih Anev + Chat Diskusi Anev (v1.12)** — pool pemeriksa anev
+    ditentukan Admin TU lewat pemberian fungsi ANEV (v1.10, Manajemen User →
+    Atur Fungsi); **PK penulis Litmas memilih sendiri pemeriksanya** dari
+    daftar calon yang sah (jenjang + seksi + bukan penulis) di detail Litmas
+    — Kasubsi/Kasi/Kepala tetap bisa menunjuk bila PK belum memilih; Admin TU
+    tidak menunjuk per kasus. Pemeriksa boleh diganti selama Litmas belum
+    dinyatakan Lolos Anev. **Chat diskusi anev** di detail Litmas (gelembung
+    chat; pesan sistem otomatis: penunjukan/penggantian pemeriksa, putusan
+    anev, revisi Litmas setelah PERLU_PERBAIKAN): penulis + pemeriksa yang
+    ditunjuk + struktural seksi bisa membaca/menulis; Admin TU baca saja;
+    PK lain tidak bisa. Putaran anev: PERLU_PERBAIKAN → tugas perbaikan
+    untuk PK → PK revisi (tercatat di chat) → pemeriksa yang sama memeriksa
+    ulang → LAYAK_SIDANG → otomatis masuk Antrean Sidang TPP. Putusan formal
+    tetap lewat tombol Anev (chat hanya diskusi). Bila sidang dijadwalkan
+    sebelum anev menyetujui, pesan errornya jelas: "Belum bisa daftar sidang
+    TPP — Litmas belum disetujui anev". Tidak ada dependensi baru — setelah
+    pull cukup restart.
+
+19. **Login NIP + Tahap Kalender + Izin LN Bapas-only + Finalisasi Diperketat (v1.13)** —
+    lima keputusan Fayhsa 2 Des 2026 18:05 WIB. (1) **Login pakai NIP**: kolom `users.nip`
+    (unik, indeks parsial) + field NIP di Manajemen User (wajib untuk user baru, unik,
+    bisa dicari) + label field login jadi "NIP"; selama NIP pegawai lama belum diisi Admin,
+    login Username lama tetap bisa dipakai (fallback masa transisi). (2) **Tahap bimbingan =
+    kalender**: tampilan tahap (Profil 360, daftar klien, `GET /api/klien/:id/tahap`) selalu
+    dari `hitungTahap()` (tgl_mulai–tgl_akhir); transisi TPP tetap berjalan sebagai riwayat
+    yang disetujui (`tahap_tpp` informatif: tahap + tanggal) dan tidak lagi menulis
+    `klien.tahap_bimbingan` (kolom dipertahankan untuk data migrasi/impor). Sidang TPP tetap
+    berbasis Litmas/laporan PK + anev (tidak berubah). (3) **Anev hanya Litmas**: konfirmasi
+    tanpa perubahan kode — bukti pelaksanaan bukan objek putusan anev (hanya konteks timeline).
+    (4) **Izin Luar Negeri di Bapas saja**: alur LN 7 langkah (sama seperti luar kota);
+    langkah Kanwil/Ditjenpas/TPP Pusat/Menteri ditolak 400; dokumen LN tetap 8 (termasuk
+    rekomendasi Kejaksaan + bebas cekal Imigrasi); SK diterbitkan Kepala Bapas
+    (`penetapan_oleh` default `KEPALA_BAPAS`); migrasi menormalisasi tahap LN lama dan
+    mencatat tahap lamanya di riwayat; CHECK lama `penetapan_oleh` (hanya MENTERI/
+    DIRJENPAS) diperbaiki di schema baru dan tabel `izin` di DB lama dibangun ulang
+    otomatis oleh migrateV113 (data dipertahankan) karena SQLite tidak bisa ALTER CHECK. SOP PAS-08/11/12.OT.02.02/2026 tetap tercantum di
+    dasar hukum sebagai acuan. (5) **Finalisasi diperketat (dua syarat)**: SELESAI hanya bila
+    (a) laporan tercatat terkirim via Srikandi DAN (b) PDF hasil Srikandi di-upload + nomor
+    surat keluar terisi; upload saja tidak lagi auto-SELESAI (status jadi MENUNGGU_TTD);
+    kartu finalisasi menampilkan dua centang dan tombol "Tandai Finalisasi Selesai" nonaktif
+    bila ada syarat belum terpenuhi. Sidang yang sudah SELESAI sebelum v1.13 tidak diubah.
+    Tidak ada dependensi baru — setelah pull cukup restart.
 ## Menerapkan SQL Data Perlu Perbaikan (v1.9)
 
 File `monalisa-data-perbaikan.sql.gz` (519 baris) dikirim terpisah via WhatsApp

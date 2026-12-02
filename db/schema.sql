@@ -12,9 +12,15 @@ CREATE TABLE IF NOT EXISTS users (
   aktif INTEGER NOT NULL DEFAULT 1,
   must_change_password INTEGER NOT NULL DEFAULT 0,
   jabatan_fungsional TEXT CHECK (jabatan_fungsional IS NULL OR jabatan_fungsional IN ('PK_PERTAMA','PK_MUDA','PK_MADYA','PK_UTAMA')),
+  nip TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 
+-- Catatan: indeks NIP TIDAK di sini — schema.sql dieksekusi setiap start
+-- (server.js: db.exec(schema.sql) berjalan SEBELUM migrateV113), dan DB lama
+-- belum punya kolom users.nip sehingga indeks di sini membuat server crash
+-- ("no such column: nip") saat start. Indeks dibuat di migrateV113()
+-- setelah kolom ditambahkan (server.js).
 CREATE TABLE IF NOT EXISTS provinsi (id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT UNIQUE NOT NULL);
 CREATE TABLE IF NOT EXISTS kota (id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT NOT NULL, provinsi_id INTEGER REFERENCES provinsi(id));
 CREATE TABLE IF NOT EXISTS kecamatan (id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT NOT NULL, kota_id INTEGER REFERENCES kota(id));
@@ -470,7 +476,7 @@ CREATE TABLE IF NOT EXISTS izin (
   dokumen_checklist TEXT,
   no_surat_izin TEXT,
   tgl_surat_izin TEXT,
-  penetapan_oleh TEXT CHECK (penetapan_oleh IN ('MENTERI','DIRJENPAS')),
+  penetapan_oleh TEXT CHECK (penetapan_oleh IN ('KEPALA_BAPAS','MENTERI','DIRJENPAS')),
   izin_ke INTEGER NOT NULL DEFAULT 1,
   tiket_berangkat TEXT,
   tiket_pulang TEXT,
