@@ -371,3 +371,74 @@ CREATE TABLE IF NOT EXISTS pelimpahan (
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 CREATE INDEX IF NOT EXISTS idx_pelimpahan_klien ON pelimpahan(klien_id);
+
+-- ============ v1.4 (Modul Registrasi sebagai alur kerja tersendiri) ============
+-- Registrasi dipisah dari Daftar Klien: satu baris registrasi = satu alur
+-- masuk (permintaan Litmas / penyerahan putusan / SK PB / pelimpahan /
+-- Pos Bapas) dengan tahap DITERIMA -> ... -> SELESAI/DITOLAK. Klien yang
+-- masih dalam antrean (tahap aktif) disembunyikan dari GET /api/klien
+-- (lihat server.js); klien lama tanpa baris registrasi tetap tampil
+-- (TIDAK ada backfill registrasi).
+-- Penjamin: satu penjamin Aktif pada satu waktu per klien.
+-- Tugas PK: antrean kerja PK (BARU/DIPROSES/SELESAI); bila tugas Litmas
+-- selesai, litmas.siap_review=1 (kolom ditambah via migrateV14()).
+CREATE TABLE IF NOT EXISTS registrasi (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  klien_id INTEGER REFERENCES klien(id),
+  jenis_masuk TEXT CHECK (jenis_masuk IN ('PERMINTAAN_LITMAS','PENYERAHAN_PUTUSAN','SK_PB','PELIMPAHAN','POS_BAPAS')),
+  tahap TEXT NOT NULL DEFAULT 'DITERIMA' CHECK (tahap IN ('DITERIMA','VERIFIKASI_DOKUMEN','TERDAFTAR','PENJAMIN','LAYANAN','PK_DITUGASKAN','SELESAI','DITOLAK')),
+  petugas_penerima TEXT,
+  tgl_diterima TEXT,
+  pemohon TEXT,
+  catatan TEXT,
+  alasan_penolakan TEXT,
+  tgl_penolakan TEXT,
+  penjamin_dilewati INTEGER DEFAULT 0,
+  penjamin_dilewati_alasan TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS penjamin (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+  nama TEXT NOT NULL,
+  hubungan TEXT,
+  tempat_lahir TEXT,
+  tgl_lahir TEXT,
+  alamat TEXT,
+  no_telp TEXT,
+  no_ktp TEXT,
+  no_kk TEXT,
+  surat_pernyataan_kesanggupan INTEGER DEFAULT 0,
+  surat_pernyataan_file TEXT,
+  status TEXT NOT NULL DEFAULT 'Aktif' CHECK (status IN ('Aktif','Tidak Aktif')),
+  dibuat_oleh INTEGER REFERENCES users(id),
+  tgl_daftar TEXT,
+  created_at TEXT DEFAULT (datetime('now','localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS tugas_pk (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  pk_id INTEGER NOT NULL REFERENCES users(id),
+  klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+  registrasi_id INTEGER REFERENCES registrasi(id),
+  kedudukan_id INTEGER REFERENCES kedudukan_hukum(id),
+  litmas_id INTEGER REFERENCES litmas(id),
+  jenis_tugas TEXT NOT NULL,
+  deskripsi TEXT,
+  deadline TEXT,
+  status TEXT NOT NULL DEFAULT 'BARU' CHECK (status IN ('BARU','DIPROSES','SELESAI')),
+  dibuat_oleh INTEGER REFERENCES users(id),
+  tgl_dibuat TEXT DEFAULT (datetime('now','localtime')),
+  tgl_selesai TEXT,
+  alasan_alih TEXT,
+  created_at TEXT DEFAULT (datetime('now','localtime'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_registrasi_tahap ON registrasi(tahap);
+CREATE INDEX IF NOT EXISTS idx_registrasi_klien ON registrasi(klien_id);
+CREATE INDEX IF NOT EXISTS idx_penjamin_klien ON penjamin(klien_id);
+CREATE INDEX IF NOT EXISTS idx_tugas_pk ON tugas_pk(pk_id);
+CREATE INDEX IF NOT EXISTS idx_tugas_klien ON tugas_pk(klien_id);
+CREATE INDEX IF NOT EXISTS idx_tugas_status ON tugas_pk(status);

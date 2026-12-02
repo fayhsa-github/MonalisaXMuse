@@ -317,6 +317,11 @@ tbody tr:last-child td{border-bottom:0}
   *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
 }
 
+/* ---------- v1.4: Registrasi & Tugas PK ---------- */
+.stat.tahap-card{cursor:pointer}
+.stat.tahap-card:hover{border-color:var(--gold)}
+.stat.tahap-card.selected{border-color:var(--gold);box-shadow:0 0 0 3px rgba(201,162,39,.28)}
+
 /* ---------- v1.2: pager, picker, mini-stepper, agenda, print ---------- */
 .pager{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
 .picker{display:flex;gap:8px}
