@@ -1017,6 +1017,46 @@ function migrateV114() {
 }
 migrateV114();
 
+// ---------- Migrasi v1.15 — Rapikan data referensi (Fayhsa 3 Des 2026) ----------
+// 1. ref_jenis_litmas: isi 28 nama_litmas kosong dari jenis + kelompok
+//    (DEWASA/ANAK/PENDAMPINGAN_ANAK); baris UMUM yang sudah terisi tidak diubah.
+// 2. ref_tindak_pidana: 9 baris KUHP 2023 tanpa kategori (Percobaan 17/18,
+//    Penyertaan 20/21, Daluarsa Aduan 29, Pengaduan 440/441/442, Pidana
+//    Tambahan 456) masuk kategori baru 7 "Ketentuan Umum Pidana".
+// 3. ref_tindak_pidana: normalisasi string kosong '' menjadi NULL (pasal,
+//    undang_undang, pasal_uu_perkara) supaya tampil konsisten '—' di tabel.
+// 4. ref_tindak_pidana: perbaiki pasal_uu_perkara rusak berpola
+//    'Pasal <nama UU>' (cth. 'Pasal KUHP') menjadi '<UU> / <perkara>'.
+// CATATAN: baris grup Senjata Api UU Darurat 12/1951 dengan pasal kosong
+// TIDAK diisi '2' — baris pasal 2 ('Pasal 2 UU Darurat No. 12 Tahun 1951')
+// sudah ada; mengisi baris grup akan menciptakan duplikat persis. Baris
+// grup dibiarkan (pasal NULL) seperti 72 baris grup lainnya.
+// Idempotent: semua UPDATE memakai WHERE yang setelah jalan pertama tidak
+// lagi cocok; restart aman.
+function migrateV115() {
+  try {
+    const r1 = db.prepare(`UPDATE ref_jenis_litmas SET nama_litmas = jenis || ' (' || CASE kelompok WHEN 'DEWASA' THEN 'Dewasa' WHEN 'ANAK' THEN 'Anak' WHEN 'PENDAMPINGAN_ANAK' THEN 'Pendampingan Anak' ELSE kelompok END || ')' WHERE nama_litmas IS NULL OR TRIM(nama_litmas) = ''`).run();
+    if (r1.changes) console.log(`Migrasi v1.15: ref_jenis_litmas nama_litmas diisi ${r1.changes} baris`);
+  } catch (e) { console.log('Migrasi v1.15 (nama_litmas) dilewati:', e.message); }
+  try {
+    const sembilan = [['17', 'UU No. 1 Tahun 2023'], ['18', 'UU No. 1 Tahun 2023'], ['20', 'UU No. 1 Tahun 2023'], ['21', 'UU No. 1 Tahun 2023'], ['29', 'UU No. 1 Tahun 2023'], ['440', 'UU No. 1 Tahun 2023'], ['441', 'UU No. 1 Tahun 2023'], ['442', 'UU No. 1 Tahun 2023'], ['456', 'UU No. 1 Tahun 2023']];
+    const upd = db.prepare(`UPDATE ref_tindak_pidana SET kategori = 7, kategori_nama = 'Ketentuan Umum Pidana', perlu_dilengkapi = 0 WHERE pasal = ? AND undang_undang = ? AND perlu_dilengkapi = 1`);
+    let n = 0;
+    for (const [p, uu] of sembilan) n += upd.run(p, uu).changes;
+    if (n) console.log(`Migrasi v1.15: ref_tindak_pidana ${n} baris masuk kategori 7 (Ketentuan Umum Pidana)`);
+  } catch (e) { console.log('Migrasi v1.15 (kategori 7) dilewati:', e.message); }
+  try {
+    const r3 = db.prepare(`UPDATE ref_tindak_pidana SET pasal = NULL WHERE pasal = ''`).run();
+    if (r3.changes) console.log(`Migrasi v1.15: ref_tindak_pidana pasal kosong -> NULL (${r3.changes} baris)`);
+    const r4 = db.prepare(`UPDATE ref_tindak_pidana SET pasal_uu_perkara = undang_undang || ' / ' || perkara WHERE (pasal IS NULL OR TRIM(pasal) = '') AND pasal_uu_perkara = 'Pasal ' || undang_undang AND undang_undang IS NOT NULL AND undang_undang <> ''`).run();
+    if (r4.changes) console.log(`Migrasi v1.15: ref_tindak_pidana pasal_uu_perkara diperbaiki ${r4.changes} baris`);
+    const r5 = db.prepare(`UPDATE ref_tindak_pidana SET undang_undang = NULL WHERE undang_undang = ''`).run();
+    const r6 = db.prepare(`UPDATE ref_tindak_pidana SET pasal_uu_perkara = NULL WHERE pasal_uu_perkara = ''`).run();
+    if (r5.changes + r6.changes) console.log(`Migrasi v1.15: ref_tindak_pidana string kosong -> NULL (${r5.changes + r6.changes} sel)`);
+  } catch (e) { console.log('Migrasi v1.15 (normalisasi pasal) dilewati:', e.message); }
+}
+migrateV115();
+
 // ---------- Helper hak akses (v1.7) ----------
 // bolehAkses: baca matriks; null bila baris tidak ada (fallback ke aturan lama).
 const HAK_AKSI_KOLOM = { lihat: 'boleh_lihat', buat: 'boleh_buat', ubah: 'boleh_ubah', hapus: 'boleh_hapus' };
@@ -2145,6 +2185,18 @@ app.post('/api/ref/:type', requireAuth, requireMatrix('referensi', 'buat', ...RE
   const ins = isiDefaultRef(r.table, r.cols, vals);
   const info = db.prepare(`INSERT INTO ${r.table} (${ins.cols.join(',')}) VALUES (${ins.cols.map(() => '?').join(',')})`).run(...ins.vals);
   res.json({ ok: true, id: info.lastInsertRowid });
+});
+// v1.15 — PUT generik untuk jenis lama (dipakai editor tab Referensi).
+// Sebelum v1.15 jenis lama hanya bisa tambah + hapus; ubah tidak ada.
+app.put('/api/ref/:type/:id', requireAuth, requireMatrix('referensi', 'ubah', ...REF_BARU_ROLES), (req, res) => {
+  const r = REF_TABLES[req.params.type];
+  if (!r) return res.status(404).json({ error: 'Referensi tidak dikenal' });
+  const lama = db.prepare(`SELECT * FROM ${r.table} WHERE id=?`).get(req.params.id);
+  if (!lama) return res.status(404).json({ error: 'Data tidak ditemukan' });
+  const vals = r.cols.map(c => (req.body[c] !== undefined ? req.body[c] : lama[c]));
+  if (!vals[0]) return res.status(400).json({ error: 'Nama/kode wajib diisi' });
+  db.prepare(`UPDATE ${r.table} SET ${r.cols.map(c => `${c}=?`).join(',')} WHERE id=?`).run(...vals, req.params.id);
+  res.json({ ok: true });
 });
 app.delete('/api/ref/:type/:id', requireAuth, requireMatrix('referensi', 'hapus', ...REF_BARU_ROLES), (req, res) => {
   const r = REF_TABLES[req.params.type];
@@ -3835,7 +3887,7 @@ function resolveRef(table, name) {
   const r = db.prepare(`SELECT id FROM ${table} WHERE LOWER(nama) = LOWER(?)`).get(name);
   return r ? r.id : null;
 }
-// Kategori tindak pidana 1-6 (file REF Tindak Pidana). Label diturunkan dari
+// Kategori tindak pidana 1-7 (file REF Tindak Pidana). Label diturunkan dari
 // isi file; sementara, menunggu konfirmasi Fayhsa. HARUS sama dengan
 // KATEGORI_TP di migrasi_lib.py.
 const KATEGORI_TP = {
@@ -3845,6 +3897,10 @@ const KATEGORI_TP = {
   '4': 'Terhadap Orang & Lalu Lintas (penculikan, penganiayaan, pengeroyokan, laka lantas)',
   '5': 'Ketertiban / Harta Benda (pencurian, pemerasan, pengancaman, pembakaran)',
   '6': 'Pelanggaran / Penadahan / Perjudian',
+  // v1.15 — kategori baru (Fayhsa 3 Des 2026): 9 baris KUHP 2023 yang
+  // tadinya tanpa kategori (Percobaan, Penyertaan, Daluarsa Aduan,
+  // Pengaduan/Pemberatan/Pidana Tambahan) masuk ke sini.
+  '7': 'Ketentuan Umum Pidana',
 };
 // Seragamkan nama UU: 'KUHP 2023' == 'UU No. 1 Tahun 2023' (KUHP baru);
 // 'UU No.1 Tahun 2024' -> 'UU No. 1 Tahun 2024'; bagian '/ ...' dibuang.

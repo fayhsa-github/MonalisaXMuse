@@ -1585,60 +1585,111 @@ async function submitPelanggaran(kid) {
 }
 
 /* ---------- Referensi ---------- */
+// v1.15 — desain ulang total: satu sistem tab untuk SEMUA 15 jenis
+// referensi (dulu: chip-cloud 9 jenis lama + form tambah terpisah di atas,
+// lalu 6 tab baru — Tindak Pidana muncul 2×, 2 alur tambah berbeda).
+// Tambah/ubah/hapus hanya lewat tombol di tiap tab (openRefBaruEditor).
 async function renderReferensi(v) {
-  const types = [['provinsi', 'Provinsi'], ['kota', 'Kota/Kabupaten'], ['kecamatan', 'Kecamatan'], ['kelurahan', 'Kelurahan'], ['lapas', 'Lapas'], ['rutan', 'Rutan'], ['tindak_pidana', 'Tindak Pidana'], ['jenis_program', 'Jenis Program'], ['mitra', 'Mitra Kerja Sosial']];
-  v.innerHTML = `<div class="card anim-in-1"><div class="card-head"><div><h2>Referensi (Master Data)</h2><p class="muted" style="margin:0">Semua dropdown di form registrasi &amp; Litmas berasal dari sini — bukan ketik bebas.</p></div><span class="chip">${types.reduce((a, [t]) => a + (REFS[t] || []).length, 0)} item</span></div>
-  ${types.map(([t, l]) => `<div class="section-label">${l} (${(REFS[t] || []).length})</div><p>${(REFS[t] || []).map(x => `<span class="chip" style="margin:0 4px 6px 0">${esc(x.nama || x.kode)}${x.pasal_baru ? ` <span class="muted">• ${esc(x.pasal_baru)}</span>` : ''}</span>`).join('') || '<span class="muted">— belum ada —</span>'}</p>`).join('')}
-  ${(can(['KEPALA', 'ADMIN_TU', 'KASUBSI_REGISTRASI']) && refBisa('buat')) ? `<div class="divider"></div><h3>Tambah referensi</h3><div id="refMsg"></div>
-    <div class="form-grid"><div><label>Jenis</label><select id="refType">${types.map(([t, l]) => `<option value="${t}">${l}</option>`).join('')}</select></div>
-    <div><label>Nama</label><input id="refNama" placeholder="Nama referensi baru"></div>
-    <div><label>Pasal lama (khusus tindak pidana)</label><input id="refPasalLama" placeholder="cth: Pasal 362 KUHP lama"></div>
-    <div><label>Pasal baru KUHP UU 1/2023</label><input id="refPasalBaru" placeholder="cth: Pasal 476 KUHP UU 1/2023"></div></div>
-    <p><button class="primary" onclick="addRef()">Simpan Referensi</button></p>` : '<p class="muted small">Hanya Kepala Bapas, Admin TU &amp; Kasubsi Registrasi yang bisa menambah referensi.</p>'}
+  v.innerHTML = `<div class="card anim-in-1"><div class="card-head"><div><h2>Referensi (Master Data)</h2><p class="muted" style="margin:0">Semua dropdown di form registrasi &amp; Litmas berasal dari sini — bukan ketik bebas. Kelola lewat tab di bawah; tambah/ubah/hapus mengikuti hak akses (matriks).</p></div></div>
   ${refBaruSectionsHTML()}</div>`;
   Object.keys(REF_BARU_CFG).forEach(k => cariRefBaru(k));
 }
-async function addRef() {
-  if (!$('#refNama').value.trim()) { toast('Nama referensi wajib diisi.', 'err'); return; }
-  try {
-    await api('/api/ref/' + $('#refType').value, { method: 'POST', body: JSON.stringify({ nama: $('#refNama').value.trim(), pasal_lama: $('#refPasalLama').value, pasal_baru: $('#refPasalBaru').value }) });
-    toast('Referensi tersimpan.'); await loadRefs(); show('referensi');
-  } catch (e) { toast(e.message, 'err'); }
-}
 
 /* ---------- v1.5: kelola referensi baru ---------- */
-const KATEGORI_TP_LABEL = { 1: 'Politik / Makar / Keamanan Negara', 2: 'Pidana Khusus (UU sektoral, korupsi, terorisme, pembunuhan)', 3: 'Pemalsuan / Penipuan / Kesusilaan / Mata Uang', 4: 'Terhadap Orang & Lalu Lintas', 5: 'Ketertiban / Harta Benda', 6: 'Pelanggaran / Penadahan / Perjudian' };
+const KATEGORI_TP_LABEL = { 1: 'Politik / Makar / Keamanan Negara', 2: 'Pidana Khusus (UU sektoral, korupsi, terorisme, pembunuhan)', 3: 'Pemalsuan / Penipuan / Kesusilaan / Mata Uang', 4: 'Terhadap Orang & Lalu Lintas', 5: 'Ketertiban / Harta Benda', 6: 'Pelanggaran / Penadahan / Perjudian', 7: 'Ketentuan Umum Pidana' };
 const REF_BARU_CFG = {
   'tindak-pidana': { label: 'Tindak Pidana (Pasal)', plural: 'pasal',
     cols: [['pasal', 'Pasal'], ['undang_undang', 'UU'], ['tindak_pidana', 'Tindak Pidana'], ['kategori_nama', 'Kategori'], ['perkara', 'Perkara']],
+    desc: 'Referensi pasal & tindak pidana — dipakai autocomplete Pasal di form registrasi & Litmas.',
     fields: [
       { k: 'perkara', l: 'Perkara' }, { k: 'pasal', l: 'Pasal (nomor saja, cth: 362)' },
       { k: 'undang_undang', l: 'Undang-Undang (cth: KUHP / UU No. 1 Tahun 2023)' },
       { k: 'aturan_uu', l: 'Aturan UU' }, { k: 'pasal_uu_perkara', l: 'Pasal UU Perkara' },
-      { k: 'kategori', l: 'Kategori', type: 'select', opts: [['', '— belum dilengkapi —'], ['1', '1 — Politik / Makar / Keamanan Negara'], ['2', '2 — Pidana Khusus'], ['3', '3 — Pemalsuan / Penipuan / Kesusilaan / Mata Uang'], ['4', '4 — Terhadap Orang & Lalu Lintas'], ['5', '5 — Ketertiban / Harta Benda'], ['6', '6 — Pelanggaran / Penadahan / Perjudian']] },
+      { k: 'kategori', l: 'Kategori', type: 'select', opts: [['', '— belum dilengkapi —'], ['1', '1 — Politik / Makar / Keamanan Negara'], ['2', '2 — Pidana Khusus'], ['3', '3 — Pemalsuan / Penipuan / Kesusilaan / Mata Uang'], ['4', '4 — Terhadap Orang & Lalu Lintas'], ['5', '5 — Ketertiban / Harta Benda'], ['6', '6 — Pelanggaran / Penadahan / Perjudian'], ['7', '7 — Ketentuan Umum Pidana']] },
       { k: 'tindak_pidana', l: 'Tindak Pidana' }],
-    filter: { label: 'Kategori', opts: [['', 'Semua kategori'], ['1', '1 — Politik/Makar'], ['2', '2 — Pidana Khusus'], ['3', '3 — Pemalsuan/dll'], ['4', '4 — Terhadap Orang'], ['5', '5 — Ketertiban/Harta'], ['6', '6 — Pelanggaran'], ['perlu', '⚠ Perlu dilengkapi (kategori/TP kosong)']] } },
+    filter: { label: 'Kategori', opts: [['', 'Semua kategori'], ['1', '1 — Politik/Makar'], ['2', '2 — Pidana Khusus'], ['3', '3 — Pemalsuan/dll'], ['4', '4 — Terhadap Orang'], ['5', '5 — Ketertiban/Harta'], ['6', '6 — Pelanggaran'], ['7', '7 — Ketentuan Umum Pidana'], ['perlu', '⚠ Perlu dilengkapi (kategori/TP kosong)']] } },
   'upt-aph': { label: 'UPT & APH', plural: 'UPT/APH',
     cols: [['nama', 'Nama'], ['jenis', 'Jenis']],
+    desc: 'UPT & APH — dipakai dropdown UPT asal & instansi penahan.',
     fields: [{ k: 'nama', l: 'Nama (cth: Lapas Kelas I Cipinang)' }, { k: 'jenis', l: 'Jenis', type: 'select', opts: [['LAPAS', 'Lapas'], ['RUTAN', 'Rutan'], ['LPKA', 'LPKA'], ['BAPAS', 'Bapas'], ['APH', 'APH (Polisi/Jaksa/Pengadilan/Pemda)'], ['LAINNYA', 'Lainnya']] }],
     filter: { label: 'Jenis', opts: [['', 'Semua jenis'], ['LAPAS', 'Lapas'], ['RUTAN', 'Rutan'], ['LPKA', 'LPKA'], ['BAPAS', 'Bapas'], ['APH', 'APH'], ['LAINNYA', 'Lainnya']] } },
   'pendidikan': { label: 'Pendidikan', plural: 'jenjang',
     cols: [['urutan', 'Urutan'], ['nama', 'Nama']],
+    desc: 'Referensi master dari file Fayhsa — dipakai dropdown Pendidikan di form.',
     fields: [{ k: 'nama', l: 'Nama (cth: Lulus SMA)' }, { k: 'urutan', l: 'Urutan jenjang (1–24)', type: 'number' }] },
   'pekerjaan': { label: 'Pekerjaan', plural: 'pekerjaan',
     cols: [['nama', 'Nama']],
+    desc: 'Referensi master dari file Fayhsa — dipakai dropdown Pekerjaan di form.',
     fields: [{ k: 'nama', l: 'Nama (cth: Wiraswasta / Wirausaha)' }] },
   'hubungan': { label: 'Hubungan Penjamin', plural: 'hubungan',
     cols: [['nama', 'Nama']],
+    desc: 'Referensi master dari file Fayhsa — dipakai dropdown Hubungan Penjamin di form.',
     fields: [{ k: 'nama', l: 'Nama (cth: Ibu Kandung)' }] },
   'jenis-litmas': { label: 'Kode Litmas', plural: 'kode',
     cols: [['kelompok', 'Kelompok'], ['jenis', 'Jenis'], ['kode', 'Kode'], ['nama_litmas', 'Nama Litmas']],
+    desc: 'Kode di dalam nomor register Litmas lama — dipakai membaca nomor register saat impor.',
     fields: [
       { k: 'kelompok', l: 'Kelompok', type: 'select', opts: [['DEWASA', 'Litmas Dewasa'], ['ANAK', 'Litmas Anak'], ['PENDAMPINGAN_ANAK', 'Pendampingan Anak'], ['UMUM', 'Kode Umum']] },
       { k: 'jenis', l: 'Jenis (cth: Pembebasan Bersyarat)' }, { k: 'kode', l: 'Kode (cth: PB.D — kosongkan bila belum ada kodenya)' },
       { k: 'nama_litmas', l: 'Nama Litmas (cth: Litmas Pembebasan Bersyarat)' }],
     filter: { label: 'Kelompok', opts: [['', 'Semua kelompok'], ['DEWASA', 'Dewasa'], ['ANAK', 'Anak'], ['PENDAMPINGAN_ANAK', 'Pendampingan Anak'], ['UMUM', 'Umum']] } },
+  // v1.15 — 9 jenis lama (dulu tampil sebagai chip-cloud + form tambah
+  // terpisah di atas). Kini satu sistem tab yang sama dengan 6 jenis baru.
+  // `lama: true` = endpoint generik /api/ref/:type (array polos, tanpa
+  // pagination server) — cari/filter dikerjakan di sisi klien (cariRefBaru).
+  // `lookup` = tampilkan nama induk, bukan id angka. `opts` boleh berupa
+  // fungsi supaya pilihan dropdown selalu memakai REFS terbaru.
+  'provinsi': { label: 'Provinsi', plural: 'provinsi', lama: true,
+    cols: [['nama', 'Nama']],
+    desc: 'Provinsi — dipakai dropdown Provinsi di form registrasi.',
+    fields: [{ k: 'nama', l: 'Nama (cth: DKI Jakarta)' }] },
+  'kota': { label: 'Kota/Kabupaten', plural: 'kota/kabupaten', lama: true,
+    cols: [['nama', 'Nama'], ['provinsi_id', 'Provinsi']],
+    desc: 'Kota/kabupaten — dipakai dropdown Kota di form registrasi.',
+    fields: [{ k: 'nama', l: 'Nama (cth: Jakarta Barat)' }, { k: 'provinsi_id', l: 'Provinsi', type: 'select', opts: () => [['', '— pilih provinsi —'], ...(REFS.provinsi || []).map(x => [String(x.id), x.nama])] }],
+    lookup: { provinsi_id: () => REFS.provinsi } },
+  'kecamatan': { label: 'Kecamatan', plural: 'kecamatan', lama: true,
+    cols: [['nama', 'Nama'], ['kota_id', 'Kota/Kabupaten']],
+    desc: 'Kecamatan — dipakai dropdown Kecamatan di form registrasi (Jakarta Barat: 8 kecamatan).',
+    fields: [{ k: 'nama', l: 'Nama (cth: Palmerah)' }, { k: 'kota_id', l: 'Kota/Kabupaten', type: 'select', opts: () => [['', '— pilih kota —'], ...(REFS.kota || []).map(x => [String(x.id), x.nama])] }],
+    lookup: { kota_id: () => REFS.kota } },
+  'kelurahan': { label: 'Kelurahan', plural: 'kelurahan', lama: true,
+    cols: [['nama', 'Nama'], ['kecamatan_id', 'Kecamatan']],
+    desc: 'Kelurahan — dipakai dropdown Kelurahan di form registrasi.',
+    fields: [{ k: 'nama', l: 'Nama (cth: Kemanggisan)' }, { k: 'kecamatan_id', l: 'Kecamatan', type: 'select', opts: () => [['', '— pilih kecamatan —'], ...(REFS.kecamatan || []).map(x => [String(x.id), x.nama])] }],
+    filter: { label: 'Kecamatan', filterCol: 'kecamatan_id', opts: () => [['', 'Semua kecamatan'], ...(REFS.kecamatan || []).map(x => [String(x.id), x.nama])] },
+    lookup: { kecamatan_id: () => REFS.kecamatan } },
+  'lapas': { label: 'Lapas', plural: 'lapas', lama: true,
+    cols: [['nama', 'Nama'], ['kota', 'Kota']],
+    desc: 'Lapas — dipakai dropdown UPT asal di form registrasi.',
+    fields: [{ k: 'nama', l: 'Nama (cth: Lapas Kelas I Cipinang)' }, { k: 'kota', l: 'Kota (cth: Jakarta Timur)' }] },
+  'rutan': { label: 'Rutan', plural: 'rutan', lama: true,
+    cols: [['nama', 'Nama'], ['kota', 'Kota']],
+    desc: 'Rutan — dipakai dropdown UPT asal di form registrasi.',
+    fields: [{ k: 'nama', l: 'Nama (cth: Rutan Kelas I Jakarta Pusat)' }, { k: 'kota', l: 'Kota (cth: Jakarta Pusat)' }] },
+  'tindak_pidana': { label: 'Tindak Pidana (Dropdown Form)', plural: 'tindak pidana', lama: true,
+    cols: [['nama', 'Nama'], ['pasal_lama', 'Pasal Lama'], ['pasal_baru', 'Pasal Baru (KUHP 2023)'], ['kategori', 'Kategori']],
+    desc: 'Tabel lama yang dipakai dropdown Tindak Pidana di form registrasi. Untuk referensi pasal lengkap, pakai tab "Tindak Pidana (Pasal)".',
+    fields: [{ k: 'nama', l: 'Nama (cth: Pencurian)' }, { k: 'pasal_lama', l: 'Pasal lama (cth: Pasal 362 KUHP lama)' }, { k: 'pasal_baru', l: 'Pasal baru KUHP UU 1/2023 (cth: Pasal 476 KUHP UU 1/2023)' }, { k: 'kategori', l: 'Kategori (cth: Harta Benda)' }] },
+  'jenis_program': { label: 'Jenis Program', plural: 'program', lama: true,
+    cols: [['kode', 'Kode'], ['nama', 'Nama'], ['deskripsi', 'Deskripsi']],
+    desc: 'Jenis program — dipakai dropdown Program di form registrasi.',
+    fields: [{ k: 'kode', l: 'Kode (cth: PB)' }, { k: 'nama', l: 'Nama (cth: Pembebasan Bersyarat)' }, { k: 'deskripsi', l: 'Deskripsi' }] },
+  'mitra': { label: 'Mitra Kerja Sosial', plural: 'mitra', lama: true,
+    cols: [['nama', 'Nama'], ['jenis', 'Jenis'], ['alamat', 'Alamat'], ['kecamatan_id', 'Kecamatan']],
+    desc: 'Mitra kerja sosial — dipakai dropdown Mitra di program kerja sosial.',
+    fields: [{ k: 'nama', l: 'Nama (cth: Balai Latihan Kerja Jakarta Barat)' }, { k: 'jenis', l: 'Jenis (cth: Pelatihan Kerja)' }, { k: 'alamat', l: 'Alamat' }, { k: 'kecamatan_id', l: 'Kecamatan', type: 'select', opts: () => [['', '— tidak ada —'], ...(REFS.kecamatan || []).map(x => [String(x.id), x.nama])] }],
+    lookup: { kecamatan_id: () => REFS.kecamatan } },
 };
+// v1.15 — 15 tab referensi dikelompokkan jadi 2 baris berlabel supaya tidak
+// menumpuk dalam satu baris panjang.
+const REF_GROUPS = [
+  { id: 'wilayah', label: 'Wilayah & Umum', keys: ['provinsi', 'kota', 'kecamatan', 'kelurahan', 'lapas', 'rutan', 'upt-aph', 'mitra', 'jenis_program', 'pendidikan', 'pekerjaan', 'hubungan'] },
+  { id: 'pidana', label: 'Pidana & Litmas', keys: ['tindak-pidana', 'tindak_pidana', 'jenis-litmas'] },
+];
+// v1.15 — helper: opsi select/filter boleh berupa array atau fungsi
+// (fungsi dibaca tiap kali supaya memakai REFS terbaru).
+function refOpts(o) { return typeof o === 'function' ? (o() || []) : (o || []); }
 // v1.7 — tombol kelola referensi mengikuti matriks (fallback: daftar lama).
 function refBisa(aksi) { const h = hakAksi('referensi', aksi); return h !== null ? h : can(['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'ADMIN_TU']); }
 const REF_BARU_CAN_MANAGE = () => refBisa('buat');
@@ -1656,16 +1707,16 @@ function showRefTab(key) {
   cariRefBaru(key);
 }
 function refBaruSectionsHTML() {
-  const keys = Object.keys(REF_BARU_CFG);
-  const tabs = `<div class="tabs" role="tablist">${keys.map((key, i) => `<button type="button" role="tab" aria-selected="${i === 0}" id="refTabBtn-${key}" class="${i === 0 ? 'active' : ''}" onclick="showRefTab('${key}')">${REF_BARU_CFG[key].label} <span class="tab-count" id="refTabCount-${key}"></span></button>`).join('')}</div>`;
-  return tabs + keys.map((key, i) => {
+  const tabBtn = key => `<button type="button" role="tab" aria-selected="${key === REF_TAB_AKTIF}" id="refTabBtn-${key}" class="${key === REF_TAB_AKTIF ? 'active' : ''}" onclick="showRefTab('${key}')">${REF_BARU_CFG[key].label} <span class="tab-count" id="refTabCount-${key}"></span></button>`;
+  const tabs = REF_GROUPS.map(g => `<div class="section-label">${g.label}</div><div class="tabs tabs-wrap" role="tablist">${g.keys.map(tabBtn).join('')}</div>`).join('');
+  return tabs + Object.keys(REF_BARU_CFG).map(key => {
     const cfg = REF_BARU_CFG[key];
     return `
-  <div class="ref-tab-panel" id="refTab-${key}" ${i === 0 ? '' : 'hidden'}>
-  <div class="card-head"><div><h3>${cfg.label}</h3><p class="muted" style="margin:0">${key === 'tindak-pidana' ? 'Referensi pasal & tindak pidana (seed 438 baris) — dipakai autocomplete Pasal di form registrasi & Litmas.' : key === 'jenis-litmas' ? 'Kode di dalam nomor register Litmas lama (seed 42 baris) — dipakai membaca nomor register saat impor.' : key === 'upt-aph' ? 'UPT & APH (seed 640 baris) — dipakai dropdown UPT asal & instansi penahan.' : 'Referensi master dari file Fayhsa — dipakai dropdown di form.'}</p></div><span class="chip" id="refBaruCount-${key}">…</span></div>
+  <div class="ref-tab-panel" id="refTab-${key}" ${key === REF_TAB_AKTIF ? '' : 'hidden'}>
+  <div class="card-head"><div><h3>${cfg.label}</h3><p class="muted" style="margin:0">${cfg.desc || ''}</p></div><span class="chip" id="refBaruCount-${key}">…</span></div>
   <div class="ref-toolbar">
     <div class="search"><label>Cari</label><input id="refBaruQ-${key}" placeholder="Cari ${cfg.label.toLowerCase()}…" oninput="debounced('refbaru-${key}', () => cariRefBaru('${key}'), 400)"></div>
-    ${cfg.filter ? `<div><label>${cfg.filter.label}</label><select id="refBaruF-${key}" onchange="cariRefBaru('${key}')">${cfg.filter.opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></div>` : ''}
+    ${cfg.filter ? `<div><label>${cfg.filter.label}</label><select id="refBaruF-${key}" onchange="cariRefBaru('${key}')">${refOpts(cfg.filter.opts).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></div>` : ''}
     ${refBisa('buat') ? `<div class="btn-row"><button class="primary" onclick="openRefBaruEditor('${key}')">+ Tambah</button></div>` : ''}
   </div>
   <div id="refBaruList-${key}"><p class="muted small">Memuat…</p></div></div>`;
@@ -1675,36 +1726,73 @@ async function cariRefBaru(key) {
   const cfg = REF_BARU_CFG[key];
   const box = document.getElementById('refBaruList-' + key);
   if (!box || !cfg) return;
+  // v1.15 — opsi filter dinamis (kelurahan per kecamatan) di-refresh tiap
+  // kali supaya kecamatan yang baru ditambah langsung muncul di filter.
+  if (cfg.lama && cfg.filter && typeof cfg.filter.opts === 'function') {
+    const sel = document.getElementById('refBaruF-' + key);
+    if (sel) {
+      const cur = sel.value;
+      sel.innerHTML = refOpts(cfg.filter.opts).map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+      sel.value = cur;
+    }
+  }
   const q = (document.getElementById('refBaruQ-' + key) || {}).value || '';
   const f = (document.getElementById('refBaruF-' + key) || {}).value || '';
-  const params = new URLSearchParams({ limit: 50 });
-  if (q.trim()) params.set('q', q.trim());
-  if (f) {
-    if (key === 'tindak-pidana' && f === 'perlu') params.set('perlu_dilengkapi', '1');
-    else if (key === 'tindak-pidana') params.set('kategori', f);
-    else if (key === 'upt-aph') params.set('jenis', f);
-    else if (key === 'jenis-litmas') params.set('kelompok', f);
-  }
+  // v1.15 — nilai sel: lookup nama induk (bukan id angka); string kosong
+  // tampil '—' (dulu '' lolos operator ?? sehingga sel tampak kosong).
+  const cellVal = (r, k) => {
+    if (k === 'kategori_nama') return r.kategori_nama || KATEGORI_TP_LABEL[r.kategori] || '— perlu dilengkapi';
+    if (k === 'tindak_pidana' && key === 'tindak-pidana' && r.perlu_dilengkapi) return (r.tindak_pidana || '—') + ' ⚠';
+    if (cfg.lookup && cfg.lookup[k]) {
+      const v = r[k];
+      if (v === null || v === undefined || String(v).trim() === '') return '—';
+      const hit = (cfg.lookup[k]() || []).find(x => String(x.id) === String(v));
+      return hit ? (hit.nama || hit.kode || String(hit.id)) : '—';
+    }
+    const v = r[k];
+    return (v === null || v === undefined || String(v).trim() === '') ? '—' : v;
+  };
   try {
-    const d = await api('/api/ref/' + key + '?' + params.toString());
-    const rows = d.rows || [];
+    let rows, total;
+    if (cfg.lama) {
+      // Endpoint generik mengembalikan array polos (kontrak lama yang
+      // dipakai form registrasi) — cari/filter/pagination di sisi klien.
+      const d = await api('/api/ref/' + key);
+      let semua = Array.isArray(d) ? d : (d.rows || []);
+      if (q.trim()) {
+        const ql = q.trim().toLowerCase();
+        semua = semua.filter(r => cfg.cols.some(([k]) => String(cellVal(r, k)).toLowerCase().includes(ql)));
+      }
+      if (f && cfg.filter && cfg.filter.filterCol) {
+        semua = semua.filter(r => String(r[cfg.filter.filterCol] ?? '') === f);
+      }
+      total = semua.length;
+      rows = semua.slice(0, 50);
+    } else {
+      const params = new URLSearchParams({ limit: 50 });
+      if (q.trim()) params.set('q', q.trim());
+      if (f) {
+        if (key === 'tindak-pidana' && f === 'perlu') params.set('perlu_dilengkapi', '1');
+        else if (key === 'tindak-pidana') params.set('kategori', f);
+        else if (key === 'upt-aph') params.set('jenis', f);
+        else if (key === 'jenis-litmas') params.set('kelompok', f);
+      }
+      const d = await api('/api/ref/' + key + '?' + params.toString());
+      rows = d.rows || [];
+      total = d.total ?? rows.length;
+    }
     window._refBaruRows = window._refBaruRows || {};
     window._refBaruRows[key] = rows;
     const countEl = document.getElementById('refBaruCount-' + key);
-    if (countEl) countEl.textContent = d.total + ' ' + cfg.plural;
+    if (countEl) countEl.textContent = total + ' ' + cfg.plural;
     const tabCountEl = document.getElementById('refTabCount-' + key);
-    if (tabCountEl) tabCountEl.textContent = '(' + d.total + ')';
+    if (tabCountEl) tabCountEl.textContent = '(' + total + ')';
     if (!rows.length) { box.innerHTML = emptyState('📭', (q.trim() || f) ? 'Tidak ada hasil yang cocok' : 'Belum ada data di tabel ini', (q.trim() || f) ? 'Coba kata kunci lain atau hapus filter.' : 'Tambah data baru dengan tombol + Tambah di atas.'); return; }
     const bisaUbah = refBisa('ubah'), bisaHapus = refBisa('hapus');
     const manage = bisaUbah || bisaHapus;
-    const cellVal = (r, k) => {
-      if (k === 'kategori_nama') return r.kategori_nama || KATEGORI_TP_LABEL[r.kategori] || '— perlu dilengkapi';
-      if (k === 'tindak_pidana' && key === 'tindak-pidana' && r.perlu_dilengkapi) return (r.tindak_pidana || '—') + ' ⚠';
-      return r[k] ?? '—';
-    };
     box.innerHTML = `<div class="table-wrap"><table><thead><tr>${cfg.cols.map(([, l]) => `<th>${l}</th>`).join('')}${manage ? '<th></th>' : ''}</tr></thead><tbody>
       ${rows.map(r => `<tr>${cfg.cols.map(([k]) => `<td>${esc(cellVal(r, k))}</td>`).join('')}${manage ? `<td style="white-space:nowrap">${bisaUbah ? `<button class="ghost sm" onclick="openRefBaruEditor('${key}', ${r.id})">Ubah</button>` : ''} ${bisaHapus ? `<button class="danger sm" onclick="askHapusRefBaru('${key}', ${r.id})">Hapus</button>` : ''}</td>` : ''}</tr>`).join('')}
-    </tbody></table></div>${d.total > rows.length ? `<p class="muted small">Menampilkan ${rows.length} dari ${d.total} — persempit dengan pencarian.</p>` : ''}`;
+    </tbody></table></div>${total > rows.length ? `<p class="muted small">Menampilkan ${rows.length} dari ${total} — persempit dengan pencarian.</p>` : ''}`;
   } catch (e) { box.innerHTML = `<p class="muted small">Gagal memuat: ${esc(e.message)}</p>`; }
 }
 function openRefBaruEditor(key, id) {
@@ -1712,13 +1800,14 @@ function openRefBaruEditor(key, id) {
   const row = id ? (window._refBaruRows[key] || []).find(r => String(r.id) === String(id)) : null;
   const fieldHTML = f => {
     const val = row ? (row[f.k] ?? '') : '';
-    if (f.type === 'select') return `<label>${f.l}</label><select id="mRef-${f.k}">${f.opts.map(([v, l]) => `<option value="${esc(v)}" ${String(val) === String(v) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+    if (f.type === 'select') return `<label>${f.l}</label><select id="mRef-${f.k}">${refOpts(f.opts).map(([v, l]) => `<option value="${esc(v)}" ${String(val) === String(v) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
     return `<label>${f.l}</label><input id="mRef-${f.k}" type="${f.type === 'number' ? 'number' : 'text'}" value="${esc(val)}">`;
   };
   openModal((row ? 'Ubah ' : 'Tambah ') + cfg.label,
     `<form id="refBaruForm" onsubmit="event.preventDefault(); simpanRefBaru('${key}', ${id || 'null'})">${cfg.fields.map(fieldHTML).join('')}
     ${key === 'tindak-pidana' ? '<p class="hint">Nama kategori dihitung otomatis dari nomor kategori. Baris tanpa kategori/tindak pidana ditandai "perlu dilengkapi".</p>' : ''}
-    ${key === 'jenis-litmas' ? '<p class="hint">Kode dipakai membaca nomor register Litmas lama (mis. Lit.PB.An). "Assesment" vs "Asesmen" dipertahankan sebagai varian terpisah — jangan disamakan tanpa konfirmasi.</p>' : ''}</form>`,
+    ${key === 'tindak_pidana' ? '<p class="hint">Tabel lama yang dipakai dropdown Tindak Pidana di form registrasi. Untuk referensi pasal lengkap (449 baris), pakai tab "Tindak Pidana (Pasal)".</p>' : ''}
+    ${key === 'jenis-litmas' ? '<p class="hint">Kode dipakai membaca nomor register Litmas lama (mis. Lit.PB.An). "Assesment" sama dengan "Asesmen" (digabung).</p>' : ''}</form>`,
     `${row ? `<button class="danger" onclick="askHapusRefBaru('${key}', ${id})">Hapus</button>` : ''}<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('refBaruForm').requestSubmit()">Simpan</button>`);
 }
 async function simpanRefBaru(key, id) {

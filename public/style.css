@@ -420,6 +420,12 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
 .tab-count{font-weight:500;color:var(--muted);font-size:12px}
 .tabs button .tab-count{color:inherit;opacity:.75}
 
+/* ---------- v1.15: tab referensi membungkus ke baris berikut bila penuh
+   (15 tab dalam 2 kelompok) — tanpa ini tab meluber dan harus di-scroll
+   horizontal. */
+.tabs.tabs-wrap{flex-wrap:wrap;overflow-x:visible}
+.tabs.tabs-wrap button{margin-bottom:2px}
+
 /* ---------- v1.9: polish sidebar, tabel, pager, referensi ---------- */
 /* Sidebar: tombol menu konsisten, state aktif jelas (emas), badge angka
    menempel di kanan, scrollbar sidebar rapi, judul seksi diberi jarak. */

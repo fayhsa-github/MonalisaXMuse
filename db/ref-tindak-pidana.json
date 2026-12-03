@@ -1673,10 +1673,10 @@
  },
  {
   "perkara": "Ketertiban",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "KUHP",
   "aturan_uu": "KUHP",
-  "pasal_uu_perkara": "Pasal KUHP",
+  "pasal_uu_perkara": "KUHP / Ketertiban",
   "kategori": 5,
   "kategori_nama": "Ketertiban / Harta Benda (pencurian, pemerasan, pengancaman, pembakaran)",
   "tindak_pidana": "Ketertiban",
@@ -2861,7 +2861,7 @@
  },
  {
   "perkara": "Senjata Api/ Senjata Tajam",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU Darurat No. 12 Tahun 1951",
   "aturan_uu": "UU Darurat No. 12 Tahun 1951/ Senjata Api/ Senjata Tajam",
   "pasal_uu_perkara": "UU Darurat No. 12 Tahun 1951/ Senjata Api/ Senjata Tajam",
@@ -2872,7 +2872,7 @@
  },
  {
   "perkara": "Peradilan Tindak Pidana Ekonomi",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU Darurat No. 7 Tahun 1955",
   "aturan_uu": "UU Darurat No. 7 Tahun 1955/ Peradilan Tindak Pidana Ekonomi",
   "pasal_uu_perkara": "UU Darurat No. 7 Tahun 1955/ Peradilan Tindak Pidana Ekonomi",
@@ -2883,7 +2883,7 @@
  },
  {
   "perkara": "Terorisme",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 1 Tahun 2002",
   "aturan_uu": "UU No. 1 Tahun 2002/ Terorisme",
   "pasal_uu_perkara": "UU No. 1 Tahun 2002/ Terorisme",
@@ -2894,7 +2894,7 @@
  },
  {
   "perkara": "Kebijakan Keuangan Negara",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 1 Tahun 2020",
   "aturan_uu": "UU No. 1 Tahun 2020/ Kebijakan Keuangan Negara",
   "pasal_uu_perkara": "UU No. 1 Tahun 2020/ Kebijakan Keuangan Negara",
@@ -2905,7 +2905,7 @@
  },
  {
   "perkara": "Pabeanan",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 10 Tahun 1995",
   "aturan_uu": "UU No. 10 Tahun 1995/ Pabeanan",
   "pasal_uu_perkara": "UU No. 10 Tahun 1995/ Pabeanan",
@@ -2916,7 +2916,7 @@
  },
  {
   "perkara": "Perbankan",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 10 Tahun 1998",
   "aturan_uu": "UU No. 10 Tahun 1998/ Perbankan",
   "pasal_uu_perkara": "UU No. 10 Tahun 1998/ Perbankan",
@@ -2927,7 +2927,7 @@
  },
  {
   "perkara": "Pajak",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 10 Tahun 1998",
   "aturan_uu": "UU No. 10 Tahun 1998/ Pajak",
   "pasal_uu_perkara": "UU No. 10 Tahun 1998/ Pajak",
@@ -2938,7 +2938,7 @@
  },
  {
   "perkara": "Bea Materai",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 10 Tahun 2020",
   "aturan_uu": "UU No. 10 Tahun 2020/ Bea Materai",
   "pasal_uu_perkara": "UU No. 10 Tahun 2020/ Bea Materai",
@@ -2949,7 +2949,7 @@
  },
  {
   "perkara": "Informasi dan Transaksi Elektronik (ITE)",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 11 Tahun 2008",
   "aturan_uu": "UU No. 11 Tahun 2008/ Informasi dan Transaksi Elektronik (ITE)",
   "pasal_uu_perkara": "UU No. 11 Tahun 2008/ Informasi dan Transaksi Elektronik (ITE)",
@@ -2960,7 +2960,7 @@
  },
  {
   "perkara": "Bea Materai",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 13 Tahun 1985",
   "aturan_uu": "UU No. 13 Tahun 1985/ Bea Materai",
   "pasal_uu_perkara": "UU No. 13 Tahun 1985/ Bea Materai",
@@ -2971,7 +2971,7 @@
  },
  {
   "perkara": "Pencucian Uang",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 15 Tahun 2002",
   "aturan_uu": "UU No. 15 Tahun 2002/ Pencucian Uang",
   "pasal_uu_perkara": "UU No. 15 Tahun 2002/ Pencucian Uang",
@@ -2982,7 +2982,7 @@
  },
  {
   "perkara": "Terorisme",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 15 Tahun 2003",
   "aturan_uu": "UU No. 15 Tahun 2003/ Terorisme",
   "pasal_uu_perkara": "UU No. 15 Tahun 2003/ Terorisme",
@@ -2993,7 +2993,7 @@
  },
  {
   "perkara": "Ketenagakerjaan Maritim",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 15 Tahun 2016",
   "aturan_uu": "UU No. 15 tahun 2016/ Ketenagakerjaan Maritim",
   "pasal_uu_perkara": "UU No. 15 tahun 2016/ Ketenagakerjaan Maritim",
@@ -3004,7 +3004,7 @@
  },
  {
   "perkara": "Informasi dan Transaksi Elektronik (ITE)",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 16 Tahun 2009",
   "aturan_uu": "UU No. 16 Tahun 2009/ Informasi dan Transaksi Elektronik (ITE)",
   "pasal_uu_perkara": "UU No. 16 Tahun 2009/ Informasi dan Transaksi Elektronik (ITE)",
@@ -3015,7 +3015,7 @@
  },
  {
   "perkara": "Kepabeanan",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 17 Tahun 2006",
   "aturan_uu": "UU No. 17 tahun 2006/ Kepabeanan",
   "pasal_uu_perkara": "UU No. 17 tahun 2006/ Kepabeanan",
@@ -3026,7 +3026,7 @@
  },
  {
   "perkara": "Pelayaran",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 17 Tahun 2008",
   "aturan_uu": "UU No. 17 Tahun 2008/ Pelayaran",
   "pasal_uu_perkara": "UU No. 17 Tahun 2008/ Pelayaran",
@@ -3037,7 +3037,7 @@
  },
  {
   "perkara": "Perlindungan Anak",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 17 Tahun 2016",
   "aturan_uu": "UU No. 17 Tahun 2016/ Perlindungan Anak",
   "pasal_uu_perkara": "UU No. 17 Tahun 2016/ Perlindungan Anak",
@@ -3048,7 +3048,7 @@
  },
  {
   "perkara": "Pangan",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 18 Tahun 2012",
   "aturan_uu": "UU No. 18 Tahun 2012/ Pangan",
   "pasal_uu_perkara": "UU No. 18 Tahun 2012/ Pangan",
@@ -3059,7 +3059,7 @@
  },
  {
   "perkara": "Kehutanan",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 19 Tahun 2004",
   "aturan_uu": "UU No. 19 Tahun 2004/ Kehutanan",
   "pasal_uu_perkara": "UU No. 19 Tahun 2004/ Kehutanan",
@@ -3070,7 +3070,7 @@
  },
  {
   "perkara": "Informasi dan Transaksi Elektronik (ITE)",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 19 Tahun 2016",
   "aturan_uu": "UU No. 19 Tahun 2016/ Informasi dan Transaksi Elektronik (ITE)",
   "pasal_uu_perkara": "UU No. 19 Tahun 2016/ Informasi dan Transaksi Elektronik (ITE)",
@@ -3081,7 +3081,7 @@
  },
  {
   "perkara": "Pembalakan Liar",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 19 Tahun 2016",
   "aturan_uu": "UU No. 19 Tahun 2016/ Pembalakan Liar",
   "pasal_uu_perkara": "UU No. 19 Tahun 2016/ Pembalakan Liar",
@@ -3092,7 +3092,7 @@
  },
  {
   "perkara": "Korupsi",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 20 Tahun 2001",
   "aturan_uu": "UU No. 20 Tahun 2001/ Korupsi",
   "pasal_uu_perkara": "UU No. 20 Tahun 2001/ Korupsi",
@@ -3103,7 +3103,7 @@
  },
  {
   "perkara": "Merek dan Indikasi Geogrfis",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 20 Tahun 2016",
   "aturan_uu": "UU No. 20 Tahun 2016/ Merek dan Indikasi Geogrfis",
   "pasal_uu_perkara": "UU No. 20 Tahun 2016/ Merek dan Indikasi Geogrfis",
@@ -3114,7 +3114,7 @@
  },
  {
   "perkara": "Perdagangan Manusia/Trafficking",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 21 Tahun 2007",
   "aturan_uu": "UU No. 21 Tahun 2007/ Perdagangan Manusia/Trafficking",
   "pasal_uu_perkara": "UU No. 21 Tahun 2007/ Perdagangan Manusia/Trafficking",
@@ -3125,7 +3125,7 @@
  },
  {
   "perkara": "Perbankan Syariah",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 21 Tahun 2008",
   "aturan_uu": "UU no. 21 Tahun 2008/ Perbankan Syariah",
   "pasal_uu_perkara": "UU no. 21 Tahun 2008/ Perbankan Syariah",
@@ -3136,7 +3136,7 @@
  },
  {
   "perkara": "Migas",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 22 Tahun 2001",
   "aturan_uu": "UU No. 22 Tahun 2001/ Migas",
   "pasal_uu_perkara": "UU No. 22 Tahun 2001/ Migas",
@@ -3147,7 +3147,7 @@
  },
  {
   "perkara": "Lalu Lintas dan Angkutan Jalan",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 22 Tahun 2009",
   "aturan_uu": "UU No. 22 Tahun 2009/ Lalu Lintas dan Angkutan Jalan",
   "pasal_uu_perkara": "UU No. 22 Tahun 2009/ Lalu Lintas dan Angkutan Jalan",
@@ -3158,7 +3158,7 @@
  },
  {
   "perkara": "Perlindungan Anak",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 23 Tahun 2002",
   "aturan_uu": "UU No. 23 Tahun 2002/ Perlindungan Anak",
   "pasal_uu_perkara": "UU No. 23 Tahun 2002/ Perlindungan Anak",
@@ -3169,7 +3169,7 @@
  },
  {
   "perkara": "Pemilu",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 23 Tahun 2003",
   "aturan_uu": "UU No. 23 Tahun 2003/ Pemilu",
   "pasal_uu_perkara": "UU No. 23 Tahun 2003/ Pemilu",
@@ -3180,7 +3180,7 @@
  },
  {
   "perkara": "KDRT",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 23 Tahun 2004",
   "aturan_uu": "UU No. 23 Tahun 2004/ KDRT",
   "pasal_uu_perkara": "UU No. 23 Tahun 2004/ KDRT",
@@ -3191,7 +3191,7 @@
  },
  {
   "perkara": "Pencabulan Anak Dibawah Umur",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 23 Tahun 2004",
   "aturan_uu": "UU No. 23 Tahun 2004/ Pencabulan Anak Dibawah Umur",
   "pasal_uu_perkara": "UU No. 23 Tahun 2004/ Pencabulan Anak Dibawah Umur",
@@ -3202,7 +3202,7 @@
  },
  {
   "perkara": "Kependudukan",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 24 Tahun 2013",
   "aturan_uu": "UU No. 24 Tahun 2013/ Kependudukan",
   "pasal_uu_perkara": "UU No. 24 Tahun 2013/ Kependudukan",
@@ -3213,7 +3213,7 @@
  },
  {
   "perkara": "Perpajakan",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 28 Tahun 2007",
   "aturan_uu": "UU No. 28 Tahun 2007/ Perpajakan",
   "pasal_uu_perkara": "UU No. 28 Tahun 2007/ Perpajakan",
@@ -3224,7 +3224,7 @@
  },
  {
   "perkara": "Praktik Kedokteran",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 29 Tahun 2004",
   "aturan_uu": "UU No. 29 Tahun 2004/ Praktik Kedokteran",
   "pasal_uu_perkara": "UU No. 29 Tahun 2004/ Praktik Kedokteran",
@@ -3235,7 +3235,7 @@
  },
  {
   "perkara": "Laka Lantas",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 29 Tahun 2009",
   "aturan_uu": "UU No. 29 Tahun 2009/ Laka Lantas",
   "pasal_uu_perkara": "UU No. 29 Tahun 2009/ Laka Lantas",
@@ -3246,7 +3246,7 @@
  },
  {
   "perkara": "Korupsi",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 3 Tahun 1971",
   "aturan_uu": "UU No. 3 Tahun 1971/ Korupsi",
   "pasal_uu_perkara": "UU No. 3 Tahun 1971/ Korupsi",
@@ -3257,7 +3257,7 @@
  },
  {
   "perkara": "Pertambangan Mineral dan Batubara",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 3 Tahun 2020",
   "aturan_uu": "UU No. 3 Tahun 2020/ Pertambangan Mineral dan Batubara",
   "pasal_uu_perkara": "UU No. 3 Tahun 2020/ Pertambangan Mineral dan Batubara",
@@ -3268,7 +3268,7 @@
  },
  {
   "perkara": "Korupsi",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 31 Tahun 1999",
   "aturan_uu": "UU No. 31 Tahun 1999/ Korupsi",
   "pasal_uu_perkara": "UU No. 31 Tahun 1999/ Korupsi",
@@ -3279,7 +3279,7 @@
  },
  {
   "perkara": "Perikanan",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 31 Tahun 2004",
   "aturan_uu": "UU No. 31 Tahun 2004/ Perikanan",
   "pasal_uu_perkara": "UU No. 31 Tahun 2004/ Perikanan",
@@ -3290,7 +3290,7 @@
  },
  {
   "perkara": "Dana Reboisasi",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 35 Tahun 2002",
   "aturan_uu": "UU No. 35 Tahun 2002/ Dana Reboisasi",
   "pasal_uu_perkara": "UU No. 35 Tahun 2002/ Dana Reboisasi",
@@ -3301,7 +3301,7 @@
  },
  {
   "perkara": "Narkotika",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 35 Tahun 2009",
   "aturan_uu": "UU No. 35 Tahun 2009/ Narkotika",
   "pasal_uu_perkara": "UU No. 35 Tahun 2009/ Narkotika",
@@ -3312,7 +3312,7 @@
  },
  {
   "perkara": "Perlindungan Anak",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 35 Tahun 2014",
   "aturan_uu": "UU No. 35 Tahun 2014/ Perlindungan Anak",
   "pasal_uu_perkara": "UU No. 35 Tahun 2014/ Perlindungan Anak",
@@ -3323,7 +3323,7 @@
  },
  {
   "perkara": "Kesehatan",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 36 Tahun 2009",
   "aturan_uu": "UU No. 36 Tahun 2009/ Kesehatan",
   "pasal_uu_perkara": "UU No. 36 Tahun 2009/ Kesehatan",
@@ -3334,7 +3334,7 @@
  },
  {
   "perkara": "Farmasi",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 36 Tahun 2009",
   "aturan_uu": "UU No. 36 Tahun 2009/ Farmasi",
   "pasal_uu_perkara": "UU No. 36 Tahun 2009/ Farmasi",
@@ -3345,7 +3345,7 @@
  },
  {
   "perkara": "Farmasi",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 36 Tahun 2014",
   "aturan_uu": "UU No. 36 Tahun 2014/ Farmasi",
   "pasal_uu_perkara": "UU No. 36 Tahun 2014/ Farmasi",
@@ -3389,7 +3389,7 @@
  },
  {
   "perkara": "Cukai",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 39 Tahun 2007",
   "aturan_uu": "UU No. 39 Tahun 2007/ Cukai",
   "pasal_uu_perkara": "UU No. 39 Tahun 2007/ Cukai",
@@ -3400,7 +3400,7 @@
  },
  {
   "perkara": "Pengaman Sistem Keuangan",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 4 Tahun 2008",
   "aturan_uu": "UU No. 4 Tahun 2008/ Pengaman Sistem Keuangan",
   "pasal_uu_perkara": "UU No. 4 Tahun 2008/ Pengaman Sistem Keuangan",
@@ -3411,7 +3411,7 @@
  },
  {
   "perkara": "Asuransi",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 40 Tahun 2014",
   "aturan_uu": "UU No. 40 Tahun 2014/ Asuransi",
   "pasal_uu_perkara": "UU No. 40 Tahun 2014/ Asuransi",
@@ -3422,7 +3422,7 @@
  },
  {
   "perkara": "Pembalakan Liar",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 41 Tahun 1999",
   "aturan_uu": "UU No. 41 Tahun 1999/ Pembalakan Liar",
   "pasal_uu_perkara": "UU No. 41 Tahun 1999/ Pembalakan Liar",
@@ -3433,7 +3433,7 @@
  },
  {
   "perkara": "Pornografi",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 44 Tahun 2008",
   "aturan_uu": "UU No. 44 Tahun 2008/ Pornografi",
   "pasal_uu_perkara": "UU No. 44 Tahun 2008/ Pornografi",
@@ -3444,7 +3444,7 @@
  },
  {
   "perkara": "Perikanan",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 45 Tahun 2009",
   "aturan_uu": "UU No. 45 Tahun 2009/ Perikanan",
   "pasal_uu_perkara": "UU No. 45 Tahun 2009/ Perikanan",
@@ -3455,7 +3455,7 @@
  },
  {
   "perkara": "Perlindungan Satwa",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 5 Tahun 1990",
   "aturan_uu": "UU No. 5 Tahun 1990/ Perlindungan Satwa",
   "pasal_uu_perkara": "UU No. 5 Tahun 1990/ Perlindungan Satwa",
@@ -3466,7 +3466,7 @@
  },
  {
   "perkara": "Psikotropika",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 5 Tahun 1997",
   "aturan_uu": "UU No. 5 tahun 1997/ Psikotropika",
   "pasal_uu_perkara": "UU No. 5 tahun 1997/ Psikotropika",
@@ -3477,7 +3477,7 @@
  },
  {
   "perkara": "Perpajakan",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 6 Tahun 1983",
   "aturan_uu": "UU No. 6 Tahun 1983/ Perpajakan",
   "pasal_uu_perkara": "UU No. 6 Tahun 1983/ Perpajakan",
@@ -3488,7 +3488,7 @@
  },
  {
   "perkara": "Keimigrasian",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 6 Tahun 2011",
   "aturan_uu": "UU No. 6 Tahun 2011/ Keimigrasian",
   "pasal_uu_perkara": "UU No. 6 Tahun 2011/ Keimigrasian",
@@ -3499,7 +3499,7 @@
  },
  {
   "perkara": "Peradilan Tindak Pidana Ekonomi",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 7 Tahun 1955",
   "aturan_uu": "UU No. 7 Tahun 1955/ Peradilan Tindak Pidana Ekonomi",
   "pasal_uu_perkara": "UU No. 7 Tahun 1955/ Peradilan Tindak Pidana Ekonomi",
@@ -3510,7 +3510,7 @@
  },
  {
   "perkara": "Mata Uang",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 7 Tahun 2011",
   "aturan_uu": "UU No. 7 Tahun 2011/ Mata Uang",
   "pasal_uu_perkara": "UU No. 7 Tahun 2011/ Mata Uang",
@@ -3521,7 +3521,7 @@
  },
  {
   "perkara": "Hukum Acara Pidana",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 8 Tahun 1981",
   "aturan_uu": "UU No. 8 Tahun 1981/ Hukum Acara Pidana",
   "pasal_uu_perkara": "UU No. 8 Tahun 1981/ Hukum Acara Pidana",
@@ -3532,7 +3532,7 @@
  },
  {
   "perkara": "Pencucian Uang",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 8 Tahun 2010",
   "aturan_uu": "UU No. 8 Tahun 2010/ Pencucian Uang",
   "pasal_uu_perkara": "UU No. 8 Tahun 2010/ Pencucian Uang",
@@ -3543,7 +3543,7 @@
  },
  {
   "perkara": "Teroris",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 9 Tahun 2013",
   "aturan_uu": "UU No. 9 Tahun 2013/ Teroris",
   "pasal_uu_perkara": "UU No. 9 Tahun 2013/ Teroris",
@@ -3554,10 +3554,10 @@
  },
  {
   "perkara": "Tindak Pidana Khusus Lainnya",
-  "pasal": "",
-  "undang_undang": "",
+  "pasal": null,
+  "undang_undang": null,
   "aturan_uu": "( )",
-  "pasal_uu_perkara": "",
+  "pasal_uu_perkara": null,
   "kategori": 2,
   "kategori_nama": "Pidana Khusus (UU sektoral, korupsi, terorisme, pembunuhan)",
   "tindak_pidana": "Tindak Pidana Khusus Lainnya",
@@ -3565,7 +3565,7 @@
  },
  {
   "perkara": "Tindak Pidana Kekerasan Seksual",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 12 Tahun 2022",
   "aturan_uu": "UU No. 12 Tahun 2022/ Tindak Pidana Kekerasan Seksual",
   "pasal_uu_perkara": "UU No. 12 Tahun 2022/ Tindak Pidana Kekerasan Seksual",
@@ -3576,7 +3576,7 @@
  },
  {
   "perkara": "Penempatan Pekerja Migran Indonesia",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 18 Tahun 2017",
   "aturan_uu": "UU No. 18 Tahun 2017/ Penempatan Pekerja Migran Indonesia",
   "pasal_uu_perkara": "UU No. 18 Tahun 2017/ Penempatan Pekerja Migran Indonesia",
@@ -3587,7 +3587,7 @@
  },
  {
   "perkara": "Perlindungan Konsumen",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 8 Tahun 1999",
   "aturan_uu": "UU No. 8 Tahun 1999/ Perlindungan Konsumen",
   "pasal_uu_perkara": "UU No. 8 Tahun 1999/ Perlindungan Konsumen",
@@ -3598,7 +3598,7 @@
  },
  {
   "perkara": "Informasi dan Transaksi Elektronik (ITE)",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 1 Tahun 2024",
   "aturan_uu": "UU No.1 Tahun 2024/ Informasi dan Transaksi Elektronik (ITE)",
   "pasal_uu_perkara": "UU No.1 Tahun 2024/ Informasi dan Transaksi Elektronik (ITE)",
@@ -3609,7 +3609,7 @@
  },
  {
   "perkara": "Kesehatan",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 17 Tahun 2023",
   "aturan_uu": "UU No.17 Tahun 2023/ Kesehatan",
   "pasal_uu_perkara": "UU No.17 Tahun 2023/ Kesehatan",
@@ -3620,7 +3620,7 @@
  },
  {
   "perkara": "Migas",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 6 Tahun 2023",
   "aturan_uu": "UU No.6 Tahun 2023/ Migas",
   "pasal_uu_perkara": "UU No.6 Tahun 2023/ Migas",
@@ -3631,7 +3631,7 @@
  },
  {
   "perkara": "Pengeroyokan",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "UU No. 1 Tahun 2023/ Pengeroyokan",
   "pasal_uu_perkara": "UU No. 1 Tahun 2023/ Pengeroyokan",
@@ -3642,7 +3642,7 @@
  },
  {
   "perkara": "Penganiayaan",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "UU No. 1 Tahun 2023/ Penganiayaan",
   "pasal_uu_perkara": "UU No. 1 Tahun 2023/ Penganiayaan",
@@ -3653,7 +3653,7 @@
  },
  {
   "perkara": "Kepemilikan Senjata Tajam dan Api",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "UU No. 1 Tahun 2023/ Kepemilikan Senjata Tajam dan Api",
   "pasal_uu_perkara": "UU No. 1 Tahun 2023/ Kepemilikan Senjata Tajam dan Api",
@@ -3664,7 +3664,7 @@
  },
  {
   "perkara": "Perkelahian Masal",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "UU No. 1 Tahun 2023/ Perkelahian Masal",
   "pasal_uu_perkara": "UU No. 1 Tahun 2023/ Perkelahian Masal",
@@ -3675,7 +3675,7 @@
  },
  {
   "perkara": "Cukai",
-  "pasal": "",
+  "pasal": null,
   "undang_undang": "UU No. 7 Tahun 2021",
   "aturan_uu": "UU No.7 Tahun 2021/ Cukai",
   "pasal_uu_perkara": "UU No.7 Tahun 2021/ Cukai",
@@ -3690,10 +3690,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 17 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
+  "kategori": 7,
+  "kategori_nama": "Ketentuan Umum Pidana",
   "tindak_pidana": "Percobaan",
-  "perlu_dilengkapi": 1
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Percobaan",
@@ -3701,10 +3701,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 18 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
+  "kategori": 7,
+  "kategori_nama": "Ketentuan Umum Pidana",
   "tindak_pidana": "Percobaan",
-  "perlu_dilengkapi": 1
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Penyertaan",
@@ -3712,10 +3712,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 20 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
+  "kategori": 7,
+  "kategori_nama": "Ketentuan Umum Pidana",
   "tindak_pidana": "Penyertaan",
-  "perlu_dilengkapi": 1
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Penyertaan",
@@ -3723,10 +3723,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 21 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
+  "kategori": 7,
+  "kategori_nama": "Ketentuan Umum Pidana",
   "tindak_pidana": "Penyertaan",
-  "perlu_dilengkapi": 1
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Daluarsa Aduan",
@@ -3734,10 +3734,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 29 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
+  "kategori": 7,
+  "kategori_nama": "Ketentuan Umum Pidana",
   "tindak_pidana": "Daluarsa Aduan",
-  "perlu_dilengkapi": 1
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pengeroyokan",
@@ -4251,10 +4251,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 440 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
+  "kategori": 7,
+  "kategori_nama": "Ketentuan Umum Pidana",
   "tindak_pidana": "Pengaduan, Pemberatan Pidana dan Pidana Tambahan",
-  "perlu_dilengkapi": 1
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pengaduan, Pemberatan Pidana dan Pidana Tambahan",
@@ -4262,10 +4262,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 441 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
+  "kategori": 7,
+  "kategori_nama": "Ketentuan Umum Pidana",
   "tindak_pidana": "Pengaduan, Pemberatan Pidana dan Pidana Tambahan",
-  "perlu_dilengkapi": 1
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pengaduan, Pemberatan Pidana dan Pidana Tambahan",
@@ -4273,10 +4273,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 442 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
+  "kategori": 7,
+  "kategori_nama": "Ketentuan Umum Pidana",
   "tindak_pidana": "Pengaduan, Pemberatan Pidana dan Pidana Tambahan",
-  "perlu_dilengkapi": 1
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Pembukaan Rahasia",
@@ -4427,10 +4427,10 @@
   "undang_undang": "UU No. 1 Tahun 2023",
   "aturan_uu": "KUHP 2023",
   "pasal_uu_perkara": "Pasal 456 KUHP 2023",
-  "kategori": null,
-  "kategori_nama": null,
+  "kategori": 7,
+  "kategori_nama": "Ketentuan Umum Pidana",
   "tindak_pidana": "Pidana Tambahan",
-  "perlu_dilengkapi": 1
+  "perlu_dilengkapi": 0
  },
  {
   "perkara": "Penyelundupan Manusia",

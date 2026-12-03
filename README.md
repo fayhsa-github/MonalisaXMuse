@@ -447,6 +447,32 @@ npm start
     (Raden Mas Kristyo Nugroho) terpisah dari seed "kepala". Kolom sensitif
     (NIK, gaji, agama, gol. darah, tempat/tgl lahir) TIDAK dimasukkan ke Monalisa.
     Tidak ada dependensi baru — setelah pull cukup restart, lalu jalankan skrip apply.
+
+21. **Desain Ulang Menu Referensi + Rapikan Data Referensi (v1.15)** — menu
+    Referensi (Master Data) yang dulu menumpuk dua sistem (chip-cloud 9 jenis
+    lama + form tambah terpisah, lalu 6 tab baru — Tindak Pidana muncul 2×)
+    kini jadi **satu sistem tab untuk semua 15 jenis referensi**, dikelompokkan
+    "Wilayah & Umum" (Provinsi, Kota/Kabupaten, Kecamatan, Kelurahan, Lapas,
+    Rutan, UPT & APH, Mitra Kerja Sosial, Jenis Program, Pendidikan,
+    Pekerjaan, Hubungan Penjamin) dan "Pidana & Litmas" (Tindak Pidana
+    (Pasal), Tindak Pidana (Dropdown Form), Kode Litmas). Tiap tab punya
+    tabel + pencarian + filter + tombol "+ Tambah" sendiri; tambah/ubah/hapus
+    tetap mengikuti matriks hak akses. Tabel lama dan endpoint lama
+    (`/api/ref/:type`, array polos) TIDAK diubah — form registrasi & Litmas
+    tetap memakai dropdown yang sama. Data yang dirapikan (migrasi v1.15,
+    idempotent; file JSON seed ikut diperbarui): 28 nama Litmas kosong diisi
+    dari jenis + kelompok (cth. PB.D → "Pembebasan Bersyarat (Dewasa)");
+    kategori baru **7 "Ketentuan Umum Pidana"** untuk 9 baris KUHP 2023 yang
+    tadinya tanpa kategori (Percobaan 17/18, Penyertaan 20/21, Daluarsa Aduan
+    29, Pengaduan 440/441/442, Pidana Tambahan 456 — nama kategori masih
+    menunggu konfirmasi Fayhsa); 73 pasal kosong dinormalisasi menjadi NULL
+    (baris grup tanpa pasal spesifik — tampil '—' di tabel); `pasal_uu_perkara`
+    rusak 'Pasal KUHP' diperbaiki menjadi 'KUHP / Ketertiban'. Catatan:
+    baris grup Senjata Api UU Darurat 12/1951 (pasal kosong) TIDAK diisi '2'
+    karena baris pasal 2 sudah ada — mengisinya akan menciptakan duplikat.
+    Kode Lit.Wal.An / Lit.I.D.An tidak ditemukan di referensi — artinya masih
+    menunggu jawaban Fayhsa. Tidak ada dependensi baru — setelah pull cukup
+    restart.
 ## Menerapkan SQL Data Perlu Perbaikan (v1.9)
 
 File `monalisa-data-perbaikan.sql.gz` (519 baris) dikirim terpisah via WhatsApp
