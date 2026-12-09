@@ -329,14 +329,7 @@ npm start
     (membuat antrean, penjamin, layanan, menunjuk PK) walau peran PK tidak
     bisa; PK pemegang Anev bisa memeriksa Litmas PK lain (tetap 400 untuk
     Litmasnya sendiri); PK tanpa fungsi Anev tetap 403 di anev.
-15. **Logo MONALISA (v1.10.1)** — logo pilihan Fayhsa (portico: pediment +
-    tiga pilar membentuk huruf M) dibuat ulang sebagai SVG, warna navy
-    `#0B1F3A` + emas `#C9A227` (pilar tengah + berlian di pediment berwarna
-    emas). File: `public/logo-mark.svg` (mark navy/emas untuk latar terang),
-    `public/logo-mark-light.svg` (mark putih/emas untuk latar gelap),
-    `public/logo.svg` (lockup lengkap + tulisan MONALISA & BAPAS KELAS I
-    JAKARTA BARAT), `public/favicon.svg` (favicon tab browser). Logo tampil
-    di halaman login, halaman ganti password, dan sidebar (varian terang).
+15. **Logo MONALISA (v1.10.1; diganti logo brand baru di v1.18.1)** — logo brand resmi (huruf M di dalam segi enam, satu warna biru `#133C7E`, dari Brand Overview MONALISA) disisipkan sebagai data URI base64 PNG di dalam SVG, karena snapshot GitHub hanya menerima file teks. File: `public/logo-mark.svg` (mark biru untuk latar terang), `public/logo-mark-light.svg` (mark di atas cakram putih + cincin emas `#C9A227` untuk latar gelap), `public/logo.svg` (lockup lengkap + tulisan MONALISA & BAPAS KELAS I JAKARTA BARAT), `public/favicon.svg` (favicon tab browser). Logo tampil di halaman login, halaman ganti password, dan sidebar (varian terang).
 16. **Halaman login ala referensi Kemimipas (v1.10.2; login NIP sejak v1.13)** — layar login
     dua panel: kiri putih (logo MONALISA di kotak abu-abu muda, judul
     MONALISA, kartu "Login Pegawai" berisi NIP + Password dengan ikon,
