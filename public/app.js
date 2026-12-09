@@ -205,7 +205,7 @@ async function login() {
     // server mencari berdasarkan NIP dulu, lalu Username.
     const d = await api('/api/login', { method: 'POST', body: JSON.stringify({ nip: $('#lgUser').value.trim(), username: $('#lgUser').value.trim(), password: $('#lgPass').value }) });
     ME = d.user;
-    if (ME.must_change_password) { $('#loginView').classList.add('hidden'); $('#changePwView').classList.remove('hidden'); }
+    if (ME.must_change_password) { $('#loginView').classList.add('hidden'); $('#changePwView').classList.remove('hidden'); hideLoadingOverlay(); }
     else start();
   } catch (e) { $('#loginMsg').innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; }
   finally { if (btn) { btn.disabled = false; btn.textContent = 'Masuk Aplikasi'; } }
@@ -331,6 +331,7 @@ async function start() {
   await loadHakAksesSaya(); await loadFungsiSaya(); bangunNav();
   $('#todayChip').textContent = '📅 ' + new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   await loadRefs(); show('dashboard');
+  hideLoadingOverlay(); // v1.18 — aplikasi siap (dashboard tampil).
 }
 async function loadRefs() {
   for (const t of ['provinsi', 'kota', 'kecamatan', 'kelurahan', 'lapas', 'rutan', 'tindak_pidana', 'jenis_program', 'mitra']) {
@@ -438,6 +439,7 @@ function animateCounters(root) {
 /* ---------- Router ---------- */
 async function show(view, arg) {
   toggleSidebar(false);
+  hancurkanGrafikMonitoring(); // v1.18 — buang instance Chart halaman lama (anti bocor).
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.nav === view));
   const v = $('#appView');
   CUR_VIEW = view;
@@ -4453,13 +4455,109 @@ async function togglePenjaminStatus(kid, pid, curStatus) {
   } catch (e) { toast(e.message, 'err'); }
 }
 
+/* ---------- v1.18 — Overlay loading 3D (Three.js lokal) ---------- */
+// Three.js r149 UMD (build global, tanpa bundler/importmap — build UMD
+// dihapus Three.js sejak r160). Logo brand MONALISA (mark segi enam + M,
+// #133C7E, diekstrak dari Brand Overview) sebagai tekstur pada bidang
+// tipis di atas cakram putih lembut — diputar seperti koin dengan sedikit
+// kemiringan, jadi terasa 3D. Pixel ratio dibatasi, loop dihentikan saat
+// overlay hilang. Bila THREE gagal dimuat / WebGL tidak tersedia / tekstur
+// gagal dimuat → logo statis + spinner CSS biasa.
+let LOADING_RAF = null, LOADING_RENDERER = null, LOADING_HIDDEN = false;
+function initLoadingOverlay() {
+  const ov = document.getElementById('loadingOverlay');
+  if (!ov) return;
+  // Failsafe: overlay tidak boleh memblokir pemakaian lebih dari 5 detik.
+  setTimeout(hideLoadingOverlay, 5000);
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { ov.classList.add('no-webgl'); return; }
+  try {
+    if (typeof THREE === 'undefined') throw new Error('Three.js tidak dimuat');
+    const box = document.getElementById('loading3d');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setSize(170, 170);
+    box.appendChild(renderer.domElement);
+    const scene = new THREE.Scene();
+    const cam = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+    cam.position.z = 4.2;
+    scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+    const dir = new THREE.DirectionalLight(0xffffff, 0.9); dir.position.set(3, 4, 5); scene.add(dir);
+    const group = new THREE.Group();
+    // Alas terang: cakram putih lembut (tepi memudar) supaya logo biru
+    // #133C7E terbaca di atas overlay navy; dibuat dari canvas 2D.
+    const discCanvas = document.createElement('canvas');
+    discCanvas.width = discCanvas.height = 256;
+    const dctx = discCanvas.getContext('2d');
+    const grad = dctx.createRadialGradient(128, 128, 10, 128, 128, 128);
+    grad.addColorStop(0, 'rgba(255,255,255,0.98)');
+    grad.addColorStop(0.72, 'rgba(255,255,255,0.94)');
+    grad.addColorStop(0.92, 'rgba(255,255,255,0.55)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    dctx.fillStyle = grad; dctx.fillRect(0, 0, 256, 256);
+    const discTex = new THREE.CanvasTexture(discCanvas);
+    const disc = new THREE.Mesh(
+      new THREE.CircleGeometry(1.45, 64),
+      new THREE.MeshBasicMaterial({ map: discTex, transparent: true, side: THREE.DoubleSide })
+    );
+    group.add(disc);
+    // Cincin emas tipis di tepi cakram (aksen brand).
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(1.38, 1.45, 64),
+      new THREE.MeshBasicMaterial({ color: 0xc9a227, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+    );
+    ring.position.z = 0.01;
+    group.add(ring);
+    LOADING_RENDERER = renderer;
+    // Logo dimuat sebagai tekstur; animasi baru jalan setelah tekstur siap.
+    // Dua bidang (depan + belakang) supaya logo tetap benar saat koin berputar.
+    // Logo dibaca dari data URI yang di-inline di <img class="loading-logo-static">
+    // di index.html — satu-satunya sumber logo (tanpa file PNG terpisah).
+    const logoImg = document.querySelector('.loading-logo-static');
+    const logoSrc = logoImg && logoImg.src ? logoImg.src : '';
+    if (!logoSrc) { ov.classList.add('no-webgl'); return; }
+    new THREE.TextureLoader().load(logoSrc, (tex) => {
+      if (LOADING_HIDDEN) return;
+      tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      const LOGO_W = 1.72, LOGO_H = 2.02; // rasio asli mark 787:927
+      const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true });
+      const front = new THREE.Mesh(new THREE.PlaneGeometry(LOGO_W, LOGO_H), mat);
+      front.position.z = 0.04;
+      const back = new THREE.Mesh(new THREE.PlaneGeometry(LOGO_W, LOGO_H), mat);
+      back.rotation.y = Math.PI; back.position.z = -0.04;
+      group.add(front); group.add(back);
+      scene.add(group);
+      group.rotation.x = 0.22; // sedikit miring: terasa 3D, logo tetap terbaca
+      const tick = () => {
+        if (LOADING_HIDDEN) return;
+        group.rotation.y += 0.012; // putaran koin yang halus
+        group.position.y = Math.sin(performance.now() * 0.0011) * 0.06;
+        renderer.render(scene, cam);
+        LOADING_RAF = requestAnimationFrame(tick);
+      };
+      tick();
+    }, undefined, () => { ov.classList.add('no-webgl'); });
+  } catch (e) { ov.classList.add('no-webgl'); }
+}
+function hideLoadingOverlay() {
+  if (LOADING_HIDDEN) return; LOADING_HIDDEN = true;
+  if (LOADING_RAF) cancelAnimationFrame(LOADING_RAF);
+  if (LOADING_RENDERER) { try { LOADING_RENDERER.dispose(); } catch (e) {} LOADING_RENDERER = null; }
+  const ov = document.getElementById('loadingOverlay');
+  if (!ov) return;
+  ov.classList.add('hide');
+  setTimeout(() => ov.classList.add('gone'), 500);
+}
+initLoadingOverlay();
+
 /* ---------- Init: cek sesi ---------- */
+/* v1.18 — overlay disembunyikan di kedua cabang: sesi ada (start() menyembunyikan
+   di akhirnya, setelah dashboard tampil) maupun tidak ada sesi / sesi gagal. */
 (async () => {
   try {
     const d = await api('/api/me'); ME = d.user;
-    if (ME.must_change_password) { $('#loginView').classList.add('hidden'); $('#changePwView').classList.remove('hidden'); }
+    if (ME.must_change_password) { $('#loginView').classList.add('hidden'); $('#changePwView').classList.remove('hidden'); hideLoadingOverlay(); }
     else start();
-  } catch (e) { /* tetap di halaman login */ }
+  } catch (e) { /* tetap di halaman login */ hideLoadingOverlay(); }
 })();
 
 /* ================================================================
@@ -4530,6 +4628,66 @@ function alurTahapBadge(tahap) {
 function alurEventIcon(jenis) {
   return { USULAN: '📥', REGISTRASI: '📋', PENJAMIN: '👤', LAYANAN: '📌', SURAT_TUGAS: '✉️', MULAI_KERJA: '▶️', BUKTI_DOKUMEN: '📎', CATATAN_KEMAJUAN: '📝', LITMAS_DIKIRIM: '📄', ANEV_DITUGASKAN: '🔍', ANEV_HASIL: '✅', ANTRIAN_TPP: '⏳', SIDANG_DIJADWALKAN: '⚖️', SIDANG_HASIL: '⚖️', FINALISASI: '📤', SELESAI: '🎉', DITOLAK: '✖️' }[jenis] || '•';
 }
+/* ---------- v1.18 — Grafik Monitoring (Chart.js lokal) ---------- */
+// Chart.js v4.4.7 UMD (window.Chart). Semua grafik memakai respons
+// GET /api/monitoring yang sudah ada — tanpa endpoint baru.
+// Donat memakai perTahap (alur BERJALAN per tahap), sesuai persetujuan.
+// Instance lama selalu dihancurkan dulu supaya "Muat ulang" tidak
+// menumpuk instance / bocor memori.
+let MON_CHARTS = [];
+const MON_PALETTE = ['#0B1F3A', '#C9A227', '#0E9F6E', '#0284C7', '#7C3AED', '#D97706', '#DC2626', '#64748B'];
+function hancurkanGrafikMonitoring() { MON_CHARTS.forEach(c => { try { c.destroy(); } catch (e) {} }); MON_CHARTS = []; }
+function tampilkanGrafikKosong(canvasId, emptyId, kosong) {
+  const cv = document.getElementById(canvasId), em = document.getElementById(emptyId);
+  if (cv) cv.style.display = kosong ? 'none' : '';
+  if (em) em.classList.toggle('hidden', !kosong);
+}
+function renderMonitoringCharts(m) {
+  hancurkanGrafikMonitoring();
+  if (typeof Chart === 'undefined') {
+    ['chTahapEmpty', 'chPKEmpty', 'chDonatEmpty'].forEach(id => { const el = document.getElementById(id); if (el) { el.classList.remove('hidden'); el.textContent = 'Grafik tidak tersedia — library grafik gagal dimuat. Tabel di bawah tetap bisa dipakai.'; } });
+    return;
+  }
+  Chart.defaults.font.family = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+  const perTahap = m.perTahap || [];
+  const totalTahap = perTahap.reduce((s, p) => s + (p.jumlah || 0), 0);
+  // (a) Batang kasus per tahap (horizontal — label tahap panjang).
+  tampilkanGrafikKosong('chTahap', 'chTahapEmpty', totalTahap === 0);
+  if (totalTahap > 0) {
+    try {
+      MON_CHARTS.push(new Chart(document.getElementById('chTahap'), {
+        type: 'bar',
+        data: { labels: perTahap.map(p => p.label), datasets: [{ data: perTahap.map(p => p.jumlah), backgroundColor: perTahap.map((_, i) => MON_PALETTE[i % MON_PALETTE.length]), borderRadius: 4 }] },
+        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' ' + c.parsed.x + ' alur berjalan' } } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } } } }
+      }));
+    } catch (e) { tampilkanGrafikKosong('chTahap', 'chTahapEmpty', true); document.getElementById('chTahapEmpty').textContent = 'Grafik kasus per tahap gagal dimuat — tabel pipeline di atas tetap bisa dipakai.'; }
+  }
+  // (b) Batang beban per PK — kolom `aktif`.
+  const perPK = m.perPK || [];
+  const totalAktif = perPK.reduce((s, p) => s + (p.aktif || 0), 0);
+  tampilkanGrafikKosong('chPK', 'chPKEmpty', perPK.length === 0 || totalAktif === 0);
+  if (perPK.length && totalAktif > 0) {
+    try {
+      MON_CHARTS.push(new Chart(document.getElementById('chPK'), {
+        type: 'bar',
+        data: { labels: perPK.map(p => p.nama), datasets: [{ data: perPK.map(p => p.aktif), backgroundColor: '#0B1F3A', borderColor: '#C9A227', borderWidth: 1, borderRadius: 4 }] },
+        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' ' + c.parsed.x + ' alur aktif' } } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } } } }
+      }));
+    } catch (e) { tampilkanGrafikKosong('chPK', 'chPKEmpty', true); document.getElementById('chPKEmpty').textContent = 'Grafik beban per PK gagal dimuat — tabel beban per PK di bawah tetap bisa dipakai.'; }
+  }
+  // (c) Donat distribusi tahap — hanya tahap yang punya alur berjalan.
+  const isi = perTahap.filter(p => (p.jumlah || 0) > 0);
+  tampilkanGrafikKosong('chDonat', 'chDonatEmpty', isi.length === 0);
+  if (isi.length) {
+    try {
+      MON_CHARTS.push(new Chart(document.getElementById('chDonat'), {
+        type: 'doughnut',
+        data: { labels: isi.map(p => p.label), datasets: [{ data: isi.map(p => p.jumlah), backgroundColor: isi.map((_, i) => MON_PALETTE[i % MON_PALETTE.length]), borderWidth: 2, borderColor: '#fff' }] },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '55%', plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, padding: 10 } }, tooltip: { callbacks: { label: c => ' ' + c.label + ': ' + c.parsed + ' alur (' + Math.round(c.parsed / totalTahap * 100) + '%)' } } } }
+      }));
+    } catch (e) { tampilkanGrafikKosong('chDonat', 'chDonatEmpty', true); document.getElementById('chDonatEmpty').textContent = 'Grafik distribusi tahap gagal dimuat — tabel pipeline di atas tetap bisa dipakai.'; }
+  }
+}
 let MON = { q: '', tahap: '', page: 1 };
 async function renderMonitoring(v) {
   let m;
@@ -4549,6 +4707,14 @@ async function renderMonitoring(v) {
   <div class="card anim-in-2"><h3>Pipeline per tahap (alur berjalan)</h3>
     ${(m.perTahap || []).map(p => `<div style="display:flex;align-items:center;gap:10px;margin:7px 0"><span style="width:190px" class="small">${esc(p.label)}</span><div class="progress" style="flex:1"><i style="width:${Math.round(p.jumlah / maxTahap * 100)}%"></i></div><b style="width:44px;text-align:right">${p.jumlah}</b></div>`).join('')}
   </div>
+  <div class="card anim-in-2"><h3>Grafik Monitoring</h3>
+    <p class="muted small" style="margin:0">Grafik dari data monitoring yang sama — tanpa memuat ulang data.</p>
+    <div class="charts-grid">
+      <div class="chart-box"><h4>Kasus per tahap</h4><div class="chart-canvas-wrap tall"><canvas id="chTahap" aria-label="Grafik batang kasus per tahap"></canvas></div><p class="muted chart-empty hidden" id="chTahapEmpty">Belum ada alur yang berjalan — grafik muncul begitu ada kasus masuk.</p></div>
+      <div class="chart-box"><h4>Distribusi tahap (alur berjalan)</h4><div class="chart-canvas-wrap"><canvas id="chDonat" aria-label="Grafik donat distribusi tahap"></canvas></div><p class="muted chart-empty hidden" id="chDonatEmpty">Belum ada alur yang berjalan — grafik muncul begitu ada kasus masuk.</p></div>
+      <div class="chart-box wide"><h4>Beban per PK — alur aktif</h4><div class="chart-canvas-wrap"><canvas id="chPK" aria-label="Grafik batang beban per PK"></canvas></div><p class="muted chart-empty hidden" id="chPKEmpty">Belum ada PK dengan alur aktif — grafik muncul begitu ada kasus ditugaskan.</p></div>
+    </div>
+  </div>
   <div class="card anim-in-3"><h3>Alur butuh perhatian</h3>
     ${perhatian.length ? perhatian.map(p => `<div class="list-row clickable" onclick="show('alur',${p.alur_id})"><div class="grow"><b>${esc(p.klien_nama || '—')}</b> <span class="muted">• ${esc(p.no_registrasi || '')}</span><div class="meta">${esc(p.pesan)} — sejak ${fmtTgl(p.sejak)}</div></div><span class="badge danger">Perhatian</span></div>`).join('') : emptyState('✅', 'Tidak ada alur bermasalah', 'Semua alur berjalan sesuai tenggat.')}
   </div>
@@ -4564,6 +4730,7 @@ async function renderMonitoring(v) {
     </div>
     <div id="monList"></div>
   </div>`;
+  renderMonitoringCharts(m); // v1.18 — grafik Chart.js dari data /api/monitoring yang sama.
   loadMonitoringList();
   animateCounters(v);
 }

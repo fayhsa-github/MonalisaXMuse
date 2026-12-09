@@ -466,3 +466,31 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
   .app-shell{grid-template-columns:244px 1fr}
   .card{padding:20px}
 }
+
+/* ---------- v1.18 — Overlay loading 3D ---------- */
+#loadingOverlay{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:linear-gradient(160deg,#081426 0%,#0B1F3A 55%,#0F2A4A 100%);color:#fff;text-align:center;transition:opacity .45s ease}
+#loadingOverlay.hide{opacity:0;pointer-events:none}
+#loadingOverlay.gone{display:none}
+.loading-3d{width:170px;height:170px;background:radial-gradient(circle,rgba(255,255,255,.13) 0%,rgba(255,255,255,0) 68%)}
+.loading-3d canvas{display:block;width:100%!important;height:100%!important}
+.loading-logo-static{display:none;width:78%;height:auto;margin:11% auto 0}
+#loadingOverlay.no-webgl .loading-logo-static{display:block}
+#loadingOverlay.no-webgl .loading-3d{background:#fff;border-radius:50%;box-shadow:0 0 0 3px rgba(201,162,39,.65),0 8px 28px rgba(0,0,0,.35)}
+.loading-spinner{display:none;width:44px;height:44px;border-radius:50%;border:4px solid rgba(201,162,39,.25);border-top-color:var(--gold);animation:spin 1s linear infinite}
+#loadingOverlay.no-webgl .loading-3d canvas{display:none}
+#loadingOverlay.no-webgl .loading-spinner{display:block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-brand{font-size:30px;font-weight:800;letter-spacing:.22em;color:#fff;margin-top:10px}
+.loading-sub{font-size:13.5px;color:#C7D2E4;letter-spacing:.04em}
+.loading-text{margin-top:14px;font-size:13px;color:var(--gold-2)}
+.loading-text::after{content:"";display:block;width:120px;height:2px;margin:10px auto 0;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+
+/* ---------- v1.18 — Grafik Monitoring (Chart.js) ---------- */
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px}
+.charts-grid .chart-box{border:1px solid var(--line-2);border-radius:12px;padding:14px;background:#FBFCFE}
+.charts-grid .chart-box h4{margin:0 0 8px;font-size:14.5px}
+.charts-grid .chart-box.wide{grid-column:1/-1}
+.chart-canvas-wrap{position:relative;height:260px}
+.chart-canvas-wrap.tall{height:300px}
+.chart-empty{margin:0;padding:38px 10px;text-align:center;color:var(--muted)}
+@media(max-width:900px){.charts-grid{grid-template-columns:1fr}}
