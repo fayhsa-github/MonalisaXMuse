@@ -15,6 +15,9 @@
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
+/* v1.19 — jaring pengaman terakhir: halaman tidak boleh melebar karena satu
+   elemen yang lolos. `clip` (bukan `hidden`) supaya topbar sticky tetap jalan. */
+html,body{overflow-x:clip}
 body{margin:0;font-family:var(--font);background:var(--bg);color:var(--ink);font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
 h1,h2,h3,h4{margin:0 0 8px;line-height:1.25;letter-spacing:-.01em}
 h2{font-size:22px} h3{font-size:17px} h4{font-size:15px}
@@ -360,6 +363,21 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
   .bar-row{grid-template-columns:96px 1fr 36px}
   .kv{grid-template-columns:1fr;gap:2px}
   .kv dd{margin-bottom:8px}
+  /* v1.19 — topbar muat di HP: sub & nama user disembunyikan (avatar saja),
+     judul dipotong elipsis — topbar tidak lagi melebar/meninggi. */
+  .topbar{padding:10px 12px;gap:10px}
+  .topbar .sub{display:none}
+  .topbar #topUser{display:none}
+  .topbar h1{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .topbar>div{min-width:0}
+  /* v1.19 — stepper melipat 2 baris di HP (7 tahap tidak muat 1 baris);
+     garis penghubung disembunyikan supaya tidak tercoret antar baris. */
+  .pipeline{flex-wrap:wrap;row-gap:16px}
+  .pipe-step{flex:1 1 22%;min-width:0}
+  .pipe-step::before{display:none}
+  .wizard-steps{flex-wrap:wrap;row-gap:14px}
+  .wz-step{flex:1 1 30%;min-width:0}
+  .wz-step::before{display:none}
 }
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
@@ -394,7 +412,7 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
 
 /* ---------- v1.7: Hak Akses & Manajemen User ---------- */
 .role-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-top:6px}
-.role-card{display:block;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;background:#fff;transition:border-color .15s,box-shadow .15s}
+.role-card{display:block;position:relative;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;background:#fff;transition:border-color .15s,box-shadow .15s}
 .role-card:hover{border-color:var(--gold)}
 .role-card input{position:absolute;opacity:0;pointer-events:none}
 .role-card b{display:block;font-size:13.5px;margin-bottom:3px}
@@ -462,7 +480,11 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
   .table-wrap thead th{position:static}
   .pager{border:0;background:none}
 }
-@media(max-width:1280px){
+/* v1.19 — hanya 901–1280px: di ≤900px aturan off-canvas (di atas) yang
+   berlaku. Tanpa batas bawah ini, blok ini menimpa grid 1 kolom ≤900px
+   karena posisinya lebih bawah di file (spesifisitas sama) — itulah yang
+   membuat konten terjepit 244px + ruang kosong di kanan di HP/tablet. */
+@media(max-width:1280px) and (min-width:901px){
   .app-shell{grid-template-columns:244px 1fr}
   .card{padding:20px}
 }
@@ -487,7 +509,8 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
 
 /* ---------- v1.18 — Grafik Monitoring (Chart.js) ---------- */
 .charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px}
-.charts-grid .chart-box{border:1px solid var(--line-2);border-radius:12px;padding:14px;background:#FBFCFE}
+.charts-grid .chart-box{border:1px solid var(--line-2);border-radius:12px;padding:14px;background:#FBFCFE;min-width:0}
+.grid-2>*{min-width:0}
 .charts-grid .chart-box h4{margin:0 0 8px;font-size:14.5px}
 .charts-grid .chart-box.wide{grid-column:1/-1}
 .chart-canvas-wrap{position:relative;height:260px}

@@ -439,6 +439,7 @@ function animateCounters(root) {
 /* ---------- Router ---------- */
 async function show(view, arg) {
   toggleSidebar(false);
+  window.scrollTo(0, 0); // v1.19 — tiap ganti menu mulai dari atas halaman (sebelumnya posisi scroll lama dipertahankan, judul kartu pertama tertutup topbar sticky).
   hancurkanGrafikMonitoring(); // v1.18 — buang instance Chart halaman lama (anti bocor).
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.nav === view));
   const v = $('#appView');
