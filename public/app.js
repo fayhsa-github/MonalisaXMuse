@@ -73,7 +73,11 @@ function sisaHariKerjaBadge(n) {
   if (n <= 2) return `<span class="badge warn">${sisaHariKerjaText(n)}</span>`;
   return `<span class="badge">${sisaHariKerjaText(n)}</span>`;
 }
-function residivisBadge(k) { return k && (k.residivis === 1 || k.residivis === true || k.residivis === '1') ? '<span class="badge danger" title="Residivis">R</span>' : ''; }
+function residivisBadge(k) { return k && (k.residivis === 1 || k.residivis === true || k.residivis === '1') ? '<span class="badge danger" title="Residivis (data) — penanda lama dari data impor">R</span>' : ''; }
+// v1.20.5 tambahan — penanda KEDUA, terpisah dari R di atas: klien yang punya
+// kedudukan Selesai DAN Aktif (pernah berakhir lalu aktif lagi). Bukan
+// penanda lama, bukan gabungan — keduanya bisa muncul bersamaan.
+function residivisGandaBadge(k) { return k && (k.residivis_ganda === 1 || k.residivis_ganda === true || k.residivis_ganda === '1') ? '<span class="badge warn" title="Pernah berakhir lalu aktif lagi — punya kedudukan Selesai dan Aktif">Aktif lagi</span>' : ''; }
 async function loadJenisLitmas() {
   try { const d = await api('/api/ref/jenis_litmas'); JENIS_LITMAS = Array.isArray(d) && d.length ? d : DEFAULT_JENIS_LITMAS; }
   catch (e) { JENIS_LITMAS = DEFAULT_JENIS_LITMAS; }
@@ -520,13 +524,16 @@ async function renderDashboard(v) {
     : isPimpinan ? 'Gambaran <b>global</b> Bapas Jakarta Barat.'
     : 'Data <b>seksi Anda</b> (Dewasa/Anak).';
   const labelKlien = isPK ? 'Klien caseload Anda' : isPimpinan ? 'Total klien' : 'Klien seksi Anda';
+  // v1.20.5 — kartu klien menampilkan pemisahan Aktif vs Berakhir
+  // (d.klienAktif / d.klienBerakhir dari /api/dashboard, definisi v1.20.4:
+  // aktif = status apa pun kecuali 'Selesai').
   v.innerHTML = `
   <div class="card anim-in-1">
     <div class="card-head"><div><h2>Selamat ${new Date().getHours() < 11 ? 'pagi' : new Date().getHours() < 15 ? 'siang' : new Date().getHours() < 19 ? 'sore' : 'malam'}, ${esc(ME.nama.split(' ')[0])} 👋</h2>
     <p class="muted" style="margin:0">Anda masuk sebagai <b>${esc(ME.peran_label)}</b> • Seksi ${esc(ME.seksi)}. ${cakupanTeks}</p></div>
     <button class="gold" onclick="show('klien')">+ Registrasi Klien</button></div>
     <div class="grid" style="margin-top:14px">
-      <div class="stat accent-green"><div class="stat-icon">${ico('users', 20)}</div><b data-count="${d.totalKlien}">0</b><span>${labelKlien}</span><div class="stat-sub">${bigData ? 'data besar — rincian di menu Klien' : doneN + ' selesai dibimbing'}</div></div>
+      <div class="stat accent-green"><div class="stat-icon">${ico('users', 20)}</div><b data-count="${d.totalKlien}">0</b><span>${labelKlien}</span><div class="stat-sub" title="Aktif = status apa pun kecuali Selesai; Berakhir = status Selesai (definisi peta v1.20.4)">${(d.klienAktif != null && d.klienBerakhir != null) ? `Aktif: ${d.klienAktif} • Berakhir: ${d.klienBerakhir}` : (bigData ? 'data besar — rincian di menu Klien' : doneN + ' selesai dibimbing')}</div>${(d.residivisData != null && d.residivisGanda != null) ? `<div class="stat-sub" title="Residivis (data) = penanda lama dari data impor; Berakhir lalu aktif lagi = klien yang punya kedudukan Selesai dan Aktif">Residivis (data): ${d.residivisData} • Berakhir lalu aktif lagi: ${d.residivisGanda}</div>` : ''}</div>
       <div class="stat"><div class="stat-icon">${ico('doc', 20)}</div><b data-count="${d.litmasJalan}">0</b><span>Litmas berjalan</span><div class="stat-sub">${d.litmasDeadline.length} mendekati deadline</div></div>
       <div class="stat accent-gold"><div class="stat-icon">${ico('cal', 20)}</div><b data-count="${d.jadwalHariIni.length}">0</b><span>Jadwal hari ini</span><div class="stat-sub">Wajib Lapor • Home Visit • Konseling</div></div>
       <div class="stat accent-amber"><div class="stat-icon">${ico('clock', 20)}</div><b data-count="${d.akhirBimbingan.length}">0</b><span>Klien hampir selesai</span><div class="stat-sub">Berakhir dalam 30 hari</div></div>
@@ -933,6 +940,7 @@ async function renderKlien(v) {
       <select onchange="klienFilterChange('kategori', this.value)"><option value="">Dewasa &amp; Anak</option><option ${KLIEN_FILTER.kategori === 'Dewasa' ? 'selected' : ''}>Dewasa</option><option ${KLIEN_FILTER.kategori === 'Anak' ? 'selected' : ''}>Anak</option></select>
       <label class="chk" title="Hanya klien impor yang PK-nya masih kosong"><input type="checkbox" ${KLIEN_FILTER.pk_kosong ? 'checked' : ''} onchange="klienFilterChange('pk_kosong', this.checked ? '1' : '')"> PK kosong</label>
     </div>
+    <p class="hint" style="margin:8px 0 0">Lencana <span class="badge danger">R</span> = <b>Residivis (data)</b> — penanda lama dari data impor &nbsp;•&nbsp; <span class="badge warn">Aktif lagi</span> = <b>pernah berakhir lalu aktif lagi</b> — punya kedudukan Selesai dan Aktif. Keduanya bisa muncul bersamaan.</p>
     <div id="klienList"></div>
   </div>
   ${canReg ? `<div class="card anim-in-2">
@@ -972,7 +980,7 @@ function renderKlienTable(totalPages) {
   const bisaTetapkanPK = KLIEN_FILTER.pk_kosong && can(['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'ADMIN_TU']);
   el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Klien</th><th>Kategori</th><th>Program</th><th>PK</th><th>Risiko</th><th>Status</th><th class="actions">Aksi</th></tr></thead><tbody>
   ${list.map(k => `<tr>
-    <td><div class="cell-name"><div class="avatar sm ${avClass(k.nama)}">${initials(k.nama)}</div><div><b>${esc(k.nama)}</b> ${residivisBadge(k)} ${k.is_contoh ? '<span class="badge violet">CONTOH</span>' : ''}<span>${esc(k.no_registrasi)}</span></div></div></td>
+    <td><div class="cell-name"><div class="avatar sm ${avClass(k.nama)}">${initials(k.nama)}</div><div><b>${esc(k.nama)}</b> ${residivisBadge(k)} ${residivisGandaBadge(k)} ${k.is_contoh ? '<span class="badge violet">CONTOH</span>' : ''}<span>${esc(k.no_registrasi)}</span></div></div></td>
     <td>${esc(k.kategori)}</td><td>${programLabel(k.jenis_program)}</td><td>${esc(k.pk_nama || '-')}</td>
     <td>${risikoBadge(k.asesmen_risiko)}</td><td>${statusBadge(k.status)}</td>
     <td class="actions">${bisaTetapkanPK ? `<button class="gold sm" onclick="openTetapkanPKModal(${k.id})">Tetapkan PK</button> ` : ''}<button class="primary sm" onclick="show('profil',${k.id})">Profil 360 →</button></td></tr>`).join('')}
@@ -1307,7 +1315,7 @@ function renderProfile() {
       <div class="avatar lg ${avClass(k.nama)}">${initials(k.nama)}</div>
       <div class="grow">
         <button class="ghost sm noprint" onclick="show('klien')">← Kembali</button>
-        <h2 style="margin-top:8px">${esc(k.nama)} ${residivisBadge(k)} ${k.is_contoh ? '<span class="badge violet">CONTOH</span>' : ''}</h2>
+        <h2 style="margin-top:8px">${esc(k.nama)} ${residivisBadge(k)} ${residivisGandaBadge(k)} ${k.is_contoh ? '<span class="badge violet">CONTOH</span>' : ''}</h2>
         <p class="muted" style="margin:0">No Registrasi <b style="color:var(--ink)">${esc(k.no_registrasi)}</b>${k.buku || k.kode_buku ? ` • Buku Register: <b style="color:var(--ink)">${esc(bukuLabel(k.buku || k.kode_buku))}${k.no_urut_buku ? ' • No. urut ' + esc(k.no_urut_buku) : ''}</b>` : ''} • ${esc(k.kategori)} • PK: <b style="color:var(--ink)">${esc(k.pk_nama || '-')}</b></p>
         <div class="info-chips">${statusBadge(k.status)} ${risikoBadge(k.asesmen_risiko)} <span class="chip">${programLabel(k.jenis_program)}</span> <span class="chip">Periode ${fmtTgl(k.tgl_mulai)} – ${fmtTgl(k.tgl_akhir)}</span>${(k.tidak_lapor_berturut || 0) >= 3 ? '<span class="badge danger">Tidak wajib lapor 3x berturut-turut — dapat diusulkan pencabutan</span>' : ''}</div>
       </div>
@@ -1353,7 +1361,8 @@ function tabBodyHTML(k, ks, ksPct) {
         <dt>Agama</dt><dd>${esc(k.agama || '-')}</dd>
         <dt>Pekerjaan</dt><dd>${esc(k.pekerjaan || '-')}</dd>
         <dt>Pendidikan terakhir</dt><dd>${esc(k.pendidikan_terakhir || '-')}</dd>
-        <dt>Residivis</dt><dd>${k.residivis ? 'Ya — tanda R' : 'Tidak'}</dd>
+        <dt>Residivis (data)</dt><dd>${k.residivis ? 'Ya — tanda R (penanda lama dari data impor)' : 'Tidak'}</dd>
+        <dt>Pernah berakhir lalu aktif lagi</dt><dd>${k.residivis_ganda ? 'Ya — punya kedudukan Selesai dan Aktif' : 'Tidak'}</dd>
         <dt>Riwayat medis</dt><dd>${esc(k.riwayat_medis || '-')}</dd>
         <dt>Alamat</dt><dd>${esc(k.alamat || '-')}</dd><dt>No HP</dt><dd>${esc(k.no_hp || '-')}</dd></dl></div>
       <div><div class="section-label" style="margin-top:0">Penjamin (tahap Litmas)</div><dl class="kv">
@@ -1437,6 +1446,7 @@ function kedudukanSectionHTML(k) {
   return `<div class="divider"></div>
   <div class="card-head"><h3>Riwayat Kedudukan Hukum</h3><button class="primary sm noprint" onclick="openKedudukanModal(${k.id}, '${esc(k.nama)}')">+ Tambah Kedudukan</button></div>
   <p class="muted small">Satu klien = satu orang. Setiap perubahan kedudukan hukum (pra-ajudikasi → ajudikasi → pasca-ajudikasi) dicatat di sini; kedudukan lama tetap tersimpan sebagai riwayat.</p>
+  ${k.residivis_ganda ? `<p class="notice"><b>Pernah berakhir lalu aktif lagi:</b> klien ini punya kedudukan berstatus <b>Selesai</b> dan kedudukan berstatus <b>Aktif</b> — tampil keduanya di bawah, jangan hapus salah satunya.</p>` : ''}
   ${list.length ? ['PRA_AJUDIKASI', 'AJUDIKASI', 'PASCA_AJUDIKASI'].map(t => byTahap(t).length ? `<div class="section-label">${TAHAP_LABEL[t]}</div>${byTahap(t).map(rowHTML).join('')}` : '').join('') : '<p class="muted small">Belum ada riwayat kedudukan hukum. Kedudukan aktif saat ini: ' + esc(programLabel(k.jenis_program)) + '.</p>'}`;
 }
 function openKedudukanModal(kid, klienNama) {
@@ -2697,15 +2707,19 @@ async function submitDiskusiAnev(litmasId) {
 }
 
 /* ---------- 1. Litmas ---------- */
-const LITMAS = { page: 1, limit: 20, q: '', status: '', pk_id: '', pk_kosong: '' };
+// v1.20.5 tambahan — filter tahun tampilan: default 2027 (tahun berjalan
+// per framing 2027; Litmas 2026 dipisah — data TIDAK diubah). Tahun = tahun
+// tgl_permintaan. 'semua' = semua tahun; 'tanpa' = tanpa tgl_permintaan.
+const LITMAS = { page: 1, limit: 20, q: '', status: '', pk_id: '', pk_kosong: '', tahun: '2027' };
 let LITMAS_ROWS = [];
 async function renderLitmas(v) {
   v.innerHTML = `
   <div class="card anim-in-1">
-    <div class="card-head"><div><h2>Litmas — Penelitian Kemasyarakatan</h2><p class="muted" style="margin:0">Daftar semua Litmas dengan pagination server. Klik nomor permintaan untuk melihat alur &amp; detail.</p></div>
+    <div class="card-head"><div><h2>Litmas — Penelitian Kemasyarakatan</h2><p class="muted" style="margin:0">Daftar semua Litmas dengan pagination server. Klik nomor permintaan untuk melihat alur &amp; detail. Default menampilkan <b>tahun 2027</b> — Litmas 2026 dipisah lewat filter tahun (data tidak diubah).</p></div>
     <div class="btn-row"><button class="ghost" onclick="window.print()">🖨 Cetak</button><button class="gold" onclick="openLitmasAddModal()">+ Tambah Litmas</button></div></div>
     <div class="toolbar">
       <div class="search"><input id="litQ" placeholder="Cari nama klien / no registrasi / no permintaan…" value="${esc(LITMAS.q)}" oninput="LITMAS.q=this.value; debounced('litmas', ()=>{LITMAS.page=1; loadLitmasList();})"></div>
+      <select id="litTahun" title="Tahun Litmas (tahun tanggal permintaan). Default 2027 — Litmas 2026 dipisah, bukan dihapus." onchange="LITMAS.tahun=this.value; LITMAS.page=1; loadLitmasList()"><option value="2027" ${LITMAS.tahun === '2027' ? 'selected' : ''}>Tahun 2027</option><option value="semua" ${LITMAS.tahun === 'semua' ? 'selected' : ''}>Semua tahun</option><option value="tanpa" ${LITMAS.tahun === 'tanpa' ? 'selected' : ''}>Tanpa tahun permintaan</option></select>
       <select onchange="LITMAS.status=this.value; LITMAS.page=1; loadLitmasList()"><option value="">Semua status</option>${['Masuk', 'Diproses', 'Selesai'].map(s => `<option ${LITMAS.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
       <select onchange="LITMAS.pk_id=this.value; LITMAS.page=1; loadLitmasList()"><option value="">Semua PK</option>${PKLIST.map(p => `<option value="${p.id}" ${String(LITMAS.pk_id) === String(p.id) ? 'selected' : ''}>${esc(p.nama)}</option>`).join('')}</select>
       <label class="chk" title="Hanya Litmas yang PK-nya masih kosong"><input type="checkbox" ${LITMAS.pk_kosong ? 'checked' : ''} onchange="LITMAS.pk_kosong=this.checked?'1':''; LITMAS.page=1; loadLitmasList()"> PK kosong</label>
@@ -2713,7 +2727,22 @@ async function renderLitmas(v) {
     <div id="litmasList"></div>
   </div>
   <div class="print-only" id="litmasPrint"></div>`;
+  isiOpsiTahunLitmas();
   loadLitmasList();
+}
+// Isi pilihan tahun dari server (tahun yang ada di data + jumlahnya), tanpa
+// mengubah pilihan aktif. Gagal dimuat = tetap opsi dasar (2027/semua/tanpa).
+async function isiOpsiTahunLitmas() {
+  const sel = document.getElementById('litTahun'); if (!sel) return;
+  try {
+    const t = await api('/api/litmas/tahun');
+    const tahun = (t.tahun || []).map(r => String(r.tahun));
+    if (!tahun.includes('2027')) tahun.unshift('2027');
+    const cur = LITMAS.tahun;
+    sel.innerHTML = tahun.map(y => `<option value="${esc(y)}" ${cur === y ? 'selected' : ''}>Tahun ${esc(y)}</option>`).join('')
+      + `<option value="semua" ${cur === 'semua' ? 'selected' : ''}>Semua tahun</option>`
+      + `<option value="tanpa" ${cur === 'tanpa' ? 'selected' : ''}>Tanpa tahun permintaan (${t.tanpaTahun || 0})</option>`;
+  } catch (e) { /* opsi dasar tetap dipakai */ }
 }
 async function loadLitmasList() {
   const el = $('#litmasList'); if (!el) return;
@@ -2723,11 +2752,12 @@ async function loadLitmasList() {
   if (LITMAS.status) qs.set('status', LITMAS.status);
   if (LITMAS.pk_id) qs.set('pk_id', LITMAS.pk_id);
   if (LITMAS.pk_kosong) qs.set('pk_kosong', '1');
+  if (LITMAS.tahun && LITMAS.tahun !== 'semua') qs.set('tahun', LITMAS.tahun);
   try {
     const d = await api('/api/litmas?' + qs.toString());
     const pg = pagedRows(d);
     LITMAS_ROWS = pg.rows; LITMAS.page = pg.page;
-    if (!pg.rows.length) { el.innerHTML = emptyState('📄', 'Tidak ada Litmas yang cocok', 'Coba ubah kata kunci atau hapus filter status / PK.'); return; }
+    if (!pg.rows.length) { el.innerHTML = emptyState('📄', 'Tidak ada Litmas yang cocok', 'Coba ubah tahun Litmas (saat ini: ' + (LITMAS.tahun === 'semua' ? 'semua tahun' : LITMAS.tahun === 'tanpa' ? 'tanpa tahun permintaan' : 'tahun ' + LITMAS.tahun) + ') atau hapus filter status / PK.'); return; }
     el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>No Permintaan</th><th>Klien</th><th>Jenis Litmas</th><th>Pemohon</th><th>Deadline</th><th>Kelengkapan</th><th>PK</th><th>Status</th><th>Anev</th><th>Rekomendasi</th><th></th></tr></thead><tbody>
     ${pg.rows.map(l => { const jl = jenisLitmasByKode(l.jenis_litmas); return `<tr>
       <td><button class="linklike" onclick="openLitmasDetail(${l.id})">${esc(l.no_permintaan || '-')}</button></td>
@@ -2743,7 +2773,7 @@ async function loadLitmasList() {
       <td><button class="ghost sm" onclick="openLitmasEditModal(${l.id})">Perbarui</button></td></tr>`; }).join('')}
     </tbody></table></div>${pagerHTML(pg.total, pg.page, pg.totalPages, pg.limit, 'litmas')}`;
     const pr = $('#litmasPrint');
-    if (pr) pr.innerHTML = `<h2>Laporan Litmas — Bapas Kelas I Jakarta Barat</h2><p class="muted">Dicetak ${new Date().toLocaleDateString('id-ID')} • Halaman ${pg.page} dari ${pg.totalPages} • Total ${pg.total} Litmas</p>
+    if (pr) pr.innerHTML = `<h2>Laporan Litmas — Bapas Kelas I Jakarta Barat</h2><p class="muted">Dicetak ${new Date().toLocaleDateString('id-ID')} • Tahun ${LITMAS.tahun === 'semua' ? 'semua' : LITMAS.tahun === 'tanpa' ? 'tanpa tahun permintaan' : LITMAS.tahun} • Halaman ${pg.page} dari ${pg.totalPages} • Total ${pg.total} Litmas</p>
     <table class="print-table"><thead><tr><th>No Permintaan</th><th>Klien</th><th>Pemohon</th><th>Deadline</th><th>Rekomendasi</th></tr></thead><tbody>
     ${pg.rows.map(l => `<tr><td>${esc(l.no_permintaan || '-')}</td><td>${esc(l.klien_nama || '-')}</td><td>${esc(l.pemohon || '-')}</td><td>${fmtTgl(l.deadline)}</td><td>${esc(l.rekomendasi || '—')}</td></tr>`).join('')}
     </tbody></table>`;

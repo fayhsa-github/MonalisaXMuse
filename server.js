@@ -1681,6 +1681,14 @@ function requireRoles(...roles) {
 // Parameter STRING cocok di keduanya (afinitas INTEGER mengubah '5'→5;
 // kolom TEXT membandingkan '5'='5'), sedangkan parameter angka TIDAK
 // cocok di kolom TEXT (teruji: 0 baris). Karena itu user.id di-string-kan.
+// v1.20.5 tambahan — residivis, dua penanda terpisah (keputusan Fayhsa
+// 10 Des 2026 19:18 WIB): (a) penanda lama klien.residivis='1' (data impor);
+// (b) status ganda turunan: klien punya kedudukan_hukum 'Aktif' DAN 'Selesai'
+// (pernah berakhir lalu aktif lagi). Keduanya dihitung & ditampilkan terpisah,
+// TIDAK digabung dan TIDAK saling menimpa; irisan keduanya = 6 di snapshot.
+// Perbandingan kh.klien_id=k.id antar-kolom (bukan param terikat) cocok di
+// snapshot (klien_id TEXT) maupun live (INTEGER) — teruji: 48 klien.
+const RESIDIVIS_GANDA_SQL = `EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE kh.klien_id=CAST(k.id AS TEXT) AND kh.status='Aktif') AND EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE kh.klien_id=CAST(k.id AS TEXT) AND kh.status='Selesai')`;
 function klienScope(user) {
   if (user.peran === 'PK') return { where: 'k.pk_id = ?', params: [String(user.id)] };
   if (user.peran === 'KASI' || user.peran.startsWith('KASUBSI')) {
@@ -1911,6 +1919,20 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   const s = klienScope(req.user);
   const q = (sql, p = []) => db.prepare(sql).get(...p);
   const totalKlien = q(`SELECT COUNT(*) c FROM klien k WHERE ${s.where}`, s.params).c;
+  // v1.20.5 — pemisahan Aktif vs Berakhir, scope sama seperti totalKlien
+  // (klienScope). Definisi = definisi v1.20.4 di /api/peta-sebaran:
+  // aktif = status apa pun kecuali 'Selesai'; berakhir = status 'Selesai'.
+  // Aktif + berakhir HARUS = totalKlien. BEDA dengan hitungan "aktif"
+  // operasional dashboard yang lama (bebanPKLebih & transisi tahap: hanya
+  // status IN ('Pembimbingan','Program Aktif') = 2046 di snapshot) — definisi
+  // lama itu LEBIH SEMPIT karena klien tahap Registrasi (580) / Litmas (62)
+  // masih dalam proses dan dihitung aktif di sini; definisi lama TIDAK diubah.
+  const klienAktif = q(`SELECT COUNT(*) c FROM klien k WHERE ${s.where} AND k.status <> 'Selesai'`, s.params).c;
+  const klienBerakhir = q(`SELECT COUNT(*) c FROM klien k WHERE ${s.where} AND k.status = 'Selesai'`, s.params).c;
+  // v1.20.5 tambahan — hitungan residivis (dua penanda terpisah, scope sama
+  // seperti totalKlien; lihat RESIDIVIS_GANDA_SQL di atas).
+  const residivisData = q(`SELECT COUNT(*) c FROM klien k WHERE ${s.where} AND CAST(k.residivis AS INTEGER)=1`, s.params).c;
+  const residivisGanda = q(`SELECT COUNT(*) c FROM klien k WHERE ${s.where} AND ${RESIDIVIS_GANDA_SQL}`, s.params).c;
   const litmasJalan = q(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE l.status IN ('Masuk','Diproses') AND ${s.where}`, s.params).c;
   const litmasDeadline = db.prepare(`SELECT l.*, k.nama AS klien_nama, k.kategori AS kategori FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE l.status IN ('Masuk','Diproses') AND l.deadline <= date('now','+7 days') AND ${s.where} ORDER BY l.deadline LIMIT 10`).all(...s.params)
     .map(l => ({ ...l, sisa_hari_kerja: sisaHariKerja(l.deadline) }));
@@ -1979,7 +2001,7 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   const scAlur = alurScopeWhere(req.user, 'a');
   const alurMenungguJadwal = q(`SELECT COUNT(*) c FROM alur_kasus a WHERE a.tahap='ANTRIAN_TPP' AND a.status='BERJALAN' AND ${scAlur.where}`, scAlur.params).c;
   const alurPerluPerhatian = butuhPerhatianAlur(req.user).length;
-  res.json({ totalKlien, litmasJalan, litmasDeadline, jadwalHariIni, akhirBimbingan, pengakhiranH7, antreanRegistrasi, tugasBaru: { jumlah: tugasBaruJumlah, items: tugasBaruItems }, izinAktif, pengawasanAktif, verifikasiPencabutan, litmasMenungguAnev, sidangMenungguFinalisasi, transisiJatuhTempo, bebanPKLebih, perbaikanMenunggu, pkKosong, alurMenungguJadwal, alurPerluPerhatian });
+  res.json({ totalKlien, klienAktif, klienBerakhir, residivisData, residivisGanda, litmasJalan, litmasDeadline, jadwalHariIni, akhirBimbingan, pengakhiranH7, antreanRegistrasi, tugasBaru: { jumlah: tugasBaruJumlah, items: tugasBaruItems }, izinAktif, pengawasanAktif, verifikasiPencabutan, litmasMenungguAnev, sidangMenungguFinalisasi, transisiJatuhTempo, bebanPKLebih, perbaikanMenunggu, pkKosong, alurMenungguJadwal, alurPerluPerhatian });
 });
 
 // ---------- Referensi (Master Data) ----------
@@ -2325,7 +2347,13 @@ app.get('/api/klien', requireAuth, (req, res) => {
   } else {
     where += ` AND NOT EXISTS (SELECT 1 FROM registrasi r WHERE r.klien_id=k.id AND r.tahap NOT IN ('SELESAI','DITOLAK'))`;
   }
-  const sql = `SELECT k.*, u.nama AS pk_nama, tp.nama AS tindak_nama FROM klien k LEFT JOIN users u ON u.id=k.pk_id LEFT JOIN tindak_pidana tp ON tp.id=k.tindak_pidana_id WHERE ${where} ORDER BY k.id DESC`;
+  // v1.20.5 tambahan — dua penanda residivis per baris (lihat
+  // RESIDIVIS_GANDA_SQL): residivis_data = penanda lama impor (0/1),
+  // residivis_ganda = status ganda turunan (0/1).
+  const sql = `SELECT k.*, u.nama AS pk_nama, tp.nama AS tindak_nama,
+    (CASE WHEN CAST(k.residivis AS INTEGER)=1 THEN 1 ELSE 0 END) AS residivis_data,
+    (CASE WHEN ${RESIDIVIS_GANDA_SQL} THEN 1 ELSE 0 END) AS residivis_ganda
+    FROM klien k LEFT JOIN users u ON u.id=k.pk_id LEFT JOIN tindak_pidana tp ON tp.id=k.tindak_pidana_id WHERE ${where} ORDER BY k.id DESC`;
   if (req.query.page == null && req.query.limit == null) return res.json(db.prepare(sql).all(...params));
   const { page, limit, offset } = pageParams(req);
   const total = db.prepare(`SELECT COUNT(*) c FROM klien k WHERE ${where}`).get(...params).c;
@@ -2401,6 +2429,17 @@ app.post('/api/klien', requireAuth, requireMatrix('klien', 'buat', 'KEPALA', 'KA
 // GET /api/registrasi/:id. v1.4 menambahkan penjamin + tugas_pk.
 function klienDetail(k) {
   const id = k.id;
+  // v1.20.5 — ketahanan tipe kolom (pola v1.20.1): tabel hasil ekspor
+  // (kedudukan_hukum, litmas, penjamin) mendeklarasikan klien_id sebagai
+  // TEXT di DB snapshot, sedangkan schema.sql live memakai INTEGER.
+  // Parameter STRING cocok di keduanya (afinitas INTEGER mengubah
+  // '100351'→100351; kolom TEXT membandingkan '100351'='100351'),
+  // sedangkan parameter angka TIDAK cocok di kolom TEXT (teruji: 0 baris
+  // — Profil 360 klien impor jadi kosong semua di snapshot). Karena itu
+  // id di-string-kan untuk query ke ketiga tabel ekspor ini; tabel lain
+  // (jadwal, dokumen, dst.) dibuat server dengan INTEGER dan tidak
+  // terpengaruh — dibiarkan apa adanya.
+  const idS = String(id);
   // v1.3 koreksi SE 208 — tidak wajib lapor berturut-turut (Permenkumham
   // 7/2022 Pasal 139): hitung mundur dari jadwal Wajib Lapor terbaru
   // (hanya yang tanggalnya sudah lewat), selama status='Tidak Hadir'
@@ -2408,19 +2447,26 @@ function klienDetail(k) {
   const wajlap = db.prepare("SELECT tanggal, status FROM jadwal WHERE klien_id=? AND jenis='Wajib Lapor' AND tanggal <= date('now','localtime') ORDER BY tanggal DESC, id DESC").all(id);
   let tidakLaporBerturut = 0;
   for (const j of wajlap) { if (j.status === 'Tidak Hadir') tidakLaporBerturut++; else break; }
+  const kedudukan = db.prepare('SELECT kh.*, u.nama AS pk_nama FROM kedudukan_hukum kh LEFT JOIN users u ON u.id=kh.pk_id WHERE kh.klien_id=? ORDER BY kh.tgl_mulai ASC, kh.id ASC').all(idS);
+  // v1.20.5 tambahan — dua penanda residivis di Profil 360, dihitung dari
+  // data yang sudah dimuat (tanpa query baru): residivis_data = penanda lama
+  // impor; residivis_ganda = punya kedudukan Aktif DAN Selesai.
+  const residivisGanda = kedudukan.some(x => x.status === 'Aktif') && kedudukan.some(x => x.status === 'Selesai');
   return {
     ...k,
     tidak_lapor_berturut: tidakLaporBerturut,
-    kedudukan: db.prepare('SELECT kh.*, u.nama AS pk_nama FROM kedudukan_hukum kh LEFT JOIN users u ON u.id=kh.pk_id WHERE kh.klien_id=? ORDER BY kh.tgl_mulai ASC, kh.id ASC').all(id),
+    residivis_data: (k.residivis === 1 || k.residivis === '1') ? 1 : 0,
+    residivis_ganda: residivisGanda ? 1 : 0,
+    kedudukan,
     checklist: db.prepare('SELECT * FROM registrasi_checklist WHERE klien_id=? ORDER BY id').all(id),
-    litmas: db.prepare('SELECT * FROM litmas WHERE klien_id=? ORDER BY id DESC').all(id),
+    litmas: db.prepare('SELECT * FROM litmas WHERE klien_id=? ORDER BY id DESC').all(idS),
     jadwal: db.prepare('SELECT * FROM jadwal WHERE klien_id=? ORDER BY tanggal').all(id),
     pelanggaran: db.prepare('SELECT * FROM pelanggaran WHERE klien_id=? ORDER BY tanggal DESC').all(id),
     kerja_sosial: db.prepare('SELECT ks.*, m.nama AS mitra_nama FROM kerja_sosial ks LEFT JOIN mitra m ON m.id=ks.mitra_id WHERE klien_id=? ORDER BY id DESC').all(id),
     program_kerja: db.prepare('SELECT pk.*, m.nama AS mitra_nama FROM program_kerja pk LEFT JOIN mitra m ON m.id=pk.mitra_id WHERE klien_id=? ORDER BY id DESC').all(id),
     dokumen: db.prepare('SELECT d.*, u.nama AS uploaded_nama FROM dokumen d LEFT JOIN users u ON u.id=d.uploaded_by WHERE klien_id=? ORDER BY id DESC').all(id),
     aktivitas: db.prepare('SELECT a.*, u.nama AS user_nama FROM aktivitas a LEFT JOIN users u ON u.id=a.user_id WHERE klien_id=? ORDER BY id DESC LIMIT 100').all(id),
-    penjamin: db.prepare("SELECT * FROM penjamin WHERE klien_id=? ORDER BY (status <> 'Aktif'), id DESC").all(id),
+    penjamin: db.prepare("SELECT * FROM penjamin WHERE klien_id=? ORDER BY (status <> 'Aktif'), id DESC").all(idS),
     tugas: db.prepare('SELECT t.*, u.nama AS pk_nama FROM tugas_pk t LEFT JOIN users u ON u.id=t.pk_id WHERE t.klien_id=? ORDER BY t.id DESC').all(id),
   };
 }
@@ -2470,7 +2516,9 @@ app.get('/api/klien/:id/kedudukan', requireAuth, (req, res) => {
   const k = getKlienFor(req.user, req.params.id);
   if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
   if (k === 'forbidden') return res.status(403).json({ error: 'Klien ini bukan caseload Anda / bukan seksi Anda' });
-  res.json(db.prepare('SELECT kh.*, u.nama AS pk_nama FROM kedudukan_hukum kh LEFT JOIN users u ON u.id=kh.pk_id WHERE kh.klien_id=? ORDER BY kh.tgl_mulai ASC, kh.id ASC').all(k.id));
+  // v1.20.5: String(k.id) — pola v1.20.1; kedudukan_hukum.klien_id TEXT di
+  // DB snapshot (INTEGER di live), param angka mengembalikan 0 baris.
+  res.json(db.prepare('SELECT kh.*, u.nama AS pk_nama FROM kedudukan_hukum kh LEFT JOIN users u ON u.id=kh.pk_id WHERE kh.klien_id=? ORDER BY kh.tgl_mulai ASC, kh.id ASC').all(String(k.id)));
 });
 // Sinkronisasi klien ke kedudukan aktif.
 // Koreksi SE 208: kode_buku/no_urut_buku TIDAK dihitung ulang di sini —
@@ -2717,6 +2765,17 @@ app.get('/api/litmas', requireAuth, (req, res) => {
   // Filter tahap kedudukan: klien yang punya kedudukan pada tahap itu.
   if (req.query.tahap) { where += ' AND EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE kh.klien_id=k.id AND kh.tahap=?)'; params.push(req.query.tahap); }
   if (q) { where += ' AND (k.nama LIKE ? OR k.no_registrasi LIKE ? OR l.no_permintaan LIKE ?)'; params.push(`%${q}%`, `%${q}%`, `%${q}%`); }
+  // v1.20.5 tambahan — filter TAHUN di tampilan saja (keputusan Fayhsa 10 Des
+  // 2026 19:18 WIB): Litmas 2026 disembunyikan dari tampilan 2027 TANPA
+  // mengubah data sama sekali (TIDAK ada penandaan massal Selesai).
+  // Tahun = tahun tgl_permintaan (no_permintaan tidak bisa dipakai: nomornya
+  // bisa bertahun lain, mis. "168/Lit.PB/05/IV/2024" dgn tgl_permintaan 2026).
+  // Filter HANYA aktif bila param tahun dikirim; tanpa param = semua tahun
+  // (dipakai pemilih Litmas Selesai & pencarian Litmas, yang tidak difilter).
+  // Nilai: 'semua' = semua tahun; 'tanpa' = tgl_permintaan kosong; 'YYYY' =
+  // tahun itu. Nilai lain diabaikan (semua tahun).
+  if (req.query.tahun === 'tanpa') { where += " AND (l.tgl_permintaan IS NULL OR l.tgl_permintaan='')"; }
+  else if (req.query.tahun && req.query.tahun !== 'semua' && /^\d{4}$/.test(req.query.tahun)) { where += " AND strftime('%Y', l.tgl_permintaan)=?"; params.push(req.query.tahun); }
   const sql = `SELECT l.*, k.nama AS klien_nama, k.no_registrasi AS klien_no_registrasi, u.nama AS pk_nama,
     (SELECT hasil FROM anev_litmas WHERE litmas_id=l.id ORDER BY id DESC LIMIT 1) AS anev_terakhir
     FROM litmas l JOIN klien k ON k.id=l.klien_id LEFT JOIN users u ON u.id=l.pk_id
@@ -2727,6 +2786,22 @@ app.get('/api/litmas', requireAuth, (req, res) => {
   const total = db.prepare(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE ${where}`).get(...params).c;
   const rows = db.prepare(sql + ' LIMIT ? OFFSET ?').all(...params, limit, offset);
   res.json({ rows: denganAnev(rows), total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) });
+});
+// v1.20.5 tambahan — daftar tahun Litmas untuk filter tampilan (scope sama
+// seperti /api/litmas; tahun = tahun tgl_permintaan). Harus di atas
+// /api/litmas/:id supaya 'tahun' tidak dibaca sebagai id.
+app.get('/api/litmas/tahun', requireAuth, (req, res) => {
+  const s = klienScope(req.user);
+  let where, params;
+  if (req.user.peran === 'PK') {
+    where = '(l.pk_id = ? OR k.pk_id = ?)';
+    params = [String(req.user.id), String(req.user.id)];
+  } else {
+    where = s.where; params = [...s.params];
+  }
+  const tahun = db.prepare(`SELECT strftime('%Y', l.tgl_permintaan) AS tahun, COUNT(*) AS jumlah FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE ${where} AND l.tgl_permintaan IS NOT NULL AND l.tgl_permintaan<>'' GROUP BY tahun ORDER BY tahun DESC`).all(...params);
+  const tanpaTahun = db.prepare(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE ${where} AND (l.tgl_permintaan IS NULL OR l.tgl_permintaan='')`).get(...params).c;
+  res.json({ tahun, tanpaTahun });
 });
 app.get('/api/litmas/:id', requireAuth, (req, res) => {
   const l = db.prepare(`SELECT l.*, k.nama AS klien_nama, k.no_registrasi AS klien_no_registrasi, u.nama AS pk_nama
