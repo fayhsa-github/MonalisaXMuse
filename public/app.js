@@ -10,6 +10,7 @@ const DEFAULT_ALASAN_PENCABUTAN = [
 ];
 let JENIS_LITMAS = []; // ref dari /api/ref/jenis_litmas {kode,nama,hari_kerja,tahap,kategori}
 let CUR_KLIEN = null, CUR_TAB = 'ringkasan', CUR_VIEW = 'dashboard';
+let NAV_SEQ = 0; // v1.20.3 — token navigasi: tiap show() menaikkan nilainya; render async yang dimulai sebelum navigasi terbaru dianggap basi dan tidak boleh menimpa tampilan.
 let REG_STEP = 0; const REG_VISITED = new Set([0]);
 // Checklist verifikasi surat (draft wizard, disimpan setelah klien dibuat)
 let REG_CHECKLIST = {};
@@ -332,7 +333,9 @@ async function start() {
   // v1.10 — fungsi tugas yang dipegang ikut dimuat (chip "Fungsi saya").
   await loadHakAksesSaya(); await loadFungsiSaya(); bangunNav();
   $('#todayChip').textContent = '📅 ' + new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  await loadRefs(); show('dashboard');
+  const seqAwal = NAV_SEQ; // v1.20.3 — token navigasi sebelum referensi dimuat.
+  await loadRefs();
+  if (seqAwal === NAV_SEQ) show('dashboard'); // v1.20.3 — jangan paksa kembali ke Beranda bila pengguna sudah pindah menu saat referensi dimuat (di server dingin loadRefs bisa molor belasan detik karena /api/peta-sebaran yang berat memblokir event loop Node).
   hideLoadingOverlay(); // v1.18 — aplikasi siap (dashboard tampil).
 }
 async function loadRefs() {
@@ -440,12 +443,22 @@ function animateCounters(root) {
 
 /* ---------- Router ---------- */
 async function show(view, arg) {
+  // v1.20.3 — token navigasi + ganti simpul #appView. Tiap pindah menu menaikkan
+  // NAV_SEQ dan simpul #appView lama diganti simpul baru (id/kelas sama) yang dicap
+  // token ini. Render async yang masih memegang simpul lama menulis ke pohon yang
+  // sudah lepas dari dokumen — tidak terlihat. Kode yang menyentuh dokumen langsung
+  // (Leaflet/Chart/profil) dijaga token di bawah; situs re-render pasca-mutasi
+  // dijaga CUR_VIEW.
+  const mySeq = ++NAV_SEQ;
   toggleSidebar(false);
   window.scrollTo(0, 0); // v1.19 — tiap ganti menu mulai dari atas halaman (sebelumnya posisi scroll lama dipertahankan, judul kartu pertama tertutup topbar sticky).
   hancurkanGrafikMonitoring(); // v1.18 — buang instance Chart halaman lama (anti bocor).
   hancurkanPeta(); // v1.20 — buang instance Leaflet halaman lama.
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.nav === view));
-  const v = $('#appView');
+  const vLama = document.getElementById('appView');
+  const v = vLama.cloneNode(false); // salin id/kelas, tanpa anak.
+  v.dataset.navSeq = mySeq;
+  vLama.replaceWith(v);
   CUR_VIEW = view;
   if (view === 'dashboard') { setPage('Beranda', 'Ringkasan pembimbingan & alur kerja hari ini'); v.innerHTML = skeleton(3); await renderDashboard(v); return; }
   if (view === 'klien') { setPage('Klien & Registrasi', 'Daftar klien, pencarian, dan registrasi klien baru'); v.innerHTML = skeleton(2); await renderKlien(v); return; }
@@ -561,12 +574,16 @@ async function renderDashboard(v) {
   animateCounters(v);
 }
 
-/* ---------- v1.20: Peta Sebaran Klien (Leaflet lokal) ---------- */
+/* ---------- v1.20.2: Peta Sebaran Klien — poligon GeoJSON (Leaflet lokal) ---------- */
 // Leaflet 1.9.4 UMD dimuat malas (lazy) dari public/vendor/ — 0 CDN.
 // Ubin peta dari OpenStreetMap (butuh internet); bila ubin gagal dimuat,
-// marker (div/vektor, tidak bergantung ubin) + tabel di bawah tetap tampil.
-// Titik = centroid PERKIRAAN wilayah, BUKAN alamat klien — peta hanya
-// menampilkan agregat; nama/alamat perorangan tidak pernah di-plot.
+// poligon (vektor, tidak bergantung ubin) + tabel di bawah tetap tampil.
+// Batas wilayah = poligon resmi BIG/Kemendagri (via Laravel Nusa, MIT),
+// dibundel lokal di public/geojson/jakarta-barat-{kecamatan,kelurahan}.geojson
+// (bukan public/data/ — pola data/ di .gitignore akan mengabaikannya):
+// 8 kecamatan + 56 kelurahan, nama + id dicocokkan ke db/seed.sql.
+// Peta hanya menampilkan AGREGAT jumlah klien per wilayah; nama/alamat
+// perorangan tidak pernah di-plot.
 const PETA_KEC = [
   { id: 1, nama: 'Palmerah', lat: -6.188, lng: 106.798 },
   { id: 2, nama: 'Kebon Jeruk', lat: -6.197, lng: 106.763 },
@@ -578,17 +595,52 @@ const PETA_KEC = [
   { id: 8, nama: 'Kalideres', lat: -6.133, lng: 106.699 },
 ];
 const PETA_PUSAT = [-6.168, 106.765];
-let PETA = { data: null, tingkat: 'kecamatan', kecId: null, map: null, layer: null, tileGagal: 0, wilayah: null };
+let PETA = { data: null, tingkat: 'kecamatan', kecId: null, map: null, layer: null, tileGagal: 0, wilayah: null, geo: null, geoGagal: false };
 function petaCentroidKec(id) { const k = PETA_KEC.find(x => x.id === id); return k ? [k.lat, k.lng] : PETA_PUSAT; }
-// Centroid kelurahan = centroid kecamatan + sebaran spiral deterministik
-// (±0,012°) supaya marker tidak menumpuk di satu titik. Perkiraan kasar.
+// Fallback bila GeoJSON gagal dimuat: centroid kecamatan + sebaran spiral
+// deterministik (±0,012°) supaya marker tidak menumpuk di satu titik.
 function petaCentroidKel(kecId, idx) {
   const [la, ln] = petaCentroidKec(kecId);
   const a = idx * 2.399963, r = 0.006 + 0.0035 * (idx % 3);
   return [la + Math.sin(a) * r, ln + Math.cos(a) * r];
 }
+// Muat GeoJSON batas wilayah dari file lokal (sekali per buka halaman peta).
+async function muatGeoJSON() {
+  if (PETA.geo) return PETA.geo;
+  try {
+    const [kecamatan, kelurahan] = await Promise.all([
+      fetch('geojson/jakarta-barat-kecamatan.geojson').then(r => { if (!r.ok) throw new Error('kecamatan HTTP ' + r.status); return r.json(); }),
+      fetch('geojson/jakarta-barat-kelurahan.geojson').then(r => { if (!r.ok) throw new Error('kelurahan HTTP ' + r.status); return r.json(); }),
+    ]);
+    if (!kecamatan.features || !kelurahan.features) throw new Error('GeoJSON tanpa features');
+    PETA.geo = { kecamatan, kelurahan };
+    return PETA.geo;
+  } catch (e) { PETA.geoGagal = true; return null; }
+}
+// Skala warna choropleth (navy/emas): makin gelap = makin banyak klien.
+// Akar kuadrat supaya wilayah kecil tetap terbaca bedanya.
+const PETA_WARNA = ['#F2E8C9', '#E3CD85', '#C9A227', '#8A6D1B', '#0B1F3A'];
+function petaWarna(total, maks) {
+  const t = Math.sqrt(Math.max(total, 0) / Math.max(maks, 1));
+  return PETA_WARNA[Math.min(PETA_WARNA.length - 1, Math.floor(t * PETA_WARNA.length))];
+}
+function petaStyleWilayah(wil, maks) {
+  return { color: '#FFFFFF', weight: 1.5, opacity: 1, fillColor: petaWarna(wil.total, maks), fillOpacity: 0.78 };
+}
+// Label angka di tengah wilayah (tidak interaktif — klik tembus ke poligon).
+function petaLabel(latlng, teks) {
+  // iconSize 0x0 + anchor 0,0: titik latlng = sudut kiri-atas div luar;
+  // .peta-label (CSS) menggeser dirinya sendiri -50%/-50% ke tengah titik.
+  const icon = L.divIcon({ className: 'peta-label-wrap', html: `<div class="peta-label">${teks}</div>`, iconSize: [0, 0], iconAnchor: [0, 0] });
+  return L.marker(latlng, { icon, interactive: false, keyboard: false });
+}
+function petaFitBounds(b) {
+  if (!PETA.map || !b || !b.isValid || !b.isValid()) return;
+  const rm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  try { PETA.map.fitBounds(b, { padding: [24, 24], animate: !rm }); } catch (e) {}
+}
 function hancurkanPeta() {
-  try { if (PETA.map) PETA.map.remove(); } catch (e) {}
+  try { if (PETA.map) { PETA.map.stop(); PETA.map.remove(); } } catch (e) {} // v1.20.3 — stop() dulu: mematikan animasi zoom/flyTo yang sedang jalan supaya tidak melempar _leaflet_pos saat wadah peta diganti.
   PETA.map = null; PETA.layer = null;
 }
 async function muatLeaflet() {
@@ -616,14 +668,70 @@ function petaGambarLayer() {
   if (!PETA.map || !PETA.data) return;
   if (PETA.layer) { try { PETA.map.removeLayer(PETA.layer); } catch (e) {} }
   const layer = L.layerGroup();
-  if (PETA.tingkat === 'kecamatan') {
-    const maks = Math.max(1, ...PETA.data.kecamatan.map(k => k.total));
-    PETA.data.kecamatan.forEach(kc => layer.addLayer(petaBuatMarker(kc, petaCentroidKec(kc.id), maks, 'kecamatan')));
+  const geo = PETA.geo;
+  if (geo && geo.kelurahan && geo.kelurahan.features) {
+    if (PETA.tingkat === 'kecamatan') {
+      // Tingkat kecamatan: gambar ke-56 poligon kelurahan, diwarnai per
+      // kecamatan induknya — jadi batas kecamatan = gabungan batas
+      // kelurahannya (akurat, konsisten antar tingkat). Klik poligon
+      // mana pun memilih kecamatan induknya.
+      const maks = Math.max(1, ...PETA.data.kecamatan.map(k => k.total));
+      const byKec = new Map(PETA.data.kecamatan.map(k => [k.id, k]));
+      const gj = L.geoJSON(geo.kelurahan, {
+        style: f => petaStyleWilayah(byKec.get(f.properties.kecamatan_id) || { total: 0 }, maks),
+        onEachFeature: (f, l) => {
+          const kc = byKec.get(f.properties.kecamatan_id);
+          if (!kc) return;
+          l.bindTooltip(`${esc(kc.nama)} — ${kc.total} klien`, { direction: 'top', sticky: true });
+          l.on('click', () => petaPilihWilayah(kc, 'kecamatan'));
+          l.on('mouseover', () => l.setStyle({ weight: 3, color: '#C9A227', fillOpacity: 0.9 }));
+          l.on('mouseout', () => gj.resetStyle(l));
+        },
+      });
+      layer.addLayer(gj);
+      PETA.data.kecamatan.forEach(kc => {
+        const feats = geo.kelurahan.features.filter(f => f.properties.kecamatan_id === kc.id);
+        if (!feats.length) return;
+        const b = L.geoJSON({ type: 'FeatureCollection', features: feats }).getBounds();
+        if (b.isValid()) layer.addLayer(petaLabel(b.getCenter(), kc.total));
+      });
+    } else {
+      const kec = PETA.data.kecamatan.find(k => k.id === PETA.kecId);
+      if (kec) {
+        const maks = Math.max(1, ...kec.kelurahan.map(k => k.total));
+        const byKel = new Map(kec.kelurahan.map(k => [k.id, k]));
+        const gj = L.geoJSON(geo.kelurahan, {
+          filter: f => f.properties.kecamatan_id === PETA.kecId,
+          style: f => petaStyleWilayah(byKel.get(f.properties.id) || { total: 0 }, maks),
+          onEachFeature: (f, l) => {
+            const kl = byKel.get(f.properties.id);
+            if (!kl) return;
+            l.bindTooltip(`${esc(kl.nama)} — ${kl.total} klien`, { direction: 'top', sticky: true });
+            l.on('click', () => petaPilihWilayah(kl, 'kelurahan'));
+            l.on('mouseover', () => l.setStyle({ weight: 3, color: '#C9A227', fillOpacity: 0.9 }));
+            l.on('mouseout', () => gj.resetStyle(l));
+          },
+        });
+        layer.addLayer(gj);
+        kec.kelurahan.forEach(kl => {
+          const feat = geo.kelurahan.features.find(f => f.properties.id === kl.id);
+          if (!feat) return;
+          const b = L.geoJSON(feat).getBounds();
+          if (b.isValid()) layer.addLayer(petaLabel(b.getCenter(), kl.total));
+        });
+      }
+    }
   } else {
-    const kec = PETA.data.kecamatan.find(k => k.id === PETA.kecId);
-    if (kec) {
-      const maks = Math.max(1, ...kec.kelurahan.map(k => k.total));
-      kec.kelurahan.forEach((kl, i) => layer.addLayer(petaBuatMarker(kl, petaCentroidKel(kec.id, i), maks, 'kelurahan')));
+    // Fallback: GeoJSON gagal dimuat — marker centroid lama (v1.20).
+    if (PETA.tingkat === 'kecamatan') {
+      const maks = Math.max(1, ...PETA.data.kecamatan.map(k => k.total));
+      PETA.data.kecamatan.forEach(kc => layer.addLayer(petaBuatMarker(kc, petaCentroidKec(kc.id), maks, 'kecamatan')));
+    } else {
+      const kec = PETA.data.kecamatan.find(k => k.id === PETA.kecId);
+      if (kec) {
+        const maks = Math.max(1, ...kec.kelurahan.map(k => k.total));
+        kec.kelurahan.forEach((kl, i) => layer.addLayer(petaBuatMarker(kl, petaCentroidKel(kec.id, i), maks, 'kelurahan')));
+      }
     }
   }
   layer.addTo(PETA.map);
@@ -644,7 +752,7 @@ function petaPanelHTML(wil, judul, sub) {
   </div>
   <h4 style="margin:16px 0 8px">Per program</h4>
   ${parts.length ? barsHTML(parts, maks) : '<p class="muted small">Belum ada klien di wilayah ini.</p>'}
-  <p class="hint" style="margin-top:12px">Angka di atas agregat wilayah dalam cakupan Anda${ME && ME.peran === 'PK' ? ' (caseload Anda)' : ''}. Titik marker adalah centroid perkiraan, bukan alamat klien.</p>`;
+  <p class="hint" style="margin-top:12px">Angka di atas agregat wilayah dalam cakupan Anda${ME && ME.peran === 'PK' ? ' (caseload Anda)' : ''}. Poligon di peta adalah batas wilayah resmi (BIG/Kemendagri), bukan alamat klien.</p>`;
 }
 function petaTampilPanel(wil) {
   const el = document.getElementById('petaPanel');
@@ -654,10 +762,10 @@ function petaTampilPanel(wil) {
     const prog = {};
     PETA.data.kecamatan.forEach(kc => { gabung.aktif += kc.aktif; gabung.selesai += kc.selesai; gabung.litmas += kc.litmas; (kc.perProgram || []).forEach(p => { prog[p.program] = (prog[p.program] || 0) + p.jumlah; }); });
     gabung.perProgram = Object.entries(prog).map(([program, jumlah]) => ({ program, jumlah }));
-    el.innerHTML = petaPanelHTML(gabung, 'Jakarta Barat — keseluruhan', 'Klik marker kecamatan di peta (atau baris tabel) untuk melihat rincian per kecamatan, lalu drill-down ke kelurahan.');
+    el.innerHTML = petaPanelHTML(gabung, 'Jakarta Barat — keseluruhan', 'Klik poligon kecamatan di peta (atau baris tabel) untuk melihat rincian per kecamatan, lalu drill-down ke kelurahan.');
   } else if (wil._tingkat === 'kecamatan') {
     const kec = PETA.data.kecamatan.find(k => k.id === wil.id);
-    el.innerHTML = petaPanelHTML(wil, 'Kecamatan ' + wil.nama, 'Klik marker kelurahan untuk rincian per kelurahan.')
+    el.innerHTML = petaPanelHTML(wil, 'Kecamatan ' + wil.nama, 'Klik poligon kelurahan untuk rincian per kelurahan.')
       + `<h4 style="margin:16px 0 8px">Kelurahan di ${esc(wil.nama)}</h4><div class="table-wrap"><table><thead><tr><th>Kelurahan</th><th>Total</th><th>Aktif</th><th>Selesai</th><th>Litmas</th></tr></thead><tbody>`
       + (kec ? kec.kelurahan.map(kl => `<tr class="clickable" onclick="petaPilihWilayahById(${kl.id}, ${kec.id})"><td><b>${esc(kl.nama)}</b></td><td>${kl.total}</td><td>${kl.aktif}</td><td>${kl.selesai}</td><td>${kl.litmas}</td></tr>`).join('') : '')
       + `</tbody></table></div><p style="margin-top:10px"><button class="ghost sm" onclick="petaReset()">← Kembali ke semua kecamatan</button></p>`;
@@ -667,17 +775,34 @@ function petaTampilPanel(wil) {
   }
   animateCounters(el);
 }
+function petaZoomKeKecamatan(kecId) {
+  if (!PETA.map) return;
+  if (PETA.geo && PETA.geo.kelurahan && PETA.geo.kelurahan.features) {
+    const feats = PETA.geo.kelurahan.features.filter(f => f.properties.kecamatan_id === kecId);
+    if (feats.length) { petaFitBounds(L.geoJSON({ type: 'FeatureCollection', features: feats }).getBounds()); return; }
+  }
+  petaFlyTo(petaCentroidKec(kecId), 13);
+}
+function petaZoomKeKelurahan(kelId) {
+  if (!PETA.map) return;
+  if (PETA.geo && PETA.geo.kelurahan && PETA.geo.kelurahan.features) {
+    const feat = PETA.geo.kelurahan.features.find(f => f.properties.id === kelId);
+    if (feat) { petaFitBounds(L.geoJSON(feat).getBounds()); return; }
+  }
+  const kec = PETA.data.kecamatan.find(k => k.id === PETA.kecId);
+  const idx = kec ? kec.kelurahan.findIndex(k => k.id === kelId) : 0;
+  petaFlyTo(petaCentroidKel(PETA.kecId, Math.max(idx, 0)), 14);
+}
 function petaPilihWilayah(wil, tingkat) {
   if (tingkat === 'kecamatan') {
     PETA.tingkat = 'kelurahan'; PETA.kecId = wil.id;
-    petaFlyTo(petaCentroidKec(wil.id), 13);
     petaGambarLayer();
     petaTampilPanel({ ...wil, _tingkat: 'kecamatan' });
+    petaZoomKeKecamatan(wil.id);
   } else {
     const kec = PETA.data.kecamatan.find(k => k.id === PETA.kecId);
-    const idx = kec ? kec.kelurahan.findIndex(k => k.id === wil.id) : 0;
-    petaFlyTo(petaCentroidKel(PETA.kecId, Math.max(idx, 0)), 14);
     petaTampilPanel({ ...wil, _tingkat: 'kelurahan', _kecNama: kec ? kec.nama : '' });
+    petaZoomKeKelurahan(wil.id);
   }
 }
 function petaPilihWilayahById(kelId, kecId) {
@@ -690,11 +815,14 @@ function petaPilihWilayahById(kelId, kecId) {
 function petaKembaliKecamatan() {
   const kec = PETA.data.kecamatan.find(k => k.id === PETA.kecId);
   if (!kec) { petaReset(); return; }
-  petaFlyTo(petaCentroidKec(kec.id), 13);
+  petaZoomKeKecamatan(kec.id);
   petaTampilPanel({ ...kec, _tingkat: 'kecamatan' });
 }
 function petaTampilSemua() {
   if (!PETA.map) return;
+  if (PETA.geo && PETA.geo.kelurahan && PETA.geo.kelurahan.features) {
+    try { petaFitBounds(L.geoJSON(PETA.geo.kelurahan).getBounds()); return; } catch (e) {}
+  }
   try {
     const b = L.latLngBounds(PETA_KEC.map(k => [k.lat, k.lng]));
     PETA.map.fitBounds(b, { padding: [24, 24] });
@@ -707,30 +835,33 @@ function petaReset() {
   petaTampilPanel(null);
 }
 async function renderPeta(v) {
+  const mySeq = Number(v.dataset.navSeq || 0); // v1.20.3 — token navigasi dari show().
   let d;
   try { d = await api('/api/peta-sebaran'); } catch (e) { v.innerHTML = `<div class="alert">Gagal memuat data peta: ${esc(e.message)}</div>`; return; }
-  PETA = { data: d, tingkat: 'kecamatan', kecId: null, map: null, layer: null, tileGagal: 0, wilayah: null };
+  PETA = { data: d, tingkat: 'kecamatan', kecId: null, map: null, layer: null, tileGagal: 0, wilayah: null, geo: null, geoGagal: false };
   const cakupan = ME && ME.peran === 'PK' ? 'caseload Anda' : ME && (ME.peran === 'KEPALA' || ME.peran === 'ADMIN_TU') ? 'seluruh Bapas' : 'seksi Anda';
   const kelSemua = d.kecamatan.flatMap(kc => kc.kelurahan.map(kl => ({ ...kl, kecNama: kc.nama })));
   v.innerHTML = `
   <div class="card anim-in-1">
     <div class="card-head"><div><h2>Peta Sebaran Klien — Jakarta Barat</h2>
-    <p class="muted" style="margin:0">Total <b data-count="${d.total}">0</b> klien dalam cakupan Anda (${cakupan}). Klik marker kecamatan untuk drill-down ke kelurahan; klik marker kelurahan untuk rincian.</p></div>
+    <p class="muted" style="margin:0">Total <b data-count="${d.total}">0</b> klien dalam cakupan Anda (${cakupan}). Klik poligon kecamatan untuk drill-down ke kelurahan; klik poligon kelurahan untuk rincian.</p></div>
     <button class="ghost sm" onclick="petaReset()">⟲ Semua kecamatan</button></div>
-    <p class="hint">Titik di peta adalah <b>titik tengah wilayah (centroid perkiraan)</b>, bukan alamat rumah klien. Peta hanya menampilkan jumlah agregat — tidak ada nama atau alamat perorangan. ${d.tanpaWilayah.total ? `<b>${d.tanpaWilayah.total} klien</b> belum punya kecamatan di data (baris “Tanpa kecamatan” di tabel bawah).` : 'Semua klien dalam cakupan sudah punya kecamatan.'}</p>
+    <p class="hint">Wilayah di peta digambar sebagai <b>poligon batas kecamatan/kelurahan yang sebenarnya</b> (data BIG/Kemendagri), bukan alamat rumah klien. Peta hanya menampilkan jumlah agregat — tidak ada nama atau alamat perorangan. ${d.tanpaWilayah.total ? `<b>${d.tanpaWilayah.total} klien</b> belum punya kecamatan di data (baris “Tanpa kecamatan” di tabel bawah).` : 'Semua klien dalam cakupan sudah punya kecamatan.'}</p>
     <div id="petaMap" class="peta-map" role="application" aria-label="Peta sebaran klien Jakarta Barat"></div>
-    <p class="hint hidden" id="petaTileWarn">⚠ Ubin peta (OpenStreetMap) gagal dimuat — mungkin perangkat sedang offline. Marker &amp; tabel di bawah tetap menampilkan angka.</p>
+    <div class="peta-legenda" aria-label="Legenda warna peta"><span>Makin gelap = makin banyak klien:</span>${['#F2E8C9', '#E3CD85', '#C9A227', '#8A6D1B', '#0B1F3A'].map(w => `<i style="background:${w}"></i>`).join('')}<span>sedikit → banyak</span></div>
+    <p class="hint hidden" id="petaTileWarn">⚠ Ubin peta (OpenStreetMap) gagal dimuat — mungkin perangkat sedang offline. Poligon &amp; tabel di bawah tetap menampilkan angka.</p>
+    <p class="hint hidden" id="petaGeoWarn">⚠ Batas wilayah (GeoJSON) gagal dimuat dari file lokal — menampilkan marker titik sebagai cadangan. Tabel di bawah tetap menampilkan angka.</p>
     <p class="hint hidden" id="petaLibWarn">⚠ Library peta (Leaflet) gagal dimuat dari file lokal — tabel di bawah tetap menampilkan angka.</p>
   </div>
   <div class="grid-2">
     <div class="card anim-in-2" id="petaPanel"></div>
     <div class="card anim-in-2"><div class="card-head"><div><h3>Cara membaca peta</h3></div></div>
       <ul class="small" style="margin:0;padding-left:18px;line-height:1.7">
-        <li><b>Ukuran marker</b> sebanding dengan jumlah klien (makin besar = makin banyak). Angka di dalam marker = total klien wilayah itu.</li>
-        <li><b>Klik kecamatan</b> → peta zoom &amp; menampilkan marker kelurahan di kecamatan itu, panel menampilkan rincian + tabel kelurahan.</li>
-        <li><b>Klik kelurahan</b> → zoom lebih dekat + rincian per program kelurahan itu.</li>
+        <li><b>Warna poligon</b> menunjukkan jumlah klien (makin gelap = makin banyak, lihat legenda di bawah peta). Angka di dalam poligon = total klien wilayah itu.</li>
+        <li><b>Klik kecamatan</b> → peta zoom ke batas kecamatan itu &amp; menampilkan poligon kelurahannya, panel menampilkan rincian + tabel kelurahan.</li>
+        <li><b>Klik kelurahan</b> → zoom ke batas kelurahan itu + rincian per program kelurahan itu.</li>
         <li><b>Aktif</b> = klien berstatus apa pun kecuali “Selesai”. <b>Litmas</b> = jumlah Litmas dari klien wilayah itu (satu klien bisa punya &gt;1 Litmas).</li>
-        <li>Ubin latar dari OpenStreetMap (butuh internet). Tanpa internet, peta latar kosong tapi marker &amp; tabel tetap jalan.</li>
+        <li>Batas wilayah dari BIG/Kemendagri (dibundel lokal, tanpa internet). Ubin latar dari OpenStreetMap (butuh internet). Tanpa internet, peta latar kosong tapi poligon &amp; tabel tetap jalan.</li>
       </ul></div>
   </div>
   <div class="card anim-in-3"><div class="card-head"><div><h3>Jumlah per kecamatan</h3><p class="muted" style="margin:0">Tabel ini selalu tampil — juga saat peta tidak bisa dimuat.</p></div></div>
@@ -744,8 +875,10 @@ async function renderPeta(v) {
     ${kelSemua.map(kl => `<tr><td><b>${esc(kl.nama)}</b></td><td>${esc(kl.kecNama)}</td><td>${kl.total}</td><td>${kl.aktif}</td><td>${kl.selesai}</td><td>${kl.litmas}</td></tr>`).join('')}
     </tbody></table></div></details>`;
   animateCounters(v);
+  if (mySeq !== NAV_SEQ) return; // v1.20.3 — basi: jangan sentuh panel/peta dokumen yang sedang tampil.
   petaTampilPanel(null);
   const ok = await muatLeaflet();
+  if (mySeq !== NAV_SEQ) return; // v1.20.3 — basi: jangan inisialisasi Leaflet di wadah tampilan lain.
   const wadah = document.getElementById('petaMap');
   if (!ok || !window.L || !wadah) { const w = document.getElementById('petaLibWarn'); if (w) w.classList.remove('hidden'); return; }
   try {
@@ -754,8 +887,10 @@ async function renderPeta(v) {
       .on('tileerror', () => { const w = document.getElementById('petaTileWarn'); if (w) w.classList.remove('hidden'); })
       .addTo(map);
     PETA.map = map;
+    await muatGeoJSON();
+    if (PETA.geoGagal) { const w = document.getElementById('petaGeoWarn'); if (w) w.classList.remove('hidden'); }
     petaGambarLayer();
-    petaTampilSemua(); // semua 8 marker kecamatan terlihat sejak awal, di semua lebar layar
+    petaTampilSemua(); // semua 8 kecamatan terlihat sejak awal, di semua lebar layar
     setTimeout(() => { try { map.invalidateSize(); } catch (e) {} }, 300);
   } catch (e) {
     const w = document.getElementById('petaLibWarn'); if (w) { w.classList.remove('hidden'); w.textContent = '⚠ Peta gagal diinisialisasi (' + esc(e.message) + ') — tabel di bawah tetap menampilkan angka.'; }
@@ -1124,6 +1259,7 @@ async function submitReg() {
 
 /* ---------- Profil Klien 360 ---------- */
 async function profil(id) {
+  const mySeq = NAV_SEQ; // v1.20.3 — token navigasi (profil dipanggil dari show('profil') atau situs re-render).
   setPage('Profil Klien 360', 'Ringkasan, Litmas, jadwal, dokumen & timeline klien');
   const v = $('#appView');
   v.innerHTML = skeleton(3);
@@ -1133,6 +1269,7 @@ async function profil(id) {
   // v1.4: penjamin & tugas — pakai field dari GET /api/klien/:id bila ada, fallback ke endpoint khusus
   if (!Array.isArray(CUR_KLIEN.penjamin)) { try { CUR_KLIEN.penjamin = await api('/api/klien/' + id + '/penjamin'); } catch (e) { CUR_KLIEN.penjamin = []; } }
   if (!Array.isArray(CUR_KLIEN.tugas)) { try { CUR_KLIEN.tugas = pagedRows(await api('/api/tugas?klien_id=' + id)).rows; } catch (e) { CUR_KLIEN.tugas = []; } }
+  if (mySeq !== NAV_SEQ) return; // v1.20.3 — basi: jangan tulis profil ke tampilan lain.
   renderProfile();
   loadOrientasiSection(id);
   loadTahapSection(id);
@@ -1196,7 +1333,7 @@ function renderProfile() {
     const fd = new FormData(f);
     const r = await fetch('/api/klien/' + k.id + '/dokumen', { method: 'POST', body: fd });
     if (!r.ok) { const t = await r.json().catch(() => ({})); toast(t.error || 'Upload gagal', 'err'); }
-    else { toast('Dokumen berhasil diunggah.'); await profil(k.id); }
+    else { toast('Dokumen berhasil diunggah.'); if (CUR_VIEW !== 'profil') return; await profil(k.id); }
   };
 }
 function tabBodyHTML(k, ks, ksPct) {
@@ -1325,7 +1462,7 @@ async function submitKedudukan(kid) {
   try {
     await api('/api/klien/' + kid + '/kedudukan', { method: 'POST', body: JSON.stringify(body) });
     closeModal(); toast('Kedudukan hukum baru ditambahkan.');
-    if (CUR_KLIEN && CUR_KLIEN.id === kid) await profil(kid);
+    if (CUR_VIEW === 'profil' && CUR_KLIEN && CUR_KLIEN.id === kid) await profil(kid); // v1.20.3 — jangan tulis profil ke tampilan lain.
     else if (CUR_VIEW === 'klien') loadKlien();
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -1345,6 +1482,7 @@ async function submitTutupKedudukan(kid, kedId) {
   try {
     await api('/api/klien/' + kid + '/kedudukan/' + kedId, { method: 'PUT', body: JSON.stringify(body) });
     closeModal(); toast('Kedudukan ditutup.');
+    if (CUR_VIEW !== 'profil') return; // v1.20.3
     await profil(kid);
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -1367,7 +1505,7 @@ function checklistSectionHTML(k) {
   <p><button class="danger" onclick="submitPenolakan(${k.id})">Tolak Pendaftaran (tertulis)</button> <span class="hint">Penolakan tercatat tertulis beserta alasannya (SE Litmas: berkas tidak lengkap ditolak tertulis paling lama 2 hari kerja sejak diterima).</span></p></div>`;
 }
 async function updateChecklistStatus(kid, jenis, status) {
-  try { await api('/api/klien/' + kid + '/checklist', { method: 'POST', body: JSON.stringify({ jenis_dokumen: jenis, status, catatan: '' }) }); toast('Checklist diperbarui: ' + jenis + ' — ' + status + '.'); await profil(kid); }
+  try { await api('/api/klien/' + kid + '/checklist', { method: 'POST', body: JSON.stringify({ jenis_dokumen: jenis, status, catatan: '' }) }); toast('Checklist diperbarui: ' + jenis + ' — ' + status + '.'); if (CUR_VIEW !== 'profil') return; await profil(kid); }
   catch (e) { toast(e.message, 'err'); }
 }
 async function submitPenolakan(kid) {
@@ -1376,6 +1514,7 @@ async function submitPenolakan(kid) {
   try {
     await api('/api/klien/' + kid + '/penolakan', { method: 'POST', body: JSON.stringify({ alasan }) });
     toast('Penolakan pendaftaran tercatat secara tertulis.');
+    if (CUR_VIEW !== 'profil') return; // v1.20.3
     await profil(kid);
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -1444,6 +1583,7 @@ async function submitPelimpahan(kid) {
   try {
     await api('/api/klien/' + kid + '/pelimpahan', { method: 'POST', body: JSON.stringify(body) });
     closeModal(); toast('Pelimpahan diajukan.');
+    if (CUR_VIEW !== 'profil') return; // v1.20.3
     await profil(kid);
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -1471,6 +1611,7 @@ async function submitPelimpahanStatus(kid, pelId) {
   try {
     await api('/api/pelimpahan/' + pelId, { method: 'PUT', body: JSON.stringify(body) });
     closeModal(); toast('Status pelimpahan diperbarui.');
+    if (CUR_VIEW !== 'profil') return; // v1.20.3
     await profil(kid);
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -1509,6 +1650,7 @@ async function submitPengakhiran(kid) {
   try {
     await api('/api/klien/' + kid + '/pengakhiran', { method: 'POST', body: JSON.stringify(body) });
     closeModal(); toast('Pembimbingan diakhiri (' + alasan + ').');
+    if (CUR_VIEW !== 'profil') return; // v1.20.3
     await profil(kid);
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -1529,6 +1671,7 @@ async function savePernyataan(kid) {
   try {
     await api('/api/klien/' + kid + '/tahapan', { method: 'PUT', body: JSON.stringify(body) });
     toast('Status surat pernyataan kesanggupan tersimpan.');
+    if (CUR_VIEW !== 'profil') return; // v1.20.3
     await profil(kid);
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -1570,7 +1713,7 @@ function cetakPernyataan(kid) {
 }
 async function changeStatus(kid) {
   const st = $('#stSelect').value;
-  try { await api('/api/klien/' + kid + '/status', { method: 'PUT', body: JSON.stringify({ status: st }) }); toast('Status klien menjadi ' + st + '.'); await profil(kid); }
+  try { await api('/api/klien/' + kid + '/status', { method: 'PUT', body: JSON.stringify({ status: st }) }); toast('Status klien menjadi ' + st + '.'); if (CUR_VIEW !== 'profil') return; await profil(kid); }
   catch (e) { toast(e.message, 'err'); }
 }
 async function updateKs(id) {
@@ -1583,7 +1726,7 @@ async function setJadwal(id, st) {
 }
 async function askDelDok(id, kid) {
   confirmModal('Hapus Dokumen', 'Hapus dokumen ini secara permanen? File yang dihapus tidak bisa dikembalikan.', 'Hapus', async () => {
-    try { const r = await fetch('/api/dokumen/' + id, { method: 'DELETE' }); if (!r.ok) throw new Error('Gagal menghapus dokumen'); toast('Dokumen dihapus.'); await profil(kid); }
+    try { const r = await fetch('/api/dokumen/' + id, { method: 'DELETE' }); if (!r.ok) throw new Error('Gagal menghapus dokumen'); toast('Dokumen dihapus.'); if (CUR_VIEW !== 'profil') return; await profil(kid); }
     catch (e) { toast(e.message, 'err'); }
   });
 }
@@ -1755,6 +1898,7 @@ async function submitLitmas(kid, litmasId) {
     if (litmasId) await api('/api/litmas/' + litmasId, { method: 'PUT', body: JSON.stringify(body) });
     else await api('/api/litmas', { method: 'POST', body: JSON.stringify({ klien_id: kid, ...body }) });
     closeModal(); toast(litmasId ? 'Litmas diperbarui.' : 'Litmas berhasil ditambahkan.');
+    if (CUR_VIEW !== 'profil') return; // v1.20.3
     await profil(kid);
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -1786,7 +1930,7 @@ async function jadwalJenisChange(kid) {
 async function submitJadwal(kid) {
   const body = { klien_id: kid, jenis: $('#mJadJenis').value, tanggal: $('#mJadTgl').value, keterangan: $('#mJadKet').value.trim() };
   if (!body.tanggal) { toast('Tanggal jadwal wajib diisi.', 'err'); return; }
-  try { await api('/api/jadwal', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('Jadwal berhasil ditambahkan.'); await profil(kid); }
+  try { await api('/api/jadwal', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('Jadwal berhasil ditambahkan.'); if (CUR_VIEW !== 'profil') return; await profil(kid); }
   catch (e) { toast(e.message, 'err'); }
 }
 function openPelanggaranModal(kid) {
@@ -1805,7 +1949,7 @@ function openPelanggaranModal(kid) {
 async function submitPelanggaran(kid) {
   const body = { klien_id: kid, jenis: $('#mPelJenis').value.trim(), tanggal: $('#mPelTgl').value, keterangan: $('#mPelKet').value.trim(), tindak_lanjut: $('#mPelTindak').value.trim() };
   if (!body.jenis || !body.tanggal) { toast('Jenis dan tanggal pelanggaran wajib diisi.', 'err'); return; }
-  try { await api('/api/pelanggaran', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('Pelanggaran tercatat.'); CUR_TAB = 'jadwal'; await profil(kid); }
+  try { await api('/api/pelanggaran', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('Pelanggaran tercatat.'); CUR_TAB = 'jadwal'; if (CUR_VIEW !== 'profil') return; await profil(kid); }
   catch (e) { toast(e.message, 'err'); }
 }
 
@@ -2785,6 +2929,7 @@ async function updateFinalisasi(sidangId, body) {
   try {
     await api('/api/sidang/' + sidangId + '/finalisasi', { method: 'PUT', body: JSON.stringify(body) });
     toast('Finalisasi diperbarui.');
+    if (CUR_VIEW !== 'sidang') return; // v1.20.3
     await renderSidangDetail($('#appView'), sidangId);
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -2805,6 +2950,7 @@ async function uploadFinalisasiPdf(sidangId) {
     const ex = t.ekstraksi || {};
     if (ex.nomor_surat_keluar || ex.perihal) toast('PDF diunggah. Terbaca otomatis — Nomor: ' + (ex.nomor_surat_keluar || '—') + ', Perihal: ' + (ex.perihal || '—') + '. Periksa & koreksi bila perlu.');
     else toast('PDF diunggah, tapi nomor/perihal tidak terbaca dari PDF — isi manual di form.', 'err');
+    if (CUR_VIEW !== 'sidang') return; // v1.20.3
     await renderSidangDetail($('#appView'), sidangId);
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -2916,7 +3062,7 @@ async function renderSidangDetail(v, id) {
   </div>`;
 }
 async function saveSidangStatus(id) {
-  try { await api('/api/sidang/' + id, { method: 'PUT', body: JSON.stringify({ status: $('#sdStatus').value }) }); toast('Status sidang diperbarui.'); await renderSidangDetail($('#appView'), id); }
+  try { await api('/api/sidang/' + id, { method: 'PUT', body: JSON.stringify({ status: $('#sdStatus').value }) }); toast('Status sidang diperbarui.'); if (CUR_VIEW !== 'sidang') return; await renderSidangDetail($('#appView'), id); }
   catch (e) { toast(e.message, 'err'); }
 }
 async function saveBeritaAcara(id) {
@@ -2957,6 +3103,7 @@ async function submitAjukanKlien(sidangId) {
   try {
     await api('/api/sidang/' + sidangId + '/klien', { method: 'POST', body: JSON.stringify({ litmas_id: Number(litmasId) }) });
     closeModal(); toast('Klien diajukan ke Sidang TPP. Status klien menjadi Sidang TPP.');
+    if (CUR_VIEW !== 'sidang') return; // v1.20.3
     await renderSidangDetail($('#appView'), sidangId);
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -2977,6 +3124,7 @@ async function submitKeputusan(sidangId, skId) {
   try {
     await api('/api/sidang-klien/' + skId, { method: 'PUT', body: JSON.stringify(body) });
     closeModal(); toast('Keputusan sidang tersimpan.');
+    if (CUR_VIEW !== 'sidang') return; // v1.20.3
     await renderSidangDetail($('#appView'), sidangId);
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -3940,7 +4088,7 @@ async function regUbahTahap(id) {
   const sel = document.getElementById('regTahapSel'); if (!sel) return;
   const tahap = sel.value;
   if (tahap === 'DITOLAK') { openRegTolakModal(id); return; }
-  try { await api('/api/registrasi/' + id + '/tahap', { method: 'PUT', body: JSON.stringify({ tahap }) }); toast('Tahap registrasi diubah menjadi ' + REG_TAHAP_LABEL[tahap] + '.'); await renderRegistrasiDetail($('#appView'), id); }
+  try { await api('/api/registrasi/' + id + '/tahap', { method: 'PUT', body: JSON.stringify({ tahap }) }); toast('Tahap registrasi diubah menjadi ' + REG_TAHAP_LABEL[tahap] + '.'); if (CUR_VIEW !== 'registrasi') return; await renderRegistrasiDetail($('#appView'), id); }
   catch (e) { toast(e.message, 'err'); }
 }
 function openRegTolakModal(regId) {
@@ -3959,7 +4107,7 @@ async function submitRegTolak(regId) {
     await api('/api/registrasi/' + regId + '/tahap', { method: 'PUT', body: JSON.stringify({ tahap: 'DITOLAK', alasan }) });
     closeModal(); toast('Registrasi ditolak (tertulis).');
     if (REGW && REGW.regId === regId) { REGW = null; show('registrasi'); }
-    else await renderRegistrasiDetail($('#appView'), regId);
+    else { if (CUR_VIEW !== 'registrasi') return; await renderRegistrasiDetail($('#appView'), regId); }
   } catch (e) { toast(e.message, 'err'); }
 }
 
@@ -4520,7 +4668,7 @@ function renderTugasSayaTable() {
   </tbody></table></div>`;
 }
 async function tugasSetStatus(id, status) {
-  try { await api('/api/tugas/' + id, { method: 'PUT', body: JSON.stringify({ status }) }); toast('Tugas diubah menjadi ' + status + '.'); await renderTugasSaya($('#appView')); }
+  try { await api('/api/tugas/' + id, { method: 'PUT', body: JSON.stringify({ status }) }); toast('Tugas diubah menjadi ' + status + '.'); if (CUR_VIEW !== 'tugas-saya') return; await renderTugasSaya($('#appView')); }
   catch (e) { toast(e.message, 'err'); }
 }
 
@@ -4666,6 +4814,7 @@ async function submitPenjamin(kid) {
   try {
     await api('/api/klien/' + kid + '/penjamin', { method: 'POST', body: JSON.stringify(body) });
     closeModal(); toast('Penjamin ditambahkan.');
+    if (CUR_VIEW !== 'profil') return; // v1.20.3
     await profil(kid);
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -4674,6 +4823,7 @@ async function togglePenjaminStatus(kid, pid, curStatus) {
   try {
     await api('/api/klien/' + kid + '/penjamin/' + pid, { method: 'PUT', body: JSON.stringify({ status: next }) });
     toast('Status penjamin diubah menjadi ' + next + '.');
+    if (CUR_VIEW !== 'profil') return; // v1.20.3
     await profil(kid);
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -4935,6 +5085,7 @@ function renderMonitoringCharts(m) {
 }
 let MON = { q: '', tahap: '', page: 1 };
 async function renderMonitoring(v) {
+  const mySeq = Number(v.dataset.navSeq || 0); // v1.20.3 — token navigasi dari show().
   let m;
   try { m = await api('/api/monitoring'); } catch (e) { v.innerHTML = `<div class="alert">Gagal memuat monitoring: ${esc(e.message)}</div>`; return; }
   const maxTahap = Math.max(1, ...(m.perTahap || []).map(p => p.jumlah));
@@ -4975,6 +5126,7 @@ async function renderMonitoring(v) {
     </div>
     <div id="monList"></div>
   </div>`;
+  if (mySeq !== NAV_SEQ) return; // v1.20.3 — basi: jangan buat Chart di kanvas tampilan lain.
   renderMonitoringCharts(m); // v1.18 — grafik Chart.js dari data /api/monitoring yang sama.
   loadMonitoringList();
   animateCounters(v);
@@ -5733,7 +5885,7 @@ async function renderTahap(v) {
   } catch (e) { const el = $('#transisiJatuhTempo'); if (el) el.innerHTML = `<div class="alert">Gagal memuat: ${esc(e.message)}</div>`; }
 }
 async function ajukanTransisiCepat(klienId, tahapKe) {
-  try { const d = await api('/api/klien/' + klienId + '/transisi-tahap', { method: 'POST', body: JSON.stringify({ tahap_ke: tahapKe }) }); toast('Transisi ke ' + tahapKe + ' diajukan — lengkapi re-assessment & Sidang TPP.'); renderTahap($('#appView')); }
+  try { const d = await api('/api/klien/' + klienId + '/transisi-tahap', { method: 'POST', body: JSON.stringify({ tahap_ke: tahapKe }) }); toast('Transisi ke ' + tahapKe + ' diajukan — lengkapi re-assessment & Sidang TPP.'); if (CUR_VIEW !== 'tahap') return; renderTahap($('#appView')); }
   catch (e) { toast(e.message, 'err'); }
 }
 async function loadTahapKlien() {
@@ -6353,7 +6505,7 @@ async function submitOrientasi(kid, orientasiId) {
   try {
     if (orientasiId) await api('/api/orientasi/' + orientasiId, { method: 'PUT', body: JSON.stringify(body) });
     else { const d = await api('/api/klien/' + kid + '/orientasi', { method: 'POST', body: JSON.stringify(body) }); toast('Orientasi tercatat — kartu pembimbingan ' + d.no_kartu_pembimbingan + '.'); }
-    closeModal(); await profil(kid);
+    closeModal(); if (CUR_VIEW !== 'profil') return; await profil(kid);
   } catch (e) { toast(e.message, 'err'); }
 }
 async function cetakKartuPembimbingan(kid) {
