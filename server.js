@@ -1256,7 +1256,7 @@ function alurScopeWhere(user, alias = 'a') {
   // sudah caseload PK itu (mis. usulan kedua klien lama yang belum
   // ditugaskan ke PK). Pemegang OPERATOR_TPP melihat semua alur —
   // mereka harus bisa melihat antrean sidang untuk dijadwalkan.
-  if (user.peran === 'PK' && !punyaFungsi(user.id, 'OPERATOR_TPP')) return { where: `(${alias}.pk_id = ? OR (${alias}.pk_id IS NULL AND EXISTS (SELECT 1 FROM klien k3 WHERE k3.id=${alias}.klien_id AND k3.pk_id = ?)))`, params: [user.id, user.id] };
+  if (user.peran === 'PK' && !punyaFungsi(user.id, 'OPERATOR_TPP')) return { where: `(${alias}.pk_id = ? OR (${alias}.pk_id IS NULL AND EXISTS (SELECT 1 FROM klien k3 WHERE k3.id=${alias}.klien_id AND k3.pk_id = ?)))`, params: [String(user.id), String(user.id)] }; // v1.20.1: k3.pk_id TEXT di snapshot, string-kan (lihat klienScope)
   if (user.peran === 'KASI' || user.peran.startsWith('KASUBSI')) {
     const kat = user.seksi === 'BKA' ? 'Anak' : 'Dewasa';
     return { where: `EXISTS (SELECT 1 FROM klien k2 WHERE k2.id=${alias}.klien_id AND k2.kategori=?)`, params: [kat] };
@@ -1676,8 +1676,13 @@ function requireRoles(...roles) {
   };
 }
 // PK hanya boleh akses klien yang pk_id-nya dia; Kasi/Kasubsi hanya seksi yang sama (BKD=Dewasa, BKA=Anak); Kepala & Admin TU semua.
+// Ketahanan tipe kolom (v1.20.1): DB snapshot hasil ekspor memakai TEXT
+// untuk klien.pk_id, sedangkan DB live (schema.sql) memakai INTEGER.
+// Parameter STRING cocok di keduanya (afinitas INTEGER mengubah '5'→5;
+// kolom TEXT membandingkan '5'='5'), sedangkan parameter angka TIDAK
+// cocok di kolom TEXT (teruji: 0 baris). Karena itu user.id di-string-kan.
 function klienScope(user) {
-  if (user.peran === 'PK') return { where: 'k.pk_id = ?', params: [user.id] };
+  if (user.peran === 'PK') return { where: 'k.pk_id = ?', params: [String(user.id)] };
   if (user.peran === 'KASI' || user.peran.startsWith('KASUBSI')) {
     const kat = user.seksi === 'BKA' ? 'Anak' : 'Dewasa';
     return { where: 'k.kategori = ?', params: [kat] };
@@ -1688,7 +1693,7 @@ function getKlienFor(user, id) {
   const k = db.prepare('SELECT * FROM klien WHERE id=?').get(id);
   if (!k) return null;
   const s = klienScope(user);
-  if (user.peran === 'PK' && k.pk_id !== user.id) return 'forbidden';
+  if (user.peran === 'PK' && String(k.pk_id) !== String(user.id)) return 'forbidden'; // v1.20.1: k.pk_id TEXT di snapshot (NULL tetap forbidden: String(null)='null')
   if ((user.peran === 'KASI' || user.peran.startsWith('KASUBSI')) && k.kategori !== (user.seksi === 'BKA' ? 'Anak' : 'Dewasa')) return 'forbidden';
   return k;
 }
@@ -1921,7 +1926,7 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   const TAHAP_REG_AKTIF = ['DITERIMA', 'VERIFIKASI_DOKUMEN', 'TERDAFTAR', 'PENJAMIN', 'LAYANAN', 'PK_DITUGASKAN'];
   let antreanWhere, antreanParams;
   if (req.user.peran === 'PK') {
-    antreanWhere = 'k.pk_id = ?'; antreanParams = [req.user.id];
+    antreanWhere = 'k.pk_id = ?'; antreanParams = [String(req.user.id)]; // v1.20.1: k.pk_id TEXT di snapshot
   } else if (req.user.peran === 'KASI' || req.user.peran.startsWith('KASUBSI')) {
     const kat = req.user.seksi === 'BKA' ? 'Anak' : 'Dewasa';
     antreanWhere = '(r.klien_id IS NULL OR k.kategori = ?)'; antreanParams = [kat];
@@ -2697,7 +2702,7 @@ app.get('/api/litmas', requireAuth, (req, res) => {
   let where, params;
   if (req.user.peran === 'PK') {
     where = '(l.pk_id = ? OR k.pk_id = ?)';
-    params = [req.user.id, req.user.id];
+    params = [String(req.user.id), String(req.user.id)]; // v1.20.1: l.pk_id & k.pk_id TEXT di snapshot
   } else {
     where = s.where; params = [...s.params];
   }
@@ -2729,7 +2734,7 @@ app.get('/api/litmas/:id', requireAuth, (req, res) => {
   if (!l) return res.status(404).json({ error: 'Litmas tidak ditemukan' });
   const k = getKlienFor(req.user, l.klien_id);
   if (!k || k === 'forbidden') return res.status(403).json({ error: 'Tidak berhak' });
-  if (req.user.peran === 'PK' && l.pk_id !== req.user.id && k.pk_id !== req.user.id) return res.status(403).json({ error: 'Tidak berhak' });
+  if (req.user.peran === 'PK' && String(l.pk_id) !== String(req.user.id) && String(k.pk_id) !== String(req.user.id)) return res.status(403).json({ error: 'Tidak berhak' }); // v1.20.1: pk_id TEXT di snapshot
   const anevRows = db.prepare(`SELECT a.*, u.nama AS pemeriksa_nama FROM anev_litmas a LEFT JOIN users u ON u.id=a.pemeriksa_id WHERE a.litmas_id=? ORDER BY a.id DESC`).all(l.id);
   res.json({ ...l, revisi: db.prepare('SELECT r.*, u.nama AS diubah_nama FROM litmas_revisi r LEFT JOIN users u ON u.id=r.diubah_oleh WHERE r.litmas_id=? ORDER BY r.versi ASC').all(l.id), anev_status: anevStatusDariHasil(anevRows.length ? anevRows[0].hasil : null), anev: anevRows, penugasan: anevPenugasanAktif(l.id) });
 });
@@ -3639,6 +3644,46 @@ app.get('/api/laporan', requireAuth, (req, res) => {
   res.json({ bulan, totalKlien, perSeksi, perKecamatan, perProgram, perPK: perPK16, litmas, pelanggaranBulanIni, sidangBulanIni, klienBaruBulanIni, selesaiBulanIni, registrasiBulanIni, litmas_masuk_bulan: litmasMasukBulan, litmas_selesai_bulan: litmasSelesaiBulan, izinPerJenis, izinAktif, pengawasanAktif, pengawasanPerJenis, usulanPerJenjang, dpoJumlah, afterCareAktif, kelompokJumlah });
 });
 
+// ---------- v1.20 — Peta Sebaran Klien (read-only, agregat saja) ----------
+// Hanya angka agregat per wilayah — TIDAK PERNAH alamat/nama klien
+// perorangan. Scope sama dengan /api/dashboard & /api/laporan
+// (klienScope): PK hanya caseload miliknya sendiri; Kasi/Kasubsi hanya
+// kategori seksinya; Kepala/Admin TU global. Tanpa perubahan skema:
+// kecamatan/kelurahan sudah ada sebagai referensi (id 1-8 / 1-56) dan
+// klien.kecamatan_id / klien.kelurahan_id sudah terisi dari impor.
+// Aktif = status apa pun kecuali 'Selesai'; Selesai = status 'Selesai'.
+// Klien tanpa kecamatan_id masuk bucket tanpaWilayah (bukan dihilangkan).
+app.get('/api/peta-sebaran', requireAuth, (req, res) => {
+  const s = klienScope(req.user);
+  // Ketahanan tipe kolom: DB snapshot hasil ekspor memakai kolom TEXT
+  // untuk kecamatan_id/kelurahan_id/pk_id, sedangkan DB live yang dibuat
+  // schema.sql memakai INTEGER. Parameter STRING cocok di keduanya
+  // (afinitas INTEGER mengubah '6'→6; kolom TEXT membandingkan '6'='6'),
+  // sedangkan parameter angka TIDAK cocok di kolom TEXT (teruji: 0 baris).
+  // Jadi semua parameter angka di-string-kan di endpoint ini saja.
+  const sp = s.params.map(p => (typeof p === 'number' ? String(p) : p));
+  const agg = (whereExtra, paramsExtra) => {
+    const where = `${s.where} AND ${whereExtra}`;
+    const params = [...sp, ...paramsExtra];
+    const q = sql => db.prepare(sql).get(...params);
+    const total = q(`SELECT COUNT(*) c FROM klien k WHERE ${where}`).c;
+    const aktif = q(`SELECT COUNT(*) c FROM klien k WHERE ${where} AND k.status <> 'Selesai'`).c;
+    const selesai = q(`SELECT COUNT(*) c FROM klien k WHERE ${where} AND k.status = 'Selesai'`).c;
+    const litmas = q(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE ${where}`).c;
+    const perProgram = db.prepare(`SELECT k.jenis_program AS program, COUNT(*) AS jumlah FROM klien k WHERE ${where} GROUP BY k.jenis_program ORDER BY jumlah DESC`).all(...params);
+    return { total, aktif, selesai, litmas, perProgram };
+  };
+  const kecamatan = db.prepare('SELECT id, nama FROM kecamatan ORDER BY id').all()
+    .map(kc => ({
+      id: kc.id, nama: kc.nama, ...agg('k.kecamatan_id = ?', [String(kc.id)]),
+      kelurahan: db.prepare('SELECT id, nama FROM kelurahan WHERE kecamatan_id=? ORDER BY nama').all(kc.id)
+        .map(kl => ({ id: kl.id, nama: kl.nama, ...agg('k.kelurahan_id = ?', [String(kl.id)]) })),
+    }));
+  const tanpaWilayah = agg('k.kecamatan_id IS NULL', []);
+  const total = db.prepare(`SELECT COUNT(*) c FROM klien k WHERE ${s.where}`).get(...sp).c;
+  res.json({ total, tanpaWilayah, kecamatan });
+});
+
 // ---------- Agenda gabungan (v1.2) ----------
 app.get('/api/agenda', requireAuth, (req, res) => {
   const s = klienScope(req.user);
@@ -3650,12 +3695,12 @@ app.get('/api/agenda', requireAuth, (req, res) => {
   const pkFilter = req.query.pk_id ? Number(req.query.pk_id) : null;
   // 1. Deadline Litmas (Masuk/Diproses)
   let w = s.where, p = [...s.params];
-  if (pkFilter) { w += ' AND k.pk_id = ?'; p.push(pkFilter); }
+  if (pkFilter) { w += ' AND k.pk_id = ?'; p.push(String(pkFilter)); } // v1.20.1: k.pk_id TEXT di snapshot
   const lit = db.prepare(`SELECT l.*, k.nama AS klien_nama FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE l.status IN ('Masuk','Diproses') AND l.deadline BETWEEN ? AND ? AND ${w} ORDER BY l.deadline`).all(dari, sampai, ...p);
   for (const l of lit) items.push({ jenis: 'Deadline Litmas', tanggal: l.deadline, judul: `Deadline Litmas ${l.no_permintaan || ''} (${l.pemohon || '-'})`, klien_nama: l.klien_nama, urgensi: urgensi(l.deadline), ref_id: l.id, ref_type: 'litmas' });
   // 2. Jadwal (Terjadwal)
   w = s.where; p = [...s.params];
-  if (pkFilter) { w += ' AND k.pk_id = ?'; p.push(pkFilter); }
+  if (pkFilter) { w += ' AND k.pk_id = ?'; p.push(String(pkFilter)); } // v1.20.1: k.pk_id TEXT di snapshot
   const jad = db.prepare(`SELECT j.*, k.nama AS klien_nama FROM jadwal j JOIN klien k ON k.id=j.klien_id WHERE j.status='Terjadwal' AND j.tanggal BETWEEN ? AND ? AND ${w} ORDER BY j.tanggal`).all(dari, sampai, ...p);
   for (const j of jad) items.push({ jenis: 'Jadwal', tanggal: j.tanggal, judul: `${j.jenis} — ${j.keterangan || ''}`.trim(), klien_nama: j.klien_nama, urgensi: urgensi(j.tanggal), ref_id: j.id, ref_type: 'jadwal' });
   // 3. Sidang TPP (Terjadwal/Berlangsung) — tampilkan bila ada peserta klien dalam scope
@@ -3671,7 +3716,7 @@ app.get('/api/agenda', requireAuth, (req, res) => {
   }
   // 4. Akhir masa bimbingan (tgl_akhir)
   w = s.where; p = [...s.params];
-  if (pkFilter) { w += ' AND k.pk_id = ?'; p.push(pkFilter); }
+  if (pkFilter) { w += ' AND k.pk_id = ?'; p.push(String(pkFilter)); } // v1.20.1: k.pk_id TEXT di snapshot
   const akhir = db.prepare(`SELECT k.* FROM klien k WHERE k.tgl_akhir BETWEEN ? AND ? AND ${w} ORDER BY k.tgl_akhir`).all(dari, sampai, ...p);
   for (const kl of akhir) items.push({ jenis: 'Akhir Bimbingan', tanggal: kl.tgl_akhir, judul: `Akhir masa bimbingan (${kl.jenis_program}, status ${kl.status})`, klien_nama: kl.nama, urgensi: urgensi(kl.tgl_akhir), ref_id: kl.id, ref_type: 'klien' });
   // 5. Pengingat Pengakhiran H-7 (SE 208: pemberitahuan 7 hari sebelum jatuh
@@ -3679,13 +3724,13 @@ app.get('/api/agenda', requireAuth, (req, res) => {
   // tanggal itu masuk rentang dari-sampai. Hanya status Pembimbingan /
   // Program Aktif.
   w = s.where; p = [...s.params];
-  if (pkFilter) { w += ' AND k.pk_id = ?'; p.push(pkFilter); }
+  if (pkFilter) { w += ' AND k.pk_id = ?'; p.push(String(pkFilter)); } // v1.20.1: k.pk_id TEXT di snapshot
   const h7 = db.prepare(`SELECT k.*, date(k.tgl_akhir,'-7 days') AS tgl_h7 FROM klien k WHERE k.status IN ('Pembimbingan','Program Aktif') AND date(k.tgl_akhir,'-7 days') BETWEEN ? AND ? AND ${w} ORDER BY tgl_h7`).all(dari, sampai, ...p);
   for (const kl of h7) items.push({ jenis: 'Pengingat Pengakhiran (H-7)', tanggal: kl.tgl_h7, judul: `Pengakhiran ${kl.jenis_program} jatuh tempo ${kl.tgl_akhir} — beritahu klien`, klien_nama: kl.nama, urgensi: urgensi(kl.tgl_h7), ref_id: kl.id, ref_type: 'klien' });
   // 6. Batas Lapor Diri (SE 208: lapor diri maks 7 hari setelah putusan
   // dikeluarkan, untuk PENGAWASAN / KERJA_SOSIAL).
   w = s.where; p = [...s.params];
-  if (pkFilter) { w += ' AND k.pk_id = ?'; p.push(pkFilter); }
+  if (pkFilter) { w += ' AND k.pk_id = ?'; p.push(String(pkFilter)); } // v1.20.1: k.pk_id TEXT di snapshot
   const batas = db.prepare(`SELECT k.* FROM klien k WHERE k.tgl_batas_lapor_diri BETWEEN ? AND ? AND ${w} ORDER BY k.tgl_batas_lapor_diri`).all(dari, sampai, ...p);
   for (const kl of batas) items.push({ jenis: 'Batas Lapor Diri', tanggal: kl.tgl_batas_lapor_diri, judul: `Batas lapor diri (${kl.jenis_program})`, klien_nama: kl.nama, urgensi: urgensi(kl.tgl_batas_lapor_diri), ref_id: kl.id, ref_type: 'klien' });
   // ---- v1.6 (PAS-05/2026 + Standar Bimbingan 2016) ----
@@ -5545,7 +5590,7 @@ app.get('/api/registrasi', requireAuth, (req, res) => {
   // v1.10 — PK pemegang fungsi Operator Registrasi melihat antrean penuh
   // seperti staff (bukan hanya caseload-nya).
   if (req.user.peran === 'PK' && !punyaFungsi(req.user.id, 'OPERATOR_REGISTRASI')) {
-    where += ' AND k.pk_id = ?'; params.push(req.user.id);
+    where += ' AND k.pk_id = ?'; params.push(String(req.user.id)); // v1.20.1: k.pk_id TEXT di snapshot
   } else if (req.user.peran === 'KASI' || req.user.peran.startsWith('KASUBSI')) {
     const kat = req.user.seksi === 'BKA' ? 'Anak' : 'Dewasa';
     where += ' AND (r.klien_id IS NULL OR k.kategori = ?)'; params.push(kat);
@@ -6006,7 +6051,7 @@ function alurUntukUser(user, alurId) {
     // Alur belum ditugaskan ke PK manapun tapi kliennya sudah caseload
     // PK ini (usulan kedua klien lama) → tetap boleh dilihat.
     const k = a.klien_id ? db.prepare('SELECT pk_id FROM klien WHERE id=?').get(a.klien_id) : null;
-    if (!k || k.pk_id !== user.id) return 'forbidden';
+    if (!k || String(k.pk_id) !== String(user.id)) return 'forbidden'; // v1.20.1: k.pk_id TEXT di snapshot
   }
   if (a.klien_id && (user.peran === 'KASI' || user.peran.startsWith('KASUBSI'))) {
     const k = db.prepare('SELECT kategori FROM klien WHERE id=?').get(a.klien_id);

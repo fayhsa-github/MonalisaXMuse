@@ -117,6 +117,7 @@ const IC = {
   briefcase: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>',
   clipboard: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h4"/></svg>',
   alert: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>',
+  map: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>',
 };
 const ico = (name, size) => (IC[name] || '').replace('width="18" height="18"', `width="${size || 18}" height="${size || 18}"`);
 
@@ -274,6 +275,7 @@ function navItems() {
     ['sidang', 'Sidang TPP', 'gavel', 'Litmas & Sidang'],
     ['antrian-tpp', 'Antrean Sidang TPP', 'gavel', 'Litmas & Sidang', ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU']],
     ['monitoring', 'Monitoring', 'chart', 'Laporan & Agenda'],
+    ['peta', 'Peta Sebaran Klien', 'map', 'Laporan & Agenda', ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU']],
     ['pembimbingan', 'Pembimbingan', 'clipboard', 'Pembimbingan'],
     ['izin', 'Izin Luar Kota/Negeri', 'doc', 'Pembimbingan'],
     ['pengawasan', 'Pengawasan', 'shield', 'Pembimbingan'],
@@ -441,6 +443,7 @@ async function show(view, arg) {
   toggleSidebar(false);
   window.scrollTo(0, 0); // v1.19 — tiap ganti menu mulai dari atas halaman (sebelumnya posisi scroll lama dipertahankan, judul kartu pertama tertutup topbar sticky).
   hancurkanGrafikMonitoring(); // v1.18 — buang instance Chart halaman lama (anti bocor).
+  hancurkanPeta(); // v1.20 — buang instance Leaflet halaman lama.
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.nav === view));
   const v = $('#appView');
   CUR_VIEW = view;
@@ -457,6 +460,7 @@ async function show(view, arg) {
   if (view === 'antrian-tpp') { setPage('Antrean Sidang TPP', 'Kasus yang lolos anev dan menunggu tanggal sidang — tanggal ditentukan PK pemilik kasus'); v.innerHTML = skeleton(2); await renderAntrianTPP(v); return; }
   if (view === 'alur') { if (arg) { setPage('Alur Kasus', 'Timeline otomatis usulan → registrasi → surat tugas → anev → sidang TPP → finalisasi → selesai'); v.innerHTML = skeleton(3); await renderAlurDetail(v, arg); return; } setPage('Monitoring', 'Monitoring real-time pekerjaan PK'); v.innerHTML = skeleton(2); await renderMonitoring(v); return; }
   if (view === 'monitoring') { setPage('Monitoring', 'Monitoring real-time pekerjaan PK: pipeline per tahap, beban per PK & alur yang butuh perhatian'); v.innerHTML = skeleton(2); await renderMonitoring(v); return; }
+  if (view === 'peta') { setPage('Peta Sebaran Klien', 'Sebaran klien per kecamatan & kelurahan Jakarta Barat — angka agregat, bukan alamat perorangan'); v.innerHTML = skeleton(2); await renderPeta(v); return; }
   if (view === 'bimker') { setPage('Bimbingan Kerja', 'Asesmen kemandirian, program, penempatan & rekap mitra'); v.innerHTML = skeleton(2); await renderBimker(v); return; }
   if (view === 'pembimbingan') { setPage('Pembimbingan', 'Agenda jadwal, catatan bimbingan & evaluasi berkala'); v.innerHTML = skeleton(2); await renderPembimbingan(v); return; }
   if (view === 'izin') { if (arg) { setPage('Detail Izin', 'Alur izin luar kota / luar negeri, dokumen & pengawasan pelaksanaan'); v.innerHTML = skeleton(2); await renderIzinDetail(v, arg); return; } setPage('Izin Luar Kota/Negeri', 'Permohonan izin klien: alur berjenjang, dokumen, dan pengawasan pelaksanaan'); v.innerHTML = skeleton(2); await renderIzin(v); return; }
@@ -495,32 +499,42 @@ async function renderDashboard(v) {
   const doneN = klien.filter(k => pipelineStage(k) >= 7).length;
   let agendaItems = [];
   try { agendaItems = await api('/api/agenda'); } catch (e) { agendaItems = []; }
+  // v1.20 — dashboard sadar peran (presentasi saja; hak akses & angka
+  // tetap difilter server lewat klienScope di /api/dashboard & /api/laporan).
+  const isPK = ME && ME.peran === 'PK';
+  const isPimpinan = ME && (ME.peran === 'KEPALA' || ME.peran === 'ADMIN_TU');
+  const cakupanTeks = isPK ? 'Di bawah ini hanya caseload &amp; tugas <b>Anda</b> — bukan data global Bapas.'
+    : isPimpinan ? 'Gambaran <b>global</b> Bapas Jakarta Barat.'
+    : 'Data <b>seksi Anda</b> (Dewasa/Anak).';
+  const labelKlien = isPK ? 'Klien caseload Anda' : isPimpinan ? 'Total klien' : 'Klien seksi Anda';
   v.innerHTML = `
   <div class="card anim-in-1">
     <div class="card-head"><div><h2>Selamat ${new Date().getHours() < 11 ? 'pagi' : new Date().getHours() < 15 ? 'siang' : new Date().getHours() < 19 ? 'sore' : 'malam'}, ${esc(ME.nama.split(' ')[0])} 👋</h2>
-    <p class="muted" style="margin:0">Anda masuk sebagai <b>${esc(ME.peran_label)}</b> • Seksi ${esc(ME.seksi)}. Data di bawah sudah difilter sesuai peran &amp; seksi Anda.</p></div>
+    <p class="muted" style="margin:0">Anda masuk sebagai <b>${esc(ME.peran_label)}</b> • Seksi ${esc(ME.seksi)}. ${cakupanTeks}</p></div>
     <button class="gold" onclick="show('klien')">+ Registrasi Klien</button></div>
     <div class="grid" style="margin-top:14px">
-      <div class="stat accent-green"><div class="stat-icon">${ico('users', 20)}</div><b data-count="${d.totalKlien}">0</b><span>Klien yang Anda akses</span><div class="stat-sub">${bigData ? 'data besar — rincian di menu Klien' : doneN + ' selesai dibimbing'}</div></div>
+      <div class="stat accent-green"><div class="stat-icon">${ico('users', 20)}</div><b data-count="${d.totalKlien}">0</b><span>${labelKlien}</span><div class="stat-sub">${bigData ? 'data besar — rincian di menu Klien' : doneN + ' selesai dibimbing'}</div></div>
       <div class="stat"><div class="stat-icon">${ico('doc', 20)}</div><b data-count="${d.litmasJalan}">0</b><span>Litmas berjalan</span><div class="stat-sub">${d.litmasDeadline.length} mendekati deadline</div></div>
       <div class="stat accent-gold"><div class="stat-icon">${ico('cal', 20)}</div><b data-count="${d.jadwalHariIni.length}">0</b><span>Jadwal hari ini</span><div class="stat-sub">Wajib Lapor • Home Visit • Konseling</div></div>
       <div class="stat accent-amber"><div class="stat-icon">${ico('clock', 20)}</div><b data-count="${d.akhirBimbingan.length}">0</b><span>Klien hampir selesai</span><div class="stat-sub">Berakhir dalam 30 hari</div></div>
     </div>
   </div>
 
+  ${dashboardPetaHTML()}
+
   ${dashboardRegTugasHTML(d)}
 
-  ${dashboardV16HTML(d)}
+  ${isPK ? dashboardPerhatianSayaHTML(d) : dashboardV16HTML(d, { beban: isPimpinan })}
   ${dashboardV111HTML(d)}
   ${dashboardPerbaikanHTML(d)}
   ${dashboardFungsiHTML()}
 
-  <div class="card anim-in-2">
+  ${bigData ? '' : `<div class="card anim-in-2">
     <div class="card-head"><h3>Alur Proses Bisnis — Pipeline Pembimbingan</h3><span class="chip">Registrasi → Selesai</span></div>
-    <p class="muted small">Setiap klien berada di satu tahap. Tahap ditentukan otomatis dari status klien dan Litmas-nya — ubah status di Profil 360 untuk memajukan klien ke tahap berikutnya.${bigData ? ' <b>Data klien besar (&gt;500):</b> hitungan per tahap tidak dimuat di Beranda agar halaman tetap ringan; lihat rincian per klien di menu Klien.' : ''}</p>
-    <div class="pipeline">${STAGES.map((s, i) => `<div class="pipe-step ${pipeCounts[i].n ? 'active' : ''}"><div class="pipe-dot">${bigData ? '•' : pipeCounts[i].n}</div><div class="pipe-label">${s.label}</div></div>`).join('')}</div>
-    <div class="grid" style="margin-top:14px">${pipeCounts.map((p, i) => `<div style="background:var(--slate-soft);border-radius:10px;padding:10px 12px"><b>${bigData ? '—' : p.n}</b> <span class="small muted">${esc(p.label)}</span></div>`).join('')}</div>
-  </div>
+    <p class="muted small">Setiap klien berada di satu tahap. Tahap ditentukan otomatis dari status klien dan Litmas-nya — ubah status di Profil 360 untuk memajukan klien ke tahap berikutnya.</p>
+    <div class="pipeline">${STAGES.map((s, i) => `<div class="pipe-step ${pipeCounts[i].n ? 'active' : ''}"><div class="pipe-dot">${pipeCounts[i].n}</div><div class="pipe-label">${s.label}</div></div>`).join('')}</div>
+    <div class="grid" style="margin-top:14px">${pipeCounts.map((p, i) => `<div style="background:var(--slate-soft);border-radius:10px;padding:10px 12px"><b>${p.n}</b> <span class="small muted">${esc(p.label)}</span></div>`).join('')}</div>
+  </div>`}
 
   <div class="grid-2">
     <div class="card anim-in-3"><h3>${bigData ? 'Klien per Program' : 'Status Klien'}</h3>
@@ -545,6 +559,214 @@ async function renderDashboard(v) {
     ${d.pengakhiranH7 !== undefined && d.pengakhiranH7 !== null ? `<div class="notice"><b>${d.pengakhiranH7} klien berakhir dalam 7 hari</b> — surat pemberitahuan H-7 (SE 208) perlu dikirim sebelum jatuh tempo.</div>` : ''}
     ${d.akhirBimbingan.length ? d.akhirBimbingan.map(x => `<div class="list-row"><div class="avatar sm ${avClass(x.nama)}">${initials(x.nama)}</div><div class="grow"><b>${esc(x.nama)}</b> <span class="muted">• ${esc(x.no_registrasi)}</span><div class="meta">${programLabel(x.jenis_program)} • Berakhir ${fmtTgl(x.tgl_akhir)}</div></div><button class="ghost sm" onclick="show('profil',${x.id})">Profil 360 →</button></div>`).join('') : emptyState('🎉', 'Tidak ada klien yang hampir selesai', 'Tidak ada klien yang masa bimbingannya berakhir dalam 30 hari.')}</div>`;
   animateCounters(v);
+}
+
+/* ---------- v1.20: Peta Sebaran Klien (Leaflet lokal) ---------- */
+// Leaflet 1.9.4 UMD dimuat malas (lazy) dari public/vendor/ — 0 CDN.
+// Ubin peta dari OpenStreetMap (butuh internet); bila ubin gagal dimuat,
+// marker (div/vektor, tidak bergantung ubin) + tabel di bawah tetap tampil.
+// Titik = centroid PERKIRAAN wilayah, BUKAN alamat klien — peta hanya
+// menampilkan agregat; nama/alamat perorangan tidak pernah di-plot.
+const PETA_KEC = [
+  { id: 1, nama: 'Palmerah', lat: -6.188, lng: 106.798 },
+  { id: 2, nama: 'Kebon Jeruk', lat: -6.197, lng: 106.763 },
+  { id: 3, nama: 'Tambora', lat: -6.157, lng: 106.805 },
+  { id: 4, nama: 'Kembangan', lat: -6.185, lng: 106.734 },
+  { id: 5, nama: 'Grogol Petamburan', lat: -6.163, lng: 106.785 },
+  { id: 6, nama: 'Cengkareng', lat: -6.149, lng: 106.723 },
+  { id: 7, nama: 'Taman Sari', lat: -6.150, lng: 106.818 },
+  { id: 8, nama: 'Kalideres', lat: -6.133, lng: 106.699 },
+];
+const PETA_PUSAT = [-6.168, 106.765];
+let PETA = { data: null, tingkat: 'kecamatan', kecId: null, map: null, layer: null, tileGagal: 0, wilayah: null };
+function petaCentroidKec(id) { const k = PETA_KEC.find(x => x.id === id); return k ? [k.lat, k.lng] : PETA_PUSAT; }
+// Centroid kelurahan = centroid kecamatan + sebaran spiral deterministik
+// (±0,012°) supaya marker tidak menumpuk di satu titik. Perkiraan kasar.
+function petaCentroidKel(kecId, idx) {
+  const [la, ln] = petaCentroidKec(kecId);
+  const a = idx * 2.399963, r = 0.006 + 0.0035 * (idx % 3);
+  return [la + Math.sin(a) * r, ln + Math.cos(a) * r];
+}
+function hancurkanPeta() {
+  try { if (PETA.map) PETA.map.remove(); } catch (e) {}
+  PETA.map = null; PETA.layer = null;
+}
+async function muatLeaflet() {
+  if (window.L) return true;
+  const cssOk = new Promise(res => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'vendor/leaflet.css'; l.onload = () => res(true); l.onerror = () => res(false); document.head.appendChild(l); });
+  const jsOk = new Promise(res => { const s = document.createElement('script'); s.src = 'vendor/leaflet.js'; s.onload = () => res(true); s.onerror = () => res(false); document.head.appendChild(s); });
+  await Promise.all([cssOk, jsOk]);
+  return typeof window.L !== 'undefined';
+}
+function petaFlyTo(latlng, zoom) {
+  if (!PETA.map) return;
+  const rm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (rm) PETA.map.setView(latlng, zoom, { animate: false });
+  else PETA.map.flyTo(latlng, zoom, { duration: 1.2 });
+}
+function petaBuatMarker(wil, latlng, maxTotal, tingkat) {
+  const r = 11 + 17 * Math.sqrt(Math.max(wil.total, 0) / Math.max(maxTotal, 1));
+  const icon = L.divIcon({ className: 'peta-marker-wrap', html: `<div class="peta-marker" style="width:${Math.round(r * 2)}px;height:${Math.round(r * 2)}px"><span>${wil.total}</span></div>`, iconSize: [Math.round(r * 2), Math.round(r * 2)], iconAnchor: [Math.round(r), Math.round(r)] });
+  const m = L.marker(latlng, { icon, title: wil.nama + ' — ' + wil.total + ' klien' });
+  m.on('click', () => petaPilihWilayah(wil, tingkat));
+  m.bindTooltip(`${esc(wil.nama)} — ${wil.total} klien`, { direction: 'top' });
+  return m;
+}
+function petaGambarLayer() {
+  if (!PETA.map || !PETA.data) return;
+  if (PETA.layer) { try { PETA.map.removeLayer(PETA.layer); } catch (e) {} }
+  const layer = L.layerGroup();
+  if (PETA.tingkat === 'kecamatan') {
+    const maks = Math.max(1, ...PETA.data.kecamatan.map(k => k.total));
+    PETA.data.kecamatan.forEach(kc => layer.addLayer(petaBuatMarker(kc, petaCentroidKec(kc.id), maks, 'kecamatan')));
+  } else {
+    const kec = PETA.data.kecamatan.find(k => k.id === PETA.kecId);
+    if (kec) {
+      const maks = Math.max(1, ...kec.kelurahan.map(k => k.total));
+      kec.kelurahan.forEach((kl, i) => layer.addLayer(petaBuatMarker(kl, petaCentroidKel(kec.id, i), maks, 'kelurahan')));
+    }
+  }
+  layer.addTo(PETA.map);
+  PETA.layer = layer;
+}
+function petaProgramParts(wil) {
+  return (wil.perProgram || []).map(p => ({ label: programLabel(p.program), value: p.jumlah })).sort((a, b) => b.value - a.value);
+}
+function petaPanelHTML(wil, judul, sub) {
+  const parts = petaProgramParts(wil);
+  const maks = parts.length ? Math.max(...parts.map(p => p.value)) : 0;
+  return `<div class="card-head"><div><h3>${esc(judul)}</h3><p class="muted" style="margin:0">${sub}</p></div></div>
+  <div class="grid" style="margin-top:6px">
+    <div class="stat"><div class="stat-icon">${ico('users', 20)}</div><b data-count="${wil.total}">0</b><span>Total klien</span></div>
+    <div class="stat accent-green"><div class="stat-icon">${ico('check', 20)}</div><b data-count="${wil.aktif}">0</b><span>Aktif dibimbing</span><div class="stat-sub">Status apa pun kecuali Selesai</div></div>
+    <div class="stat"><div class="stat-icon">${ico('doc', 20)}</div><b data-count="${wil.selesai}">0</b><span>Selesai</span></div>
+    <div class="stat accent-gold"><div class="stat-icon">${ico('clipboard', 20)}</div><b data-count="${wil.litmas}">0</b><span>Jumlah Litmas</span></div>
+  </div>
+  <h4 style="margin:16px 0 8px">Per program</h4>
+  ${parts.length ? barsHTML(parts, maks) : '<p class="muted small">Belum ada klien di wilayah ini.</p>'}
+  <p class="hint" style="margin-top:12px">Angka di atas agregat wilayah dalam cakupan Anda${ME && ME.peran === 'PK' ? ' (caseload Anda)' : ''}. Titik marker adalah centroid perkiraan, bukan alamat klien.</p>`;
+}
+function petaTampilPanel(wil) {
+  const el = document.getElementById('petaPanel');
+  if (!el || !PETA.data) return;
+  if (!wil) {
+    const gabung = { total: PETA.data.total, aktif: 0, selesai: 0, litmas: 0, perProgram: [] };
+    const prog = {};
+    PETA.data.kecamatan.forEach(kc => { gabung.aktif += kc.aktif; gabung.selesai += kc.selesai; gabung.litmas += kc.litmas; (kc.perProgram || []).forEach(p => { prog[p.program] = (prog[p.program] || 0) + p.jumlah; }); });
+    gabung.perProgram = Object.entries(prog).map(([program, jumlah]) => ({ program, jumlah }));
+    el.innerHTML = petaPanelHTML(gabung, 'Jakarta Barat — keseluruhan', 'Klik marker kecamatan di peta (atau baris tabel) untuk melihat rincian per kecamatan, lalu drill-down ke kelurahan.');
+  } else if (wil._tingkat === 'kecamatan') {
+    const kec = PETA.data.kecamatan.find(k => k.id === wil.id);
+    el.innerHTML = petaPanelHTML(wil, 'Kecamatan ' + wil.nama, 'Klik marker kelurahan untuk rincian per kelurahan.')
+      + `<h4 style="margin:16px 0 8px">Kelurahan di ${esc(wil.nama)}</h4><div class="table-wrap"><table><thead><tr><th>Kelurahan</th><th>Total</th><th>Aktif</th><th>Selesai</th><th>Litmas</th></tr></thead><tbody>`
+      + (kec ? kec.kelurahan.map(kl => `<tr class="clickable" onclick="petaPilihWilayahById(${kl.id}, ${kec.id})"><td><b>${esc(kl.nama)}</b></td><td>${kl.total}</td><td>${kl.aktif}</td><td>${kl.selesai}</td><td>${kl.litmas}</td></tr>`).join('') : '')
+      + `</tbody></table></div><p style="margin-top:10px"><button class="ghost sm" onclick="petaReset()">← Kembali ke semua kecamatan</button></p>`;
+  } else {
+    el.innerHTML = petaPanelHTML(wil, 'Kelurahan ' + wil.nama, 'Bagian dari kecamatan ' + esc(wil._kecNama || '') + '.')
+      + `<p style="margin-top:10px"><button class="ghost sm" onclick="petaKembaliKecamatan()">← Kembali ke kecamatan ${esc(wil._kecNama || '')}</button></p>`;
+  }
+  animateCounters(el);
+}
+function petaPilihWilayah(wil, tingkat) {
+  if (tingkat === 'kecamatan') {
+    PETA.tingkat = 'kelurahan'; PETA.kecId = wil.id;
+    petaFlyTo(petaCentroidKec(wil.id), 13);
+    petaGambarLayer();
+    petaTampilPanel({ ...wil, _tingkat: 'kecamatan' });
+  } else {
+    const kec = PETA.data.kecamatan.find(k => k.id === PETA.kecId);
+    const idx = kec ? kec.kelurahan.findIndex(k => k.id === wil.id) : 0;
+    petaFlyTo(petaCentroidKel(PETA.kecId, Math.max(idx, 0)), 14);
+    petaTampilPanel({ ...wil, _tingkat: 'kelurahan', _kecNama: kec ? kec.nama : '' });
+  }
+}
+function petaPilihWilayahById(kelId, kecId) {
+  const kec = PETA.data.kecamatan.find(k => k.id === kecId);
+  if (!kec) return;
+  const kl = kec.kelurahan.find(k => k.id === kelId);
+  if (!kl) return;
+  petaPilihWilayah(kl, 'kelurahan');
+}
+function petaKembaliKecamatan() {
+  const kec = PETA.data.kecamatan.find(k => k.id === PETA.kecId);
+  if (!kec) { petaReset(); return; }
+  petaFlyTo(petaCentroidKec(kec.id), 13);
+  petaTampilPanel({ ...kec, _tingkat: 'kecamatan' });
+}
+function petaTampilSemua() {
+  if (!PETA.map) return;
+  try {
+    const b = L.latLngBounds(PETA_KEC.map(k => [k.lat, k.lng]));
+    PETA.map.fitBounds(b, { padding: [24, 24] });
+  } catch (e) { petaFlyTo(PETA_PUSAT, 12); }
+}
+function petaReset() {
+  PETA.tingkat = 'kecamatan'; PETA.kecId = null;
+  petaTampilSemua();
+  petaGambarLayer();
+  petaTampilPanel(null);
+}
+async function renderPeta(v) {
+  let d;
+  try { d = await api('/api/peta-sebaran'); } catch (e) { v.innerHTML = `<div class="alert">Gagal memuat data peta: ${esc(e.message)}</div>`; return; }
+  PETA = { data: d, tingkat: 'kecamatan', kecId: null, map: null, layer: null, tileGagal: 0, wilayah: null };
+  const cakupan = ME && ME.peran === 'PK' ? 'caseload Anda' : ME && (ME.peran === 'KEPALA' || ME.peran === 'ADMIN_TU') ? 'seluruh Bapas' : 'seksi Anda';
+  const kelSemua = d.kecamatan.flatMap(kc => kc.kelurahan.map(kl => ({ ...kl, kecNama: kc.nama })));
+  v.innerHTML = `
+  <div class="card anim-in-1">
+    <div class="card-head"><div><h2>Peta Sebaran Klien — Jakarta Barat</h2>
+    <p class="muted" style="margin:0">Total <b data-count="${d.total}">0</b> klien dalam cakupan Anda (${cakupan}). Klik marker kecamatan untuk drill-down ke kelurahan; klik marker kelurahan untuk rincian.</p></div>
+    <button class="ghost sm" onclick="petaReset()">⟲ Semua kecamatan</button></div>
+    <p class="hint">Titik di peta adalah <b>titik tengah wilayah (centroid perkiraan)</b>, bukan alamat rumah klien. Peta hanya menampilkan jumlah agregat — tidak ada nama atau alamat perorangan. ${d.tanpaWilayah.total ? `<b>${d.tanpaWilayah.total} klien</b> belum punya kecamatan di data (baris “Tanpa kecamatan” di tabel bawah).` : 'Semua klien dalam cakupan sudah punya kecamatan.'}</p>
+    <div id="petaMap" class="peta-map" role="application" aria-label="Peta sebaran klien Jakarta Barat"></div>
+    <p class="hint hidden" id="petaTileWarn">⚠ Ubin peta (OpenStreetMap) gagal dimuat — mungkin perangkat sedang offline. Marker &amp; tabel di bawah tetap menampilkan angka.</p>
+    <p class="hint hidden" id="petaLibWarn">⚠ Library peta (Leaflet) gagal dimuat dari file lokal — tabel di bawah tetap menampilkan angka.</p>
+  </div>
+  <div class="grid-2">
+    <div class="card anim-in-2" id="petaPanel"></div>
+    <div class="card anim-in-2"><div class="card-head"><div><h3>Cara membaca peta</h3></div></div>
+      <ul class="small" style="margin:0;padding-left:18px;line-height:1.7">
+        <li><b>Ukuran marker</b> sebanding dengan jumlah klien (makin besar = makin banyak). Angka di dalam marker = total klien wilayah itu.</li>
+        <li><b>Klik kecamatan</b> → peta zoom &amp; menampilkan marker kelurahan di kecamatan itu, panel menampilkan rincian + tabel kelurahan.</li>
+        <li><b>Klik kelurahan</b> → zoom lebih dekat + rincian per program kelurahan itu.</li>
+        <li><b>Aktif</b> = klien berstatus apa pun kecuali “Selesai”. <b>Litmas</b> = jumlah Litmas dari klien wilayah itu (satu klien bisa punya &gt;1 Litmas).</li>
+        <li>Ubin latar dari OpenStreetMap (butuh internet). Tanpa internet, peta latar kosong tapi marker &amp; tabel tetap jalan.</li>
+      </ul></div>
+  </div>
+  <div class="card anim-in-3"><div class="card-head"><div><h3>Jumlah per kecamatan</h3><p class="muted" style="margin:0">Tabel ini selalu tampil — juga saat peta tidak bisa dimuat.</p></div></div>
+    <div class="table-wrap"><table><thead><tr><th>Kecamatan</th><th>Total</th><th>Aktif</th><th>Selesai</th><th>Litmas</th><th></th></tr></thead><tbody>
+    ${d.kecamatan.map(kc => `<tr><td><b>${esc(kc.nama)}</b></td><td>${kc.total}</td><td>${kc.aktif}</td><td>${kc.selesai}</td><td>${kc.litmas}</td><td><button class="ghost sm" onclick="petaPilihWilayahByKec(${kc.id})">Lihat →</button></td></tr>`).join('')}
+    <tr><td><b>Tanpa kecamatan</b> <span class="muted small">(kecamatan kosong di data)</span></td><td>${d.tanpaWilayah.total}</td><td>${d.tanpaWilayah.aktif}</td><td>${d.tanpaWilayah.selesai}</td><td>${d.tanpaWilayah.litmas}</td><td></td></tr>
+    <tr><td><b>Total</b></td><td><b>${d.total}</b></td><td><b>${d.kecamatan.reduce((s, k) => s + k.aktif, 0) + d.tanpaWilayah.aktif}</b></td><td><b>${d.kecamatan.reduce((s, k) => s + k.selesai, 0) + d.tanpaWilayah.selesai}</b></td><td><b>${d.kecamatan.reduce((s, k) => s + k.litmas, 0) + d.tanpaWilayah.litmas}</b></td><td></td></tr>
+    </tbody></table></div></div>
+  <details class="card anim-in-3"><summary style="cursor:pointer"><b>Jumlah per kelurahan (56 kelurahan)</b> <span class="muted small">— klik untuk membuka</span></summary>
+    <div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Kelurahan</th><th>Kecamatan</th><th>Total</th><th>Aktif</th><th>Selesai</th><th>Litmas</th></tr></thead><tbody>
+    ${kelSemua.map(kl => `<tr><td><b>${esc(kl.nama)}</b></td><td>${esc(kl.kecNama)}</td><td>${kl.total}</td><td>${kl.aktif}</td><td>${kl.selesai}</td><td>${kl.litmas}</td></tr>`).join('')}
+    </tbody></table></div></details>`;
+  animateCounters(v);
+  petaTampilPanel(null);
+  const ok = await muatLeaflet();
+  const wadah = document.getElementById('petaMap');
+  if (!ok || !window.L || !wadah) { const w = document.getElementById('petaLibWarn'); if (w) w.classList.remove('hidden'); return; }
+  try {
+    const map = L.map('petaMap', { scrollWheelZoom: true }).setView(PETA_PUSAT, 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' })
+      .on('tileerror', () => { const w = document.getElementById('petaTileWarn'); if (w) w.classList.remove('hidden'); })
+      .addTo(map);
+    PETA.map = map;
+    petaGambarLayer();
+    petaTampilSemua(); // semua 8 marker kecamatan terlihat sejak awal, di semua lebar layar
+    setTimeout(() => { try { map.invalidateSize(); } catch (e) {} }, 300);
+  } catch (e) {
+    const w = document.getElementById('petaLibWarn'); if (w) { w.classList.remove('hidden'); w.textContent = '⚠ Peta gagal diinisialisasi (' + esc(e.message) + ') — tabel di bawah tetap menampilkan angka.'; }
+  }
+}
+function petaPilihWilayahByKec(kecId) {
+  const kec = PETA.data && PETA.data.kecamatan.find(k => k.id === kecId);
+  if (!kec) return;
+  petaPilihWilayah(kec, 'kecamatan');
+  const el = document.getElementById('petaMap');
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 /* ---------- Klien & Registrasi (wizard) ---------- */
@@ -4600,8 +4822,30 @@ const IZIN_JENIS_LABEL = { LUAR_KOTA: 'Izin ke Luar Kota', LUAR_NEGERI: 'Izin ke
 const IZIN_STEP_LABEL_FE = { DIAJUKAN: 'Permohonan diajukan', VERIFIKASI_PK: 'Verifikasi PK', REKOMENDASI_KEJAKSAAN: 'Rekomendasi Kejaksaan Negeri', TPP_BAPAS: 'Sidang TPP Bapas', KANWIL_VERIFIKASI: 'Verifikasi Kanwil', TPP_KANWIL: 'Sidang TPP Kanwil', DITJENPAS_VERIFIKASI: 'Verifikasi Ditjenpas', IMIGRASI_BEBAS_CEKAL: 'Bebas cekal (Imigrasi)', TPP_PUSAT: 'Sidang TPP Pusat', PERSETUJUAN_MENTERI: 'Persetujuan Menteri', DISETUJUI: 'Disetujui Kepala Bapas', SK_DITERBITKAN: 'SK Izin diterbitkan', DITERBITKAN_DIRJENPAS: 'Surat izin diterbitkan Dirjenpas', BERJALAN: 'Izin berjalan', SELESAI: 'Selesai', DITOLAK: 'Ditolak', DIBATALKAN: 'Dibatalkan/dicabut' };
 
 /* ---------- Dashboard v1.6 ---------- */
-function dashboardV16HTML(d) {
-  const beban = (d.bebanPKLebih || []);
+/* ---------- v1.20: Dashboard sadar peran ---------- */
+// Kartu ringkas "Perlu perhatian saya" untuk PK — hanya 3 angka yang
+// sudah difilter server ke caseload PK itu (bukan angka global). Kartu
+// Pengawasan & Izin lengkap (v1.6) disembunyikan untuk PK supaya Beranda
+// tidak numpuk; peringatan rasio beban PK (global, semua PK) juga hanya
+// untuk Kepala/Admin TU — lihat opts.beban di dashboardV16HTML.
+function dashboardPerhatianSayaHTML(d) {
+  return `<div class="card anim-in-2"><div class="card-head"><div><h3>Perlu perhatian saya</h3><p class="muted" style="margin:0">Hanya dari caseload Anda — klik untuk membuka menunya.</p></div></div>
+  <div class="grid" style="margin-top:6px">
+    <div class="stat accent-amber"><div class="stat-icon">${ico('doc', 20)}</div><b data-count="${d.litmasMenungguAnev || 0}">0</b><span>Litmas menunggu Anev</span><div class="stat-sub"><button class="linklike" onclick="show('litmas')">Buka Litmas →</button></div></div>
+    <div class="stat accent-red"><div class="stat-icon">${ico('gavel', 20)}</div><b data-count="${d.sidangMenungguFinalisasi || 0}">0</b><span>Sidang menunggu finalisasi</span><div class="stat-sub"><button class="linklike" onclick="show('sidang')">Buka Sidang →</button></div></div>
+    <div class="stat accent-amber"><div class="stat-icon">${ico('clock', 20)}</div><b data-count="${d.transisiJatuhTempo || 0}">0</b><span>Transisi tahap jatuh tempo</span><div class="stat-sub"><button class="linklike" onclick="show('tahap')">Re-assessment →</button></div></div>
+  </div></div>`;
+}
+// Pintasan ke Peta Sebaran Klien — tampil di Beranda semua peran yang
+// boleh melihat menu Klien (angka peta tetap difilter server per peran).
+function dashboardPetaHTML() {
+  if (hakLihat('klien') === false) return '';
+  return `<div class="card anim-in-2"><div class="card-head"><div><h3>🗺 Peta Sebaran Klien</h3><p class="muted" style="margin:0">Sebaran klien per kecamatan &amp; kelurahan Jakarta Barat — angka agregat per wilayah, bukan alamat perorangan. Klik wilayah untuk melihat rinciannya.</p></div><button class="gold sm" onclick="show('peta')">Buka Peta →</button></div></div>`;
+}
+function dashboardV16HTML(d, opts) {
+  // opts.beban === false → sembunyikan peringatan rasio beban PK (angka
+  // global, bukan per seksi) — dipakai untuk Kasi/Kasubsi.
+  const beban = (opts && opts.beban === false) ? [] : (d.bebanPKLebih || []);
   return `<div class="card anim-in-2"><div class="card-head"><div><h3>Pengawasan &amp; Izin (PAS-05/2026)</h3><p class="muted" style="margin:0">Ringkasan modul v1.6 — klik untuk membuka menunya.</p></div></div>
   <div class="grid" style="margin-top:6px">
     <div class="stat"><div class="stat-icon">${ico('doc', 20)}</div><b data-count="${d.izinAktif || 0}">0</b><span>Izin aktif</span><div class="stat-sub"><button class="linklike" onclick="show('izin')">Lihat izin →</button></div></div>
@@ -4876,7 +5120,10 @@ const PERB_STATUS_BADGE = { MENUNGGU: 'warn', DIPERBAIKI: '', DITOLAK: 'danger' 
 function perbStatusBadge(s) { return `<span class="badge ${PERB_STATUS_BADGE[s] || 'slate'}">${s === 'MENUNGGU' ? 'Menunggu' : s === 'DIPERBAIKI' ? 'Diperbaiki' : 'Ditolak'}</span>`; }
 function perbJenisBadge(j) { return `<span class="badge ${j === 'KLIEN' ? 'info' : j === 'LITMAS' ? 'violet' : 'gold'}">${PERB_JENIS_LABEL[j] || j}</span>`; }
 // Kartu dashboard v1.9 — tampil bila peran punya hak lihat modul perbaikan.
+// v1.20: disembunyikan untuk PK — angka "baris menunggu" di sini global
+// (semua impor), bukan caseload PK, jadi menyesatkan di Beranda PK.
 function dashboardPerbaikanHTML(d) {
+  if (ME && ME.peran === 'PK') return '';
   if (hakLihat('perbaikan') === false) return '';
   const n = d.perbaikanMenunggu || 0;
   const pk = d.pkKosong || { klien: 0, litmas: 0 };
