@@ -3670,7 +3670,10 @@ app.get('/api/peta-sebaran', requireAuth, (req, res) => {
     const aktif = q(`SELECT COUNT(*) c FROM klien k WHERE ${where} AND k.status <> 'Selesai'`).c;
     const selesai = q(`SELECT COUNT(*) c FROM klien k WHERE ${where} AND k.status = 'Selesai'`).c;
     const litmas = q(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE ${where}`).c;
-    const perProgram = db.prepare(`SELECT k.jenis_program AS program, COUNT(*) AS jumlah FROM klien k WHERE ${where} GROUP BY k.jenis_program ORDER BY jumlah DESC`).all(...params);
+    // v1.20.4 — batang "Per program" di panel peta hanya menghitung klien
+    // AKTIF (status apa pun kecuali 'Selesai'), konsisten dengan angka utama
+    // peta; selesai/litmas tetap tersedia sebagai info sekunder.
+    const perProgram = db.prepare(`SELECT k.jenis_program AS program, COUNT(*) AS jumlah FROM klien k WHERE ${where} AND k.status <> 'Selesai' GROUP BY k.jenis_program ORDER BY jumlah DESC`).all(...params);
     return { total, aktif, selesai, litmas, perProgram };
   };
   const kecamatan = db.prepare('SELECT id, nama FROM kecamatan ORDER BY id').all()
@@ -3681,7 +3684,15 @@ app.get('/api/peta-sebaran', requireAuth, (req, res) => {
     }));
   const tanpaWilayah = agg('k.kecamatan_id IS NULL', []);
   const total = db.prepare(`SELECT COUNT(*) c FROM klien k WHERE ${s.where}`).get(...sp).c;
-  res.json({ total, tanpaWilayah, kecamatan });
+  // v1.20.4 — peta memakai klien AKTIF sebagai angka utama: definisi yang
+  // sudah dipakai endpoint ini (status apa pun kecuali 'Selesai'), sama
+  // seperti kolom `aktif` per wilayah. Beda dengan /api/dashboard: totalKlien
+  // di sana menghitung semua status termasuk Selesai, sedangkan hitungan
+  // "aktif" operasional dashboard (beban PK, transisi) hanya Pembimbingan /
+  // Program Aktif — lebih sempit, karena klien tahap Registrasi/Litmas/
+  // Sidang TPP masih dalam proses dan dihitung aktif di peta.
+  const aktif = db.prepare(`SELECT COUNT(*) c FROM klien k WHERE ${s.where} AND k.status <> 'Selesai'`).get(...sp).c;
+  res.json({ total, aktif, tanpaWilayah, kecamatan });
 });
 
 // ---------- Agenda gabungan (v1.2) ----------
