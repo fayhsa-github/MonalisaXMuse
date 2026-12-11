@@ -11,6 +11,10 @@ MONALISA — sistem terpadu Bapas Kelas I Jakarta Barat dengan DUA ALUR (v1.22):
 penjamin → orientasi → pembimbingan berjalan → pengakhiran. Upload hasil
 Srikandi adalah jembatan dari (A) ke (B), bukan penutup Litmas.
 Bukan demo: aplikasi sungguhan yang dipakai kerja sehari-hari.
+v1.25: aturan noreg sebagai batas keaktifan + Bebas Murni dilipat ke Berakhir
+(lihat definisi di bawah); kartu Beranda bisa diklik (drill-down ke tabel +
+filter yang sama); jadwal Wajib Lapor bulanan turunan dari tanggal mulai
+pembimbingan (tampilan saja, tidak menulis baris jadwal).
 
 ## Stack & cara jalan
 - Node.js ≥ 22 LTS (wajib — pakai `node:sqlite` bawaan), Express, SQLite lokal.
@@ -49,26 +53,34 @@ Bukan demo: aplikasi sungguhan yang dipakai kerja sehari-hari.
   membuka registrasi klien aktif (jembatan), bukan menutup Litmas.
 - Tahap kedudukan hukum (PRA/AJUDIKASI/PASCA_AJUDIKASI) dihitung OTOMATIS dari keadaan
   (registrasi klien aktif + dasar hukum / program / keputusan sidang) — tidak ada
-  input tahap manual di UI maupun API (v1.22, §2.5). Klien aktif = punya kedudukan
-  pasca-ajudikasi yang aktif dan pembimbingan berjalan (tgl_akhir belum lewat);
-  data lama diakui sebagai aktif tanpa dasar hukum (grandfather). Terkirim Srikandi
+  input tahap manual di UI maupun API (v1.22, §2.5). Klien aktif (v1.25) =
+  TERDAFTAR pembimbingan — `no_register_lama` berkode PB/CB/CMB/ASS/PIB/PINDAH,
+  atau registrasi B1 SELESAI berdasar hukum — DAN punya kedudukan
+  pasca-ajudikasi yang aktif dan pembimbingan berjalan (tgl_akhir belum lewat).
+  Kedudukan PASCA pada klien Litmas-saja adalah artefak sintesis integrasi,
+  bukan bukti pendaftaran (tidak membuat klien aktif/berakhir). Terkirim Srikandi
   = selesai; TIDAK ADA label/penghitung "Menunggu registrasi" (Q1).
 - Litmas lalu (tahun `tgl_permintaan` < 2027) tetap ditampilkan tapi DIANGGAP
   SUDAH SELESAI — aturan turunan di tampilan/hitungan (kartu 'Litmas berjalan'
   tidak menghitungnya); status baris di DB tidak diubah. Litmas tanpa
   `tgl_permintaan` tetap dihitung menurut statusnya.
 - Label tampilan klien aktif adalah "Sedang dalam Pembimbingan" (Daftar Klien +
-  Profil 360); hitungan agregat tetap memakai kategori Aktif/Berakhir. Model
-  tiga keadaan per klien: AKTIF (Sedang dalam Pembimbingan) / BELUM AKTIF
-  (belum ada SK/penetapan, belum pernah dibimbing — label 'Belum aktif') /
-  BERAKHIR (pernah dibimbing lalu berakhir, termasuk gugur otomatis Q7).
+  Profil 360); hitungan agregat memakai tiga kategori Aktif/Berakhir/Belum Aktif.
+  Model tiga keadaan per klien (v1.25, diputuskan Fayhsa 11 Des 2026 21:25 WIB):
+  AKTIF (Sedang dalam Pembimbingan) / BELUM AKTIF (belum terdaftar pembimbingan —
+  label 'Belum aktif', termasuk Litmas-only yang ekspirasi pidananya masih jalan
+  atau tanpa data ekspirasi) / BERAKHIR (terdaftar lalu berakhir, ATAU bebas murni
+  — Litmas-only + Litmas Selesai + masa pidana sudah lewat; Bebas Murni DILIPAT
+  ke Berakhir, BUKAN keadaan keempat, tapi sub-hitungannya tetap ditampilkan
+  terpisah). Angka DB terintegrasi 11 Des 2026: Aktif 2.121 / Berakhir 4.617
+  (= 3.179 pembimbingan-berakhir + 1.438 bebas murni) / Belum Aktif 2.953.
   'Belum aktif' adalah nama umum keadaan tanpa dasar hukum — BUKAN label
   peralihan pasca-Srikandi (Q1 tetap: tanpa penghitung/lencana khusus
   untuk subset itu).
 - Pemisahan Dewasa vs Anak (v1.22, klarifikasi 09:16 WIB): lencana kategori
   per baris — Dewasa biru, Anak ungu — di Daftar Klien dan tabel Litmas;
   ringkasan per kategori di Beranda (`perKategori` di /api/dashboard:
-  total + aktif vs berakhir per kategori, definisi aktif §2.1 incl. Q7)
+  total + aktif vs berakhir per kategori, definisi aktif v1.25 incl. Q7)
   dan strip ringkasan di atas kedua tabel (dihitung dari filter yang
   sama, bukan angka global). Filter: Daftar Klien + kecamatan & PK
   (filter PK disembunyikan untuk peran PK — scope sudah membatasi);
