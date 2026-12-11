@@ -47,15 +47,14 @@
         <div class="field-label-row"><label for="lgPass">Password</label><a href="#" onclick="event.preventDefault(); toast('Untuk reset password, hubungi Admin TU.');">Lupa password?</a></div>
         <div class="field">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-          <input id="lgPass" type="password" value="admin123" autocomplete="current-password" placeholder="••••••••">
+          <input id="lgPass" type="password" value="" autocomplete="current-password" placeholder="••••••••">
           <button type="button" class="eye-btn" onclick="togglePw('lgPass', this)" aria-label="Tampilkan password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
         </div>
         <button class="primary" type="submit" id="loginBtn">Masuk Aplikasi</button>
       </form>
       <div class="auth-accounts">
-        <b>Akun awal (wajib ganti password saat login pertama):</b><br>
-        Admin TU: <b>admin / admin123</b> &nbsp;•&nbsp; PK: <b>fayhsa / fayhsa123</b> &nbsp;•&nbsp; Kepala: <b>kepala / kepala123</b><br>
-        Login memakai NIP. Bila NIP belum diisi Admin, masih bisa memakai Username.
+        Login memakai NIP. Bila NIP belum diisi Admin, masih bisa memakai Username.<br>
+        Untuk reset password, hubungi Admin TU.
       </div>
     </div>
     <p class="login-foot"><span>Aplikasi Internal</span><b>Bapas Kelas I Jakarta Barat</b></p>
@@ -142,14 +141,20 @@
       <div><h1 id="pageTitle">Beranda</h1><p class="sub" id="pageSub">Ringkasan pembimbingan hari ini</p></div>
       <div class="spacer"></div>
       <span class="date-chip" id="todayChip">—</span>
-      <span class="user-chip"><span id="topAvatar" class="avatar sm av-0">?</span><span id="topUser">—</span></span>
+      <div class="user-menu">
+        <button type="button" class="user-chip" id="userChipBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Menu pengguna" onclick="toggleUserMenu(event)"><span id="topAvatar" class="avatar sm av-0">?</span><span id="topUser">—</span><span class="chip-caret" aria-hidden="true">▾</span></button>
+        <div class="user-dropdown hidden" id="userDropdown" role="menu" aria-label="Menu pengguna">
+          <button type="button" role="menuitem" onclick="openProfilModal()">Profil</button>
+          <button type="button" role="menuitem" onclick="logout()">Logout</button>
+        </div>
+      </div>
     </header>
     <main><div id="appView"></div></main>
-    <footer class="app-foot">MONALISA • Bapas Kelas I Jakarta Barat • Data klien tersimpan lokal (SQLite) • UU 22/2022 • KUHP UU 1/2023 • KUHAP UU 20/2025</footer>
+    <footer class="app-foot"><b>MONALISA</b> <span class="foot-sep">•</span> Bapas Kelas I Jakarta Barat</footer>
   </div>
 </div>
 
-<!-- v1.18 — library lokal (tanpa CDN): Three.js r149 UMD + Chart.js v4.4.7 UMD -->
+<!-- v1.18 — library lokal (tanpa CDN) -->
 <script src="vendor/three.min.js"></script>
 <script src="vendor/chart.umd.min.js"></script>
 <script src="app.js"></script>

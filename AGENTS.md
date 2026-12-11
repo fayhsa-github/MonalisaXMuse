@@ -4,9 +4,13 @@ Kartu pengenal proyek ini. Baca file ini dulu sebelum mengerjakan apa pun di rep
 Bahasa kerja: Bahasa Indonesia. Pemilik: Fayhsa (PK, Bapas Jakarta Barat).
 
 ## Apa ini
-MONALISA — sistem terpadu Bapas Kelas I Jakarta Barat: Litmas → Registrasi Klien →
-Penjamin → Layanan Bimbingan → PK bekerja (surat tugas + bukti) → Anev → Sidang TPP →
-Finalisasi Srikandi. Bukan demo: aplikasi sungguhan yang dipakai kerja sehari-hari.
+MONALISA — sistem terpadu Bapas Kelas I Jakarta Barat dengan DUA ALUR (v1.22):
+(A) Litmas: Litmas → Registrasi Klien → Penjamin → Layanan Bimbingan → PK bekerja
+(surat tugas + bukti) → Anev → Sidang TPP → kirim Srikandi = Litmas selesai;
+(B) Klien Aktif: registrasi berdasarkan SK reintegrasi / penetapan hakim →
+penjamin → orientasi → pembimbingan berjalan → pengakhiran. Upload hasil
+Srikandi adalah jembatan dari (A) ke (B), bukan penutup Litmas.
+Bukan demo: aplikasi sungguhan yang dipakai kerja sehari-hari.
 
 ## Stack & cara jalan
 - Node.js ≥ 22 LTS (wajib — pakai `node:sqlite` bawaan), Express, SQLite lokal.
@@ -31,14 +35,63 @@ Finalisasi Srikandi. Bukan demo: aplikasi sungguhan yang dipakai kerja sehari-ha
    Akun seed lama masih bisa login pakai username sampai Admin TU mengisi NIP-nya.
 6. **PK hanya melihat caseload miliknya sendiri** (filter di server, bukan cuma di layar).
    Hanya ADMIN_TU yang boleh mengubah matriks Hak Akses (menu Hak Akses).
+7. **Jangan bocorkan detail internal lewat tampilan (aturan tetap, 11 Des 2026).** Teks yang terlihat pengguna (footer, halaman login, pesan error, halaman tentang/bantuan, tooltip) tidak boleh menyebut nama teknologi/stack, versi library/server, path file, pesan error teknis mentah, atau info infrastruktur — semua itu bisa jadi petunjuk bagi orang iseng (alasan footer dipendekkan: kata 'SQLite' memberi petunjuk penyimpanan). Pesan error ke pengguna harus umum dan ramah; detail teknis hanya ke log server. Aturan ini berlaku untuk semua versi berikutnya.
 
 ## Parameter hukum (jangan ubah tanpa diminta)
 - KUHP baru UU 1/2023 dan KUHAP baru UU 20/2025 (berlaku 2 Jan 2026); UU 22/2022
   untuk PB/CB/CMB/Asimilasi. Tenggat Litmas: 7 hari kerja (dewasa) / 3 hari kerja (anak).
 - Satu klien = satu nomor register seumur hidup; usulan baru = alur baru di bawah klien sama.
 - Surat tugas diterbitkan otomatis bernomor (mis. ST-2026-001) begitu PK ditunjuk.
-- Finalisasi selesai hanya bila laporan sudah dikirim via Srikandi DAN hasil Srikandi
-  (PDF bertandatangan Kepala) sudah di-upload ke Monalisa.
+- Sidang TPP dinyatakan Selesai begitu keputusan sidang ada; baru sesudah itu laporan
+  dikirim via Srikandi — dan Litmas selesai di titik kirim itu (v1.22, Q6). Finalisasi
+  laporan dinyatakan SELESAI bila laporan sudah dikirim via Srikandi DAN hasil Srikandi
+  (PDF bertandatangan Kepala) sudah di-upload + nomor surat keluar terisi; status itu
+  membuka registrasi klien aktif (jembatan), bukan menutup Litmas.
+- Tahap kedudukan hukum (PRA/AJUDIKASI/PASCA_AJUDIKASI) dihitung OTOMATIS dari keadaan
+  (registrasi klien aktif + dasar hukum / program / keputusan sidang) — tidak ada
+  input tahap manual di UI maupun API (v1.22, §2.5). Klien aktif = punya kedudukan
+  pasca-ajudikasi yang aktif dan pembimbingan berjalan (tgl_akhir belum lewat);
+  data lama diakui sebagai aktif tanpa dasar hukum (grandfather). Terkirim Srikandi
+  = selesai; TIDAK ADA label/penghitung "Menunggu registrasi" (Q1).
+- Litmas lalu (tahun `tgl_permintaan` < 2027) tetap ditampilkan tapi DIANGGAP
+  SUDAH SELESAI — aturan turunan di tampilan/hitungan (kartu 'Litmas berjalan'
+  tidak menghitungnya); status baris di DB tidak diubah. Litmas tanpa
+  `tgl_permintaan` tetap dihitung menurut statusnya.
+- Label tampilan klien aktif adalah "Sedang dalam Pembimbingan" (Daftar Klien +
+  Profil 360); hitungan agregat tetap memakai kategori Aktif/Berakhir. Model
+  tiga keadaan per klien: AKTIF (Sedang dalam Pembimbingan) / BELUM AKTIF
+  (belum ada SK/penetapan, belum pernah dibimbing — label 'Belum aktif') /
+  BERAKHIR (pernah dibimbing lalu berakhir, termasuk gugur otomatis Q7).
+  'Belum aktif' adalah nama umum keadaan tanpa dasar hukum — BUKAN label
+  peralihan pasca-Srikandi (Q1 tetap: tanpa penghitung/lencana khusus
+  untuk subset itu).
+- Pemisahan Dewasa vs Anak (v1.22, klarifikasi 09:16 WIB): lencana kategori
+  per baris — Dewasa biru, Anak ungu — di Daftar Klien dan tabel Litmas;
+  ringkasan per kategori di Beranda (`perKategori` di /api/dashboard:
+  total + aktif vs berakhir per kategori, definisi aktif §2.1 incl. Q7)
+  dan strip ringkasan di atas kedua tabel (dihitung dari filter yang
+  sama, bukan angka global). Filter: Daftar Klien + kecamatan & PK
+  (filter PK disembunyikan untuk peran PK — scope sudah membatasi);
+  tabel Litmas + kategori, kecamatan & jenis Litmas. Tabel lain
+  (Sidang, Penjamin, Izin, dll.) di luar v1.22 — diusulkan v1.23.
+- Nomor registrasi yang ditampilkan adalah nomor lama (`no_register_lama`)
+  bila ada, bila kosong pakai nomor baru (`no_registrasi`) — satu helper
+  `noRegTampil` di semua tempat (v1.22, 09:08 WIB). Lencana CONTOH hanya
+  bila `is_contoh` benar-benar 1/'1'/true — TEXT '0' di data impor bukan
+  contoh (bug keluarga TEXT-vs-INTEGER, v1.20.1).
+- Footer cukup "MONALISA • Bapas Kelas I Jakarta Barat" (koreksi 09:12
+  WIB); satu sumber teks; badge user di topbar bisa diklik → dropdown
+  Profil & Logout (09:12 WIB).
+- Pembuatan Litmas baru HANYA oleh Registrasi — fungsi OPERATOR_REGISTRASI
+  + peran pengelola registrasi (ADMIN_TU, KASUBSI_REGISTRASI, KEPALA,
+  KASI); PK tidak membuat Litmas, melainkan ditunjuk lewat `pk_id` dan
+  Litmas itu muncul otomatis sebagai tugas di akunnya (v1.22, klarifikasi
+  08:41 WIB). PK pemilik tetap bisa memperbarui/mengerjakan Litmas-nya.
+  Gerbang API di POST /api/litmas; tombol '+ Tambah Litmas' disembunyikan
+  untuk selain Registrasi. CATATAN: matriks Hak Akses 'litmas/buat' masih
+  memberi buat=1 ke PK/Kasubsi Bimkemas/Bimker — penolakan 403 penuh baru
+  berlaku setelah ADMIN_TU mengubah matriks lewat menu Hak Akses (bukan
+  lewat kode); nilai yang dibutuhkan tercatat di CATATAN-PENGUJIAN.md.
 
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
