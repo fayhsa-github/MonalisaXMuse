@@ -155,7 +155,14 @@
 </div>
 
 <!-- v1.18 — library lokal (tanpa CDN) -->
+<!-- v1.23 — dayjs (tanggal/deadline) + papaparse (impor CSV, cadangan
+     browser) sebagai script klasik; fuse.js v7 tidak lagi menyediakan
+     build UMD, jadi dimuat sebagai modul ES dan dipasang ke window.Fuse
+     untuk saran pencarian toleran typo di browser. -->
 <script src="vendor/three.min.js"></script>
 <script src="vendor/chart.umd.min.js"></script>
+<script src="vendor/dayjs.min.js"></script>
+<script src="vendor/papaparse.min.js"></script>
+<script type="module">import Fuse from './vendor/fuse.min.mjs'; window.Fuse = Fuse;</script>
 <script src="app.js"></script>
 </body></html>

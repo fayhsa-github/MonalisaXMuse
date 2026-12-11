@@ -56,8 +56,20 @@ async function api(path, opts = {}) {
   return t;
 }
 /* v1.3: tambah N hari kerja ke tanggal (lewati Sabtu–Minggu; libur nasional belum dihitung) */
+/* v1.23 — dihitung dengan dayjs bila termuat, fallback ke perulangan lama.
+   CATATAN KOREKSI: versi lama memakai toISOString() (UTC) sehingga di zona
+   WIB hasilnya 1 hari LEBIH AWAL dari perhitungan server (mis. Sen 21 Des
+   2026 + 7 hari kerja = 29 Des, padahal server = 30 Des). Versi dayjs
+   memakai tanggal lokal sehingga IDENTIK dengan server (teruji). */
 function tambahHariKerja(tglISO, n) {
   if (!tglISO || !n) return '';
+  if (window.dayjs) {
+    const d = window.dayjs(String(tglISO).slice(0, 10));
+    if (!d.isValid()) return '';
+    let sisa = n, cur = d;
+    while (sisa > 0) { cur = cur.add(1, 'day'); const dow = cur.day(); if (dow !== 0 && dow !== 6) sisa--; }
+    return cur.format('YYYY-MM-DD');
+  }
   const d = new Date(tglISO + 'T00:00:00'); if (isNaN(d)) return '';
   let sisa = n;
   while (sisa > 0) { d.setDate(d.getDate() + 1); const dow = d.getDay(); if (dow !== 0 && dow !== 6) sisa--; }
@@ -1008,6 +1020,16 @@ function petaPilihWilayahByKec(kecId) {
 /* ---------- Klien & Registrasi (wizard) ---------- */
 const KLIEN_FILTER = { q: '', status: '', program: '', kategori: '', pk_kosong: '', keaktifan: '', kecamatan: '', pk: '' };
 let KLIEN_PAGE = 1; const KLIEN_LIMIT = 50; let KLIEN_TOTAL = 0; let KLIEN_ROWS = []; let KLIEN_PERKAT = null;
+// v1.23 — cache nama klien yang sudah dimuat sesi ini (maks 2000) untuk
+// saran instan toleran typo di browser; saran utama tetap dari server.
+const KLIEN_NAMA_CACHE = new Map();
+function cacheNamaKlien(rows) {
+  for (const k of rows || []) {
+    if (!k || k.id == null) continue;
+    if (KLIEN_NAMA_CACHE.size >= 2000) { const pertama = KLIEN_NAMA_CACHE.keys().next().value; KLIEN_NAMA_CACHE.delete(pertama); }
+    KLIEN_NAMA_CACHE.set(k.id, { id: k.id, nama: k.nama, no_registrasi: k.no_registrasi, no_register_lama: k.no_register_lama, kategori: k.kategori, pk_id: k.pk_id });
+  }
+}
 const KLIEN_STATUSES = ['Registrasi', 'Litmas', 'Rekomendasi', 'Sidang TPP', 'Program Aktif', 'Pembimbingan', 'Selesai'];
 let _klienSearchTimer = null;
 function klienSearchInput(val) {
@@ -1065,8 +1087,53 @@ async function loadKlien() {
     const d = await api('/api/klien?' + qs.toString());
     const pg = pagedRows(d);
     KLIEN_ROWS = pg.rows; KLIEN_TOTAL = pg.total; KLIEN_PAGE = pg.page; KLIEN = pg.rows; KLIEN_PERKAT = d.perKategori || null;
+    cacheNamaKlien(pg.rows);
     renderKlienTable(pg.totalPages);
+    // v1.23 — hasil eksak kosong/sedikit (< 3 baris): tawarkan
+    // "Mungkin maksud Anda" (pencarian toleran typo, cakupan = yang boleh
+    // diakses pemakai, termasuk klien yang hanya ditunjuk lewat Litmas).
+    if (KLIEN_FILTER.q && KLIEN_FILTER.q.trim().length >= 3 && pg.rows.length < 3) muatSaranNama(KLIEN_FILTER.q.trim());
   } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat klien: ${esc(e.message)}</div>`; }
+}
+/* v1.23 — "Mungkin maksud Anda" (Daftar Klien).
+   UX: bila pencarian eksak menghasilkan 0–2 baris, tampil kotak saran di
+   bawah tabel. Saran instan dari nama yang sudah dimuat sesi ini (Fuse
+   browser, bila termuat), lalu saran server (/api/klien/saran-nama,
+   cakupan penuh yang boleh diakses pemakai) menggabungkan + dedup.
+   Klik saran → Profil 360 klien itu (untuk PK, klien yang hanya ditunjuk
+   lewat Litmas bisa dibuka sejak v1.23-F4). Lencana "via Litmas" menandai
+   klien yang bukan caseload PK tersebut. */
+async function muatSaranNama(q) {
+  const el = $('#klienList'); if (!el) return;
+  const token = q;
+  const gambar = (daftar, sumber) => {
+    const box = $('#saranNamaBox');
+    if (!daftar.length) {
+      // Server kosong tapi saran lokal sudah tampil: biarkan saran lokal.
+      if (sumber === 'server' && !box) el.insertAdjacentHTML('beforeend', `<div id="saranNamaBox"><div class="card" style="margin-top:10px"><p class="muted small" style="margin:0">Tidak ada nama yang mirip dengan “${esc(q)}”.</p></div></div>`);
+      return;
+    }
+    const html = `<div class="card" style="margin-top:10px"><p style="margin:0 0 6px"><b>Mungkin maksud Anda:</b> <span class="muted small">nama mirip (toleran salah ketik) — klik untuk membuka Profil 360.</span></p>
+      <ul style="margin:0;padding-left:18px">${daftar.map(s => `<li style="margin:3px 0"><button class="linklike" onclick="show('profil',${s.id})"><b>${esc(s.nama)}</b></button> <span class="muted small">${esc(noRegTampil(s) || '')}${s.kategori ? ' • ' + esc(s.kategori) : ''}</span>${s.lewat_litmas ? ' <span class="badge info" title="Klien ini bukan caseload Anda — Anda ditunjuk sebagai PK di Litmas-nya">via Litmas</span>' : ''}</li>`).join('')}</ul></div>`;
+    if (box) box.innerHTML = html;
+    else el.insertAdjacentHTML('beforeend', `<div id="saranNamaBox">${html}</div>`);
+  };
+  // Lapisan instan (browser): nama yang sudah dimuat sesi ini.
+  let lokal = [];
+  try {
+    if (window.Fuse && KLIEN_NAMA_CACHE.size) {
+      const fuse = new window.Fuse([...KLIEN_NAMA_CACHE.values()], { keys: ['nama'], threshold: 0.4, ignoreLocation: true, minMatchCharLength: 2 });
+      lokal = fuse.search(q, { limit: 5 }).map(r => ({ ...r.item, lewat_litmas: ME && ME.peran === 'PK' && String(r.item.pk_id) !== String(ME.id) ? 1 : 0 }));
+    }
+  } catch (e) { lokal = []; }
+  if (lokal.length) gambar(lokal, 'lokal');
+  // Lapisan server (cakupan penuh).
+  try {
+    const d = await api('/api/klien/saran-nama?q=' + encodeURIComponent(q));
+    if (KLIEN_FILTER.q.trim() !== token || !$('#klienList')) return; // pengguna sudah mengetik ulang
+    const gabung = [...(d.saran || []), ...lokal.filter(s => !((d.saran || []).some(x => x.id === s.id)))].slice(0, 5);
+    gambar(gabung, 'server');
+  } catch (e) { /* saran server gagal: saran lokal (bila ada) tetap tampil */ }
 }
 function renderKlienTable(totalPages) {
   const el = $('#klienList'); if (!el) return;
@@ -2752,7 +2819,18 @@ async function searchKlienPicker(prefix) {
     const d = await api('/api/klien?q=' + encodeURIComponent(q) + '&limit=10');
     const rows = pagedRows(d).rows;
     if (!rows.length) { sel.innerHTML = '<option value="">— Tidak ditemukan —</option>'; toast('Klien tidak ditemukan.', 'err'); return; }
-    sel.innerHTML = rows.map(k => `<option value="${k.id}">${esc(k.nama)} — ${esc(noRegTampil(k))}</option>`).join('');
+    // v1.23 — urutkan hasil menurut kemiripan nama (Fuse browser, bila
+    // termuat); server tetap mengembalikan urutan id — yang paling mirip
+    // tampil paling atas di dropdown.
+    let tampil = rows;
+    try {
+      if (window.Fuse) {
+        const fuse = new window.Fuse(rows, { keys: ['nama'], threshold: 0.4, ignoreLocation: true });
+        const urutan = new Map(fuse.search(q).map((r, i) => [r.item.id, i]));
+        tampil = [...rows].sort((a, b) => (urutan.has(a.id) ? urutan.get(a.id) : 99) - (urutan.has(b.id) ? urutan.get(b.id) : 99));
+      }
+    } catch (e) { tampil = rows; }
+    sel.innerHTML = tampil.map(k => `<option value="${k.id}">${esc(k.nama)} — ${esc(noRegTampil(k))}</option>`).join('');
   } catch (e) { toast(e.message, 'err'); }
 }
 function pickedKlien(prefix) { const s = $('#' + prefix + 'Sel'); return s ? s.value : ''; }

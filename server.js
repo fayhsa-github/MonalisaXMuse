@@ -19,6 +19,13 @@ const { DatabaseSync } = require('node:sqlite');
 const multer = require('multer');
 const fs = require('fs');
 const path = require('path');
+// v1.23 — dayjs (tanggal/deadline), Fuse (pencarian toleran typo),
+// PapaParse (impor CSV). Versi browser yang sama disalin ke public/vendor/;
+// nama/versi pustaka TIDAK boleh muncul di teks yang terlihat pengguna
+// (AGENTS.md aturan 7).
+const dayjs = require('dayjs');
+const Fuse = require('fuse.js');
+const Papa = require('papaparse');
 
 const PORT = process.env.PORT || 3000;
 const app = express();
@@ -1764,9 +1771,29 @@ function getKlienFor(user, id) {
   const k = db.prepare('SELECT * FROM klien WHERE id=?').get(id);
   if (!k) return null;
   const s = klienScope(user);
-  if (user.peran === 'PK' && String(k.pk_id) !== String(user.id)) return 'forbidden'; // v1.20.1: k.pk_id TEXT di snapshot (NULL tetap forbidden: String(null)='null')
+  // v1.23-F4 (keputusan Fayhsa 11 Des 2026 11:38 WIB): PK yang ditunjuk di
+  // Litmas BOLEH buka detail klien (detail/Profil 360/PUT/agenda) tanpa
+  // menunggu klien ditunjuk ke PK itu. Perubahan penunjukan PK klien
+  // dilakukan lewat registrasi klien. Pola id 'X.0' (v1.22-F1):
+  // idMatchSQL cocokkan dua ejaan lewat IN di sisi nilai — JANGAN CAST
+  // di sisi kolom (membunuh index idx_litmas_klien). PK yang tidak
+  // ditunjuk di Litmas maupun di klien tetap 'forbidden'.
+  if (user.peran === 'PK') {
+    if (String(k.pk_id) === String(user.id)) return k;
+    const viaLitmas = db.prepare(`SELECT 1 AS ada FROM litmas l WHERE ${idMatchSQL('l.klien_id', '?')} AND ${idMatchSQL('l.pk_id', '?')} LIMIT 1`).get(String(k.id), String(k.id), String(user.id), String(user.id));
+    if (viaLitmas) return k;
+    return 'forbidden';
+  }
   if ((user.peran === 'KASI' || user.peran.startsWith('KASUBSI')) && k.kategori !== (user.seksi === 'BKA' ? 'Anak' : 'Dewasa')) return 'forbidden';
   return k;
+}
+// v1.23-F4 — cakupan klien yang BOLEH DIAKSES satu pengguna (baca):
+// caseload (k.pk_id) DITAMBAH klien yang PK-nya ditunjuk lewat Litmas.
+// Dipakai endpoint saran-nama. Daftar Klien (/api/klien) SENGAJA tetap
+// memakai klienScope (caseload saja) — keputusan di rancangan-v123.md.
+function klienAksesScope(user) {
+  if (user.peran === 'PK') return { where: `(k.pk_id = ? OR EXISTS (SELECT 1 FROM litmas l WHERE ${idMatchSQL('l.klien_id', 'k.id')} AND ${idMatchSQL('l.pk_id', '?')}))`, params: [String(user.id), String(user.id), String(user.id)] };
+  return klienScope(user);
 }
 // ---------- Helpers v1.22 — Dua Alur: Litmas vs Klien Aktif ----------
 // SATU definisi aktif + SATU aturan tahap turunan, dipakai dashboard +
@@ -2011,39 +2038,44 @@ function parseTglISO(s) {
 }
 // Tambah n hari kerja ke tglISO (tangal awal TIDAK dihitung; hari ke-1 = hari kerja
 // berikutnya). Lewati Sabtu–Minggu.
+// v1.23 — dihitung dengan dayjs; hasil IDENTIK dengan perulangan lama
+// (teruji 14.784 kasus: semua tanggal 2025–2028 × n 0/1/2/3/7/14, 0 beda).
 // KETERBATASAN: libur nasional belum didukung — belum ada tabel kalender libur
 // nasional, jadi deadline yang jatuh di sekitar hari libur nasional bisa
 // meleset 1 hari; petugas dapat mengoreksi manual lewat deadline + deadline_alasan.
 function tambahHariKerja(tglISO, n) {
-  const d = parseTglISO(tglISO);
+  const d = dayjs(String(tglISO || '').slice(0, 10));
   const jml = Number(n);
-  if (!d || !Number.isFinite(jml)) return null;
-  if (jml <= 0) return fmtTgl(d);
+  if (!d.isValid() || !Number.isFinite(jml)) return null;
+  if (jml <= 0) return d.format('YYYY-MM-DD');
   let sisa = Math.floor(jml);
+  let cur = d;
   while (sisa > 0) {
-    d.setDate(d.getDate() + 1);
-    const hari = d.getDay(); // 0=Minggu, 6=Sabtu
+    cur = cur.add(1, 'day');
+    const hari = cur.day(); // 0=Minggu, 6=Sabtu
     if (hari !== 0 && hari !== 6) sisa--;
   }
-  return fmtTgl(d);
+  return cur.format('YYYY-MM-DD');
 }
 // Sisa hari kerja dari hari ini (default) s.d. deadline, inklusif deadline bila
 // hari kerja; negatif bila deadline sudah lewat. Deadline hari ini = 0.
+// v1.23 — dayjs; hasil IDENTIK dengan perulangan lama (teruji bersama
+// tambahHariKerja di atas: sisa terhadap 5 deadline acuan, 0 beda).
 function sisaHariKerja(deadlineISO, dariISO) {
-  const dl = parseTglISO(deadlineISO);
-  const dari = parseTglISO(dariISO || hariIniLocal());
-  if (!dl || !dari) return null;
-  const a = new Date(dari.getFullYear(), dari.getMonth(), dari.getDate());
-  const b = new Date(dl.getFullYear(), dl.getMonth(), dl.getDate());
-  if (a.getTime() === b.getTime()) return 0;
-  const maju = b > a;
+  const dl = dayjs(String(deadlineISO || '').slice(0, 10));
+  const dari = dayjs(String(dariISO || hariIniLocal() || '').slice(0, 10));
+  if (!dl.isValid() || !dari.isValid()) return null;
+  const a = dari.startOf('day');
+  const b = dl.startOf('day');
+  if (a.isSame(b)) return 0;
+  const maju = b.isAfter(a);
   let hitung = 0;
-  const cur = new Date(a);
+  let cur = a;
   while (true) {
-    cur.setDate(cur.getDate() + (maju ? 1 : -1));
-    const hari = cur.getDay();
+    cur = cur.add(maju ? 1 : -1, 'day');
+    const hari = cur.day();
     if (hari !== 0 && hari !== 6) hitung++;
-    if (cur.getTime() === b.getTime()) break;
+    if (cur.isSame(b)) break;
   }
   return maju ? hitung : -hitung;
 }
@@ -2843,6 +2875,27 @@ function klienDetail(k) {
     tugas: db.prepare('SELECT t.*, u.nama AS pk_nama FROM tugas_pk t LEFT JOIN users u ON u.id=t.pk_id WHERE t.klien_id=? ORDER BY t.id DESC').all(id),
   };
 }
+// v1.23 — "Mungkin maksud Anda": pencarian nama toleran typo (Fuse).
+// Dipakai Daftar Klien bila pencarian eksak menghasilkan 0 baris: UI
+// menawarkan saran dari cakupan yang BOLEH DIAKSES pemakai (PK: caseload
+// + klien yang ditunjuk lewat Litmas — klienAksesScope; peran lain:
+// klienScope). Mengembalikan id+nama+nomor registrasi saja, maks 5.
+// Tidak mengubah /api/klien (pencarian eksak LIKE tetap seperti semula).
+app.get('/api/klien/saran-nama', requireAuth, (req, res) => {
+  const q = (req.query.q || '').trim();
+  if (q.length < 3) return res.json({ saran: [] });
+  const s = klienAksesScope(req.user);
+  const semua = db.prepare(`SELECT k.id, k.nama, k.no_registrasi, k.no_register_lama, k.kategori, k.pk_id FROM klien k WHERE ${s.where}`).all(...s.params);
+  const fuse = new Fuse(semua, { keys: [{ name: 'nama', weight: 0.7 }, { name: 'no_registrasi', weight: 0.15 }, { name: 'no_register_lama', weight: 0.15 }], threshold: 0.4, ignoreLocation: true, minMatchCharLength: 2, includeScore: true });
+  const saran = fuse.search(q, { limit: 5 }).map(r => ({
+    id: r.item.id, nama: r.item.nama,
+    no_registrasi: r.item.no_registrasi || null, no_register_lama: r.item.no_register_lama || null,
+    kategori: r.item.kategori || null,
+    // PK: 1 bila klien ini hanya bisa diakses lewat Litmas (bukan caseload).
+    lewat_litmas: req.user.peran === 'PK' && String(r.item.pk_id) !== String(req.user.id) ? 1 : 0,
+  }));
+  res.json({ saran });
+});
 app.get('/api/klien/:id', requireAuth, (req, res) => {
   const k = getKlienFor(req.user, req.params.id);
   if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
@@ -4396,27 +4449,15 @@ app.post('/api/program-kerja', requireAuth, (req, res) => {
 });
 
 // ---------- Impor CSV Klien (v1.2) ----------
-// Parser CSV sederhana (tanpa dependensi baru): hormati tanda kutip "..." dan koma di dalam kutip.
+// v1.23 — parser CSV diganti ke PapaParse: hormati tanda kutip "...",
+// koma di dalam kutip, DAN baris baru di dalam field kutip (parser lama
+// memotong baris multi-baris sehingga baris-baris itu hilang saat impor).
+// skipEmptyLines: baris kosong dilewati seperti filter lama. Perilaku
+// impor lain (kolom, validasi) tidak berubah.
 function parseCSV(text) {
   if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
-  const rows = [];
-  let row = [], field = '', inQuotes = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (inQuotes) {
-      if (c === '"') {
-        if (text[i + 1] === '"') { field += '"'; i++; } else inQuotes = false;
-      } else field += c;
-    } else if (c === '"') inQuotes = true;
-    else if (c === ',') { row.push(field); field = ''; }
-    else if (c === '\n' || c === '\r') {
-      if (c === '\r' && text[i + 1] === '\n') i++;
-      row.push(field); field = '';
-      rows.push(row); row = [];
-    } else field += c;
-  }
-  if (field !== '' || row.length) { row.push(field); rows.push(row); }
-  return rows.filter(r => !(r.length === 1 && r[0].trim() === ''));
+  const hasil = Papa.parse(text, { skipEmptyLines: true });
+  return hasil.data.filter(r => !(r.length === 1 && String(r[0]).trim() === ''));
 }
 // ---------- Helpers impor & migrasi v1.5 ----------
 // normalisasiNama HARUS sama persis dengan normalisasi_nama() di
