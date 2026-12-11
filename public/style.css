@@ -2,21 +2,25 @@
 /* v1.21 — UI/UX clean & bold: skala tipografi lebih berani, spacing konsisten,
    kartu lebih bersih, status lebih jelas. Hanya lapisan presentasi — tanpa
    perubahan fitur, skema, atau data. Brand navy + emas dipertahankan. */
+/* v1.27 — gaya Stripe: token canvas #F6F9FC / hairline #E3E8EE, radius kartu
+   12px, tombol pill emas, angka besar 34px/300 tabular, teks dipendekkan
+   (CATATAN-v127-teks.md). Tanpa perubahan API/skema/data/matriks. */
 :root{
   --navy-900:#081426; --navy:#0B1F3A; --navy-2:#0F2A4A; --navy-3:#16365E; --navy-4:#1E4A75;
-  --gold:#C9A227; --gold-2:#E7CE6B; --gold-soft:#FBF6DF;
-  --ink:#0F172A; --ink-2:#334155; --muted:#64748B; --faint:#94A3B8;
-  --line:#E2E8F0; --line-2:#EDF1F6; --bg:#F2F5F9; --card:#FFFFFF;
+  --gold:#C9A227; --gold-2:#E7CE6B; --gold-deep:#A8861D; --gold-soft:#F7EFD2;
+  --ink:#0F172A; --ink-2:#273951; --muted:#64748D; --faint:#94A3B8;
+  --canvas:#FFFFFF; --canvas-soft:#F6F9FC; --hairline:#E3E8EE;
+  --line:#E3E8EE; --line-2:#EDF1F6; --bg:#F6F9FC; --card:#FFFFFF;
   --emerald:#0E9F6E; --emerald-soft:#E6F7EF; --amber:#D97706; --amber-soft:#FEF3C7;
   --red:#DC2626; --red-soft:#FEE2E2; --sky:#0284C7; --sky-soft:#E0F2FE;
-  --violet:#7C3AED; --violet-soft:#EDE9FE; --slate-soft:#F1F5F9;
-  --shadow-sm:0 1px 2px rgba(11,31,58,.05),0 1px 3px rgba(11,31,58,.07);
-  --shadow:0 6px 18px rgba(11,31,58,.09),0 1px 3px rgba(11,31,58,.06);
-  --shadow-lg:0 18px 40px rgba(11,31,58,.18);
-  --r:18px; --r-sm:10px;
+  --violet:#7C3AED; --violet-soft:#EDE9FE; --slate-soft:#C7D2DE;
+  --shadow-sm:rgba(0,55,112,.08) 0 1px 3px;
+  --shadow:rgba(0,55,112,.08) 0 8px 24px,rgba(0,55,112,.04) 0 2px 6px;
+  --shadow-lg:rgba(0,55,112,.12) 0 18px 40px,rgba(0,55,112,.05) 0 2px 8px;
+  --r:12px; --r-sm:6px;
   /* v1.21 — skala spacing & tipografi (satu sumber, dipakai konsisten) */
   --sp-1:8px; --sp-2:12px; --sp-3:16px; --sp-4:20px; --sp-5:24px; --sp-6:32px;
-  --fs-h2:26px; --fs-h3:19px; --fs-stat:38px;
+  --fs-h2:26px; --fs-h3:15px; --fs-stat:34px;
   --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
 }
 *{box-sizing:border-box}
@@ -24,14 +28,14 @@ html{scroll-behavior:smooth}
 /* v1.19 — jaring pengaman terakhir: halaman tidak boleh melebar karena satu
    elemen yang lolos. `clip` (bukan `hidden`) supaya topbar sticky tetap jalan. */
 html,body{overflow-x:clip}
-body{margin:0;font-family:var(--font);background:var(--bg);color:var(--ink);font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
-h1,h2,h3,h4{margin:0 0 8px;line-height:1.2;letter-spacing:-.015em;font-weight:800}
-h2{font-size:var(--fs-h2)} h3{font-size:var(--fs-h3)} h4{font-size:16px}
+body{margin:0;font-family:var(--font);background:var(--bg);color:var(--ink);font-size:15px;line-height:1.4;-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4{margin:0 0 8px;line-height:1.2;letter-spacing:-.02em;font-weight:600}
+h2{font-size:var(--fs-h2)} h3{font-size:var(--fs-h3);font-weight:500;letter-spacing:-.01em} h4{font-size:16px}
 p{margin:0 0 10px}
 a{color:var(--navy-2)}
 button{font-family:var(--font)}
 .hidden{display:none!important}
-.muted{color:var(--muted)} .small{font-size:13px} .tiny{font-size:12px}
+.muted{color:var(--muted)} .small{font-size:13px;line-height:1.5} .tiny{font-size:12px}
 .gold-text{color:var(--gold)}
 /* v1.21 — focus state lebih tegas: cincin emas tebal, terlihat di semua kontrol. */
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:6px}
@@ -52,39 +56,42 @@ button{font-family:var(--font)}
 
 /* ---------- Tombol & form ---------- */
 /* v1.21 — tombol lebih tegas: padding lega, label lebih tebal, bayangan mantap. */
-button.primary{background:linear-gradient(135deg,var(--navy-2),var(--navy));color:#fff;border:0;border-radius:10px;padding:12px 20px;cursor:pointer;font-weight:700;font-size:14.5px;box-shadow:0 4px 12px rgba(11,31,58,.22);transition:transform .15s,box-shadow .15s,filter .15s}
-button.primary:hover{transform:translateY(-1px);filter:brightness(1.12);box-shadow:0 8px 18px rgba(11,31,58,.28)}
-button.primary:active{transform:translateY(0)}
+button.primary{background:var(--gold);color:var(--navy);border:0;border-radius:9999px;padding:8px 16px;min-height:40px;cursor:pointer;font-weight:500;font-size:14px;transition:background .15s,color .15s,transform .15s}
+button.primary:hover{background:var(--gold-deep);color:#fff}
+button.primary:active{transform:translateY(1px)}
 button.primary:disabled{opacity:.6;cursor:wait;transform:none}
-button.gold{background:linear-gradient(135deg,#D9B64A,var(--gold));color:#231F05;border:0;border-radius:10px;padding:12px 20px;cursor:pointer;font-weight:700;font-size:14.5px;box-shadow:0 4px 12px rgba(201,162,39,.35);transition:transform .15s,filter .15s}
-button.gold:hover{transform:translateY(-1px);filter:brightness(1.06)}
-button.danger{background:#B91C1C;color:#fff;border:0;border-radius:10px;padding:12px 20px;cursor:pointer;font-weight:700;font-size:14.5px;box-shadow:0 4px 12px rgba(185,28,28,.25);transition:transform .15s,filter .15s}
-button.danger:hover{background:#991B1B;transform:translateY(-1px);filter:brightness(1.05)}
-button.danger:active{transform:translateY(0)}
+button.gold{background:var(--gold);color:var(--navy);border:0;border-radius:9999px;padding:8px 16px;min-height:40px;cursor:pointer;font-weight:500;font-size:14px;transition:background .15s,color .15s,transform .15s}
+button.gold:hover{background:var(--gold-deep);color:#fff}
+button.gold:active{transform:translateY(1px)}
+button.danger{background:var(--red-soft);color:#991B1B;border:0;border-radius:9999px;padding:8px 16px;min-height:40px;cursor:pointer;font-weight:500;font-size:14px;transition:background .15s,transform .15s}
+button.danger.solid{background:#DC2626;color:#fff}
+button.danger.solid:hover{background:#B91C1C}
+button.danger:hover{background:#FECACA}
+button.danger:active{transform:translateY(1px)}
 button.danger:disabled{opacity:.6;cursor:wait;transform:none}
-button.ghost{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:9px 14px;cursor:pointer;font-weight:650;color:var(--ink-2);transition:border-color .15s,background .15s,transform .15s}
-button.ghost:hover{border-color:var(--navy-2);background:#F8FAFC;transform:translateY(-1px)}
+button.ghost{border:1px solid var(--hairline);background:#fff;border-radius:9999px;padding:8px 16px;min-height:40px;cursor:pointer;font-weight:500;font-size:14px;color:var(--ink-2);transition:border-color .15s,background .15s}
+button.ghost:hover{background:var(--canvas-soft)}
 button.ghost.light{border-color:rgba(255,255,255,.4);background:transparent;color:#fff}
 button.ghost.light:hover{border-color:#fff;background:rgba(255,255,255,.1)}
-button.sm{padding:7px 12px;font-size:13px;border-radius:8px}
+button.sm{padding:6px 12px;font-size:13px;min-height:32px}
 .icon-btn{border:0;background:transparent;font-size:22px;line-height:1;cursor:pointer;color:var(--muted);border-radius:8px;padding:4px 8px}
-.icon-btn:hover{color:var(--ink);background:var(--slate-soft)}
-label{display:block;font-size:13px;font-weight:700;margin:10px 0 5px;color:var(--ink-2)}
+.icon-btn:hover{color:var(--ink);background:var(--canvas-soft)}
+label{display:block;font-size:13.5px;font-weight:600;margin:10px 0 5px;color:var(--ink-2)}
 label .req{color:var(--red)}
-input,select,textarea{width:100%;padding:11px 13px;border:1.5px solid #CBD5E1;border-radius:10px;font-size:14.5px;background:#fff;color:var(--ink);font-family:var(--font);transition:border-color .15s,box-shadow .15s}
-input:focus,select:focus,textarea:focus{outline:none;border-color:var(--navy-2);box-shadow:0 0 0 3px rgba(15,42,74,.14),0 0 0 5px rgba(201,162,39,.18)}
+input,select,textarea{width:100%;padding:8px 12px;border:1px solid #CBD5E1;border-radius:6px;font-size:15px;background:#fff;color:var(--ink);font-family:var(--font);transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--navy-2);box-shadow:0 0 0 3px rgba(201,162,39,.18)}
 input.invalid,select.invalid{border-color:var(--red);box-shadow:0 0 0 3px rgba(220,38,38,.12)}
 .field-err{color:var(--red);font-size:12.5px;margin-top:4px;display:none}
 .field-err.show{display:block}
-.hint{font-size:12.5px;color:var(--muted);margin-top:4px}
+.hint{font-size:13px;line-height:1.5;color:var(--muted);margin-top:4px}
 input[type=file]{padding:8px}
 input[type=checkbox]{width:auto}
 
 /* ---------- Kartu & grid ---------- */
 /* v1.21 — kartu lebih bersih: padding lega, batas halus, bayangan lembut. */
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:var(--sp-5);margin-bottom:var(--sp-3);box-shadow:var(--shadow-sm)}
+.card{background:var(--card);border:1px solid var(--hairline);border-radius:var(--r);padding:22px 24px;margin-bottom:var(--sp-3);box-shadow:var(--shadow-sm)}
 .card.hoverable{transition:transform .18s,box-shadow .18s}
-.card.hoverable:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.card.hoverable:hover{transform:none;border-color:#D3B558;box-shadow:var(--shadow-sm)}
 .card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:10px}
 .card-head h3{margin:0}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:var(--sp-3)}
@@ -96,31 +103,30 @@ input[type=checkbox]{width:auto}
 .auth-wrap{min-height:100vh;display:grid;grid-template-columns:minmax(440px,44%) 1fr;background:#fff}
 .auth-left{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:40px 28px;background:#fff;min-height:100vh}
 .login-head{text-align:center}
-.login-logo-box{width:76px;height:76px;margin:0 auto 16px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:18px;display:grid;place-items:center;padding:12px}
+.login-logo-box{width:76px;height:76px;margin:0 auto 16px;background:var(--canvas-soft);border:1px solid var(--hairline);border-radius:18px;display:grid;place-items:center;padding:12px}
 .login-logo-box img{width:100%;height:100%;display:block}
 .login-head h1{font-size:30px;letter-spacing:.12em;margin:0;color:#0F172A}
 .login-head p{margin:8px 0 0;color:#64748B;font-size:14px}
-.login-card{width:100%;max-width:400px;background:#fff;border:1px solid #E2E8F0;border-radius:16px;padding:28px 26px;box-shadow:0 10px 30px rgba(15,23,42,.08);animation:popIn .5s cubic-bezier(.2,.7,.3,1) both}
+.login-card{width:100%;max-width:400px;background:#fff;border:1px solid var(--hairline);border-radius:12px;padding:28px 26px;box-shadow:var(--shadow-sm);animation:popIn .5s cubic-bezier(.2,.7,.3,1) both}
 .login-card h2{font-size:19px;margin:0 0 4px;text-align:center}
 .login-card .sub{color:#64748B;font-size:13.5px;margin:0 0 18px;text-align:center}
 .login-card label{display:block;font-size:13.5px;font-weight:600;margin:14px 0 6px;color:#334155}
 .login-card label:first-of-type{margin-top:0}
-.login-card .primary{width:100%;margin-top:16px;padding:12px;background:var(--navy);box-shadow:none}
-.login-card .primary:hover{filter:brightness(1.25)}
+.login-card .primary{width:100%;margin-top:16px}
 .field{position:relative;display:flex;align-items:center}
 .field>svg{position:absolute;left:12px;width:18px;height:18px;color:#94A3B8;flex:none;pointer-events:none}
 .field input{padding-left:38px}
 .field input[type=password],.field input[type=text]{padding-right:42px}
 .eye-btn{position:absolute;right:6px;width:32px;height:32px;border:0;background:transparent;color:#94A3B8;cursor:pointer;display:grid;place-items:center;border-radius:8px;padding:0}
-.eye-btn:hover{color:var(--navy-2);background:#F1F5F9}
+.eye-btn:hover{color:var(--navy-2);background:var(--canvas-soft)}
 .eye-btn svg{width:18px;height:18px}
 .field-label-row{display:flex;justify-content:space-between;align-items:baseline;margin:14px 0 6px}
 .field-label-row label{margin:0}
 .field-label-row a{font-size:13px;color:var(--navy-2);text-decoration:none;font-weight:600}
 .field-label-row a:hover{text-decoration:underline}
-.auth-accounts{margin-top:18px;background:var(--gold-soft);border:1px solid #EDE3A8;border-radius:12px;padding:12px 14px;font-size:13px;color:#57534E;line-height:1.6}
+.auth-accounts{margin-top:18px;background:var(--gold-soft);border:1px solid #EDE3A8;border-radius:12px;padding:12px 14px;font-size:12.5px;color:var(--muted);line-height:1.6}
 .auth-accounts b{color:var(--ink)}
-.login-foot{margin-top:auto;width:100%;padding-top:16px;border-top:1px solid var(--line);text-align:center;font-size:13px;color:var(--muted);line-height:1.6}
+.login-foot{margin-top:auto;width:100%;padding-top:16px;border-top:1px solid var(--line);text-align:center;font-size:12.5px;color:var(--muted);line-height:1.6}
 .auth-right{position:relative;min-height:100vh;background:#0B1F3A;display:flex;flex-direction:column;justify-content:space-between;padding:36px 44px;color:#fff;overflow:hidden}
 /* v1.26.2 — latar login bergerak (Ken Burns pelan): gambar dipindah ke
    ::after supaya bisa dianimasikan dengan transform (GPU), teks & gradasi
@@ -140,20 +146,20 @@ input[type=checkbox]{width:auto}
 @media(max-width:860px){.auth-wrap{grid-template-columns:1fr}.auth-right{display:none}.auth-left{padding:28px 18px;gap:20px}}
 
 /* ---------- App shell: sidebar + topbar ---------- */
-.app-shell{display:grid;grid-template-columns:264px 1fr;min-height:100vh}
-.sidebar{background:linear-gradient(180deg,var(--navy-900),var(--navy) 55%,var(--navy-2));color:#E2E8F0;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;z-index:40}
+.app-shell{display:grid;grid-template-columns:228px 1fr;min-height:100vh}
+.sidebar{background:var(--navy);color:#E2E8F0;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;z-index:40}
 .side-brand{display:flex;align-items:center;gap:11px;padding:22px 18px 16px;border-bottom:1px solid rgba(255,255,255,.09)}
 .brand-logo{display:grid;place-items:center;flex:none}
 .brand-logo img{width:100%;height:100%;display:block}
-.side-brand .brand-logo{width:44px;height:44px}
+.side-brand .brand-logo{width:40px;height:40px}
 .side-brand h1{font-size:19px;letter-spacing:.12em;margin:0;color:#fff}
 .side-brand small{display:block;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold-2);font-weight:600}
 .side-nav{padding:14px 12px;display:flex;flex-direction:column;gap:4px;flex:1;overflow-y:auto}
 .side-nav .nav-label{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8CA3C0;padding:10px 10px 6px;font-weight:700}
-.side-nav button{display:flex;align-items:center;gap:11px;width:100%;text-align:left;background:transparent;border:0;border-left:3px solid transparent;color:#CBD5E1;border-radius:10px;padding:12px 12px;cursor:pointer;font-size:15px;font-weight:600;transition:background .15s,color .15s,border-color .15s}
+.side-nav button{display:flex;align-items:center;gap:11px;width:100%;text-align:left;background:transparent;border:0;border-left:3px solid transparent;color:#CBD5E1;border-radius:8px;padding:9px 12px;min-height:38px;cursor:pointer;font-size:14px;font-weight:600;transition:background .15s,color .15s,border-color .15s}
 .side-nav button svg{flex:none;opacity:.85}
-.side-nav button:hover{background:rgba(255,255,255,.07);color:#fff}
-.side-nav button.active{background:linear-gradient(90deg,rgba(201,162,39,.22),rgba(201,162,39,.06));color:#fff;border-left-color:var(--gold);font-weight:700}
+.side-nav button:hover{background:rgba(255,255,255,.06);color:#fff}
+.side-nav button.active{background:rgba(255,255,255,.09);color:#fff;border-left-color:var(--gold);font-weight:700}
 .side-nav button.active svg{color:var(--gold-2)}
 .side-user{margin:12px;padding:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:14px}
 .side-user .row{display:flex;gap:11px;align-items:center}
@@ -163,27 +169,28 @@ input[type=checkbox]{width:auto}
 .side-user .logout{width:100%;margin-top:12px}
 .app-main{min-width:0;display:flex;flex-direction:column;min-height:100vh}
 /* v1.21 — topbar lebih tegas: judul lebih besar & tebal, bayangan halus pemisah. */
-.topbar{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);box-shadow:0 1px 8px rgba(11,31,58,.05);padding:16px 26px;display:flex;align-items:center;gap:16px}
-.topbar h1{font-size:21px;margin:0}
+.topbar{position:sticky;top:0;z-index:30;background:#fff;border-bottom:1px solid var(--hairline);padding:12px 28px;display:flex;align-items:center;gap:16px}
+.topbar h1{font-size:20px;font-weight:600;letter-spacing:-.02em;margin:0}
 .topbar .sub{font-size:13.5px;color:var(--muted);margin:0}
+.topbar .sub:empty{display:none}
 .topbar .spacer{flex:1}
-.date-chip{display:flex;align-items:center;gap:8px;background:var(--slate-soft);border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:600;color:var(--ink-2);white-space:nowrap}
+.date-chip{display:flex;align-items:center;gap:8px;background:var(--canvas-soft);border:1px solid var(--hairline);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:600;color:var(--ink-2);white-space:nowrap}
 .user-chip{display:flex;align-items:center;gap:9px;font-size:13.5px;font-weight:600;background:none;border:1px solid transparent;border-radius:999px;padding:6px 10px 6px 6px;cursor:pointer;color:var(--ink);font-family:inherit}
-.user-chip:hover{background:var(--slate-soft)}
+.user-chip:hover{background:var(--canvas-soft)}
 .user-chip:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .user-chip .chip-caret{font-size:11px;color:var(--muted);line-height:1}
 /* v1.22 — dropdown badge user (09:12 WIB): menu Profil/Logout di bawah chip, rata kanan. */
 .user-menu{position:relative}
 .user-dropdown{position:absolute;right:0;top:calc(100% + 8px);min-width:180px;max-width:calc(100vw - 24px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-lg);padding:6px;z-index:60}
 .user-dropdown button{display:block;width:100%;text-align:left;background:none;border:0;padding:10px 12px;border-radius:8px;font-size:14px;font-weight:600;color:var(--ink);cursor:pointer;font-family:inherit}
-.user-dropdown button:hover{background:var(--slate-soft)}
+.user-dropdown button:hover{background:var(--canvas-soft)}
 .hamburger{display:none;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 11px;cursor:pointer;font-size:18px;line-height:1}
-.app-main main{padding:24px 26px 32px;max-width:1180px;width:100%;margin:0 auto}
+.app-main main{padding:30px 28px 24px;max-width:1180px;width:100%;margin:0 auto}
 /* v1.22 — footer profesional (09:11/09:12 WIB): teks pendek
    'MONALISA • Bapas Kelas I Jakarta Barat', brand navy/emas, satu
    komponen untuk app shell + halaman login (.login-foot). */
-.app-foot{margin-top:auto;padding:16px 26px;color:var(--muted);font-size:13px;line-height:1.6;border-top:1px solid var(--line);text-align:center;background:var(--card)}
-.app-foot b,.login-foot b{color:var(--navy);font-weight:800;letter-spacing:.05em}
+.app-foot{margin-top:auto;padding:16px 26px;color:var(--muted);font-size:12.5px;line-height:1.6;border-top:1px solid var(--line);text-align:center;background:var(--card)}
+.app-foot b,.login-foot b{color:var(--ink-2);font-weight:600;letter-spacing:.1em}
 .app-foot .foot-sep,.login-foot .foot-sep{color:var(--gold);font-weight:800;margin:0 2px}
 @media(max-width:900px){
   .app-shell{grid-template-columns:1fr}
@@ -203,29 +210,33 @@ input[type=checkbox]{width:auto}
 .avatar.av-0{background:#0F2A4A}.avatar.av-1{background:#0E7490}.avatar.av-2{background:#0E9F6E}.avatar.av-3{background:#B45309}.avatar.av-4{background:#7C3AED}.avatar.av-5{background:#BE185D}
 /* v1.21 — lencana status lebih jelas: teks lebih gelap & tebal, garis tepi halus
    supaya warna status terbaca sekilas (tetap palet yang sama). */
-.badge{display:inline-flex;align-items:center;gap:5px;background:var(--emerald-soft);color:#065F46;border-radius:999px;padding:4px 11px;font-size:12px;font-weight:700;white-space:nowrap;box-shadow:inset 0 0 0 1px rgba(6,95,70,.18)}
+.badge{display:inline-flex;align-items:center;gap:5px;background:var(--emerald-soft);color:#065F46;border-radius:999px;padding:4px 11px;font-size:12px;font-weight:600;white-space:nowrap;box-shadow:inset 0 0 0 1px rgba(6,95,70,.18)}
 .badge.warn{background:var(--amber-soft);color:#92400E;box-shadow:inset 0 0 0 1px rgba(146,64,14,.22)}
 .badge.danger{background:var(--red-soft);color:#991B1B;box-shadow:inset 0 0 0 1px rgba(153,27,27,.2)}
 .badge.info{background:var(--sky-soft);color:#075985;box-shadow:inset 0 0 0 1px rgba(7,89,133,.2)}
 .badge.violet{background:var(--violet-soft);color:#5B21B6;box-shadow:inset 0 0 0 1px rgba(91,33,182,.2)}
-.badge.slate{background:var(--slate-soft);color:var(--ink-2);box-shadow:inset 0 0 0 1px rgba(51,65,85,.16)}
+.badge.slate{background:var(--line-2);color:var(--ink-2);box-shadow:inset 0 0 0 1px rgba(51,65,85,.16)}
 .badge.gold{background:var(--gold-soft);color:#713F12;box-shadow:inset 0 0 0 1px rgba(113,63,18,.22)}
 .badge .dot{width:7px;height:7px;border-radius:50%;background:currentColor}
-.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:600;color:var(--ink-2)}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--hairline);background:#fff;border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:600;color:var(--ink-2)}
 /* ---------- v1.10: Fungsi Tugas ---------- */
 /* Chip fungsi manual (emas) vs otomatis dari jabatan (netral). */
-.chip.gold{border-color:var(--gold);background:var(--gold-soft);color:var(--navy-2)}
+.chip.gold{border-color:var(--gold);background:var(--gold-soft);color:#713F12}
 
 /* ---------- KPI / stat ---------- */
 /* v1.21 — angka metrik hero: besar & ekstra tebal, label lebih gelap supaya
    hierarki terbaca; ikon lebih besar, padding lega. */
-.stat{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:20px;box-shadow:var(--shadow-sm);position:relative;overflow:hidden;transition:transform .18s,box-shadow .18s}
-.stat:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
-.stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--accent,var(--navy-2))}
+.stat{background:#fff;border:1px solid var(--hairline);border-radius:var(--r);padding:20px 22px 18px;box-shadow:var(--shadow-sm);position:relative;overflow:hidden;transition:border-color .15s,box-shadow .15s}
+.stat:hover{border-color:#D3B558;box-shadow:var(--shadow-sm)}
 .stat .stat-icon{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;margin-bottom:12px;background:var(--accent-soft,var(--sky-soft));color:var(--accent,var(--navy-2))}
-.stat b{font-size:var(--fs-stat);font-weight:800;display:block;line-height:1.02;letter-spacing:-.03em}
-.stat span{font-size:14px;color:var(--ink-2);font-weight:650}
-.stat .stat-sub{font-size:12.5px;color:var(--muted);margin-top:5px;line-height:1.5}
+.stat b{font-size:var(--fs-stat);font-weight:300;display:block;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stat span{font-size:12.5px;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.04em}
+.stat .stat-sub{font-size:13px;color:var(--muted);margin-top:3px;line-height:1.5}
+.stat.clickable{cursor:pointer}
+.stat.clickable .stat-label{display:block}
+.stat.clickable .stat-label::after{content:"›";float:right;color:#C7D2DE;font-size:18px;line-height:1;font-weight:400}
+.stat.clickable:hover .stat-label::after{color:var(--gold)}
+.stat .stat-keep{text-transform:none}
 .stat.accent-gold{--accent:var(--gold);--accent-soft:var(--gold-soft)}
 .stat.accent-green{--accent:var(--emerald);--accent-soft:var(--emerald-soft)}
 .stat.accent-amber{--accent:var(--amber);--accent-soft:var(--amber-soft)}
@@ -238,10 +249,10 @@ input[type=checkbox]{width:auto}
 .pipe-step:first-child::before{display:none}
 .pipe-step.done::before{background:var(--emerald)}
 .pipe-step.active::before{background:linear-gradient(90deg,var(--emerald),var(--gold))}
-.pipe-dot{position:relative;z-index:1;width:31px;height:31px;border-radius:50%;margin:0 auto 7px;display:grid;place-items:center;font-size:13px;font-weight:700;background:#fff;border:2.5px solid var(--line);color:var(--faint)}
+.pipe-dot{position:relative;z-index:1;width:31px;height:31px;border-radius:50%;margin:0 auto 7px;display:grid;place-items:center;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;background:#fff;border:2.5px solid var(--line);color:var(--faint)}
 .pipe-step.done .pipe-dot{background:var(--emerald);border-color:var(--emerald);color:#fff}
 .pipe-step.active .pipe-dot{background:var(--gold);border-color:var(--gold);color:#231F05;box-shadow:0 0 0 5px rgba(201,162,39,.22)}
-.pipe-step .pipe-label{font-size:11.5px;font-weight:650;color:var(--muted);line-height:1.25}
+.pipe-step .pipe-label{font-size:12.5px;font-weight:500;color:var(--muted);line-height:1.25}
 .pipe-step.done .pipe-label{color:var(--emerald)}
 .pipe-step.active .pipe-label{color:var(--ink)}
 .pipe-desc{font-size:13px;color:var(--muted);background:var(--gold-soft);border:1px solid #EDE3A8;border-radius:10px;padding:10px 13px;margin-top:10px}
@@ -254,10 +265,11 @@ input[type=checkbox]{width:auto}
 .chart-wrap{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
 .donut{flex:none}
 .donut circle{transition:stroke-dasharray .7s ease}
-.legend{list-style:none;padding:0;margin:0;display:grid;gap:7px;font-size:13.5px}
+.legend{list-style:none;padding:0;margin:0;display:grid;gap:7px;font-size:13.5px;color:var(--ink-2)}
 .legend li{display:flex;align-items:center;gap:8px}
-.legend .sw{width:11px;height:11px;border-radius:3px;flex:none}
-.legend b{margin-left:auto;padding-left:14px}
+.legend .sw{width:9px;height:9px;border-radius:3px;flex:none}
+.legend b{margin-left:auto;padding-left:14px;font-variant-numeric:tabular-nums}
+.bar-row b{font-variant-numeric:tabular-nums}
 .bar-row{display:grid;grid-template-columns:130px 1fr 44px;gap:10px;align-items:center;margin-bottom:11px;font-size:13.5px}
 .bar-track{height:12px;background:var(--line-2);border-radius:8px;overflow:hidden}
 .bar-fill{height:100%;border-radius:8px;background:linear-gradient(90deg,var(--navy-2),var(--navy-4));transition:width .7s cubic-bezier(.2,.7,.3,1)}
@@ -267,18 +279,18 @@ input[type=checkbox]{width:auto}
 /* ---------- Tabel ---------- */
 /* v1.9 polish: header menempel saat scroll, wadah bisa di-scroll vertikal +
    horizontal dengan scrollbar rapi, zebra + hover halus, kolom aksi aman. */
-.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:14px;max-height:560px;scrollbar-width:thin;scrollbar-color:#CBD5E1 transparent}
+.table-wrap{overflow:auto;border:1px solid var(--hairline);border-radius:12px;max-height:560px;scrollbar-width:thin;scrollbar-color:#CBD5E1 transparent}
 .table-wrap::-webkit-scrollbar{width:10px;height:10px}
 .table-wrap::-webkit-scrollbar-thumb{background:#CBD5E1;border-radius:8px;border:2px solid #fff}
 .table-wrap::-webkit-scrollbar-thumb:hover{background:#94A3B8}
 .table-wrap::-webkit-scrollbar-track{background:transparent}
-table{width:100%;border-collapse:collapse;font-size:14.5px;background:#fff}
+table{width:100%;border-collapse:collapse;font-size:14px;background:#fff;font-variant-numeric:tabular-nums}
 th,td{border-bottom:1px solid var(--line-2);padding:12px 14px;text-align:left;vertical-align:middle}
-th{font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);font-weight:700;background:#EFF3F8;white-space:nowrap;border-bottom:2px solid var(--line)}
-.table-wrap thead th{position:sticky;top:0;z-index:2;box-shadow:0 1px 0 var(--line)}
+th{font-size:12.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:600;background:#fff;white-space:nowrap;border-bottom:1px solid var(--hairline)}
+.table-wrap thead th{position:sticky;top:0;z-index:2;box-shadow:0 1px 0 var(--hairline)}
 tbody tr{transition:background .12s}
 tbody tr:nth-child(even){background:#FAFBFC}
-tbody tr:hover{background:#EFF6FF}
+tbody tr:hover{background:#F6F9FC}
 tbody tr:last-child td{border-bottom:0}
 td.actions,th.actions{white-space:nowrap;text-align:right}
 td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
@@ -314,9 +326,9 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
 
 /* ---------- Tabs ---------- */
 /* v1.9 polish: tab aktif jelas — latar emas muda + teks navy + garis emas. */
-.tabs{display:flex;gap:4px;border-bottom:1.5px solid var(--line);margin-bottom:18px;overflow-x:auto;scrollbar-width:thin}
+.tabs{display:flex;gap:4px;border-bottom:1.5px solid var(--hairline);margin-bottom:18px;overflow-x:auto;scrollbar-width:thin}
 .tabs button{border:0;background:transparent;padding:10px 14px;font-size:14px;font-weight:650;color:var(--muted);cursor:pointer;border-bottom:2.5px solid transparent;margin-bottom:-1.5px;white-space:nowrap;border-radius:8px 8px 0 0;transition:background .15s,color .15s}
-.tabs button:hover{color:var(--ink);background:#F1F5F9}
+.tabs button:hover{color:var(--ink);background:var(--canvas-soft)}
 .tabs button.active{color:var(--navy-2);border-bottom-color:var(--gold);background:var(--gold-soft)}
 .tabs button:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
 
@@ -327,13 +339,13 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
 .timeline li:last-child{padding-bottom:2px}
 
 /* ---------- v1.12 — Chat diskusi anev ---------- */
-.chat-wrap{display:flex;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto;padding:12px;background:var(--slate-soft);border:1px solid var(--line);border-radius:var(--r-sm)}
-.chat-bubble{max-width:85%;padding:8px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);white-space:pre-wrap;word-break:break-word}
+.chat-wrap{display:flex;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto;padding:12px;background:var(--canvas-soft);border:1px solid var(--hairline);border-radius:var(--r-sm)}
+.chat-bubble{max-width:85%;padding:8px 12px;border-radius:12px;background:var(--card);border:1px solid var(--hairline);white-space:pre-wrap;word-break:break-word}
 .chat-bubble.chat-me{align-self:flex-end;background:var(--navy);color:#fff;border-color:var(--navy)}
 .chat-bubble.chat-me .chat-meta{color:var(--gold-2)}
 .chat-bubble.chat-other{align-self:flex-start}
 .chat-meta{font-size:11px;color:var(--muted);margin-bottom:2px}
-.chat-sistem{align-self:center;text-align:center;font-size:12px;color:var(--muted);background:var(--card);border:1px dashed var(--line);border-radius:8px;padding:6px 10px;max-width:95%}
+.chat-sistem{align-self:center;text-align:center;font-size:12px;color:var(--muted);background:var(--card);border:1px dashed var(--hairline);border-radius:8px;padding:6px 10px;max-width:95%}
 .chat-input-row{display:flex;gap:8px;margin-top:8px}
 .chat-input-row input{flex:1;min-width:0}
 .list-row{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line-2)}
@@ -345,9 +357,9 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
 /* ---------- Modal & toast ---------- */
 .modal-root{position:fixed;inset:0;z-index:100;display:flex;align-items:flex-start;justify-content:center;padding:40px 16px}
 .modal-backdrop{position:absolute;inset:0;background:rgba(8,20,38,.55);backdrop-filter:blur(2px);animation:fadeIn .2s both}
-.modal{position:relative;background:#fff;border-radius:18px;box-shadow:var(--shadow-lg);width:100%;max-width:560px;max-height:calc(100vh - 80px);overflow-y:auto;animation:popIn .25s cubic-bezier(.2,.7,.3,1) both}
+.modal{position:relative;background:#fff;border-radius:12px;box-shadow:var(--shadow-lg);width:100%;max-width:560px;max-height:calc(100vh - 80px);overflow-y:auto;animation:popIn .25s cubic-bezier(.2,.7,.3,1) both}
 .modal-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:18px 22px 0}
-.modal-head h3{margin:0;font-size:18px}
+.modal-head h3{margin:0;font-size:18px;font-weight:600;letter-spacing:-.01em}
 .modal-body{padding:8px 22px 22px}
 .modal-foot{display:flex;justify-content:flex-end;gap:9px;padding:0 22px 20px}
 #toastRoot{position:fixed;bottom:20px;right:20px;z-index:200;display:flex;flex-direction:column;gap:9px;max-width:min(380px,calc(100vw - 32px))}
@@ -358,11 +370,11 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
 .toast.out{opacity:0;transform:translateX(20px);transition:all .3s}
 
 /* ---------- Alert, skeleton, empty ---------- */
-.alert{background:#FEF2F2;border:1px solid #FECACA;color:#991B1B;border-radius:10px;padding:11px 14px;margin-bottom:12px;font-size:14px}
-.ok{background:#F0FDF4;border:1px solid #BBF7D0;color:#166534;border-radius:10px;padding:11px 14px;margin-bottom:12px;font-size:14px}
-.notice{background:var(--sky-soft);border:1px solid #BAE6FD;color:#0C4A6E;border-radius:10px;padding:11px 14px;margin-bottom:12px;font-size:14px}
+.alert{background:#FEF2F2;border:1px solid #FECACA;color:#991B1B;border-radius:8px;padding:11px 14px;margin-bottom:12px;font-size:14px}
+.ok{background:#F0FDF4;border:1px solid #BBF7D0;color:#166534;border-radius:8px;padding:11px 14px;margin-bottom:12px;font-size:14px}
+.notice{background:var(--sky-soft);border:1px solid #BAE6FD;color:#0C4A6E;border-radius:8px;padding:11px 14px;margin-bottom:12px;font-size:14px}
 .skeleton{border-radius:10px;background:linear-gradient(90deg,#E8EDF3 25%,#F4F7FA 50%,#E8EDF3 75%);background-size:200% 100%;animation:shimmer 1.2s infinite}
-.empty{text-align:center;padding:34px 18px;color:var(--muted)}
+.empty{text-align:center;padding:34px 18px;color:var(--muted);font-size:13px}
 .empty .empty-ico{font-size:40px;margin-bottom:8px;opacity:.7}
 .empty b{display:block;color:var(--ink);font-size:15.5px;margin-bottom:4px}
 .kv{display:grid;grid-template-columns:150px 1fr;gap:6px 12px;font-size:14px}
@@ -375,7 +387,7 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
 .divider{height:1px;background:var(--line-2);margin:16px 0}
 .section-label{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--navy-2);font-weight:800;margin:20px 0 10px}
 .btn-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.linklike{border:0;background:none;color:var(--navy-2);cursor:pointer;font-weight:650;font-size:13.5px;padding:0}
+.linklike{border:0;background:none;color:var(--gold-deep);cursor:pointer;font-weight:650;font-size:13.5px;padding:0}
 .linklike:hover{text-decoration:underline}
 
 /* ---------- Print ---------- */
@@ -431,7 +443,7 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
 .mini-step.active .mini-dot{background:var(--gold);border-color:var(--gold);color:#231F05}
 .mini-label{font-size:10px;font-weight:650;color:var(--muted);line-height:1.2}
 .mini-step.active .mini-label{color:var(--ink)}
-.agenda-date{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--slate-soft);border-radius:10px;padding:9px 12px;margin:16px 0 4px}
+.agenda-date{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--canvas-soft);border-radius:12px;padding:9px 12px;margin:16px 0 4px}
 .agenda-date:first-child{margin-top:4px}
 .clickable{cursor:pointer}
 .print-only{display:none}
@@ -444,7 +456,7 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
 
 /* ---------- v1.7: Hak Akses & Manajemen User ---------- */
 .role-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-top:6px}
-.role-card{display:block;position:relative;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;background:#fff;transition:border-color .15s,box-shadow .15s}
+.role-card{display:block;position:relative;border:1.5px solid var(--hairline);border-radius:12px;padding:12px 14px;cursor:pointer;background:#fff;transition:border-color .15s,box-shadow .15s}
 .role-card:hover{border-color:var(--gold)}
 .role-card input{position:absolute;opacity:0;pointer-events:none}
 .role-card b{display:block;font-size:13.5px;margin-bottom:3px}
@@ -486,15 +498,15 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
 .side-nav .nav-label{margin-top:10px}
 .side-nav .nav-label:first-child{margin-top:0}
 .side-nav button span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.side-nav button.active{background:linear-gradient(90deg,rgba(201,162,39,.28),rgba(201,162,39,.08));color:#fff;border-left-color:var(--gold);box-shadow:inset 0 0 0 1px rgba(201,162,39,.18)}
+.side-nav button.active{background:rgba(255,255,255,.09);color:#fff;border-left-color:var(--gold)}
 .nav-badge{display:inline-flex;align-items:center;justify-content:center;min-width:21px;height:21px;padding:0 6px;border-radius:999px;background:var(--gold);color:#231F05;font-size:11.5px;font-weight:800;flex:none}
 /* Checkbox filter di toolbar (mis. "PK kosong") — sejajar dengan select. */
-.chk{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;font-weight:600;color:var(--ink-2);cursor:pointer;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;white-space:nowrap}
-.chk:hover{border-color:var(--navy-2);background:#F8FAFC}
+.chk{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;font-weight:600;color:var(--ink-2);cursor:pointer;padding:8px 12px;border:1px solid var(--hairline);border-radius:8px;background:#fff;white-space:nowrap}
+.chk:hover{border-color:var(--navy-2);background:var(--canvas-soft)}
 .chk input{accent-color:var(--navy-2);width:15px;height:15px;margin:0;cursor:pointer}
 .chk:has(input:checked){border-color:var(--gold);background:var(--gold-soft)}
 /* Pagination: kotak rapi dengan latar, bukan teks melayang. */
-.pager{background:#F8FAFC;border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.pager{background:var(--canvas-soft);border:1px solid var(--hairline);border-radius:12px;padding:9px 12px}
 .pager .btn-row{flex-wrap:nowrap}
 /* Data Referensi: baris cari + filter + tombol tambah sejajar rapi. */
 .ref-toolbar{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px}
@@ -506,7 +518,7 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
 .ref-toolbar .btn-row{align-items:flex-end}
 /* Data Perlu Perbaikan: kotak alasan menonjol + legacy_json. */
 .perb-alasan-box{border-color:#FDE68A;background:var(--gold-soft);color:#713F12}
-.perb-legacy{white-space:pre-wrap;background:var(--slate-soft);padding:10px;border-radius:8px;max-height:180px;overflow:auto}
+.perb-legacy{white-space:pre-wrap;background:var(--canvas-soft);padding:10px;border-radius:8px;max-height:180px;overflow:auto}
 @media print{
   .table-wrap{max-height:none;overflow:visible}
   .table-wrap thead th{position:static}
@@ -517,9 +529,9 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
    karena posisinya lebih bawah di file (spesifisitas sama) — itulah yang
    membuat konten terjepit 244px + ruang kosong di kanan di HP/tablet. */
 @media(max-width:1280px) and (min-width:901px){
-  .app-shell{grid-template-columns:244px 1fr}
+  .app-shell{grid-template-columns:228px 1fr}
   /* v1.21 — samakan dengan skala spacing baru (24px, bukan 20px lama). */
-  .card{padding:var(--sp-5)}
+  .card{padding:22px 24px}
 }
 
 /* ---------- v1.18 — Overlay loading 3D ---------- */
@@ -542,7 +554,7 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
 
 /* ---------- v1.18 — Grafik Monitoring (Chart.js) ---------- */
 .charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px}
-.charts-grid .chart-box{border:1px solid var(--line-2);border-radius:12px;padding:14px;background:#FBFCFE;min-width:0}
+.charts-grid .chart-box{border:1px solid var(--hairline);border-radius:12px;padding:14px;background:#fff;min-width:0}
 .grid-2>*{min-width:0}
 .charts-grid .chart-box h4{margin:0 0 8px;font-size:14.5px}
 .charts-grid .chart-box.wide{grid-column:1/-1}
@@ -552,7 +564,7 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
 @media(max-width:900px){.charts-grid{grid-template-columns:1fr}}
 
 /* ---------- v1.20 — Peta Sebaran Klien (Leaflet lokal) ---------- */
-.peta-map{height:420px;width:100%;max-width:100%;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#E8EEF4;z-index:0}
+.peta-map{height:420px;width:100%;max-width:100%;border:1px solid var(--hairline);border-radius:12px;overflow:hidden;background:#E8EEF4;z-index:0}
 .peta-map .leaflet-container{font-family:inherit}
 .peta-marker-wrap{background:none;border:none}
 .peta-marker{position:relative;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--navy);color:#fff;font-weight:700;font-size:13px;border:2px solid var(--gold);box-shadow:0 2px 10px rgba(11,31,58,.35);cursor:pointer}
@@ -561,7 +573,7 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
 .peta-label-wrap{background:none;border:none}
 .peta-label{transform:translate(-50%,-50%);display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 7px;border-radius:999px;background:var(--navy);color:#fff;font-weight:700;font-size:12px;border:2px solid #fff;box-shadow:0 1px 6px rgba(11,31,58,.4);pointer-events:none;white-space:nowrap}
 .peta-map .leaflet-interactive:focus{outline:2px solid var(--gold);outline-offset:1px}
-.peta-legenda{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:12px;color:var(--muted)}
+.peta-legenda{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:13px;color:var(--muted)}
 .peta-legenda i{display:inline-block;width:16px;height:16px;border-radius:4px;border:1px solid rgba(11,31,58,.25);vertical-align:-3px}
 @keyframes peta-pulse{0%{transform:scale(1);opacity:.9}70%{transform:scale(1.55);opacity:0}100%{transform:scale(1.55);opacity:0}}
 @media(max-width:640px){.peta-map{height:320px}}
@@ -577,7 +589,6 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
 /* Beranda — kartu sambutan hero: aksen emas di atas + angka lebih besar. */
 .dash-hero{border-top:4px solid var(--gold)}
 .dash-hero .card-head h2{font-size:28px}
-.dash-hero .stat b{font-size:40px}
 /* Angka metrik: angka tabular supaya animasi hitung tidak bergoyang. */
 .stat b{font-variant-numeric:tabular-nums}
 /* Beranda — kartu "Perlu perhatian" menonjol: latar emas muda + batas emas,
@@ -587,27 +598,51 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
 .card.attention-card .card-head h3::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--gold);margin-right:9px;vertical-align:1px}
 /* Hierarki kartu: judul kartu tegas, sub-judul kartu lebih terbaca. */
 .card-head .muted{font-size:13.5px}
-.card-head h3{font-size:19px}
+.card-head h3{font-size:15px;font-weight:500;letter-spacing:-.01em}
 /* Baris daftar: nama lebih tegas, meta tetap redup. */
 .list-row b{font-weight:700}
 .list-row .meta{font-size:13px}
 /* Grafik Monitoring: judul kotak grafik lebih tegas. */
-.charts-grid .chart-box h4{margin:0 0 10px;font-size:15.5px;font-weight:800}
-.charts-grid .chart-box{border-radius:14px}
+.charts-grid .chart-box h4{margin:0 0 10px;font-size:15.5px;font-weight:600}
+.charts-grid .chart-box{border-radius:12px}
 /* Modal & toast: judul modal lebih besar, toast lebih tegas. */
-.modal-head h3{font-size:19px}
+.modal-head h3{font-size:18px;font-weight:600;letter-spacing:-.01em}
 .toast{font-weight:600}
 /* Peta: sudut kartu peta selaras dengan kartu lain. */
-.peta-map{border-radius:14px}
+.peta-map{border-radius:12px}
 /* Profil 360: label kunci-jawaban lebih gelap. */
 .kv dt{color:var(--ink-2)}
 /* Toolbar & pager: jarak konsisten dengan skala spacing v1.21. */
 .toolbar{gap:10px}
 .pager{padding:10px 14px}
 /* Kosong: judul empty-state lebih tegas. */
-.empty b{font-size:16.5px}
+.empty b{font-size:15px}
 /* HP (≤640px): angka hero tetap besar tapi tidak memakan tempat. */
 @media(max-width:640px){
   .dash-hero .card-head h2{font-size:22px}
   .dash-hero .stat b{font-size:32px}
 }
+
+
+/* v1.27 — responsif Stripe (§2.11) + kotak saran Fuse (§2.9). */
+@media(max-width:1080px) and (min-width:901px){
+  .grid{grid-template-columns:repeat(2,1fr)}
+  .grid-3{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:860px){
+  .dash-hero .card-head h2{font-size:26px}
+}
+@media(max-width:480px){
+  .stat b{font-size:27px}
+  .dash-hero .stat b{font-size:27px}
+  .grid{gap:12px}
+  .dash-hero .card-head{flex-direction:column;align-items:stretch}
+  .dash-hero .gold{width:100%}
+}
+@media (prefers-reduced-motion:reduce){
+  .anim-in,.anim-in-1,.anim-in-2,.anim-in-3,.anim-in-4,.anim-in-5,.view-enter{animation:none}
+}
+/* v1.27 — kotak saran "Mungkin maksud Anda" (Fuse): kartu ringkas, item pill emas lembut. */
+.saran-box{padding:16px}
+.saran-item{background:var(--gold-soft);color:#A8861D;border-radius:9999px;padding:4px 10px;font-weight:600;text-decoration:none}
+.saran-item:hover{text-decoration:none;color:var(--gold-deep)}

@@ -30,6 +30,23 @@ v1.26.2: latar login bergerak — foto hero dipindah dari .auth-right ke
 geser diagonal, 40 detik bolak-balik, transform saja supaya halus);
 gradasi ::before dan teks tetap diam di atasnya; prefers-reduced-motion
 mematikan gerakannya; di HP panel kanan memang disembunyikan.
+v1.27: gaya Stripe ke seluruh menu (acuan preview Beranda yang
+disetujui Fayhsa + design-md Stripe; branding navy+emas tetap, aksen
+tunggal emas, tanpa font/CDN baru). Token: canvas #FFFFFF, soft
+#F6F9FC, hairline #E3E8EE, kartu putih radius 12px + shadow
+`rgba(0,55,112,.08) 0 1px 3px`, tombol pill emas, angka tabular,
+judul 600 + tracking negatif, sidebar navy solid 228px. Teks
+keterangan dipendekkan/dihapus (subjudul, hint, title) dengan aturan
+"bila ragu, pertahankan" — semua perubahan teks tercatat di
+`tools/CATATAN-v127-teks.md` (203 baris; 5 temuan verifier F1–F5
+diperbaiki sebelum sinkron: 2 tombol danger solid jadi soft,
+definisi klasifikasi Tinggi, 7 tugas kelompok, prosedur transisi
+satu/dua langkah, klausa "siap di-review" dipulihkan). Library
+disesuaikan: Chart.js (font 12, grid #E3E8EE, bar radius 6),
+donut 128px + warna keaktifan emas-navy-abu, Leaflet (panel/legenda
+saja — vendor tidak disentuh), fuse.js (kotak saran), day.js
+(format tetap). Tanpa perubahan API/skema/data/perilaku; server.js
+dan index.html tidak disentuh; kutipan login tidak disentuh.
 
 ## Stack & cara jalan
 - Node.js ≥ 22 LTS (wajib — pakai `node:sqlite` bawaan), Express, SQLite lokal.
