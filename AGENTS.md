@@ -20,6 +20,11 @@ v1.26: logo Kemenimipas asli (Kepmen M.IP-17.UM.01.01/2024) di blok
 PNG, karena push menolak biner); logo Monalisa tetap di tempat lain.
 Data Perlu Perbaikan mengikuti akun login: PK hanya melihat baris yang
 menjadi bagiannya (lihat butir 8).
+v1.26.1: footer selalu di bawah — .app-main min-height:100vh +
+.app-foot margin-top:auto (kolom flex), dan .auth-left min-height:100vh
+untuk halaman login (login-foot sudah margin-top:auto). Tanpa ini footer
+naik ke tengah halaman saat isi pendek: baris grid .app-shell hanya
+setinggi konten, dan di HP sidebar fixed tidak lagi menopang tinggi baris.
 
 ## Stack & cara jalan
 - Node.js ≥ 22 LTS (wajib — pakai `node:sqlite` bawaan), Express, SQLite lokal.

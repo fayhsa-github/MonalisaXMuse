@@ -94,7 +94,7 @@ input[type=checkbox]{width:auto}
 
 /* ---------- Auth (login / ganti password) ---------- */
 .auth-wrap{min-height:100vh;display:grid;grid-template-columns:minmax(440px,44%) 1fr;background:#fff}
-.auth-left{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:40px 28px;background:#fff}
+.auth-left{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:40px 28px;background:#fff;min-height:100vh}
 .login-head{text-align:center}
 .login-logo-box{width:76px;height:76px;margin:0 auto 16px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:18px;display:grid;place-items:center;padding:12px}
 .login-logo-box img{width:100%;height:100%;display:block}
@@ -155,7 +155,7 @@ input[type=checkbox]{width:auto}
 .side-user .meta b{display:block;color:#fff;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .side-user .meta span{font-size:12px;color:#94A3B8}
 .side-user .logout{width:100%;margin-top:12px}
-.app-main{min-width:0;display:flex;flex-direction:column}
+.app-main{min-width:0;display:flex;flex-direction:column;min-height:100vh}
 /* v1.21 — topbar lebih tegas: judul lebih besar & tebal, bayangan halus pemisah. */
 .topbar{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);box-shadow:0 1px 8px rgba(11,31,58,.05);padding:16px 26px;display:flex;align-items:center;gap:16px}
 .topbar h1{font-size:21px;margin:0}
@@ -176,7 +176,7 @@ input[type=checkbox]{width:auto}
 /* v1.22 — footer profesional (09:11/09:12 WIB): teks pendek
    'MONALISA • Bapas Kelas I Jakarta Barat', brand navy/emas, satu
    komponen untuk app shell + halaman login (.login-foot). */
-.app-foot{padding:16px 26px;color:var(--muted);font-size:13px;line-height:1.6;border-top:1px solid var(--line);text-align:center;background:var(--card)}
+.app-foot{margin-top:auto;padding:16px 26px;color:var(--muted);font-size:13px;line-height:1.6;border-top:1px solid var(--line);text-align:center;background:var(--card)}
 .app-foot b,.login-foot b{color:var(--navy);font-weight:800;letter-spacing:.05em}
 .app-foot .foot-sep,.login-foot .foot-sep{color:var(--gold);font-weight:800;margin:0 2px}
 @media(max-width:900px){
