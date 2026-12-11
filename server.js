@@ -2515,7 +2515,12 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   const bebanPKLebih = db.prepare(`SELECT u.id, u.nama, COUNT(k.id) AS jumlah FROM users u LEFT JOIN klien k ON k.pk_id=u.id AND ${klienAktifSQL('k')} WHERE u.peran='PK' AND u.aktif=1 GROUP BY u.id HAVING jumlah > 10 ORDER BY jumlah DESC`).all();
   // v1.9 — Data Perlu Perbaikan: antrean baris manual yang menunggu
   // diverifikasi + klien/Litmas impor yang PK-nya masih kosong.
-  const perbaikanMenunggu = q(`SELECT COUNT(*) c FROM perbaikan_data WHERE status='MENUNGGU'`).c;
+  // v1.26 — hitungan mengikuti akun login (rancangan §2): PK hanya
+  // menghitung baris yang menjadi bagiannya. perbaikanTotal = semua
+  // baris terlihat user itu (semua status) untuk subjudul kartu.
+  const scPerb = perbaikanScopeWhere(req.user, 'p');
+  const perbaikanMenunggu = q(`SELECT COUNT(*) c FROM perbaikan_data p WHERE p.status='MENUNGGU' AND ${scPerb.where}`, scPerb.params).c;
+  const perbaikanTotal = q(`SELECT COUNT(*) c FROM perbaikan_data p WHERE ${scPerb.where}`, scPerb.params).c;
   const pkKosong = {
     klien: q(`SELECT COUNT(*) c FROM klien k WHERE k.pk_id IS NULL AND ${s.where}`, s.params).c,
     litmas: q(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE l.pk_id IS NULL AND ${s.where}`, s.params).c,
@@ -2540,7 +2545,7 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
       belum_aktif: q(`SELECT COUNT(*) c FROM klien k WHERE ${wKat} AND NOT (${klienPernahDibimbingSQL('k')}) AND NOT (${bebasMurniSQL('k')})`, pKat).c,
     };
   }
-  res.json({ totalKlien, klienAktif, klienBerakhir, klienPembimbinganBerakhir, klienBebasMurni, klienBelumAktif, klienAktifTerverifikasi, perKategori, residivisData, residivisGanda, litmasJalan, litmasDeadline, jadwalHariIni, akhirBimbingan, akhirBimbinganJumlah, wajlapTanpaTglMulai, litmasRincian, pengakhiranH7, antreanRegistrasi, tugasBaru: { jumlah: tugasBaruJumlah, items: tugasBaruItems }, izinAktif, pengawasanAktif, verifikasiPencabutan, litmasMenungguAnev, sidangMenungguFinalisasi, transisiJatuhTempo, bebanPKLebih, perbaikanMenunggu, pkKosong, alurMenungguJadwal, alurPerluPerhatian });
+  res.json({ totalKlien, klienAktif, klienBerakhir, klienPembimbinganBerakhir, klienBebasMurni, klienBelumAktif, klienAktifTerverifikasi, perKategori, residivisData, residivisGanda, litmasJalan, litmasDeadline, jadwalHariIni, akhirBimbingan, akhirBimbinganJumlah, wajlapTanpaTglMulai, litmasRincian, pengakhiranH7, antreanRegistrasi, tugasBaru: { jumlah: tugasBaruJumlah, items: tugasBaruItems }, izinAktif, pengawasanAktif, verifikasiPencabutan, litmasMenungguAnev, sidangMenungguFinalisasi, transisiJatuhTempo, bebanPKLebih, perbaikanMenunggu, perbaikanTotal, pkKosong, alurMenungguJadwal, alurPerluPerhatian });
 });
 
 // ---------- Referensi (Master Data) ----------
@@ -5893,6 +5898,25 @@ app.post('/api/import/sidang-tpp', requireAuth, requireRoles('KEPALA', 'KASI', '
 const PERBAIKAN_LIHAT_ROLES = ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU'];
 const PERBAIKAN_UBAH_ROLES = ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'ADMIN_TU'];
 const PERBAIKAN_TERAPKAN_ROLES = ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'ADMIN_TU'];
+// v1.26 — scope Data Perlu Perbaikan untuk PK (rancangan-v126.md §2).
+// PK hanya melihat baris yang menjadi bagiannya: (a) data_json.pk sama
+// dengan nama user login, ATAU (b) nama baris sama dengan nama klien
+// dalam caseload PK, ATAU (c) no_register baris sama dengan
+// no_register_lama/no_registrasi klien dalam caseload PK. Perbandingan
+// nama/nomor toleran huruf besar-kecil + spasi ujung (LOWER+TRIM).
+// Caseload = klienScope: k.pk_id = String(user.id) — SATU definisi
+// dengan daftar klien/dashboard (bukan idMatchSQL; lihat rancangan §5).
+// Peran lain melihat semua baris (where '1=1').
+function perbaikanScopeWhere(user, alias = 'p') {
+  if (user.peran !== 'PK') return { where: '1=1', params: [] };
+  const a = alias;
+  const where = `(
+    LOWER(TRIM(json_extract(${a}.data_json,'$.pk'))) = LOWER(TRIM(?))
+    OR EXISTS (SELECT 1 FROM klien k WHERE k.pk_id = ? AND TRIM(${a}.nama)<>'' AND LOWER(TRIM(k.nama)) = LOWER(TRIM(${a}.nama)))
+    OR (TRIM(COALESCE(${a}.no_register,''))<>'' AND EXISTS (SELECT 1 FROM klien k WHERE k.pk_id = ? AND (LOWER(TRIM(k.no_register_lama)) = LOWER(TRIM(${a}.no_register)) OR LOWER(TRIM(k.no_registrasi)) = LOWER(TRIM(${a}.no_register)))))
+  )`;
+  return { where, params: [user.nama, String(user.id), String(user.id)] };
+}
 const PERBAIKAN_PROGRAMS = ['PB', 'CB', 'CMB', 'ASIMILASI', 'DIVERSI', 'PENGAWASAN', 'KERJA_SOSIAL', 'ANAK_DI_BAWAH_12', 'MUTASI'];
 const normNoReg = (s) => String(s || '').replace(/\s+/g, '').toLowerCase();
 function perbaikanGet(id) {
@@ -6249,21 +6273,29 @@ function perbaikanTerapkanSidang(d, body, req, perbaikanId) {
 // Ringkasan untuk dashboard + kartu halaman: per jenis & per status,
 // plus jumlah klien/Litmas impor yang PK-nya masih kosong.
 app.get('/api/perbaikan/ringkasan', requireAuth, requireMatrix('perbaikan', 'lihat', ...PERBAIKAN_LIHAT_ROLES), (req, res) => {
+  // v1.26 — ringkasan mengikuti akun login (rancangan §2): PK hanya
+  // menghitung baris yang menjadi bagiannya. pk_kosong SENGAJA tetap
+  // global (statistik kualitas data admin, bukan data personal).
+  const sc = perbaikanScopeWhere(req.user, 'p');
   const perJenis = {};
   for (const j of ['KLIEN', 'LITMAS', 'SIDANG_TPP']) {
     perJenis[j] = {
-      menunggu: db.prepare("SELECT COUNT(*) c FROM perbaikan_data WHERE jenis=? AND status='MENUNGGU'").get(j).c,
-      diperbaiki: db.prepare("SELECT COUNT(*) c FROM perbaikan_data WHERE jenis=? AND status='DIPERBAIKI'").get(j).c,
-      ditolak: db.prepare("SELECT COUNT(*) c FROM perbaikan_data WHERE jenis=? AND status='DITOLAK'").get(j).c,
+      menunggu: db.prepare(`SELECT COUNT(*) c FROM perbaikan_data p WHERE p.jenis=? AND p.status='MENUNGGU' AND ${sc.where}`).get(j, ...sc.params).c,
+      diperbaiki: db.prepare(`SELECT COUNT(*) c FROM perbaikan_data p WHERE p.jenis=? AND p.status='DIPERBAIKI' AND ${sc.where}`).get(j, ...sc.params).c,
+      ditolak: db.prepare(`SELECT COUNT(*) c FROM perbaikan_data p WHERE p.jenis=? AND p.status='DITOLAK' AND ${sc.where}`).get(j, ...sc.params).c,
     };
   }
-  const total = db.prepare('SELECT COUNT(*) c FROM perbaikan_data').get().c;
-  const menunggu = db.prepare("SELECT COUNT(*) c FROM perbaikan_data WHERE status='MENUNGGU'").get().c;
+  const total = db.prepare(`SELECT COUNT(*) c FROM perbaikan_data p WHERE ${sc.where}`).get(...sc.params).c;
+  const menunggu = db.prepare(`SELECT COUNT(*) c FROM perbaikan_data p WHERE p.status='MENUNGGU' AND ${sc.where}`).get(...sc.params).c;
+  // v1.26 — top-level diperbaiki/ditolak (scope): selama ini respons
+  // tidak membawanya sehingga subjudul halaman menampilkan "undefined".
+  const diperbaiki = db.prepare(`SELECT COUNT(*) c FROM perbaikan_data p WHERE p.status='DIPERBAIKI' AND ${sc.where}`).get(...sc.params).c;
+  const ditolak = db.prepare(`SELECT COUNT(*) c FROM perbaikan_data p WHERE p.status='DITOLAK' AND ${sc.where}`).get(...sc.params).c;
   const pkKosong = {
     klien: db.prepare('SELECT COUNT(*) c FROM klien WHERE pk_id IS NULL').get().c,
     litmas: db.prepare('SELECT COUNT(*) c FROM litmas WHERE pk_id IS NULL').get().c,
   };
-  res.json({ total, menunggu, per_jenis: perJenis, pk_kosong: pkKosong });
+  res.json({ total, menunggu, diperbaiki, ditolak, per_jenis: perJenis, pk_kosong: pkKosong });
 });
 app.get('/api/perbaikan', requireAuth, requireMatrix('perbaikan', 'lihat', ...PERBAIKAN_LIHAT_ROLES), (req, res) => {
   let where = '1=1'; const params = [];
@@ -6271,15 +6303,26 @@ app.get('/api/perbaikan', requireAuth, requireMatrix('perbaikan', 'lihat', ...PE
   if (req.query.status) { where += ' AND status = ?'; params.push(req.query.status); }
   const q = (req.query.q || '').trim();
   if (q) { where += ' AND (nama LIKE ? OR no_register LIKE ? OR alasan LIKE ?)'; params.push(`%${q}%`, `%${q}%`, `%${q}%`); }
-  const sql = `SELECT id, jenis, status, alasan, sumber, nama, no_register, created_at, diperbaiki_oleh, tgl_perbaiki, catatan_perbaikan FROM perbaikan_data WHERE ${where} ORDER BY id`;
+  // v1.26 — daftar mengikuti akun login (rancangan §2): PK hanya
+  // melihat baris yang menjadi bagiannya.
+  const sc = perbaikanScopeWhere(req.user, 'p');
+  where += ' AND ' + sc.where; params.push(...sc.params);
+  const sql = `SELECT id, jenis, status, alasan, sumber, nama, no_register, created_at, diperbaiki_oleh, tgl_perbaiki, catatan_perbaikan FROM perbaikan_data p WHERE ${where} ORDER BY id`;
   const { page, limit, offset } = pageParams(req);
-  const total = db.prepare(`SELECT COUNT(*) c FROM perbaikan_data WHERE ${where}`).get(...params).c;
+  const total = db.prepare(`SELECT COUNT(*) c FROM perbaikan_data p WHERE ${where}`).get(...params).c;
   const rows = db.prepare(sql + ' LIMIT ? OFFSET ?').all(...params, limit, offset);
   res.json({ rows, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) });
 });
 app.get('/api/perbaikan/:id', requireAuth, requireMatrix('perbaikan', 'lihat', ...PERBAIKAN_LIHAT_ROLES), (req, res) => {
   const row = perbaikanGet(req.params.id);
   if (!row) return res.status(404).json({ error: 'Baris perbaikan tidak ditemukan' });
+  // v1.26 — detail mengikuti akun login (rancangan §2): PK di luar
+  // scope → 403 (pesan umum, tanpa detail internal).
+  if (req.user.peran === 'PK') {
+    const sc = perbaikanScopeWhere(req.user, 'p');
+    const ada = db.prepare(`SELECT 1 AS ada FROM perbaikan_data p WHERE p.id=? AND ${sc.where}`).get(req.params.id, ...sc.params);
+    if (!ada) return res.status(403).json({ error: 'Baris perbaikan ini di luar cakupan Anda' });
+  }
   res.json(perbaikanParse(row));
 });
 // Edit field-field kunci di data_json (hanya baris MENUNGGU). Kunci yang

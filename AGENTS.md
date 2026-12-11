@@ -15,6 +15,11 @@ v1.25: aturan noreg sebagai batas keaktifan + Bebas Murni dilipat ke Berakhir
 (lihat definisi di bawah); kartu Beranda bisa diklik (drill-down ke tabel +
 filter yang sama); jadwal Wajib Lapor bulanan turunan dari tanggal mulai
 pembimbingan (tampilan saja, tidak menulis baris jadwal).
+v1.26: logo Kemenimipas asli (Kepmen M.IP-17.UM.01.01/2024) di blok
+.auth-ministry halaman login + ganti password — ditanam base64 (bukan file
+PNG, karena push menolak biner); logo Monalisa tetap di tempat lain.
+Data Perlu Perbaikan mengikuti akun login: PK hanya melihat baris yang
+menjadi bagiannya (lihat butir 8).
 
 ## Stack & cara jalan
 - Node.js ≥ 22 LTS (wajib — pakai `node:sqlite` bawaan), Express, SQLite lokal.
@@ -40,6 +45,15 @@ pembimbingan (tampilan saja, tidak menulis baris jadwal).
 6. **PK hanya melihat caseload miliknya sendiri** (filter di server, bukan cuma di layar).
    Hanya ADMIN_TU yang boleh mengubah matriks Hak Akses (menu Hak Akses).
 7. **Jangan bocorkan detail internal lewat tampilan (aturan tetap, 11 Des 2026).** Teks yang terlihat pengguna (footer, halaman login, pesan error, halaman tentang/bantuan, tooltip) tidak boleh menyebut nama teknologi/stack, versi library/server, path file, pesan error teknis mentah, atau info infrastruktur — semua itu bisa jadi petunjuk bagi orang iseng (alasan footer dipendekkan: kata 'SQLite' memberi petunjuk penyimpanan). Pesan error ke pengguna harus umum dan ramah; detail teknis hanya ke log server. Aturan ini berlaku untuk semua versi berikutnya.
+8. **Data Perlu Perbaikan mengikuti akun login (v1.26).** PK hanya
+   melihat baris yang (a) `data_json.pk`-nya sama dengan namanya, ATAU
+   (b) namanya sama dengan nama klien dalam caseload-nya, ATAU
+   (c) `no_register`-nya sama dengan `no_register_lama`/`no_registrasi`
+   klien dalam caseload-nya (perbandingan LOWER+TRIM; satu predikat
+   `perbaikanScopeWhere` di semua endpoint baca + hitungan dashboard).
+   Peran lain tetap melihat semua. `pk_kosong` di ringkasan tetap
+   global. Matriks hak tidak berubah (PK tetap hanya lihat). Kartu
+   dashboard perbaikan tampil lagi untuk PK dengan total scope-nya.
 
 ## Parameter hukum (jangan ubah tanpa diminta)
 - KUHP baru UU 1/2023 dan KUHAP baru UU 20/2025 (berlaku 2 Jan 2026); UU 22/2022

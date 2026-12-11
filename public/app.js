@@ -5650,14 +5650,15 @@ function perbJenisBadge(j) { return `<span class="badge ${j === 'KLIEN' ? 'info'
 // Kartu dashboard v1.9 — tampil bila peran punya hak lihat modul perbaikan.
 // v1.20: disembunyikan untuk PK — angka "baris menunggu" di sini global
 // (semua impor), bukan caseload PK, jadi menyesatkan di Beranda PK.
+// v1.26: angka itu kini mengikuti akun login (rancangan §2), jadi kartu
+// ditampilkan lagi untuk PK dengan total scope-nya.
 function dashboardPerbaikanHTML(d) {
-  if (ME && ME.peran === 'PK') return '';
   if (hakLihat('perbaikan') === false) return '';
   const n = d.perbaikanMenunggu || 0;
   const pk = d.pkKosong || { klien: 0, litmas: 0 };
   return `<div class="card anim-in-2"><div class="card-head"><div><h3>Data Perlu Perbaikan</h3><p class="muted" style="margin:0">Baris impor yang tidak bisa diputuskan mesin — dibenahi dulu, baru diterapkan ke data.</p></div><button class="gold sm" onclick="show('perbaikan')">Buka →</button></div>
   <div class="grid" style="margin-top:6px">
-    <div class="stat accent-amber"><div class="stat-icon">${ico('alert', 20)}</div><b data-count="${n}">0</b><span>Baris menunggu perbaikan</span><div class="stat-sub">Klien, Litmas &amp; Sidang TPP dari impor (total 519)</div></div>
+    <div class="stat accent-amber"><div class="stat-icon">${ico('alert', 20)}</div><b data-count="${n}">0</b><span>Baris menunggu perbaikan</span><div class="stat-sub">Klien, Litmas &amp; Sidang TPP dari impor (total ${d.perbaikanTotal || 0})</div></div>
     <div class="stat"><div class="stat-icon">${ico('users', 20)}</div><b data-count="${pk.klien || 0}">0</b><span>Klien tanpa PK</span><div class="stat-sub"><button class="linklike" onclick="bukaKlienPkKosong()">Tetapkan PK →</button></div></div>
     <div class="stat"><div class="stat-icon">${ico('doc', 20)}</div><b data-count="${pk.litmas || 0}">0</b><span>Litmas tanpa PK</span><div class="stat-sub"><button class="linklike" onclick="bukaLitmasPkKosong()">Lihat Litmas →</button></div></div>
   </div></div>`;
