@@ -23,6 +23,13 @@ const path = require('path');
 // PapaParse (impor CSV). Versi browser yang sama disalin ke public/vendor/;
 // nama/versi pustaka TIDAK boleh muncul di teks yang terlihat pengguna
 // (AGENTS.md aturan 7).
+// v1.24 — status klien HANYA turunan (keputusan Fayhsa 11 Des 2026 12:37 WIB):
+// PUT /api/klien/:id/status DIHAPUS (diganti penolakan 410); status tersimpan
+// tidak lagi dipakai tampilan/hitungan aktif-berakhir di mana pun —
+// satu-satunya penulis status tersimpan adalah transisi sistem
+// (aktifkanKedudukan, pengakhiran, penolakan, sidang, pembuatan/impor);
+// gerbang k.status<>'Selesai' di klienAktifSQL DIPERTAHANKAN sebagai
+// pengaman satu arah (lihat komentar di sana).
 const dayjs = require('dayjs');
 const Fuse = require('fuse.js');
 const Papa = require('papaparse');
@@ -1874,6 +1881,20 @@ function tahapTurunanSQL(kh) {
 // (klien.status <> 'Selesai'). Syarat 4 (§2.1: dasar hukum registrasi B1)
 // HANYA untuk registrasi baru — data lama grandfather, TIDAK di sini;
 // penghitung terpisah klienAktifTerverifikasiSQL mengukurnya.
+// v1.24 — KEPUTUSAN GERBANG (keputusan Fayhsa 11 Des 2026 12:37 WIB: status
+// HANYA Aktif/Berakhir, berubah otomatis): gerbang k.status<>'Selesai'
+// DIPERTAHANKAN, bukan dihapus. Alasan: (1) pengakhiran adalah keputusan
+// pejabat berwenang yang dicatat sebagai stored 'Selesai' — gerbang
+// memastikan keputusan itu dihormati walau baris kedudukan telanjur
+// masih 'Aktif' (data impor / tutupKedudukanAktif yang dilewati karena
+// try/catch); (2) gerbang hanya SATU ARAH — ia hanya bisa mengubah
+// aktif→berakhir, tidak pernah sebaliknya, jadi tidak bisa membuat
+// klien berakhir tampak aktif; (3) audit v1.24 (snapshot + terintegrasi):
+// 0 klien stored 'Selesai' dengan kedudukan Aktif PASCA masih terbuka,
+// jadi gerbang hari ini tidak mengubah satu pun angka — ia murni
+// pengaman kasus ujung. Bila kelak Fayhsa meminta derivasi murni tanpa
+// gerbang, hapus fragmen ini di klienAktifSQL + klienAktifTerverifikasiSQL
+// + kedudukanAktifBaru + tambahKeaktifan (keempatnya harus berubah bersama).
 function klienAktifSQL(k) {
   return `EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE ${klienMatchSQL('kh', k)} AND kh.status='Aktif' AND ${k}.status<>'Selesai' AND (kh.tgl_akhir IS NULL OR kh.tgl_akhir >= date('now','localtime')) AND ${pascaTurunanSQL('kh')})`;
 }
@@ -2252,7 +2273,9 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   const litmasDeadline = db.prepare(`SELECT l.*, k.nama AS klien_nama, k.kategori AS kategori FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE l.status IN ('Masuk','Diproses') AND l.deadline <= date('now','+7 days') AND ${s.where} ORDER BY l.deadline LIMIT 10`).all(...s.params)
     .map(l => ({ ...l, sisa_hari_kerja: sisaHariKerja(l.deadline) }));
   const jadwalHariIni = db.prepare(`SELECT j.*, k.nama AS klien_nama FROM jadwal j JOIN klien k ON k.id=j.klien_id WHERE j.tanggal = date('now','localtime') AND j.status='Terjadwal' AND ${s.where} ORDER BY j.tanggal`).all(...s.params);
-  const akhirBimbingan = db.prepare(`SELECT * FROM klien k WHERE k.tgl_akhir <= date('now','+30 days') AND k.status='Pembimbingan' AND ${s.where} ORDER BY k.tgl_akhir LIMIT 10`).all(...s.params);
+  // v1.24 — daftar pengingat ini memakai derivasi aktif (§2.1), bukan
+  // status tersimpan 'Pembimbingan' (bisa basi dari impor).
+  const akhirBimbingan = db.prepare(`SELECT * FROM klien k WHERE k.tgl_akhir <= date('now','+30 days') AND ${klienAktifSQL('k')} AND ${s.where} ORDER BY k.tgl_akhir LIMIT 10`).all(...s.params);
   // v1.3 koreksi SE 208 — pengakhiran H-7: klien yang tgl_akhir-nya dalam
   // 7 hari kalender ke depan (pemberitahuan pengakhiran H-7).
   const pengakhiranH7 = q(`SELECT COUNT(*) c FROM klien k WHERE k.tgl_akhir BETWEEN date('now','localtime') AND date('now','localtime','+7 days') AND ${s.where}`, s.params).c;
@@ -2291,7 +2314,8 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   // transisi SELESAI (dihitung per klien — sama logikanya dengan
   // GET /api/transisi-jatuh-tempo, tanpa batas tanggal).
   let transisiJatuhTempo = 0;
-  const transisiScan = db.prepare(`SELECT k.id FROM klien k WHERE k.status IN ('Pembimbingan','Program Aktif') AND ${s.where}`).all(...s.params);
+  // v1.24 — pemindaian memakai derivasi aktif (§2.1), bukan status tersimpan.
+  const transisiScan = db.prepare(`SELECT k.id FROM klien k WHERE ${klienAktifSQL('k')} AND ${s.where}`).all(...s.params);
   for (const r of transisiScan) {
     const h = hitungTahap(r.id);
     if (!h || !h.tahap) continue;
@@ -2304,7 +2328,8 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   }
   // Peringatan rasio beban PK 1:10 (Standar Bimbingan 2016 §3i) — peringatan,
   // bukan pembatas keras.
-  const bebanPKLebih = db.prepare(`SELECT u.id, u.nama, COUNT(k.id) AS jumlah FROM users u LEFT JOIN klien k ON k.pk_id=u.id AND k.status IN ('Pembimbingan','Program Aktif') WHERE u.peran='PK' AND u.aktif=1 GROUP BY u.id HAVING jumlah > 10 ORDER BY jumlah DESC`).all();
+  // v1.24 — beban PK = caseload AKTIF turunan (§2.1), bukan status tersimpan.
+  const bebanPKLebih = db.prepare(`SELECT u.id, u.nama, COUNT(k.id) AS jumlah FROM users u LEFT JOIN klien k ON k.pk_id=u.id AND ${klienAktifSQL('k')} WHERE u.peran='PK' AND u.aktif=1 GROUP BY u.id HAVING jumlah > 10 ORDER BY jumlah DESC`).all();
   // v1.9 — Data Perlu Perbaikan: antrean baris manual yang menunggu
   // diverifikasi + klien/Litmas impor yang PK-nya masih kosong.
   const perbaikanMenunggu = q(`SELECT COUNT(*) c FROM perbaikan_data WHERE status='MENUNGGU'`).c;
@@ -2661,7 +2686,10 @@ app.get('/api/klien', requireAuth, (req, res) => {
   const q = (req.query.q || '').trim();
   let where = s.where, params = [...s.params];
   if (q) { where += ' AND (k.nama LIKE ? OR k.no_registrasi LIKE ? OR k.no_register_lama LIKE ?)'; params.push(`%${q}%`, `%${q}%`, `%${q}%`); }
-  if (req.query.status) { where += ' AND k.status = ?'; params.push(req.query.status); }
+  // v1.24 — filter ?status= (status tersimpan) DIHAPUS: status tersimpan
+  // bukan lagi sumber tampilan/hitungan. Filter keaktifan turunan
+  // (?keaktifan=aktif/belum_aktif/berakhir, di bawah) adalah penggantinya.
+  // Param ?status= yang telanjur dikirim diabaikan diam-diam.
   if (req.query.program) { where += ' AND k.jenis_program = ?'; params.push(req.query.program); }
   if (req.query.kategori) { where += ' AND k.kategori = ?'; params.push(req.query.kategori); }
   // v1.9 — filter "PK kosong": klien impor yang pk_id-nya masih NULL
@@ -2745,7 +2773,14 @@ app.post('/api/klien', requireAuth, requireMatrix('klien', 'buat', 'KEPALA', 'KA
   }
   const noReg = b.no_registrasi || ('REG-' + new Date().getFullYear() + '-' + String(Date.now()).slice(-6));
   b.no_registrasi = noReg;
-  if (!b.status) b.status = 'Registrasi';
+  // v1.24 — status awal TIDAK bisa dipilih pengirim: klien baru belum
+  // punya kedudukan PASCA → belum aktif. Nilai sementara 'Registrasi'
+  // di bawah langsung diselaraskan ke cermin kedudukan awal lewat
+  // aktifkanKedudukan (tahap PRA/AJUDIKASI → 'Litmas', PASCA →
+  // 'Pembimbingan'), supaya status tersimpan tidak basi sejak dibuat
+  // (temuan audit v1.24: 579 klien impor/daftar tersimpan 'Registrasi'
+  // padahal turunannya aktif).
+  b.status = 'Registrasi';
   // v1.3 koreksi SE 208/PAS-147 — Buku Register 3 buku: kode dari kategori +
   // usia (Anak <12 thn -> ANAK_LT12); no_urut = COUNT buku itu + 1.
   const kode = hitungKodeBuku(b.kategori, b.tgl_lahir);
@@ -2790,6 +2825,8 @@ app.post('/api/klien', requireAuth, requireMatrix('klien', 'buat', 'KEPALA', 'KA
     const tahapAwal = tahapDariJenis(b.jenis_program) || 'PASCA_AJUDIKASI';
     db.prepare('INSERT INTO kedudukan_hukum (klien_id,tahap,jenis,program,tgl_mulai,pk_id,status,created_by) VALUES (?,?,?,?,?,?,?,?)')
       .run(sid(id), tahapAwal, jenisLayananDariProgram(b.jenis_program), b.jenis_program, b.tgl_mulai || null, sid(b.pk_id), 'Aktif', sid(req.user.id));
+    // v1.24 — selaraskan status tersimpan ke kedudukan awal (cermin).
+    aktifkanKedudukan({ id }, { tahap: tahapAwal, jenis: jenisLayananDariProgram(b.jenis_program), program: b.jenis_program }, req.user.id);
     logAkt(id, req.user.id, 'Registrasi klien', `${b.nama} didaftarkan (${b.jenis_program}, Buku ${nilai.kode_buku} No. ${nilai.no_urut_buku})`);
     if (b.total_jam_kerja_sosial) {
       db.prepare('INSERT INTO kerja_sosial (klien_id,mitra_id,total_jam,tgl_mulai) VALUES (?,?,?,?)').run(sid(id), sid(b.mitra_id), Number(b.total_jam_kerja_sosial), b.tgl_mulai || null);
@@ -2902,12 +2939,18 @@ app.get('/api/klien/:id', requireAuth, (req, res) => {
   if (k === 'forbidden') return res.status(403).json({ error: 'Klien ini bukan caseload Anda / bukan seksi Anda' });
   res.json(klienDetail(k));
 });
+// v1.24 — endpoint ubah status manual DIHAPUS (keputusan Fayhsa 11 Des 2026
+// 12:37 WIB: status HANYA Aktif/Berakhir dan berubah OTOMATIS, bukan diubah
+// manual). Stub ini sengaja dipertahankan agar pemanggilan lama gagal
+// KONSISTEN (410) untuk semua peran — bukan jatuh ke catch-all SPA yang
+// menjawab index.html 200. Status berubah hanya lewat transisi sistem:
+// kedudukan baru/diubah (aktifkanKedudukan), pengakhiran (menutup
+// kedudukan + stored 'Selesai'), penolakan, dan keputusan sidang.
+// Koreksi data yang sah dan tidak bisa diakomodasi transisi itu adalah
+// pertanyaan terbuka untuk Fayhsa (lihat CATATAN-PENGUJIAN.md §7),
+// BUKAN alasan mempertahankan celah ini.
 app.put('/api/klien/:id/status', requireAuth, (req, res) => {
-  const k = getKlienFor(req.user, req.params.id);
-  if (!k || k === 'forbidden') return res.status(403).json({ error: 'Tidak berhak' });
-  db.prepare("UPDATE klien SET status=?, updated_at=datetime('now','localtime') WHERE id=?").run(req.body.status, k.id);
-  logAkt(k.id, req.user.id, 'Ubah status', `Status menjadi ${req.body.status}`);
-  res.json({ ok: true });
+  return res.status(410).json({ error: 'Status klien berubah otomatis mengikuti pembimbingan dan tidak bisa diubah manual' });
 });
 // v1.9 — tetapkan PK pada klien yang PK-nya masih kosong (khususnya klien
 // hasil impor; nama PK historis TIDAK dibuatkan akun — di sini staff
@@ -2947,6 +2990,12 @@ app.get('/api/klien/:id/kedudukan', requireAuth, (req, res) => {
   res.json(db.prepare('SELECT kh.*, u.nama AS pk_nama FROM kedudukan_hukum kh LEFT JOIN users u ON u.id=kh.pk_id WHERE kh.klien_id IN (?, ?||\'.0\') ORDER BY kh.tgl_mulai ASC, kh.id ASC').all(String(k.id), String(k.id)));
 });
 // Sinkronisasi klien ke kedudukan aktif.
+// v1.24 — SATU-SATUNYA tempat yang menulis status tersimpan dari keadaan
+// kedudukan (cermin derivasi, bukan ubahan manual): tahap PRA/AJUDIKASI
+// → 'Litmas', PASCA → 'Pembimbingan'. Dipakai POST/PUT kedudukan,
+// POST /api/klien/:id/layanan, POST /api/klien, impor, dan perbaikan.
+// Pengakhiran dan penolakan menulis 'Selesai'/'Ditolak' lewat jalurnya
+// sendiri.
 // Koreksi SE 208: kode_buku/no_urut_buku TIDAK dihitung ulang di sini —
 // buku ditentukan sekali saat registrasi (dari kategori + usia), kedudukan
 // yang berganti tidak memindahkan klien ke buku lain.
@@ -4296,14 +4345,14 @@ app.get('/api/agenda', requireAuth, (req, res) => {
   w = s.where; p = [...s.params];
   if (pkFilter) { w += ' AND k.pk_id = ?'; p.push(String(pkFilter)); } // v1.20.1: k.pk_id TEXT di snapshot
   const akhir = db.prepare(`SELECT k.* FROM klien k WHERE k.tgl_akhir BETWEEN ? AND ? AND ${w} ORDER BY k.tgl_akhir`).all(dari, sampai, ...p);
-  for (const kl of akhir) items.push({ jenis: 'Akhir Bimbingan', tanggal: kl.tgl_akhir, judul: `Akhir masa bimbingan (${kl.jenis_program}, status ${kl.status})`, klien_nama: kl.nama, urgensi: urgensi(kl.tgl_akhir), ref_id: kl.id, ref_type: 'klien' });
+  for (const kl of akhir) items.push({ jenis: 'Akhir Bimbingan', tanggal: kl.tgl_akhir, judul: `Akhir masa bimbingan (${kl.jenis_program})`, klien_nama: kl.nama, urgensi: urgensi(kl.tgl_akhir), ref_id: kl.id, ref_type: 'klien' });
   // 5. Pengingat Pengakhiran H-7 (SE 208: pemberitahuan 7 hari sebelum jatuh
   // tempo). Tanggal item = tgl_akhir minus 7 hari kalender; tampil bila
-  // tanggal itu masuk rentang dari-sampai. Hanya status Pembimbingan /
-  // Program Aktif.
+  // tanggal itu masuk rentang dari-sampai. Hanya klien aktif turunan (§2.1).
   w = s.where; p = [...s.params];
   if (pkFilter) { w += ' AND k.pk_id = ?'; p.push(String(pkFilter)); } // v1.20.1: k.pk_id TEXT di snapshot
-  const h7 = db.prepare(`SELECT k.*, date(k.tgl_akhir,'-7 days') AS tgl_h7 FROM klien k WHERE k.status IN ('Pembimbingan','Program Aktif') AND date(k.tgl_akhir,'-7 days') BETWEEN ? AND ? AND ${w} ORDER BY tgl_h7`).all(dari, sampai, ...p);
+  // v1.24 — H-7 hanya untuk klien AKTIF turunan (§2.1), bukan status tersimpan.
+  const h7 = db.prepare(`SELECT k.*, date(k.tgl_akhir,'-7 days') AS tgl_h7 FROM klien k WHERE ${klienAktifSQL('k')} AND date(k.tgl_akhir,'-7 days') BETWEEN ? AND ? AND ${w} ORDER BY tgl_h7`).all(dari, sampai, ...p);
   for (const kl of h7) items.push({ jenis: 'Pengingat Pengakhiran (H-7)', tanggal: kl.tgl_h7, judul: `Pengakhiran ${kl.jenis_program} jatuh tempo ${kl.tgl_akhir} — beritahu klien`, klien_nama: kl.nama, urgensi: urgensi(kl.tgl_h7), ref_id: kl.id, ref_type: 'klien' });
   // 6. Batas Lapor Diri (SE 208: lapor diri maks 7 hari setelah putusan
   // dikeluarkan, untuk PENGAWASAN / KERJA_SOSIAL).
@@ -4322,17 +4371,19 @@ app.get('/api/agenda', requireAuth, (req, res) => {
   // 8. Wajib Lapor Bulanan jatuh tempo (keputusan Fayhsa 2 Des 2026):
   // klien Pembimbingan yang Wajib Lapor terakhirnya sudah >1 bulan lalu
   // dan belum ada jadwal Wajib Lapor Terjadwal berikutnya.
+  // v1.24 — Wajib Lapor Bulanan hanya untuk klien AKTIF turunan (§2.1).
   const wajlapRows = db.prepare(`SELECT k.id, k.nama, k.jenis_program,
     (SELECT MAX(tanggal) FROM jadwal WHERE klien_id=k.id AND jenis='Wajib Lapor') AS terakhir,
     (SELECT COUNT(*) FROM jadwal WHERE klien_id=k.id AND jenis='Wajib Lapor' AND status='Terjadwal' AND tanggal >= date('now','localtime')) AS terjadwal_depan
-    FROM klien k WHERE k.status IN ('Pembimbingan','Program Aktif') AND ${s.where}`).all(...s.params);
+    FROM klien k WHERE ${klienAktifSQL('k')} AND ${s.where}`).all(...s.params);
   for (const r of wajlapRows) {
     if (r.terjadwal_depan > 0) continue;
     const jatuh = r.terakhir ? tambahBulanKalender(r.terakhir, 1) : tambahBulanKalender(hariIniLocal(), 1);
     if (jatuh && jatuh >= dari && jatuh <= sampai) items.push({ jenis: 'Wajib Lapor Bulanan', tanggal: jatuh, judul: `Wajib lapor bulanan jatuh tempo${r.terakhir ? ' (terakhir ' + r.terakhir + ')' : ' — belum pernah dijadwalkan'}`, klien_nama: r.nama, urgensi: urgensi(jatuh), ref_id: r.id, ref_type: 'klien' });
   }
   // 9. Transisi tahap bimbingan 1/4 & 3/4 (Standar Bimbingan 2016 §3b).
-  const transisiRows = db.prepare(`SELECT k.id, k.nama FROM klien k WHERE k.status IN ('Pembimbingan','Program Aktif') AND ${s.where}`).all(...s.params);
+  // v1.24 — transisi tahap hanya untuk klien AKTIF turunan (§2.1).
+  const transisiRows = db.prepare(`SELECT k.id, k.nama FROM klien k WHERE ${klienAktifSQL('k')} AND ${s.where}`).all(...s.params);
   for (const r of transisiRows) {
     const h = hitungTahap(r.id);
     if (!h || !h.tahap) continue;
@@ -5095,7 +5146,11 @@ app.post('/api/import/klien', requireAuth, requireRoles('KEPALA', 'KASI', 'KASUB
         pasal: pasalTeks || null, jenis_program, asal: asalNorm,
         tgl_mulai: val(r, 'tgl_mulai') || null, tgl_akhir: val(r, 'tgl_akhir') || null,
         masa_pengawasan_bulan: masaBulan, pk_id: pkId,
-        status: statusBaris,
+        // v1.24 — status tersimpan = cermin kedudukan awal, BUKAN salinan
+        // mentah kolom status CSV (kolom itu basi: 'Registrasi' untuk
+        // klien yang kedudukannya sudah PASCA-Aktif, dsb.). 'Selesai'
+        // hanya bila baris itu sendiri berstatus Selesai.
+        status: statusBaris === 'Selesai' ? 'Selesai' : (tahapBaris === 'PRA_AJUDIKASI' || tahapBaris === 'AJUDIKASI' ? 'Litmas' : 'Pembimbingan'),
         asesmen_risiko: val(r, 'asesmen_risiko') || null, catatan: null,
         tempat_lahir: val(r, 'tempat_lahir') || null,
         kewarganegaraan: val(r, 'kewarganegaraan') || null,
@@ -5674,7 +5729,11 @@ function perbaikanTerapkanKlien(d, body, req, perbaikanId) {
     asal: normRef(d.asal, 'upt_aph', 'upt'),
     tgl_mulai: d.tgl_mulai || null, tgl_akhir: d.tgl_akhir || null,
     masa_pengawasan_bulan: d.masa_pengawasan_bulan ? Number(d.masa_pengawasan_bulan) : null,
-    pk_id: pkId, status: statusBaris, asesmen_risiko: d.asesmen_risiko || null, catatan: null,
+    pk_id: pkId,
+    // v1.24 — status tersimpan = cermin kedudukan awal (seperti impor CSV),
+    // bukan salinan mentah status baris perbaikan.
+    status: statusBaris === 'Selesai' ? 'Selesai' : (tahapBaris === 'PRA_AJUDIKASI' || tahapBaris === 'AJUDIKASI' ? 'Litmas' : 'Pembimbingan'),
+    asesmen_risiko: d.asesmen_risiko || null, catatan: null,
     tempat_lahir: d.tempat_lahir || null, kewarganegaraan: d.kewarganegaraan || null,
     agama: d.agama || null, pekerjaan: normRef(d.pekerjaan, 'pekerjaan', 'pekerjaan'),
     pendidikan_terakhir: normRef(d.pendidikan_terakhir, 'pendidikan', 'pendidikan'),
@@ -5974,6 +6033,12 @@ app.put('/api/perbaikan/:id', requireAuth, requireMatrix('perbaikan', 'ubah', ..
   if (row.status !== 'MENUNGGU') return res.status(400).json({ error: 'Hanya baris MENUNGGU yang bisa diedit — baris ini sudah ' + row.status });
   const data = JSON.parse(row.data_json || '{}');
   const perubahan = (req.body || {}).data || req.body || {};
+  // v1.24 — status klien TIDAK bisa diedit lewat perbaikan (status berubah
+  // otomatis mengikuti kedudukan; lihat PUT /api/klien/:id/status yang
+  // dihapus). Nilai status di baris perbaikan tetap dibawa apa adanya
+  // saat diterapkan, lalu diselaraskan ke cermin kedudukan.
+  if (row.jenis === 'KLIEN' && Object.prototype.hasOwnProperty.call(perubahan, 'status'))
+    return res.status(400).json({ error: 'Status klien berubah otomatis mengikuti pembimbingan dan tidak bisa diubah manual' });
   for (const [k, v] of Object.entries(perubahan)) {
     if (k === 'legacy_json' || k === '_alasan' || !(k in data)) continue;
     data[k] = v === '' ? null : v;
@@ -6046,7 +6111,9 @@ app.get('/api/buku-register', requireAuth, (req, res) => {
   if (req.query.dari) { where += ' AND date(k.created_at) >= ?'; params.push(req.query.dari); }
   if (req.query.sampai) { where += ' AND date(k.created_at) <= ?'; params.push(req.query.sampai); }
   const layanan = req.query.jenis_layanan;
-  if (layanan === 'Litmas') where += " AND k.status = 'Litmas'";
+  // v1.24 — layanan 'Litmas' memakai turunan (punya baris Litmas), bukan
+  // status tersimpan 'Litmas' (bisa basi dari impor).
+  if (layanan === 'Litmas') where += ` AND EXISTS (SELECT 1 FROM litmas l WHERE l.klien_id IN (CAST(k.id AS TEXT), CAST(k.id AS TEXT)||'.0'))`;
   else if (layanan === 'Diversi') where += " AND k.jenis_program = 'DIVERSI'";
   else if (layanan === 'Pembimbingan') where += " AND k.jenis_program IN ('PB','CB','CMB','ASIMILASI','KERJA_SOSIAL')";
   else if (layanan === 'Pengawasan') where += " AND k.jenis_program = 'PENGAWASAN'";
@@ -6055,11 +6122,15 @@ app.get('/api/buku-register', requireAuth, (req, res) => {
     params.push(layanan);
   }
   const sql = `SELECT k.id, k.no_registrasi, k.no_register_lama, k.kode_buku, k.no_urut_buku, k.nama, k.kategori, k.jenis_program, k.status, u.nama AS pk_nama, k.tgl_mulai FROM klien k LEFT JOIN users u ON u.id=k.pk_id WHERE ${where} ORDER BY k.kode_buku, k.no_urut_buku`;
-  if (req.query.page == null && req.query.limit == null) return res.json(db.prepare(sql).all(...params));
+  // v1.24 — tiap baris membawa keaktifan turunan (§2.1); UI menampilkan
+  // itu, bukan status tersimpan. (status tersimpan tetap dikirim sebagai
+  // cermin data, bukan sumber tampilan.)
+  const denganKeaktifan = (rows) => rows.map(r => ({ ...r, keaktifan: klienKeaktifan(r.id) }));
+  if (req.query.page == null && req.query.limit == null) return res.json(denganKeaktifan(db.prepare(sql).all(...params)));
   const { page, limit, offset } = pageParams(req);
   const total = db.prepare(`SELECT COUNT(*) c FROM klien k WHERE ${where}`).get(...params).c;
   const rows = db.prepare(sql + ' LIMIT ? OFFSET ?').all(...params, limit, offset);
-  res.json({ rows, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) });
+  res.json({ rows: denganKeaktifan(rows), total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) });
 });
 const BUKU_REGISTER = ['DEWASA', 'ANAK', 'ANAK_LT12'];
 app.get('/api/buku-register/penutupan', requireAuth, (req, res) => {
@@ -7482,10 +7553,11 @@ app.put('/api/transisi-tahap/:id', requireAuth, requireMatrixOrFungsi('tahap', '
 app.get('/api/transisi-jatuh-tempo', requireAuth, (req, res) => {
   const s = klienScope(req.user);
   const hari = hariIniLocal();
+  // v1.24 — hanya klien AKTIF turunan (§2.1), bukan status tersimpan.
   const rows = db.prepare(`SELECT k.id, k.nama, k.no_registrasi, k.no_register_lama, k.tgl_mulai, k.tgl_akhir, k.jenis_program,
     (SELECT tgl_mulai FROM kedudukan_hukum WHERE klien_id=k.id AND status='Aktif' ORDER BY id DESC LIMIT 1) AS ked_mulai,
     (SELECT tgl_akhir FROM kedudukan_hukum WHERE klien_id=k.id AND status='Aktif' ORDER BY id DESC LIMIT 1) AS ked_akhir
-    FROM klien k WHERE k.status IN ('Pembimbingan','Program Aktif') AND ${s.where}`).all(...s.params);
+    FROM klien k WHERE ${klienAktifSQL('k')} AND ${s.where}`).all(...s.params);
   const hasil = [];
   for (const r of rows) {
     const h = hitungTahap(r.id);

@@ -153,13 +153,15 @@ const STAGES = [
 ];
 function pipelineStage(k) {
   if (!k) return 0;
-  const st = (k.status || '').toLowerCase();
-  if (st === 'selesai') return 7;
-  if (st === 'pembimbingan') return 5;
-  if (st === 'program aktif' || st === 'program') return 4;
-  if (st.includes('tpp') || st.includes('sidang')) return 3;
-  if (st === 'rekomendasi') return 2;
-  if (st === 'litmas') return 1;
+  // v1.24 — tahap diturunkan dari keaktifan (§2.1) + Litmas, BUKAN dari
+  // status tersimpan (status HANYA turunan — keputusan Fayhsa 11 Des 2026
+  // 12:37 WIB). Aktif = sedang dibimbing (tahap 5 Bimbingan); berakhir =
+  // selesai (7); belum aktif = dari Litmas (Selesai → 2 Rekomendasi,
+  // ada Litmas → 1, tanpa Litmas → 0 Registrasi). Tahap 3 (Sidang TPP)
+  // dan 4 (Program Aktif) tidak lagi diturunkan dari status tersimpan —
+  // sidang berjalan tercatat di alur kasus, bukan di status klien.
+  if (k.keaktifan === 'berakhir') return 7;
+  if (k.keaktifan === 'aktif') return 5;
   if ((k.litmas || []).some(l => l.status === 'Selesai')) return 2;
   if ((k.litmas || []).length) return 1;
   return 0;
@@ -177,6 +179,17 @@ function stepperHTML(k) {
 function statusBadge(st) {
   const m = { 'Registrasi': 'info', 'Litmas': 'violet', 'Rekomendasi': 'violet', 'Sidang TPP': 'gold', 'Program Aktif': 'gold', 'Pembimbingan': '', 'Selesai': 'slate' };
   return `<span class="badge ${m[st] || 'slate'}"><span class="dot"></span>${esc(st || '-')}</span>`;
+}
+// v1.24 — lencana keaktifan turunan (§2.1): SATU-SATUNYA penanda status
+// klien di tampilan (Daftar Klien, Profil 360, Buku Register). Status
+// tersimpan (k.status) tidak lagi ditampilkan sebagai status klien di
+// mana pun; statusBadge di atas tetap dipakai untuk status Litmas,
+// kedudukan, jadwal, dan modul lain yang memang punya status sendiri.
+function keaktifanBadge(k) {
+  if (!k) return '';
+  if (k.keaktifan === 'aktif') return '<span class="badge">Sedang dalam Pembimbingan</span>';
+  if (k.keaktifan === 'belum_aktif') return '<span class="badge slate">Belum aktif</span>';
+  return '<span class="badge slate">Berakhir</span>';
 }
 function risikoBadge(r) {
   return r === 'Tinggi' ? '<span class="badge danger">Risiko Tinggi</span>'
@@ -595,16 +608,17 @@ async function renderDashboard(v) {
   let lap = null;
   try { lap = await api('/api/laporan?bulan=' + bulanIni); } catch (e) { lap = null; }
   const programParts = (lap && lap.perProgram ? lap.perProgram : []).map(p => ({ label: programLabel(p.program), value: p.jumlah })).sort((a, b) => b.value - a.value);
-  // Donut status butuh data per klien. Bila total klien > 500, jangan memuat
-  // seluruh daftar klien ke memori — ganti donut status dengan ringkasan program
+  // Donut keaktifan butuh data per klien. Bila total klien > 500, jangan memuat
+  // seluruh daftar klien ke memori — ganti donut keaktifan dengan ringkasan program
   // (dari /api/laporan) dan tampilkan catatan.
   const bigData = d.totalKlien > 500;
-  let klien = [], statusParts = [];
+  let klien = [], keaktifanParts = [];
   if (!bigData) {
     try { klien = await api('/api/klien'); KLIEN = klien; } catch (e) { klien = []; }
-    const byStatus = {};
-    klien.forEach(k => { byStatus[k.status] = (byStatus[k.status] || 0) + 1; });
-    statusParts = Object.entries(byStatus).map(([label, value]) => ({ label, value }));
+    // v1.24 — donut memakai keaktifan turunan (§2.1), bukan status tersimpan.
+    const byKeaktifan = {};
+    klien.forEach(k => { const key = k.keaktifan === 'aktif' ? 'Aktif' : k.keaktifan === 'belum_aktif' ? 'Belum aktif' : 'Berakhir'; byKeaktifan[key] = (byKeaktifan[key] || 0) + 1; });
+    keaktifanParts = Object.entries(byKeaktifan).map(([label, value]) => ({ label, value }));
   }
   const pipeCounts = STAGES.map((s, i) => ({ label: s.label, n: klien.filter(k => pipelineStage(k) === i).length }));
   const doneN = klien.filter(k => pipelineStage(k) >= 7).length;
@@ -652,16 +666,16 @@ async function renderDashboard(v) {
 
   ${bigData ? '' : `<div class="card anim-in-2">
     <div class="card-head"><h3>Alur Proses Bisnis — Pipeline Pembimbingan</h3><span class="chip">Registrasi → Selesai</span></div>
-    <p class="muted small">Setiap klien berada di satu tahap. Tahap ditentukan otomatis dari status klien dan Litmas-nya — ubah status di Profil 360 untuk memajukan klien ke tahap berikutnya.</p>
+    <p class="muted small">Setiap klien berada di satu tahap. Tahap ditentukan otomatis dari Litmas, sidang, dan kedudukan pembimbingan klien — status klien tidak diubah manual.</p>
     <div class="pipeline">${STAGES.map((s, i) => `<div class="pipe-step ${pipeCounts[i].n ? 'active' : ''}"><div class="pipe-dot">${pipeCounts[i].n}</div><div class="pipe-label">${s.label}</div></div>`).join('')}</div>
     <div class="grid" style="margin-top:14px">${pipeCounts.map((p, i) => `<div style="background:var(--slate-soft);border-radius:10px;padding:10px 12px"><b>${p.n}</b> <span class="small muted">${esc(p.label)}</span></div>`).join('')}</div>
   </div>`}
 
   <div class="grid-2">
-    <div class="card anim-in-3"><h3>${bigData ? 'Klien per Program' : 'Status Klien'}</h3>
+    <div class="card anim-in-3"><h3>${bigData ? 'Klien per Program' : 'Keaktifan Klien'}</h3>
       ${bigData
-        ? (programParts.length ? donutSVG(programParts, d.totalKlien, 'klien') + '<p class="hint" style="margin-top:10px">Data klien besar (&gt;500): donut di atas memakai rekap program dari Laporan bulan berjalan. Rincian status per klien tersedia di menu Klien (pagination) dan Laporan &amp; Statistik.</p>' : emptyState('📊', 'Belum ada klien', 'Belum ada klien yang bisa Anda akses.'))
-        : (statusParts.length ? donutSVG(statusParts, klien.length, 'klien') : emptyState('📊', 'Belum ada klien', 'Belum ada klien yang bisa Anda akses.'))}</div>
+        ? (programParts.length ? donutSVG(programParts, d.totalKlien, 'klien') + '<p class="hint" style="margin-top:10px">Data klien besar (&gt;500): donut di atas memakai rekap program dari Laporan bulan berjalan. Rincian keaktifan per klien tersedia di menu Klien (pagination) dan Laporan &amp; Statistik.</p>' : emptyState('📊', 'Belum ada klien', 'Belum ada klien yang bisa Anda akses.'))
+        : (keaktifanParts.length ? donutSVG(keaktifanParts, klien.length, 'klien') : emptyState('📊', 'Belum ada klien', 'Belum ada klien yang bisa Anda akses.'))}</div>
     <div class="card anim-in-3"><h3>Klien per Program</h3>${programParts.length ? barsHTML(programParts, Math.max(...programParts.map(p => p.value))) : emptyState('📈', 'Belum ada data program', 'Program klien akan muncul setelah ada registrasi.')}
     <p class="hint" style="margin-top:12px">PB/CB/CMB &amp; Asimilasi — UU 22/2022 • Pidana Pengawasan maks 36 bln &amp; Kerja Sosial 8–240 jam — KUHP UU 1/2023.</p></div>
   </div>
@@ -1018,7 +1032,7 @@ function petaPilihWilayahByKec(kecId) {
 }
 
 /* ---------- Klien & Registrasi (wizard) ---------- */
-const KLIEN_FILTER = { q: '', status: '', program: '', kategori: '', pk_kosong: '', keaktifan: '', kecamatan: '', pk: '' };
+const KLIEN_FILTER = { q: '', program: '', kategori: '', pk_kosong: '', keaktifan: '', kecamatan: '', pk: '' };
 let KLIEN_PAGE = 1; const KLIEN_LIMIT = 50; let KLIEN_TOTAL = 0; let KLIEN_ROWS = []; let KLIEN_PERKAT = null;
 // v1.23 — cache nama klien yang sudah dimuat sesi ini (maks 2000) untuk
 // saran instan toleran typo di browser; saran utama tetap dari server.
@@ -1030,7 +1044,9 @@ function cacheNamaKlien(rows) {
     KLIEN_NAMA_CACHE.set(k.id, { id: k.id, nama: k.nama, no_registrasi: k.no_registrasi, no_register_lama: k.no_register_lama, kategori: k.kategori, pk_id: k.pk_id });
   }
 }
-const KLIEN_STATUSES = ['Registrasi', 'Litmas', 'Rekomendasi', 'Sidang TPP', 'Program Aktif', 'Pembimbingan', 'Selesai'];
+// v1.24 — KLIEN_STATUSES (filter status tersimpan) DIHAPUS: status
+// tersimpan bukan lagi sumber tampilan/hitungan; filter keaktifan
+// (?keaktifan=aktif/belum_aktif/berakhir) adalah penggantinya.
 let _klienSearchTimer = null;
 function klienSearchInput(val) {
   KLIEN_FILTER.q = val;
@@ -1047,7 +1063,6 @@ async function renderKlien(v) {
     <button class="ghost" onclick="show('klien')">↻ Muat ulang</button></div>
     <div class="toolbar">
       <div class="search"><input id="q" placeholder="Cari nama / no registrasi…" value="${esc(KLIEN_FILTER.q)}" oninput="klienSearchInput(this.value)"></div>
-      <select onchange="klienFilterChange('status', this.value)"><option value="">Semua status</option>${KLIEN_STATUSES.map(s => `<option ${KLIEN_FILTER.status === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
       <select onchange="klienFilterChange('program', this.value)"><option value="">Semua program</option>${Object.keys(PROGRAM_LABEL).map(s => `<option value="${esc(s)}" ${KLIEN_FILTER.program === s ? 'selected' : ''}>${programLabel(s)}</option>`).join('')}</select>
       <select onchange="klienFilterChange('kategori', this.value)"><option value="">Dewasa &amp; Anak</option><option ${KLIEN_FILTER.kategori === 'Dewasa' ? 'selected' : ''}>Dewasa</option><option ${KLIEN_FILTER.kategori === 'Anak' ? 'selected' : ''}>Anak</option></select>
       <select onchange="klienFilterChange('keaktifan', this.value)" title="Keaktifan (definisi v1.22): Aktif = pembimbingan pasca-ajudikasi berjalan; Belum aktif = belum ada SK/penetapan, belum pernah dibimbing; Berakhir = pernah dibimbing lalu berakhir"><option value="">Semua keaktifan</option><option value="aktif" ${KLIEN_FILTER.keaktifan === 'aktif' ? 'selected' : ''}>Aktif</option><option value="belum_aktif" ${KLIEN_FILTER.keaktifan === 'belum_aktif' ? 'selected' : ''}>Belum aktif</option><option value="berakhir" ${KLIEN_FILTER.keaktifan === 'berakhir' ? 'selected' : ''}>Berakhir</option></select>
@@ -1076,7 +1091,6 @@ async function loadKlien() {
   el.innerHTML = '<p class="muted">Memuat klien…</p>';
   const qs = new URLSearchParams({ page: String(KLIEN_PAGE), limit: String(KLIEN_LIMIT) });
   if (KLIEN_FILTER.q) qs.set('q', KLIEN_FILTER.q);
-  if (KLIEN_FILTER.status) qs.set('status', KLIEN_FILTER.status);
   if (KLIEN_FILTER.program) qs.set('program', KLIEN_FILTER.program);
   if (KLIEN_FILTER.kategori) qs.set('kategori', KLIEN_FILTER.kategori);
   if (KLIEN_FILTER.keaktifan) qs.set('keaktifan', KLIEN_FILTER.keaktifan);
@@ -1138,14 +1152,14 @@ async function muatSaranNama(q) {
 function renderKlienTable(totalPages) {
   const el = $('#klienList'); if (!el) return;
   const list = KLIEN_ROWS;
-  if (!list.length) { el.innerHTML = emptyState('🔍', 'Tidak ada klien yang cocok', 'Coba ubah kata kunci atau hapus filter status / program / kategori.'); return; }
+  if (!list.length) { el.innerHTML = emptyState('🔍', 'Tidak ada klien yang cocok', 'Coba ubah kata kunci atau hapus filter keaktifan / program / kategori.'); return; }
   // v1.9 — saat filter "PK kosong" aktif, tampilkan tombol Tetapkan PK per baris.
   const bisaTetapkanPK = KLIEN_FILTER.pk_kosong && can(['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'ADMIN_TU']);
-  el.innerHTML = `${KLIEN_PERKAT ? `<p class="hint" style="margin:0 0 8px"><span class="badge info">Dewasa ${KLIEN_PERKAT.Dewasa || 0}</span> <span class="badge violet">Anak ${KLIEN_PERKAT.Anak || 0}</span> <span class="muted">dari ${KLIEN_TOTAL} klien hasil filter saat ini</span></p>` : ''}<div class="table-wrap"><table><thead><tr><th>Klien</th><th>Kategori</th><th>Program</th><th>PK</th><th>Risiko</th><th>Status</th><th class="actions">Aksi</th></tr></thead><tbody>
+  el.innerHTML = `${KLIEN_PERKAT ? `<p class="hint" style="margin:0 0 8px"><span class="badge info">Dewasa ${KLIEN_PERKAT.Dewasa || 0}</span> <span class="badge violet">Anak ${KLIEN_PERKAT.Anak || 0}</span> <span class="muted">dari ${KLIEN_TOTAL} klien hasil filter saat ini</span></p>` : ''}<div class="table-wrap"><table><thead><tr><th>Klien</th><th>Kategori</th><th>Program</th><th>PK</th><th>Risiko</th><th>Keaktifan</th><th class="actions">Aksi</th></tr></thead><tbody>
   ${list.map(k => `<tr>
     <td><div class="cell-name"><div class="avatar sm ${avClass(k.nama)}">${initials(k.nama)}</div><div><b>${esc(k.nama)}</b> ${residivisBadge(k)} ${residivisGandaBadge(k)} ${k.keaktifan === 'aktif' ? '<span class="badge">Sedang dalam Pembimbingan</span>' : k.keaktifan === 'belum_aktif' ? '<span class="badge slate">Belum aktif</span>' : ''} ${isContoh(k) ? '<span class="badge violet">CONTOH</span>' : ''}<span>${esc(noRegTampil(k))}</span></div></div></td>
     <td>${kategoriBadge(k.kategori)}</td><td>${programLabel(k.jenis_program)}</td><td>${esc(k.pk_nama || '-')}</td>
-    <td>${risikoBadge(k.asesmen_risiko)}</td><td>${statusBadge(k.status)}</td>
+    <td>${risikoBadge(k.asesmen_risiko)}</td><td>${keaktifanBadge(k)}</td>
     <td class="actions">${bisaTetapkanPK ? `<button class="gold sm" onclick="openTetapkanPKModal(${k.id})">Tetapkan PK</button> ` : ''}<button class="primary sm" onclick="show('profil',${k.id})">Profil 360 →</button></td></tr>`).join('')}
   </tbody></table></div>${pagerHTML(KLIEN_TOTAL, KLIEN_PAGE, totalPages || 1, KLIEN_LIMIT, 'klien')}`;
 }
@@ -1480,7 +1494,7 @@ function renderProfile() {
         <button class="ghost sm noprint" onclick="show('klien')">← Kembali</button>
         <h2 style="margin-top:8px">${esc(k.nama)} ${residivisBadge(k)} ${residivisGandaBadge(k)} ${isContoh(k) ? '<span class="badge violet">CONTOH</span>' : ''}</h2>
         <p class="muted" style="margin:0">No Registrasi <b style="color:var(--ink)">${esc(noRegTampil(k))}</b>${k.buku || k.kode_buku ? ` • Buku Register: <b style="color:var(--ink)">${esc(bukuLabel(k.buku || k.kode_buku))}${k.no_urut_buku ? ' • No. urut ' + esc(k.no_urut_buku) : ''}</b>` : ''} • ${esc(k.kategori)} • PK: <b style="color:var(--ink)">${esc(k.pk_nama || '-')}</b></p>
-        <div class="info-chips">${statusBadge(k.status)} ${k.keaktifan === 'aktif' ? '<span class="badge">Sedang dalam Pembimbingan</span>' : k.keaktifan === 'belum_aktif' ? '<span class="badge slate">Belum aktif</span>' : '<span class="badge slate">Berakhir</span>'} ${risikoBadge(k.asesmen_risiko)} <span class="chip">${programLabel(k.jenis_program)}</span> <span class="chip">Periode ${fmtTgl(k.tgl_mulai)} – ${fmtTgl(k.tgl_akhir)}</span>${(k.tidak_lapor_berturut || 0) >= 3 ? '<span class="badge danger">Tidak wajib lapor 3x berturut-turut — dapat diusulkan pencabutan</span>' : ''}</div>
+        <div class="info-chips">${keaktifanBadge(k)} ${risikoBadge(k.asesmen_risiko)} <span class="chip">${programLabel(k.jenis_program)}</span> <span class="chip">Periode ${fmtTgl(k.tgl_mulai)} – ${fmtTgl(k.tgl_akhir)}</span>${(k.tidak_lapor_berturut || 0) >= 3 ? '<span class="badge danger">Tidak wajib lapor 3x berturut-turut — dapat diusulkan pencabutan</span>' : ''}</div>
       </div>
       <div class="btn-row noprint">
         <button class="ghost" onclick="cetakPernyataan(${k.id})">📄 Cetak Surat Pernyataan Kesanggupan</button>
@@ -1490,12 +1504,6 @@ function renderProfile() {
     <div class="divider"></div>
     <div class="section-label" style="margin-top:0">Alur proses klien ini</div>
     ${stepperHTML(k)}
-    <div class="btn-row noprint" style="margin-top:12px">
-      <label style="margin:0">Ubah status klien:</label>
-      <select id="stSelect" style="width:auto;min-width:190px">${['Registrasi', 'Litmas', 'Rekomendasi', 'Sidang TPP', 'Program Aktif', 'Pembimbingan', 'Selesai'].map(s => `<option ${k.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
-      <button class="ghost" onclick="changeStatus(${k.id})">Simpan Status</button>
-      <span class="hint" style="margin:0">Status menggerakkan tahap pipeline di atas.</span>
-    </div>
   </div>
   <div class="card anim-in-2">
     <div class="tabs noprint">${tabs.map(([t, l]) => `<button class="${CUR_TAB === t ? 'active' : ''}" onclick="setProfileTab('${t}')">${l}${t === 'litmas' ? ` (${(k.litmas || []).length})` : t === 'jadwal' ? ` (${(k.jadwal || []).length})` : t === 'dokumen' ? ` (${(k.dokumen || []).length})` : ''}</button>`).join('')}</div>
@@ -1945,11 +1953,9 @@ function cetakPernyataan(kid) {
   </tr></table>`;
   window.print();
 }
-async function changeStatus(kid) {
-  const st = $('#stSelect').value;
-  try { await api('/api/klien/' + kid + '/status', { method: 'PUT', body: JSON.stringify({ status: st }) }); toast('Status klien menjadi ' + st + '.'); if (CUR_VIEW !== 'profil') return; await profil(kid); }
-  catch (e) { toast(e.message, 'err'); }
-}
+// v1.24 — changeStatus() DIHAPUS bersama dropdown "Ubah status klien":
+// status berubah otomatis mengikuti pembimbingan (keputusan Fayhsa
+// 11 Des 2026 12:37 WIB); PUT /api/klien/:id/status kini menolak (410).
 async function updateKs(id) {
   try { await api('/api/kerja-sosial/' + id + '/progres', { method: 'PUT', body: JSON.stringify({ jam_selesai: Number($('#ksJam').value) }) }); toast('Progres kerja sosial tersimpan.'); await profil(window._klienId); }
   catch (e) { toast(e.message, 'err'); }
@@ -3342,7 +3348,7 @@ async function renderSidangDetail(v, id) {
       <td>${esc(it.tindak_lanjut || '—')}</td>
       <td class="small">${esc(it.catatan_keputusan || '—')}</td>
       <td><button class="ghost sm" onclick="openKeputusanModal(${s.id}, ${it.id})">Ubah Keputusan</button></td></tr>`).join('')}
-    </tbody></table></div>` : emptyState('👥', 'Belum ada klien diajukan', 'Ajukan klien yang Litmas-nya sudah berstatus Selesai. Setelah diajukan, status klien menjadi "Sidang TPP".')}
+    </tbody></table></div>` : emptyState('👥', 'Belum ada klien diajukan', 'Ajukan klien yang Litmas-nya sudah berstatus Selesai. Setelah diajukan, klien masuk tahap Sidang TPP.')}
   </div>
   ${finalisasiCardHTML(s)}
   <div class="card anim-in-3">
@@ -3366,7 +3372,7 @@ function openAjukanKlienModal(sidangId) {
       <label>Cari Litmas Selesai</label>
       <div class="picker"><input id="ajkQ" placeholder="Ketik nama klien / no permintaan…" onkeydown="if(event.key==='Enter'){event.preventDefault();searchLitmasSelesai('ajk')}"><button type="button" class="ghost" onclick="searchLitmasSelesai('ajk')">🔍 Cari</button></div>
       <select id="ajkSel" style="margin-top:8px"><option value="">— Cari Litmas Selesai dulu, lalu pilih —</option></select>
-      <p class="hint">Setelah diajukan, status klien berubah menjadi "Sidang TPP". Litmas yang sudah diajukan ke sidang aktif tidak bisa diajukan lagi. Litmas yang belum lolos Anev ditolak server (400).</p>
+      <p class="hint">Setelah diajukan, klien masuk tahap Sidang TPP. Litmas yang sudah diajukan ke sidang aktif tidak bisa diajukan lagi. Litmas yang belum lolos Anev ditolak server (400).</p>
     </form>`,
     `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('ajukanForm').requestSubmit()">Ajukan ke Sidang</button>`);
 }
@@ -3402,7 +3408,7 @@ function openKeputusanModal(sidangId, skId) {
   if (!it) { toast('Peserta sidang tidak ditemukan.', 'err'); return; }
   openModal('Keputusan — ' + (it.klien_nama || ''),
     `<form id="kepForm" onsubmit="event.preventDefault(); submitKeputusan(${sidangId}, ${skId})">
-      <p class="muted small">Keputusan dicatat sesuai hasil sidang. Bila keputusan <b>Disetujui</b> dengan tindak lanjut <b>Program Aktif</b>, status klien menjadi "Program Aktif".</p>
+      <p class="muted small">Keputusan dicatat sesuai hasil sidang. Bila keputusan <b>Disetujui</b> dengan tindak lanjut <b>Program Aktif</b>, klien masuk Program Aktif.</p>
       <label>Keputusan <span class="req">*</span></label><select id="mKepKeputusan">${['Diajukan', 'Disetujui', 'Ditolak', 'Ditunda', 'Perlu Perbaikan'].map(k => `<option ${it.keputusan === k ? 'selected' : ''}>${k}</option>`).join('')}</select>
       <label>Tindak lanjut</label><select id="mKepTindak"><option value="">— Pilih —</option>${['Program Aktif', 'Kembali ke PK'].map(t => `<option ${it.tindak_lanjut === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
       <label>Catatan keputusan</label><textarea id="mKepCatatan" rows="3" placeholder="Alasan / pertimbangan sidang…">${esc(it.catatan_keputusan || '')}</textarea>
@@ -3978,16 +3984,16 @@ async function loadBukuRegister() {
     const pg = pagedRows(d);
     BUKU.page = pg.page;
     if (!pg.rows.length) { el.innerHTML = emptyState('📖', 'Tidak ada entri Buku Register yang cocok', 'Ubah filter buku, jenis layanan, atau periode.'); return; }
-    el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Buku</th><th>No. Urut</th><th>No Registrasi</th><th>Nama</th><th>Program</th><th>Status</th><th>PK</th><th>Tgl Mulai</th><th></th></tr></thead><tbody>
+    el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Buku</th><th>No. Urut</th><th>No Registrasi</th><th>Nama</th><th>Program</th><th>Keaktifan</th><th>PK</th><th>Tgl Mulai</th><th></th></tr></thead><tbody>
     ${pg.rows.map(r => `<tr><td>${esc(bukuLabel(r.buku || r.kode_buku))}</td><td>${esc(r.no_urut_buku ?? '-')}</td><td>${esc(noRegTampil(r) || '-')}</td>
       <td><button class="linklike" onclick="show('profil',${r.id})">${esc(r.nama)}</button></td>
-      <td>${programLabel(r.jenis_program)}</td><td>${statusBadge(r.status)}</td><td>${esc(r.pk_nama || '-')}</td><td>${fmtTgl(r.tgl_mulai)}</td>
+      <td>${programLabel(r.jenis_program)}</td><td>${keaktifanBadge(r)}</td><td>${esc(r.pk_nama || '-')}</td><td>${fmtTgl(r.tgl_mulai)}</td>
       <td></td></tr>`).join('')}
     </tbody></table></div>${pagerHTML(pg.total, pg.page, pg.totalPages, pg.limit, 'buku')}`;
     const pr = $('#bukuPrint');
     if (pr) pr.innerHTML = `<h2>Buku Register — Bapas Kelas I Jakarta Barat</h2><p class="muted">Buku: ${esc(BUKU.buku ? bukuLabel(BUKU.buku) : 'Semua (3 buku)')} • Layanan: ${esc(BUKU.jenis_layanan || 'Semua')} • Periode: ${esc(BUKU.dari || '—')} s.d. ${esc(BUKU.sampai || '—')} • Dicetak ${new Date().toLocaleDateString('id-ID')}</p>
-    <table class="print-table"><thead><tr><th>Buku</th><th>No. Urut</th><th>No Registrasi</th><th>Nama</th><th>Program</th><th>Status</th><th>PK</th><th>Tgl Mulai</th></tr></thead><tbody>
-    ${pg.rows.map(r => `<tr><td>${esc(bukuLabel(r.buku || r.kode_buku))}</td><td>${esc(r.no_urut_buku ?? '-')}</td><td>${esc(noRegTampil(r) || '-')}</td><td>${esc(r.nama)}</td><td>${programLabel(r.jenis_program)}</td><td>${esc(r.status || '-')}</td><td>${esc(r.pk_nama || '-')}</td><td>${fmtTgl(r.tgl_mulai)}</td></tr>`).join('')}
+    <table class="print-table"><thead><tr><th>Buku</th><th>No. Urut</th><th>No Registrasi</th><th>Nama</th><th>Program</th><th>Keaktifan</th><th>PK</th><th>Tgl Mulai</th></tr></thead><tbody>
+    ${pg.rows.map(r => `<tr><td>${esc(bukuLabel(r.buku || r.kode_buku))}</td><td>${esc(r.no_urut_buku ?? '-')}</td><td>${esc(noRegTampil(r) || '-')}</td><td>${esc(r.nama)}</td><td>${programLabel(r.jenis_program)}</td><td>${r.keaktifan === 'aktif' ? 'Aktif' : r.keaktifan === 'belum_aktif' ? 'Belum aktif' : 'Berakhir'}</td><td>${esc(r.pk_nama || '-')}</td><td>${fmtTgl(r.tgl_mulai)}</td></tr>`).join('')}
     </tbody></table>`;
   } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat Buku Register: ${esc(e.message)}</div>`; }
 }
@@ -5757,7 +5763,10 @@ const PERB_FIELDS = {
     ['nama', 'Nama lengkap', 'text', 1], ['nik', 'NIK', 'text'], ['kategori', 'Kategori', 'select:Dewasa,Anak'],
     ['jenis_kelamin', 'Jenis kelamin', 'select:L,P'], ['tgl_lahir', 'Tanggal lahir', 'date'], ['tempat_lahir', 'Tempat lahir', 'text'],
     ['jenis_program', 'Jenis program', 'select:PB,CB,CMB,ASIMILASI,DIVERSI,PENGAWASAN,KERJA_SOSIAL,ANAK_DI_BAWAH_12,MUTASI'],
-    ['pasal', 'Pasal', 'text'], ['tindak_pidana', 'Tindak pidana', 'text'], ['status', 'Status', 'select:Registrasi,Litmas,Rekomendasi,Sidang TPP,Program Aktif,Pembimbingan,Selesai'],
+    ['pasal', 'Pasal', 'text'], ['tindak_pidana', 'Tindak pidana', 'text'],
+    // v1.24 — 'status' DIHAPUS dari field perbaikan KLIEN: status klien
+    // berubah otomatis mengikuti kedudukan, tidak bisa diedit manual
+    // (server juga menolak perubahan kunci 'status' di PUT /api/perbaikan/:id).
     ['tgl_mulai', 'Tgl mulai', 'date'], ['tgl_akhir', 'Tgl akhir', 'date'],
     ['no_register_lama', 'No register klien lama', 'text'], ['no_register_litmas_lama', 'No register Litmas lama', 'text'],
     ['penjamin_nama', 'Nama penjamin', 'text'], ['penjamin_hubungan', 'Hubungan penjamin', 'text'],
