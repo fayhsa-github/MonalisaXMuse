@@ -25,6 +25,11 @@ v1.26.1: footer selalu di bawah — .app-main min-height:100vh +
 untuk halaman login (login-foot sudah margin-top:auto). Tanpa ini footer
 naik ke tengah halaman saat isi pendek: baris grid .app-shell hanya
 setinggi konten, dan di HP sidebar fixed tidak lagi menopang tinggi baris.
+v1.26.2: latar login bergerak — foto hero dipindah dari .auth-right ke
+.auth-right::after lalu dianimasikan Ken Burns pelan (zoom 1→1.1 +
+geser diagonal, 40 detik bolak-balik, transform saja supaya halus);
+gradasi ::before dan teks tetap diam di atasnya; prefers-reduced-motion
+mematikan gerakannya; di HP panel kanan memang disembunyikan.
 
 ## Stack & cara jalan
 - Node.js ≥ 22 LTS (wajib — pakai `node:sqlite` bawaan), Express, SQLite lokal.
