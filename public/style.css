@@ -1,4 +1,7 @@
 /* MONALISA — Design System "Premium Government SaaS" (offline, tanpa CDN) */
+/* v1.21 — UI/UX clean & bold: skala tipografi lebih berani, spacing konsisten,
+   kartu lebih bersih, status lebih jelas. Hanya lapisan presentasi — tanpa
+   perubahan fitur, skema, atau data. Brand navy + emas dipertahankan. */
 :root{
   --navy-900:#081426; --navy:#0B1F3A; --navy-2:#0F2A4A; --navy-3:#16365E; --navy-4:#1E4A75;
   --gold:#C9A227; --gold-2:#E7CE6B; --gold-soft:#FBF6DF;
@@ -7,10 +10,13 @@
   --emerald:#0E9F6E; --emerald-soft:#E6F7EF; --amber:#D97706; --amber-soft:#FEF3C7;
   --red:#DC2626; --red-soft:#FEE2E2; --sky:#0284C7; --sky-soft:#E0F2FE;
   --violet:#7C3AED; --violet-soft:#EDE9FE; --slate-soft:#F1F5F9;
-  --shadow-sm:0 1px 2px rgba(11,31,58,.06),0 1px 3px rgba(11,31,58,.08);
-  --shadow:0 4px 14px rgba(11,31,58,.08),0 1px 3px rgba(11,31,58,.06);
+  --shadow-sm:0 1px 2px rgba(11,31,58,.05),0 1px 3px rgba(11,31,58,.07);
+  --shadow:0 6px 18px rgba(11,31,58,.09),0 1px 3px rgba(11,31,58,.06);
   --shadow-lg:0 18px 40px rgba(11,31,58,.18);
-  --r:16px; --r-sm:10px;
+  --r:18px; --r-sm:10px;
+  /* v1.21 — skala spacing & tipografi (satu sumber, dipakai konsisten) */
+  --sp-1:8px; --sp-2:12px; --sp-3:16px; --sp-4:20px; --sp-5:24px; --sp-6:32px;
+  --fs-h2:26px; --fs-h3:19px; --fs-stat:38px;
   --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
 }
 *{box-sizing:border-box}
@@ -19,15 +25,16 @@ html{scroll-behavior:smooth}
    elemen yang lolos. `clip` (bukan `hidden`) supaya topbar sticky tetap jalan. */
 html,body{overflow-x:clip}
 body{margin:0;font-family:var(--font);background:var(--bg);color:var(--ink);font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
-h1,h2,h3,h4{margin:0 0 8px;line-height:1.25;letter-spacing:-.01em}
-h2{font-size:22px} h3{font-size:17px} h4{font-size:15px}
+h1,h2,h3,h4{margin:0 0 8px;line-height:1.2;letter-spacing:-.015em;font-weight:800}
+h2{font-size:var(--fs-h2)} h3{font-size:var(--fs-h3)} h4{font-size:16px}
 p{margin:0 0 10px}
 a{color:var(--navy-2)}
 button{font-family:var(--font)}
 .hidden{display:none!important}
 .muted{color:var(--muted)} .small{font-size:13px} .tiny{font-size:12px}
 .gold-text{color:var(--gold)}
-:focus-visible{outline:3px solid rgba(201,162,39,.55);outline-offset:2px;border-radius:6px}
+/* v1.21 — focus state lebih tegas: cincin emas tebal, terlihat di semua kontrol. */
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:6px}
 
 /* ---------- Animasi ---------- */
 @keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
@@ -44,27 +51,28 @@ button{font-family:var(--font)}
 .view-enter{animation:fadeUp .45s cubic-bezier(.2,.7,.3,1) both}
 
 /* ---------- Tombol & form ---------- */
-button.primary{background:linear-gradient(135deg,var(--navy-2),var(--navy));color:#fff;border:0;border-radius:10px;padding:11px 18px;cursor:pointer;font-weight:650;font-size:14.5px;box-shadow:0 4px 12px rgba(11,31,58,.22);transition:transform .15s,box-shadow .15s,filter .15s}
+/* v1.21 — tombol lebih tegas: padding lega, label lebih tebal, bayangan mantap. */
+button.primary{background:linear-gradient(135deg,var(--navy-2),var(--navy));color:#fff;border:0;border-radius:10px;padding:12px 20px;cursor:pointer;font-weight:700;font-size:14.5px;box-shadow:0 4px 12px rgba(11,31,58,.22);transition:transform .15s,box-shadow .15s,filter .15s}
 button.primary:hover{transform:translateY(-1px);filter:brightness(1.12);box-shadow:0 8px 18px rgba(11,31,58,.28)}
 button.primary:active{transform:translateY(0)}
 button.primary:disabled{opacity:.6;cursor:wait;transform:none}
-button.gold{background:linear-gradient(135deg,#D9B64A,var(--gold));color:#231F05;border:0;border-radius:10px;padding:11px 18px;cursor:pointer;font-weight:700;font-size:14.5px;box-shadow:0 4px 12px rgba(201,162,39,.35);transition:transform .15s,filter .15s}
+button.gold{background:linear-gradient(135deg,#D9B64A,var(--gold));color:#231F05;border:0;border-radius:10px;padding:12px 20px;cursor:pointer;font-weight:700;font-size:14.5px;box-shadow:0 4px 12px rgba(201,162,39,.35);transition:transform .15s,filter .15s}
 button.gold:hover{transform:translateY(-1px);filter:brightness(1.06)}
-button.danger{background:#B91C1C;color:#fff;border:0;border-radius:10px;padding:11px 18px;cursor:pointer;font-weight:650;font-size:14.5px;box-shadow:0 4px 12px rgba(185,28,28,.25);transition:transform .15s,filter .15s}
+button.danger{background:#B91C1C;color:#fff;border:0;border-radius:10px;padding:12px 20px;cursor:pointer;font-weight:700;font-size:14.5px;box-shadow:0 4px 12px rgba(185,28,28,.25);transition:transform .15s,filter .15s}
 button.danger:hover{background:#991B1B;transform:translateY(-1px);filter:brightness(1.05)}
 button.danger:active{transform:translateY(0)}
 button.danger:disabled{opacity:.6;cursor:wait;transform:none}
-button.ghost{border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px 13px;cursor:pointer;font-weight:600;color:var(--ink-2);transition:border-color .15s,background .15s,transform .15s}
+button.ghost{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:9px 14px;cursor:pointer;font-weight:650;color:var(--ink-2);transition:border-color .15s,background .15s,transform .15s}
 button.ghost:hover{border-color:var(--navy-2);background:#F8FAFC;transform:translateY(-1px)}
 button.ghost.light{border-color:rgba(255,255,255,.4);background:transparent;color:#fff}
 button.ghost.light:hover{border-color:#fff;background:rgba(255,255,255,.1)}
-button.sm{padding:6px 10px;font-size:13px;border-radius:8px}
+button.sm{padding:7px 12px;font-size:13px;border-radius:8px}
 .icon-btn{border:0;background:transparent;font-size:22px;line-height:1;cursor:pointer;color:var(--muted);border-radius:8px;padding:4px 8px}
 .icon-btn:hover{color:var(--ink);background:var(--slate-soft)}
-label{display:block;font-size:13px;font-weight:600;margin:10px 0 5px;color:var(--ink-2)}
+label{display:block;font-size:13px;font-weight:700;margin:10px 0 5px;color:var(--ink-2)}
 label .req{color:var(--red)}
-input,select,textarea{width:100%;padding:10px 12px;border:1.5px solid #CBD5E1;border-radius:10px;font-size:14.5px;background:#fff;color:var(--ink);font-family:var(--font);transition:border-color .15s,box-shadow .15s}
-input:focus,select:focus,textarea:focus{outline:none;border-color:var(--navy-2);box-shadow:0 0 0 3px rgba(15,42,74,.14)}
+input,select,textarea{width:100%;padding:11px 13px;border:1.5px solid #CBD5E1;border-radius:10px;font-size:14.5px;background:#fff;color:var(--ink);font-family:var(--font);transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--navy-2);box-shadow:0 0 0 3px rgba(15,42,74,.14),0 0 0 5px rgba(201,162,39,.18)}
 input.invalid,select.invalid{border-color:var(--red);box-shadow:0 0 0 3px rgba(220,38,38,.12)}
 .field-err{color:var(--red);font-size:12.5px;margin-top:4px;display:none}
 .field-err.show{display:block}
@@ -73,14 +81,15 @@ input[type=file]{padding:8px}
 input[type=checkbox]{width:auto}
 
 /* ---------- Kartu & grid ---------- */
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px;margin-bottom:16px;box-shadow:var(--shadow-sm)}
+/* v1.21 — kartu lebih bersih: padding lega, batas halus, bayangan lembut. */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:var(--sp-5);margin-bottom:var(--sp-3);box-shadow:var(--shadow-sm)}
 .card.hoverable{transition:transform .18s,box-shadow .18s}
 .card.hoverable:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
-.card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:10px}
 .card-head h3{margin:0}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
-.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:var(--sp-3)}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-3)}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--sp-3)}
 @media(max-width:900px){.grid-2,.grid-3{grid-template-columns:1fr}}
 
 /* ---------- Auth (login / ganti password) ---------- */
@@ -129,18 +138,18 @@ input[type=checkbox]{width:auto}
 /* ---------- App shell: sidebar + topbar ---------- */
 .app-shell{display:grid;grid-template-columns:264px 1fr;min-height:100vh}
 .sidebar{background:linear-gradient(180deg,var(--navy-900),var(--navy) 55%,var(--navy-2));color:#E2E8F0;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;z-index:40}
-.side-brand{display:flex;align-items:center;gap:11px;padding:20px 18px 14px;border-bottom:1px solid rgba(255,255,255,.09)}
+.side-brand{display:flex;align-items:center;gap:11px;padding:22px 18px 16px;border-bottom:1px solid rgba(255,255,255,.09)}
 .brand-logo{display:grid;place-items:center;flex:none}
 .brand-logo img{width:100%;height:100%;display:block}
 .side-brand .brand-logo{width:44px;height:44px}
-.side-brand h1{font-size:18px;letter-spacing:.12em;margin:0;color:#fff}
+.side-brand h1{font-size:19px;letter-spacing:.12em;margin:0;color:#fff}
 .side-brand small{display:block;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold-2);font-weight:600}
 .side-nav{padding:14px 12px;display:flex;flex-direction:column;gap:4px;flex:1;overflow-y:auto}
-.side-nav .nav-label{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#7C93B2;padding:10px 10px 6px;font-weight:700}
-.side-nav button{display:flex;align-items:center;gap:11px;width:100%;text-align:left;background:transparent;border:0;border-left:3px solid transparent;color:#CBD5E1;border-radius:10px;padding:11px 12px;cursor:pointer;font-size:14.5px;font-weight:550;transition:background .15s,color .15s,border-color .15s}
+.side-nav .nav-label{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8CA3C0;padding:10px 10px 6px;font-weight:700}
+.side-nav button{display:flex;align-items:center;gap:11px;width:100%;text-align:left;background:transparent;border:0;border-left:3px solid transparent;color:#CBD5E1;border-radius:10px;padding:12px 12px;cursor:pointer;font-size:15px;font-weight:600;transition:background .15s,color .15s,border-color .15s}
 .side-nav button svg{flex:none;opacity:.85}
 .side-nav button:hover{background:rgba(255,255,255,.07);color:#fff}
-.side-nav button.active{background:linear-gradient(90deg,rgba(201,162,39,.22),rgba(201,162,39,.06));color:#fff;border-left-color:var(--gold)}
+.side-nav button.active{background:linear-gradient(90deg,rgba(201,162,39,.22),rgba(201,162,39,.06));color:#fff;border-left-color:var(--gold);font-weight:700}
 .side-nav button.active svg{color:var(--gold-2)}
 .side-user{margin:12px;padding:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:14px}
 .side-user .row{display:flex;gap:11px;align-items:center}
@@ -149,9 +158,10 @@ input[type=checkbox]{width:auto}
 .side-user .meta span{font-size:12px;color:#94A3B8}
 .side-user .logout{width:100%;margin-top:12px}
 .app-main{min-width:0;display:flex;flex-direction:column}
-.topbar{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:14px 26px;display:flex;align-items:center;gap:16px}
-.topbar h1{font-size:20px;margin:0}
-.topbar .sub{font-size:13px;color:var(--muted);margin:0}
+/* v1.21 — topbar lebih tegas: judul lebih besar & tebal, bayangan halus pemisah. */
+.topbar{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);box-shadow:0 1px 8px rgba(11,31,58,.05);padding:16px 26px;display:flex;align-items:center;gap:16px}
+.topbar h1{font-size:21px;margin:0}
+.topbar .sub{font-size:13.5px;color:var(--muted);margin:0}
 .topbar .spacer{flex:1}
 .date-chip{display:flex;align-items:center;gap:8px;background:var(--slate-soft);border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:600;color:var(--ink-2);white-space:nowrap}
 .user-chip{display:flex;align-items:center;gap:9px;font-size:13.5px;font-weight:600}
@@ -174,13 +184,15 @@ input[type=checkbox]{width:auto}
 .avatar.sm{width:34px;height:34px;font-size:13px}
 .avatar.lg{width:76px;height:76px;font-size:28px;border-radius:22px}
 .avatar.av-0{background:#0F2A4A}.avatar.av-1{background:#0E7490}.avatar.av-2{background:#0E9F6E}.avatar.av-3{background:#B45309}.avatar.av-4{background:#7C3AED}.avatar.av-5{background:#BE185D}
-.badge{display:inline-flex;align-items:center;gap:5px;background:var(--emerald-soft);color:#065F46;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:650;white-space:nowrap}
-.badge.warn{background:var(--amber-soft);color:#92400E}
-.badge.danger{background:var(--red-soft);color:#991B1B}
-.badge.info{background:var(--sky-soft);color:#075985}
-.badge.violet{background:var(--violet-soft);color:#5B21B6}
-.badge.slate{background:var(--slate-soft);color:var(--ink-2)}
-.badge.gold{background:var(--gold-soft);color:#713F12}
+/* v1.21 — lencana status lebih jelas: teks lebih gelap & tebal, garis tepi halus
+   supaya warna status terbaca sekilas (tetap palet yang sama). */
+.badge{display:inline-flex;align-items:center;gap:5px;background:var(--emerald-soft);color:#065F46;border-radius:999px;padding:4px 11px;font-size:12px;font-weight:700;white-space:nowrap;box-shadow:inset 0 0 0 1px rgba(6,95,70,.18)}
+.badge.warn{background:var(--amber-soft);color:#92400E;box-shadow:inset 0 0 0 1px rgba(146,64,14,.22)}
+.badge.danger{background:var(--red-soft);color:#991B1B;box-shadow:inset 0 0 0 1px rgba(153,27,27,.2)}
+.badge.info{background:var(--sky-soft);color:#075985;box-shadow:inset 0 0 0 1px rgba(7,89,133,.2)}
+.badge.violet{background:var(--violet-soft);color:#5B21B6;box-shadow:inset 0 0 0 1px rgba(91,33,182,.2)}
+.badge.slate{background:var(--slate-soft);color:var(--ink-2);box-shadow:inset 0 0 0 1px rgba(51,65,85,.16)}
+.badge.gold{background:var(--gold-soft);color:#713F12;box-shadow:inset 0 0 0 1px rgba(113,63,18,.22)}
 .badge .dot{width:7px;height:7px;border-radius:50%;background:currentColor}
 .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:600;color:var(--ink-2)}
 /* ---------- v1.10: Fungsi Tugas ---------- */
@@ -188,13 +200,15 @@ input[type=checkbox]{width:auto}
 .chip.gold{border-color:var(--gold);background:var(--gold-soft);color:var(--navy-2)}
 
 /* ---------- KPI / stat ---------- */
-.stat{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:18px;box-shadow:var(--shadow-sm);position:relative;overflow:hidden;transition:transform .18s,box-shadow .18s}
+/* v1.21 — angka metrik hero: besar & ekstra tebal, label lebih gelap supaya
+   hierarki terbaca; ikon lebih besar, padding lega. */
+.stat{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:20px;box-shadow:var(--shadow-sm);position:relative;overflow:hidden;transition:transform .18s,box-shadow .18s}
 .stat:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
 .stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--accent,var(--navy-2))}
-.stat .stat-icon{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;margin-bottom:10px;background:var(--accent-soft,var(--sky-soft));color:var(--accent,var(--navy-2))}
-.stat b{font-size:30px;display:block;line-height:1.05;letter-spacing:-.02em}
-.stat span{font-size:13.5px;color:var(--muted);font-weight:600}
-.stat .stat-sub{font-size:12px;color:var(--faint);margin-top:4px}
+.stat .stat-icon{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;margin-bottom:12px;background:var(--accent-soft,var(--sky-soft));color:var(--accent,var(--navy-2))}
+.stat b{font-size:var(--fs-stat);font-weight:800;display:block;line-height:1.02;letter-spacing:-.03em}
+.stat span{font-size:14px;color:var(--ink-2);font-weight:650}
+.stat .stat-sub{font-size:12.5px;color:var(--muted);margin-top:5px;line-height:1.5}
 .stat.accent-gold{--accent:var(--gold);--accent-soft:var(--gold-soft)}
 .stat.accent-green{--accent:var(--emerald);--accent-soft:var(--emerald-soft)}
 .stat.accent-amber{--accent:var(--amber);--accent-soft:var(--amber-soft)}
@@ -236,14 +250,14 @@ input[type=checkbox]{width:auto}
 /* ---------- Tabel ---------- */
 /* v1.9 polish: header menempel saat scroll, wadah bisa di-scroll vertikal +
    horizontal dengan scrollbar rapi, zebra + hover halus, kolom aksi aman. */
-.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:12px;max-height:560px;scrollbar-width:thin;scrollbar-color:#CBD5E1 transparent}
+.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:14px;max-height:560px;scrollbar-width:thin;scrollbar-color:#CBD5E1 transparent}
 .table-wrap::-webkit-scrollbar{width:10px;height:10px}
 .table-wrap::-webkit-scrollbar-thumb{background:#CBD5E1;border-radius:8px;border:2px solid #fff}
 .table-wrap::-webkit-scrollbar-thumb:hover{background:#94A3B8}
 .table-wrap::-webkit-scrollbar-track{background:transparent}
-table{width:100%;border-collapse:collapse;font-size:14px;background:#fff}
-th,td{border-bottom:1px solid var(--line-2);padding:11px 12px;text-align:left;vertical-align:middle}
-th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:#F8FAFC;white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:14.5px;background:#fff}
+th,td{border-bottom:1px solid var(--line-2);padding:12px 14px;text-align:left;vertical-align:middle}
+th{font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);font-weight:700;background:#EFF3F8;white-space:nowrap;border-bottom:2px solid var(--line)}
 .table-wrap thead th{position:sticky;top:0;z-index:2;box-shadow:0 1px 0 var(--line)}
 tbody tr{transition:background .12s}
 tbody tr:nth-child(even){background:#FAFBFC}
@@ -342,7 +356,7 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
 .profile-head h2{margin-bottom:4px}
 .info-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .divider{height:1px;background:var(--line-2);margin:16px 0}
-.section-label{font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:700;margin:18px 0 8px}
+.section-label{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--navy-2);font-weight:800;margin:20px 0 10px}
 .btn-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .linklike{border:0;background:none;color:var(--navy-2);cursor:pointer;font-weight:650;font-size:13.5px;padding:0}
 .linklike:hover{text-decoration:underline}
@@ -357,8 +371,9 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
   .tabs{display:none}
 }
 @media(max-width:640px){
-  .card{padding:16px}
-  .stat b{font-size:26px}
+  .card{padding:18px}
+  .stat b{font-size:30px}
+  .stat{padding:16px}
   .pipe-step .pipe-label{font-size:10px}
   .bar-row{grid-template-columns:96px 1fr 36px}
   .kv{grid-template-columns:1fr;gap:2px}
@@ -486,7 +501,8 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
    membuat konten terjepit 244px + ruang kosong di kanan di HP/tablet. */
 @media(max-width:1280px) and (min-width:901px){
   .app-shell{grid-template-columns:244px 1fr}
-  .card{padding:20px}
+  /* v1.21 — samakan dengan skala spacing baru (24px, bukan 20px lama). */
+  .card{padding:var(--sp-5)}
 }
 
 /* ---------- v1.18 — Overlay loading 3D ---------- */
@@ -533,3 +549,48 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
 @keyframes peta-pulse{0%{transform:scale(1);opacity:.9}70%{transform:scale(1.55);opacity:0}100%{transform:scale(1.55);opacity:0}}
 @media(max-width:640px){.peta-map{height:320px}}
 @media (prefers-reduced-motion: reduce){.peta-marker::after{animation:none}}
+
+/* ================================================================
+   v1.21 — UI/UX clean & bold (11 Des 2026, permintaan Fayhsa)
+   Hanya lapisan presentasi: token + override CSS dan 2 class hook di
+   app.js (dash-hero, attention-card). Tanpa dependensi baru, 0 CDN,
+   tanpa perubahan server.js / skema / data / teks fungsional.
+   prefers-reduced-motion tetap dihormati (aturan di atas tidak diubah).
+   ================================================================ */
+/* Beranda — kartu sambutan hero: aksen emas di atas + angka lebih besar. */
+.dash-hero{border-top:4px solid var(--gold)}
+.dash-hero .card-head h2{font-size:28px}
+.dash-hero .stat b{font-size:40px}
+/* Angka metrik: angka tabular supaya animasi hitung tidak bergoyang. */
+.stat b{font-variant-numeric:tabular-nums}
+/* Beranda — kartu "Perlu perhatian" menonjol: latar emas muda + batas emas,
+   dipakai kartu Perlu perhatian saya (PK) dan Pengawasan & Izin (non-PK). */
+.card.attention-card{border:1.5px solid #E7CE6B;background:linear-gradient(180deg,#FFFBEB 0%,#fff 130px)}
+.card.attention-card .card-head h3{color:var(--navy)}
+.card.attention-card .card-head h3::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--gold);margin-right:9px;vertical-align:1px}
+/* Hierarki kartu: judul kartu tegas, sub-judul kartu lebih terbaca. */
+.card-head .muted{font-size:13.5px}
+.card-head h3{font-size:19px}
+/* Baris daftar: nama lebih tegas, meta tetap redup. */
+.list-row b{font-weight:700}
+.list-row .meta{font-size:13px}
+/* Grafik Monitoring: judul kotak grafik lebih tegas. */
+.charts-grid .chart-box h4{margin:0 0 10px;font-size:15.5px;font-weight:800}
+.charts-grid .chart-box{border-radius:14px}
+/* Modal & toast: judul modal lebih besar, toast lebih tegas. */
+.modal-head h3{font-size:19px}
+.toast{font-weight:600}
+/* Peta: sudut kartu peta selaras dengan kartu lain. */
+.peta-map{border-radius:14px}
+/* Profil 360: label kunci-jawaban lebih gelap. */
+.kv dt{color:var(--ink-2)}
+/* Toolbar & pager: jarak konsisten dengan skala spacing v1.21. */
+.toolbar{gap:10px}
+.pager{padding:10px 14px}
+/* Kosong: judul empty-state lebih tegas. */
+.empty b{font-size:16.5px}
+/* HP (≤640px): angka hero tetap besar tapi tidak memakan tempat. */
+@media(max-width:640px){
+  .dash-hero .card-head h2{font-size:22px}
+  .dash-hero .stat b{font-size:32px}
+}

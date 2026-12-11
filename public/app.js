@@ -528,7 +528,7 @@ async function renderDashboard(v) {
   // (d.klienAktif / d.klienBerakhir dari /api/dashboard, definisi v1.20.4:
   // aktif = status apa pun kecuali 'Selesai').
   v.innerHTML = `
-  <div class="card anim-in-1">
+  <div class="card dash-hero anim-in-1">
     <div class="card-head"><div><h2>Selamat ${new Date().getHours() < 11 ? 'pagi' : new Date().getHours() < 15 ? 'siang' : new Date().getHours() < 19 ? 'sore' : 'malam'}, ${esc(ME.nama.split(' ')[0])} 👋</h2>
     <p class="muted" style="margin:0">Anda masuk sebagai <b>${esc(ME.peran_label)}</b> • Seksi ${esc(ME.seksi)}. ${cakupanTeks}</p></div>
     <button class="gold" onclick="show('klien')">+ Registrasi Klien</button></div>
@@ -5013,7 +5013,7 @@ const IZIN_STEP_LABEL_FE = { DIAJUKAN: 'Permohonan diajukan', VERIFIKASI_PK: 'Ve
 // tidak numpuk; peringatan rasio beban PK (global, semua PK) juga hanya
 // untuk Kepala/Admin TU — lihat opts.beban di dashboardV16HTML.
 function dashboardPerhatianSayaHTML(d) {
-  return `<div class="card anim-in-2"><div class="card-head"><div><h3>Perlu perhatian saya</h3><p class="muted" style="margin:0">Hanya dari caseload Anda — klik untuk membuka menunya.</p></div></div>
+  return `<div class="card attention-card anim-in-2"><div class="card-head"><div><h3>Perlu perhatian saya</h3><p class="muted" style="margin:0">Hanya dari caseload Anda — klik untuk membuka menunya.</p></div></div>
   <div class="grid" style="margin-top:6px">
     <div class="stat accent-amber"><div class="stat-icon">${ico('doc', 20)}</div><b data-count="${d.litmasMenungguAnev || 0}">0</b><span>Litmas menunggu Anev</span><div class="stat-sub"><button class="linklike" onclick="show('litmas')">Buka Litmas →</button></div></div>
     <div class="stat accent-red"><div class="stat-icon">${ico('gavel', 20)}</div><b data-count="${d.sidangMenungguFinalisasi || 0}">0</b><span>Sidang menunggu finalisasi</span><div class="stat-sub"><button class="linklike" onclick="show('sidang')">Buka Sidang →</button></div></div>
@@ -5030,7 +5030,7 @@ function dashboardV16HTML(d, opts) {
   // opts.beban === false → sembunyikan peringatan rasio beban PK (angka
   // global, bukan per seksi) — dipakai untuk Kasi/Kasubsi.
   const beban = (opts && opts.beban === false) ? [] : (d.bebanPKLebih || []);
-  return `<div class="card anim-in-2"><div class="card-head"><div><h3>Pengawasan &amp; Izin (PAS-05/2026)</h3><p class="muted" style="margin:0">Ringkasan modul v1.6 — klik untuk membuka menunya.</p></div></div>
+  return `<div class="card attention-card anim-in-2"><div class="card-head"><div><h3>Pengawasan &amp; Izin (PAS-05/2026)</h3><p class="muted" style="margin:0">Ringkasan modul v1.6 — klik untuk membuka menunya.</p></div></div>
   <div class="grid" style="margin-top:6px">
     <div class="stat"><div class="stat-icon">${ico('doc', 20)}</div><b data-count="${d.izinAktif || 0}">0</b><span>Izin aktif</span><div class="stat-sub"><button class="linklike" onclick="show('izin')">Lihat izin →</button></div></div>
     <div class="stat accent-green"><div class="stat-icon">${ico('shield', 20)}</div><b data-count="${d.pengawasanAktif || 0}">0</b><span>Pengawasan aktif</span><div class="stat-sub"><button class="linklike" onclick="show('pengawasan')">Lihat pengawasan →</button></div></div>
