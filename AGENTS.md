@@ -47,6 +47,22 @@ donut 128px + warna keaktifan emas-navy-abu, Leaflet (panel/legenda
 saja — vendor tidak disentuh), fuse.js (kotak saran), day.js
 (format tetap). Tanpa perubahan API/skema/data/perilaku; server.js
 dan index.html tidak disentuh; kutipan login tidak disentuh.
+v1.27.1: cetak hanya tabel/dokumen (aturan Fayhsa 12 Des 2026 05:17
+WIB, disetujui dibangun 10:25 WIB) — semua tombol cetak kini lewat
+helper `cetakDokumenHTML`/`cetakDariElemen` (app.js): dokumen disalin
+ke `#printRoot`, `body.print-doc-mode` menyembunyikan seluruh aplikasi
+saat print, `@page` A4, thead berulang, baris tidak terpotong; Profil
+360 "Cetak Laporan" men-generate dokumen laporan klien dari data layar
+(`cetakLaporanKlien`, tanpa API baru); Ctrl+P manual menyembunyikan
+tombol/filter/pagination. Teks internal di hasil cetak dihapus
+("MONALISA v1.6", "MONALISA v1.11" di surat tugas, path PUT di surat
+pernyataan — butir 7). Tanpa ubah API/skema/data/matriks; sprint tetap
+cakupan v1.30. Butir kedua v1.27.1 (disetujui Fayhsa 12 Des 2026
+10:32 WIB): tombol "Tolak Pendaftaran" + dropdown status checklist +
+textarea alasan di Profil 360 hanya untuk KASUBSI_REGISTRASI/KEPALA/
+KASI/ADMIN_TU (`canReg` di checklistSectionHTML, selaras gerbang API
+penolakan); peran lain termasuk PK melihat checklist read-only.
+Uji: tools/test-v1271.mjs.
 
 ## Stack & cara jalan
 - Node.js ≥ 22 LTS (wajib — pakai `node:sqlite` bawaan), Express, SQLite lokal.

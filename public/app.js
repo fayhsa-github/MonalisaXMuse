@@ -1520,7 +1520,7 @@ function renderProfile() {
       </div>
       <div class="btn-row noprint">
         <button class="ghost" onclick="cetakPernyataan(${k.id})">📄 Cetak Surat Pernyataan Kesanggupan</button>
-        <button class="primary" onclick="window.print()">🖨 Cetak Laporan</button>
+        <button class="primary" onclick="cetakLaporanKlien()">🖨 Cetak Laporan</button>
       </div>
     </div>
     <div class="divider"></div>
@@ -1752,21 +1752,27 @@ async function submitRegistrasiB1(finalisasiId, klienId) {
 }
 /* ---------- v1.3: Checklist verifikasi surat di Profil 360 ---------- */
 function checklistSectionHTML(k) {
+  // v1.27.1 — penolakan pendaftaran kewenangan Bagian Registrasi
+  // (aturan Fayhsa 12 Des 2026): hanya KASUBSI_REGISTRASI/KEPALA/KASI/
+  // ADMIN_TU yang melihat dropdown status + alasan + tombol tolak
+  // (selaras gerbang API POST /api/klien/:id/penolakan). Peran lain
+  // (termasuk PK) melihat checklist read-only sebagai info.
+  const canReg = can(['KASUBSI_REGISTRASI', 'KEPALA', 'KASI', 'ADMIN_TU']);
   const items = k.checklist || [];
   const all = [...CHECKLIST_SAH, ...checklistItemsFor(k)];
   const statusOf = it => (items.find(x => x.jenis_dokumen === it) || {}).status || '—';
   const incomplete = items.some(x => x.status === 'Belum Lengkap' || x.status === 'Tidak Ada');
   return `<div class="divider"></div>
   <div class="card-head"><h3>Checklist Verifikasi Surat</h3><span class="badge ${incomplete ? 'danger' : ''}">${incomplete ? 'Ada dokumen belum lengkap' : 'Lengkap'}</span></div>
-  <div class="table-wrap"><table><thead><tr><th>Dokumen</th><th>Status</th><th>Catatan</th><th></th></tr></thead><tbody>
+  <div class="table-wrap"><table><thead><tr><th>Dokumen</th><th>Status</th><th>Catatan</th>${canReg ? '<th></th>' : ''}</tr></thead><tbody>
   ${all.map(it => { const cur = items.find(x => x.jenis_dokumen === it); return `<tr><td>${esc(it)}</td>
     <td><span class="badge ${statusOf(it) === 'Lengkap' ? '' : statusOf(it) === 'Belum Lengkap' ? 'warn' : statusOf(it) === 'Tidak Ada' ? 'danger' : 'slate'}">${esc(statusOf(it))}</span></td>
     <td class="small">${esc(cur?.catatan || '—')}</td>
-    <td><select style="width:auto;min-width:140px" onchange="updateChecklistStatus(${k.id}, '${esc(it)}', this.value)">${['Lengkap', 'Belum Lengkap', 'Tidak Ada'].map(s => `<option ${statusOf(it) === s ? 'selected' : ''}>${s}</option>`).join('')}</select></td></tr>`; }).join('')}
+    ${canReg ? `<td><select style="width:auto;min-width:140px" onchange="updateChecklistStatus(${k.id}, '${esc(it)}', this.value)">${['Lengkap', 'Belum Lengkap', 'Tidak Ada'].map(s => `<option ${statusOf(it) === s ? 'selected' : ''}>${s}</option>`).join('')}</select></td>` : ''}</tr>`; }).join('')}
   </tbody></table></div>
-  <div style="margin-top:12px"><label>Alasan penolakan pendaftaran (tertulis)</label>
+  ${canReg ? `<div style="margin-top:12px"><label>Alasan penolakan pendaftaran (tertulis)</label>
   <textarea id="penolakanAlasan" rows="2" placeholder="Alasan penolakan karena surat tidak sah / tidak lengkap…"></textarea>
-  <p><button class="danger solid" onclick="submitPenolakan(${k.id})">Tolak Pendaftaran (tertulis)</button> <span class="hint">Penolakan tercatat tertulis beserta alasannya (SE Litmas: berkas tidak lengkap ditolak tertulis paling lama 2 hari kerja sejak diterima).</span></p></div>`;
+  <p><button class="danger solid" onclick="submitPenolakan(${k.id})">Tolak Pendaftaran (tertulis)</button> <span class="hint">Penolakan tercatat tertulis beserta alasannya (SE Litmas: berkas tidak lengkap ditolak tertulis paling lama 2 hari kerja sejak diterima).</span></p></div>` : ''}`;
 }
 async function updateChecklistStatus(kid, jenis, status) {
   try { await api('/api/klien/' + kid + '/checklist', { method: 'POST', body: JSON.stringify({ jenis_dokumen: jenis, status, catatan: '' }) }); toast('Checklist diperbarui: ' + jenis + ' — ' + status + '.'); if (CUR_VIEW !== 'profil') return; await profil(kid); }
@@ -1939,6 +1945,91 @@ async function savePernyataan(kid) {
     await profil(kid);
   } catch (e) { toast(e.message, 'err'); }
 }
+
+/* ---------- v1.27.1 — Cetak hanya tabel/dokumen ----------
+   Aturan Fayhsa 12 Des 2026: tombol cetak mencetak tabel/dokumen yang
+   dihasilkan saja, bukan halaman keseluruhan. Dokumen disalin ke wadah
+   tingkat-atas #printRoot; CSS print menyembunyikan semua anak body lain
+   (sidebar, topbar, footer, aplikasi) sehingga hasil cetak/PDF bersih. */
+let CETAK_JUDUL_ASLI = null;
+function cetakDokumenHTML(html, judul) {
+  if (!html || !String(html).trim()) { toast('Belum ada data untuk dicetak. Muat datanya dulu, lalu coba lagi.', 'err'); return; }
+  let root = document.getElementById('printRoot');
+  if (!root) { root = document.createElement('div'); root.id = 'printRoot'; document.body.appendChild(root); }
+  root.innerHTML = `<div class="print-doc">${html}</div>`;
+  document.body.classList.add('print-doc-mode');
+  if (judul) { CETAK_JUDUL_ASLI = document.title; document.title = judul; }
+  let timerBersih = null;
+  const bersihkan = () => {
+    if (timerBersih) { clearTimeout(timerBersih); timerBersih = null; }
+    document.body.classList.remove('print-doc-mode');
+    root.innerHTML = '';
+    if (CETAK_JUDUL_ASLI !== null) { document.title = CETAK_JUDUL_ASLI; CETAK_JUDUL_ASLI = null; }
+    window.removeEventListener('afterprint', bersihkan);
+  };
+  window.addEventListener('afterprint', bersihkan);
+  window.print();
+  timerBersih = setTimeout(bersihkan, 10000);
+}
+function cetakDariElemen(id, judul) {
+  const el = document.getElementById(id);
+  cetakDokumenHTML(el ? el.innerHTML : '', judul);
+}
+/* Profil 360 "Cetak Laporan": generate dokumen laporan klien dari data
+   yang sudah dimuat di layar (tanpa panggilan API baru). */
+function cetakLaporanKlien() {
+  const k = CUR_KLIEN; if (!k) return;
+  const penLitmas = (k.litmas || []).find(l => l.penjamin_nama);
+  const pen = penLitmas || k;
+  const keaktifan = k.keaktifan === 'aktif' ? 'Sedang dalam Pembimbingan' : k.keaktifan === 'belum_aktif' ? 'Belum aktif' : 'Berakhir';
+  const baris = (label, nilai) => `<tr><td>${label}</td><td>${nilai}</td></tr>`;
+  const litmasRows = (k.litmas || []).map(l => { const jl = jenisLitmasByKode(l.jenis_litmas); return `<tr><td>${esc(l.no_permintaan || '-')}</td><td>${esc(jl ? jl.nama : (l.jenis_litmas || '-'))}</td><td>${esc(l.pemohon || '-')}</td><td>${fmtTgl(l.tgl_permintaan)}</td><td>${fmtTgl(l.deadline)}</td><td>${esc(l.status_tampilan || l.status || '-')}</td><td>${esc(l.rekomendasi || '—')}</td></tr>`; }).join('');
+  const jadwalRows = (k.jadwal || []).map(j => `<tr><td>${esc(j.jenis || '-')}</td><td>${fmtTgl(j.tanggal)}</td><td>${esc(j.status || '-')}</td><td>${esc(j.keterangan || '-')}</td></tr>`).join('');
+  cetakDokumenHTML(`
+  <p class="print-kop"><b>BALAI PEMASYARAKATAN KELAS I JAKARTA BARAT</b></p>
+  <h2>Laporan Klien — ${esc(k.nama)}</h2>
+  <p class="muted">No. Register <b>${esc(noRegTampil(k))}</b> • ${esc(keaktifan)} • Dicetak ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+  <h3>Identitas</h3>
+  <table class="print-table"><tbody>
+    ${baris('Nama', `<b>${esc(k.nama)}</b>`)}
+    ${baris('NIK', esc(k.nik || '-'))}
+    ${baris('Tempat / Tanggal Lahir', `${esc(k.tempat_lahir || '-')} / ${fmtTgl(k.tgl_lahir)}`)}
+    ${baris('Jenis Kelamin', k.jenis_kelamin === 'P' ? 'Perempuan' : 'Laki-laki')}
+    ${baris('Agama', esc(k.agama || '-'))}
+    ${baris('Pekerjaan', esc(k.pekerjaan || '-'))}
+    ${baris('Pendidikan Terakhir', esc(k.pendidikan_terakhir || '-'))}
+    ${baris('Alamat', esc(k.alamat || '-'))}
+    ${baris('No. Telepon', esc(k.no_hp || '-'))}
+  </tbody></table>
+  <h3>Program &amp; Pembimbingan</h3>
+  <table class="print-table"><tbody>
+    ${baris('Program', esc(programLabel(k.jenis_program)))}
+    ${baris('Periode', `${fmtTgl(k.tgl_mulai)} s.d. ${fmtTgl(k.tgl_akhir)}`)}
+    ${baris('Pembimbing Kemasyarakatan', esc(k.pk_nama || '-'))}
+    ${baris('Risiko', esc(k.asesmen_risiko || '-'))}
+    ${baris('Jenis Penyerahan', esc(JENIS_PENYERAHAN_LABEL[k.jenis_penyerahan] || k.jenis_penyerahan || '-'))}
+  </tbody></table>
+  <h3>Perkara</h3>
+  <table class="print-table"><tbody>
+    ${baris('Tindak Pidana', esc(k.tindak_nama || '-'))}
+    ${baris('Pasal', esc(k.pasal || '-'))}
+    ${baris('Lama Pidana', esc(k.lama_pidana || '-'))}
+    ${baris('Instansi Penahan', esc(k.instansi_penahan || '-'))}
+  </tbody></table>
+  <h3>Penjamin</h3>
+  <table class="print-table"><tbody>
+    ${baris('Nama', esc(pen.penjamin_nama || '-'))}
+    ${baris('Alamat', esc(pen.penjamin_alamat || '-'))}
+    ${baris('Pernyataan Kesanggupan', pen.penjamin_pernyataan ? 'Sudah diterima' : 'Belum ada pernyataan')}
+  </tbody></table>
+  <h3>Litmas — Penelitian Kemasyarakatan (${(k.litmas || []).length})</h3>
+  ${litmasRows ? `<table class="print-table"><thead><tr><th>No. Permintaan</th><th>Jenis</th><th>Pemohon</th><th>Permintaan</th><th>Deadline</th><th>Status</th><th>Rekomendasi</th></tr></thead><tbody>${litmasRows}</tbody></table>` : '<p class="muted">Belum ada Litmas.</p>'}
+  <h3>Jadwal — Wajib Lapor / Home Visit / Konseling (${(k.jadwal || []).length})</h3>
+  ${jadwalRows ? `<table class="print-table"><thead><tr><th>Jenis</th><th>Tanggal</th><th>Status</th><th>Keterangan</th></tr></thead><tbody>${jadwalRows}</tbody></table>` : '<p class="muted">Belum ada jadwal.</p>'}
+  <p class="muted small">Dokumen ini rekap administratif; penilaian Litmas dibuat Pembimbing Kemasyarakatan dan keputusan hukum tetap diputuskan pejabat berwenang.</p>`,
+  'Laporan Klien — ' + k.nama);
+}
+
 function cetakPernyataan(kid) {
   const k = CUR_KLIEN; if (!k) return;
   const el = $('#pernyataanPrint');
@@ -1966,14 +2057,14 @@ function cetakPernyataan(kid) {
   <li>Wajib lapor sesuai jadwal yang ditetapkan Pembimbing Kemasyarakatan (PK).</li>
   <li>Mematuhi norma, aturan, dan program pembimbingan yang ditetapkan Bapas.</li>
   <li>Melaporkan perubahan alamat / tempat tinggal kepada PK.</li></ol>
-  <p class="muted small">Status pernyataan di sistem: ${esc(statusPernyataan)} (disimpan via PUT /api/klien/:id/tahapan).</p>
+  <p class="muted small">Status pernyataan: ${esc(statusPernyataan)}.</p>
   <br><br>
   <table style="width:100%;text-align:center"><tr>
     <td>Jakarta Barat, ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}<br><b>Klien</b><br><br><br><br>(${esc(k.nama)})</td>
     <td><br><b>Pembimbing Kemasyarakatan</b><br><br><br><br>(${esc(k.pk_nama || '........................')})</td>
     <td><br><b>Mengetahui,<br>Kepala Bapas</b><br><br><br><br>(........................)</td>
   </tr></table>`;
-  window.print();
+  cetakDokumenHTML(el ? el.innerHTML : '', 'Surat Pernyataan Kesanggupan — ' + k.nama);
 }
 // v1.24 — changeStatus() DIHAPUS bersama dropdown "Ubah status klien":
 // status berubah otomatis mengikuti pembimbingan (keputusan Fayhsa
@@ -2984,7 +3075,7 @@ async function renderLitmas(v) {
   v.innerHTML = `
   <div class="card anim-in-1">
     <div class="card-head"><div><h2>Litmas — Penelitian Kemasyarakatan</h2><p class="muted" style="margin:0">Daftar semua Litmas dengan pagination server. Klik nomor permintaan untuk melihat alur &amp; detail. Default menampilkan <b>tahun 2027</b> — Litmas 2026 dipisah lewat filter tahun dan dianggap sudah selesai (data tidak diubah).</p></div>
-    <div class="btn-row"><button class="ghost" onclick="window.print()">🖨 Cetak</button>${bisaBuatLitmas() ? '<button class="gold" onclick="openLitmasAddModal()">+ Tambah Litmas</button>' : ''}</div></div>
+    <div class="btn-row"><button class="ghost" onclick="cetakDariElemen('litmasPrint', 'Laporan Litmas')">🖨 Cetak</button>${bisaBuatLitmas() ? '<button class="gold" onclick="openLitmasAddModal()">+ Tambah Litmas</button>' : ''}</div></div>
     <div class="toolbar">
       <div class="search"><input id="litQ" placeholder="Cari nama klien / no registrasi / no permintaan…" value="${esc(LITMAS.q)}" oninput="LITMAS.q=this.value; debounced('litmas', ()=>{LITMAS.page=1; loadLitmasList();})"></div>
       <select id="litTahun" title="Default 2027 — Litmas 2026 dipisah, bukan dihapus." onchange="LITMAS.tahun=this.value; LITMAS.page=1; loadLitmasList()"><option value="2027" ${LITMAS.tahun === '2027' ? 'selected' : ''}>Tahun 2027</option><option value="semua" ${LITMAS.tahun === 'semua' ? 'selected' : ''}>Semua tahun</option><option value="tanpa" ${LITMAS.tahun === 'tanpa' ? 'selected' : ''}>Tanpa tahun permintaan</option></select>
@@ -4019,7 +4110,7 @@ async function loadBukuRegister() {
     const pr = $('#bukuPrint');
     if (pr) pr.innerHTML = `<h2>Buku Register — Bapas Kelas I Jakarta Barat</h2><p class="muted">Buku: ${esc(BUKU.buku ? bukuLabel(BUKU.buku) : 'Semua (3 buku)')} • Layanan: ${esc(BUKU.jenis_layanan || 'Semua')} • Periode: ${esc(BUKU.dari || '—')} s.d. ${esc(BUKU.sampai || '—')} • Dicetak ${new Date().toLocaleDateString('id-ID')}</p>
     <table class="print-table"><thead><tr><th>Buku</th><th>No. Urut</th><th>No Registrasi</th><th>Nama</th><th>Program</th><th>Keaktifan</th><th>PK</th><th>Tgl Mulai</th></tr></thead><tbody>
-    ${pg.rows.map(r => `<tr><td>${esc(bukuLabel(r.buku || r.kode_buku))}</td><td>${esc(r.no_urut_buku ?? '-')}</td><td>${esc(noRegTampil(r) || '-')}</td><td>${esc(r.nama)}</td><td>${programLabel(r.jenis_program)}</td><td>${r.keaktifan === 'aktif' ? 'Aktif' : r.keaktifan === 'belum_aktif' ? 'Belum aktif' : 'Berakhir'}</td><td>${esc(r.pk_nama || '-')}</td><td>${fmtTgl(r.tgl_mulai)}</td></tr>`).join('')}
+    ${pg.rows.map(r => `<tr><td>${esc(bukuLabel(r.buku || r.kode_buku))}</td><td>${esc(r.no_urut_buku ?? '-')}</td><td>${esc(noRegTampil(r) || '-')}</td><td>${esc(r.nama)}</td><td>${esc(programLabel(r.jenis_program))}</td><td>${r.keaktifan === 'aktif' ? 'Aktif' : r.keaktifan === 'belum_aktif' ? 'Belum aktif' : 'Berakhir'}</td><td>${esc(r.pk_nama || '-')}</td><td>${fmtTgl(r.tgl_mulai)}</td></tr>`).join('')}
     </tbody></table>`;
   } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat Buku Register: ${esc(e.message)}</div>`; }
 }
@@ -4075,7 +4166,7 @@ async function renderLaporan(v) {
   v.innerHTML = `
   <div class="card anim-in-1">
     <div class="card-head"><div><h2>Laporan &amp; Statistik</h2><p class="muted" style="margin:0">Laporan ini rekap administratif dari data MONALISA; keputusan hukum (PB/CB/CMB) tetap diputuskan pejabat berwenang.</p></div>
-    <button class="ghost" onclick="window.print()">🖨 Cetak Laporan</button></div>
+    <button class="ghost" onclick="cetakDariElemen('lapPrint', 'Laporan Bulanan')">🖨 Cetak Laporan</button></div>
     <div class="toolbar">
       <div><label style="margin:0 0 3px">Bulan laporan</label><input type="month" id="lapBulan" value="${LAP_BULAN}"></div>
       <button class="primary" style="align-self:flex-end" onclick="LAP_BULAN=$('#lapBulan').value||LAP_BULAN; loadLaporan()">Muat Laporan</button>
@@ -4084,13 +4175,13 @@ async function renderLaporan(v) {
   </div>
   <div class="print-only" id="lapPrint"></div>
   <div class="card anim-in-2">
-    <div class="card-head"><div><h2>Dasar Hukum</h2><p class="muted" style="margin:0">Acuan hukum MONALISA v1.3 — Standar Registrasi Klien PAS-147/2025 &amp; SE 208/2026.</p></div></div>
+    <div class="card-head"><div><h2>Dasar Hukum</h2><p class="muted" style="margin:0">Acuan hukum — Standar Registrasi Klien PAS-147/2025 &amp; SE 208/2026.</p></div></div>
     <div id="dasarHukumBody"><p class="muted">Memuat dasar hukum…</p></div>
     <p class="hint" style="margin-top:12px">Laporan pelaksanaan registrasi Klien + Litmas disampaikan Kepala Bapas setiap bulan ke Kanwil (tembusan Kabid Bimkemas).</p>
   </div>
   <div class="card anim-in-2">
     <div class="card-head"><div><h2>Buku Register</h2><p class="muted" style="margin:0">3 Buku Register (Kepdirjen PAS-147.OT.02.02/2025): Klien Dewasa, Klien Anak, Klien Anak &lt; 12 Tahun — sebagai filter atas satu database klien, bukan buku terpisah.</p></div>
-    <button class="ghost" onclick="window.print()">🖨 Cetak Buku Register</button></div>
+    <button class="ghost" onclick="cetakDariElemen('bukuPrint', 'Buku Register')">🖨 Cetak Buku Register</button></div>
     <div class="toolbar">
       <select onchange="bukuFilterChange('buku', this.value)"><option value="">Semua buku (3 buku)</option>${BUKU_LIST.map(b => `<option value="${b.kode}" ${BUKU.buku === b.kode ? 'selected' : ''}>${b.label}</option>`).join('')}</select>
       <select onchange="bukuFilterChange('jenis_layanan', this.value)"><option value="">Semua layanan</option>${BUKU_JENIS_LAYANAN.map(s => `<option ${BUKU.jenis_layanan === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
@@ -4184,7 +4275,7 @@ async function loadLaporan() {
       <tr><td>Pelanggaran bulan ini</td><td><b>${d.pelanggaranBulanIni}</b></td></tr>
       <tr><td>Klien selesai bulan ini</td><td><b>${d.selesaiBulanIni}</b></td></tr>
     </tbody></table>
-    <h3>Per Program</h3><table class="print-table"><tbody>${(d.perProgram || []).map(p => `<tr><td>${programLabel(p.program)}</td><td><b>${p.jumlah}</b></td></tr>`).join('')}</tbody></table>
+    <h3>Per Program</h3><table class="print-table"><tbody>${(d.perProgram || []).map(p => `<tr><td>${esc(programLabel(p.program))}</td><td><b>${p.jumlah}</b></td></tr>`).join('')}</tbody></table>
     <h3>Per Kecamatan</h3><table class="print-table"><tbody>${(d.perKecamatan || []).map(k => `<tr><td>${esc(k.nama)}</td><td><b>${k.jumlah}</b></td></tr>`).join('')}</tbody></table>
     <p class="muted small">Laporan ini rekap administratif dari data MONALISA; keputusan hukum (PB/CB/CMB) tetap diputuskan pejabat berwenang.</p>`;
   } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat laporan: ${esc(e.message)}</div>`; }
@@ -5336,8 +5427,8 @@ function cetakV16(judul, subjudul, isiHTML) {
     <td>Jakarta Barat, ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}<br><b>Pembimbing Kemasyarakatan</b><br><br><br><br>(........................)</td>
     <td><br><b>Mengetahui,<br>Kepala Bapas Kelas I Jakarta Barat</b><br><br><br><br>(........................)</td>
   </tr></table>
-  <p class="muted small">Dicetak dari MONALISA v1.6 • ${new Date().toLocaleDateString('id-ID')} — dokumen ini rekap administratif; keputusan hukum tetap diputuskan pejabat berwenang.</p>`;
-  window.print();
+  <p class="muted small">Dicetak dari MONALISA • ${new Date().toLocaleDateString('id-ID')} — dokumen ini rekap administratif; keputusan hukum tetap diputuskan pejabat berwenang.</p>`;
+  cetakDokumenHTML(el.innerHTML, judul);
 }
 function kopKlienHTML(k) {
   return `<table class="print-table"><tbody>
@@ -5345,7 +5436,7 @@ function kopKlienHTML(k) {
     <tr><td>No. Register</td><td><b>${esc(noRegTampil(k) || '-')}</b></td></tr>
     <tr><td>Tempat / Tanggal Lahir</td><td>${esc(k.tempat_lahir || '-')} / ${fmtTgl(k.tgl_lahir)}</td></tr>
     <tr><td>Alamat</td><td>${esc(k.alamat || '-')}</td></tr>
-    <tr><td>Program</td><td>${programLabel(k.jenis_program)} • Periode ${fmtTgl(k.tgl_mulai)} s.d. ${fmtTgl(k.tgl_akhir)}</td></tr>
+    <tr><td>Program</td><td>${esc(programLabel(k.jenis_program))} • Periode ${fmtTgl(k.tgl_mulai)} s.d. ${fmtTgl(k.tgl_akhir)}</td></tr>
   </tbody></table>`;
 }
 const IZIN_JENIS_LABEL = { LUAR_KOTA: 'Izin ke Luar Kota', LUAR_NEGERI: 'Izin ke Luar Negeri' };
@@ -6914,7 +7005,7 @@ async function cetakKartuPembimbingan(kid) {
       <tr><td>No. Kartu</td><td><b>${esc(o.no_kartu_pembimbingan || '-')}</b></td></tr>
       <tr><td>Nama klien</td><td><b>${esc(k.nama)}</b></td></tr>
       <tr><td>No. Register</td><td>${esc(noRegTampil(k))}</td></tr>
-      <tr><td>Program</td><td>${programLabel(k.jenis_program)} • Periode ${fmtTgl(k.tgl_mulai)} s.d. ${fmtTgl(k.tgl_akhir)}</td></tr>
+      <tr><td>Program</td><td>${esc(programLabel(k.jenis_program))} • Periode ${fmtTgl(k.tgl_mulai)} s.d. ${fmtTgl(k.tgl_akhir)}</td></tr>
       <tr><td>PK</td><td>${esc(k.pk_nama || '-')}</td></tr>
       <tr><td>Orientasi</td><td>${fmtTgl(o.tgl_orientasi)} — hak/kewajiban/larangan/sanksi dijelaskan</td></tr>
       <tr><td>Wajib lapor</td><td>Bulanan, sesuai jadwal yang ditetapkan PK</td></tr></tbody></table>

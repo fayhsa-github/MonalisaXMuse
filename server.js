@@ -7112,7 +7112,7 @@ app.get('/api/surat-tugas/:id/cetak', requireAuth, (req, res) => {
   const lit = a.litmas_id ? db.prepare('SELECT * FROM litmas WHERE id=?').get(a.litmas_id) : null;
   const tglTerbit = new Date((st.tgl_terbit || hariIniLocal()) + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
   res.type('html').send(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Surat Tugas ${escHtml(st.nomor)}</title>
-  <style>body{font-family:Georgia,serif;max-width:720px;margin:32px auto;padding:0 24px;color:#111}h1{font-size:15px;text-align:center;margin:0}h2{font-size:17px;text-align:center;margin:6px 0 2px}.sub{text-align:center;font-size:13px}.draft{display:inline-block;border:2px solid #b00;color:#b00;padding:2px 10px;font-weight:bold;letter-spacing:2px;margin:10px auto}table{width:100%;border-collapse:collapse;margin:16px 0}td{padding:6px 8px;vertical-align:top;font-size:14px}td:first-child{width:170px}.ttd{display:flex;justify-content:space-between;margin-top:56px;text-align:center;font-size:14px}.muted{color:#555;font-size:12px}@media print{body{margin:0}.noprint{display:none}}</style></head><body>
+  <style>body{font-family:Georgia,serif;max-width:720px;margin:32px auto;padding:0 24px;color:#111}h1{font-size:15px;text-align:center;margin:0}h2{font-size:17px;text-align:center;margin:6px 0 2px}.sub{text-align:center;font-size:13px}.draft{display:inline-block;border:2px solid #b00;color:#b00;padding:2px 10px;font-weight:bold;letter-spacing:2px;margin:10px auto}table{width:100%;border-collapse:collapse;margin:16px 0}td{padding:6px 8px;vertical-align:top;font-size:14px}td:first-child{width:170px}.ttd{display:flex;justify-content:space-between;margin-top:56px;text-align:center;font-size:14px}.muted{color:#555;font-size:12px}@page{size:A4;margin:14mm 12mm}h1{color:#0B1F3A}hr{border:0;border-top:2px solid #C9A227}table{font-variant-numeric:tabular-nums}tr{break-inside:avoid}@media print{body{margin:0;max-width:none;padding:0}.noprint{display:none!important}}</style></head><body>
   <h1>BALAI PEMASYARAKATAN KELAS I JAKARTA BARAT</h1>
   <p class="sub">Jl. Letjen S. Parman No. 97, Jakarta Barat • Direktorat Jenderal Pemasyarakatan</p><hr>
   <div style="text-align:center"><span class="draft">DRAFT — TEMPLATE RESMI MENYUSUL</span></div>
@@ -7131,7 +7131,7 @@ app.get('/api/surat-tugas/:id/cetak', requireAuth, (req, res) => {
   <p>Untuk melaksanakan tugas sebagaimana dimaksud di atas sesuai ketentuan peraturan perundang-undangan yang berlaku, dan melaporkan hasil pelaksanaan tugas kepada Kepala Bapas melalui Kasi/Kasubsi yang membidangi.</p>
   <div class="ttd"><div>Jakarta Barat, ${escHtml(tglTerbit)}<br><b>Kepala Bapas Kelas I<br>Jakarta Barat</b><br><br><br><br>(........................)</div>
   <div><br><b>Pembimbing Kemasyarakatan</b><br><br><br><br>(${escHtml(pk ? pk.nama : '........................')})</div></div>
-  <p class="muted">Dicetak dari MONALISA v1.11 — surat tugas diterbitkan otomatis sistem saat tugas PK dibuat (status DRAFT). Template resmi menyusul dari Kepala Bapas.</p>
+  <p class="muted">Surat tugas diterbitkan otomatis saat tugas PK dibuat (status DRAFT). Template resmi menyusul dari Kepala Bapas.</p>
   <p class="noprint" style="text-align:center"><button onclick="window.print()" style="padding:10px 22px;font-size:15px;cursor:pointer">🖨 Cetak Surat Tugas</button></p>
   </body></html>`);
 });
