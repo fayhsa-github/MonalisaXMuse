@@ -33,6 +33,10 @@ const path = require('path');
 const dayjs = require('dayjs');
 const Fuse = require('fuse.js');
 const Papa = require('papaparse');
+// v1.30 — pengingat WhatsApp (Fonnte) + sprint: template & pengiriman di
+// modul terpisah supaya bisa diuji tanpa server. Token hanya dari .env
+// (FONNTE_TOKEN); tanpa token fitur nonaktif dan tidak ada panggilan keluar.
+const fonnte = require('./lib/fonnte');
 
 const PORT = process.env.PORT || 3000;
 const app = express();
@@ -1134,6 +1138,73 @@ function migrateV122() {
 }
 migrateV122();
 
+// ---------- Migrasi v1.30 — Pengingat Fonnte + Sprint Litmas ----------
+// Rancangan: ~/workspace/rancangan-fonnte-sprint.md §8 (7 butir; butir 7
+// .env/.env.example FONNTE_TOKEN di luar DB). Kolom DULU, index BELAKANGAN;
+// idempotent; TANPA backfill (kolom baru NULL untuk baris lama — tanggal
+// 2/3 TIDAK ditebak dari data lama). Tanpa ubah surat_tugas/tugas_pk/
+// alur_kasus/kedudukan_hukum/matriks/keaktifan.
+function migrateV130() {
+  const cols = (t) => db.prepare(`PRAGMA table_info(${t})`).all().map(c => c.name);
+  const addCol = (t, col, def) => {
+    if (!cols(t).includes(col)) {
+      db.exec(`ALTER TABLE ${t} ADD COLUMN ${col} ${def}`);
+      console.log(`Migrasi v1.30: ${t}.${col} ditambahkan`);
+    }
+  };
+  addCol('users', 'no_telp', 'TEXT');
+  addCol('penjamin', 'pekerjaan', 'TEXT');
+  addCol('litmas', 'tgl_duapertiga', 'TEXT');
+  addCol('litmas', 'sprint_url', 'TEXT');
+  try {
+    // Sprint (Surat Perintah) — tabel BARU, coexist dengan surat_tugas ST.
+    // Nomor urut DIKOSONGKAN atas keputusan Fayhsa: teks lengkap disimpan.
+    db.exec(`CREATE TABLE IF NOT EXISTS surat_perintah (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      litmas_id INTEGER NOT NULL REFERENCES litmas(id),
+      tugas_id INTEGER REFERENCES tugas_pk(id),
+      alur_id INTEGER REFERENCES alur_kasus(id),
+      klien_id INTEGER REFERENCES klien(id),
+      pk_id INTEGER REFERENCES users(id),
+      nomor TEXT NOT NULL DEFAULT 'WP.10.PAS.8/PK.07.01/…..',
+      tgl_sprint TEXT NOT NULL DEFAULT (date('now','localtime')),
+      tgl_mulai_pelaksanaan TEXT,
+      status TEXT NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT','TERBIT')),
+      dokumen_ttd_id INTEGER REFERENCES dokumen(id),
+      template_version TEXT NOT NULL DEFAULT 'v1.30-sprint',
+      created_by INTEGER REFERENCES users(id),
+      created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+    )`);
+    // Log pengingat — kegagalan/lewatan harus TERLIHAT, bukan hilang.
+    // Kolom tanggal = tanggal sapu (dedupe deadline per hari). Dedupe
+    // memakai UNIQUE INDEX parsial (bukan UNIQUE tabel) supaya alih tugas
+    // berulang ke PK berbeda tetap bisa mengirim, sementara penunjukan
+    // satu tugas tetap maksimal satu pesan dan deadline satu baris per
+    // (litmas, jenis, tanggal sapu).
+    db.exec(`CREATE TABLE IF NOT EXISTS pengingat_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      jenis TEXT NOT NULL CHECK (jenis IN ('PENUNJUKAN','DEADLINE_H3','DEADLINE_H1','DEADLINE_LEWAT','ALIH_TUGAS')),
+      litmas_id INTEGER REFERENCES litmas(id),
+      tugas_id INTEGER REFERENCES tugas_pk(id),
+      pk_id INTEGER REFERENCES users(id),
+      target TEXT,
+      status TEXT NOT NULL CHECK (status IN ('TERKIRIM','GAGAL','DILEWATI')),
+      alasan TEXT,
+      fonnte_id TEXT,
+      respons TEXT,
+      tanggal TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+    )`);
+    db.exec('CREATE INDEX IF NOT EXISTS idx_sprint_litmas ON surat_perintah(litmas_id)');
+    db.exec('CREATE INDEX IF NOT EXISTS idx_sprint_tugas ON surat_perintah(tugas_id)');
+    db.exec('CREATE INDEX IF NOT EXISTS idx_pengingat_litmas ON pengingat_log(litmas_id)');
+    db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_pengingat_penunjukan_unik ON pengingat_log(tugas_id, jenis) WHERE jenis='PENUNJUKAN' AND tugas_id IS NOT NULL");
+    db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_pengingat_deadline_unik ON pengingat_log(litmas_id, jenis, tanggal) WHERE jenis IN ('DEADLINE_H3','DEADLINE_H1','DEADLINE_LEWAT') AND litmas_id IS NOT NULL AND tanggal IS NOT NULL");
+  } catch (e) { console.log('Migrasi v1.30: tabel sprint/pengingat dilewati:', e.message); }
+  if (!fonnte.fonnteAktif()) console.log('Pengingat WhatsApp belum aktif — pengingat WA nonaktif (tugas & sprint tetap berjalan normal).');
+}
+migrateV130();
+
 // ---------- Helper hak akses (v1.7) ----------
 // bolehAkses: baca matriks; null bila baris tidak ada (fallback ke aturan lama).
 const HAK_AKSI_KOLOM = { lihat: 'boleh_lihat', buat: 'boleh_buat', ubah: 'boleh_ubah', hapus: 'boleh_hapus' };
@@ -1798,7 +1869,7 @@ seedUsers();
 
 // ---------- Helpers ----------
 const PERAN_LABEL = { KEPALA: 'Kepala Bapas', KASI: 'Kasi Bimbingan Klien', KASUBSI_REGISTRASI: 'Kasubsi Registrasi', KASUBSI_BIMKEMAS: 'Kasubsi Bimbingan Klien', KASUBSI_BIMKER: 'Kasubsi Bimbingan Kerja', PK: 'Pembimbing Kemasyarakatan', ADMIN_TU: 'Admin TU' };
-function pub(u) { return u ? { id: u.id, username: u.username, nip: u.nip || null, nama: u.nama, peran: u.peran, peran_label: PERAN_LABEL[u.peran], seksi: u.seksi, pangkat_golongan: u.pangkat_golongan || null, jabatan: u.jabatan || null, bagian: u.bagian || null, must_change_password: !!u.must_change_password } : null; }
+function pub(u) { return u ? { id: u.id, username: u.username, nip: u.nip || null, nama: u.nama, peran: u.peran, peran_label: PERAN_LABEL[u.peran], seksi: u.seksi, pangkat_golongan: u.pangkat_golongan || null, jabatan: u.jabatan || null, bagian: u.bagian || null, no_telp: u.no_telp || null, must_change_password: !!u.must_change_password } : null; }
 function logAkt(klienId, userId, aksi, detail) {
   db.prepare('INSERT INTO aktivitas (klien_id,user_id,aksi,detail) VALUES (?,?,?,?)').run(sid(klienId), sid(userId), aksi, detail || '');
 }
@@ -2789,10 +2860,10 @@ function kolomPegawai(v) {
 app.get('/api/users', requireAuth, requireMatrix('users', 'lihat', 'KEPALA', 'ADMIN_TU'), (req, res) => {
   // v1.10 — tiap user ikut membawa daftar fungsi tugas yang dipegang
   // (manual + otomatis dari jabatan), dipakai chip fungsi di Manajemen User.
-  res.json(db.prepare('SELECT id,username,nip,nama,peran,seksi,jabatan_fungsional,pangkat_golongan,jabatan,bagian,aktif,must_change_password,created_at FROM users ORDER BY id').all().map(u => ({ ...u, peran_label: PERAN_LABEL[u.peran], fungsi: fungsiYangDipegang(u.id) })));
+  res.json(db.prepare('SELECT id,username,nip,nama,peran,seksi,jabatan_fungsional,pangkat_golongan,jabatan,bagian,no_telp,aktif,must_change_password,created_at FROM users ORDER BY id').all().map(u => ({ ...u, peran_label: PERAN_LABEL[u.peran], fungsi: fungsiYangDipegang(u.id) })));
 });
 app.post('/api/users', requireAuth, requireMatrix('users', 'buat', 'KEPALA', 'ADMIN_TU'), (req, res) => {
-  const { username, password, nama, peran, seksi, jabatan_fungsional, nip, pangkat_golongan, jabatan, bagian } = req.body || {};
+  const { username, password, nama, peran, seksi, jabatan_fungsional, nip, pangkat_golongan, jabatan, bagian, no_telp } = req.body || {};
   if (!username || !password || !nama || !peran) return res.status(400).json({ error: 'Username, password, nama, dan peran wajib diisi' });
   // v1.13 — NIP wajib untuk user baru (login pakai NIP); harus unik.
   const nipBaru = nip !== undefined && nip !== null ? String(nip).trim() : '';
@@ -2812,15 +2883,21 @@ app.post('/api/users', requireAuth, requireMatrix('users', 'buat', 'KEPALA', 'AD
   const pgBaru = kolomPegawai(pangkat_golongan);
   const jbBaru = kolomPegawai(jabatan);
   const bgBaru = kolomPegawai(bagian);
+  // v1.30 — No. HP (WhatsApp) PK: dinormalisasi 62xxx; tidak valid ditolak.
+  let noTelpBaru = null;
+  if (no_telp !== undefined && no_telp !== null && String(no_telp).trim() !== '') {
+    noTelpBaru = fonnte.normalisasiNoTelp(no_telp);
+    if (!noTelpBaru) return res.status(400).json({ error: 'Nomor HP (WhatsApp) tidak valid — gunakan nomor HP Indonesia, contoh 0812xxxxxxxx.' });
+  }
   try {
-    const info = db.prepare('INSERT INTO users (username,nip,password_hash,nama,peran,seksi,jabatan_fungsional,pangkat_golongan,jabatan,bagian,must_change_password) VALUES (?,?,?,?,?,?,?,?,?,?,1)').run(username.trim(), nipBaru, bcrypt.hashSync(password, 10), nama.trim(), peran, seksi || 'UMUM', jab, pgBaru, jbBaru, bgBaru);
+    const info = db.prepare('INSERT INTO users (username,nip,password_hash,nama,peran,seksi,jabatan_fungsional,pangkat_golongan,jabatan,bagian,no_telp,must_change_password) VALUES (?,?,?,?,?,?,?,?,?,?,?,1)').run(username.trim(), nipBaru, bcrypt.hashSync(password, 10), nama.trim(), peran, seksi || 'UMUM', jab, pgBaru, jbBaru, bgBaru, noTelpBaru);
     res.json({ ok: true, id: info.lastInsertRowid });
   } catch (e) { res.status(400).json({ error: 'Username sudah dipakai' }); }
 });
 app.put('/api/users/:id', requireAuth, requireMatrix('users', 'ubah', 'KEPALA', 'ADMIN_TU'), (req, res) => {
   const target = db.prepare('SELECT * FROM users WHERE id=?').get(req.params.id);
   if (!target) return res.status(404).json({ error: 'User tidak ditemukan' });
-  const { nama, peran, seksi, aktif, jabatan_fungsional, nip, pangkat_golongan, jabatan, bagian } = req.body || {};
+  const { nama, peran, seksi, aktif, jabatan_fungsional, nip, pangkat_golongan, jabatan, bagian, no_telp } = req.body || {};
   const namaBaru = nama !== undefined ? String(nama).trim() : target.nama;
   const peranBaru = peran !== undefined ? peran : target.peran;
   const seksiBaru = seksi !== undefined ? seksi : target.seksi;
@@ -2844,6 +2921,16 @@ app.put('/api/users/:id', requireAuth, requireMatrix('users', 'ubah', 'KEPALA', 
   const pgBaru = pangkat_golongan !== undefined ? kolomPegawai(pangkat_golongan) : (target.pangkat_golongan || null);
   const jbBaru = jabatan !== undefined ? kolomPegawai(jabatan) : (target.jabatan || null);
   const bgBaru = bagian !== undefined ? kolomPegawai(bagian) : (target.bagian || null);
+  // v1.30 — No. HP (WhatsApp): bila dikirim, normalisasi 62xxx; kosong =
+  // dikosongkan; tidak valid ditolak dengan pesan ramah.
+  let noTelpBaru = target.no_telp || null;
+  if (no_telp !== undefined) {
+    if (no_telp === null || String(no_telp).trim() === '') noTelpBaru = null;
+    else {
+      noTelpBaru = fonnte.normalisasiNoTelp(no_telp);
+      if (!noTelpBaru) return res.status(400).json({ error: 'Nomor HP (WhatsApp) tidak valid — gunakan nomor HP Indonesia, contoh 0812xxxxxxxx.' });
+    }
+  }
   if (!namaBaru) return res.status(400).json({ error: 'Nama wajib diisi' });
   if (!PERAN_ALL.includes(peranBaru)) return res.status(400).json({ error: 'Peran tidak dikenal' });
   if (!['UMUM', 'BKD', 'BKA'].includes(seksiBaru)) return res.status(400).json({ error: 'Seksi harus UMUM, BKD, atau BKA' });
@@ -2856,7 +2943,7 @@ app.put('/api/users/:id', requireAuth, requireMatrix('users', 'ubah', 'KEPALA', 
   if (saya && !aktifBaru) return res.status(400).json({ error: 'Anda tidak bisa menonaktifkan akun Anda sendiri' });
   if (targetAdalahSatuSatunyaAdmin && !aktifBaru) return res.status(400).json({ error: 'Ditolak: ini satu-satunya Admin TU aktif — buat Admin TU lain dulu sebelum menonaktifkan' });
   if (targetAdalahSatuSatunyaAdmin && peranBaru !== 'ADMIN_TU') return res.status(400).json({ error: 'Ditolak: ini satu-satunya Admin TU aktif — buat Admin TU lain dulu sebelum mengubah perannya' });
-  db.prepare('UPDATE users SET nama=?, peran=?, seksi=?, aktif=?, jabatan_fungsional=?, nip=?, pangkat_golongan=?, jabatan=?, bagian=? WHERE id=?').run(namaBaru, peranBaru, seksiBaru, aktifBaru, jabBaru, nipBaru, pgBaru, jbBaru, bgBaru, req.params.id);
+  db.prepare('UPDATE users SET nama=?, peran=?, seksi=?, aktif=?, jabatan_fungsional=?, nip=?, pangkat_golongan=?, jabatan=?, bagian=?, no_telp=? WHERE id=?').run(namaBaru, peranBaru, seksiBaru, aktifBaru, jabBaru, nipBaru, pgBaru, jbBaru, bgBaru, noTelpBaru, req.params.id);
   res.json({ ok: true });
 });
 app.post('/api/users/:id/reset-password', requireAuth, requireMatrix('users', 'ubah', 'KEPALA', 'ADMIN_TU'), (req, res) => {
@@ -3086,7 +3173,10 @@ function klienDetail(k) {
   // v1.22 — per Litmas: penanda turunan terkirim Srikandi (§2.3) +
   // finalisasi terkait + registrasi B1 terkait (untuk tombol jembatan).
   const litmasRows = db.prepare('SELECT * FROM litmas WHERE klien_id IN (?, ?||\'.0\') ORDER BY id DESC').all(idS, idS);
-  const litmasV122 = litmasRows.map(l => ({ ...l, ...finalisasiUntukLitmas(l.id) }));
+  const litmasV122 = litmasRows.map(l => {
+    const sp = sprintTerakhir(l.id);
+    return { ...l, ...finalisasiUntukLitmas(l.id), sprint: sp ? { id: sp.id, nomor: sp.nomor, status: sp.status } : null, pengingat_terakhir: pengingatTerakhirUntukLitmas(l.id) };
+  });
   // v1.22 — finalisasi + registrasi terkait level klien (untuk Profil 360).
   let finalisasiTerkait = [], registrasiTerkait = [];
   try {
@@ -3528,7 +3618,8 @@ app.get('/api/litmas/:id', requireAuth, (req, res) => {
   // v1.22 — penanda turunan terkirim Srikandi (§2.3) + jembatan registrasi
   // + aturan Litmas lalu (§2.2, klarifikasi 08:27 WIB).
   const fin = finalisasiUntukLitmas(l.id);
-  res.json({ ...l, ...fin, dianggap_selesai: litmasDianggapSelesai(l) ? 1 : 0, status_tampilan: litmasDianggapSelesai(l) ? 'Selesai' : l.status, revisi: db.prepare('SELECT r.*, u.nama AS diubah_nama FROM litmas_revisi r LEFT JOIN users u ON u.id=r.diubah_oleh WHERE r.litmas_id=? ORDER BY r.versi ASC').all(l.id), anev_status: anevStatusDariHasil(anevRows.length ? anevRows[0].hasil : null), anev: anevRows, penugasan: anevPenugasanAktif(l.id) });
+  const sprintL = sprintTerakhir(l.id);
+  res.json({ ...l, ...fin, sprint: sprintL ? { id: sprintL.id, nomor: sprintL.nomor, status: sprintL.status } : null, pengingat_terakhir: pengingatTerakhirUntukLitmas(l.id), fonnte_aktif: fonnte.fonnteAktif() ? 1 : 0, dianggap_selesai: litmasDianggapSelesai(l) ? 1 : 0, status_tampilan: litmasDianggapSelesai(l) ? 'Selesai' : l.status, revisi: db.prepare('SELECT r.*, u.nama AS diubah_nama FROM litmas_revisi r LEFT JOIN users u ON u.id=r.diubah_oleh WHERE r.litmas_id=? ORDER BY r.versi ASC').all(l.id), anev_status: anevStatusDariHasil(anevRows.length ? anevRows[0].hasil : null), anev: anevRows, penugasan: anevPenugasanAktif(l.id) });
 });
 app.post('/api/litmas', requireAuth, requireMatrixOrFungsi('litmas', 'buat', ['OPERATOR_REGISTRASI'], 'ADMIN_TU', 'KASUBSI_REGISTRASI', 'KEPALA', 'KASI'), (req, res) => {
   // v1.22 — pembuat Litmas HANYA Registrasi (klarifikasi 11 Des 2026
@@ -3566,14 +3657,19 @@ app.post('/api/litmas', requireAuth, requireMatrixOrFungsi('litmas', 'buat', ['O
   } else if (b.tindak_pidana || b.pasal) {
     tpLitmas = resolveTindakPidana(b.tindak_pidana, b.pasal, b.uu);
   }
-  const info = db.prepare('INSERT INTO litmas (klien_id,no_permintaan,pemohon,tgl_permintaan,deadline,pk_id,jalur_kuhap,pasal54,status,rekomendasi,jenis_litmas,tgl_diterima,kelengkapan,alasan_penolakan,penilaian_mutu,deadline_alasan,penjamin_nama,penjamin_hubungan,penjamin_ktp,penjamin_kk,penjamin_alamat,penjamin_pernyataan,bapas_asal,bapas_tujuan,deadline_pemenuhan_data,penggalian_penjamin,penggalian_masyarakat,penggalian_pemerintah,penggalian_lain,penjamin_tempat_tgl_lahir,penjamin_telp,pasal,tindak_pidana_id,ref_tindak_pidana_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+  // v1.30 — tanggal 2/3 manual (dari surat Lapas, TIDAK dihitung otomatis)
+  // + tautan sprint manual opsional (harus bisa dibuka dari WhatsApp).
+  const errV130 = validasiLitmasV130(b);
+  if (errV130) return res.status(400).json({ error: errV130 });
+  const info = db.prepare('INSERT INTO litmas (klien_id,no_permintaan,pemohon,tgl_permintaan,deadline,pk_id,jalur_kuhap,pasal54,status,rekomendasi,jenis_litmas,tgl_diterima,kelengkapan,alasan_penolakan,penilaian_mutu,deadline_alasan,penjamin_nama,penjamin_hubungan,penjamin_ktp,penjamin_kk,penjamin_alamat,penjamin_pernyataan,bapas_asal,bapas_tujuan,deadline_pemenuhan_data,penggalian_penjamin,penggalian_masyarakat,penggalian_pemerintah,penggalian_lain,penjamin_tempat_tgl_lahir,penjamin_telp,pasal,tindak_pidana_id,ref_tindak_pidana_id,tgl_duapertiga,sprint_url) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
     .run(sid(b.klien_id), b.no_permintaan || null, b.pemohon || null, b.tgl_permintaan || null, deadline, sid(b.pk_id || req.user.id), b.jalur_kuhap || null, b.pasal54 || null, b.status || 'Masuk', b.rekomendasi || null,
       b.jenis_litmas || null, tglDiterima, b.kelengkapan || null, b.alasan_penolakan || null, b.penilaian_mutu || null, deadlineAlasan,
       b.penjamin_nama || null, b.penjamin_hubungan || null, b.penjamin_ktp || null, b.penjamin_kk || null, b.penjamin_alamat || null, toIntBool(b.penjamin_pernyataan),
       b.bapas_asal || null, b.bapas_tujuan || null, deadlinePemenuhan,
       b.penggalian_penjamin || null, b.penggalian_masyarakat || null, b.penggalian_pemerintah || null, b.penggalian_lain || null,
       b.penjamin_tempat_tgl_lahir || null, b.penjamin_telp || null,
-      b.pasal || null, sid(b.tindak_pidana_id || tpLitmas.tindak_pidana_id), sid(tpLitmas.ref_id));
+      b.pasal || null, sid(b.tindak_pidana_id || tpLitmas.tindak_pidana_id), sid(tpLitmas.ref_id),
+      b.tgl_duapertiga || null, b.sprint_url ? String(b.sprint_url).trim() : null);
   logAkt(b.klien_id, req.user.id, 'Litmas dibuat', `Permintaan ${b.no_permintaan || ''} (${b.pemohon || ''})${b.jenis_litmas ? ` — ${b.jenis_litmas}` : ''}, deadline ${deadline || '-'}`);
   // v1.11 — alur otomatis: Litmas baru butuh alur. Bila ada alur terbuka
   // yang belum terikat Litmas (mis. dari registrasi/layanan), ikat +
@@ -3607,6 +3703,8 @@ app.put('/api/litmas/:id', requireAuth, (req, res) => {
   const k = getKlienFor(req.user, l.klien_id);
   if (!k || k === 'forbidden') return res.status(403).json({ error: 'Tidak berhak' });
   const b = req.body || {};
+  const errV130Put = validasiLitmasV130(b);
+  if (errV130Put) return res.status(400).json({ error: errV130Put });
   // v1.5 — pasal dari ref_tindak_pidana (bila dipilih di form Litmas).
   if (b.ref_tindak_pidana_id) {
     const ref = db.prepare('SELECT * FROM ref_tindak_pidana WHERE id=?').get(Number(b.ref_tindak_pidana_id));
@@ -3619,7 +3717,7 @@ app.put('/api/litmas/:id', requireAuth, (req, res) => {
   // v1.3 — living document: field yang diizinkan diubah, nilai baru vs lama.
   const boleh = ['status', 'rekomendasi', 'pk_id', 'deadline', 'jenis_litmas', 'tgl_diterima', 'tgl_permintaan', 'no_permintaan', 'pemohon', 'jalur_kuhap', 'pasal54', 'kelengkapan', 'alasan_penolakan', 'penilaian_mutu', 'deadline_alasan', 'penjamin_nama', 'penjamin_hubungan', 'penjamin_ktp', 'penjamin_kk', 'penjamin_alamat', 'penjamin_pernyataan',
     'bapas_asal', 'bapas_tujuan', 'deadline_pemenuhan_data', 'penggalian_penjamin', 'penggalian_masyarakat', 'penggalian_pemerintah', 'penggalian_lain', 'penjamin_tempat_tgl_lahir', 'penjamin_telp',
-    'pasal', 'tindak_pidana_id', 'ref_tindak_pidana_id'];
+    'pasal', 'tindak_pidana_id', 'ref_tindak_pidana_id', 'tgl_duapertiga', 'sprint_url'];
   const baru = {};
   for (const f of boleh) {
     if (f === 'penjamin_pernyataan') baru[f] = b[f] !== undefined ? toIntBool(b[f]) : l[f];
@@ -6683,9 +6781,9 @@ app.post('/api/klien/:id/penjamin', requireAuth, requireMatrixOrFungsi('registra
   if (!b.nama || !String(b.nama).trim()) return res.status(400).json({ error: 'nama penjamin wajib diisi' });
   const status = b.status || 'Aktif';
   if (!['Aktif', 'Tidak Aktif'].includes(status)) return res.status(400).json({ error: 'status harus Aktif atau Tidak Aktif' });
-  const info = db.prepare('INSERT INTO penjamin (klien_id,nama,hubungan,tempat_lahir,tgl_lahir,alamat,no_telp,no_ktp,no_kk,surat_pernyataan_kesanggupan,surat_pernyataan_file,status,dibuat_oleh,tgl_daftar) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+  const info = db.prepare('INSERT INTO penjamin (klien_id,nama,hubungan,tempat_lahir,tgl_lahir,alamat,no_telp,no_ktp,no_kk,surat_pernyataan_kesanggupan,surat_pernyataan_file,status,dibuat_oleh,tgl_daftar,pekerjaan) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
     .run(sid(k.id), b.nama, b.hubungan || null, b.tempat_lahir || null, b.tgl_lahir || null, b.alamat || null, b.no_telp || null, b.no_ktp || null, b.no_kk || null,
-      toIntBool(b.surat_pernyataan_kesanggupan) ?? 0, b.surat_pernyataan_file || null, status, sid(req.user.id), b.tgl_daftar || hariIniLocal());
+      toIntBool(b.surat_pernyataan_kesanggupan) ?? 0, b.surat_pernyataan_file || null, status, sid(req.user.id), b.tgl_daftar || hariIniLocal(), b.pekerjaan || null);
   if (status === 'Aktif') {
     nonaktifkanPenjaminLain(k.id, info.lastInsertRowid);
     sinkronPenjaminKeKlien(k.id, b);
@@ -6710,7 +6808,7 @@ app.put('/api/klien/:id/penjamin/:pid', requireAuth, requireMatrixOrFungsi('regi
   const b = req.body || {};
   const status = b.status ?? p.status;
   if (!['Aktif', 'Tidak Aktif'].includes(status)) return res.status(400).json({ error: 'status harus Aktif atau Tidak Aktif' });
-  const fields = ['nama', 'hubungan', 'tempat_lahir', 'tgl_lahir', 'alamat', 'no_telp', 'no_ktp', 'no_kk', 'surat_pernyataan_file', 'tgl_daftar'];
+  const fields = ['nama', 'hubungan', 'tempat_lahir', 'tgl_lahir', 'alamat', 'no_telp', 'no_ktp', 'no_kk', 'surat_pernyataan_file', 'tgl_daftar', 'pekerjaan'];
   const sets = [], vals = [];
   for (const f of fields) if (b[f] !== undefined) { sets.push(`${f}=?`); vals.push(b[f] === '' ? null : b[f]); }
   if (b.surat_pernyataan_kesanggupan !== undefined) { sets.push('surat_pernyataan_kesanggupan=?'); vals.push(toIntBool(b.surat_pernyataan_kesanggupan) ?? 0); }
@@ -6786,6 +6884,8 @@ app.post('/api/klien/:id/layanan', requireAuth, requireMatrixOrFungsi('registras
     if (!regB1) return res.status(400).json({ error: 'registrasi_id tidak ditemukan' });
     if (regB1.klien_id && Number(regB1.klien_id) !== Number(k.id)) return res.status(400).json({ error: 'Registrasi bukan milik klien ini' });
   }
+  const errV130Lay = validasiLitmasV130(b);
+  if (errV130Lay) return res.status(400).json({ error: errV130Lay });
   // (a) Kedudukan hukum — logika SAMA seperti POST /api/klien/:id/kedudukan:
   // satu kedudukan Aktif (yang lama ditutup) + sinkron klien via aktifkanKedudukan.
   // v1.4 koreksi verifikasi integrasi: POST /api/klien sudah membuat kedudukan
@@ -6844,8 +6944,8 @@ app.post('/api/klien/:id/layanan', requireAuth, requireMatrixOrFungsi('registras
       const jml = db.prepare('SELECT COUNT(*) c FROM litmas WHERE no_permintaan LIKE ?').get(`LIT-${tahun}-%`).c;
       noPermintaan = `LIT-${tahun}-${String(jml + 1).padStart(3, '0')}`;
     }
-    const infoLit = db.prepare('INSERT INTO litmas (klien_id,no_permintaan,pemohon,tgl_permintaan,deadline,pk_id,status,jenis_litmas,tgl_diterima) VALUES (?,?,?,?,?,?,?,?,?)')
-      .run(sid(k.id), noPermintaan, b.pemohon || null, tglDiterima, deadlineLitmas, sid(b.pk_id || k.pk_id || null), 'Masuk', kodeLitmas, tglDiterima);
+    const infoLit = db.prepare('INSERT INTO litmas (klien_id,no_permintaan,pemohon,tgl_permintaan,deadline,pk_id,status,jenis_litmas,tgl_diterima,tgl_duapertiga,sprint_url) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+      .run(sid(k.id), noPermintaan, b.pemohon || null, tglDiterima, deadlineLitmas, sid(b.pk_id || k.pk_id || null), 'Masuk', kodeLitmas, tglDiterima, b.tgl_duapertiga || null, b.sprint_url ? String(b.sprint_url).trim() : null);
     litmasId = infoLit.lastInsertRowid;
   }
   // (c) Pembimbingan/Pengawasan -> jadwal pengenalan; Kerja Sosial -> baris kerja_sosial.
@@ -6885,6 +6985,461 @@ app.post('/api/klien/:id/layanan', requireAuth, requireMatrixOrFungsi('registras
   res.json({ ok: true, kedudukan_id: kedudukanId, kedudukan_baru: kedudukanBaru, litmas_id: litmasId, jadwal_id: jadwalId });
 });
 
+// ============ v1.30 — Pengingat Fonnte + Sprint (Surat Perintah) ============
+// Rancangan: rancangan-fonnte-sprint.md. Pemicu: penunjukan PK di
+// POST /api/tugas (P0), alih tugas PUT /api/tugas/:id (P1), sapu deadline
+// harian H-3/H-1/lewat H+1 hari kerja pukul 07:00 lokal (P1). Sprint
+// di-generate bersamaan penunjukan (DRAFT) dan diterima PK in-app
+// (GET /api/litmas/:id/sprint). Pengiriman TIDAK PERNAH menggagalkan
+// pembuatan tugas; hasil selalu tercatat di pengingat_log.
+// Validasi field v1.30 pada Litmas: tanggal 2/3 manual (format tanggal)
+// + tautan sprint manual (harus https dan bisa dibuka dari WhatsApp —
+// tautan localhost ditolak supaya tidak pernah terkirim ke PK).
+function validasiLitmasV130(b) {
+  if (!b) return null;
+  if (b.tgl_duapertiga) {
+    const t = String(b.tgl_duapertiga).slice(0, 10);
+    const mTgl = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t);
+    const dTgl = mTgl ? new Date(+mTgl[1], +mTgl[2] - 1, +mTgl[3]) : null;
+    const tglSah = !!dTgl && dTgl.getFullYear() === +mTgl[1] && dTgl.getMonth() === +mTgl[2] - 1 && dTgl.getDate() === +mTgl[3];
+    if (!tglSah) {
+      return 'Tanggal 2/3 masa pidana tidak valid — isi tanggal dari surat permintaan, atau kosongkan.';
+    }
+  }
+  if (b.sprint_url && String(b.sprint_url).trim() !== '') {
+    const u = String(b.sprint_url).trim();
+    if (!/^https:\/\//i.test(u) || /localhost|127\.0\.0\.1/i.test(u)) {
+      return 'Tautan sprint harus tautan https yang bisa dibuka PK (mis. Google Docs), bukan tautan lokal.';
+    }
+  }
+  return null;
+}
+const REGISTRASI_V130_ROLES = ['KASUBSI_REGISTRASI'];
+function adalahRegistrasi(user) {
+  return REGISTRASI_V130_ROLES.includes(user.peran) || punyaFungsi(user.id, 'OPERATOR_REGISTRASI');
+}
+function penjaminAktifKlien(klienId) {
+  return db.prepare("SELECT * FROM penjamin WHERE klien_id IN (?, ?||'.0') AND status='Aktif' ORDER BY id DESC LIMIT 1")
+    .get(sid(klienId), sid(klienId)) || null;
+}
+function labelJenisLitmas(kode) {
+  if (!kode) return null;
+  try {
+    const r = db.prepare('SELECT nama FROM jenis_litmas WHERE kode=?').get(String(kode).toUpperCase());
+    if (r && r.nama) return r.nama;
+  } catch (e) { /* tabel belum ada di DB sangat lama */ }
+  return String(kode);
+}
+function perkaraKlien(klien, litmas) {
+  const tpId = (klien && klien.tindak_pidana_id) || (litmas && litmas.tindak_pidana_id) || null;
+  if (tpId) {
+    const tp = db.prepare('SELECT nama FROM tindak_pidana WHERE id=?').get(tpId);
+    if (tp && tp.nama) return tp.nama;
+  }
+  const refId = (klien && klien.ref_tindak_pidana_id) || (litmas && litmas.ref_tindak_pidana_id) || null;
+  if (refId) {
+    const ref = db.prepare('SELECT tindak_pidana, perkara FROM ref_tindak_pidana WHERE id=?').get(refId);
+    if (ref && (ref.tindak_pidana || ref.perkara)) return ref.tindak_pidana || ref.perkara;
+  }
+  return (klien && klien.pasal) || (litmas && litmas.pasal) || null;
+}
+// Data pesan penunjukan/deadline dari baris DB (satu tempat pemetaan §3).
+function dataPesanLitmas(litmas, pk) {
+  const klien = litmas && litmas.klien_id ? db.prepare('SELECT * FROM klien WHERE id=?').get(litmas.klien_id) : null;
+  const penjamin = klien ? penjaminAktifKlien(klien.id) : null;
+  return {
+    namaPk: pk ? pk.nama : '',
+    noRegister: litmas ? (litmas.no_permintaan || '—') : '—',
+    namaWbp: klien ? klien.nama : null,
+    jenisLabel: litmas ? labelJenisLitmas(litmas.jenis_litmas) : null,
+    jenisKelamin: klien ? klien.jenis_kelamin : null,
+    agama: klien ? klien.agama : null,
+    // Penjamin HANYA yang Aktif; tidak ada Aktif = semua baris penjamin hilang.
+    penjamin: penjamin ? {
+      nama: penjamin.nama, alamat: penjamin.alamat, no_telp: penjamin.no_telp,
+      pekerjaan: penjamin.pekerjaan || null, hubungan: penjamin.hubungan,
+    } : null,
+    asalSurat: litmas ? litmas.pemohon : null,
+    perkara: perkaraKlien(klien, litmas),
+    pidana: klien ? klien.lama_pidana : null,
+    tglDuapertiga: litmas ? (litmas.tgl_duapertiga || null) : null,
+    sprintUrl: litmas ? (litmas.sprint_url || null) : null,
+  };
+}
+function sprintTerakhir(litmasId) {
+  return db.prepare('SELECT * FROM surat_perintah WHERE litmas_id IN (?, ?||\'.0\') ORDER BY id DESC LIMIT 1')
+    .get(sid(litmasId), sid(litmasId)) || null;
+}
+// Generate sprint DRAFT untuk satu Litmas. Satu Litmas = satu sprint
+// berjalan: sprint DRAFT yang sudah ada dipakai ulang (PK/tugas diperbarui
+// mengikuti penunjukan terbaru); sprint TERBIT tidak diubah — penunjukan
+// baru sesudah TERBIT membuat sprint DRAFT baru.
+function generateSprint(o) {
+  const litmas = o.litmas;
+  const ada = sprintTerakhir(litmas.id);
+  if (ada && ada.status === 'DRAFT') {
+    db.prepare('UPDATE surat_perintah SET tugas_id=COALESCE(?,tugas_id), alur_id=COALESCE(?,alur_id), pk_id=COALESCE(?,pk_id) WHERE id=?')
+      .run(sid(o.tugasId), sid(o.alurId), sid(o.pkId), ada.id);
+    return db.prepare('SELECT * FROM surat_perintah WHERE id=?').get(ada.id);
+  }
+  const hariIni = hariIniLocal();
+  const info = db.prepare(`INSERT INTO surat_perintah
+    (litmas_id,tugas_id,alur_id,klien_id,pk_id,nomor,tgl_sprint,tgl_mulai_pelaksanaan,status,template_version,created_by)
+    VALUES (?,?,?,?,?,'WP.10.PAS.8/PK.07.01/…..',?,?,'DRAFT','v1.30-sprint',?)`)
+    .run(sid(litmas.id), sid(o.tugasId), sid(o.alurId), sid(litmas.klien_id), sid(o.pkId), hariIni, hariIni, sid(o.actorId));
+  const sprint = db.prepare('SELECT * FROM surat_perintah WHERE id=?').get(info.lastInsertRowid);
+  if (o.alurId) {
+    try {
+      catatAlur(o.alurId, { jenis: 'SURAT_PERINTAH', judul: `Sprint (Surat Perintah) dibuat: ${sprint.nomor}`, catatan: 'Sprint Litmas dibuat otomatis saat PK ditunjuk (status DRAFT — menunggu tanda tangan Kepala).', actorId: o.actorId || null, refTabel: 'surat_perintah', refId: sprint.id });
+    } catch (e) { /* event alur tidak boleh menggagalkan sprint */ }
+  }
+  return sprint;
+}
+function pengingatTerakhirUntukLitmas(litmasId) {
+  const r = db.prepare('SELECT id,jenis,status,alasan,created_at FROM pengingat_log WHERE litmas_id IN (?, ?||\'.0\') ORDER BY id DESC LIMIT 1')
+    .get(sid(litmasId), sid(litmasId));
+  return r || null;
+}
+function pengingatTerakhirUntukTugas(tugasId) {
+  const r = db.prepare('SELECT id,jenis,status,alasan,created_at FROM pengingat_log WHERE tugas_id IN (?, ?||\'.0\') ORDER BY id DESC LIMIT 1')
+    .get(sid(tugasId), sid(tugasId));
+  return r || null;
+}
+// Kunci dedupe dalam proses (pengiriman asinkron belum menulis log).
+const pengingatSedangKirim = new Set();
+// Kirim + catat satu pengingat. Mengembalikan baris log (atau null bila
+// duplikat). TIDAK melempar: semua kegagalan jadi baris GAGAL/DILEWATI.
+async function kirimDanCatatPengingat(o) {
+  const kunci = o.jenis === 'PENUNJUKAN' && o.tugasId
+    ? `PENUNJUKAN:${o.tugasId}`
+    : o.jenis.startsWith('DEADLINE') ? `${o.jenis}:${o.litmasId}:${o.tanggal}` : null;
+  try {
+    if (kunci) {
+      if (pengingatSedangKirim.has(kunci)) return null;
+      const sudah = o.jenis === 'PENUNJUKAN'
+        ? db.prepare("SELECT id FROM pengingat_log WHERE tugas_id IN (?, ?||'.0') AND jenis='PENUNJUKAN' LIMIT 1").get(sid(o.tugasId), sid(o.tugasId))
+        : db.prepare('SELECT id FROM pengingat_log WHERE litmas_id IN (?, ?||\'.0\') AND jenis=? AND tanggal=? LIMIT 1').get(sid(o.litmasId), sid(o.litmasId), o.jenis, o.tanggal);
+      if (sudah) return null;
+      pengingatSedangKirim.add(kunci);
+    }
+    const pk = o.pkId ? db.prepare('SELECT * FROM users WHERE id=?').get(o.pkId) : null;
+    const target = pk ? fonnte.normalisasiNoTelp(pk.no_telp) : null;
+    let hasil;
+    if (!pk) hasil = { ok: false, dilewati: true, alasan: 'PK belum ditunjuk', respons: null };
+    else if (!fonnte.fonnteAktif()) hasil = { ok: false, dilewati: true, alasan: 'Pengingat WhatsApp belum aktif', respons: null };
+    else if (!target) hasil = { ok: false, dilewati: true, alasan: 'Nomor HP PK belum diisi atau tidak valid', respons: null };
+    else hasil = await fonnte.kirimFonnte({ target, message: o.pesan });
+    const status = hasil.ok ? 'TERKIRIM' : (hasil.dilewati ? 'DILEWATI' : 'GAGAL');
+    const info = db.prepare(`INSERT INTO pengingat_log
+      (jenis,litmas_id,tugas_id,pk_id,target,status,alasan,fonnte_id,respons,tanggal)
+      VALUES (?,?,?,?,?,?,?,?,?,?)`)
+      .run(o.jenis, sid(o.litmasId), sid(o.tugasId), sid(o.pkId), target, status,
+        hasil.alasan || null, hasil.fonnteId || null, hasil.respons || null, o.tanggal || hariIniLocal());
+    return db.prepare('SELECT * FROM pengingat_log WHERE id=?').get(info.lastInsertRowid);
+  } catch (e) {
+    // UNIQUE dedupe menabrak = duplikat, bukan kegagalan. Lainnya dicatat
+    // di log server saja — pemanggil (pembuatan tugas) tidak boleh gagal.
+    if (!/UNIQUE constraint/i.test(String(e && e.message))) {
+      console.log('v1.30 pengingat gagal dicatat:', e.message);
+    }
+    return null;
+  } finally {
+    if (kunci) pengingatSedangKirim.delete(kunci);
+  }
+}
+// Pemicu penunjukan/alih: fire-and-forget dari handler tugas.
+function picuPengingatPenunjukan(o) {
+  try {
+    const litmas = db.prepare('SELECT * FROM litmas WHERE id=?').get(o.litmasId);
+    const pk = db.prepare('SELECT * FROM users WHERE id=?').get(o.pkId);
+    if (!litmas || !pk) return;
+    const pesan = fonnte.renderPesanPenunjukan({ ...dataPesanLitmas(litmas, pk), alihTugas: !!o.alihTugas });
+    kirimDanCatatPengingat({
+      jenis: o.alihTugas ? 'ALIH_TUGAS' : 'PENUNJUKAN',
+      litmasId: litmas.id, tugasId: o.tugasId, pkId: pk.id, pesan,
+    }).catch(e => console.log('v1.30 pengingat penunjukan dilewati:', e.message));
+  } catch (e) { console.log('v1.30 pengingat penunjukan dilewati:', e.message); }
+}
+// Sapu deadline: Litmas berjalan yang sisa hari kerjanya tepat 3 (H-3),
+// tepat 1 (H-1), atau tepat -1 (sekali lewat deadline, H+1 hari kerja).
+// Server mati pada jam sapu = pengingat hari itu terlewat (batasan yang
+// diterima); dedupe per (litmas, jenis, tanggal sapu) di pengingat_log.
+async function sapuPengingatDeadline(tanggalSapu) {
+  const hariIni = tanggalSapu || hariIniLocal();
+  const rows = db.prepare(`SELECT * FROM litmas
+    WHERE status IN ('Masuk','Diproses') AND deadline IS NOT NULL AND deadline<>''
+      AND deadline BETWEEN date(?, '-10 days') AND date(?, '+10 days')`).all(hariIni, hariIni);
+  let terkirim = 0;
+  for (const litmas of rows) {
+    const sisa = sisaHariKerja(litmas.deadline, hariIni);
+    const jenis = sisa === 3 ? 'DEADLINE_H3' : sisa === 1 ? 'DEADLINE_H1' : sisa === -1 ? 'DEADLINE_LEWAT' : null;
+    if (!jenis) continue;
+    const pk = litmas.pk_id ? db.prepare('SELECT * FROM users WHERE id=?').get(litmas.pk_id) : null;
+    const pesan = fonnte.renderPesanDeadline({
+      ...dataPesanLitmas(litmas, pk), deadline: litmas.deadline, sisaHariKerja: sisa,
+    });
+    const log = await kirimDanCatatPengingat({
+      jenis, litmasId: litmas.id, tugasId: null, pkId: pk ? pk.id : null,
+      pesan, tanggal: hariIni,
+    });
+    if (log) terkirim++;
+  }
+  return terkirim;
+}
+let sapuTerakhirTanggal = null;
+setInterval(() => {
+  try {
+    const now = new Date();
+    const hariIni = hariIniLocal();
+    if (now.getHours() === 7 && sapuTerakhirTanggal !== hariIni) {
+      sapuTerakhirTanggal = hariIni;
+      sapuPengingatDeadline(hariIni)
+        .then(n => { if (n) console.log(`v1.30 sapu pengingat deadline: ${n} pengingat dicatat.`); })
+        .catch(e => console.log('v1.30 sapu pengingat deadline dilewati:', e.message));
+    }
+  } catch (e) { /* sapu tidak boleh mematikan server */ }
+}, 60 * 1000);
+
+// Hak lihat sprint: PK pemilik tugas, Registrasi, Kepala/Kasi/Kasubsi
+// seksi terkait. PK lain 403 (caseload saja tidak cukup).
+function bolehLihatSprint(user, litmas) {
+  if (!user || !litmas) return false;
+  if (user.peran === 'KEPALA') return true;
+  if (user.peran === 'ADMIN_TU') return true; // selaras hak upload scan ttd + kartu pengingat
+  if (adalahRegistrasi(user)) return true;
+  if (user.peran === 'PK') {
+    if (litmas.pk_id && String(litmas.pk_id) === String(user.id)) return true;
+    const tugas = db.prepare("SELECT id FROM tugas_pk WHERE litmas_id IN (?, ?||'.0') AND pk_id IN (?, ?||'.0') LIMIT 1")
+      .get(sid(litmas.id), sid(litmas.id), sid(user.id), sid(user.id));
+    return !!tugas;
+  }
+  if (user.peran === 'KASI' || user.peran.startsWith('KASUBSI')) {
+    const k = db.prepare('SELECT kategori FROM klien WHERE id=?').get(litmas.klien_id);
+    if (!k) return false;
+    if (user.seksi === 'UMUM') return true;
+    return k.kategori === (user.seksi === 'BKA' ? 'Anak' : 'Dewasa');
+  }
+  return false;
+}
+function escHtmlSprint(s) { return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+// Halaman cetak sprint: 2 halaman Surat Perintah (WBP + Penjamin) +
+// Bukti Pelaksanaan Perjalanan Dinas Dalam Kota 2 rangkap.
+// Format: format-sprint-litmas.md (kop, Menimbang, Dasar, 6 butir Untuk).
+function renderSprintHTML(sprint, litmas) {
+  const klien = db.prepare('SELECT * FROM klien WHERE id=?').get(litmas.klien_id) || {};
+  const pk = sprint.pk_id ? db.prepare('SELECT * FROM users WHERE id=?').get(sprint.pk_id) : null;
+  const penjaminAktif = penjaminAktifKlien(litmas.klien_id);
+  const namaPenjamin = (penjaminAktif && penjaminAktif.nama) || litmas.penjamin_nama || '—';
+  const alamatPenjamin = (penjaminAktif && penjaminAktif.alamat) || litmas.penjamin_alamat || '—';
+  const jenisLabel = fonnte.labelJenisBersih(labelJenisLitmas(litmas.jenis_litmas)) || '—';
+  const tglSprint = fmtTglID(sprint.tgl_sprint) || '—';
+  const tglMulai = fmtTglID(sprint.tgl_mulai_pelaksanaan || sprint.tgl_sprint) || '—';
+  const tglPermintaan = litmas.tgl_permintaan ? fmtTglID(litmas.tgl_permintaan) : '—';
+  const kop = `<div class="kop">
+    <div>KEMENTERIAN IMIGRASI DAN PEMASYARAKATAN REPUBLIK INDONESIA</div>
+    <div>DIREKTORAT JENDERAL PEMASYARAKATAN</div>
+    <div>KANTOR WILAYAH DAERAH KHUSUS JAKARTA</div>
+    <div class="kop-bapas">BALAI PEMASYARAKATAN KELAS I JAKARTA BARAT</div>
+    <div class="kop-alamat">Jalan Palmerah Barat V, No. 12, Palmerah, Jakarta Barat Telepon : 021-5483734<br>
+    website: https://bapasjakbar.kemenkumham.go.id; Pos-el : bapasbarat.dki@gmail.com</div>
+  </div><hr class="kop-garis">`;
+  const halaman = (untukSatu) => `<section class="halaman">
+    ${kop}
+    <h1>SURAT PERINTAH</h1>
+    <p class="nomor">NOMOR: ${escHtmlSprint(sprint.nomor)}</p>
+    <p class="kepala">KEPALA BALAI PEMASYARAKATAN KELAS I JAKARTA BARAT</p>
+    <table class="isi"><tbody>
+      <tr><td class="label">Menimbang</td><td class="titik">:</td><td>
+        <ol>
+          <li>bahwa sebagai syarat pelaksanaan penempatan tahanan, perawatan tahanan, pembinaan awal, pemberian asimilasi, cuti mengunjungi keluarga, pembebasan bersyarat, cuti menjelang bebas, dan cuti bersyarat bagi warga binaan pemasyarakatan diperlukan laporan penelitian kemasyarakatan;</li>
+          <li>bahwa berdasarkan pertimbangan diatas perlu memerintahkan Pembimbing Kemasyarakatan untuk melaksanakan pengumpulan data dan informasi guna penyusunan Laporan Penelitian Kemasyarakatan.</li>
+        </ol></td></tr>
+      <tr><td class="label">Dasar</td><td class="titik">:</td><td>
+        <ol>
+          <li>Undang-Undang Nomor 22 Tahun 2022 tentang Pemasyarakatan;</li>
+          <li>Peraturan Menteri Hukum dan Hak Asasi Manusia Nomor 7 Tahun 2022 tentang Perubahan Kedua atas Peraturan Menteri Hukum dan Hak Asasi Manusia Nomor 3 Tahun 2018 tentang Syarat dan Tata Cara Pemberian Remisi, Asimilasi, Cuti Mengunjungi Keluarga, Pembebasan Bersyarat, Cuti Menjelang Bebas, dan Cuti Bersyarat;</li>
+          <li>Surat dari ${escHtmlSprint(litmas.pemohon || '—')} Nomor : ${escHtmlSprint(litmas.no_permintaan || '—')} Tanggal ${escHtmlSprint(tglPermintaan)} Perihal Permintaan Permohonan Pembuatan Litmas ${escHtmlSprint(jenisLabel)} untuk Narapidana a.n ${escHtmlSprint(klien.nama || '—')}.</li>
+        </ol></td></tr>
+    </tbody></table>
+    <p class="memerintahkan">MEMERINTAHKAN</p>
+    <table class="isi"><tbody>
+      <tr><td class="label">Kepada</td><td class="titik">:</td><td>
+        <table class="kepada"><tbody>
+          <tr><td>Nama</td><td>:</td><td>${escHtmlSprint(pk ? pk.nama : '—')}</td></tr>
+          <tr><td>NIP</td><td>:</td><td>${escHtmlSprint(pk && pk.nip ? pk.nip : '—')}</td></tr>
+          <tr><td>Pangkat/Golongan</td><td>:</td><td>${escHtmlSprint(pk && pk.pangkat_golongan ? pk.pangkat_golongan : '—')}</td></tr>
+          <tr><td>Jabatan</td><td>:</td><td>${escHtmlSprint(pk && pk.jabatan ? pk.jabatan : 'Pembimbing Kemasyarakatan')}</td></tr>
+        </tbody></table></td></tr>
+      <tr><td class="label">Untuk</td><td class="titik">:</td><td>
+        <ol>
+          <li>${untukSatu}</li>
+          <li>Pelaksanaan kegiatan wawancara dan observasi langsung dimulai pada tanggal ${escHtmlSprint(tglMulai)};</li>
+          <li>Melaksanakan surat perintah ini dengan profesional dan penuh integritas;</li>
+          <li>Tidak menerima SUAP dan GRATIFIKASI dari pihak manapun;</li>
+          <li>Mendorong satuan kerja yang menjadi lokus kegiatan untuk memperhatikan pengisian Survei Persepsi Anti Korupsi dan Survei Persepsi Kualitas Pelayanan (SPAK-SPKP);</li>
+          <li>Segera melaporkan hasil Penelitian Kemasyarakatan kepada Kepala Balai Pemasyarakatan Kelas I Jakarta Barat.</li>
+        </ol></td></tr>
+    </tbody></table>
+    <div class="ttd">
+      <p>Jakarta, ${escHtmlSprint(tglSprint)}<br>Kepala,</p>
+      <div class="ruang-ttd"></div>
+      <p class="nama-kepala">Raden Mas Kristyo Nugroho</p>
+    </div>
+  </section>`;
+  const untukWbp = `Melaksanakan penggalian data dan informasi dalam rangka pembuatan Laporan Penelitian Kemasyarakatan (Litmas) untuk usulan ${escHtmlSprint(jenisLabel)}. Penggalian data dan informasi dilakukan dalam bentuk wawancara dan observasi langsung terhadap Warga Binaan Pemasyarakatan bernama ${escHtmlSprint(klien.nama || '—')} yang bersangkutan;`;
+  const untukPenjamin = `Melaksanakan penggalian data dan informasi dalam rangka pembuatan Laporan Penelitian Kemasyarakatan (Litmas) untuk usulan ${escHtmlSprint(jenisLabel)}. Penggalian data dan informasi dilakukan dalam bentuk wawancara dan observasi langsung terhadap:
+        <ol class="sub">
+          <li>Penanggung Jawab/Penjamin bernama ${escHtmlSprint(namaPenjamin)} yang Beralamat di ${escHtmlSprint(alamatPenjamin)}; serta</li>
+          <li>Pemerintah Setempat yang berada di lingkungan tempat tinggal Penanggung Jawab/Penjamin.</li>
+        </ol>`;
+  const buktiSpd = () => `<section class="halaman">
+    ${kop}
+    <h1>BUKTI PELAKSANAAN PERJALANAN DINAS DALAM KOTA</h1>
+    <p class="nomor">BALAI PEMASYARAKATAN KELAS I JAKARTA BARAT</p>
+    <table class="isi"><tbody>
+      <tr><td class="label">Nomor</td><td class="titik">:</td><td>${escHtmlSprint(sprint.nomor)}</td></tr>
+      <tr><td class="label">Tanggal</td><td class="titik">:</td><td>${escHtmlSprint(tglSprint)}</td></tr>
+    </tbody></table>
+    <table class="spd"><thead>
+      <tr><th rowspan="2">No</th><th rowspan="2">Pelaksana SPD</th><th rowspan="2">Hari</th><th rowspan="2">Tanggal</th><th colspan="3">Pejabat/Petugas yang mengesahkan</th></tr>
+      <tr><th>Nama</th><th>Jabatan</th><th>Tanda Tangan dan Stempel</th></tr>
+    </thead><tbody>
+      <tr><td>1</td><td>${escHtmlSprint(pk ? pk.nama : '—')}<br>NIP. ${escHtmlSprint(pk && pk.nip ? pk.nip : '—')}<br>${escHtmlSprint(pk && pk.jabatan ? pk.jabatan : 'Pembimbing Kemasyarakatan')}</td><td></td><td></td><td></td><td></td><td class="ruang-stempel"></td></tr>
+    </tbody></table>
+  </section>`;
+  return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">
+<title>Surat Perintah ${escHtmlSprint(sprint.nomor)}</title>
+<style>
+body{font-family:"Times New Roman",Times,serif;color:#111;margin:0;background:#f4f4f4}
+.halaman{background:#fff;max-width:760px;margin:24px auto;padding:36px 44px;box-shadow:0 1px 6px rgba(0,0,0,.15);font-size:14px;line-height:1.5}
+.kop{text-align:center;line-height:1.35}
+.kop-bapas{font-weight:bold;font-size:16px}
+.kop-alamat{font-size:12px}
+.kop-garis{border:0;border-top:3px double #111;margin:10px 0 18px}
+h1{font-size:16px;text-align:center;margin:0;text-decoration:underline}
+.nomor{text-align:center;margin:4px 0 14px}
+.kepala{text-align:center;font-weight:bold;margin:0 0 14px}
+table.isi{width:100%;border-collapse:collapse}
+table.isi td{vertical-align:top;padding:3px 0}
+td.label{width:110px}
+td.titik{width:16px}
+ol{margin:0;padding-left:22px}
+ol.sub{padding-left:22px}
+.memerintahkan{text-align:center;font-weight:bold;margin:16px 0}
+table.kepada{border-collapse:collapse}
+table.kepada td{padding:1px 6px 1px 0;vertical-align:top}
+.ttd{margin-left:auto;width:300px;margin-top:28px}
+.ruang-ttd{height:84px}
+.nama-kepala{font-weight:bold;text-decoration:underline;margin:0}
+table.spd{width:100%;border-collapse:collapse;margin-top:16px}
+table.spd th,table.spd td{border:1px solid #111;padding:8px;vertical-align:top;text-align:left}
+.ruang-stempel{height:72px;min-width:130px}
+.noprint{text-align:center;margin:18px}
+@page{size:A4;margin:14mm 12mm}
+@media print{body{background:#fff}.halaman{box-shadow:none;margin:0;padding:0;max-width:none;page-break-after:always}.halaman:last-of-type{page-break-after:auto}.noprint{display:none!important}}
+</style></head><body>
+<p class="noprint"><button onclick="window.print()" style="padding:10px 22px;font-size:15px;cursor:pointer">🖨 Cetak Sprint</button></p>
+${halaman(untukWbp)}
+${halaman(untukPenjamin)}
+${buktiSpd()}
+${buktiSpd()}
+</body></html>`;
+}
+
+// GET sprint (halaman cetak). Sprint susulan untuk Litmas lama: bila belum
+// ada sprint dan peminta pengelola registrasi (Admin TU/Kasubsi Registrasi/
+// Kepala/Kasi/operator registrasi), sprint DRAFT dibuat saat halaman dibuka
+// (tombol "Generate Sprint" menunjuk ke sini — endpoint baru tetap hanya 4
+// sesuai rancangan §9). Peran lain yang berhak melihat (PK pemilik, Kasubsi
+// seksi terkait) hanya membuka sprint yang SUDAH ada; bila belum ada,
+// pesan ramah — tidak membuat sprint baru.
+app.get('/api/litmas/:id/sprint', requireAuth, (req, res) => {
+  const litmas = db.prepare('SELECT * FROM litmas WHERE id=?').get(req.params.id);
+  if (!litmas) return res.status(404).json({ error: 'Litmas tidak ditemukan' });
+  if (!bolehLihatSprint(req.user, litmas)) return res.status(403).json({ error: 'Sprint ini bukan tugas Anda / bukan seksi Anda' });
+  let sprint = sprintTerakhir(litmas.id);
+  if (!sprint) {
+    const bolehGenerateSusulan = adalahRegistrasi(req.user) || ['ADMIN_TU', 'KEPALA', 'KASI'].includes(req.user.peran);
+    if (!bolehGenerateSusulan) return res.status(404).json({ error: 'Sprint belum dibuat untuk Litmas ini — hubungi Registrasi.' });
+    const tugas = db.prepare("SELECT * FROM tugas_pk WHERE litmas_id IN (?, ?||'.0') ORDER BY id DESC LIMIT 1").get(sid(litmas.id), sid(litmas.id));
+    const alur = cariAlurTerbuka(litmas.klien_id, litmas.id);
+    sprint = generateSprint({
+      litmas, tugasId: tugas ? tugas.id : null, alurId: alur ? alur.id : null,
+      pkId: (tugas && tugas.pk_id) || litmas.pk_id || null, actorId: req.user.id,
+    });
+  }
+  res.type('html').send(renderSprintHTML(sprint, litmas));
+});
+// Upload scan sprint yang sudah ditandatangani Kepala (Registrasi/Admin
+// TU) -> status DRAFT menjadi TERBIT.
+app.post('/api/litmas/:id/sprint/:sprintId/ttd', requireAuth, (req, res, next) => {
+  upload.single('file')(req, res, (err) => {
+    if (err) return res.status(400).json({ error: 'File tidak bisa diunggah. Gunakan PDF/JPG/PNG, maks 10MB.' });
+    next();
+  });
+}, (req, res) => {
+  const buangFile = () => { if (req.file) { try { fs.unlinkSync(req.file.path); } catch (e) {} } };
+  if (!adalahRegistrasi(req.user) && req.user.peran !== 'ADMIN_TU') {
+    buangFile();
+    return res.status(403).json({ error: 'Hanya Registrasi atau Admin TU yang bisa mengunggah scan tanda tangan sprint' });
+  }
+  const litmas = db.prepare('SELECT * FROM litmas WHERE id=?').get(req.params.id);
+  if (!litmas) { buangFile(); return res.status(404).json({ error: 'Litmas tidak ditemukan' }); }
+  const sprint = db.prepare('SELECT * FROM surat_perintah WHERE id=? AND litmas_id IN (?, ?||\'.0\')')
+    .get(req.params.sprintId, sid(litmas.id), sid(litmas.id));
+  if (!sprint) { buangFile(); return res.status(404).json({ error: 'Sprint tidak ditemukan untuk Litmas ini' }); }
+  if (!req.file) return res.status(400).json({ error: 'File scan tanda tangan wajib diunggah (PDF/JPG/PNG, maks 10MB)' });
+  const infoD = db.prepare('INSERT INTO dokumen (klien_id,litmas_id,jenis,nama_asli,nama_file,ukuran,mime,uploaded_by) VALUES (?,?,?,?,?,?,?,?)')
+    .run(sid(litmas.klien_id), sid(litmas.id), 'Sprint Bertandatangan', req.file.originalname, req.file.filename, req.file.size, req.file.mimetype, sid(req.user.id));
+  db.prepare("UPDATE surat_perintah SET dokumen_ttd_id=?, status='TERBIT' WHERE id=?").run(sid(infoD.lastInsertRowid), sprint.id);
+  logAkt(litmas.klien_id, req.user.id, 'Sprint terbit', `Sprint ${sprint.nomor} ditandatangani Kepala — scan diunggah, status TERBIT`);
+  res.json({ ok: true, sprint_id: sprint.id, status: 'TERBIT', dokumen_id: infoD.lastInsertRowid });
+});
+// Daftar log pengingat untuk Monitoring (scope Registrasi/Admin TU).
+app.get('/api/pengingat', requireAuth, (req, res) => {
+  if (!adalahRegistrasi(req.user) && req.user.peran !== 'ADMIN_TU') {
+    return res.status(403).json({ error: 'Daftar pengingat hanya untuk Registrasi dan Admin TU' });
+  }
+  let where = '1=1'; const params = [];
+  if (req.query.status) { where += ' AND p.status=?'; params.push(req.query.status); }
+  if (req.query.litmas_id) { where += ' AND p.litmas_id IN (?, ?||\'.0\')'; params.push(sid(req.query.litmas_id), sid(req.query.litmas_id)); }
+  const rows = db.prepare(`SELECT p.id,p.jenis,p.litmas_id,p.tugas_id,p.pk_id,p.status,p.alasan,p.created_at,
+      u.nama AS pk_nama, l.no_permintaan AS litmas_no, k.nama AS klien_nama
+    FROM pengingat_log p
+    LEFT JOIN users u ON u.id=p.pk_id
+    LEFT JOIN litmas l ON l.id=p.litmas_id
+    LEFT JOIN klien k ON k.id=l.klien_id
+    WHERE ${where} ORDER BY p.id DESC LIMIT 100`).all(...params);
+  res.json({ fonnte_aktif: fonnte.fonnteAktif() ? 1 : 0, rows });
+});
+// Kirim ulang pengingat GAGAL/DILEWATI (Registrasi saja). Pesan dirender
+// ulang dari data terkini; baris log yang sama diperbarui statusnya.
+app.post('/api/pengingat/:id/kirim-ulang', requireAuth, async (req, res) => {
+  if (!adalahRegistrasi(req.user)) {
+    return res.status(403).json({ error: 'Hanya Registrasi yang bisa mengirim ulang pengingat' });
+  }
+  const log = db.prepare('SELECT * FROM pengingat_log WHERE id=?').get(req.params.id);
+  if (!log) return res.status(404).json({ error: 'Pengingat tidak ditemukan' });
+  if (log.status === 'TERKIRIM') return res.status(400).json({ error: 'Pengingat ini sudah terkirim' });
+  const litmas = log.litmas_id ? db.prepare('SELECT * FROM litmas WHERE id=?').get(log.litmas_id) : null;
+  if (!litmas) return res.status(400).json({ error: 'Litmas pengingat ini tidak ditemukan' });
+  const pkId = litmas.pk_id || log.pk_id || null; // PK terkini (setelah alih tugas), bukan penerima lama
+  const pk = pkId ? db.prepare('SELECT * FROM users WHERE id=?').get(pkId) : null;
+  const pesan = log.jenis.startsWith('DEADLINE')
+    ? fonnte.renderPesanDeadline({ ...dataPesanLitmas(litmas, pk), deadline: litmas.deadline, sisaHariKerja: sisaHariKerja(litmas.deadline, hariIniLocal()) })
+    : fonnte.renderPesanPenunjukan({ ...dataPesanLitmas(litmas, pk), alihTugas: log.jenis === 'ALIH_TUGAS' });
+  const target = pk ? fonnte.normalisasiNoTelp(pk.no_telp) : null;
+  let hasil;
+  if (!pk) hasil = { ok: false, dilewati: true, alasan: 'PK belum ditunjuk', respons: null };
+  else if (!fonnte.fonnteAktif()) hasil = { ok: false, dilewati: true, alasan: 'Pengingat WhatsApp belum aktif', respons: null };
+  else if (!target) hasil = { ok: false, dilewati: true, alasan: 'Nomor HP PK belum diisi atau tidak valid', respons: null };
+  else hasil = await fonnte.kirimFonnte({ target, message: pesan });
+  const status = hasil.ok ? 'TERKIRIM' : (hasil.dilewati ? 'DILEWATI' : 'GAGAL');
+  db.prepare('UPDATE pengingat_log SET pk_id=?, target=?, status=?, alasan=?, fonnte_id=?, respons=? WHERE id=?')
+    .run(sid(pkId), target, status, hasil.alasan || null, hasil.fonnteId || null, hasil.respons || null, log.id);
+  res.json({ ok: true, id: log.id, status, alasan: hasil.alasan || null });
+});
+
 // ---------- Tugas PK ----------
 const TUGAS_BUAT_ROLES = ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'ADMIN_TU'];
 const TUGAS_ALIH_ROLES = ['KEPALA', 'KASI', 'ADMIN_TU', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'];
@@ -6907,6 +7462,11 @@ app.get('/api/tugas', requireAuth, (req, res) => {
   let rows;
   if (req.query.page == null && req.query.limit == null) rows = db.prepare(sql).all(...params);
   else { const { limit, offset } = pageParams(req); rows = db.prepare(sql + ' LIMIT ? OFFSET ?').all(...params, limit, offset); }
+  // v1.30 — status pengingat terakhir + sprint per tugas (aditif).
+  rows = rows.map(t => {
+    const sp = t.litmas_id ? sprintTerakhir(t.litmas_id) : null;
+    return { ...t, pengingat_terakhir: pengingatTerakhirUntukTugas(t.id), sprint: sp ? { id: sp.id, nomor: sp.nomor, status: sp.status } : null, fonnte_aktif: fonnte.fonnteAktif() ? 1 : 0 };
+  });
   res.json(pagedResult(req, rows, total));
 });
 app.post('/api/tugas', requireAuth, requireMatrixOrFungsi('tugas-pk', 'buat', ['OPERATOR_REGISTRASI', 'OPERATOR_BIMKEMAS'], ...TUGAS_BUAT_ROLES), (req, res) => {
@@ -6973,6 +7533,20 @@ app.post('/api/tugas', requireAuth, requireMatrixOrFungsi('tugas-pk', 'buat', ['
       db.prepare('UPDATE tugas_pk SET alur_id=? WHERE id=?').run(alurT.id, info.lastInsertRowid);
     }
   } catch (e) { console.log('v1.11 alur (tugas create) dilewati:', e.message); }
+  // v1.30 — penunjukan PK untuk Litmas: generate sprint (DRAFT) + kirim
+  // pengingat WhatsApp ke PK. Keduanya efek samping: kegagalan dicatat
+  // (log server / pengingat_log) dan TIDAK menggagalkan pembuatan tugas.
+  if (b.litmas_id && litmasRow) {
+    // Samakan pemilik Litmas ke PK penerima penunjukan (caseload/sapu
+    // deadline/hak sprint membaca litmas.pk_id; klien.pk_id sudah
+    // disamakan di atas pada handler yang sama).
+    try { db.prepare('UPDATE litmas SET pk_id=? WHERE id=?').run(sid(b.pk_id), litmasRow.id); litmasRow.pk_id = b.pk_id; } catch (e) {}
+    try {
+      const tugasBaru = db.prepare('SELECT * FROM tugas_pk WHERE id=?').get(info.lastInsertRowid);
+      generateSprint({ litmas: litmasRow, tugasId: info.lastInsertRowid, alurId: tugasBaru ? tugasBaru.alur_id : null, pkId: b.pk_id, actorId: req.user.id });
+    } catch (e) { console.log('v1.30 sprint gagal dibuat (tugas tetap jadi):', e.message); }
+    picuPengingatPenunjukan({ litmasId: b.litmas_id, tugasId: info.lastInsertRowid, pkId: b.pk_id, alihTugas: false });
+  }
   res.json({ ok: true, id: info.lastInsertRowid, deadline, surat_tugas: suratTugasBaru });
 });
 app.get('/api/tugas/:id', requireAuth, (req, res) => {
@@ -7027,8 +7601,28 @@ app.put('/api/tugas/:id', requireAuth, (req, res) => {
     if (!alasan) return res.status(400).json({ error: 'alasan_alih wajib diisi saat mengalihkan tugas' });
     const pkBaru = db.prepare("SELECT * FROM users WHERE id=? AND peran='PK' AND aktif=1").get(b.pk_id);
     if (!pkBaru) return res.status(400).json({ error: 'PK baru tidak ditemukan / tidak aktif' });
+    const pkLamaId = t.pk_id;
     db.prepare('UPDATE tugas_pk SET pk_id=?, alasan_alih=? WHERE id=?').run(sid(b.pk_id), alasan, t.id);
+    // Caseload berpindah penuh ke PK penerima: litmas.pk_id (hak sprint +
+    // sasaran sapu deadline), klien.pk_id (dashboard/scope caseload), dan
+    // alur.pk_id disamakan — PK lama tidak lagi melihat/menerima apa pun
+    // untuk tugas ini.
+    if (Number(b.pk_id) !== Number(pkLamaId)) {
+      if (t.litmas_id) db.prepare('UPDATE litmas SET pk_id=? WHERE id=?').run(sid(b.pk_id), t.litmas_id);
+      db.prepare("UPDATE klien SET pk_id=?, tgl_tunjuk_pk=COALESCE(tgl_tunjuk_pk,?), updated_at=datetime('now','localtime') WHERE id=?").run(sid(b.pk_id), hariIniLocal(), t.klien_id);
+      if (t.alur_id) db.prepare('UPDATE alur_kasus SET pk_id=? WHERE id=?').run(sid(b.pk_id), t.alur_id);
+    }
     logAkt(t.klien_id, req.user.id, 'Tugas dialihkan', `Tugas ${t.jenis_tugas} dialihkan ke ${pkBaru.nama} — alasan: ${alasan}`);
+    // v1.30 — alih tugas Litmas: sprint DRAFT mengikuti PK baru (sprint
+    // TERBIT untuk PK lama tidak diubah; dibuatkan DRAFT baru) + pengingat
+    // penunjukan ke PK baru. Hanya bila PK benar-benar berubah.
+    if (t.litmas_id && Number(b.pk_id) !== Number(pkLamaId)) {
+      try {
+        const litmasAlih = db.prepare('SELECT * FROM litmas WHERE id=?').get(t.litmas_id);
+        if (litmasAlih) generateSprint({ litmas: litmasAlih, tugasId: t.id, alurId: t.alur_id || null, pkId: b.pk_id, actorId: req.user.id });
+      } catch (e) { console.log('v1.30 sprint alih tugas dilewati:', e.message); }
+      picuPengingatPenunjukan({ litmasId: t.litmas_id, tugasId: t.id, pkId: b.pk_id, alihTugas: true });
+    }
     return res.json({ ok: true });
   }
   // (c) Selain itu tolak.
@@ -7264,7 +7858,7 @@ app.get('/api/monitoring', requireAuth, requireMatrix('monitoring', 'lihat', 'KE
     selesaiBulan: db.prepare("SELECT COUNT(*) c FROM alur_kasus WHERE pk_id=? AND status='SELESAI' AND strftime('%Y-%m', updated_at)=?").get(u.id, bulanIni).c,
   }));
   const butuhPerhatian = butuhPerhatianAlur(req.user);
-  res.json({ perTahap, perPK, butuhPerhatian, selesaiBulanIni });
+  res.json({ perTahap, perPK, butuhPerhatian, selesaiBulanIni, fonnte_aktif: fonnte.fonnteAktif() ? 1 : 0 });
 });
 
 // ============ v1.6 — PAS-05/2026 + Standar Bimbingan 2016 ============
@@ -8171,4 +8765,11 @@ app.put('/api/litmas/:id/hasil-diversi', requireAuth, (req, res) => {
 
 // ---------- Fallback & start ----------
 app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
-app.listen(PORT, () => console.log(`MONALISA berjalan di http://localhost:${PORT} — login awal: admin / admin123 (wajib ganti password)`));
+app.listen(PORT, () => {
+  console.log(`MONALISA berjalan di http://localhost:${PORT} — login awal: admin / admin123 (wajib ganti password)`);
+  // Khusus uji otomatis (NODE_ENV=test): jalankan sapu deadline sekali
+  // saat start supaya dedupe sapu bisa diuji tanpa menunggu pukul 07:00.
+  if (process.env.NODE_ENV === 'test' && process.env.FONNTE_SAPU_SEKARANG === '1') {
+    sapuPengingatDeadline(hariIniLocal()).catch(e => console.log('v1.30 sapu uji dilewati:', e.message));
+  }
+});

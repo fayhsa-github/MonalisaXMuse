@@ -64,6 +64,19 @@ KASI/ADMIN_TU (`canReg` di checklistSectionHTML, selaras gerbang API
 penolakan); peran lain termasuk PK melihat checklist read-only.
 Uji: tools/test-v1271.mjs.
 
+v1.30: pengingat WhatsApp via Fonnte + generate sprint (Surat Perintah)
+Litmas — penunjukan PK di POST /api/tugas membuat sprint DRAFT
+(surat_perintah, nomor WP.10.PAS.8/PK.07.01/….. urutan dikosongkan,
+coexist dengan surat tugas ST) dan mengirim pesan template Fayhsa ke
+users.no_telp PK; alih tugas mengirim ke PK baru; sapu harian 07:00
+mengirim pengingat deadline H-3/H-1/lewat H+1 hari kerja. Token hanya
+di .env (FONNTE_TOKEN) — tanpa token pengiriman tercatat DILEWATI di
+pengingat_log dan tugas tetap terbentuk. Sprint diterima PK in-app
+(halaman cetak 2 halaman + Bukti SPD 2 rangkap); tautan localhost tidak
+pernah dikirim ke WhatsApp (tautan manual litmas.sprint_url opsional).
+Tanggal 2/3 masa pidana (litmas.tgl_duapertiga) diisi manual dari surat
+Lapas — DILARANG dihitung otomatis. Uji: tools/test-v130.mjs.
+
 ## Stack & cara jalan
 - Node.js ≥ 22 LTS (wajib — pakai `node:sqlite` bawaan), Express, SQLite lokal.
 - Database: `data/monalisa.db` — SATU-SATUNYA sumber kebenaran. Jangan buat database kedua.
