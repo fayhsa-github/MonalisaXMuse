@@ -34,8 +34,11 @@ const dayjs = require('dayjs');
 const Fuse = require('fuse.js');
 const Papa = require('papaparse');
 // v1.30 — pengingat WhatsApp (Fonnte) + sprint: template & pengiriman di
-// modul terpisah supaya bisa diuji tanpa server. Token hanya dari .env
-// (FONNTE_TOKEN); tanpa token fitur nonaktif dan tidak ada panggilan keluar.
+// modul terpisah supaya bisa diuji tanpa server.
+// v1.32 — Ruang Admin Fonnte: Admin TU mengisi token di aplikasi (tabel
+// pengaturan DB, server-side saja); token admin mengalahkan .env
+// (FONNTE_TOKEN tetap cadangan). Tanpa token fitur nonaktif dan tidak
+// ada panggilan keluar. Token tidak pernah dikirim utuh ke browser/log.
 const fonnte = require('./lib/fonnte');
 
 const PORT = process.env.PORT || 3000;
@@ -1201,9 +1204,98 @@ function migrateV130() {
     db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_pengingat_penunjukan_unik ON pengingat_log(tugas_id, jenis) WHERE jenis='PENUNJUKAN' AND tugas_id IS NOT NULL");
     db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_pengingat_deadline_unik ON pengingat_log(litmas_id, jenis, tanggal) WHERE jenis IN ('DEADLINE_H3','DEADLINE_H1','DEADLINE_LEWAT') AND litmas_id IS NOT NULL AND tanggal IS NOT NULL");
   } catch (e) { console.log('Migrasi v1.30: tabel sprint/pengingat dilewati:', e.message); }
-  if (!fonnte.fonnteAktif()) console.log('Pengingat WhatsApp belum aktif — pengingat WA nonaktif (tugas & sprint tetap berjalan normal).');
+  // v1.32 — log "belum aktif" pindah ke migrateV132 (sumber token kini
+  // token admin di DB ATAU .env, bukan .env saja).
 }
 migrateV130();
+
+// ---------- v1.32 — Ruang Admin Fonnte: sumber token ----------
+// Token admin (diisi Admin TU di menu Admin Fonnte) tersimpan server-side
+// di tabel pengaturan dan MENGALAHKAN FONNTE_TOKEN .env; .env jadi
+// cadangan bila token admin kosong/dihapus. Nilai token TIDAK PERNAH
+// dikirim ke browser (hanya bentuk tersamar), tidak masuk log/chat/git.
+// Trade-off penyimpanan di DB: backup DB ikut membawa token (backup harus
+// diperlakukan seperti .env — jangan dibagikan); keuntungannya Admin TU
+// bisa ganti token tanpa akses file server/restart.
+function tokenFonnteAdmin() {
+  try {
+    const r = db.prepare("SELECT nilai FROM pengaturan WHERE kunci='fonnte_token'").get();
+    return r && r.nilai ? String(r.nilai).trim() : '';
+  } catch (e) { return ''; } // tabel belum ada (DB sangat lama, pra-migrasi)
+}
+function tokenFonnteEnv() {
+  return process.env.FONNTE_TOKEN ? String(process.env.FONNTE_TOKEN).trim() : '';
+}
+function tokenFonnteEfektif() {
+  return tokenFonnteAdmin() || tokenFonnteEnv();
+}
+function sumberTokenFonnte() {
+  if (tokenFonnteAdmin()) return 'admin';
+  if (tokenFonnteEnv()) return 'env';
+  return 'tidak_ada';
+}
+function fonnteAktif() {
+  return !!tokenFonnteEfektif();
+}
+
+// ---------- Migrasi v1.32 — Ruang Admin Fonnte ----------
+// (1) Tabel pengaturan (kunci/nilai) untuk token admin.
+// (2) pengingat_log: jenis baru 'UJI' (pesan uji Admin TU) + kolom pesan
+//     (teks pesan uji, supaya bisa dikirim ulang; pesan penunjukan/
+//     deadline TIDAK disimpan — dirender ulang dari data seperti v1.30).
+//     CHECK lama tidak memuat 'UJI', jadi tabel dibangun ulang sekali
+//     (pola rebuild izin v1.13); baris lama disalin utuh, index dibuat
+//     ulang. Idempotent: rebuild hanya bila definisi lama terdeteksi.
+function migrateV132() {
+  try {
+    db.exec(`CREATE TABLE IF NOT EXISTS pengaturan (
+      kunci TEXT PRIMARY KEY,
+      nilai TEXT,
+      diubah_oleh INTEGER REFERENCES users(id),
+      diubah_pada TEXT
+    )`);
+    const def = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='pengingat_log'").get();
+    if (def && def.sql && !def.sql.includes("'UJI'")) {
+      const colsLama = db.prepare('PRAGMA table_info(pengingat_log)').all().map(c => c.name);
+      const salin = ['id', 'jenis', 'litmas_id', 'tugas_id', 'pk_id', 'target', 'status', 'alasan', 'fonnte_id', 'respons', 'tanggal', 'created_at']
+        .filter(c => colsLama.includes(c));
+      db.exec('BEGIN');
+      try {
+        db.exec(`CREATE TABLE pengingat_log_baru (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          jenis TEXT NOT NULL CHECK (jenis IN ('PENUNJUKAN','DEADLINE_H3','DEADLINE_H1','DEADLINE_LEWAT','ALIH_TUGAS','UJI')),
+          litmas_id INTEGER REFERENCES litmas(id),
+          tugas_id INTEGER REFERENCES tugas_pk(id),
+          pk_id INTEGER REFERENCES users(id),
+          target TEXT,
+          status TEXT NOT NULL CHECK (status IN ('TERKIRIM','GAGAL','DILEWATI')),
+          alasan TEXT,
+          fonnte_id TEXT,
+          respons TEXT,
+          tanggal TEXT,
+          pesan TEXT,
+          created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+        )`);
+        db.exec(`INSERT INTO pengingat_log_baru (${salin.join(',')}) SELECT ${salin.join(',')} FROM pengingat_log`);
+        db.exec('DROP TABLE pengingat_log');
+        db.exec('ALTER TABLE pengingat_log_baru RENAME TO pengingat_log');
+        db.exec('CREATE INDEX IF NOT EXISTS idx_pengingat_litmas ON pengingat_log(litmas_id)');
+        db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_pengingat_penunjukan_unik ON pengingat_log(tugas_id, jenis) WHERE jenis='PENUNJUKAN' AND tugas_id IS NOT NULL");
+        db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_pengingat_deadline_unik ON pengingat_log(litmas_id, jenis, tanggal) WHERE jenis IN ('DEADLINE_H3','DEADLINE_H1','DEADLINE_LEWAT') AND litmas_id IS NOT NULL AND tanggal IS NOT NULL");
+        db.exec('COMMIT');
+        console.log('Migrasi v1.32: pengingat_log dibangun ulang (jenis UJI + kolom pesan)');
+      } catch (e) {
+        try { db.exec('ROLLBACK'); } catch (e2) { /* abaikan */ }
+        throw e;
+      }
+    } else if (def) {
+      const cols = db.prepare('PRAGMA table_info(pengingat_log)').all().map(c => c.name);
+      if (!cols.includes('pesan')) db.exec('ALTER TABLE pengingat_log ADD COLUMN pesan TEXT');
+    }
+  } catch (e) { console.log('Migrasi v1.32 dilewati:', e.message); }
+  if (!fonnteAktif()) console.log('Pengingat WhatsApp belum aktif — pengingat WA nonaktif (tugas & sprint tetap berjalan normal).');
+}
+migrateV132();
 
 // ---------- Helper hak akses (v1.7) ----------
 // bolehAkses: baca matriks; null bila baris tidak ada (fallback ke aturan lama).
@@ -3740,7 +3832,7 @@ app.get('/api/litmas/:id', requireAuth, (req, res) => {
   // + aturan Litmas lalu (§2.2, klarifikasi 08:27 WIB).
   const fin = finalisasiUntukLitmas(l.id);
   const sprintL = sprintTerakhir(l.id);
-  res.json({ ...l, ...fin, sprint: sprintL ? { id: sprintL.id, nomor: sprintL.nomor, status: sprintL.status } : null, pengingat_terakhir: pengingatTerakhirUntukLitmas(l.id), fonnte_aktif: fonnte.fonnteAktif() ? 1 : 0, dianggap_selesai: litmasDianggapSelesai(l) ? 1 : 0, status_tampilan: litmasDianggapSelesai(l) ? 'Selesai' : l.status, revisi: db.prepare('SELECT r.*, u.nama AS diubah_nama FROM litmas_revisi r LEFT JOIN users u ON u.id=r.diubah_oleh WHERE r.litmas_id=? ORDER BY r.versi ASC').all(l.id), anev_status: anevStatusDariHasil(anevRows.length ? anevRows[0].hasil : null), anev: anevRows, penugasan: anevPenugasanAktif(l.id) });
+  res.json({ ...l, ...fin, sprint: sprintL ? { id: sprintL.id, nomor: sprintL.nomor, status: sprintL.status } : null, pengingat_terakhir: pengingatTerakhirUntukLitmas(l.id), fonnte_aktif: fonnteAktif() ? 1 : 0, dianggap_selesai: litmasDianggapSelesai(l) ? 1 : 0, status_tampilan: litmasDianggapSelesai(l) ? 'Selesai' : l.status, revisi: db.prepare('SELECT r.*, u.nama AS diubah_nama FROM litmas_revisi r LEFT JOIN users u ON u.id=r.diubah_oleh WHERE r.litmas_id=? ORDER BY r.versi ASC').all(l.id), anev_status: anevStatusDariHasil(anevRows.length ? anevRows[0].hasil : null), anev: anevRows, penugasan: anevPenugasanAktif(l.id) });
 });
 app.post('/api/litmas', requireAuth, requireMatrixOrFungsi('litmas', 'buat', ['OPERATOR_REGISTRASI'], 'ADMIN_TU', 'KASUBSI_REGISTRASI', 'KEPALA', 'KASI'), (req, res) => {
   // v1.22 — pembuat Litmas HANYA Registrasi (klarifikasi 11 Des 2026
@@ -7254,9 +7346,9 @@ async function kirimDanCatatPengingat(o) {
     const target = pk ? fonnte.normalisasiNoTelp(pk.no_telp) : null;
     let hasil;
     if (!pk) hasil = { ok: false, dilewati: true, alasan: 'PK belum ditunjuk', respons: null };
-    else if (!fonnte.fonnteAktif()) hasil = { ok: false, dilewati: true, alasan: 'Pengingat WhatsApp belum aktif', respons: null };
+    else if (!fonnteAktif()) hasil = { ok: false, dilewati: true, alasan: 'Pengingat WhatsApp belum aktif', respons: null };
     else if (!target) hasil = { ok: false, dilewati: true, alasan: 'Nomor HP PK belum diisi atau tidak valid', respons: null };
-    else hasil = await fonnte.kirimFonnte({ target, message: o.pesan });
+    else hasil = await fonnte.kirimFonnte({ target, message: o.pesan, token: tokenFonnteEfektif() });
     const status = hasil.ok ? 'TERKIRIM' : (hasil.dilewati ? 'DILEWATI' : 'GAGAL');
     const info = db.prepare(`INSERT INTO pengingat_log
       (jenis,litmas_id,tugas_id,pk_id,target,status,alasan,fonnte_id,respons,tanggal)
@@ -7538,10 +7630,47 @@ app.get('/api/pengingat', requireAuth, (req, res) => {
     LEFT JOIN litmas l ON l.id=p.litmas_id
     LEFT JOIN klien k ON k.id=l.klien_id
     WHERE ${where} ORDER BY p.id DESC LIMIT 100`).all(...params);
-  res.json({ fonnte_aktif: fonnte.fonnteAktif() ? 1 : 0, rows });
+  res.json({ fonnte_aktif: fonnteAktif() ? 1 : 0, rows });
 });
-// Kirim ulang pengingat GAGAL/DILEWATI (Registrasi saja). Pesan dirender
-// ulang dari data terkini; baris log yang sama diperbarui statusnya.
+// Kirim ulang satu baris pengingat GAGAL/DILEWATI. Pesan penunjukan/
+// deadline dirender ulang dari data terkini (PK terkini setelah alih
+// tugas); pesan UJI memakai teks yang tersimpan di baris log. Baris log
+// yang sama diperbarui statusnya. Mengembalikan { status, alasan } atau
+// { error, kode } untuk kegagalan prasyarat.
+const PESAN_UJI_DEFAULT = 'Pesan uji dari Monalisa — pengingat WhatsApp Bapas Kelas I Jakarta Barat sudah aktif. Mohon tidak membalas pesan ini.';
+async function kirimUlangPengingat(log) {
+  let pkId = log.pk_id || null;
+  let target = null;
+  let pesan = null;
+  let hasil;
+  if (log.jenis === 'UJI') {
+    pkId = null;
+    target = fonnte.normalisasiNoTelp(log.target);
+    pesan = log.pesan || PESAN_UJI_DEFAULT;
+    if (!fonnteAktif()) hasil = { ok: false, dilewati: true, alasan: 'Pengingat WhatsApp belum aktif', respons: null };
+    else if (!target) hasil = { ok: false, dilewati: true, alasan: 'Nomor tujuan tidak valid', respons: null };
+    else hasil = await fonnte.kirimFonnte({ target, message: pesan, token: tokenFonnteEfektif() });
+  } else {
+    const litmas = log.litmas_id ? db.prepare('SELECT * FROM litmas WHERE id=?').get(log.litmas_id) : null;
+    if (!litmas) return { error: 'Litmas pengingat ini tidak ditemukan', kode: 400 };
+    pkId = litmas.pk_id || log.pk_id || null; // PK terkini (setelah alih tugas), bukan penerima lama
+    const pk = pkId ? db.prepare('SELECT * FROM users WHERE id=?').get(pkId) : null;
+    pesan = log.jenis.startsWith('DEADLINE')
+      ? fonnte.renderPesanDeadline({ ...dataPesanLitmas(litmas, pk), deadline: litmas.deadline, sisaHariKerja: sisaHariKerja(litmas.deadline, hariIniLocal()) })
+      : fonnte.renderPesanPenunjukan({ ...dataPesanLitmas(litmas, pk), alihTugas: log.jenis === 'ALIH_TUGAS' });
+    target = pk ? fonnte.normalisasiNoTelp(pk.no_telp) : null;
+    if (!pk) hasil = { ok: false, dilewati: true, alasan: 'PK belum ditunjuk', respons: null };
+    else if (!fonnteAktif()) hasil = { ok: false, dilewati: true, alasan: 'Pengingat WhatsApp belum aktif', respons: null };
+    else if (!target) hasil = { ok: false, dilewati: true, alasan: 'Nomor HP PK belum diisi atau tidak valid', respons: null };
+    else hasil = await fonnte.kirimFonnte({ target, message: pesan, token: tokenFonnteEfektif() });
+  }
+  const status = hasil.ok ? 'TERKIRIM' : (hasil.dilewati ? 'DILEWATI' : 'GAGAL');
+  db.prepare('UPDATE pengingat_log SET pk_id=?, target=?, status=?, alasan=?, fonnte_id=?, respons=? WHERE id=?')
+    .run(sid(pkId), target, status, hasil.alasan || null, hasil.fonnteId || null, hasil.respons || null, log.id);
+  return { status, alasan: hasil.alasan || null };
+}
+// Kirim ulang dari Monitoring (Registrasi saja, gerbang v1.30 TIDAK
+// dilonggarkan). Pesan uji bukan urusan Registrasi — hanya Admin Fonnte.
 app.post('/api/pengingat/:id/kirim-ulang', requireAuth, async (req, res) => {
   if (!adalahRegistrasi(req.user)) {
     return res.status(403).json({ error: 'Hanya Registrasi yang bisa mengirim ulang pengingat' });
@@ -7549,23 +7678,176 @@ app.post('/api/pengingat/:id/kirim-ulang', requireAuth, async (req, res) => {
   const log = db.prepare('SELECT * FROM pengingat_log WHERE id=?').get(req.params.id);
   if (!log) return res.status(404).json({ error: 'Pengingat tidak ditemukan' });
   if (log.status === 'TERKIRIM') return res.status(400).json({ error: 'Pengingat ini sudah terkirim' });
-  const litmas = log.litmas_id ? db.prepare('SELECT * FROM litmas WHERE id=?').get(log.litmas_id) : null;
-  if (!litmas) return res.status(400).json({ error: 'Litmas pengingat ini tidak ditemukan' });
-  const pkId = litmas.pk_id || log.pk_id || null; // PK terkini (setelah alih tugas), bukan penerima lama
-  const pk = pkId ? db.prepare('SELECT * FROM users WHERE id=?').get(pkId) : null;
-  const pesan = log.jenis.startsWith('DEADLINE')
-    ? fonnte.renderPesanDeadline({ ...dataPesanLitmas(litmas, pk), deadline: litmas.deadline, sisaHariKerja: sisaHariKerja(litmas.deadline, hariIniLocal()) })
-    : fonnte.renderPesanPenunjukan({ ...dataPesanLitmas(litmas, pk), alihTugas: log.jenis === 'ALIH_TUGAS' });
-  const target = pk ? fonnte.normalisasiNoTelp(pk.no_telp) : null;
+  if (log.jenis === 'UJI') return res.status(400).json({ error: 'Pesan uji hanya bisa dikirim ulang dari menu Admin Fonnte' });
+  const hasil = await kirimUlangPengingat(log);
+  if (hasil.error) return res.status(hasil.kode || 400).json({ error: hasil.error });
+  res.json({ ok: true, id: log.id, status: hasil.status, alasan: hasil.alasan });
+});
+
+// ============ v1.32 — Ruang Admin Fonnte ============
+// Kelola (token, pesan uji, kirim ulang) HANYA ADMIN_TU. KEPALA boleh
+// melihat status + log + riwayat perubahan token (read-only, tanpa
+// mutasi/kirim). Peran lain: menu tersembunyi + semua API 403.
+// Token tidak pernah dikirim utuh ke browser — hanya bentuk tersamar
+// (•••• + maks 4 karakter terakhir). Audit simpan/hapus token memakai
+// tabel aktivitas yang sudah ada (klien_id NULL): siapa + kapan, TANPA
+// nilai token.
+const ADMIN_FONNTE_LIHAT = ['ADMIN_TU', 'KEPALA'];
+function gerbangAdminFonnteLihat(req, res) {
+  if (!ADMIN_FONNTE_LIHAT.includes(req.user.peran)) {
+    res.status(403).json({ error: 'Menu Admin Fonnte hanya untuk Admin TU dan Kepala Bapas' });
+    return false;
+  }
+  return true;
+}
+function gerbangAdminFonnteKelola(req, res) {
+  if (req.user.peran !== 'ADMIN_TU') {
+    res.status(403).json({ error: 'Hanya Admin TU yang bisa mengelola pengingat WhatsApp' });
+    return false;
+  }
+  return true;
+}
+function ringkasanTokenFonnte() {
+  const sumber = sumberTokenFonnte();
+  const efektif = tokenFonnteEfektif();
+  let diubahOleh = null, diubahPada = null;
+  if (sumber === 'admin') {
+    try {
+      const r = db.prepare(`SELECT p.diubah_pada, u.nama AS diubah_nama FROM pengaturan p
+        LEFT JOIN users u ON u.id=p.diubah_oleh WHERE p.kunci='fonnte_token'`).get();
+      if (r) { diubahOleh = r.diubah_nama || null; diubahPada = r.diubah_pada || null; }
+    } catch (e) { /* abaikan — ringkasan tetap jalan */ }
+  }
+  return {
+    terpasang: !!efektif,
+    sumber, // 'admin' | 'env' | 'tidak_ada'
+    tersamar: fonnte.samarkanToken(efektif),
+    diubah_oleh: diubahOleh,
+    diubah_pada: diubahPada,
+  };
+}
+// Cache status perangkat 60 detik (dokumentasi Fonnte menyebut API
+// profil perangkat terbatas — jangan dihantam tiap render). Dibuang
+// setiap token disimpan/dihapus; ?segar=1 memaksa baca ulang.
+let cacheStatusFonnte = null;
+app.get('/api/admin-fonnte', requireAuth, (req, res) => {
+  if (!gerbangAdminFonnteLihat(req, res)) return;
+  let audit = [];
+  try {
+    audit = db.prepare(`SELECT a.aksi, a.detail, a.created_at, u.nama AS user_nama
+      FROM aktivitas a LEFT JOIN users u ON u.id=a.user_id
+      WHERE a.klien_id IS NULL AND a.aksi IN ('Token Fonnte disimpan','Token Fonnte dihapus')
+      ORDER BY a.id DESC LIMIT 20`).all();
+  } catch (e) { audit = []; }
+  res.json({
+    boleh_kelola: req.user.peran === 'ADMIN_TU',
+    fonnte_aktif: fonnteAktif() ? 1 : 0,
+    token: ringkasanTokenFonnte(),
+    audit,
+  });
+});
+app.put('/api/admin-fonnte/token', requireAuth, (req, res) => {
+  if (!gerbangAdminFonnteKelola(req, res)) return;
+  // Hanya string yang diterima (number/object/array -> 400 ramah yang
+  // sama, bukan dipaksa jadi teks).
+  const mentah = req.body && typeof req.body === 'object' ? req.body.token : undefined;
+  const token = typeof mentah === 'string' ? mentah.trim() : '';
+  if (typeof mentah !== 'string' || !token || token.length < 8 || token.length > 255 || /\s/.test(token)) {
+    return res.status(400).json({ error: 'Token tidak valid — tempel token perangkat apa adanya, tanpa spasi.' });
+  }
+  const sudahAda = !!tokenFonnteAdmin();
+  db.prepare(`INSERT INTO pengaturan (kunci, nilai, diubah_oleh, diubah_pada)
+    VALUES ('fonnte_token', ?, ?, datetime('now','localtime'))
+    ON CONFLICT(kunci) DO UPDATE SET nilai=excluded.nilai, diubah_oleh=excluded.diubah_oleh, diubah_pada=excluded.diubah_pada`)
+    .run(token, sid(req.user.id));
+  cacheStatusFonnte = null;
+  logAkt(null, req.user.id, 'Token Fonnte disimpan',
+    sudahAda ? 'Token perangkat WhatsApp diganti oleh Admin TU (nilai tidak dicatat).'
+             : 'Token perangkat WhatsApp disimpan oleh Admin TU (nilai tidak dicatat).');
+  res.json({ ok: true, fonnte_aktif: 1, token: ringkasanTokenFonnte() });
+});
+app.delete('/api/admin-fonnte/token', requireAuth, (req, res) => {
+  if (!gerbangAdminFonnteKelola(req, res)) return;
+  const info = db.prepare("DELETE FROM pengaturan WHERE kunci='fonnte_token'").run();
+  const terhapus = Number(info.changes) > 0;
+  if (terhapus) {
+    cacheStatusFonnte = null;
+    logAkt(null, req.user.id, 'Token Fonnte dihapus',
+      'Token perangkat WhatsApp yang diisi Admin TU dihapus (nilai tidak dicatat).');
+  }
+  res.json({ ok: true, terhapus, fonnte_aktif: fonnteAktif() ? 1 : 0, token: ringkasanTokenFonnte() });
+});
+app.get('/api/admin-fonnte/status', requireAuth, async (req, res) => {
+  if (!gerbangAdminFonnteLihat(req, res)) return;
+  if (!fonnteAktif()) {
+    return res.json({ aktif: false, keadaan: 'belum_aktif', terhubung: false, pesan: 'Pengingat WhatsApp belum aktif — token belum diisi.' });
+  }
+  const segar = req.query.segar === '1';
+  if (!segar && cacheStatusFonnte && (Date.now() - cacheStatusFonnte.pada) < 60000) {
+    return res.json(cacheStatusFonnte.hasil);
+  }
+  const st = await fonnte.statusPerangkat({ token: tokenFonnteEfektif() });
+  const hasil = {
+    aktif: true,
+    keadaan: st.ok ? (st.terhubung ? 'terhubung' : 'tidak_terhubung') : 'tidak_terbaca',
+    terhubung: !!st.terhubung,
+    perangkat: st.perangkat || null,
+    nama_perangkat: st.namaPerangkat || null,
+    paket: st.paket || null,
+    kuota: st.kuota !== undefined ? st.kuota : null,
+    total_pesan: st.totalPesan !== undefined ? st.totalPesan : null,
+    kedaluwarsa: st.kedaluwarsa || null,
+    pesan: st.pesan || null,
+  };
+  cacheStatusFonnte = { pada: Date.now(), hasil };
+  res.json(hasil);
+});
+app.post('/api/admin-fonnte/uji', requireAuth, async (req, res) => {
+  if (!gerbangAdminFonnteKelola(req, res)) return;
+  const b = req.body || {};
+  const target = fonnte.normalisasiNoTelp(b.nomor || b.target);
+  if (!target) {
+    return res.status(400).json({ error: 'Nomor HP tujuan tidak valid — isi nomor seluler, mis. 0812xxxxxxxx.' });
+  }
+  const pesan = String(b.pesan || '').trim().slice(0, 1000) || PESAN_UJI_DEFAULT;
   let hasil;
-  if (!pk) hasil = { ok: false, dilewati: true, alasan: 'PK belum ditunjuk', respons: null };
-  else if (!fonnte.fonnteAktif()) hasil = { ok: false, dilewati: true, alasan: 'Pengingat WhatsApp belum aktif', respons: null };
-  else if (!target) hasil = { ok: false, dilewati: true, alasan: 'Nomor HP PK belum diisi atau tidak valid', respons: null };
-  else hasil = await fonnte.kirimFonnte({ target, message: pesan });
+  if (!fonnteAktif()) hasil = { ok: false, dilewati: true, alasan: 'Pengingat WhatsApp belum aktif', respons: null };
+  else hasil = await fonnte.kirimFonnte({ target, message: pesan, token: tokenFonnteEfektif() });
   const status = hasil.ok ? 'TERKIRIM' : (hasil.dilewati ? 'DILEWATI' : 'GAGAL');
-  db.prepare('UPDATE pengingat_log SET pk_id=?, target=?, status=?, alasan=?, fonnte_id=?, respons=? WHERE id=?')
-    .run(sid(pkId), target, status, hasil.alasan || null, hasil.fonnteId || null, hasil.respons || null, log.id);
-  res.json({ ok: true, id: log.id, status, alasan: hasil.alasan || null });
+  const info = db.prepare(`INSERT INTO pengingat_log
+    (jenis,litmas_id,tugas_id,pk_id,target,status,alasan,fonnte_id,respons,tanggal,pesan)
+    VALUES ('UJI',NULL,NULL,NULL,?,?,?,?,?,?,?)`)
+    .run(target, status, hasil.alasan || null, hasil.fonnteId || null, hasil.respons || null, hariIniLocal(), pesan);
+  res.json({ ok: true, id: info.lastInsertRowid, status, alasan: hasil.alasan || null, target });
+});
+app.get('/api/admin-fonnte/log', requireAuth, (req, res) => {
+  if (!gerbangAdminFonnteLihat(req, res)) return;
+  const STATUS_SAH = ['TERKIRIM', 'GAGAL', 'DILEWATI'];
+  const JENIS_SAH = ['PENUNJUKAN', 'DEADLINE_H3', 'DEADLINE_H1', 'DEADLINE_LEWAT', 'ALIH_TUGAS', 'UJI'];
+  let where = '1=1'; const params = [];
+  if (STATUS_SAH.includes(req.query.status)) { where += ' AND p.status=?'; params.push(req.query.status); }
+  if (JENIS_SAH.includes(req.query.jenis)) { where += ' AND p.jenis=?'; params.push(req.query.jenis); }
+  const { page, limit, offset } = pageParams(req);
+  const total = db.prepare(`SELECT COUNT(*) c FROM pengingat_log p WHERE ${where}`).get(...params).c;
+  // Respons mentah layanan + id internal TIDAK dikirim ke browser.
+  const rows = db.prepare(`SELECT p.id,p.jenis,p.litmas_id,p.tugas_id,p.pk_id,p.target,p.status,p.alasan,p.created_at,
+      u.nama AS pk_nama, l.no_permintaan AS litmas_no, k.nama AS klien_nama
+    FROM pengingat_log p
+    LEFT JOIN users u ON u.id=p.pk_id
+    LEFT JOIN litmas l ON l.id=p.litmas_id
+    LEFT JOIN klien k ON k.id=l.klien_id
+    WHERE ${where} ORDER BY p.id DESC LIMIT ? OFFSET ?`).all(...params, limit, offset)
+    .map(r => ({ ...r, bisa_kirim_ulang: req.user.peran === 'ADMIN_TU' && r.status !== 'TERKIRIM' }));
+  res.json({ rows, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) });
+});
+app.post('/api/admin-fonnte/log/:id/kirim-ulang', requireAuth, async (req, res) => {
+  if (!gerbangAdminFonnteKelola(req, res)) return;
+  const log = db.prepare('SELECT * FROM pengingat_log WHERE id=?').get(req.params.id);
+  if (!log) return res.status(404).json({ error: 'Pengingat tidak ditemukan' });
+  if (log.status === 'TERKIRIM') return res.status(400).json({ error: 'Pengingat ini sudah terkirim' });
+  const hasil = await kirimUlangPengingat(log);
+  if (hasil.error) return res.status(hasil.kode || 400).json({ error: hasil.error });
+  res.json({ ok: true, id: log.id, status: hasil.status, alasan: hasil.alasan });
 });
 
 // ---------- Tugas PK ----------
@@ -7593,7 +7875,7 @@ app.get('/api/tugas', requireAuth, (req, res) => {
   // v1.30 — status pengingat terakhir + sprint per tugas (aditif).
   rows = rows.map(t => {
     const sp = t.litmas_id ? sprintTerakhir(t.litmas_id) : null;
-    return { ...t, pengingat_terakhir: pengingatTerakhirUntukTugas(t.id), sprint: sp ? { id: sp.id, nomor: sp.nomor, status: sp.status } : null, fonnte_aktif: fonnte.fonnteAktif() ? 1 : 0 };
+    return { ...t, pengingat_terakhir: pengingatTerakhirUntukTugas(t.id), sprint: sp ? { id: sp.id, nomor: sp.nomor, status: sp.status } : null, fonnte_aktif: fonnteAktif() ? 1 : 0 };
   });
   res.json(pagedResult(req, rows, total));
 });
@@ -7986,7 +8268,7 @@ app.get('/api/monitoring', requireAuth, requireMatrix('monitoring', 'lihat', 'KE
     selesaiBulan: db.prepare("SELECT COUNT(*) c FROM alur_kasus WHERE pk_id=? AND status='SELESAI' AND strftime('%Y-%m', updated_at)=?").get(u.id, bulanIni).c,
   }));
   const butuhPerhatian = butuhPerhatianAlur(req.user);
-  res.json({ perTahap, perPK, butuhPerhatian, selesaiBulanIni, fonnte_aktif: fonnte.fonnteAktif() ? 1 : 0 });
+  res.json({ perTahap, perPK, butuhPerhatian, selesaiBulanIni, fonnte_aktif: fonnteAktif() ? 1 : 0 });
 });
 
 // ============ v1.6 — PAS-05/2026 + Standar Bimbingan 2016 ============

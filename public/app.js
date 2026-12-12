@@ -480,6 +480,10 @@ function navItems() {
     ['users', 'Manajemen User', 'shield', 'Data Master', ['KEPALA', 'ADMIN_TU']],
     ['hak-akses', 'Hak Akses', 'shield', 'Data Master', ['ADMIN_TU']],
     ['fungsi', 'Fungsi Tugas', 'shield', 'Data Master', ['ADMIN_TU']],
+    // v1.32 — Ruang Admin Fonnte: kelola hanya ADMIN_TU; KEPALA lihat
+    // status/log saja. Bukan modul matriks hak akses — gerbang peran di
+    // sini + API (peran lain menu tersembunyi, API 403).
+    ['admin-fonnte', 'Admin Fonnte', 'shield', 'Administrasi', ['KEPALA', 'ADMIN_TU']],
   ];
   // v1.7 — menu dirender dari matriks hak akses (GET /api/hak-akses/saya
   // saat login). Bila matriks belum dimuat, pakai daftar peran lama.
@@ -676,6 +680,7 @@ async function show(view, arg) {
   if (view === 'users') { setPage('Manajemen User', 'Akun, peran, seksi & jabatan'); v.innerHTML = skeleton(2); await renderUsers(v); return; }
   if (view === 'hak-akses') { setPage('Hak Akses', 'Matriks modul × peran'); v.innerHTML = skeleton(2); await renderHakAkses(v); return; }
   if (view === 'fungsi') { setPage('Fungsi Tugas', 'Hak akses per fungsi'); v.innerHTML = skeleton(2); await renderFungsi(v); return; }
+  if (view === 'admin-fonnte') { setPage('Admin Fonnte', 'Pengingat WhatsApp'); v.innerHTML = skeleton(2); await renderAdminFonnte(v); return; }
 }
 
 /* ---------- Dashboard ---------- */
@@ -2645,6 +2650,177 @@ function askHapusRefBaru(key, id) {
     try { await api('/api/ref/' + key + '/' + id, { method: 'DELETE' }); closeModal(); toast('Referensi dihapus.'); await loadRefs(); cariRefBaru(key); }
     catch (e) { toast(e.message, 'err'); }
   });
+}
+
+/* ---------- Admin Fonnte v1.32 ---------- */
+// Ruang pengelolaan pengingat WhatsApp: status perangkat/kuota, token
+// (tersamar — nilai utuh tidak pernah sampai ke browser), pesan uji,
+// log pengiriman + kirim ulang, riwayat perubahan token. Kelola hanya
+// Admin TU; Kepala Bapas hanya melihat (tombol mutasi/kirim disembunyi-
+// kan dan API-nya menolak). Peran lain tidak melihat menu ini.
+let AF_LOG = { status: '', jenis: '', page: 1 };
+const AF_JENIS_LABEL = { PENUNJUKAN: 'Penunjukan PK', DEADLINE_H3: 'Deadline H-3', DEADLINE_H1: 'Deadline H-1', DEADLINE_LEWAT: 'Lewat deadline', ALIH_TUGAS: 'Alih tugas', UJI: 'Pesan uji' };
+function afStatusBadge(status) {
+  if (status === 'TERKIRIM') return '<span class="badge">Terkirim</span>';
+  if (status === 'GAGAL') return '<span class="badge danger">Gagal</span>';
+  return '<span class="badge warn">Dilewati</span>';
+}
+async function renderAdminFonnte(v) {
+  let d;
+  try { d = await api('/api/admin-fonnte'); }
+  catch (e) { v.innerHTML = `<div class="alert">${esc(e.message)}</div>`; return; }
+  const kelola = !!d.boleh_kelola;
+  const t = d.token || {};
+  const sumberTeks = t.sumber === 'admin' ? 'Diisi Admin TU di halaman ini'
+    : t.sumber === 'env' ? 'Dari pengaturan server'
+    : 'Belum diisi';
+  v.innerHTML = `
+  <div class="card anim-in-1"><div class="card-head"><div><h2>Status Pengingat WhatsApp</h2>
+    <p class="muted" style="margin:0">Perangkat pengirim, kuota pesan, dan masa berlaku paket.</p></div>
+    <div class="btn-row">${d.fonnte_aktif ? '<span class="badge">Pengingat aktif</span>' : fonnteNonaktifBadge(0)}
+    <button class="ghost sm" onclick="afMuatStatus(true)">Perbarui status</button></div></div>
+    <div id="afStatus"><p class="muted">Memuat status perangkat…</p></div>
+  </div>
+  <div class="card anim-in-2"><div class="card-head"><div><h3>Token Perangkat</h3>
+    <p class="muted" style="margin:0">Token menghubungkan Monalisa ke nomor WhatsApp pengirim. Nilai token tidak pernah ditampilkan utuh.</p></div></div>
+    <dl class="kv">
+      <dt>Keadaan</dt><dd>${t.terpasang ? `Terpasang <b>${esc(t.tersamar || '••••')}</b>` : 'Belum ada token'}</dd>
+      <dt>Sumber</dt><dd>${esc(sumberTeks)}${t.sumber === 'admin' && t.diubah_oleh ? ` — terakhir diubah ${esc(t.diubah_oleh)}${t.diubah_pada ? ', ' + fmtTgl(t.diubah_pada) : ''}` : ''}</dd>
+    </dl>
+    ${kelola ? `
+    <label>${t.sumber === 'admin' ? 'Ganti token' : 'Isi token perangkat'}</label>
+    <input id="afToken" type="password" autocomplete="off" placeholder="Tempel token perangkat di sini">
+    <p class="hint">Token yang diisi di sini langsung dipakai dan mengalahkan token dari pengaturan server. Jaga cadangan data Monalisa seperti menjaga kata sandi — token ikut tersimpan di dalamnya.</p>
+    <div class="btn-row">
+      <button class="primary" onclick="afSimpanToken()">Simpan Token</button>
+      ${t.sumber === 'admin' ? '<button class="ghost" onclick="afHapusToken()">Hapus Token</button>' : ''}
+    </div>` : '<p class="muted small">Anda hanya bisa melihat status dan log. Pengisian token dilakukan Admin TU.</p>'}
+  </div>
+  ${kelola ? `
+  <div class="card anim-in-3"><div class="card-head"><div><h3>Kirim Pesan Uji</h3>
+    <p class="muted" style="margin:0">Satu pesan ke nomor pilihan untuk memastikan pengiriman berjalan. Tercatat di log sebagai Pesan uji.</p></div></div>
+    <label>Nomor HP tujuan</label>
+    <input id="afUjiNomor" inputmode="tel" placeholder="0812xxxxxxxx">
+    <label>Isi pesan</label>
+    <textarea id="afUjiPesan" rows="3" maxlength="1000">Pesan uji dari Monalisa — pengingat WhatsApp Bapas Kelas I Jakarta Barat sudah aktif. Mohon tidak membalas pesan ini.</textarea>
+    <div class="btn-row"><button class="primary" onclick="afKirimUji()">Kirim Pesan Uji</button></div>
+  </div>` : ''}
+  <div class="card anim-in-3"><div class="card-head"><div><h3>Log Pengiriman</h3>
+    <p class="muted" style="margin:0">Semua pengingat yang tercatat, terbaru dulu.</p></div></div>
+    <div class="btn-row" style="margin-bottom:12px">
+      <select id="afFilterStatus" onchange="AF_LOG.status = this.value; AF_LOG.page = 1; afMuatLog()">
+        <option value="">Semua status</option>
+        <option value="TERKIRIM" ${AF_LOG.status === 'TERKIRIM' ? 'selected' : ''}>Terkirim</option>
+        <option value="GAGAL" ${AF_LOG.status === 'GAGAL' ? 'selected' : ''}>Gagal</option>
+        <option value="DILEWATI" ${AF_LOG.status === 'DILEWATI' ? 'selected' : ''}>Dilewati</option>
+      </select>
+      <select id="afFilterJenis" onchange="AF_LOG.jenis = this.value; AF_LOG.page = 1; afMuatLog()">
+        <option value="">Semua jenis</option>
+        ${Object.entries(AF_JENIS_LABEL).map(([k, l]) => `<option value="${k}" ${AF_LOG.jenis === k ? 'selected' : ''}>${l}</option>`).join('')}
+      </select>
+    </div>
+    <div id="afLog"><p class="muted">Memuat log…</p></div>
+  </div>
+  <div class="card anim-in-3"><div class="card-head"><div><h3>Riwayat Perubahan Token</h3>
+    <p class="muted" style="margin:0">Siapa mengubah atau menghapus token dan kapan. Nilai token tidak dicatat.</p></div></div>
+    ${(d.audit || []).length ? (d.audit || []).map(a => `<div class="list-row"><div class="grow"><b>${esc(a.aksi)}</b>
+      <div class="meta">${esc(a.user_nama || '—')} • ${fmtTgl(a.created_at)}${a.created_at ? ' ' + esc(String(a.created_at).slice(11, 16)) : ''}</div></div></div>`).join('')
+      : '<p class="muted">Belum ada perubahan token tercatat.</p>'}
+  </div>`;
+  afMuatStatus(false);
+  afMuatLog();
+}
+async function afMuatStatus(segar) {
+  const el = document.getElementById('afStatus');
+  if (!el) return;
+  try {
+    const s = await api('/api/admin-fonnte/status' + (segar ? '?segar=1' : ''));
+    if (s.keadaan === 'belum_aktif') {
+      el.innerHTML = `<p>${fonnteNonaktifBadge(0)}</p><p class="muted" style="margin:0">${esc(s.pesan || 'Pengingat WhatsApp belum aktif — token belum diisi.')}</p>`;
+      return;
+    }
+    const badge = s.keadaan === 'terhubung' ? '<span class="badge">Perangkat terhubung</span>'
+      : s.keadaan === 'tidak_terhubung' ? '<span class="badge danger">Perangkat tidak terhubung</span>'
+      : '<span class="badge warn">Status tidak terbaca</span>';
+    el.innerHTML = `<p>${badge}</p>
+    <dl class="kv">
+      ${s.perangkat ? `<dt>Nomor pengirim</dt><dd>${esc(s.perangkat)}${s.nama_perangkat ? ' — ' + esc(s.nama_perangkat) : ''}</dd>` : ''}
+      ${s.paket ? `<dt>Paket</dt><dd>${esc(s.paket)}</dd>` : ''}
+      ${s.kuota !== null && s.kuota !== undefined ? `<dt>Sisa kuota</dt><dd>${esc(s.kuota)} pesan</dd>` : ''}
+      ${s.total_pesan !== null && s.total_pesan !== undefined ? `<dt>Total pesan diminta</dt><dd>${esc(s.total_pesan)}</dd>` : ''}
+      ${s.kedaluwarsa ? `<dt>Berlaku sampai</dt><dd>${esc(s.kedaluwarsa)}</dd>` : ''}
+    </dl>
+    ${s.pesan ? `<p class="muted" style="margin:0">${esc(s.pesan)}</p>` : ''}`;
+  } catch (e) {
+    el.innerHTML = `<p class="muted" style="margin:0">Status perangkat tidak bisa dibaca saat ini — coba lagi sebentar lagi.</p>`;
+  }
+}
+async function afSimpanToken() {
+  const inp = document.getElementById('afToken');
+  const token = inp ? inp.value.trim() : '';
+  if (!token) { toast('Tempel token perangkat dulu.', 'err'); return; }
+  try {
+    await api('/api/admin-fonnte/token', { method: 'PUT', body: JSON.stringify({ token }) });
+    if (inp) inp.value = '';
+    toast('Token tersimpan — pengingat WhatsApp aktif.');
+    show('admin-fonnte');
+  } catch (e) { toast(e.message, 'err'); }
+}
+function afHapusToken() {
+  confirmModal('Hapus token?', 'Token yang diisi di halaman ini akan dihapus. Bila server punya token cadangan, token cadangan itu yang dipakai; bila tidak, pengingat WhatsApp menjadi belum aktif.', 'Hapus Token', async () => {
+    try {
+      const d = await api('/api/admin-fonnte/token', { method: 'DELETE' });
+      toast(d.fonnte_aktif ? 'Token dihapus — token cadangan server yang dipakai.' : 'Token dihapus — pengingat WhatsApp belum aktif.');
+      show('admin-fonnte');
+    } catch (e) { toast(e.message, 'err'); }
+  });
+}
+async function afKirimUji() {
+  const nomor = (document.getElementById('afUjiNomor') || {}).value || '';
+  const pesan = (document.getElementById('afUjiPesan') || {}).value || '';
+  try {
+    const d = await api('/api/admin-fonnte/uji', { method: 'POST', body: JSON.stringify({ nomor, pesan }) });
+    if (d.status === 'TERKIRIM') toast('Pesan uji terkirim ke ' + d.target + '.');
+    else toast('Pesan uji belum terkirim' + (d.alasan ? ' — ' + d.alasan : '') + '.', 'err');
+    AF_LOG.page = 1;
+    afMuatLog();
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function afMuatLog() {
+  const el = document.getElementById('afLog');
+  if (!el) return;
+  const q = new URLSearchParams({ page: String(AF_LOG.page), limit: '20' });
+  if (AF_LOG.status) q.set('status', AF_LOG.status);
+  if (AF_LOG.jenis) q.set('jenis', AF_LOG.jenis);
+  try {
+    const d = await api('/api/admin-fonnte/log?' + q.toString());
+    const rows = d.rows || [];
+    if (!rows.length) { el.innerHTML = '<p class="muted">Tidak ada catatan pengiriman untuk filter ini.</p>'; return; }
+    el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Waktu</th><th>Jenis</th><th>Tujuan</th><th>Status</th><th></th></tr></thead><tbody>
+      ${rows.map(r => `<tr>
+        <td>${fmtTgl(r.created_at)}${r.created_at ? '<br><span class="muted small">' + esc(String(r.created_at).slice(11, 16)) + '</span>' : ''}</td>
+        <td>${esc(AF_JENIS_LABEL[r.jenis] || r.jenis)}${r.klien_nama ? `<br><span class="muted small">${esc(r.klien_nama)}${r.litmas_no ? ' • ' + esc(r.litmas_no) : ''}</span>` : ''}</td>
+        <td>${r.pk_nama ? esc(r.pk_nama) + '<br>' : ''}<span class="muted small">${esc(r.target || '—')}</span></td>
+        <td>${afStatusBadge(r.status)}${r.alasan && r.status !== 'TERKIRIM' ? `<br><span class="muted small">${esc(r.alasan)}</span>` : ''}</td>
+        <td class="actions">${r.bisa_kirim_ulang ? `<button class="primary sm" onclick="afKirimUlang(${r.id})">Kirim ulang</button>` : ''}</td>
+      </tr>`).join('')}
+      </tbody></table></div>
+      <div class="btn-row" style="margin-top:12px">
+        <button class="ghost sm" ${d.page <= 1 ? 'disabled' : ''} onclick="AF_LOG.page--; afMuatLog()">← Sebelumnya</button>
+        <span class="muted small">Halaman ${d.page} dari ${d.totalPages} • ${d.total} catatan</span>
+        <button class="ghost sm" ${d.page >= d.totalPages ? 'disabled' : ''} onclick="AF_LOG.page++; afMuatLog()">Berikutnya →</button>
+      </div>`;
+  } catch (e) {
+    el.innerHTML = `<div class="alert">${esc(e.message)}</div>`;
+  }
+}
+async function afKirimUlang(id) {
+  try {
+    const d = await api('/api/admin-fonnte/log/' + id + '/kirim-ulang', { method: 'POST', body: JSON.stringify({}) });
+    if (d.status === 'TERKIRIM') toast('Pengingat terkirim.');
+    else toast('Pengingat belum terkirim' + (d.alasan ? ' — ' + d.alasan : '') + '.', 'err');
+    afMuatLog();
+  } catch (e) { toast(e.message, 'err'); }
 }
 
 /* ---------- Manajemen User ---------- */

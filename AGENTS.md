@@ -99,13 +99,35 @@ Litmas — penunjukan PK di POST /api/tugas membuat sprint DRAFT
 (surat_perintah, nomor WP.10.PAS.8/PK.07.01/….. urutan dikosongkan,
 coexist dengan surat tugas ST) dan mengirim pesan template Fayhsa ke
 users.no_telp PK; alih tugas mengirim ke PK baru; sapu harian 07:00
-mengirim pengingat deadline H-3/H-1/lewat H+1 hari kerja. Token hanya
-di .env (FONNTE_TOKEN) — tanpa token pengiriman tercatat DILEWATI di
+mengirim pengingat deadline H-3/H-1/lewat H+1 hari kerja. Token dari
+.env (FONNTE_TOKEN; sejak v1.32 token admin di aplikasi mengalahkan
+.env) — tanpa token pengiriman tercatat DILEWATI di
 pengingat_log dan tugas tetap terbentuk. Sprint diterima PK in-app
 (halaman cetak 2 halaman + Bukti SPD 2 rangkap); tautan localhost tidak
 pernah dikirim ke WhatsApp (tautan manual litmas.sprint_url opsional).
 Tanggal 2/3 masa pidana (litmas.tgl_duapertiga) diisi manual dari surat
 Lapas — DILARANG dihitung otomatis. Uji: tools/test-v130.mjs.
+v1.32: Ruang Admin Fonnte (menu grup Administrasi) — Admin TU mengisi/
+mengganti/menghapus token perangkat di aplikasi; token tersimpan
+server-side di tabel pengaturan DB dan MENGALAHKAN FONNTE_TOKEN .env
+(.env jadi cadangan; tanpa keduanya perilaku v1.30 tetap: DILEWATI +
+lencana belum aktif). Token tidak pernah dikirim utuh ke browser
+(hanya •••• + maks 4 karakter terakhir), tidak masuk log/chat/git;
+simpan/hapus teraudit di aktivitas (siapa/kapan, tanpa nilai token).
+Karena token ikut di DB, backup DB harus dijaga seperti .env — jangan
+dibagikan. KEPALA hanya melihat status/log/riwayat (read-only, tanpa
+mutasi/kirim); peran lain menu tersembunyi + API 403. Status
+perangkat/kuota via POST api.fonnte.com/device (terverifikasi
+docs.fonnte.com 12 Des 2026; respons daftar-putih, cache 60 detik;
+endpoint get-devices token akun TIDAK dipakai karena responsnya memuat
+token perangkat). Pesan uji Admin TU tercatat pengingat_log jenis UJI
+(TERKIRIM/GAGAL/DILEWATI; teks uji tersimpan di kolom pesan supaya bisa
+dikirim ulang — pesan penunjukan/deadline tetap dirender ulang, tidak
+disimpan). Log lengkap terbaru dulu + filter status/jenis + pagination;
+kirim ulang dari ruang ini hanya ADMIN_TU (endpoint lama Monitoring
+tetap Registrasi saja, tidak dilonggarkan). Tanpa dependensi baru;
+alur penunjukan/sprint/deadline tidak berubah selain sumber token;
+angka dashboard tidak berubah. Uji: tools/test-v132.mjs.
 
 ## Stack & cara jalan
 - Node.js ≥ 22 LTS (wajib — pakai `node:sqlite` bawaan), Express, SQLite lokal.
