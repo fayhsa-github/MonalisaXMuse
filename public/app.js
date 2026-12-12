@@ -252,6 +252,25 @@ function barsHTML(parts, max) {
   const colors = ['', 'gold', 'green'];
   return parts.map((p, i) => `<div class="bar-row"><span>${esc(p.label)}</span><div class="bar-track"><div class="bar-fill ${colors[i % 3]}" style="width:${max ? Math.round(p.value / max * 100) : 0}%"></div></div><b>${p.value}</b></div>`).join('');
 }
+/* v1.33 — batang stacked dua warna: Aktif (emas) vs Berakhir (navy),
+   selaras warna donut keaktifan. Panjang batang = Aktif + Berakhir;
+   Belum aktif dan Layanan Litmas saja TIDAK masuk segmen, jadi total
+   batang bukan seluruh klien (dijelaskan di subjudul/legenda kartu). */
+function stackedBarsHTML(parts) {
+  const rows = (parts || []).map(p => ({ label: p.label, aktif: p.aktif || 0, berakhir: p.berakhir || 0 }));
+  const maks = Math.max(...rows.map(p => p.aktif + p.berakhir), 1);
+  const totAktif = rows.reduce((a, p) => a + p.aktif, 0);
+  const totBerakhir = rows.reduce((a, p) => a + p.berakhir, 0);
+  const lebar = v => Math.round(v / maks * 1000) / 10;
+  return `<ul class="legend stack-legend">
+      <li><span class="sw" style="background:#C9A227"></span>Aktif<b>${totAktif}</b></li>
+      <li><span class="sw" style="background:#0B1F3A"></span>Berakhir<b>${totBerakhir}</b></li>
+    </ul>` + rows.map(p => `<div class="bar-row bar-row-stack"><span>${esc(p.label)}</span>
+      <div class="bar-track bar-track-stack" role="img" aria-label="${esc(p.label)}: ${p.aktif} aktif, ${p.berakhir} berakhir" title="Aktif ${p.aktif} • Berakhir ${p.berakhir}">
+        <div class="bar-seg bar-seg-aktif" style="width:${lebar(p.aktif)}%"></div><div class="bar-seg bar-seg-berakhir" style="width:${lebar(p.berakhir)}%"></div>
+      </div>
+      <span class="bar-stack-nilai"><b>${p.aktif + p.berakhir}</b> <span class="muted small">${p.aktif} aktif • ${p.berakhir} berakhir</span></span></div>`).join('');
+}
 
 /* ---------- Auth ---------- */
 async function login() {
@@ -4441,9 +4460,13 @@ async function loadDasarHukum() {
 }
 let LAP_BULAN = monthISO();
 async function renderLaporan(v) {
+  // v1.33 — PK hanya melihat laporan caseload-nya: kartu Dasar Hukum,
+  // Buku Register, dan Penutupan tidak dirender dan tidak dimuat.
+  // Pejabat/Registrasi/Admin TU tetap lengkap seperti sebelumnya.
+  const isPK = !!(ME && ME.peran === 'PK');
   v.innerHTML = `
   <div class="card anim-in-1">
-    <div class="card-head"><div><h2>Laporan &amp; Statistik</h2><p class="muted" style="margin:0">Laporan ini rekap administratif dari data MONALISA; keputusan hukum (PB/CB/CMB) tetap diputuskan pejabat berwenang.</p></div>
+    <div class="card-head"><div><h2>Laporan &amp; Statistik</h2><p class="muted" style="margin:0">${isPK ? 'Rekap caseload Anda — hanya klien yang menjadi tanggung jawab Anda.' : 'Laporan ini rekap administratif dari data MONALISA; keputusan hukum (PB/CB/CMB) tetap diputuskan pejabat berwenang.'}</p></div>
     <button class="ghost" onclick="cetakDariElemen('lapPrint', 'Laporan Bulanan')">🖨 Cetak Laporan</button></div>
     <div class="toolbar">
       <div><label style="margin:0 0 3px">Bulan laporan</label><input type="month" id="lapBulan" value="${LAP_BULAN}"></div>
@@ -4451,7 +4474,7 @@ async function renderLaporan(v) {
     </div>
     <div id="lapBody"></div>
   </div>
-  <div class="print-only" id="lapPrint"></div>
+  <div class="print-only" id="lapPrint"></div>` + (isPK ? '' : `
   <div class="card anim-in-2">
     <div class="card-head"><div><h2>Dasar Hukum</h2><p class="muted" style="margin:0">Acuan hukum — Standar Registrasi Klien PAS-147/2025 &amp; SE 208/2026.</p></div></div>
     <div id="dasarHukumBody"><p class="muted">Memuat dasar hukum…</p></div>
@@ -4483,17 +4506,23 @@ async function renderLaporan(v) {
       <div><label>Catatan BA pergantian Kepala Bapas</label><input id="penCatatanBa" placeholder="cth: BA pergantian Kepala Bapas No. …"></div>
     </div>
     <p><button class="primary" onclick="submitPenutupan()">Simpan Penutupan Tahun ${BUKU_TAHUN}</button></p>` : '<p class="muted small">Hanya Kepala Bapas &amp; Admin TU yang dapat mencatat penutupan register tahunan.</p>'}
-  </div>`;
-  loadLaporan(); loadBukuRegister(); loadPenutupanRekap(); loadDasarHukum();
+  </div>`);
+  loadLaporan();
+  if (!isPK) { loadBukuRegister(); loadPenutupanRekap(); loadDasarHukum(); }
 }
 async function loadLaporan() {
   const el = $('#lapBody'); if (!el) return;
   el.innerHTML = '<p class="muted">Memuat laporan…</p>';
   try {
     const d = await api('/api/laporan?bulan=' + LAP_BULAN);
-    const progParts = (d.perProgram || []).map(p => ({ label: programLabel(p.program), value: p.jumlah })).sort((a, b) => b.value - a.value);
-    const kecParts = (d.perKecamatan || []).map(k => ({ label: k.nama, value: k.jumlah }));
+    // v1.33 — PK: hanya caseload; rekap per PK/seksi + tabel kecamatan
+    // tidak ditampilkan (dan memang tidak dikirim server).
+    const isPK = !!((ME && ME.peran === 'PK') || d.cakupan === 'caseload');
+    const progParts = (d.perProgram || []).map(p => ({ label: programLabel(p.program), aktif: p.aktif || 0, berakhir: p.berakhir || 0 }))
+      .sort((a, b) => (b.aktif + b.berakhir) - (a.aktif + a.berakhir));
+    const kecParts = (d.perKecamatan || []).map(k => ({ label: k.nama, aktif: k.aktif || 0, berakhir: k.berakhir || 0 }));
     const pkParts = (d.perPK || []).filter(p => p.jumlah > 0).map(p => ({ label: p.nama, value: p.jumlah }));
+    const subStacked = '<p class="hint" style="margin:0 0 10px">Batang membandingkan Aktif (emas) dan Berakhir (navy); panjang batang = Aktif + Berakhir, belum termasuk Belum aktif dan Layanan Litmas saja.</p>';
     el.innerHTML = `
     <div class="grid" style="margin-top:6px">
       <div class="stat"><div class="stat-icon">${ico('users', 20)}</div><b data-count="${d.totalKlien}">0</b><span>Total klien</span><div class="stat-sub">${d.klienBaruBulanIni} baru bulan ini</div></div>
@@ -4513,24 +4542,29 @@ async function loadLaporan() {
       ${d.litmasRincian ? `<p class="hint" style="margin-top:10px">Litmas klien terdaftar pembimbingan: <b>${d.litmasRincian.terdaftar.baris}</b> baris / ${d.litmasRincian.terdaftar.klien} klien (${d.litmasRincian.terdaftar.masuk} Masuk • ${d.litmasRincian.terdaftar.selesai} Selesai) • Litmas-only: <b>${d.litmasRincian.litmas_only.baris}</b> baris / ${d.litmasRincian.litmas_only.klien} klien (${d.litmasRincian.litmas_only.masuk} Masuk • ${d.litmasRincian.litmas_only.selesai} Selesai)</p>` : ''}
       <p class="hint">Aktif = pembimbingan berjalan dengan dasar SK/penetapan. Berakhir = pernah pembimbingan lalu berakhir, atau bebas murni (belum pernah pembimbingan, Litmas selesai, masa pidana lewat). Belum aktif = Litmas reintegrasi, belum pernah pembimbingan. Layanan Litmas saja = Litmas non-reintegrasi, tidak masuk layanan bimbingan.</p></div>` : ''}
     <div class="grid-2" style="margin-top:16px">
-      <div class="card" style="margin-bottom:0"><h3>Klien per Program</h3>${progParts.length ? donutSVG(progParts, d.totalKlien, 'klien') : '<p class="muted">Belum ada data program.</p>'}</div>
-      <div class="card" style="margin-bottom:0"><h3>Klien per Kecamatan</h3>${kecParts.length ? barsHTML(kecParts, Math.max(...kecParts.map(p => p.value), 1)) : '<p class="muted">Belum ada data kecamatan.</p>'}</div>
+      <div class="card" style="margin-bottom:0"><h3>Klien per Program</h3>${subStacked}${progParts.length ? stackedBarsHTML(progParts) : '<p class="muted">Belum ada data program.</p>'}</div>
+      <div class="card" style="margin-bottom:0"><h3>Klien per Kecamatan</h3>${subStacked}${kecParts.length ? stackedBarsHTML(kecParts) : '<p class="muted">Belum ada data kecamatan.</p>'}</div>
     </div>
-    <div class="card" style="margin:16px 0 0"><h3>Klien per PK</h3>${pkParts.length ? barsHTML(pkParts, Math.max(...pkParts.map(p => p.value), 1)) : '<p class="muted">Belum ada klien yang ditugaskan ke PK.</p>'}</div>
-    <div class="grid-2" style="margin-top:16px">
+    ${isPK ? '' : `<div class="card" style="margin:16px 0 0"><h3>Klien per PK</h3>${pkParts.length ? barsHTML(pkParts, Math.max(...pkParts.map(p => p.value), 1)) : '<p class="muted">Belum ada klien yang ditugaskan ke PK.</p>'}</div>`}
+    ${isPK ? `<div style="margin-top:16px"><div class="section-label" style="margin-top:0">Rekap per Program (caseload Anda)</div>
+        <div class="table-wrap"><table><thead><tr><th>Program</th><th>Aktif</th><th>Berakhir</th><th>Jumlah</th></tr></thead><tbody>${(d.perProgram || []).map(p => `<tr><td>${esc(programLabel(p.program))}</td><td>${p.aktif || 0}</td><td>${p.berakhir || 0}</td><td><b>${p.jumlah}</b></td></tr>`).join('') || '<tr><td colspan="4" class="muted">Belum ada data.</td></tr>'}</tbody></table></div>
+        <p class="hint" style="margin-top:8px">Jumlah = seluruh klien caseload per program (termasuk Belum aktif dan Layanan Litmas saja); grafik di atas hanya membandingkan Aktif dan Berakhir.</p></div>`
+    : `<div class="grid-2" style="margin-top:16px">
       <div><div class="section-label" style="margin-top:0">Rekap per Seksi</div>
-        <div class="table-wrap"><table><tbody><tr><td>Bimbingan Klien Dewasa (BKD)</td><td><b>${d.perSeksi.BKD}</b></td></tr><tr><td>Bimbingan Klien Anak (BKA)</td><td><b>${d.perSeksi.BKA}</b></td></tr></tbody></table></div></div>
+        <div class="table-wrap"><table><tbody><tr><td>Bimbingan Klien Dewasa (BKD)</td><td><b>${(d.perSeksi || {}).BKD ?? '—'}</b></td></tr><tr><td>Bimbingan Klien Anak (BKA)</td><td><b>${(d.perSeksi || {}).BKA ?? '—'}</b></td></tr></tbody></table></div></div>
       <div><div class="section-label" style="margin-top:0">Rekap per Program</div>
-        <div class="table-wrap"><table><tbody>${(d.perProgram || []).map(p => `<tr><td>${programLabel(p.program)}</td><td><b>${p.jumlah}</b></td></tr>`).join('') || '<tr><td colspan="2" class="muted">Belum ada data.</td></tr>'}</tbody></table></div></div>
+        <div class="table-wrap"><table><thead><tr><th>Program</th><th>Aktif</th><th>Berakhir</th><th>Jumlah</th></tr></thead><tbody>${(d.perProgram || []).map(p => `<tr><td>${esc(programLabel(p.program))}</td><td>${p.aktif || 0}</td><td>${p.berakhir || 0}</td><td><b>${p.jumlah}</b></td></tr>`).join('') || '<tr><td colspan="4" class="muted">Belum ada data.</td></tr>'}</tbody></table></div></div>
     </div>
     <div class="grid-2" style="margin-top:16px">
       <div><div class="section-label" style="margin-top:0">Rekap per Kecamatan</div>
-        <div class="table-wrap"><table><tbody>${(d.perKecamatan || []).map(k => `<tr><td>${esc(k.nama)}</td><td><b>${k.jumlah}</b></td></tr>`).join('')}</tbody></table></div></div>
+        <div class="table-wrap"><table><thead><tr><th>Kecamatan</th><th>Aktif</th><th>Berakhir</th><th>Jumlah</th></tr></thead><tbody>${(d.perKecamatan || []).map(k => `<tr><td>${esc(k.nama)}</td><td>${k.aktif || 0}</td><td>${k.berakhir || 0}</td><td><b>${k.jumlah}</b></td></tr>`).join('')}</tbody></table></div></div>
       <div><div class="section-label" style="margin-top:0">Rekap per PK</div>
         <div class="table-wrap"><table><tbody>${(d.perPK || []).map(p => `<tr><td>${esc(p.nama)}</td><td><b>${p.jumlah}</b></td></tr>`).join('') || '<tr><td colspan="2" class="muted">Belum ada data.</td></tr>'}</tbody></table></div></div>
-    </div>
+    </div>`}
     <p class="hint" style="margin-top:14px">Definisi: Litmas dihitung sepanjang waktu per status; "selesai bulan ini" = klien yang masa bimbingannya (tgl_akhir) berakhir pada bulan ${esc(d.bulan)}; sidang bulan ini = sidang berpeserta dalam scope Anda.</p>
-    ${(d.registrasiBulanIni !== undefined || d.litmas_masuk_bulan !== undefined || d.litmas_selesai_bulan !== undefined) ? `<div class="notice" style="margin-top:14px"><b>Pelaporan bulanan ke Kanwil (tembusan Kabid Bimkemas) — bulan ${esc(d.bulan)}:</b> Registrasi bulan ini <b>${d.registrasiBulanIni ?? d.klienBaruBulanIni ?? '—'}</b> • Litmas masuk bulan ini <b>${d.litmas_masuk_bulan ?? '—'}</b> • Litmas selesai bulan ini <b>${d.litmas_selesai_bulan ?? '—'}</b>.</div>` : `<p class="hint" style="margin-top:14px">Laporan pelaksanaan registrasi Klien + Litmas disampaikan Kepala Bapas setiap bulan ke Kanwil (tembusan Kabid Bimkemas).</p>`}
+    ${isPK
+      ? `<div class="notice" style="margin-top:14px"><b>Aktivitas caseload Anda — bulan ${esc(d.bulan)}:</b> Klien baru bulan ini <b>${d.klienBaruBulanIni ?? '—'}</b> • Litmas masuk bulan ini <b>${d.litmas_masuk_bulan ?? '—'}</b> • Litmas selesai bulan ini <b>${d.litmas_selesai_bulan ?? '—'}</b>.</div>`
+      : (d.registrasiBulanIni !== undefined || d.litmas_masuk_bulan !== undefined || d.litmas_selesai_bulan !== undefined) ? `<div class="notice" style="margin-top:14px"><b>Pelaporan bulanan ke Kanwil (tembusan Kabid Bimkemas) — bulan ${esc(d.bulan)}:</b> Registrasi bulan ini <b>${d.registrasiBulanIni ?? d.klienBaruBulanIni ?? '—'}</b> • Litmas masuk bulan ini <b>${d.litmas_masuk_bulan ?? '—'}</b> • Litmas selesai bulan ini <b>${d.litmas_selesai_bulan ?? '—'}</b>.</div>` : `<p class="hint" style="margin-top:14px">Laporan pelaksanaan registrasi Klien + Litmas disampaikan Kepala Bapas setiap bulan ke Kanwil (tembusan Kabid Bimkemas).</p>`}
     <div class="divider"></div>
     <h3>Rekap Pengawasan, Izin &amp; Penindakan (v1.6 — PAS-05/2026)</h3>
     <div class="grid" style="margin-top:6px">
@@ -4539,23 +4573,23 @@ async function loadLaporan() {
       <div class="stat accent-amber"><div class="stat-icon">${ico('alert', 20)}</div><b>${d.dpoJumlah ?? 0}</b><span>Klien berstatus DPO</span><div class="stat-sub">${d.afterCareAktif ?? 0} After Care aktif • ${d.kelompokJumlah ?? 0} Kelompok Layanan</div></div>
       <div class="stat accent-red"><div class="stat-icon">${ico('gavel', 20)}</div><b>${(d.usulanPerJenjang || []).reduce((a, x) => a + x.jumlah, 0)}</b><span>Usulan pencabutan (semua jenjang)</span><div class="stat-sub">${(d.usulanPerJenjang || []).map(x => esc(x.jenjang) + ': ' + x.jumlah).join(' • ') || 'Belum ada usulan'}</div></div>
     </div>
-    ${(d.perPK || []).some(p => p.beban_lebih) ? `<div class="notice" style="margin-top:14px"><b>⚠ Peringatan rasio beban PK 1:10 (Standar Bimbingan 2016):</b> ${(d.perPK || []).filter(p => p.beban_lebih).map(p => esc(p.nama) + ' (' + p.jumlah + ' klien aktif)').join(', ')} — peringatan, bukan pembatas keras; PK tetap bisa ditugaskan dengan alasan.</div>` : ''}`;
+    ${(!isPK && (d.perPK || []).some(p => p.beban_lebih)) ? `<div class="notice" style="margin-top:14px"><b>⚠ Peringatan rasio beban PK 1:10 (Standar Bimbingan 2016):</b> ${(d.perPK || []).filter(p => p.beban_lebih).map(p => esc(p.nama) + ' (' + p.jumlah + ' klien aktif)').join(', ')} — peringatan, bukan pembatas keras; PK tetap bisa ditugaskan dengan alasan.</div>` : ''}`;
     animateCounters(el);
     const pr = $('#lapPrint');
-    if (pr) pr.innerHTML = `<h2>Laporan Bulanan MONALISA — ${esc(d.bulan)}</h2><p class="muted">Bapas Kelas I Jakarta Barat • Dicetak ${new Date().toLocaleDateString('id-ID')}</p>
+    if (pr) pr.innerHTML = `<p class="muted" style="margin:0">Balai Pemasyarakatan</p><h2>${isPK ? 'Laporan Caseload PK' : 'Laporan Bulanan'} — ${esc(d.bulan)}</h2><p class="muted">${isPK ? 'Caseload: ' + esc((ME && ME.nama) || '') + ' • ' : ''}Dicetak ${new Date().toLocaleDateString('id-ID')}</p>
     <table class="print-table"><tbody>
       <tr><td>Total klien</td><td><b>${d.totalKlien}</b></td></tr>
       <tr><td>Keaktifan — Aktif / Berakhir / Belum aktif / Litmas saja</td><td><b>${d.klienAktif ?? '—'} / ${d.klienBerakhir ?? '—'} / ${d.klienBelumAktif ?? '—'} / ${d.klienLitmasSaja ?? '—'}</b></td></tr>
       <tr><td>&nbsp;&nbsp;di antaranya Berakhir: Pembimbingan-berakhir / Bebas Murni</td><td><b>${d.klienPembimbinganBerakhir ?? '—'} / ${d.klienBebasMurni ?? '—'}</b></td></tr>
       <tr><td>Klien baru bulan ini</td><td><b>${d.klienBaruBulanIni}</b></td></tr>
-      <tr><td>Seksi BKD / BKA</td><td><b>${d.perSeksi.BKD} / ${d.perSeksi.BKA}</b></td></tr>
+      ${isPK ? '' : `<tr><td>Seksi BKD / BKA</td><td><b>${(d.perSeksi || {}).BKD ?? '—'} / ${(d.perSeksi || {}).BKA ?? '—'}</b></td></tr>`}
       <tr><td>Litmas masuk / diproses / selesai</td><td><b>${d.litmas.masuk} / ${d.litmas.diproses} / ${d.litmas.selesai}</b></td></tr>
       <tr><td>Sidang TPP bulan ini</td><td><b>${d.sidangBulanIni}</b></td></tr>
       <tr><td>Pelanggaran bulan ini</td><td><b>${d.pelanggaranBulanIni}</b></td></tr>
       <tr><td>Klien selesai bulan ini</td><td><b>${d.selesaiBulanIni}</b></td></tr>
     </tbody></table>
-    <h3>Per Program</h3><table class="print-table"><tbody>${(d.perProgram || []).map(p => `<tr><td>${esc(programLabel(p.program))}</td><td><b>${p.jumlah}</b></td></tr>`).join('')}</tbody></table>
-    <h3>Per Kecamatan</h3><table class="print-table"><tbody>${(d.perKecamatan || []).map(k => `<tr><td>${esc(k.nama)}</td><td><b>${k.jumlah}</b></td></tr>`).join('')}</tbody></table>
+    <h3>Per Program</h3><table class="print-table"><thead><tr><th>Program</th><th>Aktif</th><th>Berakhir</th><th>Jumlah</th></tr></thead><tbody>${(d.perProgram || []).map(p => `<tr><td>${esc(programLabel(p.program))}</td><td>${p.aktif || 0}</td><td>${p.berakhir || 0}</td><td><b>${p.jumlah}</b></td></tr>`).join('')}</tbody></table>
+    ${isPK ? '' : `<h3>Per Kecamatan</h3><table class="print-table"><thead><tr><th>Kecamatan</th><th>Aktif</th><th>Berakhir</th><th>Jumlah</th></tr></thead><tbody>${(d.perKecamatan || []).map(k => `<tr><td>${esc(k.nama)}</td><td>${k.aktif || 0}</td><td>${k.berakhir || 0}</td><td><b>${k.jumlah}</b></td></tr>`).join('')}</tbody></table>`}
     <p class="muted small">Laporan ini rekap administratif dari data MONALISA; keputusan hukum (PB/CB/CMB) tetap diputuskan pejabat berwenang.</p>`;
   } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat laporan: ${esc(e.message)}</div>`; }
 }

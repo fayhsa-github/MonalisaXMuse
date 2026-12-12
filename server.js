@@ -2880,7 +2880,18 @@ app.get('/api/ref/alasan-pencabutan', requireAuth, (req, res) => {
     'Klien pelimpahan tidak hadir/tidak teregistrasi 30 hari sejak surat pelimpahan diterbitkan',
   ]);
 });
+// v1.33 — menu Laporan & Statistik khusus PK hanya kebutuhan PK yang
+// login (aturan Fayhsa 12 Des 2026 14:13 WIB): rekap per PK, Buku
+// Register, Penutupan + Dasar Hukum, rekap per seksi, dan tabel rekap
+// per kecamatan tidak untuk PK — ditegakkan di server, bukan hanya UI.
+// Pejabat/Registrasi/Admin TU tetap melihat menu lengkap.
+function tolakPKLaporan(req, res) {
+  if (req.user.peran !== 'PK') return false;
+  res.status(403).json({ error: 'Bagian laporan ini khusus pejabat, Registrasi, dan Admin TU.' });
+  return true;
+}
 app.get('/api/dasar-hukum', requireAuth, (req, res) => {
+  if (tolakPKLaporan(req, res)) return;
   // Dasar hukum Monalisa v1.3 (SE 208 / PAS-147.OT.02.02/2025).
   res.json([
     { nama: 'UU Sistem Peradilan Pidana Anak', nomor: 'UU 11/2012', tahun: 2012, keterangan: 'Peradilan anak, diversi, dan pendampingan anak berhadapan dengan hukum' },
@@ -4757,12 +4768,17 @@ app.put('/api/usulan-pencabutan/:id', requireAuth, (req, res) => {
 // ---------- Laporan bulanan (v1.2) ----------
 app.get('/api/laporan', requireAuth, (req, res) => {
   const s = klienScope(req.user);
+  // v1.33 — PK: semua angka hanya caseload-nya (klienScope) dan rekap
+  // terlarang (perPK/perSeksi) tidak dikirim sama sekali; cakupan
+  // memberi tahu UI label yang jujur tanpa detail internal.
+  const isPK = req.user.peran === 'PK';
+  const cakupan = isPK ? 'caseload' : (req.user.peran === 'KASI' || req.user.peran.startsWith('KASUBSI') ? 'seksi' : 'global');
   let bulan = req.query.bulan;
   if (!bulan || !/^\d{4}-(0[1-9]|1[0-2])$/.test(bulan))
     bulan = db.prepare("SELECT strftime('%Y-%m','now','localtime') b").get().b;
   const q = (sql, p = []) => db.prepare(sql).get(...p);
   const totalKlien = q(`SELECT COUNT(*) c FROM klien k WHERE ${s.where}`, s.params).c;
-  const perSeksi = {
+  const perSeksi = isPK ? null : {
     BKD: q(`SELECT COUNT(*) c FROM klien k WHERE k.kategori='Dewasa' AND ${s.where}`, s.params).c,
     BKA: q(`SELECT COUNT(*) c FROM klien k WHERE k.kategori='Anak' AND ${s.where}`, s.params).c,
   };
@@ -4803,8 +4819,25 @@ app.get('/api/laporan', requireAuth, (req, res) => {
   const klienBerakhirLap = klienPembimbinganBerakhirLap + klienBebasMurniLap;
   const klienBelumAktifLap = q(`SELECT COUNT(*) c FROM klien k WHERE ${s.where} AND ${klienJalurPembimbinganSQL('k')} AND NOT (${klienPernahDibimbingSQL('k')}) AND NOT (${bebasMurniSQL('k')})`, s.params).c;
   const klienLitmasSajaLap = q(`SELECT COUNT(*) c FROM klien k WHERE ${s.where} AND NOT (${klienJalurPembimbinganSQL('k')})`, s.params).c;
+  // v1.33 — klien tanpa kecamatan (atau kecamatan_id tak dikenal) tidak
+  // boleh hilang dari grafik/tabel: baris sintetis terakhir supaya
+  // perKecamatan rekonsiliasi persis ke total scope.
+  const kecJumlahTercatat = perKecamatan.reduce((a, k) => a + (k.jumlah || 0), 0);
+  if (totalKlien > kecJumlahTercatat) {
+    const sisa = (total, f) => total - perKecamatan.reduce((a, k) => a + (f(k) || 0), 0);
+    perKecamatan.push({
+      id: null, nama: 'Tanpa kecamatan',
+      jumlah: totalKlien - kecJumlahTercatat,
+      aktif: sisa(klienAktifLap, k => k.aktif),
+      pembimbingan_berakhir: sisa(klienPembimbinganBerakhirLap, k => k.pembimbingan_berakhir),
+      bebas_murni: sisa(klienBebasMurniLap, k => k.bebas_murni),
+      berakhir: sisa(klienBerakhirLap, k => k.berakhir),
+      belum_aktif: sisa(klienBelumAktifLap, k => k.belum_aktif),
+      litmas_saja: sisa(klienLitmasSajaLap, k => k.litmas_saja),
+    });
+  }
   const litmasRincianLap = litmasRincianScope(s);
-  const perPK = db.prepare(`SELECT u.id, u.nama, COUNT(k.id) AS jumlah
+  const perPK = isPK ? null : db.prepare(`SELECT u.id, u.nama, COUNT(k.id) AS jumlah
     FROM users u LEFT JOIN klien k ON k.pk_id=u.id AND ${s.where}
     WHERE u.peran='PK' AND u.aktif=1 GROUP BY u.id ORDER BY jumlah DESC`).all(...s.params);
   const litRows = db.prepare(`SELECT l.status, COUNT(*) AS jumlah FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE ${s.where} GROUP BY l.status`).all(...s.params);
@@ -4835,11 +4868,27 @@ app.get('/api/laporan', requireAuth, (req, res) => {
   const usulanPerJenjang = db.prepare(`SELECT up.jenjang, COUNT(*) AS jumlah FROM usulan_pencabutan up JOIN klien k ON k.id=up.klien_id WHERE ${s.where} GROUP BY up.jenjang`).all(...s.params);
   const dpoJumlah = q(`SELECT COUNT(*) c FROM klien k WHERE k.dpo=1 AND ${s.where}`, s.params).c;
   const afterCareAktif = q(`SELECT COUNT(*) c FROM after_care ac JOIN klien k ON k.id=ac.klien_id WHERE ac.status='Aktif' AND ${s.where}`, s.params).c;
-  const kelompokJumlah = db.prepare('SELECT COUNT(*) c FROM kelompok_layanan').get().c;
+  // v1.33 — kelompok untuk PK/Kasi/Kasubsi hanya yang terkait klien
+  // dalam scope-nya (caseload/seksi, lewat kelompok_info_klien);
+  // Kepala/Admin TU mempertahankan hitungan lama (semua kelompok,
+  // termasuk yang belum terkait klien). Perbandingan id dua ejaan
+  // ('X'/'X.0') mengikuti pola ketahanan tipe kolom snapshot TEXT vs
+  // live INTEGER.
+  const kelompokJumlah = ['KEPALA', 'ADMIN_TU'].includes(req.user.peran)
+    ? db.prepare('SELECT COUNT(*) c FROM kelompok_layanan').get().c
+    : q(`SELECT COUNT(*) c FROM kelompok_layanan kl WHERE EXISTS (
+        SELECT 1 FROM kelompok_info_klien ki JOIN klien k
+          ON ki.klien_id IN (CAST(k.id AS TEXT), CAST(k.id AS TEXT)||'.0')
+        WHERE CAST(ki.kelompok_id AS TEXT) IN (CAST(kl.id AS TEXT), CAST(kl.id AS TEXT)||'.0')
+          AND ${s.where})`, s.params).c;
   // v1.6 — peringatan rasio beban PK 1:10 (Standar Bimbingan 2016 §3i):
   // peringatan, BUKAN pembatas keras.
-  const perPK16 = perPK.map(p => ({ ...p, beban_lebih: p.jumlah > 10 }));
-  res.json({ bulan, totalKlien, klienAktif: klienAktifLap, klienBerakhir: klienBerakhirLap, klienPembimbinganBerakhir: klienPembimbinganBerakhirLap, klienBebasMurni: klienBebasMurniLap, klienBelumAktif: klienBelumAktifLap, klienLitmasSaja: klienLitmasSajaLap, litmasRincian: litmasRincianLap, perSeksi, perKecamatan, perProgram, perPK: perPK16, litmas, pelanggaranBulanIni, sidangBulanIni, klienBaruBulanIni, selesaiBulanIni, registrasiBulanIni, litmas_masuk_bulan: litmasMasukBulan, litmas_selesai_bulan: litmasSelesaiBulan, izinPerJenis, izinAktif, pengawasanAktif, pengawasanPerJenis, usulanPerJenjang, dpoJumlah, afterCareAktif, kelompokJumlah });
+  const perPK16 = perPK ? perPK.map(p => ({ ...p, beban_lebih: p.jumlah > 10 })) : null;
+  const laporan = { bulan, cakupan, totalKlien, klienAktif: klienAktifLap, klienBerakhir: klienBerakhirLap, klienPembimbinganBerakhir: klienPembimbinganBerakhirLap, klienBebasMurni: klienBebasMurniLap, klienBelumAktif: klienBelumAktifLap, klienLitmasSaja: klienLitmasSajaLap, litmasRincian: litmasRincianLap, perKecamatan, perProgram, litmas, pelanggaranBulanIni, sidangBulanIni, klienBaruBulanIni, selesaiBulanIni, registrasiBulanIni, litmas_masuk_bulan: litmasMasukBulan, litmas_selesai_bulan: litmasSelesaiBulan, izinPerJenis, izinAktif, pengawasanAktif, pengawasanPerJenis, usulanPerJenjang, dpoJumlah, afterCareAktif, kelompokJumlah };
+  // v1.33 — perSeksi/perPK hanya untuk non-PK (field-nya tidak ada
+  // sama sekali di respons PK, bukan sekadar disembunyikan UI).
+  if (!isPK) { laporan.perSeksi = perSeksi; laporan.perPK = perPK16; }
+  res.json(laporan);
 });
 
 // ---------- v1.20 — Peta Sebaran Klien (read-only, agregat saja) ----------
@@ -6757,6 +6806,7 @@ app.post('/api/perbaikan/:id/tolak', requireAuth, requireMatrix('perbaikan', 'ub
 // TIDAK dipakai sebagai filter — filter yang tidak cocok diabaikan.
 // dari/sampai = periode registrasi (date created_at).
 app.get('/api/buku-register', requireAuth, (req, res) => {
+  if (tolakPKLaporan(req, res)) return; // v1.33
   const s = klienScope(req.user);
   let where = s.where, params = [...s.params];
   if (req.query.kategori) { where += ' AND k.kategori = ?'; params.push(req.query.kategori); }
@@ -6788,6 +6838,7 @@ app.get('/api/buku-register', requireAuth, (req, res) => {
 });
 const BUKU_REGISTER = ['DEWASA', 'ANAK', 'ANAK_LT12'];
 app.get('/api/buku-register/penutupan', requireAuth, (req, res) => {
+  if (tolakPKLaporan(req, res)) return; // v1.33
   const tahun = req.query.tahun || String(new Date().getFullYear());
   const rekap = BUKU_REGISTER.map(buku => ({
     kode_buku: buku,
@@ -6797,6 +6848,7 @@ app.get('/api/buku-register/penutupan', requireAuth, (req, res) => {
   res.json({ tahun: Number(tahun), rekap, penutupan });
 });
 app.post('/api/buku-register/penutupan', requireAuth, requireMatrix('laporan', 'buat', 'KEPALA', 'ADMIN_TU'), (req, res) => {
+  if (tolakPKLaporan(req, res)) return; // v1.33 — eksplisit, tidak bergantung matriks
   const b = req.body || {};
   const tahun = Number(b.tahun) || new Date().getFullYear();
   const tanggalTutup = b.tanggal_tutup || hariIniLocal();

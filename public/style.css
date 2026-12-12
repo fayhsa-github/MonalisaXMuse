@@ -275,6 +275,20 @@ input[type=checkbox]{width:auto}
 .bar-fill{height:100%;border-radius:8px;background:linear-gradient(90deg,var(--navy-2),var(--navy-4));transition:width .7s cubic-bezier(.2,.7,.3,1)}
 .bar-fill.gold{background:linear-gradient(90deg,#D9B64A,var(--gold))}
 .bar-fill.green{background:linear-gradient(90deg,var(--emerald),#34D399)}
+/* v1.33 — batang stacked Aktif (emas) vs Berakhir (navy) di Laporan */
+.stack-legend{display:flex;flex-wrap:wrap;gap:6px 22px;margin-bottom:12px}
+.stack-legend li{gap:7px}
+.stack-legend b{margin-left:2px;padding-left:0}
+.bar-row-stack{grid-template-columns:130px 1fr auto}
+.bar-track-stack{display:flex}
+.bar-seg{height:100%;transition:width .7s cubic-bezier(.2,.7,.3,1)}
+.bar-seg-aktif{background:linear-gradient(90deg,#D9B64A,var(--gold))}
+.bar-seg-berakhir{background:linear-gradient(90deg,var(--navy-2),var(--navy-4))}
+.bar-stack-nilai{white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:640px){
+  .bar-row-stack{grid-template-columns:84px 1fr auto;gap:8px;font-size:12.5px}
+  .bar-stack-nilai .small{display:none}
+}
 
 /* ---------- Tabel ---------- */
 /* v1.9 polish: header menempel saat scroll, wadah bisa di-scroll vertikal +

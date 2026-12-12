@@ -139,6 +139,27 @@ H-3/H-1/lewat konsisten. Deadline yang sudah tersimpan TIDAK dihitung
 ulang otomatis — hanya perhitungan baru/revisi eksplisit memakai
 kalender libur. Tahun di luar 2026–2027 hanya melewati Sabtu/Minggu
 sampai tabel SKB berikutnya ditambahkan. Uji: tools/test-v116.mjs.
+v1.33: menu Laporan & Statistik khusus PK hanya kebutuhan PK yang
+login (aturan Fayhsa 12 Des 2026 14:13 WIB) — semua angka/grafik PK
+hanya caseload-nya (scoping server-side klienScope; kelompokJumlah
+PK/Kasi/Kasubsi hanya kelompok yang terkait klien dalam scope-nya
+lewat kelompok_info_klien, Kepala/Admin TU tetap semua kelompok).
+perKecamatan memuat baris sintetis terakhir 'Tanpa kecamatan' (id
+null) bila ada klien scope tanpa kecamatan, supaya grafik + tabel
+rekonsiliasi persis ke total scope.
+Untuk PK tidak tampil dan tidak dikirim server: rekap per PK, Buku
+Register, Penutupan Buku Register + Dasar Hukum, rekap per seksi,
+tabel rekap per kecamatan (GET buku-register/penutupan/dasar-hukum
+403 untuk PK; POST penutupan tetap Kepala/Admin). Pejabat/Registrasi/
+Admin TU tetap melihat menu lengkap. Grafik batang Klien per
+Kecamatan dan Klien per Program untuk semua peran = stacked Aktif
+(emas) vs Berakhir (navy) satu batang dua warna (helper
+stackedBarsHTML; panjang batang = Aktif+Berakhir, Belum aktif &
+Litmas saja di luar segmen — tabel rekap tetap menunjukkan Jumlah
+keseluruhan). Respons /api/laporan membawa cakupan
+(caseload/seksi/global); cetak mengikuti peran (PK versi caseload
+tanpa Seksi/tabel Per Kecamatan). Definisi keaktifan & angka
+dashboard tidak berubah. Uji: tools/test-v133.mjs.
 
 ## Stack & cara jalan
 - Node.js ≥ 22 LTS (wajib — pakai `node:sqlite` bawaan), Express, SQLite lokal.
