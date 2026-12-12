@@ -41,10 +41,47 @@ const Papa = require('papaparse');
 // ada panggilan keluar. Token tidak pernah dikirim utuh ke browser/log.
 const fonnte = require('./lib/fonnte');
 
+// v1.16 — kalender hari libur SKB 2026–2027 (libur nasional + cuti
+// bersama; keputusan Fayhsa 12 Des 2026: cuti bersama = hari non-kerja).
+// Satu sumber tanggal: hari-libur-skb-2026-2027.json di root repo,
+// dibaca server saat start dan daftar tanggal yang sama disajikan ke
+// browser lewat /hari-libur-skb.js (dimuat sebelum app.js), jadi hasil
+// server dan cermin browser identik tanpa menggandakan tabel. Tahun di
+// luar tabel berperilaku seperti sebelumnya (Sabtu/Minggu saja). Bila
+// file tidak terbaca, server tetap jalan dengan Sabtu/Minggu saja dan
+// peringatan hanya masuk log server.
+const HARI_LIBUR_SKB = (() => {
+  try {
+    const data = JSON.parse(fs.readFileSync(path.join(__dirname, 'hari-libur-skb-2026-2027.json'), 'utf8'));
+    const tanggal = [];
+    for (const [tahun, daftar] of Object.entries(data)) {
+      if (!/^\d{4}$/.test(tahun) || !Array.isArray(daftar)) continue;
+      for (const item of daftar) {
+        const t = item && String(item.tanggal || '').slice(0, 10);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(t) && dayjs(t).isValid() && dayjs(t).format('YYYY-MM-DD') === t) tanggal.push(t);
+      }
+    }
+    return [...new Set(tanggal)].sort();
+  } catch (e) {
+    console.log('v1.16 tabel hari libur tidak terbaca; hari kerja hanya melewati Sabtu/Minggu:', e.message);
+    return [];
+  }
+})();
+const HARI_LIBUR_SKB_SET = new Set(HARI_LIBUR_SKB);
+function adalahHariKerja(d) {
+  const hari = d.day(); // 0=Minggu, 6=Sabtu
+  return hari !== 0 && hari !== 6 && !HARI_LIBUR_SKB_SET.has(d.format('YYYY-MM-DD'));
+}
+
 const PORT = process.env.PORT || 3000;
 const app = express();
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true }));
+app.get('/hari-libur-skb.js', (req, res) => {
+  res.type('application/javascript; charset=utf-8');
+  res.set('Cache-Control', 'no-store');
+  res.send(`window.HARI_LIBUR_SKB = ${JSON.stringify(HARI_LIBUR_SKB)};\n`);
+});
 app.use(session({
   secret: process.env.SESSION_SECRET || 'monalisa-dev-secret-ganti-di-env',
   resave: false, saveUninitialized: false,
@@ -2473,13 +2510,12 @@ function parseTglISO(s) {
   const d = new Date(s.slice(0, 10) + 'T00:00:00');
   return isNaN(d.getTime()) ? null : d;
 }
-// Tambah n hari kerja ke tglISO (tangal awal TIDAK dihitung; hari ke-1 = hari kerja
-// berikutnya). Lewati Sabtu–Minggu.
-// v1.23 — dihitung dengan dayjs; hasil IDENTIK dengan perulangan lama
-// (teruji 14.784 kasus: semua tanggal 2025–2028 × n 0/1/2/3/7/14, 0 beda).
-// KETERBATASAN: libur nasional belum didukung — belum ada tabel kalender libur
-// nasional, jadi deadline yang jatuh di sekitar hari libur nasional bisa
-// meleset 1 hari; petugas dapat mengoreksi manual lewat deadline + deadline_alasan.
+// Tambah n hari kerja ke tglISO (tanggal awal TIDAK dihitung; hari ke-1 =
+// hari kerja berikutnya). Lewati Sabtu–Minggu, libur nasional, dan cuti
+// bersama pada tabel SKB 2026–2027 (v1.16; cuti bersama = non-kerja,
+// keputusan Fayhsa 12 Des 2026). Tanggal di luar tabel hanya melewati
+// Sabtu–Minggu. Deadline yang sudah tersimpan TIDAK dihitung ulang
+// otomatis — fungsi ini hanya dipakai perhitungan baru/revisi eksplisit.
 function tambahHariKerja(tglISO, n) {
   const d = dayjs(String(tglISO || '').slice(0, 10));
   const jml = Number(n);
@@ -2489,15 +2525,15 @@ function tambahHariKerja(tglISO, n) {
   let cur = d;
   while (sisa > 0) {
     cur = cur.add(1, 'day');
-    const hari = cur.day(); // 0=Minggu, 6=Sabtu
-    if (hari !== 0 && hari !== 6) sisa--;
+    if (adalahHariKerja(cur)) sisa--;
   }
   return cur.format('YYYY-MM-DD');
 }
 // Sisa hari kerja dari hari ini (default) s.d. deadline, inklusif deadline bila
 // hari kerja; negatif bila deadline sudah lewat. Deadline hari ini = 0.
-// v1.23 — dayjs; hasil IDENTIK dengan perulangan lama (teruji bersama
-// tambahHariKerja di atas: sisa terhadap 5 deadline acuan, 0 beda).
+// Sabtu/Minggu/libur nasional/cuti bersama tidak dihitung (v1.16), sehingga
+// sapu pengingat deadline H-3/H-1/lewat yang memakai fungsi ini konsisten
+// dengan deadline baru. Deadline lama yang tersimpan tidak diubah.
 function sisaHariKerja(deadlineISO, dariISO) {
   const dl = dayjs(String(deadlineISO || '').slice(0, 10));
   const dari = dayjs(String(dariISO || hariIniLocal() || '').slice(0, 10));
@@ -2510,8 +2546,7 @@ function sisaHariKerja(deadlineISO, dariISO) {
   let cur = a;
   while (true) {
     cur = cur.add(maju ? 1 : -1, 'day');
-    const hari = cur.day();
-    if (hari !== 0 && hari !== 6) hitung++;
+    if (adalahHariKerja(cur)) hitung++;
     if (cur.isSame(b)) break;
   }
   return maju ? hitung : -hitung;

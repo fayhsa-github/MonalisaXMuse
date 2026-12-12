@@ -128,6 +128,17 @@ kirim ulang dari ruang ini hanya ADMIN_TU (endpoint lama Monitoring
 tetap Registrasi saja, tidak dilonggarkan). Tanpa dependensi baru;
 alur penunjukan/sprint/deadline tidak berubah selain sumber token;
 angka dashboard tidak berubah. Uji: tools/test-v132.mjs.
+v1.16: deadline hari kerja memperhitungkan libur nasional + cuti
+bersama SKB 2026–2027 (51 tanggal di hari-libur-skb-2026-2027.json;
+keputusan Fayhsa 12 Des 2026 19:44 WIB: cuti bersama = hari
+non-kerja). Server membaca JSON saat start dan menyajikan daftar
+tanggal yang sama ke browser lewat /hari-libur-skb.js sebelum app.js,
+jadi tambahHariKerja server dan cermin browser identik; sisaHariKerja
+server juga melewati libur, sehingga sapu pengingat deadline
+H-3/H-1/lewat konsisten. Deadline yang sudah tersimpan TIDAK dihitung
+ulang otomatis — hanya perhitungan baru/revisi eksplisit memakai
+kalender libur. Tahun di luar 2026–2027 hanya melewati Sabtu/Minggu
+sampai tabel SKB berikutnya ditambahkan. Uji: tools/test-v116.mjs.
 
 ## Stack & cara jalan
 - Node.js ≥ 22 LTS (wajib — pakai `node:sqlite` bawaan), Express, SQLite lokal.

@@ -55,25 +55,40 @@ async function api(path, opts = {}) {
   if (!r.ok) { const err = new Error(t.error || ('HTTP ' + r.status)); err.status = r.status; err.data = t; throw err; }
   return t;
 }
-/* v1.3: tambah N hari kerja ke tanggal (lewati Sabtu–Minggu; libur nasional belum dihitung) */
-/* v1.23 — dihitung dengan dayjs bila termuat, fallback ke perulangan lama.
-   CATATAN KOREKSI: versi lama memakai toISOString() (UTC) sehingga di zona
-   WIB hasilnya 1 hari LEBIH AWAL dari perhitungan server (mis. Sen 21 Des
-   2026 + 7 hari kerja = 29 Des, padahal server = 30 Des). Versi dayjs
-   memakai tanggal lokal sehingga IDENTIK dengan server (teruji). */
+/* v1.16: tambah N hari kerja ke tanggal — lewati Sabtu–Minggu, libur
+   nasional, dan cuti bersama. Daftar tanggal dimuat sinkron dari server
+   sebelum file ini (satu sumber tabel SKB 2026–2027), jadi hasil cermin
+   browser identik dengan server. Tahun di luar tabel hanya melewati
+   Sabtu–Minggu. */
+const HARI_LIBUR_SKB_SET = new Set(Array.isArray(window.HARI_LIBUR_SKB) ? window.HARI_LIBUR_SKB : []);
+function adalahHariKerjaISO(iso, dow) {
+  return dow !== 0 && dow !== 6 && !HARI_LIBUR_SKB_SET.has(iso);
+}
 function tambahHariKerja(tglISO, n) {
-  if (!tglISO || !n) return '';
+  if (!tglISO) return '';
+  const awal = String(tglISO).slice(0, 10);
+  const jml = Number(n);
+  if (!Number.isFinite(jml)) return '';
   if (window.dayjs) {
-    const d = window.dayjs(String(tglISO).slice(0, 10));
+    const d = window.dayjs(awal);
     if (!d.isValid()) return '';
-    let sisa = n, cur = d;
-    while (sisa > 0) { cur = cur.add(1, 'day'); const dow = cur.day(); if (dow !== 0 && dow !== 6) sisa--; }
+    if (jml <= 0) return d.format('YYYY-MM-DD');
+    let sisa = Math.floor(jml), cur = d;
+    while (sisa > 0) {
+      cur = cur.add(1, 'day');
+      if (adalahHariKerjaISO(cur.format('YYYY-MM-DD'), cur.day())) sisa--;
+    }
     return cur.format('YYYY-MM-DD');
   }
-  const d = new Date(tglISO + 'T00:00:00'); if (isNaN(d)) return '';
-  let sisa = n;
-  while (sisa > 0) { d.setDate(d.getDate() + 1); const dow = d.getDay(); if (dow !== 0 && dow !== 6) sisa--; }
-  return d.toISOString().slice(0, 10);
+  const d = new Date(awal + 'T00:00:00'); if (isNaN(d)) return '';
+  const formatLokal = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  if (jml <= 0) return formatLokal(d);
+  let sisa = Math.floor(jml);
+  while (sisa > 0) {
+    d.setDate(d.getDate() + 1);
+    if (adalahHariKerjaISO(formatLokal(d), d.getDay())) sisa--;
+  }
+  return formatLokal(d);
 }
 function jenisLitmasByKode(kode) { return (JENIS_LITMAS || []).find(j => j.kode === kode) || null; }
 function sisaHariKerjaText(n) {
@@ -2213,12 +2228,12 @@ function updateLitmasDeadline(prefix) {
     const nPenuh = kat === 'Anak' ? 2 : 3;
     const dl = tambahHariKerja(tglEl.value, nUtama);
     const dlPenuh = tambahHariKerja(tglEl.value, nPenuh);
-    if (infoEl) infoEl.textContent = `Deadline dihitung otomatis: tgl diterima + ${nUtama} hari kerja (SE PAS-1736/2026) → ${fmtTgl(dl)}. Dokumen pemenuhan data ditandatangani Kepala Bapas, diserahkan ke Bapas pemohon paling lambat ${nPenuh} hari (${kat === 'Anak' ? 'anak' : 'dewasa'}) — deadline pemenuhan: ${fmtTgl(dlPenuh)}.`;
+    if (infoEl) infoEl.textContent = `Deadline dihitung otomatis: tgl diterima + ${nUtama} hari kerja (SE PAS-1736/2026) → ${fmtTgl(dl)} (lewati Sabtu–Minggu, libur nasional, dan cuti bersama). Dokumen pemenuhan data ditandatangani Kepala Bapas, diserahkan ke Bapas pemohon paling lambat ${nPenuh} hari (${kat === 'Anak' ? 'anak' : 'dewasa'}) — deadline pemenuhan: ${fmtTgl(dlPenuh)}.`;
     if (dlEl && !dlEl.dataset.manual) dlEl.value = dl;
     return;
   }
   const dl = tambahHariKerja(tglEl.value, j.hari_kerja);
-  if (infoEl) infoEl.textContent = `Deadline dihitung otomatis: tgl diterima + ${j.hari_kerja} hari kerja (SE PAS-1736/2026) → ${fmtTgl(dl)} (lewati Sabtu–Minggu; libur nasional belum dihitung).`;
+  if (infoEl) infoEl.textContent = `Deadline dihitung otomatis: tgl diterima + ${j.hari_kerja} hari kerja (SE PAS-1736/2026) → ${fmtTgl(dl)} (lewati Sabtu–Minggu, libur nasional, dan cuti bersama).`;
   if (dlEl && !dlEl.dataset.manual) dlEl.value = dl;
 }
 function toggleLitmasAntarBapas(prefix) {
