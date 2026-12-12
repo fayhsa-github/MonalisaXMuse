@@ -64,6 +64,36 @@ KASI/ADMIN_TU (`canReg` di checklistSectionHTML, selaras gerbang API
 penolakan); peran lain termasuk PK melihat checklist read-only.
 Uji: tools/test-v1271.mjs.
 
+v1.28: pembimbingan hanya dari Litmas Diversi/PB/CB/CMB (aturan
+Fayhsa 12 Des 2026 04:15 WIB, SEMENTARA, Opsi A) — gerbang noreg v1.25
+tetap (ASS/PIB/PINDAH tetap terdaftar), yang dipersempit program
+kedudukan Aktif: episode pembimbingan = PB/CB/CMB, atau DIVERSI
+tertaut registrasi B1 SELESAI berdasar hukum (satu daftar
+PROGRAM_PEMBIMBINGAN_V128 di server.js — ubah di situ bila Fayhsa
+menambah jenis). Cabang B1 terdaftar juga harus tertaut kedudukan
+PB/CB/CMB/DIVERSI. Tahap turunan kedudukan tidak berubah (ASIMILASI
+tetap PASCA sebagai tahap, hanya tidak membuat klien Aktif).
+REVISI v1.28 (koreksi Fayhsa 12 Des 2026 14:23 + 14:37 WIB, sebelum
+push): Asimilasi/Pengawasan/Mutasi adalah Litmas integrasi yang
+kliennya belum tentu didaftarkan ke Bapas — Berakhir pembimbingan
+hanya klien yang pernah di-assign layanan pembimbingan (terdaftar +
+pernah episode PB/CB/CMB/Diversi); belum pernah dibimbing + ekspirasi
+lewat (+Litmas Selesai) = Bebas Murni, selain itu Belum aktif
+("Litmasnya integrasi aja di Bapas Barat tapi belum terdaftar di
+pembimbingan"). PENAJAMAN 14:40 WIB: Belum aktif/Bebas Murni khusus
+Litmas reintegrasi — non-reintegrasi (Pembinaan Awal, Sidang, Mutasi,
+Asesmen, Perawatan LPAS, dst.) tidak masuk layanan bimbingan, tampil
+kategori 'Layanan Litmas saja' (pengawasan = layanan tersendiri).
+ASUMSI menunggu konfirmasi Fayhsa: reintegrasi = PB/CB/CMB/ASIMILASI
+(termasuk varian pihak ketiga); Diversi ikut jalur pembimbingan.
+Terdaftar (5.300) dan rincian Litmas terdaftar vs Litmas-only tidak
+berubah. Angka DB terintegrasi acuan 12 Des 2026: Aktif 2.057,
+Berakhir 3.952 (= 2.942 pembimbingan-berakhir + 1.010 Bebas Murni),
+Belum Aktif 1.392, Layanan Litmas saja 2.290 (total 9.691).
+Rekonsiliasi revisi+penajaman di DB yang sudah v1.25 = 63 baris
+(55 Pembimbingan->Selesai + 4 ->Litmas + 4 ->Registrasi; apply live
+persetujuan terpisah). Uji: tools/test-v128.mjs (REF_DATE tetap,
+kunci delta vs pra-revisi + penajaman).
 v1.30: pengingat WhatsApp via Fonnte + generate sprint (Surat Perintah)
 Litmas — penunjukan PK di POST /api/tugas membuat sprint DRAFT
 (surat_perintah, nomor WP.10.PAS.8/PK.07.01/….. urutan dikosongkan,
@@ -123,10 +153,14 @@ Lapas — DILARANG dihitung otomatis. Uji: tools/test-v130.mjs.
   membuka registrasi klien aktif (jembatan), bukan menutup Litmas.
 - Tahap kedudukan hukum (PRA/AJUDIKASI/PASCA_AJUDIKASI) dihitung OTOMATIS dari keadaan
   (registrasi klien aktif + dasar hukum / program / keputusan sidang) — tidak ada
-  input tahap manual di UI maupun API (v1.22, §2.5). Klien aktif (v1.25) =
-  TERDAFTAR pembimbingan — `no_register_lama` berkode PB/CB/CMB/ASS/PIB/PINDAH,
-  atau registrasi B1 SELESAI berdasar hukum — DAN punya kedudukan
-  pasca-ajudikasi yang aktif dan pembimbingan berjalan (tgl_akhir belum lewat).
+  input tahap manual di UI maupun API (v1.22, §2.5). Klien aktif
+  (v1.25, dipersempit v1.28) = TERDAFTAR pembimbingan —
+  `no_register_lama` berkode PB/CB/CMB/ASS/PIB/PINDAH, atau registrasi
+  B1 SELESAI berdasar hukum tertaut kedudukan PB/CB/CMB/DIVERSI — DAN
+  punya kedudukan episode pembimbingan yang aktif (program PB/CB/CMB,
+  atau DIVERSI tertaut B1; aturan Fayhsa 12 Des 2026: pembimbingan
+  hanya dari Litmas Diversi/PB/CB/CMB, sementara) dan pembimbingan
+  berjalan (tgl_akhir belum lewat).
   Kedudukan PASCA pada klien Litmas-saja adalah artefak sintesis integrasi,
   bukan bukti pendaftaran (tidak membuat klien aktif/berakhir). Terkirim Srikandi
   = selesai; TIDAK ADA label/penghitung "Menunggu registrasi" (Q1).
@@ -136,14 +170,20 @@ Lapas — DILARANG dihitung otomatis. Uji: tools/test-v130.mjs.
   `tgl_permintaan` tetap dihitung menurut statusnya.
 - Label tampilan klien aktif adalah "Sedang dalam Pembimbingan" (Daftar Klien +
   Profil 360); hitungan agregat memakai tiga kategori Aktif/Berakhir/Belum Aktif.
-  Model tiga keadaan per klien (v1.25, diputuskan Fayhsa 11 Des 2026 21:25 WIB):
-  AKTIF (Sedang dalam Pembimbingan) / BELUM AKTIF (belum terdaftar pembimbingan —
-  label 'Belum aktif', termasuk Litmas-only yang ekspirasi pidananya masih jalan
-  atau tanpa data ekspirasi) / BERAKHIR (terdaftar lalu berakhir, ATAU bebas murni
-  — Litmas-only + Litmas Selesai + masa pidana sudah lewat; Bebas Murni DILIPAT
-  ke Berakhir, BUKAN keadaan keempat, tapi sub-hitungannya tetap ditampilkan
-  terpisah). Angka DB terintegrasi 11 Des 2026: Aktif 2.121 / Berakhir 4.617
-  (= 3.179 pembimbingan-berakhir + 1.438 bebas murni) / Belum Aktif 2.953.
+  Model tiga keadaan per klien (v1.25, diputuskan Fayhsa 11 Des 2026 21:25 WIB;
+  REVISI v1.28 koreksi Fayhsa 12 Des 2026 14:23/14:37 WIB):
+  AKTIF (Sedang dalam Pembimbingan) / BELUM AKTIF (belum pernah di-assign
+  layanan pembimbingan — label 'Belum aktif'; termasuk Litmas integrasi
+  Asimilasi/Pengawasan/Mutasi dan Litmas-only yang ekspirasi pidananya masih
+  jalan atau tanpa data ekspirasi) / BERAKHIR (pernah pembimbingan lalu
+  berakhir, ATAU bebas murni — belum pernah pembimbingan + Litmas Selesai +
+  masa pidana sudah lewat; Bebas Murni DILIPAT ke Berakhir, BUKAN keadaan
+  keempat, tapi sub-hitungannya tetap ditampilkan terpisah). Angka DB
+  terintegrasi acuan 12 Des 2026: Aktif 2.057 / Berakhir 3.952
+  (= 2.942 pembimbingan-berakhir + 1.010 bebas murni) / Belum Aktif 1.392 /
+  Layanan Litmas saja 2.290 (non-reintegrasi, di luar klasifikasi
+  pembimbingan — penajaman Fayhsa 14:40 WIB, asumsi reintegrasi =
+  PB/CB/CMB/ASIMILASI + Diversi menunggu konfirmasi).
   'Belum aktif' adalah nama umum keadaan tanpa dasar hukum — BUKAN label
   peralihan pasca-Srikandi (Q1 tetap: tanpa penghitung/lencana khusus
   untuk subset itu).

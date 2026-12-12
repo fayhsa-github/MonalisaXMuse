@@ -1,4 +1,4 @@
-// Rekonsiliasi status tersimpan klien ke derivasi keaktifan — Monalisa v1.25.
+// Rekonsiliasi status tersimpan klien ke derivasi keaktifan — Monalisa v1.28.
 //
 // Keputusan Fayhsa 11 Des 2026 12:37 WIB: status klien HANYA Aktif atau
 // Berakhir dan berubah OTOMATIS. Sejak v1.24, tampilan/hitungan memakai
@@ -19,6 +19,35 @@
 // tgl_ekspirasi < hari ini); belum_aktif = sisanya. Kedudukan PASCA
 // pada klien Litmas-saja adalah artefak sintesis integrasi, bukan bukti
 // pendaftaran — tidak lagi membuat klien aktif/berakhir.
+//
+// v1.28 (aturan Fayhsa 12 Des 2026 04:15 WIB, Opsi A): pembimbingan
+// hanya dari Litmas Diversi/PB/CB/CMB — SEMENTARA. Gerbang noreg v1.25
+// TETAP; yang dipersempit program kedudukan Aktif (episode pembimbingan:
+// PB/CB/CMB, atau DIVERSI tertaut B1 SELESAI berdasar hukum) dan cabang
+// B1 terdaftar (harus tertaut kedudukan PB/CB/CMB/DIVERSI). Di DB yang
+// sudah diterapkan v1.25, dry-run v1.28 = 63 baris (semua
+// Pembimbingan->Selesai: Asimilasi 61, Pengawasan 1, Mutasi 1; acuan
+// 12 Des 2026 — delta bergeser mengikuti tanggal jalan). Di DB yang
+// status tersimpannya masih pra-v1.25, dry-run memuat tunggakan v1.25
+// juga — terapkan v1.25 dulu, verifikasi 0, baru ukur delta v1.28.
+//
+// REVISI v1.28 (koreksi Fayhsa 12 Des 2026 14:23 + 14:37 WIB, sebelum
+// push): Asimilasi/Pengawasan/Mutasi adalah Litmas integrasi yang
+// kliennya belum tentu didaftarkan ke Bapas — "Berakhir" untuk mereka
+// aneh. Partisi kini: pernah dibimbing = terdaftar DAN pernah episode
+// pembimbingan (PB/CB/CMB/Diversi+B1); Berakhir pembimbingan hanya
+// yang pernah dibimbing lalu selesai; belum pernah dibimbing +
+// ekspirasi lewat (+Litmas Selesai) = Bebas Murni; selain itu Belum
+// aktif. Di DB yang sudah v1.25 (belum v1.28), dry-run revisi+penajaman
+// = 63 baris: 55 Pembimbingan->Selesai + 4 ->Litmas + 4 ->Registrasi,
+// acuan 12 Des
+// 2026. Di DB yang sudah diterapkan v1.28 pra-revisi, dry-run = 0
+// (tersimpan 'Selesai' dipertahankan untuk belum_aktif/bebas murni).
+// PENAJAMAN 14:40 WIB: Belum aktif/Bebas Murni khusus Litmas
+// reintegrasi (PB/CB/CMB/ASIMILASI + Diversi — ASUMSI menunggu
+// konfirmasi Fayhsa); non-reintegrasi = kategori 'litmas_saja'
+// (layanan Litmas/pengawasan tersendiri), pemetaan tersimpan sama
+// dengan belum_aktif.
 //
 // Pemetaan derivasi -> status tersimpan (kosakata lama dipertahankan supaya
 // tidak merusak pembaca lama: gerbang k.status<>'Selesai' di klienAktifSQL,
@@ -67,7 +96,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
 
-// --- Fragmen derivasi, disalin verbatim dari server.js (v1.25 §1.3/§8.5) ---
+// --- Fragmen derivasi, disalin verbatim dari server.js (v1.25 §1.3/§8.5 + v1.28) ---
 // Bila server.js berubah, salin ulang dari sana. Jangan mengubah di sini saja.
 // Cabang registrasi B1 di terdaftarPembimbinganSQL memakai kolom
 // registrasi.dasar_hukum_nomor + kedudukan_id: di DB warisan yang belum
@@ -81,6 +110,11 @@ const idMatchSQL = (col, expr) => `(${col} IN (CAST(${expr} AS TEXT), CAST(${exp
 const klienMatchSQL = (kh, k) => idMatchSQL(kh + '.klien_id', k + '.id');
 const pascaTurunanSQL = (kh) => `(EXISTS (SELECT 1 FROM registrasi r WHERE r.kedudukan_id=${kh}.id AND r.tahap='SELESAI' AND r.dasar_hukum_nomor IS NOT NULL AND TRIM(r.dasar_hukum_nomor)<>'') OR ${kh}.program IN (${sqlInList(PROGRAM_PASCA_V122)}))`;
 const pascaProgramSajaSQL = (kh) => `(${kh}.program IN (${sqlInList(PROGRAM_PASCA_V122)}))`;
+// v1.28 — whitelist program pembimbingan (server.js
+// PROGRAM_PEMBIMBINGAN_V128 + episodePembimbinganSQL).
+const PROGRAM_PEMBIMBINGAN_V128 = ['PB', 'CB', 'CMB', 'DIVERSI'];
+const episodePembimbinganSQL = (kh) => `(${kh}.program IN (${sqlInList(PROGRAM_PEMBIMBINGAN_V128.filter(x => x !== 'DIVERSI'))}) OR (${kh}.program='DIVERSI' AND EXISTS (SELECT 1 FROM registrasi r WHERE r.kedudukan_id=${kh}.id AND r.tahap='SELESAI' AND r.dasar_hukum_nomor IS NOT NULL AND TRIM(r.dasar_hukum_nomor)<>'')))`;
+const episodeProgramSajaSQL = (kh) => `(${kh}.program IN (${sqlInList(PROGRAM_PEMBIMBINGAN_V128.filter(x => x !== 'DIVERSI'))}))`;
 const kodeNoregLamaSQL = (k) => `(CASE WHEN INSTR(TRIM(${k}.no_register_lama),'.')>0 THEN UPPER(TRIM(SUBSTR(TRIM(${k}.no_register_lama),1,INSTR(TRIM(${k}.no_register_lama),'.')-1))) ELSE UPPER(TRIM(COALESCE(${k}.no_register_lama,''))) END)`;
 // terdaftarPembimbinganSQL dibuat di main() karena cabang B1-nya bergantung
 // pada adaDasarCol (kolom registrasi.dasar_hukum_nomor). Bentuk utuhnya
@@ -90,8 +124,11 @@ const kodeNoregLamaSQL = (k) => `(CASE WHEN INSTR(TRIM(${k}.no_register_lama),'.
 // idx_litmas_klien (0,06 dtk full-table). JANGAN ditulis sebagai EXISTS +
 // status di WHERE — perencana SQLite memilih idx_litmas_status dan tiap
 // klien memindai semua baris Selesai (hitungan menit). Definisi FINAL
-// Fayhsa: Litmas-only + ada Litmas Selesai + max tgl_ekspirasi < hari ini.
-const bebasMurniSQL = (k, terdaftarSQL) => `(NOT (${terdaftarSQL(k)}) AND (SELECT CASE WHEN MAX(CASE WHEN l.status='Selesai' THEN 1 ELSE 0 END)=1 AND MAX(json_extract(l.legacy_json,'$.tgl_ekspirasi')) < date('now','localtime') THEN 1 ELSE 0 END FROM litmas l WHERE l.klien_id IN (CAST(${k}.id AS TEXT), CAST(${k}.id AS TEXT)||'.0')) = 1)`;
+// Fayhsa: ada Litmas Selesai + max tgl_ekspirasi < hari ini, dan
+// (REVISI v1.28) belum pernah di-assign layanan pembimbingan —
+// gerbangnya pernahSQL, bukan lagi tidak-terdaftar.
+const JENIS_LITMAS_JALUR_PEMBIMBINGAN = ['PB', 'CB', 'CMB', 'ASIMILASI', 'ASIMILASI_NON_PIHAK3', 'ASIMILASI_PIHAK3', 'DIVERSI'];
+const bebasMurniSQL = (k, pernahSQL, jalurSQL) => `(${jalurSQL(k)} AND NOT (${pernahSQL(k)}) AND (SELECT CASE WHEN MAX(CASE WHEN l.status='Selesai' THEN 1 ELSE 0 END)=1 AND MAX(json_extract(l.legacy_json,'$.tgl_ekspirasi')) < date('now','localtime') THEN 1 ELSE 0 END FROM litmas l WHERE l.klien_id IN (CAST(${k}.id AS TEXT), CAST(${k}.id AS TEXT)||'.0')) = 1)`;
 
 
 function parseArgs(argv) {
@@ -121,25 +158,32 @@ function main() {
     const adaKedCol = regCols.includes('kedudukan_id');
     const adaDasarCol = regCols.includes('dasar_hukum_nomor');
     const pasca = (adaReg && adaKedCol) ? pascaTurunanSQL : pascaProgramSajaSQL;
+    // v1.28 — episode pembimbingan; tanpa tabel/kolom registrasi cabang
+    // DIVERSI+B1 gugur (hasil sama di data lama: registrasi kosong).
+    const episode = (adaReg && adaKedCol && adaDasarCol) ? episodePembimbinganSQL : episodeProgramSajaSQL;
     // Terdaftar pembimbingan (v1.25 §1.3): noreg lama berkode PB/CB/CMB/
     // ASS/PIB/PINDAH, ATAU registrasi B1 SELESAI berdasar hukum. Cabang B1
     // hanya dipakai bila kolomnya ada (DB warisan: FALSE — hasil sama,
     // registrasi masih kosong di sana).
-    const terdaftarSQL = (k) => `((${k}.no_register_lama IS NOT NULL AND TRIM(${k}.no_register_lama)<>'') AND ${kodeNoregLamaSQL(k)} IN (${sqlInList(KODE_NOREG_PEMBIMBINGAN)})${(adaReg && adaDasarCol) ? ` OR EXISTS (SELECT 1 FROM registrasi r WHERE ${idMatchSQL('r.klien_id', k + '.id')} AND r.tahap='SELESAI' AND r.dasar_hukum_nomor IS NOT NULL AND TRIM(r.dasar_hukum_nomor)<>'')` : ''})`;
-    const bebasSQL = (k) => bebasMurniSQL(k, terdaftarSQL);
-    const aktifSQL = (k) => `(${terdaftarSQL(k)} AND EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE ${klienMatchSQL('kh', k)} AND kh.status='Aktif' AND ${k}.status<>'Selesai' AND (kh.tgl_akhir IS NULL OR kh.tgl_akhir >= date('now','localtime')) AND ${pasca('kh')}))`;
-    const pernahSQL = (k) => terdaftarSQL(k);
+    // v1.28 §3.2 — cabang B1 harus tertaut kedudukan PB/CB/CMB/DIVERSI.
+    const terdaftarSQL = (k) => `((${k}.no_register_lama IS NOT NULL AND TRIM(${k}.no_register_lama)<>'') AND ${kodeNoregLamaSQL(k)} IN (${sqlInList(KODE_NOREG_PEMBIMBINGAN)})${(adaReg && adaDasarCol && adaKedCol) ? ` OR EXISTS (SELECT 1 FROM registrasi r JOIN kedudukan_hukum khb ON khb.id=r.kedudukan_id WHERE ${idMatchSQL('r.klien_id', k + '.id')} AND r.tahap='SELESAI' AND r.dasar_hukum_nomor IS NOT NULL AND TRIM(r.dasar_hukum_nomor)<>'' AND khb.program IN (${sqlInList(PROGRAM_PEMBIMBINGAN_V128)}))` : ''})`;
+    // REVISI v1.28 — pernah dibimbing = terdaftar DAN pernah episode
+    // pembimbingan (status apa pun); cermin klienPernahDibimbingSQL.
+    const pernahSQL = (k) => `(${terdaftarSQL(k)} AND EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE ${klienMatchSQL('kh', k)} AND ${episode('kh')}))`;
+    const jalurSQL = (k) => `(${pernahSQL(k)} OR EXISTS (SELECT 1 FROM litmas l WHERE l.klien_id IN (CAST(${k}.id AS TEXT), CAST(${k}.id AS TEXT)||'.0') AND l.jenis_litmas IN (${sqlInList(JENIS_LITMAS_JALUR_PEMBIMBINGAN)})))`;
+    const bebasSQL = (k) => bebasMurniSQL(k, pernahSQL, jalurSQL);
+    const aktifSQL = (k) => `(${terdaftarSQL(k)} AND EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE ${klienMatchSQL('kh', k)} AND kh.status='Aktif' AND ${k}.status<>'Selesai' AND (kh.tgl_akhir IS NULL OR kh.tgl_akhir >= date('now','localtime')) AND ${episode('kh')}))`;
     const adaLitmasSQL = (k) => `EXISTS (SELECT 1 FROM litmas l WHERE l.klien_id IN (CAST(${k}.id AS TEXT), CAST(${k}.id AS TEXT)||'.0'))`;
 
     const total = db.prepare('SELECT COUNT(*) c FROM klien').get().c;
     const distribusi = db.prepare('SELECT status, COUNT(*) c FROM klien GROUP BY status ORDER BY c DESC').all();
     const silang = db.prepare(`SELECT k.status AS s,
-      CASE WHEN ${aktifSQL('k')} THEN 'aktif' WHEN ${pernahSQL('k')} OR ${bebasSQL('k')} THEN 'berakhir' ELSE 'belum_aktif' END AS keaktifan,
+      CASE WHEN ${aktifSQL('k')} THEN 'aktif' WHEN ${pernahSQL('k')} OR ${bebasSQL('k')} THEN 'berakhir' WHEN ${jalurSQL('k')} THEN 'belum_aktif' ELSE 'litmas_saja' END AS keaktifan,
       COUNT(*) c FROM klien k GROUP BY k.status, keaktifan ORDER BY k.status, keaktifan`).all();
 
     // Rencana per klien (dihitung sekali, dipakai dry-run dan --apply).
     const rencana = db.prepare(`SELECT k.id, k.nama, k.status AS lama,
-      CASE WHEN ${aktifSQL('k')} THEN 'aktif' WHEN ${pernahSQL('k')} OR ${bebasSQL('k')} THEN 'berakhir' ELSE 'belum_aktif' END AS keaktifan,
+      CASE WHEN ${aktifSQL('k')} THEN 'aktif' WHEN ${pernahSQL('k')} OR ${bebasSQL('k')} THEN 'berakhir' WHEN ${jalurSQL('k')} THEN 'belum_aktif' ELSE 'litmas_saja' END AS keaktifan,
       ${bebasSQL('k')} AS bebas_murni,
       ${adaLitmasSQL('k')} AS ada_litmas FROM klien k`).all();
     const targetUntuk = (r) => {
@@ -160,7 +204,7 @@ function main() {
       (perPerubahan[kunci] = perPerubahan[kunci] || []).push(b);
     }
     // Kasus yang dilaporkan saja (tidak diubah skrip ini).
-    const gerbang = db.prepare(`SELECT k.id, k.nama FROM klien k WHERE k.status='Selesai' AND ${terdaftarSQL('k')} AND EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE ${klienMatchSQL('kh', 'k')} AND kh.status='Aktif' AND (kh.tgl_akhir IS NULL OR kh.tgl_akhir >= date('now','localtime')) AND ${pasca('kh')}) ORDER BY k.id`).all();
+    const gerbang = db.prepare(`SELECT k.id, k.nama FROM klien k WHERE k.status='Selesai' AND ${terdaftarSQL('k')} AND EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE ${klienMatchSQL('kh', 'k')} AND kh.status='Aktif' AND (kh.tgl_akhir IS NULL OR kh.tgl_akhir >= date('now','localtime')) AND ${episode('kh')}) ORDER BY k.id`).all();
     const ditolakAktif = db.prepare(`SELECT k.id, k.nama FROM klien k WHERE k.status='Ditolak' AND ${aktifSQL('k')} ORDER BY k.id`).all();
 
     const laporan = {
@@ -169,8 +213,9 @@ function main() {
       silang_tersimpan_x_turunan: silang.map(r => ({ tersimpan: r.s, keaktifan: r.keaktifan, jumlah: r.c })),
       akan_berubah: berubah.length,
       bebas_murni_di_dalam_berakhir: rencana.filter(r => r.keaktifan === 'berakhir' && r.bebas_murni).length,
+      litmas_saja: rencana.filter(r => r.keaktifan === 'litmas_saja').length,
       per_perubahan: Object.fromEntries(Object.entries(perPerubahan).map(([k, v]) => [k, { jumlah: v.length, contoh_id: v.slice(0, 5).map(x => x.id) }])),
-      gerbang_menahan: { jumlah: gerbang.length, id: gerbang.map(g => g.id), catatan: 'tersimpan Selesai tapi kedudukan Aktif PASCA masih terbuka — gerbang k.status<>\'Selesai\' menahan jadi berakhir; tutup kedudukan perlu verifikasi manusia, bukan skrip ini' },
+      gerbang_menahan: { jumlah: gerbang.length, id: gerbang.map(g => g.id), catatan: 'tersimpan Selesai tapi kedudukan Aktif episode pembimbingan masih terbuka — gerbang k.status<>\'Selesai\' menahan jadi berakhir; tutup kedudukan perlu verifikasi manusia, bukan skrip ini' },
       ditolak_tapi_aktif: { jumlah: ditolakAktif.length, id: ditolakAktif.map(g => g.id), catatan: 'tersimpan Ditolak tapi turunan aktif — status Ditolak dipertahankan skrip ini; perlu keputusan manusia' },
     };
 
@@ -200,7 +245,7 @@ function main() {
     }
 
     if (json) { console.log(JSON.stringify(laporan, null, 2)); return; }
-    console.log(`== Rekonsiliasi status tersimpan -> derivasi (v1.25) ==`);
+    console.log(`== Rekonsiliasi status tersimpan -> derivasi (v1.28) ==`);
     console.log(`DB: ${dbPath} (${laporan.mode}) — total klien: ${total}`);
     console.log(`-- distribusi status tersimpan --`);
     for (const r of distribusi) console.log(`  ${JSON.stringify(r.status)}: ${r.c}`);
@@ -209,9 +254,9 @@ function main() {
     console.log(`-- rencana perubahan: ${berubah.length} baris --`);
     for (const [k, v] of Object.entries(perPerubahan))
       console.log(`  ${k}: ${v.length} (contoh id: ${v.slice(0, 5).map(x => x.id).join(', ')})`);
-    console.log(`  (di dalam Berakhir turunan: Bebas Murni ${laporan.bebas_murni_di_dalam_berakhir} — dilipat ke 'Selesai', bukan status sendiri)`);
+    console.log(`  (di dalam Berakhir turunan: Bebas Murni ${laporan.bebas_murni_di_dalam_berakhir} — dilipat ke 'Selesai', bukan status sendiri; Layanan Litmas saja ${laporan.litmas_saja})`);
     console.log(`-- perlu verifikasi manusia (TIDAK diubah skrip ini) --`);
-    console.log(`  gerbang menahan (Selesai tersimpan + kedudukan Aktif PASCA terbuka): ${gerbang.length}${gerbang.length ? ' — id: ' + gerbang.map(g => g.id).join(', ') : ''}`);
+    console.log(`  gerbang menahan (Selesai tersimpan + kedudukan Aktif episode pembimbingan terbuka): ${gerbang.length}${gerbang.length ? ' — id: ' + gerbang.map(g => g.id).join(', ') : ''}`);
     console.log(`  Ditolak tersimpan tapi turunan aktif: ${ditolakAktif.length}${ditolakAktif.length ? ' — id: ' + ditolakAktif.map(g => g.id).join(', ') : ''}`);
     if (apply) console.log(`DITERAPKAN: ${laporan.diterapkan} baris. Backup: ${laporan.backup}. Nilai tersimpan di luar kosakata: ${laporan.sisa_nilai_tersimpan_di_luar_kosakata}.`);
     else console.log(`DRY-RUN: tidak ada yang ditulis. Tambah --apply untuk menerapkan (backup dibuat dulu).`);

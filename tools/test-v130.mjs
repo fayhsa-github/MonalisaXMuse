@@ -517,13 +517,15 @@ if (existsSync('data/monalisa.db')) {
     const d = dash.json || {};
     console.log(`  dashboard: total=${d.totalKlien} aktif=${d.klienAktif} berakhir=${d.klienBerakhir} (bebas murni=${d.klienBebasMurni}) belum=${d.klienBelumAktif}`);
     cek('dashboard total = jumlah klien DB', Number(d.totalKlien) === sebelum.klien, `=${d.totalKlien} vs ${sebelum.klien}`);
-    cek('aktif + berakhir + belum aktif = total',
-      Number(d.klienAktif) + Number(d.klienBerakhir) + Number(d.klienBelumAktif) === Number(d.totalKlien));
+    cek('aktif + berakhir + belum aktif + litmas saja = total',
+      Number(d.klienAktif) + Number(d.klienBerakhir) + Number(d.klienBelumAktif) + Number(d.klienLitmasSaja) === Number(d.totalKlien));
     const hariIni = new Date().toISOString().slice(0, 10);
     if (hariIni === '2026-12-12') {
-      cek('angka acuan 12 Des 2026 (9.691 / 2.120 / 4.619 / 1.439 / 2.952)',
-        d.totalKlien === 9691 && d.klienAktif === 2120 && d.klienBerakhir === 4619
-        && d.klienBebasMurni === 1439 && d.klienBelumAktif === 2952, JSON.stringify({
+      // v1.28 + revisi koreksi Fayhsa: pembimbingan hanya Diversi/PB/CB/CMB;
+      // riwayat hanya Asimilasi/Pengawasan/Mutasi -> Bebas Murni/Belum aktif.
+      cek('angka acuan 12 Des 2026 (9.691 / 2.057 / 3.952 / 1.010 / 1.392 / litmas saja 2.290)',
+        d.totalKlien === 9691 && d.klienAktif === 2057 && d.klienBerakhir === 3952
+        && d.klienBebasMurni === 1010 && d.klienBelumAktif === 1392 && d.klienLitmasSaja === 2290, JSON.stringify({
           total: d.totalKlien, aktif: d.klienAktif, berakhir: d.klienBerakhir,
           bebas: d.klienBebasMurni, belum: d.klienBelumAktif }));
     } else {
