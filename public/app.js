@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.44';
+const APP_VERSION = 'v1.45';
 let ME = null, REFS = {}, KLIEN = [], PKLIST = [];
 let ALASAN_PENCABUTAN = [];
 const DEFAULT_ALASAN_PENCABUTAN = [
@@ -3717,6 +3717,7 @@ function gotoPage(ns, p) {
   else if (ns === 'pelanggaran') { PEL.page = p; loadPelanggaranList(); }
   else if (ns === 'buku') { BUKU.page = p; loadBukuRegister(); }
   else if (ns === 'perbaikan') { PERB.page = p; loadPerbaikanList(); }
+  else if (ns === 'perbaikan-kategori') { PERB_KAT.page = p; loadPerbaikanKategoriList(); }
   else if (ns === 'mon') { MON.page = p; loadMonitoringList(); }
 }
 const _debTimers = {};
@@ -6934,6 +6935,12 @@ function dashboardFungsiHTML() {
 
 /* ---------- v1.9: Data Perlu Perbaikan ---------- */
 const PERB = { jenis: '', status: 'MENUNGGU', q: '', page: 1, limit: 25 };
+// v1.45 — kategori turunan (PK/ekspirasi/penjamin/kecamatan/tgl lahir
+// kosong): daftar dihitung server dari data yang ada, dicicil sesuai
+// caseload; melengkapi data lewat Profil 360 / Tetapkan PK / detail
+// Litmas yang sudah ada.
+const PERB_KAT = { kode: '', q: '', page: 1, limit: 25 };
+let PERB_KAT_ROWS = [];
 let PERB_ROWS = [], PERB_RINGK = null, PERB_DETAIL = null;
 const PERB_JENIS_LABEL = { KLIEN: 'Klien', LITMAS: 'Litmas', SIDANG_TPP: 'Sidang TPP', KEDUDUKAN: 'Kedudukan' };
 const PERB_STATUS_BADGE = { MENUNGGU: 'warn', DIPERBAIKI: '', DITOLAK: 'danger' };
@@ -6967,8 +6974,8 @@ function bukaLitmasBerjalan() { LITMAS.berjalan = '1'; LITMAS.tahun = 'semua'; L
 function bukaLitmasTerdaftar(t) { LITMAS.terdaftar = t; LITMAS.tahun = 'semua'; LITMAS.page = 1; show('litmas'); }
 function bukaAgendaHariIni() { AG.dari = todayISO(0); AG.sampai = todayISO(0); show('agenda'); }
 // v1.9 — tetapkan PK aktif untuk satu klien impor yang pk_id-nya masih kosong.
-function openTetapkanPKModal(klienId) {
-  const k = (KLIEN_ROWS || []).find(x => x.id === klienId);
+function openTetapkanPKModal(klienId, dataKlien) {
+  const k = dataKlien || (KLIEN_ROWS || []).find(x => x.id === klienId);
   if (!k) { toast('Klien tidak ditemukan.', 'err'); return; }
   const cocok = (PKLIST || []).filter(p => !p.seksi || p.seksi === 'UMUM' || (k.kategori === 'Anak' ? p.seksi === 'BKA' : p.seksi === 'BKD'));
   openModal('Tetapkan PK — ' + k.nama,
@@ -6985,7 +6992,11 @@ async function submitTetapkanPK(klienId) {
   try {
     const r = await api('/api/klien/' + klienId + '/pk', { method: 'PUT', body: JSON.stringify({ pk_id: Number(pkId) }) });
     toast('PK ' + (r.pk_nama || '') + ' ditunjuk untuk klien ini.');
-    closeModal(); loadKlien();
+    closeModal();
+    // v1.45 — dari daftar kategori Data Perlu Perbaikan, muat ulang
+    // daftar + hitungan kategorinya (baris hilang sendiri).
+    if (CUR_VIEW === 'perbaikan') { loadPerbaikanKategori(); loadPerbaikanKategoriList(); }
+    else loadKlien();
   } catch (e) { toast(e.message, 'err'); }
 }
 async function renderPerbaikan(v) {
@@ -6995,7 +7006,10 @@ async function renderPerbaikan(v) {
     <div class="card-head"><div><h2>Data Perlu Perbaikan</h2><p class="muted" style="margin:0">Baris impor yang perlu dibenahi manual, lalu <b>Terapkan</b> supaya masuk ke data klien / Litmas / sidang.</p></div>
     <button class="ghost" onclick="show('perbaikan')">↻ Muat ulang</button></div>
     <div id="perbRingk"></div>
-    <div class="toolbar" style="margin-top:14px">
+    <div id="perbKategori" style="margin-top:18px"></div>
+    <div id="perbKategoriList"></div>
+    <h3 style="margin:22px 0 0">Baris impor manual</h3>
+    <div class="toolbar" style="margin-top:10px">
       <div class="search"><input id="perbQ" placeholder="Cari nama / no register / alasan…" value="${esc(PERB.q)}" oninput="PERB.q=this.value; debounced('perb', ()=>{PERB.page=1; loadPerbaikanList();})"></div>
       <select onchange="PERB.jenis=this.value; PERB.page=1; loadPerbaikanList()"><option value="">Semua jenis</option><option value="KLIEN" ${PERB.jenis === 'KLIEN' ? 'selected' : ''}>Klien</option><option value="LITMAS" ${PERB.jenis === 'LITMAS' ? 'selected' : ''}>Litmas</option><option value="SIDANG_TPP" ${PERB.jenis === 'SIDANG_TPP' ? 'selected' : ''}>Sidang TPP</option><option value="KEDUDUKAN" ${PERB.jenis === 'KEDUDUKAN' ? 'selected' : ''}>Kedudukan</option></select>
       <select onchange="PERB.status=this.value; PERB.page=1; loadPerbaikanList()"><option value="">Semua status</option><option value="MENUNGGU" ${PERB.status === 'MENUNGGU' ? 'selected' : ''}>Menunggu</option><option value="DIPERBAIKI" ${PERB.status === 'DIPERBAIKI' ? 'selected' : ''}>Diperbaiki</option><option value="DITOLAK" ${PERB.status === 'DITOLAK' ? 'selected' : ''}>Ditolak</option></select>
@@ -7003,6 +7017,7 @@ async function renderPerbaikan(v) {
     <div id="perbList"></div>
   </div>`;
   await loadPerbaikanRingkasan();
+  loadPerbaikanKategori();
   loadPerbaikanList();
 }
 async function loadPerbaikanRingkasan() {
@@ -7022,6 +7037,57 @@ async function loadPerbaikanRingkasan() {
     <div class="notice" style="margin-top:12px"><b>PK kosong (data impor):</b> ${pk.klien || 0} klien dan ${pk.litmas || 0} Litmas belum punya PK — nama PK historis dibiarkan kosong (tidak dibuatkan akun); staff menunjuk PK Monalisa yang aktif.
       <div class="btn-row" style="margin-top:8px"><button class="ghost sm" onclick="bukaKlienPkKosong()">Lihat klien tanpa PK →</button><button class="ghost sm" onclick="bukaLitmasPkKosong()">Lihat Litmas tanpa PK →</button></div></div>`;
   } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat ringkasan: ${esc(e.message)}</div>`; }
+}
+
+async function loadPerbaikanKategori() {
+  const el = $('#perbKategori'); if (!el) return;
+  try {
+    const r = await api('/api/perbaikan/kategori');
+    const daftar = r.kategori || [];
+    el.innerHTML = `
+    <h3 style="margin:0">Perlu dilengkapi per kategori</h3>
+    <p class="muted small" style="margin:4px 0 0">Daftar ini mengikuti data yang ada${ME && ME.peran === 'PK' ? ' untuk caseload Anda' : ''} — lengkapi lewat Profil 360, lalu barisnya hilang sendiri. Klik kategori untuk melihat daftarnya.</p>
+    <div class="grid" style="margin-top:12px">
+      ${daftar.map(kat => `<div class="stat clickable" role="button" tabindex="0" ${PERB_KAT.kode === kat.kode ? 'style="outline:2px solid var(--gold); outline-offset:-2px"' : ''} onclick="pilihPerbaikanKategori('${kat.kode}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();pilihPerbaikanKategori('${kat.kode}')}">
+        <b>${kat.jumlah}</b><span class="stat-label">${esc(kat.label)}</span>
+        <div class="stat-sub">${kat.rincian ? `Klien ${kat.rincian.klien} • Litmas ${kat.rincian.litmas}` : esc(kat.keterangan)}</div></div>`).join('')}
+    </div>`;
+  } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat kategori: ${esc(e.message)}</div>`; }
+}
+function pilihPerbaikanKategori(kode) {
+  PERB_KAT.kode = kode; PERB_KAT.page = 1; PERB_KAT.q = '';
+  loadPerbaikanKategori();
+  loadPerbaikanKategoriList();
+}
+async function loadPerbaikanKategoriList() {
+  const el = $('#perbKategoriList'); if (!el || !PERB_KAT.kode) return;
+  const fokusCari = document.activeElement && document.activeElement.id === 'perbKatQ';
+  el.innerHTML = '<p class="muted" style="margin-top:14px">Memuat…</p>';
+  const qs = new URLSearchParams({ page: String(PERB_KAT.page), limit: String(PERB_KAT.limit) });
+  if (PERB_KAT.q) qs.set('q', PERB_KAT.q);
+  try {
+    const d = await api('/api/perbaikan/kategori/' + PERB_KAT.kode + '?' + qs.toString());
+    const pg = pagedRows(d);
+    PERB_KAT_ROWS = pg.rows; PERB_KAT.page = pg.page;
+    const bisaTetapkan = can(['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'ADMIN_TU']);
+    const kepala = `
+    <div class="toolbar" style="margin-top:16px">
+      <div class="search"><input id="perbKatQ" placeholder="Cari nama / no register…" value="${esc(PERB_KAT.q)}" oninput="PERB_KAT.q=this.value; debounced('perbKat', ()=>{PERB_KAT.page=1; loadPerbaikanKategoriList();})"></div>
+    </div>
+    <p class="muted small" style="margin:8px 0 0"><b>${esc(d.kategori.label)}</b> — ${esc(d.kategori.keterangan)} (${pg.total} baris)</p>`;
+    if (!pg.rows.length) { el.innerHTML = kepala + emptyState('🎉', 'Tidak ada baris yang cocok', 'Kategori ini sudah lengkap untuk cakupan Anda, atau ubah kata kunci pencarian.'); return; }
+    el.innerHTML = kepala + `<div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>Nama / No Register</th><th>Kategori / Program</th><th>PK</th><th>Yang perlu dilengkapi</th><th class="actions">Aksi</th></tr></thead><tbody>
+    ${pg.rows.map((r, i) => `<tr>
+      <td><div class="cell-name"><div class="avatar sm ${avClass(r.nama || '?')}">${initials(r.nama || '?')}</div><div><b>${esc(r.nama || '(tanpa nama)')}</b><span>${esc(noRegTampil(r) || '-')}</span>${r.entitas === 'LITMAS' ? `<span>Litmas ${esc(r.no_permintaan || '-')}</span>` : ''}</div></div></td>
+      <td class="small">${esc(r.kategori || '-')}<br><span class="muted">${esc(programLabel(r.jenis_program) || '-')}</span></td>
+      <td class="small">${esc(r.pk_nama || '—')}</td>
+      <td class="small">${esc(r.alasan || '-')}</td>
+      <td class="actions">${r.entitas === 'KLIEN' && PERB_KAT.kode === 'PK_KOSONG' && bisaTetapkan ? `<button class="gold sm" onclick="openTetapkanPKModal(${r.klien_id}, PERB_KAT_ROWS[${i}])">Tetapkan PK</button> ` : ''}${r.entitas === 'LITMAS' ? `<button class="ghost sm" onclick="openLitmasDetail(${r.litmas_id})">Detail Litmas</button> ` : ''}<button class="primary sm" onclick="show('profil',${r.klien_id})">Profil 360 →</button></td></tr>`).join('')}
+    </tbody></table></div>${pagerHTML(pg.total, pg.page, pg.totalPages, pg.limit, 'perbaikan-kategori')}`;
+    // Kotak cari ikut dirender ulang bersama daftar — kembalikan
+    // fokusnya supaya petugas bisa lanjut mengetik.
+    if (fokusCari) { const inp = $('#perbKatQ'); if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } }
+  } catch (e) { el.innerHTML = `<div class="alert" style="margin-top:14px">Gagal memuat daftar kategori: ${esc(e.message)}</div>`; }
 }
 async function loadPerbaikanList() {
   const el = $('#perbList'); if (!el) return;

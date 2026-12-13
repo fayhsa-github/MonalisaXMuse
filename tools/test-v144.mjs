@@ -31,9 +31,9 @@ console.log('== Sintaks + versi + seed statis ==');
 cek('node --check server.js + app.js + lib + skrip',
   nodeCheck('server.js') && nodeCheck('public/app.js')
   && nodeCheck('lib/ref-tindak-pidana.js') && nodeCheck('tools/penyesuaian-tindak-pidana.mjs'));
-cek('APP_VERSION tepat satu definisi = v1.44',
+cek('APP_VERSION tepat satu definisi = v1.45',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.44';"));
+  && app.includes("const APP_VERSION = 'v1.45';"));
 cek('migrasi v1.44 + filter tahun noreg + autocomplete untuk_form',
   srv.includes('function migrateV144()') && srv.includes('function tahunLitmasSQL')
   && srv.includes("req.query.untuk_form === '1'") && app.includes('untuk_form=1')

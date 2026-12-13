@@ -39,9 +39,9 @@ const app = readFileSync('public/app.js', 'utf8');
 console.log('== Sintaks + versi + statis v1.43 ==');
 cek('node --check server.js', nodeCheck('server.js'));
 cek('node --check public/app.js', nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.44',
+cek('APP_VERSION tepat satu definisi = v1.45',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.44';"));
+  && app.includes("const APP_VERSION = 'v1.45';"));
 cek('migrasi indeks v1.43 idempoten berpenjaga kolom',
   srv.includes('function migrateV143()')
   && srv.includes('idx_litmas_status_id_klien')

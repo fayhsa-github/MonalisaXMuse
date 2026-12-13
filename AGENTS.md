@@ -894,6 +894,76 @@ skrip dry-run + backup, angka dilaporkan sebelum apply live.
   (v129/v131/v138/v139/v142/v143) + fixture tahun v143 (jangkar
   noreg).
 
+## Definisi v1.45 — Perbaikan Data per kategori + deadline bertahap (APP_VERSION v1.45)
+Keputusan Fayhsa 13 Des 2026 malam atas audit data: (1) daftar
+perbaikan per kategori masuk menu Data Perlu Perbaikan supaya bisa
+dicicil petugas sesuai caseload; (2) paket perbaikan data bertahap
+untuk yang bisa diisi otomatis, termasuk deadline Litmas kosong
+diisi mengikuti tanggal penyelesaian.
+- **Kategori turunan, tanpa tabel antrean manual**: baris muncul
+  selama datanya kosong dan hilang sendiri begitu dilengkapi lewat
+  jalur existing (Profil 360/ubah data, Tetapkan PK, detail Litmas)
+  — tidak ada jalur edit bebas baru dan tidak ada status antrean
+  yang ditutup manual. API baca saja
+  `GET /api/perbaikan/kategori` (ringkasan) +
+  `GET /api/perbaikan/kategori/:kode` (daftar terpaginasi + cari
+  nama/no register), gerbang matriks `perbaikan/lihat` yang sama.
+  Scope mengikuti pola Data Perlu Perbaikan v1.26: PK hanya
+  caseload-nya (`k.pk_id` akun login), peran lain semua — baris
+  tanpa PK terlihat manajer/Admin TU. Klien/Litmas terarsip v1.34
+  dikecualikan. Satu klien satu baris per kategori, kecuali PK
+  kosong memuat baris klien DAN baris Litmas; klien yang sama boleh
+  muncul di beberapa kategori.
+- **Definisi kategori** (angka DB terintegrasi acuan, Admin global):
+  `PK_KOSONG` klien tanpa PK 969 + Litmas tanpa PK 1.235 = 2.204
+  baris (baris Litmas tanpa PK yang kliennya caseload seorang PK
+  terlihat PK itu; baris klien tanpa PK hanya non-PK).
+  `EKSPIRASI_KOSONG` 758 klien: jalur pembimbingan/reintegrasi
+  (v1.28) yang ekspirasi Litmas mana pun kosong DAN tanggal akhir
+  kedudukan mana pun kosong DAN tanggal akhir klien kosong —
+  bukan 2.973 baris Litmas audit (semua jenis, per baris); klien
+  Litmas saja non-reintegrasi tidak masuk. `PENJAMIN_KOSONG` 759
+  klien: yang seharusnya berpenjamin (jalur pembimbingan/
+  reintegrasi atau pendampingan saja) tanpa penjamin Aktif —
+  bukan 2.390 semua klien tanpa penjamin. `KECAMATAN_KOSONG`
+  2.205 klien dan `TGL_LAHIR_KOSONG` 1.852 klien: semua klien
+  (wilayah kerja dan identitas dasar berlaku semua layanan),
+  sama dengan angka audit.
+- **Menu**: kartu per kategori (jumlah + keterangan, PK kosong
+  berincian klien/Litmas) di atas baris impor manual existing;
+  klik kategori membuka daftarnya (cari + pagination) dengan aksi
+  Profil 360, Detail Litmas untuk baris Litmas, dan Tetapkan PK
+  (jalur existing `PUT /api/klien/:id/pk`, peran yang sama) untuk
+  baris klien tanpa PK. Tanpa detail internal di teks pengguna.
+  Angka dashboard/partisi tidak berubah (9.691/1.856/4.154/1.391/
+  2.290); lencana menu tetap baris manual MENUNGGU.
+- **Skrip `tools/perbaikan-data-bertahap.mjs`** (dry-run bawaan
+  read-only, `--db` wajib, `--json` untuk mesin): deadline Litmas
+  kosong diisi PERTAMA dari tanggal surat keluar finalisasi
+  Srikandi (`finalisasi_laporan.tgl_kirim_srikandi`, tertaut
+  langsung `litmas_id` atau lewat sidang yang sama), kalau tidak
+  ada baru tanggal Sidang TPP terkait (`sidang_klien` ->
+  `sidang_tpp.tanggal`) — urutan koreksi Fayhsa, jangan dibalik.
+  Sumber yang sama beberapa tanggal sah: paling awal. Tanggal
+  harus kalender sah (YYYY-MM-DD atau DD/MM/YYYY, disimpan
+  YYYY-MM-DD). Deadline sudah terisi tidak disentuh; Litmas
+  2027+ tidak disentuh (jangkar tahun noreg; noreg tanpa tahun
+  terbaca dijaga tahun tgl_diterima/tgl_permintaan); Litmas
+  terarsip dilewati. Laporan per sumber + tetap kosong.
+  `--apply`: backup berkas dulu, satu transaksi, idempoten.
+  DB terintegrasi acuan (finalisasi 0 baris di snapshot): dry-run
+  deadline kosong 10.865, dari finalisasi 0, dari Sidang TPP
+  3.266, tetap kosong 7.599 — di DB live yang finalisasi surat
+  keluarnya sudah terimpor, sebagian 3.266 itu berpindah ke
+  sumber finalisasi. Apply live persetujuan terpisah sesudah
+  angka dry-run DB live dilaporkan.
+- Uji: `node tools/test-v145.mjs` (definisi + angka kategori DB
+  terintegrasi, scope PK, Tetapkan PK menghilangkan baris,
+  dashboard tidak berubah, skrip dry-run tanpa tulis + apply
+  salinan idempoten + fixture prioritas finalisasi/2027/tanggal
+  tidak sah). Suite lama disesuaikan hanya kunci APP_VERSION
+  v1.45 (v129/v131/v138/v139/v142/v143/v144).
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

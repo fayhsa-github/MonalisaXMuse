@@ -8094,6 +8094,124 @@ function perbaikanScopeWhere(user, alias = 'p') {
   )`;
   return { where, params: [user.nama, String(user.id), String(user.id)] };
 }
+
+// ---------- v1.45 — Kategori Data Perlu Perbaikan turunan ----------
+// Keputusan Fayhsa 13 Des 2026 malam: daftar perbaikan per kategori
+// masuk menu Data Perlu Perbaikan supaya bisa dicicil petugas sesuai
+// caseload. Kategori ini TURUNAN dari data yang sudah ada (tanpa tabel
+// antrean manual baru): baris muncul selama datanya kosong dan hilang
+// sendiri begitu dilengkapi lewat jalur existing (Profil 360 / ubah
+// data / Tetapkan PK / detail Litmas) — tidak ada jalur edit bebas baru
+// dan tidak ada status antrean yang harus ditutup manual.
+// Definisi (satu klien = satu baris per kategori, kecuali PK kosong
+// yang memuat baris klien DAN baris Litmas):
+// - PK_KOSONG: klien tanpa PK + Litmas tanpa PK (klien/Litmas terarsip
+//   dikecualikan). Baris klien tanpa PK hanya terlihat peran non-PK
+//   (manajer/Admin TU) karena scope PK adalah caseload-nya; baris
+//   Litmas tanpa PK yang kliennya caseload seorang PK terlihat PK itu.
+// - EKSPIRASI_KOSONG: klien jalur pembimbingan/reintegrasi
+//   (klienJalurPembimbinganSQL v1.28: pernah dibimbing atau Litmas
+//   PB/CB/CMB/Asimilasi/Diversi) yang tanggal ekspirasi di Litmas
+//   mana pun kosong DAN tanggal akhir kedudukan mana pun kosong DAN
+//   tanggal akhir klien kosong — tanggal akhir masa pidana/
+//   pembimbingannya sama sekali belum diketahui. Klien Litmas saja
+//   non-reintegrasi tidak masuk (ekspirasi tidak menentukan
+//   klasifikasinya).
+// - PENJAMIN_KOSONG: klien yang seharusnya berpenjamin — jalur
+//   pembimbingan/reintegrasi atau pendampingan saja
+//   (klienBelumAktifJalurSQL v1.28/v1.29) — tanpa penjamin Aktif.
+//   Klien Litmas saja non-reintegrasi tidak masuk.
+// - KECAMATAN_KOSONG: semua klien tanpa kecamatan (wilayah kerja
+//   menentukan petugas kunjungan untuk semua layanan).
+// - TGL_LAHIR_KOSONG: semua klien tanpa tanggal lahir (identitas
+//   dasar semua layanan; menentukan kategori Anak/Dewasa).
+// Scope mengikuti pola Data Perlu Perbaikan existing (v1.26): PK hanya
+// caseload-nya (k.pk_id = akun login), peran lain semua. Klien/Litmas
+// terarsip (v1.34) tidak pernah masuk daftar.
+const PERBAIKAN_KATEGORI_V145 = [
+  { kode: 'PK_KOSONG', label: 'PK kosong', keterangan: 'Klien dan Litmas yang belum mempunyai PK penanggung jawab.' },
+  { kode: 'EKSPIRASI_KOSONG', label: 'Ekspirasi / tanggal akhir kosong', keterangan: 'Klien jalur pembimbingan/reintegrasi yang tanggal ekspirasi dan tanggal akhirnya belum diketahui.' },
+  { kode: 'PENJAMIN_KOSONG', label: 'Penjamin kosong', keterangan: 'Klien jalur pembimbingan/reintegrasi atau pendampingan yang belum mempunyai penjamin aktif.' },
+  { kode: 'KECAMATAN_KOSONG', label: 'Kecamatan kosong', keterangan: 'Klien yang kecamatannya belum terisi.' },
+  { kode: 'TGL_LAHIR_KOSONG', label: 'Tanggal lahir kosong', keterangan: 'Klien yang tanggal lahirnya belum terisi.' },
+];
+function perbaikanKategoriScopeWhere(user) {
+  if (user.peran !== 'PK') return { where: '1=1', params: [] };
+  return { where: 'k.pk_id = ?', params: [String(user.id)] };
+}
+const kosongSQL = (kolom) => `(${kolom} IS NULL OR TRIM(${kolom})='')`;
+// Predikat kategori pada alias klien k (tanpa scope/arsip — ditambah
+// pemanggil). PK_KOSONG di sini hanya bagian kliennya; bagian Litmas
+// ditangani perbaikanKategoriQuery sebagai UNION.
+function perbaikanKategoriWhere(kode) {
+  switch (kode) {
+    case 'PK_KOSONG': return kosongSQL('k.pk_id');
+    case 'EKSPIRASI_KOSONG': return `(${klienJalurPembimbinganSQL('k')}
+      AND NOT EXISTS (SELECT 1 FROM litmas l WHERE l.klien_id IN (CAST(k.id AS TEXT), CAST(k.id AS TEXT)||'.0')
+        AND l.arsip_pada IS NULL AND json_extract(l.legacy_json,'$.tgl_ekspirasi') IS NOT NULL
+        AND TRIM(json_extract(l.legacy_json,'$.tgl_ekspirasi'))<>'')
+      AND NOT EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE kh.klien_id IN (CAST(k.id AS TEXT), CAST(k.id AS TEXT)||'.0')
+        AND kh.arsip_pada IS NULL AND kh.tgl_akhir IS NOT NULL AND TRIM(kh.tgl_akhir)<>'')
+      AND ${kosongSQL('k.tgl_akhir')})`;
+    case 'PENJAMIN_KOSONG': return `(${klienBelumAktifJalurSQL('k')}
+      AND NOT EXISTS (SELECT 1 FROM penjamin pj WHERE pj.klien_id IN (CAST(k.id AS TEXT), CAST(k.id AS TEXT)||'.0')
+        AND pj.arsip_pada IS NULL AND pj.status='Aktif'))`;
+    case 'KECAMATAN_KOSONG': return kosongSQL('k.kecamatan_id');
+    case 'TGL_LAHIR_KOSONG': return kosongSQL('k.tgl_lahir');
+    default: return null;
+  }
+}
+const PERBAIKAN_KATEGORI_ALASAN = {
+  PK_KOSONG: `'Belum mempunyai PK'`,
+  EKSPIRASI_KOSONG: `'Tanggal ekspirasi dan tanggal akhir belum terisi'`,
+  PENJAMIN_KOSONG: `'Belum ada penjamin aktif'`,
+  KECAMATAN_KOSONG: `(CASE WHEN k.kelurahan_id IS NOT NULL AND TRIM(k.kelurahan_id)<>'' THEN 'Kecamatan belum terisi (kelurahan sudah terisi)' ELSE 'Kecamatan belum terisi' END)`,
+  TGL_LAHIR_KOSONG: `'Tanggal lahir belum terisi'`,
+};
+// Query baris satu kategori (belum pagination). Mengembalikan
+// { sql, params } dengan kolom seragam untuk semua kategori.
+function perbaikanKategoriQuery(user, kode, q) {
+  const sc = perbaikanKategoriScopeWhere(user);
+  const cari = q ? ` AND (k.nama LIKE ? OR k.no_registrasi LIKE ? OR k.no_register_lama LIKE ?)` : '';
+  const cariParams = q ? [`%${q}%`, `%${q}%`, `%${q}%`] : [];
+  const kolomKlien = `k.id AS klien_id, NULL AS litmas_id, 'KLIEN' AS entitas, k.nama,
+    k.no_registrasi, k.no_register_lama, k.kategori, k.jenis_program, k.pk_id,
+    u.nama AS pk_nama, NULL AS no_permintaan, NULL AS jenis_litmas, NULL AS litmas_status,
+    ${PERBAIKAN_KATEGORI_ALASAN[kode]} AS alasan`;
+  const dariKlien = `FROM klien k LEFT JOIN users u ON u.id=k.pk_id
+    WHERE k.arsip_pada IS NULL AND ${perbaikanKategoriWhere(kode)} AND ${sc.where}${cari}`;
+  if (kode !== 'PK_KOSONG') {
+    return { sql: `SELECT ${kolomKlien} ${dariKlien}`, params: [...sc.params, ...cariParams] };
+  }
+  const cariLitmas = q ? ` AND (k.nama LIKE ? OR k.no_registrasi LIKE ? OR k.no_register_lama LIKE ? OR l.no_permintaan LIKE ?)` : '';
+  const cariLitmasParams = q ? [`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`] : [];
+  const sql = `SELECT ${kolomKlien} ${dariKlien}
+    UNION ALL
+    SELECT k.id AS klien_id, l.id AS litmas_id, 'LITMAS' AS entitas, k.nama,
+      k.no_registrasi, k.no_register_lama, k.kategori, k.jenis_program, k.pk_id,
+      u.nama AS pk_nama, l.no_permintaan, l.jenis_litmas, l.status AS litmas_status,
+      'Litmas belum mempunyai PK' AS alasan
+    FROM litmas l JOIN klien k ON k.id=l.klien_id LEFT JOIN users u ON u.id=k.pk_id
+    WHERE l.arsip_pada IS NULL AND k.arsip_pada IS NULL AND ${kosongSQL('l.pk_id')} AND ${sc.where}${cariLitmas}`;
+  return { sql, params: [...sc.params, ...cariParams, ...sc.params, ...cariLitmasParams] };
+}
+function perbaikanKategoriHitung(user, kode) {
+  const { sql, params } = perbaikanKategoriQuery(user, kode, '');
+  return db.prepare(`SELECT COUNT(*) c FROM (${sql})`).get(...params).c;
+}
+function perbaikanKategoriRingkasan(user) {
+  return PERBAIKAN_KATEGORI_V145.map((kat) => {
+    const hasil = { ...kat, jumlah: perbaikanKategoriHitung(user, kat.kode) };
+    if (kat.kode === 'PK_KOSONG') {
+      const sc = perbaikanKategoriScopeWhere(user);
+      hasil.rincian = {
+        klien: db.prepare(`SELECT COUNT(*) c FROM klien k WHERE k.arsip_pada IS NULL AND ${kosongSQL('k.pk_id')} AND ${sc.where}`).get(...sc.params).c,
+        litmas: db.prepare(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE l.arsip_pada IS NULL AND k.arsip_pada IS NULL AND ${kosongSQL('l.pk_id')} AND ${sc.where}`).get(...sc.params).c,
+      };
+    }
+    return hasil;
+  });
+}
 const PERBAIKAN_PROGRAMS = ['PB', 'CB', 'CMB', 'ASIMILASI', 'DIVERSI', 'PENGAWASAN', 'KERJA_SOSIAL', 'ANAK_DI_BAWAH_12', 'MUTASI'];
 const normNoReg = (s) => String(s || '').replace(/\s+/g, '').toLowerCase();
 function perbaikanGet(id) {
@@ -8532,6 +8650,25 @@ app.get('/api/perbaikan', requireAuth, requireMatrix('perbaikan', 'lihat', ...PE
   const total = db.prepare(`SELECT COUNT(*) c FROM perbaikan_data p WHERE ${where}`).get(...params).c;
   const rows = db.prepare(sql + ' LIMIT ? OFFSET ?').all(...params, limit, offset);
   res.json({ rows, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) });
+});
+
+// v1.45 — ringkasan + daftar kategori turunan (definisi di
+// PERBAIKAN_KATEGORI_V145). Baca saja: melengkapi data lewat Profil
+// 360 / ubah data / Tetapkan PK / detail Litmas yang sudah ada, lalu
+// baris hilang sendiri dari daftar karena turunannya terpenuhi.
+app.get('/api/perbaikan/kategori', requireAuth, requireMatrix('perbaikan', 'lihat', ...PERBAIKAN_LIHAT_ROLES), (req, res) => {
+  res.json({ kategori: perbaikanKategoriRingkasan(req.user) });
+});
+app.get('/api/perbaikan/kategori/:kode', requireAuth, requireMatrix('perbaikan', 'lihat', ...PERBAIKAN_LIHAT_ROLES), (req, res) => {
+  const kat = PERBAIKAN_KATEGORI_V145.find((x) => x.kode === req.params.kode);
+  if (!kat) return res.status(404).json({ error: 'Kategori perbaikan tidak ditemukan' });
+  const q = (req.query.q || '').trim();
+  const { sql, params } = perbaikanKategoriQuery(req.user, kat.kode, q);
+  const total = db.prepare(`SELECT COUNT(*) c FROM (${sql})`).get(...params).c;
+  const { page, limit, offset } = pageParams(req);
+  const rows = db.prepare(`SELECT * FROM (${sql}) ORDER BY nama COLLATE NOCASE, entitas, klien_id, litmas_id LIMIT ? OFFSET ?`)
+    .all(...params, limit, offset);
+  res.json({ kategori: kat, rows, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) });
 });
 app.get('/api/perbaikan/:id', requireAuth, requireMatrix('perbaikan', 'lihat', ...PERBAIKAN_LIHAT_ROLES), (req, res) => {
   const row = perbaikanGet(req.params.id);

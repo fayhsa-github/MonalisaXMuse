@@ -28,9 +28,9 @@ cek('node --check server.js', nodeCheck('server.js'));
 cek('node --check public/app.js', nodeCheck('public/app.js'));
 const srv = readFileSync('server.js', 'utf8');
 const app = readFileSync('public/app.js', 'utf8');
-cek('APP_VERSION tepat satu definisi = v1.44',
+cek('APP_VERSION tepat satu definisi = v1.45',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.44';"));
+  && app.includes("const APP_VERSION = 'v1.45';"));
 cek('menu Anev + renderAnev + badge antrean',
   app.includes("['anev', 'Anev'") && app.includes('async function renderAnev')
   && app.includes('/api/anev/antrean') && app.includes('refreshAnevBadge'));
