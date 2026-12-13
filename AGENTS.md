@@ -669,6 +669,87 @@ DB live persetujuan terpisah; jalankan server sekali sesudah pull
   Murni 1.011, Belum aktif 1.391, Litmas saja 2.290, menunggu anev 0 —
   angka tidak berubah oleh v1.31).
 
+## Definisi v1.42 — Nomor standar + Tugas Saya + penjamin (APP_VERSION v1.42)
+Keputusan Fayhsa 13 Des 2026 malam. Empat isi paket:
+- **Nomor permintaan Litmas pola standar existing**
+  `URUT/Lit.KODE/TANGGAL/BULAN_ROMAWI/TAHUN` (cth
+  `426/Lit.PB/08/XII/2026`) menggantikan nomor otomatis lama
+  `LIT-YYYY-NNN` di SEMUA jalur auto-generate: assign/ubah assign
+  layanan, tambah Litmas tanpa nomor (`POST /api/litmas` — nomor di
+  form tidak lagi wajib), impor Litmas CSV tanpa nomor, dan Terapkan
+  perbaikan Litmas tanpa nomor. Urutan SATU gabungan semua jenis per
+  tahun, lanjut sesudah nomor pola standar terbesar tahun itu di data
+  (`litmas.no_permintaan` + `klien.no_register_litmas_lama`, termasuk
+  baris terarsip — nomor terbit tidak dipakai ulang), atomik
+  anti-duplikat/anti-bakar urutan seperti generator noreg klien v1.36
+  (tabel `nomor_litmas_urut`, diterbitkan di dalam transaksi
+  penyimpanan barisnya; satu baris impor Litmas = satu transaksi).
+  Tanggal/bulan romawi/tahun dari `tgl_permintaan` yang valid
+  (tanggal mustahil ditolak), selain itu tanggal registrasi.
+  Nomor yang diisi petugas/dari file dihormati apa adanya; nomor
+  `LIT-` lama di data tidak diubah dan jangkar tahun noreg bingkai
+  2027 tetap membacanya (nomor baru berakhir `.../YYYY`).
+- **Kode nomor per jenis dari pola nyata buku register** (query
+  `no_permintaan` per `jenis_litmas` di DB terintegrasi): PB
+  `Lit.PB`, CB `Lit.CB`, CMB `Lit.CMB`, Asimilasi `Lit.Ass` (pola
+  dominan nyata, bukan `Lit.Asms`), Mutasi `Lit.Mutasi`, Pembinaan
+  Awal `Lit.AWAL`, Sidang/Peradilan Anak `Lit.PA`, Diversi `Lit.Div`,
+  Perawatan LPAS `Lit.Perawatan`, Perubahan Pidana `Lit.PERPID`,
+  Antar-Bapas `Lit.PINDAH`; anak memakai akhiran `.An` mengikuti
+  pola nyata (`Lit.PB.An`, `Lit.CB.An`, `Lit.Awal.An`,
+  `Lit.Mutasi.An`, `Lit.Perawatan.An`). Jenis tanpa pola nyata
+  memakai `Lit.<KODE>` (cth CMK `Lit.CMK`, Grasi `Lit.GRASI`,
+  Asesmen `Lit.Asesmen`, Anak <12 `Lit.12TH`, Saksi/Korban
+  `Lit.Saksi`). Placeholder contoh UI memakai pola standar.
+- **Nomor register klien resmi v1.36 di semua jalur petugas.**
+  Audit `INSERT INTO klien`: wizard/tambah klien (`POST /api/klien`)
+  sudah resmi sejak v1.36; assign layanan, tambah Litmas,
+  pendampingan manual, dan tugas/penunjukan mewajibkan klien yang
+  sudah ada (tidak membuat klien). Jalur yang tadinya bocor `REG-`
+  adalah tiga Terapkan Data Perlu Perbaikan yang membuat klien baru
+  (KLIEN tanpa nomor/nomor bentrok, LITMAS, SIDANG_TPP) — kini
+  memakai generator resmi `NNNN/KODE/BULAN_ROMAWI/TAHUN` di dalam
+  transaksi penerapan; nomor bawaan yang belum dipakai tetap
+  dihormati. Tanggal nomor: KLIEN dari `tgl_daftar`, LITMAS dari
+  `tgl_diterima`/`tgl_permintaan`, SIDANG_TPP dari `tgl_sidang`
+  (yang valid; selain itu hari penerapan). Ini mengubah perilaku
+  lama v1.36 (perbaikan data lama tetap `REG-`). Impor CSV
+  klien/Litmas/Sidang TPP dan skrip impor pendampingan tetap
+  menghormati file — baris tanpa nomor tetap `REG-`. Klien lama
+  tidak diubah.
+- **Menu Tugas Saya rapi**: filter status tidak melebar penuh
+  (toolbar khusus di atas pola v1.35), satu baris tugas bersih
+  (pola baris kedudukan v1.38) dengan badge status di judul, meta
+  klien + deadline, dan tombol (Lihat/Generate Sprint, badge Sprint,
+  Mulai/Selesai, Alur, Bukti) sejajar kanan; di HP tombol turun
+  jadi baris penuh. Perilaku/handler/endpoint tombol tidak berubah.
+  Keterangan tugas tidak mengulang nama klien + nomor register:
+  deskripsi otomatis wizard baru tanpa awalan itu, dan awalan lama
+  `Tugas untuk <nama> (<nomor>):` dibersihkan khusus tampilan
+  (data tersimpan tidak diubah).
+- **Kelurahan + kecamatan penjamin**: kolom `penjamin.kelurahan` +
+  `penjamin.kecamatan` (migrasi idempoten v1.42 + `db/schema.sql`),
+  data lama kosong (NULL, tidak di-backfill dari alamat). Isian di
+  form penjamin wizard registrasi + Profil 360 (tambah dan Ubah
+  penjamin; saran datalist referensi, tetap teks bebas), tampil di
+  Profil 360 (kolom Kelurahan/Kecamatan + alamat), daftar penjamin
+  wizard/detail registrasi, dan cetak laporan bila terisi. Alamat
+  utuh tetap tampil dan terkirim. Payload sprint Apps Script kini
+  17 placeholder: `kelurahan_penjamin` + `kecamatan_penjamin`
+  (kunci persis pemetaan backend Fayhsa) dari penjamin aktif;
+  sprint lokal menambahkan `Kelurahan ..., Kecamatan ...` sesudah
+  alamat utuh bila terisi. Template WhatsApp Fonnte tidak diubah.
+- `jalankanTransaksi` kini reentrant (pemanggilan bersarang ikut
+  transaksi luar) supaya generator nomor di dalam transaksi
+  assign/perbaikan tidak gagal BEGIN kedua.
+- Uji: `node tools/test-v142.mjs` (48 lulus; dashboard DB
+  terintegrasi sebelum data uji: total 9.691, Aktif 1.856, Berakhir
+  4.154, Belum aktif 1.391, Litmas saja 2.290 — tidak berubah oleh
+  v1.42; urutan pola standar terbesar 2026 di DB acuan = 417).
+  Suite lama disesuaikan hanya pada kunci yang memang berubah:
+  APP_VERSION v1.42 (v129/v131/v138/v139), placeholder sprint 17
+  (v137), titik pakai generator resmi (v136).
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

@@ -464,6 +464,8 @@ CREATE TABLE IF NOT EXISTS penjamin (
   status TEXT NOT NULL DEFAULT 'Aktif' CHECK (status IN ('Aktif','Tidak Aktif')),
   dibuat_oleh INTEGER REFERENCES users(id),
   tgl_daftar TEXT,
+  kelurahan TEXT,
+  kecamatan TEXT,
   created_at TEXT DEFAULT (datetime('now','localtime'))
 );
 

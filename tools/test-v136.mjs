@@ -75,9 +75,9 @@ console.log('== Unit: contoh pedoman persis + aturan kode AB/AN/DW ==');
 }
 
 console.log('== Statis: titik pakai generator + tampilan ==');
-cek('generator hanya di POST /api/klien (impor/perbaikan tetap nomor file/REG-)',
-  (srv.match(/terbitkanNomorRegisterResmi\(/g) || []).length === 2
-  && srv.includes("noReg = `REG-${tahun}-") && srv.includes('nomor_register_urut'));
+cek('generator di POST /api/klien + Terapkan perbaikan v1.42 (impor CSV tetap nomor file/REG-)',
+  (srv.match(/terbitkanNomorRegisterResmi\(/g) || []).length === 5
+  && srv.includes('nomor_register_urut'));
 cek('penghitung per tahun + lanjut sesudah nomor resmi terbesar di data',
   srv.includes('CREATE TABLE IF NOT EXISTS nomor_register_urut')
   && srv.includes('urutTerbesarNomorResmi') && srv.includes('ON CONFLICT(tahun)'));

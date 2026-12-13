@@ -774,3 +774,23 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
 /* Nomor versi di halaman login/ganti password (hanya nomor versi). */
 .login-version{margin:-18px 0 0;text-align:center;font-size:12px;color:var(--muted);letter-spacing:.04em}
 .login-version:empty{display:none}
+
+/* ---------- v1.42 — Tugas Saya rapi ----------
+   Filter status tidak melebar penuh; satu baris tugas bersih dengan
+   tombol sejajar kanan (pola baris kedudukan v1.38). Di HP tombol
+   turun jadi baris penuh di bawah isi. */
+.toolbar-tugas-saya.tb-v135 .tb-grid{grid-template-columns:minmax(180px,260px) auto;justify-content:start;align-items:center}
+.toolbar-tugas-saya.tb-v135 .tb-grid .chip{justify-self:start}
+.tugas-row{flex-wrap:wrap}
+.tugas-isi{flex:1 1 280px;min-width:0;overflow-wrap:anywhere}
+.tugas-judul{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.tugas-judul .badge{white-space:normal;text-align:center}
+.tugas-aksi{flex:0 1 auto;margin-left:auto;justify-content:flex-end;align-items:center}
+.tugas-aksi button,.tugas-aksi .badge{white-space:nowrap}
+@media(max-width:640px){
+  .toolbar-tugas-saya.tb-v135 .tb-grid{grid-template-columns:1fr 1fr}
+  .tugas-row{flex-direction:column;gap:10px}
+  .tugas-isi{flex:1 1 auto;width:100%}
+  .tugas-aksi{margin-left:0;width:100%;justify-content:flex-start}
+  .tugas-aksi button{flex:1 1 auto}
+}

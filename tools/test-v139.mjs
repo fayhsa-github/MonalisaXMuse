@@ -33,9 +33,9 @@ cek('node --check lib/fonnte.js', nodeCheck('lib/fonnte.js'));
 const srv = readFileSync('server.js', 'utf8');
 const app = readFileSync('public/app.js', 'utf8');
 const fonnteLib = readFileSync('lib/fonnte.js', 'utf8');
-cek('APP_VERSION tepat satu definisi = v1.41',
+cek('APP_VERSION tepat satu definisi = v1.42',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.41';"));
+  && app.includes("const APP_VERSION = 'v1.42';"));
 cek('orkestrator satu pesan terpasang di kedua handler (penunjukan + alih)',
   (srv.match(/picuPenunjukanSatuPesan\(\{/g) || []).length === 2);
 cek('pasangan pemicu lama sudah tidak dipanggil handler',

@@ -92,8 +92,8 @@ const suksesUnit = await sprintApps.kirimPermintaanSprint({
 });
 cek('sukses: url + docx terbaca', suksesUnit.ok === true && !!suksesUnit.docx
   && suksesUnit.url.includes('docs.google.com'));
-cek('payload hanya 15 placeholder + email/hp/request_id',
-  payloadTertangkap && Object.keys(payloadTertangkap.data).length === 15
+cek('payload hanya 17 placeholder + email/hp/request_id (v1.42 +kel/kec penjamin)',
+  payloadTertangkap && Object.keys(payloadTertangkap.data).length === 17
   && !('field_liar' in payloadTertangkap.data)
   && payloadTertangkap.email_pk === 'pk@gmail.com'
   && payloadTertangkap.request_id === 'tugas-1-pk-2'
@@ -495,11 +495,11 @@ try {
       !!logB && logB.sprint_url === `https://docs.google.com/document/d/mock-tugas-${tugasB.json.id}-pk-${pk1.json.id}/edit`
       && !!logB.dokumen_id && logB.wa_status === 'terkirim', JSON.stringify(logB));
     const payloadB = mockPayload[mockPayload.length - 1];
-    cek('payload ke backend: request_id stabil, email/hp PK, 15 placeholder',
+    cek('payload ke backend: request_id stabil, email/hp PK, 17 placeholder (v1.42)',
       payloadB.request_id === `tugas-${tugasB.json.id}-pk-${pk1.json.id}`
       && payloadB.email_pk === 'pk.satu@gmail.com'
       && payloadB.no_hp_pk === '6281234567890'
-      && Object.keys(payloadB.data).length === 15
+      && Object.keys(payloadB.data).length === 17
       && payloadB.data.nama_klien === 'Klien Uji 137 B'
       && payloadB.data.nama_pk === 'PK Satu 137'
       && payloadB.data.asal_surat === 'Lapas Uji 137'

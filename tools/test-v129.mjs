@@ -1,5 +1,5 @@
 // Uji v1.29 — Impor Pendampingan (dibangun sesudah v1.39,
-// APP_VERSION v1.41 (naik v1.31 Anev)). Jalankan dari root salinan uji:
+// APP_VERSION v1.42 (naik v1.42 nomor standar)). Jalankan dari root salinan uji:
 //   node tools/test-v129.mjs
 // Bagian DB terintegrasi + CSV memakai salinan di sandbox sementara;
 // DB utama tidak disentuh. Path bisa dioverride:
@@ -29,9 +29,9 @@ for (const f of ['server.js', 'public/app.js', 'tools/impor-pendampingan.mjs', '
 const srv = readFileSync('server.js', 'utf8');
 const app = readFileSync('public/app.js', 'utf8');
 const schema = readFileSync('db/schema.sql', 'utf8');
-cek('APP_VERSION tepat satu definisi = v1.41',
+cek('APP_VERSION tepat satu definisi = v1.42',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.41';"));
+  && app.includes("const APP_VERSION = 'v1.42';"));
 cek('menu Pendampingan sesudah Litmas di sidebar',
   app.indexOf("['litmas', 'Litmas'") >= 0
   && app.indexOf("['pendampingan', 'Pendampingan'") > app.indexOf("['litmas', 'Litmas'"));
