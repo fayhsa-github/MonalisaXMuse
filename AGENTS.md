@@ -237,6 +237,30 @@ Litmasnya terarsip — Admin TU tetap bisa menambah bukti alur untuk
 audit; impor/perbaikan tidak menempel ke klien/Litmas terarsip. Angka dashboard data normal tidak
 berubah (kolom baru NULL untuk semua baris lama).
 
+v1.35: Paket Perapihan UI (permintaan Fayhsa 13 Des 2026) — toolbar
+pencarian+filter ringkas di semua menu bertabel (19 toolbar +
+Referensi/Arsip/Manajemen User/log Admin Fonnte): pencarian menonjol,
+2 filter utama sejajar (HP 2 kolom), sisanya di "Filter lanjutan"
+berpenanda jumlah aktif, chip filter aktif + Reset filter; perilaku/
+parameter/angka filter tidak berubah. Dropdown panjang (≥8 opsi: PK,
+jenis Litmas/layanan, kecamatan/kelurahan, referensi, penjamin, dsb.)
+menjadi bisa diketik (searchable-select, panah/Enter/Esc, tanpa
+dependensi baru; elemen select asli tetap sumber nilai; pengecualian
+hanya picker klien — dropdown PK Tetapkan PK dan pencarian Litmas
+ajkSel/pbLSel ikut searchable). Pencarian klien di form
+(klienPickerHTML, semua pemakainya) jadi saran langsung saat mengetik
+(nama/no registrasi, 1 klik pilih; hasil eksak + saran-nama, TAPI
+saran berpenanda lewat_litmas disaring dari picker untuk semua peran
+supaya picker konsisten caseload /api/klien — klien luar caseload
+yang hanya ditunjuk lewat Litmas tidak muncul di form; Daftar Klien
+tetap menampilkannya berpenanda "via Litmas", endpoint tidak diubah);
+wizard registrasi
+menampilkan peringatan klien mirip saat mengetik nama. Teks keterangan
+dipangkas lagi (37 teks, tercatat tools/CATATAN-v135-teks.md; 3 pesan
+error berdetail internal diganti umum — butir 7). Murni public/app.js
++ public/style.css; server/skema/API tidak disentuh; kutipan login
+utuh; cetak tetap tabel/dokumen saja. Uji: tools/test-v135.mjs.
+
 ## Stack & cara jalan
 - Node.js ≥ 22 LTS (wajib — pakai `node:sqlite` bawaan), Express, SQLite lokal.
 - Database: `data/monalisa.db` — SATU-SATUNYA sumber kebenaran. Jangan buat database kedua.

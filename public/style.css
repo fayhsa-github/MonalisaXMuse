@@ -703,3 +703,50 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
   .table-wrap thead th{position:static}
   a{color:inherit;text-decoration:none}
 }
+
+/* ---------- v1.35 — Paket Perapihan UI ----------
+   Toolbar pencarian+filter ringkas (HP 2 kolom, filter lanjutan
+   dilipat), chip filter aktif, dropdown panjang bisa diketik, dan
+   saran klien di form. Warna tetap navy #0B1F3A + emas #C9A227. */
+.toolbar.tb-v135,.ref-toolbar.tb-v135{display:block;margin-bottom:12px}
+.tb-cari{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.tb-cari .search{flex:1;min-width:0}
+.tb-cari .search input{width:100%}
+.tb-toggle{white-space:nowrap;flex:none}
+.tb-badge{background:#C9A227;color:#0B1F3A;border-radius:9999px;min-width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;padding:0 5px;margin-left:4px}
+.tb-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;align-items:end}
+.tb-grid>*{min-width:0}
+.tb-grid select,.tb-grid input{width:100%;min-width:0}
+.tb-grid .chk{display:flex;align-items:center;gap:6px;padding:9px 10px;border:1px solid var(--hairline,#E3E8EE);border-radius:10px;background:#F6F9FC;font-size:13px;cursor:pointer}
+.tb-grid .chk input{width:auto}
+.tb-aksi{display:flex;gap:8px;align-items:center}
+.tb-lanjutan{margin-top:8px}
+.tb-chiprow{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+.tb-chip{background:#FBF3D9;color:#7A5E12;border:1px solid #E8D48A;border-radius:9999px;padding:4px 10px;font-size:12.5px;font-weight:600;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tb-chip:hover{background:#F6E8B8}
+.tb-reset{background:none;border:none;color:#0B1F3A;font-size:12.5px;font-weight:600;cursor:pointer;text-decoration:underline;padding:4px 2px}
+.tb-jenis{flex-wrap:wrap;gap:6px}
+@media(max-width:640px){
+  .tb-grid{grid-template-columns:1fr 1fr;gap:7px}
+  .tb-grid .chk{font-size:12.5px;padding:8px}
+  .tb-cari .search input{font-size:16px}
+  .tb-toggle{padding:8px 10px}
+}
+/* Dropdown panjang bisa diketik (searchable-select). */
+.ss-wrap{position:relative;width:100%}
+.ss-native{display:none!important}
+.ss-input{width:100%;padding-right:30px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%230B1F3A' stroke-width='2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center}
+.ss-list{display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:80;background:#fff;border:1px solid #E3E8EE;border-radius:12px;box-shadow:rgba(0,55,112,.16) 0 10px 28px;max-height:264px;overflow:auto;padding:5px}
+.ss-wrap.terbuka .ss-list{display:block}
+.ss-item{display:block;width:100%;text-align:left;background:none;border:none;padding:9px 10px;border-radius:8px;font-size:14px;color:#0D253D;cursor:pointer}
+.ss-item:hover,.ss-item.aktif{background:#F6F9FC}
+.ss-item.terpilih{font-weight:700;color:#0B1F3A;box-shadow:inset 3px 0 0 #C9A227}
+.ss-kosong{padding:10px;color:#697386;font-size:13.5px}
+/* Saran klien di form. */
+.picker-wrap{position:relative}
+.klien-saran{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:80;background:#fff;border:1px solid #E3E8EE;border-radius:12px;box-shadow:rgba(0,55,112,.16) 0 10px 28px;max-height:264px;overflow:auto;padding:5px}
+.klien-saran-item{display:block;width:100%;text-align:left;background:none;border:none;padding:9px 10px;border-radius:8px;font-size:14px;color:#0D253D;cursor:pointer}
+.klien-saran-item:hover,.klien-saran-item.aktif{background:#FBF3D9}
+@media print{
+  .toolbar,.ref-toolbar,.tb-chiprow,.ss-list,.klien-saran,.tb-jenis{display:none!important}
+}
