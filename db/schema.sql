@@ -764,7 +764,7 @@ CREATE INDEX IF NOT EXISTS idx_finalisasi_sidang ON finalisasi_laporan(sidang_id
 -- data baru terbentuk hanya lewat aksi "Terapkan" di aplikasi.
 CREATE TABLE IF NOT EXISTS perbaikan_data (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  jenis TEXT NOT NULL CHECK (jenis IN ('KLIEN','LITMAS','SIDANG_TPP')),
+  jenis TEXT NOT NULL CHECK (jenis IN ('KLIEN','LITMAS','SIDANG_TPP','KEDUDUKAN')),
   status TEXT NOT NULL DEFAULT 'MENUNGGU' CHECK (status IN ('MENUNGGU','DIPERBAIKI','DITOLAK')),
   alasan TEXT NOT NULL,
   data_json TEXT NOT NULL,

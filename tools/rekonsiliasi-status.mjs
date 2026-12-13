@@ -137,6 +137,26 @@ const JENIS_LITMAS_JALUR_PEMBIMBINGAN = ['PB', 'CB', 'CMB', 'ASIMILASI', 'ASIMIL
 const bebasMurniSQL = (k, pernahSQL, jalurSQL) => `(${jalurSQL(k)} AND NOT (${pernahSQL(k)}) AND (SELECT CASE WHEN MAX(CASE WHEN l.status='Selesai' THEN 1 ELSE 0 END)=1 AND MAX(json_extract(l.legacy_json,'$.tgl_ekspirasi')) < date('now','localtime') THEN 1 ELSE 0 END FROM litmas l WHERE l.klien_id IN (CAST(${k}.id AS TEXT), CAST(${k}.id AS TEXT)||'.0')${arsipLitSQL('l')}) = 1)`;
 
 
+// v1.38 butir 1 — cermin server.js kedudukanTahapAkhirTurunanSQL:
+// tahap akhir selesai bertanggal lewat = tgl_akhir turunan untuk
+// kandidat episode tunggal tanpa kedudukan PASCA lebih baru.
+const tahapAkhirTurunanSQL = (kh, k, episode, pasca) => `(
+  ${k}.tahap_bimbingan GLOB 'Tahap Akhir (selesai) — [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+  AND date(substr(${k}.tahap_bimbingan,-10)) = substr(${k}.tahap_bimbingan,-10)
+  AND substr(${k}.tahap_bimbingan,-10) < date('now','localtime')
+  AND ${kh}.status='Aktif'
+  AND (${kh}.tgl_akhir IS NULL OR TRIM(${kh}.tgl_akhir)='')
+  AND (${kh}.tgl_mulai IS NULL OR TRIM(${kh}.tgl_mulai)='' OR ${kh}.tgl_mulai <= substr(${k}.tahap_bimbingan,-10))
+  AND ${episode(kh)}
+  AND (SELECT COUNT(*) FROM kedudukan_hukum kh2 WHERE ${klienMatchSQL('kh2', k)}
+    AND kh2.status='Aktif' AND (kh2.tgl_akhir IS NULL OR TRIM(kh2.tgl_akhir)='')
+    AND ${episode('kh2')}) = 1
+  AND NOT EXISTS (SELECT 1 FROM kedudukan_hukum kh3 WHERE ${klienMatchSQL('kh3', k)}
+    AND kh3.id<>${kh}.id${arsipKhSQL('kh3') ? ' AND kh3.arsip_pada IS NULL' : ''} AND ${pasca('kh3')}
+    AND ((kh3.tgl_mulai IS NOT NULL AND TRIM(kh3.tgl_mulai)<>'' AND kh3.tgl_mulai > substr(${k}.tahap_bimbingan,-10))
+      OR (kh3.tgl_akhir IS NOT NULL AND TRIM(kh3.tgl_akhir)<>'' AND kh3.tgl_akhir > substr(${k}.tahap_bimbingan,-10))))
+)`;
+
 function parseArgs(argv) {
   const o = { db: resolve(ROOT, 'data/monalisa.db'), apply: false, json: false };
   for (let i = 0; i < argv.length; i++) {
@@ -183,7 +203,7 @@ function main() {
     const pernahSQL = (k) => `(${terdaftarSQL(k)} AND EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE ${klienMatchSQL('kh', k)} AND ${episode('kh')}))`;
     const jalurSQL = (k) => `(${pernahSQL(k)} OR EXISTS (SELECT 1 FROM litmas l WHERE l.klien_id IN (CAST(${k}.id AS TEXT), CAST(${k}.id AS TEXT)||'.0') AND l.jenis_litmas IN (${sqlInList(JENIS_LITMAS_JALUR_PEMBIMBINGAN)})${arsipLitSQL('l')}))`;
     const bebasSQL = (k) => bebasMurniSQL(k, pernahSQL, jalurSQL);
-    const aktifSQL = (k) => `(${terdaftarSQL(k)} AND EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE ${klienMatchSQL('kh', k)} AND kh.status='Aktif' AND ${k}.status<>'Selesai' AND (kh.tgl_akhir IS NULL OR kh.tgl_akhir >= date('now','localtime')) AND ${episode('kh')}))`;
+    const aktifSQL = (k) => `(${terdaftarSQL(k)} AND EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE ${klienMatchSQL('kh', k)} AND kh.status='Aktif' AND ${k}.status<>'Selesai' AND (kh.tgl_akhir IS NULL OR kh.tgl_akhir >= date('now','localtime')) AND ${episode('kh')} AND COALESCE(${tahapAkhirTurunanSQL('kh', k, episode, pasca)},0)=0))`;
     const adaLitmasSQL = (k) => `EXISTS (SELECT 1 FROM litmas l WHERE l.klien_id IN (CAST(${k}.id AS TEXT), CAST(${k}.id AS TEXT)||'.0')${arsipLitSQL('l')})`;
 
     const total = db.prepare(`SELECT COUNT(*) c FROM klien${klienArsipWhere}`).get().c;

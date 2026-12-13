@@ -750,3 +750,27 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
 @media print{
   .toolbar,.ref-toolbar,.tb-chiprow,.ss-list,.klien-saran,.tb-jenis{display:none!important}
 }
+
+/* ---------- v1.38 — Perbaikan Profil 360 + versi login ----------
+   Baris kedudukan: judul+badge melipat bersama, tombol di wadah aksi
+   sendiri. Di HP aksi turun jadi baris penuh di bawah isi, jadi teks
+   tidak terjepit vertikal dan badge tidak menimpa tombol. */
+.kedudukan-row{flex-wrap:wrap}
+.kedudukan-isi{flex:1 1 260px;min-width:0;overflow-wrap:anywhere}
+.kedudukan-judul{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.kedudukan-judul .badge{white-space:normal;text-align:center}
+.kedudukan-aksi{flex:0 1 auto;margin-left:auto;justify-content:flex-end}
+.kedudukan-aksi button{white-space:nowrap}
+@media(max-width:640px){
+  .kedudukan-row{flex-direction:column;gap:10px}
+  .kedudukan-isi{flex:1 1 auto;width:100%}
+  .kedudukan-aksi{margin-left:0;width:100%;justify-content:flex-start}
+  .kedudukan-aksi button{flex:1 1 auto}
+}
+/* Keadaan kosong penjamin yang jelas (bukan deretan '-'). */
+.penjamin-kosong{border:1px dashed var(--hairline);background:var(--canvas-soft);border-radius:12px;padding:14px 16px;margin:10px 0;color:var(--muted);font-size:13.5px;line-height:1.55}
+.penjamin-kosong b{display:block;color:var(--ink);font-size:14.5px;margin-bottom:2px}
+.penjamin-kosong span{display:block}
+/* Nomor versi di halaman login/ganti password (hanya nomor versi). */
+.login-version{margin:-18px 0 0;text-align:center;font-size:12px;color:var(--muted);letter-spacing:.04em}
+.login-version:empty{display:none}

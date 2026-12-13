@@ -720,7 +720,7 @@ function migrateV19() {
   try {
     db.exec(`CREATE TABLE IF NOT EXISTS perbaikan_data (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      jenis TEXT NOT NULL CHECK (jenis IN ('KLIEN','LITMAS','SIDANG_TPP')),
+      jenis TEXT NOT NULL CHECK (jenis IN ('KLIEN','LITMAS','SIDANG_TPP','KEDUDUKAN')),
       status TEXT NOT NULL DEFAULT 'MENUNGGU' CHECK (status IN ('MENUNGGU','DIPERBAIKI','DITOLAK')),
       alasan TEXT NOT NULL,
       data_json TEXT NOT NULL,
@@ -1436,6 +1436,52 @@ function migrateV137() {
   } catch (e) { console.log('Migrasi v1.37 dilewati:', e.message); }
 }
 migrateV137();
+
+// ---------- Migrasi v1.38 — jenis perbaikan KEDUDUKAN ----------
+// Butir 1: klien tahap-akhir-selesai yang ambigu (ada kedudukan
+// PASCA lebih baru / kandidat tidak tunggal) masuk Data Perlu
+// Perbaikan jenis KEDUDUKAN, tidak ditutup paksa. DB fresh dari
+// schema.sql lama membatasi jenis lewat CHECK — tabel dibangun
+// ulang sekali dengan CHECK diperluas, isi disalin utuh. DB legacy
+// hasil ekspor tidak punya CHECK itu, jadi tidak disentuh.
+function migrateV138() {
+  try {
+    const row = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='perbaikan_data'").get();
+    if (!row || !row.sql) return;
+    if (!/CHECK\s*\(\s*jenis\s+IN/i.test(row.sql) || row.sql.includes("'KEDUDUKAN'")) return;
+    const cols = db.prepare('PRAGMA table_info(perbaikan_data)').all().map(c => c.name);
+    const kolom = ['id', 'jenis', 'status', 'alasan', 'data_json', 'sumber', 'nama', 'no_register', 'hasil_json', 'created_at', 'diperbaiki_oleh', 'tgl_perbaiki', 'catatan_perbaikan']
+      .filter(c => cols.includes(c));
+    db.exec('BEGIN');
+    try {
+      db.exec(`CREATE TABLE perbaikan_data_v138 (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        jenis TEXT NOT NULL CHECK (jenis IN ('KLIEN','LITMAS','SIDANG_TPP','KEDUDUKAN')),
+        status TEXT NOT NULL DEFAULT 'MENUNGGU' CHECK (status IN ('MENUNGGU','DIPERBAIKI','DITOLAK')),
+        alasan TEXT NOT NULL,
+        data_json TEXT NOT NULL,
+        sumber TEXT,
+        nama TEXT,
+        no_register TEXT,
+        hasil_json TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+        diperbaiki_oleh INTEGER REFERENCES users(id),
+        tgl_perbaiki TEXT,
+        catatan_perbaikan TEXT
+      )`);
+      db.exec(`INSERT INTO perbaikan_data_v138 (${kolom.join(',')}) SELECT ${kolom.join(',')} FROM perbaikan_data`);
+      db.exec('DROP TABLE perbaikan_data');
+      db.exec('ALTER TABLE perbaikan_data_v138 RENAME TO perbaikan_data');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_perbaikan_jenis ON perbaikan_data(jenis)');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_perbaikan_status ON perbaikan_data(status)');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_perbaikan_nama ON perbaikan_data(nama)');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_perbaikan_no_register ON perbaikan_data(no_register)');
+      db.exec('COMMIT');
+      console.log('Migrasi v1.38: perbaikan_data menerima jenis KEDUDUKAN');
+    } catch (e) { db.exec('ROLLBACK'); throw e; }
+  } catch (e) { console.log('Migrasi v1.38 dilewati:', e.message); }
+}
+migrateV138();
 
 // ---------- Helper hak akses (v1.7) ----------
 // bolehAkses: baca matriks; null bila baris tidak ada (fallback ke aturan lama).
@@ -2422,15 +2468,81 @@ function bebasMurniSQL(k) {
   const lit = `l.klien_id IN (CAST(${k}.id AS TEXT), CAST(${k}.id AS TEXT)||'.0') AND l.arsip_pada IS NULL`;
   return `(${klienJalurPembimbinganSQL(k)} AND NOT (${klienPernahDibimbingSQL(k)}) AND (SELECT CASE WHEN MAX(CASE WHEN l.status='Selesai' THEN 1 ELSE 0 END)=1 AND MAX(json_extract(l.legacy_json,'$.tgl_ekspirasi')) < date('now','localtime') THEN 1 ELSE 0 END FROM litmas l WHERE ${lit}) = 1)`;
 }
+// v1.38 butir 1 — tahap akhir selesai = Berakhir di semua hitungan
+// (keputusan Fayhsa 13 Des 2026 10:26 WIB, pilihan a). Temuan uji:
+// 'Tahap Akhir (selesai) — 2023-03-25' sudah lewat tapi kedudukan
+// PASCA PB masih badge Aktif + 'Sedang dalam Pembimbingan' karena
+// tgl_akhir kedudukan kosong. Tanggal tahap-akhir itu menjadi
+// tgl_akhir TURUNAN hanya untuk kedudukan yang cocok persis:
+// episode pembimbingan Aktif, tgl_akhir kosong, satu-satunya
+// kandidat seperti itu, tgl_mulai tidak sesudah tanggal tahap, dan
+// TIDAK ada kedudukan PASCA lain yang lebih baru (tgl_mulai atau
+// tgl_akhir sesudah tanggal tahap — episode berikutnya berarti
+// tanggal tahap lama tidak boleh menutup kedudukan ini). Baris DB
+// TIDAK ditulis ulang; turunan hidup di predikat aktif bersama ini
+// (Beranda/Laporan/drill-down/caseload/wajib lapor) + cermin JS
+// kedudukanTahapAkhirTurunan (Profil 360/daftar klien) +
+// tools/rekonsiliasi-status.mjs — ubah keempatnya bersama. Yang
+// ambigu (kandidat tidak tunggal / ada PASCA lebih baru) tidak
+// ditutup paksa: tetap Aktif dan masuk Data Perlu Perbaikan jenis
+// KEDUDUKAN (seedPerbaikanTahapAkhirV138 di bawah). Kedudukan
+// riwayat PASCA yang sudah Selesai sebelum tanggal tahap (mis.
+// Asimilasi lalu PB) bukan penghalang — urutannya masuk akal.
+// Pola teks ketat: 'Tahap Akhir (3/4-selesai) — …' TIDAK ikut.
+// Pemakai SQL WAJIB COALESCE(...,0)=0, bukan NOT (...): tahap_bimbingan
+// NULL membuat predikat NULL dan NOT NULL ikut membuang klien aktif
+// tanpa data tahap (teruji: Aktif 1.566, bukan 1.856).
+function tahapAkhirSelesaiTgl(tahapBimbingan) {
+  const m = /^Tahap Akhir \(selesai\) — (\d{4}-\d{2}-\d{2})$/.exec(String(tahapBimbingan || '').trim());
+  if (!m) return null;
+  const d = new Date(m[1] + 'T00:00:00Z');
+  if (isNaN(d) || d.toISOString().slice(0, 10) !== m[1]) return null;
+  return m[1] < hariIniLocal() ? m[1] : null;
+}
+function kedudukanTahapAkhirTurunanSQL(kh, k) {
+  const tgl = `substr(${k}.tahap_bimbingan,-10)`;
+  return `(${k}.tahap_bimbingan GLOB 'Tahap Akhir (selesai) — [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+    AND date(${tgl}) = ${tgl} AND ${tgl} < date('now','localtime')
+    AND ${kh}.status='Aktif' AND (${kh}.tgl_akhir IS NULL OR TRIM(${kh}.tgl_akhir)='')
+    AND (${kh}.tgl_mulai IS NULL OR TRIM(${kh}.tgl_mulai)='' OR ${kh}.tgl_mulai <= ${tgl})
+    AND ${episodePembimbinganSQL(kh)}
+    AND (SELECT COUNT(*) FROM kedudukan_hukum kh2 WHERE ${klienMatchSQL('kh2', k)}
+      AND kh2.status='Aktif' AND (kh2.tgl_akhir IS NULL OR TRIM(kh2.tgl_akhir)='')
+      AND ${episodePembimbinganSQL('kh2')}) = 1
+    AND NOT EXISTS (SELECT 1 FROM kedudukan_hukum kh3 WHERE ${klienMatchSQL('kh3', k)}
+      AND kh3.id <> ${kh}.id AND kh3.arsip_pada IS NULL AND ${pascaTurunanSQL('kh3')}
+      AND ((kh3.tgl_mulai IS NOT NULL AND TRIM(kh3.tgl_mulai)<>'' AND kh3.tgl_mulai > ${tgl})
+        OR (kh3.tgl_akhir IS NOT NULL AND TRIM(kh3.tgl_akhir)<>'' AND kh3.tgl_akhir > ${tgl}))))`;
+}
+// Cermin JS kedudukanTahapAkhirTurunanSQL. semuaKedudukan = seluruh
+// kedudukan klien ini (tanpa yang terarsip) untuk uji kandidat
+// tunggal + PASCA lebih baru; tahap turunan tiap baris dihitung
+// tahapKedudukan bila tahap_turunan belum ada.
+function kedudukanTahapAkhirTurunan(kh, klien, semuaKedudukan) {
+  const tgl = tahapAkhirSelesaiTgl(klien && klien.tahap_bimbingan);
+  if (!tgl || !kh) return null;
+  if (kh.status !== 'Aktif' || (kh.tgl_akhir && String(kh.tgl_akhir).trim())) return null;
+  if (kh.tgl_mulai && String(kh.tgl_mulai).trim() && kh.tgl_mulai > tgl) return null;
+  if (!episodePembimbingan(kh)) return null;
+  const daftar = (semuaKedudukan || []).filter(x => !x.arsip_pada);
+  const kandidat = daftar.filter(x => x.status === 'Aktif'
+    && !(x.tgl_akhir && String(x.tgl_akhir).trim()) && episodePembimbingan(x));
+  if (kandidat.length !== 1 || String(kandidat[0].id) !== String(kh.id)) return null;
+  const adaBaru = daftar.some(x => String(x.id) !== String(kh.id)
+    && (x.tahap_turunan || tahapKedudukan(x)) === 'PASCA_AJUDIKASI'
+    && ((x.tgl_mulai && String(x.tgl_mulai).trim() && x.tgl_mulai > tgl)
+      || (x.tgl_akhir && String(x.tgl_akhir).trim() && x.tgl_akhir > tgl)));
+  return adaBaru ? null : tgl;
+}
 function klienAktifSQL(k) {
-  return `(${terdaftarPembimbinganSQL(k)} AND EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE ${klienMatchSQL('kh', k)} AND kh.status='Aktif' AND ${k}.status<>'Selesai' AND (kh.tgl_akhir IS NULL OR kh.tgl_akhir >= date('now','localtime')) AND ${episodePembimbinganSQL('kh')}))`;
+  return `(${terdaftarPembimbinganSQL(k)} AND EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE ${klienMatchSQL('kh', k)} AND kh.status='Aktif' AND ${k}.status<>'Selesai' AND (kh.tgl_akhir IS NULL OR kh.tgl_akhir >= date('now','localtime')) AND ${episodePembimbinganSQL('kh')} AND COALESCE(${kedudukanTahapAkhirTurunanSQL('kh', k)},0)=0))`;
 }
 // Aktif TERVERIFIKASI: aktif baru yang kedudukannya tertaut ke registrasi
 // B1 SELESAI dengan dasar_hukum_nomor terisi (0 untuk data lama).
 function klienAktifTerverifikasiSQL(k) {
   // v1.28 — tetap himpunan bagian dari aktif: episode pembimbingan
   // (whitelist) DAN tertaut B1 SELESAI berdasar hukum.
-  return `(${terdaftarPembimbinganSQL(k)} AND EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE ${klienMatchSQL('kh', k)} AND kh.status='Aktif' AND ${k}.status<>'Selesai' AND (kh.tgl_akhir IS NULL OR kh.tgl_akhir >= date('now','localtime')) AND ${episodePembimbinganSQL('kh')} AND EXISTS (SELECT 1 FROM registrasi r WHERE r.kedudukan_id=kh.id AND r.tahap='SELESAI' AND r.dasar_hukum_nomor IS NOT NULL AND TRIM(r.dasar_hukum_nomor)<>'')))`;
+  return `(${terdaftarPembimbinganSQL(k)} AND EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE ${klienMatchSQL('kh', k)} AND kh.status='Aktif' AND ${k}.status<>'Selesai' AND (kh.tgl_akhir IS NULL OR kh.tgl_akhir >= date('now','localtime')) AND ${episodePembimbinganSQL('kh')} AND COALESCE(${kedudukanTahapAkhirTurunanSQL('kh', k)},0)=0 AND EXISTS (SELECT 1 FROM registrasi r WHERE r.kedudukan_id=kh.id AND r.tahap='SELESAI' AND r.dasar_hukum_nomor IS NOT NULL AND TRIM(r.dasar_hukum_nomor)<>'')))`;
 }
 // Tahap turunan SATU baris kedudukan (cermin JS dari tahapTurunanSQL).
 // kh boleh {id?, klien_id, program}; tanpa id, cabang B1 dilewati.
@@ -2466,11 +2578,14 @@ function tahapKedudukan(kh) {
 // Apakah SATU kedudukan ini membuat kliennya aktif (definisi baru)?
 // v1.25 — parameter `terdaftar`: kedudukan sintesis milik klien
 // Litmas-saja TIDAK membuat kliennya aktif (rancangan §1.5 butir 5).
-function kedudukanAktifBaru(kh, statusKlien, terdaftar = true) {
+function kedudukanAktifBaru(kh, statusKlien, terdaftar = true, tglAkhirTurunan = null) {
   if (terdaftar === false) return false;
   if (!kh || kh.status !== 'Aktif') return false;
   if (statusKlien === 'Selesai') return false;
   if (kh.tgl_akhir && kh.tgl_akhir < hariIniLocal()) return false;
+  // v1.38 butir 1 — tgl_akhir turunan tahap-akhir-selesai sudah lewat:
+  // kedudukan ini Berakhir, tidak membuat klien aktif.
+  if (tglAkhirTurunan && tglAkhirTurunan < hariIniLocal()) return false;
   // v1.28 — episode pembimbingan (whitelist Diversi/PB/CB/CMB), bukan
   // lagi tahap PASCA: kedudukan ASIMILASI Aktif tidak membuat aktif.
   return episodePembimbingan(kh);
@@ -2537,6 +2652,91 @@ function klienKeaktifan(klienId) {
     const jalur = db.prepare(`SELECT COUNT(*) c FROM klien k WHERE k.id=? AND ${klienJalurPembimbinganSQL('k')}`).get(klienId);
     return (jalur && jalur.c > 0) ? 'belum_aktif' : 'litmas_saja';
   } catch (e) { return 'berakhir'; }
+}
+// v1.38 — fase registrasi AWAL (temuan Fayhsa 13 Des 2026): checklist
+// verifikasi + tolak pendaftaran hanya urusan penerimaan berkas.
+// Klien yang sudah terdaftar pembimbingan / sedang dibimbing / sudah
+// berakhir tidak boleh lagi diubah checklist-nya atau ditolak
+// pendaftarannya — di Profil 360 bloknya tidak tampil (gerbang fase
+// sebelum gerbang peran), dan API di bawah menolak dengan 409 supaya
+// penolakan tidak bisa menimpa status klien yang sudah berjalan.
+// Bukti fase lewat (salah satu cukup): keaktifan turunan aktif/
+// berakhir; status tersimpan Selesai/Ditolak; no_register_lama
+// berkode pembimbingan (aturan noreg v1.25); registrasi terakhir
+// sudah TERDAFTAR ke atas / SELESAI / DITOLAK. Status tersimpan
+// 'Pembimbingan' saja TIDAK cukup: klien baru wizard program
+// Pasca-Ajudikasi langsung bercermin 'Pembimbingan' padahal belum
+// terdaftar, dan checklist + penolakan wizard-nya harus tetap jalan.
+// Cermin frontend: faseRegistrasiAwal di public/app.js — ubah bersama.
+function faseRegistrasiAwalKlien(k) {
+  if (!k) return false;
+  const keaktifan = klienKeaktifan(k.id);
+  if (keaktifan === 'aktif' || keaktifan === 'berakhir') return false;
+  if (k.status === 'Selesai' || k.status === 'Ditolak') return false;
+  if (KODE_NOREG_PEMBIMBINGAN.includes(kodeNoregLama(k))) return false;
+  try {
+    const reg = db.prepare('SELECT tahap FROM registrasi WHERE klien_id=? ORDER BY id DESC LIMIT 1').get(k.id);
+    if (reg && ['TERDAFTAR', 'PENJAMIN', 'LAYANAN', 'PK_DITUGASKAN', 'SELESAI', 'DITOLAK'].includes(reg.tahap)) return false;
+  } catch (e) { /* tabel registrasi belum ada di DB sangat lama */ }
+  return true;
+}
+// v1.38 butir 1 — klien tahap-akhir-selesai yang AMBIGU masuk Data
+// Perlu Perbaikan jenis KEDUDUKAN (idempotent, jalan tiap start
+// sebelum listen): terdaftar + belum selesai + aktif hanya karena
+// episode Aktif tanpa tgl_akhir, tetapi turunan tidak cocok
+// (kandidat tidak tunggal / ada kedudukan PASCA lebih baru /
+// kandidat mulai sesudah tanggal tahap). Yang cocok (199 dari 200
+// di DB terintegrasi) tidak dibuatkan baris — mereka Berakhir
+// turunan. Baris yang sudah ada (status apa pun) tidak diduplikat,
+// jadi keputusan petugas (diperbaiki/ditolak) tidak dihidupkan lagi.
+function seedPerbaikanTahapAkhirV138() {
+  try {
+    const klienRows = db.prepare(`SELECT k.*, u.nama AS pk_nama FROM klien k
+      LEFT JOIN users u ON u.id=k.pk_id
+      WHERE k.arsip_pada IS NULL AND k.status<>'Selesai'
+      AND k.tahap_bimbingan GLOB 'Tahap Akhir (selesai) — [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'`).all();
+    let dibuat = 0;
+    for (const k of klienRows) {
+      const tgl = tahapAkhirSelesaiTgl(k.tahap_bimbingan);
+      if (!tgl || !terdaftarPembimbingan(k)) continue;
+      const ked = db.prepare(`SELECT kh.*, ${tahapTurunanSQL('kh')} AS tahap_turunan
+        FROM kedudukan_hukum kh WHERE kh.arsip_pada IS NULL
+        AND kh.klien_id IN (CAST(? AS TEXT), CAST(? AS TEXT)||'.0') ORDER BY kh.id`).all(String(k.id), String(k.id));
+      const kandidat = ked.filter(x => x.status === 'Aktif'
+        && !(x.tgl_akhir && String(x.tgl_akhir).trim()) && episodePembimbingan(x));
+      if (!kandidat.length) continue;
+      // Aktif lewat episode lain yang tanggal akhirnya belum lewat:
+      // tahap lama tidak relevan, bukan ambigu.
+      if (ked.some(x => x.status === 'Aktif' && x.tgl_akhir && x.tgl_akhir >= hariIniLocal()
+        && episodePembimbingan(x))) continue;
+      if (kandidat.some(x => kedudukanTahapAkhirTurunan(x, k, ked))) continue;
+      const ada = db.prepare(`SELECT 1 AS ada FROM perbaikan_data
+        WHERE jenis='KEDUDUKAN' AND CAST(json_extract(data_json,'$.klien_id') AS INTEGER)=? LIMIT 1`).get(k.id);
+      if (ada) continue;
+      const x = kandidat[0];
+      const adaBaru = ked.some(y => String(y.id) !== String(x.id)
+        && y.tahap_turunan === 'PASCA_AJUDIKASI'
+        && ((y.tgl_mulai && y.tgl_mulai > tgl) || (y.tgl_akhir && y.tgl_akhir > tgl)));
+      const sebab = kandidat.length > 1
+        ? 'ada lebih dari satu kedudukan pembimbingan Aktif tanpa tanggal akhir'
+        : adaBaru
+          ? 'ada kedudukan Pasca-Ajudikasi lain yang lebih baru dari tanggal tahap akhir itu'
+          : 'kedudukan Aktifnya mulai sesudah tanggal tahap akhir itu';
+      const alasan = `Tahap akhir selesai — ${tgl} sudah lewat, tetapi ${sebab}, jadi kedudukan ${x.program} yang masih Aktif tanpa tanggal akhir tidak ditutup otomatis. Periksa riwayat kedudukan klien ini, lalu tentukan tanggal akhir yang benar.`;
+      db.prepare(`INSERT INTO perbaikan_data (jenis,status,alasan,data_json,sumber,nama,no_register)
+        VALUES ('KEDUDUKAN','MENUNGGU',?,?,?,?,?)`).run(
+        alasan,
+        JSON.stringify({
+          klien_id: k.id, kedudukan_id: x.id, nama: k.nama,
+          no_register_lama: k.no_register_lama || null,
+          program: x.program, jenis_kedudukan: x.jenis || null,
+          tgl_tahap_akhir: tgl, tgl_akhir: tgl, pk: k.pk_nama || null,
+        }),
+        'Tahap akhir selesai (data lama)', k.nama, k.no_register_lama || k.no_registrasi || null);
+      dibuat++;
+    }
+    if (dibuat) console.log(`v1.38: ${dibuat} baris Data Perlu Perbaikan KEDUDUKAN dibuat (tahap akhir ambigu)`);
+  } catch (e) { console.log('v1.38 seed perbaikan tahap akhir dilewati:', e.message); }
 }
 // Cermin JS dari predikat di atas (dipakai tambahKeaktifan + klienDetail).
 // terdaftarPembimbingan: noreg dulu (tanpa query tambahan untuk 5.300
@@ -3541,7 +3741,13 @@ app.get('/api/klien', requireAuth, (req, res) => {
       // PB/CB/CMB/Diversi), bukan sekadar terdaftar noreg.
       const terdaftar = terdaftarPembimbingan(k);
       pernah = pernahDibimbing(k);
-      const daftar = db.prepare(`SELECT kh.*, ${tahapTurunanSQL('kh')} AS tahap_turunan, ${episodePembimbinganSQL('kh')} AS episode_pembimbingan FROM kedudukan_hukum kh WHERE kh.klien_id IN (CAST(? AS TEXT), CAST(? AS TEXT)||'.0') AND kh.status='Aktif' AND kh.arsip_pada IS NULL AND (kh.tgl_akhir IS NULL OR kh.tgl_akhir >= date('now','localtime')) ORDER BY kh.id DESC`).all(String(k.id), String(k.id));
+      // v1.38 butir 1 — ambil semua kedudukan (bukan hanya Aktif belum
+      // lewat) supaya turunan tahap-akhir bisa menilai kandidat
+      // tunggal + kedudukan PASCA yang lebih baru, sama seperti SQL.
+      const semuaKed = db.prepare(`SELECT kh.*, ${tahapTurunanSQL('kh')} AS tahap_turunan, ${episodePembimbinganSQL('kh')} AS episode_pembimbingan FROM kedudukan_hukum kh WHERE kh.klien_id IN (CAST(? AS TEXT), CAST(? AS TEXT)||'.0') AND kh.arsip_pada IS NULL ORDER BY kh.id DESC`).all(String(k.id), String(k.id));
+      const daftar = semuaKed.filter(x => x.status === 'Aktif'
+        && (!x.tgl_akhir || x.tgl_akhir >= hariIniLocal())
+        && !kedudukanTahapAkhirTurunan(x, k, semuaKed));
       // v1.28 — kedAktif = episode pembimbingan (whitelist), bukan PASCA.
       const cocok = daftar.find(x => x.episode_pembimbingan);
       if (cocok && k.status !== 'Selesai' && terdaftar) {
@@ -3707,13 +3913,24 @@ function klienDetail(k) {
   // v1.25 — kedudukan sintesis milik klien Litmas-saja tidak aktif (§1.5
   // butir 5): hitung terdaftar sekali untuk semua kedudukan klien ini.
   const terdaftarDetail = terdaftarPembimbingan(k);
-  const kedudukanV122 = kedudukan.map(x => {
+  const kedudukanTahap = kedudukan.map(x => ({ ...x, tahap_turunan: tahapKedudukan(x) }));
+  const kedudukanV122 = kedudukanTahap.map(x => {
     let reg = null;
     try { reg = db.prepare(`SELECT * FROM registrasi WHERE kedudukan_id=? ORDER BY (tahap='SELESAI') DESC, id DESC LIMIT 1`).get(x.id) || null; } catch (e) { /* abaikan */ }
+    // v1.38 butir 1 — status turunan kedudukan: Berakhir bila
+    // tgl_akhir tersimpan sudah lewat (17 kedudukan PASCA Aktif di DB
+    // terintegrasi) atau tgl_akhir turunan tahap-akhir-selesai cocok
+    // (199 dari 200); status tersimpan tidak ditulis ulang.
+    const tglAkhirTurunan = terdaftarDetail && k.status !== 'Selesai'
+      ? kedudukanTahapAkhirTurunan(x, k, kedudukanTahap) : null;
+    const berakhirTurunan = x.status === 'Aktif'
+      && ((x.tgl_akhir && x.tgl_akhir < hariIniLocal()) || !!tglAkhirTurunan);
     return {
       ...x,
-      tahap_turunan: tahapKedudukan(x),
-      is_aktif_baru: kedudukanAktifBaru(x, k.status, terdaftarDetail) ? 1 : 0,
+      tahap_turunan: x.tahap_turunan,
+      tgl_akhir_turunan: tglAkhirTurunan,
+      status_turunan: berakhirTurunan ? 'Berakhir' : (x.status || 'Aktif'),
+      is_aktif_baru: kedudukanAktifBaru(x, k.status, terdaftarDetail, tglAkhirTurunan) ? 1 : 0,
       dasar_hukum_jenis: reg ? reg.dasar_hukum_jenis : null,
       dasar_hukum_nomor: reg ? reg.dasar_hukum_nomor : null,
       dasar_hukum_tanggal: reg ? reg.dasar_hukum_tanggal : null,
@@ -3837,7 +4054,17 @@ app.get('/api/klien/:id/kedudukan', requireAuth, (req, res) => {
   if (k === 'forbidden') return res.status(403).json({ error: 'Klien ini bukan caseload Anda / bukan seksi Anda' });
   // v1.20.5: String(k.id) — pola v1.20.1; kedudukan_hukum.klien_id TEXT di
   // DB snapshot (INTEGER di live), param angka mengembalikan 0 baris.
-  res.json(db.prepare('SELECT kh.*, u.nama AS pk_nama FROM kedudukan_hukum kh LEFT JOIN users u ON u.id=kh.pk_id WHERE kh.arsip_pada IS NULL AND kh.klien_id IN (?, ?||\'.0\') ORDER BY kh.tgl_mulai ASC, kh.id ASC').all(String(k.id), String(k.id)));
+  const rows = db.prepare('SELECT kh.*, u.nama AS pk_nama FROM kedudukan_hukum kh LEFT JOIN users u ON u.id=kh.pk_id WHERE kh.arsip_pada IS NULL AND kh.klien_id IN (?, ?||\'.0\') ORDER BY kh.tgl_mulai ASC, kh.id ASC').all(String(k.id), String(k.id));
+  // v1.38 butir 1 — status turunan sama seperti Profil 360.
+  const rowsTahap = rows.map(x => ({ ...x, tahap_turunan: tahapKedudukan(x) }));
+  const terdaftar = terdaftarPembimbingan(k);
+  res.json(rowsTahap.map(x => {
+    const tglAkhirTurunan = terdaftar && k.status !== 'Selesai'
+      ? kedudukanTahapAkhirTurunan(x, k, rowsTahap) : null;
+    const berakhir = x.status === 'Aktif'
+      && ((x.tgl_akhir && x.tgl_akhir < hariIniLocal()) || !!tglAkhirTurunan);
+    return { ...x, tgl_akhir_turunan: tglAkhirTurunan, status_turunan: berakhir ? 'Berakhir' : (x.status || 'Aktif') };
+  }));
 });
 // Sinkronisasi klien ke kedudukan aktif.
 // v1.24 — SATU-SATUNYA tempat yang menulis status tersimpan dari keadaan
@@ -3915,6 +4142,8 @@ app.post('/api/klien/:id/checklist', requireAuth, (req, res) => {
   const k = getKlienFor(req.user, req.params.id);
   if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
   if (k === 'forbidden') return res.status(403).json({ error: 'Klien ini bukan caseload Anda / bukan seksi Anda' });
+  // v1.38 — gerbang fase: verifikasi kelengkapan hanya fase registrasi awal.
+  if (!faseRegistrasiAwalKlien(k)) return res.status(409).json({ error: 'Checklist verifikasi hanya untuk fase registrasi awal. Klien ini sudah terdaftar / dalam pembimbingan / berakhir.' });
   const b = req.body || {};
   if (!b.jenis_dokumen) return res.status(400).json({ error: 'jenis_dokumen wajib diisi' });
   // Upsert per jenis_dokumen: satu baris per jenis dokumen per klien.
@@ -3938,6 +4167,9 @@ app.post('/api/klien/:id/penolakan', requireAuth, requireMatrix('klien', 'buat',
   if (k === 'forbidden') return res.status(403).json({ error: 'Klien ini bukan caseload Anda / bukan seksi Anda' });
   const alasan = (req.body || {}).alasan || '';
   if (!alasan) return res.status(400).json({ error: 'alasan penolakan wajib diisi' });
+  // v1.38 — gerbang fase: tolak pendaftaran hanya fase registrasi awal;
+  // klien terdaftar/pembimbingan/berakhir tidak bisa ditolak lagi.
+  if (!faseRegistrasiAwalKlien(k)) return res.status(409).json({ error: 'Penolakan pendaftaran hanya untuk fase registrasi awal. Klien ini sudah terdaftar / dalam pembimbingan / berakhir.' });
   db.prepare("UPDATE klien SET status='Ditolak', updated_at=datetime('now','localtime') WHERE id=?").run(k.id);
   logAkt(k.id, req.user.id, 'Registrasi ditolak', alasan);
   res.json({ ok: true });
@@ -6668,6 +6900,29 @@ function perbaikanPenjamin(klienId, d, normRef, userId) {
   };
   return imporPenjamin(klienId, b, userId);
 }
+// KEDUDUKAN (v1.38 butir 1): petugas sudah memeriksa riwayat dan
+// menentukan tanggal akhir yang benar (field tgl_akhir, bawaan
+// tanggal tahap akhir) — kedudukan ditutup dengan tanggal itu.
+// Tanggal masa depan berarti pembimbingan memang masih berjalan:
+// kedudukan tetap Aktif dengan tgl_akhir terisi, bukan ditutup.
+function perbaikanTerapkanKedudukan(d, body, req, perbaikanId) {
+  const klienId = Number(d.klien_id), kedudukanId = Number(d.kedudukan_id);
+  const tglAkhir = String(d.tgl_akhir || d.tgl_tahap_akhir || '').slice(0, 10);
+  if (!klienId || !kedudukanId) throw new Error('Baris perbaikan kedudukan tidak menunjuk klien/kedudukan');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tglAkhir) || isNaN(new Date(tglAkhir + 'T00:00:00Z'))
+    || new Date(tglAkhir + 'T00:00:00Z').toISOString().slice(0, 10) !== tglAkhir) {
+    throw new Error('Tanggal akhir kedudukan tidak valid');
+  }
+  const ked = db.prepare(`SELECT * FROM kedudukan_hukum WHERE id=?
+    AND klien_id IN (CAST(? AS TEXT), CAST(? AS TEXT)||'.0')`).get(kedudukanId, String(klienId), String(klienId));
+  if (!ked) throw new Error('Kedudukan tidak ditemukan untuk klien ini');
+  if (ked.arsip_pada) throw new Error('Kedudukan ini terarsip — pulihkan dulu dari menu Arsip');
+  const statusBaru = tglAkhir < hariIniLocal() ? 'Selesai' : 'Aktif';
+  db.prepare('UPDATE kedudukan_hukum SET tgl_akhir=?, status=? WHERE id=?').run(tglAkhir, statusBaru, ked.id);
+  logAkt(klienId, req.user.id, 'Perbaikan kedudukan diterapkan',
+    `Kedudukan ${ked.program} ditutup/ditetapkan berakhir ${tglAkhir} dari Data Perlu Perbaikan #${perbaikanId} (tahap akhir selesai ambigu)`);
+  return { klien_id: klienId, kedudukan_id: ked.id, tgl_akhir: tglAkhir, status_kedudukan: statusBaru };
+}
 // KLIEN: tambah kedudukan ke klien yang dipilih, atau buat klien baru.
 function perbaikanTerapkanKlien(d, body, req, perbaikanId) {
   const nama = (d.nama || '').trim();
@@ -6985,7 +7240,7 @@ app.get('/api/perbaikan/ringkasan', requireAuth, requireMatrix('perbaikan', 'lih
   // global (statistik kualitas data admin, bukan data personal).
   const sc = perbaikanScopeWhere(req.user, 'p');
   const perJenis = {};
-  for (const j of ['KLIEN', 'LITMAS', 'SIDANG_TPP']) {
+  for (const j of ['KLIEN', 'LITMAS', 'SIDANG_TPP', 'KEDUDUKAN']) {
     perJenis[j] = {
       menunggu: db.prepare(`SELECT COUNT(*) c FROM perbaikan_data p WHERE p.jenis=? AND p.status='MENUNGGU' AND ${sc.where}`).get(j, ...sc.params).c,
       diperbaiki: db.prepare(`SELECT COUNT(*) c FROM perbaikan_data p WHERE p.jenis=? AND p.status='DIPERBAIKI' AND ${sc.where}`).get(j, ...sc.params).c,
@@ -7058,6 +7313,7 @@ app.put('/api/perbaikan/:id', requireAuth, requireMatrix('perbaikan', 'ubah', ..
   if (row.jenis === 'KLIEN') { nama = (data.nama || '').trim(); noRegister = (data.no_register_lama || data.no_register_litmas_lama || data.no_registrasi || '').trim(); }
   if (row.jenis === 'LITMAS') { nama = (data.klien_nama || '').trim(); noRegister = (data.no_permintaan || '').trim(); }
   if (row.jenis === 'SIDANG_TPP') { nama = (data.klien_nama || '').trim(); noRegister = (data.no_register_litmas || '').trim(); }
+  if (row.jenis === 'KEDUDUKAN') { nama = (data.nama || '').trim(); noRegister = (data.no_register_lama || '').trim(); }
   db.prepare('UPDATE perbaikan_data SET data_json=?, nama=?, no_register=? WHERE id=?').run(JSON.stringify(data), nama, noRegister, row.id);
   res.json({ ok: true, id: row.id });
 });
@@ -7075,6 +7331,7 @@ app.post('/api/perbaikan/:id/selesaikan', requireAuth, requireMatrix('perbaikan'
       if (row.jenis === 'KLIEN') h = perbaikanTerapkanKlien(d, body, req, row.id);
       else if (row.jenis === 'LITMAS') h = perbaikanTerapkanLitmas(d, body, req, row.id);
       else if (row.jenis === 'SIDANG_TPP') h = perbaikanTerapkanSidang(d, body, req, row.id);
+      else if (row.jenis === 'KEDUDUKAN') h = perbaikanTerapkanKedudukan(d, body, req, row.id);
       else throw new Error('Jenis perbaikan tidak dikenal: ' + row.jenis);
       // Penanda DIPERBAIKI ditulis dalam transaksi yang sama — gagal di
       // tengah = data tidak tertulis DAN status tetap MENUNGGU.
@@ -10453,6 +10710,8 @@ app.put('/api/litmas/:id/hasil-diversi', requireAuth, (req, res) => {
 
 // ---------- Fallback & start ----------
 app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+// v1.38 butir 1 — baris perbaikan tahap-akhir ambigu (idempotent).
+seedPerbaikanTahapAkhirV138();
 app.listen(PORT, () => {
   console.log(`MONALISA berjalan di http://localhost:${PORT} — login awal: admin / admin123 (wajib ganti password)`);
   // Khusus uji otomatis (NODE_ENV=test): jalankan sapu deadline sekali

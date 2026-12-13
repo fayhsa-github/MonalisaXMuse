@@ -343,6 +343,56 @@ DOCX-nya (baris yang sama dilengkapi). Uji:
 tools/test-v137.mjs (mock Apps Script server lokal) +
 apps-script-sprint/test-mock.mjs (stub layanan Google).
 
+v1.38: Paket Perbaikan Profil 360 + versi di login (temuan uji Fayhsa
+13 Des 2026 09:56–09:57 WIB). (1) Keputusan Fayhsa 13 Des 2026
+10:26 WIB pilihan (a): 'Tahap Akhir (selesai) — YYYY-MM-DD' yang
+sudah lewat = tgl_akhir TURUNAN untuk kedudukan episode pembimbingan
+Aktif tanpa tgl_akhir yang kandidatnya tunggal dan tanpa kedudukan
+PASCA lain yang lebih baru dari tanggal tahap (riwayat PASCA lama
+yang selesai sebelum tanggal tahap bukan penghalang; pola
+'3/4-selesai' tidak ikut) — klien Berakhir di SEMUA hitungan
+(klienAktifSQL bersama Beranda/Laporan/drill-down/caseload/wajib
+lapor; cermin JS Profil 360/daftar klien; tools/
+rekonsiliasi-status.mjs; pemakai SQL wajib COALESCE(...,0)=0, bukan
+NOT, karena tahap_bimbingan NULL membuat predikat NULL). Baris DB
+tidak ditulis ulang. DB terintegrasi 13 Des 2026: 199 dari 200
+tertutup turunan (Aktif 2.055→1.856, Berakhir 3.955→4.154 =
+pembimbingan 3.143 + Bebas Murni 1.011, total tetap 9.691); 1 yang
+ambigu (ada PASCA lebih baru) tetap Aktif dan masuk Data Perlu
+Perbaikan jenis baru KEDUDUKAN (seed idempotent saat start,
+migrateV138 memperluas CHECK perbaikan_data; Terapkan menutup
+kedudukan dengan tanggal akhir yang dikonfirmasi petugas).
+Kedudukan tersimpan Aktif yang tgl_akhir-nya sudah lewat (17 di DB
+terintegrasi; hitungannya sudah Berakhir sebelum v1.38) kini badge
+Profil 360-nya Berakhir turunan (status_turunan). (2) Layout baris kedudukan di HP: badge
+masuk baris judul yang melipat, tombol Tutup Kedudukan/Arsipkan/
+Ubah Assign di wadah aksi sendiri yang turun jadi baris penuh di
+HP — teks tidak terjepit vertikal, badge tidak menimpa tombol.
+(3) Penjamin kosong tampil sebagai keadaan kosong yang jelas
+(kotak penjamin-kosong) di Ringkasan Penjamin tahap Litmas, bagian
+Penjamin (termasuk ada riwayat tapi tidak ada yang aktif), dan
+cetak laporan — bukan deretan '-'; data sebagian tetap tampil apa
+adanya, termasuk penjamin Litmas tanpa nama (Ringkasan/cetak
+memilih Litmas ber-field penjamin apa pun lewat penjaminLitmasDari:
+37 klien DB terintegrasi ber-KTP/KK/alamat/pernyataan tanpa nama +
+8 hanya hubungan/tempat-tgl-lahir/telp; teks kosong hanya bila
+benar-benar tidak ada data penjamin). Cermin rekonsiliasi butir 1
+menyaring arsip_pada di subkueri PASCA-lebih-baru sama seperti
+server. (4) Checklist verifikasi + tolak pendaftaran di Profil 360
+hanya tampil fase registrasi awal untuk peran apa pun (gerbang fase
+faseRegistrasiAwal sebelum gerbang peran canReg v1.27.1; fase lewat
+= keaktifan aktif/berakhir, status Selesai/Ditolak, noreg lama
+berkode pembimbingan, atau registrasi terakhir TERDAFTAR ke atas;
+status tersimpan 'Pembimbingan' saja tidak cukup karena klien baru
+wizard Pasca-Ajudikasi langsung bercermin begitu) dan API POST
+checklist/penolakan menolak 409 di luar fase itu (cermin
+faseRegistrasiAwalKlien di server.js). Checklist read-only di
+Detail Registrasi tidak berubah. (5) Nomor versi aplikasi tampil
+di halaman login + ganti password dari satu sumber APP_VERSION di
+public/app.js (naikkan hanya di situ tiap rilis) — hanya nomor
+versi, pengecualian sadar dari butir 7 atas keputusan Fayhsa.
+Uji: tools/test-v138.mjs.
+
 ## Stack & cara jalan
 - Node.js ≥ 22 LTS (wajib — pakai `node:sqlite` bawaan), Express, SQLite lokal.
 - Database: `data/monalisa.db` — SATU-SATUNYA sumber kebenaran. Jangan buat database kedua.
