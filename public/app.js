@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.40';
+const APP_VERSION = 'v1.41';
 let ME = null, REFS = {}, KLIEN = [], PKLIST = [];
 let ALASAN_PENCABUTAN = [];
 const DEFAULT_ALASAN_PENCABUTAN = [
@@ -515,6 +515,7 @@ function navItems() {
     ['perbaikan', 'Data Perlu Perbaikan', 'alert', 'Menu Utama'],
     ['litmas', 'Litmas', 'doc', 'Litmas & Sidang'],
     ['pendampingan', 'Pendampingan', 'users', 'Litmas & Sidang'],
+    ['anev', 'Anev', 'check', 'Litmas & Sidang'],
     ['sidang', 'Sidang TPP', 'gavel', 'Litmas & Sidang'],
     ['antrian-tpp', 'Antrean Sidang TPP', 'gavel', 'Litmas & Sidang', ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU']],
     ['monitoring', 'Monitoring', 'chart', 'Laporan & Agenda'],
@@ -556,6 +557,21 @@ function bangunNav() {
     return head + `<button data-nav="${k}" onclick="show('${k}')">${ico(ic)}<span>${l}</span></button>`;
   }).join('');
   refreshPerbaikanBadge();
+  refreshAnevBadge();
+}
+// v1.31 — lencana antrean Anev di menu (pemeriksa: ditugaskan +
+// menunggu yang sah diambil; penulis: perlu perbaikan; pejabat/
+// Admin: semua antrean progres).
+async function refreshAnevBadge() {
+  if (hakLihat('anev') === false) return;
+  const btn = document.querySelector('#nav button[data-nav="anev"]');
+  if (!btn) return;
+  try {
+    const r = await api('/api/anev/antrean');
+    const old = btn.querySelector('.nav-badge'); if (old) old.remove();
+    const n = r && r.hitungan ? r.hitungan.badge : 0;
+    if (n > 0) btn.insertAdjacentHTML('beforeend', `<span class="nav-badge">${n}</span>`);
+  } catch (e) { /* abaikan — lencana tidak wajib */ }
 }
 // v1.9 — badge jumlah baris MENUNGGU di menu "Data Perlu Perbaikan".
 async function refreshPerbaikanBadge() {
@@ -719,6 +735,7 @@ async function show(view, arg) {
   if (view === 'profil') { await profil(arg); return; }
   if (view === 'litmas') { setPage('Litmas', 'Daftar & penugasan Litmas'); v.innerHTML = skeleton(2); await renderLitmas(v); return; }
   if (view === 'pendampingan') { setPage('Pendampingan', 'Pendampingan anak'); v.innerHTML = skeleton(2); await renderPendampingan(v); return; }
+  if (view === 'anev') { setPage('Anev', 'Persetujuan Litmas sebelum Sidang TPP'); v.innerHTML = skeleton(2); await renderAnev(v); return; }
   if (view === 'sidang') { if (arg) { setPage('Sidang TPP', 'Peserta, keputusan & berita acara'); v.innerHTML = skeleton(3); await renderSidangDetail(v, arg); return; } setPage('Sidang TPP', 'Sidang Tim Pengamat Pemasyarakatan'); v.innerHTML = skeleton(2); await renderSidang(v); return; }
   if (view === 'antrian-tpp') { setPage('Antrean Sidang TPP', 'Menunggu tanggal sidang'); v.innerHTML = skeleton(2); await renderAntrianTPP(v); return; }
   if (view === 'alur') { if (arg) { setPage('Alur Kasus', 'Timeline otomatis usulan → registrasi → surat tugas → anev → sidang TPP → finalisasi → selesai'); v.innerHTML = skeleton(3); await renderAlurDetail(v, arg); return; } setPage('Monitoring', 'Pipeline, beban PK & perhatian'); v.innerHTML = skeleton(2); await renderMonitoring(v); return; }
@@ -3791,12 +3808,15 @@ function agendaGo(refType, refId) {
   else if (refType === 'pengakhiran' || refType === 'batas_lapor' || refType === 'pelimpahan') show('profil', refId);
 }
 
-/* ---------- Anev Litmas (revisi v1.6, Fayhsa 2 Des 2026) ---------- */
-// Gerbang Sidang TPP: Litmas wajib lolos Anev (hasil terakhir LAYAK_SIDANG).
-// Pemeriksa: Kepala/Kasi/Kasubsi Bimkemas/Bimker — bukan ADMIN_TU, bukan PK.
-function canAnev() { return can(['KEPALA', 'KASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER']); }
-function anevBadge(status) {
-  if (status === 'Lolos Anev') return '<span class="badge">Lolos Anev ✓</span>';
+/* ---------- Anev Litmas (v1.31) ---------- */
+// Pemeriksa = PK Muda/PK Madya saja, dipilih penulis lalu
+// mengklaim/menerima; hasil mutlak pemeriksa. Pejabat hanya melihat
+// progres. Litmas noreg <=2026 dianggap lulus anev turunan.
+function canAnev() {
+  return !!(ME && ME.peran === 'PK' && ['PK_MUDA', 'PK_MADYA'].includes(ME.jabatan_fungsional));
+}
+function anevBadge(status, dianggapLulus) {
+  if (status === 'Lolos Anev') return `<span class="badge">Lolos Anev ✓${dianggapLulus ? ' (≤2026)' : ''}</span>`;
   if (status === 'Perlu Perbaikan') return '<span class="badge danger">Perlu Perbaikan (Anev)</span>';
   return '<span class="badge warn">Belum Diperiksa (Anev)</span>';
 }
@@ -3806,25 +3826,36 @@ async function submitAnev(litmasId) {
   if (hasil === 'PERLU_PERBAIKAN' && !catatan) { toast('Catatan wajib diisi bila hasil Perlu Perbaikan — tulis apa yang harus diperbaiki PK.', 'err'); return; }
   try {
     const d = await api('/api/litmas/' + litmasId + '/anev', { method: 'POST', body: JSON.stringify({ hasil, catatan }) });
-    closeModal(); toast('Anev tersimpan: ' + (d.status || hasil) + (hasil === 'PERLU_PERBAIKAN' ? ' — Litmas kembali ke PK sebagai tugas perbaikan.' : ' — Litmas bisa diajukan ke Sidang TPP.'));
-    if (CUR_VIEW === 'litmas') loadLitmasList();
+    closeModal(); toast('Anev tersimpan: ' + (d.status || hasil) + (hasil === 'PERLU_PERBAIKAN' ? ' — Litmas kembali ke PK sebagai tugas perbaikan, revisi ke pemeriksa yang sama.' : ' — Litmas masuk antrean Sidang TPP.'));
+    refreshAnevBadge();
+    if (CUR_VIEW === 'anev') show('anev');
+    else if (CUR_VIEW === 'litmas') loadLitmasList();
     else openLitmasDetail(litmasId);
   } catch (e) { toast(e.message, 'err'); }
 }
-// v1.11 — penugasan anev manual: pilih pemeriksa dari daftar calon
-// (difilter jenjang + seksi + peran oleh server).
+async function klaimAnev(litmasId) {
+  try {
+    await api('/api/litmas/' + litmasId + '/anev/klaim', { method: 'POST', body: JSON.stringify({}) });
+    toast('Tugas anev diterima — silakan periksa dan putuskan.');
+    refreshAnevBadge();
+    if (CUR_VIEW === 'anev') show('anev');
+    else openLitmasDetail(litmasId);
+  } catch (e) { toast(e.message, 'err'); }
+}
+// Penulis memilih pemeriksa dari daftar calon pool (jenjang dicek server).
 async function loadAnevAssignBox(litmasId) {
   const el = document.getElementById('anevAssignBox');
   if (!el) return;
   try {
     const d = await api('/api/litmas/' + litmasId + '/anev/calon');
     const pen = d.penugasan;
+    if (d.dianggap_lulus) { el.innerHTML = '<p class="muted small">Litmas tahun 2026 ke bawah dianggap sudah lulus anev.</p>'; return; }
     el.innerHTML = `<div class="form" style="margin-top:10px">
-      <div class="row"><label>Pilih pemeriksa Anev (manual)<select id="mAnevCalon">
+      <div class="row"><label>Pilih pemeriksa Anev (PK Muda/PK Madya)<select id="mAnevCalon">
         <option value="">— Pilih pemeriksa —</option>
-        ${(d.calon || []).map(c => `<option value="${c.id}">${esc(c.nama)} — ${esc(c.peran_label)}${c.jabatan_label ? ' • ' + esc(c.jabatan_label) : ''} • Seksi ${esc(c.seksi)}${c.sumber === 'FUNGSI_ANEV' ? ' (fungsi Anev)' : ''}</option>`).join('')}
+        ${(d.calon || []).map(c => `<option value="${c.id}" ${pen && Number(pen.pemeriksa_id) === Number(c.id) ? 'selected' : ''}>${esc(c.nama)} — ${esc(c.jabatan_label || '')} • Seksi ${esc(c.seksi)}</option>`).join('')}
       </select></label></div>
-      ${pen ? `<p class="muted small">Saat ini ditugaskan ke <b>${esc(pen.pemeriksa_nama || '—')}</b> (${fmtTgl(pen.tgl_ditugaskan)}) — hanya pemeriksa itu (atau Kepala/Kasi) yang boleh memutuskan anev.</p>` : '<p class="muted small">Belum ada pemeriksa yang ditugaskan — siapa pun yang berhak boleh memeriksa langsung, atau tugaskan di sini.</p>'}
+      ${pen ? `<p class="muted small">Ditugaskan ke <b>${esc(pen.pemeriksa_nama || '—')}</b> (${fmtTgl(pen.tgl_ditugaskan)})${pen.diterima_pada ? ' — sudah diklaim/diterima, hanya pemeriksa itu yang boleh memutuskan (hasil mutlak).' : ' — menunggu pemeriksa mengklaim/menerima.'}</p>` : '<p class="muted small">Belum ada pemeriksa — pilih di sini, atau pemeriksa mengambil dari antrean Menunggu pemeriksa.</p>'}
       <div class="modal-actions"><button class="primary" onclick="submitAnevAssign(${litmasId})">Tugaskan Pemeriksa</button></div></div>`;
   } catch (e) { el.innerHTML = `<p class="muted small">Calon pemeriksa tidak bisa dimuat: ${esc(e.message)}</p>`; }
 }
@@ -3833,12 +3864,13 @@ async function submitAnevAssign(litmasId) {
   if (!sel || !sel.value) { toast('Pilih pemeriksa dulu.', 'err'); return; }
   try {
     await api('/api/litmas/' + litmasId + '/anev/assign', { method: 'POST', body: JSON.stringify({ pemeriksa_id: Number(sel.value) }) });
-    toast('Pemeriksa anev ditugaskan.');
+    toast('Pemeriksa anev ditugaskan — menunggu diklaim/diterima.');
+    refreshAnevBadge();
     openLitmasDetail(litmasId);
   } catch (e) { toast(e.message, 'err'); }
 }
-// v1.12 — Chat diskusi anev: gelembung chat (kanan = sendiri, kiri =
-// lawan bicara), pesan sistem = baris tengah abu-abu.
+// Chat diskusi anev v1.12: penulis + pemeriksa menulis, pejabat/
+// Admin TU membaca saja (ditegakkan server).
 async function loadDiskusiAnev(litmasId) {
   const el = document.getElementById('diskusiAnevBox');
   if (!el) return;
@@ -3934,7 +3966,7 @@ async function loadLitmasList() {
       <td>${l.kelengkapan ? `<span class="badge ${l.kelengkapan === 'Lengkap' ? '' : 'danger'}">${esc(l.kelengkapan)}</span>` : '-'}</td>
       <td>${esc(l.pk_nama || '-')}</td>
       <td><span class="badge ${(l.status_tampilan || l.status) === 'Selesai' ? '' : (l.status_tampilan || l.status) === 'Diproses' ? 'info' : 'warn'}">${esc(l.status_tampilan || l.status)}</span>${l.dianggap_selesai ? `<br><span class="badge slate" title="Litmas tahun lalu (sebelum 2027) dianggap sudah selesai — status di berkas tidak diubah">Litmas lalu</span>` : ''}</td>
-      <td>${anevBadge(l.anev_status || 'Belum Diperiksa')}</td>
+      <td>${anevBadge(l.anev_status || 'Belum Diperiksa', l.anev_dianggap_lulus)}</td>
       <td class="small">${esc(l.rekomendasi || '—')}</td>
       <td><button class="ghost sm" onclick="openLitmasEditModal(${l.id})">Perbarui</button></td></tr>`; }).join('')}
     </tbody></table></div>${pagerHTML(pg.total, pg.page, pg.totalPages, pg.limit, 'litmas')}`;
@@ -3950,10 +3982,12 @@ async function openLitmasDetail(id) {
     const l = await api('/api/litmas/' + id);
     const jl = jenisLitmasByKode(l.jenis_litmas);
     const revisi = l.revisi || [];
-    // v1.12 — penulis boleh memilih pemeriksa; pemeriksa yang ditunjuk
-    // (termasuk PK pemegang fungsi Anev) bisa memberi putusan dari sini.
+    // v1.31 — penulis memilih pemeriksa PK Muda/Madya; pemeriksa
+    // mengklaim/menerima lalu memutuskan (mutlak). Pejabat baca saja.
     const isPenulis = l.pk_id && Number(l.pk_id) === Number(ME.id);
     const isPemeriksa = l.penugasan && Number(l.penugasan.pemeriksa_id) === Number(ME.id);
+    const anevLolos = l.anev_status === 'Lolos Anev';
+    const anevPerlu = l.anev_status === 'Perlu Perbaikan';
     openModal('Litmas ' + (l.no_permintaan || '#' + l.id),
       `<div class="section-label" style="margin-top:0">Alur Litmas</div>${litmasMiniStepper(l)}
       <dl class="kv" style="margin-top:14px">
@@ -3977,14 +4011,16 @@ async function openLitmasDetail(id) {
         <dt>Pengingat WhatsApp</dt><dd>${l.pengingat_terakhir ? pengingatBadge(l.pengingat_terakhir) : '<span class="muted">Belum ada pengingat tercatat</span>'} ${fonnteNonaktifBadge(l.fonnte_aktif)}</dd></dl>
       <div class="divider"></div>
       <h3>Anev — Analisis dan Evaluasi (gerbang Sidang TPP)</h3>
-      <p>${anevBadge(l.anev_status || 'Belum Diperiksa')} <span class="muted small">Litmas hanya bisa diajukan ke Sidang TPP bila anev terakhir menyatakan <b>Lolos Anev</b>. Pemeriksa: Kepala / Kasi / Kasubsi Bimkemas / Kasubsi Bimker. PK penulis tidak boleh memeriksa Litmas-nya sendiri.</span></p>
-      ${(l.anev || []).length ? `<ul class="timeline">${l.anev.map(a => `<li><b>${esc(a.hasil === 'LAYAK_SIDANG' ? 'Lolos Anev' : 'Perlu Perbaikan')}</b> — ${fmtTgl(a.tgl_periksa)} oleh ${esc(a.pemeriksa_nama || '—')}${a.catatan ? `<br><span class="muted small">${esc(a.catatan)}</span>` : ''}</li>`).join('')}</ul>` : '<p class="muted small">Belum pernah diperiksa (anev).</p>'}
-      ${((canAnev() || isPemeriksa) && !isPenulis) ? `<div class="form" style="margin-top:10px">
+      <p>${anevBadge(l.anev_status || 'Belum Diperiksa', l.anev_dianggap_lulus)} <span class="muted small">${l.anev_dianggap_lulus ? 'Litmas tahun 2026 ke bawah dianggap sudah lulus anev.' : 'Pemeriksa: PK Muda / PK Madya, dipilih penulis lalu mengklaim/menerima. Hasil anev mutlak pemeriksa. Penulis tidak boleh memeriksa Litmas-nya sendiri.'}</span></p>
+      ${(l.anev || []).length ? `<ul class="timeline">${l.anev.map(a => `<li><b>${esc(a.hasil === 'LAYAK_SIDANG' ? 'Lolos Anev' : 'Perlu Perbaikan')}</b> — ${fmtTgl(a.tgl_periksa)} oleh ${esc(a.pemeriksa_nama || '—')}${a.catatan ? `<br><span class="muted small">${esc(a.catatan)}</span>` : ''}</li>`).join('')}</ul>` : (l.anev_dianggap_lulus ? '' : '<p class="muted small">Belum pernah diperiksa (anev).</p>')}
+      ${(!l.anev_dianggap_lulus && isPemeriksa && !l.penugasan.diterima_pada) ? `<div class="notice" style="margin-top:10px">Anda dipilih sebagai pemeriksa anev Litmas ini. <button class="primary sm" onclick="klaimAnev(${l.id})">Klaim / Terima Tugas</button></div>` : ''}
+      ${(!l.anev_dianggap_lulus && canAnev() && !isPenulis && !l.penugasan && l.status === 'Selesai' && !anevLolos) ? `<div class="notice" style="margin-top:10px">Litmas ini belum ada pemeriksa. <button class="primary sm" onclick="klaimAnev(${l.id})">Ambil Tugas Anev</button></div>` : ''}
+      ${(!l.anev_dianggap_lulus && isPemeriksa && l.penugasan.diterima_pada && !anevLolos) ? `<div class="form" style="margin-top:10px">
         <div class="row"><label>Hasil pemeriksaan Anev<select id="mAnevHasil"><option value="LAYAK_SIDANG">Lolos Anev — layak dibawa ke Sidang TPP</option><option value="PERLU_PERBAIKAN">Perlu Perbaikan — kembalikan ke PK</option></select></label></div>
         <div class="row"><label>Catatan (wajib bila Perlu Perbaikan)<textarea id="mAnevCatatan" rows="2" placeholder="Tulis apa yang harus diperbaiki PK…"></textarea></label></div>
         <div class="modal-actions"><button class="primary" onclick="submitAnev(${l.id})">Simpan Hasil Anev</button></div>
-      </div>` : (isPenulis ? '<p class="muted small">Anda penulis Litmas ini — pemeriksaan Anev dilakukan oleh pemeriksa yang Anda pilih (atau Kasi/Kasubsi/Kepala).</p>' : '')}
-      ${(canAnev() || isPenulis) ? `<div id="anevAssignBox" style="margin-top:10px"><p class="muted small">Memuat calon pemeriksa anev…</p></div>` : ''}
+      </div>` : (isPenulis && !l.anev_dianggap_lulus ? `<p class="muted small">Anda penulis Litmas ini — pilih pemeriksa PK Muda/PK Madya di bawah.${anevPerlu ? ' Revisi kembali ke pemeriksa yang sama.' : ''}</p>` : '')}
+      ${(!l.anev_dianggap_lulus && isPenulis && !anevLolos && !anevPerlu && !(l.penugasan && l.penugasan.diterima_pada)) ? `<div id="anevAssignBox" style="margin-top:10px"><p class="muted small">Memuat calon pemeriksa anev…</p></div>` : (l.penugasan && !l.anev_dianggap_lulus ? `<p class="muted small">Pemeriksa: <b>${esc(l.penugasan.pemeriksa_nama || '—')}</b>${l.penugasan.diterima_pada ? ' — sudah diklaim/diterima.' : ' — menunggu diklaim/diterima.'}</p>` : '')}
       <div class="divider"></div>
       <h3>Diskusi Anev</h3>
       <p class="muted small">Diskusi antara PK penulis dan pemeriksa sampai Litmas disetujui anev. Diskusi ini tidak menggantikan putusan formal Anev di atas.</p>
@@ -4000,8 +4036,8 @@ async function openLitmasDetail(id) {
       <h3>Riwayat Revisi (living document)</h3>
       ${revisi.length ? `<ul class="timeline">${revisi.map(r => `<li><b>Versi ${esc(r.versi)}</b> — ${fmtTgl(r.tanggal)}<br><span class="muted">${esc(r.perubahan || '')}</span><br><small class="muted">diubah oleh ${esc(r.diubah_oleh || '-')}</small></li>`).join('')}</ul>` : '<p class="muted small">Belum ada revisi — Litmas ini masih versi awal. Setiap perubahan rekomendasi akan tercatat di sini sebagai versi baru.</p>'}
       <p class="hint">Tahap: Masuk → Ditugaskan → Penelitian → Laporan Selesai → Rekomendasi → Sidang TPP.</p>`,
-      `<button class="ghost" onclick="closeModal()">Tutup</button><button class="ghost" onclick="closeModal(); show('profil',${l.klien_id})">Profil Klien →</button><button class="primary" onclick="closeModal(); openLitmasEditModal(${l.id})">Perbarui Litmas</button>`);
-    if (canAnev() || isPenulis) loadAnevAssignBox(l.id);
+      `<button class="ghost" onclick="closeModal()">Tutup</button><button class="ghost" onclick="closeModal(); show('profil',${l.klien_id})">Profil Klien →</button>${(isPenulis || ME.peran !== 'PK') ? `<button class="primary" onclick="closeModal(); openLitmasEditModal(${l.id})">Perbarui Litmas</button>` : ''}`);
+    if (!l.anev_dianggap_lulus && isPenulis && !anevLolos && !anevPerlu && !(l.penugasan && l.penugasan.diterima_pada)) loadAnevAssignBox(l.id);
     loadDiskusiAnev(l.id);
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -6435,7 +6471,7 @@ const IZIN_STEP_LABEL_FE = { DIAJUKAN: 'Permohonan diajukan', VERIFIKASI_PK: 'Ve
 function dashboardPerhatianSayaHTML(d) {
   return `<div class="card attention-card anim-in-2"><div class="card-head"><div><h3>Perlu perhatian saya</h3><p class="muted" style="margin:0">Hanya dari caseload Anda — klik untuk membuka menunya.</p></div></div>
   <div class="grid" style="margin-top:6px">
-    <div class="stat accent-amber"><div class="stat-icon">${ico('doc', 20)}</div><b data-count="${d.litmasMenungguAnev || 0}">0</b><span>Litmas menunggu Anev</span><div class="stat-sub"><button class="linklike" onclick="show('litmas')">Buka Litmas →</button></div></div>
+    <div class="stat accent-amber"><div class="stat-icon">${ico('doc', 20)}</div><b data-count="${d.litmasMenungguAnev || 0}">0</b><span>Litmas menunggu Anev</span><div class="stat-sub"><button class="linklike" onclick="show('anev')">Buka Anev →</button></div></div>
     <div class="stat accent-red"><div class="stat-icon">${ico('gavel', 20)}</div><b data-count="${d.sidangMenungguFinalisasi || 0}">0</b><span>Sidang menunggu finalisasi</span><div class="stat-sub"><button class="linklike" onclick="show('sidang')">Buka Sidang →</button></div></div>
     <div class="stat accent-amber"><div class="stat-icon">${ico('clock', 20)}</div><b data-count="${d.transisiJatuhTempo || 0}">0</b><span>Transisi tahap jatuh tempo</span><div class="stat-sub"><button class="linklike" onclick="show('tahap')">Re-assessment →</button></div></div>
   </div></div>`;
@@ -6456,7 +6492,7 @@ function dashboardV16HTML(d, opts) {
     <div class="stat accent-green"><div class="stat-icon">${ico('shield', 20)}</div><b data-count="${d.pengawasanAktif || 0}">0</b><span>Pengawasan aktif</span><div class="stat-sub"><button class="linklike" onclick="show('pengawasan')">Lihat pengawasan →</button></div></div>
     <div class="stat accent-amber"><div class="stat-icon">${ico('clock', 20)}</div><b data-count="${d.transisiJatuhTempo || 0}">0</b><span>Transisi tahap jatuh tempo</span><div class="stat-sub"><button class="linklike" onclick="show('tahap')">Re-assessment →</button></div></div>
     <div class="stat accent-red"><div class="stat-icon">${ico('alert', 20)}</div><b data-count="${d.verifikasiPencabutan || 0}">0</b><span>Usulan pencabutan belum terverifikasi</span><div class="stat-sub">Verifikasi maks 7 hari kerja • <button class="linklike" onclick="show('pelanggaran')">Buka →</button></div></div>
-    <div class="stat accent-amber"><div class="stat-icon">${ico('doc', 20)}</div><b data-count="${d.litmasMenungguAnev || 0}">0</b><span>Litmas menunggu Anev</span><div class="stat-sub">Periksa dulu sebelum Sidang TPP • <button class="linklike" onclick="show('litmas')">Buka Litmas →</button></div></div>
+    <div class="stat accent-amber"><div class="stat-icon">${ico('doc', 20)}</div><b data-count="${d.litmasMenungguAnev || 0}">0</b><span>Litmas menunggu Anev</span><div class="stat-sub">Periksa dulu sebelum Sidang TPP • <button class="linklike" onclick="show('anev')">Buka Anev →</button></div></div>
     <div class="stat accent-red"><div class="stat-icon">${ico('gavel', 20)}</div><b data-count="${d.sidangMenungguFinalisasi || 0}">0</b><span>Sidang menunggu finalisasi</span><div class="stat-sub">Menunggu upload laporan bertandatangan • <button class="linklike" onclick="show('sidang')">Buka Sidang →</button></div></div>
   </div>
   ${beban.length ? `<div class="notice" style="margin-top:12px"><b>⚠ Rasio beban PK 1:10 (Standar Bimbingan 2016):</b> ${beban.map(p => esc(p.nama) + ' (' + p.jumlah + ' klien aktif)').join(', ')} — peringatan, bukan pembatas keras.</div>` : ''}</div>`;
@@ -6570,9 +6606,17 @@ async function renderMonitoring(v) {
   <div class="card anim-in-3"><h3>Alur butuh perhatian</h3>
     ${perhatian.length ? perhatian.map(p => `<div class="list-row clickable" onclick="show('alur',${p.alur_id})"><div class="grow"><b>${esc(p.klien_nama || '—')}</b> <span class="muted">• ${esc(noRegTampil(p))}</span><div class="meta">${esc(p.pesan)} — sejak ${fmtTgl(p.sejak)}</div></div><span class="badge danger">Perhatian</span></div>`).join('') : emptyState('✅', 'Tidak ada alur bermasalah', 'Semua alur berjalan sesuai tenggat.')}
   </div>
+  <div class="card anim-in-4"><div class="card-head"><div><h3>Progress Anev &amp; Penolakan</h3><p class="muted" style="margin:0">Anev Litmas 2027 ke atas oleh PK Muda/PK Madya; pejabat memantau progres.</p></div><button class="gold sm" onclick="show('anev')">Buka Anev →</button></div>
+    ${m.anevRingkasan ? `<div class="grid-2">${(m.anevRingkasan.perKategori || []).map(k => `<div style="background:var(--canvas-soft);border-radius:12px;padding:12px 14px"><span class="badge ${k.kategori === 'Anak' ? 'violet' : 'info'}">${esc(k.kategori)}</span>
+      <div class="small" style="margin-top:8px">Menunggu pemeriksa: <b>${k.menungguPemeriksa}</b> • Diperiksa: <b>${k.diperiksa}</b> • Perlu perbaikan: <b>${k.perluPerbaikan}</b></div>
+      <div class="small">Putusan bulan ini — Lolos: <b>${k.lolosBulanIni}</b> • Perlu perbaikan: <b>${k.perluPerbaikanBulanIni}</b>${k.menungguTerlamaSejak ? ` • Menunggu terlama sejak ${fmtTgl(k.menungguTerlamaSejak)}` : ''}</div></div>`).join('')}</div>
+    ${(m.anevRingkasan.bebanPemeriksa || []).length ? `<p class="small" style="margin:12px 0 0"><b>Beban pemeriksa:</b> ${m.anevRingkasan.bebanPemeriksa.map(x => `${esc(x.nama)} (${esc(x.jabatan_label || '')}) <b>${x.penugasanAktif}</b>`).join(' • ')}</p>` : ''}` : ''}
+    ${m.penolakanRingkasan ? `<p class="small" style="margin:12px 0 0"><b>Penolakan pendaftaran bulan ini: ${m.penolakanRingkasan.totalBulanIni}</b> (${(m.penolakanRingkasan.perKategori || []).map(k => `${esc(k.kategori)} ${k.jumlah}`).join(' • ')})</p>
+    ${(m.penolakanRingkasan.terakhir || []).length ? `<div class="table-wrap" style="margin-top:8px"><table><thead><tr><th>Klien</th><th>Kategori</th><th>Tanggal</th><th>Alasan</th></tr></thead><tbody>${m.penolakanRingkasan.terakhir.map(r => `<tr><td><button class="linklike" onclick="show('profil',${r.klien_id})"><b>${esc(r.klien_nama || '-')}</b></button><br><span class="muted small">${esc(noRegTampil(r) || '')}</span></td><td>${kategoriBadge(r.kategori)}</td><td>${fmtTgl(r.tanggal)}</td><td class="small">${esc(r.alasan || '—')}</td></tr>`).join('')}</tbody></table></div>` : ''}` : ''}
+  </div>
   <div class="card anim-in-4"><h3>Beban per PK</h3>
-    ${(m.perPK || []).length ? `<div class="table-wrap"><table><thead><tr><th>PK</th><th>Alur aktif</th><th>Litmas ≤7 hari</th><th>Litmas lewat</th><th>Menunggu anev</th><th>Menunggu sidang</th><th>Selesai bln ini</th></tr></thead><tbody>
-    ${(m.perPK || []).map(p => `<tr><td><b>${esc(p.nama)}</b><br><span class="muted small">Seksi ${esc(p.seksi)} • ${esc(p.jabatan_label)}</span></td><td><b>${p.aktif}</b></td><td>${p.litmasDeadline}</td><td>${p.litmasLewat ? `<span class="badge danger">${p.litmasLewat}</span>` : '0'}</td><td>${p.menungguAnev}</td><td>${p.menungguSidang}</td><td>${p.selesaiBulan}</td></tr>`).join('')}
+    ${(m.perPK || []).length ? `<div class="table-wrap"><table><thead><tr><th>PK</th><th>Alur aktif</th><th>Litmas ≤7 hari</th><th>Litmas lewat</th><th>Menunggu anev</th><th>Diperiksa</th><th>Perlu perbaikan</th><th>Lolos bln ini</th><th>Memeriksa</th><th>Penolakan bln ini</th><th>Menunggu sidang</th><th>Selesai bln ini</th></tr></thead><tbody>
+    ${(m.perPK || []).map(p => `<tr><td><b>${esc(p.nama)}</b><br><span class="muted small">Seksi ${esc(p.seksi)} • ${esc(p.jabatan_label)}${p.adalah_pemeriksa_anev ? ' • Pemeriksa anev' : ''}</span></td><td><b>${p.aktif}</b></td><td>${p.litmasDeadline}</td><td>${p.litmasLewat ? `<span class="badge danger">${p.litmasLewat}</span>` : '0'}</td><td>${p.menungguAnev}</td><td>${p.anevDiperiksa || 0}</td><td>${p.anevPerluPerbaikan ? `<span class="badge danger">${p.anevPerluPerbaikan}</span>` : '0'}</td><td>${p.anevLolosBulanIni || 0}</td><td>${p.anevMemeriksa || 0}</td><td>${p.penolakanBulanIni || 0}</td><td>${p.menungguSidang}</td><td>${p.selesaiBulan}</td></tr>`).join('')}
     </tbody></table></div>` : '<p class="muted">Belum ada PK aktif.</p>'}
   </div>
   <div class="card anim-in-5"><div class="card-head"><div><h3>Daftar Alur Kasus</h3><p class="muted" style="margin:0">Klik baris untuk melihat timeline lengkap alur.</p></div></div>
@@ -6609,6 +6653,78 @@ async function loadMonitoringList() {
     </tbody></table></div>${pagerHTML(pg.total, pg.page, pg.totalPages, pg.limit, 'mon')}`;
   } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat alur: ${esc(e.message)}</div>`; }
 }
+/* ---------- v1.31 — Menu Anev ---------- */
+let ANEV = { tab: '', q: '', status: '', kategori: '', data: null };
+function anevStatusBadge(r) {
+  if (r.status_anev === 'LOLOS') return '<span class="badge">Lolos Anev ✓</span>';
+  if (r.status_anev === 'PERLU_PERBAIKAN') return '<span class="badge danger">Perlu Perbaikan</span>';
+  if (r.status_anev === 'DIPERIKSA') return '<span class="badge info">Diperiksa</span>';
+  if (r.status_anev === 'MENUNGGU_DITERIMA') return '<span class="badge warn">Menunggu diterima</span>';
+  return '<span class="badge warn">Menunggu pemeriksa</span>';
+}
+async function renderAnev(v) {
+  let d;
+  try { d = await api('/api/anev/antrean'); } catch (e) { v.innerHTML = `<div class="alert">Gagal memuat antrean Anev: ${esc(e.message)}</div>`; return; }
+  ANEV.data = d;
+  const pool = !!d.adalah_pemeriksa_pool;
+  const pejabatBaca = ME.peran !== 'PK';
+  const tabs = [];
+  if (pool) tabs.push(['ditugaskanSaya', 'Ditugaskan ke saya'], ['menungguPemeriksa', 'Menunggu pemeriksa']);
+  if (ME.peran === 'PK') tabs.push(['litmasSaya', 'Litmas saya']);
+  if (pejabatBaca) tabs.push(['semua', 'Semua antrean']);
+  if (!tabs.some(([t]) => t === ANEV.tab)) ANEV.tab = tabs.length ? tabs[0][0] : 'semua';
+  const judulTab = { ditugaskanSaya: 'Ditugaskan ke saya', menungguPemeriksa: 'Menunggu pemeriksa', litmasSaya: 'Litmas saya', semua: 'Semua antrean' };
+  v.innerHTML = `
+  <div class="card anim-in-1">
+    <div class="card-head"><div><h2>Anev — Persetujuan Litmas sebelum Sidang TPP</h2>
+    <p class="muted" style="margin:0">${pool ? 'Anda pemeriksa anev (PK Muda/PK Madya). Hasil putusan mutlak pemeriksa.' : ME.peran === 'PK' ? 'Pilih pemeriksa PK Muda/PK Madya untuk Litmas Anda; revisi kembali ke pemeriksa yang sama.' : 'Monitoring progres anev — baca saja, putusan mutlak pemeriksa PK Muda/PK Madya.'} Litmas 2026 ke bawah dianggap sudah lulus.</p></div>
+    <div class="btn-row"><button class="ghost" onclick="cetakDariElemen('anevPrint', 'Antrean Anev')">🖨 Cetak</button><button class="ghost" onclick="show('anev')">↻ Muat ulang</button></div></div>
+    <div class="tabs noprint" role="tablist" style="margin-top:12px">${tabs.map(([t, l]) => `<button type="button" role="tab" class="${ANEV.tab === t ? 'active' : ''}" onclick="ANEV.tab='${t}'; renderAnev(document.getElementById('appView'))">${l} <span class="tab-count">(${(d.hitungan || {})[t] || 0})</span></button>`).join('')}</div>
+    <div class="toolbar">
+      <div class="search"><input id="anevQ" placeholder="Cari nama klien / no registrasi / no permintaan / penulis…" value="${esc(ANEV.q)}" oninput="ANEV.q=this.value; debounced('anev', loadAnevList)"></div>
+      <select onchange="ANEV.status=this.value; loadAnevList()"><option value="">Semua status anev</option>${[['MENUNGGU_PEMERIKSA', 'Menunggu pemeriksa'], ['MENUNGGU_DITERIMA', 'Menunggu diterima'], ['DIPERIKSA', 'Diperiksa'], ['PERLU_PERBAIKAN', 'Perlu Perbaikan'], ['LOLOS', 'Lolos Anev']].map(([val, lab]) => `<option value="${val}" ${ANEV.status === val ? 'selected' : ''}>${lab}</option>`).join('')}</select>
+      <select onchange="ANEV.kategori=this.value; loadAnevList()"><option value="">Dewasa &amp; Anak</option><option ${ANEV.kategori === 'Dewasa' ? 'selected' : ''}>Dewasa</option><option ${ANEV.kategori === 'Anak' ? 'selected' : ''}>Anak</option></select>
+    </div>
+    <div id="anevList"></div>
+  </div>
+  <div class="print-only" id="anevPrint"></div>`;
+  loadAnevList();
+  refreshAnevBadge();
+}
+function loadAnevList() {
+  const el = document.getElementById('anevList');
+  if (!el || !ANEV.data) return;
+  const q = ANEV.q.trim().toLowerCase();
+  const rows = (ANEV.data[ANEV.tab] || []).filter(r =>
+    (!ANEV.status || r.status_anev === ANEV.status)
+    && (!ANEV.kategori || r.kategori === ANEV.kategori)
+    && (!q || [r.klien_nama, r.no_registrasi, r.no_register_lama, r.no_permintaan, r.penulis_nama, r.pemeriksa_nama].some(x => String(x || '').toLowerCase().includes(q))));
+  if (!rows.length) {
+    el.innerHTML = emptyState('✅', 'Antrean kosong', ANEV.tab === 'semua' ? 'Tidak ada Litmas 2027 ke atas yang menunggu anev dalam cakupan Anda.' : 'Tidak ada Litmas pada tab ini.');
+  } else {
+    el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>No Permintaan</th><th>Klien</th><th>Jenis Litmas</th><th>Penulis</th><th>Pemeriksa</th><th>Deadline</th><th>Menunggu sejak</th><th>Status</th><th></th></tr></thead><tbody>
+    ${rows.map(r => { const jl = jenisLitmasByKode(r.jenis_litmas); return `<tr>
+      <td><button class="linklike" onclick="openLitmasDetail(${r.litmas_id})">${esc(r.no_permintaan || '-')}</button></td>
+      <td><b>${esc(r.klien_nama || '-')}</b><br><span class="muted small">${esc(noRegTampil(r) || '')}</span> ${kategoriBadge(r.kategori)}</td>
+      <td>${esc(jl ? jl.nama : (r.jenis_litmas || '-'))}</td>
+      <td>${esc(r.penulis_nama || '-')}${r.penulis_jabatan ? `<br><span class="muted small">${esc(JABATAN_LABEL_FE[r.penulis_jabatan] || r.penulis_jabatan)}</span>` : ''}</td>
+      <td>${r.pemeriksa_nama ? esc(r.pemeriksa_nama) + (r.pemeriksa_jabatan ? `<br><span class="muted small">${esc(JABATAN_LABEL_FE[r.pemeriksa_jabatan] || r.pemeriksa_jabatan)}</span>` : '') : '<span class="muted">Belum ada</span>'}</td>
+      <td>${fmtTgl(r.deadline)}</td>
+      <td>${fmtTgl(r.tgl_selesai || r.tgl_ditugaskan)}</td>
+      <td>${anevStatusBadge(r)}</td>
+      <td><div class="btn-row">
+        ${r.boleh_klaim ? `<button class="primary sm" onclick="klaimAnev(${r.litmas_id})">Ambil</button>` : ''}
+        ${r.boleh_terima ? `<button class="primary sm" onclick="klaimAnev(${r.litmas_id})">Terima</button>` : ''}
+        <button class="ghost sm" onclick="openLitmasDetail(${r.litmas_id})">${r.boleh_putuskan ? 'Periksa' : r.boleh_pilih_pemeriksa ? 'Pilih pemeriksa' : 'Detail'} →</button>
+      </div></td></tr>`; }).join('')}
+    </tbody></table></div>`;
+  }
+  const pr = document.getElementById('anevPrint');
+  if (pr) pr.innerHTML = `<h2>Antrean Anev</h2><p class="muted">Dicetak ${new Date().toLocaleDateString('id-ID')} • ${rows.length} Litmas</p>
+    <table class="print-table"><thead><tr><th>No Permintaan</th><th>Klien</th><th>Kategori</th><th>Penulis</th><th>Pemeriksa</th><th>Status</th></tr></thead><tbody>
+    ${rows.map(r => `<tr><td>${esc(r.no_permintaan || '-')}</td><td>${esc(r.klien_nama || '-')}</td><td>${esc(r.kategori || '-')}</td><td>${esc(r.penulis_nama || '-')}</td><td>${esc(r.pemeriksa_nama || '-')}</td><td>${esc(r.status_anev_label || '-')}</td></tr>`).join('')}
+    </tbody></table>`;
+}
 async function renderAntrianTPP(v) {
   let rows = [];
   try { rows = await api('/api/antrian-tpp'); } catch (e) { v.innerHTML = `<div class="alert">Gagal memuat antrean: ${esc(e.message)}</div>`; return; }
@@ -6620,7 +6736,7 @@ async function renderAntrianTPP(v) {
     ${rows.length ? `<div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Klien</th><th>Usulan / Litmas</th><th>PK</th><th>Lolos Anev</th><th>Menunggu sejak</th><th>Tanggal sidang</th><th></th></tr></thead><tbody>
     ${rows.map(a => { const boleh = (sayaPK && a.pk_id === ME.id) || !sayaPK || punyaFungsiKode('OPERATOR_TPP'); return `<tr>
       <td><button class="linklike" onclick="show('profil',${a.klien_id})"><b>${esc(a.klien_nama || '—')}</b></button><br><span class="muted small">${esc(noRegTampil(a))} • ${esc(a.kategori || '')}</span></td>
-      <td>${esc(a.jenis_usulan || '')}<br><span class="muted small">${esc(a.litmas_no || '')} • Anev oleh ${esc(a.anev_pemeriksa_nama || '—')}</span></td>
+      <td>${esc(a.jenis_usulan || '')}<br><span class="muted small">${esc(a.litmas_no || '')} • ${a.anev_pemeriksa_nama ? 'Anev oleh ' + esc(a.anev_pemeriksa_nama) : 'Dianggap lulus anev (≤2026)'}</span></td>
       <td>${esc(a.pk_nama || '-')}</td>
       <td>${fmtTgl(a.tgl_lolos_anev)}</td>
       <td>${fmtTgl(a.tgl_antrian)}${a.tgl_antrian && daysUntil(a.tgl_antrian) !== null && daysUntil(a.tgl_antrian) < -7 ? `<br><span class="badge danger">Lewat 7 hari</span>` : ''}</td>

@@ -193,6 +193,10 @@ if (!existsSync(dbSumber)) {
     // cocok untuk klien Dewasa uji.
     const opInfo = db.prepare("INSERT INTO users (username,nama,peran,seksi,password_hash,aktif,must_change_password) VALUES ('operator.uji.v134','Operator Registrasi Uji','KASUBSI_BIMKEMAS','BKD',?,1,0)")
       .run(bcrypt.hashSync('uji-v134-sandi', 10));
+    // v1.31 — pemeriksa anev fixture: PK Madya (penulis Ahmad PK
+    // Muda), sandbox saja. Kepala tidak lagi memutuskan anev.
+    const pemeriksaInfo = db.prepare("INSERT INTO users (username,nama,peran,seksi,jabatan_fungsional,password_hash,aktif,must_change_password) VALUES ('pemeriksa.uji.v134','Pemeriksa Anev Uji','PK','BKD','PK_MADYA',?,1,0)")
+      .run(bcrypt.hashSync('uji-v134-sandi', 10));
     const fungsiOp = db.prepare("SELECT id FROM fungsi_tugas WHERE kode='OPERATOR_REGISTRASI'").get();
     db.prepare('INSERT INTO user_fungsi (user_id,fungsi_id) VALUES (?,?)').run(opInfo.lastInsertRowid, fungsiOp.id);
     // Pastikan tidak ada token pengingat: WhatsApp sungguhan tidak
@@ -209,6 +213,7 @@ if (!existsSync(dbSumber)) {
       const kepala = await login(sv.base, 'kepala', 'kepala123');
       const pk = await login(sv.base, ahmad.username, 'uji-v134-sandi');
       const operator = await login(sv.base, 'operator.uji.v134', 'uji-v134-sandi');
+      const pemeriksa = await login(sv.base, 'pemeriksa.uji.v134', 'uji-v134-sandi');
       cek('login Admin/Kasubsi Registrasi/Kepala/PK/Operator Registrasi',
         admin.ok && kasubsi.ok && kepala.ok && pk.ok && operator.ok,
         `admin=${admin.status} kasubsi=${kasubsi.status} kepala=${kepala.status} pk=${pk.status} operator=${operator.status}`);
@@ -564,12 +569,10 @@ if (!existsSync(dbSumber)) {
       // klien/kedudukan/Litmasnya terarsip. Kini non-Admin 404 untuk
       // ketiga varian, Admin TU tetap bisa, alur normal tidak tertolak.
       console.log('== Gerbang arsip: bukti alur + jadwal sidang ==');
-      let alurK1 = null, kepalaId = null;
+      let alurK1 = null;
       {
         const dbx = dbBaca();
         alurK1 = dbx.prepare("SELECT * FROM alur_kasus WHERE klien_id IN (?, ?||'.0') ORDER BY id DESC LIMIT 1").get(String(K1), String(K1));
-        const kep = dbx.prepare("SELECT id FROM users WHERE username='kepala'").get();
-        kepalaId = kep && kep.id;
         dbx.close();
       }
       cek('alur K1 tertaut klien + kedudukan + Litmas, PK pemilik Ahmad, masih BERJALAN',
@@ -601,9 +604,13 @@ if (!existsSync(dbSumber)) {
       // Jadwal sidang: Litmas diselesaikan + lolos anev dulu supaya
       // alur masuk antrean TPP; saat Litmas terarsip jadwal ditolak
       // 404 tanpa sidang tercipta, sesudah pulih jadwal normal 200.
-      const litSelesai = await api(sv.base, pk.cookie, 'PUT', `/api/litmas/${lit1}`, { status: 'Selesai' });
-      const anevAssign = await api(sv.base, pk.cookie, 'POST', `/api/litmas/${lit1}/anev/assign`, { pemeriksa_id: kepalaId });
-      const anevPutus = await api(sv.base, kepala.cookie, 'POST', `/api/litmas/${lit1}/anev`, { hasil: 'LAYAK_SIDANG', catatan: 'Layak sidang uji v134' });
+      // v1.31 — noreg 2027 supaya masuk gerbang anev (<=2026
+      // dianggap lulus); penulis memilih PK Madya, pemeriksa
+      // mengklaim/menerima, lalu memutuskan LAYAK.
+      const litSelesai = await api(sv.base, pk.cookie, 'PUT', `/api/litmas/${lit1}`, { status: 'Selesai', no_permintaan: '999/Lit.PB/01/I/2027' });
+      const anevAssign = await api(sv.base, pk.cookie, 'POST', `/api/litmas/${lit1}/anev/assign`, { pemeriksa_id: Number(pemeriksaInfo.lastInsertRowid) });
+      const anevKlaim = await api(sv.base, pemeriksa.cookie, 'POST', `/api/litmas/${lit1}/anev/klaim`, {});
+      const anevPutus = await api(sv.base, pemeriksa.cookie, 'POST', `/api/litmas/${lit1}/anev`, { hasil: 'LAYAK_SIDANG', catatan: 'Layak sidang uji v134' });
       await api(sv.base, admin.cookie, 'POST', `/api/arsip/litmas/${lit1}`, { alasan: 'Uji gerbang jadwal sidang terarsip' });
       const jadwalArsip = await api(sv.base, pk.cookie, 'POST', `/api/alur/${alurK1.id}/jadwal-sidang`,
         { tanggal: hariIni, tempat: 'Ruang Sidang Uji' });
@@ -615,8 +622,8 @@ if (!existsSync(dbSumber)) {
       }
       await api(sv.base, admin.cookie, 'POST', `/api/arsip/litmas/${lit1}/pulihkan`, {});
       cek('jadwal-sidang Litmas terarsip ditolak 404 PK pemilik, tanpa sidang tercipta',
-        litSelesai.ok && anevAssign.ok && anevPutus.ok && jadwalArsip.status === 404 && sidangLit1 === 0,
-        `selesai=${litSelesai.status} assign=${anevAssign.status} anev=${anevPutus.status} jadwal=${jadwalArsip.status} sidang=${sidangLit1}`);
+        litSelesai.ok && anevAssign.ok && anevKlaim.ok && anevPutus.ok && jadwalArsip.status === 404 && sidangLit1 === 0,
+        `selesai=${litSelesai.status} assign=${anevAssign.status} klaim=${anevKlaim.status} anev=${anevPutus.status} jadwal=${jadwalArsip.status} sidang=${sidangLit1}`);
       const jadwalNormal = await api(sv.base, pk.cookie, 'POST', `/api/alur/${alurK1.id}/jadwal-sidang`,
         { tanggal: hariIni, tempat: 'Ruang Sidang Uji' });
       cek('jadwal-sidang normal sesudah pulih 200 + sidang_id',

@@ -594,6 +594,81 @@ DB live persetujuan terpisah; jalankan server sekali sesudah pull
   berlaku setelah ADMIN_TU mengubah matriks lewat menu Hak Akses (bukan
   lewat kode); nilai yang dibutuhkan tercatat di CATATAN-PENGUJIAN.md.
 
+## Definisi v1.31 — Menu Anev (APP_VERSION v1.41)
+
+- Anev (analisis dan evaluasi Litmas sebelum Sidang TPP) hanya dilakukan
+  PK aktif berjabatan fungsional **PK Muda / PK Madya**. PK Pertama tidak
+  boleh, PK Utama dilewati/tidak masuk pool, dan pejabat struktural
+  (Kepala/Kasi/Kasubsi) bukan verifikator — mereka hanya memantau progres
+  lewat tab Semua antrean (baca saja) dan Monitoring. Admin TU juga baca
+  saja untuk anev. Fungsi tugas lama `ANEV` dipensiunkan oleh migrasi
+  v1.31 (dinonaktifkan, pemegang dibersihkan); kelayakan pemeriksa murni
+  dari `users.jabatan_fungsional`, yang juga dibawa `pub()`.
+- Alur: PK penulis memilih pemeriksa dari pool, pemeriksa
+  **mengklaim/menerima** (kolom `anev_penugasan.diterima_pada`; putusan
+  ditolak sebelum diterima), memeriksa, lalu memutuskan
+  LAYAK_SIDANG/PERLU_PERBAIKAN. Pemeriksa pool juga boleh mengambil
+  langsung Litmas Selesai yang belum ditugaskan dari tab Menunggu
+  pemeriksa. Hasil **mutlak pemeriksa**: tidak ada override
+  Kepala/Kasi/pejabat lain/penulis/Admin TU, dan LAYAK tidak bisa
+  diubah/diklaim/diputuskan ulang.
+- Ganti pemeriksa hanya sebelum diterima dan sebelum putusan
+  PERLU_PERBAIKAN. Sesudah PERLU_PERBAIKAN revisi wajib kembali ke anev
+  yang sama; sesudah diterima pemeriksa tidak bisa diganti. LAYAK
+  menyelesaikan penugasan dan memasukkan alur ke antrean Sidang TPP;
+  gerbang Sidang TPP tetap mewajibkan LAYAK terakhir untuk Litmas 2027+.
+- Perilaku disengaja: penulis boleh menunjuk pemeriksa sebelum Litmas
+  Selesai (perencanaan), tetapi klaim antrean bebas dan putusan wajib
+  Litmas Selesai. Daftar calon pool terlihat oleh penulis, pool
+  Muda/Madya, dan pejabat/Admin TU untuk monitoring; yang menunjuk
+  tetap hanya penulis.
+- Mutlak tidak bisa diakali edit Litmas: sesudah penugasan diterima
+  ATAU ada putusan anev, `PUT /api/litmas/:id` yang mengubah tahun
+  jangkar `no_permintaan` atau `pk_id` penulis dikunci — penulis,
+  pejabat, dan peran non-Admin-TU ditolak 403. Koreksi sah hanya
+  ADMIN_TU dengan `alasan_koreksi` (atau `alasan_koreksi_noreg` /
+  `alasan_koreksi_pk`), tercatat di `litmas_revisi`, aktivitas, dan
+  pesan sistem chat. Edit noreg tanpa mengubah tahun tetap mengikuti
+  hak existing.
+- Semua PK boleh tugas Anak+Dewasa, begitu juga anev — tanpa batas
+  seksi/kategori. Yang tetap: jenjang pemeriksa minimal sederajat
+  penulis, dan penulis tidak boleh memeriksa Litmas-nya sendiri.
+  Pemeriksa yang ditugaskan, atau pool yang sah mengklaim Litmas belum
+  ditugaskan, boleh membaca detail Litmas lintas caseload
+  (`GET /api/litmas/:id`); PK lain tetap 403 dan akses tulis Litmas
+  penulis tidak dilonggarkan. Sesudah ada penugasan aktif, pool lain
+  bukan lagi sah klaim untuk detail/putusan.
+- Menu khusus **Anev** (modul matriks `anev`, lihat saja; aksi tulis
+  diatur gerbang jabatan/penugasan): tab Ditugaskan ke saya + Menunggu
+  pemeriksa (pool), Litmas saya (PK), Semua antrean baca saja
+  (pejabat/Admin TU, Kasi/Kasubsi sesuai kategori seksi). Percakapan
+  anev–PK memakai chat diskusi v1.12: penulis + pemeriksa menulis,
+  pejabat/Admin TU membaca saja, PK lain ditolak.
+- Bingkai 2027: jangkar tahun = tahun noreg Litmas
+  (`litmas.no_permintaan`), satu definisi JS+SQL: `LIT-YYYY...` atau
+  segmen akhir `.../YYYY` / `.../YYYY-N` s.d. `.../YYYY-NNNN`
+  (mis. `908/Lit.PB/01/I/2027-9` = 2027); di luar pola itu tahun tidak
+  terbaca. Litmas noreg ≤2026 — termasuk noreg tanpa
+  tahun terbaca — **dianggap lulus anev** secara turunan
+  tampilan/hitungan tanpa ubah data massal, tidak masuk antrean Anev,
+  assign/klaim/putusan baru ditolak, dan gerbang Sidang TPP terbuka.
+  Antrean Anev, kartu Beranda, Agenda, dan progress Monitoring hanya
+  kasus 2027 ke atas. Penugasan aktif lama ke bukan-pool atau Litmas
+  ≤2026 dibatalkan migrasi v1.31 dengan pesan sistem chat.
+- Monitoring memuat progress anev per PK (menunggu pemeriksa,
+  diperiksa, perlu perbaikan, lolos bulan ini, memeriksa), ringkasan
+  per kategori + beban pemeriksa pool, dan penolakan pendaftaran bulan
+  berjalan (registrasi DITOLAK sebagai sumber utama, ditambah klien
+  Ditolak tanpa registrasi DITOLAK agar tidak dobel). Perbandingan id
+  Monitoring memakai `Number()` supaya id legacy TEXT `'X.0'` tetap
+  cocok. Pipeline tahap alur historis tidak diubah definisinya oleh
+  v1.31.
+- Uji: `node tools/test-v131.mjs` (fixture Litmas 2027 hanya di sandbox
+  DB uji; migrasi + dashboard DB terintegrasi sebelum impor
+  pendampingan: total 9.691, Aktif 1.856, Berakhir 4.154 termasuk Bebas
+  Murni 1.011, Belum aktif 1.391, Litmas saja 2.290, menunggu anev 0 —
+  angka tidak berubah oleh v1.31).
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari
