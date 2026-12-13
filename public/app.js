@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.42';
+const APP_VERSION = 'v1.43';
 let ME = null, REFS = {}, KLIEN = [], PKLIST = [];
 let ALASAN_PENCABUTAN = [];
 const DEFAULT_ALASAN_PENCABUTAN = [

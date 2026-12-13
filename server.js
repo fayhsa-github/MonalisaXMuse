@@ -106,12 +106,32 @@ app.use(session({
   cookie: { httpOnly: true, maxAge: 12 * 60 * 60 * 1000 }
 }));
 app.use(express.static(path.join(__dirname, 'public')));
+// v1.43 — cache partisi keaktifan per scope (definisi + TTL di
+// barisPartisiKlien): Beranda memuat dashboard+laporan+agenda
+// berurutan, ketiganya berbagi satu hitungan partisi. Setiap
+// permintaan tulis (bukan GET/HEAD/OPTIONS) membuang cache SEBELUM
+// handler jalan, jadi angka sesudah mutasi tidak pernah basi;
+// perubahan langsung ke berkas data di luar aplikasi terikat TTL
+// pendek cache itu sendiri.
+const cachePartisiKlien = new Map();
+app.use((req, res, next) => {
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) cachePartisiKlien.clear();
+  next();
+});
 
 // ---------- Database ----------
 fs.mkdirSync(path.join(__dirname, 'data'), { recursive: true });
 fs.mkdirSync(path.join(__dirname, 'uploads'), { recursive: true });
 const db = new DatabaseSync(path.join(__dirname, 'data', 'monalisa.db'));
 db.exec('PRAGMA foreign_keys = ON');
+// v1.43 — setelan baca per koneksi (tidak mengubah berkas data):
+// cache halaman lebih besar + tabel sementara di memori supaya
+// pindai agregat Beranda/Laporan tidak bolak-balik ke disk di HP.
+try {
+  db.exec('PRAGMA cache_size = -32000');
+  db.exec('PRAGMA temp_store = MEMORY');
+  db.exec('PRAGMA mmap_size = 268435456');
+} catch (e) { /* setelan lama tetap jalan */ }
 db.exec(fs.readFileSync(path.join(__dirname, 'db', 'schema.sql'), 'utf8'));
 
 // ---------- Migrasi ringan v1.2 (idempotent) ----------
@@ -1662,6 +1682,67 @@ function migrateV142() {
 }
 migrateV142();
 
+// ---------- v1.43 — Performa Beranda + Litmas (temuan audit F13) ----------
+// Indeks komposit untuk jalur panas: filter status Litmas, predikat
+// turunan keaktifan, antrean anev/alur, Buku Register, agenda.
+// Idempoten dan aman DB lama: indeks hanya dibuat sesudah tabel +
+// kolomnya dipastikan ada (pelajaran v1.13 — indeks sebelum kolom
+// ada membuat server lama gagal start), karena itu indeks v1.43
+// TIDAK ditaruh di db/schema.sql (schema jalan sebelum migrasi
+// kolom). Indeks tidak mengubah data/angka apa pun. Sengaja TIDAK
+// ada indeks arsip_pada tersendiri (peringatan v1.34: perencana
+// memilih pindai arsip ketimbang indeks klien_id).
+function migrateV143() {
+  const cols = (t) => { try { return db.prepare(`PRAGMA table_info(${t})`).all().map(c => c.name); } catch (e) { return []; } };
+  const indeks = [
+    // Filter status Litmas terpaginasi: urut id DESC tanpa sortir,
+    // klien_id ikut terbawa untuk join ke klien.
+    ['litmas', ['status', 'id', 'klien_id'], 'idx_litmas_status_id_klien'],
+    // Predikat turunan per klien (jalur reintegrasi + agregasi bebas
+    // murni): satu rentang indeks per klien.
+    ['litmas', ['klien_id', 'arsip_pada', 'jenis_litmas', 'status'], 'idx_litmas_klien_arsip_jenis'],
+    ['litmas', ['pk_id', 'status', 'deadline'], 'idx_litmas_pk_status_deadline'],
+    ['litmas', ['status', 'deadline'], 'idx_litmas_status_deadline'],
+    // Episode pembimbingan per klien (aktif/pernah) terbawa penuh.
+    ['kedudukan_hukum', ['klien_id', 'arsip_pada', 'status', 'program', 'jenis', 'tgl_akhir'], 'idx_kedudukan_klien_episode'],
+    // Cabang B1 registrasi tertaut kedudukan (episode Diversi +
+    // terdaftar + terverifikasi) sebelumnya memindai registrasi.
+    ['registrasi', ['kedudukan_id', 'tahap'], 'idx_registrasi_kedudukan'],
+    ['sidang_klien', ['klien_id', 'keputusan'], 'idx_sidang_klien_klien'],
+    ['finalisasi_laporan', ['litmas_id', 'id'], 'idx_finalisasi_litmas'],
+    ['anev_penugasan', ['litmas_id', 'status', 'id'], 'idx_anev_tugas_litmas_status'],
+    ['anev_litmas', ['litmas_id', 'id', 'hasil', 'tgl_periksa'], 'idx_anev_litmas_hasil'],
+    // Alur butuh perhatian + monitoring per PK.
+    ['alur_kasus', ['status', 'tahap', 'litmas_id', 'klien_id'], 'idx_alur_status_tahap'],
+    ['alur_kasus', ['pk_id', 'status', 'tahap'], 'idx_alur_pk_status'],
+    ['alur_event', ['alur_id', 'jenis', 'created_at'], 'idx_alur_event_jenis'],
+    // Buku Register: urutan buku + nomor urut tanpa sortir penuh.
+    ['klien', ['kode_buku', 'no_urut_buku'], 'idx_klien_buku_urut'],
+    ['klien', ['tgl_akhir'], 'idx_klien_tgl_akhir'],
+    ['klien', ['tgl_batas_lapor_diri'], 'idx_klien_batas_lapor'],
+    ['jadwal', ['status', 'tanggal'], 'idx_jadwal_status_tanggal'],
+    ['jadwal', ['klien_id', 'jenis', 'tanggal'], 'idx_jadwal_klien_jenis'],
+    ['tugas_pk', ['status', 'deadline'], 'idx_tugas_status_deadline'],
+    ['pendampingan', ['klien_id', 'arsip_pada'], 'idx_pendampingan_klien_arsip'],
+    ['transisi_tahap', ['klien_id', 'tahap_ke', 'status'], 'idx_transisi_klien_tahap'],
+    ['evaluasi_klien', ['klien_id', 'periode'], 'idx_evaluasi_klien_periode'],
+  ];
+  for (const [tabel, kolom, nama] of indeks) {
+    const ada = cols(tabel);
+    if (!ada.length || !kolom.every(c => ada.includes(c))) continue;
+    try { db.exec(`CREATE INDEX IF NOT EXISTS ${nama} ON ${tabel}(${kolom.join(', ')})`); }
+    catch (e) { console.log(`Migrasi v1.43 dilewati (${nama}):`, e.message); }
+  }
+  // Antrean anev bingkai 2027: indeks ekspresi tahun noreg Litmas
+  // (satu definisi tahunNoregSQL, bentuk tanpa alias) supaya
+  // saringan >= 2027 tidak memindai semua Litmas historis.
+  if (cols('litmas').includes('no_permintaan')) {
+    try { db.exec(`CREATE INDEX IF NOT EXISTS idx_litmas_tahun_noreg ON litmas(${tahunNoregSQL('')})`); }
+    catch (e) { console.log('Migrasi v1.43 dilewati (idx_litmas_tahun_noreg):', e.message); }
+  }
+}
+migrateV143();
+
 // ---------- Helper hak akses (v1.7) ----------
 // bolehAkses: baca matriks; null bila baris tidak ada (fallback ke aturan lama).
 const HAK_AKSI_KOLOM = { lihat: 'boleh_lihat', buat: 'boleh_buat', ubah: 'boleh_ubah', hapus: 'boleh_hapus' };
@@ -1837,7 +1918,9 @@ function tahunNoregLitmas(litmas) {
   return cocok ? Number(cocok[1]) : null;
 }
 function tahunNoregSQL(alias = 'l') {
-  const no = `trim(COALESCE(${alias}.no_permintaan,''))`;
+  // v1.43 — alias '' = bentuk tanpa kualifikasi untuk indeks
+  // ekspresi migrateV143; hasil ekspresinya sama persis.
+  const no = `trim(COALESCE(${alias ? alias + '.' : ''}no_permintaan,''))`;
   // Cermin persis tahunNoregLitmas: LIT-YYYY di awal, atau segmen
   // akhir /YYYY[-N..-NNNN]. Urutan CASE dari suffix terpanjang.
   const seg = (mundur) => `(substr(${no},-${mundur + 5},1) IN ('/','-') OR length(${no})=${mundur + 4})`;
@@ -2024,7 +2107,14 @@ function butuhPerhatianAlur(user) {
   // v1.31 — pengingat anev hanya Litmas noreg >=2027 (<=2026 dianggap
   // lulus anev turunan), supaya ribuan Litmas historis tidak
   // membanjiri dashboard/Monitoring/Agenda.
-  const rows = db.prepare(`SELECT a.*, k.nama AS klien_nama, k.no_registrasi AS no_registrasi, k.no_register_lama AS no_register_lama, l.no_permintaan AS litmas_no, l.deadline AS litmas_deadline, l.status AS litmas_status,
+  // v1.43 — jangan muat semua alur BERJALAN (10.865 baris historis
+  // di DB terintegrasi, masing-masing dengan 5 subkueri): saringan
+  // kandidat di SQL adalah SUPERSET persis dari empat syarat JS di
+  // bawah (deadline lewat, atau tahap anev/pelaksanaan ber-noreg
+  // >=2027, atau antrean TPP), lalu syarat JS yang sama persis
+  // menilai ulang tiap kandidat — hasil identik, yang dimuat hanya
+  // kandidatnya. Kolom yang diambil hanya yang dipakai.
+  const rows = db.prepare(`SELECT a.id, a.klien_id, a.tahap, a.updated_at, k.nama AS klien_nama, k.no_registrasi AS no_registrasi, k.no_register_lama AS no_register_lama, l.no_permintaan AS litmas_no, l.deadline AS litmas_deadline, l.status AS litmas_status,
     (SELECT MAX(e.created_at) FROM alur_event e WHERE e.alur_id=a.id AND e.jenis='ANTRIAN_TPP') AS tgl_antrian,
     (SELECT MAX(e.created_at) FROM alur_event e WHERE e.alur_id=a.id AND e.jenis='LITMAS_SELESAI') AS tgl_litmas_selesai,
     (SELECT an.hasil FROM anev_litmas an WHERE an.litmas_id=a.litmas_id ORDER BY an.id DESC LIMIT 1) AS anev_hasil,
@@ -2032,7 +2122,11 @@ function butuhPerhatianAlur(user) {
     (SELECT COUNT(*) FROM anev_penugasan ap WHERE ap.litmas_id=a.litmas_id AND ap.status='DITUGASKAN') AS anev_ditugaskan,
     ${tahunNoregSQL('l')} AS litmas_tahun_noreg
     FROM alur_kasus a LEFT JOIN klien k ON k.id=a.klien_id LEFT JOIN litmas l ON l.id=a.litmas_id
-    WHERE a.status='BERJALAN' AND ${sc.where}`).all(...sc.params);
+    WHERE a.status='BERJALAN' AND ${sc.where}
+      AND ((l.deadline < ? AND l.status IS NOT NULL AND l.status<>'Selesai')
+        OR (a.tahap IN ('LITMAS_SELESAI','ANEV','PELAKSANAAN') AND ${tahunNoregSQL('l')} >= 2027)
+        OR a.tahap='ANTRIAN_TPP')
+    ORDER BY a.id`).all(...sc.params, hariIni);
   const out = [];
   for (const a of rows) {
     // 1. Litmas melewati deadline (belum Selesai).
@@ -2300,6 +2394,11 @@ function hitungTahap(klienId) {
   const k = db.prepare('SELECT * FROM klien WHERE id=?').get(klienId);
   if (!k) return null;
   const ked = db.prepare("SELECT * FROM kedudukan_hukum WHERE klien_id IN (?, ?||\'.0\') AND status='Aktif' ORDER BY id DESC LIMIT 1").get(sid(klienId), sid(klienId));
+  return hitungTahapDari(k, ked);
+}
+// Inti hitungTahap dari baris klien + kedudukan Aktif terakhirnya —
+// satu definisi untuk pemakai satuan maupun massal v1.43.
+function hitungTahapDari(k, ked) {
   const mulai = parseTglISO((ked && ked.tgl_mulai) || k.tgl_mulai);
   const akhir = parseTglISO((ked && ked.tgl_akhir) || k.tgl_akhir);
   if (!mulai || !akhir || akhir <= mulai) return { tahap: null, tgl_mulai: fmtTgl(mulai) || null, tgl_akhir: fmtTgl(akhir) || null, batas_seperempat: null, batas_tigaperempat: null, fraksi: null, kedudukan_id: ked ? ked.id : null };
@@ -2313,6 +2412,37 @@ function hitungTahap(klienId) {
 }
 function tahapBerikutnya(tahap) {
   return tahap === 'AWAL' ? 'LANJUTAN' : tahap === 'LANJUTAN' ? 'AKHIR' : null;
+}
+// v1.43 — hitungTahap untuk banyak klien sekaligus (Beranda/Agenda
+// memindai semua klien aktif): kedudukan Aktif terakhir tiap klien
+// diambil SATU query (urut id DESC, yang pertama per klien yang
+// dipakai — sama persis pilihan hitungTahap satuan, termasuk tanpa
+// saringan arsip), lalu inti hitungTahapDari yang sama. rows =
+// baris klien ber-id/tgl_mulai/tgl_akhir (mis. baris partisi).
+// Mengembalikan Map idKan(klien.id) -> hasil hitungTahapDari.
+function hitungTahapMassal(rows) {
+  const hasil = new Map();
+  if (!rows || !rows.length) return hasil;
+  const mau = new Set(rows.map(r => idKan(r.id)));
+  const kedTerakhir = new Map();
+  for (const kh of db.prepare("SELECT id, klien_id, tgl_mulai, tgl_akhir FROM kedudukan_hukum WHERE status='Aktif' ORDER BY id DESC").all()) {
+    const kunci = idKan(kh.klien_id);
+    if (mau.has(kunci) && !kedTerakhir.has(kunci)) kedTerakhir.set(kunci, kh);
+  }
+  for (const r of rows) hasil.set(idKan(r.id), hitungTahapDari(r, kedTerakhir.get(idKan(r.id)) || null));
+  return hasil;
+}
+// v1.43 — himpunan transisi tahap yang sudah SELESAI
+// (idKan(klien_id)|tahap_ke) untuk cek massal Beranda/Agenda,
+// menggantikan satu query per klien aktif.
+function transisiSelesaiSet() {
+  const set = new Set();
+  try {
+    for (const r of db.prepare("SELECT klien_id, tahap_ke FROM transisi_tahap WHERE status='SELESAI'").all()) {
+      set.add(`${idKan(r.klien_id)}|${r.tahap_ke}`);
+    }
+  } catch (e) { /* tabel belum ada di DB sangat lama */ }
+  return set;
 }
 // Wajib lapor berikutnya (bulanan): jadwal Wajib Lapor terakhir + 1 bulan
 // kalender; bila belum ada jadwal, hari ini + 1 bulan. Dipakai default
@@ -2371,9 +2501,15 @@ function wajlapDedupeSet(scope) {
 }
 // SATU-SATUNYA sumber turunan Wajib Lapor (dipakai dashboard §3.4 +
 // agenda butir 8 §3.3): klien AKTIF (definisi baru §1.3) DENGAN tgl_mulai.
-function wajlapTurunanDalamRentang(scope, dari, sampai) {
+function wajlapTurunanDalamRentang(scope, dari, sampai, barisAktif) {
   const dedupe = wajlapDedupeSet(scope);
-  const aktif = db.prepare(`SELECT k.id, k.nama, k.no_registrasi, k.no_register_lama, k.tgl_mulai, k.tgl_akhir, k.pk_id FROM klien k WHERE ${klienAktifSQL('k')} AND k.tgl_mulai IS NOT NULL AND TRIM(k.tgl_mulai)<>'' AND ${scope.where}`).all(...scope.params);
+  // v1.43 — pemanggil Beranda/Agenda menyerahkan baris aktif dari
+  // partisi keaktifan scope yang sama (saringan tgl_mulai yang sama
+  // persis diterapkan di sini), jadi predikat aktif tidak dipindai
+  // ulang; tanpa barisAktif perilaku lama persis.
+  const aktif = barisAktif
+    ? barisAktif.filter(k => k.tgl_mulai !== null && k.tgl_mulai !== undefined && String(k.tgl_mulai).trim() !== '')
+    : db.prepare(`SELECT k.id, k.nama, k.no_registrasi, k.no_register_lama, k.tgl_mulai, k.tgl_akhir, k.pk_id FROM klien k WHERE ${klienAktifSQL('k')} AND k.tgl_mulai IS NOT NULL AND TRIM(k.tgl_mulai)<>'' AND ${scope.where}`).all(...scope.params);
   const hasil = [];
   for (const k of aktif) {
     for (const tgl of tanggalTurunanWajlap(k, dari, sampai)) {
@@ -2927,6 +3063,142 @@ function klienKeaktifan(klienId) {
     const jalur = db.prepare(`SELECT COUNT(*) c FROM klien k WHERE k.id=? AND ${klienBelumAktifJalurSQL('k')}`).get(klienId);
     return (jalur && jalur.c > 0) ? 'belum_aktif' : 'litmas_saja';
   } catch (e) { return 'berakhir'; }
+}
+// ---------- v1.43 — Partisi keaktifan SATU query (temuan F13) ----------
+// Dulu tiap endpoint agregat mengulang predikat turunan berat
+// (klienAktifSQL/klienPernahDibimbingSQL/bebasMurniSQL/
+// klienBelumAktifJalurSQL) ±20 kali per permintaan, masing-masing
+// memindai semua klien scope. Kini flag primitif tiap klien
+// dihitung SEKALI dalam satu query, lalu kategori partisi
+// diturunkan dari flag itu dengan definisi yang sama persis:
+//   aktif        = terdaftar DAN episode aktif berjalan
+//                  (= klienAktifSQL)
+//   pernah       = terdaftar DAN pernah episode
+//                  (= klienPernahDibimbingSQL)
+//   jalur        = pernah ATAU ada Litmas reintegrasi
+//                  (= klienJalurPembimbinganSQL)
+//   bebas_murni  = jalur DAN bukan pernah DAN agregasi Litmas
+//                  Selesai+ekspirasi lewat (= bebasMurniSQL;
+//                  agregasi hanya dinilai untuk kandidatnya)
+//   belum_jalur  = jalur ATAU pendampingan-saja
+//                  (= klienBelumAktifJalurSQL)
+//   berakhir     = (pernah DAN bukan aktif) ATAU bebas_murni
+//   belum_aktif  = belum_jalur DAN bukan pernah DAN bukan bebas
+//   litmas_saja  = bukan belum_jalur
+//   terverifikasi= terdaftar DAN episode aktif tertaut B1
+//                  (= klienAktifTerverifikasiSQL)
+// Partisi aktif/berakhir/belum_aktif/litmas_saja saling lepas dan
+// menjumlah ke total scope (aktif mengimplikasikan pernah).
+// Baris membawa field ringan yang dibutuhkan Beranda/Laporan/
+// Agenda/Peta/Buku Register supaya agregat per dimensi (kategori/
+// kecamatan/program/PK) dihitung di JS dari baris yang sama.
+function sqlBarisPartisiKlien(where) {
+  const litKlien = `l.klien_id IN (CAST(k.id AS TEXT), CAST(k.id AS TEXT)||'.0')`;
+  return `SELECT b.*,
+      (b.terdaftar AND b.episode_aktif) AS aktif,
+      (b.terdaftar AND b.episode_pernah) AS pernah,
+      ((b.terdaftar AND b.episode_pernah) OR b.litmas_reintegrasi) AS jalur,
+      (((b.terdaftar AND b.episode_pernah) OR b.litmas_reintegrasi) OR b.pendampingan_saja) AS belum_jalur,
+      (CASE WHEN ((b.terdaftar AND b.episode_pernah) OR b.litmas_reintegrasi)
+          AND NOT (b.terdaftar AND b.episode_pernah)
+        THEN (SELECT CASE WHEN MAX(CASE WHEN l.status='Selesai' THEN 1 ELSE 0 END)=1
+            AND MAX(json_extract(l.legacy_json,'$.tgl_ekspirasi')) < date('now','localtime')
+          THEN 1 ELSE 0 END
+          FROM litmas l WHERE l.klien_id IN (CAST(b.id AS TEXT), CAST(b.id AS TEXT)||'.0') AND l.arsip_pada IS NULL)
+        ELSE 0 END) AS bebas_murni,
+      (CASE WHEN b.terdaftar AND b.episode_aktif THEN
+        (CASE WHEN EXISTS (SELECT 1 FROM kedudukan_hukum kh
+          WHERE kh.klien_id IN (CAST(b.id AS TEXT), CAST(b.id AS TEXT)||'.0')
+          AND kh.status='Aktif' AND b.status<>'Selesai'
+          AND (kh.tgl_akhir IS NULL OR kh.tgl_akhir >= date('now','localtime'))
+          AND ${episodePembimbinganSQL('kh')}
+          AND COALESCE(${kedudukanTahapAkhirTurunanSQL('kh', 'b')},0)=0
+          AND EXISTS (SELECT 1 FROM registrasi r WHERE r.kedudukan_id=kh.id AND r.tahap='SELESAI'
+            AND r.dasar_hukum_nomor IS NOT NULL AND TRIM(r.dasar_hukum_nomor)<>'')) THEN 1 ELSE 0 END)
+        ELSE 0 END) AS terverifikasi
+    FROM (
+      SELECT k.id, k.nama, k.no_registrasi, k.no_register_lama, k.kategori,
+        k.jenis_program, k.kecamatan_id, k.kelurahan_id, k.pk_id,
+        k.tgl_mulai, k.tgl_akhir, k.status, k.created_at, k.tahap_bimbingan,
+        (CASE WHEN CAST(k.residivis AS INTEGER)=1 THEN 1 ELSE 0 END) AS residivis_data,
+        (CASE WHEN ${RESIDIVIS_GANDA_SQL} THEN 1 ELSE 0 END) AS residivis_ganda,
+        (CASE WHEN ${terdaftarPembimbinganSQL('k')} THEN 1 ELSE 0 END) AS terdaftar,
+        (CASE WHEN EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE ${klienMatchSQL('kh', 'k')}
+          AND kh.status='Aktif' AND k.status<>'Selesai'
+          AND (kh.tgl_akhir IS NULL OR kh.tgl_akhir >= date('now','localtime'))
+          AND ${episodePembimbinganSQL('kh')}
+          AND COALESCE(${kedudukanTahapAkhirTurunanSQL('kh', 'k')},0)=0) THEN 1 ELSE 0 END) AS episode_aktif,
+        (CASE WHEN EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE ${klienMatchSQL('kh', 'k')}
+          AND ${episodePembimbinganSQL('kh')}) THEN 1 ELSE 0 END) AS episode_pernah,
+        (CASE WHEN EXISTS (SELECT 1 FROM litmas l WHERE ${litKlien}
+          AND l.jenis_litmas IN (${sqlInList(JENIS_LITMAS_JALUR_PEMBIMBINGAN)})
+          AND l.arsip_pada IS NULL) THEN 1 ELSE 0 END) AS litmas_reintegrasi,
+        (CASE WHEN EXISTS (SELECT 1 FROM pendampingan pd
+            WHERE pd.klien_id IN (CAST(k.id AS TEXT), CAST(k.id AS TEXT)||'.0') AND pd.arsip_pada IS NULL)
+          THEN (CASE WHEN NOT EXISTS (SELECT 1 FROM litmas l WHERE ${litKlien} AND l.arsip_pada IS NULL)
+            THEN 1 ELSE 0 END)
+          ELSE 0 END) AS pendampingan_saja
+      FROM klien k WHERE ${where}
+    ) b ORDER BY b.id`;
+}
+// Turunan kategori dari flag partisi (satu tempat, dipakai semua
+// agregat JS di bawah).
+function lengkapiPartisi(rows) {
+  for (const r of rows) {
+    r.pembimbingan_berakhir = (r.pernah && !r.aktif) ? 1 : 0;
+    r.berakhir = (r.pembimbingan_berakhir || r.bebas_murni) ? 1 : 0;
+    r.belum_aktif = (r.belum_jalur && !r.pernah && !r.bebas_murni) ? 1 : 0;
+    r.litmas_saja = r.belum_jalur ? 0 : 1;
+    r.keaktifan = r.aktif ? 'aktif' : r.berakhir ? 'berakhir' : r.belum_aktif ? 'belum_aktif' : 'litmas_saja';
+  }
+  return rows;
+}
+// Cache partisi per scope: kunci = where+params scope (peran/PK/
+// seksi terkandung di dalamnya) + tanggal hari ini (predikat
+// turunan berjangkar tanggal). TTL pendek 2 detik — cukup untuk
+// trio Beranda (dashboard+laporan+agenda berurutan) dan muat
+// ulang cepat, tidak cukup lama untuk menyajikan angka basi;
+// setiap permintaan tulis membuang cache (middleware di atas),
+// jadi mutasi lewat aplikasi langsung terlihat.
+const TTL_CACHE_PARTISI_MS = 2000;
+function barisPartisiKlien(scope) {
+  const kunci = `${hariIniLocal()}|${scope.where}|${JSON.stringify(scope.params)}`;
+  const simpan = cachePartisiKlien.get(kunci);
+  if (simpan && Date.now() - simpan.pada < TTL_CACHE_PARTISI_MS) return simpan.rows;
+  const rows = lengkapiPartisi(db.prepare(sqlBarisPartisiKlien(scope.where)).all(...scope.params));
+  if (cachePartisiKlien.size > 20) cachePartisiKlien.clear();
+  cachePartisiKlien.set(kunci, { pada: Date.now(), rows });
+  return rows;
+}
+// Ringkasan partisi dari baris (total + empat kategori + rincian).
+function ringkasPartisi(rows) {
+  const r = { total: rows.length, aktif: 0, berakhir: 0, pembimbingan_berakhir: 0, bebas_murni: 0, belum_aktif: 0, litmas_saja: 0, terverifikasi: 0, residivis_data: 0, residivis_ganda: 0 };
+  for (const x of rows) {
+    r.aktif += x.aktif ? 1 : 0;
+    r.berakhir += x.berakhir ? 1 : 0;
+    r.pembimbingan_berakhir += x.pembimbingan_berakhir ? 1 : 0;
+    r.bebas_murni += x.bebas_murni ? 1 : 0;
+    r.belum_aktif += x.belum_aktif ? 1 : 0;
+    r.litmas_saja += x.litmas_saja ? 1 : 0;
+    r.terverifikasi += x.terverifikasi ? 1 : 0;
+    r.residivis_data += x.residivis_data ? 1 : 0;
+    r.residivis_ganda += x.residivis_ganda ? 1 : 0;
+  }
+  return r;
+}
+// Keaktifan banyak klien sekaligus (Buku Register): flag partisi
+// yang sama, dibatasi daftar id, tanpa cache. Mengembalikan
+// Map idKan(id) -> { keaktifan, bebas_murni }.
+function keaktifanMassal(ids) {
+  const hasil = new Map();
+  const unik = [...new Set((ids || []).map(id => idKan(id)).filter(Boolean))];
+  for (let i = 0; i < unik.length; i += 500) {
+    const potong = unik.slice(i, i + 500);
+    const rows = lengkapiPartisi(db.prepare(
+      sqlBarisPartisiKlien(`k.id IN (${potong.map(() => '?').join(',')})`)).all(...potong.map(Number)));
+    for (const r of rows) hasil.set(idKan(r.id), { keaktifan: r.keaktifan, bebas_murni: r.bebas_murni ? 1 : 0 });
+  }
+  return hasil;
 }
 // v1.38 — fase registrasi AWAL (temuan Fayhsa 13 Des 2026): checklist
 // verifikasi + tolak pendaftaran hanya urusan penerimaan berkas.
@@ -3531,45 +3803,46 @@ app.post('/api/change-password', requireAuth, (req, res) => {
 // (c) Litmas-only (klien TIDAK terdaftar pembimbingan). Masing-masing:
 // baris Litmas, klien berbeda, pecahan Masuk/Diproses vs Selesai.
 function litmasRincianScope(sc) {
-  const hitung = (terdaftar) => {
-    const pred = terdaftar ? terdaftarPembimbinganSQL('k') : `NOT (${terdaftarPembimbinganSQL('k')})`;
-    const r = db.prepare(`SELECT COUNT(*) AS baris, COUNT(DISTINCT l.klien_id) AS klien, SUM(CASE WHEN l.status IN ('Masuk','Diproses') THEN 1 ELSE 0 END) AS masuk, SUM(CASE WHEN l.status='Selesai' THEN 1 ELSE 0 END) AS selesai FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE ${pred} AND l.arsip_pada IS NULL AND ${sc.where}`).get(...sc.params) || {};
-    return { baris: r.baris || 0, klien: r.klien || 0, masuk: r.masuk || 0, selesai: r.selesai || 0 };
+  // v1.43 — satu pindai GROUP BY flag terdaftar (dulu dua query
+  // yang masing-masing menilai predikat terdaftar per baris
+  // Litmas); angka sama persis.
+  const hasil = {
+    terdaftar: { baris: 0, klien: 0, masuk: 0, selesai: 0 },
+    litmas_only: { baris: 0, klien: 0, masuk: 0, selesai: 0 },
   };
-  return { terdaftar: hitung(true), litmas_only: hitung(false) };
+  const rows = db.prepare(`SELECT (CASE WHEN ${terdaftarPembimbinganSQL('k')} THEN 1 ELSE 0 END) AS terdaftar, COUNT(*) AS baris, COUNT(DISTINCT l.klien_id) AS klien, SUM(CASE WHEN l.status IN ('Masuk','Diproses') THEN 1 ELSE 0 END) AS masuk, SUM(CASE WHEN l.status='Selesai' THEN 1 ELSE 0 END) AS selesai FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE l.arsip_pada IS NULL AND ${sc.where} GROUP BY terdaftar`).all(...sc.params);
+  for (const r of rows) {
+    const tujuan = r.terdaftar ? hasil.terdaftar : hasil.litmas_only;
+    tujuan.baris = r.baris || 0;
+    tujuan.klien = r.klien || 0;
+    tujuan.masuk = r.masuk || 0;
+    tujuan.selesai = r.selesai || 0;
+  }
+  return hasil;
 }
 
 // ---------- Dashboard ----------
 app.get('/api/dashboard', requireAuth, (req, res) => {
   const s = klienScope(req.user);
   const q = (sql, p = []) => db.prepare(sql).get(...p);
-  const totalKlien = q(`SELECT COUNT(*) c FROM klien k WHERE ${s.where}`, s.params).c;
-  // v1.22 — definisi aktif baru (§2.1 rancangan): ada kedudukan Aktif
-  // tahap turunan PASCA_AJUDIKASI dan tgl_akhir belum lewat (Q7),
-  // dalam scope yang sama (klienScope). v1.25: aktif + berakhir +
-  // belum aktif HARUS = totalKlien. klienAktifTerverifikasi = aktif
-  // yang tertaut registrasi B1 SELESAI berdasar hukum (0 untuk data
-  // lama). TIDAK ADA menungguRegistrasi (Q1) dan TIDAK ADA penghitung
-  // Diversi/Sidang (Q8).
-  const klienAktif = q(`SELECT COUNT(*) c FROM klien k WHERE ${s.where} AND ${klienAktifSQL('k')}`, s.params).c;
-  // v1.25 §1.5 butir 8 + §8.5 (LIPATAN, diputuskan Fayhsa 21:25 WIB) —
-  // Berakhir = (pernah dibimbing DAN bukan aktif) ATAU bebas murni;
-  // sub-hitungan dipisahkan: pembimbingan-berakhir + bebas murni.
-  // Belum aktif = belum pernah dibimbing DAN bukan bebas murni.
-  // (REVISI v1.28: "pernah dibimbing" = terdaftar + episode PB/CB/CMB/
-  // Diversi; riwayat hanya Asimilasi/Pengawasan/Mutasi bukan berakhir.)
-  const klienPembimbinganBerakhir = q(`SELECT COUNT(*) c FROM klien k WHERE ${s.where} AND ${klienPernahDibimbingSQL('k')} AND NOT (${klienAktifSQL('k')})`, s.params).c;
-  const klienBebasMurni = q(`SELECT COUNT(*) c FROM klien k WHERE ${s.where} AND ${bebasMurniSQL('k')}`, s.params).c;
-  const klienBerakhir = klienPembimbinganBerakhir + klienBebasMurni;
-  const klienBelumAktif = q(`SELECT COUNT(*) c FROM klien k WHERE ${s.where} AND ${klienBelumAktifJalurSQL('k')} AND NOT (${klienPernahDibimbingSQL('k')}) AND NOT (${bebasMurniSQL('k')})`, s.params).c;
-  // PENAJAMAN v1.28 — kategori layanan Litmas/pengawasan saja
-  // (non-reintegrasi): di luar empat klasifikasi pembimbingan.
-  const klienLitmasSaja = q(`SELECT COUNT(*) c FROM klien k WHERE ${s.where} AND NOT (${klienBelumAktifJalurSQL('k')})`, s.params).c;
-  const klienAktifTerverifikasi = q(`SELECT COUNT(*) c FROM klien k WHERE ${s.where} AND ${klienAktifTerverifikasiSQL('k')}`, s.params).c;
-  // v1.20.5 tambahan — hitungan residivis (dua penanda terpisah, scope sama
-  // seperti totalKlien; lihat RESIDIVIS_GANDA_SQL di atas).
-  const residivisData = q(`SELECT COUNT(*) c FROM klien k WHERE ${s.where} AND CAST(k.residivis AS INTEGER)=1`, s.params).c;
-  const residivisGanda = q(`SELECT COUNT(*) c FROM klien k WHERE ${s.where} AND ${RESIDIVIS_GANDA_SQL}`, s.params).c;
+  // v1.43 — semua angka partisi dari SATU query partisi
+  // (barisPartisiKlien, definisi flag di sana): aktif/berakhir/
+  // belum aktif/litmas saja + sub-hitungan + terverifikasi +
+  // residivis, tanpa mengulang predikat turunan per angka.
+  // Definisi tiap kategori tidak berubah (v1.22/v1.25/v1.28/v1.38).
+  const barisPartisi = barisPartisiKlien(s);
+  const ringkas = ringkasPartisi(barisPartisi);
+  const totalKlien = ringkas.total;
+  const klienAktif = ringkas.aktif;
+  const klienPembimbinganBerakhir = ringkas.pembimbingan_berakhir;
+  const klienBebasMurni = ringkas.bebas_murni;
+  const klienBerakhir = ringkas.berakhir;
+  const klienBelumAktif = ringkas.belum_aktif;
+  const klienLitmasSaja = ringkas.litmas_saja;
+  const klienAktifTerverifikasi = ringkas.terverifikasi;
+  const residivisData = ringkas.residivis_data;
+  const residivisGanda = ringkas.residivis_ganda;
+  const barisAktif = barisPartisi.filter(r => r.aktif);
   // v1.22 — aturan Litmas lalu (klarifikasi 11 Des 2026 08:27 WIB):
   // hanya Litmas Masuk/Diproses dengan tahun tgl_permintaan >= 2027
   // (atau tanpa tgl_permintaan) yang dihitung berjalan; Litmas lalu
@@ -3580,24 +3853,33 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   // v1.25 §3.4 — Jadwal hari ini = baris manual hari ini + baris turunan
   // Wajib Lapor jatuh tempo hari ini (fungsi yang sama §3.1, dedupe §3.2).
   const hariIniDash = db.prepare("SELECT date('now','localtime') d").get().d;
-  const jadwalHariIni = [...db.prepare(`SELECT j.*, k.nama AS klien_nama FROM jadwal j JOIN klien k ON k.id=j.klien_id WHERE j.tanggal = date('now','localtime') AND j.status='Terjadwal' AND ${s.where} ORDER BY j.tanggal`).all(...s.params), ...wajlapTurunanDalamRentang(s, hariIniDash, hariIniDash)];
+  const jadwalHariIni = [...db.prepare(`SELECT j.*, k.nama AS klien_nama FROM jadwal j JOIN klien k ON k.id=j.klien_id WHERE j.tanggal = date('now','localtime') AND j.status='Terjadwal' AND ${s.where} ORDER BY j.tanggal`).all(...s.params), ...wajlapTurunanDalamRentang(s, hariIniDash, hariIniDash, barisAktif)];
   // v1.25 §3.5 — klien aktif TANPA tgl_mulai: tidak punya jangkar, jadi
   // tidak punya jadwal turunan — masuk daftar "lengkapi tanggal mulai".
+  const tanpaTglMulai = barisAktif.filter(r => r.tgl_mulai === null || r.tgl_mulai === undefined || String(r.tgl_mulai).trim() === '');
   const wajlapTanpaTglMulai = {
-    jumlah: q(`SELECT COUNT(*) c FROM klien k WHERE ${klienAktifSQL('k')} AND (k.tgl_mulai IS NULL OR TRIM(k.tgl_mulai)='') AND ${s.where}`, s.params).c,
-    contoh: db.prepare(`SELECT k.id, k.nama, k.no_registrasi, k.no_register_lama, u.nama AS pk_nama FROM klien k LEFT JOIN users u ON u.id=k.pk_id WHERE ${klienAktifSQL('k')} AND (k.tgl_mulai IS NULL OR TRIM(k.tgl_mulai)='') AND ${s.where} ORDER BY k.nama LIMIT 10`).all(...s.params),
+    jumlah: tanpaTglMulai.length,
+    contoh: tanpaTglMulai.length ? db.prepare(`SELECT k.id, k.nama, k.no_registrasi, k.no_register_lama, u.nama AS pk_nama FROM klien k LEFT JOIN users u ON u.id=k.pk_id WHERE k.id IN (${tanpaTglMulai.map(() => '?').join(',')}) ORDER BY k.nama LIMIT 10`).all(...tanpaTglMulai.map(r => r.id)) : [],
   };
   // v1.25 §8.1 — rincian Litmas (b)/(c) untuk blok rincian Beranda.
   const litmasRincian = litmasRincianScope(s);
   // v1.24 — daftar pengingat ini memakai derivasi aktif (§2.1), bukan
   // status tersimpan 'Pembimbingan' (bisa basi dari impor).
-  const akhirBimbingan = db.prepare(`SELECT * FROM klien k WHERE k.tgl_akhir <= date('now','+30 days') AND ${klienAktifSQL('k')} AND ${s.where} ORDER BY k.tgl_akhir LIMIT 10`).all(...s.params);
+  // v1.43 — kandidat akhir bimbingan dari baris aktif partisi
+  // (batas tanggal yang sama persis dengan query lama, termasuk
+  // date('now','+30 days') tanpa localtime); baris penuh diambil
+  // per id supaya bentuk + urutan tgl_akhir persis seperti dulu.
+  const batasAkhir30 = db.prepare("SELECT date('now','+30 days') d").get().d;
+  const kandidatAkhir = barisAktif.filter(r => r.tgl_akhir !== null && r.tgl_akhir !== undefined && String(r.tgl_akhir) <= batasAkhir30);
+  const akhirBimbingan = kandidatAkhir.length ? db.prepare(`SELECT * FROM klien k WHERE k.id IN (${kandidatAkhir.map(() => '?').join(',')}) ORDER BY k.tgl_akhir LIMIT 10`).all(...kandidatAkhir.map(r => r.id)) : [];
   // v1.25 §2.4 — daftar di atas LIMIT 10, jadi panjangnya BUKAN hitungan
-  // sejati; kartu memakai COUNT predikat yang sama (tanpa LIMIT).
-  const akhirBimbinganJumlah = q(`SELECT COUNT(*) c FROM klien k WHERE k.tgl_akhir <= date('now','+30 days') AND ${klienAktifSQL('k')} AND ${s.where}`, s.params).c;
+  // sejati; kartu memakai hitungan kandidat yang sama (tanpa LIMIT).
+  const akhirBimbinganJumlah = kandidatAkhir.length;
   // v1.3 koreksi SE 208 — pengakhiran H-7: klien yang tgl_akhir-nya dalam
   // 7 hari kalender ke depan (pemberitahuan pengakhiran H-7).
-  const pengakhiranH7 = q(`SELECT COUNT(*) c FROM klien k WHERE k.tgl_akhir BETWEEN date('now','localtime') AND date('now','localtime','+7 days') AND ${s.where}`, s.params).c;
+  const tglH7Dari = db.prepare("SELECT date('now','localtime') d").get().d;
+  const tglH7Sampai = db.prepare("SELECT date('now','localtime','+7 days') d").get().d;
+  const pengakhiranH7 = barisPartisi.filter(r => r.tgl_akhir !== null && r.tgl_akhir !== undefined && String(r.tgl_akhir) >= tglH7Dari && String(r.tgl_akhir) <= tglH7Sampai).length;
   // v1.4 — antrean Registrasi per tahap aktif + tugas baru PK.
   // Antrean: PK hanya antrean klien caseload dia (klien_id NULL disembunyikan
   // dari PK); Kasi/Kasubsi difilter kategori kliennya, tapi baris dengan
@@ -3633,22 +3915,42 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   // transisi SELESAI (dihitung per klien — sama logikanya dengan
   // GET /api/transisi-jatuh-tempo, tanpa batas tanggal).
   let transisiJatuhTempo = 0;
-  // v1.24 — pemindaian memakai derivasi aktif (§2.1), bukan status tersimpan.
-  const transisiScan = db.prepare(`SELECT k.id FROM klien k WHERE ${klienAktifSQL('k')} AND ${s.where}`).all(...s.params);
-  for (const r of transisiScan) {
-    const h = hitungTahap(r.id);
-    if (!h || !h.tahap) continue;
-    const berikutnya = tahapBerikutnya(h.tahap);
-    if (!berikutnya) continue;
-    const batasT = berikutnya === 'LANJUTAN' ? h.batas_seperempat : h.batas_tigaperempat;
-    if (!batasT || batasT > hariIniLocal()) continue;
-    const sudah = db.prepare("SELECT id FROM transisi_tahap WHERE klien_id=? AND tahap_ke=? AND status='SELESAI' LIMIT 1").get(r.id, berikutnya);
-    if (!sudah) transisiJatuhTempo++;
+  // v1.43 — pemindaian dari baris aktif partisi + hitungTahapMassal
+  // + himpunan transisi SELESAI (dulu 3 query per klien aktif).
+  {
+    const tahapMassal = hitungTahapMassal(barisAktif);
+    const transisiSelesai = transisiSelesaiSet();
+    const hariIni = hariIniLocal();
+    for (const r of barisAktif) {
+      const h = tahapMassal.get(idKan(r.id));
+      if (!h || !h.tahap) continue;
+      const berikutnya = tahapBerikutnya(h.tahap);
+      if (!berikutnya) continue;
+      const batasT = berikutnya === 'LANJUTAN' ? h.batas_seperempat : h.batas_tigaperempat;
+      if (!batasT || batasT > hariIni) continue;
+      if (!transisiSelesai.has(`${idKan(r.id)}|${berikutnya}`)) transisiJatuhTempo++;
+    }
   }
   // Peringatan rasio beban PK 1:10 (Standar Bimbingan 2016 §3i) — peringatan,
   // bukan pembatas keras.
   // v1.24 — beban PK = caseload AKTIF turunan (§2.1), bukan status tersimpan.
-  const bebanPKLebih = db.prepare(`SELECT u.id, u.nama, COUNT(k.id) AS jumlah FROM users u LEFT JOIN klien k ON k.pk_id=u.id AND k.arsip_pada IS NULL AND ${klienAktifSQL('k')} WHERE u.peran='PK' AND u.aktif=1 GROUP BY u.id HAVING jumlah > 10 ORDER BY jumlah DESC`).all();
+  // v1.43 — beban PK tetap GLOBAL seperti query lama (bukan scope
+  // pengguna): dihitung dari baris aktif partisi global (cache
+  // yang sama dengan scope Admin/Kepala), caseload per PK aktif.
+  const bebanPKLebih = (() => {
+    const globalAktif = (s.where === 'k.arsip_pada IS NULL' && !s.params.length)
+      ? barisAktif
+      : barisPartisiKlien({ where: 'k.arsip_pada IS NULL', params: [] }).filter(r => r.aktif);
+    const hitung = new Map();
+    for (const r of globalAktif) {
+      const kunci = idKan(r.pk_id);
+      if (kunci) hitung.set(kunci, (hitung.get(kunci) || 0) + 1);
+    }
+    return db.prepare("SELECT id, nama FROM users WHERE peran='PK' AND aktif=1 ORDER BY id").all()
+      .map(u => ({ id: u.id, nama: u.nama, jumlah: hitung.get(idKan(u.id)) || 0 }))
+      .filter(u => u.jumlah > 10)
+      .sort((a, b) => b.jumlah - a.jumlah);
+  })();
   // v1.9 — Data Perlu Perbaikan: antrean baris manual yang menunggu
   // diverifikasi + klien/Litmas impor yang PK-nya masih kosong.
   // v1.26 — hitungan mengikuti akun login (rancangan §2): PK hanya
@@ -3658,7 +3960,7 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   const perbaikanMenunggu = q(`SELECT COUNT(*) c FROM perbaikan_data p WHERE p.status='MENUNGGU' AND ${scPerb.where}`, scPerb.params).c;
   const perbaikanTotal = q(`SELECT COUNT(*) c FROM perbaikan_data p WHERE ${scPerb.where}`, scPerb.params).c;
   const pkKosong = {
-    klien: q(`SELECT COUNT(*) c FROM klien k WHERE k.pk_id IS NULL AND ${s.where}`, s.params).c,
+    klien: barisPartisi.filter(r => r.pk_id === null || r.pk_id === undefined).length,
     litmas: q(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE l.pk_id IS NULL AND l.arsip_pada IS NULL AND ${s.where}`, s.params).c,
   };
   // v1.11 — Alur Otomatis: menunggu jadwal sidang + butuh perhatian.
@@ -3670,16 +3972,15 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   // peran yang sama dengan angka utama di atas).
   const perKategori = {};
   for (const kat of ['Dewasa', 'Anak']) {
-    const wKat = `${s.where} AND k.kategori=?`;
-    const pKat = [...s.params, kat];
+    const ringkasKat = ringkasPartisi(barisPartisi.filter(r => r.kategori === kat));
     perKategori[kat] = {
-      total: q(`SELECT COUNT(*) c FROM klien k WHERE ${wKat}`, pKat).c,
-      aktif: q(`SELECT COUNT(*) c FROM klien k WHERE ${wKat} AND ${klienAktifSQL('k')}`, pKat).c,
-      berakhir: q(`SELECT COUNT(*) c FROM klien k WHERE ${wKat} AND ((${klienPernahDibimbingSQL('k')} AND NOT (${klienAktifSQL('k')})) OR ${bebasMurniSQL('k')})`, pKat).c,
-      pembimbingan_berakhir: q(`SELECT COUNT(*) c FROM klien k WHERE ${wKat} AND ${klienPernahDibimbingSQL('k')} AND NOT (${klienAktifSQL('k')})`, pKat).c,
-      bebas_murni: q(`SELECT COUNT(*) c FROM klien k WHERE ${wKat} AND ${bebasMurniSQL('k')}`, pKat).c,
-      belum_aktif: q(`SELECT COUNT(*) c FROM klien k WHERE ${wKat} AND ${klienBelumAktifJalurSQL('k')} AND NOT (${klienPernahDibimbingSQL('k')}) AND NOT (${bebasMurniSQL('k')})`, pKat).c,
-      litmas_saja: q(`SELECT COUNT(*) c FROM klien k WHERE ${wKat} AND NOT (${klienBelumAktifJalurSQL('k')})`, pKat).c,
+      total: ringkasKat.total,
+      aktif: ringkasKat.aktif,
+      berakhir: ringkasKat.berakhir,
+      pembimbingan_berakhir: ringkasKat.pembimbingan_berakhir,
+      bebas_murni: ringkasKat.bebas_murni,
+      belum_aktif: ringkasKat.belum_aktif,
+      litmas_saja: ringkasKat.litmas_saja,
     };
   }
   res.json({ totalKlien, klienAktif, klienBerakhir, klienPembimbinganBerakhir, klienBebasMurni, klienBelumAktif, klienLitmasSaja, klienAktifTerverifikasi, perKategori, residivisData, residivisGanda, litmasJalan, litmasDeadline, jadwalHariIni, akhirBimbingan, akhirBimbinganJumlah, wajlapTanpaTglMulai, litmasRincian, pengakhiranH7, antreanRegistrasi, tugasBaru: { jumlah: tugasBaruJumlah, items: tugasBaruItems }, izinAktif, pengawasanAktif, verifikasiPencabutan, litmasMenungguAnev, sidangMenungguFinalisasi, transisiJatuhTempo, bebanPKLebih, perbaikanMenunggu, perbaikanTotal, pkKosong, alurMenungguJadwal, alurPerluPerhatian });
@@ -4109,7 +4410,7 @@ app.get('/api/klien', requireAuth, (req, res) => {
   // dari registrasi tertaut) + flag bebas_murni (§8.5, 1/0 — sub-himpunan
   // di dalam Berakhir, BUKAN nilai keaktifan). Gagal hitung (DB sangat
   // lama) → 'berakhir' seperti fallback lama.
-  const tambahKeaktifan = (rows) => rows.map(k => {
+  const tambahKeaktifanPerBaris = (rows) => rows.map(k => {
     let kedAktif = null; let pernah = false; let bebas = false; let gagal = false; let jalur = false;
     try {
       // v1.25 — kedAktif hanya bila terdaftar (kedudukan sintesis milik
@@ -4145,6 +4446,97 @@ app.get('/api/klien', requireAuth, (req, res) => {
     const keaktifan = gagal ? 'berakhir' : (kedAktif ? 'aktif' : ((pernah || bebas) ? 'berakhir' : (jalur ? 'belum_aktif' : 'litmas_saja')));
     return { ...k, keaktifan, bebas_murni: bebas ? 1 : 0, kedudukan_aktif: kedAktif };
   });
+  // v1.43 — tambahKeaktifan massal: hasil sama persis dengan
+  // per-baris di atas, tetapi kedudukan/Litmas/pendampingan/
+  // registrasi B1 diambil per potongan id (bukan ±6 query per
+  // baris; tanpa pagination 9.691 baris dulu 6,7 dtk). Gagal di
+  // tengah (DB sangat lama) jatuh kembali ke jalur per-baris.
+  const tambahKeaktifan = (rows) => {
+    if (!rows.length) return rows;
+    try {
+      const ids = [...new Set(rows.map(k => idKan(k.id)).filter(Boolean))];
+      const potongIds = [];
+      for (let i = 0; i < ids.length; i += 250) potongIds.push(ids.slice(i, i + 250));
+      const ejaan = (potong) => potong.flatMap(id => [id, id + '.0']);
+      const kedByKlien = new Map();
+      for (const potong of potongIds) {
+        const e = ejaan(potong);
+        for (const kh of db.prepare(`SELECT kh.*, ${tahapTurunanSQL('kh')} AS tahap_turunan, ${episodePembimbinganSQL('kh')} AS episode_pembimbingan FROM kedudukan_hukum kh WHERE kh.klien_id IN (${e.map(() => '?').join(',')}) AND kh.arsip_pada IS NULL ORDER BY kh.id DESC`).all(...e)) {
+          const kunci = idKan(kh.klien_id);
+          if (!kedByKlien.has(kunci)) kedByKlien.set(kunci, []);
+          kedByKlien.get(kunci).push(kh);
+        }
+      }
+      const b1Klien = new Set();
+      for (const r of db.prepare(`SELECT r.klien_id FROM registrasi r JOIN kedudukan_hukum khb ON khb.id=r.kedudukan_id WHERE r.tahap='SELESAI' AND r.dasar_hukum_nomor IS NOT NULL AND TRIM(r.dasar_hukum_nomor)<>'' AND khb.program IN (${sqlInList(PROGRAM_PEMBIMBINGAN_V128)}) AND khb.arsip_pada IS NULL`).all()) {
+        b1Klien.add(idKan(r.klien_id));
+      }
+      const litmasAgg = new Map();
+      const litmasJalur = new Set();
+      for (const potong of potongIds) {
+        const e = ejaan(potong);
+        for (const a of db.prepare(`SELECT klien_id, COUNT(*) AS nlit,
+            SUM(CASE WHEN status='Selesai' THEN 1 ELSE 0 END) AS selesai,
+            MAX(json_extract(legacy_json,'$.tgl_ekspirasi')) AS maxeksp,
+            MAX(CASE WHEN jenis_litmas IN (${sqlInList(JENIS_LITMAS_JALUR_PEMBIMBINGAN)}) THEN 1 ELSE 0 END) AS jalur
+            FROM litmas WHERE arsip_pada IS NULL AND klien_id IN (${e.map(() => '?').join(',')}) GROUP BY klien_id`).all(...e)) {
+          const kunci = idKan(a.klien_id);
+          const lama = litmasAgg.get(kunci) || { nlit: 0, selesai: 0, maxeksp: null };
+          lama.nlit += a.nlit || 0;
+          lama.selesai += a.selesai || 0;
+          if (a.maxeksp && (!lama.maxeksp || a.maxeksp > lama.maxeksp)) lama.maxeksp = a.maxeksp;
+          litmasAgg.set(kunci, lama);
+          if (a.jalur) litmasJalur.add(kunci);
+        }
+      }
+      const pendampinganAda = new Set();
+      for (const potong of potongIds) {
+        const e = ejaan(potong);
+        for (const r of db.prepare(`SELECT DISTINCT klien_id FROM pendampingan WHERE arsip_pada IS NULL AND klien_id IN (${e.map(() => '?').join(',')})`).all(...e)) {
+          pendampinganAda.add(idKan(r.klien_id));
+        }
+      }
+      const hariIni = hariIniLocal();
+      const sementara = rows.map(k => {
+        const kunci = idKan(k.id);
+        const terdaftar = terdaftarPembimbinganNoreg(k) || b1Klien.has(kunci);
+        const semuaKed = kedByKlien.get(kunci) || [];
+        const pernah = terdaftar && semuaKed.some(x => x.episode_pembimbingan);
+        const daftar = semuaKed.filter(x => x.status === 'Aktif'
+          && (!x.tgl_akhir || x.tgl_akhir >= hariIni)
+          && !kedudukanTahapAkhirTurunan(x, k, semuaKed));
+        const cocok = daftar.find(x => x.episode_pembimbingan);
+        let jalur = pernah || litmasJalur.has(kunci);
+        let bebas = false;
+        if (jalur && !pernah && !(cocok && k.status !== 'Selesai' && terdaftar)) {
+          const a = litmasAgg.get(kunci);
+          bebas = !!(a && a.nlit && a.selesai && a.maxeksp && a.maxeksp < hariIni);
+        }
+        if (!jalur && pendampinganAda.has(kunci) && !litmasAgg.has(kunci)) jalur = true;
+        return { k, terdaftar, cocok, pernah, bebas, jalur };
+      });
+      const regByKedudukan = new Map();
+      const cocokIds = [...new Set(sementara.filter(x => x.cocok && x.k.status !== 'Selesai' && x.terdaftar).map(x => String(x.cocok.id)))];
+      for (let i = 0; i < cocokIds.length; i += 250) {
+        const potong = cocokIds.slice(i, i + 250).flatMap(id => [id, id + '.0']);
+        for (const reg of db.prepare(`SELECT * FROM registrasi WHERE kedudukan_id IN (${potong.map(() => '?').join(',')}) ORDER BY (tahap='SELESAI') DESC, id DESC`).all(...potong)) {
+          const kunci = idKan(reg.kedudukan_id);
+          if (!regByKedudukan.has(kunci)) regByKedudukan.set(kunci, reg);
+        }
+      }
+      return sementara.map(({ k, terdaftar, cocok, pernah, bebas, jalur }) => {
+        let kedAktif = null;
+        if (cocok && k.status !== 'Selesai' && terdaftar) {
+          const reg = regByKedudukan.get(idKan(cocok.id)) || null;
+          kedAktif = { program: cocok.program, tahap_turunan: cocok.tahap_turunan, registrasi_id: reg ? reg.id : null, dasar_hukum_jenis: reg ? reg.dasar_hukum_jenis : null, dasar_hukum_nomor: reg ? reg.dasar_hukum_nomor : null, dasar_hukum_penerbit: reg ? reg.dasar_hukum_penerbit : null, dasar_hukum_tanggal: reg ? reg.dasar_hukum_tanggal : null };
+        }
+        const keaktifan = kedAktif ? 'aktif' : ((pernah || bebas) ? 'berakhir' : (jalur ? 'belum_aktif' : 'litmas_saja'));
+        return { ...k, keaktifan, bebas_murni: bebas ? 1 : 0, kedudukan_aktif: kedAktif };
+      });
+    } catch (e) {
+      return tambahKeaktifanPerBaris(rows);
+    }
+  };
   const sql = `SELECT k.*, u.nama AS pk_nama, tp.nama AS tindak_nama,
     (CASE WHEN CAST(k.residivis AS INTEGER)=1 THEN 1 ELSE 0 END) AS residivis_data,
     (CASE WHEN ${RESIDIVIS_GANDA_SQL} THEN 1 ELSE 0 END) AS residivis_ganda
@@ -4740,6 +5132,15 @@ app.get('/api/litmas', requireAuth, (req, res) => {
   else if (req.query.terdaftar === '0') { where += ` AND NOT (${terdaftarPembimbinganSQL('k')})`; }
   // v1.22 — penanda turunan terkirim Srikandi per Litmas (§2.3): "Selesai
   // ditulis" (l.status) dibedakan dari "terkirim" (finalisasi_laporan).
+  // v1.43 — join klien ditulis k.id=l.klien_id (bukan IN dua ejaan
+  // CAST): bentuk IN membuat perencana memindai klien untuk tiap
+  // baris Litmas hasil saringan status (Masuk terpaginasi 15 dtk,
+  // Selesai >25 dtk di DB terintegrasi — audit F13), sedangkan
+  // k.id=l.klien_id memakai pencarian rowid klien per baris Litmas
+  // (afinitas numerik k.id mengubah ejaan teks 'X'/'X.0' sama
+  // persis; hasil terverifikasi sama: 10.865 baris). Bentuk IN
+  // tetap dipakai di subkueri per klien (kedudukan/litmas per
+  // klien), di sana indeks klien_id yang bekerja.
   const sql = `SELECT l.*, k.nama AS klien_nama, k.kategori AS klien_kategori, k.no_registrasi AS klien_no_registrasi, k.no_register_lama AS klien_no_register_lama, u.nama AS pk_nama,
     (SELECT hasil FROM anev_litmas WHERE litmas_id=l.id ORDER BY id DESC LIMIT 1) AS anev_terakhir,
     (SELECT f.status FROM finalisasi_laporan f WHERE f.litmas_id=l.id ORDER BY f.id DESC LIMIT 1) AS finalisasi_status,
@@ -4747,17 +5148,17 @@ app.get('/api/litmas', requireAuth, (req, res) => {
     (SELECT CASE WHEN f.status IN ('DIKIRIM_SRIKANDI','MENUNGGU_TTD','SELESAI') THEN 1 ELSE 0 END FROM finalisasi_laporan f WHERE f.litmas_id=l.id ORDER BY f.id DESC LIMIT 1) AS terkirim_srikandi,
     (SELECT f.id FROM finalisasi_laporan f WHERE f.litmas_id=l.id ORDER BY f.id DESC LIMIT 1) AS finalisasi_id,
     (SELECT r.id FROM registrasi r JOIN finalisasi_laporan f ON f.id=r.finalisasi_id WHERE f.litmas_id=l.id ORDER BY r.id LIMIT 1) AS registrasi_b1_id
-    FROM litmas l JOIN klien k ON l.klien_id IN (CAST(k.id AS TEXT), CAST(k.id AS TEXT)||\'.0\') LEFT JOIN users u ON u.id=l.pk_id
+    FROM litmas l JOIN klien k ON k.id=l.klien_id LEFT JOIN users u ON u.id=l.pk_id
     WHERE ${where} ORDER BY l.id DESC`;
   const denganAnev = (rows) => rows.map(r => ({ ...r, anev_status: anevStatusUntukLitmas(r, r.anev_terakhir), anev_dianggap_lulus: anevDianggapLulus(r) ? 1 : 0, tahun_noreg_litmas: tahunNoregLitmas(r), dianggap_selesai: litmasDianggapSelesai(r) ? 1 : 0, status_tampilan: litmasDianggapSelesai(r) ? 'Selesai' : r.status }));
   if (req.query.page == null && req.query.limit == null) return res.json(denganAnev(db.prepare(sql).all(...params)));
   const { page, limit, offset } = pageParams(req);
-  const total = db.prepare(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON l.klien_id IN (CAST(k.id AS TEXT), CAST(k.id AS TEXT)||\'.0\') WHERE ${where}`).get(...params).c;
+  const total = db.prepare(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE ${where}`).get(...params).c;
   const rows = db.prepare(sql + ' LIMIT ? OFFSET ?').all(...params, limit, offset);
   // v1.22 (09:16) — strip ringkasan di atas tabel: Dewasa vs Anak dari
   // himpunan yang sedang difilter (query yang sama, bukan angka global).
   const perKategori = { Dewasa: 0, Anak: 0 };
-  for (const r of db.prepare(`SELECT k.kategori AS kategori, COUNT(*) c FROM litmas l JOIN klien k ON l.klien_id IN (CAST(k.id AS TEXT), CAST(k.id AS TEXT)||\'.0\') WHERE ${where} GROUP BY k.kategori`).all(...params)) {
+  for (const r of db.prepare(`SELECT k.kategori AS kategori, COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE ${where} GROUP BY k.kategori`).all(...params)) {
     if (r.kategori === 'Dewasa' || r.kategori === 'Anak') perKategori[r.kategori] = r.c;
   }
   res.json({ rows: denganAnev(rows), total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)), perKategori });
@@ -5977,48 +6378,59 @@ app.get('/api/laporan', requireAuth, (req, res) => {
   if (!bulan || !/^\d{4}-(0[1-9]|1[0-2])$/.test(bulan))
     bulan = db.prepare("SELECT strftime('%Y-%m','now','localtime') b").get().b;
   const q = (sql, p = []) => db.prepare(sql).get(...p);
-  const totalKlien = q(`SELECT COUNT(*) c FROM klien k WHERE ${s.where}`, s.params).c;
+  // v1.43 — total/perSeksi/perKecamatan/perProgram/angka partisi/
+  // perPK semuanya dari SATU query partisi scope yang sama dengan
+  // Beranda (cache berbagi); definisi kategori tidak berubah.
+  const barisPartisi = barisPartisiKlien(s);
+  const ringkas = ringkasPartisi(barisPartisi);
+  const totalKlien = ringkas.total;
   const perSeksi = isPK ? null : {
-    BKD: q(`SELECT COUNT(*) c FROM klien k WHERE k.kategori='Dewasa' AND ${s.where}`, s.params).c,
-    BKA: q(`SELECT COUNT(*) c FROM klien k WHERE k.kategori='Anak' AND ${s.where}`, s.params).c,
+    BKD: barisPartisi.filter(r => r.kategori === 'Dewasa').length,
+    BKA: barisPartisi.filter(r => r.kategori === 'Anak').length,
   };
-  const perKecamatan = db.prepare(`SELECT kc.id, kc.nama, COUNT(k.id) AS jumlah
-    FROM kecamatan kc LEFT JOIN klien k ON k.kecamatan_id=kc.id AND ${s.where}
-    GROUP BY kc.id ORDER BY kc.id`).all(...s.params);
-  // v1.22 — per wilayah + per program ikut definisi aktif baru §2.1
-  // (termasuk Q7); `jumlah` tetap total semua status (tidak diubah).
-  // v1.25 §1.5 butir 9 + §8.5 — berakhir eksplisit (bukan jumlah-aktif),
-  // tambah bebas_murni + belum_aktif; satu GROUP BY per dimensi supaya
-  // predikat berat (bebasMurniSQL) hanya dipindai sekali per dimensi.
-  const lapKecMap = {};
-  for (const r of db.prepare(`SELECT k.kecamatan_id AS id, SUM(CASE WHEN ${klienAktifSQL('k')} THEN 1 ELSE 0 END) AS aktif, SUM(CASE WHEN ${klienPernahDibimbingSQL('k')} AND NOT (${klienAktifSQL('k')}) THEN 1 ELSE 0 END) AS pembimbingan_berakhir, SUM(CASE WHEN ${bebasMurniSQL('k')} THEN 1 ELSE 0 END) AS bebas_murni, SUM(CASE WHEN ${klienBelumAktifJalurSQL('k')} AND NOT (${klienPernahDibimbingSQL('k')}) AND NOT (${bebasMurniSQL('k')}) THEN 1 ELSE 0 END) AS belum_aktif, SUM(CASE WHEN NOT (${klienBelumAktifJalurSQL('k')}) THEN 1 ELSE 0 END) AS litmas_saja FROM klien k WHERE ${s.where} GROUP BY k.kecamatan_id`).all(...s.params)) lapKecMap[String(r.id)] = r;
-  for (const kc of perKecamatan) {
-    const m = lapKecMap[String(kc.id)] || {};
-    kc.aktif = m.aktif || 0;
-    kc.pembimbingan_berakhir = m.pembimbingan_berakhir || 0;
-    kc.bebas_murni = m.bebas_murni || 0;
-    kc.berakhir = kc.pembimbingan_berakhir + kc.bebas_murni;
-    kc.belum_aktif = m.belum_aktif || 0;
-    kc.litmas_saja = m.litmas_saja || 0;
-  }
-  const perProgram = db.prepare(`SELECT k.jenis_program AS program, COUNT(*) AS jumlah FROM klien k WHERE ${s.where} GROUP BY k.jenis_program ORDER BY jumlah DESC`).all(...s.params);
-  const lapProgMap = {};
-  for (const r of db.prepare(`SELECT k.jenis_program AS program, SUM(CASE WHEN ${klienAktifSQL('k')} THEN 1 ELSE 0 END) AS aktif, SUM(CASE WHEN ${klienPernahDibimbingSQL('k')} AND NOT (${klienAktifSQL('k')}) THEN 1 ELSE 0 END) AS pembimbingan_berakhir, SUM(CASE WHEN ${bebasMurniSQL('k')} THEN 1 ELSE 0 END) AS bebas_murni, SUM(CASE WHEN ${klienBelumAktifJalurSQL('k')} AND NOT (${klienPernahDibimbingSQL('k')}) AND NOT (${bebasMurniSQL('k')}) THEN 1 ELSE 0 END) AS belum_aktif, SUM(CASE WHEN NOT (${klienBelumAktifJalurSQL('k')}) THEN 1 ELSE 0 END) AS litmas_saja FROM klien k WHERE ${s.where} GROUP BY k.jenis_program`).all(...s.params)) lapProgMap[String(r.program)] = r;
-  for (const pp of perProgram) {
-    const m = lapProgMap[String(pp.program)] || {};
-    pp.aktif = m.aktif || 0;
-    pp.pembimbingan_berakhir = m.pembimbingan_berakhir || 0;
-    pp.bebas_murni = m.bebas_murni || 0;
-    pp.berakhir = pp.pembimbingan_berakhir + pp.bebas_murni;
-    pp.belum_aktif = m.belum_aktif || 0;
-    pp.litmas_saja = m.litmas_saja || 0;
-  }
-  const klienAktifLap = q(`SELECT COUNT(*) c FROM klien k WHERE ${s.where} AND ${klienAktifSQL('k')}`, s.params).c;
-  const klienPembimbinganBerakhirLap = q(`SELECT COUNT(*) c FROM klien k WHERE ${s.where} AND ${klienPernahDibimbingSQL('k')} AND NOT (${klienAktifSQL('k')})`, s.params).c;
-  const klienBebasMurniLap = q(`SELECT COUNT(*) c FROM klien k WHERE ${s.where} AND ${bebasMurniSQL('k')}`, s.params).c;
-  const klienBerakhirLap = klienPembimbinganBerakhirLap + klienBebasMurniLap;
-  const klienBelumAktifLap = q(`SELECT COUNT(*) c FROM klien k WHERE ${s.where} AND ${klienBelumAktifJalurSQL('k')} AND NOT (${klienPernahDibimbingSQL('k')}) AND NOT (${bebasMurniSQL('k')})`, s.params).c;
-  const klienLitmasSajaLap = q(`SELECT COUNT(*) c FROM klien k WHERE ${s.where} AND NOT (${klienBelumAktifJalurSQL('k')})`, s.params).c;
+  const perKecamatan = db.prepare('SELECT id, nama FROM kecamatan ORDER BY id').all()
+    .map(kc => {
+      const ringkasKec = ringkasPartisi(barisPartisi.filter(r => idKan(r.kecamatan_id) === idKan(kc.id)));
+      return {
+        id: kc.id, nama: kc.nama, jumlah: ringkasKec.total,
+        aktif: ringkasKec.aktif,
+        pembimbingan_berakhir: ringkasKec.pembimbingan_berakhir,
+        bebas_murni: ringkasKec.bebas_murni,
+        berakhir: ringkasKec.berakhir,
+        belum_aktif: ringkasKec.belum_aktif,
+        litmas_saja: ringkasKec.litmas_saja,
+      };
+    });
+  const perProgram = (() => {
+    const grup = new Map();
+    for (const r of barisPartisi) {
+      const kunci = r.jenis_program === null || r.jenis_program === undefined ? null : String(r.jenis_program);
+      if (!grup.has(kunci)) grup.set(kunci, []);
+      grup.get(kunci).push(r);
+    }
+    // Urutan awal mengikuti GROUP BY lama (kunci program menaik,
+    // kosong dulu), lalu jumlah menurun stabil seperti ORDER BY
+    // jumlah DESC lama.
+    const kunciUrut = [...grup.keys()].sort((a, b) => (a === null ? -1 : b === null ? 1 : a < b ? -1 : a > b ? 1 : 0));
+    return kunciUrut.map(kunci => {
+      const ringkasProg = ringkasPartisi(grup.get(kunci));
+      return {
+        program: kunci, jumlah: ringkasProg.total,
+        aktif: ringkasProg.aktif,
+        pembimbingan_berakhir: ringkasProg.pembimbingan_berakhir,
+        bebas_murni: ringkasProg.bebas_murni,
+        berakhir: ringkasProg.berakhir,
+        belum_aktif: ringkasProg.belum_aktif,
+        litmas_saja: ringkasProg.litmas_saja,
+      };
+    }).sort((a, b) => b.jumlah - a.jumlah);
+  })();
+  const klienAktifLap = ringkas.aktif;
+  const klienPembimbinganBerakhirLap = ringkas.pembimbingan_berakhir;
+  const klienBebasMurniLap = ringkas.bebas_murni;
+  const klienBerakhirLap = ringkas.berakhir;
+  const klienBelumAktifLap = ringkas.belum_aktif;
+  const klienLitmasSajaLap = ringkas.litmas_saja;
   // v1.33 — klien tanpa kecamatan (atau kecamatan_id tak dikenal) tidak
   // boleh hilang dari grafik/tabel: baris sintetis terakhir supaya
   // perKecamatan rekonsiliasi persis ke total scope.
@@ -6037,9 +6449,16 @@ app.get('/api/laporan', requireAuth, (req, res) => {
     });
   }
   const litmasRincianLap = litmasRincianScope(s);
-  const perPK = isPK ? null : db.prepare(`SELECT u.id, u.nama, COUNT(k.id) AS jumlah
-    FROM users u LEFT JOIN klien k ON k.pk_id=u.id AND ${s.where}
-    WHERE u.peran='PK' AND u.aktif=1 GROUP BY u.id ORDER BY jumlah DESC`).all(...s.params);
+  const perPK = isPK ? null : (() => {
+    const hitung = new Map();
+    for (const r of barisPartisi) {
+      const kunci = idKan(r.pk_id);
+      if (kunci) hitung.set(kunci, (hitung.get(kunci) || 0) + 1);
+    }
+    return db.prepare("SELECT id, nama FROM users WHERE peran='PK' AND aktif=1 ORDER BY id").all()
+      .map(u => ({ id: u.id, nama: u.nama, jumlah: hitung.get(idKan(u.id)) || 0 }))
+      .sort((a, b) => b.jumlah - a.jumlah);
+  })();
   const litRows = db.prepare(`SELECT l.status, COUNT(*) AS jumlah FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE l.arsip_pada IS NULL AND ${s.where} GROUP BY l.status`).all(...s.params);
   const litmas = { masuk: 0, diproses: 0, selesai: 0 };
   for (const r of litRows) {
@@ -6103,70 +6522,61 @@ app.get('/api/laporan', requireAuth, (req, res) => {
 // Klien tanpa kecamatan_id masuk bucket tanpaWilayah (bukan dihilangkan).
 app.get('/api/peta-sebaran', requireAuth, (req, res) => {
   const s = klienScope(req.user);
-  // Ketahanan tipe kolom: DB snapshot hasil ekspor memakai kolom TEXT
-  // untuk kecamatan_id/kelurahan_id/pk_id, sedangkan DB live yang dibuat
-  // schema.sql memakai INTEGER. Parameter STRING cocok di keduanya
-  // (afinitas INTEGER mengubah '6'→6; kolom TEXT membandingkan '6'='6'),
-  // sedangkan parameter angka TIDAK cocok di kolom TEXT (teruji: 0 baris).
-  // Jadi semua parameter angka di-string-kan di endpoint ini saja.
-  const sp = s.params.map(p => (typeof p === 'number' ? String(p) : p));
-  // v1.25 §8.5 — bebas_murni + belum_aktif per wilayah dihitung SEKALI
-  // lewat GROUP BY (bukan per agg() — peta memanggil agg() 65×), lalu
-  // dicari dari peta berdasarkan id wilayah. Kunci 'null' = tanpa wilayah.
-  const petaMap = (kolom, pred) => {
+  // v1.43 — seluruh agregat wilayah dari SATU query partisi scope
+  // yang sama dengan Beranda/Laporan (dulu agg() 65 wilayah x
+  // ±6 query predikat turunan = 4,9 dtk di DB terintegrasi).
+  // Definisi kategori + bentuk respons tidak berubah; jumlah
+  // Litmas per wilayah dari dua GROUP BY (join k.id=l.klien_id,
+  // pola v1.43 di /api/litmas).
+  const barisPartisi = barisPartisiKlien(s);
+  const ringkas = ringkasPartisi(barisPartisi);
+  const litmasPerWilayah = (kolom) => {
     const m = new Map();
-    for (const r of db.prepare(`SELECT k.${kolom} AS id, COUNT(*) c FROM klien k WHERE ${s.where} AND ${pred} GROUP BY k.${kolom}`).all(...sp)) m.set(String(r.id), r.c);
+    for (const r of db.prepare(`SELECT k.${kolom} AS id, COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE l.arsip_pada IS NULL AND ${s.where} GROUP BY k.${kolom}`).all(...s.params)) {
+      m.set(r.id === null || r.id === undefined ? null : idKan(r.id), r.c);
+    }
     return m;
   };
-  const petaBebasKec = petaMap('kecamatan_id', bebasMurniSQL('k'));
-  const petaBebasKel = petaMap('kelurahan_id', bebasMurniSQL('k'));
-  const petaBelumKec = petaMap('kecamatan_id', `${klienBelumAktifJalurSQL('k')} AND NOT (${klienPernahDibimbingSQL('k')}) AND NOT (${bebasMurniSQL('k')})`);
-  const petaBelumKel = petaMap('kelurahan_id', `${klienBelumAktifJalurSQL('k')} AND NOT (${klienPernahDibimbingSQL('k')}) AND NOT (${bebasMurniSQL('k')})`);
-  const petaLitmasSajaKec = petaMap('kecamatan_id', `NOT (${klienBelumAktifJalurSQL('k')})`);
-  const petaLitmasSajaKel = petaMap('kelurahan_id', `NOT (${klienBelumAktifJalurSQL('k')})`);
-  const agg = (whereExtra, paramsExtra) => {
-    const where = `${s.where} AND ${whereExtra}`;
-    const params = [...sp, ...paramsExtra];
-    const q = sql => db.prepare(sql).get(...params);
-    const total = q(`SELECT COUNT(*) c FROM klien k WHERE ${where}`).c;
-    // v1.25 — aktif/berakhir memakai definisi baru §1.3 + lipatan §8.5
-    // (berakhir = pembimbingan-berakhir + bebas murni); kunci `selesai`
-    // dipertahankan sebagai alias berakhir untuk UI lama.
-    const aktif = q(`SELECT COUNT(*) c FROM klien k WHERE ${where} AND ${klienAktifSQL('k')}`).c;
-    const pembimbinganBerakhir = q(`SELECT COUNT(*) c FROM klien k WHERE ${where} AND ${klienPernahDibimbingSQL('k')} AND NOT (${klienAktifSQL('k')})`).c;
-    const kunciWil = paramsExtra.length ? String(paramsExtra[0]) : 'null';
-    const isKel = whereExtra.includes('kelurahan_id');
-    const bebasMurni = (isKel ? petaBebasKel : petaBebasKec).get(kunciWil) || 0;
-    const belumAktif = (isKel ? petaBelumKel : petaBelumKec).get(kunciWil) || 0;
-    const litmasSaja = (isKel ? petaLitmasSajaKel : petaLitmasSajaKec).get(kunciWil) || 0;
-    const selesai = pembimbinganBerakhir + bebasMurni;
-    // v1.22 — join litmas↔klien ditulis l.klien_id IN (CAST(k.id AS TEXT), CAST(k.id AS TEXT)||\'.0\') (F1: dua ejaan, index tetap terpakai)
-    // (pola v2 kedudukan): idx_litmas_klien tetap terpakai baik di DB
-    // live (INTEGER) maupun snapshot ekspor (TEXT); join lama
-    // k.id=l.klien_id memaksa pindai penuh litmas per klien di snapshot
-    // (peta 8,5 dtk, filter kategori Litmas 2,2 dtk — teruji).
-    const litmas = q(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON l.klien_id IN (CAST(k.id AS TEXT), CAST(k.id AS TEXT)||\'.0\') WHERE l.arsip_pada IS NULL AND ${where}`).c;
-    // v1.20.4 — batang "Per program" di panel peta hanya menghitung klien
-    // AKTIF (definisi baru v1.22), konsisten dengan angka utama peta.
-    const perProgram = db.prepare(`SELECT k.jenis_program AS program, COUNT(*) AS jumlah FROM klien k WHERE ${where} AND ${klienAktifSQL('k')} GROUP BY k.jenis_program ORDER BY jumlah DESC`).all(...params);
-    return { total, aktif, selesai, berakhir: selesai, pembimbingan_berakhir: pembimbinganBerakhir, bebas_murni: bebasMurni, belum_aktif: belumAktif, litmas_saja: litmasSaja, litmas, perProgram };
+  const litmasKec = litmasPerWilayah('kecamatan_id');
+  const litmasKel = litmasPerWilayah('kelurahan_id');
+  const agg = (rows, litmas) => {
+    const r = ringkasPartisi(rows);
+    const grup = new Map();
+    for (const x of rows) {
+      if (!x.aktif) continue;
+      const kunci = x.jenis_program === null || x.jenis_program === undefined ? null : String(x.jenis_program);
+      grup.set(kunci, (grup.get(kunci) || 0) + 1);
+    }
+    // v1.20.4 — batang "Per program" hanya klien AKTIF; urutan
+    // jumlah menurun, seri mengikuti urutan program pertama kali
+    // terlihat pada pindai klien (sama urutan GROUP BY lama).
+    const perProgram = [...grup.keys()]
+      .map(program => ({ program, jumlah: grup.get(program) }))
+      .sort((a, b) => b.jumlah - a.jumlah);
+    return {
+      total: r.total, aktif: r.aktif, selesai: r.berakhir, berakhir: r.berakhir,
+      pembimbingan_berakhir: r.pembimbingan_berakhir, bebas_murni: r.bebas_murni,
+      belum_aktif: r.belum_aktif, litmas_saja: r.litmas_saja, litmas, perProgram,
+    };
   };
   const kecamatan = db.prepare('SELECT id, nama FROM kecamatan ORDER BY id').all()
     .map(kc => ({
-      id: kc.id, nama: kc.nama, ...agg('k.kecamatan_id = ?', [String(kc.id)]),
+      id: kc.id, nama: kc.nama,
+      ...agg(barisPartisi.filter(r => idKan(r.kecamatan_id) === idKan(kc.id)), litmasKec.get(idKan(kc.id)) || 0),
       kelurahan: db.prepare('SELECT id, nama FROM kelurahan WHERE kecamatan_id=? ORDER BY nama').all(kc.id)
-        .map(kl => ({ id: kl.id, nama: kl.nama, ...agg('k.kelurahan_id = ?', [String(kl.id)]) })),
+        .map(kl => ({
+          id: kl.id, nama: kl.nama,
+          ...agg(barisPartisi.filter(r => idKan(r.kelurahan_id) === idKan(kl.id)), litmasKel.get(idKan(kl.id)) || 0),
+        })),
     }));
-  const tanpaWilayah = agg('k.kecamatan_id IS NULL', []);
-  const total = db.prepare(`SELECT COUNT(*) c FROM klien k WHERE ${s.where}`).get(...sp).c;
-  // v1.25 — angka utama peta memakai definisi baru §1.3 + lipatan §8.5
-  // (sama dengan /api/dashboard).
-  const aktif = db.prepare(`SELECT COUNT(*) c FROM klien k WHERE ${s.where} AND ${klienAktifSQL('k')}`).get(...sp).c;
-  const berakhir = db.prepare(`SELECT COUNT(*) c FROM klien k WHERE ${s.where} AND ((${klienPernahDibimbingSQL('k')} AND NOT (${klienAktifSQL('k')})) OR ${bebasMurniSQL('k')})`).get(...sp).c;
-  const bebasMurniTot = db.prepare(`SELECT COUNT(*) c FROM klien k WHERE ${s.where} AND ${bebasMurniSQL('k')}`).get(...sp).c;
-  const belumAktifTot = db.prepare(`SELECT COUNT(*) c FROM klien k WHERE ${s.where} AND ${klienBelumAktifJalurSQL('k')} AND NOT (${klienPernahDibimbingSQL('k')}) AND NOT (${bebasMurniSQL('k')})`).get(...sp).c;
-  const litmasSajaTot = db.prepare(`SELECT COUNT(*) c FROM klien k WHERE ${s.where} AND NOT (${klienBelumAktifJalurSQL('k')})`).get(...sp).c;
-  res.json({ total, aktif, berakhir, bebas_murni: bebasMurniTot, belum_aktif: belumAktifTot, litmas_saja: litmasSajaTot, tanpaWilayah, kecamatan });
+  const tanpaWilayah = agg(
+    barisPartisi.filter(r => r.kecamatan_id === null || r.kecamatan_id === undefined),
+    litmasKec.get(null) || 0);
+  res.json({
+    total: ringkas.total, aktif: ringkas.aktif, berakhir: ringkas.berakhir,
+    bebas_murni: ringkas.bebas_murni, belum_aktif: ringkas.belum_aktif,
+    litmas_saja: ringkas.litmas_saja, tanpaWilayah, kecamatan,
+  });
 });
 
 // ---------- Agenda gabungan (v1.2) ----------
@@ -6175,7 +6585,11 @@ app.get('/api/agenda', requireAuth, (req, res) => {
   const today = db.prepare("SELECT date('now','localtime') d").get().d;
   const dari = req.query.dari || today;
   const sampai = req.query.sampai || db.prepare("SELECT date('now','localtime','+7 days') d").get().d;
-  const urgensi = (tgl) => tgl < today ? 'Lewat' : tgl === today ? 'Hari ini' : tgl <= db.prepare("SELECT date('now','localtime','+3 days') d").get().d ? 'Segera' : 'Normal';
+  const tglSegera = db.prepare("SELECT date('now','localtime','+3 days') d").get().d;
+  const urgensi = (tgl) => tgl < today ? 'Lewat' : tgl === today ? 'Hari ini' : tgl <= tglSegera ? 'Segera' : 'Normal';
+  // v1.43 — baris aktif scope dari partisi keaktifan (cache berbagi
+  // dengan Beranda) untuk butir H-7/wajib lapor/transisi di bawah.
+  const barisAktif = barisPartisiKlien(s).filter(r => r.aktif);
   const items = [];
   const pkFilter = req.query.pk_id ? Number(req.query.pk_id) : null;
   // 1. Deadline Litmas (Masuk/Diproses)
@@ -6207,10 +6621,21 @@ app.get('/api/agenda', requireAuth, (req, res) => {
   // 5. Pengingat Pengakhiran H-7 (SE 208: pemberitahuan 7 hari sebelum jatuh
   // tempo). Tanggal item = tgl_akhir minus 7 hari kalender; tampil bila
   // tanggal itu masuk rentang dari-sampai. Hanya klien aktif turunan (§2.1).
-  w = s.where; p = [...s.params];
-  if (pkFilter) { w += ' AND k.pk_id = ?'; p.push(String(pkFilter)); } // v1.20.1: k.pk_id TEXT di snapshot
   // v1.24 — H-7 hanya untuk klien AKTIF turunan (§2.1), bukan status tersimpan.
-  const h7 = db.prepare(`SELECT k.*, date(k.tgl_akhir,'-7 days') AS tgl_h7 FROM klien k WHERE ${klienAktifSQL('k')} AND date(k.tgl_akhir,'-7 days') BETWEEN ? AND ? AND ${w} ORDER BY tgl_h7`).all(dari, sampai, ...p);
+  // v1.43 — kandidatnya baris aktif partisi; tgl_h7 = tgl_akhir
+  // minus 7 hari kalender (sama dengan date(tgl_akhir,'-7 days')),
+  // filter PK persis perbandingan teks query lama.
+  const h7 = barisAktif
+    .filter(kl => !pkFilter || String(kl.pk_id) === String(pkFilter))
+    .map(kl => {
+      const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(kl.tgl_akhir || ''));
+      if (!m) return null;
+      const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) - 7));
+      const tgl_h7 = d.toISOString().slice(0, 10);
+      return tgl_h7 >= dari && tgl_h7 <= sampai ? { ...kl, tgl_h7 } : null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => (a.tgl_h7 < b.tgl_h7 ? -1 : a.tgl_h7 > b.tgl_h7 ? 1 : 0));
   for (const kl of h7) items.push({ jenis: 'Pengingat Pengakhiran (H-7)', tanggal: kl.tgl_h7, judul: `Pengakhiran ${kl.jenis_program} jatuh tempo ${kl.tgl_akhir} — beritahu klien`, klien_nama: kl.nama, urgensi: urgensi(kl.tgl_h7), ref_id: kl.id, ref_type: 'klien' });
   // 6. Batas Lapor Diri (SE 208: lapor diri maks 7 hari setelah putusan
   // dikeluarkan, untuk PENGAWASAN / KERJA_SOSIAL).
@@ -6233,13 +6658,24 @@ app.get('/api/agenda', requireAuth, (req, res) => {
   // (terakhir + 1 bulan, dengan dedupe jadwal Terjadwal depan yang
   // sudah ada). Fallback lama "belum pernah dijadwalkan -> hari ini
   // + 1 bulan" DIHAPUS (tanggal khayalan — digantikan daftar §3.5).
-  for (const t of wajlapTurunanDalamRentang(s, dari, sampai)) {
+  for (const t of wajlapTurunanDalamRentang(s, dari, sampai, barisAktif)) {
     items.push({ jenis: 'Wajib Lapor Bulanan', tanggal: t.tanggal, judul: `Wajib lapor bulanan jatuh tempo — berjangkar tgl mulai ${fmtTglID(t.tgl_mulai)}`, klien_nama: t.klien_nama, urgensi: urgensi(t.tanggal), ref_id: t.klien_id, ref_type: 'klien', turunan: 1 });
   }
-  const wajlapTanpaMulai = db.prepare(`SELECT k.id, k.nama, k.jenis_program,
-    (SELECT MAX(tanggal) FROM jadwal WHERE klien_id=k.id AND jenis='Wajib Lapor') AS terakhir,
-    (SELECT COUNT(*) FROM jadwal WHERE klien_id=k.id AND jenis='Wajib Lapor' AND status='Terjadwal' AND tanggal >= date('now','localtime')) AS terjadwal_depan
-    FROM klien k WHERE ${klienAktifSQL('k')} AND (k.tgl_mulai IS NULL OR TRIM(k.tgl_mulai)='') AND ${s.where}`).all(...s.params);
+  const wajlapTanpaMulai = (() => {
+    const kandidat = barisAktif.filter(r => r.tgl_mulai === null || r.tgl_mulai === undefined || String(r.tgl_mulai).trim() === '');
+    if (!kandidat.length) return [];
+    const jadwalAgg = new Map();
+    for (const j of db.prepare(`SELECT klien_id, MAX(tanggal) AS terakhir,
+        SUM(CASE WHEN status='Terjadwal' AND tanggal >= date('now','localtime') THEN 1 ELSE 0 END) AS terjadwal_depan
+        FROM jadwal WHERE jenis='Wajib Lapor' GROUP BY klien_id`).all()) {
+      const kunci = idKan(j.klien_id);
+      const lama = jadwalAgg.get(kunci) || { terakhir: null, terjadwal_depan: 0 };
+      if (j.terakhir && (!lama.terakhir || j.terakhir > lama.terakhir)) lama.terakhir = j.terakhir;
+      lama.terjadwal_depan += j.terjadwal_depan || 0;
+      jadwalAgg.set(kunci, lama);
+    }
+    return kandidat.map(r => ({ ...r, ...(jadwalAgg.get(idKan(r.id)) || { terakhir: null, terjadwal_depan: 0 }) }));
+  })();
   for (const r of wajlapTanpaMulai) {
     if (r.terjadwal_depan > 0) continue;
     if (!r.terakhir) continue;
@@ -6248,28 +6684,34 @@ app.get('/api/agenda', requireAuth, (req, res) => {
   }
   // 9. Transisi tahap bimbingan 1/4 & 3/4 (Standar Bimbingan 2016 §3b).
   // v1.24 — transisi tahap hanya untuk klien AKTIF turunan (§2.1).
-  const transisiRows = db.prepare(`SELECT k.id, k.nama FROM klien k WHERE ${klienAktifSQL('k')} AND ${s.where}`).all(...s.params);
+  const transisiRows = barisAktif;
+  const tahapMassal = hitungTahapMassal(transisiRows);
+  const transisiSelesai = transisiSelesaiSet();
   for (const r of transisiRows) {
-    const h = hitungTahap(r.id);
+    const h = tahapMassal.get(idKan(r.id));
     if (!h || !h.tahap) continue;
     const berikutnya = tahapBerikutnya(h.tahap);
     if (!berikutnya) continue;
     const batasT = berikutnya === 'LANJUTAN' ? h.batas_seperempat : h.batas_tigaperempat;
     if (!batasT || batasT < dari || batasT > sampai) continue;
-    const sudah = db.prepare("SELECT id FROM transisi_tahap WHERE klien_id=? AND tahap_ke=? AND status='SELESAI' LIMIT 1").get(r.id, berikutnya);
-    if (sudah) continue;
+    if (transisiSelesai.has(`${idKan(r.id)}|${berikutnya}`)) continue;
     items.push({ jenis: 'Transisi Tahap Bimbingan', tanggal: batasT, judul: `Batas ${berikutnya === 'LANJUTAN' ? '1/4' : '3/4'} masa bimbingan — wajib re-assessment + Sidang TPP tahap`, klien_nama: r.nama, urgensi: urgensi(batasT), ref_id: r.id, ref_type: 'klien' });
   }
   // 10. Laporan perkembangan bulanan tahap awal (Standar Bimbingan 2016 §3b):
   // klien tahap AWAL tanpa evaluasi pada bulan berjalan.
   const bulanBerjalan = db.prepare("SELECT strftime('%Y-%m','now','localtime') b").get().b;
+  const evaluasiBulanIni = new Set();
+  try {
+    for (const e of db.prepare('SELECT klien_id FROM evaluasi_klien WHERE periode=?').all(bulanBerjalan)) {
+      evaluasiBulanIni.add(idKan(e.klien_id));
+    }
+  } catch (e) { /* tabel belum ada di DB sangat lama */ }
+  const jatuhBulanan = db.prepare("SELECT date('now','localtime','start of month','+1 month','-1 day') d").get().d;
   for (const r of transisiRows) {
-    const h = hitungTahap(r.id);
+    const h = tahapMassal.get(idKan(r.id));
     if (!h || h.tahap !== 'AWAL') continue;
-    const ada = db.prepare('SELECT id FROM evaluasi_klien WHERE klien_id=? AND periode=? LIMIT 1').get(r.id, bulanBerjalan);
-    if (ada) continue;
-    const jatuh = db.prepare("SELECT date('now','localtime','start of month','+1 month','-1 day') d").get().d;
-    if (jatuh >= dari && jatuh <= sampai) items.push({ jenis: 'Laporan Perkembangan Bulanan', tanggal: jatuh, judul: `Laporan perkembangan tahap awal bulan ${bulanBerjalan} belum dibuat (PK wajib tiap bulan)`, klien_nama: r.nama, urgensi: urgensi(jatuh), ref_id: r.id, ref_type: 'klien' });
+    if (evaluasiBulanIni.has(idKan(r.id))) continue;
+    if (jatuhBulanan >= dari && jatuhBulanan <= sampai) items.push({ jenis: 'Laporan Perkembangan Bulanan', tanggal: jatuhBulanan, judul: `Laporan perkembangan tahap awal bulan ${bulanBerjalan} belum dibuat (PK wajib tiap bulan)`, klien_nama: r.nama, urgensi: urgensi(jatuhBulanan), ref_id: r.id, ref_type: 'klien' });
   }
   // 11. Investigasi Tim Pengawasan kerja sosial maks 7 hari (PAS-05 III.B.4).
   const timRows = db.prepare(`SELECT t.*, k.nama AS klien_nama FROM tim_pengawasan t JOIN klien k ON k.id=t.klien_id WHERE t.status IN ('DIBENTUK','INVESTIGASI') AND ${s.where}`).all(...s.params);
@@ -8081,7 +8523,16 @@ app.get('/api/buku-register', requireAuth, (req, res) => {
   // v1.24 — tiap baris membawa keaktifan turunan (§2.1); UI menampilkan
   // itu, bukan status tersimpan. (status tersimpan tetap dikirim sebagai
   // cermin data, bukan sumber tampilan.)
-  const denganKeaktifan = (rows) => rows.map(r => ({ ...r, keaktifan: klienKeaktifan(r.id), bebas_murni: bebasMurniFlag(r.id) }));
+  // v1.43 — keaktifan massal dari flag partisi (dulu
+  // klienKeaktifan+bebasMurniFlag = 5 query per baris; tanpa
+  // pagination 9.691 baris = 13,3 dtk). Nilai sama persis.
+  const denganKeaktifan = (rows) => {
+    const peta = keaktifanMassal(rows.map(r => r.id));
+    return rows.map(r => {
+      const k = peta.get(idKan(r.id));
+      return { ...r, keaktifan: k ? k.keaktifan : klienKeaktifan(r.id), bebas_murni: k ? k.bebas_murni : bebasMurniFlag(r.id) };
+    });
+  };
   if (req.query.page == null && req.query.limit == null) return res.json(denganKeaktifan(db.prepare(sql).all(...params)));
   const { page, limit, offset } = pageParams(req);
   const total = db.prepare(`SELECT COUNT(*) c FROM klien k WHERE ${where}`).get(...params).c;

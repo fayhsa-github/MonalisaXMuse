@@ -42,7 +42,7 @@ cek('kurung CSS seimbang', (css.match(/{/g) || []).length === (css.match(/}/g) |
 console.log('== Butir 5: versi di login, satu sumber ==');
 const versiMatch = app.match(/const APP_VERSION = '(v\d+\.\d+(?:\.\d+)?)';/g) || [];
 cek('APP_VERSION tepat satu definisi', versiMatch.length === 1, versiMatch.join(','));
-cek('APP_VERSION = v1.42 (naik v1.42 nomor standar)', app.includes("const APP_VERSION = 'v1.42';"));
+cek('APP_VERSION = v1.43 (naik v1.43 performa)', app.includes("const APP_VERSION = 'v1.43';"));
 cek('versi diisi ke [data-app-version]', app.includes("document.querySelectorAll('[data-app-version]')")
   && app.includes('el.textContent = APP_VERSION'));
 cek('elemen versi ada di login + ganti password (2x)',

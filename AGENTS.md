@@ -750,6 +750,77 @@ Keputusan Fayhsa 13 Des 2026 malam. Empat isi paket:
   APP_VERSION v1.42 (v129/v131/v138/v139), placeholder sprint 17
   (v137), titik pakai generator resmi (v136).
 
+## Definisi v1.43 — Performa Beranda + Litmas (APP_VERSION v1.43)
+Temuan audit F13 (13 Des 2026): Beranda memuat
+dashboard+laporan+agenda berurutan, filter status Litmas
+terpaginasi sangat lambat, Buku Register tanpa pagination
+memindai per baris di DB terintegrasi; di HP jauh lebih lambat.
+Terukur ulang bersih (median 5×, Admin global): Beranda
+4,12 → 0,46 dtk (muat dingin pertama ±1,07 dtk), dashboard
+1,74 → 0,14, laporan 1,33 → 0,13, agenda 1,05 → 0,18, Litmas
+status Masuk 10,44 → 0,005, status Selesai >300 (satu kali
+melewati batas ukur 300 dtk) → 0,023, filter tahun 2026
+0,117 → 0,011, Buku Register terpaginasi 0,070 → 0,010 dan
+tanpa pagination 8,21 → 0,64, Daftar Klien terpaginasi
+0,052 → 0,017, Peta 3,43 → 0,22, Monitoring 0,42 → 0,11;
+ukuran respons tidak berubah. Paket ini murni performa — TIDAK mengubah satu pun
+angka/hasil/definisi (partisi v1.25/v1.28, tahap-akhir v1.38,
+bingkai 2027 anev v1.31, arsip v1.34, caseload PK server-side):
+- **Partisi keaktifan satu query** (`sqlBarisPartisiKlien` +
+  `barisPartisiKlien` + `ringkasPartisi`): flag primitif tiap
+  klien (terdaftar/episode aktif/episode pernah/Litmas
+  reintegrasi/pendampingan-saja/residivis) dihitung SEKALI,
+  kategori aktif/berakhir (pembimbingan-berakhir + bebas
+  murni)/belum_aktif/litmas_saja/terverifikasi diturunkan dari
+  flag itu dengan definisi yang sama persis. Dashboard, Laporan
+  (perKecamatan/perProgram/perPK/perSeksi), Agenda (H-7, wajib
+  lapor, transisi), dan Peta (65 wilayah) mengagregat dari
+  baris partisi scope yang sama — predikat turunan berat tidak
+  lagi diulang ±20× per endpoint. Beban PK dashboard tetap
+  GLOBAL seperti sebelumnya (partisi global). `litmasRincianScope`
+  satu GROUP BY flag terdaftar.
+- **Cache partisi per scope** (kunci where+params scope +
+  tanggal, TTL 2 detik) supaya trio Beranda
+  dashboard+laporan+agenda berbagi satu hitungan; setiap
+  permintaan tulis membuang cache sebelum handler jalan, jadi
+  angka sesudah mutasi tidak pernah basi. Perubahan langsung ke
+  berkas data di luar aplikasi terikat TTL itu.
+- **Filter status Litmas**: join `/api/litmas` ditulis
+  `k.id=l.klien_id` (pencarian rowid klien; afinitas numerik
+  menyamakan ejaan teks 'X'/'X.0' — hasil terverifikasi sama
+  10.865 baris), menggantikan join IN dua ejaan yang memindai
+  klien per baris Litmas (EXPLAIN lama: SEARCH litmas status +
+  SCAN klien). Bentuk IN tetap dipakai subkueri per klien, di
+  sana indeks klien_id yang bekerja.
+- **N+1 dihilangkan**: Buku Register keaktifan massal dari flag
+  partisi (`keaktifanMassal`, dulu 5 query/baris); Daftar Klien
+  `tambahKeaktifan` massal per potongan id (kedudukan/Litmas/
+  pendampingan/B1 sekali ambil, hasil sama persis termasuk
+  `kedudukan_aktif`, jatuh kembali ke per-baris bila gagal);
+  transisi tahap Beranda/Agenda `hitungTahapMassal` +
+  himpunan transisi SELESAI (dulu 3 query per klien aktif,
+  Agenda mengulang hitungTahap dua kali).
+- **`butuhPerhatianAlur`** menyaring kandidat di SQL (superset
+  persis empat syaratnya: deadline lewat / tahap anev-pelaksanaan
+  noreg ≥2027 / antrean TPP) lalu syarat JS yang sama menilai
+  ulang — tidak lagi memuat 10.865 alur BERJALAN.
+- **Indeks komposit `migrateV143`** (status Litmas, predikat
+  turunan per klien, registrasi kedudukan B1, alur/anev, Buku
+  Register, agenda, ekspresi tahun noreg untuk antrean anev
+  2027): idempoten, hanya dibuat sesudah tabel+kolom dipastikan
+  ada (pelajaran v1.13), karena itu TIDAK di `db/schema.sql`
+  (schema jalan sebelum migrasi kolom). Tanpa indeks
+  `arsip_pada` tersendiri (peringatan v1.34). Setelan baca per
+  koneksi (cache halaman/temp/mmap) tidak mengubah berkas data.
+- Uji: `node tools/test-v143.mjs` (kesetaraan dashboard acuan
+  9.691/1.856/4.154 termasuk Bebas Murni 1.011/1.391/2.290,
+  laporan+peta rekonsiliasi, filter status Masuk/Selesai
+  jumlah+isi = query acuan IN dua ejaan, Buku/Daftar Klien
+  tanpa pagination distribusi = dashboard, caseload PK,
+  cache tidak basi sesudah mutasi, ambang waktu longgar).
+  Suite lama disesuaikan hanya kunci APP_VERSION v1.43
+  (v129/v131/v138/v142).
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari
