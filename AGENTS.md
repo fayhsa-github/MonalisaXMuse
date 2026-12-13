@@ -964,6 +964,78 @@ diisi mengikuti tanggal penyelesaian.
   tidak sah). Suite lama disesuaikan hanya kunci APP_VERSION
   v1.45 (v129/v131/v138/v139/v142/v143/v144).
 
+## Definisi v1.46 — Multi-Bapas: config instansi (APP_VERSION v1.46)
+Keputusan Fayhsa 12 Des 2026: Monalisa bisa dikopi ke Bapas lain tanpa
+migrasi susah — clone repo yang sama, data lokal tiap Bapas, update
+git pull. Paket ini murni identitas instansi; definisi/angka/hak akses
+tidak berubah (dashboard DB terintegrasi tetap 9.691/1.856/4.154/
+1.391/2.290).
+- **Satu sumber config instansi**: `config-instansi.json` lokal di root
+  (masuk .gitignore, TIDAK ter-push; contoh `config-instansi.contoh.json`
+  boleh di repo), dibaca `lib/config-instansi.js` saat start. Dipilih
+  file, bukan tabel pengaturan, karena config dibutuhkan sebelum
+  database/seed pertama dan sebelum login (kop/footer), dan pola
+  salinnya clone + file lokal. Rahasia (token Fonnte/Apps Script)
+  tetap tabel pengaturan v1.32/v1.37. Tanpa file config = bawaan
+  Jakarta Barat persis perilaku lama (nama, alamat Jl. Palmerah Barat
+  V No. 12, telepon 021-5483734, kode surat WP.10.PAS.8, footer
+  "MONALISA • Bapas Kelas I Jakarta Barat", 8 kecamatan/56 kelurahan).
+  Field salah/kosong jatuh ke bawaan per-field, kecuali yang memang
+  boleh dikosongkan (logo, GeoJSON, website/email, nama kepala,
+  telepon, kanwil). Isi config: nama/nama_panjang/nama_singkat, kota,
+  provinsi, kode_wilayah, alamat/alamat_kop/alamat_surat_tugas,
+  telepon, website, email, kanwil, kode_surat, nama_kepala, kota_ttd,
+  logo, geojson_kecamatan/kelurahan, peta_pusat, seed_contoh,
+  penerbit_dasar_hukum, kecamatan[{nama,lat,lng,kelurahan[]}].
+- **Semua teks terlihat pengguna membaca config**: server menyajikan
+  `window.INSTANSI` lewat `/config-instansi.js` (pola hari-libur-skb)
+  sebelum app.js dan mengisi placeholder identitas di index.html
+  (judul/loading/login/sidebar/footer); app.js memakai `INST.*` untuk
+  kop cetak, subjudul dokumen, contoh isian (PN/Rutan/kecamatan
+  mengikuti kota/wilayah config), peta, dan pesan uji WhatsApp.
+  Server memakai config untuk kop sprint lokal (termasuk kanwil,
+  website/email, nama kepala, kota tanda tangan), kop surat tugas,
+  nomor sprint (`<kode_surat>/PK.07.01/…..` di generateSprint; default
+  kolom tabel generik), pesan uji WhatsApp, tempat sidang hasil impor,
+  provinsi/kota bawaan impor, segmen kode register lama, daftar
+  penerbit dasar hukum + pesan validasinya, dan template CSV contoh.
+  Template WhatsApp penunjukan/deadline tidak menyebut nama Bapas
+  (tidak diubah); payload Apps Script tetap 17 placeholder Fayhsa —
+  kop Google Docs ada di template dokumen milik tiap Bapas.
+- **Wilayah dari config**: hanya bila file config ada, provinsi/kota/
+  kecamatan/kelurahan config ditambahkan idempoten menurut nama saat
+  start (`seedWilayahInstansi`); tanpa config jalur seed.sql + migrasi
+  kelurahan lama persis seperti sebelumnya (id wilayah/GeoJSON tidak
+  bergeser). Data lama tidak dihapus/diubah — nilai tersimpan tetap
+  tampil walau tidak ada di daftar config; form/filter/datalist
+  mengikuti referensi hasil seed config. Seed kelurahan lama, daftar
+  UPT/APH bawaan, dan berkas penerbit repo dilewati untuk Bapas baru
+  supaya wilayah instansi asal tidak ikut terbawa.
+- **Database Bapas baru**: `seed_contoh:false` = database kosong +
+  referensi umum (tindak pidana/jenis program/jenis Litmas) + wilayah
+  config + satu akun Admin TU pertama (admin/admin123, wajib ganti
+  password); Admin TU membuat akun pegawai/NIP dan melengkapi
+  referensi setempat. Impor CSV pola existing tidak berubah.
+- **Peta opsional per instansi**: jalur GeoJSON + titik tengah
+  kecamatan/pusat peta dari config (centroid dicocokkan menurut nama
+  kecamatan). Tanpa berkas GeoJSON (null) menu Peta tampil nonaktif
+  rapi dengan pesan sopan — panel ringkasan + tabel per
+  kecamatan/kelurahan tetap tampil, bukan error/blank. Bawaan tetap
+  memuat GeoJSON existing. Logo config mengganti logo login/sidebar;
+  kosong = logo bawaan.
+- Panduan pasang Bapas baru di README ("Memasang Monalisa di Bapas
+  lain"): clone, salin contoh config, DB kosong otomatis, Admin TU
+  pertama, impor CSV, update git pull, data lokal tiap Bapas, jangan
+  push config/DB/token. Sisa hardcode yang disengaja: komentar kode,
+  seed wilayah bawaan di lib/config-instansi.js + migrasi kelurahan
+  lama (khusus jalur tanpa config), dan data CONTOH berlabel.
+- Uji: `node tools/test-v146.mjs` (tanpa config = teks/kop/footer/
+  nomor Jakarta Barat persis; instance kedua "Bapas Kelas II Contoh"
+  config beda + DB kosong segar membuktikan nama/kop/wilayah/footer/
+  nomor berganti tanpa ubah kode dan peta nonaktif rapi; dashboard DB
+  terintegrasi acuan tidak berubah). Suite lama disesuaikan hanya
+  kunci APP_VERSION v1.46.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

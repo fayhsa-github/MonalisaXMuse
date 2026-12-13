@@ -51,6 +51,12 @@ const sprintApps = require('./lib/sprint-apps-script');
 // rapikan nama duplikat + rencana penyesuaian data di modul terpisah
 // supaya skrip penyesuaian memakai aturan yang sama persis).
 const refTp = require('./lib/ref-tindak-pidana');
+// v1.46 — config instansi (Multi-Bapas): identitas Bapas dari
+// config-instansi.json lokal (tidak ter-push) atau bawaan Jakarta
+// Barat persis perilaku lama. Satu sumber untuk kop surat/sprint,
+// footer, nomor surat, template WhatsApp, wilayah, dan peta.
+const configInstansi = require('./lib/config-instansi');
+const INSTANSI = configInstansi.muatConfigInstansi(__dirname);
 const crypto = require('crypto');
 
 // v1.16 — kalender hari libur SKB 2026–2027 (libur nasional + cuti
@@ -109,6 +115,28 @@ app.use(session({
   resave: false, saveUninitialized: false,
   cookie: { httpOnly: true, maxAge: 12 * 60 * 60 * 1000 }
 }));
+// v1.46 — config instansi untuk browser (pola hari-libur-skb.js:
+// dibaca server, disajikan sebagai window.INSTANSI sebelum app.js)
+// dan halaman utama dengan identitas instansi terisi dari config
+// yang sama, supaya judul/loading/footer/login/sidebar tidak lagi
+// menyebut satu Bapas secara tertanam di index.html.
+app.get('/config-instansi.js', (req, res) => {
+  res.type('application/javascript; charset=utf-8');
+  res.set('Cache-Control', 'no-store');
+  res.send(`window.INSTANSI = ${JSON.stringify(configInstansi.configPublik(INSTANSI))};\n`);
+});
+function kirimIndexInstansi(req, res, next) {
+  try {
+    const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    let html = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
+    html = html
+      .replaceAll('{{INSTANSI_NAMA_PANJANG}}', esc(INSTANSI.nama_panjang))
+      .replaceAll('{{INSTANSI_NAMA_SINGKAT}}', esc(INSTANSI.nama_singkat))
+      .replaceAll('{{INSTANSI_NAMA}}', esc(INSTANSI.nama));
+    res.type('html').set('Cache-Control', 'no-store').send(html);
+  } catch (e) { next(e); }
+}
+app.get(['/', '/index.html'], kirimIndexInstansi);
 app.use(express.static(path.join(__dirname, 'public')));
 // v1.43 — cache partisi keaktifan per scope (definisi + TTL di
 // barisPartisiKlien): Beranda memuat dashboard+laporan+agenda
@@ -137,6 +165,36 @@ try {
   db.exec('PRAGMA mmap_size = 268435456');
 } catch (e) { /* setelan lama tetap jalan */ }
 db.exec(fs.readFileSync(path.join(__dirname, 'db', 'schema.sql'), 'utf8'));
+
+// v1.46 — wilayah kerja dari config instansi, HANYA bila file config
+// ada (Bapas lain / instance kedua): provinsi/kota/kecamatan/kelurahan
+// config ditambahkan idempoten menurut nama, data lama tidak dihapus
+// atau diubah (nilai tersimpan tetap tampil walau tidak ada di daftar
+// config). Tanpa file config fungsi ini tidak jalan sama sekali —
+// seed.sql + migrasi kelurahan lama tetap sumber wilayah Jakarta
+// Barat, jadi id kecamatan/kelurahan (dipakai GeoJSON peta) tidak
+// bergeser. Urutan config = urutan id pada database kosong segar;
+// berkas GeoJSON instansi harus memakai id yang sama.
+function seedWilayahInstansi() {
+  if (!INSTANSI.dari_file) return;
+  const cariAtauBuat = (tabel, nama, kolomInduk, indukId) => {
+    const ada = kolomInduk
+      ? db.prepare(`SELECT id FROM ${tabel} WHERE LOWER(nama)=LOWER(?) AND ${kolomInduk}=?`).get(nama, indukId)
+      : db.prepare(`SELECT id FROM ${tabel} WHERE LOWER(nama)=LOWER(?)`).get(nama);
+    if (ada) return ada.id;
+    const info = kolomInduk
+      ? db.prepare(`INSERT INTO ${tabel} (nama, ${kolomInduk}) VALUES (?, ?)`).run(nama, indukId)
+      : db.prepare(`INSERT INTO ${tabel} (nama) VALUES (?)`).run(nama);
+    return info.lastInsertRowid;
+  };
+  const provinsiId = cariAtauBuat('provinsi', INSTANSI.provinsi, null, null);
+  const kotaId = cariAtauBuat('kota', INSTANSI.kota, 'provinsi_id', provinsiId);
+  for (const kec of INSTANSI.kecamatan) {
+    const kecId = cariAtauBuat('kecamatan', kec.nama, 'kota_id', kotaId);
+    for (const kel of kec.kelurahan || []) cariAtauBuat('kelurahan', kel, 'kecamatan_id', kecId);
+  }
+}
+seedWilayahInstansi();
 
 // ---------- Migrasi ringan v1.2 (idempotent) ----------
 // schema.sql dieksekusi setiap start, jadi ALTER TABLE TIDAK boleh ada di sana.
@@ -379,8 +437,12 @@ function migrateV15() {
     ['Kalideres', 'Kalideres'], ['Kamal', 'Kalideres'], ['Pegadungan', 'Kalideres'],
     ['Semanan', 'Kalideres'], ['Tegal Alur', 'Kalideres'],
   ];
-  const insKel = db.prepare(`INSERT INTO kelurahan (nama, kecamatan_id) SELECT ?, k.id FROM kecamatan k WHERE k.nama=? AND NOT EXISTS (SELECT 1 FROM kelurahan WHERE nama=? AND kecamatan_id=k.id)`);
-  for (const [kel, kec] of kelurahanSeed) insKel.run(kel, kec, kel);
+  // v1.46 — bila config instansi ada, wilayah sepenuhnya dari config
+  // (seedWilayahInstansi); seed kelurahan lama ini khusus bawaan.
+  if (!INSTANSI.dari_file) {
+    const insKel = db.prepare(`INSERT INTO kelurahan (nama, kecamatan_id) SELECT ?, k.id FROM kecamatan k WHERE k.nama=? AND NOT EXISTS (SELECT 1 FROM kelurahan WHERE nama=? AND kecamatan_id=k.id)`);
+    for (const [kel, kec] of kelurahanSeed) insKel.run(kel, kec, kel);
+  }
   // (e) Referensi tindak pidana (file REF Tindak Pidana, 441 baris; seed
   // dibersihkan di db/ref-tindak-pidana.json — data referensi publik,
   // BOLEH masuk repo). Satu pasal bisa punya >1 tindak pidana
@@ -453,7 +515,10 @@ function migrateV15() {
       console.log(`Migrasi v1.5: ${tabel} di-seed ${seed.length} baris`);
     } catch (e) { console.log(`Migrasi v1.5: seed ${tabel} dilewati:`, e.message); }
   };
-  seedJson('ref_upt_aph', 'ref-upt-aph.json', ['nama', 'jenis']);
+  // v1.46 — daftar UPT/APH bawaan berisi instansi wilayah asal;
+  // Bapas baru (config + seed_contoh:false) mulai tanpa daftar itu
+  // dan mengisi sendiri lewat Data Referensi.
+  if (INSTANSI.seed_contoh) seedJson('ref_upt_aph', 'ref-upt-aph.json', ['nama', 'jenis']);
   seedJson('ref_pendidikan', 'ref-pendidikan.json', ['nama', 'urutan']);
   seedJson('ref_pekerjaan', 'ref-pekerjaan.json', ['nama']);
   seedJson('ref_hubungan', 'ref-hubungan.json', ['nama']);
@@ -1197,7 +1262,7 @@ migrateV115();
 //  - Referensi penerbit dasar hukum (Q4): tabel baru ref_penerbit_dasar_hukum
 //    + seed dari db/ref-penerbit-dasar-hukum.json (pola upsert migrateV18:
 //    INSERT OR IGNORE, edit manual dihormati, restart aman).
-const PENERBIT_DASAR_HUKUM_SEED = ['Ditjenpas', 'Kementerian Hukum', 'Lapas', 'Rutan', 'PN Jakarta Barat', 'PT DKI Jakarta', 'Mahkamah Agung', 'Kejaksaan Negeri Jakarta Barat', 'Lainnya'];
+const PENERBIT_DASAR_HUKUM_SEED = INSTANSI.penerbit_dasar_hukum;
 function migrateV122() {
   // (0) Backup otomatis dulu (pola v1.17 §5 rancangan).
   try {
@@ -1213,6 +1278,9 @@ function migrateV122() {
     db.exec(`CREATE TABLE IF NOT EXISTS ref_penerbit_dasar_hukum (id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT UNIQUE NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')))`);
     let seed = PENERBIT_DASAR_HUKUM_SEED;
     try {
+      // v1.46 — berkas referensi repo berisi daftar wilayah asal;
+      // bila config instansi ada, daftar config yang berlaku.
+      if (INSTANSI.dari_file) throw new Error('pakai config instansi');
       const p = path.join(__dirname, 'db', 'ref-penerbit-dasar-hukum.json');
       if (fs.existsSync(p)) { const j = JSON.parse(fs.readFileSync(p, 'utf8')); if (Array.isArray(j) && j.length) seed = j.map(x => (typeof x === 'string' ? x : x.nama)).filter(Boolean); }
     } catch (e) { console.log('Migrasi v1.22: baca ref-penerbit-dasar-hukum.json gagal, pakai seed bawaan:', e.message); }
@@ -1273,7 +1341,7 @@ function migrateV130() {
       alur_id INTEGER REFERENCES alur_kasus(id),
       klien_id INTEGER REFERENCES klien(id),
       pk_id INTEGER REFERENCES users(id),
-      nomor TEXT NOT NULL DEFAULT 'WP.10.PAS.8/PK.07.01/…..',
+      nomor TEXT NOT NULL DEFAULT 'PK.07.01/…..', -- v1.46: nomor diterbitkan dari kode surat config instansi (generateSprint)
       tgl_sprint TEXT NOT NULL DEFAULT (date('now','localtime')),
       tgl_mulai_pelaksanaan TEXT,
       status TEXT NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT','TERBIT')),
@@ -2586,6 +2654,22 @@ function wajlapTurunanDalamRentang(scope, dari, sampai, barisAktif) {
 function seedUsers() {
   const count = db.prepare('SELECT COUNT(*) c FROM users').get().c;
   if (count > 0) return;
+  // v1.46 — Bapas baru (config instansi + seed_contoh:false):
+  // database mulai kosong + referensi umum saja. Hanya akun Admin TU
+  // pertama yang dibuat (wajib ganti password, lalu Admin TU membuat
+  // akun pegawai + mengisi NIP lewat Manajemen User); wilayah sudah
+  // di-seed dari config. Tanpa config perilaku lama persis.
+  if (!INSTANSI.seed_contoh) {
+    db.prepare('INSERT INTO users (username,password_hash,nama,peran,seksi,must_change_password) VALUES (?,?,?,?,?,?)')
+      .run('admin', bcrypt.hashSync('admin123', 10), 'Administrator TU', 'ADMIN_TU', 'UMUM', 1);
+    const umum = fs.readFileSync(path.join(__dirname, 'db', 'seed.sql'), 'utf8')
+      .split(/;\s*\n/)
+      .filter(stmt => /INSERT OR IGNORE INTO (tindak_pidana|jenis_program|jenis_litmas)\b/.test(stmt))
+      .join(';\n');
+    if (umum.trim()) db.exec(umum + ';');
+    console.log('Seed Bapas baru dibuat (tanpa data contoh). Akun Admin TU pertama: admin/admin123 (wajib ganti password saat login pertama).');
+    return;
+  }
   const users = [
     // username, password, nama, peran, seksi, must_change
     ['admin', 'admin123', 'Administrator TU', 'ADMIN_TU', 'UMUM', 1],
@@ -3438,7 +3522,7 @@ function validasiDasarHukum(b, jenisMasuk) {
   }
   if (b.dasar_hukum_penerbit !== undefined && b.dasar_hukum_penerbit !== null && String(b.dasar_hukum_penerbit).trim() !== '') {
     const daftar = daftarPenerbitDasarHukum();
-    if (daftar.length && !daftar.includes(String(b.dasar_hukum_penerbit).trim())) return 'dasar_hukum_penerbit harus dipilih dari daftar referensi (Ditjenpas, Kementerian Hukum, Lapas, Rutan, PN Jakarta Barat, PT DKI Jakarta, Mahkamah Agung, Kejaksaan Negeri Jakarta Barat, Lainnya) — nilai baru ditambahkan Admin TU lewat Data Referensi';
+    if (daftar.length && !daftar.includes(String(b.dasar_hukum_penerbit).trim())) return `dasar_hukum_penerbit harus dipilih dari daftar referensi (${INSTANSI.penerbit_dasar_hukum.join(', ')}) — nilai baru ditambahkan Admin TU lewat Data Referensi`;
   }
   if (b.dasar_hukum_dokumen_id !== undefined && b.dasar_hukum_dokumen_id !== null && String(b.dasar_hukum_dokumen_id).trim() !== '') {
     const dok = db.prepare('SELECT id FROM dokumen WHERE id=?').get(Number(b.dasar_hukum_dokumen_id));
@@ -7148,7 +7232,7 @@ function segmenKodeRegister(noRegister) {
     const ps = p.trim();
     if (!ps) continue;
     if (/^\d+$/.test(ps)) continue;
-    if (['JB', 'JAKARTA BARAT'].includes(ps.toUpperCase())) continue;
+    if ([INSTANSI.kode_wilayah, INSTANSI.kota].map(x => String(x || '').toUpperCase()).includes(ps.toUpperCase())) continue;
     if (/^[IVX]+$/i.test(ps)) continue;
     if (/^\d{4}$/.test(ps)) continue;
     return ps;
@@ -7388,9 +7472,13 @@ function imporPenjamin(klienId, b, userId) {
 
 const IMPORT_CSV_HEADER = 'nama,nik,kategori,jenis_kelamin,tgl_lahir,provinsi,kota,kecamatan,kelurahan,alamat,no_hp,penjamin_nama,penjamin_hubungan,penjamin_hp,tindak_pidana,jenis_program,masa_pengawasan_bulan,total_jam_kerja_sosial,asal,tgl_mulai,tgl_akhir,pk,asesmen_risiko,status,no_registrasi,tempat_lahir,kewarganegaraan,agama,pekerjaan,pendidikan_terakhir,lama_pidana,instansi_penahan,perkara_lain,residivis,riwayat_medis,no_laporan_polisi,no_putusan,tgl_putusan,hasil_putusan,tahap,pasal,no_register_lama,no_register_litmas_lama,no_sk,tgl_sk,vonis,no_eksekusi,tgl_eksekusi,tahap_bimbingan,penjamin_tempat_lahir,penjamin_tgl_lahir,penjamin_alamat,penjamin_no_ktp,penjamin_no_kk,tgl_terima,tgl_daftar,kategori_tindak_pidana,uu,legacy_json';
 app.get('/api/import/template', requireAuth, (req, res) => {
+  const kecContoh = (INSTANSI.kecamatan[0] || {}).nama || INSTANSI.kota;
+  const kelContoh = ((INSTANSI.kecamatan[0] || {}).kelurahan || [])[0] || kecContoh;
+  const kecContoh2 = (INSTANSI.kecamatan[2] || INSTANSI.kecamatan[0] || {}).nama || INSTANSI.kota;
+  const kelContoh2 = ((INSTANSI.kecamatan[2] || INSTANSI.kecamatan[0] || {}).kelurahan || [])[0] || kecContoh2;
   const contoh = [
-    'Budi Santoso (CONTOH),3173010101900001,Dewasa,L,1990-01-01,DKI Jakarta,Jakarta Barat,Palmerah,Palmerah,"Jl. Contoh No. 10",081200000001,Siti Aminah,Ibu,081200000002,Pencurian,KERJA_SOSIAL,,120,Rutan Kelas I Jakarta Barat (CONTOH),2026-01-05,2026-07-05,fayhsa,Sedang,Pembimbingan,,Jakarta,Indonesia,Islam,Buruh Harian,SMA,,Rutan Kelas I Jakarta Barat (CONTOH),0,0,,LP/001/I/2026,,,,PASCA_AJUDIKASI,362,,,,,,,,,,,,,,,,5,KUHP,',
-    'Rina Maharani (CONTOH),3173030308100003,Anak,P,2008-03-03,DKI Jakarta,Jakarta Barat,Tambora,Tambora,"Jl. Contoh No. 30",081200000005,Agus Wijaya,Ayah,081200000006,Penganiayaan,DIVERSI,,,Polres Metro Jakarta Barat (CONTOH),2026-02-01,2026-08-01,pk_anak,Sedang,Pembimbingan,,Jakarta,Indonesia,Islam,Pelajar,SMP,,Polres Metro Jakarta Barat (CONTOH),0,0,,LP/002/II/2026,,,,PRA_AJUDIKASI,351,,,,,,,,,,,,,,,,4,KUHP,',
+    `Budi Santoso (CONTOH),3173010101900001,Dewasa,L,1990-01-01,${INSTANSI.provinsi},${INSTANSI.kota},${kecContoh},${kelContoh},"Jl. Contoh No. 10",081200000001,Siti Aminah,Ibu,081200000002,Pencurian,KERJA_SOSIAL,,120,Rutan ${INSTANSI.kota} (CONTOH),2026-01-05,2026-07-05,fayhsa,Sedang,Pembimbingan,,Jakarta,Indonesia,Islam,Buruh Harian,SMA,,Rutan ${INSTANSI.kota} (CONTOH),0,0,,LP/001/I/2026,,,,PASCA_AJUDIKASI,362,,,,,,,,,,,,,,,,5,KUHP,`,
+    `Rina Maharani (CONTOH),3173030308100003,Anak,P,2008-03-03,${INSTANSI.provinsi},${INSTANSI.kota},${kecContoh2},${kelContoh2},"Jl. Contoh No. 30",081200000005,Agus Wijaya,Ayah,081200000006,Penganiayaan,DIVERSI,,,Polres ${INSTANSI.kota} (CONTOH),2026-02-01,2026-08-01,pk_anak,Sedang,Pembimbingan,,Jakarta,Indonesia,Islam,Pelajar,SMP,,Polres ${INSTANSI.kota} (CONTOH),0,0,,LP/002/II/2026,,,,PRA_AJUDIKASI,351,,,,,,,,,,,,,,,,4,KUHP,`,
   ];
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="template-impor-klien.csv"');
@@ -7657,8 +7745,10 @@ app.post('/api/import/klien', requireAuth, requireRoles('KEPALA', 'KASI', 'KASUB
 // pembimbingan); klien baru mendapat 1 kedudukan awal.
 const IMPORT_LITMAS_HEADER = 'no_permintaan,klien_nama,klien_kategori,klien_tgl_lahir,klien_tempat_lahir,klien_jenis_kelamin,klien_alamat,klien_kelurahan,klien_kecamatan,klien_no_hp,klien_agama,klien_pekerjaan,klien_pendidikan,jenis_litmas,tgl_diterima,tgl_permintaan,pemohon,bapas_asal,bapas_tujuan,no_surat_pelimpahan,tgl_surat_pelimpahan,pasal,uu,tindak_pidana,vonis,upt_asal,no_putusan,tgl_putusan,no_eksekusi,tgl_eksekusi,pk,status,tahun,penjamin_nama,penjamin_hubungan,penjamin_tempat_lahir,penjamin_tgl_lahir,penjamin_alamat,penjamin_no_telp,no_register_lapas_rutan,legacy_json';
 app.get('/api/import/litmas-template', requireAuth, (req, res) => {
+  const kecContoh = (INSTANSI.kecamatan[0] || {}).nama || INSTANSI.kota;
+  const kelContoh = ((INSTANSI.kecamatan[0] || {}).kelurahan || [])[0] || kecContoh;
   const contoh = [
-    '1/Lit.PB/8/I/2020,Budi Santoso (CONTOH),Dewasa,1990-01-01,Jakarta,L,"Jl. Contoh No. 10",Palmerah,Palmerah,081200000001,Islam,Buruh Harian,SMA,PB,2020-01-08,2020-01-02,Rutan Kelas I Jakarta Barat (CONTOH),,,,,124,KUHP,Pencurian,5 Tahun,Rutan Kelas I Jakarta Barat (CONTOH),LP/001/I/2020,2020-01-02,,,fayhsa,Selesai,2020,Siti Aminah,Ibu,Jakarta,1965-05-05,"Jl. Contoh No. 10",081200000002,BI.440/18-JKT BAR,',
+    `1/Lit.PB/8/I/2020,Budi Santoso (CONTOH),Dewasa,1990-01-01,${INSTANSI.kota_ttd},L,"Jl. Contoh No. 10",${kelContoh},${kecContoh},081200000001,Islam,Buruh Harian,SMA,PB,2020-01-08,2020-01-02,Rutan ${INSTANSI.kota} (CONTOH),,,,,124,KUHP,Pencurian,5 Tahun,Rutan ${INSTANSI.kota} (CONTOH),LP/001/I/2020,2020-01-02,,,fayhsa,Selesai,2020,Siti Aminah,Ibu,Jakarta,1965-05-05,"Jl. Contoh No. 10",081200000002,BI.440/18-JKT BAR,`,
   ];
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="template-impor-litmas.csv"');
@@ -7784,7 +7874,7 @@ app.post('/api/import/litmas', requireAuth, requireRoles('KEPALA', 'KASI', 'KASU
         const legacyKlien = JSON.stringify({ sumber: 'Database_Litmas__ALL__', no_register_lapas_rutan: val(r, 'no_register_lapas_rutan') || undefined, tahun: val(r, 'tahun') || undefined, no_permintaan: noPermintaan });
         const infoK = db.prepare(`INSERT INTO klien (no_registrasi,nama,nik,tgl_lahir,jenis_kelamin,kategori,alamat,provinsi_id,kota_id,kecamatan_id,kelurahan_id,no_hp,tindak_pidana_id,ref_tindak_pidana_id,pasal,jenis_program,asal,tgl_mulai,pk_id,status,tempat_lahir,agama,pekerjaan,pendidikan_terakhir,lama_pidana,no_putusan,tgl_putusan,vonis,no_eksekusi,tgl_eksekusi,no_register_litmas_lama,kode_buku,no_urut_buku,legacy_json,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
           .run(noReg, klienNama, null, tglLahirCsv, ['L', 'P'].includes(jk) ? jk : null, kategori,
-            val(r, 'klien_alamat') || null, sid(resolveRef('provinsi', 'DKI Jakarta')), sid(resolveRef('kota', 'Jakarta Barat')),
+            val(r, 'klien_alamat') || null, sid(resolveRef('provinsi', INSTANSI.provinsi)), sid(resolveRef('kota', INSTANSI.kota)),
             sid(resolveRef('kecamatan', val(r, 'klien_kecamatan'))), sid(resolveRef('kelurahan', val(r, 'klien_kelurahan'))),
             val(r, 'klien_no_hp') || null, sid(tpRes.tindak_pidana_id), sid(tpRes.ref_id),
             val(r, 'pasal') || null, kodeLitmas, uptNorm,
@@ -7863,8 +7953,10 @@ app.post('/api/import/litmas', requireAuth, requireRoles('KEPALA', 'KASI', 'KASU
 const IMPORT_SIDANG_TPP_HEADER = 'tgl_sidang,tpp_ke,tahun,no_sidang,no_register_litmas,jenis_usulan,is_limpah,klien_nama,klien_kategori,klien_tgl_lahir,klien_tempat_lahir,klien_jenis_kelamin,klien_alamat,klien_kelurahan,klien_kecamatan,klien_no_hp,klien_agama,klien_pekerjaan,klien_pendidikan,pidana,lama_pidana,rri_kategori,ispn_nilai,faktor_kriminogenik,latar_belakang,kelengkapan,residivis,rekomendasi,deskripsi_usulan,draft_litmas_url,anev_pk,pencatat_email,asal_permohonan,kategori_tindak_pidana,pk,penjamin_nama,penjamin_hubungan,penjamin_tempat_lahir,penjamin_tgl_lahir,penjamin_alamat,penjamin_no_telp,legacy_json';
 const JENIS_USULAN_TPP = new Set(['PB', 'CB', 'CMB', 'DIVERSI', 'SIDANG', 'PERAWATAN_LPAS', 'PENCABUTAN', 'MUTASI', 'PEMBINAAN_AWAL', 'PERUBAHAN_PIDANA', 'IZIN', 'ASIMILASI', 'SAKSI_KORBAN', 'ANAK_DI_BAWAH_12', 'ASESMEN', 'GRASI', 'CMK', 'PENDAMPINGAN', 'ANTAR_BAPAS', 'ASIMILASI_NON_PIHAK3', 'PENGAWASAN', 'KERJA_SOSIAL']);
 app.get('/api/import/sidang-tpp-template', requireAuth, (req, res) => {
+  const kecContoh = (INSTANSI.kecamatan[0] || {}).nama || INSTANSI.kota;
+  const kelContoh = ((INSTANSI.kecamatan[0] || {}).kelurahan || [])[0] || kecContoh;
   const contoh = [
-    '2024-01-05,1,2024,TPP-2024-01-05-1,1/Lit.PB/8/I/2020,PB,0,Budi Santoso (CONTOH),Dewasa,1990-01-01,Jakarta,L,"Jl. Contoh No. 10",Palmerah,Palmerah,081200000001,Islam,Buruh Harian,SMA,5 Tahun,5 Tahun,Rendah,Minimum,,Latar belakang contoh,Lengkap,0,Disetujui,Disetujui memenuhi syarat PB,,Anev Contoh,pencatat@contoh.id,Rutan Kelas I Jakarta Barat (CONTOH),"Ketertiban / Harta Benda (pencurian, pemerasan, pengancaman, pembakaran)",fayhsa,Siti Aminah,Ibu,Jakarta,1965-05-05,"Jl. Contoh No. 10",081200000002,',
+    `2024-01-05,1,2024,TPP-2024-01-05-1,1/Lit.PB/8/I/2020,PB,0,Budi Santoso (CONTOH),Dewasa,1990-01-01,${INSTANSI.kota_ttd},L,"Jl. Contoh No. 10",${kelContoh},${kecContoh},081200000001,Islam,Buruh Harian,SMA,5 Tahun,5 Tahun,Rendah,Minimum,,Latar belakang contoh,Lengkap,0,Disetujui,Disetujui memenuhi syarat PB,,Anev Contoh,pencatat@contoh.id,Rutan ${INSTANSI.kota} (CONTOH),"Ketertiban / Harta Benda (pencurian, pemerasan, pengancaman, pembakaran)",fayhsa,Siti Aminah,Ibu,Jakarta,1965-05-05,"Jl. Contoh No. 10",081200000002,`,
   ];
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="template-impor-sidang-tpp.csv"');
@@ -7938,7 +8030,7 @@ app.post('/api/import/sidang-tpp', requireAuth, requireRoles('KEPALA', 'KASI', '
       if (sidangId) sidangDipakai++;
       else {
         const infoS = db.prepare("INSERT INTO sidang_tpp (no_sidang,tanggal,tempat,status,created_by) VALUES (?,?,?,'Selesai',?)")
-          .run(noSidang, tglSidang, 'Bapas Kelas I Jakarta Barat', sid(req.user.id));
+          .run(noSidang, tglSidang, INSTANSI.nama, sid(req.user.id));
         sidangId = infoS.lastInsertRowid;
         sidangByNo.set(noSidang, sidangId);
         sidangBaru++;
@@ -8415,7 +8507,7 @@ function perbaikanTerapkanLitmas(d, body, req, perbaikanId) {
         no_registrasi: noReg, nama, nik: null, tgl_lahir: d.klien_tgl_lahir || null,
         jenis_kelamin: ['L', 'P'].includes(jk) ? jk : null, kategori,
         alamat: d.klien_alamat || null,
-        provinsi_id: sid(resolveRef('provinsi', 'DKI Jakarta')), kota_id: sid(resolveRef('kota', 'Jakarta Barat')),
+        provinsi_id: sid(resolveRef('provinsi', INSTANSI.provinsi)), kota_id: sid(resolveRef('kota', INSTANSI.kota)),
         kecamatan_id: resolveRef('kecamatan', d.klien_kecamatan), kelurahan_id: resolveRef('kelurahan', d.klien_kelurahan),
         no_hp: d.klien_no_hp || null, penjamin_nama: d.penjamin_nama || null,
         penjamin_hubungan: hubNorm, penjamin_hp: d.penjamin_no_telp || null,
@@ -8583,7 +8675,7 @@ function perbaikanTerapkanSidang(d, body, req, perbaikanId) {
     if (ada) sidangId = ada.id;
     else {
       const infoS = db.prepare("INSERT INTO sidang_tpp (no_sidang,tanggal,tempat,status,created_by) VALUES (?,?,?,'Selesai',?)")
-        .run(noSidang, tglSidang, 'Bapas Kelas I Jakarta Barat', sid(req.user.id));
+        .run(noSidang, tglSidang, INSTANSI.nama, sid(req.user.id));
       sidangId = infoS.lastInsertRowid;
     }
   }
@@ -9744,8 +9836,8 @@ function generateSprint(o) {
   const hariIni = hariIniLocal();
   const info = db.prepare(`INSERT INTO surat_perintah
     (litmas_id,tugas_id,alur_id,klien_id,pk_id,nomor,tgl_sprint,tgl_mulai_pelaksanaan,status,template_version,created_by)
-    VALUES (?,?,?,?,?,'WP.10.PAS.8/PK.07.01/…..',?,?,'DRAFT','v1.30-sprint',?)`)
-    .run(sid(litmas.id), sid(o.tugasId), sid(o.alurId), sid(litmas.klien_id), sid(o.pkId), hariIni, hariIni, sid(o.actorId));
+    VALUES (?,?,?,?,?,?,?,?,'DRAFT','v1.30-sprint',?)`)
+    .run(sid(litmas.id), sid(o.tugasId), sid(o.alurId), sid(litmas.klien_id), sid(o.pkId), configInstansi.nomorSprint(INSTANSI), hariIni, hariIni, sid(o.actorId));
   const sprint = db.prepare('SELECT * FROM surat_perintah WHERE id=?').get(info.lastInsertRowid);
   if (o.alurId) {
     try {
@@ -9944,16 +10036,16 @@ function renderSprintHTML(sprint, litmas) {
   const kop = `<div class="kop">
     <div>KEMENTERIAN IMIGRASI DAN PEMASYARAKATAN REPUBLIK INDONESIA</div>
     <div>DIREKTORAT JENDERAL PEMASYARAKATAN</div>
-    <div>KANTOR WILAYAH DAERAH KHUSUS JAKARTA</div>
-    <div class="kop-bapas">BALAI PEMASYARAKATAN KELAS I JAKARTA BARAT</div>
-    <div class="kop-alamat">Jalan Palmerah Barat V, No. 12, Palmerah, Jakarta Barat Telepon : 021-5483734<br>
-    website: https://bapasjakbar.kemenkumham.go.id; Pos-el : bapasbarat.dki@gmail.com</div>
+    ${INSTANSI.kanwil ? `<div>${escHtmlSprint(INSTANSI.kanwil.toUpperCase())}</div>` : ''}
+    <div class="kop-bapas">${escHtmlSprint(INSTANSI.nama_panjang.toUpperCase())}</div>
+    <div class="kop-alamat">${escHtmlSprint(INSTANSI.alamat_kop)}${INSTANSI.telepon ? ` Telepon : ${escHtmlSprint(INSTANSI.telepon)}` : ''}${(INSTANSI.website || INSTANSI.email) ? `<br>
+    ${[INSTANSI.website ? 'website: ' + escHtmlSprint(INSTANSI.website) : '', INSTANSI.email ? 'Pos-el : ' + escHtmlSprint(INSTANSI.email) : ''].filter(Boolean).join('; ')}` : ''}</div>
   </div><hr class="kop-garis">`;
   const halaman = (untukSatu) => `<section class="halaman">
     ${kop}
     <h1>SURAT PERINTAH</h1>
     <p class="nomor">NOMOR: ${escHtmlSprint(sprint.nomor)}</p>
-    <p class="kepala">KEPALA BALAI PEMASYARAKATAN KELAS I JAKARTA BARAT</p>
+    <p class="kepala">KEPALA ${escHtmlSprint(INSTANSI.nama_panjang.toUpperCase())}</p>
     <table class="isi"><tbody>
       <tr><td class="label">Menimbang</td><td class="titik">:</td><td>
         <ol>
@@ -9983,13 +10075,13 @@ function renderSprintHTML(sprint, litmas) {
           <li>Melaksanakan surat perintah ini dengan profesional dan penuh integritas;</li>
           <li>Tidak menerima SUAP dan GRATIFIKASI dari pihak manapun;</li>
           <li>Mendorong satuan kerja yang menjadi lokus kegiatan untuk memperhatikan pengisian Survei Persepsi Anti Korupsi dan Survei Persepsi Kualitas Pelayanan (SPAK-SPKP);</li>
-          <li>Segera melaporkan hasil Penelitian Kemasyarakatan kepada Kepala Balai Pemasyarakatan Kelas I Jakarta Barat.</li>
+          <li>Segera melaporkan hasil Penelitian Kemasyarakatan kepada Kepala ${escHtmlSprint(INSTANSI.nama_panjang)}.</li>
         </ol></td></tr>
     </tbody></table>
     <div class="ttd">
-      <p>Jakarta, ${escHtmlSprint(tglSprint)}<br>Kepala,</p>
+      <p>${escHtmlSprint(INSTANSI.kota_ttd)}, ${escHtmlSprint(tglSprint)}<br>Kepala,</p>
       <div class="ruang-ttd"></div>
-      <p class="nama-kepala">Raden Mas Kristyo Nugroho</p>
+      <p class="nama-kepala">${escHtmlSprint(INSTANSI.nama_kepala || '(........................)')}</p>
     </div>
   </section>`;
   const untukWbp = `Melaksanakan penggalian data dan informasi dalam rangka pembuatan Laporan Penelitian Kemasyarakatan (Litmas) untuk usulan ${escHtmlSprint(jenisLabel)}. Penggalian data dan informasi dilakukan dalam bentuk wawancara dan observasi langsung terhadap Warga Binaan Pemasyarakatan bernama ${escHtmlSprint(klien.nama || '—')} yang bersangkutan;`;
@@ -10001,7 +10093,7 @@ function renderSprintHTML(sprint, litmas) {
   const buktiSpd = () => `<section class="halaman">
     ${kop}
     <h1>BUKTI PELAKSANAAN PERJALANAN DINAS DALAM KOTA</h1>
-    <p class="nomor">BALAI PEMASYARAKATAN KELAS I JAKARTA BARAT</p>
+    <p class="nomor">${escHtmlSprint(INSTANSI.nama_panjang.toUpperCase())}</p>
     <table class="isi"><tbody>
       <tr><td class="label">Nomor</td><td class="titik">:</td><td>${escHtmlSprint(sprint.nomor)}</td></tr>
       <tr><td class="label">Tanggal</td><td class="titik">:</td><td>${escHtmlSprint(tglSprint)}</td></tr>
@@ -10123,7 +10215,7 @@ app.get('/api/pengingat', requireAuth, (req, res) => {
 // tugas); pesan UJI memakai teks yang tersimpan di baris log. Baris log
 // yang sama diperbarui statusnya. Mengembalikan { status, alasan } atau
 // { error, kode } untuk kegagalan prasyarat.
-const PESAN_UJI_DEFAULT = 'Pesan uji dari Monalisa — pengingat WhatsApp Bapas Kelas I Jakarta Barat sudah aktif. Mohon tidak membalas pesan ini.';
+const PESAN_UJI_DEFAULT = `Pesan uji dari Monalisa — pengingat WhatsApp ${INSTANSI.nama} sudah aktif. Mohon tidak membalas pesan ini.`;
 async function kirimUlangPengingat(log) {
   let pkId = log.pk_id || null;
   let target = null;
@@ -11197,12 +11289,12 @@ app.get('/api/surat-tugas/:id/cetak', requireAuth, (req, res) => {
   const tglTerbit = new Date((st.tgl_terbit || hariIniLocal()) + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
   res.type('html').send(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Surat Tugas ${escHtml(st.nomor)}</title>
   <style>body{font-family:Georgia,serif;max-width:720px;margin:32px auto;padding:0 24px;color:#111}h1{font-size:15px;text-align:center;margin:0}h2{font-size:17px;text-align:center;margin:6px 0 2px}.sub{text-align:center;font-size:13px}.draft{display:inline-block;border:2px solid #b00;color:#b00;padding:2px 10px;font-weight:bold;letter-spacing:2px;margin:10px auto}table{width:100%;border-collapse:collapse;margin:16px 0}td{padding:6px 8px;vertical-align:top;font-size:14px}td:first-child{width:170px}.ttd{display:flex;justify-content:space-between;margin-top:56px;text-align:center;font-size:14px}.muted{color:#555;font-size:12px}@page{size:A4;margin:14mm 12mm}h1{color:#0B1F3A}hr{border:0;border-top:2px solid #C9A227}table{font-variant-numeric:tabular-nums}tr{break-inside:avoid}@media print{body{margin:0;max-width:none;padding:0}.noprint{display:none!important}}</style></head><body>
-  <h1>BALAI PEMASYARAKATAN KELAS I JAKARTA BARAT</h1>
-  <p class="sub">Jl. Letjen S. Parman No. 97, Jakarta Barat • Direktorat Jenderal Pemasyarakatan</p><hr>
+  <h1>${escHtml(INSTANSI.nama_panjang.toUpperCase())}</h1>
+  <p class="sub">${escHtml(INSTANSI.alamat_surat_tugas)} • Direktorat Jenderal Pemasyarakatan</p><hr>
   <div style="text-align:center"><span class="draft">DRAFT — TEMPLATE RESMI MENYUSUL</span></div>
   <h2>SURAT TUGAS</h2>
   <p class="sub">Nomor: <b>${escHtml(st.nomor)}</b></p>
-  <p>Kepala Balai Pemasyarakatan Kelas I Jakarta Barat menugaskan kepada:</p>
+  <p>Kepala ${escHtml(INSTANSI.nama_panjang)} menugaskan kepada:</p>
   <table><tbody>
     <tr><td>Nama</td><td><b>${escHtml(pk ? pk.nama : '-')}</b>${pk && pk.jabatan_fungsional ? ' (' + escHtml(JABATAN_LABEL[pk.jabatan_fungsional] || pk.jabatan_fungsional) + ')' : ''}</td></tr>
     <tr><td>Jabatan</td><td>Pembimbing Kemasyarakatan — Seksi ${escHtml(pk ? pk.seksi : '-')}</td></tr>
@@ -11213,7 +11305,7 @@ app.get('/api/surat-tugas/:id/cetak', requireAuth, (req, res) => {
     <tr><td>Batas pelaksanaan</td><td>${escHtml(st.deadline || '-')}</td></tr>
   </tbody></table>
   <p>Untuk melaksanakan tugas sebagaimana dimaksud di atas sesuai ketentuan peraturan perundang-undangan yang berlaku, dan melaporkan hasil pelaksanaan tugas kepada Kepala Bapas melalui Kasi/Kasubsi yang membidangi.</p>
-  <div class="ttd"><div>Jakarta Barat, ${escHtml(tglTerbit)}<br><b>Kepala Bapas Kelas I<br>Jakarta Barat</b><br><br><br><br>(........................)</div>
+  <div class="ttd"><div>${escHtml(INSTANSI.kota)}, ${escHtml(tglTerbit)}<br><b>Kepala ${escHtml(INSTANSI.nama)}</b><br><br><br><br>(........................)</div>
   <div><br><b>Pembimbing Kemasyarakatan</b><br><br><br><br>(${escHtml(pk ? pk.nama : '........................')})</div></div>
   <p class="muted">Surat tugas diterbitkan otomatis saat tugas PK dibuat (status DRAFT). Template resmi menyusul dari Kepala Bapas.</p>
   <p class="noprint" style="text-align:center"><button onclick="window.print()" style="padding:10px 22px;font-size:15px;cursor:pointer">🖨 Cetak Surat Tugas</button></p>

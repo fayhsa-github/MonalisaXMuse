@@ -7,3 +7,6 @@ uploads/*
 !uploads/.gitkeep
 *.log
 .DS_Store
+
+# v1.46 — config instansi lokal per Bapas (jangan di-push)
+config-instansi.json

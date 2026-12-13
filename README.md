@@ -104,6 +104,74 @@ cd monalisa && npm install && npm start
 Tidak perlu install database server: SQLite sudah termasuk lewat `node:sqlite` bawaan Node 22+,
 datanya tersimpan di file `data/monalisa.db`.
 
+## Memasang Monalisa di Bapas lain (Multi-Bapas, v1.46)
+
+Satu kode yang sama bisa dipakai Bapas lain tanpa mengubah program dan
+tanpa migrasi susah. Identitas instansi (nama Bapas, alamat, telepon,
+kode surat, wilayah kecamatan/kelurahan, logo, berkas peta) dibaca dari
+satu file config lokal. **Tanpa file config, Monalisa berperilaku persis
+seperti Bapas Kelas I Jakarta Barat** — instalasi yang sudah berjalan
+tidak perlu mengubah apa pun.
+
+Langkah Bapas baru:
+
+1. **Clone repo** yang sama, lalu install seperti biasa:
+   ```bash
+   git clone <URL-repo> monalisa
+   cd monalisa
+   npm install
+   ```
+2. **Buat config instansi** dari contoh, lalu sesuaikan isinya:
+   ```bash
+   cp config-instansi.contoh.json config-instansi.json
+   ```
+   Isi minimal: `nama`, `nama_panjang`, `nama_singkat`, `kota`,
+   `provinsi`, `alamat`, `alamat_kop`, `telepon`, `kanwil`,
+   `kode_surat` (mis. `WP.10.PAS.8` pola kode surat instansi Anda),
+   `nama_kepala`, `kota_ttd`, dan `kecamatan` (daftar wilayah kerja
+   beserta `kelurahan` di bawahnya; `lat`/`lng` titik tengah kecamatan
+   boleh dikosongkan). Field yang tidak diisi memakai bawaan per-field.
+   `seed_contoh: false` membuat database mulai **kosong + referensi
+   umum saja** (tanpa klien contoh dan tanpa wilayah instansi asal).
+   `geojson_kecamatan`/`geojson_kelurahan`: jalur berkas batas wilayah
+   di folder `public/` bila punya; kosongkan (`null`) bila belum punya —
+   menu Peta tampil nonaktif dengan pesan sopan dan tabel angka wilayah
+   tetap tampil. Bila berkas peta dibuat, `id` kecamatan/kelurahan di
+   dalamnya harus sama dengan urutan config (database kosong memberi id
+   berurutan mengikuti config) dan `kecamatan_id` kelurahan menunjuk id
+   kecamatan induknya. `logo`: nama berkas logo di folder `public/`
+   bila ingin mengganti logo bawaan; kosongkan bila tidak.
+3. **Jalankan pertama kali** (`npm start`). Database kosong dibuat
+   otomatis: wilayah dari config, referensi umum (jenis Litmas, tindak
+   pidana, program), dan **satu akun Admin TU pertama**
+   (`admin` / `admin123`, wajib ganti password saat login pertama).
+   Admin TU lalu membuat akun pegawai + mengisi NIP lewat menu
+   Manajemen User, dan melengkapi Data Referensi (UPT/APH setempat,
+   mitra, dsb.).
+4. **Impor data lama** bila ada, memakai pola impor CSV yang sudah ada
+   (menu Impor: unduh template klien/Litmas/Sidang TPP, isi, unggah).
+   Kecamatan/kelurahan pada CSV dicocokkan ke daftar config; nilai lama
+   yang tidak ada di daftar tetap tersimpan dan tampil apa adanya.
+5. **Update** berikutnya cukup `git pull` lalu restart — config, database,
+   dan unggahan lokal tidak tertimpa karena tidak ikut di repo.
+
+Catatan penting:
+
+- **Data tiap Bapas lokal di perangkatnya sendiri.** Repo yang sama,
+  database masing-masing; tidak ada database bersama antar-Bapas.
+- **Jangan push** `config-instansi.json`, `data/*.db`, isi `uploads/`,
+  `.env`, dan token apa pun (Fonnte/Apps Script diatur Admin TU di
+  aplikasi, tersimpan server-side). Semuanya sudah ditutup `.gitignore`
+  untuk config/database/unggahan; backup database dijaga seperti kata
+  sandi karena memuat token.
+- Mengganti config sesudah data berjalan: nama/kop/footer/nomor surat
+  baru berlaku untuk tampilan dan surat berikutnya; kecamatan/kelurahan
+  config yang baru ditambahkan ke referensi, yang lama tidak dihapus
+  (data klien lama tetap tampil). Nomor surat lama tidak ditulis ulang.
+- Kop surat pada draft Google Docs (integrasi sprint) ada di template
+  dokumen milik instansi Anda sendiri — salin template-nya dan sesuaikan
+  kop di sana; data yang dikirim Monalisa tidak berubah.
+
 ## Cara menjalankan terus di komputer pribadi
 
 **Pilihan A — PM2 (disarankan, Windows/Mac/Linux):**
