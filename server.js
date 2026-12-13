@@ -1360,6 +1360,23 @@ function migrateV134() {
 }
 migrateV134();
 
+// v1.36 — Nomor register klien standar registrasi resmi (keputusan
+// Fayhsa 13 Des 2026): NNNN/KODE/BULAN_ROMAWI/TAHUN, urutan SATU
+// gabungan semua kategori per tahun registrasi, reset tiap tahun.
+// Tabel penghitung per tahun supaya urutan tidak mundur bila klien
+// bernomor resmi diarsipkan; generator juga melanjutkan sesudah nomor
+// resmi terbesar yang sudah ada di data (termasuk hasil impor).
+// Migrasi idempotent; tabel baru kosong = tidak mengubah data lama.
+function migrateV136() {
+  try {
+    db.exec(`CREATE TABLE IF NOT EXISTS nomor_register_urut (
+      tahun INTEGER PRIMARY KEY,
+      urut_terakhir INTEGER NOT NULL DEFAULT 0
+    )`);
+  } catch (e) { console.log('Migrasi v1.36 dilewati:', e.message); }
+}
+migrateV136();
+
 // ---------- Helper hak akses (v1.7) ----------
 // bolehAkses: baca matriks; null bila baris tidak ada (fallback ke aturan lama).
 const HAK_AKSI_KOLOM = { lihat: 'boleh_lihat', buat: 'boleh_buat', ubah: 'boleh_ubah', hapus: 'boleh_hapus' };
@@ -2738,6 +2755,73 @@ function hitungKodeBuku(kategori, tglLahir) {
   const jml = db.prepare('SELECT COUNT(*) c FROM klien WHERE kode_buku=?').get(kode).c;
   return { kode_buku: kode, no_urut_buku: jml + 1 };
 }
+// ---------- Nomor register resmi v1.36 ----------
+// Format pedoman registrasi: NNNN/KODE/BULAN_ROMAWI/TAHUN — urutan 4
+// digit SATU gabungan semua kategori, reset tiap tahun registrasi;
+// DW = Klien Dewasa, AN = Klien Anak, AB = Klien Anak di bawah 12
+// Tahun. Contoh pedoman: 0001/AN/II/2025, 0002/AB/I/2026,
+// 0003/DW/IX/2027. Nomor resmi disimpan di klien.no_registrasi;
+// no_register_lama TIDAK disentuh, jadi aturan noreg v1.25/v1.28
+// (terdaftar pembimbingan dibaca dari no_register_lama berkode
+// PB/CB/CMB/ASS/PIB/PINDAH) tidak berubah: nomor resmi bukan penanda
+// pembimbingan, klien Litmas-saja bernomor resmi tetap Belum aktif /
+// Layanan Litmas saja sampai ada dasar hukum pembimbingan.
+const BULAN_ROMAWI = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+const POLA_NOMOR_REGISTER_RESMI = /^(\d{4,})\/(AN|AB|DW)\/(I|II|III|IV|V|VI|VII|VIII|IX|X|XI|XII)\/(\d{4})$/;
+function nomorRegisterResmi(v) {
+  const m = POLA_NOMOR_REGISTER_RESMI.exec(String(v || '').trim().toUpperCase());
+  return m ? { urut: Number(m[1]), kode: m[2], bulan: m[3], tahun: Number(m[4]) } : null;
+}
+// Kode kategori nomor resmi. AB hanya bila terbukti di bawah 12 tahun:
+// kategori Anak + usia < 12 dari tgl_lahir pada tanggal registrasi,
+// atau kategori Anak + program/jenis ANAK_DI_BAWAH_12 bila tgl_lahir
+// kosong. Tgl lahir kosong tanpa penanda itu -> AN (tidak menebak AB);
+// usia terbukti >= 12 -> AN walau programnya ANAK_DI_BAWAH_12.
+// Selain Anak -> DW.
+function kodeRegisterResmi(kategori, tglLahir, jenisProgram, tglRegistrasi) {
+  if (kategori !== 'Anak') return 'DW';
+  const usia = hitungUsia(tglLahir, tglRegistrasi);
+  if (usia != null) return usia < 12 ? 'AB' : 'AN';
+  if (String(jenisProgram || '').trim().toUpperCase() === 'ANAK_DI_BAWAH_12') return 'AB';
+  return 'AN';
+}
+function formatNomorRegisterResmi(urut, kode, tglRegistrasi) {
+  const d = parseTglISO(tglRegistrasi) || parseTglISO(hariIniLocal());
+  return `${String(urut).padStart(4, '0')}/${kode}/${BULAN_ROMAWI[d.getMonth()]}/${d.getFullYear()}`;
+}
+// Urutan resmi terbesar yang sudah ada pada tahun itu di data klien
+// (no_registrasi maupun no_register_lama, termasuk hasil impor dan
+// baris terarsip) — generator melanjutkan sesudahnya, tidak bentrok
+// dengan nomor yang diterbitkan manual lalu diimpor.
+function urutTerbesarNomorResmi(tahun) {
+  let maks = 0;
+  const rows = db.prepare(`SELECT no_registrasi, no_register_lama FROM klien
+    WHERE no_registrasi LIKE '%/' || ? OR no_register_lama LIKE '%/' || ?`).all(String(tahun), String(tahun));
+  for (const r of rows) {
+    for (const v of [r.no_registrasi, r.no_register_lama]) {
+      const p = nomorRegisterResmi(v);
+      if (p && p.tahun === tahun && p.urut > maks) maks = p.urut;
+    }
+  }
+  return maks;
+}
+// Terbitkan nomor resmi berikutnya. Atomik: penghitung per tahun
+// dinaikkan dengan satu pernyataan upsert yang tidak pernah mundur
+// di bawah nomor terbesar yang sudah ada di data; seluruhnya sinkron
+// (tanpa await di tengah) sehingga dua registrasi berurutan tidak
+// bisa mendapat urutan yang sama. Dipanggil di dalam transaksi
+// penyimpanan klien (POST /api/klien) supaya nomor yang gagal
+// tersimpan tidak membakar urutan.
+function terbitkanNomorRegisterResmi({ kategori, tglLahir, jenisProgram, tglRegistrasi }) {
+  const tgl = parseTglISO(tglRegistrasi) ? String(tglRegistrasi).slice(0, 10) : hariIniLocal();
+  const tahun = Number(tgl.slice(0, 4));
+  const dasar = urutTerbesarNomorResmi(tahun);
+  const row = db.prepare(`INSERT INTO nomor_register_urut (tahun, urut_terakhir) VALUES (?, ?)
+    ON CONFLICT(tahun) DO UPDATE SET urut_terakhir = MAX(urut_terakhir, excluded.urut_terakhir - 1) + 1
+    RETURNING urut_terakhir`).get(tahun, dasar + 1);
+  const kode = kodeRegisterResmi(kategori, tglLahir, jenisProgram, tgl);
+  return formatNomorRegisterResmi(row.urut_terakhir, kode, tgl);
+}
 // Tambah n hari KALENDER (bukan hari kerja) — dipakai pelimpahan (30 hari)
 // dan batas lapor diri (7 hari) menurut SE 208.
 function tambahHariKalender(tglISO, n) {
@@ -3427,8 +3511,16 @@ app.post('/api/klien', requireAuth, requireMatrix('klien', 'buat', 'KEPALA', 'KA
     const duplikat = db.prepare('SELECT id, nama, no_registrasi, no_register_lama, kategori, arsip_pada FROM klien WHERE nik=?').get(nik);
     if (duplikat) return res.status(409).json(duplikat.arsip_pada && req.user.peran !== 'ADMIN_TU' ? { error: 'NIK sudah terdaftar' } : { error: 'NIK sudah terdaftar', duplikat_klien: duplikat });
   }
-  const noReg = b.no_registrasi || ('REG-' + new Date().getFullYear() + '-' + String(Date.now()).slice(-6));
-  b.no_registrasi = noReg;
+  // v1.36 — registrasi baru tanpa nomor mendapat nomor register resmi
+  // (NNNN/KODE/BULAN_ROMAWI/TAHUN) yang diterbitkan atomik di dalam
+  // transaksi simpan di bawah; nomor yang dikirim petugas (mis. nomor
+  // buku manual) tetap dihormati apa adanya. Tanggal registrasi untuk
+  // bulan/tahun nomor = tgl_daftar bila terisi valid, selain itu hari
+  // ini. Jalur impor CSV/perbaikan data lama TIDAK memakai generator
+  // ini — nomor dari file dihormati, baris tanpa nomor tetap REG-.
+  const noRegDiminta = String(b.no_registrasi || '').trim() || null;
+  b.no_registrasi = noRegDiminta;
+  const tglRegistrasi = parseTglISO(b.tgl_daftar) ? String(b.tgl_daftar).slice(0, 10) : hariIniLocal();
   // v1.24 — status awal TIDAK bisa dipilih pengirim: klien baru belum
   // punya kedudukan PASCA → belum aktif. Nilai sementara 'Registrasi'
   // di bawah langsung diselaraskan ke cermin kedudukan awal lewat
@@ -3439,7 +3531,12 @@ app.post('/api/klien', requireAuth, requireMatrix('klien', 'buat', 'KEPALA', 'KA
   b.status = 'Registrasi';
   // v1.3 koreksi SE 208/PAS-147 — Buku Register 3 buku: kode dari kategori +
   // usia (Anak <12 thn -> ANAK_LT12); no_urut = COUNT buku itu + 1.
-  const kode = hitungKodeBuku(b.kategori, b.tgl_lahir);
+  // v1.36 — buku diselaraskan dengan kode nomor resmi: AB (termasuk
+  // dari program ANAK_DI_BAWAH_12 saat tgl_lahir kosong) masuk buku
+  // ANAK_LT12, supaya nomor dan bukunya tidak beda golongan.
+  const kodeResmi = kodeRegisterResmi(b.kategori, b.tgl_lahir, b.jenis_program, tglRegistrasi);
+  const kodeBukuFinal = b.kode_buku || (kodeResmi === 'AB' ? 'ANAK_LT12' : kodeBuku(b.kategori, b.tgl_lahir));
+  const kode = { kode_buku: kodeBukuFinal, no_urut_buku: db.prepare('SELECT COUNT(*) c FROM klien WHERE kode_buku=?').get(kodeBukuFinal).c + 1 };
   // Validasi penyerahan (SE 208) + aturan otomatisnya.
   const JENIS_PENYERAHAN = ['LITMAS_PENDAMPINGAN', 'PUTUSAN_HAKIM', 'SK_PB', 'PELIMPAHAN'];
   const LOKASI_SERAH = ['Bapas Induk', 'Pos Bapas'];
@@ -3471,6 +3568,17 @@ app.post('/api/klien', requireAuth, requireMatrix('klien', 'buat', 'KEPALA', 'KA
     }
   }
   try {
+    // v1.36 — penerbitan nomor resmi + simpan klien satu transaksi:
+    // gagal simpan = urutan tidak terbakar; dua registrasi berurutan
+    // tidak bisa berbagi urutan yang sama.
+    const id = jalankanTransaksi(() => {
+    if (!nilai.no_registrasi) {
+      nilai.no_registrasi = terbitkanNomorRegisterResmi({
+        kategori: b.kategori, tglLahir: b.tgl_lahir,
+        jenisProgram: b.jenis_program, tglRegistrasi,
+      });
+      b.no_registrasi = nilai.no_registrasi;
+    }
     const info = db.prepare(`INSERT INTO klien (${cols.join(',')},created_by) VALUES (${cols.map(() => '?').join(',')},?)`)
       .run(...cols.map(c => (c.endsWith('_id') ? sid(nilai[c] ?? null) : (nilai[c] ?? null))), sid(req.user.id));
     const id = info.lastInsertRowid;
@@ -3483,11 +3591,13 @@ app.post('/api/klien', requireAuth, requireMatrix('klien', 'buat', 'KEPALA', 'KA
       .run(sid(id), tahapAwal, jenisLayananDariProgram(b.jenis_program), b.jenis_program, b.tgl_mulai || null, sid(b.pk_id), 'Aktif', sid(req.user.id));
     // v1.24 — selaraskan status tersimpan ke kedudukan awal (cermin).
     aktifkanKedudukan({ id }, { tahap: tahapAwal, jenis: jenisLayananDariProgram(b.jenis_program), program: b.jenis_program }, req.user.id);
-    logAkt(id, req.user.id, 'Registrasi klien', `${b.nama} didaftarkan (${b.jenis_program}, Buku ${nilai.kode_buku} No. ${nilai.no_urut_buku})`);
+    logAkt(id, req.user.id, 'Registrasi klien', `${b.nama} didaftarkan (${b.jenis_program}, No. Register ${nilai.no_registrasi}, Buku ${nilai.kode_buku} No. ${nilai.no_urut_buku})`);
     if (b.total_jam_kerja_sosial) {
       db.prepare('INSERT INTO kerja_sosial (klien_id,mitra_id,total_jam,tgl_mulai) VALUES (?,?,?,?)').run(sid(id), sid(b.mitra_id), Number(b.total_jam_kerja_sosial), b.tgl_mulai || null);
     }
-    res.json({ ok: true, id, kode_buku: nilai.kode_buku, no_urut_buku: nilai.no_urut_buku });
+    return id;
+    });
+    res.json({ ok: true, id, no_registrasi: nilai.no_registrasi, kode_buku: nilai.kode_buku, no_urut_buku: nilai.no_urut_buku });
   } catch (e) { console.error('POST /api/klien simpan gagal:', e); res.status(400).json({ error: 'Gagal menyimpan data klien. Coba lagi atau hubungi Admin TU.' }); }
 });
 // Detail klien lengkap (Profil Klien 360) — dipakai GET /api/klien/:id dan
@@ -7845,6 +7955,10 @@ function dataPesanLitmas(litmas, pk) {
   return {
     namaPk: pk ? pk.nama : '',
     noRegister: litmas ? (litmas.no_permintaan || '—') : '—',
+    // v1.36 — nomor register resmi klien (bila ada) ikut tampil di
+    // pengingat WhatsApp; klien lama tanpa nomor resmi tidak berubah.
+    noRegisterKlien: klien && nomorRegisterResmi(klien.no_register_lama || klien.no_registrasi)
+      ? (klien.no_register_lama || klien.no_registrasi) : null,
     namaWbp: klien ? klien.nama : null,
     jenisLabel: litmas ? labelJenisLitmas(litmas.jenis_litmas) : null,
     jenisKelamin: klien ? klien.jenis_kelamin : null,
@@ -8053,7 +8167,7 @@ function renderSprintHTML(sprint, litmas) {
         <ol>
           <li>Undang-Undang Nomor 22 Tahun 2022 tentang Pemasyarakatan;</li>
           <li>Peraturan Menteri Hukum dan Hak Asasi Manusia Nomor 7 Tahun 2022 tentang Perubahan Kedua atas Peraturan Menteri Hukum dan Hak Asasi Manusia Nomor 3 Tahun 2018 tentang Syarat dan Tata Cara Pemberian Remisi, Asimilasi, Cuti Mengunjungi Keluarga, Pembebasan Bersyarat, Cuti Menjelang Bebas, dan Cuti Bersyarat;</li>
-          <li>Surat dari ${escHtmlSprint(litmas.pemohon || '—')} Nomor : ${escHtmlSprint(litmas.no_permintaan || '—')} Tanggal ${escHtmlSprint(tglPermintaan)} Perihal Permintaan Permohonan Pembuatan Litmas ${escHtmlSprint(jenisLabel)} untuk Narapidana a.n ${escHtmlSprint(klien.nama || '—')}.</li>
+          <li>Surat dari ${escHtmlSprint(litmas.pemohon || '—')} Nomor : ${escHtmlSprint(litmas.no_permintaan || '—')} Tanggal ${escHtmlSprint(tglPermintaan)} Perihal Permintaan Permohonan Pembuatan Litmas ${escHtmlSprint(jenisLabel)} untuk Narapidana a.n ${escHtmlSprint(klien.nama || '—')}${nomorRegisterResmi(klien.no_register_lama || klien.no_registrasi) ? ` (No. Register Klien: ${escHtmlSprint(klien.no_register_lama || klien.no_registrasi)})` : ''}.</li>
         </ol></td></tr>
     </tbody></table>
     <p class="memerintahkan">MEMERINTAHKAN</p>
@@ -8717,7 +8831,7 @@ app.get('/api/surat-tugas/:id/cetak', requireAuth, (req, res) => {
   <table><tbody>
     <tr><td>Nama</td><td><b>${escHtml(pk ? pk.nama : '-')}</b>${pk && pk.jabatan_fungsional ? ' (' + escHtml(JABATAN_LABEL[pk.jabatan_fungsional] || pk.jabatan_fungsional) + ')' : ''}</td></tr>
     <tr><td>Jabatan</td><td>Pembimbing Kemasyarakatan — Seksi ${escHtml(pk ? pk.seksi : '-')}</td></tr>
-    <tr><td>Klien</td><td><b>${escHtml(k ? k.nama : '-')}</b>${k ? ' • No. Register ' + escHtml(k.no_registrasi || '-') + ' • ' + escHtml(k.kategori || '') : ''}</td></tr>
+    <tr><td>Klien</td><td><b>${escHtml(k ? k.nama : '-')}</b>${k ? ' • No. Register ' + escHtml(k.no_register_lama || k.no_registrasi || '-') + ' • ' + escHtml(k.kategori || '') : ''}</td></tr>
     <tr><td>Layanan / tugas</td><td>${escHtml(st.jenis_layanan || '-')}</td></tr>
     ${lit ? `<tr><td>Litmas</td><td>${escHtml(lit.no_permintaan || '')} — ${escHtml(lit.jenis_litmas || '')} • Deadline ${escHtml(lit.deadline || '-')}</td></tr>` : ''}
     <tr><td>Tanggal terbit</td><td>${escHtml(tglTerbit)}</td></tr>

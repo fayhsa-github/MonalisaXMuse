@@ -1576,7 +1576,7 @@ async function submitReg() {
     }
     // v1.4: catat registrasi cepat di modul Registrasi (best-effort — jangan gagalkan registrasi cepat bila gagal)
     await catatRegistrasiCepat(b, d.id);
-    toast('Klien tersimpan. Lanjutkan upload dokumen di Profil 360.');
+    toast('Klien tersimpan' + (d.no_registrasi ? ' — No. Register ' + d.no_registrasi : '') + '. Lanjutkan upload dokumen di Profil 360.');
     window._regDraft = null; REG_CHECKLIST = {}; REG_STEP = 0; REG_VISITED.clear(); REG_VISITED.add(0);
     show('profil', d.id);
   } catch (e) {
@@ -5448,7 +5448,7 @@ async function regWizNext1() {
     try { REGW.klien = await api('/api/klien/' + d.id); } catch (e) { REGW.klien = { id: d.id, nama: b.nama, kategori: b.kategori, jenis_program: b.jenis_program }; }
     REGW.klienId = d.id;
     await regWizLoadPenjamin();
-    toast('Klien tersimpan dan terdaftar.');
+    toast('Klien tersimpan dan terdaftar' + (d.no_registrasi ? ' — No. Register ' + d.no_registrasi : '') + '.');
     REGW.step = 2; refreshRegWizard();
   } catch (e) {
     const dup = e.data && e.data.duplikat_klien;

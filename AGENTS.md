@@ -261,6 +261,37 @@ error berdetail internal diganti umum — butir 7). Murni public/app.js
 + public/style.css; server/skema/API tidak disentuh; kutipan login
 utuh; cetak tetap tabel/dokumen saja. Uji: tools/test-v135.mjs.
 
+v1.36: nomor register klien standar registrasi resmi (keputusan
+Fayhsa 13 Des 2026 07:18–07:21 WIB, format screenshot pedoman) —
+NNNN/KODE/BULAN_ROMAWI/TAHUN (contoh 0001/AN/II/2025, 0002/AB/I/2026,
+0003/DW/IX/2027); urutan 4 digit SATU gabungan semua kategori per
+tahun registrasi, reset tiap tahun (2027 mulai 0001); DW Klien
+Dewasa, AN Klien Anak, AB Klien Anak di bawah 12 Tahun. Generator
+atomik (tabel penghitung nomor_register_urut per tahun + lanjut
+sesudah nomor resmi terbesar yang sudah ada di no_registrasi/
+no_register_lama termasuk hasil impor dan baris terarsip; urutan
+tidak dipakai ulang sesudah arsip) hanya untuk registrasi baru tanpa
+nomor lewat POST /api/klien (wizard + tambah klien), diterbitkan di
+dalam transaksi simpan; nomor kiriman petugas dihormati apa adanya.
+Bulan/tahun nomor dari tgl_daftar bila terisi valid, selain itu hari
+registrasi. Kode AB hanya bila terbukti di bawah 12 tahun: kategori
+Anak + usia <12 dari tgl_lahir pada tanggal registrasi, atau Anak +
+program ANAK_DI_BAWAH_12 bila tgl_lahir kosong (buku ikut ANAK_LT12);
+tgl_lahir kosong tanpa penanda itu = AN (tidak menebak), usia terbukti
+≥12 = AN walau programnya ANAK_DI_BAWAH_12; selain Anak = DW. Nomor
+resmi disimpan di klien.no_registrasi dan tampil lewat noRegTampil
+(Daftar Klien, Profil 360, cetak, pencarian nomor resmi ketemu);
+pengingat WhatsApp + sprint menambah baris No. Register Klien hanya
+bila nomor resminya ada (format lama utuh); toast registrasi
+menyebut nomornya. Klien lama tidak diubah massal (nomor lama/REG-
+tetap tampil); impor CSV + perbaikan data lama menghormati nomor dari
+file dan baris tanpa nomor tetap REG- (generator tidak membakar
+urutan resmi untuk data lama). Nomor resmi BUKAN penanda pembimbingan:
+aturan noreg v1.25/v1.28 tetap membaca no_register_lama berkode
+PB/CB/CMB/ASS/PIB/PINDAH, klien Litmas-saja bernomor resmi tetap
+Belum aktif/Layanan Litmas saja, angka dashboard tidak berubah.
+Uji: tools/test-v136.mjs.
+
 ## Stack & cara jalan
 - Node.js ≥ 22 LTS (wajib — pakai `node:sqlite` bawaan), Express, SQLite lokal.
 - Database: `data/monalisa.db` — SATU-SATUNYA sumber kebenaran. Jangan buat database kedua.
