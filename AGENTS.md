@@ -161,6 +161,82 @@ keseluruhan). Respons /api/laporan membawa cakupan
 tanpa Seksi/tabel Per Kecamatan). Definisi keaktifan & angka
 dashboard tidak berubah. Uji: tools/test-v133.mjs.
 
+v1.34: pilihan Litmas Pasca-Ajudikasi di wizard + Ubah Assign Layanan
+(kasus Fayhsa 12 Des 2026: assign terlanjur Pembimbingan padahal
+harusnya Litmas PB, tidak bisa diubah, tanpa sprint/pengingat;
+matriks disetujui 13 Des 2026). Daftar jenis layanan wizard
+(LAYANAN_PER_TAHAP/LAYANAN_PROGRAM di server.js + cermin public/app.js)
+mengikuti Matriks Layanan Pemasyarakatan KUHP 2023 per tahap:
+Pasca-Ajudikasi kini memuat Litmas PB/CB/CMB/Asimilasi/CMK/Mutasi/
+Pembinaan Awal/Grasi/Perubahan Pidana/Pembinaan LPKA di samping
+Pembimbingan/Pengawasan/Program Integrasi/Pidana Pengawasan/Pidana
+Kerja Sosial/After Care; Litmas Perawatan LPAS di Pra-Ajudikasi
+(tabel jenis_litmas: PERAWATAN_LPAS=PRA, PEMBINAAN_LPKA=PASCA).
+Litmas spesifik (LITMAS_SPESIFIK_V134) kode jenis_litmas-nya dipaksa
+sama dengan program; assign Litmas membuat baris litmas Masuk +
+deadline hari kerja melewati libur SKB (v1.16), kedudukan berjenis
+nama layanannya ('Litmas PB' dsb.) dan status tersimpan klien
+'Litmas' — kedudukan Litmas BUKAN episode pembimbingan
+(episodePembimbinganSQL/JS + rekonsiliasi-status.mjs mengecualikan
+jenis 'Litmas%'; data lama tidak punya jenis itu, angka dashboard
+tidak berubah). Penunjukan PK sesudahnya (POST /api/tugas
+ber-litmas_id) memicu sprint DRAFT + pengingat WhatsApp seperti
+biasa (v1.30). Jenis matriks tanpa kode program Monalisa (Litmas RJ,
+CDK) belum ditambahkan — menunggu keputusan Fayhsa.
+Ubah Assign Layanan: PUT /api/klien/:id/layanan/:kedudukanId khusus
+Bagian Registrasi (matriks registrasi 'ubah' + OPERATOR_REGISTRASI;
+peran lama KEPALA/KASI/KASUBSI_REGISTRASI/ADMIN_TU; PK 403 + tombol
+tidak tampil), tombol di Profil 360, detail Registrasi, dan wizard
+langkah Assign Layanan. Hanya assign yang BELUM berjalan: kedudukan
+Aktif bukan riwayat impor (tanpa legacy_json/no_register_lama),
+belum ada tugas/surat tugas/sprint/pengingat/bukti, alur masih tahap
+awal, Litmas tertaut masih Masuk, registrasi tertaut belum
+PK_DITUGASKAN/SELESAI. Kedudukan yang sama diperbarui di tempat
+(id + tautan registrasi utuh); baris Litmas dibuat/diperbarui, atau
+dihapus bila beralih ke bukan Litmas (nomor + jenisnya tercatat di
+audit, bukan hilang diam-diam); jadwal pengenalan + baris kerja
+sosial yang belum berjalan mengikuti jenis baru; tgl_akhir masa lama
+dibersihkan saat beralih Litmas<->bukan Litmas; semua perubahan
+tercatat aktivitas + alur_event LAYANAN_UBAH. Sesudah alur berjalan
+perubahan ditolak 409 dengan arahan assign layanan baru, riwayat
+lama utuh. Uji: tools/test-v134.mjs.
+Arsip data salah input (persetujuan Fayhsa 13 Des 2026 01:42 WIB,
+digabung paket ini): soft-delete yang bisa dipulihkan untuk klien,
+penjamin, Litmas, dan assign layanan/kedudukan — KHUSUS ADMIN_TU
+(menu Arsip Data + tombol Arsipkan di Profil 360 dengan konfirmasi
+beralasan; peran lain tombol tidak tampil + API 403). Endpoint
+GET /api/arsip (daftar + ringkasan per jenis, filter jenis/cari),
+POST /api/arsip/:jenis/:id, POST /api/arsip/:jenis/:id/pulihkan
+(jenis: klien/penjamin/litmas/layanan); kolom arsip_pada/arsip_oleh/
+arsip_alasan di keempat tabel (migrasi v1.34 idempotent, aman DB
+legacy TEXT). Data terarsip disaring di SERVER, bukan hanya UI:
+klienScope (daftar/pencarian saran nama/dashboard/drill-down/
+laporan v1.33/peta/agenda/buku register/caseload), turunan v1.28
+(episode/jalur/bebas murni/terdaftar B1 mengecualikan kedudukan +
+Litmas terarsip; rekonsiliasi-status.mjs sama, berpenjaga kolom),
+daftar Litmas/tugas/alur/monitoring/antre registrasi, Profil 360
+(kedudukan/Litmas/penjamin/tugas terarsip disembunyikan; klien
+terarsip hanya bisa dibuka Admin TU berpenanda + tombol Pulihkan,
+peran lain 404), sapu pengingat deadline. Riwayat alur + aktivitas
+tetap utuh untuk audit; arsip/pulih tercatat aktivitas + alur_event
+ARSIP/PULIH_ARSIP (siapa, kapan, apa, alasan). Mengarsipkan assign
+Aktif menyinkronkan ulang status/program klien dari assign aktif
+tersisa (tanpa assign aktif: status mengikuti keaktifan turunan —
+assign Pembimbingan terlanjur terarsip bersih, klien tidak lagi
+terdaftar pembimbingan karenanya); memulihkan assign Aktif
+menjadikannya assign aktif lagi (assign Aktif lain ditutup).
+Mengarsipkan penjamin Aktif membersihkan sinkron penjamin klien
+(atau ke penjamin aktif pengganti); memulihkannya mengaktifkannya
+lagi. Data terarsip tidak bisa ditunjuk PK/di-assign/diubah sebelum
+dipulihkan (409 berpesan jelas); jalur tulis yang query langsung
+tanpa getKlienFor/alurUntukUser (bukti alur, jadwal sidang, anev +
+diskusi, sidang/finalisasi/peserta sidang, ubah jadwal/progres kerja
+sosial, registrasi, ubah tugas, sprint, kirim ulang pengingat,
+dokumen) menjawab 404 untuk non-Admin TU bila klien/kedudukan/
+Litmasnya terarsip — Admin TU tetap bisa menambah bukti alur untuk
+audit; impor/perbaikan tidak menempel ke klien/Litmas terarsip. Angka dashboard data normal tidak
+berubah (kolom baru NULL untuk semua baris lama).
+
 ## Stack & cara jalan
 - Node.js ≥ 22 LTS (wajib — pakai `node:sqlite` bawaan), Express, SQLite lokal.
 - Database: `data/monalisa.db` — SATU-SATUNYA sumber kebenaran. Jangan buat database kedua.

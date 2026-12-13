@@ -113,8 +113,14 @@ const pascaProgramSajaSQL = (kh) => `(${kh}.program IN (${sqlInList(PROGRAM_PASC
 // v1.28 — whitelist program pembimbingan (server.js
 // PROGRAM_PEMBIMBINGAN_V128 + episodePembimbinganSQL).
 const PROGRAM_PEMBIMBINGAN_V128 = ['PB', 'CB', 'CMB', 'DIVERSI'];
-const episodePembimbinganSQL = (kh) => `(${kh}.program IN (${sqlInList(PROGRAM_PEMBIMBINGAN_V128.filter(x => x !== 'DIVERSI'))}) OR (${kh}.program='DIVERSI' AND EXISTS (SELECT 1 FROM registrasi r WHERE r.kedudukan_id=${kh}.id AND r.tahap='SELESAI' AND r.dasar_hukum_nomor IS NOT NULL AND TRIM(r.dasar_hukum_nomor)<>'')))`;
-const episodeProgramSajaSQL = (kh) => `(${kh}.program IN (${sqlInList(PROGRAM_PEMBIMBINGAN_V128.filter(x => x !== 'DIVERSI'))}))`;
+// v1.34 — kedudukan Litmas (jenis 'Litmas …', mis. Litmas PB) bukan
+// episode pembimbingan (cermin server.js episodePembimbinganSQL).
+// v1.34 — assign/Litmas/klien terarsip tidak ikut turunan; fragmen
+// arsip hanya aktif bila kolomnya ada (DB sebelum v1.34 tetap jalan).
+let arsipKhSQL = (kh) => '';
+let arsipLitSQL = (l) => '';
+const episodePembimbinganSQL = (kh) => `(${arsipKhSQL(kh)}COALESCE(${kh}.jenis,'') NOT LIKE 'Litmas%' AND (${kh}.program IN (${sqlInList(PROGRAM_PEMBIMBINGAN_V128.filter(x => x !== 'DIVERSI'))}) OR (${kh}.program='DIVERSI' AND EXISTS (SELECT 1 FROM registrasi r WHERE r.kedudukan_id=${kh}.id AND r.tahap='SELESAI' AND r.dasar_hukum_nomor IS NOT NULL AND TRIM(r.dasar_hukum_nomor)<>''))))`;
+const episodeProgramSajaSQL = (kh) => `(${arsipKhSQL(kh)}COALESCE(${kh}.jenis,'') NOT LIKE 'Litmas%' AND ${kh}.program IN (${sqlInList(PROGRAM_PEMBIMBINGAN_V128.filter(x => x !== 'DIVERSI'))}))`;
 const kodeNoregLamaSQL = (k) => `(CASE WHEN INSTR(TRIM(${k}.no_register_lama),'.')>0 THEN UPPER(TRIM(SUBSTR(TRIM(${k}.no_register_lama),1,INSTR(TRIM(${k}.no_register_lama),'.')-1))) ELSE UPPER(TRIM(COALESCE(${k}.no_register_lama,''))) END)`;
 // terdaftarPembimbinganSQL dibuat di main() karena cabang B1-nya bergantung
 // pada adaDasarCol (kolom registrasi.dasar_hukum_nomor). Bentuk utuhnya
@@ -128,7 +134,7 @@ const kodeNoregLamaSQL = (k) => `(CASE WHEN INSTR(TRIM(${k}.no_register_lama),'.
 // (REVISI v1.28) belum pernah di-assign layanan pembimbingan —
 // gerbangnya pernahSQL, bukan lagi tidak-terdaftar.
 const JENIS_LITMAS_JALUR_PEMBIMBINGAN = ['PB', 'CB', 'CMB', 'ASIMILASI', 'ASIMILASI_NON_PIHAK3', 'ASIMILASI_PIHAK3', 'DIVERSI'];
-const bebasMurniSQL = (k, pernahSQL, jalurSQL) => `(${jalurSQL(k)} AND NOT (${pernahSQL(k)}) AND (SELECT CASE WHEN MAX(CASE WHEN l.status='Selesai' THEN 1 ELSE 0 END)=1 AND MAX(json_extract(l.legacy_json,'$.tgl_ekspirasi')) < date('now','localtime') THEN 1 ELSE 0 END FROM litmas l WHERE l.klien_id IN (CAST(${k}.id AS TEXT), CAST(${k}.id AS TEXT)||'.0')) = 1)`;
+const bebasMurniSQL = (k, pernahSQL, jalurSQL) => `(${jalurSQL(k)} AND NOT (${pernahSQL(k)}) AND (SELECT CASE WHEN MAX(CASE WHEN l.status='Selesai' THEN 1 ELSE 0 END)=1 AND MAX(json_extract(l.legacy_json,'$.tgl_ekspirasi')) < date('now','localtime') THEN 1 ELSE 0 END FROM litmas l WHERE l.klien_id IN (CAST(${k}.id AS TEXT), CAST(${k}.id AS TEXT)||'.0')${arsipLitSQL('l')}) = 1)`;
 
 
 function parseArgs(argv) {
@@ -156,6 +162,11 @@ function main() {
     const adaReg = !!db.prepare(`SELECT 1 FROM sqlite_master WHERE type='table' AND name='registrasi'`).get();
     const regCols = adaReg ? db.prepare(`PRAGMA table_info(registrasi)`).all().map(c => c.name) : [];
     const adaKedCol = regCols.includes('kedudukan_id');
+    const kolomTabel = (t) => { try { return db.prepare(`PRAGMA table_info(${t})`).all().map(c => c.name); } catch (e) { return []; } };
+    if (kolomTabel('kedudukan_hukum').includes('arsip_pada')) arsipKhSQL = (kh) => `${kh}.arsip_pada IS NULL AND `;
+    if (kolomTabel('litmas').includes('arsip_pada')) arsipLitSQL = (l) => ` AND ${l}.arsip_pada IS NULL`;
+    const klienArsipWhere = kolomTabel('klien').includes('arsip_pada') ? ' WHERE arsip_pada IS NULL' : '';
+    const klienArsipWhereK = kolomTabel('klien').includes('arsip_pada') ? ' WHERE k.arsip_pada IS NULL' : '';
     const adaDasarCol = regCols.includes('dasar_hukum_nomor');
     const pasca = (adaReg && adaKedCol) ? pascaTurunanSQL : pascaProgramSajaSQL;
     // v1.28 — episode pembimbingan; tanpa tabel/kolom registrasi cabang
@@ -166,26 +177,26 @@ function main() {
     // hanya dipakai bila kolomnya ada (DB warisan: FALSE — hasil sama,
     // registrasi masih kosong di sana).
     // v1.28 §3.2 — cabang B1 harus tertaut kedudukan PB/CB/CMB/DIVERSI.
-    const terdaftarSQL = (k) => `((${k}.no_register_lama IS NOT NULL AND TRIM(${k}.no_register_lama)<>'') AND ${kodeNoregLamaSQL(k)} IN (${sqlInList(KODE_NOREG_PEMBIMBINGAN)})${(adaReg && adaDasarCol && adaKedCol) ? ` OR EXISTS (SELECT 1 FROM registrasi r JOIN kedudukan_hukum khb ON khb.id=r.kedudukan_id WHERE ${idMatchSQL('r.klien_id', k + '.id')} AND r.tahap='SELESAI' AND r.dasar_hukum_nomor IS NOT NULL AND TRIM(r.dasar_hukum_nomor)<>'' AND khb.program IN (${sqlInList(PROGRAM_PEMBIMBINGAN_V128)}))` : ''})`;
+    const terdaftarSQL = (k) => `((${k}.no_register_lama IS NOT NULL AND TRIM(${k}.no_register_lama)<>'') AND ${kodeNoregLamaSQL(k)} IN (${sqlInList(KODE_NOREG_PEMBIMBINGAN)})${(adaReg && adaDasarCol && adaKedCol) ? ` OR EXISTS (SELECT 1 FROM registrasi r JOIN kedudukan_hukum khb ON khb.id=r.kedudukan_id WHERE ${idMatchSQL('r.klien_id', k + '.id')} AND r.tahap='SELESAI' AND r.dasar_hukum_nomor IS NOT NULL AND TRIM(r.dasar_hukum_nomor)<>'' AND khb.program IN (${sqlInList(PROGRAM_PEMBIMBINGAN_V128)})${arsipKhSQL('khb') ? ' AND khb.arsip_pada IS NULL' : ''})` : ''})`;
     // REVISI v1.28 — pernah dibimbing = terdaftar DAN pernah episode
     // pembimbingan (status apa pun); cermin klienPernahDibimbingSQL.
     const pernahSQL = (k) => `(${terdaftarSQL(k)} AND EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE ${klienMatchSQL('kh', k)} AND ${episode('kh')}))`;
-    const jalurSQL = (k) => `(${pernahSQL(k)} OR EXISTS (SELECT 1 FROM litmas l WHERE l.klien_id IN (CAST(${k}.id AS TEXT), CAST(${k}.id AS TEXT)||'.0') AND l.jenis_litmas IN (${sqlInList(JENIS_LITMAS_JALUR_PEMBIMBINGAN)})))`;
+    const jalurSQL = (k) => `(${pernahSQL(k)} OR EXISTS (SELECT 1 FROM litmas l WHERE l.klien_id IN (CAST(${k}.id AS TEXT), CAST(${k}.id AS TEXT)||'.0') AND l.jenis_litmas IN (${sqlInList(JENIS_LITMAS_JALUR_PEMBIMBINGAN)})${arsipLitSQL('l')}))`;
     const bebasSQL = (k) => bebasMurniSQL(k, pernahSQL, jalurSQL);
     const aktifSQL = (k) => `(${terdaftarSQL(k)} AND EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE ${klienMatchSQL('kh', k)} AND kh.status='Aktif' AND ${k}.status<>'Selesai' AND (kh.tgl_akhir IS NULL OR kh.tgl_akhir >= date('now','localtime')) AND ${episode('kh')}))`;
-    const adaLitmasSQL = (k) => `EXISTS (SELECT 1 FROM litmas l WHERE l.klien_id IN (CAST(${k}.id AS TEXT), CAST(${k}.id AS TEXT)||'.0'))`;
+    const adaLitmasSQL = (k) => `EXISTS (SELECT 1 FROM litmas l WHERE l.klien_id IN (CAST(${k}.id AS TEXT), CAST(${k}.id AS TEXT)||'.0')${arsipLitSQL('l')})`;
 
-    const total = db.prepare('SELECT COUNT(*) c FROM klien').get().c;
-    const distribusi = db.prepare('SELECT status, COUNT(*) c FROM klien GROUP BY status ORDER BY c DESC').all();
+    const total = db.prepare(`SELECT COUNT(*) c FROM klien${klienArsipWhere}`).get().c;
+    const distribusi = db.prepare(`SELECT status, COUNT(*) c FROM klien${klienArsipWhere} GROUP BY status ORDER BY c DESC`).all();
     const silang = db.prepare(`SELECT k.status AS s,
       CASE WHEN ${aktifSQL('k')} THEN 'aktif' WHEN ${pernahSQL('k')} OR ${bebasSQL('k')} THEN 'berakhir' WHEN ${jalurSQL('k')} THEN 'belum_aktif' ELSE 'litmas_saja' END AS keaktifan,
-      COUNT(*) c FROM klien k GROUP BY k.status, keaktifan ORDER BY k.status, keaktifan`).all();
+      COUNT(*) c FROM klien k${klienArsipWhereK} GROUP BY k.status, keaktifan ORDER BY k.status, keaktifan`).all();
 
     // Rencana per klien (dihitung sekali, dipakai dry-run dan --apply).
     const rencana = db.prepare(`SELECT k.id, k.nama, k.status AS lama,
       CASE WHEN ${aktifSQL('k')} THEN 'aktif' WHEN ${pernahSQL('k')} OR ${bebasSQL('k')} THEN 'berakhir' WHEN ${jalurSQL('k')} THEN 'belum_aktif' ELSE 'litmas_saja' END AS keaktifan,
       ${bebasSQL('k')} AS bebas_murni,
-      ${adaLitmasSQL('k')} AS ada_litmas FROM klien k`).all();
+      ${adaLitmasSQL('k')} AS ada_litmas FROM klien k${klienArsipWhereK}`).all();
     const targetUntuk = (r) => {
       if (r.keaktifan === 'aktif') return 'Pembimbingan';
       if (r.keaktifan === 'berakhir') return 'Selesai';
