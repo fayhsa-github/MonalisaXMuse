@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.39';
+const APP_VERSION = 'v1.40';
 let ME = null, REFS = {}, KLIEN = [], PKLIST = [];
 let ALASAN_PENCABUTAN = [];
 const DEFAULT_ALASAN_PENCABUTAN = [
@@ -390,6 +390,11 @@ function punyaFungsiKode(kode) { return fungsiSayaList().some(f => f.kode === ko
 function bisaBuatLitmas() {
   return ['ADMIN_TU', 'KASUBSI_REGISTRASI', 'KEPALA', 'KASI'].includes((ME || {}).peran) || punyaFungsiKode('OPERATOR_REGISTRASI');
 }
+// v1.29 — tambah manual Pendampingan hanya Registrasi (pola Litmas);
+// gerbang API-nya di POST /api/pendampingan.
+function bisaBuatPendampingan() {
+  return ['ADMIN_TU', 'KASUBSI_REGISTRASI', 'KEPALA', 'KASI'].includes((ME || {}).peran) || punyaFungsiKode('OPERATOR_REGISTRASI');
+}
 // v1.34 — Ubah Assign Layanan khusus Bagian Registrasi (peran sama
 // seperti assign layanan + Operator Registrasi). PK tidak melihat
 // tombolnya; gerbang API-nya di PUT /api/klien/:id/layanan/:id.
@@ -509,6 +514,7 @@ function navItems() {
     ['klien', 'Klien & Registrasi', 'users', 'Menu Utama'],
     ['perbaikan', 'Data Perlu Perbaikan', 'alert', 'Menu Utama'],
     ['litmas', 'Litmas', 'doc', 'Litmas & Sidang'],
+    ['pendampingan', 'Pendampingan', 'users', 'Litmas & Sidang'],
     ['sidang', 'Sidang TPP', 'gavel', 'Litmas & Sidang'],
     ['antrian-tpp', 'Antrean Sidang TPP', 'gavel', 'Litmas & Sidang', ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU']],
     ['monitoring', 'Monitoring', 'chart', 'Laporan & Agenda'],
@@ -712,6 +718,7 @@ async function show(view, arg) {
   if (view === 'tugas-pk') { setPage('Tugas PK', 'Penugasan & pengalihan tugas'); v.innerHTML = skeleton(2); await renderTugasPK(v); return; }
   if (view === 'profil') { await profil(arg); return; }
   if (view === 'litmas') { setPage('Litmas', 'Daftar & penugasan Litmas'); v.innerHTML = skeleton(2); await renderLitmas(v); return; }
+  if (view === 'pendampingan') { setPage('Pendampingan', 'Pendampingan anak'); v.innerHTML = skeleton(2); await renderPendampingan(v); return; }
   if (view === 'sidang') { if (arg) { setPage('Sidang TPP', 'Peserta, keputusan & berita acara'); v.innerHTML = skeleton(3); await renderSidangDetail(v, arg); return; } setPage('Sidang TPP', 'Sidang Tim Pengamat Pemasyarakatan'); v.innerHTML = skeleton(2); await renderSidang(v); return; }
   if (view === 'antrian-tpp') { setPage('Antrean Sidang TPP', 'Menunggu tanggal sidang'); v.innerHTML = skeleton(2); await renderAntrianTPP(v); return; }
   if (view === 'alur') { if (arg) { setPage('Alur Kasus', 'Timeline otomatis usulan → registrasi → surat tugas → anev → sidang TPP → finalisasi → selesai'); v.innerHTML = skeleton(3); await renderAlurDetail(v, arg); return; } setPage('Monitoring', 'Pipeline, beban PK & perhatian'); v.innerHTML = skeleton(2); await renderMonitoring(v); return; }
@@ -1379,7 +1386,8 @@ function wizardStepHTML(step) {
     <div class="section-label">Jenis Penyerahan &amp; Lokasi Serah Terima (SE 208 / PAS-147)</div>
     <div class="form-grid">
     <div><label>Jenis penyerahan <span class="req">*</span></label><select id="rJenisPenyerahan" onchange="updatePenyerahanInfo()">
-      <option value="LITMAS_PENDAMPINGAN">Permintaan Litmas/Pendampingan</option>
+      <option value="LITMAS">Permintaan Litmas</option>
+      <option value="PENDAMPINGAN">Permintaan Pendampingan</option>
       <option value="PUTUSAN_HAKIM">Penetapan/Putusan Hakim</option>
       <option value="SK_PB">SK PB</option>
       <option value="PELIMPAHAN">Pelimpahan Bimbingan</option></select></div>
@@ -1456,7 +1464,7 @@ function bindProgramHints() {
 }
 /* ---------- v1.3: Checklist verifikasi surat ---------- */
 /* ---------- v1.3 SE 208: jenis penyerahan & Pos Bapas ---------- */
-const JENIS_PENYERAHAN_LABEL = { LITMAS_PENDAMPINGAN: 'Permintaan Litmas/Pendampingan', PUTUSAN_HAKIM: 'Penetapan/Putusan Hakim', SK_PB: 'SK PB', PELIMPAHAN: 'Pelimpahan Bimbingan' };
+const JENIS_PENYERAHAN_LABEL = { LITMAS: 'Permintaan Litmas', PENDAMPINGAN: 'Permintaan Pendampingan', PUTUSAN_HAKIM: 'Penetapan/Putusan Hakim', SK_PB: 'SK PB', PELIMPAHAN: 'Pelimpahan Bimbingan' };
 function sidikFotoWajib(b) { return ['PUTUSAN_HAKIM', 'SK_PB', 'PELIMPAHAN'].includes(b.jenis_penyerahan); }
 function updatePenyerahanInfo() {
   const jEl = document.getElementById('rJenisPenyerahan'), lEl = document.getElementById('rLokasiSerah');
@@ -1515,7 +1523,7 @@ function regPayload(draft = false) {
     riwayat_medis: v('rRiwayatMedis') || cur.riwayat_medis,
     tgl_terima: v('rTglTerima') || cur.tgl_terima || null, tgl_daftar: v('rTglDaftar') || cur.tgl_daftar || null,
     tgl_tunjuk_pk: v('rTglTunjukPk') || cur.tgl_tunjuk_pk || null, tgl_pengenalan: v('rTglPengenalan') || cur.tgl_pengenalan || null,
-    jenis_penyerahan: v('rJenisPenyerahan') || cur.jenis_penyerahan || 'LITMAS_PENDAMPINGAN',
+    jenis_penyerahan: v('rJenisPenyerahan') || cur.jenis_penyerahan || 'LITMAS',
     lokasi_serah_terima: v('rLokasiSerah') || cur.lokasi_serah_terima || 'Bapas Induk',
     buku_bantu: v('rBukuBantu') || cur.buku_bantu,
     tgl_serah_terima_pos: v('rTglSerahPos') || cur.tgl_serah_terima_pos || null,
@@ -1636,7 +1644,7 @@ function renderProfile() {
   const k = CUR_KLIEN, v = $('#appView'); if (!k) return;
   const ks = (k.kerja_sosial || [])[0];
   const ksPct = ks && ks.total_jam ? Math.round(ks.jam_selesai / ks.total_jam * 100) : 0;
-  const tabs = [['ringkasan', 'Ringkasan'], ['litmas', 'Litmas'], ['jadwal', 'Jadwal & Bimbingan'], ['dokumen', 'Dokumen'], ['timeline', 'Timeline']];
+  const tabs = [['ringkasan', 'Ringkasan'], ['litmas', 'Litmas'], ['pendampingan', 'Pendampingan'], ['jadwal', 'Jadwal & Bimbingan'], ['dokumen', 'Dokumen'], ['timeline', 'Timeline']];
   v.innerHTML = `
   <div class="card anim-in-1">
     <div class="profile-head">
@@ -1660,7 +1668,7 @@ function renderProfile() {
     ${stepperHTML(k)}
   </div>
   <div class="card anim-in-2">
-    <div class="tabs noprint">${tabs.map(([t, l]) => `<button class="${CUR_TAB === t ? 'active' : ''}" onclick="setProfileTab('${t}')">${l}${t === 'litmas' ? ` (${(k.litmas || []).length})` : t === 'jadwal' ? ` (${(k.jadwal || []).length})` : t === 'dokumen' ? ` (${(k.dokumen || []).length})` : ''}</button>`).join('')}</div>
+    <div class="tabs noprint">${tabs.map(([t, l]) => `<button class="${CUR_TAB === t ? 'active' : ''}" onclick="setProfileTab('${t}')">${l}${t === 'litmas' ? ` (${(k.litmas || []).length})` : t === 'pendampingan' ? ` (${(k.pendampingan || []).length})` : t === 'jadwal' ? ` (${(k.jadwal || []).length})` : t === 'dokumen' ? ` (${(k.dokumen || []).length})` : ''}</button>`).join('')}</div>
     <div id="tabBody">${tabBodyHTML(k, ks, ksPct)}</div>
   </div>
   <div class="print-only" id="pernyataanPrint"></div>`;
@@ -1770,6 +1778,7 @@ function tabBodyHTML(k, ks, ksPct) {
   if (CUR_TAB === 'litmas') return `
     <div class="card-head"><h3>Litmas — Penelitian Kemasyarakatan</h3>${bisaBuatLitmas() ? `<button class="primary sm noprint" onclick="openLitmasModal(${k.id})">+ Tambah Litmas</button>` : ''}</div>
     ${(k.litmas || []).length ? k.litmas.map(l => { const jl = jenisLitmasByKode(l.jenis_litmas); return `<div class="list-row"><div class="grow"><b>${esc(l.no_permintaan || 'Tanpa nomor')}</b> ${statusBadge(l.status_tampilan || l.status)} ${l.dianggap_selesai ? '<span class="badge slate" title="Litmas tahun lalu (sebelum 2027) dianggap sudah selesai — status di berkas tidak diubah">Litmas lalu</span>' : ''} ${l.kelengkapan ? `<span class="badge ${l.kelengkapan === 'Lengkap' ? '' : 'danger'}">Kelengkapan: ${esc(l.kelengkapan)}</span>` : ''} ${l.sisa_hari_kerja !== undefined && l.sisa_hari_kerja !== null ? sisaHariKerjaBadge(l.sisa_hari_kerja) : ''}<div class="meta">${l.jenis_litmas ? esc(jl ? jl.nama : l.jenis_litmas) + (jl ? ' • ' + jl.hari_kerja + ' hari kerja' : '') + ' • ' : ''}Pemohon: ${esc(l.pemohon || '-')} • Permintaan ${fmtTgl(l.tgl_permintaan)} • Diterima ${fmtTgl(l.tgl_diterima)} • Deadline ${fmtTgl(l.deadline)} ${urgencyBadge(l.deadline)}</div><div class="meta">Jalur KUHAP: ${esc(l.jalur_kuhap || '-')}</div>${l.pasal54 ? `<div class="meta">Pasal 54: ${esc(l.pasal54)}</div>` : ''}${l.penjamin_nama ? `<div class="meta">Penjamin (tahap Litmas): ${esc(l.penjamin_nama)}${l.penjamin_pernyataan ? ' • pernyataan diterima' : ''}</div>` : ''}${l.penilaian_mutu ? `<div class="meta">Penilaian mutu: ${esc(l.penilaian_mutu)}</div>` : ''}${l.rekomendasi ? `<div class="meta"><b>Rekomendasi:</b> ${esc(l.rekomendasi)}</div>` : ''}${l.terkirim_srikandi ? `<div class="meta">Terkirim Srikandi${l.tgl_kirim_srikandi ? ' (' + fmtTgl(l.tgl_kirim_srikandi) + ')' : ''}${l.finalisasi_status ? ' • Finalisasi: ' + esc(l.finalisasi_status) : ''}</div>` : ''}${l.terkirim_srikandi && l.finalisasi_status === 'SELESAI' && !l.registrasi_b1_id ? `<div style="margin-top:6px"><button class="gold sm noprint" onclick="openRegistrasiB1Modal(${l.finalisasi_id}, ${k.id})">Lanjutkan ke Registrasi Klien Aktif →</button></div>` : ''}${l.registrasi_b1_id ? `<div class="meta">Sudah diregistrasi sebagai klien aktif — <a href="#" onclick="event.preventDefault(); show('registrasi',${l.registrasi_b1_id})">Registrasi #${l.registrasi_b1_id}</a></div>` : ''}${l.pengingat_terakhir ? `<div class="meta">${pengingatBadge(l.pengingat_terakhir)}</div>` : ''}</div><div class="btn-row">${sprintButtonsHTML(l.id, l.sprint)}<button class="ghost sm noprint" onclick="openLitmasModal(${k.id}, ${l.id})">Perbarui</button>${bisaArsip() ? `<button class="ghost sm noprint" onclick="openArsipModal('litmas', ${l.id}, '${esc(l.no_permintaan || 'Litmas')}', 'profil')">Arsipkan</button>` : ''}</div></div>`; }).join('') : emptyState('📄', 'Belum ada Litmas', 'Litmas dibuat Registrasi atas permintaan pengadilan, Lapas, atau Rutan.', bisaBuatLitmas() ? `<p><button class="primary sm" onclick="openLitmasModal(${k.id})">+ Tambah Litmas pertama</button></p>` : '')}`;
+  if (CUR_TAB === 'pendampingan') return pendampinganSectionHTML(k);
   if (CUR_TAB === 'jadwal') return `
     <div class="card-head"><h3>Jadwal — Wajib Lapor / Home Visit / Konseling</h3><button class="primary sm noprint" onclick="openJadwalModal(${k.id})">+ Tambah Jadwal</button></div>
     ${(k.jadwal || []).length ? k.jadwal.map(j => `<div class="list-row"><div class="grow"><b>${esc(j.jenis)}</b> — ${fmtTgl(j.tanggal)}<div class="meta">${esc(j.keterangan || 'Tanpa keterangan')}</div></div>${j.status === 'Terjadwal' ? `<button class="primary sm noprint" onclick="setJadwal(${j.id},'Hadir')">✓ Tandai Hadir</button>` : `<span class="badge">${esc(j.status)}</span>`}</div>`).join('') : emptyState('🗓', 'Belum ada jadwal', 'Buat jadwal Wajib Lapor, Home Visit, Konseling, Pendampingan, atau Sidang.', `<p><button class="primary sm" onclick="openJadwalModal(${k.id})">+ Tambah Jadwal</button></p>`)}
@@ -2938,7 +2947,7 @@ function askHapusRefBaru(key, id) {
 // data bisa dipulihkan dari menu ini. Semua tercatat audit.
 let ARSIP_CTX = null;
 let ARSIP_FILTER = { jenis: '', q: '' };
-const ARSIP_JENIS_LABEL = { klien: 'Klien', penjamin: 'Penjamin', litmas: 'Litmas', layanan: 'Assign layanan' };
+const ARSIP_JENIS_LABEL = { klien: 'Klien', penjamin: 'Penjamin', litmas: 'Litmas', layanan: 'Assign layanan', pendampingan: 'Pendampingan' };
 function openArsipModal(jenis, id, label, after) {
   if (!bisaArsip()) { toast('Arsip data hanya untuk Admin TU.', 'err'); return; }
   ARSIP_CTX = { jenis, id, label, after: after || 'profil' };
@@ -2959,6 +2968,7 @@ async function submitArsip() {
     toast('Data diarsipkan. Lihat atau pulihkan dari menu Arsip Data.');
     ARSIP_CTX = null;
     if (after === 'arsip') { await renderArsip($('#appView')); return; }
+    if (after === 'pendampingan' && CUR_VIEW === 'pendampingan') { loadPendampinganList(); return; }
     if (jenis === 'klien') { show('klien'); return; }
     if (CUR_VIEW === 'profil' && CUR_KLIEN) await profil(CUR_KLIEN.id);
   } catch (e) { toast(e.message, 'err'); }
@@ -3649,6 +3659,7 @@ function gotoPage(ns, p) {
   if (p < 1) return;
   if (ns === 'klien') { KLIEN_PAGE = p; loadKlien(); }
   else if (ns === 'litmas') { LITMAS.page = p; loadLitmasList(); }
+  else if (ns === 'pendampingan') { PENDAMPINGAN.page = p; loadPendampinganList(); }
   else if (ns === 'sidang') { SIDANG.page = p; loadSidangList(); }
   else if (ns === 'pelanggaran') { PEL.page = p; loadPelanggaranList(); }
   else if (ns === 'buku') { BUKU.page = p; loadBukuRegister(); }
@@ -4058,6 +4069,149 @@ async function submitLitmasAdd() {
     closeModal(); toast('Litmas berhasil ditambahkan.');
     LITMAS.page = 1; loadLitmasList();
   } catch (e) { toast(e.message, 'err'); }
+}
+
+/* ---------- Pendampingan v1.29 ---------- */
+// Layanan tersendiri pendampingan anak (Kepolisian/Kejaksaan/
+// Pengadilan + Diversi). Daftar disaring server per peran (PK:
+// caseload-nya); tambah manual hanya Registrasi.
+const JENIS_PENDAMPINGAN_LABEL = {
+  'Pendampingan.Pol': 'Pendampingan di Kepolisian',
+  'Pendampingan.Kjk': 'Pendampingan di Kejaksaan',
+  'Pendampingan.PN': 'Pendampingan di Pengadilan',
+  'Div.Pol': 'Pendampingan Diversi di Kepolisian',
+  'Div.Kjk': 'Pendampingan Diversi di Kejaksaan',
+  'Div.PN': 'Pendampingan Diversi di Pengadilan',
+};
+const PENDAMPINGAN = { page: 1, limit: 20, q: '', jenis: '', tahun: 'semua', status: '' };
+async function renderPendampingan(v) {
+  v.innerHTML = `
+  <div class="card anim-in-1">
+    <div class="card-head"><div><h2>Pendampingan Anak</h2><p class="muted" style="margin:0">Kepolisian, Kejaksaan, Pengadilan, dan Diversi. Klik nomor register untuk detail.</p></div>
+    <div class="btn-row">${bisaBuatPendampingan() ? '<button class="gold" onclick="openPendampinganAddModal()">+ Tambah Pendampingan</button>' : ''}</div></div>
+    <div class="toolbar">
+      <div class="search"><input id="pendQ" placeholder="Cari nama anak / no register…" value="${esc(PENDAMPINGAN.q)}" oninput="PENDAMPINGAN.q=this.value; debounced('pendampingan', ()=>{PENDAMPINGAN.page=1; loadPendampinganList();})"></div>
+      <select onchange="PENDAMPINGAN.jenis=this.value; PENDAMPINGAN.page=1; loadPendampinganList()"><option value="">Semua jenis</option>${Object.entries(JENIS_PENDAMPINGAN_LABEL).map(([kode, label]) => `<option value="${esc(kode)}" ${PENDAMPINGAN.jenis === kode ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select>
+      <select id="pendTahun" onchange="PENDAMPINGAN.tahun=this.value; PENDAMPINGAN.page=1; loadPendampinganList()"><option value="semua" ${PENDAMPINGAN.tahun === 'semua' ? 'selected' : ''}>Semua tahun</option></select>
+      <select onchange="PENDAMPINGAN.status=this.value; PENDAMPINGAN.page=1; loadPendampinganList()"><option value="">Semua status</option>${['Berjalan', 'Selesai'].map(st => `<option ${PENDAMPINGAN.status === st ? 'selected' : ''}>${st}</option>`).join('')}</select>
+    </div>
+    <div id="pendampinganList"></div>
+  </div>`;
+  isiOpsiTahunPendampingan();
+  loadPendampinganList();
+}
+async function isiOpsiTahunPendampingan() {
+  const sel = document.getElementById('pendTahun'); if (!sel) return;
+  try {
+    const t = await api('/api/pendampingan/tahun');
+    const cur = PENDAMPINGAN.tahun;
+    sel.innerHTML = `<option value="semua" ${cur === 'semua' ? 'selected' : ''}>Semua tahun</option>`
+      + (t.tahun || []).filter(r => r.tahun).map(r => `<option value="${esc(r.tahun)}" ${cur === String(r.tahun) ? 'selected' : ''}>Tahun ${esc(r.tahun)} (${r.jumlah})</option>`).join('');
+  } catch (e) { /* opsi dasar tetap dipakai */ }
+}
+async function loadPendampinganList() {
+  const el = $('#pendampinganList'); if (!el) return;
+  el.innerHTML = '<p class="muted">Memuat pendampingan…</p>';
+  const qs = new URLSearchParams({ page: String(PENDAMPINGAN.page), limit: String(PENDAMPINGAN.limit) });
+  if (PENDAMPINGAN.q) qs.set('q', PENDAMPINGAN.q);
+  if (PENDAMPINGAN.jenis) qs.set('jenis', PENDAMPINGAN.jenis);
+  if (PENDAMPINGAN.status) qs.set('status', PENDAMPINGAN.status);
+  if (PENDAMPINGAN.tahun && PENDAMPINGAN.tahun !== 'semua') qs.set('tahun', PENDAMPINGAN.tahun);
+  try {
+    const d = await api('/api/pendampingan?' + qs.toString());
+    const pg = pagedRows(d);
+    PENDAMPINGAN.page = pg.page;
+    if (!pg.rows.length) { el.innerHTML = emptyState('🤝', 'Tidak ada pendampingan yang cocok', 'Coba ubah filter jenis, tahun, atau status.'); return; }
+    el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>No Register</th><th>Nama Anak</th><th>Jenis</th><th>Tgl Pendampingan</th><th>PK</th><th>Status</th></tr></thead><tbody>
+    ${pg.rows.map(r => `<tr>
+      <td><button class="linklike" onclick="openPendampinganDetail(${r.id})">${esc(r.no_register || '-')}</button></td>
+      <td><button class="linklike" onclick="show('profil',${r.klien_id})">${esc(r.klien_nama || '-')}</button><br><span class="muted small">${esc(noRegTampil(r))}</span></td>
+      <td>${esc(r.jenis_label || JENIS_PENDAMPINGAN_LABEL[r.jenis] || r.jenis)}</td>
+      <td>${fmtTgl(r.tgl_pendampingan || r.tgl_registrasi)}</td>
+      <td>${esc(r.pk_nama || 'PK belum tertaut')}</td>
+      <td><span class="badge ${r.status === 'Selesai' ? '' : 'warn'}">${esc(r.status)}</span></td></tr>`).join('')}
+    </tbody></table></div>${pagerHTML(pg.total, pg.page, pg.totalPages, pg.limit, 'pendampingan')}`;
+  } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat pendampingan: ${esc(e.message)}</div>`; }
+}
+async function openPendampinganDetail(id) {
+  try {
+    const r = await api('/api/pendampingan/' + id);
+    const baris = (label, nilai) => `<dt>${label}</dt><dd>${esc(nilai || '-')}</dd>`;
+    openModal('Pendampingan ' + (r.no_register || '#' + r.id),
+      `<dl class="kv" style="margin-top:0">
+        <dt>Anak</dt><dd><b>${esc(r.klien_nama || '-')}</b> (${esc(noRegTampil(r) || '-')})</dd>
+        ${baris('Jenis pendampingan', r.jenis_label || JENIS_PENDAMPINGAN_LABEL[r.jenis] || r.jenis)}
+        ${baris('Status', r.status)}
+        ${baris('No surat masuk', r.no_surat_masuk)}
+        <dt>Tanggal surat masuk</dt><dd>${fmtTgl(r.tgl_surat_masuk)}</dd>
+        <dt>Tanggal registrasi</dt><dd>${fmtTgl(r.tgl_registrasi)}</dd>
+        <dt>Tanggal pendampingan</dt><dd>${fmtTgl(r.tgl_pendampingan)}</dd>
+        ${baris('Asal permintaan', r.asal_permintaan)}
+        ${baris('Pasal', r.pasal)}
+        ${baris('UU / KUHP', r.uu_kuhp)}
+        ${baris('Perkara utama dan juncto', r.perkara_utama)}
+        ${baris('Tindak pidana', r.tindak_pidana)}
+        ${baris('Nama penyidik', r.nama_penyidik)}
+        ${baris('Nama jaksa', r.nama_jaksa)}
+        ${baris('Nama hakim', r.nama_hakim)}
+        ${baris('Hasil pendampingan', r.hasil)}
+        ${baris('File berita acara / kesepakatan', r.file_berita_acara)}
+        ${baris('No SK / penetapan / putusan (catatan berkas)', r.no_sk)}
+        ${baris('File penetapan', r.file_penetapan)}
+        ${baris('PK', r.pk_nama || 'PK belum tertaut')}
+      </dl>`,
+      `<button class="ghost" onclick="closeModal()">Tutup</button>${bisaArsip() ? `<button class="ghost" onclick="closeModal(); openArsipModal('pendampingan', ${r.id}, '${esc(r.no_register || 'Pendampingan')}', 'pendampingan')">Arsipkan</button>` : ''}<button class="primary" onclick="closeModal(); show('profil',${r.klien_id})">Profil Klien →</button>`);
+  } catch (e) { toast(e.message, 'err'); }
+}
+function openPendampinganAddModal(klienId) {
+  if (!bisaBuatPendampingan()) { toast('Hanya Registrasi yang bisa menambah pendampingan.', 'err'); return; }
+  const today = todayISO(0);
+  openModal('Tambah Pendampingan',
+    `<form id="pendAddForm" onsubmit="event.preventDefault(); submitPendampinganAdd()">
+      ${klienId ? `<input type="hidden" id="pendAddKlienId" value="${klienId}">` : klienPickerHTML('pendAdd', 'Anak <span class="req">*</span>')}
+      <label>Jenis pendampingan <span class="req">*</span></label>
+      <select id="mPendJenis">${Object.entries(JENIS_PENDAMPINGAN_LABEL).map(([kode, label]) => `<option value="${esc(kode)}">${esc(label)}</option>`).join('')}</select>
+      <label>No register pendampingan</label><input id="mPendNo" placeholder="cth: 1/Pendampingan.Pol/02/I/2026">
+      <div class="form-grid">
+        <div><label>No surat masuk</label><input id="mPendSurat"></div>
+        <div><label>Asal permintaan</label><input id="mPendAsal" list="dl-upt-aph" placeholder="cth: Polsek / Polres / Kejaksaan / Pengadilan"></div>
+        <div><label>Tanggal surat masuk</label><input id="mPendTglSurat" type="date"></div>
+        <div><label>Tanggal registrasi</label><input id="mPendTglReg" type="date" value="${today}"></div>
+        <div><label>Tanggal pendampingan</label><input id="mPendTgl" type="date"></div>
+        <div><label>PK pendamping</label><select id="mPendPk">${opt(PKLIST, null, 'nama')}</select></div>
+      </div>
+      <label>Hasil pendampingan</label><textarea id="mPendHasil" rows="2" placeholder="Kosongkan bila masih berjalan"></textarea>
+    </form>`,
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('pendAddForm').requestSubmit()">Simpan Pendampingan</button>`);
+}
+async function submitPendampinganAdd() {
+  const tetap = document.getElementById('pendAddKlienId');
+  const kid = tetap ? tetap.value : pickedKlien('pendAdd');
+  if (!kid) { toast('Pilih anak dulu (Cari → pilih dari daftar).', 'err'); return; }
+  const body = {
+    klien_id: Number(kid), jenis: $('#mPendJenis').value,
+    no_register: $('#mPendNo').value.trim() || null,
+    no_surat_masuk: $('#mPendSurat').value.trim() || null,
+    asal_permintaan: $('#mPendAsal').value.trim() || null,
+    tgl_surat_masuk: $('#mPendTglSurat').value || null,
+    tgl_registrasi: $('#mPendTglReg').value || null,
+    tgl_pendampingan: $('#mPendTgl').value || null,
+    pk_id: $('#mPendPk').value ? Number($('#mPendPk').value) : null,
+    hasil: $('#mPendHasil').value.trim() || null,
+  };
+  try {
+    await api('/api/pendampingan', { method: 'POST', body: JSON.stringify(body) });
+    closeModal(); toast('Pendampingan berhasil dicatat.');
+    if (CUR_VIEW === 'pendampingan') { PENDAMPINGAN.page = 1; loadPendampinganList(); }
+    else if (CUR_VIEW === 'profil' && CUR_KLIEN) await profil(CUR_KLIEN.id);
+  } catch (e) { toast(e.message, 'err'); }
+}
+function pendampinganSectionHTML(k) {
+  const daftar = k.pendampingan || [];
+  return `
+    <div class="card-head"><h3>Pendampingan</h3>${bisaBuatPendampingan() ? `<button class="primary sm noprint" onclick="openPendampinganAddModal(${k.id})">+ Tambah Pendampingan</button>` : ''}</div>
+    ${daftar.length ? daftar.map(r => `<div class="list-row"><div class="grow"><b>${esc(r.no_register || 'Tanpa nomor')}</b> <span class="badge ${r.status === 'Selesai' ? '' : 'warn'}">${esc(r.status)}</span><div class="meta">${esc(r.jenis_label || JENIS_PENDAMPINGAN_LABEL[r.jenis] || r.jenis)} • ${fmtTgl(r.tgl_pendampingan || r.tgl_registrasi)} • PK: ${esc(r.pk_nama || 'PK belum tertaut')}${r.asal_permintaan ? ' • ' + esc(r.asal_permintaan) : ''}</div>${r.hasil ? `<div class="meta"><b>Hasil:</b> ${esc(r.hasil)}</div>` : ''}</div><div class="btn-row"><button class="ghost sm noprint" onclick="openPendampinganDetail(${r.id})">Detail</button>${bisaArsip() ? `<button class="ghost sm noprint" onclick="openArsipModal('pendampingan', ${r.id}, '${esc(r.no_register || 'Pendampingan')}', 'profil')">Arsipkan</button>` : ''}</div></div>`).join('')
+      : emptyState('🤝', 'Belum ada pendampingan', 'Pendampingan anak di Kepolisian, Kejaksaan, atau Pengadilan dicatat Registrasi.', bisaBuatPendampingan() ? `<p><button class="primary sm" onclick="openPendampinganAddModal(${k.id})">+ Tambah Pendampingan pertama</button></p>` : '')}`;
 }
 
 /* ---------- 2. Sidang TPP ---------- */
@@ -5124,8 +5278,8 @@ async function loadAgendaList() {
 const REG_TAHAP = ['DITERIMA', 'VERIFIKASI_DOKUMEN', 'TERDAFTAR', 'PENJAMIN', 'LAYANAN', 'PK_DITUGASKAN', 'SELESAI', 'DITOLAK'];
 const REG_TAHAP_LABEL = { DITERIMA: 'Diterima', VERIFIKASI_DOKUMEN: 'Verifikasi Dokumen', TERDAFTAR: 'Terdaftar', PENJAMIN: 'Penjamin', LAYANAN: 'Layanan', PK_DITUGASKAN: 'PK Ditugaskan', SELESAI: 'Selesai', DITOLAK: 'Ditolak' };
 const REG_TAHAP_BADGE = { DITERIMA: 'info', VERIFIKASI_DOKUMEN: 'info', TERDAFTAR: 'violet', PENJAMIN: 'violet', LAYANAN: 'gold', PK_DITUGASKAN: 'gold', SELESAI: '', DITOLAK: 'danger' };
-const JENIS_MASUK_LIST = ['PERMINTAAN_LITMAS', 'PENYERAHAN_PUTUSAN', 'SK_PB', 'PELIMPAHAN', 'POS_BAPAS'];
-const JENIS_MASUK_LABEL = { PERMINTAAN_LITMAS: 'Permintaan Litmas', PENYERAHAN_PUTUSAN: 'Penyerahan Putusan', SK_PB: 'SK PB', PELIMPAHAN: 'Pelimpahan', POS_BAPAS: 'Pos Bapas' };
+const JENIS_MASUK_LIST = ['PERMINTAAN_LITMAS', 'PERMINTAAN_PENDAMPINGAN', 'PENYERAHAN_PUTUSAN', 'SK_PB', 'PELIMPAHAN', 'POS_BAPAS'];
+const JENIS_MASUK_LABEL = { PERMINTAAN_LITMAS: 'Permintaan Litmas', PERMINTAAN_PENDAMPINGAN: 'Permintaan Pendampingan', PENYERAHAN_PUTUSAN: 'Penyerahan Putusan', SK_PB: 'SK PB', PELIMPAHAN: 'Pelimpahan', POS_BAPAS: 'Pos Bapas' };
 const REG_KELOLA = ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'ADMIN_TU']; // peran yang boleh POST/PUT /api/registrasi & /api/klien/:id/layanan di backend
 const REGF = { tahap: '', jenis_masuk: '', q: '' };
 let REG_ROWS = [], REG_CUR = null;
@@ -5138,7 +5292,7 @@ function freshRegW() {
     // v1.22 — dasar hukum registrasi klien aktif (Q2/Q3/Q4) + jembatan finalisasi.
     dasarHukum: { jenis: 'SK_PB', nomor: '', tanggal: '', penerbit: '', dokumenId: '' },
     finalisasiId: null,
-    jenisPenyerahan: 'LITMAS_PENDAMPINGAN', lokasiSerah: 'Bapas Induk',
+    jenisPenyerahan: 'LITMAS', lokasiSerah: 'Bapas Induk',
     checklist: {}, penjamin: [], penjaminSkipped: false, penjaminSkippedAlasan: '',
     layanan: [], layananTerakhir: null,
     layananForm: { tahap: '', jenis: '', program: '', jenisLitmas: '', tglMulai: todayISO(0), pkId: '', noPermintaan: '', pemohon: '', jam: '' },
@@ -5154,7 +5308,7 @@ function tugasStatusBadge(s) {
 /* v1.4 (butir 4): registrasi cepat dari wizard Klien dicatat juga di modul Registrasi — best-effort */
 async function catatRegistrasiCepat(b, klienId) {
   try {
-    const jm = { LITMAS_PENDAMPINGAN: 'PERMINTAAN_LITMAS', PUTUSAN_HAKIM: 'PENYERAHAN_PUTUSAN', SK_PB: 'SK_PB', PELIMPAHAN: 'PELIMPAHAN' }[b.jenis_penyerahan] || 'PENYERAHAN_PUTUSAN';
+    const jm = { LITMAS: 'PERMINTAAN_LITMAS', PENDAMPINGAN: 'PERMINTAAN_PENDAMPINGAN', PUTUSAN_HAKIM: 'PENYERAHAN_PUTUSAN', SK_PB: 'SK_PB', PELIMPAHAN: 'PELIMPAHAN' }[b.jenis_penyerahan] || 'PENYERAHAN_PUTUSAN';
     const r = await api('/api/registrasi', { method: 'POST', body: JSON.stringify({ jenis_masuk: jm, tgl_diterima: todayISO(0), pemohon: '', petugas_penerima: (ME && ME.nama) || '', catatan: b.catatan || '' }) });
     if (!r || !r.id) return;
     await api('/api/registrasi/' + r.id, { method: 'PUT', body: JSON.stringify({ klien_id: klienId }) });

@@ -447,6 +447,45 @@ Tangkapan pesan mock khusus uji (FONNTE_MOCK_CAPTURE_FILE, hanya
 NODE_ENV=test) di lib/fonnte.js; produksi nol berubah.
 Uji: tools/test-v139.mjs (mock backend + mock Fonnte).
 
+v1.29: Impor Pendampingan (dibangun sesudah v1.39, APP_VERSION
+v1.40 — versi tampil tidak mundur; rancangan
+rancangan-impor-pendampingan.md, keputusan bawaan menunggu
+konfirmasi Fayhsa) — Pendampingan anak layanan TERSENDIRI (tabel
+pendampingan + menu sesudah Litmas + tab Profil 360), bukan
+dilipat ke Litmas; jenis memakai kode referensi PENDAMPINGAN_ANAK
+yang sudah ada. Status heuristik: Selesai bila HASIL terisi,
+Berjalan bila kosong. Skrip tools/impor-pendampingan.mjs:
+dry-run default (laporan + file tinjauan kelompok cocok-nama-saja
+di data/, jangan disebar/commit), --apply backup + satu transaksi
++ idempoten no_register UNIQUE, tidak mengubah baris lama;
+kelompok (b) 34 baris/17 anak TIDAK digabung otomatis dan tidak
+diimpor tanpa file keputusan (gabung/buat_baru/lewati per anak) —
+tanpa keputusan 645 dari 679 baris masuk, 34 ditahan; 58 anak
+baru jadi klien Anak jenis_penyerahan PENDAMPINGAN, no_registrasi
+pola REG- (bukan nomor resmi v1.36), no_register_lama NULL,
+status tersimpan Registrasi = Belum aktif (cabang pendampingan-only
+di klienBelumAktifJalurSQL + cermin rekonsiliasi: ada pendampingan
+DAN tidak ada Litmas — klien lama ber-Litmas tidak berpindah
+partisi karena baris pendampingan menempel; bebas murni tetap
+hanya jalur Litmas reintegrasi, jadi klien lama yang mendapat
+baris pendampingan tidak berubah klasifikasi Berakhirnya).
+PK tak cocok (termasuk 2 varian ejaan) pk_id NULL, dilaporkan,
+tidak digabung otomatis. Nama file berita acara dicatat namanya
+saja; kolom NO. SK disimpan apa adanya, TIDAK jadi dasar hukum.
+Jenis penyerahan dipecah (§2.5): LITMAS + PENDAMPINGAN mengganti
+LITMAS_PENDAMPINGAN (total 5 opsi; existing -> LITMAS lewat
+rebuild tabel aman DB legacy di migrateV129, DB legacy tanpa
+CHECK cukup UPDATE nilai); keduanya tetap tanpa sidik jari;
+registrasi.jenis_masuk menerima PERMINTAAN_PENDAMPINGAN
+(catatRegistrasiCepat). Hak akses modul pendampingan: lihat pola
+litmas/lihat (PK hanya pk_id-nya dia atau klien caseload-nya,
+saring server; PK tertunjuk pendampingan boleh buka Profil 360),
+buat hanya Registrasi (matriks bawaan langsung Registrasi saja,
+PK 403) + tambah manual UI minimal. Pendampingan ikut arsip
+Admin TU (pola v1.34). Beranda/Monitoring tidak diubah. Impor
+DB live persetujuan terpisah; jalankan server sekali sesudah pull
+(migrasi) sebelum --apply. Uji: tools/test-v129.mjs.
+
 ## Stack & cara jalan
 - Node.js ≥ 22 LTS (wajib — pakai `node:sqlite` bawaan), Express, SQLite lokal.
 - Database: `data/monalisa.db` — SATU-SATUNYA sumber kebenaran. Jangan buat database kedua.

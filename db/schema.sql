@@ -100,6 +100,45 @@ CREATE TABLE IF NOT EXISTS litmas (
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 
+-- v1.29 — Pendampingan anak (layanan tersendiri, rancangan impor
+-- pendampingan §2): satu baris per episode pendampingan, tautan
+-- klien + PK, legacy_json untuk jejak impor. Jenis memakai kode
+-- referensi kelompok PENDAMPINGAN_ANAK yang sudah ada.
+-- Kolom arsip_* pola v1.34: pendampingan ikut arsip Admin TU.
+CREATE TABLE IF NOT EXISTS pendampingan (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+  no_register TEXT UNIQUE,
+  jenis TEXT NOT NULL,
+  no_surat_masuk TEXT,
+  tgl_surat_masuk TEXT,
+  tgl_registrasi TEXT,
+  tgl_pendampingan TEXT,
+  asal_permintaan TEXT,
+  pasal TEXT,
+  uu_kuhp TEXT,
+  perkara_utama TEXT,
+  tindak_pidana TEXT,
+  nama_penyidik TEXT,
+  nama_jaksa TEXT,
+  nama_hakim TEXT,
+  hasil TEXT,
+  file_berita_acara TEXT,
+  no_sk TEXT,
+  file_penetapan TEXT,
+  pk_id INTEGER REFERENCES users(id),
+  status TEXT NOT NULL DEFAULT 'Berjalan' CHECK (status IN ('Berjalan','Selesai')),
+  legacy_json TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  arsip_pada TEXT,
+  arsip_oleh TEXT,
+  arsip_alasan TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_pendampingan_klien ON pendampingan(klien_id);
+CREATE INDEX IF NOT EXISTS idx_pendampingan_pk ON pendampingan(pk_id);
+CREATE INDEX IF NOT EXISTS idx_pendampingan_jenis ON pendampingan(jenis);
+
 CREATE TABLE IF NOT EXISTS jadwal (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
@@ -395,7 +434,7 @@ CREATE INDEX IF NOT EXISTS idx_pelimpahan_klien ON pelimpahan(klien_id);
 CREATE TABLE IF NOT EXISTS registrasi (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   klien_id INTEGER REFERENCES klien(id),
-  jenis_masuk TEXT CHECK (jenis_masuk IN ('PERMINTAAN_LITMAS','PENYERAHAN_PUTUSAN','SK_PB','PELIMPAHAN','POS_BAPAS')),
+  jenis_masuk TEXT CHECK (jenis_masuk IN ('PERMINTAAN_LITMAS','PERMINTAAN_PENDAMPINGAN','PENYERAHAN_PUTUSAN','SK_PB','PELIMPAHAN','POS_BAPAS')),
   tahap TEXT NOT NULL DEFAULT 'DITERIMA' CHECK (tahap IN ('DITERIMA','VERIFIKASI_DOKUMEN','TERDAFTAR','PENJAMIN','LAYANAN','PK_DITUGASKAN','SELESAI','DITOLAK')),
   petugas_penerima TEXT,
   tgl_diterima TEXT,

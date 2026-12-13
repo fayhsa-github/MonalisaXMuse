@@ -55,6 +55,15 @@
 //   aktif       -> 'Pembimbingan'
 //   berakhir    -> 'Selesai'  (termasuk bebas_murni — sub-kelompok di
 //                          dalam Berakhir, bukan status tersimpan sendiri)
+// v1.29 — anak pendampingan-only (tabel pendampingan, belum pernah
+// dibimbing, tanpa Litmas reintegrasi) adalah belum_aktif, bukan
+// litmas_saja (cermin klienBelumAktifJalurSQL server.js). Cabang
+// pendampingan TIDAK masuk bebasMurniSQL. Status tersimpan mereka
+// 'Registrasi' (tanpa baris Litmas) — pemetaan di bawah tidak
+// membaliknya, jadi tidak ada cabang target khusus yang dibutuhkan;
+// yang ditambah hanya klasifikasinya supaya laporan rekonsiliasi
+// sama dengan dashboard.
+//
 //   belum_aktif -> 'Ditolak'  bila tersimpan 'Ditolak' (DIPERTAHANKAN:
 //                  penolakan formal, bukan keadaan bimbingan)
 //                'Selesai'  bila tersimpan 'Selesai' (DIPERTAHANKAN:
@@ -202,6 +211,15 @@ function main() {
     // pembimbingan (status apa pun); cermin klienPernahDibimbingSQL.
     const pernahSQL = (k) => `(${terdaftarSQL(k)} AND EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE ${klienMatchSQL('kh', k)} AND ${episode('kh')}))`;
     const jalurSQL = (k) => `(${pernahSQL(k)} OR EXISTS (SELECT 1 FROM litmas l WHERE l.klien_id IN (CAST(${k}.id AS TEXT), CAST(${k}.id AS TEXT)||'.0') AND l.jenis_litmas IN (${sqlInList(JENIS_LITMAS_JALUR_PEMBIMBINGAN)})${arsipLitSQL('l')}))`;
+    // v1.29 — jalur Belum aktif = jalur Litmas reintegrasi ATAU
+    // pendampingan-only (ada baris pendampingan DAN tidak ada
+    // Litmas; klien lama ber-Litmas tidak berpindah partisi karena
+    // baris pendampingan). Bila tabelnya belum ada (DB sebelum
+    // v1.29) cabang gugur. bebasSQL tetap memakai jalurSQL saja.
+    const adaPendampingan = !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='pendampingan'").get();
+    const belumAktifJalurSQL = (k) => adaPendampingan
+      ? `(${jalurSQL(k)} OR (EXISTS (SELECT 1 FROM pendampingan pd WHERE pd.klien_id IN (CAST(${k}.id AS TEXT), CAST(${k}.id AS TEXT)||'.0')${kolomTabel('pendampingan').includes('arsip_pada') ? ' AND pd.arsip_pada IS NULL' : ''}) AND NOT EXISTS (SELECT 1 FROM litmas l WHERE l.klien_id IN (CAST(${k}.id AS TEXT), CAST(${k}.id AS TEXT)||'.0')${arsipLitSQL('l')})))`
+      : jalurSQL(k);
     const bebasSQL = (k) => bebasMurniSQL(k, pernahSQL, jalurSQL);
     const aktifSQL = (k) => `(${terdaftarSQL(k)} AND EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE ${klienMatchSQL('kh', k)} AND kh.status='Aktif' AND ${k}.status<>'Selesai' AND (kh.tgl_akhir IS NULL OR kh.tgl_akhir >= date('now','localtime')) AND ${episode('kh')} AND COALESCE(${tahapAkhirTurunanSQL('kh', k, episode, pasca)},0)=0))`;
     const adaLitmasSQL = (k) => `EXISTS (SELECT 1 FROM litmas l WHERE l.klien_id IN (CAST(${k}.id AS TEXT), CAST(${k}.id AS TEXT)||'.0')${arsipLitSQL('l')})`;
@@ -209,12 +227,12 @@ function main() {
     const total = db.prepare(`SELECT COUNT(*) c FROM klien${klienArsipWhere}`).get().c;
     const distribusi = db.prepare(`SELECT status, COUNT(*) c FROM klien${klienArsipWhere} GROUP BY status ORDER BY c DESC`).all();
     const silang = db.prepare(`SELECT k.status AS s,
-      CASE WHEN ${aktifSQL('k')} THEN 'aktif' WHEN ${pernahSQL('k')} OR ${bebasSQL('k')} THEN 'berakhir' WHEN ${jalurSQL('k')} THEN 'belum_aktif' ELSE 'litmas_saja' END AS keaktifan,
+      CASE WHEN ${aktifSQL('k')} THEN 'aktif' WHEN ${pernahSQL('k')} OR ${bebasSQL('k')} THEN 'berakhir' WHEN ${belumAktifJalurSQL('k')} THEN 'belum_aktif' ELSE 'litmas_saja' END AS keaktifan,
       COUNT(*) c FROM klien k${klienArsipWhereK} GROUP BY k.status, keaktifan ORDER BY k.status, keaktifan`).all();
 
     // Rencana per klien (dihitung sekali, dipakai dry-run dan --apply).
     const rencana = db.prepare(`SELECT k.id, k.nama, k.status AS lama,
-      CASE WHEN ${aktifSQL('k')} THEN 'aktif' WHEN ${pernahSQL('k')} OR ${bebasSQL('k')} THEN 'berakhir' WHEN ${jalurSQL('k')} THEN 'belum_aktif' ELSE 'litmas_saja' END AS keaktifan,
+      CASE WHEN ${aktifSQL('k')} THEN 'aktif' WHEN ${pernahSQL('k')} OR ${bebasSQL('k')} THEN 'berakhir' WHEN ${belumAktifJalurSQL('k')} THEN 'belum_aktif' ELSE 'litmas_saja' END AS keaktifan,
       ${bebasSQL('k')} AS bebas_murni,
       ${adaLitmasSQL('k')} AS ada_litmas FROM klien k${klienArsipWhereK}`).all();
     const targetUntuk = (r) => {
