@@ -292,6 +292,57 @@ PB/CB/CMB/ASS/PIB/PINDAH, klien Litmas-saja bernomor resmi tetap
 Belum aktif/Layanan Litmas saja, angka dashboard tidak berubah.
 Uji: tools/test-v136.mjs.
 
+v1.37: integrasi sprint Google Docs lewat backend Apps Script milik
+Fayhsa (rancangan 13 Des 2026 08:27 WIB; backend + panduan deploy di
+~/workspace/apps-script-sprint/, di luar repo) — saat PK ditunjuk/
+dialihkan (titik picuPengingatPenunjukan), Monalisa POST data sprint
+minimal (15 placeholder format-sprint + email_pk + no_hp_pk +
+request_id stabil per tugas+PK) ke Web App Apps Script; backend
+menyalin template ber-placeholder (alamat template diset di backend),
+mengisi, membagikan ke email Google PK, mengirim WhatsApp link draft
+dari backend (Fonnte di Script Properties, opsional), dan
+mengembalikan URL + DOCX base64 di jawaban permintaan yang sama
+karena Monalisa lokal tidak bisa dijangkau callback cloud —
+penyesuaian teknis yang dipertahankan; endpoint callback ber-token
+POST /api/sprint/callback tetap disediakan untuk kelengkapan bila
+Monalisa kelak terjangkau. Sukses: URL ke litmas.sprint_url + DOCX
+sebagai dokumen klien jenis 'Sprint Litmas' (uploads pola existing).
+Idempoten: satu request_id hanya satu baris TERKIRIM di
+sprint_integrasi_log (index unik parsial) + cache backend 6 jam, jadi
+penunjukan ulang/alih bolak-balik/callback susulan tidak dobel
+dokumen. Kegagalan/timeout/belum diatur/email PK kosong TIDAK
+menggagalkan penunjukan, tercatat di Log Draft Sprint, sprint lokal
+v1.30 tetap cadangan; Admin TU bisa kirim ulang dari log.
+users.email_google (Manajemen User, validasi email, diisi Admin TU).
+Pengaturan URL + token rahasia di tabel pengaturan (kunci
+apps_script_url/apps_script_token), kartu 'Draft Sprint Google Docs'
++ Log Draft Sprint di menu Admin Fonnte mengikuti pola v1.32: kelola
+hanya ADMIN_TU, KEPALA lihat status/log, peran lain 403; token tampil
+tersamar, audit perubahan tanpa nilai, backup DB dijaga seperti kata
+sandi. Data klien yang keluar hanya field sprint. Editor Word gratis
+(mammoth.js + TipTap vendor lokal) DIUJI lalu DISKIP sesuai keputusan
+Fayhsa 08:27: konversi DOCX sprint contoh menghilangkan kop header,
+perataan judul/tanda tangan, garis bawah, dan pemisah halaman
+(bukti tools/CATATAN-v137-editor.md) — PK mengedit di Google Docs
+(backend membagikan dokumen sebagai editor secara bawaan; SHARE_ROLE
+viewer hanya bila sengaja diisi), DOCX tetap tersimpan di Monalisa;
+tanpa dependensi baru. Perbaikan verifikasi v1.37: URL hasil backend
+yang mengandung token rahasia ditolak di lib dan field callback
+(url/docx_nama diredaksi, wa hanya nilai dikenal) sehingga token utuh
+tidak tersimpan/terbaca di sprint_url/dokumen/log; deteksi/redaksi
+sadar-decode berlapis (bersihkanToken/mengandungToken di lib, dipakai
+hasil backend, callback, simpanHasilSprint, catatLogSprint, tampilan
+log baris lama, dan tautan sprint manual) menangkap juga bentuk
+ter-encode (mis. %23) dan double-encoded token di URL maupun nama
+dokumen, tanpa merusak '%' sah pada nama/tautan normal; callback wajib
+request_id (400 kosong) dan tugas/PK yang ditunjuk harus ada (400);
+Litmas/klien terarsip dilewati (log DILEWATI) di jalur penunjukan/
+kirim ulang maupun callback, data terarsip tidak dikirim ke Google;
+baris TERKIRIM tanpa dokumen_id boleh dikirim ulang khusus mengambil
+DOCX-nya (baris yang sama dilengkapi). Uji:
+tools/test-v137.mjs (mock Apps Script server lokal) +
+apps-script-sprint/test-mock.mjs (stub layanan Google).
+
 ## Stack & cara jalan
 - Node.js ≥ 22 LTS (wajib — pakai `node:sqlite` bawaan), Express, SQLite lokal.
 - Database: `data/monalisa.db` — SATU-SATUNYA sumber kebenaran. Jangan buat database kedua.

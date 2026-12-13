@@ -2986,6 +2986,7 @@ async function renderAdminFonnte(v) {
     <textarea id="afUjiPesan" rows="3" maxlength="1000">Pesan uji dari Monalisa — pengingat WhatsApp Bapas Kelas I Jakarta Barat sudah aktif. Mohon tidak membalas pesan ini.</textarea>
     <div class="btn-row"><button class="primary" onclick="afKirimUji()">Kirim Pesan Uji</button></div>
   </div>` : ''}
+  <div id="afSprint"><p class="muted">Memuat pengaturan draft sprint…</p></div>
   <div class="card anim-in-3"><div class="card-head"><div><h3>Log Pengiriman</h3>
     <p class="muted" style="margin:0">Semua pengingat yang tercatat, terbaru dulu.</p></div></div>
     <div class="toolbar">
@@ -3010,6 +3011,125 @@ async function renderAdminFonnte(v) {
   </div>`;
   afMuatStatus(false);
   afMuatLog();
+  afMuatSprint();
+}
+/* ---------- Draft Sprint Google Docs v1.37 (kartu di Admin Fonnte) ---------- */
+// Saat PK ditunjuk, draft sprint dibuat dari template dokumen dan
+// dibagikan ke email Google PK; tautannya dikirim ke WhatsApp PK.
+// Alamat layanan + token rahasia diisi Admin TU di sini (token tidak
+// pernah ditampilkan utuh); Kepala hanya melihat status + log.
+let AF_SPRINT_LOG = { status: '', page: 1 };
+const AF_SPRINT_JENIS_LABEL = { PENUNJUKAN: 'Penunjukan PK', ALIH_TUGAS: 'Alih tugas', CALLBACK: 'Kiriman balik', KIRIM_ULANG: 'Kirim ulang' };
+function afWaSprintTeks(wa) {
+  if (!wa) return '';
+  if (wa === 'terkirim') return 'WhatsApp link draft terkirim';
+  if (wa.startsWith('gagal')) return 'WhatsApp link draft gagal terkirim';
+  return 'WhatsApp link draft dilewati';
+}
+async function afMuatSprint() {
+  const el = document.getElementById('afSprint');
+  if (!el) return;
+  let d;
+  try { d = await api('/api/admin-sprint'); }
+  catch (e) { el.innerHTML = ''; return; }
+  const kelola = !!d.boleh_kelola;
+  const sp = d.sprint || {};
+  const tk = sp.token || {};
+  el.innerHTML = `
+  <div class="card anim-in-3"><div class="card-head"><div><h3>Draft Sprint Google Docs</h3>
+    <p class="muted" style="margin:0">Saat PK ditunjuk, draft Surat Perintah dibuat dari template, dibagikan ke email Google PK, dan tautannya dikirim ke WhatsApp PK. Bila belum diatur, sprint tetap dibuat di Monalisa seperti biasa.</p></div>
+    <div class="btn-row">${sp.terkonfigurasi ? '<span class="badge">Sprint otomatis aktif</span>' : '<span class="badge warn">Belum diatur</span>'}</div></div>
+    <dl class="kv">
+      <dt>Alamat layanan</dt><dd>${sp.url ? esc(sp.url) : 'Belum diisi'}</dd>
+      <dt>Token rahasia</dt><dd>${tk.terpasang ? `Terpasang <b>${esc(tk.tersamar || '••••')}</b>` : 'Belum diisi'}${sp.diubah_oleh ? ` — terakhir diubah ${esc(sp.diubah_oleh)}${sp.diubah_pada ? ', ' + fmtTgl(sp.diubah_pada) : ''}` : ''}</dd>
+    </dl>
+    ${kelola ? `
+    <label>Alamat layanan sprint (URL Web App)</label>
+    <input id="afSprintUrl" placeholder="Tempel alamat hasil deploy di sini" value="${esc(sp.url || '')}">
+    <label>Token rahasia</label>
+    <input id="afSprintToken" type="password" autocomplete="off" placeholder="${tk.terpasang ? 'Kosongkan bila tidak diganti' : 'Tempel token rahasia di sini'}">
+    <p class="hint">Token harus sama persis dengan token di backend sprint dan tidak pernah ditampilkan utuh. Email Google tiap PK diisi di Manajemen User. Jaga cadangan data seperti kata sandi.</p>
+    <div class="btn-row">
+      <button class="primary" onclick="afSimpanSprint()">Simpan Pengaturan Sprint</button>
+      ${sp.terkonfigurasi || sp.url || tk.terpasang ? '<button class="ghost" onclick="afHapusSprint()">Hapus Pengaturan</button>' : ''}
+    </div>` : '<p class="muted small">Anda hanya bisa melihat status dan log. Pengaturan dilakukan Admin TU.</p>'}
+  </div>
+  <div class="card anim-in-3"><div class="card-head"><div><h3>Log Draft Sprint</h3>
+    <p class="muted" style="margin:0">Hasil pembuatan draft sprint tiap penunjukan PK, terbaru dulu.</p></div></div>
+    <div class="toolbar">
+      <select id="afSprintFilterStatus" onchange="AF_SPRINT_LOG.status = this.value; AF_SPRINT_LOG.page = 1; afMuatSprintLog()">
+        <option value="">Semua status</option>
+        <option value="TERKIRIM" ${AF_SPRINT_LOG.status === 'TERKIRIM' ? 'selected' : ''}>Terkirim</option>
+        <option value="GAGAL" ${AF_SPRINT_LOG.status === 'GAGAL' ? 'selected' : ''}>Gagal</option>
+        <option value="DILEWATI" ${AF_SPRINT_LOG.status === 'DILEWATI' ? 'selected' : ''}>Dilewati</option>
+      </select>
+    </div>
+    <div id="afSprintLog"><p class="muted">Memuat log…</p></div>
+  </div>
+  ${(d.audit || []).length ? `<div class="card anim-in-3"><div class="card-head"><div><h3>Riwayat Pengaturan Sprint</h3>
+    <p class="muted" style="margin:0">Siapa mengubah pengaturan sprint dan kapan. Nilai token tidak dicatat.</p></div></div>
+    ${(d.audit || []).map(a => `<div class="list-row"><div class="grow"><b>${esc(a.aksi)}</b>
+      <div class="meta">${esc(a.user_nama || '—')} • ${fmtTgl(a.created_at)}${a.created_at ? ' ' + esc(String(a.created_at).slice(11, 16)) : ''}</div></div></div>`).join('')}
+  </div>` : ''}`;
+  afMuatSprintLog();
+}
+async function afSimpanSprint() {
+  const url = ((document.getElementById('afSprintUrl') || {}).value || '').trim();
+  const token = ((document.getElementById('afSprintToken') || {}).value || '').trim();
+  if (!url && !token) { toast('Isi alamat layanan sprint dan token rahasia dulu.', 'err'); return; }
+  const body = {};
+  if (url) body.url = url;
+  if (token) body.token = token;
+  try {
+    await api('/api/admin-sprint/pengaturan', { method: 'PUT', body: JSON.stringify(body) });
+    toast('Pengaturan sprint tersimpan.');
+    show('admin-fonnte');
+  } catch (e) { toast(e.message, 'err'); }
+}
+function afHapusSprint() {
+  confirmModal('Hapus pengaturan sprint?', 'Alamat layanan dan token rahasia integrasi sprint akan dihapus. Draft sprint otomatis berhenti dibuat; sprint di Monalisa tetap berjalan seperti biasa.', 'Hapus Pengaturan', async () => {
+    try {
+      await api('/api/admin-sprint/pengaturan', { method: 'DELETE' });
+      toast('Pengaturan sprint dihapus.');
+      show('admin-fonnte');
+    } catch (e) { toast(e.message, 'err'); }
+  });
+}
+async function afMuatSprintLog() {
+  const el = document.getElementById('afSprintLog');
+  if (!el) return;
+  const q = new URLSearchParams({ page: String(AF_SPRINT_LOG.page), limit: '20' });
+  if (AF_SPRINT_LOG.status) q.set('status', AF_SPRINT_LOG.status);
+  try {
+    const d = await api('/api/admin-sprint/log?' + q.toString());
+    const rows = d.rows || [];
+    if (!rows.length) { el.innerHTML = '<p class="muted">Belum ada catatan draft sprint untuk filter ini.</p>'; return; }
+    el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Waktu</th><th>Jenis</th><th>Tujuan</th><th>Status</th><th></th></tr></thead><tbody>
+      ${rows.map(r => `<tr>
+        <td>${fmtTgl(r.created_at)}${r.created_at ? '<br><span class="muted small">' + esc(String(r.created_at).slice(11, 16)) + '</span>' : ''}</td>
+        <td>${esc(AF_SPRINT_JENIS_LABEL[r.jenis] || r.jenis)}${r.klien_nama ? `<br><span class="muted small">${esc(r.klien_nama)}${r.litmas_no ? ' • ' + esc(r.litmas_no) : ''}</span>` : ''}</td>
+        <td>${r.pk_nama ? esc(r.pk_nama) : '<span class="muted">—</span>'}${r.sprint_url ? `<br><a href="${esc(r.sprint_url)}" target="_blank" rel="noopener">Buka draft sprint</a>` : ''}</td>
+        <td>${afStatusBadge(r.status)}${r.alasan ? `<br><span class="muted small">${esc(r.alasan)}</span>` : ''}${r.wa_status ? `<br><span class="muted small">${esc(afWaSprintTeks(r.wa_status))}</span>` : ''}</td>
+        <td class="actions">${r.bisa_kirim_ulang ? `<button class="primary sm" onclick="afKirimUlangSprint(${r.id})">Kirim ulang</button>` : ''}</td>
+      </tr>`).join('')}
+      </tbody></table></div>
+      <div class="btn-row" style="margin-top:12px">
+        <button class="ghost sm" ${d.page <= 1 ? 'disabled' : ''} onclick="AF_SPRINT_LOG.page--; afMuatSprintLog()">← Sebelumnya</button>
+        <span class="muted small">Halaman ${d.page} dari ${d.totalPages} • ${d.total} catatan</span>
+        <button class="ghost sm" ${d.page >= d.totalPages ? 'disabled' : ''} onclick="AF_SPRINT_LOG.page++; afMuatSprintLog()">Berikutnya →</button>
+      </div>`;
+  } catch (e) {
+    el.innerHTML = `<div class="alert">${esc(e.message)}</div>`;
+  }
+}
+async function afKirimUlangSprint(id) {
+  try {
+    const d = await api('/api/admin-sprint/log/' + id + '/kirim-ulang', { method: 'POST', body: JSON.stringify({}) });
+    if (d.status === 'TERKIRIM') toast('Draft sprint dibuat dan dibagikan ke PK.');
+    else toast('Draft sprint belum dibuat' + (d.alasan ? ' — ' + d.alasan : '') + '.', 'err');
+    AF_SPRINT_LOG.page = 1;
+    afMuatSprintLog();
+  } catch (e) { toast(e.message, 'err'); }
 }
 async function afMuatStatus(segar) {
   const el = document.getElementById('afStatus');
@@ -3144,6 +3264,7 @@ async function renderUsers(v) {
       <div><label>Jabatan</label><input id="uJabatanTxt" placeholder="cth: Pembimbing Kemasyarakatan Muda"></div>
       <div><label>Bagian</label><input id="uBagian" placeholder="cth: Bimkemas Dewasa"></div>
       <div><label>No. HP (WhatsApp)</label><input id="uNoTelp" placeholder="cth: 0812xxxxxxxx"></div>
+      <div><label>Email Google</label><input id="uEmailGoogle" placeholder="cth: nama@gmail.com"></div>
       <div><label>Seksi</label><select id="uSeksi"><option>UMUM</option><option>BKD</option><option>BKA</option></select></div>
       <div><label>Jabatan fungsional (khusus PK)</label><select id="uJabatan"><option value="">— PK Pertama (bawaan) —</option><option value="PK_PERTAMA">PK Pertama</option><option value="PK_MUDA">PK Muda</option><option value="PK_MADYA">PK Madya</option><option value="PK_UTAMA">PK Utama</option></select></div>
     </div>
@@ -3156,12 +3277,12 @@ async function renderUsers(v) {
 function renderUsersList() {
   const box = $('#usersList'); if (!box) return;
   const q = (USERS_FILTER.q || '').trim().toLowerCase();
-  const rows = USERS_ALL.filter(u => (!q || u.nama.toLowerCase().includes(q) || u.username.toLowerCase().includes(q) || (u.nip || '').toLowerCase().includes(q) || (u.jabatan || '').toLowerCase().includes(q) || (u.bagian || '').toLowerCase().includes(q) || (u.pangkat_golongan || '').toLowerCase().includes(q)) && (!USERS_FILTER.peran || u.peran === USERS_FILTER.peran) && (!USERS_FILTER.seksi || u.seksi === USERS_FILTER.seksi));
+  const rows = USERS_ALL.filter(u => (!q || u.nama.toLowerCase().includes(q) || u.username.toLowerCase().includes(q) || (u.nip || '').toLowerCase().includes(q) || (u.jabatan || '').toLowerCase().includes(q) || (u.bagian || '').toLowerCase().includes(q) || (u.pangkat_golongan || '').toLowerCase().includes(q) || (u.email_google || '').toLowerCase().includes(q)) && (!USERS_FILTER.peran || u.peran === USERS_FILTER.peran) && (!USERS_FILTER.seksi || u.seksi === USERS_FILTER.seksi));
   const bisaUbah = userBisaUbah();
   const saya = ME ? ME.id : null;
   if (!rows.length) { box.innerHTML = '<p class="muted">Tidak ada user yang cocok dengan filter.</p>'; return; }
   box.innerHTML = `<div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>User</th><th>NIP</th><th>Pangkat/Gol.</th><th>Jabatan</th><th>Bagian</th><th>Peran</th><th>Fungsi</th><th>Seksi</th><th>Status</th>${bisaUbah ? '<th></th>' : ''}</tr></thead><tbody>
-  ${rows.map(u => `<tr><td><div class="cell-name"><div class="avatar sm ${avClass(u.nama)}">${initials(u.nama)}</div><div><b>${esc(u.nama)}</b><span>@${esc(u.username)}${u.no_telp ? ' • ' + esc(u.no_telp) : ''}</span></div></div></td>
+  ${rows.map(u => `<tr><td><div class="cell-name"><div class="avatar sm ${avClass(u.nama)}">${initials(u.nama)}</div><div><b>${esc(u.nama)}</b><span>@${esc(u.username)}${u.no_telp ? ' • ' + esc(u.no_telp) : ''}${u.email_google ? ' • ' + esc(u.email_google) : ''}</span></div></div></td>
     <td>${u.nip ? esc(u.nip) : '<span class="badge warn">Belum diisi</span>'}</td>
     <td>${u.pangkat_golongan ? esc(u.pangkat_golongan) : '<span class="muted">—</span>'}</td>
     <td>${u.jabatan ? esc(u.jabatan) : '<span class="muted">—</span>'}</td>
@@ -3194,8 +3315,9 @@ async function addUser() {
   const jabatanTxt = $('#uJabatanTxt').value.trim() || null;
   const bagian = $('#uBagian').value.trim() || null;
   const no_telp = $('#uNoTelp').value.trim() || null;
+  const email_google = $('#uEmailGoogle').value.trim() || null;
   try {
-    await api('/api/users', { method: 'POST', body: JSON.stringify({ username, nip, nama, password: pass, peran, seksi, jabatan_fungsional: jabatan, pangkat_golongan, jabatan: jabatanTxt, bagian, no_telp }) });
+    await api('/api/users', { method: 'POST', body: JSON.stringify({ username, nip, nama, password: pass, peran, seksi, jabatan_fungsional: jabatan, pangkat_golongan, jabatan: jabatanTxt, bagian, no_telp, email_google }) });
     toast('User dibuat. Minta user ganti password saat login pertama.'); show('users');
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -3216,8 +3338,9 @@ function openUserEditor(id) {
       <div class="form-grid"><div><label>Pangkat/Gol.</label><input id="mUserPangkat" value="${esc(u.pangkat_golongan || '')}" placeholder="cth: Penata (III/c)"></div>
       <div><label>Jabatan</label><input id="mUserJabatanTxt" value="${esc(u.jabatan || '')}" placeholder="cth: Pembimbing Kemasyarakatan Muda"></div>
       <div><label>Bagian</label><input id="mUserBagian" value="${esc(u.bagian || '')}" placeholder="cth: Bimkemas Dewasa"></div>
-      <div><label>No. HP (WhatsApp)</label><input id="mUserNoTelp" value="${esc(u.no_telp || '')}" placeholder="cth: 0812xxxxxxxx"></div></div>
-      <p class="hint">Nomor HP dipakai untuk pengingat WhatsApp tugas Litmas ke PK. Kosongkan bila belum ada.</p>
+      <div><label>No. HP (WhatsApp)</label><input id="mUserNoTelp" value="${esc(u.no_telp || '')}" placeholder="cth: 0812xxxxxxxx"></div>
+      <div><label>Email Google</label><input id="mUserEmailGoogle" value="${esc(u.email_google || '')}" placeholder="cth: nama@gmail.com"></div></div>
+      <p class="hint">Nomor HP dipakai untuk pengingat WhatsApp tugas Litmas ke PK; email Google dipakai untuk membagikan draft sprint ke PK. Kosongkan bila belum ada.</p>
       <div class="form-grid"><div><label>Seksi</label><select id="mUserSeksi">${['UMUM', 'BKD', 'BKA'].map(s => `<option ${u.seksi === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
       <div><label>Status</label><select id="mUserAktif"><option value="1" ${u.aktif ? 'selected' : ''}>Aktif</option><option value="0" ${!u.aktif ? 'selected' : ''} ${(saya || satuSatunyaAdmin) ? 'disabled' : ''}>Nonaktif</option></select></div>
       <div><label>Jabatan fungsional (khusus PK)</label><select id="mUserJabatan"><option value="">— PK Pertama (bawaan) —</option>${['PK_PERTAMA', 'PK_MUDA', 'PK_MADYA', 'PK_UTAMA'].map(j => `<option value="${j}" ${u.jabatan_fungsional === j ? 'selected' : ''}>${JABATAN_LABEL_FE[j]}</option>`).join('')}</select></div></div>
@@ -3238,9 +3361,10 @@ async function submitEditUser(id) {
   const jabatanTxt = $('#mUserJabatanTxt').value.trim() || null;
   const bagian = $('#mUserBagian').value.trim() || null;
   const no_telp = $('#mUserNoTelp').value.trim() || null;
+  const email_google = $('#mUserEmailGoogle').value.trim() || null;
   if (!nama) { toast('Nama wajib diisi.', 'err'); return; }
   try {
-    await api('/api/users/' + id, { method: 'PUT', body: JSON.stringify({ nama, nip, peran, seksi, aktif, jabatan_fungsional: jabatan, pangkat_golongan, jabatan: jabatanTxt, bagian, no_telp }) });
+    await api('/api/users/' + id, { method: 'PUT', body: JSON.stringify({ nama, nip, peran, seksi, aktif, jabatan_fungsional: jabatan, pangkat_golongan, jabatan: jabatanTxt, bagian, no_telp, email_google }) });
     closeModal(); toast('User diperbarui.'); show('users');
   } catch (e) { toast(e.message, 'err'); }
 }

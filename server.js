@@ -40,6 +40,14 @@ const Papa = require('papaparse');
 // (FONNTE_TOKEN tetap cadangan). Tanpa token fitur nonaktif dan tidak
 // ada panggilan keluar. Token tidak pernah dikirim utuh ke browser/log.
 const fonnte = require('./lib/fonnte');
+// v1.37 — integrasi sprint Google Docs (backend Apps Script milik
+// Fayhsa): Monalisa mengirim data sprint minimal saat PK ditunjuk,
+// backend mengembalikan URL + DOCX di jawaban permintaan yang sama
+// (Monalisa lokal tidak bisa dijangkau callback cloud). Token rahasia
+// server-side di tabel pengaturan; kegagalan tidak menggagalkan
+// penunjukan dan sprint lokal v1.30 tetap cadangan.
+const sprintApps = require('./lib/sprint-apps-script');
+const crypto = require('crypto');
 
 // v1.16 — kalender hari libur SKB 2026–2027 (libur nasional + cuti
 // bersama; keputusan Fayhsa 12 Des 2026: cuti bersama = hari non-kerja).
@@ -75,7 +83,17 @@ function adalahHariKerja(d) {
 
 const PORT = process.env.PORT || 3000;
 const app = express();
+// v1.37 — callback sprint membawa DOCX base64; batas khusus jalur ini
+// lebih besar dari batas umum. Error parse di jalur ini dijawab umum
+// (tanpa detail internal, aturan 7).
+app.use('/api/sprint/callback', express.json({ limit: '25mb' }));
 app.use(express.json({ limit: '5mb' }));
+app.use((err, req, res, next) => {
+  if (req.path === '/api/sprint/callback' && err && (err.type === 'entity.too.large' || err instanceof SyntaxError)) {
+    return res.status(400).json({ ok: false, error: 'Permintaan tidak valid' });
+  }
+  return next(err);
+});
 app.use(express.urlencoded({ extended: true }));
 app.get('/hari-libur-skb.js', (req, res) => {
   res.type('application/javascript; charset=utf-8');
@@ -1377,6 +1395,48 @@ function migrateV136() {
 }
 migrateV136();
 
+// v1.37 — Integrasi sprint Google Docs (Apps Script): email Google PK
+// (users.email_google, diisi Admin TU di Manajemen User), pengaturan
+// URL + token rahasia di tabel pengaturan (kunci apps_script_url /
+// apps_script_token, pola v1.32), dan log hasil integrasi
+// (sprint_integrasi_log) yang terlihat Admin TU/Kepala. Migrasi
+// idempotent, aman DB legacy TEXT; kolom/tabel baru kosong = perilaku
+// lama utuh (integrasi belum diatur -> penunjukan tercatat DILEWATI,
+// sprint lokal v1.30 tetap jalan). Index request_id untuk idempoten:
+// satu request_id hanya boleh satu baris TERKIRIM (dokumen tidak dobel).
+function migrateV137() {
+  const cols = (t) => { try { return db.prepare(`PRAGMA table_info(${t})`).all().map(c => c.name); } catch (e) { return []; } };
+  try {
+    if (cols('users').length && !cols('users').includes('email_google')) {
+      db.exec('ALTER TABLE users ADD COLUMN email_google TEXT');
+      console.log('Migrasi v1.37: users.email_google ditambahkan');
+    }
+    db.exec(`CREATE TABLE IF NOT EXISTS pengaturan (
+      kunci TEXT PRIMARY KEY,
+      nilai TEXT,
+      diubah_oleh INTEGER REFERENCES users(id),
+      diubah_pada TEXT
+    )`);
+    db.exec(`CREATE TABLE IF NOT EXISTS sprint_integrasi_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      request_id TEXT,
+      jenis TEXT NOT NULL CHECK (jenis IN ('PENUNJUKAN','ALIH_TUGAS','CALLBACK','KIRIM_ULANG')),
+      litmas_id INTEGER REFERENCES litmas(id),
+      tugas_id INTEGER REFERENCES tugas_pk(id),
+      pk_id INTEGER REFERENCES users(id),
+      status TEXT NOT NULL CHECK (status IN ('TERKIRIM','GAGAL','DILEWATI')),
+      alasan TEXT,
+      sprint_url TEXT,
+      dokumen_id INTEGER REFERENCES dokumen(id),
+      wa_status TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+    )`);
+    db.exec('CREATE INDEX IF NOT EXISTS idx_sprint_integrasi_litmas ON sprint_integrasi_log(litmas_id)');
+    db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_sprint_integrasi_request_terkirim ON sprint_integrasi_log(request_id) WHERE status='TERKIRIM' AND request_id IS NOT NULL");
+  } catch (e) { console.log('Migrasi v1.37 dilewati:', e.message); }
+}
+migrateV137();
+
 // ---------- Helper hak akses (v1.7) ----------
 // bolehAkses: baca matriks; null bila baris tidak ada (fallback ke aturan lama).
 const HAK_AKSI_KOLOM = { lihat: 'boleh_lihat', buat: 'boleh_buat', ubah: 'boleh_ubah', hapus: 'boleh_hapus' };
@@ -2048,7 +2108,7 @@ seedUsers();
 
 // ---------- Helpers ----------
 const PERAN_LABEL = { KEPALA: 'Kepala Bapas', KASI: 'Kasi Bimbingan Klien', KASUBSI_REGISTRASI: 'Kasubsi Registrasi', KASUBSI_BIMKEMAS: 'Kasubsi Bimbingan Klien', KASUBSI_BIMKER: 'Kasubsi Bimbingan Kerja', PK: 'Pembimbing Kemasyarakatan', ADMIN_TU: 'Admin TU' };
-function pub(u) { return u ? { id: u.id, username: u.username, nip: u.nip || null, nama: u.nama, peran: u.peran, peran_label: PERAN_LABEL[u.peran], seksi: u.seksi, pangkat_golongan: u.pangkat_golongan || null, jabatan: u.jabatan || null, bagian: u.bagian || null, no_telp: u.no_telp || null, must_change_password: !!u.must_change_password } : null; }
+function pub(u) { return u ? { id: u.id, username: u.username, nip: u.nip || null, nama: u.nama, peran: u.peran, peran_label: PERAN_LABEL[u.peran], seksi: u.seksi, pangkat_golongan: u.pangkat_golongan || null, jabatan: u.jabatan || null, bagian: u.bagian || null, no_telp: u.no_telp || null, email_google: u.email_google || null, must_change_password: !!u.must_change_password } : null; }
 function logAkt(klienId, userId, aksi, detail) {
   db.prepare('INSERT INTO aktivitas (klien_id,user_id,aksi,detail) VALUES (?,?,?,?)').run(sid(klienId), sid(userId), aksi, detail || '');
 }
@@ -3300,10 +3360,10 @@ function kolomPegawai(v) {
 app.get('/api/users', requireAuth, requireMatrix('users', 'lihat', 'KEPALA', 'ADMIN_TU'), (req, res) => {
   // v1.10 — tiap user ikut membawa daftar fungsi tugas yang dipegang
   // (manual + otomatis dari jabatan), dipakai chip fungsi di Manajemen User.
-  res.json(db.prepare('SELECT id,username,nip,nama,peran,seksi,jabatan_fungsional,pangkat_golongan,jabatan,bagian,no_telp,aktif,must_change_password,created_at FROM users ORDER BY id').all().map(u => ({ ...u, peran_label: PERAN_LABEL[u.peran], fungsi: fungsiYangDipegang(u.id) })));
+  res.json(db.prepare('SELECT id,username,nip,nama,peran,seksi,jabatan_fungsional,pangkat_golongan,jabatan,bagian,no_telp,email_google,aktif,must_change_password,created_at FROM users ORDER BY id').all().map(u => ({ ...u, peran_label: PERAN_LABEL[u.peran], fungsi: fungsiYangDipegang(u.id) })));
 });
 app.post('/api/users', requireAuth, requireMatrix('users', 'buat', 'KEPALA', 'ADMIN_TU'), (req, res) => {
-  const { username, password, nama, peran, seksi, jabatan_fungsional, nip, pangkat_golongan, jabatan, bagian, no_telp } = req.body || {};
+  const { username, password, nama, peran, seksi, jabatan_fungsional, nip, pangkat_golongan, jabatan, bagian, no_telp, email_google } = req.body || {};
   if (!username || !password || !nama || !peran) return res.status(400).json({ error: 'Username, password, nama, dan peran wajib diisi' });
   // v1.13 — NIP wajib untuk user baru (login pakai NIP); harus unik.
   const nipBaru = nip !== undefined && nip !== null ? String(nip).trim() : '';
@@ -3329,15 +3389,22 @@ app.post('/api/users', requireAuth, requireMatrix('users', 'buat', 'KEPALA', 'AD
     noTelpBaru = fonnte.normalisasiNoTelp(no_telp);
     if (!noTelpBaru) return res.status(400).json({ error: 'Nomor HP (WhatsApp) tidak valid — gunakan nomor HP Indonesia, contoh 0812xxxxxxxx.' });
   }
+  // v1.37 — Email Google (untuk berbagi draft sprint): opsional,
+  // format email sederhana; tidak valid ditolak ramah.
+  let emailGoogleBaru = null;
+  if (email_google !== undefined && email_google !== null && String(email_google).trim() !== '') {
+    emailGoogleBaru = sprintApps.normalisasiEmailGoogle(email_google);
+    if (!emailGoogleBaru) return res.status(400).json({ error: 'Email Google tidak valid — isi alamat email lengkap, contoh nama@gmail.com.' });
+  }
   try {
-    const info = db.prepare('INSERT INTO users (username,nip,password_hash,nama,peran,seksi,jabatan_fungsional,pangkat_golongan,jabatan,bagian,no_telp,must_change_password) VALUES (?,?,?,?,?,?,?,?,?,?,?,1)').run(username.trim(), nipBaru, bcrypt.hashSync(password, 10), nama.trim(), peran, seksi || 'UMUM', jab, pgBaru, jbBaru, bgBaru, noTelpBaru);
+    const info = db.prepare('INSERT INTO users (username,nip,password_hash,nama,peran,seksi,jabatan_fungsional,pangkat_golongan,jabatan,bagian,no_telp,email_google,must_change_password) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1)').run(username.trim(), nipBaru, bcrypt.hashSync(password, 10), nama.trim(), peran, seksi || 'UMUM', jab, pgBaru, jbBaru, bgBaru, noTelpBaru, emailGoogleBaru);
     res.json({ ok: true, id: info.lastInsertRowid });
   } catch (e) { res.status(400).json({ error: 'Username sudah dipakai' }); }
 });
 app.put('/api/users/:id', requireAuth, requireMatrix('users', 'ubah', 'KEPALA', 'ADMIN_TU'), (req, res) => {
   const target = db.prepare('SELECT * FROM users WHERE id=?').get(req.params.id);
   if (!target) return res.status(404).json({ error: 'User tidak ditemukan' });
-  const { nama, peran, seksi, aktif, jabatan_fungsional, nip, pangkat_golongan, jabatan, bagian, no_telp } = req.body || {};
+  const { nama, peran, seksi, aktif, jabatan_fungsional, nip, pangkat_golongan, jabatan, bagian, no_telp, email_google } = req.body || {};
   const namaBaru = nama !== undefined ? String(nama).trim() : target.nama;
   const peranBaru = peran !== undefined ? peran : target.peran;
   const seksiBaru = seksi !== undefined ? seksi : target.seksi;
@@ -3371,6 +3438,16 @@ app.put('/api/users/:id', requireAuth, requireMatrix('users', 'ubah', 'KEPALA', 
       if (!noTelpBaru) return res.status(400).json({ error: 'Nomor HP (WhatsApp) tidak valid — gunakan nomor HP Indonesia, contoh 0812xxxxxxxx.' });
     }
   }
+  // v1.37 — Email Google: bila dikirim, validasi + normalisasi huruf
+  // kecil; kosong = dikosongkan; tidak dikirim = pertahankan lama.
+  let emailGoogleBaru = target.email_google || null;
+  if (email_google !== undefined) {
+    if (email_google === null || String(email_google).trim() === '') emailGoogleBaru = null;
+    else {
+      emailGoogleBaru = sprintApps.normalisasiEmailGoogle(email_google);
+      if (!emailGoogleBaru) return res.status(400).json({ error: 'Email Google tidak valid — isi alamat email lengkap, contoh nama@gmail.com.' });
+    }
+  }
   if (!namaBaru) return res.status(400).json({ error: 'Nama wajib diisi' });
   if (!PERAN_ALL.includes(peranBaru)) return res.status(400).json({ error: 'Peran tidak dikenal' });
   if (!['UMUM', 'BKD', 'BKA'].includes(seksiBaru)) return res.status(400).json({ error: 'Seksi harus UMUM, BKD, atau BKA' });
@@ -3383,7 +3460,7 @@ app.put('/api/users/:id', requireAuth, requireMatrix('users', 'ubah', 'KEPALA', 
   if (saya && !aktifBaru) return res.status(400).json({ error: 'Anda tidak bisa menonaktifkan akun Anda sendiri' });
   if (targetAdalahSatuSatunyaAdmin && !aktifBaru) return res.status(400).json({ error: 'Ditolak: ini satu-satunya Admin TU aktif — buat Admin TU lain dulu sebelum menonaktifkan' });
   if (targetAdalahSatuSatunyaAdmin && peranBaru !== 'ADMIN_TU') return res.status(400).json({ error: 'Ditolak: ini satu-satunya Admin TU aktif — buat Admin TU lain dulu sebelum mengubah perannya' });
-  db.prepare('UPDATE users SET nama=?, peran=?, seksi=?, aktif=?, jabatan_fungsional=?, nip=?, pangkat_golongan=?, jabatan=?, bagian=?, no_telp=? WHERE id=?').run(namaBaru, peranBaru, seksiBaru, aktifBaru, jabBaru, nipBaru, pgBaru, jbBaru, bgBaru, noTelpBaru, req.params.id);
+  db.prepare('UPDATE users SET nama=?, peran=?, seksi=?, aktif=?, jabatan_fungsional=?, nip=?, pangkat_golongan=?, jabatan=?, bagian=?, no_telp=?, email_google=? WHERE id=?').run(namaBaru, peranBaru, seksiBaru, aktifBaru, jabBaru, nipBaru, pgBaru, jbBaru, bgBaru, noTelpBaru, emailGoogleBaru, req.params.id);
   res.json({ ok: true });
 });
 app.post('/api/users/:id/reset-password', requireAuth, requireMatrix('users', 'ubah', 'KEPALA', 'ADMIN_TU'), (req, res) => {
@@ -7916,6 +7993,11 @@ function validasiLitmasV130(b) {
     if (!/^https:\/\//i.test(u) || /localhost|127\.0\.0\.1/i.test(u)) {
       return 'Tautan sprint harus tautan https yang bisa dibuka PK (mis. Google Docs), bukan tautan lokal.';
     }
+    // v1.37 M1: tautan manual pun tidak boleh menyimpan token rahasia
+    // integrasi sprint, utuh maupun ter-encode berlapis.
+    if (sprintApps.mengandungToken(u, konfigurasiSprintApps().token)) {
+      return 'Tautan sprint tidak sah — ganti dengan tautan dokumen sprint yang benar.';
+    }
   }
   return null;
 }
@@ -8383,16 +8465,16 @@ app.post('/api/pengingat/:id/kirim-ulang', requireAuth, async (req, res) => {
 // tabel aktivitas yang sudah ada (klien_id NULL): siapa + kapan, TANPA
 // nilai token.
 const ADMIN_FONNTE_LIHAT = ['ADMIN_TU', 'KEPALA'];
-function gerbangAdminFonnteLihat(req, res) {
+function gerbangAdminFonnteLihat(req, res, pesan) {
   if (!ADMIN_FONNTE_LIHAT.includes(req.user.peran)) {
-    res.status(403).json({ error: 'Menu Admin Fonnte hanya untuk Admin TU dan Kepala Bapas' });
+    res.status(403).json({ error: pesan || 'Menu Admin Fonnte hanya untuk Admin TU dan Kepala Bapas' });
     return false;
   }
   return true;
 }
-function gerbangAdminFonnteKelola(req, res) {
+function gerbangAdminFonnteKelola(req, res, pesan) {
   if (req.user.peran !== 'ADMIN_TU') {
-    res.status(403).json({ error: 'Hanya Admin TU yang bisa mengelola pengingat WhatsApp' });
+    res.status(403).json({ error: pesan || 'Hanya Admin TU yang bisa mengelola pengingat WhatsApp' });
     return false;
   }
   return true;
@@ -8540,6 +8622,483 @@ app.post('/api/admin-fonnte/log/:id/kirim-ulang', requireAuth, async (req, res) 
   res.json({ ok: true, id: log.id, status: hasil.status, alasan: hasil.alasan });
 });
 
+// ============ v1.37 — Integrasi Sprint Google Docs (Apps Script) ============
+// Rancangan Fayhsa 13 Des 2026 08:27 WIB: template sprint ber-placeholder
+// di Google Docs, alamat template diset di backend Apps Script; saat PK
+// ditunjuk Monalisa mengirim data sprint minimal, backend membuat draft,
+// membagikannya ke email Google PK, mengirim notifikasi WhatsApp link
+// draft dari backend, dan mengembalikan URL + DOCX di jawaban permintaan
+// yang sama (Monalisa lokal tidak bisa dijangkau callback cloud —
+// endpoint callback di bawah disediakan untuk kelengkapan rancangan
+// bila Monalisa kelak terjangkau, ber-token rahasia yang sama).
+// Pengaturan (URL + token) dikelola Admin TU di kartu Admin Fonnte;
+// Kepala hanya melihat status/log; peran lain 403. Token tidak pernah
+// tampil utuh di browser/log/error. Kegagalan/timeout/belum diatur/
+// email PK kosong TIDAK menggagalkan penunjukan: tercatat di
+// sprint_integrasi_log dan sprint lokal v1.30 tetap cadangan.
+// Idempoten: request_id stabil per tugas+PK; satu request_id hanya
+// satu baris TERKIRIM (index unik parsial) sehingga dokumen tidak dobel
+// walau penunjukan diulang, tugas dialihkan bolak-balik, atau callback
+// datang sesudah jawaban langsung. Callback wajib request_id; tugas/PK
+// yang ditunjuk harus ada (400). URL hasil ber-token (utuh maupun
+// ter-encode berlapis) ditolak di lib, field callback (URL + nama
+// dokumen) diredaksi sadar-decode + wa di-whitelist, sehingga token
+// bentuk apa pun tidak tersimpan/terbaca di sprint_url, nama
+// dokumen, maupun log (termasuk tampilan baris log lama). Litmas/klien terarsip
+// (v1.34) dilewati di kedua jalur. Baris TERKIRIM tanpa dokumen_id
+// boleh dikirim ulang khusus mengambil DOCX-nya.
+function pengaturanNilai(kunci) {
+  try {
+    const r = db.prepare('SELECT nilai FROM pengaturan WHERE kunci=?').get(kunci);
+    return r && r.nilai ? String(r.nilai).trim() : '';
+  } catch (e) { return ''; }
+}
+function konfigurasiSprintApps() {
+  const url = pengaturanNilai('apps_script_url');
+  const token = pengaturanNilai('apps_script_token');
+  return { url, token, terkonfigurasi: !!(url && token) };
+}
+function ringkasanSprintApps() {
+  const k = konfigurasiSprintApps();
+  let diubahOleh = null, diubahPada = null;
+  try {
+    const r = db.prepare(`SELECT p.diubah_pada, u.nama AS diubah_nama FROM pengaturan p
+      LEFT JOIN users u ON u.id=p.diubah_oleh
+      WHERE p.kunci IN ('apps_script_url','apps_script_token')
+      ORDER BY p.diubah_pada DESC LIMIT 1`).get();
+    if (r) { diubahOleh = r.diubah_nama || null; diubahPada = r.diubah_pada || null; }
+  } catch (e) { /* abaikan — ringkasan tetap jalan */ }
+  return {
+    terkonfigurasi: k.terkonfigurasi,
+    // URL bukan rahasia dan Admin TU perlu memeriksanya; hanya peran
+    // lihat admin yang menerima ringkasan ini. Token hanya tersamar.
+    url: k.url || null,
+    token: { terpasang: !!k.token, tersamar: fonnte.samarkanToken(k.token) },
+    diubah_oleh: diubahOleh,
+    diubah_pada: diubahPada,
+  };
+}
+function catatLogSprint(o) {
+  // Penjaga terakhir M1: apa pun jalur pemanggilnya (jawaban langsung,
+  // callback, kirim ulang), token rahasia bentuk apa pun (utuh/
+  // ter-encode berlapis) tidak pernah tersimpan di log yang terbaca
+  // Admin TU/Kepala, dan wa_status hanya nilai dikenal.
+  const token = konfigurasiSprintApps().token;
+  const info = db.prepare(`INSERT INTO sprint_integrasi_log
+    (request_id,jenis,litmas_id,tugas_id,pk_id,status,alasan,sprint_url,dokumen_id,wa_status)
+    VALUES (?,?,?,?,?,?,?,?,?,?)`)
+    .run(o.requestId || null, o.jenis, sid(o.litmasId), sid(o.tugasId), sid(o.pkId),
+      o.status,
+      o.alasan ? sprintApps.bersihkanToken(o.alasan, token) : null,
+      o.sprintUrl ? sprintApps.bersihkanToken(o.sprintUrl, token) : null,
+      sid(o.dokumenId), sprintApps.waStatusSah(o.waStatus));
+  return db.prepare('SELECT * FROM sprint_integrasi_log WHERE id=?').get(info.lastInsertRowid);
+}
+function requestIdSprint(tugasId, litmasId, pkId) {
+  return tugasId ? `tugas-${tugasId}-pk-${pkId}` : `litmas-${litmasId}-pk-${pkId}`;
+}
+// Simpan hasil sukses (URL + DOCX) sebagai sprint_url Litmas + dokumen
+// klien (pola uploads existing). Dipakai jawaban langsung DAN callback.
+// Mengembalikan { dokumenId } atau melempar bila penulisan gagal
+// (pemanggil mencatat GAGAL; file yatim dibersihkan di sini).
+function simpanHasilSprint(o) {
+  const litmas = db.prepare('SELECT * FROM litmas WHERE id=?').get(o.litmasId);
+  if (!litmas) throw new Error('Litmas tidak ditemukan');
+  // Penjaga terakhir M1: URL + nama dokumen yang tersimpan tidak boleh
+  // mengandung token bentuk apa pun (utuh/ter-encode berlapis), dari
+  // jalur mana pun hasil ini datang.
+  const token = konfigurasiSprintApps().token;
+  const urlAman = o.url ? sprintApps.bersihkanToken(o.url, token) : null;
+  const docxNamaAman = sprintApps.namaFileDocxAman(
+    sprintApps.bersihkanToken(o.docxNama || '', token), 'Sprint Litmas.docx');
+  let dokumenId = null, namaFile = null;
+  if (o.docx && o.docx.length) {
+    const aman = String(docxNamaAman).replace(/[^a-zA-Z0-9._-]/g, '_');
+    namaFile = `${Date.now()}-sprint-${o.litmasId}-${aman}`;
+    fs.writeFileSync(path.join(__dirname, 'uploads', namaFile), o.docx);
+  }
+  try {
+    db.exec('BEGIN');
+    try {
+      if (namaFile) {
+        const info = db.prepare('INSERT INTO dokumen (klien_id,litmas_id,jenis,nama_asli,nama_file,ukuran,mime,uploaded_by) VALUES (?,?,?,?,?,?,?,?)')
+          .run(sid(litmas.klien_id), sid(litmas.id), 'Sprint Litmas', docxNamaAman,
+            namaFile, o.docx.length, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', sid(o.actorId));
+        dokumenId = info.lastInsertRowid;
+      }
+      if (urlAman) db.prepare('UPDATE litmas SET sprint_url=? WHERE id=?').run(urlAman, litmas.id);
+      db.exec('COMMIT');
+    } catch (e) {
+      try { db.exec('ROLLBACK'); } catch (e2) { /* abaikan */ }
+      throw e;
+    }
+  } catch (e) {
+    if (namaFile) { try { fs.unlinkSync(path.join(__dirname, 'uploads', namaFile)); } catch (e2) { /* abaikan */ } }
+    throw e;
+  }
+  return { dokumenId };
+}
+// Data 15 placeholder sprint dari baris DB (satu tempat pemetaan,
+// mengikuti format-sprint-litmas.md). no_surat_pemohon memakai
+// no_permintaan dan tgl_surat_pemohon memakai tgl_permintaan (kolom
+// surat pemohon tersendiri tidak ada; catatan di README backend).
+function dataPlaceholderSprint(litmas, pk) {
+  const klien = litmas && litmas.klien_id ? db.prepare('SELECT * FROM klien WHERE id=?').get(litmas.klien_id) : null;
+  const penjamin = klien ? penjaminAktifKlien(klien.id) : null;
+  const hariIni = fmtTglID(hariIniLocal());
+  return {
+    nomor_urut: '…..',
+    asal_surat: litmas.pemohon || '',
+    no_surat_pemohon: litmas.no_permintaan || '',
+    tgl_surat_pemohon: litmas.tgl_permintaan ? fmtTglID(litmas.tgl_permintaan) : '',
+    jenis_litmas_label: fonnte.labelJenisBersih(labelJenisLitmas(litmas.jenis_litmas)) || '',
+    nama_klien: klien ? (klien.nama || '') : '',
+    nama_pk: pk ? (pk.nama || '') : '',
+    nip_pk: pk && pk.nip ? pk.nip : '',
+    pangkat_pk: pk && pk.pangkat_golongan ? pk.pangkat_golongan : '',
+    jabatan_pk: pk && pk.jabatan ? pk.jabatan : 'Pembimbing Kemasyarakatan',
+    nama_penjamin: (penjamin && penjamin.nama) || litmas.penjamin_nama || '',
+    alamat_penjamin: (penjamin && penjamin.alamat) || litmas.penjamin_alamat || '',
+    tgl_mulai_pelaksanaan: hariIni,
+    tgl_sprint: hariIni,
+    ttd_kepala: '',
+  };
+}
+const sprintSedangKirim = new Set();
+// Proses satu permintaan sprint sampai tercatat di log. Tidak melempar:
+// semua hasil menjadi baris log TERKIRIM/GAGAL/DILEWATI.
+async function prosesSprintAppsScript(o) {
+  const jenis = o.jenis || (o.alihTugas ? 'ALIH_TUGAS' : 'PENUNJUKAN');
+  const requestId = o.requestId || requestIdSprint(o.tugasId, o.litmasId, o.pkId);
+  const dasar = { requestId, jenis, litmasId: o.litmasId, tugasId: o.tugasId, pkId: o.pkId };
+  try {
+    const litmas = db.prepare('SELECT * FROM litmas WHERE id=?').get(o.litmasId);
+    const pk = db.prepare('SELECT * FROM users WHERE id=?').get(o.pkId);
+    if (!litmas || !pk) {
+      return catatLogSprint({ ...dasar, status: 'DILEWATI', alasan: 'Litmas atau PK tidak ditemukan' });
+    }
+    // Gerbang arsip v1.34 (M3): Litmas/klien terarsip tidak diproses —
+    // penunjukan/alih maupun kirim ulang log lama tidak mengirim data
+    // terarsip ke Google dan tidak menyimpan hasil apa pun.
+    if (litmasAtauKlienTerarsip(litmas)) {
+      return catatLogSprint({ ...dasar, status: 'DILEWATI', alasan: 'Litmas atau klien terarsip — draft sprint dilewati' });
+    }
+    const sudah = db.prepare("SELECT id, dokumen_id FROM sprint_integrasi_log WHERE request_id=? AND status='TERKIRIM' LIMIT 1").get(requestId);
+    // Pengecualian kirim ulang: baris TERKIRIM yang dokumen_id-nya
+    // kosong (DOCX tidak terbaca) boleh diproses lagi khusus untuk
+    // mengambil file Word-nya; baris yang sama diperbarui, bukan
+    // baris TERKIRIM kedua.
+    const ambilDocxSusulan = !!(o.ambilDocxSusulan && sudah && !sudah.dokumen_id);
+    if (sudah && !ambilDocxSusulan) {
+      return catatLogSprint({ ...dasar, status: 'DILEWATI', alasan: 'Draft sprint untuk penunjukan ini sudah dibuat' });
+    }
+    const konfig = konfigurasiSprintApps();
+    if (!konfig.terkonfigurasi) {
+      return catatLogSprint({ ...dasar, status: 'DILEWATI', alasan: 'Integrasi sprint belum diatur Admin TU' });
+    }
+    if (!sprintApps.emailGoogleValid(pk.email_google)) {
+      return catatLogSprint({ ...dasar, status: 'DILEWATI', alasan: 'Email Google PK belum diisi di Manajemen User' });
+    }
+    if (sprintSedangKirim.has(requestId)) {
+      return catatLogSprint({ ...dasar, status: 'DILEWATI', alasan: 'Draft sprint untuk penunjukan ini sedang dibuat' });
+    }
+    sprintSedangKirim.add(requestId);
+    let hasil;
+    try {
+      hasil = await sprintApps.kirimPermintaanSprint({
+        url: konfig.url,
+        token: konfig.token,
+        requestId,
+        emailPk: pk.email_google,
+        noHpPk: fonnte.normalisasiNoTelp(pk.no_telp) || '',
+        data: dataPlaceholderSprint(litmas, pk),
+        // Batas tunggu bisa dipendekkan khusus uji otomatis.
+        timeoutMs: process.env.NODE_ENV === 'test' && process.env.APPS_SCRIPT_TIMEOUT_MS
+          ? Number(process.env.APPS_SCRIPT_TIMEOUT_MS) : undefined,
+      });
+    } finally {
+      sprintSedangKirim.delete(requestId);
+    }
+    if (!hasil.ok) {
+      return catatLogSprint({ ...dasar, status: hasil.dilewati ? 'DILEWATI' : 'GAGAL', alasan: hasil.alasan });
+    }
+    // Diarsipkan selagi backend bekerja: hasil tidak disimpan.
+    const litmasSegar = db.prepare('SELECT * FROM litmas WHERE id=?').get(o.litmasId);
+    if (!litmasSegar || litmasAtauKlienTerarsip(litmasSegar)) {
+      return catatLogSprint({ ...dasar, status: 'DILEWATI', alasan: 'Litmas atau klien terarsip — draft sprint dilewati' });
+    }
+    // Balapan dengan callback/permintaan lain yang sudah menyimpan:
+    // index unik TERKIRIM adalah penjaga terakhir supaya tidak dobel.
+    const sudahLagi = db.prepare("SELECT id, dokumen_id FROM sprint_integrasi_log WHERE request_id=? AND status='TERKIRIM' LIMIT 1").get(requestId);
+    if (sudahLagi && !(ambilDocxSusulan && !sudahLagi.dokumen_id)) {
+      return catatLogSprint({ ...dasar, status: 'DILEWATI', alasan: 'Draft sprint untuk penunjukan ini sudah dibuat', sprintUrl: hasil.url });
+    }
+    const simpan = simpanHasilSprint({
+      litmasId: litmas.id, url: hasil.url, docx: hasil.docx,
+      docxNama: hasil.docxNama, actorId: o.actorId || pk.id,
+    });
+    if (sudahLagi) {
+      // Ambil DOCX susulan: lengkapi baris TERKIRIM yang sama
+      // (dokumen_id yang tadinya kosong), tanpa baris TERKIRIM kedua.
+      const token = konfigurasiSprintApps().token;
+      db.prepare('UPDATE sprint_integrasi_log SET dokumen_id=?, sprint_url=?, wa_status=?, alasan=? WHERE id=?')
+        .run(sid(simpan.dokumenId), sprintApps.bersihkanToken(hasil.url, token),
+          sprintApps.waStatusSah(hasil.wa),
+          hasil.catatan ? sprintApps.bersihkanToken(hasil.catatan, token) : null,
+          sudahLagi.id);
+      return db.prepare('SELECT * FROM sprint_integrasi_log WHERE id=?').get(sudahLagi.id);
+    }
+    try {
+      return catatLogSprint({
+        ...dasar, status: 'TERKIRIM', alasan: hasil.catatan || null,
+        sprintUrl: hasil.url, dokumenId: simpan.dokumenId, waStatus: hasil.wa || null,
+      });
+    } catch (e) {
+      if (/UNIQUE constraint/i.test(String(e && e.message))) {
+        return catatLogSprint({ ...dasar, status: 'DILEWATI', alasan: 'Draft sprint untuk penunjukan ini sudah dibuat', sprintUrl: hasil.url });
+      }
+      throw e;
+    }
+  } catch (e) {
+    console.log('v1.37 sprint integrasi gagal dicatat:', e.message);
+    try {
+      return catatLogSprint({ ...dasar, status: 'GAGAL', alasan: 'Draft sprint gagal dibuat — sprint lokal tetap tersedia, kirim ulang dari log' });
+    } catch (e2) { return null; }
+  }
+}
+// Pemicu penunjukan/alih: fire-and-forget dari handler tugas.
+function picuSprintAppsScript(o) {
+  prosesSprintAppsScript(o).catch(e => console.log('v1.37 sprint integrasi dilewati:', e.message));
+}
+
+// --- API pengaturan + log (pola gerbang v1.32: kelola ADMIN_TU saja,
+//     KEPALA lihat status/log, peran lain 403) ---
+app.get('/api/admin-sprint', requireAuth, (req, res) => {
+  if (!gerbangAdminFonnteLihat(req, res, 'Pengaturan sprint hanya untuk Admin TU dan Kepala Bapas')) return;
+  let audit = [];
+  try {
+    audit = db.prepare(`SELECT a.aksi, a.detail, a.created_at, u.nama AS user_nama
+      FROM aktivitas a LEFT JOIN users u ON u.id=a.user_id
+      WHERE a.klien_id IS NULL AND a.aksi IN ('Pengaturan sprint disimpan','Pengaturan sprint dihapus')
+      ORDER BY a.id DESC LIMIT 20`).all();
+  } catch (e) { audit = []; }
+  res.json({ boleh_kelola: req.user.peran === 'ADMIN_TU', sprint: ringkasanSprintApps(), audit });
+});
+app.put('/api/admin-sprint/pengaturan', requireAuth, (req, res) => {
+  if (!gerbangAdminFonnteKelola(req, res, 'Hanya Admin TU yang bisa mengelola integrasi sprint')) return;
+  const b = req.body && typeof req.body === 'object' ? req.body : {};
+  const adaUrl = b.url !== undefined;
+  const adaToken = b.token !== undefined;
+  if (!adaUrl && !adaToken) {
+    return res.status(400).json({ error: 'Isi alamat layanan sprint dan/atau token rahasia.' });
+  }
+  let urlBaru = null, tokenBaru = null;
+  if (adaUrl) {
+    if (typeof b.url !== 'string' || !sprintApps.urlAppsScriptValid(b.url.trim())) {
+      return res.status(400).json({ error: 'Alamat layanan sprint tidak valid — tempel alamat hasil deploy apa adanya (diawali https://).' });
+    }
+    urlBaru = b.url.trim();
+  }
+  if (adaToken) {
+    if (typeof b.token !== 'string' || b.token.trim().length < 12 || b.token.trim().length > 255 || /\s/.test(b.token.trim())) {
+      return res.status(400).json({ error: 'Token rahasia tidak valid — buat token acak panjang (minimal 12 karakter, tanpa spasi), sama persis dengan di backend sprint.' });
+    }
+    tokenBaru = b.token.trim();
+  }
+  const simpan = db.prepare(`INSERT INTO pengaturan (kunci, nilai, diubah_oleh, diubah_pada)
+    VALUES (?, ?, ?, datetime('now','localtime'))
+    ON CONFLICT(kunci) DO UPDATE SET nilai=excluded.nilai, diubah_oleh=excluded.diubah_oleh, diubah_pada=excluded.diubah_pada`);
+  if (urlBaru) simpan.run('apps_script_url', urlBaru, sid(req.user.id));
+  if (tokenBaru) simpan.run('apps_script_token', tokenBaru, sid(req.user.id));
+  logAkt(null, req.user.id, 'Pengaturan sprint disimpan',
+    `Pengaturan integrasi sprint diperbarui oleh Admin TU (${[urlBaru ? 'alamat layanan' : null, tokenBaru ? 'token rahasia' : null].filter(Boolean).join(' + ')}; nilai token tidak dicatat).`);
+  res.json({ ok: true, sprint: ringkasanSprintApps() });
+});
+app.delete('/api/admin-sprint/pengaturan', requireAuth, (req, res) => {
+  if (!gerbangAdminFonnteKelola(req, res, 'Hanya Admin TU yang bisa mengelola integrasi sprint')) return;
+  const info = db.prepare("DELETE FROM pengaturan WHERE kunci IN ('apps_script_url','apps_script_token')").run();
+  const terhapus = Number(info.changes) > 0;
+  if (terhapus) {
+    logAkt(null, req.user.id, 'Pengaturan sprint dihapus',
+      'Alamat layanan dan token rahasia integrasi sprint dihapus oleh Admin TU (nilai tidak dicatat).');
+  }
+  res.json({ ok: true, terhapus, sprint: ringkasanSprintApps() });
+});
+app.get('/api/admin-sprint/log', requireAuth, (req, res) => {
+  if (!gerbangAdminFonnteLihat(req, res, 'Log sprint hanya untuk Admin TU dan Kepala Bapas')) return;
+  const STATUS_SAH = ['TERKIRIM', 'GAGAL', 'DILEWATI'];
+  let where = '1=1'; const params = [];
+  if (STATUS_SAH.includes(req.query.status)) { where += ' AND s.status=?'; params.push(req.query.status); }
+  const { page, limit, offset } = pageParams(req);
+  const total = db.prepare(`SELECT COUNT(*) c FROM sprint_integrasi_log s WHERE ${where}`).get(...params).c;
+  const tokenLog = konfigurasiSprintApps().token;
+  const rows = db.prepare(`SELECT s.id,s.jenis,s.litmas_id,s.tugas_id,s.pk_id,s.status,s.alasan,s.sprint_url,s.dokumen_id,s.wa_status,s.created_at,
+      u.nama AS pk_nama, l.no_permintaan AS litmas_no, k.nama AS klien_nama,
+      (CASE WHEN l.arsip_pada IS NOT NULL OR k.arsip_pada IS NOT NULL THEN 1 ELSE 0 END) AS sprint_terarsip
+    FROM sprint_integrasi_log s
+    LEFT JOIN users u ON u.id=s.pk_id
+    LEFT JOIN litmas l ON l.id=s.litmas_id
+    LEFT JOIN klien k ON k.id=l.klien_id
+    WHERE ${where} ORDER BY s.id DESC LIMIT ? OFFSET ?`).all(...params, limit, offset)
+    .map(r => {
+      const { sprint_terarsip, ...baris } = r;
+      return {
+        ...baris,
+        // Baris lama pun tidak boleh menampilkan token bentuk apa pun
+        // (utuh/ter-encode berlapis) ke Admin TU/Kepala; wa_status
+        // hanya nilai dikenal.
+        alasan: baris.alasan ? sprintApps.bersihkanToken(baris.alasan, tokenLog) : baris.alasan,
+        sprint_url: baris.sprint_url ? sprintApps.bersihkanToken(baris.sprint_url, tokenLog) : baris.sprint_url,
+        wa_status: sprintApps.waStatusSah(baris.wa_status),
+        // TERKIRIM tanpa dokumen_id (file Word tidak terbaca) boleh
+        // dikirim ulang untuk mengambil DOCX-nya; data terarsip tidak.
+        bisa_kirim_ulang: req.user.peran === 'ADMIN_TU' && !sprint_terarsip
+          && !!r.litmas_id && !!r.pk_id
+          && (r.status !== 'TERKIRIM' || !r.dokumen_id),
+      };
+    });
+  res.json({ rows, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) });
+});
+app.post('/api/admin-sprint/log/:id/kirim-ulang', requireAuth, async (req, res) => {
+  if (!gerbangAdminFonnteKelola(req, res, 'Hanya Admin TU yang bisa mengelola integrasi sprint')) return;
+  const log = db.prepare('SELECT * FROM sprint_integrasi_log WHERE id=?').get(req.params.id);
+  if (!log) return res.status(404).json({ error: 'Catatan sprint tidak ditemukan' });
+  // TERKIRIM yang sudah ber-dokumen tidak dikirim ulang; TERKIRIM
+  // tanpa dokumen_id boleh, khusus untuk mengambil file Word-nya.
+  // Litmas/klien terarsip ditolak di prosesSprintAppsScript (log
+  // DILEWATI, data terarsip tidak dikirim ke Google).
+  if (log.status === 'TERKIRIM' && log.dokumen_id) return res.status(400).json({ error: 'Draft sprint ini sudah dibuat' });
+  if (!log.litmas_id || !log.pk_id) return res.status(400).json({ error: 'Catatan ini tidak bisa dikirim ulang' });
+  const hasil = await prosesSprintAppsScript({
+    jenis: 'KIRIM_ULANG', litmasId: log.litmas_id, tugasId: log.tugas_id,
+    pkId: log.pk_id, requestId: log.request_id || undefined, actorId: req.user.id,
+    ambilDocxSusulan: log.status === 'TERKIRIM' && !log.dokumen_id,
+  });
+  res.json({ ok: true, id: hasil ? hasil.id : null, status: hasil ? hasil.status : 'GAGAL', alasan: hasil ? hasil.alasan : null });
+});
+
+// --- Callback ber-token (kelengkapan rancangan Fayhsa) ---
+// Backend sprint boleh mengirim balik { secret, request_id, litmas_id,
+// tugas_id, pk_id, url, docx_base64, docx_nama } bila Monalisa kelak
+// terjangkau dari cloud. Token salah/belum diatur -> 401 umum; token
+// tidak pernah ditampilkan. Idempoten per request_id seperti jalur
+// jawaban langsung.
+function tokenSprintCocok(kiriman) {
+  const token = konfigurasiSprintApps().token;
+  if (!token || typeof kiriman !== 'string' || !kiriman) return false;
+  const a = Buffer.from(kiriman);
+  const b = Buffer.from(token);
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+app.post('/api/sprint/callback', (req, res) => {
+  const b = req.body && typeof req.body === 'object' ? req.body : {};
+  if (!tokenSprintCocok(b.secret !== undefined ? b.secret : b.token)) {
+    return res.status(401).json({ ok: false, error: 'Tidak diizinkan' });
+  }
+  const token = konfigurasiSprintApps().token;
+  // request_id WAJIB (M2): tanpa itu idempotensi tidak bisa dijaga dan
+  // callback berulang membuat dokumen dobel.
+  const requestId = typeof b.request_id === 'string' ? b.request_id.trim().slice(0, 128) : '';
+  if (!requestId) {
+    return res.status(400).json({ ok: false, error: 'request_id wajib diisi' });
+  }
+  // Id yang dikirim harus bilangan bulat positif; bentuk lain ditolak
+  // 400 di sini, bukan meledak jadi 500 di query/simpan dokumen.
+  const idSah = (v) => {
+    if (v === null || v === undefined || v === '') return null;
+    const n = Number(v);
+    return Number.isInteger(n) && n > 0 ? n : NaN;
+  };
+  let litmasId = idSah(b.litmas_id);
+  let tugasId = idSah(b.tugas_id);
+  let pkId = idSah(b.pk_id);
+  if (Number.isNaN(litmasId) || Number.isNaN(tugasId) || Number.isNaN(pkId)) {
+    return res.status(400).json({ ok: false, error: 'Data callback tidak valid' });
+  }
+  // request_id bentuk tugas-<id>-pk-<id> / litmas-<id>-pk-<id> cukup
+  // untuk menemukan Litmas/PK bila field id tidak dikirim.
+  const mTugas = /^tugas-(\d+)-pk-(\d+)$/.exec(requestId);
+  const mLitmas = /^litmas-(\d+)-pk-(\d+)$/.exec(requestId);
+  if (!tugasId && mTugas) tugasId = Number(mTugas[1]);
+  if (!pkId && (mTugas || mLitmas)) pkId = Number((mTugas || mLitmas)[2]);
+  if (!litmasId && mLitmas) litmasId = Number(mLitmas[1]);
+  // Tugas/PK yang ditunjuk harus ada (400, bukan 500, tanpa dokumen
+  // yatim) — diperiksa sebelum Litmas supaya request_id yang menunjuk
+  // tugas tidak ada tidak menyamar jadi 404 Litmas.
+  if (tugasId) {
+    const t = db.prepare('SELECT * FROM tugas_pk WHERE id=?').get(tugasId);
+    if (!t) return res.status(400).json({ ok: false, error: 'Tugas pada request_id tidak ditemukan' });
+    if (litmasId && Number(t.litmas_id) !== litmasId) {
+      return res.status(400).json({ ok: false, error: 'Tugas pada request_id bukan untuk Litmas ini' });
+    }
+    if (!litmasId) litmasId = t.litmas_id ? Number(t.litmas_id) : null;
+    if (!litmasId) return res.status(400).json({ ok: false, error: 'Tugas pada request_id tidak tertaut Litmas' });
+  }
+  if (pkId && !db.prepare('SELECT id FROM users WHERE id=?').get(pkId)) {
+    return res.status(400).json({ ok: false, error: 'PK pada request_id tidak ditemukan' });
+  }
+  const litmas = litmasId ? db.prepare('SELECT * FROM litmas WHERE id=?').get(litmasId) : null;
+  if (!litmas) return res.status(404).json({ ok: false, error: 'Litmas tidak ditemukan' });
+  const dasar = { requestId, jenis: 'CALLBACK', litmasId: litmas.id, tugasId, pkId };
+  // Gerbang arsip v1.34 (M3): hasil untuk Litmas/klien terarsip tidak
+  // disimpan; tercatat DILEWATI supaya terlihat di log.
+  if (litmasAtauKlienTerarsip(litmas)) {
+    catatLogSprint({ ...dasar, status: 'DILEWATI', alasan: 'Litmas atau klien terarsip — draft sprint dilewati' });
+    return res.status(409).json({ ok: false, error: 'Litmas atau klien terarsip — draft sprint tidak disimpan' });
+  }
+  // M1: token yang digemakan layanan diredaksi sadar-decode dari URL
+  // + nama file sebelum disimpan/ditampilkan — bentuk utuh, ter-
+  // encode, maupun double-encoded sama-sama tertangkap; sisa yang
+  // masih mengandung token ditolak. wa hanya nilai yang dikenal.
+  const urlMentah = typeof (b.url || b.sprint_url) === 'string' ? String(b.url || b.sprint_url).trim() : '';
+  const url = sprintApps.bersihkanToken(urlMentah, token);
+  if (url && (!/^https:\/\//i.test(url) || /localhost|127\.0\.0\.1/i.test(url) || url.length > 1000
+    || sprintApps.mengandungToken(url, token))) {
+    return res.status(400).json({ ok: false, error: 'Tautan dokumen tidak sah' });
+  }
+  const docx = sprintApps.dekodeDocxBase64(b.docx_base64);
+  if (!url && !docx) {
+    return res.status(400).json({ ok: false, error: 'Kirim tautan dokumen dan/atau file Word sprint' });
+  }
+  const docxNama = sprintApps.namaFileDocxAman(
+    sprintApps.bersihkanToken(b.docx_nama || '', token), 'Sprint Litmas.docx');
+  const waStatus = sprintApps.waStatusSah(b.wa);
+  const sudah = db.prepare("SELECT id, dokumen_id FROM sprint_integrasi_log WHERE request_id=? AND status='TERKIRIM' LIMIT 1").get(requestId);
+  if (sudah && (sudah.dokumen_id || !docx)) {
+    catatLogSprint({ ...dasar, status: 'DILEWATI', alasan: 'Draft sprint untuk penunjukan ini sudah dibuat', sprintUrl: url || null });
+    return res.json({ ok: true, duplikat: true });
+  }
+  try {
+    const simpan = simpanHasilSprint({
+      litmasId: litmas.id, url: url || null, docx,
+      docxNama, actorId: pkId || null,
+    });
+    if (sudah) {
+      // Baris TERKIRIM yang dokumen_id-nya kosong dilengkapi DOCX
+      // susulan ini; baris yang sama diperbarui, bukan dobel.
+      db.prepare('UPDATE sprint_integrasi_log SET dokumen_id=?, sprint_url=COALESCE(?,sprint_url), wa_status=?, alasan=NULL WHERE id=?')
+        .run(sid(simpan.dokumenId), url || null, waStatus, sudah.id);
+      return res.json({ ok: true, dokumen_id: simpan.dokumenId });
+    }
+    try {
+      catatLogSprint({
+        ...dasar, status: 'TERKIRIM',
+        alasan: docx ? null : 'Tautan sprint tersimpan, tetapi file Word-nya tidak terbaca',
+        sprintUrl: url || null, dokumenId: simpan.dokumenId,
+        waStatus,
+      });
+    } catch (e) {
+      if (/UNIQUE constraint/i.test(String(e && e.message))) return res.json({ ok: true, duplikat: true });
+      throw e;
+    }
+    return res.json({ ok: true, dokumen_id: simpan.dokumenId });
+  } catch (e) {
+    console.log('v1.37 callback sprint gagal:', e.message);
+    return res.status(500).json({ ok: false, error: 'Draft sprint gagal disimpan' });
+  }
+});
+
 // ---------- Tugas PK ----------
 const TUGAS_BUAT_ROLES = ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'ADMIN_TU'];
 const TUGAS_ALIH_ROLES = ['KEPALA', 'KASI', 'ADMIN_TU', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'];
@@ -8651,6 +9210,10 @@ app.post('/api/tugas', requireAuth, requireMatrixOrFungsi('tugas-pk', 'buat', ['
       generateSprint({ litmas: litmasRow, tugasId: info.lastInsertRowid, alurId: tugasBaru ? tugasBaru.alur_id : null, pkId: b.pk_id, actorId: req.user.id });
     } catch (e) { console.log('v1.30 sprint gagal dibuat (tugas tetap jadi):', e.message); }
     picuPengingatPenunjukan({ litmasId: b.litmas_id, tugasId: info.lastInsertRowid, pkId: b.pk_id, alihTugas: false });
+    // v1.37 — draft sprint Google Docs (bila integrasi diatur Admin
+    // TU): fire-and-forget, kegagalan tercatat di log integrasi dan
+    // tidak menggagalkan penunjukan.
+    picuSprintAppsScript({ litmasId: b.litmas_id, tugasId: info.lastInsertRowid, pkId: b.pk_id, alihTugas: false, actorId: req.user.id });
   }
   res.json({ ok: true, id: info.lastInsertRowid, deadline, surat_tugas: suratTugasBaru });
 });
@@ -8732,6 +9295,9 @@ app.put('/api/tugas/:id', requireAuth, (req, res) => {
         if (litmasAlih) generateSprint({ litmas: litmasAlih, tugasId: t.id, alurId: t.alur_id || null, pkId: b.pk_id, actorId: req.user.id });
       } catch (e) { console.log('v1.30 sprint alih tugas dilewati:', e.message); }
       picuPengingatPenunjukan({ litmasId: t.litmas_id, tugasId: t.id, pkId: b.pk_id, alihTugas: true });
+      // v1.37 — PK baru menerima draft sprint atas namanya sendiri
+      // (request_id per tugas+PK, jadi tidak menimpa sprint PK lama).
+      picuSprintAppsScript({ litmasId: t.litmas_id, tugasId: t.id, pkId: b.pk_id, alihTugas: true, actorId: req.user.id });
     }
     return res.json({ ok: true });
   }
