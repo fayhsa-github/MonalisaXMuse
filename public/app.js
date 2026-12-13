@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.43';
+const APP_VERSION = 'v1.44';
 let ME = null, REFS = {}, KLIEN = [], PKLIST = [];
 let ALASAN_PENCABUTAN = [];
 const DEFAULT_ALASAN_PENCABUTAN = [
@@ -647,6 +647,30 @@ function kodeRegisterLitmas(jenisKode, namaJenis, kategori) {
 // (idempotent) agar tetap bekerja walau form di-render ulang.
 // inputId: input pasal; infoId: elemen info; tindakId: select tindak pidana;
 // hiddenId: input hidden ref_tindak_pidana_id.
+// v1.44 — label referensi tindak pidana dua lapis: nama baku + penanda
+// Historis + padanan aktifnya (pasal historis tidak diganti diam-diam).
+function labelRefTindakPidana(r) {
+  if (!r) return '—';
+  let t = r.nama_baku || r.tindak_pidana || r.perkara || '—';
+  if (r.status === 'HISTORIS') {
+    t += ' (historis)';
+    if (r.padanan_pasal) t += ' → padanan Pasal ' + r.padanan_pasal + (r.padanan_ayat ? ' ayat (' + r.padanan_ayat + ')' : '') + ' ' + (r.padanan_undang_undang || '');
+    else if (r.padanan && r.padanan.pasal) t += ' → padanan Pasal ' + r.padanan.pasal + (r.padanan.ayat ? ' ayat (' + r.padanan.ayat + ')' : '') + ' ' + (r.padanan.undang_undang || '');
+  }
+  return t;
+}
+function pasalRefHTML(ref, pasalTeks) {
+  const dasar = pasalTeks || (ref && ref.pasal ? 'Pasal ' + ref.pasal + (ref.ayat ? ' ayat (' + ref.ayat + ')' : '') : '-');
+  if (!ref) return esc(dasar);
+  let t = esc(dasar);
+  if (ref.undang_undang) t += ' ' + esc(ref.undang_undang);
+  if (ref.status === 'HISTORIS') {
+    t += ' <span class="badge slate">historis</span>';
+    const p = ref.padanan;
+    if (p && p.pasal) t += `<div class="meta">Padanan berlaku: Pasal ${esc(p.pasal)}${p.ayat ? ' ayat (' + esc(p.ayat) + ')' : ''} ${esc(p.undang_undang || '')}${p.nama_baku ? ' — ' + esc(p.nama_baku) : ''}</div>`;
+  }
+  return t;
+}
 function pasangAutocompletePasal(inputId, infoId, tindakId, hiddenId) {
   const inp = document.getElementById(inputId);
   if (!inp || inp.dataset.pasalBound) return;
@@ -660,8 +684,8 @@ function pasangAutocompletePasal(inputId, infoId, tindakId, hiddenId) {
     if (!dl) return;
     if (q.length < 1) { dl.innerHTML = ''; return; }
     try {
-      const d = await api('/api/ref/tindak-pidana?q=' + encodeURIComponent(q) + '&limit=10');
-      dl.innerHTML = (d.rows || []).map(r => `<option value="Pasal ${esc(r.pasal || '')} (${esc(r.undang_undang || '')})">${esc((r.tindak_pidana || r.perkara || '') + (r.kategori_nama ? ' — ' + r.kategori_nama : ''))}</option>`).join('');
+      const d = await api('/api/ref/tindak-pidana?q=' + encodeURIComponent(q) + '&limit=10&untuk_form=1');
+      dl.innerHTML = (d.rows || []).map(r => `<option value="Pasal ${esc(r.pasal || '')}${r.ayat ? ' ayat (' + esc(r.ayat) + ')' : ''} (${esc(r.undang_undang || '')})">${esc(labelRefTindakPidana(r))}</option>`).join('');
     } catch (e) { /* abaikan */ }
   }, 300));
   inp.addEventListener('change', () => pilihPasalDariInput(inputId, infoId, tindakId, hiddenId));
@@ -677,11 +701,11 @@ async function pilihPasalDariInput(inputId, infoId, tindakId, hiddenId) {
   const uu = m ? m[2] : '';
   if (!pasal) { setInfo(''); return; }
   try {
-    const d = await api('/api/ref/tindak-pidana?q=' + encodeURIComponent(pasal) + '&limit=20');
+    const d = await api('/api/ref/tindak-pidana?q=' + encodeURIComponent(pasal) + '&limit=20&untuk_form=1');
     const rows = (d.rows || []).filter(r => String(r.pasal || '').toLowerCase() === pasal.toLowerCase());
     if (!rows.length) { setInfo('Pasal ' + pasal + ' tidak ada di referensi tindak pidana — disimpan apa adanya; lengkapi di menu Data Referensi.'); return; }
     const r = (uu && rows.find(x => (x.undang_undang || '').toLowerCase().includes(uu.toLowerCase()))) || rows[0];
-    inp.value = `Pasal ${r.pasal} ${r.undang_undang || ''}`.trim();
+    inp.value = `Pasal ${r.pasal}${r.ayat ? ' ayat (' + r.ayat + ')' : ''} ${r.undang_undang || ''}`.trim();
     if (hiddenId) { const h = document.getElementById(hiddenId); if (h) h.value = r.id; }
     if (tindakId) {
       const sel = document.getElementById(tindakId);
@@ -690,7 +714,7 @@ async function pilihPasalDariInput(inputId, infoId, tindakId, hiddenId) {
         if (cocok) sel.value = cocok.value;
       }
     }
-    setInfo(`Pasal ${r.pasal} ${r.undang_undang || ''} → ${r.tindak_pidana || r.perkara || '—'}${r.kategori_nama ? ' (Kategori: ' + r.kategori_nama + ')' : ''}${rows.length > 1 ? ' — ada ' + rows.length + ' UU untuk pasal ini; bila UU salah, ketik "Pasal ' + r.pasal + ' (UU …)" lalu pilih lagi.' : ''}`);
+    setInfo(`Pasal ${r.pasal}${r.ayat ? ' ayat (' + r.ayat + ')' : ''} ${r.undang_undang || ''} → ${labelRefTindakPidana(r)}${rows.length > 1 ? ' — ada ' + rows.length + ' aturan untuk pasal ini; bila aturan salah, ketik "Pasal ' + r.pasal + ' (UU …)" lalu pilih lagi.' : ''}`);
   } catch (e) { setInfo(''); }
 }
 function opt(list, val, label) { return '<option value="">— Pilih —</option>' + (list || []).map(x => `<option value="${x.id}" ${String(x.id) === String(val) ? 'selected' : ''}>${esc(x[label || 'nama'])}</option>`).join(''); }
@@ -1747,7 +1771,7 @@ function tabBodyHTML(k, ks, ksPct) {
         ${pen.penjamin_tempat_tgl_lahir ? `<dt>Tempat, tgl lahir</dt><dd>${esc(pen.penjamin_tempat_tgl_lahir)}</dd>` : ''}${(pen.penjamin_telp || pen.penjamin_hp) ? `<dt>No telp</dt><dd>${esc(pen.penjamin_telp || pen.penjamin_hp)}</dd>` : ''}
         <dt>Pernyataan</dt><dd>${pen.penjamin_pernyataan ? 'Surat pernyataan kesanggupan sudah diterima' : 'Belum ada pernyataan'}</dd></dl>`}
         <div class="section-label">Perkara</div><dl class="kv">
-        <dt>Tindak pidana</dt><dd>${esc(k.tindak_nama || '-')}</dd><dt>Pasal</dt><dd>${esc(k.pasal || '-')}</dd>
+        <dt>Tindak pidana</dt><dd>${esc(k.tindak_nama || (k.ref_tindak_pidana && (k.ref_tindak_pidana.nama_baku || k.ref_tindak_pidana.perkara)) || '-')}</dd><dt>Pasal</dt><dd>${pasalRefHTML(k.ref_tindak_pidana, k.pasal ? 'Pasal ' + k.pasal : null)}</dd>
         <dt>Lama pidana</dt><dd>${esc(k.lama_pidana || '-')}</dd>
         <dt>Instansi penahan</dt><dd>${esc(k.instansi_penahan || '-')}</dd>
         <dt>No laporan polisi</dt><dd>${esc(k.no_laporan_polisi || '-')}</dd>
@@ -1796,7 +1820,7 @@ function tabBodyHTML(k, ks, ksPct) {
   }
   if (CUR_TAB === 'litmas') return `
     <div class="card-head"><h3>Litmas — Penelitian Kemasyarakatan</h3>${bisaBuatLitmas() ? `<button class="primary sm noprint" onclick="openLitmasModal(${k.id})">+ Tambah Litmas</button>` : ''}</div>
-    ${(k.litmas || []).length ? k.litmas.map(l => { const jl = jenisLitmasByKode(l.jenis_litmas); return `<div class="list-row"><div class="grow"><b>${esc(l.no_permintaan || 'Tanpa nomor')}</b> ${statusBadge(l.status_tampilan || l.status)} ${l.dianggap_selesai ? '<span class="badge slate" title="Litmas tahun lalu (sebelum 2027) dianggap sudah selesai — status di berkas tidak diubah">Litmas lalu</span>' : ''} ${l.kelengkapan ? `<span class="badge ${l.kelengkapan === 'Lengkap' ? '' : 'danger'}">Kelengkapan: ${esc(l.kelengkapan)}</span>` : ''} ${l.sisa_hari_kerja !== undefined && l.sisa_hari_kerja !== null ? sisaHariKerjaBadge(l.sisa_hari_kerja) : ''}<div class="meta">${l.jenis_litmas ? esc(jl ? jl.nama : l.jenis_litmas) + (jl ? ' • ' + jl.hari_kerja + ' hari kerja' : '') + ' • ' : ''}Pemohon: ${esc(l.pemohon || '-')} • Permintaan ${fmtTgl(l.tgl_permintaan)} • Diterima ${fmtTgl(l.tgl_diterima)} • Deadline ${fmtTgl(l.deadline)} ${urgencyBadge(l.deadline)}</div><div class="meta">Jalur KUHAP: ${esc(l.jalur_kuhap || '-')}</div>${l.pasal54 ? `<div class="meta">Pasal 54: ${esc(l.pasal54)}</div>` : ''}${l.penjamin_nama ? `<div class="meta">Penjamin (tahap Litmas): ${esc(l.penjamin_nama)}${l.penjamin_pernyataan ? ' • pernyataan diterima' : ''}</div>` : ''}${l.penilaian_mutu ? `<div class="meta">Penilaian mutu: ${esc(l.penilaian_mutu)}</div>` : ''}${l.rekomendasi ? `<div class="meta"><b>Rekomendasi:</b> ${esc(l.rekomendasi)}</div>` : ''}${l.terkirim_srikandi ? `<div class="meta">Terkirim Srikandi${l.tgl_kirim_srikandi ? ' (' + fmtTgl(l.tgl_kirim_srikandi) + ')' : ''}${l.finalisasi_status ? ' • Finalisasi: ' + esc(l.finalisasi_status) : ''}</div>` : ''}${l.terkirim_srikandi && l.finalisasi_status === 'SELESAI' && !l.registrasi_b1_id ? `<div style="margin-top:6px"><button class="gold sm noprint" onclick="openRegistrasiB1Modal(${l.finalisasi_id}, ${k.id})">Lanjutkan ke Registrasi Klien Aktif →</button></div>` : ''}${l.registrasi_b1_id ? `<div class="meta">Sudah diregistrasi sebagai klien aktif — <a href="#" onclick="event.preventDefault(); show('registrasi',${l.registrasi_b1_id})">Registrasi #${l.registrasi_b1_id}</a></div>` : ''}${l.pengingat_terakhir ? `<div class="meta">${pengingatBadge(l.pengingat_terakhir)}</div>` : ''}</div><div class="btn-row">${sprintButtonsHTML(l.id, l.sprint)}<button class="ghost sm noprint" onclick="openLitmasModal(${k.id}, ${l.id})">Perbarui</button>${bisaArsip() ? `<button class="ghost sm noprint" onclick="openArsipModal('litmas', ${l.id}, '${esc(l.no_permintaan || 'Litmas')}', 'profil')">Arsipkan</button>` : ''}</div></div>`; }).join('') : emptyState('📄', 'Belum ada Litmas', 'Litmas dibuat Registrasi atas permintaan pengadilan, Lapas, atau Rutan.', bisaBuatLitmas() ? `<p><button class="primary sm" onclick="openLitmasModal(${k.id})">+ Tambah Litmas pertama</button></p>` : '')}`;
+    ${(k.litmas || []).length ? k.litmas.map(l => { const jl = jenisLitmasByKode(l.jenis_litmas); return `<div class="list-row"><div class="grow"><b>${esc(l.no_permintaan || 'Tanpa nomor')}</b> ${statusBadge(l.status_tampilan || l.status)} ${l.dianggap_selesai ? '<span class="badge slate" title="Litmas tahun lalu (sebelum 2027) dianggap sudah selesai — status di berkas tidak diubah">Litmas lalu</span>' : ''} ${l.kelengkapan ? `<span class="badge ${l.kelengkapan === 'Lengkap' ? '' : 'danger'}">Kelengkapan: ${esc(l.kelengkapan)}</span>` : ''} ${l.sisa_hari_kerja !== undefined && l.sisa_hari_kerja !== null ? sisaHariKerjaBadge(l.sisa_hari_kerja) : ''}<div class="meta">${l.jenis_litmas ? esc(jl ? jl.nama : l.jenis_litmas) + (jl ? ' • ' + jl.hari_kerja + ' hari kerja' : '') + ' • ' : ''}Pemohon: ${esc(l.pemohon || '-')} • Permintaan ${fmtTgl(l.tgl_permintaan)} • Diterima ${fmtTgl(l.tgl_diterima)} • Deadline ${fmtTgl(l.deadline)} ${urgencyBadge(l.deadline)}</div>${l.pasal || l.ref_tindak_pidana ? `<div class="meta">Pasal: ${pasalRefHTML(l.ref_tindak_pidana, l.pasal ? 'Pasal ' + l.pasal : null)}</div>` : ''}<div class="meta">Jalur KUHAP: ${esc(l.jalur_kuhap || '-')}</div>${l.pasal54 ? `<div class="meta">Pasal 54: ${esc(l.pasal54)}</div>` : ''}${l.penjamin_nama ? `<div class="meta">Penjamin (tahap Litmas): ${esc(l.penjamin_nama)}${l.penjamin_pernyataan ? ' • pernyataan diterima' : ''}</div>` : ''}${l.penilaian_mutu ? `<div class="meta">Penilaian mutu: ${esc(l.penilaian_mutu)}</div>` : ''}${l.rekomendasi ? `<div class="meta"><b>Rekomendasi:</b> ${esc(l.rekomendasi)}</div>` : ''}${l.terkirim_srikandi ? `<div class="meta">Terkirim Srikandi${l.tgl_kirim_srikandi ? ' (' + fmtTgl(l.tgl_kirim_srikandi) + ')' : ''}${l.finalisasi_status ? ' • Finalisasi: ' + esc(l.finalisasi_status) : ''}</div>` : ''}${l.terkirim_srikandi && l.finalisasi_status === 'SELESAI' && !l.registrasi_b1_id ? `<div style="margin-top:6px"><button class="gold sm noprint" onclick="openRegistrasiB1Modal(${l.finalisasi_id}, ${k.id})">Lanjutkan ke Registrasi Klien Aktif →</button></div>` : ''}${l.registrasi_b1_id ? `<div class="meta">Sudah diregistrasi sebagai klien aktif — <a href="#" onclick="event.preventDefault(); show('registrasi',${l.registrasi_b1_id})">Registrasi #${l.registrasi_b1_id}</a></div>` : ''}${l.pengingat_terakhir ? `<div class="meta">${pengingatBadge(l.pengingat_terakhir)}</div>` : ''}</div><div class="btn-row">${sprintButtonsHTML(l.id, l.sprint)}<button class="ghost sm noprint" onclick="openLitmasModal(${k.id}, ${l.id})">Perbarui</button>${bisaArsip() ? `<button class="ghost sm noprint" onclick="openArsipModal('litmas', ${l.id}, '${esc(l.no_permintaan || 'Litmas')}', 'profil')">Arsipkan</button>` : ''}</div></div>`; }).join('') : emptyState('📄', 'Belum ada Litmas', 'Litmas dibuat Registrasi atas permintaan pengadilan, Lapas, atau Rutan.', bisaBuatLitmas() ? `<p><button class="primary sm" onclick="openLitmasModal(${k.id})">+ Tambah Litmas pertama</button></p>` : '')}`;
   if (CUR_TAB === 'pendampingan') return pendampinganSectionHTML(k);
   if (CUR_TAB === 'jadwal') return `
     <div class="card-head"><h3>Jadwal — Wajib Lapor / Home Visit / Konseling</h3><button class="primary sm noprint" onclick="openJadwalModal(${k.id})">+ Tambah Jadwal</button></div>
@@ -2720,15 +2744,18 @@ async function renderReferensi(v) {
 const KATEGORI_TP_LABEL = { 1: 'Politik / Makar / Keamanan Negara', 2: 'Pidana Khusus (UU sektoral, korupsi, terorisme, pembunuhan)', 3: 'Pemalsuan / Penipuan / Kesusilaan / Mata Uang', 4: 'Terhadap Orang & Lalu Lintas', 5: 'Ketertiban / Harta Benda', 6: 'Pelanggaran / Penadahan / Perjudian', 7: 'Ketentuan Umum Pidana' };
 const REF_BARU_CFG = {
   'tindak-pidana': { label: 'Tindak Pidana (Pasal)', plural: 'pasal',
-    cols: [['pasal', 'Pasal'], ['undang_undang', 'UU'], ['tindak_pidana', 'Tindak Pidana'], ['kategori_nama', 'Kategori'], ['perkara', 'Perkara']],
-    desc: 'Referensi pasal & tindak pidana — dipakai autocomplete Pasal di form registrasi & Litmas.',
+    cols: [['pasal', 'Pasal'], ['ayat', 'Ayat'], ['undang_undang', 'UU'], ['nama_baku', 'Nama Baku'], ['status', 'Lapis'], ['padanan_pasal', 'Padanan'], ['kategori_nama', 'Kategori'], ['perkara', 'Perkara']],
+    desc: 'Referensi pasal & tindak pidana dua lapis: Aktif (berlaku 2026+) tampil di form; Historis hanya ketemu bila nomor pasal lamanya diketik, lengkap dengan padanannya.',
     fields: [
       { k: 'perkara', l: 'Perkara' }, { k: 'pasal', l: 'Pasal (nomor saja, cth: 362)' },
       { k: 'undang_undang', l: 'Undang-Undang (cth: KUHP / UU No. 1 Tahun 2023)' },
       { k: 'aturan_uu', l: 'Aturan UU' }, { k: 'pasal_uu_perkara', l: 'Pasal UU Perkara' },
       { k: 'kategori', l: 'Kategori', type: 'select', opts: [['', '— belum dilengkapi —'], ['1', '1 — Politik / Makar / Keamanan Negara'], ['2', '2 — Pidana Khusus'], ['3', '3 — Pemalsuan / Penipuan / Kesusilaan / Mata Uang'], ['4', '4 — Terhadap Orang & Lalu Lintas'], ['5', '5 — Ketertiban / Harta Benda'], ['6', '6 — Pelanggaran / Penadahan / Perjudian'], ['7', '7 — Ketentuan Umum Pidana']] },
-      { k: 'tindak_pidana', l: 'Tindak Pidana' }],
-    filter: { label: 'Kategori', opts: [['', 'Semua kategori'], ['1', '1 — Politik/Makar'], ['2', '2 — Pidana Khusus'], ['3', '3 — Pemalsuan/dll'], ['4', '4 — Terhadap Orang'], ['5', '5 — Ketertiban/Harta'], ['6', '6 — Pelanggaran'], ['7', '7 — Ketentuan Umum Pidana'], ['perlu', '⚠ Perlu dilengkapi (kategori/TP kosong)']] } },
+      { k: 'tindak_pidana', l: 'Tindak Pidana' }, { k: 'nama_baku', l: 'Nama Baku' },
+      { k: 'ayat', l: 'Ayat (cth: 1)' },
+      { k: 'dasar_hukum', l: 'Dasar Hukum', type: 'select', opts: [['', '— otomatis dari UU —'], ['KUHP_LAMA', 'KUHP lama'], ['KUHP_BARU', 'KUHP UU 1/2023'], ['UU_KHUSUS', 'UU khusus']] },
+      { k: 'status', l: 'Lapis', type: 'select', opts: [['', '— otomatis —'], ['AKTIF', 'Aktif (2026+)'], ['HISTORIS', 'Historis'], ['NONAKTIF', 'Nonaktif (salah catat)']] }],
+    filter: { label: 'Lapis', opts: [['', 'Semua lapis'], ['AKTIF', 'Aktif (2026+)'], ['HISTORIS', 'Historis'], ['NONAKTIF', 'Nonaktif'], ['perlu', '⚠ Perlu dilengkapi']] } },
   'upt-aph': { label: 'UPT & APH', plural: 'UPT/APH',
     cols: [['nama', 'Nama'], ['jenis', 'Jenis']],
     desc: 'UPT & APH — dipakai dropdown UPT asal & instansi penahan.',
@@ -2870,6 +2897,8 @@ async function cariRefBaru(key) {
   const cellVal = (r, k) => {
     if (k === 'kategori_nama') return r.kategori_nama || KATEGORI_TP_LABEL[r.kategori] || '— perlu dilengkapi';
     if (k === 'tindak_pidana' && key === 'tindak-pidana' && r.perlu_dilengkapi) return (r.tindak_pidana || '—') + ' ⚠';
+    if (k === 'status' && key === 'tindak-pidana') return r.status === 'AKTIF' ? 'Aktif' : r.status === 'HISTORIS' ? 'Historis' : r.status === 'NONAKTIF' ? 'Nonaktif' : '—';
+    if (k === 'padanan_pasal' && key === 'tindak-pidana') return r.padanan_pasal ? 'Pasal ' + r.padanan_pasal + (r.padanan_ayat ? ' ayat (' + r.padanan_ayat + ')' : '') : '—';
     if (cfg.lookup && cfg.lookup[k]) {
       const v = r[k];
       if (v === null || v === undefined || String(v).trim() === '') return '—';
@@ -2900,7 +2929,7 @@ async function cariRefBaru(key) {
       if (q.trim()) params.set('q', q.trim());
       if (f) {
         if (key === 'tindak-pidana' && f === 'perlu') params.set('perlu_dilengkapi', '1');
-        else if (key === 'tindak-pidana') params.set('kategori', f);
+        else if (key === 'tindak-pidana') params.set('status', f);
         else if (key === 'upt-aph') params.set('jenis', f);
         else if (key === 'jenis-litmas') params.set('kelompok', f);
       }
@@ -2933,7 +2962,7 @@ function openRefBaruEditor(key, id) {
   openModal((row ? 'Ubah ' : 'Tambah ') + cfg.label,
     `<form id="refBaruForm" onsubmit="event.preventDefault(); simpanRefBaru('${key}', ${id || 'null'})">${cfg.fields.map(fieldHTML).join('')}
     ${key === 'tindak-pidana' ? '<p class="hint">Baris tanpa kategori/tindak pidana ditandai "perlu dilengkapi".</p>' : ''}
-    ${key === 'tindak_pidana' ? '<p class="hint">Referensi pasal lengkap (449 baris) ada di tab "Tindak Pidana (Pasal)".</p>' : ''}
+    ${key === 'tindak_pidana' ? '<p class="hint">Referensi pasal lengkap ada di tab "Tindak Pidana (Pasal)".</p>' : ''}
     ${key === 'jenis-litmas' ? '<p class="hint">Kode dipakai membaca nomor register Litmas lama.</p>' : ''}</form>`,
     `${row ? `<button class="danger" onclick="askHapusRefBaru('${key}', ${id})">Hapus</button>` : ''}<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('refBaruForm').requestSubmit()">Simpan</button>`);
 }
@@ -3903,7 +3932,8 @@ async function submitDiskusiAnev(litmasId) {
 /* ---------- 1. Litmas ---------- */
 // v1.20.5 tambahan — filter tahun tampilan: default 2027 (tahun berjalan
 // per framing 2027; Litmas 2026 dipisah — data TIDAK diubah). Tahun = tahun
-// tgl_permintaan. 'semua' = semua tahun; 'tanpa' = tanpa tgl_permintaan.
+// tahun noreg Litmas (v1.44; fallback tgl_diterima/tgl_permintaan).
+// 'semua' = semua tahun; 'tanpa' = tahun tidak terbaca.
 const LITMAS = { page: 1, limit: 20, q: '', status: '', pk_id: '', pk_kosong: '', berjalan: '', terdaftar: '', tahun: '2027', kategori: '', kecamatan: '', jenis_litmas: '' };
 let LITMAS_ROWS = []; let LITMAS_PERKAT = null;
 async function renderLitmas(v) {

@@ -821,6 +821,79 @@ bingkai 2027 anev v1.31, arsip v1.34, caseload PK server-side):
   Suite lama disesuaikan hanya kunci APP_VERSION v1.43
   (v129/v131/v138/v142).
 
+## Definisi v1.44 — Referensi Tindak Pidana dua lapis (APP_VERSION v1.44)
+Keputusan Fayhsa 13 Des 2026 atas audit referensi tindak pidana
+(KUHP lama/baru + UU khusus): (a) dua lapis **Aktif 2026+** vs
+**Historis** (+ NONAKTIF salah catat), (b) UU khusus Tier 1
+pasal-level dilengkapi, (c) penyesuaian data klien langsung lewat
+skrip dry-run + backup, angka dilaporkan sebelum apply live.
+- **Skema** `ref_tindak_pidana` diperluas migrasi idempoten:
+  `nama_baku`, `dasar_hukum` (KUHP_LAMA/KUHP_BARU/UU_KHUSUS), `ayat`,
+  `status` (AKTIF/HISTORIS/NONAKTIF), `berlaku_mulai`,
+  `berlaku_selesai`, `padanan_id`. Baris terhubung klien tidak dihapus
+  fisik; pasal historis klien tidak ditulis ulang ke nomor baru —
+  padanan dicatat terpisah. Baris di luar seed: KUHP lama = HISTORIS
+  (termasuk Buku III), sisanya AKTIF sampai seed menyatakan lain.
+- **Seed berversi** `tools/seed-ref-tindak-pidana.json` (472 baris)
+  diterapkan `migrateV144` tiap start secara idempoten, cocok kunci
+  alami dasar_hukum+undang_undang+pasal+ayat (generik tanpa pasal
+  dibedakan perkara), log tambah/ubah/nonaktif. Isi: KUHP baru AKTIF
+  151 (termasuk bolong 391-394, 406-410, 414, 416-423, 521, 593,
+  600-608, 307), KUHP lama terkonversi 93 berpadanan HISTORIS,
+  UU khusus AKTIF berpasal Tier 1 82 baris (Narkotika, Anak, TPPO,
+  PMI, ITE, Pornografi, KDRT, TPKS, Lalin, Kesehatan, Bea Meterai,
+  Keimigrasian, Psikotropika, Tipikor/Terorisme sisa), UU khusus
+  HISTORIS pindah KUHP per UU 1/2026 (Tipikor->603-606, TPPU->607/608,
+  Narkotika 112/113/117/118/122/123->609/610 sedangkan 111/114/127
+  tetap UU 35/2009 AKTIF, Anak 81 ayat (1)->473 ayat (4), Senjata
+  Darurat 12/1951->306/307, TPPO 2->455, ITE/Pornografi/Keimigrasian/
+  Mata Uang/Pangan sebagian), Tier 2 generik 1 baris/UU induk
+  terkonsolidasi (label jo.), salah catat NONAKTIF (termasuk
+  "Pengeroyokan Pasal 170 KUHP 2023" — yang benar 262; pemalsuan
+  surat 391/394; Laka Lantas UU 29/2009 — yang benar UU 22/2009;
+  UU dicabut HISTORIS/NONAKTIF). Ground-truth: 363->477, 170->262.
+  Upsert label lama migrateV18 dimatikan sesudah seed v1.44 terpasang
+  (kalau tidak, baris label lama tersisip ulang tiap start).
+  Aturan bersama server + skrip di `lib/ref-tindak-pidana.js`.
+- **`tindak_pidana` dirapikan** di migrasi yang sama: 33 nama
+  duplikat digabung, FK klien/Litmas di-remap ke id kanonis
+  (CAST id legacy TEXT), seed Pengeroyokan 170->262 (bukan 469),
+  pasal_lama/pasal_baru diisi hanya bila jelas dari referensi.
+- **Form/autocomplete** (`untuk_form=1`): bawaan hanya AKTIF; ketik
+  nomor pasal lama tetap menemukan baris HISTORIS berlabel historis +
+  padanannya; NONAKTIF tidak ditawarkan; UU khusus tampil
+  pasal-level. Menu Data Referensi melihat semua lapis + filter
+  lapis. Profil 360 menampilkan pasal historis apa adanya + padanan
+  berlaku bila ada. Resolusi impor/form mengabaikan baris NONAKTIF.
+- **Filter tahun Litmas berjangkar tahun noreg** (`tahunLitmas`/
+  `tahunLitmasSQL`, satu definisi JS+SQL): tahun `no_permintaan`;
+  tanpa tahun noreg terbaca fallback `tgl_diterima` lalu
+  `tgl_permintaan`; tanpa ketiganya tahun tidak terbaca. Berlaku di
+  filter tahun daftar Litmas, daftar tahun, dan aturan Litmas lalu
+  dianggap selesai — Litmas 2026 tanpa tgl_permintaan kini ikut lalu
+  (litmasJalan DB terintegrasi 9 -> 0; angka klien dashboard tidak
+  berubah). 66/Lit.CB/08/VII/2025 (tgl_permintaan salah ketik 2027)
+  masuk tahun 2025.
+- **Skrip penyesuaian** `tools/penyesuaian-tindak-pidana.mjs`:
+  dry-run bawaan tanpa menulis berkas asal (bekerja di salinan
+  sementara ber-seed v1.44) melaporkan angka per kategori; nama
+  kosong terisi dari pasal tak ambigu, nama/pasal/referensi
+  diperbaiki hanya yang jelas (konteks pasal + referensi + nama),
+  ambigu ditahan berdaftar contoh terbatas, pasal historis tidak
+  ditulis ulang. Koreksi tanggal mustahil Litmas hanya bila
+  tgl_permintaan sesudah tgl_diterima + tahun beda tahun noreg +
+  bulan cocok segmen romawi noreg (66/Lit.CB/08/VII/2025:
+  2027-07-03 -> 2025-07-03). `--apply`: backup berkas dulu, seed +
+  rapikan + penyesuaian satu transaksi, idempoten. Apply live
+  persetujuan terpisah sesudah angka dry-run dilaporkan.
+- Uji: `node tools/test-v144.mjs` (seed counts, kunci alami unik,
+  padanan ground-truth, form aktif saja, filter tahun noreg, skrip
+  dry-run tak menulis + apply salinan idempoten; dashboard DB
+  terintegrasi 9.691/1.856/4.154/1.391/2.290 tidak berubah).
+  Suite lama disesuaikan hanya kunci APP_VERSION v1.44
+  (v129/v131/v138/v139/v142/v143) + fixture tahun v143 (jangkar
+  noreg).
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

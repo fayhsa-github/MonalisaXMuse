@@ -47,6 +47,10 @@ const fonnte = require('./lib/fonnte');
 // server-side di tabel pengaturan; kegagalan tidak menggagalkan
 // penunjukan dan sprint lokal v1.30 tetap cadangan.
 const sprintApps = require('./lib/sprint-apps-script');
+// v1.44 — referensi tindak pidana dua lapis Aktif/Historis (seed +
+// rapikan nama duplikat + rencana penyesuaian data di modul terpisah
+// supaya skrip penyesuaian memakai aturan yang sama persis).
+const refTp = require('./lib/ref-tindak-pidana');
 const crypto = require('crypto');
 
 // v1.16 — kalender hari libur SKB 2026–2027 (libur nasional + cuti
@@ -387,6 +391,8 @@ function migrateV15() {
     undang_undang TEXT, aturan_uu TEXT, pasal_uu_perkara TEXT,
     kategori INTEGER, kategori_nama TEXT, tindak_pidana TEXT,
     perlu_dilengkapi INTEGER NOT NULL DEFAULT 0,
+    nama_baku TEXT, dasar_hukum TEXT, ayat TEXT, status TEXT,
+    berlaku_mulai TEXT, berlaku_selesai TEXT, padanan_id INTEGER,
     created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')))`);
   try {
     db.exec('CREATE INDEX IF NOT EXISTS idx_ref_tp_pasal ON ref_tindak_pidana(pasal, undang_undang)');
@@ -707,6 +713,15 @@ function migrateV18() {
     if (n > 0) console.log(`Migrasi v1.8: ref_jenis_litmas ditambah ${n} baris seed baru`);
   } catch (e) { console.log('Migrasi v1.8: upsert ref_jenis_litmas dilewati:', e.message); }
   try {
+    // v1.44 — sesudah seed dua lapis terpasang (kolom status terisi),
+    // upsert label lama ini dimatikan: label UU/perkara sudah
+    // dikonsolidasikan seed v1.44, menyisipkan ulang baris label lama
+    // tiap start akan menghidupkan lagi baris salah catat.
+    const kolomRef = db.prepare('PRAGMA table_info(ref_tindak_pidana)').all().map(c => c.name);
+    if (kolomRef.includes('status')
+      && db.prepare('SELECT COUNT(*) c FROM ref_tindak_pidana WHERE status IS NOT NULL').get().c > 0) {
+      // dilewati — seed v1.44 yang berlaku
+    } else {
     const seed = bacaJson('ref-tindak-pidana.json');
     const cari = db.prepare(`SELECT id, kategori, perlu_dilengkapi FROM ref_tindak_pidana WHERE COALESCE(pasal,'')=COALESCE(?,'') AND COALESCE(undang_undang,'')=COALESCE(?,'') AND COALESCE(perkara,'')=COALESCE(?,'')`);
     const upd = db.prepare(`UPDATE ref_tindak_pidana SET kategori=?, kategori_nama=?, tindak_pidana=?, perlu_dilengkapi=? WHERE id=?`);
@@ -723,6 +738,7 @@ function migrateV18() {
       }
     }
     if (tambah || lengkapi) console.log(`Migrasi v1.8: ref_tindak_pidana ditambah ${tambah} baris, dilengkapi ${lengkapi} baris`);
+    }
   } catch (e) { console.log('Migrasi v1.8: upsert ref_tindak_pidana dilewati:', e.message); }
 }
 migrateV18();
@@ -1743,6 +1759,34 @@ function migrateV143() {
 }
 migrateV143();
 
+// ---------- v1.44 — Referensi tindak pidana dua lapis ----------
+// Keputusan Fayhsa 13 Des 2026: Aktif 2026+ vs Historis (+ NONAKTIF
+// salah catat), UU khusus Tier 1 pasal-level, seed berversi
+// tools/seed-ref-tindak-pidana.json diterapkan idempoten tiap start
+// (kunci alami dasar_hukum+undang_undang+pasal+ayat), nama duplikat
+// tindak_pidana digabung remap FK ke id kanonis. Pasal historis klien
+// tidak ditulis ulang; padanan dicatat terpisah (padanan_id). Baris
+// terhubung klien tidak dihapus fisik. Penyesuaian data klien/Litmas
+// BUKAN di migrasi ini — lewat tools/penyesuaian-tindak-pidana.mjs
+// (dry-run + backup, angka dilaporkan sebelum apply live).
+function migrateV144() {
+  try {
+    refTp.pastikanKolomRef(db);
+    const seed = refTp.muatSeedRef(__dirname);
+    if (!seed) { console.log('Migrasi v1.44: seed referensi tidak ditemukan, dilewati'); return; }
+    db.exec('BEGIN');
+    try {
+      const h = refTp.terapkanSeedRef(db, seed);
+      const r = refTp.rapikanTindakPidana(db);
+      db.exec('COMMIT');
+      if (h.tambah || h.ubah || h.nonaktif || r.baris_digabung || r.pasal_diisi) {
+        console.log(`Migrasi v1.44: ref tindak pidana tambah ${h.tambah}, ubah ${h.ubah}, nonaktif ${h.nonaktif}, tetap ${h.tetap}, duplikat nonaktif ${h.duplikat_nonaktif}, padanan ${h.padanan}; nama duplikat digabung ${r.baris_digabung} (klien remap ${r.klien_remap}, Litmas remap ${r.litmas_remap}), pasal nama diisi ${r.pasal_diisi}`);
+      }
+    } catch (e) { try { db.exec('ROLLBACK'); } catch (_) {} throw e; }
+  } catch (e) { console.log('Migrasi v1.44 dilewati:', e.message); }
+}
+migrateV144();
+
 // ---------- Helper hak akses (v1.7) ----------
 // bolehAkses: baca matriks; null bila baris tidak ada (fallback ke aturan lama).
 const HAK_AKSI_KOLOM = { lihat: 'boleh_lihat', buat: 'boleh_buat', ubah: 'boleh_ubah', hapus: 'boleh_hapus' };
@@ -1932,6 +1976,24 @@ function tahunNoregSQL(alias = 'l') {
     WHEN substr(${no},-2,1)='-' AND substr(${no},-1,1) GLOB '[0-9]' AND substr(${no},-6,2) IN ('19','20') AND substr(${no},-4,2) GLOB '[0-9][0-9]' AND ${seg(2)} THEN CAST(substr(${no},-6,4) AS INTEGER)
     WHEN substr(${no},-4,2) IN ('19','20') AND substr(${no},-2,2) GLOB '[0-9][0-9]' AND ${seg(0)} THEN CAST(substr(${no},-4) AS INTEGER)
     ELSE NULL END)`;
+}
+// v1.44 — tahun Litmas untuk filter tampilan: berjangkar tahun noreg
+// (no_permintaan, definisi tahunNoregLitmas di atas); Litmas tanpa
+// tahun noreg terbaca masuk tahun tgl_diterima, lalu tgl_permintaan
+// (fallback berurutan itu). Tanpa ketiganya tahun tidak terbaca (null).
+function tahunLitmas(litmas) {
+  const t = tahunNoregLitmas(litmas);
+  if (t !== null) return t;
+  for (const f of ['tgl_diterima', 'tgl_permintaan']) {
+    const v = String((litmas && litmas[f]) || '').slice(0, 4);
+    if (/^(19|20)\d{2}$/.test(v)) return Number(v);
+  }
+  return null;
+}
+function tahunLitmasSQL(alias = 'l') {
+  const a = alias ? alias + '.' : '';
+  const tgl = `COALESCE(NULLIF(trim(COALESCE(${a}tgl_diterima,'')),''), NULLIF(trim(COALESCE(${a}tgl_permintaan,'')),''))`;
+  return `COALESCE(${tahunNoregSQL(alias)}, CASE WHEN substr(${tgl},1,2) IN ('19','20') AND substr(${tgl},3,2) GLOB '[0-9][0-9]' THEN CAST(substr(${tgl},1,4) AS INTEGER) ELSE NULL END)`;
 }
 function anevDianggapLulus(litmas) {
   const t = tahunNoregLitmas(litmas);
@@ -2943,17 +3005,19 @@ function klienAktifTerverifikasiSQL(k) {
 // Tahap turunan SATU baris kedudukan (cermin JS dari tahapTurunanSQL).
 // kh boleh {id?, klien_id, program}; tanpa id, cabang B1 dilewati.
 // v1.22 — aturan Litmas lalu (klarifikasi Fayhsa 11 Des 2026 08:27 WIB):
-// Litmas dengan tahun tgl_permintaan < 2027 DIANGGAP SUDAH SELESAI —
-// aturan TURUNAN di tampilan/hitungan; status baris di DB TIDAK diubah
-// (tanpa penandaan Selesai massal — keputusan 19:18 WIB). Litmas tanpa
-// tgl_permintaan TIDAK bisa dipastikan "lalu": dihitung menurut statusnya.
+// Litmas tahun lalu (< 2027) DIANGGAP SUDAH SELESAI — aturan TURUNAN di
+// tampilan/hitungan; status baris di DB TIDAK diubah (tanpa penandaan
+// Selesai massal — keputusan 19:18 WIB). v1.44: tahunnya berjangkar
+// noreg (tahunLitmas), bukan tgl_permintaan — tanggal salah ketik
+// (66/Lit.CB/08/VII/2025 bertgl_permintaan 2027) tidak lagi membocorkan
+// Litmas lalu ke tampilan 2027. Tahun tidak terbaca sama sekali =
+// dihitung menurut statusnya.
 function litmasDianggapSelesai(l) {
-  if (!l || !l.tgl_permintaan) return false;
-  const th = String(l.tgl_permintaan).slice(0, 4);
-  return /^\d{4}$/.test(th) && Number(th) < 2027;
+  const th = tahunLitmas(l);
+  return th !== null && th < 2027;
 }
 // Fragmen SQL yang sama (dipakai /api/dashboard litmasJalan).
-const LITMAS_LALU_SQL = "(l.tgl_permintaan IS NOT NULL AND l.tgl_permintaan<>'' AND strftime('%Y', l.tgl_permintaan) < '2027')";
+const LITMAS_LALU_SQL = `(COALESCE(${tahunLitmasSQL('l')}, 9999) < 2027)`;
 function tahapKedudukan(kh) {
   if (!kh) return 'PRA_AJUDIKASI';
   if (kh.id != null) {
@@ -3844,8 +3908,9 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   const residivisGanda = ringkas.residivis_ganda;
   const barisAktif = barisPartisi.filter(r => r.aktif);
   // v1.22 — aturan Litmas lalu (klarifikasi 11 Des 2026 08:27 WIB):
-  // hanya Litmas Masuk/Diproses dengan tahun tgl_permintaan >= 2027
-  // (atau tanpa tgl_permintaan) yang dihitung berjalan; Litmas lalu
+  // hanya Litmas Masuk/Diproses dengan tahun noreg >= 2027 (v1.44;
+  // fallback tgl_diterima/tgl_permintaan, atau tahun tidak terbaca)
+  // yang dihitung berjalan; Litmas lalu
   // (tahun < 2027) dianggap sudah selesai dan TIDAK dihitung berjalan.
   const litmasJalan = q(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE l.status IN ('Masuk','Diproses') AND NOT ${LITMAS_LALU_SQL} AND l.arsip_pada IS NULL AND ${s.where}`, s.params).c;
   const litmasDeadline = db.prepare(`SELECT l.*, k.nama AS klien_nama, k.kategori AS kategori FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE l.status IN ('Masuk','Diproses') AND l.deadline <= date('now','+7 days') AND l.arsip_pada IS NULL AND ${s.where} ORDER BY l.deadline LIMIT 10`).all(...s.params)
@@ -4048,7 +4113,8 @@ app.get('/api/dasar-hukum', requireAuth, (req, res) => {
 // Rute spesifik ini HARUS terdaftar sebelum rute generik /api/ref/:type di
 // bawah (Express mencocokkan berdasarkan urutan pendaftaran).
 const REF_BARU = {
-  'tindak-pidana': { table: 'ref_tindak_pidana', cols: ['perkara', 'pasal', 'undang_undang', 'aturan_uu', 'pasal_uu_perkara', 'kategori', 'kategori_nama', 'tindak_pidana', 'perlu_dilengkapi'], order: 'id', searchCols: ['perkara', 'pasal', 'undang_undang', 'tindak_pidana', 'pasal_uu_perkara'] },
+  // v1.44 — kolom dua lapis di akhir daftar (indeks lama tidak bergeser).
+  'tindak-pidana': { table: 'ref_tindak_pidana', cols: ['perkara', 'pasal', 'undang_undang', 'aturan_uu', 'pasal_uu_perkara', 'kategori', 'kategori_nama', 'tindak_pidana', 'perlu_dilengkapi', 'nama_baku', 'dasar_hukum', 'ayat', 'status', 'berlaku_mulai', 'berlaku_selesai'], order: 'id', searchCols: ['perkara', 'pasal', 'undang_undang', 'tindak_pidana', 'pasal_uu_perkara', 'nama_baku'] },
   'upt-aph': { table: 'ref_upt_aph', cols: ['nama', 'jenis'], order: 'nama', searchCols: ['nama'] },
   'pendidikan': { table: 'ref_pendidikan', cols: ['nama', 'urutan'], order: 'urutan, id', searchCols: ['nama'] },
   'pekerjaan': { table: 'ref_pekerjaan', cols: ['nama'], order: 'nama', searchCols: ['nama'] },
@@ -4066,7 +4132,10 @@ function cekDuplikatRef(key, cfg, b, excludeId) {
   if (key === 'tindak-pidana') {
     const pasal = norm(b.pasal), uu = norm(b.undang_undang);
     if (!pasal && !uu) return null;
-    const dupe = db.prepare(`SELECT id FROM ref_tindak_pidana WHERE LOWER(TRIM(pasal))=LOWER(TRIM(?)) AND LOWER(TRIM(COALESCE(undang_undang,'')))=LOWER(TRIM(?)) AND id<>?`).get(b.pasal || '', b.undang_undang || '', excludeId || 0);
+    // v1.44 — kunci alami termasuk ayat (Pasal 81 ayat (1) historis dan
+    // ayat (2) aktif hidup berdampingan); baris NONAKTIF salah catat
+    // tidak menghalangi baris koreksinya.
+    const dupe = db.prepare(`SELECT id FROM ref_tindak_pidana WHERE LOWER(TRIM(COALESCE(pasal,'')))=LOWER(TRIM(?)) AND LOWER(TRIM(COALESCE(undang_undang,'')))=LOWER(TRIM(?)) AND LOWER(TRIM(COALESCE(ayat,'')))=LOWER(TRIM(?)) AND COALESCE(status,'AKTIF')<>'NONAKTIF' AND id<>?`).get(b.pasal || '', b.undang_undang || '', b.ayat || '', excludeId || 0);
     return dupe ? 'Sudah ada pasal ' + (b.pasal || '') + ' ' + (b.undang_undang || '') + ' di referensi tindak pidana.' : null;
   }
   if (key === 'jenis-litmas') {
@@ -4116,7 +4185,7 @@ function isiDefaultRef(table, cols, vals) {
 for (const [key, cfg] of Object.entries(REF_BARU)) {
   app.get(`/api/ref/${key}`, requireAuth, requireMatrix('referensi', 'lihat'), (req, res) => {
     const q = (req.query.q || '').trim();
-    const filterKolom = { 'tindak-pidana': ['kategori', 'undang_undang', 'perlu_dilengkapi'], 'upt-aph': ['jenis'], 'jenis-litmas': ['kelompok'] };
+    const filterKolom = { 'tindak-pidana': ['kategori', 'undang_undang', 'perlu_dilengkapi', 'status', 'dasar_hukum'], 'upt-aph': ['jenis'], 'jenis-litmas': ['kelompok'] };
     let sqlWhere = '1=1', sqlParams = [];
     if (q) {
       sqlWhere += ' AND (' + cfg.searchCols.map(c => `${c} LIKE ?`).join(' OR ') + ')';
@@ -4125,14 +4194,43 @@ for (const [key, cfg] of Object.entries(REF_BARU)) {
     for (const col of (filterKolom[key] || [])) {
       if (req.query[col] !== undefined && req.query[col] !== '') { sqlWhere += ` AND ${col} = ?`; sqlParams.push(req.query[col]); }
     }
+    // v1.44 — autocomplete form (untuk_form=1): bawaan hanya AKTIF
+    // (2026+); ketik nomor pasal lama tetap menemukan baris HISTORIS
+    // pasal itu (berlabel + padanan di respons), NONAKTIF tidak pernah
+    // ditawarkan. Menu Data Referensi tanpa param ini tetap melihat
+    // semua lapis.
+    let urutan = cfg.order;
+    if (key === 'tindak-pidana' && req.query.untuk_form === '1') {
+      if (/^\d+[A-Za-z]?$/.test(q)) {
+        sqlWhere += " AND (COALESCE(status,'AKTIF')='AKTIF' OR (status='HISTORIS' AND UPPER(COALESCE(pasal,''))=UPPER(?)))";
+        sqlParams.push(q);
+      } else {
+        sqlWhere += " AND COALESCE(status,'AKTIF')='AKTIF'";
+      }
+      urutan = "CASE COALESCE(status,'AKTIF') WHEN 'AKTIF' THEN 0 WHEN 'HISTORIS' THEN 1 ELSE 2 END, id";
+    }
     const total = db.prepare(`SELECT COUNT(*) c FROM ${cfg.table} WHERE ${sqlWhere}`).get(...sqlParams).c;
+    // v1.44 — lengkapi padanan (pasal aktif padanan baris historis).
+    const lengkapiPadanan = (rows) => {
+      if (key !== 'tindak-pidana') return rows;
+      const ids = [...new Set(rows.map(r => r.padanan_id).filter(Boolean))];
+      const peta = new Map();
+      if (ids.length) {
+        for (const p of db.prepare(`SELECT id, pasal, ayat, undang_undang, nama_baku, status FROM ref_tindak_pidana WHERE id IN (${ids.map(() => '?').join(',')})`).all(...ids)) peta.set(Number(p.id), p);
+      }
+      return rows.map(r => {
+        const p = r.padanan_id ? peta.get(Number(r.padanan_id)) : null;
+        return { ...r, padanan_pasal: p ? p.pasal : null, padanan_ayat: p ? p.ayat : null,
+          padanan_undang_undang: p ? p.undang_undang : null, padanan_nama_baku: p ? p.nama_baku : null };
+      });
+    };
     if (req.query.page == null && req.query.limit == null) {
-      const rows = db.prepare(`SELECT * FROM ${cfg.table} WHERE ${sqlWhere} ORDER BY ${cfg.order} LIMIT 500`).all(...sqlParams);
-      return res.json({ rows, total, page: 1, limit: 500, totalPages: 1 });
+      const rows = db.prepare(`SELECT * FROM ${cfg.table} WHERE ${sqlWhere} ORDER BY ${urutan} LIMIT 500`).all(...sqlParams);
+      return res.json({ rows: lengkapiPadanan(rows), total, page: 1, limit: 500, totalPages: 1 });
     }
     const { page, limit, offset } = pageParams(req);
-    const rows = db.prepare(`SELECT * FROM ${cfg.table} WHERE ${sqlWhere} ORDER BY ${cfg.order} LIMIT ? OFFSET ?`).all(...sqlParams, limit, offset);
-    res.json({ rows, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) });
+    const rows = db.prepare(`SELECT * FROM ${cfg.table} WHERE ${sqlWhere} ORDER BY ${urutan} LIMIT ? OFFSET ?`).all(...sqlParams, limit, offset);
+    res.json({ rows: lengkapiPadanan(rows), total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) });
   });
   app.post(`/api/ref/${key}`, requireAuth, requireMatrix('referensi', 'buat', ...REF_BARU_ROLES), (req, res) => {
     const b = req.body || {};
@@ -4146,6 +4244,10 @@ for (const [key, cfg] of Object.entries(REF_BARU)) {
         vals[6] = KATEGORI_TP[String(vals[5])] || vals[6] || null;
       }
       vals[8] = (!vals[5] || !vals[7]) ? 1 : 0;
+      // v1.44 — baris baru petugas masuk lapis yang benar.
+      vals[9] = vals[9] || vals[7] || vals[0] || null;
+      vals[10] = vals[10] || (vals[2] === 'KUHP' ? 'KUHP_LAMA' : vals[2] === 'UU No. 1 Tahun 2023' ? 'KUHP_BARU' : 'UU_KHUSUS');
+      vals[12] = vals[12] || (vals[10] === 'KUHP_LAMA' ? 'HISTORIS' : 'AKTIF');
     }
     try {
       const ins = isiDefaultRef(cfg.table, cfg.cols, vals);
@@ -4170,6 +4272,9 @@ for (const [key, cfg] of Object.entries(REF_BARU)) {
         vals[6] = KATEGORI_TP[String(vals[5])] || vals[6] || null;
       }
       vals[8] = (!vals[5] || !vals[7]) ? 1 : 0;
+      vals[9] = vals[9] || vals[7] || vals[0] || null;
+      vals[10] = vals[10] || (vals[2] === 'KUHP' ? 'KUHP_LAMA' : vals[2] === 'UU No. 1 Tahun 2023' ? 'KUHP_BARU' : 'UU_KHUSUS');
+      vals[12] = vals[12] || (vals[10] === 'KUHP_LAMA' ? 'HISTORIS' : 'AKTIF');
     }
     db.prepare(`UPDATE ${cfg.table} SET ${cfg.cols.map(c => `${c}=?`).join(',')} WHERE id=?`).run(...vals, req.params.id);
     if (key === 'tindak-pidana') petaNamaTP = null;
@@ -4185,7 +4290,8 @@ app.get('/api/ref/tindak-pidana/meta', requireAuth, (req, res) => {
   const uu = db.prepare("SELECT undang_undang, COUNT(*) jumlah FROM ref_tindak_pidana WHERE undang_undang IS NOT NULL AND undang_undang<>'' GROUP BY undang_undang ORDER BY jumlah DESC").all();
   const total = db.prepare('SELECT COUNT(*) c FROM ref_tindak_pidana').get().c;
   const perluDilengkapi = db.prepare('SELECT COUNT(*) c FROM ref_tindak_pidana WHERE perlu_dilengkapi=1').get().c;
-  res.json({ kategori, uu, total, perluDilengkapi, kategoriNama: KATEGORI_TP });
+  const perStatus = db.prepare('SELECT dasar_hukum, status, COUNT(*) jumlah FROM ref_tindak_pidana GROUP BY dasar_hukum, status ORDER BY dasar_hukum, status').all();
+  res.json({ kategori, uu, total, perluDilengkapi, kategoriNama: KATEGORI_TP, perStatus });
 });
 app.get('/api/ref/jenis-litmas/meta', requireAuth, (req, res) => {
   const kelompok = db.prepare('SELECT kelompok, COUNT(*) jumlah FROM ref_jenis_litmas GROUP BY kelompok ORDER BY kelompok').all();
@@ -4657,6 +4763,17 @@ app.post('/api/klien', requireAuth, requireMatrix('klien', 'buat', 'KEPALA', 'KA
 });
 // Detail klien lengkap (Profil Klien 360) — dipakai GET /api/klien/:id dan
 // GET /api/registrasi/:id. v1.4 menambahkan penjamin + tugas_pk.
+// v1.44 — tampilan referensi tindak pidana + padanan aktifnya untuk
+// Profil 360: pasal historis apa adanya, padanan baru di sampingnya.
+function refTindakPidanaView(refId) {
+  if (!refId) return null;
+  try {
+    const r = db.prepare('SELECT * FROM ref_tindak_pidana WHERE id=?').get(Number(refId));
+    if (!r) return null;
+    const p = r.padanan_id ? db.prepare('SELECT id, pasal, ayat, undang_undang, nama_baku, status FROM ref_tindak_pidana WHERE id=?').get(Number(r.padanan_id)) : null;
+    return { ...r, padanan: p || null };
+  } catch (e) { return null; }
+}
 function klienDetail(k) {
   const id = k.id;
   // v1.20.5 — ketahanan tipe kolom (pola v1.20.1): tabel hasil ekspor
@@ -4716,7 +4833,9 @@ function klienDetail(k) {
   const litmasRows = db.prepare('SELECT * FROM litmas WHERE arsip_pada IS NULL AND klien_id IN (?, ?||\'.0\') ORDER BY id DESC').all(idS, idS);
   const litmasV122 = litmasRows.map(l => {
     const sp = sprintTerakhir(l.id);
-    return { ...l, ...finalisasiUntukLitmas(l.id), sprint: sp ? { id: sp.id, nomor: sp.nomor, status: sp.status } : null, pengingat_terakhir: pengingatTerakhirUntukLitmas(l.id) };
+    return { ...l, ...finalisasiUntukLitmas(l.id), sprint: sp ? { id: sp.id, nomor: sp.nomor, status: sp.status } : null, pengingat_terakhir: pengingatTerakhirUntukLitmas(l.id),
+      dianggap_selesai: litmasDianggapSelesai(l) ? 1 : 0, status_tampilan: litmasDianggapSelesai(l) ? 'Selesai' : l.status,
+      ref_tindak_pidana: refTindakPidanaView(l.ref_tindak_pidana_id) };
   });
   // v1.22 — finalisasi + registrasi terkait level klien (untuk Profil 360).
   let finalisasiTerkait = [], registrasiTerkait = [];
@@ -4728,8 +4847,11 @@ function klienDetail(k) {
   // data yang sudah dimuat (tanpa query baru): residivis_data = penanda lama
   // impor; residivis_ganda = punya kedudukan Aktif DAN Selesai.
   const residivisGanda = kedudukan.some(x => x.status === 'Aktif') && kedudukan.some(x => x.status === 'Selesai');
+  const tpKlien = k.tindak_pidana_id ? db.prepare('SELECT nama FROM tindak_pidana WHERE id=?').get(Number(k.tindak_pidana_id)) : null;
   return {
     ...k,
+    tindak_nama: tpKlien ? tpKlien.nama : null,
+    ref_tindak_pidana: refTindakPidanaView(k.ref_tindak_pidana_id),
     tidak_lapor_berturut: tidakLaporBerturut,
     residivis_data: (k.residivis === 1 || k.residivis === '1') ? 1 : 0,
     residivis_ganda: residivisGanda ? 1 : 0,
@@ -5113,19 +5235,20 @@ app.get('/api/litmas', requireAuth, (req, res) => {
   // v1.20.5 tambahan — filter TAHUN di tampilan saja (keputusan Fayhsa 10 Des
   // 2026 19:18 WIB): Litmas 2026 disembunyikan dari tampilan 2027 TANPA
   // mengubah data sama sekali (TIDAK ada penandaan massal Selesai).
-  // Tahun = tahun tgl_permintaan (no_permintaan tidak bisa dipakai: nomornya
-  // bisa bertahun lain, mis. "168/Lit.PB/05/IV/2024" dgn tgl_permintaan 2026).
+  // v1.44 — Tahun = tahun noreg Litmas (tahunLitmasSQL); tanpa tahun
+  // noreg terbaca fallback tgl_diterima lalu tgl_permintaan. Tanggal
+  // permintaan salah ketik tidak lagi menentukan tahun tampilan.
   // Filter HANYA aktif bila param tahun dikirim; tanpa param = semua tahun
   // (dipakai pemilih Litmas Selesai & pencarian Litmas, yang tidak difilter).
-  // Nilai: 'semua' = semua tahun; 'tanpa' = tgl_permintaan kosong; 'YYYY' =
+  // Nilai: 'semua' = semua tahun; 'tanpa' = tahun tidak terbaca; 'YYYY' =
   // tahun itu. Nilai lain diabaikan (semua tahun).
   // v1.25 §2.2 — drill-down kartu Litmas berjalan: predikat SAMA dengan
   // litmasJalan di dashboard; bila berjalan=1, param tahun DIABAIKAN
   // (default tahun=2027 akan memotong Litmas tanpa tgl_permintaan yang
   // justru termasuk berjalan).
   if (req.query.berjalan === '1') { where += ` AND l.status IN ('Masuk','Diproses') AND NOT ${LITMAS_LALU_SQL}`; }
-  else if (req.query.tahun === 'tanpa') { where += " AND (l.tgl_permintaan IS NULL OR l.tgl_permintaan='')"; }
-  else if (req.query.tahun && req.query.tahun !== 'semua' && /^\d{4}$/.test(req.query.tahun)) { where += " AND strftime('%Y', l.tgl_permintaan)=?"; params.push(req.query.tahun); }
+  else if (req.query.tahun === 'tanpa') { where += ` AND ${tahunLitmasSQL('l')} IS NULL`; }
+  else if (req.query.tahun && req.query.tahun !== 'semua' && /^\d{4}$/.test(req.query.tahun)) { where += ` AND ${tahunLitmasSQL('l')}=?`; params.push(Number(req.query.tahun)); }
   // v1.25 §8.1 — drill-down rincian Litmas (b)/(c): klien terdaftar
   // pembimbingan atau Litmas-saja.
   if (req.query.terdaftar === '1') { where += ` AND ${terdaftarPembimbinganSQL('k')}`; }
@@ -5164,7 +5287,8 @@ app.get('/api/litmas', requireAuth, (req, res) => {
   res.json({ rows: denganAnev(rows), total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)), perKategori });
 });
 // v1.20.5 tambahan — daftar tahun Litmas untuk filter tampilan (scope sama
-// seperti /api/litmas; tahun = tahun tgl_permintaan). Harus di atas
+// seperti /api/litmas; v1.44 tahun = tahun noreg + fallback tanggal).
+// Harus di atas
 // /api/litmas/:id supaya 'tahun' tidak dibaca sebagai id.
 app.get('/api/litmas/tahun', requireAuth, (req, res) => {
   const s = klienScope(req.user);
@@ -5176,8 +5300,8 @@ app.get('/api/litmas/tahun', requireAuth, (req, res) => {
     where = s.where; params = [...s.params];
   }
   where += ' AND l.arsip_pada IS NULL'; // v1.34 arsip
-  const tahun = db.prepare(`SELECT strftime('%Y', l.tgl_permintaan) AS tahun, COUNT(*) AS jumlah FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE ${where} AND l.tgl_permintaan IS NOT NULL AND l.tgl_permintaan<>'' GROUP BY tahun ORDER BY tahun DESC`).all(...params);
-  const tanpaTahun = db.prepare(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE ${where} AND (l.tgl_permintaan IS NULL OR l.tgl_permintaan='')`).get(...params).c;
+  const tahun = db.prepare(`SELECT CAST(${tahunLitmasSQL('l')} AS TEXT) AS tahun, COUNT(*) AS jumlah FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE ${where} AND ${tahunLitmasSQL('l')} IS NOT NULL GROUP BY tahun ORDER BY tahun DESC`).all(...params);
+  const tanpaTahun = db.prepare(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE ${where} AND ${tahunLitmasSQL('l')} IS NULL`).get(...params).c;
   res.json({ tahun, tanpaTahun });
 });
 app.get('/api/litmas/:id', requireAuth, (req, res) => {
@@ -6907,7 +7031,7 @@ let petaNamaTP = null;
 function buatPetaNamaTP() {
   if (petaNamaTP) return petaNamaTP;
   const peta = new Map();
-  for (const r of db.prepare('SELECT * FROM ref_tindak_pidana ORDER BY id').all()) {
+  for (const r of db.prepare("SELECT * FROM ref_tindak_pidana WHERE COALESCE(status,'AKTIF')<>'NONAKTIF' ORDER BY id").all()) {
     for (const kunci of [r.tindak_pidana, r.perkara]) {
       const n = normalisasiNamaTP(kunci);
       if (!n) continue;
@@ -6931,12 +7055,14 @@ function normalisasiPasanganPasal(pasal, uu) {
 function cariRefTindakPidana({ pasal, uu, tindakPidana }) {
   const [psl, uuN] = normalisasiPasanganPasal(pasal, uu);
   if (psl && uuN) {
-    const r = db.prepare("SELECT * FROM ref_tindak_pidana WHERE pasal=? AND undang_undang=? ORDER BY (tindak_pidana IS NULL OR tindak_pidana=''), id LIMIT 1").get(psl, uuN);
+    // v1.44 — baris NONAKTIF salah catat tidak dipakai resolusi; label
+    // UU konsolidasi "jo." tetap ketemu dari UU induk/pengubahnya.
+    const r = db.prepare("SELECT * FROM ref_tindak_pidana WHERE pasal=? AND COALESCE(status,'AKTIF')<>'NONAKTIF' AND (undang_undang=? OR undang_undang LIKE '%'||?||'%') ORDER BY (undang_undang=?) DESC, (tindak_pidana IS NULL OR tindak_pidana=''), id LIMIT 1").get(psl, uuN, uuN, uuN);
     if (r) return { ref: r, cara: 'pasal_uu' };
   }
   if (psl && !uuN) {
     // Pasal tanpa UU: hanya pakai bila nomor pasal itu unik di ref.
-    const rows = db.prepare('SELECT * FROM ref_tindak_pidana WHERE pasal=?').all(psl);
+    const rows = db.prepare("SELECT * FROM ref_tindak_pidana WHERE pasal=? AND COALESCE(status,'AKTIF')<>'NONAKTIF'").all(psl);
     const uuUnik = [...new Set(rows.map(x => x.undang_undang))];
     if (rows.length && uuUnik.length === 1) return { ref: rows[0], cara: 'pasal_unik' };
   }
@@ -6948,7 +7074,7 @@ function cariRefTindakPidana({ pasal, uu, tindakPidana }) {
       // baris yang kategorinya terisi, lalu KUHP 2023 (UU 1/2023).
       let pilih = rows;
       if (uuN) { const cocok = rows.filter(x => x.undang_undang === uuN); if (cocok.length) pilih = cocok; }
-      pilih.sort((a, b) => ((b.kategori ? 1 : 0) - (a.kategori ? 1 : 0)) || ((b.undang_undang === 'UU No. 1 Tahun 2023') - (a.undang_undang === 'UU No. 1 Tahun 2023')) || (a.id - b.id));
+      pilih.sort((a, b) => ((b.status === 'AKTIF') - (a.status === 'AKTIF')) || ((b.kategori ? 1 : 0) - (a.kategori ? 1 : 0)) || ((b.undang_undang === 'UU No. 1 Tahun 2023') - (a.undang_undang === 'UU No. 1 Tahun 2023')) || (a.id - b.id));
       return { ref: pilih[0], cara: 'nama' };
     }
   }
@@ -6959,8 +7085,8 @@ function cariRefTindakPidana({ pasal, uu, tindakPidana }) {
 function pasalDiRef(pasal, uu) {
   const [psl, uuN] = normalisasiPasanganPasal(pasal, uu);
   if (!psl) return false;
-  if (uuN) return !!db.prepare('SELECT 1 FROM ref_tindak_pidana WHERE pasal=? AND undang_undang=?').get(psl, uuN);
-  return !!db.prepare('SELECT 1 FROM ref_tindak_pidana WHERE pasal=?').get(psl);
+  if (uuN) return !!db.prepare("SELECT 1 FROM ref_tindak_pidana WHERE pasal=? AND COALESCE(status,'AKTIF')<>'NONAKTIF' AND (undang_undang=? OR undang_undang LIKE '%'||?||'%')").get(psl, uuN, uuN);
+  return !!db.prepare("SELECT 1 FROM ref_tindak_pidana WHERE pasal=? AND COALESCE(status,'AKTIF')<>'NONAKTIF'").get(psl);
 }
 // Resolusi tindak pidana untuk impor/form: cari di ref_tindak_pidana dulu;
 // bila tidak ada, pastikan ada baris di tabel tindak_pidana sederhana

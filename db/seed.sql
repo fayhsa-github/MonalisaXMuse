@@ -42,7 +42,7 @@ INSERT OR IGNORE INTO tindak_pidana (id, nama, pasal_lama, pasal_baru, kategori)
   (2,'Penganiayaan','Pasal 351 KUHP lama','Pasal 466 KUHP UU 1/2023','Terhadap Orang'),
   (3,'Penipuan','Pasal 378 KUHP lama','Pasal 492 KUHP UU 1/2023','Harta Benda'),
   (4,'Narkotika (pengguna)','Pasal 127 UU 35/2009','Pasal 127 UU 35/2009 jo. KUHP UU 1/2023','Narkotika'),
-  (5,'Pengeroyokan','Pasal 170 KUHP lama','Pasal 469 KUHP UU 1/2023','Terhadap Orang');
+  (5,'Pengeroyokan','Pasal 170 KUHP lama','Pasal 262 KUHP UU 1/2023','Terhadap Orang');
 
 -- v1.5: tindak pidana dari file Excel Bapas (migrasi Des 2026; jumlah gabungan >= 10)
 INSERT OR IGNORE INTO tindak_pidana (id, nama, kategori) VALUES

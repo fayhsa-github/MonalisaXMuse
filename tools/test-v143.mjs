@@ -39,9 +39,9 @@ const app = readFileSync('public/app.js', 'utf8');
 console.log('== Sintaks + versi + statis v1.43 ==');
 cek('node --check server.js', nodeCheck('server.js'));
 cek('node --check public/app.js', nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.43',
+cek('APP_VERSION tepat satu definisi = v1.44',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.43';"));
+  && app.includes("const APP_VERSION = 'v1.44';"));
 cek('migrasi indeks v1.43 idempoten berpenjaga kolom',
   srv.includes('function migrateV143()')
   && srv.includes('idx_litmas_status_id_klien')
@@ -226,10 +226,22 @@ if (!existsSync(dbSumber)) {
             ORDER BY l.id DESC LIMIT 20`).all(status).map(r => r.id);
           acuan[status] = { total, ids };
         }
-        acuan.tahun2026 = db.prepare(`SELECT COUNT(*) c FROM klien k CROSS JOIN litmas l INDEXED BY idx_litmas_klien
+        // v1.44 — filter tahun berjangkar noreg (fallback
+        // tgl_diterima/tgl_permintaan), bukan tgl_permintaan saja.
+        acuan.tahun2026 = db.prepare(`SELECT l.no_permintaan, l.tgl_diterima, l.tgl_permintaan
+          FROM klien k CROSS JOIN litmas l INDEXED BY idx_litmas_klien
           ON l.klien_id IN (CAST(k.id AS TEXT), CAST(k.id AS TEXT)||'.0')
-          WHERE k.arsip_pada IS NULL AND l.arsip_pada IS NULL
-          AND strftime('%Y', l.tgl_permintaan)='2026'`).get().c;
+          WHERE k.arsip_pada IS NULL AND l.arsip_pada IS NULL`).all()
+          .filter(r => {
+            const no = String(r.no_permintaan || '').trim();
+            const m = no.match(/^LIT-((?:19|20)\d{2})(?:-|$)/) || no.match(/(?:^|[/-])((?:19|20)\d{2})(?:-\d{1,4})?$/);
+            if (m) return Number(m[1]) === 2026;
+            for (const f of ['tgl_diterima', 'tgl_permintaan']) {
+              const v = String(r[f] || '').slice(0, 4);
+              if (/^(19|20)\d{2}$/.test(v)) return Number(v) === 2026;
+            }
+            return false;
+          }).length;
         const indeks = db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name LIKE 'idx_%143%' OR name IN ('idx_litmas_status_id_klien','idx_litmas_tahun_noreg','idx_kedudukan_klien_episode','idx_registrasi_kedudukan')").all().map(r => r.name);
         acuan.indeks = indeks;
         db.close();
