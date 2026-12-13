@@ -214,8 +214,10 @@ for (const ep of ["app.get('/api/admin-sprint'", "app.put('/api/admin-sprint/pen
   "app.post('/api/admin-sprint/log/:id/kirim-ulang'", "app.post('/api/sprint/callback'"]) {
   cek(`endpoint ${ep}`, srv.includes(ep));
 }
-cek('pemicu penunjukan + alih tugas terpasang',
-  (srv.match(/picuSprintAppsScript\(\{/g) || []).length === 2);
+// v1.39: pasangan pemicu lama diganti orkestrator satu pesan;
+// kedua handler (penunjukan + alih) tetap memicunya tepat sekali.
+cek('pemicu penunjukan + alih tugas terpasang (orkestrator v1.39)',
+  (srv.match(/picuPenunjukanSatuPesan\(\{/g) || []).length === 2);
 cek('UI kartu Draft Sprint + Log Draft Sprint di Admin Fonnte',
   app.includes('Draft Sprint Google Docs') && app.includes('Log Draft Sprint')
   && app.includes('afMuatSprint') && app.includes('Email Google'));

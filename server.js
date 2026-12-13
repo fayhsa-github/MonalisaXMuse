@@ -8395,18 +8395,58 @@ async function kirimDanCatatPengingat(o) {
     if (kunci) pengingatSedangKirim.delete(kunci);
   }
 }
-// Pemicu penunjukan/alih: fire-and-forget dari handler tugas.
-function picuPengingatPenunjukan(o) {
-  try {
-    const litmas = db.prepare('SELECT * FROM litmas WHERE id=?').get(o.litmasId);
-    const pk = db.prepare('SELECT * FROM users WHERE id=?').get(o.pkId);
-    if (!litmas || !pk) return;
-    const pesan = fonnte.renderPesanPenunjukan({ ...dataPesanLitmas(litmas, pk), alihTugas: !!o.alihTugas });
-    kirimDanCatatPengingat({
-      jenis: o.alihTugas ? 'ALIH_TUGAS' : 'PENUNJUKAN',
-      litmasId: litmas.id, tugasId: o.tugasId, pkId: pk.id, pesan,
-    }).catch(e => console.log('v1.30 pengingat penunjukan dilewati:', e.message));
-  } catch (e) { console.log('v1.30 pengingat penunjukan dilewati:', e.message); }
+// v1.39 putaran 2 (M2) + putaran 3 — link draft yang boleh ikut di
+// WhatsApp ALIH tugas adalah link draft milik PK PENERIMA sendiri.
+// litmas.sprint_url adalah link penulis TERAKHIR (bisa hasil
+// integrasi atas nama PK sebelumnya sesudah alih berurutan), jadi
+// tidak boleh dipakai apa adanya untuk penerima: link penerima
+// diambil dari baris sprint_integrasi_log TERKIRIM ber-request_id
+// tugas+PK penerima (requestIdSprint). Berlaku sama untuk cabang
+// sukses kejadian ini, cabang DILEWATI sudah dibuat (alih balik),
+// dan fallback integrasi belum diatur (WhatsApp tidak menunggu
+// proses sprint, tetapi baris TERKIRIM penerima dari kejadian
+// sebelumnya tetap terbaca). Bila baris TERKIRIM penerima tidak ada
+// (atau tanpa sprint_url), aturan M2 lama berlaku: sprint_url
+// tersimpan hanya ikut bila BUKAN milik baris TERKIRIM PK lain untuk
+// Litmas ini — link manual Registrasi tetap ikut, link hasil
+// integrasi PK lama disaring (backend gagal/email kosong tidak
+// mengirim link PK lama ke PK baru). Link yang dikembalikan selalu
+// dibersihkan dari token (bersihkanToken). Penunjukan awal tidak
+// memakai saringan ini (link manual lama tetap ikut saat backend
+// gagal, seperti sebelumnya).
+function sprintUrlBolehIkutAlih(litmas, o) {
+  const token = konfigurasiSprintApps().token;
+  const bersih = (u) => (u ? sprintApps.bersihkanToken(u, token) || null : null);
+  const milikPenerima = db.prepare(
+    "SELECT sprint_url FROM sprint_integrasi_log WHERE request_id=? AND status='TERKIRIM' LIMIT 1")
+    .get(requestIdSprint(o.tugasId, litmas.id, o.pkId));
+  if (milikPenerima && milikPenerima.sprint_url) return bersih(milikPenerima.sprint_url);
+  const url = litmas.sprint_url || null;
+  if (!url) return null;
+  const milikPkLain = db.prepare(`SELECT id FROM sprint_integrasi_log
+    WHERE status='TERKIRIM' AND sprint_url=?
+      AND CAST(litmas_id AS INTEGER)=CAST(? AS INTEGER)
+      AND pk_id IS NOT NULL AND CAST(pk_id AS INTEGER)<>CAST(? AS INTEGER)
+    LIMIT 1`).get(url, sid(litmas.id), sid(o.pkId));
+  return milikPkLain ? null : bersih(url);
+}
+// v1.39 — kirim SATU pengingat penunjukan/alih dari baris litmas+pk
+// SEGAR (dibaca saat fungsi ini dipanggil, bukan saat handler tugas
+// berjalan): sprint_url yang baru tersimpan dari backend draft sprint
+// ikut ter-render di baris tautan template yang sama (redaksi template
+// tidak diubah; tautan localhost tetap disaring renderPesanPenunjukan).
+// Dipanggil orkestrator picuPenunjukanSatuPesan di bawah (seksi v1.37).
+async function kirimPengingatPenunjukanSegar(o) {
+  const litmas = db.prepare('SELECT * FROM litmas WHERE id=?').get(o.litmasId);
+  const pk = db.prepare('SELECT * FROM users WHERE id=?').get(o.pkId);
+  if (!litmas || !pk) return null;
+  const data = dataPesanLitmas(litmas, pk);
+  if (o.alihTugas) data.sprintUrl = sprintUrlBolehIkutAlih(litmas, o);
+  const pesan = fonnte.renderPesanPenunjukan({ ...data, alihTugas: !!o.alihTugas });
+  return kirimDanCatatPengingat({
+    jenis: o.alihTugas ? 'ALIH_TUGAS' : 'PENUNJUKAN',
+    litmasId: litmas.id, tugasId: o.tugasId, pkId: pk.id, pesan,
+  });
 }
 // Sapu deadline: Litmas berjalan yang sisa hari kerjanya tepat 3 (H-3),
 // tepat 1 (H-1), atau tepat -1 (sekali lewat deadline, H+1 hari kerja).
@@ -9123,9 +9163,98 @@ async function prosesSprintAppsScript(o) {
     } catch (e2) { return null; }
   }
 }
-// Pemicu penunjukan/alih: fire-and-forget dari handler tugas.
-function picuSprintAppsScript(o) {
-  prosesSprintAppsScript(o).catch(e => console.log('v1.37 sprint integrasi dilewati:', e.message));
+// v1.39 — Notif WhatsApp SATU PESAN (keputusan Fayhsa 13 Des 2026
+// 10:50–10:51 WIB pilihan (a)): penunjukan/alih tugas mengirim tepat
+// satu WhatsApp dari Monalisa berisi notif penunjukan + link draft
+// surat perintah, terkirim SESUDAH link diterima dari backend draft
+// sprint. Token Fonnte hanya ada di Monalisa — backend tidak perlu
+// mengirim WhatsApp sendiri untuk notif ini.
+// Orkestrator ini menggantikan pasangan pemicu lama
+// (picuPengingatPenunjukan + picuSprintAppsScript) di kedua handler
+// tugas. Handler tetap menjawab segera (fire-and-forget); yang
+// ditahan hanya WhatsApp-nya, bukan penunjukan/alih itu sendiri.
+// - Integrasi terkonfigurasi (url+token ada): TUNGGU
+//   prosesSprintAppsScript selesai dulu — batas tunggu = timeout
+//   backend 60 detik (bawaan lib/sprint-apps-script.js; khusus uji
+//   bisa dipendekkan APPS_SCRIPT_TIMEOUT_MS) — baru render pesan dari
+//   baris litmas+pk segar dan kirim satu WhatsApp. Backend
+//   sukses/gagal/timeout/email PK kosong/sudah dibuat/melempar:
+//   WhatsApp TETAP terkirim sesudahnya (link draft bila tersimpan,
+//   selain itu link manual lama bila ada, selain itu teks menu Tugas
+//   Saya dari template; khusus alih tugas link hasil integrasi atas
+//   nama PK lama disaring sprintUrlBolehIkutAlih — M2).
+// - Integrasi TIDAK terkonfigurasi: perilaku lama persis — WhatsApp
+//   langsung tanpa menunggu, log sprint DILEWATI tetap tercatat.
+// Antrean berurutan per tugas (putaran 2, blocker B1): kejadian
+// penunjukan/alih untuk tugas yang sama TIDAK dibuang selagi kejadian
+// sebelumnya masih menunggu backend (jendela sampai 60 detik) —
+// kejadian berikutnya mengantre di belakangnya (promise chain
+// in-memory per tugasId) dan diproses sesuai urutan masuk, sehingga
+// tiap kejadian sah menghasilkan tepat satu WhatsApp + satu baris
+// pengingat_log + satu baris sprint_integrasi_log, dan urutan
+// WhatsApp = urutan kejadian. Alih balik ke PK yang draft-nya sudah
+// dibuat tetap DILEWATI sudah dibuat + WhatsApp ber-link draft PK
+// penerima sendiri (sprintUrlBolehIkutAlih membaca sprint_url baris
+// TERKIRIM request_id tugas+PK penerima, bukan litmas.sprint_url
+// penulis terakhir; request_id per tugas+PK + dedupe TERKIRIM di
+// prosesSprintAppsScript tidak berubah; dedupe log PENUNJUKAN di
+// kirimDanCatatPengingat tetap berlaku). Pemicu dobel persis — jenis
+// + PK sama dengan kejadian terakhir yang masih antre/berjalan untuk
+// tugas itu, tanpa kejadian lain di antaranya — dilewati sebagai satu
+// kejadian yang sama (terutama ALIH_TUGAS yang tidak punya kunci
+// dedupe log). Kegagalan satu kejadian tidak mengunci antrean
+// berikutnya (ekor rantai tidak pernah menolak), dan entri antrean
+// dibersihkan sesudah kosong supaya tidak bocor. Batasan sadar:
+// antrean hanya di memori — restart server selagi kejadian masih
+// antre/menunggu backend menghilangkan WhatsApp kejadian itu beserta
+// baris lognya yang belum tertulis (lihat entri v1.39 di AGENTS.md).
+async function prosesPenunjukanSatuPesan(o) {
+  if (konfigurasiSprintApps().terkonfigurasi) {
+    let hasilSprint = null;
+    try {
+      hasilSprint = await prosesSprintAppsScript(o);
+    } catch (e) {
+      // prosesSprintAppsScript dirancang tidak melempar; bila tetap
+      // melempar, WhatsApp penunjukan tidak boleh ikut hilang.
+      console.log('v1.39 draft sprint dilewati, WhatsApp tetap dikirim:', e.message);
+    }
+    return kirimPengingatPenunjukanSegar({ ...o, hasilSprint });
+  }
+  const janjiWa = kirimPengingatPenunjukanSegar(o);
+  janjiWa.catch(() => {}); // penolakan ditangani await di bawah
+  try {
+    await prosesSprintAppsScript(o);
+  } catch (e) {
+    console.log('v1.39 draft sprint dilewati, WhatsApp tetap dikirim:', e.message);
+  }
+  return janjiWa;
+}
+const antreanPenunjukan = new Map(); // kunci tugas -> { ekor, terakhir }
+function picuPenunjukanSatuPesan(o) {
+  const jenis = o.alihTugas ? 'ALIH_TUGAS' : 'PENUNJUKAN';
+  const kunciTugas = String(o.tugasId || ('litmas-' + o.litmasId));
+  const kunciKejadian = `${jenis}:${o.pkId}`;
+  let antrean = antreanPenunjukan.get(kunciTugas);
+  // Dobel persis berurutan selagi kejadian yang sama masih
+  // antre/berjalan: satu kejadian, jangan dobel.
+  if (antrean && antrean.terakhir === kunciKejadian) return;
+  if (!antrean) {
+    antrean = { ekor: Promise.resolve(), terakhir: null };
+    antreanPenunjukan.set(kunciTugas, antrean);
+  }
+  antrean.terakhir = kunciKejadian;
+  const jalan = antrean.ekor.then(() => prosesPenunjukanSatuPesan(o));
+  // Ekor yang disimpan tidak pernah menolak: kejadian berikutnya
+  // tetap jalan walau kejadian ini gagal/melempar.
+  antrean.ekor = jalan.catch(e => console.log('v1.39 notif penunjukan dilewati:', e.message));
+  const ekorIni = antrean.ekor;
+  ekorIni.then(() => {
+    // Bersihkan hanya bila tidak ada kejadian lebih baru yang antre
+    // di belakang kejadian ini.
+    if (antrean.ekor === ekorIni && antreanPenunjukan.get(kunciTugas) === antrean) {
+      antreanPenunjukan.delete(kunciTugas);
+    }
+  });
 }
 
 // --- API pengaturan + log (pola gerbang v1.32: kelola ADMIN_TU saja,
@@ -9466,11 +9595,11 @@ app.post('/api/tugas', requireAuth, requireMatrixOrFungsi('tugas-pk', 'buat', ['
       const tugasBaru = db.prepare('SELECT * FROM tugas_pk WHERE id=?').get(info.lastInsertRowid);
       generateSprint({ litmas: litmasRow, tugasId: info.lastInsertRowid, alurId: tugasBaru ? tugasBaru.alur_id : null, pkId: b.pk_id, actorId: req.user.id });
     } catch (e) { console.log('v1.30 sprint gagal dibuat (tugas tetap jadi):', e.message); }
-    picuPengingatPenunjukan({ litmasId: b.litmas_id, tugasId: info.lastInsertRowid, pkId: b.pk_id, alihTugas: false });
-    // v1.37 — draft sprint Google Docs (bila integrasi diatur Admin
-    // TU): fire-and-forget, kegagalan tercatat di log integrasi dan
-    // tidak menggagalkan penunjukan.
-    picuSprintAppsScript({ litmasId: b.litmas_id, tugasId: info.lastInsertRowid, pkId: b.pk_id, alihTugas: false, actorId: req.user.id });
+    // v1.39 — satu WhatsApp penunjukan + link draft sprint (bila
+    // integrasi diatur Admin TU, WhatsApp menunggu backend maks 60
+    // detik; handler ini tetap menjawab segera). Kegagalan tercatat
+    // di log pengingat/integrasi dan tidak menggagalkan penunjukan.
+    picuPenunjukanSatuPesan({ litmasId: b.litmas_id, tugasId: info.lastInsertRowid, pkId: b.pk_id, alihTugas: false, actorId: req.user.id });
   }
   res.json({ ok: true, id: info.lastInsertRowid, deadline, surat_tugas: suratTugasBaru });
 });
@@ -9551,10 +9680,10 @@ app.put('/api/tugas/:id', requireAuth, (req, res) => {
         const litmasAlih = db.prepare('SELECT * FROM litmas WHERE id=?').get(t.litmas_id);
         if (litmasAlih) generateSprint({ litmas: litmasAlih, tugasId: t.id, alurId: t.alur_id || null, pkId: b.pk_id, actorId: req.user.id });
       } catch (e) { console.log('v1.30 sprint alih tugas dilewati:', e.message); }
-      picuPengingatPenunjukan({ litmasId: t.litmas_id, tugasId: t.id, pkId: b.pk_id, alihTugas: true });
-      // v1.37 — PK baru menerima draft sprint atas namanya sendiri
-      // (request_id per tugas+PK, jadi tidak menimpa sprint PK lama).
-      picuSprintAppsScript({ litmasId: t.litmas_id, tugasId: t.id, pkId: b.pk_id, alihTugas: true, actorId: req.user.id });
+      // v1.39 — satu WhatsApp alih tugas + link draft sprint atas
+      // nama PK baru (request_id per tugas+PK, jadi tidak menimpa
+      // sprint PK lama); handler tetap menjawab segera.
+      picuPenunjukanSatuPesan({ litmasId: t.litmas_id, tugasId: t.id, pkId: b.pk_id, alihTugas: true, actorId: req.user.id });
     }
     return res.json({ ok: true });
   }

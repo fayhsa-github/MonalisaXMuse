@@ -393,6 +393,60 @@ public/app.js (naikkan hanya di situ tiap rilis) — hanya nomor
 versi, pengecualian sadar dari butir 7 atas keputusan Fayhsa.
 Uji: tools/test-v138.mjs.
 
+v1.39: Notif WhatsApp satu pesan — penunjukan + link draft sprint
+(keputusan Fayhsa 13 Des 2026 10:50–10:51 WIB pilihan (a)). Orkestrator
+picuPenunjukanSatuPesan menggantikan pasangan pemicu lama di kedua
+handler tugas (POST penunjukan + PUT alih tugas): tepat SATU WhatsApp
+dari Monalisa berisi notif penunjukan + link draft surat perintah,
+terkirim sesudah link diterima dari backend draft sprint (v1.37).
+Integrasi terkonfigurasi (url+token ada): WhatsApp TUNGGU
+prosesSprintAppsScript selesai — batas tunggu = timeout backend
+60 detik — baru pesan dirender dari baris litmas+pk segar (sprint_url
+baru ikut di baris tautan template yang sama, redaksi tidak diubah)
+dan dikirim lewat kirimDanCatatPengingat; backend sukses/gagal/
+timeout/email PK kosong/sudah dibuat/melempar, WhatsApp tetap
+terkirim sesudahnya (link manual lama bila ada, selain itu teks menu
+Tugas Saya). Integrasi tidak terkonfigurasi = perilaku lama persis:
+WhatsApp langsung tanpa menunggu, log sprint DILEWATI tetap tercatat.
+Handler tugas tetap menjawab segera (fire-and-forget; yang ditahan
+hanya WhatsApp-nya). Kejadian penunjukan/alih untuk tugas yang sama
+mengantre berurutan di memori per tugas (promise chain, dibersihkan
+sesudah kosong; kegagalan satu kejadian tidak mengunci berikutnya) —
+alih sah berurutan selagi kejadian sebelumnya masih menunggu backend
+TIDAK dibuang: tiap kejadian menghasilkan tepat satu WhatsApp + satu
+pengingat_log + satu sprint_integrasi_log, urutan WhatsApp = urutan
+kejadian; pemicu dobel persis berurutan (jenis+PK sama dengan
+kejadian terakhir yang masih antre/berjalan) tetap satu kejadian,
+dedupe PENUNJUKAN tetap, dan alih balik ke PK yang draft-nya sudah
+dibuat = DILEWATI sudah dibuat + WhatsApp ber-link draft PK penerima
+sendiri. Khusus alih tugas, link yang ikut adalah link draft milik
+PK penerima: sprint_url dari baris sprint_integrasi_log TERKIRIM
+ber-request_id tugas+PK penerima (bukan litmas.sprint_url terkini,
+yang merupakan link penulis terakhir/PK sebelumnya) — berlaku untuk
+kejadian yang sukses, DILEWATI sudah dibuat, maupun integrasi belum
+diatur. Bila baris TERKIRIM PK penerima tidak ada, sprint_url
+tersimpan hanya ikut bila bukan milik baris TERKIRIM PK lain (link
+manual Registrasi tetap ikut) — backend gagal/email kosong tidak
+mengirim link hasil integrasi atas nama PK lama ke PK baru;
+penunjukan awal tidak berubah. Batasan sadar: antrean hanya di
+memori, jadi restart
+server selagi kejadian masih antre/menunggu backend (jendela tunggu
+maks 60 detik per kejadian, antrean panjang bisa lebih) menghilangkan
+WhatsApp kejadian yang belum diproses — baris pengingat_log DAN
+sprint_integrasi_log kejadian itu juga belum tertulis, jadi tidak ada
+barisnya untuk kirim ulang dari Monitoring/Admin Fonnte/log sprint;
+pemulihan manual dengan mengalihkan tugas ke PK lain lalu kembali ke
+PK tujuan (membentuk WhatsApp + log + permintaan draft baru) atau
+menghubungi PK di luar sistem. Log: tepat satu pengingat_log per
+penunjukan/alih, sprint_integrasi_log seperti v1.37, kirim ulang
+pengingat memakai sprint_url tersimpan.
+Token Fonnte hanya di Monalisa — backend tidak perlu FONNTE_TOKEN
+lagi untuk notif ini (WA dari backend v1.37 tidak lagi jadi jalur
+notif penunjukan; field wa hasil backend tetap dicatat apa adanya).
+Tangkapan pesan mock khusus uji (FONNTE_MOCK_CAPTURE_FILE, hanya
+NODE_ENV=test) di lib/fonnte.js; produksi nol berubah.
+Uji: tools/test-v139.mjs (mock backend + mock Fonnte).
+
 ## Stack & cara jalan
 - Node.js ≥ 22 LTS (wajib — pakai `node:sqlite` bawaan), Express, SQLite lokal.
 - Database: `data/monalisa.db` — SATU-SATUNYA sumber kebenaran. Jangan buat database kedua.
