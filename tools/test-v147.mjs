@@ -27,9 +27,9 @@ const app = readFileSync('public/app.js', 'utf8');
 
 console.log('== Sintaks + versi + UI statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.51 (kunci disesuaikan v1.51)',
+cek('APP_VERSION tepat satu definisi = v1.52 (kunci disesuaikan v1.52)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.51';"));
+  && app.includes("const APP_VERSION = 'v1.52';"));
 cek('tombol "+ Tambah Litmas" hilang dari menu Litmas + Profil 360',
   !app.includes('+ Tambah Litmas') && !app.includes('openLitmasAddModal'));
 cek('UI Perbarui = pelaksanaan berbukti + Revisi Data Registrasi',
@@ -304,9 +304,11 @@ console.log('== Sandbox peran/alur ==');
       { method: 'POST', headers: { Cookie: pk2.cookie }, body: fd3 });
     await api(sv.base, pk2.cookie, 'PUT', `/api/litmas/${litmas2Id}`, { status: 'Selesai' });
 
+    // v1.52 superseded: Buat Sidang manual hanya gabungan/izin/
+    // pencabutan berlabel; Sidang Litmas dari Antrean ber-anev.
     const sidang = await api(sv.base, opTpp.cookie, 'POST', '/api/sidang',
-      { tanggal: '2027-01-11', tempat: 'Ruang Sidang Uji', ketua: 'Ketua Uji' });
-    cek('Operator TPP buat sidang boleh', sidang.ok, sidang.teks.slice(0, 160));
+      { tanggal: '2027-01-11', tempat: 'Ruang Sidang Uji', ketua: 'Ketua Uji', jenis_sidang: 'GABUNGAN' });
+    cek('Operator TPP buat Sidang Gabungan manual boleh (v1.52)', sidang.ok, sidang.teks.slice(0, 160));
     const sidangId = sidang.json.id;
     cek('PK biasa buat sidang ditolak 403',
       (await api(sv.base, pk1.cookie, 'POST', '/api/sidang', { tanggal: '2027-01-11' })).status === 403);
@@ -345,17 +347,19 @@ console.log('== Sandbox peran/alur ==');
         { keputusan: 'Ditunda', catatan_keputusan: 'Menunggu berkas' })).ok);
     cek('PK mengubah status sidang ditolak 403',
       (await api(sv.base, pk1.cookie, 'PUT', `/api/sidang/${sidangId}`, { status: 'Selesai' })).status === 403);
-    cek('Admin TU ubah status sidang ditolak 403 (metadata saja)',
-      (await api(sv.base, admin.cookie, 'PUT', `/api/sidang/${sidangId}`, { status: 'Selesai' })).status === 403);
-    cek('Operator TPP menyatakan sidang Selesai boleh',
-      (await api(sv.base, opTpp.cookie, 'PUT', `/api/sidang/${sidangId}`, { status: 'Selesai' })).ok);
+    // v1.52 superseded: status sidang turunan keputusan peserta,
+    // tidak diubah manual siapa pun (Admin TU/Operator TPP 400).
+    cek('Admin TU ubah status sidang manual ditolak 400 (v1.52 turunan)',
+      (await api(sv.base, admin.cookie, 'PUT', `/api/sidang/${sidangId}`, { status: 'Selesai' })).status === 400);
+    cek('Operator TPP ubah status sidang manual ditolak 400 (v1.52 turunan keputusan)',
+      (await api(sv.base, opTpp.cookie, 'PUT', `/api/sidang/${sidangId}`, { status: 'Selesai' })).status === 400);
 
     const detailPk1 = await api(sv.base, pk1.cookie, 'GET', `/api/sidang/${sidangId}`);
     cek('PK membaca sidang caseload-nya, peserta lain tersaring',
       detailPk1.ok && detailPk1.json.items.length === 1
       && Number(detailPk1.json.items[0].klien_id) === Number(klien1Id),
       detailPk1.teks.slice(0, 200));
-    const sidangLain = await api(sv.base, opTpp.cookie, 'POST', '/api/sidang', { tanggal: '2027-01-12' });
+    const sidangLain = await api(sv.base, opTpp.cookie, 'POST', '/api/sidang', { tanggal: '2027-01-12', jenis_sidang: 'IZIN' });
     cek('PK membaca sidang tanpa peserta caseload-nya 404',
       (await api(sv.base, pk1.cookie, 'GET', `/api/sidang/${sidangLain.json.id}`)).status === 404);
     cek('PK finalisasi sidang bukan caseload-nya 404',
@@ -402,14 +406,15 @@ console.log('== Sandbox peran/alur ==');
         { status: 'Aktif', registrasi_id: regId })).status === 400);
     const regSk2 = await api(sv.base, kasubsiReg.cookie, 'POST', '/api/registrasi',
       { jenis_masuk: 'SK_PB', pemohon: 'Lapas Uji', dasar_hukum_jenis: 'SK_REINTEGRASI', dasar_hukum_nomor: 'SK-148/UJI/2027', dasar_hukum_tanggal: '2027-01-04', dasar_hukum_penerbit: 'Lapas' });
-    cek('reaktivasi PB dengan tautan SK sah boleh',
+    // v1.52: ubah status kedudukan wajib alasan koreksi tercatat.
+    cek('reaktivasi PB dengan tautan SK sah + alasan boleh (v1.52)',
       (await api(sv.base, kasubsiReg.cookie, 'PUT', `/api/klien/${klien2Id}/kedudukan/${kedPbId}`,
-        { status: 'Aktif', registrasi_id: regSk2.json.id })).ok);
-    cek('tutup lagi kedudukan PB boleh',
+        { status: 'Aktif', registrasi_id: regSk2.json.id, alasan: 'Reaktivasi ber-SK uji' })).ok);
+    cek('tutup lagi kedudukan PB beralasan boleh (v1.52)',
       (await api(sv.base, kasubsiReg.cookie, 'PUT', `/api/klien/${klien2Id}/kedudukan/${kedPbId}`,
-        { status: 'Selesai', tgl_akhir: '2027-06-30' })).ok);
-    cek('reaktivasi PB yang tautan SK-nya sudah tercatat boleh tanpa kirim ulang registrasi_id',
-      (await api(sv.base, kasubsiReg.cookie, 'PUT', `/api/klien/${klien2Id}/kedudukan/${kedPbId}`, { status: 'Aktif' })).ok);
+        { status: 'Selesai', tgl_akhir: '2027-06-30', alasan: 'Penutupan uji' })).ok);
+    cek('reaktivasi PB tautan SK tercatat + alasan boleh tanpa kirim ulang registrasi_id (v1.52)',
+      (await api(sv.base, kasubsiReg.cookie, 'PUT', `/api/klien/${klien2Id}/kedudukan/${kedPbId}`, { status: 'Aktif', alasan: 'Reaktivasi uji' })).ok);
     cek('ubah tgl_akhir kedudukan PB yang sudah Aktif tetap boleh',
       (await api(sv.base, kasubsiReg.cookie, 'PUT', `/api/klien/${klien2Id}/kedudukan/${kedPbId}`, { tgl_akhir: '2027-12-31' })).ok);
     // v1.49: kedudukan Litmas PB lahir dari Assign Layanan, bukan teks bebas.

@@ -148,6 +148,7 @@ CREATE TABLE IF NOT EXISTS jadwal (
   tanggal TEXT NOT NULL,
   keterangan TEXT,
   status TEXT NOT NULL DEFAULT 'Terjadwal',
+  tanggal_wajib_lapor_turunan TEXT,
   created_by INTEGER REFERENCES users(id),
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
@@ -232,6 +233,7 @@ CREATE TABLE IF NOT EXISTS sidang_tpp (
   ketua TEXT,
   peserta TEXT,
   status TEXT NOT NULL DEFAULT 'Terjadwal' CHECK (status IN ('Terjadwal','Berlangsung','Selesai','Ditunda')),
+  jenis_sidang TEXT,
   berita_acara TEXT,
   created_by INTEGER REFERENCES users(id),
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
@@ -776,6 +778,24 @@ CREATE TABLE IF NOT EXISTS finalisasi_laporan (
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
+
+-- v1.52 — finalisasi per peserta: satu surat (finalisasi_laporan)
+-- bisa memuat banyak peserta secara eksplisit; peserta yang tidak
+-- dipilih tidak ikut dianggap terkirim Srikandi.
+CREATE TABLE IF NOT EXISTS finalisasi_peserta (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  finalisasi_id INTEGER NOT NULL REFERENCES finalisasi_laporan(id) ON DELETE CASCADE,
+  sidang_klien_id INTEGER NOT NULL UNIQUE REFERENCES sidang_klien(id) ON DELETE CASCADE,
+  litmas_id INTEGER REFERENCES litmas(id),
+  klien_id INTEGER REFERENCES klien(id),
+  status TEXT NOT NULL DEFAULT 'DRAFT_FINALISASI' CHECK (status IN ('DRAFT_FINALISASI','DIKIRIM_SRIKANDI','MENUNGGU_TTD','SELESAI')),
+  tgl_kirim_srikandi TEXT,
+  dikirim_oleh INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_finalisasi_peserta_finalisasi ON finalisasi_peserta(finalisasi_id);
+CREATE INDEX IF NOT EXISTS idx_finalisasi_peserta_litmas ON finalisasi_peserta(litmas_id);
 
 -- v1.7 — Matriks Hak Akses (Fayhsa, 2 Des 2026): aturan hardcode dipindah
 -- ke tabel; seed dilakukan migrateV17() di server.js (hanya bila kosong).

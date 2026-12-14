@@ -25,9 +25,9 @@ const css = readFileSync('public/style.css', 'utf8');
 
 console.log('== Sintaks + versi + UI statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.51 (kunci disesuaikan v1.51)',
+cek('APP_VERSION tepat satu definisi = v1.52 (kunci disesuaikan v1.52)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.51';"));
+  && app.includes("const APP_VERSION = 'v1.52';"));
 cek('wizard tepat 4 langkah Data Klien -> Penjamin -> Assign Layanan -> Penunjukan PK',
   app.includes("const REG_WIZ_STEPS = ['Data Klien', 'Penjamin', 'Assign Layanan', 'Penunjukan PK & Tugas']"));
 cek('tidak ada langkah penerimaan tersendiri di wizard',

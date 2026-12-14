@@ -26,9 +26,9 @@ const app = readFileSync('public/app.js', 'utf8');
 
 console.log('== Sintaks + versi + UI statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.51',
+cek('APP_VERSION tepat satu definisi = v1.52 (kunci disesuaikan v1.52)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.51';"));
+  && app.includes("const APP_VERSION = 'v1.52';"));
 cek('UI tidak memuat Tolak Berkas / modal / batas tolak / ringkasan penolakan',
   !app.includes('Tolak Berkas') && !app.includes('openRegTolakModal')
   && !app.includes('submitRegTolak') && !app.includes('openRegWizTolakModal')

@@ -1500,6 +1500,70 @@ satu sumber); dashboard DB terintegrasi acuan tidak berubah.
   disesuaikan hanya kunci APP_VERSION dan fixture yang superseded
   v1.51 (tolak/checklist yang kini ditutup).
 
+## Definisi v1.52 — Status Turunan + Wajib Lapor + Sidang Satu Jalur (APP_VERSION v1.52)
+Beres-beres tumpang tindih tahap 3 (audit 14 Des 2026 temuan 7, 9,
+10). Gerbang v1.47/v1.49/v1.50/v1.51 utuh (registrasi/assign/
+penunjukan hanya Bagian Registrasi + Admin TU, Kepala baca-saja,
+layanan satu pintu, Penunjukan PK satu pintu, penjamin satu sumber,
+Tolak Berkas/checklist verifikasi/pernyataan penjamin tetap
+dihapus); dashboard DB terintegrasi acuan tidak berubah; data 2026
+ke bawah tidak ditandai/backfill massal.
+- **Status turunan aktivitas**: cermin status berhenti ditulis —
+  `klien.status` hanya penanda terminal pengakhiran manusia,
+  tahap kedudukan/registrasi/alur proyeksi turunan saat dibaca
+  (kolom lama tidak dihapus), status sidang turunan keputusan
+  peserta. Satu pemilik kebenaran: kedudukan untuk keaktifan,
+  finalisasi per peserta untuk terkirim Srikandi, aktivitas
+  berbukti untuk Litmas/tugas. Label keaktifan seragam empat:
+  **Sedang Dibimbing / Belum Dibimbing / Berakhir / Litmas Saja**
+  (badge, filter, daftar klien, peta, laporan). "Selesai" selalu
+  berobjek (Litmas Selesai, Tugas Selesai, Sidang Selesai, Alur
+  Selesai, Registrasi Selesai, Finalisasi Selesai, Pembimbingan
+  Berakhir). Tugas Selesai Litmas = Litmas Selesai dan sebaliknya,
+  aturan v1.47 tidak dilemahkan: wajib bukti surat tugas
+  bertanda tangan/foto bukti/sprint bertandatangan. Ubah status
+  manual ditutup/diarahkan aktivitas; koreksi Admin TU/penutupan
+  kedudukan wajib alasan tercatat.
+- **Wajib lapor satu daftar**: turunan bulanan berjangkar
+  `tgl_mulai` tampil di satu daftar **Jadwal Pembimbingan**
+  (Pembimbingan + Profil + Beranda) bersama jadwal manual, tanpa
+  dobel klien+bulan. Satu definisi "berikutnya" = tanggal turunan
+  pertama yang belum tercatat hasilnya (definisi manual terakhir
+  + 1 bulan dihapus, termasuk fallback Agenda). Hasil turunan
+  dicatat Hadir/Tidak Hadir tertaut tanggal turunannya
+  (`jadwal.tanggal_wajib_lapor_turunan`); membuat jadwal manual
+  dobel bulan yang sama ditolak berarahan catat hasil. Riwayat
+  kehadiran manual lama dipertahankan apa adanya.
+- **Sidang TPP satu jalur**: peserta Litmas hanya dari Antrean
+  Sidang TPP resmi ber-anev (lolos anev wajib; bingkai 2027:
+  Litmas noreg <=2026 dianggap lulus turunan, tidak diproyeksikan
+  massal ke antrean). Buat Sidang manual hanya **Sidang Gabungan /
+  Sidang Izin / Sidang Pencabutan** berlabel itu
+  (`sidang_tpp.jenis_sidang`); Ajukan Klien memilih dari antrean.
+  Peserta dobel ditolak. Status sidang turunan keputusan peserta,
+  tidak diubah manual siapa pun. Keputusan tetap gerbang v1.47
+  (Kepala/Kasi/Kasubsi Bimkemas/OPERATOR_TPP, PK ditolak termasuk
+  PK penulis). **Finalisasi per peserta**: satu surat
+  (`finalisasi_laporan`) memuat banyak peserta eksplisit
+  (`finalisasi_peserta`); peserta yang tidak dipilih tidak ikut
+  dianggap terkirim; peserta susulan masuk surat yang sama,
+  nomor surat tidak digandakan.
+- Migrasi idempoten `migrateV152`: kolom `sidang_tpp.jenis_sidang`,
+  `jadwal.tanggal_wajib_lapor_turunan`, tabel `finalisasi_peserta`
+  + indeks. Baris lama NULL historis; surat lama tanpa peserta
+  eksplisit tetap terbaca sebagai finalisasi peserta pertamanya.
+- Uji: `node tools/test-v152.mjs`; regresi v151..v147 disesuaikan
+  hanya kunci APP_VERSION dan fixture yang superseded v1.52
+  (sidang manual bebas, ubah status sidang manual, tutup kedudukan
+  tanpa alasan, tugas Litmas selesai tanpa bukti).
+- Perbaikan verifier independen v1.52 (probe mandiri 96/0 di luar
+  suite): label keaktifan tidak menimpa status lain — status user
+  tetap "Aktif" dan filter Pengawasan tetap nilai "Aktif" (status
+  tersimpan pengawasan); nomor surat keluar finalisasi yang sudah
+  tercatat terkirim untuk peserta sebelumnya tidak ditimpa kiriman
+  peserta susulan bernomor lain (400; koreksi hanya Admin TU
+  beralasan tercatat).
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari
