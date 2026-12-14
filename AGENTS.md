@@ -2261,6 +2261,56 @@ teks terlihat pengguna.
   regresi v147–v158 disesuaikan hanya kunci
   APP_VERSION.
 
+## Definisi v1.60 — Animasi Logo Brand Loading/Login (APP_VERSION v1.60)
+
+Keputusan Fayhsa 15 Des 2026: animasi loading/login persis contoh
+`preview-animasi-logo-brand` yang disetujui; koreksi sesudahnya
+membatalkan varian oval — logo TIDAK oval. Gerbang v1.47–v1.59
+utuh; tanpa perubahan API/skema/data/perilaku selain tampilan
+loading/login di bawah; tanpa detail internal di teks terlihat
+pengguna.
+
+1. **Logo brand putih segi enam transparan.** Overlay loading awal
+   (sebelum login) dan logo halaman login + ganti password memakai
+   logo putih M segi enam transparan persis contoh
+   (`public/logo-mark-putih.svg`: PNG tertanam di contoh diekstrak
+   apa adanya, tidak digambar ulang, di-inline data URI di SVG
+   teks agar repo tetap tanpa biner, pola `logo-mark.svg`).
+   `logo-oval.svg` dihapus dan tidak dipakai di mana pun. Karena
+   siluetnya putih transparan, kepala login/ganti password menjadi
+   panel navy radial yang sama dengan latar contoh/overlay supaya
+   logo + teks terbaca; tanpa oval/lingkaran/kotak putih tambahan.
+2. **Animasi persis contoh, reveal loop ketara, ringan HP.** Latar
+   navy radial; logo masuk scale+blur overshoot (1,6 detik) lalu
+   bernapas, glow emas `drop-shadow`, sapuan cahaya berulang jelas
+   bermask siluet logo yang sama (`.logo-shine-brand`, sapu
+   ±1,5 detik + jeda, loop 2,8 detik), partikel emas melayang di
+   canvas overlay (maks 46 titik seperti contoh, lebih sedikit di
+   layar sempit, berhenti total saat overlay hilang), teks
+   MONALISA + kepanjangan "Monitoring Evaluasi Kinerja Pelayanan
+   Publik Bapas Jakarta Barat" naik bertahap, bilah progress, dan
+   teks "Memuat aplikasi...". Aturan animasi loading/login disekat
+   kelas/keyframes sendiri (`loadingLogoMasuk/Napas/Sapu/Naik/
+   BarGeser`) supaya dashboard tidak ikut berubah. Failsafe
+   overlay 5 detik dan `hideLoadingOverlay()` tetap. Logo instansi
+   khusus dari config tidak diberi shine bermask brand.
+   `prefers-reduced-motion`: logo statis, tanpa partikel/shine.
+3. **Particle dashboard + sidebar dipertahankan persis**
+   (penegasan Fayhsa): particle/skeleton sesudah masuk aplikasi
+   seperti di dashboard tidak diubah — `skeleton()` tetap
+   `logo-mark.svg` + `.logo-shine` bermask `logo-mark.svg` +
+   bilah progress, animasi `logoMasuk/logoGlow/logoSapu` dashboard
+   utuh — dan logo dashboard/sidebar tetap `logo-mark-light.svg`.
+   Yang diganti hanya loading/login.
+4. `APP_VERSION` tetap v1.60 (penyesuaian sebelum push), satu
+   sumber di public/app.js.
+- Uji: `node tools/test-v160.mjs` (aset putih identik PNG contoh,
+  overlay/login logo putih tanpa oval, animasi/partikel/teks/
+  progress persis contoh, shine loop + reduced-motion statis,
+  skeleton dashboard + sidebar tidak berubah, server menyajikan
+  halaman + logo-mark-putih.svg dan logo-oval.svg tidak ada);
+  regresi v158/v159.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

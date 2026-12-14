@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.59';
+const APP_VERSION = 'v1.60';
 // v1.46 — identitas instansi (Multi-Bapas) dari config server
 // (window.INSTANSI, disajikan sebelum app.js; pola hari-libur-skb).
 // Semua teks/kop/footer/wilayah/peta membaca dari sini — tidak ada
@@ -975,21 +975,26 @@ function skeleton(n = 3) {
     <div class="loading-progress" aria-hidden="true"><span></span></div></div></div>`;
   return logo + Array.from({ length: n }, (_, i) => `<div class="card anim-in-${i + 1}"><div class="skeleton" style="height:20px;width:45%;margin-bottom:12px"></div><div class="skeleton" style="height:14px;width:90%;margin-bottom:8px"></div><div class="skeleton" style="height:14px;width:70%"></div></div>`).join('');
 }
-// v1.59 — animasi logo brand loading/login (contoh
-// preview-animasi-logo-brand disetujui Fayhsa, reveal loop dibuat
-// lebih ketara): logo brand asli masuk (scale+blur->jelas), napas
-// halus, sapuan cahaya emas + glow berulang jelas di atas bentuk
-// logo (mask logo yang sama), bilah progress di skeleton. Tanpa
-// lingkaran/cincin putih, tanpa canvas/partikel — murni CSS
-// transform/opacity/filter, ringan di HP. Reduced-motion: logo
-// statis (animasi mati di style.css), shine disembunyikan.
+// v1.60 — animasi logo brand loading/login persis contoh yang
+// disetujui Fayhsa (koreksi 15 Des 2026: TIDAK oval): logo putih
+// M segi enam transparan (logo-mark-putih.svg) masuk
+// scale+blur overshoot + napas + glow emas (CSS .login-logo-box /
+// .loading-brand-logo) dan sapuan cahaya reveal loop bermask
+// siluet logo yang sama (kelas logo-shine-brand). Kepala login
+// berpanel navy supaya logo putih terbaca. Reduced-motion: logo
+// statis, shine + partikel disembunyikan (style.css + di bawah).
+// Skeleton dashboard dan logo sidebar TIDAK diubah (penegasan
+// Fayhsa) — shine dashboard tetap .logo-shine bermask
+// logo-mark.svg di skeleton().
 function pasangLogoBrand() {
   document.querySelectorAll('.login-logo-box').forEach(wadah => {
     if (wadah.dataset.logoBrand) return;
     wadah.dataset.logoBrand = '1';
-    wadah.classList.add('logo-brand-anim');
+    const img = wadah.querySelector('img');
+    // Logo instansi khusus (config) tidak diberi shine bermask brand.
+    if (!img || !(img.getAttribute('src') || '').includes('logo-mark-putih.svg')) return;
     const shine = document.createElement('span');
-    shine.className = 'logo-shine';
+    shine.className = 'logo-shine logo-shine-brand';
     shine.setAttribute('aria-hidden', 'true');
     wadah.appendChild(shine);
   });
@@ -6733,93 +6738,65 @@ async function togglePenjaminStatus(kid, pid, curStatus) {
   } catch (e) { toast(e.message, 'err'); }
 }
 
-/* ---------- v1.18 — Overlay loading 3D (Three.js lokal) ---------- */
-// Three.js r149 UMD (build global, tanpa bundler/importmap — build UMD
-// dihapus Three.js sejak r160). Logo brand MONALISA (mark segi enam + M,
-// #133C7E, diekstrak dari Brand Overview) sebagai tekstur pada bidang
-// tipis di atas cakram putih lembut — diputar seperti koin dengan sedikit
-// kemiringan, jadi terasa 3D. Pixel ratio dibatasi, loop dihentikan saat
-// overlay hilang. Bila THREE gagal dimuat / WebGL tidak tersedia / tekstur
-// gagal dimuat → logo statis + spinner CSS biasa.
-let LOADING_RAF = null, LOADING_RENDERER = null, LOADING_HIDDEN = false;
+/* ---------- v1.60 — Overlay loading logo brand putih ---------- */
+// Overlay awal (sebelum login) persis contoh animasi Fayhsa: logo
+// putih M segi enam transparan (logo-mark-putih.svg di index.html)
+// masuk scale+blur overshoot + glow emas + sapuan cahaya reveal
+// loop + teks naik bertahap + bilah progress (CSS), ditambah
+// partikel emas melayang di canvas #loadingPartikel seperti
+// contoh (maks 46 titik, lebih sedikit di layar sempit supaya
+// ringan di HP; berhenti total begitu overlay hilang).
+// Skeleton dashboard sesudah masuk aplikasi dan logo sidebar
+// tidak diubah. Failsafe: overlay tidak boleh memblokir pemakaian
+// lebih dari 5 detik; hideLoadingOverlay() dipanggil begitu
+// sesi/dashboard siap. Reduced-motion: tanpa partikel, logo
+// statis + shine disembunyikan (CSS).
+let LOADING_HIDDEN = false;
+let partikelRaf = 0, partikelResize = null;
+function mulaiPartikelLoading() {
+  const c = document.getElementById('loadingPartikel');
+  if (!c || !c.getContext) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const x = c.getContext('2d');
+  let W = 0, H = 0;
+  const ukur = () => { W = c.width = window.innerWidth; H = c.height = window.innerHeight; };
+  ukur();
+  partikelResize = ukur;
+  window.addEventListener('resize', ukur);
+  const jumlah = Math.min(46, Math.max(24, Math.round(window.innerWidth / 24)));
+  const ps = [];
+  for (let i = 0; i < jumlah; i++) ps.push({
+    x: Math.random() * window.innerWidth,
+    y: window.innerHeight * .25 + Math.random() * window.innerHeight * .6,
+    r: Math.random() * 2 + .6, s: Math.random() * .45 + .15, a: Math.random() * Math.PI * 2,
+  });
+  const gambar = () => {
+    if (LOADING_HIDDEN) return;
+    x.clearRect(0, 0, W, H);
+    for (const q of ps) {
+      q.y -= q.s; q.x += Math.sin(q.a += .012) * .25;
+      if (q.y < H * .12) { q.y = H * .88; q.x = Math.random() * W; }
+      x.beginPath(); x.arc(q.x, q.y, q.r, 0, 7);
+      x.fillStyle = 'rgba(232,201,106,.55)'; x.fill();
+    }
+    partikelRaf = requestAnimationFrame(gambar);
+  };
+  partikelRaf = requestAnimationFrame(gambar);
+}
+function berhentiPartikelLoading() {
+  if (partikelRaf) cancelAnimationFrame(partikelRaf);
+  partikelRaf = 0;
+  if (partikelResize) window.removeEventListener('resize', partikelResize);
+  partikelResize = null;
+}
 function initLoadingOverlay() {
-  const ov = document.getElementById('loadingOverlay');
-  if (!ov) return;
-  // Failsafe: overlay tidak boleh memblokir pemakaian lebih dari 5 detik.
+  if (!document.getElementById('loadingOverlay')) return;
+  mulaiPartikelLoading();
   setTimeout(hideLoadingOverlay, 5000);
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { ov.classList.add('no-webgl'); return; }
-  try {
-    if (typeof THREE === 'undefined') throw new Error('Three.js tidak dimuat');
-    const box = document.getElementById('loading3d');
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-    renderer.setSize(170, 170);
-    box.appendChild(renderer.domElement);
-    const scene = new THREE.Scene();
-    const cam = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-    cam.position.z = 4.2;
-    scene.add(new THREE.AmbientLight(0xffffff, 0.75));
-    const dir = new THREE.DirectionalLight(0xffffff, 0.9); dir.position.set(3, 4, 5); scene.add(dir);
-    const group = new THREE.Group();
-    // Alas terang: cakram putih lembut (tepi memudar) supaya logo biru
-    // #133C7E terbaca di atas overlay navy; dibuat dari canvas 2D.
-    const discCanvas = document.createElement('canvas');
-    discCanvas.width = discCanvas.height = 256;
-    const dctx = discCanvas.getContext('2d');
-    const grad = dctx.createRadialGradient(128, 128, 10, 128, 128, 128);
-    grad.addColorStop(0, 'rgba(255,255,255,0.98)');
-    grad.addColorStop(0.72, 'rgba(255,255,255,0.94)');
-    grad.addColorStop(0.92, 'rgba(255,255,255,0.55)');
-    grad.addColorStop(1, 'rgba(255,255,255,0)');
-    dctx.fillStyle = grad; dctx.fillRect(0, 0, 256, 256);
-    const discTex = new THREE.CanvasTexture(discCanvas);
-    const disc = new THREE.Mesh(
-      new THREE.CircleGeometry(1.45, 64),
-      new THREE.MeshBasicMaterial({ map: discTex, transparent: true, side: THREE.DoubleSide })
-    );
-    group.add(disc);
-    // Cincin emas tipis di tepi cakram (aksen brand).
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(1.38, 1.45, 64),
-      new THREE.MeshBasicMaterial({ color: 0xc9a227, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
-    );
-    ring.position.z = 0.01;
-    group.add(ring);
-    LOADING_RENDERER = renderer;
-    // Logo dimuat sebagai tekstur; animasi baru jalan setelah tekstur siap.
-    // Dua bidang (depan + belakang) supaya logo tetap benar saat koin berputar.
-    // Logo dibaca dari data URI yang di-inline di <img class="loading-logo-static">
-    // di index.html — satu-satunya sumber logo (tanpa file PNG terpisah).
-    const logoImg = document.querySelector('.loading-logo-static');
-    const logoSrc = logoImg && logoImg.src ? logoImg.src : '';
-    if (!logoSrc) { ov.classList.add('no-webgl'); return; }
-    new THREE.TextureLoader().load(logoSrc, (tex) => {
-      if (LOADING_HIDDEN) return;
-      tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-      const LOGO_W = 1.72, LOGO_H = 2.02; // rasio asli mark 787:927
-      const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true });
-      const front = new THREE.Mesh(new THREE.PlaneGeometry(LOGO_W, LOGO_H), mat);
-      front.position.z = 0.04;
-      const back = new THREE.Mesh(new THREE.PlaneGeometry(LOGO_W, LOGO_H), mat);
-      back.rotation.y = Math.PI; back.position.z = -0.04;
-      group.add(front); group.add(back);
-      scene.add(group);
-      group.rotation.x = 0.22; // sedikit miring: terasa 3D, logo tetap terbaca
-      const tick = () => {
-        if (LOADING_HIDDEN) return;
-        group.rotation.y += 0.012; // putaran koin yang halus
-        group.position.y = Math.sin(performance.now() * 0.0011) * 0.06;
-        renderer.render(scene, cam);
-        LOADING_RAF = requestAnimationFrame(tick);
-      };
-      tick();
-    }, undefined, () => { ov.classList.add('no-webgl'); });
-  } catch (e) { ov.classList.add('no-webgl'); }
 }
 function hideLoadingOverlay() {
   if (LOADING_HIDDEN) return; LOADING_HIDDEN = true;
-  if (LOADING_RAF) cancelAnimationFrame(LOADING_RAF);
-  if (LOADING_RENDERER) { try { LOADING_RENDERER.dispose(); } catch (e) {} LOADING_RENDERER = null; }
+  berhentiPartikelLoading();
   const ov = document.getElementById('loadingOverlay');
   if (!ov) return;
   ov.classList.add('hide');
@@ -6846,8 +6823,13 @@ initLoadingOverlay();
   // v1.46 — logo instansi dari config (berkas di folder aplikasi);
   // kosong = logo bawaan tetap dipakai.
   try {
-    if (INST.logo) document.querySelectorAll('.login-logo-box img, .brand-logo img')
-      .forEach(img => { img.src = INST.logo; });
+    if (INST.logo) {
+      document.querySelectorAll('.login-logo-box img, .brand-logo img')
+        .forEach(img => { img.src = INST.logo; });
+      // Shine bermask siluet brand hanya untuk logo brand putih.
+      document.querySelectorAll('.login-logo-box .logo-shine-brand')
+        .forEach(el => el.remove());
+    }
   } catch (e) { /* logo bawaan tetap tampil */ }
   try {
     const d = await api('/api/me'); ME = d.user;
