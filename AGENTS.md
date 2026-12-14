@@ -1347,6 +1347,159 @@ berubah (total 9.691, Aktif 1.856, Berakhir 4.155, Belum aktif
   fixture yang superseded v1.49 (kedudukan Litmas PB fixture lewat
   Assign Layanan, riwayat fixture beralasan).
 
+## Definisi v1.50 — Penunjukan PK + Penjamin + Checklist Satu Pintu (APP_VERSION v1.50)
+Beres-beres tumpang tindih tahap 2 (audit
+`audit-tumpang-tindih-monalisa-2026-12-14.md` temuan 5, 6, 8).
+Gerbang v1.47/v1.49 utuh: registrasi/assign/penunjukan hanya
+Bagian Registrasi + Admin TU, Kepala baca-saja, layanan satu
+pintu Assign Layanan, status turunan. Tanpa backfill data 2026 ke
+bawah; dashboard DB terintegrasi acuan tidak berubah (total
+9.691, Aktif 1.856, Berakhir 4.155, Belum aktif 1.390, Litmas
+saja 2.290; drift ekspirasi harian wajar).
+
+### 1. Penunjukan PK satu pintu (temuan 5)
+- PK dipilih SEKALI, hanya di langkah Penunjukan PK & Tugas
+  wizard Registrasi. Pilihan PK opsional di Assign Layanan
+  dihapus; `pk_id` kiriman Assign Layanan / POST Litmas /
+  Ubah Assign diabaikan (episode lahir tanpa PK).
+- Satu fungsi penunjukan resmi (`penunjukanPkResmi`) menulis
+  konsisten klien (+`tgl_tunjuk_pk`), Litmas, kedudukan, tugas,
+  alur, surat tugas/surat perintah DRAFT, dan catatan layanan
+  (pendampingan/pengawasan/after care) terkait, lalu membuat
+  tugas + draft sprint + pengingat WA satu pesan untuk PK yang
+  sama. Surat TERBIT tidak ditulis ulang (bukti historis).
+- Penunjukan ulang episode yang sama memakai ulang tugas
+  berjalan (alih di tempat, tidak menggandakan tugas).
+- Deadline tugas layanan diturunkan dari Litmas terkait
+  (mengalahkan isian bebas); deadline Litmas berubah lewat
+  Revisi ikut menggerakkan tugas berjalan + surat DRAFT.
+- Jalur lama ditolak berarahan, bukan diam-diam ubah `pk_id`:
+  PUT `/api/klien/:id/pk` (Tetapkan PK) 400 berarahan wizard
+  Penunjukan PK/alih tugas resmi (gerbang Registrasi duluan,
+  PK/Kepala tetap 403); tombol UI menjadi "Penunjukan PK"
+  membuka wizard. Revisi Data Litmas ganti PK 400 berarahan
+  alih tugas resmi; koreksi Admin TU beralasan tercatat
+  disinkronkan lewat penunjukan resmi (kunci anev v1.31 utuh).
+- Tugas manual tanpa tautan layanan = ad-hoc non-layanan
+  (`tugas_pk.sifat_tugas='AD_HOC'`, label "Ad-hoc
+  (non-layanan)"): tidak mengubah PK klien/Litmas/kedudukan,
+  tidak menerbitkan surat/sprint/WA. Tugas ber-tautan
+  litmas/kedudukan/registrasi = Penunjukan PK resmi
+  (`sifat_tugas='LAYANAN'`), hanya Bagian Registrasi/Admin TU;
+  `LAYANAN` tanpa tautan ditolak 400 berarahan wizard. Baris
+  lama tanpa `sifat_tugas` diturunkan dari tautannya.
+- Alih tugas resmi satu jalur (wajib alasan, tugas SELESAI
+  tidak bisa dialihkan) memperbarui semua salinan termasuk
+  kedudukan/surat/catatan; tugas ad-hoc hanya ganti pelaksana
+  tugas itu. Istilah seragam "Penunjukan PK" di UI.
+
+### 2. Penjamin satu sumber (temuan 6)
+- Tabel `penjamin` (aktif per klien/perkara, riwayat lama
+  Tidak Aktif utuh) satu-satunya sumber kebenaran. Migrasi
+  idempoten `migrateV150()` menambah `litmas.penjamin_id`,
+  `kedudukan_hukum.penjamin_id`, `tugas_pk.sifat_tugas`,
+  `registrasi_checklist.registrasi_id` (+ indeks); baris lama
+  NULL historis, tanpa backfill massal.
+- Assign Layanan / POST Litmas menautkan episode ke penjamin
+  terpilih (`penjamin_id` tervalidasi milik klien) atau
+  penjamin aktif; isian penjamin bebas kiriman lama menjadi
+  baris tabel penjamin Aktif. Salinan `klien.penjamin_*` dan
+  `litmas.penjamin_*` berhenti ditulis untuk data baru;
+  salinan lama tetap terbaca sebagai arsip (`penjamin_arsip`),
+  Profil 360 menurunkan `penjamin_nama/hubungan/hp` dari
+  penjamin aktif.
+- Cetakan Profil, ringkasan penjamin, sprint, dan pengingat
+  membaca penjamin tertaut episode (`penjaminUntukLitmas`),
+  salinan lama hanya cadangan arsip terakhir.
+- Penjamin aktif berganti (tambah/aktifkan/arsip-pulih):
+  tautan episode yang masih berjalan mengikuti penjamin aktif
+  baru; episode selesai tertaut tetap menunjuk penjamin
+  perkaranya.
+- Blok penjamin Revisi Data Litmas jadi pemilih penjamin
+  aktif/riwayat klien itu; memilih riwayat menjadikannya
+  aktif perkara itu (lama Tidak Aktif). Isian penjamin bebas
+  di Revisi ditolak 400 berarahan pemilih. Gerbang UI bagian
+  Penjamin Profil disamakan server (Bagian Registrasi/Admin
+  TU; Kepala/Kasi baca-saja).
+
+### 3. Checklist + tolak berkas satu jalur Registrasi (temuan 8)
+- Checklist verifikasi hanya selama registrasi berjalan dan
+  terikat `registrasi_id`; di luar itu 409 berarahan wizard
+  Registrasi. Wizard mengirim `registrasi_id`.
+- Profil 360 checklist read-only + tautan ke Registrasi
+  (registrasi berjalan bila ada, selain itu wizard); tidak ada
+  dropdown status/textarea/Tolak Pendaftaran di Profil.
+  Gerbang UI sama dengan server.
+- Satu status penolakan beralasan: Tolak Berkas di Registrasi
+  (`tolakRegistrasiResmi`) menggerakkan registrasi
+  DITOLAK + alasan + tanggal + alur, dan menandai klien
+  `Ditolak` hanya bila belum pernah registrasi SELESAI lain,
+  belum terdaftar pembimbingan, dan belum Selesai — klien lama
+  yang perkara barunya ditolak tidak ikut ditandai. POST
+  penolakan klien dialihkan ke registrasi berjalan; tanpa
+  registrasi berjalan 409 berarahan (tidak ada penolakan
+  klien terpisah yang bertengkar).
+
+- Uji: `node tools/test-v150.mjs` 51 lulus 0 gagal, regresi
+  v149 56/0, v148 82/0, v147 108/0; dashboard salinan DB
+  terintegrasi persis acuan di semua suite. Suite lama
+  disesuaikan hanya kunci APP_VERSION dan fixture superseded
+  v1.50 (Penunjukan PK resmi sesudah assign/Litmas dibuat).
+- Perbaikan verifier independen v1.50 (probe mandiri 42/0 di luar
+  suite): `pk_id` kiriman POST `/api/klien` diabaikan (klien/
+  kedudukan awal lahir tanpa PK, `tgl_tunjuk_pk` hanya dari
+  penunjukan resmi); checklist `registrasi_id` belum terikat klien
+  ditolak 409; POST penolakan ber-`registrasi_id` eksplisit hanya
+  menolak registrasi berjalan itu (salah sasaran 409, bukan
+  menolak registrasi berjalan lain); Revisi `penjamin_id` kosong =
+  tidak mengubah tautan (tidak memutus sepihak Litmas/kedudukan);
+  Ubah Assign `penjamin_id` klien lain ditolak 400 di depan;
+  ganti penjamin aktif tidak menggerakkan kedudukan episode Litmas
+  yang Litmas-nya sudah Selesai.
+
+## Definisi v1.51 — Hapus Tolak Berkas + Checklist + Pernyataan Penjamin (APP_VERSION v1.51)
+Keputusan Fayhsa 14 Des 2026: "Gak usah ada tolak berkas deh ya,
+penolakan diluar sistem aja" + verifikasi dokumen dan pernyataan
+penjamin juga tidak usah. Gerbang v1.47/v1.49/v1.50 utuh (registrasi/
+assign/penunjukan hanya Bagian Registrasi + Admin TU, Kepala
+baca-saja, layanan satu pintu, Penunjukan PK satu pintu, penjamin
+satu sumber); dashboard DB terintegrasi acuan tidak berubah.
+- **Tolak Berkas dihapus**: tombol/modal di wizard + Detail
+  Registrasi + Profil 360, kolom Batas Tolak antrean, dan ringkasan
+  penolakan Monitoring dihapus dari UI. `POST /api/klien/:id/penolakan`
+  dan `PUT /api/registrasi/:id/tahap` ber-`tahap:'DITOLAK'` ditutup
+  400 berarahan "Penolakan berkas dilakukan di luar sistem dan tidak
+  dicatat di Monalisa" (gerbang peran tetap: yang tak berwenang 403).
+  Status Ditolak juga tidak bisa dibuat baru lewat POST/Perbarui/
+  Revisi Litmas. Registrasi DITOLAK + alasan lama tetap terbaca
+  historis (label/filter/detail, alasan berlabel riwayat) dan tidak
+  berubah oleh permintaan penolakan baru.
+- **Checklist verifikasi dokumen dihapus**: isian checklist wizard
+  Assign Layanan + fungsi simpan checklist dihapus; Assign Layanan
+  isian penyerahannya hanya empat — jenis penyerahan, pemohon,
+  tanggal diterima, lokasi serah terima (jenis masuk diturunkan dari
+  jenis penyerahan; blok dasar hukum SK/penetapan tetap tampil untuk
+  SK PB/Penetapan-Putusan Hakim karena gerbang assign pembimbingan
+  v1.47). `POST /api/klien/:id/checklist` ditutup 400 berarahan
+  (gerbang Registrasi tetap 403 untuk yang tak berwenang); checklist
+  lama hanya tampil sebagai riwayat di Profil 360/Detail Registrasi
+  bila barisnya memang ada. Checklist dokumen Izin Luar Negeri dan
+  Usulan Pencabutan BUKAN checklist verifikasi registrasi — tetap ada.
+- **Pernyataan penjamin dihapus dari UI/alur**: checkbox surat
+  pernyataan kesanggupan penjamin di form penjamin dihapus dan tidak
+  dikirim; server mengabaikan `surat_pernyataan_kesanggupan`/file
+  kiriman pada buat/ubah penjamin dan tidak membuatnya baru lewat
+  jalur penjamin bebas/impor. Data lama tetap terbaca berlabel
+  riwayat (Profil 360, detail Litmas, cetak) hanya bila memang ada.
+  Pernyataan kesanggupan klien/orientasi bukan pernyataan penjamin —
+  tidak diubah paket ini.
+- Tanpa migrasi/hapus data; kolom lama (`alasan_penolakan`,
+  `tgl_penolakan`, `registrasi_checklist`,
+  `penjamin.surat_pernyataan_kesanggupan`) tetap ada untuk riwayat.
+- Uji: `node tools/test-v151.mjs`; regresi v150/v149/v148/v147
+  disesuaikan hanya kunci APP_VERSION dan fixture yang superseded
+  v1.51 (tolak/checklist yang kini ditutup).
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

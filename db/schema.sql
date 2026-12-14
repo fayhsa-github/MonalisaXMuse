@@ -93,6 +93,7 @@ CREATE TABLE IF NOT EXISTS litmas (
   tgl_permintaan TEXT,
   deadline TEXT,
   pk_id INTEGER REFERENCES users(id),
+  penjamin_id INTEGER REFERENCES penjamin(id),
   jalur_kuhap TEXT,
   pasal54 TEXT,
   status TEXT NOT NULL DEFAULT 'Masuk',
@@ -353,6 +354,7 @@ CREATE TABLE IF NOT EXISTS kedudukan_hukum (
   tgl_mulai TEXT,
   tgl_akhir TEXT,
   pk_id INTEGER REFERENCES users(id),
+  penjamin_id INTEGER REFERENCES penjamin(id),
   status TEXT NOT NULL DEFAULT 'Aktif',
   created_by INTEGER REFERENCES users(id),
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
@@ -372,6 +374,7 @@ CREATE TABLE IF NOT EXISTS litmas_revisi (
 CREATE TABLE IF NOT EXISTS registrasi_checklist (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+  registrasi_id INTEGER REFERENCES registrasi(id),
   jenis_dokumen TEXT NOT NULL,
   status TEXT,
   catatan TEXT,
@@ -488,6 +491,7 @@ CREATE TABLE IF NOT EXISTS tugas_pk (
   tgl_dibuat TEXT DEFAULT (datetime('now','localtime')),
   tgl_selesai TEXT,
   alasan_alih TEXT,
+  sifat_tugas TEXT,
   alur_id INTEGER REFERENCES alur_kasus(id),
   created_at TEXT DEFAULT (datetime('now','localtime'))
 );

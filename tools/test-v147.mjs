@@ -27,9 +27,9 @@ const app = readFileSync('public/app.js', 'utf8');
 
 console.log('== Sintaks + versi + UI statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.49 (naik dari v1.48)',
+cek('APP_VERSION tepat satu definisi = v1.51 (kunci disesuaikan v1.51)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.49';"));
+  && app.includes("const APP_VERSION = 'v1.51';"));
 cek('tombol "+ Tambah Litmas" hilang dari menu Litmas + Profil 360',
   !app.includes('+ Tambah Litmas') && !app.includes('openLitmasAddModal'));
 cek('UI Perbarui = pelaksanaan berbukti + Revisi Data Registrasi',
@@ -255,6 +255,12 @@ console.log('== Sandbox peran/alur ==');
       { klien_id: klien2Id, jenis_litmas: 'PB', pemohon: 'Lapas Uji', pk_id: pk2.id, no_permintaan: '148/Lit.PB/01/I/2027', tgl_permintaan: '2027-01-04', tgl_diterima: '2027-01-04' });
     cek('Operator Registrasi buat Litmas klien PK lain boleh', litmas2.ok, litmas2.teks.slice(0, 160));
     const litmas2Id = litmas2.json.id;
+    // v1.50 — pk_id kiriman POST Litmas diabaikan; PK penulis lahir
+    // dari Penunjukan PK resmi sesudah Litmas dibuat.
+    cek('Penunjukan PK Litmas 1 (v1.50)', (await api(sv.base, kasubsiReg.cookie, 'POST', '/api/tugas',
+      { pk_id: pk1.id, klien_id: klien1Id, kedudukan_id: litmas1.json.kedudukan_id, litmas_id: litmas1Id, jenis_tugas: 'Laksanakan Litmas PB' })).ok);
+    cek('Penunjukan PK Litmas 2 (v1.50)', (await api(sv.base, opReg.cookie, 'POST', '/api/tugas',
+      { pk_id: pk2.id, klien_id: klien2Id, kedudukan_id: litmas2.json.kedudukan_id, litmas_id: litmas2Id, jenis_tugas: 'Laksanakan Litmas PB' })).ok);
 
     cek('PK lain Perbarui Litmas bukan miliknya ditolak 403',
       (await api(sv.base, pk2.cookie, 'PUT', `/api/litmas/${litmas1Id}`, { status: 'Diproses' })).status === 403);
@@ -374,6 +380,9 @@ console.log('== Sandbox peran/alur ==');
     const litmasMasuk = await api(sv.base, kasubsiReg.cookie, 'POST', '/api/litmas',
       { klien_id: klien1Id, jenis_litmas: 'PB', pemohon: 'Lapas Uji', pk_id: pk1.id, status: 'Masuk', no_permintaan: '151/Lit.PB/01/I/2027', tgl_permintaan: '2027-01-04', tgl_diterima: '2027-01-04' });
     cek('Registrasi buat Litmas status Masuk tetap boleh', litmasMasuk.ok, litmasMasuk.teks.slice(0, 160));
+    // v1.50 — PK penulis Litmas Masuk lewat Penunjukan PK resmi.
+    cek('Penunjukan PK Litmas Masuk (v1.50)', (await api(sv.base, kasubsiReg.cookie, 'POST', '/api/tugas',
+      { pk_id: pk1.id, klien_id: klien1Id, kedudukan_id: litmasMasuk.json.kedudukan_id, litmas_id: litmasMasuk.json.id, jenis_tugas: 'Laksanakan Litmas PB' })).ok);
     cek('Registrasi buat Litmas status Diproses tetap boleh',
       (await api(sv.base, kasubsiReg.cookie, 'POST', '/api/litmas',
         { klien_id: klien2Id, jenis_litmas: 'PB', pemohon: 'Lapas Uji', pk_id: pk2.id, status: 'Diproses', no_permintaan: '152/Lit.PB/01/I/2027', tgl_permintaan: '2027-01-04', tgl_diterima: '2027-01-04' })).ok);

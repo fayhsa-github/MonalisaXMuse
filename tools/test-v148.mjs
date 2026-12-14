@@ -25,16 +25,17 @@ const css = readFileSync('public/style.css', 'utf8');
 
 console.log('== Sintaks + versi + UI statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.49 (naik dari v1.48)',
+cek('APP_VERSION tepat satu definisi = v1.51 (kunci disesuaikan v1.51)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.49';"));
+  && app.includes("const APP_VERSION = 'v1.51';"));
 cek('wizard tepat 4 langkah Data Klien -> Penjamin -> Assign Layanan -> Penunjukan PK',
   app.includes("const REG_WIZ_STEPS = ['Data Klien', 'Penjamin', 'Assign Layanan', 'Penunjukan PK & Tugas']"));
 cek('tidak ada langkah penerimaan tersendiri di wizard',
   !app.includes("'Penerimaan & Verifikasi'") && !app.includes('regWizNext0'));
-cek('isian penerimaan tampil di langkah Assign Layanan',
+cek('isian penyerahan 4 tampil di langkah Assign Layanan, tanpa checklist (v1.51)',
   app.includes('regWizPenerimaanHTML()') && app.includes('regWizSimpanPenerimaan')
-  && app.includes('Checklist Verifikasi Surat') && app.includes('wJenisPenyerahan'));
+  && !app.includes('regWizChecklistRowHTML') && app.includes('wJenisPenyerahan')
+  && app.includes('wPemohon') && app.includes('wTglDiterima') && app.includes('wLokasiSerah'));
 cek('tidak ada dropdown ubah tahap manual di Detail Registrasi',
   !app.includes('Ubah tahap') && !app.includes('regTahapSel') && !app.includes('regUbahTahap')
   && app.includes('Tahap saat ini'));
@@ -187,7 +188,7 @@ console.log('== Sandbox alur wizard 4 langkah ==');
     cek('isian penerimaan tersimpan di langkah Assign', terima.ok, terima.teks.slice(0, 160));
     const ceklis = await api(sv.base, reg.cookie, 'POST', `/api/klien/${k1.json.id}/checklist`,
       { jenis_dokumen: 'Surat pengantar', status: 'Lengkap', catatan: '' });
-    cek('checklist verifikasi tersimpan saat registrasi berjalan', ceklis.ok, ceklis.teks.slice(0, 160));
+    cek('checklist verifikasi ditutup 400 berarahan (v1.51)', ceklis.status === 400, ceklis.teks.slice(0, 160));
     const assign1 = await api(sv.base, reg.cookie, 'POST', `/api/klien/${k1.json.id}/layanan`,
       { registrasi_id: reg1, tahap: 'PASCA_AJUDIKASI', jenis_layanan: 'Litmas PB', program: 'PB', pemohon: 'Lapas Uji 148' });
     cek('assign Litmas PB boleh', assign1.ok && !!assign1.json.litmas_id, assign1.teks.slice(0, 200));
@@ -417,24 +418,19 @@ console.log('== Sandbox alur wizard 4 langkah ==');
       const tahapLanjut = ((await api(sv2.base, reg2.cookie, 'GET', `/api/registrasi/${r4.json.id}`)).json || {}).tahap;
       cek('registrasi lama bisa dilanjutkan wizard (ikat klien -> TERDAFTAR)', tahapLanjut === 'TERDAFTAR', `=${tahapLanjut}`);
       const r5 = await api(sv2.base, reg2.cookie, 'POST', '/api/registrasi', { jenis_masuk: 'PERMINTAAN_LITMAS' });
-      cek('tolak tanpa alasan ditolak 400',
+      cek('tolak berkas ditutup 400 berarahan di luar sistem (v1.51)',
         (await api(sv2.base, reg2.cookie, 'PUT', `/api/registrasi/${r5.json.id}/tahap`, { tahap: 'DITOLAK' })).status === 400);
-      cek('PK tolak registrasi ditolak 403',
+      cek('PK tolak registrasi tetap 403 (gerbang duluan)',
         (await api(sv2.base, pk2.cookie, 'PUT', `/api/registrasi/${r5.json.id}/tahap`, { tahap: 'DITOLAK', alasan: 'Bajakan' })).status === 403);
       const tolak = await api(sv2.base, reg2.cookie, 'PUT', `/api/registrasi/${r5.json.id}/tahap`,
         { tahap: 'DITOLAK', alasan: 'Dokumen tidak lengkap' });
       const detailTolak = (await api(sv2.base, reg2.cookie, 'GET', `/api/registrasi/${r5.json.id}`)).json;
-      cek('penolakan beralasan jalan + alasan tersimpan',
-        tolak.ok && detailTolak.tahap === 'DITOLAK' && detailTolak.alasan_penolakan === 'Dokumen tidak lengkap',
+      cek('penolakan tidak menciptakan DITOLAK baru (v1.51)',
+        tolak.status === 400 && detailTolak.tahap !== 'DITOLAK',
         JSON.stringify(detailTolak).slice(0, 200));
-      const r6 = await api(sv2.base, reg2.cookie, 'POST', '/api/registrasi', { jenis_masuk: 'PERMINTAAN_LITMAS' });
-      await api(sv2.base, reg2.cookie, 'PUT', `/api/registrasi/${r6.json.id}`, { klien_id: kLanjut.json.id });
-      await api(sv2.base, reg2.cookie, 'PUT', `/api/registrasi/${r6.json.id}/tahap`, { tahap: 'DITOLAK', alasan: 'Berkas tidak sah' });
       const kLain = await api(sv2.base, reg2.cookie, 'POST', '/api/klien',
         { nama: 'Klien Lain Uji 148', kategori: 'Dewasa', jenis_program: 'PB' });
-      cek('ganti klien registrasi DITOLAK ditolak 409',
-        (await api(sv2.base, reg2.cookie, 'PUT', `/api/registrasi/${r6.json.id}`, { klien_id: kLain.json.id })).status === 409);
-      cek('ikat pertama kali sesudah DITOLAK (klien_id kosong) tetap jalan',
+      cek('ikat klien registrasi berjalan tetap jalan',
         (await api(sv2.base, reg2.cookie, 'PUT', `/api/registrasi/${r5.json.id}`, { klien_id: kLain.json.id })).ok);
     } finally { await sv2.berhenti(); }
   } finally {

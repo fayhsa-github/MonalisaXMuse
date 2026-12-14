@@ -24,9 +24,9 @@ const app = readFileSync('public/app.js', 'utf8');
 
 console.log('== Sintaks + versi + UI statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.49',
+cek('APP_VERSION tepat satu definisi = v1.51',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.49';"));
+  && app.includes("const APP_VERSION = 'v1.51';"));
 const pascaSrv = (srv.match(/PASCA_AJUDIKASI: \[([^\]]+)\]/) || [])[1] || '';
 const pascaApp = (app.match(/PASCA_AJUDIKASI: \[([^\]]+)\]/) || [])[1] || '';
 cek('dropdown Pasca satu pilihan per layanan nyata (Pembimbingan PB vs Litmas PB)',
@@ -184,6 +184,13 @@ console.log('== Sandbox DB segar: start bersih + layanan satu pintu ==');
       && asPend2.json.pendampingan_id === asPend.json.pendampingan_id
       && asLit2.json.litmas_id === asLit.json.litmas_id,
       JSON.stringify({ a: asPend2.json, b: asLit2.json }).slice(0, 260));
+
+    // v1.50 — PK kini ditunjuk satu pintu sesudah assign (pk_id
+    // kiriman assign diabaikan); penunjukan resmi untuk episode
+    // pendampingan supaya PK pendamping tercatat.
+    const tunjukPend = await api(sv.base, reg.cookie, 'POST', '/api/tugas',
+      { pk_id: pk.id, klien_id: kid, registrasi_id: r1.json.id, kedudukan_id: asPend.json.kedudukan_id, jenis_tugas: 'Lakukan Pendampingan Diversi' });
+    cek('Penunjukan PK episode pendampingan (v1.50)', tunjukPend.ok, tunjukPend.teks.slice(0, 180));
 
     // Status pendampingan turunan hasil.
     cek('status pendampingan manual tak konsisten ditolak 400',
