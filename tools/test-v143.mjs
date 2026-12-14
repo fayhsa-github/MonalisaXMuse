@@ -39,9 +39,9 @@ const app = readFileSync('public/app.js', 'utf8');
 console.log('== Sintaks + versi + statis v1.43 ==');
 cek('node --check server.js', nodeCheck('server.js'));
 cek('node --check public/app.js', nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.46',
+cek('APP_VERSION tepat satu definisi = v1.47',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.46';"));
+  && app.includes("const APP_VERSION = 'v1.47';"));
 cek('migrasi indeks v1.43 idempoten berpenjaga kolom',
   srv.includes('function migrateV143()')
   && srv.includes('idx_litmas_status_id_klien')
@@ -106,12 +106,27 @@ async function jalankanServer(dir) {
   };
 }
 async function login(base, username, password) {
-  const r = await fetch(base + '/api/login', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, password }),
-  });
-  const cookie = (r.headers.get('set-cookie') || '').split(';')[0];
-  return { ok: r.ok, status: r.status, cookie, body: await r.json().catch(() => ({})) };
+  // v1.47 — must_change_password ditegakkan server: akun seed wajib
+  // ganti password dulu sebelum memakai API lain. Helper mengganti ke
+  // password deterministik di sandbox; login ulang memakai yang baru.
+  const coba = async (pw) => {
+    const r = await fetch(base + '/api/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password: pw }),
+    });
+    const cookie = (r.headers.get('set-cookie') || '').split(';')[0];
+    return { ok: r.ok, status: r.status, cookie, body: await r.json().catch(() => ({})), pw };
+  };
+  let hasil = await coba(password);
+  if (!hasil.ok) hasil = await coba(password + 'X1');
+  if (hasil.ok && hasil.body.user && hasil.body.user.must_change_password) {
+    await fetch(base + '/api/change-password', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: hasil.cookie },
+      body: JSON.stringify({ lama: hasil.pw, baru: password + 'X1' }),
+    });
+    hasil.body.user.must_change_password = false;
+  }
+  return hasil;
 }
 async function api(base, cookie, method, url, body) {
   const t0 = performance.now();

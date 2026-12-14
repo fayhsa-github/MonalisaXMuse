@@ -1036,6 +1036,120 @@ tidak berubah (dashboard DB terintegrasi tetap 9.691/1.856/4.154/
   terintegrasi acuan tidak berubah). Suite lama disesuaikan hanya
   kunci APP_VERSION v1.46.
 
+
+## Definisi v1.47 — Kunci Peran/Alur (APP_VERSION v1.47)
+Paket audit menyeluruh 13 Des 2026 (temuan kritis 1–5 + keamanan),
+keputusan Fayhsa 13–14 Des 2026. Aturan bisnis lain tidak berubah
+(status turunan, anev v1.31, nomor v1.36/v1.42, config v1.46 utuh;
+dashboard DB terintegrasi identik sebelum/sesudah).
+
+- **Aturan inti = lantai server, bukan hanya matriks**
+  (`ATURAN_INTI_MATRIKS_V147` + gerbang `requireRegistrasi`/
+  `requireAdminTuSaja`/`bolehPutuskanSidang` di server.js): matriks
+  bawaan disesuaikan, baris matriks lama yang melanggar aturan inti
+  diperbaiki idempoten saat start (`migrateV147`, hanya sel yang
+  melanggar — perubahan sah Admin TU di luar aturan inti tidak
+  ditimpa), dan Admin TU pun tidak bisa membuka aturan inti lewat
+  menu Hak Akses/Fungsi (PUT ditolak 400). Matriks yang lebih ketat
+  dari Admin TU tetap dihormati sesudah lantai inti.
+- **Seluruh registrasi hanya Bagian Registrasi**: Kasubsi Registrasi
+  ikut bisa input; pemegang fungsi OPERATOR_REGISTRASI adalah Bagian
+  Registrasi apa pun perannya; Admin TU pengecualian sistem (kelola
+  aplikasi/koreksi). Kepala/Kasi/Kasubsi Bimkemas/Bimker/PK tanpa
+  fungsi operator hanya melihat — berlaku buat/ubah registrasi,
+  klien, Litmas, pendampingan, penjamin, assign/ubah assign layanan,
+  kedudukan, checklist, penolakan, pelimpahan, tetapkan/penunjukan/
+  alih PK Litmas, impor CSV klien/Litmas, dan menerapkan Data Perlu
+  Perbaikan. Pengakhiran tetap keputusan pejabat existing
+  (Kepala/Kasi/Kasubsi Registrasi/Admin TU), bukan input registrasi.
+- **Menu Litmas hanya tampil**: tombol "+ Tambah Litmas" dihapus dari
+  menu Litmas dan Profil 360 (termasuk empty state + modal tambah);
+  Litmas lahir dari wizard registrasi (assign layanan + penunjukan
+  PK). Diskusi anev memakai hak litmas/lihat + `bolehDiskusiAnev`,
+  bukan litmas/buat.
+- **Perbarui Litmas = catat pelaksanaan** (`PUT /api/litmas/:id`):
+  hanya PK penulis atau Bagian Registrasi/Admin TU; field yang boleh
+  status (transisi Masuk→Diproses→Selesai, mundur Selesai→Diproses
+  untuk revisi anev), rekomendasi, kelengkapan, Pasal 54, penggalian,
+  catatan pelaksanaan. Field data yang berubah (pk_id, nomor, jenis,
+  tanggal, penjamin, dst.) ditolak utuh 403. Bukti diunggah lewat
+  `POST /api/litmas/:id/bukti-pelaksanaan` (surat tugas bertanda
+  tangan dan/atau foto bukti, PDF/JPG/PNG maks 10MB; dokumen tertaut
+  Litmas + bukti_pelaksanaan alur). **Status Selesai hanya bila bukti
+  pelaksanaan sudah tercatat** (termasuk Sprint Bertandatangan
+  existing). Ubah data hanya `PUT /api/litmas/:id/revisi` bergerbang
+  Registrasi/Admin TU, tetap tunduk kunci anev v1.31 (tahun jangkar/
+  pk_id sesudah penugasan diterima/putusan hanya Admin TU beralasan).
+  UI: modal Perbarui = form pelaksanaan + upload bukti; tombol
+  Revisi Data terpisah hanya tampil untuk Bagian Registrasi/Admin TU.
+- **Celah minor v1.47 ditutup** (temuan verifier independen):
+  `POST /api/litmas` langsung `status:'Selesai'` ditolak 400
+  (Litmas baru belum mungkin punya bukti pelaksanaan; buat
+  Masuk/Diproses lalu Selesai lewat Perbarui berbukti).
+  Reaktivasi kedudukan PB/CB/CMB Selesai→Aktif lewat
+  `PUT /api/klien/:id/kedudukan/:kid` wajib tautan dasar hukum/SK
+  sah (`registrasi_id` kiriman atau registrasi berdasar hukum yang
+  sudah tertaut kedudukan itu, pola ubah assign) — tanpa itu 400;
+  kedudukan Litmas PB dan ubah tgl_akhir kedudukan yang sudah
+  Aktif tidak berubah. `POST /api/klien/:id/dokumen` bergerbang
+  peran: hanya Bagian Registrasi (termasuk Operator Registrasi),
+  Admin TU, dan PK pemilik caseload/ditunjuk Litmas/Pendampingan
+  (living documents Profil 360 tetap jalan); Kepala/Kasi/Kasubsi
+  non-Registrasi 403. Jenis dokumen bukti pelaksanaan Litmas
+  (Surat Tugas Bertandatangan/Foto Bukti Pelaksanaan/Sprint
+  Bertandatangan, satu daftar `JENIS_DOKUMEN_BUKTI_LITMAS_V147`)
+  ditolak 403 di endpoint dokumen umum untuk peran mana pun —
+  bukti hanya lahir lewat Perbarui Litmas/unggah sprint resmi.
+- **Keputusan Sidang TPP bergerbang**: dicatat hanya pejabat
+  berwenang (Kepala/Kasi/Kasubsi Bimkemas, definisi existing) atau
+  pemegang fungsi OPERATOR_TPP; PK penulis/pemilik kasus tidak bisa
+  memutuskan sidang kliennya sendiri (termasuk bila memegang fungsi
+  Operator TPP) apalagi klien PK lain. Admin TU/Kasubsi Registrasi/
+  Bimker tidak mencatat keputusan; mengubah status sidang juga hanya
+  pejabat/Operator TPP (Admin TU metadata jadwal/berita acara).
+  Mengajukan peserta: PK pemilik, pejabat, Operator TPP, Admin TU.
+  Impor sidang-tpp: pejabat/Operator TPP/Admin TU. Baca sidang +
+  finalisasi ber-scope: PK hanya sidang peserta caseload-nya
+  (peserta lain tersaring, sidang lain 404), kecuali Operator TPP;
+  peran lain sesuai aturan existing. Finalisasi tetap aturan v1.13.
+- **Kepala hanya melihat user/Admin TU**: daftar user + fungsi user
+  boleh dilihat; buat/ubah/reset password/nonaktifkan user, matriks
+  hak akses, dan fungsi hanya Admin TU (lantai server + matriks
+  users Kepala [lihat saja] + tombol UI hanya Admin TU).
+- **Transisi registrasi berurutan**: DITERIMA→VERIFIKASI_DOKUMEN→
+  TERDAFTAR→PENJAMIN→LAYANAN→PK_DITUGASKAN→SELESAI, dengan
+  TERDAFTAR→LAYANAN bila penjamin selesai/dilewati beralasan
+  (wizard existing); DITOLAK dari tahap aktif mana pun beralasan;
+  tahap sama idempoten; terminal tidak berubah. Prasyarat: tahap
+  TERDAFTAR ke atas butuh klien terikat, LAYANAN butuh penjamin atau
+  lewati beralasan, PK_DITUGASKAN/SELESAI butuh layanan/PK tertaut.
+  Registrasi cepat tambah klien manual berjalan tahap demi tahap dan
+  berhenti di prasyarat yang belum terpenuhi.
+- **Assign pembimbingan wajib dasar hukum/SK tertaut**: layanan
+  Pembimbingan/Program Integrasi (PB/CB/CMB/Asimilasi) hanya bisa
+  di-assign (termasuk ubah assign dan kedudukan PB/CB/CMB langsung)
+  dengan `registrasi_id` milik klien ini yang sudah memuat dasar
+  hukum jenis+nomor; wizard assign mengirim `registrasi_id` dan
+  server menautkan kedudukan+klien ke registrasi itu. Litmas
+  (termasuk Litmas PB) tidak butuh dasar hukum. Anev sebelum Litmas
+  Selesai tetap aturan v1.31, tidak diubah.
+- **Error + password**: error-handler global menjawab pesan umum
+  Bahasa Indonesia tanpa stack/path/detail internal (detail hanya log
+  server), termasuk JSON rusak dan upload salah jenis/ukuran.
+  `must_change_password` ditegakkan server: sebelum ganti password
+  hanya ganti password/logout/me yang boleh; API lain 403 berpenanda
+  `must_change_password`. Suite regresi memakai helper login yang
+  mengganti password seed di sandbox.
+- Uji: `node tools/test-v147.mjs` (probe peran/IDOR HTTP sandbox:
+  PK keputusan sidang sendiri/PK lain, PK/Kepala buat Litmas +
+  registrasi, Kepala reset/buat/demosi Admin, Perbarui tanpa bukti,
+  ganti pk_id diam-diam, lompat transisi, assign tanpa SK, stack
+  trace tidak bocor, must_change, migrasi matriks lama, jalur sah,
+  dashboard salinan terintegrasi). Suite lama disesuaikan hanya
+  kunci APP_VERSION v1.47 + helper login must_change, kecuali v131
+  (Selesai berbukti + edit data lewat revisi) dan v142 (placeholder
+  modal Tambah Litmas yang dihapus).
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

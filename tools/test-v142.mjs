@@ -50,9 +50,9 @@ console.log('== Sintaks + versi ==');
 cek('node --check server.js', nodeCheck('server.js'));
 cek('node --check public/app.js', nodeCheck('public/app.js'));
 cek('node --check lib/sprint-apps-script.js', nodeCheck('lib/sprint-apps-script.js'));
-cek('APP_VERSION tepat satu definisi = v1.46',
+cek('APP_VERSION tepat satu definisi = v1.47',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.46';"));
+  && app.includes("const APP_VERSION = 'v1.47';"));
 
 console.log('== Unit: kode + format nomor Litmas standar (fungsi asli diekstrak) ==');
 {
@@ -135,7 +135,7 @@ cek('generator Litmas atomik: tabel urut + lanjut terbesar + transaksi',
   && srv.includes('urutTerbesarNomorLitmas') && srv.includes('terbitkanNomorLitmas')
   && srv.includes('no_register_litmas_lama'));
 cek('placeholder UI pola standar, bukan LIT-2026-010',
-  !app.includes('LIT-2026-010') && (app.match(/cth: 426\/Lit\.PB\/08\/XII\/2026/g) || []).length === 4);
+  !app.includes('LIT-2026-010') && (app.match(/cth: 426\/Lit\.PB\/08\/XII\/2026/g) || []).length === 2); // v1.47 modal Tambah Litmas dihapus
 cek('nomor resmi di jalur petugas: POST klien + 3 Terapkan perbaikan',
   (srv.match(/terbitkanNomorRegisterResmi\(/g) || []).length >= 5);
 cek('impor CSV tanpa nomor tetap REG- (pengecualian v1.36 utuh)',
@@ -226,12 +226,27 @@ async function jalankanServer(dir) {
   };
 }
 async function login(base, username, password) {
-  const r = await fetch(base + '/api/login', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, password }),
-  });
-  const cookie = (r.headers.get('set-cookie') || '').split(';')[0];
-  return { ok: r.ok, status: r.status, cookie, body: await r.json().catch(() => ({})) };
+  // v1.47 — must_change_password ditegakkan server: akun seed wajib
+  // ganti password dulu sebelum memakai API lain. Helper mengganti ke
+  // password deterministik di sandbox; login ulang memakai yang baru.
+  const coba = async (pw) => {
+    const r = await fetch(base + '/api/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password: pw }),
+    });
+    const cookie = (r.headers.get('set-cookie') || '').split(';')[0];
+    return { ok: r.ok, status: r.status, cookie, body: await r.json().catch(() => ({})), pw };
+  };
+  let hasil = await coba(password);
+  if (!hasil.ok) hasil = await coba(password + 'X1');
+  if (hasil.ok && hasil.body.user && hasil.body.user.must_change_password) {
+    await fetch(base + '/api/change-password', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: hasil.cookie },
+      body: JSON.stringify({ lama: hasil.pw, baru: password + 'X1' }),
+    });
+    hasil.body.user.must_change_password = false;
+  }
+  return hasil;
 }
 async function api(base, cookie, method, url, body) {
   const r = await fetch(base + url, {

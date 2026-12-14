@@ -31,9 +31,9 @@ const configInstansi = require(path.join(akar, 'lib', 'config-instansi.js'));
 console.log('== Sintaks + versi + config statis ==');
 cek('node --check server.js + app.js + lib/config-instansi.js',
   nodeCheck('server.js') && nodeCheck('public/app.js') && nodeCheck('lib/config-instansi.js'));
-cek('APP_VERSION tepat satu definisi = v1.46',
+cek('APP_VERSION tepat satu definisi = v1.47',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.46';"));
+  && app.includes("const APP_VERSION = 'v1.47';"));
 cek('.gitignore menutup config lokal, contoh boleh di repo',
   /^config-instansi\.json$/m.test(gitignore) && !/^config-instansi\.contoh\.json$/m.test(gitignore)
   && existsSync('config-instansi.contoh.json'));
@@ -128,12 +128,27 @@ async function jalankanServer(dir) {
   };
 }
 async function login(base, username, password) {
-  const r = await fetch(base + '/api/login', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, password }),
-  });
-  const cookie = (r.headers.get('set-cookie') || '').split(';')[0];
-  return { ok: r.ok, status: r.status, cookie, body: await r.json().catch(() => ({})) };
+  // v1.47 — must_change_password ditegakkan server: akun seed wajib
+  // ganti password dulu sebelum memakai API lain. Helper mengganti ke
+  // password deterministik di sandbox; login ulang memakai yang baru.
+  const coba = async (pw) => {
+    const r = await fetch(base + '/api/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password: pw }),
+    });
+    const cookie = (r.headers.get('set-cookie') || '').split(';')[0];
+    return { ok: r.ok, status: r.status, cookie, body: await r.json().catch(() => ({})), pw };
+  };
+  let hasil = await coba(password);
+  if (!hasil.ok) hasil = await coba(password + 'X1');
+  if (hasil.ok && hasil.body.user && hasil.body.user.must_change_password) {
+    await fetch(base + '/api/change-password', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: hasil.cookie },
+      body: JSON.stringify({ lama: hasil.pw, baru: password + 'X1' }),
+    });
+    hasil.body.user.must_change_password = false;
+  }
+  return hasil;
 }
 async function api(base, cookie, method, url, body) {
   const r = await fetch(base + url, {

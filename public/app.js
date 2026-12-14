@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.46';
+const APP_VERSION = 'v1.47';
 // v1.46 — identitas instansi (Multi-Bapas) dari config server
 // (window.INSTANSI, disajikan sebelum app.js; pola hari-libur-skb).
 // Semua teks/kop/footer/wilayah/peta membaca dari sini — tidak ada
@@ -394,18 +394,26 @@ async function loadFungsiSaya() {
 function fungsiSayaList() { return (FUNGSI_SAYA && FUNGSI_SAYA.fungsi) || []; }
 // v1.11 — apakah user yang login memegang satu fungsi tugas tertentu.
 function punyaFungsiKode(kode) { return fungsiSayaList().some(f => f.kode === kode); }
-// v1.22 — pembuat Litmas HANYA Registrasi (klarifikasi 11 Des 2026
-// 08:41 WIB): fungsi OPERATOR_REGISTRASI + peran pengelola registrasi
-// (ADMIN_TU, KASUBSI_REGISTRASI, KEPALA, KASI = REG_KELOLA_ROLES).
-// Dipakai untuk menyembunyikan tombol '+ Tambah Litmas' (menu Litmas +
-// Profil 360); gerbang API-nya ada di POST /api/litmas.
-function bisaBuatLitmas() {
-  return ['ADMIN_TU', 'KASUBSI_REGISTRASI', 'KEPALA', 'KASI'].includes((ME || {}).peran) || punyaFungsiKode('OPERATOR_REGISTRASI');
+// v1.47 — seluruh registrasi hanya Bagian Registrasi (Kasubsi
+// Registrasi/Operator Registrasi) + Admin TU; Kepala/Kasi/Kasubsi lain
+// hanya melihat. Menu Litmas hanya tampil: tidak ada tombol tambah
+// Litmas — Litmas lahir dari wizard registrasi (assign layanan +
+// penunjukan PK). Gerbang API tetap penentu di server.
+function bisaBagianRegistrasi() {
+  return ['ADMIN_TU', 'KASUBSI_REGISTRASI'].includes((ME || {}).peran) || punyaFungsiKode('OPERATOR_REGISTRASI');
 }
-// v1.29 — tambah manual Pendampingan hanya Registrasi (pola Litmas);
-// gerbang API-nya di POST /api/pendampingan.
-function bisaBuatPendampingan() {
-  return ['ADMIN_TU', 'KASUBSI_REGISTRASI', 'KEPALA', 'KASI'].includes((ME || {}).peran) || punyaFungsiKode('OPERATOR_REGISTRASI');
+function bisaBuatLitmas() { return bisaBagianRegistrasi(); }
+// v1.29+v1.47 — tambah manual Pendampingan hanya Bagian Registrasi.
+function bisaBuatPendampingan() { return bisaBagianRegistrasi(); }
+// v1.47 — keputusan Sidang TPP hanya pejabat berwenang/Operator TPP;
+// PK penulis tidak bisa memutuskan sidang kliennya sendiri.
+function bisaPutuskanSidangUI(it) {
+  if (!ME) return false;
+  if (ME.peran === 'PK' && it && (String(it.litmas_pk_id ?? '') === String(ME.id) || String(it.klien_pk_id ?? '') === String(ME.id))) return false;
+  return ['KEPALA', 'KASI', 'KASUBSI_BIMKEMAS'].includes(ME.peran) || punyaFungsiKode('OPERATOR_TPP');
+}
+function bisaUbahSidangUI() {
+  return !!ME && (['KEPALA', 'KASI', 'KASUBSI_BIMKEMAS', 'ADMIN_TU'].includes(ME.peran) || punyaFungsiKode('OPERATOR_TPP'));
 }
 // v1.34 — Ubah Assign Layanan khusus Bagian Registrasi (peran sama
 // seperti assign layanan + Operator Registrasi). PK tidak melihat
@@ -413,9 +421,7 @@ function bisaBuatPendampingan() {
 // v1.34 — arsip data salah input khusus Admin TU (server juga
 // menolak peran lain dengan 403; tombol tidak tampil untuk mereka).
 function bisaArsip() { return !!(ME && ME.peran === 'ADMIN_TU'); }
-function bisaUbahAssignLayanan() {
-  return ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'ADMIN_TU'].includes((ME || {}).peran) || punyaFungsiKode('OPERATOR_REGISTRASI');
-}
+function bisaUbahAssignLayanan() { return bisaBagianRegistrasi(); } // v1.47
 // v1.30 — Registrasi (Kasubsi Registrasi / Operator Registrasi).
 function bisaRegistrasi() {
   return (ME || {}).peran === 'KASUBSI_REGISTRASI' || punyaFungsiKode('OPERATOR_REGISTRASI');
@@ -1369,7 +1375,7 @@ function renderKlienTable(totalPages) {
   const list = KLIEN_ROWS;
   if (!list.length) { el.innerHTML = emptyState('🔍', 'Tidak ada klien yang cocok', 'Coba ubah kata kunci atau hapus filter keaktifan / program / kategori.'); return; }
   // v1.9 — saat filter "PK kosong" aktif, tampilkan tombol Tetapkan PK per baris.
-  const bisaTetapkanPK = KLIEN_FILTER.pk_kosong && can(['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'ADMIN_TU']);
+  const bisaTetapkanPK = KLIEN_FILTER.pk_kosong && bisaBagianRegistrasi(); // v1.47 penunjukan PK hanya Bagian Registrasi
   el.innerHTML = `${KLIEN_PERKAT ? `<p class="hint" style="margin:0 0 8px"><span class="badge info">Dewasa ${KLIEN_PERKAT.Dewasa || 0}</span> <span class="badge violet">Anak ${KLIEN_PERKAT.Anak || 0}</span> <span class="muted">dari ${KLIEN_TOTAL} klien hasil filter saat ini</span></p>` : ''}<div class="table-wrap"><table><thead><tr><th>Klien</th><th>Kategori</th><th>Program</th><th>PK</th><th>Risiko</th><th>Keaktifan</th><th class="actions">Aksi</th></tr></thead><tbody>
   ${list.map(k => `<tr>
     <td><div class="cell-name"><div class="avatar sm ${avClass(k.nama)}">${initials(k.nama)}</div><div><b>${esc(k.nama)}</b> ${residivisBadge(k)} ${residivisGandaBadge(k)} ${k.keaktifan === 'aktif' ? '<span class="badge">Sedang dalam Pembimbingan</span>' : k.keaktifan === 'belum_aktif' ? '<span class="badge slate">Belum aktif</span>' : ''} ${isContoh(k) ? '<span class="badge violet">CONTOH</span>' : ''}<span>${esc(noRegTampil(k))}</span></div></div></td>
@@ -1833,8 +1839,8 @@ function tabBodyHTML(k, ks, ksPct) {
     : (k.program_kerja || []).length ? `<div class="divider"></div><h3>Program Kerja</h3>${k.program_kerja.map(p => `<div class="list-row"><div class="grow"><b>${esc(p.nama_program)}</b><div class="meta">${esc(p.jenis || '-')} • Mitra: ${esc(p.mitra_nama || '-')} • ${esc(p.status)}</div></div></div>`).join('')}` : ''}`;
   }
   if (CUR_TAB === 'litmas') return `
-    <div class="card-head"><h3>Litmas — Penelitian Kemasyarakatan</h3>${bisaBuatLitmas() ? `<button class="primary sm noprint" onclick="openLitmasModal(${k.id})">+ Tambah Litmas</button>` : ''}</div>
-    ${(k.litmas || []).length ? k.litmas.map(l => { const jl = jenisLitmasByKode(l.jenis_litmas); return `<div class="list-row"><div class="grow"><b>${esc(l.no_permintaan || 'Tanpa nomor')}</b> ${statusBadge(l.status_tampilan || l.status)} ${l.dianggap_selesai ? '<span class="badge slate" title="Litmas tahun lalu (sebelum 2027) dianggap sudah selesai — status di berkas tidak diubah">Litmas lalu</span>' : ''} ${l.kelengkapan ? `<span class="badge ${l.kelengkapan === 'Lengkap' ? '' : 'danger'}">Kelengkapan: ${esc(l.kelengkapan)}</span>` : ''} ${l.sisa_hari_kerja !== undefined && l.sisa_hari_kerja !== null ? sisaHariKerjaBadge(l.sisa_hari_kerja) : ''}<div class="meta">${l.jenis_litmas ? esc(jl ? jl.nama : l.jenis_litmas) + (jl ? ' • ' + jl.hari_kerja + ' hari kerja' : '') + ' • ' : ''}Pemohon: ${esc(l.pemohon || '-')} • Permintaan ${fmtTgl(l.tgl_permintaan)} • Diterima ${fmtTgl(l.tgl_diterima)} • Deadline ${fmtTgl(l.deadline)} ${urgencyBadge(l.deadline)}</div>${l.pasal || l.ref_tindak_pidana ? `<div class="meta">Pasal: ${pasalRefHTML(l.ref_tindak_pidana, l.pasal ? 'Pasal ' + l.pasal : null)}</div>` : ''}<div class="meta">Jalur KUHAP: ${esc(l.jalur_kuhap || '-')}</div>${l.pasal54 ? `<div class="meta">Pasal 54: ${esc(l.pasal54)}</div>` : ''}${l.penjamin_nama ? `<div class="meta">Penjamin (tahap Litmas): ${esc(l.penjamin_nama)}${l.penjamin_pernyataan ? ' • pernyataan diterima' : ''}</div>` : ''}${l.penilaian_mutu ? `<div class="meta">Penilaian mutu: ${esc(l.penilaian_mutu)}</div>` : ''}${l.rekomendasi ? `<div class="meta"><b>Rekomendasi:</b> ${esc(l.rekomendasi)}</div>` : ''}${l.terkirim_srikandi ? `<div class="meta">Terkirim Srikandi${l.tgl_kirim_srikandi ? ' (' + fmtTgl(l.tgl_kirim_srikandi) + ')' : ''}${l.finalisasi_status ? ' • Finalisasi: ' + esc(l.finalisasi_status) : ''}</div>` : ''}${l.terkirim_srikandi && l.finalisasi_status === 'SELESAI' && !l.registrasi_b1_id ? `<div style="margin-top:6px"><button class="gold sm noprint" onclick="openRegistrasiB1Modal(${l.finalisasi_id}, ${k.id})">Lanjutkan ke Registrasi Klien Aktif →</button></div>` : ''}${l.registrasi_b1_id ? `<div class="meta">Sudah diregistrasi sebagai klien aktif — <a href="#" onclick="event.preventDefault(); show('registrasi',${l.registrasi_b1_id})">Registrasi #${l.registrasi_b1_id}</a></div>` : ''}${l.pengingat_terakhir ? `<div class="meta">${pengingatBadge(l.pengingat_terakhir)}</div>` : ''}</div><div class="btn-row">${sprintButtonsHTML(l.id, l.sprint)}<button class="ghost sm noprint" onclick="openLitmasModal(${k.id}, ${l.id})">Perbarui</button>${bisaArsip() ? `<button class="ghost sm noprint" onclick="openArsipModal('litmas', ${l.id}, '${esc(l.no_permintaan || 'Litmas')}', 'profil')">Arsipkan</button>` : ''}</div></div>`; }).join('') : emptyState('📄', 'Belum ada Litmas', 'Litmas dibuat Registrasi atas permintaan pengadilan, Lapas, atau Rutan.', bisaBuatLitmas() ? `<p><button class="primary sm" onclick="openLitmasModal(${k.id})">+ Tambah Litmas pertama</button></p>` : '')}`;
+    <div class="card-head"><h3>Litmas — Penelitian Kemasyarakatan</h3></div>
+    ${(k.litmas || []).length ? k.litmas.map(l => { const jl = jenisLitmasByKode(l.jenis_litmas); return `<div class="list-row"><div class="grow"><b>${esc(l.no_permintaan || 'Tanpa nomor')}</b> ${statusBadge(l.status_tampilan || l.status)} ${l.dianggap_selesai ? '<span class="badge slate" title="Litmas tahun lalu (sebelum 2027) dianggap sudah selesai — status di berkas tidak diubah">Litmas lalu</span>' : ''} ${l.kelengkapan ? `<span class="badge ${l.kelengkapan === 'Lengkap' ? '' : 'danger'}">Kelengkapan: ${esc(l.kelengkapan)}</span>` : ''} ${l.sisa_hari_kerja !== undefined && l.sisa_hari_kerja !== null ? sisaHariKerjaBadge(l.sisa_hari_kerja) : ''}<div class="meta">${l.jenis_litmas ? esc(jl ? jl.nama : l.jenis_litmas) + (jl ? ' • ' + jl.hari_kerja + ' hari kerja' : '') + ' • ' : ''}Pemohon: ${esc(l.pemohon || '-')} • Permintaan ${fmtTgl(l.tgl_permintaan)} • Diterima ${fmtTgl(l.tgl_diterima)} • Deadline ${fmtTgl(l.deadline)} ${urgencyBadge(l.deadline)}</div>${l.pasal || l.ref_tindak_pidana ? `<div class="meta">Pasal: ${pasalRefHTML(l.ref_tindak_pidana, l.pasal ? 'Pasal ' + l.pasal : null)}</div>` : ''}<div class="meta">Jalur KUHAP: ${esc(l.jalur_kuhap || '-')}</div>${l.pasal54 ? `<div class="meta">Pasal 54: ${esc(l.pasal54)}</div>` : ''}${l.penjamin_nama ? `<div class="meta">Penjamin (tahap Litmas): ${esc(l.penjamin_nama)}${l.penjamin_pernyataan ? ' • pernyataan diterima' : ''}</div>` : ''}${l.penilaian_mutu ? `<div class="meta">Penilaian mutu: ${esc(l.penilaian_mutu)}</div>` : ''}${l.rekomendasi ? `<div class="meta"><b>Rekomendasi:</b> ${esc(l.rekomendasi)}</div>` : ''}${l.terkirim_srikandi ? `<div class="meta">Terkirim Srikandi${l.tgl_kirim_srikandi ? ' (' + fmtTgl(l.tgl_kirim_srikandi) + ')' : ''}${l.finalisasi_status ? ' • Finalisasi: ' + esc(l.finalisasi_status) : ''}</div>` : ''}${l.terkirim_srikandi && l.finalisasi_status === 'SELESAI' && !l.registrasi_b1_id ? `<div style="margin-top:6px"><button class="gold sm noprint" onclick="openRegistrasiB1Modal(${l.finalisasi_id}, ${k.id})">Lanjutkan ke Registrasi Klien Aktif →</button></div>` : ''}${l.registrasi_b1_id ? `<div class="meta">Sudah diregistrasi sebagai klien aktif — <a href="#" onclick="event.preventDefault(); show('registrasi',${l.registrasi_b1_id})">Registrasi #${l.registrasi_b1_id}</a></div>` : ''}${l.pengingat_terakhir ? `<div class="meta">${pengingatBadge(l.pengingat_terakhir)}</div>` : ''}</div><div class="btn-row">${sprintButtonsHTML(l.id, l.sprint)}${(String(l.pk_id ?? '') === String((ME || {}).id) || bisaBagianRegistrasi()) ? `<button class="ghost sm noprint" onclick="openLitmasModal(${k.id}, ${l.id})">Perbarui</button>` : ''}${bisaBagianRegistrasi() ? `<button class="ghost sm noprint" onclick="openLitmasRevisiModal(${l.id})">Revisi Data</button>` : ''}${bisaArsip() ? `<button class="ghost sm noprint" onclick="openArsipModal('litmas', ${l.id}, '${esc(l.no_permintaan || 'Litmas')}', 'profil')">Arsipkan</button>` : ''}</div></div>`; }).join('') : emptyState('📄', 'Belum ada Litmas', 'Litmas dibuat Bagian Registrasi lewat wizard registrasi atas permintaan pengadilan, Lapas, atau Rutan.', '')}`;
   if (CUR_TAB === 'pendampingan') return pendampinganSectionHTML(k);
   if (CUR_TAB === 'jadwal') return `
     <div class="card-head"><h3>Jadwal — Wajib Lapor / Home Visit / Konseling</h3><button class="primary sm noprint" onclick="openJadwalModal(${k.id})">+ Tambah Jadwal</button></div>
@@ -2651,45 +2657,120 @@ function litmasExtraBody(p) {
   };
 }
 
-/* ---------- Modal: Litmas ---------- */
-function openLitmasModal(kid, litmasId) {
-  // v1.22 — pembuatan Litmas baru hanya Registrasi (08:41 WIB); mode
-  // "Perbarui" (litmasId terisi) tetap terbuka untuk PK pemilik.
-  if (!litmasId && !bisaBuatLitmas()) { toast('Hanya Registrasi yang bisa menambah Litmas.', 'err'); return; }
-  const k = CUR_KLIEN;
-  const l = litmasId ? (k.litmas || []).find(x => x.id === litmasId) : null;
-  const today = new Date().toISOString().slice(0, 10);
-  openModal(l ? 'Perbarui Litmas' : 'Tambah Litmas',
-    `<form id="litmasForm" onsubmit="event.preventDefault(); submitLitmas(${kid}, ${litmasId || 'null'})">
-      <label>No permintaan Litmas</label><input id="mLitNo" value="${esc(l?.no_permintaan || '')}" placeholder="cth: 426/Lit.PB/08/XII/2026">
-      <label>Pemohon ${l ? '' : '<span class="req">*</span>'}</label><input id="mLitPemohon" value="${esc(l?.pemohon || '')}" placeholder="cth: PN ${esc(INST.kota)}" list="dl-upt-aph" ${l ? '' : 'required'}>
-      <label>Tanggal permintaan</label><input id="mLitTgl" type="date" value="${esc(l?.tgl_permintaan || today)}">
-      ${litmasExtraFieldsHTML('mLit', l, today)}
-      <label>Jalur KUHAP (UU 20/2025)</label><select id="mLitJalur">${JALUR_KUHAP.map(j => `<option ${l?.jalur_kuhap === j ? 'selected' : ''}>${j}</option>`).join('')}</select>
-      <label>Pertimbangan Pasal 54 KUHAP</label><textarea id="mLitPasal54" rows="2" placeholder="Pertimbangan latar keluarga, penyesalan, kerja sama klien…">${esc(l?.pasal54 || '')}</textarea>
-      <label>Rekomendasi PK</label><textarea id="mLitRekom" rows="2" placeholder="cth: Layak menjalani Pidana Kerja Sosial 120 jam">${esc(l?.rekomendasi || '')}</textarea>
-      <label>Status Litmas</label><select id="mLitStatus">${['Masuk', 'Diproses', 'Selesai'].map(s => `<option ${l?.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
-      <p class="hint">Litmas Selesai memajukan klien ke tahap Rekomendasi.</p>
-    </form>`,
-    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('litmasForm').requestSubmit()">${l ? 'Simpan Perubahan' : 'Simpan Litmas'}</button>`);
-  updateLitmasDeadline('mLit');
+/* ---------- Modal: Litmas (v1.47) ---------- */
+// Perbarui Litmas = catat pelaksanaan oleh PK penulis/Bagian
+// Registrasi: status, isi rekomendasi/penggalian, catatan, dan bukti
+// (surat tugas bertanda tangan + foto bukti). Status Selesai hanya
+// bila bukti pelaksanaan sudah tercatat (server menegakkan). Ubah
+// data Litmas hanya lewat Revisi Data (Bagian Registrasi/Admin TU).
+function litmasPelaksanaanFormHTML(l) {
+  return `
+      <p class="muted small">Litmas <b>${esc(l.no_permintaan || '#' + l.id)}</b> • Pemohon: ${esc(l.pemohon || '-')} • Deadline ${fmtTgl(l.deadline)}</p>
+      <label>Status Litmas</label><select id="mLitPelStatus">${['Masuk', 'Diproses', 'Selesai'].map(x => `<option ${l.status === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
+      <label>Kelengkapan berkas</label><select id="mLitPelKelengkapan">${['Lengkap', 'Belum Lengkap'].map(x => `<option ${l.kelengkapan === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
+      <label>Pertimbangan Pasal 54 KUHAP</label><textarea id="mLitPelPasal54" rows="2">${esc(l.pasal54 || '')}</textarea>
+      <label>Rekomendasi PK</label><textarea id="mLitPelRekom" rows="3" placeholder="cth: Layak menjalani Pidana Kerja Sosial 120 jam">${esc(l.rekomendasi || '')}</textarea>
+      <div class="section-label">Hasil Penggalian Data</div>
+      <label>Hasil wawancara penjamin</label><textarea id="mLitPelGaliPenjamin" rows="2">${esc(l.penggalian_penjamin || '')}</textarea>
+      <label>Hasil wawancara masyarakat</label><textarea id="mLitPelGaliMasyarakat" rows="2">${esc(l.penggalian_masyarakat || '')}</textarea>
+      <label>Hasil wawancara pemerintah setempat</label><textarea id="mLitPelGaliPemerintah" rows="2">${esc(l.penggalian_pemerintah || '')}</textarea>
+      <label>Lain-lain</label><textarea id="mLitPelGaliLain" rows="2">${esc(l.penggalian_lain || '')}</textarea>
+      <div class="section-label">Bukti Pelaksanaan</div>
+      <label>Surat tugas bertanda tangan (PDF/JPG/PNG, maks 10MB)</label><input id="mLitPelSuratTugas" type="file" accept=".pdf,.jpg,.jpeg,.png">
+      <label>Foto bukti pelaksanaan (JPG/PNG/PDF, maks 10MB)</label><input id="mLitPelFotoBukti" type="file" accept=".pdf,.jpg,.jpeg,.png">
+      <label>Catatan pelaksanaan</label><textarea id="mLitPelCatatan" rows="2" placeholder="cth: Wawancara penjamin & kunjungan rumah selesai"></textarea>
+      <p class="hint">Status <b>Selesai</b> hanya bisa disimpan bila bukti pelaksanaan sudah tercatat — unggah surat tugas bertanda tangan dan/atau foto bukti di sini. Ubah data Litmas (nomor, jenis, tanggal, PK) hanya lewat Revisi Data oleh Bagian Registrasi.</p>`;
 }
-async function submitLitmas(kid, litmasId) {
-  const body = {
-    no_permintaan: $('#mLitNo').value.trim(), pemohon: $('#mLitPemohon').value.trim(),
-    tgl_permintaan: $('#mLitTgl').value || null,
-    jalur_kuhap: $('#mLitJalur').value, pasal54: $('#mLitPasal54').value.trim(),
-    rekomendasi: $('#mLitRekom').value.trim(), status: $('#mLitStatus').value,
-    ...litmasExtraBody('mLit'),
-  };
-  if (!body.no_permintaan || !body.pemohon || !body.deadline) { toast('No permintaan, pemohon, dan deadline wajib diisi.', 'err'); return; }
-  if (body.kelengkapan === 'Belum Lengkap' && !body.alasan_penolakan) { toast('Kelengkapan "Belum Lengkap" wajib disertai alasan penolakan.', 'err'); return; }
+async function submitLitmasPelaksanaan(litmasId, kid) {
   try {
-    if (litmasId) await api('/api/litmas/' + litmasId, { method: 'PUT', body: JSON.stringify(body) });
-    else await api('/api/litmas', { method: 'POST', body: JSON.stringify({ klien_id: kid, ...body }) });
-    closeModal(); toast(litmasId ? 'Litmas diperbarui.' : 'Litmas berhasil ditambahkan.');
-    if (CUR_VIEW !== 'profil') return; // v1.20.3
-    await profil(kid);
+    const fd = new FormData();
+    const st = document.getElementById('mLitPelSuratTugas');
+    const fb = document.getElementById('mLitPelFotoBukti');
+    if (st && st.files[0]) fd.append('surat_tugas', st.files[0]);
+    if (fb && fb.files[0]) fd.append('foto_bukti', fb.files[0]);
+    if (fd.has('surat_tugas') || fd.has('foto_bukti')) {
+      fd.append('catatan', $('#mLitPelCatatan').value.trim());
+      const r = await fetch('/api/litmas/' + litmasId + '/bukti-pelaksanaan', { method: 'POST', body: fd });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'Gagal mengunggah bukti pelaksanaan');
+    }
+    const body = {
+      status: $('#mLitPelStatus').value,
+      kelengkapan: $('#mLitPelKelengkapan').value,
+      pasal54: $('#mLitPelPasal54').value.trim(),
+      rekomendasi: $('#mLitPelRekom').value.trim(),
+      penggalian_penjamin: $('#mLitPelGaliPenjamin').value.trim(),
+      penggalian_masyarakat: $('#mLitPelGaliMasyarakat').value.trim(),
+      penggalian_pemerintah: $('#mLitPelGaliPemerintah').value.trim(),
+      penggalian_lain: $('#mLitPelGaliLain').value.trim(),
+      catatan_pelaksanaan: $('#mLitPelCatatan').value.trim(),
+    };
+    await api('/api/litmas/' + litmasId, { method: 'PUT', body: JSON.stringify(body) });
+    closeModal(); toast('Pelaksanaan Litmas tercatat.');
+    if (CUR_VIEW === 'litmas') loadLitmasList();
+    else if (kid && CUR_VIEW === 'profil') await profil(kid);
+    else if (CUR_KLIEN) await profil(CUR_KLIEN.id);
+  } catch (e) { toast(e.message, 'err'); }
+}
+function openLitmasModal(kid, litmasId) {
+  // v1.47 — tidak ada tambah Litmas dari Profil 360/menu Litmas;
+  // Litmas lahir dari wizard registrasi Bagian Registrasi.
+  if (!litmasId) { toast('Litmas dibuat Bagian Registrasi lewat wizard registrasi (assign layanan + penunjukan PK).', 'err'); return; }
+  const k = CUR_KLIEN;
+  const l = (k && k.litmas || []).find(x => x.id === litmasId);
+  if (!l) { openLitmasEditModal(litmasId); return; }
+  openModal('Perbarui Litmas — Catat Pelaksanaan',
+    `<form id="litmasForm" onsubmit="event.preventDefault(); submitLitmasPelaksanaan(${litmasId}, ${kid})">${litmasPelaksanaanFormHTML(l)}</form>`,
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('litmasForm').requestSubmit()">Simpan Pelaksanaan</button>`);
+}
+async function openLitmasEditModal(id) {
+  try {
+    const l = await api('/api/litmas/' + id);
+    openModal('Perbarui Litmas — Catat Pelaksanaan — ' + (l.no_permintaan || '#' + l.id),
+      `<form id="litEditForm" onsubmit="event.preventDefault(); submitLitmasPelaksanaan(${l.id}, ${l.klien_id || 'null'})">
+        <p class="muted small">Klien: <b>${esc(l.klien_nama || '-')}</b></p>
+        ${litmasPelaksanaanFormHTML(l)}
+      </form>`,
+      `<button class="ghost" onclick="closeModal()">Batal</button>${bisaBagianRegistrasi() ? `<button class="ghost" onclick="openLitmasRevisiModal(${l.id})">Revisi Data</button>` : ''}<button class="primary" onclick="document.getElementById('litEditForm').requestSubmit()">Simpan Pelaksanaan</button>`);
+  } catch (e) { toast(e.message, 'err'); }
+}
+// Revisi Data Litmas — hanya Bagian Registrasi/Admin TU.
+async function openLitmasRevisiModal(id) {
+  if (!bisaBagianRegistrasi()) { toast('Revisi data Litmas hanya oleh Bagian Registrasi atau Admin TU.', 'err'); return; }
+  try {
+    const l = await api('/api/litmas/' + id);
+    openModal('Revisi Data Litmas — ' + (l.no_permintaan || '#' + l.id),
+      `<form id="litRevisiForm" onsubmit="event.preventDefault(); submitLitmasRevisi(${l.id})">
+        <p class="muted small">Klien: <b>${esc(l.klien_nama || '-')}</b> • Jalur revisi data Bagian Registrasi — perubahan tercatat sebagai revisi baru.</p>
+        <label>No permintaan Litmas</label><input id="mLitRevNo" value="${esc(l.no_permintaan || '')}">
+        <label>Pemohon</label><input id="mLitRevPemohon" value="${esc(l.pemohon || '')}" list="dl-upt-aph">
+        <label>Tanggal permintaan</label><input id="mLitRevTgl" type="date" value="${esc(l.tgl_permintaan || '')}">
+        <label>PK penanggung jawab</label><select id="mLitRevPk">${opt(PKLIST, l.pk_id, 'nama')}</select>
+        ${litmasExtraFieldsHTML('mLitRev', l, todayISO(0))}
+        <label>Jalur KUHAP (UU 20/2025)</label><select id="mLitRevJalur">${JALUR_KUHAP.map(j => `<option ${l.jalur_kuhap === j ? 'selected' : ''}>${j}</option>`).join('')}</select>
+        <label>Alasan koreksi (wajib bila mengubah tahun nomor/PK sesudah anev berjalan — khusus Admin TU)</label><input id="mLitRevAlasan" placeholder="cth: salah ketik nomor permintaan dari surat pemohon">
+      </form>`,
+      `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('litRevisiForm').requestSubmit()">Simpan Revisi Data</button>`);
+    updateLitmasDeadline('mLitRev');
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function submitLitmasRevisi(id) {
+  const body = {
+    no_permintaan: $('#mLitRevNo').value.trim(), pemohon: $('#mLitRevPemohon').value.trim(),
+    tgl_permintaan: $('#mLitRevTgl').value || null, pk_id: $('#mLitRevPk').value || null,
+    jalur_kuhap: $('#mLitRevJalur').value,
+    alasan_koreksi: $('#mLitRevAlasan').value.trim() || undefined,
+    ...litmasExtraBody('mLitRev'),
+  };
+  // Field pelaksanaan tidak diubah lewat revisi data.
+  delete body.penggalian_penjamin; delete body.penggalian_masyarakat;
+  delete body.penggalian_pemerintah; delete body.penggalian_lain;
+  if (!body.deadline) { toast('Deadline wajib diisi.', 'err'); return; }
+  try {
+    await api('/api/litmas/' + id + '/revisi', { method: 'PUT', body: JSON.stringify(body) });
+    closeModal(); toast('Data Litmas direvisi.');
+    if (CUR_VIEW === 'litmas') loadLitmasList();
+    else if (CUR_KLIEN) await profil(CUR_KLIEN.id);
   } catch (e) { toast(e.message, 'err'); }
 }
 
@@ -3387,7 +3468,7 @@ function peranBadge(u) {
   const cls = PERAN_BADGE[u.peran] ? ' ' + PERAN_BADGE[u.peran] : '';
   return `<span class="badge${cls}" title="${esc((PERAN_INFO[u.peran] || {}).desc || '')}">${esc(u.peran_label || u.peran)}</span>`;
 }
-function userBisaUbah() { const h = hakAksi('users', 'ubah'); return h !== false; }
+function userBisaUbah() { return !!(ME && ME.peran === 'ADMIN_TU'); } // v1.47 Kepala hanya melihat daftar user
 async function renderUsers(v) {
   try { USERS_ALL = await api('/api/users'); } catch (e) { v.innerHTML = `<div class="alert">Gagal memuat user: ${esc(e.message)}</div>`; return; }
   USERS_FILTER = { q: '', peran: '', seksi: '' };
@@ -3955,7 +4036,7 @@ async function renderLitmas(v) {
   v.innerHTML = `
   <div class="card anim-in-1">
     <div class="card-head"><div><h2>Litmas — Penelitian Kemasyarakatan</h2><p class="muted" style="margin:0">Default <b>tahun 2027</b>; Litmas lama dianggap selesai. Klik nomor untuk detail.</p></div>
-    <div class="btn-row"><button class="ghost" onclick="cetakDariElemen('litmasPrint', 'Laporan Litmas')">🖨 Cetak</button>${bisaBuatLitmas() ? '<button class="gold" onclick="openLitmasAddModal()">+ Tambah Litmas</button>' : ''}</div></div>
+    <div class="btn-row"><button class="ghost" onclick="cetakDariElemen('litmasPrint', 'Laporan Litmas')">🖨 Cetak</button></div></div>
     <div class="toolbar">
       <div class="search"><input id="litQ" placeholder="Cari nama klien / no registrasi / no permintaan…" value="${esc(LITMAS.q)}" oninput="LITMAS.q=this.value; debounced('litmas', ()=>{LITMAS.page=1; loadLitmasList();})"></div>
       <select id="litTahun" title="Default 2027 — Litmas 2026 dipisah, bukan dihapus." onchange="LITMAS.tahun=this.value; LITMAS.page=1; loadLitmasList()"><option value="2027" ${LITMAS.tahun === '2027' ? 'selected' : ''}>Tahun 2027</option><option value="semua" ${LITMAS.tahun === 'semua' ? 'selected' : ''}>Semua tahun</option><option value="tanpa" ${LITMAS.tahun === 'tanpa' ? 'selected' : ''}>Tanpa tahun permintaan</option></select>
@@ -4020,7 +4101,7 @@ async function loadLitmasList() {
       <td><span class="badge ${(l.status_tampilan || l.status) === 'Selesai' ? '' : (l.status_tampilan || l.status) === 'Diproses' ? 'info' : 'warn'}">${esc(l.status_tampilan || l.status)}</span>${l.dianggap_selesai ? `<br><span class="badge slate" title="Litmas tahun lalu (sebelum 2027) dianggap sudah selesai — status di berkas tidak diubah">Litmas lalu</span>` : ''}</td>
       <td>${anevBadge(l.anev_status || 'Belum Diperiksa', l.anev_dianggap_lulus)}</td>
       <td class="small">${esc(l.rekomendasi || '—')}</td>
-      <td><button class="ghost sm" onclick="openLitmasEditModal(${l.id})">Perbarui</button></td></tr>`; }).join('')}
+      <td>${(String(l.pk_id ?? '') === String((ME || {}).id) || bisaBagianRegistrasi()) ? `<button class="ghost sm" onclick="openLitmasEditModal(${l.id})">Perbarui</button>` : ''}${bisaBagianRegistrasi() ? ` <button class="ghost sm" onclick="openLitmasRevisiModal(${l.id})">Revisi Data</button>` : ''}</td></tr>`; }).join('')}
     </tbody></table></div>${pagerHTML(pg.total, pg.page, pg.totalPages, pg.limit, 'litmas')}`;
     const pr = $('#litmasPrint');
     if (pr) pr.innerHTML = `<h2>Laporan Litmas — ${esc(INST.nama)}</h2><p class="muted">Dicetak ${new Date().toLocaleDateString('id-ID')} • Tahun ${LITMAS.tahun === 'semua' ? 'semua' : LITMAS.tahun === 'tanpa' ? 'tanpa tahun permintaan' : LITMAS.tahun} • Halaman ${pg.page} dari ${pg.totalPages} • Total ${pg.total} Litmas</p>
@@ -4088,77 +4169,11 @@ async function openLitmasDetail(id) {
       <h3>Riwayat Revisi (living document)</h3>
       ${revisi.length ? `<ul class="timeline">${revisi.map(r => `<li><b>Versi ${esc(r.versi)}</b> — ${fmtTgl(r.tanggal)}<br><span class="muted">${esc(r.perubahan || '')}</span><br><small class="muted">diubah oleh ${esc(r.diubah_oleh || '-')}</small></li>`).join('')}</ul>` : '<p class="muted small">Belum ada revisi — Litmas ini masih versi awal. Setiap perubahan rekomendasi akan tercatat di sini sebagai versi baru.</p>'}
       <p class="hint">Tahap: Masuk → Ditugaskan → Penelitian → Laporan Selesai → Rekomendasi → Sidang TPP.</p>`,
-      `<button class="ghost" onclick="closeModal()">Tutup</button><button class="ghost" onclick="closeModal(); show('profil',${l.klien_id})">Profil Klien →</button>${(isPenulis || ME.peran !== 'PK') ? `<button class="primary" onclick="closeModal(); openLitmasEditModal(${l.id})">Perbarui Litmas</button>` : ''}`);
+      `<button class="ghost" onclick="closeModal()">Tutup</button><button class="ghost" onclick="closeModal(); show('profil',${l.klien_id})">Profil Klien →</button>${(isPenulis || bisaBagianRegistrasi()) ? `<button class="primary" onclick="closeModal(); openLitmasEditModal(${l.id})">Perbarui Litmas</button>` : ''}${bisaBagianRegistrasi() ? `<button class="ghost" onclick="closeModal(); openLitmasRevisiModal(${l.id})">Revisi Data</button>` : ''}`);
     if (!l.anev_dianggap_lulus && isPenulis && !anevLolos && !anevPerlu && !(l.penugasan && l.penugasan.diterima_pada)) loadAnevAssignBox(l.id);
     loadDiskusiAnev(l.id);
   } catch (e) { toast(e.message, 'err'); }
 }
-async function openLitmasEditModal(id) {
-  try {
-    const l = await api('/api/litmas/' + id);
-    openModal('Perbarui Litmas — ' + (l.no_permintaan || '#' + l.id),
-      `<form id="litEditForm" onsubmit="event.preventDefault(); submitLitmasEdit(${l.id})">
-        <p class="muted small">Klien: <b>${esc(l.klien_nama)}</b> • Pemohon: ${esc(l.pemohon || '-')}</p>
-        <label>PK penanggung jawab</label><select id="mLitEditPk">${opt(PKLIST, l.pk_id, 'nama')}</select>
-        ${litmasExtraFieldsHTML('mLitEdit', l, todayISO(0))}
-        <label>Status Litmas</label><select id="mLitEditStatus">${['Masuk', 'Diproses', 'Selesai'].map(s => `<option ${l.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
-        <label>Rekomendasi PK</label><textarea id="mLitEditRekom" rows="3" placeholder="cth: Layak menjalani Pidana Kerja Sosial 120 jam">${esc(l.rekomendasi || '')}</textarea>
-        <p class="hint">Perubahan rekomendasi tersimpan sebagai revisi baru.</p>
-      </form>`,
-      `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('litEditForm').requestSubmit()">Simpan Perubahan</button>`);
-    updateLitmasDeadline('mLitEdit');
-  } catch (e) { toast(e.message, 'err'); }
-}
-async function submitLitmasEdit(id) {
-  const body = { pk_id: $('#mLitEditPk').value || null, status: $('#mLitEditStatus').value, rekomendasi: $('#mLitEditRekom').value.trim(), ...litmasExtraBody('mLitEdit') };
-  if (!body.deadline) { toast('Deadline wajib diisi.', 'err'); return; }
-  try {
-    await api('/api/litmas/' + id, { method: 'PUT', body: JSON.stringify(body) });
-    closeModal(); toast('Litmas diperbarui.');
-    if (CUR_VIEW === 'litmas') loadLitmasList();
-    else if (CUR_KLIEN) await profil(CUR_KLIEN.id);
-  } catch (e) { toast(e.message, 'err'); }
-}
-function openLitmasAddModal() {
-  // v1.22 — pembuatan Litmas hanya Registrasi (08:41 WIB); tombol sudah
-  // disembunyikan untuk selain Registrasi, gerbang ini pengaman bila
-  // fungsi dipanggil langsung.
-  if (!bisaBuatLitmas()) { toast('Hanya Registrasi yang bisa menambah Litmas.', 'err'); return; }
-  const today = todayISO(0);
-  openModal('Tambah Litmas',
-    `<form id="litAddForm" onsubmit="event.preventDefault(); submitLitmasAdd()">
-      ${klienPickerHTML('litAdd', 'Klien <span class="req">*</span>')}
-      <label>No permintaan Litmas</label><input id="mLitAddNo" placeholder="cth: 426/Lit.PB/08/XII/2026">
-      <label>Pemohon <span class="req">*</span></label><input id="mLitAddPemohon" placeholder="cth: PN ${esc(INST.kota)}" list="dl-upt-aph" required>
-      <label>Tanggal permintaan</label><input id="mLitAddTgl" type="date" value="${today}">
-      ${litmasExtraFieldsHTML('mLitAdd', null, today)}
-      <label>Jalur KUHAP (UU 20/2025)</label><select id="mLitAddJalur">${JALUR_KUHAP.map(j => `<option>${j}</option>`).join('')}</select>
-      <label>Pertimbangan Pasal 54 KUHAP</label><textarea id="mLitAddPasal54" rows="2" placeholder="Pertimbangan latar keluarga, penyesalan, kerja sama klien…"></textarea>
-      <label>Rekomendasi PK</label><textarea id="mLitAddRekom" rows="2" placeholder="cth: Layak menjalani Pidana Kerja Sosial 120 jam"></textarea>
-      <label>Status Litmas</label><select id="mLitAddStatus">${['Masuk', 'Diproses', 'Selesai'].map(s => `<option>${s}</option>`).join('')}</select>
-    </form>`,
-    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('litAddForm').requestSubmit()">Simpan Litmas</button>`);
-  updateLitmasDeadline('mLitAdd');
-}
-async function submitLitmasAdd() {
-  const kid = pickedKlien('litAdd');
-  const body = {
-    klien_id: kid ? Number(kid) : null,
-    no_permintaan: $('#mLitAddNo').value.trim(), pemohon: $('#mLitAddPemohon').value.trim(),
-    tgl_permintaan: $('#mLitAddTgl').value || null,
-    jalur_kuhap: $('#mLitAddJalur').value, pasal54: $('#mLitAddPasal54').value.trim(),
-    rekomendasi: $('#mLitAddRekom').value.trim(), status: $('#mLitAddStatus').value,
-    ...litmasExtraBody('mLitAdd'),
-  };
-  if (!body.klien_id) { toast('Pilih klien dulu (Cari → pilih dari daftar).', 'err'); return; }
-  if (!body.no_permintaan || !body.pemohon || !body.deadline) { toast('No permintaan, pemohon, dan deadline wajib diisi.', 'err'); return; }
-  try {
-    await api('/api/litmas', { method: 'POST', body: JSON.stringify(body) });
-    closeModal(); toast('Litmas berhasil ditambahkan.');
-    LITMAS.page = 1; loadLitmasList();
-  } catch (e) { toast(e.message, 'err'); }
-}
-
 /* ---------- Pendampingan v1.29 ---------- */
 // Layanan tersendiri pendampingan anak (Kepolisian/Kejaksaan/
 // Pengadilan + Diversi). Daftar disaring server per peran (PK:
@@ -4477,11 +4492,11 @@ async function renderSidangDetail(v, id) {
       <dt>Ketua</dt><dd>${esc(s.ketua || '-')}</dd>
       <dt>Peserta</dt><dd>${esc(s.peserta || '-')}</dd>
       <dt>Status</dt><dd><span class="badge ${s.status === 'Selesai' ? '' : s.status === 'Berlangsung' ? 'info' : 'gold'}">${esc(s.status)}</span></dd></dl>
-    <div class="btn-row noprint" style="margin-top:12px">
+    ${bisaPutuskanSidangUI(null) ? `<div class="btn-row noprint" style="margin-top:12px">
       <label style="margin:0">Ubah status sidang:</label>
       <select id="sdStatus" style="width:auto;min-width:170px">${SIDANG_STATUSES.map(x => `<option ${s.status === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
       <button class="ghost" onclick="saveSidangStatus(${s.id})">Simpan Status</button>
-    </div>
+    </div>` : ''}
   </div>
   <div class="card anim-in-2">
     <div class="card-head"><h3>Klien yang diajukan (${(s.items || []).length})</h3>
@@ -4493,14 +4508,14 @@ async function renderSidangDetail(v, id) {
       <td>${keputusanBadge(it.keputusan)}</td>
       <td>${esc(it.tindak_lanjut || '—')}</td>
       <td class="small">${esc(it.catatan_keputusan || '—')}</td>
-      <td><button class="ghost sm" onclick="openKeputusanModal(${s.id}, ${it.id})">Ubah Keputusan</button></td></tr>`).join('')}
+      <td>${bisaPutuskanSidangUI(it) ? `<button class="ghost sm" onclick="openKeputusanModal(${s.id}, ${it.id})">Ubah Keputusan</button>` : ''}</td></tr>`).join('')}
     </tbody></table></div>` : emptyState('👥', 'Belum ada klien diajukan', 'Ajukan klien yang Litmas-nya sudah berstatus Selesai. Setelah diajukan, klien masuk tahap Sidang TPP.')}
   </div>
   ${finalisasiCardHTML(s)}
   <div class="card anim-in-3">
     <h3>Berita Acara Sidang</h3>
-    <textarea id="sdBA" rows="5" placeholder="Ringkasan jalannya sidang, daftar hadir, dan keputusan yang diambil…">${esc(s.berita_acara || '')}</textarea>
-    <p><button class="primary" onclick="saveBeritaAcara(${s.id})">Simpan Berita Acara</button></p>
+    <textarea id="sdBA" rows="5" placeholder="Ringkasan jalannya sidang, daftar hadir, dan keputusan yang diambil…" ${bisaUbahSidangUI() ? '' : 'readonly'}>${esc(s.berita_acara || '')}</textarea>
+    ${bisaUbahSidangUI() ? `<p><button class="primary" onclick="saveBeritaAcara(${s.id})">Simpan Berita Acara</button></p>` : ''}
   </div>`;
 }
 async function saveSidangStatus(id) {
@@ -5368,7 +5383,7 @@ const REG_TAHAP_LABEL = { DITERIMA: 'Diterima', VERIFIKASI_DOKUMEN: 'Verifikasi 
 const REG_TAHAP_BADGE = { DITERIMA: 'info', VERIFIKASI_DOKUMEN: 'info', TERDAFTAR: 'violet', PENJAMIN: 'violet', LAYANAN: 'gold', PK_DITUGASKAN: 'gold', SELESAI: '', DITOLAK: 'danger' };
 const JENIS_MASUK_LIST = ['PERMINTAAN_LITMAS', 'PERMINTAAN_PENDAMPINGAN', 'PENYERAHAN_PUTUSAN', 'SK_PB', 'PELIMPAHAN', 'POS_BAPAS'];
 const JENIS_MASUK_LABEL = { PERMINTAAN_LITMAS: 'Permintaan Litmas', PERMINTAAN_PENDAMPINGAN: 'Permintaan Pendampingan', PENYERAHAN_PUTUSAN: 'Penyerahan Putusan', SK_PB: 'SK PB', PELIMPAHAN: 'Pelimpahan', POS_BAPAS: 'Pos Bapas' };
-const REG_KELOLA = ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'ADMIN_TU']; // peran yang boleh POST/PUT /api/registrasi & /api/klien/:id/layanan di backend
+const REG_KELOLA = ['KASUBSI_REGISTRASI', 'ADMIN_TU']; // v1.47 input registrasi hanya Bagian Registrasi/Admin TU (Operator Registrasi lewat bisaBagianRegistrasi)
 const REGF = { tahap: '', jenis_masuk: '', q: '' };
 let REG_ROWS = [], REG_CUR = null;
 const REG_WIZ_STEPS = ['Penerimaan & Verifikasi', 'Data Klien', 'Penjamin', 'Assign Layanan', 'Penunjukan PK & Tugas'];
@@ -5400,7 +5415,18 @@ async function catatRegistrasiCepat(b, klienId) {
     const r = await api('/api/registrasi', { method: 'POST', body: JSON.stringify({ jenis_masuk: jm, tgl_diterima: todayISO(0), pemohon: '', petugas_penerima: (ME && ME.nama) || '', catatan: b.catatan || '' }) });
     if (!r || !r.id) return;
     await api('/api/registrasi/' + r.id, { method: 'PUT', body: JSON.stringify({ klien_id: klienId }) });
-    await api('/api/registrasi/' + r.id + '/tahap', { method: 'PUT', body: JSON.stringify({ tahap: 'SELESAI' }) });
+    // v1.47 — tahap berjalan berurutan (tidak lompat DITERIMA->SELESAI);
+    // berhenti di tahap yang prasyaratnya belum terpenuhi.
+    for (const langkah of [
+      { tahap: 'VERIFIKASI_DOKUMEN' },
+      { tahap: 'TERDAFTAR' },
+      { tahap: 'LAYANAN', penjamin_dilewati: 1, penjamin_dilewati_alasan: 'Registrasi cepat dari tambah klien manual — penjamin dilengkapi di Profil 360' },
+      { tahap: 'PK_DITUGASKAN' },
+      { tahap: 'SELESAI' },
+    ]) {
+      try { await api('/api/registrasi/' + r.id + '/tahap', { method: 'PUT', body: JSON.stringify(langkah) }); }
+      catch (e) { break; }
+    }
   } catch (e) { console.warn('v1.4: registrasi cepat tidak tercatat di modul Registrasi:', e.message); }
 }
 
@@ -5444,7 +5470,7 @@ async function renderRegistrasi(v) {
   v.innerHTML = `
   <div class="card anim-in-1">
     <div class="card-head"><div><h2>Registrasi</h2><p class="muted" style="margin:0">Verifikasi → klien → penjamin → layanan → PK. Klik baris untuk lanjut.</p></div>
-    ${can(REG_KELOLA) ? `<button class="gold" onclick="show('registrasi-wizard', {fresh:true})">+ Registrasi Baru</button>` : ''}</div>
+    ${bisaBagianRegistrasi() ? `<button class="gold" onclick="show('registrasi-wizard', {fresh:true})">+ Registrasi Baru</button>` : ''}</div>
     <div class="grid" style="margin-top:14px">
       ${['DITERIMA', 'VERIFIKASI_DOKUMEN', 'TERDAFTAR', 'PENJAMIN', 'LAYANAN', 'PK_DITUGASKAN'].map(t => `<div class="stat tahap-card ${REGF.tahap === t ? 'selected' : ''}" data-tahap="${t}" onclick="regFilterTahap('${t}')"><b data-count="${counts[t]}">0</b><span>${REG_TAHAP_LABEL[t]}</span><div class="stat-sub">${t === 'DITERIMA' ? 'berkas baru masuk' : t === 'VERIFIKASI_DOKUMEN' ? 'cek sah & lengkap' : t === 'TERDAFTAR' ? 'klien sudah terdaftar' : t === 'PENJAMIN' ? 'registrasi penjamin' : t === 'LAYANAN' ? 'assign layanan' : 'menunggu PK'}</div></div>`).join('')}
     </div>
@@ -5478,14 +5504,14 @@ function renderRegistrasiTable() {
     (!REGF.tahap || r.tahap === REGF.tahap) &&
     (!REGF.jenis_masuk || r.jenis_masuk === REGF.jenis_masuk) &&
     (!q || (r.klien_nama || '').toLowerCase().includes(q) || (r.klien_no_registrasi || '').toLowerCase().includes(q) || (r.klien_no_register_lama || '').toLowerCase().includes(q)));
-  if (!rows.length) { el.innerHTML = emptyState('📥', 'Tidak ada registrasi yang cocok', 'Coba ubah kata kunci atau hapus filter tahap / jenis masuk.', can(REG_KELOLA) ? `<p><button class="gold sm" onclick="show('registrasi-wizard', {fresh:true})">+ Registrasi Baru</button></p>` : ''); return; }
+  if (!rows.length) { el.innerHTML = emptyState('📥', 'Tidak ada registrasi yang cocok', 'Coba ubah kata kunci atau hapus filter tahap / jenis masuk.', bisaBagianRegistrasi() ? `<p><button class="gold sm" onclick="show('registrasi-wizard', {fresh:true})">+ Registrasi Baru</button></p>` : ''); return; }
   el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>No</th><th>Tgl Diterima</th><th>Klien</th><th>No Registrasi</th><th>Jenis Masuk</th><th>Tahap</th><th>Batas Tolak</th><th>Petugas Penerima</th><th></th></tr></thead><tbody>
   ${rows.map((r, i) => `<tr class="clickable" onclick="show('registrasi', ${r.id})">
     <td>${i + 1}</td><td>${fmtTgl(r.tgl_diterima)}</td>
     <td><b>${esc(r.klien_nama || '—')}</b></td><td>${esc(noRegTampil(r) || '—')}</td>
     <td>${esc(JENIS_MASUK_LABEL[r.jenis_masuk] || r.jenis_masuk || '-')}</td>
     <td>${regTahapBadge(r.tahap)}</td><td>${regBatasTolakCell(r)}</td><td>${esc(r.petugas_penerima || '-')}</td>
-    <td><div class="btn-row">${!['SELESAI', 'DITOLAK'].includes(r.tahap) ? `<button class="primary sm" onclick="event.stopPropagation(); regLanjutkan(${r.id})">Lanjutkan →</button>` : ''}<button class="ghost sm" onclick="event.stopPropagation(); show('registrasi', ${r.id})">Detail</button></div></td></tr>`).join('')}
+    <td><div class="btn-row">${bisaBagianRegistrasi() && !['SELESAI', 'DITOLAK'].includes(r.tahap) ? `<button class="primary sm" onclick="event.stopPropagation(); regLanjutkan(${r.id})">Lanjutkan →</button>` : ''}<button class="ghost sm" onclick="event.stopPropagation(); show('registrasi', ${r.id})">Detail</button></div></td></tr>`).join('')}
   </tbody></table></div>`;
 }
 function regStepForTahap(tahap, hasKlien) {
@@ -5527,7 +5553,7 @@ async function renderRegistrasiDetail(v, id) {
     <button class="ghost sm noprint" onclick="show('registrasi')">← Kembali ke Antrean</button>
     <div class="card-head" style="margin-top:10px"><div><h2>Registrasi #${r.id} ${regTahapBadge(r.tahap)}</h2>
     <p class="muted" style="margin:0">${esc(JENIS_MASUK_LABEL[r.jenis_masuk] || r.jenis_masuk || '-')} • Diterima ${fmtTgl(r.tgl_diterima)} • Petugas penerima: <b>${esc(r.petugas_penerima || '-')}</b></p></div>
-    ${!isDone && !isTolak ? `<button class="gold" onclick="regLanjutkan(${r.id})">Lanjutkan Pendaftaran →</button>` : ''}</div>
+    ${bisaBagianRegistrasi() && !isDone && !isTolak ? `<button class="gold" onclick="regLanjutkan(${r.id})">Lanjutkan Pendaftaran →</button>` : ''}</div>
     <dl class="kv" style="margin-top:12px">
       <dt>Jenis masuk</dt><dd>${esc(JENIS_MASUK_LABEL[r.jenis_masuk] || r.jenis_masuk || '-')}</dd>
       <dt>Tanggal diterima</dt><dd>${fmtTgl(r.tgl_diterima)}</dd>
@@ -5540,12 +5566,12 @@ async function renderRegistrasiDetail(v, id) {
       ${r.alasan_penolakan ? `<dt>Alasan penolakan</dt><dd>${esc(r.alasan_penolakan)}</dd>` : ''}
       ${r.penjamin_dilewati ? `<dt>Penjamin dilewati</dt><dd>Ya — ${esc(r.penjamin_dilewati_alasan || 'tanpa alasan tercatat')}</dd>` : ''}
     </dl>
-    <div class="btn-row noprint" style="margin-top:12px">
+    ${bisaBagianRegistrasi() ? `<div class="btn-row noprint" style="margin-top:12px">
       <label style="margin:0">Ubah tahap:</label>
       <select id="regTahapSel" style="width:auto;min-width:200px">${REG_TAHAP.map(t => `<option value="${t}" ${r.tahap === t ? 'selected' : ''}>${REG_TAHAP_LABEL[t]}</option>`).join('')}</select>
       <button class="ghost" onclick="regUbahTahap(${r.id})">Simpan Tahap</button>
       ${!isDone && !isTolak ? `<button class="danger solid" onclick="openRegTolakModal(${r.id})">Tolak Berkas</button>` : ''}
-    </div>
+    </div>` : ''}
   </div>
   <div class="card anim-in-2">
     <div class="card-head"><h3>Data Klien</h3>${k ? `<button class="primary sm" onclick="show('profil',${k.id})">Profil 360 →</button>` : ''}</div>
@@ -6070,7 +6096,7 @@ async function regWizAssignLayanan() {
   if (jenis === 'Pembimbingan') program = v('wLayananProgram') || f.program || 'PB';
   else if (jenis.startsWith('Litmas')) { program = regWizProgramForJenis(jenis); jenisLitmas = v('wLayananJenisLitmas') || f.jenisLitmas || null; }
   else program = regWizProgramForJenis(jenis);
-  const body = { tahap, jenis_layanan: jenis, program, pk_id: v('wLayananPk') || null, tgl_mulai: v('wLayananMulai') || null, no_permintaan: v('wLayananNoPermintaan') || null, pemohon: v('wLayananPemohon') || null, tgl_duapertiga: v('wLayananTglDuapertiga') || null, sprint_url: v('wLayananSprintUrl') || null };
+  const body = { registrasi_id: REGW.regId || null, tahap, jenis_layanan: jenis, program, pk_id: v('wLayananPk') || null, tgl_mulai: v('wLayananMulai') || null, no_permintaan: v('wLayananNoPermintaan') || null, pemohon: v('wLayananPemohon') || null, tgl_duapertiga: v('wLayananTglDuapertiga') || null, sprint_url: v('wLayananSprintUrl') || null };
   if (jenisLitmas) body.jenis_litmas = jenisLitmas;
   const jam = v('wLayananJam'); if (jam) body.total_jam_kerja_sosial = Number(jam);
   if (program === 'KERJA_SOSIAL' && (!body.total_jam_kerja_sosial || body.total_jam_kerja_sosial < 8 || body.total_jam_kerja_sosial > 240)) { toast('Pidana Kerja Sosial: total jam 8–240 jam (KUHP Pasal 85).', 'err'); return; }
@@ -7089,7 +7115,7 @@ async function loadPerbaikanKategoriList() {
     const d = await api('/api/perbaikan/kategori/' + PERB_KAT.kode + '?' + qs.toString());
     const pg = pagedRows(d);
     PERB_KAT_ROWS = pg.rows; PERB_KAT.page = pg.page;
-    const bisaTetapkan = can(['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'ADMIN_TU']);
+    const bisaTetapkan = bisaBagianRegistrasi(); // v1.47
     const kepala = `
     <div class="toolbar" style="margin-top:16px">
       <div class="search"><input id="perbKatQ" placeholder="Cari nama / no register…" value="${esc(PERB_KAT.q)}" oninput="PERB_KAT.q=this.value; debounced('perbKat', ()=>{PERB_KAT.page=1; loadPerbaikanKategoriList();})"></div>

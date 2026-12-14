@@ -28,9 +28,9 @@ cek('node --check server.js', nodeCheck('server.js'));
 cek('node --check public/app.js', nodeCheck('public/app.js'));
 const srv = readFileSync('server.js', 'utf8');
 const app = readFileSync('public/app.js', 'utf8');
-cek('APP_VERSION tepat satu definisi = v1.46',
+cek('APP_VERSION tepat satu definisi = v1.47',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.46';"));
+  && app.includes("const APP_VERSION = 'v1.47';"));
 cek('menu Anev + renderAnev + badge antrean',
   app.includes("['anev', 'Anev'") && app.includes('async function renderAnev')
   && app.includes('/api/anev/antrean') && app.includes('refreshAnevBadge'));
@@ -109,12 +109,27 @@ async function jalankanServer(dir) {
   };
 }
 async function login(base, username, password) {
-  const r = await fetch(base + '/api/login', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, password }),
-  });
-  const cookie = (r.headers.get('set-cookie') || '').split(';')[0];
-  return { ok: r.ok, status: r.status, cookie, body: await r.json().catch(() => ({})) };
+  // v1.47 — must_change_password ditegakkan server: akun seed wajib
+  // ganti password dulu sebelum memakai API lain. Helper mengganti ke
+  // password deterministik di sandbox; login ulang memakai yang baru.
+  const coba = async (pw) => {
+    const r = await fetch(base + '/api/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password: pw }),
+    });
+    const cookie = (r.headers.get('set-cookie') || '').split(';')[0];
+    return { ok: r.ok, status: r.status, cookie, body: await r.json().catch(() => ({})), pw };
+  };
+  let hasil = await coba(password);
+  if (!hasil.ok) hasil = await coba(password + 'X1');
+  if (hasil.ok && hasil.body.user && hasil.body.user.must_change_password) {
+    await fetch(base + '/api/change-password', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: hasil.cookie },
+      body: JSON.stringify({ lama: hasil.pw, baru: password + 'X1' }),
+    });
+    hasil.body.user.must_change_password = false;
+  }
+  return hasil;
 }
 async function api(base, cookie, method, url, body) {
   const r = await fetch(base + url, {
@@ -179,9 +194,19 @@ try {
     const litmas = await api(sv.base, admin.cookie, 'POST', '/api/litmas', {
       klien_id: klien.json.id, no_permintaan: noPermintaan, pemohon: 'Pemohon Uji 131',
       jenis_litmas: kategori === 'Anak' ? 'DIVERSI' : 'PB', pk_id: penulis.id,
-      status: 'Selesai', tgl_permintaan: `${tahun}-01-04`, tgl_diterima: `${tahun}-01-04`,
+      status: 'Masuk', tgl_permintaan: `${tahun}-01-04`, tgl_diterima: `${tahun}-01-04`,
     });
     if (!litmas.ok) throw new Error('buat litmas gagal: ' + litmas.teks);
+    // v1.47 — Litmas tidak bisa lahir langsung Selesai: penulis
+    // unggah bukti pelaksanaan dulu, baru nyatakan Selesai.
+    const fdBuktiKasus = new FormData();
+    fdBuktiKasus.append('foto_bukti', new Blob(['foto-bukti-uji'], { type: 'image/jpeg' }), 'foto-bukti.jpg');
+    const upBuktiKasus = await fetch(`${sv.base}/api/litmas/${litmas.json.id}/bukti-pelaksanaan`, {
+      method: 'POST', headers: { Cookie: penulis.cookie }, body: fdBuktiKasus,
+    });
+    if (!upBuktiKasus.ok) throw new Error('unggah bukti fixture gagal: ' + upBuktiKasus.status);
+    const selesaiKasus = await api(sv.base, penulis.cookie, 'PUT', `/api/litmas/${litmas.json.id}`, { status: 'Selesai' });
+    if (!selesaiKasus.ok) throw new Error('selesaikan litmas fixture gagal: ' + selesaiKasus.teks);
     return { klienId: klien.json.id, litmasId: litmas.json.id };
   }
   const A = await buatKasus('Klien Uji Anev A', 'Dewasa', penulis1, '101/Lit.PB/01/I/2027', 2027);
@@ -344,6 +369,13 @@ try {
     (await api(sv.base, madyaBKD.cookie, 'POST', `/api/litmas/${A.litmasId}/anev`, { hasil: 'LAYAK_SIDANG' })).status === 403);
   const revisi1 = await api(sv.base, penulis1.cookie, 'PUT', `/api/litmas/${A.litmasId}`,
     { status: 'Diproses', rekomendasi: 'Rekomendasi diperbaiki sesuai catatan anev.' });
+  // v1.47 — Selesai wajib bukti pelaksanaan tercatat: unggah dulu.
+  const fdBukti = new FormData();
+  fdBukti.append('foto_bukti', new Blob(['foto-bukti-uji'], { type: 'image/jpeg' }), 'foto-bukti.jpg');
+  const upBukti = await fetch(`${sv.base}/api/litmas/${A.litmasId}/bukti-pelaksanaan`, {
+    method: 'POST', headers: { Cookie: penulis1.cookie }, body: fdBukti,
+  });
+  cek('penulis unggah bukti pelaksanaan Litmas (v1.47)', upBukti.ok, `=${upBukti.status}`);
   const revisi2 = await api(sv.base, penulis1.cookie, 'PUT', `/api/litmas/${A.litmasId}`, { status: 'Selesai' });
   cek('penulis merevisi lalu menyelesaikan Litmas', revisi1.ok && revisi2.ok,
     `${revisi1.status}/${revisi2.status}`);
@@ -390,15 +422,20 @@ try {
   cek('noreg/pk_id F tidak berubah oleh percobaan akal-akalan',
     detailF1.no_permintaan === '106/Lit.PB/01/I/2027' && Number(detailF1.pk_id) === penulis1.id
     && detailF1.anev_dianggap_lulus === 0 && detailF1.anev_status === 'Perlu Perbaikan');
-  const editSamaTahun = await api(sv.base, penulis1.cookie, 'PUT', `/api/litmas/${F.litmasId}`,
+  // v1.47 — ubah data (termasuk noreg setahun sama) bukan lagi hak
+  // penulis lewat Perbarui; jalur revisi Registrasi/Admin yang boleh.
+  cek('penulis edit noreg setahun sama lewat Perbarui ditolak 403 (v1.47)',
+    (await api(sv.base, penulis1.cookie, 'PUT', `/api/litmas/${F.litmasId}`,
+      { no_permintaan: '116/Lit.PB/01/I/2027' })).status === 403);
+  const editSamaTahun = await api(sv.base, admin.cookie, 'PUT', `/api/litmas/${F.litmasId}/revisi`,
     { no_permintaan: '116/Lit.PB/01/I/2027' });
-  cek('edit noreg tanpa ubah tahun tetap boleh (hak existing)', editSamaTahun.ok, editSamaTahun.teks.slice(0, 160));
+  cek('edit noreg tanpa ubah tahun lewat revisi Admin boleh', editSamaTahun.ok, editSamaTahun.teks.slice(0, 160));
   cek('Admin TU koreksi tahun tanpa alasan ditolak 400',
-    (await api(sv.base, admin.cookie, 'PUT', `/api/litmas/${F.litmasId}`,
+    (await api(sv.base, admin.cookie, 'PUT', `/api/litmas/${F.litmasId}/revisi`,
       { no_permintaan: '116/Lit.PB/01/I/2026' })).status === 400);
   cek('Admin TU ganti pk_id tanpa alasan ditolak 400',
-    (await api(sv.base, admin.cookie, 'PUT', `/api/litmas/${F.litmasId}`, { pk_id: pertamaLain.id })).status === 400);
-  const koreksiAdmin = await api(sv.base, admin.cookie, 'PUT', `/api/litmas/${F.litmasId}`, {
+    (await api(sv.base, admin.cookie, 'PUT', `/api/litmas/${F.litmasId}/revisi`, { pk_id: pertamaLain.id })).status === 400);
+  const koreksiAdmin = await api(sv.base, admin.cookie, 'PUT', `/api/litmas/${F.litmasId}/revisi`, {
     no_permintaan: '116/Lit.PB/01/I/2026',
     alasan_koreksi_noreg: 'Salah ketik tahun pada surat permintaan, bukti surat 2026 (uji v1.31)',
   });
@@ -413,7 +450,7 @@ try {
     JSON.stringify(revisiKoreksi || {}).slice(0, 300));
   const antreanSesudahKoreksi = (await api(sv.base, kepala.cookie, 'GET', '/api/anev/antrean')).json;
   cek('sesudah koreksi sah F keluar antrean Anev', !adaLitmas(antreanSesudahKoreksi.semua, F.litmasId));
-  const koreksiPk = await api(sv.base, admin.cookie, 'PUT', `/api/litmas/${F.litmasId}`, {
+  const koreksiPk = await api(sv.base, admin.cookie, 'PUT', `/api/litmas/${F.litmasId}/revisi`, {
     pk_id: pertamaLain.id, alasan_koreksi: 'Penunjukan PK salah orang, dibetulkan Admin TU (uji v1.31)',
   });
   const detailF3 = (await api(sv.base, admin.cookie, 'GET', `/api/litmas/${F.litmasId}`)).json;
