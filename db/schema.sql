@@ -65,6 +65,7 @@ CREATE TABLE IF NOT EXISTS klien (
   kecamatan_id INTEGER REFERENCES kecamatan(id),
   kelurahan_id INTEGER REFERENCES kelurahan(id),
   no_hp TEXT,
+  foto_dokumen_id INTEGER,
   penjamin_nama TEXT,
   penjamin_hubungan TEXT,
   penjamin_hp TEXT,
@@ -234,6 +235,19 @@ CREATE TABLE IF NOT EXISTS dokumen (
   uploaded_by INTEGER REFERENCES users(id),
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
+
+-- v1.59 — riwayat nomor HP klien: nomor aktif tetap di klien.no_hp,
+-- nomor lama tidak dihapus (satu baris per nomor yang pernah dipakai).
+CREATE TABLE IF NOT EXISTS riwayat_no_hp_klien (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+  no_hp TEXT NOT NULL,
+  sumber TEXT,
+  aktif INTEGER NOT NULL DEFAULT 0,
+  dicatat_oleh INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_riwayat_no_hp_klien ON riwayat_no_hp_klien(klien_id, id);
 
 CREATE TABLE IF NOT EXISTS aktivitas (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

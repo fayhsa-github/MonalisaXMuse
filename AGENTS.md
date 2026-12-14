@@ -2104,6 +2104,163 @@ data lama tidak dihapus/ditulis ulang massal.
   dan Berakhir, scope PK tetap); regresi v147–v157 disesuaikan
   hanya kunci APP_VERSION dan fixture yang tersupersede gerbang.
 
+## Definisi v1.59 — Foto Klien + Riwayat Nomor HP (APP_VERSION v1.59)
+
+Keputusan Fayhsa 15 Des 2026. Gerbang v1.47–v1.58 utuh; dashboard
+keaktifan tidak berubah (acuan DB terintegrasi total 9.691, Sedang
+Dibimbing 1.856, Berakhir 4.155, Belum Dibimbing 1.390, Litmas Saja
+2.290 — drift ekspirasi harian 1 boleh); tanpa detail internal di
+teks terlihat pengguna.
+
+1. **Foto klien oleh PK yang ditugaskan.** PK boleh
+   mengunggah/mengganti/menghapus foto klien yang ditugaskan padanya:
+   episode Litmas, Pendampingan, atau Pembimbingan (kedudukan episode
+   pembimbingan v1.28) ber-`pk_id` user login; caseload
+   `klien.pk_id` ikut (pola penunjukan satu pintu v1.50). Scope
+   ditegakkan server (`POST/DELETE /api/klien/:id/foto`): PK lain
+   403. Bagian Registrasi (Kasubsi Registrasi/Operator Registrasi)
+   dan Admin TU tetap bisa atas semua klien; Kepala/Kasi/Kasubsi
+   lain hanya melihat (403 untuk unggah/hapus). Berkas gambar saja
+   JPG/PNG/WebP maks 5 MB, tanda awal berkas diperiksa (bukan hanya
+   label kiriman); tersimpan sebagai dokumen jenis existing
+   'Foto Klien (3 posisi)' satu pintu v1.53, penunjuk terbaru
+   `klien.foto_dokumen_id` (migrasi idempoten `migrateV159`).
+   Ganti foto: yang tampil terbaru, foto lama tetap tercatat di tab
+   Dokumen; hapus foto melepas tampilan dan menghapus berkas+baris
+   dokumennya bila tidak dirujuk jalur lain. Unggahan Foto Klien
+   berbentuk gambar lewat tab Dokumen umum ikut menjadi foto tampil.
+   Foto tampil di Profil Klien 360 (kepala profil + tombol
+   Unggah/Ganti/Hapus Foto bagi yang berwenang) dan Daftar Klien
+   (thumbnail; belum ada foto = avatar inisial). Penyajian foto
+   (`GET /api/klien/:id/foto`) mengikuti scope baca klien + PK
+   episode yang ditugaskan; API Profil 360 membawa `foto`/`foto_url`
+   + bendera `boleh_upload_foto`, daftar klien membawa `foto_url`.
+2. **Riwayat nomor HP pada Pembimbingan.** PK penanggung jawab
+   pembimbingan aktif boleh memperbarui nomor HP kliennya
+   (`PUT /api/klien/:id/no-hp`) tanpa menghapus nomor lama: tabel
+   `riwayat_no_hp_klien` (migrasi idempoten; nomor yang sudah ada
+   dari impor/CSV/data lama menjadi riwayat awal berlabel
+   'Data awal', nomor impor sesudah migrasi terbaca sebagai riwayat
+   awal dan barisnya dibuat saat pertama diperbarui). Nomor aktif
+   terbaru tetap di `klien.no_hp` dan tampil di Profil 360
+   (berlabel Nomor aktif, nomor lama terbaca sebagai riwayat
+   berlabel Nomor lama + sumbernya) dan Daftar Klien. Hanya konteks
+   pembimbingan aktif: klien Sedang Dibimbing (v1.28/v1.52) DAN PK
+   penanggung jawabnya (episode pembimbingan berjalan ber-`pk_id`
+   dia atau caseload-nya), atau Bagian Registrasi/Admin TU untuk
+   klien yang sedang dibimbing itu. PK lain 403; klien Litmas saja
+   atau Berakhir ditolak 409 untuk jalur ini (termasuk Registrasi —
+   pembaruan nomor lewat jalur ini khusus pembimbingan aktif).
+   Nomor wajib 8–15 angka (boleh diawali +); nomor sama dengan yang
+   aktif tidak membuat baris riwayat dobel. API Profil 360 membawa
+   `riwayat_no_hp` + bendera `boleh_update_no_hp`; tombol Perbarui
+   Nomor HP + modalnya hanya tampil bagi yang berwenang.
+3. **Registrasi satu episode** (bug screenshot Fayhsa menu
+   Registrasi: Ajeng tampil 3 baris — Penjamin + 2 Registrasi
+   Selesai — padahal satu episode). Baris lama tidak dihapus;
+   daftar Registrasi memilih SATU wakil episode
+   (`dedupeRegistrasiEpisodeV159`, pola Monitoring v1.58): tahap
+   turunan aktivitas terjauh, tautan terlengkap, baris terbaru;
+   wakil membawa `episode_registrasi_ids` + `jumlah_baris_episode`.
+   Episode sama = klien sama + kedudukan/finalisasi/dasar hukum
+   sama, dijembatani alur episode sama v1.58/tugas sama, atau sisa
+   wizard belum-layanan (kedudukan kosong, tahap ≤ Penjamin)
+   berjenis masuk + tanggal diterima sama dengan episode yang
+   sudah lebih jauh hari itu. Multi-layanan sah berkedudukan
+   berbeda dan episode baru berjenis/tanggal berbeda tetap baris
+   masing-masing. Kartu tahap menu Registrasi menghitung dari
+   daftar wakil itu, kartu antrean Beranda memakai proyeksi yang
+   sama di server, Profil 360 `registrasi_terkait` satu wakil, dan
+   sisa registrasi episode selesai tidak lagi menyembunyikan klien
+   dari Daftar Klien. Penulisan ke depan tidak dobel per episode:
+   wizard UI mengirim `kunci_idempoten` per sesi, buat registrasi
+   ber-klien dikenal memakai baris belum-layanan episode yang sama
+   (klien + jenis masuk + tanggal diterima), assign layanan ke
+   kedudukan yang sudah dimiliki registrasi lain menutup baris
+   duplikat SELESAI dan melaporkan wakilnya, dan
+   selesaikan-wizard baris duplikat mengembalikan hasil wakil
+   tanpa tugas baru.
+4. **Satu Litmas berjalan per klien** (aturan Fayhsa tambahan
+   v1.59): Litmas yang belum selesai tidak bisa assign layanan
+   Litmas baru untuk klien yang sama. Berjalan = status
+   Masuk/Diproses dan bukan Litmas lalu (<2027) yang dianggap
+   selesai, kecuali Litmas lalu yang benar-benar bertugas
+   terdaftar (PK sudah ditunjuk) tetap berjalan; historis impor
+   tanpa tugas tidak menghalangi. Gerbang server di assign layanan wizard
+   (`assignLayananInternal`), tambah Litmas langsung
+   (`POST /api/litmas`), dan ubah assign yang membuat Litmas baru:
+   ditolak 409 berarahan selesaikan Litmas berjalan dulu dengan
+   menyebut nomor Litmas berjalannya. Assign ulang episode yang
+   sama persis (kedudukan + Litmas tertaut yang sama, dipakai
+   ulang) bukan Litmas baru dan tetap jalan; mengoreksi Litmas
+   yang sama lewat ubah assign tetap boleh. Layanan lain
+   (Pendampingan/Pembimbingan/dst.) tidak terhalang. UI wizard
+   langkah Assign Layanan menampilkan peringatan bernomor Litmas
+   berjalan, menonaktifkan tombol Assign untuk pilihan Litmas,
+   dan menolak di handler-nya; pilihan layanan lain tetap aktif.
+5. **Navigasi riwayat browser** (temuan Fayhsa v1.59): tiap pindah
+   menu/detail lewat `show()` masuk history browser
+   (`pushState` + hash `#/view/id`), Back/Forward browser kembali
+   ke halaman aplikasi sebelumnya tanpa keluar aplikasi; scroll
+   halaman yang ditinggalkan disimpan pada entri history-nya
+   (`replaceState`) dan dipulihkan saat kembali, `scrollRestoration`
+   manual — aturan scroll v1.53 utuh (menu baru ke atas, balik
+   detail posisi daftar pulih). Kembali ke wizard tidak
+   mengosongkan isian (`fresh` tidak disimpan). Muat ulang membuka
+   halaman dari hash bila dikenal.
+6. **Screenshot Registrasi Fayhsa**: kartu tahap + ringkasan menu
+   Registrasi dihitung dari daftar dedupe episode yang sama
+   (tahap turunan aktivitas terjauh — Penjamin/Layanan/PK
+   Ditugaskan sinkron daftar, ringkasan tidak dobel); baris
+   Ditolak pelimpahan lama tanpa nama klien tidak tampil di
+   daftar biasa, tampil sebagai riwayat bila dicari atau filter
+   tahap Ditolak dipilih; tabel Registrasi responsif HP (kolom
+   No/Jenis Masuk/Petugas disembunyikan ≤720px, tidak kepotong
+   kanan).
+7. **Session aman** (prioritas Fayhsa v1.59): idle timeout
+   **30 menit** — aktivitas API memperpanjang (cap
+   `terakhirAktif` di session + cookie rolling, httpOnly,
+   sameSite lax, cookie maks 12 jam; idle ditegakkan server), lewat itu session dihancurkan
+   server dan wajib login ulang (`sesi_habis`); batas bisa diatur
+   `MONALISA_SESSION_IDLE_MS`. Login menerbitkan session baru
+   (regenerate), logout menghancurkan session + menghapus cookie.
+   Back browser selama session aktif tidak meminta login lagi;
+   `popstate` mengecek `/api/me` dulu dan respons 401 di tengah
+   jalan membersihkan layar ke login, jadi Back sesudah
+   logout/timeout tidak menampilkan data. Cache: semua respons
+   `/api` (termasuk foto klien) `Cache-Control: no-store`,
+   halaman utama no-store, berkas statis no-cache. Hash routing
+   hanya kunci menu/id (`#/view/id`), tanpa data sensitif di URL.
+   Timer idle UI 30 menit cermin server.
+8. Tahap registrasi turunan mengikuti aktivitas episode sesudah
+   barisnya dibuat: kedudukan klien yang lahir sesudahnya =
+   Layanan, tugas PK yang lahir sesudahnya = Selesai (sisa wizard
+   Penjamin Ajeng tidak lagi tertinggal di antrean; episode baru
+   sesudah tugas lama tidak ikut naik). Antrean tidak menampilkan
+   episode yang sudah selesai registrasi.
+9. **Animasi logo brand loading/login** (contoh
+   preview-animasi-logo-brand disetujui Fayhsa): particle portrait
+   diganti logo brand asli masuk (scale+blur→jelas) + napas/glow
+   emas berdenyut + sapuan cahaya (shine bermask logo) berulang
+   jelas sebagai reveal loop + bilah progress; tanpa
+   cincin/lingkaran putih, tanpa canvas, murni CSS ringan HP;
+   reduced-motion = logo statis, shine disembunyikan.
+10. `APP_VERSION` v1.58 → v1.59, satu sumber di public/app.js.
+- Uji: `node tools/test-v159.mjs` (PK ditugaskan unggah foto episode
+  Litmas/Pendampingan/Pembimbingan sukses, PK lain + Kepala 403,
+  foto tampil API Profil 360 + daftar + berkas tersaji, ganti/hapus
+  foto, berkas bukan gambar ditolak; update HP pembimbingan
+  menyimpan riwayat lama+baru berlabel, nomor aktif terbaru tampil,
+  PK lain 403, Litmas saja + Berakhir ditolak, nomor awal impor
+  jadi riwayat; reproduksi Ajeng Registrasi 3 baris satu episode
+  menjadi 1 baris Selesai di daftar + kartu antrean sinkron,
+  multi-layanan tetap 2, penulisan duplikat episode tidak
+  menambah baris/tugas; assign Litmas baru saat Litmas berjalan
+  ditolak 409 bernomor Litmas berjalan, Pendampingan/Pembimbingan
+  tetap lolos, sesudah Litmas selesai assign Litmas baru lolos);
+  regresi v147–v158 disesuaikan hanya kunci
+  APP_VERSION.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

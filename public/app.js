@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.58';
+const APP_VERSION = 'v1.59';
 // v1.46 — identitas instansi (Multi-Bapas) dari config server
 // (window.INSTANSI, disajikan sebelum app.js; pola hari-libur-skb).
 // Semua teks/kop/footer/wilayah/peta membaca dari sini — tidak ada
@@ -37,6 +37,55 @@ let NAV_SEQ = 0; // v1.20.3
 // bukan hanya klik sidebar.
 let NAV_STACK = []; // [{key, scrollY}] tumpukan layar yang dilewati
 let NAV_KEY_KINI = null;
+// v1.59 — riwayat browser: tiap pindah menu/detail masuk history
+// (pushState + hash), Back/Forward browser kembali ke halaman
+// aplikasi sebelumnya termasuk scroll daftar, tanpa keluar
+// aplikasi. Scroll dikelola sendiri (manual) supaya aturan v1.53
+// tetap: menu baru ke atas, balik ke daftar posisi pulih.
+let NAV_DARI_HISTORY = false;
+function navArgSimpan(arg) {
+  if (arg === null || arg === undefined) return null;
+  if (typeof arg === 'object') {
+    const o = {};
+    for (const [k, v] of Object.entries(arg)) {
+      if (k === 'fresh') continue; // kembali ke wizard tidak mengosongkan isian
+      if (['string', 'number', 'boolean'].includes(typeof v)) o[k] = v;
+    }
+    return Object.keys(o).length ? o : null;
+  }
+  return arg;
+}
+function navHash(view, arg) {
+  const a = navArgSimpan(arg);
+  return '#/' + view + (a !== null && typeof a !== 'object' ? '/' + encodeURIComponent(a) : '');
+}
+function navCatatHistory(view, arg, keyBaru) {
+  try {
+    if (!window.history || !history.pushState) return;
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    const kini = history.state;
+    if (kini && kini.monalisa && kini.key === keyBaru) return;
+    // Simpan scroll halaman yang ditinggalkan pada entrinya, supaya
+    // Back memulihkan posisi daftar persis seperti v1.53.
+    if (kini && kini.monalisa) {
+      history.replaceState({ ...kini, scrollY: window.scrollY || 0 }, '', location.href);
+    }
+    const entri = { monalisa: true, view, arg: navArgSimpan(arg), key: keyBaru, scrollY: 0 };
+    if (!kini || !kini.monalisa) history.replaceState(entri, '', navHash(view, arg));
+    else history.pushState(entri, '', navHash(view, arg));
+  } catch (e) { /* history tidak tersedia: navigasi aplikasi tetap jalan */ }
+}
+window.addEventListener('popstate', async (ev) => {
+  const st = ev && ev.state;
+  if (!st || !st.monalisa || !st.view) return;
+  // v1.59 — cek session dulu: Back sesudah logout/timeout tidak
+  // menampilkan data; selama session aktif Back tidak minta login.
+  if (!ME) { sesiBerakhirKeLogin(); return; }
+  try { await api('/api/me'); } catch (e) { return; }
+  NAV_DARI_HISTORY = true;
+  show(st.view, st.arg === null ? undefined : st.arg, { dariHistory: true, scrollY: st.scrollY || 0 })
+    .finally(() => { NAV_DARI_HISTORY = false; });
+});
 function navKey(view, arg) {
   const a = (arg === null || arg === undefined || typeof arg === 'object') ? '' : String(arg);
   return view + '|' + a;
@@ -130,6 +179,18 @@ const fmtTgl = d => { if (!d) return '-'; const t = new Date(d + (d.length === 1
 const daysUntil = d => { if (!d) return null; return Math.ceil((new Date(d + 'T00:00:00') - new Date(new Date().toDateString())) / 86400000); };
 const initials = n => (n || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
 const avClass = n => 'av-' + (Array.from(n || '?').reduce((a, c) => a + c.charCodeAt(0), 0) % 6);
+// v1.59 — foto klien tampil sebagai avatar; belum ada foto = inisial.
+function avatarKlienHTML(k, ukuran = 'sm') {
+  const url = k && (k.foto_url || (k.foto && k.foto.url));
+  if (url) return `<img class="avatar ${ukuran} avatar-foto" src="${esc(url)}" alt="Foto ${esc(k.nama || 'klien')}" loading="lazy">`;
+  return `<div class="avatar ${ukuran} ${avClass(k && k.nama)}">${initials(k && k.nama)}</div>`;
+}
+function riwayatNoHpHTML(k) {
+  const rows = (k && k.riwayat_no_hp) || [];
+  const lama = rows.filter(r => !r.aktif);
+  if (!lama.length) return '';
+  return `<div class="meta" style="margin-top:4px">Riwayat nomor lama: ${lama.map(r => `${esc(r.no_hp)} <span class="badge slate">${esc(r.label || 'Nomor lama')}</span>${r.sumber ? ' <span class="muted">(' + esc(r.sumber) + ')</span>' : ''}`).join(' • ')}</div>`;
+}
 const PROGRAM_LABEL = { PB: 'PB — Pembebasan Bersyarat', CB: 'CB — Cuti Bersyarat', CMB: 'CMB — Cuti Menjelang Bebas', ASIMILASI: 'Asimilasi', CMK: 'CMK — Cuti Mengunjungi Keluarga', MUTASI: 'Mutasi/Pindah', PEMBINAAN_AWAL: 'Pembinaan Awal', GRASI: 'Grasi', PERUBAHAN_PIDANA: 'Perubahan Pidana', PERAWATAN_LPAS: 'Perawatan di LPAS', PEMBINAAN_LPKA: 'Pembinaan di LPKA', DIVERSI: 'Diversi Anak', PENGAWASAN: 'Pidana Pengawasan', KERJA_SOSIAL: 'Pidana Kerja Sosial', AFTER_CARE: 'After Care' };
 const programLabel = k => PROGRAM_LABEL[k] || k || '-';
 const JALUR_KUHAP = ['Keadilan Restoratif', 'Pengakuan Bersalah', 'Diversi', 'Mediasi Penal', 'Pemeriksaan Biasa'];
@@ -139,10 +200,41 @@ const JENIS_JADWAL = ['Wajib Lapor', 'Home Visit', 'Konseling', 'Pendampingan', 
 const JENIS_JADWAL_LABEL = { 'Home Visit': 'Kunjungan Rumah' };
 function jenisJadwalLabel(j) { return JENIS_JADWAL_LABEL[j] || j || '-'; }
 
+// v1.59 — session idle 30 menit (cermin server): aktivitas
+// memperpanjang; habis -> kembali ke login, data lama dibersihkan
+// dari layar supaya Back tidak menampilkannya lagi.
+const SESI_IDLE_MS = 30 * 60 * 1000;
+let SESI_AKTIF_TERAKHIR = Date.now();
+['click', 'keydown', 'touchstart'].forEach(ev =>
+  window.addEventListener(ev, () => { SESI_AKTIF_TERAKHIR = Date.now(); }, { passive: true }));
+function sesiBerakhirKeLogin(pesan) {
+  if (!ME) return;
+  ME = null;
+  try { history.replaceState(null, '', '#/'); } catch (e) {}
+  const v = document.getElementById('appView');
+  if (v) v.innerHTML = '';
+  document.getElementById('appShell').classList.add('hidden');
+  document.getElementById('loginView').classList.remove('hidden');
+  if (pesan) toast(pesan, 'err');
+}
+setInterval(() => {
+  if (ME && Date.now() - SESI_AKTIF_TERAKHIR > SESI_IDLE_MS) {
+    fetch('/api/logout', { method: 'POST' }).catch(() => {});
+    sesiBerakhirKeLogin('Sesi berakhir karena tidak aktif — silakan login ulang');
+  }
+}, 30000);
 async function api(path, opts = {}) {
   const r = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...opts });
   const t = await r.json().catch(() => ({}));
-  if (!r.ok) { const err = new Error(t.error || ('HTTP ' + r.status)); err.status = r.status; err.data = t; throw err; }
+  if (r.ok) SESI_AKTIF_TERAKHIR = Date.now();
+  if (!r.ok) {
+    // Session habis/logout di tengah jalan: jangan tampilkan data
+    // lama, kembali ke login (Back pun dijaga cek session).
+    if (r.status === 401 && ME && !path.startsWith('/api/login')) {
+      sesiBerakhirKeLogin(t.error || 'Sesi berakhir — silakan login ulang');
+    }
+    const err = new Error(t.error || ('HTTP ' + r.status)); err.status = r.status; err.data = t; throw err;
+  }
   return t;
 }
 /* v1.16: tambah N hari kerja ke tanggal — lewati Sabtu–Minggu, libur
@@ -397,7 +489,12 @@ async function changePw() {
     toast('Password berhasil diganti. Selamat datang, ' + ME.nama + '!');
   } catch (e) { $('#pwMsg').innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; }
 }
-async function logout() { try { await fetch('/api/logout', { method: 'POST' }); } catch (e) {} location.reload(); }
+async function logout() {
+  try { await fetch('/api/logout', { method: 'POST' }); } catch (e) {}
+  ME = null;
+  try { history.replaceState(null, '', '#/'); } catch (e) {}
+  location.reload();
+}
 /* ---------- v1.22 — dropdown badge user (klarifikasi 09:12 WIB) ---------- */
 // Klik .user-chip (topbar) → menu Profil/Logout. Tutup saat klik di luar
 // atau tekan Escape. Tombol 'Keluar' di sidebar DIPERTAHANKAN (keputusan
@@ -709,7 +806,14 @@ async function start() {
   $('#todayChip').textContent = '📅 ' + new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const seqAwal = NAV_SEQ; // v1.20.3 — token navigasi sebelum referensi dimuat.
   await loadRefs();
-  if (seqAwal === NAV_SEQ) show('dashboard'); // v1.20.3 — jangan paksa kembali ke Beranda bila pengguna sudah pindah menu saat referensi dimuat (di server dingin loadRefs bisa molor belasan detik karena /api/peta-sebaran yang berat memblokir event loop Node).
+  if (seqAwal === NAV_SEQ) {
+    // v1.59 — buka dari hash riwayat bila ada (mis. muat ulang di
+    // halaman detail), selain itu Beranda seperti biasa.
+    const mHash = /^#\/([a-z-]+)(?:\/(.+))?$/.exec(location.hash || '');
+    const viewHash = mHash && ['dashboard','klien','perbaikan','registrasi','tugas-saya','tugas-pk','profil','litmas','pendampingan','anev','sidang','antrian-tpp','alur','monitoring','peta','bimker','pembimbingan','izin','pengawasan','tahap','kelompok','pelanggaran','laporan','agenda','referensi','users','hak-akses','fungsi','admin-fonnte','arsip'].includes(mHash[1]) ? mHash[1] : null;
+    if (viewHash) show(viewHash, mHash[2] ? decodeURIComponent(mHash[2]) : undefined);
+    else show('dashboard');
+  } // v1.20.3 — jangan paksa kembali ke Beranda bila pengguna sudah pindah menu saat referensi dimuat (di server dingin loadRefs bisa molor belasan detik karena /api/peta-sebaran yang berat memblokir event loop Node).
   hideLoadingOverlay(); // v1.18 — aplikasi siap (dashboard tampil).
 }
 async function loadRefs() {
@@ -858,113 +962,37 @@ function perbaruiKecamatanPenjamin(p) {
 }
 function setPage(title, sub) { $('#pageTitle').textContent = title; $('#pageSub').textContent = sub || ''; }
 function skeleton(n = 3) {
-  // v1.55 — loading logo Monalisa: mark segi enam berdenyut halus
-  // dikelilingi cincin progress + bilah progress, di atas skeleton
+  // v1.59 — loading logo brand Monalisa (contoh disetujui Fayhsa):
+  // logo asli masuk + napas halus + sapuan cahaya emas berulang
+  // jelas (reveal loop) + bilah progress, TANPA cincin/lingkaran
+  // putih, di atas skeleton
   // kartu. Murni CSS (transform/opacity), logo memakai berkas yang
   // sama dengan sidebar/login (sudah ter-cache), mati total pada
   // prefers-reduced-motion (lihat style.css).
   const logo = `<div class="card loading-logo" role="status" aria-label="Memuat">
-    <div class="loading-logo-mark"><img src="logo-mark.svg" alt=""><span class="loading-ring" aria-hidden="true"></span></div>
+    <div class="loading-logo-mark logo-brand-anim"><img src="logo-mark.svg" alt=""><span class="logo-shine" aria-hidden="true"></span></div>
     <div class="loading-logo-teks"><b>MONALISA</b><p>Memuat data…</p>
     <div class="loading-progress" aria-hidden="true"><span></span></div></div></div>`;
   return logo + Array.from({ length: n }, (_, i) => `<div class="card anim-in-${i + 1}"><div class="skeleton" style="height:20px;width:45%;margin-bottom:12px"></div><div class="skeleton" style="height:14px;width:90%;margin-bottom:8px"></div><div class="skeleton" style="height:14px;width:70%"></div></div>`).join('');
 }
-// v1.55 — particle portrait logo saat loading/login (usul Fayhsa,
-// dipilih dari particle portrait vs dither explosion): partikel
-// kecil berkumpul membentuk mark segi enam+M Monalisa di atas logo
-// biasa, lalu memudar. Ringan di HP: maks 220 partikel, canvas 2D
-// sekali jalan ±900ms, DPR dibatasi 1,5, berhenti total
-// (cancelAnimationFrame + canvas dibuang) saat selesai / elemen
-// lepas, mati pada prefers-reduced-motion, dan sampling logo
-// gagal = fallback logo biasa tanpa error. Logo di bawahnya tetap
-// tampil selama animasi, jadi loading/login tidak pernah tertahan.
-const PARTIKEL_MAKS = 220, PARTIKEL_DURASI = 900;
-function efekParticleLogo(wadah) {
-  if (!wadah || wadah.dataset.partikel) return;
-  const rect = wadah.getBoundingClientRect();
-  if (!rect.width || !wadah.offsetParent) return; // tersembunyi: coba lagi saat tampil
-  wadah.dataset.partikel = '1';
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  let canvas = null, raf = null;
-  const berhenti = () => {
-    if (raf) cancelAnimationFrame(raf);
-    raf = null;
-    if (canvas) canvas.remove();
-  };
-  try {
-    const imgLogo = new Image();
-    imgLogo.onload = () => {
-      try {
-        if (!wadah.isConnected) return;
-        // Sampling piksel logo pada kanvas kecil 56x56 saja.
-        const S = 56;
-        const contoh = document.createElement('canvas');
-        contoh.width = S; contoh.height = S;
-        const cctx = contoh.getContext('2d');
-        if (!cctx) return;
-        cctx.drawImage(imgLogo, 0, 0, S, S);
-        const data = cctx.getImageData(0, 0, S, S).data;
-        const titik = [];
-        for (let y = 0; y < S; y += 2) {
-          for (let x = 0; x < S; x += 2) {
-            if (data[(y * S + x) * 4 + 3] > 90) titik.push([x, y]);
-          }
-        }
-        if (titik.length < 24) return; // sampling gagal: logo biasa saja
-        // Acak + batasi jumlah partikel.
-        for (let i = titik.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [titik[i], titik[j]] = [titik[j], titik[i]];
-        }
-        const terpilih = titik.slice(0, PARTIKEL_MAKS);
-        canvas = document.createElement('canvas');
-        canvas.className = 'particle-canvas';
-        canvas.setAttribute('aria-hidden', 'true');
-        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-        const sisi = Math.round(rect.width) + 36;
-        canvas.width = Math.round(sisi * dpr);
-        canvas.height = Math.round(sisi * dpr);
-        wadah.appendChild(canvas);
-        const ctx = canvas.getContext('2d');
-        if (!ctx) { berhenti(); return; }
-        ctx.scale(dpr, dpr);
-        const warna = ['#0B1F3A', '#133C7E', '#C9A227'];
-        const skala = rect.width / S;
-        const partikel = terpilih.map(([x, y], i) => {
-          const sudut = Math.random() * Math.PI * 2;
-          const jarak = 24 + Math.random() * 30;
-          const tx = 18 + x * skala, ty = 18 + y * skala;
-          return {
-            tx, ty,
-            x: tx + Math.cos(sudut) * jarak, y: ty + Math.sin(sudut) * jarak,
-            ukuran: 1.6 + Math.random() * 1.8, warna: warna[i % warna.length],
-          };
-        });
-        const t0 = performance.now();
-        const langkah = (now) => {
-          if (!wadah.isConnected) { berhenti(); return; }
-          const p = Math.min((now - t0) / PARTIKEL_DURASI, 1);
-          const e = 1 - Math.pow(1 - p, 3); // easeOutCubic: berkumpul halus
-          ctx.clearRect(0, 0, sisi, sisi);
-          ctx.globalAlpha = p < 0.75 ? 0.95 : 0.95 * (1 - (p - 0.75) / 0.25);
-          for (const pt of partikel) {
-            ctx.fillStyle = pt.warna;
-            ctx.fillRect(pt.x + (pt.tx - pt.x) * e, pt.y + (pt.ty - pt.y) * e,
-              pt.ukuran, pt.ukuran);
-          }
-          if (p < 1) raf = requestAnimationFrame(langkah);
-          else berhenti();
-        };
-        raf = requestAnimationFrame(langkah);
-      } catch (e) { berhenti(); }
-    };
-    imgLogo.onerror = () => { /* fallback logo biasa */ };
-    imgLogo.src = 'logo-mark.svg';
-  } catch (e) { berhenti(); }
-}
-function pasangParticleLogo() {
-  document.querySelectorAll('.loading-logo-mark, .login-logo-box')
-    .forEach(efekParticleLogo);
+// v1.59 — animasi logo brand loading/login (contoh
+// preview-animasi-logo-brand disetujui Fayhsa, reveal loop dibuat
+// lebih ketara): logo brand asli masuk (scale+blur->jelas), napas
+// halus, sapuan cahaya emas + glow berulang jelas di atas bentuk
+// logo (mask logo yang sama), bilah progress di skeleton. Tanpa
+// lingkaran/cincin putih, tanpa canvas/partikel — murni CSS
+// transform/opacity/filter, ringan di HP. Reduced-motion: logo
+// statis (animasi mati di style.css), shine disembunyikan.
+function pasangLogoBrand() {
+  document.querySelectorAll('.login-logo-box').forEach(wadah => {
+    if (wadah.dataset.logoBrand) return;
+    wadah.dataset.logoBrand = '1';
+    wadah.classList.add('logo-brand-anim');
+    const shine = document.createElement('span');
+    shine.className = 'logo-shine';
+    shine.setAttribute('aria-hidden', 'true');
+    wadah.appendChild(shine);
+  });
 }
 function animateCounters(root) {
   // v1.55 — count-up angka dashboard sekali saja per elemen saat
@@ -983,7 +1011,15 @@ function animateCounters(root) {
 }
 
 /* ---------- Router ---------- */
-async function show(view, arg) {
+async function show(view, arg, opts) {
+  // v1.59 — alamat hash menu admin tidak membuka menu di luar hak
+  // peran (PK mengetik #/users dst. diarahkan ke Beranda; API-nya
+  // sendiri tetap 403 di server).
+  if (ME && ['users', 'hak-akses', 'fungsi', 'admin-fonnte', 'arsip'].includes(view)
+    && !navItems().some(([k]) => k === view)) {
+    toast('Menu itu di luar hak akses peran Anda.', 'err');
+    if (view !== 'dashboard') return show('dashboard');
+  }
   // v1.20.3 — token navigasi + ganti simpul #appView. Tiap pindah menu menaikkan
   // NAV_SEQ dan simpul #appView lama diganti simpul baru (id/kelas sama) yang dicap
   // token ini. Render async yang masih memegang simpul lama menulis ke pohon yang
@@ -1009,6 +1045,11 @@ async function show(view, arg) {
     NAV_STACK = NAV_STACK.slice(0, idxKembali);
   }
   NAV_KEY_KINI = keyBaru;
+  // v1.59 — catat ke riwayat browser (kecuali navigasi ini sendiri
+  // datang dari Back/Forward); scroll tujuan dari entri history
+  // menang atas tumpukan internal v1.53.
+  if (!(opts && opts.dariHistory) && !NAV_DARI_HISTORY) navCatatHistory(view, arg, keyBaru);
+  if (opts && opts.dariHistory && typeof opts.scrollY === 'number') scrollPulih = opts.scrollY;
   scrollKeAtasInstant();
   if (scrollPulih !== null) pulihkanScrollDaftar(scrollPulih, mySeq);
   hancurkanGrafikMonitoring(); // v1.18 — buang instance Chart halaman lama (anti bocor).
@@ -1626,7 +1667,7 @@ function renderKlienTable(totalPages) {
   const bisaTetapkanPK = KLIEN_FILTER.pk_kosong && bisaBagianRegistrasi(); // v1.47 penunjukan PK hanya Bagian Registrasi
   el.innerHTML = `${KLIEN_PERKAT ? `<p class="hint" style="margin:0 0 8px"><span class="badge info">Dewasa ${KLIEN_PERKAT.Dewasa || 0}</span> <span class="badge violet">Anak ${KLIEN_PERKAT.Anak || 0}</span> <span class="muted">dari ${KLIEN_TOTAL} klien hasil filter saat ini</span></p>` : ''}<div class="table-wrap"><table><thead><tr><th>Klien</th><th>Kategori</th><th>Program</th><th>PK</th><th>Risiko</th><th>Keaktifan</th><th class="actions">Aksi</th></tr></thead><tbody>
   ${list.map(k => `<tr>
-    <td><div class="cell-name"><div class="avatar sm ${avClass(k.nama)}">${initials(k.nama)}</div><div><b>${esc(k.nama)}</b> ${residivisBadge(k)} ${residivisGandaBadge(k)} ${k.keaktifan === 'aktif' ? '<span class="badge">Sedang Dibimbing</span>' : k.keaktifan === 'belum_aktif' ? '<span class="badge slate">Belum Dibimbing</span>' : ''} ${isContoh(k) ? '<span class="badge violet">CONTOH</span>' : ''}<span>${esc(noRegTampil(k))}</span></div></div></td>
+    <td><div class="cell-name">${avatarKlienHTML(k, 'sm')}<div><b>${esc(k.nama)}</b> ${residivisBadge(k)} ${residivisGandaBadge(k)} ${k.keaktifan === 'aktif' ? '<span class="badge">Sedang Dibimbing</span>' : k.keaktifan === 'belum_aktif' ? '<span class="badge slate">Belum Dibimbing</span>' : ''} ${isContoh(k) ? '<span class="badge violet">CONTOH</span>' : ''}<span>${esc(noRegTampil(k))}${k.no_hp ? ' • HP ' + esc(k.no_hp) : ''}</span></div></div></td>
     <td>${kategoriBadge(k.kategori)}</td><td>${programLabel(k.jenis_program)}</td><td>${esc(k.pk_nama || '-')}</td>
     <td>${risikoBadge(k.asesmen_risiko)}</td><td>${keaktifanBadge(k)}</td>
     <td class="actions">${bisaTetapkanPK ? `<button class="gold sm" onclick="show('registrasi-wizard', {fresh:true})">Penunjukan PK</button> ` : ''}<button class="ghost sm" onclick="show('profil',${k.id})">Profil Klien 360 →</button></td></tr>`).join('')}
@@ -1700,7 +1741,8 @@ function renderProfile() {
   v.innerHTML = `
   <div class="card anim-in-1">
     <div class="profile-head">
-      <div class="avatar lg ${avClass(k.nama)}">${initials(k.nama)}</div>
+      <div>${avatarKlienHTML(k, 'lg')}
+      ${k.boleh_upload_foto ? `<div class="btn-row noprint" style="margin-top:8px"><label class="ghost sm" style="cursor:pointer">${k.foto_url ? 'Ganti Foto' : 'Unggah Foto'}<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="unggahFotoKlien(${k.id}, this)"></label>${k.foto_url ? `<button class="ghost sm" onclick="hapusFotoKlien(${k.id})">Hapus Foto</button>` : ''}</div>` : ''}</div>
       <div class="grow">
         <button class="ghost sm noprint" onclick="show('klien')">← Kembali</button>
         <h2 style="margin-top:8px">${esc(k.nama)} ${residivisBadge(k)} ${residivisGandaBadge(k)} ${isContoh(k) ? '<span class="badge violet">CONTOH</span>' : ''}</h2>
@@ -1768,6 +1810,51 @@ function penjaminLitmasDari(k) {
 function penjaminKosongHTML(teks, sub) {
   return `<div class="penjamin-kosong" role="status"><b>${esc(teks)}</b><span>${esc(sub)}</span></div>`;
 }
+// v1.59 — unggah/ganti/hapus foto + perbarui nomor HP (Profil Klien 360).
+// Gerbang sesungguhnya di server; tombol hanya tampil bila server
+// menandai boleh_upload_foto / boleh_update_no_hp untuk pemakai ini.
+async function unggahFotoKlien(kid, input) {
+  const f = input && input.files && input.files[0];
+  if (!f) return;
+  const fd = new FormData(); fd.append('file', f);
+  try {
+    const r = await fetch('/api/klien/' + kid + '/foto', { method: 'POST', body: fd });
+    const t = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(t.error || 'Foto gagal diunggah');
+    toast('Foto klien tersimpan.');
+    await profil(kid);
+  } catch (e) { toast(e.message, 'err'); }
+  finally { if (input) input.value = ''; }
+}
+async function hapusFotoKlien(kid) {
+  if (!confirm('Hapus foto klien ini dari Profil Klien 360 dan daftar klien?')) return;
+  try {
+    await api('/api/klien/' + kid + '/foto', { method: 'DELETE' });
+    toast('Foto klien dihapus.');
+    await profil(kid);
+  } catch (e) { toast(e.message, 'err'); }
+}
+function openUpdateNoHpModal(kid) {
+  const k = CUR_KLIEN;
+  if (!k || Number(k.id) !== Number(kid)) { toast('Buka Profil Klien 360 klien ini dulu.', 'err'); return; }
+  openModal('Perbarui Nomor HP — ' + k.nama,
+    `<p class="hint">Nomor lama tidak dihapus — tersimpan sebagai riwayat nomor lama. Nomor baru menjadi nomor aktif.</p>
+     <div class="form-grid"><div><label>Nomor HP aktif saat ini</label><input value="${esc(k.no_hp || '-')}" disabled></div>
+     <div><label>Nomor HP baru</label><input id="hpBaruKlien" inputmode="tel" placeholder="cth: 081234567890"></div></div>
+     ${riwayatNoHpHTML(k)}`,
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="simpanNoHpKlien(${k.id})">Simpan Nomor HP</button>`);
+}
+async function simpanNoHpKlien(kid) {
+  const el = document.getElementById('hpBaruKlien');
+  const no_hp = el ? el.value.trim() : '';
+  if (!no_hp) { toast('Isi nomor HP baru dulu.', 'err'); return; }
+  try {
+    await api('/api/klien/' + kid + '/no-hp', { method: 'PUT', body: JSON.stringify({ no_hp }) });
+    closeModal();
+    toast('Nomor HP klien diperbarui — nomor lama tersimpan sebagai riwayat.');
+    await profil(kid);
+  } catch (e) { toast(e.message, 'err'); }
+}
 function tabBodyHTML(k, ks, ksPct) {
   if (CUR_TAB === 'ringkasan') {
     const penjaminLitmas = penjaminLitmasDari(k);
@@ -1786,7 +1873,7 @@ function tabBodyHTML(k, ks, ksPct) {
         <dt>Residivis (data)</dt><dd>${k.residivis ? 'Ya — tanda R (penanda lama dari data impor)' : 'Tidak'}</dd>
         <dt>Pernah berakhir lalu aktif lagi</dt><dd>${k.residivis_ganda ? 'Ya — punya kedudukan Selesai dan Aktif' : 'Tidak'}</dd>
         <dt>Riwayat medis</dt><dd>${esc(k.riwayat_medis || '-')}</dd>
-        <dt>Alamat</dt><dd>${esc(k.alamat || '-')}</dd><dt>No HP</dt><dd>${esc(k.no_hp || '-')}</dd></dl></div>
+        <dt>Alamat</dt><dd>${esc(k.alamat || '-')}</dd><dt>No HP</dt><dd>${esc(k.no_hp || '-')} ${k.no_hp ? '<span class="badge">Nomor aktif</span>' : ''}${riwayatNoHpHTML(k)}${k.boleh_update_no_hp ? `<div class="btn-row noprint" style="margin-top:6px"><button class="ghost sm" onclick="openUpdateNoHpModal(${k.id})">Perbarui Nomor HP</button></div>` : ''}</dd></dl></div>
       <div><div class="section-label" style="margin-top:0">Penjamin</div>${penjaminLitmasKosong(pen)
         ? penjaminKosongHTML('Belum ada data penjamin tercatat', 'Data penjamin tahap Litmas untuk klien ini masih kosong.')
         : `<dl class="kv">
@@ -5503,6 +5590,9 @@ function freshRegW() {
     layanan: [], layananTerakhir: null,
     layananForm: { tahap: '', jenis: '', program: '', jenisLitmas: '', tglMulai: todayISO(0), noPermintaan: '', pemohon: '', jam: '' },
     pkId: '', jenisTugas: '', deskripsiTugas: '', deadlineTugas: '',
+    // v1.59 — satu sesi wizard satu kunci: kiriman ulang memakai
+    // baris registrasi yang sama, tidak dobel per episode.
+    kunciIdempoten: 'wiz-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10),
   };
 }
 function regTahapBadge(t) { return `<span class="badge ${REG_TAHAP_BADGE[t] || 'slate'}">${esc(REG_TAHAP_LABEL[t] || t || '-')}</span>`; }
@@ -5602,7 +5692,7 @@ function renderRegistrasiTable() {
     (!REGF.jenis_masuk || r.jenis_masuk === REGF.jenis_masuk) &&
     (!q || (r.klien_nama || '').toLowerCase().includes(q) || (r.klien_no_registrasi || '').toLowerCase().includes(q) || (r.klien_no_register_lama || '').toLowerCase().includes(q)));
   if (!rows.length) { el.innerHTML = emptyState('📥', 'Tidak ada registrasi yang cocok', 'Coba ubah kata kunci atau hapus filter langkah / jenis penyerahan.', bisaBagianRegistrasi() ? `<p><button class="gold sm" onclick="show('registrasi-wizard', {fresh:true})">+ Registrasi Baru</button></p>` : ''); return; }
-  el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>No</th><th>Tgl Diterima</th><th>Klien</th><th>No Registrasi</th><th>Jenis Masuk</th><th>Tahap</th><th>Petugas Penerima</th><th></th></tr></thead><tbody>
+  el.innerHTML = `<div class="table-wrap reg-table-wrap"><table class="reg-table"><thead><tr><th>No</th><th>Tgl Diterima</th><th>Klien</th><th>No Registrasi</th><th>Jenis Masuk</th><th>Tahap</th><th>Petugas Penerima</th><th></th></tr></thead><tbody>
   ${rows.map((r, i) => `<tr class="clickable" onclick="show('registrasi', ${r.id})">
     <td>${i + 1}</td><td>${fmtTgl(r.tgl_diterima)}</td>
     <td><b>${esc(r.klien_nama || '—')}</b></td><td>${esc(noRegTampil(r) || '—')}</td>
@@ -5822,7 +5912,7 @@ function regWizReadStep0() {
 // isian penerimaan dilengkapi belakangan di langkah Assign Layanan.
 async function regWizPastikanRegistrasi() {
   if (REGW.regId) return REGW.regId;
-  const r = await api('/api/registrasi', { method: 'POST', body: JSON.stringify({ jenis_masuk: REGW.jenisMasuk || 'PERMINTAAN_LITMAS', tgl_diterima: REGW.tglDiterima || todayISO(0), pemohon: REGW.pemohon || '', petugas_penerima: REGW.petugas || (ME && ME.nama) || '', catatan: REGW.catatan || '', finalisasi_id: REGW.finalisasiId || null }) });
+  const r = await api('/api/registrasi', { method: 'POST', body: JSON.stringify({ jenis_masuk: REGW.jenisMasuk || 'PERMINTAAN_LITMAS', tgl_diterima: REGW.tglDiterima || todayISO(0), pemohon: REGW.pemohon || '', petugas_penerima: REGW.petugas || (ME && ME.nama) || '', catatan: REGW.catatan || '', finalisasi_id: REGW.finalisasiId || null, klien_id: REGW.klienId || null, kunci_idempoten: REGW.kunciIdempoten || null }) });
   if (!r || !r.id) throw new Error('Server tidak mengembalikan id registrasi.');
   REGW.regId = r.id;
   return REGW.regId;
@@ -6223,6 +6313,13 @@ async function regWizLoadKedudukan() {
   try { const k = await api('/api/klien/' + REGW.klienId); REGW.klien = k; REGW.layanan = k.kedudukan || []; return REGW.layanan; }
   catch (e) { return REGW.layanan || []; }
 }
+// v1.59 — Litmas berjalan klien ini (cermin gerbang server):
+// status Masuk/Diproses dan bukan Litmas lalu yang dianggap selesai.
+function litmasBerjalanKlienUI(k) {
+  return ((k && k.litmas) || []).filter(l =>
+    ['Masuk', 'Diproses'].includes(l.status)
+    && (!l.dianggap_selesai || l.pk_id));
+}
 function regWizStep3HTML() {
   const k = REGW.klien;
   if (!k) return `<div class="alert">Data klien belum ada. Kembali ke langkah Data Klien dan simpan dulu.</div>`;
@@ -6232,6 +6329,9 @@ function regWizStep3HTML() {
   const jenis = f.jenis || jenisList[0] || '';
   const lt = REGW.layananTerakhir;
   const layananAktif = REGW.layanan || [];
+  const litmasJalan = litmasBerjalanKlienUI(k)
+    .filter(l => !(lt && Number(lt.litmas_id) === Number(l.id) && lt.jenis_layanan === jenis));
+  const litmasTerhalang = jenis.startsWith('Litmas') && litmasJalan.length > 0;
   return `${regWizPenerimaanHTML()}
   <div class="section-label">Assign Layanan</div>
   <p class="muted">Klien: <b>${esc(k.nama)}</b> • Kategori: <b>${esc(k.kategori)}</b> • Jenis penyerahan: <b>${esc(JENIS_PENYERAHAN_LABEL[REGW.jenisPenyerahan] || REGW.jenisPenyerahan || '-')}</b></p>
@@ -6256,7 +6356,8 @@ function regWizStep3HTML() {
     ${regWizProgramForJenis(jenis) === 'AFTER_CARE' ? `<div><label>No. SK Kepala Bapas <span class="req">*</span></label><input id="wLayananSkAfterCare" placeholder="cth: SK-002/2027" value="${esc(f.skAfterCare || '')}" oninput="REGW.layananForm.skAfterCare=this.value"></div><div><label>Tanggal akhir After Care (maks 6 bulan) <span class="req">*</span></label><input id="wLayananAkhirAfterCare" type="date" value="${esc(f.akhirAfterCare || '')}" onchange="REGW.layananForm.akhirAfterCare=this.value"></div>` : ''}
   </div>
   ${layananAktif.length ? `<div class="section-label">Layanan yang Di-assign</div>${layananAktif.map(x => `<div class="list-row"><div class="grow"><b>${esc(x.jenis || '-')}</b> — ${esc(programLabel(x.program))}<div class="meta">${esc(TAHAP_LABEL[x.tahap] || x.tahap || '')} • ${fmtTgl(x.tgl_mulai)} s.d. ${fmtTgl(x.tgl_akhir)} • PK: ${esc(x.pk_nama || '-')}</div></div><span class="badge ${(x.status_turunan || x.status) === 'Aktif' ? '' : 'slate'}">${esc(x.status_turunan || x.status || 'Aktif')}</span>${bisaUbahAssignLayanan() && x.status === 'Aktif' && !x.legacy_json && !x.no_register_lama ? `<button class="ghost sm" onclick="openUbahAssignModal(${k.id}, ${x.id})">Ubah Assign Layanan</button>` : ''}</div>`).join('')}<p class="hint">Satu layanan aktif per tahap (Pra-Ajudikasi/Ajudikasi/Pasca-Ajudikasi) — konfirmasi bila tahap sudah punya layanan aktif. Salah assign? Ubah lewat tombol Ubah Assign Layanan selama PK belum ditunjuk.</p>` : ''}
-  <p><button class="primary" onclick="regWizAssignLayanan()">✓ Assign Layanan</button></p>`;
+  ${litmasJalan.length ? `<p class="notice"><b>Litmas belum selesai:</b> ${esc(litmasJalan[0].no_permintaan || ('Litmas #' + litmasJalan[0].id))} masih berjalan — selesaikan Litmas berjalan itu dulu sebelum assign layanan Litmas baru untuk klien ini. Layanan lain seperti Pendampingan atau Pembimbingan tetap bisa di-assign.</p>` : ''}
+  <p><button class="primary" ${litmasTerhalang ? 'disabled title="Selesaikan Litmas berjalan dulu"' : ''} onclick="regWizAssignLayanan()">✓ Assign Layanan</button></p>`;
 }
 function regWizResetLayananForm() {
   REGW.layananForm = { tahap: REGW.layananForm.tahap || regWizDefaultTahap(), jenis: '', program: '', jenisLitmas: '', tglMulai: todayISO(0), noPermintaan: '', pemohon: '', jam: '' };
@@ -6269,6 +6370,16 @@ async function regWizAssignLayanan() {
   const jenis = f.jenis || (layananPerTahapTersedia()[tahap] || [])[0] || '';
   if (!REGW.klienId) { toast('Klien belum ada — isi Data Klien dulu.', 'err'); return; }
   if (!jenis) { toast('Pilih jenis layanan dulu.', 'err'); return; }
+  // v1.59 — gerbang UI Litmas berjalan (server tetap penentu).
+  if (jenis.startsWith('Litmas')) {
+    const ltSama = REGW.layananTerakhir;
+    const jalan = litmasBerjalanKlienUI(REGW.klien)
+      .filter(l => !(ltSama && Number(ltSama.litmas_id) === Number(l.id) && ltSama.jenis_layanan === jenis));
+    if (jalan.length) {
+      toast('Klien ini masih punya Litmas yang belum selesai (' + (jalan[0].no_permintaan || ('Litmas #' + jalan[0].id)) + ') — selesaikan Litmas berjalan itu dulu sebelum assign layanan Litmas baru.', 'err');
+      return;
+    }
+  }
   let program = '', jenisLitmas = null;
   if (jenis.startsWith('Litmas')) { program = regWizProgramForJenis(jenis); jenisLitmas = program; }
   else program = regWizProgramForJenis(jenis);
@@ -8981,7 +9092,7 @@ function rapikanUI() {
   document.querySelectorAll('.toolbar, .ref-toolbar').forEach(rapikanToolbar);
   document.querySelectorAll('select').forEach(sel => { if (!jadikanSearchableSelect(sel) && sel.dataset.ss) ssSinkron(sel); });
   tandaiWajib();
-  pasangParticleLogo();
+  pasangLogoBrand();
 }
 function jadwalkanRapikanUI() { clearTimeout(_rapikanTimer); _rapikanTimer = setTimeout(rapikanUI, 30); }
 if (typeof document !== 'undefined' && document.body) {

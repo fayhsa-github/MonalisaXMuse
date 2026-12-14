@@ -231,6 +231,7 @@ input:disabled,select:disabled,textarea:disabled{background:var(--canvas-soft);c
 .avatar{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:15px;letter-spacing:.02em}
 .avatar.sm{width:34px;height:34px;font-size:13px}
 .avatar.lg{width:76px;height:76px;font-size:28px;border-radius:22px}
+.avatar-foto{object-fit:cover;background:var(--line-2)}
 .avatar.av-0{background:#0F2A4A}.avatar.av-1{background:#0E7490}.avatar.av-2{background:#0E9F6E}.avatar.av-3{background:#B45309}.avatar.av-4{background:#7C3AED}.avatar.av-5{background:#BE185D}
 /* v1.21 — lencana status lebih jelas: teks lebih gelap & tebal, garis tepi halus
    supaya warna status terbaca sekilas (tetap palet yang sama). */
@@ -922,11 +923,7 @@ select:not([multiple]):focus,input[list]:focus,.ss-input:focus,.picker input:foc
 .loading-logo{display:flex;align-items:center;gap:16px;padding:18px 22px}
 .loading-logo-mark{position:relative;flex:none;width:56px;height:56px;
   display:grid;place-items:center}
-.loading-logo-mark img{width:40px;height:40px;object-fit:contain;
-  animation:logoDenyut 1.6s ease-in-out infinite}
-.loading-ring{position:absolute;inset:0;border-radius:50%;
-  border:3px solid var(--hairline);border-top-color:var(--gold);
-  animation:cincinPutar .9s linear infinite}
+.loading-logo-mark img{width:44px;height:44px;object-fit:contain}
 .loading-logo-teks{flex:1;min-width:0}
 .loading-logo-teks b{letter-spacing:.14em;color:var(--navy);font-size:14px}
 .loading-logo-teks p{margin:2px 0 8px;color:var(--muted);font-size:13px}
@@ -942,15 +939,49 @@ select:not([multiple]):focus,input[list]:focus,.ss-input:focus,.picker input:foc
   .stat:hover,.card.hoverable:hover,.dash-hero:hover{
     transform:translateY(-2px);border-color:#D3B558;box-shadow:var(--shadow)}
 }
-/* Particle portrait logo (canvas sekali jalan di atas logo biasa). */
-.login-logo-box{position:relative}
-.particle-canvas{position:absolute;inset:-18px;width:calc(100% + 36px);
-  height:calc(100% + 36px);pointer-events:none;z-index:2}
-@media print{.loading-logo{display:none!important}.particle-canvas{display:none!important}}
+/* v1.59 — animasi logo brand: masuk + napas + sapuan cahaya emas
+   berulang jelas (reveal loop) + glow berdenyut. Tanpa lingkaran
+   putih. Mask shine memakai logo brand yang sama. */
+.logo-brand-anim{position:relative}
+.logo-brand-anim img{animation:logoMasuk 1.1s cubic-bezier(.2,.8,.25,1) both,
+  logoGlow 2.2s ease-in-out 1.15s infinite}
+@keyframes logoMasuk{0%{opacity:0;transform:scale(.72) translateY(10px);filter:blur(6px)}
+  55%{opacity:1;filter:blur(0)}75%{transform:scale(1.06) translateY(0)}
+  100%{opacity:1;transform:scale(1)}}
+@keyframes logoGlow{0%,100%{transform:scale(1);
+    filter:drop-shadow(0 0 4px rgba(201,162,39,.35))}
+  50%{transform:scale(1.045);
+    filter:drop-shadow(0 0 16px rgba(255,215,120,.95))}}
+.logo-shine{position:absolute;inset:0;pointer-events:none;z-index:2;
+  background:linear-gradient(115deg,transparent 30%,rgba(255,226,150,.95) 50%,transparent 70%);
+  background-size:250% 100%;background-position:130% 0;
+  -webkit-mask-image:url(logo-mark.svg);mask-image:url(logo-mark.svg);
+  -webkit-mask-size:contain;mask-size:contain;
+  -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
+  -webkit-mask-position:center;mask-position:center;
+  mix-blend-mode:screen;animation:logoSapu 2.2s ease-in-out .7s infinite}
+@keyframes logoSapu{0%{background-position:130% 0;opacity:0}
+  18%{opacity:1}55%{background-position:-80% 0;opacity:1}
+  70%,100%{background-position:-80% 0;opacity:0}}
+.login-logo-box .logo-shine{inset:12px}
+@media print{.loading-logo{display:none!important}.logo-shine{display:none!important}}
 @media(prefers-reduced-motion:reduce){
-  .loading-logo-mark img,.loading-ring,.loading-progress span,.skeleton{
+  .logo-brand-anim img,.loading-progress span,.skeleton{
     animation:none!important}
-  .particle-canvas{display:none!important}
+  .logo-shine{display:none!important}
   .stat,.card.hoverable,.dash-hero{transition:none}
   .stat:hover,.card.hoverable:hover,.dash-hero:hover{transform:none}
+}
+
+/* v1.59 — tabel Registrasi di HP tidak kepotong kanan: kolom No,
+   Jenis Masuk, dan Petugas Penerima disembunyikan di layar sempit,
+   nama klien + tahap + tombol tetap terbaca tanpa geser kanan. */
+@media(max-width:720px){
+  .reg-table th:nth-child(1),.reg-table td:nth-child(1),
+  .reg-table th:nth-child(5),.reg-table td:nth-child(5),
+  .reg-table th:nth-child(7),.reg-table td:nth-child(7){display:none}
+  .reg-table{width:100%}
+  .reg-table td{word-break:break-word;vertical-align:top}
+  .reg-table .btn-row{flex-wrap:wrap;justify-content:flex-end}
+  .reg-table-wrap{max-height:none}
 }

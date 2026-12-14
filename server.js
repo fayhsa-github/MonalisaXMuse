@@ -114,10 +114,18 @@ app.get('/hari-libur-skb.js', (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.send(`window.HARI_LIBUR_SKB = ${JSON.stringify(HARI_LIBUR_SKB)};\n`);
 });
+// v1.59 — session aman: idle timeout 30 menit (aktivitas API
+// memperpanjang, rolling), cookie httpOnly + sameSite lax; Back
+// browser selama session aktif tidak meminta login lagi, sesudah
+// idle habis wajib login ulang. Batas bisa diatur Admin lewat
+// MONALISA_SESSION_IDLE_MS (milidetik) bila kebijakan kantor beda.
+const SESSION_IDLE_MS = Number(process.env.MONALISA_SESSION_IDLE_MS) > 0
+  ? Number(process.env.MONALISA_SESSION_IDLE_MS) : 30 * 60 * 1000;
 app.use(session({
   secret: process.env.SESSION_SECRET || 'monalisa-dev-secret-ganti-di-env',
   resave: false, saveUninitialized: false,
-  cookie: { httpOnly: true, maxAge: 12 * 60 * 60 * 1000 }
+  cookie: { httpOnly: true, sameSite: 'lax', maxAge: 12 * 60 * 60 * 1000 },
+  rolling: true
 }));
 // v1.46 — config instansi untuk browser (pola hari-libur-skb.js:
 // dibaca server, disajikan sebagai window.INSTANSI sebelum app.js)
@@ -141,7 +149,17 @@ function kirimIndexInstansi(req, res, next) {
   } catch (e) { next(e); }
 }
 app.get(['/', '/index.html'], kirimIndexInstansi);
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(path.join(__dirname, 'public'), {
+  setHeaders: (res) => res.set('Cache-Control', 'no-cache'),
+}));
+// v1.59 — data sensitif tidak boleh tersimpan di cache browser:
+// semua respons API no-store (termasuk foto/dokumen klien), supaya
+// Back sesudah logout/timeout tidak menampilkan data lama.
+app.use('/api', (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  res.set('Pragma', 'no-cache');
+  next();
+});
 // v1.43 — cache partisi keaktifan per scope (definisi + TTL di
 // barisPartisiKlien): Beranda memuat dashboard+laporan+agenda
 // berurutan, ketiganya berbagi satu hitungan partisi. Setiap
@@ -2516,6 +2534,41 @@ function migrateV158() {
   }
 }
 migrateV158();
+// v1.59 — Foto Klien + Riwayat Nomor HP (keputusan Fayhsa 15 Des 2026):
+// penunjuk foto terbaru di klien.foto_dokumen_id (berkasnya dokumen
+// jenis 'Foto Klien (3 posisi)' pola existing) + tabel riwayat nomor
+// HP. Idempoten, berpenjaga kolom (pelajaran v1.13); nomor HP yang
+// sudah ada (impor/CSV/data lama) menjadi riwayat awal berlabel
+// 'Data awal' satu kali — klien.no_hp tidak diubah, angka dashboard
+// tidak berubah.
+function migrateV159() {
+  try {
+    const cols = db.prepare('PRAGMA table_info(klien)').all().map(c => c.name);
+    if (cols.length && !cols.includes('foto_dokumen_id')) {
+      db.exec('ALTER TABLE klien ADD COLUMN foto_dokumen_id INTEGER');
+    }
+    db.exec(`CREATE TABLE IF NOT EXISTS riwayat_no_hp_klien (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+      no_hp TEXT NOT NULL,
+      sumber TEXT,
+      aktif INTEGER NOT NULL DEFAULT 0,
+      dicatat_oleh INTEGER REFERENCES users(id),
+      created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+    )`);
+    db.exec('CREATE INDEX IF NOT EXISTS idx_riwayat_no_hp_klien ON riwayat_no_hp_klien(klien_id, id)');
+    if (cols.includes('no_hp')) {
+      db.exec(`INSERT INTO riwayat_no_hp_klien (klien_id, no_hp, sumber, aktif, dicatat_oleh, created_at)
+        SELECT CAST(k.id AS INTEGER), TRIM(k.no_hp), 'Data awal', 1, NULL,
+               COALESCE(NULLIF(TRIM(k.created_at), ''), datetime('now','localtime'))
+        FROM klien k
+        WHERE k.no_hp IS NOT NULL AND TRIM(k.no_hp) <> ''
+          AND NOT EXISTS (SELECT 1 FROM riwayat_no_hp_klien r
+                          WHERE r.klien_id IN (CAST(k.id AS TEXT), CAST(k.id AS TEXT) || '.0'))`);
+    }
+  } catch (e) { console.log('Migrasi v1.59 dilewati:', e.message); }
+}
+migrateV159();
 // v1.55 — mandatory seragam: satu helper penolakan isian wajib untuk
 // data BARU (data lama/impor tidak ditolak retroaktif). Pesan satu
 // pola "<Label> wajib diisi/dipilih" + daftar wajib_kurang supaya UI
@@ -3860,6 +3913,16 @@ function logAkt(klienId, userId, aksi, detail) {
 }
 function requireAuth(req, res, next) {
   if (!req.session.userId) return res.status(401).json({ error: 'Belum login' });
+  // v1.59 — idle timeout: session yang tidak aktif lebih dari
+  // SESSION_IDLE_MS berakhir dan wajib login ulang; aktivitas
+  // memperpanjang (cap waktu diperbarui + cookie rolling).
+  const sekarang = Date.now();
+  const terakhir = Number(req.session.terakhirAktif || 0);
+  if (terakhir && sekarang - terakhir > SESSION_IDLE_MS) {
+    return req.session.destroy(() => res.status(401).json({
+      error: 'Sesi berakhir karena tidak aktif — silakan login ulang', sesi_habis: true }));
+  }
+  req.session.terakhirAktif = sekarang;
   const u = db.prepare('SELECT * FROM users WHERE id=? AND aktif=1').get(req.session.userId);
   if (!u) return res.status(401).json({ error: 'Sesi tidak valid' });
   req.user = u;
@@ -4275,6 +4338,28 @@ function litmasDianggapSelesai(l) {
 }
 // Fragmen SQL yang sama (dipakai /api/dashboard litmasJalan).
 const LITMAS_LALU_SQL = `(COALESCE(${tahunLitmasSQL('l')}, 9999) < 2027)`;
+// v1.59 — aturan Fayhsa: Litmas yang belum selesai tidak bisa
+// assign layanan Litmas baru untuk klien yang sama. Berjalan =
+// status Masuk/Diproses, kecuali Litmas lalu (<2027) yang dianggap
+// selesai — tetapi Litmas lalu yang benar-benar bertugas terdaftar
+// (PK sudah ditunjuk, pola Monitoring v1.56) tetap berjalan dan
+// menghalangi; data historis impor tanpa tugas tidak menghalangi.
+// Layanan lain (Pendampingan/Pembimbingan/dst.) tidak terhalang.
+function litmasBerjalanKlienV159(klienId) {
+  try {
+    return db.prepare(`SELECT l.* FROM litmas l
+      WHERE l.klien_id IN (?, ?||'.0') AND l.status IN ('Masuk','Diproses')
+        AND l.arsip_pada IS NULL
+        AND (NOT ${LITMAS_LALU_SQL}
+          OR EXISTS (SELECT 1 FROM tugas_pk t159
+            WHERE t159.litmas_id IN (CAST(l.id AS TEXT), CAST(l.id AS TEXT)||'.0')))
+      ORDER BY l.id ASC`).all(sid(klienId), sid(klienId));
+  } catch (e) { return []; }
+}
+function pesanLitmasBerjalanV159(l) {
+  const nomor = (l && l.no_permintaan) || ('Litmas #' + (l && l.id));
+  return `Klien ini masih punya Litmas yang belum selesai (${nomor}) — selesaikan Litmas berjalan itu dulu sebelum assign layanan Litmas baru untuk klien yang sama. Layanan lain seperti Pendampingan atau Pembimbingan tetap bisa di-assign.`;
+}
 function tahapKedudukan(kh) {
   if (!kh) return 'PRA_AJUDIKASI';
   if (kh.id != null) {
@@ -4418,6 +4503,79 @@ function tolakBelumTerdaftar(res, klienId, aksi) {
   if (!g) return false;
   res.status(g.status).json({ error: g.error });
   return true;
+}
+
+// ---------- v1.59 — Foto Klien + Riwayat Nomor HP ----------
+// Foto: PK yang ditugaskan pada episode Litmas / Pendampingan /
+// Pembimbingan klien ini (pk_id episode = user login; caseload
+// klien.pk_id ikut, pola penunjukan satu pintu v1.50) boleh
+// mengunggah/mengganti/menghapus foto kliennya. Bagian Registrasi
+// (termasuk Admin TU) tetap bisa atas semua klien; Kepala/Kasi/
+// Kasubsi lain hanya melihat. PK lain ditolak 403 di server.
+function pkDitugaskanKlienV159(user, k) {
+  if (!user || !k || user.peran !== 'PK') return false;
+  if (String(k.pk_id ?? '') === String(user.id)) return true;
+  const kid = String(k.id), uid = String(user.id);
+  const cek = (sql) => { try { return !!db.prepare(sql).get(kid, kid, uid, uid); } catch (e) { return false; } };
+  if (cek(`SELECT 1 AS ada FROM litmas l WHERE ${idMatchSQL('l.klien_id', '?')} AND ${idMatchSQL('l.pk_id', '?')} AND l.arsip_pada IS NULL LIMIT 1`)) return true;
+  if (cek(`SELECT 1 AS ada FROM pendampingan pd WHERE ${idMatchSQL('pd.klien_id', '?')} AND ${idMatchSQL('pd.pk_id', '?')} AND pd.arsip_pada IS NULL LIMIT 1`)) return true;
+  // Episode Pembimbingan: kedudukan episode pembimbingan (v1.28,
+  // bukan kedudukan Litmas) ber-pk_id user ini.
+  return cek(`SELECT 1 AS ada FROM kedudukan_hukum kh WHERE ${idMatchSQL('kh.klien_id', '?')} AND ${idMatchSQL('kh.pk_id', '?')} AND ${episodePembimbinganSQL('kh')} LIMIT 1`);
+}
+function bolehKelolaFotoKlienV159(user, k) {
+  if (!user || !k || k === 'forbidden') return false;
+  if (k.arsip_pada && user.peran !== 'ADMIN_TU') return false;
+  return adalahBagianRegistrasi(user) || pkDitugaskanKlienV159(user, k);
+}
+// Nomor HP: hanya konteks pembimbingan aktif. PK penanggung jawab =
+// klien Sedang Dibimbing (v1.28/v1.52) DAN (episode pembimbingan
+// berjalan ber-pk_id user ini ATAU caseload klien.pk_id user ini).
+// Litmas saja / Berakhir / PK lain ditolak server; Bagian Registrasi
+// dan Admin TU boleh memperbarui nomor klien yang sedang dibimbing.
+function pkPenanggungJawabPembimbinganV159(user, k) {
+  if (!user || !k || user.peran !== 'PK') return false;
+  if (!klienSedangDibimbing(k.id)) return false;
+  if (String(k.pk_id ?? '') === String(user.id)) return true;
+  try {
+    return !!db.prepare(`SELECT 1 AS ada FROM kedudukan_hukum kh
+      WHERE ${idMatchSQL('kh.klien_id', '?')} AND ${idMatchSQL('kh.pk_id', '?')}
+        AND kh.status='Aktif' AND (kh.tgl_akhir IS NULL OR kh.tgl_akhir >= date('now','localtime'))
+        AND ${episodePembimbinganSQL('kh')} LIMIT 1`)
+      .get(String(k.id), String(k.id), String(user.id), String(user.id));
+  } catch (e) { return false; }
+}
+function bolehUpdateNoHpKlienV159(user, k) {
+  if (!user || !k || k === 'forbidden' || k.arsip_pada) return false;
+  if (!klienSedangDibimbing(k.id)) return false;
+  return adalahBagianRegistrasi(user) || pkPenanggungJawabPembimbinganV159(user, k);
+}
+function fotoKlienViewV159(k) {
+  if (!k || !k.foto_dokumen_id) return null;
+  let d = null;
+  try { d = db.prepare('SELECT id, nama_asli, mime, ukuran, uploaded_by, created_at FROM dokumen WHERE id=? AND klien_id IN (?, ?||\'.0\')').get(k.foto_dokumen_id, String(k.id), String(k.id)); } catch (e) { d = null; }
+  if (!d) return null;
+  return { dokumen_id: d.id, url: `/api/klien/${k.id}/foto?v=${d.id}`, mime: d.mime || null, created_at: d.created_at || null };
+}
+function riwayatNoHpViewV159(k) {
+  let rows = [];
+  try {
+    rows = db.prepare(`SELECT r.id, r.no_hp, r.sumber, r.aktif, r.created_at, u.nama AS dicatat_oleh_nama
+      FROM riwayat_no_hp_klien r LEFT JOIN users u ON u.id = CAST(r.dicatat_oleh AS INTEGER)
+      WHERE r.klien_id IN (?, ?||'.0') ORDER BY r.id DESC`).all(String(k.id), String(k.id));
+  } catch (e) { rows = []; }
+  const aktif = String(k.no_hp || '').trim();
+  // Nomor dari impor/registrasi sesudah migrasi yang belum punya baris
+  // riwayat tetap terbaca sebagai riwayat awal (tidak ditulis diam-diam
+  // saat baca; barisnya dibuat saat nomor pertama kali diperbarui).
+  if (aktif && !rows.some(r => String(r.no_hp).trim() === aktif)) {
+    rows = [{ id: null, no_hp: aktif, sumber: 'Data awal', aktif: 1, created_at: k.created_at || null, dicatat_oleh_nama: null }, ...rows];
+  }
+  return rows.map(r => ({
+    ...r,
+    aktif: aktif && String(r.no_hp).trim() === aktif ? 1 : 0,
+    label: aktif && String(r.no_hp).trim() === aktif ? 'Nomor aktif' : 'Nomor lama',
+  }));
 }
 // ---------- v1.43 — Partisi keaktifan SATU query (temuan F13) ----------
 // Dulu tiap endpoint agregat mengulang predikat turunan berat
@@ -5152,10 +5310,20 @@ app.post('/api/login', (req, res) => {
   if (!u && namaPengguna) u = db.prepare('SELECT * FROM users WHERE username=?').get(namaPengguna);
   if (!u || !u.aktif || !bcrypt.compareSync(password || '', u.password_hash))
     return res.status(401).json({ error: 'NIP/Username atau password salah, atau akun nonaktif' });
-  req.session.userId = u.id;
-  res.json({ ok: true, user: pub(u) });
+  // v1.59 — session baru saat login (anti fixation) + cap aktivitas.
+  req.session.regenerate(() => {
+    req.session.userId = u.id;
+    req.session.terakhirAktif = Date.now();
+    req.session.save(() => res.json({ ok: true, user: pub(u) }));
+  });
 });
-app.post('/api/logout', (req, res) => req.session.destroy(() => res.json({ ok: true })));
+app.post('/api/logout', (req, res) => {
+  if (req.session) req.session.destroy(() => {
+    res.clearCookie('connect.sid');
+    res.json({ ok: true });
+  });
+  else res.json({ ok: true });
+});
 app.get('/api/me', requireAuth, (req, res) => res.json({ user: pub(req.user) }));
 app.post('/api/change-password', requireAuth, (req, res) => {
   const { lama, baru } = req.body || {};
@@ -5262,14 +5430,17 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   } else {
     antreanWhere = '1=1'; antreanParams = [];
   }
-  const antreanMentah = db.prepare(`SELECT r.tahap, COUNT(*) AS jumlah FROM registrasi r LEFT JOIN klien k ON k.id=r.klien_id WHERE r.tahap IN (${TAHAP_REG_AKTIF.map(() => '?').join(',')}) AND (r.klien_id IS NULL OR k.arsip_pada IS NULL) AND ${antreanWhere} GROUP BY r.tahap ORDER BY r.tahap`).all(...TAHAP_REG_AKTIF, ...antreanParams);
-  // v1.48 — langkah verifikasi bukan tahap tersendiri lagi: baris lama
-  // VERIFIKASI_DOKUMEN dihitung sebagai DITERIMA (data tersimpan utuh).
+  // v1.59 — kartu antrean Beranda memakai proyeksi yang sama dengan
+  // daftar Registrasi: satu episode satu baris, tahap turunan
+  // terjauh (sisa wizard Penjamin episode yang sudah Selesai tidak
+  // lagi terhitung antrean). Scope peran sama seperti sebelumnya.
+  const antreanRows = db.prepare(`SELECT r.* FROM registrasi r LEFT JOIN klien k ON k.id=r.klien_id WHERE (r.klien_id IS NULL OR k.arsip_pada IS NULL) AND ${antreanWhere} ORDER BY r.id DESC`).all(...antreanParams);
   const antreanRegistrasi = [];
-  for (const x of antreanMentah) {
-    const t = x.tahap === 'VERIFIKASI_DOKUMEN' ? 'DITERIMA' : x.tahap;
+  for (const r of dedupeRegistrasiEpisodeV159(antreanRows.map(x => registrasiTampil(x)))) {
+    if (!TAHAP_REG_AKTIF.includes(r.tahap)) continue;
+    const t = r.tahap === 'VERIFIKASI_DOKUMEN' ? 'DITERIMA' : r.tahap;
     const ada = antreanRegistrasi.find(y => y.tahap === t);
-    if (ada) ada.jumlah += x.jumlah; else antreanRegistrasi.push({ tahap: t, jumlah: x.jumlah });
+    if (ada) ada.jumlah += 1; else antreanRegistrasi.push({ tahap: t, jumlah: 1 });
   }
   // Tugas baru: PK hanya miliknya; peran lain semua. 5 teratas deadline ASC.
   const tugasWhere = req.user.peran === 'PK' ? 't.pk_id = ?' : '1=1';
@@ -5841,14 +6012,28 @@ app.get('/api/klien', requireAuth, (req, res) => {
   // dari Daftar Klien (diurus lewat modul Registrasi). ?antrean=1 menampilkan
   // justru yang masih dalam antrean. Klien lama tanpa baris registrasi
   // tetap tampil (tidak ada backfill).
+  // v1.59 — registrasi aktif yang merupakan sisa episode yang sama
+  // dengan registrasi SELESAI (kedudukan sama, atau belum-layanan
+  // berjenis masuk + tanggal diterima sama) bukan antrean tersendiri
+  // dan tidak menyembunyikan klien dari Daftar Klien.
+  const registrasiAktifEpisodeSQL = `EXISTS (SELECT 1 FROM registrasi r WHERE r.klien_id=k.id
+    AND r.tahap NOT IN ('SELESAI','DITOLAK')
+    AND NOT EXISTS (SELECT 1 FROM registrasi r2 WHERE r2.klien_id=k.id AND r2.tahap='SELESAI'
+      AND ((r.kedudukan_id IS NOT NULL AND r2.kedudukan_id IS NOT NULL
+              AND CAST(r2.kedudukan_id AS INTEGER)=CAST(r.kedudukan_id AS INTEGER))
+        OR (r.kedudukan_id IS NULL AND r2.jenis_masuk=r.jenis_masuk
+              AND r2.tgl_diterima IS NOT NULL AND r2.tgl_diterima=r.tgl_diterima)
+        OR (r.kedudukan_id IS NULL AND EXISTS (SELECT 1 FROM tugas_pk t159
+              WHERE t159.klien_id=k.id AND t159.created_at > r.created_at
+                AND (t159.kedudukan_id IS NOT NULL OR t159.litmas_id IS NOT NULL))))))`;
   if (konteksTerdaftar) {
     // Klien Sedang Dibimbing tetap tampil di picker konteks ini walau
     // ada registrasi episode lain yang masih berjalan (mis. Litmas
     // perkara baru) — yang disaring hanya keaktifannya.
   } else if (req.query.antrean === '1') {
-    where += ` AND EXISTS (SELECT 1 FROM registrasi r WHERE r.klien_id=k.id AND r.tahap NOT IN ('SELESAI','DITOLAK'))`;
+    where += ` AND ${registrasiAktifEpisodeSQL}`;
   } else {
-    where += ` AND NOT EXISTS (SELECT 1 FROM registrasi r WHERE r.klien_id=k.id AND r.tahap NOT IN ('SELESAI','DITOLAK'))`;
+    where += ` AND NOT ${registrasiAktifEpisodeSQL}`;
   }
   // v1.20.5 tambahan — dua penanda residivis per baris (lihat
   // RESIDIVIS_GANDA_SQL): residivis_data = penanda lama impor (0/1),
@@ -5985,7 +6170,7 @@ app.get('/api/klien', requireAuth, (req, res) => {
       return tambahKeaktifanPerBaris(rows);
     }
   };
-  const sql = `SELECT k.*, u.nama AS pk_nama, COALESCE(NULLIF(rtp.tindak_pidana,''), NULLIF(rtp.perkara,''), tp.nama) AS tindak_nama,
+  const sql = `SELECT k.*, CASE WHEN k.foto_dokumen_id IS NOT NULL THEN '/api/klien/' || k.id || '/foto?v=' || k.foto_dokumen_id ELSE NULL END AS foto_url, u.nama AS pk_nama, COALESCE(NULLIF(rtp.tindak_pidana,''), NULLIF(rtp.perkara,''), tp.nama) AS tindak_nama,
     (CASE WHEN CAST(k.residivis AS INTEGER)=1 THEN 1 ELSE 0 END) AS residivis_data,
     (CASE WHEN ${RESIDIVIS_GANDA_SQL} THEN 1 ELSE 0 END) AS residivis_ganda
     FROM klien k LEFT JOIN users u ON u.id=k.pk_id LEFT JOIN tindak_pidana tp ON tp.id=k.tindak_pidana_id LEFT JOIN ref_tindak_pidana rtp ON rtp.id=k.ref_tindak_pidana_id WHERE ${where} ORDER BY k.id DESC`;
@@ -6255,7 +6440,7 @@ function refTindakPidanaView(refId) {
     return { ...r, padanan: p || null };
   } catch (e) { return null; }
 }
-function klienDetail(k) {
+function klienDetail(k, user) {
   const id = k.id;
   // v1.20.5 — ketahanan tipe kolom (pola v1.20.1): tabel hasil ekspor
   // (kedudukan_hukum, litmas, penjamin) mendeklarasikan klien_id sebagai
@@ -6323,7 +6508,7 @@ function klienDetail(k) {
   let finalisasiTerkait = [], registrasiTerkait = [];
   try {
     finalisasiTerkait = db.prepare(`SELECT f.*, d.nama_asli AS dokumen_nama, l.no_permintaan AS litmas_no FROM finalisasi_laporan f LEFT JOIN dokumen d ON d.id=f.dokumen_id LEFT JOIN litmas l ON l.id=f.litmas_id WHERE l.arsip_pada IS NULL AND l.klien_id IN (?, ?||\'.0\') ORDER BY f.id DESC`).all(idS, idS);
-    registrasiTerkait = db.prepare('SELECT * FROM registrasi WHERE klien_id=? ORDER BY id DESC').all(id);
+    registrasiTerkait = dedupeRegistrasiEpisodeV159(db.prepare('SELECT * FROM registrasi WHERE klien_id=? ORDER BY id DESC').all(id).map(r => registrasiTampil(r))); // v1.59 satu episode satu baris
   } catch (e) { /* abaikan */ }
   // v1.20.5 tambahan — dua penanda residivis di Profil Klien 360, dihitung dari
   // data yang sudah dimuat (tanpa query baru): residivis_data = penanda lama
@@ -6337,8 +6522,16 @@ function klienDetail(k) {
   // bukan salinan klien.penjamin_*; salinan lama tampil sebagai
   // arsip data lama saja.
   const pjAktifDetail = penjaminAktifKlien(k.id);
+  const fotoKlien = fotoKlienViewV159(k);
   return {
     ...k,
+    // v1.59 — foto terbaru + riwayat nomor HP + hak aksi pemakai ini
+    // (gerbang server tetap penentu; bendera hanya untuk tombol UI).
+    foto: fotoKlien,
+    foto_url: fotoKlien ? fotoKlien.url : null,
+    riwayat_no_hp: riwayatNoHpViewV159(k),
+    boleh_upload_foto: user ? bolehKelolaFotoKlienV159(user, k) : false,
+    boleh_update_no_hp: user ? bolehUpdateNoHpKlienV159(user, k) : false,
     penjamin_nama: pjAktifDetail ? pjAktifDetail.nama : null,
     penjamin_hubungan: pjAktifDetail ? pjAktifDetail.hubungan : null,
     penjamin_hp: pjAktifDetail ? pjAktifDetail.no_telp : null,
@@ -6413,7 +6606,154 @@ app.get('/api/klien/:id', requireAuth, (req, res) => {
   const k = getKlienFor(req.user, req.params.id);
   if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
   if (k === 'forbidden') return res.status(403).json({ error: 'Klien ini bukan beban kasus Anda / bukan seksi Anda' });
-  res.json(klienDetail(k));
+  res.json(klienDetail(k, req.user));
+});
+
+// ---------- v1.59 — Foto Klien + Riwayat Nomor HP (endpoint) ----------
+const uploadFotoKlien = multer({
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => cb(null, path.join(__dirname, 'uploads')),
+    filename: (req, file, cb) => {
+      const ext = file.mimetype === 'image/png' ? '.png' : file.mimetype === 'image/webp' ? '.webp' : '.jpg';
+      cb(null, `foto-klien-${String(req.params.id).replace(/[^0-9]/g, '')}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`);
+    },
+  }),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const ok = ['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype);
+    cb(ok ? null : new Error('jenis file tidak didukung'), ok);
+  },
+});
+function fotoKlienGambarSahV159(file) {
+  // Periksa tanda awal berkas, bukan hanya label jenis kiriman.
+  try {
+    const fd = fs.openSync(file.path, 'r');
+    const buf = Buffer.alloc(12);
+    const n = fs.readSync(fd, buf, 0, 12, 0);
+    fs.closeSync(fd);
+    if (n >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return file.mimetype === 'image/jpeg';
+    if (n >= 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return file.mimetype === 'image/png';
+    if (n >= 12 && buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') return file.mimetype === 'image/webp';
+  } catch (e) { /* berkas tidak terbaca = tidak sah */ }
+  return false;
+}
+function klienUntukFotoHpV159(req) {
+  // Bagian Registrasi/Admin TU bekerja atas semua klien; peran lain
+  // mengikuti scope baca existing, ditambah PK episode pembimbingan
+  // yang ditugaskan (kedudukan pk_id dia) untuk foto/nomor HP saja.
+  const mentah = db.prepare('SELECT * FROM klien WHERE id=?').get(req.params.id);
+  if (!mentah) return null;
+  if (mentah.arsip_pada && req.user.peran !== 'ADMIN_TU') return null;
+  if (adalahBagianRegistrasi(req.user)) return mentah;
+  const k = getKlienFor(req.user, req.params.id);
+  if (k && k !== 'forbidden') return k;
+  if (pkDitugaskanKlienV159(req.user, mentah)) return mentah;
+  return 'forbidden';
+}
+app.post('/api/klien/:id/foto', requireAuth, (req, res, next) => {
+  uploadFotoKlien.single('file')(req, res, (err) => {
+    if (err) return res.status(400).json({ error: 'Foto tidak bisa diunggah — pastikan gambar JPG/PNG/WebP dan ukurannya tidak lebih dari 5 MB' });
+    next();
+  });
+}, (req, res) => {
+  const bersihkan = () => { if (req.file) { try { fs.unlinkSync(req.file.path); } catch (e) { /* abaikan */ } } };
+  const k = klienUntukFotoHpV159(req);
+  if (!k) { bersihkan(); return res.status(404).json({ error: 'Klien tidak ditemukan' }); }
+  if (k === 'forbidden' || !bolehKelolaFotoKlienV159(req.user, k)) {
+    bersihkan();
+    return res.status(403).json({ error: 'Foto klien hanya diunggah PK yang ditugaskan pada Litmas, Pendampingan, atau Pembimbingan klien ini, atau Bagian Registrasi/Admin TU — Kepala hanya melihat' });
+  }
+  if (!req.file) return res.status(400).json({ error: 'Pilih berkas foto dulu (JPG/PNG/WebP, maks 5 MB)' });
+  if (!fotoKlienGambarSahV159(req.file)) {
+    bersihkan();
+    return res.status(400).json({ error: 'Berkas itu bukan gambar JPG/PNG/WebP yang sah' });
+  }
+  try {
+    const dokumenId = jalankanTransaksi(() => {
+      const idBaru = simpanDokumenSatuPintu({ klienId: k.id, litmasId: null, jenis: 'Foto Klien (3 posisi)', namaAsli: req.file.originalname, namaFile: req.file.filename, ukuran: req.file.size, mime: req.file.mimetype, uploadedBy: req.user.id });
+      // Ganti foto: penunjuk pindah ke yang terbaru; foto lama tetap
+      // tercatat di tab Dokumen (tidak dihapus diam-diam).
+      db.prepare("UPDATE klien SET foto_dokumen_id=?, updated_at=datetime('now','localtime') WHERE id=?").run(sid(idBaru), k.id);
+      return idBaru;
+    });
+    logAkt(k.id, req.user.id, 'Foto klien diunggah', req.file.originalname);
+    const segar = db.prepare('SELECT * FROM klien WHERE id=?').get(k.id);
+    const foto = fotoKlienViewV159(segar);
+    res.json({ ok: true, foto, foto_url: foto ? foto.url : null, dokumen_id: dokumenId });
+  } catch (e) {
+    bersihkan();
+    console.error('POST foto klien gagal:', e);
+    res.status(400).json({ error: 'Foto gagal disimpan. Coba lagi atau hubungi Admin TU.' });
+  }
+});
+app.get('/api/klien/:id/foto', requireAuth, (req, res) => {
+  const k = klienUntukFotoHpV159(req);
+  if (!k) return res.status(404).send('Foto tidak ditemukan');
+  if (k === 'forbidden') return res.status(403).send('Tidak berhak');
+  const foto = fotoKlienViewV159(k);
+  if (!foto) return res.status(404).send('Foto belum ada');
+  const d = db.prepare('SELECT * FROM dokumen WHERE id=?').get(foto.dokumen_id);
+  const berkas = d ? path.join(__dirname, 'uploads', path.basename(String(d.nama_file || ''))) : null;
+  if (!d || !berkas || !fs.existsSync(berkas)) return res.status(404).send('Foto belum ada');
+  res.type(d.mime || 'image/jpeg');
+  res.set('Cache-Control', 'no-store'); // v1.59 foto klien sensitif
+  res.sendFile(berkas);
+});
+app.delete('/api/klien/:id/foto', requireAuth, (req, res) => {
+  const k = klienUntukFotoHpV159(req);
+  if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
+  if (k === 'forbidden' || !bolehKelolaFotoKlienV159(req.user, k)) {
+    return res.status(403).json({ error: 'Foto klien hanya dihapus PK yang ditugaskan pada klien ini, atau Bagian Registrasi/Admin TU — Kepala hanya melihat' });
+  }
+  if (!k.foto_dokumen_id) return res.json({ ok: true, foto: null, foto_url: null });
+  const d = db.prepare('SELECT * FROM dokumen WHERE id=? AND klien_id IN (?, ?||\'.0\')').get(k.foto_dokumen_id, String(k.id), String(k.id));
+  db.prepare("UPDATE klien SET foto_dokumen_id=NULL, updated_at=datetime('now','localtime') WHERE id=?").run(k.id);
+  // Berkas + baris dokumen foto yang dilepas ikut dihapus bila tidak
+  // dirujuk jalur lain; bila dirujuk, dokumennya tetap tercatat.
+  if (d && !rujukanDokumen(d).length) {
+    try { fs.unlinkSync(path.join(__dirname, 'uploads', path.basename(String(d.nama_file || '')))); } catch (e) { /* abaikan */ }
+    try { db.prepare('DELETE FROM dokumen WHERE id=?').run(d.id); } catch (e) { /* abaikan */ }
+  }
+  logAkt(k.id, req.user.id, 'Foto klien dihapus', d ? d.nama_asli : '');
+  res.json({ ok: true, foto: null, foto_url: null });
+});
+app.put('/api/klien/:id/no-hp', requireAuth, (req, res) => {
+  const k = klienUntukFotoHpV159(req);
+  if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
+  if (k === 'forbidden') return res.status(403).json({ error: 'Klien ini bukan beban kasus Anda / bukan seksi Anda' });
+  if (!klienSedangDibimbing(k.id)) {
+    return res.status(409).json({ error: 'Nomor HP hanya diperbarui pada konteks pembimbingan aktif — klien ini belum/tidak lagi Sedang Dibimbing (Litmas saja atau Berakhir tidak bisa diperbarui lewat jalur ini)' });
+  }
+  if (!bolehUpdateNoHpKlienV159(req.user, k)) {
+    return res.status(403).json({ error: 'Nomor HP klien yang sedang dibimbing hanya diperbarui PK penanggung jawab pembimbingannya, atau Bagian Registrasi/Admin TU' });
+  }
+  const baru = String((req.body || {}).no_hp ?? '').trim().replace(/[\s.()-]/g, '');
+  if (!/^\+?\d{8,15}$/.test(baru)) {
+    return res.status(400).json({ error: 'Nomor HP wajib berupa 8–15 angka (boleh diawali +)' });
+  }
+  const lama = String(k.no_hp || '').trim();
+  if (lama && lama.replace(/[\s.()-]/g, '') === baru) {
+    return res.json({ ok: true, no_hp: k.no_hp, riwayat_no_hp: riwayatNoHpViewV159(k), tidak_berubah: true });
+  }
+  jalankanTransaksi(() => {
+    // Nomor lama (termasuk dari impor/CSV) tidak pernah dihapus:
+    // pastikan baris riwayatnya ada, tandai tidak aktif, lalu nomor
+    // baru menjadi aktif dan klien.no_hp mengikuti nomor terbaru.
+    if (lama) {
+      const adaLama = db.prepare("SELECT id FROM riwayat_no_hp_klien WHERE klien_id IN (?, ?||'.0') AND TRIM(no_hp)=? LIMIT 1").get(String(k.id), String(k.id), lama);
+      if (!adaLama) {
+        db.prepare('INSERT INTO riwayat_no_hp_klien (klien_id, no_hp, sumber, aktif, dicatat_oleh) VALUES (?,?,?,?,?)')
+          .run(sid(k.id), lama, 'Data awal', 0, null);
+      }
+    }
+    db.prepare("UPDATE riwayat_no_hp_klien SET aktif=0 WHERE klien_id IN (?, ?||'.0')").run(String(k.id), String(k.id));
+    db.prepare('INSERT INTO riwayat_no_hp_klien (klien_id, no_hp, sumber, aktif, dicatat_oleh) VALUES (?,?,?,?,?)')
+      .run(sid(k.id), baru, 'Pembimbingan', 1, sid(req.user.id));
+    db.prepare("UPDATE klien SET no_hp=?, updated_at=datetime('now','localtime') WHERE id=?").run(baru, k.id);
+  });
+  logAkt(k.id, req.user.id, 'Nomor HP klien diperbarui', lama ? `Nomor lama tersimpan sebagai riwayat; nomor aktif baru ${baru}` : `Nomor aktif ${baru}`);
+  const segar = db.prepare('SELECT * FROM klien WHERE id=?').get(k.id);
+  res.json({ ok: true, no_hp: segar.no_hp, riwayat_no_hp: riwayatNoHpViewV159(segar) });
 });
 // v1.24 — endpoint ubah status manual DIHAPUS (keputusan Fayhsa 11 Des 2026
 // 12:37 WIB: status HANYA Aktif/Berakhir dan berubah OTOMATIS, bukan diubah
@@ -6908,6 +7248,9 @@ app.post('/api/litmas', requireAuth, requireRegistrasi('litmas', 'buat'), (req, 
   if (String(b.status || '').trim().toLowerCase() === 'selesai') {
     return res.status(400).json({ error: 'Litmas baru belum bisa dinyatakan Selesai — buat sebagai Masuk/Diproses, lalu unggah bukti pelaksanaan (surat tugas bertanda tangan dan/atau foto bukti) lewat Catat Pelaksanaan Litmas sebelum menyatakan Selesai' });
   }
+  // v1.59 — satu Litmas berjalan per klien.
+  const litmasJalan = litmasBerjalanKlienV159(k.id);
+  if (litmasJalan.length) return res.status(409).json({ error: pesanLitmasBerjalanV159(litmasJalan[0]) });
   // v1.3 — tenggat OTOMATIS (hari kerja, SE PAS-1736.PK.07.01/2026) dari
   // tgl_diterima + jenis Litmas + kategori klien; deadline eksplisit di body
   // hanya dipakai bila diisi, dengan alasan manual tercatat di deadline_alasan.
@@ -7078,6 +7421,7 @@ function rujukanDokumen(d) {
   cek('SELECT 1 AS ada FROM registrasi WHERE dasar_hukum_dokumen_id=? LIMIT 1', 'dasar hukum registrasi');
   cek('SELECT 1 AS ada FROM surat_perintah WHERE dokumen_ttd_id=? LIMIT 1', 'scan tanda tangan sprint');
   cek('SELECT 1 AS ada FROM sprint_integrasi_log WHERE dokumen_id=? LIMIT 1', 'draft sprint');
+  cek('SELECT 1 AS ada FROM klien WHERE foto_dokumen_id=? LIMIT 1', 'foto klien yang tampil');
   if (d.litmas_id && JENIS_DOKUMEN_BUKTI_LITMAS_V147.includes(d.jenis)) rujukan.push('bukti pelaksanaan Litmas');
   return [...new Set(rujukan)];
 }
@@ -11036,6 +11380,11 @@ app.post('/api/klien/:id/dokumen', requireAuth, upload.single('file'), (req, res
   }
   if (!req.file) return res.status(400).json({ error: 'File wajib diunggah (PDF/JPG/PNG, maks 10MB)' });
   const dokumenIdBaru = simpanDokumenSatuPintu({ klienId: k.id, litmasId: req.body.litmas_id, jenis: jenisDokumen, namaAsli: req.file.originalname, namaFile: req.file.filename, ukuran: req.file.size, mime: req.file.mimetype, uploadedBy: req.user.id });
+  // v1.59 — unggahan Foto Klien berbentuk gambar lewat tab Dokumen
+  // menjadi foto yang tampil di Profil 360 + daftar klien.
+  if (jenisDokumen === 'Foto Klien (3 posisi)' && ['image/jpeg', 'image/png', 'image/webp'].includes(req.file.mimetype)) {
+    try { db.prepare("UPDATE klien SET foto_dokumen_id=?, updated_at=datetime('now','localtime') WHERE id=?").run(sid(dokumenIdBaru), k.id); } catch (e) { /* abaikan */ }
+  }
   logAkt(k.id, req.user.id, 'Dokumen diunggah', `${jenisDokumen}: ${req.file.originalname}`);
   res.json({ ok: true, id: dokumenIdBaru, jenis: jenisDokumen });
 });
@@ -11155,12 +11504,151 @@ function tahapTurunanRegistrasi(r) {
     if (r.kedudukan_id) rank = Math.max(rank, 3);
     const adaTugas = db.prepare('SELECT 1 AS ada FROM tugas_pk WHERE registrasi_id=? LIMIT 1').get(r.id);
     if (adaTugas) rank = Math.max(rank, 4);
+    // v1.59 — aktivitas episode sesudah baris ini dibuat ikut
+    // menaikkan tahapnya (bug Ajeng: sisa wizard Penjamin padahal
+    // penjamin lama sudah dipilih, layanan sudah di-assign, dan
+    // petugas sudah ditunjuk lewat baris episode yang sama):
+    // kedudukan klien yang lahir sesudah baris ini = Layanan;
+    // tugas PK klien yang lahir sesudahnya = registrasi Selesai
+    // (tugas terbit adalah penutup wizard). Episode baru yang
+    // dibuat SESUDAH tugas lama tidak ikut naik.
+    if (r.klien_id && r.created_at) {
+      // Hanya aktivitas episode yang registrasinya sudah SELESAI
+      // yang menaikkan baris sisa ini — kedudukan/tugas episode
+      // lain yang masih berjalan tidak mengubah tahap baris ini
+      // (registrasi lama yang dilanjutkan tetap TERDAFTAR/PENJAMIN).
+      const kedSesudah = db.prepare(`SELECT 1 AS ada FROM kedudukan_hukum kh159
+        JOIN registrasi r159 ON CAST(r159.kedudukan_id AS INTEGER)=kh159.id
+          AND r159.tahap='SELESAI'
+        WHERE kh159.klien_id IN (?, ?||'.0') AND kh159.created_at > ? LIMIT 1`)
+        .get(String(r.klien_id), String(r.klien_id), r.created_at);
+      if (kedSesudah) rank = Math.max(rank, 3);
+      const tugasSesudah = db.prepare(`SELECT 1 AS ada FROM tugas_pk t159
+        JOIN registrasi r159 ON CAST(t159.registrasi_id AS INTEGER)=r159.id
+          AND r159.tahap='SELESAI'
+        WHERE t159.klien_id IN (?, ?||'.0') AND t159.created_at > ?
+          AND (t159.kedudukan_id IS NOT NULL OR t159.litmas_id IS NOT NULL) LIMIT 1`)
+        .get(String(r.klien_id), String(r.klien_id), r.created_at);
+      if (tugasSesudah) rank = Math.max(rank, 5);
+    }
   } catch (e) { /* tabel belum ada di DB sangat lama: pakai tersimpan */ }
   return TAHAP_REG_DARI_RANK_V148[rank];
 }
 function registrasiTampil(r) {
   if (!r) return r;
   return { ...r, tahap_tersimpan: r.tahap, tahap: tahapTurunanRegistrasi(r) };
+}
+// v1.59 — Registrasi satu episode (bug screenshot Fayhsa: Ajeng
+// tampil 3 baris — Penjamin + 2 Registrasi Selesai — padahal satu
+// episode Litmas PB). Baris lama tidak dihapus; daftar/kartu
+// memilih SATU wakil episode, pola Monitoring v1.58: tahap turunan
+// aktivitas terjauh, lalu tautan terlengkap, lalu baris terbaru.
+// Episode sama = klien sama + kedudukan/finalisasi/dasar hukum yang
+// sama, dijembatani alur episode sama (v1.58) / tugas yang sama,
+// atau sisa wizard belum-layanan (kedudukan kosong, tahap <=
+// Penjamin) berjenis masuk + tanggal diterima sama dengan episode
+// yang sudah lebih jauh hari itu. Multi-layanan sah (kedudukan
+// berbeda, mis. Pendampingan + Litmas Diversi) dan episode baru
+// berjenis/tanggal berbeda tetap baris masing-masing.
+function dedupeRegistrasiEpisodeV159(rows) {
+  const daftar = (rows || []).filter(Boolean);
+  if (daftar.length < 2) {
+    return daftar.map(r => ({ ...r, episode_registrasi_ids: [r.id], jumlah_baris_episode: 1 }));
+  }
+  const induk = daftar.map((_, i) => i);
+  const cari = (i) => { while (induk[i] !== i) { induk[i] = induk[induk[i]]; i = induk[i]; } return i; };
+  const gabung = (a, b) => { const ra = cari(a), rb = cari(b); if (ra !== rb) induk[rb] = ra; };
+  const rank = (r) => r.tahap === 'DITOLAK' ? -1 : (TAHAP_REG_RANK_V148[r.tahap] ?? 0);
+  const kunciSama = (buatKunci) => {
+    const peta = new Map();
+    daftar.forEach((r, i) => {
+      const kunci = buatKunci(r);
+      if (!kunci) return;
+      if (peta.has(kunci)) gabung(peta.get(kunci), i); else peta.set(kunci, i);
+    });
+  };
+  kunciSama(r => r.klien_id && r.kedudukan_id ? `ked:${r.klien_id}:${r.kedudukan_id}` : null);
+  kunciSama(r => r.finalisasi_id ? `fin:${r.finalisasi_id}` : null);
+  kunciSama(r => r.klien_id && r.dasar_hukum_nomor && String(r.dasar_hukum_nomor).trim()
+    ? `dh:${r.klien_id}:${r.jenis_masuk}:${String(r.dasar_hukum_nomor).trim().toLowerCase()}` : null);
+  // Jembatan alur episode sama v1.58 + tugas yang sama.
+  try {
+    const ids = daftar.map(r => Number(r.id)).filter(Boolean);
+    const idxDariId = new Map(daftar.map((r, i) => [Number(r.id), i]));
+    if (ids.length) {
+      const ph = ids.map(() => '?').join(',');
+      for (const p of db.prepare(`SELECT DISTINCT CAST(a.registrasi_id AS INTEGER) AS r1,
+          CAST(b158.registrasi_id AS INTEGER) AS r2
+        FROM alur_kasus a JOIN alur_kasus b158
+          ON b158.id<>a.id AND ${episodeSamaAlurSQL('a', 'b158')}
+        WHERE CAST(a.registrasi_id AS INTEGER) IN (${ph})
+          AND CAST(b158.registrasi_id AS INTEGER) IN (${ph})
+          AND CAST(a.registrasi_id AS INTEGER)<>CAST(b158.registrasi_id AS INTEGER)`)
+        .all(...ids, ...ids)) {
+        if (idxDariId.has(p.r1) && idxDariId.has(p.r2)) gabung(idxDariId.get(p.r1), idxDariId.get(p.r2));
+      }
+      const tugasRows = db.prepare(`SELECT registrasi_id, kedudukan_id, litmas_id FROM tugas_pk
+        WHERE CAST(registrasi_id AS INTEGER) IN (${ph})`).all(...ids);
+      const perTautan = new Map();
+      for (const t of tugasRows) {
+        for (const kunci of [t.kedudukan_id ? `tk:${t.kedudukan_id}` : null,
+                             t.litmas_id ? `tl:${t.litmas_id}` : null]) {
+          if (!kunci) continue;
+          const i = idxDariId.get(Number(t.registrasi_id));
+          if (i === undefined) continue;
+          if (perTautan.has(kunci)) gabung(perTautan.get(kunci), i);
+          else perTautan.set(kunci, i);
+        }
+      }
+    }
+  } catch (e) { /* tabel alur/tugas lama: kunci langsung tetap jalan */ }
+  // Sisa wizard belum-layanan: kedudukan kosong + tahap tersimpan
+  // <= Penjamin (tahap turunannya bisa sudah jauh mengikuti
+  // aktivitas episode — baris seperti itu episode yang sama dengan
+  // baris berkedudukan klien yang sama, apa pun jenis/tanggalnya).
+  const rankTersimpan = (r) => TAHAP_REG_RANK_V148[r.tahap_tersimpan || r.tahap] ?? 0;
+  const belumLayanan = (r) => !r.kedudukan_id && r.tahap !== 'DITOLAK' && rankTersimpan(r) <= 2;
+  daftar.forEach((r, i) => {
+    if (!r.klien_id || !belumLayanan(r) || rank(r) < 3) return;
+    daftar.forEach((s, j) => {
+      if (i === j || !s.klien_id || String(s.klien_id) !== String(r.klien_id)) return;
+      if (s.kedudukan_id && rank(s) >= 3) gabung(i, j);
+    });
+  });
+  daftar.forEach((r, i) => {
+    if (!r.klien_id || r.tahap === 'DITOLAK') return;
+    daftar.forEach((s, j) => {
+      if (j <= i || !s.klien_id || s.tahap === 'DITOLAK') return;
+      if (String(r.klien_id) !== String(s.klien_id)) return;
+      if (r.jenis_masuk !== s.jenis_masuk) return;
+      const tglR = String(r.tgl_diterima || '').slice(0, 10);
+      const tglS = String(s.tgl_diterima || '').slice(0, 10);
+      if (!tglR || tglR !== tglS) return;
+      if (belumLayanan(r) || belumLayanan(s)) gabung(i, j);
+    });
+  });
+  const kelompok = new Map();
+  daftar.forEach((r, i) => {
+    const akar = cari(i);
+    if (!kelompok.has(akar)) kelompok.set(akar, []);
+    kelompok.get(akar).push(r);
+  });
+  const lengkap = (r) => (r.kedudukan_id ? 4 : 0) + (r.finalisasi_id ? 2 : 0)
+    + (r.dasar_hukum_nomor ? 1 : 0);
+  const wakil = [];
+  for (const grup of kelompok.values()) {
+    const urut = [...grup].sort((a, b) =>
+      rank(b) - rank(a) || lengkap(b) - lengkap(a) || Number(b.id) - Number(a.id));
+    const w = urut[0];
+    const tahapTerjauh = urut.reduce((m, r) => Math.max(m, rank(r)), -1);
+    wakil.push({
+      ...w,
+      tahap: tahapTerjauh >= 0 ? TAHAP_REG_DARI_RANK_V148[tahapTerjauh] : w.tahap,
+      episode_registrasi_ids: grup.map(r => r.id),
+      jumlah_baris_episode: grup.length,
+    });
+  }
+  return wakil.sort((a, b) => Number(b.id) - Number(a.id));
 }
 // Naikkan tahap tersimpan mengikuti fakta langkah yang baru selesai;
 // tidak pernah menurunkan, terminal tidak disentuh.
@@ -11202,7 +11690,14 @@ app.get('/api/registrasi', requireAuth, (req, res) => {
   if (q) { where += ' AND (k.nama LIKE ? OR k.no_registrasi LIKE ? OR r.pemohon LIKE ?)'; params.push(`%${q}%`, `%${q}%`, `%${q}%`); }
   const sql = `SELECT r.*, k.nama AS klien_nama, k.no_registrasi AS klien_no_registrasi, k.no_register_lama AS klien_no_register_lama, k.kategori AS klien_kategori
     FROM registrasi r LEFT JOIN klien k ON k.id=r.klien_id WHERE (r.klien_id IS NULL OR k.arsip_pada IS NULL) AND ${where} ORDER BY r.id DESC`;
-  let semua = db.prepare(sql).all(...params).map(r => ({ ...registrasiTampil(r) }));
+  let semua = dedupeRegistrasiEpisodeV159(db.prepare(sql).all(...params).map(r => ({ ...registrasiTampil(r) }))); // v1.59 satu episode satu baris; kartu UI menghitung dari baris ini
+  // v1.59 — baris Ditolak pelimpahan lama tanpa nama klien tidak
+  // tampil di daftar biasa (mengotori antrean + ringkasan); riwayat
+  // saja: tampil bila dicari (q) atau filter tahap Ditolak dipilih.
+  if (!q && req.query.tahap !== 'DITOLAK') {
+    semua = semua.filter(r => !(r.tahap === 'DITOLAK' && !r.klien_id
+      && !(r.klien_nama && String(r.klien_nama).trim())));
+  }
   if (req.query.tahap === 'DITERIMA') semua = semua.filter(r => ['DITERIMA', 'VERIFIKASI_DOKUMEN'].includes(r.tahap));
   else if (req.query.tahap) semua = semua.filter(r => r.tahap === req.query.tahap);
   const total = semua.length;
@@ -11222,6 +11717,19 @@ function buatRegistrasiInternal(payload, user) {
     if (ada) return { ok: true, id: ada.id, idempoten: true };
   }
   const b = { ...(payload || {}) };
+  // v1.59 — penulisan tidak dobel per episode: wizard yang diulang
+  // untuk klien + jenis masuk + tanggal diterima yang sama memakai
+  // baris registrasi belum-layanan yang sudah ada, bukan baris baru.
+  if (b.klien_id && b.jenis_masuk) {
+    try {
+      const tgl = b.tgl_diterima || hariIniLocal();
+      const adaEpisode = db.prepare(`SELECT id FROM registrasi
+        WHERE klien_id IN (?, ?||'.0') AND jenis_masuk=? AND tgl_diterima=?
+          AND tahap NOT IN ('SELESAI','DITOLAK') AND kedudukan_id IS NULL
+        ORDER BY id DESC LIMIT 1`).get(sid(b.klien_id), sid(b.klien_id), b.jenis_masuk, tgl);
+      if (adaEpisode) return { ok: true, id: adaEpisode.id, idempoten: true, episode_sama: true };
+    } catch (e) { /* kolom lama: lanjut buat baru */ }
+  }
   if (!b.jenis_masuk || !String(b.jenis_masuk).trim()) {
     const kurang = wajibKurang({}, [['jenis_masuk', 'Jenis masuk', 'pilih']]);
     throw { status: 400, error: pesanWajib(kurang), wajib_kurang: kurang };
@@ -11234,8 +11742,8 @@ function buatRegistrasiInternal(payload, user) {
   if (errFin) throw { status: 400, error: errFin };
   const errDh = validasiDasarHukum(b, b.jenis_masuk);
   if (errDh) throw { status: 400, error: errDh };
-  const info = db.prepare('INSERT INTO registrasi (jenis_masuk,tahap,petugas_penerima,tgl_diterima,pemohon,catatan,created_by,finalisasi_id,dasar_hukum_jenis,dasar_hukum_nomor,dasar_hukum_tanggal,dasar_hukum_penerbit,dasar_hukum_dokumen_id,kunci_idempoten,no_surat_masuk,tgl_surat_masuk) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-    .run(b.jenis_masuk, 'DITERIMA', b.petugas_penerima || null, b.tgl_diterima || hariIniLocal(), b.pemohon || null, b.catatan || null, sid(user.id),
+  const info = db.prepare('INSERT INTO registrasi (klien_id,jenis_masuk,tahap,petugas_penerima,tgl_diterima,pemohon,catatan,created_by,finalisasi_id,dasar_hukum_jenis,dasar_hukum_nomor,dasar_hukum_tanggal,dasar_hukum_penerbit,dasar_hukum_dokumen_id,kunci_idempoten,no_surat_masuk,tgl_surat_masuk) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    .run(b.klien_id ? sid(b.klien_id) : null, b.jenis_masuk, 'DITERIMA', b.petugas_penerima || null, b.tgl_diterima || hariIniLocal(), b.pemohon || null, b.catatan || null, sid(user.id),
       b.finalisasi_id ? sid(b.finalisasi_id) : null,
       b.dasar_hukum_jenis ? String(b.dasar_hukum_jenis).toUpperCase() : null,
       b.dasar_hukum_nomor ? String(b.dasar_hukum_nomor).trim() : null,
@@ -11246,7 +11754,7 @@ function buatRegistrasiInternal(payload, user) {
   // v1.11 — alur otomatis dibuat saat usulan masuk (registrasi diterima);
   // klien diikat nanti saat tahap TERDAFTAR.
   try {
-    buatAlur({ registrasi_id: info.lastInsertRowid, klien_id: null, jenis_usulan: jenisUsulanDariRegistrasi(b.jenis_masuk), tahap: 'USULAN_MASUK', actorId: user.id, eventJenis: 'USULAN', eventJudul: `Usulan masuk — ${b.jenis_masuk}`, eventCatatan: b.pemohon ? `Pemohon: ${b.pemohon}` : null, refTabel: 'registrasi', refId: info.lastInsertRowid });
+    buatAlur({ registrasi_id: info.lastInsertRowid, klien_id: b.klien_id || null, jenis_usulan: jenisUsulanDariRegistrasi(b.jenis_masuk), tahap: 'USULAN_MASUK', actorId: user.id, eventJenis: 'USULAN', eventJudul: `Usulan masuk — ${b.jenis_masuk}`, eventCatatan: b.pemohon ? `Pemohon: ${b.pemohon}` : null, refTabel: 'registrasi', refId: info.lastInsertRowid });
   } catch (e) { console.log('v1.11 alur (registrasi create) dilewati:', e.message); }
   return { ok: true, id: info.lastInsertRowid };
 }
@@ -11359,6 +11867,17 @@ app.post('/api/registrasi/:id/selesaikan-wizard', requireAuth, requireRegistrasi
     const hasil = jalankanTransaksi(() => {
       const segar = db.prepare('SELECT * FROM registrasi WHERE id=?').get(r.id);
       if (segar.tahap === 'SELESAI') return { ...hasilWizardDariRegistrasi(segar.id), idempoten: true };
+      // v1.59 — registrasi duplikat episode yang sudah selesai lewat
+      // baris wakilnya: kembalikan hasil wakil, tanpa tugas baru.
+      if (segar.kedudukan_id) {
+        const wakil = db.prepare(`SELECT id FROM registrasi WHERE kedudukan_id IN (?, ?||'.0')
+          AND id<>? AND tahap='SELESAI' ORDER BY id DESC LIMIT 1`)
+          .get(sid(segar.kedudukan_id), sid(segar.kedudukan_id), segar.id);
+        if (wakil) {
+          db.prepare("UPDATE registrasi SET tahap='SELESAI' WHERE id=?").run(segar.id);
+          return { ...hasilWizardDariRegistrasi(wakil.id), idempoten: true, episode_sama: true };
+        }
+      }
       if (!segar.klien_id) throw { status: 400, error: 'Registrasi belum terikat klien — isi Data Klien dulu' };
       const tugas = buatTugasInternal({ ...(b.penunjukan || b), klien_id: segar.klien_id, registrasi_id: segar.id }, req.user);
       db.prepare("UPDATE registrasi SET tahap='SELESAI' WHERE id=?").run(segar.id);
@@ -11380,7 +11899,7 @@ app.get('/api/registrasi/:id', requireAuth, (req, res) => {
     const k = getKlienFor(req.user, r.klien_id);
     if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
     if (k === 'forbidden') return res.status(403).json({ error: 'Klien ini bukan beban kasus Anda / bukan seksi Anda' });
-    klien = klienDetail(k);
+    klien = klienDetail(k, req.user);
   } else if (req.user.peran === 'PK' && !punyaFungsi(req.user.id, 'OPERATOR_REGISTRASI')) {
     return res.status(403).json({ error: 'Registrasi ini belum terikat klien' });
   }
@@ -12075,6 +12594,20 @@ function assignLayananInternal(klienId, payload, user) {
     AND klien_id IN (?, ?||'.0') AND program=? AND ${tahapTurunanSQL('kedudukan_hukum')}=? AND status='Aktif'
     AND (jenis=? OR (jenis='Pembimbingan' AND program IN ('PENDAMPINGAN','PENGAWASAN','KERJA_SOSIAL','AFTER_CARE')))
     ORDER BY id DESC LIMIT 1`).get(sid(k.id), sid(k.id), program, tahap, jenisKed);
+  // v1.59 — gerbang Litmas berjalan: assign Litmas BARU ditolak
+  // selama klien ini masih punya Litmas belum selesai. Assign ulang
+  // episode yang sama persis (kedudukan sama + Litmas berjalan itu
+  // tertaut episode ini) bukan Litmas baru — dipakai ulang di bawah.
+  if (isLitmas) {
+    const berjalan = litmasBerjalanKlienV159(k.id).filter(l => {
+      if (!kedAktifSama || String(l.jenis_litmas || '') !== String(jenisLitmas || program)) return true;
+      const tertaut = db.prepare(`SELECT 1 AS ada FROM alur_kasus a
+        WHERE a.kedudukan_id IN (?, ?||'.0') AND a.litmas_id IN (?, ?||'.0') LIMIT 1`)
+        .get(sid(kedAktifSama.id), sid(kedAktifSama.id), sid(l.id), sid(l.id));
+      return !tertaut;
+    });
+    if (berjalan.length) throw { status: 409, error: pesanLitmasBerjalanV159(berjalan[0]) };
+  }
   let kedudukanId, kedudukanBaru;
   if (kedAktifSama) {
     kedudukanId = kedAktifSama.id;
@@ -12108,8 +12641,21 @@ function assignLayananInternal(klienId, payload, user) {
   // v1.22 — layanan dari registrasi B1: isi registrasi.kedudukan_id
   // (tautan episode untuk dasar hukum, §3.7) + ikat ke alur B-nya
   // (baris alur yang dibuat saat registrasi — dipakai ulang, §1.2).
+  let registrasiWakilId = regB1 ? regB1.id : null;
   if (regB1) {
+    // v1.59 — episode kedudukan ini sudah tertaut registrasi lain:
+    // assign ulang episode yang sama tidak melahirkan baris
+    // registrasi episode kedua; baris duplikat ditautkan ke episode
+    // yang sama lalu ditutup SELESAI (daftar menampilkan wakilnya).
+    const pemilikEpisode = db.prepare(`SELECT id, tahap FROM registrasi
+      WHERE kedudukan_id IN (?, ?||'.0') AND id<>? ORDER BY (tahap='SELESAI') DESC, id ASC LIMIT 1`)
+      .get(sid(kedudukanId), sid(kedudukanId), regB1.id);
     db.prepare('UPDATE registrasi SET kedudukan_id=?, klien_id=COALESCE(klien_id,?) WHERE id=?').run(sid(kedudukanId), sid(k.id), regB1.id);
+    if (pemilikEpisode) {
+      registrasiWakilId = pemilikEpisode.id;
+      db.prepare("UPDATE registrasi SET tahap='SELESAI' WHERE id=? AND tahap<>'DITOLAK'").run(regB1.id);
+      logAkt(k.id, user.id, 'Registrasi episode sama', `Registrasi #${regB1.id} adalah episode yang sama dengan registrasi #${pemilikEpisode.id} — ditutup, daftar menampilkan satu wakil episode`);
+    }
     sinkronTahapRegistrasi(regB1.id, user.id); // v1.48 assign layanan -> LAYANAN
     try { const aReg = cariAlurEpisode({ registrasi_id: regB1.id, kedudukan_id: kedudukanId }); if (aReg && !aReg.kedudukan_id) tautkanAlurEpisode(aReg.id, { kedudukan_id: kedudukanId, klien_id: k.id }); } catch (e) { /* abaikan */ }
   }
@@ -12180,7 +12726,7 @@ function assignLayananInternal(klienId, payload, user) {
       buatAlur({ klien_id: k.id, registrasi_id: regB1 ? regB1.id : null, kedudukan_id: kedudukanId, litmas_id: litmasId, jenis_usulan: program, tahap: 'LAYANAN', pk_id: null, actorId: user.id, eventJenis: 'LAYANAN', eventJudul: `Layanan di-assign: ${jenisLayanan}`, eventCatatan: `${jenisLayanan} (${program}, ${tahap})${litmasId ? ` — Litmas #${litmasId}, tenggat ${deadlineLitmas}` : ''}` });
     }
   } catch (e) { console.log('v1.11 alur (layanan) dilewati:', e.message); }
-  return { ok: true, kedudukan_id: kedudukanId, kedudukan_baru: kedudukanBaru, litmas_id: litmasId, penjamin_id: pjEpisode ? pjEpisode.id : null, jadwal_id: jadwalId, ...catatanKerja, jenis_layanan: jenisLayanan, program, tahap, deadline: deadlineLitmas };
+  return { ok: true, kedudukan_id: kedudukanId, kedudukan_baru: kedudukanBaru, litmas_id: litmasId, penjamin_id: pjEpisode ? pjEpisode.id : null, jadwal_id: jadwalId, ...catatanKerja, jenis_layanan: jenisLayanan, program, tahap, deadline: deadlineLitmas, registrasi_id: regB1 ? regB1.id : null, registrasi_wakil_id: registrasiWakilId };
   });
 }
 app.post('/api/klien/:id/layanan', requireAuth, requireRegistrasi('registrasi', 'buat'), (req, res) => { // v1.47 assign layanan hanya Bagian Registrasi dan Admin TU/Admin TU
@@ -12292,6 +12838,13 @@ app.put('/api/klien/:id/layanan/:kedudukanId', requireAuth, requireRegistrasi('r
       .some(t => adaBaris(`SELECT 1 AS ada FROM ${t} WHERE litmas_id IN (?, ?||'.0') LIMIT 1`, sid(litmasLama.id), sid(litmasLama.id)));
     if (litmasBerjalan)
       return tolak('Assign layanan ini sudah berjalan: surat perintah/pengingat atau proses Litmas sudah terbit sehingga jenis layanannya tidak bisa diubah.');
+  }
+  // v1.59 — mengubah assign menjadi Litmas baru juga terhalang
+  // Litmas berjalan lain milik klien ini (mengoreksi Litmas yang
+  // sama pada assign ini tetap boleh).
+  if (isLitmas && !litmasLama) {
+    const berjalanLain = litmasBerjalanKlienV159(k.id);
+    if (berjalanLain.length) return res.status(409).json({ error: pesanLitmasBerjalanV159(berjalanLain[0]) });
   }
   const regTertaut = db.prepare('SELECT * FROM registrasi WHERE kedudukan_id=? ORDER BY id DESC LIMIT 1').get(ked.id) || null;
   if (regTertaut && (regTertaut.tahap === 'PK_DITUGASKAN' || regTertaut.tahap === 'SELESAI'))
