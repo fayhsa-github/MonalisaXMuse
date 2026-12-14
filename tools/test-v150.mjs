@@ -25,9 +25,9 @@ const app = readFileSync('public/app.js', 'utf8');
 
 console.log('== Sintaks + versi + UI statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.52 (kunci disesuaikan v1.52)',
+cek('APP_VERSION tepat satu definisi = v1.53 (kunci disesuaikan v1.53)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.52';"));
+  && app.includes("const APP_VERSION = 'v1.53';"));
 cek('Assign Layanan tanpa pilihan PK opsional (PK dipilih sekali)',
   !app.includes('wLayananPk') && !app.includes('PK (opsional')
   && app.includes('PK dipilih sekali di langkah'));
@@ -190,8 +190,8 @@ console.log('== Sandbox DB segar: Penunjukan PK satu pintu ==');
     // Penunjukan PK resmi: satu akibat.
     const tunjuk = await api(sv.base, reg.cookie, 'POST', '/api/tugas',
       { pk_id: pk.id, klien_id: kid, registrasi_id: r1.json.id, kedudukan_id: kedId, litmas_id: litId, jenis_tugas: 'Laksanakan Litmas PB', deadline: '2099-01-01' });
-    cek('Penunjukan PK membuat tugas layanan + surat tugas draft',
-      tunjuk.ok && tunjuk.json.sifat_tugas === 'LAYANAN' && !!tunjuk.json.surat_tugas, tunjuk.teks.slice(0, 240));
+    cek('Penunjukan PK membuat tugas layanan + sprint (ST tidak dobel, v1.53)',
+      tunjuk.ok && tunjuk.json.sifat_tugas === 'LAYANAN' && !tunjuk.json.surat_tugas, tunjuk.teks.slice(0, 240));
     const tugasId = tunjuk.json.id;
     const deadlineLitmas = litAwal.deadline;
     cek('deadline tugas diturunkan dari Litmas (mengalahkan isian bebas)',

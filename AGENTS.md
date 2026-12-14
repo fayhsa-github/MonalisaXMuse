@@ -1564,6 +1564,86 @@ ke bawah tidak ditandai/backfill massal.
   peserta susulan bernomor lain (400; koreksi hanya Admin TU
   beralasan tercatat).
 
+## Definisi v1.53 — Sprint/WA/Dokumen Satu Jalur + Referensi Bersih (APP_VERSION v1.53)
+
+Beres-beres tumpang tindih tahap 4 (audit 14 Des 2026 temuan 11–14) +
+keluhan scroll Fayhsa 14 Des 2026 17:36 WIB. Tanpa backfill massal
+data 2026 ke bawah; pembersihan baris lama hanya lewat migrasi
+idempoten saat start.
+
+1. **Sprint satu jalur.** Draft Google Docs jalur utama Surat
+   Perintah (Sprint); halaman sprint lokal selalu berlabel
+   "Sprint Lokal (Cadangan)". Input tautan sprint manual di wizard
+   Assign Layanan, Ubah Assign, dan Revisi Litmas dihapus; server
+   menolak `sprint_url` manual baru/berubah (400 berarahan jalur
+   resmi), tautan lama tersimpan tetap terbaca historis dan tetap
+   ikut fallback pesan WA lama; kiriman form yang sama persis dengan
+   tautan lama diteruskan agar form lama tidak pecah. Satu
+   penunjukan = satu dokumen tugas resmi: penunjukan Litmas
+   dokumennya Surat Perintah (Sprint) dan Surat Tugas ST tidak
+   diterbitkan dobel; layanan non-Litmas tetap Surat Tugas ST; ST
+   lama tetap terbaca sebagai riwayat. Tahap alur SURAT_TUGAS untuk
+   Litmas ditandai keberadaan sprint (cermin JS + SQL).
+2. **Pengingat WA satu pintu.** Satu fungsi kirim
+   (`kirimDanCatatPengingat`), satu log `pengingat_log`; kirim ulang
+   menambah baris percobaan baru (`kirim_ulang_dari_id`), riwayat
+   lama tidak ditimpa. Pesan uji Admin TU lewat inti yang sama.
+   **Token Fonnte hanya ada di Monalisa** — backend Google Apps
+   Script tidak bisa dan tidak boleh mengirim WA kedua: server tidak
+   mengirim nomor HP PK ke backend, payload selalu `no_hp_pk:''`
+   dan `kirim_wa:false`. Pengingat hanya saat penunjukan PK
+   (+alih tugas resmi) dan sapu deadline yang sudah ada, bukan saat
+   assign layanan.
+3. **Dokumen/bukti satu pintu.** Satu fungsi simpan dokumen untuk
+   Profil 360, Perbarui Litmas, finalisasi Srikandi, scan TTD
+   sprint, draft sprint, dan bukti pelaksanaan layanan. Jenis
+   dokumen dari daftar referensi tertutup (umum: Surat Permintaan
+   Litmas, Putusan Pengadilan, KTP, Surat Penjamin, Foto Klien
+   (3 posisi), Sidik Jari (Daktiloskopi), Dokumen Penerimaan Klien,
+   Dokumen Lain; jalur khusus hanya lahir dari jalurnya). Jenis
+   teks bebas ditolak; jenis jalur khusus lewat dokumen umum
+   ditolak berarahan. Hapus dokumen mengecek rujukan (bukti
+   pelaksanaan, finalisasi, dasar hukum registrasi, TTD sprint,
+   log integrasi sprint, bukti Litmas): dokumen yang dirujuk tidak
+   bisa dihapus (409 menyebut rujukannya), untuk peran mana pun.
+4. **Referensi bersih.** Tindak pidana satu tabel satu endpoint:
+   `ref_tindak_pidana` lewat `/api/ref/tindak-pidana`; endpoint
+   generik lama `/api/ref/tindak_pidana` ditutup berarahan dan tab
+   dropdown lama dihapus; tabel nama lama dibekukan baca-saja untuk
+   riwayat dan resolusi tidak lagi membuat baris nama baru di sana;
+   pembaca perkara mengutamakan referensi pasal. **Pasal 114
+   UU No. 35 Tahun 2009 hanya Narkotika**: migrasi idempoten
+   `migrateV153` menonaktifkan baris 114/UU 35/2009 bukan Narkotika
+   dan duplikatnya, memindah klien/Litmas tertaut ke baris Narkotika
+   kanonis, meluruskan kategori teks Pemalsuan/Penipuan/Kesusilaan/
+   Mata Uang dan tautan nama lama yang salah; guard POST/PUT
+   menolak baris 114 UU 35/2009 bukan Narkotika; form tidak
+   menawarkan baris NONAKTIF. Jenis Litmas satu tabel referensi
+   resmi `jenis_litmas` (kode/nama/hari kerja/tahap/kategori,
+   tab Jenis Litmas) — daftar layanan Litmas wizard dibaca dari
+   referensi itu dengan fallback daftar baku bila tabel kosong;
+   `ref_jenis_litmas` dibekukan baca-saja sebagai riwayat kode
+   register lama (tulis ditutup berarahan).
+5. **Scroll navigasi.** Navigasi `show()` ke menu baru scroll ke
+   atas seketika (instant, menimpa `scroll-behavior:smooth` yang
+   membuat scroll lama kalah oleh render async); kembali dari
+   detail ke daftar memulihkan posisi scroll daftar itu. Berlaku
+   semua menu/navigasi dalam aplikasi, bukan hanya klik sidebar.
+
+- Perbaikan verifier independen v1.53 (probe mandiri di luar
+  suite): hapus dokumen mengikuti gerbang unggah (Kepala/Kasi/
+  Kasubsi lain tidak bisa menghapus dokumen tak-dirujuk);
+  normalisasi ejaan "Pasal 114"/"114 ayat …" di guard referensi +
+  migrasi supaya baris 114 UU 35/2009 bukan Narkotika tidak lolos
+  lewat ejaan; pulihkan scroll daftar mengulang sampai 3 detik
+  untuk render async lambat di HP.
+
+Gerbang peran v1.47–v1.52 utuh. Bukti: `tools/test-v153.mjs`
+44 lulus 0 gagal + regresi v147 108, v148 81, v149 56, v150 51,
+v151 41, v152 69 — semua 0 gagal; dashboard salinan DB
+terintegrasi tidak berubah (total 9.691, Sedang Dibimbing 1.856,
+Berakhir 4.155, Belum Dibimbing 1.390, Litmas Saja 2.290).
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari
