@@ -1045,3 +1045,51 @@ select:not([multiple]):focus,input[list]:focus,.ss-input:focus,.picker input:foc
   .reg-table .btn-row{flex-wrap:wrap;justify-content:flex-end}
   .reg-table-wrap{max-height:none}
 }
+
+/* ---------- v1.63 — Referensi Konsisten + Berperan ----------
+   Gaya sama aplikasi (kartu putih, navy #0B1F3A, emas #C9A227):
+   tab kelompok pill rapi, tab aktif navy jelas, cari/filter/tambah
+   satu baris bila muat, tabel scroll horizontal terkendali di HP
+   (tidak kepotong kanan). Tanpa teks penjelasan berlebihan. */
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ref-card{overflow:hidden}
+.ref-head{align-items:center;margin-bottom:4px}
+.ref-head h2{margin:0}
+.ref-group-label{margin:16px 0 8px}
+.ref-group-label:first-of-type{margin-top:10px}
+.tabs.ref-tabs{flex-wrap:wrap;overflow-x:visible;gap:6px;border-bottom:1px solid var(--hairline);padding-bottom:10px;margin-bottom:0}
+.tabs.ref-tabs button{border:1px solid var(--hairline);background:#fff;color:var(--ink-2);border-radius:999px;padding:8px 13px;margin:0;font-size:13.5px;font-weight:600;white-space:nowrap}
+.tabs.ref-tabs button:hover{background:var(--gold-soft);color:var(--navy)}
+.tabs.ref-tabs button.active{background:var(--navy);border-color:var(--navy);color:#fff;box-shadow:inset 0 -3px 0 var(--gold)}
+.tabs.ref-tabs button.active .tab-count{color:var(--gold-2);opacity:1}
+.ref-tab-panel{padding-top:16px;min-width:0}
+.ref-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.ref-panel-head h3{margin:0;font-size:16px;font-weight:650;color:var(--navy)}
+.ref-toolbar{align-items:center;flex-wrap:nowrap}
+.ref-toolbar .search{flex:1 1 auto;min-width:0}
+.ref-toolbar .search input{min-height:var(--dd-tinggi)}
+.ref-toolbar .ref-filter{flex:0 1 220px;min-width:150px}
+.ref-toolbar .ref-filter select,.ref-toolbar .ref-filter .ss-wrap{width:100%}
+.ref-toolbar .btn-row{flex:none}
+.ref-toolbar .btn-row button{white-space:nowrap}
+.ref-table-wrap{overflow-x:auto;overflow-y:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+.ref-table{width:100%}
+.ref-table th{white-space:nowrap}
+.ref-table td{overflow-wrap:anywhere;vertical-align:top}
+.ref-table td.ref-aksi{white-space:nowrap;text-align:right}
+.ref-note{margin:10px 0 0}
+@media(max-width:640px){
+  .tabs.ref-tabs{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:thin;padding-bottom:8px}
+  .tabs.ref-tabs button{flex:none;padding:8px 12px}
+  .ref-toolbar{flex-wrap:wrap}
+  .ref-toolbar .search{flex:1 1 100%}
+  .ref-toolbar .search input{font-size:16px}
+  .ref-toolbar .ref-filter{flex:1 1 auto;min-width:0}
+  .ref-toolbar .btn-row{flex:none}
+  .ref-table-wrap{max-height:none}
+  .ref-table{font-size:13.5px}
+}
+@media print{
+  .ref-tabs,.ref-toolbar{display:none!important}
+  .ref-table-wrap{overflow:visible;max-height:none}
+}

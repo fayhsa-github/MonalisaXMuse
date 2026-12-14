@@ -2444,6 +2444,51 @@ khusus skeleton dashboard oleh definisi ini.
   APP_VERSION dan ekspektasi skeleton v1.60 yang tersupersede
   particle portrait ini.
 
+## Definisi v1.63 — Referensi Konsisten + Berperan (APP_VERSION v1.63)
+
+Keputusan Fayhsa 15 Des 2026 02:45 WIB (screenshot menu Referensi):
+tampilan kurang enak dan tidak sesuai aplikasi; user PK tidak perlu
+melihat Referensi; ubah tampilan konsisten dengan aplikasi.
+Gerbang v1.47–v1.62 utuh; tanpa perubahan skema/data/angka dashboard;
+tanpa detail internal di teks terlihat pengguna.
+
+1. **Referensi berperan, lantai server.** Menu Referensi hanya
+   Admin TU (kelola penuh: tambah/ubah/hapus semua tab) + pejabat
+   (Kepala/Kasi/Kasubsi) dan Registrasi (Kasubsi Registrasi +
+   pemegang fungsi Operator Registrasi) baca-saja tanpa tombol
+   kelola. Kepala tetap hanya melihat (v1.47), tidak bisa kelola.
+   PK biasa: menu tidak tampil di navigasi (termasuk alamat langsung
+   berpesan sopan) DAN server menolak 403 endpoint daftar/kelola
+   Referensi (`GET/POST/PUT/DELETE /api/ref/*` termasuk meta).
+   Aturan inti matriks `referensi` (lihat pejabat+Admin TU,
+   buat/ubah/hapus hanya Admin TU) memperbaiki baris matriks lama
+   idempoten saat start dan tidak bisa dibuka lewat menu Hak Akses;
+   hak fungsi Referensi tidak pernah buat/ubah dan lihat hanya
+   Pejabat/Operator Registrasi; hak efektif `/api/hak-akses/saya`
+   dilantai sama. Matriks yang lebih ketat tetap dihormati.
+2. **Dropdown form PK tetap jalan.** Baca pilihan form dipisah ke
+   `GET /api/ref-form/*` (semua user login): wilayah, jenis Litmas,
+   tindak pidana (selalu perilaku form: Aktif, Historis hanya bila
+   nomor pasal lama diketik persis), UPT/APH, pendidikan, pekerjaan,
+   hubungan, penerbit dasar hukum, mitra, program, alasan
+   pencabutan. `loadRefs`, jenis Litmas, dan autocomplete pasal
+   memakai jalur form; menu Referensi memakai jalur daftar/kelola.
+3. **Tampilan konsisten aplikasi.** Kartu navy/emas gaya existing,
+   chip Kelola/Lihat saja, tab kelompok pill (aktif navy + garis
+   emas, jelas), panel tab aktif saja dimuat (lazy, tidak lagi
+   memuat semua tab sekaligus), cari/filter/tambah satu baris bila
+   muat, tabel scroll horizontal terkendali di HP tidak kepotong
+   kanan, tab di HP satu baris geser per kelompok. Teks penjelasan
+   per tab dihapus (clean UI); label tab kode lama dipendekkan
+   "Kode Litmas Lama" (tetap riwayat baca-saja untuk semua peran).
+4. `APP_VERSION` v1.62 → v1.63, satu sumber di public/app.js.
+- Uji: `node tools/test-v163.mjs` (PK menu tidak tampil + 403
+  daftar/kelola/meta + dropdown form tetap jalan; Admin TU kelola
+  tambah/ubah/hapus jalan; Kepala/Kasi/Kasubsi Registrasi baca-saja
+  ditolak ubah; matriks/fungsi lama yang melanggar diperbaiki;
+  tampilan tab/toolbar/tabel HP); regresi v158–v162 disesuaikan
+  hanya kunci APP_VERSION dan ekspektasi yang tersupersede v1.63.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

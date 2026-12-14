@@ -695,7 +695,7 @@ const MODUL_HAK_AKSES = [
   // v1.11 — Alur Otomatis + Monitoring Real-Time (Fayhsa 17:01 + 17:10 WIB).
   { kode: 'alur', label: 'Alur Kasus', deskripsi: 'Alur otomatis satu usulan/layanan: registrasi → surat tugas → pelaksanaan → anev → sidang TPP → finalisasi → selesai', menu: null, cakupan: 'Lihat: daftar & detail alur + timeline. Buat/Ubah: bukti pelaksanaan & penjadwalan sidang — PK hanya untuk caseload-nya sendiri. Hapus: tidak dipakai.' },
   { kode: 'monitoring', label: 'Monitoring', deskripsi: 'Monitoring real-time pekerjaan PK: pipeline per tahap, beban per PK & alur yang butuh perhatian', menu: 'monitoring', cakupan: 'Lihat: tampil di menu. PK hanya melihat ringkasan caseload-nya sendiri. Tidak ada aksi tulis.' },
-  { kode: 'referensi', label: 'Data Referensi', deskripsi: 'Master data dropdown: pasal, UPT/APH, pendidikan, pekerjaan, hubungan, kode Litmas', menu: 'referensi', cakupan: 'Buat/Ubah/Hapus: 6 tabel referensi baru. Referensi lama (wilayah/dll) tetap aturan lama.' },
+  { kode: 'referensi', label: 'Data Referensi', deskripsi: 'Master data dropdown: pasal, UPT/APH, pendidikan, pekerjaan, hubungan, kode Litmas', menu: 'referensi', cakupan: 'Lihat: pejabat dan Registrasi (baca-saja); PK tidak melihat menu ini — pilihan form tetap tersedia untuk semua user. Buat/Ubah/Hapus: hanya Admin TU.' }, // v1.63
   { kode: 'users', label: 'Manajemen User', deskripsi: 'Akun pengguna, peran, seksi & status aktif', menu: 'users', cakupan: 'Lihat: Kepala dan Admin TU melihat daftar. Buat/Ubah/Hapus (tambah, ubah peran/seksi, reset password, aktif/nonaktif): hanya Admin TU — Kepala hanya melihat.' },
   { kode: 'hak-akses', label: 'Hak Akses', deskripsi: 'Matriks hak akses modul × peran (hanya Admin TU)', menu: 'hak-akses', cakupan: 'Lihat/Ubah: matriks ini. Terkunci untuk Admin TU — tidak bisa diberikan ke peran lain.' },
   { kode: 'impor', label: 'Impor Data', deskripsi: 'Impor CSV klien, Litmas & Sidang TPP (tanpa menu)', menu: null, cakupan: 'Lihat: tampil di menu. Impor tetap aturan lama per jenis file.' },
@@ -736,7 +736,7 @@ const HAK_AKSES_DEFAULT = {
   // Monitoring: semua peran lihat (PK hanya ringkasan caseload sendiri).
   'alur':        { 'KEPALA': [1, 1, 1, 1], 'KASI': [1, 1, 1, 1], 'KASUBSI_REGISTRASI': [1, 1, 1, 0], 'KASUBSI_BIMKEMAS': [1, 1, 1, 0], 'KASUBSI_BIMKER': [1, 1, 1, 0], 'PK': [1, 1, 1, 0], 'ADMIN_TU': [1, 1, 1, 1] },
   'monitoring':  { 'KEPALA': [1, 0, 0, 0], 'KASI': [1, 0, 0, 0], 'KASUBSI_REGISTRASI': [1, 0, 0, 0], 'KASUBSI_BIMKEMAS': [1, 0, 0, 0], 'KASUBSI_BIMKER': [1, 0, 0, 0], 'PK': [1, 0, 0, 0], 'ADMIN_TU': [1, 0, 0, 0] },
-  'referensi':   { 'KEPALA': [1, 1, 1, 1], 'KASI': [1, 1, 1, 1], 'KASUBSI_REGISTRASI': [1, 1, 1, 1], 'KASUBSI_BIMKEMAS': [1, 0, 0, 0], 'KASUBSI_BIMKER': [1, 0, 0, 0], 'PK': [1, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 1] },
+  'referensi':   { 'KEPALA': [1, 0, 0, 0], 'KASI': [1, 0, 0, 0], 'KASUBSI_REGISTRASI': [1, 0, 0, 0], 'KASUBSI_BIMKEMAS': [1, 0, 0, 0], 'KASUBSI_BIMKER': [1, 0, 0, 0], 'PK': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 1] }, // v1.63: kelola hanya Admin TU; pejabat/Registrasi lihat saja; PK tanpa menu
   'users':       { 'KEPALA': [1, 0, 0, 0], 'KASI': [0, 0, 0, 0], 'KASUBSI_REGISTRASI': [0, 0, 0, 0], 'KASUBSI_BIMKEMAS': [0, 0, 0, 0], 'KASUBSI_BIMKER': [0, 0, 0, 0], 'PK': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 1] }, // v1.47: Kepala hanya melihat daftar user; kelola user hanya Admin TU
   'hak-akses':   { 'KEPALA': [0, 0, 0, 0], 'KASI': [0, 0, 0, 0], 'KASUBSI_REGISTRASI': [0, 0, 0, 0], 'KASUBSI_BIMKEMAS': [0, 0, 0, 0], 'KASUBSI_BIMKER': [0, 0, 0, 0], 'PK': [0, 0, 0, 0], 'ADMIN_TU': [1, 0, 1, 0] },
   'impor':       { 'KEPALA': [0, 1, 0, 0], 'KASI': [0, 1, 0, 0], 'KASUBSI_REGISTRASI': [0, 1, 0, 0], 'KASUBSI_BIMKEMAS': [0, 1, 0, 0], 'KASUBSI_BIMKER': [0, 0, 0, 0], 'PK': [0, 0, 0, 0], 'ADMIN_TU': [0, 1, 0, 0] },
@@ -758,6 +758,11 @@ const ATURAN_INTI_MATRIKS_V147 = {
   sidang: { buat: ['KEPALA', 'KASI', 'KASUBSI_BIMKEMAS', 'ADMIN_TU'], ubah: ['KEPALA', 'KASI', 'KASUBSI_BIMKEMAS', 'ADMIN_TU'], hapus: [] },
   users: { lihat: ['KEPALA', 'ADMIN_TU'], buat: ['ADMIN_TU'], ubah: ['ADMIN_TU'], hapus: ['ADMIN_TU'] },
   'hak-akses': { lihat: ['ADMIN_TU'], buat: [], ubah: ['ADMIN_TU'], hapus: [] },
+  // v1.63 — Referensi berperan: kelola hanya Admin TU (Kepala tetap
+  // hanya melihat), pejabat/Registrasi baca-saja, PK tanpa menu daftar
+  // Referensi. Pilihan dropdown form TIDAK lewat matriks ini (endpoint
+  // baca form terpisah, semua user login) supaya form PK tetap jalan.
+  referensi: { lihat: ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'ADMIN_TU'], buat: ['ADMIN_TU'], ubah: ['ADMIN_TU'], hapus: ['ADMIN_TU'] },
 };
 const KOLOM_AKSI_MATRIKS = { lihat: 'boleh_lihat', buat: 'boleh_buat', ubah: 'boleh_ubah', hapus: 'boleh_hapus' };
 function langgarAturanIntiMatriks(modul, peran, flags) {
@@ -944,7 +949,7 @@ const FUNGSI_HAK_DEFAULT = {
   // POST /api/litmas (klarifikasi 08:41 WIB). Berlaku untuk DB baru
   // (seed INSERT OR IGNORE); DB lama: ADMIN_TU memberi lewat menu
   // Fungsi Tugas atau "Kembalikan ke bawaan".
-  OPERATOR_REGISTRASI: { registrasi: [1, 1, 1, 0], litmas: [1, 1, 1, 0], pendampingan: [1, 1, 0, 0], klien: [1, 1, 1, 0], 'tugas-pk': [1, 1, 0, 0] }, // v1.47: Bagian Registrasi penuh (klien/litmas/registrasi)
+  OPERATOR_REGISTRASI: { registrasi: [1, 1, 1, 0], litmas: [1, 1, 1, 0], pendampingan: [1, 1, 0, 0], klien: [1, 1, 1, 0], 'tugas-pk': [1, 1, 0, 0], referensi: [1, 0, 0, 0] }, // v1.47: Bagian Registrasi penuh (klien/litmas/registrasi); v1.63: Referensi lihat saja
   OPERATOR_BIMKEMAS: { pembimbingan: [1, 1, 1, 0], pengawasan: [1, 1, 1, 0], izin: [1, 1, 1, 0], tahap: [1, 0, 1, 0], kelompok: [1, 1, 1, 0] },
   OPERATOR_BIMKER: { bimker: [1, 1, 1, 0], klien: [1, 0, 0, 0], laporan: [1, 0, 0, 0] },
 };
@@ -1037,7 +1042,7 @@ function migrateV147() {
     for (const h of hakRows) {
       const kode = kodeDariId[String(h.fungsi_id)];
       if (!kode) continue;
-      let submit = h.boleh_submit, edit = h.boleh_edit;
+      let lihat = h.boleh_lihat, submit = h.boleh_submit, edit = h.boleh_edit;
       if (['registrasi', 'litmas', 'pendampingan', 'klien'].includes(h.modul) && kode !== 'OPERATOR_REGISTRASI') {
         // Tugas PK tetap boleh edit Litmas (catat pelaksanaan) + klien
         // caseload-nya; submit (buat) tidak.
@@ -1046,9 +1051,15 @@ function migrateV147() {
       }
       if (h.modul === 'sidang' && !['OPERATOR_TPP', 'PEJABAT'].includes(kode)) { submit = 0; edit = 0; }
       if (['users', 'hak-akses'].includes(h.modul)) { submit = 0; edit = 0; }
-      if (submit !== h.boleh_submit || edit !== h.boleh_edit) {
-        db.prepare('UPDATE fungsi_hak SET boleh_submit=?, boleh_edit=? WHERE fungsi_id=? AND modul=?')
-          .run(submit, edit, h.fungsi_id, h.modul);
+      // v1.63 — Referensi lewat fungsi: tidak pernah buat/ubah; lihat
+      // hanya Pejabat/Operator Registrasi (PK biasa tanpa menu).
+      if (h.modul === 'referensi') {
+        submit = 0; edit = 0;
+        if (!['PEJABAT', 'OPERATOR_REGISTRASI'].includes(kode)) lihat = 0;
+      }
+      if (lihat !== h.boleh_lihat || submit !== h.boleh_submit || edit !== h.boleh_edit) {
+        db.prepare('UPDATE fungsi_hak SET boleh_lihat=?, boleh_submit=?, boleh_edit=? WHERE fungsi_id=? AND modul=?')
+          .run(lihat, submit, edit, h.fungsi_id, h.modul);
         diubah++;
       }
     }
@@ -1061,6 +1072,9 @@ function migrateV147() {
       const upsPend = db.prepare(`INSERT INTO fungsi_hak (fungsi_id,modul,boleh_lihat,boleh_submit,boleh_edit,boleh_hapus) VALUES (?,?,?,?,?,0)
         ON CONFLICT(fungsi_id,modul) DO UPDATE SET boleh_lihat=1, boleh_submit=1`);
       upsPend.run(sid(op.id), 'pendampingan', 1, 1, 0);
+      // v1.63 — Operator Registrasi boleh melihat Referensi (baca-saja).
+      db.prepare(`INSERT INTO fungsi_hak (fungsi_id,modul,boleh_lihat,boleh_submit,boleh_edit,boleh_hapus) VALUES (?, 'referensi', 1, 0, 0, 0)
+        ON CONFLICT(fungsi_id,modul) DO UPDATE SET boleh_lihat=1, boleh_submit=0, boleh_edit=0, boleh_hapus=0`).run(sid(op.id));
     }
     if (diubah) console.log(`Migrasi v1.47: ${diubah} baris hak fungsi yang melanggar aturan inti peran/alur dicabut`);
   } catch (e) { console.log('Migrasi v1.47 fungsi dilewati:', e.message); }
@@ -2727,6 +2741,42 @@ function requireAdminTuSaja(aksi) {
     next();
   };
 }
+// v1.63 — Referensi berperan (keputusan Fayhsa 15 Des 2026): menu
+// Referensi hanya Admin TU (kelola penuh) + pejabat/Registrasi
+// baca-saja; PK tidak perlu melihat menu ini. Lantai server ini
+// berjalan sebelum matriks, jadi matriks/fungsi lama tidak bisa
+// membukanya; matriks yang lebih ketat tetap dihormati sesudahnya.
+// Pilihan dropdown form memakai endpoint baca form terpisah
+// (/api/ref-form/*, semua user login) — form PK tidak ikut tertutup.
+const PERAN_LIHAT_REFERENSI_V163 = ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'ADMIN_TU'];
+function bolehLihatReferensi(user) {
+  return !!user && (PERAN_LIHAT_REFERENSI_V163.includes(user.peran)
+    || punyaFungsi(user.id, 'OPERATOR_REGISTRASI'));
+}
+function bolehKelolaReferensi(user) {
+  return !!user && user.peran === 'ADMIN_TU';
+}
+function requireLihatReferensi(req, res, next) {
+  if (!bolehLihatReferensi(req.user)) {
+    return res.status(403).json({ error: 'Menu Referensi khusus pejabat, Registrasi, dan Admin TU. Pilihan pada form tetap bisa Anda pakai seperti biasa.' });
+  }
+  if (bolehAkses(req.user, 'referensi', 'lihat') === false
+    && !punyaFungsi(req.user.id, 'OPERATOR_REGISTRASI')) {
+    return res.status(403).json({ error: 'Menu Referensi sedang tidak aktif untuk akun Anda. Hubungi Admin TU bila perlu.' });
+  }
+  next();
+}
+function requireKelolaReferensi(aksi) {
+  return (req, res, next) => {
+    if (!bolehKelolaReferensi(req.user)) {
+      return res.status(403).json({ error: 'Data Referensi hanya dikelola Admin TU. Pejabat dan Registrasi hanya melihat.' });
+    }
+    if (bolehAkses(req.user, 'referensi', aksi) === false) {
+      return res.status(403).json({ error: 'Hak kelola Referensi sedang tidak aktif untuk akun Anda.' });
+    }
+    next();
+  };
+}
 // Keputusan Sidang TPP: pejabat berwenang yang memutus (Kepala/Kasi/
 // Kasubsi Bimkemas, definisi existing POST /api/sidang) atau Operator
 // TPP yang mencatat keputusan sidang. PK penulis/pemilik kasus tidak
@@ -3548,6 +3598,25 @@ app.get('/api/hak-akses/saya', requireAuth, (req, res) => {
       hapus: !!r.boleh_hapus || !!(f && f.hapus),
     } : null;
   }
+  // v1.63 — lantai Referensi di hak efektif: PK biasa tidak pernah
+  // lihat/kelola walau baris matriks/fungsi lama masih memberi;
+  // kelola hanya Admin TU. Operator Registrasi tetap lihat saja.
+  if (out.referensi) {
+    const r = out.referensi;
+    out.referensi = {
+      lihat: bolehLihatReferensi(req.user) && r.lihat,
+      buat: bolehKelolaReferensi(req.user) && r.buat,
+      ubah: bolehKelolaReferensi(req.user) && r.ubah,
+      hapus: bolehKelolaReferensi(req.user) && r.hapus,
+    };
+  } else {
+    out.referensi = {
+      lihat: bolehLihatReferensi(req.user),
+      buat: bolehKelolaReferensi(req.user),
+      ubah: bolehKelolaReferensi(req.user),
+      hapus: bolehKelolaReferensi(req.user),
+    };
+  }
   res.json({ peran: req.user.peran, modul: out });
 });
 // node:sqlite (DatabaseSync) tidak punya db.transaction() seperti
@@ -3655,6 +3724,14 @@ app.put('/api/fungsi/:id/hak', requireAuth, requireRoles('ADMIN_TU'), (req, res)
     }
     if (h.modul === 'sidang' && !['OPERATOR_TPP', 'PEJABAT'].includes(f.kode) && (v.submit || v.edit)) {
       return res.status(400).json({ error: 'Ditolak: hak buat/ubah Sidang TPP hanya untuk fungsi Operator TPP/Pejabat (aturan inti peran/alur)' });
+    }
+    // v1.63 — Referensi tidak pernah dikelola lewat fungsi; lihat
+    // hanya Pejabat/Operator Registrasi.
+    if (h.modul === 'referensi' && (v.submit || v.edit)) {
+      return res.status(400).json({ error: 'Ditolak: Data Referensi hanya dikelola Admin TU (aturan inti peran/alur)' });
+    }
+    if (h.modul === 'referensi' && v.lihat && !['PEJABAT', 'OPERATOR_REGISTRASI'].includes(f.kode)) {
+      return res.status(400).json({ error: 'Ditolak: menu Referensi hanya untuk pejabat, Registrasi, dan Admin TU (aturan inti peran/alur)' });
     }
     normal.push({ modul: h.modul, ...v });
   }
@@ -5616,7 +5693,7 @@ const REF_TABLES = {
   jenis_litmas: { table: 'jenis_litmas', cols: ['kode', 'nama', 'hari_kerja', 'tahap', 'kategori'] },
   mitra: { table: 'mitra', cols: ['nama', 'jenis', 'alamat', 'kecamatan_id'] },
 };
-app.get('/api/ref/alasan-pencabutan', requireAuth, (req, res) => {
+const bacaAlasanPencabutan = (req, res) => {
   // Alasan pencabutan (Permenkumham 7/2022 Pasal 139) — daftar tetap.
   res.json([
     'Menimbulkan keresahan di masyarakat',
@@ -5625,7 +5702,11 @@ app.get('/api/ref/alasan-pencabutan', requireAuth, (req, res) => {
     'Tidak mengikuti/mematuhi program pembimbingan Bapas',
     'Klien pelimpahan tidak hadir/tidak teregistrasi 30 hari sejak surat pelimpahan diterbitkan',
   ]);
-});
+};
+// v1.63 — pilihan form untuk semua user login; jalur daftar Referensi
+// tetap bergerbang menu (PK 403 di /api/ref/*).
+app.get('/api/ref-form/alasan-pencabutan', requireAuth, bacaAlasanPencabutan);
+app.get('/api/ref/alasan-pencabutan', requireAuth, requireLihatReferensi, bacaAlasanPencabutan);
 // v1.33 — menu Laporan & Statistik khusus PK hanya kebutuhan PK yang
 // login (aturan Fayhsa 12 Des 2026 14:13 WIB): rekap per PK, Buku
 // Register, Penutupan + Dasar Hukum, rekap per seksi, dan tabel rekap
@@ -5675,7 +5756,8 @@ const REF_BARU = {
   // v1.22 — penerbit dasar hukum (Q4): dikelola ADMIN_TU lewat Data Referensi.
   'penerbit-dasar-hukum': { table: 'ref_penerbit_dasar_hukum', cols: ['nama'], order: 'id', searchCols: ['nama'] },
 };
-const REF_BARU_ROLES = ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'ADMIN_TU'];
+// v1.63 — kelola Referensi hanya Admin TU (requireKelolaReferensi);
+// daftar lama Kepala/Kasi/Kasubsi Registrasi tidak lagi mengelola.
 // v1.7 — duplikat referensi (case-insensitive) ditolak dengan pesan jelas.
 // tindak-pidana: kunci = pasal + undang-undang; jenis-litmas: kunci = kode
 // (bila ada) atau jenis + kelompok; sisanya: kunci = nama.
@@ -5735,7 +5817,12 @@ function isiDefaultRef(table, cols, vals) {
   return { cols: outCols, vals: outVals };
 }
 for (const [key, cfg] of Object.entries(REF_BARU)) {
-  app.get(`/api/ref/${key}`, requireAuth, requireMatrix('referensi', 'lihat'), (req, res) => {
+  // v1.63 — satu handler baca, dua pintu: /api/ref/* = daftar menu
+  // Referensi (pejabat/Registrasi/Admin TU; PK 403), /api/ref-form/* =
+  // pilihan dropdown form (semua user login, termasuk PK). Jalur form
+  // tindak pidana selalu perilaku untuk_form (Aktif + Historis hanya
+  // bila nomor pasal lama diketik persis).
+  const bacaRefBaru = (untukForm) => (req, res) => {
     const q = (req.query.q || '').trim();
     const filterKolom = { 'tindak-pidana': ['kategori', 'undang_undang', 'perlu_dilengkapi', 'status', 'dasar_hukum'], 'upt-aph': ['jenis'], 'jenis-litmas': ['kelompok'] };
     let sqlWhere = '1=1', sqlParams = [];
@@ -5752,7 +5839,7 @@ for (const [key, cfg] of Object.entries(REF_BARU)) {
     // ditawarkan. Menu Data Referensi tanpa param ini tetap melihat
     // semua lapis.
     let urutan = cfg.order;
-    if (key === 'tindak-pidana' && req.query.untuk_form === '1') {
+    if (key === 'tindak-pidana' && (untukForm || req.query.untuk_form === '1')) {
       if (/^\d+[A-Za-z]?$/.test(q)) {
         sqlWhere += " AND (COALESCE(status,'AKTIF')='AKTIF' OR (status='HISTORIS' AND UPPER(COALESCE(pasal,''))=UPPER(?)))";
         sqlParams.push(q);
@@ -5783,8 +5870,10 @@ for (const [key, cfg] of Object.entries(REF_BARU)) {
     const { page, limit, offset } = pageParams(req);
     const rows = db.prepare(`SELECT * FROM ${cfg.table} WHERE ${sqlWhere} ORDER BY ${urutan} LIMIT ? OFFSET ?`).all(...sqlParams, limit, offset);
     res.json({ rows: lengkapiPadanan(rows), total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) });
-  });
-  app.post(`/api/ref/${key}`, requireAuth, requireMatrix('referensi', 'buat', ...REF_BARU_ROLES), (req, res) => {
+  };
+  app.get(`/api/ref/${key}`, requireAuth, requireLihatReferensi, bacaRefBaru(false));
+  app.get(`/api/ref-form/${key}`, requireAuth, bacaRefBaru(true));
+  app.post(`/api/ref/${key}`, requireAuth, requireKelolaReferensi('buat'), (req, res) => {
     if (key === 'jenis-litmas') return res.status(400).json({ error: 'Kode Litmas lama hanya riwayat baca-saja — jenis Litmas resmi dikelola di tab Jenis Litmas (satu tabel referensi).' });
     const b = req.body || {};
     if (key === 'tindak-pidana' && pasal114UU35(b.pasal, b.undang_undang)
@@ -5813,7 +5902,7 @@ for (const [key, cfg] of Object.entries(REF_BARU)) {
       res.json({ ok: true, id: info.lastInsertRowid });
     } catch (e) { console.error('POST /api/ref simpan gagal:', e); res.status(400).json({ error: 'Gagal menyimpan data referensi. Kemungkinan data sudah ada — periksa kembali atau hubungi Admin TU.' }); }
   });
-  app.put(`/api/ref/${key}/:id`, requireAuth, requireMatrix('referensi', 'ubah', ...REF_BARU_ROLES), (req, res) => {
+  app.put(`/api/ref/${key}/:id`, requireAuth, requireKelolaReferensi('ubah'), (req, res) => {
     if (key === 'jenis-litmas') return res.status(400).json({ error: 'Kode Litmas lama hanya riwayat baca-saja — jenis Litmas resmi dikelola di tab Jenis Litmas (satu tabel referensi).' });
     const b = req.body || {};
     const lama = db.prepare(`SELECT * FROM ${cfg.table} WHERE id=?`).get(req.params.id);
@@ -5842,13 +5931,13 @@ for (const [key, cfg] of Object.entries(REF_BARU)) {
     if (key === 'tindak-pidana') petaNamaTP = null;
     res.json({ ok: true });
   });
-  app.delete(`/api/ref/${key}/:id`, requireAuth, requireMatrix('referensi', 'hapus', ...REF_BARU_ROLES), (req, res) => {
+  app.delete(`/api/ref/${key}/:id`, requireAuth, requireKelolaReferensi('hapus'), (req, res) => {
     if (key === 'jenis-litmas') return res.status(400).json({ error: 'Kode Litmas lama hanya riwayat baca-saja — jenis Litmas resmi dikelola di tab Jenis Litmas (satu tabel referensi).' });
     try { db.prepare(`DELETE FROM ${cfg.table} WHERE id=?`).run(req.params.id); if (key === 'tindak-pidana') petaNamaTP = null; res.json({ ok: true }); }
     catch (e) { res.status(400).json({ error: 'Tidak bisa dihapus: masih dipakai data lain' }); }
   });
 }
-app.get('/api/ref/tindak-pidana/meta', requireAuth, (req, res) => {
+app.get('/api/ref/tindak-pidana/meta', requireAuth, requireLihatReferensi, (req, res) => {
   const kategori = db.prepare('SELECT kategori, COUNT(*) jumlah FROM ref_tindak_pidana GROUP BY kategori ORDER BY kategori').all();
   const uu = db.prepare("SELECT undang_undang, COUNT(*) jumlah FROM ref_tindak_pidana WHERE undang_undang IS NOT NULL AND undang_undang<>'' GROUP BY undang_undang ORDER BY jumlah DESC").all();
   const total = db.prepare('SELECT COUNT(*) c FROM ref_tindak_pidana').get().c;
@@ -5856,20 +5945,22 @@ app.get('/api/ref/tindak-pidana/meta', requireAuth, (req, res) => {
   const perStatus = db.prepare('SELECT dasar_hukum, status, COUNT(*) jumlah FROM ref_tindak_pidana GROUP BY dasar_hukum, status ORDER BY dasar_hukum, status').all();
   res.json({ kategori, uu, total, perluDilengkapi, kategoriNama: KATEGORI_TP, perStatus });
 });
-app.get('/api/ref/jenis-litmas/meta', requireAuth, (req, res) => {
+app.get('/api/ref/jenis-litmas/meta', requireAuth, requireLihatReferensi, (req, res) => {
   const kelompok = db.prepare('SELECT kelompok, COUNT(*) jumlah FROM ref_jenis_litmas GROUP BY kelompok ORDER BY kelompok').all();
   const total = db.prepare('SELECT COUNT(*) c FROM ref_jenis_litmas').get().c;
   const tanpaKode = db.prepare("SELECT COUNT(*) c FROM ref_jenis_litmas WHERE kode IS NULL OR kode=''").get().c;
   res.json({ kelompok, total, tanpaKode });
 });
-app.get('/api/ref/:type', requireAuth, requireMatrix('referensi', 'lihat'), (req, res) => {
+const bacaRefLama = (req, res) => {
   if (req.params.type === 'tindak_pidana') return res.status(400).json({ error: 'Referensi tindak pidana satu pintu: gunakan tab Tindak Pidana (Pasal).' });
   const r = REF_TABLES[req.params.type];
   if (!r) return res.status(404).json({ error: 'Referensi tidak dikenal' });
   const rows = db.prepare(`SELECT * FROM ${r.table} ORDER BY id`).all();
   res.json(rows);
-});
-app.post('/api/ref/:type', requireAuth, requireMatrix('referensi', 'buat', ...REF_BARU_ROLES), (req, res) => {
+};
+app.get('/api/ref/:type', requireAuth, requireLihatReferensi, bacaRefLama);
+app.get('/api/ref-form/:type', requireAuth, bacaRefLama);
+app.post('/api/ref/:type', requireAuth, requireKelolaReferensi('buat'), (req, res) => {
   if (req.params.type === 'tindak_pidana') return res.status(400).json({ error: 'Referensi tindak pidana satu pintu: gunakan tab Tindak Pidana (Pasal).' });
   const r = REF_TABLES[req.params.type];
   if (!r) return res.status(404).json({ error: 'Referensi tidak dikenal' });
@@ -5881,7 +5972,7 @@ app.post('/api/ref/:type', requireAuth, requireMatrix('referensi', 'buat', ...RE
 });
 // v1.15 — PUT generik untuk jenis lama (dipakai editor tab Referensi).
 // Sebelum v1.15 jenis lama hanya bisa tambah + hapus; ubah tidak ada.
-app.put('/api/ref/:type/:id', requireAuth, requireMatrix('referensi', 'ubah', ...REF_BARU_ROLES), (req, res) => {
+app.put('/api/ref/:type/:id', requireAuth, requireKelolaReferensi('ubah'), (req, res) => {
   if (req.params.type === 'tindak_pidana') return res.status(400).json({ error: 'Referensi tindak pidana satu pintu: gunakan tab Tindak Pidana (Pasal).' });
   const r = REF_TABLES[req.params.type];
   if (!r) return res.status(404).json({ error: 'Referensi tidak dikenal' });
@@ -5892,7 +5983,7 @@ app.put('/api/ref/:type/:id', requireAuth, requireMatrix('referensi', 'ubah', ..
   db.prepare(`UPDATE ${r.table} SET ${r.cols.map(c => `${c}=?`).join(',')} WHERE id=?`).run(...vals, req.params.id);
   res.json({ ok: true });
 });
-app.delete('/api/ref/:type/:id', requireAuth, requireMatrix('referensi', 'hapus', ...REF_BARU_ROLES), (req, res) => {
+app.delete('/api/ref/:type/:id', requireAuth, requireKelolaReferensi('hapus'), (req, res) => {
   if (req.params.type === 'tindak_pidana') return res.status(400).json({ error: 'Referensi tindak pidana satu pintu: gunakan tab Tindak Pidana (Pasal).' });
   const r = REF_TABLES[req.params.type];
   if (!r) return res.status(404).json({ error: 'Referensi tidak dikenal' });
