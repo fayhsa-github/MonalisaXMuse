@@ -31,9 +31,9 @@ const configInstansi = require(path.join(akar, 'lib', 'config-instansi.js'));
 console.log('== Sintaks + versi + config statis ==');
 cek('node --check server.js + app.js + lib/config-instansi.js',
   nodeCheck('server.js') && nodeCheck('public/app.js') && nodeCheck('lib/config-instansi.js'));
-cek('APP_VERSION tepat satu definisi = v1.47',
+cek('APP_VERSION tepat satu definisi = v1.48',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.47';"));
+  && app.includes("const APP_VERSION = 'v1.48';"));
 cek('.gitignore menutup config lokal, contoh boleh di repo',
   /^config-instansi\.json$/m.test(gitignore) && !/^config-instansi\.contoh\.json$/m.test(gitignore)
   && existsSync('config-instansi.contoh.json'));

@@ -466,6 +466,8 @@ CREATE TABLE IF NOT EXISTS penjamin (
   tgl_daftar TEXT,
   kelurahan TEXT,
   kecamatan TEXT,
+  agama TEXT,
+  pendidikan_terakhir TEXT,
   created_at TEXT DEFAULT (datetime('now','localtime'))
 );
 

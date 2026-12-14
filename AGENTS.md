@@ -1150,6 +1150,98 @@ dashboard DB terintegrasi identik sebelum/sesudah).
   (Selesai berbukti + edit data lewat revisi) dan v142 (placeholder
   modal Tambah Litmas yang dihapus).
 
+## Definisi v1.48 — Rapikan Wizard Registrasi (APP_VERSION v1.48)
+Keputusan Fayhsa 14 Des 2026 dari simulasi HP. Aturan v1.47 tetap
+(registrasi hanya Bagian Registrasi/Kasubsi Registrasi/Operator
+Registrasi + Admin TU pengecualian sistem, assign pembimbingan wajib
+dasar hukum/SK tertaut `registrasi_id`, menu Litmas tampil saja,
+Kepala baca-saja user); dashboard DB terintegrasi tidak berubah.
+- **Wizard 4 langkah**: Data Klien → Penjamin → Assign Layanan →
+  Penunjukan PK & Tugas. Langkah penerimaan tersendiri dihapus;
+  isian penerimaan (jenis masuk, jenis penyerahan, pemohon/asal,
+  tanggal diterima, petugas penerima, lokasi serah terima, catatan,
+  dasar hukum SK/putusan, checklist verifikasi, tombol Tolak Berkas)
+  tampil dan tersimpan pas di langkah Assign Layanan, sebelum assign
+  (checklist boleh disimpan selama registrasi berjalan — gerbang fase
+  v1.38 di luar itu tetap). Baris registrasi dibuat saat Data Klien
+  disimpan, jadi antrean tetap jalan dan registrasi baru langsung
+  masuk Data Klien. Data penerimaan lama tetap tersimpan/terbaca di
+  Detail Registrasi; tanpa migrasi/hapus data.
+- **Klien sudah ada**: awal langkah Data Klien ada pilihan jelas
+  "Klien baru" vs "Klien sudah ada" (picker pencarian existing);
+  memilih klien lama mengikat registrasi ke klien itu (endpoint ikat
+  existing, gerbang Bagian Registrasi/Admin TU, klien terarsip
+  ditolak 409), ringkasan nama/nomor register/kategori/status tampil,
+  lanjut Penjamin → Assign Layanan untuk layanan/kedudukan baru.
+  Satu klien satu nomor register — tidak ada klien/nomor baru; jalur
+  duplikat NIK 409 tetap dan kini lanjut ke Penjamin. Ikatan klien
+  tidak bisa dipindahkan sesudah registrasi SELESAI/DITOLAK atau
+  sesudah ada kedudukan/layanan/tugas tertaut (409); ikat pertama
+  kali dan idempoten klien yang sama tetap jalan.
+- **Penjamin existing**: langkah Penjamin menampilkan penjamin klien
+  itu (aktif + riwayat) untuk dipilih/dipakai lagi ("Pakai penjamin
+  ini" mengaktifkannya untuk perkara ini lewat PUT penjamin existing)
+  plus form "Penjamin baru". Penjamin boleh beda tiap perkara;
+  riwayat disimpan — yang lama menjadi Tidak Aktif, tidak
+  dihapus/ditimpa, baik saat memilih existing maupun menambah baru.
+  Klien baru tetap form baru. Gerbang Bagian Registrasi/Admin TU.
+- **Tahap otomatis/turunan**: klien terikat = TERDAFTAR, penjamin
+  ada/dipilih/dilewati beralasan = PENJAMIN, layanan ter-assign =
+  LAYANAN, PK ditugaskan = PK_DITUGASKAN, penutup wizard = SELESAI,
+  DITOLAK beralasan dari tahap aktif. Handler ikat klien/penjamin/
+  assign/tugas menyinkronkan tahap tersimpan (tidak pernah mundur,
+  terminal tidak disentuh); GET antrean/detail menampilkan tahap
+  turunan (`tahapTurunanRegistrasi`, tidak mundur dari tersimpan).
+  Registrasi lama DITERIMA/VERIFIKASI_DOKUMEN dipetakan tampil
+  DITERIMA dan lanjut wizard dari Data Klien (Penjamin bila klien
+  sudah terikat); baris lama tidak ditulis ulang massal, hitungan
+  antrean/dashboard menggabungkan VERIFIKASI_DOKUMEN ke DITERIMA.
+- **Tidak ada ubah tahap manual**: dropdown "Ubah tahap" Detail
+  Registrasi dihapus, Detail menampilkan tahap saat ini (turunan) +
+  tombol Tolak Berkas beralasan untuk Bagian Registrasi/Admin TU.
+  `PUT /api/registrasi/:id/tahap` hanya menerima DITOLAK beralasan,
+  tahap yang sudah tercapai menurut fakta (idempoten jalur wizard),
+  PENJAMIN dengan lewati-penjamin beralasan, SELESAI sesudah PK
+  ditugaskan, dan VERIFIKASI_DOKUMEN lama sebagai no-op; lompatan
+  manual lain ditolak 400.
+- **Identitas samakan CSV + alamat kelurahan otomatis** (tambahan
+  Fayhsa 14 Des 2026 dari screenshot Penjamin): isian identitas klien
+  dan penjamin wizard mengikuti kolom identitas CSV Litmas/
+  Pembimbingan existing — klien: nama, JK, agama, tempat/tgl lahir,
+  pendidikan, pekerjaan, minat dan bakat (kolom baru
+  `klien.minat_bakat`), alamat jalan + kelurahan, no HP (NIK/
+  kewarganegaraan/kategori tetap); penjamin: nama, hubungan, agama
+  (baru `penjamin.agama`), tempat/tgl lahir, pendidikan (baru
+  `penjamin.pendidikan_terakhir`), pekerjaan, alamat jalan +
+  kelurahan, no HP (+ KTP/KK/pernyataan existing). Usia turunan tgl
+  lahir; nomor register/status/PK/tahap turunan sistem; kolom
+  perkara/pidana CSV (pasal, vonis, ekspirasi, putusan, dsb.) urusan
+  langkah perkara/assign/dasar hukum, bukan identitas. Alamat cukup
+  pilih kelurahan + alamat jalan: kecamatan/kota/provinsi keluar
+  otomatis dari referensi wilayah (form klien wizard registrasi +
+  tambah klien manual, dan penjamin; server menurunkan ulang supaya
+  konsisten, nilai lama tersimpan tetap tampil). Daftar penjamin
+  existing menampilkan nama + hubungan/alamat/kelurahan/kecamatan/
+  no HP/status/agama/pendidikan/pekerjaan. Blok jenis penyerahan/
+  lokasi, cap sidik jari, tahapan SLA + tanggal manual, dan catatan
+  penjamin tahap Litmas tidak tampil di bagian Penjamin/Alamat &
+  Penjamin — penyerahan/lokasi di Assign Layanan; tanggal tahapan
+  (terima/daftar/tunjuk PK/pengenalan) dicatat otomatis server dari
+  kejadian wizard, data existing tetap terbaca di Profil/Detail.
+- **Dropdown bisa-diketik tidak ketimpa kartu**: kartu beranimasi
+  membentuk konteks tumpuk sendiri sehingga daftar pilihan di kartu
+  lama kalah dari kartu berikutnya; CSS mengangkat kartu/wadah
+  wizard/toolbar yang sedang membuka dropdown/saran klien
+  (`:has(.ss-wrap.terbuka)` z-index 90) tanpa mengubah perilaku.
+- Uji: `node tools/test-v148.mjs` (statis wizard 4 langkah + tanpa
+  dropdown ubah tahap + CSS dropdown; alur API klien baru dan klien
+  existing, penjamin existing/baru riwayat utuh, tahap otomatis,
+  registrasi lama VERIFIKASI_DOKUMEN lanjut, penolakan beralasan,
+  PK/Kepala ditolak, assign pembimbingan tanpa dasar hukum ditolak,
+  dashboard salinan DB terintegrasi). Suite lama disesuaikan hanya
+  kunci APP_VERSION v1.48; cek v1.47 "LAYANAN sesudah penjamin"
+  superseded definisi tahap v1.48 (penjamin = PENJAMIN).
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

@@ -27,9 +27,9 @@ const app = readFileSync('public/app.js', 'utf8');
 
 console.log('== Sintaks + versi + UI statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.47',
+cek('APP_VERSION tepat satu definisi = v1.48',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.47';"));
+  && app.includes("const APP_VERSION = 'v1.48';"));
 cek('tombol "+ Tambah Litmas" hilang dari menu Litmas + Profil 360',
   !app.includes('+ Tambah Litmas') && !app.includes('openLitmasAddModal'));
 cek('UI Perbarui = pelaksanaan berbukti + Revisi Data Registrasi',
@@ -219,8 +219,11 @@ console.log('== Sandbox peran/alur ==');
     cek('Kasubsi Registrasi daftar penjamin boleh', penjamin.ok, penjamin.teks.slice(0, 160));
     cek('Kepala daftar penjamin ditolak 403',
       (await api(sv.base, kepala.cookie, 'POST', `/api/klien/${klien1Id}/penjamin`, { nama: 'Penjamin Bajakan', hubungan: 'X' })).status === 403);
-    cek('LAYANAN sesudah penjamin boleh',
-      (await api(sv.base, kasubsiReg.cookie, 'PUT', `/api/registrasi/${regId}/tahap`, { tahap: 'LAYANAN' })).ok);
+    // v1.48: tahap otomatis — sesudah penjamin tahapnya PENJAMIN,
+    // LAYANAN hanya sesudah assign layanan (lompat manual ditolak).
+    cek('sesudah penjamin tahap otomatis PENJAMIN, lompat LAYANAN ditolak',
+      (await api(sv.base, kasubsiReg.cookie, 'PUT', `/api/registrasi/${regId}/tahap`, { tahap: 'LAYANAN' })).status === 400
+      && ((await api(sv.base, kasubsiReg.cookie, 'GET', `/api/registrasi/${regId}`)).json || {}).tahap === 'PENJAMIN');
 
     console.log('== Assign pembimbingan wajib dasar hukum/SK ==');
     cek('assign Pembimbingan tanpa registrasi_id ditolak 400',
