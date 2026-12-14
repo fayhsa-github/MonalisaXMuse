@@ -108,6 +108,7 @@ CREATE TABLE IF NOT EXISTS litmas (
 CREATE TABLE IF NOT EXISTS pendampingan (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+  kedudukan_id INTEGER REFERENCES kedudukan_hukum(id),
   no_register TEXT UNIQUE,
   jenis TEXT NOT NULL,
   no_surat_masuk TEXT,
@@ -164,6 +165,7 @@ CREATE TABLE IF NOT EXISTS pelanggaran (
 CREATE TABLE IF NOT EXISTS kerja_sosial (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+  kedudukan_id INTEGER REFERENCES kedudukan_hukum(id),
   mitra_id INTEGER REFERENCES mitra(id),
   total_jam INTEGER NOT NULL CHECK (total_jam BETWEEN 8 AND 240),
   jam_selesai INTEGER NOT NULL DEFAULT 0,
@@ -535,6 +537,7 @@ CREATE TABLE IF NOT EXISTS izin (
 CREATE TABLE IF NOT EXISTS pengawasan (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+  kedudukan_id INTEGER REFERENCES kedudukan_hukum(id),
   jenis_pengawasan TEXT NOT NULL CHECK (jenis_pengawasan IN ('Berkala','Insidentil','Berbasis Risiko','Terpadu')),
   judul TEXT,
   risiko_saat TEXT CHECK (risiko_saat IN ('Rendah','Sedang','Tinggi')),

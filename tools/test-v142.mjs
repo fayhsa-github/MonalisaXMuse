@@ -50,9 +50,9 @@ console.log('== Sintaks + versi ==');
 cek('node --check server.js', nodeCheck('server.js'));
 cek('node --check public/app.js', nodeCheck('public/app.js'));
 cek('node --check lib/sprint-apps-script.js', nodeCheck('lib/sprint-apps-script.js'));
-cek('APP_VERSION tepat satu definisi = v1.48',
+cek('APP_VERSION tepat satu definisi = v1.49 (naik dari v1.48)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.48';"));
+  && app.includes("const APP_VERSION = 'v1.49';"));
 
 console.log('== Unit: kode + format nomor Litmas standar (fungsi asli diekstrak) ==');
 {

@@ -32,9 +32,9 @@ console.log('== Sintaks + versi + definisi statis ==');
 cek('node --check server.js + app.js + skrip bertahap',
   nodeCheck('server.js') && nodeCheck('public/app.js')
   && nodeCheck('tools/perbaikan-data-bertahap.mjs'));
-cek('APP_VERSION tepat satu definisi = v1.48',
+cek('APP_VERSION tepat satu definisi = v1.49 (naik dari v1.48)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.48';"));
+  && app.includes("const APP_VERSION = 'v1.49';"));
 cek('server: lima kategori turunan + endpoint ringkasan/daftar',
   ['PK_KOSONG', 'EKSPIRASI_KOSONG', 'PENJAMIN_KOSONG', 'KECAMATAN_KOSONG', 'TGL_LAHIR_KOSONG']
     .every(k => srv.includes(`kode: '${k}'`))

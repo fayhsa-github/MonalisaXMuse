@@ -170,6 +170,14 @@ try {
 } catch (e) { /* setelan lama tetap jalan */ }
 db.exec(fs.readFileSync(path.join(__dirname, 'db', 'schema.sql'), 'utf8'));
 
+// Kedalaman transaksi reentrant (jalankanTransaksi di bawah) harus
+// terinisialisasi SEBELUM migrasi mana pun jalan: backfill alur
+// migrasi v1.11 memanggil jalankanTransaksi saat start, dan `let`
+// yang dideklarasikan belakangan membuat start DB segar gagal
+// dengan "Cannot access 'kedalamanTransaksi' before initialization"
+// (temuan simulasi Fayhsa 14 Des 2026).
+let kedalamanTransaksi = 0;
+
 // v1.46 — wilayah kerja dari config instansi, HANYA bila file config
 // ada (Bapas lain / instance kedua): provinsi/kota/kecamatan/kelurahan
 // config ditambahkan idempoten menurut nama, data lama tidak dihapus
@@ -1882,6 +1890,27 @@ function migrateV148() {
 }
 migrateV148();
 
+// ---------- v1.49 — Layanan satu pintu (tahap 1) ----------
+// Catatan kerja menu (pendampingan/pengawasan/kerja sosial) tertaut
+// episode assign-nya (kedudukan_id; after_care sudah punya sejak
+// awal) supaya assign wizard membuat catatan kerjanya dan Monitoring
+// menurunkan status dari aktivitasnya. Data lama NULL = historis,
+// tidak di-backfill/ditautkan menebak.
+function migrateV149() {
+  const tambah = (tabel) => {
+    try {
+      const cols = db.prepare(`PRAGMA table_info(${tabel})`).all().map(c => c.name);
+      if (cols.length && !cols.includes('kedudukan_id')) {
+        db.exec(`ALTER TABLE ${tabel} ADD COLUMN kedudukan_id INTEGER REFERENCES kedudukan_hukum(id)`);
+        console.log(`Migrasi v1.49: ${tabel}.kedudukan_id ditambahkan`);
+      }
+      if (cols.length) db.exec(`CREATE INDEX IF NOT EXISTS idx_${tabel}_kedudukan ON ${tabel}(kedudukan_id)`);
+    } catch (e) { /* abaikan */ }
+  };
+  tambah('pendampingan'); tambah('pengawasan'); tambah('kerja_sosial');
+}
+migrateV149();
+
 // ---------- v1.43 — Performa Beranda + Litmas (temuan audit F13) ----------
 // Indeks komposit untuk jalur panas: filter status Litmas, predikat
 // turunan keaktifan, antrean anev/alur, Buku Register, agenda.
@@ -2141,7 +2170,8 @@ function registrasiDasarHukum(klienId, registrasiId) {
   return { reg };
 }
 function adalahAssignPembimbingan(jenisLayanan) {
-  return jenisLayanan === 'Pembimbingan' || String(jenisLayanan || '').startsWith('Program Integrasi');
+  const j = String(jenisLayanan || '');
+  return j === 'Pembimbingan' || j.startsWith('Pembimbingan ') || j.startsWith('Program Integrasi');
 }
 // Bagian Registrasi bekerja atas semua klien (bukan hanya caseload
 // PK-nya) khusus di jalur registrasi; scope caseload PK lain tetap.
@@ -2527,7 +2557,7 @@ app.get('/api/hak-akses/saya', requireAuth, (req, res) => {
 });
 // node:sqlite (DatabaseSync) tidak punya db.transaction() seperti
 // better-sqlite3 — transaksi ditulis eksplisit BEGIN/COMMIT/ROLLBACK.
-let kedalamanTransaksi = 0;
+// kedalamanTransaksi dideklarasikan di atas, sebelum migrasi start.
 function jalankanTransaksi(fn) {
   // v1.42 — reentrant: pemanggilan bersarang (mis. generator nomor
   // Litmas di dalam transaksi assign/perbaikan) ikut transaksi luar,
@@ -5319,38 +5349,38 @@ function aktifkanKedudukan(klien, ked, userId) {
     .run(ked.program, statusKlien, klien.id);
   return { statusKlien };
 }
-app.post('/api/klien/:id/kedudukan', requireAuth, requireRegistrasi(), (req, res) => { // v1.47 kedudukan baru = assign layanan, hanya Bagian Registrasi/Admin TU
+app.post('/api/klien/:id/kedudukan', requireAuth, requireRegistrasi(), (req, res) => { // v1.47+v1.49 riwayat/koreksi hanya Bagian Registrasi/Admin TU
   const k = getKlienUntukRegistrasi(req.user, req.params.id);
   if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
   if (k === 'forbidden') return res.status(403).json({ error: 'Klien ini bukan caseload Anda / bukan seksi Anda' });
   const b = req.body || {};
   if (!b.program && !b.jenis) return res.status(400).json({ error: 'program wajib diisi' });
   const program = (b.program || b.jenis || '').toUpperCase();
-  // v1.22 §2.5: `tahap` kiriman klien DIABAIKAN — tahap selalu diturunkan
-  // dari keadaan (registrasi B1 / program / keputusan sidang).
-  const tahap = tahapKedudukan({ klien_id: k.id, program });
-  const status = b.status || 'Aktif';
   const jenis = b.jenis || jenisLayananDariProgram(program);
-  // v1.47 — kedudukan pembimbingan aktif (PB/CB/CMB) tidak bisa dibuat
-  // tanpa dasar hukum/SK tertaut registrasi.
-  let regDhKed = null;
-  if (status === 'Aktif' && ['PB', 'CB', 'CMB'].includes(program) && !String(jenis).startsWith('Litmas')) {
-    const cek = registrasiDasarHukum(k.id, b.registrasi_id);
-    if (cek.error) return res.status(400).json({ error: cek.error });
-    regDhKed = cek.reg;
+  // v1.49 — Tambah Kedudukan khusus pencatatan RIWAYAT/koreksi.
+  // Layanan yang masih berjalan hanya lahir dari Assign Layanan
+  // wizard registrasi; kedudukan "Litmas …" tanpa baris Litmas
+  // beneran (tanpa deadline, tidak masuk menu Litmas/anev) ditolak.
+  if (/^litmas/i.test(String(jenis).trim()) || /^litmas/i.test(String(b.program || '').trim())) {
+    return res.status(400).json({ error: 'Litmas tidak dicatat lewat Tambah Kedudukan — assign Litmas lewat wizard Registrasi (langkah Assign Layanan) supaya baris Litmas, deadline, dan alurnya terbentuk.' });
   }
-  const info = db.prepare('INSERT INTO kedudukan_hukum (klien_id,tahap,jenis,program,tgl_mulai,tgl_akhir,pk_id,status,created_by) VALUES (?,?,?,?,?,?,?,?,?)')
-    .run(sid(k.id), tahap, jenis, program, b.tgl_mulai || null, b.tgl_akhir || null, sid(b.pk_id || k.pk_id || null), status, sid(req.user.id));
-  let sinkron = null;
-  if (status === 'Aktif') {
-    // Kedudukan baru menjadi yang aktif: kedudukan Aktif sebelumnya ditutup
-    // (Selesai) agar hanya ada satu kedudukan aktif per klien.
-    db.prepare("UPDATE kedudukan_hukum SET status='Selesai' WHERE arsip_pada IS NULL AND klien_id IN (?, ?||\'.0\') AND id<>? AND status='Aktif'").run(sid(k.id), sid(k.id), info.lastInsertRowid);
-    sinkron = aktifkanKedudukan(k, { tahap, jenis, program }, req.user.id);
+  const status = b.status || 'Selesai';
+  if (status !== 'Selesai') {
+    return res.status(400).json({ error: 'Tambah Kedudukan hanya untuk riwayat yang sudah selesai — layanan yang masih berjalan di-assign lewat wizard Registrasi (langkah Assign Layanan).' });
   }
-  if (regDhKed) db.prepare('UPDATE registrasi SET kedudukan_id=?, klien_id=COALESCE(klien_id,?) WHERE id=?').run(sid(info.lastInsertRowid), sid(k.id), regDhKed.id);
-  logAkt(k.id, req.user.id, 'Kedudukan hukum ditambah', `${program} (${tahap}, ${status}) mulai ${b.tgl_mulai || '-'}` + (sinkron ? ` — klien kini ${sinkron.statusKlien}` : ''));
-  res.json({ ok: true, id: info.lastInsertRowid, tahap_turunan: tahap, ...(sinkron || {}) });
+  if (!b.tgl_mulai || !b.tgl_akhir) return res.status(400).json({ error: 'Riwayat kedudukan wajib tanggal mulai dan tanggal akhir.' });
+  if (b.tgl_akhir < b.tgl_mulai) return res.status(400).json({ error: 'Tanggal akhir riwayat tidak boleh sebelum tanggal mulai.' });
+  const alasan = b.alasan_riwayat || b.alasan_koreksi || b.alasan || null;
+  if (!alasan || !String(alasan).trim()) return res.status(400).json({ error: 'Alasan pencatatan riwayat/koreksi wajib diisi.' });
+  const tahap = tahapKedudukan({ klien_id: k.id, program });
+  // Penanda riwayat manual di legacy_json: bukan episode assign nyata,
+  // jadi tidak ikut Layanan Terpantau Monitoring dan tidak bisa
+  // di-Ubah Assign (pola riwayat impor).
+  const info = db.prepare('INSERT INTO kedudukan_hukum (klien_id,tahap,jenis,program,tgl_mulai,tgl_akhir,pk_id,status,created_by,legacy_json) VALUES (?,?,?,?,?,?,?,?,?,?)')
+    .run(sid(k.id), tahap, jenis, program, b.tgl_mulai, b.tgl_akhir, sid(b.pk_id || k.pk_id || null), 'Selesai', sid(req.user.id),
+      JSON.stringify({ riwayat_manual: true, alasan_riwayat: String(alasan).trim() }));
+  logAkt(k.id, req.user.id, 'Riwayat kedudukan dicatat', `${jenis} — ${program} (${tahap}, Selesai) ${b.tgl_mulai} s.d. ${b.tgl_akhir} — alasan: ${String(alasan).trim()}`);
+  res.json({ ok: true, id: info.lastInsertRowid, tahap_turunan: tahap, riwayat: true });
 });
 app.put('/api/klien/:id/kedudukan/:kid', requireAuth, requireRegistrasi(), (req, res) => { // v1.47 ubah kedudukan hanya Bagian Registrasi/Admin TU
   const k = getKlienUntukRegistrasi(req.user, req.params.id);
@@ -5362,6 +5392,31 @@ app.put('/api/klien/:id/kedudukan/:kid', requireAuth, requireRegistrasi(), (req,
   const b = req.body || {};
   const tglAkhir = b.tgl_akhir ?? ked.tgl_akhir;
   const status = b.status ?? ked.status;
+  // v1.49 — status kedudukan tidak diubah manual seenaknya: hanya
+  // menutup (Selesai/Dicabut/Dipindah ber-tanggal akhir, koreksi
+  // Registrasi) atau mengaktifkan lagi dengan gerbang dasar hukum
+  // v1.47 di bawah. PK/Kepala sudah ditolak requireRegistrasi.
+  if (!['Aktif', 'Selesai', 'Dicabut', 'Dipindah'].includes(status)) {
+    return res.status(400).json({ error: 'Status kedudukan tidak dikenal — status layanan berubah otomatis mengikuti aktivitasnya.' });
+  }
+  if (status !== 'Aktif' && status !== ked.status && !tglAkhir) {
+    return res.status(400).json({ error: 'Menutup kedudukan wajib tanggal akhir.' });
+  }
+  // Riwayat manual (Catat Riwayat Kedudukan) tidak bisa diaktifkan
+  // jadi layanan berjalan — itu jalan belakang melewati Assign
+  // Layanan (tanpa catatan kerja/alur/Monitoring). Satu-satunya
+  // pengecualian reaktivasi pembimbingan PB/CB/CMB ber-SK sah
+  // (aturan v1.47 di bawah); sesudah lolos gerbang SK penanda
+  // riwayat dibersihkan supaya episode berjalan itu terpantau.
+  let riwayatManualDiaktifkan = false;
+  if (status === 'Aktif' && ked.status !== 'Aktif' && ked.legacy_json) {
+    let riwayatManual = false;
+    try { riwayatManual = !!JSON.parse(ked.legacy_json).riwayat_manual; } catch (e) { /* legacy impor */ }
+    const pembimbinganSk = ['PB', 'CB', 'CMB'].includes(String(ked.program || '').toUpperCase())
+      && !/^litmas/i.test(String(ked.jenis || ''));
+    if (riwayatManual && !pembimbinganSk) return res.status(400).json({ error: 'Riwayat kedudukan tidak bisa diaktifkan — layanan yang masih berjalan di-assign lewat wizard Registrasi (langkah Assign Layanan).' });
+    riwayatManualDiaktifkan = riwayatManual && pembimbinganSk;
+  }
   // v1.47 (celah minor) — mereaktivasi kedudukan pembimbingan
   // (PB/CB/CMB, bukan kedudukan Litmas) dari Selesai/non-Aktif ke
   // Aktif sama dengan assign pembimbingan: wajib tautan dasar
@@ -5383,13 +5438,14 @@ app.put('/api/klien/:id/kedudukan/:kid', requireAuth, requireRegistrasi(), (req,
     }
   }
   db.prepare('UPDATE kedudukan_hukum SET tgl_akhir=?, status=? WHERE id=?').run(tglAkhir, status, ked.id);
+  if (riwayatManualDiaktifkan) db.prepare('UPDATE kedudukan_hukum SET legacy_json=NULL WHERE id=?').run(ked.id);
   // v1.22 §2.5: `tahap` kiriman klien DIABAIKAN; nilai tersimpan diselaraskan
   // ke tahap turunan saat ini (tampilan memakai turunan, bukan tersimpan).
   const tahapTurunan = tahapKedudukan(ked);
   if (tahapTurunan !== ked.tahap) db.prepare('UPDATE kedudukan_hukum SET tahap=? WHERE id=?').run(tahapTurunan, ked.id);
   let sinkron = null;
   if (status === 'Aktif' && ked.status !== 'Aktif') {
-    db.prepare("UPDATE kedudukan_hukum SET status='Selesai' WHERE arsip_pada IS NULL AND klien_id IN (?, ?||\'.0\') AND id<>? AND status='Aktif'").run(sid(k.id), sid(k.id), ked.id);
+    // v1.49 — layanan lain yang Aktif tidak ikut ditutup.
     sinkron = aktifkanKedudukan(k, { ...ked, tahap: tahapTurunan }, req.user.id);
   }
   logAkt(k.id, req.user.id, 'Kedudukan hukum diperbarui', `${ked.program} (${tahapTurunan}) — tgl_akhir ${tglAkhir || '-'}, status ${status}`);
@@ -5743,6 +5799,31 @@ app.post('/api/litmas', requireAuth, requireRegistrasi('litmas', 'buat'), (req, 
   // URUT/Lit.KODE/TANGGAL/BULAN_ROMAWI/TAHUN di dalam transaksi
   // penyimpanan (anti-bakar urutan); nomor kiriman petugas dihormati.
   const noPermintaanLitmas = (b.no_permintaan && String(b.no_permintaan).trim()) || null;
+  // v1.49 — Litmas satu pintu: jalur langsung ini diarahkan ke
+  // episode assign yang sama (kedudukan Litmas + baris Litmas +
+  // deadline + alur tertaut), bukan Litmas yatim tanpa kedudukan.
+  // Kolom kaya jalur ini (penjamin/pasal/penggalian) tetap tersimpan.
+  const kodeLitmasBaru = String(b.jenis_litmas || '').toUpperCase() || null;
+  const labelLitmasBaru = {
+    PB: 'Litmas PB', CB: 'Litmas CB', CMB: 'Litmas CMB', ASIMILASI: 'Litmas Asimilasi',
+    CMK: 'Litmas CMK', MUTASI: 'Litmas Mutasi', PEMBINAAN_AWAL: 'Litmas Pembinaan Awal',
+    GRASI: 'Litmas Grasi', PERUBAHAN_PIDANA: 'Litmas Perubahan Pidana',
+    PEMBINAAN_LPKA: 'Litmas Pembinaan LPKA', PERAWATAN_LPAS: 'Litmas Perawatan LPAS',
+    DIVERSI: 'Litmas Diversi', PERADILAN_ANAK: 'Litmas Peradilan Anak',
+    ANAK_DI_BAWAH_12: 'Litmas Anak <12 thn', SIDANG: 'Litmas Sidang/Pengadilan',
+    PERADILAN_DEWASA: 'Litmas Sidang/Pengadilan',
+  }[kodeLitmasBaru] || (kodeLitmasBaru ? 'Litmas ' + kodeLitmasBaru : 'Litmas');
+  const tahapLitmasBaru = tahapDariJenis(kodeLitmasBaru) || 'PRA_AJUDIKASI';
+  let kedudukanLitmasId = null;
+  if (b.kedudukan_id) {
+    const kedAda = db.prepare("SELECT id FROM kedudukan_hukum WHERE id=? AND klien_id IN (?, ?||'.0') AND arsip_pada IS NULL").get(Number(b.kedudukan_id), sid(k.id), sid(k.id));
+    if (!kedAda) return res.status(400).json({ error: 'Kedudukan yang ditunjuk tidak ditemukan untuk klien ini.' });
+    kedudukanLitmasId = kedAda.id;
+  } else {
+    const infoKedLit = db.prepare('INSERT INTO kedudukan_hukum (klien_id,tahap,jenis,program,tgl_mulai,pk_id,status,created_by) VALUES (?,?,?,?,?,?,?,?)')
+      .run(sid(k.id), tahapLitmasBaru, labelLitmasBaru, kodeLitmasBaru, tglDiterima, sid(b.pk_id || req.user.id), 'Aktif', sid(req.user.id));
+    kedudukanLitmasId = infoKedLit.lastInsertRowid;
+  }
   const info = jalankanTransaksi(() => db.prepare('INSERT INTO litmas (klien_id,no_permintaan,pemohon,tgl_permintaan,deadline,pk_id,jalur_kuhap,pasal54,status,rekomendasi,jenis_litmas,tgl_diterima,kelengkapan,alasan_penolakan,penilaian_mutu,deadline_alasan,penjamin_nama,penjamin_hubungan,penjamin_ktp,penjamin_kk,penjamin_alamat,penjamin_pernyataan,bapas_asal,bapas_tujuan,deadline_pemenuhan_data,penggalian_penjamin,penggalian_masyarakat,penggalian_pemerintah,penggalian_lain,penjamin_tempat_tgl_lahir,penjamin_telp,pasal,tindak_pidana_id,ref_tindak_pidana_id,tgl_duapertiga,sprint_url) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
     .run(sid(b.klien_id), noPermintaanLitmas || terbitkanNomorLitmas(b.jenis_litmas, k.kategori, b.tgl_permintaan), b.pemohon || null, b.tgl_permintaan || null, deadline, sid(b.pk_id || req.user.id), b.jalur_kuhap || null, b.pasal54 || null, b.status || 'Masuk', b.rekomendasi || null,
       b.jenis_litmas || null, tglDiterima, b.kelengkapan || null, b.alasan_penolakan || null, b.penilaian_mutu || null, deadlineAlasan,
@@ -5761,9 +5842,9 @@ app.post('/api/litmas', requireAuth, requireRegistrasi('litmas', 'buat'), (req, 
   try {
     const alurAda = cariAlurTerbuka(k.id, null);
     if (!alurAda) {
-      buatAlur({ klien_id: k.id, litmas_id: info.lastInsertRowid, jenis_usulan: b.jenis_litmas || 'Pembimbingan', tahap: 'PELAKSANAAN', pk_id: b.pk_id || req.user.id, actorId: req.user.id, eventJenis: 'USULAN', eventJudul: 'Litmas dibuat — pelaksanaan dimulai', eventCatatan: `Litmas ${noPermintaanHasil || ''} (${b.jenis_litmas || ''})` });
+      buatAlur({ klien_id: k.id, kedudukan_id: kedudukanLitmasId, litmas_id: info.lastInsertRowid, jenis_usulan: b.jenis_litmas || 'Pembimbingan', tahap: 'PELAKSANAAN', pk_id: b.pk_id || req.user.id, actorId: req.user.id, eventJenis: 'USULAN', eventJudul: 'Litmas dibuat — pelaksanaan dimulai', eventCatatan: `Litmas ${noPermintaanHasil || ''} (${b.jenis_litmas || ''})` });
     } else if (!alurAda.litmas_id) {
-      db.prepare('UPDATE alur_kasus SET litmas_id=? WHERE id=?').run(sid(info.lastInsertRowid), alurAda.id);
+      db.prepare('UPDATE alur_kasus SET litmas_id=?, kedudukan_id=COALESCE(kedudukan_id,?) WHERE id=?').run(sid(info.lastInsertRowid), sid(kedudukanLitmasId), alurAda.id);
       // Litmas dibuat = PK mulai bekerja — tapi JANGAN melompati tahap
       // Surat Tugas: bila surat tugas sudah terbit, maju ke PELAKSANAAN;
       // bila alur masih di tahap awal (USULAN s.d. LAYANAN), cukup ikat
@@ -5775,10 +5856,10 @@ app.post('/api/litmas', requireAuth, requireRegistrasi('litmas', 'buat'), (req, 
         catatAlur(alurAda.id, { jenis: 'LAYANAN', judul: 'Litmas dibuat', catatan: `Litmas ${noPermintaanHasil || ''} (${b.jenis_litmas || ''})`, actorId: req.user.id, refTabel: 'litmas', refId: info.lastInsertRowid });
       }
     } else {
-      buatAlur({ klien_id: k.id, litmas_id: info.lastInsertRowid, jenis_usulan: b.jenis_litmas || 'Pembimbingan', tahap: 'PELAKSANAAN', pk_id: b.pk_id || req.user.id, actorId: req.user.id, eventJenis: 'USULAN', eventJudul: 'Litmas dibuat — pelaksanaan dimulai (usulan berikutnya)', eventCatatan: `Litmas ${noPermintaanHasil || ''} (${b.jenis_litmas || ''})` });
+      buatAlur({ klien_id: k.id, kedudukan_id: kedudukanLitmasId, litmas_id: info.lastInsertRowid, jenis_usulan: b.jenis_litmas || 'Pembimbingan', tahap: 'PELAKSANAAN', pk_id: b.pk_id || req.user.id, actorId: req.user.id, eventJenis: 'USULAN', eventJudul: 'Litmas dibuat — pelaksanaan dimulai (usulan berikutnya)', eventCatatan: `Litmas ${noPermintaanHasil || ''} (${b.jenis_litmas || ''})` });
     }
   } catch (e) { console.log('v1.11 alur (litmas create) dilewati:', e.message); }
-  res.json({ ok: true, id: info.lastInsertRowid, no_permintaan: noPermintaanHasil, deadline, deadline_pemenuhan_data: deadlinePemenuhan });
+  res.json({ ok: true, id: info.lastInsertRowid, litmas_id: info.lastInsertRowid, kedudukan_id: kedudukanLitmasId, jenis_layanan: labelLitmasBaru, no_permintaan: noPermintaanHasil, deadline, deadline_pemenuhan_data: deadlinePemenuhan });
 });
 // ---------- v1.47 — Perbarui Litmas = catat pelaksanaan ----------
 // Keputusan Fayhsa: "Perbarui" bukan edit data bebas. PK penulis (atau
@@ -6174,34 +6255,34 @@ app.get('/api/pendampingan/:id', requireAuth, requireMatrix('pendampingan', 'lih
   const { klien_pk_id, ...isi } = r;
   res.json({ ...isi, jenis_label: labelJenisPendampingan(r.jenis) });
 });
-app.post('/api/pendampingan', requireAuth, requireRegistrasi('pendampingan', 'buat'), (req, res) => { // v1.47
+app.post('/api/pendampingan', requireAuth, (req, res) => { // v1.49 satu pintu — semua peran ditolak berarahan, bukan 403 gerbang duluan
+  return res.status(400).json({ error: 'Pendampingan tidak ditambah manual di menu ini. Layanan hanya di-assign lewat wizard Registrasi (langkah Assign Layanan) — menu ini untuk melihat, memantau, dan mencatat pelaksanaan.' });
+});
+// Catat pelaksanaan pendampingan: hasil terisi = Selesai, kosong =
+// Berjalan — status turunan aktivitas, tidak diubah manual.
+// PK pemilik/caseload atau Bagian Registrasi/Admin TU; Kepala
+// baca-saja.
+app.put('/api/pendampingan/:id', requireAuth, (req, res) => {
+  const r = db.prepare('SELECT * FROM pendampingan WHERE id=?').get(req.params.id);
+  if (!r || (r.arsip_pada && req.user.peran !== 'ADMIN_TU')) return res.status(404).json({ error: 'Pendampingan tidak ditemukan' });
+  const k = getKlienFor(req.user, r.klien_id);
+  const boleh = adalahBagianRegistrasi(req.user)
+    || (req.user.peran === 'PK' && (String(r.pk_id) === String(req.user.id) || (k && k !== 'forbidden')));
+  if (!boleh) return res.status(403).json({ error: 'Catat pelaksanaan pendampingan hanya PK pendamping/caseload atau Bagian Registrasi.' });
   const b = req.body || {};
-  if (!b.klien_id) return res.status(400).json({ error: 'Klien wajib dipilih' });
-  if (!JENIS_PENDAMPINGAN[b.jenis]) return res.status(400).json({ error: 'Jenis pendampingan tidak dikenal' });
-  const k = getKlienUntukRegistrasi(req.user, b.klien_id);
-  if (!k || k === 'forbidden') return res.status(403).json({ error: 'Tidak berhak atas klien ini' });
-  if (k.arsip_pada) return res.status(409).json({ error: 'Klien ini terarsip — pulihkan dulu dari menu Arsip sebelum menambah data.' });
-  const status = b.status || (b.hasil && String(b.hasil).trim() ? 'Selesai' : 'Berjalan');
-  if (!['Berjalan', 'Selesai'].includes(status)) return res.status(400).json({ error: 'Status pendampingan harus Berjalan atau Selesai' });
-  const noRegister = b.no_register && String(b.no_register).trim() ? String(b.no_register).trim() : null;
-  if (noRegister && db.prepare('SELECT 1 AS ada FROM pendampingan WHERE no_register=?').get(noRegister)) {
-    return res.status(409).json({ error: 'No register pendampingan sudah dipakai' });
+  const bersih = (v) => (v === undefined ? undefined : (v === null || String(v).trim() === '' ? null : String(v).trim()));
+  const hasil = b.hasil !== undefined ? bersih(b.hasil) : r.hasil;
+  const statusTurunan = hasil && String(hasil).trim() ? 'Selesai' : 'Berjalan';
+  if (b.status !== undefined && b.status !== statusTurunan) {
+    return res.status(400).json({ error: 'Status pendampingan berubah otomatis dari hasil pelaksanaan — isi hasil untuk menyatakan Selesai, kosongkan bila masih Berjalan.' });
   }
-  let pkId = null;
-  if (b.pk_id) {
-    const pk = db.prepare('SELECT id FROM users WHERE id=?').get(Number(b.pk_id));
-    if (!pk) return res.status(400).json({ error: 'PK tidak ditemukan' });
-    pkId = pk.id;
+  const sets = ['hasil=?', 'status=?']; const vals = [hasil, statusTurunan];
+  for (const f of ['tgl_pendampingan', 'asal_permintaan', 'nama_penyidik', 'nama_jaksa', 'nama_hakim', 'file_berita_acara', 'no_sk', 'file_penetapan']) {
+    if (b[f] !== undefined) { sets.push(`${f}=?`); vals.push(bersih(b[f])); }
   }
-  const bersih = (v) => (v === undefined || v === null || String(v).trim() === '' ? null : String(v).trim());
-  const info = db.prepare(`INSERT INTO pendampingan (klien_id,no_register,jenis,no_surat_masuk,tgl_surat_masuk,tgl_registrasi,tgl_pendampingan,asal_permintaan,pasal,uu_kuhp,perkara_utama,tindak_pidana,nama_penyidik,nama_jaksa,nama_hakim,hasil,file_berita_acara,no_sk,file_penetapan,pk_id,status,created_by)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-    .run(sid(k.id), noRegister, b.jenis, bersih(b.no_surat_masuk), bersih(b.tgl_surat_masuk), bersih(b.tgl_registrasi) || hariIniLocal(),
-      bersih(b.tgl_pendampingan), bersih(b.asal_permintaan), bersih(b.pasal), bersih(b.uu_kuhp), bersih(b.perkara_utama),
-      bersih(b.tindak_pidana), bersih(b.nama_penyidik), bersih(b.nama_jaksa), bersih(b.nama_hakim), bersih(b.hasil),
-      bersih(b.file_berita_acara), bersih(b.no_sk), bersih(b.file_penetapan), sid(pkId), status, sid(req.user.id));
-  logAkt(k.id, req.user.id, 'Pendampingan dicatat', `${labelJenisPendampingan(b.jenis)}${noRegister ? ' — ' + noRegister : ''} (${status})`);
-  res.json({ ok: true, id: info.lastInsertRowid });
+  db.prepare(`UPDATE pendampingan SET ${sets.join(', ')} WHERE id=?`).run(...vals, r.id);
+  logAkt(r.klien_id, req.user.id, 'Pelaksanaan pendampingan dicatat', `${labelJenisPendampingan(r.jenis)} — status turunan ${statusTurunan}`);
+  res.json({ ok: true, id: r.id, status: statusTurunan, status_turunan: statusTurunan });
 });
 // ---------- v1.31 — Menu Anev + gerbang putusan mutlak ----------
 // Antrean tab per peran; isi disaring server. Pejabat/Admin TU hanya
@@ -7417,24 +7498,26 @@ app.post('/api/pelanggaran', requireAuth, (req, res) => {
 });
 
 // ---------- Kerja Sosial & Program Kerja ----------
-app.post('/api/kerja-sosial', requireAuth, (req, res) => {
-  const b = req.body || {};
-  const j = Number(b.total_jam);
-  if (!j || j < 8 || j > 240) return res.status(400).json({ error: 'Pidana Kerja Sosial (KUHP UU 1/2023 Pasal 85): total jam harus 8–240 jam.' });
-  const k = getKlienFor(req.user, b.klien_id);
-  if (!k || k === 'forbidden') return res.status(403).json({ error: 'Tidak berhak atas klien ini' });
-  const info = db.prepare('INSERT INTO kerja_sosial (klien_id,mitra_id,total_jam,jam_selesai,tgl_mulai) VALUES (?,?,?,?,?)').run(sid(b.klien_id), sid(b.mitra_id), j, 0, b.tgl_mulai || null);
-  logAkt(b.klien_id, req.user.id, 'Kerja sosial dibuat', `Total ${j} jam`);
-  res.json({ ok: true, id: info.lastInsertRowid });
+app.post('/api/kerja-sosial', requireAuth, (req, res) => { // v1.49 satu pintu
+  return res.status(400).json({ error: 'Pidana Kerja Sosial tidak ditambah manual. Layanan hanya di-assign lewat wizard Registrasi (langkah Assign Layanan) — menu ini untuk melihat, memantau, dan mencatat pelaksanaan.' });
 });
 app.put('/api/kerja-sosial/:id/progres', requireAuth, (req, res) => {
   const ks = db.prepare('SELECT * FROM kerja_sosial WHERE id=?').get(req.params.id);
   if (!ks || (req.user.peran !== 'ADMIN_TU' && barisTerarsip('klien', ks.klien_id))) return res.status(404).json({ error: 'Tidak ditemukan' });
+  const k = getKlienFor(req.user, ks.klien_id);
+  const boleh = adalahBagianRegistrasi(req.user)
+    || (req.user.peran === 'PK' && k && k !== 'forbidden');
+  if (!boleh) return res.status(403).json({ error: 'Catat progres kerja sosial hanya PK caseload atau Bagian Registrasi.' });
   const jam = Number(req.body.jam_selesai);
-  if (jam < 0 || jam > ks.total_jam) return res.status(400).json({ error: `Jam selesai tidak boleh melebihi total ${ks.total_jam} jam (Pasal 85).` });
-  db.prepare('UPDATE kerja_sosial SET jam_selesai=?, status=? WHERE id=?').run(jam, jam >= ks.total_jam ? 'Selesai' : 'Berjalan', ks.id);
-  logAkt(ks.klien_id, req.user.id, 'Progres kerja sosial', `Jam selesai ${jam}/${ks.total_jam}`);
-  res.json({ ok: true });
+  if (!(jam >= 0) || jam > ks.total_jam) return res.status(400).json({ error: `Jam selesai tidak boleh melebihi total ${ks.total_jam} jam (Pasal 85).` });
+  const statusTurunan = jam >= ks.total_jam ? 'Selesai' : 'Berjalan';
+  if (req.body.status !== undefined && req.body.status !== statusTurunan) {
+    return res.status(400).json({ error: 'Status kerja sosial berubah otomatis dari jam selesai.' });
+  }
+  db.prepare('UPDATE kerja_sosial SET jam_selesai=?, status=?, tgl_selesai=? WHERE id=?')
+    .run(jam, statusTurunan, statusTurunan === 'Selesai' ? hariIniLocal() : null, ks.id);
+  logAkt(ks.klien_id, req.user.id, 'Progres kerja sosial', `Jam selesai ${jam}/${ks.total_jam} — status turunan ${statusTurunan}`);
+  res.json({ ok: true, status: statusTurunan, status_turunan: statusTurunan });
 });
 app.post('/api/program-kerja', requireAuth, (req, res) => {
   const b = req.body || {};
@@ -9302,7 +9385,9 @@ app.get('/api/buku-register', requireAuth, (req, res) => {
   else if (layanan === 'Diversi') where += " AND k.jenis_program = 'DIVERSI'";
   else if (layanan === 'Pembimbingan') where += " AND k.jenis_program IN ('PB','CB','CMB','ASIMILASI','KERJA_SOSIAL')";
   else if (layanan === 'Pengawasan') where += " AND k.jenis_program = 'PENGAWASAN'";
-  else if (layanan === 'Pendampingan' || layanan === 'Pidana Tambahan' || layanan === 'Klaper') {
+  else if (layanan === 'Pendampingan') {
+    where += " AND EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE kh.klien_id=k.id AND kh.jenis LIKE 'Pendampingan%' AND kh.arsip_pada IS NULL)";
+  } else if (layanan === 'Pidana Tambahan' || layanan === 'Klaper') {
     where += ' AND EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE kh.klien_id=k.id AND kh.jenis=? AND kh.arsip_pada IS NULL)';
     params.push(layanan);
   }
@@ -9842,10 +9927,15 @@ app.put('/api/klien/:id/penjamin/:pid', requireAuth, requireRegistrasi('registra
 // terbaca sama). Jenis matriks yang belum punya kode program di
 // Monalisa (mis. Litmas RJ, Litmas CDK) belum ditambahkan — menunggu
 // keputusan Fayhsa, bukan ditebak kodenya.
+// v1.49 — satu pilihan per layanan nyata: 'Pembimbingan PB' (sudah
+// SK, dibimbing) beda jelas dari 'Litmas PB' (penelitian usulan);
+// kembar lama 'Pembimbingan' generik / 'Program Integrasi …' /
+// 'Pengawasan' polos keluar dari dropdown (alias server di bawah
+// tetap menerima kiriman lama dan memetakannya ke nama kanonik).
 const LAYANAN_PER_TAHAP = {
-  PRA_AJUDIKASI: ['Litmas Diversi', 'Litmas Peradilan Anak', 'Litmas Anak <12 thn', 'Litmas Perawatan LPAS', 'Pendampingan Kepolisian', 'Pendampingan Kejaksaan', 'Pendampingan Pengadilan', 'Pra-Penuntutan'],
+  PRA_AJUDIKASI: ['Litmas Diversi', 'Litmas Peradilan Anak', 'Litmas Anak <12 thn', 'Litmas Perawatan LPAS', 'Pendampingan Kepolisian', 'Pendampingan Kejaksaan', 'Pendampingan Pengadilan', 'Pendampingan Diversi Kepolisian', 'Pendampingan Diversi Kejaksaan', 'Pendampingan Diversi Pengadilan', 'Pra-Penuntutan'],
   AJUDIKASI: ['Litmas Sidang/Pengadilan', 'Diversi Pengadilan'],
-  PASCA_AJUDIKASI: ['Litmas PB', 'Litmas CB', 'Litmas CMB', 'Litmas Asimilasi', 'Litmas CMK', 'Litmas Mutasi', 'Litmas Pembinaan Awal', 'Litmas Grasi', 'Litmas Perubahan Pidana', 'Litmas Pembinaan LPKA', 'Pembimbingan', 'Pengawasan', 'Program Integrasi PB', 'Program Integrasi CB', 'Program Integrasi CMB', 'Program Integrasi Asimilasi', 'Pidana Pengawasan', 'Pidana Kerja Sosial', 'After Care'],
+  PASCA_AJUDIKASI: ['Litmas PB', 'Litmas CB', 'Litmas CMB', 'Litmas Asimilasi', 'Litmas CMK', 'Litmas Mutasi', 'Litmas Pembinaan Awal', 'Litmas Grasi', 'Litmas Perubahan Pidana', 'Litmas Pembinaan LPKA', 'Pembimbingan PB', 'Pembimbingan CB', 'Pembimbingan CMB', 'Pembimbingan Asimilasi', 'Pidana Pengawasan', 'Pidana Kerja Sosial', 'After Care'],
 };
 const LAYANAN_PROGRAM = {
   'Litmas Diversi': 'DIVERSI',
@@ -9855,6 +9945,9 @@ const LAYANAN_PROGRAM = {
   'Pendampingan Kepolisian': 'PENDAMPINGAN',
   'Pendampingan Kejaksaan': 'PENDAMPINGAN',
   'Pendampingan Pengadilan': 'PENDAMPINGAN',
+  'Pendampingan Diversi Kepolisian': 'PENDAMPINGAN',
+  'Pendampingan Diversi Kejaksaan': 'PENDAMPINGAN',
+  'Pendampingan Diversi Pengadilan': 'PENDAMPINGAN',
   'Pra-Penuntutan': 'PRA_PENUNTUTAN',
   'Diversi Pengadilan': 'DIVERSI_PENGADILAN',
   'Litmas PB': 'PB',
@@ -9867,11 +9960,10 @@ const LAYANAN_PROGRAM = {
   'Litmas Grasi': 'GRASI',
   'Litmas Perubahan Pidana': 'PERUBAHAN_PIDANA',
   'Litmas Pembinaan LPKA': 'PEMBINAAN_LPKA',
-  'Pengawasan': 'PENGAWASAN',
-  'Program Integrasi PB': 'PB',
-  'Program Integrasi CB': 'CB',
-  'Program Integrasi CMB': 'CMB',
-  'Program Integrasi Asimilasi': 'ASIMILASI',
+  'Pembimbingan PB': 'PB',
+  'Pembimbingan CB': 'CB',
+  'Pembimbingan CMB': 'CMB',
+  'Pembimbingan Asimilasi': 'ASIMILASI',
   'Pidana Pengawasan': 'PENGAWASAN',
   'Pidana Kerja Sosial': 'KERJA_SOSIAL',
   'After Care': 'AFTER_CARE',
@@ -9888,17 +9980,29 @@ const PROGRAM_DIKENAL = ['DIVERSI', 'SIDANG', 'DIVERSI_PENGADILAN', 'PERADILAN_A
 // POST /api/klien/:id/layanan dan ubah assign PUT .../layanan/:id
 // supaya keduanya tidak pernah berbeda aturan). Mengembalikan
 // {jenisLayanan, tahap, program, jenisLitmas, isLitmas} atau {error}.
+const ALIAS_LAYANAN_V149 = {
+  'Pengawasan': 'Pidana Pengawasan',
+  'Program Integrasi PB': 'Pembimbingan PB',
+  'Program Integrasi CB': 'Pembimbingan CB',
+  'Program Integrasi CMB': 'Pembimbingan CMB',
+  'Program Integrasi Asimilasi': 'Pembimbingan Asimilasi',
+};
 function tafsirJenisLayanan(k, b) {
-  const jenisLayanan = b && b.jenis_layanan;
+  let jenisLayanan = b && b.jenis_layanan;
   if (!jenisLayanan) return { error: 'jenis_layanan wajib diisi' };
-  const tahap = Object.keys(LAYANAN_PER_TAHAP).find(t => LAYANAN_PER_TAHAP[t].includes(jenisLayanan));
-  if (!tahap) return { error: 'jenis_layanan tidak dikenal: ' + jenisLayanan };
+  if (ALIAS_LAYANAN_V149[jenisLayanan]) jenisLayanan = ALIAS_LAYANAN_V149[jenisLayanan];
   let program;
-  if (jenisLayanan === 'Litmas Sidang/Pengadilan') program = k.kategori === 'Anak' ? 'SIDANG' : 'PERADILAN_DEWASA';
-  else if (jenisLayanan === 'Pembimbingan') {
+  if (jenisLayanan === 'Pembimbingan') {
+    // Alias lama generik: program kiriman menentukan nama kanoniknya.
     program = String((b && b.program) || '').toUpperCase();
     if (!program) return { error: 'program wajib diisi untuk layanan Pembimbingan' };
-  } else program = LAYANAN_PROGRAM[jenisLayanan];
+    jenisLayanan = { PB: 'Pembimbingan PB', CB: 'Pembimbingan CB', CMB: 'Pembimbingan CMB', ASIMILASI: 'Pembimbingan Asimilasi' }[program] || 'Pembimbingan';
+  }
+  const tahap = Object.keys(LAYANAN_PER_TAHAP).find(t => LAYANAN_PER_TAHAP[t].includes(jenisLayanan))
+    || (jenisLayanan === 'Pembimbingan' ? 'PASCA_AJUDIKASI' : null);
+  if (!tahap) return { error: 'jenis_layanan tidak dikenal: ' + jenisLayanan };
+  if (jenisLayanan === 'Litmas Sidang/Pengadilan') program = k.kategori === 'Anak' ? 'SIDANG' : 'PERADILAN_DEWASA';
+  else if (!program) program = LAYANAN_PROGRAM[jenisLayanan];
   if (!PROGRAM_DIKENAL.includes(program)) return { error: 'program tidak dikenal: ' + program };
   const jenisLitmasKirim = b && b.jenis_litmas ? String(b.jenis_litmas).toUpperCase() : null;
   const isLitmas = jenisLayanan.startsWith('Litmas') || !!jenisLitmasKirim || ['DIVERSI_PENGADILAN', 'SIDANG', 'PERADILAN_DEWASA'].includes(program);
@@ -9926,6 +10030,153 @@ function buatLitmasDariLayanan(k, b, kodeLitmas, pkId) {
     return { litmasId: info.lastInsertRowid, deadline, noPermintaan };
   });
 }
+
+// v1.49 — jenis kedudukan satu layanan assign. Litmas memakai nama
+// layanannya ('Litmas PB' = penelitian, bukan episode pembimbingan);
+// Pembimbingan … memakai jenis lama 'Pembimbingan' (program yang
+// membedakan PB/CB/CMB/Asimilasi, riwayat lama tetap sebanding);
+// layanan kerja lain memakai nama layanannya supaya episode
+// Pendampingan/Pengawasan/Kerja Sosial/After Care tidak tertukar.
+function jenisKedudukanLayanan(jenisLayanan, program, isLitmas) {
+  if (isLitmas) return jenisLayanan;
+  if (String(jenisLayanan || '').startsWith('Pembimbingan')) return 'Pembimbingan';
+  return jenisLayanan || jenisLayananDariProgram(program);
+}
+const PENDAMPINGAN_DARI_LAYANAN_V149 = {
+  'Pendampingan Kepolisian': 'Pendampingan.Pol',
+  'Pendampingan Kejaksaan': 'Pendampingan.Kjk',
+  'Pendampingan Pengadilan': 'Pendampingan.PN',
+  'Pendampingan Diversi Kepolisian': 'Div.Pol',
+  'Pendampingan Diversi Kejaksaan': 'Div.Kjk',
+  'Pendampingan Diversi Pengadilan': 'Div.PN',
+};
+// Validasi kebutuhan catatan kerja SEBELUM ada baris ditulis, supaya
+// assign tidak setengah jadi: Kerja Sosial wajib total jam, After
+// Care wajib SK Kepala + tanggal akhir (maks 6 bulan), Pengawasan
+// jenisnya dari daftar resmi (bawaan Berkala tampil di wizard).
+function validasiCatatanKerjaLayanan(jenisLayanan, program, b) {
+  if (program === 'KERJA_SOSIAL') {
+    if (b.total_jam_kerja_sosial == null || b.total_jam_kerja_sosial === '')
+      return 'Pidana Kerja Sosial: total jam kerja sosial wajib diisi (8–240 jam) supaya catatan kerja sosialnya terbentuk.';
+    const err = validasiKUHAP_Baru({ jenis_program: 'KERJA_SOSIAL', total_jam_kerja_sosial: b.total_jam_kerja_sosial });
+    if (err) return err;
+  }
+  if (program === 'AFTER_CARE') {
+    if (!b.no_sk_kepala || !String(b.no_sk_kepala).trim())
+      return 'After Care wajib No. SK Kepala Bapas — lengkapi di Assign Layanan supaya catatan After Care-nya terbentuk.';
+    const mulai = b.tgl_mulai || hariIniLocal();
+    const akhir = b.tgl_akhir_after_care || b.tgl_akhir || null;
+    if (!akhir) return 'After Care wajib tanggal akhir (maks 6 bulan dari tanggal mulai).';
+    if (akhir > tambahBulanKalender(mulai, 6)) return 'After Care maksimal 6 bulan dari tanggal mulai.';
+    if (akhir < mulai) return 'Tanggal akhir After Care tidak boleh sebelum tanggal mulai.';
+  }
+  if (program === 'PENGAWASAN' && b.jenis_pengawasan && !JENIS_PENGAWASAN.includes(b.jenis_pengawasan))
+    return 'Jenis pengawasan harus Berkala, Insidentil, Berbasis Risiko, atau Terpadu.';
+  return null;
+}
+// v1.49 — assign membuat catatan menu kerja terkait, tertaut
+// kedudukan episode ini, tanpa dobel bila assign diulang: baris
+// tertaut kedudukan ini dipakai ulang; baris lama sejenis yang belum
+// tertaut (dibuat manual sebelum v1.49) ditautkan, bukan digandakan.
+function pastikanCatatanKerjaLayanan(k, b, jenisLayanan, program, kedudukanId, userId) {
+  const hasil = { pendampingan_id: null, pengawasan_id: null, kerja_sosial_id: null, after_care_id: null };
+  const pkId = sid(b.pk_id || k.pk_id || null);
+  const bersih = (v) => (v === undefined || v === null || String(v).trim() === '' ? null : String(v).trim());
+  try {
+    if (program === 'PENDAMPINGAN' && PENDAMPINGAN_DARI_LAYANAN_V149[jenisLayanan]) {
+      const jenisPd = PENDAMPINGAN_DARI_LAYANAN_V149[jenisLayanan];
+      let row = db.prepare('SELECT * FROM pendampingan WHERE kedudukan_id=? AND arsip_pada IS NULL ORDER BY id DESC LIMIT 1').get(sid(kedudukanId));
+      if (!row) row = db.prepare("SELECT * FROM pendampingan WHERE klien_id IN (?, ?||'.0') AND jenis=? AND kedudukan_id IS NULL AND status='Berjalan' AND arsip_pada IS NULL ORDER BY id DESC LIMIT 1").get(sid(k.id), sid(k.id), jenisPd);
+      if (row) {
+        db.prepare('UPDATE pendampingan SET kedudukan_id=?, pk_id=COALESCE(?,pk_id) WHERE id=?').run(sid(kedudukanId), pkId, row.id);
+        hasil.pendampingan_id = row.id;
+      } else {
+        const info = db.prepare(`INSERT INTO pendampingan (klien_id,kedudukan_id,jenis,no_surat_masuk,tgl_surat_masuk,tgl_registrasi,tgl_pendampingan,asal_permintaan,pasal,perkara_utama,tindak_pidana,pk_id,status,created_by)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?, 'Berjalan', ?)`)
+          .run(sid(k.id), sid(kedudukanId), jenisPd, bersih(b.no_surat_masuk), bersih(b.tgl_surat_masuk),
+            hariIniLocal(), bersih(b.tgl_pendampingan) || b.tgl_mulai || hariIniLocal(),
+            bersih(b.asal_permintaan) || bersih(b.pemohon), bersih(b.pasal), bersih(b.perkara_utama),
+            bersih(b.tindak_pidana), pkId, sid(userId));
+        hasil.pendampingan_id = info.lastInsertRowid;
+      }
+    } else if (program === 'PENGAWASAN') {
+      let row = db.prepare('SELECT * FROM pengawasan WHERE kedudukan_id=? ORDER BY id DESC LIMIT 1').get(sid(kedudukanId));
+      if (!row) row = db.prepare("SELECT * FROM pengawasan WHERE klien_id IN (?, ?||'.0') AND kedudukan_id IS NULL AND status='Aktif' ORDER BY id DESC LIMIT 1").get(sid(k.id), sid(k.id));
+      if (row) {
+        db.prepare('UPDATE pengawasan SET kedudukan_id=?, pk_id=COALESCE(?,pk_id) WHERE id=?').run(sid(kedudukanId), pkId, row.id);
+        hasil.pengawasan_id = row.id;
+      } else {
+        let risiko = bersih(b.risiko_saat);
+        if (!risiko) {
+          const klas = db.prepare('SELECT tingkat FROM klasifikasi_risiko WHERE klien_id=? ORDER BY id DESC LIMIT 1').get(k.id);
+          if (klas) risiko = klas.tingkat;
+          else if (k.asesmen_risiko) { const m = String(k.asesmen_risiko).match(/tinggi|sedang|rendah/i); if (m) risiko = m[0].charAt(0).toUpperCase() + m[0].slice(1).toLowerCase(); }
+        }
+        const info = db.prepare('INSERT INTO pengawasan (klien_id,kedudukan_id,jenis_pengawasan,judul,risiko_saat,tgl_mulai,pk_id,created_by) VALUES (?,?,?,?,?,?,?,?)')
+          .run(sid(k.id), sid(kedudukanId), b.jenis_pengawasan || 'Berkala', bersih(b.judul_pengawasan) || jenisLayanan, risiko, b.tgl_mulai || hariIniLocal(), pkId, sid(userId));
+        hasil.pengawasan_id = info.lastInsertRowid;
+      }
+    } else if (program === 'KERJA_SOSIAL') {
+      let row = db.prepare('SELECT * FROM kerja_sosial WHERE kedudukan_id=? ORDER BY id DESC LIMIT 1').get(sid(kedudukanId));
+      if (!row) row = db.prepare("SELECT * FROM kerja_sosial WHERE klien_id IN (?, ?||'.0') AND kedudukan_id IS NULL AND status='Berjalan' ORDER BY id DESC LIMIT 1").get(sid(k.id), sid(k.id));
+      if (row) {
+        db.prepare('UPDATE kerja_sosial SET kedudukan_id=?, total_jam=?, mitra_id=COALESCE(?,mitra_id) WHERE id=?')
+          .run(sid(kedudukanId), Number(b.total_jam_kerja_sosial), sid(b.mitra_id), row.id);
+        hasil.kerja_sosial_id = row.id;
+      } else {
+        const info = db.prepare('INSERT INTO kerja_sosial (klien_id,kedudukan_id,mitra_id,total_jam,jam_selesai,tgl_mulai) VALUES (?,?,?,?,0,?)')
+          .run(sid(k.id), sid(kedudukanId), sid(b.mitra_id), Number(b.total_jam_kerja_sosial), b.tgl_mulai || hariIniLocal());
+        hasil.kerja_sosial_id = info.lastInsertRowid;
+      }
+    } else if (program === 'AFTER_CARE') {
+      const mulai = b.tgl_mulai || hariIniLocal();
+      const akhir = b.tgl_akhir_after_care || b.tgl_akhir;
+      let row = db.prepare('SELECT * FROM after_care WHERE kedudukan_id=? ORDER BY id DESC LIMIT 1').get(sid(kedudukanId));
+      if (!row) row = db.prepare("SELECT * FROM after_care WHERE klien_id IN (?, ?||'.0') AND kedudukan_id IS NULL AND status='Aktif' ORDER BY id DESC LIMIT 1").get(sid(k.id), sid(k.id));
+      if (row) {
+        db.prepare('UPDATE after_care SET kedudukan_id=?, tgl_mulai=?, tgl_akhir=?, no_sk_kepala=?, pk_id=COALESCE(?,pk_id), catatan_khusus=COALESCE(?,catatan_khusus) WHERE id=?')
+          .run(sid(kedudukanId), mulai, akhir, String(b.no_sk_kepala).trim(), pkId, bersih(b.catatan_khusus), row.id);
+        hasil.after_care_id = row.id;
+      } else {
+        const info = db.prepare("INSERT INTO after_care (klien_id,kedudukan_id,tgl_mulai,tgl_akhir,no_sk_kepala,pk_id,catatan_khusus,status,created_by) VALUES (?,?,?,?,?,?,?,'Aktif',?)")
+          .run(sid(k.id), sid(kedudukanId), mulai, akhir, String(b.no_sk_kepala).trim(), pkId, bersih(b.catatan_khusus), sid(userId));
+        hasil.after_care_id = info.lastInsertRowid;
+      }
+    }
+  } catch (e) { console.log('v1.49 catatan kerja layanan dilewati:', e.message); }
+  return hasil;
+}
+// Ubah assign sebelum berjalan: catatan kerja jenis lama yang belum
+// ada aktivitasnya dibersihkan (tercatat di audit pemanggil), yang
+// sudah berjalan tidak disentuh.
+function bersihkanCatatanKerjaLama(kedudukanId, programBaru) {
+  const catatan = [];
+  try {
+    if (programBaru !== 'PENDAMPINGAN') {
+      const rows = db.prepare("SELECT id FROM pendampingan WHERE kedudukan_id=? AND status='Berjalan' AND (hasil IS NULL OR TRIM(hasil)='')").all(sid(kedudukanId));
+      for (const r of rows) db.prepare('DELETE FROM pendampingan WHERE id=?').run(r.id);
+      if (rows.length) catatan.push(`${rows.length} catatan pendampingan yang belum berjalan dihapus`);
+    }
+    if (programBaru !== 'PENGAWASAN') {
+      const rows = db.prepare(`SELECT id FROM pengawasan WHERE kedudukan_id=? AND status='Aktif'
+        AND langkah_persiapan<>'Selesai' AND langkah_lapangan<>'Selesai' AND langkah_pencatatan<>'Selesai'
+        AND langkah_pelaporan<>'Selesai' AND langkah_monitoring<>'Selesai'`).all(sid(kedudukanId));
+      for (const r of rows) db.prepare('DELETE FROM pengawasan WHERE id=?').run(r.id);
+      if (rows.length) catatan.push(`${rows.length} catatan pengawasan yang belum berjalan dihapus`);
+    }
+    if (programBaru !== 'KERJA_SOSIAL') {
+      const rows = db.prepare("SELECT id FROM kerja_sosial WHERE kedudukan_id=? AND status='Berjalan' AND COALESCE(jam_selesai,0)=0").all(sid(kedudukanId));
+      for (const r of rows) db.prepare('DELETE FROM kerja_sosial WHERE id=?').run(r.id);
+      if (rows.length) catatan.push(`${rows.length} baris kerja sosial yang belum berjalan dihapus`);
+    }
+    if (programBaru !== 'AFTER_CARE') {
+      const rows = db.prepare("SELECT id FROM after_care WHERE kedudukan_id=? AND status='Aktif'").all(sid(kedudukanId));
+      for (const r of rows) db.prepare('DELETE FROM after_care WHERE id=?').run(r.id);
+      if (rows.length) catatan.push(`${rows.length} catatan After Care yang belum berjalan dihapus`);
+    }
+  } catch (e) { /* abaikan */ }
+  return catatan;
+}
 app.post('/api/klien/:id/layanan', requireAuth, requireRegistrasi('registrasi', 'buat'), (req, res) => { // v1.47 assign layanan hanya Bagian Registrasi/Admin TU
   if (tolakKlienTerarsip(req, res, req.params.id, 'assign layanan')) return;
   const k = getKlienUntukRegistrasi(req.user, req.params.id);
@@ -9940,11 +10191,10 @@ app.post('/api/klien/:id/layanan', requireAuth, requireRegistrasi('registrasi', 
   const tafsir = tafsirJenisLayanan(k, b);
   if (tafsir.error) return res.status(400).json({ error: tafsir.error });
   const { jenisLayanan, tahap, program, jenisLitmas, isLitmas } = tafsir;
-  // Validasi di depan (sebelum ada baris yang ditulis): kerja sosial 8–240 jam.
-  if (program === 'KERJA_SOSIAL' && b.total_jam_kerja_sosial != null) {
-    const errKS = validasiKUHAP_Baru({ jenis_program: 'KERJA_SOSIAL', total_jam_kerja_sosial: b.total_jam_kerja_sosial });
-    if (errKS) return res.status(400).json({ error: errKS });
-  }
+  // Validasi di depan (sebelum ada baris yang ditulis): kebutuhan
+  // catatan kerja layanan ini (jam kerja sosial / SK After Care).
+  const errCatatan = validasiCatatanKerjaLayanan(jenisLayanan, program, b);
+  if (errCatatan) return res.status(400).json({ error: errCatatan });
   // v1.22 — validasi registrasi B1 di depan (sebelum kedudukan dibuat):
   // registrasi harus ada dan milik klien ini.
   let regB1 = null;
@@ -9974,8 +10224,17 @@ app.post('/api/klien/:id/layanan', requireAuth, requireRegistrasi('registrasi', 
   // ('Litmas PB' dsb.), bukan 'Pembimbingan': Litmas PB adalah
   // penelitian usulan PB, bukan pembimbingan yang berjalan, dan
   // episodePembimbinganSQL membedakannya dari jenis ini.
-  const jenisKed = isLitmas ? jenisLayanan : jenisLayananDariProgram(program);
-  const kedAktifSama = db.prepare("SELECT * FROM kedudukan_hukum WHERE arsip_pada IS NULL AND klien_id IN (?, ?||\'.0\') AND program=? AND tahap=? AND status='Aktif' ORDER BY id DESC LIMIT 1").get(sid(k.id), sid(k.id), program, tahap);
+  const jenisKed = jenisKedudukanLayanan(jenisLayanan, program, isLitmas);
+  // Pakai ulang hanya episode yang sama persis (program + tahap +
+  // jenis): Litmas PB tidak menimpa Pembimbingan PB dan sebaliknya.
+  // Kedudukan awal dari pendaftaran klien berjenis lama
+  // 'Pembimbingan' untuk program kerja (Pendampingan/Pengawasan/
+  // Kerja Sosial/After Care) juga dipakai ulang lalu jenisnya
+  // diselaraskan, supaya tidak ada episode ganda.
+  const kedAktifSama = db.prepare(`SELECT * FROM kedudukan_hukum WHERE arsip_pada IS NULL
+    AND klien_id IN (?, ?||'.0') AND program=? AND tahap=? AND status='Aktif'
+    AND (jenis=? OR (jenis='Pembimbingan' AND program IN ('PENDAMPINGAN','PENGAWASAN','KERJA_SOSIAL','AFTER_CARE')))
+    ORDER BY id DESC LIMIT 1`).get(sid(k.id), sid(k.id), program, tahap, jenisKed);
   let kedudukanId, kedudukanBaru;
   if (kedAktifSama) {
     kedudukanId = kedAktifSama.id;
@@ -9986,7 +10245,9 @@ app.post('/api/klien/:id/layanan', requireAuth, requireRegistrasi('registrasi', 
   } else {
     const infoKed = db.prepare('INSERT INTO kedudukan_hukum (klien_id,tahap,jenis,program,tgl_mulai,tgl_akhir,pk_id,status,created_by) VALUES (?,?,?,?,?,?,?,?,?)')
       .run(sid(k.id), tahap, jenisKed, program, b.tgl_mulai || null, b.tgl_akhir || null, sid(b.pk_id || k.pk_id || null), 'Aktif', sid(req.user.id));
-    db.prepare("UPDATE kedudukan_hukum SET status='Selesai' WHERE arsip_pada IS NULL AND klien_id IN (?, ?||\'.0\') AND id<>? AND status='Aktif'").run(sid(k.id), sid(k.id), infoKed.lastInsertRowid);
+    // v1.49 — satu klien bisa punya beberapa layanan berjalan
+    // sekaligus (mis. Pendampingan Diversi + Litmas Diversi):
+    // assign baru TIDAK menutup layanan Aktif lain.
     aktifkanKedudukan(k, { tahap, jenis: jenisKed, program }, req.user.id);
     kedudukanId = infoKed.lastInsertRowid;
     kedudukanBaru = true;
@@ -10028,26 +10289,39 @@ app.post('/api/klien/:id/layanan', requireAuth, requireRegistrasi('registrasi', 
   // Litmas + kategori klien; no_permintaan kosong = pola standar v1.42.
   let litmasId = null, deadlineLitmas = null;
   if (isLitmas) {
-    const dibuat = buatLitmasDariLayanan(k, b, jenisLitmas || program, b.pk_id || k.pk_id || null);
-    litmasId = dibuat.litmasId;
-    deadlineLitmas = dibuat.deadline;
+    // Assign ulang episode yang sama tidak menggandakan Litmas:
+    // Litmas Masuk/Diproses sejenis yang tertaut episode ini
+    // (lewat alur) dipakai ulang.
+    const litmasAda = !kedudukanBaru && db.prepare(`SELECT l.* FROM alur_kasus a JOIN litmas l ON l.id=CAST(a.litmas_id AS INTEGER)
+      WHERE a.kedudukan_id IN (?, ?||'.0') AND l.jenis_litmas=? AND l.status IN ('Masuk','Diproses') AND l.arsip_pada IS NULL
+      ORDER BY l.id DESC LIMIT 1`).get(sid(kedudukanId), sid(kedudukanId), jenisLitmas || program);
+    if (litmasAda) { litmasId = litmasAda.id; deadlineLitmas = litmasAda.deadline; }
+    else {
+      const dibuat = buatLitmasDariLayanan(k, b, jenisLitmas || program, b.pk_id || k.pk_id || null);
+      litmasId = dibuat.litmasId;
+      deadlineLitmas = dibuat.deadline;
+    }
   }
   // (c) Pembimbingan/Pengawasan -> jadwal pengenalan; Kerja Sosial -> baris kerja_sosial.
   let jadwalId = null;
-  if (jenisLayanan === 'Pembimbingan' || jenisLayanan === 'Pengawasan' || program === 'PENGAWASAN') {
-    const infoJad = db.prepare("INSERT INTO jadwal (klien_id,jenis,tanggal,keterangan,status,created_by) VALUES (?,?,?,?,'Terjadwal',?)")
-      .run(sid(k.id), 'Pendampingan', b.tgl_mulai || hariIniLocal(), 'Pengenalan bimbingan', sid(req.user.id));
-    jadwalId = infoJad.lastInsertRowid;
+  if (adalahAssignPembimbingan(jenisLayanan) || program === 'PENGAWASAN') {
+    const tglJad = b.tgl_mulai || hariIniLocal();
+    const jadAda = db.prepare("SELECT id FROM jadwal WHERE klien_id IN (?, ?||'.0') AND jenis IN ('Pengenalan Pembimbingan','Pendampingan') AND keterangan='Pengenalan bimbingan' AND tanggal=? AND status='Terjadwal' ORDER BY id DESC LIMIT 1").get(sid(k.id), sid(k.id), tglJad);
+    if (jadAda) jadwalId = jadAda.id;
+    else {
+      const infoJad = db.prepare("INSERT INTO jadwal (klien_id,jenis,tanggal,keterangan,status,created_by) VALUES (?,?,?,?,'Terjadwal',?)")
+        .run(sid(k.id), 'Pendampingan', tglJad, 'Pengenalan bimbingan', sid(req.user.id));
+      jadwalId = infoJad.lastInsertRowid;
+    }
     // v1.48 — tanggal pengenalan dicatat otomatis dari jadwalnya.
     try { db.prepare('UPDATE klien SET tgl_pengenalan=COALESCE(tgl_pengenalan,?) WHERE id=?').run(b.tgl_mulai || hariIniLocal(), k.id); } catch (e) { /* abaikan */ }
   }
-  if (program === 'KERJA_SOSIAL' && b.total_jam_kerja_sosial != null) {
-    db.prepare('INSERT INTO kerja_sosial (klien_id,mitra_id,total_jam,tgl_mulai) VALUES (?,?,?,?)')
-      .run(sid(k.id), sid(b.mitra_id), Number(b.total_jam_kerja_sosial), b.tgl_mulai || null);
-  }
+  // v1.49 — catatan menu kerja terkait (Pendampingan/Pengawasan/
+  // Kerja Sosial/After Care) lahir bersama assign ini.
+  const catatanKerja = pastikanCatatanKerjaLayanan(k, b, jenisLayanan, program, kedudukanId, req.user.id);
   // (d) Pidana Pengawasan: batas lapor diri = pemberitahuan putusan + 7 hari
   // kalender (SE 208), bila belum terisi.
-  if (jenisLayanan === 'Pidana Pengawasan' && b.tgl_pemberitahuan_putusan) {
+  if (program === 'PENGAWASAN' && b.tgl_pemberitahuan_putusan) {
     const segar = db.prepare('SELECT tgl_batas_lapor_diri FROM klien WHERE id=?').get(k.id);
     db.prepare('UPDATE klien SET tgl_pemberitahuan_putusan=?, tgl_batas_lapor_diri=? WHERE id=?')
       .run(b.tgl_pemberitahuan_putusan, segar.tgl_batas_lapor_diri || tambahHariKalender(b.tgl_pemberitahuan_putusan, 7), k.id);
@@ -10055,7 +10329,12 @@ app.post('/api/klien/:id/layanan', requireAuth, requireRegistrasi('registrasi', 
   logAkt(k.id, req.user.id, 'Layanan didaftarkan', `${jenisLayanan} (${program}, ${tahap})` + (kedudukanBaru ? '' : ' — kedudukan aktif yang sama dipakai ulang') + (litmasId ? ` — Litmas #${litmasId}, deadline ${deadlineLitmas}` : ''));
   // v1.11 — layanan di-assign → alur ke LAYANAN (Litmas + kedudukan diikat).
   try {
-    const alurL = cariAlurTerbuka(k.id, litmasId);
+    // Satu layanan = satu alur: alur layanan lain yang masih
+    // berjalan tidak dipakai ulang untuk layanan baru ini.
+    let alurL = db.prepare("SELECT * FROM alur_kasus WHERE kedudukan_id IN (?, ?||'.0') AND status='BERJALAN' ORDER BY id DESC LIMIT 1").get(sid(kedudukanId), sid(kedudukanId)) || null;
+    if (!alurL && regB1) alurL = db.prepare("SELECT * FROM alur_kasus WHERE registrasi_id=? AND status='BERJALAN' AND (kedudukan_id IS NULL OR kedudukan_id IN (?, ?||'.0')) ORDER BY id DESC LIMIT 1").get(sid(regB1.id), sid(kedudukanId), sid(kedudukanId)) || null;
+    if (!alurL && !kedudukanBaru) alurL = cariAlurTerbuka(k.id, litmasId);
+    if (alurL && alurL.kedudukan_id && Number(alurL.kedudukan_id) !== Number(kedudukanId)) alurL = null;
     if (alurL) {
       if (!alurL.litmas_id && litmasId) db.prepare('UPDATE alur_kasus SET litmas_id=? WHERE id=?').run(sid(litmasId), alurL.id);
       if (!alurL.kedudukan_id && kedudukanId) db.prepare('UPDATE alur_kasus SET kedudukan_id=? WHERE id=?').run(sid(kedudukanId), alurL.id);
@@ -10068,7 +10347,7 @@ app.post('/api/klien/:id/layanan', requireAuth, requireRegistrasi('registrasi', 
       buatAlur({ klien_id: k.id, kedudukan_id: kedudukanId, litmas_id: litmasId, jenis_usulan: program, tahap: 'LAYANAN', pk_id: b.pk_id || k.pk_id || null, actorId: req.user.id, eventJenis: 'LAYANAN', eventJudul: `Layanan di-assign: ${jenisLayanan}`, eventCatatan: `${jenisLayanan} (${program}, ${tahap})${litmasId ? ` — Litmas #${litmasId}, deadline ${deadlineLitmas}` : ''}` });
     }
   } catch (e) { console.log('v1.11 alur (layanan) dilewati:', e.message); }
-  res.json({ ok: true, kedudukan_id: kedudukanId, kedudukan_baru: kedudukanBaru, litmas_id: litmasId, jadwal_id: jadwalId, jenis_layanan: jenisLayanan, program, tahap, deadline: deadlineLitmas });
+  res.json({ ok: true, kedudukan_id: kedudukanId, kedudukan_baru: kedudukanBaru, litmas_id: litmasId, jadwal_id: jadwalId, ...catatanKerja, jenis_layanan: jenisLayanan, program, tahap, deadline: deadlineLitmas });
 });
 
 // v1.34 — Ubah Assign Layanan (khusus Bagian Registrasi).
@@ -10105,11 +10384,8 @@ app.put('/api/klien/:id/layanan/:kedudukanId', requireAuth, requireRegistrasi('r
   const tafsir = tafsirJenisLayanan(k, b);
   if (tafsir.error) return res.status(400).json({ error: tafsir.error });
   const { jenisLayanan, tahap, program, jenisLitmas, isLitmas } = tafsir;
-  if (program === 'KERJA_SOSIAL') {
-    if (b.total_jam_kerja_sosial == null) return res.status(400).json({ error: 'Pidana Kerja Sosial: total jam kerja sosial wajib diisi (8–240 jam).' });
-    const errKS = validasiKUHAP_Baru({ jenis_program: 'KERJA_SOSIAL', total_jam_kerja_sosial: b.total_jam_kerja_sosial });
-    if (errKS) return res.status(400).json({ error: errKS });
-  }
+  const errCatatanUbah = validasiCatatanKerjaLayanan(jenisLayanan, program, { ...b, tgl_mulai: b.tgl_mulai || ked.tgl_mulai });
+  if (errCatatanUbah) return res.status(400).json({ error: errCatatanUbah });
   const errV130 = validasiLitmasV130(b);
   if (errV130) return res.status(400).json({ error: errV130 });
   const errTahapanUbah = validasiTahapanPidana(b, ked);
@@ -10172,7 +10448,7 @@ app.put('/api/klien/:id/layanan/:kedudukanId', requireAuth, requireRegistrasi('r
   }
 
   const labelLama = labelAssignLama(ked, litmasLama);
-  const jenisKed = isLitmas ? jenisLayanan : jenisLayananDariProgram(program);
+  const jenisKed = jenisKedudukanLayanan(jenisLayanan, program, isLitmas);
   const hasil = jalankanTransaksi(() => {
     const catatanArtefak = [];
     // (a) Baris Litmas mengikuti jenis baru.
@@ -10197,9 +10473,9 @@ app.put('/api/klien/:id/layanan/:kedudukanId', requireAuth, requireRegistrasi('r
       catatanArtefak.push(`Litmas ${litmasLama.jenis_litmas || ''} ${litmasLama.no_permintaan || ''} yang belum ditunjuk PK dihapus`.trim());
     }
     // (b) Jadwal pengenalan mengikuti jenis baru.
-    const perluJadwal = jenisLayanan === 'Pembimbingan' || jenisLayanan === 'Pengawasan' || program === 'PENGAWASAN';
+    const perluJadwal = adalahAssignPembimbingan(jenisLayanan) || program === 'PENGAWASAN';
     const jangkarArtefak = String(ked.created_at || ked.tgl_mulai || hariIniLocal()).slice(0, 10);
-    const jadwalPengenalan = db.prepare("SELECT id FROM jadwal WHERE klien_id IN (?, ?||'.0') AND jenis='Pendampingan' AND keterangan='Pengenalan bimbingan' AND status='Terjadwal' AND (date(created_at) >= date(?) OR tanggal = ?)")
+    const jadwalPengenalan = db.prepare("SELECT id FROM jadwal WHERE klien_id IN (?, ?||'.0') AND jenis IN ('Pengenalan Pembimbingan','Pendampingan') AND keterangan='Pengenalan bimbingan' AND status='Terjadwal' AND (date(created_at) >= date(?) OR tanggal = ?)")
       .all(sid(k.id), sid(k.id), jangkarArtefak, ked.tgl_mulai || jangkarArtefak);
     let jadwalId = jadwalPengenalan.length ? jadwalPengenalan[0].id : null;
     if (perluJadwal && !jadwalId) {
@@ -10211,17 +10487,15 @@ app.put('/api/klien/:id/layanan/:kedudukanId', requireAuth, requireRegistrasi('r
       catatanArtefak.push(`${jadwalPengenalan.length} jadwal pengenalan bimbingan yang belum berjalan dihapus`);
       jadwalId = null;
     }
-    // (c) Baris kerja sosial mengikuti jenis baru.
-    if (program === 'KERJA_SOSIAL') {
-      const ksAda = db.prepare("SELECT * FROM kerja_sosial WHERE klien_id IN (?, ?||'.0') AND status='Berjalan' ORDER BY id DESC LIMIT 1").get(sid(k.id), sid(k.id));
-      if (ksAda) db.prepare('UPDATE kerja_sosial SET total_jam=?, mitra_id=COALESCE(?,mitra_id) WHERE id=?').run(Number(b.total_jam_kerja_sosial), sid(b.mitra_id), ksAda.id);
-      else db.prepare('INSERT INTO kerja_sosial (klien_id,mitra_id,total_jam,tgl_mulai) VALUES (?,?,?,?)')
-        .run(sid(k.id), sid(b.mitra_id), Number(b.total_jam_kerja_sosial), b.tgl_mulai || ked.tgl_mulai || null);
-    } else if (ked.program === 'KERJA_SOSIAL') {
-      const ksLama = db.prepare("SELECT id FROM kerja_sosial WHERE klien_id IN (?, ?||'.0') AND status='Berjalan' AND (date(created_at) >= date(?) OR tgl_mulai = ?)").all(sid(k.id), sid(k.id), jangkarArtefak, ked.tgl_mulai || jangkarArtefak);
+    // (c) Catatan menu kerja mengikuti jenis baru: yang lama belum
+    // berjalan dibersihkan, yang baru dibuat/ditautkan (v1.49).
+    catatanArtefak.push(...bersihkanCatatanKerjaLama(ked.id, program));
+    if (ked.program === 'KERJA_SOSIAL' && program !== 'KERJA_SOSIAL') {
+      const ksLama = db.prepare("SELECT id FROM kerja_sosial WHERE klien_id IN (?, ?||'.0') AND kedudukan_id IS NULL AND status='Berjalan' AND COALESCE(jam_selesai,0)=0 AND (date(created_at) >= date(?) OR tgl_mulai = ?)").all(sid(k.id), sid(k.id), jangkarArtefak, ked.tgl_mulai || jangkarArtefak);
       for (const ks of ksLama) db.prepare('DELETE FROM kerja_sosial WHERE id=?').run(ks.id);
-      if (ksLama.length) catatanArtefak.push(`${ksLama.length} baris kerja sosial yang belum berjalan dihapus`);
+      if (ksLama.length) catatanArtefak.push(`${ksLama.length} baris kerja sosial lama yang belum berjalan dihapus`);
     }
+    const catatanKerja = pastikanCatatanKerjaLayanan(k, { ...b, tgl_mulai: b.tgl_mulai || ked.tgl_mulai }, jenisLayanan, program, ked.id, req.user.id);
     // (d) Kedudukan yang sama diperbarui (id + tautan registrasi utuh).
     // Beralih Litmas <-> bukan Litmas tanpa tgl_akhir baru: masa akhir
     // lama dibersihkan supaya sisa masa pembimbingan tidak menempel
@@ -10263,10 +10537,10 @@ app.put('/api/klien/:id/layanan/:kedudukanId', requireAuth, requireRegistrasi('r
       alurId = alurBaru.id;
     }
     logAkt(k.id, req.user.id, 'Assign layanan diubah', catatan);
-    return { litmasId, deadlineLitmas, jadwalId, alurId, tahapTurunan };
+    return { litmasId, deadlineLitmas, jadwalId, alurId, tahapTurunan, catatanKerja };
   });
   res.json({
-    ok: true, kedudukan_id: ked.id, litmas_id: hasil.litmasId, jadwal_id: hasil.jadwalId,
+    ok: true, kedudukan_id: ked.id, litmas_id: hasil.litmasId, jadwal_id: hasil.jadwalId, ...hasil.catatanKerja,
     jenis_layanan: jenisLayanan, program, tahap: hasil.tahapTurunan, deadline: hasil.deadlineLitmas,
     dari: { jenis: ked.jenis, program: ked.program, label: labelLama },
     keaktifan: klienKeaktifan(k.id),
@@ -12113,6 +12387,100 @@ app.post('/api/alur/:id/jadwal-sidang', requireAuth, (req, res) => {
 // Monitoring real-time pekerjaan PK: pipeline per tahap, beban per PK,
 // alur yang butuh perhatian. PK hanya melihat ringkasan caseload-nya
 // sendiri (alurScopeWhere); Kasi/Kasubsi hanya seksi-nya.
+
+// v1.49 — layanan terpantau Monitoring: episode assign nyata
+// (bukan riwayat impor) dengan status TURUNAN aktivitasnya —
+// Litmas dari status Litmas tertaut alur, Pendampingan dari hasil,
+// Pengawasan dari 5 langkah, Kerja Sosial dari jam, After Care dan
+// Pembimbingan dari tanggal akhir. Tidak ada status manual di sini.
+function layananTerpantauMonitoring(user) {
+  const sc = klienScope(user);
+  // PK: caseload klien ATAU layanan yang PK-nya dia (kedudukan.pk_id).
+  let where = sc.where; const params = [...sc.params];
+  if (user.peran === 'PK') {
+    where = '(k.pk_id = ? OR kh.pk_id IN (?, ?)) AND k.arsip_pada IS NULL';
+    params.length = 0; params.push(String(user.id), sid(user.id), sid(user.id) + '.0');
+  }
+  const rows = db.prepare(`SELECT kh.id AS kedudukan_id, kh.klien_id, kh.jenis, kh.program, kh.tahap,
+      kh.tgl_mulai, kh.tgl_akhir, kh.status AS status_kedudukan, kh.pk_id,
+      k.nama AS klien_nama, k.no_registrasi, k.no_register_lama, k.kategori,
+      u.nama AS pk_nama
+    FROM kedudukan_hukum kh JOIN klien k ON k.id = CAST(kh.klien_id AS INTEGER)
+    LEFT JOIN users u ON u.id = CAST(kh.pk_id AS INTEGER)
+    WHERE ${where} AND kh.arsip_pada IS NULL
+      AND kh.legacy_json IS NULL AND kh.no_register_lama IS NULL
+    ORDER BY kh.id DESC LIMIT 5000`).all(...params);
+  const peta = (sql) => {
+    const m = new Map();
+    try { for (const r of db.prepare(sql).all()) if (!m.has(String(r.kedudukan_id))) m.set(String(r.kedudukan_id), r); } catch (e) { /* tabel belum ada */ }
+    return m;
+  };
+  const litmasPerKed = peta(`SELECT a.kedudukan_id, l.id AS litmas_id, l.no_permintaan, l.status, l.deadline
+    FROM alur_kasus a JOIN litmas l ON l.id = CAST(a.litmas_id AS INTEGER)
+    WHERE a.kedudukan_id IS NOT NULL AND l.arsip_pada IS NULL ORDER BY l.id DESC`);
+  const pendPerKed = peta(`SELECT kedudukan_id, id, jenis, hasil, status, tgl_pendampingan FROM pendampingan
+    WHERE kedudukan_id IS NOT NULL AND arsip_pada IS NULL ORDER BY id DESC`);
+  const pengPerKed = peta(`SELECT kedudukan_id, id, jenis_pengawasan, status, tgl_selesai,
+      langkah_persiapan, langkah_lapangan, langkah_pencatatan, langkah_pelaporan, langkah_monitoring
+    FROM pengawasan WHERE kedudukan_id IS NOT NULL ORDER BY id DESC`);
+  const ksPerKed = peta(`SELECT kedudukan_id, id, total_jam, jam_selesai, status FROM kerja_sosial
+    WHERE kedudukan_id IS NOT NULL ORDER BY id DESC`);
+  const acPerKed = peta(`SELECT kedudukan_id, id, tgl_mulai, tgl_akhir, no_sk_kepala, status FROM after_care
+    WHERE kedudukan_id IS NOT NULL ORDER BY id DESC`);
+  const hariIni = hariIniLocal();
+  const daftar = rows.map(r => {
+    const kunci = String(r.kedudukan_id);
+    const lit = litmasPerKed.get(kunci), pd = pendPerKed.get(kunci),
+      pg = pengPerKed.get(kunci), ks = ksPerKed.get(kunci), ac = acPerKed.get(kunci);
+    let status = 'Berjalan', rincian = '';
+    if (String(r.jenis || '').startsWith('Litmas') || lit) {
+      if (lit) {
+        status = lit.status === 'Selesai' ? 'Selesai' : (lit.status === 'Diproses' ? 'Berjalan' : 'Menunggu pelaksanaan');
+        rincian = `${lit.no_permintaan || 'Litmas'}${lit.deadline ? ' • deadline ' + lit.deadline : ''}`;
+      } else { status = r.status_kedudukan === 'Aktif' ? 'Menunggu pelaksanaan' : 'Selesai'; }
+    } else if (r.program === 'PENDAMPINGAN' || pd) {
+      status = pd && pd.hasil && String(pd.hasil).trim() ? 'Selesai' : 'Berjalan';
+      rincian = pd ? labelJenisPendampingan(pd.jenis) : 'Catatan pendampingan belum terbentuk';
+    } else if (r.program === 'PENGAWASAN' || pg) {
+      const langkah = pg ? ['langkah_persiapan', 'langkah_lapangan', 'langkah_pencatatan', 'langkah_pelaporan', 'langkah_monitoring']
+        .filter(c => pg[c] === 'Selesai').length : 0;
+      status = pg && langkah >= 5 ? 'Selesai' : 'Berjalan';
+      rincian = pg ? `Pengawasan ${pg.jenis_pengawasan} • langkah ${langkah}/5` : 'Catatan pengawasan belum terbentuk';
+    } else if (r.program === 'KERJA_SOSIAL' || ks) {
+      status = ks && Number(ks.jam_selesai) >= Number(ks.total_jam) ? 'Selesai' : 'Berjalan';
+      rincian = ks ? `Jam selesai ${ks.jam_selesai}/${ks.total_jam}` : 'Catatan kerja sosial belum terbentuk';
+    } else if (r.program === 'AFTER_CARE' || ac) {
+      const akhir = (ac && ac.tgl_akhir) || r.tgl_akhir;
+      status = akhir && akhir < hariIni ? 'Selesai' : 'Berjalan';
+      rincian = ac ? `SK Kepala ${ac.no_sk_kepala || '-'} • s.d. ${ac.tgl_akhir || '-'}` : 'Catatan After Care belum terbentuk';
+    } else if (r.status_kedudukan !== 'Aktif' || (r.tgl_akhir && r.tgl_akhir < hariIni)) {
+      status = 'Selesai';
+    }
+    return {
+      kedudukan_id: r.kedudukan_id, klien_id: r.klien_id, klien_nama: r.klien_nama,
+      no_registrasi: r.no_registrasi, no_register_lama: r.no_register_lama, kategori: r.kategori,
+      jenis_layanan: r.jenis || r.program, program: r.program, tahap: r.tahap,
+      tgl_mulai: r.tgl_mulai, tgl_akhir: r.tgl_akhir, pk_id: r.pk_id, pk_nama: r.pk_nama,
+      status_layanan: status, rincian,
+      litmas_id: lit ? lit.litmas_id : null,
+      pendampingan_id: pd ? pd.id : null, pengawasan_id: pg ? pg.id : null,
+      kerja_sosial_id: ks ? ks.id : null, after_care_id: ac ? ac.id : null,
+    };
+  });
+  const ringkasan = { total: daftar.length, berjalan: 0, menunggu: 0, selesai: 0, perJenis: {} };
+  for (const d of daftar) {
+    if (d.status_layanan === 'Selesai') ringkasan.selesai++;
+    else if (d.status_layanan === 'Menunggu pelaksanaan') ringkasan.menunggu++;
+    else ringkasan.berjalan++;
+    const j = d.jenis_layanan || 'Layanan';
+    ringkasan.perJenis[j] = ringkasan.perJenis[j] || { total: 0, berjalan: 0, menunggu: 0, selesai: 0 };
+    ringkasan.perJenis[j].total++;
+    if (d.status_layanan === 'Selesai') ringkasan.perJenis[j].selesai++;
+    else if (d.status_layanan === 'Menunggu pelaksanaan') ringkasan.perJenis[j].menunggu++;
+    else ringkasan.perJenis[j].berjalan++;
+  }
+  return { ringkasan, daftar: daftar.slice(0, 100) };
+}
 app.get('/api/monitoring', requireAuth, requireMatrix('monitoring', 'lihat', 'KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU'), (req, res) => {
   const sc = alurScopeWhere(req.user, 'a');
   const perTahapRows = db.prepare(`SELECT a.tahap, COUNT(*) c FROM alur_kasus a WHERE a.status='BERJALAN' AND ${sc.where} GROUP BY a.tahap`).all(...sc.params);
@@ -12212,7 +12580,7 @@ app.get('/api/monitoring', requireAuth, requireMatrix('monitoring', 'lihat', 'KE
     terakhir: penolakanScope.slice(0, 10),
   };
   const butuhPerhatian = butuhPerhatianAlur(req.user);
-  res.json({ perTahap, perPK, butuhPerhatian, selesaiBulanIni, anevRingkasan, penolakanRingkasan, fonnte_aktif: fonnteAktif() ? 1 : 0 });
+  res.json({ perTahap, perPK, butuhPerhatian, selesaiBulanIni, anevRingkasan, penolakanRingkasan, layanan: layananTerpantauMonitoring(req.user), fonnte_aktif: fonnteAktif() ? 1 : 0 });
 });
 
 // ============ v1.6 — PAS-05/2026 + Standar Bimbingan 2016 ============
@@ -12376,26 +12744,8 @@ app.get('/api/pengawasan', requireAuth, (req, res) => {
   else { const { limit, offset } = pageParams(req); rows = db.prepare(sql + ' LIMIT ? OFFSET ?').all(...params, limit, offset); }
   res.json(pagedResult(req, rows, total));
 });
-app.post('/api/pengawasan', requireAuth, requireMatrixOrFungsi('pengawasan', 'buat', ['OPERATOR_BIMKEMAS'], ...IZIN_KELOLA_ROLES), (req, res) => {
-  const b = req.body || {};
-  const k = getKlienFor(req.user, b.klien_id);
-  if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
-  if (k === 'forbidden') return res.status(403).json({ error: 'Klien ini bukan caseload Anda / bukan seksi Anda' });
-  if (!JENIS_PENGAWASAN.includes(b.jenis_pengawasan)) return res.status(400).json({ error: 'jenis_pengawasan harus Berkala, Insidentil, Berbasis Risiko, atau Terpadu' });
-  // Berbasis risiko: intensitas mengikuti klasifikasi risiko terakhir klien.
-  let risiko = null;
-  const klas = db.prepare("SELECT tingkat FROM klasifikasi_risiko WHERE klien_id=? ORDER BY id DESC LIMIT 1").get(k.id);
-  if (klas) risiko = klas.tingkat;
-  else if (k.asesmen_risiko) {
-    const m = String(k.asesmen_risiko).match(/tinggi|sedang|rendah/i);
-    if (m) risiko = m[0].charAt(0).toUpperCase() + m[0].slice(1).toLowerCase();
-  }
-  if (b.jenis_pengawasan === 'Berbasis Risiko' && !risiko && !b.risiko_saat)
-    return res.status(400).json({ error: 'Pengawasan Berbasis Risiko memerlukan klasifikasi risiko klien — buat klasifikasi risiko dulu (menu Tahap & Re-assessment) atau isi risiko_saat' });
-  const info = db.prepare(`INSERT INTO pengawasan (klien_id,jenis_pengawasan,judul,risiko_saat,tgl_mulai,pk_id,created_by)
-    VALUES (?,?,?,?,?,?,?)`).run(sid(k.id), b.jenis_pengawasan, b.judul || null, b.risiko_saat || risiko, b.tgl_mulai || hariIniLocal(), sid(b.pk_id || k.pk_id || null), sid(req.user.id));
-  logAkt(k.id, req.user.id, 'Pengawasan dibuat', `Pengawasan ${b.jenis_pengawasan}${risiko ? ' (risiko ' + risiko + ')' : ''}`);
-  res.json({ ok: true, id: info.lastInsertRowid, risiko_saat: b.risiko_saat || risiko });
+app.post('/api/pengawasan', requireAuth, (req, res) => { // v1.49 satu pintu — semua peran ditolak berarahan, bukan 403 matriks duluan
+  return res.status(400).json({ error: 'Pengawasan tidak dibuat manual di menu ini. Layanan hanya di-assign lewat wizard Registrasi (langkah Assign Layanan) — menu ini untuk melihat, memantau, dan mencatat pelaksanaan.' });
 });
 app.get('/api/pengawasan/:id', requireAuth, (req, res) => {
   const row = db.prepare('SELECT p.*, k.nama AS klien_nama, k.no_registrasi AS klien_no_registrasi, k.no_register_lama AS klien_no_register_lama FROM pengawasan p JOIN klien k ON k.id=p.klien_id WHERE p.id=?').get(req.params.id);
@@ -12405,6 +12755,7 @@ app.get('/api/pengawasan/:id', requireAuth, (req, res) => {
   res.json(row);
 });
 app.put('/api/pengawasan/:id', requireAuth, requireMatrixOrFungsi('pengawasan', 'ubah', ['OPERATOR_BIMKEMAS'], ...IZIN_KELOLA_ROLES), (req, res) => {
+  if (req.user.peran === 'KEPALA') return res.status(403).json({ error: 'Kepala hanya melihat — catat pelaksanaan pengawasan oleh PK/Bagian terkait.' });
   const row = db.prepare('SELECT * FROM pengawasan WHERE id=?').get(req.params.id);
   if (!row) return res.status(404).json({ error: 'Pengawasan tidak ditemukan' });
   const k = getKlienFor(req.user, row.klien_id);
@@ -12415,13 +12766,13 @@ app.put('/api/pengawasan/:id', requireAuth, requireMatrixOrFungsi('pengawasan', 
     if (b[f] !== undefined) { sets.push(`${f}=?`); vals.push(b[f] === '' ? null : b[f]); }
   }
   if (b.status !== undefined) {
-    if (!['Aktif', 'Selesai'].includes(b.status)) return res.status(400).json({ error: 'status harus Aktif atau Selesai' });
-    if (b.status === 'Selesai') {
+    // v1.49 — status pengawasan turunan 5 langkah, bukan diubah manual.
+    const semuaSelesai = LANGKAH_PENGAWASAN.every(([, , col]) => row[col] === 'Selesai');
+    const statusTurunan = semuaSelesai ? 'Selesai' : 'Aktif';
+    if (b.status !== statusTurunan) {
       const belum = LANGKAH_PENGAWASAN.filter(([, , col]) => row[col] !== 'Selesai').map(([, label]) => label);
-      if (belum.length) return res.status(400).json({ error: 'Belum bisa diselesaikan — langkah belum selesai: ' + belum.join(', ') });
+      return res.status(400).json({ error: 'Status pengawasan berubah otomatis dari 5 langkahnya' + (belum.length ? ' — langkah belum selesai: ' + belum.join(', ') : '') + '.' });
     }
-    sets.push('status=?'); vals.push(b.status);
-    if (b.status === 'Selesai' && !b.tgl_selesai) { sets.push('tgl_selesai=?'); vals.push(hariIniLocal()); }
   }
   if (!sets.length) return res.status(400).json({ error: 'Tidak ada field yang diubah' });
   db.prepare(`UPDATE pengawasan SET ${sets.join(', ')} WHERE id=?`).run(...vals, row.id);
@@ -12429,6 +12780,7 @@ app.put('/api/pengawasan/:id', requireAuth, requireMatrixOrFungsi('pengawasan', 
   res.json({ ok: true });
 });
 app.put('/api/pengawasan/:id/langkah', requireAuth, requireMatrixOrFungsi('pengawasan', 'ubah', ['OPERATOR_BIMKEMAS'], ...IZIN_KELOLA_ROLES), (req, res) => {
+  if (req.user.peran === 'KEPALA') return res.status(403).json({ error: 'Kepala hanya melihat — langkah pengawasan dicatat PK/Bagian terkait.' });
   const row = db.prepare('SELECT * FROM pengawasan WHERE id=?').get(req.params.id);
   if (!row) return res.status(404).json({ error: 'Pengawasan tidak ditemukan' });
   const k = getKlienFor(req.user, row.klien_id);
@@ -12444,8 +12796,11 @@ app.put('/api/pengawasan/:id/langkah', requireAuth, requireMatrixOrFungsi('penga
   }
   if (row[col] === 'Selesai') return res.status(400).json({ error: `Langkah "${label}" sudah selesai` });
   db.prepare(`UPDATE pengawasan SET ${col}='Selesai', ${colTgl}=? WHERE id=?`).run(hariIniLocal(), row.id);
-  logAkt(row.klien_id, req.user.id, 'Langkah pengawasan selesai', `Pengawasan #${row.id}: ${label}`);
-  res.json({ ok: true });
+  const segar = db.prepare('SELECT * FROM pengawasan WHERE id=?').get(row.id);
+  const semuaSelesai = LANGKAH_PENGAWASAN.every(([, , c]) => segar[c] === 'Selesai');
+  if (semuaSelesai) db.prepare("UPDATE pengawasan SET status='Selesai', tgl_selesai=COALESCE(tgl_selesai,?) WHERE id=?").run(hariIniLocal(), row.id);
+  logAkt(row.klien_id, req.user.id, 'Langkah pengawasan selesai', `Pengawasan #${row.id}: ${label}` + (semuaSelesai ? ' — pengawasan Selesai (turunan)' : ''));
+  res.json({ ok: true, status: semuaSelesai ? 'Selesai' : 'Aktif', status_turunan: semuaSelesai ? 'Selesai' : 'Aktif' });
 });
 
 // ---------- Pemanggilan 1/2/3 (PAS-05 Bab III.C + Standar Bimbingan 2016 §3e) ----------
@@ -12991,28 +13346,15 @@ app.put('/api/orientasi/:id', requireAuth, (req, res) => {
 app.get('/api/after-care', requireAuth, (req, res) => {
   const s = klienScope(req.user);
   let where = s.where, params = [...s.params];
-  if (req.query.status) { where += ' AND ac.status = ?'; params.push(req.query.status); }
-  res.json(db.prepare(`SELECT ac.*, k.nama AS klien_nama, k.no_registrasi AS klien_no_registrasi, k.no_register_lama AS klien_no_register_lama, u.nama AS pk_nama
-    FROM after_care ac JOIN klien k ON k.id=ac.klien_id LEFT JOIN users u ON u.id=ac.pk_id WHERE ${where} ORDER BY ac.id DESC`).all(...params));
+  // v1.49 — status turunan tanggal akhir: lewat = Selesai.
+  const statusTurunanSQL = `CASE WHEN ac.tgl_akhir IS NOT NULL AND ac.tgl_akhir < date('now','localtime') THEN 'Selesai' ELSE ac.status END`;
+  if (req.query.status) { where += ` AND ${statusTurunanSQL} = ?`; params.push(req.query.status); }
+  const rows = db.prepare(`SELECT ac.*, ${statusTurunanSQL} AS status_turunan, k.nama AS klien_nama, k.no_registrasi AS klien_no_registrasi, k.no_register_lama AS klien_no_register_lama, u.nama AS pk_nama
+    FROM after_care ac JOIN klien k ON k.id=ac.klien_id LEFT JOIN users u ON u.id=ac.pk_id WHERE ${where} ORDER BY ac.id DESC`).all(...params);
+  res.json(rows.map(r => ({ ...r, status: r.status_turunan })));
 });
-app.post('/api/klien/:id/after-care', requireAuth, (req, res) => {
-  const k = getKlienFor(req.user, req.params.id);
-  if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
-  if (k === 'forbidden') return res.status(403).json({ error: 'Klien ini bukan caseload Anda / bukan seksi Anda' });
-  const b = req.body || {};
-  if (!b.tgl_mulai || !b.tgl_akhir) return res.status(400).json({ error: 'tgl_mulai dan tgl_akhir wajib diisi' });
-  if (!b.no_sk_kepala || !String(b.no_sk_kepala).trim()) return res.status(400).json({ error: 'no_sk_kepala wajib diisi — After Care dikuatkan SK Kepala Bapas' });
-  const batas6 = tambahBulanKalender(b.tgl_mulai, 6);
-  if (b.tgl_akhir > batas6) return res.status(400).json({ error: `After Care maksimal 6 bulan (maks ${batas6}) — Standar Bimbingan 2016` });
-  const aktif = db.prepare("SELECT id FROM after_care WHERE klien_id=? AND status='Aktif' LIMIT 1").get(k.id);
-  if (aktif) return res.status(400).json({ error: 'Masih ada After Care aktif untuk klien ini (id ' + aktif.id + ')' });
-  const pkId = b.pk_id || k.pk_id || null;
-  const info = db.prepare('INSERT INTO after_care (klien_id,kedudukan_id,tgl_mulai,tgl_akhir,no_sk_kepala,pk_id,catatan_khusus,status,created_by) VALUES (?,?,?,?,?,?,?,?,?)')
-    .run(sid(k.id), sid(b.kedudukan_id), b.tgl_mulai, b.tgl_akhir, b.no_sk_kepala, sid(pkId), b.catatan_khusus || null, 'Aktif', sid(req.user.id));
-  const peringatan = pkId && k.pk_id && Number(pkId) !== Number(k.pk_id)
-    ? 'PK After Care berbeda dari PK yang menangani sejak awal — Standar Bimbingan 2016 menganjurkan PK yang sama sedapat mungkin.' : null;
-  logAkt(k.id, req.user.id, 'After Care dimulai', `After Care ${b.tgl_mulai} s.d. ${b.tgl_akhir} — SK Kepala Bapas ${b.no_sk_kepala}${peringatan ? ' — ' + peringatan : ''}`);
-  res.json({ ok: true, id: info.lastInsertRowid, peringatan });
+app.post('/api/klien/:id/after-care', requireAuth, (req, res) => { // v1.49 satu pintu
+  return res.status(400).json({ error: 'After Care tidak diajukan manual di menu ini. Layanan hanya di-assign lewat wizard Registrasi (langkah Assign Layanan) — menu ini untuk melihat, memantau, dan mencatat pelaksanaan.' });
 });
 app.put('/api/after-care/:id', requireAuth, (req, res) => {
   const ac = db.prepare('SELECT * FROM after_care WHERE id=?').get(req.params.id);
@@ -13021,11 +13363,15 @@ app.put('/api/after-care/:id', requireAuth, (req, res) => {
   if (!k || k === 'forbidden') return res.status(403).json({ error: 'Tidak berhak atas klien ini' });
   const b = req.body || {};
   if (b.tgl_akhir && b.tgl_akhir > tambahBulanKalender(ac.tgl_mulai, 6)) return res.status(400).json({ error: 'After Care maksimal 6 bulan dari tgl_mulai' });
-  if (b.status && !['Aktif', 'Selesai'].includes(b.status)) return res.status(400).json({ error: 'status harus Aktif atau Selesai' });
-  db.prepare('UPDATE after_care SET tgl_akhir=COALESCE(?,tgl_akhir), catatan_khusus=COALESCE(?,catatan_khusus), status=COALESCE(?,status) WHERE id=?')
-    .run(b.tgl_akhir || null, b.catatan_khusus !== undefined ? b.catatan_khusus : ac.catatan_khusus, b.status || null, ac.id);
-  logAkt(ac.klien_id, req.user.id, 'After Care diperbarui', `After Care #${ac.id}${b.status ? ' → ' + b.status : ''}`);
-  res.json({ ok: true });
+  const tglAkhirBaru = b.tgl_akhir || ac.tgl_akhir;
+  const statusTurunan = tglAkhirBaru && tglAkhirBaru < hariIniLocal() ? 'Selesai' : 'Aktif';
+  if (b.status !== undefined && b.status !== statusTurunan) {
+    return res.status(400).json({ error: 'Status After Care berubah otomatis dari tanggal akhirnya — ubah tanggal akhir/catatan pelaksanaan, bukan statusnya.' });
+  }
+  db.prepare('UPDATE after_care SET tgl_akhir=COALESCE(?,tgl_akhir), catatan_khusus=COALESCE(?,catatan_khusus) WHERE id=?')
+    .run(b.tgl_akhir || null, b.catatan_khusus !== undefined ? b.catatan_khusus : ac.catatan_khusus, ac.id);
+  logAkt(ac.klien_id, req.user.id, 'After Care diperbarui', `After Care #${ac.id} — status turunan ${statusTurunan}`);
+  res.json({ ok: true, status: statusTurunan, status_turunan: statusTurunan });
 });
 
 // ---------- Rencana Program Pembimbingan + Kontrak Bimbingan ----------

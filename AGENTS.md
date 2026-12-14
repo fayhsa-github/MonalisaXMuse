@@ -1242,6 +1242,111 @@ Kepala baca-saja user); dashboard DB terintegrasi tidak berubah.
   kunci APP_VERSION v1.48; cek v1.47 "LAYANAN sesudah penjamin"
   superseded definisi tahap v1.48 (penjamin = PENJAMIN).
 
+## Definisi v1.49 — Layanan Satu Pintu (APP_VERSION v1.49)
+Beres-beres tumpang tindih tahap 1 dari audit 14 Des 2026 + model
+Fayhsa: satu klien terdaftar bisa di-assign layanan berkali-kali
+(mis. anak Pendampingan Diversi + Litmas Diversi berjalan
+sekaligus), semua layanan terpantau Monitoring, status layanan
+turunan otomatis dari aktivitas — tidak diubah manual seenaknya PK.
+Aturan v1.47/v1.48 tetap (registrasi/assign hanya Bagian Registrasi
++ Admin TU pengecualian sistem, Kepala baca-saja, PK caseload-nya,
+keputusan hukum tetap manusia); dashboard DB terintegrasi tidak
+berubah (total 9.691, Aktif 1.856, Berakhir 4.155, Belum aktif
+1.390, Litmas saja 2.290); data 2026 ke bawah tidak di-backfill.
+- **Satu pintu lahir layanan**: Litmas, Pendampingan, Pengawasan,
+  After Care, dan Kerja Sosial hanya lahir dari Assign Layanan
+  wizard Registrasi. Tombol tambah manual menu Pendampingan/
+  Pengawasan/After Care dihapus (diganti tombol Assign Layanan
+  wizard untuk Bagian Registrasi); `POST /api/pendampingan`,
+  `POST /api/pengawasan`, `POST /api/kerja-sosial`, dan
+  `POST /api/klien/:id/after-care` ditolak 400 dengan arahan wizard
+  — menu tetap untuk lihat/pantau/catatan pelaksanaan.
+  `POST /api/litmas` langsung (jalur kolom kaya lama) diarahkan ke
+  episode assign yang sama: server membuat kedudukan Litmas
+  (jenis dari jenis_litmas, mis. Litmas PB) + Litmas + deadline +
+  alur tertaut kedudukan, bukan Litmas yatim; gerbang Registrasi
+  dan bukti Selesai tetap.
+- **Tambah Kedudukan = riwayat/koreksi saja**: Profil 360 tombolnya
+  "Catat Riwayat Kedudukan", hanya Bagian Registrasi/Admin TU,
+  status wajib Selesai, wajib tanggal mulai + akhir + alasan
+  riwayat/koreksi; jenis/program "Litmas ..." teks bebas dan status
+  Aktif ditolak 400 diarahkan Assign Layanan. Riwayat tidak
+  mengaktifkan/menutup layanan lain dan tidak mengubah cermin
+  klien. Ubah kedudukan: status terbatas Aktif/Selesai/Dicabut/
+  Dipindah, menutup wajib tanggal akhir, reaktivasi pembimbingan
+  PB/CB/CMB tetap wajib tautan dasar hukum/SK sah (v1.47), dan
+  mengaktifkan satu layanan tidak lagi menutup layanan Aktif lain.
+- **Multi-layanan + catatan kerja tertaut**: assign layanan baru
+  tidak menutup kedudukan Aktif lain; pemakaian ulang hanya episode
+  yang sama persis (program+tahap+jenis kedudukan). Assign membuat
+  catatan menu kerja terkait tertaut `kedudukan_id` (kolom baru
+  idempoten di pendampingan/pengawasan/kerja_sosial lewat migrasi
+  v1.49, after_care sudah punya; baris lama NULL historis, tanpa
+  backfill/tebakan) — Pendampingan (termasuk Diversi per instansi:
+  Kepolisian/Kejaksaan/Pengadilan), Pidana Pengawasan (jenis
+  pengawasan dipilih di wizard), Pidana Kerja Sosial (total jam
+  8–240 wajib), After Care (No. SK Kepala + tanggal akhir maks
+  6 bulan wajib); assign ulang episode sama tidak menggandakan
+  kedudukan/Litmas/catatan/alur/jadwal pengenalan, baris kerja lama
+  belum tertaut yang masih berjalan ditautkan bukan digandakan.
+  Ubah Assign (sebelum berjalan, beralasan) menyinkronkan catatan
+  kerja: catatan lama belum berjalan dibersihkan, catatan jenis
+  baru dibuat. Jadwal pengenalan pembimbingan tetap berjenis
+  jadwal "Pendampingan" (constraint jadwal lama) dengan keterangan
+  pengenalan — penggantian nama jenis jadwal ditunda.
+- **Dropdown satu pilihan per layanan nyata**: Pasca-Ajudikasi
+  "Pembimbingan PB/CB/CMB/Asimilasi" (sudah SK, dibimbing) beda
+  jelas dari "Litmas PB/..." (penelitian usulan); "Pembimbingan"
+  generik, "Pengawasan" polos, dan "Program Integrasi ..." keluar
+  dari dropdown server+UI. Label lama tetap diterima server sebagai
+  alias dan dipetakan ke nama kanonik (Pengawasan -> Pidana
+  Pengawasan, Program Integrasi PB -> Pembimbingan PB, dst) supaya
+  kiriman lama tidak pecah; gerbang dasar hukum pembimbingan
+  mengenali nama kanonik + alias.
+- **Status layanan turunan aktivitas**: Pendampingan Selesai dari
+  hasil pelaksanaan terisi (`PUT /api/pendampingan/:id` catat
+  pelaksanaan oleh PK pemilik/caseload atau Bagian Registrasi;
+  Kepala baca-saja); Pengawasan Selesai dari 5 langkah selesai
+  (langkah terakhir otomatis menutup, tombol Selesaikan manual
+  dihapus); Kerja Sosial Selesai dari jam selesai mencapai total;
+  After Care Selesai dari tanggal akhir lewat (tombol Selesaikan
+  manual dihapus); Litmas dari pelaksanaan berbukti (v1.47).
+  Kiriman status manual yang bertentangan dengan turunan ditolak
+  400 di semua endpoint itu.
+- **Monitoring Layanan Terpantau**: `GET /api/monitoring` memuat
+  `layanan {ringkasan, daftar}` — episode assign nyata (bukan
+  riwayat impor: legacy_json/no_register_lama kosong), scope peran
+  sama (PK caseload/layanan PK-nya), status turunan per layanan
+  (Menunggu pelaksanaan/Berjalan/Selesai) + rincian aktivitas
+  (nomor Litmas/deadline, langkah pengawasan x/5, jam kerja sosial,
+  SK After Care); kartu "Layanan Terpantau" di menu Monitoring.
+  Subjudul menu Litmas menjadi "Daftar Litmas".
+- **Bug start simulasi diperbaiki**: `kedalamanTransaksi` (transaksi
+  reentrant) kini dideklarasikan sebelum migrasi start jalan,
+  sehingga backfill alur migrasi v1.11 tidak lagi gagal
+  "Cannot access ... before initialization" pada DB segar simulasi;
+  pengingat WA nonaktif tanpa token tetap perilaku wajar.
+- Perbaikan verifier independen v1.49: POST manual pendampingan/
+  pengawasan ditolak 400 berarahan untuk semua peran (gerbang
+  matriks/registrasi tidak lagi menjawab 403 duluan); Kepala tidak
+  bisa mencatat langkah/catatan pengawasan (baca-saja, selaras
+  pendampingan/kerja sosial); riwayat kedudukan manual berpenanda
+  `legacy_json.riwayat_manual` sehingga tidak ikut Layanan
+  Terpantau Monitoring, tidak bisa di-Ubah Assign, dan tidak bisa
+  diaktifkan jadi layanan berjalan melewati Assign Layanan
+  (pengecualian reaktivasi pembimbingan PB/CB/CMB ber-SK sah
+  v1.47; penanda riwayat dibersihkan sesudah lolos gerbang SK).
+- Uji: `node tools/test-v149.mjs` 55 lulus 0 gagal (start DB segar
+  tanpa pesan dilewati/error migrasi, anak Pendampingan Diversi +
+  Litmas Diversi sekaligus, assign ulang anti-dobel, jalur manual
+  ditolak, Tambah Kedudukan riwayat saja, POST Litmas diarahkan,
+  catatan kerja + status turunan tiap layanan, alias lama, ubah
+  assign, gerbang PK/Kepala, dashboard salinan DB terintegrasi
+  persis acuan). Regresi: v148 82/0, v147 105/0, v131 100/0,
+  v145 44/0 — suite lama disesuaikan hanya kunci APP_VERSION dan
+  fixture yang superseded v1.49 (kedudukan Litmas PB fixture lewat
+  Assign Layanan, riwayat fixture beralasan).
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

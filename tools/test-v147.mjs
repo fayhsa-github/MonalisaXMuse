@@ -27,9 +27,9 @@ const app = readFileSync('public/app.js', 'utf8');
 
 console.log('== Sintaks + versi + UI statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.48',
+cek('APP_VERSION tepat satu definisi = v1.49 (naik dari v1.48)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.48';"));
+  && app.includes("const APP_VERSION = 'v1.49';"));
 cek('tombol "+ Tambah Litmas" hilang dari menu Litmas + Profil 360',
   !app.includes('+ Tambah Litmas') && !app.includes('openLitmasAddModal'));
 cek('UI Perbarui = pelaksanaan berbukti + Revisi Data Registrasi',
@@ -380,7 +380,7 @@ console.log('== Sandbox peran/alur ==');
 
     // (2) Reaktivasi kedudukan PB Selesai->Aktif wajib tautan SK sah.
     const kedPbSelesai = await api(sv.base, kasubsiReg.cookie, 'POST', `/api/klien/${klien2Id}/kedudukan`,
-      { program: 'PB', jenis: 'Pembimbingan', status: 'Selesai', tgl_mulai: '2026-01-05', tgl_akhir: '2026-12-31' });
+      { program: 'PB', jenis: 'Pembimbingan', status: 'Selesai', tgl_mulai: '2026-01-05', tgl_akhir: '2026-12-31', alasan_riwayat: 'Fixture riwayat uji v1.47' });
     cek('fixture kedudukan PB Selesai tanpa tautan SK dibuat Registrasi', kedPbSelesai.ok, kedPbSelesai.teks.slice(0, 160));
     const kedPbId = kedPbSelesai.json.id;
     cek('reaktivasi PB Selesai->Aktif tanpa registrasi_id ditolak 400',
@@ -403,8 +403,14 @@ console.log('== Sandbox peran/alur ==');
       (await api(sv.base, kasubsiReg.cookie, 'PUT', `/api/klien/${klien2Id}/kedudukan/${kedPbId}`, { status: 'Aktif' })).ok);
     cek('ubah tgl_akhir kedudukan PB yang sudah Aktif tetap boleh',
       (await api(sv.base, kasubsiReg.cookie, 'PUT', `/api/klien/${klien2Id}/kedudukan/${kedPbId}`, { tgl_akhir: '2027-12-31' })).ok);
-    const kedLitmasPb = await api(sv.base, kasubsiReg.cookie, 'POST', `/api/klien/${klien2Id}/kedudukan`,
-      { program: 'PB', jenis: 'Litmas PB', status: 'Selesai', tgl_mulai: '2027-01-04' });
+    // v1.49: kedudukan Litmas PB lahir dari Assign Layanan, bukan teks bebas.
+    const kedLitmasPb = await api(sv.base, kasubsiReg.cookie, 'POST', `/api/klien/${klien2Id}/layanan`,
+      { jenis_layanan: 'Litmas PB', jenis_litmas: 'PB', tgl_mulai: '2027-01-04' });
+    if (kedLitmasPb.ok) {
+      await api(sv.base, kasubsiReg.cookie, 'PUT',
+        `/api/klien/${klien2Id}/kedudukan/${kedLitmasPb.json.kedudukan_id}`, { status: 'Selesai', tgl_akhir: '2027-01-20' });
+      kedLitmasPb.json.id = kedLitmasPb.json.kedudukan_id;
+    }
     cek('reaktivasi kedudukan Litmas PB (bukan pembimbingan) tanpa SK tetap boleh',
       kedLitmasPb.ok && (await api(sv.base, kasubsiReg.cookie, 'PUT',
         `/api/klien/${klien2Id}/kedudukan/${kedLitmasPb.json.id}`, { status: 'Aktif' })).ok);

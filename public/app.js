@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.48';
+const APP_VERSION = 'v1.49';
 // v1.46 — identitas instansi (Multi-Bapas) dari config server
 // (window.INSTANSI, disajikan sebelum app.js; pola hari-libur-skb).
 // Semua teks/kop/footer/wilayah/peta membaca dari sini — tidak ada
@@ -803,7 +803,7 @@ async function show(view, arg) {
   if (view === 'tugas-saya') { setPage('Tugas Saya', 'Tugas Anda'); v.innerHTML = skeleton(2); await renderTugasSaya(v); return; }
   if (view === 'tugas-pk') { setPage('Tugas PK', 'Penugasan & pengalihan tugas'); v.innerHTML = skeleton(2); await renderTugasPK(v); return; }
   if (view === 'profil') { await profil(arg); return; }
-  if (view === 'litmas') { setPage('Litmas', 'Daftar & penugasan Litmas'); v.innerHTML = skeleton(2); await renderLitmas(v); return; }
+  if (view === 'litmas') { setPage('Litmas', 'Daftar Litmas'); v.innerHTML = skeleton(2); await renderLitmas(v); return; }
   if (view === 'pendampingan') { setPage('Pendampingan', 'Pendampingan anak'); v.innerHTML = skeleton(2); await renderPendampingan(v); return; }
   if (view === 'anev') { setPage('Anev', 'Persetujuan Litmas sebelum Sidang TPP'); v.innerHTML = skeleton(2); await renderAnev(v); return; }
   if (view === 'sidang') { if (arg) { setPage('Sidang TPP', 'Peserta, keputusan & berita acara'); v.innerHTML = skeleton(3); await renderSidangDetail(v, arg); return; } setPage('Sidang TPP', 'Sidang Tim Pengamat Pemasyarakatan'); v.innerHTML = skeleton(2); await renderSidang(v); return; }
@@ -1681,8 +1681,8 @@ function kedudukanSectionHTML(k) {
     ${x.status !== 'Selesai' ? `<button class="ghost sm" onclick="openTutupKedudukanModal(${k.id}, ${x.id}, '${esc(x.jenis || '')}')">Tutup Kedudukan</button>` : ''}
     ${bisaArsip() ? `<button class="ghost sm" onclick="openArsipModal('layanan', ${x.id}, '${esc((x.jenis || 'Layanan') + ' (' + programLabel(x.program) + ')')}', 'profil')">Arsipkan</button>` : ''}</div></div>`;
   return `<div class="divider"></div>
-  <div class="card-head"><h3>Riwayat Kedudukan Hukum</h3><button class="primary sm noprint" onclick="openKedudukanModal(${k.id}, '${esc(k.nama)}')">+ Tambah Kedudukan</button></div>
-  <p class="muted small">Satu klien = satu orang; kedudukan lama tersimpan sebagai riwayat. Tahap dihitung <b>otomatis</b> dari keadaan (registrasi klien aktif / program / keputusan sidang) — bukan dipilih manual.</p>
+  <div class="card-head"><h3>Riwayat Kedudukan Hukum</h3>${bisaBagianRegistrasi() ? `<button class="primary sm noprint" onclick="openKedudukanModal(${k.id}, '${esc(k.nama)}')">Catat Riwayat Kedudukan</button>` : ''}</div>
+  <p class="muted small">Satu klien bisa punya beberapa layanan berjalan sekaligus — layanan baru di-assign lewat wizard Registrasi. Di sini hanya mencatat riwayat yang sudah selesai/koreksi. Tahap dan status dihitung <b>otomatis</b> dari aktivitas layanan.</p>
   ${k.residivis_ganda ? `<p class="notice"><b>Pernah berakhir lalu aktif lagi:</b> klien ini punya kedudukan berstatus <b>Selesai</b> dan kedudukan berstatus <b>Aktif</b> — tampil keduanya di bawah, jangan hapus salah satunya.</p>` : ''}
   ${list.length ? ['PRA_AJUDIKASI', 'AJUDIKASI', 'PASCA_AJUDIKASI'].map(t => byTahap(t).length ? `<div class="section-label">${TAHAP_LABEL[t]}</div>${byTahap(t).map(rowHTML).join('')}` : '').join('') : '<p class="muted small">Belum ada riwayat kedudukan hukum. Kedudukan aktif saat ini: ' + esc(programLabel(k.jenis_program)) + '.</p>'}`;
 }
@@ -1713,7 +1713,8 @@ async function openUbahAssignModal(kid, kedId) {
   }
   if (!ked) { toast('Assign layanan tidak ditemukan.', 'err'); return; }
   const tahapAwal = LAYANAN_PER_TAHAP[ked.tahap_turunan || ked.tahap] ? (ked.tahap_turunan || ked.tahap) : 'PASCA_AJUDIKASI';
-  let jenisAwal = (LAYANAN_PER_TAHAP[tahapAwal] || []).includes(ked.jenis) ? ked.jenis : '';
+  let jenisAwal = (LAYANAN_PER_TAHAP[tahapAwal] || []).includes(ked.jenis) ? ked.jenis
+    : (ked.jenis === 'Pembimbingan' && ['PB', 'CB', 'CMB', 'ASIMILASI'].includes(ked.program) ? 'Pembimbingan ' + (ked.program === 'ASIMILASI' ? 'Asimilasi' : ked.program) : '');
   if (!jenisAwal) {
     for (const t of Object.keys(LAYANAN_PER_TAHAP)) if (LAYANAN_PER_TAHAP[t].includes(ked.jenis)) { jenisAwal = ked.jenis; break; }
   }
@@ -1733,7 +1734,6 @@ async function openUbahAssignModal(kid, kedId) {
 }
 function ubahAssignProgram() {
   const f = UBAH_ASSIGN.form;
-  if (f.jenis === 'Pembimbingan') return f.program || 'PB';
   if (f.jenis === 'Litmas Sidang/Pengadilan') {
     const kat = (CUR_KLIEN && CUR_KLIEN.kategori) || (REGW && REGW.klien && REGW.klien.kategori) || '';
     return kat === 'Anak' ? 'SIDANG' : 'PERADILAN_DEWASA';
@@ -1756,14 +1756,14 @@ function ubahAssignBacaForm() {
   if (v('uAssignTglEkspirasi') !== undefined) f.tglEkspirasi = v('uAssignTglEkspirasi');
   if (v('uAssignSprintUrl') !== undefined) f.sprintUrl = v('uAssignSprintUrl');
   if (v('uAssignJam') !== undefined) f.jam = v('uAssignJam');
+  if (v('uAssignJenisPengawasan') !== undefined) f.jenisPengawasan = v('uAssignJenisPengawasan');
+  if (v('uAssignSkAfterCare') !== undefined) f.skAfterCare = v('uAssignSkAfterCare');
+  if (v('uAssignAkhirAfterCare') !== undefined) f.akhirAfterCare = v('uAssignAkhirAfterCare');
   if (v('uAssignAlasan') !== undefined) f.alasan = v('uAssignAlasan');
 }
 function ubahAssignProgramFieldHTML() {
   const f = UBAH_ASSIGN.form;
   const jenis = f.jenis;
-  if (jenis === 'Pembimbingan') {
-    return `<label>Program pembimbingan <span class="req">*</span></label><select id="uAssignProgram">${['PB', 'CB', 'CMB', 'ASIMILASI', 'CMK', 'DIVERSI'].map(p => `<option value="${p}" ${f.program === p ? 'selected' : ''}>${programLabel(p)}</option>`).join('')}</select>`;
-  }
   if (LITMAS_SPESIFIK.has(jenis)) {
     return `<p class="hint">Jenis Litmas: <b>${esc(jenis)}</b> — deadline dihitung otomatis. Penunjukan PK sesudahnya menerbitkan surat perintah dan pengingat.</p>`;
   }
@@ -1796,6 +1796,8 @@ function ubahAssignRender() {
       <div><label>Tanggal ekspirasi</label><input id="uAssignTglEkspirasi" type="date" value="${esc(f.tglEkspirasi || '')}"></div>
       <div><label>Tautan sprint (bila dibuat di luar Monalisa)</label><input id="uAssignSprintUrl" placeholder="cth: tautan dokumen sprint" value="${esc(f.sprintUrl || '')}"></div>
       ${ubahAssignProgram() === 'KERJA_SOSIAL' ? `<div><label>Total jam kerja sosial (8–240) <span class="req">*</span></label><input id="uAssignJam" type="number" min="8" max="240" placeholder="cth: 120" value="${esc(f.jam || '')}"></div>` : ''}
+      ${ubahAssignProgram() === 'PENGAWASAN' ? `<div><label>Jenis pengawasan <span class="req">*</span></label><select id="uAssignJenisPengawasan">${['Berkala', 'Insidentil', 'Berbasis Risiko', 'Terpadu'].map(j => `<option ${f.jenisPengawasan === j ? 'selected' : ''}>${j}</option>`).join('')}</select></div>` : ''}
+      ${ubahAssignProgram() === 'AFTER_CARE' ? `<div><label>No. SK Kepala Bapas <span class="req">*</span></label><input id="uAssignSkAfterCare" placeholder="cth: SK-002/2027" value="${esc(f.skAfterCare || '')}"></div><div><label>Tanggal akhir After Care (maks 6 bulan) <span class="req">*</span></label><input id="uAssignAkhirAfterCare" type="date" value="${esc(f.akhirAfterCare || '')}"></div>` : ''}
     </div>
     <label>Alasan perubahan</label>
     <textarea id="uAssignAlasan" rows="2" placeholder="cth: terlanjur assign Pembimbingan, seharusnya Litmas PB">${esc(f.alasan || '')}</textarea>`,
@@ -1823,7 +1825,7 @@ async function submitUbahAssign() {
   const program = ubahAssignProgram();
   const body = {
     jenis_layanan: f.jenis,
-    program: f.jenis === 'Pembimbingan' ? program : undefined,
+    program: undefined,
     jenis_litmas: f.jenisLitmas || undefined,
     tgl_mulai: f.tglMulai || undefined,
     no_permintaan: f.noPermintaan || undefined,
@@ -1837,6 +1839,12 @@ async function submitUbahAssign() {
     if (!body.total_jam_kerja_sosial || body.total_jam_kerja_sosial < 8 || body.total_jam_kerja_sosial > 240) {
       toast('Pidana Kerja Sosial: total jam 8–240 jam.', 'err'); return;
     }
+  }
+  if (program === 'PENGAWASAN') body.jenis_pengawasan = f.jenisPengawasan || 'Berkala';
+  if (program === 'AFTER_CARE') {
+    body.no_sk_kepala = f.skAfterCare || null;
+    body.tgl_akhir_after_care = f.akhirAfterCare || null;
+    if (!body.no_sk_kepala || !body.tgl_akhir_after_care) { toast('After Care wajib No. SK Kepala Bapas dan tanggal akhir (maks 6 bulan).', 'err'); return; }
   }
   try {
     const d = await api('/api/klien/' + u.kid + '/layanan/' + u.kedId, { method: 'PUT', body: JSON.stringify(body) });
@@ -1853,32 +1861,33 @@ async function submitUbahAssign() {
   } catch (e) { toast(e.message, 'err'); }
 }
 function openKedudukanModal(kid, klienNama) {
-  const today = new Date().toISOString().slice(0, 10);
-  openModal('Tambah Kedudukan Hukum' + (klienNama ? ' — ' + klienNama : ''),
+  openModal('Catat Riwayat Kedudukan' + (klienNama ? ' — ' + klienNama : ''),
     `<form id="kedForm" onsubmit="event.preventDefault(); submitKedudukan(${kid})">
-      <label>Jenis kedudukan <span class="req">*</span></label><input id="mKedJenis" list="kedJenisList" placeholder="cth: Litmas Diversi / PB / Pengawasan" required>
-      <datalist id="kedJenisList"><option>Litmas Diversi</option><option>Litmas Sidang Pengadilan</option><option>Litmas Anak di Bawah 12 Tahun</option><option>Litmas Perawatan di LPAS</option><option>Litmas Pembinaan di LPKA</option><option>Litmas Saksi/Korban</option><option>Litmas Asimilasi</option><option>Litmas PB</option><option>Litmas CB</option><option>Litmas CMB</option><option>Litmas Mutasi</option><option>Litmas Pembimbingan Tahap Awal</option><option>PB</option><option>CB</option><option>CMB</option><option>Asimilasi</option><option>Diversi</option><option>Pengawasan</option><option>Kerja Sosial</option><option>After Care</option></datalist>
+      <p class="muted small" style="margin-top:0">Khusus riwayat yang <b>sudah selesai</b> atau koreksi data lama. Layanan yang masih berjalan (termasuk Litmas) di-assign lewat wizard Registrasi, langkah Assign Layanan.</p>
+      <label>Jenis riwayat <span class="req">*</span></label>
+      <select id="mKedJenis"><option>Pembimbingan</option><option>Diversi</option><option>Pengawasan</option><option>Pidana Kerja Sosial</option><option>After Care</option><option>Pendampingan</option></select>
       <label>Program</label><select id="mKedProgram">${Object.keys(PROGRAM_LABEL).map(p => `<option value="${p}">${programLabel(p)}</option>`).join('')}</select>
       <div class="form-grid">
-        <div><label>Tanggal mulai <span class="req">*</span></label><input id="mKedMulai" type="date" value="${today}" required></div>
-        <div><label>Tanggal akhir</label><input id="mKedAkhir" type="date"></div>
+        <div><label>Tanggal mulai <span class="req">*</span></label><input id="mKedMulai" type="date" required></div>
+        <div><label>Tanggal akhir <span class="req">*</span></label><input id="mKedAkhir" type="date" required></div>
       </div>
       <label>PK penanggung jawab</label><select id="mKedPk">${opt(PKLIST)}</select>
-      <p class="hint">Kedudukan baru menjadi kedudukan aktif; tahap dihitung otomatis.</p>
+      <label>Alasan pencatatan riwayat/koreksi <span class="req">*</span></label>
+      <textarea id="mKedAlasan" rows="2" placeholder="cth: riwayat lama dari berkas, belum tercatat" required></textarea>
     </form>`,
-    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('kedForm').requestSubmit()">Simpan Kedudukan</button>`);
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('kedForm').requestSubmit()">Simpan Riwayat</button>`);
 }
 async function submitKedudukan(kid) {
   const body = {
-    jenis: $('#mKedJenis').value.trim(), program: $('#mKedProgram').value,
+    jenis: $('#mKedJenis').value, program: $('#mKedProgram').value, status: 'Selesai',
     tgl_mulai: $('#mKedMulai').value || null, tgl_akhir: $('#mKedAkhir').value || null,
-    pk_id: $('#mKedPk').value || null,
+    pk_id: $('#mKedPk').value || null, alasan_riwayat: $('#mKedAlasan').value.trim(),
   };
-  if (!body.jenis || !body.tgl_mulai) { toast('Jenis kedudukan dan tanggal mulai wajib diisi.', 'err'); return; }
+  if (!body.tgl_mulai || !body.tgl_akhir || !body.alasan_riwayat) { toast('Tanggal mulai, tanggal akhir, dan alasan riwayat wajib diisi.', 'err'); return; }
   try {
     await api('/api/klien/' + kid + '/kedudukan', { method: 'POST', body: JSON.stringify(body) });
-    closeModal(); toast('Kedudukan hukum baru ditambahkan.');
-    if (CUR_VIEW === 'profil' && CUR_KLIEN && CUR_KLIEN.id === kid) await profil(kid); // v1.20.3 — jangan tulis profil ke tampilan lain.
+    closeModal(); toast('Riwayat kedudukan tercatat.');
+    if (CUR_VIEW === 'profil' && CUR_KLIEN && CUR_KLIEN.id === kid) await profil(kid);
     else if (CUR_VIEW === 'klien') loadKlien();
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -3983,7 +3992,8 @@ async function renderPendampingan(v) {
   v.innerHTML = `
   <div class="card anim-in-1">
     <div class="card-head"><div><h2>Pendampingan Anak</h2><p class="muted" style="margin:0">Kepolisian, Kejaksaan, Pengadilan, dan Diversi. Klik nomor register untuk detail.</p></div>
-    <div class="btn-row">${bisaBuatPendampingan() ? '<button class="gold" onclick="openPendampinganAddModal()">+ Tambah Pendampingan</button>' : ''}</div></div>
+    <div class="btn-row">${bisaBagianRegistrasi() ? '<button class="gold" onclick="show(\'registrasi-wizard\', {fresh:true})">Assign Layanan (Wizard Registrasi)</button>' : ''}</div></div>
+    <p class="muted small">Pendampingan lahir dari Assign Layanan wizard Registrasi. Menu ini untuk melihat, memantau, dan mencatat hasil pelaksanaan.</p>
     <div class="toolbar">
       <div class="search"><input id="pendQ" placeholder="Cari nama anak / no register…" value="${esc(PENDAMPINGAN.q)}" oninput="PENDAMPINGAN.q=this.value; debounced('pendampingan', ()=>{PENDAMPINGAN.page=1; loadPendampinganList();})"></div>
       <select onchange="PENDAMPINGAN.jenis=this.value; PENDAMPINGAN.page=1; loadPendampinganList()"><option value="">Semua jenis</option>${Object.entries(JENIS_PENDAMPINGAN_LABEL).map(([kode, label]) => `<option value="${esc(kode)}" ${PENDAMPINGAN.jenis === kode ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select>
@@ -4054,59 +4064,30 @@ async function openPendampinganDetail(id) {
         ${baris('No SK / penetapan / putusan (catatan berkas)', r.no_sk)}
         ${baris('File penetapan', r.file_penetapan)}
         ${baris('PK', r.pk_nama || 'PK belum tertaut')}
-      </dl>`,
+      </dl>
+      ${(ME && (ME.peran === 'PK' || bisaBagianRegistrasi())) ? `<div class="divider"></div><h3>Catat Pelaksanaan</h3>
+      <label>Hasil pendampingan</label><textarea id="pendHasil" rows="2" placeholder="Isi hasil untuk menyatakan Selesai; kosongkan bila masih Berjalan">${esc(r.hasil || '')}</textarea>
+      <label>Tanggal pendampingan</label><input id="pendTglHasil" type="date" value="${esc(r.tgl_pendampingan || '')}">
+      <p><button class="primary sm" onclick="submitPendampinganHasil(${r.id})">Simpan Pelaksanaan</button></p>` : ''}`,
       `<button class="ghost" onclick="closeModal()">Tutup</button>${bisaArsip() ? `<button class="ghost" onclick="closeModal(); openArsipModal('pendampingan', ${r.id}, '${esc(r.no_register || 'Pendampingan')}', 'pendampingan')">Arsipkan</button>` : ''}<button class="primary" onclick="closeModal(); show('profil',${r.klien_id})">Profil Klien →</button>`);
   } catch (e) { toast(e.message, 'err'); }
 }
-function openPendampinganAddModal(klienId) {
-  if (!bisaBuatPendampingan()) { toast('Hanya Registrasi yang bisa menambah pendampingan.', 'err'); return; }
-  const today = todayISO(0);
-  openModal('Tambah Pendampingan',
-    `<form id="pendAddForm" onsubmit="event.preventDefault(); submitPendampinganAdd()">
-      ${klienId ? `<input type="hidden" id="pendAddKlienId" value="${klienId}">` : klienPickerHTML('pendAdd', 'Anak <span class="req">*</span>')}
-      <label>Jenis pendampingan <span class="req">*</span></label>
-      <select id="mPendJenis">${Object.entries(JENIS_PENDAMPINGAN_LABEL).map(([kode, label]) => `<option value="${esc(kode)}">${esc(label)}</option>`).join('')}</select>
-      <label>No register pendampingan</label><input id="mPendNo" placeholder="cth: 1/Pendampingan.Pol/02/I/2026">
-      <div class="form-grid">
-        <div><label>No surat masuk</label><input id="mPendSurat"></div>
-        <div><label>Asal permintaan</label><input id="mPendAsal" list="dl-upt-aph" placeholder="cth: Polsek / Polres / Kejaksaan / Pengadilan"></div>
-        <div><label>Tanggal surat masuk</label><input id="mPendTglSurat" type="date"></div>
-        <div><label>Tanggal registrasi</label><input id="mPendTglReg" type="date" value="${today}"></div>
-        <div><label>Tanggal pendampingan</label><input id="mPendTgl" type="date"></div>
-        <div><label>PK pendamping</label><select id="mPendPk">${opt(PKLIST, null, 'nama')}</select></div>
-      </div>
-      <label>Hasil pendampingan</label><textarea id="mPendHasil" rows="2" placeholder="Kosongkan bila masih berjalan"></textarea>
-    </form>`,
-    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('pendAddForm').requestSubmit()">Simpan Pendampingan</button>`);
-}
-async function submitPendampinganAdd() {
-  const tetap = document.getElementById('pendAddKlienId');
-  const kid = tetap ? tetap.value : pickedKlien('pendAdd');
-  if (!kid) { toast('Pilih anak dulu (Cari → pilih dari daftar).', 'err'); return; }
-  const body = {
-    klien_id: Number(kid), jenis: $('#mPendJenis').value,
-    no_register: $('#mPendNo').value.trim() || null,
-    no_surat_masuk: $('#mPendSurat').value.trim() || null,
-    asal_permintaan: $('#mPendAsal').value.trim() || null,
-    tgl_surat_masuk: $('#mPendTglSurat').value || null,
-    tgl_registrasi: $('#mPendTglReg').value || null,
-    tgl_pendampingan: $('#mPendTgl').value || null,
-    pk_id: $('#mPendPk').value ? Number($('#mPendPk').value) : null,
-    hasil: $('#mPendHasil').value.trim() || null,
-  };
+async function submitPendampinganHasil(id) {
+  const hasil = document.getElementById('pendHasil').value.trim();
+  const tgl = document.getElementById('pendTglHasil').value || null;
   try {
-    await api('/api/pendampingan', { method: 'POST', body: JSON.stringify(body) });
-    closeModal(); toast('Pendampingan berhasil dicatat.');
-    if (CUR_VIEW === 'pendampingan') { PENDAMPINGAN.page = 1; loadPendampinganList(); }
+    const d = await api('/api/pendampingan/' + id, { method: 'PUT', body: JSON.stringify({ hasil: hasil || null, tgl_pendampingan: tgl }) });
+    closeModal(); toast('Pelaksanaan pendampingan tercatat — status ' + d.status + '.');
+    if (CUR_VIEW === 'pendampingan') loadPendampinganList();
     else if (CUR_VIEW === 'profil' && CUR_KLIEN) await profil(CUR_KLIEN.id);
   } catch (e) { toast(e.message, 'err'); }
 }
 function pendampinganSectionHTML(k) {
   const daftar = k.pendampingan || [];
   return `
-    <div class="card-head"><h3>Pendampingan</h3>${bisaBuatPendampingan() ? `<button class="primary sm noprint" onclick="openPendampinganAddModal(${k.id})">+ Tambah Pendampingan</button>` : ''}</div>
+    <div class="card-head"><h3>Pendampingan</h3>${bisaBagianRegistrasi() ? `<button class="primary sm noprint" onclick="show('registrasi-wizard', {fresh:true})">Assign Layanan</button>` : ''}</div>
     ${daftar.length ? daftar.map(r => `<div class="list-row"><div class="grow"><b>${esc(r.no_register || 'Tanpa nomor')}</b> <span class="badge ${r.status === 'Selesai' ? '' : 'warn'}">${esc(r.status)}</span><div class="meta">${esc(r.jenis_label || JENIS_PENDAMPINGAN_LABEL[r.jenis] || r.jenis)} • ${fmtTgl(r.tgl_pendampingan || r.tgl_registrasi)} • PK: ${esc(r.pk_nama || 'PK belum tertaut')}${r.asal_permintaan ? ' • ' + esc(r.asal_permintaan) : ''}</div>${r.hasil ? `<div class="meta"><b>Hasil:</b> ${esc(r.hasil)}</div>` : ''}</div><div class="btn-row"><button class="ghost sm noprint" onclick="openPendampinganDetail(${r.id})">Detail</button>${bisaArsip() ? `<button class="ghost sm noprint" onclick="openArsipModal('pendampingan', ${r.id}, '${esc(r.no_register || 'Pendampingan')}', 'profil')">Arsipkan</button>` : ''}</div></div>`).join('')
-      : emptyState('🤝', 'Belum ada pendampingan', 'Pendampingan anak di Kepolisian, Kejaksaan, atau Pengadilan dicatat Registrasi.', bisaBuatPendampingan() ? `<p><button class="primary sm" onclick="openPendampinganAddModal(${k.id})">+ Tambah Pendampingan pertama</button></p>` : '')}`;
+      : emptyState('🤝', 'Belum ada pendampingan', 'Pendampingan lahir dari Assign Layanan wizard Registrasi (Kepolisian, Kejaksaan, Pengadilan, termasuk Diversi).', '')}`;
 }
 
 /* ---------- 2. Sidang TPP ---------- */
@@ -4619,7 +4600,8 @@ async function renderPembimbingan(v) {
   </div>
   <div class="card anim-in-3">
     <div class="card-head"><div><h3>After Care — Register Bimbingan Tambahan</h3><p class="muted" style="margin:0">Bimbingan tambahan maks 6 bulan, dikuatkan SK Kepala Bapas, PK sedapat mungkin yang menangani sejak awal.</p></div>
-    <button class="primary sm" onclick="openAfterCareModal()">+ Ajukan After Care</button></div>
+    ${bisaBagianRegistrasi() ? '<button class="gold" onclick="show(\'registrasi-wizard\', {fresh:true})">Assign Layanan (Wizard Registrasi)</button>' : ''}</div>
+    <p class="muted small">After Care lahir dari Assign Layanan wizard Registrasi. Statusnya berubah otomatis dari tanggal akhir.</p>
     <div id="afterCareList"><p class="muted">Memuat After Care…</p></div>
   </div>`;
   loadPembimbinganList(); loadTimPengawasanList(); loadAfterCareList();
@@ -5740,8 +5722,8 @@ async function regWizNext1() {
       window._regWizDup = dup;
       openModal('NIK Sudah Terdaftar',
         `<p>NIK sudah terdaftar sebagai <b>${esc(dup.nama)}</b> (${esc(noRegTampil(dup))}, ${esc(dup.kategori)}).</p>
-        <p class="muted">Satu orang = satu klien. Jangan buat klien baru — tambahkan kedudukan hukum baru pada klien yang sudah ada.</p>`,
-        `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="regWizUseDupKlien()">Tambah Kedudukan Hukum Baru pada klien ini</button>`);
+        <p class="muted">Satu orang = satu klien. Jangan buat klien baru — assign layanan baru pada klien yang sudah ada.</p>`,
+        `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="regWizUseDupKlien()">Assign Layanan Baru pada klien ini</button>`);
       return;
     }
     toast(e.message, 'err');
@@ -5840,19 +5822,20 @@ async function regWizNext2() {
 // CMK/Mutasi/Pembinaan Awal/Grasi/Perubahan Pidana/Pembinaan LPKA),
 // Litmas Perawatan LPAS di Pra-Ajudikasi.
 const LAYANAN_PER_TAHAP = {
-  PRA_AJUDIKASI: ['Litmas Diversi', 'Litmas Peradilan Anak', 'Litmas Anak <12 thn', 'Litmas Perawatan LPAS', 'Pendampingan Kepolisian', 'Pendampingan Kejaksaan', 'Pendampingan Pengadilan', 'Pra-Penuntutan'],
+  PRA_AJUDIKASI: ['Litmas Diversi', 'Litmas Peradilan Anak', 'Litmas Anak <12 thn', 'Litmas Perawatan LPAS', 'Pendampingan Kepolisian', 'Pendampingan Kejaksaan', 'Pendampingan Pengadilan', 'Pendampingan Diversi Kepolisian', 'Pendampingan Diversi Kejaksaan', 'Pendampingan Diversi Pengadilan', 'Pra-Penuntutan'],
   AJUDIKASI: ['Litmas Sidang/Pengadilan', 'Diversi Pengadilan'],
-  PASCA_AJUDIKASI: ['Litmas PB', 'Litmas CB', 'Litmas CMB', 'Litmas Asimilasi', 'Litmas CMK', 'Litmas Mutasi', 'Litmas Pembinaan Awal', 'Litmas Grasi', 'Litmas Perubahan Pidana', 'Litmas Pembinaan LPKA', 'Pembimbingan', 'Pengawasan', 'Program Integrasi PB', 'Program Integrasi CB', 'Program Integrasi CMB', 'Program Integrasi Asimilasi', 'Pidana Pengawasan', 'Pidana Kerja Sosial', 'After Care'],
+  PASCA_AJUDIKASI: ['Litmas PB', 'Litmas CB', 'Litmas CMB', 'Litmas Asimilasi', 'Litmas CMK', 'Litmas Mutasi', 'Litmas Pembinaan Awal', 'Litmas Grasi', 'Litmas Perubahan Pidana', 'Litmas Pembinaan LPKA', 'Pembimbingan PB', 'Pembimbingan CB', 'Pembimbingan CMB', 'Pembimbingan Asimilasi', 'Pidana Pengawasan', 'Pidana Kerja Sosial', 'After Care'],
 };
 const LAYANAN_PROGRAM = {
   'Litmas Diversi': 'DIVERSI', 'Litmas Peradilan Anak': 'PERADILAN_ANAK', 'Litmas Anak <12 thn': 'ANAK_DI_BAWAH_12', 'Litmas Perawatan LPAS': 'PERAWATAN_LPAS',
   'Pendampingan Kepolisian': 'PENDAMPINGAN', 'Pendampingan Kejaksaan': 'PENDAMPINGAN', 'Pendampingan Pengadilan': 'PENDAMPINGAN',
+  'Pendampingan Diversi Kepolisian': 'PENDAMPINGAN', 'Pendampingan Diversi Kejaksaan': 'PENDAMPINGAN', 'Pendampingan Diversi Pengadilan': 'PENDAMPINGAN',
   'Pra-Penuntutan': 'PRA_PENUNTUTAN', 'Diversi Pengadilan': 'DIVERSI_PENGADILAN',
   'Litmas PB': 'PB', 'Litmas CB': 'CB', 'Litmas CMB': 'CMB', 'Litmas Asimilasi': 'ASIMILASI', 'Litmas CMK': 'CMK',
   'Litmas Mutasi': 'MUTASI', 'Litmas Pembinaan Awal': 'PEMBINAAN_AWAL', 'Litmas Grasi': 'GRASI',
   'Litmas Perubahan Pidana': 'PERUBAHAN_PIDANA', 'Litmas Pembinaan LPKA': 'PEMBINAAN_LPKA',
-  'Pengawasan': 'PENGAWASAN', 'Program Integrasi PB': 'PB', 'Program Integrasi CB': 'CB', 'Program Integrasi CMB': 'CMB',
-  'Program Integrasi Asimilasi': 'ASIMILASI', 'Pidana Pengawasan': 'PENGAWASAN', 'Pidana Kerja Sosial': 'KERJA_SOSIAL', 'After Care': 'AFTER_CARE',
+  'Pembimbingan PB': 'PB', 'Pembimbingan CB': 'CB', 'Pembimbingan CMB': 'CMB', 'Pembimbingan Asimilasi': 'ASIMILASI',
+  'Pidana Pengawasan': 'PENGAWASAN', 'Pidana Kerja Sosial': 'KERJA_SOSIAL', 'After Care': 'AFTER_CARE',
 };
 // v1.34 — Litmas spesifik: jenis Litmasnya ditentukan nama layanan,
 // tidak perlu dipilih lagi (cermin LITMAS_SPESIFIK_V134 server.js).
@@ -5869,9 +5852,6 @@ function regWizProgramForJenis(jenis) {
 function regWizProgramFieldHTML(jenis) {
   const f = REGW.layananForm;
   if (!jenis) return '<p class="hint">Pilih jenis layanan dulu.</p>';
-  if (jenis === 'Pembimbingan') {
-    return `<label>Program pembimbingan <span class="req">*</span></label><select id="wLayananProgram" onchange="REGW.layananForm.program=this.value">${['PB', 'CB', 'CMB', 'ASIMILASI', 'CMK', 'DIVERSI'].map(p => `<option value="${p}" ${f.program === p ? 'selected' : ''}>${programLabel(p)}</option>`).join('')}</select>`;
-  }
   if (LITMAS_SPESIFIK.has(jenis)) {
     return `<p class="hint">Jenis Litmas: <b>${esc(jenis)}</b> — deadline dihitung otomatis dari tanggal diterima. Penunjukan PK sesudahnya menerbitkan surat perintah dan pengingat.</p>`;
   }
@@ -5919,6 +5899,8 @@ function regWizStep3HTML() {
     <div><label>Tanggal ekspirasi</label><input id="wLayananTglEkspirasi" type="date" value="${esc(f.tglEkspirasi || '')}" onchange="REGW.layananForm.tglEkspirasi=this.value"></div>
     <div><label>Tautan sprint (bila dibuat di luar Monalisa)</label><input id="wLayananSprintUrl" placeholder="cth: tautan Google Docs sprint" value="${esc(f.sprintUrl || '')}" oninput="REGW.layananForm.sprintUrl=this.value"></div>
     ${regWizProgramForJenis(jenis) === 'KERJA_SOSIAL' ? `<div><label>Total jam kerja sosial (8–240) <span class="req">*</span></label><input id="wLayananJam" type="number" min="8" max="240" placeholder="cth: 120" value="${esc(f.jam || '')}" oninput="REGW.layananForm.jam=this.value"></div>` : ''}
+    ${regWizProgramForJenis(jenis) === 'PENGAWASAN' ? `<div><label>Jenis pengawasan <span class="req">*</span></label><select id="wLayananJenisPengawasan" onchange="REGW.layananForm.jenisPengawasan=this.value">${['Berkala', 'Insidentil', 'Berbasis Risiko', 'Terpadu'].map(j => `<option ${f.jenisPengawasan === j ? 'selected' : ''}>${j}</option>`).join('')}</select></div>` : ''}
+    ${regWizProgramForJenis(jenis) === 'AFTER_CARE' ? `<div><label>No. SK Kepala Bapas <span class="req">*</span></label><input id="wLayananSkAfterCare" placeholder="cth: SK-002/2027" value="${esc(f.skAfterCare || '')}" oninput="REGW.layananForm.skAfterCare=this.value"></div><div><label>Tanggal akhir After Care (maks 6 bulan) <span class="req">*</span></label><input id="wLayananAkhirAfterCare" type="date" value="${esc(f.akhirAfterCare || '')}" onchange="REGW.layananForm.akhirAfterCare=this.value"></div>` : ''}
   </div>
   ${layananAktif.length ? `<div class="section-label">Layanan / kedudukan yang sudah ada</div>${layananAktif.map(x => `<div class="list-row"><div class="grow"><b>${esc(x.jenis || '-')}</b> — ${esc(programLabel(x.program))}<div class="meta">${esc(TAHAP_LABEL[x.tahap] || x.tahap || '')} • ${fmtTgl(x.tgl_mulai)} s.d. ${fmtTgl(x.tgl_akhir)} • PK: ${esc(x.pk_nama || '-')}</div></div><span class="badge ${(x.status_turunan || x.status) === 'Aktif' ? '' : 'slate'}">${esc(x.status_turunan || x.status || 'Aktif')}</span>${bisaUbahAssignLayanan() && x.status === 'Aktif' && !x.legacy_json && !x.no_register_lama ? `<button class="ghost sm" onclick="openUbahAssignModal(${k.id}, ${x.id})">Ubah Assign Layanan</button>` : ''}</div>`).join('')}<p class="hint">Satu layanan aktif per tahap — konfirmasi bila tahap sudah punya layanan aktif. Salah assign? Ubah lewat tombol Ubah Assign Layanan selama PK belum ditunjuk.</p>` : ''}
   <p><button class="primary" onclick="regWizAssignLayanan()">✓ Assign Layanan</button></p>`;
@@ -5935,12 +5917,17 @@ async function regWizAssignLayanan() {
   if (!REGW.klienId) { toast('Klien belum ada — isi Data Klien dulu.', 'err'); return; }
   if (!jenis) { toast('Pilih jenis layanan dulu.', 'err'); return; }
   let program = '', jenisLitmas = null;
-  if (jenis === 'Pembimbingan') program = v('wLayananProgram') || f.program || 'PB';
-  else if (jenis.startsWith('Litmas')) { program = regWizProgramForJenis(jenis); jenisLitmas = v('wLayananJenisLitmas') || f.jenisLitmas || null; }
+  if (jenis.startsWith('Litmas')) { program = regWizProgramForJenis(jenis); jenisLitmas = v('wLayananJenisLitmas') || f.jenisLitmas || null; }
   else program = regWizProgramForJenis(jenis);
   const body = { registrasi_id: REGW.regId || null, tahap, jenis_layanan: jenis, program, pk_id: v('wLayananPk') || null, tgl_mulai: v('wLayananMulai') || null, no_permintaan: v('wLayananNoPermintaan') || null, pemohon: v('wLayananPemohon') || null, tgl_mulai_ditahan: v('wLayananTglDitahan') || null, tgl_sepertiga: v('wLayananTglSepertiga') || null, tgl_setengah: v('wLayananTglSetengah') || null, tgl_duapertiga: v('wLayananTglDuapertiga') || null, tgl_ekspirasi: v('wLayananTglEkspirasi') || null, sprint_url: v('wLayananSprintUrl') || null };
   if (jenisLitmas) body.jenis_litmas = jenisLitmas;
   const jam = v('wLayananJam'); if (jam) body.total_jam_kerja_sosial = Number(jam);
+  if (program === 'PENGAWASAN') body.jenis_pengawasan = v('wLayananJenisPengawasan') || f.jenisPengawasan || 'Berkala';
+  if (program === 'AFTER_CARE') {
+    body.no_sk_kepala = v('wLayananSkAfterCare') || f.skAfterCare || null;
+    body.tgl_akhir_after_care = v('wLayananAkhirAfterCare') || f.akhirAfterCare || null;
+    if (!body.no_sk_kepala || !body.tgl_akhir_after_care) { toast('After Care wajib No. SK Kepala Bapas dan tanggal akhir (maks 6 bulan).', 'err'); return; }
+  }
   if (program === 'KERJA_SOSIAL' && (!body.total_jam_kerja_sosial || body.total_jam_kerja_sosial < 8 || body.total_jam_kerja_sosial > 240)) { toast('Pidana Kerja Sosial: total jam 8–240 jam (KUHP Pasal 85).', 'err'); return; }
   const aktifSama = (REGW.layanan || []).some(x => x.tahap === tahap && (x.status === 'Aktif' || !x.status));
   const doAssign = async () => {
@@ -5977,11 +5964,10 @@ function regWizJenisTugasOtomatis() {
   if (!lt) return 'Tindaklanjuti registrasi klien';
   const j = lt.jenis_layanan || '';
   if (j.startsWith('Litmas')) return 'Laksanakan ' + j;
-  if (j === 'Pembimbingan') return 'Mulai Pembimbingan';
+  if (j.startsWith('Pembimbingan')) return 'Mulai ' + j;
   if (j.startsWith('Pendampingan')) return 'Lakukan ' + j;
-  if (j === 'Pengawasan' || j === 'Pidana Pengawasan') return 'Lakukan Pengawasan';
+  if (j === 'Pidana Pengawasan') return 'Lakukan Pengawasan';
   if (j === 'Pidana Kerja Sosial') return 'Laksanakan Pidana Kerja Sosial';
-  if (j.startsWith('Program Integrasi')) return 'Mulai ' + j;
   if (j === 'After Care') return 'Lakukan After Care';
   if (j === 'Pra-Penuntutan') return 'Lakukan Pra-Penuntutan';
   if (j === 'Diversi Pengadilan') return 'Laksanakan Diversi Pengadilan';
@@ -6600,6 +6586,16 @@ async function renderMonitoring(v) {
     ${(m.perPK || []).length ? `<div class="table-wrap"><table><thead><tr><th>PK</th><th>Alur aktif</th><th>Litmas ≤7 hari</th><th>Litmas lewat</th><th>Menunggu anev</th><th>Diperiksa</th><th>Perlu perbaikan</th><th>Lolos bln ini</th><th>Memeriksa</th><th>Penolakan bln ini</th><th>Menunggu sidang</th><th>Selesai bln ini</th></tr></thead><tbody>
     ${(m.perPK || []).map(p => `<tr><td><b>${esc(p.nama)}</b><br><span class="muted small">Seksi ${esc(p.seksi)} • ${esc(p.jabatan_label)}${p.adalah_pemeriksa_anev ? ' • Pemeriksa anev' : ''}</span></td><td><b>${p.aktif}</b></td><td>${p.litmasDeadline}</td><td>${p.litmasLewat ? `<span class="badge danger">${p.litmasLewat}</span>` : '0'}</td><td>${p.menungguAnev}</td><td>${p.anevDiperiksa || 0}</td><td>${p.anevPerluPerbaikan ? `<span class="badge danger">${p.anevPerluPerbaikan}</span>` : '0'}</td><td>${p.anevLolosBulanIni || 0}</td><td>${p.anevMemeriksa || 0}</td><td>${p.penolakanBulanIni || 0}</td><td>${p.menungguSidang}</td><td>${p.selesaiBulan}</td></tr>`).join('')}
     </tbody></table></div>` : '<p class="muted">Belum ada PK aktif.</p>'}
+  </div>
+  <div class="card anim-in-5"><div class="card-head"><div><h3>Layanan Terpantau</h3><p class="muted" style="margin:0">Semua layanan hasil assign, statusnya berubah otomatis dari aktivitas pelaksanaan.</p></div>
+    ${m.layanan ? `<span class="chip">${m.layanan.ringkasan.total} layanan • ${m.layanan.ringkasan.berjalan} berjalan • ${m.layanan.ringkasan.menunggu} menunggu pelaksanaan • ${m.layanan.ringkasan.selesai} selesai</span>` : ''}</div>
+    ${(m.layanan && m.layanan.daftar.length) ? `<div class="table-wrap"><table><thead><tr><th>Klien</th><th>Layanan</th><th>PK</th><th>Mulai</th><th>Status layanan</th><th>Rincian aktivitas</th></tr></thead><tbody>
+    ${m.layanan.daftar.map(d => `<tr><td><button class="linklike" onclick="show('profil',${d.klien_id})"><b>${esc(d.klien_nama || '-')}</b></button><br><span class="muted small">${esc(noRegTampil(d) || '')}</span> ${kategoriBadge(d.kategori)}</td>
+    <td><b>${esc(d.jenis_layanan || '-')}</b><br><span class="muted small">${esc(programLabel(d.program))}</span></td>
+    <td>${esc(d.pk_nama || '-')}</td><td>${fmtTgl(d.tgl_mulai)}</td>
+    <td><span class="badge ${d.status_layanan === 'Selesai' ? 'slate' : d.status_layanan === 'Berjalan' ? '' : 'warn'}">${esc(d.status_layanan)}</span></td>
+    <td class="small">${esc(d.rincian || '-')}</td></tr>`).join('')}
+    </tbody></table></div>` : '<p class="muted">Belum ada layanan hasil assign yang terpantau.</p>'}
   </div>
   <div class="card anim-in-5"><div class="card-head"><div><h3>Daftar Alur Kasus</h3><p class="muted" style="margin:0">Klik baris untuk melihat timeline lengkap alur.</p></div></div>
     <div class="toolbar">
@@ -7422,8 +7418,8 @@ const DOK_PENGAWASAN = [['rencana_pengawasan', 'Rencana Pengawasan'], ['berita_a
 async function renderPengawasan(v) {
   v.innerHTML = `
   <div class="card anim-in-1">
-    <div class="card-head"><div><h2>Pengawasan</h2><p class="muted" style="margin:0">Jenis: Berkala/Insidentil/Berbasis Risiko/Terpadu; prosedur 5 langkah.</p></div>
-    <button class="gold" onclick="openPengawasanModal()">+ Buat Pengawasan</button></div>
+    <div class="card-head"><div><h2>Pengawasan</h2><p class="muted" style="margin:0">Jenis: Berkala/Insidentil/Berbasis Risiko/Terpadu; prosedur 5 langkah. Pengawasan lahir dari Assign Layanan wizard Registrasi — menu ini untuk memantau dan mencatat pelaksanaan.</p></div>
+    ${bisaBagianRegistrasi() ? '<button class="gold" onclick="show(\'registrasi-wizard\', {fresh:true})">Assign Layanan (Wizard Registrasi)</button>' : ''}</div>
     <div class="toolbar">
       <select onchange="PNG.jenis=this.value; loadPengawasanList()"><option value="">Semua jenis</option>${['Berkala', 'Insidentil', 'Berbasis Risiko', 'Terpadu'].map(j => `<option>${j}</option>`).join('')}</select>
       <select onchange="PNG.status=this.value; loadPengawasanList()"><option value="">Semua status</option><option>Aktif</option><option>Selesai</option></select>
@@ -7441,7 +7437,7 @@ async function loadPengawasanList() {
   try {
     const d = await api('/api/pengawasan' + (qs.toString() ? '?' + qs.toString() : ''));
     const rows = Array.isArray(d) ? d : (d.rows || []);
-    if (!rows.length) { el.innerHTML = emptyState('🛡', 'Belum ada kegiatan pengawasan', 'Buat pengawasan berkala, insidentil, berbasis risiko, atau terpadu untuk klien.'); return; }
+    if (!rows.length) { el.innerHTML = emptyState('🛡', 'Belum ada kegiatan pengawasan', 'Pengawasan lahir dari Assign Layanan wizard Registrasi.'); return; }
     el.innerHTML = rows.map(p => {
       const done = LANGKAH_PENGAWASAN_FE.filter(([, , col]) => p[col] === 'Selesai').length;
       return `<div class="list-row"><div class="grow"><b>${esc(p.judul || 'Pengawasan ' + p.jenis_pengawasan)}</b> <span class="badge info">${esc(p.jenis_pengawasan)}</span> ${p.risiko_saat ? risikoBadge(p.risiko_saat) : ''} <span class="badge ${p.status === 'Selesai' ? 'slate' : ''}">${esc(p.status)}</span>
@@ -7450,26 +7446,6 @@ async function loadPengawasanList() {
       <div class="btn-row"><button class="primary sm" onclick="openPengawasanDetailModal(${p.id})">Kelola 5 Langkah →</button></div></div>`;
     }).join('');
   } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat pengawasan: ${esc(e.message)}</div>`; }
-}
-function openPengawasanModal() {
-  openModal('Buat Kegiatan Pengawasan',
-    `<form id="pngForm" onsubmit="event.preventDefault(); submitPengawasan()">
-      ${klienPickerHTML('pngKlien', 'Klien <span class="req">*</span>')}
-      <div class="form-grid">
-        <div><label>Jenis pengawasan <span class="req">*</span></label><select id="mPngJenis"><option>Berkala</option><option>Insidentil</option><option>Berbasis Risiko</option><option>Terpadu</option></select></div>
-        <div><label>Tanggal mulai</label><input id="mPngTgl" type="date" value="${todayISO(0)}"></div>
-      </div>
-      <label>Judul kegiatan</label><input id="mPngJudul" placeholder="cth: Pengawasan berkala Desember — home visit & wawancara">
-      <p class="hint">Berbasis Risiko memakai klasifikasi terakhir; bila belum ada, buat di Tahap &amp; Re-assessment.</p>
-    </form>`,
-    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('pngForm').requestSubmit()">Buat Pengawasan</button>`);
-}
-async function submitPengawasan() {
-  const kid = pickedKlien('pngKlien');
-  if (!kid) { toast('Pilih klien dulu (Cari → pilih dari daftar).', 'err'); return; }
-  const body = { klien_id: Number(kid), jenis_pengawasan: $('#mPngJenis').value, judul: $('#mPngJudul').value.trim(), tgl_mulai: $('#mPngTgl').value || null };
-  try { const d = await api('/api/pengawasan', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('Pengawasan dibuat' + (d.risiko_saat ? ' (risiko ' + d.risiko_saat + ')' : '') + '.'); loadPengawasanList(); }
-  catch (e) { toast(e.message, 'err'); }
 }
 async function openPengawasanDetailModal(id) {
   let p;
@@ -7481,7 +7457,7 @@ async function openPengawasanDetailModal(id) {
     <div class="section-label">Dokumen output pengawasan</div>
     ${DOK_PENGAWASAN.map(([f, label]) => `<label>${label}</label><textarea id="pngDok_${f}" rows="2" placeholder="Isi ${label.toLowerCase()}…">${esc(p[f] || '')}</textarea>`).join('')}
     <p><button class="ghost sm" onclick="simpanDokPengawasan(${p.id})">Simpan Dokumen Output</button> <button class="ghost sm" onclick="cetakLaporanPengawasan(${p.id})">🖨 Cetak Laporan Pengawasan</button></p>
-    ${p.status === 'Aktif' ? `<p><button class="primary sm" onclick="selesaikanPengawasan(${p.id})">Selesaikan Pengawasan</button> <span class="hint">Hanya bila 5 langkah sudah selesai.</span></p>` : ''}`,
+    <p class="hint">Status pengawasan berubah otomatis: Selesai begitu 5 langkah selesai.</p>`,
     `<button class="ghost" onclick="closeModal()">Tutup</button>`);
 }
 async function selesaikanLangkahPengawasan(id, langkah) {
@@ -7492,10 +7468,6 @@ async function simpanDokPengawasan(id) {
   const body = {};
   for (const [f] of DOK_PENGAWASAN) { const el = document.getElementById('pngDok_' + f); if (el) body[f] = el.value.trim(); }
   try { await api('/api/pengawasan/' + id, { method: 'PUT', body: JSON.stringify(body) }); toast('Dokumen output pengawasan tersimpan.'); }
-  catch (e) { toast(e.message, 'err'); }
-}
-async function selesaikanPengawasan(id) {
-  try { await api('/api/pengawasan/' + id, { method: 'PUT', body: JSON.stringify({ status: 'Selesai' }) }); toast('Pengawasan selesai.'); closeModal(); loadPengawasanList(); }
   catch (e) { toast(e.message, 'err'); }
 }
 async function cetakLaporanPengawasan(id) {
@@ -8053,36 +8025,10 @@ async function loadAfterCareList() {
   try {
     const rows = await api('/api/after-care');
     const list = Array.isArray(rows) ? rows : [];
-    if (!list.length) { el.innerHTML = '<p class="muted small">Belum ada After Care. After Care diajukan bila klien tidak menunjukkan perubahan sikap — maks 6 bulan, dikuatkan SK Kepala Bapas.</p>'; return; }
-    el.innerHTML = list.map(a => `<div class="list-row"><div class="grow"><b>${esc(a.klien_nama)}</b> <span class="badge ${a.status === 'Selesai' ? 'slate' : ''}">${esc(a.status)}</span><div class="meta">${fmtTgl(a.tgl_mulai)} – ${fmtTgl(a.tgl_akhir)} • SK Kepala Bapas: ${esc(a.no_sk_kepala)} • PK: ${esc(a.pk_nama || '-')}</div>${a.catatan_khusus ? `<div class="meta">Catatan khusus: ${esc(a.catatan_khusus)}</div>` : ''}</div>${a.status === 'Aktif' ? `<button class="ghost sm" onclick="selesaikanAfterCare(${a.id})">Selesaikan</button>` : ''}</div>`).join('');
+    if (!list.length) { el.innerHTML = '<p class="muted small">Belum ada After Care. After Care di-assign lewat wizard Registrasi — maks 6 bulan, dikuatkan SK Kepala Bapas.</p>'; return; }
+    el.innerHTML = list.map(a => `<div class="list-row"><div class="grow"><b>${esc(a.klien_nama)}</b> <span class="badge ${a.status === 'Selesai' ? 'slate' : ''}">${esc(a.status)}</span><div class="meta">${fmtTgl(a.tgl_mulai)} – ${fmtTgl(a.tgl_akhir)} • SK Kepala Bapas: ${esc(a.no_sk_kepala)} • PK: ${esc(a.pk_nama || '-')}</div>${a.catatan_khusus ? `<div class="meta">Catatan khusus: ${esc(a.catatan_khusus)}</div>` : ''}</div></div>`).join('');
   } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat After Care: ${esc(e.message)}</div>`; }
 }
-function openAfterCareModal() {
-  openModal('Ajukan After Care / Bimbingan Tambahan',
-    `<form id="acForm" onsubmit="event.preventDefault(); submitAfterCare()">
-      ${klienPickerHTML('acKlien', 'Klien <span class="req">*</span>')}
-      <div class="form-grid">
-        <div><label>Tanggal mulai <span class="req">*</span></label><input id="mAcMulai" type="date" value="${todayISO(0)}" required></div>
-        <div><label>Tanggal akhir (maks 6 bulan) <span class="req">*</span></label><input id="mAcAkhir" type="date" required></div>
-      </div>
-      <label>No. SK Kepala Bapas <span class="req">*</span></label><input id="mAcSk" placeholder="cth: SK-002/2026" required>
-      <label>Catatan khusus PK</label><textarea id="mAcCatatan" rows="2" placeholder="cth: Klien belum menunjukkan perubahan sikap setelah pembimbingan"></textarea>
-      <p class="hint">PK After Care sedapat mungkin PK yang menangani sejak awal.</p>
-    </form>`,
-    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('acForm').requestSubmit()">Ajukan After Care</button>`);
-}
-async function submitAfterCare() {
-  const kid = pickedKlien('acKlien');
-  if (!kid) { toast('Pilih klien dulu (Cari → pilih dari daftar).', 'err'); return; }
-  const body = { tgl_mulai: $('#mAcMulai').value, tgl_akhir: $('#mAcAkhir').value, no_sk_kepala: $('#mAcSk').value.trim(), catatan_khusus: $('#mAcCatatan').value.trim() };
-  try { const d = await api('/api/klien/' + kid + '/after-care', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('After Care diajukan.' + (d.peringatan ? ' ' + d.peringatan : '')); loadAfterCareList(); }
-  catch (e) { toast(e.message, 'err'); }
-}
-async function selesaikanAfterCare(id) {
-  try { await api('/api/after-care/' + id, { method: 'PUT', body: JSON.stringify({ status: 'Selesai' }) }); toast('After Care selesai.'); loadAfterCareList(); }
-  catch (e) { toast(e.message, 'err'); }
-}
-
 /* ---------- Orientasi + Kartu Pembimbingan (Profil 360) ---------- */
 async function loadOrientasiSection(kid) {
   const el = $('#orientasiSection'); if (!el) return;
