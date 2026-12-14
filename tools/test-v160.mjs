@@ -3,8 +3,9 @@
 // membatalkan oval — logo putih M segi enam transparan, masuk
 // scale+blur overshoot, glow emas, sapuan cahaya reveal loop
 // mengikuti siluet logo, partikel emas melayang, teks MONALISA +
-// kepanjangan naik bertahap, bilah progress). Particle/skeleton
-// dashboard dan logo sidebar dipertahankan persis.
+// kepanjangan naik bertahap, bilah progress). Skeleton dashboard
+// kini particle portrait gaya v1.55 (v1.62) di atas logo/shine
+// existing; logo sidebar dipertahankan persis.
 // Jalankan dari root salinan uji: node tools/test-v160.mjs
 import { readFileSync, existsSync, mkdtempSync, cpSync, mkdirSync, symlinkSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
@@ -35,9 +36,9 @@ const SHA_LOGO_CONTOH = 'a752e722ac7a69fa5ef0b7db6d0105b5b30d0adfc1be6c526bbdfc7
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.61',
+cek('APP_VERSION tepat satu definisi = v1.62',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.61';"));
+  && app.includes("const APP_VERSION = 'v1.62';"));
 cek('definisi v1.60 animasi logo brand ada di AGENTS.md, oval batal',
   agents.includes('## Definisi v1.60 — Animasi Logo Brand Loading/Login')
   && agents.includes('logo TIDAK oval'));
@@ -119,10 +120,12 @@ cek('prefers-reduced-motion: logo statis, tanpa partikel/shine',
   app.includes("matchMedia('(prefers-reduced-motion: reduce)')")
   && /@media\(prefers-reduced-motion:reduce\)\{[\s\S]*?\.loading-brand-logo,\.login-logo-box[\s\S]*?animation:none!important[\s\S]*?\.loading-partikel\{display:none!important\}[\s\S]*?\.logo-shine\{display:none!important\}/.test(css));
 
-console.log('== Particle dashboard + sidebar dipertahankan persis ==');
-cek('skeleton dashboard tetap logo-mark.svg + logo-shine + progress',
+console.log('== Particle portrait dashboard v1.62 + sidebar dipertahankan persis ==');
+cek('skeleton dashboard: fallback logo-mark.svg + logo-shine + progress + pemicu particle portrait v1.62',
   app.includes('<div class="loading-logo-mark logo-brand-anim"><img src="logo-mark.svg" alt=""><span class="logo-shine" aria-hidden="true"></span></div>')
-  && app.includes('loading-progress'));
+  && app.includes('loading-progress')
+  && app.includes('requestAnimationFrame(pasangParticleLogo);')
+  && app.includes('const PARTIKEL_MAKS = 220, PARTIKEL_DURASI = 900;'));
 cek('shine + animasi dashboard tetap mask logo-mark.svg/logoSapu/logoGlow',
   /\.logo-shine\{[\s\S]*?mask-image:url\(logo-mark\.svg\)/.test(css)
   && css.includes('@keyframes logoSapu') && css.includes('@keyframes logoGlow')

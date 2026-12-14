@@ -25,9 +25,9 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.61',
+cek('APP_VERSION tepat satu definisi = v1.62',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.61';"));
+  && app.includes("const APP_VERSION = 'v1.62';"));
 cek('definisi v1.59 ada di AGENTS.md', agents.includes('## Definisi v1.59'));
 cek('server: migrasi + gerbang foto/HP v1.59',
   ['function migrateV159', 'function pkDitugaskanKlienV159',
@@ -50,9 +50,14 @@ cek('server+UI: session idle 30 menit + cache no-store + cek popstate',
   && srv.includes('req.session.regenerate') && srv.includes('sesi_habis')
   && app.includes('SESI_IDLE_MS') && app.includes("await api('/api/me')")
   && app.includes('sesiBerakhirKeLogin'));
-cek('UI: logo brand shine loop tanpa lingkaran putih/partikel',
+// v1.62: particle portrait gaya v1.55 kembali khusus skeleton
+// dashboard; shine loop + tanpa lingkaran putih tetap, dan
+// particle tidak menyentuh logo login (loading/login v1.60 utuh).
+cek('UI: logo brand shine loop tanpa lingkaran putih; particle hanya skeleton v1.62',
   app.includes('logo-shine') && app.includes('pasangLogoBrand')
-  && !app.includes('particle') && !app.includes('loading-ring'));
+  && !app.includes('loading-ring')
+  && app.includes('const PARTIKEL_MAKS = 220, PARTIKEL_DURASI = 900;')
+  && app.includes("document.querySelectorAll('.loading-logo-mark')"));
 cek('UI: avatar foto + riwayat HP + tombol berwenang',
   app.includes('function avatarKlienHTML') && app.includes('riwayatNoHpHTML')
   && app.includes('Perbarui Nomor HP') && app.includes('boleh_upload_foto')

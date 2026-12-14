@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.61';
+const APP_VERSION = 'v1.62';
 // v1.46 — identitas instansi (Multi-Bapas) dari config server
 // (window.INSTANSI, disajikan sebelum app.js; pola hari-libur-skb).
 // Semua teks/kop/footer/wilayah/peta membaca dari sini — tidak ada
@@ -965,15 +965,123 @@ function skeleton(n = 3) {
   // v1.59 — loading logo brand Monalisa (contoh disetujui Fayhsa):
   // logo asli masuk + napas halus + sapuan cahaya emas berulang
   // jelas (reveal loop) + bilah progress, TANPA cincin/lingkaran
-  // putih, di atas skeleton
-  // kartu. Murni CSS (transform/opacity), logo memakai berkas yang
-  // sama dengan sidebar/login (sudah ter-cache), mati total pada
+  // putih, di atas skeleton kartu. Logo memakai berkas yang sama
+  // dengan sidebar/login (sudah ter-cache), mati total pada
   // prefers-reduced-motion (lihat style.css).
+  // v1.62 — di atas logo itu dipasang particle portrait gaya
+  // v1.55 persis (klarifikasi Fayhsa 15 Des 2026 02:20 WIB:
+  // gaya sebelumnya yang keren, bukan efek baru): maks 220
+  // partikel berkumpul membentuk mark Monalisa ±900ms lalu
+  // memudar dan berhenti total. Pemicu sesudah skeleton masuk
+  // dokumen; hanya skeleton loading dalam aplikasi, loading/
+  // login awal v1.60 tidak diubah.
   const logo = `<div class="card loading-logo" role="status" aria-label="Memuat">
     <div class="loading-logo-mark logo-brand-anim"><img src="logo-mark.svg" alt=""><span class="logo-shine" aria-hidden="true"></span></div>
     <div class="loading-logo-teks"><b>MONALISA</b><p>Memuat data…</p>
     <div class="loading-progress" aria-hidden="true"><span></span></div></div></div>`;
+  requestAnimationFrame(pasangParticleLogo);
   return logo + Array.from({ length: n }, (_, i) => `<div class="card anim-in-${i + 1}"><div class="skeleton" style="height:20px;width:45%;margin-bottom:12px"></div><div class="skeleton" style="height:14px;width:90%;margin-bottom:8px"></div><div class="skeleton" style="height:14px;width:70%"></div></div>`).join('');
+}
+// v1.62 — particle portrait logo loading dalam aplikasi, gaya
+// v1.55 persis (klarifikasi Fayhsa 15 Des 2026 02:20 WIB):
+// partikel kecil berkumpul membentuk mark segi enam+M Monalisa di
+// atas logo biasa, lalu memudar. Ringan di HP: maks 220 partikel,
+// canvas 2D sekali jalan ±900ms, DPR dibatasi 1,5, berhenti total
+// (cancelAnimationFrame + canvas dibuang) saat selesai / elemen
+// lepas dari dokumen, mati pada prefers-reduced-motion, dan
+// sampling logo gagal = fallback logo biasa tanpa error. Logo di
+// bawahnya tetap tampil selama animasi, jadi loading tidak pernah
+// tertahan. Hanya skeleton dashboard/dalam aplikasi — loading/
+// login awal v1.60 dan logo sidebar tidak diubah.
+const PARTIKEL_MAKS = 220, PARTIKEL_DURASI = 900;
+function efekParticleLogo(wadah) {
+  if (!wadah || wadah.dataset.partikel) return;
+  const rect = wadah.getBoundingClientRect();
+  if (!rect.width || !wadah.offsetParent) return; // tersembunyi: coba lagi saat tampil
+  wadah.dataset.partikel = '1';
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  let canvas = null, raf = null;
+  const berhenti = () => {
+    if (raf) cancelAnimationFrame(raf);
+    raf = null;
+    if (canvas) canvas.remove();
+  };
+  try {
+    const imgLogo = new Image();
+    imgLogo.onload = () => {
+      try {
+        if (!wadah.isConnected) return;
+        // Sampling piksel logo pada kanvas kecil 56x56 saja.
+        const S = 56;
+        const contoh = document.createElement('canvas');
+        contoh.width = S; contoh.height = S;
+        const cctx = contoh.getContext('2d');
+        if (!cctx) return;
+        cctx.drawImage(imgLogo, 0, 0, S, S);
+        const data = cctx.getImageData(0, 0, S, S).data;
+        const titik = [];
+        for (let y = 0; y < S; y += 2) {
+          for (let x = 0; x < S; x += 2) {
+            if (data[(y * S + x) * 4 + 3] > 90) titik.push([x, y]);
+          }
+        }
+        if (titik.length < 24) return; // sampling gagal: logo biasa saja
+        // Acak + batasi jumlah partikel.
+        for (let i = titik.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [titik[i], titik[j]] = [titik[j], titik[i]];
+        }
+        const terpilih = titik.slice(0, PARTIKEL_MAKS);
+        canvas = document.createElement('canvas');
+        canvas.className = 'particle-canvas';
+        canvas.setAttribute('aria-hidden', 'true');
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+        const sisi = Math.round(rect.width) + 36;
+        canvas.width = Math.round(sisi * dpr);
+        canvas.height = Math.round(sisi * dpr);
+        wadah.appendChild(canvas);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) { berhenti(); return; }
+        ctx.scale(dpr, dpr);
+        const warna = ['#0B1F3A', '#133C7E', '#C9A227'];
+        const skala = rect.width / S;
+        const partikel = terpilih.map(([x, y], i) => {
+          const sudut = Math.random() * Math.PI * 2;
+          const jarak = 24 + Math.random() * 30;
+          const tx = 18 + x * skala, ty = 18 + y * skala;
+          return {
+            tx, ty,
+            x: tx + Math.cos(sudut) * jarak, y: ty + Math.sin(sudut) * jarak,
+            ukuran: 1.6 + Math.random() * 1.8, warna: warna[i % warna.length],
+          };
+        });
+        const t0 = performance.now();
+        const langkah = (now) => {
+          if (!wadah.isConnected) { berhenti(); return; }
+          const p = Math.min((now - t0) / PARTIKEL_DURASI, 1);
+          const e = 1 - Math.pow(1 - p, 3); // easeOutCubic: berkumpul halus
+          ctx.clearRect(0, 0, sisi, sisi);
+          ctx.globalAlpha = p < 0.75 ? 0.95 : 0.95 * (1 - (p - 0.75) / 0.25);
+          for (const pt of partikel) {
+            ctx.fillStyle = pt.warna;
+            ctx.fillRect(pt.x + (pt.tx - pt.x) * e, pt.y + (pt.ty - pt.y) * e,
+              pt.ukuran, pt.ukuran);
+          }
+          if (p < 1) raf = requestAnimationFrame(langkah);
+          else berhenti();
+        };
+        raf = requestAnimationFrame(langkah);
+      } catch (e) { berhenti(); }
+    };
+    imgLogo.onerror = () => { /* fallback logo biasa */ };
+    imgLogo.src = 'logo-mark.svg';
+  } catch (e) { berhenti(); }
+}
+function pasangParticleLogo() {
+  // v1.62: hanya skeleton loading dalam aplikasi. Logo login
+  // v1.60 sengaja tidak ikut (beda dari cakupan v1.55).
+  document.querySelectorAll('.loading-logo-mark')
+    .forEach(efekParticleLogo);
 }
 // v1.60 — animasi logo brand loading/login persis contoh yang
 // disetujui Fayhsa (koreksi 15 Des 2026: TIDAK oval): logo putih
@@ -983,9 +1091,10 @@ function skeleton(n = 3) {
 // siluet logo yang sama (kelas logo-shine-brand). Kepala login
 // berpanel navy supaya logo putih terbaca. Reduced-motion: logo
 // statis, shine + partikel disembunyikan (style.css + di bawah).
-// Skeleton dashboard dan logo sidebar TIDAK diubah (penegasan
-// Fayhsa) — shine dashboard tetap .logo-shine bermask
-// logo-mark.svg di skeleton().
+// Logo sidebar TIDAK diubah (penegasan Fayhsa) — shine
+// dashboard tetap .logo-shine bermask logo-mark.svg di
+// skeleton(); particle portrait v1.62 hanya menumpang di atas
+// skeleton itu, loading/login ini tetap persis v1.60.
 function pasangLogoBrand() {
   document.querySelectorAll('.login-logo-box').forEach(wadah => {
     if (wadah.dataset.logoBrand) return;
@@ -6755,8 +6864,8 @@ async function togglePenjaminStatus(kid, pid, curStatus) {
 // partikel emas melayang di canvas #loadingPartikel seperti
 // contoh (maks 46 titik, lebih sedikit di layar sempit supaya
 // ringan di HP; berhenti total begitu overlay hilang).
-// Skeleton dashboard sesudah masuk aplikasi dan logo sidebar
-// tidak diubah. Failsafe: overlay tidak boleh memblokir pemakaian
+// Logo sidebar tidak diubah; particle portrait v1.62 hanya di
+// skeleton sesudah masuk aplikasi. Failsafe: overlay tidak boleh memblokir pemakaian
 // lebih dari 5 detik; hideLoadingOverlay() dipanggil begitu
 // sesi/dashboard siap. Reduced-motion: tanpa partikel, logo
 // statis + shine disembunyikan (CSS).

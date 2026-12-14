@@ -2384,6 +2384,66 @@ di teks terlihat pengguna; tanpa migrasi.
   regresi v156/v158/v159/v160 disesuaikan hanya kunci APP_VERSION
   dan ekspektasi tahap yang tersupersede pemetaan v1.61.
 
+## Definisi v1.62 — Particle Portrait Loading Dashboard (APP_VERSION v1.62)
+
+Permintaan Fayhsa 15 Des 2026 02:19 WIB ("Particle portrait buat
+logo Monalisa pas loading", screenshot skeleton Beranda: kartu
+putih logo M biru + MONALISA + Memuat data… + bilah progress),
+diklarifikasi 02:20 WIB: pakai gaya particle portrait sebelumnya
+yang keren persis untuk loading Beranda/dalam aplikasi — bukan
+efek baru yang beda. Gerbang v1.47–v1.61 utuh; tanpa perubahan
+API/skema/data/perilaku selain tampilan loading di bawah; tanpa
+detail internal di teks terlihat pengguna. Butir 3 v1.60
+("particle/skeleton dashboard dipertahankan persis") tersupersede
+khusus skeleton dashboard oleh definisi ini.
+
+1. **Gaya v1.55 persis di skeleton dalam aplikasi.** Di atas logo
+   skeleton existing (`skeleton()`: `logo-mark.svg` +
+   `.logo-shine` + MONALISA + Memuat data… + bilah progress,
+   wadah `.loading-logo-mark` 56px) dipasang particle portrait
+   yang sama dengan v1.55: sampling piksel `logo-mark.svg` yang
+   sama pada kanvas kecil 56x56 (langkah 2, alpha > 90), diacak
+   lalu dibatasi **maks 220 partikel**, warna bergiliran navy
+   `#0B1F3A` / biru logo `#133C7E` / emas `#C9A227`, partikel
+   kotak 1,6–3,4px datang dari jarak acak 24–54px berkumpul
+   membentuk mark segi enam+M dengan easeOutCubic selama
+   **±900ms**, memudar di seperempat akhir, lalu **berhenti
+   total sesudah selesai** (`cancelAnimationFrame` + canvas
+   `.particle-canvas` dibuang). Ringan di HP: DPR dibatasi 1,5,
+   canvas 2D sekali jalan tanpa library baru, tidak menahan
+   loading nyata — logo biasa di bawahnya tetap tampil selama
+   animasi, sesudah partikel selesai logo + shine + progress
+   existing yang meneruskan selama data belum termuat.
+2. **Berhenti bersih, tanpa bocor.** Pemicu
+   `requestAnimationFrame(pasangParticleLogo)` dari `skeleton()`
+   sesudah skeleton masuk dokumen; penanda `dataset.partikel`
+   mencegah dobel pada wadah yang sama. Sampling selesai sesudah
+   skeleton lepas dari dokumen = tidak mulai; elemen lepas di
+   tengah animasi (data termuat/pindah menu) =
+   `wadah.isConnected` menghentikan animasi + canvas dibuang,
+   jadi pindah menu berkali-kali tidak menumpuk animasi.
+3. **Fallback utuh.** `prefers-reduced-motion`: tanpa partikel,
+   logo statis existing (canvas juga disembunyikan CSS).
+   Sampling/canvas gagal (gambar gagal dimuat, konteks 2D kosong,
+   titik < 24, error sampling): logo statis existing tetap
+   tampil tanpa error. Cetak menyembunyikan canvas partikel.
+4. **Loading/login awal v1.60 + sidebar tidak diubah.** Overlay
+   logo putih + partikel emas melayang + shine brand + teks naik,
+   logo login/ganti password, dan logo sidebar
+   `logo-mark-light.svg` persis v1.60; cakupan particle portrait
+   v1.62 hanya `.loading-logo-mark` skeleton, logo login sengaja
+   tidak ikut (beda dari cakupan v1.55).
+5. `APP_VERSION` v1.61 → v1.62, satu sumber di public/app.js.
+- Uji: `node tools/test-v162.mjs` (sintaks + versi, skeleton
+  memicu particle portrait + fallback img/shine/progress utuh,
+  parameter v1.55 persis maks 220/±900ms/sampling 56x56/DPR 1,5/
+  warna/easeOutCubic, berhenti sesudah selesai + saat lepas
+  dokumen tanpa bocor, reduced-motion + fallback gagal, loading/
+  login v1.60 + sidebar utuh, server menyajikan halaman + aset);
+  regresi v158/v159/v160/v161 disesuaikan hanya kunci
+  APP_VERSION dan ekspektasi skeleton v1.60 yang tersupersede
+  particle portrait ini.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

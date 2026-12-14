@@ -1012,7 +1012,13 @@ select:not([multiple]):focus,input[list]:focus,.ss-input:focus,.picker input:foc
 @keyframes loadingSapu{0%{background-position:130% 0;opacity:0}
   12%{opacity:1}54%{background-position:-80% 0;opacity:1}
   62%,100%{background-position:-80% 0;opacity:0}}
-@media print{.loading-logo{display:none!important}.logo-shine{display:none!important}}
+/* v1.62 — particle portrait logo loading dalam aplikasi, gaya
+   v1.55 persis: canvas sekali jalan di atas logo biasa skeleton
+   (maks 220 partikel, ±900ms, lalu canvas dibuang app.js).
+   Loading/login v1.60 tidak memakai aturan ini. */
+.particle-canvas{position:absolute;inset:-18px;width:calc(100% + 36px);
+  height:calc(100% + 36px);pointer-events:none;z-index:2}
+@media print{.loading-logo{display:none!important}.logo-shine{display:none!important}.particle-canvas{display:none!important}}
 @media(prefers-reduced-motion:reduce){
   .logo-brand-anim img,.loading-progress span,.skeleton{
     animation:none!important}
@@ -1021,6 +1027,7 @@ select:not([multiple]):focus,input[list]:focus,.ss-input:focus,.picker input:foc
   .loading-bar,.loading-bar i,.loading-text,
   .login-head h1,.login-head p{animation:none!important}
   .loading-partikel{display:none!important}
+  .particle-canvas{display:none!important}
   .logo-shine{display:none!important}
   .stat,.card.hoverable,.dash-hero{transition:none}
   .stat:hover,.card.hoverable:hover,.dash-hero:hover{transform:none}
