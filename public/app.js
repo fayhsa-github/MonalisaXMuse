@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.57';
+const APP_VERSION = 'v1.58';
 // v1.46 — identitas instansi (Multi-Bapas) dari config server
 // (window.INSTANSI, disajikan sebelum app.js; pola hari-libur-skb).
 // Semua teks/kop/footer/wilayah/peta membaca dari sini — tidak ada
@@ -1869,7 +1869,8 @@ function tabBodyHTML(k, ks, ksPct) {
     ${(k.jadwal || []).length ? k.jadwal.map(j => `<div class="list-row"><div class="grow"><b>${esc(jenisJadwalLabel(j.jenis))}</b> — ${fmtTgl(j.tanggal)} ${j.turunan ? '<span class="badge gold">Turunan</span>' : ''}<div class="meta">${esc(j.keterangan || 'Tanpa keterangan')}</div></div>${j.status === 'Terjadwal' ? (j.turunan
       ? `<button class="primary sm noprint" onclick="catatHasilWajlap(${k.id}, '${j.tanggal}', 'Hadir', 'profil')">✓ Hadir</button><button class="ghost sm noprint" onclick="catatHasilWajlap(${k.id}, '${j.tanggal}', 'Tidak Hadir', 'profil')">Tidak Hadir</button>`
       : `<button class="primary sm noprint" onclick="setJadwal(${j.id},'Hadir')">✓ Hadir</button><button class="ghost sm noprint" onclick="setJadwal(${j.id},'Tidak Hadir')">Tidak Hadir</button>`) : `<span class="badge">${esc(j.status)}</span>`}</div>`).join('') : emptyState('🗓', 'Belum ada jadwal', 'Tambah jadwal Kunjungan Rumah, Konseling, Pendampingan, atau Sidang. Wajib Lapor bulanan muncul otomatis dari tanggal mulai pembimbingan.', `<p><button class="primary sm" onclick="openJadwalModal(${k.id})">+ Tambah Jadwal</button></p>`)}
-    <div class="divider"></div><div class="card-head"><h3>Pelanggaran &amp; Pengawasan</h3><button class="ghost sm noprint" onclick="openPelanggaranModal(${k.id})">+ Catat Pelanggaran</button></div>
+    <div class="divider"></div><div class="card-head"><h3>Pelanggaran &amp; Pengawasan</h3>${klienSedangDibimbingUI(k) ? `<button class="ghost sm noprint" onclick="openPelanggaranModal(${k.id})">+ Catat Pelanggaran</button>` : ''}</div>
+    ${klienSedangDibimbingUI(k) ? '' : `<p class="hint">${PESAN_BELUM_TERDAFTAR_UI} Pengawasan, pencabutan, Bimker, izin, dan program pembimbingan belum bisa dilakukan untuk klien ini.</p>`}
     ${(k.pelanggaran || []).length ? k.pelanggaran.map(p => `<div class="list-row"><div class="grow"><b>${esc(p.jenis)}</b> — ${fmtTgl(p.tanggal)}<div class="meta">${esc(p.keterangan || '')}</div><div class="meta">Tindak lanjut: ${esc(p.tindak_lanjut || '-')}</div></div></div>`).join('') : '<p class="muted small">Tidak ada pelanggaran tercatat.</p>'}
     ${(k.program_kerja || []).length ? `<div class="divider"></div><h3>Program Kerja / Bimbingan Kerja</h3>${k.program_kerja.map(p => `<div class="list-row"><div class="grow"><b>${esc(p.nama_program)}</b><div class="meta">${esc(p.jenis || '-')} • Mitra: ${esc(p.mitra_nama || '-')} • ${esc(p.status)}</div></div></div>`).join('')}` : ''}`;
   if (CUR_TAB === 'dokumen') return `
@@ -2839,9 +2840,14 @@ async function submitLitmasRevisi(id) {
 /* ---------- Modal: Jadwal & Pelanggaran ---------- */
 function openJadwalModal(kid) {
   const today = new Date().toISOString().slice(0, 10);
+  // v1.58 — jadwal pembimbingan hanya klien Sedang Dibimbing;
+  // klien belum terdaftar hanya jadwal Pendampingan/Sidang.
+  const aktif = !CUR_KLIEN || String(CUR_KLIEN.id) !== String(kid) || klienSedangDibimbingUI(CUR_KLIEN);
+  const jenisPilihan = aktif ? JENIS_JADWAL : JENIS_JADWAL.filter(j => ['Pendampingan', 'Sidang'].includes(j));
   openModal('Tambah Jadwal',
     `<form id="jadwalForm" onsubmit="event.preventDefault(); submitJadwal(${kid})">
-      <label>Jenis jadwal <span class="req">*</span></label><select id="mJadJenis" onchange="jadwalJenisChange(${kid})">${JENIS_JADWAL.map(j => `<option value="${j}">${jenisJadwalLabel(j)}</option>`).join('')}</select>
+      ${aktif ? '' : `<p class="hint">${PESAN_BELUM_TERDAFTAR_UI} Jadwal Wajib Lapor/Kunjungan Rumah/Konseling belum bisa dibuat; jadwal Pendampingan dan Sidang tetap bisa.</p>`}
+      <label>Jenis jadwal <span class="req">*</span></label><select id="mJadJenis" onchange="jadwalJenisChange(${kid})">${jenisPilihan.map(j => `<option value="${j}">${jenisJadwalLabel(j)}</option>`).join('')}</select>
       <label>Tanggal <span class="req">*</span></label><input id="mJadTgl" type="date" value="${today}" required>
       <label>Keterangan</label><textarea id="mJadKet" rows="3" placeholder="cth: Wajib lapor bulanan di ${esc(INST.nama_singkat)}"></textarea>
       <p class="hint" id="mJadHint">Wajib Lapor bulanan terjadwal otomatis dari tanggal mulai pembimbingan — tanggal berikutnya adalah tanggal turunan pertama yang belum tercatat hasilnya.</p>
@@ -3889,15 +3895,23 @@ const _debTimers = {};
 function debounced(key, fn, ms) { clearTimeout(_debTimers[key]); _debTimers[key] = setTimeout(fn, ms || 400); }
 function todayISO(off) { const t = new Date(); t.setDate(t.getDate() + (off || 0)); return t.toISOString().slice(0, 10); }
 function monthISO() { return new Date().toISOString().slice(0, 7); }
-function klienPickerHTML(prefix, label) {
+// v1.58 — picker konteks 'terdaftar_pembimbingan' (pengawasan,
+// pencabutan, Bimker, izin, program pembimbingan/pengawasan):
+// pencarian disaring server, hanya klien Sedang Dibimbing yang
+// muncul — klien Litmas saja dan yang sudah Berakhir tidak tampil.
+// Picker Litmas/Pendampingan/registrasi tanpa konteks, tidak berubah.
+function klienPickerHTML(prefix, label, konteks) {
+  const terdaftar = konteks === 'terdaftar_pembimbingan';
   return `<label>${label || 'Pilih klien'}</label>
   <div class="picker-wrap">
-    <div class="picker"><input class="dd-kontrol" id="${prefix}Q" placeholder="Ketik nama / no registrasi…" autocomplete="off" oninput="klienPickerInput('${prefix}')" onkeydown="klienPickerKey(event,'${prefix}')"><button type="button" class="ghost" onclick="searchKlienPicker('${prefix}')">🔍 Cari</button></div>
+    <div class="picker"><input class="dd-kontrol" id="${prefix}Q" data-konteks="${terdaftar ? 'terdaftar_pembimbingan' : ''}" placeholder="Ketik nama / no registrasi…" autocomplete="off" oninput="klienPickerInput('${prefix}')" onkeydown="klienPickerKey(event,'${prefix}')"><button type="button" class="ghost" onclick="searchKlienPicker('${prefix}')">🔍 Cari</button></div>
     <div id="${prefix}Saran" class="klien-saran dd-list hidden" role="listbox"></div>
   </div>
   <select id="${prefix}Sel" class="picker-sel hidden" aria-hidden="true" tabindex="-1"><option value="">— Cari klien dulu, lalu pilih dari daftar —</option></select>
-  <p class="hint">Ketik nama/no registrasi, lalu klik saran.</p>`;
+  <p class="hint">${terdaftar ? 'Hanya klien Sedang Dibimbing (terdaftar pembimbingan aktif) yang tampil. Klien yang baru Litmas atau sudah Berakhir harus registrasi pembimbingan dulu.' : 'Ketik nama/no registrasi, lalu klik saran.'}</p>`;
 }
+const PESAN_BELUM_TERDAFTAR_UI = 'Klien ini belum terdaftar layanan pembimbingan aktif — registrasi pembimbingan dulu berdasarkan SK reintegrasi/penetapan hakim.';
+function klienSedangDibimbingUI(k) { return !!k && k.keaktifan === 'aktif'; }
 const _pickerTimers = {};
 function klienPickerInput(prefix) {
   const qEl = $('#' + prefix + 'Q'), sel = $('#' + prefix + 'Sel');
@@ -3933,8 +3947,10 @@ async function searchKlienPicker(prefix, diam) {
   const q = qEl ? qEl.value.trim() : '';
   if (!q) { if (!diam) toast('Ketik nama atau no registrasi klien dulu.', 'err'); return; }
   const seq = (_pickerSeq[prefix] = (_pickerSeq[prefix] || 0) + 1);
+  const konteks = qEl && qEl.dataset ? qEl.dataset.konteks : '';
+  const konteksQS = konteks ? '&konteks=' + encodeURIComponent(konteks) : '';
   try {
-    const d = await api('/api/klien?q=' + encodeURIComponent(q) + '&limit=10');
+    const d = await api('/api/klien?q=' + encodeURIComponent(q) + '&limit=10' + konteksQS);
     if (_pickerSeq[prefix] !== seq) return; // ada pencarian/pilihan lebih baru
     let rows = pagedRows(d).rows;
     // Hasil eksak sedikit: lengkapi saran mirip. Picker form hanya
@@ -3943,7 +3959,7 @@ async function searchKlienPicker(prefix, diam) {
     // untuk semua peran — Daftar Klien tetap menampilkannya berpenanda.
     if (rows.length < 3 && q.length >= 3) {
       try {
-        const sd = await api('/api/klien/saran-nama?q=' + encodeURIComponent(q));
+        const sd = await api('/api/klien/saran-nama?q=' + encodeURIComponent(q) + konteksQS);
         if (_pickerSeq[prefix] !== seq) return;
         for (const x of (sd.saran || [])) if (!x.lewat_litmas && !rows.some(r => String(r.id) === String(x.id))) rows.push(x);
       } catch (e) { /* saran tambahan opsional */ }
@@ -3961,7 +3977,7 @@ async function searchKlienPicker(prefix, diam) {
     if (box) {
       box.innerHTML = rows.length
         ? rows.map(k => { const label = k.nama + ' — ' + (noRegTampil(k) || '-'); return `<button type="button" class="klien-saran-item dd-item" role="option" onclick="pilihKlienSaran('${prefix}', ${k.id}, ${JSON.stringify(label).replace(/"/g, '&quot;')})"><b>${esc(k.nama)}</b> <span class="muted small">${esc(noRegTampil(k) || '-')}</span>${k.kategori ? ` <span class="muted small">• ${esc(k.kategori)}</span>` : ''}</button>`; }).join('')
-        : '<div class="ss-kosong dd-kosong">Klien tidak ditemukan.</div>';
+        : `<div class="ss-kosong dd-kosong">${konteks ? 'Tidak ada klien Sedang Dibimbing yang cocok. Klien yang baru Litmas atau sudah Berakhir tidak tampil di sini — registrasi pembimbingan dulu.' : 'Klien tidak ditemukan.'}</div>`;
       box.classList.remove('hidden');
     }
     if (!rows.length && !diam) toast('Klien tidak ditemukan.', 'err');
@@ -4635,7 +4651,7 @@ async function renderBimker(v) {
     <div class="card-head"><div><h2>Bimbingan Kerja</h2><p class="muted" style="margin:0">Asesmen, program, penempatan, rekap mitra.</p></div>
     <button class="gold" onclick="openAsesmenModal()">+ Asesmen Kemandirian</button></div>
     <div class="section-label" style="margin-top:0">Asesmen kemandirian klien</div>
-    ${klienPickerHTML('bkAs', 'Lihat asesmen klien')}
+    ${klienPickerHTML('bkAs', 'Lihat asesmen klien', 'terdaftar_pembimbingan')}
     <p><button class="ghost" onclick="BIMKER.klienId=pickedKlien('bkAs'); loadBimkerAsesmen()">Tampilkan Asesmen</button>
     <button class="ghost" onclick="BIMKER.klienId=''; loadBimkerAsesmen()">Tampilkan asesmen terbaru (semua klien)</button></p>
     <div id="bimAsesmen"></div>
@@ -4666,7 +4682,7 @@ async function loadBimkerAsesmen() {
 function openAsesmenModal() {
   openModal('Asesmen Kemandirian Kerja',
     `<form id="asesmenForm" onsubmit="event.preventDefault(); submitAsesmen()">
-      ${klienPickerHTML('bkAsNew', 'Klien <span class="req">*</span>')}
+      ${klienPickerHTML('bkAsNew', 'Klien <span class="req">*</span>', 'terdaftar_pembimbingan')}
       <label>Tanggal asesmen <span class="req">*</span></label><input id="mAsTgl" type="date" value="${todayISO(0)}" required>
       <label>Tingkat kemandirian</label><select id="mAsTingkat"><option>Belum Mandiri</option><option>Cukup Mandiri</option><option>Mandiri</option></select>
       <label>Keterampilan</label><input id="mAsKet" placeholder="cth: Barista dasar, las, menjahit">
@@ -4704,7 +4720,7 @@ async function loadBimkerProgram() {
 function openProgramKerjaModal() {
   openModal('Tambah Program Kerja',
     `<form id="progForm" onsubmit="event.preventDefault(); submitProgramKerja()">
-      ${klienPickerHTML('bkPr', 'Klien <span class="req">*</span>')}
+      ${klienPickerHTML('bkPr', 'Klien <span class="req">*</span>', 'terdaftar_pembimbingan')}
       <label>Nama program <span class="req">*</span></label><input id="mPrNama" placeholder="cth: Pelatihan Barista" required>
       <div class="form-grid">
         <div><label>Mitra</label><select id="mPrMitra">${opt(REFS.mitra)}</select></div>
@@ -4762,7 +4778,7 @@ async function loadBimkerPenempatan() {
 function openPenempatanModal() {
   openModal('Tambah Penempatan Kerja / Usaha',
     `<form id="penForm" onsubmit="event.preventDefault(); submitPenempatan()">
-      ${klienPickerHTML('bkPn', 'Klien <span class="req">*</span>')}
+      ${klienPickerHTML('bkPn', 'Klien <span class="req">*</span>', 'terdaftar_pembimbingan')}
       <label>Posisi / jenis usaha <span class="req">*</span></label><input id="mPnPosisi" placeholder="cth: Asisten Barista / Warung Kelontong" required>
       <div class="form-grid">
         <div><label>Mitra (perusahaan / tempat usaha)</label><select id="mPnMitra">${opt(REFS.mitra)}</select></div>
@@ -4856,7 +4872,7 @@ async function renderPembimbingan(v) {
   </div>
   <div class="card anim-in-2">
     <div class="card-head"><h3>Evaluasi Berkala per Klien</h3><button class="primary sm" onclick="openEvaluasiModal()">+ Tambah Evaluasi</button></div>
-    ${klienPickerHTML('evKlien', 'Pilih klien untuk melihat evaluasi')}
+    ${klienPickerHTML('evKlien', 'Pilih klien untuk melihat evaluasi', 'terdaftar_pembimbingan')}
     <p><button class="ghost" onclick="loadEvaluasiList()">Tampilkan Evaluasi</button></p>
     <div id="evalList"><p class="muted small">Pilih klien di atas, lalu tekan "Tampilkan Evaluasi".</p></div>
   </div>
@@ -4947,7 +4963,7 @@ const EVAL_INDIKATOR = ['Kepatuhan syarat umum & khusus', 'Kehadiran & partisipa
 function openEvaluasiModal() {
   openModal('Tambah Evaluasi Berkala',
     `<form id="evalForm" onsubmit="event.preventDefault(); submitEvaluasi()">
-      ${klienPickerHTML('evNew', 'Klien <span class="req">*</span>')}
+      ${klienPickerHTML('evNew', 'Klien <span class="req">*</span>', 'terdaftar_pembimbingan')}
       <div class="form-grid">
         <div><label>Periode (YYYY-MM) <span class="req">*</span></label><input id="mEvPeriode" type="month" value="${monthISO()}" required></div>
         <div><label>Tanggal evaluasi</label><input id="mEvTgl" type="date" value="${todayISO(0)}"></div>
@@ -4996,7 +5012,7 @@ async function renderPelanggaran(v) {
   <div class="card anim-in-3">
     <div class="card-head"><div><h3>Surat Pemanggilan 1 / 2 / 3</h3><p class="muted" style="margin:0">Bertahap (PAS-05); ke-3 diabaikan → kunjungan rumah &amp; usulan pencabutan.</p></div>
     <button class="primary sm" onclick="openPemanggilanModal()">+ Tambah Pemanggilan</button></div>
-    ${klienPickerHTML('pmKlien', 'Pilih klien untuk melihat pemanggilan')}
+    ${klienPickerHTML('pmKlien', 'Pilih klien untuk melihat pemanggilan', 'terdaftar_pembimbingan')}
     <p><button class="ghost" onclick="loadPemanggilanList()">Tampilkan Pemanggilan</button></p>
     <div id="pemanggilanList"><p class="muted small">Pilih klien di atas, lalu tekan "Tampilkan Pemanggilan".</p></div>
   </div>`;
@@ -5035,7 +5051,7 @@ async function loadPelanggaranList() {
 function openPelanggaranAddModal() {
   openModal('Catat Pelanggaran',
     `<form id="pelAddForm" onsubmit="event.preventDefault(); submitPelanggaranAdd()">
-      ${klienPickerHTML('pelAdd', 'Klien <span class="req">*</span>')}
+      ${klienPickerHTML('pelAdd', 'Klien <span class="req">*</span>', 'terdaftar_pembimbingan')}
       <label>Jenis pelanggaran <span class="req">*</span></label>
       <input id="mPelAddJenis" list="pelJenisList2" placeholder="cth: Tidak wajib lapor" required>
       <datalist id="pelJenisList2"><option>Tidak wajib lapor</option><option>Melanggar syarat program</option><option>Berada di luar wilayah tanpa izin</option><option>Tindak pidana baru</option><option>Lainnya</option></datalist>
@@ -5115,7 +5131,7 @@ function decideUsulan(id, status) {
 function openUsulanModal() {
   openModal('Usul Pencabutan Program',
     `<form id="usulanForm" onsubmit="event.preventDefault(); submitUsulan()">
-      ${klienPickerHTML('usKlien', 'Klien <span class="req">*</span>')}
+      ${klienPickerHTML('usKlien', 'Klien <span class="req">*</span>', 'terdaftar_pembimbingan')}
       <p><button type="button" class="ghost sm" onclick="loadPelanggaranForKlien('usKlien')">Muat pelanggaran klien ini ↓</button></p>
       <label>Pelanggaran terkait (opsional)</label><select id="usPel"><option value="">— Tanpa pelanggaran spesifik —</option></select>
       <label>Alasan usulan — Permenkumham 7/2022 Pasal 139 <span class="req">*</span></label><select id="mUsAlasan">${(ALASAN_PENCABUTAN.length ? ALASAN_PENCABUTAN : DEFAULT_ALASAN_PENCABUTAN).map(a => `<option>${esc(a)}</option>`).join('')}</select>
@@ -7586,7 +7602,7 @@ async function loadIzinList() {
 function openIzinModal() {
   openModal('Ajukan Izin Luar Kota / Luar Negeri',
     `<form id="izinForm" onsubmit="event.preventDefault(); submitIzin()">
-      ${klienPickerHTML('izKlien', 'Klien <span class="req">*</span>')}
+      ${klienPickerHTML('izKlien', 'Klien <span class="req">*</span>', 'terdaftar_pembimbingan')}
       <div class="form-grid">
         <div><label>Jenis izin <span class="req">*</span></label><select id="mIzJenis"><option value="LUAR_KOTA">Luar Kota</option><option value="LUAR_NEGERI">Luar Negeri</option></select></div>
         <div><label>Izin ke- <span class="req">*</span></label><input id="mIzKe" type="number" min="1" value="1"></div>
@@ -7759,7 +7775,7 @@ const PROGRAM_PENGAWASAN_FE = [['PB', 'PB — Pembebasan Bersyarat'], ['CB', 'CB
 function openPengawasanModal() {
   openModal('Buat Pengawasan',
     `<form id="pengawasanForm" onsubmit="event.preventDefault(); submitPengawasan()">
-      ${klienPickerHTML('pngKlien', 'Klien terdaftar <span class="req">*</span>')}
+      ${klienPickerHTML('pngKlien', 'Klien terdaftar <span class="req">*</span>', 'terdaftar_pembimbingan')}
       <div class="form-grid">
         <div><label>Program yang diawasi <span class="req">*</span></label><select id="mPngProgram">${PROGRAM_PENGAWASAN_FE.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></div>
         <div><label>Jenis pengawasan <span class="req">*</span></label><select id="mPngJenis">${['Berkala', 'Insidentil', 'Berbasis Risiko', 'Terpadu'].map(j => `<option>${j}</option>`).join('')}</select></div>
@@ -7859,7 +7875,7 @@ async function renderTahap(v) {
     <div class="section-label" style="margin-top:0">⚠ Transisi tahap jatuh tempo (batas 1/4 atau 3/4 sudah lewat, belum ada transisi selesai)</div>
     <div id="transisiJatuhTempo"><p class="muted">Memuat…</p></div>
     <div class="divider"></div>
-    ${klienPickerHTML('thKlien', 'Pilih klien untuk melihat tahap & riwayat re-assessment')}
+    ${klienPickerHTML('thKlien', 'Pilih klien untuk melihat tahap & riwayat re-assessment', 'terdaftar_pembimbingan')}
     <p><button class="ghost" onclick="loadTahapKlien()">Tampilkan Tahap Klien</button></p>
     <div id="tahapDetail"></div>
   </div>`;
@@ -8124,7 +8140,7 @@ async function submitRapat(kelId) {
 function openInfoKlienModal(kelId) {
   openModal('Catat Info Keberadaan Klien',
     `<form id="infoForm" onsubmit="event.preventDefault(); submitInfoKlien(${kelId})">
-      ${klienPickerHTML('infoKlien', 'Klien <span class="req">*</span>')}
+      ${klienPickerHTML('infoKlien', 'Klien <span class="req">*</span>', 'terdaftar_pembimbingan')}
       <label>Tingkat info <span class="req">*</span></label><select id="mInfoTingkat"><option>KELURAHAN</option><option>KECAMATAN</option><option>KOTA</option></select>
       <label>Tanggal laporan</label><input id="mInfoTgl" type="date" value="${todayISO(0)}">
       <label>Keterangan</label><textarea id="mInfoKet" rows="2" placeholder="cth: Klien terlihat bekerja di bengkel RT 03, kondisi baik"></textarea>
@@ -8163,7 +8179,7 @@ async function loadPemanggilanList() {
 function openPemanggilanModal() {
   openModal('Tambah Surat Pemanggilan',
     `<form id="pmForm" onsubmit="event.preventDefault(); submitPemanggilan()">
-      ${klienPickerHTML('pmAdd', 'Klien <span class="req">*</span>')}
+      ${klienPickerHTML('pmAdd', 'Klien <span class="req">*</span>', 'terdaftar_pembimbingan')}
       <p><button type="button" class="ghost sm" onclick="loadPelanggaranForKlien2('pmAdd')">Muat pelanggaran klien ini ↓</button></p>
       <label>Pelanggaran terkait (opsional)</label><select id="pmPel"><option value="">— Tanpa pelanggaran spesifik —</option></select>
       <div class="form-grid">
@@ -8402,7 +8418,8 @@ async function loadOrientasiSection(kid) {
     const list = Array.isArray(rows) ? rows : [];
     const o = list[0];
     el.innerHTML = `<div class="divider"></div>
-    <div class="card-head"><h3>Orientasi &amp; Kartu Pembimbingan (Standar Bimbingan 2016)</h3>${o ? `<button class="ghost sm noprint" onclick="cetakKartuPembimbingan(${kid})">🪪 Cetak Kartu Pembimbingan</button>` : `<button class="primary sm noprint" onclick="openOrientasiModal(${kid})">+ Catat Orientasi</button>`}</div>
+    <div class="card-head"><h3>Orientasi &amp; Kartu Pembimbingan (Standar Bimbingan 2016)</h3>${o ? `<button class="ghost sm noprint" onclick="cetakKartuPembimbingan(${kid})">🪪 Cetak Kartu Pembimbingan</button>` : (CUR_KLIEN && String(CUR_KLIEN.id) === String(kid) && !klienSedangDibimbingUI(CUR_KLIEN) ? '' : `<button class="primary sm noprint" onclick="openOrientasiModal(${kid})">+ Catat Orientasi</button>`)}</div>
+    ${!o && CUR_KLIEN && String(CUR_KLIEN.id) === String(kid) && !klienSedangDibimbingUI(CUR_KLIEN) ? `<p class="hint">${PESAN_BELUM_TERDAFTAR_UI} Orientasi pembimbingan dicatat sesudah klien terdaftar pembimbingan aktif.</p>` : ''}
     ${o ? `<dl class="kv">
       <dt>Tanggal orientasi</dt><dd>${fmtTgl(o.tgl_orientasi)}</dd>
       <dt>Hak dijelaskan</dt><dd>${o.hak_dijelaskan ? 'Ya (10 hak)' : 'Belum'}</dd>

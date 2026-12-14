@@ -26,7 +26,7 @@ console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
 cek('APP_VERSION tepat satu definisi = v1.57 (kunci disesuaikan v1.57)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.57';"));
+  && app.includes("const APP_VERSION = 'v1.58';"));
 cek('definisi v1.56 ada di AGENTS.md', agents.includes('## Definisi v1.56'));
 
 console.log('== Statis: gerbang v1.56 ==');
@@ -231,14 +231,24 @@ console.log('== Sandbox segar: perbaikan berperan + monitoring sinkron + form ==
       JSON.stringify({ pk: totalPipeline(monPk), pk2: totalPipeline(monPk2) }));
 
     // Pengawasan mandiri ber-PK pengawas tetap terpantau.
+    // v1.58 — pengawasan hanya klien Sedang Dibimbing: daftarkan
+    // pembimbingan PB berdasar hukum dulu (fixture tersupersede).
+    const rSk156 = await api(sv.base, reg.cookie, 'POST', '/api/registrasi',
+      { jenis_masuk: 'SK_PB', pemohon: 'Lapas Uji', dasar_hukum_jenis: 'SK_REINTEGRASI', dasar_hukum_nomor: 'SK-PB-156/2027', dasar_hukum_tanggal: hariIni, dasar_hukum_penerbit: 'Lapas' });
+    await api(sv.base, reg.cookie, 'PUT', `/api/registrasi/${rSk156.json.id}`, { klien_id: kid });
+    const asBimb156 = await api(sv.base, reg.cookie, 'POST', `/api/klien/${kid}/layanan`,
+      { registrasi_id: rSk156.json.id, jenis_layanan: 'Pembimbingan PB', pk_id: pk.id, tgl_mulai: hariIni, tgl_akhir: '2028-12-31' });
+    await api(sv.base, reg.cookie, 'POST', `/api/registrasi/${rSk156.json.id}/selesaikan-wizard`, {
+      penunjukan: { pk_id: pk.id, klien_id: kid, registrasi_id: rSk156.json.id, kedudukan_id: asBimb156.json.kedudukan_id, jenis_tugas: 'Pembimbingan PB' },
+    });
     const png = await api(sv.base, reg.cookie, 'POST', '/api/pengawasan', {
       klien_id: kid, program: 'PB', jenis_pengawasan: 'Berkala',
       pk_id: pk.id, tgl_mulai: hariIni, tgl_akhir: '2028-12-31',
     });
     cek('pengawasan mandiri dibuat', png.ok && png.json.id, png.teks.slice(0, 160));
     const mon2 = (await api(sv.base, admin.cookie, 'GET', '/api/monitoring')).json;
-    cek('pengawasan ber-PK pengawas terpantau (total layanan 2)',
-      mon2.layanan.ringkasan.total === 2
+    cek('pengawasan ber-PK pengawas terpantau (total layanan 3: Litmas + Pembimbingan + Pengawasan)',
+      mon2.layanan.ringkasan.total === 3
       && mon2.layanan.daftar.some(d => Number(d.pengawasan_id) === Number(png.json.id)),
       JSON.stringify(mon2.layanan.ringkasan));
 

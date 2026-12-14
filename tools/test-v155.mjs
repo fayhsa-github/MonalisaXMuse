@@ -29,7 +29,7 @@ console.log('== Sintaks + versi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
 cek('APP_VERSION tepat satu definisi = v1.57 (kunci disesuaikan v1.57)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.57';"));
+  && app.includes("const APP_VERSION = 'v1.58';"));
 cek('definisi v1.55 ada di AGENTS.md', agents.includes('## Definisi v1.55'));
 
 console.log('== Dropdown seragam (statis) ==');
@@ -372,6 +372,16 @@ console.log('== Sandbox DB segar: mandatory server + CSV tersimpan ==');
     cek('pengawasan tanpa jenis/PK/periode ditolak 400 seragam',
       pngKurang.status === 400 && /PK pengawas wajib dipilih/.test(pngKurang.json.error || ''),
       JSON.stringify(pngKurang.json));
+    // v1.58 — pengawasan hanya klien Sedang Dibimbing: daftarkan
+    // pembimbingan PB berdasar hukum dulu (fixture tersupersede).
+    const rSk155 = await api(sv.base, reg.cookie, 'POST', '/api/registrasi',
+      { jenis_masuk: 'SK_PB', pemohon: 'Lapas Uji', dasar_hukum_jenis: 'SK_REINTEGRASI', dasar_hukum_nomor: 'SK-PB-155/2027', dasar_hukum_tanggal: hariIni, dasar_hukum_penerbit: 'Lapas' });
+    await api(sv.base, reg.cookie, 'PUT', `/api/registrasi/${rSk155.json.id}`, { klien_id: klien.json.id });
+    const asBimb155 = await api(sv.base, reg.cookie, 'POST', `/api/klien/${klien.json.id}/layanan`,
+      { registrasi_id: rSk155.json.id, jenis_layanan: 'Pembimbingan PB', pk_id: pk1.id, tgl_mulai: hariIni, tgl_akhir: '2028-12-31' });
+    await api(sv.base, reg.cookie, 'POST', `/api/registrasi/${rSk155.json.id}/selesaikan-wizard`, {
+      penunjukan: { pk_id: pk1.id, klien_id: klien.json.id, registrasi_id: rSk155.json.id, kedudukan_id: asBimb155.json.kedudukan_id, jenis_tugas: 'Pembimbingan PB' },
+    });
     const png = await api(sv.base, reg.cookie, 'POST', '/api/pengawasan', {
       klien_id: klien.json.id, program: 'PB', jenis_pengawasan: 'Berkala',
       pk_id: pk1.id, tgl_mulai: hariIni, tgl_akhir: '2028-12-31',

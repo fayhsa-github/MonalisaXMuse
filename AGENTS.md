@@ -2009,6 +2009,101 @@ teks terlihat pengguna; tanpa migrasi (kolom v1.55 sudah ada).
   hanya kunci APP_VERSION dan fixture yang superseded v1.57
   (field perkara dipakai kembali di form/simpan).
 
+## Definisi v1.58 — Monitoring Satu Episode (APP_VERSION v1.58)
+
+Bug screenshot Fayhsa 14 Des 2026 23:01 WIB: satu tugas Litmas PB
+klien Ajeng, tapi Beban per PK "Alur Aktif" = 2 dan Daftar Alur
+Kasus 2 baris (usulan Litmas tahap Assign Layanan ber-surat tugas
++ usulan PB tahap Pelaksanaan PK ber-sprint), Layanan Terpantau
+benar 1. Gerbang v1.47–v1.57 utuh; dashboard keaktifan tidak
+berubah; tanpa detail internal di teks terlihat pengguna; baris
+data lama tidak dihapus/ditulis ulang massal.
+
+1. **Satu episode layanan bertugas = satu wakil alur.**
+   Episode yang sama bisa terwakili dua baris `alur_kasus`
+   (registrasi + kedudukan/Litmas). Proyeksi/hitungan memilih
+   satu wakil (`alurWakilEpisodeSQL`/`episodeSamaAlurSQL`):
+   tahap aktivitas terjauh (Pelaksanaan PK mengalahkan Assign
+   Layanan), lalu tautan terlengkap (Litmas > kedudukan >
+   registrasi), lalu baris terbaru. Kunci episode sama:
+   kedudukan/Litmas yang sama, baris registrasi tanpa Litmas
+   sendiri yang registrasinya sudah punya kedudukan/Litmas
+   bertugas, atau jembatan tugas tertaut / `registrasi.kedudukan_id`.
+   Multi-layanan klien yang sama (kedudukan/Litmas berbeda, mis.
+   Pendampingan Diversi + Litmas Diversi) tetap dua episode.
+2. **Konsisten di semua permukaan Monitoring**: Beban per PK
+   (aktif/menunggu sidang/selesai bulan — mengikuti PK tugas
+   episode, sinkron Tugas Saya), pipeline tahap, selesai bulan
+   ini, butuh perhatian (Monitoring/Beranda/Agenda), Daftar
+   Alur Kasus (`/api/alur?terdaftar=1`), Antrean Sidang TPP,
+   kartu menunggu jadwal Beranda, dan Layanan Terpantau
+   (kedudukan ganda episode Litmas/Pengawasan yang sama satu
+   baris; tugas tertaut registrasi/alur ikut memetakan episode;
+   Pengawasan form tersendiri ber-PK tetap terpantau satu).
+   Wakil menampilkan surat tugas + Litmas/sprint episode yang
+   sama dari baris pasangannya tanpa menggandakan. Data
+   historis tanpa tugas tetap tidak masuk Monitoring (v1.56);
+   riwayat alur per klien di Profil Klien 360 tetap lengkap.
+3. **Penulisan ke depan diluruskan** (aman, idempoten): assign
+   layanan membawa `registrasi_id` ke alur episode; penunjukan
+   yang hanya membawa registrasi/kedudukan episode Litmas
+   dilengkapi Litmas episodenya (sprint lahir, Surat Tugas
+   tidak terbit dobel) — layanan lain di bawah registrasi yang
+   sama tidak ketempelan Litmas sebelahnya; tugas penunjukan
+   registrasi episode yang sama dipakai ulang, bukan tugas baru.
+   Migrasi `migrateV158` hanya indeks tautan episode
+   (idempoten, berpenjaga kolom).
+4. **Pipeline tahap = tahap turunan wakil.** Alias hasil turunan
+   tidak boleh bernama `tahap`: `GROUP BY tahap` mengelompokkan
+   kolom tahap tersimpan, bukan turunannya, sehingga pipeline
+   bisa berbeda dari Daftar Alur (alias `tahap_turunan`).
+5. **Gerbang terdaftar pembimbingan aktif** (aturan Fayhsa
+   14 Des 2026): klien yang belum terdaftar layanan pembimbingan
+   BELUM BISA dilakukan pengawasan, pencabutan, Bimker, program
+   pembimbingan/pengawasan apa pun, izin luar kota/luar negeri,
+   dan sejenisnya. Aksi baru itu hanya untuk klien Sedang
+   Dibimbing (terdaftar berdasar hukum SK reintegrasi/penetapan
+   hakim + episode pembimbingan berjalan, definisi v1.28/v1.52);
+   selain itu server menolak 409 berarahan registrasi
+   pembimbingan dulu. Jalur yang digerbang: form Pengawasan
+   tersendiri, usulan pencabutan + pelanggaran + pemanggilan +
+   pengakhiran alasan Cabut, Bimker (asesmen/program/penempatan
+   kerja), izin luar kota/luar negeri, jadwal Wajib
+   Lapor/Kunjungan Rumah/Konseling, catatan bimbingan (kecuali
+   jadwal Pendampingan/Sidang), evaluasi, orientasi, rencana
+   program, kontrak bimbingan, transisi tahap, program
+   pengakhiran, klasifikasi risiko tanpa Litmas, dan info klien
+   Kelompok Layanan. Litmas dan Pendampingan TIDAK ikut gerbang
+   (layanan sebelum/selain pembimbingan; klasifikasi tertaut
+   Litmas = penilaian Litmas); assign Pembimbingan adalah jalur
+   registrasinya sendiri (gerbang dasar hukum v1.47); assign
+   After Care (SK Kepala) dan Pidana Kerja Sosial (penetapan)
+   berdasar hukumnya sendiri, tidak digerbang aktif. Data
+   historis tetap terbaca; catatan yang sudah ada tetap bisa
+   dilengkapi/ditutup — gerbang untuk aksi baru.
+6. **Picker konteks terdaftar**: pencarian/picker klien untuk
+   pengawasan/pencabutan/Bimker/izin/program
+   pembimbingan-pengawasan TIDAK menampilkan klien Litmas saja
+   maupun yang sudah Berakhir — hanya Sedang Dibimbing, disaring
+   server (`konteks=terdaftar_pembimbingan` di `/api/klien` dan
+   `/api/klien/saran-nama`, scope caseload/seksi tetap; klien
+   aktif tetap tampil walau ada registrasi episode lain berjalan).
+   Picker Litmas/Pendampingan/registrasi tanpa konteks, tidak
+   berubah. UI picker konteks berpenjelasan; tombol Profil 360
+   untuk aksi pembimbingan disembunyikan/berpenjelasan bagi
+   klien belum Sedang Dibimbing.
+7. `APP_VERSION` v1.57 → v1.58, satu sumber di public/app.js.
+- Uji: `node tools/test-v158.mjs` (kasus Ajeng: wizard registrasi
+  + assign Litmas PB + Penunjukan PK, baris alur pasangan lama
+  ber-surat tugas tetap beban/Daftar Alur/Layanan/Tugas Saya = 1
+  tahap terjauh; pipeline sinkron Daftar Alur; multi-layanan = 2;
+  historis tanpa tugas = 0; Pengawasan klien aktif = 1; Antrean
+  TPP = 1; klien Litmas saja ditolak 409 pengawasan/pencabutan/
+  Bimker/izin/program pembimbingan, Sedang Dibimbing lolos;
+  picker pengawasan memuat Sedang Dibimbing, tanpa Litmas saja
+  dan Berakhir, scope PK tetap); regresi v147–v157 disesuaikan
+  hanya kunci APP_VERSION dan fixture yang tersupersede gerbang.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

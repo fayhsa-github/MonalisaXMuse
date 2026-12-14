@@ -26,7 +26,7 @@ console.log('== Sintaks + versi + UI statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
 cek('APP_VERSION tepat satu definisi = v1.57 (kunci disesuaikan v1.57)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.57';"));
+  && app.includes("const APP_VERSION = 'v1.58';"));
 const pascaSrv = (srv.match(/PASCA_AJUDIKASI: \[([^\]]+)\]/) || [])[1] || '';
 const pascaApp = (app.match(/PASCA_AJUDIKASI: \[([^\]]+)\]/) || [])[1] || '';
 cek('dropdown Pasca satu pilihan per layanan nyata (Pembimbingan PB vs Litmas PB)',
@@ -263,6 +263,17 @@ console.log('== Sandbox DB segar: start bersih + layanan satu pintu ==');
       { jenis_layanan: 'Pidana Pengawasan', jenis_pengawasan: 'Berkala', pk_id: pk.id, tgl_mulai: '2027-01-05', tgl_akhir: '2028-01-05' });
     cek('assign Pidana Pengawasan ditolak berarahan ke menu Pengawasan',
       asPengTolak.status === 400 && /menu Pengawasan/.test(asPengTolak.json.error || ''), asPengTolak.teks.slice(0, 200));
+    // v1.58 — pengawasan hanya klien Sedang Dibimbing: daftarkan
+    // pembimbingan PB berdasar hukum dulu (fixture tersupersede
+    // gerbang terdaftar; sebelumnya pengawasan klien Litmas saja).
+    const rSk149 = await api(sv.base, reg.cookie, 'POST', '/api/registrasi',
+      { jenis_masuk: 'SK_PB', pemohon: 'Lapas Uji', dasar_hukum_jenis: 'SK_REINTEGRASI', dasar_hukum_nomor: 'SK-PB-149-AWAL/2027', dasar_hukum_tanggal: '2027-01-04', dasar_hukum_penerbit: 'Lapas' });
+    await api(sv.base, reg.cookie, 'PUT', `/api/registrasi/${rSk149.json.id}`, { klien_id: did });
+    const asBimb149 = await api(sv.base, reg.cookie, 'POST', `/api/klien/${did}/layanan`,
+      { registrasi_id: rSk149.json.id, jenis_layanan: 'Pembimbingan PB', pk_id: pk.id, tgl_mulai: '2027-01-05', tgl_akhir: '2028-01-05' });
+    await api(sv.base, reg.cookie, 'POST', `/api/registrasi/${rSk149.json.id}/selesaikan-wizard`, {
+      penunjukan: { pk_id: pk.id, klien_id: did, registrasi_id: rSk149.json.id, kedudukan_id: asBimb149.json.kedudukan_id, jenis_tugas: 'Pembimbingan PB' },
+    });
     const asPeng = await api(sv.base, reg.cookie, 'POST', '/api/pengawasan',
       { klien_id: did, program: 'PB', jenis_pengawasan: 'Berkala', pk_id: pk.id, tgl_mulai: '2027-01-05', tgl_akhir: '2028-01-05' });
     asPeng.json = { ...asPeng.json, pengawasan_id: asPeng.json.id };
@@ -343,7 +354,7 @@ console.log('== Sandbox DB segar: start bersih + layanan satu pintu ==');
     cek('Monitoring ringkasan layanan konsisten',
       mon3.layanan.ringkasan.total === mon3.layanan.ringkasan.berjalan
         + mon3.layanan.ringkasan.menunggu + mon3.layanan.ringkasan.selesai
-      && mon3.layanan.ringkasan.total === 1, // v1.56 scope Kasubsi Registrasi BKD: hanya pengawasan dewasa bertugas; episode anak BKA di luar scope
+      && mon3.layanan.ringkasan.total === 2, // v1.56 scope Kasubsi Registrasi BKD; v1.58 fixture pengawasan kini klien aktif: pembimbingan + pengawasan dewasa bertugas; episode anak BKA di luar scope
       JSON.stringify(mon3.layanan.ringkasan).slice(0, 220));
     cek('log start tetap bersih sesudah alur layanan',
       !/Cannot access|before initialization/i.test(sv.log()));
