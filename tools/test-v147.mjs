@@ -27,9 +27,9 @@ const app = readFileSync('public/app.js', 'utf8');
 
 console.log('== Sintaks + versi + UI statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.53 (kunci disesuaikan v1.53)',
+cek('APP_VERSION tepat satu definisi = v1.54 (kunci disesuaikan v1.54)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.53';"));
+  && app.includes("const APP_VERSION = 'v1.54';"));
 cek('tombol "+ Tambah Litmas" hilang dari menu Litmas + Profil 360',
   !app.includes('+ Tambah Litmas') && !app.includes('openLitmasAddModal'));
 cek('UI Perbarui = pelaksanaan berbukti + Revisi Data Registrasi',

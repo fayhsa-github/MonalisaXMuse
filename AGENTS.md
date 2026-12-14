@@ -1644,6 +1644,91 @@ v151 41, v152 69 — semua 0 gagal; dashboard salinan DB
 terintegrasi tidak berubah (total 9.691, Sedang Dibimbing 1.856,
 Berakhir 4.155, Belum Dibimbing 1.390, Litmas Saja 2.290).
 
+## Definisi v1.54 — Kamus Istilah + Sisa Tumpang Tindih (APP_VERSION v1.54)
+
+Beres-beres tumpang tindih tahap akhir (audit 14 Des 2026 temuan
+15–18). Gerbang v1.47–v1.53 utuh (Kepala baca-saja, registrasi/
+assign/penunjukan hanya Bagian Registrasi dan Admin TU, Tolak
+Berkas/checklist verifikasi/pernyataan penjamin tetap tertutup,
+status turunan, layanan satu pintu, penunjukan satu pintu);
+dashboard DB terintegrasi acuan tidak berubah; tanpa detail
+internal di teks yang terlihat pengguna.
+
+1. **Kamus istilah tunggal** diterapkan sekaligus ke menu, judul
+   halaman, tombol, badge, filter, laporan, dan cetak — hanya
+   label tampil + pesan, nilai/kode tersimpan tidak diubah.
+   Nama menu = judul halaman (Daftar Klien, Pendampingan Anak,
+   Anev — Pemeriksaan Litmas, Kelompok Layanan Bimbingan
+   Integrasi, Fase Pembimbingan & Penilaian Ulang, Admin Fonnte
+   & Draft Sprint, Referensi, Monitoring, Litmas, Sidang TPP,
+   Pembimbingan). Kata kerja seragam: **Tambah / Ubah / Catat
+   Pelaksanaan / Akhiri Kedudukan** (Perbarui Litmas menjadi
+   Catat Pelaksanaan Litmas, Revisi Data menjadi Ubah Data
+   Litmas, Buat menjadi Tambah, Tutup Kedudukan menjadi Akhiri
+   Kedudukan, Hentikan menjadi Akhiri Pengawasan). **Layanan**
+   yang di-assign, **Program** PB/CB/CMB, **Kedudukan Hukum**
+   adalah riwayatnya, **Tahap** hanya Pra-Ajudikasi/Ajudikasi/
+   Pasca-Ajudikasi (langkah registrasi dan fase pembimbingan
+   memakai namanya sendiri). **Registrasi / Nomor Registrasi /
+   Nomor Permintaan Litmas / Buku Registrasi** seragam (tidak ada
+   Pendaftaran/Register campur). **Pengiriman Srikandi** dengan
+   tombol **Catat Sudah Dikirim via Srikandi** (Monalisa hanya
+   mencatat). Hasil anev **Layak Sidang / Perlu Perbaikan
+   Litmas**. **Jabatan Struktural** beda dari **Jenjang PK**,
+   **Seksi** ditulis lengkap, **Unit Kerja** beda dari Bagian
+   Registrasi sebagai unit kewenangan, **Hak Akses** (matriks
+   menu per peran) beda tegas dari **Fungsi Tugas** (tugas
+   tambahan per user), kewenangan disebut persis "Bagian
+   Registrasi dan Admin TU". **Tenggat / Beban Kasus /
+   Kunjungan Rumah / Antrean** menggantikan Deadline/Caseload/
+   Home Visit/Queue (nilai jadwal tersimpan tidak diubah, hanya
+   label tampilnya). Label cetak menyebut cakupan (Cetak Laporan
+   Klien Ini, Cetak Laporan Bulanan (Semua Klien), Cetak Surat
+   Pernyataan Kesanggupan Klien Ini satu nama). **Profil Klien
+   360** satu nama.
+2. **Tugas vs alur vs kedudukan satu episode layanan** (temuan
+   15): kedudukan = episode layanan, tugas = pekerjaan di
+   dalamnya, alur = proyeksi turunan episode saat dibaca
+   (tahapAlurTurunan/statusAlurTurunan + cermin SQL-nya).
+   Handler berhenti menulis tahap/status/tautan alur manual:
+   satu-satunya penulis baris/tautan alur adalah
+   pastikanAlurEpisode/tautkanAlurEpisode (ubah tautan hanya
+   Ubah Assign beralasan), episode sama tidak digandakan, baris
+   baru lahir dengan tahap/status hasil turunan fakta. Kolom
+   lama tidak dihapus; pembaca massal (Monitoring/dashboard/
+   antrean) menyaring status turunan, bukan kolom tersimpan.
+   Hitungan Monitoring dibandingkan sebelum/sesudah pada
+   salinan DB terintegrasi.
+3. **Klien lahir satu jalur atomik** (temuan 16): satu fungsi
+   internal `buatKlienInternal` dipakai wizard Registrasi,
+   POST /api/klien, endpoint wizard atomik, dan Data Perlu
+   Perbaikan (historis dipertahankan); impor CSV tetap jalurnya
+   sendiri. Wizard satu transaksi idempoten per registrasi:
+   `POST /api/registrasi/wizard-atomik` (registrasi + klien +
+   penjamin + Assign Layanan + Penunjukan PK + Registrasi
+   Selesai dalam satu transaksi, kunci_idempoten migrasi
+   v1.54; gagal tengah rollback penuh, diulang hasil sama
+   tanpa dobel) dan langkah wizard existing idempoten per
+   registrasi (klien lahir terikat registrasi atomik, assign
+   transaksional idempoten episode sama, penjamin aktif sama
+   tidak digandakan, penutup wizard
+   `POST /api/registrasi/:id/selesaikan-wizard` atomik
+   idempoten). Nomor registrasi satu penerbit atomik
+   (terbitkanNomorRegisterResmi) aturan sama semua jalur baru;
+   nomor lama alias baca-saja tidak ditulis ulang.
+4. **Sisa kecil** (temuan 18): form tambah/ubah user satu modal
+   yang sama (field + simpan satu sumber); pengakhiran satu
+   nama satu pintu — **Akhiri Pembimbingan** untuk pembimbingan,
+   **Akhiri Kedudukan** khusus riwayat kedudukan; field
+   penggalian yang dulu dibuang diam-diam dihapus dari form
+   Ubah Data Litmas (penggalian dicatat lewat Catat Pelaksanaan
+   Litmas); layanan Litmas tidak lagi minta Jenis Litmas dua
+   tingkat — jenis Litmas diturunkan dari nama layanan dan
+   kiriman yang tidak selaras ditolak berarahan.
+
+- Uji: `node tools/test-v154.mjs`; regresi v147–v153 disesuaikan
+  hanya kunci APP_VERSION dan label kamus yang superseded v1.54.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

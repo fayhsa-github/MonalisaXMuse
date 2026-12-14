@@ -25,9 +25,9 @@ const app = readFileSync('public/app.js', 'utf8');
 
 console.log('== Sintaks + versi + UI statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.53 (kunci disesuaikan v1.53)',
+cek('APP_VERSION tepat satu definisi = v1.54 (kunci disesuaikan v1.54)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.53';"));
+  && app.includes("const APP_VERSION = 'v1.54';"));
 cek('Assign Layanan tanpa pilihan PK opsional (PK dipilih sekali)',
   !app.includes('wLayananPk') && !app.includes('PK (opsional')
   && app.includes('PK dipilih sekali di langkah'));

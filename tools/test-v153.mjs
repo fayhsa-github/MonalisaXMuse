@@ -35,7 +35,7 @@ cek('node --check server.js + app.js + sprint lib',
   nodeCheck('server.js') && nodeCheck('public/app.js') && nodeCheck('lib/sprint-apps-script.js'));
 cek('APP_VERSION tepat satu definisi = v1.53',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.53';"));
+  && app.includes("const APP_VERSION = 'v1.54';"));
 cek('definisi v1.53 ada di AGENTS.md + token Fonnte hanya Monalisa',
   agents.includes('## Definisi v1.53') && agents.includes('Token Fonnte hanya ada di Monalisa')
   && agents.includes('kirim_wa:false'));
@@ -56,7 +56,7 @@ cek('UI dokumen jenis referensi + hapus tampilkan pesan server',
 cek('UI referensi: tab lama tindak_pidana hilang, Jenis Litmas resmi + kode lama riwayat',
   !app.includes("label: 'Tindak Pidana (Dropdown Form)'")
   && app.includes("'jenis_litmas': { label: 'Jenis Litmas'")
-  && app.includes('Kode Register Litmas Lama (Riwayat)') && app.includes('bacaSaja: true')
+  && app.includes('Kode Nomor Permintaan Litmas Lama (Riwayat)') && app.includes('bacaSaja: true')
   && !app.includes("REFS.tindak_pidana"));
 cek('scroll: instant ke atas + stack pulihkan daftar di show() semua menu',
   app.includes("behavior: 'instant'") && app.includes('NAV_STACK')
@@ -236,7 +236,7 @@ console.log('== Sandbox DB segar: sprint/ST/WA/dokumen/referensi ==');
       dokBebas.status === 400 && /daftar referensi/i.test(dokBebas.json.error || ''), JSON.stringify(dokBebas.json));
     const dokKhusus = await unggahDok(A.kid, 'Foto Bukti Pelaksanaan');
     cek('jenis jalur khusus lewat dokumen umum ditolak berarahan',
-      (dokKhusus.status === 400 || dokKhusus.status === 403) && /Perbarui Litmas/i.test(dokKhusus.json.error || ''),
+      (dokKhusus.status === 400 || dokKhusus.status === 403) && /Catat Pelaksanaan Litmas/i.test(dokKhusus.json.error || ''),
       JSON.stringify(dokKhusus.json));
     const dokUmum = await unggahDok(A.kid, 'Dokumen Penerimaan Klien');
     cek('jenis umum referensi boleh', dokUmum.ok, JSON.stringify(dokUmum.json));
@@ -247,7 +247,7 @@ console.log('== Sandbox DB segar: sprint/ST/WA/dokumen/referensi ==');
     const fdBukti = new FormData();
     fdBukti.append('foto_bukti', new Blob(['foto'], { type: 'image/jpeg' }), 'foto-bukti.jpg');
     const bukti = await fetch(`${sv.base}/api/litmas/${litId}/bukti-pelaksanaan`, { method: 'POST', headers: { Cookie: pk1.cookie }, body: fdBukti });
-    cek('bukti Perbarui Litmas boleh', bukti.ok);
+    cek('bukti Catat Pelaksanaan Litmas boleh', bukti.ok);
     const profDok = (await api(sv.base, reg.cookie, 'GET', `/api/klien/${A.kid}`)).json;
     const dokBukti = (profDok.dokumen || []).find(d => d.jenis === 'Foto Bukti Pelaksanaan');
     cek('bukti tampil di arsip dokumen klien yang sama', !!dokBukti, JSON.stringify((profDok.dokumen || []).map(d => d.jenis)));

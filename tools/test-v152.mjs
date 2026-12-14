@@ -28,26 +28,26 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 
 console.log('== Sintaks + versi + UI statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.53 (kunci disesuaikan v1.53)',
+cek('APP_VERSION tepat satu definisi = v1.54 (kunci disesuaikan v1.54)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.53';"));
+  && app.includes("const APP_VERSION = 'v1.54';"));
 cek('definisi v1.52 ada di AGENTS.md', agents.includes('## Definisi v1.52'));
 cek('label keaktifan empat seragam di UI, label lama hilang',
   ['Sedang Dibimbing', 'Belum Dibimbing', 'Berakhir', 'Litmas Saja'].every(x => app.includes(x))
   && !app.includes('Sedang dalam Pembimbingan') && !app.includes('Belum aktif')
   && !app.includes('Layanan Litmas saja'));
 cek('Selesai berobjek di UI (Litmas/Tugas/Sidang/Alur/Registrasi/Finalisasi)',
-  ['Litmas Selesai', 'Tugas Selesai', 'Sidang Selesai', 'Alur Selesai', 'Registrasi Selesai', 'Finalisasi Selesai', 'Pembimbingan Berakhir']
+  ['Litmas Selesai', 'Tugas Selesai', 'Sidang Selesai', 'Alur Selesai', 'Registrasi Selesai', 'Pengiriman Srikandi Selesai', 'Pembimbingan Berakhir']
     .every(x => app.includes(x)));
 cek('UI wajib lapor: catat hasil turunan, tanpa Buat jadwal/manual+1',
   app.includes('catatHasilWajlap') && app.includes('Jadwal Pembimbingan')
   && !app.includes('Buat jadwal →') && !app.includes('jadwal terakhir + 1 bulan'));
 cek('UI sidang: manual berlabel, tanpa ubah status manual, ajukan dari antrean',
-  app.includes('Buat Sidang Gabungan / Izin / Pencabutan')
+  app.includes('Tambah Sidang Gabungan / Izin / Pencabutan')
   && app.includes('Ajukan dari Antrean Sidang TPP')
   && !app.includes('Ubah status sidang') && !app.includes('saveSidangStatus')
   && !app.includes('Ajukan Klien (Litmas Selesai)'));
-cek('UI finalisasi peserta eksplisit per surat',
+cek('UI pengiriman Srikandi peserta eksplisit per surat',
   app.includes('finPeserta') && app.includes('tidak ikut dianggap terkirim'));
 cek('server: cermin klien.status hanya penanda terminal pengakhiran',
   (srv.match(/UPDATE klien SET status=/g) || []).length === 1
