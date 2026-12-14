@@ -27,9 +27,9 @@ const app = readFileSync('public/app.js', 'utf8');
 
 console.log('== Sintaks + versi + UI statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.54 (kunci disesuaikan v1.54)',
+cek('APP_VERSION tepat satu definisi = v1.57 (kunci disesuaikan v1.57)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.54';"));
+  && app.includes("const APP_VERSION = 'v1.57';"));
 cek('tombol "+ Tambah Litmas" hilang dari menu Litmas + Profil 360',
   !app.includes('+ Tambah Litmas') && !app.includes('openLitmasAddModal'));
 cek('UI Perbarui = pelaksanaan berbukti + Revisi Data Registrasi',
@@ -234,7 +234,7 @@ console.log('== Sandbox peran/alur ==');
       (await api(sv.base, kasubsiReg.cookie, 'POST', `/api/klien/${klien1Id}/layanan`,
         { jenis_layanan: 'Pembimbingan', program: 'PB', pk_id: pk1.id, registrasi_id: regTanpaDh.json.id })).status === 400);
     const assignBimbingan = await api(sv.base, kasubsiReg.cookie, 'POST', `/api/klien/${klien1Id}/layanan`,
-      { jenis_layanan: 'Pembimbingan', program: 'PB', pk_id: pk1.id, registrasi_id: regId });
+      { jenis_layanan: 'Pembimbingan', program: 'PB', pk_id: pk1.id, registrasi_id: regId, tgl_ekspirasi: '2028-12-31' }); // v1.55 mandatory ekspirasi
     cek('assign Pembimbingan tertaut SK boleh (wizard registrasi_id)', assignBimbingan.ok, assignBimbingan.teks.slice(0, 200));
     cek('Kepala assign layanan ditolak 403',
       (await api(sv.base, kepala.cookie, 'POST', `/api/klien/${klien1Id}/layanan`,
@@ -419,7 +419,7 @@ console.log('== Sandbox peran/alur ==');
       (await api(sv.base, kasubsiReg.cookie, 'PUT', `/api/klien/${klien2Id}/kedudukan/${kedPbId}`, { tgl_akhir: '2027-12-31' })).ok);
     // v1.49: kedudukan Litmas PB lahir dari Assign Layanan, bukan teks bebas.
     const kedLitmasPb = await api(sv.base, kasubsiReg.cookie, 'POST', `/api/klien/${klien2Id}/layanan`,
-      { jenis_layanan: 'Litmas PB', jenis_litmas: 'PB', tgl_mulai: '2027-01-04' });
+      { jenis_layanan: 'Litmas PB', jenis_litmas: 'PB', tgl_mulai: '2027-01-04', pemohon: 'Lapas Uji 147' }); // v1.55 mandatory pemohon
     if (kedLitmasPb.ok) {
       await api(sv.base, kasubsiReg.cookie, 'PUT',
         `/api/klien/${klien2Id}/kedudukan/${kedLitmasPb.json.kedudukan_id}`, { status: 'Selesai', tgl_akhir: '2027-01-20' });

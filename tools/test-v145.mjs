@@ -217,8 +217,8 @@ if (!existsSync(dbSumber)) {
       const katPk = (await api(sv.base, pk.cookie, 'GET', '/api/perbaikan/kategori')).json.kategori;
       const perKodePk = Object.fromEntries(katPk.map(k => [k.kode, k]));
       console.log('  .. kategori PK', JSON.stringify(katPk.map(k => [k.kode, k.jumlah, k.rincian || null])));
-      cek('scope PK: klien tanpa PK tidak terlihat PK (rincian klien 0)',
-        perKodePk.PK_KOSONG.rincian.klien === 0);
+      cek('scope PK: kategori PK kosong tidak dikirim ke PK biasa (v1.56)',
+        !perKodePk.PK_KOSONG && katPk.length === 4);
       cek('scope PK: semua kategori <= angka Admin',
         katPk.every(k => k.jumlah <= perKode[k.kode].jumlah));
       {
@@ -227,9 +227,9 @@ if (!existsSync(dbSumber)) {
           WHERE l.arsip_pada IS NULL AND k.arsip_pada IS NULL
           AND (l.pk_id IS NULL OR TRIM(l.pk_id)='') AND k.pk_id=?`).get(String(pkUji.id)).c;
         db.close();
-        cek('scope PK: Litmas tanpa PK = hanya caseload PK itu',
-          perKodePk.PK_KOSONG.rincian.litmas === harapLitmas,
-          `${perKodePk.PK_KOSONG.rincian.litmas} vs ${harapLitmas}`);
+        cek('scope PK: daftar PK kosong ditolak 403 untuk PK biasa (v1.56)',
+          (await api(sv.base, pk.cookie, 'GET', '/api/perbaikan/kategori/PK_KOSONG')).status === 403
+          && harapLitmas >= 0);
       }
       for (const kode of ['EKSPIRASI_KOSONG', 'PENJAMIN_KOSONG', 'KECAMATAN_KOSONG', 'TGL_LAHIR_KOSONG']) {
         const d = (await api(sv.base, pk.cookie, 'GET',

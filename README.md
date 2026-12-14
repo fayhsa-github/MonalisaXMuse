@@ -1,6 +1,6 @@
-# MONALISA — Sistem Bapas Kelas I Jakarta Barat
+# MONALISA — Monitoring Evaluasi Kinerja Pelayanan Publik Bapas Jakarta Barat
 
-**MONALISA** adalah sistem terpadu Balai Pemasyarakatan (Bapas) Kelas I Jakarta Barat:
+**MONALISA** (Monitoring Evaluasi Kinerja Pelayanan Publik Bapas Jakarta Barat) adalah sistem terpadu Balai Pemasyarakatan (Bapas) Kelas I Jakarta Barat:
 Litmas → Registrasi Klien → Rencana Bimbingan → Wajib Lapor / Home Visit / Konseling →
 Pengawasan & Pelanggaran → Kerja Sosial / Program Kerja → Penutupan.
 

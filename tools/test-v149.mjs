@@ -24,9 +24,9 @@ const app = readFileSync('public/app.js', 'utf8');
 
 console.log('== Sintaks + versi + UI statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.54 (kunci disesuaikan v1.54)',
+cek('APP_VERSION tepat satu definisi = v1.57 (kunci disesuaikan v1.57)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.54';"));
+  && app.includes("const APP_VERSION = 'v1.57';"));
 const pascaSrv = (srv.match(/PASCA_AJUDIKASI: \[([^\]]+)\]/) || [])[1] || '';
 const pascaApp = (app.match(/PASCA_AJUDIKASI: \[([^\]]+)\]/) || [])[1] || '';
 cek('dropdown Pasca satu pilihan per layanan nyata (Pembimbingan PB vs Litmas PB)',
@@ -36,10 +36,9 @@ cek('dropdown Pasca satu pilihan per layanan nyata (Pembimbingan PB vs Litmas PB
   && !/'Pengawasan',/.test(pascaSrv) && !/'Pembimbingan',/.test(pascaSrv));
 cek('Pendampingan Diversi tersedia di Assign Layanan',
   srv.includes("'Pendampingan Diversi Pengadilan'") && app.includes("'Pendampingan Diversi Pengadilan'"));
-cek('tidak ada tombol tambah manual menu kerja / Tambah Kedudukan',
-  !app.includes('+ Tambah Pendampingan') && !app.includes('+ Buat Pengawasan')
+cek('tidak ada tombol tambah manual menu kerja / Tambah Kedudukan (Pengawasan form tersendiri v1.55)',
+  !app.includes('+ Tambah Pendampingan') && app.includes('+ Buat Pengawasan')
   && !app.includes('+ Ajukan After Care') && !app.includes('+ Tambah Kedudukan')
-  && app.includes('Assign Layanan (Wizard Registrasi)')
   && app.includes('Catat Riwayat Kedudukan'));
 cek('Monitoring memuat Layanan Terpantau status turunan',
   app.includes('Layanan Terpantau') && srv.includes('layananTerpantauMonitoring')
@@ -169,16 +168,14 @@ console.log('== Sandbox DB segar: start bersih + layanan satu pintu ==');
         && Number(x.kedudukan_id) === Number(asPend.json.kedudukan_id)));
     const mon1 = (await api(sv.base, admin.cookie, 'GET', '/api/monitoring')).json;
     const layAnak = ((mon1.layanan || {}).daftar || []).filter(d => Number(d.klien_id) === Number(kid));
-    cek('Monitoring memantau kedua layanan anak',
-      layAnak.some(d => d.jenis_layanan === 'Pendampingan Diversi Pengadilan' && d.status_layanan === 'Berjalan')
-      && layAnak.some(d => d.jenis_layanan === 'Litmas Diversi' && d.status_layanan === 'Menunggu pelaksanaan'),
-      JSON.stringify(layAnak).slice(0, 300));
+    cek('Monitoring belum memantau layanan sebelum penunjukan PK (v1.56 sinkron tugas)',
+      layAnak.length === 0, JSON.stringify(layAnak).slice(0, 300));
 
     // Assign ulang tidak dobel.
     const asPend2 = await api(sv.base, reg.cookie, 'POST', `/api/klien/${kid}/layanan`,
-      { registrasi_id: r1.json.id, jenis_layanan: 'Pendampingan Diversi Pengadilan', pk_id: pk.id, tgl_mulai: '2027-01-05' });
+      { registrasi_id: r1.json.id, jenis_layanan: 'Pendampingan Diversi Pengadilan', pk_id: pk.id, tgl_mulai: '2027-01-05', asal_permintaan: 'PN Uji' }); // v1.55
     const asLit2 = await api(sv.base, reg.cookie, 'POST', `/api/klien/${kid}/layanan`,
-      { registrasi_id: r1.json.id, jenis_layanan: 'Litmas Diversi', jenis_litmas: 'DIVERSI', pk_id: pk.id });
+      { registrasi_id: r1.json.id, jenis_layanan: 'Litmas Diversi', jenis_litmas: 'DIVERSI', pk_id: pk.id, pemohon: 'PN Uji' }); // v1.55
     cek('assign ulang tidak menggandakan kedudukan/catatan/Litmas',
       asPend2.json.kedudukan_id === asPend.json.kedudukan_id
       && asPend2.json.pendampingan_id === asPend.json.pendampingan_id
@@ -191,6 +188,15 @@ console.log('== Sandbox DB segar: start bersih + layanan satu pintu ==');
     const tunjukPend = await api(sv.base, reg.cookie, 'POST', '/api/tugas',
       { pk_id: pk.id, klien_id: kid, registrasi_id: r1.json.id, kedudukan_id: asPend.json.kedudukan_id, jenis_tugas: 'Lakukan Pendampingan Diversi' });
     cek('Penunjukan PK episode pendampingan (v1.50)', tunjukPend.ok, tunjukPend.teks.slice(0, 180));
+    const tunjukLit = await api(sv.base, reg.cookie, 'POST', '/api/tugas',
+      { pk_id: pk.id, klien_id: kid, registrasi_id: r1.json.id, kedudukan_id: asLit.json.kedudukan_id, litmas_id: asLit.json.litmas_id, jenis_tugas: 'Laksanakan Litmas Diversi' });
+    cek('Penunjukan PK episode Litmas (v1.56)', tunjukLit.ok, tunjukLit.teks.slice(0, 180));
+    const mon1b = (await api(sv.base, admin.cookie, 'GET', '/api/monitoring')).json;
+    const layAnak2 = ((mon1b.layanan || {}).daftar || []).filter(d => Number(d.klien_id) === Number(kid));
+    cek('Monitoring memantau kedua layanan anak sesudah penunjukan (v1.56)',
+      layAnak2.some(d => d.jenis_layanan === 'Pendampingan Diversi Pengadilan' && d.status_layanan === 'Berjalan')
+      && layAnak2.some(d => d.jenis_layanan === 'Litmas Diversi' && d.status_layanan === 'Menunggu pelaksanaan'),
+      JSON.stringify(layAnak2).slice(0, 300));
 
     // Status pendampingan turunan hasil.
     cek('status pendampingan manual tak konsisten ditolak 400',
@@ -210,7 +216,6 @@ console.log('== Sandbox DB segar: start bersih + layanan satu pintu ==');
     console.log('== Jalur lahir ganda ditutup/diarahkan ==');
     const manual = [
       ['pendampingan', reg, 'POST', '/api/pendampingan', { klien_id: kid, jenis: 'Div.PN' }],
-      ['pengawasan', admin, 'POST', '/api/pengawasan', { klien_id: kid, jenis_pengawasan: 'Berkala' }],
       ['kerja sosial', admin, 'POST', '/api/kerja-sosial', { klien_id: kid, total_jam: 16 }],
       ['after care', admin, 'POST', `/api/klien/${kid}/after-care`, { tgl_mulai: '2027-01-01', tgl_akhir: '2027-03-01', no_sk_kepala: 'SK-1' }],
     ];
@@ -219,6 +224,13 @@ console.log('== Sandbox DB segar: start bersih + layanan satu pintu ==');
       cek(`tambah manual ${nama} diarahkan ke Assign Layanan (400)`,
         r.status === 400 && /Assign Layanan/.test(r.json.error || ''), r.teks.slice(0, 180));
     }
+    // v1.55 — Pengawasan form tersendiri: POST tanpa field wajib
+    // ditolak mandatory seragam, bukan diarahkan Assign Layanan.
+    const pngManual = await api(sv.base, admin.cookie, 'POST', '/api/pengawasan',
+      { klien_id: kid, jenis_pengawasan: 'Berkala' });
+    cek('pengawasan form tersendiri tanpa program/PK/periode ditolak 400 seragam',
+      pngManual.status === 400 && /Isian wajib belum lengkap/.test(pngManual.json.error || ''),
+      pngManual.teks.slice(0, 180));
     cek('Tambah Kedudukan Litmas PB teks bebas ditolak 400',
       (await api(sv.base, reg.cookie, 'POST', `/api/klien/${kid}/kedudukan`,
         { program: 'PB', jenis: 'Litmas PB', status: 'Selesai', tgl_mulai: '2026-01-01', tgl_akhir: '2026-02-01', alasan_riwayat: 'uji' })).status === 400);
@@ -246,9 +258,15 @@ console.log('== Sandbox DB segar: start bersih + layanan satu pintu ==');
       (profD.kedudukan || []).some(x => Number(x.id) === Number(litLangsung.json.kedudukan_id) && x.jenis === 'Litmas PB' && x.status === 'Aktif'));
 
     console.log('== Assign menu kerja lain + status turunan ==');
-    const asPeng = await api(sv.base, reg.cookie, 'POST', `/api/klien/${did}/layanan`,
-      { jenis_layanan: 'Pidana Pengawasan', jenis_pengawasan: 'Berkala', pk_id: pk.id, tgl_mulai: '2027-01-05' });
-    cek('assign Pidana Pengawasan membuat catatan pengawasan',
+    // v1.55 — Pengawasan form tersendiri, bukan Assign Layanan.
+    const asPengTolak = await api(sv.base, reg.cookie, 'POST', `/api/klien/${did}/layanan`,
+      { jenis_layanan: 'Pidana Pengawasan', jenis_pengawasan: 'Berkala', pk_id: pk.id, tgl_mulai: '2027-01-05', tgl_akhir: '2028-01-05' });
+    cek('assign Pidana Pengawasan ditolak berarahan ke menu Pengawasan',
+      asPengTolak.status === 400 && /menu Pengawasan/.test(asPengTolak.json.error || ''), asPengTolak.teks.slice(0, 200));
+    const asPeng = await api(sv.base, reg.cookie, 'POST', '/api/pengawasan',
+      { klien_id: did, program: 'PB', jenis_pengawasan: 'Berkala', pk_id: pk.id, tgl_mulai: '2027-01-05', tgl_akhir: '2028-01-05' });
+    asPeng.json = { ...asPeng.json, pengawasan_id: asPeng.json.id };
+    cek('form Pengawasan tersendiri membuat catatan pengawasan',
       asPeng.ok && !!asPeng.json.pengawasan_id, asPeng.teks.slice(0, 200));
     cek('status pengawasan manual Selesai sebelum langkah ditolak 400',
       (await api(sv.base, admin.cookie, 'PUT', `/api/pengawasan/${asPeng.json.pengawasan_id}`, { status: 'Selesai' })).status === 400);
@@ -306,19 +324,18 @@ console.log('== Sandbox DB segar: start bersih + layanan satu pintu ==');
       (profD2.kedudukan || []).some(x => Number(x.id) === Number(litLangsung.json.kedudukan_id) && x.status === 'Aktif')
       && (profD2.kedudukan || []).some(x => Number(x.id) === Number(asBimb.json.kedudukan_id) && x.status === 'Aktif'));
     const asAlias = await api(sv.base, reg.cookie, 'POST', `/api/klien/${did}/layanan`,
-      { jenis_layanan: 'Pengawasan', pk_id: pk.id, tgl_mulai: '2027-01-05' });
-    cek('alias lama Pengawasan dipetakan ke Pidana Pengawasan tanpa dobel',
-      asAlias.ok && asAlias.json.jenis_layanan === 'Pidana Pengawasan'
-      && asAlias.json.pengawasan_id === asPeng.json.pengawasan_id, asAlias.teks.slice(0, 200));
+      { jenis_layanan: 'Pengawasan', pk_id: pk.id, tgl_mulai: '2027-01-05', tgl_akhir: '2028-01-05' });
+    cek('alias lama Pengawasan di assign juga ditolak berarahan (v1.55)',
+      asAlias.status === 400 && /menu Pengawasan/.test(asAlias.json.error || ''), asAlias.teks.slice(0, 200));
 
     console.log('== Ubah assign mengikuti catatan kerja ==');
     const kUbah = await api(sv.base, reg.cookie, 'POST', '/api/klien',
       { nama: 'Anak Ubah 149', kategori: 'Anak', jenis_program: 'PENDAMPINGAN', tgl_lahir: '2013-01-01' });
     const asUbah = await api(sv.base, reg.cookie, 'POST', `/api/klien/${kUbah.json.id}/layanan`,
-      { jenis_layanan: 'Pendampingan Kepolisian', pk_id: pk.id, tgl_mulai: '2027-01-05' });
+      { jenis_layanan: 'Pendampingan Kepolisian', pk_id: pk.id, tgl_mulai: '2027-01-05', asal_permintaan: 'Polres Uji' }); // v1.55
     cek('assign awal Pendampingan Kepolisian', asUbah.ok && !!asUbah.json.pendampingan_id, asUbah.teks.slice(0, 180));
     const ubah = await api(sv.base, reg.cookie, 'PUT', `/api/klien/${kUbah.json.id}/layanan/${asUbah.json.kedudukan_id}`,
-      { jenis_layanan: 'Litmas Diversi', jenis_litmas: 'DIVERSI', alasan: 'Ternyata permintaan Litmas Diversi' });
+      { jenis_layanan: 'Litmas Diversi', jenis_litmas: 'DIVERSI', pemohon: 'Polres Uji', alasan: 'Ternyata permintaan Litmas Diversi' }); // v1.55
     cek('ubah assign ke Litmas Diversi membuat Litmas', ubah.ok && !!ubah.json.litmas_id, ubah.teks.slice(0, 200));
     cek('catatan pendampingan lama yang belum berjalan dibersihkan',
       (await api(sv.base, reg.cookie, 'GET', `/api/pendampingan/${asUbah.json.pendampingan_id}`)).status === 404);
@@ -326,7 +343,7 @@ console.log('== Sandbox DB segar: start bersih + layanan satu pintu ==');
     cek('Monitoring ringkasan layanan konsisten',
       mon3.layanan.ringkasan.total === mon3.layanan.ringkasan.berjalan
         + mon3.layanan.ringkasan.menunggu + mon3.layanan.ringkasan.selesai
-      && mon3.layanan.ringkasan.total >= 6,
+      && mon3.layanan.ringkasan.total === 1, // v1.56 scope Kasubsi Registrasi BKD: hanya pengawasan dewasa bertugas; episode anak BKA di luar scope
       JSON.stringify(mon3.layanan.ringkasan).slice(0, 220));
     cek('log start tetap bersih sesudah alur layanan',
       !/Cannot access|before initialization/i.test(sv.log()));

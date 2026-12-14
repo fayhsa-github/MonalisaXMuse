@@ -82,7 +82,34 @@ CREATE TABLE IF NOT EXISTS klien (
   is_contoh INTEGER NOT NULL DEFAULT 0,
   created_by INTEGER REFERENCES users(id),
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
-  updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+  updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  -- v1.55 kolom CSV klien (Pembimbingan): perkara + perkara tambahan
+  no_register_lapas_rutan TEXT,
+  uu TEXT,
+  perkara_utama TEXT,
+  denda TEXT,
+  subsider_pidana TEXT,
+  uang_pengganti TEXT,
+  subsider_uang_pengganti TEXT,
+  remisi_bulan TEXT,
+  remisi_hari TEXT,
+  status_perkara_tambahan TEXT,
+  perkara_tambahan_1 TEXT,
+  no_putusan_tambahan_1 TEXT,
+  tgl_putusan_tambahan_1 TEXT,
+  vonis_tambahan_1 TEXT,
+  denda_tambahan_1 TEXT,
+  subsider_tambahan_1 TEXT,
+  uang_pengganti_tambahan_1 TEXT,
+  subsider_uang_pengganti_tambahan_1 TEXT,
+  perkara_tambahan_2 TEXT,
+  no_putusan_tambahan_2 TEXT,
+  tgl_putusan_tambahan_2 TEXT,
+  vonis_tambahan_2 TEXT,
+  denda_tambahan_2 TEXT,
+  subsider_tambahan_2 TEXT,
+  uang_pengganti_tambahan_2 TEXT,
+  subsider_uang_pengganti_tambahan_2 TEXT
 );
 
 CREATE TABLE IF NOT EXISTS litmas (
@@ -98,7 +125,15 @@ CREATE TABLE IF NOT EXISTS litmas (
   pasal54 TEXT,
   status TEXT NOT NULL DEFAULT 'Masuk',
   rekomendasi TEXT,
-  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  -- v1.55 kolom CSV Litmas: surat masuk/permintaan/pelimpahan + perkara
+  no_surat_masuk TEXT,
+  tgl_registrasi TEXT,
+  no_surat_permintaan TEXT,
+  no_surat_pelimpahan TEXT,
+  tgl_surat_pelimpahan TEXT,
+  uu TEXT,
+  perkara_utama TEXT
 );
 
 -- v1.29 — Pendampingan anak (layanan tersendiri, rancangan impor
@@ -452,7 +487,10 @@ CREATE TABLE IF NOT EXISTS registrasi (
   penjamin_dilewati INTEGER DEFAULT 0,
   penjamin_dilewati_alasan TEXT,
   created_by INTEGER REFERENCES users(id),
-  created_at TEXT DEFAULT (datetime('now','localtime'))
+  created_at TEXT DEFAULT (datetime('now','localtime')),
+  -- v1.55 kolom CSV klien: surat masuk penyerahan
+  no_surat_masuk TEXT,
+  tgl_surat_masuk TEXT
 );
 
 CREATE TABLE IF NOT EXISTS penjamin (
@@ -567,7 +605,10 @@ CREATE TABLE IF NOT EXISTS pengawasan (
   status TEXT NOT NULL DEFAULT 'Aktif' CHECK (status IN ('Aktif','Selesai')),
   pk_id INTEGER REFERENCES users(id),
   created_by INTEGER REFERENCES users(id),
-  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  -- v1.55 Pengawasan form tersendiri: program diawasi + akhir periode
+  program TEXT,
+  tgl_akhir TEXT
 );
 
 CREATE TABLE IF NOT EXISTS pemanggilan (

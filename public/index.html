@@ -32,19 +32,19 @@
     <div class="login-head">
       <div class="login-logo-box"><img src="logo-mark.svg" alt="Logo MONALISA"></div>
       <h1>MONALISA</h1>
-      <p>Sistem Pembimbingan Klien Pemasyarakatan</p>
+      <p>Monitoring Evaluasi Kinerja Pelayanan Publik {{INSTANSI_NAMA_SINGKAT}}</p>
     </div>
     <div class="login-card">
       <h2>Login Pegawai</h2>
       <p class="sub">Masuk menggunakan NIP dan Password</p>
       <div id="loginMsg"></div>
       <form onsubmit="event.preventDefault(); login();">
-        <label for="lgUser">NIP</label>
+        <label for="lgUser">NIP <span class="req">*</span></label>
         <div class="field">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
           <input id="lgUser" value="" autocomplete="username" placeholder="Masukkan NIP">
         </div>
-        <div class="field-label-row"><label for="lgPass">Password</label><a href="#" onclick="event.preventDefault(); toast('Untuk reset password, hubungi Admin TU.');">Lupa password?</a></div>
+        <div class="field-label-row"><label for="lgPass">Password <span class="req">*</span></label><a href="#" onclick="event.preventDefault(); toast('Untuk reset password, hubungi Admin TU.');">Lupa password?</a></div>
         <div class="field">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
           <input id="lgPass" type="password" value="" autocomplete="current-password" placeholder="••••••••">
@@ -78,25 +78,25 @@
     <div class="login-head">
       <div class="login-logo-box"><img src="logo-mark.svg" alt="Logo MONALISA"></div>
       <h1>MONALISA</h1>
-      <p>Sistem Pembimbingan Klien Pemasyarakatan</p>
+      <p>Monitoring Evaluasi Kinerja Pelayanan Publik {{INSTANSI_NAMA_SINGKAT}}</p>
     </div>
     <div class="login-card">
       <h2>Ganti Password</h2>
       <p class="sub">Password awal harus diganti sebelum memakai MONALISA.</p>
       <div id="pwMsg"></div>
       <form onsubmit="event.preventDefault(); changePw();">
-        <label for="pwLama">Password lama</label>
+        <label for="pwLama">Password lama <span class="req">*</span></label>
         <div class="field">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
           <input id="pwLama" type="password" autocomplete="current-password">
         </div>
-        <label for="pwBaru">Password baru <span class="muted">(min. 6 karakter)</span></label>
+        <label for="pwBaru">Password baru <span class="req">*</span> <span class="muted">(min. 6 karakter)</span></label>
         <div class="field">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
           <input id="pwBaru" type="password" autocomplete="new-password">
           <button type="button" class="eye-btn" onclick="togglePw('pwBaru', this)" aria-label="Tampilkan password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
         </div>
-        <label for="pwBaru2">Ulangi password baru</label>
+        <label for="pwBaru2">Ulangi password baru <span class="req">*</span></label>
         <div class="field">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
           <input id="pwBaru2" type="password" autocomplete="new-password">
@@ -144,15 +144,15 @@
       <div class="spacer"></div>
       <span class="date-chip" id="todayChip">—</span>
       <div class="user-menu">
-        <button type="button" class="user-chip" id="userChipBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Menu pengguna" onclick="toggleUserMenu(event)"><span id="topAvatar" class="avatar sm av-0">?</span><span id="topUser">—</span><span class="chip-caret" aria-hidden="true">▾</span></button>
-        <div class="user-dropdown hidden" id="userDropdown" role="menu" aria-label="Menu pengguna">
-          <button type="button" role="menuitem" onclick="openProfilModal()">Profil</button>
-          <button type="button" role="menuitem" onclick="logout()">Logout</button>
+        <button type="button" class="user-chip" id="userChipBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Menu pengguna" onclick="toggleUserMenu(event)"><span id="topAvatar" class="avatar sm av-0">?</span><span id="topUser">—</span><span class="chip-caret dd-panah" aria-hidden="true"></span></button>
+        <div class="user-dropdown dd-list hidden" id="userDropdown" role="menu" aria-label="Menu pengguna">
+          <button type="button" class="dd-item" role="menuitem" onclick="openProfilModal()">Profil</button>
+          <button type="button" class="dd-item" role="menuitem" onclick="logout()">Logout</button>
         </div>
       </div>
     </header>
     <main><div id="appView"></div></main>
-    <footer class="app-foot"><b>MONALISA</b> <span class="foot-sep">•</span> {{INSTANSI_NAMA}}</footer>
+    <footer class="app-foot"><b>MONALISA</b> <span class="foot-sep">•</span> Monitoring Evaluasi Kinerja Pelayanan Publik {{INSTANSI_NAMA_SINGKAT}}</footer>
   </div>
 </div>
 

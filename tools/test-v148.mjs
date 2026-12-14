@@ -25,9 +25,9 @@ const css = readFileSync('public/style.css', 'utf8');
 
 console.log('== Sintaks + versi + UI statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.54 (kunci disesuaikan v1.54)',
+cek('APP_VERSION tepat satu definisi = v1.57 (kunci disesuaikan v1.57)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.54';"));
+  && app.includes("const APP_VERSION = 'v1.57';"));
 cek('wizard tepat 4 langkah Data Klien -> Penjamin -> Assign Layanan -> Penunjukan PK',
   app.includes("const REG_WIZ_STEPS = ['Data Klien', 'Penjamin', 'Assign Layanan', 'Penunjukan PK & Tugas']"));
 cek('tidak ada langkah penerimaan tersendiri di wizard',
@@ -308,7 +308,7 @@ console.log('== Sandbox alur wizard 4 langkah ==');
       { jenis_masuk: 'SK_PB', pemohon: 'Lapas Uji', dasar_hukum_jenis: 'SK_REINTEGRASI', dasar_hukum_nomor: 'SK-148/WIL/2026', dasar_hukum_tanggal: '2026-12-14', dasar_hukum_penerbit: 'Lapas' });
     await api(sv.base, reg.cookie, 'PUT', `/api/registrasi/${rWil.json.id}`, { klien_id: kWil.json.id });
     const assignWil = await api(sv.base, reg.cookie, 'POST', `/api/klien/${kWil.json.id}/layanan`,
-      { registrasi_id: rWil.json.id, tahap: 'PASCA_AJUDIKASI', jenis_layanan: 'Pembimbingan', program: 'PB', pk_id: pk.id });
+      { registrasi_id: rWil.json.id, tahap: 'PASCA_AJUDIKASI', jenis_layanan: 'Pembimbingan', program: 'PB', pk_id: pk.id, tgl_ekspirasi: '2028-12-31' }); // v1.55
     const detailWil2 = (await api(sv.base, reg.cookie, 'GET', `/api/klien/${kWil.json.id}`)).json;
     cek('tanggal pengenalan otomatis dari jadwal assign pembimbingan',
       assignWil.ok && !!detailWil2.tgl_pengenalan, JSON.stringify({ assign: assignWil.status, pengenalan: detailWil2.tgl_pengenalan }));
@@ -347,7 +347,7 @@ console.log('== Sandbox alur wizard 4 langkah ==');
     const rT = await api(sv.base, reg.cookie, 'POST', '/api/registrasi', { jenis_masuk: 'PERMINTAAN_LITMAS' });
     await api(sv.base, reg.cookie, 'PUT', `/api/registrasi/${rT.json.id}`, { klien_id: kWil.json.id });
     const asT = await api(sv.base, reg.cookie, 'POST', `/api/klien/${kWil.json.id}/layanan`,
-      { registrasi_id: rT.json.id, jenis_layanan: 'Litmas PB', tgl_mulai: '2027-01-05', tgl_mulai_ditahan: '2024-02-01', tgl_sepertiga: '2025-06-01', tgl_setengah: '2026-02-01', tgl_duapertiga: '2026-10-01', tgl_ekspirasi: '2028-02-01' });
+      { registrasi_id: rT.json.id, jenis_layanan: 'Litmas PB', pemohon: 'Lapas Uji 148', tgl_mulai: '2027-01-05', tgl_mulai_ditahan: '2024-02-01', tgl_sepertiga: '2025-06-01', tgl_setengah: '2026-02-01', tgl_duapertiga: '2026-10-01', tgl_ekspirasi: '2028-02-01' });
     const profT = (await api(sv.base, reg.cookie, 'GET', `/api/klien/${kWil.json.id}`)).json;
     const kedT = (profT.kedudukan || []).find(x => x.id === asT.json.kedudukan_id) || {};
     cek('tahapan pidana tersimpan di kedudukan',
@@ -372,7 +372,7 @@ console.log('== Sandbox alur wizard 4 langkah ==');
       (await api(sv.base, reg.cookie, 'POST', `/api/klien/${kWil.json.id}/layanan`,
         { registrasi_id: rV.json.id, jenis_layanan: 'Litmas PB', tgl_mulai_ditahan: '2025-01-01', tgl_ekspirasi: '2024-01-01' })).status === 400);
     const ubahT = await api(sv.base, reg.cookie, 'PUT', `/api/klien/${kWil.json.id}/layanan/${asT.json.kedudukan_id}`,
-      { jenis_layanan: 'Litmas PB', tgl_mulai_ditahan: '2024-02-01', tgl_sepertiga: '2025-06-01', tgl_setengah: '2026-02-01', tgl_duapertiga: '2026-11-01', tgl_ekspirasi: '2028-03-01' });
+      { jenis_layanan: 'Litmas PB', pemohon: 'Lapas Uji 148', tgl_mulai_ditahan: '2024-02-01', tgl_sepertiga: '2025-06-01', tgl_setengah: '2026-02-01', tgl_duapertiga: '2026-11-01', tgl_ekspirasi: '2028-03-01' });
     const profU = (await api(sv.base, reg.cookie, 'GET', `/api/klien/${kWil.json.id}`)).json;
     const kedU = (profU.kedudukan || []).find(x => x.id === asT.json.kedudukan_id) || {};
     cek('Ubah Assign memperbaiki tahapan pidana',

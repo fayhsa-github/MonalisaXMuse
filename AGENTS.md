@@ -4,7 +4,9 @@ Kartu pengenal proyek ini. Baca file ini dulu sebelum mengerjakan apa pun di rep
 Bahasa kerja: Bahasa Indonesia. Pemilik: Fayhsa (PK, Bapas Jakarta Barat).
 
 ## Apa ini
-MONALISA — sistem terpadu Bapas Kelas I Jakarta Barat dengan DUA ALUR (v1.22):
+MONALISA (Monitoring Evaluasi Kinerja Pelayanan Publik Bapas Jakarta Barat) — sistem terpadu Bapas Kelas I Jakarta Barat
+(kepanjangan resmi, koreksi Fayhsa 14 Des 2026 22:33 WIB; tampil
+persis di login, footer, dan cetak) dengan DUA ALUR (v1.22):
 (A) Litmas: Litmas → Registrasi Klien → Penjamin → Layanan Bimbingan → PK bekerja
 (surat tugas + bukti) → Anev → Sidang TPP → kirim Srikandi = Litmas selesai;
 (B) Klien Aktif: registrasi berdasarkan SK reintegrasi / penetapan hakim →
@@ -580,8 +582,10 @@ DB live persetujuan terpisah; jalankan server sekali sesudah pull
   `noRegTampil` di semua tempat (v1.22, 09:08 WIB). Lencana CONTOH hanya
   bila `is_contoh` benar-benar 1/'1'/true — TEXT '0' di data impor bukan
   contoh (bug keluarga TEXT-vs-INTEGER, v1.20.1).
-- Footer cukup "MONALISA • Bapas Kelas I Jakarta Barat" (koreksi 09:12
-  WIB); satu sumber teks; badge user di topbar bisa diklik → dropdown
+- Footer "MONALISA • Monitoring Evaluasi Kinerja Pelayanan Publik
+  Bapas Jakarta Barat" (kepanjangan resmi koreksi Fayhsa 14 Des 2026
+  22:33 WIB, menggantikan footer pendek 09:12 WIB; nama instansi
+  mengikuti konfigurasi instansi); satu sumber teks; badge user di topbar bisa diklik → dropdown
   Profil & Logout (09:12 WIB).
 - Pembuatan Litmas baru HANYA oleh Registrasi — fungsi OPERATOR_REGISTRASI
   + peran pengelola registrasi (ADMIN_TU, KASUBSI_REGISTRASI, KEPALA,
@@ -1728,6 +1732,282 @@ internal di teks yang terlihat pengguna.
 
 - Uji: `node tools/test-v154.mjs`; regresi v147–v153 disesuaikan
   hanya kunci APP_VERSION dan label kamus yang superseded v1.54.
+
+## Definisi v1.55 — Dropdown Seragam + Mandatory Seragam + Field CSV + Field Otomatis (APP_VERSION v1.55)
+
+Keputusan Fayhsa 14 Des 2026 21:03–21:11 WIB, satu paket:
+(1) tampilan semua dropdown disamakan; (2) mandatory field
+disamakan dan KITA yang menentukan field wajib per form
+(berdasarkan dampak ke aktivitas/status turunan/laporan),
+ditegakkan di tampilan DAN server untuk data baru; (3) field form
+per layanan diaudit terhadap CSV Litmas + CSV klien (patokan
+utama) + matriks layanan — kolom CSV yang belum ada di form
+ditambah (field + simpan + tampil Profil Klien 360), field form
+yang tidak ada di CSV dipertanyakan, tidak dihapus sepihak;
+(4) database disesuaikan CSV: kolom yang belum ada ditambah
+migrasi idempoten + db/schema.sql, kolom baru NULL historis, data
+lama tidak dihapus/ditulis ulang massal; (5) field yang bisa
+otomatis dibuat auto (tampil read-only/terisi sendiri), yang
+sumbernya surat tetap manual (tahapan usulan/2-3 masa pidana).
+Gerbang v1.47–v1.54 utuh; tanpa detail internal di teks terlihat
+pengguna.
+
+1. **Audit varian** (public/app.js + public/style.css +
+   public/index.html): select biasa (129 titik, panah bawaan peramban,
+   radius 6), dropdown bisa-diketik (panah gambar sendiri, hover
+   #F6F9FC), picker klien/Litmas (hover saran #FBF3D9, tombol Cari
+   pill tidak sejajar kontrol), isian saran datalist (tanpa penanda
+   panah), dropdown badge user (jarak 8px, bayangan + padding item
+   beda, panah teks ▾, fokus outline beda), filter toolbar (select
+   toolbar/referensi lebar beda, checkbox filter radius 8 vs 10 +
+   latar beda, tombol Filter lanjutan pill berpanah teks ▾/▴).
+   Tidak ada mode gelap di aplikasi.
+2. **Satu gaya dasar bersama**: token `--dd-*` di `:root`
+   public/style.css (tinggi 42px, radius kontrol 10px, garis
+   #CBD5E1, panah chevron navy yang sama, fokus garis navy + ring
+   emas, daftar radius 12px + bayangan yang sama, item radius 8px
+   padding 9px 10px huruf 14px, hover/aktif #FBF3D9, terpilih tebal
+   navy + garis emas kiri) + kelas bersama `dd-kontrol`/`dd-list`/
+   `dd-item`/`dd-kosong`/`dd-panah`/`dd-wrap` di markup komponen
+   (bisa-diketik, picker klien/Litmas, badge user, tombol Filter
+   lanjutan); selektor elemen menjangkau semua select biasa dan
+   isian saran `input[list]` di form mana pun (termasuk picker
+   PK/penjamin yang berupa select). Kontrol form lain (teks, cari,
+   tanggal) ikut tinggi+radius yang sama supaya sejajar dalam satu
+   baris form/toolbar. Panah teks ▾/▴ diganti panah bersama yang
+   berputar mengikuti `aria-expanded`. Skema terang dikunci
+   (`color-scheme:light`) supaya daftar bawaan peramban (select,
+   datalist) ikut terang dan seragam. Daftar opsi bawaan peramban
+   untuk select/datalist tidak bisa digaya dari CSS — yang disamakan
+   adalah kontrolnya; daftar buatan aplikasi (bisa-diketik, saran
+   klien, badge user) satu kotak + satu item yang sama persis.
+3. **Responsif HP** (≤640px): tinggi kontrol 44px, huruf kontrol
+   16px (tidak zoom saat fokus), daftar opsi menempel di bawah
+   kontrolnya (kiri-kanan mengikuti kontrol, tidak melebihi layar,
+   tinggi maks min(264px, 55dvh), gulir di dalam daftar), wadah yang
+   membuka daftar diangkat di atas kartu sesudahnya (pola v1.48,
+   kini juga modal + toolbar referensi), badge user tidak melebihi
+   lebar layar. Cetak tetap tabel/dokumen saja (semua daftar
+   dropdown disembunyikan saat cetak).
+4. **Mandatory seragam**: satu tanda bintang `.req`, satu legenda
+   "* wajib diisi" per form/modal/wizard, satu validator sebelum
+   simpan (highlight `.invalid` + pesan `.field-err` per field +
+   toast seragam "<Label> wajib diisi/dipilih." + fokus field
+   pertama) berlaku wizard registrasi, semua modal, form menu,
+   login, ganti password. Scope validator anti-salah-blokir:
+   tombol Lanjut wizard yang langkahnya punya tombol simpan
+   sendiri (Penjamin/Assign) tidak memvalidasi form berikutnya;
+   field tersembunyi/disabled dilewati; kewajiban kondisional
+   "(wajib bila …)" tanpa bintang mutlak. Server menolak data
+   baru yang kosong field wajibnya dengan 400 pesan seragam
+   "Isian wajib belum lengkap: …" + `wajib_kurang`; data
+   lama/impor tidak ditolak retroaktif (ubah data hanya dilarang
+   mengosongkan field inti yang sudah tercatat). Daftar mandatory
+   per form dilaporkan ke Fayhsa untuk dikoreksi.
+5. **Field CSV**: form Litmas disamakan kolom CSV Litmas, form
+   klien/pembimbingan kolom CSV klien. Kolom baru — litmas:
+   no_surat_masuk, tgl_registrasi, no_surat_permintaan,
+   no_surat_pelimpahan, tgl_surat_pelimpahan, uu, perkara_utama;
+   klien: no_register_lapas_rutan, uu, perkara_utama, denda,
+   subsider_pidana, uang_pengganti, subsider_uang_pengganti,
+   remisi_bulan, remisi_hari, status_perkara_tambahan,
+   perkara_tambahan_1/2 + no/tgl putusan, vonis, denda, subsider,
+   uang pengganti, subsider uang pengganti per perkara tambahan;
+   registrasi: no_surat_masuk, tgl_surat_masuk. Usia/tahun/
+   kategori usia turunan (tidak disimpan); Awal/Akhir Bimbingan
+   duplikat CSV tidak ditambah. Field tampil di Profil Klien 360.
+6. **Field otomatis** tampil read-only/terisi sendiri: nomor
+   registrasi klien + nomor register Litmas, tenggat Litmas dari
+   hari kerja (libur SKB) berjangkar tanggal diterima penyerahan,
+   umur dari tanggal lahir (klien + penjamin), kategori
+   Anak/Dewasa mengikuti umur, kecamatan/kota/provinsi dari
+   kelurahan, tindak pidana + kategori dari pasal, status/alur/
+   tahap turunan, tanggal tahapan penerimaan tercatat otomatis,
+   tanggal mulai assign (kosong = hari assign), wajib lapor
+   turunan, nomor surat tugas/sprint. Manual dari surat: tahapan
+   usulan penahanan/1-3/1-2/2-3/ekspirasi, nomor/tanggal surat
+   pemohon/pelimpahan, dasar hukum SK/penetapan.
+7. **Pengawasan form tersendiri** (keputusan Fayhsa 14 Des 2026
+   21:32 WIB): tidak digabung Assign Layanan — wizard tidak lagi
+   menawarkan Pidana Pengawasan dan assign Pengawasan ditolak
+   berarahan ke menu Pengawasan. Menu/form Pengawasan mandiri:
+   klien terdaftar + program yang diawasi (PB/CB/CMB/Diversi/
+   Asimilasi/Pidana Pengawasan/Kerja Sosial/After Care/Lainnya) +
+   jenis pengawasan + PK pengawas + periode mulai–akhir + hasil
+   pengawasan (kolom pengawasan.program + pengawasan.tgl_akhir,
+   migrasi idempoten). Laporan pengawasan tersendiri di Laporan &
+   Statistik (ringkasan per program/jenis/status + tabel + cetak;
+   cetak per pengawasan tetap ada). Tetap terpantau Monitoring
+   (pengawasan tanpa kedudukan assign ikut daftar layanan) dan
+   status turunan 5 langkah. Data pengawasan lama tetap terbaca.
+   Pencatatan oleh PK pengawas/Bagian Registrasi/Kasubsi
+   Bimbingan Klien/Admin TU; Kepala baca-saja.
+8. `APP_VERSION` v1.54 → v1.55, satu sumber di public/app.js.
+9. **Efek tampilan pantas kantor** (tambahan Fayhsa 14 Des 2026
+   malam, dari video @galat.code): loading logo Monalisa di
+   skeleton menu — mark segi enam denyut/putar halus + cincin
+   progress berputar + bilah progress (CSS transform/opacity saja,
+   logo berkas sama dengan sidebar/login); angka dashboard
+   count-up sekali saja per elemen saat tampil (format ribuan
+   id-ID); kartu angka/hero dashboard hover lift halus
+   (translateY -2px, hanya perangkat hover mouse/trackpad);
+   logo login + loading logo diberi particle portrait (usul
+   Fayhsa particle portrait/dither explosion — disepakati
+   particle portrait): maks 220 partikel berkumpul membentuk
+   mark Monalisa ±900ms di atas logo biasa, sampling logo di
+   kanvas kecil 56x56, DPR maks 1,5, berhenti total + canvas
+   dibuang sesudahnya, fallback logo biasa bila sampling/canvas
+   gagal, tidak menahan loading/login nyata.
+   `prefers-reduced-motion` mematikan animasi loading/hover dan
+   count-up langsung angka akhir. Tanpa ubah fungsi/data; cetak
+   menyembunyikan panel loading.
+- Uji: `node tools/test-v155.mjs` (dropdown bersama, mandatory
+  UI + server 400 seragam, kolom CSV tersimpan/terbaca, field
+  auto, data lama tidak retroaktif, efek tampilan); regresi
+  v147–v154.
+
+## Definisi v1.56 — Monitoring Sinkron Tugas + Data Perbaikan Berperan + Form Identitas Bapas (APP_VERSION v1.56)
+
+Keputusan Fayhsa 14 Des 2026 21:59 WIB + tambahan malam yang sama.
+Gerbang v1.47–v1.55 utuh (Kepala baca-saja; registrasi/assign/
+penunjukan hanya Bagian Registrasi dan Admin TU; layanan satu
+pintu kecuali Pengawasan form tersendiri; status turunan; Tolak
+Berkas/checklist/pernyataan penjamin tertutup; kamus v1.54;
+mandatory v1.55); dashboard DB terintegrasi acuan tidak berubah
+(total 9.691, Sedang Dibimbing 1.856, Berakhir 4.155, Belum
+Dibimbing 1.390, Litmas Saja 2.290); tanpa detail internal di
+teks terlihat pengguna.
+
+1. **Data Perlu Perbaikan berperan.** Kategori PK kosong +
+   kartu/notice "PK kosong (data impor)" + statistik Klien/Litmas
+   tanpa PK di Beranda + filter PK kosong Daftar Klien/Litmas
+   hanya untuk peran berwenang menindaklanjuti penunjukan PK:
+   Admin TU, Bagian Registrasi (Kasubsi Registrasi + pemegang
+   fungsi Operator Registrasi), pejabat Kepala/Kasi/Kasubsi lain
+   sesuai matriks existing (Kepala tetap baca-saja). Ditegakkan
+   server (`bolehLihatPkKosong`): API kategori PK biasa tidak
+   memuat PK_KOSONG, daftar PK_KOSONG 403, `pk_kosong` ringkasan
+   dan `pkKosong` dashboard null — bukan hanya disembunyikan UI.
+   PK biasa hanya kategori beban kasusnya sendiri yang bisa ia
+   kerjakan (ekspirasi/penjamin/kecamatan/tanggal lahir kosong,
+   scope caseload v1.45/v1.26 utuh).
+2. **Monitoring sinkron tugas terdaftar.** Pipeline per tahap,
+   selesai bulan ini, beban per PK (alur aktif/menunggu sidang/
+   selesai/Litmas tenggat-lewat), alur butuh perhatian (juga
+   Beranda/Agenda), Daftar Alur Kasus Monitoring
+   (`/api/alur?terdaftar=1`), Antrean Sidang TPP, dan kartu
+   menunggu jadwal Beranda hanya menghitung episode layanan
+   yang benar-benar ter-assign DAN punya tugas/penunjukan nyata
+   (`alurBertugasTerdaftarSQL`: tugas_pk tertaut alur/kedudukan/
+   Litmas episode itu; tugas ad-hoc non-layanan tidak membuat
+   alur tampil). Layanan Terpantau sama: episode bertugas
+   tertaut, kecuali Pengawasan form tersendiri ber-PK pengawas
+   (penunjukan nyata v1.55) tetap terpantau. Assign yang belum
+   ditunjuk PK-nya belum masuk Monitoring. Proyeksi massal data
+   historis impor tidak lagi membanjiri Monitoring; data
+   historis tetap tampil di menu Litmas/Daftar Klien/Profil
+   Klien 360 dan angka dashboard acuan tidak berubah. Tahap
+   pipeline tetap tahap turunan existing (Usulan Masuk s.d.
+   Pengiriman Srikandi, Alur Selesai terpisah bulan ini), kini
+   hanya atas episode bertugas; PK hanya beban kasusnya.
+   DB terintegrasi acuan (0 tugas): pipeline 10.865 → 0,
+   beban PK aktif 9.476 → 0, Layanan Terpantau 0 → 0.
+3. **Form penjamin identitas saja.** Tidak ada field permohonan/
+   surat kesiapan penjamin di wizard/modal penjamin (sudah
+   bersih sejak v1.51; v1.56 menegaskan): server mengabaikan
+   kiriman field itu (`bersihkanPayloadPenjamin`) dan tidak
+   menulis kolom surat pernyataan untuk data baru di semua
+   jalur (tambah/ubah penjamin, penjamin bebas Litmas, impor);
+   mandatory tetap nama + hubungan; data lama terbaca riwayat.
+4. **Audit field luar-Bapas.** Field urusan instansi lain yang
+   bukan kebutuhan kerja Bapas dihapus dari form Data Klien
+   wizard dan tidak ditulis server untuk data baru
+   (`FIELD_KLIEN_DILUAR_BAPAS_V156`, jalur historis/impor tetap
+   riwayat): no laporan polisi (kepolisian), instansi penahan
+   (penahanan; asal UPT pemohon tetap), nomor register
+   Lapas/Rutan (register internal Lapas/Rutan), remisi
+   bulan/hari (administrasi Lapas; Bapas memakai tanggal
+   tahapan/ekspirasi), nomor+tanggal surat eksekusi
+   (kejaksaan), denda/subsider/uang pengganti/subsider uang
+   pengganti + rincian finansial/putusan/vonis perkara
+   tambahan 1–2 (finansial putusan), identitas aparat/tuntutan/
+   barang bukti (penyidik/penuntut). Pendampingan: nama
+   penyidik/jaksa/hakim + file penetapan tidak ditulis data
+   baru. Yang DIPERTAHANKAN meski dari instansi lain karena
+   rujukan kerja Bapas: pemohon + nomor/tanggal surat masuk/
+   permintaan/pelimpahan, dasar hukum SK/penetapan/putusan,
+   pasal/tindak pidana/UU/perkara utama, vonis/lama pidana +
+   nomor/tanggal putusan (masa pidana & dasar Litmas), tanggal
+   tahapan usulan ditahan/1-3/1-2/2-3/ekspirasi, asal UPT,
+   nama+status perkara tambahan (risiko/residivis), penjamin
+   identitas, asal permintaan + nomor SK/penetapan
+   pendampingan, Bapas asal/tujuan antar-Bapas, kelengkapan
+   berkas + penilaian mutu Litmas. Form Assign Layanan,
+   Litmas, Pengawasan tidak ada yang dihapus — isinya kerja
+   Bapas/rujukan di atas. Data lama semua field terhapus tetap
+   terbaca riwayat (Profil Klien 360 berlabel riwayat bila
+   memang ada); kolom tidak dihapus, tanpa migrasi.
+5. `APP_VERSION` v1.55 → v1.56, satu sumber di public/app.js.
+- Uji: `node tools/test-v156.mjs`; regresi v147–v155 disesuaikan
+  hanya kunci APP_VERSION dan fixture yang superseded v1.56
+  (kategori PK kosong untuk PK, layanan Monitoring belum
+  bertugas, field CSV luar-Bapas di form klien).
+
+## Definisi v1.57 — Field Perkara Dipakai (APP_VERSION v1.57)
+
+Koreksi Fayhsa 14 Des 2026 22:28 WIB atas v1.56: nomor register
+Lapas/Rutan DIPAKAI, denda/subsider DIPAKAI, rincian perkara
+tambahan DIPAKAI kalau lebih dari satu perkara. Gerbang
+v1.47–v1.56 utuh; dashboard DB terintegrasi acuan tidak berubah
+(total 9.691, Sedang Dibimbing 1.856, Berakhir 4.155, Belum
+Dibimbing 1.390, Litmas Saja 2.290); tanpa detail internal di
+teks terlihat pengguna; tanpa migrasi (kolom v1.55 sudah ada).
+
+1. **Tiga kelompok field kembali** ke form Data Klien/perkara
+   wizard registrasi, simpan server, dan tampil Profil Klien 360
+   (+ cetak laporan bila terisi): (a) `no_register_lapas_rutan`;
+   (b) `denda`, `subsider_pidana`, `uang_pengganti`,
+   `subsider_uang_pengganti`; (c) rincian perkara tambahan 1–2
+   (nomor/tanggal putusan, vonis, denda, subsider, uang
+   pengganti, subsider uang pengganti per perkara) melengkapi
+   status + nama perkara tambahan yang sudah dipertahankan
+   v1.56. Server: ketiga kelompok keluar dari daftar strip
+   (`FIELD_KLIEN_DILUAR_BAPAS_V157`); POST /api/klien dan wizard
+   atomik menyimpan lewat `buatKlienInternal` yang sama.
+2. **Perkara tambahan kondisional**: di wizard rincian tampil di
+   blok "Perkara lain" yang hanya terbuka bila dicentang
+   (perkara lebih dari satu); di modal Ubah Data Perkara blok
+   rincian tampil bila centang "Ada perkara tambahan" dipilih
+   atau data tambahan sudah terisi. Form perkara tunggal tidak
+   dibanjiri field tambahan. Semua field opsional (bukan
+   mandatory v1.55).
+3. **Modal Ubah Data Perkara** baru di Profil Klien 360 (tombol
+   di bagian Perkara, hanya Bagian Registrasi/Admin TU) +
+   `PUT /api/klien/:id/perkara` bergerbang sama: hanya field
+   perkara kelompok di atas + status/nama perkara tambahan
+   (`FIELD_PERKARA_KLIEN_V157`); kunci tak dikirim tidak diubah,
+   nilai kosong mengosongkan, field lain diabaikan, klien
+   terarsip ditolak 409, perubahan tercatat aktivitas. Sebelum
+   v1.57 tidak ada modal/PUT ubah data klien umum.
+4. **Field luar-Bapas lain tetap hilang** untuk data baru (form
+   + strip server): no laporan polisi, instansi penahan, remisi
+   bulan/hari, nomor+tanggal surat eksekusi, identitas
+   aparat/tuntutan/barang bukti; pendampingan nama
+   penyidik/jaksa/hakim + file penetapan tetap tidak ditulis.
+   Data lama semua field tetap terbaca riwayat; kolom tidak
+   dihapus.
+5. **Kepanjangan resmi** (koreksi Fayhsa 14 Des 2026 22:33 WIB):
+   MONALISA = Monitoring Evaluasi Kinerja Pelayanan Publik
+   Bapas Jakarta Barat — disamakan persis di subtitle login +
+   ganti password, footer, dan baris cetak dokumen (nama
+   instansi mengikuti konfigurasi instansi, bawaan persis
+   "Bapas Jakarta Barat"); tidak ada menu Tentang dan tidak
+   ada varian kepanjangan lama di aplikasi. Subtitle lama
+   "Sistem Pembimbingan Klien Pemasyarakatan" diganti.
+6. `APP_VERSION` v1.56 → v1.57, satu sumber di public/app.js.
+- Uji: `node tools/test-v157.mjs`; regresi v147–v156 disesuaikan
+  hanya kunci APP_VERSION dan fixture yang superseded v1.57
+  (field perkara dipakai kembali di form/simpan).
 
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`

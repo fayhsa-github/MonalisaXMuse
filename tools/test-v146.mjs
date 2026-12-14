@@ -181,7 +181,7 @@ console.log('== Instance bawaan tanpa config (DB segar) ==');
     cek('judul/loading/footer/login = Jakarta Barat persis',
       html.includes('<title>MONALISA — Bapas Kelas I Jakarta Barat</title>')
       && html.includes('<div class="loading-sub">Bapas Kelas I Jakarta Barat</div>')
-      && html.includes('<footer class="app-foot"><b>MONALISA</b> <span class="foot-sep">•</span> Bapas Kelas I Jakarta Barat</footer>')
+      && html.includes('<footer class="app-foot"><b>MONALISA</b> <span class="foot-sep">•</span> Monitoring Evaluasi Kinerja Pelayanan Publik Bapas Jakarta Barat</footer>')
       && html.includes('<span>Balai Pemasyarakatan Kelas I Jakarta Barat</span>')
       && html.includes('<small>Bapas Jakarta Barat</small>')
       && !html.includes('{{INSTANSI'));

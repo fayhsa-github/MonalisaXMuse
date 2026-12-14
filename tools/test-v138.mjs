@@ -51,7 +51,7 @@ cek('nomor versi tidak di-hardcode di index.html', !/v1\.38/.test(html));
 cek('CSS .login-version ada + kosong disembunyikan',
   css.includes('.login-version{') && css.includes('.login-version:empty{display:none}'));
 cek('footer tetap pendek tanpa versi (versi hanya di login)',
-  html.includes('<footer class="app-foot"><b>MONALISA</b> <span class="foot-sep">•</span> Bapas Kelas I Jakarta Barat</footer>'));
+  html.includes('<footer class="app-foot"><b>MONALISA</b> <span class="foot-sep">•</span> Monitoring Evaluasi Kinerja Pelayanan Publik Bapas Jakarta Barat</footer>'));
 
 console.log('== Butir 2: layout baris kedudukan ==');
 cek('baris kedudukan memakai kedudukan-row/isi/judul/aksi',
