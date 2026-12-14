@@ -2311,6 +2311,79 @@ pengguna.
   halaman + logo-mark-putih.svg dan logo-oval.svg tidak ada);
   regresi v158/v159.
 
+## Definisi v1.61 — Monitoring Pipeline Seragam (APP_VERSION v1.61)
+
+Permintaan Fayhsa 15 Des 2026 01:59 WIB: pipeline per tahap
+Monitoring (layanan bertugas yang berjalan), Grafik Monitoring,
+Daftar Alur Kasus, dan pipeline Beranda memakai urutan/label
+tahap yang sama persis.
+Gerbang v1.47–v1.60 utuh (Monitoring sinkron tugas v1.56, satu
+episode v1.58, beban per PK/Layanan Terpantau/Antrean TPP tidak
+berubah); dashboard keaktifan tidak berubah; tanpa detail internal
+di teks terlihat pengguna; tanpa migrasi.
+
+1. **9 tahap persis, satu pemetaan.** Pipeline Monitoring, Grafik
+   Monitoring, label + filter Daftar Alur Kasus (dan langkah tahap
+   detail alur) hanya memuat: 1 Usulan Masuk, 2 Registrasi,
+   3 Pelaksanaan PK, 4 Litmas Selesai Draft, 5 Anev, 6 Antrean
+   Sidang TPP, 7 Sidang TPP, 8 Litmas Final Pengiriman Srikandi,
+   9 Alur Selesai (`TAHAP_MONITORING_V161` server + cermin UI).
+   Tahap turunan lama dipetakan satu pintu
+   (`PETA_TAHAP_MONITORING_V161`): Penjamin → Registrasi (bagian
+   proses registrasi); Assign Layanan dan Surat Tugas pada episode
+   bertugas terdaftar → Pelaksanaan PK (PK sudah ditunjuk);
+   Litmas Selesai → Litmas Selesai Draft; Perlu Perbaikan → Anev
+   (hasil anev, revisi kembali ke pemeriksa yang sama);
+   Pengiriman Srikandi → Litmas Final Pengiriman Srikandi.
+   Ditolak bukan tahap pipeline (tidak dipetakan). Tahap turunan
+   internal dan riwayat alur Profil Klien 360 tidak ditulis ulang;
+   baris alur membawa `tahap_monitoring` + labelnya.
+2. **Satu sumber hitungan.** `GET /api/monitoring` mengembalikan
+   pipeline 9 tahap di `perTahap` (episode bertugas terdaftar,
+   satu wakil episode, scope peran seperti v1.56/v1.58; Alur
+   Selesai tahap terakhir = selesai bulan ini, definisi v1.56
+   dipertahankan). UI pipeline dan Grafik Monitoring (batang
+   kasus per tahap + donat distribusi) memakai array yang sama
+   dari respons yang sama — grafik tidak memuat ulang data dan
+   tidak menghitung ulang dari endpoint lain. Kasus per tahap
+   grafik sama persis pipeline. Beranda ("Alur Proses Bisnis —
+   Pipeline Monitoring") memakai `perTahap` dari
+   `/api/monitoring` yang sama (scope peran sama), render 9 tahap
+   persis, tetap tampil saat data besar (>500 klien; `bigData`
+   hanya mengatur donut keaktifan) — hitungan tahap terpisah
+   7 tahap lama dari daftar klien di Beranda dihapus (stepper
+   keaktifan Profil Klien 360 bukan hitungan Beranda, tidak
+   diubah); monitoring gagal dimuat = 9 label berangka '—',
+   bukan hitungan sumber lain.
+3. **Daftar Alur Kasus konsisten.** Cakupan `?terdaftar=1` sama
+   persis pipeline: alur berjalan + Alur Selesai bulan ini
+   (Ditolak dan selesai bulan sebelumnya hanya riwayat Profil
+   Klien 360), label tahap 9 tahap, filter tahap menerima 9 kode
+   Monitoring (kode lama terpetakan dinormalkan dulu), sehingga
+   jumlah per tahap daftar dalam scope yang sama sama dengan
+   pipeline. Contoh Fayhsa: satu episode Ajeng Pelaksanaan PK = 1,
+   delapan tahap lain 0 di pipeline, grafik, daftar, dan Beranda.
+   Status turunan SELESAI menormalkan `tahap_monitoring` ke
+   SELESAI di proyeksi (`proyeksiAlur`) dan filter SQL daftar
+   (`tahapMonitoringSQL`, cermin proyeksi; filter status daftar
+   juga status turunan): baris bertugas status tersimpan SELESAI
+   + tahap tersimpan PELAKSANAAN + updated bulan ini terhitung
+   Alur Selesai di pipeline DAN berlabel/terfilter Alur Selesai
+   di daftar, bukan Pelaksanaan PK. Label daftar/detail alur/
+   Profil memakai `tahap_monitoring` proyeksi (Ditolak fallback
+   tahapnya).
+4. `APP_VERSION` v1.60 → v1.61, satu sumber di public/app.js.
+- Uji: `node tools/test-v161.mjs` (urutan/label 9 tahap persis di
+  API + UI, grafik memakai array pipeline yang sama, Beranda satu
+  sumber `perTahap` Monitoring tanpa hitungan 7 tahap lama dan
+  tidak disembunyikan data besar, Ajeng Pelaksanaan PK=1 tahap
+  lain 0, pemetaan tahap lama, daftar alur label/filter konsisten
+  pipeline, SELESAI tersimpan tahap PELAKSANAAN = Alur Selesai di
+  pipeline/daftar/filter, scope PK perTahap = daftar, data besar
+  >500 klien pipeline tetap 9 tahap, historis tanpa tugas 0);
+  regresi v156/v158/v159/v160 disesuaikan hanya kunci APP_VERSION
+  dan ekspektasi tahap yang tersupersede pemetaan v1.61.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

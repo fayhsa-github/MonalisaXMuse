@@ -2817,11 +2817,51 @@ function klienUntukAnev(user, litmas) {
 const ALUR_TAHAP = ['USULAN_MASUK', 'REGISTRASI', 'PENJAMIN', 'LAYANAN', 'SURAT_TUGAS', 'PELAKSANAAN', 'LITMAS_SELESAI', 'ANEV', 'ANTRIAN_TPP', 'SIDANG_TPP', 'FINALISASI', 'SELESAI', 'DITOLAK', 'PERLU_PERBAIKAN'];
 const ALUR_TAHAP_LABEL = {
   USULAN_MASUK: 'Usulan Masuk', REGISTRASI: 'Registrasi', PENJAMIN: 'Penjamin', LAYANAN: 'Assign Layanan',
-  SURAT_TUGAS: 'Surat Tugas', PELAKSANAAN: 'Pelaksanaan PK', LITMAS_SELESAI: 'Litmas Selesai',
-  ANEV: 'Anev', ANTRIAN_TPP: 'Antrean Sidang TPP', SIDANG_TPP: 'Sidang TPP', FINALISASI: 'Pengiriman Srikandi',
+  SURAT_TUGAS: 'Surat Tugas', PELAKSANAAN: 'Pelaksanaan PK', LITMAS_SELESAI: 'Litmas Selesai Draft',
+  ANEV: 'Anev', ANTRIAN_TPP: 'Antrean Sidang TPP', SIDANG_TPP: 'Sidang TPP', FINALISASI: 'Litmas Final Pengiriman Srikandi',
   SELESAI: 'Alur Selesai', DITOLAK: 'Ditolak', PERLU_PERBAIKAN: 'Perlu Perbaikan',
 };
 const ALUR_TAHAP_AWAL = ['USULAN_MASUK', 'REGISTRASI', 'PENJAMIN', 'LAYANAN'];
+// v1.61 — Monitoring Pipeline Seragam (permintaan Fayhsa 15 Des 2026):
+// pipeline Monitoring, Grafik Monitoring, dan Daftar Alur Kasus memakai
+// PERSIS 9 tahap ini, urutan dan labelnya. Tahap turunan lama dipetakan
+// ke 9 tahap ini (satu pemetaan, dipakai pipeline + daftar + label):
+// Penjamin adalah bagian Registrasi; Assign Layanan dan Surat Tugas
+// pada episode bertugas terdaftar berarti PK sudah ditunjuk sehingga
+// masuk Pelaksanaan PK; Perlu Perbaikan adalah hasil Anev yang
+// revisinya kembali ke pemeriksa yang sama sehingga masuk Anev.
+// Ditolak tidak dipetakan (bukan tahap pipeline; daftar Monitoring
+// tidak memuatnya). Alur Selesai = selesai bulan ini (definisi
+// v1.56 dipertahankan), tahap terakhir.
+const TAHAP_MONITORING_V161 = [
+  { tahap: 'USULAN_MASUK', label: 'Usulan Masuk' },
+  { tahap: 'REGISTRASI', label: 'Registrasi' },
+  { tahap: 'PELAKSANAAN', label: 'Pelaksanaan PK' },
+  { tahap: 'LITMAS_SELESAI', label: 'Litmas Selesai Draft' },
+  { tahap: 'ANEV', label: 'Anev' },
+  { tahap: 'ANTRIAN_TPP', label: 'Antrean Sidang TPP' },
+  { tahap: 'SIDANG_TPP', label: 'Sidang TPP' },
+  { tahap: 'FINALISASI', label: 'Litmas Final Pengiriman Srikandi' },
+  { tahap: 'SELESAI', label: 'Alur Selesai' },
+];
+const PETA_TAHAP_MONITORING_V161 = {
+  USULAN_MASUK: 'USULAN_MASUK', REGISTRASI: 'REGISTRASI', PENJAMIN: 'REGISTRASI',
+  LAYANAN: 'PELAKSANAAN', SURAT_TUGAS: 'PELAKSANAAN', PELAKSANAAN: 'PELAKSANAAN',
+  LITMAS_SELESAI: 'LITMAS_SELESAI', ANEV: 'ANEV', PERLU_PERBAIKAN: 'ANEV',
+  ANTRIAN_TPP: 'ANTRIAN_TPP', SIDANG_TPP: 'SIDANG_TPP',
+  FINALISASI: 'FINALISASI', SELESAI: 'SELESAI',
+};
+const LABEL_TAHAP_MONITORING_V161 = Object.fromEntries(
+  TAHAP_MONITORING_V161.map(t => [t.tahap, t.label]));
+function tahapMonitoringDari(tahap) {
+  return PETA_TAHAP_MONITORING_V161[tahap] || null;
+}
+// Tahap turunan lama yang masuk satu tahap Monitoring (kebalikan
+// pemetaan di atas) — untuk filter Daftar Alur Kasus.
+function tahapLamaUntukMonitoring(tahapMonitoring) {
+  return Object.keys(PETA_TAHAP_MONITORING_V161)
+    .filter(t => PETA_TAHAP_MONITORING_V161[t] === tahapMonitoring);
+}
 const JABATAN_FUNGSIONAL = ['PK_PERTAMA', 'PK_MUDA', 'PK_MADYA', 'PK_UTAMA'];
 const JABATAN_LABEL = { PK_PERTAMA: 'PK Pertama', PK_MUDA: 'PK Muda', PK_MADYA: 'PK Madya', PK_UTAMA: 'PK Utama' };
 const JABATAN_PERINGKAT = { PK_PERTAMA: 1, PK_MUDA: 2, PK_MADYA: 3, PK_UTAMA: 4 };
@@ -3007,13 +3047,23 @@ function statusAlurTurunan(a, tahapTurunan) {
 function proyeksiAlur(a) {
   if (!a) return a;
   const tahap = tahapAlurTurunan(a);
+  const status = statusAlurTurunan(a, tahap);
+  // v1.61 — tahap + label Monitoring 9 tahap (pemetaan yang sama
+  // dengan pipeline/grafik); null untuk Ditolak. Status turunan
+  // SELESAI menormalkan tahap Monitoring ke SELESAI (Alur Selesai)
+  // walau tahap tersimpan/turunan masih tahap berjalan (mis.
+  // status tersimpan SELESAI + tahap PELAKSANAAN): pipeline
+  // menghitungnya Alur Selesai, jadi label Daftar Alur harus sama.
+  const tahapMonitoring = status === 'SELESAI' ? 'SELESAI' : tahapMonitoringDari(tahap);
   return {
     ...a,
     tahap_tersimpan: a.tahap,
     status_tersimpan: a.status,
     tahap,
-    status: statusAlurTurunan(a, tahap),
+    status,
     tahap_label: ALUR_TAHAP_LABEL[tahap] || tahap,
+    tahap_monitoring: tahapMonitoring,
+    tahap_monitoring_label: LABEL_TAHAP_MONITORING_V161[tahapMonitoring] || null,
   };
 }
 function alurView(a) {
@@ -3040,6 +3090,20 @@ function statusAlurTurunanSQL(alias = 'a') {
     WHEN ${tahap}='DITOLAK' THEN 'DITOLAK'
     WHEN ${alias}.status='SELESAI' AND ${tahap}=${alias}.tahap THEN 'SELESAI'
     ELSE 'BERJALAN' END)`;
+}
+// v1.61 — cermin SQL tahap_monitoring proyeksiAlur untuk filter
+// Daftar Alur Kasus: status turunan SELESAI = tahap Monitoring
+// SELESAI (normalisasi yang sama dengan proyeksi, supaya jumlah
+// per tahap daftar = pipeline); selain itu pemetaan 9 tahap dari
+// tahap turunan; Ditolak/tidak dikenal = NULL.
+function tahapMonitoringSQL(alias = 'a') {
+  const tahap = tahapAlurTurunanSQL(alias);
+  return `(CASE WHEN ${statusAlurTurunanSQL(alias)}='SELESAI' THEN 'SELESAI'
+    WHEN ${tahap} IN ('REGISTRASI','PENJAMIN') THEN 'REGISTRASI'
+    WHEN ${tahap} IN ('LAYANAN','SURAT_TUGAS','PELAKSANAAN') THEN 'PELAKSANAAN'
+    WHEN ${tahap} IN ('ANEV','PERLU_PERBAIKAN') THEN 'ANEV'
+    WHEN ${tahap} IN ('USULAN_MASUK','LITMAS_SELESAI','ANTRIAN_TPP','SIDANG_TPP','FINALISASI','SELESAI') THEN ${tahap}
+    ELSE NULL END)`;
 }
 // v1.54 — kedudukan = episode layanan, tugas = pekerjaan di
 // dalamnya, alur = PROYEKSI turunan episode itu saat dibaca.
@@ -14668,15 +14732,36 @@ app.get('/api/alur', requireAuth, requireMatrix('alur', 'lihat', 'KEPALA', 'KASI
   // v1.56 — Daftar Alur Kasus di Monitoring (?terdaftar=1) hanya
   // episode bertugas terdaftar; daftar alur per klien di Profil
   // Klien 360 tetap riwayat lengkap klien itu.
-  if (req.query.terdaftar === '1') where += ` AND ${alurBertugasTerdaftarSQL('a')} AND ${alurWakilEpisodeSQL('a')}`; // v1.58 satu wakil episode
+  if (req.query.terdaftar === '1') {
+    where += ` AND ${alurBertugasTerdaftarSQL('a')} AND ${alurWakilEpisodeSQL('a')}`; // v1.58 satu wakil episode
+    // v1.61 — cakupan Daftar Alur Kasus sama persis dengan pipeline
+    // Monitoring: alur berjalan + Alur Selesai bulan ini; Ditolak dan
+    // selesai bulan-bulan sebelumnya tidak masuk daftar Monitoring
+    // (riwayat lengkap tetap di Profil Klien 360).
+    where += ` AND (${statusAlurTurunanSQL('a')}='BERJALAN' OR (${statusAlurTurunanSQL('a')}='SELESAI' AND strftime('%Y-%m', a.updated_at)=strftime('%Y-%m','now','localtime')))`;
+  }
   if (req.query.klien_id) { where += ' AND a.klien_id = ?'; params.push(req.query.klien_id); }
-  if (req.query.tahap) { where += ` AND ${tahapAlurTurunanSQL('a')} = ?`; params.push(req.query.tahap); }
+  if (req.query.tahap) {
+    // v1.61 — filter tahap Daftar Alur memakai 9 tahap Monitoring;
+    // kode tahap lama yang terpetakan (mis. SURAT_TUGAS) dinormalkan
+    // ke tahap Monitoring-nya dulu. Saringannya tahapMonitoringSQL
+    // (cermin proyeksi): status turunan SELESAI masuk Alur Selesai,
+    // bukan tahap tersimpannya, sehingga jumlah daftar = pipeline.
+    // Ditolak tetap filter persis.
+    const tahapMon = tahapMonitoringDari(req.query.tahap);
+    if (tahapMon) {
+      where += ` AND ${tahapMonitoringSQL('a')} = ?`;
+      params.push(tahapMon);
+    } else { where += ` AND ${tahapAlurTurunanSQL('a')} = ?`; params.push(req.query.tahap); }
+  }
   if (req.query.pk_id) { where += ' AND a.pk_id = ?'; params.push(req.query.pk_id); }
   if (req.query.status) {
-    // Status alur turunan dari tahap proyeksi (SELESAI/DITOLAK/BERJALAN).
-    if (req.query.status === 'SELESAI') where += ` AND ${tahapAlurTurunanSQL('a')}='SELESAI'`;
-    else if (req.query.status === 'DITOLAK') where += ` AND ${tahapAlurTurunanSQL('a')}='DITOLAK'`;
-    else where += ` AND ${tahapAlurTurunanSQL('a')} NOT IN ('SELESAI','DITOLAK')`;
+    // Status alur turunan proyeksi (SELESAI/DITOLAK/BERJALAN) —
+    // cermin statusAlurTurunan, termasuk SELESAI tersimpan yang
+    // tahapnya masih tahap berjalan.
+    if (req.query.status === 'SELESAI') where += ` AND ${statusAlurTurunanSQL('a')}='SELESAI'`;
+    else if (req.query.status === 'DITOLAK') where += ` AND ${statusAlurTurunanSQL('a')}='DITOLAK'`;
+    else where += ` AND ${statusAlurTurunanSQL('a')}='BERJALAN'`;
   }
   const q = (req.query.q || '').trim();
   if (q) { where += ' AND (k.nama LIKE ? OR k.no_registrasi LIKE ?)'; params.push(`%${q}%`, `%${q}%`); }
@@ -15056,9 +15141,19 @@ app.get('/api/monitoring', requireAuth, requireMatrix('monitoring', 'lihat', 'KE
   // mengelompokkan kolom tahap TERSIMPAN alur_kasus, bukan hasil
   // turunan, sehingga pipeline bisa berbeda dari Daftar Alur.
   const perTahapRows = db.prepare(`SELECT ${tahapAlurTurunanSQL('a')} AS tahap_turunan, COUNT(*) c FROM alur_kasus a WHERE ${statusAlurTurunanSQL('a')}='BERJALAN' AND ${alurBertugasTerdaftarSQL('a')} AND ${alurWakilEpisodeSQL('a')} AND ${sc.where} GROUP BY tahap_turunan`).all(...sc.params);
-  const perTahap = ALUR_TAHAP.filter(t => t !== 'DITOLAK' && t !== 'PERLU_PERBAIKAN').map(t => ({ tahap: t, label: ALUR_TAHAP_LABEL[t], jumlah: (perTahapRows.find(r => r.tahap_turunan === t) || { c: 0 }).c }));
   const bulanIni = db.prepare("SELECT strftime('%Y-%m','now','localtime') b").get().b;
   const selesaiBulanIni = db.prepare(`SELECT COUNT(*) c FROM alur_kasus a WHERE ${statusAlurTurunanSQL('a')}='SELESAI' AND strftime('%Y-%m', a.updated_at)=? AND ${alurBertugasTerdaftarSQL('a')} AND ${alurWakilEpisodeSQL('a')} AND ${sc.where}`).get(bulanIni, ...sc.params).c;
+  // v1.61 — pipeline PERSIS 9 tahap Monitoring: tahap turunan lama
+  // diagregat lewat pemetaan yang sama dengan Daftar Alur Kasus;
+  // Alur Selesai (tahap terakhir) = selesai bulan ini (v1.56).
+  // Array perTahap ini satu-satunya sumber hitungan pipeline dan
+  // Grafik Monitoring di UI (respons yang sama, tanpa hitung ulang).
+  const perTahap = TAHAP_MONITORING_V161.map(({ tahap, label }) => ({
+    tahap, label,
+    jumlah: tahap === 'SELESAI' ? selesaiBulanIni
+      : perTahapRows.filter(r => tahapMonitoringDari(r.tahap_turunan) === tahap)
+        .reduce((total, r) => total + r.c, 0),
+  }));
   let pkRows;
   if (req.user.peran === 'PK') pkRows = [db.prepare('SELECT * FROM users WHERE id=?').get(req.user.id)];
   else if (req.user.peran === 'KASI' || req.user.peran.startsWith('KASUBSI')) pkRows = db.prepare("SELECT * FROM users WHERE peran='PK' AND aktif=1 AND seksi=? ORDER BY nama").all(req.user.seksi);

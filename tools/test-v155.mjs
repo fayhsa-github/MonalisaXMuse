@@ -29,7 +29,7 @@ console.log('== Sintaks + versi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
 cek('APP_VERSION tepat satu definisi = v1.57 (kunci disesuaikan v1.57)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.60';"));
+  && app.includes("const APP_VERSION = 'v1.61';"));
 cek('definisi v1.55 ada di AGENTS.md', agents.includes('## Definisi v1.55'));
 
 console.log('== Dropdown seragam (statis) ==');

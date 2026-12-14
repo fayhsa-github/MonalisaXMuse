@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.60';
+const APP_VERSION = 'v1.61';
 // v1.46 — identitas instansi (Multi-Bapas) dari config server
 // (window.INSTANSI, disajikan sebelum app.js; pola hari-libur-skb).
 // Semua teks/kop/footer/wilayah/peta membaca dari sini — tidak ada
@@ -1118,8 +1118,17 @@ async function renderDashboard(v) {
     klien.forEach(k => { const key = k.keaktifan === 'aktif' ? 'Sedang Dibimbing' : k.keaktifan === 'belum_aktif' ? 'Belum Dibimbing' : k.keaktifan === 'litmas_saja' ? 'Litmas Saja' : 'Berakhir'; byKeaktifan[key] = (byKeaktifan[key] || 0) + 1; });
     keaktifanParts = Object.entries(byKeaktifan).map(([label, value]) => ({ label, value }));
   }
-  const pipeCounts = STAGES.map((s, i) => ({ label: s.label, n: klien.filter(k => pipelineStage(k) === i).length }));
-  const doneN = klien.filter(k => pipelineStage(k) >= 7).length;
+  // v1.61 — pipeline Beranda SATU SUMBER dengan Monitoring: perTahap
+  // dari /api/monitoring yang sama (scope peran sama, 9 tahap persis),
+  // bukan hitungan tahap terpisah dari daftar klien. Tetap dimuat dan
+  // ditampilkan saat data besar (bigData hanya mengatur donut di
+  // bawah). Bila monitoring gagal dimuat, 9 label tetap tampil dengan
+  // angka '—' (tidak mengarang hitungan dari sumber lain).
+  let monBeranda = null;
+  try { monBeranda = await api('/api/monitoring'); } catch (e) { monBeranda = null; }
+  const pipelineBeranda = (monBeranda && Array.isArray(monBeranda.perTahap) && monBeranda.perTahap.length)
+    ? monBeranda.perTahap
+    : ALUR_TAHAP_LIST.map(t => ({ tahap: t, label: ALUR_TAHAP_LABEL_FE[t], jumlah: null }));
   let agendaItems = [];
   try { agendaItems = await api('/api/agenda'); } catch (e) { agendaItems = []; }
   // v1.20 — dashboard sadar peran (presentasi saja; hak akses & angka
@@ -1143,7 +1152,7 @@ async function renderDashboard(v) {
     <p class="muted" style="margin:0">Anda masuk sebagai <b>${esc(ME.peran_label)}</b> • Seksi ${esc(ME.seksi)}. ${cakupanTeks}</p></div>
     ${bisaBagianRegistrasi() ? `<button class="gold" onclick="show('registrasi-wizard', {fresh:true})">+ Registrasi Klien</button>` : ''}</div>
     <div class="grid" style="margin-top:14px">
-      <div class="stat clickable" role="button" tabindex="0" onclick="bukaKlienKeaktifan('')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();bukaKlienKeaktifan('')}"><b data-count="${d.totalKlien}">0</b><span class="stat-label">${labelKlien}</span><div class="stat-sub">${(d.klienAktif != null && d.klienBerakhir != null && d.klienBelumAktif != null) ? `Sedang Dibimbing: ${d.klienAktif} • Berakhir: ${d.klienBerakhir} • Belum Dibimbing: ${d.klienBelumAktif}${d.klienLitmasSaja != null ? ` • Litmas Saja: ${d.klienLitmasSaja}` : ''}` : (bigData ? 'data besar — rincian di menu Klien' : doneN + ' selesai dibimbing')}</div>${(d.klienBebasMurni != null) ? `<div class="stat-sub"><button class="linklike" onclick="event.stopPropagation();bukaKlienBebasMurni()">termasuk Bebas Murni: ${d.klienBebasMurni}</button></div>` : ''}${(d.klienAktifTerverifikasi != null) ? `<div class="stat-sub">Sedang Dibimbing terverifikasi: ${d.klienAktifTerverifikasi}</div>` : ''}${(d.residivisData != null && d.residivisGanda != null) ? `<div class="stat-sub">Residivis (data): ${d.residivisData} • Berakhir lalu dibimbing lagi: ${d.residivisGanda}</div>` : ''}</div>
+      <div class="stat clickable" role="button" tabindex="0" onclick="bukaKlienKeaktifan('')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();bukaKlienKeaktifan('')}"><b data-count="${d.totalKlien}">0</b><span class="stat-label">${labelKlien}</span><div class="stat-sub">${(d.klienAktif != null && d.klienBerakhir != null && d.klienBelumAktif != null) ? `Sedang Dibimbing: ${d.klienAktif} • Berakhir: ${d.klienBerakhir} • Belum Dibimbing: ${d.klienBelumAktif}${d.klienLitmasSaja != null ? ` • Litmas Saja: ${d.klienLitmasSaja}` : ''}` : 'Rincian di menu Klien'}</div>${(d.klienBebasMurni != null) ? `<div class="stat-sub"><button class="linklike" onclick="event.stopPropagation();bukaKlienBebasMurni()">termasuk Bebas Murni: ${d.klienBebasMurni}</button></div>` : ''}${(d.klienAktifTerverifikasi != null) ? `<div class="stat-sub">Sedang Dibimbing terverifikasi: ${d.klienAktifTerverifikasi}</div>` : ''}${(d.residivisData != null && d.residivisGanda != null) ? `<div class="stat-sub">Residivis (data): ${d.residivisData} • Berakhir lalu dibimbing lagi: ${d.residivisGanda}</div>` : ''}</div>
       <div class="stat clickable" role="button" tabindex="0" title="Litmas 2026 ke bawah dianggap sudah selesai." onclick="bukaLitmasBerjalan()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();bukaLitmasBerjalan()}"><b data-count="${d.litmasJalan}">0</b><span class="stat-label">Litmas berjalan</span><div class="stat-sub">Belum terkirim ke Srikandi</div></div>
       <div class="stat clickable" role="button" tabindex="0" onclick="bukaAgendaHariIni()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();bukaAgendaHariIni()}"><b data-count="${d.jadwalHariIni.length}">0</b><span class="stat-label">Jadwal hari ini</span><div class="stat-sub">Wajib Lapor • Kunjungan Rumah • Konseling</div></div>
       <div class="stat clickable" role="button" tabindex="0" onclick="bukaKlienAkhir30()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();bukaKlienAkhir30()}"><b data-count="${d.akhirBimbinganJumlah != null ? d.akhirBimbinganJumlah : d.akhirBimbingan.length}">0</b><span class="stat-label">Klien hampir selesai</span><div class="stat-sub">Berakhir dalam 30 hari</div></div>
@@ -1173,12 +1182,12 @@ async function renderDashboard(v) {
   ${dashboardPerbaikanHTML(d)}
   ${dashboardFungsiHTML()}
 
-  ${bigData ? '' : `<div class="card anim-in-2">
-    <div class="card-head"><h3>Alur Proses Bisnis — Pipeline Pembimbingan</h3><span class="chip">Registrasi → Selesai</span></div>
-    <p class="muted small">Tahap &amp; status ditentukan otomatis, tidak diubah manual.</p>
-    <div class="pipeline">${STAGES.map((s, i) => `<div class="pipe-step ${pipeCounts[i].n ? 'active' : ''}"><div class="pipe-dot">${pipeCounts[i].n}</div><div class="pipe-label">${s.label}</div></div>`).join('')}</div>
-    <div class="grid" style="margin-top:14px">${pipeCounts.map((p, i) => `<div style="background:var(--canvas-soft);border-radius:12px;padding:10px 12px"><b>${p.n}</b> <span class="small muted">${esc(p.label)}</span></div>`).join('')}</div>
-  </div>`}
+  <div class="card anim-in-2">
+    <div class="card-head"><h3>Alur Proses Bisnis — Pipeline Monitoring</h3><span class="chip">Usulan Masuk → Alur Selesai</span></div>
+    <p class="muted small">Sembilan tahap yang sama dengan Monitoring — tahap ditentukan otomatis, tidak diubah manual.</p>
+    <div class="pipeline">${pipelineBeranda.map(p => `<div class="pipe-step ${p.jumlah ? 'active' : ''}"><div class="pipe-dot">${p.jumlah == null ? '—' : p.jumlah}</div><div class="pipe-label">${esc(p.label)}</div></div>`).join('')}</div>
+    <div class="grid" style="margin-top:14px">${pipelineBeranda.map(p => `<div style="background:var(--canvas-soft);border-radius:12px;padding:10px 12px"><b>${p.jumlah == null ? '—' : p.jumlah}</b> <span class="small muted">${esc(p.label)}</span></div>`).join('')}</div>
+  </div>
 
   <div class="grid-2">
     <div class="card anim-in-3"><h3>${bigData ? 'Klien per Program' : 'Keaktifan Klien'}</h3>
@@ -1733,7 +1742,7 @@ async function loadAlurTimelineSection(id) {
     if (!rows.length) { el.innerHTML = '<div class="divider"></div><h3>Timeline Alur</h3><p class="muted small">Belum ada alur kasus untuk klien ini — alur terbentuk otomatis saat ada registrasi / Litmas / layanan baru.</p>'; return; }
     el.innerHTML = `<div class="divider"></div><h3>Timeline Alur (${rows.length} alur)</h3>
     <p class="muted small">Satu usulan/layanan = satu alur. Klien dengan usulan berikutnya punya alur baru di bawah nomor register yang sama.</p>
-    ${rows.map(a => `<div style="margin-bottom:14px"><div class="card-head"><div><b>${esc(a.jenis_usulan || '')}</b> ${alurTahapBadge(a.tahap)} <span class="muted small">${a.litmas_no ? 'Litmas ' + esc(a.litmas_no) + ' • ' : ''}${a.surat_tugas ? 'Surat tugas ' + esc(a.surat_tugas.nomor) + ' • ' : ''}PK ${esc(a.pk_nama || '-')}</span></div><button class="ghost sm noprint" onclick="show('alur',${a.id})">Lihat Alur →</button></div>
+    ${rows.map(a => `<div style="margin-bottom:14px"><div class="card-head"><div><b>${esc(a.jenis_usulan || '')}</b> ${alurTahapBadge(a.tahap_monitoring || a.tahap)} <span class="muted small">${a.litmas_no ? 'Litmas ' + esc(a.litmas_no) + ' • ' : ''}${a.surat_tugas ? 'Surat tugas ' + esc(a.surat_tugas.nomor) + ' • ' : ''}PK ${esc(a.pk_nama || '-')}</span></div><button class="ghost sm noprint" onclick="show('alur',${a.id})">Lihat Alur →</button></div>
     ${(a.events || []).length ? `<ul class="timeline">${a.events.map(e => `<li>${alurEventIcon(e.jenis)} <b>${esc(e.judul)}</b><br><span class="muted small">${fmtTgl(e.created_at)}${e.actor_nama ? ' oleh ' + esc(e.actor_nama) : ''}${e.catatan ? '<br>' + esc(e.catatan) : ''}</span></li>`).join('')}</ul>` : '<p class="muted small">Belum ada event.</p>'}</div>`).join('')}`;
   } catch (e) { el.innerHTML = '<div class="divider"></div><h3>Timeline Alur</h3><p class="muted small">Gagal memuat timeline alur.</p>'; }
 }
@@ -6914,16 +6923,23 @@ function dashboardV16HTML(d, opts) {
 }
 
 /* ---------- v1.11: Alur Otomatis + Monitoring ---------- */
-const ALUR_TAHAP_LIST = ['USULAN_MASUK', 'REGISTRASI', 'PENJAMIN', 'LAYANAN', 'SURAT_TUGAS', 'PELAKSANAAN', 'LITMAS_SELESAI', 'ANEV', 'ANTRIAN_TPP', 'SIDANG_TPP', 'FINALISASI', 'SELESAI', 'DITOLAK'];
-const ALUR_TAHAP_LABEL_FE = { USULAN_MASUK: 'Usulan Masuk', REGISTRASI: 'Registrasi', PENJAMIN: 'Penjamin', LAYANAN: 'Assign Layanan', SURAT_TUGAS: 'Surat Tugas', PELAKSANAAN: 'Pelaksanaan PK', LITMAS_SELESAI: 'Litmas Selesai', ANEV: 'Anev', ANTRIAN_TPP: 'Antrean Sidang TPP', SIDANG_TPP: 'Sidang TPP', FINALISASI: 'Pengiriman Srikandi', SELESAI: 'Alur Selesai', DITOLAK: 'Ditolak', PERLU_PERBAIKAN: 'Perlu Perbaikan' };
+// v1.61 — 9 tahap Monitoring yang seragam (pipeline, grafik, Daftar
+// Alur Kasus, langkah alur): urutan dan label persis permintaan
+// Fayhsa. Tahap lama dipetakan ke 9 tahap ini dengan pemetaan yang
+// sama seperti server.
+const ALUR_TAHAP_LIST = ['USULAN_MASUK', 'REGISTRASI', 'PELAKSANAAN', 'LITMAS_SELESAI', 'ANEV', 'ANTRIAN_TPP', 'SIDANG_TPP', 'FINALISASI', 'SELESAI'];
+const ALUR_TAHAP_LABEL_FE = { USULAN_MASUK: 'Usulan Masuk', REGISTRASI: 'Registrasi', PELAKSANAAN: 'Pelaksanaan PK', LITMAS_SELESAI: 'Litmas Selesai Draft', ANEV: 'Anev', ANTRIAN_TPP: 'Antrean Sidang TPP', SIDANG_TPP: 'Sidang TPP', FINALISASI: 'Litmas Final Pengiriman Srikandi', SELESAI: 'Alur Selesai', DITOLAK: 'Ditolak' };
+const PETA_TAHAP_MONITORING_FE = { USULAN_MASUK: 'USULAN_MASUK', REGISTRASI: 'REGISTRASI', PENJAMIN: 'REGISTRASI', LAYANAN: 'PELAKSANAAN', SURAT_TUGAS: 'PELAKSANAAN', PELAKSANAAN: 'PELAKSANAAN', LITMAS_SELESAI: 'LITMAS_SELESAI', ANEV: 'ANEV', PERLU_PERBAIKAN: 'ANEV', ANTRIAN_TPP: 'ANTRIAN_TPP', SIDANG_TPP: 'SIDANG_TPP', FINALISASI: 'FINALISASI', SELESAI: 'SELESAI' };
+function tahapMonitoringFE(tahap) { return PETA_TAHAP_MONITORING_FE[tahap] || tahap; }
 const JABATAN_LABEL_FE = { PK_PERTAMA: 'PK Pertama', PK_MUDA: 'PK Muda', PK_MADYA: 'PK Madya', PK_UTAMA: 'PK Utama' };
 function alurTahapBadge(tahap) {
-  if (tahap === 'SELESAI') return '<span class="badge">Selesai ✓</span>';
   if (tahap === 'DITOLAK') return '<span class="badge danger">Ditolak</span>';
-  if (['ANTRIAN_TPP', 'SIDANG_TPP', 'FINALISASI'].includes(tahap)) return `<span class="badge gold">${esc(ALUR_TAHAP_LABEL_FE[tahap] || tahap)}</span>`;
-  if (['LITMAS_SELESAI', 'ANEV'].includes(tahap)) return `<span class="badge warn">${esc(ALUR_TAHAP_LABEL_FE[tahap] || tahap)}</span>`;
-  if (tahap === 'PELAKSANAAN') return `<span class="badge info">${esc(ALUR_TAHAP_LABEL_FE[tahap] || tahap)}</span>`;
-  return `<span class="badge slate">${esc(ALUR_TAHAP_LABEL_FE[tahap] || tahap)}</span>`;
+  const mon = tahapMonitoringFE(tahap); // v1.61 label 9 tahap Monitoring
+  if (mon === 'SELESAI') return '<span class="badge">Alur Selesai ✓</span>';
+  if (['ANTRIAN_TPP', 'SIDANG_TPP', 'FINALISASI'].includes(mon)) return `<span class="badge gold">${esc(ALUR_TAHAP_LABEL_FE[mon] || mon)}</span>`;
+  if (['LITMAS_SELESAI', 'ANEV'].includes(mon)) return `<span class="badge warn">${esc(ALUR_TAHAP_LABEL_FE[mon] || mon)}</span>`;
+  if (mon === 'PELAKSANAAN') return `<span class="badge info">${esc(ALUR_TAHAP_LABEL_FE[mon] || mon)}</span>`;
+  return `<span class="badge slate">${esc(ALUR_TAHAP_LABEL_FE[mon] || mon)}</span>`;
 }
 function alurEventIcon(jenis) {
   return { USULAN: '📥', REGISTRASI: '📋', PENJAMIN: '👤', LAYANAN: '📌', SURAT_TUGAS: '✉️', MULAI_KERJA: '▶️', BUKTI_DOKUMEN: '📎', CATATAN_KEMAJUAN: '📝', LITMAS_DIKIRIM: '📄', ANEV_DITUGASKAN: '🔍', ANEV_HASIL: '✅', ANTRIAN_TPP: '⏳', SIDANG_DIJADWALKAN: '⚖️', SIDANG_HASIL: '⚖️', FINALISASI: '📤', SELESAI: '🎉', DITOLAK: '✖️' }[jenis] || '•';
@@ -6931,7 +6947,7 @@ function alurEventIcon(jenis) {
 /* ---------- v1.18 — Grafik Monitoring (Chart.js lokal) ---------- */
 // Chart.js v4.4.7 UMD (window.Chart). Semua grafik memakai respons
 // GET /api/monitoring yang sudah ada — tanpa endpoint baru.
-// Donat memakai perTahap (alur BERJALAN per tahap), sesuai persetujuan.
+// v1.61 — batang + donat memakai array pipeline 9 tahap yang sama.
 // Instance lama selalu dihancurkan dulu supaya "Muat ulang" tidak
 // menumpuk instance / bocor memori.
 let MON_CHARTS = [];
@@ -6942,7 +6958,10 @@ function tampilkanGrafikKosong(canvasId, emptyId, kosong) {
   if (cv) cv.style.display = kosong ? 'none' : '';
   if (em) em.classList.toggle('hidden', !kosong);
 }
-function renderMonitoringCharts(m) {
+// v1.61 — grafik memakai array pipeline yang SAMA dengan pipeline
+// per tahap di atasnya (satu respons /api/monitoring, diteruskan
+// apa adanya): tanpa memuat ulang data, tanpa hitung ulang.
+function renderMonitoringCharts(m, pipeline) {
   hancurkanGrafikMonitoring();
   if (typeof Chart === 'undefined') {
     ['chTahapEmpty', 'chPKEmpty', 'chDonatEmpty'].forEach(id => { const el = document.getElementById(id); if (el) { el.classList.remove('hidden'); el.textContent = 'Grafik tidak tersedia — library grafik gagal dimuat. Tabel di bawah tetap bisa dipakai.'; } });
@@ -6951,7 +6970,7 @@ function renderMonitoringCharts(m) {
   Chart.defaults.font.family = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
   Chart.defaults.font.size = 12;
   Chart.defaults.color = '#64748D';
-  const perTahap = m.perTahap || [];
+  const perTahap = pipeline || [];
   const totalTahap = perTahap.reduce((s, p) => s + (p.jumlah || 0), 0);
   // (a) Batang kasus per tahap (horizontal — label tahap panjang).
   tampilkanGrafikKosong('chTahap', 'chTahapEmpty', totalTahap === 0);
@@ -6960,7 +6979,7 @@ function renderMonitoringCharts(m) {
       MON_CHARTS.push(new Chart(document.getElementById('chTahap'), {
         type: 'bar',
         data: { labels: perTahap.map(p => p.label), datasets: [{ data: perTahap.map(p => p.jumlah), backgroundColor: perTahap.map((_, i) => MON_PALETTE[i % MON_PALETTE.length]), borderRadius: 6 }] },
-        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' ' + c.parsed.x + ' alur berjalan' } } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#E3E8EE' } }, y: { grid: { color: '#E3E8EE' } } } }
+        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' ' + c.parsed.x + ' kasus' } } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#E3E8EE' } }, y: { grid: { color: '#E3E8EE' } } } }
       }));
     } catch (e) { tampilkanGrafikKosong('chTahap', 'chTahapEmpty', true); document.getElementById('chTahapEmpty').textContent = 'Grafik kasus per tahap gagal dimuat — tabel pipeline di atas tetap bisa dipakai.'; }
   }
@@ -6995,7 +7014,8 @@ async function renderMonitoring(v) {
   const mySeq = Number(v.dataset.navSeq || 0); // v1.20.3 — token navigasi dari show().
   let m;
   try { m = await api('/api/monitoring'); } catch (e) { v.innerHTML = `<div class="alert">Gagal memuat monitoring: ${esc(e.message)}</div>`; return; }
-  const maxTahap = Math.max(1, ...(m.perTahap || []).map(p => p.jumlah));
+  const pipeline = m.perTahap || []; // v1.61 satu sumber: pipeline + grafik
+  const maxTahap = Math.max(1, ...pipeline.map(p => p.jumlah));
   const perhatian = m.butuhPerhatian || [];
   MON = { q: '', tahap: '', page: 1 };
   v.innerHTML = `
@@ -7008,13 +7028,13 @@ async function renderMonitoring(v) {
     </div>
   </div>
   <div class="card anim-in-2"><h3>Pipeline per tahap (layanan bertugas yang berjalan)</h3>
-    ${(m.perTahap || []).map(p => `<div style="display:flex;align-items:center;gap:10px;margin:7px 0"><span style="width:190px" class="small">${esc(p.label)}</span><div class="progress" style="flex:1"><i style="width:${Math.round(p.jumlah / maxTahap * 100)}%"></i></div><b style="width:44px;text-align:right">${p.jumlah}</b></div>`).join('')}
+    ${pipeline.map(p => `<div style="display:flex;align-items:center;gap:10px;margin:7px 0"><span style="width:190px" class="small">${esc(p.label)}</span><div class="progress" style="flex:1"><i style="width:${Math.round(p.jumlah / maxTahap * 100)}%"></i></div><b style="width:44px;text-align:right">${p.jumlah}</b></div>`).join('')}
   </div>
   <div class="card anim-in-2"><h3>Grafik Monitoring</h3>
     <p class="muted small" style="margin:0">Grafik dari data monitoring yang sama — tanpa memuat ulang data.</p>
     <div class="charts-grid">
       <div class="chart-box"><h4>Kasus per tahap</h4><div class="chart-canvas-wrap tall"><canvas id="chTahap" aria-label="Grafik batang kasus per tahap"></canvas></div><p class="muted chart-empty hidden" id="chTahapEmpty">Belum ada alur yang berjalan — grafik muncul begitu ada kasus masuk.</p></div>
-      <div class="chart-box"><h4>Distribusi tahap (alur berjalan)</h4><div class="chart-canvas-wrap"><canvas id="chDonat" aria-label="Grafik donat distribusi tahap"></canvas></div><p class="muted chart-empty hidden" id="chDonatEmpty">Belum ada alur yang berjalan — grafik muncul begitu ada kasus masuk.</p></div>
+      <div class="chart-box"><h4>Distribusi tahap</h4><div class="chart-canvas-wrap"><canvas id="chDonat" aria-label="Grafik donat distribusi tahap"></canvas></div><p class="muted chart-empty hidden" id="chDonatEmpty">Belum ada alur yang berjalan — grafik muncul begitu ada kasus masuk.</p></div>
       <div class="chart-box wide"><h4>Beban per PK — alur aktif</h4><div class="chart-canvas-wrap"><canvas id="chPK" aria-label="Grafik batang beban per PK"></canvas></div><p class="muted chart-empty hidden" id="chPKEmpty">Belum ada PK dengan alur aktif — grafik muncul begitu ada kasus ditugaskan.</p></div>
     </div>
   </div>
@@ -7056,7 +7076,7 @@ async function renderMonitoring(v) {
     v.appendChild(wadah);
     loadPengingatGagal();
   }
-  renderMonitoringCharts(m); // v1.18 — grafik Chart.js dari data /api/monitoring yang sama.
+  renderMonitoringCharts(m, pipeline); // v1.61 — grafik dari array pipeline yang sama, tanpa muat ulang.
   loadMonitoringList();
   animateCounters(v);
 }
@@ -7072,7 +7092,7 @@ async function loadMonitoringList() {
     MON.page = pg.page;
     if (!pg.rows.length) { el.innerHTML = emptyState('📋', 'Tidak ada alur yang cocok', 'Coba ubah kata kunci atau hapus filter tahap.'); return; }
     el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Klien</th><th>Usulan</th><th>Tahap</th><th>PK</th><th>Surat Tugas</th><th>Diperbarui</th></tr></thead><tbody>
-    ${pg.rows.map(a => `<tr class="clickable" onclick="show('alur',${a.id})"><td><b>${esc(a.klien_nama || '—')}</b><br><span class="muted small">${esc(noRegTampil(a))}</span></td><td>${esc(a.jenis_usulan || '')}${a.litmas_no ? `<br><span class="muted small">${esc(a.litmas_no)}</span>` : ''}</td><td>${alurTahapBadge(a.tahap)}</td><td>${esc(a.pk_nama || '-')}</td><td>${a.surat_tugas ? esc(a.surat_tugas.nomor) : '—'}${a.litmas_id ? `<br><button class="ghost sm" onclick="event.stopPropagation(); window.open('/api/litmas/${a.litmas_id}/sprint','_blank')">Sprint Lokal (Cadangan)</button>` : ''}</td><td>${fmtTgl(a.updated_at)}</td></tr>`).join('')}
+    ${pg.rows.map(a => `<tr class="clickable" onclick="show('alur',${a.id})"><td><b>${esc(a.klien_nama || '—')}</b><br><span class="muted small">${esc(noRegTampil(a))}</span></td><td>${esc(a.jenis_usulan || '')}${a.litmas_no ? `<br><span class="muted small">${esc(a.litmas_no)}</span>` : ''}</td><td>${alurTahapBadge(a.tahap_monitoring || a.tahap)}</td><td>${esc(a.pk_nama || '-')}</td><td>${a.surat_tugas ? esc(a.surat_tugas.nomor) : '—'}${a.litmas_id ? `<br><button class="ghost sm" onclick="event.stopPropagation(); window.open('/api/litmas/${a.litmas_id}/sprint','_blank')">Sprint Lokal (Cadangan)</button>` : ''}</td><td>${fmtTgl(a.updated_at)}</td></tr>`).join('')}
     </tbody></table></div>${pagerHTML(pg.total, pg.page, pg.totalPages, pg.limit, 'mon')}`;
   } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat alur: ${esc(e.message)}</div>`; }
 }
@@ -7189,10 +7209,10 @@ async function renderAlurDetail(v, id) {
     <button class="ghost sm noprint" onclick="show('monitoring')">← Kembali ke Monitoring</button>
     <div class="card-head" style="margin-top:10px"><div><h2>Alur Kasus — ${esc(a.klien_nama || '—')}</h2>
     <p class="muted" style="margin:0">Nomor Registrasi <b style="color:var(--ink)">${esc(noRegTampil(a) || '-')}</b> • Usulan <b style="color:var(--ink)">${esc(a.jenis_usulan || '')}</b>${a.litmas_no ? ' • Litmas ' + esc(a.litmas_no) : ''} • PK: <b style="color:var(--ink)">${esc(a.pk_nama || '-')}</b></p></div>
-    <div class="btn-row">${alurTahapBadge(a.tahap)}<span class="badge ${a.status === 'SELESAI' ? '' : a.status === 'DITOLAK' ? 'danger' : 'info'}">${esc(a.status)}</span></div></div>
+    <div class="btn-row">${alurTahapBadge(a.tahap_monitoring || a.tahap)}<span class="badge ${a.status === 'SELESAI' ? '' : a.status === 'DITOLAK' ? 'danger' : 'info'}">${esc(a.status)}</span></div></div>
     <div class="divider"></div>
     <div class="section-label" style="margin-top:0">Tahap alur</div>
-    <div class="mini-steps">${ALUR_TAHAP_LIST.map((t, i) => { const cur = ALUR_TAHAP_LIST.indexOf(a.tahap); return `<div class="mini-step ${i < cur ? 'done' : i === cur ? 'active' : ''}"><div class="mini-dot">${i < cur ? '✓' : i + 1}</div><div class="mini-label">${ALUR_TAHAP_LABEL_FE[t]}</div></div>`; }).join('')}</div>
+    <div class="mini-steps">${ALUR_TAHAP_LIST.map((t, i) => { const cur = ALUR_TAHAP_LIST.indexOf(a.tahap_monitoring || tahapMonitoringFE(a.tahap)); return `<div class="mini-step ${i < cur ? 'done' : i === cur ? 'active' : ''}"><div class="mini-dot">${i < cur ? '✓' : i + 1}</div><div class="mini-label">${ALUR_TAHAP_LABEL_FE[t]}</div></div>`; }).join('')}</div>
     ${a.klien_id ? `<p class="hint" style="margin-top:10px"><button class="linklike" onclick="show('profil',${a.klien_id})">Profil Klien 360 klien →</button></p>` : ''}
   </div>
   <div class="card anim-in-2"><div class="card-head"><div><h3>${a.litmas_id ? 'Dokumen Tugas — Surat Perintah (Sprint)' : 'Surat Tugas'}</h3><p class="muted" style="margin:0">${a.litmas_id ? 'Satu penunjukan = satu dokumen tugas resmi: untuk Litmas dokumennya Surat Perintah (Sprint) — draft Google Docs jalur utama, sprint lokal cadangan. Surat Tugas tidak diterbitkan dobel.' : 'Diterbitkan otomatis saat PK ditunjuk untuk layanan non-Litmas.'}</p></div>

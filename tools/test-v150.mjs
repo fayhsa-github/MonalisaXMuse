@@ -27,7 +27,7 @@ console.log('== Sintaks + versi + UI statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
 cek('APP_VERSION tepat satu definisi = v1.57 (kunci disesuaikan v1.57)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.60';"));
+  && app.includes("const APP_VERSION = 'v1.61';"));
 cek('Assign Layanan tanpa pilihan PK opsional (PK dipilih sekali)',
   !app.includes('wLayananPk') && !app.includes('PK (opsional')
   && app.includes('PK dipilih sekali di langkah'));

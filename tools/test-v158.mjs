@@ -24,9 +24,9 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.60',
+cek('APP_VERSION tepat satu definisi = v1.61',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.60';"));
+  && app.includes("const APP_VERSION = 'v1.61';"));
 cek('definisi v1.58 ada di AGENTS.md', agents.includes('## Definisi v1.58'));
 cek('server: wakil episode satu pintu hitungan',
   ['function alurWakilEpisodeSQL', 'function episodeSamaAlurSQL',
@@ -350,17 +350,19 @@ console.log('== Sandbox segar: kasus Ajeng satu episode ==');
     const monAntre = (await api(sv.base, admin.cookie, 'GET', '/api/monitoring')).json;
     cek('Antrean Sidang TPP Ajeng tepat 1', antreAjeng.length === 1,
       JSON.stringify(antreAjeng).slice(0, 260));
-    cek('pipeline sinkron Daftar Alur: Antrean TPP=1, Surat Tugas=3, menunggu sidang PK=1',
-      tahapJumlah(monAntre, 'ANTRIAN_TPP') === 1 && tahapJumlah(monAntre, 'SURAT_TUGAS') === 3
-      && tahapJumlah(monAntre, 'LAYANAN') === 0
+    // v1.61: tahap Surat Tugas terpetakan ke Pelaksanaan PK di
+    // pipeline + Daftar Alur (9 tahap seragam).
+    cek('pipeline sinkron Daftar Alur: Antrean TPP=1, Pelaksanaan PK=3, menunggu sidang PK=1',
+      tahapJumlah(monAntre, 'ANTRIAN_TPP') === 1 && tahapJumlah(monAntre, 'PELAKSANAAN') === 3
+      && tahapJumlah(monAntre, 'SURAT_TUGAS') === 0 && tahapJumlah(monAntre, 'LAYANAN') === 0
       && bebanPk(monAntre, pk.id).menungguSidang === 1,
       JSON.stringify({ tahap: monAntre.perTahap, beban: bebanPk(monAntre, pk.id) }));
     const alurSemua = (await api(sv.base, admin.cookie, 'GET', '/api/alur?terdaftar=1&page=1&limit=20')).json;
-    cek('Daftar Alur semua = 4 wakil (3 Surat Tugas + 1 Antrean TPP)',
+    cek('Daftar Alur semua = 4 wakil (3 Pelaksanaan PK + 1 Antrean TPP)',
       alurSemua.total === 4
-      && alurSemua.rows.filter(r => r.tahap === 'SURAT_TUGAS').length === 3
-      && alurSemua.rows.filter(r => r.tahap === 'ANTRIAN_TPP').length === 1,
-      JSON.stringify((alurSemua.rows || []).map(r => r.tahap)));
+      && alurSemua.rows.filter(r => r.tahap_monitoring === 'PELAKSANAAN').length === 3
+      && alurSemua.rows.filter(r => r.tahap_monitoring === 'ANTRIAN_TPP').length === 1,
+      JSON.stringify((alurSemua.rows || []).map(r => r.tahap_monitoring)));
     // ---- Gerbang terdaftar pembimbingan aktif (aturan Fayhsa) ----
     const buatPembimbingan = async (nama, tglMulai, tglAkhir, sk) => {
       const k = await api(sv.base, reg.cookie, 'POST', '/api/klien', {
