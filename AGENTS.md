@@ -2615,6 +2615,152 @@ internal di teks terlihat pengguna.
   simpan/badge + batal; regresi v158–v164 disesuaikan hanya kunci
   APP_VERSION.
 
+## Definisi v1.66 — Alur Pelaksanaan Tugas PK + Anev Revisi (APP_VERSION v1.66)
+
+Keputusan Fayhsa 15 Des 2026 19:22 WIB (+ tambahan riwayat diskusi
+permanen). Gerbang v1.47–v1.65 utuh; tanpa detail internal di teks
+terlihat pengguna. Gerbang baru berlaku alur tugas Litmas terdaftar
+berjalan noreg >=2027; Litmas noreg <=2026 dianggap lulus anev dan
+tidak dikunci (living documents seperti sebelumnya). Noreg yang
+tahunnya tidak terbaca tetap kena gerbang bila ada tugas PK
+terdaftar belum selesai/alur BERJALAN tertaut (tidak bisa bypass
+karena no_permintaan aneh); data lama historis tanpa tugas/alur
+berjalan tetap tidak dikunci.
+
+1. **Mulai + rencana tanggal.** Klik Mulai tugas Litmas alur baru:
+   PK memilih rencana tanggal pelaksanaan
+   (`tugas_pk.rencana_tanggal_pelaksanaan`, migrasi idempotent
+   v1.66). Server mewajibkan tanggal valid dan tidak sebelum hari
+   ini (rencana adalah rencana ke depan; pelaksanaan yang sudah
+   lewat dicatat lewat bukti, bukan rencana mundur). Rencana bisa
+   diperbarui selama DIPROSES. Status turunan berubah Pelaksanaan
+   PK (tugas DIPROSES + Litmas Diproses; pipeline Monitoring 9
+   tahap sinkron). Tugas non-Litmas/Litmas <=2026 tidak dikunci.
+2. **Tidak bisa Selesai begitu saja.** Wajib foto pelaksanaan tugas
+   (JPG/PNG) + surat tugas dari Srikandi (PDF sungguhan, penanda
+   %PDF- dicek server) lewat bukti pelaksanaan. Barcode QR yang
+   tertanam sebagai gambar di PDF didekode lokal
+   (`lib/baca-barcode-pdf.js`: ekstrak gambar XObject + zlib
+   bawaan Node + jsQR vendor `lib/jsqr.js` Apache-2.0, lisensi
+   `lib/jsqr.LICENSE`; tanpa dependensi biner/jaringan, jalan di
+   HP Termux + komputer Windows). Nomor surat + penanda tanda
+   tangan elektronik dibaca dari teks PDF (pdf-parse existing).
+   Label surat tugas = deskripsi + tanggal surat disimpan
+   (`dokumen.keterangan_baca`: `deskripsi_surat`, `tanggal_surat`,
+   `label_surat`, `sumber_label`, `barcode_qr_terbaca`,
+   `tautan_verifikasi`) + ditampilkan di langkah tugas/checklist
+   dan tab Dokumen Profil Klien: dari isi barcode bila memuat
+   deskripsi/tanggal, selain itu dari teks surat (perihal +
+   tanggal kop "Tanggal <tgl> Perihal <deskripsi> Kepada:" gaya
+   Srikandi; barcode Srikandi umumnya hanya tautan verifikasi,
+   disimpan sebagai `tautan_verifikasi`). Gambar JPEG
+   (DCTDecode) dan barcode satu dimensi tidak didekode; bila
+   barcode/label tidak terbaca dicatat jujur "tidak terbaca",
+   tidak dikarang, unggahan tetap diterima — validasi keras
+   hanya format PDF + foto. Format semua field bukti + draft
+   dibuktikan magic bytes isi file (PDF %PDF-, JPG, PNG, DOCX
+   ZIP, DOC OLE) sesuai mimetype/ekstensi — file palsu ditolak.
+3. **Draft + pilih Anev.** Baru lanjut unggah laporan Litmas draft
+   (`POST /api/litmas/:id/laporan-draft`, PDF/DOC/DOCX, hanya PK
+   penulis); tanpa foto+surat Srikandi ditolak server. Saat unggah
+   pertama PK memilih pemeriksa Anev (pool PK Muda/Madya, jenjang
+   >= penulis, bukan diri sendiri, lintas seksi boleh — v1.31);
+   Litmas menjadi Selesai Draft, status laporan sedang diperiksa
+   Anev, tahap Monitoring Anev. Jalur lama ditutup: assign/klaim
+   anev dan tulis diskusi hanya sesudah draft terunggah/
+   pemeriksaan dimulai. Putusan Anev hanya atas draft
+   aktif terunggah; Catat Pelaksanaan Selesai manual alur baru
+   ditolak tanpa foto+surat+draft.
+4. **Revisi satu file aktif.** Anev mengunduh laporan versi aktif
+   terbaru (tombol unduh menu Anev + detail Litmas; pemeriksa
+   lintas caseload boleh unduh dokumen Litmas yang diskusinya
+   boleh ia baca, PK lain 403), memeriksa, putusan Layak/Perlu
+   Perbaikan (catatan wajib bila perbaikan, mutlak, versi yang
+   diperiksa tercatat `anev_litmas.versi_diperiksa`). PK mengunggah
+   revisi menggantikan file aktif sebelumnya — satu file aktif
+   saja, baris + file lama dihapus, versi naik otomatis
+   (`dokumen.versi`) dan tercatat permanen di ruang diskusi
+   anev-PK (versi 1,2,3… + siapa/kapan). Revisi hanya sesudah
+   putusan Perlu Perbaikan (satu revisi per putusan, versi
+   diperiksa dibandingkan), bukan mengganti draft yang sedang
+   diperiksa sebelum putusan. Revisi kembali ke
+   pemeriksa yang sama; tugas Litmas utama yang berjalan adalah
+   wadah revisi (tidak ada tugas perbaikan dobel alur baru).
+5. **Layak -> Sidang TPP.** Layak Sidang menutup tugas PK otomatis
+   (tugas Selesai sesudah lolos Anev, bukan saat draft diunggah)
+   dan membuka antrean/jadwal Sidang TPP existing; sebelum Layak
+   pendaftaran sidang ditolak gerbang existing. Manual Tugas
+   Selesai alur baru ditolak tanpa kelengkapan + Layak.
+5b. **Jadwal + pendaftaran Sidang TPP.** Operator Sidang TPP
+   (fungsi OPERATOR_TPP, Admin TU cadangan operator) membuat jadwal
+   sidang (jenis wajib valid Litmas/Gabungan/Izin/Pencabutan;
+   tanggal + waktu + tempat/ruang wajib server untuk semua jenis,
+   keterangan opsional) — pejabat baca/monitoring, Kepala
+   baca-saja, PK tidak membuat jadwal. PK mendaftarkan Litmas lulus
+   anev caseload sendiri ke jadwal pilihan dengan form selaras CSV
+   Sidang TPP existing (jenis_usulan, asal_permohonan, rekomendasi,
+   deskripsi_usulan, kelengkapan; bawaan dari Litmas); satu Litmas
+   satu pendaftaran. Pendaftaran tutup otomatis turunan waktu
+   server saat waktu sidang tiba; operator bisa tutup manual
+   sebelum waktu atau buka lagi sesudah tutup manual/otomatis
+   (tercatat siapa/kapan/catatan, buka lagi mengalahkan tutup
+   otomatis sampai ditutup lagi; sidang Selesai tidak dibuka lagi).
+   Terdaftar = tahap Monitoring Antrean Sidang TPP -> Sidang TPP.
+5c. **Keputusan + laporan Sidang TPP.** Selesai sidang, Operator
+   TPP mencatat keputusan per peserta terdaftar jadwal itu sesuai
+   hasil sidang (keputusan manusia sidang, operator mencatat,
+   sistem tidak memutuskan), hanya sesudah waktu sidang tiba;
+   PK penulis/pemilik kasus tidak bisa mencatat keputusan
+   kliennya sendiri walau memegang fungsi Operator TPP (operator
+   lain yang mencatat; pesan error menyebut Operator TPP):
+   keputusan existing
+   Disetujui/Ditolak/Ditunda/Perlu Perbaikan/Diajukan, catatan/
+   alasan (wajib Ditolak/Perlu Perbaikan), tanggal keputusan,
+   tindak lanjut; tercatat siapa mencatat. Pejabat/PK hanya
+   membaca. Status turunan Monitoring/finalisasi lanjut seperti
+   existing. Laporan hasil Sidang TPP per jadwal (daftar peserta +
+   keputusan per peserta + ringkasan) dan per peserta bisa dicetak
+   (dokumen saja, kop Bapas existing) / diunduh, hanya operator,
+   pejabat berwenang, dan PK peserta terkait (scope seksi/caseload
+   disaring; PK lain ditolak).
+6. **Diskusi permanen.** Riwayat diskusi anev-PK per Litmas tidak
+   hilang sesudah Layak/Sidang/alur selesai. Baca: PK penulis +
+   anev pemeriksa (termasuk penugasan selesai/pernah memutuskan) +
+   pejabat berwenang scope-nya (Kepala/Kasi/Kasubsi) + Admin TU
+   baca; PK lain ditolak server. Tulis hanya penulis + pemeriksa
+   aktif selama pemeriksaan berjalan; sesudah Layak/masuk sidang
+   riwayat baca-saja untuk semua. Kepala baca-saja mutlak,
+   pejabat baca progres Monitoring/Tugas PK.
+7. **UI.** Tugas Saya: checklist 6 langkah turunan server per
+   tugas Litmas (Mulai+rencana, foto, surat Srikandi + hasil baca,
+   draft+pemeriksa, Layak, Sidang), modal Mulai berform tanggal,
+   modal Langkah Tugas (unggah bukti, unggah draft/revisi + pilih
+   Anev, unduh versi aktif, diskusi, daftar sidang bila Layak).
+   Tugas PK pejabat menampilkan tahap + rencana + versi draft
+   baca-saja. Menu Anev menampilkan versi draft + unduh laporan.
+   HP responsif.
+8. `APP_VERSION` v1.65 → v1.66, satu sumber di public/app.js.
+- Uji: `node tools/test-v166.mjs` (mulai tanpa/past/invalid
+  rencana ditolak, selesai tanpa bukti ditolak, foto+PDF surat
+  termasuk nomor terbaca, barcode QR tertanam didekode (tautan
+  verifikasi + label dari teks kop surat; label dari isi barcode
+  bila memuatnya; tampil checklist + tersimpan di dokumen) +
+  barcode tidak terbaca jujur, celah verifikasi A–E (keputusan
+  penulis-operator + sebelum waktu sidang ditolak, magic bytes
+  foto semua field + draft PDF/DOCX/DOC, assign/klaim/diskusi
+  sebelum draft + revisi sebelum Perlu Perbaikan ditolak, noreg
+  aneh bertugas tetap gerbang vs 2026 tidak dikunci, jadwal semua
+  jenis wajib waktu/tempat/jenis valid), draft
+  tanpa bukti/pemeriksa ditolak, pilih anev pool/jenjang/diri
+  sendiri, anev unduh + perlu perbaikan beralasan, revisi
+  mengganti file+versi diskusi, layak menutup tugas + daftar
+  sidang, sebelum layak sidang ditolak, scope PK lain/pejabat/
+  Kepala, diskusi permanen baca sesudah layak/sidang + tulis
+  ditutup, Monitoring pipeline sinkron, Litmas <=2026 tidak
+  dikunci); Playwright HP alur penuh + screenshot; regresi
+  v158–v165 disesuaikan hanya kunci APP_VERSION dan fixture
+  Mulai/Selesai Litmas 2027 yang memang berubah gerbangnya.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

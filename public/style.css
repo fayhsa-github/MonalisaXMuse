@@ -1104,3 +1104,16 @@ select:not([multiple]):focus,input[list]:focus,.ss-input:focus,.picker input:foc
   .ref-tabs,.ref-toolbar{display:none!important}
   .ref-table-wrap{overflow:visible;max-height:none}
 }
+
+/* v1.66 — checklist langkah tugas Litmas (HP responsif) */
+.langkah-tugas{margin-top:8px}
+.checklist-langkah{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:3px}
+.checklist-langkah li{font-size:13px;color:var(--muted,#5b6b7f);overflow-wrap:anywhere}
+.checklist-langkah li.selesai{color:var(--ink,#16233a)}
+.checklist-tanda{display:inline-block;width:18px;text-align:center;font-weight:700}
+.checklist-langkah li.selesai .checklist-tanda{color:#1a7f4b}
+a.btn-link{display:inline-flex;align-items:center;text-decoration:none}
+@media(max-width:640px){
+  .checklist-langkah li{font-size:13.5px}
+  .langkah-tugas .meta{overflow-wrap:anywhere}
+}

@@ -238,7 +238,9 @@ CREATE TABLE IF NOT EXISTS dokumen (
   ukuran INTEGER,
   mime TEXT,
   uploaded_by INTEGER REFERENCES users(id),
-  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  versi INTEGER,
+  keterangan_baca TEXT
 );
 
 -- v1.59 — riwayat nomor HP klien: nomor aktif tetap di klien.no_hp,
@@ -283,7 +285,15 @@ CREATE TABLE IF NOT EXISTS sidang_tpp (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   no_sidang TEXT,
   tanggal TEXT NOT NULL,
+  waktu TEXT,
   tempat TEXT,
+  keterangan TEXT,
+  pendaftaran_ditutup_pada TEXT,
+  pendaftaran_ditutup_oleh INTEGER,
+  pendaftaran_dibuka_lagi_pada TEXT,
+  pendaftaran_dibuka_lagi_oleh INTEGER,
+  pendaftaran_dibuka_manual INTEGER,
+  pendaftaran_catatan TEXT,
   ketua TEXT,
   peserta TEXT,
   status TEXT NOT NULL DEFAULT 'Terjadwal' CHECK (status IN ('Terjadwal','Berlangsung','Selesai','Ditunda')),
@@ -299,6 +309,16 @@ CREATE TABLE IF NOT EXISTS sidang_klien (
   litmas_id INTEGER REFERENCES litmas(id),
   klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
   keputusan TEXT NOT NULL DEFAULT 'Diajukan' CHECK (keputusan IN ('Diajukan','Disetujui','Ditolak','Ditunda','Perlu Perbaikan')),
+  jenis_usulan TEXT,
+  asal_permohonan TEXT,
+  rekomendasi TEXT,
+  deskripsi_usulan TEXT,
+  kelengkapan TEXT,
+  didaftarkan_oleh INTEGER,
+  didaftarkan_pada TEXT,
+  tanggal_keputusan TEXT,
+  keputusan_dicatat_oleh INTEGER,
+  keputusan_dicatat_pada TEXT,
   catatan_keputusan TEXT,
   tindak_lanjut TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
@@ -552,6 +572,7 @@ CREATE TABLE IF NOT EXISTS tugas_pk (
   alasan_alih TEXT,
   sifat_tugas TEXT,
   alur_id INTEGER REFERENCES alur_kasus(id),
+  rencana_tanggal_pelaksanaan TEXT,
   created_at TEXT DEFAULT (datetime('now','localtime'))
 );
 
@@ -814,6 +835,7 @@ CREATE TABLE IF NOT EXISTS anev_litmas (
   pemeriksa_id INTEGER NOT NULL REFERENCES users(id),
   hasil TEXT NOT NULL CHECK (hasil IN ('LAYAK_SIDANG','PERLU_PERBAIKAN')),
   catatan TEXT,
+  versi_diperiksa INTEGER,
   tgl_periksa TEXT NOT NULL DEFAULT (date('now','localtime')),
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
