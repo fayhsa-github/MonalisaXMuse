@@ -3017,6 +3017,94 @@ backfill + tahapan tersimpan; regresi v158–v167
   + penunjukan tersimpan, prefill klien lama, screenshot v168b-*.png);
   regresi v158–v167.
 
+## Definisi v1.69 — Hubungan Penjamin Bersih (APP_VERSION v1.69)
+
+Keluhan Fayhsa 15 Des 2026 22:01 WIB: daftar hubungan penjamin
+dobel dan terlalu banyak — referensi Hubungan Penjamin 49 baris,
+mis. 'Anak Kandung' vs 'Anak Kandung Klien'. Audit seed +
+pemakaian agregat DB terintegrasi: yang dominan Ibu Kandung, Ayah
+Kandung, Saudara Kandung, Istri, Kakak/Adik Kandung, Anak Kandung,
+Sepupu, Paman, Bibi; varian sufiks 'Klien'/'Anak', sinonim
+Tante=Bibi, sepupu/ipar bertingkat, dan label PK/Yayasan/Pengacara
+juga benar-benar dipakai. Gerbang v1.47–v1.68 utuh; tanpa detail
+internal di teks terlihat pengguna.
+
+1. **Satu label satu makna, 33 label kanonis.** Suami, Istri, Ayah,
+   Ibu, Orang Tua, Ayah Tiri, Ibu Tiri, Ayah Angkat, Ibu Angkat,
+   Anak Kandung, Anak Tiri, Kakak, Adik, Saudara Kandung, Saudara
+   Tiri, Kakek, Nenek, Cucu, Paman, Bibi, Keponakan, Sepupu,
+   Mertua, Menantu, Ipar, Wali, Tetangga, Teman, Keluarga Lainnya,
+   Pihak Yayasan, Pengacara, Pembimbing Kemasyarakatan, Lainnya —
+   urutan tampil ini (`ref_hubungan.urutan`, seed
+   `db/ref-hubungan.json` sama persis, seed segar hanya daftar
+   bersih). Label yang maknanya memang beda dipertahankan (tiri/
+   angkat vs kandung, Kakak/Adik vs Saudara Kandung generik,
+   Keponakan, Pihak Yayasan, Pengacara, Pembimbing
+   Kemasyarakatan).
+2. **Pemetaan gabung varian → kanonis.** Sufiks 'Klien'/'Anak'
+   dibuang (Anak Kandung Klien/Anak/Anak Klien → Anak Kandung;
+   Ibu/Ayah Kandung (Klien), Ibu/Ayah Anak → Ibu/Ayah; Istri/
+   Suami Klien → Istri/Suami; Nenek Anak/Kandung → Nenek);
+   Kakak/Adik Kandung → Kakak/Adik; Saudara → Saudara Kandung;
+   Tante → Bibi; Kakak/Adik/Saudara Sepupu → Sepupu; Kakak/Adik/
+   Saudara Ipar (+ saudara istri/suami) → Ipar; Ibu/Ayah Mertua →
+   Mertua; Anak Menantu → Menantu; Keluarga → Keluarga Lainnya;
+   Ketua/Pengelola/Penanggung Jawab Yayasan → Pihak Yayasan;
+   PK/PK Bapas dsb. → Pembimbing Kemasyarakatan; typo ejaan
+   dikenal (isteri, sepupuh, adik kandungg, dsb.) ikut kanonis.
+   Satu peta `PETA_VARIAN_HUBUNGAN_V169` dipakai migrasi, impor/
+   perbaikan (`VARIAN_REF.hubungan`), dan simpan penjamin.
+3. **Migrasi idempoten saat start** (`migrateV169`, satu
+   transaksi): label kanonis dilengkapi + urutan diset, teks
+   hubungan tersimpan (`penjamin.hubungan`,
+   `klien.penjamin_hubungan`, `litmas.penjamin_hubungan`)
+   dipindah ke label kanonis, baris referensi varian digabung/
+   dihapus dari daftar. Baris penjamin tidak pernah dihapus;
+   baris referensi buatan Admin TU di luar peta varian tidak
+   disentuh; nilai teks di luar peta (mis. pekerjaan yang nyasar
+   ke kolom hubungan) tidak diubah — tetap terbaca apa adanya.
+   Start ulang tidak mengubah apa-apa lagi (idempoten).
+4. **Dropdown ringkas semua form.** Wizard penjamin, tambah/
+   ubah penjamin Profil 360, dan ubah data Perbaikan memakai
+   daftar bersih yang sama (`dl-hubungan` dari referensi,
+   urutan kanonis); nilai lama di luar daftar tetap tampil
+   terbaca di field-nya (isian bebas v1.68 utuh). Varian dikenal
+   yang diketik manual disimpan sebagai label kanonis
+   (`kanonisHubunganPenjamin` di simpan penjamin + jalur
+   penjamin klien/Litmas), dan Admin TU tidak bisa menambah
+   baris referensi varian yang sudah digabung (ditolak berarahan
+   ke label kanonisnya).
+5. **NIK penjamin 16 digit** (tambahan Fayhsa 15 Des 2026
+   22:04 WIB): field No KTP penjamin (wizard + tambah/ubah
+   Profil 360, satu form `penjaminFormHTML`) hanya menerima
+   angka maks 16 digit saat diketik (`inputmode=numeric`,
+   `maxlength=16`, saring non-angka); server menolak No KTP
+   terisi yang bukan tepat 16 digit angka di tambah/ubah
+   penjamin dan jalur Litmas ber-penjamin langsung. Kosong
+   tetap boleh. NIK lama yang tidak valid tetap tampil terbaca
+   dan tidak mengunci form: ubah field lain dengan NIK lama
+   yang sama persis tetap diterima, impor/perbaikan data lama
+   tidak ditolak retroaktif.
+6. **Kartu Litmas Profil 360 rapi di HP** (tambahan Fayhsa
+   15 Des 2026 22:17 WIB, screenshot tab Litmas): teks terjepit
+   satu kata per baris + tombol menimpa nomor Litmas karena
+   wadah tombol menyita lebar baris. Pola baris kedudukan v1.38:
+   nomor+badge di judul yang melipat (`litmas-judul`), isi
+   `flex:1 1 260px`, tombol wadah aksi sendiri (`litmas-aksi`);
+   di HP (≤640px) kartu jadi kolom — isi lebar penuh, tombol
+   baris penuh di bawahnya, tidak menimpa nomor.
+7. `APP_VERSION` v1.68 → v1.69, satu sumber di public/app.js.
+- Uji: `node tools/test-v169.mjs` (statis daftar/peta/seed,
+  sandbox segar 33 label berurutan tanpa duplikat untuk
+  Registrasi+PK, simpan penjamin varian → kanonis, nilai luar
+  daftar utuh, tolak referensi varian, migrasi DB lama buatan
+  49 baris + teks varian → bersih + idempoten restart);
+  salinan DB terintegrasi sebelum/sesudah dihitung agregat;
+  Playwright HP `test-v169-hp.mjs` dropdown hubungan wizard
+  ringkas tanpa duplikat + kartu Litmas Profil 360 (teks
+  mengalir, tombol tidak menimpa nomor, screenshot v169-*.png); regresi v158–v168 disesuaikan hanya
+  kunci APP_VERSION (+ hitungan hubungan v168).
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

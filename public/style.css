@@ -1135,3 +1135,23 @@ a.btn-link{display:inline-flex;align-items:center;text-decoration:none}
   .ss-list,.klien-saran{max-height:min(300px,55dvh)}
   .ss-item,.klien-saran-item,.dd-item{min-height:44px}
 }
+
+/* ---------- v1.69 — Kartu Litmas Profil 360 rapi di HP ----------
+   Temuan Fayhsa 15 Des 2026 (screenshot HP): teks kartu Litmas
+   terjepit satu kata per baris dan tombol menimpa nomor Litmas
+   karena wadah tombol menyita lebar baris. Pola baris kedudukan
+   v1.38: judul (nomor+badge) melipat bersama, isi flex-basis
+   cukup, tombol di wadah aksi sendiri; di HP aksi turun jadi
+   baris penuh di bawah isi. */
+.litmas-row{flex-wrap:wrap}
+.litmas-isi{flex:1 1 260px;min-width:0;overflow-wrap:anywhere}
+.litmas-judul{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.litmas-judul b{overflow-wrap:anywhere}
+.litmas-judul .badge{white-space:normal;text-align:center}
+.litmas-aksi{flex:0 1 auto;margin-left:auto;justify-content:flex-end}
+@media(max-width:640px){
+  .litmas-row{flex-direction:column;gap:10px}
+  .litmas-isi{flex:1 1 auto;width:100%}
+  .litmas-aksi{margin-left:0;width:100%;justify-content:flex-start}
+  .litmas-aksi button,.litmas-aksi .btnlike,.litmas-aksi label{flex:1 1 auto;text-align:center}
+}

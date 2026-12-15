@@ -1,149 +1,134 @@
 [
  {
-  "nama": "Kakek"
+  "nama": "Suami",
+  "urutan": 1
  },
  {
-  "nama": "Nenek"
+  "nama": "Istri",
+  "urutan": 2
  },
  {
-  "nama": "Ayah Kandung"
+  "nama": "Ayah",
+  "urutan": 3
  },
  {
-  "nama": "Ibu Kandung"
+  "nama": "Ibu",
+  "urutan": 4
  },
  {
-  "nama": "Ayah Tiri"
+  "nama": "Orang Tua",
+  "urutan": 5
  },
  {
-  "nama": "Ibu Tiri"
+  "nama": "Ayah Tiri",
+  "urutan": 6
  },
  {
-  "nama": "Anak Kandung"
+  "nama": "Ibu Tiri",
+  "urutan": 7
  },
  {
-  "nama": "Anak Tiri"
+  "nama": "Ayah Angkat",
+  "urutan": 8
  },
  {
-  "nama": "Paman"
+  "nama": "Ibu Angkat",
+  "urutan": 9
  },
  {
-  "nama": "Bibi"
+  "nama": "Anak Kandung",
+  "urutan": 10
  },
  {
-  "nama": "Sepupu"
+  "nama": "Anak Tiri",
+  "urutan": 11
  },
  {
-  "nama": "Saudara Kandung"
+  "nama": "Kakak",
+  "urutan": 12
  },
  {
-  "nama": "Saudara Tiri"
+  "nama": "Adik",
+  "urutan": 13
  },
  {
-  "nama": "Cucu"
+  "nama": "Saudara Kandung",
+  "urutan": 14
  },
  {
-  "nama": "Suami"
+  "nama": "Saudara Tiri",
+  "urutan": 15
  },
  {
-  "nama": "Istri"
+  "nama": "Kakek",
+  "urutan": 16
  },
  {
-  "nama": "Pengacara"
+  "nama": "Nenek",
+  "urutan": 17
  },
  {
-  "nama": "Lainnya"
+  "nama": "Cucu",
+  "urutan": 18
  },
  {
-  "nama": "Ayah Angkat"
+  "nama": "Paman",
+  "urutan": 19
  },
  {
-  "nama": "Kakak Kandung"
+  "nama": "Bibi",
+  "urutan": 20
  },
  {
-  "nama": "Adik Kandung"
+  "nama": "Keponakan",
+  "urutan": 21
  },
  {
-  "nama": "Ibu Kandung Klien"
+  "nama": "Sepupu",
+  "urutan": 22
  },
  {
-  "nama": "Ayah Kandung Klien"
+  "nama": "Mertua",
+  "urutan": 23
  },
  {
-  "nama": "Istri Klien"
+  "nama": "Menantu",
+  "urutan": 24
  },
  {
-  "nama": "Suami Klien"
+  "nama": "Ipar",
+  "urutan": 25
  },
  {
-  "nama": "Keponakan"
+  "nama": "Wali",
+  "urutan": 26
  },
  {
-  "nama": "Kakak Ipar"
+  "nama": "Tetangga",
+  "urutan": 27
  },
  {
-  "nama": "Adik Ipar"
+  "nama": "Teman",
+  "urutan": 28
  },
  {
-  "nama": "Saudara Ipar"
+  "nama": "Keluarga Lainnya",
+  "urutan": 29
  },
  {
-  "nama": "Kakak"
+  "nama": "Pihak Yayasan",
+  "urutan": 30
  },
  {
-  "nama": "Adik"
+  "nama": "Pengacara",
+  "urutan": 31
  },
  {
-  "nama": "Ibu"
+  "nama": "Pembimbing Kemasyarakatan",
+  "urutan": 32
  },
  {
-  "nama": "Ayah"
- },
- {
-  "nama": "Anak"
- },
- {
-  "nama": "Tante"
- },
- {
-  "nama": "Mertua"
- },
- {
-  "nama": "Ibu Mertua"
- },
- {
-  "nama": "Ibu Anak"
- },
- {
-  "nama": "Ayah Anak"
- },
- {
-  "nama": "Nenek Anak"
- },
- {
-  "nama": "Anak Menantu"
- },
- {
-  "nama": "Nenek Kandung"
- },
- {
-  "nama": "Anak Kandung Klien"
- },
- {
-  "nama": "Kakak Sepupu"
- },
- {
-  "nama": "Adik Sepupu"
- },
- {
-  "nama": "Saudara Sepupu"
- },
- {
-  "nama": "Saudara"
- },
- {
-  "nama": "Orang Tua"
- },
- {
-  "nama": "Pihak Yayasan"
+  "nama": "Lainnya",
+  "urutan": 33
  }
 ]

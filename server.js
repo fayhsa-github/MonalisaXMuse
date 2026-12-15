@@ -535,7 +535,13 @@ function migrateV15() {
   db.exec(`CREATE TABLE IF NOT EXISTS ref_upt_aph (id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT UNIQUE NOT NULL, jenis TEXT NOT NULL DEFAULT 'APH' CHECK (jenis IN ('LAPAS','RUTAN','LPKA','BAPAS','APH','LAINNYA')), created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')))`);
   db.exec(`CREATE TABLE IF NOT EXISTS ref_pendidikan (id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT UNIQUE NOT NULL, urutan INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')))`);
   db.exec(`CREATE TABLE IF NOT EXISTS ref_pekerjaan (id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT UNIQUE NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')))`);
-  db.exec(`CREATE TABLE IF NOT EXISTS ref_hubungan (id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT UNIQUE NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')))`);
+  db.exec(`CREATE TABLE IF NOT EXISTS ref_hubungan (id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT UNIQUE NOT NULL, urutan INTEGER NOT NULL DEFAULT 999, created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')))`);
+  // v1.69 — urutan tampil dropdown hubungan; DB lama ditambah kolomnya
+  // di sini (sebelum seed/upsert) supaya seed berurutan tidak gagal.
+  try {
+    const kolHub = db.prepare('PRAGMA table_info(ref_hubungan)').all().map(c => c.name);
+    if (kolHub.length && !kolHub.includes('urutan')) db.exec('ALTER TABLE ref_hubungan ADD COLUMN urutan INTEGER NOT NULL DEFAULT 999');
+  } catch (e) { /* abaikan */ }
   // (h) kode Litmas (file ref-kode-litmas; 42 baris). 'Asimilasi di Rumah'
   // tanpa kode tetap di-seed (kode NULL) — perlu ditanyakan ke Fayhsa.
   db.exec(`CREATE TABLE IF NOT EXISTS ref_jenis_litmas (id INTEGER PRIMARY KEY AUTOINCREMENT, kelompok TEXT NOT NULL CHECK (kelompok IN ('DEWASA','ANAK','PENDAMPINGAN_ANAK','UMUM')), jenis TEXT NOT NULL, kode TEXT, nama_litmas TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')))`);
@@ -557,7 +563,7 @@ function migrateV15() {
   if (INSTANSI.seed_contoh) seedJson('ref_upt_aph', 'ref-upt-aph.json', ['nama', 'jenis']);
   seedJson('ref_pendidikan', 'ref-pendidikan.json', ['nama', 'urutan']);
   seedJson('ref_pekerjaan', 'ref-pekerjaan.json', ['nama']);
-  seedJson('ref_hubungan', 'ref-hubungan.json', ['nama']);
+  seedJson('ref_hubungan', 'ref-hubungan.json', ['nama', 'urutan']);
   seedJson('ref_jenis_litmas', 'ref-jenis-litmas.json', ['kelompok', 'jenis', 'kode', 'nama_litmas']);
   // (i) jenis Litmas baru dari tabel kode: CMK (Cuti Mengunjungi Keluarga)
   // dan PENDAMPINGAN (pendampingan anak pra-ajudikasi). Keduanya tidak
@@ -848,7 +854,7 @@ function migrateV18() {
   upsertMaster('ref_upt_aph', 'ref-upt-aph.json', ['nama', 'jenis']);
   upsertMaster('ref_pendidikan', 'ref-pendidikan.json', ['nama', 'urutan']);
   upsertMaster('ref_pekerjaan', 'ref-pekerjaan.json', ['nama']);
-  upsertMaster('ref_hubungan', 'ref-hubungan.json', ['nama']);
+  upsertMaster('ref_hubungan', 'ref-hubungan.json', ['nama', 'urutan']);
   try {
     db.prepare(`UPDATE ref_jenis_litmas SET jenis='Asesmen' WHERE jenis='Assesment'`).run();
     const seed = bacaJson('ref-jenis-litmas.json');
@@ -2708,6 +2714,144 @@ function migrateV168() {
   } catch (e) { console.log('Migrasi v1.68 dilewati:', e.message); }
 }
 migrateV168();
+
+// v1.69 — Hubungan Penjamin Bersih (Fayhsa 15 Des 2026 22:01 WIB):
+// referensi hubungan 49 baris dobel makna ('Anak Kandung' vs 'Anak
+// Kandung Klien', 'Tante' vs 'Bibi', sepupu/ipar bertingkat, sufiks
+// 'Klien'/'Anak') digabung jadi satu label satu makna. Daftar kanonis
+// ringkas di bawah = satu-satunya daftar dropdown (seed
+// db/ref-hubungan.json sama persis); label yang maknanya memang beda
+// dan benar-benar dipakai dipertahankan (Ayah/Ibu Tiri, Ayah Angkat,
+// Saudara Tiri, Keponakan, Pihak Yayasan, Pengacara, Pembimbing
+// Kemasyarakatan). Nilai teks lama di luar peta varian (mis. pekerjaan
+// yang nyasar ke kolom hubungan) TIDAK diubah/dihapus — tetap terbaca.
+const HUBUNGAN_KANONIS_V169 = ["Suami", "Istri", "Ayah", "Ibu", "Orang Tua", "Ayah Tiri", "Ibu Tiri", "Ayah Angkat", "Ibu Angkat", "Anak Kandung", "Anak Tiri", "Kakak", "Adik", "Saudara Kandung", "Saudara Tiri", "Kakek", "Nenek", "Cucu", "Paman", "Bibi", "Keponakan", "Sepupu", "Mertua", "Menantu", "Ipar", "Wali", "Tetangga", "Teman", "Keluarga Lainnya", "Pihak Yayasan", "Pengacara", "Pembimbing Kemasyarakatan", "Lainnya"];
+const PETA_VARIAN_HUBUNGAN_V169 = {
+  "ayah kandung": "Ayah",
+  "ibu kandung": "Ibu",
+  "bapak kandung": "Ayah",
+  "bapak": "Ayah",
+  "ayah kandung klien": "Ayah",
+  "ibu kandung klien": "Ibu",
+  "ayah anak": "Ayah",
+  "ibu anak": "Ibu",
+  "ayah klien": "Ayah",
+  "ibu klien": "Ibu",
+  "orangtua": "Orang Tua",
+  "ayah sambung": "Ayah Tiri",
+  "ibu sambung": "Ibu Tiri",
+  "anak": "Anak Kandung",
+  "anak klien": "Anak Kandung",
+  "anak kandung klien": "Anak Kandung",
+  "kakak kandung": "Kakak",
+  "adik kandung": "Adik",
+  "kakak klien": "Kakak",
+  "adik klien": "Adik",
+  "kakak kandung klien": "Kakak",
+  "adik kandung klien": "Adik",
+  "adik kandungg": "Adik",
+  "adik kandungg klien": "Adik",
+  "adi kandung": "Adik",
+  "adik akndung": "Adik",
+  "adek kandung": "Adik",
+  "kkakak kandung": "Kakak",
+  "kakakk kandung klien": "Kakak",
+  "kakak kanndung": "Kakak",
+  "kakak kandung kandung": "Kakak",
+  "saudara": "Saudara Kandung",
+  "kakek kandung": "Kakek",
+  "nenek kandung": "Nenek",
+  "nenek anak": "Nenek",
+  "kakek anak": "Kakek",
+  "tante": "Bibi",
+  "tante klien": "Bibi",
+  "bibi klien": "Bibi",
+  "bibi kandug": "Bibi",
+  "paman klien": "Paman",
+  "paman anak": "Paman",
+  "kakak sepupu": "Sepupu",
+  "adik sepupu": "Sepupu",
+  "saudara sepupu": "Sepupu",
+  "sepupu klien": "Sepupu",
+  "sepupuh": "Sepupu",
+  "kakak kandung sepupu": "Sepupu",
+  "ibu mertua": "Mertua",
+  "ayah mertua": "Mertua",
+  "anak menantu": "Menantu",
+  "kakak ipar": "Ipar",
+  "adik ipar": "Ipar",
+  "saudara ipar": "Ipar",
+  "kakak ipar klien": "Ipar",
+  "adik ipar klien": "Ipar",
+  "saudara istri": "Ipar",
+  "saudara dari istri": "Ipar",
+  "saudara suami": "Ipar",
+  "saudara dari suami": "Ipar",
+  "istri klien": "Istri",
+  "suami klien": "Suami",
+  "isteri": "Istri",
+  "isteri klien": "Istri",
+  "istrii": "Istri",
+  "ibu kandungt": "Ibu",
+  "ibu kamdung": "Ibu",
+  "keluarga": "Keluarga Lainnya",
+  "keluarga/sahabat": "Keluarga Lainnya",
+  "sahabat": "Teman",
+  "yayasan": "Pihak Yayasan",
+  "ketua yayasan": "Pihak Yayasan",
+  "pengelola yayasan": "Pihak Yayasan",
+  "pengelola yayasan rumah sebaya": "Pihak Yayasan",
+  "penanggung jawab yayasan": "Pihak Yayasan",
+  "pihak yayasan narwastu": "Pihak Yayasan",
+  "pengacara klien": "Pengacara",
+  "pk": "Pembimbing Kemasyarakatan",
+  "pk bapas": "Pembimbing Kemasyarakatan",
+  "pk bapas jakarta barat": "Pembimbing Kemasyarakatan",
+  "petugas pk bapas kelas i jakarta barat": "Pembimbing Kemasyarakatan",
+  "petugas pembimbing kemasyarakatan pertama": "Pembimbing Kemasyarakatan",
+};
+// Varian dikenal -> label kanonis; label kanonis -> ejaan bakunya;
+// teks lain dikembalikan apa adanya (isian bebas tetap boleh).
+function kanonisHubunganPenjamin(nilai) {
+  if (nilai === null || nilai === undefined) return nilai;
+  const asli = String(nilai).trim();
+  if (!asli) return nilai;
+  const kunci = asli.toLowerCase().replace(/\s+/g, ' ');
+  if (PETA_VARIAN_HUBUNGAN_V169[kunci]) return PETA_VARIAN_HUBUNGAN_V169[kunci];
+  const baku = HUBUNGAN_KANONIS_V169.find(n => n.toLowerCase() === kunci);
+  return baku || nilai;
+}
+function migrateV169() {
+  try {
+    const kolHub = db.prepare('PRAGMA table_info(ref_hubungan)').all().map(c => c.name);
+    if (!kolHub.length) return;
+    if (!kolHub.includes('urutan')) db.exec('ALTER TABLE ref_hubungan ADD COLUMN urutan INTEGER NOT NULL DEFAULT 999');
+    let refTambah = 0, refHapus = 0;
+    const remap = { penjamin: 0, klien: 0, litmas: 0 };
+    jalankanTransaksi(() => {
+      const ins = db.prepare('INSERT OR IGNORE INTO ref_hubungan (nama, urutan) VALUES (?, ?)');
+      const updUrutan = db.prepare('UPDATE ref_hubungan SET urutan=? WHERE LOWER(TRIM(nama))=LOWER(?)');
+      HUBUNGAN_KANONIS_V169.forEach((nama, i) => { refTambah += ins.run(nama, i + 1).changes; updUrutan.run(i + 1, nama); });
+      // Teks hubungan tersimpan dipindah ke label kanonis (penjamin +
+      // salinan klien + salinan Litmas). Baris penjamin tidak dihapus.
+      const kolomTeks = [['penjamin', 'hubungan'], ['klien', 'penjamin_hubungan'], ['litmas', 'penjamin_hubungan']];
+      for (const [tabel, kolom] of kolomTeks) {
+        const cols = db.prepare(`PRAGMA table_info(${tabel})`).all().map(c => c.name);
+        if (!cols.includes(kolom)) continue;
+        const upd = db.prepare(`UPDATE ${tabel} SET ${kolom}=? WHERE LOWER(TRIM(${kolom}))=LOWER(?) AND ${kolom}<>?`);
+        for (const [varian, kanonis] of Object.entries(PETA_VARIAN_HUBUNGAN_V169)) remap[tabel] += upd.run(kanonis, varian, kanonis).changes;
+        for (const kanonis of HUBUNGAN_KANONIS_V169) remap[tabel] += upd.run(kanonis, kanonis, kanonis).changes;
+      }
+      // Baris referensi varian digabung (dihapus dari daftar); baris
+      // buatan Admin TU di luar peta varian tidak disentuh.
+      const del = db.prepare('DELETE FROM ref_hubungan WHERE LOWER(TRIM(nama))=LOWER(?)');
+      for (const varian of Object.keys(PETA_VARIAN_HUBUNGAN_V169)) refHapus += del.run(varian).changes;
+    });
+    const totalRemap = remap.penjamin + remap.klien + remap.litmas;
+    if (refTambah || refHapus || totalRemap) console.log(`Migrasi v1.69: hubungan penjamin bersih — referensi tambah ${refTambah}, varian digabung ${refHapus}, teks dipindah penjamin ${remap.penjamin}, klien ${remap.klien}, Litmas ${remap.litmas}`);
+  } catch (e) { console.log('Migrasi v1.69 dilewati:', e.message); }
+}
+migrateV169();
 // v1.55 — mandatory seragam: satu helper penolakan isian wajib untuk
 // data BARU (data lama/impor tidak ditolak retroaktif). Pesan satu
 // pola "<Label> wajib diisi/dipilih" + daftar wajib_kurang supaya UI
@@ -6164,7 +6308,7 @@ const REF_BARU = {
   'upt-aph': { table: 'ref_upt_aph', cols: ['nama', 'jenis'], order: 'nama', searchCols: ['nama'] },
   'pendidikan': { table: 'ref_pendidikan', cols: ['nama', 'urutan'], order: 'urutan, id', searchCols: ['nama'] },
   'pekerjaan': { table: 'ref_pekerjaan', cols: ['nama'], order: 'nama', searchCols: ['nama'] },
-  'hubungan': { table: 'ref_hubungan', cols: ['nama'], order: 'id', searchCols: ['nama'] },
+  'hubungan': { table: 'ref_hubungan', cols: ['nama', 'urutan'], order: 'urutan, id', searchCols: ['nama'] },
   'jenis-litmas': { table: 'ref_jenis_litmas', cols: ['kelompok', 'jenis', 'kode', 'nama_litmas'], order: 'kelompok, id', searchCols: ['jenis', 'kode', 'nama_litmas'] },
   // v1.22 — penerbit dasar hukum (Q4): dikelola ADMIN_TU lewat Data Referensi.
   'penerbit-dasar-hukum': { table: 'ref_penerbit_dasar_hukum', cols: ['nama'], order: 'id', searchCols: ['nama'] },
@@ -6200,6 +6344,11 @@ function cekDuplikatRef(key, cfg, b, excludeId) {
   }
   const nama = norm(b.nama);
   if (!nama) return null;
+  // v1.69 — varian hubungan yang sudah digabung tidak boleh lahir lagi
+  // sebagai baris referensi baru; arahkan ke label kanonisnya.
+  if (key === 'hubungan' && PETA_VARIAN_HUBUNGAN_V169[nama.replace(/\s+/g, ' ')]) {
+    return 'Hubungan "' + b.nama + '" sudah tercakup sebagai "' + PETA_VARIAN_HUBUNGAN_V169[nama.replace(/\s+/g, ' ')] + '" — pakai label itu.';
+  }
   const dupe = db.prepare(`SELECT id FROM ${cfg.table} WHERE LOWER(TRIM(nama))=LOWER(TRIM(?)) AND id<>?`).get(b.nama, excludeId || 0);
   return dupe ? 'Nama "' + b.nama + '" sudah ada di ' + key + '.' : null;
 }
@@ -7014,7 +7163,7 @@ function buatKlienInternal(payload, user, opsi = {}) {
     // penjamin (satu sumber), bukan salinan klien.penjamin_*.
     if (opsi.penjaminBebas !== false && b.penjamin_nama && String(b.penjamin_nama).trim()) {
       db.prepare("INSERT INTO penjamin (klien_id,nama,hubungan,no_telp,status,dibuat_oleh,tgl_daftar) VALUES (?,?,?,?, 'Aktif',?,?)")
-        .run(sid(id), String(b.penjamin_nama).trim(), b.penjamin_hubungan || null, b.penjamin_hp || null, sid(user.id), hariIniLocal());
+        .run(sid(id), String(b.penjamin_nama).trim(), kanonisHubunganPenjamin(b.penjamin_hubungan) || null, b.penjamin_hp || null, sid(user.id), hariIniLocal());
     }
     // v1.54 — ikatan registrasi wizard dalam transaksi yang sama:
     // klien lahir + terikat registrasi atomik, tidak ada klien
@@ -7952,8 +8101,10 @@ app.post('/api/litmas', requireAuth, requireRegistrasi('litmas', 'buat'), (req, 
     if (aktifAda && String(aktifAda.nama).trim().toLowerCase() === String(b.penjamin_nama).trim().toLowerCase()) {
       penjaminLitmas = aktifAda;
     } else {
+      const galatNikLitmas = galatNikPenjamin(b.penjamin_ktp);
+      if (galatNikLitmas) return res.status(400).json({ error: galatNikLitmas });
       const infoPj = db.prepare('INSERT INTO penjamin (klien_id,nama,hubungan,tempat_lahir,alamat,no_telp,no_ktp,no_kk,status,dibuat_oleh,tgl_daftar) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
-        .run(sid(k.id), String(b.penjamin_nama).trim(), b.penjamin_hubungan || null, b.penjamin_tempat_tgl_lahir || null,
+        .run(sid(k.id), String(b.penjamin_nama).trim(), kanonisHubunganPenjamin(b.penjamin_hubungan) || null, b.penjamin_tempat_tgl_lahir || null,
           b.penjamin_alamat || null, b.penjamin_telp || null, b.penjamin_ktp || null, b.penjamin_kk || null,
           'Aktif', sid(req.user.id), hariIniLocal()); // v1.56 identitas saja, tanpa surat kesiapan
       nonaktifkanPenjaminLain(k.id, infoPj.lastInsertRowid);
@@ -11201,17 +11352,8 @@ const VARIAN_REF = {
   // v1.8.1 (jawaban Fayhsa 14:50): ejaan lain UPT yang sama bendanya.
   upt_aph: { 'lapas anak wanita kelas ii b tangerang': 'Lapas Anak Wanita Tangerang',
     'bapas kelas ii serang': 'Bapas Serang', 'polsek taman sari': 'Polsek Metro Taman Sari' },
-  // v1.8: varian ejaan/typo hubungan penjamin -> entri kanonis.
-  hubungan: {
-    'adik kandungg': 'Adik Kandung', 'adi kandung': 'Adik Kandung',
-    'kakak kandung klien': 'Kakak Kandung', 'adik kandungg klien': 'Adik Kandung',
-    isteri: 'Istri', sepupuh: 'Sepupu', 'bapak kandung': 'Ayah Kandung',
-    'kakak klien': 'Kakak', 'adik klien': 'Adik', 'ibu klien': 'Ibu',
-    'anak klien': 'Anak', 'anak kandung klien': 'Anak Kandung',
-    yayasan: 'Pihak Yayasan', 'ayah sambung': 'Ayah Tiri',
-    ipar: 'Saudara Ipar', 'kakek kandung': 'Kakek', 'ayah mertua': 'Mertua',
-    'kakak ipar klien': 'Kakak Ipar', 'paman klien': 'Paman',
-  },
+  // v1.69 — varian hubungan -> label kanonis bersih (satu peta dengan migrasi).
+  hubungan: PETA_VARIAN_HUBUNGAN_V169,
 };
 const REF_MASTER_TABLES = { pendidikan: 'ref_pendidikan', pekerjaan: 'ref_pekerjaan', upt_aph: 'ref_upt_aph', hubungan: 'ref_hubungan' };
 // Cocokkan nilai sumber ke referensi master (case-insensitive + spasi +
@@ -13654,8 +13796,19 @@ const FIELD_PENJAMIN_DILUAR_IDENTITAS_V156 = [
   'no_surat_kesiapan', 'tgl_surat_kesiapan',
   'kesiapan_penjamin', 'no_surat_permohonan', 'tgl_surat_permohonan',
 ];
+// v1.69 — NIK penjamin 16 digit angka saja bila diisi (Fayhsa
+// 15 Des 2026). Nilai lama yang tidak valid dan tidak diubah tetap
+// diterima apa adanya supaya form lain tidak terkunci karenanya.
+function galatNikPenjamin(nilai, nilaiLama) {
+  if (nilai === undefined || nilai === null || String(nilai).trim() === '') return null;
+  const v = String(nilai).trim();
+  if (nilaiLama !== undefined && v === String(nilaiLama || '').trim()) return null;
+  return /^\d{16}$/.test(v) ? null : 'No KTP penjamin harus 16 digit angka.';
+}
 function bersihkanPayloadPenjamin(b) {
   const out = { ...(b || {}) };
+  // v1.69 — varian hubungan dikenal disimpan sebagai label kanonis.
+  if (out.hubungan !== undefined && out.hubungan !== null) out.hubungan = kanonisHubunganPenjamin(out.hubungan);
   for (const f of FIELD_PENJAMIN_DILUAR_IDENTITAS_V156) delete out[f];
   return out;
 }
@@ -13673,6 +13826,8 @@ function tambahPenjaminInternalTx(klienId, payload, user) {
   const b = bersihkanPayloadPenjamin(payload);
   const kurangPj = wajibKurang(b, [['nama', 'Nama penjamin'], ['hubungan', 'Hubungan dengan klien']]);
   if (kurangPj.length) lemparWajib(kurangPj);
+  const galatNik = galatNikPenjamin(b.no_ktp);
+  if (galatNik) throw { status: 400, error: galatNik };
   const status = b.status || 'Aktif';
   if (!['Aktif', 'Tidak Aktif'].includes(status)) throw { status: 400, error: 'status harus Aktif atau Tidak Aktif' };
   // v1.54 — idempoten wizard: penjamin Aktif nama+HP sama persis
@@ -13737,6 +13892,8 @@ app.put('/api/klien/:id/penjamin/:pid', requireAuth, requireRegistrasi('registra
     { nama: b.nama !== undefined ? b.nama : p.nama, hubungan: b.hubungan !== undefined ? b.hubungan : p.hubungan },
     [['nama', 'Nama penjamin'], ['hubungan', 'Hubungan dengan klien']]);
   if ((b.nama !== undefined || b.hubungan !== undefined) && kurangPjUbah.length) return tolakWajib(res, kurangPjUbah);
+  const galatNikUbah = galatNikPenjamin(b.no_ktp, p.no_ktp);
+  if (galatNikUbah) return res.status(400).json({ error: galatNikUbah });
   const sets = [], vals = [];
   for (const f of fields) if (b[f] !== undefined) { sets.push(`${f}=?`); vals.push(b[f] === '' ? null : b[f]); }
   // v1.51+v1.56 — field permohonan/surat kesiapan kiriman diabaikan (bersihkanPayloadPenjamin): data lama tetap terbaca riwayat, tidak dibuat/diubah baru.

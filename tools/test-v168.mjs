@@ -22,9 +22,9 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.68',
+cek('APP_VERSION tepat satu definisi = v1.69',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.68';"));
+  && app.includes("const APP_VERSION = 'v1.69';"));
 cek('definisi v1.68 di AGENTS.md sebelum Sebelum push, akar tercatat',
   agents.indexOf('## Definisi v1.68') >= 0
   && agents.indexOf('## Definisi v1.68') < agents.indexOf('## Sebelum push')
@@ -204,7 +204,7 @@ try {
       pend.ok && jumlah(pend.json) === 42 && pek.ok && jumlah(pek.json) === 130,
       `pend=${jumlah(pend.json)} pek=${jumlah(pek.json)}`);
     cek(`${nama}: hubungan + penerbit berisi`,
-      hub.ok && jumlah(hub.json) >= 40 && pen.ok && jumlah(pen.json) >= 9,
+      hub.ok && jumlah(hub.json) === 33 && pen.ok && jumlah(pen.json) >= 9,
       `hub=${jumlah(hub.json)} pen=${jumlah(pen.json)}`);
     cek(`${nama}: UPT/APH utuh 649 (tidak terpotong 500)`,
       upt.ok && jumlah(upt.json) === 649 && upt.json.total === 649,
