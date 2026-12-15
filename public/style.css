@@ -1117,3 +1117,21 @@ a.btn-link{display:inline-flex;align-items:center;text-decoration:none}
   .checklist-langkah li{font-size:13.5px}
   .langkah-tugas .meta{overflow-wrap:anywhere}
 }
+
+/* ---------- v1.68 — Dropdown Seragam Berisi ----------
+   Panel dropdown saran (pengganti datalist native) memakai kotak,
+   item, panah, dan token --dd-* yang sama dengan select biasa dan
+   dropdown bisa-diketik (v1.55). Wadah yang membuka panel diangkat
+   di atas kartu/modal sesudahnya; panel membuka ke atas bila ruang
+   bawah sempit supaya tidak terpotong di HP. */
+.dd-saran-input{width:100%}
+.card:has(.ss-wrap.terbuka),.wizard-body:has(.ss-wrap.terbuka),
+.modal:has(.ss-wrap.terbuka),.toolbar:has(.ss-wrap.terbuka),
+.ref-toolbar:has(.ss-wrap.terbuka),.picker-wrap:has(.klien-saran:not(.hidden)){
+  position:relative;z-index:95}
+.ss-wrap.terbuka{z-index:95}
+.ss-wrap.ke-atas .ss-list{top:auto;bottom:calc(100% + var(--dd-list-jarak))}
+@media(max-width:640px){
+  .ss-list,.klien-saran{max-height:min(300px,55dvh)}
+  .ss-item,.klien-saran-item,.dd-item{min-height:44px}
+}

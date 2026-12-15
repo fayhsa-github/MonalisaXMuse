@@ -27,9 +27,9 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.67',
+cek('APP_VERSION tepat satu definisi = v1.68',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.67';"));
+  && app.includes("const APP_VERSION = 'v1.68';"));
 cek('definisi v1.63 ada di AGENTS.md sebelum bagian Sebelum push',
   agents.includes('## Definisi v1.63 — Referensi Konsisten + Berperan')
   && agents.indexOf('## Definisi v1.63') < agents.indexOf('## Sebelum push')
@@ -158,6 +158,20 @@ async function login(base, username, password) {
   return hasil;
 }
 async function api(base, cookie, method, url, body) {
+  // v1.68 — Assign Layanan baru wajib dokumen usulan: helper test
+  // lama mengunggah berkas usulan contoh dulu (perilaku baru memang
+  // ditolak tanpa lampiran; bukti penolakan ada di test-v168).
+  if (method === 'POST' && body && !body.dokumen_usulan_id) {
+    const mLay = url.match(/^\/api\/klien\/(\d+)\/layanan$/);
+    const kidUsulan = mLay ? mLay[1] : (url === '/api/registrasi/wizard-atomik' && body.layanan && body.klien_id ? body.klien_id : null);
+    if (kidUsulan) {
+      const fd = new FormData();
+      fd.append('file', new Blob(['%PDF-1.4 usulan uji'], { type: 'application/pdf' }), 'usulan-uji.pdf');
+      const up = await fetch(base + '/api/klien/' + kidUsulan + '/dokumen-usulan', { method: 'POST', headers: { Cookie: cookie }, body: fd });
+      const upJson = await up.json().catch(() => ({}));
+      if (up.ok && upJson.id) { if (mLay) body = { ...body, dokumen_usulan_id: upJson.id }; else body = { ...body, layanan: { ...body.layanan, dokumen_usulan_id: upJson.id } }; }
+    }
+  }
   const r = await fetch(base + url, {
     method, headers: { 'Content-Type': 'application/json', Cookie: cookie },
     body: body === undefined ? undefined : JSON.stringify(body),

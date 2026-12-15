@@ -2816,6 +2816,207 @@ detail internal di teks terlihat pengguna.
   unggah terpisah; regresi v158–v166 disesuaikan hanya kunci
   APP_VERSION.
 
+## Definisi v1.68 — Dropdown Seragam Berisi (APP_VERSION v1.68)
+
+Keluhan Fayhsa 15 Des 2026 21:06 WIB (screenshot Wizard Registrasi
+HP): dropdown tidak seragam seperti Agama (select asli), dropdown
+lain tidak ada list-nya — Pekerjaan/Pendidikan tampil placeholder
+kosong. Audit semua dropdown (135 `<select>`, 17 input datalist
+referensi + datalist inline pegawai/pelanggaran/unsur/pasal, picker
+klien/Litmas, searchable-select >=8 opsi v1.35, gaya satu token
+v1.55). Akar list kosong: (1) input+datalist native di HP tidak
+menampilkan daftar saat diketuk — baru menyarankan sesudah mengetik
+dengan gaya bawaan peramban, jadi terlihat kosong berplaceholder;
+(2) `loadRefs` lama 17 permintaan berurutan dan menu sudah bisa
+diklik sebelum selesai — wizard/form yang dibuka duluan dirender
+dari REFS kosong (select hanya placeholder, datalist belum dibuat)
+dan tidak diisi ulang sesudah referensi tiba; (3) endpoint
+`/api/ref-form/*` tanpa page/limit terpotong LIMIT 500, referensi
+UPT/APH 649 baris kehilangan ekornya diam-diam. Gerbang
+v1.47–v1.67 utuh; tanpa perubahan skema/data; tanpa detail internal
+di teks terlihat pengguna.
+
+1. **Dropdown saran satu gaya.** Semua `input[list]` (Pekerjaan,
+   Pendidikan, Hubungan, Kelurahan penjamin, Pemohon/Asal UPT-APH,
+   Bapas asal/tujuan, pangkat/jabatan/unit pegawai, jenis
+   pelanggaran, unsur kelompok, pasal tindak pidana, ubah data)
+   dibungkus panel daftar yang sama dengan select bisa-diketik
+   (token `--dd-*` v1.55, item sama): ketuk langsung membuka
+   seluruh daftar, mengetik menyaring, panah/Enter/Escape jalan,
+   panel membuka ke atas bila ruang bawah sempit dan wadah terbuka
+   diangkat di atas kartu/modal sesudahnya di HP. Isian bebas tetap
+   boleh — nilai lama di luar daftar tidak hilang; nilai terkirim
+   sama persis. Daftar dibaca ulang tiap panel dibuka; bila belum
+   termuat, panel memuat referensi lalu menggambar ulang tanpa
+   menutup form.
+2. **Referensi termuat sebelum form.** `loadRefs` paralel satu
+   janji bersama (`pastikanRefForm`): semua `/api/ref-form/*`
+   (wilayah, lapas/rutan, program, mitra, tindak pidana, UPT/APH,
+   pendidikan 42, pekerjaan 130, hubungan, jenis Litmas, penerbit,
+   alasan pencabutan) + daftar PK + jenis Litmas jalan bersamaan,
+   kunci yang gagal dicoba lagi pada panggilan berikutnya (tidak
+   kosong selamanya). Wizard Registrasi menunggu referensi sebelum
+   dirender; modal memicu muat di latar. Berlaku semua peran
+   termasuk PK (jalur form v1.63, menu Referensi tetap tertutup PK).
+   Batas potong endpoint form dinaikkan 500 → 5000 supaya daftar
+   dropdown utuh (UPT/APH 649 tampil semua, panel menampilkan 80
+   pertama + catatan ketik untuk menyaring).
+3. **List langsung satu sumber.** Agama satu daftar
+   (`AGAMA_LIST`/`agamaOptions`) untuk wizard klien, penjamin, dan
+   ubah data Perbaikan — nilai agama lama di luar daftar tetap
+   terpilih. Ubah data: Pekerjaan/Pendidikan/Hubungan/Pemohon/UPT
+   asal jadi dropdown saran referensi yang sama (bukan teks polos).
+   `opt()`/`opsiNamaRef()` (kelurahan, mitra, PK, penerbit):
+   nilai lama yang tidak ada di daftar tetap tampil terpilih;
+   daftar penerbit kosong berlabel jujur, bukan placeholder diam.
+   Placeholder saran seragam "Pilih / ketik …".
+4. **Searchable select dipertahankan.** Select >=8 opsi tetap bisa
+   diketik (v1.35), kini panelnya ikut membuka ke atas, batas tampil
+   80 + catatan jumlah, `aria-expanded` sinkron saat ditutup dari
+   luar. Select yang diisi async dari data (antrean sidang, calon
+   anev, pelanggaran terkait, tahun) tetap placeholder jujur
+   "Memuat…/— Pilih —" sampai datanya tiba, lalu ikut searchable
+   bila >=8 opsi.
+5. **Pasal & Asal Lapas/Rutan termasuk.** Dropdown Pasal (tindak
+   pidana) panel saran yang sama: ketuk langsung berisi daftar
+   referensi, ketik nomor pasal atau nama tindak pidana menyaring,
+   pilih mengisi pasal + tautan referensi. Asal Lapas/Rutan daftar
+   khusus UPT pemasyarakatan (Lapas/Rutan/LPKA dari referensi
+   UPT/APH yang sama, bukan seluruh APH) di wizard dan ubah data;
+   Pemohon tetap daftar UPT/APH penuh.
+6. **Satu field perkara.** Keluhan lanjutan Fayhsa: perkara dan
+   tindak pidana kenapa dua, pasal juga dua field. Audit: wizard
+   Data Klien dan form Litmas punya empat isian satu hal — Tindak
+   pidana (otomatis), Pasal, Perkara utama, UU/KUHP; Profil 360/
+   cetak/pendampingan menampilkan empat baris; ubah data Perbaikan
+   tiga field teks; modal Ubah Data Perkara malah tanpa field
+   pasal. Kini satu field **Pasal & tindak pidana** per konteks
+   (wizard, Litmas, Ubah Data Perkara, Perbaikan): satu dropdown
+   referensi, tindak pidana/UU/kategori turunan server dari baris
+   terpilih. Pemetaan lama → tunggal: `pasal` + `ref_tindak_pidana_id`
+   = field tunggal; `tindak_pidana_id`/`kategori_tindak_pidana`/`uu`
+   turunan referensi; `perkara_utama` (perkara utama/juncto CSV)
+   tidak lagi diisi form baru tetapi nilai lama tetap tersimpan,
+   tampil berlabel "(data lama/juncto)" di Profil/cetak/pendampingan
+   dan sebagai catatan lama di form, tidak ditimpa simpan form
+   (field tidak dikirim). Backfill migrasi v1.68 menautkan
+   `ref_tindak_pidana_id` yang kosong dari pasal/UU/nama perkara
+   lama yang cocok persis; teks lama tidak diubah, yang ambigu
+   dibiarkan. Kolom lama tidak dihapus. Referensi master tindak
+   pidana tetap memuat perkara/tindak_pidana/nama_baku sebagai
+   kolom pencarian/label historis (bukan field form klien).
+7. **Tanggal tahapan pidana lengkap berlabel benar.** Set yang
+   sama di wizard Data Klien, Assign Layanan, Ubah Assign, form
+   Litmas, dan Profil 360: **Mulai Ditahan, 1/3 Masa Pidana,
+   1/2 Masa Pidana, 2/3 Masa Pidana (manual dari surat Lapas),
+   Ekspirasi (tanggal akhir)**. Tanggal mulai/akhir ambigu di
+   wizard Data Klien diganti set ini (ekspirasi = `tgl_akhir`,
+   tahapan tersimpan di kedudukan; periode pembimbingan tetap
+   tanggal mulai layanan di Assign). 2/3 MANUAL dari surat Lapas,
+   dilarang dihitung otomatis di mana pun; tahapan lain mengikuti
+   aturan existing (manual dari surat, urutan divalidasi server),
+   tidak ada hitungan baru. Nilai lama tetap tampil; kosong tidak
+   menghapus tahapan lama.
+8. **Penunjukan PK di langkah Assign Layanan saja.** Wizard
+   registrasi tiga langkah: Data Klien → Penjamin → Assign
+   Layanan + Penunjukan PK; langkah Penunjukan PK terpisah
+   dihapus. Pilih PK/jenis tugas/deskripsi/tenggat ada di langkah
+   Assign; tombol utama assign + penunjukan + selesai satu klik
+   (PK wajib dipilih sebelum assign), tombol kedua assign saja
+   untuk menambah layanan lain lalu selesai dari langkah yang
+   sama. Sprint/WA pengingat tetap terpicu satu kali dari
+   penunjukan itu (satu pintu v1.50: data/tugas/sprint/WA orang
+   sama), gerbang Registrasi tetap, tahap turunan registrasi
+   (LAYANAN → PK_DITUGASKAN → SELESAI) tidak berubah.
+9. **Dokumen usulan wajib saat Assign Layanan.** Mandatory UI +
+   server untuk assign baru: tanpa lampiran assign ditolak pesan
+   jelas. Berkas (PDF/JPG/PNG maks 10 MB, pola dokumen existing)
+   diunggah satu pintu sebagai jenis khusus Dokumen Usulan,
+   tersimpan di dokumen klien, tertaut episode (kedudukan +
+   Litmas bila ada), tampil di tab Dokumen Profil Klien 360 dan
+   baris episode Riwayat Kedudukan; satu dokumen satu episode.
+   Assign lama/historis, ubah assign, dan impor tidak dikunci
+   mundur. Helper test lama v158–v167 mengunggah usulan contoh
+   sebelum assign; bukti penolakan tanpa lampiran di test-v168.
+10. **Penjamin wajib klien dulu, satu penjamin aktif.** Penjamin
+    hanya bisa didaftarkan sesudah klien dipilih/terdaftar:
+    gerbang UI (wizard, Profil Klien 360) dan server (API menolak
+    penjamin tanpa klien sah berpesan jelas). Klien yang sudah
+    punya penjamin bisa ditambah penjamin, tetapi satu saja yang
+    aktif: penjamin baru/dipilih jadi aktif, yang lama jadi
+    riwayat Tidak Aktif (tidak dihapus), ditegakkan atomik di
+    semua jalur tambah/pilih penjamin lama; label Aktif vs
+    Tidak Aktif (riwayat) jelas di Profil Klien 360 dan wizard.
+11. **Tab wizard bebas diklik.** Tab Klien, Penjamin, Layanan
+    bisa diklik bolak-balik tanpa terkunci urutan/isian
+    sebelumnya; isian belum tersimpan tidak hilang saat pindah
+    tab. Validasi ditegakkan saat simpan/assign — termasuk
+    penjamin wajib klien dipilih dan dokumen usulan wajib saat
+    assign: tab boleh dibuka dan isian disiapkan, simpan yang
+    ditolak berarahan bila syarat belum terpenuhi.
+12. `APP_VERSION` v1.67 → v1.68, satu sumber di public/app.js.
+- Uji: `node tools/test-v168.mjs` (statis komponen saran/paralel/
+  agama satu sumber/nilai lama, sandbox: ref-form PK+Registrasi
+  pendidikan 42/pekerjaan 130/hubungan/UPT-APH 649 utuh/penerbit/
+  wilayah/mitra/program/jenis Litmas berisi, menu Referensi PK
+  tetap 403); Playwright HP 390x844 wizard Pekerjaan/Pendidikan
+  ketuk berisi + pilih + ketik saring, penjamin, panel tidak
+  ketimpa kartu, screenshot v168-*.png (termasuk Pasal berisi, Asal Lapas/Rutan,
+tahapan pidana); bukti satu field perkara + data lama utuh +
+backfill + tahapan tersimpan; regresi v158–v167
+  disesuaikan hanya kunci APP_VERSION.
+
+### Penyesuaian v1.68 — Perkara & program hanya di Assign Layanan (Fayhsa 15 Des 2026 21:40 WIB, APP_VERSION tetap v1.68)
+
+- **Satu field satu tempat.** Semua field perkara/program — lama
+  pidana, perkara lain (+rincian perkara tambahan 1–2), Pasal &
+  tindak pidana (satu field v1.68, tindak/UU/kategori otomatis),
+  jenis program, asal UPT (Lapas/Rutan), vonis pidana, nomor +
+  tanggal putusan, no register Lapas/Rutan, denda, subsider pidana,
+  uang pengganti, subsider uang pengganti, Mulai Ditahan, 1/3, 1/2,
+  2/3 (manual surat Lapas), Ekspirasi — HANYA di langkah Assign
+  Layanan wizard. Data Klien tinggal identitas + alamat (residivis/
+  riwayat medis tetap identitas). Perkara utama/UU lama tetap data
+  lama terbaca (catatan lama), tidak jadi field baru.
+- **Jenis program turunan jenis layanan** di Assign (ditampilkan,
+  bukan pilihan kedua yang bisa tidak selaras); jam + mitra kerja
+  sosial dan masa + jenis pengawasan kondisional programnya di
+  langkah yang sama. Klien baru wizard lahir tanpa program
+  (`jenis_program=''`, kolom lama NOT NULL) dan tanpa kedudukan
+  bayangan — episode + program lahir sekali di Assign
+  (`aktifkanKedudukan` menyelaraskan `klien.jenis_program`). Jalur
+  historis/impor/perbaikan yang mengirim program tidak berubah.
+  Penjamin wajib mengikuti jenis layanan terpilih/program klien lama.
+- **Di dalam Assign tidak ada field dobel** (audit Fayhsa lanjutan):
+  Pemohon satu-satunya di Penyerahan Berkas (Pemohon Litmas +
+  Asal permintaan dobel dihapus; pemohon yang sama mengisi
+  pemohon Litmas + asal permintaan pendampingan di server); nomor/
+  tanggal surat masuk, surat permintaan, dan surat pelimpahan
+  masing-masing sekali (field surat permintaan/pelimpahan yang
+  nyasar di modal Ubah Assign — termasuk referensi `jenis` tak
+  terdefinisi yang membuat modal itu gagal dibuka — dipindah ke
+  Assign). Tanggal mulai layanan ≠ Mulai Ditahan; Ekspirasi ≠
+  tanggal akhir After Care (kondisional); nomor dasar hukum
+  (SK/penetapan, kondisional) ≠ nomor putusan perkara.
+- **Simpan satu tempat, prefill data lama.** Assign/Ubah Assign
+  menyimpan field perkara ke kolom klien yang sama lewat
+  `simpanPerkaraKlien` (kunci tidak dikirim = data lama utuh; kosong
+  sengaja = dikosongkan; perkara_utama lama tidak ditimpa);
+  ekspirasi juga ke `klien.tgl_akhir`, tahapan ke kedudukan episode.
+  Form Assign terisi prefill dari data klien lama + tahapan
+  kedudukan terakhir, jadi klien lama yang di-assign layanan baru
+  tidak kehilangan perkara. Modal Ubah Data Perkara Profil 360
+  memakai set yang sama untuk koreksi (termasuk lama pidana/asal/
+  vonis/putusan/perkara lain). Mandatory/dokumen usulan wajib/
+  penunjukan PK di Assign tidak berubah; 2/3 tetap manual.
+- Uji: `tools/test-v168.mjs` diperluas (statis Data Klien bersih +
+  Assign tanpa dobel, sandbox klien tanpa program → assign perkara
+  lengkap tersimpan → assign berikutnya tanpa kunci perkara tidak
+  menghapus data lama); Playwright HP `test-v168b-hp.mjs`
+  (Data Klien tanpa perkara, Assign lengkap label/id unik + assign
+  + penunjukan tersimpan, prefill klien lama, screenshot v168b-*.png);
+  regresi v158–v167.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari
