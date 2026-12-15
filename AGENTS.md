@@ -2489,6 +2489,83 @@ tanpa detail internal di teks terlihat pengguna.
   tampilan tab/toolbar/tabel HP); regresi v158–v162 disesuaikan
   hanya kunci APP_VERSION dan ekspektasi yang tersupersede v1.63.
 
+## Definisi v1.64 — Profil Saya: Foto + Data Kontak (APP_VERSION v1.64)
+
+Permintaan Fayhsa 15 Des 2026: user login bisa upload foto profil dan
+mengubah data dirinya yang bisa berubah sewaktu-waktu (nomor HP,
+email, dan sejenisnya). Tambahan Fayhsa 15 Des 2026 17:25 WIB di
+paket yang sama: tugas ad-hoc non-layanan ditutup (butir 7).
+Gerbang v1.47–v1.63 utuh selain butir 7 yang menutup ad-hoc v1.50;
+dashboard tidak berubah; tanpa detail internal di teks terlihat
+pengguna.
+
+1. **Menu Profil Saya** dari dropdown badge user (Profil, pola
+   v1.22): modal Profil Saya memuat foto profil, data kepegawaian
+   baca-saja, form Data Kontak Saya, dan Ganti Password existing.
+   Foto tampil di badge topbar + sidebar + Profil Saya; belum ada
+   foto = avatar inisial seperti sebelumnya.
+2. **Foto profil sendiri.** Unggah/ganti/hapus lewat
+   `POST/DELETE /api/profil/foto`, disajikan `GET /api/profil/foto`
+   hanya untuk akun login (tidak ada endpoint foto user lain).
+   JPG/PNG/WebP maks 5 MB (tepat 5 MB diterima, lebih ditolak),
+   tanda awal berkas diperiksa (pola foto
+   klien v1.59). Berkas di `uploads/` pola existing; kolom
+   `users.foto_path`/`foto_mime`/`foto_diubah_pada` (migrasi
+   idempoten `migrateV164` + `db/schema.sql`); `foto_url` di
+   `/api/me` + `/api/profil` berpenanda versi supaya badge langsung
+   berganti. Ganti foto menghapus berkas lama, hapus foto melepas
+   kolom + berkas (tidak ada riwayat dokumen foto profil).
+3. **Data kontak boleh diubah sendiri** lewat `GET/PUT /api/profil`
+   (hanya akun login, tanpa parameter id user lain; id orang lain
+   ditolak): nomor HP `users.no_telp` (pola v1.59 8–15 angka boleh
+   diawali +, dinormalisasi seperti Manajemen User sehingga
+   pengingat WhatsApp langsung memakai nomor baru), email umum
+   `users.email` (kolom baru, beda dari `email_google` draft sprint
+   v1.37 yang juga boleh diubah sendiri), dan alamat domisili
+   `users.alamat` (kolom baru). Email divalidasi formatnya; field
+   boleh dikosongkan; isian tidak dikenal ditolak.
+4. **Data kepegawaian tidak bisa diubah sendiri**: nama resmi, NIP,
+   peran, seksi, jabatan, jabatan fungsional, pangkat/golongan,
+   bagian, username, dan status aktif tampil baca-saja dan tetap
+   dikelola Admin TU lewat Manajemen User (yang tidak berubah,
+   daftar user kini ikut membawa email/alamat terkini); server
+   menolak 400 bila field itu dikirim berubah ke endpoint profil.
+5. **Audit**: perubahan kontak/foto tercatat di aktivitas (siapa,
+   kapan, field yang berubah) tanpa nilai kontaknya.
+6. `APP_VERSION` v1.63 → v1.64, satu sumber di public/app.js.
+7. **Tugas ad-hoc non-layanan ditutup** (tambahan Fayhsa 15 Des 2026
+   17:25 WIB, menutup jalur ad-hoc v1.50): tugas hanya lahir dari
+   layanan terdaftar — assign layanan + penunjukan PK wizard
+   Registrasi. Tombol/modal/form "+ Tugas Ad-hoc" di menu Tugas PK
+   dihapus; server menolak `POST /api/tugas` tanpa tautan
+   layanan/episode terdaftar untuk semua peran termasuk Kepala dan
+   Admin TU, berarahan wizard. `registrasi_id` saja bukan layanan:
+   tanpa litmas/kedudukan kiriman, registrasi wajib sudah terikat
+   klien tugas itu dan sudah punya kedudukan (assign layanan
+   tercatat) — registrasi belum terikat klien / belum assign
+   ditolak; wizard selesaikan tetap jalan sesudah assign layanan.
+   Kepala baca-saja mutlak di Tugas PK: matriks `tugas-pk`
+   Kepala/Kasi/Kasubsi lain lihat saja (aturan inti, baris matriks/
+   fungsi lama yang melanggar diperbaiki saat start, tidak bisa
+   dibuka lewat menu Hak Akses/fungsi), tombol Alihkan hanya tugas
+   layanan untuk Bagian Registrasi/Admin TU, alih penunjukan resmi
+   tetap hanya Bagian Registrasi/Admin TU. Data tugas ad-hoc lama
+   TIDAK dihapus massal: tetap tampil berlabel "Ad-hoc
+   (non-layanan, riwayat)" di Tugas PK/Tugas Saya/Profil Klien 360,
+   tidak bisa dibuat baru dan tidak bisa dialihkan lagi; PK pemilik
+   tetap bisa menandai status tugas lamanya selesai.
+- Uji: `node tools/test-v164.mjs` (login user, unggah foto valid
+  tampil di API/badge + berkas tersaji, berkas bukan gambar dan
+  >5 MB ditolak, ganti/hapus foto, ubah HP/email/email Google/
+  alamat tersimpan + terbaca `/api/me`, email/HP tidak valid
+  ditolak, percobaan ubah peran/NIP/jabatan/nama ditolak dan tidak
+  berubah, profil/foto orang lain tidak bisa diakses, Admin TU
+  tetap kelola user seperti semula, migrasi kolom di DB lama;
+  Kepala/Admin TU/Registrasi buat tugas ad-hoc ditolak, form/menu
+  ad-hoc hilang, penunjukan dari layanan terdaftar tetap jalan,
+  tugas ad-hoc lama tampil riwayat dan tidak bisa dialihkan);
+  regresi v158–v163 disesuaikan hanya kunci APP_VERSION.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

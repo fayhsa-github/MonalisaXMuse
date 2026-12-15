@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.63';
+const APP_VERSION = 'v1.64';
 // v1.46 — identitas instansi (Multi-Bapas) dari config server
 // (window.INSTANSI, disajikan sebelum app.js; pola hari-libur-skb).
 // Semua teks/kop/footer/wilayah/peta membaca dari sini — tidak ada
@@ -184,6 +184,19 @@ function avatarKlienHTML(k, ukuran = 'sm') {
   const url = k && (k.foto_url || (k.foto && k.foto.url));
   if (url) return `<img class="avatar ${ukuran} avatar-foto" src="${esc(url)}" alt="Foto ${esc(k.nama || 'klien')}" loading="lazy">`;
   return `<div class="avatar ${ukuran} ${avClass(k && k.nama)}">${initials(k && k.nama)}</div>`;
+}
+// v1.64 — foto profil user login tampil di badge topbar + sidebar +
+// Profil Saya; belum ada foto = avatar inisial seperti sebelumnya.
+function avatarSayaHTML(ukuran = 'sm') {
+  if (ME && ME.foto_url) return `<img src="${esc(ME.foto_url)}" alt="Foto ${esc(ME.nama || 'saya')}">`;
+  return esc(initials(ME && ME.nama));
+}
+function pasangAvatarSaya() {
+  const cls = avClass(ME && ME.nama);
+  const side = document.getElementById('sideAvatar');
+  const top = document.getElementById('topAvatar');
+  if (side) { side.innerHTML = avatarSayaHTML(''); side.className = 'avatar ' + cls; }
+  if (top) { top.innerHTML = avatarSayaHTML('sm'); top.className = 'avatar sm ' + cls; }
 }
 function riwayatNoHpHTML(k) {
   const rows = (k && k.riwayat_no_hp) || [];
@@ -515,17 +528,58 @@ document.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { const dd = document.getElementById('userDropdown'); if (dd && !dd.classList.contains('hidden')) toggleUserMenu(null, false); }
 });
-function openProfilModal() {
+// v1.64 — Profil Saya: foto profil + data kontak yang bisa diubah
+// sendiri (nomor HP, email, email Google, alamat domisili); data
+// kepegawaian baca-saja (diubah Admin TU). Gerbang sesungguhnya di
+// server (/api/profil hanya akun login).
+async function openProfilModal() {
   toggleUserMenu(null, false);
+  try {
+    const d = await api('/api/profil');
+    if (d && d.user) { ME = { ...ME, ...d.user }; pasangAvatarSaya(); }
+  } catch (e) { /* pakai data sesi yang sudah ada */ }
+  renderProfilModal();
+}
+function renderProfilModal() {
   const m = ME || {};
+  const fotoBesar = m.foto_url
+    ? `<img class="avatar lg avatar-foto" src="${esc(m.foto_url)}" alt="Foto ${esc(m.nama || 'saya')}">`
+    : `<div class="avatar lg ${avClass(m.nama)}">${initials(m.nama)}</div>`;
   openModal('Profil Saya',
-    `<dl class="kv">
+    `<div class="profile-head" style="margin-bottom:12px">
+      <div>${fotoBesar}</div>
+      <div class="grow"><h2 style="margin:0">${esc(m.nama || '-')}</h2>
+        <div class="meta">${esc(m.peran_label || m.peran || '-')}${m.seksi ? ' • ' + esc(seksiLabel(m.seksi)) : ''}</div>
+        <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+          <label class="ghost sm" style="cursor:pointer;display:inline-flex;align-items:center;padding:6px 12px;border:1px solid var(--line);border-radius:999px">${m.foto_url ? 'Ganti Foto' : 'Unggah Foto'}<input type="file" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="unggahFotoProfil(this)"></label>
+          ${m.foto_url ? '<button type="button" class="ghost sm" onclick="hapusFotoProfil()">Hapus Foto</button>' : ''}
+        </div>
+        <div class="muted small" style="margin-top:6px">Gambar JPG/PNG/WebP, maks 5 MB.</div>
+      </div>
+    </div>
+    <dl class="kv">
       <dt>Nama</dt><dd><b>${esc(m.nama || '-')}</b></dd>
       <dt>NIP</dt><dd>${esc(m.nip || '-')}</dd>
       <dt>Peran</dt><dd>${esc(m.peran_label || m.peran || '-')}</dd>
-      <dt>Seksi</dt><dd>${esc(m.seksi || '-')}</dd>
-      <dt>Jabatan</dt><dd>${esc(m.jabatan || m.pangkat_golongan || '-')}</dd>
+      <dt>Seksi</dt><dd>${esc(seksiLabel(m.seksi) || '-')}</dd>
+      ${m.jabatan_fungsional_label ? `<dt>Jabatan fungsional</dt><dd>${esc(m.jabatan_fungsional_label)}</dd>` : ''}
+      ${m.pangkat_golongan ? `<dt>Pangkat/Golongan</dt><dd>${esc(m.pangkat_golongan)}</dd>` : ''}
+      ${m.jabatan ? `<dt>Jabatan</dt><dd>${esc(m.jabatan)}</dd>` : ''}
+      ${m.bagian ? `<dt>Bagian</dt><dd>${esc(m.bagian)}</dd>` : ''}
     </dl>
+    <p class="muted small">Data kepegawaian di atas diubah oleh Admin TU bila perlu diperbaiki.</p>
+    <div class="divider"></div>
+    <h3>Data Kontak Saya</h3>
+    <form id="profilKontakForm" onsubmit="event.preventDefault(); submitProfilKontak();">
+      <div class="form-grid">
+        <div><label>Nomor HP (WhatsApp)</label><input id="mProfilNoTelp" type="tel" inputmode="tel" autocomplete="tel" placeholder="cth: 081234567890" value="${esc(m.no_telp || '')}"></div>
+        <div><label>Email</label><input id="mProfilEmail" type="email" autocomplete="email" placeholder="cth: nama@contoh.com" value="${esc(m.email || '')}"></div>
+        <div><label>Email Google (draft sprint)</label><input id="mProfilEmailGoogle" type="email" placeholder="cth: nama@gmail.com" value="${esc(m.email_google || '')}"></div>
+        <div><label>Alamat domisili</label><input id="mProfilAlamat" autocomplete="street-address" placeholder="Alamat tempat tinggal saat ini" value="${esc(m.alamat || '')}"></div>
+      </div>
+      <div id="profilKontakMsg"></div>
+      <div style="margin-top:10px"><button type="submit" class="primary">Simpan Data Kontak</button></div>
+    </form>
     <div class="divider"></div>
     <h3>Ganti Password</h3>
     <form id="profilPwForm" onsubmit="event.preventDefault(); submitProfilPw();">
@@ -533,8 +587,51 @@ function openProfilModal() {
       <label>Password baru <span class="req">*</span> <span class="muted">(min. 6 karakter)</span></label><input id="mProfilPwBaru" type="password" autocomplete="new-password" required>
       <label>Ulangi password baru <span class="req">*</span></label><input id="mProfilPwBaru2" type="password" autocomplete="new-password" required>
       <div id="profilPwMsg"></div>
+      <div style="margin-top:10px"><button type="submit" class="primary">Simpan Password Baru</button></div>
     </form>`,
-    `<button class="ghost" onclick="closeModal()">Tutup</button><button class="primary" onclick="document.getElementById('profilPwForm').requestSubmit()">Simpan Password Baru</button>`);
+    `<button class="ghost" onclick="closeModal()">Tutup</button>`);
+}
+async function submitProfilKontak() {
+  const msg = $('#profilKontakMsg');
+  try {
+    const d = await api('/api/profil', { method: 'PUT', body: JSON.stringify({
+      no_telp: $('#mProfilNoTelp').value.trim(),
+      email: $('#mProfilEmail').value.trim(),
+      email_google: $('#mProfilEmailGoogle').value.trim(),
+      alamat: $('#mProfilAlamat').value.trim(),
+    }) });
+    if (d && d.user) ME = { ...ME, ...d.user };
+    pasangAvatarSaya();
+    renderProfilModal();
+    const msg2 = $('#profilKontakMsg');
+    if (msg2) msg2.innerHTML = '<div class="ok">Data kontak tersimpan.</div>';
+    toast('Data kontak tersimpan.');
+  } catch (e) { if (msg) msg.innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; }
+}
+async function unggahFotoProfil(input) {
+  const f = input && input.files && input.files[0];
+  if (!f) return;
+  const fd = new FormData(); fd.append('file', f);
+  try {
+    const r = await fetch('/api/profil/foto', { method: 'POST', body: fd });
+    const t = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(t.error || 'Foto gagal diunggah');
+    if (t.user) ME = { ...ME, ...t.user };
+    pasangAvatarSaya();
+    renderProfilModal();
+    toast('Foto profil tersimpan.');
+  } catch (e) { toast(e.message, 'err'); }
+  finally { if (input) input.value = ''; }
+}
+async function hapusFotoProfil() {
+  if (!confirm('Hapus foto profil Anda? Badge akan kembali menampilkan inisial nama.')) return;
+  try {
+    const d = await api('/api/profil/foto', { method: 'DELETE' });
+    if (d && d.user) ME = { ...ME, ...d.user };
+    pasangAvatarSaya();
+    renderProfilModal();
+    toast('Foto profil dihapus.');
+  } catch (e) { toast(e.message, 'err'); }
 }
 async function submitProfilPw() {
   const baru = $('#mProfilPwBaru').value, ulang = $('#mProfilPwBaru2').value;
@@ -813,9 +910,7 @@ async function start() {
   $('#userInfo').textContent = ME.nama;
   $('#userRole').textContent = ME.peran_label + ' • ' + seksiLabel(ME.seksi);
   $('#topUser').textContent = ME.nama;
-  const av = initials(ME.nama), cls = avClass(ME.nama);
-  $('#sideAvatar').textContent = av; $('#sideAvatar').className = 'avatar ' + cls;
-  $('#topAvatar').textContent = av; $('#topAvatar').className = 'avatar sm ' + cls;
+  pasangAvatarSaya(); // v1.64 foto profil / inisial di sidebar + topbar
   // v1.7 — matriks hak akses dimuat dulu supaya menu dirender sesuai hak user.
   // v1.10 — fungsi tugas yang dipegang ikut dimuat (chip "Fungsi saya").
   await loadHakAksesSaya(); await loadFungsiSaya(); bangunNav();
@@ -3803,7 +3898,7 @@ function renderUsersList() {
   const saya = ME ? ME.id : null;
   if (!rows.length) { box.innerHTML = '<p class="muted">Tidak ada user yang cocok dengan filter.</p>'; return; }
   box.innerHTML = `<div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>User</th><th>NIP</th><th>Pangkat/Golongan</th><th>Jabatan Struktural</th><th>Unit Kerja</th><th>Peran (Hak Akses)</th><th>Fungsi Tugas</th><th>Seksi</th><th>Status</th>${bisaUbah ? '<th></th>' : ''}</tr></thead><tbody>
-  ${rows.map(u => `<tr><td><div class="cell-name"><div class="avatar sm ${avClass(u.nama)}">${initials(u.nama)}</div><div><b>${esc(u.nama)}</b><span>@${esc(u.username)}${u.no_telp ? ' • ' + esc(u.no_telp) : ''}${u.email_google ? ' • ' + esc(u.email_google) : ''}</span></div></div></td>
+  ${rows.map(u => `<tr><td><div class="cell-name"><div class="avatar sm ${avClass(u.nama)}">${initials(u.nama)}</div><div><b>${esc(u.nama)}</b><span>@${esc(u.username)}${u.no_telp ? ' • ' + esc(u.no_telp) : ''}${u.email ? ' • ' + esc(u.email) : ''}${u.email_google ? ' • ' + esc(u.email_google) : ''}</span></div></div></td>
     <td>${u.nip ? esc(u.nip) : '<span class="badge warn">Belum diisi</span>'}</td>
     <td>${u.pangkat_golongan ? esc(u.pangkat_golongan) : '<span class="muted">—</span>'}</td>
     <td>${u.jabatan ? esc(u.jabatan) : '<span class="muted">—</span>'}</td>
@@ -6670,7 +6765,7 @@ function renderTugasSayaTable() {
   // handler semua tombol sama persis seperti sebelumnya.
   el.innerHTML = rows.map(t => { const d = daysUntil(t.deadline); const desk = deskripsiTugasBersih(t); return `<div class="list-row tugas-row">
     <div class="grow tugas-isi">
-      <div class="tugas-judul"><b>${esc(t.jenis_tugas)}</b> <span class="badge ${t.sifat_tugas === 'AD_HOC' ? 'slate' : 'info'}">${esc(t.sifat_label || (t.sifat_tugas === 'AD_HOC' ? 'Ad-hoc (non-layanan)' : 'Penunjukan PK (layanan)'))}</span>${tugasStatusBadge(t.status)}${t.pengingat_terakhir ? pengingatBadge(t.pengingat_terakhir) : ''}${t.fonnte_aktif === 0 ? fonnteNonaktifBadge(0) : ''}</div>
+      <div class="tugas-judul"><b>${esc(t.jenis_tugas)}</b> <span class="badge ${t.sifat_tugas === 'AD_HOC' ? 'slate' : 'info'}">${esc(t.sifat_label || (t.sifat_tugas === 'AD_HOC' ? 'Ad-hoc (non-layanan, riwayat)' : 'Penunjukan PK (layanan)'))}</span>${tugasStatusBadge(t.status)}${t.pengingat_terakhir ? pengingatBadge(t.pengingat_terakhir) : ''}${t.fonnte_aktif === 0 ? fonnteNonaktifBadge(0) : ''}</div>
       <div class="meta"><button class="linklike" onclick="show('profil',${t.klien_id})">${esc(t.klien_nama || '-')}</button>${noRegTampil(t) ? ` • ${esc(noRegTampil(t))}` : ''} • Tenggat ${fmtTgl(t.deadline)}${d !== null && d < 0 && t.status !== 'SELESAI' ? ` <span class="badge danger">Lewat ${-d} hari</span>` : ''}</div>
       ${desk ? `<div class="meta">${esc(desk)}</div>` : ''}
     </div>
@@ -6688,8 +6783,7 @@ let TUGPK_ROWS = [];
 async function renderTugasPK(v) {
   v.innerHTML = `
   <div class="card anim-in-1">
-    <div class="card-head"><div><h2>Tugas PK</h2><p class="muted" style="margin:0">Tugas Penunjukan PK dari Bagian Registrasi dan Admin TU, alih tugas resmi, dan tugas ad-hoc non-layanan berlabel jelas.</p></div>
-    <button class="gold" onclick="openBuatTugasModal()">+ Tugas Ad-hoc</button></div>
+    <div class="card-head"><div><h2>Tugas PK</h2><p class="muted" style="margin:0">Tugas hanya lahir dari layanan terdaftar (assign layanan + penunjukan PK wizard Registrasi). Tugas ad-hoc lama tampil sebagai riwayat.</p></div></div>
     <div class="toolbar">
       <div class="search"><input placeholder="Cari nama klien / jenis tugas…" value="${esc(TUGPK.q)}" oninput="TUGPK.q=this.value; debounced('tugpk', renderTugasPKTable)"></div>
       <select onchange="TUGPK.pk_id=this.value; loadTugasPKList()"><option value="">Semua PK</option>${PKLIST.map(p => `<option value="${p.id}" ${String(TUGPK.pk_id) === String(p.id) ? 'selected' : ''}>${esc(p.nama)}</option>`).join('')}</select>
@@ -6717,20 +6811,20 @@ function renderTugasPKTable() {
   if (!rows.length) { el.innerHTML = emptyState('📋', 'Tidak ada tugas yang cocok', 'Coba ubah kata kunci atau hapus filter PK / status.'); return; }
   el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Jenis Tugas</th><th>Klien</th><th>PK</th><th>Tenggat</th><th>Status</th><th></th></tr></thead><tbody>
   ${rows.map(t => { const d = daysUntil(t.deadline); return `<tr>
-    <td><b>${esc(t.jenis_tugas)}</b> <span class="badge ${t.sifat_tugas === 'AD_HOC' ? 'slate' : 'info'}">${esc(t.sifat_label || (t.sifat_tugas === 'AD_HOC' ? 'Ad-hoc (non-layanan)' : 'Penunjukan PK (layanan)'))}</span>${t.deskripsi ? `<br><span class="muted small">${esc(t.deskripsi)}</span>` : ''}</td>
+    <td><b>${esc(t.jenis_tugas)}</b> <span class="badge ${t.sifat_tugas === 'AD_HOC' ? 'slate' : 'info'}">${esc(t.sifat_label || (t.sifat_tugas === 'AD_HOC' ? 'Ad-hoc (non-layanan, riwayat)' : 'Penunjukan PK (layanan)'))}</span>${t.deskripsi ? `<br><span class="muted small">${esc(t.deskripsi)}</span>` : ''}</td>
     <td><button class="linklike" onclick="show('profil',${t.klien_id})">${esc(t.klien_nama || '-')}</button><br><span class="muted small">${esc(noRegTampil(t))}</span></td>
     <td>${esc(t.pk_nama || '-')}</td>
     <td>${fmtTgl(t.deadline)}${d !== null && d < 0 && t.status !== 'SELESAI' ? `<br><span class="badge danger">Lewat ${-d} hari</span>` : ''}</td>
     <td>${tugasStatusBadge(t.status)}</td>
-    <td>${t.status !== 'SELESAI' ? `<button class="ghost sm" onclick="openAlihTugasModal(${t.id})">⇄ Alihkan</button>` : ''}</td></tr>`; }).join('')}
+    <td>${t.status !== 'SELESAI' && t.sifat_tugas !== 'AD_HOC' && bisaBagianRegistrasi() ? `<button class="ghost sm" onclick="openAlihTugasModal(${t.id})">⇄ Alihkan</button>` : ''}</td></tr>`; }).join('')}
   </tbody></table></div>`;
 }
 function openAlihTugasModal(id) {
   const t = TUGPK_ROWS.find(x => x.id === id);
   if (!t) { toast('Tugas tidak ditemukan.', 'err'); return; }
-  openModal((t.sifat_tugas === 'AD_HOC' ? 'Alihkan Tugas Ad-hoc — ' : 'Alih Penunjukan PK — ') + (t.jenis_tugas || ''),
+  openModal('Alih Penunjukan PK — ' + (t.jenis_tugas || ''),
     `<form id="alihForm" onsubmit="event.preventDefault(); submitAlihTugas(${t.id})">
-      <p class="muted small">Klien: <b>${esc(t.klien_nama || '-')}</b> • PK saat ini: <b>${esc(t.pk_nama || '-')}</b>${t.sifat_tugas === 'AD_HOC' ? ' • Tugas ad-hoc (non-layanan)' : ' • Alih resmi memperbarui tugas, klien, Litmas, kedudukan, dan surat draft sekaligus.'}</p>
+      <p class="muted small">Klien: <b>${esc(t.klien_nama || '-')}</b> • PK saat ini: <b>${esc(t.pk_nama || '-')}</b> • Alih resmi memperbarui tugas, klien, Litmas, kedudukan, dan surat draft sekaligus.</p>
       <label>PK baru <span class="req">*</span></label><select id="mAlihPk">${PKLIST.map(p => `<option value="${p.id}" ${String(t.pk_id) === String(p.id) ? 'selected' : ''}>${esc(p.nama)} (${esc(seksiLabel(p.seksi))})</option>`).join('')}</select>
       <label>Alasan pengalihan <span class="req">*</span></label><textarea id="mAlihAlasan" rows="3" placeholder="Alasan pengalihan tugas…" required></textarea>
     </form>`,
@@ -6747,33 +6841,6 @@ async function submitAlihTugas(id) {
     loadTugasPKList();
   } catch (e) { toast(e.message, 'err'); }
 }
-function openBuatTugasModal() {
-  openModal('Tugas Ad-hoc (Non-layanan)',
-    `<form id="buatTugasForm" onsubmit="event.preventDefault(); submitBuatTugas()">
-      ${klienPickerHTML('tgNew', 'Klien <span class="req">*</span>')}
-      <label>PK yang ditugaskan <span class="req">*</span></label><select id="mTgPk"><option value="">— Pilih PK —</option>${PKLIST.map(p => `<option value="${p.id}">${esc(p.nama)} (${esc(seksiLabel(p.seksi))})</option>`).join('')}</select>
-      <p class="hint">Tugas ad-hoc non-layanan: tidak mengubah Penunjukan PK klien/Litmas dan tidak menerbitkan sprint/pengingat. Tugas layanan dibuat lewat Penunjukan PK di wizard Registrasi.</p>
-      <label>Jenis tugas ad-hoc <span class="req">*</span></label><input id="mTgJenis" placeholder="cth: Antar berkas ke pengadilan" required>
-      <label>Deskripsi tugas</label><textarea id="mTgDeskripsi" rows="3" placeholder="Uraian tugas untuk PK…"></textarea>
-      <label>Tenggat</label><input id="mTgTenggat" type="date" value="${tambahHariKerja(todayISO(0), 7)}">
-    </form>`,
-    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('buatTugasForm').requestSubmit()">Tambah Tugas Ad-hoc</button>`);
-}
-async function submitBuatTugas() {
-  const kid = pickedKlien('tgNew');
-  const pkId = $('#mTgPk').value;
-  const jenis = $('#mTgJenis').value.trim();
-  if (!kid) { toast('Pilih klien dulu (Cari → pilih dari daftar).', 'err'); return; }
-  if (!pkId) { toast('Pilih PK dulu.', 'err'); return; }
-  if (!jenis) { toast('Jenis tugas wajib diisi.', 'err'); return; }
-  const body = { pk_id: Number(pkId), klien_id: Number(kid), jenis_tugas: jenis, sifat_tugas: 'AD_HOC', deskripsi: $('#mTgDeskripsi').value.trim() || null, deadline: $('#mTgTenggat').value || null };
-  try {
-    await api('/api/tugas', { method: 'POST', body: JSON.stringify(body) });
-    closeModal(); toast('Tugas ad-hoc (non-layanan) dibuat untuk PK.');
-    loadTugasPKList();
-  } catch (e) { toast(e.message, 'err'); }
-}
-
 /* ---------- Profil Klien 360 v1.4: Penjamin & Tugas PK ---------- */
 // v1.56 — form penjamin terkait identitas saja: tidak ada field
 // permohonan/surat kesiapan penjamin (urusan Lapas/Rutan);

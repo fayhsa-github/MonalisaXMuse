@@ -687,7 +687,7 @@ const MODUL_HAK_AKSES = [
   { kode: 'pengawasan', label: 'Pengawasan', deskripsi: 'Pengawasan berkala/insidentil/berbasis risiko/terpadu + 5 langkah', menu: 'pengawasan', cakupan: 'Buat/Ubah: pengawasan, langkah prosedur & pemanggilan.' },
   { kode: 'tahap', label: 'Tahap & Re-assessment', deskripsi: 'Tahapan 1/4–3/4, klasifikasi risiko & program pengakhiran', menu: 'tahap', cakupan: 'Lihat: tampil di menu. Transisi tahap tetap terbuka.' },
   { kode: 'kelompok', label: 'Kelompok Layanan', deskripsi: 'Kelompok Layanan Bimbingan Integrasi (pemerintah setempat)', menu: 'kelompok', cakupan: 'Buat/Ubah: kelompok, anggota, rapat & info keberadaan klien.' },
-  { kode: 'tugas-pk', label: 'Tugas PK', deskripsi: 'Semua tugas PK: penugasan, pengalihan & pembuatan tugas', menu: 'tugas-pk', cakupan: 'Buat: membuat tugas PK. Ubah status/pengalihan tetap logika internal PUT /api/tugas/:id.' },
+  { kode: 'tugas-pk', label: 'Tugas PK', deskripsi: 'Semua tugas PK dari layanan terdaftar: penunjukan & pengalihan resmi', menu: 'tugas-pk', cakupan: 'Buat/Ubah: penunjukan PK dari layanan terdaftar hanya Bagian Registrasi dan Admin TU; Kepala/Kasi/Kasubsi lain hanya melihat. Tugas ad-hoc non-layanan ditutup (data lama tampil riwayat).' }, // v1.64
   { kode: 'bimker', label: 'Bimbingan Kerja', deskripsi: 'Asesmen kemandirian, program, penempatan & mitra', menu: 'bimker', cakupan: 'Buat: asesmen kerja. Program & penempatan tetap terbuka.' },
   { kode: 'pelanggaran', label: 'Pelanggaran & Pencabutan', deskripsi: 'Pelanggaran, pemanggilan, usulan pencabutan & DPO', menu: 'pelanggaran', cakupan: 'Buat: Tim Pengawasan Kerja Sosial. Usulan pencabutan tetap terbuka; jenjang/penghentian/DPO tetap aturan khusus.' },
   { kode: 'laporan', label: 'Laporan & Statistik', deskripsi: 'Rekap bulanan, Buku Registrasi & penutupan tahunan', menu: 'laporan', cakupan: 'Buat: penutupan Buku Registrasi tahunan.' },
@@ -726,7 +726,7 @@ const HAK_AKSES_DEFAULT = {
   'pengawasan':  { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 1, 1, 0], 'KASUBSI_REGISTRASI': [1, 0, 0, 0], 'KASUBSI_BIMKEMAS': [1, 1, 1, 0], 'KASUBSI_BIMKER': [1, 0, 0, 0], 'PK': [1, 1, 1, 0], 'ADMIN_TU': [1, 1, 1, 0] },
   'tahap':       { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 1, 1, 0], 'KASUBSI_REGISTRASI': [1, 1, 1, 0], 'KASUBSI_BIMKEMAS': [1, 1, 1, 0], 'KASUBSI_BIMKER': [1, 1, 1, 0], 'PK': [1, 1, 1, 0], 'ADMIN_TU': [1, 1, 1, 0] },
   'kelompok':    { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 1, 1, 0], 'KASUBSI_REGISTRASI': [1, 0, 0, 0], 'KASUBSI_BIMKEMAS': [1, 1, 1, 0], 'KASUBSI_BIMKER': [1, 0, 0, 0], 'PK': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 0] },
-  'tugas-pk':    { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 1, 1, 0], 'KASUBSI_REGISTRASI': [1, 1, 1, 0], 'KASUBSI_BIMKEMAS': [1, 1, 1, 0], 'KASUBSI_BIMKER': [1, 1, 1, 0], 'PK': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 0] },
+  'tugas-pk':    { 'KEPALA': [1, 0, 0, 0], 'KASI': [1, 0, 0, 0], 'KASUBSI_REGISTRASI': [1, 1, 1, 0], 'KASUBSI_BIMKEMAS': [1, 0, 0, 0], 'KASUBSI_BIMKER': [1, 0, 0, 0], 'PK': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 0] }, // v1.64: tugas ad-hoc ditutup; Kepala/pejabat hanya melihat, penunjukan layanan hanya Bagian Registrasi/Admin TU
   'bimker':      { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 1, 1, 0], 'KASUBSI_REGISTRASI': [1, 0, 0, 0], 'KASUBSI_BIMKEMAS': [1, 0, 0, 0], 'KASUBSI_BIMKER': [1, 1, 1, 0], 'PK': [1, 1, 1, 0], 'ADMIN_TU': [1, 1, 1, 0] },
   'pelanggaran': { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 1, 1, 0], 'KASUBSI_REGISTRASI': [1, 0, 0, 0], 'KASUBSI_BIMKEMAS': [1, 1, 1, 0], 'KASUBSI_BIMKER': [1, 0, 0, 0], 'PK': [1, 1, 1, 0], 'ADMIN_TU': [1, 1, 1, 0] },
   'laporan':     { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 0, 0, 0], 'KASUBSI_REGISTRASI': [1, 0, 0, 0], 'KASUBSI_BIMKEMAS': [1, 0, 0, 0], 'KASUBSI_BIMKER': [1, 0, 0, 0], 'PK': [1, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 0] },
@@ -763,6 +763,12 @@ const ATURAN_INTI_MATRIKS_V147 = {
   // Referensi. Pilihan dropdown form TIDAK lewat matriks ini (endpoint
   // baca form terpisah, semua user login) supaya form PK tetap jalan.
   referensi: { lihat: ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'ADMIN_TU'], buat: ['ADMIN_TU'], ubah: ['ADMIN_TU'], hapus: ['ADMIN_TU'] },
+  // v1.64 — Tugas ad-hoc non-layanan ditutup (Fayhsa 15 Des 2026):
+  // tugas hanya lahir dari layanan terdaftar lewat assign layanan +
+  // penunjukan PK wizard Registrasi. Kepala baca-saja mutlak di menu
+  // Tugas PK; buat/ubah (penunjukan/alih resmi) hanya Bagian
+  // Registrasi dan Admin TU, tidak bisa dibuka lewat matriks.
+  'tugas-pk': { buat: ['KASUBSI_REGISTRASI', 'ADMIN_TU'], ubah: ['KASUBSI_REGISTRASI', 'ADMIN_TU'], hapus: [] },
 };
 const KOLOM_AKSI_MATRIKS = { lihat: 'boleh_lihat', buat: 'boleh_buat', ubah: 'boleh_ubah', hapus: 'boleh_hapus' };
 function langgarAturanIntiMatriks(modul, peran, flags) {
@@ -1053,6 +1059,9 @@ function migrateV147() {
       if (['users', 'hak-akses'].includes(h.modul)) { submit = 0; edit = 0; }
       // v1.63 — Referensi lewat fungsi: tidak pernah buat/ubah; lihat
       // hanya Pejabat/Operator Registrasi (PK biasa tanpa menu).
+      // v1.64 — tugas-pk lewat fungsi: buat/ubah hanya Operator
+      // Registrasi (penunjukan layanan); fungsi lain lihat saja.
+      if (h.modul === 'tugas-pk' && kode !== 'OPERATOR_REGISTRASI') { submit = 0; edit = 0; }
       if (h.modul === 'referensi') {
         submit = 0; edit = 0;
         if (!['PEJABAT', 'OPERATOR_REGISTRASI'].includes(kode)) lihat = 0;
@@ -2583,6 +2592,26 @@ function migrateV159() {
   } catch (e) { console.log('Migrasi v1.59 dilewati:', e.message); }
 }
 migrateV159();
+// v1.64 — Profil Saya (permintaan Fayhsa 15 Des 2026): foto profil +
+// data kontak yang bisa diubah sendiri. Kolom baru di users: email
+// (email umum, beda dari email_google sprint v1.37), alamat (domisili
+// kontak), foto_path/foto_mime/foto_diubah_pada (berkas di uploads/
+// pola existing, nama berkas saja). Idempoten, berpenjaga kolom
+// (pelajaran v1.13); baris lama NULL, angka dashboard tidak berubah.
+function migrateV164() {
+  try {
+    const cols = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
+    if (!cols.length) return;
+    for (const [kolom, tipe] of [['email', 'TEXT'], ['alamat', 'TEXT'],
+        ['foto_path', 'TEXT'], ['foto_mime', 'TEXT'], ['foto_diubah_pada', 'TEXT']]) {
+      if (!cols.includes(kolom)) {
+        db.exec(`ALTER TABLE users ADD COLUMN ${kolom} ${tipe}`);
+        console.log(`Migrasi v1.64: users.${kolom} ditambahkan`);
+      }
+    }
+  } catch (e) { console.log('Migrasi v1.64 dilewati:', e.message); }
+}
+migrateV164();
 // v1.55 — mandatory seragam: satu helper penolakan isian wajib untuk
 // data BARU (data lama/impor tidak ditolak retroaktif). Pesan satu
 // pola "<Label> wajib diisi/dipilih" + daftar wajib_kurang supaya UI
@@ -4048,7 +4077,15 @@ seedUsers();
 
 // ---------- Helpers ----------
 const PERAN_LABEL = { KEPALA: 'Kepala Bapas', KASI: 'Kasi Bimbingan Klien', KASUBSI_REGISTRASI: 'Kasubsi Registrasi', KASUBSI_BIMKEMAS: 'Kasubsi Bimbingan Klien', KASUBSI_BIMKER: 'Kasubsi Bimbingan Kerja', PK: 'Pembimbing Kemasyarakatan', ADMIN_TU: 'Admin TU' };
-function pub(u) { return u ? { id: u.id, username: u.username, nip: u.nip || null, nama: u.nama, peran: u.peran, peran_label: PERAN_LABEL[u.peran], seksi: u.seksi, jabatan_fungsional: u.jabatan_fungsional || null, jabatan_fungsional_label: JABATAN_LABEL[u.jabatan_fungsional] || null, pangkat_golongan: u.pangkat_golongan || null, jabatan: u.jabatan || null, bagian: u.bagian || null, no_telp: u.no_telp || null, email_google: u.email_google || null, must_change_password: !!u.must_change_password } : null; }
+// v1.64 — foto profil sendiri disajikan hanya lewat /api/profil/foto
+// (akun login); foto_url membawa penanda versi supaya badge topbar/
+// sidebar langsung berganti sesudah unggah/ganti/hapus.
+function fotoProfilUrlV164(u) {
+  if (!u || !u.foto_path) return null;
+  const v = String(u.foto_diubah_pada || u.foto_path).replace(/[^0-9A-Za-z]/g, '');
+  return '/api/profil/foto?v=' + v;
+}
+function pub(u) { return u ? { id: u.id, username: u.username, nip: u.nip || null, nama: u.nama, peran: u.peran, peran_label: PERAN_LABEL[u.peran], seksi: u.seksi, jabatan_fungsional: u.jabatan_fungsional || null, jabatan_fungsional_label: JABATAN_LABEL[u.jabatan_fungsional] || null, pangkat_golongan: u.pangkat_golongan || null, jabatan: u.jabatan || null, bagian: u.bagian || null, no_telp: u.no_telp || null, email: u.email || null, email_google: u.email_google || null, alamat: u.alamat || null, foto_url: fotoProfilUrlV164(u), must_change_password: !!u.must_change_password } : null; }
 function logAkt(klienId, userId, aksi, detail) {
   db.prepare('INSERT INTO aktivitas (klien_id,user_id,aksi,detail) VALUES (?,?,?,?)').run(sid(klienId), sid(userId), aksi, detail || '');
 }
@@ -5474,6 +5511,163 @@ app.post('/api/change-password', requireAuth, (req, res) => {
   res.json({ ok: true });
 });
 
+// ---------- v1.64 — Profil Saya (foto + data kontak sendiri) ----------
+// Scope akun sendiri ditegakkan server: tidak ada parameter id user
+// lain di endpoint ini, jadi profil orang lain tidak bisa dibaca/
+// diubah lewat jalur ini. Yang boleh diubah sendiri hanya data
+// kontak yang wajar berubah sewaktu-waktu: nomor HP (users.no_telp,
+// langsung dipakai pengingat WhatsApp), email, email Google (draft
+// sprint), dan alamat domisili. Nama resmi/NIP/peran/seksi/jabatan/
+// jabatan fungsional/pangkat/bagian/username/aktif TIDAK bisa diubah
+// sendiri — tampil baca-saja, tetap Admin TU lewat Manajemen User;
+// server menolak 400 bila field itu dikirim berubah.
+const PROFIL_FIELD_KONTAK_V164 = ['no_telp', 'email', 'email_google', 'alamat'];
+const PROFIL_FIELD_TERLINDUNGI_V164 = {
+  nama: 'Nama', username: 'Username', nip: 'NIP', peran: 'Peran',
+  seksi: 'Seksi', jabatan: 'Jabatan', jabatan_fungsional: 'Jabatan fungsional',
+  pangkat_golongan: 'Pangkat/golongan', bagian: 'Bagian', aktif: 'Status aktif',
+  must_change_password: 'Status password', password_hash: 'Password',
+  foto_path: 'Foto profil', foto_mime: 'Foto profil',
+};
+app.get('/api/profil', requireAuth, (req, res) => res.json({ user: pub(req.user) }));
+app.put('/api/profil', requireAuth, (req, res) => {
+  const b = req.body || {};
+  if (typeof b !== 'object' || Array.isArray(b)) {
+    return res.status(400).json({ error: 'Data profil tidak valid' });
+  }
+  if (b.id !== undefined && Number(b.id) !== Number(req.user.id)) {
+    return res.status(403).json({ error: 'Profil hanya bisa diubah untuk akun Anda sendiri' });
+  }
+  for (const [field, label] of Object.entries(PROFIL_FIELD_TERLINDUNGI_V164)) {
+    if (b[field] === undefined) continue;
+    const dikirim = b[field] === null ? '' : String(b[field]).trim();
+    const sekarang = req.user[field] === null || req.user[field] === undefined
+      ? '' : String(req.user[field]).trim();
+    if (dikirim !== sekarang) {
+      return res.status(400).json({ error: `${label} tidak bisa diubah sendiri — hubungi Admin TU bila perlu diperbaiki.` });
+    }
+  }
+  for (const field of Object.keys(b)) {
+    if (field !== 'id' && !PROFIL_FIELD_KONTAK_V164.includes(field)
+        && !(field in PROFIL_FIELD_TERLINDUNGI_V164)) {
+      return res.status(400).json({ error: 'Ada isian profil yang tidak dikenal — muat ulang halaman lalu coba lagi.' });
+    }
+  }
+  const nilai = {};
+  if (b.no_telp !== undefined) {
+    if (b.no_telp === null || String(b.no_telp).trim() === '') nilai.no_telp = null;
+    else {
+      // Pola v1.59 (8–15 angka, boleh diawali +) lalu dinormalisasi
+      // seperti Manajemen User supaya pengingat WhatsApp langsung
+      // memakai nomor baru dalam bentuk yang sama.
+      const mentah = String(b.no_telp).trim().replace(/[\s.()-]/g, '');
+      const norm = /^\+?\d{8,15}$/.test(mentah) ? fonnte.normalisasiNoTelp(mentah) : null;
+      if (!norm) return res.status(400).json({ error: 'Nomor HP tidak valid — gunakan nomor HP Indonesia, contoh 0812xxxxxxxx.' });
+      nilai.no_telp = norm;
+    }
+  }
+  for (const [field, label] of [['email', 'Email'], ['email_google', 'Email Google']]) {
+    if (b[field] === undefined) continue;
+    if (b[field] === null || String(b[field]).trim() === '') nilai[field] = null;
+    else {
+      const norm = sprintApps.normalisasiEmailGoogle(b[field]);
+      if (!norm) return res.status(400).json({ error: `${label} tidak valid — isi alamat email lengkap, contoh nama@contoh.com.` });
+      nilai[field] = norm;
+    }
+  }
+  if (b.alamat !== undefined) {
+    const alamat = b.alamat === null ? '' : String(b.alamat).trim();
+    if (alamat.length > 255) return res.status(400).json({ error: 'Alamat terlalu panjang (maks 255 karakter).' });
+    nilai.alamat = alamat === '' ? null : alamat;
+  }
+  const berubah = Object.keys(nilai).filter(f =>
+    (nilai[f] || null) !== (req.user[f] || null));
+  if (berubah.length) {
+    const setSql = berubah.map(f => `${f}=?`).join(', ');
+    db.prepare(`UPDATE users SET ${setSql} WHERE id=?`)
+      .run(...berubah.map(f => nilai[f]), req.user.id);
+    // Audit: field yang berubah saja, tanpa nilai kontaknya.
+    logAkt(null, req.user.id, 'Profil saya diubah', 'field: ' + berubah.join(', '));
+  }
+  const segar = db.prepare('SELECT * FROM users WHERE id=?').get(req.user.id);
+  res.json({ ok: true, user: pub(segar), berubah });
+});
+// Foto profil: JPG/PNG/WebP maks 5 MB, tanda awal berkas diperiksa
+// (pola foto klien v1.59). Berkas di uploads/ pola existing; ganti
+// foto menghapus berkas lama (tidak ada riwayat dokumen foto profil),
+// hapus foto melepas kolom + berkasnya. Penyajian hanya akun sendiri.
+const uploadFotoProfil = multer({
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => cb(null, path.join(__dirname, 'uploads')),
+    filename: (req, file, cb) => {
+      const ext = file.mimetype === 'image/png' ? '.png' : file.mimetype === 'image/webp' ? '.webp' : '.jpg';
+      cb(null, `foto-profil-${String(req.user.id).replace(/[^0-9]/g, '')}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`);
+    },
+  }),
+  // Limit +1: berkas tepat 5 MB diterima, cek ukuran eksplisit di
+  // handler menolak yang lebih dari 5 MB (UI: tidak lebih dari 5 MB).
+  limits: { fileSize: 5 * 1024 * 1024 + 1 },
+  fileFilter: (req, file, cb) => {
+    const ok = ['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype);
+    cb(ok ? null : new Error('jenis file tidak didukung'), ok);
+  },
+});
+function hapusBerkasFotoProfilV164(namaFile) {
+  if (!namaFile) return;
+  try { fs.unlinkSync(path.join(__dirname, 'uploads', path.basename(String(namaFile)))); }
+  catch (e) { /* berkas sudah tidak ada — abaikan */ }
+}
+app.post('/api/profil/foto', requireAuth, (req, res, next) => {
+  uploadFotoProfil.single('file')(req, res, (err) => {
+    if (err) return res.status(400).json({ error: 'Foto tidak bisa diunggah — pastikan gambar JPG/PNG/WebP dan ukurannya tidak lebih dari 5 MB' });
+    next();
+  });
+}, (req, res) => {
+  const bersihkan = () => { if (req.file) hapusBerkasFotoProfilV164(req.file.filename); };
+  if (!req.file) return res.status(400).json({ error: 'Pilih berkas foto dulu (JPG/PNG/WebP, maks 5 MB)' });
+  if (req.file.size > 5 * 1024 * 1024) {
+    bersihkan();
+    return res.status(400).json({ error: 'Foto tidak bisa diunggah — pastikan gambar JPG/PNG/WebP dan ukurannya tidak lebih dari 5 MB' });
+  }
+  if (!fotoKlienGambarSahV159(req.file)) {
+    bersihkan();
+    return res.status(400).json({ error: 'Berkas itu bukan gambar JPG/PNG/WebP yang sah' });
+  }
+  try {
+    const lama = req.user.foto_path || null;
+    db.prepare("UPDATE users SET foto_path=?, foto_mime=?, foto_diubah_pada=strftime('%Y-%m-%d %H:%M:%f','now','localtime') WHERE id=?")
+      .run(req.file.filename, req.file.mimetype, req.user.id);
+    if (lama && lama !== req.file.filename) hapusBerkasFotoProfilV164(lama);
+    logAkt(null, req.user.id, 'Foto profil diunggah', req.file.mimetype);
+    const segar = db.prepare('SELECT * FROM users WHERE id=?').get(req.user.id);
+    res.json({ ok: true, user: pub(segar), foto_url: fotoProfilUrlV164(segar) });
+  } catch (e) {
+    bersihkan();
+    console.error('POST foto profil gagal:', e);
+    res.status(400).json({ error: 'Foto gagal disimpan. Coba lagi atau hubungi Admin TU.' });
+  }
+});
+app.get('/api/profil/foto', requireAuth, (req, res) => {
+  if (!req.user.foto_path) return res.status(404).send('Foto belum ada');
+  const berkas = path.join(__dirname, 'uploads', path.basename(String(req.user.foto_path)));
+  if (!fs.existsSync(berkas)) return res.status(404).send('Foto belum ada');
+  res.type(['image/jpeg', 'image/png', 'image/webp'].includes(req.user.foto_mime)
+    ? req.user.foto_mime : 'image/jpeg');
+  res.set('Cache-Control', 'no-store'); // foto profil akun sendiri
+  res.sendFile(berkas);
+});
+app.delete('/api/profil/foto', requireAuth, (req, res) => {
+  const lama = req.user.foto_path || null;
+  if (lama) {
+    db.prepare('UPDATE users SET foto_path=NULL, foto_mime=NULL, foto_diubah_pada=NULL WHERE id=?')
+      .run(req.user.id);
+    hapusBerkasFotoProfilV164(lama);
+    logAkt(null, req.user.id, 'Foto profil dihapus', '');
+  }
+  const segar = db.prepare('SELECT * FROM users WHERE id=?').get(req.user.id);
+  res.json({ ok: true, user: pub(segar), foto_url: null });
+});
+
 // v1.25 §8.1 — rincian Litmas (b)/(c) untuk Beranda + Laporan:
 // (b) Litmas yang kliennya sudah terdaftar pembimbingan;
 // (c) Litmas-only (klien TIDAK terdaftar pembimbingan). Masing-masing:
@@ -6002,7 +6196,7 @@ function kolomPegawai(v) {
 app.get('/api/users', requireAuth, requireMatrix('users', 'lihat', 'KEPALA', 'ADMIN_TU'), (req, res) => {
   // v1.10 — tiap user ikut membawa daftar fungsi tugas yang dipegang
   // (manual + otomatis dari jabatan), dipakai chip fungsi di Manajemen User.
-  res.json(db.prepare('SELECT id,username,nip,nama,peran,seksi,jabatan_fungsional,pangkat_golongan,jabatan,bagian,no_telp,email_google,aktif,must_change_password,created_at FROM users ORDER BY id').all().map(u => ({ ...u, peran_label: PERAN_LABEL[u.peran], fungsi: fungsiYangDipegang(u.id) })));
+  res.json(db.prepare('SELECT id,username,nip,nama,peran,seksi,jabatan_fungsional,pangkat_golongan,jabatan,bagian,no_telp,email,email_google,alamat,aktif,must_change_password,created_at FROM users ORDER BY id').all().map(u => ({ ...u, peran_label: PERAN_LABEL[u.peran], fungsi: fungsiYangDipegang(u.id) })));
 });
 app.post('/api/users', requireAuth, requireAdminTuSaja('buat'), (req, res) => { // v1.47 Kepala hanya melihat
   const { username, password, nama, peran, seksi, jabatan_fungsional, nip, pangkat_golongan, jabatan, bagian, no_telp, email_google } = req.body || {};
@@ -6730,7 +6924,7 @@ function klienDetail(k, user) {
     aktivitas: db.prepare('SELECT a.*, u.nama AS user_nama FROM aktivitas a LEFT JOIN users u ON u.id=a.user_id WHERE klien_id=? ORDER BY id DESC LIMIT 100').all(id),
     penjamin: db.prepare("SELECT * FROM penjamin WHERE arsip_pada IS NULL AND klien_id IN (?, ?||\'.0\') ORDER BY (status <> 'Aktif'), id DESC").all(idS, idS),
     tugas: db.prepare(`SELECT t.*, u.nama AS pk_nama FROM tugas_pk t LEFT JOIN users u ON u.id=t.pk_id WHERE t.klien_id=? AND (t.litmas_id IS NULL OR NOT EXISTS (SELECT 1 FROM litmas la WHERE la.id=CAST(t.litmas_id AS INTEGER) AND la.arsip_pada IS NOT NULL)) AND (t.kedudukan_id IS NULL OR NOT EXISTS (SELECT 1 FROM kedudukan_hukum kha WHERE kha.id=CAST(t.kedudukan_id AS INTEGER) AND kha.arsip_pada IS NOT NULL)) ORDER BY t.id DESC`).all(id)
-      .map(t => { const sifat = sifatTugasDari(t); return { ...t, sifat_tugas: sifat, sifat_label: sifat === 'AD_HOC' ? 'Ad-hoc (non-layanan)' : 'Penunjukan PK (layanan)' }; }),
+      .map(t => { const sifat = sifatTugasDari(t); return { ...t, sifat_tugas: sifat, sifat_label: sifat === 'AD_HOC' ? 'Ad-hoc (non-layanan, riwayat)' : 'Penunjukan PK (layanan)' }; }),
   };
 }
 // v1.23 — "Mungkin maksud Anda": pencarian nama toleran typo (Fuse).
@@ -14536,7 +14730,7 @@ app.post('/api/sprint/callback', (req, res) => {
 });
 
 // ---------- Tugas PK ----------
-const TUGAS_BUAT_ROLES = ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'ADMIN_TU'];
+const TUGAS_BUAT_ROLES = ['KASUBSI_REGISTRASI', 'ADMIN_TU']; // v1.64 Kepala/pejabat baca-saja; penunjukan layanan hanya Bagian Registrasi/Admin TU
 const TUGAS_ALIH_ROLES = ['KEPALA', 'KASI', 'ADMIN_TU', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'];
 app.get('/api/tugas', requireAuth, (req, res) => {
   // v1.34 — tugas milik klien/Litmas/assign terarsip tidak tampil.
@@ -14562,7 +14756,7 @@ app.get('/api/tugas', requireAuth, (req, res) => {
   rows = rows.map(t => {
     const litT = t.litmas_id ? db.prepare('SELECT id, sprint_url FROM litmas WHERE id=?').get(t.litmas_id) : null;
     const sifat = sifatTugasDari(t);
-    return { ...t, sifat_tugas: sifat, sifat_label: sifat === 'AD_HOC' ? 'Ad-hoc (non-layanan)' : 'Penunjukan PK (layanan)', pengingat_terakhir: pengingatTerakhirUntukTugas(t.id), sprint: sprintView(litT), fonnte_aktif: fonnteAktif() ? 1 : 0 };
+    return { ...t, sifat_tugas: sifat, sifat_label: sifat === 'AD_HOC' ? 'Ad-hoc (non-layanan, riwayat)' : 'Penunjukan PK (layanan)', pengingat_terakhir: pengingatTerakhirUntukTugas(t.id), sprint: sprintView(litT), fonnte_aktif: fonnteAktif() ? 1 : 0 };
   });
   res.json(pagedResult(req, rows, total));
 });
@@ -14572,19 +14766,22 @@ app.get('/api/tugas', requireAuth, (req, res) => {
 function buatTugasInternal(payload, user) {
   const b = { ...(payload || {}) };
   // v1.50 — Penunjukan PK satu pintu: tugas ber-tautan layanan
-  // (litmas/kedudukan/registrasi) adalah Penunjukan PK resmi per
-  // episode, hanya Bagian Registrasi dan Admin TU/Admin TU, dan lahir lewat
-  // penunjukanPkResmi (tugas + surat + sprint + satu pengingat,
-  // semua salinan pk_id sama, deadline dari Litmas terkait).
-  // Tugas manual tanpa tautan layanan hanya ad-hoc non-layanan
-  // berlabel jelas: tidak mengubah pk_id klien/litmas/kedudukan,
-  // tidak menerbitkan surat/sprint/pengingat penunjukan.
+  // (litmas/kedudukan/registrasi episode terdaftar) adalah Penunjukan
+  // PK resmi per episode, hanya Bagian Registrasi dan Admin TU, dan
+  // lahir lewat penunjukanPkResmi (tugas + surat + sprint + satu
+  // pengingat, semua salinan pk_id sama, deadline dari Litmas terkait).
+  // v1.64 — tugas ad-hoc non-layanan DITUTUP (Fayhsa 15 Des 2026
+  // 17:25 WIB): tugas hanya lahir dari layanan terdaftar (assign
+  // layanan + penunjukan PK wizard Registrasi). POST tugas tanpa
+  // tautan layanan/episode terdaftar ditolak untuk SEMUA peran,
+  // termasuk Kepala (baca-saja mutlak) dan Admin TU. Data ad-hoc
+  // lama tidak dihapus — tampil sebagai riwayat berlabel.
   const berLayanan = !!(b.litmas_id || b.kedudukan_id || b.registrasi_id);
-  if (berLayanan && !adalahBagianRegistrasi(user)) {
-    throw { status: 403, error: 'Penunjukan PK hanya oleh Bagian Registrasi dan Admin TU' };
+  if (!berLayanan) {
+    throw { status: 400, error: 'Tugas hanya lahir dari layanan terdaftar — assign layanan dulu, lalu tunjuk PK lewat wizard Registrasi. Tugas ad-hoc non-layanan tidak lagi dibuat.' };
   }
-  if (!berLayanan && b.sifat_tugas && String(b.sifat_tugas).toUpperCase() === 'LAYANAN') {
-    throw { status: 400, error: 'Tugas layanan lahir dari Penunjukan PK wizard Registrasi (langkah Penunjukan PK & Tugas) dengan layanan yang sudah di-assign. Tugas manual di sini hanya ad-hoc non-layanan.' };
+  if (!adalahBagianRegistrasi(user)) {
+    throw { status: 403, error: 'Penunjukan PK hanya oleh Bagian Registrasi dan Admin TU — Kepala/Kasi/Kasubsi lain hanya melihat' };
   }
   const kurangTugas = wajibKurang(b, [['klien_id', 'Klien', 'pilih'], ['pk_id', 'PK yang ditunjuk', 'pilih'], ['jenis_tugas', 'Jenis tugas', 'pilih']]);
   if (kurangTugas.length) lemparWajib(kurangTugas);
@@ -14598,7 +14795,11 @@ function buatTugasInternal(payload, user) {
   if (b.registrasi_id) {
     regRow = db.prepare('SELECT * FROM registrasi WHERE id=?').get(b.registrasi_id);
     if (!regRow) throw { status: 404, error: 'Registrasi tidak ditemukan' };
-    if (regRow.klien_id && Number(regRow.klien_id) !== Number(k.id)) throw { status: 400, error: 'Registrasi bukan milik klien ini' };
+    // v1.64 (verifikasi) — registrasi wajib sudah terikat klien tugas
+    // ini; registrasi belum terikat klien tidak bisa jadi tautan tugas.
+    if (!regRow.klien_id || Number(regRow.klien_id) !== Number(k.id)) {
+      throw { status: 400, error: 'Registrasi belum terikat klien ini — selesaikan data klien dan assign layanan di wizard Registrasi dulu, lalu tunjuk PK.' };
+    }
   }
   if (b.kedudukan_id) {
     kedRow = db.prepare('SELECT * FROM kedudukan_hukum WHERE id=?').get(b.kedudukan_id);
@@ -14612,12 +14813,20 @@ function buatTugasInternal(payload, user) {
     if (Number(litmasRow.klien_id) !== Number(k.id)) throw { status: 400, error: 'Litmas bukan milik klien ini' };
     if (litmasRow.arsip_pada) throw { status: 409, error: 'Litmas ini terarsip — pulihkan dulu dari menu Arsip sebelum menunjuk PK.' };
   }
-  if (!berLayanan) {
-    const deadlineAdhoc = b.deadline || tambahHariKerja(hariIniLocal(), 7);
-    const info = db.prepare("INSERT INTO tugas_pk (pk_id,klien_id,jenis_tugas,deskripsi,deadline,dibuat_oleh,sifat_tugas) VALUES (?,?,?,?,?,?,'AD_HOC')")
-      .run(sid(b.pk_id), sid(k.id), b.jenis_tugas, b.deskripsi || null, deadlineAdhoc, sid(user.id));
-    logAkt(k.id, user.id, 'Tugas ad-hoc dibuat', `${b.jenis_tugas} untuk ${pk.nama}, tenggat ${deadlineAdhoc} (ad-hoc non-layanan)`);
-    return { ok: true, id: info.lastInsertRowid, deadline: deadlineAdhoc, sifat_tugas: 'AD_HOC', sifat_label: 'Ad-hoc (non-layanan)', surat_tugas: null };
+  // v1.64 (verifikasi) — registrasi_id saja bukan layanan: tanpa
+  // litmas/kedudukan kiriman, registrasi itu sendiri wajib sudah
+  // punya kedudukan (assign layanan tercatat). Registrasi belum
+  // assign layanan ditolak seperti ad-hoc; wizard selesaikan tetap
+  // jalan karena assign layanan mengikat kedudukan ke registrasi.
+  if (!b.litmas_id && !b.kedudukan_id) {
+    if (!regRow || !regRow.kedudukan_id) {
+      throw { status: 400, error: 'Tugas hanya lahir dari layanan terdaftar — assign layanan dulu, lalu tunjuk PK lewat wizard Registrasi. Tugas ad-hoc non-layanan tidak lagi dibuat.' };
+    }
+    const kedReg = db.prepare('SELECT * FROM kedudukan_hukum WHERE id=?').get(regRow.kedudukan_id);
+    if (!kedReg || Number(kedReg.klien_id) !== Number(k.id)) {
+      throw { status: 400, error: 'Assign layanan registrasi ini bukan milik klien ini — periksa wizard Registrasi lalu coba lagi.' };
+    }
+    if (kedReg.arsip_pada) throw { status: 409, error: 'Assign layanan ini terarsip — pulihkan dulu dari menu Arsip sebelum menunjuk PK.' };
   }
   // Episode layanan: kedudukan/litmas saling melengkapi tautannya
   // lewat alur/registrasi episode yang sama bila salah satu kosong.
@@ -14672,7 +14881,7 @@ function buatTugasInternal(payload, user) {
   });
   return { ok: true, id: hasil.tugasId, deadline: hasil.deadline, sifat_tugas: 'LAYANAN', sifat_label: 'Penunjukan PK (layanan)', alih: hasil.alih, surat_tugas: hasil.suratTugas };
 }
-app.post('/api/tugas', requireAuth, requireMatrixOrFungsi('tugas-pk', 'buat', ['OPERATOR_REGISTRASI', 'OPERATOR_BIMKEMAS'], ...TUGAS_BUAT_ROLES), (req, res) => {
+app.post('/api/tugas', requireAuth, requireMatrixOrFungsi('tugas-pk', 'buat', ['OPERATOR_REGISTRASI'], ...TUGAS_BUAT_ROLES), (req, res) => { // v1.64 tanpa tautan layanan ditolak buatTugasInternal untuk semua peran
   try { res.json(buatTugasInternal(req.body || {}, req.user)); }
   catch (e) {
     if (e && e.status) return res.status(e.status).json({ error: e.error, ...(e.wajib_kurang ? { wajib_kurang: e.wajib_kurang } : {}) });
@@ -14758,8 +14967,9 @@ app.put('/api/tugas/:id', requireAuth, (req, res) => {
   // (b) Alih tugas resmi satu jalur: tugas layanan dialihkan lewat
   // penunjukanPkResmi (semua salinan pk_id episode ikut, termasuk
   // kedudukan/surat/catatan layanan; sprint + satu pengingat ke PK
-  // baru). Tugas ad-hoc non-layanan hanya berganti pelaksana tugas
-  // itu sendiri, tanpa menyentuh data layanan.
+  // baru), hanya Bagian Registrasi/Admin TU — Kepala baca-saja.
+  // v1.64 — tugas ad-hoc lama adalah riwayat: tidak bisa dialihkan
+  // lagi (PK pemilik tetap bisa menandai statusnya selesai).
   if (TUGAS_ALIH_ROLES.includes(req.user.peran) || adalahBagianRegistrasi(req.user)) {
     const sifat = sifatTugasDari(t);
     if (sifat === 'LAYANAN' && !adalahBagianRegistrasi(req.user)) {
@@ -14772,9 +14982,7 @@ app.put('/api/tugas/:id', requireAuth, (req, res) => {
     const pkBaru = db.prepare("SELECT * FROM users WHERE id=? AND peran='PK' AND aktif=1").get(b.pk_id);
     if (!pkBaru) return res.status(400).json({ error: 'PK baru tidak ditemukan / tidak aktif' });
     if (sifat === 'AD_HOC') {
-      db.prepare('UPDATE tugas_pk SET pk_id=?, alasan_alih=?, sifat_tugas=? WHERE id=?').run(sid(b.pk_id), alasan, 'AD_HOC', t.id);
-      logAkt(t.klien_id, req.user.id, 'Tugas ad-hoc dialihkan', `Tugas ad-hoc ${t.jenis_tugas} dialihkan ke ${pkBaru.nama} — alasan: ${alasan}`);
-      return res.json({ ok: true, sifat_tugas: 'AD_HOC' });
+      return res.status(400).json({ error: 'Tugas ad-hoc lama tampil sebagai riwayat dan tidak bisa dialihkan — tugas baru hanya lahir dari layanan terdaftar lewat wizard Registrasi.' });
     }
     const kAlih = db.prepare('SELECT * FROM klien WHERE id=?').get(t.klien_id);
     const hasilAlih = penunjukanPkResmi({
@@ -16320,6 +16528,9 @@ app.use((err, req, res, next) => {
 });
 
 // ---------- Fallback & start ----------
+// v1.64 — alamat API yang tidak dikenal (mis. /api/profil/<id orang
+// lain>) dijawab 404, bukan halaman aplikasi.
+app.all('/api/*', (req, res) => res.status(404).json({ error: 'Tidak ditemukan' }));
 app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 // v1.38 butir 1 — baris perbaikan tahap-akhir ambigu (idempotent).
 seedPerbaikanTahapAkhirV138();

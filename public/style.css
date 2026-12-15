@@ -246,6 +246,8 @@ input:disabled,select:disabled,textarea:disabled{background:var(--canvas-soft);c
 .avatar.sm{width:34px;height:34px;font-size:13px}
 .avatar.lg{width:76px;height:76px;font-size:28px;border-radius:22px}
 .avatar-foto{object-fit:cover;background:var(--line-2)}
+.avatar{overflow:hidden}
+.avatar img{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit}
 .avatar.av-0{background:#0F2A4A}.avatar.av-1{background:#0E7490}.avatar.av-2{background:#0E9F6E}.avatar.av-3{background:#B45309}.avatar.av-4{background:#7C3AED}.avatar.av-5{background:#BE185D}
 /* v1.21 — lencana status lebih jelas: teks lebih gelap & tebal, garis tepi halus
    supaya warna status terbaca sekilas (tetap palet yang sama). */

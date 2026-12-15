@@ -16,6 +16,11 @@ CREATE TABLE IF NOT EXISTS users (
   pangkat_golongan TEXT,
   jabatan TEXT,
   bagian TEXT,
+  email TEXT,
+  alamat TEXT,
+  foto_path TEXT,
+  foto_mime TEXT,
+  foto_diubah_pada TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 
