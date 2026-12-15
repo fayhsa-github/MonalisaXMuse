@@ -7038,7 +7038,8 @@ function klienDetail(k, user) {
     const sp = sprintTerakhir(l.id);
     return { ...l, penjamin_tertaut: penjaminTertautView(penjaminUntukLitmas(l)), ...finalisasiUntukLitmas(l.id), sprint: sprintView(l), pengingat_terakhir: pengingatTerakhirUntukLitmas(l.id),
       dianggap_selesai: litmasDianggapSelesai(l) ? 1 : 0, status_tampilan: litmasDianggapSelesai(l) ? 'Selesai' : l.status,
-      ref_tindak_pidana: refTindakPidanaView(l.ref_tindak_pidana_id) };
+      ref_tindak_pidana: refTindakPidanaView(l.ref_tindak_pidana_id),
+      pelaksanaan: statusPelaksanaanLitmas(l) }; // v1.67 bukti baca-saja satu sumber
   });
   // v1.22 — finalisasi + registrasi terkait level klien (untuk Profil Klien 360).
   let finalisasiTerkait = [], registrasiTerkait = [];
@@ -7782,7 +7783,7 @@ app.post('/api/litmas', requireAuth, requireRegistrasi('litmas', 'buat'), (req, 
     return res.status(400).json({ error: PESAN_TOLAK_BERKAS_V151 });
   }
   if (String(b.status || '').trim().toLowerCase() === 'selesai') {
-    return res.status(400).json({ error: 'Litmas baru belum bisa dinyatakan Selesai — buat sebagai Masuk/Diproses, lalu unggah bukti pelaksanaan (surat tugas bertanda tangan dan/atau foto bukti) lewat Catat Pelaksanaan Litmas sebelum menyatakan Selesai' });
+    return res.status(400).json({ error: 'Litmas baru belum bisa dinyatakan Selesai — buat sebagai Masuk/Diproses, lalu unggah bukti pelaksanaan (foto pelaksanaan + surat tugas dari Srikandi PDF) lewat Tugas Saya (Langkah Tugas) sebelum menyatakan Selesai' });
   }
   // v1.59 — satu Litmas berjalan per klien.
   const litmasJalan = litmasBerjalanKlienV159(k.id);
@@ -8320,9 +8321,25 @@ app.post('/api/litmas/:id/bukti-pelaksanaan', requireAuth, (req, res, next) => {
   const bersihkan = () => berkas.forEach(({ f }) => { try { fs.unlinkSync(f.path); } catch (e) {} });
   const l = db.prepare('SELECT * FROM litmas WHERE id=?').get(req.params.id);
   if (!l || (l.arsip_pada && req.user.peran !== 'ADMIN_TU')) { bersihkan(); return res.status(404).json({ error: 'Litmas tidak ditemukan' }); }
-  if (!bolehCatatPelaksanaanLitmas(req.user, l)) {
+  // v1.67 — SATU PINTU bukti pelaksanaan: hanya PK penulis lewat
+  // langkah Tugas Saya. Bagian Registrasi/pejabat/Admin TU tidak
+  // mengunggah bukti atas nama PK (pintu kedua ditutup server).
+  if (!(l.pk_id != null && String(l.pk_id) === String(req.user.id))) {
     bersihkan();
-    return res.status(403).json({ error: 'Bukti pelaksanaan Litmas hanya dicatat PK penulis atau Bagian Registrasi' });
+    return res.status(403).json({ error: 'Bukti pelaksanaan hanya diunggah PK penulis lewat Tugas Saya (Langkah Tugas) — menu Litmas, alur/Monitoring, dan Profil Klien hanya menampilkan bukti yang sama' });
+  }
+  if (alurBaruLitmas(l)) {
+    const tugasBukti = db.prepare(`SELECT * FROM tugas_pk WHERE litmas_id IN (?, ?||'.0')
+      AND pk_id IN (?, ?||'.0') ORDER BY id DESC LIMIT 1`)
+      .get(sid(l.id), sid(l.id), sid(req.user.id), sid(req.user.id));
+    if (!tugasBukti || tugasBukti.status !== 'DIPROSES') {
+      bersihkan();
+      return res.status(400).json({ error: 'Bukti pelaksanaan diunggah dari Tugas Saya sesudah tugas dimulai (Mulai + rencana tanggal pelaksanaan) — buka Tugas Saya lalu Langkah Tugas' });
+    }
+    if (berkas.some(x => x.field === 'surat_tugas')) {
+      bersihkan();
+      return res.status(400).json({ error: 'Surat tugas yang dihitung adalah PDF surat tugas dari Srikandi — unggah foto pelaksanaan + PDF surat Srikandi dari Tugas Saya (Langkah Tugas), bukan surat tugas bertanda tangan' });
+    }
   }
   if (!berkas.length) return res.status(400).json({ error: 'Unggah foto pelaksanaan tugas dan/atau surat tugas dari Srikandi (PDF)' });
   // v1.66 validasi keras format (magic bytes semua field, B):
@@ -8641,7 +8658,7 @@ function ubahLitmas(req, res, mode) {
   }
   // v1.47 — Selesai wajib bukti pelaksanaan tercatat (kedua mode).
   if (baru.status === 'Selesai' && l.status !== 'Selesai' && !buktiPelaksanaanLitmasAda(l)) {
-    return res.status(400).json({ error: 'Litmas belum bisa dinyatakan Selesai — unggah dulu bukti pelaksanaan (surat tugas bertanda tangan dan/atau foto bukti) lewat Catat Pelaksanaan Litmas' });
+    return res.status(400).json({ error: 'Litmas belum bisa dinyatakan Selesai — unggah dulu bukti pelaksanaan (foto pelaksanaan + surat tugas dari Srikandi PDF) lewat Tugas Saya (Langkah Tugas)' });
   }
   // v1.66 — alur baru (noreg >=2027) tidak bisa Selesai begitu saja:
   // wajib foto pelaksanaan + surat tugas Srikandi + laporan draft
@@ -12766,11 +12783,11 @@ app.post('/api/klien/:id/dokumen', requireAuth, upload.single('file'), (req, res
   const jenisDokumen = jenisDokumenKanonik((req.body || {}).jenis || 'Dokumen Lain');
   if (jenisDokumen && JENIS_DOKUMEN_BUKTI_LITMAS_V147.includes(jenisDokumen)) {
     bersihkan();
-    return res.status(403).json({ error: 'Dokumen bukti pelaksanaan Litmas diunggah lewat Catat Pelaksanaan Litmas oleh PK penulis atau Bagian Registrasi, bukan lewat dokumen umum' });
+    return res.status(403).json({ error: 'Dokumen bukti pelaksanaan Litmas diunggah satu pintu lewat Tugas Saya (Langkah Tugas) oleh PK penulis, bukan lewat dokumen umum' });
   }
   if (jenisDokumen && JENIS_DOKUMEN_JALUR_KHUSUS_V153.includes(jenisDokumen)) {
     bersihkan();
-    return res.status(403).json({ error: 'Dokumen jenis ini diunggah lewat jalurnya masing-masing (Catat Pelaksanaan Litmas, pelaksanaan layanan, sprint, atau pengiriman Srikandi), bukan lewat dokumen umum' });
+    return res.status(403).json({ error: 'Dokumen jenis ini diunggah lewat jalurnya masing-masing (bukti pelaksanaan lewat Tugas Saya, sprint, atau pengiriman Srikandi), bukan lewat dokumen umum' });
   }
   if (!jenisDokumen || !JENIS_DOKUMEN_UMUM_V153.includes(jenisDokumen)) {
     bersihkan();
@@ -16010,7 +16027,7 @@ app.put('/api/tugas/:id', requireAuth, (req, res) => {
     // aturan v1.47 tidak dilemahkan: wajib bukti pelaksanaan
     // tercatat dulu. Tanpa bukti diarahkan Catat Pelaksanaan Litmas.
     if (statusBaru === 'SELESAI' && litmasTugas && litmasTugas.status !== 'Selesai' && !buktiPelaksanaanLitmasAda(litmasTugas)) {
-      return res.status(400).json({ error: 'Tugas Litmas belum bisa dinyatakan Selesai — unggah dulu bukti pelaksanaan (surat tugas bertanda tangan dan/atau foto bukti) lewat Catat Pelaksanaan Litmas, lalu tandai Tugas Selesai' });
+      return res.status(400).json({ error: 'Tugas Litmas belum bisa dinyatakan Selesai — unggah dulu bukti pelaksanaan (foto pelaksanaan + surat tugas dari Srikandi PDF) lewat Tugas Saya (Langkah Tugas)' });
     }
     // v1.66 — tugas Litmas alur baru tidak bisa Selesai begitu saja:
     // wajib foto + surat Srikandi + laporan draft, dan putusan Anev
@@ -16215,7 +16232,9 @@ app.get('/api/alur/:id', requireAuth, requireMatrix('alur', 'lihat', 'KEPALA', '
   const bukti = db.prepare(`SELECT b.*, u.nama AS created_nama, d.nama_asli AS dokumen_nama FROM bukti_pelaksanaan b LEFT JOIN users u ON u.id=b.created_by LEFT JOIN dokumen d ON d.id=b.dokumen_id WHERE b.alur_id=? ORDER BY b.created_at DESC, b.id DESC`).all(a.id);
   const sidang = a.litmas_id ? db.prepare(`SELECT st.* FROM sidang_klien sk JOIN sidang_tpp st ON st.id=sk.sidang_id WHERE sk.litmas_id IN (?, ?||\'.0\') ORDER BY sk.id DESC LIMIT 1`).get(sid(a.litmas_id), sid(a.litmas_id)) : null;
   const finalisasi = sidang ? finalisasiDenganDokumen(sidang.id) : null;
-  res.json({ ...v, events, bukti, sidang: sidang || null, finalisasi });
+  const litAlur = a.litmas_id ? db.prepare('SELECT * FROM litmas WHERE id=?').get(a.litmas_id) : null;
+  res.json({ ...v, events, bukti, sidang: sidang || null, finalisasi,
+    pelaksanaan: litAlur ? statusPelaksanaanLitmas(litAlur) : null }); // v1.67 baca-saja
 });
 app.get('/api/alur/:id/surat-tugas', requireAuth, (req, res) => {
   const a = alurUntukUser(req.user, req.params.id);
@@ -16261,50 +16280,15 @@ app.get('/api/surat-tugas/:id/cetak', requireAuth, (req, res) => {
   <p class="noprint" style="text-align:center"><button onclick="window.print()" style="padding:10px 22px;font-size:15px;cursor:pointer">🖨 Cetak Surat Tugas</button></p>
   </body></html>`);
 });
-// Bukti pelaksanaan: CATATAN (teks) atau DOKUMEN (upload PDF/JPG/PNG atau
-// dokumen yang sudah ada). Hanya PK pemilik alur atau staff yang berhak.
+// v1.67 — pintu kedua bukti DITUTUP: unggah bukti pelaksanaan hanya
+// satu pintu di Tugas Saya (Langkah Tugas: foto pelaksanaan + PDF
+// surat tugas Srikandi). Bukti alur lama tetap tampil sebagai riwayat
+// lewat GET di bawah/detail alur; tidak ada yang dihapus.
 app.post('/api/alur/:id/bukti', requireAuth, (req, res, next) => {
-  upload.single('file')(req, res, (err) => {
-    if (err) { console.error('Upload bukti alur ditolak:', err.message); return res.status(400).json({ error: 'File tidak bisa diunggah — pastikan PDF/JPG/PNG dan ukurannya tidak lebih dari 10MB' }); } // v1.47 tanpa detail internal
-    next();
-  });
+  upload.single('file')(req, res, () => next());
 }, (req, res) => {
-  try {
-    const a = db.prepare('SELECT * FROM alur_kasus WHERE id=?').get(req.params.id);
-    // v1.34 — alur klien/kedudukan/Litmas terarsip: non-Admin TU 404
-    // (selaras detail alur/surat tugas/bukti/cetak via alurUntukUser);
-    // Admin TU tetap bisa menambah bukti untuk audit.
-    if (!a || (req.user.peran !== 'ADMIN_TU' && alurTerarsip(a))) { if (req.file) fs.unlinkSync(req.file.path); return res.status(404).json({ error: 'Alur tidak ditemukan' }); }
-    if (a.status !== 'BERJALAN') { if (req.file) fs.unlinkSync(req.file.path); return res.status(400).json({ error: 'Alur sudah ' + (a.status === 'SELESAI' ? 'selesai' : 'ditolak') + ' — bukti tidak bisa ditambah' }); }
-    const isPK = req.user.peran === 'PK';
-    if (isPK && a.pk_id !== req.user.id) { if (req.file) fs.unlinkSync(req.file.path); return res.status(403).json({ error: 'Alur ini bukan beban kasus Anda' }); }
-    if (!isPK && a.klien_id) {
-      const kk = getKlienFor(req.user, a.klien_id);
-      if (!kk || kk === 'forbidden') { if (req.file) fs.unlinkSync(req.file.path); return res.status(403).json({ error: 'Tidak berhak atas klien alur ini' }); }
-    }
-    const b = req.body || {};
-    const judul = String(b.judul || '').trim();
-    if (!judul) { if (req.file) fs.unlinkSync(req.file.path); return res.status(400).json({ error: 'judul bukti wajib diisi' }); }
-    let dokumenId = null;
-    if (req.file) {
-      dokumenId = simpanDokumenSatuPintu({ klienId: a.klien_id, litmasId: a.litmas_id, jenis: 'Bukti Pelaksanaan', namaAsli: req.file.originalname, namaFile: req.file.filename, ukuran: req.file.size, mime: req.file.mimetype, uploadedBy: req.user.id });
-    } else if (b.dokumen_id) {
-      const d = db.prepare('SELECT * FROM dokumen WHERE id=?').get(Number(b.dokumen_id));
-      if (!d || (req.user.peran !== 'ADMIN_TU' && barisTerarsip('litmas', d.litmas_id))) return res.status(400).json({ error: 'dokumen_id tidak ditemukan' });
-      if (a.klien_id && Number(d.klien_id) !== Number(a.klien_id)) return res.status(400).json({ error: 'Dokumen bukan milik klien alur ini' });
-      dokumenId = d.id;
-    }
-    const jenis = dokumenId ? 'DOKUMEN' : (String(b.jenis || 'CATATAN').toUpperCase() === 'DOKUMEN' ? 'DOKUMEN' : 'CATATAN');
-    if (jenis === 'DOKUMEN' && !dokumenId) return res.status(400).json({ error: 'Bukti dokumen wajib melampirkan file atau dokumen_id' });
-    const info = db.prepare(`INSERT INTO bukti_pelaksanaan (alur_id,tugas_id,jenis,judul,catatan,dokumen_id,created_by) VALUES (?,?,?,?,?,?,?)`)
-      .run(sid(a.id), b.tugas_id ? sid(b.tugas_id) : null, jenis, judul, (b.catatan || '').trim() || null, sid(dokumenId), sid(req.user.id));
-    catatAlur(a.id, { jenis: jenis === 'DOKUMEN' ? 'BUKTI_DOKUMEN' : 'CATATAN_KEMAJUAN', judul: `Bukti: ${judul}`, catatan: (b.catatan || '').trim() || null, actorId: req.user.id, refTabel: dokumenId ? 'dokumen' : 'bukti_pelaksanaan', refId: dokumenId || info.lastInsertRowid });
-    res.json({ ok: true, id: info.lastInsertRowid, dokumen_id: dokumenId });
-  } catch (e) {
-    if (req.file) { try { fs.unlinkSync(req.file.path); } catch (_) {} }
-    console.error('POST bukti simpan gagal:', e);
-    res.status(500).json({ error: 'Gagal menyimpan bukti. Coba lagi atau hubungi Admin TU.' });
-  }
+  if (req.file) { try { fs.unlinkSync(req.file.path); } catch (e) { /* abaikan */ } }
+  return res.status(400).json({ error: 'Bukti pelaksanaan tidak diunggah dari alur/Monitoring — unggah satu pintu dari Tugas Saya (Langkah Tugas: foto pelaksanaan + surat tugas dari Srikandi PDF). Bukti lama tetap tampil sebagai riwayat di sini.' });
 });
 app.get('/api/alur/:id/bukti', requireAuth, (req, res) => {
   const a = alurUntukUser(req.user, req.params.id);

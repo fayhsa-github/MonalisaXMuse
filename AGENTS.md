@@ -2761,6 +2761,61 @@ berjalan tetap tidak dikunci.
   v158–v165 disesuaikan hanya kunci APP_VERSION dan fixture
   Mulai/Selesai Litmas 2027 yang memang berubah gerbangnya.
 
+## Definisi v1.67 — Bukti Pelaksanaan Satu Pintu (APP_VERSION v1.67)
+
+Keluhan Fayhsa 15 Des 2026 20:44 WIB: bukti pelaksanaan bisa
+diunggah dari banyak tempat (menu Litmas Catat Pelaksanaan, detail
+alur/Monitoring, Tugas Saya) dan terasa tidak tersimpan saat
+diunggah. Akar masalah hasil reproduksi: (1) modal bukti alur
+menyimpan file sebagai dokumen generik "Bukti Pelaksanaan" yang
+tidak dihitung checklist foto/surat Srikandi v1.66 — unggahan
+"sukses" tapi langkah tetap kosong dan draft tetap terkunci;
+(2) form Catat Pelaksanaan mengunggah file lalu mengubah status —
+bila perubahan status ditolak gerbang draft, pesan gagal tampil
+padahal file sudah tersimpan, dan form tidak pernah menampilkan
+bukti yang sudah ada sehingga terlihat tidak tersimpan; (3) field
+surat tugas bertanda tangan tidak memenuhi langkah surat Srikandi.
+Gerbang v1.47–v1.66 utuh; tanpa perubahan skema/data lama; tanpa
+detail internal di teks terlihat pengguna.
+
+1. **Satu pintu unggah = Tugas Saya.** Foto pelaksanaan + PDF surat
+   tugas Srikandi (+ catatan opsional) hanya diunggah dari Langkah
+   Tugas di Tugas Saya oleh PK penulis sesudah Mulai. Server
+   menegakkan: endpoint bukti pelaksanaan menolak non-penulis
+   (termasuk Bagian Registrasi/pejabat/Admin TU) dan menolak alur
+   baru yang tugasnya belum DIPROSES, berarahan ke Tugas Saya;
+   field surat tugas bertanda tangan ditolak untuk alur baru
+   (yang dihitung PDF Srikandi). Litmas <=2026 tidak dikunci
+   gerbang DIPROSES (data lama), tetap hanya PK penulis.
+2. **Pintu kedua ditutup.** POST bukti alur ditolak server berarahan
+   Tugas Saya; bukti alur lama tetap tampil riwayat (GET/detail
+   alur), tidak dihapus. Form Catat Pelaksanaan tidak lagi punya
+   input file — hanya status/rekomendasi/penggalian/catatan.
+3. **Tempat lain baca-saja satu sumber.** Menu Litmas (detail +
+   Catat Pelaksanaan), detail alur/Monitoring, dan Profil Klien
+   360 (baris Litmas + tab Dokumen) menampilkan status/bukti yang
+   sama dari status pelaksanaan turunan (foto, surat Srikandi +
+   label, draft) plus arahan/tombol ke Tugas Saya untuk PK
+   penulis. Tidak ada form unggah bukti terpisah di tempat-tempat
+   itu; tombol Bukti alur di Tugas Saya non-langkah dihapus.
+4. **Tersimpan terbukti, gagal jujur.** Unggah di Langkah Tugas
+   hanya dinyatakan sukses bila respons server membuktikan foto/
+   surat tercatat di checklist; sesudah unggah checklist dimuat
+   ulang dari server dan bukti tampil kembali di Tugas Saya,
+   Litmas/alur/Profil 360, dan tab Dokumen. Gagal unggah = pesan
+   jelas bahwa bukti tidak tersimpan, tidak pura-pura sukses.
+5. `APP_VERSION` v1.66 → v1.67, satu sumber di public/app.js.
+- Uji: `node tools/test-v167.mjs` (reproduksi akar bug pintu alur/
+  Catat Pelaksanaan ditutup, unggah Langkah Tugas tersimpan di
+  file+DB dan tampil sesudah muat ulang checklist/Profil 360/tab
+  Dokumen/alur, non-penulis/Registrasi/pejabat ditolak, belum
+  Mulai ditolak, surat bertanda tangan alur baru ditolak, POST
+  alur bukti ditolak + riwayat lama tetap tampil, gagal format
+  tidak tersimpan, UI statis satu pintu); Playwright HP unggah
+  bukti Tugas Saya tersimpan+tampil lagi + Litmas/alur tanpa
+  unggah terpisah; regresi v158–v166 disesuaikan hanya kunci
+  APP_VERSION.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari
