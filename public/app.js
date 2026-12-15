@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.64';
+const APP_VERSION = 'v1.65';
 // v1.46 — identitas instansi (Multi-Bapas) dari config server
 // (window.INSTANSI, disajikan sebelum app.js; pola hari-libur-skb).
 // Semua teks/kop/footer/wilayah/peta membaca dari sini — tidak ada
@@ -324,7 +324,7 @@ function openModal(title, bodyHTML, footHTML = '') {
   const f = $('#modalBody input, #modalBody select, #modalBody textarea');
   if (f) f.focus();
 }
-function closeModal() { $('#modalRoot').classList.add('hidden'); $('#modalBody').innerHTML = ''; $('#modalFoot').innerHTML = ''; }
+function closeModal() { if (typeof bersihkanCropFoto === 'function') bersihkanCropFoto(); $('#modalRoot').classList.add('hidden'); $('#modalBody').innerHTML = ''; $('#modalFoot').innerHTML = ''; }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 function confirmModal(title, text, okLabel, onOk) {
   window._confirmOk = onOk;
@@ -554,7 +554,7 @@ function renderProfilModal() {
           <label class="ghost sm" style="cursor:pointer;display:inline-flex;align-items:center;padding:6px 12px;border:1px solid var(--line);border-radius:999px">${m.foto_url ? 'Ganti Foto' : 'Unggah Foto'}<input type="file" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="unggahFotoProfil(this)"></label>
           ${m.foto_url ? '<button type="button" class="ghost sm" onclick="hapusFotoProfil()">Hapus Foto</button>' : ''}
         </div>
-        <div class="muted small" style="margin-top:6px">Gambar JPG/PNG/WebP, maks 5 MB.</div>
+        <div class="muted small" style="margin-top:6px">Gambar JPG/PNG/WebP — sesudah dipilih bisa digeser &amp; zoom di lingkaran sebelum disimpan.</div>
       </div>
     </div>
     <dl class="kv">
@@ -608,20 +608,191 @@ async function submitProfilKontak() {
     toast('Data kontak tersimpan.');
   } catch (e) { if (msg) msg.innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; }
 }
+// v1.65 — editor crop foto profil (Fayhsa 15 Des 2026): gambar
+// lebar/besar bisa digeser (sentuh + mouse, tombol panah juga) dan
+// di-zoom di pratinjau lingkaran sebelum disimpan; hasil yang
+// diunggah persegi 512×512 dari canvas ke endpoint foto existing.
+// Batal/X/Escape tidak mengunggah apa pun — foto lama utuh.
+// Asal JPG/PNG/WebP maks 15 MB (hasil crop jauh di bawah batas
+// server 5 MB, tetap diperiksa sebelum unggah); ringan di HP:
+// satu gambar, canvas kecil, tanpa library.
+const FOTO_PROFIL_MAKS_ASAL = 15 * 1024 * 1024;
+const FOTO_PROFIL_MAKS_HASIL = 5 * 1024 * 1024;
+let CROP_FOTO = null;
+function bersihkanCropFoto() {
+  if (!CROP_FOTO) return;
+  if (CROP_FOTO.url) URL.revokeObjectURL(CROP_FOTO.url);
+  if (CROP_FOTO.bitmap && CROP_FOTO.bitmap.close) { try { CROP_FOTO.bitmap.close(); } catch (e) { /* abaikan */ } }
+  CROP_FOTO = null;
+}
 async function unggahFotoProfil(input) {
   const f = input && input.files && input.files[0];
+  if (input) input.value = '';
   if (!f) return;
-  const fd = new FormData(); fd.append('file', f);
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) {
+    toast('Foto harus gambar JPG, PNG, atau WebP.', 'err'); return;
+  }
+  if (f.size > FOTO_PROFIL_MAKS_ASAL) {
+    toast('Gambar terlalu besar (maks 15 MB). Pilih gambar lain.', 'err'); return;
+  }
+  let sumber = null, bitmap = null, url = null;
   try {
+    // createImageBitmap menghormati orientasi foto HP (EXIF).
+    if (window.createImageBitmap) {
+      try { bitmap = await createImageBitmap(f, { imageOrientation: 'from-image' }); sumber = bitmap; }
+      catch (e) { bitmap = null; }
+    }
+    url = URL.createObjectURL(f);
+    if (!sumber) {
+      sumber = await new Promise((selesai, gagal) => {
+        const img = new Image();
+        img.onload = () => selesai(img);
+        img.onerror = gagal;
+        img.src = url;
+      });
+    }
+  } catch (e) {
+    if (url) URL.revokeObjectURL(url);
+    toast('Gambar tidak bisa dibaca. Pilih gambar JPG/PNG/WebP lain.', 'err');
+    return;
+  }
+  const w = sumber.naturalWidth || sumber.width, h = sumber.naturalHeight || sumber.height;
+  if (!w || !h) {
+    if (url) URL.revokeObjectURL(url);
+    toast('Gambar tidak bisa dibaca. Pilih gambar JPG/PNG/WebP lain.', 'err');
+    return;
+  }
+  bersihkanCropFoto();
+  CROP_FOTO = { sumber, bitmap, url, w, h, zoom: 1, x: 0, y: 0, seret: null, menyimpan: false, skala: 1, sisi: 280 };
+  openModal('Atur Foto Profil',
+    `<p class="muted small" style="margin-top:0">Geser gambar untuk mengatur posisi di tengah lingkaran, atur zoom bila gambar terlalu besar atau lebar. Hasil yang disimpan persegi.</p>
+    <div class="crop-wrap">
+      <div class="crop-lingkaran" id="cropLingkaran" tabindex="0" role="img" aria-label="Pratinjau foto profil berbentuk lingkaran. Seret untuk menggeser gambar, atau pakai tombol panah.">
+        <img id="cropGambar" alt="Pratinjau foto profil" draggable="false">
+      </div>
+    </div>
+    <div class="crop-zoom">
+      <label for="cropZoom">Zoom</label>
+      <input id="cropZoom" type="range" min="100" max="300" step="1" value="100" oninput="aturZoomCropFoto(this.value)">
+      <button type="button" class="ghost sm" onclick="tengahCropFoto()">Tengah</button>
+    </div>
+    <div id="cropFotoMsg"></div>`,
+    `<button class="ghost" onclick="batalCropFoto()">Batal</button><button class="primary" id="cropSimpanBtn" onclick="simpanCropFoto()">Simpan Foto</button>`);
+  pasangCropFoto();
+}
+function pasangCropFoto() {
+  const el = document.getElementById('cropLingkaran');
+  const img = document.getElementById('cropGambar');
+  if (!el || !img || !CROP_FOTO) return;
+  img.src = CROP_FOTO.url;
+  el.addEventListener('pointerdown', (e) => {
+    if (!CROP_FOTO) return;
+    CROP_FOTO.seret = { id: e.pointerId, px: e.clientX, py: e.clientY, x0: CROP_FOTO.x, y0: CROP_FOTO.y };
+    try { el.setPointerCapture(e.pointerId); } catch (err) { /* abaikan */ }
+    el.classList.add('menyeret');
+    e.preventDefault();
+  });
+  el.addEventListener('pointermove', (e) => {
+    const s = CROP_FOTO && CROP_FOTO.seret;
+    if (!s || s.id !== e.pointerId) return;
+    CROP_FOTO.x = s.x0 + (e.clientX - s.px);
+    CROP_FOTO.y = s.y0 + (e.clientY - s.py);
+    renderCropFoto();
+    e.preventDefault();
+  });
+  const lepas = (e) => {
+    if (CROP_FOTO && CROP_FOTO.seret && CROP_FOTO.seret.id === e.pointerId) CROP_FOTO.seret = null;
+    el.classList.remove('menyeret');
+  };
+  el.addEventListener('pointerup', lepas);
+  el.addEventListener('pointercancel', lepas);
+  el.addEventListener('keydown', (e) => {
+    if (!CROP_FOTO) return;
+    const langkah = e.shiftKey ? 16 : 4;
+    if (e.key === 'ArrowLeft') CROP_FOTO.x -= langkah;
+    else if (e.key === 'ArrowRight') CROP_FOTO.x += langkah;
+    else if (e.key === 'ArrowUp') CROP_FOTO.y -= langkah;
+    else if (e.key === 'ArrowDown') CROP_FOTO.y += langkah;
+    else return;
+    e.preventDefault();
+    renderCropFoto();
+  });
+  renderCropFoto();
+  requestAnimationFrame(renderCropFoto);
+}
+function renderCropFoto() {
+  const el = document.getElementById('cropLingkaran');
+  const img = document.getElementById('cropGambar');
+  if (!el || !img || !CROP_FOTO) return;
+  const sisi = el.clientWidth || 280;
+  // Skala dasar "cover": sisi terkecil gambar menutup lingkaran,
+  // zoom memperbesar dari situ; geser dijepit supaya lingkaran
+  // selalu tertutup gambar (tidak ada celah kosong).
+  const skala = (sisi / Math.min(CROP_FOTO.w, CROP_FOTO.h)) * CROP_FOTO.zoom;
+  const dispW = CROP_FOTO.w * skala, dispH = CROP_FOTO.h * skala;
+  const maksX = Math.max(0, (dispW - sisi) / 2), maksY = Math.max(0, (dispH - sisi) / 2);
+  CROP_FOTO.x = Math.min(maksX, Math.max(-maksX, CROP_FOTO.x));
+  CROP_FOTO.y = Math.min(maksY, Math.max(-maksY, CROP_FOTO.y));
+  CROP_FOTO.skala = skala;
+  CROP_FOTO.sisi = sisi;
+  img.style.width = dispW + 'px';
+  img.style.height = dispH + 'px';
+  img.style.left = ((sisi - dispW) / 2 + CROP_FOTO.x) + 'px';
+  img.style.top = ((sisi - dispH) / 2 + CROP_FOTO.y) + 'px';
+}
+function aturZoomCropFoto(nilai) {
+  if (!CROP_FOTO) return;
+  CROP_FOTO.zoom = Math.min(3, Math.max(1, (Number(nilai) || 100) / 100));
+  renderCropFoto();
+}
+function tengahCropFoto() {
+  if (!CROP_FOTO) return;
+  CROP_FOTO.x = 0; CROP_FOTO.y = 0;
+  renderCropFoto();
+}
+function batalCropFoto() {
+  bersihkanCropFoto();
+  renderProfilModal();
+}
+async function simpanCropFoto() {
+  if (!CROP_FOTO || CROP_FOTO.menyimpan) return;
+  const btn = document.getElementById('cropSimpanBtn');
+  const msg = document.getElementById('cropFotoMsg');
+  CROP_FOTO.menyimpan = true;
+  if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan…'; }
+  try {
+    renderCropFoto();
+    const { sumber, w, h, skala, sisi, x, y } = CROP_FOTO;
+    const dispW = w * skala, dispH = h * skala;
+    // Kotak persegi yang terlihat di lingkaran -> koordinat gambar asal.
+    const sx = ((dispW - sisi) / 2 - x) / skala;
+    const sy = ((dispH - sisi) / 2 - y) / skala;
+    const sw = sisi / skala;
+    const kanvas = document.createElement('canvas');
+    kanvas.width = 512; kanvas.height = 512;
+    const ctx = kanvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, 512, 512);
+    ctx.drawImage(sumber, sx, sy, sw, sw, 0, 0, 512, 512);
+    const blob = await new Promise((selesai) => kanvas.toBlob(selesai, 'image/jpeg', 0.92));
+    if (!blob) throw new Error('Hasil crop gagal dibuat. Coba lagi.');
+    if (blob.size > FOTO_PROFIL_MAKS_HASIL) throw new Error('Hasil crop terlalu besar (maks 5 MB). Kecilkan zoom lalu coba lagi.');
+    const fd = new FormData();
+    fd.append('file', blob, 'foto-profil.jpg');
     const r = await fetch('/api/profil/foto', { method: 'POST', body: fd });
     const t = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(t.error || 'Foto gagal diunggah');
     if (t.user) ME = { ...ME, ...t.user };
+    bersihkanCropFoto();
     pasangAvatarSaya();
     renderProfilModal();
     toast('Foto profil tersimpan.');
-  } catch (e) { toast(e.message, 'err'); }
-  finally { if (input) input.value = ''; }
+  } catch (e) {
+    if (CROP_FOTO) CROP_FOTO.menyimpan = false;
+    if (btn) { btn.disabled = false; btn.textContent = 'Simpan Foto'; }
+    if (msg) msg.innerHTML = '<div class="alert">' + esc(e.message) + '</div>';
+    else toast(e.message, 'err');
+  }
 }
 async function hapusFotoProfil() {
   if (!confirm('Hapus foto profil Anda? Badge akan kembali menampilkan inisial nama.')) return;
@@ -688,6 +859,11 @@ function bisaLihatReferensi() {
     || punyaFungsiKode('OPERATOR_REGISTRASI'));
 }
 function bisaKelolaReferensi() { return !!ME && ME.peran === 'ADMIN_TU'; }
+// v1.65 — Tugas Saya khusus PK (Fayhsa 15 Des 2026 18:55 WIB):
+// pejabat/Admin TU melihat tugas lewat menu Tugas PK. Lantai ini
+// di atas matriks — menu/alamat langsung/tombol tidak tampil untuk
+// non-PK walau matriks lama masih memberi lihat.
+function bisaTugasSaya() { return !!ME && ME.peran === 'PK'; }
 function bisaLihatPkKosong() {
   return !!ME && (['ADMIN_TU', 'KEPALA', 'KASI', 'KASUBSI_REGISTRASI',
     'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'].includes(ME.peran)
@@ -857,6 +1033,12 @@ function navItems() {
   // v1.7 — menu dirender dari matriks hak akses (GET /api/hak-akses/saya
   // saat login). Bila matriks belum dimuat, pakai daftar peran lama.
   return all.filter(([k, , , , roles]) => {
+    // v1.65 — lantai Tugas Saya: khusus PK, pejabat lewat Tugas PK.
+    if (k === 'tugas-saya') {
+      if (!bisaTugasSaya()) return false;
+      const mTugas = hakLihat(k);
+      return mTugas !== null ? mTugas : true;
+    }
     // v1.63 — lantai Referensi: PK biasa tidak pernah tampil walau
     // matriks lama masih memberi lihat; Operator Registrasi tampil.
     if (k === 'referensi') {
@@ -1244,6 +1426,12 @@ async function show(view, arg, opts) {
     && !navItems().some(([k]) => k === view)) {
     toast('Menu itu di luar hak akses peran Anda.', 'err');
     if (view !== 'dashboard') return show('dashboard');
+  }
+  // v1.65 — alamat langsung Tugas Saya untuk non-PK diarahkan sopan
+  // ke Beranda; pejabat melihat tugas lewat menu Tugas PK.
+  if (ME && view === 'tugas-saya' && !bisaTugasSaya()) {
+    toast('Menu Tugas Saya khusus PK. Tugas PK bisa dilihat lewat menu Tugas PK.', 'err');
+    return show('dashboard');
   }
   // v1.20.3 — token navigasi + ganti simpul #appView. Tiap pindah menu menaikkan
   // NAV_SEQ dan simpul #appView lama diganti simpul baru (id/kelas sama) yang dicap
@@ -5864,7 +6052,7 @@ async function catatRegistrasiCepat(b, klienId) {
 
 /* ---------- Dashboard v1.4: Antrean Registrasi & Tugas ---------- */
 function dashboardRegTugasHTML(d) {
-  const isPK = ME && ME.peran === 'PK';
+  const isPK = bisaTugasSaya(); // v1.65 tombol Lihat Tugas Saya hanya PK
   if (isPK) {
     const tb = d.tugasBaru;
     if (!tb) return '';
@@ -6739,6 +6927,12 @@ async function regWizFinish() {
 const TGS = { status: '' };
 let TGS_ROWS = [];
 async function renderTugasSaya(v) {
+  // v1.65 — khusus PK (pejabat lewat Tugas PK); pengaman bila
+  // dipanggil langsung di luar router show().
+  if (!bisaTugasSaya()) {
+    v.innerHTML = `<div class="card anim-in-1"><div class="card-head"><h2>Tugas Saya</h2></div><p class="muted" style="margin:0">Menu Tugas Saya khusus PK. Tugas PK bisa dilihat lewat menu Tugas PK.</p><p style="margin:12px 0 0"><button class="primary sm" onclick="show('tugas-pk')">Lihat Tugas PK →</button></p></div>`;
+    return;
+  }
   let rows = [];
   try { rows = pagedRows(await api('/api/tugas')).rows; }
   catch (e) { v.innerHTML = `<div class="alert">Gagal memuat tugas: ${esc(e.message)}</div><p class="muted small">Coba muat ulang; bila tetap gagal, hubungi Admin TU.</p>`; return; }

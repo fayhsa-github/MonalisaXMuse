@@ -246,6 +246,15 @@ input:disabled,select:disabled,textarea:disabled{background:var(--canvas-soft);c
 .avatar.sm{width:34px;height:34px;font-size:13px}
 .avatar.lg{width:76px;height:76px;font-size:28px;border-radius:22px}
 .avatar-foto{object-fit:cover;background:var(--line-2)}
+/* v1.65 — editor crop foto profil: pratinjau lingkaran geser + zoom */
+.crop-wrap{display:flex;justify-content:center;margin:6px 0 12px}
+.crop-lingkaran{position:relative;width:min(280px,78vw);aspect-ratio:1/1;border-radius:50%;overflow:hidden;background:var(--line-2);box-shadow:0 0 0 3px var(--gold),var(--shadow);cursor:grab;touch-action:none;outline:none}
+.crop-lingkaran:focus-visible{box-shadow:0 0 0 3px var(--gold),0 0 0 6px rgba(201,162,39,.35)}
+.crop-lingkaran.menyeret{cursor:grabbing}
+.crop-lingkaran img{position:absolute;max-width:none;user-select:none;-webkit-user-drag:none;pointer-events:none}
+.crop-zoom{display:flex;align-items:center;gap:10px;max-width:340px;margin:0 auto}
+.crop-zoom label{margin:0;font-weight:600}
+.crop-zoom input[type=range]{flex:1;accent-color:var(--navy)}
 .avatar{overflow:hidden}
 .avatar img{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit}
 .avatar.av-0{background:#0F2A4A}.avatar.av-1{background:#0E7490}.avatar.av-2{background:#0E9F6E}.avatar.av-3{background:#B45309}.avatar.av-4{background:#7C3AED}.avatar.av-5{background:#BE185D}

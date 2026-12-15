@@ -674,7 +674,7 @@ const PERAN_DESKRIPSI = {
 // diklaim ditegakkan.
 const MODUL_HAK_AKSES = [
   { kode: 'dashboard', label: 'Beranda', deskripsi: 'Ringkasan, KPI & pengingat hari ini', menu: 'dashboard', cakupan: 'Lihat: tampil di menu. Tidak ada aksi tulis.' },
-  { kode: 'tugas-saya', label: 'Tugas Saya', deskripsi: 'Tugas pembimbingan yang ditugaskan kepada PK', menu: 'tugas-saya', cakupan: 'Lihat: tampil di menu. Ubah status tugas tetap terbuka (logika internal PUT /api/tugas/:id).' },
+  { kode: 'tugas-saya', label: 'Tugas Saya', deskripsi: 'Tugas pembimbingan yang ditugaskan kepada PK', menu: 'tugas-saya', cakupan: 'Khusus PK: lihat menu + ubah status tugas miliknya. Pejabat/Admin TU tidak melihat menu ini — tugas PK dilihat lewat menu Tugas PK.' }, // v1.65
   { kode: 'registrasi', label: 'Registrasi', deskripsi: 'Antrean penerimaan, verifikasi, penjamin, layanan & penunjukan PK', menu: 'registrasi', cakupan: 'Buat/Ubah: antrean registrasi, penjamin & assign layanan — hanya Bagian Registrasi dan Admin TU (Kasubsi Registrasi/Operator Registrasi) dan Admin TU; Kepala/Kasi/Kasubsi lain hanya melihat.' },
   { kode: 'klien', label: 'Klien & Registrasi', deskripsi: 'Daftar klien, Profil Klien 360, kedudukan hukum, pelimpahan & pengakhiran', menu: 'klien', cakupan: 'Buat: klien baru, pelimpahan & pengakhiran. Kedudukan hukum & status/tahapan tetap memakai aturan lama.' },
   { kode: 'perbaikan', label: 'Data Perlu Perbaikan', deskripsi: 'Baris impor yang perlu diverifikasi manual (klien, Litmas, Sidang TPP) — dibenahi lalu diterapkan ke data', menu: 'perbaikan', cakupan: 'Lihat: tampil di menu & ringkasan. Buat: menerapkan perbaikan ke data (tulis klien/Litmas/sidang). Ubah: mengedit data baris & menolak. Hapus: tidak dipakai — baris yang ditolak tetap tersimpan sebagai riwayat.' },
@@ -769,6 +769,13 @@ const ATURAN_INTI_MATRIKS_V147 = {
   // Tugas PK; buat/ubah (penunjukan/alih resmi) hanya Bagian
   // Registrasi dan Admin TU, tidak bisa dibuka lewat matriks.
   'tugas-pk': { buat: ['KASUBSI_REGISTRASI', 'ADMIN_TU'], ubah: ['KASUBSI_REGISTRASI', 'ADMIN_TU'], hapus: [] },
+  // v1.65 — Tugas Saya khusus PK (Fayhsa 15 Des 2026 18:55 WIB):
+  // pejabat (Kepala/Kasi/Kasubsi) tidak melihat menu Tugas Saya,
+  // mereka melihat tugas lewat menu Tugas PK. Lihat/buat/ubah
+  // hanya PK, hapus tidak untuk siapa pun; tidak bisa dibuka
+  // lewat matriks/fungsi (fungsi PEJABAT tidak lagi memberi lihat
+  // semua modul untuk modul ini).
+  'tugas-saya': { lihat: ['PK'], buat: ['PK'], ubah: ['PK'], hapus: [] },
 };
 const KOLOM_AKSI_MATRIKS = { lihat: 'boleh_lihat', buat: 'boleh_buat', ubah: 'boleh_ubah', hapus: 'boleh_hapus' };
 function langgarAturanIntiMatriks(modul, peran, flags) {
@@ -960,11 +967,13 @@ const FUNGSI_HAK_DEFAULT = {
   OPERATOR_BIMKER: { bimker: [1, 1, 1, 0], klien: [1, 0, 0, 0], laporan: [1, 0, 0, 0] },
 };
 // Pejabat: lihat SEMUA modul (kecuali 'users' & 'hak-akses' yang terkunci
-// Admin TU — tidak bisa diberikan lewat fungsi), submit+edit pada sidang,
-// pengawasan, izin & pelanggaran (keputusan/persetujuan pejabat).
+// Admin TU — tidak bisa diberikan lewat fungsi, dan 'tugas-saya' yang
+// khusus PK sejak v1.65 — pejabat melihat tugas lewat Tugas PK),
+// submit+edit pada sidang, pengawasan, izin & pelanggaran
+// (keputusan/persetujuan pejabat).
 FUNGSI_HAK_DEFAULT.PEJABAT = {};
 for (const m of MODUL_HAK_AKSES) {
-  if (m.kode === 'users' || m.kode === 'hak-akses') continue;
+  if (m.kode === 'users' || m.kode === 'hak-akses' || m.kode === 'tugas-saya') continue; // v1.65 Tugas Saya khusus PK
   FUNGSI_HAK_DEFAULT.PEJABAT[m.kode] = ['sidang', 'pengawasan', 'izin', 'pelanggaran'].includes(m.kode) ? [1, 1, 1, 0] : [1, 0, 0, 0];
 }
 function seedFungsiTugas() {
@@ -1048,7 +1057,7 @@ function migrateV147() {
     for (const h of hakRows) {
       const kode = kodeDariId[String(h.fungsi_id)];
       if (!kode) continue;
-      let lihat = h.boleh_lihat, submit = h.boleh_submit, edit = h.boleh_edit;
+      let lihat = h.boleh_lihat, submit = h.boleh_submit, edit = h.boleh_edit, hapus = h.boleh_hapus;
       if (['registrasi', 'litmas', 'pendampingan', 'klien'].includes(h.modul) && kode !== 'OPERATOR_REGISTRASI') {
         // Tugas PK tetap boleh edit Litmas (catat pelaksanaan) + klien
         // caseload-nya; submit (buat) tidak.
@@ -1066,9 +1075,17 @@ function migrateV147() {
         submit = 0; edit = 0;
         if (!['PEJABAT', 'OPERATOR_REGISTRASI'].includes(kode)) lihat = 0;
       }
-      if (lihat !== h.boleh_lihat || submit !== h.boleh_submit || edit !== h.boleh_edit) {
-        db.prepare('UPDATE fungsi_hak SET boleh_lihat=?, boleh_submit=?, boleh_edit=? WHERE fungsi_id=? AND modul=?')
-          .run(lihat, submit, edit, h.fungsi_id, h.modul);
+      // v1.65 — Tugas Saya khusus PK: hak fungsi tugas-saya hanya
+      // TUGAS_PK; fungsi lain (termasuk PEJABAT yang dulu memberi
+      // lihat semua modul) dicabut lihat/submit/edit-nya, dan hapus
+      // tidak pernah lewat fungsi untuk modul ini.
+      if (h.modul === 'tugas-saya') {
+        hapus = 0;
+        if (kode !== 'TUGAS_PK') { lihat = 0; submit = 0; edit = 0; }
+      }
+      if (lihat !== h.boleh_lihat || submit !== h.boleh_submit || edit !== h.boleh_edit || hapus !== h.boleh_hapus) {
+        db.prepare('UPDATE fungsi_hak SET boleh_lihat=?, boleh_submit=?, boleh_edit=?, boleh_hapus=? WHERE fungsi_id=? AND modul=?')
+          .run(lihat, submit, edit, hapus, h.fungsi_id, h.modul);
         diubah++;
       }
     }
@@ -2641,6 +2658,10 @@ function lemparWajib(kurang) {
 const HAK_AKSI_KOLOM = { lihat: 'boleh_lihat', buat: 'boleh_buat', ubah: 'boleh_ubah', hapus: 'boleh_hapus' };
 function bolehAkses(user, modul, aksi) {
   if (!HAK_AKSI_KOLOM[aksi]) return null;
+  // v1.65 — lantai Tugas Saya khusus PK: baris matriks lama/salah
+  // atur tidak pernah memberi modul ini ke peran selain PK, dan
+  // hapus tidak untuk siapa pun.
+  if (modul === 'tugas-saya' && (!user || user.peran !== 'PK' || aksi === 'hapus')) return false;
   try {
     const row = db.prepare('SELECT * FROM hak_akses WHERE modul=? AND peran=?').get(modul, user.peran);
     if (!row) return null;
@@ -2690,6 +2711,14 @@ function fungsiHak(userId) {
   for (const r of rows) {
     const m = out[r.modul] || (out[r.modul] = { lihat: 0, submit: 0, edit: 0, hapus: 0 });
     m.lihat = m.lihat || r.boleh_lihat; m.submit = m.submit || r.boleh_submit; m.edit = m.edit || r.boleh_edit; m.hapus = m.hapus || r.boleh_hapus;
+  }
+  // v1.65 — lantai Tugas Saya khusus PK di hak fungsi juga: user
+  // non-PK tidak pernah membawa hak tugas-saya dari fungsi apa pun
+  // (baris lama dicabut migrasi, ini pengaman lapis kedua).
+  if (out['tugas-saya']) {
+    const u = db.prepare('SELECT peran FROM users WHERE id=?').get(userId);
+    if (!u || u.peran !== 'PK') delete out['tugas-saya'];
+    else out['tugas-saya'].hapus = 0;
   }
   return out;
 }
@@ -3646,6 +3675,20 @@ app.get('/api/hak-akses/saya', requireAuth, (req, res) => {
       hapus: bolehKelolaReferensi(req.user),
     };
   }
+  // v1.65 — lantai Tugas Saya khusus PK di hak efektif: pejabat/
+  // Admin TU tidak pernah lihat/buat/ubah walau baris matriks/
+  // fungsi lama masih memberi; pejabat lewat menu Tugas PK.
+  // Matriks PK yang lebih ketat tetap dihormati (union existing).
+  {
+    const r = out['tugas-saya'] || { lihat: false, buat: false, ubah: false, hapus: false };
+    const pk = req.user.peran === 'PK';
+    out['tugas-saya'] = {
+      lihat: pk && !!r.lihat,
+      buat: pk && !!r.buat,
+      ubah: pk && !!r.ubah,
+      hapus: false,
+    };
+  }
   res.json({ peran: req.user.peran, modul: out });
 });
 // node:sqlite (DatabaseSync) tidak punya db.transaction() seperti
@@ -3761,6 +3804,16 @@ app.put('/api/fungsi/:id/hak', requireAuth, requireRoles('ADMIN_TU'), (req, res)
     }
     if (h.modul === 'referensi' && v.lihat && !['PEJABAT', 'OPERATOR_REGISTRASI'].includes(f.kode)) {
       return res.status(400).json({ error: 'Ditolak: menu Referensi hanya untuk pejabat, Registrasi, dan Admin TU (aturan inti peran/alur)' });
+    }
+    // v1.65 — Tugas Saya khusus PK: hak fungsi tugas-saya hanya
+    // TUGAS_PK, fungsi lain tidak bisa diberi lihat/buat/ubah.
+    if (h.modul === 'tugas-saya' && f.kode !== 'TUGAS_PK' && (v.lihat || v.submit || v.edit)) {
+      return res.status(400).json({ error: 'Ditolak: menu Tugas Saya khusus PK — pejabat melihat tugas lewat menu Tugas PK (aturan inti peran/alur)' });
+    }
+    // v1.64/v1.65 — penunjukan/alih tugas (tugas-pk) buat/ubah hanya
+    // Operator Registrasi lewat fungsi; Kepala/pejabat lihat saja.
+    if (h.modul === 'tugas-pk' && f.kode !== 'OPERATOR_REGISTRASI' && (v.submit || v.edit)) {
+      return res.status(400).json({ error: 'Ditolak: penunjukan/pengalihan tugas hanya Bagian Registrasi dan Admin TU (aturan inti peran/alur)' });
     }
     normal.push({ modul: h.modul, ...v });
   }
@@ -14963,6 +15016,13 @@ app.put('/api/tugas/:id', requireAuth, (req, res) => {
       } catch (e) { console.log('v1.11 alur (tugas mulai) dilewati:', e.message); }
     }
     return res.json({ ok: true, status_tugas: statusBaru, litmas_status: litmasStatusBaru });
+  }
+  // v1.65 — status tugas hanya diubah PK pemiliknya lewat Tugas
+  // Saya. Non-PK (termasuk pejabat yang namanya tercatat di tugas
+  // lama) tidak bisa memakai jalur status ini; pejabat melihat
+  // tugas lewat Tugas PK, alih resmi tetap cabang (b) di bawah.
+  if (b.status !== undefined && b.pk_id === undefined) {
+    return res.status(403).json({ error: 'Status tugas hanya diubah oleh PK pemiliknya lewat menu Tugas Saya. Pejabat melihat tugas lewat menu Tugas PK.' });
   }
   // (b) Alih tugas resmi satu jalur: tugas layanan dialihkan lewat
   // penunjukanPkResmi (semua salinan pk_id episode ikut, termasuk

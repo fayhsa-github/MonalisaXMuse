@@ -2566,6 +2566,55 @@ pengguna.
   tugas ad-hoc lama tampil riwayat dan tidak bisa dialihkan);
   regresi v158–v163 disesuaikan hanya kunci APP_VERSION.
 
+## Definisi v1.65 — Tugas Saya Khusus PK + Crop Foto Profil (APP_VERSION v1.65)
+
+Permintaan Fayhsa 15 Des 2026 18:55 WIB: sembunyikan menu Tugas
+Saya untuk pejabat (Kepala/Kasi/Kasubsi), khusus PK saja; pejabat
+lewat Tugas PK. Tambahan paket yang sama: foto profil bisa
+diatur/digeser di tengah lingkaran bila gambar lebar/besar.
+Gerbang v1.47–v1.64 utuh; tanpa perubahan skema/data; tanpa detail
+internal di teks terlihat pengguna.
+
+1. **Tugas Saya khusus PK, lantai server + UI.** Menu Tugas Saya
+   hanya peran PK; pejabat dan Admin TU melihat tugas lewat menu
+   Tugas PK. Aturan inti matriks `tugas-saya` (lihat/buat/ubah
+   hanya PK, hapus tidak untuk siapa pun) memperbaiki baris
+   matriks lama idempoten saat start dan tidak bisa dibuka lewat
+   menu Hak Akses. Fungsi PEJABAT tidak lagi memberi lihat modul
+   ini; hak fungsi `tugas-saya` hanya TUGAS_PK (fungsi lain
+   ditolak di menu Fungsi Tugas dan dicabut migrasi); hak efektif
+   dilantai sama. Matriks PK yang lebih ketat tetap dihormati.
+2. **Endpoint tugas tidak melemah.** Penunjukan/alih resmi tetap
+   hanya Bagian Registrasi/Admin TU (Kepala baca-saja mutlak,
+   v1.64), pejabat tetap melihat semua tugas lewat Tugas PK, PK
+   tetap hanya tugasnya. Status tugas hanya diubah PK pemiliknya
+   lewat Tugas Saya — non-PK yang mencoba jalur status ditolak
+   403 berarahan Tugas PK.
+3. **UI lantai khusus PK.** Navigasi Tugas Saya tidak tampil untuk
+   non-PK walau matriks lama memberi, alamat langsung
+   `#/tugas-saya` untuk non-PK diarahkan sopan ke Beranda, tombol
+   "Lihat Tugas Saya" hanya untuk PK.
+4. **Editor crop foto profil.** Unggah/ganti foto di Profil Saya
+   membuka editor sebelum simpan: pratinjau lingkaran, gambar
+   digeser dengan sentuh/mouse (tombol panah juga bisa), slider
+   zoom 100–300%, tombol Tengah; geser dijepit supaya lingkaran
+   selalu tertutup gambar. Simpan mengunggah hasil crop persegi
+   512×512 (canvas, JPEG) ke endpoint foto existing; Batal/X/
+   Escape tidak mengunggah apa pun, foto lama utuh. Asal
+   JPG/PNG/WebP maks 15 MB, hasil maks 5 MB (batas server tetap);
+   orientasi foto HP dihormati; ringan di HP, tanpa library.
+   Badge/sidebar/Profil Saya menampilkan hasil crop seperti
+   sebelumnya.
+5. `APP_VERSION` v1.64 → v1.65, satu sumber di public/app.js.
+- Uji: `node tools/test-v165.mjs` (pejabat/Admin TU hak efektif
+  Tugas Saya mati + Tugas PK lihat, PK tetap, matriks/fungsi lama
+  melanggar diperbaiki + membuka ditolak, Kepala tulis/status
+  403, penunjukan/alih Registrasi tetap jalan, UI nav/alamat
+  langsung/tombol khusus PK, editor crop statis); Playwright HP
+  login PK/Kepala/Kasi/Kasubsi + crop gambar lebar geser/zoom/
+  simpan/badge + batal; regresi v158–v164 disesuaikan hanya kunci
+  APP_VERSION.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari
