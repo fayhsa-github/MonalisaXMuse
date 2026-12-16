@@ -34,9 +34,9 @@ const blokPasang = app.slice(app.indexOf('function pasangParticleLogo()'),
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.89',
+cek('APP_VERSION tepat satu definisi = v1.90',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.89';"));
+  && app.includes("const APP_VERSION = 'v1.90';"));
 cek('definisi v1.62 ada di AGENTS.md sebelum bagian Sebelum push',
   agents.includes('## Definisi v1.62 — Particle Portrait Loading Dashboard')
   && agents.indexOf('## Definisi v1.62') < agents.indexOf('## Sebelum push')
@@ -127,10 +127,10 @@ cek('partikel overlay maks 46 + berhenti saat overlay hilang + failsafe 5 detik'
   && app.includes("x.fillStyle = 'rgba(232,201,106,.55)'")
   && /function hideLoadingOverlay\(\) \{[\s\S]*?berhentiPartikelLoading\(\);/.test(app)
   && app.includes('setTimeout(hideLoadingOverlay, 5000)'));
-cek('login/ganti password: 2 logo putih, shine brand bermask siluet putih loop ketara',
-  hitung(idx, '<div class="login-logo-box"><img src="logo-mark-putih.svg"') === 2
+cek('login/ganti password: 2 logo putih chip v8, shine brand overlay loading (v1.90)',
+  hitung(idx, '<div class="logo-chip"><img src="logo-mark-putih.svg"') === 2
   && /\.logo-shine-brand\{background:linear-gradient\(115deg,transparent 35%,rgba\(255,215,120,\.85\) 50%,transparent 65%\);[\s\S]*?mask-image:url\(logo-mark-putih\.svg\)[\s\S]*?animation:loadingSapu 2\.8s ease \.9s infinite\}/.test(css)
-  && app.includes("shine.className = 'logo-shine logo-shine-brand'"));
+  && idx.includes('class="logo-shine logo-shine-brand"'));
 cek('shine fallback dashboard tetap mask logo-mark.svg/logoSapu/logoGlow',
   /\.logo-shine\{[\s\S]*?mask-image:url\(logo-mark\.svg\)/.test(css)
   && css.includes('@keyframes logoSapu') && css.includes('@keyframes logoGlow'));
@@ -182,7 +182,7 @@ function buatSandbox() {
     const rApp = await fetch(base + '/app.js');
     const isiApp = await rApp.text();
     cek('app.js tersaji: v1.66 + particle portrait maks 220/900ms',
-      rApp.ok && isiApp.includes("const APP_VERSION = 'v1.89';")
+      rApp.ok && isiApp.includes("const APP_VERSION = 'v1.90';")
       && isiApp.includes('const PARTIKEL_MAKS = 220, PARTIKEL_DURASI = 900;')
       && isiApp.includes('requestAnimationFrame(pasangParticleLogo);'),
       String(rApp.status));

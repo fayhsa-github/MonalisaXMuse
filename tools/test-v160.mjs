@@ -36,9 +36,9 @@ const SHA_LOGO_CONTOH = 'a752e722ac7a69fa5ef0b7db6d0105b5b30d0adfc1be6c526bbdfc7
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.89',
+cek('APP_VERSION tepat satu definisi = v1.90',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.89';"));
+  && app.includes("const APP_VERSION = 'v1.90';"));
 cek('definisi v1.60 animasi logo brand ada di AGENTS.md, oval batal',
   agents.includes('## Definisi v1.60 — Animasi Logo Brand Loading/Login')
   && agents.includes('logo TIDAK oval'));
@@ -98,27 +98,26 @@ cek('failsafe overlay 5 detik + hideLoadingOverlay tetap',
   app.includes('setTimeout(hideLoadingOverlay, 5000)')
   && app.includes('function hideLoadingOverlay()'));
 
-console.log('== Login/ganti password logo putih di panel navy ==');
+console.log('== Login/ganti password logo putih di chip kartu v8 (v1.90) ==');
 cek('login + ganti password: 2 logo-mark-putih, tanpa logo-mark.svg di index',
-  hitung(idx, '<div class="login-logo-box"><img src="logo-mark-putih.svg"') === 2
+  hitung(idx, '<div class="logo-chip"><img src="logo-mark-putih.svg"') === 2
   && !idx.includes('src="logo-mark.svg"'));
-cek('kepala login panel navy radial contoh, teks putih naik bertahap',
-  /\.login-head\{[^}]*background:radial-gradient\(ellipse at 50% 38%,#16345f 0%,#0B1F3A 55%,#071426 100%\)/.test(css)
-  && /\.login-head h1\{[^}]*letter-spacing:\.38em[^}]*color:#fff;[^}]*animation:loadingNaik 1s ease \.55s both\}/.test(css)
-  && /\.login-head p\{[^}]*animation:loadingNaik 1s ease \.8s both\}/.test(css));
-cek('logo login masuk/napas/glow sama, tanpa kotak putih tambahan',
-  /\.login-logo-box\{position:relative;width:96px;height:115px;[^}]*animation:loadingLogoMasuk 1\.6s/.test(css)
-  && !/\.login-logo-box\{[^}]*(background|border)/.test(css));
+cek('kartu login kaca v8 + brand MONALISA (v1.90, panel navy lama dibuang)',
+  css.includes('.auth-v8 .kartu{') && css.includes('backdrop-filter:blur(18px) saturate(1.35)')
+  && /\.auth-v8 \.brand h1\{[^}]*letter-spacing:\.13em/.test(css)
+  && !css.includes('.login-head{'));
+cek('chip logo login v8 58px gradasi navy, logo M asli di tengah',
+  /\.auth-v8 \.logo-chip\{[^}]*width:58px;height:58px[^}]*background:linear-gradient\(160deg,#14365F/.test(css)
+  && css.includes('.auth-v8 .logo-chip img{width:34px;height:41px'));
 cek('shine brand bermask siluet logo putih, loop ketara, terpisah dashboard',
   /\.logo-shine-brand\{background:linear-gradient\(115deg,transparent 35%,rgba\(255,215,120,\.85\) 50%,transparent 65%\);[\s\S]*?mask-image:url\(logo-mark-putih\.svg\)[\s\S]*?animation:loadingSapu 2\.8s ease \.9s infinite\}/.test(css)
   && css.includes('@keyframes loadingSapu')
-  && app.includes("shine.className = 'logo-shine logo-shine-brand'"));
-cek('logo instansi khusus tidak diberi shine bermask brand',
-  app.includes("includes('logo-mark-putih.svg')")
-  && app.includes("querySelectorAll('.login-logo-box .logo-shine-brand')"));
+  && idx.includes('class="logo-shine logo-shine-brand"')); /* v1.90 shine statis overlay loading */
+cek('logo instansi khusus mengganti chip login + sidebar (v1.90)',
+  app.includes("querySelectorAll('.auth-v8 .logo-chip img, .brand-logo img')"));
 cek('prefers-reduced-motion: logo statis, tanpa partikel/shine',
   app.includes("matchMedia('(prefers-reduced-motion: reduce)')")
-  && /@media\(prefers-reduced-motion:reduce\)\{[\s\S]*?\.loading-brand-logo,\.login-logo-box[\s\S]*?animation:none!important[\s\S]*?\.loading-partikel\{display:none!important\}[\s\S]*?\.logo-shine\{display:none!important\}/.test(css));
+  && /@media\(prefers-reduced-motion:reduce\)\{[\s\S]*?\.loading-brand-logo,\.loading-brand,\.loading-sub,[\s\S]*?animation:none!important[\s\S]*?\.loading-partikel\{display:none!important\}[\s\S]*?\.logo-shine\{display:none!important\}/.test(css));
 
 console.log('== Particle portrait dashboard v1.62 + sidebar dipertahankan persis ==');
 cek('skeleton dashboard: fallback logo-mark.svg + logo-shine + progress + pemicu particle portrait v1.62',

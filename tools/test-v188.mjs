@@ -26,9 +26,9 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.89',
+cek('APP_VERSION tepat satu definisi = v1.90',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.89';"));
+  && app.includes("const APP_VERSION = 'v1.90';"));
 cek('definisi v1.88 ada di AGENTS.md sebelum bagian Sebelum push',
   agents.includes('## Definisi v1.88 — Mode Gelap/Terang + Profil Saya Admin TU')
   && agents.indexOf('## Definisi v1.88') < agents.indexOf('## Sebelum push'));
@@ -41,7 +41,7 @@ cek('script tema awal di head SEBELUM stylesheet (tanpa kedip)',
   && html.includes('document.documentElement.dataset.tema=t'));
 cek('tombol toggle topbar + login + ganti password, aria jelas',
   (html.match(/data-tema-toggle/g) || []).length === 3
-  && html.includes('class="tema-toggle tema-toggle-login"')
+  && html.includes('class="bar-atas"') /* v1.90: toggle login di bar atas layout v8 */
   && html.includes('aria-label="Aktifkan mode gelap"')
   && html.includes('aria-pressed="false"')
   && html.includes('ikon-bulan') && html.includes('ikon-matahari')
@@ -72,8 +72,8 @@ cek('permukaan gelap: topbar/sidebar/tabel/modal/form/badge/skeleton',
   ['html[data-tema="gelap"] .topbar{', 'html[data-tema="gelap"] .sidebar{',
    'html[data-tema="gelap"] table{', 'html[data-tema="gelap"] .modal{',
    'html[data-tema="gelap"] .modal-head', 'html[data-tema="gelap"] .badge{',
-   'html[data-tema="gelap"] .skeleton{', 'html[data-tema="gelap"] .auth-left{',
-   'html[data-tema="gelap"] .login-card{', 'html[data-tema="gelap"] button.ghost{']
+   'html[data-tema="gelap"] .skeleton{', 'html[data-tema="gelap"] .auth-v8 .gedung{',
+   'html[data-tema="gelap"] .auth-v8 .malam', 'html[data-tema="gelap"] button.ghost{'] /* v1.90 kartu login v8 */
     .every(k => css.includes(k)));
 cek('grafik ikut tema: donut/bar + Chart.js yang sudah tergambar',
   css.includes('html[data-tema="gelap"] .donut-seg-berakhir{stroke:#7FA8D9}')

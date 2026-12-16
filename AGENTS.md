@@ -4899,6 +4899,40 @@ menahan menu cepat minimum 650ms (v1.80/v1.81).
   paket; regresi relevan + kunci APP_VERSION test lama
   v158–v188 dan kunci durasi overlay v180/v181 disesuaikan.
 
+## Definisi v1.90 — Login Layout v8 Gedung Full Layar (APP_VERSION v1.90)
+
+Permintaan Fayhsa 17 Des 2026: pasang login v8 persis preview
+`preview-login-layout-v8` ke aplikasi. Gedung full layar pan dari
+kata MIGRASI pas di tepi kiri layar ke ujung kanan tulisan fasad di
+tengah layar (tahan, kembali, ulang; kecepatan adaptif 26-60 dtk
+satu arah, ayunan + napas zoom halus, reduced-motion diam di
+tengah), cahaya siang/malam mengikuti toggle gelap/terang v1.88
+(filter gedung + lapisan grade/matahari/leak vs malam/lampu, fade
+1,4 dtk tidak dipotong transisi tema), bar atas kementerian +
+toggle, kutipan PASTI tetap kiri bawah, kartu kaca kanan berisi
+logo M asli (`logo-mark-putih.svg`, byte sama dengan preview),
+form login asli NIP/password (termasuk lupa password -> Admin TU,
+mata password, pesan error, tombol Masuk Aplikasi berpanah),
+catatan NIP/username, kaki Aplikasi Internal + nama instansi +
+versi. Ganti password memakai shell v8 yang sama. Elemen khusus
+preview tidak dipasang: badge "CONTOH PREVIEW", kontrol sapuan
+Putar lagi/Pelan/Normal, label shot, bilah progres, teks form
+contoh nonaktif — pan jalan otomatis kecepatan normal. Foto
+gedung dikeluarkan dari data URI CSS lama menjadi berkas
+`public/gedung-login.jpg` (byte identik, 164.122 byte, 1374x656)
+supaya bisa di-cache dan CSS menyusut ±219 KB; layout auth lama
+(panel kiri + panel kanan Ken Burns, kepala login panel navy +
+shine `pasangLogoBrand`, salinan footer `.login-foot`) dibuang,
+overlay loading + logo sidebar tidak berubah. Toggle tema v1.88
+tetap (kunci `monalisa-tema`, bawaan sistem, tersimpan per
+perangkat). Tanpa ubah server/skema/data/peran/sesi.
+- `APP_VERSION` v1.89 -> v1.90 satu sumber, tampil di kaki kartu
+  login + ganti password. Tanpa Playwright.
+- Uji: `node tools/test-v190.mjs` — hasil persis di laporan
+  paket; regresi relevan + kunci APP_VERSION test lama
+  v158-v189 dan kunci login lama v126/v138/v159/v160/v162/v188
+  disesuaikan ke layout v8.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

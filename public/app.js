@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.89';
+const APP_VERSION = 'v1.90';
 /* v1.88 — Mode gelap/terang. Pilihan tersimpan per perangkat/browser
    (localStorage 'monalisa-tema'); belum pernah memilih = ikut
    preferensi sistem, termasuk bila sistem berubah selagi aplikasi
@@ -764,6 +764,9 @@ function stackedBarsHTML(parts) {
 }
 
 /* ---------- Auth ---------- */
+// v1.90 — panah tombol Masuk Aplikasi layout v8; dipasang ulang
+// sesudah login() selesai supaya tidak hilang jadi teks polos.
+const PANAH_LOGIN_V190 = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 async function login() {
   const btn = $('#loginBtn'); if (btn) { btn.disabled = true; btn.textContent = 'Memeriksa…'; }
   try {
@@ -774,7 +777,7 @@ async function login() {
     if (ME.must_change_password) { $('#loginView').classList.add('hidden'); $('#changePwView').classList.remove('hidden'); hideLoadingOverlay(); }
     else start();
   } catch (e) { $('#loginMsg').innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; }
-  finally { if (btn) { btn.disabled = false; btn.textContent = 'Masuk Aplikasi'; } }
+  finally { if (btn) { btn.disabled = false; btn.innerHTML = 'Masuk Aplikasi ' + PANAH_LOGIN_V190; } }
 }
 const EYE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
 const EYE_OFF_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/></svg>';
@@ -2134,28 +2137,18 @@ function selesaiLoadingMenu(sesi) {
 // v1.60 — animasi logo brand loading/login persis contoh yang
 // disetujui Fayhsa (koreksi 15 Des 2026: TIDAK oval): logo putih
 // M segi enam transparan (logo-mark-putih.svg) masuk
-// scale+blur overshoot + napas + glow emas (CSS .login-logo-box /
+// scale+blur overshoot + napas + glow emas (CSS
 // .loading-brand-logo) dan sapuan cahaya reveal loop bermask
-// siluet logo yang sama (kelas logo-shine-brand). Kepala login
-// berpanel navy supaya logo putih terbaca. Reduced-motion: logo
+// siluet logo yang sama (kelas logo-shine-brand, overlay loading).
+// Reduced-motion: logo
 // statis, shine + partikel disembunyikan (style.css + di bawah).
 // Logo sidebar TIDAK diubah (penegasan Fayhsa) — shine
 // dashboard tetap .logo-shine bermask logo-mark.svg di
 // skeleton(); particle portrait v1.62 hanya menumpang di atas
-// skeleton itu, loading/login ini tetap persis v1.60.
-function pasangLogoBrand() {
-  document.querySelectorAll('.login-logo-box').forEach(wadah => {
-    if (wadah.dataset.logoBrand) return;
-    wadah.dataset.logoBrand = '1';
-    const img = wadah.querySelector('img');
-    // Logo instansi khusus (config) tidak diberi shine bermask brand.
-    if (!img || !(img.getAttribute('src') || '').includes('logo-mark-putih.svg')) return;
-    const shine = document.createElement('span');
-    shine.className = 'logo-shine logo-shine-brand';
-    shine.setAttribute('aria-hidden', 'true');
-    wadah.appendChild(shine);
-  });
-}
+// skeleton itu; loading tetap persis v1.60, login layout v8 v1.90.
+// v1.90 — shine logo kepala login v1.60 dibuang:
+// logo M kini di chip kartu layout v8 tanpa shine; shine overlay
+// loading + skeleton dashboard tidak berubah.
 function animateCounters(root) {
   // v1.55 — count-up angka dashboard sekali saja per elemen saat
   // tampil (penanda dataset), format ribuan id-ID; reduced-motion
@@ -8740,19 +8733,107 @@ function hideLoadingOverlay() {
   ov.classList.add('hide');
   setTimeout(() => ov.classList.add('gone'), 500);
 }
+/* ---------- v1.90 — pan gedung login layout v8 ----------
+   Persis preview v8: foto gedung (1374x656) full layar, sapuan
+   mulai pas kata MIGRASI di tepi kiri layar (area di kirinya tidak
+   pernah diambil) bergerak ke kanan sampai ujung kanan tulisan
+   fasad di tengah layar, tahan, kembali, tahan, ulang. Kecepatan
+   adaptif dari jarak sapuan (26-60 dtk satu arah), ayunan vertikal
+   + napas zoom halus ala drone, easeInOutSine. Cahaya siang/malam
+   murni CSS mengikuti toggle gelap/terang v1.88. Kontrol sapuan
+   preview (Putar lagi/Pelan/Normal + label + progres) tidak
+   dipasang — pan jalan otomatis kecepatan normal. Reduced-motion:
+   diam di tengah sapuan. Saat login/ganti password tersembunyi
+   (sudah masuk aplikasi) gambar tidak digambar ulang. */
+function mulaiPanGedungLoginV190() {
+  const imgs = document.querySelectorAll('.auth-v8 .gedung');
+  if (!imgs.length) return;
+  const IW = 1374, IH = 656; /* ukuran asli foto gedung */
+  /* Tulisan fasad: MIGRASI mulai ±33,8% lebar foto, ujung kanan
+     tulisan 64,5%, pita tulisan ±50,5% tinggi foto (preview v8). */
+  const TULISAN = { migrasiKiri: 0.338, kanan: 0.645, tengahY: 0.505 };
+  const TAHAN = 2600; /* jeda diam di titik awal/akhir (ms) */
+  const diam = window.matchMedia
+    && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let W = 0, H = 0, limpahX = 0, limpahY = 0;
+  let xMulai = 0, xSelesai = 0, yTengah = 0, durasi = 36000;
+  const jepit = (v, min, maks) => Math.min(maks, Math.max(min, v));
+  function ukur() {
+    const vw = window.innerWidth, vh = window.innerHeight;
+    /* Framing dekat preview v8: layar lebar 1,80x cover, HP
+       portrait 1,22x, di antaranya diinterpolasi. */
+    const aspek = vw / vh;
+    const zoom = aspek >= 1.25 ? 1.80
+      : (aspek <= 0.75 ? 1.22 : 1.22 + (aspek - 0.75) / 0.5 * 0.58);
+    const skala = Math.max(vw / IW, vh / IH) * zoom;
+    W = Math.ceil(IW * skala); H = Math.ceil(IH * skala);
+    limpahX = Math.max(0, W - vw); limpahY = Math.max(0, H - vh);
+    imgs.forEach(img => { img.style.width = W + 'px'; img.style.height = H + 'px'; });
+    /* Awal: tepi kiri layar pas awal kata MIGRASI. Akhir: ujung
+       kanan tulisan tepat di tengah layar. Dijepit agar foto
+       tidak pernah lepas dari tepi layar. */
+    xMulai = jepit(-TULISAN.migrasiKiri * W, -limpahX, 0);
+    xSelesai = jepit(vw / 2 - TULISAN.kanan * W, -limpahX, 0);
+    yTengah = jepit(vh / 2 - TULISAN.tengahY * H, -limpahY, 0);
+    const jarak = Math.abs(xSelesai - xMulai);
+    durasi = Math.max(26000, Math.min(60000, jarak / (vw * 0.016) * 1000));
+  }
+  function gambar(p) { /* p: 0 = MIGRASI tepi kiri, 1 = ujung kanan tulisan di tengah */
+    const e = 0.5 - 0.5 * Math.cos(Math.PI * p);
+    const x = xMulai + (xSelesai - xMulai) * e;
+    const ayun = Math.min(18, limpahY * 0.04);
+    const y = jepit(yTengah + Math.sin(p * Math.PI * 2) * ayun, -limpahY, 0);
+    const s = 1 + 0.018 * Math.sin(p * Math.PI);
+    const tr = 'translate3d(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px,0) scale(' + s.toFixed(4) + ')';
+    imgs.forEach(img => { img.style.transform = tr; });
+  }
+  function authTerlihat() {
+    return [...document.querySelectorAll('.auth-v8')]
+      .some(el => !el.classList.contains('hidden'));
+  }
+  let fase = 'maju', mulaiFase = performance.now();
+  function langkah(now) {
+    if (authTerlihat()) {
+      const t = now - mulaiFase;
+      if (fase === 'maju') {
+        const p = Math.min(1, t / durasi); gambar(p);
+        if (p >= 1) { fase = 'tahanKanan'; mulaiFase = now; }
+      } else if (fase === 'tahanKanan') {
+        gambar(1);
+        if (t >= TAHAN) { fase = 'mundur'; mulaiFase = now; }
+      } else if (fase === 'mundur') {
+        const q = Math.min(1, t / durasi); gambar(1 - q);
+        if (q >= 1) { fase = 'tahanKiri'; mulaiFase = now; }
+      } else {
+        gambar(0);
+        if (t >= TAHAN) { fase = 'maju'; mulaiFase = now; }
+      }
+    } else {
+      mulaiFase = now; /* jeda selagi di dalam aplikasi */
+    }
+    requestAnimationFrame(langkah);
+  }
+  let tunda = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(tunda);
+    tunda = setTimeout(() => { ukur(); if (diam) gambar(0.5); }, 120);
+  });
+  ukur();
+  if (diam) { gambar(0.5); return; }
+  gambar(0);
+  requestAnimationFrame(langkah);
+}
+mulaiPanGedungLoginV190();
+
 initLoadingOverlay();
 
 /* ---------- Init: cek sesi ---------- */
 /* v1.18 — overlay disembunyikan di kedua cabang: sesi ada (start() menyembunyikan
    di akhirnya, setelah dashboard tampil) maupun tidak ada sesi / sesi gagal. */
 (async () => {
-  // v1.22 — footer satu sumber (09:11/09:12 WIB): teks .app-foot
-  // (index.html) disalin ke .login-foot halaman login/ganti password,
-  // jadi hanya ada satu string footer di aplikasi.
-  try {
-    const af = document.querySelector('.app-foot');
-    if (af) document.querySelectorAll('.login-foot').forEach(el => { el.innerHTML = af.innerHTML; });
-  } catch (e) { /* footer login tetap seperti semula */ }
+  // v1.90 — kaki kartu login/ganti password (Aplikasi Internal +
+  // nama instansi + versi) final di index.html layout v8; salinan
+  // .app-foot ke .login-foot v1.22 tidak dipakai lagi.
   // v1.38 — nomor versi di halaman login/ganti password, dari satu
   // sumber APP_VERSION di atas. Hanya nomor versi, tanpa detail lain.
   try {
@@ -8762,11 +8843,8 @@ initLoadingOverlay();
   // kosong = logo bawaan tetap dipakai.
   try {
     if (INST.logo) {
-      document.querySelectorAll('.login-logo-box img, .brand-logo img')
+      document.querySelectorAll('.auth-v8 .logo-chip img, .brand-logo img')
         .forEach(img => { img.src = INST.logo; });
-      // Shine bermask siluet brand hanya untuk logo brand putih.
-      document.querySelectorAll('.login-logo-box .logo-shine-brand')
-        .forEach(el => el.remove());
     }
   } catch (e) { /* logo bawaan tetap tampil */ }
   try {
@@ -11266,7 +11344,6 @@ function rapikanUI() {
   document.querySelectorAll('select').forEach(sel => { if (!jadikanSearchableSelect(sel) && sel.dataset.ss) ssSinkron(sel); });
   document.querySelectorAll('input[list]').forEach(jadikanDropdownSaran); // v1.68
   tandaiWajib();
-  pasangLogoBrand();
 }
 function jadwalkanRapikanUI() { clearTimeout(_rapikanTimer); _rapikanTimer = setTimeout(rapikanUI, 30); }
 if (typeof document !== 'undefined' && document.body) {
