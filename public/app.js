@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.86';
+const APP_VERSION = 'v1.87';
 // v1.46 — identitas instansi (Multi-Bapas) dari config server
 // (window.INSTANSI, disajikan sebelum app.js; pola hari-libur-skb).
 // Semua teks/kop/footer/wilayah/peta membaca dari sini — tidak ada
@@ -1386,6 +1386,10 @@ function navItems() {
     // v1.34 — Arsip data salah input: hanya Admin TU (bukan modul
     // matriks hak akses — gerbang peran di sini + API).
     ['arsip', 'Arsip Data', 'doc', 'Administrasi', ['ADMIN_TU']],
+    // v1.87 — Audit Log tracing perubahan semua user: hanya
+    // Admin TU (bukan modul matriks hak akses — gerbang peran di
+    // sini + API 403 untuk peran lain termasuk Kepala).
+    ['audit-log', 'Audit Log', 'doc', 'Administrasi', ['ADMIN_TU']],
   ];
   // v1.7 — menu dirender dari matriks hak akses (GET /api/hak-akses/saya
   // saat login). Bila matriks belum dimuat, pakai daftar peran lama.
@@ -1465,7 +1469,7 @@ async function start() {
     // v1.59 — buka dari hash riwayat bila ada (mis. muat ulang di
     // halaman detail), selain itu Beranda seperti biasa.
     const mHash = /^#\/([a-z-]+)(?:\/(.+))?$/.exec(location.hash || '');
-    const viewHash = mHash && ['dashboard','klien','perbaikan','registrasi','tugas-saya','tugas-pk','profil','litmas','pendampingan','anev','sidang','antrian-tpp','alur','monitoring','peta','bimker','pembimbingan','izin','pengawasan','tahap','kelompok','pelanggaran','laporan','agenda','referensi','users','hak-akses','fungsi','admin-fonnte','arsip'].includes(mHash[1]) ? mHash[1] : null;
+    const viewHash = mHash && ['dashboard','klien','perbaikan','registrasi','tugas-saya','tugas-pk','profil','litmas','pendampingan','anev','sidang','antrian-tpp','alur','monitoring','peta','bimker','pembimbingan','izin','pengawasan','tahap','kelompok','pelanggaran','laporan','agenda','referensi','users','hak-akses','fungsi','admin-fonnte','arsip','audit-log'].includes(mHash[1]) ? mHash[1] : null;
     if (viewHash) show(viewHash, mHash[2] ? decodeURIComponent(mHash[2]) : undefined);
     else show('dashboard');
   } // v1.20.3 — jangan paksa kembali ke Beranda bila pengguna sudah pindah menu saat referensi dimuat (di server dingin loadRefs bisa molor belasan detik karena /api/peta-sebaran yang berat memblokir event loop Node).
@@ -2106,7 +2110,7 @@ async function showIsi(view, arg, opts) {
   // v1.59 — alamat hash menu admin tidak membuka menu di luar hak
   // peran (PK mengetik #/users dst. diarahkan ke Beranda; API-nya
   // sendiri tetap 403 di server).
-  if (ME && ['users', 'hak-akses', 'fungsi', 'admin-fonnte', 'arsip'].includes(view)
+  if (ME && ['users', 'hak-akses', 'fungsi', 'admin-fonnte', 'arsip', 'audit-log'].includes(view)
     && !navItems().some(([k]) => k === view)) {
     toast('Menu itu di luar hak akses peran Anda.', 'err');
     if (view !== 'dashboard') return show('dashboard');
@@ -2207,6 +2211,7 @@ async function showIsi(view, arg, opts) {
   if (view === 'fungsi') { setPage('Fungsi Tugas', 'Fungsi tugas tambahan per user — beda dari Hak Akses menu per peran'); v.innerHTML = skeleton(3); await renderFungsi(v); return; }
   if (view === 'admin-fonnte') { setPage('Admin Fonnte & Draft Sprint', 'Pengingat WhatsApp & draft sprint'); v.innerHTML = skeleton(3); await renderAdminFonnte(v); return; }
   if (view === 'arsip') { setPage('Arsip Data', 'Data salah input yang diarsipkan'); v.innerHTML = skeleton(3); await renderArsip(v); return; }
+  if (view === 'audit-log') { setPage('Audit Log', 'Tracing perubahan semua user'); v.innerHTML = skeleton(3); await renderAuditLog(v); return; }
 }
 
 /* ---------- Dashboard ---------- */
@@ -4369,6 +4374,120 @@ async function renderArsip(v) {
       <td><button class="primary sm" onclick="pulihkanArsip('${x.jenis}', ${x.id}, '${esc(x.label)}', 'arsip')">Pulihkan</button></td></tr>`).join('')}
     </tbody></table></div>` : emptyState('🗄', 'Belum ada data terarsip', 'Klien, penjamin, Litmas, atau assign layanan yang salah input bisa diarsipkan dari Profil Klien 360 klien.')}
   </div>`;
+}
+
+
+/* ---------- Audit Log v1.87 (khusus Admin TU) ---------- */
+// Tracing perubahan semua user: login/logout + setiap perubahan
+// data yang berhasil. Nilai sensitif tidak dicatat server.
+let AUDIT_FILTER = { q: '', user_id: '', modul: '', aksi: '', dari: '', sampai: '', page: 1 };
+let AUDIT_ROWS = [];
+function bisaAuditLog() { return !!(ME && ME.peran === 'ADMIN_TU'); }
+function auditQs() {
+  const qs = new URLSearchParams();
+  for (const k of ['q', 'user_id', 'modul', 'aksi', 'dari', 'sampai']) {
+    if (AUDIT_FILTER[k]) qs.set(k, AUDIT_FILTER[k]);
+  }
+  return qs;
+}
+function auditAksiBadge(aksi) {
+  const kelas = ['Hapus', 'Arsipkan', 'Login Gagal', 'Batalkan'].includes(aksi) ? 'danger'
+    : ['Pulihkan', 'Login'].includes(aksi) ? 'info'
+    : ['Logout', 'Ubah'].includes(aksi) ? 'slate' : '';
+  return `<span class="badge ${kelas}">${esc(aksi)}</span>`;
+}
+function auditWaktu(s) {
+  if (!s) return '-';
+  return fmtTgl(String(s).slice(0, 10)) + ' ' + esc(String(s).slice(11, 19));
+}
+function auditDetail(id) {
+  const r = AUDIT_ROWS.find(x => String(x.id) === String(id));
+  if (!r) return;
+  openModal('Detail Audit Log', `
+    <dl class="kv">
+      <dt>Waktu</dt><dd>${auditWaktu(r.created_at)}</dd>
+      <dt>User</dt><dd><b>${esc(r.user_nama || '-')}</b> <span class="muted">${esc(r.user_peran_label || '')}</span></dd>
+      <dt>Aksi</dt><dd>${auditAksiBadge(r.aksi)}</dd>
+      <dt>Modul</dt><dd>${esc(r.modul)}</dd>
+      <dt>Entitas</dt><dd>${esc(r.entitas_label || '-')}</dd>
+      <dt>Detail</dt><dd>${esc(r.detail || '-')}</dd>
+      ${r.ip ? `<dt>Alamat IP</dt><dd>${esc(r.ip)}</dd>` : ''}
+      ${r.user_agent ? `<dt>Perangkat</dt><dd class="small">${esc(String(r.user_agent).slice(0, 160))}</dd>` : ''}
+    </dl>`,
+    '<button class="ghost" onclick="closeModal()">Tutup</button>');
+}
+async function renderAuditLog(v) {
+  if (!bisaAuditLog()) { v.innerHTML = '<div class="alert">Menu Audit Log hanya untuk Admin TU.</div>'; return; }
+  let d;
+  try {
+    const qs = auditQs(); qs.set('page', AUDIT_FILTER.page); qs.set('limit', 50);
+    d = await api('/api/audit-log?' + qs.toString());
+  } catch (e) { v.innerHTML = `<div class="alert">Gagal memuat audit log: ${esc(e.message)}</div>`; return; }
+  AUDIT_ROWS = d.rows || [];
+  const r = d.ringkasan || {};
+  const opsi = d.opsi || { users: [], modul: [], aksi: [] };
+  const qsEkspor = auditQs().toString();
+  const urlEkspor = '/api/audit-log/ekspor' + (qsEkspor ? '?' + qsEkspor : '');
+  const adaFilter = ['q', 'user_id', 'modul', 'aksi', 'dari', 'sampai'].some(k => AUDIT_FILTER[k]);
+  v.innerHTML = `
+  <div class="grid anim-in-1" style="margin-bottom:14px">
+    <div class="stat"><span>Hari Ini</span><b data-count="${r.hari_ini || 0}">0</b><div class="stat-sub">catatan perubahan</div></div>
+    <div class="stat"><span>7 Hari Terakhir</span><b data-count="${r.tujuh_hari || 0}">0</b><div class="stat-sub">catatan perubahan</div></div>
+    <div class="stat"><span>User Aktif</span><b data-count="${r.user_aktif_7hari || 0}">0</b><div class="stat-sub">dalam 7 hari terakhir</div></div>
+    <div class="stat"><span>Total Catatan</span><b data-count="${r.total_semua || 0}">0</b><div class="stat-sub">sejak audit log aktif</div></div>
+  </div>
+  <div class="card anim-in-2">
+    <div class="card-head"><div><h2>Audit Log</h2>
+      <p class="muted small" style="margin:0">Perubahan semua user, terbaru dulu. Nilai sensitif tidak dicatat.</p></div>
+      <div class="btn-row noprint">
+        ${tombolPreviewHTML(urlEkspor, 'Ekspor CSV', 'Audit Log (CSV)', 'ghost sm')}
+        <button class="ghost sm" onclick="cetakDariElemen('auditTabel', 'Audit Log')">Cetak</button>
+      </div></div>
+    <div class="toolbar noprint">
+      <div class="search"><input id="auditQ" placeholder="Cari user / entitas / detail…" value="${esc(AUDIT_FILTER.q)}"
+        oninput="AUDIT_FILTER.q=this.value; AUDIT_FILTER.page=1; debounced('audit', () => renderAuditLog(document.querySelector('#appView')))"></div>
+      <select onchange="AUDIT_FILTER.user_id=this.value; AUDIT_FILTER.page=1; renderAuditLog(document.querySelector('#appView'))">
+        <option value="">Semua user</option>
+        ${opsi.users.map(u => `<option value="${esc(u.id)}" ${String(AUDIT_FILTER.user_id) === String(u.id) ? 'selected' : ''}>${esc(u.nama)} (${esc(u.peran_label)})</option>`).join('')}
+      </select>
+      <select onchange="AUDIT_FILTER.modul=this.value; AUDIT_FILTER.page=1; renderAuditLog(document.querySelector('#appView'))">
+        <option value="">Semua modul</option>
+        ${opsi.modul.map(m => `<option value="${esc(m)}" ${AUDIT_FILTER.modul === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}
+      </select>
+      <select onchange="AUDIT_FILTER.aksi=this.value; AUDIT_FILTER.page=1; renderAuditLog(document.querySelector('#appView'))">
+        <option value="">Semua aksi</option>
+        ${opsi.aksi.map(a => `<option value="${esc(a)}" ${AUDIT_FILTER.aksi === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
+      </select>
+      <input type="date" value="${esc(AUDIT_FILTER.dari)}" title="Dari tanggal"
+        onchange="AUDIT_FILTER.dari=this.value; AUDIT_FILTER.page=1; renderAuditLog(document.querySelector('#appView'))">
+      <input type="date" value="${esc(AUDIT_FILTER.sampai)}" title="Sampai tanggal"
+        onchange="AUDIT_FILTER.sampai=this.value; AUDIT_FILTER.page=1; renderAuditLog(document.querySelector('#appView'))">
+      ${adaFilter ? `<button class="ghost sm" onclick="AUDIT_FILTER={q:'',user_id:'',modul:'',aksi:'',dari:'',sampai:'',page:1}; renderAuditLog(document.querySelector('#appView'))">Reset filter</button>` : ''}
+    </div>
+    <div id="auditTabel">
+    ${AUDIT_ROWS.length ? `<div class="table-wrap"><table><thead><tr>
+      <th>Waktu</th><th>User</th><th>Aksi</th><th>Modul</th><th>Entitas</th><th>Detail</th></tr></thead><tbody>
+      ${AUDIT_ROWS.map(x => `<tr class="clickable" onclick="auditDetail(${x.id})">
+        <td style="white-space:nowrap">${auditWaktu(x.created_at)}</td>
+        <td><b>${esc(x.user_nama || '-')}</b><div class="meta">${esc(x.user_peran_label || '')}</div></td>
+        <td>${auditAksiBadge(x.aksi)}</td>
+        <td>${esc(x.modul)}</td>
+        <td>${esc(x.entitas_label || '-')}</td>
+        <td class="small">${esc(x.detail || '-')}</td></tr>`).join('')}
+      </tbody></table></div>`
+      : emptyState('🧾', 'Belum ada catatan', adaFilter
+        ? 'Tidak ada catatan yang cocok dengan filter. Coba ubah atau reset filter.'
+        : 'Perubahan user akan tercatat di sini mulai sekarang.')}
+    </div>
+    <div class="btn-row noprint" style="margin-top:12px;justify-content:space-between">
+      <span class="muted small">Halaman ${d.page} dari ${d.totalPages} • ${d.total} catatan</span>
+      <span class="btn-row">
+        <button class="ghost sm" ${d.page <= 1 ? 'disabled' : ''} onclick="AUDIT_FILTER.page=${d.page - 1}; renderAuditLog(document.querySelector('#appView'))">← Sebelumnya</button>
+        <button class="ghost sm" ${d.page >= d.totalPages ? 'disabled' : ''} onclick="AUDIT_FILTER.page=${d.page + 1}; renderAuditLog(document.querySelector('#appView'))">Berikutnya →</button>
+      </span>
+    </div>
+  </div>`;
+  animateCounters(v);
 }
 
 /* ---------- Admin Fonnte v1.32 ---------- */
@@ -6876,10 +6995,11 @@ function dashboardRegTugasHTML(d) {
 }
 
 /* ---------- Antrean Registrasi ---------- */
-// v1.83 (tambahan Fayhsa) — kartu statistik menu Registrasi:
-// kategori klien, penjamin, jenis layanan; dihitung dari baris
-// yang sama dengan daftar (scope server), baris rincian bisa
-// diklik jadi filter (klik lagi melepas).
+// v1.83 (tambahan Fayhsa) — filter menu Registrasi: kategori
+// klien, penjamin, jenis layanan (dropdown di toolbar + pencarian
+// teks). v1.87: kartu statistik ketiganya dihapus atas permintaan
+// Fayhsa — filter tetap jalan lewat dropdown existing;
+// regStatistik() dipertahankan hanya untuk opsi dropdown layanan.
 function regPenjaminStatus(r) {
   return r.penjamin_status || (r.penjamin_nama ? 'ADA' : (r.penjamin_dilewati ? 'DILEWATI' : 'BELUM'));
 }
@@ -6898,36 +7018,6 @@ function regStatistik(rows) {
   return { total: (rows || []).length, kategori, penjamin,
     layanan: Object.entries(layanan).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])) };
 }
-function regStatistikHTML(rows) {
-  const st = regStatistik(rows);
-  const baris = (filter, nilai, label, jumlah) => `<button type="button" class="linklike" style="display:flex;justify-content:space-between;gap:12px;width:100%;padding:3px 0;text-align:left${REGF[filter] === nilai ? ';font-weight:700' : ''}" onclick="regFilterStatistik('${filter}', '${esc(nilai).replace(/'/g, "\\'")}')"><span>${esc(label)}</span><b>${jumlah}</b></button>`;
-  return `<div class="grid" style="margin-top:14px">
-    <div class="stat"><span>Kategori Klien</span><b data-count="${st.total}">0</b>
-      <div class="stat-sub">dari ${st.total} registrasi</div>
-      ${baris('kategori', 'Dewasa', 'Dewasa', st.kategori.Dewasa)}
-      ${baris('kategori', 'Anak', 'Anak', st.kategori.Anak)}
-      ${baris('kategori', 'TANPA', 'Tanpa kategori / belum terikat', st.kategori.TANPA)}</div>
-    <div class="stat"><span>Penjamin</span><b data-count="${st.penjamin.ADA}">0</b>
-      <div class="stat-sub">ada penjamin aktif</div>
-      ${baris('penjamin', 'ADA', 'Ada penjamin', st.penjamin.ADA)}
-      ${baris('penjamin', 'BELUM', 'Belum ada penjamin', st.penjamin.BELUM)}
-      ${baris('penjamin', 'DILEWATI', 'Penjamin dilewati', st.penjamin.DILEWATI)}</div>
-    <div class="stat"><span>Jenis Layanan</span><b data-count="${st.layanan.length}">0</b>
-      <div class="stat-sub">jenis layanan ter-assign</div>
-      <div style="max-height:132px;overflow:auto">${st.layanan.length
-        ? st.layanan.map(([j, n]) => baris('layanan', j, j, n)).join('')
-        : '<div class="stat-sub">Belum ada layanan.</div>'}</div></div>
-  </div>`;
-}
-function regFilterStatistik(filter, nilai) {
-  REGF[filter] = REGF[filter] === nilai ? '' : nilai;
-  const id = { kategori: 'regFilterKategori', penjamin: 'regFilterPenjamin', layanan: 'regFilterLayanan' }[filter];
-  const sel = id && document.getElementById(id);
-  if (sel) sel.value = REGF[filter];
-  renderRegistrasiTable();
-  const kartu = document.getElementById('regStatistik');
-  if (kartu) kartu.innerHTML = regStatistikHTML(REG_ROWS);
-}
 async function renderRegistrasi(v) {
   let rows = [];
   try { rows = pagedRows(await api('/api/registrasi')).rows; }
@@ -6944,14 +7034,13 @@ async function renderRegistrasi(v) {
       ${['DITERIMA', 'TERDAFTAR', 'PENJAMIN', 'LAYANAN', 'PK_DITUGASKAN'].map(t => `<div class="stat tahap-card ${REGF.tahap === t ? 'selected' : ''}" data-tahap="${t}" onclick="regFilterTahap('${t}')"><b data-count="${counts[t]}">0</b><span>${REG_TAHAP_LABEL[t]}</span><div class="stat-sub">${t === 'DITERIMA' ? 'berkas baru masuk' : t === 'TERDAFTAR' ? 'klien sudah terdaftar' : t === 'PENJAMIN' ? 'penjamin selesai' : t === 'LAYANAN' ? 'layanan ter-assign' : 'PK ditugaskan'}</div></div>`).join('')}
     </div>
     <p class="hint" style="margin-top:10px">${aktif} registrasi aktif • ${counts.SELESAI} selesai • ${counts.DITOLAK} ditolak${counts.DIBATALKAN ? ' • ' + counts.DIBATALKAN + ' dibatalkan' : ''}</p>
-    <div id="regStatistik">${regStatistikHTML(rows)}</div>
     <div class="toolbar">
       <div class="search"><input placeholder="Cari klien / no registrasi / penjamin / layanan…" value="${esc(REGF.q)}" oninput="REGF.q=this.value; debounced('reg', renderRegistrasiTable)"></div>
       <select id="regFilterTahap" onchange="REGF.tahap=this.value; syncRegTahapCards(); renderRegistrasiTable()"><option value="">Semua langkah</option>${REG_TAHAP.filter(t => t !== 'VERIFIKASI_DOKUMEN').map(t => `<option value="${t}" ${REGF.tahap === t ? 'selected' : ''}>${REG_TAHAP_LABEL[t]}</option>`).join('')}</select>
       <select onchange="REGF.jenis_masuk=this.value; renderRegistrasiTable()"><option value="">Semua jenis masuk</option>${JENIS_MASUK_LIST.map(j => `<option value="${j}" ${REGF.jenis_masuk === j ? 'selected' : ''}>${JENIS_MASUK_LABEL[j]}</option>`).join('')}</select>
-      <select id="regFilterKategori" onchange="REGF.kategori=this.value; renderRegistrasiTable(); document.getElementById('regStatistik').innerHTML=regStatistikHTML(REG_ROWS)"><option value="">Semua kategori klien</option>${[['Dewasa', 'Klien Dewasa'], ['Anak', 'Klien Anak'], ['TANPA', 'Tanpa kategori / belum terikat']].map(([v2, l]) => `<option value="${v2}" ${REGF.kategori === v2 ? 'selected' : ''}>${l}</option>`).join('')}</select>
-      <select id="regFilterPenjamin" onchange="REGF.penjamin=this.value; renderRegistrasiTable(); document.getElementById('regStatistik').innerHTML=regStatistikHTML(REG_ROWS)"><option value="">Semua penjamin</option>${[['ADA', 'Ada penjamin'], ['BELUM', 'Belum ada penjamin'], ['DILEWATI', 'Penjamin dilewati']].map(([v2, l]) => `<option value="${v2}" ${REGF.penjamin === v2 ? 'selected' : ''}>${l}</option>`).join('')}</select>
-      <select id="regFilterLayanan" onchange="REGF.layanan=this.value; renderRegistrasiTable(); document.getElementById('regStatistik').innerHTML=regStatistikHTML(REG_ROWS)"><option value="">Semua jenis layanan</option>${regStatistik(rows).layanan.map(([j]) => `<option value="${esc(j)}" ${REGF.layanan === j ? 'selected' : ''}>${esc(j)}</option>`).join('')}</select>
+      <select id="regFilterKategori" onchange="REGF.kategori=this.value; renderRegistrasiTable()"><option value="">Semua kategori klien</option>${[['Dewasa', 'Klien Dewasa'], ['Anak', 'Klien Anak'], ['TANPA', 'Tanpa kategori / belum terikat']].map(([v2, l]) => `<option value="${v2}" ${REGF.kategori === v2 ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <select id="regFilterPenjamin" onchange="REGF.penjamin=this.value; renderRegistrasiTable()"><option value="">Semua penjamin</option>${[['ADA', 'Ada penjamin'], ['BELUM', 'Belum ada penjamin'], ['DILEWATI', 'Penjamin dilewati']].map(([v2, l]) => `<option value="${v2}" ${REGF.penjamin === v2 ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <select id="regFilterLayanan" onchange="REGF.layanan=this.value; renderRegistrasiTable()"><option value="">Semua jenis layanan</option>${regStatistik(rows).layanan.map(([j]) => `<option value="${esc(j)}" ${REGF.layanan === j ? 'selected' : ''}>${esc(j)}</option>`).join('')}</select>
     </div>
     <div id="regList"></div>
   </div>`;

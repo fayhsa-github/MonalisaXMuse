@@ -4709,6 +4709,66 @@ lain/PK tombol tidak tampil + API 403.
   paket; regresi v182/v183/v185 + kunci APP_VERSION test lama
   disesuaikan.
 
+## Definisi v1.87 — Audit Log Admin + Hapus Kartu Statistik Registrasi (APP_VERSION v1.87)
+
+Permintaan Fayhsa 17 Des 2026: "buatin menu audit log dong di
+admin buat tracing perubahan yang terjadi semua usernya";
+tambahan hari yang sama: kartu statistik Kategori Klien /
+Penjamin / Jenis Layanan di menu Registrasi tidak usah
+ditampilkan.
+1. **Pencatatan terpusat satu pintu**: tabel baru `audit_log`
+   (migrasi v1.87 idempoten + `db/schema.sql`; waktu, user
+   id+nama+peran snapshot, aksi, modul, id+label entitas,
+   detail ringkas, IP/user-agent). Middleware menangkap setiap
+   mutasi POST/PUT/PATCH/DELETE yang SUKSES (2xx) sesudah login
+   untuk semua user/modul (klasifikasi modul/aksi dari jalur:
+   Buat/Ubah/Hapus/Arsipkan/Pulihkan/Batalkan/dll; label entitas
+   dari klien/Litmas/registrasi/tugas/sidang/user terkait).
+   Login sukses, login gagal (tanpa password, tanpa identitas
+   yang diketik), dan logout dicatat eksplisit. GET tidak
+   dicatat (termasuk unduh/pratinjau dokumen v1.84 — endpointnya
+   sama, mencatatnya menyesatkan); mutasi ditolak (4xx/5xx)
+   tidak dicatat kecuali login gagal; callback luar tanpa login
+   tidak dicatat. Kegagalan menulis audit tidak menggagalkan
+   permintaan utama. Audit mulai tercatat sejak v1.87;
+   aktivitas lama per klien tidak dimigrasi/digabung massal dan
+   tetap tampil seperti sebelumnya.
+2. **Nilai sensitif tidak pernah masuk log**: password, token,
+   NIK/NIP, nomor HP, email, alamat, tanggal lahir, tanda
+   tangan, dan isi/nama file dihilangkan dari detail (ganti
+   password/reset/token dicatat kejadiannya saja; profil kontak
+   dicatat nama field-nya saja); teks bebas panjang
+   (catatan/pesan/isi) hanya panjangnya. Detail = field yang
+   dikirim + nilai barunya dibatasi panjang (hook generik tidak
+   punya foto sebelum, jadi bukan lama -> baru).
+3. **Menu Audit Log grup Administrasi, hanya ADMIN_TU**:
+   bukan modul matriks hak akses (tidak bisa diberikan ke peran
+   lain); Kepala/Kasi/Kasubsi/PK menu tidak tampil, hash
+   `#/audit-log` diarahkan Beranda, API 403. Halaman: kartu
+   Hari Ini / 7 Hari Terakhir / User Aktif / Total Catatan,
+   filter pencarian + user + modul + aksi + rentang tanggal,
+   tabel Waktu | User | Aksi | Modul | Entitas | Detail,
+   klik baris = modal detail (termasuk IP/perangkat),
+   pagination server-side 50/halaman, Ekspor CSV hasil filter
+   (maks 5.000 baris, lewat preview v1.84, nama
+   `Audit Log - <tanggal>.csv`) + Cetak tabel saja. Endpoint
+   `GET /api/audit-log` + `/api/audit-log/ekspor` khusus admin,
+   filter/pagination server-side, parameter divalidasi.
+   Tidak ada penghapusan otomatis/retensi — menunggu keputusan
+   Fayhsa; jumlah baris tampil di kartu Total Catatan.
+4. **Kartu statistik Registrasi dihapus**: kartu Kategori
+   Klien / Penjamin / Jenis Layanan (v1.83) tidak lagi tampil
+   di menu Registrasi (`regStatistikHTML`/`regFilterStatistik`
+   dihapus). Filter dropdown kategori/penjamin/layanan +
+   pencarian teks tetap jalan persis; `regStatistik()` hanya
+   untuk opsi dropdown layanan. Kartu langkah registrasi tidak
+   disentuh.
+5. Tanpa perubahan status turunan/alur/matriks/angka;
+   `APP_VERSION` v1.86 → v1.87 satu sumber. Tanpa Playwright.
+- Uji: `node tools/test-v187.mjs` — hasil persis di laporan
+  paket; regresi v180–v186 + kunci APP_VERSION test lama
+  v158–v186 dan assert kartu v183 disesuaikan.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

@@ -187,6 +187,27 @@ app.use((req, res, next) => {
   next();
 });
 
+// v1.87 — Audit Log: tangkap mutasi sukses semua user satu pintu
+// (definisi + aturan sensitif di blok v1.87 sesudah migrasi).
+// Didaftarkan sebelum semua rute API supaya tidak ada handler
+// mutasi yang lolos; pencatatan berjalan saat respons selesai,
+// saat req.user sudah terisi requireAuth. Login/logout dicatat
+// eksplisit di handler auth (termasuk login gagal), jadi
+// dilewati di sini supaya tidak dobel. GET tidak dicatat.
+app.use((req, res, next) => {
+  if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)
+    || !String(req.path || '').startsWith('/api/')
+    || req.path === '/api/login' || req.path === '/api/logout') return next();
+  let badanRespons = null;
+  const jsonAsli = res.json.bind(res);
+  res.json = (obj) => { badanRespons = obj; return jsonAsli(obj); };
+  res.on('finish', () => {
+    try { catatAuditMutasiV187(req, res, badanRespons); }
+    catch (e) { console.error('Audit log gagal dicatat:', e.message); }
+  });
+  next();
+});
+
 // ---------- Database ----------
 fs.mkdirSync(path.join(__dirname, 'data'), { recursive: true });
 fs.mkdirSync(path.join(__dirname, 'uploads'), { recursive: true });
@@ -5210,6 +5231,341 @@ function migrateV181() {
 }
 migrateV181();
 
+
+// ---------- v1.87 — Audit Log (tracing perubahan semua user) ----------
+// Permintaan Fayhsa 17 Des 2026: "buatin menu audit log dong di
+// admin buat tracing perubahan yang terjadi semua usernya".
+// Pencatatan TERPUSAT satu pintu: middleware di awal berkas
+// menangkap setiap mutasi (POST/PUT/PATCH/DELETE) yang SUKSES
+// (2xx) sesudah login, untuk semua user/modul, tanpa menyentuh
+// handler bisnis satu per satu; login sukses/gagal + logout
+// dicatat eksplisit di handler auth. Permintaan baca (GET)
+// TIDAK dicatat (termasuk unduh/pratinjau dokumen — pratinjau
+// v1.84 memakai endpoint unduh yang sama, jadi mencatatnya akan
+// menyesatkan seolah file diunduh). Mutasi yang ditolak (4xx/5xx)
+// tidak dicatat, kecuali login gagal. Kegagalan menulis audit
+// tidak pernah menggagalkan permintaan utama (try/catch).
+// Nilai sensitif TIDAK pernah masuk log: password/token/NIK/NIP/
+// nomor HP/email/alamat/tanggal lahir/tanda tangan/isi file
+// dihilangkan dari detail; teks bebas panjang (catatan/pesan/isi)
+// hanya dicatat panjangnya, bukan isinya. Detail = field yang
+// dikirim + nilai barunya (dibatasi panjang) — hook generik tidak
+// punya foto "sebelum", jadi bukan lama -> baru; riwayat
+// aktivitas per klien existing tetap utuh seperti sebelumnya.
+// Audit mulai tercatat sejak v1.87 (tabel baru); aktivitas lama
+// tidak dimigrasi/digabung massal. Menu + API hanya ADMIN_TU.
+// Tidak ada penghapusan otomatis (retensi menunggu keputusan
+// Fayhsa); halaman Audit Log menampilkan jumlah baris.
+function migrateV187() {
+  try {
+    db.exec(`CREATE TABLE IF NOT EXISTS audit_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f','now','localtime')),
+      user_id INTEGER,
+      user_nama TEXT,
+      user_peran TEXT,
+      aksi TEXT NOT NULL,
+      modul TEXT NOT NULL,
+      entitas_id TEXT,
+      entitas_label TEXT,
+      detail TEXT,
+      metode TEXT,
+      jalur TEXT,
+      status_http INTEGER,
+      ip TEXT,
+      user_agent TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_audit_log_waktu ON audit_log(created_at DESC, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_audit_log_user ON audit_log(user_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_audit_log_modul ON audit_log(modul, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_audit_log_aksi ON audit_log(aksi, created_at DESC);`);
+  } catch (e) { console.log('Migrasi v1.87 audit log dilewati:', e.message); }
+}
+migrateV187();
+
+const AUDIT_MODUL_V187 = {
+  klien: 'Klien', registrasi: 'Registrasi', litmas: 'Litmas',
+  tugas: 'Tugas PK', anev: 'Anev', sidang: 'Sidang TPP',
+  'sidang-klien': 'Sidang TPP', 'antrian-tpp': 'Sidang TPP',
+  users: 'User', 'hak-akses': 'Hak Akses', fungsi: 'Fungsi Tugas',
+  profil: 'Profil Saya', 'change-password': 'Akun',
+  ref: 'Referensi', 'ref-form': 'Referensi',
+  'admin-fonnte': 'Pengaturan', 'admin-sprint': 'Pengaturan',
+  arsip: 'Arsip Data', dokumen: 'Dokumen', import: 'Impor Data',
+  perbaikan: 'Data Perlu Perbaikan', pendampingan: 'Pendampingan',
+  pengawasan: 'Pengawasan', izin: 'Izin', bimker: 'Bimbingan Kerja',
+  'kelompok-layanan': 'Kelompok Layanan', pelanggaran: 'Pelanggaran',
+  'usulan-pencabutan': 'Usulan Pencabutan', pelimpahan: 'Pelimpahan',
+  orientasi: 'Orientasi', 'kerja-sosial': 'Kerja Sosial',
+  'after-care': 'After Care', jadwal: 'Jadwal',
+  'catatan-bimbingan': 'Catatan Bimbingan', evaluasi: 'Evaluasi',
+  'asesmen-kerja': 'Asesmen Kerja', penempatan: 'Penempatan',
+  pemanggilan: 'Pemanggilan', 'program-kerja': 'Program Kerja',
+  'rencana-program': 'Rencana Program',
+  'program-pengakhiran': 'Program Pengakhiran',
+  'transisi-tahap': 'Fase Pembimbingan',
+  'transisi-jatuh-tempo': 'Fase Pembimbingan',
+  alur: 'Alur Kasus', pengingat: 'Pengingat',
+  'buku-register': 'Buku Register', 'dasar-hukum': 'Dasar Hukum',
+  laporan: 'Laporan', 'tim-pengawasan': 'Tim Pengawasan',
+  'surat-tugas': 'Surat Tugas', sprint: 'Sprint',
+  monitoring: 'Monitoring',
+};
+// Segmen sub-jalur yang menentukan aksi (selain Buat/Ubah/Hapus
+// dari metode). Urutan pemeriksaan: segmen terakhir yang cocok.
+const AUDIT_AKSI_SEGMEN_V187 = {
+  pulihkan: 'Pulihkan', batalkan: 'Batalkan',
+  'ganti-klien': 'Ganti Klien', 'kirim-ulang': 'Kirim Ulang',
+  uji: 'Kirim Uji', reset: 'Reset', 'reset-password': 'Reset Password',
+  klaim: 'Klaim', tolak: 'Tolak', tutup: 'Tutup',
+  selesaikan: 'Selesaikan', 'selesaikan-wizard': 'Selesaikan',
+  'wizard-atomik': 'Buat', verifikasi: 'Verifikasi',
+  penutupan: 'Penutupan', pengakhiran: 'Pengakhiran',
+  penghentian: 'Penghentian', penolakan: 'Penolakan',
+  finalisasi: 'Finalisasi', upload: 'Unggah', foto: 'Unggah Foto',
+  ttd: 'Unggah Tanda Tangan', 'laporan-draft': 'Unggah Draft',
+  'nomor-reg-litmas': 'Update Nomor Reg Litmas',
+  'tanggapan-pk': 'Catat Tanggapan', keputusan: 'Catat Keputusan',
+  submit: 'Submit', mulai: 'Mulai', selesai: 'Selesaikan',
+  arsip: 'Arsipkan',
+};
+const AUDIT_FIELD_SENSITIF_V187 = /(password|passwd|token|secret|api_?key|nik|nip|ktp|_kk$|no_?telp|telepon|no_?hp|_hp$|whatsapp|email|alamat|tgl_?lahir|tanggal_?lahir|tanda_?tangan|foto|berkas|nama_?file|base64|url|cookie|session|sidik)/i;
+const AUDIT_FIELD_TEKS_PANJANG_V187 = /^(hasil|hasil_penggalian|catatan_ba|perubahan|snapshot|legacy_json|html|teks)$|(catatan|keterangan|isi|pesan|deskripsi|uraian|rekomendasi|kesimpulan|riwayat)/i;
+const AUDIT_FIELD_LABEL_V187 = {
+  nama: 'Nama', klien_nama: 'Klien', penjamin_nama: 'Penjamin',
+  hubungan: 'Hubungan', status: 'Status', jenis: 'Jenis',
+  jenis_masuk: 'Jenis masuk', jenis_program: 'Program',
+  jenis_layanan: 'Jenis layanan', jenis_litmas: 'Jenis Litmas',
+  kategori: 'Kategori', peran: 'Peran', seksi: 'Seksi',
+  jabatan: 'Jabatan', jabatan_fungsional: 'Jabatan fungsional',
+  pangkat_golongan: 'Pangkat/golongan', bagian: 'Bagian',
+  aktif: 'Aktif', keputusan: 'Keputusan', tahap: 'Tahap',
+  program: 'Program', pasal: 'Pasal', tindak_pidana: 'Tindak pidana',
+  no_registrasi: 'No. registrasi', no_permintaan: 'No. permintaan',
+  nomor: 'Nomor', no_surat: 'No. surat', pemohon: 'Pemohon',
+  alasan: 'Alasan', deadline: 'Tenggat', tanggal: 'Tanggal',
+  username: 'Username', judul: 'Judul', tempat: 'Tempat',
+  waktu: 'Waktu', kehadiran: 'Kehadiran', tingkat_risiko: 'Tingkat risiko',
+  pk_id: 'PK', pemeriksa_id: 'Pemeriksa', user_id: 'User',
+  no_telp: 'Nomor HP', email: 'Email', email_google: 'Email Google',
+  alamat: 'Alamat',
+};
+function potongAuditV187(v, maks) {
+  const s = String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+  return s.length > maks ? s.slice(0, maks - 1) + '…' : s;
+}
+function labelFieldAuditV187(field) {
+  if (AUDIT_FIELD_LABEL_V187[field]) return AUDIT_FIELD_LABEL_V187[field];
+  if (/^(tgl_|tanggal)/.test(field)) return 'Tanggal ' + field.replace(/^(tgl_|tanggal_?)/, '').replace(/_/g, ' ');
+  return field.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+}
+function namaUserAuditV187(id) {
+  try {
+    const u = db.prepare('SELECT nama FROM users WHERE id IN (?, ?||\'.0\')').get(sid(id), sid(id));
+    return u ? u.nama : null;
+  } catch (e) { return null; }
+}
+// Detail ringkas dari badan permintaan: field non-sensitif +
+// nilai barunya (dibatasi). Field sensitif dihilangkan sama
+// sekali; teks bebas panjang hanya panjangnya.
+function detailAuditDariBodyV187(body, kedalaman, hasil) {
+  hasil = hasil || [];
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return hasil;
+  for (const [field, nilai] of Object.entries(body)) {
+    if (hasil.length >= 14) break;
+    if (field === 'id' || field.endsWith('_id') && !['pk_id', 'pemeriksa_id', 'user_id'].includes(field)) continue;
+    if (AUDIT_FIELD_SENSITIF_V187.test(field)) continue;
+    const label = labelFieldAuditV187(field);
+    if (nilai === null || nilai === undefined || nilai === '') {
+      if (kedalaman === 0) hasil.push(label + ': dikosongkan');
+      continue;
+    }
+    if (Array.isArray(nilai)) {
+      if (nilai.length && nilai.every(x => ['string', 'number', 'boolean'].includes(typeof x))) {
+        const gabung = nilai.map(String).join(', ');
+        if (!/\d{12,}/.test(gabung)) hasil.push(label + ': ' + potongAuditV187(gabung, 60));
+      } else if (nilai.length) hasil.push(label + ': ' + nilai.length + ' baris');
+      continue;
+    }
+    if (typeof nilai === 'object') {
+      if (kedalaman < 1) detailAuditDariBodyV187(nilai, kedalaman + 1, hasil);
+      continue;
+    }
+    if (['pk_id', 'pemeriksa_id', 'user_id'].includes(field)) {
+      const nama = namaUserAuditV187(nilai);
+      if (nama) hasil.push(label + ': ' + potongAuditV187(nama, 60));
+      continue;
+    }
+    if (typeof nilai === 'boolean') { hasil.push(label + ': ' + (nilai ? 'Ya' : 'Tidak')); continue; }
+    const teks = String(nilai);
+    if (/\d{12,}/.test(teks.replace(/[\s.-]/g, ''))
+      && !['no_registrasi', 'no_permintaan', 'nomor', 'no_surat', 'no_sidang', 'no_putusan', 'no_sk'].includes(field)) continue;
+    if (AUDIT_FIELD_TEKS_PANJANG_V187.test(field) && teks.length > 80) {
+      hasil.push(label + ': (' + teks.length + ' karakter)');
+    } else if (teks.length > 200) {
+      hasil.push(label + ': (' + teks.length + ' karakter)');
+    } else {
+      hasil.push(label + ': ' + potongAuditV187(teks, field === 'alasan' ? 120 : 60));
+    }
+  }
+  return hasil;
+}
+function labelKlienAuditV187(id) {
+  try {
+    const k = db.prepare('SELECT nama, no_registrasi, no_register_lama FROM klien WHERE id IN (?, ?||\'.0\')')
+      .get(sid(id), sid(id));
+    if (!k) return null;
+    const nomor = k.no_register_lama && !/^REG-/i.test(k.no_register_lama)
+      ? k.no_register_lama : k.no_registrasi;
+    return potongAuditV187(k.nama + (nomor ? ' (' + nomor + ')' : ''), 160);
+  } catch (e) { return null; }
+}
+function klasifikasiAuditV187(req) {
+  const segmen = String(req.path || '').split('/').filter(Boolean); // ['api', ...]
+  const sumber = segmen[1] || '';
+  let modul = AUDIT_MODUL_V187[sumber]
+    || sumber.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) || 'Lainnya';
+  // Sub-jalur yang lebih spesifik daripada sumbernya.
+  if (sumber === 'klien' && segmen.includes('penjamin')) modul = 'Penjamin';
+  else if (sumber === 'klien' && segmen.includes('layanan')) modul = 'Assign Layanan';
+  else if (sumber === 'klien' && (segmen.includes('dokumen') || segmen.includes('foto'))) modul = 'Dokumen';
+  else if (sumber === 'litmas' && segmen.includes('sprint')) modul = 'Sprint';
+  else if (sumber === 'litmas' && segmen.includes('anev')) modul = 'Anev';
+  else if (sumber === 'arsip') modul = 'Arsip Data';
+  let aksi = req.method === 'DELETE' ? 'Hapus'
+    : (req.method === 'PUT' || req.method === 'PATCH') ? 'Ubah' : 'Buat';
+  for (const s of segmen.slice(2)) {
+    if (AUDIT_AKSI_SEGMEN_V187[s]) aksi = AUDIT_AKSI_SEGMEN_V187[s];
+  }
+  if (sumber === 'arsip' && req.method === 'POST' && !segmen.includes('pulihkan')) aksi = 'Arsipkan';
+  if (sumber === 'import') aksi = 'Impor';
+  if (sumber === 'change-password') aksi = 'Ubah Password';
+  if ((sumber === 'admin-fonnte' || sumber === 'admin-sprint') && segmen.includes('token')) {
+    aksi = req.method === 'DELETE' ? 'Hapus Token' : 'Ubah Token';
+  }
+  if (sumber === 'users' && segmen.includes('fungsi')) modul = 'Fungsi Tugas';
+  const angka = segmen.slice(2).find(s => /^\d+$/.test(s));
+  return { modul, aksi, entitasId: angka || null, segmen };
+}
+function labelEntitasAuditV187(req, respons, klas) {
+  const b = (req.body && typeof req.body === 'object' && !Array.isArray(req.body)) ? req.body : {};
+  const r = (respons && typeof respons === 'object' && !Array.isArray(respons)) ? respons : {};
+  const sumber = klas.segmen[1] || '';
+  // Klien terkait: dari badan/respons/jalur — label paling berguna.
+  const klienId = b.klien_id || r.klien_id || (r.klien && r.klien.id)
+    || (sumber === 'klien' ? klas.entitasId : null)
+    || (b.klien && b.klien.id) || null;
+  if (klienId && !['users', 'hak-akses', 'fungsi', 'referensi'].includes(klas.modul)) {
+    const label = labelKlienAuditV187(klienId);
+    if (label) return label;
+  }
+  const litmasId = b.litmas_id || r.litmas_id || (sumber === 'litmas' ? klas.entitasId : null);
+  if (litmasId) {
+    try {
+      const l = db.prepare(`SELECT l.no_permintaan, l.no_registrasi_litmas, k.nama AS klien_nama
+        FROM litmas l LEFT JOIN klien k ON k.id IN (CAST(l.klien_id AS TEXT), CAST(l.klien_id AS TEXT)||'.0')
+        WHERE l.id IN (?, ?||'.0')`).get(sid(litmasId), sid(litmasId));
+      if (l) return potongAuditV187([l.klien_nama, l.no_registrasi_litmas || l.no_permintaan]
+        .filter(Boolean).join(' • '), 160) || null;
+    } catch (e) { /* label cadangan di bawah */ }
+  }
+  if (sumber === 'registrasi' && klas.entitasId) {
+    try {
+      const reg = db.prepare(`SELECT k.nama AS klien_nama FROM registrasi rg
+        LEFT JOIN klien k ON k.id IN (CAST(rg.klien_id AS TEXT), CAST(rg.klien_id AS TEXT)||'.0')
+        WHERE rg.id IN (?, ?||'.0')`).get(sid(klas.entitasId), sid(klas.entitasId));
+      if (reg && reg.klien_nama) return potongAuditV187(reg.klien_nama, 160);
+    } catch (e) { /* abaikan */ }
+  }
+  if (sumber === 'tugas' && klas.entitasId) {
+    try {
+      const t = db.prepare(`SELECT t.jenis_tugas, k.nama AS klien_nama FROM tugas_pk t
+        LEFT JOIN klien k ON k.id IN (CAST(t.klien_id AS TEXT), CAST(t.klien_id AS TEXT)||'.0')
+        WHERE t.id IN (?, ?||'.0')`).get(sid(klas.entitasId), sid(klas.entitasId));
+      if (t) return potongAuditV187([t.klien_nama, t.jenis_tugas].filter(Boolean).join(' • '), 160) || null;
+    } catch (e) { /* abaikan */ }
+  }
+  if ((sumber === 'sidang' || sumber === 'sidang-klien') && klas.entitasId) {
+    try {
+      const s = db.prepare('SELECT no_sidang, tanggal FROM sidang_tpp WHERE id IN (?, ?||\'.0\')')
+        .get(sid(klas.entitasId), sid(klas.entitasId));
+      if (s) return potongAuditV187('Sidang TPP ' + (s.no_sidang || s.tanggal || ''), 160);
+    } catch (e) { /* abaikan */ }
+  }
+  if (sumber === 'users') {
+    const nama = (r.user && r.user.nama) || b.nama
+      || (klas.entitasId ? namaUserAuditV187(klas.entitasId) : null);
+    if (nama) return potongAuditV187(nama, 160);
+  }
+  const kandidat = r.klien_nama || r.nama || (r.user && r.user.nama)
+    || b.klien_nama || b.nama || r.judul || b.judul || r.nomor || b.nomor
+    || r.no_registrasi_tampil || r.no_permintaan || b.no_permintaan || null;
+  if (kandidat && !AUDIT_FIELD_SENSITIF_V187.test(String(kandidat))) {
+    return potongAuditV187(kandidat, 160);
+  }
+  if (b.klien && b.klien.nama) return potongAuditV187(b.klien.nama, 160);
+  return null;
+}
+function catatAuditV187({ user, aksi, modul, entitasId, entitasLabel, detail, req, statusHttp }) {
+  try {
+    db.prepare(`INSERT INTO audit_log
+      (user_id, user_nama, user_peran, aksi, modul, entitas_id, entitas_label,
+       detail, metode, jalur, status_http, ip, user_agent)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      user ? sid(user.id) : null,
+      user ? potongAuditV187(user.nama || '', 120) : null,
+      user ? (user.peran || null) : null,
+      potongAuditV187(aksi || '-', 60),
+      potongAuditV187(modul || '-', 60),
+      entitasId == null ? null : potongAuditV187(entitasId, 40),
+      entitasLabel ? potongAuditV187(entitasLabel, 160) : null,
+      detail ? potongAuditV187(detail, 600) : null,
+      req ? req.method : null,
+      req ? potongAuditV187(req.path || '', 200) : null,
+      statusHttp == null ? null : Number(statusHttp),
+      req ? potongAuditV187(req.ip || (req.socket && req.socket.remoteAddress) || '', 60) : null,
+      req ? potongAuditV187(req.get ? (req.get('user-agent') || '') : '', 200) : null);
+  } catch (e) {
+    // Audit tidak boleh menggagalkan pekerjaan utama.
+    console.error('Audit log gagal dicatat:', e.message);
+  }
+}
+function catatAuditMutasiV187(req, res, respons) {
+  if (!req.user) return; // mutasi tanpa login (mis. callback luar) bukan aktivitas user
+  if (res.statusCode < 200 || res.statusCode >= 300) return;
+  const klas = klasifikasiAuditV187(req);
+  const sumber = klas.segmen[1] || '';
+  let detail = '';
+  if (sumber === 'change-password') detail = 'Password diganti (nilai tidak dicatat)';
+  else if ((sumber === 'admin-fonnte' || sumber === 'admin-sprint')
+      && (klas.segmen.includes('token') || klas.segmen.includes('pengaturan'))) {
+    detail = req.method === 'DELETE' ? 'Pengaturan/token dihapus (nilai tidak dicatat)'
+      : 'Pengaturan/token diperbarui (nilai tidak dicatat)';
+  } else if (sumber === 'users' && klas.segmen.includes('reset-password')) {
+    detail = 'Password user direset (nilai tidak dicatat)';
+  } else if (sumber === 'profil' && req.method === 'PUT') {
+    const field = Object.keys(req.body || {}).filter(f => f !== 'id');
+    detail = field.length
+      ? 'Data kontak diperbarui: ' + field.map(labelFieldAuditV187).join(', ') + ' (nilai tidak dicatat)'
+      : '';
+  } else {
+    detail = detailAuditDariBodyV187(req.body).join('; ');
+    if (req.file) detail = [detail, 'Berkas diunggah (' + potongAuditV187(req.file.mimetype || 'berkas', 40) + ')']
+      .filter(Boolean).join('; ');
+    if (Array.isArray(req.files) && req.files.length) {
+      detail = [detail, req.files.length + ' berkas diunggah'].filter(Boolean).join('; ');
+    }
+  }
+  const r = (respons && typeof respons === 'object' && !Array.isArray(respons)) ? respons : {};
+  const entitasId = klas.entitasId || r.id || (r.klien && r.klien.id)
+    || (req.body && (req.body.klien_id || req.body.litmas_id)) || null;
+  catatAuditV187({
+    user: req.user, aksi: klas.aksi, modul: klas.modul,
+    entitasId, entitasLabel: labelEntitasAuditV187(req, respons, klas),
+    detail, req, statusHttp: res.statusCode,
+  });
+}
+
 // ---------- Helpers ----------
 const PERAN_LABEL = { KEPALA: 'Kepala Bapas', KASI: 'Kasi Bimbingan Klien', KASUBSI_REGISTRASI: 'Kasubsi Registrasi', KASUBSI_BIMKEMAS: 'Kasubsi Bimbingan Klien', KASUBSI_BIMKER: 'Kasubsi Bimbingan Kerja', PK: 'Pembimbing Kemasyarakatan', ADMIN_TU: 'Admin TU' };
 // v1.64 — foto profil sendiri disajikan hanya lewat /api/profil/foto
@@ -6724,16 +7080,37 @@ app.post('/api/login', (req, res) => {
   const namaPengguna = String(username || '').trim();
   let u = kunci ? db.prepare('SELECT * FROM users WHERE nip=?').get(kunci) : null;
   if (!u && namaPengguna) u = db.prepare('SELECT * FROM users WHERE username=?').get(namaPengguna);
-  if (!u || !u.aktif || !bcrypt.compareSync(password || '', u.password_hash))
+  if (!u || !u.aktif || !bcrypt.compareSync(password || '', u.password_hash)) {
+    // v1.87 — login gagal tercatat di Audit Log tanpa password dan
+    // tanpa identitas yang diketik (bisa berupa NIP); akun yang
+    // dikenal dicatat sebagai user-nya supaya bisa ditelusuri.
+    catatAuditV187({ user: u || null, aksi: 'Login Gagal', modul: 'Akun',
+      entitasId: u ? u.id : null, entitasLabel: u ? u.nama : null,
+      detail: 'Login gagal — kredensial salah atau akun nonaktif',
+      req, statusHttp: 401 });
     return res.status(401).json({ error: 'NIP/Username atau password salah, atau akun nonaktif' });
+  }
   // v1.59 — session baru saat login (anti fixation) + cap aktivitas.
   req.session.regenerate(() => {
     req.session.userId = u.id;
     req.session.terakhirAktif = Date.now();
-    req.session.save(() => res.json({ ok: true, user: pub(u) }));
+    req.session.save(() => {
+      catatAuditV187({ user: u, aksi: 'Login', modul: 'Akun',
+        entitasId: u.id, entitasLabel: u.nama, detail: '', req, statusHttp: 200 });
+      res.json({ ok: true, user: pub(u) });
+    });
   });
 });
 app.post('/api/logout', (req, res) => {
+  // v1.87 — logout tercatat sebelum session dihancurkan.
+  try {
+    const uid = req.session && req.session.userId;
+    if (uid) {
+      const u = db.prepare('SELECT * FROM users WHERE id=?').get(uid);
+      if (u) catatAuditV187({ user: u, aksi: 'Logout', modul: 'Akun',
+        entitasId: u.id, entitasLabel: u.nama, detail: '', req, statusHttp: 200 });
+    }
+  } catch (e) { /* audit tidak menggagalkan logout */ }
   if (req.session) req.session.destroy(() => {
     res.clearCookie('connect.sid');
     res.json({ ok: true });
@@ -16986,6 +17363,100 @@ function catatAuditArsip(jenis, row, user, dipulihkan, alasan) {
     if (alur) catatAlur(alur.id, { jenis: dipulihkan ? 'PULIH_ARSIP' : 'ARSIP', judul: dipulihkan ? `Data dipulihkan dari arsip — ${label}` : `Data diarsipkan — ${label}`, catatan, actorId: user.id, refTabel: ARSIP_JENIS[jenis].tabel, refId: row.id });
   } catch (e) { /* abaikan */ }
 }
+
+// v1.87 — Audit Log khusus Admin TU (menu Administrasi): daftar
+// perubahan semua user + filter + pagination server-side +
+// ekspor CSV hasil filter. Peran lain (termasuk Kepala) 403 dan
+// menu tidak tampil; audit bukan modul matriks hak akses, jadi
+// tidak bisa diberikan ke peran lain lewat menu Hak Akses.
+function saringAuditV187(req) {
+  const q = String(req.query.q || '').trim().slice(0, 100);
+  const userId = String(req.query.user_id || '').trim();
+  const modul = String(req.query.modul || '').trim().slice(0, 60);
+  const aksi = String(req.query.aksi || '').trim().slice(0, 60);
+  const dari = String(req.query.dari || '').trim();
+  const sampai = String(req.query.sampai || '').trim();
+  const tglSah = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && dayjs(s).isValid()
+    && dayjs(s).format('YYYY-MM-DD') === s;
+  if (userId && !/^\d+$/.test(userId)) return { galat: 'Filter user tidak valid' };
+  if (dari && !tglSah(dari)) return { galat: 'Tanggal mulai tidak valid' };
+  if (sampai && !tglSah(sampai)) return { galat: 'Tanggal akhir tidak valid' };
+  if (dari && sampai && dari > sampai) return { galat: 'Tanggal mulai tidak boleh sesudah tanggal akhir' };
+  const where = [], params = [];
+  if (q) {
+    const pola = '%' + q.replace(/[\\%_]/g, c => '\\' + c) + '%';
+    where.push(`(user_nama LIKE ? ESCAPE '\\' OR aksi LIKE ? ESCAPE '\\'
+      OR modul LIKE ? ESCAPE '\\' OR entitas_label LIKE ? ESCAPE '\\'
+      OR detail LIKE ? ESCAPE '\\')`);
+    params.push(pola, pola, pola, pola, pola);
+  }
+  if (userId) { where.push('user_id IN (?, ?||\'.0\')'); params.push(userId, userId); }
+  if (modul) { where.push('modul=?'); params.push(modul); }
+  if (aksi) { where.push('aksi=?'); params.push(aksi); }
+  if (dari) { where.push('created_at>=?'); params.push(dari + ' 00:00:00'); }
+  if (sampai) { where.push("created_at<date(?, '+1 day')"); params.push(sampai); }
+  return { whereSql: where.length ? 'WHERE ' + where.join(' AND ') : '', params };
+}
+app.get('/api/audit-log', requireAuth, requireRoles('ADMIN_TU'), (req, res) => {
+  const saring = saringAuditV187(req);
+  if (saring.galat) return res.status(400).json({ error: saring.galat });
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 50));
+  const total = db.prepare(`SELECT COUNT(*) c FROM audit_log ${saring.whereSql}`)
+    .get(...saring.params).c;
+  const rows = db.prepare(`SELECT id, created_at, user_id, user_nama, user_peran,
+      aksi, modul, entitas_id, entitas_label, detail, ip, user_agent
+    FROM audit_log ${saring.whereSql}
+    ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`)
+    .all(...saring.params, limit, (page - 1) * limit)
+    .map(r => ({ ...r, user_peran_label: PERAN_LABEL[r.user_peran] || r.user_peran || '-' }));
+  const ringkas = db.prepare(`SELECT
+      SUM(CASE WHEN date(created_at)=date('now','localtime') THEN 1 ELSE 0 END) AS hari_ini,
+      SUM(CASE WHEN created_at>=datetime('now','localtime','-7 days') THEN 1 ELSE 0 END) AS tujuh_hari,
+      COUNT(*) AS total_semua
+    FROM audit_log`).get();
+  const userAktif = db.prepare(`SELECT COUNT(DISTINCT user_id) c FROM audit_log
+    WHERE user_id IS NOT NULL AND created_at>=datetime('now','localtime','-7 days')`).get().c;
+  const opsiUser = db.prepare(`SELECT user_id AS id, MAX(user_nama) AS nama,
+      MAX(user_peran) AS peran FROM audit_log WHERE user_id IS NOT NULL
+    GROUP BY user_id ORDER BY nama`).all()
+    .map(u => ({ ...u, peran_label: PERAN_LABEL[u.peran] || u.peran || '-' }));
+  const opsiModul = db.prepare('SELECT DISTINCT modul FROM audit_log ORDER BY modul')
+    .all().map(r => r.modul);
+  const opsiAksi = db.prepare('SELECT DISTINCT aksi FROM audit_log ORDER BY aksi')
+    .all().map(r => r.aksi);
+  res.json({
+    rows, total, page, limit,
+    totalPages: Math.max(1, Math.ceil(total / limit)),
+    ringkasan: {
+      hari_ini: ringkas.hari_ini || 0,
+      tujuh_hari: ringkas.tujuh_hari || 0,
+      user_aktif_7hari: userAktif || 0,
+      total_semua: ringkas.total_semua || 0,
+    },
+    opsi: { users: opsiUser, modul: opsiModul, aksi: opsiAksi },
+  });
+});
+app.get('/api/audit-log/ekspor', requireAuth, requireRoles('ADMIN_TU'), (req, res) => {
+  const saring = saringAuditV187(req);
+  if (saring.galat) return res.status(400).json({ error: saring.galat });
+  const BATAS_EKSPOR = 5000;
+  const rows = db.prepare(`SELECT created_at, user_nama, user_peran, aksi, modul,
+      entitas_label, detail FROM audit_log ${saring.whereSql}
+    ORDER BY created_at DESC, id DESC LIMIT ?`)
+    .all(...saring.params, BATAS_EKSPOR);
+  const sel = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const baris = [['Waktu', 'User', 'Peran', 'Aksi', 'Modul', 'Entitas', 'Detail'].map(sel).join(',')];
+  for (const r of rows) {
+    baris.push([String(r.created_at || '').slice(0, 19), r.user_nama || '-',
+      PERAN_LABEL[r.user_peran] || r.user_peran || '-', r.aksi, r.modul,
+      r.entitas_label || '-', r.detail || '-'].map(sel).join(','));
+  }
+  const tgl = dayjs().format('YYYY-MM-DD');
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="Audit Log - ${tgl}.csv"`);
+  res.send('\uFEFF' + baris.join('\r\n') + '\r\n');
+});
 app.get('/api/arsip', requireAuth, requireRoles('ADMIN_TU'), (req, res) => {
   const jenisFilter = ARSIP_JENIS[req.query.jenis] ? req.query.jenis : null;
   const q = String(req.query.q || '').trim().toLowerCase();

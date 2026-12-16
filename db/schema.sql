@@ -1071,3 +1071,28 @@ CREATE INDEX IF NOT EXISTS idx_alur_event_alur ON alur_event(alur_id);
 CREATE INDEX IF NOT EXISTS idx_surat_tugas_alur ON surat_tugas(alur_id);
 CREATE INDEX IF NOT EXISTS idx_bukti_alur ON bukti_pelaksanaan(alur_id);
 CREATE INDEX IF NOT EXISTS idx_anev_tugas_litmas ON anev_penugasan(litmas_id);
+
+-- v1.87: Audit Log — tracing perubahan semua user (khusus Admin TU).
+-- Diisi middleware mutasi sukses + login/logout; nilai sensitif
+-- (password/token/NIK/nomor HP) tidak pernah disimpan di sini.
+CREATE TABLE IF NOT EXISTS audit_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f','now','localtime')),
+  user_id INTEGER,
+  user_nama TEXT,
+  user_peran TEXT,
+  aksi TEXT NOT NULL,
+  modul TEXT NOT NULL,
+  entitas_id TEXT,
+  entitas_label TEXT,
+  detail TEXT,
+  metode TEXT,
+  jalur TEXT,
+  status_http INTEGER,
+  ip TEXT,
+  user_agent TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_audit_log_waktu ON audit_log(created_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_log_user ON audit_log(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_log_modul ON audit_log(modul, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_log_aksi ON audit_log(aksi, created_at DESC);

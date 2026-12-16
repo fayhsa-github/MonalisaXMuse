@@ -33,9 +33,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v1.86',
+cek('APP_VERSION tepat satu definisi = v1.87',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.86';"));
+  && app.includes("const APP_VERSION = 'v1.87';"));
 cek('definisi v1.83 di AGENTS.md sesudah v1.82, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.83') > agents.indexOf('## Definisi v1.82')
   && agents.indexOf('## Definisi v1.83') < agents.indexOf('## Sebelum push')
@@ -93,8 +93,9 @@ cek('permukaan mentah toast/klien mirip/filter cari lewat noRegTampil',
   && !app.includes("' — Nomor Registrasi ' + d.no_registrasi")
   && app.includes('r.penjamin_nama, r.penjamin_hubungan, regLayananJenis(r)'));
 
-cek('menu Registrasi: kartu statistik kategori/penjamin/layanan + filter',
-  app.includes('function regStatistikHTML(rows)') && app.includes("id=\"regStatistik\"")
+cek('menu Registrasi: kartu statistik dihapus v1.87, filter kategori/penjamin/layanan tetap',
+  !app.includes('function regStatistikHTML(rows)') && !app.includes('id="regStatistik"')
+  && !app.includes('regFilterStatistik')
   && app.includes('id="regFilterKategori"') && app.includes('id="regFilterPenjamin"')
   && app.includes('id="regFilterLayanan"')
   && app.includes('Cari klien / no registrasi / penjamin / layanan…')
