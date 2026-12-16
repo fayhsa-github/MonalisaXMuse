@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.77';
+const APP_VERSION = 'v1.78';
 // v1.46 — identitas instansi (Multi-Bapas) dari config server
 // (window.INSTANSI, disajikan sebelum app.js; pola hari-libur-skb).
 // Semua teks/kop/footer/wilayah/peta membaca dari sini — tidak ada
@@ -38,6 +38,19 @@ let NAV_SEQ = 0; // v1.20.3
 // seketika (instant, menimpa smooth), dan kembali dari detail ke
 // daftar memulihkan posisi scroll daftar itu. Berlaku semua show(),
 // bukan hanya klik sidebar.
+// v1.78 — klik menu navigasi SELALU mulai dari paling atas, termasuk
+// menu yang pernah dibuka sebelumnya dan menu yang sedang aktif
+// (keluhan Fayhsa 16 Des 2026). Akar masalahnya: tumpukan v1.53
+// memulihkan posisi lama untuk SEMUA show() ke layar yang pernah
+// dilewati, jadi klik menu Beranda/Klien/dst. yang kedua mendarat di
+// posisi scroll lama menu itu, bukan di atas. Kini dibedakan tiga
+// jenis navigasi di show(): (1) klik menu (opts.menu dari sidebar)
+// dan navigasi maju baru apa pun (kartu drill-down, tombol ke menu
+// lain, buka detail) = paling atas; (2) tombol "← Kembali" dalam
+// aplikasi (opts.kembali) = posisi daftar pulih seperti v1.53;
+// (3) Back/Forward browser (opts.dariHistory) = posisi entri history
+// pulih seperti v1.59. Modal/tab dalam halaman tidak mengganti
+// halaman, jadi tidak ikut scroll halaman.
 let NAV_STACK = []; // [{key, scrollY}] tumpukan layar yang dilewati
 let NAV_KEY_KINI = null;
 // v1.59 — riwayat browser: tiap pindah menu/detail masuk history
@@ -97,6 +110,13 @@ function scrollKeAtasInstant() {
   try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch (e) { window.scrollTo(0, 0); }
   if (document.documentElement) document.documentElement.scrollTop = 0;
   if (document.body) document.body.scrollTop = 0;
+  // v1.78 — kontainer konten utama ikut di-nol-kan bila suatu saat
+  // ia yang menjadi penggulir (kini window yang menggulir; .app-main
+  // tidak overflow). Sidebar (.side-nav) sengaja tidak disentuh.
+  const utama = document.querySelector('.app-main');
+  if (utama) utama.scrollTop = 0;
+  const isi = document.querySelector('.app-main main');
+  if (isi) isi.scrollTop = 0;
 }
 function pulihkanScrollDaftar(y, seq) {
   if (!y) { scrollKeAtasInstant(); return; }
@@ -929,9 +949,15 @@ function bisaBuatPendampingan() { return bisaBagianRegistrasi(); }
 // PK penulis tidak bisa memutuskan sidang kliennya sendiri.
 function bisaPutuskanSidangUI(it, s) {
   if (!ME) return false;
+  // v1.78 — field server boleh_putuskan adalah penentu (satu
+  // definisi gerbangKeputusanSidang dengan PUT keputusan);
+  // hitungan lokal di bawah hanya cadangan payload lama.
+  if (it && it.boleh_putuskan !== undefined && it.boleh_putuskan !== null) {
+    return !!Number(it.boleh_putuskan);
+  }
   // PK penulis tidak mencatat keputusan kliennya sendiri, walau
   // memegang fungsi Operator TPP (server juga menolak).
-  if (ME.peran === 'PK' && it && (String(it.litmas_pk_id ?? '') === String(ME.id) || String(it.klien_pk_id ?? '') === String(ME.id))) return false;
+  if (it && (String(it.litmas_pk_id ?? '') === String(ME.id) || String(it.klien_pk_id ?? '') === String(ME.id))) return false;
   // Keputusan hanya sesudah waktu sidang tiba.
   if (s && s.tanggal) {
     const waktuSidang = String(s.tanggal).slice(0, 10) + ' ' + (/^\d{2}:\d{2}$/.test(String(s.waktu || '')) ? s.waktu : '23:59');
@@ -942,6 +968,37 @@ function bisaPutuskanSidangUI(it, s) {
     if (waktuSidang > kiniStr) return false;
   }
   return adalahOperatorTppUI();
+}
+// v1.78 — keterangan di baris peserta untuk akun yang tidak
+// melihat tombol Submit/Ubah Keputusan: siapa yang submit,
+// bukan kolom kosong. Bunyi utama dari server
+// (keterangan_keputusan, gerbang yang sama); cadangan lokal
+// selaras untuk payload lama. Sudah diputuskan: hasil +
+// dicatat siapa/kapan bila datanya ada.
+function keteranganKeputusanPesertaHTML(it, s) {
+  const diputuskan = ['Disetujui', 'Ditolak', 'Perlu Perbaikan'].includes(it.keputusan);
+  const dicatat = it.keputusan_dicatat_nama
+    ? 'Dicatat ' + esc(it.keputusan_dicatat_nama)
+      + (it.keputusan_dicatat_pada ? ' • ' + esc(String(it.keputusan_dicatat_pada).slice(0, 16)) : '')
+    : '';
+  if (bisaPutuskanSidangUI(it, s)) {
+    return dicatat ? '<div class="muted small">' + dicatat + '</div>' : '';
+  }
+  let ket = it.keterangan_keputusan || '';
+  if (!ket) {
+    const penulis = ME
+      && (String(it.litmas_pk_id ?? '') === String(ME.id)
+        || String(it.klien_pk_id ?? '') === String(ME.id));
+    ket = penulis
+      ? (diputuskan
+        ? 'Keputusan dicatat Operator Sidang TPP/Admin TU lain — penulis tidak mengubah keputusan kliennya sendiri'
+        : 'Menunggu keputusan — di-submit Operator Sidang TPP/Admin TU lain (penulis tidak mencatat keputusan kliennya sendiri)')
+      : (diputuskan
+        ? 'Keputusan dicatat Operator Sidang TPP/Admin TU — perubahan keputusan juga oleh Operator Sidang TPP/Admin TU'
+        : 'Menunggu keputusan — di-submit Operator Sidang TPP/Admin TU');
+  }
+  return '<div class="muted small">' + esc(ket)
+    + (dicatat ? '<br>' + dicatat : '') + '</div>';
 }
 function adalahOperatorTppUI() {
   return !!ME && (ME.peran === 'ADMIN_TU' || punyaFungsiKode('OPERATOR_TPP'));
@@ -1129,7 +1186,7 @@ function bangunNav() {
   const items = navItems(); let lastLabel = '';
   $('#nav').innerHTML = items.map(([k, l, ic, grp]) => {
     const head = grp !== lastLabel ? `<div class="nav-label">${grp}</div>` : ''; lastLabel = grp;
-    return head + `<button data-nav="${k}" onclick="show('${k}')">${ico(ic)}<span>${l}</span></button>`;
+    return head + `<button data-nav="${k}" onclick="show('${k}', undefined, {menu:true})">${ico(ic)}<span>${l}</span></button>`;
   }).join('');
   refreshPerbaikanBadge();
   refreshAnevBadge();
@@ -1723,27 +1780,39 @@ async function show(view, arg, opts) {
   // dijaga CUR_VIEW.
   const mySeq = ++NAV_SEQ;
   toggleSidebar(false);
-  // v1.53 — pengelola scroll: simpan posisi layar kini; bila tujuan
-  // adalah layar yang sudah ada di tumpukan di bawah posisi kini
-  // (kembali detail -> daftar), pulihkan posisi daftar itu sesudah
-  // render; selain itu menu baru mulai dari atas seketika.
+  // v1.53 — pengelola scroll: simpan posisi layar kini; kembali dari
+  // detail ke daftar memulihkan posisi daftar itu sesudah render;
+  // selain itu halaman baru mulai dari atas seketika.
+  // v1.78 — pemulihan HANYA untuk tombol "← Kembali" (opts.kembali)
+  // dan Back/Forward browser (opts.dariHistory). Klik menu sidebar
+  // (opts.menu) selalu paling atas dan menjadi akar tumpukan baru,
+  // walau menu itu pernah dibuka / sedang aktif; navigasi maju baru
+  // lain (drill-down, tombol ke menu lain, buka detail) juga paling
+  // atas walau tujuannya pernah dilewati.
   const keyBaru = navKey(view, arg);
-  if (NAV_KEY_KINI && NAV_KEY_KINI !== keyBaru) {
+  const klikMenu = !!(opts && opts.menu);
+  const tombolKembali = !!(opts && opts.kembali);
+  const dariHistory = !!(opts && opts.dariHistory) || NAV_DARI_HISTORY;
+  if (!klikMenu && NAV_KEY_KINI && NAV_KEY_KINI !== keyBaru) {
     const atas = NAV_STACK[NAV_STACK.length - 1];
     if (atas && atas.key === NAV_KEY_KINI) atas.scrollY = window.scrollY || 0;
     else NAV_STACK.push({ key: NAV_KEY_KINI, scrollY: window.scrollY || 0 });
   }
   let scrollPulih = null;
-  const idxKembali = NAV_STACK.map(x => x.key).lastIndexOf(keyBaru);
-  if (idxKembali >= 0 && keyBaru !== NAV_KEY_KINI) {
-    scrollPulih = NAV_STACK[idxKembali].scrollY || 0;
-    NAV_STACK = NAV_STACK.slice(0, idxKembali);
+  if (klikMenu) {
+    NAV_STACK = [];
+  } else {
+    const idxKembali = NAV_STACK.map(x => x.key).lastIndexOf(keyBaru);
+    if (idxKembali >= 0 && keyBaru !== NAV_KEY_KINI) {
+      if (tombolKembali || dariHistory) scrollPulih = NAV_STACK[idxKembali].scrollY || 0;
+      NAV_STACK = NAV_STACK.slice(0, idxKembali);
+    }
   }
   NAV_KEY_KINI = keyBaru;
   // v1.59 — catat ke riwayat browser (kecuali navigasi ini sendiri
   // datang dari Back/Forward); scroll tujuan dari entri history
   // menang atas tumpukan internal v1.53.
-  if (!(opts && opts.dariHistory) && !NAV_DARI_HISTORY) navCatatHistory(view, arg, keyBaru);
+  if (!dariHistory) navCatatHistory(view, arg, keyBaru);
   if (opts && opts.dariHistory && typeof opts.scrollY === 'number') scrollPulih = opts.scrollY;
   scrollKeAtasInstant();
   if (scrollPulih !== null) pulihkanScrollDaftar(scrollPulih, mySeq);
@@ -1755,6 +1824,9 @@ async function show(view, arg, opts) {
   v.dataset.navSeq = mySeq;
   vLama.replaceWith(v);
   CUR_VIEW = view;
+  // v1.78 — tegaskan paling atas sesudah konten lama diganti, supaya
+  // perubahan tinggi konten tidak menyisakan posisi lama.
+  if (scrollPulih === null) scrollKeAtasInstant();
   if (view === 'dashboard') { setPage('Beranda', ''); v.innerHTML = skeleton(3); await renderDashboard(v); return; }
   if (view === 'klien') { setPage('Daftar Klien', 'Daftar klien — registrasi lewat menu Registrasi'); v.innerHTML = skeleton(2); await renderKlien(v); return; }
   if (view === 'perbaikan') { setPage('Data Perlu Perbaikan', 'Baris impor untuk diverifikasi'); v.innerHTML = skeleton(2); await renderPerbaikan(v); return; }
@@ -2409,7 +2481,7 @@ async function profil(id) {
   const v = $('#appView');
   v.innerHTML = skeleton(3);
   try { CUR_KLIEN = await api('/api/klien/' + id); window._klienId = id; }
-  catch (e) { v.innerHTML = `<div class="alert">Gagal memuat profil: ${esc(e.message)}</div><p><button class="ghost" onclick="show('klien')">← Kembali ke daftar klien</button></p>`; return; }
+  catch (e) { v.innerHTML = `<div class="alert">Gagal memuat profil: ${esc(e.message)}</div><p><button class="ghost" onclick="show('klien', undefined, {kembali:true})">← Kembali ke daftar klien</button></p>`; return; }
   try { CUR_KLIEN.pelimpahan = await api('/api/klien/' + id + '/pelimpahan'); } catch (e) { CUR_KLIEN.pelimpahan = CUR_KLIEN.pelimpahan || []; }
   // v1.4: penjamin & tugas — pakai field dari GET /api/klien/:id bila ada, fallback ke endpoint khusus
   if (!Array.isArray(CUR_KLIEN.penjamin)) { try { CUR_KLIEN.penjamin = await api('/api/klien/' + id + '/penjamin'); } catch (e) { CUR_KLIEN.penjamin = []; } }
@@ -2448,7 +2520,7 @@ function renderProfile() {
       <div>${avatarKlienHTML(k, 'lg')}
       ${k.boleh_upload_foto ? `<div class="btn-row noprint" style="margin-top:8px"><label class="ghost sm" style="cursor:pointer">${k.foto_url ? 'Ganti Foto' : 'Unggah Foto'}<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="unggahFotoKlien(${k.id}, this)"></label>${k.foto_url ? `<button class="ghost sm" onclick="hapusFotoKlien(${k.id})">Hapus Foto</button>` : ''}</div>` : ''}</div>
       <div class="grow">
-        <button class="ghost sm noprint" onclick="show('klien')">← Kembali</button>
+        <button class="ghost sm noprint" onclick="show('klien', undefined, {kembali:true})">← Kembali</button>
         <h2 style="margin-top:8px">${esc(k.nama)} ${residivisBadge(k)} ${residivisGandaBadge(k)} ${isContoh(k) ? '<span class="badge violet">CONTOH</span>' : ''}</h2>
         <p class="muted" style="margin:0">No Registrasi <b style="color:var(--ink)">${esc(noRegTampil(k))}</b>${k.buku || k.kode_buku ? ` • Buku Registrasi: <b style="color:var(--ink)">${esc(bukuLabel(k.buku || k.kode_buku))}${k.no_urut_buku ? ' • No. urut ' + esc(k.no_urut_buku) : ''}</b>` : ''} • ${esc(k.kategori)} • PK: <b style="color:var(--ink)">${esc(k.pk_nama || '-')}</b></p>
         <div class="info-chips">${keaktifanBadge(k)} ${risikoBadge(k.asesmen_risiko)} <span class="chip">${programLabel(k.jenis_program)}</span> <span class="chip">Periode ${fmtTgl(k.tgl_mulai)} – ${fmtTgl(k.tgl_akhir)}</span>${(k.tidak_lapor_berturut || 0) >= 3 ? '<span class="badge danger">Tidak wajib lapor 3x berturut-turut — dapat diusulkan pencabutan</span>' : ''}</div>
@@ -5206,52 +5278,13 @@ let SIDANG_ROWS = [], SIDANG_CUR = null;
 const SIDANG_STATUSES = ['Terjadwal', 'Berlangsung', 'Selesai', 'Ditunda'];
 // v1.52 — "Selesai" selalu berobjek; status sidang turunan keputusan peserta.
 function sidangStatusLabel(st) { return st === 'Selesai' ? 'Sidang Selesai' : (st || 'Terjadwal'); }
-/* ---------- Finalisasi Laporan pasca-TPP + Srikandi (revisi v1.6) ---------- */
+/* ---------- Badge pengiriman Srikandi: hanya modal Tugas Saya PK (v1.78: menu Sidang TPP tidak menampilkan status Srikandi sama sekali) ---------- */
 function finalisasiBadge(status) {
   if (!status) return '<span class="badge warn">Belum Dikirim via Srikandi</span>';
   if (status === 'SELESAI') return '<span class="badge">Pengiriman Srikandi Selesai ✓</span>';
   if (status === 'DIKIRIM_SRIKANDI') return '<span class="badge info">Dikirim via Srikandi</span>';
   if (status === 'MENUNGGU_TTD') return '<span class="badge gold">Menunggu TTD Kepala</span>';
   return '<span class="badge warn">Draf Pengiriman Srikandi</span>';
-}
-function finalisasiCell(s) {
-  if (s.finalisasi_status) return finalisasiBadge(s.finalisasi_status);
-  if (s.diputuskan > 0) return '<span class="badge danger">Menunggu unggah laporan bertandatangan</span>';
-  return '<span class="muted small">—</span>';
-}
-function finalisasiCardHTML(s) {
-  // v1.77 — pengiriman Srikandi adalah action tugas PK: menu Sidang
-  // TPP hanya menampilkan STATUS pengiriman per peserta, tanpa
-  // tombol action kirim/unggah/selesai. Action-nya satu pintu di
-  // Tugas Saya PK penulis (tombol Kirim Srikandi pada tugasnya).
-  if (ME && ME.peran === 'PK' && !adalahOperatorTppUI()
-      && !(s.items || []).length) {
-    return `<div class="card anim-in-3"><h3>Status Pengiriman Srikandi</h3>
-    <p class="muted">Belum ada peserta caseload Anda pada jadwal sidang ini — status pengiriman Srikandi tampil sesudah peserta Anda terdaftar dan diputuskan.</p></div>`;
-  }
-  const f = s.finalisasi;
-  const peserta = (f && f.peserta && f.peserta.length)
-    ? f.peserta
-    : (s.items || []).map(it => ({ sidang_klien_id: it.id, klien_nama: it.klien_nama,
-        litmas_no: it.litmas_no, keputusan: it.keputusan, dipilih: 0,
-        finalisasi_status: null, tgl_kirim_srikandi: null }));
-  const barisPeserta = peserta.length
-    ? `<div class="section-label">Status pengiriman per peserta</div>
-       <ul class="timeline">${peserta.map(pz => `<li><b>${esc(pz.klien_nama || '')}</b> — ${esc(pz.litmas_no || '')}
-         • Hasil sidang: ${keputusanBadge(pz.keputusan || 'Diajukan')}
-         • Pengiriman Srikandi: ${pz.finalisasi_status ? finalisasiBadge(pz.finalisasi_status) : '<span class="badge warn">Belum Dikirim via Srikandi</span>'}
-         ${pz.tgl_kirim_srikandi ? ' • terkirim ' + fmtTgl(pz.tgl_kirim_srikandi) : ''}</li>`).join('')}</ul>`
-    : '<p class="muted small">Belum ada peserta sidang.</p>';
-  const rincian = f ? `<p>${finalisasiBadge(f.status)}</p>
-    <dl class="kv">
-      <dt>Tgl kirim Srikandi</dt><dd>${f.tgl_kirim_srikandi ? fmtTgl(f.tgl_kirim_srikandi) + ' oleh ' + esc(f.dikirim_nama || '—') : '—'}</dd>
-      <dt>Nomor surat keluar</dt><dd>${esc(f.nomor_surat_keluar || '—')}</dd>
-      <dt>Perihal</dt><dd>${esc(f.perihal || '—')}</dd>
-      <dt>PDF bertandatangan</dt><dd>${f.dokumen_id ? `<a href="/api/dokumen/${f.dokumen_id}/download" target="_blank">${esc(f.dokumen_nama || 'Unduh PDF')}</a> <span class="muted small">(diunggah ${fmtTgl(f.tgl_upload)} oleh ${esc(f.diupload_nama || '—')})</span>` : '<span class="muted">Belum diunggah</span>'}</dd>
-    </dl>` : '<p class="muted">Belum ada pengiriman Srikandi untuk sidang ini.</p>';
-  return `<div class="card anim-in-3"><h3>Status Pengiriman Srikandi</h3>
-    <p class="muted small" style="margin-top:0">Keputusan sidang → kirim Srikandi (= Litmas selesai) → unggah PDF bertandatangan + nomor surat keluar. <b>Action pengiriman dilakukan PK penulis dari menu Tugas Saya</b> (tombol Kirim Srikandi pada tugasnya) sesudah peserta diputuskan; menu Sidang TPP hanya menampilkan statusnya di sini.</p>
-    ${rincian}${barisPeserta}</div>`;
 }
 async function renderSidang(v) {
   v.innerHTML = `
@@ -5288,11 +5321,10 @@ async function loadSidangList() {
     const pg = pagedRows(d);
     SIDANG_ROWS = pg.rows; SIDANG.page = pg.page;
     if (!pg.rows.length) { el.innerHTML = emptyState('⚖️', 'Belum ada sidang', 'Sidang Litmas dijadwalkan dari Antrean Sidang TPP (Litmas lolos anev). Sidang manual hanya gabungan / izin / pencabutan.'); return; }
-    el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>No Sidang</th><th>Tanggal</th><th>Tempat</th><th>Ketua</th><th>Status</th><th>Pengiriman Srikandi</th><th>Peserta</th><th></th></tr></thead><tbody>
+    el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>No Sidang</th><th>Tanggal</th><th>Tempat</th><th>Ketua</th><th>Status</th><th>Peserta</th><th></th></tr></thead><tbody>
     ${pg.rows.map(s => `<tr class="clickable" onclick="show('sidang', ${s.id})">
       <td><b>${esc(s.no_sidang || '-')}</b></td><td>${fmtTgl(s.tanggal)}${s.waktu ? '<br><span class="muted small">' + esc(s.waktu) + ' WIB</span>' : ''}</td><td>${esc(s.tempat || '-')}${s.keterangan ? '<br><span class="muted small">' + esc(s.keterangan) + '</span>' : ''}</td><td>${esc(s.ketua || '-')}</td>
       <td><span class="badge ${s.status === 'Selesai' ? '' : s.status === 'Berlangsung' ? 'info' : 'gold'}">${esc(sidangStatusLabel(s.status))}</span><div class="meta">${esc(s.jenis_sidang_label || 'Sidang Litmas (Antrean)')}</div><div class="meta">${esc(s.pendaftaran_label || '')}</div></td>
-      <td>${finalisasiCell(s)}</td>
       <td>${s.jumlah_peserta || 0} klien</td><td><button class="primary sm" onclick="event.stopPropagation(); show('sidang', ${s.id})">Lihat →</button></td></tr>`).join('')}
     </tbody></table></div>${pagerHTML(pg.total, pg.page, pg.totalPages, pg.limit, 'sidang')}`;
   } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat sidang: ${esc(e.message)}</div>`; }
@@ -5334,13 +5366,18 @@ async function tutupBukaPendaftaran(sidangId, aksi) {
 }
 async function renderSidangDetail(v, id) {
   v.innerHTML = skeleton(3);
+  // v1.78 — segarkan fungsi tugas: Operator TPP yang baru diberi
+  // fungsi oleh Admin TU saat sesi berjalan langsung melihat
+  // tombol Submit Keputusan tanpa login ulang (FUNGSI_SAYA lama
+  // hanya dimuat sekali saat start).
+  await loadFungsiSaya();
   let s;
   try { s = await api('/api/sidang/' + id); SIDANG_CUR = s; }
-  catch (e) { v.innerHTML = `<div class="alert">Gagal memuat sidang: ${esc(e.message)}</div><p><button class="ghost" onclick="show('sidang')">← Kembali ke daftar sidang</button></p>`; return; }
+  catch (e) { v.innerHTML = `<div class="alert">Gagal memuat sidang: ${esc(e.message)}</div><p><button class="ghost" onclick="show('sidang', undefined, {kembali:true})">← Kembali ke daftar sidang</button></p>`; return; }
   setPage('Sidang TPP — ' + (s.no_sidang || '#' + s.id), 'Peserta, keputusan & berita acara');
   v.innerHTML = `
   <div class="card anim-in-1">
-    <button class="ghost sm noprint" onclick="show('sidang')">← Kembali ke daftar sidang</button>
+    <button class="ghost sm noprint" onclick="show('sidang', undefined, {kembali:true})">← Kembali ke daftar sidang</button>
     <div class="notice" style="margin-top:12px"><b>Keputusan Sidang TPP diputuskan oleh pejabat berwenang dalam sidang;</b> MONALISA hanya mencatat keputusan dan menindaklanjutinya secara administratif.</div>
     <dl class="kv" style="margin-top:14px">
       <dt>No sidang</dt><dd><b>${esc(s.no_sidang || '-')}</b></dd>
@@ -5362,19 +5399,18 @@ async function renderSidangDetail(v, id) {
       <a class="ghost sm btn-link" href="/api/sidang/${s.id}/laporan?unduh=1">⬇ Unduh Laporan</a>` : ''}
       ${s.pendaftaran_terbuka ? `<button class="primary sm" onclick="openAjukanKlienModal(${s.id})">+ Daftarkan dari Antrean</button>` : ''}
     </div></div>
-    <p class="muted small">Hasil sidang tiap peserta tampil di kolom <b>Hasil Sidang</b>. Keputusan dicatat <b>Operator Sidang TPP</b> per peserta sesuai hasil sidang manusia (tombol Submit Keputusan) — PK penulis tidak mencatat keputusan kliennya sendiri.</p>
+    <p class="muted small">Hasil sidang tiap peserta tampil di kolom <b>Hasil Sidang</b>. Keputusan dicatat <b>Operator Sidang TPP/Admin TU</b> per peserta sesuai hasil sidang manusia (tombol Submit Keputusan) — penulis tidak mencatat keputusan kliennya sendiri.</p>
     ${(s.items || []).length ? `<div class="table-wrap"><table><thead><tr><th>Klien</th><th>No Permintaan Litmas</th><th>Hasil Sidang</th><th>Catatan Keputusan</th><th></th></tr></thead><tbody>
     ${s.items.map(it => { const diputuskan = ['Disetujui', 'Ditolak', 'Perlu Perbaikan'].includes(it.keputusan); return `<tr>
       <td><button class="linklike" onclick="show('profil',${it.klien_id})">${esc(it.klien_nama)}</button>${it.jenis_usulan ? '<br><span class="muted small">Usulan ' + esc(it.jenis_usulan) + (it.asal_permohonan ? ' • asal ' + esc(it.asal_permohonan) : '') + '</span>' : ''}</td>
       <td>${esc(it.litmas_no || it.no_permintaan || '-')}</td>
       <td>${diputuskan ? keputusanBadge(it.keputusan) : '<span class="badge warn">Belum diputus</span>'}${it.tanggal_keputusan ? '<br><span class="muted small">' + fmtTgl(it.tanggal_keputusan) + '</span>' : ''}${it.tindak_lanjut ? '<br><span class="muted small">Tindak lanjut: ' + esc(it.tindak_lanjut) + '</span>' : ''}</td>
-      <td class="small">${esc(it.catatan_keputusan || '—')}</td>
-      <td><div class="btn-row">${bisaPutuskanSidangUI(it, s) ? `<button class="primary sm" onclick="openKeputusanModal(${s.id}, ${it.id})">${diputuskan ? 'Ubah Keputusan' : 'Submit Keputusan'}</button>` : ''}<a class="ghost sm btn-link" href="/api/sidang/${s.id}/laporan?sidang_klien_id=${it.id}" target="_blank" rel="noopener">Laporan Peserta</a></div></td></tr>`; }).join('')}
+      <td class="small">${it.catatan_keputusan ? esc(it.catatan_keputusan) : '<span class="muted">' + (diputuskan ? 'Tanpa catatan keputusan' : 'Belum ada catatan keputusan') + '</span>'}</td>
+      <td>${keteranganKeputusanPesertaHTML(it, s)}<div class="btn-row">${bisaPutuskanSidangUI(it, s) ? `<button class="primary sm" onclick="openKeputusanModal(${s.id}, ${it.id})">${diputuskan ? 'Ubah Keputusan' : 'Submit Keputusan'}</button>` : ''}<a class="ghost sm btn-link" href="/api/sidang/${s.id}/laporan?sidang_klien_id=${it.id}" target="_blank" rel="noopener">Laporan Peserta</a></div></td></tr>`; }).join('')}
     </tbody></table></div>` : (s.jumlah_peserta
       ? emptyState('👥', 'Peserta caseload Anda belum terdaftar', 'Jadwal ini sudah berpeserta, tetapi belum ada peserta caseload Anda. Daftarkan Litmas lulus anev Anda dari Antrean Sidang TPP.')
       : emptyState('👥', 'Belum ada klien diajukan', 'Peserta Litmas hanya dari Antrean Sidang TPP (sudah Layak Sidang).'))}
   </div>
-  ${finalisasiCardHTML(s)}
   <div class="card anim-in-3">
     <h3>Berita Acara Sidang</h3>
     ${s.berita_acara_tersembunyi ? '<p class="muted">Berita acara tampil untuk Operator TPP, pejabat, dan PK peserta caseload pada jadwal ini.</p>' : `<textarea id="sdBA" rows="5" placeholder="Ringkasan jalannya sidang, daftar hadir, dan keputusan yang diambil…" ${bisaUbahSidangUI() ? '' : 'readonly'}>${esc(s.berita_acara || '')}</textarea>`}
@@ -5441,7 +5477,7 @@ function openKeputusanModal(sidangId, skId) {
   if (!it) { toast('Peserta sidang tidak ditemukan.', 'err'); return; }
   openModal('Submit Keputusan Sidang — ' + (it.klien_nama || ''),
     `<form id="kepForm" onsubmit="event.preventDefault(); submitKeputusan(${sidangId}, ${skId})">
-      <p class="muted small">Keputusan adalah <b>keputusan hasil sidang</b>; Operator TPP mencatatnya per peserta sesuai hasil sidang — sistem tidak memutuskan.</p>
+      <p class="muted small">Keputusan adalah <b>keputusan hasil sidang</b>; Operator Sidang TPP/Admin TU mencatatnya per peserta sesuai hasil sidang — sistem tidak memutuskan.</p>
       <label>Keputusan <span class="req">*</span></label><select id="mKepKeputusan">${['Diajukan', 'Disetujui', 'Ditolak', 'Ditunda', 'Perlu Perbaikan'].map(k => `<option ${it.keputusan === k ? 'selected' : ''}>${k}</option>`).join('')}</select>
       <label>Tanggal keputusan <span class="req">*</span></label><input id="mKepTanggal" type="date" value="${esc(it.tanggal_keputusan || (SIDANG_CUR && SIDANG_CUR.tanggal) || hariIniLokalISO())}" required>
       <label>Tindak lanjut</label><select id="mKepTindak"><option value="">— Pilih —</option>${['Program Aktif', 'Kembali ke PK'].map(t => `<option ${it.tindak_lanjut === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
@@ -6461,7 +6497,7 @@ function regChecklistHTML(list) {
 async function renderRegistrasiDetail(v, id) {
   let r;
   try { r = await api('/api/registrasi/' + id); }
-  catch (e) { v.innerHTML = `<div class="alert">Gagal memuat detail registrasi: ${esc(e.message)}</div><p><button class="ghost" onclick="show('registrasi')">← Kembali ke Antrean</button></p>`; return; }
+  catch (e) { v.innerHTML = `<div class="alert">Gagal memuat detail registrasi: ${esc(e.message)}</div><p><button class="ghost" onclick="show('registrasi', undefined, {kembali:true})">← Kembali ke Antrean</button></p>`; return; }
   REG_CUR = r;
   const k = r.klien || null;
   // Backend menesting kedudukan/checklist/penjamin/tugas di dalam r.klien (klienDetail); tetap dukung bentuk top-level sesuai kontrak
@@ -6472,7 +6508,7 @@ async function renderRegistrasiDetail(v, id) {
   const isDone = r.tahap === 'SELESAI', isTolak = r.tahap === 'DITOLAK';
   v.innerHTML = `
   <div class="card anim-in-1">
-    <button class="ghost sm noprint" onclick="show('registrasi')">← Kembali ke Antrean</button>
+    <button class="ghost sm noprint" onclick="show('registrasi', undefined, {kembali:true})">← Kembali ke Antrean</button>
     <div class="card-head" style="margin-top:10px"><div><h2>Registrasi #${r.id} ${regTahapBadge(r.tahap)}</h2>
     <p class="muted" style="margin:0">${esc(JENIS_MASUK_LABEL[r.jenis_masuk] || r.jenis_masuk || '-')} • Diterima ${fmtTgl(r.tgl_diterima)} • Petugas penerima: <b>${esc(r.petugas_penerima || '-')}</b></p></div>
     ${bisaBagianRegistrasi() && !isDone && !isTolak ? `<button class="gold" onclick="regLanjutkan(${r.id})">Lanjutkan Registrasi →</button>` : ''}</div>
@@ -6547,7 +6583,7 @@ async function renderRegWizard(v, arg) {
   <div class="card anim-in-1">
     <div class="card-head"><div><h2>Wizard Registrasi ${REGW.regId ? '— #' + REGW.regId : '(Baru)'}</h2>
     <p class="muted" style="margin:0">Tab bebas diklik; isian tidak hilang.</p></div>
-    <button class="ghost" onclick="show('registrasi')">← Kembali ke Antrean</button></div>
+    <button class="ghost" onclick="show('registrasi', undefined, {kembali:true})">← Kembali ke Antrean</button></div>
     <div class="wizard-steps">${REG_WIZ_STEPS.map((s, i) => `<div class="wz-step ${i < REGW.step ? 'done' : i === REGW.step ? 'current' : ''}"><div class="wz-dot" onclick="regWizGo(${i})">${i < REGW.step ? '✓' : i + 1}</div><div class="wz-label">${s}</div></div>`).join('')}</div>
     <div class="wizard-body">${regWizStepHTML(REGW.step)}</div>
     <div class="wizard-foot">
@@ -8243,11 +8279,11 @@ async function submitDaftarSidang(litmasId, jadwalId) {
 }
 async function renderAlurDetail(v, id) {
   let a;
-  try { a = await api('/api/alur/' + id); } catch (e) { v.innerHTML = `<div class="alert">Gagal memuat alur: ${esc(e.message)}</div><p><button class="ghost" onclick="show('monitoring')">← Kembali ke Monitoring</button></p>`; return; }
+  try { a = await api('/api/alur/' + id); } catch (e) { v.innerHTML = `<div class="alert">Gagal memuat alur: ${esc(e.message)}</div><p><button class="ghost" onclick="show('monitoring', undefined, {kembali:true})">← Kembali ke Monitoring</button></p>`; return; }
   const st = a.surat_tugas;
   v.innerHTML = `
   <div class="card anim-in-1">
-    <button class="ghost sm noprint" onclick="show('monitoring')">← Kembali ke Monitoring</button>
+    <button class="ghost sm noprint" onclick="show('monitoring', undefined, {kembali:true})">← Kembali ke Monitoring</button>
     <div class="card-head" style="margin-top:10px"><div><h2>Alur Kasus — ${esc(a.klien_nama || '—')}</h2>
     <p class="muted" style="margin:0">Nomor Registrasi <b style="color:var(--ink)">${esc(noRegTampil(a) || '-')}</b> • Usulan <b style="color:var(--ink)">${esc(a.jenis_usulan || '')}</b>${a.litmas_no ? ' • Litmas ' + esc(a.litmas_no) : ''} • PK: <b style="color:var(--ink)">${esc(a.pk_nama || '-')}</b></p></div>
     <div class="btn-row">${alurTahapBadge(a.tahap_monitoring || a.tahap)}<span class="badge ${a.status === 'SELESAI' ? '' : a.status === 'DITOLAK' ? 'danger' : 'info'}">${esc(a.status)}</span></div></div>
@@ -8776,7 +8812,7 @@ async function renderIzinDetail(v, id) {
       ${!['SELESAI', 'DITOLAK', 'DIBATALKAN'].includes(iz.status) && canDecide ? `<button class="danger" onclick="batalkanIzin(${iz.id})">Batalkan / Cabut Izin</button>` : ''}
       <button class="ghost" onclick="cetakSuratPermohonanIzin(${iz.id})">🖨 Cetak Surat Permohonan</button>
       ${iz.no_surat_izin ? `<button class="ghost" onclick="cetakSuratIzin(${iz.id})">🖨 Cetak Surat Izin</button>` : ''}
-      <button class="ghost" onclick="show('izin')">← Kembali ke Daftar</button>
+      <button class="ghost" onclick="show('izin', undefined, {kembali:true})">← Kembali ke Daftar</button>
     </div>
   </div>
   <div class="card anim-in-2">
@@ -9217,7 +9253,7 @@ async function renderKelompokDetail(v, id) {
   v.innerHTML = `
   <div class="card anim-in-1">
     <div class="card-head"><div><h2>${esc(k.nama)}</h2><p class="muted" style="margin:0">${k.tingkat === 'WILAYAH' ? 'Tingkat Wilayah — SK Kepala Kanwil' : 'Tingkat UPT Bapas — SK Kepala Bapas'} • SK ${esc(k.no_sk || '-')} ${k.tgl_sk ? '• ' + fmtTgl(k.tgl_sk) : ''} • Ketua: ${esc(k.ketua || '-')}</p></div>
-    <button class="ghost" onclick="show('kelompok')">← Kembali</button></div>
+    <button class="ghost" onclick="show('kelompok', undefined, {kembali:true})">← Kembali</button></div>
     <div class="grid-2">
       <div>
         <div class="section-label" style="margin-top:0">Anggota (${(k.anggota || []).length})</div>

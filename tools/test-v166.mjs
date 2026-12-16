@@ -27,9 +27,9 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi + UI statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.77',
+cek('APP_VERSION tepat satu definisi = v1.78',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.77';"));
+  && app.includes("const APP_VERSION = 'v1.78';"));
 cek('definisi v1.66 di AGENTS.md sebelum Sebelum push, mencakup jadwal+keputusan+laporan sidang',
   agents.indexOf('## Definisi v1.66') >= 0
   && agents.indexOf('## Definisi v1.66') < agents.indexOf('## Sebelum push')
@@ -553,7 +553,7 @@ try {
   r = await api(sv.base, penulis.cookie, 'PUT', `/api/sidang-klien/${pesertaId}`,
     { keputusan: 'Disetujui', tanggal_keputusan: hariIni });
   cek('A: PK penulis ber-fungsi Operator TPP tetap tidak bisa catat keputusan kliennya 403',
-    r.status === 403 && /penulis/.test(r.teks), r.teks.slice(0, 240));
+    r.status === 403 && /[Pp]enulis/.test(r.teks), r.teks.slice(0, 240));
   await api(sv.base, admin.cookie, 'DELETE', `/api/users/${penulis.id}/fungsi/${opTppFungsiId}`);
   r = await api(sv.base, opTpp.cookie, 'PUT', `/api/sidang/${jadwalId}`,
     { tanggal: geserHari(hariIni, -1), waktu: '09:00' });

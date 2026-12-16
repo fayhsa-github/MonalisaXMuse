@@ -10572,6 +10572,51 @@ async function bacaPdfSurat(filePath) {
 function adalahOperatorTpp(user) {
   return !!user && (user.peran === 'ADMIN_TU' || punyaFungsi(user.id, 'OPERATOR_TPP'));
 }
+// v1.78 — SATU definisi gerbang Submit Keputusan per peserta,
+// dipakai PUT /api/sidang-klien/:id DAN field boleh_putuskan /
+// keterangan_keputusan di detail sidang, supaya tombol UI tidak
+// pernah beda dari penolakan server. Urutan + status sama seperti
+// gerbang lama: bukan Operator/Admin TU 403, PK penulis 403,
+// waktu sidang belum tiba 400. Keterangan adalah bunyi yang
+// ditampilkan di baris peserta untuk akun yang tidak berhak,
+// supaya kolom aksi tidak kosong membingungkan (screenshot
+// Fayhsa 16 Des 2026: peserta Belum diputus, hanya Laporan
+// Peserta, tanpa penjelasan siapa yang submit).
+function gerbangKeputusanSidang(user, peserta, sidangRow) {
+  const diputuskan = ['Disetujui', 'Ditolak', 'Perlu Perbaikan']
+    .includes(peserta && peserta.keputusan);
+  // Penulis tidak mencatat keputusan kliennya sendiri — berlaku
+  // juga bila penulisnya Admin TU / pemegang fungsi Operator.
+  const penulis = !!user && !!peserta
+    && (String(peserta.litmas_pk_id ?? '') === String(user.id)
+      || String(peserta.klien_pk_id ?? '') === String(user.id));
+  const ketPenulis = diputuskan
+    ? 'Keputusan dicatat Operator Sidang TPP/Admin TU lain — penulis tidak mengubah keputusan kliennya sendiri'
+    : 'Menunggu keputusan — di-submit Operator Sidang TPP/Admin TU lain (penulis tidak mencatat keputusan kliennya sendiri)';
+  if (!adalahOperatorTpp(user)) {
+    return { kode: 'BUKAN_OPERATOR', status: 403,
+      error: 'Keputusan Sidang TPP dicatat oleh Operator Sidang TPP sesuai hasil sidang — pejabat dan PK hanya melihat hasilnya',
+      keterangan: penulis ? ketPenulis : (diputuskan
+        ? 'Keputusan dicatat Operator Sidang TPP/Admin TU — perubahan keputusan juga oleh Operator Sidang TPP/Admin TU'
+        : 'Menunggu keputusan — di-submit Operator Sidang TPP/Admin TU') };
+  }
+  if (penulis) {
+    return { kode: 'PK_PENULIS', status: 403,
+      error: 'Penulis Litmas tidak bisa mencatat keputusan Sidang TPP untuk kliennya sendiri — keputusan dicatat Operator Sidang TPP/Admin TU lain sesuai hasil sidang',
+      keterangan: ketPenulis };
+  }
+  const waktuSidang = String((sidangRow && sidangRow.tanggal) || '').slice(0, 10)
+    + ' ' + (/^\d{2}:\d{2}$/.test(String((sidangRow && sidangRow.waktu) || ''))
+      ? sidangRow.waktu : '23:59');
+  if (waktuSidang > sekarangLocal()) {
+    return { kode: 'BELUM_WAKTU_SIDANG', status: 400,
+      error: 'Keputusan Sidang TPP baru bisa dicatat Operator Sidang TPP sesudah waktu sidang tiba ('
+        + sidangRow.tanggal + (sidangRow.waktu ? ' ' + sidangRow.waktu : '')
+        + ') — sidang belum berlangsung',
+      keterangan: 'Menunggu waktu sidang — keputusan di-submit Operator Sidang TPP/Admin TU sesudah sidang berlangsung' };
+  }
+  return null;
+}
 function sekarangLocal() {
   return db.prepare("SELECT strftime('%Y-%m-%d %H:%M','now','localtime') n").get().n;
 }
@@ -10725,10 +10770,11 @@ app.get('/api/sidang/:id', requireAuth, (req, res) => {
   // belum ada peserta caseload PK yang membuka (jadwal kosong /
   // peserta PK lain). Scope PK tetap: peserta, finalisasi, dan
   // berita acara hanya caseload-nya; peserta lain tidak ditampilkan.
-  let items = db.prepare(`SELECT sk.*, k.nama AS klien_nama, k.no_registrasi AS klien_no_registrasi, k.no_register_lama AS klien_no_register_lama, k.pk_id AS klien_pk_id, l.no_permintaan AS litmas_no, l.pk_id AS litmas_pk_id
+  let items = db.prepare(`SELECT sk.*, k.nama AS klien_nama, k.no_registrasi AS klien_no_registrasi, k.no_register_lama AS klien_no_register_lama, k.pk_id AS klien_pk_id, l.no_permintaan AS litmas_no, l.pk_id AS litmas_pk_id, u.nama AS keputusan_dicatat_nama
     FROM sidang_klien sk
     JOIN klien k ON CAST(k.id AS INTEGER)=CAST(sk.klien_id AS INTEGER)
     LEFT JOIN litmas l ON CAST(l.id AS INTEGER)=CAST(sk.litmas_id AS INTEGER)
+    LEFT JOIN users u ON CAST(u.id AS INTEGER)=CAST(sk.keputusan_dicatat_oleh AS INTEGER)
     WHERE sk.sidang_id IN (?, ?||'.0') ORDER BY sk.id`).all(sid(s.id), sid(s.id));
   const jumlahPeserta = items.length;
   const pkTersaring = req.user.peran === 'PK'
@@ -10736,6 +10782,13 @@ app.get('/api/sidang/:id', requireAuth, (req, res) => {
   if (pkTersaring) {
     items = items.filter(it => pesertaSidangMilikPk(it, req.user.id));
   }
+  // v1.78 — tombol/keterangan keputusan per peserta dari gerbang
+  // server yang sama dengan PUT keputusan (satu definisi).
+  items = items.map(it => {
+    const gerbang = gerbangKeputusanSidang(req.user, it, s);
+    return { ...it, boleh_putuskan: gerbang ? 0 : 1,
+      keterangan_keputusan: gerbang ? gerbang.keterangan : null };
+  });
   const statusTurunan = statusSidangTurunan(s);
   const tampil = sidangViewV166(s);
   if (pkTersaring && !items.length) tampil.berita_acara = null;
@@ -11114,33 +11167,22 @@ app.put('/api/sidang-klien/:id', requireAuth, (req, res) => {
   // peserta sesuai hasil sidang (keputusan manusia sidang; operator
   // mencatat, sistem tidak memutuskan). Hanya operator (Admin TU
   // cadangan), peserta terdaftar jadwal itu; pejabat/PK membaca.
+  // v1.78 — gerbangnya satu definisi gerbangKeputusanSidang,
+  // sama dengan boleh_putuskan/keterangan di detail sidang.
   if (!adalahOperatorTpp(req.user)) {
-    return res.status(403).json({ error: 'Keputusan Sidang TPP dicatat oleh Operator Sidang TPP sesuai hasil sidang — pejabat dan PK hanya melihat hasilnya' });
+    return res.status(403).json({ error: gerbangKeputusanSidang(req.user, {}, null).error });
   }
   const sk = db.prepare('SELECT * FROM sidang_klien WHERE id=?').get(req.params.id);
   if (!sk || (req.user.peran !== 'ADMIN_TU' && (barisTerarsip('klien', sk.klien_id) || barisTerarsip('litmas', sk.litmas_id)))) return res.status(404).json({ error: 'Peserta sidang tidak ditemukan' });
   const sidangRow = db.prepare('SELECT * FROM sidang_tpp WHERE id=?').get(sk.sidang_id);
   if (!sidangRow) return res.status(404).json({ error: 'Jadwal sidang peserta ini tidak ditemukan' });
-  // v1.66 A: PK penulis/pemilik kasus tidak bisa mencatat
-  // keputusan peserta kliennya sendiri — termasuk bila ia memegang
-  // fungsi Operator TPP; operator lain yang mencatat.
-  if (req.user.peran === 'PK') {
-    const pemilik = db.prepare(`SELECT l.pk_id AS litmas_pk_id, k.pk_id AS klien_pk_id
-      FROM sidang_klien sk2 JOIN klien k ON k.id=sk2.klien_id
-      LEFT JOIN litmas l ON l.id=sk2.litmas_id WHERE sk2.id=?`).get(sk.id);
-    if (pemilik && (String(pemilik.litmas_pk_id ?? '') === String(req.user.id)
-        || String(pemilik.klien_pk_id ?? '') === String(req.user.id))) {
-      return res.status(403).json({ error: 'PK penulis tidak bisa mencatat keputusan Sidang TPP untuk kliennya sendiri — keputusan dicatat Operator Sidang TPP lain sesuai hasil sidang' });
-    }
-  }
-  // v1.66 A: keputusan hanya dicatat sesudah waktu sidang tiba
-  // (tanggal + waktu jadwal; jadwal lama tanpa waktu: sesudah
-  // tanggal sidang berakhir, selaras tutup otomatis pendaftaran).
-  const waktuSidangKeputusan = String(sidangRow.tanggal || '').slice(0, 10)
-    + ' ' + (/^\d{2}:\d{2}$/.test(String(sidangRow.waktu || '')) ? sidangRow.waktu : '23:59');
-  if (waktuSidangKeputusan > sekarangLocal()) {
-    return res.status(400).json({ error: 'Keputusan Sidang TPP baru bisa dicatat Operator Sidang TPP sesudah waktu sidang tiba (' + sidangRow.tanggal + (sidangRow.waktu ? ' ' + sidangRow.waktu : '') + ') — sidang belum berlangsung' });
-  }
+  const pemilik = db.prepare(`SELECT l.pk_id AS litmas_pk_id, k.pk_id AS klien_pk_id
+    FROM sidang_klien sk2 JOIN klien k ON k.id=sk2.klien_id
+    LEFT JOIN litmas l ON l.id=sk2.litmas_id WHERE sk2.id=?`).get(sk.id);
+  const gerbang = gerbangKeputusanSidang(req.user,
+    { ...sk, litmas_pk_id: pemilik && pemilik.litmas_pk_id,
+      klien_pk_id: pemilik && pemilik.klien_pk_id }, sidangRow);
+  if (gerbang) return res.status(gerbang.status).json({ error: gerbang.error });
   const keputusan = req.body.keputusan;
   if (!keputusan) return tolakWajib(res, [{ field: 'keputusan', label: 'Keputusan sidang', pesan: 'Keputusan sidang wajib dipilih.' }]);
   if (!['Diajukan', 'Disetujui', 'Ditolak', 'Ditunda', 'Perlu Perbaikan'].includes(keputusan)) return res.status(400).json({ error: 'keputusan tidak dikenal' });

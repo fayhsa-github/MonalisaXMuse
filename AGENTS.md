@@ -3873,6 +3873,79 @@ v1.67) tapi slug-nya tetap disiapkan.
   utama). Kunci APP_VERSION v158–v176 disesuaikan.
   Tanpa Playwright.
 
+## Definisi v1.78 — Klik Menu Selalu Scroll Paling Atas (APP_VERSION v1.78)
+
+Permintaan Fayhsa 16 Des 2026: tiap menu diklik, kontennya di
+posisi scroll paling atas. Audit pintu navigasi: sidebar
+(`bangunNav`, semua menu), topbar (hanya chip pengguna → modal
+Profil/Logout, bukan navigasi halaman), kartu drill-down Beranda
++ tombol ke menu lain + buka detail (semua lewat `show()`),
+tombol "← Kembali" detail → daftar (11 pintu: Profil 360,
+Sidang TPP, Registrasi, Alur Kasus, Izin, Kelompok), dan
+Back/Forward browser (`popstate` v1.59). Tab dalam halaman
+(Profil 360, Anev, Referensi, Arsip), langkah wizard, pagination,
+dan modal tidak mengganti halaman — tidak ikut scroll halaman.
+Kontainer penggulir halaman adalah window (`.app-main` tidak
+overflow); sidebar `.side-nav` menggulir sendiri dan tidak
+disentuh.
+1. **Akar masalah**: pengelola scroll v1.53 memulihkan posisi
+   lama untuk SEMUA `show()` ke layar yang sudah ada di tumpukan
+   `NAV_STACK`, jadi klik menu yang pernah dibuka (mis. Beranda
+   sesudah Klien/Litmas) mendarat di posisi scroll lama menu itu,
+   bukan di atas — klik menu pertama memang ke atas, klik
+   berikutnya tidak.
+2. **Tiga jenis navigasi dibedakan di `show()`**: (a) klik menu
+   sidebar (`opts.menu`, ditandai satu pintu di `bangunNav`) dan
+   navigasi maju baru apa pun (drill-down, tombol ke menu lain,
+   buka detail, refresh sesudah mutasi) selalu scroll paling atas
+   seketika (`behavior:'instant'` menimpa `scroll-behavior:
+   smooth`), termasuk menu yang sedang aktif; klik menu menjadi
+   akar tumpukan baru (`NAV_STACK` dikosongkan). (b) Tombol
+   "← Kembali" (`opts.kembali`, 11 pintu di atas) memulihkan
+   posisi daftar seperti v1.53. (c) Back/Forward browser
+   (`opts.dariHistory` + `scrollY` entri history) memulihkan
+   posisi halaman yang ditinggalkan seperti v1.59 —
+   `scrollRestoration` tetap manual dan klik menu tetap mencatat
+   entri history baru, jadi Back sesudah klik menu kembali ke
+   halaman sebelumnya beserta posisinya.
+3. `scrollKeAtasInstant` menolkan window + `documentElement` +
+   `body` + kontainer `.app-main`/`main` (jaga-jaga bila kontainer
+   itu yang menggulir), dan ditegaskan sekali lagi sesudah simpul
+   konten diganti skeleton supaya perubahan tinggi konten tidak
+   menyisakan posisi lama; pemulihan kembali/history tidak
+   disentuh. Tanpa perubahan logika bisnis/role/skema/API;
+   `APP_VERSION` v1.77 → v1.78 satu sumber.
+4. **Submit Keputusan Sidang TPP jelas per peserta** (screenshot
+   Fayhsa 16 Des 2026 malam: peserta Belum diputus hanya ada
+   Laporan Peserta). Akar: tombol memang hanya untuk Operator
+   TPP (fungsi `OPERATOR_TPP`)/Admin TU, bukan PK penulis, dan
+   sesudah waktu sidang — tetapi baris peserta tidak menjelaskan
+   apa pun. Kini satu definisi server `gerbangKeputusanSidang`
+   dipakai PUT keputusan + field `boleh_putuskan`/
+   `keterangan_keputusan`/`keputusan_dicatat_nama` detail sidang;
+   UI mengikuti field server itu, akun tak berhak melihat
+   keterangan siapa yang submit (penulis: Operator lain) dan
+   hasil + dicatat siapa/kapan sesudah diputuskan; detail sidang
+   menyegarkan fungsi tugas supaya operator yang baru diberi
+   fungsi Admin TU langsung melihat tombol tanpa login ulang.
+   Admin TU juga boleh Submit/Ubah Keputusan seperti Operator
+   TPP (tercatat siapa yang submit); keamanan tidak
+   dilonggarkan (penulis-operator maupun penulis-Admin TU tetap
+   403 untuk kliennya sendiri, Kepala baca-saja, keputusan
+   manusia).
+5. **Menu Sidang TPP tanpa Pengiriman Srikandi sama sekali**
+   (Fayhsa 16 Des 2026 malam): kartu Status Pengiriman Srikandi
+   di detail + kolom Pengiriman Srikandi di daftar dihapus
+   total; action + status kirim Srikandi hanya di Tugas Saya
+   PK pemilik (butir 6 v1.77 dipertegas, bukan status saja).
+- Uji: `node tools/test-v178.mjs` (perilaku `show()` asli di VM
+  stub DOM tanpa Playwright: klik menu berurutan + menu lama +
+  menu aktif selalu atas, navigasi maju ke layar pernah dilewati
+  atas, tombol Kembali pulih 800, Back pulih 800 + Forward pulih
+  450 dari entri history; statis pintu sidebar/kembali/modal/tab; server sandbox Submit Keputusan operator/penulis-operator/non-operator/Kepala + keterangan per peserta + menu Sidang tanpa Srikandi, Tugas Saya tetap action/status Srikandi)
+  — hasil persis di laporan paket; regresi v173–v177 + kunci
+  APP_VERSION v158–v177 disesuaikan.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

@@ -29,9 +29,9 @@ const gitignore = readFileSync('.gitignore', 'utf8');
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.77',
+cek('APP_VERSION tepat satu definisi = v1.78',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.77';"));
+  && app.includes("const APP_VERSION = 'v1.78';"));
 cek('definisi v1.77 di AGENTS.md sesudah v1.76, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.77') > agents.indexOf('## Definisi v1.76')
   && agents.indexOf('## Definisi v1.77') < agents.indexOf('## Sebelum push')
@@ -73,10 +73,10 @@ cek('peserta sidang: helper registrasi server + form baca-saja, submit tanpa jen
   && !app.includes("jenis_usulan: $('#ajkJenisUsulan')")
   && !app.includes("asal_permohonan: $('#dsAsal')")
   && app.includes('(otomatis dari registrasi)'));
-cek('kirim Srikandi satu pintu Tugas Saya; kartu Sidang TPP status saja',
+cek('kirim Srikandi satu pintu Tugas Saya; menu Sidang TPP tanpa status Srikandi (v1.78)',
   app.includes('openKirimSrikandiModal') && app.includes('✉ Kirim Srikandi')
-  && app.includes('Status Pengiriman Srikandi')
-  && app.includes('Action pengiriman dilakukan PK penulis dari menu Tugas Saya')
+  && !app.includes('Status Pengiriman Srikandi')
+  && !app.includes('finalisasiCardHTML') && !app.includes('finalisasiCell')
   && !app.includes('Mulai Pengiriman Srikandi')
   && !app.includes('finPeserta') && !app.includes('uploadFinalisasiPdf')
   && srv.includes('pengiriman_srikandi') && srv.includes('boleh_kirim'));
@@ -422,7 +422,7 @@ try {
   const finPeserta = (statusSidang.json.finalisasi && statusSidang.json.finalisasi.peserta) || [];
   const fin1 = finPeserta.find(x => x.sidang_klien_id === daftar177.json.id);
   const fin2 = finPeserta.find(x => x.sidang_klien_id === daftarPalsu.json.id);
-  cek('menu Sidang menampilkan status pengiriman per peserta dengan benar',
+  cek('data finalisasi per peserta tetap benar untuk Tugas Saya (menu Sidang tidak menampilkannya — dikunci test-v178)',
     !!fin1 && fin1.terkirim_srikandi === 1 && !!fin1.tgl_kirim_srikandi
     && !!fin2 && fin2.terkirim_srikandi === 0,
     JSON.stringify(finPeserta).slice(0, 300));
