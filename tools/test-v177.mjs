@@ -29,9 +29,9 @@ const gitignore = readFileSync('.gitignore', 'utf8');
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.84',
+cek('APP_VERSION tepat satu definisi = v1.85',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.84';"));
+  && app.includes("const APP_VERSION = 'v1.85';"));
 cek('definisi v1.77 di AGENTS.md sesudah v1.76, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.77') > agents.indexOf('## Definisi v1.76')
   && agents.indexOf('## Definisi v1.77') < agents.indexOf('## Sebelum push')
@@ -497,8 +497,10 @@ try {
   cek('unggah finalisasi sukses', up.ok, up.teks.slice(0, 200));
   cekKlasifikasi('finalisasi -> laporan-sidang-tpp-srikandi/',
     dokRow(up.json.dokumen_id), klienId, 'laporan-sidang-tpp-srikandi');
+  // v1.85: sesudah final Srikandi Selesai tetap, aksi berikutnya
+  // update nomor reg Litmas ber-tahun (tidak mengunci Selesai).
   await cekTahap177('upload laporan final Srikandi: Selesai konsisten Tugas/Litmas/Monitoring/Alur',
-    'SELESAI', true);
+    'UPDATE_NOMOR_REG_LITMAS', true);
   // Historis pasif sudah terkirim tetap Selesai (tanpa tugas tertaut).
   { const d = bukaDb();
     const kh = d.prepare(`INSERT INTO klien (nama, kategori, jenis_program, no_registrasi) VALUES ('Klien Historis 177','Dewasa','PB','REG-HIST-177')`).run().lastInsertRowid;

@@ -122,6 +122,7 @@ CREATE TABLE IF NOT EXISTS litmas (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
   no_permintaan TEXT,
+  no_registrasi_litmas TEXT, -- v1.85 nomor reg Litmas final ber-tahun, diisi PK sesudah final Srikandi
   pemohon TEXT,
   tgl_permintaan TEXT,
   deadline TEXT,

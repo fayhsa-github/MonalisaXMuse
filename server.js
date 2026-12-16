@@ -3652,6 +3652,37 @@ function laporanFinalTeruploadV177(litmasId) {
       LIMIT 1`).get(sid(litmasId), sid(litmasId), litmasId);
   } catch (e) { return false; }
 }
+// v1.85 — nomor Litmas yang tampil konsisten: nomor reg Litmas
+// final ber-tahun bila sudah di-update PK, selain itu nomor
+// permintaan existing. no_permintaan tidak pernah ditimpa.
+function nomorLitmasTampil(l) {
+  if (!l) return null;
+  return (l.no_registrasi_litmas && String(l.no_registrasi_litmas).trim())
+    || l.no_permintaan || null;
+}
+// Tahun nomor reg Litmas mengikuti penyelesaian: tanggal upload
+// dokumen laporan final Srikandi, cadangan tanggal kirim peserta,
+// terakhir hari ini. Tidak di-hardcode.
+function tahunRegLitmasV185(litmasId) {
+  try {
+    const r = db.prepare(`SELECT COALESCE(
+        (SELECT substr(d.created_at,1,4) FROM finalisasi_peserta fp
+           JOIN finalisasi_laporan f ON f.id=fp.finalisasi_id
+           JOIN dokumen d ON d.id=f.dokumen_id
+          WHERE fp.litmas_id IN (?, ?||'.0') AND f.dokumen_id IS NOT NULL
+          ORDER BY f.id DESC LIMIT 1),
+        (SELECT substr(d.created_at,1,4) FROM finalisasi_laporan f
+           JOIN dokumen d ON d.id=f.dokumen_id
+          WHERE f.litmas_id=? AND f.dokumen_id IS NOT NULL
+          ORDER BY f.id DESC LIMIT 1),
+        (SELECT substr(fp.tgl_kirim_srikandi,1,4) FROM finalisasi_peserta fp
+          WHERE fp.litmas_id IN (?, ?||'.0') AND fp.tgl_kirim_srikandi IS NOT NULL
+          ORDER BY fp.id DESC LIMIT 1)) AS tahun`)
+      .get(sid(litmasId), sid(litmasId), litmasId, sid(litmasId), sid(litmasId));
+    if (r && /^(19|20)\d{2}$/.test(String(r.tahun || ''))) return String(r.tahun);
+  } catch (e) { /* jatuh ke tahun berjalan */ }
+  return hariIniLocal().slice(0, 4);
+}
 function litmasSelesaiFinalV177(litmas) {
   if (!litmas || !litmas.id) return false;
   if (laporanFinalTeruploadV177(litmas.id)) return true;
@@ -3999,10 +4030,14 @@ function alurView(a) {
   const litmasIdEpisode = a.litmas_id || (saudara.find(r => r.litmas_id) || {}).litmas_id || null;
   const l = litmasIdEpisode ? db.prepare('SELECT * FROM litmas WHERE id=?').get(litmasIdEpisode) : null;
   const st = a.id ? suratTugasEpisode(a) : null;
-  return { ...a, litmas_id: litmasIdEpisode, tahap_label: ALUR_TAHAP_LABEL[a.tahap] || a.tahap, klien_nama: k ? k.nama : null, no_registrasi: k ? k.no_registrasi : null, no_register_lama: k ? k.no_register_lama : null, kategori: k ? k.kategori : null, pk_nama: pk ? pk.nama : null, litmas_no: l ? l.no_permintaan : null, litmas_jenis: l ? l.jenis_litmas : null, litmas_status: l ? statusLitmasTurunanV177(l) : null, litmas_deadline: l ? l.deadline : null, surat_tugas: st || null, sprint: l ? sprintView(l) : null };
+  return { ...a, litmas_id: litmasIdEpisode, tahap_label: ALUR_TAHAP_LABEL[a.tahap] || a.tahap, klien_nama: k ? k.nama : null, no_registrasi: k ? k.no_registrasi : null, no_register_lama: k ? k.no_register_lama : null, kategori: k ? k.kategori : null, pk_nama: pk ? pk.nama : null, litmas_no: l ? nomorLitmasTampil(l) : null, litmas_no_permintaan: l ? l.no_permintaan : null, litmas_no_registrasi: l ? (l.no_registrasi_litmas || null) : null, litmas_jenis: l ? l.jenis_litmas : null, litmas_status: l ? statusLitmasTurunanV177(l) : null, litmas_deadline: l ? l.deadline : null, surat_tugas: st || null, sprint: l ? sprintView(l) : null };
 }
 function alurEvents(alurId) {
-  return db.prepare(`SELECT e.*, u.nama AS actor_nama FROM alur_event e LEFT JOIN users u ON u.id=e.actor_id WHERE e.alur_id=? ORDER BY e.created_at, e.id`).all(alurId);
+  return db.prepare(`SELECT e.*, u.nama AS actor_nama FROM alur_event e LEFT JOIN users u ON u.id=e.actor_id WHERE e.alur_id=? ORDER BY e.created_at, e.id`).all(alurId)
+    // v1.85 — judul event sprint lama ber-tahun tampil tanpa tahun
+    // (data riwayat tidak diubah); event lain apa adanya.
+    .map(e => e.jenis === 'SURAT_PERINTAH'
+      ? { ...e, judul: configInstansi.teksNomorSprintTampil(e.judul) } : e);
 }
 // v1.54 — cermin SQL statusAlurTurunan: pembaca massal (Monitoring/
 // dashboard/antrean) tidak lagi menyaring kolom status tersimpan.
@@ -5080,6 +5115,22 @@ function migrateV180() {
   } catch (e) { console.log('Migrasi v1.80 dilewati:', e.message); }
 }
 migrateV180();
+// v1.85 — nomor registrasi Litmas final ber-tahun
+// (WP.10.PAS.8/PK.07.01/XXX/2026, Fayhsa 17 Des 2026): kolom baru
+// litmas.no_registrasi_litmas, diisi PK di Tugas Saya sesudah
+// laporan final Srikandi ter-upload. Beda dari no_permintaan
+// (nomor permintaan/register awal existing, tetap terbaca) dan
+// dari nomor sprint tanpa tahun. Idempoten; baris lama NULL.
+function migrateV185() {
+  try {
+    const cols = db.prepare('PRAGMA table_info(litmas)').all().map(c => c.name);
+    if (cols.length && !cols.includes('no_registrasi_litmas')) {
+      db.exec('ALTER TABLE litmas ADD COLUMN no_registrasi_litmas TEXT');
+      console.log('Migrasi v1.85: litmas.no_registrasi_litmas ditambahkan');
+    }
+  } catch (e) { console.log('Migrasi v1.85 dilewati:', e.message); }
+}
+migrateV185();
 // v1.81 (penyesuaian) — absensi + tanggapan PK atas Berita Acara
 // Sidang TPP: berita acara ditulis/diedit khusus Operator Sidang
 // TPP (Admin TU cadangan operator, pola keputusan v1.78); PK
@@ -8361,7 +8412,7 @@ function klienDetail(k, user) {
     program_kerja: db.prepare('SELECT pk.*, m.nama AS mitra_nama FROM program_kerja pk LEFT JOIN mitra m ON m.id=pk.mitra_id WHERE klien_id=? ORDER BY id DESC').all(id),
     dokumen: db.prepare('SELECT d.*, u.nama AS uploaded_nama FROM dokumen d LEFT JOIN users u ON u.id=d.uploaded_by WHERE klien_id=? ORDER BY id DESC').all(id),
     dokumen_usulan_per_kedudukan: (() => { try { return db.prepare("SELECT id, kedudukan_id, litmas_id, jenis FROM dokumen WHERE klien_id=? AND jenis='Dokumen Usulan' AND kedudukan_id IS NOT NULL").all(id); } catch (e) { return []; } })(),
-    aktivitas: db.prepare('SELECT a.*, u.nama AS user_nama FROM aktivitas a LEFT JOIN users u ON u.id=a.user_id WHERE klien_id=? ORDER BY id DESC LIMIT 100').all(id),
+    aktivitas: db.prepare('SELECT a.*, u.nama AS user_nama FROM aktivitas a LEFT JOIN users u ON u.id=a.user_id WHERE klien_id=? ORDER BY id DESC LIMIT 100').all(id).map(a => a.aksi === 'Sprint terbit' ? { ...a, detail: configInstansi.teksNomorSprintTampil(a.detail) } : a), // v1.85
     penjamin: db.prepare("SELECT * FROM penjamin WHERE arsip_pada IS NULL AND klien_id IN (?, ?||\'.0\') ORDER BY (status <> 'Aktif'), id DESC").all(idS, idS),
     tugas: tugasDetail,
   };
@@ -8915,7 +8966,7 @@ app.get('/api/litmas', requireAuth, (req, res) => {
   if (req.query.pk_kosong === '1') { where += ' AND l.pk_id IS NULL'; }
   // Filter tahap kedudukan: klien yang punya kedudukan pada tahap itu.
   if (req.query.tahap) { where += ' AND EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE kh.klien_id=k.id AND kh.tahap=? AND kh.arsip_pada IS NULL)'; params.push(req.query.tahap); }
-  if (q) { where += ' AND (k.nama LIKE ? OR k.no_registrasi LIKE ? OR l.no_permintaan LIKE ?)'; params.push(`%${q}%`, `%${q}%`, `%${q}%`); }
+  if (q) { where += ' AND (k.nama LIKE ? OR k.no_registrasi LIKE ? OR l.no_permintaan LIKE ? OR l.no_registrasi_litmas LIKE ?)'; params.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`); } // v1.85 nomor reg final ikut dicari
   // v1.20.5 tambahan — filter TAHUN di tampilan saja (keputusan Fayhsa 10 Des
   // 2026 19:18 WIB): Litmas 2026 disembunyikan dari tampilan 2027 TANPA
   // mengubah data sama sekali (TIDAK ada penandaan massal Selesai).
@@ -9384,7 +9435,14 @@ function statusPelaksanaanLitmas(l) {
   // v1.77 — action PK berikutnya per tugas (turunan tahap aktivitas,
   // tampil di Tugas Saya): satu langkah jelas yang harus PK lakukan.
   const aksiBerikutnya = (() => {
-    if (selesaiFinal177) return { kode: 'SELESAI', label: 'Selesai', penjelasan: 'Laporan final Srikandi sudah ter-upload.' };
+    if (selesaiFinal177) {
+      // v1.85 — sesudah final Srikandi action berikutnya update
+      // nomor reg Litmas ber-tahun; status Selesai tidak terkunci
+      // hanya karena nomor belum diisi.
+      if (!(l.no_registrasi_litmas && String(l.no_registrasi_litmas).trim()))
+        return { kode: 'UPDATE_NOMOR_REG_LITMAS', label: 'Update Nomor Registrasi Litmas', penjelasan: 'Selesai — isi nomor reg Litmas ' + INSTANSI.kode_surat + '/PK.07.01/XXX/' + tahunRegLitmasV185(l.id) + '.' };
+      return { kode: 'SELESAI', label: 'Selesai', penjelasan: 'Laporan final Srikandi sudah ter-upload.' };
+    }
     if (tahap === 'BELUM_DIMULAI') return { kode: 'MULAI', label: 'Mulai tugas', penjelasan: 'Isi rencana tanggal pelaksanaan.' };
     if (tahap === 'PELAKSANAAN') return { kode: 'UNGGAH_BUKTI', label: 'Unggah bukti pelaksanaan', penjelasan: 'Foto pelaksanaan + PDF surat tugas Srikandi.' };
     if (tahap === 'BUKTI_LENGKAP') return { kode: 'UNGGAH_DRAFT', label: 'Unggah draft Litmas', penjelasan: 'Unggah draft lalu pilih pemeriksa Anev.' };
@@ -9429,6 +9487,8 @@ function statusPelaksanaanLitmas(l) {
       diterima_pada: penugasan.diterima_pada || null } : null,
     hasil_anev_terakhir: terakhir ? terakhir.hasil : null,
     pengiriman_srikandi: pengirimanSrikandi,
+    no_registrasi_litmas: l.no_registrasi_litmas || null, // v1.85
+    tahun_reg_litmas: tahunRegLitmasV185(l.id), // v1.85 tahun turunan penyelesaian
     checklist: [
       { kode: 'MULAI', label: 'Mulai + rencana tanggal pelaksanaan', selesai: mulai ? 1 : 0,
         keterangan: rencana ? 'Rencana ' + rencana : null },
@@ -9452,6 +9512,10 @@ function statusPelaksanaanLitmas(l) {
           ? ('Keputusan: ' + pengirimanSrikandi.keputusan
             + (pengirimanSrikandi.tgl_kirim_srikandi ? ' • terkirim ' + pengirimanSrikandi.tgl_kirim_srikandi : ''))
           : null },
+      { kode: 'NOMOR_REG_LITMAS', label: 'Update nomor registrasi Litmas (sesudah final Srikandi)',
+        selesai: (l.no_registrasi_litmas && String(l.no_registrasi_litmas).trim()) ? 1 : 0,
+        keterangan: (l.no_registrasi_litmas && String(l.no_registrasi_litmas).trim())
+          || (selesaiFinal177 ? 'Belum diisi — action di Tugas Saya' : 'Diisi setelah laporan final Srikandi ter-upload') },
     ],
   };
 }
@@ -16790,7 +16854,7 @@ function sprintView(litmas) {
   }
   if (!sp && !url) return null;
   return {
-    id: sp ? sp.id : null, nomor: sp ? sp.nomor : null, status: sp ? sp.status : null,
+    id: sp ? sp.id : null, nomor: sp ? configInstansi.nomorSprintTampil(sp.nomor) : null, status: sp ? sp.status : null, // v1.85 sprint tanpa tahun
     url, jalur: url ? 'GOOGLE_DOCS' : 'LOKAL_CADANGAN',
     jalur_label: 'Surat Perintah (Sprint)', // v1.71 label netral satu tombol
   };
@@ -16807,8 +16871,12 @@ function generateSprint(o) {
   const litmas = o.litmas;
   const ada = sprintTerakhir(litmas.id);
   if (ada && ada.status === 'DRAFT') {
-    db.prepare('UPDATE surat_perintah SET tugas_id=COALESCE(?,tugas_id), alur_id=COALESCE(?,alur_id), pk_id=COALESCE(?,pk_id) WHERE id=?')
-      .run(sid(o.tugasId), sid(o.alurId), sid(o.pkId), ada.id);
+    // v1.85 — draft yang dipakai ulang untuk penunjukan baru:
+    // nomor lama ber-tahun (bentuk nomor reg Litmas) diluruskan
+    // jadi nomor sprint tanpa tahun, urutan dipertahankan.
+    // Sprint TERBIT tidak pernah diubah.
+    db.prepare('UPDATE surat_perintah SET tugas_id=COALESCE(?,tugas_id), alur_id=COALESCE(?,alur_id), pk_id=COALESCE(?,pk_id), nomor=? WHERE id=?')
+      .run(sid(o.tugasId), sid(o.alurId), sid(o.pkId), configInstansi.nomorSprintTampil(ada.nomor), ada.id);
     return db.prepare('SELECT * FROM surat_perintah WHERE id=?').get(ada.id);
   }
   const hariIni = hariIniLocal();
@@ -16819,7 +16887,7 @@ function generateSprint(o) {
   const sprint = db.prepare('SELECT * FROM surat_perintah WHERE id=?').get(info.lastInsertRowid);
   if (o.alurId) {
     try {
-      catatAlur(o.alurId, { jenis: 'SURAT_PERINTAH', judul: `Sprint (Surat Perintah) dibuat: ${sprint.nomor}`, catatan: 'Sprint Litmas dibuat otomatis saat PK ditunjuk (status DRAFT — menunggu tanda tangan Kepala).', actorId: o.actorId || null, refTabel: 'surat_perintah', refId: sprint.id });
+      catatAlur(o.alurId, { jenis: 'SURAT_PERINTAH', judul: `Sprint (Surat Perintah) dibuat: ${configInstansi.nomorSprintTampil(sprint.nomor)}`, catatan: 'Sprint Litmas dibuat otomatis saat PK ditunjuk (status DRAFT — menunggu tanda tangan Kepala).', actorId: o.actorId || null, refTabel: 'surat_perintah', refId: sprint.id });
     } catch (e) { /* event alur tidak boleh menggagalkan sprint */ }
   }
   return sprint;
@@ -17021,6 +17089,7 @@ function renderSprintHTML(sprint, litmas) {
   // v1.71 — Jabatan di surat perintah/SPD jenjang lengkap PK
   // (helper efektif yang sama dengan placeholder JabatanPK).
   const jabatanPk = pk && pk.peran === 'PK' ? labelJabatanPK(pk) : (pk && pk.jabatan ? pk.jabatan : 'Pembimbing Kemasyarakatan');
+  const nomorSprintTampil = configInstansi.nomorSprintTampil(sprint.nomor); // v1.85 tanpa tahun
   const tglSprint = fmtTglID(sprint.tgl_sprint) || '—';
   const tglMulai = fmtTglID(sprint.tgl_mulai_pelaksanaan || sprint.tgl_sprint) || '—';
   const tglPermintaan = litmas.tgl_permintaan ? fmtTglID(litmas.tgl_permintaan) : '—';
@@ -17035,7 +17104,7 @@ function renderSprintHTML(sprint, litmas) {
   const halaman = (untukSatu) => `<section class="halaman">
     ${kop}
     <h1>SURAT PERINTAH</h1>
-    <p class="nomor">NOMOR: ${escHtmlSprint(sprint.nomor)}</p>
+    <p class="nomor">NOMOR: ${escHtmlSprint(nomorSprintTampil)}</p>
     <p class="kepala">KEPALA ${escHtmlSprint(INSTANSI.nama_panjang.toUpperCase())}</p>
     <table class="isi"><tbody>
       <tr><td class="label">Menimbang</td><td class="titik">:</td><td>
@@ -17086,7 +17155,7 @@ function renderSprintHTML(sprint, litmas) {
     <h1>BUKTI PELAKSANAAN PERJALANAN DINAS DALAM KOTA</h1>
     <p class="nomor">${escHtmlSprint(INSTANSI.nama_panjang.toUpperCase())}</p>
     <table class="isi"><tbody>
-      <tr><td class="label">Nomor</td><td class="titik">:</td><td>${escHtmlSprint(sprint.nomor)}</td></tr>
+      <tr><td class="label">Nomor</td><td class="titik">:</td><td>${escHtmlSprint(nomorSprintTampil)}</td></tr>
       <tr><td class="label">Tanggal</td><td class="titik">:</td><td>${escHtmlSprint(tglSprint)}</td></tr>
     </tbody></table>
     <table class="spd"><thead>
@@ -17097,7 +17166,7 @@ function renderSprintHTML(sprint, litmas) {
     </tbody></table>
   </section>`;
   return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">
-<title>Surat Perintah ${escHtmlSprint(sprint.nomor)}</title>
+<title>Surat Perintah ${escHtmlSprint(nomorSprintTampil)}</title>
 <style>
 body{font-family:"Times New Roman",Times,serif;color:#111;margin:0;background:#f4f4f4}
 .halaman{background:#fff;max-width:760px;margin:24px auto;padding:36px 44px;box-shadow:0 1px 6px rgba(0,0,0,.15);font-size:14px;line-height:1.5}
@@ -17180,7 +17249,7 @@ app.post('/api/litmas/:id/sprint/:sprintId/ttd', requireAuth, (req, res, next) =
   if (!req.file) return res.status(400).json({ error: 'File scan tanda tangan wajib diunggah (PDF/JPG/PNG, maks 10MB)' });
   const infoD = { lastInsertRowid: simpanDokumenSatuPintu({ klienId: litmas.klien_id, litmasId: litmas.id, jenis: 'Sprint Bertandatangan', namaAsli: req.file.originalname, namaFile: req.file.filename, berkasSementara: req.file.path, fileObj: req.file, ukuran: req.file.size, mime: req.file.mimetype, uploadedBy: req.user.id }) };
   db.prepare("UPDATE surat_perintah SET dokumen_ttd_id=?, status='TERBIT' WHERE id=?").run(sid(infoD.lastInsertRowid), sprint.id);
-  logAkt(litmas.klien_id, req.user.id, 'Sprint terbit', `Sprint ${sprint.nomor} ditandatangani Kepala — scan diunggah, status TERBIT`);
+  logAkt(litmas.klien_id, req.user.id, 'Sprint terbit', `Sprint ${configInstansi.nomorSprintTampil(sprint.nomor)} ditandatangani Kepala — scan diunggah, status TERBIT`);
   res.json({ ok: true, sprint_id: sprint.id, status: 'TERBIT', dokumen_id: infoD.lastInsertRowid });
 });
 // Daftar log pengingat untuk Monitoring (scope Registrasi/Admin TU).
@@ -17538,7 +17607,7 @@ function dataPlaceholderSprint(litmas, pk) {
   const penjamin = penjaminUntukLitmas(litmas); // v1.50 penjamin tertaut episode
   const hariIni = fmtTglID(hariIniLocal());
   return {
-    nomor_urut: '…..',
+    nomor_urut: configInstansi.NOMOR_URUT_SPRINT_KOSONG, // v1.85 kosong, sprint tanpa tahun
     asal_surat: litmas.pemohon || '',
     no_surat_pemohon: litmas.no_permintaan || '',
     tgl_surat_pemohon: litmas.tgl_permintaan ? fmtTglID(litmas.tgl_permintaan) : '',
@@ -18043,6 +18112,8 @@ app.get('/api/tugas', requireAuth, (req, res) => {
       sifat_tugas: sifat, sifat_label: sifat === 'AD_HOC' ? 'Ad-hoc (non-layanan, riwayat)' : 'Penunjukan PK (layanan)', pengingat_terakhir: pengingatTerakhirUntukTugas(t.id), sprint: sprintView(litT || litRow166), fonnte_aktif: fonnteAktif() ? 1 : 0,
       pelaksanaan: litRow166 ? statusPelaksanaanLitmas(litRow166) : null,
       litmas_no_permintaan: litRow166 ? litRow166.no_permintaan : null,
+      litmas_no_registrasi: litRow166 ? (litRow166.no_registrasi_litmas || null) : null, // v1.85
+      litmas_no_tampil: litRow166 ? nomorLitmasTampil(litRow166) : null, // v1.85
       litmas_status: litRow166 ? statusLitmasTurunanV177(litRow166) : null }; // v1.77/v1.83
   });
   res.json(pagedResult(req, rows, total));
@@ -18194,6 +18265,58 @@ app.get('/api/tugas/:id', requireAuth, (req, res) => {
     status_tampilan: tampilanTugas.progres_litmas_label || tampilanTugas.status_turunan,
     litmas_episode_id: tampilanTugas.litmas ? tampilanTugas.litmas.id : null,
     tgl_selesai: tampilanTugas.status_turunan === 'SELESAI' ? t.tgl_selesai : null });
+});
+// v1.85 — Update nomor registrasi Litmas ber-tahun
+// (WP.10.PAS.8/PK.07.01/XXX/2026) sebagai action PK di Tugas Saya,
+// sesudah laporan final Srikandi ter-upload (titik Selesai v1.77).
+// Satu pintu: hanya endpoint ini yang menulis
+// litmas.no_registrasi_litmas; Ubah Data Litmas Registrasi tetap
+// mengurus no_permintaan, tidak tumpang tindih. Status Selesai
+// tidak terkunci nomor ini. PK pemilik tugas saja (Admin TU boleh
+// mengoreksi lewat pintu yang sama); PK lain 403.
+app.put('/api/tugas/:id/nomor-reg-litmas', requireAuth, (req, res) => {
+  const t = db.prepare('SELECT * FROM tugas_pk WHERE id=?').get(req.params.id);
+  if (!t || (req.user.peran !== 'ADMIN_TU' && (barisTerarsip('klien', t.klien_id) || barisTerarsip('litmas', t.litmas_id) || barisTerarsip('kedudukan_hukum', t.kedudukan_id)))) {
+    return res.status(404).json({ error: 'Tugas tidak ditemukan' });
+  }
+  if (req.user.peran !== 'ADMIN_TU' && !(req.user.peran === 'PK' && Number(t.pk_id) === Number(req.user.id))) {
+    return res.status(403).json({ error: 'Nomor reg Litmas hanya di-update PK pemilik tugas ini di Tugas Saya.' });
+  }
+  const litmas = tampilanTugasV183(t).litmas;
+  if (!litmas) return res.status(400).json({ error: 'Tugas ini tidak tertaut Litmas.' });
+  if (litmasAtauKlienTerarsip(litmas) && req.user.peran !== 'ADMIN_TU') {
+    return res.status(404).json({ error: 'Litmas tidak ditemukan' });
+  }
+  if (!laporanFinalTeruploadV177(litmas.id)) {
+    return res.status(409).json({ error: 'Nomor reg Litmas diisi setelah laporan final Srikandi ter-upload.' });
+  }
+  const b = req.body || {};
+  const tahun = tahunRegLitmasV185(litmas.id);
+  const contoh = INSTANSI.kode_surat + '/PK.07.01/123/' + tahun;
+  let nomor = null;
+  if (b.nomor !== undefined && b.nomor !== null && String(b.nomor).trim() !== '') {
+    nomor = configInstansi.nomorRegLitmasSah(b.nomor, INSTANSI.kode_surat);
+  } else if (b.urutan !== undefined && b.urutan !== null && String(b.urutan).trim() !== '') {
+    nomor = configInstansi.nomorRegLitmasDariUrutan(b.urutan, tahun, INSTANSI.kode_surat);
+  }
+  if (!nomor) {
+    return res.status(400).json({ error: 'Format nomor reg Litmas salah — pakai ' + contoh + ' (urutan angka + tahun).' });
+  }
+  const bentrok = db.prepare(`SELECT id FROM litmas
+    WHERE CAST(id AS INTEGER) <> CAST(? AS INTEGER)
+      AND (no_registrasi_litmas=? OR no_permintaan=?) LIMIT 1`)
+    .get(sid(litmas.id), nomor, nomor);
+  if (bentrok) return res.status(409).json({ error: 'Nomor reg Litmas ' + nomor + ' sudah dipakai Litmas lain.' });
+  const lama = litmas.no_registrasi_litmas || null;
+  db.prepare('UPDATE litmas SET no_registrasi_litmas=? WHERE id=?').run(nomor, litmas.id);
+  logAkt(litmas.klien_id, req.user.id, 'Nomor reg Litmas',
+    'Nomor registrasi Litmas ' + (lama ? lama + ' → ' : '') + nomor + ' (sesudah laporan final Srikandi)');
+  try {
+    const alur = cariAlurEpisode({ litmas_id: litmas.id });
+    if (alur) catatAlur(alur.id, { jenis: 'NOMOR_REG_LITMAS', judul: 'Nomor reg Litmas: ' + nomor,
+      catatan: 'Di-update PK sesudah laporan final Srikandi ter-upload.', actorId: req.user.id, refTabel: 'litmas', refId: litmas.id });
+  } catch (e) { /* event tidak menggagalkan update nomor */ }
+  res.json({ ok: true, litmas_id: litmas.id, no_registrasi_litmas: nomor, tahun_reg_litmas: tahun });
 });
 app.put('/api/tugas/:id', requireAuth, (req, res) => {
   const t = db.prepare('SELECT * FROM tugas_pk WHERE id=?').get(req.params.id);
@@ -18416,7 +18539,7 @@ app.get('/api/alur', requireAuth, requireMatrix('alur', 'lihat', 'KEPALA', 'KASI
   }
   const q = (req.query.q || '').trim();
   if (q) { where += ' AND (k.nama LIKE ? OR k.no_registrasi LIKE ?)'; params.push(`%${q}%`, `%${q}%`); }
-  const sql = `SELECT a.*, k.nama AS klien_nama, k.no_registrasi AS no_registrasi, k.kategori AS kategori, u.nama AS pk_nama, l.no_permintaan AS litmas_no
+  const sql = `SELECT a.*, k.nama AS klien_nama, k.no_registrasi AS no_registrasi, k.kategori AS kategori, u.nama AS pk_nama, COALESCE(NULLIF(l.no_registrasi_litmas,''), l.no_permintaan) AS litmas_no
     FROM alur_kasus a LEFT JOIN klien k ON k.id=a.klien_id LEFT JOIN users u ON u.id=a.pk_id LEFT JOIN litmas l ON l.id=a.litmas_id
     WHERE ${where} ORDER BY a.id DESC`;
   const denganEvents = !!req.query.klien_id;
@@ -18427,12 +18550,12 @@ app.get('/api/alur', requireAuth, requireMatrix('alur', 'lihat', 'KEPALA', 'KASI
     const stEpisode = suratTugasEpisode(r);
     const litmasIdEpisode = r.litmas_id || (alurEpisodeSamaRows(r).find(x => x.litmas_id) || {}).litmas_id || null;
     const litEpisode = litmasIdEpisode && !r.litmas_no
-      ? db.prepare('SELECT no_permintaan FROM litmas WHERE id=?').get(litmasIdEpisode) : null;
+      ? db.prepare('SELECT no_permintaan, no_registrasi_litmas FROM litmas WHERE id=?').get(litmasIdEpisode) : null;
     const pkEpisode = r.pk_nama ? null
       : db.prepare(`SELECT u.nama FROM alur_kasus b158 JOIN users u ON u.id=CAST(b158.pk_id AS INTEGER)
           WHERE b158.id IN (${alurEpisodeSamaRows(r).map(x => x.id).join(',') || r.id}) AND b158.pk_id IS NOT NULL LIMIT 1`).get();
     const v = { ...proyeksi, pk_nama: r.pk_nama || (pkEpisode ? pkEpisode.nama : null), litmas_id: litmasIdEpisode,
-      litmas_no: r.litmas_no || (litEpisode ? litEpisode.no_permintaan : null),
+      litmas_no: r.litmas_no || (litEpisode ? nomorLitmasTampil(litEpisode) : null),
       surat_tugas: stEpisode ? { id: stEpisode.id, nomor: stEpisode.nomor, status: stEpisode.status } : null };
     if (denganEvents) v.events = alurEvents(r.id);
     return v;

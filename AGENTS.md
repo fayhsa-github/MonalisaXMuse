@@ -4561,6 +4561,77 @@ Download di modal itu.
   paket; kunci APP_VERSION test lama + kunci nama unduhan
   dokumen umum test-v180 disesuaikan.
 
+## Definisi v1.85 — Nomor Sprint Tanpa Tahun + Nomor Reg Litmas Ber-Tahun (APP_VERSION v1.85)
+
+Dua arahan Fayhsa 17 Des 2026: "Nomor WP.10.PAS.8/PK.07.01/XXX
+(sprint ga pake tahun)" lalu koreksi "WP.10.PAS.8/PK.07.01/XXX/2026
+dibuat nomor reg Litmas, di-update PK setelah selesai Srikandi
+di akhir". Interpretasi yang dibangun: dua nomor mirip, beda
+fungsi — jangan dicampur.
+1. **Nomor sprint/surat perintah TANPA tahun**:
+   `WP.10.PAS.8/PK.07.01/XXX`, XXX urutan dikosongkan `…..`
+   untuk diisi tangan belakangan (keputusan lama 12 Des 2026,
+   bukan penomoran otomatis, bukan literal XXX). Generator
+   existing (`nomorSprint` config instansi) memang sudah begitu;
+   v1.85 mengunci satu sumber urutan kosong
+   (`NOMOR_URUT_SPRINT_KOSONG`) untuk sprint lokal, payload
+   placeholder `nomor_urut` Google Docs, dan fallback backend,
+   plus normalisasi tampilan: nomor sprint lama yang telanjur
+   tersimpan ber-tahun (bentuk nomor reg) tampil tanpa tahun di
+   detail Litmas (`sprintView`), cetak sprint lokal + Bukti SPD,
+   judul event alur sprint, dan detail aktivitas Sprint terbit —
+   urutan dipertahankan, data tersimpan tidak diubah massal.
+   Draft sprint lama ber-tahun yang dipakai ulang penunjukan
+   baru diluruskan nomornya (draft saja; TERBIT tidak diubah).
+   Pola normalisasi wajib segmen urutan di antara PK.07.01 dan
+   tahun, jadi SE PAS-1736.PK.07.01/2026 tidak tersentuh.
+   Template Google Docs milik Fayhsa di luar Monalisa: baris
+   nomornya harus `WP.10.PAS.8/PK.07.01/{{nomor_urut}}` tanpa
+   segmen tahun literal — Monalisa tidak bisa menghapus teks
+   literal template.
+2. **Nomor reg Litmas BER-TAHUN**:
+   `WP.10.PAS.8/PK.07.01/XXX/2026`, kolom baru
+   `litmas.no_registrasi_litmas` (migrasi v1.85 idempoten +
+   `db/schema.sql`, baris lama NULL). Beda dari `no_permintaan`
+   (nomor permintaan/register awal existing): nomor lama tidak
+   ditimpa dan tetap terbaca/dicari. Satu pintu tulis:
+   `PUT /api/tugas/:id/nomor-reg-litmas` sebagai action PK di
+   Tugas Saya ("Update Nomor Registrasi Litmas"), hanya PK
+   pemilik tugas (Admin TU boleh koreksi lewat pintu sama), PK
+   lain 403, dan hanya sesudah laporan final Srikandi
+   ter-upload (titik Selesai v1.77) — sebelumnya 409 dan tombol
+   tidak tampil. PK mengisi urutan angka; tahun diturunkan
+   server dari tanggal upload laporan final (cadangan tanggal
+   kirim, lalu tahun berjalan), tidak di-hardcode. Kiriman
+   nomor utuh juga diterima asal pola persis
+   `<kode_surat>/PK.07.01/<urutan angka>/<tahun 4 digit>`;
+   format salah 400 bercontoh, nomor bentrok Litmas lain 409.
+   Koreksi sesudah terisi lewat tombol yang sama ("Ubah No. Reg
+   Litmas"), tercatat aktivitas + event alur.
+3. **Selesai tidak terkunci nomor reg**: sesudah final Srikandi
+   tahap/badge tetap Selesai/Alur Selesai; `aksi_berikutnya`
+   menjadi Update Nomor Registrasi Litmas sampai nomor terisi,
+   checklist Langkah Tugas menambah butir nomor reg. Bila
+   Fayhsa kelak mau nomor ini wajib sebelum benar-benar
+   selesai, itu keputusan baru — v1.85 tidak mengunci diam-diam.
+4. **Tampil konsisten sesudah diisi**: nomor reg final tampil
+   di daftar Litmas + cetaknya, detail Litmas, kartu Litmas
+   Profil 360 + cetak laporan klien, dan menjadi nomor Litmas
+   tampil (`nomorLitmasTampil`: reg final bila ada, selain itu
+   `no_permintaan`) di Tugas Saya, Daftar Alur Kasus/Monitoring
+   (`litmas_no`), dan detail Alur. Pencarian Litmas menemukan
+   nomor permintaan maupun nomor reg final. WhatsApp
+   penunjukan tidak memuat nomor sprint/reg (hanya tautan
+   draft), surat tugas ST-YYYY non-Litmas dan nomor surat
+   perintah tim pengawasan manual tidak disentuh.
+5. Tanpa perubahan matriks/angka/status tersimpan; jabatan PK
+   jenjang lengkap, tombol Surat Perintah (Sprint) Google Docs,
+   dan preview file v1.84 tidak disentuh. `APP_VERSION`
+   v1.84 → v1.85 satu sumber. Tanpa Playwright.
+- Uji: `node tools/test-v185.mjs` — hasil persis di laporan
+  paket; regresi v184/v183 + sprint terkait (v130/v137/v146)
+  dan kunci APP_VERSION test lama v158–v184 disesuaikan.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari
