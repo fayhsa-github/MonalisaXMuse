@@ -4769,6 +4769,59 @@ ditampilkan.
   paket; regresi v180–v186 + kunci APP_VERSION test lama
   v158–v186 dan assert kartu v183 disesuaikan.
 
+## Definisi v1.88 — Mode Gelap/Terang + Profil Saya Admin TU (APP_VERSION v1.88)
+
+Permintaan Fayhsa 17 Des 2026: toggle mode gelap dan terang;
+tambahan paket yang sama: fitur Profil Saya berlaku juga buat
+Admin TU.
+1. **Toggle tema** tombol matahari/bulan di topbar (dekat badge
+   user) dan pojok halaman login/ganti password, `aria-pressed` +
+   label jelas, ukuran sentuh 40px (HP + desktop). Pilihan
+   tersimpan per perangkat/browser di `localStorage`
+   (`monalisa-tema`); belum pernah memilih = ikut preferensi sistem
+   (`prefers-color-scheme`, termasuk perubahan sistem selagi
+   aplikasi terbuka), sekali user memilih pilihan user menang.
+   Tema awal dipasang script kecil di `<head>` index.html sebelum
+   CSS dimuat (tanpa kedip salah tema); `color-scheme` + meta
+   `theme-color` mengikuti. Transisi tema halus dan mati pada
+   `prefers-reduced-motion`.
+2. **Mode gelap** lapisan token + permukaan di akhir
+   `public/style.css` (`html[data-tema="gelap"]`): latar, kartu,
+   tabel, modal, form/input/dropdown (termasuk panah), sidebar,
+   topbar, badge, tombol, teks muted, border, skeleton/loading,
+   chat, pipeline/wizard, peta (panel/kontrol; ubin peta tetap),
+   dan grafik (donut/bar CSS + Chart.js teks/grid/batang navy
+   disesuaikan, termasuk grafik yang sudah tergambar saat toggle).
+   Brand navy + emas dipertahankan, logo tidak diubah bentuk/
+   warna dasarnya dan tetap terlihat di kedua mode. Mode terang
+   tidak berubah dari v1.87. **Cetak selalu terang** apa pun tema
+   layar (token + permukaan + badge dikembalikan terang di
+   `@media print`, tombol toggle tidak tercetak). Murni tampilan:
+   tanpa perubahan API/skema/data/matriks/sesi; keamanan role
+   server, idle 30 menit, dan cache no-store tidak disentuh.
+3. **Profil Saya untuk Admin TU.** Pemeriksaan kode: endpoint
+   `/api/profil` + foto sejak v1.64 hanya `requireAuth` tanpa
+   gerbang peran/matriks dan dropdown badge user tanpa syarat
+   peran, jadi Admin TU sebenarnya sudah bisa — hanya belum
+   teruji khusus Admin TU dan teksnya menyuruh "hubungi Admin TU"
+   ke dirinya sendiri. v1.88 menegaskan + mengunci dengan test:
+   Admin TU membuka Profil Saya, unggah/ganti/hapus foto (editor
+   geser+zoom yang sama), dan mengubah nomor HP/email/email
+   Google/alamat domisili dirinya; catatan Profil Saya dan pesan
+   penolakan server untuk Admin TU mengarah ke Manajemen User.
+   Batas tetap untuk semua peran: field kepegawaian (nama/NIP/
+   peran/seksi/jabatan/pangkat/bagian/username/aktif) ditolak
+   server di jalur Profil Saya — Admin TU mengubah data dirinya
+   yang terkunci lewat Manajemen User existing, pengelolaan user
+   lain tidak berubah, dan user lain tidak bisa mengubah profil
+   Admin TU lewat jalur Profil Saya (tanpa parameter id; id orang
+   lain ditolak). Baris sendiri di Manajemen User kini menampilkan
+   foto profil sendiri. Perilaku peran lain tidak berubah.
+4. `APP_VERSION` v1.87 → v1.88 satu sumber. Tanpa Playwright.
+- Uji: `node tools/test-v188.mjs` — hasil persis di laporan
+  paket; regresi relevan + kunci APP_VERSION test lama
+  v158–v187 disesuaikan.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

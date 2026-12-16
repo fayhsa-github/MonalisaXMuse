@@ -7127,6 +7127,13 @@ app.post('/api/change-password', requireAuth, (req, res) => {
 });
 
 // ---------- v1.64 — Profil Saya (foto + data kontak sendiri) ----------
+// v1.88 — ditegaskan berlaku untuk SEMUA peran termasuk Admin TU:
+// endpoint ini hanya requireAuth (tanpa gerbang peran/matriks), jadi
+// Admin TU membaca/mengubah kontak + foto dirinya sama seperti peran
+// lain; field kepegawaian tetap terkunci di jalur ini untuk semua
+// peran (Admin TU mengubahnya lewat Manajemen User), dan tidak ada
+// parameter id sehingga user lain tidak bisa mengubah profil Admin
+// TU (atau siapa pun) lewat jalur ini.
 // Scope akun sendiri ditegakkan server: tidak ada parameter id user
 // lain di endpoint ini, jadi profil orang lain tidak bisa dibaca/
 // diubah lewat jalur ini. Yang boleh diubah sendiri hanya data
@@ -7159,7 +7166,12 @@ app.put('/api/profil', requireAuth, (req, res) => {
     const sekarang = req.user[field] === null || req.user[field] === undefined
       ? '' : String(req.user[field]).trim();
     if (dikirim !== sekarang) {
-      return res.status(400).json({ error: `${label} tidak bisa diubah sendiri — hubungi Admin TU bila perlu diperbaiki.` });
+      // v1.88 — Admin TU juga memakai Profil Saya untuk dirinya;
+      // data kepegawaiannya diubah lewat Manajemen User, bukan
+      // "hubungi Admin TU" ke dirinya sendiri.
+      return res.status(400).json({ error: req.user.peran === 'ADMIN_TU'
+        ? `${label} tidak bisa diubah lewat Profil Saya — ubah lewat Manajemen User bila perlu diperbaiki.`
+        : `${label} tidak bisa diubah sendiri — hubungi Admin TU bila perlu diperbaiki.` });
     }
   }
   for (const field of Object.keys(b)) {

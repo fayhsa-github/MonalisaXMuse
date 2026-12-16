@@ -2,7 +2,82 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.87';
+const APP_VERSION = 'v1.88';
+/* v1.88 — Mode gelap/terang. Pilihan tersimpan per perangkat/browser
+   (localStorage 'monalisa-tema'); belum pernah memilih = ikut
+   preferensi sistem, termasuk bila sistem berubah selagi aplikasi
+   terbuka. Tema awal dipasang script kecil di <head> index.html
+   sebelum CSS, jadi tidak ada kedip salah tema. Murni tampilan:
+   tidak menyentuh data, peran, atau sesi. */
+const TEMA_KUNCI_V188 = 'monalisa-tema';
+function temaAktif() {
+  return document.documentElement.dataset.tema === 'gelap' ? 'gelap' : 'terang';
+}
+function temaPilihanTersimpan() {
+  try {
+    const t = localStorage.getItem(TEMA_KUNCI_V188);
+    return t === 'gelap' || t === 'terang' ? t : null;
+  } catch (e) { return null; }
+}
+function sinkronTombolTema() {
+  const gelap = temaAktif() === 'gelap';
+  document.querySelectorAll('[data-tema-toggle]').forEach(btn => {
+    btn.setAttribute('aria-pressed', String(gelap));
+    btn.setAttribute('aria-label', gelap ? 'Aktifkan mode terang' : 'Aktifkan mode gelap');
+    btn.title = gelap ? 'Mode terang' : 'Mode gelap';
+  });
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', gelap ? '#0A1424' : '#0B1F3A');
+}
+function terapkanTema(tema, simpan, diam) {
+  const t = tema === 'gelap' ? 'gelap' : 'terang';
+  const berubah = temaAktif() !== t;
+  if (berubah && !diam
+      && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    document.documentElement.classList.add('tema-beralih');
+    setTimeout(() => document.documentElement.classList.remove('tema-beralih'), 280);
+  }
+  document.documentElement.dataset.tema = t;
+  document.documentElement.style.colorScheme = t === 'gelap' ? 'dark' : 'light';
+  if (simpan) { try { localStorage.setItem(TEMA_KUNCI_V188, t); } catch (e) { /* tema tetap berlaku sesi ini */ } }
+  sinkronTombolTema();
+  perbaruiWarnaGrafikTema();
+}
+function toggleTema() {
+  terapkanTema(temaAktif() === 'gelap' ? 'terang' : 'gelap', true);
+}
+/* Grafik Chart.js yang sudah tergambar: warna teks/grid/batang navy
+   disesuaikan di tempat (tanpa memuat ulang halaman/data). */
+function perbaruiWarnaGrafikTema() {
+  if (typeof Chart === 'undefined') return;
+  const gelap = temaAktif() === 'gelap';
+  Chart.defaults.color = gelap ? '#9FB0C6' : '#64748D';
+  let daftarGrafik = [];
+  try { daftarGrafik = MON_CHARTS || []; } catch (e) { return; }
+  const grid = gelap ? '#243A5C' : '#E3E8EE';
+  daftarGrafik.forEach(ch => {
+    try {
+      const skala = ch.options && ch.options.scales;
+      if (skala) Object.values(skala).forEach(sc => {
+        if (sc.grid) sc.grid.color = grid;
+        if (sc.ticks) sc.ticks.color = gelap ? '#9FB0C6' : '#64748D';
+      });
+      const legenda = ch.options && ch.options.plugins && ch.options.plugins.legend;
+      if (legenda && legenda.labels) legenda.labels.color = gelap ? '#C9D6E8' : '#64748D';
+      const ds = ch.data && ch.data.datasets && ch.data.datasets[0];
+      if (ds && ch.canvas && ch.canvas.id === 'chPK') ds.backgroundColor = gelap ? '#7FA8D9' : '#0B1F3A';
+      if (ds && ch.canvas && ch.canvas.id === 'chDonat') ds.borderColor = gelap ? '#12233C' : '#fff';
+      ch.update('none');
+    } catch (e) { /* grafik lama sudah dibuang */ }
+  });
+}
+if (window.matchMedia) {
+  const mqTema = matchMedia('(prefers-color-scheme: dark)');
+  const ikutSistem = (e) => { if (!temaPilihanTersimpan()) terapkanTema(e.matches ? 'gelap' : 'terang', false); };
+  if (mqTema.addEventListener) mqTema.addEventListener('change', ikutSistem);
+}
+sinkronTombolTema();
+
 // v1.46 — identitas instansi (Multi-Bapas) dari config server
 // (window.INSTANSI, disajikan sebelum app.js; pola hari-libur-skb).
 // Semua teks/kop/footer/wilayah/peta membaca dari sini — tidak ada
@@ -654,15 +729,15 @@ function donutSVG(parts, total, centerLabel) {
     const frac = total ? p.value / total : 0;
     const len = frac * C;
     const warna = KEAKTIFAN_WARNA[p.label] || colors[i % colors.length];
-    const s = `<circle cx="64" cy="64" r="54" fill="none" stroke="${warna}" stroke-width="13" stroke-dasharray="${Math.max(len - 2, 0)} ${C - Math.max(len - 2, 0)}" stroke-dashoffset="${-off}" />`;
+    const s = `<circle class="donut-seg${p.label === 'Berakhir' ? ' donut-seg-berakhir' : ''}" cx="64" cy="64" r="54" fill="none" stroke="${warna}" stroke-width="13" stroke-dasharray="${Math.max(len - 2, 0)} ${C - Math.max(len - 2, 0)}" stroke-dashoffset="${-off}" />`;
     off += len; return s;
   }).join('');
   return `<div class="chart-wrap"><svg class="donut" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Grafik donut">
-    <circle cx="64" cy="64" r="54" fill="none" stroke="#EDF1F6" stroke-width="13" />
+    <circle cx="64" cy="64" r="54" fill="none" stroke="#EDF1F6" style="stroke:var(--line-2)" stroke-width="13" />
     ${total ? segs : ''}
-    <text x="64" y="60" text-anchor="middle" font-size="22" font-weight="300" fill="#0B1F3A" style="font-variant-numeric:tabular-nums">${total}</text>
-    <text x="64" y="80" text-anchor="middle" font-size="11" fill="#64748B" style="font-variant-numeric:tabular-nums">${esc(String(centerLabel).toUpperCase())}</text></svg>
-    <ul class="legend">${parts.map((p, i) => `<li><span class="sw" style="background:${KEAKTIFAN_WARNA[p.label] || colors[i % colors.length]}"></span>${esc(p.label)}<b>${p.value}</b></li>`).join('')}</ul></div>`;
+    <text x="64" y="60" text-anchor="middle" font-size="22" font-weight="300" fill="#0B1F3A" style="fill:var(--ink);font-variant-numeric:tabular-nums">${total}</text>
+    <text x="64" y="80" text-anchor="middle" font-size="11" fill="#64748B" style="fill:var(--muted);font-variant-numeric:tabular-nums">${esc(String(centerLabel).toUpperCase())}</text></svg>
+    <ul class="legend">${parts.map((p, i) => `<li><span class="sw${p.label === 'Berakhir' ? ' sw-berakhir' : ''}" style="background:${KEAKTIFAN_WARNA[p.label] || colors[i % colors.length]}"></span>${esc(p.label)}<b>${p.value}</b></li>`).join('')}</ul></div>`;
 }
 function barsHTML(parts, max) {
   const colors = ['', 'gold', 'green'];
@@ -679,8 +754,8 @@ function stackedBarsHTML(parts) {
   const totBerakhir = rows.reduce((a, p) => a + p.berakhir, 0);
   const lebar = v => Math.round(v / maks * 1000) / 10;
   return `<ul class="legend stack-legend">
-      <li><span class="sw" style="background:#C9A227"></span>Sedang Dibimbing<b>${totAktif}</b></li>
-      <li><span class="sw" style="background:#0B1F3A"></span>Berakhir<b>${totBerakhir}</b></li>
+      <li><span class="sw sw-aktif"></span>Sedang Dibimbing<b>${totAktif}</b></li>
+      <li><span class="sw sw-berakhir"></span>Berakhir<b>${totBerakhir}</b></li>
     </ul>` + rows.map(p => `<div class="bar-row bar-row-stack"><span>${esc(p.label)}</span>
       <div class="bar-track bar-track-stack" role="img" aria-label="${esc(p.label)}: ${p.aktif} sedang dibimbing, ${p.berakhir} berakhir" title="Sedang Dibimbing ${p.aktif} • Berakhir ${p.berakhir}">
         <div class="bar-seg bar-seg-aktif" style="width:${lebar(p.aktif)}%"></div><div class="bar-seg bar-seg-berakhir" style="width:${lebar(p.berakhir)}%"></div>
@@ -748,7 +823,10 @@ document.addEventListener('keydown', (e) => {
 // v1.64 — Profil Saya: foto profil + data kontak yang bisa diubah
 // sendiri (nomor HP, email, email Google, alamat domisili); data
 // kepegawaian baca-saja (diubah Admin TU). Gerbang sesungguhnya di
-// server (/api/profil hanya akun login).
+// server (/api/profil hanya akun login). v1.88 — berlaku juga untuk
+// Admin TU: dropdown badge user + modal ini tanpa gerbang peran,
+// Admin TU mengubah kontak/foto dirinya di sini; data kepegawaian
+// dirinya tetap lewat Manajemen User.
 async function openProfilModal() {
   toggleUserMenu(null, false);
   try {
@@ -784,7 +862,7 @@ function renderProfilModal() {
       ${m.jabatan ? `<dt>Jabatan</dt><dd>${esc(m.jabatan)}</dd>` : ''}
       ${m.bagian ? `<dt>Bagian</dt><dd>${esc(m.bagian)}</dd>` : ''}
     </dl>
-    <p class="muted small">Data kepegawaian di atas diubah oleh Admin TU bila perlu diperbaiki.</p>
+    <p class="muted small">${m.peran === 'ADMIN_TU' ? 'Data kepegawaian di atas diubah lewat Manajemen User bila perlu diperbaiki.' : 'Data kepegawaian di atas diubah oleh Admin TU bila perlu diperbaiki.'}</p>
     <div class="divider"></div>
     <h3>Data Kontak Saya</h3>
     <form id="profilKontakForm" onsubmit="event.preventDefault(); submitProfilKontak();">
@@ -4829,7 +4907,7 @@ function renderUsersList() {
   const saya = ME ? ME.id : null;
   if (!rows.length) { box.innerHTML = '<p class="muted">Tidak ada user yang cocok dengan filter.</p>'; return; }
   box.innerHTML = `<div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>User</th><th>NIP</th><th>Pangkat/Golongan</th><th>Jabatan</th><th>Unit Kerja</th><th>Peran (Hak Akses)</th><th>Fungsi Tugas</th><th>Seksi</th><th>Status</th>${bisaUbah ? '<th></th>' : ''}</tr></thead><tbody>
-  ${rows.map(u => `<tr><td><div class="cell-name"><div class="avatar sm ${avClass(u.nama)}">${initials(u.nama)}</div><div><b>${esc(u.nama)}</b><span>@${esc(u.username)}${u.no_telp ? ' • ' + esc(u.no_telp) : ''}${u.email ? ' • ' + esc(u.email) : ''}${u.email_google ? ' • ' + esc(u.email_google) : ''}</span></div></div></td>
+  ${rows.map(u => `<tr><td><div class="cell-name">${u.id === saya && ME && ME.foto_url ? `<img class="avatar sm avatar-foto" src="${esc(ME.foto_url)}" alt="Foto ${esc(u.nama)}">` : `<div class="avatar sm ${avClass(u.nama)}">${initials(u.nama)}</div>`}<div><b>${esc(u.nama)}</b><span>@${esc(u.username)}${u.no_telp ? ' • ' + esc(u.no_telp) : ''}${u.email ? ' • ' + esc(u.email) : ''}${u.email_google ? ' • ' + esc(u.email_google) : ''}</span></div></div></td>
     <td>${u.nip ? esc(u.nip) : '<span class="badge warn">Belum diisi</span>'}</td>
     <td>${u.pangkat_golongan ? esc(u.pangkat_golongan) : '<span class="muted">—</span>'}</td>
     <td>${u.jabatan ? esc(u.jabatan) : '<span class="muted">—</span>'}</td>
@@ -8801,7 +8879,8 @@ function renderMonitoringCharts(m, pipeline) {
   }
   Chart.defaults.font.family = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
   Chart.defaults.font.size = 12;
-  Chart.defaults.color = '#64748D';
+  Chart.defaults.color = temaAktif() === 'gelap' ? '#9FB0C6' : '#64748D';
+  const gridTema = temaAktif() === 'gelap' ? '#243A5C' : '#E3E8EE';
   const perTahap = pipeline || [];
   const totalTahap = perTahap.reduce((s, p) => s + (p.jumlah || 0), 0);
   // (a) Batang kasus per tahap (horizontal — label tahap panjang).
@@ -8811,7 +8890,7 @@ function renderMonitoringCharts(m, pipeline) {
       MON_CHARTS.push(new Chart(document.getElementById('chTahap'), {
         type: 'bar',
         data: { labels: perTahap.map(p => p.label), datasets: [{ data: perTahap.map(p => p.jumlah), backgroundColor: perTahap.map((_, i) => MON_PALETTE[i % MON_PALETTE.length]), borderRadius: 6 }] },
-        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' ' + c.parsed.x + ' kasus' } } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#E3E8EE' } }, y: { grid: { color: '#E3E8EE' } } } }
+        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' ' + c.parsed.x + ' kasus' } } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: gridTema } }, y: { grid: { color: gridTema } } } }
       }));
     } catch (e) { tampilkanGrafikKosong('chTahap', 'chTahapEmpty', true); document.getElementById('chTahapEmpty').textContent = 'Grafik kasus per tahap gagal dimuat — tabel pipeline di atas tetap bisa dipakai.'; }
   }
@@ -8823,8 +8902,8 @@ function renderMonitoringCharts(m, pipeline) {
     try {
       MON_CHARTS.push(new Chart(document.getElementById('chPK'), {
         type: 'bar',
-        data: { labels: perPK.map(p => p.nama), datasets: [{ data: perPK.map(p => p.aktif), backgroundColor: '#0B1F3A', borderColor: '#C9A227', borderWidth: 1, borderRadius: 6 }] },
-        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' ' + c.parsed.x + ' alur aktif' } } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#E3E8EE' } }, y: { grid: { color: '#E3E8EE' } } } }
+        data: { labels: perPK.map(p => p.nama), datasets: [{ data: perPK.map(p => p.aktif), backgroundColor: temaAktif() === 'gelap' ? '#7FA8D9' : '#0B1F3A', borderColor: '#C9A227', borderWidth: 1, borderRadius: 6 }] },
+        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' ' + c.parsed.x + ' alur aktif' } } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: gridTema } }, y: { grid: { color: gridTema } } } }
       }));
     } catch (e) { tampilkanGrafikKosong('chPK', 'chPKEmpty', true); document.getElementById('chPKEmpty').textContent = 'Grafik beban per PK gagal dimuat — tabel beban per PK di bawah tetap bisa dipakai.'; }
   }
@@ -8835,8 +8914,8 @@ function renderMonitoringCharts(m, pipeline) {
     try {
       MON_CHARTS.push(new Chart(document.getElementById('chDonat'), {
         type: 'doughnut',
-        data: { labels: isi.map(p => p.label), datasets: [{ data: isi.map(p => p.jumlah), backgroundColor: isi.map((_, i) => MON_PALETTE[i % MON_PALETTE.length]), borderWidth: 2, borderColor: '#fff' }] },
-        options: { responsive: true, maintainAspectRatio: false, cutout: '55%', plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, padding: 10 } }, tooltip: { callbacks: { label: c => ' ' + c.label + ': ' + c.parsed + ' alur (' + Math.round(c.parsed / totalTahap * 100) + '%)' } } } }
+        data: { labels: isi.map(p => p.label), datasets: [{ data: isi.map(p => p.jumlah), backgroundColor: isi.map((_, i) => MON_PALETTE[i % MON_PALETTE.length]), borderWidth: 2, borderColor: temaAktif() === 'gelap' ? '#12233C' : '#fff' }] },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '55%', plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, padding: 10, color: temaAktif() === 'gelap' ? '#C9D6E8' : '#64748D' } }, tooltip: { callbacks: { label: c => ' ' + c.label + ': ' + c.parsed + ' alur (' + Math.round(c.parsed / totalTahap * 100) + '%)' } } } }
       }));
     } catch (e) { tampilkanGrafikKosong('chDonat', 'chDonatEmpty', true); document.getElementById('chDonatEmpty').textContent = 'Grafik distribusi tahap gagal dimuat — tabel pipeline di atas tetap bisa dipakai.'; }
   }
