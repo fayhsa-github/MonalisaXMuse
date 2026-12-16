@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.71';
+const APP_VERSION = 'v1.72';
 // v1.46 — identitas instansi (Multi-Bapas) dari config server
 // (window.INSTANSI, disajikan sebelum app.js; pola hari-libur-skb).
 // Semua teks/kop/footer/wilayah/peta membaca dari sini — tidak ada
@@ -4852,6 +4852,16 @@ async function klaimAnev(litmasId) {
     else openLitmasDetail(litmasId);
   } catch (e) { toast(e.message, 'err'); }
 }
+// v1.72 — dropdown calon kosong tidak lagi bisu: jelaskan sebabnya
+// (pool Ahli Muda/Madya setingkat/di atas penulis, selain penulis
+// sendiri, memang belum ada) + jalan keluarnya.
+function pesanCalonAnevKosong(d) {
+  const penulis = d && d.penulis_jabatan_label ? ` Penulis Litmas ini ${esc(d.penulis_jabatan_label)}.` : '';
+  return `Belum ada pemeriksa yang bisa dipilih: tidak ada Pembimbing Kemasyarakatan Ahli Muda/Ahli Madya aktif setingkat atau di atas penulis selain penulis sendiri.${penulis} `
+    + (modeSimulasi()
+      ? 'Di Mode Simulasi tersedia akun pemeriksa contoh Ahli Muda/Ahli Madya — muat ulang halaman bila belum tampil.'
+      : 'Admin TU perlu memeriksa Jenjang PK di Manajemen User (Ahli Muda/Ahli Madya), atau jalankan Mode Simulasi untuk memakai akun pemeriksa contoh.');
+}
 // Penulis memilih pemeriksa dari daftar calon pool (jenjang dicek server).
 async function loadAnevAssignBox(litmasId) {
   const el = document.getElementById('anevAssignBox');
@@ -4865,6 +4875,7 @@ async function loadAnevAssignBox(litmasId) {
         <option value="">— Pilih pemeriksa —</option>
         ${(d.calon || []).map(c => `<option value="${c.id}" ${pen && Number(pen.pemeriksa_id) === Number(c.id) ? 'selected' : ''}>${esc(c.nama)} — ${esc(c.jabatan_label || '')} • Seksi ${esc(c.seksi)}</option>`).join('')}
       </select></label></div>
+      ${(d.calon || []).length ? '' : `<p class="muted small">${pesanCalonAnevKosong(d)}</p>`}
       ${pen ? `<p class="muted small">Ditugaskan ke <b>${esc(pen.pemeriksa_nama || '—')}</b> (${fmtTgl(pen.tgl_ditugaskan)})${pen.diterima_pada ? ' — sudah diklaim/diterima, hanya pemeriksa itu yang boleh memutuskan (hasil mutlak).' : ' — menunggu pemeriksa mengklaim/menerima.'}</p>` : '<p class="muted small">Belum ada pemeriksa — pilih di sini, atau pemeriksa mengambil dari antrean Menunggu pemeriksa.</p>'}
       <div class="modal-actions"><button class="primary" onclick="submitAnevAssign(${litmasId})">Tugaskan Pemeriksa</button></div></div>`;
   } catch (e) { el.innerHTML = `<p class="muted small">Calon pemeriksa tidak bisa dimuat: ${esc(e.message)}</p>`; }
@@ -7375,8 +7386,13 @@ async function openLangkahTugasModal(id) {
     try {
       const d = await api('/api/litmas/' + t.litmas_id + '/anev/calon');
       const sel = document.getElementById('mLangkahAnev');
-      if (sel) sel.innerHTML = '<option value="">— Pilih pemeriksa Anev —</option>'
-        + (d.calon || []).map(u => `<option value="${u.id}">${esc(u.nama)} (${esc(u.jabatan_label || '')})</option>`).join('');
+      if (sel) {
+        sel.innerHTML = '<option value="">— Pilih pemeriksa Anev —</option>'
+          + (d.calon || []).map(u => `<option value="${u.id}">${esc(u.nama)} (${esc(u.jabatan_label || '')})</option>`).join('');
+        if (!(d.calon || []).length) {
+          sel.insertAdjacentHTML('afterend', `<p class="muted small">${pesanCalonAnevKosong(d)}</p>`);
+        }
+      }
     } catch (e) {
       const sel = document.getElementById('mLangkahAnev');
       if (sel) sel.innerHTML = '<option value="">Calon pemeriksa gagal dimuat</option>';

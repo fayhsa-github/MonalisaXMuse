@@ -3273,8 +3273,12 @@ function peringkatJabatan(userRow) {
 const JABATAN_ANEV = ['PK_MUDA', 'PK_MADYA'];
 const PEJABAT_BACA_ANEV = ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'];
 function adalahPemeriksaAnev(userRow) {
+  // v1.72 — pool dari jenjang EFEKTIF (jabatan_fungsional valid >
+  // teks jabatan > pangkat, helper v1.71), bukan kolom mentah saja:
+  // PK Ahli Muda/Madya yang jabatan_fungsional-nya belum terisi
+  // tetapi pangkat/teks jabatannya jelas tidak lagi hilang dari pool.
   return !!userRow && userRow.peran === 'PK' && Number(userRow.aktif) !== 0
-    && JABATAN_ANEV.includes(userRow.jabatan_fungsional);
+    && JABATAN_ANEV.includes(jenjangEfektifPK(userRow));
 }
 function requirePemeriksaAnev(req, res, next) {
   if (!adalahPemeriksaAnev(req.user)) {
@@ -3870,7 +3874,8 @@ function calonAnevUntukLitmas(litmas) {
   if (anevDianggapLulus(litmas)) return [];
   const penulis = litmas.pk_id ? db.prepare('SELECT * FROM users WHERE id=?').get(litmas.pk_id) : null;
   const peringkatPenulis = peringkatJabatan(penulis);
-  return db.prepare(`SELECT * FROM users WHERE peran='PK' AND aktif=1 AND jabatan_fungsional IN ('PK_MUDA','PK_MADYA') ORDER BY nama`).all()
+  return db.prepare(`SELECT * FROM users WHERE peran='PK' AND aktif=1 ORDER BY nama`).all()
+    .filter(u => adalahPemeriksaAnev(u))
     .filter(u => !(litmas.pk_id && Number(u.id) === Number(litmas.pk_id)))
     .filter(u => peringkatJabatan(u) >= peringkatPenulis)
     .sort((a, b) => (peringkatJabatan(a) - peringkatJabatan(b)) || String(a.nama).localeCompare(String(b.nama), 'id'))
@@ -4497,6 +4502,23 @@ function wajlapTurunanKlien(k, dari, sampai) {
     .map(tgl => ({ id: null, turunan: 1, jenis: 'Wajib Lapor', tanggal: tgl, tanggal_turunan: tgl, klien_id: k.id, klien_nama: k.nama, pk_id: k.pk_id ?? null, tgl_mulai: String(k.tgl_mulai).slice(0, 10), keterangan: `Jadwal turunan — berjangkar tgl mulai ${fmtTglID(String(k.tgl_mulai).slice(0, 10))}`, status: 'Terjadwal' }));
 }
 
+// v1.72 — akun pemeriksa Anev CONTOH khusus simulasi/seed segar.
+// Akar keluhan Fayhsa 16 Des 2026: seed hanya punya Fayhsa (Ahli
+// Muda) + pk_anak (Ahli Pertama), jadi untuk penulis Fayhsa pool
+// anev kosong (diri sendiri dikecualikan, Ahli Pertama di bawah
+// jenjang penulis) — dropdown pilih pemeriksa tidak ada isinya.
+// Akun contoh ini (Ahli Muda + dua Ahli Madya) membuat alur
+// simulasi bisa jalan untuk penulis Pertama/Muda/Madya dan bisa
+// login sebagai pemeriksa untuk klaim/putusan. Di luar Mode
+// Simulasi akun contoh ini DINONAKTIFKAN saat start (migrateV172)
+// supaya tidak masuk pool produksi dan tidak bisa login.
+const AKUN_ANEV_CONTOH_V172 = [
+  { username: 'anev_muda', password: 'anev123', nama: 'Pemeriksa Anev Ahli Muda (CONTOH)', seksi: 'BKD', jenjang: 'PK_MUDA' },
+  { username: 'anev_madya', password: 'anev123', nama: 'Pemeriksa Anev Ahli Madya (CONTOH)', seksi: 'BKA', jenjang: 'PK_MADYA' },
+  // Madya kedua: penulis Ahli Madya pun harus punya calon sesama
+  // Madya (pemeriksa >= penulis, bukan diri sendiri).
+  { username: 'anev_madya2', password: 'anev123', nama: 'Pemeriksa Anev Ahli Madya 2 (CONTOH)', seksi: 'BKD', jenjang: 'PK_MADYA' },
+];
 function seedUsers() {
   const count = db.prepare('SELECT COUNT(*) c FROM users').get().c;
   if (count > 0) return;
@@ -4524,6 +4546,8 @@ function seedUsers() {
     ['kasubsi_reg', 'reg123', 'Kasubsi Registrasi Dewasa (CONTOH)', 'KASUBSI_REGISTRASI', 'BKD', 1],
     ['fayhsa', 'fayhsa123', 'Fayhsa', 'PK', 'BKD', 1],
     ['pk_anak', 'pk123', 'PK Anak (CONTOH)', 'PK', 'BKA', 1],
+    // v1.72 — pemeriksa anev contoh (lihat AKUN_ANEV_CONTOH_V172).
+    ...AKUN_ANEV_CONTOH_V172.map(a => [a.username, a.password, a.nama, 'PK', a.seksi, 1]),
   ];
   const ins = db.prepare('INSERT INTO users (username,password_hash,nama,peran,seksi,must_change_password) VALUES (?,?,?,?,?,?)');
   for (const [u, p, n, r, s, m] of users) ins.run(u, bcrypt.hashSync(p, 10), n, r, s, m);
@@ -4533,10 +4557,43 @@ function seedUsers() {
   // karangan.
   db.prepare("UPDATE users SET pangkat_golongan='Penata Tingkat I (III/d)', jabatan_fungsional='PK_MUDA', jabatan=? WHERE username='fayhsa'").run(JABATAN_LABEL.PK_MUDA);
   db.prepare("UPDATE users SET jabatan_fungsional='PK_PERTAMA', jabatan=? WHERE username='pk_anak'").run(JABATAN_LABEL.PK_PERTAMA);
+  for (const a of AKUN_ANEV_CONTOH_V172) {
+    db.prepare('UPDATE users SET jabatan_fungsional=?, jabatan=? WHERE username=?')
+      .run(a.jenjang, JABATAN_LABEL[a.jenjang], a.username);
+  }
   db.exec(fs.readFileSync(path.join(__dirname, 'db', 'seed.sql'), 'utf8'));
   console.log('Seed awal dibuat. Akun: admin/admin123, kepala/kepala123, fayhsa/fayhsa123 (wajib ganti password saat login pertama).');
 }
 seedUsers();
+// v1.72 — akun pemeriksa contoh di DB yang SUDAH ada (seed tidak
+// jalan lagi): Mode Simulasi ON memastikan akun contoh itu ada,
+// aktif, dan jenjangnya benar (password yang sudah diganti Fayhsa
+// tidak direset); Mode Simulasi OFF menonaktifkannya supaya pool
+// produksi hanya PK sungguhan dan akun contoh tidak bisa login.
+// Hanya baris berusername contoh + nama (CONTOH) yang disentuh.
+function migrateV172() {
+  try {
+    const cols = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
+    if (!cols.includes('jabatan_fungsional')) return;
+    for (const a of AKUN_ANEV_CONTOH_V172) {
+      const ada = db.prepare('SELECT * FROM users WHERE username=?').get(a.username);
+      if (MODE_SIMULASI) {
+        if (!ada) {
+          db.prepare('INSERT INTO users (username,password_hash,nama,peran,seksi,jabatan_fungsional,jabatan,aktif,must_change_password) VALUES (?,?,?,?,?,?,?,?,1)')
+            .run(a.username, bcrypt.hashSync(a.password, 10), a.nama, 'PK', a.seksi, a.jenjang, JABATAN_LABEL[a.jenjang], 1);
+          console.log(`Mode Simulasi: akun pemeriksa contoh ${a.username} (${JABATAN_LABEL[a.jenjang]}) dibuat — password awal ${a.password}, wajib ganti saat login pertama`);
+        } else if (String(ada.nama || '').includes('(CONTOH)')) {
+          db.prepare('UPDATE users SET peran=?, jabatan_fungsional=?, jabatan=?, aktif=1 WHERE id=?')
+            .run('PK', a.jenjang, JABATAN_LABEL[a.jenjang], ada.id);
+        }
+      } else if (ada && String(ada.nama || '').includes('(CONTOH)') && Number(ada.aktif) !== 0) {
+        db.prepare('UPDATE users SET aktif=0 WHERE id=?').run(ada.id);
+        console.log(`Akun pemeriksa contoh ${a.username} dinonaktifkan di luar Mode Simulasi`);
+      }
+    }
+  } catch (e) { console.log('Migrasi v1.72 akun anev contoh dilewati:', e.message); }
+}
+migrateV172();
 
 // ---------- Helpers ----------
 const PERAN_LABEL = { KEPALA: 'Kepala Bapas', KASI: 'Kasi Bimbingan Klien', KASUBSI_REGISTRASI: 'Kasubsi Registrasi', KASUBSI_BIMKEMAS: 'Kasubsi Bimbingan Klien', KASUBSI_BIMKER: 'Kasubsi Bimbingan Kerja', PK: 'Pembimbing Kemasyarakatan', ADMIN_TU: 'Admin TU' };
@@ -9515,7 +9572,13 @@ app.get('/api/litmas/:id/anev/calon', requireAuth, (req, res) => {
     if (!k || k === 'forbidden') return res.status(403).json({ error: 'Tidak berhak atas klien ini' });
   }
   const calon = calonAnevUntukLitmas(l).map(u => ({ id: u.id, nama: u.nama, peran: u.peran, peran_label: PERAN_LABEL[u.peran], jabatan_fungsional: u.jabatan_fungsional || null, jabatan_label: u.jabatan_label || null, seksi: u.seksi, sumber: u.sumber }));
-  res.json({ litmas_id: l.id, dianggap_lulus: anevDianggapLulus(l) ? 1 : 0, tahun_noreg: tahunNoregLitmas(l), penugasan: anevPenugasanAktif(l.id), calon });
+  // v1.72 — info untuk pesan dropdown kosong yang jelas (bukan
+  // placeholder bisu): jenjang penulis + jumlah pool keseluruhan.
+  const penulisCalon = l.pk_id ? db.prepare('SELECT * FROM users WHERE id=?').get(l.pk_id) : null;
+  const jumlahPool = db.prepare(`SELECT * FROM users WHERE peran='PK' AND aktif=1`).all()
+    .filter(u => adalahPemeriksaAnev(u)).length;
+  res.json({ litmas_id: l.id, dianggap_lulus: anevDianggapLulus(l) ? 1 : 0, tahun_noreg: tahunNoregLitmas(l), penugasan: anevPenugasanAktif(l.id), calon,
+    penulis_jabatan_label: penulisCalon ? labelJabatanPK(penulisCalon) : null, jumlah_pool_anev: jumlahPool });
 });
 // Penulis memilih pemeriksa. Ganti pemeriksa hanya sebelum diterima
 // dan sebelum putusan PERLU_PERBAIKAN — revisi kembali ke anev yang
@@ -17158,7 +17221,7 @@ app.get('/api/monitoring', requireAuth, requireMatrix('monitoring', 'lihat', 'KE
         perluPerbaikanBulanIni: putusanBulan.filter(x => x.kategori === kategori && x.hasil === 'PERLU_PERBAIKAN' && dalamScopeKategori(kategori)).reduce((t, x) => t + x.c, 0),
       };
     }),
-    bebanPemeriksa: (req.user.peran === 'PK' ? pkRows.filter(Boolean) : db.prepare("SELECT * FROM users WHERE peran='PK' AND aktif=1 AND jabatan_fungsional IN ('PK_MUDA','PK_MADYA') ORDER BY nama").all())
+    bebanPemeriksa: (req.user.peran === 'PK' ? pkRows.filter(Boolean) : db.prepare("SELECT * FROM users WHERE peran='PK' AND aktif=1 ORDER BY nama").all())
       .filter(u => adalahPemeriksaAnev(u))
       .map(u => ({
         pk_id: u.id, nama: u.nama, seksi: u.seksi, jabatan_label: labelJabatanPK(u),

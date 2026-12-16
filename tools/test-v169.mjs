@@ -26,9 +26,9 @@ const VARIAN_LAMA = ['Ayah Kandung', 'Ibu Kandung', 'Kakak Kandung', 'Adik Kandu
 
 console.log('== Sintaks + versi + definisi + seed ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.71',
+cek('APP_VERSION tepat satu definisi = v1.72',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.71';"));
+  && app.includes("const APP_VERSION = 'v1.72';"));
 cek('definisi v1.69 di AGENTS.md sebelum Sebelum push',
   agents.indexOf('## Definisi v1.69') >= 0
   && agents.indexOf('## Definisi v1.69') < agents.indexOf('## Sebelum push')

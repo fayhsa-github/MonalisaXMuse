@@ -3298,6 +3298,63 @@ tanpa detail internal di teks terlihat pengguna.
   Playwright HP 390×844 Tugas Saya screenshot v171-tugas-saya-hp.png;
   regresi v166–v170.
 
+## Definisi v1.72 — Daftar Anev Bisa Dipilih (APP_VERSION v1.72)
+
+Keluhan Fayhsa 16 Des 2026: "anevnya belum ada yang bisa dipilih"
+saat Litmas 2026 Mode Simulasi unggah draft. Akar hasil reproduksi
+Mode Simulasi (`MONALISA_MODE_SIMULASI=1`, Litmas 2026): endpoint
+calon benar menurut aturan, tetapi pool-nya memang kosong untuk
+penulis Fayhsa — seed contoh hanya Fayhsa (Ahli Muda, dikecualikan
+karena penulis tidak boleh memeriksa sendiri) + pk_anak (Ahli
+Pertama, di bawah jenjang penulis), jadi `calon: []` dan dropdown
+hanya placeholder. Penulis pk_anak bisa memilih Fayhsa. Di DB
+nyata keadaan sama bila Fayhsa satu-satunya Ahli Muda/Madya yang
+terdata (PK lain jenjangnya belum terisi = bawaan Ahli Pertama).
+Aturan anev TIDAK dilonggarkan: pool tetap Ahli Muda/Madya,
+jenjang pemeriksa >= penulis, bukan diri sendiri, hasil mutlak.
+
+1. **Akun pemeriksa contoh khusus simulasi**
+   (`AKUN_ANEV_CONTOH_V172`): `anev_muda` = Pemeriksa Anev Ahli
+   Muda (CONTOH), `anev_madya` + `anev_madya2` = Pemeriksa Anev
+   Ahli Madya (CONTOH) (Madya kedua supaya penulis Ahli Madya pun
+   punya calon sesama Madya), password awal `anev123` wajib ganti
+   saat login
+   pertama, tanpa NIP/pangkat karangan. Seed segar memuat keduanya;
+   `migrateV172` saat start Mode Simulasi memastikan ketiganya ada
+   + aktif + jenjang benar di DB yang sudah ada (password yang
+   sudah diganti tidak direset), sehingga penulis Ahli
+   Pertama/Muda/Madya selalu punya calon dan alur bisa dilanjut
+   login sebagai pemeriksa contoh untuk klaim/putusan. Start
+   TANPA Mode Simulasi menonaktifkan akun contoh itu (tidak masuk
+   pool produksi, tidak bisa login) — pool produksi hanya PK
+   sungguhan yang jenjangnya diisi Admin TU di Manajemen User.
+2. **Pool dari jenjang efektif** (helper v1.71): `adalahPemeriksaAnev`,
+   `calonAnevUntukLitmas`, dan beban pemeriksa Monitoring membaca
+   jenjang efektif (jabatan_fungsional valid > teks jabatan >
+   pangkat/golongan), bukan kolom `jabatan_fungsional` mentah saja,
+   jadi PK Ahli Muda/Madya yang kolomnya belum terisi tetapi
+   pangkat/teks jabatannya jelas tidak hilang dari pool.
+3. **Dropdown kosong menjelaskan sebabnya**: endpoint
+   `GET /api/litmas/:id/anev/calon` menambah `penulis_jabatan_label`
+   + `jumlah_pool_anev`; dropdown Langkah Tugas dan kotak pilih
+   pemeriksa detail Litmas menampilkan pesan kosong yang jelas
+   (tidak ada Ahli Muda/Madya aktif setingkat/di atas penulis
+   selain penulis sendiri + arahan Admin TU/Mode Simulasi), bukan
+   placeholder bisu.
+4. `APP_VERSION` v1.71 → v1.72, satu sumber di public/app.js.
+- Uji: `node tools/test-v172.mjs` (reproduksi calon kosong penulis
+  Ahli Muda sebelum perbaikan dicatat; Mode Simulasi Litmas 2026
+  calon memuat anev_muda+anev_madya+anev_madya2 untuk penulis Fayhsa, penulis
+  Ahli Madya contoh hanya calon sesama Madya (anev_madya2), penulis Ahli Pertama
+  calon Muda+Madya, unggah draft memilih anev_madya tersimpan +
+  penugasan, pemeriksa contoh login klaim+putusan Layak, pool
+  jenjang efektif dari pangkat tanpa jabatan_fungsional, start
+  tanpa simulasi akun contoh nonaktif + tidak bisa login + tidak
+  di pool, pesan kosong UI); Playwright HP 390×844 Mode Simulasi
+  dropdown pilih anev Langkah Tugas Litmas 2026 terisi +
+  screenshot v172-*.png; regresi v158–v171 disesuaikan hanya
+  kunci APP_VERSION.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari
