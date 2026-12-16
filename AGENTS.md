@@ -3355,6 +3355,75 @@ jenjang pemeriksa >= penulis, bukan diri sendiri, hasil mutlak.
   screenshot v172-*.png; regresi v158–v171 disesuaikan hanya
   kunci APP_VERSION.
 
+## Definisi v1.73 — Tampilan Clean Registrasi Klien + Penjamin + Litmas (APP_VERSION v1.73)
+
+Keluhan Fayhsa 16 Des 2026 20:20 WIB: tampilan dibuat clean,
+masih ada pembaruan status/progress untuk ubah posisi, modal
+numpuk terlihat penuh dengan penjelasan terlalu panjang.
+Fokus paket ini TIGA hal (koreksi Fayhsa): (1) registrasi
+klien, (2) penjamin, (3) Litmas termasuk progresnya —
+Wizard Registrasi tab Data Klien + Penjamin + Assign
+Layanan Litmas/Penunjukan PK, form/modal penjamin di mana
+pun tampil, Tugas Saya/Langkah Tugas, modal bukti/draft/
+anev, menu Litmas, alur/Monitoring, Profil 360 bagian
+Litmas/penjamin. Form penjamin bertab Identitas / Alamat &
+Kontak (wizard + modal Profil, ID field tetap), langkah
+Penjamin wizard bertab Penjamin Ada / Penjamin Baru, tabel
+penjamin Profil 360 diringkas (Wilayah + Kontak gabungan);
+tab bersarang aman (modalTab hanya panel wrap-nya). Layanan
+lain (Pendampingan/Pembimbingan/Pengawasan/Bimker/dll.) tidak
+diubah permukaannya; komponen bersama (modal, kartu, wizard)
+yang dipakai Litmas dirapatkan dan tidak merusak layanan lain.
+Tanpa Playwright atas arahan Fayhsa: bukti test otomatis +
+cek cepat render.
+
+1. **Status Litmas murni turunan aktivitas.** Dropdown
+   "Status Litmas" (Masuk/Diproses/Selesai) di modal Catat
+   Pelaksanaan DIHAPUS — status tampil badge "(otomatis)".
+   Server mode pelaksanaan menolak kiriman status yang
+   berbeda (400 berarahan aktivitas; nilai sama form lama
+   diabaikan). Masuk → Diproses lewat Mulai tugas (atau
+   unggah bukti pertama Litmas ≤2026); → Selesai lewat
+   unggah draft (2027/simulasi, existing) atau foto + surat
+   Srikandi lengkap untuk Litmas ≤2026 (BARU: otomatis saat
+   unggah bukti maupun saat Catat Pelaksanaan bila bukti
+   sudah lengkap, tugas Litmas ikut SELESAI). Koreksi salah
+   status tetap hanya Admin TU beralasan lewat jalur revisi
+   (existing, tanpa kontrol UI baru). Jalur sah manual yang
+   dipertahankan apa adanya: hasil Anev, keputusan Sidang
+   TPP per peserta, finalisasi Srikandi, Mulai tugas —
+   semuanya pencatatan aktivitas/keputusan, bukan ubah
+   posisi. Kontrol "Ubah Status" layanan lain di luar fokus
+   (Bimker, pelimpahan, usulan pencabutan) tidak disentuh
+   paket ini — antrean clean berikutnya.
+2. **Modal satu tugas (tab, satu seksi tampil).** Langkah
+   Tugas: tab 1. Bukti / 2. Draft & Anev (tab awal mengikuti
+   kelengkapan bukti); Catat Pelaksanaan: Hasil / Penggalian
+   / Bukti; detail Litmas: Ringkasan / Anev & Diskusi /
+   Penggalian & Riwayat. Field seksi tersembunyi tetap di
+   DOM (nilai tidak hilang saat pindah tab/simpan). Kepala
+   dan kaki modal sticky, isi digulir; di HP modal hampir
+   penuh dengan tombol kaki lebar. Satu modalRoot existing:
+   tidak ada tumpukan modal di atas modal pada fokus ini.
+3. **Clean + teks pendek.** Kartu/spasi dirapatkan, hint
+   lebih kecil; ±50 teks penjelasan panjang fokus
+   Litmas/wizard/monitoring/anev/sidang dipangkas jadi
+   label + hint pendek tanpa menghilangkan mandatory/
+   gerbang/label surat. Wizard Assign bernomor seksi
+   1 Penyerahan → 2 Assign → 3 Perkara → 4 Dokumen →
+   5 Penunjukan PK, kaki wizard sticky. Tanpa ubah logika
+   bisnis lain, gerbang server, role, skema, atau data.
+4. `APP_VERSION` v1.72 → v1.73, satu sumber di public/app.js.
+- Uji: `node tools/test-v173.mjs` (statis dropdown status
+  hilang + tab modal + wizard bernomor; server sandbox:
+  PUT status manual Litmas 2026 & 2027 ditolak 400, Catat
+  Pelaksanaan tanpa status tersimpan, foto saja Diproses
+  otomatis, foto+surat Selesai otomatis + tugas SELESAI,
+  cek cepat halaman utama/modal root ter-render); regresi
+  v166–v172 disesuaikan hanya kunci APP_VERSION + kunci
+  perilaku yang memang berubah (v167 kiriman status, v171
+  hint penyelesaian Litmas ≤2026).
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

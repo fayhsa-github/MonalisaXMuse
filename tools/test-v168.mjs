@@ -22,9 +22,9 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.72',
+cek('APP_VERSION tepat satu definisi = v1.73',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.72';"));
+  && app.includes("const APP_VERSION = 'v1.73';"));
 cek('definisi v1.68 di AGENTS.md sebelum Sebelum push, akar tercatat',
   agents.indexOf('## Definisi v1.68') >= 0
   && agents.indexOf('## Definisi v1.68') < agents.indexOf('## Sebelum push')
@@ -100,7 +100,7 @@ cek('field perkara/program hanya di Assign, tidak dobel di Data Klien (Fayhsa 21
   && !app.includes('id="wAsal"') && !app.includes('id="wVonis"')
   && !app.includes('id="wNoPutusan"') && !app.includes('id="wDenda"')
   && !app.includes("tahapanPidanaHTML('w'") && !app.includes('regWizProgramHint')
-  && app.includes('diisi sekali di langkah Assign Layanan'));
+  && app.includes('diisi sekali di Assign Layanan'));
 cek('Assign tanpa field dobel: Pemohon satu, asal permintaan tidak dobel, surat sekali',
   !app.includes('wLayananPemohon') && !app.includes('Pemohon Litmas')
   && !app.includes('wLayananAsalPermintaan')
@@ -108,7 +108,7 @@ cek('Assign tanpa field dobel: Pemohon satu, asal permintaan tidak dobel, surat 
   && (app.match(/id="wLayananNoSuratPelimpahan"/g) || []).length === 1
   && (app.match(/id="wPemohon"/g) || []).length === 1
   && (app.match(/id="wLayananTglEkspirasi"/g) || []).length === 1
-  && app.includes('otomatis dari jenis layanan di atas'));
+  && app.includes('(otomatis dari jenis layanan)'));
 cek('prefill perkara klien lama + server simpan perkara assign satu tempat',
   app.includes('function perkaraDariKlien') && app.includes('f.perkaraKlienId')
   && srv.includes('function simpanPerkaraKlien')

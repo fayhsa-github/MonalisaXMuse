@@ -8857,10 +8857,27 @@ app.post('/api/litmas/:id/bukti-pelaksanaan', requireAuth, (req, res, next) => {
         .run(sid(alur.id), 'LITMAS', jenis, String((req.body || {}).catatan || '').trim() || null, sid(dokumenIdBaru), sid(req.user.id));
     }
   }
+  // v1.73 — Litmas <=2026 (bukan alur baru/simulasi): foto + surat
+  // Srikandi lengkap = Selesai otomatis (tanpa dropdown status /
+  // tombol selesai manual); tugas Litmas ikut selesai.
+  let statusOtomatis173 = l.status;
+  if (!alurBaruLitmas(l) && l.status !== 'Selesai') {
+    const pelBukti173 = statusPelaksanaanLitmas(l);
+    if (pelBukti173.foto && pelBukti173.surat_srikandi) {
+      db.prepare("UPDATE litmas SET status='Selesai', siap_review=1 WHERE id=?").run(l.id);
+      db.prepare("UPDATE tugas_pk SET status='SELESAI', tgl_selesai=COALESCE(tgl_selesai,?) WHERE litmas_id IN (?, ?||'.0') AND status IN ('BARU','DIPROSES')")
+        .run(hariIniLocal(), sid(l.id), sid(l.id));
+      statusOtomatis173 = 'Selesai';
+    } else if (l.status === 'Masuk') {
+      db.prepare("UPDATE litmas SET status='Diproses' WHERE id=?").run(l.id);
+      statusOtomatis173 = 'Diproses';
+    }
+  }
   logAkt(l.klien_id, req.user.id, 'Bukti pelaksanaan Litmas diunggah',
     `Litmas ${l.no_permintaan || l.id}: ${berkas.map(x => x.jenis).join(' + ')}`
     + (suratTerbaca ? ` — surat Srikandi: ${suratTerbaca.nomor_surat ? 'nomor ' + suratTerbaca.nomor_surat : 'nomor tidak terbaca'}, barcode ${suratTerbaca.barcode_terbaca ? 'terbaca' : 'tidak terbaca'}` : ''));
   res.json({ ok: true, dokumen_ids: dokumenIds, bukti_tercatat: true,
+    litmas_status: statusOtomatis173,
     surat_terbaca: suratTerbaca, pelaksanaan: statusPelaksanaanLitmas(l) });
 });
 
@@ -9119,13 +9136,22 @@ function ubahLitmas(req, res, mode) {
   if (mode === 'pelaksanaan') {
     const dataBerubah = berubah.filter(f => !FIELD_PELAKSANAAN_LITMAS_V147.includes(f));
     if (dataBerubah.length) {
-      return res.status(403).json({ error: 'Catat Pelaksanaan Litmas hanya mencatat pelaksanaan (status, rekomendasi, penggalian, bukti) — ubah data (' + dataBerubah.join(', ') + ') hanya lewat jalur revisi Bagian Registrasi/Admin TU' });
+      return res.status(403).json({ error: 'Catat Pelaksanaan Litmas hanya mencatat pelaksanaan (rekomendasi, penggalian, catatan) — ubah data (' + dataBerubah.join(', ') + ') hanya lewat jalur revisi Bagian Registrasi/Admin TU' });
     }
-    // Transisi status pelaksanaan berurutan; mundur Selesai -> Diproses
-    // hanya untuk revisi sesudah anev minta perbaikan.
-    const transisiSah = { Masuk: ['Masuk', 'Diproses', 'Selesai'], Diproses: ['Diproses', 'Selesai'], Selesai: ['Selesai', 'Diproses'] };
-    if (baru.status !== l.status && !(transisiSah[l.status] || []).includes(baru.status)) {
-      return res.status(400).json({ error: `Status Litmas tidak bisa berubah dari "${l.status}" ke "${baru.status}"` });
+    // v1.73 — status Litmas murni turunan aktivitas, tidak dipilih
+    // manual di Catat Pelaksanaan (dropdown dihapus dari UI):
+    // Masuk -> Diproses lewat Mulai tugas; -> Selesai lewat draft
+    // (alur 2027/simulasi) atau bukti lengkap (<=2026, di bawah).
+    // Kiriman status yang berbeda ditolak; nilai sama (form lama)
+    // diabaikan. Koreksi salah status tetap Admin TU beralasan
+    // lewat jalur revisi (di bawah).
+    if (b.status !== undefined && String(b.status) !== String(l.status)) {
+      return res.status(400).json({ error: 'Status Litmas berubah otomatis mengikuti aktivitas (Mulai tugas, unggah bukti/draft) — tidak bisa diubah manual. Koreksi salah status hanya Admin TU dengan alasan tercatat lewat Ubah Data Litmas.' });
+    }
+    baru.status = l.status;
+    if (!alurBaruLitmas(l) && l.status !== 'Selesai') {
+      const pel173 = statusPelaksanaanLitmas(l);
+      if (pel173.foto && pel173.surat_srikandi) baru.status = 'Selesai';
     }
   }
   // v1.52 — status Litmas turunan aktivitas pelaksanaan: jalur
@@ -9308,7 +9334,7 @@ function ubahLitmas(req, res, mode) {
       }
     } catch (e) { console.log('v1.11 alur (litmas selesai) dilewati:', e.message); }
   }
-  res.json({ ok: true, deadline: baru.deadline, bukti_tercatat: buktiPelaksanaanLitmasAda(l) });
+  res.json({ ok: true, deadline: baru.deadline, status: baru.status, bukti_tercatat: buktiPelaksanaanLitmasAda(l) });
 }
 app.put('/api/litmas/:id', requireAuth, (req, res) => ubahLitmas(req, res, 'pelaksanaan'));
 app.put('/api/litmas/:id/revisi', requireAuth, requireRegistrasi('litmas', 'ubah'), (req, res) => ubahLitmas(req, res, 'revisi'));

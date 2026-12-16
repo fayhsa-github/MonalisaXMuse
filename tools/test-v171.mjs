@@ -33,9 +33,9 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi + UI statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.72',
+cek('APP_VERSION tepat satu definisi = v1.73',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.72';"));
+  && app.includes("const APP_VERSION = 'v1.73';"));
 cek('definisi v1.71 di AGENTS.md sebelum Sebelum push, akar tercatat',
   agents.indexOf('## Definisi v1.71') >= 0
   && agents.indexOf('## Definisi v1.71') < agents.indexOf('## Sebelum push')
@@ -49,11 +49,11 @@ cek('UI: tombol bukti eksplisit dua cabang + label Mulai menyebut bukti',
   && !app.includes('>Langkah Tugas</button>'));
 cek('UI: modal <=2026 bukti-saja (tanpa draft/Anev), field foto+surat tetap',
   app.includes('alurBaruModal')
-  && app.includes('tidak memakai gerbang draft/Anev alur 2027')
+  && app.includes('Litmas ≤2026: unggah foto + surat Srikandi di sini')
   && app.includes('id="mLangkahFoto"') && app.includes('id="mLangkahSurat"')
   && app.includes('if (alurBaruModal && !pel.pemeriksa)'));
 cek('UI: arahan Tugas Saya/Profil/baca-saja menyebut nama tombol',
-  app.includes('Field unggah bukti pelaksanaan ada di tombol')
+  app.includes('📎 Unggah Bukti Pelaksanaan</b> (foto + surat Srikandi)')
   && app.includes('tombol 📎 Unggah Bukti Pelaksanaan')
   && app.includes('Ke Tugas Saya → Langkah Tugas'));
 cek('satu pintu tetap: hanya satu fetch bukti-pelaksanaan, gerbang server utuh',
@@ -81,10 +81,10 @@ cek('satu tombol sprint: label terlarang hilang, Surat Perintah (Sprint) DRAFT/T
   && app.includes('sprintButtonsHTML(p.litmas_id, p.sprint)')
   && app.includes('sprintButtonsHTML(a.litmas_id, a.sprint, true)')
   && app.includes('Upload Scan TTD'));
-cek('tombol Tugas Selesai hanya non-Litmas DIPROSES; Litmas tanpa selesai manual + hint Catat Pelaksanaan',
+cek('tombol Tugas Selesai hanya non-Litmas DIPROSES; Litmas tanpa selesai manual + hint Selesai otomatis v1.73',
   (app.match(/✓ Tugas Selesai/g) || []).length === 1
   && app.includes("!t.litmas_id && t.status === 'DIPROSES'")
-  && app.includes('penyelesaiannya lewat Catat Pelaksanaan Litmas'));
+  && app.includes('Litmas ≤2026: Selesai otomatis sesudah bukti lengkap'));
 cek('mode simulasi: env saklar + banner + flag API + teks menyesuaikan',
   srv.includes("process.env.MONALISA_MODE_SIMULASI === '1'")
   && srv.includes('Mode Simulasi — alur penuh Anev + Sidang TPP untuk semua tahun')

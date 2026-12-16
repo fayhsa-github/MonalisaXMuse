@@ -23,9 +23,9 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi + UI satu pintu statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.72',
+cek('APP_VERSION tepat satu definisi = v1.73',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.72';"));
+  && app.includes("const APP_VERSION = 'v1.73';"));
 cek('definisi v1.67 di AGENTS.md sebelum Sebelum push, akar bug tercatat',
   agents.indexOf('## Definisi v1.67') >= 0
   && agents.indexOf('## Definisi v1.67') < agents.indexOf('## Sebelum push')
@@ -276,10 +276,10 @@ try {
     !lit.pelaksanaan.foto && !lit.pelaksanaan.surat_srikandi,
     JSON.stringify(lit.pelaksanaan.checklist));
   r = await api(sv.base, penulis.cookie, 'PUT', `/api/litmas/${A.litmasId}`,
-    { status: 'Diproses', kelengkapan: 'Lengkap', pasal54: '', rekomendasi: 'Layak',
+    { kelengkapan: 'Lengkap', pasal54: '', rekomendasi: 'Layak',
       penggalian_penjamin: 'Sanggup', penggalian_masyarakat: '', penggalian_pemerintah: '',
       penggalian_lain: '', catatan_pelaksanaan: 'Catatan dari Catat Pelaksanaan' });
-  cek('Catat Pelaksanaan (tanpa file) tetap mencatat status/penggalian',
+  cek('Catat Pelaksanaan (tanpa file, tanpa status manual v1.73) tetap mencatat penggalian',
     r.ok, r.teks.slice(0, 220));
   lit = (await api(sv.base, penulis.cookie, 'GET', `/api/litmas/${A.litmasId}`)).json;
   cek('bukti tetap utuh sesudah Catat Pelaksanaan',
