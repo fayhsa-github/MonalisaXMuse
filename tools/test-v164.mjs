@@ -28,9 +28,9 @@ const schema = readFileSync('db/schema.sql', 'utf8');
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.76',
+cek('APP_VERSION tepat satu definisi = v1.77',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.76';"));
+  && app.includes("const APP_VERSION = 'v1.77';"));
 cek('definisi v1.64 ada di AGENTS.md sebelum bagian Sebelum push',
   agents.includes('## Definisi v1.64 — Profil Saya: Foto + Data Kontak')
   && agents.indexOf('## Definisi v1.64') < agents.indexOf('## Sebelum push')
@@ -221,9 +221,9 @@ console.log('== Sandbox: Profil Saya akun sendiri ==');
       sajian.ok && bytesSajian.equals(PNG_1PX)
       && (sajian.headers.get('content-type') || '').includes('image/png')
       && (sajian.headers.get('cache-control') || '').includes('no-store'));
-    const berkasUploads = () => readdirSync(path.join(dir, 'uploads'))
-      .filter(f => f.startsWith(`foto-profil-${pk.id}-`));
-    cek('berkas foto tersimpan di uploads pola existing', berkasUploads().length === 1,
+    const berkasUploads = () => { try { return readdirSync(path.join(dir, 'uploads', 'pengguna', String(pk.id), 'foto-profil'))
+      .filter(f => f.startsWith(`foto-profil-${pk.id}-`)); } catch { return []; } };
+    cek('berkas foto tersimpan terklasifikasi pengguna/<id>/foto-profil (v1.77)', berkasUploads().length === 1,
       berkasUploads().join(','));
 
     // Berkas bukan gambar + terlalu besar ditolak, foto lama utuh.

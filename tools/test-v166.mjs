@@ -27,9 +27,9 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi + UI statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.76',
+cek('APP_VERSION tepat satu definisi = v1.77',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.76';"));
+  && app.includes("const APP_VERSION = 'v1.77';"));
 cek('definisi v1.66 di AGENTS.md sebelum Sebelum push, mencakup jadwal+keputusan+laporan sidang',
   agents.indexOf('## Definisi v1.66') >= 0
   && agents.indexOf('## Definisi v1.66') < agents.indexOf('## Sebelum push')
@@ -42,7 +42,7 @@ cek('UI: checklist langkah + modal Mulai rencana + Langkah Tugas + draft/revisi'
   && app.includes('Surat tugas dari Srikandi (PDF') && app.includes('laporan Litmas draft'));
 cek('UI sidang: jadwal operator + antrean pilih jadwal + keputusan operator + laporan',
   app.includes('Buat Jadwal Sidang TPP') && app.includes('openDaftarSidangModal')
-  && app.includes('Catat Keputusan') && app.includes('Laporan Sidang')
+  && app.includes('Submit Keputusan') && app.includes('Laporan Sidang')
   && app.includes('tutupBukaPendaftaran'));
 cek('barcode: modul lokal + jsQR vendor + label surat di UI/langkah/dokumen',
   existsSync('lib/baca-barcode-pdf.js') && existsSync('lib/jsqr.js') && existsSync('lib/jsqr.LICENSE')
@@ -280,9 +280,9 @@ try {
   const A = await buatLitmas2027('Klien Alur 166');
   cek('fixture Litmas 2027 + tugas penulis', !!A.litmasId && !!A.tugasId, JSON.stringify(A));
   const litA = (await api(sv.base, penulis.cookie, 'GET', `/api/litmas/${A.litmasId}`)).json;
-  cek('status pelaksanaan awal BELUM_DIMULAI + checklist 6 langkah',
+  cek('status pelaksanaan awal BELUM_DIMULAI + checklist 7 langkah (v1.77 + kirim Srikandi)',
     litA.pelaksanaan && litA.pelaksanaan.tahap === 'BELUM_DIMULAI'
-    && litA.pelaksanaan.checklist.length === 6, JSON.stringify(litA.pelaksanaan || {}).slice(0, 240));
+    && litA.pelaksanaan.checklist.length === 7, JSON.stringify(litA.pelaksanaan || {}).slice(0, 240));
 
   console.log('== Mulai + rencana tanggal ==');
   let r = await api(sv.base, penulis.cookie, 'PUT', `/api/tugas/${A.tugasId}`, { status: 'DIPROSES' });
@@ -430,8 +430,8 @@ try {
   r = await unggah(sv.base, penulis.cookie, `/api/litmas/${A.litmasId}/laporan-draft`, {},
     { file: { data: draftPdf2, type: 'application/pdf', nama: 'draft-v2.pdf' } });
   cek('revisi v2 ke anev sama diterima', r.ok && r.json.versi === 2, r.teks.slice(0, 260));
-  const unggahan = readdirSync(path.join(dir, 'uploads'));
-  cek('satu file draft aktif di disk (v1 tidak menumpuk)',
+  const unggahan = readdirSync(path.join(dir, 'uploads'), { recursive: true }).map(String);
+  cek('satu file draft aktif di disk terklasifikasi (v1 tidak menumpuk, v1.77)',
     unggahan.filter(f => /draft-v\d/.test(f)).length === 1
     && unggahan.some(f => f.includes('draft-v2')), unggahan.join(','));
   diskusi = (await api(sv.base, penulis.cookie, 'GET', `/api/litmas/${A.litmasId}/diskusi`)).json;

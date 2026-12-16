@@ -26,9 +26,9 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.76',
+cek('APP_VERSION tepat satu definisi = v1.77',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.76';"));
+  && app.includes("const APP_VERSION = 'v1.77';"));
 cek('definisi v1.76 di AGENTS.md, v1.75 tetap terbaca',
   agents.indexOf('## Definisi v1.75') >= 0
   && agents.indexOf('## Definisi v1.76') > agents.indexOf('## Definisi v1.75')
@@ -509,8 +509,8 @@ try {
 
   console.log('== Cek cepat permukaan tersaji ==');
   const appJs = await (await fetch(sv.base + '/app.js')).text();
-  cek('app.js tersaji v1.76 tanpa teks ≤2026, ada tab Riwayat + tabel tugas',
-    appJs.includes("const APP_VERSION = 'v1.76';") && !appJs.includes('≤2026')
+  cek('app.js tersaji v1.77 tanpa teks ≤2026, ada tab Riwayat + tabel tugas',
+    appJs.includes("const APP_VERSION = 'v1.77';") && !appJs.includes('≤2026')
     && appJs.includes('Riwayat Anev') && appJs.includes('tugas-tabel'));
 } finally { await sv.berhenti(); }
 

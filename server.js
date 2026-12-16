@@ -190,6 +190,106 @@ app.use((req, res, next) => {
 // ---------- Database ----------
 fs.mkdirSync(path.join(__dirname, 'data'), { recursive: true });
 fs.mkdirSync(path.join(__dirname, 'uploads'), { recursive: true });
+// ---------- v1.77 — klasifikasi folder upload ----------
+// Permintaan Fayhsa: "folder upload di klasifikasikan ya". Semua
+// berkas BARU tersimpan terklasifikasi per pemilik + jenis:
+//   uploads/klien/<klien_id>/<slug-jenis>/<berkas>     (tabel dokumen)
+//   uploads/pengguna/<user_id>/foto-profil/<berkas>    (users.foto_path)
+// Path relatif itu yang disimpan di dokumen.nama_file /
+// users.foto_path (pemisah '/'), jadi backup = salin folder uploads/
+// + database bersama-sama dan restore tinggal mengembalikannya.
+// Folder memakai id saja, BUKAN nama klien/pengguna (data sensitif,
+// nama bisa berubah/bertabrakan). Jenis dari daftar referensi
+// tertutup v1.53 dipetakan ke slug tetap di bawah; dokumen usulan
+// tidak difolderkan per layanan/kedudukan karena saat unggah
+// episodenya belum ada (assign menautkannya sesudahnya) — jenis +
+// klien adalah klasifikasi yang selalu benar sejak berkas lahir.
+// Berkas LAMA di akar uploads/ TIDAK dipindah dan path lamanya
+// (nama berkas polos di DB) tetap dihormati resolver di bawah,
+// jadi unduh/foto/hapus lama tetap jalan tanpa migrasi berisiko.
+// Unggahan masuk dulu ke uploads/_sementara (multer menulis sebelum
+// handler memvalidasi peran/klien/jenis), lalu dipindah ke folder
+// klasifikasi hanya sesudah lolos validasi; yang ditolak dihapus
+// dari _sementara seperti sebelumnya. Sisa di _sementara (mis.
+// server mati di tengah unggah) tidak dirujuk DB dan boleh dihapus.
+const FOLDER_UPLOADS_V177 = path.join(__dirname, 'uploads');
+const FOLDER_SEMENTARA_V177 = path.join(FOLDER_UPLOADS_V177, '_sementara');
+fs.mkdirSync(FOLDER_SEMENTARA_V177, { recursive: true });
+const SLUG_JENIS_DOKUMEN_V177 = {
+  'Surat Permintaan Litmas': 'surat-permintaan-litmas',
+  'Putusan Pengadilan': 'putusan-pengadilan',
+  'KTP': 'ktp',
+  'Surat Penjamin': 'surat-penjamin',
+  'Foto Klien (3 posisi)': 'foto-klien',
+  'Sidik Jari (Daktiloskopi)': 'sidik-jari',
+  'Dokumen Penerimaan Klien': 'dokumen-penerimaan-klien',
+  'Dokumen Lain': 'dokumen-lain',
+  'Surat Tugas Bertandatangan': 'surat-tugas-bertandatangan',
+  'Foto Bukti Pelaksanaan': 'foto-bukti-pelaksanaan',
+  'Sprint Bertandatangan': 'sprint-bertandatangan',
+  'Surat Tugas Srikandi': 'surat-tugas-srikandi',
+  'Sprint Litmas': 'sprint-litmas',
+  'Laporan Hasil Sidang TPP (Srikandi)': 'laporan-sidang-tpp-srikandi',
+  'Bukti Pelaksanaan': 'bukti-pelaksanaan',
+  'Laporan Litmas Draft': 'laporan-litmas-draft',
+  'Dokumen Usulan': 'dokumen-usulan',
+};
+function idFolderUploadsV177(id) {
+  let t = String(id ?? '').trim();
+  const m = t.match(/^(\d+)\.0+$/); // id legacy TEXT '123.0' = klien 123
+  if (m) t = m[1];
+  t = t.replace(/[^0-9A-Za-z_-]/g, '_').replace(/^[_-]+|[_-]+$/g, '');
+  return t || 'tanpa-id';
+}
+// Nama berkas unik + aman: cap waktu + acak + nama asli yang
+// dibersihkan (pemisah folder/traversal dari nama kiriman hilang,
+// nama klien mentah tidak pernah jadi path).
+function namaBerkasUploadsV177(namaAsli, awalan) {
+  let aman = String(namaAsli || 'berkas').replace(/[^a-zA-Z0-9._-]/g, '_')
+    .replace(/^\.+/, '').slice(0, 120) || 'berkas';
+  const acak = Math.random().toString(36).slice(2, 10);
+  return `${Date.now()}-${acak}-${awalan ? awalan + '-' : ''}${aman}`;
+}
+function folderKlienV177(klienId, jenis) {
+  const slug = SLUG_JENIS_DOKUMEN_V177[jenis] || 'dokumen-lain';
+  return `klien/${idFolderUploadsV177(klienId)}/${slug}`;
+}
+function folderPenggunaV177(userId) {
+  return `pengguna/${idFolderUploadsV177(userId)}/foto-profil`;
+}
+// Resolver satu pintu path tersimpan -> path disk. Menerima path
+// klasifikasi v1.77 DAN nama polos lama di akar uploads/. Menolak
+// (null) path absolut, segmen kosong/'.'/'..', dan backslash,
+// sehingga nilai DB/nama kiriman tidak bisa keluar dari uploads/.
+function pathUploadsAmanV177(pathRelatif) {
+  const t = String(pathRelatif || '').trim();
+  if (!t || t.includes('\\') || t.includes('\0') || path.isAbsolute(t)) return null;
+  const segmen = t.split('/');
+  if (segmen.some(x => !x || x === '.' || x === '..')) return null;
+  const penuh = path.resolve(FOLDER_UPLOADS_V177, ...segmen);
+  if (penuh !== FOLDER_UPLOADS_V177
+      && !penuh.startsWith(FOLDER_UPLOADS_V177 + path.sep)) return null;
+  return penuh;
+}
+function hapusBerkasUploadsV177(pathRelatif) {
+  const penuh = pathUploadsAmanV177(pathRelatif);
+  if (!penuh) return;
+  try { fs.unlinkSync(penuh); } catch (e) { /* sudah tidak ada */ }
+}
+// Pindah berkas sementara multer ke folder klasifikasi; mengembalikan
+// path relatif untuk disimpan di DB. fileObj (req.file) diperbarui
+// path/filename-nya supaya pembersih handler sesudah ini menghapus
+// berkas final, bukan sisa sementara yang sudah berpindah.
+function pindahKeKlasifikasiV177(berkasSementara, folderRelatif, namaBerkas, fileObj) {
+  const rel = `${folderRelatif}/${namaBerkas}`;
+  const tujuan = pathUploadsAmanV177(rel);
+  if (!tujuan) throw new Error('path klasifikasi upload tidak sah');
+  fs.mkdirSync(path.dirname(tujuan), { recursive: true });
+  try { fs.renameSync(berkasSementara, tujuan); }
+  catch (e) { fs.copyFileSync(berkasSementara, tujuan); fs.unlinkSync(berkasSementara); }
+  if (fileObj) { fileObj.path = tujuan; fileObj.filename = rel; }
+  return rel;
+}
 const db = new DatabaseSync(path.join(__dirname, 'data', 'monalisa.db'));
 db.exec('PRAGMA foreign_keys = ON');
 // v1.43 — setelan baca per koneksi (tidak mengubah berkas data):
@@ -3522,6 +3622,65 @@ function litmasEpisodeAktifV174(litmas) {
   try { return !finalisasiUntukLitmas(litmas.id).terkirim_srikandi; }
   catch (e) { return true; }
 }
+// v1.77 — Selesai hanya sesudah laporan final Srikandi ter-upload
+// (Fayhsa: tahapan sudah Selesai padahal PK belum upload laporan
+// dari Srikandi). Bukti lengkap/draft/anev Layak/TPP diputuskan/
+// catat kirim BUKAN Selesai untuk episode bertugas PK; Selesai
+// turunan lahir saat PDF laporan final (dokumen finalisasi)
+// ter-upload. Historis pasif (tanpa tugas tertaut) yang sudah
+// terkirim Srikandi tetap Selesai, dan Litmas lalu pasif tetap
+// dianggap selesai seperti sebelumnya — tanpa ubah data massal:
+// status tersimpan 'Selesai' dari draft (gerbang internal anev)
+// ditampilkan turunan 'Diproses' sampai upload final.
+function litmasPunyaTugasV177(litmas) {
+  if (!litmas || !litmas.id) return false;
+  try {
+    return !!db.prepare(`SELECT 1 AS ada FROM tugas_pk
+      WHERE litmas_id IN (?, ?||'.0') LIMIT 1`).get(sid(litmas.id), sid(litmas.id));
+  } catch (e) { return false; }
+}
+function laporanFinalTeruploadV177(litmasId) {
+  if (litmasId == null) return false;
+  try {
+    return !!db.prepare(`SELECT 1 AS ada FROM finalisasi_peserta fp
+      JOIN finalisasi_laporan f ON f.id=fp.finalisasi_id
+      WHERE fp.litmas_id IN (?, ?||'.0') AND f.dokumen_id IS NOT NULL
+      UNION ALL
+      SELECT 1 FROM finalisasi_laporan f
+      WHERE f.litmas_id=? AND f.dokumen_id IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM finalisasi_peserta fp2 WHERE fp2.finalisasi_id=f.id)
+      LIMIT 1`).get(sid(litmasId), sid(litmasId), litmasId);
+  } catch (e) { return false; }
+}
+function litmasSelesaiFinalV177(litmas) {
+  if (!litmas || !litmas.id) return false;
+  if (laporanFinalTeruploadV177(litmas.id)) return true;
+  // Historis pasif sudah terkirim tetap Selesai.
+  if (!litmasPunyaTugasV177(litmas)) {
+    try { return !!finalisasiUntukLitmas(litmas.id).terkirim_srikandi; }
+    catch (e) { return false; }
+  }
+  return false;
+}
+function statusLitmasTurunanV177(litmas) {
+  if (!litmas) return null;
+  if (litmasSelesaiFinalV177(litmas) || litmasDianggapSelesai(litmas)) return 'Selesai';
+  if (litmas.status === 'Selesai' && litmasPunyaTugasV177(litmas)) return 'Diproses';
+  return litmas.status;
+}
+function laporanFinalTeruploadSQL(idExpr) {
+  return `(EXISTS (SELECT 1 FROM finalisasi_peserta fp177
+      JOIN finalisasi_laporan f177 ON f177.id=fp177.finalisasi_id
+      WHERE fp177.litmas_id IN (CAST(${idExpr} AS TEXT), CAST(${idExpr} AS TEXT)||'.0')
+        AND f177.dokumen_id IS NOT NULL)
+    OR EXISTS (SELECT 1 FROM finalisasi_laporan fl177
+      WHERE fl177.litmas_id=${idExpr} AND fl177.dokumen_id IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM finalisasi_peserta fp177b WHERE fp177b.finalisasi_id=fl177.id)))`;
+}
+function litmasPunyaTugasSQL(idExpr) {
+  return `EXISTS (SELECT 1 FROM tugas_pk t177
+    WHERE t177.litmas_id IN (CAST(${idExpr} AS TEXT), CAST(${idExpr} AS TEXT)||'.0'))`;
+}
 // Cermin SQL episode aktif untuk id Litmas berupa ekspresi SQL.
 function episodeAktifLitmasSQL(idExpr) {
   return `(EXISTS (SELECT 1 FROM tugas_pk t174
@@ -3604,8 +3763,7 @@ function tahapAlurTurunan(a) {
     if (a.litmas_id) {
       const l = db.prepare('SELECT * FROM litmas WHERE id=?').get(a.litmas_id);
       if (l) {
-        const fin = finalisasiUntukLitmas(l.id);
-        if (fin && fin.terkirim_srikandi) return 'SELESAI';
+        if (litmasSelesaiFinalV177(l)) return 'SELESAI'; // v1.77 upload laporan final / historis terkirim
         const sk = db.prepare('SELECT * FROM sidang_klien WHERE litmas_id IN (?, ?||\'.0\') ORDER BY id DESC LIMIT 1').get(sid(l.id), sid(l.id));
         if (sk) return ['Disetujui', 'Ditolak', 'Perlu Perbaikan'].includes(sk.keputusan) ? 'FINALISASI' : 'SIDANG_TPP';
         const anev = anevTerakhir(l.id);
@@ -3641,9 +3799,11 @@ function tahapAlurTurunanSQL(alias = 'a') {
   return `(CASE
     WHEN ${alias}.status='DITOLAK' OR ${alias}.tahap='DITOLAK' THEN 'DITOLAK'
     WHEN ${alias}.litmas_id IS NOT NULL AND (
-      EXISTS (SELECT 1 FROM finalisasi_peserta fp WHERE fp.litmas_id IN (CAST(${alias}.litmas_id AS TEXT), CAST(${alias}.litmas_id AS TEXT)||'.0') AND fp.status IN ('DIKIRIM_SRIKANDI','MENUNGGU_TTD','SELESAI'))
-      OR EXISTS (SELECT 1 FROM finalisasi_laporan fl WHERE fl.litmas_id=${alias}.litmas_id AND fl.status IN ('DIKIRIM_SRIKANDI','MENUNGGU_TTD','SELESAI')
-        AND NOT EXISTS (SELECT 1 FROM finalisasi_peserta fp2 WHERE fp2.finalisasi_id=fl.id))
+      ${laporanFinalTeruploadSQL(`${alias}.litmas_id`)}
+      OR (NOT ${litmasPunyaTugasSQL(`${alias}.litmas_id`)} AND (
+        EXISTS (SELECT 1 FROM finalisasi_peserta fp WHERE fp.litmas_id IN (CAST(${alias}.litmas_id AS TEXT), CAST(${alias}.litmas_id AS TEXT)||'.0') AND fp.status IN ('DIKIRIM_SRIKANDI','MENUNGGU_TTD','SELESAI'))
+        OR EXISTS (SELECT 1 FROM finalisasi_laporan fl WHERE fl.litmas_id=${alias}.litmas_id AND fl.status IN ('DIKIRIM_SRIKANDI','MENUNGGU_TTD','SELESAI')
+          AND NOT EXISTS (SELECT 1 FROM finalisasi_peserta fp2 WHERE fp2.finalisasi_id=fl.id))))
     ) THEN 'SELESAI'
     WHEN EXISTS (SELECT 1 FROM sidang_klien sk WHERE sk.litmas_id IN (CAST(${alias}.litmas_id AS TEXT), CAST(${alias}.litmas_id AS TEXT)||'.0') AND sk.keputusan IN ('Disetujui','Ditolak','Perlu Perbaikan')) THEN 'FINALISASI'
     WHEN EXISTS (SELECT 1 FROM sidang_klien sk WHERE sk.litmas_id IN (CAST(${alias}.litmas_id AS TEXT), CAST(${alias}.litmas_id AS TEXT)||'.0')) THEN 'SIDANG_TPP'
@@ -3660,7 +3820,11 @@ function statusAlurTurunan(a, tahapTurunan) {
   const tahap = tahapTurunan || tahapAlurTurunan(a);
   if (tahap === 'SELESAI') return 'SELESAI';
   if (tahap === 'DITOLAK') return 'DITOLAK';
-  if (a && a.status === 'SELESAI' && tahap === a.tahap) return 'SELESAI';
+  // v1.77: status tersimpan SELESAI episode bertugas belum upload
+  // laporan final tidak lagi menutup alur (turunan aktivitas menang).
+  if (a && a.status === 'SELESAI' && tahap === a.tahap
+      && !(a.litmas_id && litmasPunyaTugasV177({ id: a.litmas_id })
+        && !laporanFinalTeruploadV177(a.litmas_id))) return 'SELESAI';
   return 'BERJALAN';
 }
 function proyeksiAlur(a) {
@@ -3696,7 +3860,7 @@ function alurView(a) {
   const litmasIdEpisode = a.litmas_id || (saudara.find(r => r.litmas_id) || {}).litmas_id || null;
   const l = litmasIdEpisode ? db.prepare('SELECT * FROM litmas WHERE id=?').get(litmasIdEpisode) : null;
   const st = a.id ? suratTugasEpisode(a) : null;
-  return { ...a, litmas_id: litmasIdEpisode, tahap_label: ALUR_TAHAP_LABEL[a.tahap] || a.tahap, klien_nama: k ? k.nama : null, no_registrasi: k ? k.no_registrasi : null, no_register_lama: k ? k.no_register_lama : null, kategori: k ? k.kategori : null, pk_nama: pk ? pk.nama : null, litmas_no: l ? l.no_permintaan : null, litmas_jenis: l ? l.jenis_litmas : null, litmas_status: l ? l.status : null, litmas_deadline: l ? l.deadline : null, surat_tugas: st || null, sprint: l ? sprintView(l) : null };
+  return { ...a, litmas_id: litmasIdEpisode, tahap_label: ALUR_TAHAP_LABEL[a.tahap] || a.tahap, klien_nama: k ? k.nama : null, no_registrasi: k ? k.no_registrasi : null, no_register_lama: k ? k.no_register_lama : null, kategori: k ? k.kategori : null, pk_nama: pk ? pk.nama : null, litmas_no: l ? l.no_permintaan : null, litmas_jenis: l ? l.jenis_litmas : null, litmas_status: l ? statusLitmasTurunanV177(l) : null, litmas_deadline: l ? l.deadline : null, surat_tugas: st || null, sprint: l ? sprintView(l) : null };
 }
 function alurEvents(alurId) {
   return db.prepare(`SELECT e.*, u.nama AS actor_nama FROM alur_event e LEFT JOIN users u ON u.id=e.actor_id WHERE e.alur_id=? ORDER BY e.created_at, e.id`).all(alurId);
@@ -3707,7 +3871,9 @@ function statusAlurTurunanSQL(alias = 'a') {
   const tahap = tahapAlurTurunanSQL(alias);
   return `(CASE WHEN ${tahap}='SELESAI' THEN 'SELESAI'
     WHEN ${tahap}='DITOLAK' THEN 'DITOLAK'
-    WHEN ${alias}.status='SELESAI' AND ${tahap}=${alias}.tahap THEN 'SELESAI'
+    WHEN ${alias}.status='SELESAI' AND ${tahap}=${alias}.tahap
+      AND NOT (${alias}.litmas_id IS NOT NULL AND ${litmasPunyaTugasSQL(`${alias}.litmas_id`)}
+        AND NOT ${laporanFinalTeruploadSQL(`${alias}.litmas_id`)}) THEN 'SELESAI'
     ELSE 'BERJALAN' END)`;
 }
 // v1.61 — cermin SQL tahap_monitoring proyeksiAlur untuk filter
@@ -4129,7 +4295,7 @@ function butuhPerhatianAlur(user) {
         const l = db.prepare('SELECT * FROM litmas WHERE id=?').get(litId);
         if (l) {
           a.litmas_no = l.no_permintaan; a.litmas_deadline = l.deadline;
-          a.litmas_status = l.status; a.litmas_tahun_noreg = tahunNoregLitmas(l);
+          a.litmas_status = statusLitmasTurunanV177(l); a.litmas_tahun_noreg = tahunNoregLitmas(l);
           const an = db.prepare('SELECT hasil, tgl_periksa FROM anev_litmas WHERE litmas_id IN (?, ?||\'.0\') ORDER BY id DESC LIMIT 1').get(sid(l.id), sid(l.id));
           if (an) { a.anev_hasil = an.hasil; a.anev_tgl = an.tgl_periksa; }
           a.anev_ditugaskan = db.prepare("SELECT COUNT(*) c FROM anev_penugasan WHERE litmas_id IN (?, ?||'.0') AND status='DITUGASKAN'").get(sid(l.id), sid(l.id)).c;
@@ -5170,6 +5336,9 @@ function klienAktifTerverifikasiSQL(k) {
 function litmasDianggapSelesai(l) {
   if (MODE_SIMULASI) return false; // v1.71 simulasi: selesai menurut status nyata
   if (litmasEpisodeAktifV174(l)) return false; // v1.74 episode aktif: status nyata, alur penuh
+  // v1.77: episode bertugas yang sudah catat kirim tapi belum upload
+  // laporan final juga belum selesai (bukan historis pasif).
+  if (litmasPunyaTugasV177(l) && !laporanFinalTeruploadV177(l.id)) return false;
   const th = tahunLitmas(l);
   return th !== null && th < 2027;
 }
@@ -6276,7 +6445,7 @@ app.put('/api/profil', requireAuth, (req, res) => {
 // hapus foto melepas kolom + berkasnya. Penyajian hanya akun sendiri.
 const uploadFotoProfil = multer({
   storage: multer.diskStorage({
-    destination: (req, file, cb) => cb(null, path.join(__dirname, 'uploads')),
+    destination: (req, file, cb) => cb(null, FOLDER_SEMENTARA_V177), // v1.77 dipindah terklasifikasi sesudah validasi
     filename: (req, file, cb) => {
       const ext = file.mimetype === 'image/png' ? '.png' : file.mimetype === 'image/webp' ? '.webp' : '.jpg';
       cb(null, `foto-profil-${String(req.user.id).replace(/[^0-9]/g, '')}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`);
@@ -6291,9 +6460,8 @@ const uploadFotoProfil = multer({
   },
 });
 function hapusBerkasFotoProfilV164(namaFile) {
-  if (!namaFile) return;
-  try { fs.unlinkSync(path.join(__dirname, 'uploads', path.basename(String(namaFile)))); }
-  catch (e) { /* berkas sudah tidak ada — abaikan */ }
+  // v1.77: path klasifikasi baru maupun nama polos lama, anti-traversal.
+  hapusBerkasUploadsV177(namaFile);
 }
 app.post('/api/profil/foto', requireAuth, (req, res, next) => {
   uploadFotoProfil.single('file')(req, res, (err) => {
@@ -6301,7 +6469,7 @@ app.post('/api/profil/foto', requireAuth, (req, res, next) => {
     next();
   });
 }, (req, res) => {
-  const bersihkan = () => { if (req.file) hapusBerkasFotoProfilV164(req.file.filename); };
+  const bersihkan = () => { if (req.file) { try { fs.unlinkSync(req.file.path); } catch (e) { /* abaikan */ } } };
   if (!req.file) return res.status(400).json({ error: 'Pilih berkas foto dulu (JPG/PNG/WebP, maks 5 MB)' });
   if (req.file.size > 5 * 1024 * 1024) {
     bersihkan();
@@ -6313,9 +6481,12 @@ app.post('/api/profil/foto', requireAuth, (req, res, next) => {
   }
   try {
     const lama = req.user.foto_path || null;
+    // v1.77: foto profil terklasifikasi per pengguna.
+    const pathRelatif = pindahKeKlasifikasiV177(req.file.path,
+      folderPenggunaV177(req.user.id), path.basename(req.file.filename), req.file);
     db.prepare("UPDATE users SET foto_path=?, foto_mime=?, foto_diubah_pada=strftime('%Y-%m-%d %H:%M:%f','now','localtime') WHERE id=?")
-      .run(req.file.filename, req.file.mimetype, req.user.id);
-    if (lama && lama !== req.file.filename) hapusBerkasFotoProfilV164(lama);
+      .run(pathRelatif, req.file.mimetype, req.user.id);
+    if (lama && lama !== pathRelatif) hapusBerkasFotoProfilV164(lama);
     logAkt(null, req.user.id, 'Foto profil diunggah', req.file.mimetype);
     const segar = db.prepare('SELECT * FROM users WHERE id=?').get(req.user.id);
     res.json({ ok: true, user: pub(segar), foto_url: fotoProfilUrlV164(segar) });
@@ -6327,8 +6498,8 @@ app.post('/api/profil/foto', requireAuth, (req, res, next) => {
 });
 app.get('/api/profil/foto', requireAuth, (req, res) => {
   if (!req.user.foto_path) return res.status(404).send('Foto belum ada');
-  const berkas = path.join(__dirname, 'uploads', path.basename(String(req.user.foto_path)));
-  if (!fs.existsSync(berkas)) return res.status(404).send('Foto belum ada');
+  const berkas = pathUploadsAmanV177(req.user.foto_path); // v1.77 klasifikasi + lama
+  if (!berkas || !fs.existsSync(berkas)) return res.status(404).send('Foto belum ada');
   res.type(['image/jpeg', 'image/png', 'image/webp'].includes(req.user.foto_mime)
     ? req.user.foto_mime : 'image/jpeg');
   res.set('Cache-Control', 'no-store'); // foto profil akun sendiri
@@ -6396,7 +6567,9 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   // fallback tgl_diterima/tgl_permintaan, atau tahun tidak terbaca)
   // yang dihitung berjalan; Litmas lalu
   // (tahun < 2027) dianggap sudah selesai dan TIDAK dihitung berjalan.
-  const litmasJalan = q(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE l.status IN ('Masuk','Diproses') AND NOT ${LITMAS_LALU_SQL} AND l.arsip_pada IS NULL AND ${s.where}`, s.params).c;
+  const litmasJalan = q(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE (l.status IN ('Masuk','Diproses')
+    OR (l.status='Selesai' AND ${litmasPunyaTugasSQL('l.id')}
+      AND NOT ${laporanFinalTeruploadSQL('l.id')})) AND NOT ${LITMAS_LALU_SQL} AND l.arsip_pada IS NULL AND ${s.where}`, s.params).c; // v1.77 belum upload final = berjalan
   const litmasTenggat = db.prepare(`SELECT l.*, k.nama AS klien_nama, k.kategori AS kategori FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE l.status IN ('Masuk','Diproses') AND l.deadline <= date('now','+7 days') AND l.arsip_pada IS NULL AND ${s.where} ORDER BY l.deadline LIMIT 10`).all(...s.params)
     .map(l => ({ ...l, sisa_hari_kerja: sisaHariKerja(l.deadline) }));
   // v1.25 §3.4 — Jadwal hari ini = baris manual hari ini + baris turunan
@@ -7635,7 +7808,7 @@ function klienDetail(k, user) {
   const litmasV122 = litmasRows.map(l => {
     const sp = sprintTerakhir(l.id);
     return { ...l, penjamin_tertaut: penjaminTertautView(penjaminUntukLitmas(l)), ...finalisasiUntukLitmas(l.id), sprint: sprintView(l), pengingat_terakhir: pengingatTerakhirUntukLitmas(l.id),
-      dianggap_selesai: litmasDianggapSelesai(l) ? 1 : 0, status_tampilan: litmasDianggapSelesai(l) ? 'Selesai' : l.status,
+      dianggap_selesai: litmasDianggapSelesai(l) ? 1 : 0, status_tampilan: statusLitmasTurunanV177(l),
       ref_tindak_pidana: refTindakPidanaView(l.ref_tindak_pidana_id),
       pelaksanaan: statusPelaksanaanLitmas(l) }; // v1.67 bukti baca-saja satu sumber
   });
@@ -7748,7 +7921,7 @@ app.get('/api/klien/:id', requireAuth, (req, res) => {
 // ---------- v1.59 — Foto Klien + Riwayat Nomor HP (endpoint) ----------
 const uploadFotoKlien = multer({
   storage: multer.diskStorage({
-    destination: (req, file, cb) => cb(null, path.join(__dirname, 'uploads')),
+    destination: (req, file, cb) => cb(null, FOLDER_SEMENTARA_V177), // v1.77
     filename: (req, file, cb) => {
       const ext = file.mimetype === 'image/png' ? '.png' : file.mimetype === 'image/webp' ? '.webp' : '.jpg';
       cb(null, `foto-klien-${String(req.params.id).replace(/[^0-9]/g, '')}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`);
@@ -7806,7 +7979,7 @@ app.post('/api/klien/:id/foto', requireAuth, (req, res, next) => {
   }
   try {
     const dokumenId = jalankanTransaksi(() => {
-      const idBaru = simpanDokumenSatuPintu({ klienId: k.id, litmasId: null, jenis: 'Foto Klien (3 posisi)', namaAsli: req.file.originalname, namaFile: req.file.filename, ukuran: req.file.size, mime: req.file.mimetype, uploadedBy: req.user.id });
+      const idBaru = simpanDokumenSatuPintu({ klienId: k.id, litmasId: null, jenis: 'Foto Klien (3 posisi)', namaAsli: req.file.originalname, namaFile: req.file.filename, berkasSementara: req.file.path, fileObj: req.file, ukuran: req.file.size, mime: req.file.mimetype, uploadedBy: req.user.id });
       // Ganti foto: penunjuk pindah ke yang terbaru; foto lama tetap
       // tercatat di tab Dokumen (tidak dihapus diam-diam).
       db.prepare("UPDATE klien SET foto_dokumen_id=?, updated_at=datetime('now','localtime') WHERE id=?").run(sid(idBaru), k.id);
@@ -7829,7 +8002,7 @@ app.get('/api/klien/:id/foto', requireAuth, (req, res) => {
   const foto = fotoKlienViewV159(k);
   if (!foto) return res.status(404).send('Foto belum ada');
   const d = db.prepare('SELECT * FROM dokumen WHERE id=?').get(foto.dokumen_id);
-  const berkas = d ? path.join(__dirname, 'uploads', path.basename(String(d.nama_file || ''))) : null;
+  const berkas = d ? pathUploadsAmanV177(d.nama_file) : null; // v1.77 klasifikasi + lama
   if (!d || !berkas || !fs.existsSync(berkas)) return res.status(404).send('Foto belum ada');
   res.type(d.mime || 'image/jpeg');
   res.set('Cache-Control', 'no-store'); // v1.59 foto klien sensitif
@@ -7847,7 +8020,7 @@ app.delete('/api/klien/:id/foto', requireAuth, (req, res) => {
   // Berkas + baris dokumen foto yang dilepas ikut dihapus bila tidak
   // dirujuk jalur lain; bila dirujuk, dokumennya tetap tercatat.
   if (d && !rujukanDokumen(d).length) {
-    try { fs.unlinkSync(path.join(__dirname, 'uploads', path.basename(String(d.nama_file || '')))); } catch (e) { /* abaikan */ }
+    hapusBerkasUploadsV177(d.nama_file); // v1.77
     try { db.prepare('DELETE FROM dokumen WHERE id=?').run(d.id); } catch (e) { /* abaikan */ }
   }
   logAkt(k.id, req.user.id, 'Foto klien dihapus', d ? d.nama_asli : '');
@@ -8243,7 +8416,16 @@ app.get('/api/litmas', requireAuth, (req, res) => {
   }
   where += ' AND l.arsip_pada IS NULL'; // v1.34 arsip
   const { status, pk_id, q } = req.query;
-  if (status) { where += ' AND l.status = ?'; params.push(status); }
+  // v1.77: filter status mengikuti turunan Selesai-final (draft/anev/
+  // TPP belum upload laporan Srikandi = Diproses, bukan Selesai).
+  if (status === 'Selesai') {
+    where += ` AND (${laporanFinalTeruploadSQL('l.id')}
+      OR (l.status='Selesai' AND NOT ${litmasPunyaTugasSQL('l.id')}))`;
+  } else if (status === 'Diproses') {
+    where += ` AND (l.status='Diproses'
+      OR (l.status='Selesai' AND ${litmasPunyaTugasSQL('l.id')}
+        AND NOT ${laporanFinalTeruploadSQL('l.id')}))`;
+  } else if (status) { where += ' AND l.status = ?'; params.push(status); }
   if (pk_id) { where += ' AND l.pk_id = ?'; params.push(pk_id); }
   if (req.query.program) { where += ' AND k.jenis_program = ?'; params.push(req.query.program); }
   if (req.query.kategori) { where += ' AND k.kategori = ?'; params.push(req.query.kategori); }
@@ -8269,7 +8451,9 @@ app.get('/api/litmas', requireAuth, (req, res) => {
   // litmasJalan di dashboard; bila berjalan=1, param tahun DIABAIKAN
   // (default tahun=2027 akan memotong Litmas tanpa tgl_permintaan yang
   // justru termasuk berjalan).
-  if (req.query.berjalan === '1') { where += ` AND l.status IN ('Masuk','Diproses') AND NOT ${LITMAS_LALU_SQL}`; }
+  if (req.query.berjalan === '1') { where += ` AND (l.status IN ('Masuk','Diproses')
+      OR (l.status='Selesai' AND ${litmasPunyaTugasSQL('l.id')}
+        AND NOT ${laporanFinalTeruploadSQL('l.id')})) AND NOT ${LITMAS_LALU_SQL}`; }
   else if (req.query.tahun === 'tanpa') { where += ` AND ${tahunLitmasSQL('l')} IS NULL`; }
   else if (req.query.tahun && req.query.tahun !== 'semua' && /^\d{4}$/.test(req.query.tahun)) { where += ` AND ${tahunLitmasSQL('l')}=?`; params.push(Number(req.query.tahun)); }
   // v1.25 §8.1 — drill-down rincian Litmas (b)/(c): klien terdaftar
@@ -8301,7 +8485,7 @@ app.get('/api/litmas', requireAuth, (req, res) => {
       (SELECT f.id FROM finalisasi_laporan f WHERE f.litmas_id=l.id AND NOT EXISTS (SELECT 1 FROM finalisasi_peserta fp2 WHERE fp2.finalisasi_id=f.id) ORDER BY f.id DESC LIMIT 1)) ORDER BY r.id LIMIT 1) AS registrasi_b1_id
     FROM litmas l JOIN klien k ON k.id=l.klien_id LEFT JOIN users u ON u.id=l.pk_id
     WHERE ${where} ORDER BY l.id DESC`;
-  const denganAnev = (rows) => rows.map(r => ({ ...r, anev_status: anevStatusUntukLitmas(r, r.anev_terakhir), anev_dianggap_lulus: anevDianggapLulus(r) ? 1 : 0, tahun_noreg_litmas: tahunNoregLitmas(r), dianggap_selesai: litmasDianggapSelesai(r) ? 1 : 0, status_tampilan: litmasDianggapSelesai(r) ? 'Selesai' : r.status }));
+  const denganAnev = (rows) => rows.map(r => ({ ...r, anev_status: anevStatusUntukLitmas(r, r.anev_terakhir), anev_dianggap_lulus: anevDianggapLulus(r) ? 1 : 0, tahun_noreg_litmas: tahunNoregLitmas(r), dianggap_selesai: litmasDianggapSelesai(r) ? 1 : 0, status_tampilan: statusLitmasTurunanV177(r) }));
   if (req.query.page == null && req.query.limit == null) return res.json(denganAnev(db.prepare(sql).all(...params)));
   const { page, limit, offset } = pageParams(req);
   const total = db.prepare(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE ${where}`).get(...params).c;
@@ -8358,7 +8542,7 @@ app.get('/api/litmas/:id', requireAuth, (req, res) => {
     penjamin_arsip: (l.penjamin_nama || l.penjamin_hubungan || l.penjamin_alamat || l.penjamin_telp)
       ? { nama: l.penjamin_nama || null, hubungan: l.penjamin_hubungan || null, alamat: l.penjamin_alamat || null, no_telp: l.penjamin_telp || null, no_ktp: l.penjamin_ktp || null, no_kk: l.penjamin_kk || null, tempat_tgl_lahir: l.penjamin_tempat_tgl_lahir || null, pernyataan: l.penjamin_pernyataan ? 1 : 0 } : null,
     penjamin_pilihan: db.prepare("SELECT * FROM penjamin WHERE arsip_pada IS NULL AND klien_id IN (?, ?||'.0') ORDER BY (status <> 'Aktif'), id DESC").all(sid(l.klien_id), sid(l.klien_id)).map(penjaminTertautView),
-    ...fin, tindak_nama: perkaraKlien(null, l), sprint: sprintView(l), pengingat_terakhir: pengingatTerakhirUntukLitmas(l.id), fonnte_aktif: fonnteAktif() ? 1 : 0, dianggap_selesai: litmasDianggapSelesai(l) ? 1 : 0, status_tampilan: litmasDianggapSelesai(l) ? 'Selesai' : l.status, revisi: db.prepare('SELECT r.*, u.nama AS diubah_nama FROM litmas_revisi r LEFT JOIN users u ON u.id=r.diubah_oleh WHERE r.litmas_id=? ORDER BY r.versi ASC').all(l.id), anev_status: anevStatusUntukLitmas(l, anevRows.length ? anevRows[0].hasil : null), anev_dianggap_lulus: anevDianggapLulus(l) ? 1 : 0, tahun_noreg_litmas: tahunNoregLitmas(l), anev: anevRows, riwayat_anev: riwayatAnevLitmas(l.id), penugasan: anevPenugasanAktif(l.id), pelaksanaan: statusPelaksanaanLitmas(l) });
+    ...fin, tindak_nama: perkaraKlien(null, l), sprint: sprintView(l), pengingat_terakhir: pengingatTerakhirUntukLitmas(l.id), fonnte_aktif: fonnteAktif() ? 1 : 0, dianggap_selesai: litmasDianggapSelesai(l) ? 1 : 0, status_tampilan: statusLitmasTurunanV177(l), revisi: db.prepare('SELECT r.*, u.nama AS diubah_nama FROM litmas_revisi r LEFT JOIN users u ON u.id=r.diubah_oleh WHERE r.litmas_id=? ORDER BY r.versi ASC').all(l.id), anev_status: anevStatusUntukLitmas(l, anevRows.length ? anevRows[0].hasil : null), anev_dianggap_lulus: anevDianggapLulus(l) ? 1 : 0, tahun_noreg_litmas: tahunNoregLitmas(l), anev: anevRows, riwayat_anev: riwayatAnevLitmas(l.id), penugasan: anevPenugasanAktif(l.id), pelaksanaan: statusPelaksanaanLitmas(l) });
 });
 app.post('/api/litmas', requireAuth, requireRegistrasi('litmas', 'buat'), (req, res) => { // v1.47 buat Litmas hanya Bagian Registrasi dan Admin TU/Admin TU (lantai server, matriks tidak bisa membuka)
   // v1.22+v1.47 — pembuat Litmas HANYA Bagian Registrasi (Kasubsi
@@ -8554,15 +8738,28 @@ function jenisDokumenKanonik(jenis) {
 function simpanDokumenSatuPintu(o) {
   const jenis = jenisDokumenKanonik(o.jenis);
   if (!jenis) throw new Error('jenis dokumen tidak ada di daftar referensi: ' + o.jenis);
+  // v1.77: berkas sementara dipindah ke uploads/klien/<id>/<jenis>/
+  // dan path relatifnya yang disimpan. Tanpa berkasSementara (path
+  // sudah final/legacy) namaFile disimpan apa adanya.
+  let namaFileSimpan = o.namaFile;
+  if (o.berkasSementara) {
+    namaFileSimpan = pindahKeKlasifikasiV177(o.berkasSementara,
+      folderKlienV177(o.klienId, jenis), path.basename(String(o.namaFile || 'berkas')), o.fileObj);
+  }
   let info;
   try {
     info = db.prepare('INSERT INTO dokumen (klien_id,litmas_id,jenis,nama_asli,nama_file,ukuran,mime,uploaded_by,versi,keterangan_baca,kedudukan_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
-      .run(sid(o.klienId), sid(o.litmasId), jenis, o.namaAsli, o.namaFile, o.ukuran ?? null, o.mime || null, sid(o.uploadedBy),
+      .run(sid(o.klienId), sid(o.litmasId), jenis, o.namaAsli, namaFileSimpan, o.ukuran ?? null, o.mime || null, sid(o.uploadedBy),
         o.versi ?? null, o.keteranganBaca ? JSON.stringify(o.keteranganBaca) : null, sid(o.kedudukanId));
   } catch (e) {
-    // DB sangat lama tanpa kolom v1.66 (migrasi belum jalan).
-    info = db.prepare('INSERT INTO dokumen (klien_id,litmas_id,jenis,nama_asli,nama_file,ukuran,mime,uploaded_by) VALUES (?,?,?,?,?,?,?,?)')
-      .run(sid(o.klienId), sid(o.litmasId), jenis, o.namaAsli, o.namaFile, o.ukuran ?? null, o.mime || null, sid(o.uploadedBy));
+    try {
+      // DB sangat lama tanpa kolom v1.66 (migrasi belum jalan).
+      info = db.prepare('INSERT INTO dokumen (klien_id,litmas_id,jenis,nama_asli,nama_file,ukuran,mime,uploaded_by) VALUES (?,?,?,?,?,?,?,?)')
+        .run(sid(o.klienId), sid(o.litmasId), jenis, o.namaAsli, namaFileSimpan, o.ukuran ?? null, o.mime || null, sid(o.uploadedBy));
+    } catch (e2) {
+      if (o.berkasSementara) hapusBerkasUploadsV177(namaFileSimpan);
+      throw e2;
+    }
   }
   return info.lastInsertRowid;
 }
@@ -8630,13 +8827,74 @@ function statusPelaksanaanLitmas(l) {
   const terakhir = anevTerakhir(l.id);
   const layak = !!(terakhir && terakhir.hasil === 'LAYAK_SIDANG');
   const sudahSidang = litmasSudahSidang(l.id);
+  // v1.77 — pengiriman Srikandi adalah action tugas PK: info peserta
+  // sidang Litmas ini dibawa ke Tugas Saya (keputusan, status kirim,
+  // syarat action). Gerbang tulis tetap endpoint finalisasi existing
+  // (bolehFinalisasi + keputusan ada + Sidang Selesai untuk kirim).
+  const pengirimanSrikandi = (() => {
+    try {
+      const sk = db.prepare(`SELECT sk.id AS sidang_klien_id, sk.sidang_id,
+          sk.keputusan, sk.catatan_keputusan, sk.tanggal_keputusan,
+          s.no_sidang, s.tanggal AS tanggal_sidang, s.waktu AS waktu_sidang,
+          f.id AS finalisasi_id, f.status AS status_surat,
+          f.nomor_surat_keluar, f.perihal, f.dokumen_id,
+          fp.status AS status_peserta, fp.tgl_kirim_srikandi
+        FROM sidang_klien sk
+        JOIN sidang_tpp s ON CAST(s.id AS INTEGER)=CAST(sk.sidang_id AS INTEGER)
+        LEFT JOIN finalisasi_laporan f ON CAST(f.sidang_id AS INTEGER)=CAST(sk.sidang_id AS INTEGER)
+        LEFT JOIN finalisasi_peserta fp ON fp.finalisasi_id=f.id
+          AND CAST(fp.sidang_klien_id AS INTEGER)=CAST(sk.id AS INTEGER)
+        WHERE sk.litmas_id IN (?, ?||'.0') ORDER BY sk.id DESC LIMIT 1`)
+        .get(sid(l.id), sid(l.id));
+      if (!sk) return null;
+      const diputuskan = ['Disetujui', 'Ditolak', 'Perlu Perbaikan'].includes(sk.keputusan);
+      const semuaDiputuskan = !db.prepare(`SELECT 1 AS ada FROM sidang_klien
+        WHERE sidang_id IN (?, ?||'.0')
+          AND COALESCE(keputusan,'Diajukan') NOT IN ('Disetujui','Ditolak','Perlu Perbaikan')
+        LIMIT 1`).get(sid(sk.sidang_id), sid(sk.sidang_id));
+      const statusKirim = sk.status_peserta || null;
+      const terkirim = !!sk.tgl_kirim_srikandi
+        || ['DIKIRIM_SRIKANDI', 'MENUNGGU_TTD', 'SELESAI'].includes(statusKirim);
+      return {
+        sidang_id: sk.sidang_id, sidang_klien_id: sk.sidang_klien_id,
+        no_sidang: sk.no_sidang, tanggal_sidang: sk.tanggal_sidang,
+        keputusan: sk.keputusan || 'Diajukan',
+        catatan_keputusan: sk.catatan_keputusan || null,
+        tanggal_keputusan: sk.tanggal_keputusan || null,
+        diputuskan: diputuskan ? 1 : 0,
+        sidang_selesai: semuaDiputuskan ? 1 : 0,
+        finalisasi_id: sk.finalisasi_id || null,
+        status: statusKirim,
+        status_surat: sk.status_surat || null,
+        tgl_kirim_srikandi: sk.tgl_kirim_srikandi || null,
+        nomor_surat_keluar: sk.nomor_surat_keluar || null,
+        perihal: sk.perihal || null,
+        dokumen_id: sk.dokumen_id || null,
+        terkirim: terkirim ? 1 : 0,
+        boleh_kirim: (diputuskan && semuaDiputuskan && !terkirim) ? 1 : 0,
+        boleh_selesai: (terkirim && sk.dokumen_id && sk.nomor_surat_keluar
+          && statusKirim !== 'SELESAI') ? 1 : 0,
+        laporan_terupload: laporanFinalTeruploadV177(l.id) ? 1 : 0, // v1.77 titik Selesai
+      };
+    } catch (e) { return null; }
+  })();
   const versiDraft = draft ? (draft.versi || 1) : 0;
   const perluPerbaikan = !!(terakhir && terakhir.hasil === 'PERLU_PERBAIKAN'
     && versiDraft <= (terakhir.versi_diperiksa || versiDraft));
   const rencana = tugas ? (tugas.rencana_tanggal_pelaksanaan || null) : null;
   const mulai = !!(rencana || (tugas && tugas.status !== 'BARU') || l.status === 'Diproses' || l.status === 'Selesai');
+  const selesaiFinal177 = litmasSelesaiFinalV177(l);
   let tahap = 'BELUM_DIMULAI', label = 'Belum dimulai';
-  if (sudahSidang) { tahap = 'SIDANG_TPP'; label = 'Sidang TPP'; }
+  if (selesaiFinal177) { tahap = 'SELESAI'; label = 'Selesai — laporan final Srikandi ter-upload'; }
+  else if (sudahSidang) {
+    tahap = 'SIDANG_TPP';
+    // v1.77: sesudah diputuskan, langkah berikutnya action PK di
+    // Tugas Saya (kirim Srikandi), bukan menu Sidang TPP.
+    if (pengirimanSrikandi && pengirimanSrikandi.status === 'SELESAI') label = 'Pengiriman Srikandi selesai';
+    else if (pengirimanSrikandi && pengirimanSrikandi.terkirim) label = 'Terkirim Srikandi — upload laporan final dari Srikandi';
+    else if (pengirimanSrikandi && pengirimanSrikandi.diputuskan) label = 'Sidang diputuskan — kirim Srikandi dari Tugas Saya';
+    else label = 'Sidang TPP — menunggu keputusan';
+  }
   else if (layak) { tahap = 'ANTRIAN_TPP'; label = 'Antrean Sidang TPP — Layak Sidang'; }
   else if (perluPerbaikan) { tahap = 'PERLU_PERBAIKAN'; label = 'Perlu Perbaikan — unggah revisi laporan'; }
   else if (draft && penugasan) { tahap = 'ANEV'; label = penugasan.diterima_pada ? 'Laporan sedang diperiksa Anev' : 'Menunggu pemeriksa Anev menerima'; }
@@ -8644,12 +8902,34 @@ function statusPelaksanaanLitmas(l) {
   else if (foto && surat) { tahap = 'BUKTI_LENGKAP'; label = 'Bukti lengkap — unggah laporan Litmas draft'; }
   else if (mulai) { tahap = 'PELAKSANAAN'; label = 'Pelaksanaan PK'; }
   const bacaSurat = surat ? dokumenViewV166(surat).keterangan_baca : null;
+  // v1.77 — action PK berikutnya per tugas (turunan tahap aktivitas,
+  // tampil di Tugas Saya): satu langkah jelas yang harus PK lakukan.
+  const aksiBerikutnya = (() => {
+    if (selesaiFinal177) return { kode: 'SELESAI', label: 'Selesai', penjelasan: 'Laporan final Srikandi sudah ter-upload.' };
+    if (tahap === 'BELUM_DIMULAI') return { kode: 'MULAI', label: 'Mulai tugas', penjelasan: 'Isi rencana tanggal pelaksanaan.' };
+    if (tahap === 'PELAKSANAAN') return { kode: 'UNGGAH_BUKTI', label: 'Unggah bukti pelaksanaan', penjelasan: 'Foto pelaksanaan + PDF surat tugas Srikandi.' };
+    if (tahap === 'BUKTI_LENGKAP') return { kode: 'UNGGAH_DRAFT', label: 'Unggah draft Litmas', penjelasan: 'Unggah draft lalu pilih pemeriksa Anev.' };
+    if (tahap === 'LITMAS_SELESAI_DRAFT') return { kode: 'PILIH_ANEV', label: 'Pilih pemeriksa Anev', penjelasan: 'Draft sudah ter-upload, tentukan pemeriksa.' };
+    if (tahap === 'ANEV') return { kode: 'MENUNGGU_ANEV', label: 'Menunggu Anev', penjelasan: 'Pantau chat Anev; revisi bila diminta.' };
+    if (tahap === 'PERLU_PERBAIKAN') return { kode: 'UNGGAH_REVISI', label: 'Unggah revisi laporan', penjelasan: 'Perbaiki sesuai catatan Anev lalu unggah revisi.' };
+    if (tahap === 'ANTRIAN_TPP') return { kode: 'DAFTAR_SIDANG', label: 'Daftar Sidang TPP', penjelasan: 'Layak Sidang — daftarkan ke jadwal Sidang TPP.' };
+    if (tahap === 'SIDANG_TPP') {
+      if (pengirimanSrikandi && pengirimanSrikandi.terkirim)
+        return { kode: 'UPLOAD_LAPORAN_SRIKANDI', label: 'Upload laporan final Srikandi', penjelasan: 'Sudah terkirim — upload PDF laporan final dari Srikandi agar tugas Selesai.' };
+      if (pengirimanSrikandi && pengirimanSrikandi.diputuskan)
+        return { kode: 'KIRIM_SRIKANDI', label: 'Kirim + upload laporan Srikandi', penjelasan: 'Sidang diputuskan — kirim via Srikandi lalu upload laporan finalnya.' };
+      return { kode: 'MENUNGGU_KEPUTUSAN', label: 'Menunggu keputusan sidang', penjelasan: 'Keputusan dicatat Operator TPP sesudah sidang.' };
+    }
+    return { kode: 'MULAI', label: 'Mulai tugas', penjelasan: 'Isi rencana tanggal pelaksanaan.' };
+  })();
   return {
+    aksi_berikutnya: aksiBerikutnya,
     alur_baru: alurBaruLitmas(l) ? 1 : 0,
     tahap, label,
     rencana_tanggal_pelaksanaan: rencana,
     tugas_id: tugas ? tugas.id : null,
-    tugas_status: tugas ? tugas.status : null,
+    tugas_status: tugas ? (tugas.status === 'SELESAI' && !selesaiFinal177
+      && litmasPunyaTugasV177(l) ? 'DIPROSES' : tugas.status) : null, // v1.77
     foto: dokumenViewV166(foto),
     surat_srikandi: dokumenViewV166(surat),
     surat_terbaca: bacaSurat ? {
@@ -8669,6 +8949,7 @@ function statusPelaksanaanLitmas(l) {
     pemeriksa: penugasan ? { id: penugasan.pemeriksa_id, nama: penugasan.pemeriksa_nama,
       diterima_pada: penugasan.diterima_pada || null } : null,
     hasil_anev_terakhir: terakhir ? terakhir.hasil : null,
+    pengiriman_srikandi: pengirimanSrikandi,
     checklist: [
       { kode: 'MULAI', label: 'Mulai + rencana tanggal pelaksanaan', selesai: mulai ? 1 : 0,
         keterangan: rencana ? 'Rencana ' + rencana : null },
@@ -8683,6 +8964,12 @@ function statusPelaksanaanLitmas(l) {
       { kode: 'LAYAK', label: 'Layak Sidang (putusan Anev)', selesai: layak ? 1 : 0,
         keterangan: perluPerbaikan ? 'Perlu perbaikan: ' + (terakhir.catatan || '') : null },
       { kode: 'SIDANG', label: 'Daftar Sidang TPP', selesai: sudahSidang ? 1 : 0, keterangan: null },
+      { kode: 'KIRIM_SRIKANDI', label: 'Kirim + upload laporan final Srikandi (action Tugas Saya)',
+        selesai: selesaiFinal177 ? 1 : 0, // v1.77 catat kirim saja belum selesai
+        keterangan: pengirimanSrikandi
+          ? ('Keputusan: ' + pengirimanSrikandi.keputusan
+            + (pengirimanSrikandi.tgl_kirim_srikandi ? ' • terkirim ' + pengirimanSrikandi.tgl_kirim_srikandi : ''))
+          : null },
     ],
   };
 }
@@ -8698,8 +8985,8 @@ function kekuranganPelaksanaanV166(l, wajibDraft) {
 }
 const uploadBuktiLitmas = multer({
   storage: multer.diskStorage({
-    destination: (req, file, cb) => cb(null, path.join(__dirname, 'uploads')),
-    filename: (req, file, cb) => cb(null, Date.now() + '-' + file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_')),
+    destination: (req, file, cb) => cb(null, FOLDER_SEMENTARA_V177), // v1.77
+    filename: (req, file, cb) => cb(null, namaBerkasUploadsV177(file.originalname)),
   }),
   limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
@@ -8988,7 +9275,7 @@ app.post('/api/litmas/:id/bukti-pelaksanaan', requireAuth, (req, res, next) => {
       keteranganBaca = await bacaSuratTugasSrikandi(f.path);
       suratTerbaca = keteranganBaca;
     }
-    const dokumenIdBaru = simpanDokumenSatuPintu({ klienId: l.klien_id, litmasId: l.id, jenis, namaAsli: f.originalname, namaFile: f.filename, ukuran: f.size, mime: f.mimetype, uploadedBy: req.user.id, keteranganBaca });
+    const dokumenIdBaru = simpanDokumenSatuPintu({ klienId: l.klien_id, litmasId: l.id, jenis, namaAsli: f.originalname, namaFile: f.filename, berkasSementara: f.path, fileObj: f, ukuran: f.size, mime: f.mimetype, uploadedBy: req.user.id, keteranganBaca });
     dokumenIds.push(dokumenIdBaru);
     if (alur) {
       db.prepare('INSERT INTO bukti_pelaksanaan (alur_id,jenis,judul,catatan,dokumen_id,created_by) VALUES (?,?,?,?,?,?)')
@@ -9037,8 +9324,8 @@ app.post('/api/litmas/:id/bukti-pelaksanaan', requireAuth, (req, res, next) => {
 // revisi kembali ke pemeriksa yang sama.
 const uploadDraftLitmas = multer({
   storage: multer.diskStorage({
-    destination: (req, file, cb) => cb(null, path.join(__dirname, 'uploads')),
-    filename: (req, file, cb) => cb(null, Date.now() + '-' + file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_')),
+    destination: (req, file, cb) => cb(null, FOLDER_SEMENTARA_V177), // v1.77
+    filename: (req, file, cb) => cb(null, namaBerkasUploadsV177(file.originalname)),
   }),
   limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
@@ -9147,7 +9434,8 @@ app.post('/api/litmas/:id/laporan-draft', requireAuth, (req, res, next) => {
   jalankanTransaksi(() => {
     dokumenIdBaru = simpanDokumenSatuPintu({ klienId: l.klien_id, litmasId: l.id,
       jenis: JENIS_DRAFT_LITMAS_V166, namaAsli: req.file.originalname,
-      namaFile: req.file.filename, ukuran: req.file.size, mime: req.file.mimetype,
+      namaFile: req.file.filename, berkasSementara: req.file.path, fileObj: req.file,
+      ukuran: req.file.size, mime: req.file.mimetype,
       uploadedBy: req.user.id, versi });
     // Satu file aktif: baris draft lama dihapus (file di disk
     // sesudah transaksi), rujukan bukti dialihkan ke file aktif.
@@ -9156,7 +9444,7 @@ app.post('/api/litmas/:id/laporan-draft', requireAuth, (req, res, next) => {
     for (const dLama of lamaRows) {
       try { db.prepare('UPDATE bukti_pelaksanaan SET dokumen_id=? WHERE dokumen_id=?').run(sid(dokumenIdBaru), dLama.id); } catch (e) { /* abaikan */ }
       db.prepare('DELETE FROM dokumen WHERE id=?').run(dLama.id);
-      try { fs.unlinkSync(path.join(__dirname, 'uploads', dLama.nama_file)); } catch (e) { /* abaikan */ }
+      hapusBerkasUploadsV177(dLama.nama_file); // v1.77 klasifikasi + lama
     }
     if (!penugasanLama) {
       db.prepare('INSERT INTO anev_penugasan (litmas_id,pemeriksa_id,ditugaskan_oleh) VALUES (?,?,?)')
@@ -9446,8 +9734,12 @@ function ubahLitmas(req, res, mode) {
     try {
       if (baru.status === 'Selesai') {
         db.prepare("UPDATE litmas SET siap_review=1 WHERE id=?").run(l.id);
-        db.prepare("UPDATE tugas_pk SET status='SELESAI', tgl_selesai=COALESCE(tgl_selesai,?) WHERE litmas_id=? AND status IN ('BARU','DIPROSES')")
-          .run(hariIniLocal(), l.id);
+        // v1.77: Litmas tertulis Selesai (draft siap anev) tidak
+        // menutup tugas — tugas Selesai sesudah upload laporan final.
+        if (litmasSelesaiFinalV177(l)) {
+          db.prepare("UPDATE tugas_pk SET status='SELESAI', tgl_selesai=COALESCE(tgl_selesai,?) WHERE litmas_id=? AND status IN ('BARU','DIPROSES')")
+            .run(hariIniLocal(), l.id);
+        }
       } else if (baru.status === 'Diproses' && l.status === 'Masuk') {
         db.prepare("UPDATE tugas_pk SET status='DIPROSES' WHERE litmas_id=? AND status='BARU'").run(l.id);
       } else if (baru.status === 'Diproses' && l.status === 'Selesai') {
@@ -10047,13 +10339,14 @@ app.post('/api/litmas/:id/anev', requireAuth, requirePemeriksaAnev, (req, res) =
   // penugasan tetap aktif+diterima, revisi kembali ke anev yang sama.
   if (hasil === 'LAYAK_SIDANG') {
     db.prepare("UPDATE anev_penugasan SET status='SELESAI' WHERE litmas_id=? AND status='DITUGASKAN'").run(sid(l.id));
-    // v1.66 — Layak menutup tugas Litmas PK (tugas selesai sesudah
-    // lolos Anev, bukan saat draft diunggah); PK lanjut mendaftarkan
-    // ke Sidang TPP dari antrean.
+    // v1.77 — Layak Anev BUKAN Selesai: tugas tetap DIPROSES, PK
+    // lanjut daftar Sidang TPP -> keputusan -> kirim + upload
+    // laporan final Srikandi; di titik upload itu tugas Selesai.
     try {
-      db.prepare(`UPDATE tugas_pk SET status='SELESAI', tgl_selesai=COALESCE(tgl_selesai,?)
-        WHERE litmas_id IN (?, ?||'.0') AND status IN ('BARU','DIPROSES')`)
-        .run(hariIniLocal(), sid(l.id), sid(l.id));
+      db.prepare(`UPDATE tugas_pk SET status='DIPROSES', tgl_selesai=NULL
+        WHERE litmas_id IN (?, ?||'.0') AND status IN ('BARU','SELESAI')
+          AND jenis_tugas<>'Perbaiki Litmas (Anev)'`)
+        .run(sid(l.id), sid(l.id));
     } catch (e) { /* abaikan */ }
   }
   try {
@@ -10601,12 +10894,14 @@ app.put('/api/sidang/:id/finalisasi', requireAuth, (req, res) => {
       statusBaru === 'DIKIRIM_SRIKANDI' ? tglKirim : null,
       statusBaru === 'DIKIRIM_SRIKANDI' ? req.user.id : null);
   }
-  // Litmas selesai di titik KIRIM Srikandi — per peserta terpilih.
+  // v1.77: catat kirim per peserta terpilih (belum Selesai).
   if (statusBaru === 'DIKIRIM_SRIKANDI') {
     for (const sk of pilihan.peserta) {
       try {
         const alurS = sk.litmas_id ? db.prepare("SELECT * FROM alur_kasus WHERE litmas_id=? ORDER BY id DESC LIMIT 1").get(sk.litmas_id) : null;
-        if (alurS) setTahapAlur(alurS.id, 'SELESAI', { eventJenis: 'SELESAI', judul: 'Litmas selesai — laporan terkirim via Srikandi', catatan: `Laporan dikirim via Srikandi ${tglKirim}${nomor ? ` — nomor surat keluar ${nomor}` : ''}${perihal ? ` — ${perihal}` : ''}`, actorId: req.user.id, refTabel: 'finalisasi_laporan', refId: f.id });
+        // v1.77: catat kirim belum Selesai — Selesai sesudah PDF
+        // laporan final Srikandi ter-upload (handler upload).
+        if (alurS) setTahapAlur(alurS.id, 'FINALISASI', { eventJenis: 'FINALISASI', judul: 'Laporan terkirim via Srikandi — menunggu upload laporan final', catatan: `Laporan dikirim via Srikandi ${tglKirim}${nomor ? ` — nomor surat keluar ${nomor}` : ''}${perihal ? ` — ${perihal}` : ''}`, actorId: req.user.id, refTabel: 'finalisasi_laporan', refId: f.id });
       } catch (e) { console.log('alur finalisasi dilewati:', e.message); }
       logAkt(sk.klien_id, req.user.id, 'Laporan dikirim via Srikandi', `Sidang ${s.no_sidang || s.id} — laporan peserta ini dikirim via Srikandi ${tglKirim} (pengiriman dilakukan di aplikasi Srikandi; Monalisa hanya mencatatnya)`);
     }
@@ -10617,11 +10912,8 @@ app.put('/api/sidang/:id/finalisasi', requireAuth, (req, res) => {
 // mekanisme upload dokumen yang sudah ada (disk storage + tabel dokumen).
 const uploadFinalisasi = multer({
   storage: multer.diskStorage({
-    destination: (req, file, cb) => cb(null, path.join(__dirname, 'uploads')),
-    filename: (req, file, cb) => {
-      const aman = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
-      cb(null, Date.now() + '-' + aman);
-    }
+    destination: (req, file, cb) => cb(null, FOLDER_SEMENTARA_V177), // v1.77
+    filename: (req, file, cb) => cb(null, namaBerkasUploadsV177(file.originalname))
   }),
   limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
@@ -10647,7 +10939,7 @@ app.post('/api/sidang/:id/finalisasi/upload', requireAuth, (req, res, next) => {
     let target = null;
     for (const p of peserta) { const kk = getKlienFor(req.user, p.klien_id); if (kk && kk !== 'forbidden') { target = p; break; } }
     if (!target) { fs.unlinkSync(req.file.path); return res.status(403).json({ error: 'Tidak berhak atas klien peserta sidang ini' }); }
-    const info = { lastInsertRowid: simpanDokumenSatuPintu({ klienId: target.klien_id, litmasId: target.litmas_id, jenis: 'Laporan Hasil Sidang TPP (Srikandi)', namaAsli: req.file.originalname, namaFile: req.file.filename, ukuran: req.file.size, mime: req.file.mimetype, uploadedBy: req.user.id }) };
+    const info = { lastInsertRowid: simpanDokumenSatuPintu({ klienId: target.klien_id, litmasId: target.litmas_id, jenis: 'Laporan Hasil Sidang TPP (Srikandi)', namaAsli: req.file.originalname, namaFile: req.file.filename, berkasSementara: req.file.path, fileObj: req.file, ukuran: req.file.size, mime: req.file.mimetype, uploadedBy: req.user.id }) };
     // Baca PDF (tidak pernah memblokir upload bila gagal).
     const hasilBaca = await bacaPdfSurat(req.file.path);
     let f = db.prepare('SELECT * FROM finalisasi_laporan WHERE sidang_id=?').get(s.id);
@@ -10682,6 +10974,23 @@ app.post('/api/sidang/:id/finalisasi/upload', requireAuth, (req, res, next) => {
         const statusPeserta = fp && fp.status === 'DIKIRIM_SRIKANDI' ? 'MENUNGGU_TTD' : (fp ? fp.status : statusBaru);
         catatPesertaFinalisasi(f, [sk], statusPeserta, null, null);
       }
+      // v1.77 — titik SELESAI: laporan final Srikandi ter-upload.
+  // Peserta terpilih: Litmas Selesai, tugas PK Selesai, alur Selesai.
+  for (const sk of pilihanUpload.peserta) {
+    try {
+      if (sk.litmas_id) {
+        db.prepare("UPDATE litmas SET status='Selesai', siap_review=1 WHERE id=?").run(sk.litmas_id);
+        db.prepare(`UPDATE tugas_pk SET status='SELESAI', tgl_selesai=COALESCE(tgl_selesai,?)
+          WHERE litmas_id IN (?, ?||'.0') AND status IN ('BARU','DIPROSES')`)
+          .run(hariIniLocal(), sid(sk.litmas_id), sid(sk.litmas_id));
+        const alurS = db.prepare('SELECT * FROM alur_kasus WHERE litmas_id=? ORDER BY id DESC LIMIT 1').get(sk.litmas_id);
+        if (alurS) setTahapAlur(alurS.id, 'SELESAI', { eventJenis: 'SELESAI',
+          judul: 'Selesai — laporan final Srikandi ter-upload',
+          catatan: 'PDF laporan final dari Srikandi sudah di-upload PK dari Tugas Saya.',
+          actorId: req.user.id, refTabel: 'finalisasi_laporan', refId: f.id });
+      }
+    } catch (e) { console.log('penutupan upload final dilewati:', e.message); }
+  }
     } catch (e) { /* peserta eksplisit gagal dicatat tidak menggagalkan upload */ }
     logAkt(target.klien_id, req.user.id, 'Laporan bertandatangan diunggah', `Sidang ${s.no_sidang || s.id}: ${req.file.originalname}${hasilBaca.nomor_surat_keluar ? ' — nomor ' + hasilBaca.nomor_surat_keluar : ' (nomor tidak terbaca dari PDF — isi manual)'}${statusBaru === 'MENUNGGU_TTD' ? ' — menunggu ditandai selesai (pastikan sudah tercatat terkirim via Srikandi)' : ''}`);
     // v1.22 — respons membawa boleh_registrasi (finalisasi SELESAI dan
@@ -10694,6 +11003,46 @@ app.post('/api/sidang/:id/finalisasi/upload', requireAuth, (req, res, next) => {
     res.status(500).json({ error: 'Gagal mengunggah laporan. Coba lagi atau hubungi Admin TU.' });
   }
 });
+// v1.77 — form Daftarkan Peserta Sidang TPP: jenis usulan + asal
+// permohonan OTOMATIS dari data registrasi/assign layanan (Fayhsa:
+// PK tidak mengisi lagi). Audit field form vs data existing:
+// jenis_usulan = litmas.jenis_litmas (program assign layanan),
+// asal_permohonan = litmas.pemohon (pemohon assign), cadangan
+// registrasi.pemohon tertaut alur episode bila pemohon Litmas
+// kosong (data lama). Kiriman form untuk kedua field itu DIABAIKAN
+// server. Field CSV lain yang belum ada di registrasi tetap diisi
+// PK: deskripsi_usulan (belum ada di mana pun), rekomendasi +
+// kelengkapan (hasil Litmas PK, terisi awal dari Litmas dan boleh
+// disesuaikan PK untuk sidang).
+function dataRegistrasiPesertaSidangV177(l) {
+  const bersih = (v) => { const t = v !== undefined && v !== null ? String(v).trim() : ''; return t || null; };
+  let jenis = bersih(l && l.jenis_litmas);
+  let asal = bersih(l && l.pemohon);
+  if (l && (!jenis || !asal)) {
+    try {
+      const alur = db.prepare(`SELECT a.jenis_usulan, r.pemohon AS registrasi_pemohon
+        FROM alur_kasus a LEFT JOIN registrasi r ON r.id=a.registrasi_id
+        WHERE a.litmas_id IN (?, ?||'.0') ORDER BY a.id DESC LIMIT 1`)
+        .get(sid(l.id), sid(l.id));
+      if (alur) { jenis = jenis || bersih(alur.jenis_usulan); asal = asal || bersih(alur.registrasi_pemohon); }
+    } catch (e) { /* tabel lama: pakai data Litmas saja */ }
+  }
+  return { jenis_usulan: jenis, asal_permohonan: asal };
+}
+function formPesertaSidangV177(b, l) {
+  const bersih = (v, bawaan) => {
+    const t = v !== undefined && v !== null ? String(v).trim() : '';
+    return t || bawaan || null;
+  };
+  const registrasi = dataRegistrasiPesertaSidangV177(l);
+  return {
+    jenis_usulan: registrasi.jenis_usulan,
+    asal_permohonan: registrasi.asal_permohonan,
+    rekomendasi: bersih(b && b.rekomendasi, l && l.rekomendasi),
+    deskripsi_usulan: bersih(b && b.deskripsi_usulan, null),
+    kelengkapan: bersih(b && b.kelengkapan, l && l.kelengkapan),
+  };
+}
 // v1.52 — peserta Litmas hanya dari Antrean Sidang TPP resmi
 // ber-anev (dalamAntreanSidang). Ajukan Klien manual yang melewati
 // antrean ditutup berarahan antrean; sidang gabungan/izin/
@@ -10733,20 +11082,9 @@ app.post('/api/sidang/:id/klien', requireAuth, (req, res) => {
   }
   const antrean = dalamAntreanSidang(l);
   if (!antrean.ok) return res.status(400).json({ error: antrean.alasan });
-  // Form pendaftaran selaras CSV Sidang TPP existing (kolom
-  // jenis_usulan, asal_permohonan, rekomendasi, deskripsi_usulan,
-  // kelengkapan) — bawaan dari Litmas bila tidak diisi ulang.
-  const bersih = (v, bawaan) => {
-    const t = v !== undefined && v !== null ? String(v).trim() : '';
-    return t || bawaan || null;
-  };
-  const form = {
-    jenis_usulan: bersih(b.jenis_usulan, l.jenis_litmas),
-    asal_permohonan: bersih(b.asal_permohonan, l.pemohon),
-    rekomendasi: bersih(b.rekomendasi, l.rekomendasi),
-    deskripsi_usulan: bersih(b.deskripsi_usulan, null),
-    kelengkapan: bersih(b.kelengkapan, l.kelengkapan),
-  };
+  // v1.77: jenis usulan + asal permohonan dari registrasi (kiriman
+  // form diabaikan); rekomendasi/deskripsi/kelengkapan dari PK.
+  const form = formPesertaSidangV177(b, l);
   let info;
   try {
     info = db.prepare(`INSERT INTO sidang_klien
@@ -13618,11 +13956,8 @@ app.post('/api/buku-register/penutupan', requireAuth, requireMatrix('laporan', '
 
 // ---------- Dokumen (upload) ----------
 const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, path.join(__dirname, 'uploads')),
-  filename: (req, file, cb) => {
-    const aman = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
-    cb(null, Date.now() + '-' + aman);
-  }
+  destination: (req, file, cb) => cb(null, FOLDER_SEMENTARA_V177), // v1.77 klasifikasi sesudah validasi handler
+  filename: (req, file, cb) => cb(null, namaBerkasUploadsV177(file.originalname))
 });
 const upload = multer({ storage, limits: { fileSize: 10 * 1024 * 1024 }, fileFilter: (req, file, cb) => {
   const ok = ['application/pdf', 'image/jpeg', 'image/png', 'image/jpg'].includes(file.mimetype);
@@ -13660,7 +13995,7 @@ app.post('/api/klien/:id/dokumen', requireAuth, upload.single('file'), (req, res
     return res.status(400).json({ error: 'Jenis dokumen dipilih dari daftar referensi: ' + JENIS_DOKUMEN_UMUM_V153.join(', ') });
   }
   if (!req.file) return res.status(400).json({ error: 'File wajib diunggah (PDF/JPG/PNG, maks 10MB)' });
-  const dokumenIdBaru = simpanDokumenSatuPintu({ klienId: k.id, litmasId: req.body.litmas_id, jenis: jenisDokumen, namaAsli: req.file.originalname, namaFile: req.file.filename, ukuran: req.file.size, mime: req.file.mimetype, uploadedBy: req.user.id });
+  const dokumenIdBaru = simpanDokumenSatuPintu({ klienId: k.id, litmasId: req.body.litmas_id, jenis: jenisDokumen, namaAsli: req.file.originalname, namaFile: req.file.filename, berkasSementara: req.file.path, fileObj: req.file, ukuran: req.file.size, mime: req.file.mimetype, uploadedBy: req.user.id });
   // v1.59 — unggahan Foto Klien berbentuk gambar lewat tab Dokumen
   // menjadi foto yang tampil di Profil 360 + daftar klien.
   if (jenisDokumen === 'Foto Klien (3 posisi)' && ['image/jpeg', 'image/png', 'image/webp'].includes(req.file.mimetype)) {
@@ -13686,7 +14021,9 @@ app.get('/api/dokumen/:id/download', requireAuth, (req, res) => {
       return res.status(403).send('Tidak berhak');
     }
   }
-  res.download(path.join(__dirname, 'uploads', d.nama_file), d.nama_asli);
+  const berkasUnduh = pathUploadsAmanV177(d.nama_file); // v1.77 klasifikasi + lama, anti-traversal
+  if (!berkasUnduh || !fs.existsSync(berkasUnduh)) return res.status(404).send('Dokumen tidak ditemukan');
+  res.download(berkasUnduh, d.nama_asli);
 });
 app.delete('/api/dokumen/:id', requireAuth, (req, res) => {
   const d = db.prepare('SELECT * FROM dokumen WHERE id=?').get(req.params.id);
@@ -13705,7 +14042,7 @@ app.delete('/api/dokumen/:id', requireAuth, (req, res) => {
   if (rujukan.length) {
     return res.status(409).json({ error: 'Dokumen ini masih dirujuk ' + rujukan.join(', ') + ' — tidak bisa dihapus. Bila salah unggah, hubungi Admin TU untuk penanganan tercatat.' });
   }
-  try { fs.unlinkSync(path.join(__dirname, 'uploads', d.nama_file)); } catch (e) {}
+  hapusBerkasUploadsV177(d.nama_file); // v1.77
   db.prepare('DELETE FROM dokumen WHERE id=?').run(d.id);
   logAkt(d.klien_id, req.user.id, 'Dokumen dihapus', d.nama_asli);
   res.json({ ok: true });
@@ -15074,7 +15411,7 @@ app.post('/api/klien/:id/dokumen-usulan', requireAuth, requireRegistrasi('regist
   const k = getKlienUntukRegistrasi(req.user, req.params.id);
   if (!k || k === 'forbidden' || k.arsip_pada) { bersihkan(); return res.status(403).json({ error: 'Tidak berhak atas klien ini' }); }
   if (!req.file) return res.status(400).json({ error: 'Dokumen usulan wajib dilampirkan (PDF/JPG/PNG, maks 10 MB)' });
-  const dokumenIdBaru = simpanDokumenSatuPintu({ klienId: k.id, litmasId: null, jenis: JENIS_DOKUMEN_USULAN_V168, namaAsli: req.file.originalname, namaFile: req.file.filename, ukuran: req.file.size, mime: req.file.mimeType || req.file.mimetype, uploadedBy: req.user.id });
+  const dokumenIdBaru = simpanDokumenSatuPintu({ klienId: k.id, litmasId: null, jenis: JENIS_DOKUMEN_USULAN_V168, namaAsli: req.file.originalname, namaFile: req.file.filename, berkasSementara: req.file.path, fileObj: req.file, ukuran: req.file.size, mime: req.file.mimeType || req.file.mimetype, uploadedBy: req.user.id });
   logAkt(k.id, req.user.id, 'Dokumen usulan diunggah', req.file.originalname);
   res.json({ ok: true, id: dokumenIdBaru, jenis: JENIS_DOKUMEN_USULAN_V168, nama_asli: req.file.originalname });
 });
@@ -15951,7 +16288,7 @@ app.post('/api/litmas/:id/sprint/:sprintId/ttd', requireAuth, (req, res, next) =
     .get(req.params.sprintId, sid(litmas.id), sid(litmas.id));
   if (!sprint) { buangFile(); return res.status(404).json({ error: 'Sprint tidak ditemukan untuk Litmas ini' }); }
   if (!req.file) return res.status(400).json({ error: 'File scan tanda tangan wajib diunggah (PDF/JPG/PNG, maks 10MB)' });
-  const infoD = { lastInsertRowid: simpanDokumenSatuPintu({ klienId: litmas.klien_id, litmasId: litmas.id, jenis: 'Sprint Bertandatangan', namaAsli: req.file.originalname, namaFile: req.file.filename, ukuran: req.file.size, mime: req.file.mimetype, uploadedBy: req.user.id }) };
+  const infoD = { lastInsertRowid: simpanDokumenSatuPintu({ klienId: litmas.klien_id, litmasId: litmas.id, jenis: 'Sprint Bertandatangan', namaAsli: req.file.originalname, namaFile: req.file.filename, berkasSementara: req.file.path, fileObj: req.file, ukuran: req.file.size, mime: req.file.mimetype, uploadedBy: req.user.id }) };
   db.prepare("UPDATE surat_perintah SET dokumen_ttd_id=?, status='TERBIT' WHERE id=?").run(sid(infoD.lastInsertRowid), sprint.id);
   logAkt(litmas.klien_id, req.user.id, 'Sprint terbit', `Sprint ${sprint.nomor} ditandatangani Kepala — scan diunggah, status TERBIT`);
   res.json({ ok: true, sprint_id: sprint.id, status: 'TERBIT', dokumen_id: infoD.lastInsertRowid });
@@ -16278,9 +16615,11 @@ function simpanHasilSprint(o) {
     sprintApps.bersihkanToken(o.docxNama || '', token), 'Sprint Litmas.docx');
   let dokumenId = null, namaFile = null;
   if (o.docx && o.docx.length) {
-    const aman = String(docxNamaAman).replace(/[^a-zA-Z0-9._-]/g, '_');
-    namaFile = `${Date.now()}-sprint-${o.litmasId}-${aman}`;
-    fs.writeFileSync(path.join(__dirname, 'uploads', namaFile), o.docx);
+    // v1.77: DOCX draft sprint langsung ke folder klasifikasi klien.
+    namaFile = `${folderKlienV177(litmas.klien_id, 'Sprint Litmas')}/${namaBerkasUploadsV177(docxNamaAman, 'sprint-' + idFolderUploadsV177(o.litmasId))}`;
+    const tujuanDocx = pathUploadsAmanV177(namaFile);
+    fs.mkdirSync(path.dirname(tujuanDocx), { recursive: true });
+    fs.writeFileSync(tujuanDocx, o.docx);
   }
   try {
     db.exec('BEGIN');
@@ -16295,7 +16634,7 @@ function simpanHasilSprint(o) {
       throw e;
     }
   } catch (e) {
-    if (namaFile) { try { fs.unlinkSync(path.join(__dirname, 'uploads', namaFile)); } catch (e2) { /* abaikan */ } }
+    if (namaFile) hapusBerkasUploadsV177(namaFile); // v1.77
     throw e;
   }
   return { dokumenId };
@@ -16798,10 +17137,14 @@ app.get('/api/tugas', requireAuth, (req, res) => {
     const litT = t.litmas_id ? db.prepare('SELECT id, sprint_url FROM litmas WHERE id=?').get(t.litmas_id) : null;
     const sifat = sifatTugasDari(t);
     const litRow166 = t.litmas_id ? db.prepare('SELECT * FROM litmas WHERE id=?').get(t.litmas_id) : null;
-    return { ...t, sifat_tugas: sifat, sifat_label: sifat === 'AD_HOC' ? 'Ad-hoc (non-layanan, riwayat)' : 'Penunjukan PK (layanan)', pengingat_terakhir: pengingatTerakhirUntukTugas(t.id), sprint: sprintView(litT), fonnte_aktif: fonnteAktif() ? 1 : 0,
+    const tugasStatusTurunan177 = (t.status === 'SELESAI' && litRow166
+      && litmasPunyaTugasV177(litRow166) && !litmasSelesaiFinalV177(litRow166)) ? 'DIPROSES' : t.status;
+    return { ...t, status: tugasStatusTurunan177,
+      tgl_selesai: tugasStatusTurunan177 === 'SELESAI' ? t.tgl_selesai : null,
+      sifat_tugas: sifat, sifat_label: sifat === 'AD_HOC' ? 'Ad-hoc (non-layanan, riwayat)' : 'Penunjukan PK (layanan)', pengingat_terakhir: pengingatTerakhirUntukTugas(t.id), sprint: sprintView(litT), fonnte_aktif: fonnteAktif() ? 1 : 0,
       pelaksanaan: litRow166 ? statusPelaksanaanLitmas(litRow166) : null,
       litmas_no_permintaan: litRow166 ? litRow166.no_permintaan : null,
-      litmas_status: litRow166 ? litRow166.status : null };
+      litmas_status: litRow166 ? statusLitmasTurunanV177(litRow166) : null }; // v1.77
   });
   res.json(pagedResult(req, rows, total));
 });
@@ -17005,8 +17348,13 @@ app.put('/api/tugas/:id', requireAuth, (req, res) => {
       }
       const hasil166 = anevTerakhir(litmasTugas.id);
       if (!hasil166 || hasil166.hasil !== 'LAYAK_SIDANG') {
-        return res.status(400).json({ error: 'Tugas Litmas belum bisa Selesai — laporan masih diperiksa Anev. Tugas selesai otomatis sesudah Layak Sidang, lalu daftarkan ke Sidang TPP.' });
+        return res.status(400).json({ error: 'Tugas Litmas belum bisa Selesai — laporan masih diperiksa Anev. Sesudah Layak Sidang daftarkan ke Sidang TPP, lalu kirim + upload laporan final Srikandi dari Tugas Saya.' });
       }
+    }
+    // v1.77: Selesai hanya sesudah laporan final Srikandi ter-upload.
+    if (statusBaru === 'SELESAI' && litmasTugas && litmasPunyaTugasV177(litmasTugas)
+        && !laporanFinalTeruploadV177(litmasTugas.id)) {
+      return res.status(400).json({ error: 'Tugas Litmas belum bisa Selesai — laporan final dari Srikandi belum di-upload. Selesaikan lewat tombol Kirim Srikandi di Tugas Saya sesudah Sidang TPP diputuskan.' });
     }
     const tglSelesai = statusBaru === 'SELESAI' ? hariIniLocal() : t.tgl_selesai;
     try {
@@ -17352,19 +17700,16 @@ app.post('/api/alur/:id/jadwal-sidang', requireAuth, (req, res) => {
     if (!pendaftaran.terbuka) {
       return res.status(400).json({ error: pendaftaran.label + ' — pilih jadwal sidang lain atau hubungi Operator Sidang TPP.' });
     }
-    const bersih = (v, bawaan) => {
-      const t = v !== undefined && v !== null ? String(v).trim() : '';
-      return t || bawaan || null;
-    };
+    const form = formPesertaSidangV177(b, l); // v1.77 jenis+asal dari registrasi
     let infoK;
     try {
       infoK = db.prepare(`INSERT INTO sidang_klien
         (sidang_id,litmas_id,klien_id,jenis_usulan,asal_permohonan,rekomendasi,deskripsi_usulan,kelengkapan,didaftarkan_oleh,didaftarkan_pada)
         VALUES (?,?,?,?,?,?,?,?,?,datetime('now','localtime'))`)
         .run(sid(s.id), sid(l.id), sid(l.klien_id),
-          bersih(b.jenis_usulan, l.jenis_litmas), bersih(b.asal_permohonan, l.pemohon),
-          bersih(b.rekomendasi, l.rekomendasi), bersih(b.deskripsi_usulan, null),
-          bersih(b.kelengkapan, l.kelengkapan), sid(req.user.id));
+          form.jenis_usulan, form.asal_permohonan,
+          form.rekomendasi, form.deskripsi_usulan,
+          form.kelengkapan, sid(req.user.id));
     } catch (e) {
       infoK = db.prepare('INSERT INTO sidang_klien (sidang_id,litmas_id,klien_id) VALUES (?,?,?)')
         .run(sid(s.id), sid(l.id), sid(l.klien_id));
@@ -17375,7 +17720,7 @@ app.post('/api/alur/:id/jadwal-sidang', requireAuth, (req, res) => {
       actorId: req.user.id, refTabel: 'sidang_tpp', refId: s.id });
     logAkt(l.klien_id, req.user.id, 'Didaftarkan ke Sidang TPP',
       `Litmas ${l.no_permintaan || l.id} didaftarkan ke jadwal sidang ${s.no_sidang || s.id} (${s.tanggal}${s.waktu ? ' ' + s.waktu : ''}) oleh ${req.user.nama}`);
-    return res.json({ ok: true, sidang_id: s.id, sidang_klien_id: infoK.lastInsertRowid, no_sidang: s.no_sidang });
+    return res.json({ ok: true, sidang_id: s.id, sidang_klien_id: infoK.lastInsertRowid, no_sidang: s.no_sidang, ...form });
   }
   if (!adalahOperatorTpp(req.user)) {
     return res.status(403).json({ error: 'Jadwal Sidang TPP dibuat Operator Sidang TPP — PK mendaftarkan Litmas lulus anev ke jadwal pilihan dari Antrean Sidang TPP' });
@@ -17398,7 +17743,19 @@ app.post('/api/alur/:id/jadwal-sidang', requireAuth, (req, res) => {
     infoS = db.prepare('INSERT INTO sidang_tpp (no_sidang,tanggal,tempat,ketua,peserta,status,jenis_sidang,created_by) VALUES (?,?,?,?,?,?,?,?)')
       .run(no, b.tanggal, b.tempat || null, b.ketua || null, b.peserta || null, 'Terjadwal', 'LITMAS', sid(req.user.id));
   }
-  const infoK = db.prepare('INSERT INTO sidang_klien (sidang_id,litmas_id,klien_id) VALUES (?,?,?)').run(sid(infoS.lastInsertRowid), sid(l.id), sid(l.klien_id));
+  const formBaru = formPesertaSidangV177(b, l); // v1.77 jenis+asal dari registrasi
+  let infoK;
+  try {
+    infoK = db.prepare(`INSERT INTO sidang_klien
+      (sidang_id,litmas_id,klien_id,jenis_usulan,asal_permohonan,rekomendasi,deskripsi_usulan,kelengkapan,didaftarkan_oleh,didaftarkan_pada)
+      VALUES (?,?,?,?,?,?,?,?,?,datetime('now','localtime'))`)
+      .run(sid(infoS.lastInsertRowid), sid(l.id), sid(l.klien_id),
+        formBaru.jenis_usulan, formBaru.asal_permohonan, formBaru.rekomendasi,
+        formBaru.deskripsi_usulan, formBaru.kelengkapan, sid(req.user.id));
+  } catch (e) {
+    infoK = db.prepare('INSERT INTO sidang_klien (sidang_id,litmas_id,klien_id) VALUES (?,?,?)')
+      .run(sid(infoS.lastInsertRowid), sid(l.id), sid(l.klien_id));
+  }
   setTahapAlur(a.id, 'SIDANG_TPP', { eventJenis: 'SIDANG_DIJADWALKAN', judul: `Sidang TPP dijadwalkan: ${b.tanggal}${waktu ? ' ' + waktu : ''}`, catatan: `Sidang ${no}${b.tempat ? ' — ' + b.tempat : ''} — dijadwalkan Operator TPP ${req.user.nama}`, actorId: req.user.id, refTabel: 'sidang_tpp', refId: infoS.lastInsertRowid });
   logAkt(l.klien_id, req.user.id, 'Sidang TPP dijadwalkan', `Sidang ${no} tanggal ${b.tanggal} — Litmas ${l.no_permintaan || l.id}`);
   res.json({ ok: true, sidang_id: infoS.lastInsertRowid, sidang_klien_id: infoK.lastInsertRowid, no_sidang: no });
@@ -17454,7 +17811,9 @@ function layananTerpantauMonitoring(user) {
     let status = 'Berjalan', rincian = '';
     if (String(r.jenis || '').startsWith('Litmas') || lit) {
       if (lit) {
-        status = lit.status === 'Selesai' ? 'Selesai' : (lit.status === 'Diproses' ? 'Berjalan' : 'Menunggu pelaksanaan');
+        // v1.77: Monitoring ikut turunan Selesai-final (upload laporan Srikandi).
+        const litStatus177 = statusLitmasTurunanV177({ id: lit.litmas_id, status: lit.status });
+        status = litStatus177 === 'Selesai' ? 'Selesai' : (litStatus177 === 'Diproses' ? 'Berjalan' : 'Menunggu pelaksanaan');
         rincian = `${lit.no_permintaan || 'Litmas'}${lit.deadline ? ' • deadline ' + lit.deadline : ''}`;
       } else { status = r.status_kedudukan === 'Aktif' ? 'Menunggu pelaksanaan' : 'Selesai'; }
     } else if (r.program === 'PENDAMPINGAN' || pd) {

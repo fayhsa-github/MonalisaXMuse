@@ -23,9 +23,9 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi + UI satu pintu statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.76',
+cek('APP_VERSION tepat satu definisi = v1.77',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.76';"));
+  && app.includes("const APP_VERSION = 'v1.77';"));
 cek('definisi v1.67 di AGENTS.md sebelum Sebelum push, akar bug tercatat',
   agents.indexOf('## Definisi v1.67') >= 0
   && agents.indexOf('## Definisi v1.67') < agents.indexOf('## Sebelum push')
@@ -227,10 +227,11 @@ try {
     && r.json.pelaksanaan.checklist.find(c => c.kode === 'FOTO').selesai === 1
     && r.json.pelaksanaan.checklist.find(c => c.kode === 'SURAT_SRIKANDI').selesai === 1,
     r.teks.slice(0, 320));
-  cek('file bukti tertulis di uploads sandbox',
-    readdirSync(path.join(dir, 'uploads')).some(f => f.includes('foto-langkah-167'))
-    && readdirSync(path.join(dir, 'uploads')).some(f => f.includes('surat-srikandi-167')),
-    readdirSync(path.join(dir, 'uploads')).join(','));
+  const semuaUploads167 = readdirSync(path.join(dir, 'uploads'), { recursive: true }).map(String);
+  cek('file bukti tertulis terklasifikasi di uploads sandbox (v1.77)',
+    semuaUploads167.some(f => f.includes('foto-bukti-pelaksanaan') && f.includes('foto-langkah-167'))
+    && semuaUploads167.some(f => f.includes('surat-tugas-srikandi') && f.includes('surat-srikandi-167')),
+    semuaUploads167.join(','));
   const tugas2 = (await api(sv.base, penulis.cookie, 'GET', '/api/tugas')).json;
   const row2 = (Array.isArray(tugas2) ? tugas2 : tugas2.rows).find(t => t.id === A.tugasId);
   cek('muat ulang Tugas Saya: checklist foto+surat tetap tercentang, tahap BUKTI_LENGKAP',

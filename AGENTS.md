@@ -3688,6 +3688,191 @@ Tugas Saya dibuat tabel ringkas.
   16 Des 2026 terbuka tersaring caseload); regresi v173 +
   v174 + v175 disesuaikan hanya kunci APP_VERSION.
 
+## Definisi v1.77 — Klasifikasi Folder Upload + Sidang TPP (Peserta Otomatis, Kirim Srikandi Tugas Saya, Hasil per Peserta) + Selesai Sesudah Upload Laporan Srikandi + Aksi Berikutnya Tugas Saya (APP_VERSION v1.77)
+
+Permintaan Fayhsa 16 Des 2026: "folder upload di
+klasifikasikan ya", ditambah form Daftarkan Peserta Sidang
+TPP: jenis usulan dan asal permohonan otomatis dari data
+registrasi, PK tidak mengisi lagi; yang diisi PK hanya
+field CSV Sidang TPP yang tidak ada di data registrasi;
+Pengiriman Srikandi adalah action tugas PK (satu pintu di
+Tugas Saya, menu Sidang TPP status saja); menu Sidang TPP
+menampilkan hasil sidang tiap peserta + pintu Submit
+Keputusan Operator TPP per peserta; tahapan jangan Selesai
+sebelum PK upload laporan dari Srikandi; Tugas Saya
+menampilkan action PK selanjutnya per tugas. Audit semua jalur upload: bukti
+pelaksanaan (foto + surat tugas Srikandi + surat tugas
+bertanda tangan jalur lama), laporan Litmas draft, dokumen
+usulan assign layanan, dokumen umum Profil 360 (8 jenis),
+foto klien, foto profil pengguna, scan TTD sprint, DOCX
+draft sprint Google (callback/jawaban backend), dan PDF
+finalisasi Srikandi — semuanya baris `dokumen` (path di
+`dokumen.nama_file`) kecuali foto profil
+(`users.foto_path`); impor CSV klien/Litmas/sidang TPP
+tetap memory, tidak menulis berkas. Jenis `Bukti
+Pelaksanaan` tidak punya penulis aktif (pintu alur ditutup
+v1.67) tapi slug-nya tetap disiapkan.
+1. **Struktur klasifikasi berkas baru**:
+   `uploads/klien/<klien_id>/<slug-jenis>/<berkas>` untuk
+   semua dokumen dan
+   `uploads/pengguna/<user_id>/foto-profil/<berkas>` untuk
+   foto profil. Path relatif (pemisah `/`) itu yang
+   disimpan di DB. Folder memakai id saja, bukan nama
+   klien/pengguna (data sensitif; nama berubah dan bisa
+   bertabrakan). Slug tetap per jenis referensi tertutup
+   v1.53 (17 jenis: surat-permintaan-litmas,
+   putusan-pengadilan, ktp, surat-penjamin, foto-klien,
+   sidik-jari, dokumen-penerimaan-klien, dokumen-lain,
+   surat-tugas-bertandatangan, foto-bukti-pelaksanaan,
+   sprint-bertandatangan, surat-tugas-srikandi,
+   sprint-litmas, laporan-sidang-tpp-srikandi,
+   bukti-pelaksanaan, laporan-litmas-draft,
+   dokumen-usulan). Tidak difolderkan per
+   layanan/kedudukan/Litmas: dokumen usulan diunggah
+   sebelum episode assign ada, dan satu klien satu folder
+   membuat seluruh berkasnya mudah dicari/dibackup;
+   tautan episode tetap di DB (`litmas_id`/`kedudukan_id`).
+   Id legacy TEXT `123.0` difolderkan sebagai `123`.
+2. **Alur simpan**: keenam multer disk menulis dulu ke
+   `uploads/_sementara/` (multer jalan sebelum handler
+   memvalidasi peran/klien/jenis — jenis dokumen umum
+   bahkan baru terbaca sesudah file), lalu
+   `simpanDokumenSatuPintu` (satu pintu v1.53) memindah
+   berkas ke folder klasifikasi sesudah validasi handler
+   lolos dan menyimpan path relatifnya; foto profil
+   dipindah handler-nya, DOCX sprint ditulis langsung ke
+   foldernya. Unggahan ditolak dihapus dari `_sementara`
+   seperti sebelumnya; sisa `_sementara` (server mati di
+   tengah unggah) tidak dirujuk DB dan boleh dihapus.
+   Nama berkas unik cap waktu + acak + nama asli
+   dibersihkan (pola foto profil/klien ber-id dipertahankan),
+   jadi nama sama tidak bertabrakan.
+3. **Berkas lama tidak dipindah.** Path lama nama polos di
+   akar `uploads/` tetap dihormati resolver satu pintu
+   `pathUploadsAmanV177` untuk unduh dokumen, foto klien,
+   foto profil, dan semua hapus berkas (dokumen, draft
+   lama, foto klien/profil, DOCX sprint gagal) — tanpa
+   migrasi massal yang berisiko menggeser berkas yang
+   sedang dirujuk. Resolver menolak path absolut, segmen
+   kosong/`.`/`..`, dan backslash, sehingga nama kiriman
+   maupun nilai DB tidak bisa keluar dari `uploads/`
+   (sebelumnya unduh/hapus memakai `nama_file` mentah).
+   Scope akses unduh/foto tidak berubah sama sekali.
+4. **Backup/restore + git**: tidak ada fitur backup di
+   aplikasi; backup = salin folder `uploads/` (termasuk
+   subfolder klasifikasi + berkas lama di akar) bersama
+   database, restore = kembalikan keduanya — path relatif
+   membuat pasangan itu portabel antar perangkat.
+   `.gitignore` `uploads/*` + `!uploads/.gitkeep` tetap
+   berlaku dan menutup subfolder klasifikasi (terbukti
+   `git check-ignore` di uji). Tanpa perubahan skema;
+   `APP_VERSION` v1.76 → v1.77 satu sumber.
+5. **Peserta Sidang TPP dari registrasi.** Audit field form
+   pendaftaran peserta (kedua modal: Antrean + detail
+   jadwal) vs data registrasi/assign: `jenis_usulan` ada
+   di registrasi sebagai program assign
+   (`litmas.jenis_litmas`), `asal_permohonan` ada sebagai
+   pemohon assign (`litmas.pemohon`, cadangan
+   `registrasi.pemohon` tertaut alur episode untuk data
+   lama) — keduanya kini tampil baca-saja berlabel
+   "(otomatis dari registrasi)", tidak dikirim form, dan
+   server (`formPesertaSidangV177`, dipakai ketiga pintu:
+   `POST /api/sidang/:id/klien`,
+   `POST /api/alur/:id/jadwal-sidang` cabang jadwal
+   pilihan, dan cabang Operator membuat jadwal baru)
+   mengambilnya dari registrasi serta mengabaikan kiriman
+   form yang mencoba menimpanya. Yang tetap diisi PK:
+   `deskripsi_usulan` (belum ada di data mana pun) dan
+   `rekomendasi` + `kelengkapan` (hasil Litmas PK, terisi
+   awal dari Litmas, boleh disesuaikan untuk sidang;
+   kosong = nilai Litmas). Gerbang pendaftaran/scope/
+   antrean tidak berubah.
+6. **Kirim Srikandi satu pintu Tugas Saya.** Action
+   finalisasi (simpan nomor/perihal, upload PDF
+   bertandatangan, catat kirim, catat ditandatangani,
+   catat selesai) hanya dari tombol "✉ Kirim Srikandi" +
+   modal Tugas Saya PK pemilik tugas (peserta tugas itu
+   sendiri); `statusPelaksanaanLitmas.pengiriman_srikandi`
+   membawa keputusan/catatan/status/boleh_kirim per
+   Litmas dan checklist langkah ketujuh. Kartu menu
+   Sidang TPP menjadi "Status Pengiriman Srikandi" saja
+   (badge, tanggal kirim, nomor, perihal, unduh PDF,
+   status per peserta) tanpa tombol action kirim.
+   Gerbang server tidak berubah: keputusan ada + Sidang
+   Selesai, PK penulis/caseload (PK lain 403), SELESAI
+   mensyaratkan terkirim + PDF + nomor surat keluar.
+7. **Hasil sidang per peserta + Submit Keputusan.**
+   Tabel peserta detail Sidang TPP: kolom Hasil Sidang
+   (badge keputusan / "Belum diputus", tanggal, tindak
+   lanjut) + Catatan Keputusan per peserta. Tombol
+   Operator TPP "Submit Keputusan" (belum diputus) /
+   "Ubah Keputusan" (sudah) per peserta; keputusan tetap
+   dicatat Operator TPP sesuai sidang manusia sesudah
+   waktu sidang, PK biasa dan PK penulis kliennya sendiri
+   ditolak server, catatan wajib Ditolak/Perlu
+   Perbaikan — gerbang lama dipertahankan.
+8. **Selesai hanya sesudah upload laporan final
+   Srikandi.** Episode bertugas PK: bukti lengkap, draft,
+   anev berjalan, Layak Anev (tidak lagi menutup tugas),
+   antrean/terdaftar TPP, sidang diputuskan, dan catat
+   kirim (alur ke FINALISASI) semuanya BELUM Selesai.
+   Titik Selesai = PDF laporan final Srikandi ter-upload
+   sebagai dokumen finalisasi: peserta terpilih Litmas
+   Selesai, tugas PK SELESAI, alur SELESAI. Turunan satu
+   sumber `statusLitmasTurunanV177`/
+   `laporanFinalTeruploadV177` (+ cermin SQL) dipakai
+   Tugas Saya (status + litmas_status), daftar/detail/
+   filter Litmas, Profil 360, Monitoring (pipeline +
+   status layanan), Alur, dashboard Litmas berjalan;
+   status tersimpan 'Selesai' dari draft (gerbang
+   internal anev) tampil 'Diproses' sampai upload final,
+   tanpa ubah data massal. Tugas manual SELESAI sebelum
+   upload final ditolak dengan arahan Kirim Srikandi.
+   Historis pasif (tanpa tugas tertaut) yang sudah
+   terkirim Srikandi tetap Selesai, Litmas lalu pasif
+   tetap dianggap selesai seperti sebelumnya.
+9. **Aksi PK berikutnya di Tugas Saya.**
+   `pelaksanaan.aksi_berikutnya` {kode,label,penjelasan}
+   turunan tahap aktivitas: MULAI, UNGGAH_BUKTI,
+   UNGGAH_DRAFT, PILIH_ANEV, MENUNGGU_ANEV,
+   UNGGAH_REVISI, DAFTAR_SIDANG, MENUNGGU_KEPUTUSAN,
+   KIRIM_SRIKANDI, UPLOAD_LAPORAN_SRIKANDI, SELESAI —
+   tampil "Berikutnya: …" di kolom Status/Tahap tabel
+   Tugas Saya dan "Langkah berikutnya" di Detail +
+   checklist, konsisten aturan Selesai butir 8.
+- Uji: `node tools/test-v177.mjs` (statis slug 17 jenis +
+  6 destination sementara + resolver + gitignore;
+  server sandbox: dokumen usulan, bukti foto+surat
+  Srikandi, draft, dokumen umum KTP, foto klien, foto
+  profil, scan TTD sprint, DOCX callback, finalisasi —
+  masing-masing terbukti di folder slug-nya di DB + disk;
+  unduh pemeriksa utuh, PK lain 403, Kepala unggah
+  ditolak tanpa berkas tertinggal; dokumen + foto profil
+  lama path polos tetap terbaca; traversal nama kiriman
+  tetap di foldernya, traversal path tersimpan ditolak
+  unduh/foto dan hapus tidak menyentuh berkas luar
+  uploads; hapus terklasifikasi bersih, `_sementara`
+  kosong, akar uploads bersih; peserta sidang: daftar
+  tanpa jenis/asal berhasil bernilai PB/Lapas dari
+  registrasi, kiriman penimpa GRASI/tempat palsu diabaikan
+  server tetap CB/Rutan registrasi, deskripsi+kelengkapan
+  PK tersimpan; hasil sidang per peserta + Submit
+  Keputusan Operator, PK biasa/penulis 403; action kirim
+  dari Tugas Saya berhasil, PK bukan pemilik 403, status
+  per peserta di menu Sidang benar; tiap tahap mulai/
+  bukti/draft/anev/Layak/daftar sidang/diputuskan/catat
+  kirim terbukti belum Selesai + aksi berikutnya benar
+  konsisten Tugas Saya/Litmas/Monitoring/Alur, manual
+  SELESAI ditolak, sesudah upload laporan final Selesai
+  konsisten, historis pasif terkirim tetap Selesai)
+  79 lulus; regresi v173 18, v174 29, v175 33, v176 70,
+  v166 100 (kunci checklist 7 + label Submit Keputusan),
+  v167 29, v168 76, v159 68 lulus; v164 76 lulus 2
+  gagal bawaan baseline v1.76 (form tugas ad-hoc +
+  Admin TU jabatan/pangkat, terverifikasi sama di repo
+  utama). Kunci APP_VERSION v158–v176 disesuaikan.
+  Tanpa Playwright.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.76';
+const APP_VERSION = 'v1.77';
 // v1.46 — identitas instansi (Multi-Bapas) dari config server
 // (window.INSTANSI, disajikan sebelum app.js; pola hari-libur-skb).
 // Semua teks/kop/footer/wilayah/peta membaca dari sini — tidak ada
@@ -2380,7 +2380,7 @@ function renderKlienTable(totalPages) {
 async function submitImportCSV() {
   const f = $('#csvFile');
   if (!f || !f.files.length) { toast('Pilih file CSV dulu.', 'err'); return; }
-  const fd = new FormData(); fd.append('file', f.files[0]); fd.append('peserta_ids', JSON.stringify(pesertaFinalisasiTerpilihUI()));
+  const fd = new FormData(); fd.append('file', f.files[0]);
   const box = $('#importResult'); if (box) box.innerHTML = '<p class="muted">Mengimpor…</p>';
   try {
     const r = await fetch('/api/import/klien', { method: 'POST', body: fd });
@@ -5206,9 +5206,6 @@ let SIDANG_ROWS = [], SIDANG_CUR = null;
 const SIDANG_STATUSES = ['Terjadwal', 'Berlangsung', 'Selesai', 'Ditunda'];
 // v1.52 — "Selesai" selalu berobjek; status sidang turunan keputusan peserta.
 function sidangStatusLabel(st) { return st === 'Selesai' ? 'Sidang Selesai' : (st || 'Terjadwal'); }
-function pesertaFinalisasiTerpilihUI() {
-  return [...document.querySelectorAll('.finPeserta:checked')].map(el => Number(el.value));
-}
 /* ---------- Finalisasi Laporan pasca-TPP + Srikandi (revisi v1.6) ---------- */
 function finalisasiBadge(status) {
   if (!status) return '<span class="badge warn">Belum Dikirim via Srikandi</span>';
@@ -5222,99 +5219,39 @@ function finalisasiCell(s) {
   if (s.diputuskan > 0) return '<span class="badge danger">Menunggu unggah laporan bertandatangan</span>';
   return '<span class="muted small">—</span>';
 }
-function canFinalisasi() { return can(['KEPALA', 'KASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK']); }
 function finalisasiCardHTML(s) {
-  // Detail jadwal terbuka untuk PK (jadwal tampil di Antrean), tapi
-  // pengiriman Srikandi hanya peserta caseload-nya: tanpa peserta
-  // caseload pada jadwal ini, kartu finalisasi tidak ditampilkan
-  // sebagai formulir (server juga menyaring isinya).
+  // v1.77 — pengiriman Srikandi adalah action tugas PK: menu Sidang
+  // TPP hanya menampilkan STATUS pengiriman per peserta, tanpa
+  // tombol action kirim/unggah/selesai. Action-nya satu pintu di
+  // Tugas Saya PK penulis (tombol Kirim Srikandi pada tugasnya).
   if (ME && ME.peran === 'PK' && !adalahOperatorTppUI()
       && !(s.items || []).length) {
-    return `<div class="card anim-in-3"><h3>Pengiriman Srikandi</h3>
-    <p class="muted">Belum ada peserta caseload Anda pada jadwal sidang ini — pengiriman Srikandi tampil sesudah peserta Anda terdaftar dan diputuskan.</p></div>`;
+    return `<div class="card anim-in-3"><h3>Status Pengiriman Srikandi</h3>
+    <p class="muted">Belum ada peserta caseload Anda pada jadwal sidang ini — status pengiriman Srikandi tampil sesudah peserta Anda terdaftar dan diputuskan.</p></div>`;
   }
   const f = s.finalisasi;
-  const bisa = canFinalisasi();
-  let isi = '';
-  if (!f) {
-    const pesertaAwal = (s.items || []).filter(it => ['Disetujui', 'Ditolak', 'Perlu Perbaikan'].includes(it.keputusan));
-    isi = `${pesertaAwal.length ? `<div class="section-label">Peserta dalam surat pengiriman Srikandi ini (satu surat bisa banyak peserta)</div><p class="hint">Centang peserta yang termasuk surat ini. Peserta yang tidak dicentang tidak ikut dianggap terkirim Srikandi.</p>` + pesertaAwal.map(it => `<label class="chk" style="display:block;margin:4px 0"><input type="checkbox" class="finPeserta" value="${it.id}" checked> ${esc(it.klien_nama || '')} — ${esc(it.litmas_no || '')} • Keputusan: ${esc(it.keputusan)}</label>`).join('') : ''}
-    <p class="muted">Belum ada pengiriman Srikandi untuk sidang ini. Setelah sidang diputuskan (disetujui maupun ditolak), laporan hasil TPP dicatat pengirimannya via Srikandi, lalu PDF bertandatangan Kepala diunggah kembali beserta nomor surat keluarnya. <b>Sidang Selesai dulu</b> (begitu keputusan ada), baru laporan dikirim via Srikandi. Litmas selesai di titik kirim.</p>
-    ${bisa ? `<button class="primary" onclick="updateFinalisasi(${s.id}, {status:'DRAFT_FINALISASI'})">Mulai Pengiriman Srikandi</button>` : ''}`;
-  } else {
-    const pdfAda = !!f.dokumen_id;
-    const diputuskan = (s.items || []).some(it => ['Disetujui', 'Ditolak', 'Perlu Perbaikan'].includes(it.keputusan));
-    const sidangSelesai = s.status === 'Selesai';
-    // v1.22 (Q6) — finalisasi SELESAI tetap butuh DUA syarat: (a) tercatat
-    // terkirim via Srikandi, (b) PDF hasil Srikandi di-upload + nomor surat
-    // keluar terisi. Tapi SELESAI finalisasi bukan lagi syarat sidang
-    // Selesai maupun Litmas selesai — Litmas selesai di titik kirim.
-    const terkirim = !!f.tgl_kirim_srikandi;
-    const terupload = !!(f.dokumen_id && f.nomor_surat_keluar);
-    const bisaSelesai = terkirim && terupload;
-    const kurang = [!terkirim ? 'laporan belum tercatat terkirim via Srikandi' : '', !terupload ? 'PDF hasil Srikandi / nomor surat keluar belum ada' : ''].filter(Boolean);
-    const klienPertama = (s.items || [])[0] ? (s.items || [])[0].klien_id : null;
-    const pesertaFin = (f.peserta && f.peserta.length) ? f.peserta : (s.items || []).map(it => ({ sidang_klien_id: it.id, klien_nama: it.klien_nama, litmas_no: it.litmas_no, keputusan: it.keputusan, dipilih: 0, finalisasi_status: null }));
-    isi = `<p>${finalisasiBadge(f.status)} ${f.status !== 'SELESAI' && diputuskan ? '<span class="badge danger">Menunggu unggah laporan bertandatangan</span>' : ''}</p>
-    <div class="section-label">Peserta dalam surat pengiriman Srikandi ini (satu surat bisa banyak peserta)</div>
-    <p class="hint">Centang peserta yang termasuk surat ini. Peserta yang tidak dicentang tidak ikut dianggap terkirim Srikandi.</p>
-    ${pesertaFin.length ? pesertaFin.map(pz => `<label class="chk" style="display:block;margin:4px 0"><input type="checkbox" class="finPeserta" value="${pz.sidang_klien_id}" ${pz.dipilih || ['Disetujui', 'Ditolak', 'Perlu Perbaikan'].includes(pz.keputusan) ? 'checked' : ''} ${['Disetujui', 'Ditolak', 'Perlu Perbaikan'].includes(pz.keputusan) ? '' : 'disabled'}> ${esc(pz.klien_nama || '')} — ${esc(pz.litmas_no || '')} • Keputusan: ${esc(pz.keputusan || 'Diajukan')} • Pengiriman Srikandi peserta: ${pz.finalisasi_status ? esc(pz.finalisasi_status) : 'belum dipilih'}</label>`).join('') : '<p class="muted small">Belum ada peserta sidang.</p>'}
-    <p class="small" style="margin:8px 0 0">${sidangSelesai ? '✅' : '⬜'} Sidang Selesai (keputusan ada) &nbsp;•&nbsp; ${terkirim ? '✅' : '⬜'} Terkirim via Srikandi${f.tgl_kirim_srikandi ? ' (' + fmtTgl(f.tgl_kirim_srikandi) + ')' : ''} &nbsp;•&nbsp; ${terupload ? '✅' : '⬜'} Hasil Srikandi di-upload (nomor surat keluar)</p>
+  const peserta = (f && f.peserta && f.peserta.length)
+    ? f.peserta
+    : (s.items || []).map(it => ({ sidang_klien_id: it.id, klien_nama: it.klien_nama,
+        litmas_no: it.litmas_no, keputusan: it.keputusan, dipilih: 0,
+        finalisasi_status: null, tgl_kirim_srikandi: null }));
+  const barisPeserta = peserta.length
+    ? `<div class="section-label">Status pengiriman per peserta</div>
+       <ul class="timeline">${peserta.map(pz => `<li><b>${esc(pz.klien_nama || '')}</b> — ${esc(pz.litmas_no || '')}
+         • Hasil sidang: ${keputusanBadge(pz.keputusan || 'Diajukan')}
+         • Pengiriman Srikandi: ${pz.finalisasi_status ? finalisasiBadge(pz.finalisasi_status) : '<span class="badge warn">Belum Dikirim via Srikandi</span>'}
+         ${pz.tgl_kirim_srikandi ? ' • terkirim ' + fmtTgl(pz.tgl_kirim_srikandi) : ''}</li>`).join('')}</ul>`
+    : '<p class="muted small">Belum ada peserta sidang.</p>';
+  const rincian = f ? `<p>${finalisasiBadge(f.status)}</p>
     <dl class="kv">
       <dt>Tgl kirim Srikandi</dt><dd>${f.tgl_kirim_srikandi ? fmtTgl(f.tgl_kirim_srikandi) + ' oleh ' + esc(f.dikirim_nama || '—') : '—'}</dd>
       <dt>Nomor surat keluar</dt><dd>${esc(f.nomor_surat_keluar || '—')}</dd>
       <dt>Perihal</dt><dd>${esc(f.perihal || '—')}</dd>
-      <dt>PDF bertandatangan</dt><dd>${pdfAda ? `<a href="/api/dokumen/${f.dokumen_id}/download" target="_blank">${esc(f.dokumen_nama || 'Unduh PDF')}</a> <span class="muted small">(diunggah ${fmtTgl(f.tgl_upload)} oleh ${esc(f.diupload_nama || '—')})</span>` : '<span class="muted">Belum diunggah</span>'}</dd>
-    </dl>
-    ${bisa ? `<div class="form" style="margin-top:10px">
-      <div class="row"><label>Nomor surat keluar<input id="finNomor" value="${esc(f.nomor_surat_keluar || '')}" placeholder="cth: B-123/PAS.5-UM.01.01/2026"></label>
-      <label>Perihal<input id="finPerihal" value="${esc(f.perihal || '')}" placeholder="cth: Laporan Hasil Sidang TPP"></label></div>
-      <div class="btn-row"><button class="ghost" onclick="simpanFinalisasiFields(${s.id})">Simpan Nomor &amp; Perihal</button></div>
-      <div class="row"><label>Upload PDF bertandatangan (dari Srikandi)<input type="file" id="finFile" accept="application/pdf"></label></div>
-      <p class="hint">Nomor + perihal dibaca otomatis dari PDF. Maks 10 MB, PDF saja.</p>
-      <div class="btn-row"><button class="primary" onclick="uploadFinalisasiPdf(${s.id})">Unggah PDF Bertandatangan</button></div>
-    </div>
-    <div class="btn-row" style="margin-top:12px">
-      ${sidangSelesai ? `<button class="gold" onclick="kirimSrikandi(${s.id})">Catat Sudah Dikirim via Srikandi (peserta tercentang)</button>` : `<button class="gold" disabled title="Sidang Selesai dulu (semua peserta diputuskan) sebelum laporan dikirim.">Catat Sudah Dikirim via Srikandi</button>`}
-      <button class="gold" onclick="updateFinalisasi(${s.id}, {status:'MENUNGGU_TTD'})">Sudah Ditandatangani di Srikandi</button>
-      ${bisaSelesai ? `<button class="primary" onclick="updateFinalisasi(${s.id}, {status:'SELESAI'})">Catat Pengiriman Srikandi Selesai (peserta tercentang)</button>` : `<button class="primary" disabled title="Belum bisa selesai: ${esc(kurang.join('; '))}">Catat Pengiriman Srikandi Selesai</button><p class="hint">Belum bisa ditandai selesai — ${esc(kurang.join('; '))}.</p>`}
-      ${f.status === 'SELESAI' && f.boleh_registrasi ? `<button class="gold" onclick="openRegistrasiB1Modal(${f.id}, ${klienPertama || 'null'})">Tambah Registrasi Klien Aktif →</button>` : ''}
-    </div>` : ''}`;
-  }
-  return `<div class="card anim-in-3"><h3>Pengiriman Srikandi</h3>
-    <p class="muted small" style="margin-top:0">Keputusan sidang → kirim Srikandi (= Litmas selesai) → unggah PDF bertandatangan + nomor surat keluar. Pengiriman oleh <b>di aplikasi Srikandi</b> (di luar Monalisa) — Monalisa hanya mencatat tanggal kirim. Setelah Kepala menandatangani di Srikandi, PK mengunduh PDF-nya dan mengunggahnya kembali ke sini beserta nomor surat keluar.</p>
-    ${isi}</div>`;
-}
-async function updateFinalisasi(sidangId, body) {
-  try {
-    const pesertaIds = pesertaFinalisasiTerpilihUI();
-    if (document.querySelector('.finPeserta') && !pesertaIds.length) { toast('Centang minimal satu peserta sidang untuk surat pengiriman Srikandi ini.', 'err'); return; }
-    await api('/api/sidang/' + sidangId + '/finalisasi', { method: 'PUT', body: JSON.stringify({ ...body, ...(pesertaIds.length ? { peserta_ids: pesertaIds } : {}) }) });
-    toast('Pengiriman Srikandi diperbarui.');
-    if (CUR_VIEW !== 'sidang') return; // v1.20.3
-    await renderSidangDetail($('#appView'), sidangId);
-  } catch (e) { toast(e.message, 'err'); }
-}
-async function simpanFinalisasiFields(sidangId) {
-  await updateFinalisasi(sidangId, { nomor_surat_keluar: $('#finNomor').value.trim(), perihal: $('#finPerihal').value.trim() });
-}
-function kirimSrikandi(sidangId) {
-  confirmModal('Catat Sudah Dikirim via Srikandi', 'Pastikan laporan sudah dikirim melalui aplikasi Srikandi (di luar Monalisa). Monalisa hanya akan mencatat tanggal kirim hari ini dan siapa pengirimnya. Lanjutkan?', 'Ya, Sudah Dikirim', () => updateFinalisasi(sidangId, { status: 'DIKIRIM_SRIKANDI' }));
-}
-async function uploadFinalisasiPdf(sidangId) {
-  const f = $('#finFile');
-  if (!f || !f.files.length) { toast('Pilih file PDF bertandatangan dulu.', 'err'); return; }
-  const fd = new FormData(); fd.append('file', f.files[0]);
-  try {
-    const r = await fetch('/api/sidang/' + sidangId + '/finalisasi/upload', { method: 'POST', body: fd });
-    const t = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(t.error || ('HTTP ' + r.status));
-    const ex = t.ekstraksi || {};
-    if (ex.nomor_surat_keluar || ex.perihal) toast('PDF diunggah. Terbaca otomatis — Nomor: ' + (ex.nomor_surat_keluar || '—') + ', Perihal: ' + (ex.perihal || '—') + '. Periksa & koreksi bila perlu.');
-    else toast('PDF diunggah, tapi nomor/perihal tidak terbaca dari PDF — isi manual di form.', 'err');
-    if (CUR_VIEW !== 'sidang') return; // v1.20.3
-    await renderSidangDetail($('#appView'), sidangId);
-  } catch (e) { toast(e.message, 'err'); }
+      <dt>PDF bertandatangan</dt><dd>${f.dokumen_id ? `<a href="/api/dokumen/${f.dokumen_id}/download" target="_blank">${esc(f.dokumen_nama || 'Unduh PDF')}</a> <span class="muted small">(diunggah ${fmtTgl(f.tgl_upload)} oleh ${esc(f.diupload_nama || '—')})</span>` : '<span class="muted">Belum diunggah</span>'}</dd>
+    </dl>` : '<p class="muted">Belum ada pengiriman Srikandi untuk sidang ini.</p>';
+  return `<div class="card anim-in-3"><h3>Status Pengiriman Srikandi</h3>
+    <p class="muted small" style="margin-top:0">Keputusan sidang → kirim Srikandi (= Litmas selesai) → unggah PDF bertandatangan + nomor surat keluar. <b>Action pengiriman dilakukan PK penulis dari menu Tugas Saya</b> (tombol Kirim Srikandi pada tugasnya) sesudah peserta diputuskan; menu Sidang TPP hanya menampilkan statusnya di sini.</p>
+    ${rincian}${barisPeserta}</div>`;
 }
 async function renderSidang(v) {
   v.innerHTML = `
@@ -5425,14 +5362,14 @@ async function renderSidangDetail(v, id) {
       <a class="ghost sm btn-link" href="/api/sidang/${s.id}/laporan?unduh=1">⬇ Unduh Laporan</a>` : ''}
       ${s.pendaftaran_terbuka ? `<button class="primary sm" onclick="openAjukanKlienModal(${s.id})">+ Daftarkan dari Antrean</button>` : ''}
     </div></div>
-    ${(s.items || []).length ? `<div class="table-wrap"><table><thead><tr><th>Klien</th><th>No Permintaan Litmas</th><th>Keputusan</th><th>Tindak Lanjut</th><th>Catatan Keputusan</th><th></th></tr></thead><tbody>
-    ${s.items.map(it => `<tr>
-      <td><button class="linklike" onclick="show('profil',${it.klien_id})">${esc(it.klien_nama)}</button></td>
+    <p class="muted small">Hasil sidang tiap peserta tampil di kolom <b>Hasil Sidang</b>. Keputusan dicatat <b>Operator Sidang TPP</b> per peserta sesuai hasil sidang manusia (tombol Submit Keputusan) — PK penulis tidak mencatat keputusan kliennya sendiri.</p>
+    ${(s.items || []).length ? `<div class="table-wrap"><table><thead><tr><th>Klien</th><th>No Permintaan Litmas</th><th>Hasil Sidang</th><th>Catatan Keputusan</th><th></th></tr></thead><tbody>
+    ${s.items.map(it => { const diputuskan = ['Disetujui', 'Ditolak', 'Perlu Perbaikan'].includes(it.keputusan); return `<tr>
+      <td><button class="linklike" onclick="show('profil',${it.klien_id})">${esc(it.klien_nama)}</button>${it.jenis_usulan ? '<br><span class="muted small">Usulan ' + esc(it.jenis_usulan) + (it.asal_permohonan ? ' • asal ' + esc(it.asal_permohonan) : '') + '</span>' : ''}</td>
       <td>${esc(it.litmas_no || it.no_permintaan || '-')}</td>
-      <td>${keputusanBadge(it.keputusan)}</td>
-      <td>${esc(it.tindak_lanjut || '—')}${it.tanggal_keputusan ? '<br><span class="muted small">' + fmtTgl(it.tanggal_keputusan) + '</span>' : ''}</td>
-      <td class="small">${esc(it.catatan_keputusan || '—')}${it.jenis_usulan ? '<br><span class="muted">Usulan ' + esc(it.jenis_usulan) + (it.asal_permohonan ? ' • asal ' + esc(it.asal_permohonan) : '') + '</span>' : ''}</td>
-      <td><div class="btn-row">${bisaPutuskanSidangUI(it, s) ? `<button class="ghost sm" onclick="openKeputusanModal(${s.id}, ${it.id})">Catat Keputusan</button>` : ''}<a class="ghost sm btn-link" href="/api/sidang/${s.id}/laporan?sidang_klien_id=${it.id}" target="_blank" rel="noopener">Laporan Peserta</a></div></td></tr>`).join('')}
+      <td>${diputuskan ? keputusanBadge(it.keputusan) : '<span class="badge warn">Belum diputus</span>'}${it.tanggal_keputusan ? '<br><span class="muted small">' + fmtTgl(it.tanggal_keputusan) + '</span>' : ''}${it.tindak_lanjut ? '<br><span class="muted small">Tindak lanjut: ' + esc(it.tindak_lanjut) + '</span>' : ''}</td>
+      <td class="small">${esc(it.catatan_keputusan || '—')}</td>
+      <td><div class="btn-row">${bisaPutuskanSidangUI(it, s) ? `<button class="primary sm" onclick="openKeputusanModal(${s.id}, ${it.id})">${diputuskan ? 'Ubah Keputusan' : 'Submit Keputusan'}</button>` : ''}<a class="ghost sm btn-link" href="/api/sidang/${s.id}/laporan?sidang_klien_id=${it.id}" target="_blank" rel="noopener">Laporan Peserta</a></div></td></tr>`; }).join('')}
     </tbody></table></div>` : (s.jumlah_peserta
       ? emptyState('👥', 'Peserta caseload Anda belum terdaftar', 'Jadwal ini sudah berpeserta, tetapi belum ada peserta caseload Anda. Daftarkan Litmas lulus anev Anda dari Antrean Sidang TPP.')
       : emptyState('👥', 'Belum ada klien diajukan', 'Peserta Litmas hanya dari Antrean Sidang TPP (sudah Layak Sidang).'))}
@@ -5454,8 +5391,8 @@ async function openAjukanKlienModal(sidangId) {
       <p class="muted small">Peserta hanya Litmas <b>lulus anev</b> dari Antrean Sidang TPP${modeSimulasi() ? ' (Mode Simulasi: semua tahun wajib lulus anev nyata)' : ' (historis pasif dianggap lulus; episode aktif wajib Layak nyata)'}. PK hanya mendaftarkan Litmas caseload sendiri; satu Litmas satu pendaftaran.</p>
       <label>Kasus dalam antrean <span class="req">*</span></label>
       <select id="ajkSel" onchange="isiFormDaftarSidang()" style="margin-top:8px"><option value="">— Memuat antrean… —</option></select>
-      <label>Jenis usulan</label><input id="ajkJenisUsulan" placeholder="cth: PB / CB / CMB / Diversi">
-      <label>Asal permohonan</label><input id="ajkAsal" placeholder="cth: Lapas / Rutan / Pengadilan pemohon">
+      <label>Jenis usulan <span class="muted small">(otomatis dari registrasi)</span></label><input id="ajkJenisUsulan" readonly>
+      <label>Asal permohonan <span class="muted small">(otomatis dari registrasi)</span></label><input id="ajkAsal" readonly>
       <label>Rekomendasi PK</label><textarea id="ajkRekomendasi" rows="2"></textarea>
       <label>Deskripsi usulan</label><textarea id="ajkDeskripsi" rows="2" placeholder="Ringkasan usulan untuk sidang…"></textarea>
       <label>Kelengkapan berkas</label><select id="ajkKelengkapan"><option value="">— Pilih —</option><option>Lengkap</option><option>Belum Lengkap</option></select>
@@ -5486,9 +5423,9 @@ function isiFormDaftarSidang() {
 async function submitAjukanKlien(sidangId) {
   const litmasId = $('#ajkSel').value;
   if (!litmasId) { toast('Pilih kasus dari Antrean Sidang TPP dulu.', 'err'); return; }
+  // v1.77: jenis usulan + asal permohonan otomatis dari registrasi
+  // di server — form tidak mengirimnya lagi.
   const body = { litmas_id: Number(litmasId),
-    jenis_usulan: $('#ajkJenisUsulan').value.trim(),
-    asal_permohonan: $('#ajkAsal').value.trim(),
     rekomendasi: $('#ajkRekomendasi').value.trim(),
     deskripsi_usulan: $('#ajkDeskripsi').value.trim(),
     kelengkapan: $('#ajkKelengkapan').value };
@@ -5502,7 +5439,7 @@ async function submitAjukanKlien(sidangId) {
 function openKeputusanModal(sidangId, skId) {
   const it = (SIDANG_CUR && SIDANG_CUR.items || []).find(x => x.id === skId);
   if (!it) { toast('Peserta sidang tidak ditemukan.', 'err'); return; }
-  openModal('Catat Keputusan Sidang — ' + (it.klien_nama || ''),
+  openModal('Submit Keputusan Sidang — ' + (it.klien_nama || ''),
     `<form id="kepForm" onsubmit="event.preventDefault(); submitKeputusan(${sidangId}, ${skId})">
       <p class="muted small">Keputusan adalah <b>keputusan hasil sidang</b>; Operator TPP mencatatnya per peserta sesuai hasil sidang — sistem tidak memutuskan.</p>
       <label>Keputusan <span class="req">*</span></label><select id="mKepKeputusan">${['Diajukan', 'Disetujui', 'Ditolak', 'Ditunda', 'Perlu Perbaikan'].map(k => `<option ${it.keputusan === k ? 'selected' : ''}>${k}</option>`).join('')}</select>
@@ -7306,7 +7243,7 @@ async function renderTugasSaya(v) {
       <span class="chip">${rows.filter(t => t.status === 'BARU').length} baru • ${rows.filter(t => t.status === 'DIPROSES').length} diproses</span>
     </div>
     <div id="tugasSayaList"></div>
-    <p class="hint" style="margin-top:12px">Mulai → unggah bukti → draft + Anev → Layak → Sidang TPP. Checklist rinci di tombol Detail.</p>
+    <p class="hint" style="margin-top:12px">Mulai → unggah bukti → draft + Anev → Layak → Sidang TPP → kirim + upload laporan final Srikandi (baru Selesai). Kolom Status/Tahap menampilkan langkah berikutnya; checklist rinci di tombol Detail.</p>
   </div>`;
   renderTugasSayaTable();
 }
@@ -7324,6 +7261,7 @@ function checklistTugasHTML(t) {
   if (!pel || !pel.alur_baru) return '';
   return `<div class="langkah-tugas">
     <div class="meta"><b>${esc(pel.label)}</b>${pel.rencana_tanggal_pelaksanaan ? ' • Rencana pelaksanaan ' + fmtTgl(pel.rencana_tanggal_pelaksanaan) : ''}${pel.pemeriksa ? ' • Pemeriksa Anev ' + esc(pel.pemeriksa.nama) : ''}</div>
+    ${pel.aksi_berikutnya ? `<div class="meta"><b>Langkah berikutnya:</b> ${esc(pel.aksi_berikutnya.label)} — ${esc(pel.aksi_berikutnya.penjelasan || '')}</div>` : ''}
     <ol class="checklist-langkah">${(pel.checklist || []).map(c =>
       `<li class="${c.selesai ? 'selesai' : ''}"><span class="checklist-tanda">${c.selesai ? '✓' : '○'}</span> ${esc(c.label)}${c.keterangan ? `<span class="muted small"> — ${esc(c.keterangan)}</span>` : ''}</li>`).join('')}
     </ol>
@@ -7355,7 +7293,7 @@ function tenggatTugasHTML(t) {
 }
 function aksiTugasHTML(t) {
   const pel = t.pelaksanaan; const alurBaru = !!(pel && pel.alur_baru);
-  return `<div class="btn-row tugas-aksi-tabel">${t.litmas_id ? sprintButtonsHTML(t.litmas_id, t.sprint) : ''}${t.status === 'BARU' ? `<button class="primary sm" onclick="${alurBaru ? `openMulaiTugasModal(${t.id})` : `tugasSetStatus(${t.id}, 'DIPROSES')`}">${alurBaru ? '▶ Mulai + Unggah Bukti Pelaksanaan' : '▶ Mulai'}</button>` : ''}${t.litmas_id && !(alurBaru && t.status === 'BARU') && (t.status !== 'SELESAI' || (alurBaru && pel && !pel.laporan_draft)) ? `<button class="${alurBaru ? 'primary' : 'ghost'} sm" onclick="openLangkahTugasModal(${t.id})">${alurBaru && pel && pel.foto && pel.surat_srikandi && !pel.laporan_draft ? '📎 Unggah Draft Litmas' : '📎 Unggah Bukti Pelaksanaan'}</button>` : ''}${!t.litmas_id && t.status === 'DIPROSES' ? `<button class="primary sm" onclick="tugasSetStatus(${t.id}, 'SELESAI')">✓ Selesai</button>` : ''}${alurBaru && pel.tahap === 'ANTRIAN_TPP' ? `<button class="primary sm" onclick="show('antrian-tpp')">Daftar Sidang TPP →</button>` : ''}<button class="ghost sm" onclick="openDetailTugasModal(${t.id})">Detail</button></div>`;
+  return `<div class="btn-row tugas-aksi-tabel">${t.litmas_id ? sprintButtonsHTML(t.litmas_id, t.sprint) : ''}${t.status === 'BARU' ? `<button class="primary sm" onclick="${alurBaru ? `openMulaiTugasModal(${t.id})` : `tugasSetStatus(${t.id}, 'DIPROSES')`}">${alurBaru ? '▶ Mulai + Unggah Bukti Pelaksanaan' : '▶ Mulai'}</button>` : ''}${t.litmas_id && !(alurBaru && t.status === 'BARU') && (t.status !== 'SELESAI' || (alurBaru && pel && !pel.laporan_draft)) ? `<button class="${alurBaru ? 'primary' : 'ghost'} sm" onclick="openLangkahTugasModal(${t.id})">${alurBaru && pel && pel.foto && pel.surat_srikandi && !pel.laporan_draft ? '📎 Unggah Draft Litmas' : '📎 Unggah Bukti Pelaksanaan'}</button>` : ''}${!t.litmas_id && t.status === 'DIPROSES' ? `<button class="primary sm" onclick="tugasSetStatus(${t.id}, 'SELESAI')">✓ Selesai</button>` : ''}${alurBaru && pel.tahap === 'ANTRIAN_TPP' ? `<button class="primary sm" onclick="show('antrian-tpp')">Daftar Sidang TPP →</button>` : ''}${pel && pel.pengiriman_srikandi && pel.pengiriman_srikandi.diputuskan && pel.pengiriman_srikandi.status !== 'SELESAI' ? `<button class="primary sm" onclick="openKirimSrikandiModal(${t.id})">✉ Kirim Srikandi</button>` : ''}<button class="ghost sm" onclick="openDetailTugasModal(${t.id})">Detail</button></div>`;
 }
 function renderTugasSayaTable() {
   const el = $('#tugasSayaList'); if (!el) return;
@@ -7367,7 +7305,7 @@ function renderTugasSayaTable() {
       <td class="col-klien"><button class="linklike" onclick="show('profil',${t.klien_id})"><b>${esc(t.klien_nama || '-')}</b></button>${noRegTampil(t) ? `<br><span class="muted small">${esc(noRegTampil(t))}</span>` : ''}<span class="tugas-hp-only muted small">${esc(t.jenis_tugas || '')}${t.litmas_no_permintaan ? ' • Litmas ' + esc(t.litmas_no_permintaan) : ''}</span></td>
       <td class="col-litmas"><b>${esc(t.jenis_tugas || '-')}</b>${t.sifat_tugas === 'AD_HOC' ? ' <span class="badge slate">Ad-hoc (riwayat)</span>' : ''}${t.litmas_no_permintaan ? `<br><span class="muted small">Litmas ${esc(t.litmas_no_permintaan)}</span>` : ''}</td>
       <td class="col-tenggat">${tenggatTugasHTML(t)}</td>
-      <td class="col-status">${tugasStatusBadge(t.status)}${tahapTugasRingkas(t) ? `<br><span class="muted small">${esc(tahapTugasRingkas(t))}</span>` : ''}${t.status === 'SELESAI' && t.tgl_selesai ? `<br><span class="muted small">Selesai ${fmtTgl(t.tgl_selesai)}</span>` : ''}<span class="tugas-hp-only muted small">Tenggat ${tenggatTugasHTML(t)}</span></td>
+      <td class="col-status">${tugasStatusBadge(t.status)}${tahapTugasRingkas(t) ? `<br><span class="muted small">${esc(tahapTugasRingkas(t))}</span>` : ''}${t.pelaksanaan && t.pelaksanaan.aksi_berikutnya ? `<br><span class="small"><b>Berikutnya:</b> ${esc(t.pelaksanaan.aksi_berikutnya.label)}</span>` : ''}${t.status === 'SELESAI' && t.tgl_selesai ? `<br><span class="muted small">Selesai ${fmtTgl(t.tgl_selesai)}</span>` : ''}<span class="tugas-hp-only muted small">Tenggat ${tenggatTugasHTML(t)}</span></td>
       <td class="col-aksi">${aksiTugasHTML(t)}</td>
     </tr>`).join('')}</tbody></table></div>`;
 }
@@ -7385,6 +7323,7 @@ function openDetailTugasModal(id) {
         ${t.litmas_no_permintaan ? `<dt>Litmas</dt><dd>${esc(t.litmas_no_permintaan)}</dd>` : ''}
         <dt>Tenggat</dt><dd>${tenggatTugasHTML(t)}</dd>
         <dt>Status</dt><dd>${tugasStatusBadge(t.status)}${tahapTugasRingkas(t) ? ' ' + esc(tahapTugasRingkas(t)) : ''}${t.status === 'SELESAI' && t.tgl_selesai ? ' • Selesai ' + fmtTgl(t.tgl_selesai) : ''}</dd>
+        ${pel && pel.aksi_berikutnya ? `<dt>Langkah berikutnya</dt><dd><b>${esc(pel.aksi_berikutnya.label)}</b> — ${esc(pel.aksi_berikutnya.penjelasan || '')}</dd>` : ''}
         <dt>Sifat tugas</dt><dd>${esc(t.sifat_label || '-')}</dd>
         ${desk ? `<dt>Deskripsi</dt><dd>${esc(desk)}</dd>` : ''}
         ${t.pengingat_terakhir ? `<dt>Pengingat</dt><dd>${pengingatBadge(t.pengingat_terakhir)}${t.fonnte_aktif === 0 ? ' ' + fonnteNonaktifBadge(0) : ''}</dd>` : ''}
@@ -7536,6 +7475,73 @@ async function submitDraftLangkah(tugasId, litmasId) {
     if (!r.ok) throw new Error(d.error || 'Gagal mengunggah laporan draft');
     toast('Laporan draft versi ' + d.versi + ' terunggah — sedang diperiksa Anev oleh ' + (d.pemeriksa ? d.pemeriksa.nama : '') + '.');
     openLangkahTugasModal(tugasId);
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+// v1.77 — action pengiriman Srikandi satu pintu di Tugas Saya PK
+// penulis (Fayhsa): catat kirim, unggah PDF bertandatangan, nomor
+// surat keluar/perihal, catat selesai — hanya peserta tugas ini.
+// Menu Sidang TPP hanya menampilkan status. Gerbang server tetap
+// endpoint finalisasi existing (keputusan ada, Sidang Selesai untuk
+// kirim, PK pemilik kasus/caseload).
+function openKirimSrikandiModal(id) {
+  const t = TGS_ROWS.find(x => x.id === id);
+  const ps = t && t.pelaksanaan && t.pelaksanaan.pengiriman_srikandi;
+  if (!t || !ps) { toast('Pengiriman Srikandi tampil sesudah peserta sidang diputuskan.', 'err'); return; }
+  const terkirim = !!ps.terkirim;
+  openModal('Kirim Srikandi — ' + (t.klien_nama || ''),
+    `<div class="form">
+      <p class="muted small">Litmas <b>${esc(t.litmas_no_permintaan || '')}</b> • Sidang ${esc(ps.no_sidang || '')} ${fmtTgl(ps.tanggal_sidang)} • Hasil sidang: ${keputusanBadge(ps.keputusan)}${ps.catatan_keputusan ? ' — ' + esc(ps.catatan_keputusan) : ''}</p>
+      <p>${finalisasiBadge(ps.status)}${ps.tgl_kirim_srikandi ? ' <span class="muted small">terkirim ' + fmtTgl(ps.tgl_kirim_srikandi) + '</span>' : ''}</p>
+      <p class="small">${ps.sidang_selesai ? '✅' : '⬜'} Sidang Selesai (semua peserta diputuskan) &nbsp;•&nbsp; ${terkirim ? '✅' : '⬜'} Terkirim via Srikandi &nbsp;•&nbsp; ${ps.dokumen_id && ps.nomor_surat_keluar ? '✅' : '⬜'} PDF bertandatangan + nomor surat keluar</p>
+      <p class="hint">Pengiriman dilakukan di aplikasi Srikandi (di luar Monalisa) — di sini PK mencatat tanggal kirimnya, lalu mengunggah kembali PDF bertandatangan Kepala beserta nomor surat keluarnya. Litmas selesai di titik kirim.</p>
+      <div class="row"><label>Nomor surat keluar<input id="finNomor" value="${esc(ps.nomor_surat_keluar || '')}" placeholder="cth: B-123/PAS.5-UM.01.01/2026"></label>
+      <label>Perihal<input id="finPerihal" value="${esc(ps.perihal || '')}" placeholder="cth: Laporan Hasil Sidang TPP"></label></div>
+      <div class="btn-row"><button class="ghost sm" onclick="simpanFinalisasiTugas(${t.id})">Simpan Nomor &amp; Perihal</button></div>
+      <div class="row"><label>Upload PDF bertandatangan (dari Srikandi)<input type="file" id="finFile" accept="application/pdf"></label></div>
+      <p class="hint">Nomor + perihal dibaca otomatis dari PDF. Maks 10 MB, PDF saja.</p>
+      <div class="btn-row"><button class="ghost sm" onclick="uploadFinalisasiTugas(${t.id})">Unggah PDF Bertandatangan</button></div>
+    </div>`,
+    `<button class="ghost" onclick="closeModal()">Tutup</button>
+     ${!terkirim ? (ps.boleh_kirim
+        ? `<button class="gold" onclick="kirimSrikandiTugas(${t.id})">Catat Sudah Dikirim via Srikandi</button>`
+        : `<button class="gold" disabled title="Sidang Selesai dulu (semua peserta diputuskan) sebelum laporan dikirim.">Catat Sudah Dikirim via Srikandi</button>`) : ''}
+     ${terkirim && ps.status !== 'MENUNGGU_TTD' && ps.status !== 'SELESAI' ? `<button class="gold" onclick="updateFinalisasiTugas(${t.id}, {status:'MENUNGGU_TTD'})">Sudah Ditandatangani di Srikandi</button>` : ''}
+     ${ps.boleh_selesai ? `<button class="primary" onclick="updateFinalisasiTugas(${t.id}, {status:'SELESAI'})">Catat Pengiriman Srikandi Selesai</button>` : ''}`);
+}
+async function updateFinalisasiTugas(tugasId, body) {
+  const t = TGS_ROWS.find(x => x.id === tugasId);
+  const ps = t && t.pelaksanaan && t.pelaksanaan.pengiriman_srikandi;
+  if (!ps) return;
+  try {
+    await api('/api/sidang/' + ps.sidang_id + '/finalisasi', { method: 'PUT',
+      body: JSON.stringify({ ...body, peserta_ids: [ps.sidang_klien_id] }) });
+    toast('Pengiriman Srikandi diperbarui.');
+    closeModal();
+    if (CUR_VIEW === 'tugas-saya') await renderTugasSaya($('#appView'));
+  } catch (e) { toast(e.message, 'err'); }
+}
+function kirimSrikandiTugas(tugasId) {
+  confirmModal('Catat Sudah Dikirim via Srikandi', 'Pastikan laporan sudah dikirim melalui aplikasi Srikandi (di luar Monalisa). Monalisa hanya akan mencatat tanggal kirim hari ini dan siapa pengirimnya. Lanjutkan?', 'Ya, Sudah Dikirim', () => updateFinalisasiTugas(tugasId, { status: 'DIKIRIM_SRIKANDI' }));
+}
+async function simpanFinalisasiTugas(tugasId) {
+  await updateFinalisasiTugas(tugasId, { nomor_surat_keluar: $('#finNomor').value.trim(), perihal: $('#finPerihal').value.trim() });
+}
+async function uploadFinalisasiTugas(tugasId) {
+  const t = TGS_ROWS.find(x => x.id === tugasId);
+  const ps = t && t.pelaksanaan && t.pelaksanaan.pengiriman_srikandi;
+  const f = $('#finFile');
+  if (!ps) return;
+  if (!f || !f.files.length) { toast('Pilih file PDF bertandatangan dulu.', 'err'); return; }
+  const fd = new FormData(); fd.append('file', f.files[0]);
+  fd.append('peserta_ids', JSON.stringify([ps.sidang_klien_id]));
+  try {
+    const r = await fetch('/api/sidang/' + ps.sidang_id + '/finalisasi/upload', { method: 'POST', body: fd });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    toast('PDF bertandatangan terunggah' + (d.ekstraksi && d.ekstraksi.nomor_surat_keluar ? ' — nomor terbaca: ' + d.ekstraksi.nomor_surat_keluar : '') + '.');
+    closeModal();
+    if (CUR_VIEW === 'tugas-saya') await renderTugasSaya($('#appView'));
   } catch (e) { toast(e.message, 'err'); }
 }
 
@@ -8214,8 +8220,8 @@ function openDaftarSidangModal(litmasId) {
   openModal('Daftarkan ke Sidang TPP — ' + (a.klien_nama || ''),
     `<form id="daftarSidangForm" onsubmit="event.preventDefault(); submitDaftarSidang(${litmasId}, ${jadwalId})">
       <p class="muted small">Litmas <b>${esc(a.litmas_no || '')}</b> • Jadwal: <b>${fmtTgl(j.tanggal)}${j.waktu ? ' ' + esc(j.waktu) + ' WIB' : ''}</b> — ${esc(j.tempat || '')}</p>
-      <label>Jenis usulan</label><input id="dsJenisUsulan" value="${esc(a.litmas_jenis || '')}">
-      <label>Asal permohonan</label><input id="dsAsal" value="${esc(a.litmas_pemohon || '')}">
+      <label>Jenis usulan <span class="muted small">(otomatis dari registrasi)</span></label><input id="dsJenisUsulan" value="${esc(a.litmas_jenis || '')}" readonly>
+      <label>Asal permohonan <span class="muted small">(otomatis dari registrasi)</span></label><input id="dsAsal" value="${esc(a.litmas_pemohon || '')}" readonly>
       <label>Rekomendasi PK</label><textarea id="dsRekomendasi" rows="2">${esc(a.litmas_rekomendasi || '')}</textarea>
       <label>Deskripsi usulan</label><textarea id="dsDeskripsi" rows="2" placeholder="Ringkasan usulan untuk sidang…"></textarea>
       <label>Kelengkapan berkas</label><select id="dsKelengkapan"><option value="">— Pilih —</option><option ${a.litmas_kelengkapan === 'Lengkap' ? 'selected' : ''}>Lengkap</option><option ${a.litmas_kelengkapan === 'Belum Lengkap' ? 'selected' : ''}>Belum Lengkap</option></select>
@@ -8223,9 +8229,9 @@ function openDaftarSidangModal(litmasId) {
     `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('daftarSidangForm').requestSubmit()">Daftarkan Peserta</button>`);
 }
 async function submitDaftarSidang(litmasId, jadwalId) {
+  // v1.77: jenis usulan + asal permohonan otomatis dari registrasi
+  // di server — form tidak mengirimnya lagi.
   const body = { litmas_id: litmasId,
-    jenis_usulan: $('#dsJenisUsulan').value.trim(),
-    asal_permohonan: $('#dsAsal').value.trim(),
     rekomendasi: $('#dsRekomendasi').value.trim(),
     deskripsi_usulan: $('#dsDeskripsi').value.trim(),
     kelengkapan: $('#dsKelengkapan').value };
