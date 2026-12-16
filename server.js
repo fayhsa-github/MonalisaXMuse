@@ -7821,6 +7821,90 @@ app.post('/api/klien', requireAuth, requireRegistrasi('klien', 'buat'), (req, re
     res.status(400).json({ error: 'Gagal menyimpan data klien. Coba lagi atau hubungi Admin TU.' });
   }
 });
+// v1.82 — Ubah Data Klien (identitas) dari list Registrasi lewat
+// Wizard Registrasi mode ubah. Sebelumnya identitas klien yang
+// sudah terdaftar tidak punya jalur ubah sama sekali (wizard hanya
+// membuat klien baru / menampilkan ringkasan baca-saja); endpoint
+// ini satu-satunya pintu ubah identitas, khusus Bagian Registrasi
+// (Kasubsi Registrasi/Operator Registrasi) + Admin TU — lantai
+// requireRegistrasi menolak Kepala/Kasi/Kasubsi lain/PK biasa
+// walau matriks lama memberi klien/ubah ke PK. Whitelist hanya
+// field identitas form Data Klien wizard: nomor registrasi/nomor
+// lama/status/program/PK/perkara TIDAK bisa diubah dari sini
+// (perkara tetap PUT /perkara + Assign/Ubah Assign existing),
+// jadi mengubah data tidak membuat klien duplikat dan nomor
+// registrasi tidak pernah berubah. NIK bentrok klien lain ditolak
+// 409 seperti pembuatan klien. Nomor HP berubah: nomor lama masuk
+// riwayat (pola v1.59), tidak hilang.
+const FIELD_IDENTITAS_KLIEN_V182 = [
+  'nama', 'nik', 'tempat_lahir', 'tgl_lahir', 'jenis_kelamin',
+  'kewarganegaraan', 'agama', 'pekerjaan', 'pendidikan_terakhir',
+  'minat_bakat', 'kategori', 'no_hp', 'residivis', 'riwayat_medis',
+  'alamat', 'kelurahan_id',
+];
+app.put('/api/klien/:id', requireAuth, requireRegistrasi('klien', 'ubah'), (req, res) => { // v1.82 Ubah Data identitas khusus Bagian Registrasi/Admin TU
+  const k = getKlienUntukRegistrasi(req.user, req.params.id);
+  if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
+  if (k === 'forbidden') return res.status(403).json({ error: 'Klien ini bukan beban kasus Anda / bukan seksi Anda' });
+  if (k.arsip_pada) return res.status(409).json({ error: 'Klien ini terarsip — pulihkan dulu dari menu Arsip sebelum datanya diubah.' });
+  const b = req.body || {};
+  if (b.nama !== undefined && !String(b.nama || '').trim())
+    return res.status(400).json({ error: 'Nama lengkap wajib diisi.' });
+  if (b.kategori !== undefined && !['Dewasa', 'Anak'].includes(b.kategori))
+    return res.status(400).json({ error: 'Kategori harus Dewasa atau Anak.' });
+  if (b.jenis_kelamin !== undefined && b.jenis_kelamin && !['L', 'P'].includes(b.jenis_kelamin))
+    return res.status(400).json({ error: 'Jenis kelamin harus L atau P.' });
+  if (b.tgl_lahir && !tglISOValid(String(b.tgl_lahir).slice(0, 10)))
+    return res.status(400).json({ error: 'Tanggal lahir tidak valid — pakai format tanggal yang benar.' });
+  const nikBaru = b.nik === undefined ? undefined : (String(b.nik || '').trim() || null);
+  if (nikBaru) {
+    const bentrok = db.prepare('SELECT id, nama, no_registrasi, no_register_lama, kategori FROM klien WHERE nik=? AND id<>?').get(nikBaru, k.id);
+    if (bentrok) return res.status(409).json({ error: 'NIK sudah terdaftar untuk klien lain (' + bentrok.nama + ') — satu orang satu klien, periksa NIK-nya.' });
+  }
+  const sets = [], vals = [], diubah = [];
+  for (const f of FIELD_IDENTITAS_KLIEN_V182) {
+    if (b[f] === undefined) continue;
+    let nilai;
+    if (f === 'nama') nilai = String(b.nama).trim();
+    else if (f === 'nik') nilai = nikBaru;
+    else if (f === 'tgl_lahir') nilai = b.tgl_lahir ? String(b.tgl_lahir).slice(0, 10) : null;
+    else if (f === 'residivis') nilai = toIntBool(b.residivis) ?? 0;
+    else if (f === 'kelurahan_id') nilai = b.kelurahan_id ? sid(b.kelurahan_id) : null;
+    else nilai = b[f] == null ? null : (String(b[f]).trim() || null);
+    sets.push(`${f}=?`); vals.push(nilai); diubah.push(f);
+  }
+  // Kelurahan menentukan kecamatan/kota/provinsi (satu aturan dengan
+  // pembuatan klien v1.48); kelurahan dikosongkan = wilayah ikut kosong.
+  if (b.kelurahan_id !== undefined) {
+    const wilayah = wilayahDariKelurahanId(b.kelurahan_id);
+    sets.push('kecamatan_id=?', 'kota_id=?', 'provinsi_id=?');
+    vals.push(wilayah ? sid(wilayah.kecamatan_id) : null,
+      wilayah ? sid(wilayah.kota_id) : null,
+      wilayah ? sid(wilayah.provinsi_id) : null);
+  }
+  if (!diubah.length) return res.status(400).json({ error: 'Tidak ada data klien yang diubah' });
+  const hpLama = String(k.no_hp || '').trim();
+  const hpBaru = b.no_hp === undefined ? hpLama : String(b.no_hp || '').trim();
+  jalankanTransaksi(() => {
+    db.prepare(`UPDATE klien SET ${sets.join(', ')}, updated_at=datetime('now','localtime') WHERE id=?`).run(...vals, k.id);
+    // v1.59 — nomor HP lama tidak pernah dihapus: masuk riwayat.
+    if (hpBaru && hpBaru !== hpLama) {
+      try {
+        if (hpLama) {
+          const adaLama = db.prepare("SELECT id FROM riwayat_no_hp_klien WHERE klien_id IN (?, ?||'.0') AND TRIM(no_hp)=? LIMIT 1").get(String(k.id), String(k.id), hpLama);
+          if (!adaLama) db.prepare('INSERT INTO riwayat_no_hp_klien (klien_id, no_hp, sumber, aktif, dicatat_oleh) VALUES (?,?,?,?,?)')
+            .run(sid(k.id), hpLama, 'Data awal', 0, null);
+        }
+        db.prepare("UPDATE riwayat_no_hp_klien SET aktif=0 WHERE klien_id IN (?, ?||'.0')").run(String(k.id), String(k.id));
+        db.prepare('INSERT INTO riwayat_no_hp_klien (klien_id, no_hp, sumber, aktif, dicatat_oleh) VALUES (?,?,?,?,?)')
+          .run(sid(k.id), hpBaru, 'Ubah Data Registrasi', 1, sid(req.user.id));
+      } catch (e) { /* tabel riwayat belum ada di DB sangat lama: no_hp tetap tersimpan */ }
+    }
+  });
+  logAkt(k.id, req.user.id, 'Data klien diperbarui', 'Field diubah: ' + diubah.join(', ') + ' (Ubah Data Registrasi, nomor registrasi tetap)');
+  const segar = db.prepare('SELECT id, no_registrasi, no_register_lama FROM klien WHERE id=?').get(k.id);
+  res.json({ ok: true, id: segar.id, diubah, no_registrasi: segar.no_registrasi, no_register_lama: segar.no_register_lama });
+});
 // v1.57 — Ubah Data Perkara klien yang sudah terdaftar (modal di
 // Profil Klien 360): hanya field perkara yang dipakai Bapas
 // (FIELD_PERKARA_KLIEN_V157), hanya Bagian Registrasi/Admin TU.

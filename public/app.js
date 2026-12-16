@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.81';
+const APP_VERSION = 'v1.82';
 // v1.46 — identitas instansi (Multi-Bapas) dari config server
 // (window.INSTANSI, disajikan sebelum app.js; pola hari-libur-skb).
 // Semua teks/kop/footer/wilayah/peta membaca dari sini — tidak ada
@@ -6611,7 +6611,7 @@ const REG_WIZ_STEPS = ['Data Klien', 'Penjamin', 'Assign Layanan + Penunjukan PK
 let REGW = null;
 function freshRegW() {
   return {
-    regId: null, loaded: false, step: 0, klienId: null, klien: null, modeKlien: 'baru',
+    regId: null, loaded: false, step: 0, klienId: null, klien: null, modeKlien: 'baru', modeUbah: false, // v1.82 mode Ubah Data dari list Registrasi
     jenisMasuk: 'PERMINTAAN_LITMAS', tglDiterima: todayISO(0), pemohon: '', petugas: (ME && ME.nama) || '', catatan: '',
     // v1.22 — dasar hukum registrasi klien aktif (Q2/Q3/Q4) + jembatan finalisasi.
     dasarHukum: { jenis: 'SK_PB', nomor: '', tanggal: '', penerbit: '', dokumenId: '' },
@@ -6729,7 +6729,7 @@ function renderRegistrasiTable() {
     <td><b>${esc(r.klien_nama || '—')}</b></td><td>${esc(noRegTampil(r) || '—')}</td>
     <td>${esc(JENIS_MASUK_LABEL[r.jenis_masuk] || r.jenis_masuk || '-')}</td>
     <td>${regTahapBadge(r.tahap)}</td><td>${esc(r.petugas_penerima || '-')}</td>
-    <td><div class="btn-row">${bisaBagianRegistrasi() && !['SELESAI', 'DITOLAK'].includes(r.tahap) ? `<button class="primary sm" onclick="event.stopPropagation(); regLanjutkan(${r.id})">Lanjutkan →</button>` : ''}<button class="ghost sm" onclick="event.stopPropagation(); show('registrasi', ${r.id})">Lihat</button></div></td></tr>`).join('')}
+    <td><div class="btn-row">${bisaBagianRegistrasi() && !['SELESAI', 'DITOLAK'].includes(r.tahap) ? `<button class="primary sm" onclick="event.stopPropagation(); regLanjutkan(${r.id})">Lanjutkan →</button>` : ''}${bisaBagianRegistrasi() && r.klien_id ? `<button class="ghost sm" onclick="event.stopPropagation(); regUbahData(${r.id})">Ubah Data</button>` : ''}<button class="ghost sm" onclick="event.stopPropagation(); show('registrasi', ${r.id})">Lihat</button></div></td></tr>`).join('')}
   </tbody></table></div>`;
 }
 function regStepForTahap(tahap, hasKlien) {
@@ -6746,7 +6746,15 @@ function regStepForTahap(tahap, hasKlien) {
 function regLanjutkan(id) {
   const r = (REG_ROWS || []).find(x => x.id === id) || (REG_CUR && REG_CUR.id === id ? REG_CUR : null);
   const hasKlien = r ? !!(r.klien_id || (r.klien && r.klien.id)) : false;
-  show('registrasi-wizard', { id, step: r ? regStepForTahap(r.tahap, hasKlien) : 0 });
+  show('registrasi-wizard', { id, step: r ? regStepForTahap(r.tahap, hasKlien) : 0, ubah: false });
+}
+// v1.82 — Ubah Data dari list Registrasi (khusus Bagian Registrasi):
+// wizard yang sama terbuka terisi data klien/penjamin/layanan
+// registrasi ini dalam mode ubah (tab bebas diklik, simpan per tab
+// lewat jalur existing; tanpa klien/episode duplikat).
+function regUbahData(id) {
+  if (!bisaBagianRegistrasi()) { toast('Ubah Data hanya untuk Bagian Registrasi.', 'err'); return; }
+  show('registrasi-wizard', { id, step: 0, ubah: true });
 }
 
 /* ---------- Detail Registrasi ---------- */
@@ -6801,6 +6809,7 @@ async function renderRegWizard(v, arg) {
   else if (a.id && (!REGW || REGW.regId !== a.id)) { REGW = freshRegW(); REGW.regId = a.id; REGW.step = Math.min(a.step || 0, 2); }
   else if (!REGW) { REGW = freshRegW(); }
   if (a.step !== undefined && !a.fresh) REGW.step = Math.min(a.step, 2); // v1.68 langkah lama Penunjukan PK = langkah Assign
+  if (a.ubah !== undefined) REGW.modeUbah = !!a.ubah; // v1.82 refresh tanpa arg ubah mempertahankan mode
   if (REGW.regId && !REGW.loaded) {
     try {
       const r = await api('/api/registrasi/' + REGW.regId);
@@ -6826,7 +6835,16 @@ async function renderRegWizard(v, arg) {
       REGW.layanan = r.kedudukan || (r.klien && r.klien.kedudukan) || [];
       if (REGW.klienId && !REGW.klien) { try { REGW.klien = await api('/api/klien/' + REGW.klienId); } catch (e) {} }
       if (REGW.klienId && !REGW.penjamin.length) await regWizLoadPenjamin();
-      if (REGW.klienId && REGW.step >= 2 && !REGW.layanan.length) await regWizLoadKedudukan();
+      if (REGW.klienId && (REGW.step >= 2 || REGW.modeUbah) && !REGW.layanan.length) await regWizLoadKedudukan();
+      // v1.82 — mode ubah: detail klien segar satu sumber untuk
+      // prefill Data Klien + daftar penjamin/layanan yang sama.
+      if (REGW.modeUbah && REGW.klienId) {
+        try {
+          REGW.klien = await api('/api/klien/' + REGW.klienId);
+          REGW.penjamin = REGW.klien.penjamin || REGW.penjamin;
+          REGW.layanan = REGW.klien.kedudukan || REGW.layanan;
+        } catch (e) { /* data registrasi yang sudah termuat tetap dipakai */ }
+      }
       if (REGW.layanan.length && !REGW.layananTerakhir) {
         const last = REGW.layanan[REGW.layanan.length - 1];
         REGW.layananTerakhir = { jenis_layanan: last.jenis, program: last.program, tahap: last.tahap, kedudukan_id: last.id, litmas_id: last.litmas_id || null, jadwal_id: null, deadline: null };
@@ -6835,16 +6853,20 @@ async function renderRegWizard(v, arg) {
   }
   v.innerHTML = `
   <div class="card anim-in-1">
-    <div class="card-head"><div><h2>Wizard Registrasi ${REGW.regId ? '— #' + REGW.regId : '(Baru)'}</h2>
-    <p class="muted" style="margin:0">Tab bebas diklik; isian tidak hilang.</p></div>
+    <div class="card-head"><div><h2>${REGW.modeUbah ? 'Ubah Data Registrasi' : 'Wizard Registrasi'} ${REGW.regId ? '— #' + REGW.regId : '(Baru)'}</h2>
+    <p class="muted" style="margin:0">${REGW.modeUbah && REGW.klien ? esc(REGW.klien.nama) + ' (' + esc(noRegTampil(REGW.klien) || '-') + ') — tab bebas diklik; simpan per tab, nomor registrasi tidak berubah.' : 'Tab bebas diklik; isian tidak hilang.'}</p></div>
     <button class="ghost" onclick="show('registrasi', undefined, {kembali:true})">← Kembali ke Antrean</button></div>
     <div class="wizard-steps">${REG_WIZ_STEPS.map((s, i) => `<div class="wz-step ${i < REGW.step ? 'done' : i === REGW.step ? 'current' : ''}"><div class="wz-dot" onclick="regWizGo(${i})">${i < REGW.step ? '✓' : i + 1}</div><div class="wz-label">${s}</div></div>`).join('')}</div>
     <div class="wizard-body">${regWizStepHTML(REGW.step)}</div>
     <div class="wizard-foot">
       <button class="ghost" ${REGW.step === 0 ? 'disabled style="visibility:hidden"' : ''} onclick="regWizGo(${REGW.step - 1})">← Kembali</button>
-      ${REGW.step === 0 ? `<button class="primary" onclick="regWizNext1()">Lanjut: Penjamin →</button>`
-        : REGW.step === 1 ? `<button class="primary" onclick="regWizNext2()">Lanjut: Assign Layanan + Penunjukan PK →</button>`
-        : `<button class="gold" onclick="regWizFinish()">✓ Penunjukan PK &amp; Selesaikan Registrasi</button>`}
+      ${REGW.modeUbah
+        ? (REGW.step === 0 ? `<button class="primary" onclick="regWizNext1()">Simpan Data Klien &amp; Lanjut: Penjamin →</button>`
+          : REGW.step === 1 ? `<button class="primary" onclick="regWizNext2()">Lanjut: Assign Layanan →</button>`
+          : `<span class="btn-row"><button class="ghost" onclick="regWizSelesaiUbah()">Selesai — Kembali ke Antrean</button><button class="gold" onclick="regWizSimpanUbahPenyerahan()">✓ Simpan Penyerahan Berkas</button></span>`)
+        : (REGW.step === 0 ? `<button class="primary" onclick="regWizNext1()">Lanjut: Penjamin →</button>`
+          : REGW.step === 1 ? `<button class="primary" onclick="regWizNext2()">Lanjut: Assign Layanan + Penunjukan PK →</button>`
+          : `<button class="gold" onclick="regWizFinish()">✓ Penunjukan PK &amp; Selesaikan Registrasi</button>`)}
     </div>
   </div>`;
   if (REGW._pulihkanDraft) { REGW._pulihkanDraft = false; regWizPulihkanDraft(); }
@@ -6996,8 +7018,46 @@ function regWizModeKlienHTML() {
     <button type="button" class="${mode === 'ada' ? 'primary' : 'ghost'}" onclick="REGW.modeKlien='ada'; refreshRegWizard()">Klien sudah ada</button>
   </div>`;
 }
+// v1.82 — form Data Klien satu sumber: klien baru (kosong) dan
+// mode Ubah Data (terisi data klien registrasi ini). Field + id
+// sama persis, jadi payload simpan yang sama dipakai keduanya.
+function regWizKlienFormHTML(k) {
+  const v = k || {};
+  const lahir = v.tgl_lahir ? String(v.tgl_lahir).slice(0, 10) : '';
+  const residivis = v.residivis === 1 || v.residivis === '1' || v.residivis === true;
+  return `<div class="section-label" style="margin-top:0">Identitas</div>
+  <div class="form-grid">
+    <div><label>Nama lengkap <span class="req">*</span></label><input id="wNama" placeholder="Nama lengkap klien" autocomplete="off" value="${esc(v.nama || '')}"${k ? '' : ` oninput="debounced('w-nama', () => saranNamaWizard('wNama','wNamaSaran'), 350)"`}><div id="wNamaSaran"></div></div>
+    <div><label>NIK</label><input id="wNik" placeholder="16 digit NIK" maxlength="16" value="${esc(v.nik || '')}"></div>
+    <div><label>Tempat lahir</label><input id="wTempatLahir" placeholder="cth: Jakarta" value="${esc(v.tempat_lahir || '')}"></div>
+    <div><label>Tanggal lahir</label><input id="wLahir" type="date" value="${esc(lahir)}" onchange="perbaruiUmurOtomatis('wLahir','wUmurInfo','wKategori')"><p class="hint" id="wUmurInfo">${lahir ? 'Umur: ' + esc(umurLabel(lahir)) : 'Umur terisi otomatis dari tanggal lahir.'}</p></div>
+    <div><label>Jenis kelamin</label><select id="wJk"><option value="L" ${v.jenis_kelamin === 'P' ? '' : 'selected'}>Laki-laki</option><option value="P" ${v.jenis_kelamin === 'P' ? 'selected' : ''}>Perempuan</option></select></div>
+    <div><label>Kewarganegaraan</label><input id="wKewarganegaraan" placeholder="cth: Indonesia" value="${esc(v.kewarganegaraan || (k ? '' : 'Indonesia'))}"></div>
+    <div><label>Agama</label><select id="wAgama">${agamaOptions(v.agama || '')}</select></div>
+    <div><label>Pekerjaan</label><input id="wPekerjaan" placeholder="Pilih / ketik pekerjaan" list="dl-pekerjaan" value="${esc(v.pekerjaan || '')}"></div>
+    <div><label>Pendidikan terakhir</label><input id="wPendidikan" placeholder="Pilih / ketik pendidikan" list="dl-pendidikan" value="${esc(v.pendidikan_terakhir || '')}"></div>
+    <div><label>Minat dan bakat</label><input id="wMinatBakat" placeholder="cth: Otomotif / Menjahit" value="${esc(v.minat_bakat || '')}"></div>
+    <div><label>Kategori <span class="req">*</span></label><select id="wKategori"><option ${v.kategori === 'Anak' ? '' : 'selected'}>Dewasa</option><option ${v.kategori === 'Anak' ? 'selected' : ''}>Anak</option></select><p class="hint">Mengikuti umur otomatis bila tanggal lahir diisi.</p></div>
+    <div><label>No HP klien</label><input id="wHp" placeholder="08xxxxxxxxxx" value="${esc(v.no_hp || '')}"></div>
+    <div><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="wResidivis" ${residivis ? 'checked' : ''}> Residivis (tanda R)</label><p class="hint">Dicentang bila klien pernah menjalani pidana sebelumnya.</p></div>
+    <div class="full"><label>Riwayat medis / kesehatan</label><textarea id="wRiwayatMedis" rows="2" placeholder="cth: Asma, diabetes — obat rutin… (kosongkan bila tidak ada)">${esc(v.riwayat_medis || '')}</textarea></div>
+  </div>
+  <div class="section-label">Alamat</div>
+  <div class="form-grid">
+    <div><label>Kelurahan</label><select id="wKel" onchange="perbaruiWilayahOtomatis('wKel','wWilayahInfo')">${opt(REFS.kelurahan, v.kelurahan_id || '')}</select><p class="hint" id="wWilayahInfo">${esc(wilayahOtomatisTeks(wilayahDariKelurahan(v.kelurahan_id)))}</p></div>
+    <div class="full"><label>Alamat jalan</label><input id="wAlamat" placeholder="Jl. … No. …, RT/RW" value="${esc(v.alamat || '')}"></div>
+  </div>`;
+}
 function regWizStep1HTML() {
   const k = REGW.klien;
+  if (k && REGW.modeUbah) {
+    // v1.82 — mode Ubah Data: form terisi, simpan memperbarui klien
+    // yang sama (nomor registrasi tetap, tanpa klien duplikat).
+    return `<div class="ok"><b>Ubah Data Klien:</b> ${esc(k.nama)} (${esc(noRegTampil(k) || '-')}) • ${esc(k.kategori || '-')} • ${programLabel(k.jenis_program)} • Status: ${esc(k.status || '-')}</div>
+    <p class="hint">Nomor registrasi tidak berubah. Perkara &amp; program diubah di tab Assign Layanan.</p>
+    ${regWizKlienFormHTML(k)}
+    <p><button class="primary" onclick="regWizSimpanUbahKlien(false)">Simpan Data Klien</button></p>`;
+  }
   if (k) {
     return `<div class="ok"><b>Klien terikat pada registrasi ini:</b> ${esc(k.nama)} (${esc(noRegTampil(k) || '-')}) • ${esc(k.kategori || '-')} • ${programLabel(k.jenis_program)} • Status: ${esc(k.status || '-')}</div>
     <p class="hint">Satu klien satu nomor register.</p>
@@ -7010,28 +7070,7 @@ function regWizStep1HTML() {
   }
   return `${regWizModeKlienHTML()}
   <p class="muted">Penyerahan berkas diisi di Assign Layanan.</p>
-  <div class="section-label" style="margin-top:0">Identitas</div>
-  <div class="form-grid">
-    <div><label>Nama lengkap <span class="req">*</span></label><input id="wNama" placeholder="Nama lengkap klien" autocomplete="off" oninput="debounced('w-nama', () => saranNamaWizard('wNama','wNamaSaran'), 350)"><div id="wNamaSaran"></div></div>
-    <div><label>NIK</label><input id="wNik" placeholder="16 digit NIK" maxlength="16"></div>
-    <div><label>Tempat lahir</label><input id="wTempatLahir" placeholder="cth: Jakarta"></div>
-    <div><label>Tanggal lahir</label><input id="wLahir" type="date" onchange="perbaruiUmurOtomatis('wLahir','wUmurInfo','wKategori')"><p class="hint" id="wUmurInfo">Umur terisi otomatis dari tanggal lahir.</p></div>
-    <div><label>Jenis kelamin</label><select id="wJk"><option value="L">Laki-laki</option><option value="P">Perempuan</option></select></div>
-    <div><label>Kewarganegaraan</label><input id="wKewarganegaraan" placeholder="cth: Indonesia" value="Indonesia"></div>
-    <div><label>Agama</label><select id="wAgama">${agamaOptions('')}</select></div>
-    <div><label>Pekerjaan</label><input id="wPekerjaan" placeholder="Pilih / ketik pekerjaan" list="dl-pekerjaan"></div>
-    <div><label>Pendidikan terakhir</label><input id="wPendidikan" placeholder="Pilih / ketik pendidikan" list="dl-pendidikan"></div>
-    <div><label>Minat dan bakat</label><input id="wMinatBakat" placeholder="cth: Otomotif / Menjahit"></div>
-    <div><label>Kategori <span class="req">*</span></label><select id="wKategori"><option>Dewasa</option><option>Anak</option></select><p class="hint">Mengikuti umur otomatis bila tanggal lahir diisi.</p></div>
-    <div><label>No HP klien</label><input id="wHp" placeholder="08xxxxxxxxxx"></div>
-    <div><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="wResidivis"> Residivis (tanda R)</label><p class="hint">Dicentang bila klien pernah menjalani pidana sebelumnya.</p></div>
-    <div class="full"><label>Riwayat medis / kesehatan</label><textarea id="wRiwayatMedis" rows="2" placeholder="cth: Asma, diabetes — obat rutin… (kosongkan bila tidak ada)"></textarea></div>
-  </div>
-  <div class="section-label">Alamat</div>
-  <div class="form-grid">
-    <div><label>Kelurahan</label><select id="wKel" onchange="perbaruiWilayahOtomatis('wKel','wWilayahInfo')">${opt(REFS.kelurahan)}</select><p class="hint" id="wWilayahInfo">Kecamatan, kota/kabupaten, dan provinsi terisi otomatis dari kelurahan.</p></div>
-    <div class="full"><label>Alamat jalan</label><input id="wAlamat" placeholder="Jl. … No. …, RT/RW"></div>
-  </div>
+  ${regWizKlienFormHTML(null)}
   <p class="hint">Perkara &amp; program diisi sekali di Assign Layanan.</p>
   <p class="hint">NIK sudah terdaftar: pakai klien lama.</p>`;
 }
@@ -7056,7 +7095,28 @@ function regWizKlienPayload() {
     pk_id: null, asesmen_risiko: 'Rendah', catatan: REGW.catatan || null,
   };
 }
+// v1.82 — simpan Data Klien mode Ubah Data: payload form wizard yang
+// sama, tanpa field yang bukan identitas (PK/risiko/catatan/
+ // penyerahan tidak ikut menimpa); server hanya menerima whitelist
+// identitas dan nomor registrasi tidak pernah berubah.
+async function regWizSimpanUbahKlien(lanjut) {
+  if (!REGW.klienId) { toast('Klien registrasi ini belum terikat.', 'err'); return; }
+  const b = regWizKlienPayload();
+  delete b.pk_id; delete b.asesmen_risiko; delete b.catatan;
+  delete b.jenis_penyerahan; delete b.lokasi_serah_terima;
+  if (!b.nama) { toast('Nama lengkap wajib diisi.', 'err'); return; }
+  try {
+    const d = await api('/api/klien/' + REGW.klienId, { method: 'PUT', body: JSON.stringify(b) });
+    REGW.klien = await api('/api/klien/' + REGW.klienId);
+    REGW.penjamin = REGW.klien.penjamin || REGW.penjamin;
+    REGW.layanan = REGW.klien.kedudukan || REGW.layanan;
+    toast('Data klien diperbarui — nomor registrasi tetap ' + (noRegTampil(REGW.klien) || (d && d.no_registrasi) || '-') + '.');
+    if (lanjut) REGW.step = 1;
+    refreshRegWizard();
+  } catch (e) { toast(e.message, 'err'); }
+}
 async function regWizNext1() {
+  if (REGW.modeUbah) { await regWizSimpanUbahKlien(true); return; }
   if (REGW.klienId) { REGW.step = 1; refreshRegWizard(); return; }
   if ((REGW.modeKlien || 'baru') === 'ada') {
     const kid = pickedKlien('wKlienAda');
@@ -7151,7 +7211,7 @@ function regWizStep2HTML() {
     <div class="meta">Hubungan: ${esc(p.hubungan || '-')} • No HP: ${esc(p.no_telp || '-')}</div>
     <div class="meta">Alamat: ${esc(p.alamat || '-')}${penjaminKelKec(p) ? ' • ' + esc(penjaminKelKec(p)) : ''}</div>
     <div class="meta">${[p.agama, p.pendidikan_terakhir, p.pekerjaan].filter(Boolean).map(esc).join(' • ') || '-'}${p.tempat_lahir || p.tgl_lahir ? ' • Lahir: ' + esc([p.tempat_lahir, p.tgl_lahir ? fmtTgl(p.tgl_lahir) : ''].filter(Boolean).join(', ')) : ''}${p.no_ktp ? ' • KTP ' + esc(p.no_ktp) : ''}</div></div>
-    ${(p.status || 'Aktif') === 'Aktif' ? '<span class="badge">Dipakai</span>' : `<button type="button" class="primary sm" onclick="regWizPakaiPenjamin(${p.id})">Pakai penjamin ini</button>`}</div>`).join('')}
+    <span class="btn-row">${REGW.modeUbah ? `<button type="button" class="ghost sm" onclick="openUbahPenjaminModal(${REGW.klienId}, ${p.id})">Ubah</button>` : ''}${(p.status || 'Aktif') === 'Aktif' ? '<span class="badge">Dipakai</span>' : `<button type="button" class="primary sm" onclick="regWizPakaiPenjamin(${p.id})">Pakai penjamin ini</button>`}</span></div>`).join('')}
   <p class="hint">Penjamin lama terpilih jadi aktif; riwayat lain tetap tersimpan.</p>` : '<p class="muted small">Belum ada penjamin — daftarkan penjamin baru di bawah.</p>'}
   ${adaAktif ? '<div class="ok"><b>Penjamin aktif sudah ada</b> — lanjut Assign Layanan.</div>' : ''}
   </div>
@@ -7202,6 +7262,7 @@ async function regWizSkipPenjamin() {
   } catch (e) { toast(e.message, 'err'); }
 }
 async function regWizNext2() {
+  if (REGW.modeUbah) { REGW.step = 2; refreshRegWizard(); return; } // v1.82 tab bebas, tanpa gerbang penjamin wajib
   if (regWizPerluPenjamin() && !(REGW.penjamin || []).some(p => (p.status || 'Aktif') === 'Aktif') && !REGW.penjaminSkipped) { toast('Program integrasi wajib minimal 1 penjamin aktif. Pilih penjamin existing atau daftarkan penjamin baru dulu.', 'err'); return; }
   REGW.step = 2; refreshRegWizard(); // tahap PENJAMIN otomatis dari penjamin/lewati
 }
@@ -7282,7 +7343,32 @@ function litmasBerjalanKlienUI(k) {
     ['Masuk', 'Diproses'].includes(l.status)
     && (!l.dianggap_selesai || l.pk_id));
 }
+// v1.82 — tab Assign Layanan mode Ubah Data: penyerahan berkas bisa
+// diubah + layanan yang sudah ter-assign diubah lewat Ubah Assign
+// Layanan existing. TIDAK ada form assign baru/penunjukan PK di sini
+// supaya mengubah data tidak membuat episode/tugas duplikat; tambah
+// layanan baru tetap lewat Lanjutkan / Registrasi Baru.
+function regWizStep3UbahHTML() {
+  const k = REGW.klien || { nama: '(klien belum dipilih)', kategori: 'Dewasa' };
+  const layanan = REGW.layanan || [];
+  return `${regWizPenerimaanHTML()}
+  <p><button class="primary" onclick="regWizSimpanUbahPenyerahan()">Simpan Penyerahan Berkas</button></p>
+  <div class="section-label">2. Layanan yang Di-assign</div>
+  <p class="muted">Klien: <b>${esc(k.nama)}</b> (${esc(noRegTampil(k) || '-')}) • Kategori: <b>${esc(k.kategori || '-')}</b></p>
+  ${layanan.length ? layanan.map(x => `<div class="list-row"><div class="grow"><b>${esc(x.jenis || '-')}</b> — ${esc(programLabel(x.program))}<div class="meta">${esc(TAHAP_LABEL[x.tahap] || x.tahap || '')} • ${fmtTgl(x.tgl_mulai)} s.d. ${fmtTgl(x.tgl_akhir)} • PK: ${esc(x.pk_nama || '-')}</div></div><span class="badge ${(x.status_turunan || x.status) === 'Aktif' ? '' : 'slate'}">${esc(x.status_turunan || x.status || 'Aktif')}</span>${bisaUbahAssignLayanan() && x.status === 'Aktif' && !x.legacy_json && !x.no_register_lama ? `<button class="ghost sm" onclick="openUbahAssignModal(${k.id}, ${x.id})">Ubah Assign Layanan</button>` : ''}</div>`).join('')
+    : '<p class="muted small">Belum ada layanan yang di-assign pada klien ini.</p>'}
+  <p class="hint">Ubah Assign Layanan hanya selama alur belum berjalan (PK belum ditunjuk/surat belum terbit) — sesudah itu riwayat tidak diutak-atik. Tambah layanan baru lewat Lanjutkan pada list Registrasi, bukan dari Ubah Data.</p>`;
+}
+async function regWizSimpanUbahPenyerahan() {
+  try {
+    await regWizSimpanPenerimaan(); // jalur existing PUT registrasi
+    toast('Penyerahan berkas diperbarui.');
+    refreshRegWizard();
+  } catch (e) { toast(e.message, 'err'); }
+}
+function regWizSelesaiUbah() { REGW = null; show('registrasi'); }
 function regWizStep3HTML() {
+  if (REGW.modeUbah) return regWizStep3UbahHTML(); // v1.82
   const k = REGW.klien || { nama: '(klien belum dipilih)', kategori: 'Dewasa', litmas: [] };
   const belumKlien = !REGW.klien;
   const f = REGW.layananForm;
@@ -7974,8 +8060,9 @@ function openPenjaminModal(kid) {
     `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('penjaminForm').requestSubmit()">Simpan Penjamin</button>`);
 }
 function openUbahPenjaminModal(kid, pid) {
-  const pj = ((CUR_KLIEN && CUR_KLIEN.penjamin) || []).find(x => Number(x.id) === Number(pid));
-  if (!pj) { toast('Data penjamin tidak ditemukan. Muat ulang Profil Klien 360.', 'err'); return; }
+  const pj = ((CUR_KLIEN && CUR_KLIEN.penjamin) || []).find(x => Number(x.id) === Number(pid))
+    || ((REGW && REGW.penjamin) || []).find(x => Number(x.id) === Number(pid)); // v1.82 wizard Ubah Data
+  if (!pj) { toast('Data penjamin tidak ditemukan. Muat ulang halaman.', 'err'); return; }
   openModal('Ubah Penjamin',
     `<form id="penjaminForm" onsubmit="event.preventDefault(); submitUbahPenjamin(${kid}, ${pid})">
       ${penjaminFormHTML('mPj', pj)}
@@ -7988,6 +8075,9 @@ async function submitUbahPenjamin(kid, pid) {
   try {
     await api('/api/klien/' + kid + '/penjamin/' + pid, { method: 'PUT', body: JSON.stringify(body) });
     closeModal(); toast('Penjamin diperbarui.');
+    if (CUR_VIEW === 'registrasi-wizard' && REGW && Number(REGW.klienId) === Number(kid)) {
+      await regWizLoadPenjamin(); refreshRegWizard(); return; // v1.82
+    }
     if (CUR_VIEW !== 'profil') return;
     await profil(kid);
   } catch (e) { toast(e.message, 'err'); }

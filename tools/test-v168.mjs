@@ -22,9 +22,9 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.81',
+cek('APP_VERSION tepat satu definisi = v1.82',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.81';"));
+  && app.includes("const APP_VERSION = 'v1.82';"));
 cek('definisi v1.68 di AGENTS.md sebelum Sebelum push, akar tercatat',
   agents.indexOf('## Definisi v1.68') >= 0
   && agents.indexOf('## Definisi v1.68') < agents.indexOf('## Sebelum push')
@@ -54,7 +54,7 @@ cek('Pekerjaan/Pendidikan wizard + penjamin + Hubungan/Kelurahan saran referensi
   && app.includes("pastikanDatalist('dl-pekerjaan'") && app.includes("pastikanDatalist('dl-pendidikan'"));
 cek('agama satu sumber wizard/penjamin/ubah data + nilai lama terpilih',
   (app.match(/AGAMA_LIST/g) || []).length >= 3
-  && app.includes('${agamaOptions(\'\')}')
+  && app.includes("${agamaOptions(v.agama || '')}") // v1.82 form Data Klien satu sumber (baru + ubah)
   && app.includes('${agamaOptions(v.agama')
   && app.includes("'select-agama'")
   && !app.includes('<option>Islam</option><option>Kristen</option>'));

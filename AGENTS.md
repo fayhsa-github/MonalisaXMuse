@@ -4324,6 +4324,59 @@ menulis alasan tanpa tanggapan/TTD.
   scope PK peserta/bukan peserta, restart DB) — hasil
   persis di laporan paket; regresi Sidang TPP terkait.
 
+## Definisi v1.82 — Ubah Data dari List Registrasi (APP_VERSION v1.82)
+
+Permintaan Fayhsa 17 Des 2026: tombol **Ubah Data** di list menu
+Registrasi (bukan Daftar Klien umum), khusus Bagian Registrasi,
+membuka Wizard Registrasi terisi data klien/penjamin/layanan.
+1. **Akar masalah**: wizard hanya bisa dibuka untuk melanjutkan
+   registrasi belum selesai; tab Data Klien klien terikat hanya
+   ringkasan baca-saja dan identitas klien terdaftar tidak punya
+   jalur ubah sama sekali (hanya perkara/penjamin/assign yang bisa
+   diubah, tersebar di Profil 360). Registrasi yang sudah SELESAI
+   tidak bisa dibetulkan datanya dari list Registrasi.
+2. **Tombol + mode ubah**: tombol `Ubah Data` di tabel list
+   Registrasi untuk baris yang sudah terikat klien (termasuk tahap
+   SELESAI), hanya tampil untuk Bagian Registrasi (Kasubsi
+   Registrasi/Operator Registrasi) + Admin TU
+   (`bisaBagianRegistrasi`); Kepala/Kasi/Kasubsi lain/PK biasa
+   tidak melihatnya dan server tetap menolak (lantai
+   `requireRegistrasi` di semua jalur simpan). Klik membuka wizard
+   yang sama dalam `REGW.modeUbah` terisi detail klien segar +
+   penjamin + layanan registrasi itu; tab Data Klien/Penjamin/
+   Assign Layanan bebas diklik, simpan per tab. `Lanjutkan`
+   (registrasi belum selesai) tetap mode normal.
+3. **Data Klien**: form wizard yang sama (`regWizKlienFormHTML`
+   satu sumber klien baru + mode ubah) terisi identitas tersimpan;
+   simpan lewat `PUT /api/klien/:id` baru — satu-satunya pintu
+   ubah identitas, whitelist field form Data Klien saja. Nomor
+   registrasi/nomor lama/status/program/PK/perkara tidak bisa
+   diubah dari sini (kiriman diabaikan), jadi tidak ada klien
+   duplikat dan nomor registrasi tidak pernah berubah; NIK
+   bentrok klien lain 409, klien terarsip 409, nama kosong 400,
+   kelurahan menurunkan kecamatan/kota/provinsi seperti pembuatan
+   klien, nomor HP berubah menyimpan nomor lama ke riwayat
+   (pola v1.59). Perkara tetap lewat Assign/Ubah Assign + modal
+   Ubah Data Perkara existing.
+4. **Penjamin**: daftar penjamin yang sama + tombol `Ubah` per
+   penjamin (modal + `PUT /api/klien/:id/penjamin/:pid` existing,
+   refresh kembali ke wizard), tambah penjamin baru dan pakai
+   penjamin riwayat tetap jalur existing; satu penjamin aktif.
+5. **Assign Layanan**: penyerahan berkas (jenis penyerahan/
+   pemohon/tanggal/dasar hukum) bisa diubah dan disimpan lewat
+   `PUT /api/registrasi/:id` existing; layanan ter-assign tampil
+   dengan tombol `Ubah Assign Layanan` existing (hanya selama
+   alur belum berjalan, server 409 sesudah PK ditunjuk/surat
+   terbit/riwayat lama). Mode ubah SENGAJA tanpa form assign
+   baru/dokumen usulan/penunjukan PK, supaya mengubah data tidak
+   membuat episode/tugas/WhatsApp duplikat — tambah layanan baru
+   tetap lewat Lanjutkan/Registrasi Baru.
+6. Tanpa perubahan skema/matriks/angka; `APP_VERSION` v1.82 satu
+   sumber. Tanpa Playwright.
+- Uji: `node tools/test-v182.mjs` — hasil persis di laporan
+  paket; regresi wizard/peran/ubah assign terkait + kunci
+  APP_VERSION test lama disesuaikan.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari
