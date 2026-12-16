@@ -3499,6 +3499,195 @@ Perbaikan tanpa ubah skema/logika bisnis lain:
   hanya kunci APP_VERSION + perilaku yang memang
   berubah atas keputusan alur penuh ini.
 
+## Definisi v1.75 — Hapus Cetak Surat Pernyataan Kesanggupan Klien (APP_VERSION v1.75)
+
+Permintaan Fayhsa 16 Des 2026: cetak Surat Pernyataan
+Kesanggupan Klien dihilangkan di semua menu/permukaan, dan
+(screenshot susulan) seksi Pelimpahan/Pengakhiran/Surat
+Pernyataan di Profil Klien 360 hanya untuk klien bimbingan
+aktif — klien masih Litmas, belum aktif bimbingannya, seksi
+itu disembunyikan.
+Audit grep permukaan cetak: hanya dua tombol, keduanya di
+Profil Klien 360 — tombol kepala profil dan tombol di seksi
+Surat Pernyataan Kesanggupan Klien (Lampiran IV SE 208) tab
+Ringkasan; tidak ada menu cetak, modal, maupun endpoint
+cetak khusus (cetak lama murni klien dari data profil lewat
+helper generik `cetakDokumenHTML`).
+1. Kedua tombol "Cetak Surat Pernyataan Kesanggupan Klien
+   Ini" dihapus, fungsi `cetakPernyataan` (isi dokumen
+   Lampiran IV) dihapus, dan wadah print yatim
+   `#pernyataanPrint` di render Profil 360 dihapus. Tidak
+   ada endpoint yang ditutup karena memang tidak ada;
+   helper cetak generik dan Cetak Laporan Klien Ini tetap.
+2. **Seksi pembimbingan hanya Sedang Dibimbing.**
+   `pelimpahanSectionHTML`/`pengakhiranSectionHTML`/
+   `pernyataanSectionHTML` (tab Ringkasan Profil 360)
+   mengembalikan kosong bila `klienSedangDibimbingUI(k)`
+   salah (`k.keaktifan !== 'aktif'`, definisi turunan yang
+   sama dengan lencana Sedang Dibimbing) — jadi klien
+   Belum Dibimbing/Litmas Saja tidak melihat seksi
+   Pelimpahan Pembimbingan, Pengakhiran, maupun status
+   Surat Pernyataan; klien Berakhir juga tidak (aturan
+   "hanya bimbingan aktif" apa adanya, riwayat
+   pelimpahan/pengakhiran tidak lagi tampil di seksi ini
+   sesudah berakhir). Gerbang di fungsi seksinya sendiri,
+   bukan hanya titik panggil, supaya permukaan lain yang
+   memakai fungsi itu ikut aturan yang sama. Endpoint
+   pelimpahan/pengakhiran/tahapan tidak diubah (ini aturan
+   tampilan seksi, bukan penutupan API).
+3. Yang BUKAN cetak tidak disentuh: seksi status pernyataan
+   untuk klien Sedang Dibimbing (checkbox ditandatangani +
+   tanggal + Simpan Status Pernyataan lewat
+   `PUT /api/klien/:id/tahapan` bersama), kolom
+   `klien.pernyataan_kesanggupan(_tgl)`, checkbox orientasi,
+   dan label riwayat pernyataan penjamin (termasuk di Cetak
+   Laporan) tetap apa adanya — data lama tidak
+   dihapus/diubah, tanpa migrasi.
+4. `APP_VERSION` v1.74 → v1.75, satu sumber di public/app.js.
+- Uji: `node tools/test-v175.mjs` (statis: tidak ada
+  cetakPernyataan/Cetak Surat Pernyataan/pernyataanPrint di
+  app.js+index.html+server.js, ketiga seksi bergerbang
+  Sedang Dibimbing, orientasi + Cetak Laporan tetap; render
+  fungsi seksi hasil ekstrak: belum_aktif/litmas_saja/
+  berakhir = kosong, aktif = tampil tanpa tombol cetak
+  pernyataan; server sandbox: app.js tersaji tanpa
+  permukaan cetak itu, buat klien + simpan status pernyataan
+  tetap tersimpan/terbaca); regresi v1271 disesuaikan kunci
+  cetak pernyataan yang memang dihapus, v158–v174 hanya
+  kunci APP_VERSION. Tanpa Playwright.
+
+## Definisi v1.76 — Teks Anev Selaras Alur Penuh + Riwayat Anev + Tugas Saya Tabel (APP_VERSION v1.76)
+
+Keluhan Fayhsa 16 Des 2026 21:20 WIB: menu Anev masih
+menulis "Litmas ≤2026 dianggap lulus" padahal keputusan
+20:44 WIB (v1.74) alur penuh normal semua tahun untuk
+episode tugas aktif. Akar: teks permukaan lama bingkai
+2027 tidak ikut dibetulkan saat logika v1.74 berubah.
+Susulan 21:22 WIB (screenshot Tugas Saya penuh): daftar
+Tugas Saya dibuat tabel ringkas.
+1. **Audit + betulkan teks sejenis** di Anev, Litmas
+   (daftar/detail/Profil 360), Beranda, Catat Pelaksanaan,
+   Sidang TPP/Antrean, Monitoring: tidak ada lagi teks
+   pengguna "≤2026/2026 ke bawah dianggap lulus/selesai",
+   "2027 ke atas", atau "sebelum 2027". Bunyi baru selaras
+   v1.74: episode tugas aktif semua tahun wajib
+   bukti→draft+Anev→Layak→Sidang TPP→Srikandi; yang
+   dianggap lulus/selesai hanya **historis pasif** (tanpa
+   tugas tertaut/sudah terkirim Srikandi) — badge
+   "Litmas historis", "Layak Sidang ✓ (historis)".
+   Filter tahun Litmas tetap awal 2027 (perilaku lama),
+   teksnya kini jujur: episode aktif tahun lain tetap
+   berjalan, ganti filter untuk melihatnya. Logika
+   v1.74 tidak diubah; pesan error server sudah berbunyi
+   historis-pasif sejak v1.74 dan dipertahankan.
+2. **Riwayat Anev (history tindakan pemeriksa)** tanpa
+   tabel baru, satu sumber server `riwayatAnevLitmas` +
+   `riwayatAnevUntukUser` dari data existing:
+   klaim (mengambil sendiri) / terima (dipilih penulis)
+   dari `anev_penugasan.diterima_pada`, putusan Layak
+   Sidang + Perlu Perbaikan beserta catatan revisi
+   pemeriksa dan versi draft dari `anev_litmas`, revisi
+   draft penulis sesudah Perlu Perbaikan dari pesan
+   sistem `diskusi_anev` permanen. Urut terbaru dulu
+   (seri waktu diurut tahap siklus), tampil tanggal-jam,
+   nama pemeriksa, tindakan, catatan/versi bila ada.
+   Tampil di tab **Riwayat Anev** menu Anev (200
+   terakhir, bisa dicetak) dan timeline Riwayat Anev di
+   detail Litmas tab Anev & Diskusi; endpoint
+   `GET /api/anev/riwayat` + field `riwayat_anev` di
+   detail Litmas dan `GET /api/litmas/:id/anev`.
+   Scope server: PK hanya tindakan pemeriksa dirinya,
+   Kepala/Admin TU semua, Kasi/Kasubsi kategori seksinya
+   (selaras Semua antrean); PK lain tidak menerima
+   riwayat anev orang lain. Penulis tetap melihat
+   riwayat Litmas-nya di detail seperti sebelumnya.
+   Chat diskusi bebas tidak diduplikasi ke riwayat —
+   tetap di ruang diskusi detail Litmas.
+3. **Tugas Saya tabel ringkas**: kolom Klien |
+   Litmas/Tugas | Tenggat (badge lewat/hari ini) |
+   Status/Tahap (badge + label tahap ringkas) | Aksi
+   (sprint, Mulai/Unggah Bukti/Unggah Draft berlabel
+   penuh v1.71, Daftar Sidang TPP, Detail). Checklist
+   rinci, deskripsi, sifat tugas, pengingat pindah ke
+   modal Detail Tugas (jalan ke Profil 360/Alur/Langkah
+   Tugas/Mulai dari sana); checklist tetap juga di modal
+   Langkah Tugas. HP (≤640px): kolom Litmas + Tenggat
+   digabung ke sel Klien/Status, `table-layout:fixed`
+   lebar % — tabel tidak melebar keluar layar, tombol
+   aksi bertumpuk lebar penuh. Tanpa ubah endpoint,
+   gerbang, atau alur tugas.
+4. **Migrasi v1.31 diperbaiki** (log komputer Fayhsa
+   "Migrasi v1.31 dilewati: syntax error near \")\""):
+   akar = kurung tutup berlebih satu di akhir subquery
+   `NOT EXISTS (tugas_pk ...)` pada query pembatalan
+   penugasan warisan (sisa edit pengecualian episode
+   aktif v1.74) — SQLite menolaknya tiap start di DB
+   mana pun, jadi pembatalan warisan tidak pernah jalan
+   (kolom `diterima_pada`/fungsi ANEV/seed sebelum query
+   itu tetap jalan). Kini keputusan pembatalan diambil
+   di JS dari baris terbaca: tahan tabel/kolom DB lama
+   belum ada (dibuat/ditambah), pool jenjang efektif
+   sederhana (kolom > teks jabatan > pangkat; helper
+   utama belum bisa dipanggil saat migrasi jalan),
+   episode tugas aktif semua tahun dipertahankan,
+   idempoten (sudah DIBATALKAN tidak dipesani lagi).
+5. `APP_VERSION` v1.75 → v1.76, satu sumber di
+   public/app.js. Tanpa Playwright (dihentikan Fayhsa).
+6. **Perbaikan detail Sidang TPP** (keluhan 16 Des 2026
+   malam, jadwal Rabu 16 Des 2026 peserta caseload Ahmad
+   Saipulloh): menu/detail menampilkan "Gagal memuat
+   sidang: Sidang tidak ditemukan". Akar: daftar jadwal
+   Antrean (`/api/sidang/jadwal`) menampilkan semua jadwal
+   + tombol Detail ke semua PK, tetapi detail
+   (`GET /api/sidang/:id`) 404 untuk PK non-Operator yang
+   belum punya peserta caseload pada jadwal itu (jadwal
+   kosong atau peserta PK lain). Kini detail jadwal
+   terbuka untuk PK yang melihat jadwalnya; scope tetap
+   di isi: peserta, peserta finalisasi Srikandi, dan
+   berita acara hanya caseload PK yang membuka (tanpa
+   peserta caseload: finalisasi null, berita acara
+   disembunyikan, laporan tetap 403, daftar menu Sidang
+   tetap hanya caseload). `jumlah_peserta` = total
+   peserta jadwal, `items` = yang boleh dilihat.
+   Caseload peserta juga diakui dari tugas Litmas
+   tertaut, dan id legacy TEXT 'X.0' dicocokkan dua
+   ejaan di scope daftar/detail/finalisasi/laporan.
+   Sidang yang benar-benar tidak ada tetap 404.
+   Tambahan Fayhsa malam yang sama: PK tidak bisa
+   mendaftarkan Sidang TPP. Akar kedua: antrean hanya
+   mengikuti `pk_id` baris alur (kasus Layak hilang dari
+   antrean PK penulis bila pk_id alur kosong/basi dan
+   pk_id klien kosong) dan pendaftaran peserta hanya
+   mengakui pk_id Litmas/klien (403 walau tugas Litmas
+   itu PK yang mendaftar). Kini caseload antrean +
+   pendaftaran = penulis Litmas, PK tugas tertaut, PK
+   alur, atau PK klien; antrean membawa `pk_id_efektif`
+   + `boleh_daftar` dari server dan tombol Daftarkan
+   mengikutinya. Jadwal yang pendaftarannya sudah tutup
+   (termasuk tutup otomatis waktu sidang tiba) diberi
+   keterangan jujur di antrean — Operator TPP membuka
+   lagi dari Detail jadwal bila penambahan peserta
+   memungkinkan; PK lain tetap 403 mendaftarkan kasus
+   orang lain, satu Litmas satu pendaftaran tetap.
+   Uji regresi di test-v176 (jadwal 2026-12-16 + peserta
+   contoh caseload Ahmad + peserta via tugas + PK tanpa
+   peserta; pendaftaran normal + pk_id alur kosong +
+   pk_id Litmas/klien kosong via tugas); ekspektasi 404
+   lama test-v147 superseded.
+- Uji: `node tools/test-v176.mjs` (statis teks lama
+  hilang di app.js + teks baru + tabel Tugas Saya +
+  checklist hanya modal; render tabel hasil ekstrak;
+  server sandbox alur 2026 aktif: draft+pilih pemeriksa
+  → terima → Perlu Perbaikan ber-catatan → revisi draft
+  v2 → Layak, riwayat pemeriksa/pejabat/Admin lengkap
+  terbaru-dulu, PK lain kosong, detail Litmas sama);
+  skenario salinan DB lama migrasi v1.31: tanpa
+  diterima_pada + warisan Kepala/PK Pertama dibatalkan,
+  pool episode aktif 2026 + 2027 dipertahankan, restart
+  kedua idempoten tanpa pesan dobel; detail Sidang TPP
+  16 Des 2026 terbuka tersaring caseload); regresi v173 +
+  v174 + v175 disesuaikan hanya kunci APP_VERSION.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

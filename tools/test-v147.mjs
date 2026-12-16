@@ -360,10 +360,19 @@ console.log('== Sandbox peran/alur ==');
       && Number(detailPk1.json.items[0].klien_id) === Number(klien1Id),
       detailPk1.teks.slice(0, 200));
     const sidangLain = await api(sv.base, opTpp.cookie, 'POST', '/api/sidang', { tanggal: '2027-01-12', jenis_sidang: 'IZIN' });
-    cek('PK membaca sidang tanpa peserta caseload-nya 404',
-      (await api(sv.base, pk1.cookie, 'GET', `/api/sidang/${sidangLain.json.id}`)).status === 404);
-    cek('PK finalisasi sidang bukan caseload-nya 404',
-      (await api(sv.base, pk1.cookie, 'GET', `/api/sidang/${sidangLain.json.id}/finalisasi`)).status === 404);
+    // Superseded v1.76 (bug jadwal 16 Des 2026): jadwal tampil untuk
+    // semua PK di Antrean + tombol Detail, jadi detail jadwal kosong/
+    // tanpa peserta caseload terbuka dengan peserta tersaring kosong
+    // (bukan 404 'Sidang tidak ditemukan'); finalisasi tersaring null.
+    const detailTanpaPeserta = await api(sv.base, pk1.cookie, 'GET', `/api/sidang/${sidangLain.json.id}`);
+    cek('PK membaca jadwal sidang tanpa peserta caseload-nya: terbuka, peserta kosong',
+      detailTanpaPeserta.ok && detailTanpaPeserta.json.items.length === 0
+      && detailTanpaPeserta.json.jumlah_peserta === 0,
+      detailTanpaPeserta.teks.slice(0, 200));
+    const finTanpaPeserta = await api(sv.base, pk1.cookie, 'GET', `/api/sidang/${sidangLain.json.id}/finalisasi`);
+    cek('PK finalisasi sidang bukan caseload-nya: tersaring null, bukan 404',
+      finTanpaPeserta.ok && finTanpaPeserta.json.finalisasi === null,
+      finTanpaPeserta.teks.slice(0, 200));
     const daftarPk1 = await api(sv.base, pk1.cookie, 'GET', '/api/sidang');
     const rowsPk1 = Array.isArray(daftarPk1.json) ? daftarPk1.json : (daftarPk1.json.rows || []);
     cek('daftar sidang PK hanya caseload-nya',

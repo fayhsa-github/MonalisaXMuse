@@ -38,7 +38,7 @@ cek('Profil 360 -> cetakLaporanKlien', app.includes('onclick="cetakLaporanKlien(
 cek('Litmas -> cetakDariElemen litmasPrint', app.includes("cetakDariElemen('litmasPrint'"));
 cek('Laporan -> cetakDariElemen lapPrint', app.includes("cetakDariElemen('lapPrint'"));
 cek('Buku Register -> cetakDariElemen bukuPrint', app.includes("cetakDariElemen('bukuPrint'"));
-cek('cetakPernyataan -> cetakDokumenHTML', /cetakDokumenHTML\(el \? el\.innerHTML/.test(app));
+cek('cetak Surat Pernyataan Kesanggupan dihapus (v1.75)', !app.includes('cetakPernyataan') && !app.includes('Cetak Surat Pernyataan') && !app.includes('pernyataanPrint'));
 cek('cetakV16 -> cetakDokumenHTML', app.includes('cetakDokumenHTML(el.innerHTML, judul)'));
 const fungsiV16 = ['cetakSuratPermohonanIzin','cetakSuratIzin','cetakLaporanPengawasanILN',
   'cetakLaporanPengawasan','cetakPemanggilan','cetakUsulanPencabutan',

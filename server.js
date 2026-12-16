@@ -1885,15 +1885,42 @@ migrateV129();
 // penulis (belum diterima) dari klaim/penerimaan pemeriksa; putusan
 // hanya sesudah diterima. Fungsi ANEV dinonaktifkan + pemegangnya
 // dilepas (pool kini jabatan fungsional). Penugasan aktif ke
-// bukan-pool atau untuk Litmas noreg <=2026 (dianggap lulus turunan)
+// bukan-pool atau Litmas historis pasif (dianggap lulus turunan;
+// episode tugas aktif semua tahun dipertahankan, v1.74)
 // dibatalkan + pesan sistem, supaya tidak ada antrean warisan yang
 // bisa diputuskan pejabat/PK Pertama. Idempotent, aman DB legacy.
 function migrateV131() {
   try {
-    const cols = db.prepare('PRAGMA table_info(anev_penugasan)').all().map(c => c.name);
-    if (cols.length && !cols.includes('diterima_pada')) {
-      db.exec('ALTER TABLE anev_penugasan ADD COLUMN diterima_pada TEXT');
-      console.log('Migrasi v1.31: anev_penugasan.diterima_pada ditambahkan');
+    // v1.76 perbaikan: query pembatalan penugasan warisan bentuk
+    // lama punya kurung tutup BERLEBIH satu di akhir subquery
+    // NOT EXISTS tugas_pk (sisa edit pengecualian episode aktif
+    // v1.74) — SQLite menolaknya tiap start ("near \")\": syntax
+    // error"), jadi langkah pembatalan tidak pernah jalan di DB
+    // mana pun, termasuk komputer Fayhsa. Kini keputusan diambil
+    // di JS dari baris yang dibaca apa adanya: tanpa mega-SQL,
+    // tahan tabel/kolom DB lama yang belum ada, idempoten
+    // (penugasan yang sudah DIBATALKAN tidak disentuh/dipesani
+    // lagi). Pool memakai jenjang efektif sederhana (kolom
+    // jabatan_fungsional > teks jabatan > pangkat) karena helper
+    // jenjangEfektifPK bergantung const yang belum terinisialisasi
+    // saat migrasi ini jalan.
+    const kolomTabel = (t) => { try { return db.prepare(`PRAGMA table_info(${t})`).all().map(c => c.name); } catch (e) { return []; } };
+    let cols = kolomTabel('anev_penugasan');
+    if (!cols.length) {
+      db.exec(`CREATE TABLE IF NOT EXISTS anev_penugasan (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        litmas_id INTEGER, pemeriksa_id INTEGER, ditugaskan_oleh INTEGER,
+        tgl_ditugaskan TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+        status TEXT NOT NULL DEFAULT 'DITUGASKAN', diterima_pada TEXT)`);
+      cols = kolomTabel('anev_penugasan');
+    }
+    for (const [col, def] of [['litmas_id', 'INTEGER'], ['pemeriksa_id', 'INTEGER'],
+        ['ditugaskan_oleh', 'INTEGER'], ['status', "TEXT NOT NULL DEFAULT 'DITUGASKAN'"],
+        ['diterima_pada', 'TEXT']]) {
+      if (!cols.includes(col)) {
+        db.exec(`ALTER TABLE anev_penugasan ADD COLUMN ${col} ${def}`);
+        if (col === 'diterima_pada') console.log('Migrasi v1.31: anev_penugasan.diterima_pada ditambahkan');
+      }
     }
     try { db.exec('CREATE INDEX IF NOT EXISTS idx_anev_tugas_pemeriksa ON anev_penugasan(pemeriksa_id, status)'); } catch (e) { /* abaikan */ }
     try {
@@ -1904,16 +1931,46 @@ function migrateV131() {
       }
     } catch (e) { /* tabel fungsi belum ada di DB sangat lama */ }
     try { seedHakAkses(); } catch (e) { /* matriks anev di-seed migrateV17 */ }
-    const batal = db.prepare(`SELECT ap.id, ap.litmas_id FROM anev_penugasan ap
-      JOIN litmas l ON l.id=CAST(ap.litmas_id AS INTEGER)
-      WHERE ap.status='DITUGASKAN' AND (
-        ap.pemeriksa_id NOT IN (SELECT id FROM users WHERE peran='PK' AND aktif=1 AND jabatan_fungsional IN ('PK_MUDA','PK_MADYA'))
-        ${MODE_SIMULASI ? '' : `OR NOT (CASE WHEN substr(trim(COALESCE(l.no_permintaan,'')),-4) GLOB '[12][0-9][0-9][0-9]' THEN CAST(substr(trim(l.no_permintaan),-4) AS INTEGER)
-                     WHEN substr(l.no_permintaan,1,4)='LIT-' THEN CAST(substr(l.no_permintaan,5,4) AS INTEGER) ELSE NULL END >= 2027)
-                     AND NOT EXISTS (SELECT 1 FROM tugas_pk t174 WHERE t174.litmas_id IN (CAST(l.id AS TEXT), CAST(l.id AS TEXT)||'.0')))`}
-      )`).all();
+    const poolAnev131 = (u) => {
+      if (!u || u.peran !== 'PK' || Number(u.aktif) === 0) return false;
+      if (['PK_MUDA', 'PK_MADYA'].includes(u.jabatan_fungsional)) return true;
+      if (['PK_PERTAMA', 'PK_UTAMA'].includes(u.jabatan_fungsional)) return false;
+      const teks = String(u.jabatan || '');
+      if (/ahli\s+(muda|madya)/i.test(teks)) return true;
+      if (/ahli\s+(pertama|utama)/i.test(teks)) return false;
+      const m = String(u.pangkat_golongan || '').match(/\b(III|IV)\s*\/\s*([a-eA-E])\b/);
+      if (!m) return false;
+      return ['III/c', 'III/d', 'IV/a', 'IV/b', 'IV/c'].includes(m[1] + '/' + m[2].toLowerCase());
+    };
+    const colsUsers = kolomTabel('users');
+    const pilihUsers = ['id', 'peran', 'aktif', 'jabatan_fungsional', 'jabatan', 'pangkat_golongan']
+      .filter(c => colsUsers.includes(c));
+    const usersById = new Map();
+    if (pilihUsers.includes('id')) {
+      for (const u of db.prepare(`SELECT ${pilihUsers.join(',')} FROM users`).all())
+        usersById.set(Number(u.id), u);
+    }
+    const colsLitmas = kolomTabel('litmas');
+    const litmasById = new Map();
+    if (colsLitmas.includes('id')) {
+      const pilihLitmas = ['id', ...(colsLitmas.includes('no_permintaan') ? ['no_permintaan'] : [])];
+      for (const l of db.prepare(`SELECT ${pilihLitmas.join(',')} FROM litmas`).all())
+        litmasById.set(Number(l.id), l);
+    }
+    const litmasBertugas = new Set();
+    try {
+      for (const t of db.prepare('SELECT DISTINCT litmas_id FROM tugas_pk WHERE litmas_id IS NOT NULL').all())
+        litmasBertugas.add(Number(t.litmas_id));
+    } catch (e) { /* tugas_pk belum ada di DB sangat lama */ }
+    const batal = db.prepare("SELECT id, litmas_id, pemeriksa_id FROM anev_penugasan WHERE status='DITUGASKAN'").all()
+      .filter(ap => {
+        if (!poolAnev131(usersById.get(Number(ap.pemeriksa_id)))) return true;
+        if (MODE_SIMULASI) return false;
+        const tahun = tahunNoregLitmas(litmasById.get(Number(ap.litmas_id)) || {});
+        return !(tahun !== null && tahun >= 2027) && !litmasBertugas.has(Number(ap.litmas_id));
+      });
     for (const b of batal) {
-      db.prepare("UPDATE anev_penugasan SET status='DIBATALKAN' WHERE id=?").run(sid(b.id));
+      db.prepare("UPDATE anev_penugasan SET status='DIBATALKAN' WHERE id=? AND status='DITUGASKAN'").run(sid(b.id));
       try {
         const alur = cariAlurTerbuka(null, b.litmas_id);
         db.prepare('INSERT INTO diskusi_anev (litmas_id,alur_id,pengirim_id,pesan,sistem) VALUES (?,?,NULL,?,1)')
@@ -3114,17 +3171,58 @@ function getKlienUntukRegistrasi(user, klienId) {
   }
   return getKlienFor(user, klienId);
 }
-// Scope baca sidang: PK hanya sidang yang pesertanya caseload-nya
-// (Litmas/klien pk_id dia), kecuali pemegang Operator TPP; peran lain
-// mengikuti aturan existing (pejabat/Admin melihat semua).
+// Scope peserta sidang untuk PK: peserta caseload-nya (Litmas/klien
+// pk_id dia, atau tugas Litmas tertaut ditugaskan ke dia), kecuali
+// pemegang Operator TPP; peran lain mengikuti aturan existing
+// (pejabat/Admin melihat semua peserta). Jadwal sidangnya sendiri
+// memang tampil untuk semua PK di Antrean Sidang TPP
+// (/api/sidang/jadwal), jadi detail jadwal tidak boleh 404 hanya
+// karena belum ada peserta caseload PK yang membuka (jadwal kosong
+// atau peserta PK lain, mis. jadwal 16 Des 2026 peserta caseload
+// Ahmad Saipulloh dibuka PK lain) — yang disaring adalah daftar
+// peserta/finalisasi/berita acara, bukan keberadaan jadwalnya.
+// Id legacy TEXT 'X.0' dicocokkan dua ejaan seperti jalur baca lain.
+function pesertaSidangMilikPk(it, userId) {
+  if (!it || userId === null || userId === undefined) return false;
+  if (idKan(it.litmas_pk_id) === idKan(userId)
+    || idKan(it.klien_pk_id) === idKan(userId)) return true;
+  if (!it.litmas_id) return false;
+  try {
+    return !!db.prepare(`SELECT 1 AS ada FROM tugas_pk t
+      WHERE t.litmas_id IN (CAST(CAST(? AS INTEGER) AS TEXT),
+        CAST(CAST(? AS INTEGER) AS TEXT)||'.0')
+        AND t.pk_id IN (?, ?||'.0') LIMIT 1`)
+      .get(sid(it.litmas_id), sid(it.litmas_id), sid(userId), sid(userId));
+  } catch (e) { return false; }
+}
 function pkBolehLihatSidang(user, sidangId) {
   if (user.peran !== 'PK') return true;
   if (punyaFungsi(user.id, 'OPERATOR_TPP')) return true;
   const r = db.prepare(`SELECT 1 AS ada FROM sidang_klien sk
-    JOIN klien k ON k.id=sk.klien_id LEFT JOIN litmas l ON l.id=sk.litmas_id
-    WHERE sk.sidang_id IN (?, ?||'.0') AND (l.pk_id=? OR k.pk_id=?) LIMIT 1`)
-    .get(sid(sidangId), sid(sidangId), sid(user.id), sid(user.id));
+    LEFT JOIN klien k ON CAST(k.id AS INTEGER)=CAST(sk.klien_id AS INTEGER)
+    LEFT JOIN litmas l ON CAST(l.id AS INTEGER)=CAST(sk.litmas_id AS INTEGER)
+    WHERE sk.sidang_id IN (?, ?||'.0')
+      AND (l.pk_id IN (?, ?||'.0') OR k.pk_id IN (?, ?||'.0')
+        OR EXISTS (SELECT 1 FROM tugas_pk t
+          WHERE t.litmas_id IN (CAST(CAST(sk.litmas_id AS INTEGER) AS TEXT),
+            CAST(CAST(sk.litmas_id AS INTEGER) AS TEXT)||'.0')
+            AND t.pk_id IN (?, ?||'.0'))) LIMIT 1`)
+    .get(sid(sidangId), sid(sidangId), sid(user.id), sid(user.id),
+      sid(user.id), sid(user.id), sid(user.id), sid(user.id));
   return !!r;
+}
+// Finalisasi untuk tampilan satu pengguna: PK non-Operator hanya
+// peserta caseload-nya; tanpa peserta caseload, finalisasi tidak
+// ditampilkan sama sekali (nama peserta PK lain tidak bocor lewat
+// daftar peserta surat Srikandi).
+function finalisasiUntukUser(user, sidangId, itemsMilikUser) {
+  const f = finalisasiDenganDokumen(sidangId);
+  if (!f) return null;
+  if (user.peran !== 'PK' || punyaFungsi(user.id, 'OPERATOR_TPP')) return f;
+  if (!itemsMilikUser || !itemsMilikUser.length) return null;
+  const ids = new Set(itemsMilikUser.map(it => idKan(it.id)));
+  return { ...f, peserta: (f.peserta || [])
+    .filter(pz => ids.has(idKan(pz.sidang_klien_id))) };
 }
 
 // v1.31 — klien yang boleh diakses untuk Anev: cakupan getKlienFor
@@ -8260,7 +8358,7 @@ app.get('/api/litmas/:id', requireAuth, (req, res) => {
     penjamin_arsip: (l.penjamin_nama || l.penjamin_hubungan || l.penjamin_alamat || l.penjamin_telp)
       ? { nama: l.penjamin_nama || null, hubungan: l.penjamin_hubungan || null, alamat: l.penjamin_alamat || null, no_telp: l.penjamin_telp || null, no_ktp: l.penjamin_ktp || null, no_kk: l.penjamin_kk || null, tempat_tgl_lahir: l.penjamin_tempat_tgl_lahir || null, pernyataan: l.penjamin_pernyataan ? 1 : 0 } : null,
     penjamin_pilihan: db.prepare("SELECT * FROM penjamin WHERE arsip_pada IS NULL AND klien_id IN (?, ?||'.0') ORDER BY (status <> 'Aktif'), id DESC").all(sid(l.klien_id), sid(l.klien_id)).map(penjaminTertautView),
-    ...fin, tindak_nama: perkaraKlien(null, l), sprint: sprintView(l), pengingat_terakhir: pengingatTerakhirUntukLitmas(l.id), fonnte_aktif: fonnteAktif() ? 1 : 0, dianggap_selesai: litmasDianggapSelesai(l) ? 1 : 0, status_tampilan: litmasDianggapSelesai(l) ? 'Selesai' : l.status, revisi: db.prepare('SELECT r.*, u.nama AS diubah_nama FROM litmas_revisi r LEFT JOIN users u ON u.id=r.diubah_oleh WHERE r.litmas_id=? ORDER BY r.versi ASC').all(l.id), anev_status: anevStatusUntukLitmas(l, anevRows.length ? anevRows[0].hasil : null), anev_dianggap_lulus: anevDianggapLulus(l) ? 1 : 0, tahun_noreg_litmas: tahunNoregLitmas(l), anev: anevRows, penugasan: anevPenugasanAktif(l.id), pelaksanaan: statusPelaksanaanLitmas(l) });
+    ...fin, tindak_nama: perkaraKlien(null, l), sprint: sprintView(l), pengingat_terakhir: pengingatTerakhirUntukLitmas(l.id), fonnte_aktif: fonnteAktif() ? 1 : 0, dianggap_selesai: litmasDianggapSelesai(l) ? 1 : 0, status_tampilan: litmasDianggapSelesai(l) ? 'Selesai' : l.status, revisi: db.prepare('SELECT r.*, u.nama AS diubah_nama FROM litmas_revisi r LEFT JOIN users u ON u.id=r.diubah_oleh WHERE r.litmas_id=? ORDER BY r.versi ASC').all(l.id), anev_status: anevStatusUntukLitmas(l, anevRows.length ? anevRows[0].hasil : null), anev_dianggap_lulus: anevDianggapLulus(l) ? 1 : 0, tahun_noreg_litmas: tahunNoregLitmas(l), anev: anevRows, riwayat_anev: riwayatAnevLitmas(l.id), penugasan: anevPenugasanAktif(l.id), pelaksanaan: statusPelaksanaanLitmas(l) });
 });
 app.post('/api/litmas', requireAuth, requireRegistrasi('litmas', 'buat'), (req, res) => { // v1.47 buat Litmas hanya Bagian Registrasi dan Admin TU/Admin TU (lantai server, matriks tidak bisa membuka)
   // v1.22+v1.47 — pembuat Litmas HANYA Bagian Registrasi (Kasubsi
@@ -9394,12 +9492,143 @@ app.put('/api/litmas/:id/revisi', requireAuth, requireRegistrasi('litmas', 'ubah
 // ---------- Anev Litmas — gerbang sebelum Sidang TPP (v1.31) ----------
 // Pemeriksa PK Muda/PK Madya dipilih penulis, mengklaim/menerima,
 // memeriksa, memutuskan — hasil mutlak pemeriksa. Pejabat hanya
-// memantau progres. Litmas noreg <=2026 dianggap lulus anev turunan
-// (tanpa ubah data massal); antrean hanya noreg >=2027.
+// memantau progres. Episode tugas aktif semua tahun wajib anev
+// nyata (v1.74); historis pasif dianggap lulus turunan.
 const ANEV_HASIL_LABEL = { LAYAK_SIDANG: 'Layak Sidang', PERLU_PERBAIKAN: 'Perlu Perbaikan Litmas' };
 function anevTerakhir(litmasId) {
   return db.prepare(`SELECT a.*, u.nama AS pemeriksa_nama FROM anev_litmas a LEFT JOIN users u ON u.id=a.pemeriksa_id WHERE a.litmas_id=? ORDER BY a.id DESC LIMIT 1`).get(litmasId) || null;
 }
+
+// v1.76 — Riwayat Anev (history tindakan pemeriksa) dari data
+// existing, TANPA tabel baru: klaim/terima dari
+// anev_penugasan.diterima_pada (klaim = mengambil sendiri dari
+// antrean, ditugaskan_oleh = pemeriksa; terima = dipilih penulis),
+// putusan Layak/Perlu Perbaikan + catatan revisi pemeriksa dari
+// anev_litmas, revisi draft penulis sesudah Perlu Perbaikan dari
+// pesan sistem diskusi_anev (riwayat permanen v1.66). Satu helper
+// untuk menu Anev (tab Riwayat) + detail Litmas + /api/litmas/:id/anev.
+// Urut terbaru dulu; seri waktu diurut tahap (klaim/terima <
+// Perlu Perbaikan < revisi draft < Layak) supaya siklus yang sama
+// terbaca mundur dengan benar.
+const RIWAYAT_ANEV_LABEL_V176 = {
+  KLAIM: 'Mengambil tugas anev', TERIMA: 'Menerima tugas anev',
+  LAYAK_SIDANG: 'Putusan Layak Sidang', PERLU_PERBAIKAN: 'Putusan Perlu Perbaikan',
+  REVISI_DRAFT: 'Revisi draft diunggah penulis',
+};
+const RIWAYAT_ANEV_RANK_V176 = { KLAIM: 1, TERIMA: 1, PERLU_PERBAIKAN: 2, REVISI_DRAFT: 3, LAYAK_SIDANG: 4 };
+function urutRiwayatAnevV176(events) {
+  return events.sort((a, b) => String(b.waktu || '').localeCompare(String(a.waktu || ''))
+    || (RIWAYAT_ANEV_RANK_V176[b.jenis] || 0) - (RIWAYAT_ANEV_RANK_V176[a.jenis] || 0)
+    || Number(b._id || 0) - Number(a._id || 0))
+    .map(({ _id, ...e }) => e);
+}
+function riwayatAnevLitmas(litmasId) {
+  const events = [];
+  try {
+    for (const p of db.prepare(`SELECT ap.*, u.nama AS pemeriksa_nama FROM anev_penugasan ap
+      LEFT JOIN users u ON u.id=CAST(ap.pemeriksa_id AS INTEGER)
+      WHERE ap.litmas_id IN (?, ?||'.0') AND ap.diterima_pada IS NOT NULL`).all(sid(litmasId), sid(litmasId))) {
+      const klaim = Number(p.ditugaskan_oleh) === Number(p.pemeriksa_id);
+      events.push({ _id: p.id, jenis: klaim ? 'KLAIM' : 'TERIMA',
+        label: RIWAYAT_ANEV_LABEL_V176[klaim ? 'KLAIM' : 'TERIMA'], waktu: p.diterima_pada,
+        pemeriksa_id: Number(p.pemeriksa_id), pemeriksa_nama: p.pemeriksa_nama || null,
+        catatan: null, versi: null, litmas_id: Number(litmasId) });
+    }
+    for (const a of db.prepare(`SELECT a.*, u.nama AS pemeriksa_nama FROM anev_litmas a
+      LEFT JOIN users u ON u.id=CAST(a.pemeriksa_id AS INTEGER)
+      WHERE a.litmas_id IN (?, ?||'.0')`).all(sid(litmasId), sid(litmasId))) {
+      events.push({ _id: a.id, jenis: a.hasil, label: RIWAYAT_ANEV_LABEL_V176[a.hasil] || a.hasil,
+        waktu: a.created_at || a.tgl_periksa, pemeriksa_id: Number(a.pemeriksa_id),
+        pemeriksa_nama: a.pemeriksa_nama || null, catatan: a.catatan || null,
+        versi: a.versi_diperiksa || null, litmas_id: Number(litmasId) });
+    }
+    for (const m of db.prepare(`SELECT d.* FROM diskusi_anev d
+      WHERE d.litmas_id IN (?, ?||'.0') AND d.sistem=1`).all(sid(litmasId), sid(litmasId))) {
+      const pesan = String(m.pesan || '');
+      const cocok = pesan.match(/^Revisi laporan Litmas draft versi (\d+) diunggah oleh (.+?) \([^)]*\) — menggantikan file aktif sebelumnya, kembali ke pemeriksa yang sama: (.+)\.$/);
+      const cocokLama = pesan.match(/^Litmas direvisi oleh (.+?) setelah anev minta perbaikan/);
+      if (!cocok && !cocokLama) continue;
+      const pen = db.prepare(`SELECT ap.pemeriksa_id, u.nama AS pemeriksa_nama FROM anev_penugasan ap
+        LEFT JOIN users u ON u.id=CAST(ap.pemeriksa_id AS INTEGER)
+        WHERE ap.litmas_id IN (?, ?||'.0') AND ap.status IN ('DITUGASKAN','SELESAI')
+        ORDER BY ap.id DESC LIMIT 1`).get(sid(litmasId), sid(litmasId));
+      events.push({ _id: m.id, jenis: 'REVISI_DRAFT', label: RIWAYAT_ANEV_LABEL_V176.REVISI_DRAFT,
+        waktu: m.created_at, pemeriksa_id: pen ? Number(pen.pemeriksa_id) : null,
+        pemeriksa_nama: cocok ? cocok[3] : (pen ? pen.pemeriksa_nama : null),
+        catatan: cocok ? `Versi ${cocok[1]} oleh ${cocok[2]} — kembali ke pemeriksa yang sama`
+          : `Oleh ${cocokLama[1]} sesudah putusan Perlu Perbaikan`,
+        versi: cocok ? Number(cocok[1]) : null, litmas_id: Number(litmasId) });
+    }
+  } catch (e) { /* tabel lama belum ada: riwayat kosong jujur */ }
+  return urutRiwayatAnevV176(events);
+}
+// Riwayat lintas Litmas untuk menu Anev, scope server: PK hanya
+// tindakan pemeriksa dirinya; Kepala/Admin TU semua; Kasi/Kasubsi
+// kategori seksinya (selaras tab Semua antrean). PK lain tidak
+// pernah menerima riwayat anev orang lain dari endpoint ini.
+function riwayatAnevUntukUser(user, batas = 200) {
+  const pejabat = PEJABAT_BACA_ANEV.includes(user.peran) || user.peran === 'ADMIN_TU';
+  if (user.peran !== 'PK' && !pejabat) return [];
+  const kategori = (pejabat && user.peran !== 'KEPALA' && user.peran !== 'ADMIN_TU')
+    ? (user.seksi === 'BKA' ? 'Anak' : 'Dewasa') : null;
+  const arsip = user.peran === 'ADMIN_TU' ? '' : 'AND l.arsip_pada IS NULL AND k.arsip_pada IS NULL';
+  const scopePemeriksa = user.peran === 'PK' ? 'AND CAST(ap.pemeriksa_id AS INTEGER)=?' : '';
+  const scopeKategori = kategori ? 'AND k.kategori=?' : '';
+  const params = [...(user.peran === 'PK' ? [user.id] : []), ...(kategori ? [kategori] : [])];
+  const events = [];
+  try {
+    for (const p of db.prepare(`SELECT ap.*, u.nama AS pemeriksa_nama, l.no_permintaan, k.nama AS klien_nama, k.kategori
+      FROM anev_penugasan ap JOIN litmas l ON l.id=CAST(ap.litmas_id AS INTEGER)
+      JOIN klien k ON k.id=CAST(l.klien_id AS INTEGER)
+      LEFT JOIN users u ON u.id=CAST(ap.pemeriksa_id AS INTEGER)
+      WHERE ap.diterima_pada IS NOT NULL ${arsip} ${scopePemeriksa} ${scopeKategori}`).all(...params)) {
+      const klaim = Number(p.ditugaskan_oleh) === Number(p.pemeriksa_id);
+      events.push({ _id: p.id, jenis: klaim ? 'KLAIM' : 'TERIMA',
+        label: RIWAYAT_ANEV_LABEL_V176[klaim ? 'KLAIM' : 'TERIMA'], waktu: p.diterima_pada,
+        pemeriksa_id: Number(p.pemeriksa_id), pemeriksa_nama: p.pemeriksa_nama || null,
+        catatan: null, versi: null, litmas_id: Number(p.litmas_id),
+        no_permintaan: p.no_permintaan, klien_nama: p.klien_nama, kategori: p.kategori });
+    }
+    const scopePutusan = user.peran === 'PK' ? 'AND CAST(a.pemeriksa_id AS INTEGER)=?' : '';
+    for (const a of db.prepare(`SELECT a.*, u.nama AS pemeriksa_nama, l.no_permintaan, k.nama AS klien_nama, k.kategori
+      FROM anev_litmas a JOIN litmas l ON l.id=CAST(a.litmas_id AS INTEGER)
+      JOIN klien k ON k.id=CAST(l.klien_id AS INTEGER)
+      LEFT JOIN users u ON u.id=CAST(a.pemeriksa_id AS INTEGER)
+      WHERE 1=1 ${arsip} ${scopePutusan} ${scopeKategori}`).all(...params)) {
+      events.push({ _id: a.id, jenis: a.hasil, label: RIWAYAT_ANEV_LABEL_V176[a.hasil] || a.hasil,
+        waktu: a.created_at || a.tgl_periksa, pemeriksa_id: Number(a.pemeriksa_id),
+        pemeriksa_nama: a.pemeriksa_nama || null, catatan: a.catatan || null,
+        versi: a.versi_diperiksa || null, litmas_id: Number(a.litmas_id),
+        no_permintaan: a.no_permintaan, klien_nama: a.klien_nama, kategori: a.kategori });
+    }
+    // Revisi draft: pemeriksa terkait = penugasan terakhir Litmas itu.
+    for (const m of db.prepare(`SELECT d.*, l.no_permintaan, k.nama AS klien_nama, k.kategori,
+        ap.pemeriksa_id AS pen_pemeriksa_id, pu.nama AS pen_pemeriksa_nama
+      FROM diskusi_anev d JOIN litmas l ON l.id=CAST(d.litmas_id AS INTEGER)
+      JOIN klien k ON k.id=CAST(l.klien_id AS INTEGER)
+      LEFT JOIN anev_penugasan ap ON ap.id=(SELECT ap2.id FROM anev_penugasan ap2
+        WHERE ap2.litmas_id IN (CAST(l.id AS TEXT), CAST(l.id AS TEXT)||'.0')
+          AND ap2.status IN ('DITUGASKAN','SELESAI') ORDER BY ap2.id DESC LIMIT 1)
+      LEFT JOIN users pu ON pu.id=CAST(ap.pemeriksa_id AS INTEGER)
+      WHERE d.sistem=1 ${arsip} ${scopeKategori}
+        ${user.peran === 'PK' ? 'AND CAST(ap.pemeriksa_id AS INTEGER)=?' : ''}`)
+      .all(...(kategori ? [kategori] : []), ...(user.peran === 'PK' ? [user.id] : []))) {
+      const pesan = String(m.pesan || '');
+      const cocok = pesan.match(/^Revisi laporan Litmas draft versi (\d+) diunggah oleh (.+?) \([^)]*\) — menggantikan file aktif sebelumnya, kembali ke pemeriksa yang sama: (.+)\.$/);
+      const cocokLama = pesan.match(/^Litmas direvisi oleh (.+?) setelah anev minta perbaikan/);
+      if (!cocok && !cocokLama) continue;
+      events.push({ _id: m.id, jenis: 'REVISI_DRAFT', label: RIWAYAT_ANEV_LABEL_V176.REVISI_DRAFT,
+        waktu: m.created_at, pemeriksa_id: m.pen_pemeriksa_id ? Number(m.pen_pemeriksa_id) : null,
+        pemeriksa_nama: cocok ? cocok[3] : (m.pen_pemeriksa_nama || null),
+        catatan: cocok ? `Versi ${cocok[1]} oleh ${cocok[2]} — kembali ke pemeriksa yang sama`
+          : `Oleh ${cocokLama[1]} sesudah putusan Perlu Perbaikan`,
+        versi: cocok ? Number(cocok[1]) : null, litmas_id: Number(m.litmas_id),
+        no_permintaan: m.no_permintaan, klien_nama: m.klien_nama, kategori: m.kategori });
+    }
+  } catch (e) { /* riwayat kosong jujur bila tabel lama belum ada */ }
+  return urutRiwayatAnevV176(events).slice(0, batas);
+}
+
 function anevStatusDariHasil(hasil) {
   if (hasil === 'LAYAK_SIDANG') return 'Layak Sidang';
   if (hasil === 'PERLU_PERBAIKAN') return 'Perlu Perbaikan';
@@ -9628,13 +9857,20 @@ app.get('/api/anev/antrean', requireAuth, requireMatrix('anev', 'lihat', 'KEPALA
     hitungan: { ditugaskanSaya: ditugaskanSaya.length, menungguPemeriksa: menungguPemeriksa.length, litmasSaya: litmasSaya.length, semua: semua.length, badge },
   });
 });
+
+// v1.76 — Riwayat Anev menu Anev: tindakan pemeriksa (klaim/terima,
+// putusan, catatan revisi) scope server — PK hanya dirinya,
+// pejabat/Admin TU sesuai cakupan (lihat riwayatAnevUntukUser).
+app.get('/api/anev/riwayat', requireAuth, requireMatrix('anev', 'lihat', 'KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU'), (req, res) => {
+  res.json({ riwayat: riwayatAnevUntukUser(req.user), batas: 200 });
+});
 app.get('/api/litmas/:id/anev', requireAuth, (req, res) => {
   const l = db.prepare('SELECT * FROM litmas WHERE id=?').get(req.params.id);
   if (!l || (req.user.peran !== 'ADMIN_TU' && litmasAtauKlienTerarsip(l))) return res.status(404).json({ error: 'Litmas tidak ditemukan' });
   const k = klienUntukAnev(req.user, l);
   if (!k || k === 'forbidden') return res.status(403).json({ error: 'Tidak berhak' });
   const rows = db.prepare(`SELECT a.*, u.nama AS pemeriksa_nama FROM anev_litmas a LEFT JOIN users u ON u.id=a.pemeriksa_id WHERE a.litmas_id=? ORDER BY a.id DESC`).all(l.id);
-  res.json({ litmas_id: l.id, status: anevStatusUntukLitmas(l, rows.length ? rows[0].hasil : null), dianggap_lulus: anevDianggapLulus(l) ? 1 : 0, tahun_noreg: tahunNoregLitmas(l), riwayat: rows, penugasan: anevPenugasanAktif(l.id) });
+  res.json({ litmas_id: l.id, status: anevStatusUntukLitmas(l, rows.length ? rows[0].hasil : null), dianggap_lulus: anevDianggapLulus(l) ? 1 : 0, tahun_noreg: tahunNoregLitmas(l), riwayat: rows, riwayat_anev: riwayatAnevLitmas(l.id), penugasan: anevPenugasanAktif(l.id) });
 });
 // Calon pemeriksa: penulis, pool, dan pejabat/Admin (monitoring)
 // boleh melihat; yang menunjuk hanya penulis.
@@ -9889,13 +10125,26 @@ const KEPUTUSAN_DIPUTUSKAN = ['Disetujui', 'Ditolak', 'Perlu Perbaikan'];
 function bolehFinalisasi(user, sidangId) {
   if (['KEPALA', 'KASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'].includes(user.peran)) return true;
   if (user.peran !== 'PK') return false;
-  // PK pemilik kasus: PK dari salah satu Litmas/klien peserta sidang.
-  const r = db.prepare(`SELECT 1 FROM sidang_klien sk JOIN klien k ON k.id=sk.klien_id LEFT JOIN litmas l ON l.id=sk.litmas_id WHERE sk.sidang_id IN (?, ?||\'.0\') AND (l.pk_id=? OR k.pk_id=?) LIMIT 1`).get(sid(sidangId), sid(sidangId), sid(user.id), sid(user.id));
+  // PK pemilik kasus: PK dari salah satu Litmas/klien/tugas peserta
+  // sidang (dua ejaan id legacy, selaras pkBolehLihatSidang).
+  const r = db.prepare(`SELECT 1 FROM sidang_klien sk
+    LEFT JOIN klien k ON CAST(k.id AS INTEGER)=CAST(sk.klien_id AS INTEGER)
+    LEFT JOIN litmas l ON CAST(l.id AS INTEGER)=CAST(sk.litmas_id AS INTEGER)
+    WHERE sk.sidang_id IN (?, ?||'.0')
+      AND (l.pk_id IN (?, ?||'.0') OR k.pk_id IN (?, ?||'.0')
+        OR EXISTS (SELECT 1 FROM tugas_pk t
+          WHERE t.litmas_id IN (CAST(CAST(sk.litmas_id AS INTEGER) AS TEXT),
+            CAST(CAST(sk.litmas_id AS INTEGER) AS TEXT)||'.0')
+            AND t.pk_id IN (?, ?||'.0'))) LIMIT 1`)
+    .get(sid(sidangId), sid(sidangId), sid(user.id), sid(user.id),
+      sid(user.id), sid(user.id), sid(user.id), sid(user.id));
   return !!r;
 }
 function pesertaSidangRows(sidangId) {
   return db.prepare(`SELECT sk.*, k.nama AS klien_nama, l.no_permintaan AS litmas_no
-    FROM sidang_klien sk JOIN klien k ON k.id=sk.klien_id LEFT JOIN litmas l ON l.id=sk.litmas_id
+    FROM sidang_klien sk
+    JOIN klien k ON CAST(k.id AS INTEGER)=CAST(sk.klien_id AS INTEGER)
+    LEFT JOIN litmas l ON CAST(l.id AS INTEGER)=CAST(sk.litmas_id AS INTEGER)
     WHERE sk.sidang_id IN (?, ?||'.0') ORDER BY sk.id`).all(sid(sidangId), sid(sidangId));
 }
 function finalisasiDenganDokumen(sidangId) {
@@ -10071,10 +10320,17 @@ app.get('/api/sidang', requireAuth, (req, res) => {
   // v1.47 — PK hanya melihat sidang yang pesertanya caseload-nya,
   // kecuali pemegang fungsi Operator TPP; peran lain seperti existing.
   if (req.user.peran === 'PK' && !punyaFungsi(req.user.id, 'OPERATOR_TPP')) {
-    where += ` AND EXISTS (SELECT 1 FROM sidang_klien sk2 JOIN klien k2 ON k2.id=sk2.klien_id
-      LEFT JOIN litmas l2 ON l2.id=sk2.litmas_id
-      WHERE sk2.sidang_id=s.id AND (l2.pk_id=? OR k2.pk_id=?))`;
-    params.push(sid(req.user.id), sid(req.user.id));
+    where += ` AND EXISTS (SELECT 1 FROM sidang_klien sk2
+      LEFT JOIN klien k2 ON CAST(k2.id AS INTEGER)=CAST(sk2.klien_id AS INTEGER)
+      LEFT JOIN litmas l2 ON CAST(l2.id AS INTEGER)=CAST(sk2.litmas_id AS INTEGER)
+      WHERE sk2.sidang_id IN (CAST(s.id AS TEXT), CAST(s.id AS TEXT)||'.0')
+        AND (l2.pk_id IN (?, ?||'.0') OR k2.pk_id IN (?, ?||'.0')
+          OR EXISTS (SELECT 1 FROM tugas_pk t2
+            WHERE t2.litmas_id IN (CAST(CAST(sk2.litmas_id AS INTEGER) AS TEXT),
+              CAST(CAST(sk2.litmas_id AS INTEGER) AS TEXT)||'.0')
+              AND t2.pk_id IN (?, ?||'.0'))))`;
+    params.push(sid(req.user.id), sid(req.user.id), sid(req.user.id),
+      sid(req.user.id), sid(req.user.id), sid(req.user.id));
   }
   if (req.query.status) { where += ` AND ${statusSidangTurunanSQL('s')} = ?`; params.push(req.query.status); }
   if (req.query.q) { where += ' AND (s.no_sidang LIKE ? OR s.ketua LIKE ? OR s.tempat LIKE ?)'; params.push(`%${req.query.q}%`, `%${req.query.q}%`, `%${req.query.q}%`); }
@@ -10171,17 +10427,33 @@ app.post('/api/sidang/:id/pendaftaran/buka', requireAuth, (req, res) => {
 app.get('/api/sidang/:id', requireAuth, (req, res) => {
   const s = db.prepare('SELECT * FROM sidang_tpp WHERE id=?').get(req.params.id);
   if (!s) return res.status(404).json({ error: 'Sidang tidak ditemukan' });
-  // v1.47 — scope PK: sidang tanpa peserta caseload-nya tidak terlihat
-  // (404, bukan membocorkan keberadaan), peserta lain tidak ditampilkan.
-  if (!pkBolehLihatSidang(req.user, s.id)) return res.status(404).json({ error: 'Sidang tidak ditemukan' });
+  // Jadwal tampil untuk semua PK di Antrean (/api/sidang/jadwal) +
+  // tombol Detail-nya, jadi detail jadwal tidak 404 hanya karena
+  // belum ada peserta caseload PK yang membuka (jadwal kosong /
+  // peserta PK lain). Scope PK tetap: peserta, finalisasi, dan
+  // berita acara hanya caseload-nya; peserta lain tidak ditampilkan.
   let items = db.prepare(`SELECT sk.*, k.nama AS klien_nama, k.no_registrasi AS klien_no_registrasi, k.no_register_lama AS klien_no_register_lama, k.pk_id AS klien_pk_id, l.no_permintaan AS litmas_no, l.pk_id AS litmas_pk_id
-    FROM sidang_klien sk JOIN klien k ON k.id=sk.klien_id LEFT JOIN litmas l ON l.id=sk.litmas_id
-    WHERE sk.sidang_id IN (?, ?||\'.0\') ORDER BY sk.id`).all(sid(s.id), sid(s.id));
-  if (req.user.peran === 'PK' && !punyaFungsi(req.user.id, 'OPERATOR_TPP')) {
-    items = items.filter(it => String(it.litmas_pk_id ?? '') === String(req.user.id) || String(it.klien_pk_id ?? '') === String(req.user.id));
+    FROM sidang_klien sk
+    JOIN klien k ON CAST(k.id AS INTEGER)=CAST(sk.klien_id AS INTEGER)
+    LEFT JOIN litmas l ON CAST(l.id AS INTEGER)=CAST(sk.litmas_id AS INTEGER)
+    WHERE sk.sidang_id IN (?, ?||'.0') ORDER BY sk.id`).all(sid(s.id), sid(s.id));
+  const jumlahPeserta = items.length;
+  const pkTersaring = req.user.peran === 'PK'
+    && !punyaFungsi(req.user.id, 'OPERATOR_TPP');
+  if (pkTersaring) {
+    items = items.filter(it => pesertaSidangMilikPk(it, req.user.id));
   }
   const statusTurunan = statusSidangTurunan(s);
-  res.json({ ...sidangViewV166(s), status_tersimpan: s.status, status: statusTurunan, status_turunan: statusTurunan, jenis_sidang_label: jenisSidangLabelV152(s.jenis_sidang), items, finalisasi: finalisasiDenganDokumen(s.id) });
+  const tampil = sidangViewV166(s);
+  if (pkTersaring && !items.length) tampil.berita_acara = null;
+  res.json({ ...tampil, status_tersimpan: s.status, status: statusTurunan,
+    status_turunan: statusTurunan,
+    jenis_sidang_label: jenisSidangLabelV152(s.jenis_sidang),
+    items, jumlah_peserta: jumlahPeserta,
+    peserta_tersaring: pkTersaring ? 1 : 0,
+    berita_acara_tersembunyi: (pkTersaring && !items.length
+      && s.berita_acara) ? 1 : 0,
+    finalisasi: finalisasiUntukUser(req.user, s.id, items) });
 });
 app.put('/api/sidang/:id', requireAuth, (req, res) => { // v1.66 metadata jadwal/berita acara hanya Operator TPP/Admin TU; pejabat baca, Kepala baca-saja
   if (!adalahOperatorTpp(req.user)) {
@@ -10217,8 +10489,21 @@ app.put('/api/sidang/:id', requireAuth, (req, res) => { // v1.66 metadata jadwal
 // ---------- Finalisasi Laporan (endpoints) ----------
 app.get('/api/sidang/:id/finalisasi', requireAuth, (req, res) => {
   const s = db.prepare('SELECT * FROM sidang_tpp WHERE id=?').get(req.params.id);
-  if (!s || !pkBolehLihatSidang(req.user, s.id)) return res.status(404).json({ error: 'Sidang tidak ditemukan' }); // v1.47 scope PK
-  res.json({ sidang_id: s.id, finalisasi: finalisasiDenganDokumen(s.id) });
+  if (!s) return res.status(404).json({ error: 'Sidang tidak ditemukan' });
+  // Selaras detail sidang: jadwalnya terbuka, isi finalisasi
+  // tersaring caseload PK non-Operator (bukan 404 scope).
+  let itemsFin = pesertaSidangRows(s.id).map(sk => ({
+    ...sk,
+    litmas_pk_id: sk.litmas_id
+      ? (db.prepare('SELECT pk_id FROM litmas WHERE CAST(id AS INTEGER)=CAST(? AS INTEGER)').get(sid(sk.litmas_id)) || {}).pk_id
+      : null,
+    klien_pk_id: (db.prepare('SELECT pk_id FROM klien WHERE CAST(id AS INTEGER)=CAST(? AS INTEGER)').get(sid(sk.klien_id)) || {}).pk_id,
+  }));
+  if (req.user.peran === 'PK' && !punyaFungsi(req.user.id, 'OPERATOR_TPP')) {
+    itemsFin = itemsFin.filter(it => pesertaSidangMilikPk(it, req.user.id));
+  }
+  res.json({ sidang_id: s.id,
+    finalisasi: finalisasiUntukUser(req.user, s.id, itemsFin) });
 });
 app.put('/api/sidang/:id/finalisasi', requireAuth, (req, res) => {
   const s = db.prepare('SELECT * FROM sidang_tpp WHERE id=?').get(req.params.id);
@@ -10429,9 +10714,14 @@ app.post('/api/sidang/:id/klien', requireAuth, (req, res) => {
     if (req.user.peran !== 'PK') {
       return res.status(403).json({ error: 'Pendaftaran peserta Sidang TPP oleh PK pemilik Litmas atau Operator Sidang TPP — pejabat hanya melihat/monitoring' });
     }
-    const klienRow = db.prepare('SELECT * FROM klien WHERE id=?').get(l.klien_id);
-    const milikSaya = (l.pk_id && Number(l.pk_id) === Number(req.user.id))
-      || (klienRow && klienRow.pk_id != null && String(klienRow.pk_id) === String(req.user.id));
+    const klienRow = db.prepare('SELECT * FROM klien WHERE CAST(id AS INTEGER)=CAST(? AS INTEGER)').get(sid(l.klien_id));
+    // Caseload sendiri = penulis Litmas, PK klien, ATAU PK tugas
+    // Litmas tertaut (pk_id Litmas/klien bisa kosong pada data yang
+    // penunjukannya tercatat di tugas — antrean menampilkannya
+    // sebagai kasus PK itu, jadi pendaftaran tidak boleh 403).
+    const milikSaya = pesertaSidangMilikPk(
+      { litmas_id: l.id, litmas_pk_id: l.pk_id,
+        klien_pk_id: klienRow ? klienRow.pk_id : null }, req.user.id);
     if (!milikSaya) return res.status(403).json({ error: 'PK hanya bisa mendaftarkan Litmas caseload sendiri yang sudah lulus anev' });
   }
   // Pendaftaran tutup otomatis saat waktu sidang tiba / tutup
@@ -10563,8 +10853,9 @@ app.get('/api/sidang/:id/laporan', requireAuth, (req, res) => {
       k.no_register_lama AS klien_no_register_lama, k.kategori AS klien_kategori, k.pk_id AS klien_pk_id,
       l.no_permintaan AS litmas_no, l.jenis_litmas AS litmas_jenis, l.pk_id AS litmas_pk_id,
       u.nama AS pk_nama, u2.nama AS dicatat_nama
-    FROM sidang_klien sk JOIN klien k ON k.id=sk.klien_id
-    LEFT JOIN litmas l ON l.id=sk.litmas_id
+    FROM sidang_klien sk
+    JOIN klien k ON CAST(k.id AS INTEGER)=CAST(sk.klien_id AS INTEGER)
+    LEFT JOIN litmas l ON CAST(l.id AS INTEGER)=CAST(sk.litmas_id AS INTEGER)
     LEFT JOIN users u ON u.id=CAST(l.pk_id AS INTEGER)
     LEFT JOIN users u2 ON u2.id=sk.keputusan_dicatat_oleh
     WHERE sk.sidang_id IN (?, ?||'.0') ORDER BY sk.id`).all(sid(s.id), sid(s.id));
@@ -10576,8 +10867,7 @@ app.get('/api/sidang/:id/laporan', requireAuth, (req, res) => {
       items = items.filter(it => it.klien_kategori === kat);
       if (!items.length) return res.status(403).send('Tidak berhak atas laporan sidang ini');
     } else if (req.user.peran === 'PK') {
-      items = items.filter(it => String(it.litmas_pk_id ?? '') === String(req.user.id)
-        || String(it.klien_pk_id ?? '') === String(req.user.id));
+      items = items.filter(it => pesertaSidangMilikPk(it, req.user.id));
       if (!items.length) return res.status(403).send('Tidak berhak atas laporan sidang ini');
     } else {
       return res.status(403).send('Tidak berhak atas laporan sidang ini');
@@ -16976,16 +17266,53 @@ app.get('/api/alur/:id/bukti', requireAuth, (req, res) => {
 // Diurutkan berdasarkan tanggal Layak Sidang (paling lama menunggu di atas).
 app.get('/api/antrian-tpp', requireAuth, requireMatrixOrFungsi('sidang', 'lihat', ['OPERATOR_TPP'], 'KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU'), (req, res) => {
   const sc = alurScopeWhere(req.user, 'a');
+  // PK penulis/pemilik tugas harus melihat kasus Layak-nya di antrean
+  // walau pk_id baris alur kosong/basi dan pk_id klien kosong:
+  // caseload antrean = alur, Litmas, tugas tertaut, atau klien.
+  // Tanpa ini tombol Daftarkan tidak pernah muncul untuk PK itu.
+  let scopeWhere = sc.where, scopeParams = [...sc.params];
+  if (req.user.peran === 'PK' && !punyaFungsi(req.user.id, 'OPERATOR_TPP')) {
+    scopeWhere = `((${sc.where}) OR ((${arsipAlurSQL('a')}) AND (
+      l.pk_id IN (?, ?||'.0') OR k.pk_id IN (?, ?||'.0')
+      OR EXISTS (SELECT 1 FROM tugas_pk tq
+        WHERE tq.litmas_id IN (CAST(a.litmas_id AS TEXT),
+          CAST(a.litmas_id AS TEXT)||'.0')
+          AND tq.pk_id IN (?, ?||'.0')))))`;
+    scopeParams = [...sc.params, sid(req.user.id), sid(req.user.id),
+      sid(req.user.id), sid(req.user.id), sid(req.user.id), sid(req.user.id)];
+  }
   const rows = db.prepare(`SELECT a.*, k.nama AS klien_nama, k.no_registrasi AS no_registrasi, k.kategori AS kategori, u.nama AS pk_nama, l.no_permintaan AS litmas_no, l.jenis_litmas AS litmas_jenis, l.pemohon AS litmas_pemohon, l.rekomendasi AS litmas_rekomendasi, l.kelengkapan AS litmas_kelengkapan,
+    l.pk_id AS litmas_pk_id, k.pk_id AS klien_pk_id,
+    (SELECT tq.pk_id FROM tugas_pk tq WHERE tq.litmas_id IN (CAST(a.litmas_id AS TEXT), CAST(a.litmas_id AS TEXT)||'.0') ORDER BY tq.id DESC LIMIT 1) AS tugas_pk_id,
     (SELECT an.tgl_periksa FROM anev_litmas an WHERE an.litmas_id=a.litmas_id AND an.hasil='LAYAK_SIDANG' ORDER BY an.id DESC LIMIT 1) AS tgl_lolos_anev,
     (SELECT u2.nama FROM anev_litmas an2 LEFT JOIN users u2 ON u2.id=an2.pemeriksa_id WHERE an2.litmas_id=a.litmas_id AND an2.hasil='LAYAK_SIDANG' ORDER BY an2.id DESC LIMIT 1) AS anev_pemeriksa_nama,
     (SELECT MAX(e.created_at) FROM alur_event e WHERE e.alur_id=a.id AND e.jenis='ANTRIAN_TPP') AS tgl_antrian
-    FROM alur_kasus a LEFT JOIN klien k ON k.id=a.klien_id LEFT JOIN users u ON u.id=a.pk_id LEFT JOIN litmas l ON l.id=a.litmas_id
-    WHERE ${tahapAlurTurunanSQL('a')}='ANTRIAN_TPP' AND ${statusAlurTurunanSQL('a')}='BERJALAN' AND ${alurBertugasTerdaftarSQL('a')} AND ${alurWakilEpisodeSQL('a')} AND ${sc.where} ORDER BY tgl_antrian, a.id`).all(...sc.params); // v1.56 antrean sinkron tugas terdaftar
+    FROM alur_kasus a LEFT JOIN klien k ON CAST(k.id AS INTEGER)=CAST(a.klien_id AS INTEGER) LEFT JOIN users u ON u.id=CAST(a.pk_id AS INTEGER) LEFT JOIN litmas l ON CAST(l.id AS INTEGER)=CAST(a.litmas_id AS INTEGER)
+    WHERE ${tahapAlurTurunanSQL('a')}='ANTRIAN_TPP' AND ${statusAlurTurunanSQL('a')}='BERJALAN' AND ${alurBertugasTerdaftarSQL('a')} AND ${alurWakilEpisodeSQL('a')} AND ${scopeWhere} ORDER BY tgl_antrian, a.id`).all(...scopeParams); // v1.56 antrean sinkron tugas terdaftar
+  const namaPkCache = new Map();
+  const namaPk = (id) => {
+    const kunci = idKan(id);
+    if (!kunci) return null;
+    if (!namaPkCache.has(kunci)) {
+      const u = db.prepare('SELECT nama FROM users WHERE id=?').get(Number(kunci));
+      namaPkCache.set(kunci, u ? u.nama : null);
+    }
+    return namaPkCache.get(kunci);
+  };
   res.json(rows.map(r => {
     const saudara = alurEpisodeSamaRows(r);
     const litmasIdEpisode = r.litmas_id || (saudara.find(x => x.litmas_id) || {}).litmas_id || null;
-    return { ...proyeksiAlur(r), litmas_id: litmasIdEpisode };
+    // PK efektif kasus ini untuk tombol Daftarkan: penulis Litmas,
+    // lalu PK tugas, lalu pk_id alur, lalu PK klien.
+    const pkEfektif = r.litmas_pk_id ?? r.tugas_pk_id ?? r.pk_id
+      ?? r.klien_pk_id ?? null;
+    return { ...proyeksiAlur(r), litmas_id: litmasIdEpisode,
+      pk_id_efektif: pkEfektif,
+      pk_nama: namaPk(pkEfektif) || r.pk_nama || null,
+      boleh_daftar: (adalahOperatorTpp(req.user)
+        || (req.user.peran === 'PK' && pesertaSidangMilikPk(
+          { litmas_id: litmasIdEpisode, litmas_pk_id: r.litmas_pk_id,
+            klien_pk_id: r.klien_pk_id }, req.user.id))) ? 1 : 0 };
   }));
 });
 // Jadwalkan sidang dari antrean TPP (Fayhsa 17:10 WIB: tanggal sidang
@@ -17011,7 +17338,13 @@ app.post('/api/alur/:id/jadwal-sidang', requireAuth, (req, res) => {
     const s = db.prepare('SELECT * FROM sidang_tpp WHERE id=?').get(b.sidang_id);
     if (!s) return res.status(404).json({ error: 'Jadwal sidang tidak ditemukan' });
     if (!adalahOperatorTpp(req.user)) {
-      if (req.user.peran !== 'PK' || Number(a.pk_id) !== Number(req.user.id)) {
+      const klienAlur = db.prepare('SELECT pk_id FROM klien WHERE CAST(id AS INTEGER)=CAST(? AS INTEGER)').get(sid(l.klien_id));
+      const milikAlur = req.user.peran === 'PK'
+        && (idKan(a.pk_id) === idKan(req.user.id)
+          || pesertaSidangMilikPk({ litmas_id: l.id,
+            litmas_pk_id: l.pk_id,
+            klien_pk_id: klienAlur ? klienAlur.pk_id : null }, req.user.id));
+      if (!milikAlur) {
         return res.status(403).json({ error: 'PK hanya bisa mendaftarkan Litmas caseload sendiri ke jadwal Sidang TPP pilihan' });
       }
     }

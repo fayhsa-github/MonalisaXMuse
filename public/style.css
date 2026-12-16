@@ -884,6 +884,30 @@ a.btnlike:hover,label.btnlike:hover{background:var(--canvas-soft)}
   .tugas-aksi .primary{grid-column:1/-1}
   .tugas-aksi .muted{grid-column:1/-1}
 }
+/* v1.76 — Tugas Saya tabel ringkas: 5 kolom penting, checklist di
+   modal Detail. table-layout fixed + lebar kolom % supaya tidak
+   melebar; HP: kolom Litmas/Tenggat digabung (tugas-hp-only). */
+.tugas-wrap{max-height:none}
+table.tugas-tabel{table-layout:fixed;width:100%}
+.tugas-tabel .col-klien{width:24%}
+.tugas-tabel .col-litmas{width:24%}
+.tugas-tabel .col-tenggat{width:14%}
+.tugas-tabel .col-status{width:16%}
+.tugas-tabel .col-aksi{width:22%}
+.tugas-tabel td{overflow-wrap:anywhere;vertical-align:top}
+.tugas-hp-only{display:none}
+.tugas-aksi-tabel{flex-wrap:wrap;justify-content:flex-start;gap:6px}
+.tugas-aksi-tabel button,.tugas-aksi-tabel .btnlike,.tugas-aksi-tabel a{white-space:normal;text-align:center}
+@media(max-width:640px){
+  .tugas-tabel .col-litmas,.tugas-tabel .col-tenggat{display:none}
+  .tugas-tabel .col-klien{width:38%}
+  .tugas-tabel .col-status{width:27%}
+  .tugas-tabel .col-aksi{width:35%}
+  .tugas-tabel th,.tugas-tabel td{padding:9px 8px;font-size:13px}
+  .tugas-hp-only{display:block;margin-top:2px}
+  .tugas-aksi-tabel{display:grid;grid-template-columns:1fr;gap:6px}
+  .tugas-aksi-tabel button,.tugas-aksi-tabel .btnlike,.tugas-aksi-tabel a{width:100%;min-height:38px;justify-content:center}
+}
 
 /* ---------- v1.55 — Dropdown Seragam ----------
    Satu gaya dasar bersama untuk SEMUA dropdown: select biasa, dropdown
