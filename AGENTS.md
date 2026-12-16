@@ -4822,6 +4822,83 @@ Admin TU.
   paket; regresi relevan + kunci APP_VERSION test lama
   v158–v187 disesuaikan.
 
+## Definisi v1.89 — Percepatan Loading Beranda + Menu (APP_VERSION v1.89)
+
+Keluhan Fayhsa 17 Des 2026: loading dashboard (Beranda) dan menu
+lain terasa lama. Terukur di salinan DB terintegrasi (9.691 klien,
+10.865 Litmas/alur, Admin global, median): dashboard 13,5 dtk,
+Monitoring 80,9 dtk, Agenda 13,3 dtk — Beranda memuat
+dashboard+laporan+monitoring+agenda berurutan sehingga totalnya
+±107 dtk sebelum tampil penuh. Akar masalah terbukti:
+`butuhPerhatianAlur` ±12,1 dtk (hasil 0 baris) dan hitungan perPK
+Monitoring ±66,7 dtk (60 PK x 3 query), karena predikat tahap/
+status turunan + wakil episode dievaluasi ulang untuk SELURUH
+alur historis (10.865 baris) di tiap query, padahal pipeline/
+butuh perhatian/perPK hanya menghitung episode bertugas terdaftar
+(v1.56). Ditambah: tidak ada kompresi gzip (aset awal ±1,6 MB
+mentah), library grafik ±206 KB dimuat di halaman awal padahal
+hanya dipakai Monitoring, Beranda menunggu 17 permintaan
+referensi form + 4 endpoint berurutan, dan overlay loading menu
+menahan menu cepat minimum 650ms (v1.80/v1.81).
+1. **Fakta alur bertugas sekali hitung** (`barisAlurBertugasV189`):
+   baris bertugas disaring sekali lewat CTE MATERIALIZED (saringan
+   bertugas jalan dulu), tahap/status turunan dihitung sekali per
+   baris dengan SQL yang sama persis, wakil + arsip sama, lalu
+   di-cache 15 detik (dibuang setiap mutasi HTTP, pola cache
+   partisi v1.43) dan dipakai bersama dashboard (menunggu jadwal +
+   butuh perhatian), Monitoring (pipeline, selesai bulan ini,
+   aktif/menunggu sidang/selesai per PK), dan Agenda (butuh
+   perhatian). Scope peran + PK-episode cermin JS persis
+   `alurScopeWhere` + `pkEpisodeAlurSQL`. Daftar Alur terdaftar +
+   Antrean TPP memakai CTE bertugas yang sama. Definisi tahap/
+   status/wakil/arsip/scope dan semua angka tidak berubah —
+   dibuktikan setara query lama di test-v189 (fixture bertugas +
+   DB terintegrasi). Cache partisi keaktifan TTL 2 -> 15 detik
+   (mutasi membuang cache dan kunci memuat PRAGMA data_version,
+   jadi perubahan langsung ke berkas data saat server jalan —
+   mis. skrip impor — juga langsung terlihat, tidak menunggu TTL).
+2. **Hitungan menunggu finalisasi** dashboard/agenda tanpa join
+   peserta ganda + DISTINCT (cukup EXISTS peserta dalam scope);
+   `CAST(sidang_id AS INTEGER)` + indeks ekspresi v1.89 supaya
+   kolom TEXT warisan impor tidak memindai `sidang_klien` per
+   sidang (id ejaan 'X.0' kini cocok, konsisten pola id di seluruh
+   sistem). Migrasi indeks v1.89 idempoten berpenjaga kolom
+   (dokumen Litmas/klien+jenis, pengingat per tugas, sprint per
+   Litmas, finalisasi peserta Litmas+status, tugas PK+status,
+   ekspresi sidang_klien) + cermin `db/schema.sql`; tanpa ubah
+   data/kolom.
+3. **Gzip** respons teks/json/js/css/svg >= 1 KB bila browser
+   menerima (zlib bawaan, tanpa dependensi baru; dipasang sesudah
+   session supaya header sempat dipasang), hasil aset statis
+   di-cache per isi. Unduhan attachment, foto/PDF, range, 204/304
+   tidak disentuh; Cache-Control existing tidak berubah
+   (no-cache statis, no-store API utuh). Aset awal ±1,6 MB ->
+   ±0,55 MB terkirim; JSON dashboard 70 KB -> 9,5 KB, agenda 124 KB -> 12,7 KB.
+4. **Muat awal lebih ringan**: library grafik dimuat malas saat
+   Monitoring pertama dibuka (pola Leaflet; gagal muat = pesan
+   kosong existing, tabel tetap bisa dipakai); hak akses + fungsi
+   dimuat paralel; referensi form dimuat di latar (Beranda tidak
+   menunggu 17 permintaan — form tetap menunggu
+   `pastikanRefForm()` v1.68); empat sumber Beranda dimuat paralel
+   dengan penanganan gagal per sumber persis sebelumnya (pipeline
+   tetap satu sumber /api/monitoring v1.61).
+5. **Overlay loading menu tetap** (kartu particle + skeleton
+   seragam tiap klik menu, permintaan Fayhsa v1.80/v1.81 tidak
+   dihapus): durasi minimum 650 -> 300ms supaya animasi tetap
+   terlihat mulai tetapi menu yang datanya sudah siap tidak
+   ditahan lebih lama dari perlu; maks 8 detik, pointer-events
+   none, token anti klik beruntun, dan reduced-motion tanpa
+   minimum tetap utuh. Mode gelap/terang v1.88 tidak disentuh.
+6. Terukur sesudah (DB + cara ukur sama): dashboard 13,5 dtk ->
+   ±0,19 dtk, Monitoring 80,9 dtk -> ±0,07 dtk, Agenda 13,3 dtk
+   -> ±0,15 dtk, empat endpoint Beranda ±0,51 dtk total; dashboard
+   jeda 2,3 dtk antar panggilan ±0,17 dtk (cache 15 detik kena). Angka dashboard/
+   Monitoring/Agenda sama persis sebelum-sesudah.
+- `APP_VERSION` v1.88 -> v1.89 satu sumber. Tanpa Playwright.
+- Uji: `node tools/test-v189.mjs` — hasil persis di laporan
+  paket; regresi relevan + kunci APP_VERSION test lama
+  v158–v188 dan kunci durasi overlay v180/v181 disesuaikan.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

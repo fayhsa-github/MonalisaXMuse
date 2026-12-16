@@ -28,9 +28,9 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.88',
+cek('APP_VERSION tepat satu definisi = v1.89',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.88';"));
+  && app.includes("const APP_VERSION = 'v1.89';"));
 cek('definisi v1.75 di AGENTS.md sebelum Sebelum push',
   agents.indexOf('## Definisi v1.75') >= 0
   && agents.indexOf('## Definisi v1.75') < agents.indexOf('## Sebelum push')
@@ -178,7 +178,7 @@ try {
   const rApp = await fetch(sv.base + '/app.js');
   const isiApp = await rApp.text();
   cek('app.js tersaji v1.75 tanpa permukaan cetak pernyataan',
-    rApp.ok && isiApp.includes("const APP_VERSION = 'v1.88';")
+    rApp.ok && isiApp.includes("const APP_VERSION = 'v1.89';")
     && !isiApp.includes('cetakPernyataan') && !/Cetak Surat Pernyataan/i.test(isiApp)
     && !isiApp.includes('pernyataanPrint'));
   const reg = await login(sv.base, 'kasubsi_reg', 'reg123');

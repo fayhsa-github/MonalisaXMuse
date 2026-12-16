@@ -30,9 +30,9 @@ const KODE9 = ['USULAN_MASUK', 'REGISTRASI', 'PELAKSANAAN', 'LITMAS_SELESAI', 'A
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.88',
+cek('APP_VERSION tepat satu definisi = v1.89',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.88';"));
+  && app.includes("const APP_VERSION = 'v1.89';"));
 cek('definisi v1.61 ada di AGENTS.md', agents.includes('## Definisi v1.61 — Monitoring Pipeline Seragam'));
 
 console.log('== Statis: 9 tahap persis server + UI, grafik satu sumber ==');
@@ -81,7 +81,7 @@ console.log('== Statis: 9 tahap persis server + UI, grafik satu sumber ==');
   const beranda = app.slice(app.indexOf('async function renderDashboard'),
     app.indexOf('/* ---------- v1.20.2:'));
   cek('Beranda: pipeline dari perTahap /api/monitoring yang sama',
-    beranda.includes("monBeranda = await api('/api/monitoring')")
+    beranda.includes("api('/api/monitoring').catch(() => null)") // v1.89 — paralel, sumber sama
     && beranda.includes('monBeranda.perTahap')
     && beranda.includes('${pipelineBeranda.map(p =>'));
   cek('Beranda: tanpa hitungan tahap terpisah (STAGES/pipelineStage/pipeCounts lama hilang)',

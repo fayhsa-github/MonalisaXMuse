@@ -180,7 +180,7 @@ document.documentElement.style.colorScheme=t==='gelap'?'dark':'light';})();</scr
      browser) sebagai script klasik; fuse.js v7 tidak lagi menyediakan
      build UMD, jadi dimuat sebagai modul ES dan dipasang ke window.Fuse
      untuk saran pencarian toleran typo di browser. -->
-<script src="vendor/chart.umd.min.js"></script>
+<!-- v1.89 — library grafik dimuat malas saat menu Monitoring dibuka (muatChart189 di app.js), tidak di halaman awal. -->
 <script src="vendor/dayjs.min.js"></script>
 <script src="vendor/papaparse.min.js"></script>
 <script type="module">import Fuse from './vendor/fuse.min.mjs'; window.Fuse = Fuse;</script>

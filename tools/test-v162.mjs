@@ -34,9 +34,9 @@ const blokPasang = app.slice(app.indexOf('function pasangParticleLogo()'),
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.88',
+cek('APP_VERSION tepat satu definisi = v1.89',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.88';"));
+  && app.includes("const APP_VERSION = 'v1.89';"));
 cek('definisi v1.62 ada di AGENTS.md sebelum bagian Sebelum push',
   agents.includes('## Definisi v1.62 — Particle Portrait Loading Dashboard')
   && agents.indexOf('## Definisi v1.62') < agents.indexOf('## Sebelum push')
@@ -182,7 +182,7 @@ function buatSandbox() {
     const rApp = await fetch(base + '/app.js');
     const isiApp = await rApp.text();
     cek('app.js tersaji: v1.66 + particle portrait maks 220/900ms',
-      rApp.ok && isiApp.includes("const APP_VERSION = 'v1.88';")
+      rApp.ok && isiApp.includes("const APP_VERSION = 'v1.89';")
       && isiApp.includes('const PARTIKEL_MAKS = 220, PARTIKEL_DURASI = 900;')
       && isiApp.includes('requestAnimationFrame(pasangParticleLogo);'),
       String(rApp.status));

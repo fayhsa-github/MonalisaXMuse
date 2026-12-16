@@ -4,7 +4,7 @@
 // di atas konten seperti loading dashboard). Posisi diukur
 // dari topbar + main persis tempat kartu skeleton dashboard,
 // selebar konten, tanpa latar sepenuh layar; perilaku v1.80
-// utuh (particle, durasi minimum 650ms, maks 8 detik,
+// utuh (particle, durasi minimum 300ms (v1.89, sebelumnya 650ms), maks 8 detik,
 // pointer-events none, token klik beruntun, reduced-motion).
 // Tanpa Playwright: statis + unit fungsi asli stub DOM/geometri.
 // Jalankan dari root salinan uji: node tools/test-v181.mjs
@@ -31,9 +31,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v1.88',
+cek('APP_VERSION tepat satu definisi = v1.89',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.88';"));
+  && app.includes("const APP_VERSION = 'v1.89';"));
 cek('definisi v1.81 di AGENTS.md sesudah v1.80, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.81') > agents.indexOf('## Definisi v1.80')
   && agents.indexOf('## Definisi v1.81') < agents.indexOf('## Sebelum push')
@@ -78,8 +78,8 @@ cek('show() pembungkus overlay, hanya klik menu/pindah menu, login tidak dobel',
   (app.match(/async function show\(view, arg, opts\) \{/g) || []).length === 1
   && app.includes('const sesi = (ME && LOADING_HIDDEN && (klikMenu || view !== CUR_VIEW))')
   && app.includes('finally { if (sesi) selesaiLoadingMenu(sesi); }'));
-cek('durasi minimum 650ms + maks 8 detik utuh',
-  app.includes('const MENU_LOADING_MIN_MS = 650, MENU_LOADING_MAKS_MS = 8000;'));
+cek('durasi minimum 300ms (v1.89, sebelumnya 650ms) + maks 8 detik utuh',
+  app.includes('const MENU_LOADING_MIN_MS = 300, MENU_LOADING_MAKS_MS = 8000;'));
 cek('kartu overlay sama seperti skeleton dashboard (particle + progress, satu sumber)',
   app.includes('ov.innerHTML = skeleton(3, true);')
   && app.includes("kartuOverlay ? ' menu-loading-kartu' : ''")
@@ -153,8 +153,8 @@ console.log('== Unit: geometri + klik beruntun + durasi (stub DOM) ==');
     ov.classList.contains('tampil'));
   api.selesaiLoadingMenu(s2);
   const tunda = timers[timers.length - 1];
-  cek('unit: selesai cepat ditunda sampai durasi minimum 650ms',
-    tunda.ms > 500 && tunda.ms <= 650 && ov.classList.contains('tampil'), tunda.ms);
+  cek('unit: selesai cepat ditunda sampai durasi minimum 300ms (v1.89, sebelumnya 650ms)',
+    tunda.ms > 200 && tunda.ms <= 300 && ov.classList.contains('tampil'), tunda.ms);
   tunda.fn();
   cek('unit: sesudah minimum overlay hilang', !ov.classList.contains('tampil'));
   reduced = true;

@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.88';
+const APP_VERSION = 'v1.89';
 /* v1.88 — Mode gelap/terang. Pilihan tersimpan per perangkat/browser
    (localStorage 'monalisa-tema'); belum pernah memilih = ikut
    preferensi sistem, termasuk bila sistem berubah selagi aplikasi
@@ -1539,10 +1539,16 @@ async function start() {
   pasangAvatarSaya(); // v1.64 foto profil / inisial di sidebar + topbar
   // v1.7 — matriks hak akses dimuat dulu supaya menu dirender sesuai hak user.
   // v1.10 — fungsi tugas yang dipegang ikut dimuat (chip "Fungsi saya").
-  await loadHakAksesSaya(); await loadFungsiSaya(); bangunNav();
+  // v1.89 — hak akses + fungsi dimuat paralel (sebelumnya berurutan).
+  await Promise.all([loadHakAksesSaya(), loadFungsiSaya()]); bangunNav();
   $('#todayChip').textContent = '📅 ' + new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const seqAwal = NAV_SEQ; // v1.20.3 — token navigasi sebelum referensi dimuat.
-  await loadRefs();
+  // v1.89 — referensi form (17 permintaan) dimuat di latar, Beranda
+  // tidak lagi menunggunya: form yang butuh referensi tetap menunggu
+  // pastikanRefForm() (v1.68, wizard), dropdown lain terisi begitu
+  // referensi tiba (pola ddSaran v1.68). Kegagalan dicoba lagi pada
+  // panggilan pastikanRefForm berikutnya seperti sebelumnya.
+  loadRefs().catch(() => {});
   if (seqAwal === NAV_SEQ) {
     // v1.59 — buka dari hash riwayat bila ada (mis. muat ulang di
     // halaman detail), selain itu Beranda seperti biasa.
@@ -2047,7 +2053,11 @@ function pasangParticleLogo() {
 // pintu navigasi) menampilkan overlay kartu yang sama saat menu
 // diklik / pindah menu, konten tetap render paralel di bawahnya,
 // dan overlay hilang saat konten siap dengan durasi minimum
-// singkat (650ms) supaya particle sempat terlihat. Overlay
+// singkat supaya particle sempat terlihat (650ms di v1.80/v1.81;
+// v1.89 diturunkan ke 300ms — animasi + skeleton seragam tetap
+// tampil tiap klik menu sesuai permintaan Fayhsa, tetapi menu yang
+// datanya sudah siap tidak lagi ditahan overlay lebih lama dari
+// yang perlu untuk melihat animasinya mulai). Overlay
 // pointer-events:none (tidak menghalangi klik/scroll), maks
 // 8 detik (tidak pernah menahan tampilan), token urutan supaya
 // klik menu beruntun tidak saling menyembunyikan, dan tidak
@@ -2063,7 +2073,7 @@ function pasangParticleLogo() {
 // sedang tergulir (klik menu lalu scroll ke atas v1.78);
 // diukur ulang satu frame sesudah tampil, sesudah scroll
 // direset showIsi. Gagal ukur = cadangan CSS di style.css.
-const MENU_LOADING_MIN_MS = 650, MENU_LOADING_MAKS_MS = 8000;
+const MENU_LOADING_MIN_MS = 300, MENU_LOADING_MAKS_MS = 8000; // v1.89: 650 -> 300
 let menuLoadingSeq = 0;
 function posisikanLoadingMenu(ov) {
   try {
@@ -2294,11 +2304,22 @@ async function showIsi(view, arg, opts) {
 
 /* ---------- Dashboard ---------- */
 async function renderDashboard(v) {
-  let d;
-  try { d = await api('/api/dashboard'); } catch (e) { v.innerHTML = `<div class="alert">Gagal memuat dashboard: ${esc(e.message)}</div>`; return; }
   const bulanIni = new Date().toISOString().slice(0, 7);
-  let lap = null;
-  try { lap = await api('/api/laporan?bulan=' + bulanIni); } catch (e) { lap = null; }
+  // v1.89 — empat sumber Beranda dimuat PARALEL (sebelumnya
+  // berurutan dashboard -> laporan -> monitoring -> agenda, jadi
+  // latensi + antrean server menumpuk). Kegagalan tiap sumber
+  // ditangani persis seperti sebelumnya: dashboard gagal = pesan
+  // gagal, laporan/monitoring gagal = bagian itu kosong/'—',
+  // agenda gagal = daftar kosong. Angka tetap satu sumber yang
+  // sama (pipeline dari /api/monitoring, v1.61).
+  const [hasilDash, lap, monBerandaAwal, agendaAwal] = await Promise.all([
+    api('/api/dashboard').then(d => ({ d })).catch(e => ({ e })),
+    api('/api/laporan?bulan=' + bulanIni).catch(() => null),
+    api('/api/monitoring').catch(() => null),
+    api('/api/agenda').catch(() => []),
+  ]);
+  if (hasilDash.e) { v.innerHTML = `<div class="alert">Gagal memuat dashboard: ${esc(hasilDash.e.message)}</div>`; return; }
+  const d = hasilDash.d;
   const programParts = (lap && lap.perProgram ? lap.perProgram : []).map(p => ({ label: programLabel(p.program), value: p.jumlah })).sort((a, b) => b.value - a.value);
   // Donut keaktifan butuh data per klien. Bila total klien > 500, jangan memuat
   // seluruh daftar klien ke memori — ganti donut keaktifan dengan ringkasan program
@@ -2318,13 +2339,11 @@ async function renderDashboard(v) {
   // ditampilkan saat data besar (bigData hanya mengatur donut di
   // bawah). Bila monitoring gagal dimuat, 9 label tetap tampil dengan
   // angka '—' (tidak mengarang hitungan dari sumber lain).
-  let monBeranda = null;
-  try { monBeranda = await api('/api/monitoring'); } catch (e) { monBeranda = null; }
+  const monBeranda = monBerandaAwal; // v1.89 — sudah dimuat paralel di atas
   const pipelineBeranda = (monBeranda && Array.isArray(monBeranda.perTahap) && monBeranda.perTahap.length)
     ? monBeranda.perTahap
     : ALUR_TAHAP_LIST.map(t => ({ tahap: t, label: ALUR_TAHAP_LABEL_FE[t], jumlah: null }));
-  let agendaItems = [];
-  try { agendaItems = await api('/api/agenda'); } catch (e) { agendaItems = []; }
+  const agendaItems = Array.isArray(agendaAwal) ? agendaAwal : []; // v1.89 — paralel di atas
   // v1.20 — dashboard sadar peran (presentasi saja; hak akses & angka
   // tetap difilter server lewat klienScope di /api/dashboard & /api/laporan).
   const isPK = ME && ME.peran === 'PK';
@@ -8871,12 +8890,41 @@ function tampilkanGrafikKosong(canvasId, emptyId, kosong) {
 // v1.61 — grafik memakai array pipeline yang SAMA dengan pipeline
 // per tahap di atasnya (satu respons /api/monitoring, diteruskan
 // apa adanya): tanpa memuat ulang data, tanpa hitung ulang.
+// v1.89 — library grafik dimuat malas saat Monitoring pertama
+// dibuka (pola Leaflet peta), bukan di halaman awal: Beranda/login
+// tidak lagi mengunduh + mem-parse ±206 KB yang hanya dipakai
+// grafik Monitoring. Gagal muat = pesan kosong existing di bawah.
+let _chartJanji189 = null;
+function muatChart189() {
+  if (typeof Chart !== 'undefined') return Promise.resolve(true);
+  if (!_chartJanji189) {
+    _chartJanji189 = new Promise(res => {
+      const sc = document.createElement('script');
+      sc.src = 'vendor/chart.umd.min.js';
+      sc.onload = () => res(typeof Chart !== 'undefined');
+      sc.onerror = () => { _chartJanji189 = null; res(false); };
+      document.head.appendChild(sc);
+    });
+  }
+  return _chartJanji189;
+}
 function renderMonitoringCharts(m, pipeline) {
   hancurkanGrafikMonitoring();
   if (typeof Chart === 'undefined') {
-    ['chTahapEmpty', 'chPKEmpty', 'chDonatEmpty'].forEach(id => { const el = document.getElementById(id); if (el) { el.classList.remove('hidden'); el.textContent = 'Grafik tidak tersedia — library grafik gagal dimuat. Tabel di bawah tetap bisa dipakai.'; } });
+    // Muat dulu; gambar ulang hanya bila kanvas Monitoring ini
+    // masih di dokumen (pengguna belum pindah menu).
+    muatChart189().then(ok => {
+      if (ok && document.getElementById('chTahap')) renderMonitoringCharts(m, pipeline);
+      else if (!ok) renderMonitoringChartsGagal189();
+    });
     return;
   }
+  renderMonitoringChartsIsi189(m, pipeline);
+}
+function renderMonitoringChartsGagal189() {
+  ['chTahapEmpty', 'chPKEmpty', 'chDonatEmpty'].forEach(id => { const el = document.getElementById(id); if (el) { el.classList.remove('hidden'); el.textContent = 'Grafik tidak tersedia — library grafik gagal dimuat. Tabel di bawah tetap bisa dipakai.'; } });
+}
+function renderMonitoringChartsIsi189(m, pipeline) {
   Chart.defaults.font.family = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
   Chart.defaults.font.size = 12;
   Chart.defaults.color = temaAktif() === 'gelap' ? '#9FB0C6' : '#64748D';

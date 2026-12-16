@@ -1096,3 +1096,10 @@ CREATE INDEX IF NOT EXISTS idx_audit_log_waktu ON audit_log(created_at DESC, id 
 CREATE INDEX IF NOT EXISTS idx_audit_log_user ON audit_log(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_log_modul ON audit_log(modul, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_log_aksi ON audit_log(aksi, created_at DESC);
+-- v1.89 — indeks performa loading (cermin migrateV189 server.js)
+CREATE INDEX IF NOT EXISTS idx_dokumen_litmas_jenis ON dokumen(litmas_id, jenis, id);
+CREATE INDEX IF NOT EXISTS idx_dokumen_klien_jenis ON dokumen(klien_id, jenis, id);
+CREATE INDEX IF NOT EXISTS idx_finalisasi_peserta_litmas_status ON finalisasi_peserta(litmas_id, status);
+CREATE INDEX IF NOT EXISTS idx_tugas_pk_status189 ON tugas_pk(pk_id, status);
+CREATE INDEX IF NOT EXISTS idx_sidang_klien_sidang_cast ON sidang_klien(CAST(sidang_id AS INTEGER), keputusan);
+CREATE INDEX IF NOT EXISTS idx_sidang_klien_klien_cast ON sidang_klien(CAST(klien_id AS INTEGER));

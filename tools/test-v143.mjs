@@ -57,8 +57,8 @@ cek('partisi satu query + cache per scope + invalidasi mutasi',
     (blokLitmas.match(/JOIN klien k ON k\.id=l\.klien_id/g) || []).length === 3
     && !blokLitmas.includes("l.klien_id IN (CAST(k.id AS TEXT)"));
 }
-cek('butuhPerhatianAlur menyaring kandidat, bukan muat semua alur',
-  srv.includes("a.tahap='ANTRIAN_TPP')")
+cek('butuhPerhatianAlur menyaring kandidat, bukan muat semua alur (v1.89: fakta alur bertugas)',
+  srv.includes('function barisAlurBertugasV189()')
   && !srv.includes('SELECT a.*, k.nama AS klien_nama, k.no_registrasi AS no_registrasi, k.no_register_lama AS no_register_lama, l.no_permintaan'));
 cek('tanpa hardcode wilayah baru di blok v1.43',
   !srv.slice(srv.indexOf('// ---------- v1.43 — Performa'), srv.indexOf('// ---------- Helper hak akses')).includes('Jakarta Barat')
