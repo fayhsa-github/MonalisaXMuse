@@ -98,6 +98,14 @@ function adalahHariKerja(d) {
 }
 
 const PORT = process.env.PORT || 3000;
+// v1.71 — Mode Simulasi (Fayhsa 16 Des 2026): saklar HANYA dari env
+// saat server start, MONALISA_MODE_SIMULASI=1. Default mati =
+// produksi persis perilaku lama (Litmas <=2026 dianggap lulus anev/
+// selesai turunan, data historis tidak terkunci massal). ON = alur
+// penuh Anev + Sidang TPP berlaku semua tahun untuk latihan/
+// simulasi; banner UI + flag API membedakannya dari produksi.
+const MODE_SIMULASI = process.env.MONALISA_MODE_SIMULASI === '1';
+const LABEL_MODE_SIMULASI = 'Mode Simulasi — alur penuh Anev + Sidang TPP untuk semua tahun';
 const app = express();
 // v1.37 — callback sprint membawa DOCX base64; batas khusus jalur ini
 // lebih besar dari batas umum. Error parse di jalur ini dijawab umum
@@ -690,9 +698,9 @@ const MODUL_HAK_AKSES = [
   { kode: 'registrasi', label: 'Registrasi', deskripsi: 'Antrean penerimaan, verifikasi, penjamin, layanan & penunjukan PK', menu: 'registrasi', cakupan: 'Buat/Ubah: antrean registrasi, penjamin & assign layanan — hanya Bagian Registrasi dan Admin TU (Kasubsi Registrasi/Operator Registrasi) dan Admin TU; Kepala/Kasi/Kasubsi lain hanya melihat.' },
   { kode: 'klien', label: 'Klien & Registrasi', deskripsi: 'Daftar klien, Profil Klien 360, kedudukan hukum, pelimpahan & pengakhiran', menu: 'klien', cakupan: 'Buat: klien baru, pelimpahan & pengakhiran. Kedudukan hukum & status/tahapan tetap memakai aturan lama.' },
   { kode: 'perbaikan', label: 'Data Perlu Perbaikan', deskripsi: 'Baris impor yang perlu diverifikasi manual (klien, Litmas, Sidang TPP) — dibenahi lalu diterapkan ke data', menu: 'perbaikan', cakupan: 'Lihat: tampil di menu & ringkasan. Buat: menerapkan perbaikan ke data (tulis klien/Litmas/sidang). Ubah: mengedit data baris & menolak. Hapus: tidak dipakai — baris yang ditolak tetap tersimpan sebagai riwayat.' },
-  { kode: 'litmas', label: 'Litmas', deskripsi: 'Penelitian kemasyarakatan, tenggat & anev', menu: 'litmas', cakupan: 'Lihat: tampil di menu (menu Litmas hanya tampil, tanpa tombol tambah). Buat: hanya Bagian Registrasi dan Admin TU (Kasubsi Registrasi/Operator Registrasi) dan Admin TU lewat wizard registrasi; PK tidak membuat Litmas — ditunjuk lewat pk_id dan Litmas muncul otomatis di akunnya. Ubah: PK penulis mencatat pelaksanaan Litmas-nya (bukti surat tugas bertanda tangan + foto); ubah data Litmas hanya jalur revisi Registrasi/Admin TU. Gerbang Anev aturan khusus v1.31: pemeriksa PK Muda/PK Madya dipilih penulis lalu mengklaim/menerima; hasil mutlak pemeriksa; penulis tidak boleh memeriksa sendiri; pejabat hanya memantau progres.' },
+  { kode: 'litmas', label: 'Litmas', deskripsi: 'Penelitian kemasyarakatan, tenggat & anev', menu: 'litmas', cakupan: 'Lihat: tampil di menu (menu Litmas hanya tampil, tanpa tombol tambah). Buat: hanya Bagian Registrasi dan Admin TU (Kasubsi Registrasi/Operator Registrasi) dan Admin TU lewat wizard registrasi; PK tidak membuat Litmas — ditunjuk lewat pk_id dan Litmas muncul otomatis di akunnya. Ubah: PK penulis mencatat pelaksanaan Litmas-nya (bukti surat tugas bertanda tangan + foto); ubah data Litmas hanya jalur revisi Registrasi/Admin TU. Gerbang Anev aturan khusus v1.31: pemeriksa Pembimbing Kemasyarakatan Ahli Muda/Ahli Madya dipilih penulis lalu mengklaim/menerima; hasil mutlak pemeriksa; penulis tidak boleh memeriksa sendiri; pejabat hanya memantau progres.' },
   { kode: 'pendampingan', label: 'Pendampingan', deskripsi: 'Pendampingan anak di Kepolisian, Kejaksaan & Pengadilan (termasuk Diversi)', menu: 'pendampingan', cakupan: 'Lihat: tampil di menu; PK hanya pendampingan yang PK-nya dia atau kliennya beban kasus dia. Buat: hanya Registrasi (fungsi OPERATOR_REGISTRASI + peran pengelola registrasi); impor massal hanya lewat skrip impor.' },
-  { kode: 'anev', label: 'Anev', deskripsi: 'Persetujuan laporan Litmas sebelum Sidang TPP oleh PK Muda/PK Madya', menu: 'anev', cakupan: 'Lihat: antrean anev sesuai peran (pemeriksa, penulis, atau monitoring pejabat/Admin TU). Putusan hanya pemeriksa PK Muda/PK Madya yang ditugaskan dan sudah mengklaim/menerima — aturan khusus, bukan matriks; hasil mutlak pemeriksa.' },
+  { kode: 'anev', label: 'Anev', deskripsi: 'Persetujuan laporan Litmas sebelum Sidang TPP oleh Pembimbing Kemasyarakatan Ahli Muda/Ahli Madya', menu: 'anev', cakupan: 'Lihat: antrean anev sesuai peran (pemeriksa, penulis, atau monitoring pejabat/Admin TU). Putusan hanya pemeriksa Pembimbing Kemasyarakatan Ahli Muda/Ahli Madya yang ditugaskan dan sudah mengklaim/menerima — aturan khusus, bukan matriks; hasil mutlak pemeriksa.' },
   { kode: 'sidang', label: 'Sidang TPP', deskripsi: 'Sidang TPP, keputusan & finalisasi laporan Srikandi', menu: 'sidang', cakupan: 'Buat: membuat sidang. Keputusan peserta hanya pejabat berwenang (Kepala/Kasi/Kasubsi Bimkemas) atau Operator TPP yang mencatatnya — PK penulis tidak bisa memutuskan sidang kliennya sendiri; finalisasi aturan khusus.' },
   { kode: 'pembimbingan', label: 'Pembimbingan', deskripsi: 'Jadwal, catatan bimbingan & evaluasi berkala', menu: 'pembimbingan', cakupan: 'Lihat: tampil di menu. Jadwal & evaluasi tetap terbuka.' },
   { kode: 'izin', label: 'Izin Luar Kota/Negeri', deskripsi: 'Permohonan izin, dokumen & pengawasan pelaksanaan', menu: 'izin', cakupan: 'Buat/Ubah: permohonan, langkah alur & pengawasan pelaksanaan. Keputusan TPP di dalam alur tetap Kepala/Kasi.' },
@@ -1900,15 +1908,15 @@ function migrateV131() {
       JOIN litmas l ON l.id=CAST(ap.litmas_id AS INTEGER)
       WHERE ap.status='DITUGASKAN' AND (
         ap.pemeriksa_id NOT IN (SELECT id FROM users WHERE peran='PK' AND aktif=1 AND jabatan_fungsional IN ('PK_MUDA','PK_MADYA'))
-        OR NOT (CASE WHEN substr(trim(COALESCE(l.no_permintaan,'')),-4) GLOB '[12][0-9][0-9][0-9]' THEN CAST(substr(trim(l.no_permintaan),-4) AS INTEGER)
-                     WHEN substr(l.no_permintaan,1,4)='LIT-' THEN CAST(substr(l.no_permintaan,5,4) AS INTEGER) ELSE NULL END >= 2027)
+        ${MODE_SIMULASI ? '' : `OR NOT (CASE WHEN substr(trim(COALESCE(l.no_permintaan,'')),-4) GLOB '[12][0-9][0-9][0-9]' THEN CAST(substr(trim(l.no_permintaan),-4) AS INTEGER)
+                     WHEN substr(l.no_permintaan,1,4)='LIT-' THEN CAST(substr(l.no_permintaan,5,4) AS INTEGER) ELSE NULL END >= 2027)`}
       )`).all();
     for (const b of batal) {
       db.prepare("UPDATE anev_penugasan SET status='DIBATALKAN' WHERE id=?").run(sid(b.id));
       try {
         const alur = cariAlurTerbuka(null, b.litmas_id);
         db.prepare('INSERT INTO diskusi_anev (litmas_id,alur_id,pengirim_id,pesan,sistem) VALUES (?,?,NULL,?,1)')
-          .run(sid(b.litmas_id), sid(alur ? alur.id : null), 'Pemeriksa anev diganti — pemeriksaan anev kini dilakukan PK Muda/PK Madya yang dipilih penulis lalu mengklaim/menerima tugas.');
+          .run(sid(b.litmas_id), sid(alur ? alur.id : null), 'Pemeriksa anev diganti — pemeriksaan anev kini dilakukan Pembimbing Kemasyarakatan Ahli Muda/Ahli Madya yang dipilih penulis lalu mengklaim/menerima tugas.');
       } catch (e) { /* chat belum ada */ }
     }
     if (batal.length) console.log(`Migrasi v1.31: ${batal.length} penugasan anev lama dibatalkan`);
@@ -3209,11 +3217,48 @@ function tahapLamaUntukMonitoring(tahapMonitoring) {
     .filter(t => PETA_TAHAP_MONITORING_V161[t] === tahapMonitoring);
 }
 const JABATAN_FUNGSIONAL = ['PK_PERTAMA', 'PK_MUDA', 'PK_MADYA', 'PK_UTAMA'];
-const JABATAN_LABEL = { PK_PERTAMA: 'PK Pertama', PK_MUDA: 'PK Muda', PK_MADYA: 'PK Madya', PK_UTAMA: 'PK Utama' };
+// v1.71 (penyesuaian Fayhsa 16 Des 2026) — label jabatan PK SELALU
+// jenjang lengkap Pembimbing Kemasyarakatan Ahli Pertama/Muda/Madya/
+// Utama di semua permukaan (profil, daftar user, sprint/surat
+// perintah, surat tugas, pool/beban anev, Monitoring). Kode jenjang
+// dan eligibility anev tidak berubah.
+const JABATAN_LABEL = { PK_PERTAMA: 'Pembimbing Kemasyarakatan Ahli Pertama', PK_MUDA: 'Pembimbing Kemasyarakatan Ahli Muda', PK_MADYA: 'Pembimbing Kemasyarakatan Ahli Madya', PK_UTAMA: 'Pembimbing Kemasyarakatan Ahli Utama' };
 const JABATAN_PERINGKAT = { PK_PERTAMA: 1, PK_MUDA: 2, PK_MADYA: 3, PK_UTAMA: 4 };
+const JENJANG_DARI_KATA_V171 = { pertama: 'PK_PERTAMA', muda: 'PK_MUDA', madya: 'PK_MADYA', utama: 'PK_UTAMA' };
+// Varian teks jabatan lama: "Pembimbing Kemasyarakatan [Ahli]
+// Pertama/Muda/Madya/Utama" dan "PK [Ahli] Pertama/...". Teks
+// generik "Pembimbing Kemasyarakatan" saja bukan jenjang.
+function jenjangDariTeksJabatan(teks) {
+  const t = String(teks || '').trim().toLowerCase().replace(/\s+/g, ' ').replace(/\.+$/, '');
+  const m = t.match(/^(?:pembimbing kemasyarakatan|pk)(?: ahli)? (pertama|muda|madya|utama)$/);
+  return m ? JENJANG_DARI_KATA_V171[m[1]] : null;
+}
+// Derivasi pangkat/golongan: III/a–III/b Ahli Pertama, III/c–III/d
+// Ahli Muda, IV/a–IV/c Ahli Madya, IV/d–IV/e Ahli Utama.
+function jenjangDariPangkat(pangkat) {
+  const m = String(pangkat || '').match(/\b(III|IV)\s*\/\s*([a-eA-E])\b/);
+  if (!m) return null;
+  const gol = m[1] + '/' + m[2].toLowerCase();
+  if (['III/a', 'III/b'].includes(gol)) return 'PK_PERTAMA';
+  if (['III/c', 'III/d'].includes(gol)) return 'PK_MUDA';
+  if (['IV/a', 'IV/b', 'IV/c'].includes(gol)) return 'PK_MADYA';
+  if (['IV/d', 'IV/e'].includes(gol)) return 'PK_UTAMA';
+  return null;
+}
+// SATU sumber jenjang efektif PK: jabatan_fungsional valid > varian
+// teks jabatan lama > pangkat/golongan > bawaan Ahli Pertama.
+function jenjangEfektifPK(userRow) {
+  if (!userRow) return 'PK_PERTAMA';
+  if (JABATAN_FUNGSIONAL.includes(userRow.jabatan_fungsional)) return userRow.jabatan_fungsional;
+  return jenjangDariTeksJabatan(userRow.jabatan)
+    || jenjangDariPangkat(userRow.pangkat_golongan)
+    || 'PK_PERTAMA';
+}
+function labelJabatanPK(userRow) { return JABATAN_LABEL[jenjangEfektifPK(userRow)]; }
 function peringkatJabatan(userRow) {
   if (!userRow) return 1;
-  return JABATAN_PERINGKAT[userRow.jabatan_fungsional] || 1;
+  if (userRow.peran && userRow.peran !== 'PK') return JABATAN_PERINGKAT[userRow.jabatan_fungsional] || 1;
+  return JABATAN_PERINGKAT[jenjangEfektifPK(userRow)] || 1;
 }
 // ---------- v1.31 — Anev: pool PK Muda/Madya, hasil mutlak ----------
 // Aturan Fayhsa (final): pemeriksa = semua PK aktif berjabatan
@@ -3233,10 +3278,58 @@ function adalahPemeriksaAnev(userRow) {
 }
 function requirePemeriksaAnev(req, res, next) {
   if (!adalahPemeriksaAnev(req.user)) {
-    return res.status(403).json({ error: 'Pemeriksaan anev dilakukan oleh PK Muda/PK Madya yang ditugaskan — peran Anda hanya bisa melihat progresnya.' });
+    return res.status(403).json({ error: 'Pemeriksaan anev dilakukan oleh Pembimbing Kemasyarakatan Ahli Muda/Ahli Madya yang ditugaskan — peran Anda hanya bisa melihat progresnya.' });
   }
   next();
 }
+// v1.71 — migrasi idempoten jabatan PK jenjang lengkap (Fayhsa
+// 16 Des 2026 15:16 WIB): semua peran PK jabatan_fungsional diisi
+// jenjang efektif (helper di atas) dan users.jabatan dikanonisasi
+// label lengkapnya, supaya sprint/surat perintah, profil, daftar
+// user, dan pool anev membaca jabatan yang sama. Khusus akun seed
+// fayhsa (nama Fayhsa, peran PK): pangkat/golongan Penata Tingkat I
+// (III/d) + Ahli Muda — NIP tidak disentuh (tidak dikarang, tetap
+// kosong sampai diisi Admin TU). Koreksi khusus itu HANYA untuk data
+// lama/generik: jabatan_fungsional kosong + pangkat kosong/III/d +
+// jabatan kosong/generik/Ahli Muda lama. Bila jabatan_fungsional
+// valid lain atau pangkat golongan lain (mis. Fayhsa naik Ahli
+// Madya IV/a), jenjang efektif dihormati — tidak dikembalikan.
+// Non-PK tidak diubah. Jalan tiap start; idempoten.
+function migrateV171() {
+  try {
+    const cols = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
+    if (!['jabatan_fungsional', 'pangkat_golongan', 'jabatan'].every(c => cols.includes(c))) return;
+    const rows = db.prepare("SELECT id, username, nama, peran, jabatan_fungsional, pangkat_golongan, jabatan FROM users WHERE peran='PK'").all();
+    let berubah = 0;
+    const upd = db.prepare('UPDATE users SET jabatan_fungsional=?, pangkat_golongan=?, jabatan=? WHERE id=?');
+    jalankanTransaksi(() => {
+      for (const r of rows) {
+        let pangkat = r.pangkat_golongan || null;
+        let jenjang;
+        const jabatanNorm = String(r.jabatan || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        const fayhsaLamaGenerik = r.username === 'fayhsa'
+          && String(r.nama || '').trim() === 'Fayhsa'
+          && !JABATAN_FUNGSIONAL.includes(r.jabatan_fungsional)
+          && (!pangkat || /\bIII\s*\/\s*d\b/i.test(pangkat))
+          && (jabatanNorm === '' || jabatanNorm === 'pembimbing kemasyarakatan'
+            || jabatanNorm === 'pk' || jenjangDariTeksJabatan(r.jabatan) === 'PK_MUDA');
+        if (fayhsaLamaGenerik) {
+          pangkat = 'Penata Tingkat I (III/d)';
+          jenjang = 'PK_MUDA';
+        } else {
+          jenjang = jenjangEfektifPK(r);
+        }
+        const jabatan = JABATAN_LABEL[jenjang];
+        if (r.jabatan_fungsional !== jenjang || r.jabatan !== jabatan || (r.pangkat_golongan || null) !== pangkat) {
+          upd.run(jenjang, pangkat, jabatan, r.id);
+          berubah++;
+        }
+      }
+    });
+    if (berubah) console.log(`Migrasi v1.71: jabatan PK jenjang lengkap dikanonisasi — ${berubah} akun PK`);
+  } catch (e) { console.log('Migrasi v1.71 jabatan PK dilewati:', e.message); }
+}
+migrateV171();
 // Jangkar bingkai 2027 = tahun noreg Litmas (litmas.no_permintaan).
 // SATU definisi untuk JS + SQL (v1.31 perbaikan verifikasi): tahun
 // 19xx/20xx hanya terbaca bila (a) awalan LIT-YYYY, atau (b) segmen
@@ -3308,6 +3401,7 @@ function litmasSedangBerjalanV166(litmas) {
   return false;
 }
 function anevDianggapLulus(litmas) {
+  if (MODE_SIMULASI) return false; // v1.71 simulasi: tidak ada lulus turunan tahun
   const t = tahunNoregLitmas(litmas);
   if (t !== null) return t < 2027;
   return !litmasSedangBerjalanV166(litmas);
@@ -3419,7 +3513,7 @@ function tahapAlurTurunanSQL(alias = 'a') {
     WHEN EXISTS (SELECT 1 FROM sidang_klien sk WHERE sk.litmas_id IN (CAST(${alias}.litmas_id AS TEXT), CAST(${alias}.litmas_id AS TEXT)||'.0') AND sk.keputusan IN ('Disetujui','Ditolak','Perlu Perbaikan')) THEN 'FINALISASI'
     WHEN EXISTS (SELECT 1 FROM sidang_klien sk WHERE sk.litmas_id IN (CAST(${alias}.litmas_id AS TEXT), CAST(${alias}.litmas_id AS TEXT)||'.0')) THEN 'SIDANG_TPP'
     WHEN ${lit}='Selesai' AND ${anevHasil}='LAYAK_SIDANG' THEN 'ANTRIAN_TPP'
-    WHEN ${lit}='Selesai' AND (${tahun} IS NULL OR ${tahun} < 2027) THEN COALESCE(${alias}.tahap,'ANEV')
+    WHEN ${lit}='Selesai' AND ${MODE_SIMULASI ? '0=1' : `(${tahun} IS NULL OR ${tahun} < 2027)`} THEN COALESCE(${alias}.tahap,'ANEV')
     WHEN ${lit}='Selesai' AND EXISTS (SELECT 1 FROM anev_penugasan ap WHERE ap.litmas_id IN (CAST(${alias}.litmas_id AS TEXT), CAST(${alias}.litmas_id AS TEXT)||'.0') AND ap.status='DITUGASKAN') THEN 'ANEV'
     WHEN ${lit}='Selesai' THEN 'LITMAS_SELESAI'
     WHEN ${lit}='Diproses' OR EXISTS (SELECT 1 FROM tugas_pk t WHERE t.litmas_id IN (CAST(${alias}.litmas_id AS TEXT), CAST(${alias}.litmas_id AS TEXT)||'.0') AND t.status IN ('DIPROSES','SELESAI')) THEN 'PELAKSANAAN'
@@ -3780,19 +3874,19 @@ function calonAnevUntukLitmas(litmas) {
     .filter(u => !(litmas.pk_id && Number(u.id) === Number(litmas.pk_id)))
     .filter(u => peringkatJabatan(u) >= peringkatPenulis)
     .sort((a, b) => (peringkatJabatan(a) - peringkatJabatan(b)) || String(a.nama).localeCompare(String(b.nama), 'id'))
-    .map(u => ({ ...u, jabatan_label: JABATAN_LABEL[u.jabatan_fungsional] || null, sumber: 'POOL_ANEV' }));
+    .map(u => ({ ...u, jabatan_fungsional: jenjangEfektifPK(u), jabatan_label: labelJabatanPK(u), sumber: 'POOL_ANEV' }));
 }
 // Cek jenjang pemeriksa (tanpa seksi). Mengembalikan pesan atau null.
 function cekAnevJenjang(pemeriksa, litmas) {
   const pemeriksaRow = pemeriksa && pemeriksa.jabatan_fungsional !== undefined
     ? pemeriksa : (db.prepare('SELECT * FROM users WHERE id=?').get(pemeriksa && pemeriksa.id) || pemeriksa);
   if (!adalahPemeriksaAnev(pemeriksaRow)) {
-    return 'Pemeriksa anev harus PK Muda atau PK Madya';
+    return 'Pemeriksa anev harus Pembimbing Kemasyarakatan Ahli Muda atau Ahli Madya';
   }
   const penulis = litmas.pk_id ? db.prepare('SELECT * FROM users WHERE id=?').get(litmas.pk_id) : null;
   if (!penulis) return null;
   if (peringkatJabatan(pemeriksaRow) < peringkatJabatan(penulis)) {
-    return `Pemeriksa (${JABATAN_LABEL[pemeriksaRow.jabatan_fungsional] || 'PK Pertama'}) jenjangnya di bawah penulis Litmas (${JABATAN_LABEL[penulis.jabatan_fungsional] || 'PK Pertama'}) — anev harus dilakukan PK setingkat atau di atas penulis`;
+    return `Pemeriksa (${labelJabatanPK(pemeriksaRow)}) jenjangnya di bawah penulis Litmas (${labelJabatanPK(penulis)}) — anev harus dilakukan PK setingkat atau di atas penulis`;
   }
   return null;
 }
@@ -3885,7 +3979,7 @@ function butuhPerhatianAlur(user) {
             ON l158.id=CAST(b158.litmas_id AS INTEGER)
           WHERE ${episodeSamaAlurSQL('a', 'b158')}
             AND l158.deadline < ? AND l158.status<>'Selesai')
-        OR (${tahapAlurTurunanSQL('a')} IN ('LITMAS_SELESAI','ANEV','PELAKSANAAN') AND ${tahunNoregSQL('l')} >= 2027)
+        OR (${tahapAlurTurunanSQL('a')} IN ('LITMAS_SELESAI','ANEV','PELAKSANAAN') AND ${MODE_SIMULASI ? '1=1' : `${tahunNoregSQL('l')} >= 2027`})
         OR ${tahapAlurTurunanSQL('a')}='ANTRIAN_TPP')
     ORDER BY a.id`).all(...sc.params, hariIni, hariIni);
   const out = [];
@@ -3923,7 +4017,7 @@ function butuhPerhatianAlur(user) {
     // historis tidak membanjiri dashboard).
     if ((a.tahap === 'LITMAS_SELESAI' || a.tahap === 'ANEV') && a.anev_hasil !== 'LAYAK_SIDANG' && !a.anev_ditugaskan) {
       const sejak = a.tgl_litmas_selesai || a.updated_at;
-      if (sejak && sejak <= tgl3 && a.litmas_tahun_noreg >= 2027) out.push({ alur_id: a.id, klien_id: a.klien_id, klien_nama: a.klien_nama, no_registrasi: a.no_registrasi, jenis: 'ANEV_BELUM_DITUGASKAN', pesan: 'Litmas selesai tapi anev belum ditugaskan pemeriksa', sejak });
+      if (sejak && sejak <= tgl3 && (MODE_SIMULASI || a.litmas_tahun_noreg >= 2027)) out.push({ alur_id: a.id, klien_id: a.klien_id, klien_nama: a.klien_nama, no_registrasi: a.no_registrasi, jenis: 'ANEV_BELUM_DITUGASKAN', pesan: 'Litmas selesai tapi anev belum ditugaskan pemeriksa', sejak });
     }
     // 3. Antrean TPP > 7 hari tanpa tanggal sidang.
     const sejakAntrean = a.tgl_antrian || a.anev_tgl || a.updated_at;
@@ -3931,7 +4025,7 @@ function butuhPerhatianAlur(user) {
       out.push({ alur_id: a.id, klien_id: a.klien_id, klien_nama: a.klien_nama, no_registrasi: a.no_registrasi, jenis: 'ANTRIAN_TPP_LAMA', pesan: 'Lolos anev tapi belum dijadwalkan sidang TPP', sejak: sejakAntrean });
     }
     // 4. PERLU_PERBAIKAN tidak dikerjakan > 7 hari.
-    if (a.tahap === 'PELAKSANAAN' && a.anev_hasil === 'PERLU_PERBAIKAN' && a.anev_tgl && a.anev_tgl <= tgl7 && a.litmas_tahun_noreg >= 2027) {
+    if (a.tahap === 'PELAKSANAAN' && a.anev_hasil === 'PERLU_PERBAIKAN' && a.anev_tgl && a.anev_tgl <= tgl7 && (MODE_SIMULASI || a.litmas_tahun_noreg >= 2027)) {
       out.push({ alur_id: a.id, klien_id: a.klien_id, klien_nama: a.klien_nama, no_registrasi: a.no_registrasi, jenis: 'PERLU_PERBAIKAN_LAMA', pesan: 'Anev minta perbaikan tapi belum dikerjakan PK', sejak: a.anev_tgl });
     }
   }
@@ -4433,6 +4527,12 @@ function seedUsers() {
   ];
   const ins = db.prepare('INSERT INTO users (username,password_hash,nama,peran,seksi,must_change_password) VALUES (?,?,?,?,?,?)');
   for (const [u, p, n, r, s, m] of users) ins.run(u, bcrypt.hashSync(p, 10), n, r, s, m);
+  // v1.71 — Fayhsa Penata Tingkat I (III/d) = Pembimbing
+  // Kemasyarakatan Ahli Muda (Fayhsa 16 Des 2026); NIP tetap kosong
+  // (tidak dikarang). Contoh pk_anak Ahli Pertama tanpa pangkat/NIP
+  // karangan.
+  db.prepare("UPDATE users SET pangkat_golongan='Penata Tingkat I (III/d)', jabatan_fungsional='PK_MUDA', jabatan=? WHERE username='fayhsa'").run(JABATAN_LABEL.PK_MUDA);
+  db.prepare("UPDATE users SET jabatan_fungsional='PK_PERTAMA', jabatan=? WHERE username='pk_anak'").run(JABATAN_LABEL.PK_PERTAMA);
   db.exec(fs.readFileSync(path.join(__dirname, 'db', 'seed.sql'), 'utf8'));
   console.log('Seed awal dibuat. Akun: admin/admin123, kepala/kepala123, fayhsa/fayhsa123 (wajib ganti password saat login pertama).');
 }
@@ -4448,7 +4548,13 @@ function fotoProfilUrlV164(u) {
   const v = String(u.foto_diubah_pada || u.foto_path).replace(/[^0-9A-Za-z]/g, '');
   return '/api/profil/foto?v=' + v;
 }
-function pub(u) { return u ? { id: u.id, username: u.username, nip: u.nip || null, nama: u.nama, peran: u.peran, peran_label: PERAN_LABEL[u.peran], seksi: u.seksi, jabatan_fungsional: u.jabatan_fungsional || null, jabatan_fungsional_label: JABATAN_LABEL[u.jabatan_fungsional] || null, pangkat_golongan: u.pangkat_golongan || null, jabatan: u.jabatan || null, bagian: u.bagian || null, no_telp: u.no_telp || null, email: u.email || null, email_google: u.email_google || null, alamat: u.alamat || null, foto_url: fotoProfilUrlV164(u), must_change_password: !!u.must_change_password } : null; }
+function pub(u) {
+  if (!u) return null;
+  // v1.71 — PK: jabatan + jabatan_fungsional_label satu label
+  // jenjang lengkap yang sama (turunan helper efektif).
+  const jenjang = u.peran === 'PK' ? jenjangEfektifPK(u) : (u.jabatan_fungsional || null);
+  return { id: u.id, username: u.username, nip: u.nip || null, nama: u.nama, peran: u.peran, peran_label: PERAN_LABEL[u.peran], seksi: u.seksi, jabatan_fungsional: jenjang, jabatan_fungsional_label: jenjang ? JABATAN_LABEL[jenjang] : null, pangkat_golongan: u.pangkat_golongan || null, jabatan: u.peran === 'PK' ? JABATAN_LABEL[jenjang] : (u.jabatan || null), bagian: u.bagian || null, no_telp: u.no_telp || null, email: u.email || null, email_google: u.email_google || null, alamat: u.alamat || null, foto_url: fotoProfilUrlV164(u), must_change_password: !!u.must_change_password, mode_simulasi: MODE_SIMULASI ? 1 : 0 };
+}
 function logAkt(klienId, userId, aksi, detail) {
   db.prepare('INSERT INTO aktivitas (klien_id,user_id,aksi,detail) VALUES (?,?,?,?)').run(sid(klienId), sid(userId), aksi, detail || '');
 }
@@ -4874,11 +4980,12 @@ function klienAktifTerverifikasiSQL(k) {
 // Litmas lalu ke tampilan 2027. Tahun tidak terbaca sama sekali =
 // dihitung menurut statusnya.
 function litmasDianggapSelesai(l) {
+  if (MODE_SIMULASI) return false; // v1.71 simulasi: selesai menurut status nyata
   const th = tahunLitmas(l);
   return th !== null && th < 2027;
 }
 // Fragmen SQL yang sama (dipakai /api/dashboard litmasJalan).
-const LITMAS_LALU_SQL = `(COALESCE(${tahunLitmasSQL('l')}, 9999) < 2027)`;
+const LITMAS_LALU_SQL = MODE_SIMULASI ? '(0=1)' : `(COALESCE(${tahunLitmasSQL('l')}, 9999) < 2027)`;
 // v1.59 — aturan Fayhsa: Litmas yang belum selesai tidak bisa
 // assign layanan Litmas baru untuk klien yang sama. Berjalan =
 // status Masuk/Diproses, kecuali Litmas lalu (<2027) yang dianggap
@@ -5883,7 +5990,7 @@ app.post('/api/logout', (req, res) => {
   });
   else res.json({ ok: true });
 });
-app.get('/api/me', requireAuth, (req, res) => res.json({ user: pub(req.user) }));
+app.get('/api/me', requireAuth, (req, res) => res.json({ user: pub(req.user), mode_simulasi: MODE_SIMULASI ? 1 : 0, mode_simulasi_label: MODE_SIMULASI ? LABEL_MODE_SIMULASI : null }));
 app.post('/api/change-password', requireAuth, (req, res) => {
   const { lama, baru } = req.body || {};
   if (!baru || baru.length < 6) return res.status(400).json({ error: 'Password baru minimal 6 karakter' });
@@ -6595,7 +6702,15 @@ function kolomPegawai(v) {
 app.get('/api/users', requireAuth, requireMatrix('users', 'lihat', 'KEPALA', 'ADMIN_TU'), (req, res) => {
   // v1.10 — tiap user ikut membawa daftar fungsi tugas yang dipegang
   // (manual + otomatis dari jabatan), dipakai chip fungsi di Manajemen User.
-  res.json(db.prepare('SELECT id,username,nip,nama,peran,seksi,jabatan_fungsional,pangkat_golongan,jabatan,bagian,no_telp,email,email_google,alamat,aktif,must_change_password,created_at FROM users ORDER BY id').all().map(u => ({ ...u, peran_label: PERAN_LABEL[u.peran], fungsi: fungsiYangDipegang(u.id) })));
+  // v1.71 — PK: jabatan tampil label jenjang lengkap (kolom jabatan
+  // daftar user + pencarian kena "Ahli Muda" dsb.), jabatan_fungsional
+  // jenjang efektifnya.
+  res.json(db.prepare('SELECT id,username,nip,nama,peran,seksi,jabatan_fungsional,pangkat_golongan,jabatan,bagian,no_telp,email,email_google,alamat,aktif,must_change_password,created_at FROM users ORDER BY id').all().map(u => {
+    const jenjang = u.peran === 'PK' ? jenjangEfektifPK(u) : (u.jabatan_fungsional || null);
+    return { ...u, jabatan_fungsional: jenjang, jabatan_fungsional_label: jenjang ? JABATAN_LABEL[jenjang] : null,
+      jabatan: u.peran === 'PK' ? JABATAN_LABEL[jenjang] : u.jabatan,
+      peran_label: PERAN_LABEL[u.peran], fungsi: fungsiYangDipegang(u.id) };
+  }));
 });
 app.post('/api/users', requireAuth, requireAdminTuSaja('buat'), (req, res) => { // v1.47 Kepala hanya melihat
   const { username, password, nama, peran, seksi, jabatan_fungsional, nip, pangkat_golongan, jabatan, bagian, no_telp, email_google } = req.body || {};
@@ -6607,16 +6722,20 @@ app.post('/api/users', requireAuth, requireAdminTuSaja('buat'), (req, res) => { 
   if (String(password).length < 6) return res.status(400).json({ error: 'Password awal minimal 6 karakter' });
   if (!PERAN_ALL.includes(peran)) return res.status(400).json({ error: 'Peran tidak dikenal' });
   if (seksi && !['UMUM', 'BKD', 'BKA'].includes(seksi)) return res.status(400).json({ error: 'Seksi harus UMUM, BKD, atau BKA' });
-  // v1.11 — jabatan fungsional hanya bermakna untuk PK (jenjang anev §4);
-  // kosong = PK Pertama.
-  let jab = null;
-  if (peran === 'PK' && jabatan_fungsional) {
-    if (!JABATAN_FUNGSIONAL.includes(jabatan_fungsional)) return res.status(400).json({ error: 'jabatan_fungsional tidak dikenal' });
-    jab = jabatan_fungsional;
-  }
+  // v1.71 — peran PK selalu tersimpan jenjang efektif + jabatan
+  // label lengkapnya (jenjang terpilih > teks jabatan lama >
+  // pangkat/golongan > bawaan Ahli Pertama), walau form mengirim
+  // generik/lama. Non-PK jabatan_fungsional tetap null, jabatan
+  // teks apa adanya.
+  if (peran === 'PK' && jabatan_fungsional && !JABATAN_FUNGSIONAL.includes(jabatan_fungsional)) return res.status(400).json({ error: 'jabatan_fungsional tidak dikenal' });
   // v1.14 — pangkat/golongan, jabatan, bagian: string, trim, maks 100 karakter.
   const pgBaru = kolomPegawai(pangkat_golongan);
-  const jbBaru = kolomPegawai(jabatan);
+  let jbBaru = kolomPegawai(jabatan);
+  let jab = null;
+  if (peran === 'PK') {
+    jab = jenjangEfektifPK({ jabatan_fungsional: jabatan_fungsional || null, jabatan: jbBaru, pangkat_golongan: pgBaru });
+    jbBaru = JABATAN_LABEL[jab];
+  }
   const bgBaru = kolomPegawai(bagian);
   // v1.30 — No. HP (WhatsApp) PK: dinormalisasi 62xxx; tidak valid ditolak.
   let noTelpBaru = null;
@@ -6651,17 +6770,27 @@ app.put('/api/users/:id', requireAuth, requireAdminTuSaja('ubah'), (req, res) =>
     nipBaru = nip !== null && String(nip).trim() !== '' ? String(nip).trim() : null;
     if (nipBaru && db.prepare('SELECT id FROM users WHERE nip=? AND id<>?').get(nipBaru, req.params.id)) return res.status(400).json({ error: 'NIP sudah dipakai user lain' });
   }
-  // v1.11 — jabatan fungsional hanya untuk PK; bila peran bukan PK, dikosongkan.
-  let jabBaru = target.jabatan_fungsional || null;
-  if (jabatan_fungsional !== undefined) {
-    if (jabatan_fungsional && !JABATAN_FUNGSIONAL.includes(jabatan_fungsional)) return res.status(400).json({ error: 'jabatan_fungsional tidak dikenal' });
-    jabBaru = jabatan_fungsional || null;
-  }
-  if (peranBaru !== 'PK') jabBaru = null;
+  if (peranBaru === 'PK' && jabatan_fungsional && !JABATAN_FUNGSIONAL.includes(jabatan_fungsional)) return res.status(400).json({ error: 'jabatan_fungsional tidak dikenal' });
   // v1.14 — pangkat/golongan, jabatan, bagian: bila field dikirim, simpan
   // (kosong = NULL); bila tidak dikirim, pertahankan nilai lama.
   const pgBaru = pangkat_golongan !== undefined ? kolomPegawai(pangkat_golongan) : (target.pangkat_golongan || null);
-  const jbBaru = jabatan !== undefined ? kolomPegawai(jabatan) : (target.jabatan || null);
+  let jbBaru = jabatan !== undefined ? kolomPegawai(jabatan) : (target.jabatan || null);
+  // v1.71 — peran PK selalu jenjang efektif + label lengkap. Urutan
+  // dari isian yang dikirim: jenjang terpilih > varian teks jabatan
+  // yang dikirim > pangkat yang dikirim > (jenjang dikosongkan
+  // eksplisit = bawaan Ahli Pertama) > jenjang efektif lama (ubah
+  // parsial mis. aktif/nama tidak menggeser jenjang). Non-PK
+  // jabatan_fungsional null, jabatan teks apa adanya.
+  let jabBaru = null;
+  if (peranBaru === 'PK') {
+    if (jabatan_fungsional) jabBaru = jabatan_fungsional;
+    else if (jabatan !== undefined && jenjangDariTeksJabatan(jbBaru)) jabBaru = jenjangDariTeksJabatan(jbBaru);
+    else if (pangkat_golongan !== undefined && jenjangDariPangkat(pgBaru)) jabBaru = jenjangDariPangkat(pgBaru);
+    else if (jabatan_fungsional !== undefined && !jabatan_fungsional
+      && (jabatan !== undefined || pangkat_golongan !== undefined)) jabBaru = 'PK_PERTAMA';
+    else jabBaru = jenjangEfektifPK({ ...target, jabatan: jbBaru, pangkat_golongan: pgBaru });
+    jbBaru = JABATAN_LABEL[jabBaru];
+  }
   const bgBaru = bagian !== undefined ? kolomPegawai(bagian) : (target.bagian || null);
   // v1.30 — No. HP (WhatsApp): bila dikirim, normalisasi 62xxx; kosong =
   // dikosongkan; tidak valid ditolak dengan pesan ramah.
@@ -8782,7 +8911,7 @@ app.post('/api/litmas/:id/laporan-draft', requireAuth, (req, res, next) => {
     pemeriksa = calonAnevUntukLitmas(l).find(x => x.id === pemeriksaDiminta) || null;
     if (!pemeriksa) {
       bersihkan();
-      return res.status(400).json({ error: 'Pemeriksa tidak memenuhi syarat anev untuk Litmas ini — pilih PK Muda/PK Madya setingkat atau di atas penulis dari daftar calon' });
+      return res.status(400).json({ error: 'Pemeriksa tidak memenuhi syarat anev untuk Litmas ini — pilih Pembimbing Kemasyarakatan Ahli Muda/Ahli Madya setingkat atau di atas penulis dari daftar calon' });
     }
   }
   const draftLama = dokumenLitmasTerbaru(l.id, JENIS_DRAFT_LITMAS_V166);
@@ -9149,20 +9278,20 @@ function anevStatusLitmas(litmasId) {
 // Satu definisi antrean menunggu anev (menu Anev, kartu Beranda,
 // Agenda, Monitoring): Litmas Selesai noreg >=2027, belum lolos
 // terakhir, belum diajukan sidang. Arsip disaring pemanggil/daftar.
-const MENUNGGU_ANEV_SQL = `l.status='Selesai' AND ${tahunNoregSQL('l')} >= 2027 AND NOT EXISTS (SELECT 1 FROM anev_litmas a WHERE a.litmas_id=l.id AND a.hasil='LAYAK_SIDANG' AND NOT EXISTS (SELECT 1 FROM anev_litmas b WHERE b.litmas_id=l.id AND b.id > a.id)) AND NOT EXISTS (SELECT 1 FROM sidang_klien sk WHERE sk.litmas_id IN (CAST(l.id AS TEXT), CAST(l.id AS TEXT)||'.0'))`;
+const MENUNGGU_ANEV_SQL = `l.status='Selesai' AND ${MODE_SIMULASI ? '1=1' : `${tahunNoregSQL('l')} >= 2027`} AND NOT EXISTS (SELECT 1 FROM anev_litmas a WHERE a.litmas_id=l.id AND a.hasil='LAYAK_SIDANG' AND NOT EXISTS (SELECT 1 FROM anev_litmas b WHERE b.litmas_id=l.id AND b.id > a.id)) AND NOT EXISTS (SELECT 1 FROM sidang_klien sk WHERE sk.litmas_id IN (CAST(l.id AS TEXT), CAST(l.id AS TEXT)||'.0'))`;
 // Baris antrean anev lengkap (termasuk penugasan aktif walau Litmas
 // sedang direvisi Masuk/Diproses, dan lolos 30 hari terakhir untuk
 // tab Litmas saya). Klasifikasi tab/status di JS dari baris ini.
 function daftarAntreanAnev() {
   const rows = db.prepare(`SELECT l.id AS litmas_id, l.no_permintaan, l.klien_id, k.nama AS klien_nama,
       k.no_registrasi, k.no_register_lama, k.kategori, l.jenis_litmas, l.pk_id AS penulis_id,
-      u.nama AS penulis_nama, u.jabatan_fungsional AS penulis_jabatan, l.deadline, l.status AS litmas_status,
+      u.nama AS penulis_nama, u.jabatan_fungsional AS penulis_jabatan, u.jabatan AS penulis_jabatan_teks, u.pangkat_golongan AS penulis_pangkat, l.deadline, l.status AS litmas_status,
       l.tgl_permintaan, l.tgl_diterima, l.pemohon, l.rekomendasi,
       ${tahunNoregSQL('l')} AS tahun_noreg,
       (SELECT a.hasil FROM anev_litmas a WHERE a.litmas_id=l.id ORDER BY a.id DESC LIMIT 1) AS anev_hasil_terakhir,
       (SELECT a.tgl_periksa FROM anev_litmas a WHERE a.litmas_id=l.id ORDER BY a.id DESC LIMIT 1) AS anev_tgl_terakhir,
       (SELECT u3.nama FROM anev_litmas a LEFT JOIN users u3 ON u3.id=a.pemeriksa_id WHERE a.litmas_id=l.id ORDER BY a.id DESC LIMIT 1) AS anev_pemeriksa_terakhir_nama,
-      ap.id AS penugasan_id, ap.pemeriksa_id, pu.nama AS pemeriksa_nama, pu.jabatan_fungsional AS pemeriksa_jabatan,
+      ap.id AS penugasan_id, ap.pemeriksa_id, pu.nama AS pemeriksa_nama, pu.jabatan_fungsional AS pemeriksa_jabatan, pu.jabatan AS pemeriksa_jabatan_teks, pu.pangkat_golongan AS pemeriksa_pangkat,
       ap.tgl_ditugaskan, ap.diterima_pada, ap.ditugaskan_oleh,
       (SELECT MAX(e.created_at) FROM alur_event e JOIN alur_kasus ak ON ak.id=e.alur_id WHERE ak.litmas_id=l.id AND e.jenis IN ('LITMAS_DIKIRIM','LITMAS_SELESAI')) AS tgl_selesai_event
     FROM litmas l
@@ -9170,7 +9299,7 @@ function daftarAntreanAnev() {
     LEFT JOIN users u ON u.id=CAST(l.pk_id AS INTEGER)
     LEFT JOIN anev_penugasan ap ON ap.id=(SELECT ap2.id FROM anev_penugasan ap2 WHERE ap2.litmas_id=l.id AND ap2.status='DITUGASKAN' ORDER BY ap2.id DESC LIMIT 1)
     LEFT JOIN users pu ON pu.id=CAST(ap.pemeriksa_id AS INTEGER)
-    WHERE l.arsip_pada IS NULL AND k.arsip_pada IS NULL AND ${tahunNoregSQL('l')} >= 2027
+    WHERE l.arsip_pada IS NULL AND k.arsip_pada IS NULL AND ${MODE_SIMULASI ? '1=1' : `${tahunNoregSQL('l')} >= 2027`}
       AND NOT EXISTS (SELECT 1 FROM sidang_klien sk WHERE sk.litmas_id IN (CAST(l.id AS TEXT), CAST(l.id AS TEXT)||'.0'))
       AND (
         (l.status='Selesai' AND NOT EXISTS (SELECT 1 FROM anev_litmas a WHERE a.litmas_id=l.id AND a.hasil='LAYAK_SIDANG' AND NOT EXISTS (SELECT 1 FROM anev_litmas b WHERE b.litmas_id=l.id AND b.id > a.id)))
@@ -9179,6 +9308,12 @@ function daftarAntreanAnev() {
       )
     ORDER BY COALESCE(ap.tgl_ditugaskan, l.tgl_diterima, l.tgl_permintaan), l.id`).all();
   return rows.map(r => {
+    // v1.71 — kode jenjang penulis/pemeriksa efektif (label lengkap
+    // di UI dari kode ini), temp teks/pangkat tidak ikut keluar.
+    const { penulis_jabatan_teks, penulis_pangkat, pemeriksa_jabatan_teks, pemeriksa_pangkat, ...baris } = r;
+    r = { ...baris,
+      penulis_jabatan: r.penulis_id ? jenjangEfektifPK({ jabatan_fungsional: r.penulis_jabatan, jabatan: penulis_jabatan_teks, pangkat_golongan: penulis_pangkat }) : null,
+      pemeriksa_jabatan: r.pemeriksa_id ? jenjangEfektifPK({ jabatan_fungsional: r.pemeriksa_jabatan, jabatan: pemeriksa_jabatan_teks, pangkat_golongan: pemeriksa_pangkat }) : null };
     const lolos = r.anev_hasil_terakhir === 'LAYAK_SIDANG';
     const statusAnev = lolos ? 'LOLOS'
       : r.anev_hasil_terakhir === 'PERLU_PERBAIKAN' ? 'PERLU_PERBAIKAN'
@@ -9353,7 +9488,7 @@ app.get('/api/anev/antrean', requireAuth, requireMatrix('anev', 'lihat', 'KEPALA
     : semua.length;
   res.json({
     adalah_pemeriksa_pool: pool,
-    jabatan_fungsional: req.user.jabatan_fungsional || null,
+    jabatan_fungsional: req.user.peran === 'PK' ? jenjangEfektifPK(req.user) : (req.user.jabatan_fungsional || null),
     ditugaskanSaya, menungguPemeriksa, litmasSaya, semua,
     hitungan: { ditugaskanSaya: ditugaskanSaya.length, menungguPemeriksa: menungguPemeriksa.length, litmasSaya: litmasSaya.length, semua: semua.length, badge },
   });
@@ -9373,7 +9508,7 @@ app.get('/api/litmas/:id/anev/calon', requireAuth, (req, res) => {
   if (!l || (req.user.peran !== 'ADMIN_TU' && litmasAtauKlienTerarsip(l))) return res.status(404).json({ error: 'Litmas tidak ditemukan' });
   const isPenulis = l.pk_id && Number(l.pk_id) === Number(req.user.id);
   if (!isPenulis && !adalahPemeriksaAnev(req.user) && !PEJABAT_BACA_ANEV.includes(req.user.peran) && req.user.peran !== 'ADMIN_TU') {
-    return res.status(403).json({ error: 'Hanya PK penulis Litmas, PK Muda/PK Madya, atau pejabat/Admin TU yang boleh melihat calon pemeriksa' });
+    return res.status(403).json({ error: 'Hanya PK penulis Litmas, Pembimbing Kemasyarakatan Ahli Muda/Ahli Madya, atau pejabat/Admin TU yang boleh melihat calon pemeriksa' });
   }
   if (!isPenulis && (PEJABAT_BACA_ANEV.includes(req.user.peran) && req.user.peran !== 'KEPALA')) {
     const k = klienUntukAnev(req.user, l);
@@ -9409,7 +9544,7 @@ app.post('/api/litmas/:id/anev/assign', requireAuth, (req, res) => {
     return res.json({ ok: true, id: penugasanLama.id, penugasan: penugasanLama });
   }
   const p = calonAnevUntukLitmas(l).find(x => x.id === pemeriksaId);
-  if (!p) return res.status(400).json({ error: 'Pemeriksa tidak memenuhi syarat anev untuk Litmas ini — pilih PK Muda/PK Madya setingkat atau di atas penulis dari daftar calon' });
+  if (!p) return res.status(400).json({ error: 'Pemeriksa tidak memenuhi syarat anev untuk Litmas ini — pilih Pembimbing Kemasyarakatan Ahli Muda/Ahli Madya setingkat atau di atas penulis dari daftar calon' });
   let info;
   jalankanTransaksi(() => {
     db.prepare("UPDATE anev_penugasan SET status='DIBATALKAN' WHERE litmas_id=? AND status='DITUGASKAN'").run(sid(l.id));
@@ -9469,10 +9604,10 @@ app.post('/api/litmas/:id/anev/klaim', requireAuth, requirePemeriksaAnev, (req, 
   }
   if (hasilKlaim.diterimaBaru) {
     tambahPesanSistemAnev(l, hasilKlaim.baru
-      ? `Pemeriksa anev mengambil tugas: ${req.user.nama} (${JABATAN_LABEL[req.user.jabatan_fungsional] || ''}) — pemeriksaan dimulai.`
-      : `Pemeriksa anev menerima tugas: ${req.user.nama} (${JABATAN_LABEL[req.user.jabatan_fungsional] || ''}) — pemeriksaan dimulai.`);
+      ? `Pemeriksa anev mengambil tugas: ${req.user.nama} (${labelJabatanPK(req.user)}) — pemeriksaan dimulai.`
+      : `Pemeriksa anev menerima tugas: ${req.user.nama} (${labelJabatanPK(req.user)}) — pemeriksaan dimulai.`);
     const alur = cariAlurTerbuka(l.klien_id, l.id);
-    if (alur) setTahapAlur(alur.id, 'ANEV', { eventJenis: 'ANEV_DITUGASKAN', judul: `Anev diklaim ${req.user.nama}`, catatan: `Pemeriksa: ${req.user.nama} (${JABATAN_LABEL[req.user.jabatan_fungsional] || ''})`, actorId: req.user.id, refTabel: 'anev_penugasan', refId: hasilKlaim.id });
+    if (alur) setTahapAlur(alur.id, 'ANEV', { eventJenis: 'ANEV_DITUGASKAN', judul: `Anev diklaim ${req.user.nama}`, catatan: `Pemeriksa: ${req.user.nama} (${labelJabatanPK(req.user)})`, actorId: req.user.id, refTabel: 'anev_penugasan', refId: hasilKlaim.id });
     logAkt(l.klien_id, req.user.id, 'Anev diklaim', `Litmas ${l.no_permintaan || l.id} — pemeriksa anev: ${req.user.nama}`);
   }
   res.json({ ok: true, id: hasilKlaim.id, penugasan: anevPenugasanAktif(l.id) });
@@ -14911,7 +15046,7 @@ function validasiLitmasV130(b) {
     // dengan yang sudah tersimpan (form lama memuat ulang nilainya)
     // diteruskan apa adanya oleh pemanggil berkonteks baris lama.
     if (!b.__sprintUrlLamaSama) {
-      return 'Tautan sprint tidak diisi manual — draft Surat Perintah dibuat otomatis saat PK ditunjuk. Bila belum ada, gunakan Sprint Lokal (Cadangan) di menu Tugas Saya.';
+      return 'Tautan sprint tidak diisi manual — draft Surat Perintah dibuat otomatis saat PK ditunjuk. Bila belum ada, gunakan tombol Surat Perintah (Sprint) di menu Tugas Saya.';
     }
   }
   return null;
@@ -14984,7 +15119,7 @@ function sprintView(litmas) {
   return {
     id: sp ? sp.id : null, nomor: sp ? sp.nomor : null, status: sp ? sp.status : null,
     url, jalur: url ? 'GOOGLE_DOCS' : 'LOKAL_CADANGAN',
-    jalur_label: url ? 'Draft Surat Perintah (Google Docs)' : 'Sprint Lokal (Cadangan)',
+    jalur_label: 'Surat Perintah (Sprint)', // v1.71 label netral satu tombol
   };
 }
 function sprintTerakhir(litmasId) {
@@ -15210,6 +15345,9 @@ function renderSprintHTML(sprint, litmas) {
   ].filter(Boolean).join(', ');
   const alamatPenjamin = [alamatDasarPenjamin, kelKecPenjamin].filter(Boolean).join(', ') || '—';
   const jenisLabel = fonnte.labelJenisBersih(labelJenisLitmas(litmas.jenis_litmas)) || '—';
+  // v1.71 — Jabatan di surat perintah/SPD jenjang lengkap PK
+  // (helper efektif yang sama dengan placeholder JabatanPK).
+  const jabatanPk = pk && pk.peran === 'PK' ? labelJabatanPK(pk) : (pk && pk.jabatan ? pk.jabatan : 'Pembimbing Kemasyarakatan');
   const tglSprint = fmtTglID(sprint.tgl_sprint) || '—';
   const tglMulai = fmtTglID(sprint.tgl_mulai_pelaksanaan || sprint.tgl_sprint) || '—';
   const tglPermintaan = litmas.tgl_permintaan ? fmtTglID(litmas.tgl_permintaan) : '—';
@@ -15246,7 +15384,7 @@ function renderSprintHTML(sprint, litmas) {
           <tr><td>Nama</td><td>:</td><td>${escHtmlSprint(pk ? pk.nama : '—')}</td></tr>
           <tr><td>NIP</td><td>:</td><td>${escHtmlSprint(pk && pk.nip ? pk.nip : '—')}</td></tr>
           <tr><td>Pangkat/Golongan</td><td>:</td><td>${escHtmlSprint(pk && pk.pangkat_golongan ? pk.pangkat_golongan : '—')}</td></tr>
-          <tr><td>Jabatan</td><td>:</td><td>${escHtmlSprint(pk && pk.jabatan ? pk.jabatan : 'Pembimbing Kemasyarakatan')}</td></tr>
+          <tr><td>Jabatan</td><td>:</td><td>${escHtmlSprint(jabatanPk)}</td></tr>
         </tbody></table></td></tr>
       <tr><td class="label">Untuk</td><td class="titik">:</td><td>
         <ol>
@@ -15282,7 +15420,7 @@ function renderSprintHTML(sprint, litmas) {
       <tr><th rowspan="2">No</th><th rowspan="2">Pelaksana SPD</th><th rowspan="2">Hari</th><th rowspan="2">Tanggal</th><th colspan="3">Pejabat/Petugas yang mengesahkan</th></tr>
       <tr><th>Nama</th><th>Jabatan</th><th>Tanda Tangan dan Stempel</th></tr>
     </thead><tbody>
-      <tr><td>1</td><td>${escHtmlSprint(pk ? pk.nama : '—')}<br>NIP. ${escHtmlSprint(pk && pk.nip ? pk.nip : '—')}<br>${escHtmlSprint(pk && pk.jabatan ? pk.jabatan : 'Pembimbing Kemasyarakatan')}</td><td></td><td></td><td></td><td></td><td class="ruang-stempel"></td></tr>
+      <tr><td>1</td><td>${escHtmlSprint(pk ? pk.nama : '—')}<br>NIP. ${escHtmlSprint(pk && pk.nip ? pk.nip : '—')}<br>${escHtmlSprint(jabatanPk)}</td><td></td><td></td><td></td><td></td><td class="ruang-stempel"></td></tr>
     </tbody></table>
   </section>`;
   return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">
@@ -15381,12 +15519,15 @@ app.get('/api/pengingat', requireAuth, (req, res) => {
   if (req.query.status) { where += ' AND p.status=?'; params.push(req.query.status); }
   if (req.query.litmas_id) { where += ' AND p.litmas_id IN (?, ?||\'.0\')'; params.push(sid(req.query.litmas_id), sid(req.query.litmas_id)); }
   const rows = db.prepare(`SELECT p.id,p.jenis,p.litmas_id,p.tugas_id,p.pk_id,p.status,p.alasan,p.created_at,
-      u.nama AS pk_nama, l.no_permintaan AS litmas_no, k.nama AS klien_nama
+      u.nama AS pk_nama, l.no_permintaan AS litmas_no, l.sprint_url AS litmas_sprint_url, k.nama AS klien_nama
     FROM pengingat_log p
     LEFT JOIN users u ON u.id=p.pk_id
     LEFT JOIN litmas l ON l.id=p.litmas_id
     LEFT JOIN klien k ON k.id=l.klien_id
-    WHERE ${where} ORDER BY p.id DESC LIMIT 100`).all(...params);
+    WHERE ${where} ORDER BY p.id DESC LIMIT 100`).all(...params)
+    // v1.71 — baris pengingat membawa sprint yang sama supaya tombol
+    // Surat Perintah (Sprint) DRAFT/TERBIT satu label di semua permukaan.
+    .map(r => ({ ...r, sprint: r.litmas_id ? sprintView({ id: r.litmas_id, sprint_url: r.litmas_sprint_url }) : null }));
   res.json({ fonnte_aktif: fonnteAktif() ? 1 : 0, rows });
 });
 // Kirim ulang satu baris pengingat GAGAL/DILEWATI. Pesan penunjukan/
@@ -15731,7 +15872,10 @@ function dataPlaceholderSprint(litmas, pk) {
     nama_pk: pk ? (pk.nama || '') : '',
     nip_pk: pk && pk.nip ? pk.nip : '',
     pangkat_pk: pk && pk.pangkat_golongan ? pk.pangkat_golongan : '',
-    jabatan_pk: pk && pk.jabatan ? pk.jabatan : 'Pembimbing Kemasyarakatan',
+    // v1.71 — placeholder JabatanPK surat perintah: jenjang lengkap
+    // semua PK dari helper efektif (bukan generik bila jenjang/
+    // pangkat diketahui).
+    jabatan_pk: pk && pk.peran === 'PK' ? labelJabatanPK(pk) : (pk && pk.jabatan ? pk.jabatan : 'Pembimbing Kemasyarakatan'),
     nama_penjamin: (penjamin && penjamin.nama) || litmas.penjamin_nama || '',
     alamat_penjamin: (penjamin && penjamin.alamat) || litmas.penjamin_alamat || '',
     // v1.42 — kelurahan/kecamatan penjamin aktif (kunci persis pemetaan
@@ -16631,8 +16775,8 @@ app.get('/api/surat-tugas/:id/cetak', requireAuth, (req, res) => {
   <p class="sub">Nomor: <b>${escHtml(st.nomor)}</b></p>
   <p>Kepala ${escHtml(INSTANSI.nama_panjang)} menugaskan kepada:</p>
   <table><tbody>
-    <tr><td>Nama</td><td><b>${escHtml(pk ? pk.nama : '-')}</b>${pk && pk.jabatan_fungsional ? ' (' + escHtml(JABATAN_LABEL[pk.jabatan_fungsional] || pk.jabatan_fungsional) + ')' : ''}</td></tr>
-    <tr><td>Jabatan</td><td>Pembimbing Kemasyarakatan — Seksi ${escHtml(pk ? pk.seksi : '-')}</td></tr>
+    <tr><td>Nama</td><td><b>${escHtml(pk ? pk.nama : '-')}</b></td></tr>
+    <tr><td>Jabatan</td><td>${escHtml(pk && pk.peran === 'PK' ? labelJabatanPK(pk) : 'Pembimbing Kemasyarakatan')} — Seksi ${escHtml(pk ? pk.seksi : '-')}</td></tr>
     <tr><td>Klien</td><td><b>${escHtml(k ? k.nama : '-')}</b>${k ? ' • Nomor Registrasi ' + escHtml(k.no_register_lama || k.no_registrasi || '-') + ' • ' + escHtml(k.kategori || '') : ''}</td></tr>
     <tr><td>Layanan / tugas</td><td>${escHtml(st.jenis_layanan || '-')}</td></tr>
     ${lit ? `<tr><td>Litmas</td><td>${escHtml(lit.no_permintaan || '')} — ${escHtml(lit.jenis_litmas || '')} • Tenggat ${escHtml(lit.deadline || '-')}</td></tr>` : ''}
@@ -16641,7 +16785,7 @@ app.get('/api/surat-tugas/:id/cetak', requireAuth, (req, res) => {
   </tbody></table>
   <p>Untuk melaksanakan tugas sebagaimana dimaksud di atas sesuai ketentuan peraturan perundang-undangan yang berlaku, dan melaporkan hasil pelaksanaan tugas kepada Kepala Bapas melalui Kasi/Kasubsi yang membidangi.</p>
   <div class="ttd"><div>${escHtml(INSTANSI.kota)}, ${escHtml(tglTerbit)}<br><b>Kepala ${escHtml(INSTANSI.nama)}</b><br><br><br><br>(........................)</div>
-  <div><br><b>Pembimbing Kemasyarakatan</b><br><br><br><br>(${escHtml(pk ? pk.nama : '........................')})</div></div>
+  <div><br><b>${escHtml(pk && pk.peran === 'PK' ? labelJabatanPK(pk) : 'Pembimbing Kemasyarakatan')}</b><br><br><br><br>(${escHtml(pk ? pk.nama : '........................')})</div></div>
   <p class="muted">Surat tugas diterbitkan otomatis saat tugas PK dibuat (status DRAFT). Template resmi menyusul dari Kepala Bapas.</p>
   <p class="noprint" style="text-align:center"><button onclick="window.print()" style="padding:10px 22px;font-size:15px;cursor:pointer">🖨 Cetak Surat Tugas</button></p>
   </body></html>`);
@@ -16973,7 +17117,7 @@ app.get('/api/monitoring', requireAuth, requireMatrix('monitoring', 'lihat', 'KE
     const tulisanSaya = antreanKerja.filter(r => Number(r.penulis_id) === Number(u.id));
     const menunggu = tulisanSaya.filter(r => !r.penugasan_id && r.litmas_status === 'Selesai').length;
     return {
-      pk_id: u.id, nama: u.nama, seksi: u.seksi, jabatan: u.jabatan_fungsional || null, jabatan_label: JABATAN_LABEL[u.jabatan_fungsional] || 'PK Pertama',
+      pk_id: u.id, nama: u.nama, seksi: u.seksi, jabatan: jenjangEfektifPK(u), jabatan_label: labelJabatanPK(u),
       adalah_pemeriksa_anev: adalahPemeriksaAnev(u),
       aktif: db.prepare(`SELECT COUNT(*) c FROM alur_kasus a WHERE ${statusAlurTurunanSQL('a')}='BERJALAN' AND ${alurBertugasTerdaftarSQL('a')} AND ${alurWakilEpisodeSQL('a')} AND ${arsipAlurSQL('a')} AND ${pkEpisodeAlurSQL('a', true)}`).get(sid(u.id), sid(u.id), u.id).c,
       litmasTenggat: db.prepare(`SELECT COUNT(*) c FROM litmas l WHERE l.arsip_pada IS NULL AND l.pk_id IN (?, ?||'.0') AND l.status IN ('Masuk','Diproses') AND l.deadline IS NOT NULL AND l.deadline <= ? AND EXISTS (SELECT 1 FROM tugas_pk t156 WHERE t156.litmas_id IN (CAST(l.id AS TEXT), CAST(l.id AS TEXT)||'.0'))`).get(sid(u.id), sid(u.id), tgl7).c,
@@ -17017,7 +17161,7 @@ app.get('/api/monitoring', requireAuth, requireMatrix('monitoring', 'lihat', 'KE
     bebanPemeriksa: (req.user.peran === 'PK' ? pkRows.filter(Boolean) : db.prepare("SELECT * FROM users WHERE peran='PK' AND aktif=1 AND jabatan_fungsional IN ('PK_MUDA','PK_MADYA') ORDER BY nama").all())
       .filter(u => adalahPemeriksaAnev(u))
       .map(u => ({
-        pk_id: u.id, nama: u.nama, seksi: u.seksi, jabatan_label: JABATAN_LABEL[u.jabatan_fungsional] || null,
+        pk_id: u.id, nama: u.nama, seksi: u.seksi, jabatan_label: labelJabatanPK(u),
         penugasanAktif: antreanScope.filter(r => Number(r.pemeriksa_id) === Number(u.id)).length,
       })).sort((a, b) => b.penugasanAktif - a.penugasanAktif || String(a.nama).localeCompare(String(b.nama), 'id')),
   };
@@ -18035,6 +18179,7 @@ app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.ht
 seedPerbaikanTahapAkhirV138();
 app.listen(PORT, () => {
   console.log(`MONALISA berjalan di http://localhost:${PORT} — login awal: admin / admin123 (wajib ganti password)`);
+  if (MODE_SIMULASI) console.log(LABEL_MODE_SIMULASI + ' (MONALISA_MODE_SIMULASI=1)');
   // Khusus uji otomatis (NODE_ENV=test): jalankan sapu deadline sekali
   // saat start supaya dedupe sapu bisa diuji tanpa menunggu pukul 07:00.
   if (process.env.NODE_ENV === 'test' && process.env.FONNTE_SAPU_SEKARANG === '1') {

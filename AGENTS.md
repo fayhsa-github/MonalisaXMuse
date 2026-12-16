@@ -3155,6 +3155,149 @@ skema/data; tanpa detail internal di teks terlihat pengguna.
   v170-*.png; regresi v158–v169 disesuaikan hanya kunci
   APP_VERSION.
 
+## Definisi v1.71 — Tombol Unggah Bukti Pelaksanaan Jelas (APP_VERSION v1.71)
+
+Keluhan Fayhsa 16 Des 2026 14:31 WIB: "Kok gak ada field upload
+bukti pelaksanaan pk?" Akar hasil reproduksi Playwright HP
+(salinan uji, Litmas 2027 sah + Litmas 2026): alur sah 2027
+benar — sesudah Mulai + rencana tanggal modal Langkah Tugas
+terbuka otomatis dan field foto (`#mLangkahFoto`) + surat
+Srikandi (`#mLangkahSurat`) tampil terjangkau. Yang hilang/
+sulit ditemukan: (1) tugas Litmas 2027 yang belum Mulai hanya
+bertombol "▶ Mulai" tanpa menyebut bukti, jadi field unggah
+tidak terlihat sebelum Mulai; (2) tugas Litmas 2026 ke bawah
+— hampir semua tugas nyata sebelum produksi 2027 — tidak
+punya tombol/field bukti sama sekali di Tugas Saya (hanya
+"✓ Tugas Selesai"), padahal server sejak v1.67 menerima
+unggahan bukti PK penulis untuk Litmas <=2026 tanpa kunci
+DIPROSES; pintu satu-satunya itu memang belum ada di UI;
+(3) tombol alur 2027 sesudah Mulai hanya berlabel "Langkah
+Tugas" tanpa kata bukti pelaksanaan. Gerbang v1.47–v1.70
+utuh; tanpa perubahan server/skema/data; satu pintu unggah
+tetap Tugas Saya oleh PK penulis (v1.67), tempat lain
+baca-saja.
+
+1. **Tombol bernama bukti di tiap tugas Litmas belum selesai.**
+   Tugas Saya: Litmas 2027 ke atas sesudah Mulai bertombol
+   utama "📎 Unggah Bukti Pelaksanaan" (sebelumnya "Langkah
+   Tugas"); sebelum Mulai tombolnya "▶ Mulai + Unggah Bukti
+   Pelaksanaan" (Mulai + rencana tanggal dulu, lalu modal
+   bukti terbuka otomatis seperti v1.66). Litmas 2026 ke
+   bawah (BARU/DIPROSES) kini juga bertombol "📎 Unggah Bukti
+   Pelaksanaan" membuka modal yang sama dalam bentuk
+   bukti-saja: field foto JPG/PNG + PDF surat tugas Srikandi
+   + catatan, status foto/surat yang sudah ada, tanpa seksi
+   draft/Anev/diskusi (Litmas <=2026 dianggap lulus anev,
+   v1.66) dan tanpa kunci Mulai. Tugas non-Litmas dan tugas
+   Selesai tidak bertombol bukti. Judul modal "Unggah Bukti
+   Pelaksanaan — Langkah Tugas …".
+2. **Arahan menyebut nama tombolnya.** Petunjuk bawah Tugas
+   Saya, bukti baca-saja Litmas/alur, dan baris Litmas Profil
+   Klien 360 menyebut "tombol 📎 Unggah Bukti Pelaksanaan"
+   supaya field-nya ketemu dari tempat mana pun PK mulai.
+3. `APP_VERSION` v1.70 → v1.71, satu sumber di public/app.js.
+- Uji: `node tools/test-v171.mjs` (UI statis tombol/modal
+  bukti dua cabang alur, satu fetch bukti-pelaksanaan tetap,
+  unggah bukti Litmas 2026 oleh penulis tersimpan + tampil
+  checklist, non-penulis ditolak, Litmas 2027 belum Mulai
+  tetap ditolak server, sesudah Mulai+rencana unggah
+  tersimpan); Playwright HP alur penuh Mulai → field tampil
+  → unggah foto+PDF → tersimpan tampil reload + tombol bukti
+  Litmas 2026, screenshot v171-*.png; regresi v158–v170
+  disesuaikan hanya kunci APP_VERSION.
+
+### Penyesuaian v1.71 — Jabatan PK Jenjang Lengkap (APP_VERSION tetap v1.71)
+
+Fayhsa 16 Des 2026 15:16 WIB: nama Fayhsa, pangkat/golongan
+Penata Tingkat I (III/d), jabatan tertulis "Pembimbing
+Kemasyarakatan" mestinya Pembimbing Kemasyarakatan Ahli Muda;
+NIP kosong/tidak diketahui — tidak dikarang. Disesuaikan untuk
+SEMUA PK, konsisten profil, daftar user, sprint (surat perintah),
+dan pool anev. Kode jenjang + eligibility anev tidak berubah;
+tanpa detail internal di teks terlihat pengguna.
+
+1. **Label kanonis satu sumber** server (`JABATAN_LABEL`) +
+   frontend (`JABATAN_LABEL_FE`): PK_PERTAMA=Pembimbing
+   Kemasyarakatan Ahli Pertama, PK_MUDA=…Ahli Muda,
+   PK_MADYA=…Ahli Madya, PK_UTAMA=…Ahli Utama.
+   `REF_JABATAN_PEGAWAI` opsi PK bentuk Ahli lengkap; teks terlihat
+   jabatan PK Muda/Madya (pool/pesan/form anev, matriks) menjadi
+   Ahli Muda/Ahli Madya.
+2. **Jenjang efektif satu helper server** (`jenjangEfektifPK`,
+   dipakai `peringkatJabatan`, `pub()`/Profil Saya, `/api/users`,
+   sprint lokal/SPD, placeholder Apps Script `jabatan_pk`
+   (JabatanPK), surat tugas cetak, calon/pool/beban anev,
+   Monitoring perPK `jabatan_label`): jabatan_fungsional valid >
+   varian teks jabatan lama (Pembimbing Kemasyarakatan [Ahli]
+   Pertama/Muda/Madya/Utama, PK [Ahli] …) > pangkat/golongan
+   (III/a–III/b Ahli Pertama, III/c–III/d Ahli Muda, IV/a–IV/c
+   Ahli Madya, IV/d–IV/e Ahli Utama) > bawaan Ahli Pertama.
+   Profil Saya satu baris Jabatan label lengkap (tanpa dobel
+   Jabatan fungsional+Jabatan sama); daftar user kolom Jabatan
+   label lengkap PK (pencarian kena), tanpa label jenjang dobel
+   di kolom peran.
+3. **Migrasi idempoten saat start** (`migrateV171`): semua peran
+   PK jabatan_fungsional diisi jenjang efektif + `users.jabatan`
+   dikanonisasi label lengkapnya; khusus akun seed
+   username fayhsa + nama Fayhsa + peran PK HANYA bila data lama/
+   generik (jabatan_fungsional kosong + pangkat kosong/III/d +
+   jabatan kosong/generik/Ahli Muda lama) pangkat/golongan
+   Penata Tingkat I (III/d), PK_MUDA, jabatan Ahli Muda — NIP
+   tidak disentuh. Bila jabatan_fungsional valid lain/pangkat
+   golongan lain (mis. naik Ahli Madya IV/a) jenjang efektif
+   dihormati, tidak dikembalikan. Non-PK tidak diubah. Seed segar sama (Fayhsa
+   III/d Ahli Muda NIP kosong; pk_anak contoh Ahli Pertama tanpa
+   pangkat/NIP karangan).
+4. **Create/update user**: peran PK selalu tersimpan jenjang
+   efektif + jabatan label lengkap (jenjang terpilih/teks
+   jabatan/pangkat/bawaan), walau form generik/lama; non-PK
+   jabatan_fungsional null + jabatan teks apa adanya. Form user
+   opsi jenjang label lengkap, nilai jabatan PK tampil kanonis,
+   hint jabatan PK otomatis mengikuti jenjang.
+5. **Tombol tugas rapi + satu tombol sprint** (screenshot Fayhsa
+   16 Des 2026, permukaan Tugas Saya/sprint): label 'Sprint Lokal
+   (Cadangan)', 'Tambah Sprint Lokal (Cadangan)', badge 'Lokal
+   (Cadangan)'/'Google Docs', dan 'Buka Draft Sprint' dihapus dari
+   permukaan tugas/Litmas/alur/monitoring/pengingat — link draft
+   cukup SATU tombol 'Surat Perintah (Sprint) DRAFT' (TERBIT bila
+   sudah terbit) membuka draft bila ada, bila tidak ada halaman
+   sprint existing tanpa label cadangan; Upload Scan TTD
+   Registrasi/Admin TU tetap bila DRAFT. Tombol '✓ Tugas Selesai'
+   manual hanya untuk tugas non-Litmas DIPROSES di Tugas Saya;
+   tugas Litmas tanpa tombol selesai manual — penyelesaian
+   mengikuti urutan berjenjang langkah tugas (Litmas 2026 ke
+   bawah lewat Catat Pelaksanaan), status selesai tetap turunan
+   langkah/Litmas existing (gerbang server tidak dilonggarkan).
+   Aksi tugas di HP grid dua kolom (aksi utama lebar penuh).
+6. `APP_VERSION` tetap v1.71, satu sumber di public/app.js.
+7. **Mode Simulasi** (Fayhsa 16 Des 2026): saklar hanya env saat
+   server start `MONALISA_MODE_SIMULASI=1`; default mati = produksi
+   persis (Litmas ≤2026 dianggap lulus anev/selesai turunan, data
+   historis tidak terkunci massal). ON: `anevDianggapLulus` false,
+   `alurBaru` true semua tahun — Mulai+rencana, bukti foto+surat
+   Srikandi, draft+pilih anev, revisi, Layak baru daftar Sidang
+   TPP berlaku juga Litmas ≤2026; antrean Anev/MENUNGGU_ANEV,
+   pengingat, tahap turunan JS+SQL, Litmas berjalan/dianggap
+   selesai, antrean TPP konsisten tanpa gerbang tahun (termasuk
+   migrasi v1.31 tidak membatalkan penugasan anev ≤2026 saat ON).
+   Banner jelas sesudah login "Mode Simulasi — alur penuh Anev +
+   Sidang TPP untuk semua tahun"; flag `mode_simulasi` di
+   `pub()`/`/api/me`; teks UI ≤2026 menyesuaikan flag. Aktifkan:
+   Termux `MONALISA_MODE_SIMULASI=1 node server.js`; PowerShell
+   `$env:MONALISA_MODE_SIMULASI="1"; node server.js` (matikan:
+   start ulang tanpa env itu).
+- Uji: `node tools/test-v171.mjs` diperluas (seed Fayhsa profil
+  III/d Ahli Muda NIP kosong, create/update PK tiap jenjang +
+  derivasi pangkat/teks lama, daftar user label, placeholder
+  JabatanPK `dataPlaceholderSprint`→`jabatan_pk` eksplisit untuk
+  Fayhsa Ahli Muda + jenjang lain/derivasi pangkat lewat mock
+  Apps Script lokal + sprint lokal/SPD, calon anev label Ahli
+  Muda/Madya, migrasi DB lama generik/pangkat + Fayhsa generik
+  → kanonis sesudah restart sandbox sama; statis label terlarang
+  sprint/tombol Tugas Selesai tidak tampil + satu tombol sprint);
+  Playwright HP 390×844 Tugas Saya screenshot v171-tugas-saya-hp.png;
+  regresi v166–v170.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

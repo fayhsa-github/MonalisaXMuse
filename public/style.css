@@ -860,21 +860,29 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
 /* ---------- v1.42 — Tugas Saya rapi ----------
    Filter status tidak melebar penuh; satu baris tugas bersih dengan
    tombol sejajar kanan (pola baris kedudukan v1.38). Di HP tombol
-   turun jadi baris penuh di bawah isi. */
+   turun jadi baris penuh di bawah isi.
+   v1.71 (screenshot Fayhsa tombol tugas berantakan): link sprint
+   bergaya tombol yang sama, aksi tugas di HP grid dua kolom rapi —
+   aksi utama lebar penuh, tombol pendamping sejajar sama lebar,
+   teks boleh melipat di tengah (tidak terjepit/berantakan). */
+a.btnlike,label.btnlike{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--hairline);background:#fff;border-radius:9999px;padding:6px 12px;min-height:32px;cursor:pointer;font-weight:500;font-size:13px;color:var(--ink-2);text-decoration:none;text-align:center}
+a.btnlike:hover,label.btnlike:hover{background:var(--canvas-soft)}
 .toolbar-tugas-saya.tb-v135 .tb-grid{grid-template-columns:minmax(180px,260px) auto;justify-content:start;align-items:center}
 .toolbar-tugas-saya.tb-v135 .tb-grid .chip{justify-self:start}
 .tugas-row{flex-wrap:wrap}
 .tugas-isi{flex:1 1 280px;min-width:0;overflow-wrap:anywhere}
 .tugas-judul{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
 .tugas-judul .badge{white-space:normal;text-align:center}
-.tugas-aksi{flex:0 1 auto;margin-left:auto;justify-content:flex-end;align-items:center}
-.tugas-aksi button,.tugas-aksi .badge{white-space:nowrap}
+.tugas-aksi{flex:0 1 auto;max-width:480px;margin-left:auto;justify-content:flex-end;align-items:center}
+.tugas-aksi button,.tugas-aksi .btnlike{white-space:normal;text-align:center}
 @media(max-width:640px){
   .toolbar-tugas-saya.tb-v135 .tb-grid{grid-template-columns:1fr 1fr}
   .tugas-row{flex-direction:column;gap:10px}
   .tugas-isi{flex:1 1 auto;width:100%}
-  .tugas-aksi{margin-left:0;width:100%;justify-content:flex-start}
-  .tugas-aksi button{flex:1 1 auto}
+  .tugas-aksi{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-left:0;width:100%;max-width:none}
+  .tugas-aksi button,.tugas-aksi .btnlike{width:100%;min-height:40px;justify-content:center}
+  .tugas-aksi .primary{grid-column:1/-1}
+  .tugas-aksi .muted{grid-column:1/-1}
 }
 
 /* ---------- v1.55 — Dropdown Seragam ----------
@@ -1152,6 +1160,13 @@ a.btn-link{display:inline-flex;align-items:center;text-decoration:none}
 @media(max-width:640px){
   .litmas-row{flex-direction:column;gap:10px}
   .litmas-isi{flex:1 1 auto;width:100%}
-  .litmas-aksi{margin-left:0;width:100%;justify-content:flex-start}
-  .litmas-aksi button,.litmas-aksi .btnlike,.litmas-aksi label{flex:1 1 auto;text-align:center}
+  .litmas-aksi{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-left:0;width:100%}
+  .litmas-aksi button,.litmas-aksi .btnlike,.litmas-aksi label{width:100%;min-height:40px;text-align:center;justify-content:center}
 }
+
+/* v1.71 — banner Mode Simulasi (hanya tampil bila server start
+   dengan MONALISA_MODE_SIMULASI=1; produksi tidak berubah). */
+.mode-simulasi-banner { background:#7c2d12; color:#fff7ed; font-weight:700;
+  text-align:center; padding:8px 12px; font-size:14px; letter-spacing:.01em; }
+.mode-simulasi-banner.hidden { display:none; }
+@media print { .mode-simulasi-banner { display:none !important; } }
