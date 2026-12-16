@@ -29,9 +29,9 @@ const gitignore = readFileSync('.gitignore', 'utf8');
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.85',
+cek('APP_VERSION tepat satu definisi = v1.86',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.85';"));
+  && app.includes("const APP_VERSION = 'v1.86';"));
 cek('definisi v1.77 di AGENTS.md sesudah v1.76, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.77') > agents.indexOf('## Definisi v1.76')
   && agents.indexOf('## Definisi v1.77') < agents.indexOf('## Sebelum push')

@@ -5131,6 +5131,28 @@ function migrateV185() {
   } catch (e) { console.log('Migrasi v1.85 dilewati:', e.message); }
 }
 migrateV185();
+// v1.86 — salah pilih klien saat registrasi layanan (Fayhsa
+// 17 Des 2026): registrasi belum selesai bisa Ganti Klien atau
+// Batalkan Registrasi. Pembatalan penanda terminal manusia di
+// kolom sendiri (tahap turunan 'DIBATALKAN'), BUKAN nilai tahap
+// tersimpan baru — CHECK tahap DB lama tidak perlu dibangun
+// ulang dan baris lama utuh (kolom baru NULL). Data tidak
+// dihapus: alasan + siapa + kapan tercatat untuk audit.
+function migrateV186() {
+  try {
+    const cols = db.prepare('PRAGMA table_info(registrasi)').all().map(c => c.name);
+    if (!cols.length) return;
+    for (const [kolom, tipe] of [['dibatalkan_pada', 'TEXT'],
+        ['dibatalkan_oleh', 'INTEGER REFERENCES users(id)'],
+        ['alasan_pembatalan', 'TEXT']]) {
+      if (!cols.includes(kolom)) {
+        db.exec(`ALTER TABLE registrasi ADD COLUMN ${kolom} ${tipe}`);
+        console.log(`Migrasi v1.86: registrasi.${kolom} ditambahkan`);
+      }
+    }
+  } catch (e) { console.log('Migrasi v1.86 dilewati:', e.message); }
+}
+migrateV186();
 // v1.81 (penyesuaian) — absensi + tanggapan PK atas Berita Acara
 // Sidang TPP: berita acara ditulis/diedit khusus Operator Sidang
 // TPP (Admin TU cadangan operator, pola keputusan v1.78); PK
@@ -7911,6 +7933,7 @@ function buatKlienInternal(payload, user, opsi = {}) {
   if (opsi.registrasiId) {
     const reg = db.prepare('SELECT * FROM registrasi WHERE id=?').get(Number(opsi.registrasiId));
     if (!reg) throw { status: 400, error: 'Registrasi tidak ditemukan' };
+    if (reg.dibatalkan_pada) throw { status: 409, error: 'Registrasi ini sudah dibatalkan — buat registrasi baru bila perlu.' }; // v1.86
     if (reg.klien_id) {
       const kAda = db.prepare('SELECT id, no_registrasi, kode_buku, no_urut_buku FROM klien WHERE id=?').get(reg.klien_id);
       if (kAda) return { ok: true, id: kAda.id, no_registrasi: kAda.no_registrasi, kode_buku: kAda.kode_buku, no_urut_buku: kAda.no_urut_buku, idempoten: true };
@@ -8440,6 +8463,97 @@ app.get('/api/klien/saran-nama', requireAuth, (req, res) => {
     lewat_litmas: req.user.peran === 'PK' && String(r.item.pk_id) !== String(req.user.id) ? 1 : 0,
   }));
   res.json({ saran });
+});
+// v1.86 (tambahan Fayhsa) — cek nama klien lama saat Registrasi
+// mengetik nama klien BARU di wizard: nama sama/mirip yang pernah
+// ada ditandai detail kasus/perkara sebelumnya + tanggal
+// pembimbingan yang lalu, supaya Registrasi memilih klien lama
+// itu (perkara baru di bawah klien sama) atau tetap buat baru
+// bila orang berbeda. TIDAK ada gabung otomatis — keputusan
+// Registrasi. Detail riwayat ini khusus Bagian Registrasi +
+// Admin TU (requireRegistrasi): Kepala/Kasi/Kasubsi lain/PK 403,
+// saran nama umum existing tidak berubah untuk peran lain.
+app.get('/api/klien/cek-nama-lama', requireAuth, requireRegistrasi(), (req, res) => {
+  const q = (req.query.q || '').trim();
+  if (q.length < 3) return res.json({ kandidat: [] });
+  const normal = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const qn = normal(q);
+  const semua = db.prepare(`SELECT k.*, tp.nama AS tindak_pidana_nama, u186.nama AS pk_nama_klien FROM klien k
+    LEFT JOIN tindak_pidana tp ON tp.id=k.tindak_pidana_id
+    LEFT JOIN users u186 ON u186.id=k.pk_id
+    WHERE k.arsip_pada IS NULL`).all(); // v1.86 pk klien untuk penanda nama lama
+  const fuse = new Fuse(semua, { keys: [{ name: 'nama', weight: 1 }], threshold: 0.4, ignoreLocation: true, minMatchCharLength: 2, includeScore: true });
+  const cocok = new Map();
+  for (const k of semua) {
+    const kn = normal(k.nama);
+    if (kn === qn || kn.startsWith(qn) || qn.startsWith(kn) || kn.includes(qn)) {
+      cocok.set(k.id, { k, sama_persis: kn === qn, skor: kn === qn ? 0 : 0.1 });
+    }
+  }
+  for (const r of fuse.search(q, { limit: 8 })) {
+    if (!cocok.has(r.item.id)) cocok.set(r.item.id, { k: r.item, sama_persis: normal(r.item.nama) === qn, skor: r.score ?? 1 });
+  }
+  const kandidat = [...cocok.values()]
+    .sort((a, b) => (b.sama_persis - a.sama_persis) || (a.skor - b.skor))
+    .slice(0, 5)
+    .map(({ k, sama_persis }) => {
+      let kedudukan = [], litmas = [];
+      try {
+        kedudukan = db.prepare(`SELECT kh.*, u186.nama AS pk_nama FROM kedudukan_hukum kh
+          LEFT JOIN users u186 ON u186.id=kh.pk_id
+          WHERE kh.klien_id IN (?, ?||'.0') AND kh.arsip_pada IS NULL
+          ORDER BY COALESCE(kh.tgl_mulai, kh.created_at) DESC, kh.id DESC LIMIT 5`)
+          .all(sid(k.id), sid(k.id)); // v1.86 pk per kasus sebelumnya
+      } catch (e) { /* kolom arsip lama */ }
+      try {
+        litmas = db.prepare(`SELECT * FROM litmas
+          WHERE klien_id IN (?, ?||'.0') AND arsip_pada IS NULL
+          ORDER BY COALESCE(tgl_permintaan, created_at) DESC, id DESC LIMIT 3`)
+          .all(sid(k.id), sid(k.id));
+      } catch (e) { /* abaikan */ }
+      const pembimbingan = kedudukan.filter(x =>
+        ['PB', 'CB', 'CMB', 'DIVERSI'].includes(String(x.program || '').toUpperCase())
+        && !String(x.jenis || '').startsWith('Litmas'));
+      const terakhir = pembimbingan[0] || null;
+      return {
+        id: k.id, nama: k.nama, sama_persis: !!sama_persis,
+        no_registrasi: k.no_registrasi || null, no_register_lama: k.no_register_lama || null,
+        kategori: k.kategori || null, tgl_lahir: k.tgl_lahir || null,
+        residivis: (k.residivis === 1 || k.residivis === '1' || k.residivis === true) ? 1 : 0,
+        perkara_sebelumnya: {
+          perkara_utama: k.perkara_utama || null,
+          tindak_pidana: k.tindak_pidana_nama || null,
+          pasal: k.pasal || null, uu: k.uu || null,
+          program: k.jenis_program || null,
+        },
+        // v1.86 (tambahan Fayhsa) — status klien + PK siapa +
+        // jenis bimbingan apa, sekalian di penanda nama lama.
+        status_klien: k.status || null,
+        keaktifan: klienKeaktifan(k.id),
+        keaktifan_label: keaktifanLabelV152(klienKeaktifan(k.id)),
+        pk_nama: k.pk_nama_klien || (terakhir && terakhir.pk_nama) || (kedudukan.find(x => x.pk_nama) || {}).pk_nama || null,
+        jenis_bimbingan: terakhir
+          ? { jenis: terakhir.jenis || null, program: terakhir.program || null }
+          : (k.jenis_program ? { jenis: null, program: k.jenis_program } : null),
+        kasus_sebelumnya: kedudukan.map(x => ({
+          jenis: x.jenis || null, program: x.program || null, status: x.status || null,
+          tgl_mulai: x.tgl_mulai || null, tgl_akhir: x.tgl_akhir || null,
+          pk_nama: x.pk_nama || null,
+        })),
+        litmas_sebelumnya: litmas.map(x => ({
+          jenis_litmas: x.jenis_litmas || null, no_permintaan: x.no_permintaan || null,
+          tgl_permintaan: x.tgl_permintaan || null, status: x.status || null,
+        })),
+        pembimbingan_lalu: terakhir ? {
+          program: terakhir.program || null, jenis: terakhir.jenis || null,
+          tgl_mulai: terakhir.tgl_mulai || null, tgl_akhir: terakhir.tgl_akhir || null,
+          status: terakhir.status || null, pk_nama: terakhir.pk_nama || null,
+        } : (k.tgl_mulai && ['PB', 'CB', 'CMB', 'DIVERSI'].includes(String(k.jenis_program || '').toUpperCase())
+          ? { program: k.jenis_program, jenis: null, tgl_mulai: k.tgl_mulai, tgl_akhir: k.tgl_akhir || null, status: k.status || null }
+          : null),
+      };
+    });
+  res.json({ kandidat });
 });
 app.get('/api/klien/:id', requireAuth, (req, res) => {
   const k = getKlienFor(req.user, req.params.id);
@@ -15038,6 +15152,7 @@ function kecamatanDariKelurahanNama(nama) {
 }
 function tahapTurunanRegistrasi(r) {
   if (!r) return 'DITERIMA';
+  if (r.dibatalkan_pada) return 'DIBATALKAN'; // v1.86 penanda terminal manusia
   if (r.tahap === 'SELESAI' || r.tahap === 'DITOLAK') return r.tahap;
   let rank = TAHAP_REG_RANK_V148[r.tahap] ?? 0;
   try {
@@ -15083,6 +15198,35 @@ function registrasiTampil(r) {
   if (!r) return r;
   return { ...r, tahap_tersimpan: r.tahap, tahap: tahapTurunanRegistrasi(r) };
 }
+// v1.86 — batas aman Ganti Klien / Batalkan Registrasi: hanya
+// registrasi yang BELUM selesai dan BELUM assign layanan —
+// belum ada kedudukan tertaut (registrasi.kedudukan_id / alur
+// episode berkedudukan / ber-Litmas) dan belum ada tugas PK
+// (jadi belum ada surat tugas/sprint/WhatsApp penunjukan).
+// Sesudah assign, riwayat episode tidak dipindah orang dan
+// tidak dibatalkan dari sini: koreksinya Ubah Assign Layanan
+// (selama belum berjalan) atau arsip salah input Admin TU.
+function tautanLayananRegistrasiV186(r) {
+  if (!r) return null;
+  if (r.kedudukan_id) return 'layanan';
+  try {
+    if (db.prepare('SELECT 1 AS ada FROM tugas_pk WHERE registrasi_id=? LIMIT 1').get(r.id)) return 'tugas';
+    if (db.prepare('SELECT 1 AS ada FROM alur_kasus WHERE registrasi_id=? AND (kedudukan_id IS NOT NULL OR litmas_id IS NOT NULL) LIMIT 1').get(r.id)) return 'layanan';
+  } catch (e) { /* tabel lama: kedudukan_id di atas tetap penentu */ }
+  return null;
+}
+function galatBelumSelesaiV186(r, aksi) {
+  if (!r) return { status: 404, error: 'Registrasi tidak ditemukan' };
+  if (r.dibatalkan_pada) return { status: 409, error: 'Registrasi ini sudah dibatalkan' + (r.alasan_pembatalan ? ' (' + r.alasan_pembatalan + ')' : '') + ' — tidak bisa dilanjutkan atau diubah lagi. Buat registrasi baru bila perlu.' };
+  if (r.tahap === 'SELESAI' || r.tahap === 'DITOLAK') {
+    return { status: 409, error: 'Registrasi ini sudah ' + (r.tahap === 'SELESAI' ? 'selesai (layanan ter-assign dan PK ditunjuk)' : 'ditolak') + ' — tidak bisa ' + aksi + ' dari sini. Koreksi data salah input lewat menu Arsip Data (Admin TU), riwayat lama tetap utuh.' };
+  }
+  const tautan = tautanLayananRegistrasiV186(r);
+  if (tautan) {
+    return { status: 409, error: 'Registrasi ini sudah assign layanan' + (tautan === 'tugas' ? ' dan PK sudah ditunjuk' : '') + ' — tidak bisa ' + aksi + ' dari sini supaya riwayat episode tidak berpindah/hilang. Selama alur belum berjalan pakai Ubah Assign Layanan; data salah input diarsipkan Admin TU lewat menu Arsip Data.' };
+  }
+  return null;
+}
 // v1.59 — Registrasi satu episode (bug screenshot Fayhsa: Ajeng
 // tampil 3 baris — Penjamin + 2 Registrasi Selesai — padahal satu
 // episode Litmas PB). Baris lama tidak dihapus; daftar/kartu
@@ -15103,7 +15247,7 @@ function dedupeRegistrasiEpisodeV159(rows) {
   const induk = daftar.map((_, i) => i);
   const cari = (i) => { while (induk[i] !== i) { induk[i] = induk[induk[i]]; i = induk[i]; } return i; };
   const gabung = (a, b) => { const ra = cari(a), rb = cari(b); if (ra !== rb) induk[rb] = ra; };
-  const rank = (r) => r.tahap === 'DITOLAK' ? -1 : (TAHAP_REG_RANK_V148[r.tahap] ?? 0);
+  const rank = (r) => (r.tahap === 'DITOLAK' || r.tahap === 'DIBATALKAN') ? -1 : (TAHAP_REG_RANK_V148[r.tahap] ?? 0); // v1.86 dibatalkan tidak jadi wakil episode
   const kunciSama = (buatKunci) => {
     const peta = new Map();
     daftar.forEach((r, i) => {
@@ -15152,7 +15296,7 @@ function dedupeRegistrasiEpisodeV159(rows) {
   // aktivitas episode — baris seperti itu episode yang sama dengan
   // baris berkedudukan klien yang sama, apa pun jenis/tanggalnya).
   const rankTersimpan = (r) => TAHAP_REG_RANK_V148[r.tahap_tersimpan || r.tahap] ?? 0;
-  const belumLayanan = (r) => !r.kedudukan_id && r.tahap !== 'DITOLAK' && rankTersimpan(r) <= 2;
+  const belumLayanan = (r) => !r.kedudukan_id && r.tahap !== 'DITOLAK' && r.tahap !== 'DIBATALKAN' && rankTersimpan(r) <= 2; // v1.86
   daftar.forEach((r, i) => {
     if (!r.klien_id || !belumLayanan(r) || rank(r) < 3) return;
     daftar.forEach((s, j) => {
@@ -15161,9 +15305,9 @@ function dedupeRegistrasiEpisodeV159(rows) {
     });
   });
   daftar.forEach((r, i) => {
-    if (!r.klien_id || r.tahap === 'DITOLAK') return;
+    if (!r.klien_id || r.tahap === 'DITOLAK' || r.tahap === 'DIBATALKAN') return;
     daftar.forEach((s, j) => {
-      if (j <= i || !s.klien_id || s.tahap === 'DITOLAK') return;
+      if (j <= i || !s.klien_id || s.tahap === 'DITOLAK' || s.tahap === 'DIBATALKAN') return;
       if (String(r.klien_id) !== String(s.klien_id)) return;
       if (r.jenis_masuk !== s.jenis_masuk) return;
       const tglR = String(r.tgl_diterima || '').slice(0, 10);
@@ -15209,7 +15353,7 @@ function sinkronTahapRegistrasi(regId, actorId) {
 }
 function sinkronTahapRegistrasiKlien(klienId, actorId) {
   try {
-    const r = db.prepare("SELECT id FROM registrasi WHERE klien_id=? AND tahap NOT IN ('SELESAI','DITOLAK') ORDER BY id DESC LIMIT 1").get(klienId);
+    const r = db.prepare("SELECT id FROM registrasi WHERE klien_id=? AND tahap NOT IN ('SELESAI','DITOLAK') AND dibatalkan_pada IS NULL ORDER BY id DESC LIMIT 1").get(klienId); // v1.86
     if (r) sinkronTahapRegistrasi(r.id, actorId);
   } catch (e) { /* abaikan */ }
 }
@@ -15305,7 +15449,7 @@ function buatRegistrasiInternal(payload, user) {
       const tgl = b.tgl_diterima || hariIniLocal();
       const adaEpisode = db.prepare(`SELECT id FROM registrasi
         WHERE klien_id IN (?, ?||'.0') AND jenis_masuk=? AND tgl_diterima=?
-          AND tahap NOT IN ('SELESAI','DITOLAK') AND kedudukan_id IS NULL
+          AND tahap NOT IN ('SELESAI','DITOLAK') AND kedudukan_id IS NULL AND dibatalkan_pada IS NULL
         ORDER BY id DESC LIMIT 1`).get(sid(b.klien_id), sid(b.klien_id), b.jenis_masuk, tgl);
       if (adaEpisode) return { ok: true, id: adaEpisode.id, idempoten: true, episode_sama: true };
     } catch (e) { /* kolom lama: lanjut buat baru */ }
@@ -15372,7 +15516,8 @@ app.post('/api/registrasi/wizard-atomik', requireAuth, requireRegistrasi('regist
     const hasil = jalankanTransaksi(() => {
       const kunci = b.kunci_idempoten ? String(b.kunci_idempoten).slice(0, 128) : null;
       if (kunci) {
-        const ada = db.prepare('SELECT id FROM registrasi WHERE kunci_idempoten=?').get(kunci);
+        const ada = db.prepare('SELECT id, dibatalkan_pada FROM registrasi WHERE kunci_idempoten=?').get(kunci);
+        if (ada && ada.dibatalkan_pada) throw { status: 409, error: 'Registrasi ini sudah dibatalkan — buat registrasi baru bila perlu.' }; // v1.86
         if (ada) return { ...hasilWizardDariRegistrasi(ada.id), idempoten: true };
       }
       const regPayload = { ...(b.registrasi || {}), kunci_idempoten: kunci };
@@ -15446,6 +15591,7 @@ app.post('/api/registrasi/:id/selesaikan-wizard', requireAuth, requireRegistrasi
   try {
     const hasil = jalankanTransaksi(() => {
       const segar = db.prepare('SELECT * FROM registrasi WHERE id=?').get(r.id);
+      if (segar.dibatalkan_pada) throw { status: 409, error: 'Registrasi ini sudah dibatalkan — tidak bisa dilanjutkan lagi. Buat registrasi baru bila perlu.' }; // v1.86
       if (segar.tahap === 'SELESAI') return { ...hasilWizardDariRegistrasi(segar.id), idempoten: true };
       // v1.59 — registrasi duplikat episode yang sudah selesai lewat
       // baris wakilnya: kembalikan hasil wakil, tanpa tugas baru.
@@ -15471,8 +15617,9 @@ app.post('/api/registrasi/:id/selesaikan-wizard', requireAuth, requireRegistrasi
   }
 });
 app.get('/api/registrasi/:id', requireAuth, (req, res) => {
-  const r = db.prepare(`SELECT r.*, k.nama AS klien_nama, k.no_registrasi AS klien_no_registrasi, k.no_register_lama AS klien_no_register_lama
-    FROM registrasi r LEFT JOIN klien k ON k.id=r.klien_id WHERE r.id=?`).get(req.params.id);
+  const r = db.prepare(`SELECT r.*, k.nama AS klien_nama, k.no_registrasi AS klien_no_registrasi, k.no_register_lama AS klien_no_register_lama,
+      (SELECT u186.nama FROM users u186 WHERE u186.id=r.dibatalkan_oleh) AS dibatalkan_oleh_nama
+    FROM registrasi r LEFT JOIN klien k ON k.id=r.klien_id WHERE r.id=?`).get(req.params.id); // v1.86 nama pembatal untuk detail
   if (!r) return res.status(404).json({ error: 'Registrasi tidak ditemukan' });
   let klien = null;
   if (r.klien_id) {
@@ -15492,6 +15639,7 @@ app.put('/api/registrasi/:id/tahap', requireAuth, requireRegistrasi('registrasi'
   if (!r || (req.user.peran !== 'ADMIN_TU' && barisTerarsip('klien', r.klien_id))) return res.status(404).json({ error: 'Registrasi tidak ditemukan' });
   const b = req.body || {};
   const tahap = b.tahap;
+  if (r.dibatalkan_pada) return res.status(409).json({ error: 'Registrasi ini sudah dibatalkan — tidak bisa dilanjutkan lagi. Buat registrasi baru bila perlu.' }); // v1.86
   if (!tahap || !TAHAP_REG.includes(tahap)) return res.status(400).json({ error: 'tahap tidak dikenal' });
   // v1.48 — tahap TIDAK lagi diubah manual (dropdown Detail Registrasi
   // dihapus): tahap maju otomatis mengikuti penyelesaian langkah wizard
@@ -15553,6 +15701,7 @@ app.put('/api/registrasi/:id/tahap', requireAuth, requireRegistrasi('registrasi'
 app.put('/api/registrasi/:id', requireAuth, requireRegistrasi('registrasi', 'ubah'), (req, res) => { // v1.47
   const r = db.prepare('SELECT * FROM registrasi WHERE id=?').get(req.params.id);
   if (!r || (req.user.peran !== 'ADMIN_TU' && barisTerarsip('klien', r.klien_id))) return res.status(404).json({ error: 'Registrasi tidak ditemukan' });
+  if (r.dibatalkan_pada) return res.status(409).json({ error: 'Registrasi ini sudah dibatalkan — tidak bisa dilanjutkan atau diubah lagi. Buat registrasi baru bila perlu.' }); // v1.86
   const b = req.body || {};
   if (req.user.peran !== 'ADMIN_TU' && b.finalisasi_id !== undefined && finalisasiTerarsip(b.finalisasi_id)) return res.status(404).json({ error: 'Pengiriman Srikandi tidak ditemukan' });
   let klienId = r.klien_id;
@@ -15574,7 +15723,10 @@ app.put('/api/registrasi/:id', requireAuth, requireRegistrasi('registrasi', 'uba
       const adaPenjamin = db.prepare('SELECT 1 AS ada FROM penjamin WHERE klien_id=? AND arsip_pada IS NULL LIMIT 1').get(r.klien_id)
         || ((TAHAP_REG_RANK_V148[r.tahap] ?? 0) >= 2 && r.penjamin_dilewati);
       if (adaPenjamin) {
-        return res.status(409).json({ error: 'Registrasi ini sudah punya penjamin untuk perkara ini — kliennya tidak bisa diganti. Buat registrasi baru untuk klien lain.' });
+        // v1.86 — salah pilih klien sesudah penjamin terisi punya
+        // pintu resmi Ganti Klien (penjamin episode ikut pindah);
+        // PUT polos tidak memindahkan penjamin, jadi ditolak berarahan.
+        return res.status(409).json({ error: 'Registrasi ini sudah punya penjamin untuk perkara ini — ganti kliennya lewat tombol Ganti Klien di menu Registrasi supaya penjamin episode ini ikut pindah.' });
       }
       const adaTautan = r.kedudukan_id
         || db.prepare('SELECT 1 AS ada FROM tugas_pk WHERE registrasi_id=? LIMIT 1').get(r.id)
@@ -15650,6 +15802,179 @@ app.put('/api/registrasi/:id', requireAuth, requireRegistrasi('registrasi', 'uba
   // bila penjamin/layanan/tugas perkara ini sudah ada).
   const sesudah = sinkronTahapRegistrasi(r.id, req.user.id);
   res.json({ ok: true, tahap: sesudah ? tahapTurunanRegistrasi(sesudah) : undefined });
+});
+
+// v1.86 — Ganti Klien registrasi belum selesai (salah pilih klien
+// saat register layanan, Fayhsa 17 Des 2026). Khusus Bagian
+// Registrasi + Admin TU (requireRegistrasi). Batas aman di
+// galatBelumSelesaiV186: sebelum assign layanan/tugas lahir.
+// Klien yang benar dipilih dari klien existing (klien_id) atau
+// dibuat baru lewat payload klien (form Data Klien wizard yang
+// sama, nomor registrasi resmi diterbitkan seperti biasa).
+// Data penyerahan (jenis masuk/pemohon/tanggal/surat/dasar hukum/
+// penjamin dilewati) hidup di baris registrasi ini, jadi otomatis
+// mengikuti. Penjamin + dokumen usulan yang lahir SELAMA
+// registrasi ini (created_at >= registrasi dibuat) ikut pindah
+// ke klien yang benar — itu isian episode ini, bukan riwayat
+// klien salah pilih; penjamin lama klien salah pilih yang hanya
+// dipilih ulang TIDAK dipindah (riwayatnya utuh, klien yang benar
+// memilih/mendaftar penjaminnya sendiri di wizard). Klien salah
+// pilih tidak dihapus/diarsipkan, hanya lepas dari registrasi
+// ini. Tidak ada episode/tugas/WhatsApp baru: alur episode yang
+// sama diikat ulang ke klien yang benar + event tercatat.
+app.post('/api/registrasi/:id/ganti-klien', requireAuth, requireRegistrasi('registrasi', 'ubah'), (req, res) => {
+  const b = req.body || {};
+  try {
+    const hasil = jalankanTransaksi(() => {
+      const r = db.prepare('SELECT * FROM registrasi WHERE id=?').get(req.params.id);
+      if (!r || (req.user.peran !== 'ADMIN_TU' && barisTerarsip('klien', r.klien_id))) throw { status: 404, error: 'Registrasi tidak ditemukan' };
+      const galat = galatBelumSelesaiV186(r, 'diganti kliennya');
+      if (galat) throw galat;
+      if (r.finalisasi_id) {
+        throw { status: 409, error: 'Registrasi ini jembatan Pengiriman Srikandi klien asalnya — kliennya tidak bisa diganti. Batalkan registrasi ini lalu buat registrasi baru untuk klien yang benar.' };
+      }
+      const klienLama = r.klien_id
+        ? db.prepare('SELECT id, nama, no_registrasi, no_register_lama FROM klien WHERE id=?').get(r.klien_id) : null;
+      let klienBaru = null;
+      if (b.klien_id) {
+        const k = getKlienUntukRegistrasi(req.user, b.klien_id);
+        if (!k) throw { status: 404, error: 'Klien yang benar tidak ditemukan' };
+        if (k === 'forbidden') throw { status: 403, error: 'Klien ini bukan beban kasus Anda / bukan seksi Anda' };
+        if (k.arsip_pada) throw { status: 409, error: 'Klien ini terarsip — pulihkan dulu dari menu Arsip sebelum dipakai lagi.' };
+        klienBaru = k;
+      } else if (b.klien && typeof b.klien === 'object') {
+        // Tanpa opsi registrasiId: idempoten per registrasi akan
+        // mengembalikan klien salah pilih yang masih terikat.
+        const dibuat = buatKlienInternal(b.klien, req.user, {});
+        klienBaru = db.prepare('SELECT * FROM klien WHERE id=?').get(dibuat.id);
+      } else {
+        throw { status: 400, error: 'Pilih klien yang benar (klien sudah ada) atau isi Data Klien baru dulu.' };
+      }
+      if (r.klien_id && Number(r.klien_id) === Number(klienBaru.id)) {
+        throw { status: 400, error: 'Klien yang dipilih sama dengan klien registrasi ini — pilih klien yang benar.' };
+      }
+      const alasan = b.alasan && String(b.alasan).trim() ? String(b.alasan).trim() : null;
+      // Penjamin episode ini ikut pindah (lahir selama registrasi
+      // ini). Penjamin aktif yang pindah hanya jadi aktif di klien
+      // benar bila klien benar belum punya penjamin aktif sendiri;
+      // selain itu masuk riwayat (bisa dipilih lagi di wizard),
+      // penjamin aktif klien benar tidak diturunkan diam-diam.
+      let penjaminDipindah = [];
+      if (klienLama && r.created_at) {
+        penjaminDipindah = db.prepare(`SELECT * FROM penjamin
+          WHERE klien_id IN (?, ?||'.0') AND arsip_pada IS NULL AND created_at >= ?
+          ORDER BY id`).all(sid(klienLama.id), sid(klienLama.id), r.created_at);
+      }
+      const baruPunyaAktif = !!db.prepare(`SELECT 1 AS ada FROM penjamin
+        WHERE klien_id IN (?, ?||'.0') AND status='Aktif' AND arsip_pada IS NULL LIMIT 1`)
+        .get(sid(klienBaru.id), sid(klienBaru.id));
+      for (const pj of penjaminDipindah) {
+        const statusBaru = (pj.status === 'Aktif' && baruPunyaAktif) ? 'Tidak Aktif' : pj.status;
+        db.prepare('UPDATE penjamin SET klien_id=?, status=? WHERE id=?').run(sid(klienBaru.id), statusBaru, pj.id);
+      }
+      // Klien salah pilih yang penjamin aktifnya pindah: penjamin
+      // riwayat lamanya (sebelum registrasi ini) yang dulu
+      // dinonaktifkan isian episode ini diaktifkan kembali,
+      // supaya keadaan klien itu pulih seperti sebelum salah pilih.
+      let penjaminLamaDipulihkan = null;
+      if (klienLama && penjaminDipindah.some(pj => pj.status === 'Aktif')) {
+        const masihAktif = db.prepare(`SELECT 1 AS ada FROM penjamin
+          WHERE klien_id IN (?, ?||'.0') AND status='Aktif' AND arsip_pada IS NULL LIMIT 1`)
+          .get(sid(klienLama.id), sid(klienLama.id));
+        if (!masihAktif) {
+          const riwayat = db.prepare(`SELECT * FROM penjamin
+            WHERE klien_id IN (?, ?||'.0') AND arsip_pada IS NULL AND created_at < ?
+            ORDER BY id DESC LIMIT 1`).get(sid(klienLama.id), sid(klienLama.id), r.created_at);
+          if (riwayat) {
+            db.prepare("UPDATE penjamin SET status='Aktif' WHERE id=?").run(riwayat.id);
+            penjaminLamaDipulihkan = riwayat.nama;
+          }
+        }
+      }
+      // Dokumen usulan episode ini (ter-upload sebelum assign,
+      // belum tertaut kedudukan) ikut pindah supaya assign
+      // berikutnya menemukan dokumen milik klien yang benar.
+      let dokumenDipindah = 0;
+      if (klienLama && r.created_at) {
+        try {
+          dokumenDipindah = db.prepare(`UPDATE dokumen SET klien_id=?
+            WHERE klien_id IN (?, ?||'.0') AND jenis='Dokumen Usulan'
+              AND kedudukan_id IS NULL AND created_at >= ?`)
+            .run(sid(klienBaru.id), sid(klienLama.id), sid(klienLama.id), r.created_at).changes;
+        } catch (e) { /* kolom kedudukan_id dokumen lama: lewati */ }
+      }
+      db.prepare('UPDATE registrasi SET klien_id=? WHERE id=?').run(sid(klienBaru.id), r.id);
+      // Alur episode yang sama diikat ulang (bukan alur baru).
+      const alurRows = db.prepare('SELECT id FROM alur_kasus WHERE registrasi_id=? ORDER BY id').all(r.id);
+      for (const a of alurRows) {
+        db.prepare("UPDATE alur_kasus SET klien_id=?, updated_at=datetime('now','localtime') WHERE id=?").run(sid(klienBaru.id), a.id);
+        catatAlur(a.id, { jenis: 'GANTI_KLIEN', judul: 'Klien registrasi diganti (salah pilih)',
+          catatan: (klienLama ? klienLama.nama : 'belum terikat klien') + ' → ' + klienBaru.nama
+            + (alasan ? ' — ' + alasan : '')
+            + (penjaminDipindah.length ? ' — penjamin episode ini ikut pindah: ' + penjaminDipindah.map(pj => pj.nama).join(', ') : ''),
+          actorId: req.user.id, refTabel: 'registrasi', refId: r.id });
+      }
+      const detail = `Registrasi #${r.id} (${r.jenis_masuk}) klien diganti: ${klienLama ? klienLama.nama : 'belum terikat'} → ${klienBaru.nama}`
+        + (alasan ? ` — alasan: ${alasan}` : '')
+        + (penjaminDipindah.length ? ` — penjamin ikut pindah: ${penjaminDipindah.map(pj => pj.nama).join(', ')}` : '')
+        + (dokumenDipindah ? ` — ${dokumenDipindah} dokumen usulan ikut pindah` : '');
+      logAkt(klienBaru.id, req.user.id, 'Klien registrasi diganti (salah pilih)', detail);
+      if (klienLama) {
+        logAkt(klienLama.id, req.user.id, 'Klien registrasi diganti (salah pilih)',
+          detail + ' — klien ini lepas dari registrasi tersebut, data/riwayatnya utuh'
+          + (penjaminLamaDipulihkan ? `; penjamin aktif dipulihkan ke ${penjaminLamaDipulihkan}` : ''));
+      }
+      const segar = db.prepare('SELECT * FROM registrasi WHERE id=?').get(r.id);
+      return { ok: true, registrasi_id: r.id, tahap: tahapTurunanRegistrasi(segar),
+        klien_lama: klienLama ? { id: klienLama.id, nama: klienLama.nama } : null,
+        klien_baru: { id: klienBaru.id, nama: klienBaru.nama, no_registrasi: klienBaru.no_registrasi, no_register_lama: klienBaru.no_register_lama || null, kategori: klienBaru.kategori },
+        penjamin_dipindah: penjaminDipindah.map(pj => pj.nama),
+        dokumen_dipindah: dokumenDipindah };
+    });
+    res.json(hasil);
+  } catch (e) {
+    if (e && e.status) return res.status(e.status).json({ error: e.error, ...(e.duplikat_klien ? { duplikat_klien: e.duplikat_klien } : {}), ...(e.wajib_kurang ? { wajib_kurang: e.wajib_kurang } : {}) });
+    console.error('POST ganti klien registrasi gagal:', e);
+    res.status(400).json({ error: 'Gagal mengganti klien registrasi. Coba lagi atau hubungi Admin TU.' });
+  }
+});
+// v1.86 — Batalkan Registrasi belum selesai (jalan keluar kedua
+// salah pilih klien / registrasi keliru): alasan wajib, status
+// Dibatalkan tampil di list + filter, tidak bisa dilanjutkan
+// (semua jalur simpan registrasi menolak), data tidak dihapus
+// (audit: alasan/siapa/kapan di baris registrasi + aktivitas +
+// event alur), klien/penjamin tetap utuh di tempatnya. Sudah
+// assign layanan/tugas: ditolak berarahan (Ubah Assign / arsip
+// salah input Admin TU existing).
+app.post('/api/registrasi/:id/batalkan', requireAuth, requireRegistrasi('registrasi', 'ubah'), (req, res) => {
+  const b = req.body || {};
+  const alasan = b.alasan && String(b.alasan).trim() ? String(b.alasan).trim() : '';
+  if (!alasan) return res.status(400).json({ error: 'Alasan pembatalan wajib diisi — tercatat untuk audit.' });
+  try {
+    const hasil = jalankanTransaksi(() => {
+      const r = db.prepare('SELECT * FROM registrasi WHERE id=?').get(req.params.id);
+      if (!r || (req.user.peran !== 'ADMIN_TU' && barisTerarsip('klien', r.klien_id))) throw { status: 404, error: 'Registrasi tidak ditemukan' };
+      const galat = galatBelumSelesaiV186(r, 'dibatalkan');
+      if (galat) throw galat;
+      db.prepare(`UPDATE registrasi SET dibatalkan_pada=datetime('now','localtime'),
+        dibatalkan_oleh=?, alasan_pembatalan=? WHERE id=?`).run(sid(req.user.id), alasan, r.id);
+      const alurRows = db.prepare('SELECT id FROM alur_kasus WHERE registrasi_id=? ORDER BY id').all(r.id);
+      for (const a of alurRows) {
+        catatAlur(a.id, { jenis: 'REGISTRASI_DIBATALKAN', judul: 'Registrasi dibatalkan',
+          catatan: alasan, actorId: req.user.id, refTabel: 'registrasi', refId: r.id });
+      }
+      if (r.klien_id) {
+        logAkt(r.klien_id, req.user.id, 'Registrasi dibatalkan',
+          `Registrasi #${r.id} (${r.jenis_masuk}) dibatalkan — alasan: ${alasan}. Data klien/penjamin tetap utuh.`);
+      }
+      return { ok: true, registrasi_id: r.id, tahap: 'DIBATALKAN', alasan_pembatalan: alasan };
+    });
+    res.json(hasil);
+  } catch (e) {
+    if (e && e.status) return res.status(e.status).json({ error: e.error });
+    console.error('POST batalkan registrasi gagal:', e);
+    res.status(400).json({ error: 'Gagal membatalkan registrasi. Coba lagi atau hubungi Admin TU.' });
+  }
 });
 
 // ---------- Penjamin ----------
@@ -16164,6 +16489,7 @@ function assignLayananInternal(klienId, payload, user) {
   if (b.registrasi_id !== undefined && b.registrasi_id !== null && b.registrasi_id !== '') {
     regB1 = db.prepare('SELECT * FROM registrasi WHERE id=?').get(Number(b.registrasi_id));
     if (!regB1) throw { status: 400, error: 'registrasi_id tidak ditemukan' };
+    if (regB1.dibatalkan_pada) throw { status: 409, error: 'Registrasi ini sudah dibatalkan — tidak bisa assign layanan. Buat registrasi baru bila perlu.' }; // v1.86
     if (regB1.klien_id && Number(regB1.klien_id) !== Number(k.id)) throw { status: 400, error: 'Registrasi bukan milik klien ini' };
   }
   const errV130Lay = validasiLitmasV130(b);
@@ -18153,6 +18479,7 @@ function buatTugasInternal(payload, user) {
   if (b.registrasi_id) {
     regRow = db.prepare('SELECT * FROM registrasi WHERE id=?').get(b.registrasi_id);
     if (!regRow) throw { status: 404, error: 'Registrasi tidak ditemukan' };
+    if (regRow.dibatalkan_pada) throw { status: 409, error: 'Registrasi ini sudah dibatalkan — tidak bisa menunjuk PK. Buat registrasi baru bila perlu.' }; // v1.86
     // v1.64 (verifikasi) — registrasi wajib sudah terikat klien tugas
     // ini; registrasi belum terikat klien tidak bisa jadi tautan tugas.
     if (!regRow.klien_id || Number(regRow.klien_id) !== Number(k.id)) {

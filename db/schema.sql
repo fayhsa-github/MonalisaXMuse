@@ -549,7 +549,12 @@ CREATE TABLE IF NOT EXISTS registrasi (
   created_at TEXT DEFAULT (datetime('now','localtime')),
   -- v1.55 kolom CSV klien: surat masuk penyerahan
   no_surat_masuk TEXT,
-  tgl_surat_masuk TEXT
+  tgl_surat_masuk TEXT,
+  -- v1.86 Batalkan Registrasi belum selesai: penanda terminal
+  -- manusia (tahap turunan DIBATALKAN), data tidak dihapus
+  dibatalkan_pada TEXT,
+  dibatalkan_oleh INTEGER REFERENCES users(id),
+  alasan_pembatalan TEXT
 );
 
 CREATE TABLE IF NOT EXISTS penjamin (

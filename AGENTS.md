@@ -4632,6 +4632,83 @@ fungsi — jangan dicampur.
   paket; regresi v184/v183 + sprint terkait (v130/v137/v146)
   dan kunci APP_VERSION test lama v158–v184 disesuaikan.
 
+## Definisi v1.86 — Ganti Klien / Batalkan Registrasi Salah Pilih (APP_VERSION v1.86)
+
+Pertanyaan Fayhsa 17 Des 2026: "gimana kalo salah pilih klien
+ketika mau di register layanan? jadi kliennya diganti aja, atau
+di batalkan untuk register ini" (screenshot list Registrasi
+tahap Penjamin: Lanjutkan/Ubah Data/Lihat). Dua jalan keluar
+dibangun, khusus Bagian Registrasi (Kasubsi Registrasi/Operator
+Registrasi) + Admin TU, tombol di list + detail Registrasi,
+gerbang server `requireRegistrasi` — Kepala/Kasi/Kasubsi
+lain/PK tombol tidak tampil + API 403.
+1. **Akar masalah**: ganti klien lewat PUT registrasi memang
+   sudah boleh sebelum penjamin, tetapi begitu penjamin terisi
+   (tahap Penjamin di screenshot) ditolak 409 tanpa jalan
+   keluar; batalkan registrasi belum ada sama sekali (DITOLAK
+   dihapus v1.51 karena penolakan berkas di luar sistem).
+2. **Batas aman bersama** (`galatBelumSelesaiV186`): hanya
+   registrasi belum selesai dan belum assign layanan — belum
+   ada kedudukan tertaut (registrasi.kedudukan_id/alur episode
+   berkedudukan/ber-Litmas) dan belum ada tugas PK (jadi belum
+   ada surat tugas/sprint/WhatsApp). Sudah assign/selesai:
+   ditolak 409 berarahan Ubah Assign Layanan (selama belum
+   berjalan) atau arsip salah input Admin TU existing —
+   riwayat episode tidak dipindah orang/dihilangkan.
+3. **Ganti Klien** (`POST /api/registrasi/:id/ganti-klien`):
+   klien yang benar dipilih dari klien existing atau dibuat
+   baru lewat form Data Klien wizard yang sama (nomor resmi
+   diterbitkan biasa). Data penyerahan (jenis masuk/pemohon/
+   tanggal/surat/dasar hukum/penjamin dilewati) hidup di baris
+   registrasi, otomatis mengikuti. Penjamin + dokumen usulan
+   yang lahir selama registrasi ini ikut pindah ke klien yang
+   benar; penjamin lama klien salah pilih yang hanya dipilih
+   ulang tidak dipindah (riwayat utuh, klien benar memilih/
+   mendaftar penjaminnya di wizard), penjamin aktif klien
+   benar tidak diturunkan diam-diam (yang pindah masuk
+   riwayat, bisa dipilih lagi), dan penjamin aktif lama klien
+   salah pilih yang dulu dinonaktifkan isian episode ini
+   diaktifkan kembali. Klien salah pilih tidak dihapus/
+   diarsipkan, hanya lepas dari registrasi ini. Alur episode
+   yang sama diikat ulang (bukan alur/episode/tugas/WhatsApp
+   baru) + event GANTI_KLIEN + aktivitas di kedua klien.
+   Registrasi jembatan finalisasi Srikandi tidak bisa ganti
+   klien (terikat klien asal Litmas-nya) — batalkan lalu buat
+   registrasi baru.
+4. **Batalkan Registrasi** (`POST /api/registrasi/:id/batalkan`):
+   alasan wajib, penanda terminal manusia di kolom baru
+   `registrasi.dibatalkan_pada/dibatalkan_oleh/alasan_pembatalan`
+   (migrasi v1.86 idempoten + `db/schema.sql`; tahap turunan
+   `DIBATALKAN`, bukan nilai tahap tersimpan baru supaya CHECK
+   DB lama utuh). Tampil di list ber-badge Dibatalkan + filter
+   langkah + hitungan ringkasan, detail menampilkan alasan/
+   pembatal/tanggal; tidak bisa dilanjutkan (PUT registrasi/
+   tahap, selesaikan-wizard, wizard atomik kunci lama, ikat
+   klien baru, assign layanan, dan penunjukan PK atas
+   registrasi itu semua 409), tidak masuk antrean Beranda,
+   dan tidak melebur jadi wakil episode aktif di dedupe
+   v1.59. Data tidak dihapus (audit aktivitas + event
+   REGISTRASI_DIBATALKAN), klien/penjamin tetap utuh.
+5. **Cek nama klien lama** (tambahan Fayhsa 17 Des 2026):
+   saat nama klien baru diketik di wizard (termasuk form klien
+   baru modal Ganti Klien), nama sama/mirip yang pernah ada
+   ditandai penanda berisi detail kasus/perkara sebelumnya
+   (perkara utama/tindak pidana/pasal, kedudukan + Litmas
+   sebelumnya), tanggal pembimbingan yang lalu, status klien
+   (keaktifan turunan + status tersimpan), nama PK, dan jenis
+   bimbingan/program (tambahan Fayhsa 17 Des 2026)
+   (`GET /api/klien/cek-nama-lama`, khusus Bagian Registrasi +
+   Admin TU — peran lain 403 dan tetap saran nama umum tanpa
+   detail). Registrasi memilih **Pakai klien lama ini**
+   (perkara baru di bawah klien sama) atau **Orang berbeda —
+   tetap buat klien baru**; tidak ada gabung otomatis,
+   keputusan Registrasi. Klien terarsip tidak ditandai.
+6. Tanpa perubahan matriks/angka keaktifan; `APP_VERSION`
+   v1.85 → v1.86 satu sumber. Tanpa Playwright.
+- Uji: `node tools/test-v186.mjs` — hasil persis di laporan
+  paket; regresi v182/v183/v185 + kunci APP_VERSION test lama
+  disesuaikan.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari
