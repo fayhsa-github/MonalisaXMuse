@@ -27,9 +27,9 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi + statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.73',
+cek('APP_VERSION tepat satu definisi = v1.74',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.73';"));
+  && app.includes("const APP_VERSION = 'v1.74';"));
 cek('definisi v1.72 di AGENTS.md sebelum Sebelum push, akar tercatat',
   agents.indexOf('## Definisi v1.72') >= 0
   && agents.indexOf('## Definisi v1.72') < agents.indexOf('## Sebelum push')
@@ -228,8 +228,10 @@ try {
   const litmas = (await api(sv.base, fay.cookie, 'GET', '/api/litmas?tahun=2026')).json;
   const baris = (litmas.rows || litmas || []).find(l => String(l.no_permintaan || '').startsWith('1721/'));
   const calon = baris ? (await api(sv.base, fay.cookie, 'GET', `/api/litmas/${baris.id}/anev/calon`)).json : {};
-  cek('produksi: Litmas 2026 dianggap lulus + calon tanpa akun contoh',
-    calon.dianggap_lulus === 1 && !namaCalon(calon).some(n => n.includes('(CONTOH)')),
+  // v1.74: episode aktif 2026 alur penuh di produksi; akun contoh
+  // simulasi tetap tidak masuk pool produksi.
+  cek('produksi: Litmas 2026 aktif alur penuh (v1.74) + calon tanpa akun contoh',
+    calon.dianggap_lulus === 0 && !namaCalon(calon).some(n => n.includes('(CONTOH)')),
     JSON.stringify(calon).slice(0, 240));
 } finally { await sv.berhenti(); }
 

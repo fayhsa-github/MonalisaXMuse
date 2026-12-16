@@ -26,9 +26,9 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi + statis clean Litmas ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.73',
+cek('APP_VERSION tepat satu definisi = v1.74',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.73';"));
+  && app.includes("const APP_VERSION = 'v1.74';"));
 cek('definisi v1.73 di AGENTS.md sebelum Sebelum push',
   agents.indexOf('## Definisi v1.73') >= 0
   && agents.indexOf('## Definisi v1.73') < agents.indexOf('## Sebelum push')
@@ -163,7 +163,7 @@ try {
   const fay = await login(sv.base, 'fayhsa', 'fayhsa123');
   cek('login registrasi + penulis', reg.ok && fay.ok);
 
-  console.log('== Litmas 2026: status manual ditolak, bukti lengkap = Selesai otomatis ==');
+  console.log('== Litmas 2026 aktif: status manual ditolak, bukti lengkap lanjut draft (v1.74) ==');
   const A = await buatTugasLitmas(sv.base, reg, fay, 'Klien Uji 173', '1731/Lit.PB/04/VI/2026', '2026-06-04');
   let r = await api(sv.base, fay.cookie, 'PUT', `/api/litmas/${A.litmasId}`,
     { status: 'Selesai', rekomendasi: 'Layak' });
@@ -173,20 +173,25 @@ try {
     { kelengkapan: 'Lengkap', rekomendasi: 'Layak PB', penggalian_penjamin: 'Sanggup',
       catatan_pelaksanaan: 'Wawancara selesai' });
   cek('Catat Pelaksanaan tanpa status tersimpan', r.ok && r.json.status !== 'Selesai', r.teks.slice(0, 200));
+  const besok173 = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  await api(sv.base, fay.cookie, 'PUT', `/api/tugas/${A.tugasId}`,
+    { status: 'DIPROSES', rencana_tanggal_pelaksanaan: besok173 });
   let b = await unggahBukti(sv.base, fay.cookie, A.litmasId,
     [['foto_bukti', JPG, 'image/jpeg', 'foto-173.jpg']]);
-  cek('unggah foto saja: status Diproses otomatis (belum Selesai)',
-    b.ok && b.json.litmas_status === 'Diproses', JSON.stringify(b.json).slice(0, 200));
+  cek('unggah foto saja sesudah Mulai: tersimpan, belum Selesai',
+    b.ok && b.json.litmas_status !== 'Selesai' && b.json.pelaksanaan?.foto,
+    JSON.stringify(b.json).slice(0, 200));
   b = await unggahBukti(sv.base, fay.cookie, A.litmasId,
     [['surat_srikandi', Buffer.from('%PDF-1.4 surat tugas uji'), 'application/pdf', 'surat-173.pdf']]);
-  cek('foto+surat lengkap: Litmas Selesai otomatis',
-    b.ok && b.json.litmas_status === 'Selesai', JSON.stringify(b.json).slice(0, 200));
+  cek('foto+surat lengkap: BUKTI_LENGKAP lanjut draft, belum Selesai (v1.74)',
+    b.ok && b.json.litmas_status !== 'Selesai'
+    && b.json.pelaksanaan?.tahap === 'BUKTI_LENGKAP', JSON.stringify(b.json).slice(0, 200));
   const litA = (await api(sv.base, fay.cookie, 'GET', `/api/litmas/${A.litmasId}`)).json;
-  cek('detail Litmas status Selesai + rekomendasi utuh',
-    litA.status === 'Selesai' && litA.rekomendasi === 'Layak PB');
+  cek('detail Litmas belum Selesai + rekomendasi utuh',
+    litA.status !== 'Selesai' && litA.rekomendasi === 'Layak PB');
   const tugasA = (await api(sv.base, fay.cookie, 'GET', '/api/tugas')).json;
   const barisA = (tugasA.rows || tugasA).find(t => Number(t.id) === Number(A.tugasId));
-  cek('tugas Litmas ikut SELESAI otomatis', barisA && barisA.status === 'SELESAI',
+  cek('tugas Litmas tetap DIPROSES menunggu draft (v1.74)', barisA && barisA.status === 'DIPROSES',
     JSON.stringify(barisA || {}).slice(0, 200));
 
   console.log('== Litmas 2027: status manual tetap ditolak ==');

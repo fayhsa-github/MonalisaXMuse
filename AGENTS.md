@@ -3424,6 +3424,81 @@ cek cepat render.
   perilaku yang memang berubah (v167 kiriman status, v171
   hint penyelesaian Litmas ≤2026).
 
+## Definisi v1.74 — Surat Perintah (Sprint) Link Google Docs (APP_VERSION v1.74)
+
+Keluhan Fayhsa 16 Des 2026: tombol "Surat Perintah (Sprint)
+TERBIT" di Tugas Saya bukan link Google Docs. Akar masalah:
+tombol tunggal v1.71 sudah ber-link bila `litmas.sprint_url`
+terisi, tetapi URL draft bisa hanya tersimpan di
+`sprint_integrasi_log` (hasil duplikat balapan callback/
+permintaan yang dulu hanya tercatat di log) dan kiriman
+PUT Litmas `sprint_url` kosong menghapus URL tersimpan —
+pada kedua keadaan itu tombol TERBIT/DRAFT membuka halaman
+sprint lokal walau draft Google Docs-nya ada.
+Perbaikan tanpa ubah skema/logika bisnis lain:
+1. `sprintView` (satu sumber semua permukaan: Tugas Saya,
+   Profil 360, detail Litmas, alur/Monitoring, pengingat):
+   URL = `litmas.sprint_url`, bila kosong URL log integrasi
+   terakhir (TERKIRIM didahulukan) untuk Litmas itu, token
+   diredaksi seperti tampilan log. Data lama tidak diubah
+   massal; URL tidak pernah dikarang.
+2. Hasil duplikat (proses Apps Script + callback) kini
+   menulis URL ke `litmas.sprint_url` bila masih kosong.
+3. PUT Litmas `sprint_url` kosong/null = tidak mengubah
+   (isi manual baru tetap ditolak v1.30/v1.51).
+4. Tetap SATU tombol "Surat Perintah (Sprint) DRAFT/TERBIT":
+   ada URL draft → membuka Google Docs tab baru; belum ada
+   → halaman sprint existing apa adanya. Tanpa Sprint Lokal
+   (Cadangan), tanpa tombol Google Docs terpisah, tanpa link
+   Buka Draft Sprint (link log Admin disamakan labelnya
+   "Surat Perintah (Sprint)"; kartu pengaturan Admin tetap
+   menyebut Draft Sprint Google Docs karena itu menu
+   pengaturan integrasi, bukan tombol tugas). Jabatan PK
+   jenjang lengkap v1.71 tidak disentuh. Tanpa Playwright.
+5. **Alur penuh normal semua tahun untuk episode tugas
+   aktif** (keputusan Fayhsa 16 Des 2026: "buat normal
+   alurnya terlepas aturan sebelum 2027"; temuan lanjutan:
+   Alur Kasus tertahan Usulan Masuk padahal tugas selesai +
+   bukti lengkap, dan pintu draft hilang sesudah bukti
+   lengkap). Episode aktif = Litmas tertaut tugas PK
+   penunjukan dan belum terkirim Srikandi
+   (`litmasEpisodeAktifV174` + cermin SQL
+   `episodeAktifLitmasSQL`, satu predikat di
+   `anevDianggapLulus`/`litmasDianggapSelesai`/antrean
+   anev/tahap alur/dashboard): bukti lengkap BUKAN akhir —
+   lanjut draft + pilih anev → Layak → Sidang TPP →
+   Pengiriman Srikandi, tanpa Mode Simulasi. Tugas yang
+   terlanjur SELESAI sebelum draft ada tetap bisa lanjut
+   dari Tugas Saya (tombol Unggah Draft Litmas tampil
+   selama draft belum ada; unggah bukti/draft
+   mengembalikan tugas DIPROSES secara turunan, tanpa
+   ubah posisi manual/tombol Selesai manual). Tahap Alur
+   Kasus turunan aktivitas terjauh yang sama di
+   Monitoring/Grafik/Daftar Alur/Beranda (cabang historis
+   tahap tersimpan hanya untuk pasif). **Historis pasif**
+   (impor lama tanpa tugas tertaut, atau sudah terkirim
+   Srikandi) tetap dianggap lulus anev/selesai turunan —
+   tidak terkunci massal, tidak wajib anev/TPP mundur,
+   data lama tidak diubah. Mode Simulasi tidak lagi
+   syarat draft/anev/TPP; banner + akun pemeriksa contoh
+   simulasi dipertahankan (tetap nonaktif di produksi,
+   tidak masuk pool produksi).
+- Uji: `node tools/test-v174.mjs` (statis satu tombol +
+  label terlarang hilang; server sandbox: belum ada draft
+  url null jujur, URL hanya di log + scan TTD → TERBIT
+  ber-url Google Docs di Tugas Saya + detail Litmas, PUT
+  kosong tidak menghapus URL, callback duplikat menulis
+  URL ke Litmas; Litmas 2026 episode aktif tanpa simulasi
+  bukti lengkap → BUKTI_LENGKAP belum Selesai, tugas
+  terlanjur SELESAI + alur tersimpan Usulan Masuk →
+  Daftar Alur/Monitoring Litmas Selesai Draft, calon
+  anev tersedia, draft + anev berhasil → tahap Anev,
+  tugas kembali DIPROSES; historis pasif 2025 tanpa
+  tugas dianggap selesai/lulus dan draft tidak
+  dipaksakan); regresi v161 + v166–v173 disesuaikan
+  hanya kunci APP_VERSION + perilaku yang memang
+  berubah atas keputusan alur penuh ini.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.73';
+const APP_VERSION = 'v1.74';
 // v1.46 — identitas instansi (Multi-Bapas) dari config server
 // (window.INSTANSI, disajikan sebelum app.js; pola hari-libur-skb).
 // Semua teks/kop/footer/wilayah/peta membaca dari sini — tidak ada
@@ -975,7 +975,8 @@ function fonnteNonaktifBadge(aktif) {
 function sprintButtonsHTML(litmasId, sprint, hentiPropagasi) {
   if (!litmasId) return '';
   // v1.71 (screenshot Fayhsa: tombol tugas berantakan) — SATU tombol
-  // Surat Perintah (Sprint) DRAFT/TERBIT: membuka draft bila ada,
+  // Surat Perintah (Sprint) DRAFT/TERBIT: v1.74 membuka URL draft
+  // Google Docs (sprint.url dari server) di tab baru bila ada,
   // bila tidak ada membuka halaman sprint existing. Tanpa label
   // cadangan/jalur draft di permukaan tugas/Litmas/alur/
   // monitoring/pengingat. Upload Scan TTD tetap untuk
@@ -4224,7 +4225,7 @@ async function afMuatSprintLog() {
       ${rows.map(r => `<tr>
         <td>${fmtTgl(r.created_at)}${r.created_at ? '<br><span class="muted small">' + esc(String(r.created_at).slice(11, 16)) + '</span>' : ''}</td>
         <td>${esc(AF_SPRINT_JENIS_LABEL[r.jenis] || r.jenis)}${r.klien_nama ? `<br><span class="muted small">${esc(r.klien_nama)}${r.litmas_no ? ' • ' + esc(r.litmas_no) : ''}</span>` : ''}</td>
-        <td>${r.pk_nama ? esc(r.pk_nama) : '<span class="muted">—</span>'}${r.sprint_url ? `<br><a href="${esc(r.sprint_url)}" target="_blank" rel="noopener">Buka draft sprint</a>` : ''}</td>
+        <td>${r.pk_nama ? esc(r.pk_nama) : '<span class="muted">—</span>'}${r.sprint_url ? `<br><a href="${esc(r.sprint_url)}" target="_blank" rel="noopener">Surat Perintah (Sprint)</a>` : ''}</td>
         <td>${afStatusBadge(r.status)}${r.alasan ? `<br><span class="muted small">${esc(r.alasan)}</span>` : ''}${r.wa_status ? `<br><span class="muted small">${esc(afWaSprintTeks(r.wa_status))}</span>` : ''}</td>
         <td class="actions">${r.bisa_kirim_ulang ? `<button class="primary sm" onclick="afKirimUlangSprint(${r.id})">Kirim ulang</button>` : ''}</td>
       </tr>`).join('')}
@@ -7304,7 +7305,7 @@ async function renderTugasSaya(v) {
       <span class="chip">${rows.filter(t => t.status === 'BARU').length} baru • ${rows.filter(t => t.status === 'DIPROSES').length} diproses</span>
     </div>
     <div id="tugasSayaList"></div>
-    <p class="hint" style="margin-top:12px">Alur: ▶ Mulai + rencana tanggal → <b>📎 Unggah Bukti Pelaksanaan</b> (foto + surat Srikandi) → draft + pilih Anev → Layak → daftar Sidang TPP.${modeSimulasi() ? ' Mode Simulasi: semua tahun.' : ' Litmas ≤2026: Selesai otomatis sesudah bukti lengkap.'} Status berubah otomatis.</p>
+    <p class="hint" style="margin-top:12px">Alur: ▶ Mulai + rencana tanggal → <b>📎 Unggah Bukti Pelaksanaan</b> (foto + surat Srikandi) → draft + pilih Anev → Layak → daftar Sidang TPP.Alur penuh semua tahun untuk episode tugas aktif${modeSimulasi() ? ' (Mode Simulasi)' : ''}. Status berubah otomatis.</p>
   </div>`;
   renderTugasSayaTable();
 }
@@ -7341,7 +7342,7 @@ function renderTugasSayaTable() {
       ${desk ? `<div class="meta">${esc(desk)}</div>` : ''}
       ${checklistTugasHTML(t)}
     </div>
-    <div class="btn-row tugas-aksi">${t.litmas_id ? sprintButtonsHTML(t.litmas_id, t.sprint) : ''}${t.status === 'BARU' ? `<button class="primary sm" onclick="${alurBaru ? `openMulaiTugasModal(${t.id})` : `tugasSetStatus(${t.id}, 'DIPROSES')`}">${alurBaru ? '▶ Mulai + Unggah Bukti Pelaksanaan' : '▶ Mulai'}</button>` : ''}${t.litmas_id && t.status !== 'SELESAI' && !(alurBaru && t.status === 'BARU') ? `<button class="${alurBaru ? 'primary' : 'ghost'} sm" onclick="openLangkahTugasModal(${t.id})">📎 Unggah Bukti Pelaksanaan</button>` : ''}${!t.litmas_id && t.status === 'DIPROSES' ? `<button class="primary sm" onclick="tugasSetStatus(${t.id}, 'SELESAI')">✓ Tugas Selesai</button>` : ''}${alurBaru && pel.tahap === 'ANTRIAN_TPP' ? `<button class="primary sm" onclick="show('antrian-tpp')">Daftar Sidang TPP →</button>` : ''}${t.status === 'SELESAI' && t.tgl_selesai ? `<span class="muted small">Tugas Selesai ${fmtTgl(t.tgl_selesai)}</span>` : ''}${t.alur_id ? `<button class="ghost sm" onclick="show('alur',${t.alur_id})">Alur →</button>` : ''}</div>
+    <div class="btn-row tugas-aksi">${t.litmas_id ? sprintButtonsHTML(t.litmas_id, t.sprint) : ''}${t.status === 'BARU' ? `<button class="primary sm" onclick="${alurBaru ? `openMulaiTugasModal(${t.id})` : `tugasSetStatus(${t.id}, 'DIPROSES')`}">${alurBaru ? '▶ Mulai + Unggah Bukti Pelaksanaan' : '▶ Mulai'}</button>` : ''}${t.litmas_id && !(alurBaru && t.status === 'BARU') && (t.status !== 'SELESAI' || (alurBaru && pel && !pel.laporan_draft)) ? `<button class="${alurBaru ? 'primary' : 'ghost'} sm" onclick="openLangkahTugasModal(${t.id})">${alurBaru && pel && pel.foto && pel.surat_srikandi && !pel.laporan_draft ? '📎 Unggah Draft Litmas' : '📎 Unggah Bukti Pelaksanaan'}</button>` : ''}${!t.litmas_id && t.status === 'DIPROSES' ? `<button class="primary sm" onclick="tugasSetStatus(${t.id}, 'SELESAI')">✓ Tugas Selesai</button>` : ''}${alurBaru && pel.tahap === 'ANTRIAN_TPP' ? `<button class="primary sm" onclick="show('antrian-tpp')">Daftar Sidang TPP →</button>` : ''}${t.status === 'SELESAI' && t.tgl_selesai ? `<span class="muted small">Tugas Selesai ${fmtTgl(t.tgl_selesai)}</span>` : ''}${t.alur_id ? `<button class="ghost sm" onclick="show('alur',${t.alur_id})">Alur →</button>` : ''}</div>
   </div>`; }).join('');
 }
 async function tugasSetStatus(id, status, rencana) {
@@ -7395,7 +7396,7 @@ async function openLangkahTugasModal(id) {
     `<div class="form">
       <p class="muted small">Klien: <b>${esc(t.klien_nama || '-')}</b>${t.litmas_no_permintaan ? ' • Litmas ' + esc(t.litmas_no_permintaan) : ''}</p>
       ${checklistTugasHTML(t)}
-      ${alurBaruModal ? '' : `<p class="hint">Litmas ≤2026: unggah foto + surat Srikandi di sini — status Selesai otomatis sesudah keduanya lengkap.</p>`}
+      ${alurBaruModal ? '' : `<p class="hint">Unggah foto + surat Srikandi di sini.</p>`}
       <div class="modal-tabs-wrap">
       ${alurBaruModal ? modalTabsHTML([['tabLangkahBukti', '1. Bukti'], ['tabLangkahDraft', '2. Draft & Anev']], (pel.foto && pel.surat_srikandi && !pel.laporan_draft) ? 'tabLangkahDraft' : 'tabLangkahBukti') : ''}
       <div class="modal-tab-panel${alurBaruModal && pel.foto && pel.surat_srikandi && !pel.laporan_draft ? ' hidden' : ''}" id="tabLangkahBukti">

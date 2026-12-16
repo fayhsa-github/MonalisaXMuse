@@ -33,23 +33,24 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi + UI statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.73',
+cek('APP_VERSION tepat satu definisi = v1.74',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.73';"));
+  && app.includes("const APP_VERSION = 'v1.74';"));
 cek('definisi v1.71 di AGENTS.md sebelum Sebelum push, akar tercatat',
   agents.indexOf('## Definisi v1.71') >= 0
   && agents.indexOf('## Definisi v1.71') < agents.indexOf('## Sebelum push')
   && agents.includes('Tombol Unggah Bukti Pelaksanaan Jelas')
   && agents.includes('14:31 WIB'));
-cek('UI: tombol bukti eksplisit dua cabang + label Mulai menyebut bukti',
+cek('UI: tombol bukti eksplisit + pintu draft tugas SELESAI (v1.74) + label Mulai menyebut bukti',
   app.includes('📎 Unggah Bukti Pelaksanaan')
   && app.includes('▶ Mulai + Unggah Bukti Pelaksanaan')
-  && app.includes("t.litmas_id && t.status !== 'SELESAI' && !(alurBaru && t.status === 'BARU')")
+  && app.includes("t.status !== 'SELESAI' || (alurBaru && pel && !pel.laporan_draft)")
+  && app.includes('📎 Unggah Draft Litmas')
   && app.includes('Unggah Bukti Pelaksanaan — Langkah Tugas')
   && !app.includes('>Langkah Tugas</button>'));
-cek('UI: modal <=2026 bukti-saja (tanpa draft/Anev), field foto+surat tetap',
+cek('UI: modal langkah bukti+draft/Anev alur penuh (v1.74), field foto+surat tetap',
   app.includes('alurBaruModal')
-  && app.includes('Litmas ≤2026: unggah foto + surat Srikandi di sini')
+  && app.includes('Unggah foto + surat Srikandi di sini.')
   && app.includes('id="mLangkahFoto"') && app.includes('id="mLangkahSurat"')
   && app.includes('if (alurBaruModal && !pel.pemeriksa)'));
 cek('UI: arahan Tugas Saya/Profil/baca-saja menyebut nama tombol',
@@ -81,10 +82,10 @@ cek('satu tombol sprint: label terlarang hilang, Surat Perintah (Sprint) DRAFT/T
   && app.includes('sprintButtonsHTML(p.litmas_id, p.sprint)')
   && app.includes('sprintButtonsHTML(a.litmas_id, a.sprint, true)')
   && app.includes('Upload Scan TTD'));
-cek('tombol Tugas Selesai hanya non-Litmas DIPROSES; Litmas tanpa selesai manual + hint Selesai otomatis v1.73',
+cek('tombol Tugas Selesai hanya non-Litmas DIPROSES; Litmas tanpa selesai manual + hint alur penuh v1.74',
   (app.match(/✓ Tugas Selesai/g) || []).length === 1
   && app.includes("!t.litmas_id && t.status === 'DIPROSES'")
-  && app.includes('Litmas ≤2026: Selesai otomatis sesudah bukti lengkap'));
+  && app.includes('Alur penuh semua tahun untuk episode tugas aktif'));
 cek('mode simulasi: env saklar + banner + flag API + teks menyesuaikan',
   srv.includes("process.env.MONALISA_MODE_SIMULASI === '1'")
   && srv.includes('Mode Simulasi — alur penuh Anev + Sidang TPP untuk semua tahun')
@@ -221,19 +222,23 @@ try {
     nonPenulis.status === 403, nonPenulis.teks.slice(0, 160));
 
   console.log('== Pintu bukti Litmas 2026 (baru di UI v1.71) ==');
+  // v1.74 alur penuh normal: Litmas 2026 aktif Mulai + rencana dulu.
+  const besokB = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  await api(sv.base, penulis.cookie, 'PUT', `/api/tugas/${B.tugasId}`,
+    { status: 'DIPROSES', rencana_tanggal_pelaksanaan: besokB });
   const bUp = await unggahBukti(sv.base, penulis.cookie, B.litmasId, 'foto-171-2026.jpg');
-  cek('penulis unggah foto+surat Litmas 2026 tersimpan (tanpa kunci Mulai)',
+  cek('penulis unggah foto+surat Litmas 2026 aktif tersimpan sesudah Mulai (v1.74)',
     bUp.ok && bUp.json?.pelaksanaan?.foto?.nama_asli === 'foto-171-2026.jpg'
     && !!bUp.json?.pelaksanaan?.surat_srikandi, bUp.teks.slice(0, 200));
   const rowsB = (await api(sv.base, penulis.cookie, 'GET', '/api/tugas')).json;
   const tugasB = (rowsB.rows || rowsB).find(t => t.id === B.tugasId);
   const meDefault = (await api(sv.base, penulis.cookie, 'GET', '/api/me')).json;
   const litBDefault = (await api(sv.base, penulis.cookie, 'GET', `/api/litmas/${B.litmasId}`)).json;
-  cek('default OFF: mode_simulasi=0, Litmas 2026 tetap dianggap lulus/tidak terkunci',
+  cek('default OFF: mode_simulasi=0, Litmas 2026 aktif alur penuh tanpa simulasi (v1.74)',
     meDefault.mode_simulasi === 0 && meDefault.user.mode_simulasi === 0
-    && litBDefault.anev_dianggap_lulus === 1 && litBDefault.dianggap_selesai === 1);
-  cek('Tugas Saya API: tugas 2026 alur_baru=0, bukti tampil di pelaksanaan',
-    tugasB?.pelaksanaan?.alur_baru === 0
+    && litBDefault.anev_dianggap_lulus === 0 && litBDefault.dianggap_selesai === 0);
+  cek('Tugas Saya API: tugas 2026 aktif alur_baru=1, bukti tampil di pelaksanaan',
+    tugasB?.pelaksanaan?.alur_baru === 1
     && tugasB?.pelaksanaan?.foto?.nama_asli === 'foto-171-2026.jpg');
 
   console.log('== Alur sah 2027: Mulai + rencana -> unggah tersimpan ==');

@@ -1909,7 +1909,8 @@ function migrateV131() {
       WHERE ap.status='DITUGASKAN' AND (
         ap.pemeriksa_id NOT IN (SELECT id FROM users WHERE peran='PK' AND aktif=1 AND jabatan_fungsional IN ('PK_MUDA','PK_MADYA'))
         ${MODE_SIMULASI ? '' : `OR NOT (CASE WHEN substr(trim(COALESCE(l.no_permintaan,'')),-4) GLOB '[12][0-9][0-9][0-9]' THEN CAST(substr(trim(l.no_permintaan),-4) AS INTEGER)
-                     WHEN substr(l.no_permintaan,1,4)='LIT-' THEN CAST(substr(l.no_permintaan,5,4) AS INTEGER) ELSE NULL END >= 2027)`}
+                     WHEN substr(l.no_permintaan,1,4)='LIT-' THEN CAST(substr(l.no_permintaan,5,4) AS INTEGER) ELSE NULL END >= 2027)
+                     AND NOT EXISTS (SELECT 1 FROM tugas_pk t174 WHERE t174.litmas_id IN (CAST(l.id AS TEXT), CAST(l.id AS TEXT)||'.0')))`}
       )`).all();
     for (const b of batal) {
       db.prepare("UPDATE anev_penugasan SET status='DIBATALKAN' WHERE id=?").run(sid(b.id));
@@ -3404,8 +3405,40 @@ function litmasSedangBerjalanV166(litmas) {
   } catch (e) { /* abaikan */ }
   return false;
 }
+// v1.74 (keputusan Fayhsa 16 Des 2026: alur normal terlepas
+// aturan sebelum 2027) — episode tugas AKTIF = Litmas tertaut
+// tugas PK penunjukan (wizard/Registrasi) dan alurnya belum
+// tuntas terkirim Srikandi. Episode aktif semua tahun jalan
+// alur penuh normal: bukti -> draft + pilih anev -> Layak ->
+// Sidang TPP -> Pengiriman Srikandi, tanpa Mode Simulasi.
+// Historis PASIF (impor lama tanpa tugas tertaut, atau sudah
+// terkirim Srikandi) tetap dianggap lulus/selesai turunan —
+// tidak terkunci massal, tidak wajib anev/TPP mundur.
+function litmasEpisodeAktifV174(litmas) {
+  if (!litmas || !litmas.id) return false;
+  try {
+    if (!db.prepare(`SELECT 1 AS ada FROM tugas_pk
+      WHERE litmas_id IN (?, ?||'.0') LIMIT 1`)
+      .get(sid(litmas.id), sid(litmas.id))) return false;
+  } catch (e) { return false; }
+  try { return !finalisasiUntukLitmas(litmas.id).terkirim_srikandi; }
+  catch (e) { return true; }
+}
+// Cermin SQL episode aktif untuk id Litmas berupa ekspresi SQL.
+function episodeAktifLitmasSQL(idExpr) {
+  return `(EXISTS (SELECT 1 FROM tugas_pk t174
+      WHERE t174.litmas_id IN (CAST(${idExpr} AS TEXT), CAST(${idExpr} AS TEXT)||'.0'))
+    AND NOT EXISTS (SELECT 1 FROM finalisasi_peserta fp174
+      WHERE fp174.litmas_id IN (CAST(${idExpr} AS TEXT), CAST(${idExpr} AS TEXT)||'.0')
+        AND fp174.status IN ('DIKIRIM_SRIKANDI','MENUNGGU_TTD','SELESAI'))
+    AND NOT EXISTS (SELECT 1 FROM finalisasi_laporan fl174
+      WHERE fl174.litmas_id=${idExpr}
+        AND fl174.status IN ('DIKIRIM_SRIKANDI','MENUNGGU_TTD','SELESAI')
+        AND NOT EXISTS (SELECT 1 FROM finalisasi_peserta fp174b WHERE fp174b.finalisasi_id=fl174.id)))`;
+}
 function anevDianggapLulus(litmas) {
   if (MODE_SIMULASI) return false; // v1.71 simulasi: tidak ada lulus turunan tahun
+  if (litmasEpisodeAktifV174(litmas)) return false; // v1.74 alur penuh normal semua tahun
   const t = tahunNoregLitmas(litmas);
   if (t !== null) return t < 2027;
   return !litmasSedangBerjalanV166(litmas);
@@ -3517,7 +3550,7 @@ function tahapAlurTurunanSQL(alias = 'a') {
     WHEN EXISTS (SELECT 1 FROM sidang_klien sk WHERE sk.litmas_id IN (CAST(${alias}.litmas_id AS TEXT), CAST(${alias}.litmas_id AS TEXT)||'.0') AND sk.keputusan IN ('Disetujui','Ditolak','Perlu Perbaikan')) THEN 'FINALISASI'
     WHEN EXISTS (SELECT 1 FROM sidang_klien sk WHERE sk.litmas_id IN (CAST(${alias}.litmas_id AS TEXT), CAST(${alias}.litmas_id AS TEXT)||'.0')) THEN 'SIDANG_TPP'
     WHEN ${lit}='Selesai' AND ${anevHasil}='LAYAK_SIDANG' THEN 'ANTRIAN_TPP'
-    WHEN ${lit}='Selesai' AND ${MODE_SIMULASI ? '0=1' : `(${tahun} IS NULL OR ${tahun} < 2027)`} THEN COALESCE(${alias}.tahap,'ANEV')
+    WHEN ${lit}='Selesai' AND ${MODE_SIMULASI ? '0=1' : `((${tahun} IS NULL OR ${tahun} < 2027) AND NOT ${episodeAktifLitmasSQL(`${alias}.litmas_id`)})`} THEN COALESCE(${alias}.tahap,'ANEV')
     WHEN ${lit}='Selesai' AND EXISTS (SELECT 1 FROM anev_penugasan ap WHERE ap.litmas_id IN (CAST(${alias}.litmas_id AS TEXT), CAST(${alias}.litmas_id AS TEXT)||'.0') AND ap.status='DITUGASKAN') THEN 'ANEV'
     WHEN ${lit}='Selesai' THEN 'LITMAS_SELESAI'
     WHEN ${lit}='Diproses' OR EXISTS (SELECT 1 FROM tugas_pk t WHERE t.litmas_id IN (CAST(${alias}.litmas_id AS TEXT), CAST(${alias}.litmas_id AS TEXT)||'.0') AND t.status IN ('DIPROSES','SELESAI')) THEN 'PELAKSANAAN'
@@ -3984,7 +4017,7 @@ function butuhPerhatianAlur(user) {
             ON l158.id=CAST(b158.litmas_id AS INTEGER)
           WHERE ${episodeSamaAlurSQL('a', 'b158')}
             AND l158.deadline < ? AND l158.status<>'Selesai')
-        OR (${tahapAlurTurunanSQL('a')} IN ('LITMAS_SELESAI','ANEV','PELAKSANAAN') AND ${MODE_SIMULASI ? '1=1' : `${tahunNoregSQL('l')} >= 2027`})
+        OR ${tahapAlurTurunanSQL('a')} IN ('LITMAS_SELESAI','ANEV','PELAKSANAAN')
         OR ${tahapAlurTurunanSQL('a')}='ANTRIAN_TPP')
     ORDER BY a.id`).all(...sc.params, hariIni, hariIni);
   const out = [];
@@ -4022,7 +4055,7 @@ function butuhPerhatianAlur(user) {
     // historis tidak membanjiri dashboard).
     if ((a.tahap === 'LITMAS_SELESAI' || a.tahap === 'ANEV') && a.anev_hasil !== 'LAYAK_SIDANG' && !a.anev_ditugaskan) {
       const sejak = a.tgl_litmas_selesai || a.updated_at;
-      if (sejak && sejak <= tgl3 && (MODE_SIMULASI || a.litmas_tahun_noreg >= 2027)) out.push({ alur_id: a.id, klien_id: a.klien_id, klien_nama: a.klien_nama, no_registrasi: a.no_registrasi, jenis: 'ANEV_BELUM_DITUGASKAN', pesan: 'Litmas selesai tapi anev belum ditugaskan pemeriksa', sejak });
+      if (sejak && sejak <= tgl3) out.push({ alur_id: a.id, klien_id: a.klien_id, klien_nama: a.klien_nama, no_registrasi: a.no_registrasi, jenis: 'ANEV_BELUM_DITUGASKAN', pesan: 'Litmas selesai tapi anev belum ditugaskan pemeriksa', sejak });
     }
     // 3. Antrean TPP > 7 hari tanpa tanggal sidang.
     const sejakAntrean = a.tgl_antrian || a.anev_tgl || a.updated_at;
@@ -4030,7 +4063,7 @@ function butuhPerhatianAlur(user) {
       out.push({ alur_id: a.id, klien_id: a.klien_id, klien_nama: a.klien_nama, no_registrasi: a.no_registrasi, jenis: 'ANTRIAN_TPP_LAMA', pesan: 'Lolos anev tapi belum dijadwalkan sidang TPP', sejak: sejakAntrean });
     }
     // 4. PERLU_PERBAIKAN tidak dikerjakan > 7 hari.
-    if (a.tahap === 'PELAKSANAAN' && a.anev_hasil === 'PERLU_PERBAIKAN' && a.anev_tgl && a.anev_tgl <= tgl7 && (MODE_SIMULASI || a.litmas_tahun_noreg >= 2027)) {
+    if (a.tahap === 'PELAKSANAAN' && a.anev_hasil === 'PERLU_PERBAIKAN' && a.anev_tgl && a.anev_tgl <= tgl7) {
       out.push({ alur_id: a.id, klien_id: a.klien_id, klien_nama: a.klien_nama, no_registrasi: a.no_registrasi, jenis: 'PERLU_PERBAIKAN_LAMA', pesan: 'Anev minta perbaikan tapi belum dikerjakan PK', sejak: a.anev_tgl });
     }
   }
@@ -5038,11 +5071,13 @@ function klienAktifTerverifikasiSQL(k) {
 // dihitung menurut statusnya.
 function litmasDianggapSelesai(l) {
   if (MODE_SIMULASI) return false; // v1.71 simulasi: selesai menurut status nyata
+  if (litmasEpisodeAktifV174(l)) return false; // v1.74 episode aktif: status nyata, alur penuh
   const th = tahunLitmas(l);
   return th !== null && th < 2027;
 }
-// Fragmen SQL yang sama (dipakai /api/dashboard litmasJalan).
-const LITMAS_LALU_SQL = MODE_SIMULASI ? '(0=1)' : `(COALESCE(${tahunLitmasSQL('l')}, 9999) < 2027)`;
+// Fragmen SQL yang sama (dipakai /api/dashboard litmasJalan):
+// Litmas lalu pasif saja; episode aktif 2026 tetap dihitung berjalan.
+const LITMAS_LALU_SQL = MODE_SIMULASI ? '(0=1)' : `(COALESCE(${tahunLitmasSQL('l')}, 9999) < 2027 AND NOT ${episodeAktifLitmasSQL('l.id')})`;
 // v1.59 — aturan Fayhsa: Litmas yang belum selesai tidak bisa
 // assign layanan Litmas baru untuk klien yang sama. Berjalan =
 // status Masuk/Diproses, kecuali Litmas lalu (<2027) yang dianggap
@@ -8806,7 +8841,12 @@ app.post('/api/litmas/:id/bukti-pelaksanaan', requireAuth, (req, res, next) => {
     const tugasBukti = db.prepare(`SELECT * FROM tugas_pk WHERE litmas_id IN (?, ?||'.0')
       AND pk_id IN (?, ?||'.0') ORDER BY id DESC LIMIT 1`)
       .get(sid(l.id), sid(l.id), sid(req.user.id), sid(req.user.id));
-    if (!tugasBukti || tugasBukti.status !== 'DIPROSES') {
+    // v1.74 — tugas terlanjur SELESAI sebelum draft ada tetap bisa
+    // lanjut (pintu draft/bukti tidak hilang); tugas BARU tetap
+    // wajib Mulai dulu.
+    const lanjut174 = tugasBukti && tugasBukti.status === 'SELESAI'
+      && !dokumenLitmasTerbaru(l.id, JENIS_DRAFT_LITMAS_V166);
+    if (!tugasBukti || (tugasBukti.status !== 'DIPROSES' && !lanjut174)) {
       bersihkan();
       return res.status(400).json({ error: 'Bukti pelaksanaan diunggah dari Tugas Saya sesudah tugas dimulai (Mulai + rencana tanggal pelaksanaan) — buka Tugas Saya lalu Langkah Tugas' });
     }
@@ -8873,6 +8913,14 @@ app.post('/api/litmas/:id/bukti-pelaksanaan', requireAuth, (req, res, next) => {
       statusOtomatis173 = 'Diproses';
     }
   }
+  if (alurBaruLitmas(l)) {
+    // v1.74 — bukti lengkap BUKAN akhir alur penuh: tugas yang
+    // terlanjur SELESAI kembali DIPROSES (turunan aktivitas)
+    // sampai draft + anev berjalan; tidak ada selesai manual.
+    db.prepare(`UPDATE tugas_pk SET status='DIPROSES', tgl_selesai=NULL
+      WHERE litmas_id IN (?, ?||'.0') AND status='SELESAI'
+        AND jenis_tugas<>'Perbaiki Litmas (Anev)'`).run(sid(l.id), sid(l.id));
+  }
   logAkt(l.klien_id, req.user.id, 'Bukti pelaksanaan Litmas diunggah',
     `Litmas ${l.no_permintaan || l.id}: ${berkas.map(x => x.jenis).join(' + ')}`
     + (suratTerbaca ? ` — surat Srikandi: ${suratTerbaca.nomor_surat ? 'nomor ' + suratTerbaca.nomor_surat : 'nomor tidak terbaca'}, barcode ${suratTerbaca.barcode_terbaca ? 'terbaca' : 'tidak terbaca'}` : ''));
@@ -8928,7 +8976,7 @@ app.post('/api/litmas/:id/laporan-draft', requireAuth, (req, res, next) => {
   }
   if (anevDianggapLulus(l)) {
     bersihkan();
-    return res.status(400).json({ error: 'Litmas tahun 2026 ke bawah dianggap sudah lulus anev — dokumennya cukup diunggah sebagai dokumen klien' });
+    return res.status(400).json({ error: 'Litmas historis tanpa episode tugas aktif dianggap sudah lulus anev — dokumennya cukup diunggah sebagai dokumen klien' });
   }
   if (!req.file) return res.status(400).json({ error: 'File laporan Litmas draft wajib diunggah (PDF/DOC/DOCX, maks 10MB)' });
   // v1.66 B: draft wajib magic bytes sesuai formatnya (PDF %PDF-,
@@ -9107,6 +9155,10 @@ function ubahLitmas(req, res, mode) {
   // (pemilih UI mengirim null bila kosong); mengosongkan sepihak
   // membuat Litmas/kedudukan beda penjamin.
   if (b.penjamin_id === null || b.penjamin_id === '') baru.penjamin_id = l.penjamin_id;
+  // v1.74 — sprint_url kosong = tidak mengubah (tautan draft hasil
+  // integrasi tidak boleh terhapus kiriman form/API kosong; isi
+  // manual baru tetap ditolak validasiLitmasV130).
+  if (b.sprint_url === null || b.sprint_url === '') baru.sprint_url = l.sprint_url;
   // Tenggat manual eksplisit: alasan manual tercatat.
   if (b.deadline !== undefined && b.deadline !== l.deadline) {
     baru.deadline_alasan = b.alasan_deadline_manual ?? b.deadline_alasan ?? baru.deadline_alasan;
@@ -9361,7 +9413,7 @@ function anevStatusLitmas(litmasId) {
 // Satu definisi antrean menunggu anev (menu Anev, kartu Beranda,
 // Agenda, Monitoring): Litmas Selesai noreg >=2027, belum lolos
 // terakhir, belum diajukan sidang. Arsip disaring pemanggil/daftar.
-const MENUNGGU_ANEV_SQL = `l.status='Selesai' AND ${MODE_SIMULASI ? '1=1' : `${tahunNoregSQL('l')} >= 2027`} AND NOT EXISTS (SELECT 1 FROM anev_litmas a WHERE a.litmas_id=l.id AND a.hasil='LAYAK_SIDANG' AND NOT EXISTS (SELECT 1 FROM anev_litmas b WHERE b.litmas_id=l.id AND b.id > a.id)) AND NOT EXISTS (SELECT 1 FROM sidang_klien sk WHERE sk.litmas_id IN (CAST(l.id AS TEXT), CAST(l.id AS TEXT)||'.0'))`;
+const MENUNGGU_ANEV_SQL = `l.status='Selesai' AND ${MODE_SIMULASI ? '1=1' : `(${tahunNoregSQL('l')} >= 2027 OR ${episodeAktifLitmasSQL('l.id')})`} AND NOT EXISTS (SELECT 1 FROM anev_litmas a WHERE a.litmas_id=l.id AND a.hasil='LAYAK_SIDANG' AND NOT EXISTS (SELECT 1 FROM anev_litmas b WHERE b.litmas_id=l.id AND b.id > a.id)) AND NOT EXISTS (SELECT 1 FROM sidang_klien sk WHERE sk.litmas_id IN (CAST(l.id AS TEXT), CAST(l.id AS TEXT)||'.0'))`;
 // Baris antrean anev lengkap (termasuk penugasan aktif walau Litmas
 // sedang direvisi Masuk/Diproses, dan lolos 30 hari terakhir untuk
 // tab Litmas saya). Klasifikasi tab/status di JS dari baris ini.
@@ -9382,7 +9434,7 @@ function daftarAntreanAnev() {
     LEFT JOIN users u ON u.id=CAST(l.pk_id AS INTEGER)
     LEFT JOIN anev_penugasan ap ON ap.id=(SELECT ap2.id FROM anev_penugasan ap2 WHERE ap2.litmas_id=l.id AND ap2.status='DITUGASKAN' ORDER BY ap2.id DESC LIMIT 1)
     LEFT JOIN users pu ON pu.id=CAST(ap.pemeriksa_id AS INTEGER)
-    WHERE l.arsip_pada IS NULL AND k.arsip_pada IS NULL AND ${MODE_SIMULASI ? '1=1' : `${tahunNoregSQL('l')} >= 2027`}
+    WHERE l.arsip_pada IS NULL AND k.arsip_pada IS NULL AND ${MODE_SIMULASI ? '1=1' : `(${tahunNoregSQL('l')} >= 2027 OR ${episodeAktifLitmasSQL('l.id')})`}
       AND NOT EXISTS (SELECT 1 FROM sidang_klien sk WHERE sk.litmas_id IN (CAST(l.id AS TEXT), CAST(l.id AS TEXT)||'.0'))
       AND (
         (l.status='Selesai' AND NOT EXISTS (SELECT 1 FROM anev_litmas a WHERE a.litmas_id=l.id AND a.hasil='LAYAK_SIDANG' AND NOT EXISTS (SELECT 1 FROM anev_litmas b WHERE b.litmas_id=l.id AND b.id > a.id)))
@@ -9614,7 +9666,7 @@ app.post('/api/litmas/:id/anev/assign', requireAuth, (req, res) => {
   if (!l || (req.user.peran !== 'ADMIN_TU' && litmasAtauKlienTerarsip(l))) return res.status(404).json({ error: 'Litmas tidak ditemukan' });
   const isPenulis = l.pk_id && Number(l.pk_id) === Number(req.user.id);
   if (!isPenulis) return res.status(403).json({ error: 'Hanya PK penulis Litmas yang boleh memilih pemeriksa anev — pejabat hanya melihat progres' });
-  if (anevDianggapLulus(l)) return res.status(400).json({ error: 'Litmas tahun 2026 ke bawah dianggap sudah lulus anev — tidak perlu ditugaskan pemeriksa' });
+  if (anevDianggapLulus(l)) return res.status(400).json({ error: 'Litmas historis tanpa episode tugas aktif dianggap sudah lulus anev — tidak perlu ditugaskan pemeriksa' });
   // v1.66 C: pemeriksa dipilih saat unggah laporan draft; assign
   // jalur lama sebelum draft terunggah ditutup.
   if (!pemeriksaanAnevDimulai(l)) {
@@ -9652,7 +9704,7 @@ app.post('/api/litmas/:id/anev/klaim', requireAuth, requirePemeriksaAnev, (req, 
   const l = db.prepare('SELECT * FROM litmas WHERE id=?').get(req.params.id);
   if (!l || litmasAtauKlienTerarsip(l)) return res.status(404).json({ error: 'Litmas tidak ditemukan' });
   if (l.pk_id && Number(l.pk_id) === Number(req.user.id)) return res.status(403).json({ error: 'PK penulis Litmas tidak boleh memeriksa (anev) Litmas-nya sendiri — minta pemeriksa lain' });
-  if (anevDianggapLulus(l)) return res.status(400).json({ error: 'Litmas tahun 2026 ke bawah dianggap sudah lulus anev — tidak masuk antrean Anev' });
+  if (anevDianggapLulus(l)) return res.status(400).json({ error: 'Litmas historis tanpa episode tugas aktif dianggap sudah lulus anev — tidak masuk antrean Anev' });
   // v1.66 C: klaim hanya sesudah draft terunggah/pemeriksaan
   // dimulai (pemeriksa terpilih saat unggah draft yang mengklaim).
   if (!pemeriksaanAnevDimulai(l)) {
@@ -9707,7 +9759,7 @@ app.post('/api/litmas/:id/anev', requireAuth, requirePemeriksaAnev, (req, res) =
   const l = db.prepare('SELECT * FROM litmas WHERE id=?').get(req.params.id);
   if (!l || litmasAtauKlienTerarsip(l)) return res.status(404).json({ error: 'Litmas tidak ditemukan' });
   if (l.pk_id && Number(l.pk_id) === Number(req.user.id)) return res.status(403).json({ error: 'PK penulis Litmas tidak boleh memeriksa (anev) Litmas-nya sendiri — minta pemeriksa lain' });
-  if (anevDianggapLulus(l)) return res.status(400).json({ error: 'Litmas tahun 2026 ke bawah dianggap sudah lulus anev — putusan anev baru hanya untuk Litmas 2027 ke atas' });
+  if (anevDianggapLulus(l)) return res.status(400).json({ error: 'Litmas historis tanpa episode tugas aktif dianggap sudah lulus anev — putusan anev untuk episode tugas aktif' });
   if (l.status !== 'Selesai') return res.status(400).json({ error: 'Litmas belum Selesai — anev memeriksa laporan yang sudah selesai ditulis' });
   // v1.66 — putusan hanya atas laporan draft aktif yang terunggah.
   const draftAktif166 = dokumenLitmasTerbaru(l.id, JENIS_DRAFT_LITMAS_V166);
@@ -15203,7 +15255,22 @@ function dataPesanLitmas(litmas, pk) {
 function sprintView(litmas) {
   if (!litmas) return null;
   const sp = sprintTerakhir(litmas.id);
-  const url = litmas.sprint_url || null;
+  // v1.74 — tombol tunggal Surat Perintah (Sprint) membuka draft
+  // Google Docs bila URL-nya ada. URL utama di litmas.sprint_url;
+  // bila kosong tetapi log integrasi menyimpan URL draft (mis.
+  // hasil duplikat balapan callback yang dulu hanya tercatat di
+  // log), URL log TERKIRIM terakhir dipakai — tanpa mengarang URL
+  // dan tanpa mengubah data lama. Token diredaksi seperti log.
+  let url = litmas.sprint_url || null;
+  if (!url) {
+    const logUrl = db.prepare(`SELECT sprint_url FROM sprint_integrasi_log
+      WHERE litmas_id IN (?, ?||'.0') AND sprint_url IS NOT NULL AND sprint_url<>''
+      ORDER BY (status='TERKIRIM') DESC, id DESC LIMIT 1`)
+      .get(sid(litmas.id), sid(litmas.id));
+    if (logUrl && logUrl.sprint_url) {
+      url = sprintApps.bersihkanToken(logUrl.sprint_url, konfigurasiSprintApps().token) || null;
+    }
+  }
   if (!sp && !url) return null;
   return {
     id: sp ? sp.id : null, nomor: sp ? sp.nomor : null, status: sp ? sp.status : null,
@@ -16046,6 +16113,12 @@ async function prosesSprintAppsScript(o) {
     // index unik TERKIRIM adalah penjaga terakhir supaya tidak dobel.
     const sudahLagi = db.prepare("SELECT id, dokumen_id FROM sprint_integrasi_log WHERE request_id=? AND status='TERKIRIM' LIMIT 1").get(requestId);
     if (sudahLagi && !(ambilDocxSusulan && !sudahLagi.dokumen_id)) {
+      // v1.74 — URL hasil duplikat tetap ditulis ke Litmas bila
+      // kosong, supaya tombol Surat Perintah (Sprint) membukanya.
+      if (hasil.url && !litmasSegar.sprint_url) {
+        const urlAman174 = sprintApps.bersihkanToken(hasil.url, konfigurasiSprintApps().token);
+        if (urlAman174) db.prepare('UPDATE litmas SET sprint_url=? WHERE id=?').run(urlAman174, litmas.id);
+      }
       return catatLogSprint({ ...dasar, status: 'DILEWATI', alasan: 'Draft sprint untuk penunjukan ini sudah dibuat', sprintUrl: hasil.url });
     }
     const simpan = simpanHasilSprint({
@@ -16370,6 +16443,10 @@ app.post('/api/sprint/callback', (req, res) => {
   const waStatus = sprintApps.waStatusSah(b.wa);
   const sudah = db.prepare("SELECT id, dokumen_id FROM sprint_integrasi_log WHERE request_id=? AND status='TERKIRIM' LIMIT 1").get(requestId);
   if (sudah && (sudah.dokumen_id || !docx)) {
+    // v1.74 — URL callback duplikat tetap ditulis ke Litmas bila kosong.
+    if (url && !litmas.sprint_url) {
+      db.prepare('UPDATE litmas SET sprint_url=? WHERE id=?').run(url, litmas.id);
+    }
     catatLogSprint({ ...dasar, status: 'DILEWATI', alasan: 'Draft sprint untuk penunjukan ini sudah dibuat', sprintUrl: url || null });
     return res.json({ ok: true, duplikat: true });
   }

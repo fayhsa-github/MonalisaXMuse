@@ -94,9 +94,9 @@ async function api(base, cookie, method, url, body) {
 
 console.log('== Sintaks + versi + definisi + satu helper ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.73',
+cek('APP_VERSION tepat satu definisi = v1.74',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.73';"));
+  && app.includes("const APP_VERSION = 'v1.74';"));
 cek('definisi v1.70 di AGENTS.md sebelum Sebelum push',
   agents.indexOf('## Definisi v1.70') >= 0
   && agents.indexOf('## Definisi v1.70') < agents.indexOf('## Sebelum push')

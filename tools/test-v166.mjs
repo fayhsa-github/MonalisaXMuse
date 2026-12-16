@@ -27,9 +27,9 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi + UI statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.73',
+cek('APP_VERSION tepat satu definisi = v1.74',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.73';"));
+  && app.includes("const APP_VERSION = 'v1.74';"));
 cek('definisi v1.66 di AGENTS.md sebelum Sebelum push, mencakup jadwal+keputusan+laporan sidang',
   agents.indexOf('## Definisi v1.66') >= 0
   && agents.indexOf('## Definisi v1.66') < agents.indexOf('## Sebelum push')
@@ -690,9 +690,11 @@ try {
     r.status === 400, r.teks.slice(0, 200));
   const H = await buatLitmas2027('Klien Noreg 2026 166', 'WP.10.PAS.8/PK.07.01/166/2026');
   const detailH = (await api(sv.base, penulis.cookie, 'GET', `/api/litmas/${H.litmasId}`)).json;
-  cek('D: noreg 2026 tetap dianggap lulus, tidak dikunci gerbang baru',
-    detailH.anev_dianggap_lulus === 1
-    && detailH.pelaksanaan && detailH.pelaksanaan.alur_baru === 0,
+  // v1.74 keputusan Fayhsa: episode tugas aktif 2026 alur penuh
+  // normal (tidak lagi dianggap lulus); pasif tetap dianggap lulus.
+  cek('D: noreg 2026 episode tugas aktif alur penuh (v1.74, tidak dianggap lulus)',
+    detailH.anev_dianggap_lulus === 0
+    && detailH.pelaksanaan && detailH.pelaksanaan.alur_baru === 1,
     JSON.stringify({ lulus: detailH.anev_dianggap_lulus }).slice(0, 200));
 
   console.log('== B: draft DOCX/DOC sungguhan diterima ==');
