@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.83';
+const APP_VERSION = 'v1.84';
 // v1.46 — identitas instansi (Multi-Bapas) dari config server
 // (window.INSTANSI, disajikan sebelum app.js; pola hari-libur-skb).
 // Semua teks/kop/footer/wilayah/peta membaca dari sini — tidak ada
@@ -372,6 +372,7 @@ function toast(msg, type = 'ok') {
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 320); }, 4200);
 }
 function openModal(title, bodyHTML, footHTML = '') {
+  if (typeof bersihkanPreviewFile === 'function') bersihkanPreviewFile(); // v1.84 modal baru menggantikan preview
   // v1.68 — bila referensi form belum termuat/gagal, muat di latar;
   // panel saran membaca daftar terbaru saat dibuka (lihat
   // jadikanDropdownSaran), jadi modal tidak perlu menunggu.
@@ -383,7 +384,148 @@ function openModal(title, bodyHTML, footHTML = '') {
   const f = $('#modalBody input, #modalBody select, #modalBody textarea');
   if (f) f.focus();
 }
-function closeModal() { if (typeof bersihkanCropFoto === 'function') bersihkanCropFoto(); $('#modalRoot').classList.add('hidden'); $('#modalBody').innerHTML = ''; $('#modalFoot').innerHTML = ''; }
+function closeModal() {
+  if (typeof PREVIEW_FILE !== 'undefined' && PREVIEW_FILE) { tutupPreviewFile(); return; } // v1.84 Tutup preview kembali ke modal sebelumnya
+  if (typeof bersihkanCropFoto === 'function') bersihkanCropFoto();
+  const m = document.querySelector('.modal'); if (m) m.classList.remove('modal-preview');
+  $('#modalRoot').classList.add('hidden'); $('#modalBody').innerHTML = ''; $('#modalFoot').innerHTML = '';
+}
+/* ---------- v1.84 — Preview file dulu, baru Download ----------
+   Aturan Fayhsa 17 Des 2026: SEMUA file yang bisa diunduh dibuka
+   sebagai pratinjau di modal dulu; unduhan sungguhan hanya dari
+   tombol Download di modal itu. Satu pintu bukaPreviewFile:
+   file diambil dari endpoint unduh EXISTING yang bergerbang sama
+   (scope server tidak berubah, tidak ada jalur publik baru),
+   ditampilkan dari salinan di memori browser (PDF/HTML iframe,
+   gambar img, format lain keterangan), tombol Download memakai
+   nama file dari header server (format rapi v1.80 dsb.) atau nama
+   cadangan permukaan pemanggil. Nama file mentah tidak ditampilkan.
+   Modal tidak menumpuk: preview menggantikan isi modal yang sedang
+   terbuka (node DOM-nya disimpan utuh, isian form tidak hilang),
+   Tutup mengembalikan modal sebelumnya; tanpa modal sebelumnya
+   Tutup menutup modal. */
+let PREVIEW_FILE = null; // { blobUrl, sebelumnya: {judul, body, foot} | null }
+function bersihkanPreviewFile() {
+  if (PREVIEW_FILE && PREVIEW_FILE.blobUrl) { try { URL.revokeObjectURL(PREVIEW_FILE.blobUrl); } catch (e) {} }
+  PREVIEW_FILE = null;
+  const m = document.querySelector('.modal'); if (m) m.classList.remove('modal-preview');
+}
+function tutupPreviewFile() {
+  const sebelum = PREVIEW_FILE && PREVIEW_FILE.sebelumnya;
+  bersihkanPreviewFile();
+  if (!sebelum) {
+    if (typeof bersihkanCropFoto === 'function') bersihkanCropFoto();
+    $('#modalRoot').classList.add('hidden'); $('#modalBody').innerHTML = ''; $('#modalFoot').innerHTML = '';
+    return;
+  }
+  $('#modalTitle').textContent = sebelum.judul;
+  const body = $('#modalBody'), foot = $('#modalFoot');
+  body.innerHTML = ''; foot.innerHTML = '';
+  body.appendChild(sebelum.body); foot.appendChild(sebelum.foot);
+  $('#modalRoot').classList.remove('hidden');
+}
+function namaFileDariHeaderV184(header, cadangan) {
+  const h = String(header || '');
+  const bintang = h.match(/filename\*=UTF-8''([^;]+)/i);
+  if (bintang) { try { return decodeURIComponent(bintang[1].trim().replace(/^"|"$/g, '')); } catch (e) {} }
+  const biasa = h.match(/filename="?([^";]+)"?/i);
+  if (biasa) return biasa[1].trim();
+  return cadangan || 'dokumen';
+}
+function jenisPreviewV184(contentType, namaFile) {
+  const ct = String(contentType || '').toLowerCase();
+  const ext = String(namaFile || '').toLowerCase().match(/\.[a-z0-9]+$/);
+  const e = ext ? ext[0] : '';
+  if (ct.includes('application/pdf') || e === '.pdf') return 'pdf';
+  if (ct.startsWith('image/') || ['.jpg', '.jpeg', '.png', '.webp', '.gif'].includes(e)) return 'gambar';
+  if (ct.includes('text/html') || e === '.html' || e === '.htm') return 'html';
+  return 'lain'; // DOC/DOCX/CSV/format lain: keterangan + Download
+}
+function labelFormatV184(contentType, namaFile) {
+  const ext = String(namaFile || '').toUpperCase().match(/\.([A-Z0-9]+)$/);
+  if (ext) return ext[1];
+  const ct = String(contentType || '').toLowerCase();
+  if (ct.includes('wordprocessingml')) return 'DOCX';
+  if (ct.includes('msword')) return 'DOC';
+  if (ct.includes('csv')) return 'CSV';
+  return 'file ini';
+}
+function ukuranFileV184(bytes) {
+  const b = Number(bytes) || 0;
+  if (b >= 1024 * 1024) return (b / (1024 * 1024)).toFixed(1).replace('.', ',') + ' MB';
+  return Math.max(1, Math.round(b / 1024)) + ' KB';
+}
+// Tombol permukaan pemanggil: klik membuka preview, bukan unduh.
+function tombolPreviewHTML(url, label, judul, cls, namaCadangan) {
+  return `<button type="button" class="${esc(cls || 'ghost sm')}" data-preview-url="${esc(url)}" data-preview-judul="${esc(judul || label || 'Pratinjau File')}"${namaCadangan ? ` data-preview-nama="${esc(namaCadangan)}"` : ''}>${label}</button>`;
+}
+async function bukaPreviewFile(url, judul, namaCadangan) {
+  if (!url) return;
+  const root = $('#modalRoot'), body = $('#modalBody'), foot = $('#modalFoot');
+  let sebelum = null;
+  if (PREVIEW_FILE) {
+    sebelum = PREVIEW_FILE.sebelumnya; // preview mengganti preview: tetap satu modal
+    bersihkanPreviewFile();
+  } else if (!root.classList.contains('hidden')) {
+    const fragBody = document.createDocumentFragment();
+    while (body.firstChild) fragBody.appendChild(body.firstChild);
+    const fragFoot = document.createDocumentFragment();
+    while (foot.firstChild) fragFoot.appendChild(foot.firstChild);
+    sebelum = { judul: $('#modalTitle').textContent, body: fragBody, foot: fragFoot };
+  }
+  PREVIEW_FILE = { blobUrl: null, sebelumnya: sebelum };
+  const modalEl = document.querySelector('.modal'); if (modalEl) modalEl.classList.add('modal-preview');
+  $('#modalTitle').textContent = judul || 'Pratinjau File';
+  body.innerHTML = '<p class="muted" style="margin:12px 0">Memuat pratinjau…</p>';
+  foot.innerHTML = '<button class="ghost" onclick="closeModal()">Tutup</button>';
+  root.classList.remove('hidden');
+  const sesi = PREVIEW_FILE;
+  try {
+    const r = await fetch(url, { credentials: 'same-origin' });
+    if (!r.ok) throw new Error(r.status === 403 ? 'Anda tidak berhak membuka file ini.' : 'File tidak ditemukan atau gagal dimuat.');
+    const blob = await r.blob();
+    if (PREVIEW_FILE !== sesi) return; // sudah ditutup/diganti selagi memuat
+    const nama = namaFileDariHeaderV184(r.headers.get('content-disposition'), namaCadangan);
+    const jenis = jenisPreviewV184(r.headers.get('content-type') || blob.type, nama);
+    sesi.blobUrl = URL.createObjectURL(blob);
+    const meta = `<p class="muted small" style="margin:0 0 10px">${esc(judul || 'File')} • ${ukuranFileV184(blob.size)}</p>`;
+    if (jenis === 'gambar') {
+      body.innerHTML = meta + `<div class="preview-file-gambar"><img src="${sesi.blobUrl}" alt="Pratinjau ${esc(judul || 'file')}"></div>`;
+    } else if (jenis === 'pdf') {
+      body.innerHTML = meta + `<iframe class="preview-file-frame" src="${sesi.blobUrl}" title="Pratinjau ${esc(judul || 'file')}"></iframe>`;
+    } else if (jenis === 'html') {
+      body.innerHTML = meta + `<iframe class="preview-file-frame" sandbox="allow-scripts allow-modals" src="${sesi.blobUrl}" title="Pratinjau ${esc(judul || 'file')}"></iframe>`;
+    } else {
+      body.innerHTML = meta + `<div class="preview-file-keterangan"><p><b>Pratinjau tidak tersedia untuk format ${esc(labelFormatV184(r.headers.get('content-type') || blob.type, nama))}.</b></p><p class="muted">File tetap bisa diunduh — klik tombol <b>Download</b> di bawah ini.</p></div>`;
+    }
+    foot.innerHTML = `<button class="ghost" onclick="closeModal()">Tutup</button><a class="primary btn-link" href="${sesi.blobUrl}" download="${esc(nama)}">⬇ Download</a>`;
+  } catch (e) {
+    if (PREVIEW_FILE !== sesi) return;
+    body.innerHTML = `<p class="muted" style="margin:12px 0">${esc(e.message || 'Pratinjau gagal dimuat.')}</p>`;
+    foot.innerHTML = '<button class="ghost" onclick="closeModal()">Tutup</button>';
+  }
+}
+// Satu pintu klik preview + jaring pengaman: tautan unduh lama yang
+// lolos dari permukaan mana pun tetap masuk preview, tidak langsung
+// mengunduh/membuka tab file. Tautan eksternal (draft Google Docs)
+// bukan unduhan Monalisa dan tidak disentuh.
+const POLA_UNDUH_V184 = /^\/api\/(dokumen\/\d+\/download|import\/[a-z-]*template|sidang\/\d+\/(laporan|rekap-absensi-pk)|klien\/\d+\/foto|profil\/foto|litmas\/\d+\/sprint|surat-tugas\/\d+\/cetak)(\?|$)/;
+document.addEventListener('click', (e) => {
+  const el = e.target.closest && e.target.closest('[data-preview-url]');
+  if (el) {
+    e.preventDefault(); e.stopPropagation();
+    bukaPreviewFile(el.getAttribute('data-preview-url'), el.getAttribute('data-preview-judul'), el.getAttribute('data-preview-nama') || undefined);
+    return;
+  }
+  const a = e.target.closest && e.target.closest('a[href]');
+  if (a && !a.hasAttribute('download')) {
+    const href = a.getAttribute('href') || '';
+    if (POLA_UNDUH_V184.test(href)) {
+      e.preventDefault(); e.stopPropagation();
+      bukaPreviewFile(href, (a.textContent || 'Pratinjau File').replace(/^[⬇🖨\s]+/, '').trim() || 'Pratinjau File');
+    }
+  }
+}, true);
 // v1.73 — modal satu tugas: tab di dalam modal, satu seksi tampil
 // sekali waktu (field seksi lain tetap di DOM, nilai tidak hilang).
 function modalTab(btn, id) {
@@ -618,7 +760,7 @@ async function openProfilModal() {
 function renderProfilModal() {
   const m = ME || {};
   const fotoBesar = m.foto_url
-    ? `<img class="avatar lg avatar-foto" src="${esc(m.foto_url)}" alt="Foto ${esc(m.nama || 'saya')}">`
+    ? `<img class="avatar lg avatar-foto" src="${esc(m.foto_url)}" alt="Foto ${esc(m.nama || 'saya')}" title="Klik untuk pratinjau" style="cursor:pointer" data-preview-url="/api/profil/foto" data-preview-judul="Foto Profil" data-preview-nama="Foto Profil.jpg">` // v1.84
     : `<div class="avatar lg ${avClass(m.nama)}">${initials(m.nama)}</div>`;
   openModal('Profil Saya',
     `<div class="profile-head" style="margin-bottom:12px">
@@ -1084,7 +1226,7 @@ function sprintButtonsHTML(litmasId, sprint, hentiPropagasi) {
   if (sprint && sprint.url) {
     h += `<a class="ghost sm noprint btnlike" href="${esc(sprint.url)}" target="_blank" rel="noopener" onclick="${henti}">${esc(label)}</a>`;
   } else {
-    h += `<button class="ghost sm noprint" onclick="${henti}window.open('/api/litmas/${litmasId}/sprint','_blank')">${esc(label)}</button>`;
+    h += `<button class="ghost sm noprint" data-preview-url="/api/litmas/${litmasId}/sprint" data-preview-judul="Surat Perintah (Sprint)" data-preview-nama="Surat Perintah (Sprint).html" onclick="${henti}">${esc(label)}</button>`; // v1.84 preview dulu
   }
   if (sprint && sprint.id && sprint.status === 'DRAFT' && (bisaRegistrasi() || can(['ADMIN_TU']))) {
     h += `<label class="ghost sm noprint btnlike" style="cursor:pointer" onclick="${henti}">Upload Scan TTD<input type="file" accept=".pdf,.jpg,.jpeg,.png" style="display:none" onchange="uploadTtdSprint(${litmasId}, ${sprint.id}, this)"></label>`;
@@ -2567,7 +2709,7 @@ async function renderKlien(v) {
   </div>
   ${canReg ? `<div class="card anim-in-2">
     <div class="card-head"><div><h3>Impor Klien (CSV)</h3><p class="muted small" style="margin:0">Kolom wajib: <b>nama + kategori + jenis program</b>. NIK yang sudah ada menjadi kedudukan baru klien lama.</p></div>
-    <a class="ghost sm" style="text-decoration:none" href="/api/import/template" download>⬇ Unduh Template CSV</a></div>
+    ${tombolPreviewHTML('/api/import/template', '⬇ Unduh Template CSV', 'Template CSV Impor Klien')}</div>
     <div class="form-grid"><div><label>File CSV</label><input type="file" id="csvFile" accept=".csv,text/csv"></div></div>
     <p><button class="primary" onclick="submitImportCSV()">⬆ Impor CSV</button></p>
     <div id="importResult"></div>
@@ -2724,7 +2866,7 @@ function renderProfile() {
   v.innerHTML = `
   <div class="card anim-in-1">
     <div class="profile-head">
-      <div>${avatarKlienHTML(k, 'lg')}
+      <div>${k.foto_url ? `<span data-preview-url="/api/klien/${k.id}/foto" data-preview-judul="Foto Klien — ${esc(k.nama || '')}" data-preview-nama="Foto Klien.jpg" title="Klik untuk pratinjau" style="cursor:pointer;display:inline-block">${avatarKlienHTML(k, 'lg')}</span>` : avatarKlienHTML(k, 'lg')}
       ${k.boleh_upload_foto ? `<div class="btn-row noprint" style="margin-top:8px"><label class="ghost sm" style="cursor:pointer">${k.foto_url ? 'Ganti Foto' : 'Unggah Foto'}<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="unggahFotoKlien(${k.id}, this)"></label>${k.foto_url ? `<button class="ghost sm" onclick="hapusFotoKlien(${k.id})">Hapus Foto</button>` : ''}</div>` : ''}</div>
       <div class="grow">
         <button class="ghost sm noprint" onclick="show('klien', undefined, {kembali:true})">← Kembali</button>
@@ -2937,7 +3079,7 @@ function tabBodyHTML(k, ks, ksPct) {
     ${(k.program_kerja || []).length ? `<div class="divider"></div><h3>Program Kerja / Bimbingan Kerja</h3>${k.program_kerja.map(p => `<div class="list-row"><div class="grow"><b>${esc(p.nama_program)}</b><div class="meta">${esc(p.jenis || '-')} • Mitra: ${esc(p.mitra_nama || '-')} • ${esc(p.status)}</div></div></div>`).join('')}` : ''}`;
   if (CUR_TAB === 'dokumen') return `
     <div class="card-head"><h3>Dokumen Klien</h3><span class="chip">PDF / JPG / PNG • maks 10 MB</span></div>
-    ${(k.dokumen || []).length ? k.dokumen.map(d => `<div class="list-row"><div class="grow"><b>${esc(d.jenis)}</b>${labelSuratDokumenHTML(d)}<div class="meta">${['Foto Bukti Pelaksanaan', 'Surat Tugas Srikandi', 'Laporan Litmas Draft'].includes(d.jenis) ? '' : esc(d.nama_asli) + ' • '}${d.ukuran ? (d.ukuran / 1024).toFixed(0) + ' KB' : ''} • diunggah ${esc(d.uploaded_nama || '-')} • ${fmtTgl(d.created_at)}</div></div><a class="ghost sm" style="text-decoration:none" href="/api/dokumen/${d.id}/download">Unduh</a> <button class="danger sm noprint" onclick="askDelDok(${d.id},${k.id})">Hapus</button></div>`).join('') : emptyState('📁', 'Belum ada dokumen', 'Unggah surat permintaan Litmas, putusan pengadilan, KTP, atau surat penjamin.')}
+    ${(k.dokumen || []).length ? k.dokumen.map(d => `<div class="list-row"><div class="grow"><b>${esc(d.jenis)}</b>${labelSuratDokumenHTML(d)}<div class="meta">${d.ukuran ? (d.ukuran / 1024).toFixed(0) + ' KB' : ''} • diunggah ${esc(d.uploaded_nama || '-')} • ${fmtTgl(d.created_at)}</div></div>${tombolPreviewHTML('/api/dokumen/' + d.id + '/download', 'Unduh', d.jenis || 'Dokumen')} <button class="danger sm noprint" onclick="askDelDok(${d.id},${k.id})">Hapus</button></div>`).join('') : emptyState('📁', 'Belum ada dokumen', 'Unggah surat permintaan Litmas, putusan pengadilan, KTP, atau surat penjamin.')}
     <form class="noprint" id="dokForm" enctype="multipart/form-data" style="margin-top:14px">
       <div class="form-grid"><div><label>Jenis dokumen</label><select name="jenis">${JENIS_DOKUMEN_UMUM.map(j => `<option>${esc(j)}</option>`).join('')}</select></div>
       <div><label>File (PDF/JPG/PNG, maks 10 MB)</label><input type="file" name="file" required accept=".pdf,.jpg,.jpeg,.png"></div></div>
@@ -2970,7 +3112,7 @@ function kedudukanSectionHTML(k) {
   const byTahap = t => list.filter(x => (x.tahap_turunan || x.tahap || '') === t);
   const dasarHukumHTML = x => {
     if (x.dasar_hukum_nomor) {
-      const dok = x.dasar_hukum_dokumen_id ? ` • <a href="/api/dokumen/${x.dasar_hukum_dokumen_id}/download" target="_blank">Dokumen Penerimaan Klien</a>` : '';
+      const dok = x.dasar_hukum_dokumen_id ? ` • ${tombolPreviewHTML('/api/dokumen/' + x.dasar_hukum_dokumen_id + '/download', 'Dokumen Penerimaan Klien', 'Dokumen Penerimaan Klien', 'linklike')}` : '';
       return `<div class="meta">Dasar hukum: <b>${esc(DASAR_HUKUM_JENIS_LABEL[x.dasar_hukum_jenis] || x.dasar_hukum_jenis || '-')}</b> — ${esc(x.dasar_hukum_nomor)}${x.dasar_hukum_tanggal ? ' (' + fmtTgl(x.dasar_hukum_tanggal) + ')' : ''}${x.dasar_hukum_penerbit ? ' • ' + esc(x.dasar_hukum_penerbit) : ''}${dok}${x.registrasi_terkait ? ` • <a href="#" onclick="event.preventDefault(); show('registrasi',${x.registrasi_terkait.id})">Registrasi #${x.registrasi_terkait.id}</a>` : ''}</div>`;
     }
     // Data lama (grandfather §2.4): tampilkan no. SK berkas klien sebagai teks.
@@ -2985,7 +3127,7 @@ function kedudukanSectionHTML(k) {
   const rowHTML = x => `<div class="list-row kedudukan-row"><div class="grow kedudukan-isi"><div class="kedudukan-judul"><b>${esc(x.jenis || '-')} — ${esc(programLabel(x.program))}</b>
     <span class="badge ${labelStatusKedudukan(k, x) === 'Aktif' ? '' : 'slate'}">${esc(labelStatusKedudukan(k, x))}</span>
     ${x.is_aktif_baru ? '<span class="badge">Sedang Dibimbing</span>' : ''}</div>
-    <div class="meta">${fmtTgl(x.tgl_mulai)} s.d. ${fmtTgl(x.tgl_akhir_turunan || x.tgl_akhir)} • PK: ${esc(x.pk_nama || '-')}</div>${x.tgl_akhir_turunan ? `<div class="meta">Fase akhir selesai — ${fmtTgl(x.tgl_akhir_turunan)}</div>` : ''}${(x.tgl_mulai_ditahan || x.tgl_sepertiga || x.tgl_setengah || x.tgl_duapertiga || x.tgl_ekspirasi) ? `<div class="meta">Tahapan pidana: ${[['Mulai Ditahan', x.tgl_mulai_ditahan], ['1/3 Masa Pidana', x.tgl_sepertiga], ['1/2 Masa Pidana', x.tgl_setengah], ['2/3 Masa Pidana', x.tgl_duapertiga], ['Ekspirasi (tanggal akhir)', x.tgl_ekspirasi]].filter(([, t]) => t).map(([l, t]) => l + ' ' + fmtTgl(t)).join(' • ')}</div>` : ''}${dasarHukumHTML(x)}${(() => { const du = (k.dokumen_usulan_per_kedudukan || []).find(d => String(d.kedudukan_id) === String(x.id)); return du ? `<div class="meta">Dokumen usulan: <a href="/api/dokumen/${du.id}/download" target="_blank">${esc(du.nama_asli)}</a></div>` : ''; })()}</div>
+    <div class="meta">${fmtTgl(x.tgl_mulai)} s.d. ${fmtTgl(x.tgl_akhir_turunan || x.tgl_akhir)} • PK: ${esc(x.pk_nama || '-')}</div>${x.tgl_akhir_turunan ? `<div class="meta">Fase akhir selesai — ${fmtTgl(x.tgl_akhir_turunan)}</div>` : ''}${(x.tgl_mulai_ditahan || x.tgl_sepertiga || x.tgl_setengah || x.tgl_duapertiga || x.tgl_ekspirasi) ? `<div class="meta">Tahapan pidana: ${[['Mulai Ditahan', x.tgl_mulai_ditahan], ['1/3 Masa Pidana', x.tgl_sepertiga], ['1/2 Masa Pidana', x.tgl_setengah], ['2/3 Masa Pidana', x.tgl_duapertiga], ['Ekspirasi (tanggal akhir)', x.tgl_ekspirasi]].filter(([, t]) => t).map(([l, t]) => l + ' ' + fmtTgl(t)).join(' • ')}</div>` : ''}${dasarHukumHTML(x)}${(() => { const du = (k.dokumen_usulan_per_kedudukan || []).find(d => String(d.kedudukan_id) === String(x.id)); return du ? `<div class="meta">Dokumen usulan: ${tombolPreviewHTML('/api/dokumen/' + du.id + '/download', esc(du.jenis || 'Dokumen Usulan'), du.jenis || 'Dokumen Usulan', 'linklike')}</div>` : ''; })()}</div>
     <div class="btn-row kedudukan-aksi noprint">
     ${bisaUbahAssignLayanan() && x.status === 'Aktif' && !x.legacy_json && !x.no_register_lama ? `<button class="ghost sm" onclick="openUbahAssignModal(${k.id}, ${x.id})">Ubah Assign Layanan</button>` : ''}
     ${k.keaktifan === 'aktif' && x.status !== 'Selesai' ? `<button class="ghost sm" onclick="openTutupKedudukanModal(${k.id}, ${x.id}, '${esc(x.jenis || '')}')">Akhiri Kedudukan</button>` : ''}
@@ -3238,7 +3380,7 @@ async function submitTutupKedudukan(kid, kedId) {
 function openRegistrasiB1Modal(finalisasiId, klienId) {
   const penerbitOpts = opsiNamaRef(REFS.penerbit_dasar_hukum, '', '— pilih penerbit —'); // v1.68
   const docs = (CUR_KLIEN && CUR_KLIEN.dokumen) || [];
-  const dokOpts = docs.map(d => `<option value="${d.id}">${esc(d.nama_asli || d.jenis || ('Dokumen #' + d.id))} — ${esc(d.jenis || '')}</option>`).join('');
+  const dokOpts = docs.map(d => `<option value="${d.id}">${esc(d.jenis || ('Dokumen #' + d.id))} — ${fmtTgl(d.created_at)}</option>`).join(''); // v1.84 tanpa nama file mentah
   openModal('Lanjutkan ke Registrasi Klien Aktif',
     `<form id="b1Form" onsubmit="event.preventDefault(); submitRegistrasiB1(${finalisasiId}, ${klienId || 'null'})">
       <p class="muted small" style="margin-top:0">Dari Pengiriman Srikandi <b>#${finalisasiId}</b> — registrasi klien aktif (B1) ini tertaut balik ke Litmas + sidang + laporan asalnya. Satu pengiriman Srikandi hanya boleh melahirkan satu registrasi klien aktif.</p>
@@ -3780,7 +3922,7 @@ function buktiPelaksanaanBacaSajaHTML(l) {
   // bernama rapi dari server (jenis + nomor Litmas + tanggal).
   const pel = (l && l.pelaksanaan) || null;
   const baris = (label, dok, extra) => `<div class="meta">${dok ? '✓' : '○'} ${label}${dok
-    ? ` <a href="${esc(dok.download_url)}" target="_blank" rel="noopener">Unduh</a>${extra || ''}`
+    ? ` ${tombolPreviewHTML(dok.download_url, 'Unduh', label, 'linklike')}${extra || ''}`
     : ' — belum ada'}</div>`;
   const labelSurat = pel && pel.surat_terbaca && pel.surat_terbaca.label_surat
     ? ` • Label surat: <b>${esc(pel.surat_terbaca.label_surat)}</b>` : '';
@@ -5272,7 +5414,7 @@ async function openLitmasDetail(id) {
       <div class="divider"></div>
       <h3>Diskusi Anev</h3>
       <p class="muted small">Riwayat permanen penulis + pemeriksa; bukan pengganti putusan Anev.</p>
-      ${l.pelaksanaan && l.pelaksanaan.laporan_draft ? `<p class="muted small">Laporan Litmas draft: <b>versi ${esc(l.pelaksanaan.versi_draft || 1)}</b> <a href="${esc(l.pelaksanaan.laporan_draft.download_url)}" target="_blank" rel="noopener">⬇ Unduh laporan</a></p>` : ''}
+      ${l.pelaksanaan && l.pelaksanaan.laporan_draft ? `<p class="muted small">Laporan Litmas draft: <b>versi ${esc(l.pelaksanaan.versi_draft || 1)}</b> ${tombolPreviewHTML(l.pelaksanaan.laporan_draft.download_url, '⬇ Unduh laporan', 'Laporan Litmas Draft', 'linklike')}</p>` : ''}
       <div id="diskusiAnevBox" style="margin-top:10px"><p class="muted small">Memuat diskusi…</p></div>
       </div>
       <div class="modal-tab-panel hidden" id="tabLitRiwayat">
@@ -5546,8 +5688,8 @@ async function renderSidangDetail(v, id) {
     <div class="btn-row">
       ${adalahOperatorTppUI() && s.pendaftaran_terbuka ? `<button class="ghost sm" onclick="tutupBukaPendaftaran(${s.id}, 'tutup')">Tutup Pendaftaran</button>` : ''}
       ${adalahOperatorTppUI() && !s.pendaftaran_terbuka ? `<button class="ghost sm" onclick="tutupBukaPendaftaran(${s.id}, 'buka')">Buka Lagi Pendaftaran</button>` : ''}
-      ${(!ME || ME.peran !== 'PK' || adalahOperatorTppUI() || (s.items || []).length) ? `<a class="ghost sm btn-link" href="/api/sidang/${s.id}/laporan" target="_blank" rel="noopener">🖨 Laporan Sidang</a>
-      <a class="ghost sm btn-link" href="/api/sidang/${s.id}/laporan?unduh=1">⬇ Unduh Laporan</a>` : ''}
+      ${(!ME || ME.peran !== 'PK' || adalahOperatorTppUI() || (s.items || []).length) ? `${tombolPreviewHTML('/api/sidang/' + s.id + '/laporan', '🖨 Laporan Sidang', 'Laporan Sidang TPP', 'ghost sm', 'laporan-sidang-tpp-' + s.id + '.html')}
+      ${tombolPreviewHTML('/api/sidang/' + s.id + '/laporan?unduh=1', '⬇ Unduh Laporan', 'Laporan Sidang TPP', 'ghost sm')}` : ''}
       ${s.pendaftaran_terbuka ? `<button class="primary sm" onclick="openAjukanKlienModal(${s.id})">+ Daftarkan dari Antrean</button>` : ''}
     </div></div>
     <p class="muted small">Hasil sidang tiap peserta tampil di kolom <b>Hasil Sidang</b>. Keputusan dicatat <b>Operator Sidang TPP/Admin TU</b> per peserta sesuai hasil sidang manusia (tombol Submit Keputusan) — penulis tidak mencatat keputusan kliennya sendiri.</p>
@@ -5557,7 +5699,7 @@ async function renderSidangDetail(v, id) {
       <td>${esc(it.litmas_no || it.no_permintaan || '-')}</td>
       <td>${diputuskan ? keputusanBadge(it.keputusan) : '<span class="badge warn">Belum diputus</span>'}${it.tanggal_keputusan ? '<br><span class="muted small">' + fmtTgl(it.tanggal_keputusan) + '</span>' : ''}${it.tindak_lanjut ? '<br><span class="muted small">Tindak lanjut: ' + esc(it.tindak_lanjut) + '</span>' : ''}</td>
       <td class="small">${it.catatan_keputusan ? esc(it.catatan_keputusan) : '<span class="muted">' + (diputuskan ? 'Tanpa catatan keputusan' : 'Belum ada catatan keputusan') + '</span>'}</td>
-      <td>${keteranganKeputusanPesertaHTML(it, s)}<div class="btn-row">${bisaPutuskanSidangUI(it, s) ? `<button class="primary sm" onclick="openKeputusanModal(${s.id}, ${it.id})">${diputuskan ? 'Ubah Keputusan' : 'Submit Keputusan'}</button>` : ''}<a class="ghost sm btn-link" href="/api/sidang/${s.id}/laporan?sidang_klien_id=${it.id}" target="_blank" rel="noopener">Laporan Peserta</a></div></td></tr>`; }).join('')}
+      <td>${keteranganKeputusanPesertaHTML(it, s)}<div class="btn-row">${bisaPutuskanSidangUI(it, s) ? `<button class="primary sm" onclick="openKeputusanModal(${s.id}, ${it.id})">${diputuskan ? 'Ubah Keputusan' : 'Submit Keputusan'}</button>` : ''}${tombolPreviewHTML('/api/sidang/' + s.id + '/laporan?sidang_klien_id=' + it.id, 'Laporan Peserta', 'Laporan Peserta Sidang TPP — ' + (it.klien_nama || ''), 'ghost sm', 'laporan-sidang-tpp-' + s.id + '-peserta-' + it.id + '.html')}</div></td></tr>`; }).join('')}
     </tbody></table></div>` : (s.jumlah_peserta
       ? emptyState('👥', 'Peserta caseload Anda belum terdaftar', 'Jadwal ini sudah berpeserta, tetapi belum ada peserta caseload Anda. Daftarkan Litmas lulus anev Anda dari Antrean Sidang TPP.')
       : emptyState('👥', 'Belum ada klien diajukan', 'Peserta Litmas hanya dari Antrean Sidang TPP (sudah Layak Sidang).'))}
@@ -5599,8 +5741,8 @@ function beritaAcaraSidangHTML(s) {
   const rekap = s.rekap_absensi_pk || [];
   const rekapHTML = lihatRekap
     ? `<div class="section-label">Rekap Absensi Peserta Sidang TPP — Seluruh PK</div>
-       <p class="btn-row"><a class="ghost sm btn-link" href="/api/sidang/${s.id}/rekap-absensi-pk" target="_blank" rel="noopener">🖨 Cetak Rekap Absensi</a>
-       <a class="ghost sm btn-link" href="/api/sidang/${s.id}/rekap-absensi-pk?unduh=1">⬇ Unduh Rekap</a></p>`
+       <p class="btn-row">${tombolPreviewHTML('/api/sidang/' + s.id + '/rekap-absensi-pk', '🖨 Cetak Rekap Absensi', 'Rekap Absensi Sidang TPP', 'ghost sm', 'rekap-absensi-sidang-tpp-' + s.id + '.html')}
+       ${tombolPreviewHTML('/api/sidang/' + s.id + '/rekap-absensi-pk?unduh=1', '⬇ Unduh Rekap', 'Rekap Absensi Sidang TPP', 'ghost sm')}</p>`
       + (rekap.length
         ? `<div class="table-wrap"><table><thead><tr><th>No</th><th>PK Peserta</th><th>Kehadiran</th><th>Tanggapan / Alasan Tidak Hadir</th><th>Tanda Tangan</th><th>Diisi</th></tr></thead><tbody>
            ${rekap.map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(r.pk_nama || 'PK')}</b></td>
@@ -6894,7 +7036,7 @@ async function renderRegistrasiDetail(v, id) {
       <dt>Petugas penerima</dt><dd>${esc(r.petugas_penerima || '-')}</dd>
       <dt>Catatan</dt><dd>${esc(r.catatan || '-')}</dd>
       ${r.finalisasi_id ? `<dt>Jembatan Srikandi</dt><dd>Dari Pengiriman Srikandi #${r.finalisasi_id} — registrasi klien aktif ini tertaut ke Litmas + sidang + laporan asalnya.</dd>` : ''}
-      ${r.dasar_hukum_nomor ? `<dt>Dasar hukum</dt><dd><b>${esc(DASAR_HUKUM_JENIS_LABEL[r.dasar_hukum_jenis] || r.dasar_hukum_jenis || '-')}</b> — ${esc(r.dasar_hukum_nomor)}${r.dasar_hukum_tanggal ? ' (' + fmtTgl(r.dasar_hukum_tanggal) + ')' : ''}${r.dasar_hukum_penerbit ? ' • ' + esc(r.dasar_hukum_penerbit) : ''}${r.dasar_hukum_dokumen_id ? ` • <a href="/api/dokumen/${r.dasar_hukum_dokumen_id}/download" target="_blank">Dokumen Penerimaan Klien</a>` : ''}</dd>` : ''}
+      ${r.dasar_hukum_nomor ? `<dt>Dasar hukum</dt><dd><b>${esc(DASAR_HUKUM_JENIS_LABEL[r.dasar_hukum_jenis] || r.dasar_hukum_jenis || '-')}</b> — ${esc(r.dasar_hukum_nomor)}${r.dasar_hukum_tanggal ? ' (' + fmtTgl(r.dasar_hukum_tanggal) + ')' : ''}${r.dasar_hukum_penerbit ? ' • ' + esc(r.dasar_hukum_penerbit) : ''}${r.dasar_hukum_dokumen_id ? ` • ${tombolPreviewHTML('/api/dokumen/' + r.dasar_hukum_dokumen_id + '/download', 'Dokumen Penerimaan Klien', 'Dokumen Penerimaan Klien', 'linklike')}` : ''}</dd>` : ''}
       ${r.alasan_penolakan ? `<dt>Alasan penolakan (riwayat)</dt><dd>${esc(r.alasan_penolakan)}</dd>` : ''}
       ${r.penjamin_dilewati ? `<dt>Penjamin dilewati</dt><dd>Ya — ${esc(r.penjamin_dilewati_alasan || 'tanpa alasan tercatat')}</dd>` : ''}
     </dl>
@@ -7751,7 +7893,7 @@ function checklistTugasHTML(t) {
     <div class="meta"><b>${esc(pel.label)}</b>${pel.rencana_tanggal_pelaksanaan ? ' • Rencana pelaksanaan ' + fmtTgl(pel.rencana_tanggal_pelaksanaan) : ''}${pel.pemeriksa ? ' • Pemeriksa Anev ' + esc(pel.pemeriksa.nama) : ''}</div>
     ${pel.aksi_berikutnya ? `<div class="meta"><b>Langkah berikutnya:</b> ${esc(pel.aksi_berikutnya.label)} — ${esc(pel.aksi_berikutnya.penjelasan || '')}</div>` : ''}
     <ol class="checklist-langkah">${(pel.checklist || []).map(c =>
-      `<li class="${c.selesai ? 'selesai' : ''}"><span class="checklist-tanda">${c.selesai ? '✓' : '○'}</span> ${esc(c.label)}${c.keterangan ? `<span class="muted small"> — ${esc(c.keterangan)}</span>` : ''}${c.unduh_url ? ` <a class="ghost sm btn-link" href="${esc(c.unduh_url)}" target="_blank" rel="noopener">⬇ Unduh</a>` : ''}</li>`).join('')}
+      `<li class="${c.selesai ? 'selesai' : ''}"><span class="checklist-tanda">${c.selesai ? '✓' : '○'}</span> ${esc(c.label)}${c.keterangan ? `<span class="muted small"> — ${esc(c.keterangan)}</span>` : ''}${c.unduh_url ? ` ${tombolPreviewHTML(c.unduh_url, '⬇ Unduh', c.label || 'Bukti Pelaksanaan', 'ghost sm')}` : ''}</li>`).join('')}
     </ol>
     ${pel.surat_terbaca ? `<div class="meta">Surat Srikandi: ${pel.surat_terbaca.label_surat ? '<b>' + esc(pel.surat_terbaca.label_surat) + '</b> • ' : ''}${pel.surat_terbaca.nomor_surat ? 'nomor terbaca <b>' + esc(pel.surat_terbaca.nomor_surat) + '</b>' : 'nomor tidak terbaca'} • barcode ${pel.surat_terbaca.barcode_terbaca ? 'terbaca' : 'tidak terbaca'}${pel.surat_terbaca.tanda_tangan_elektronik ? ' • tanda tangan elektronik terbaca' : ''}</div>` : ''}
   </div>`;
@@ -7878,9 +8020,9 @@ async function openLangkahTugasModal(id) {
       ${alurBaruModal ? modalTabsHTML([['tabLangkahBukti', '1. Bukti'], ['tabLangkahDraft', '2. Draft & Anev']], (pel.foto && pel.surat_srikandi && !pel.laporan_draft) ? 'tabLangkahDraft' : 'tabLangkahBukti') : ''}
       <div class="modal-tab-panel${alurBaruModal && pel.foto && pel.surat_srikandi && !pel.laporan_draft ? ' hidden' : ''}" id="tabLangkahBukti">
       <div class="section-label">Foto pelaksanaan + surat tugas Srikandi</div>
-      <label>Foto pelaksanaan tugas (JPG/PNG, maks 10MB)${pel.foto ? ` — sudah ada ✓ <a href="${esc(pel.foto.download_url)}" target="_blank" rel="noopener">⬇ Unduh</a>` : ''}</label>
+      <label>Foto pelaksanaan tugas (JPG/PNG, maks 10MB)${pel.foto ? ` — sudah ada ✓ ${tombolPreviewHTML(pel.foto.download_url, '⬇ Unduh', 'Foto Pelaksanaan Tugas', 'linklike')}` : ''}</label>
       <input id="mLangkahFoto" type="file" accept=".jpg,.jpeg,.png">
-      <label>Surat tugas dari Srikandi (PDF, maks 10MB)${pel.surat_srikandi ? ` — sudah ada ✓ <a href="${esc(pel.surat_srikandi.download_url)}" target="_blank" rel="noopener">⬇ Unduh</a>` : ''}</label>
+      <label>Surat tugas dari Srikandi (PDF, maks 10MB)${pel.surat_srikandi ? ` — sudah ada ✓ ${tombolPreviewHTML(pel.surat_srikandi.download_url, '⬇ Unduh', 'Surat Tugas', 'linklike')}` : ''}</label>
       <input id="mLangkahSurat" type="file" accept=".pdf,application/pdf">
       <label>Catatan pelaksanaan (opsional)</label><textarea id="mLangkahCatatan" rows="2" placeholder="cth: Wawancara penjamin & kunjungan rumah selesai"></textarea>
       <p class="hint">Label surat (nomor/barcode) dibaca dari PDF bila terbaca; tidak terbaca pun unggahan diterima.</p>
@@ -7888,7 +8030,7 @@ async function openLangkahTugasModal(id) {
       </div>
       ${alurBaruModal ? `<div class="modal-tab-panel${pel.foto && pel.surat_srikandi && !pel.laporan_draft ? '' : ' hidden'}" id="tabLangkahDraft">
       <div class="section-label">Laporan Litmas draft + pemeriksa Anev</div>
-      ${pel.laporan_draft ? `<p class="muted small">Laporan Litmas draft: <b>versi ${esc(pel.versi_draft || 1)}</b> <a href="${esc(pel.laporan_draft.download_url)}" target="_blank" rel="noopener">⬇ Unduh</a>${pel.pemeriksa ? ' • pemeriksa ' + esc(pel.pemeriksa.nama) : ''}. Unggahan revisi menggantikan draft sebelumnya (satu file saja) dan kembali ke pemeriksa Anev yang sama; versi tercatat di diskusi Anev.</p>` : '<p class="muted small">Belum ada laporan draft. Unggah draft sekalian memilih pemeriksa Anev (Pembimbing Kemasyarakatan Ahli Muda/Ahli Madya).</p>'}
+      ${pel.laporan_draft ? `<p class="muted small">Laporan Litmas draft: <b>versi ${esc(pel.versi_draft || 1)}</b> ${tombolPreviewHTML(pel.laporan_draft.download_url, '⬇ Unduh', 'Laporan Litmas Draft', 'linklike')}${pel.pemeriksa ? ' • pemeriksa ' + esc(pel.pemeriksa.nama) : ''}. Unggahan revisi menggantikan draft sebelumnya (satu file saja) dan kembali ke pemeriksa Anev yang sama; versi tercatat di diskusi Anev.</p>` : '<p class="muted small">Belum ada laporan draft. Unggah draft sekalian memilih pemeriksa Anev (Pembimbing Kemasyarakatan Ahli Muda/Ahli Madya).</p>'}
       <label>${perluRevisi ? 'File revisi laporan' : 'File laporan Litmas draft'} (PDF/DOC/DOCX, maks 10MB)</label>
       <input id="mLangkahDraft" type="file" accept=".pdf,.doc,.docx">
       ${pel.pemeriksa
@@ -7989,7 +8131,7 @@ function openKirimSrikandiModal(id) {
       <div class="btn-row"><button class="ghost sm" onclick="simpanFinalisasiTugas(${t.id})">Simpan Nomor &amp; Perihal</button></div>
       <div class="row"><label>Upload PDF bertandatangan (dari Srikandi)<input type="file" id="finFile" accept="application/pdf"></label></div>
       <p class="hint">Nomor + perihal dibaca otomatis dari PDF. Maks 10 MB, PDF saja.</p>
-      <div class="btn-row"><button class="ghost sm" onclick="uploadFinalisasiTugas(${t.id})">Unggah PDF Bertandatangan</button></div>
+      <div class="btn-row"><button class="ghost sm" onclick="uploadFinalisasiTugas(${t.id})">Unggah PDF Bertandatangan</button>${ps.dokumen_id ? tombolPreviewHTML('/api/dokumen/' + ps.dokumen_id + '/download', 'Lihat PDF Final Srikandi', 'Laporan Hasil Sidang TPP (Srikandi)', 'ghost sm') : ''}</div>
     </div>`,
     `<button class="ghost" onclick="closeModal()">Tutup</button>
      ${!terkirim ? (ps.boleh_kirim
@@ -8629,7 +8771,7 @@ function loadAnevList() {
       <td>${fmtTgl(r.tgl_selesai || r.tgl_ditugaskan)}</td>
       <td>${anevStatusBadge(r)}${r.laporan_draft ? `<br><span class="muted small">Draft versi ${esc(r.versi_draft || 1)}</span>` : ''}</td>
       <td><div class="btn-row">
-        ${r.laporan_draft ? `<a class="ghost sm btn-link" href="${esc(r.laporan_draft.download_url)}" target="_blank" rel="noopener">⬇ Laporan v${esc(r.versi_draft || 1)}</a>` : ''}
+        ${r.laporan_draft ? tombolPreviewHTML(r.laporan_draft.download_url, '⬇ Laporan v' + esc(r.versi_draft || 1), 'Laporan Litmas Draft', 'ghost sm') : ''}
         ${r.boleh_klaim ? `<button class="primary sm" onclick="klaimAnev(${r.litmas_id})">Ambil</button>` : ''}
         ${r.boleh_terima ? `<button class="primary sm" onclick="klaimAnev(${r.litmas_id})">Terima</button>` : ''}
         <button class="ghost sm" onclick="openLitmasDetail(${r.litmas_id})">${r.boleh_putuskan ? 'Periksa' : r.boleh_pilih_pemeriksa ? 'Pilih pemeriksa' : 'Detail'} →</button>
@@ -8752,7 +8894,7 @@ async function renderAlurDetail(v, id) {
     ${a.klien_id ? `<p class="hint" style="margin-top:10px"><button class="linklike" onclick="show('profil',${a.klien_id})">Profil Klien 360 klien →</button></p>` : ''}
   </div>
   <div class="card anim-in-2"><div class="card-head"><div><h3>${a.litmas_id ? 'Dokumen Tugas — Surat Perintah (Sprint)' : 'Surat Tugas'}</h3><p class="muted" style="margin:0">${a.litmas_id ? 'Satu penunjukan = satu Surat Perintah (Sprint).' : 'Diterbitkan otomatis saat PK ditunjuk untuk layanan non-Litmas.'}</p></div>
-    ${st ? `<button class="gold" onclick="window.open('/api/surat-tugas/${st.id}/cetak','_blank')">🖨 Cetak Surat Tugas</button>` : ''}</div>
+    ${st ? tombolPreviewHTML('/api/surat-tugas/' + st.id + '/cetak', '🖨 Cetak Surat Tugas', 'Surat Tugas ' + (st.nomor || ''), 'gold', 'Surat Tugas ' + (st.nomor || st.id) + '.html') : ''}</div>
     ${a.litmas_id ? `<p>${sprintButtonsHTML(a.litmas_id, a.sprint)}</p>` : ''}
     ${st ? `${a.litmas_id ? '<p class="hint">Surat Tugas di bawah ini riwayat lama penunjukan ini (sebelum sprint satu jalur) — tetap terbaca, tidak diterbitkan baru.</p>' : ''}<dl class="kv"><dt>Nomor</dt><dd><b>${esc(st.nomor)}</b> <span class="badge gold">DRAFT</span></dd><dt>PK</dt><dd>${esc(a.pk_nama || '-')}</dd><dt>Layanan / tugas</dt><dd>${esc(st.jenis_layanan || '-')}</dd><dt>Tanggal terbit</dt><dd>${fmtTgl(st.tgl_terbit)}</dd><dt>Batas pelaksanaan</dt><dd>${fmtTgl(st.deadline)}</dd></dl>` : `<p class="muted">${a.litmas_id ? 'Sprint lahir otomatis saat PK ditunjuk.' : 'Belum ada surat tugas — diterbitkan otomatis saat PK ditunjuk.'}</p>`}
   </div>

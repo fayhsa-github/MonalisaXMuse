@@ -36,9 +36,9 @@ const SHA_LOGO_CONTOH = 'a752e722ac7a69fa5ef0b7db6d0105b5b30d0adfc1be6c526bbdfc7
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.83',
+cek('APP_VERSION tepat satu definisi = v1.84',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.83';"));
+  && app.includes("const APP_VERSION = 'v1.84';"));
 cek('definisi v1.60 animasi logo brand ada di AGENTS.md, oval batal',
   agents.includes('## Definisi v1.60 — Animasi Logo Brand Loading/Login')
   && agents.includes('logo TIDAK oval'));

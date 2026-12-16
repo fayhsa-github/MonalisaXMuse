@@ -8360,7 +8360,7 @@ function klienDetail(k, user) {
     kerja_sosial: db.prepare('SELECT ks.*, m.nama AS mitra_nama FROM kerja_sosial ks LEFT JOIN mitra m ON m.id=ks.mitra_id WHERE klien_id=? ORDER BY id DESC').all(id),
     program_kerja: db.prepare('SELECT pk.*, m.nama AS mitra_nama FROM program_kerja pk LEFT JOIN mitra m ON m.id=pk.mitra_id WHERE klien_id=? ORDER BY id DESC').all(id),
     dokumen: db.prepare('SELECT d.*, u.nama AS uploaded_nama FROM dokumen d LEFT JOIN users u ON u.id=d.uploaded_by WHERE klien_id=? ORDER BY id DESC').all(id),
-    dokumen_usulan_per_kedudukan: (() => { try { return db.prepare("SELECT id, kedudukan_id, litmas_id, nama_asli FROM dokumen WHERE klien_id=? AND jenis='Dokumen Usulan' AND kedudukan_id IS NOT NULL").all(id); } catch (e) { return []; } })(),
+    dokumen_usulan_per_kedudukan: (() => { try { return db.prepare("SELECT id, kedudukan_id, litmas_id, jenis FROM dokumen WHERE klien_id=? AND jenis='Dokumen Usulan' AND kedudukan_id IS NOT NULL").all(id); } catch (e) { return []; } })(),
     aktivitas: db.prepare('SELECT a.*, u.nama AS user_nama FROM aktivitas a LEFT JOIN users u ON u.id=a.user_id WHERE klien_id=? ORDER BY id DESC LIMIT 100').all(id),
     penjamin: db.prepare("SELECT * FROM penjamin WHERE arsip_pada IS NULL AND klien_id IN (?, ?||\'.0\') ORDER BY (status <> 'Aktif'), id DESC").all(idS, idS),
     tugas: tugasDetail,
@@ -14837,8 +14837,12 @@ const LABEL_UNDUHAN_BUKTI_V180 = {
   [JENIS_DRAFT_LITMAS_V166]: 'Laporan Litmas Draft',
 };
 function namaUnduhanDokumenV180(d) {
-  const label = LABEL_UNDUHAN_BUKTI_V180[d.jenis];
-  if (!label) return d.nama_asli;
+  // v1.84 — nama rapi berlaku SEMUA jenis dokumen (preview dulu,
+  // Download dari modal): label jenis + nomor + tanggal, nama file
+  // mentah tidak pernah jadi nama unduhan/tampilan.
+  const label = LABEL_UNDUHAN_BUKTI_V180[d.jenis]
+    || String(d.jenis || 'Dokumen').replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim()
+    || 'Dokumen';
   let nomor = null;
   try {
     const l = d.litmas_id ? db.prepare('SELECT no_permintaan FROM litmas WHERE id=?').get(d.litmas_id) : null;

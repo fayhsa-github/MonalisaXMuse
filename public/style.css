@@ -1250,3 +1250,15 @@ a.btn-link{display:inline-flex;align-items:center;text-decoration:none}
 /* v1.73 wizard registrasi: langkah rapat, kaki tombol sticky. */
 .wizard-steps{margin:2px 0 14px}
 .wizard-foot{position:sticky;bottom:0;background:#fff;z-index:5;margin-top:16px;padding:12px 0 4px}
+
+/* v1.84 — modal preview file: lebar untuk PDF/HTML, rapi di HP. */
+.modal.modal-preview{max-width:920px}
+.preview-file-frame{display:block;width:100%;height:min(68dvh,720px);border:1px solid var(--hairline,#E3E8EE);border-radius:10px;background:#fff}
+.preview-file-gambar{display:flex;justify-content:center;background:var(--canvas-soft,#F6F9FC);border:1px solid var(--hairline,#E3E8EE);border-radius:10px;padding:10px}
+.preview-file-gambar img{max-width:100%;max-height:min(68dvh,720px);object-fit:contain;border-radius:6px}
+.preview-file-keterangan{border:1px dashed var(--hairline,#E3E8EE);border-radius:10px;padding:22px 18px;text-align:center;background:var(--canvas-soft,#F6F9FC)}
+.preview-file-keterangan p{margin:4px 0}
+@media (max-width:640px){
+  .preview-file-frame{height:62dvh}
+  .preview-file-gambar img{max-height:62dvh}
+}

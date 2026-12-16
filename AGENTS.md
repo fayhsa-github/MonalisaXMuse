@@ -4494,6 +4494,73 @@ berlabel progres Litmas.
   paket; regresi v177/v180/v182 + kunci APP_VERSION test lama
   disesuaikan.
 
+## Definisi v1.84 — Preview File Dulu, Baru Download (APP_VERSION v1.84)
+
+Aturan Fayhsa 17 Des 2026: SEMUA file yang bisa diunduh harus
+preview dulu pakai modal, baru kalau mau download klik tombol
+Download di modal itu.
+1. **Satu pintu preview** `bukaPreviewFile` + `tombolPreviewHTML`
+   (public/app.js): klik file/tombol Unduh membuka modal preview —
+   PDF tampil iframe, gambar tampil img, halaman HTML laporan/
+   rekap/sprint lokal/surat tugas tampil iframe tersandbox
+   (tombol cetak di dalamnya tetap jalan), DOCX/DOC/CSV/format
+   lain tampil keterangan "Pratinjau tidak tersedia untuk format
+   …" + tombol Download. File diambil dari endpoint unduh
+   EXISTING yang bergerbang sama (scope akses server tidak
+   berubah, tidak ada jalur publik baru) dan ditampilkan dari
+   salinan memori browser; tombol **Download** di modal yang
+   benar-benar mengunduh, nama file dari header server (format
+   rapi yang sudah disepakati, mis. `Foto Pelaksanaan Tugas -
+   <nomor Litmas> - <tanggal>.jpg`, `Surat Tugas - …`,
+   `Laporan Litmas Draft - …`) atau nama cadangan permukaan
+   pemanggil untuk halaman HTML tanpa header unduh. Nama file
+   mentah tidak ditampilkan di mana pun (daftar dokumen Profil
+   360, dokumen usulan, pemilih dokumen B1, judul/meta modal).
+2. **Nama unduhan rapi semua jenis dokumen** (server
+   `namaUnduhanDokumenV180` diperluas): label jenis + nomor
+   Litmas/register + tanggal unggah + ekstensi — dokumen umum,
+   dokumen usulan, dokumen penerimaan klien, PDF final Srikandi,
+   DOCX sprint, dan scan TTD sprint tidak lagi bernama file
+   mentah. Kunci test-v180 "dokumen umum tetap nama aslinya"
+   disesuaikan ke aturan ini.
+3. **Permukaan diaudit/diubah (22 titik)**: dokumen Profil 360
+   semua jenis (bukti pelaksanaan foto/surat Srikandi/draft,
+   dokumen usulan, dasar hukum, final Srikandi, Sprint Litmas
+   DOCX, Sprint Bertandatangan, foto klien), dokumen usulan per
+   kedudukan, dokumen penerimaan klien (kedudukan + Detail
+   Registrasi), bukti baca-saja Alur Kasus, draft di detail
+   Litmas/diskusi Anev + antrean Anev, checklist Langkah Tugas,
+   Langkah Tugas (foto/surat/draft), PDF final Srikandi di modal
+   Kirim Srikandi (tombol baru "Lihat PDF Final Srikandi"),
+   laporan Sidang TPP (cetak + unduh + peserta), rekap absensi
+   (cetak + unduh), template CSV impor klien, sprint lokal,
+   surat tugas cetak Alur Kasus, foto klien besar Profil 360 +
+   foto Profil Saya (klik foto = preview). Jaring pengaman klik
+   `POLA_UNDUH_V184`: tautan unduh `/api/...` lama yang lolos
+   dari permukaan mana pun tetap masuk preview, tidak langsung
+   mengunduh/membuka tab file. Ekspor CSV selain template impor
+   tidak ada di aplikasi; template Litmas/Sidang TPP hanya
+   endpoint (tanpa tombol UI) dan ikut pola jaring pengaman.
+4. **KECUALI draft sprint Google Docs** (tambahan Fayhsa 17 Des
+   2026): tombol Surat Perintah (Sprint) yang ber-URL Google
+   Docs tetap langsung membuka Google Docs di tab baru — mesti
+   akun Google PK itu sendiri — TIDAK masuk modal preview;
+   begitu juga tautan sprint di log Admin Sprint. Sprint lokal
+   (tanpa URL Google Docs) masuk preview. Cetak dalam aplikasi
+   (`window.print`, dialog cetak = pratinjau) tidak berubah.
+5. **Modal tidak menumpuk**: preview menggantikan isi modal yang
+   sedang terbuka (node DOM modal sebelumnya disimpan utuh,
+   isian form tidak hilang), Tutup/X/backdrop mengembalikan
+   modal sebelumnya; tanpa modal sebelumnya Tutup menutup modal.
+   Satu modal preview saja — preview dari preview mengganti isi.
+   HP rapi: modal preview maks 920px, frame/gambar maks 62dvh
+   di HP, tombol kaki melipat penuh.
+6. Tanpa perubahan skema/matriks/angka/scope; `APP_VERSION`
+   v1.83 → v1.84 satu sumber. Tanpa Playwright.
+- Uji: `node tools/test-v184.mjs` — hasil persis di laporan
+  paket; kunci APP_VERSION test lama + kunci nama unduhan
+  dokumen umum test-v180 disesuaikan.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

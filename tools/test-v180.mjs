@@ -32,9 +32,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v1.83',
+cek('APP_VERSION tepat satu definisi = v1.84',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.83';"));
+  && app.includes("const APP_VERSION = 'v1.84';"));
 cek('definisi v1.80 di AGENTS.md sesudah v1.79, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.80') > agents.indexOf('## Definisi v1.79')
   && agents.indexOf('## Definisi v1.80') < agents.indexOf('## Sebelum push'));
@@ -184,10 +184,10 @@ cek('detail bukti: label jenis + Unduh, tanpa nama file mentah',
   segBukti.includes("baris('Foto pelaksanaan tugas', pel.foto)")
   && segBukti.includes("baris('Surat tugas', pel.surat_srikandi")
   && segBukti.includes("baris('Laporan Litmas draft', pel.laporan_draft")
-  && segBukti.includes('>Unduh</a>') && !segBukti.includes('nama_asli'));
+  && segBukti.includes("tombolPreviewHTML(dok.download_url, 'Unduh'") && !segBukti.includes('nama_asli')); // v1.84 preview dulu
 cek('Profil tab Litmas bukti tanpa nama file; tab Dokumen jenis bukti tanpa nama mentah',
   app.includes("Bukti pelaksanaan: foto ${l.pelaksanaan.foto ? '✓' : 'belum ada'}")
-  && app.includes("['Foto Bukti Pelaksanaan', 'Surat Tugas Srikandi', 'Laporan Litmas Draft'].includes(d.jenis) ? '' : esc(d.nama_asli)"));
+  && !app.includes('nama_asli')); // v1.84 nama mentah hilang dari semua permukaan
 cek('Alur timeline bukti + Langkah Tugas + tab Anev tanpa nama file mentah',
   !app.includes('b.dokumen_nama') && !app.includes('pel.foto.nama_asli')
   && !app.includes('pel.surat_srikandi.nama_asli')
@@ -214,9 +214,9 @@ cek('checklist + field sudah ada: tombol Unduh, tanpa nama file mentah',
   srv.includes("unduh_url: foto ? '/api/dokumen/' + foto.id + '/download' : null")
   && srv.includes("unduh_url: surat ? '/api/dokumen/' + surat.id + '/download' : null")
   && srv.includes("unduh_url: draft ? '/api/dokumen/' + draft.id + '/download' : null")
-  && app.includes('c.unduh_url ? ` <a class="ghost sm btn-link" href="${esc(c.unduh_url)}"')
-  && app.includes("sudah ada ✓ <a href=\"${esc(pel.foto.download_url)}\"")
-  && app.includes("sudah ada ✓ <a href=\"${esc(pel.surat_srikandi.download_url)}\""));
+  && app.includes('tombolPreviewHTML(c.unduh_url') // v1.84 preview dulu
+  && app.includes("sudah ada ✓ ${tombolPreviewHTML(pel.foto.download_url")
+  && app.includes("sudah ada ✓ ${tombolPreviewHTML(pel.surat_srikandi.download_url")); // v1.84 preview dulu
 cek('detail Litmas tanpa blok Bukti Pelaksanaan; Alur tetap',
   (app.match(/buktiPelaksanaanBacaSajaHTML\(l\)/g) || []).length === 1 // definisi saja
   && app.includes('buktiPelaksanaanBacaSajaHTML({ pk_id: a.pk_id, pelaksanaan: a.pelaksanaan })'));
@@ -265,8 +265,8 @@ cek('Detail Tugas tanpa tombol apa pun (footer kosong, tanpa sprint/Profil/Alur/
   && !segDetailTugas.includes("show('profil'") && !segDetailTugas.includes("show('alur'")
   && segDetailTugas.includes('checklistTugasHTML(t)'));
 cek('checklist Detail Tugas: tombol Unduh, tanpa nama file mentah',
-  segChecklist.includes('c.unduh_url ? ` <a class="ghost sm btn-link" href="${esc(c.unduh_url)}"')
-  && segChecklist.includes('⬇ Unduh</a>')
+  segChecklist.includes('tombolPreviewHTML(c.unduh_url')
+  && segChecklist.includes("'⬇ Unduh'") // v1.84 preview dulu
   && !segChecklist.includes('nama_asli') && !segDetailTugas.includes('nama_asli'));
 cek('aksi tugas tetap di tabel Tugas Saya (Mulai/Unggah/Detail/sprint)',
   segAksiTabel.includes('openMulaiTugasModal') && segAksiTabel.includes('openLangkahTugasModal')
@@ -277,7 +277,7 @@ cek('draft aktif tanpa nama file; revisi kembali anev sama tercatat',
   && srv.includes('kembali ke pemeriksa yang sama: ${pemeriksa.nama}')
   && !srv.includes('diunggah oleh ${req.user.nama} (${req.file.originalname})'));
 cek('Diskusi Anev draft cukup versi + Unduh laporan; timeline tanpa nama file',
-  app.includes('Laporan Litmas draft: <b>versi ${esc(l.pelaksanaan.versi_draft || 1)}</b> <a href="${esc(l.pelaksanaan.laporan_draft.download_url)}" target="_blank" rel="noopener">⬇ Unduh laporan</a></p>')
+  app.includes("tombolPreviewHTML(l.pelaksanaan.laporan_draft.download_url, '⬇ Unduh laporan'") // v1.84 preview dulu
   && !app.includes('Laporan Litmas draft aktif')
   && app.includes(".replace(/\\s*\\([^)]*\\.(?:pdf|docx?|jpe?g|png)\\)/gi, '')")
   && (srv.match(/menggantikan \(\?:file aktif\|draft\) sebelumnya/g) || []).length === 2);
@@ -471,8 +471,9 @@ try {
     unduhDraft.cd.includes('Laporan Litmas Draft - 1801-Lit.PB-10-XII-2026 - 2026-12-16.docx')
     && !unduhDraft.cd.includes('draft-mentah'), unduhDraft.cd);
   const unduhUmum = await namaUnduhan(dokUmum);
-  cek('dokumen umum nama unduhan tetap nama aslinya',
-    unduhUmum.cd.includes('umum-mentah-180.pdf'), unduhUmum.cd);
+  cek('dokumen umum nama unduhan rapi jenis+nomor+tanggal (v1.84, bukan nama mentah)',
+    unduhUmum.cd.includes('Dokumen Lain - 1801-Lit.PB-10-XII-2026 - 2026-12-16.pdf')
+    && !unduhUmum.cd.includes('umum-mentah'), unduhUmum.cd);
   const detLitA = (await api(sv.base, admin.cookie, 'GET', `/api/litmas/${lA}`)).json;
   const ceklisA = ((detLitA.pelaksanaan || {}).checklist || []);
   const urlCek = (kode) => (ceklisA.find(c => c.kode === kode) || {}).unduh_url;

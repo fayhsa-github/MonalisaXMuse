@@ -25,9 +25,9 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi + statis tombol sprint ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.83',
+cek('APP_VERSION tepat satu definisi = v1.84',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.83';"));
+  && app.includes("const APP_VERSION = 'v1.84';"));
 cek('definisi v1.74 di AGENTS.md sebelum Sebelum push',
   agents.indexOf('## Definisi v1.74') >= 0
   && agents.indexOf('## Definisi v1.74') < agents.indexOf('## Sebelum push')
@@ -38,8 +38,8 @@ cek('satu tombol: ada URL -> <a href sprint.url target _blank> label DRAFT/TERBI
   && fnSprint.includes('if (sprint && sprint.url)')
   && fnSprint.includes('<a class="ghost sm noprint btnlike" href="${esc(sprint.url)}" target="_blank" rel="noopener"')
   && fnSprint.includes("const label = 'Surat Perintah (Sprint) ' + status;"));
-cek('belum ada URL -> halaman sprint existing (jujur, tanpa link palsu)',
-  fnSprint.includes("window.open('/api/litmas/${litmasId}/sprint','_blank')")
+cek('belum ada URL -> halaman sprint existing via preview modal (v1.84; URL Google Docs tetap langsung)',
+  fnSprint.includes('data-preview-url="/api/litmas/${litmasId}/sprint"')
   && !fnSprint.includes('docs.google'));
 cek('label terlarang hilang dari tombol + UI: Sprint Lokal/Buka Draft Sprint',
   !/Sprint Lokal|Buka [Dd]raft [Ss]print/.test(app)
