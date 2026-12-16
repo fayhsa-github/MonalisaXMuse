@@ -4377,6 +4377,123 @@ membuka Wizard Registrasi terisi data klien/penjamin/layanan.
   paket; regresi wizard/peran/ubah assign terkait + kunci
   APP_VERSION test lama disesuaikan.
 
+## Definisi v1.83 — Badge Tugas PK = Progres Litmas di Semua Permukaan (APP_VERSION v1.83)
+
+Screenshot Fayhsa 17 Des 2026: kartu Tugas PK "Laksanakan
+Litmas PB, PK Ahmad Saipulloh, Tenggat 22 Des 2026" ber-badge
+"Tugas Selesai" padahal Litmas belum final Srikandi (laporan
+final belum ter-upload) — melanggar aturan v1.77 (Selesai hanya
+sesudah PDF laporan final Srikandi ter-upload) dan tidak
+konsisten dengan Tugas PK terkait Profil 360 v1.80 yang sudah
+berlabel progres Litmas.
+1. **Akar masalah**: kartu itu adalah kartu Tugas PK di Detail
+   Registrasi. Server `klienDetail` sudah membawa
+   `progres_litmas_label`/`status_tampilan` sejak v1.80, tetapi
+   render Detail Registrasi mengabaikannya dan membaca status
+   tugas tersimpan mentah (`tugasStatusBadge(t.status)`).
+   Permukaan lain yang sama: tabel Tugas Saya, modal Detail
+   Tugas, dan tabel Tugas PK pejabat (badge status tersimpan,
+   walau `GET /api/tugas` sudah menurunkan SELESAI→DIPROSES
+   untuk tugas ber-`litmas_id`); kedudukan episode Litmas di
+   Detail Registrasi + daftar layanan wizard juga masih
+   berlabel status tersimpan "Aktif", bukan progres Litmas
+   seperti Profil 360. Beranda/dashboard pejabat bersih
+   (hanya tugas BARU + badge urgensi, tanpa badge status).
+2. **Satu sumber server** `tampilanTugasV183` +
+   `litmasUntukTugasV183`: Litmas episode tugas dikenali dari
+   tautan langsung `litmas_id`, atau episode yang sama lewat
+   alur kedudukan/registrasi tugas itu (tugas lama bisa hanya
+   membawa kedudukan/registrasi; layanan lain di bawah
+   registrasi yang sama tidak ketempelan Litmas sebelahnya),
+   atau kedudukan episode Litmas seprogram terbaru klien.
+   Label = progres Litmas `labelProgresLitmasV180` (tahap
+   Monitoring: Pelaksanaan PK/Anev/Antrean Sidang TPP/Sidang
+   TPP/Litmas Final Pengiriman Srikandi/…); "Alur Selesai"
+   hanya sesudah PDF laporan final Srikandi ter-upload
+   (`laporanFinalTeruploadV177`), dan status turunan tugas
+   SELESAI tersimpan sebelum itu tampil DIPROSES. Dipakai
+   `klienDetail` (Profil 360 + Detail Registrasi),
+   `GET /api/tugas` (Tugas Saya + Tugas PK pejabat; membawa
+   `progres_litmas_label`/`status_tampilan`/`status_turunan`/
+   `status_tersimpan`/`litmas_episode_id`, pelaksanaan +
+   nomor/status Litmas dari episode yang sama), dan
+   `GET /api/tugas/:id`.
+3. **Satu pintu badge UI** `tugasBadgeHTML(t)`: ada
+   `progres_litmas_label` → badge progres itu (info, hijau
+   hanya Alur Selesai); tugas tanpa Litmas tetap badge status
+   tugas (Tugas Baru/Diproses/Selesai). Dipakai kartu Tugas PK
+   Detail Registrasi, tabel Tugas Saya, modal Detail Tugas,
+   tabel Tugas PK pejabat, dan Tugas PK terkait Profil 360 —
+   tidak ada lagi permukaan membaca `tugasStatusBadge(t.status)`
+   mentah. Baris tahap/pelaksanaan di bawah badge tidak
+   mengulang label progres yang sama; "Selesai <tanggal>"
+   hanya tampil sesudah Alur Selesai (atau tugas non-Litmas
+   selesai). Kedudukan di Detail Registrasi + daftar layanan
+   wizard (mode normal + Ubah Data v1.82) memakai
+   `labelStatusKedudukan` yang sama dengan Profil 360.
+   Tambahan Fayhsa 17 Des 2026 (Layanan/Kedudukan Litmas PB
+   masih berlabel Aktif): kedudukan episode Litmas berstatus
+   tersimpan Aktif TIDAK PERNAH berlabel "Aktif" di permukaan
+   mana pun — termasuk klien ber-keaktifan aktif. Server
+   `labelKedudukanLitmasV183` memastikan
+   `status_label_turunan` tidak kosong (Litmas lewat alur
+   kedudukan/tugas kedudukan/alur registrasi kedudukan ini/
+   seprogram terbaru, label `progresLitmasV183` bergerbang
+   final v1.77, cadangan "Pelaksanaan PK" bila baris Litmas
+   tidak ada), dan `labelStatusKedudukan` UI mengembalikan
+   label progres/cadangan itu sebelum cabang keaktifan aktif.
+4. **Nomor registrasi standar semua permukaan** (tambahan
+   Fayhsa 17 Des 2026): nomor tampil selalu format standar
+   `NNNN/KODE/BULAN_ROMAWI/TAHUN` bila nomor resminya ada;
+   nomor lama asli berkode (PB/CB/dsb.) tetap apa adanya; REG
+   lama dipetakan ke format standar khusus tampilan
+   (`petakanRegLamaV183` server + cermin `petakanRegLamaUI`):
+   urut = digit sesudah `REG-YYYY-` (nol depan dibuang, minimal
+   4 digit, digit utuh dipertahankan anti-tabrakan), kode
+   DW/AN/AB dari kategori (AB hanya terbukti <12 tahun/program
+   ANAK_DI_BAWAH_12 pola v1.36), bulan romawi dari tgl_daftar
+   (cadangan created_at klien, lalu Januari), tahun dari nomor
+   REG — cth REG-2026-053490 Dewasa daftar Des 2026 tampil
+   53490/DW/XII/2026. Server melengkapi `no_registrasi_tampil`
+   di semua respons API (satu pintu middleware, sumber
+   kategori/tanggal dari baris klien pemilik nomor) dan
+   `noRegTampil` UI memakainya, jadi nomor sama di Beranda,
+   Daftar Klien, Profil 360, Registrasi/wizard, Litmas, Tugas
+   Saya/Tugas PK, Monitoring/Alur, Buku Register, Izin/
+   Pengawasan/Pendampingan, Data Perlu Perbaikan, cetak, dan
+   WhatsApp penunjukan. Data lama TIDAK diubah: nilai
+   tersimpan, ekspor/impor, dan pencarian nomor REG/lama tetap
+   membaca nilai asli; pencarian nomor hasil pemetaan di
+   Daftar Klien ikut menemukan kliennya. Nomor terpetakan
+   adalah label tampilan, bukan nomor resmi terbit generator
+   v1.36.
+5. **Menu Registrasi: kartu statistik + filter pencarian**
+   (tambahan Fayhsa 17 Des 2026): di bawah kartu langkah, tiga
+   kartu statistik dari baris daftar yang sama (scope server):
+   Kategori Klien (Dewasa/Anak/tanpa kategori-belum terikat),
+   Penjamin (ada penjamin aktif/belum ada/dilewati), dan Jenis
+   Layanan (rincian per jenis ter-assign + Belum assign).
+   Baris rincian kartu bisa diklik jadi filter (klik lagi
+   melepas). Toolbar menambah filter Kategori Klien, Penjamin,
+   dan Jenis Layanan di samping langkah/jenis masuk; kotak cari
+   mencari klien (nama + nomor asli/terpetakan), penjamin
+   (nama/hubungan), dan layanan (jenis/program) sekaligus.
+   Server `GET /api/registrasi` membawa `klien_kategori`,
+   `penjamin_nama/hubungan/status`, `layanan_jenis/program`
+   (kedudukan registrasi, cadangan alur episode) per baris dan
+   menerima query `kategori/penjamin/layanan/q` dengan definisi
+   yang sama; sel Klien tabel menampilkan kategori + layanan +
+   penjamin. Scope peran tidak berubah.
+6. Tanpa perubahan skema/matriks/angka dan tanpa mengubah
+   data/status tersimpan apa pun (murni label turunan saat
+   dibaca; filter status Tugas Saya/Tugas PK tetap membaca
+   status tersimpan, badge-nya yang turunan). Posisi/alur
+   tidak diubah manual. `APP_VERSION` v1.82 → v1.83 satu
+   sumber. Tanpa Playwright.
+- Uji: `node tools/test-v183.mjs` — hasil persis di laporan
+  paket; regresi v177/v180/v182 + kunci APP_VERSION test lama
+  disesuaikan.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

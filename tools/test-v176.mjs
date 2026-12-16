@@ -26,9 +26,9 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.82',
+cek('APP_VERSION tepat satu definisi = v1.83',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.82';"));
+  && app.includes("const APP_VERSION = 'v1.83';"));
 cek('definisi v1.76 di AGENTS.md, v1.75 tetap terbaca',
   agents.indexOf('## Definisi v1.75') >= 0
   && agents.indexOf('## Definisi v1.76') > agents.indexOf('## Definisi v1.75')
@@ -108,6 +108,10 @@ cek('CSS HP: kolom Litmas/Tenggat digabung, tabel tidak melebar',
     const daysUntil = () => -2;
     const noRegTampil = (t) => t.no_registrasi || '';
     const tugasStatusBadge = (s) => '<span class="badge">' + s + '</span>';
+    // v1.83 — badge satu pintu: progres Litmas bila ada, selain itu status.
+    const tugasBadgeHTML = (t) => t.progres_litmas_label
+      ? '<span class="badge info">' + t.progres_litmas_label + '</span>'
+      : tugasStatusBadge(t.status_turunan || t.status);
     const sprintButtonsHTML = () => '<button>Surat Perintah (Sprint) DRAFT</button>';
     const emptyState = () => '<p>kosong</p>';
     let TGS = { status: '' };
@@ -510,7 +514,7 @@ try {
   console.log('== Cek cepat permukaan tersaji ==');
   const appJs = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v1.77 tanpa teks ≤2026, ada tab Riwayat + tabel tugas',
-    appJs.includes("const APP_VERSION = 'v1.82';") && !appJs.includes('≤2026')
+    appJs.includes("const APP_VERSION = 'v1.83';") && !appJs.includes('≤2026')
     && appJs.includes('Riwayat Anev') && appJs.includes('tugas-tabel'));
 } finally { await sv.berhenti(); }
 

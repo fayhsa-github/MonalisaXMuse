@@ -3874,6 +3874,120 @@ function labelProgresLitmasV180(l) {
     return peta[pel.tahap] || pel.label || null;
   } catch (e) { return null; }
 }
+// v1.83 — Litmas episode tugas: tautan langsung litmas_id, atau
+// episode yang sama lewat alur kedudukan/registrasi tugas ini
+// (tugas lama bisa hanya membawa kedudukan/registrasi), atau
+// kedudukan episode Litmas seprogram terbaru klien. Tanpa ini
+// tugas ber-status tersimpan SELESAI yang Litmas-nya belum final
+// Srikandi tampil "Tugas Selesai" di permukaan yang membaca
+// status tugas mentah (kartu Tugas PK Detail Registrasi).
+function litmasUntukTugasV183(t) {
+  if (!t) return null;
+  try {
+    if (t.litmas_id) {
+      const l = db.prepare('SELECT * FROM litmas WHERE id=?').get(t.litmas_id);
+      if (l) return l;
+    }
+    let litmasId = null;
+    if (t.kedudukan_id) {
+      const a = db.prepare(`SELECT litmas_id FROM alur_kasus
+        WHERE kedudukan_id IN (?, ?||'.0') AND litmas_id IS NOT NULL
+        ORDER BY id DESC LIMIT 1`).get(sid(t.kedudukan_id), sid(t.kedudukan_id));
+      if (a) litmasId = a.litmas_id;
+    }
+    if (!litmasId && t.registrasi_id) {
+      const reg = db.prepare('SELECT kedudukan_id FROM registrasi WHERE id=?').get(t.registrasi_id);
+      const kedReg = reg && reg.kedudukan_id ? Number(reg.kedudukan_id) : null;
+      // Layanan lain di bawah registrasi yang sama tidak ketempelan
+      // Litmas layanan sebelahnya (pola penunjukan v1.58).
+      if (!t.kedudukan_id || (kedReg && Number(t.kedudukan_id) === kedReg)) {
+        const a = db.prepare(`SELECT litmas_id FROM alur_kasus
+          WHERE registrasi_id IN (?, ?||'.0') AND litmas_id IS NOT NULL
+            AND (kedudukan_id IS NULL OR ? IS NULL OR kedudukan_id IN (?, ?||'.0'))
+          ORDER BY id DESC LIMIT 1`).get(sid(t.registrasi_id), sid(t.registrasi_id),
+          t.kedudukan_id ? sid(t.kedudukan_id) : null, sid(t.kedudukan_id), sid(t.kedudukan_id));
+        if (a) litmasId = a.litmas_id;
+      }
+    }
+    if (litmasId) {
+      const l = db.prepare('SELECT * FROM litmas WHERE id=?').get(litmasId);
+      if (l && Number(l.klien_id) === Number(t.klien_id)) return l;
+    }
+    if (t.kedudukan_id) {
+      const ked = db.prepare('SELECT * FROM kedudukan_hukum WHERE id=?').get(t.kedudukan_id);
+      if (ked && String(ked.jenis || '').startsWith('Litmas')) {
+        return db.prepare(`SELECT * FROM litmas
+          WHERE klien_id IN (?, ?||'.0') AND jenis_litmas=? AND arsip_pada IS NULL
+          ORDER BY id DESC LIMIT 1`).get(sid(t.klien_id), sid(t.klien_id), ked.program) || null;
+      }
+    }
+  } catch (e) { /* fakta belum lengkap: tanpa label progres */ }
+  return null;
+}
+// v1.83 — tampilan tugas satu sumber semua permukaan: tugas
+// episode Litmas berlabel progres Litmas (labelProgresLitmasV180),
+// dan "Selesai/Alur Selesai" hanya sesudah PDF laporan final
+// Srikandi ter-upload (v1.77) — status tersimpan SELESAI sebelum
+// itu tampil DIPROSES + progresnya, tanpa mengubah data tersimpan.
+// v1.83 — label progres satu Litmas dengan gerbang final v1.77:
+// "Alur Selesai" hanya sesudah PDF laporan final ter-upload.
+function progresLitmasV183(lit) {
+  if (!lit) return null;
+  if (laporanFinalTeruploadV177(lit.id)) return 'Alur Selesai';
+  let progres = labelProgresLitmasV180(lit);
+  if (!progres || progres === 'Alur Selesai') {
+    try {
+      const pel = statusPelaksanaanLitmas(lit);
+      const peta = { BELUM_DIMULAI: 'Usulan Masuk', PELAKSANAAN: 'Pelaksanaan PK',
+        BUKTI_LENGKAP: 'Pelaksanaan PK', LITMAS_SELESAI_DRAFT: 'Litmas Selesai Draft',
+        ANEV: 'Anev', PERLU_PERBAIKAN: 'Anev', ANTRIAN_TPP: 'Antrean Sidang TPP',
+        SIDANG_TPP: 'Sidang TPP', SELESAI: 'Litmas Final Pengiriman Srikandi' };
+      progres = peta[pel.tahap] || 'Pelaksanaan PK';
+    } catch (e) { progres = 'Pelaksanaan PK'; }
+  }
+  return progres;
+}
+function tampilanTugasV183(t) {
+  const lit = litmasUntukTugasV183(t);
+  if (!lit) return { litmas: null, progres_litmas_label: null, status_turunan: t.status };
+  const selesaiFinal = laporanFinalTeruploadV177(lit.id);
+  return { litmas: lit, progres_litmas_label: progresLitmasV183(lit),
+    status_turunan: (t.status === 'SELESAI' && !selesaiFinal) ? 'DIPROSES' : t.status };
+}
+// v1.83 (tambahan Fayhsa: Layanan/Kedudukan Litmas PB masih
+// berlabel Aktif) — label kedudukan episode Litmas tidak pernah
+// kosong: Litmas dikenali lewat alur kedudukan, tugas kedudukan,
+// alur registrasi kedudukan ini, atau Litmas seprogram terbaru;
+// labelnya progresLitmasV183, cadangan 'Pelaksanaan PK' bila
+// baris Litmas-nya memang tidak ada (data lama).
+function labelKedudukanLitmasV183(x, litmasRows) {
+  if (!x || !String(x.jenis || '').startsWith('Litmas')) return null;
+  const dariRows = (id) => (litmasRows || []).find(
+    l => String(l.id) === String(id).replace(/\.0$/, '')) || null;
+  let lit = null;
+  try {
+    const a = db.prepare(`SELECT litmas_id FROM alur_kasus
+      WHERE kedudukan_id IN (?, ?||'.0') AND litmas_id IS NOT NULL
+      ORDER BY id DESC LIMIT 1`).get(sid(x.id), sid(x.id));
+    if (a) lit = dariRows(a.litmas_id);
+    if (!lit) {
+      const t = db.prepare(`SELECT litmas_id FROM tugas_pk
+        WHERE kedudukan_id IN (?, ?||'.0') AND litmas_id IS NOT NULL
+        ORDER BY id DESC LIMIT 1`).get(sid(x.id), sid(x.id));
+      if (t) lit = dariRows(t.litmas_id);
+    }
+    if (!lit) {
+      const a2 = db.prepare(`SELECT ak.litmas_id FROM alur_kasus ak
+        JOIN registrasi r ON r.id=ak.registrasi_id
+        WHERE r.kedudukan_id IN (?, ?||'.0') AND ak.litmas_id IS NOT NULL
+          AND (ak.kedudukan_id IS NULL OR ak.kedudukan_id IN (?, ?||'.0'))
+        ORDER BY ak.id DESC LIMIT 1`).get(sid(x.id), sid(x.id), sid(x.id), sid(x.id));
+      if (a2) lit = dariRows(a2.litmas_id);
+    }
+  } catch (e) { /* lanjut cadangan seprogram */ }
+  if (!lit) lit = (litmasRows || []).find(l => l.jenis_litmas === x.program) || null;
+  return lit ? progresLitmasV183(lit) : 'Pelaksanaan PK';
+}
 function alurView(a) {
   if (!a) return null;
   a = proyeksiAlur(a);
@@ -4358,6 +4472,42 @@ function butuhPerhatianAlur(user) {
   }
   return out;
 }
+// v1.83 — nomor registrasi tampil di SEMUA respons API: setiap
+// objek baris yang membawa nomor klien (no_registrasi/
+// klien_no_registrasi/no_register_lama/klien_no_register_lama)
+// dilengkapi no_registrasi_tampil hasil noRegTampilServer
+// (standar resmi / nomor lama asli / REG lama terpetakan format
+// standar). Satu pintu di sini supaya tidak ada permukaan yang
+// tertinggal menampilkan REG mentah; nilai tersimpan di payload
+// tidak diubah. Objek tanpa nomor klien tidak disentuh.
+app.use('/api', (req, res, next) => {
+  const jsonAsli = res.json.bind(res);
+  res.json = (payload) => {
+    try {
+      const terlihat = new Set();
+      const cache = new Map();
+      const jalan = (v, dalam) => {
+        if (!v || typeof v !== 'object' || dalam > 12 || terlihat.has(v)) return;
+        terlihat.add(v);
+        if (Array.isArray(v)) { v.forEach(x => jalan(x, dalam + 1)); return; }
+        const punyaNomor = ['no_registrasi', 'klien_no_registrasi', 'no_register_lama', 'klien_no_register_lama']
+          .some(kunci => v[kunci] !== undefined && v[kunci] !== null && String(v[kunci]).trim() !== '');
+        if (punyaNomor && !v.no_registrasi_tampil) {
+          const kunciCache = [v.no_register_lama, v.klien_no_register_lama, v.no_registrasi, v.klien_no_registrasi]
+            .map(x => String(x || '')).join('|');
+          if (!cache.has(kunciCache)) cache.set(kunciCache, noRegTampilServer(v));
+          const tampil = cache.get(kunciCache);
+          if (tampil) v.no_registrasi_tampil = tampil;
+        }
+        Object.values(v).forEach(x => jalan(x, dalam + 1));
+      };
+      jalan(payload, 0);
+    } catch (e) { /* tampilan nomor tidak boleh menggagalkan respons */ }
+    return jsonAsli(payload);
+  };
+  next();
+});
+
 // ---------- Endpoint Hak Akses (v1.7) ----------
 // Matriks lengkap — HANYA Admin TU (keputusan Fayhsa 2 Des 2026;
 // Kepala pun tidak boleh mengubah hak akses).
@@ -6232,16 +6382,78 @@ function nomorRegisterResmi(v) {
   const m = POLA_NOMOR_REGISTER_RESMI.exec(String(v || '').trim().toUpperCase());
   return m ? { urut: Number(m[1]), kode: m[2], bulan: m[3], tahun: Number(m[4]) } : null;
 }
-// v1.80 — cermin server noRegTampil UI: nomor standar resmi tampil
-// bila ada, sesudahnya nomor lama, REG- mentah hanya bila hanya itu.
+// v1.83 (tambahan Fayhsa) — REG lama dipetakan ke format standar
+// NNNN/KODE/BULAN_ROMAWI/TAHUN khusus TAMPILAN; data tersimpan
+// tidak diubah/dirusak (no_registrasi/no_register_lama utuh,
+// ekspor/impor/pencarian nomor lama tetap membaca nilai asli).
+// Pemetaan deterministik dari nomor REG itu sendiri + kategori/
+// tanggal daftar klien: urut = digit sesudah REG-YYYY- (nol depan
+// dibuang, minimal 4 digit, digit utuh dipertahankan supaya tidak
+// bertabrakan antar klien), kode DW/AN/AB dari kategori (AB hanya
+// terbukti <12 tahun / program ANAK_DI_BAWAH_12, pola v1.36),
+// bulan romawi dari tgl_daftar (cadangan created_at klien, lalu
+// Januari), tahun dari nomor REG. Contoh: REG-2026-053490 klien
+// Dewasa daftar Des 2026 -> 53490/DW/XII/2026.
+function petakanRegLamaV183(reg, sumber = {}) {
+  const m = /^REG-(\d{4})-(.+)$/i.exec(String(reg || '').trim());
+  if (!m) return null;
+  const tahun = m[1];
+  const digit = m[2].replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+  const urut = (digit || String(sumber.klien_id || sumber.id || '0').replace(/\D/g, '') || '0')
+    .padStart(4, '0');
+  const kategori = sumber.kategori || sumber.klien_kategori || null;
+  const tglSumber = sumber.tgl_daftar || sumber.klien_tgl_daftar
+    || sumber.created_at || sumber.klien_created_at || null;
+  let kode = 'DW';
+  if (kategori === 'Anak') {
+    kode = 'AN';
+    const program = String(sumber.jenis_program || sumber.klien_jenis_program || '').toUpperCase();
+    if (program === 'ANAK_DI_BAWAH_12') kode = 'AB';
+    else if (sumber.tgl_lahir && tglSumber) {
+      const usia = hitungUsia(sumber.tgl_lahir, String(tglSumber).slice(0, 10));
+      if (usia != null && usia < 12) kode = 'AB';
+    }
+  }
+  const mm = /^(\d{4})-(\d{2})/.exec(String(tglSumber || ''));
+  const bulan = mm && Number(mm[2]) >= 1 && Number(mm[2]) <= 12
+    ? BULAN_ROMAWI[Number(mm[2]) - 1] : 'I';
+  return `${urut}/${kode}/${bulan}/${tahun}`;
+}
+// Sumber kategori/tanggal untuk pemetaan: baris itu sendiri bila
+// membawa, selain itu baris klien pemilik nomor REG tersebut —
+// supaya nomor tampil SAMA di semua permukaan (daftar, tugas,
+// alur, registrasi, cetak, WhatsApp), bukan tergantung field
+// yang kebetulan dibawa endpoint-nya.
+function sumberPetakanRegV183(k, reg) {
+  if ((k.kategori || k.klien_kategori) && (k.tgl_daftar || k.klien_tgl_daftar || k.created_at || k.klien_created_at)) return k;
+  try {
+    const row = db.prepare(`SELECT kategori, tgl_lahir, jenis_program, tgl_daftar, created_at
+      FROM klien WHERE no_registrasi=? OR no_register_lama=? LIMIT 1`).get(reg, reg);
+    if (row) return { ...row, ...k, kategori: k.kategori || k.klien_kategori || row.kategori,
+      tgl_daftar: k.tgl_daftar || k.klien_tgl_daftar || row.tgl_daftar,
+      created_at: k.created_at || k.klien_created_at || row.created_at,
+      tgl_lahir: k.tgl_lahir || row.tgl_lahir,
+      jenis_program: k.jenis_program || k.klien_jenis_program || row.jenis_program };
+  } catch (e) { /* tabel belum siap: pakai baris apa adanya */ }
+  return k;
+}
+// v1.80/v1.83 — cermin server noRegTampil UI: nomor standar resmi
+// tampil bila ada di kolom mana pun; sesudahnya nomor lama asli
+// (berkode PB/CB/dsb. tetap apa adanya); REG lama dipetakan ke
+// format standar tampilan; selain itu nilai apa adanya.
 function noRegTampilServer(k) {
   if (!k) return '';
+  if (k.no_registrasi_tampil) return String(k.no_registrasi_tampil);
   const kandidat = [k.no_register_lama, k.klien_no_register_lama,
     k.no_registrasi, k.klien_no_registrasi]
     .map(v => (v === undefined || v === null ? '' : String(v).trim()))
     .filter(Boolean);
-  return kandidat.find(v => nomorRegisterResmi(v))
-    || kandidat.find(v => !/^REG-/i.test(v)) || kandidat[0] || '';
+  const standar = kandidat.find(v => nomorRegisterResmi(v));
+  if (standar) return standar.toUpperCase();
+  const lama = kandidat.find(v => !/^REG-/i.test(v));
+  if (lama) return lama;
+  const reg = kandidat[0] || '';
+  return petakanRegLamaV183(reg, sumberPetakanRegV183(k, reg)) || reg;
 }
 // Kode kategori nomor resmi. AB hanya bila terbukti di bawah 12 tahun:
 // kategori Anak + usia < 12 dari tgl_lahir pada tanggal registrasi,
@@ -7313,7 +7525,18 @@ app.get('/api/klien', requireAuth, (req, res) => {
   const s = klienScope(req.user);
   const q = (req.query.q || '').trim();
   let where = s.where, params = [...s.params];
-  if (q) { where += ' AND (k.nama LIKE ? OR k.no_registrasi LIKE ? OR k.no_register_lama LIKE ?)'; params.push(`%${q}%`, `%${q}%`, `%${q}%`); }
+  if (q) {
+    where += ' AND (k.nama LIKE ? OR k.no_registrasi LIKE ? OR k.no_register_lama LIKE ?';
+    params.push(`%${q}%`, `%${q}%`, `%${q}%`);
+    // v1.83 — cari nomor hasil pemetaan REG (53490/DW/XII/2026)
+    // menemukan klien REG-2026-053490-nya.
+    const petaQ = /^(\d{4,})\/(?:AN|AB|DW)\/(?:I|II|III|IV|V|VI|VII|VIII|IX|X|XI|XII)\/(\d{4})$/i.exec(q);
+    if (petaQ) {
+      where += " OR (k.no_registrasi LIKE ? AND k.no_registrasi LIKE ?)";
+      params.push(`REG-${petaQ[2]}-%`, `%${petaQ[1].replace(/^0+(?=\d)/, '')}`);
+    }
+    where += ')';
+  }
   // v1.24 — filter ?status= (status tersimpan) DIHAPUS: status tersimpan
   // bukan lagi sumber tampilan/hitungan. Filter keaktifan turunan
   // (?keaktifan=aktif/belum_aktif/berakhir, di bawah) adalah penggantinya.
@@ -7984,20 +8207,9 @@ function klienDetail(k, user) {
       tahap_turunan: x.tahap_turunan,
       tgl_akhir_turunan: tglAkhirTurunan,
       status_turunan: berakhirTurunan ? 'Berakhir' : (x.status || 'Aktif'),
-      // v1.80 — episode Litmas: label = progres Litmas tertaut
-      // (alur kedudukan ini, cadangan Litmas seprogram terbaru).
-      status_label_turunan: (() => {
-        if (!String(x.jenis || '').startsWith('Litmas')) return null;
-        let lit = null;
-        try {
-          const a = db.prepare(`SELECT litmas_id FROM alur_kasus
-            WHERE kedudukan_id IN (?, ?||'.0') AND litmas_id IS NOT NULL
-            ORDER BY id DESC LIMIT 1`).get(String(x.id), String(x.id));
-          if (a) lit = litmasRows.find(l => String(l.id) === String(a.litmas_id).replace(/\.0$/, '')) || null;
-        } catch (e) { /* abaikan */ }
-        if (!lit) lit = litmasRows.find(l => l.jenis_litmas === x.program) || null;
-        return lit ? labelProgresLitmasV180(lit) : null;
-      })(),
+      // v1.80/v1.83 — episode Litmas: label = progres Litmas
+      // tertaut, tidak pernah kosong/'Aktif' (labelKedudukanLitmasV183).
+      status_label_turunan: labelKedudukanLitmasV183(x, litmasRows),
       is_aktif_baru: kedudukanAktifBaru(x, k.status, terdaftarDetail, tglAkhirTurunan) ? 1 : 0,
       dasar_hukum_jenis: reg ? reg.dasar_hukum_jenis : null,
       dasar_hukum_nomor: reg ? reg.dasar_hukum_nomor : null,
@@ -8037,16 +8249,18 @@ function klienDetail(k, user) {
   const fotoKlien = fotoKlienViewV159(k);
   const tugasDetail = db.prepare(`SELECT t.*, u.nama AS pk_nama FROM tugas_pk t LEFT JOIN users u ON u.id=t.pk_id WHERE t.klien_id=? AND (t.litmas_id IS NULL OR NOT EXISTS (SELECT 1 FROM litmas la WHERE la.id=CAST(t.litmas_id AS INTEGER) AND la.arsip_pada IS NOT NULL)) AND (t.kedudukan_id IS NULL OR NOT EXISTS (SELECT 1 FROM kedudukan_hukum kha WHERE kha.id=CAST(t.kedudukan_id AS INTEGER) AND kha.arsip_pada IS NOT NULL)) ORDER BY t.id DESC`).all(id)
     .map(t => { const sifat = sifatTugasDari(t);
-      // v1.80 — tugas Litmas: status tampil = progres Litmas,
+      // v1.80/v1.83 — tugas Litmas: status tampil = progres Litmas,
       // 'Selesai' hanya sesudah laporan final Srikandi ter-upload
       // (label Alur Selesai dari progres), walau status tersimpan
       // tugas sudah SELESAI lebih dulu.
-      const litTugas = t.litmas_id
-        ? litmasRows.find(l => String(l.id) === String(t.litmas_id).replace(/\.0$/, '')) : null;
-      const progresTugas = litTugas ? labelProgresLitmasV180(litTugas) : null;
+      // v1.83 — progres dari episode Litmas tugas ini (termasuk
+      // tautan kedudukan/registrasi), satu sumber tampilanTugasV183.
+      const tampilanTugas = tampilanTugasV183(t);
+      const progresTugas = tampilanTugas.progres_litmas_label;
       return { ...t, sifat_tugas: sifat,
         sifat_label: sifat === 'AD_HOC' ? 'Ad-hoc (non-layanan, riwayat)' : 'Penunjukan PK (layanan)',
-        status_tampilan: progresTugas || t.status,
+        status_turunan: tampilanTugas.status_turunan,
+        status_tampilan: progresTugas || tampilanTugas.status_turunan,
         progres_litmas_label: progresTugas };
     });
   // v1.80 — PK Profil 360: pk_id klien bisa kosong padahal PK
@@ -14950,9 +15164,33 @@ app.get('/api/registrasi', requireAuth, (req, res) => {
   // proyeksi di bawah), bukan cermin tersimpan.
   if (req.query.jenis_masuk) { where += ' AND r.jenis_masuk = ?'; params.push(req.query.jenis_masuk); }
   const q = (req.query.q || '').trim();
-  if (q) { where += ' AND (k.nama LIKE ? OR k.no_registrasi LIKE ? OR r.pemohon LIKE ?)'; params.push(`%${q}%`, `%${q}%`, `%${q}%`); }
-  const sql = `SELECT r.*, k.nama AS klien_nama, k.no_registrasi AS klien_no_registrasi, k.no_register_lama AS klien_no_register_lama, k.kategori AS klien_kategori
-    FROM registrasi r LEFT JOIN klien k ON k.id=r.klien_id WHERE (r.klien_id IS NULL OR k.arsip_pada IS NULL) AND ${where} ORDER BY r.id DESC`;
+  // v1.83 (tambahan Fayhsa) — menu Registrasi: tiap baris membawa
+  // kategori klien, penjamin aktif, dan jenis layanan episode ini
+  // untuk kartu statistik + filter pencarian klien/penjamin/
+  // layanan. Scope baris tidak berubah (join hanya mengikuti
+  // klien/kedudukan baris yang sudah lolos scope di atas).
+  const layananJenisSQL = `COALESCE(kh.jenis, (SELECT kh2.jenis FROM alur_kasus a183
+      JOIN kedudukan_hukum kh2 ON kh2.id=a183.kedudukan_id
+      WHERE a183.registrasi_id=r.id AND kh2.arsip_pada IS NULL
+      ORDER BY a183.id DESC LIMIT 1))`;
+  const layananProgramSQL = `COALESCE(kh.program, (SELECT kh2.program FROM alur_kasus a183
+      JOIN kedudukan_hukum kh2 ON kh2.id=a183.kedudukan_id
+      WHERE a183.registrasi_id=r.id AND kh2.arsip_pada IS NULL
+      ORDER BY a183.id DESC LIMIT 1))`;
+  if (q) {
+    where += ` AND (k.nama LIKE ? OR k.no_registrasi LIKE ? OR k.no_register_lama LIKE ?
+      OR r.pemohon LIKE ? OR pj.nama LIKE ? OR ${layananJenisSQL} LIKE ?)`;
+    params.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`);
+  }
+  const sql = `SELECT r.*, k.nama AS klien_nama, k.no_registrasi AS klien_no_registrasi, k.no_register_lama AS klien_no_register_lama, k.kategori AS klien_kategori,
+      pj.nama AS penjamin_nama, pj.hubungan AS penjamin_hubungan,
+      ${layananJenisSQL} AS layanan_jenis, ${layananProgramSQL} AS layanan_program
+    FROM registrasi r LEFT JOIN klien k ON k.id=r.klien_id
+    LEFT JOIN kedudukan_hukum kh ON kh.id=r.kedudukan_id AND kh.arsip_pada IS NULL
+    LEFT JOIN penjamin pj ON pj.id=(SELECT p2.id FROM penjamin p2
+      WHERE p2.klien_id=r.klien_id AND p2.status='Aktif' AND p2.arsip_pada IS NULL
+      ORDER BY p2.id DESC LIMIT 1)
+    WHERE (r.klien_id IS NULL OR k.arsip_pada IS NULL) AND ${where} ORDER BY r.id DESC`;
   let semua = dedupeRegistrasiEpisodeV159(db.prepare(sql).all(...params).map(r => ({ ...registrasiTampil(r) }))); // v1.59 satu episode satu baris; kartu UI menghitung dari baris ini
   // v1.59 — baris Ditolak pelimpahan lama tanpa nama klien tidak
   // tampil di daftar biasa (mengotori antrean + ringkasan); riwayat
@@ -14963,6 +15201,17 @@ app.get('/api/registrasi', requireAuth, (req, res) => {
   }
   if (req.query.tahap === 'DITERIMA') semua = semua.filter(r => ['DITERIMA', 'VERIFIKASI_DOKUMEN'].includes(r.tahap));
   else if (req.query.tahap) semua = semua.filter(r => r.tahap === req.query.tahap);
+  // v1.83 — filter statistik Registrasi (kategori klien /
+  // penjamin / jenis layanan), definisi sama dengan kartu UI.
+  semua = semua.map(r => ({ ...r,
+    penjamin_status: r.penjamin_nama ? 'ADA' : (r.penjamin_dilewati ? 'DILEWATI' : 'BELUM'),
+    layanan_jenis: r.layanan_jenis || 'Belum assign' }));
+  if (req.query.kategori) {
+    semua = semua.filter(r => req.query.kategori === 'TANPA'
+      ? !r.klien_kategori : r.klien_kategori === req.query.kategori);
+  }
+  if (req.query.penjamin) semua = semua.filter(r => r.penjamin_status === req.query.penjamin);
+  if (req.query.layanan) semua = semua.filter(r => r.layanan_jenis === req.query.layanan);
   const total = semua.length;
   let rows = semua;
   if (!(req.query.page == null && req.query.limit == null)) {
@@ -16492,10 +16741,11 @@ function dataPesanLitmas(litmas, pk) {
   return {
     namaPk: pk ? pk.nama : '',
     noRegister: litmas ? (litmas.no_permintaan || '—') : '—',
-    // v1.36 — nomor registrasi resmi klien (bila ada) ikut tampil di
-    // pengingat WhatsApp; klien lama tanpa nomor resmi tidak berubah.
-    noRegisterKlien: klien && nomorRegisterResmi(klien.no_register_lama || klien.no_registrasi)
-      ? (klien.no_register_lama || klien.no_registrasi) : null,
+    // v1.36/v1.83 — nomor registrasi standar klien ikut tampil di
+    // pengingat WhatsApp (REG lama terpetakan format standar).
+    noRegisterKlien: klien && (nomorRegisterResmi(klien.no_register_lama || klien.no_registrasi)
+      || /^REG-\d{4}-/i.test(String(klien.no_registrasi || '')))
+      ? noRegTampilServer(klien) : null,
     namaWbp: klien ? klien.nama : null,
     jenisLabel: litmas ? labelJenisLitmas(litmas.jenis_litmas) : null,
     jenisKelamin: klien ? klien.jenis_kelamin : null,
@@ -17772,15 +18022,24 @@ app.get('/api/tugas', requireAuth, (req, res) => {
   rows = rows.map(t => {
     const litT = t.litmas_id ? db.prepare('SELECT id, sprint_url FROM litmas WHERE id=?').get(t.litmas_id) : null;
     const sifat = sifatTugasDari(t);
-    const litRow166 = t.litmas_id ? db.prepare('SELECT * FROM litmas WHERE id=?').get(t.litmas_id) : null;
-    const tugasStatusTurunan177 = (t.status === 'SELESAI' && litRow166
-      && litmasPunyaTugasV177(litRow166) && !litmasSelesaiFinalV177(litRow166)) ? 'DIPROSES' : t.status;
+    // v1.83 — Litmas episode tugas (langsung/kedudukan/registrasi)
+    // + label progres satu sumber, sama dengan Profil 360/Detail
+    // Registrasi; status tersimpan SELESAI sebelum laporan final
+    // Srikandi ter-upload tampil DIPROSES (v1.77), bukan Selesai.
+    const tampilanTugas = tampilanTugasV183(t);
+    const litRow166 = tampilanTugas.litmas;
+    const tugasStatusTurunan177 = tampilanTugas.status_turunan;
     return { ...t, status: tugasStatusTurunan177,
+      status_tersimpan: t.status,
+      status_turunan: tugasStatusTurunan177,
+      progres_litmas_label: tampilanTugas.progres_litmas_label,
+      status_tampilan: tampilanTugas.progres_litmas_label || tugasStatusTurunan177,
+      litmas_episode_id: litRow166 ? litRow166.id : null,
       tgl_selesai: tugasStatusTurunan177 === 'SELESAI' ? t.tgl_selesai : null,
-      sifat_tugas: sifat, sifat_label: sifat === 'AD_HOC' ? 'Ad-hoc (non-layanan, riwayat)' : 'Penunjukan PK (layanan)', pengingat_terakhir: pengingatTerakhirUntukTugas(t.id), sprint: sprintView(litT), fonnte_aktif: fonnteAktif() ? 1 : 0,
+      sifat_tugas: sifat, sifat_label: sifat === 'AD_HOC' ? 'Ad-hoc (non-layanan, riwayat)' : 'Penunjukan PK (layanan)', pengingat_terakhir: pengingatTerakhirUntukTugas(t.id), sprint: sprintView(litT || litRow166), fonnte_aktif: fonnteAktif() ? 1 : 0,
       pelaksanaan: litRow166 ? statusPelaksanaanLitmas(litRow166) : null,
       litmas_no_permintaan: litRow166 ? litRow166.no_permintaan : null,
-      litmas_status: litRow166 ? statusLitmasTurunanV177(litRow166) : null }; // v1.77
+      litmas_status: litRow166 ? statusLitmasTurunanV177(litRow166) : null }; // v1.77/v1.83
   });
   res.json(pagedResult(req, rows, total));
 });
@@ -17923,7 +18182,14 @@ app.get('/api/tugas/:id', requireAuth, (req, res) => {
     if ((kArsip && kArsip.arsip_pada) || (lArsip && lArsip.arsip_pada)) return res.status(404).json({ error: 'Tugas tidak ditemukan' });
   }
   if (req.user.peran === 'PK' && t.pk_id !== req.user.id) return res.status(403).json({ error: 'Tugas ini bukan milik Anda' });
-  res.json(t);
+  // v1.83 — label progres Litmas turunan yang sama dengan daftar.
+  const tampilanTugas = tampilanTugasV183(t);
+  res.json({ ...t, status: tampilanTugas.status_turunan, status_tersimpan: t.status,
+    status_turunan: tampilanTugas.status_turunan,
+    progres_litmas_label: tampilanTugas.progres_litmas_label,
+    status_tampilan: tampilanTugas.progres_litmas_label || tampilanTugas.status_turunan,
+    litmas_episode_id: tampilanTugas.litmas ? tampilanTugas.litmas.id : null,
+    tgl_selesai: tampilanTugas.status_turunan === 'SELESAI' ? t.tgl_selesai : null });
 });
 app.put('/api/tugas/:id', requireAuth, (req, res) => {
   const t = db.prepare('SELECT * FROM tugas_pk WHERE id=?').get(req.params.id);

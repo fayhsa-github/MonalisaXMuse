@@ -32,9 +32,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v1.82',
+cek('APP_VERSION tepat satu definisi = v1.83',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.82';"));
+  && app.includes("const APP_VERSION = 'v1.83';"));
 cek('definisi v1.80 di AGENTS.md sesudah v1.79, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.80') > agents.indexOf('## Definisi v1.79')
   && agents.indexOf('## Definisi v1.80') < agents.indexOf('## Sebelum push'));
@@ -296,8 +296,8 @@ cek('standar di no_registrasi mengalahkan REG- di nomor lama',
   unit.noRegTampil({ no_registrasi: '0008/DW/XII/2026', no_register_lama: 'REG-2026-1' }) === '0008/DW/XII/2026');
 cek('nomor lama tampil bila itu yang ada',
   unit.noRegTampil({ no_registrasi: 'REG-2026-9', no_register_lama: 'PB.123/2025' }) === 'PB.123/2025');
-cek('hanya REG- tampil apa adanya jujur',
-  unit.noRegTampil({ no_registrasi: 'REG-2026-053490' }) === 'REG-2026-053490');
+cek('hanya REG- terpetakan format standar tampilan (v1.83)',
+  unit.noRegTampil({ no_registrasi: 'REG-2026-053490' }) === '53490/DW/I/2026');
 cek('bentuk join klien_no_* sama',
   unit.noRegTampil({ klien_no_registrasi: 'REG-1', klien_no_register_lama: '0001/AN/I/2026' }) === '0001/AN/I/2026');
 cek('kedudukan Litmas belum aktif = progres, bukan Aktif',
