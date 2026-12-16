@@ -325,6 +325,24 @@ CREATE TABLE IF NOT EXISTS sidang_klien (
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 
+-- v1.81 — absensi + tanggapan PK atas Berita Acara Sidang TPP
+-- (berita acara khusus Operator Sidang TPP/Admin TU; satu baris
+-- per PK per sidang: Hadir = tanggapan + tanda tangan canvas,
+-- Tidak Hadir = alasan tanpa tanggapan/TTD).
+CREATE TABLE IF NOT EXISTS sidang_tpp_tanggapan_pk (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  sidang_id INTEGER NOT NULL REFERENCES sidang_tpp(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  kehadiran TEXT CHECK (kehadiran IN ('Hadir','Tidak Hadir')),
+  tanggapan TEXT,
+  alasan_tidak_hadir TEXT,
+  tanda_tangan TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  UNIQUE (sidang_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_sidang_tanggapan_pk_sidang ON sidang_tpp_tanggapan_pk(sidang_id);
+
 CREATE TABLE IF NOT EXISTS asesmen_kerja (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,

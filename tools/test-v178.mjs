@@ -26,9 +26,9 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 console.log('== Sintaks + versi + definisi ==');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' }); cek('node --check public/app.js', true); }
 catch (e) { cek('node --check public/app.js', false, e.message); }
-cek('APP_VERSION tepat satu definisi = v1.80',
+cek('APP_VERSION tepat satu definisi = v1.81',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.80';"));
+  && app.includes("const APP_VERSION = 'v1.81';"));
 cek('definisi v1.78 di AGENTS.md sesudah v1.77, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.78') > agents.indexOf('## Definisi v1.77')
   && agents.indexOf('## Definisi v1.78') < agents.indexOf('## Sebelum push'));
@@ -126,7 +126,7 @@ vm.runInContext(app + `
   set FUNGSI_SAYA(v) { FUNGSI_SAYA = v; },
   bisaPutuskanSidangUI, keteranganKeputusanPesertaHTML };`, sandbox);
 const U = sandbox.__uji;
-cek('VM: APP_VERSION terbaca v1.80', U.APP_VERSION === 'v1.80');
+cek('VM: APP_VERSION terbaca v1.81', U.APP_VERSION === 'v1.81');
 
 // 1) Klik menu berurutan, lalu menu lama diklik lagi -> paling atas.
 await U.show('dashboard', undefined, { menu: true });

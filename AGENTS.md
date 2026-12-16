@@ -4195,6 +4195,135 @@ Tugas PK terkait berstatus Selesai sebelum final Srikandi).
   paket; regresi relevan + kunci APP_VERSION test lama
   disesuaikan.
 
+## Definisi v1.81 — Kartu Loading Menu di Atas Konten (APP_VERSION v1.81)
+
+Keluhan Fayhsa 16 Des 2026 malam: kartu loading particle
+MONALISA saat klik menu (v1.80 butir 16) posisinya di tengah
+layar; maunya di atas konten seperti loading dashboard.
+1. **Akar masalah**: overlay `#menuLoading` v1.80 adalah
+   `position:fixed;inset:0;display:grid;place-items:center`
+   berlatar terang tembus pandang sepenuh layar dengan kartu
+   selebar maks 420px di tengah vertikal+horizontal layar,
+   sedangkan kartu skeleton dashboard adalah kartu selebar
+   konten di puncak `main` (di bawah topbar, padding main
+   30px/28px desktop, 16px di HP ≤900px).
+2. **Posisi baru persis skeleton dashboard**: overlay tidak
+   lagi sepenuh layar dan tanpa latar dim; kartunya menempel
+   di bagian atas area konten, selebar konten `main`.
+   `posisikanLoadingMenu` (app.js) mengukur tiap menu diklik:
+   `top` = dasar topbar sticky + padding atas main, `left` =
+   tepi kiri main + padding kiri, `width` = lebar main
+   dikurangi padding kiri+kanan — jadi persis tempat + lebar
+   kartu skeleton dashboard di desktop maupun HP, termasuk
+   bila tinggi topbar berubah. Diukur ulang satu frame
+   sesudah tampil (sesudah scroll direset ke atas v1.78).
+   Tetap `position:fixed` supaya kartu terlihat di atas
+   konten walau navigasi datang dari posisi tergulir
+   (kembali/history). Cadangan CSS bila pengukuran gagal:
+   desktop `top:100px;left:256px` (sidebar 228 + padding 28)
+   lebar maks 1124px (1180 − 56), HP ≤900px `top:86px;
+   left:16px` selebar layar − 32px.
+3. **Skeleton seragam semua menu** (tambahan Fayhsa 16 Des
+   2026 malam dari screenshot): tiap menu diklik tampil
+   kartu particle di atas + skeleton di bawahnya seperti
+   dashboard. Isi overlay = `skeleton(3, true)` satu sumber
+   dengan skeleton dashboard (kartu particle + 3 kartu
+   skeleton), jadi skeleton tetap terlihat selama durasi
+   minimum walau menu cepat selesai render di bawahnya;
+   latar overlay hanya seluas tumpukan itu sewarna latar
+   halaman. Semua cabang menu/detail di `showIsi` (termasuk
+   Profil 360) memakai `skeleton(3)` yang sama — tidak ada
+   lagi `skeleton(2)` yang berbeda dari dashboard.
+4. **Perilaku v1.80 utuh**: animasi particle portrait +
+   shine + bilah progress yang sama, durasi minimum 650ms,
+   maks 8 detik, `pointer-events:none` (tidak menghalangi
+   klik/scroll), token urutan anti klik beruntun, particle
+   hanya di kartu overlay (tidak dobel skeleton), tidak
+   tampil selama loading awal/login, render ulang menu
+   sama/tab tanpa overlay, `prefers-reduced-motion` tanpa
+   durasi minimum + particle/shine/transisi mati, cetak
+   disembunyikan. Murni `public/app.js` + `public/style.css`;
+   tanpa perubahan server/skema/API/role/data/angka.
+   `APP_VERSION` v1.80 → v1.81 satu sumber. Tanpa Playwright.
+- Uji: `node tools/test-v181.mjs` — hasil persis di laporan
+  paket; regresi v178–v180 + kunci APP_VERSION test lama
+  disesuaikan (termasuk kunci CSS overlay v1.80 di
+  test-v180 yang memang berubah posisi).
+
+### Penyesuaian v1.81 — Berita Acara Sidang Khusus Operator + Absensi/Tanggapan PK + Rekap Cetak (APP_VERSION tetap v1.81)
+
+Screenshot Fayhsa 16 Des 2026 malam: textarea Berita Acara
+Sidang ("Ringkasan jalannya sidang, daftar hadir, dan
+keputusan yang diambil…"). Aturan Fayhsa: berita acara
+khusus Operator Sidang TPP yang menulis/mengedit; PK hanya
+bisa memberi tanggapan, bukan mengedit berita acara.
+Tambahan Fayhsa: tanggapan PK direkap Operator dan bisa
+dicetak; canvas tanda tangan PK disimpan; rekap tabel
+absensi peserta Sidang TPP seluruh PK berisi tanggapan +
+TTD; Hadir membuat tanggapan + TTD canvas, Tidak Hadir
+menulis alasan tanpa tanggapan/TTD.
+1. **Akar masalah**: gerbang edit berita acara sebenarnya
+   sudah Operator TPP/Admin TU sejak v1.66 (PUT
+   `/api/sidang/:id` + UI readonly), tetapi PK tetap melihat
+   textarea yang tampak bisa diedit tanpa penjelasan, dan
+   belum ada absensi/tanggapan/tanda tangan PK sama sekali.
+2. **Pilihan Admin TU**: tetap boleh menulis/mengedit berita
+   acara seperti Operator TPP — existing code memang
+   mengizinkan Admin TU mengelola sidang (jadwal v1.66,
+   keputusan v1.78 Admin TU cadangan operator), jadi
+   konsisten; teks UI/server menyebut "Operator Sidang
+   TPP/Admin TU". PK pemegang fungsi Operator tetap bisa
+   mengedit sebagai operator.
+3. **Absensi + tanggapan + TTD PK**: tabel baru
+   `sidang_tpp_tanggapan_pk` (migrasi v1.81 idempoten +
+   `db/schema.sql`), satu baris per PK per sidang (berita
+   acara per sidang, bukan per klien), upsert lewat
+   `PUT /api/sidang/:id/tanggapan-pk`. Hanya PK
+   peserta/penulis caseload pada jadwal itu
+   (pesertaSidangMilikPk: Litmas/klien pk_id dia atau tugas
+   Litmas tertaut dia) yang mengisi barisnya sendiri; PK
+   bukan peserta, Operator bukan peserta, Admin TU, dan
+   pejabat/Kepala ditolak 403 server (baca-saja/rekap).
+   **Hadir wajib tanggapan + tanda tangan canvas** (PNG
+   data URL tervalidasi magic bytes + batas ukuran,
+   tersimpan dan digambar kembali di canvas); **Tidak
+   Hadir wajib alasan, tanggapan/TTD dikosongkan server**
+   walau ikut terkirim. Isian serba kosong menghapus baris
+   sendiri; maks 5000 karakter; tercatat aktivitas.
+4. **Rekap Operator + cetak**: detail sidang membawa
+   `rekap_absensi_pk` = tabel absensi SELURUH PK peserta
+   jadwal itu (unik per PK dari Litmas/klien/tugas peserta,
+   termasuk yang **Belum mengisi**) berisi kehadiran,
+   tanggapan/alasan, tanda tangan, waktu isi — tampil di
+   kartu Berita Acara untuk Operator/Admin TU/pejabat/
+   Kepala, dan dicetak/diunduh lewat
+   `GET /api/sidang/:id/rekap-absensi-pk` (dokumen kop
+   Bapas A4 landscape, tombol Cetak Rekap Absensi; PK
+   peserta hanya barisnya sendiri, PK bukan peserta 403).
+5. **Tampilan + scope baca**: field server
+   `boleh_ubah_berita_acara`/`boleh_tanggapan_pk`/
+   `tanggapan_pk`/`kehadiran_saya`/`tanggapan_saya`/
+   `alasan_tidak_hadir_saya`/`tanda_tangan_saya` (satu
+   definisi gerbang dengan PUT). Operator/Admin TU:
+   textarea + Simpan Berita Acara + rekap. PK peserta:
+   berita acara teks baca-saja (bukan textarea) + form
+   Kehadiran Hadir/Tidak Hadir (Hadir: tanggapan + canvas
+   TTD jari/mouse + Hapus Tanda Tangan; Tidak Hadir:
+   alasan) tersimpan dan tampil kembali. Pejabat/Kepala:
+   baca-saja + rekap. PK non-Operator hanya melihat
+   barisnya sendiri; PK bukan peserta berita acara +
+   absensi tetap tersembunyi seperti sebelumnya. Laporan
+   Sidang memuat absensi/tanggapan tersaring scope yang
+   sama. Tanpa Playwright.
+- Uji: `node tools/test-v181.mjs` diperbarui (statis +
+  server sandbox: operator/Admin TU edit berita acara,
+  PK peserta/pejabat/Kepala/PK lain ditolak edit, Hadir
+  wajib tanggapan+TTD canvas PNG sah, Tidak Hadir wajib
+  alasan tanpa tanggapan/TTD tersimpan, rekap seluruh PK
+  termasuk Belum mengisi + cetak/unduh Operator/Kepala,
+  scope PK peserta/bukan peserta, restart DB) — hasil
+  persis di laporan paket; regresi Sidang TPP terkait.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

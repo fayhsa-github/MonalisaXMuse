@@ -4930,6 +4930,62 @@ function migrateV180() {
   } catch (e) { console.log('Migrasi v1.80 dilewati:', e.message); }
 }
 migrateV180();
+// v1.81 (penyesuaian) — absensi + tanggapan PK atas Berita Acara
+// Sidang TPP: berita acara ditulis/diedit khusus Operator Sidang
+// TPP (Admin TU cadangan operator, pola keputusan v1.78); PK
+// peserta/penulis mengisi kehadiran satu baris per PK per sidang:
+// Hadir = tanggapan + tanda tangan canvas wajib; Tidak Hadir =
+// alasan wajib tanpa tanggapan/TTD. Idempoten untuk DB lama
+// (termasuk tabel bentuk awal penyesuaian ini yang tanggapan-nya
+// NOT NULL — dibangun ulang, baris lama dipertahankan).
+function migrateV181() {
+  try {
+    db.exec(`CREATE TABLE IF NOT EXISTS sidang_tpp_tanggapan_pk (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      sidang_id INTEGER NOT NULL REFERENCES sidang_tpp(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      kehadiran TEXT CHECK (kehadiran IN ('Hadir','Tidak Hadir')),
+      tanggapan TEXT,
+      alasan_tidak_hadir TEXT,
+      tanda_tangan TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+      UNIQUE (sidang_id, user_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_sidang_tanggapan_pk_sidang
+      ON sidang_tpp_tanggapan_pk(sidang_id);`);
+    let cols = db.prepare('PRAGMA table_info(sidang_tpp_tanggapan_pk)').all();
+    const nama = cols.map(c => c.name);
+    if (!nama.includes('kehadiran')) db.exec("ALTER TABLE sidang_tpp_tanggapan_pk ADD COLUMN kehadiran TEXT CHECK (kehadiran IN ('Hadir','Tidak Hadir'))");
+    if (!nama.includes('alasan_tidak_hadir')) db.exec('ALTER TABLE sidang_tpp_tanggapan_pk ADD COLUMN alasan_tidak_hadir TEXT');
+    if (!nama.includes('tanda_tangan')) db.exec('ALTER TABLE sidang_tpp_tanggapan_pk ADD COLUMN tanda_tangan TEXT');
+    cols = db.prepare('PRAGMA table_info(sidang_tpp_tanggapan_pk)').all();
+    const colTanggapan = cols.find(c => c.name === 'tanggapan');
+    if (colTanggapan && colTanggapan.notnull) {
+      db.exec(`CREATE TABLE sidang_tpp_tanggapan_pk_baru (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sidang_id INTEGER NOT NULL REFERENCES sidang_tpp(id) ON DELETE CASCADE,
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        kehadiran TEXT CHECK (kehadiran IN ('Hadir','Tidak Hadir')),
+        tanggapan TEXT,
+        alasan_tidak_hadir TEXT,
+        tanda_tangan TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+        UNIQUE (sidang_id, user_id));
+      INSERT INTO sidang_tpp_tanggapan_pk_baru
+        (id,sidang_id,user_id,kehadiran,tanggapan,alasan_tidak_hadir,tanda_tangan,created_at,updated_at)
+        SELECT id,sidang_id,user_id,kehadiran,tanggapan,alasan_tidak_hadir,tanda_tangan,created_at,updated_at
+        FROM sidang_tpp_tanggapan_pk;
+      DROP TABLE sidang_tpp_tanggapan_pk;
+      ALTER TABLE sidang_tpp_tanggapan_pk_baru RENAME TO sidang_tpp_tanggapan_pk;
+      CREATE INDEX IF NOT EXISTS idx_sidang_tanggapan_pk_sidang
+        ON sidang_tpp_tanggapan_pk(sidang_id);`);
+      console.log('Migrasi v1.81: tanggapan PK boleh kosong (Tidak Hadir)');
+    }
+  } catch (e) { console.log('Migrasi v1.81 tanggapan PK dilewati:', e.message); }
+}
+migrateV181();
 
 // ---------- Helpers ----------
 const PERAN_LABEL = { KEPALA: 'Kepala Bapas', KASI: 'Kasi Bimbingan Klien', KASUBSI_REGISTRASI: 'Kasubsi Registrasi', KASUBSI_BIMKEMAS: 'Kasubsi Bimbingan Klien', KASUBSI_BIMKER: 'Kasubsi Bimbingan Kerja', PK: 'Pembimbing Kemasyarakatan', ADMIN_TU: 'Admin TU' };
@@ -10702,6 +10758,107 @@ async function bacaPdfSurat(filePath) {
 function adalahOperatorTpp(user) {
   return !!user && (user.peran === 'ADMIN_TU' || punyaFungsi(user.id, 'OPERATOR_TPP'));
 }
+// v1.81 — Berita Acara Sidang khusus Operator Sidang TPP yang
+// menulis/mengedit (Admin TU cadangan operator, konsisten pola
+// keputusan v1.78 + jadwal v1.66 — existing code memang mengizinkan
+// Admin TU mengelola sidang). PK peserta/penulis caseload-nya pada
+// jadwal ini hanya memberi tanggapan (satu per PK per sidang);
+// pejabat/Kepala/Admin TU membaca tanggapan, tidak menulisnya.
+// PK pemegang fungsi Operator yang juga peserta tetap boleh
+// menanggapi sebagai PK peserta; PK bukan peserta ditolak server.
+function pkPesertaSidang(userId, sidangId) {
+  const rows = db.prepare(`SELECT sk.litmas_id, k.pk_id AS klien_pk_id,
+      l.pk_id AS litmas_pk_id
+    FROM sidang_klien sk
+    JOIN klien k ON CAST(k.id AS INTEGER)=CAST(sk.klien_id AS INTEGER)
+    LEFT JOIN litmas l ON CAST(l.id AS INTEGER)=CAST(sk.litmas_id AS INTEGER)
+    WHERE sk.sidang_id IN (?, ?||'.0')`).all(sid(sidangId), sid(sidangId));
+  return rows.some(it => pesertaSidangMilikPk(it, userId));
+}
+function bolehTanggapanPkSidang(user, sidangId) {
+  return !!user && user.peran === 'PK' && pkPesertaSidang(user.id, sidangId);
+}
+// Daftar tanggapan tersaring scope: Operator/Admin TU/pejabat
+// melihat semua; PK non-Operator hanya tanggapannya sendiri
+// (tanggapan PK lain tidak bocor); PK bukan peserta tidak melihat
+// apa pun. Tabel mungkin belum ada di DB sangat lama sebelum
+// migrasi jalan — baca gagal = daftar kosong, bukan error.
+function tanggapanPkUntukUser(user, sidangId) {
+  let rows = [];
+  try {
+    rows = db.prepare(`SELECT t.id, t.sidang_id, t.user_id, t.kehadiran,
+        t.tanggapan, t.alasan_tidak_hadir, t.tanda_tangan,
+        t.created_at, t.updated_at, u.nama AS pk_nama
+      FROM sidang_tpp_tanggapan_pk t
+      LEFT JOIN users u ON CAST(u.id AS INTEGER)=CAST(t.user_id AS INTEGER)
+      WHERE CAST(t.sidang_id AS INTEGER)=CAST(? AS INTEGER)
+      ORDER BY t.updated_at, t.id`).all(sid(sidangId));
+  } catch (e) { return []; }
+  if (user.peran !== 'PK' || punyaFungsi(user.id, 'OPERATOR_TPP')) return rows;
+  return rows.filter(r => idKan(r.user_id) === idKan(user.id));
+}
+// v1.81 — rekap absensi peserta Sidang TPP SELURUH PK peserta
+// jadwal ini (unik per PK: penulis Litmas/klien peserta, atau PK
+// tugas Litmas tertaut), digabung isian kehadiran/tanggapan/TTD
+// atau alasan tidak hadir; PK yang belum mengisi tampil
+// 'Belum mengisi' supaya rekap Operator lengkap, bukan hanya
+// yang sudah menjawab. Scope sama tanggapanPkUntukUser: PK
+// non-Operator hanya barisnya sendiri.
+function rekapAbsensiPkSidang(user, sidangId) {
+  const peserta = db.prepare(`SELECT sk.litmas_id, k.pk_id AS klien_pk_id,
+      l.pk_id AS litmas_pk_id
+    FROM sidang_klien sk
+    JOIN klien k ON CAST(k.id AS INTEGER)=CAST(sk.klien_id AS INTEGER)
+    LEFT JOIN litmas l ON CAST(l.id AS INTEGER)=CAST(sk.litmas_id AS INTEGER)
+    WHERE sk.sidang_id IN (?, ?||'.0') ORDER BY sk.id`)
+    .all(sid(sidangId), sid(sidangId));
+  const pkIds = [];
+  const tambahPk = (v) => {
+    const id = idKan(v);
+    if (id && !pkIds.includes(id)) pkIds.push(id);
+  };
+  for (const it of peserta) {
+    tambahPk(it.litmas_pk_id); tambahPk(it.klien_pk_id);
+    if (it.litmas_id) {
+      try {
+        for (const t of db.prepare(`SELECT pk_id FROM tugas_pk
+          WHERE litmas_id IN (CAST(CAST(? AS INTEGER) AS TEXT),
+            CAST(CAST(? AS INTEGER) AS TEXT)||'.0')`)
+          .all(sid(it.litmas_id), sid(it.litmas_id))) tambahPk(t.pk_id);
+      } catch (e) { /* tugas tidak terbaca: PK peserta tetap dari Litmas/klien */ }
+    }
+  }
+  const isian = new Map(tanggapanPkUntukUser(
+    { ...user, peran: 'ADMIN_TU' }, sidangId)
+    .map(r => [idKan(r.user_id), r]));
+  let rows = pkIds.map(id => {
+    const u = db.prepare('SELECT nama FROM users WHERE CAST(id AS INTEGER)=CAST(? AS INTEGER)')
+      .get(id);
+    const t = isian.get(id) || null;
+    return { user_id: Number(id), pk_nama: (u && u.nama) || 'PK',
+      kehadiran: t ? (t.kehadiran || 'Hadir') : null,
+      tanggapan: t ? t.tanggapan : null,
+      alasan_tidak_hadir: t ? t.alasan_tidak_hadir : null,
+      tanda_tangan: t ? t.tanda_tangan : null,
+      updated_at: t ? t.updated_at : null,
+      status_absensi: t ? (t.kehadiran || 'Hadir') : 'Belum mengisi' };
+  }).sort((a, b) => String(a.pk_nama).localeCompare(String(b.pk_nama), 'id'));
+  if (user.peran === 'PK' && !punyaFungsi(user.id, 'OPERATOR_TPP')) {
+    rows = rows.filter(r => idKan(r.user_id) === idKan(user.id));
+  }
+  return rows;
+}
+// Tanda tangan canvas PK: hanya PNG data URL wajar (magic bytes
+// PNG sesudah decode, maks ±300KB) — bukan berkas/HTML kiriman.
+function tandaTanganPngSah(v) {
+  const m = /^data:image\/png;base64,([A-Za-z0-9+/=\s]+)$/.exec(String(v || ''));
+  if (!m || m[1].length > 400000) return false;
+  try {
+    const buf = Buffer.from(m[1], 'base64');
+    return buf.length > 8 && buf.length <= 300000
+      && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+  } catch (e) { return false; }
+}
 // v1.78 — SATU definisi gerbang Submit Keputusan per peserta,
 // dipakai PUT /api/sidang-klien/:id DAN field boleh_putuskan /
 // keterangan_keputusan di detail sidang, supaya tombol UI tidak
@@ -10922,7 +11079,25 @@ app.get('/api/sidang/:id', requireAuth, (req, res) => {
   const statusTurunan = statusSidangTurunan(s);
   const tampil = sidangViewV166(s);
   if (pkTersaring && !items.length) tampil.berita_acara = null;
+  // v1.81 — gerbang berita acara + tanggapan PK dari server (UI
+  // mengikuti field ini, penolakan PUT memakai definisi sama):
+  // ubah berita acara khusus Operator/Admin TU; tanggapan hanya
+  // PK peserta/penulis caseload pada jadwal ini.
+  const tanggapanPk = (pkTersaring && !items.length)
+    ? [] : tanggapanPkUntukUser(req.user, s.id);
+  const tanggapanSaya = tanggapanPk.find(
+    r => idKan(r.user_id) === idKan(req.user.id)) || null;
   res.json({ ...tampil, status_tersimpan: s.status, status: statusTurunan,
+    boleh_ubah_berita_acara: adalahOperatorTpp(req.user) ? 1 : 0,
+    boleh_tanggapan_pk: bolehTanggapanPkSidang(req.user, s.id) ? 1 : 0,
+    tanggapan_pk: tanggapanPk,
+    tanggapan_saya: tanggapanSaya ? (tanggapanSaya.tanggapan || '') : '',
+    kehadiran_saya: tanggapanSaya ? (tanggapanSaya.kehadiran || 'Hadir') : '',
+    alasan_tidak_hadir_saya: tanggapanSaya
+      ? (tanggapanSaya.alasan_tidak_hadir || '') : '',
+    tanda_tangan_saya: tanggapanSaya ? (tanggapanSaya.tanda_tangan || '') : '',
+    rekap_absensi_pk: (pkTersaring && !items.length)
+      ? [] : rekapAbsensiPkSidang(req.user, s.id),
     status_turunan: statusTurunan,
     jenis_sidang_label: jenisSidangLabelV152(s.jenis_sidang),
     items, jumlah_peserta: jumlahPeserta,
@@ -10932,8 +11107,14 @@ app.get('/api/sidang/:id', requireAuth, (req, res) => {
     finalisasi: finalisasiUntukUser(req.user, s.id, items) });
 });
 app.put('/api/sidang/:id', requireAuth, (req, res) => { // v1.66 metadata jadwal/berita acara hanya Operator TPP/Admin TU; pejabat baca, Kepala baca-saja
+  // v1.81 — Berita Acara Sidang khusus Operator Sidang TPP yang
+  // menulis/mengedit (Admin TU cadangan operator); PK peserta hanya
+  // memberi tanggapan lewat PUT /api/sidang/:id/tanggapan-pk.
   if (!adalahOperatorTpp(req.user)) {
-    return res.status(403).json({ error: 'Jadwal dan berita acara Sidang TPP dikelola Operator Sidang TPP — pejabat hanya melihat/monitoring, keputusan peserta dicatat Operator Sidang TPP' });
+    const ubahBa = req.body && Object.prototype.hasOwnProperty.call(req.body, 'berita_acara');
+    return res.status(403).json({ error: ubahBa
+      ? 'Berita Acara Sidang ditulis/diedit khusus Operator Sidang TPP — PK peserta hanya bisa memberi tanggapan, pejabat/Kepala baca-saja'
+      : 'Jadwal dan berita acara Sidang TPP dikelola Operator Sidang TPP — pejabat hanya melihat/monitoring, keputusan peserta dicatat Operator Sidang TPP' });
   }
   const s = db.prepare('SELECT * FROM sidang_tpp WHERE id=?').get(req.params.id);
   if (!s || (req.user.peran !== 'ADMIN_TU' && sidangPesertaTerarsip(s.id))) return res.status(404).json({ error: 'Sidang tidak ditemukan' });
@@ -10961,6 +11142,142 @@ app.put('/api/sidang/:id', requireAuth, (req, res) => { // v1.66 metadata jadwal
   }
   const baru = db.prepare('SELECT * FROM sidang_tpp WHERE id=?').get(s.id);
   res.json({ ok: true, status: statusTurunan, status_turunan: statusTurunan, ...sidangViewV166(baru) });
+});
+// v1.81 — absensi + tanggapan PK atas Berita Acara Sidang: hanya
+// PK peserta/penulis caseload pada jadwal ini yang mengisi
+// barisnya sendiri (satu per PK per sidang, upsert); Operator/
+// Admin TU/pejabat/Kepala baca-saja + rekap, PK bukan peserta
+// ditolak. Hadir wajib tanggapan + tanda tangan canvas PNG;
+// Tidak Hadir wajib alasan dan tanggapan/TTD dikosongkan server
+// (kiriman tanggapan/TTD pada Tidak Hadir tidak disimpan).
+// Isian serba kosong menghapus baris sendiri.
+app.put('/api/sidang/:id/tanggapan-pk', requireAuth, (req, res) => {
+  const s = db.prepare('SELECT * FROM sidang_tpp WHERE id=?').get(req.params.id);
+  if (!s || (req.user.peran !== 'ADMIN_TU' && sidangPesertaTerarsip(s.id))) {
+    return res.status(404).json({ error: 'Sidang tidak ditemukan' });
+  }
+  if (!bolehTanggapanPkSidang(req.user, s.id)) {
+    return res.status(403).json({ error: req.user.peran === 'PK'
+      ? 'Absensi/tanggapan Berita Acara Sidang hanya untuk PK peserta/penulis caseload pada jadwal ini'
+      : 'Absensi/tanggapan Berita Acara Sidang hanya diisi PK peserta — Operator Sidang TPP menulis berita acaranya dan merekap absensi, pejabat/Kepala/Admin TU baca-saja' });
+  }
+  const b = req.body || {};
+  const kehadiran = String(b.kehadiran || '').trim();
+  const tanggapan = String(b.tanggapan ?? '').trim();
+  const alasan = String(b.alasan_tidak_hadir ?? '').trim();
+  const tandaTangan = String(b.tanda_tangan || '').trim();
+  const sidangId = Number(idKan(s.id)), userId = Number(idKan(req.user.id));
+  if (!kehadiran && !tanggapan && !alasan && !tandaTangan) {
+    db.prepare(`DELETE FROM sidang_tpp_tanggapan_pk
+      WHERE CAST(sidang_id AS INTEGER)=? AND CAST(user_id AS INTEGER)=?`)
+      .run(sidangId, userId);
+    logAkt(null, req.user.id, 'Absensi PK Sidang TPP dihapus',
+      `Sidang ${s.no_sidang || s.id} (${s.tanggal}) — absensi/tanggapan PK ${req.user.nama} dihapus`);
+    return res.json({ ok: true, kehadiran_saya: '', tanggapan_saya: '',
+      alasan_tidak_hadir_saya: '', tanda_tangan_saya: '',
+      tanggapan_pk: tanggapanPkUntukUser(req.user, s.id),
+      rekap_absensi_pk: rekapAbsensiPkSidang(req.user, s.id) });
+  }
+  if (!['Hadir', 'Tidak Hadir'].includes(kehadiran)) {
+    return res.status(400).json({ error: 'Pilih kehadiran dulu: Hadir atau Tidak Hadir.' });
+  }
+  if (tanggapan.length > 5000 || alasan.length > 5000) {
+    return res.status(400).json({ error: 'Tanggapan/alasan terlalu panjang — ringkas maksimal 5000 karakter.' });
+  }
+  if (kehadiran === 'Hadir') {
+    if (!tanggapan) {
+      return res.status(400).json({ error: 'PK yang Hadir wajib mengisi tanggapan atas berita acara sidang.' });
+    }
+    if (!tandaTanganPngSah(tandaTangan)) {
+      return res.status(400).json({ error: 'PK yang Hadir wajib tanda tangan pada canvas tanda tangan.' });
+    }
+  } else if (!alasan) {
+    return res.status(400).json({ error: 'PK yang Tidak Hadir wajib menulis alasan tidak hadir.' });
+  }
+  const simpanTanggapan = kehadiran === 'Hadir' ? tanggapan : null;
+  const simpanAlasan = kehadiran === 'Tidak Hadir' ? alasan : null;
+  const simpanTtd = kehadiran === 'Hadir' ? tandaTangan : null;
+  db.prepare(`INSERT INTO sidang_tpp_tanggapan_pk
+      (sidang_id, user_id, kehadiran, tanggapan, alasan_tidak_hadir, tanda_tangan)
+    VALUES (?,?,?,?,?,?)
+    ON CONFLICT(sidang_id, user_id) DO UPDATE SET kehadiran=excluded.kehadiran,
+      tanggapan=excluded.tanggapan,
+      alasan_tidak_hadir=excluded.alasan_tidak_hadir,
+      tanda_tangan=excluded.tanda_tangan,
+      updated_at=datetime('now','localtime')`)
+    .run(sidangId, userId, kehadiran, simpanTanggapan, simpanAlasan, simpanTtd);
+  logAkt(null, req.user.id, 'Absensi PK Sidang TPP',
+    `Sidang ${s.no_sidang || s.id} (${s.tanggal}) — PK ${req.user.nama}: ${kehadiran}`
+    + (kehadiran === 'Hadir' ? ' + tanggapan + tanda tangan' : ' — alasan tersimpan'));
+  res.json({ ok: true, kehadiran_saya: kehadiran,
+    tanggapan_saya: simpanTanggapan || '',
+    alasan_tidak_hadir_saya: simpanAlasan || '',
+    tanda_tangan_saya: simpanTtd || '',
+    tanggapan_pk: tanggapanPkUntukUser(req.user, s.id),
+    rekap_absensi_pk: rekapAbsensiPkSidang(req.user, s.id) });
+});
+// v1.81 — rekap absensi peserta Sidang TPP seluruh PK peserta
+// (tabel tanggapan + tanda tangan / alasan tidak hadir), dicetak
+// Operator TPP. Scope: Operator/Admin TU/pejabat/Kepala semua PK;
+// PK peserta hanya barisnya sendiri; PK bukan peserta ditolak.
+app.get('/api/sidang/:id/rekap-absensi-pk', requireAuth, (req, res) => {
+  const s = db.prepare('SELECT * FROM sidang_tpp WHERE id=?').get(req.params.id);
+  if (!s) return res.status(404).send('Sidang tidak ditemukan');
+  if (req.user.peran === 'PK' && !punyaFungsi(req.user.id, 'OPERATOR_TPP')
+      && !pkPesertaSidang(req.user.id, s.id)) {
+    return res.status(403).send('Tidak berhak atas rekap absensi sidang ini');
+  }
+  const rows = rekapAbsensiPkSidang(req.user, s.id);
+  const tglFmt = (t) => t ? new Date(String(t).slice(0, 10) + 'T00:00:00')
+    .toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '-';
+  const hitung = (k) => rows.filter(r => r.status_absensi === k).length;
+  const baris = rows.map((r, i) => `<tr>
+    <td>${i + 1}</td>
+    <td><b>${escHtml(r.pk_nama || 'PK')}</b></td>
+    <td>${escHtml(r.status_absensi)}</td>
+    <td>${r.status_absensi === 'Hadir' ? escHtml(r.tanggapan || '-')
+      : r.status_absensi === 'Tidak Hadir'
+        ? 'Alasan: ' + escHtml(r.alasan_tidak_hadir || '-')
+        : '<span class="muted">Belum mengisi absensi/tanggapan</span>'}</td>
+    <td>${r.tanda_tangan && tandaTanganPngSah(r.tanda_tangan)
+      ? `<img class="ttd" src="${r.tanda_tangan}" alt="Tanda tangan ${escHtml(r.pk_nama || 'PK')}">`
+      : '-'}</td>
+    <td>${escHtml(String(r.updated_at || '-').slice(0, 16))}</td>
+  </tr>`).join('');
+  const html = `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">
+  <title>Rekap Absensi Peserta Sidang TPP ${escHtml(s.no_sidang || s.id)}</title>
+  <style>body{font-family:Georgia,serif;max-width:900px;margin:32px auto;padding:0 24px;color:#111}
+  h1{font-size:15px;text-align:center;margin:0;color:#0B1F3A}h2{font-size:17px;text-align:center;margin:14px 0 2px}
+  .sub{text-align:center;font-size:13px}hr{border:0;border-top:3px double #111;margin:10px 0 16px}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13px}
+  th,td{border:1px solid #999;padding:6px 8px;vertical-align:top;text-align:left}
+  th{background:#F6F9FC}.kv td{border:0;padding:3px 8px}.kv td:first-child{width:190px}
+  .ttd{max-width:180px;max-height:80px}.muted{color:#555}
+  @page{size:A4 landscape;margin:14mm 12mm}
+  tr{break-inside:avoid}thead{display:table-header-group}
+  @media print{body{margin:0;max-width:none;padding:0}.noprint{display:none!important}}</style></head><body>
+  <h1>${escHtml(INSTANSI.nama_panjang.toUpperCase())}</h1>
+  <p class="sub">${escHtml(INSTANSI.alamat_kop || INSTANSI.alamat_surat_tugas || '')}${INSTANSI.telepon ? ' • Telepon ' + escHtml(INSTANSI.telepon) : ''}</p><hr>
+  <h2>REKAP ABSENSI PESERTA SIDANG TPP</h2>
+  <p class="sub">MONALISA • ${escHtml(INSTANSI.nama)}</p>
+  <table class="kv"><tbody>
+    <tr><td>No sidang</td><td><b>${escHtml(s.no_sidang || '-')}</b></td></tr>
+    <tr><td>Tanggal / waktu</td><td>${escHtml(tglFmt(s.tanggal))}${s.waktu ? ' • ' + escHtml(s.waktu) + ' WIB' : ''}</td></tr>
+    <tr><td>Tempat / ruang</td><td>${escHtml(s.tempat || '-')}</td></tr>
+    <tr><td>Jenis sidang</td><td>${escHtml(jenisSidangLabelV152(s.jenis_sidang))}</td></tr>
+    <tr><td>Ringkasan absensi PK</td><td>PK peserta: ${rows.length} • Hadir: ${hitung('Hadir')} • Tidak Hadir: ${hitung('Tidak Hadir')} • Belum mengisi: ${hitung('Belum mengisi')}</td></tr>
+  </tbody></table>
+  ${s.berita_acara ? `<p><b>Berita acara:</b><br>${escHtml(s.berita_acara)}</p>` : ''}
+  <table><thead><tr><th>No</th><th>PK Peserta</th><th>Kehadiran</th><th>Tanggapan / Alasan Tidak Hadir</th><th>Tanda Tangan</th><th>Diisi</th></tr></thead>
+  <tbody>${baris || '<tr><td colspan="6">Belum ada PK peserta pada jadwal ini.</td></tr>'}</tbody></table>
+  <p class="muted">Berita acara ditulis Operator Sidang TPP; PK yang Hadir memberi tanggapan dan tanda tangan, PK yang Tidak Hadir menulis alasan tanpa tanggapan/tanda tangan.</p>
+  <p class="noprint" style="text-align:center"><button onclick="window.print()" style="padding:10px 22px;font-size:15px;cursor:pointer">🖨 Cetak Rekap Absensi</button></p>
+  </body></html>`;
+  if (req.query.unduh === '1') {
+    res.setHeader('Content-Disposition',
+      `attachment; filename="rekap-absensi-sidang-tpp-${String(s.no_sidang || s.id).replace(/[^A-Za-z0-9._-]/g, '_')}.html"`);
+  }
+  res.type('html').send(html);
 });
 // ---------- Finalisasi Laporan (endpoints) ----------
 app.get('/api/sidang/:id/finalisasi', requireAuth, (req, res) => {
@@ -11455,6 +11772,11 @@ app.get('/api/sidang/:id/laporan', requireAuth, (req, res) => {
   <table><thead><tr><th>No</th><th>Klien</th><th>Litmas / Usulan</th><th>PK</th><th>Keputusan</th><th>Catatan / Alasan</th></tr></thead>
   <tbody>${baris || '<tr><td colspan="6">Belum ada peserta terdaftar.</td></tr>'}</tbody></table>
   ${s.berita_acara ? `<p><b>Berita acara:</b><br>${escHtml(s.berita_acara)}</p>` : ''}
+  ${(() => { const tg = tanggapanPkUntukUser(req.user, s.id)
+      .filter(r => !pesertaId || idKan(r.user_id) === idKan((items[0] || {}).litmas_pk_id)
+        || idKan(r.user_id) === idKan((items[0] || {}).klien_pk_id));
+    return tg.length ? `<p><b>Absensi &amp; Tanggapan PK:</b></p><ul>${tg.map(r =>
+      `<li><b>${escHtml(r.pk_nama || 'PK')}</b> — ${escHtml(r.kehadiran || 'Hadir')} (${escHtml(String(r.updated_at || '').slice(0, 16))}): ${escHtml(r.kehadiran === 'Tidak Hadir' ? ('Alasan: ' + (r.alasan_tidak_hadir || '-')) : (r.tanggapan || '-'))}</li>`).join('')}</ul>` : ''; })()}
   <p class="muted">Keputusan di atas adalah keputusan Sidang TPP yang dicatat Operator TPP sesuai hasil sidang.</p>
   <div class="ttd"><div>${escHtml(INSTANSI.kota)}, ${escHtml(tglFmt(hariIniLocal()))}<br><b>Operator Sidang TPP</b><br><br><br><br>(........................)</div></div>
   <p class="noprint" style="text-align:center"><button onclick="window.print()" style="padding:10px 22px;font-size:15px;cursor:pointer">🖨 Cetak Laporan</button></p>

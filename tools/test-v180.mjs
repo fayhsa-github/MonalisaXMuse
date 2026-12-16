@@ -32,9 +32,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v1.80',
+cek('APP_VERSION tepat satu definisi = v1.81',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.80';"));
+  && app.includes("const APP_VERSION = 'v1.81';"));
 cek('definisi v1.80 di AGENTS.md sesudah v1.79, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.80') > agents.indexOf('## Definisi v1.79')
   && agents.indexOf('## Definisi v1.80') < agents.indexOf('## Sebelum push'));
@@ -52,16 +52,23 @@ cek('overlay hilang di finally (konten siap/gagal), durasi min + maks',
   app.includes('finally { if (sesi) selesaiLoadingMenu(sesi); }')
   && app.includes('const MENU_LOADING_MIN_MS = 650, MENU_LOADING_MAKS_MS = 8000;'));
 cek('kartu overlay sama seperti skeleton dashboard',
-  app.includes('class="card loading-logo menu-loading-kartu"')
-  && (app.match(/<b>MONALISA<\/b><p>Memuat data…<\/p>/g) || []).length === 2
-  && (app.match(/class="loading-progress"/g) || []).length === 2);
+  // v1.81: satu sumber skeleton(3, true) — kartu particle +
+  // skeleton di bawahnya, markup MONALISA/progress cukup sekali.
+  app.includes('ov.innerHTML = skeleton(3, true);')
+  && app.includes("kartuOverlay ? ' menu-loading-kartu' : ''")
+  && (app.match(/<b>MONALISA<\/b><p>Memuat data…<\/p>/g) || []).length === 1
+  && (app.match(/class="loading-progress"/g) || []).length === 1);
 cek('particle hanya kartu overlay saat tampil (tidak dobel skeleton)',
   app.includes("document.querySelector('#menuLoading.tampil .loading-logo-mark')"));
 cek('sesi berakhir menyembunyikan overlay menu',
   app.includes('sembunyikanLoadingMenu(menuLoadingSeq); // v1.80'));
 cek('CSS overlay tidak menghalangi, di bawah modal, cetak disembunyikan',
-  css180.includes('#menuLoading{position:fixed;inset:0;z-index:95;')
-  && css180.includes('pointer-events:none;transition:opacity .18s ease,visibility .18s}')
+  // v1.81: posisi pindah dari tengah layar (inset:0 + place-items
+  // center) ke atas area konten seperti skeleton dashboard.
+  css180.includes('#menuLoading{position:fixed;top:100px;left:calc(228px + 28px);')
+  && !css180.includes('#menuLoading{position:fixed;inset:0')
+  && css180.includes('pointer-events:none;')
+  && css180.includes('transition:opacity .18s ease,visibility .18s}')
   && css180.includes('#menuLoading{display:none!important}'));
 cek('reduced-motion: CSS tanpa transisi + JS tanpa durasi minimum',
   css180.includes('#menuLoading{transition:none}')
@@ -70,8 +77,11 @@ cek('definisi loading menu tercatat di AGENTS v1.80',
   agents.includes('**Animasi loading tiap klik menu**'));
 {
   // Unit helper asli dengan DOM/waktu stub (tanpa Playwright).
-  const seg = app.slice(app.indexOf('const MENU_LOADING_MIN_MS'),
-    app.indexOf('// v1.60 — animasi logo brand loading/login'));
+  // v1.81: tampilkanLoadingMenu memakai skeleton() asli.
+  const seg = app.slice(app.indexOf('function skeleton('),
+      app.indexOf('// v1.62 — particle portrait logo loading'))
+    + app.slice(app.indexOf('const MENU_LOADING_MIN_MS'),
+      app.indexOf('// v1.60 — animasi logo brand loading/login'));
   let reduced = false;
   const timers = [];
   const elemen = {};

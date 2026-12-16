@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.80';
+const APP_VERSION = 'v1.81';
 // v1.46 — identitas instansi (Multi-Bapas) dari config server
 // (window.INSTANSI, disajikan sebelum app.js; pola hari-libur-skb).
 // Semua teks/kop/footer/wilayah/peta membaca dari sini — tidak ada
@@ -1644,7 +1644,7 @@ function perbaruiKecamatanPenjamin(p) {
   if (info) info.textContent = w && w.kecamatan ? 'Kecamatan ' + w.kecamatan + (w.kota ? ' • ' + w.kota : '') + (w.provinsi ? ' • ' + w.provinsi : '') : 'Kecamatan terisi otomatis dari kelurahan.';
 }
 function setPage(title, sub) { $('#pageTitle').textContent = title; $('#pageSub').textContent = sub || ''; }
-function skeleton(n = 3) {
+function skeleton(n = 3, kartuOverlay = false) {
   // v1.59 — loading logo brand Monalisa (contoh disetujui Fayhsa):
   // logo asli masuk + napas halus + sapuan cahaya emas berulang
   // jelas (reveal loop) + bilah progress, TANPA cincin/lingkaran
@@ -1658,7 +1658,11 @@ function skeleton(n = 3) {
   // memudar dan berhenti total. Pemicu sesudah skeleton masuk
   // dokumen; hanya skeleton loading dalam aplikasi, loading/
   // login awal v1.60 tidak diubah.
-  const logo = `<div class="card loading-logo" role="status" aria-label="Memuat">
+  // v1.81 — kartuOverlay: kartu yang sama dipakai overlay
+  // loading klik menu (tampilkanLoadingMenu) supaya komposisi
+  // kartu particle di atas + skeleton di bawahnya SATU sumber
+  // dengan skeleton dashboard, seragam semua menu.
+  const logo = `<div class="card loading-logo${kartuOverlay ? ' menu-loading-kartu' : ''}" role="status" aria-label="Memuat">
     <div class="loading-logo-mark logo-brand-anim"><img src="logo-mark.svg" alt=""><span class="logo-shine" aria-hidden="true"></span></div>
     <div class="loading-logo-teks"><b>MONALISA</b><p>Memuat data…</p>
     <div class="loading-progress" aria-hidden="true"><span></span></div></div></div>`;
@@ -1790,8 +1794,36 @@ function pasangParticleLogo() {
 // tampil selama loading awal/login masih ada (LOADING_HIDDEN)
 // supaya tidak dobel. prefers-reduced-motion: tanpa durasi
 // minimum + particle/shine mati (CSS + efekParticleLogo).
+// v1.81 (Fayhsa 16 Des 2026 malam) — kartu loading menu di
+// bagian atas area konten seperti skeleton dashboard, bukan
+// di tengah layar: posisikanLoadingMenu mengukur topbar
+// (sticky) + main (padding + lebar konten) lalu menempelkan
+// kartu persis di tempat kartu skeleton dashboard berada,
+// selebar konten. Tetap fixed supaya terlihat walau halaman
+// sedang tergulir (klik menu lalu scroll ke atas v1.78);
+// diukur ulang satu frame sesudah tampil, sesudah scroll
+// direset showIsi. Gagal ukur = cadangan CSS di style.css.
 const MENU_LOADING_MIN_MS = 650, MENU_LOADING_MAKS_MS = 8000;
 let menuLoadingSeq = 0;
+function posisikanLoadingMenu(ov) {
+  try {
+    if (!ov || !ov.style || typeof document.querySelector !== 'function') return;
+    const main = document.querySelector('.app-main main');
+    const topbar = document.querySelector('.topbar');
+    if (!main || !topbar || typeof main.getBoundingClientRect !== 'function'
+      || typeof topbar.getBoundingClientRect !== 'function') return;
+    const rMain = main.getBoundingClientRect();
+    const rTop = topbar.getBoundingClientRect();
+    if (!rMain.width) return;
+    const cs = typeof getComputedStyle === 'function' ? getComputedStyle(main) : null;
+    const padAtas = cs ? parseFloat(cs.paddingTop) || 0 : 0;
+    const padKiri = cs ? parseFloat(cs.paddingLeft) || 0 : 0;
+    const padKanan = cs ? parseFloat(cs.paddingRight) || 0 : 0;
+    ov.style.top = Math.round(rTop.bottom + padAtas) + 'px';
+    ov.style.left = Math.round(rMain.left + padKiri) + 'px';
+    ov.style.width = Math.max(0, Math.round(rMain.width - padKiri - padKanan)) + 'px';
+  } catch (e) { /* posisi cadangan CSS tetap dipakai */ }
+}
 function tampilkanLoadingMenu() {
   const seq = ++menuLoadingSeq;
   let ov = document.getElementById('menuLoading');
@@ -1803,12 +1835,18 @@ function tampilkanLoadingMenu() {
     document.body.appendChild(ov);
   }
   // Kartu segar tiap navigasi: particle portrait jalan lagi.
-  ov.innerHTML = `<div class="card loading-logo menu-loading-kartu">
-    <div class="loading-logo-mark logo-brand-anim"><img src="logo-mark.svg" alt=""><span class="logo-shine" aria-hidden="true"></span></div>
-    <div class="loading-logo-teks"><b>MONALISA</b><p>Memuat data…</p>
-    <div class="loading-progress" aria-hidden="true"><span></span></div></div></div>`;
+  // v1.81 — isi overlay = skeleton(3) yang sama persis dengan
+  // dashboard: kartu particle di atas + 3 kartu skeleton di
+  // bawahnya, seragam tiap menu diklik (konten render paralel
+  // di bawahnya, skeleton tetap terlihat selama durasi
+  // minimum walau menu cepat selesai render).
+  ov.innerHTML = skeleton(3, true);
+  posisikanLoadingMenu(ov); // v1.81 — di atas konten, bukan tengah layar
   ov.classList.add('tampil');
-  requestAnimationFrame(pasangParticleLogo);
+  requestAnimationFrame(() => {
+    if (seq === menuLoadingSeq) posisikanLoadingMenu(ov);
+    pasangParticleLogo();
+  });
   setTimeout(() => sembunyikanLoadingMenu(seq), MENU_LOADING_MAKS_MS);
   return { seq, mulai: Date.now() };
 }
@@ -1957,40 +1995,40 @@ async function showIsi(view, arg, opts) {
   // perubahan tinggi konten tidak menyisakan posisi lama.
   if (scrollPulih === null) scrollKeAtasInstant();
   if (view === 'dashboard') { setPage('Beranda', ''); v.innerHTML = skeleton(3); await renderDashboard(v); return; }
-  if (view === 'klien') { setPage('Daftar Klien', 'Daftar klien — registrasi lewat menu Registrasi'); v.innerHTML = skeleton(2); await renderKlien(v); return; }
-  if (view === 'perbaikan') { setPage('Data Perlu Perbaikan', 'Baris impor untuk diverifikasi'); v.innerHTML = skeleton(2); await renderPerbaikan(v); return; }
-  if (view === 'registrasi') { if (arg) { setPage('Detail Registrasi', 'Registrasi, klien, penjamin & layanan'); v.innerHTML = skeleton(2); await renderRegistrasiDetail(v, arg); return; } setPage('Registrasi', 'Antrean penerimaan & penunjukan PK'); v.innerHTML = skeleton(2); await renderRegistrasi(v); return; }
-  if (view === 'registrasi-wizard') { setPage('Wizard Registrasi', 'Data Klien → Penjamin → Assign Layanan + Penunjukan PK'); v.innerHTML = skeleton(2); await renderRegWizard(v, arg); return; }
-  if (view === 'tugas-saya') { setPage('Tugas Saya', 'Tugas Anda'); v.innerHTML = skeleton(2); await renderTugasSaya(v); return; }
-  if (view === 'tugas-pk') { setPage('Tugas PK', 'Penugasan & pengalihan tugas'); v.innerHTML = skeleton(2); await renderTugasPK(v); return; }
+  if (view === 'klien') { setPage('Daftar Klien', 'Daftar klien — registrasi lewat menu Registrasi'); v.innerHTML = skeleton(3); await renderKlien(v); return; }
+  if (view === 'perbaikan') { setPage('Data Perlu Perbaikan', 'Baris impor untuk diverifikasi'); v.innerHTML = skeleton(3); await renderPerbaikan(v); return; }
+  if (view === 'registrasi') { if (arg) { setPage('Detail Registrasi', 'Registrasi, klien, penjamin & layanan'); v.innerHTML = skeleton(3); await renderRegistrasiDetail(v, arg); return; } setPage('Registrasi', 'Antrean penerimaan & penunjukan PK'); v.innerHTML = skeleton(3); await renderRegistrasi(v); return; }
+  if (view === 'registrasi-wizard') { setPage('Wizard Registrasi', 'Data Klien → Penjamin → Assign Layanan + Penunjukan PK'); v.innerHTML = skeleton(3); await renderRegWizard(v, arg); return; }
+  if (view === 'tugas-saya') { setPage('Tugas Saya', 'Tugas Anda'); v.innerHTML = skeleton(3); await renderTugasSaya(v); return; }
+  if (view === 'tugas-pk') { setPage('Tugas PK', 'Penugasan & pengalihan tugas'); v.innerHTML = skeleton(3); await renderTugasPK(v); return; }
   if (view === 'profil') { await profil(arg); return; }
-  if (view === 'litmas') { setPage('Litmas', 'Daftar Litmas'); v.innerHTML = skeleton(2); await renderLitmas(v); return; }
-  if (view === 'pendampingan') { setPage('Pendampingan Anak', 'Pendampingan anak di Kepolisian, Kejaksaan, dan Pengadilan'); v.innerHTML = skeleton(2); await renderPendampingan(v); return; }
-  if (view === 'anev') { setPage('Anev — Pemeriksaan Litmas', 'Pemeriksaan Litmas oleh pemeriksa sebelum Sidang TPP'); v.innerHTML = skeleton(2); await renderAnev(v); return; }
+  if (view === 'litmas') { setPage('Litmas', 'Daftar Litmas'); v.innerHTML = skeleton(3); await renderLitmas(v); return; }
+  if (view === 'pendampingan') { setPage('Pendampingan Anak', 'Pendampingan anak di Kepolisian, Kejaksaan, dan Pengadilan'); v.innerHTML = skeleton(3); await renderPendampingan(v); return; }
+  if (view === 'anev') { setPage('Anev — Pemeriksaan Litmas', 'Pemeriksaan Litmas oleh pemeriksa sebelum Sidang TPP'); v.innerHTML = skeleton(3); await renderAnev(v); return; }
   if (view === 'sidang') {
     if (arg !== undefined && arg !== null && arg !== '' && arg !== 'antrean' && arg !== 'jadwal') { setPage('Sidang TPP', 'Peserta, keputusan & berita acara'); v.innerHTML = skeleton(3); await renderSidangDetail(v, arg); return; }
     const tabSidang = arg === 'jadwal' ? 'jadwal' : 'antrean'; // klik menu = tab Antrean (tab pertama)
     setPage('Sidang TPP', tabSidang === 'jadwal' ? 'Jadwal & Hasil — jadwal, peserta & keputusan' : 'Antrean — Layak anev, belum terdaftar ke jadwal');
-    v.innerHTML = skeleton(2); await renderSidang(v, tabSidang); return;
+    v.innerHTML = skeleton(3); await renderSidang(v, tabSidang); return;
   }
-  if (view === 'alur') { if (arg) { setPage('Alur Kasus', 'Linimasa otomatis usulan → registrasi → surat tugas → anev → sidang TPP → pengiriman Srikandi → selesai'); v.innerHTML = skeleton(3); await renderAlurDetail(v, arg); return; } setPage('Monitoring', 'Alur layanan, beban kasus PK & butuh perhatian'); v.innerHTML = skeleton(2); await renderMonitoring(v); return; }
-  if (view === 'monitoring') { setPage('Monitoring', 'Alur layanan, beban kasus PK & butuh perhatian'); v.innerHTML = skeleton(2); await renderMonitoring(v); return; }
-  if (view === 'peta') { setPage('Peta Sebaran Klien', 'Klien aktif per kecamatan & kelurahan'); v.innerHTML = skeleton(2); await renderPeta(v); return; }
-  if (view === 'bimker') { setPage('Bimbingan Kerja', 'Asesmen, program & mitra'); v.innerHTML = skeleton(2); await renderBimker(v); return; }
-  if (view === 'pembimbingan') { setPage('Pembimbingan', 'Jadwal Pembimbingan, catatan & evaluasi'); v.innerHTML = skeleton(2); await renderPembimbingan(v); return; }
-  if (view === 'izin') { if (arg) { setPage('Detail Izin', 'Dokumen & pengawasan'); v.innerHTML = skeleton(2); await renderIzinDetail(v, arg); return; } setPage('Izin Luar Kota/Negeri', 'Permohonan & pengawasan izin'); v.innerHTML = skeleton(2); await renderIzin(v); return; }
-  if (view === 'pengawasan') { setPage('Pengawasan', 'Pengawasan berkala & insidentil'); v.innerHTML = skeleton(2); await renderPengawasan(v); return; }
-  if (view === 'tahap') { setPage('Fase Pembimbingan & Penilaian Ulang', 'Fase pembimbingan, klasifikasi & matriks pengakhiran'); v.innerHTML = skeleton(2); await renderTahap(v); return; }
-  if (view === 'kelompok') { if (arg) { setPage('Detail Kelompok Layanan Bimbingan Integrasi', 'Anggota & rapat berkala'); v.innerHTML = skeleton(2); await renderKelompokDetail(v, arg); return; } setPage('Kelompok Layanan Bimbingan Integrasi', 'Pengawasan berbasis masyarakat'); v.innerHTML = skeleton(2); await renderKelompok(v); return; }
-  if (view === 'pelanggaran') { setPage('Pelanggaran & Pencabutan', 'Pelanggaran, pelanggar berulang & usulan pencabutan'); v.innerHTML = skeleton(2); await renderPelanggaran(v); return; }
-  if (view === 'laporan') { setPage('Laporan & Statistik', 'Rekap bulanan'); v.innerHTML = skeleton(2); await renderLaporan(v); return; }
-  if (view === 'agenda') { setPage('Agenda & Pengingat', 'Litmas, jadwal, sidang & akhir bimbingan'); v.innerHTML = skeleton(2); await renderAgenda(v); return; }
-  if (view === 'referensi') { setPage('Referensi', ''); v.innerHTML = skeleton(2); await renderReferensi(v); return; }
-  if (view === 'users') { setPage('Manajemen User', 'Akun, peran, seksi lengkap & jabatan struktural'); v.innerHTML = skeleton(2); await renderUsers(v); return; }
-  if (view === 'hak-akses') { setPage('Hak Akses', 'Matriks Hak Akses menu × peran — beda dari Fungsi Tugas per user'); v.innerHTML = skeleton(2); await renderHakAkses(v); return; }
-  if (view === 'fungsi') { setPage('Fungsi Tugas', 'Fungsi tugas tambahan per user — beda dari Hak Akses menu per peran'); v.innerHTML = skeleton(2); await renderFungsi(v); return; }
-  if (view === 'admin-fonnte') { setPage('Admin Fonnte & Draft Sprint', 'Pengingat WhatsApp & draft sprint'); v.innerHTML = skeleton(2); await renderAdminFonnte(v); return; }
-  if (view === 'arsip') { setPage('Arsip Data', 'Data salah input yang diarsipkan'); v.innerHTML = skeleton(2); await renderArsip(v); return; }
+  if (view === 'alur') { if (arg) { setPage('Alur Kasus', 'Linimasa otomatis usulan → registrasi → surat tugas → anev → sidang TPP → pengiriman Srikandi → selesai'); v.innerHTML = skeleton(3); await renderAlurDetail(v, arg); return; } setPage('Monitoring', 'Alur layanan, beban kasus PK & butuh perhatian'); v.innerHTML = skeleton(3); await renderMonitoring(v); return; }
+  if (view === 'monitoring') { setPage('Monitoring', 'Alur layanan, beban kasus PK & butuh perhatian'); v.innerHTML = skeleton(3); await renderMonitoring(v); return; }
+  if (view === 'peta') { setPage('Peta Sebaran Klien', 'Klien aktif per kecamatan & kelurahan'); v.innerHTML = skeleton(3); await renderPeta(v); return; }
+  if (view === 'bimker') { setPage('Bimbingan Kerja', 'Asesmen, program & mitra'); v.innerHTML = skeleton(3); await renderBimker(v); return; }
+  if (view === 'pembimbingan') { setPage('Pembimbingan', 'Jadwal Pembimbingan, catatan & evaluasi'); v.innerHTML = skeleton(3); await renderPembimbingan(v); return; }
+  if (view === 'izin') { if (arg) { setPage('Detail Izin', 'Dokumen & pengawasan'); v.innerHTML = skeleton(3); await renderIzinDetail(v, arg); return; } setPage('Izin Luar Kota/Negeri', 'Permohonan & pengawasan izin'); v.innerHTML = skeleton(3); await renderIzin(v); return; }
+  if (view === 'pengawasan') { setPage('Pengawasan', 'Pengawasan berkala & insidentil'); v.innerHTML = skeleton(3); await renderPengawasan(v); return; }
+  if (view === 'tahap') { setPage('Fase Pembimbingan & Penilaian Ulang', 'Fase pembimbingan, klasifikasi & matriks pengakhiran'); v.innerHTML = skeleton(3); await renderTahap(v); return; }
+  if (view === 'kelompok') { if (arg) { setPage('Detail Kelompok Layanan Bimbingan Integrasi', 'Anggota & rapat berkala'); v.innerHTML = skeleton(3); await renderKelompokDetail(v, arg); return; } setPage('Kelompok Layanan Bimbingan Integrasi', 'Pengawasan berbasis masyarakat'); v.innerHTML = skeleton(3); await renderKelompok(v); return; }
+  if (view === 'pelanggaran') { setPage('Pelanggaran & Pencabutan', 'Pelanggaran, pelanggar berulang & usulan pencabutan'); v.innerHTML = skeleton(3); await renderPelanggaran(v); return; }
+  if (view === 'laporan') { setPage('Laporan & Statistik', 'Rekap bulanan'); v.innerHTML = skeleton(3); await renderLaporan(v); return; }
+  if (view === 'agenda') { setPage('Agenda & Pengingat', 'Litmas, jadwal, sidang & akhir bimbingan'); v.innerHTML = skeleton(3); await renderAgenda(v); return; }
+  if (view === 'referensi') { setPage('Referensi', ''); v.innerHTML = skeleton(3); await renderReferensi(v); return; }
+  if (view === 'users') { setPage('Manajemen User', 'Akun, peran, seksi lengkap & jabatan struktural'); v.innerHTML = skeleton(3); await renderUsers(v); return; }
+  if (view === 'hak-akses') { setPage('Hak Akses', 'Matriks Hak Akses menu × peran — beda dari Fungsi Tugas per user'); v.innerHTML = skeleton(3); await renderHakAkses(v); return; }
+  if (view === 'fungsi') { setPage('Fungsi Tugas', 'Fungsi tugas tambahan per user — beda dari Hak Akses menu per peran'); v.innerHTML = skeleton(3); await renderFungsi(v); return; }
+  if (view === 'admin-fonnte') { setPage('Admin Fonnte & Draft Sprint', 'Pengingat WhatsApp & draft sprint'); v.innerHTML = skeleton(3); await renderAdminFonnte(v); return; }
+  if (view === 'arsip') { setPage('Arsip Data', 'Data salah input yang diarsipkan'); v.innerHTML = skeleton(3); await renderArsip(v); return; }
 }
 
 /* ---------- Dashboard ---------- */
@@ -5488,13 +5526,158 @@ async function renderSidangDetail(v, id) {
   </div>
   <div class="card anim-in-3">
     <h3>Berita Acara Sidang</h3>
-    ${s.berita_acara_tersembunyi ? '<p class="muted">Berita acara tampil untuk Operator TPP, pejabat, dan PK peserta caseload pada jadwal ini.</p>' : `<textarea id="sdBA" rows="5" placeholder="Ringkasan jalannya sidang, daftar hadir, dan keputusan yang diambil…" ${bisaUbahSidangUI() ? '' : 'readonly'}>${esc(s.berita_acara || '')}</textarea>`}
-    ${bisaUbahSidangUI() ? `<p><button class="primary" onclick="saveBeritaAcara(${s.id})">Simpan Berita Acara</button></p>` : ''}
+    ${beritaAcaraSidangHTML(s)}
   </div>`;
+  initCanvasTtdPk(s);
+}
+// v1.81 — Berita Acara Sidang khusus Operator Sidang TPP yang
+// menulis/mengedit (Admin TU cadangan operator); PK peserta mengisi
+// absensi: Hadir = tanggapan + tanda tangan canvas, Tidak Hadir =
+// alasan tanpa tanggapan/TTD; Operator merekap absensi seluruh PK
+// peserta (tabel + cetak), pejabat/Kepala baca-saja. Penentu field
+// server boleh_ubah_berita_acara/boleh_tanggapan_pk/rekap_absensi_pk
+// (gerbang yang sama dengan server), lokal hanya cadangan lama.
+function beritaAcaraSidangHTML(s) {
+  const bolehUbah = (s.boleh_ubah_berita_acara !== undefined
+    && s.boleh_ubah_berita_acara !== null)
+    ? !!Number(s.boleh_ubah_berita_acara) : bisaUbahSidangUI();
+  const bolehTanggapan = !!Number(s.boleh_tanggapan_pk);
+  if (s.berita_acara_tersembunyi) {
+    return '<p class="muted">Berita acara tampil untuk Operator TPP, pejabat, dan PK peserta caseload pada jadwal ini.</p>';
+  }
+  const ba = bolehUbah
+    ? `<textarea id="sdBA" rows="5" placeholder="Ringkasan jalannya sidang, daftar hadir, dan keputusan yang diambil…">${esc(s.berita_acara || '')}</textarea>
+       <p><button class="primary" onclick="saveBeritaAcara(${s.id})">Simpan Berita Acara</button></p>`
+    : (s.berita_acara
+      ? `<div class="perb-legacy">${esc(s.berita_acara)}</div>`
+      : '<p class="muted">Berita acara belum ditulis Operator Sidang TPP.</p>')
+      + '<p class="muted small">Berita acara ditulis/diedit khusus <b>Operator Sidang TPP</b>'
+      + (bolehTanggapan
+        ? ' — Anda sebagai PK peserta mengisi absensi + tanggapan di bawah ini.'
+        : ' — tampilan baca-saja.') + '</p>';
+  // Rekap absensi seluruh PK peserta: Operator/Admin TU/pejabat/
+  // Kepala (PK peserta non-Operator hanya form barisnya sendiri).
+  const lihatRekap = bolehUbah || (ME && ME.peran !== 'PK');
+  const rekap = s.rekap_absensi_pk || [];
+  const rekapHTML = lihatRekap
+    ? `<div class="section-label">Rekap Absensi Peserta Sidang TPP — Seluruh PK</div>
+       <p class="btn-row"><a class="ghost sm btn-link" href="/api/sidang/${s.id}/rekap-absensi-pk" target="_blank" rel="noopener">🖨 Cetak Rekap Absensi</a>
+       <a class="ghost sm btn-link" href="/api/sidang/${s.id}/rekap-absensi-pk?unduh=1">⬇ Unduh Rekap</a></p>`
+      + (rekap.length
+        ? `<div class="table-wrap"><table><thead><tr><th>No</th><th>PK Peserta</th><th>Kehadiran</th><th>Tanggapan / Alasan Tidak Hadir</th><th>Tanda Tangan</th><th>Diisi</th></tr></thead><tbody>
+           ${rekap.map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(r.pk_nama || 'PK')}</b></td>
+             <td>${r.status_absensi === 'Hadir' ? '<span class="badge">Hadir</span>'
+               : r.status_absensi === 'Tidak Hadir' ? '<span class="badge danger">Tidak Hadir</span>'
+               : '<span class="badge warn">Belum mengisi</span>'}</td>
+             <td style="white-space:pre-wrap">${esc(r.status_absensi === 'Hadir' ? (r.tanggapan || '-')
+               : r.status_absensi === 'Tidak Hadir' ? ('Alasan: ' + (r.alasan_tidak_hadir || '-'))
+               : 'Belum mengisi absensi/tanggapan')}</td>
+             <td>${r.tanda_tangan ? `<img src="${esc(r.tanda_tangan)}" alt="Tanda tangan ${esc(r.pk_nama || 'PK')}" style="max-width:150px;max-height:64px;background:#fff">` : '-'}</td>
+             <td class="small">${esc(String(r.updated_at || '-').slice(0, 16))}</td></tr>`).join('')}
+           </tbody></table></div>`
+        : '<p class="muted">Belum ada PK peserta pada jadwal ini.</p>')
+    : '';
+  const kehadiranSaya = s.kehadiran_saya || 'Hadir';
+  const formTanggapan = bolehTanggapan
+    ? `<div class="section-label">Absensi &amp; Tanggapan Anda sebagai PK Peserta</div>
+       <label>Kehadiran <span class="req">*</span></label>
+       <select id="sdKehadiranPk" onchange="gantiKehadiranPk()">
+         <option ${kehadiranSaya === 'Hadir' ? 'selected' : ''}>Hadir</option>
+         <option ${kehadiranSaya === 'Tidak Hadir' ? 'selected' : ''}>Tidak Hadir</option>
+       </select>
+       <div id="sdHadirPk" ${kehadiranSaya === 'Tidak Hadir' ? 'style="display:none"' : ''}>
+         <label>Tanggapan atas berita acara <span class="req">*</span></label>
+         <textarea id="sdTanggapanPk" rows="4" maxlength="5000" placeholder="Tanggapan atas berita acara sidang ini…">${esc(s.tanggapan_saya || '')}</textarea>
+         <label>Tanda tangan <span class="req">*</span></label>
+         <canvas id="sdTtdPk" width="520" height="180" style="display:block;width:100%;max-width:520px;height:auto;background:#fff;border:1px solid var(--hairline);border-radius:8px;touch-action:none"></canvas>
+         <p class="btn-row"><button class="ghost sm" type="button" onclick="hapusCanvasTtdPk()">Hapus Tanda Tangan</button>
+         <span class="muted small">Tanda tangan di kotak di atas (jari/mouse).</span></p>
+       </div>
+       <div id="sdTidakHadirPk" ${kehadiranSaya === 'Tidak Hadir' ? '' : 'style="display:none"'}>
+         <label>Alasan tidak hadir <span class="req">*</span></label>
+         <textarea id="sdAlasanPk" rows="3" maxlength="5000" placeholder="Alasan tidak hadir sidang…">${esc(s.alasan_tidak_hadir_saya || '')}</textarea>
+         <p class="muted small">Tidak Hadir: tanpa tanggapan dan tanpa tanda tangan.</p>
+       </div>
+       <p><button class="primary" onclick="saveTanggapanPk(${s.id})">Simpan Absensi &amp; Tanggapan</button></p>`
+    : '';
+  return ba + rekapHTML + formTanggapan;
+}
+function gantiKehadiranPk() {
+  const hadir = ($('#sdKehadiranPk') || {}).value !== 'Tidak Hadir';
+  const dH = document.getElementById('sdHadirPk');
+  const dT = document.getElementById('sdTidakHadirPk');
+  if (dH) dH.style.display = hadir ? '' : 'none';
+  if (dT) dT.style.display = hadir ? 'none' : '';
+}
+// Canvas tanda tangan PK: gambar bebas pointer (jari/mouse),
+// tanda tangan tersimpan digambar kembali supaya tampil + bisa
+// disimpan ulang tanpa menggambar lagi.
+function initCanvasTtdPk(s) {
+  const cv = document.getElementById('sdTtdPk');
+  if (!cv || !cv.getContext) return;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.strokeStyle = '#0B1F3A'; ctx.lineWidth = 2.4;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  cv.dataset.berisi = '';
+  if (s && s.tanda_tangan_saya) {
+    const img = new Image();
+    img.onload = () => { ctx.drawImage(img, 0, 0, cv.width, cv.height); };
+    img.src = s.tanda_tangan_saya;
+    cv.dataset.berisi = '1';
+  }
+  let menggambar = false, terakhir = null;
+  const posisi = (e) => {
+    const r = cv.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * cv.width / r.width,
+      y: (e.clientY - r.top) * cv.height / r.height };
+  };
+  cv.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); menggambar = true; terakhir = posisi(e);
+    if (cv.setPointerCapture) cv.setPointerCapture(e.pointerId);
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!menggambar) return;
+    e.preventDefault();
+    const p = posisi(e);
+    ctx.beginPath(); ctx.moveTo(terakhir.x, terakhir.y);
+    ctx.lineTo(p.x, p.y); ctx.stroke();
+    terakhir = p; cv.dataset.berisi = '1';
+  });
+  const berhenti = () => { menggambar = false; terakhir = null; };
+  cv.addEventListener('pointerup', berhenti);
+  cv.addEventListener('pointercancel', berhenti);
+}
+function hapusCanvasTtdPk() {
+  const cv = document.getElementById('sdTtdPk');
+  if (!cv || !cv.getContext) return;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+  cv.dataset.berisi = '';
 }
 async function saveBeritaAcara(id) {
   try { await api('/api/sidang/' + id, { method: 'PUT', body: JSON.stringify({ berita_acara: $('#sdBA').value }) }); toast('Berita acara tersimpan.'); }
   catch (e) { toast(e.message, 'err'); }
+}
+async function saveTanggapanPk(id) {
+  const kehadiran = ($('#sdKehadiranPk') || {}).value || 'Hadir';
+  const body = { kehadiran, tanggapan: '', alasan_tidak_hadir: '', tanda_tangan: '' };
+  if (kehadiran === 'Hadir') {
+    body.tanggapan = ($('#sdTanggapanPk') || {}).value || '';
+    if (!body.tanggapan.trim()) { toast('PK yang Hadir wajib mengisi tanggapan.', 'err'); return; }
+    const cv = document.getElementById('sdTtdPk');
+    if (!cv || !cv.dataset.berisi) { toast('PK yang Hadir wajib tanda tangan pada canvas.', 'err'); return; }
+    body.tanda_tangan = cv.toDataURL('image/png');
+  } else {
+    body.alasan_tidak_hadir = ($('#sdAlasanPk') || {}).value || '';
+    if (!body.alasan_tidak_hadir.trim()) { toast('PK yang Tidak Hadir wajib menulis alasan.', 'err'); return; }
+  }
+  try {
+    await api('/api/sidang/' + id + '/tanggapan-pk',
+      { method: 'PUT', body: JSON.stringify(body) });
+    toast('Absensi & tanggapan tersimpan.');
+    if (CUR_VIEW === 'sidang' && SIDANG_DETAIL_ID) await renderSidangDetail($('#appView'), id);
+  } catch (e) { toast(e.message, 'err'); }
 }
 async function openAjukanKlienModal(sidangId) {
   openModal('Daftarkan Peserta Sidang TPP',

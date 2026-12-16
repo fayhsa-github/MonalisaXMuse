@@ -31,9 +31,9 @@ try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' }); cek
 catch (e) { cek('node --check public/app.js', false, e.message); }
 try { execFileSync('node', ['--check', 'server.js'], { stdio: 'pipe' }); cek('node --check server.js', true); }
 catch (e) { cek('node --check server.js', false, e.message); }
-cek('APP_VERSION tepat satu definisi = v1.80',
+cek('APP_VERSION tepat satu definisi = v1.81',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.80';"));
+  && app.includes("const APP_VERSION = 'v1.81';"));
 cek('definisi v1.79 di AGENTS.md sesudah v1.78, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.79') > agents.indexOf('## Definisi v1.78')
   && agents.indexOf('## Definisi v1.79') < agents.indexOf('## Sebelum push'));
@@ -179,7 +179,7 @@ const U = sandbox.__uji;
 await tidur(50); // boot IIFE /api/me stub selesai dulu, jangan menimpa ME uji
 const isiTab = () => (elemen['#sidangTabIsi'] || {}).innerHTML || '';
 const isiApp = () => (elemen['#appView'] || {}).innerHTML || '';
-cek('VM: APP_VERSION terbaca v1.80', U.APP_VERSION === 'v1.80');
+cek('VM: APP_VERSION terbaca v1.81', U.APP_VERSION === 'v1.81');
 
 U.ME = { id: 7, nama: 'PK Uji', peran: 'PK' };
 U.HAK = null;
