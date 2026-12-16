@@ -3946,6 +3946,73 @@ disentuh.
   — hasil persis di laporan paket; regresi v173–v177 + kunci
   APP_VERSION v158–v177 disesuaikan.
 
+## Definisi v1.79 — Menu Sidang TPP Satu Bertab Antrean | Jadwal & Hasil (APP_VERSION v1.79)
+
+Permintaan Fayhsa 16 Des 2026: menu "Sidang TPP" dan "Antrean
+Sidang TPP" digabung jadi SATU menu sidebar "Sidang TPP" bertab
+"Antrean | Jadwal & Hasil". Hash lama menu antrean persisnya
+`#/antrian-tpp` (ejaan antrian di kode, bukan antrean).
+1. **Isi tab = isi menu lama, tidak dikurangi.** Tab **Antrean**
+   (tab pertama, dibuka saat menu diklik) = isi menu Antrean lama:
+   Litmas Layak anev yang belum didaftarkan ke jadwal (tabel Kasus
+   Layak Sidang + pilih jadwal + Daftarkan), termasuk tabel Jadwal
+   Sidang TPP ringkas untuk memilih jadwal dan Tutup/Buka
+   pendaftaran Operator. Tab **Jadwal & Hasil** = isi menu Sidang
+   TPP lama: daftar jadwal (cari + filter status), kartu pengingat
+   jumlah antrean (tombolnya kini membuka tab Antrean), dan detail
+   jadwal berisi peserta terdaftar + Hasil Sidang + Catatan
+   Keputusan per peserta. Tombol Buat Jadwal Sidang TPP Operator
+   ada di kepala menu gabungan, tampil di kedua tab seperti dulu
+   ada di kedua menu. Detail jadwal tombol kembalinya "← Kembali
+   ke Jadwal & Hasil" (`show('sidang','jadwal',{kembali:true})`,
+   posisi daftar pulih v1.53/v1.78 seperti sebelumnya).
+2. **Menu antrean terpisah dihapus dari sidebar**; satu-satunya
+   pintu sidebar adalah `sidang`. Alamat: `#/sidang/antrean`,
+   `#/sidang/jadwal`, detail tetap `#/sidang/<id>`. Alamat lama
+   `#/antrian-tpp` (termasuk entri Back/Forward lama dan tautan
+   lama `show('antrian-tpp')`) tetap jalan: dinormalisasi di
+   `show()` menjadi tab Antrean. Tautan dalam aplikasi diarahkan
+   ke tab yang sesuai konteksnya (Tugas Saya/Monitoring/Beranda
+   antrean → tab Antrean; Beranda/Agenda daftar sidang → tab
+   Jadwal & Hasil). Klik tab dalam halaman tidak memaksa scroll
+   (pola tab Anev/Profil v1.78) dan memperbarui hash + entri
+   history kini di tempat, jadi muat ulang/Back tetap di tab itu;
+   klik menu sidebar tetap scroll paling atas (v1.78).
+3. **Role/permission tidak berubah.** Visibilitas tab persis
+   visibilitas menu lamanya: tab Antrean mengikuti daftar peran
+   menu Antrean lama (semua peran — menu itu memang bukan modul
+   matriks), tab Jadwal & Hasil mengikuti lihat efektif modul
+   `sidang` (matriks + fungsi, persis menu Sidang TPP lama); menu gabungan tampil bila salah satu tab tampil, tab
+   yang tidak boleh dilihat tidak dirender, dan permintaan tab
+   yang tidak boleh dilihat jatuh ke tab lain yang boleh. Detail
+   jadwal tetap bisa dibuka dari tab Antrean seperti sebelumnya.
+   Gerbang server tidak disentuh/dilemahkan: `/api/antrian-tpp`
+   tetap matriks `sidang`/lihat + fungsi OPERATOR_TPP (jadi bila
+   Admin TU mematikan lihat `sidang` suatu peran, tab Antrean
+   tetap tampil seperti menu Antrean lama tetapi isinya ditolak
+   server persis seperti sebelumnya), Submit Keputusan Operator
+   TPP/Admin TU + keterangan per peserta (v1.78) tetap, dan menu
+   Sidang TPP tetap tanpa Pengiriman Srikandi sama sekali
+   (v1.78) — action/status kirim hanya di Tugas Saya PK pemilik.
+   Teks modul `sidang` di menu Hak Akses disesuaikan menyebut
+   kedua tab. Tanpa perubahan skema/API/data/angka;
+   `APP_VERSION` v1.78 → v1.79 satu sumber.
+- Uji: `node tools/test-v179.mjs` (statis satu menu sidebar +
+  tab urutan Antrean|Jadwal & Hasil + alias hash lama + tautan
+  konteks + tanpa Srikandi di menu Sidang; perilaku `show()`/
+  `navItems()`/`renderSidang()` asli di VM stub DOM tanpa
+  Playwright: klik menu → tab Antrean scroll atas, alias
+  antrian-tpp → tab Antrean, tab jadwal, detail id, klik tab
+  tanpa scroll + hash diperbarui, kembali detail → tab Jadwal
+  posisi pulih, visibilitas tab per peran/matriks; server
+  sandbox: endpoint antrean + jadwal ringkas tab Antrean jalan,
+  daftar/detail sidang + Submit Keputusan operator tetap, PK
+  penulis/Kepala ditolak, matriks sidang lihat mati →
+  /api/antrian-tpp PK biasa 403 seperti sebelumnya + operator
+  tetap lolos lewat fungsi + hak efektif Admin TU mati) — hasil persis di
+  laporan paket; regresi v173–v178 + kunci APP_VERSION
+  v158–v178 disesuaikan. Tanpa Playwright.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari
