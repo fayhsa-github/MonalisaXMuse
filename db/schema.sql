@@ -314,6 +314,7 @@ CREATE TABLE IF NOT EXISTS sidang_klien (
   rekomendasi TEXT,
   deskripsi_usulan TEXT,
   kelengkapan TEXT,
+  tingkat_risiko TEXT CHECK (tingkat_risiko IN ('Rendah','Sedang','Tinggi')),
   didaftarkan_oleh INTEGER,
   didaftarkan_pada TEXT,
   tanggal_keputusan TEXT,

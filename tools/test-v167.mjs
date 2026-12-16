@@ -23,9 +23,9 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi + UI satu pintu statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.79',
+cek('APP_VERSION tepat satu definisi = v1.80',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.79';"));
+  && app.includes("const APP_VERSION = 'v1.80';"));
 cek('definisi v1.67 di AGENTS.md sebelum Sebelum push, akar bug tercatat',
   agents.indexOf('## Definisi v1.67') >= 0
   && agents.indexOf('## Definisi v1.67') < agents.indexOf('## Sebelum push')
@@ -36,10 +36,10 @@ cek('UI: hanya satu fetch bukti-pelaksanaan (Langkah Tugas), tanpa modal/input b
   && !app.includes('openBuktiModal') && !app.includes('Tambah Bukti')
   && !app.includes('mLitPelFotoBukti') && !app.includes('mLitPelSuratSrikandi')
   && !app.includes('mLitPelSuratTugas') && !app.includes("/bukti'"));
-cek('UI: baca-saja bukti + arahan Tugas Saya di Litmas/alur/Profil',
+cek('UI: bukti tampil bersih di Litmas/alur/Profil (v1.80: tanpa arahan/nama file)',
   app.includes('buktiPelaksanaanBacaSajaHTML')
-  && app.includes('Bukti Pelaksanaan (baca-saja)')
-  && app.includes('Ke Tugas Saya → Langkah Tugas')
+  && !app.includes('Bukti Pelaksanaan (baca-saja)')
+  && !app.includes('Ke Tugas Saya → Langkah Tugas')
   && app.includes('Bukti tersimpan ✓'));
 cek('server: gerbang penulis+DIPROSES + POST alur bukti ditutup + riwayat GET tetap',
   srv.includes('SATU PINTU bukti pelaksanaan')

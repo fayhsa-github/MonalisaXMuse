@@ -39,7 +39,7 @@ cek('UI checklist verifikasi tidak bisa diisi (tanpa wizard/simpan checklist)',
   !app.includes('CHECKLIST_SAH') && !app.includes('CHECKLIST_LENGKAP')
   && !app.includes('regWizChecklistRowHTML') && !app.includes('regWizSaveChecklist')
   && !app.includes('saveChecklistForKlien') && !app.includes("'/checklist'")
-  && app.includes('Checklist Verifikasi Surat (riwayat)'));
+  && !app.includes('Checklist Verifikasi Surat')); // v1.80: tidak ditampilkan di mana pun
 cek('UI pernyataan penjamin tidak bisa diisi, riwayat hanya bila ada',
   !app.includes('Surat pernyataan kesanggupan penjamin sudah diterima')
   && !app.includes("chk(p + 'Pernyataan')")

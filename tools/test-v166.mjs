@@ -27,9 +27,9 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi + UI statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.79',
+cek('APP_VERSION tepat satu definisi = v1.80',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.79';"));
+  && app.includes("const APP_VERSION = 'v1.80';"));
 cek('definisi v1.66 di AGENTS.md sebelum Sebelum push, mencakup jadwal+keputusan+laporan sidang',
   agents.indexOf('## Definisi v1.66') >= 0
   && agents.indexOf('## Definisi v1.66') < agents.indexOf('## Sebelum push')
@@ -439,6 +439,15 @@ try {
     (diskusi.pesan || []).some(m => /versi 1/i.test(m.pesan || ''))
     && (diskusi.pesan || []).some(m => /versi 2/i.test(m.pesan || '')),
     JSON.stringify((diskusi.pesan || []).map(m => m.pesan)).slice(0, 400));
+  cek('revisi tanpa pilih anev lagi: history tetap pemeriksa sebelumnya, tanpa nama file (v1.80)',
+    (diskusi.pesan || []).some(m => /versi 2/i.test(m.pesan || '')
+      && (m.pesan || '').includes('kembali ke pemeriksa yang sama'))
+    && !(diskusi.pesan || []).some(m => /draft-v[12]\.pdf/.test(m.pesan || '')),
+    JSON.stringify((diskusi.pesan || []).map(m => m.pesan)).slice(0, 400));
+  const detRevisi = (await api(sv.base, penulis.cookie, 'GET', `/api/litmas/${A.litmasId}`)).json;
+  cek('timeline riwayat Anev tetap memuat revisi draft v2 (format pesan baru, v1.80)',
+    (detRevisi.riwayat_anev || []).some(e => e.jenis === 'REVISI_DRAFT' && Number(e.versi) === 2),
+    JSON.stringify(detRevisi.riwayat_anev || []).slice(0, 300));
   r = await api(sv.base, pemeriksa.cookie, 'GET', `/api/litmas/${A.litmasId}/laporan-draft`);
   const unduhV2 = await api(sv.base, pemeriksa.cookie, 'GET',
     `/api/dokumen/${r.json.laporan_draft.id}/download`);

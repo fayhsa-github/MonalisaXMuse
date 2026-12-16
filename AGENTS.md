@@ -4013,6 +4013,188 @@ Sidang TPP" digabung jadi SATU menu sidebar "Sidang TPP" bertab
   laporan paket; regresi v173–v178 + kunci APP_VERSION
   v158–v178 disesuaikan. Tanpa Playwright.
 
+## Definisi v1.80 — Profil Klien 360 Bersih + Risiko Peserta Sidang TPP (APP_VERSION v1.80)
+
+Temuan screenshot Profil Klien 360 Fayhsa 16 Des 2026 malam
+(klien Litmas PB belum dibimbing: PK tampil '-', nomor REG-
+mentah, Buku Registrasi + No. urut, Periode kosong, info
+Langkah Penerimaan SLA, Jenis penyerahan/Lokasi serah terima,
+Program & Pembimbingan, keterangan Riwayat Kedudukan Hukum,
+kedudukan Litmas berlabel Aktif, tombol Akhiri Kedudukan, dan
+Tugas PK terkait berstatus Selesai sebelum final Srikandi).
+1. **PK Profil 360 tampil.** Akar: detail klien tidak membawa
+   `pk_nama` (baris klien mentah) sehingga header selalu '-'
+   bila `klien.pk_id` kosong padahal PK penugas/penulis ada.
+   Kini `klienDetail` mengakui berurutan PK klien, PK tugas
+   tertaut terbaru, penulis Litmas terbaru, PK alur terbaru,
+   PK kedudukan terbaru (caseload v1.76) sebagai `pk_nama` +
+   `pk_id_efektif`; header, Program & Pembimbingan, dan cetak
+   membaca nama yang sama.
+2. **Nomor registrasi standar tampil.** Satu helper
+   `noRegTampil` (UI) + cermin `noRegTampilServer`: nomor
+   standar resmi `NNNN/KODE/BULAN_ROMAWI/TAHUN` tampil bila
+   ada di kolom mana pun, sesudahnya nomor lama, nomor `REG-`
+   mentah hanya bila memang hanya itu yang ada (jujur, tidak
+   menutupi nomor standar/lama). Data tidak diubah.
+3. **Tampilan bersih Profil 360 (+ cetak laporan).** Tulisan
+   'Buku Registrasi: …' + 'No. urut …' di header dihapus
+   (menu Buku Registrasi laporan tetap, data tetap);
+   info Langkah Penerimaan (SLA …) dihapus; Jenis
+   penyerahan + Lokasi serah terima tidak ditampilkan
+   (isian wizard registrasi tetap); keterangan di bawah
+   judul Riwayat Kedudukan Hukum dihapus; Checklist
+   Verifikasi Surat tidak ditampilkan di mana pun (Profil
+   360 + Detail Registrasi, data lama tetap di DB).
+4. **Periode + Program & Pembimbingan hanya Sedang
+   Dibimbing.** Chip Periode header, baris Periode
+   pembimbingan, dan seksi Program & Pembimbingan (Profil +
+   cetak) hanya untuk klien `keaktifan='aktif'`; masih
+   Litmas/belum aktif tidak menampilkan Periode kosong.
+   Tahapan pidana tetap tampil berlabel sendiri bila ada,
+   catatan klien tetap tampil.
+5. **Risiko dipilih saat mendaftarkan Sidang TPP.** Kedua
+   modal Daftarkan Peserta (tab Antrean + detail jadwal)
+   menambah pilihan Tingkat risiko Rendah/Sedang/Tinggi,
+   terisi awal dari risiko klien saat ini (antrean membawa
+   `klien_asesmen_risiko`). Server ketiga pintu pendaftaran
+   (`POST /api/sidang/:id/klien`, alur jadwal pilihan, alur
+   jadwal baru Operator) memvalidasi (nilai lain 400, tanpa
+   membuat jadwal yatim), menyimpan ke kolom baru
+   `sidang_klien.tingkat_risiko` (migrasi v1.80 idempoten +
+   `db/schema.sql`; baris lama NULL) dan memperbarui
+   `klien.asesmen_risiko` supaya badge Profil 360/Daftar
+   Klien ikut; tanpa pilihan risiko lama utuh. Badge risiko
+   peserta tampil di tabel peserta detail sidang. Detail
+   klien: risiko kosong di klien dibaca dari peserta sidang
+   terakhir / klasifikasi risiko terakhir — risiko lama
+   tetap terbaca.
+6. **Kedudukan Litmas = progres Litmas, bukan Aktif.**
+   Kedudukan episode Litmas berstatus tersimpan Aktif
+   dilabeli progres Litmas tertaut satu sumber server
+   `labelProgresLitmasV180` (tahap Monitoring 9 tahap:
+   Pelaksanaan PK/Anev/Antrean Sidang TPP/Sidang TPP/…,
+   cadangan tahap pelaksanaan Litmas) sebagai
+   `status_label_turunan`; layanan non-Litmas klien belum
+   aktif berlabel Berjalan, klien Sedang Dibimbing tetap
+   Aktif/Sedang Dibimbing. Tombol Akhiri Kedudukan hanya
+   tampil untuk klien Sedang Dibimbing.
+7. **Tugas PK terkait = progres Litmas.** Tugas ber-Litmas
+   di Profil 360 menampilkan badge progres yang sama
+   (`status_tampilan`/`progres_litmas_label` dari server),
+   bukan Selesai sebelum laporan final Srikandi ter-upload
+   (konsisten v1.77; Selesai = Alur Selesai sesudah upload
+   final/historis pasif terkirim). Tugas tanpa Litmas tetap
+   status tugasnya.
+8. **Bukti Pelaksanaan PK bersih (Alur Kasus/Profil/detail).**
+   Tulisan 'Bukti dari Tugas Saya, tampil baca-saja di sini'
+   dan sejenisnya, arahan 'Unggah dari Tugas Saya…', dan
+   tombol 'Ke Tugas Saya → Langkah Tugas' dihapus dari kartu
+   Bukti Pelaksanaan PK Alur Kasus, tab Litmas + tab Dokumen
+   Profil 360, detail Litmas, dan Catat Pelaksanaan (unggah
+   tetap satu pintu Tugas Saya, gerbang server tidak
+   berubah). Nama file mentah bukti tidak ditampilkan di
+   tempat-tempat itu (termasuk timeline bukti Alur, checklist
+   langkah, label 'sudah ada' Langkah Tugas, dan laporan
+   draft tab Anev) — cukup label jenis + ✓/belum ada +
+   Unduh (+ label surat/versi draft bila ada). Nama unduhan
+   server (`namaUnduhanDokumenV180`, endpoint download
+   dokumen): 'Foto Pelaksanaan Tugas / Surat Tugas /
+   Laporan Litmas Draft - <nomor Litmas terdaftar> -
+   <tanggal unggah><ekstensi asli>', mis. 'Foto Pelaksanaan
+   Tugas - 1801-Lit.PB-10-XII-2026 - 2026-12-16.jpg'
+   (karakter tak aman nama file jadi '-'; cadangan nomor
+   register klien lalu id dokumen; dokumen jenis lain nama
+   aslinya tetap).
+9. **Tombol Antrean Sidang TPP di Monitoring dihapus**
+   (Fayhsa 16 Des 2026 malam) — header Monitoring tinggal
+   Muat ulang; antrean tetap di menu Sidang TPP tab Antrean.
+10. **Rencana tanggal pelaksanaan diisi PK sendiri**
+    (Fayhsa 16 Des 2026 malam) — modal Mulai Tugas field
+    tanggalnya kosong (tidak terisi otomatis hari ini),
+    wajib diisi PK (required + penjaga submit + server
+    menolak Mulai alur baru tanpa rencana, aturan v1.66).
+11. **Tombol Unduh di checklist + field 'sudah ada'**
+    (Fayhsa 16 Des 2026 malam) — nama file bukti/draft di
+    checklist langkah tugas dan field 'sudah ada' Langkah
+    Tugas diganti tombol ⬇ Unduh (server checklist membawa
+    `unduh_url` foto/surat/draft; nama unduhan rapi butir 8),
+    tanpa nama file mentah.
+12. **Draft aktif + history Anev + detail Litmas bersih**
+    (Fayhsa 16 Des 2026 malam) — nama file draft aktif tidak
+    ditampilkan (label versi + tombol Unduh + pemeriksa;
+    pesan sistem diskusi Anev tanpa nama file mentah).
+    Revisi draft tanpa memilih anev lagi tetap kembali ke
+    pemeriksa sebelumnya yang dipilih: penugasan aktif tidak
+    dibuat ulang, history diskusi/riwayat Anev pemeriksa itu
+    tetap utuh (ganti pemeriksa sesudah Perlu Perbaikan
+    tetap ditolak server). Blok Bukti Pelaksanaan di detail
+    Litmas dihapus seluruhnya (bukti tetap di Alur Kasus +
+    Profil ringkas; tab Bukti Catat Pelaksanaan menyusul
+    dihapus butir 14).
+13. **Diskusi Anev + timeline draft tanpa nama file**
+    (Fayhsa 16 Des 2026 malam) — baris draft di Diskusi
+    Anev cukup 'Laporan Litmas draft: versi N ⬇ Unduh
+    laporan'; pesan sistem lama yang masih memuat nama file
+    dalam kurung dibersihkan saat tampil, dan timeline
+    riwayat Anev tetap membaca format pesan lama maupun
+    baru (event revisi draft tidak hilang).
+14. **Tombol + modal Catat Pelaksanaan Litmas + Riwayat
+    Revisi teknis dihapus** (Fayhsa 16 Des 2026 malam,
+    screenshot modal Catat Pelaksanaan ber-tab
+    Hasil/Penggalian/Bukti berisi blok baca-saja ber-nama
+    file mentah + arahan unggah + tombol Ke Tugas Saya:
+    "berarti ini juga gak usah dong", lalu tombolnya
+    sekalian dihilangkan) — tombol Catat Pelaksanaan
+    (Litmas) hilang dari tab Litmas Profil 360, daftar
+    Litmas, dan footer detail Litmas; modal + handler
+    yatimnya dibersihkan (tidak ada pintu yatim), hint
+    penggalian di Ubah Data Litmas ikut dihapus. Endpoint
+    simpan pelaksanaan `PUT /api/litmas/:id` di server
+    tetap utuh (jalur lain/Tugas Saya tidak putus) dan
+    Hasil Penggalian tetap tampil; nama file mentah tidak
+    tampil di permukaan terkait (bukti tetap satu pintu
+    unggah Tugas Saya, tampil ringkas label/✓/Unduh di
+    Alur Kasus + Profil). Catat Pelaksanaan Pendampingan
+    (layanan lain) tidak ikut dihapus. Tab
+    Penggalian & Riwayat detail Litmas tidak lagi
+    menampilkan "Riwayat Revisi (living document)" teknis
+    (perubahan field mentah + diubah oleh id); Hasil
+    Penggalian Data tetap, baris `litmas_revisi` di DB/API
+    tetap utuh untuk audit — hanya tampilan dihapus.
+15. **Modal Detail Tugas tanpa tombol** (Fayhsa 16 Des 2026
+    malam) — semua tombol di modal Detail Tugas dihilangkan
+    (sprint di badan + Tutup/Profil Klien 360/Alur/Langkah
+    Tugas/Mulai di footer; footer kosong), tinggal close
+    (×) bawaan modal. Nama file di checklist Detail Tugas
+    diganti tombol ⬇ Unduh (nama file mentah tidak tampil,
+    konsisten butir 11). Aksi tugas tetap lewat tombol di
+    tabel Tugas Saya (Mulai/Unggah Bukti/Draft/Sprint/
+    Detail tetap di sana).
+16. **Animasi loading tiap klik menu** (Fayhsa 16 Des 2026
+    malam) — kartu particle portrait logo MONALISA + "Memuat
+    data…" + bilah progress seperti dashboard tampil tiap menu
+    diklik/pindah menu. Akar: `skeleton()` sudah dipasang semua
+    menu, tetapi menu berdata cepat selesai render sebelum
+    frame pertama terlukis sehingga animasi tak pernah terlihat
+    (dashboard terlihat hanya karena muatnya lebih lama). Kini
+    pembungkus `show()` menampilkan overlay kartu yang sama
+    (`#menuLoading`, satu pintu), konten render paralel di
+    bawahnya, hilang saat siap dengan durasi minimum 650ms;
+    `pointer-events:none`, maks 8 detik, token urutan anti
+    klik beruntun, particle hanya di kartu overlay (tidak
+    dobel skeleton), tidak tampil selama loading awal/login
+    belum hilang, render ulang menu sama/tab tanpa overlay,
+    `prefers-reduced-motion` tanpa durasi minimum + particle/
+    shine mati. Murni `public/app.js` + `public/style.css`.
+- Antrean nanti (Fayhsa 16 Des 2026 malam): Orientasi &
+  Kartu Pembimbingan bisa dibuat dokumen cetaknya — belum
+  dibangun di v1.80; tombol Cetak Kartu Pembimbingan yang
+  sudah ada tidak dihapus.
+- `APP_VERSION` v1.79 → v1.80 satu sumber. Tanpa Playwright.
+- Uji: `node tools/test-v180.mjs` — hasil persis di laporan
+  paket; regresi relevan + kunci APP_VERSION test lama
+  disesuaikan.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

@@ -31,9 +31,9 @@ try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' }); cek
 catch (e) { cek('node --check public/app.js', false, e.message); }
 try { execFileSync('node', ['--check', 'server.js'], { stdio: 'pipe' }); cek('node --check server.js', true); }
 catch (e) { cek('node --check server.js', false, e.message); }
-cek('APP_VERSION tepat satu definisi = v1.79',
+cek('APP_VERSION tepat satu definisi = v1.80',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.79';"));
+  && app.includes("const APP_VERSION = 'v1.80';"));
 cek('definisi v1.79 di AGENTS.md sesudah v1.78, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.79') > agents.indexOf('## Definisi v1.78')
   && agents.indexOf('## Definisi v1.79') < agents.indexOf('## Sebelum push'));
@@ -72,7 +72,7 @@ cek('hash lama #/antrian-tpp tetap dikenal + dinormalisasi ke tab Antrean',
   && app.includes("if (view === 'sidang' && (arg === undefined || arg === null || arg === '')) arg = 'antrean';")
   && !app.includes("show('antrian-tpp')"));
 cek('tautan dalam aplikasi ke tab sesuai konteks',
-  (app.match(/show\('sidang', 'antrean'\)/g) || []).length >= 4
+  (app.match(/show\('sidang', 'antrean'\)/g) || []).length >= 3 // v1.80 tombol Monitoring dihapus
   && (app.match(/show\('sidang', 'jadwal'\)/g) || []).length >= 3
   && app.includes("show('sidang', 'jadwal', {kembali:true})")
   && app.includes('← Kembali ke Jadwal &amp; Hasil'));
@@ -179,7 +179,7 @@ const U = sandbox.__uji;
 await tidur(50); // boot IIFE /api/me stub selesai dulu, jangan menimpa ME uji
 const isiTab = () => (elemen['#sidangTabIsi'] || {}).innerHTML || '';
 const isiApp = () => (elemen['#appView'] || {}).innerHTML || '';
-cek('VM: APP_VERSION terbaca v1.79', U.APP_VERSION === 'v1.79');
+cek('VM: APP_VERSION terbaca v1.80', U.APP_VERSION === 'v1.80');
 
 U.ME = { id: 7, nama: 'PK Uji', peran: 'PK' };
 U.HAK = null;

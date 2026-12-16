@@ -33,9 +33,9 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi + UI statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.79',
+cek('APP_VERSION tepat satu definisi = v1.80',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.79';"));
+  && app.includes("const APP_VERSION = 'v1.80';"));
 cek('definisi v1.71 di AGENTS.md sebelum Sebelum push, akar tercatat',
   agents.indexOf('## Definisi v1.71') >= 0
   && agents.indexOf('## Definisi v1.71') < agents.indexOf('## Sebelum push')
@@ -53,10 +53,10 @@ cek('UI: modal langkah bukti+draft/Anev alur penuh (v1.74), field foto+surat tet
   && app.includes('Unggah foto + surat Srikandi di sini.')
   && app.includes('id="mLangkahFoto"') && app.includes('id="mLangkahSurat"')
   && app.includes('if (alurBaruModal && !pel.pemeriksa)'));
-cek('UI: arahan Tugas Saya/Profil/baca-saja menyebut nama tombol',
-  app.includes('📎 Unggah Bukti Pelaksanaan</b> (foto + surat Srikandi)')
-  && app.includes('tombol 📎 Unggah Bukti Pelaksanaan')
-  && app.includes('Ke Tugas Saya → Langkah Tugas'));
+cek('UI: arahan unggah di Profil/detail dihapus (v1.80 bersih), tombol Tugas Saya tetap',
+  app.includes('📎 Unggah Bukti Pelaksanaan')
+  && !app.includes('tombol 📎 Unggah Bukti Pelaksanaan')
+  && !app.includes('Ke Tugas Saya → Langkah Tugas'));
 cek('satu pintu tetap: hanya satu fetch bukti-pelaksanaan, gerbang server utuh',
   (app.match(/bukti-pelaksanaan/g) || []).length === 1
   && srv.includes('SATU PINTU bukti pelaksanaan')
@@ -82,10 +82,9 @@ cek('satu tombol sprint: label terlarang hilang, Surat Perintah (Sprint) DRAFT/T
   && app.includes('sprintButtonsHTML(p.litmas_id, p.sprint)')
   && app.includes('sprintButtonsHTML(a.litmas_id, a.sprint, true)')
   && app.includes('Upload Scan TTD'));
-cek('tombol Tugas Selesai hanya non-Litmas DIPROSES; Litmas tanpa selesai manual + hint alur penuh v1.74',
-  (app.match(/✓ Tugas Selesai/g) || []).length === 1
-  && app.includes("!t.litmas_id && t.status === 'DIPROSES'")
-  && app.includes('Alur penuh semua tahun untuk episode tugas aktif'));
+cek('tombol Selesai hanya non-Litmas DIPROSES; Litmas tanpa selesai manual (hint arahan dihapus v1.80)',
+  app.includes("!t.litmas_id && t.status === 'DIPROSES'")
+  && !app.includes('Alur penuh semua tahun untuk episode tugas aktif'));
 cek('mode simulasi: env saklar + banner + flag API + teks menyesuaikan',
   srv.includes("process.env.MONALISA_MODE_SIMULASI === '1'")
   && srv.includes('Mode Simulasi — alur penuh Anev + Sidang TPP untuk semua tahun')

@@ -3849,6 +3849,31 @@ function proyeksiAlur(a) {
     tahap_monitoring_label: LABEL_TAHAP_MONITORING_V161[tahapMonitoring] || null,
   };
 }
+// v1.80 — label progres Litmas satu sumber (tahap Monitoring 9
+// tahap): kedudukan episode Litmas dan Tugas PK terkait di Profil
+// 360 menampilkan progres ini (Pelaksanaan PK/Anev/Sidang TPP/…),
+// bukan 'Aktif' dan bukan 'Selesai' sebelum laporan final Srikandi
+// ter-upload (v1.77).
+function labelProgresLitmasV180(l) {
+  if (!l) return null;
+  try {
+    const a = db.prepare(`SELECT * FROM alur_kasus WHERE litmas_id IN (?, ?||'.0')
+      ORDER BY id DESC LIMIT 1`).get(sid(l.id), sid(l.id));
+    if (a) {
+      const p = proyeksiAlur(a);
+      if (p.tahap_monitoring_label) return p.tahap_monitoring_label;
+      if (p.tahap_label) return p.tahap_label;
+    }
+  } catch (e) { /* lanjut ke pelaksanaan */ }
+  try {
+    const pel = statusPelaksanaanLitmas(l);
+    const peta = { BELUM_DIMULAI: 'Usulan Masuk', PELAKSANAAN: 'Pelaksanaan PK',
+      BUKTI_LENGKAP: 'Pelaksanaan PK', LITMAS_SELESAI_DRAFT: 'Litmas Selesai Draft',
+      ANEV: 'Anev', PERLU_PERBAIKAN: 'Anev', ANTRIAN_TPP: 'Antrean Sidang TPP',
+      SIDANG_TPP: 'Sidang TPP', SELESAI: 'Alur Selesai' };
+    return peta[pel.tahap] || pel.label || null;
+  } catch (e) { return null; }
+}
 function alurView(a) {
   if (!a) return null;
   a = proyeksiAlur(a);
@@ -4891,6 +4916,20 @@ function migrateV172() {
   } catch (e) { console.log('Migrasi v1.72 akun anev contoh dilewati:', e.message); }
 }
 migrateV172();
+// v1.80 — tingkat risiko peserta Sidang TPP (pilihan PK saat
+// mendaftarkan peserta): kolom baru sidang_klien.tingkat_risiko,
+// idempoten untuk DB lama; baris lama NULL (risiko lama klien di
+// klien.asesmen_risiko tetap terbaca, tidak ditimpa migrasi).
+function migrateV180() {
+  try {
+    const cols = db.prepare('PRAGMA table_info(sidang_klien)').all().map(c => c.name);
+    if (cols.length && !cols.includes('tingkat_risiko')) {
+      db.exec("ALTER TABLE sidang_klien ADD COLUMN tingkat_risiko TEXT CHECK (tingkat_risiko IN ('Rendah','Sedang','Tinggi'))");
+      console.log('Migrasi v1.80: sidang_klien.tingkat_risiko ditambahkan');
+    }
+  } catch (e) { console.log('Migrasi v1.80 dilewati:', e.message); }
+}
+migrateV180();
 
 // ---------- Helpers ----------
 const PERAN_LABEL = { KEPALA: 'Kepala Bapas', KASI: 'Kasi Bimbingan Klien', KASUBSI_REGISTRASI: 'Kasubsi Registrasi', KASUBSI_BIMKEMAS: 'Kasubsi Bimbingan Klien', KASUBSI_BIMKER: 'Kasubsi Bimbingan Kerja', PK: 'Pembimbing Kemasyarakatan', ADMIN_TU: 'Admin TU' };
@@ -6136,6 +6175,17 @@ const POLA_NOMOR_REGISTER_RESMI = /^(\d{4,})\/(AN|AB|DW)\/(I|II|III|IV|V|VI|VII|
 function nomorRegisterResmi(v) {
   const m = POLA_NOMOR_REGISTER_RESMI.exec(String(v || '').trim().toUpperCase());
   return m ? { urut: Number(m[1]), kode: m[2], bulan: m[3], tahun: Number(m[4]) } : null;
+}
+// v1.80 — cermin server noRegTampil UI: nomor standar resmi tampil
+// bila ada, sesudahnya nomor lama, REG- mentah hanya bila hanya itu.
+function noRegTampilServer(k) {
+  if (!k) return '';
+  const kandidat = [k.no_register_lama, k.klien_no_register_lama,
+    k.no_registrasi, k.klien_no_registrasi]
+    .map(v => (v === undefined || v === null ? '' : String(v).trim()))
+    .filter(Boolean);
+  return kandidat.find(v => nomorRegisterResmi(v))
+    || kandidat.find(v => !/^REG-/i.test(v)) || kandidat[0] || '';
 }
 // Kode kategori nomor resmi. AB hanya bila terbukti di bawah 12 tahun:
 // kategori Anak + usia < 12 dari tgl_lahir pada tanggal registrasi,
@@ -7776,6 +7826,7 @@ function klienDetail(k, user) {
   // butir 5): hitung terdaftar sekali untuk semua kedudukan klien ini.
   const terdaftarDetail = terdaftarPembimbingan(k);
   const kedudukanTahap = kedudukan.map(x => ({ ...x, tahap_turunan: tahapKedudukan(x) }));
+  const litmasRows = db.prepare('SELECT * FROM litmas WHERE arsip_pada IS NULL AND klien_id IN (?, ?||\'.0\') ORDER BY id DESC').all(idS, idS);
   const kedudukanV122 = kedudukanTahap.map(x => {
     let reg = null;
     try { reg = db.prepare(`SELECT * FROM registrasi WHERE kedudukan_id=? ORDER BY (tahap='SELESAI') DESC, id DESC LIMIT 1`).get(x.id) || null; } catch (e) { /* abaikan */ }
@@ -7793,6 +7844,20 @@ function klienDetail(k, user) {
       tahap_turunan: x.tahap_turunan,
       tgl_akhir_turunan: tglAkhirTurunan,
       status_turunan: berakhirTurunan ? 'Berakhir' : (x.status || 'Aktif'),
+      // v1.80 — episode Litmas: label = progres Litmas tertaut
+      // (alur kedudukan ini, cadangan Litmas seprogram terbaru).
+      status_label_turunan: (() => {
+        if (!String(x.jenis || '').startsWith('Litmas')) return null;
+        let lit = null;
+        try {
+          const a = db.prepare(`SELECT litmas_id FROM alur_kasus
+            WHERE kedudukan_id IN (?, ?||'.0') AND litmas_id IS NOT NULL
+            ORDER BY id DESC LIMIT 1`).get(String(x.id), String(x.id));
+          if (a) lit = litmasRows.find(l => String(l.id) === String(a.litmas_id).replace(/\.0$/, '')) || null;
+        } catch (e) { /* abaikan */ }
+        if (!lit) lit = litmasRows.find(l => l.jenis_litmas === x.program) || null;
+        return lit ? labelProgresLitmasV180(lit) : null;
+      })(),
       is_aktif_baru: kedudukanAktifBaru(x, k.status, terdaftarDetail, tglAkhirTurunan) ? 1 : 0,
       dasar_hukum_jenis: reg ? reg.dasar_hukum_jenis : null,
       dasar_hukum_nomor: reg ? reg.dasar_hukum_nomor : null,
@@ -7804,7 +7869,6 @@ function klienDetail(k, user) {
   });
   // v1.22 — per Litmas: penanda turunan terkirim Srikandi (§2.3) +
   // finalisasi terkait + registrasi B1 terkait (untuk tombol jembatan).
-  const litmasRows = db.prepare('SELECT * FROM litmas WHERE arsip_pada IS NULL AND klien_id IN (?, ?||\'.0\') ORDER BY id DESC').all(idS, idS);
   const litmasV122 = litmasRows.map(l => {
     const sp = sprintTerakhir(l.id);
     return { ...l, penjamin_tertaut: penjaminTertautView(penjaminUntukLitmas(l)), ...finalisasiUntukLitmas(l.id), sprint: sprintView(l), pengingat_terakhir: pengingatTerakhirUntukLitmas(l.id),
@@ -7831,6 +7895,65 @@ function klienDetail(k, user) {
   // arsip data lama saja.
   const pjAktifDetail = penjaminAktifKlien(k.id);
   const fotoKlien = fotoKlienViewV159(k);
+  const tugasDetail = db.prepare(`SELECT t.*, u.nama AS pk_nama FROM tugas_pk t LEFT JOIN users u ON u.id=t.pk_id WHERE t.klien_id=? AND (t.litmas_id IS NULL OR NOT EXISTS (SELECT 1 FROM litmas la WHERE la.id=CAST(t.litmas_id AS INTEGER) AND la.arsip_pada IS NOT NULL)) AND (t.kedudukan_id IS NULL OR NOT EXISTS (SELECT 1 FROM kedudukan_hukum kha WHERE kha.id=CAST(t.kedudukan_id AS INTEGER) AND kha.arsip_pada IS NOT NULL)) ORDER BY t.id DESC`).all(id)
+    .map(t => { const sifat = sifatTugasDari(t);
+      // v1.80 — tugas Litmas: status tampil = progres Litmas,
+      // 'Selesai' hanya sesudah laporan final Srikandi ter-upload
+      // (label Alur Selesai dari progres), walau status tersimpan
+      // tugas sudah SELESAI lebih dulu.
+      const litTugas = t.litmas_id
+        ? litmasRows.find(l => String(l.id) === String(t.litmas_id).replace(/\.0$/, '')) : null;
+      const progresTugas = litTugas ? labelProgresLitmasV180(litTugas) : null;
+      return { ...t, sifat_tugas: sifat,
+        sifat_label: sifat === 'AD_HOC' ? 'Ad-hoc (non-layanan, riwayat)' : 'Penunjukan PK (layanan)',
+        status_tampilan: progresTugas || t.status,
+        progres_litmas_label: progresTugas };
+    });
+  // v1.80 — PK Profil 360: pk_id klien bisa kosong padahal PK
+  // penugas/penulis ada (screenshot Fayhsa PK: -). Akui berurutan
+  // PK klien, PK tugas tertaut terbaru, penulis Litmas terbaru,
+  // PK alur terbaru, PK kedudukan terbaru (caseload v1.76).
+  const namaUserDetail = (uid) => {
+    if (uid === undefined || uid === null || String(uid).trim() === '') return null;
+    const u = db.prepare('SELECT nama FROM users WHERE id=?').get(Number(String(uid).replace(/\.0$/, '')));
+    return u ? u.nama : null;
+  };
+  let alurPkDetail = null;
+  try {
+    const a = db.prepare(`SELECT pk_id FROM alur_kasus WHERE klien_id IN (?, ?||'.0')
+      AND pk_id IS NOT NULL AND TRIM(CAST(pk_id AS TEXT))<>'' ORDER BY id DESC LIMIT 1`).get(idS, idS);
+    alurPkDetail = a ? a.pk_id : null;
+  } catch (e) { /* tabel lama */ }
+  const pkKandidatDetail = [
+    { id: k.pk_id, nama: namaUserDetail(k.pk_id) },
+    ...(tugasDetail.length ? [{ id: tugasDetail[0].pk_id, nama: tugasDetail[0].pk_nama || namaUserDetail(tugasDetail[0].pk_id) }] : []),
+    ...(litmasRows.length ? [{ id: litmasRows[0].pk_id, nama: namaUserDetail(litmasRows[0].pk_id) }] : []),
+    { id: alurPkDetail, nama: namaUserDetail(alurPkDetail) },
+    ...[...kedudukan].reverse().map(x => ({ id: x.pk_id, nama: x.pk_nama || namaUserDetail(x.pk_id) })),
+  ];
+  const pkEfektifDetail = pkKandidatDetail.find(x => x.nama) || { id: null, nama: null };
+  // v1.80 — risiko badge: asesmen klien; bila kosong, risiko peserta
+  // Sidang TPP terakhir / klasifikasi risiko terakhir (risiko lama
+  // tetap terbaca, tidak dihapus).
+  const normalRisikoDetail = (v) => {
+    const m = String(v || '').match(/tinggi|sedang|rendah/i);
+    return m ? m[0].charAt(0).toUpperCase() + m[0].slice(1).toLowerCase() : null;
+  };
+  let risikoTampilDetail = normalRisikoDetail(k.asesmen_risiko) || k.asesmen_risiko || null;
+  if (!risikoTampilDetail) {
+    try {
+      const sk = db.prepare(`SELECT tingkat_risiko FROM sidang_klien
+        WHERE klien_id IN (?, ?||'.0') AND tingkat_risiko IS NOT NULL
+        ORDER BY id DESC LIMIT 1`).get(idS, idS);
+      if (sk) risikoTampilDetail = normalRisikoDetail(sk.tingkat_risiko);
+    } catch (e) { /* kolom belum ada di DB sangat lama */ }
+  }
+  if (!risikoTampilDetail) {
+    try {
+      const kr = db.prepare('SELECT tingkat FROM klasifikasi_risiko WHERE klien_id=? ORDER BY id DESC LIMIT 1').get(id);
+      if (kr) risikoTampilDetail = normalRisikoDetail(kr.tingkat);
+    } catch (e) { /* abaikan */ }
+  }
   return {
     ...k,
     // v1.59 — foto terbaru + riwayat nomor HP + hak aksi pemakai ini
@@ -7846,6 +7969,9 @@ function klienDetail(k, user) {
     penjamin_aktif: penjaminTertautView(pjAktifDetail),
     penjamin_arsip: (k.penjamin_nama || k.penjamin_hubungan || k.penjamin_hp)
       ? { nama: k.penjamin_nama || null, hubungan: k.penjamin_hubungan || null, no_telp: k.penjamin_hp || null } : null,
+    pk_id_efektif: pkEfektifDetail.id,
+    pk_nama: pkEfektifDetail.nama,
+    asesmen_risiko: risikoTampilDetail,
     tindak_nama: tpKlien ? tpKlien.nama : null,
     ref_tindak_pidana: refTindakPidanaView(k.ref_tindak_pidana_id),
     tidak_lapor_berturut: tidakLaporBerturut,
@@ -7883,8 +8009,7 @@ function klienDetail(k, user) {
     dokumen_usulan_per_kedudukan: (() => { try { return db.prepare("SELECT id, kedudukan_id, litmas_id, nama_asli FROM dokumen WHERE klien_id=? AND jenis='Dokumen Usulan' AND kedudukan_id IS NOT NULL").all(id); } catch (e) { return []; } })(),
     aktivitas: db.prepare('SELECT a.*, u.nama AS user_nama FROM aktivitas a LEFT JOIN users u ON u.id=a.user_id WHERE klien_id=? ORDER BY id DESC LIMIT 100').all(id),
     penjamin: db.prepare("SELECT * FROM penjamin WHERE arsip_pada IS NULL AND klien_id IN (?, ?||\'.0\') ORDER BY (status <> 'Aktif'), id DESC").all(idS, idS),
-    tugas: db.prepare(`SELECT t.*, u.nama AS pk_nama FROM tugas_pk t LEFT JOIN users u ON u.id=t.pk_id WHERE t.klien_id=? AND (t.litmas_id IS NULL OR NOT EXISTS (SELECT 1 FROM litmas la WHERE la.id=CAST(t.litmas_id AS INTEGER) AND la.arsip_pada IS NOT NULL)) AND (t.kedudukan_id IS NULL OR NOT EXISTS (SELECT 1 FROM kedudukan_hukum kha WHERE kha.id=CAST(t.kedudukan_id AS INTEGER) AND kha.arsip_pada IS NOT NULL)) ORDER BY t.id DESC`).all(id)
-      .map(t => { const sifat = sifatTugasDari(t); return { ...t, sifat_tugas: sifat, sifat_label: sifat === 'AD_HOC' ? 'Ad-hoc (non-layanan, riwayat)' : 'Penunjukan PK (layanan)' }; }),
+    tugas: tugasDetail,
   };
 }
 // v1.23 — "Mungkin maksud Anda": pencarian nama toleran typo (Fuse).
@@ -8954,13 +9079,16 @@ function statusPelaksanaanLitmas(l) {
       { kode: 'MULAI', label: 'Mulai + rencana tanggal pelaksanaan', selesai: mulai ? 1 : 0,
         keterangan: rencana ? 'Rencana ' + rencana : null },
       { kode: 'FOTO', label: 'Foto pelaksanaan tugas', selesai: foto ? 1 : 0,
-        keterangan: foto ? foto.nama_asli : null },
+        keterangan: foto ? 'Terunggah ' + String(foto.created_at || '').slice(0, 10) : null,
+        unduh_url: foto ? '/api/dokumen/' + foto.id + '/download' : null }, // v1.80 tombol Unduh, tanpa nama file mentah
       { kode: 'SURAT_SRIKANDI', label: 'Surat tugas dari Srikandi (PDF)', selesai: surat ? 1 : 0,
         keterangan: surat ? (bacaSurat && bacaSurat.label_surat ? bacaSurat.label_surat
           : bacaSurat && bacaSurat.nomor_surat ? 'Nomor terbaca: ' + bacaSurat.nomor_surat
-          : 'Nomor/barcode tidak terbaca dari file') : null },
+          : 'Nomor/barcode tidak terbaca dari file') : null,
+        unduh_url: surat ? '/api/dokumen/' + surat.id + '/download' : null },
       { kode: 'DRAFT_ANEV', label: 'Laporan Litmas draft + pilih pemeriksa Anev', selesai: draft ? 1 : 0,
-        keterangan: draft ? ('Versi ' + versiDraft + (penugasan ? ' • pemeriksa ' + penugasan.pemeriksa_nama : '')) : null },
+        keterangan: draft ? ('Versi ' + versiDraft + (penugasan ? ' • pemeriksa ' + penugasan.pemeriksa_nama : '')) : null,
+        unduh_url: draft ? '/api/dokumen/' + draft.id + '/download' : null },
       { kode: 'LAYAK', label: 'Layak Sidang (putusan Anev)', selesai: layak ? 1 : 0,
         keterangan: perluPerbaikan ? 'Perlu perbaikan: ' + (terakhir.catatan || '') : null },
       { kode: 'SIDANG', label: 'Daftar Sidang TPP', selesai: sudahSidang ? 1 : 0, keterangan: null },
@@ -9466,9 +9594,11 @@ app.post('/api/litmas/:id/laporan-draft', requireAuth, (req, res, next) => {
       catatan: 'Pemeriksa: ' + pemeriksa.nama + ' (dipilih penulis saat unggah draft)',
       actorId: req.user.id, refTabel: 'dokumen', refId: dokumenIdBaru });
   }
+  // v1.80 — pesan history tanpa nama file mentah; revisi tanpa
+  // memilih anev lagi tetap pemeriksa sebelumnya (penugasanLama).
   tambahPesanSistemAnev(l, (versi > 1
-    ? `Revisi laporan Litmas draft versi ${versi} diunggah oleh ${req.user.nama} (${req.file.originalname}) — menggantikan file aktif sebelumnya, kembali ke pemeriksa yang sama: ${pemeriksa.nama}.`
-    : `Laporan Litmas draft versi ${versi} diunggah oleh ${req.user.nama} (${req.file.originalname}) — pemeriksa Anev dipilih penulis: ${pemeriksa.nama}, menunggu pemeriksa mengklaim/menerima.`));
+    ? `Revisi laporan Litmas draft versi ${versi} diunggah oleh ${req.user.nama} — menggantikan draft sebelumnya, kembali ke pemeriksa yang sama: ${pemeriksa.nama}.`
+    : `Laporan Litmas draft versi ${versi} diunggah oleh ${req.user.nama} — pemeriksa Anev dipilih penulis: ${pemeriksa.nama}, menunggu pemeriksa mengklaim/menerima.`));
   logAkt(l.klien_id, req.user.id, 'Laporan Litmas draft diunggah',
     `Litmas ${l.no_permintaan || l.id} versi ${versi} — pemeriksa Anev: ${pemeriksa.nama}`);
   const lBaru = db.prepare('SELECT * FROM litmas WHERE id=?').get(l.id);
@@ -9837,7 +9967,7 @@ function riwayatAnevLitmas(litmasId) {
     for (const m of db.prepare(`SELECT d.* FROM diskusi_anev d
       WHERE d.litmas_id IN (?, ?||'.0') AND d.sistem=1`).all(sid(litmasId), sid(litmasId))) {
       const pesan = String(m.pesan || '');
-      const cocok = pesan.match(/^Revisi laporan Litmas draft versi (\d+) diunggah oleh (.+?) \([^)]*\) — menggantikan file aktif sebelumnya, kembali ke pemeriksa yang sama: (.+)\.$/);
+      const cocok = pesan.match(/^Revisi laporan Litmas draft versi (\d+) diunggah oleh (.+?)(?: \([^)]*\))? — menggantikan (?:file aktif|draft) sebelumnya, kembali ke pemeriksa yang sama: (.+)\.$/); // v1.80 format baru tanpa nama file + format lama
       const cocokLama = pesan.match(/^Litmas direvisi oleh (.+?) setelah anev minta perbaikan/);
       if (!cocok && !cocokLama) continue;
       const pen = db.prepare(`SELECT ap.pemeriksa_id, u.nama AS pemeriksa_nama FROM anev_penugasan ap
@@ -9906,7 +10036,7 @@ function riwayatAnevUntukUser(user, batas = 200) {
         ${user.peran === 'PK' ? 'AND CAST(ap.pemeriksa_id AS INTEGER)=?' : ''}`)
       .all(...(kategori ? [kategori] : []), ...(user.peran === 'PK' ? [user.id] : []))) {
       const pesan = String(m.pesan || '');
-      const cocok = pesan.match(/^Revisi laporan Litmas draft versi (\d+) diunggah oleh (.+?) \([^)]*\) — menggantikan file aktif sebelumnya, kembali ke pemeriksa yang sama: (.+)\.$/);
+      const cocok = pesan.match(/^Revisi laporan Litmas draft versi (\d+) diunggah oleh (.+?)(?: \([^)]*\))? — menggantikan (?:file aktif|draft) sebelumnya, kembali ke pemeriksa yang sama: (.+)\.$/); // v1.80 format baru tanpa nama file + format lama
       const cocokLama = pesan.match(/^Litmas direvisi oleh (.+?) setelah anev minta perbaikan/);
       if (!cocok && !cocokLama) continue;
       events.push({ _id: m.id, jenis: 'REVISI_DRAFT', label: RIWAYAT_ANEV_LABEL_V176.REVISI_DRAFT,
@@ -11088,13 +11218,32 @@ function formPesertaSidangV177(b, l) {
     return t || bawaan || null;
   };
   const registrasi = dataRegistrasiPesertaSidangV177(l);
+  // v1.80 — tingkat risiko pilihan PK saat mendaftarkan peserta:
+  // Rendah/Sedang/Tinggi (tidak peka huruf); kosong = tidak diubah
+  // (risiko lama klien tetap), nilai lain ditandai tidak sah.
+  const risikoMentah = b && (b.tingkat_risiko ?? b.risiko ?? b.asesmen_risiko);
+  const risikoTeks = risikoMentah === undefined || risikoMentah === null
+    ? '' : String(risikoMentah).trim();
+  const risikoCocok = ['Rendah', 'Sedang', 'Tinggi']
+    .find(r => r.toLowerCase() === risikoTeks.toLowerCase()) || null;
   return {
     jenis_usulan: registrasi.jenis_usulan,
     asal_permohonan: registrasi.asal_permohonan,
     rekomendasi: bersih(b && b.rekomendasi, l && l.rekomendasi),
     deskripsi_usulan: bersih(b && b.deskripsi_usulan, null),
     kelengkapan: bersih(b && b.kelengkapan, l && l.kelengkapan),
+    tingkat_risiko: risikoCocok,
+    tingkat_risiko_tidak_sah: !!risikoTeks && !risikoCocok,
   };
+}
+// v1.80 — simpan risiko peserta ke klien supaya badge Profil 360 /
+// Daftar Klien ikut pilihan PK; tanpa pilihan, risiko lama utuh.
+function simpanRisikoPesertaSidangV180(l, form) {
+  if (!l || !form || !form.tingkat_risiko) return;
+  try {
+    db.prepare('UPDATE klien SET asesmen_risiko=? WHERE CAST(id AS INTEGER)=CAST(? AS INTEGER)')
+      .run(form.tingkat_risiko, sid(l.klien_id));
+  } catch (e) { /* peserta tetap terdaftar; risiko peserta tersimpan */ }
 }
 // v1.52 — peserta Litmas hanya dari Antrean Sidang TPP resmi
 // ber-anev (dalamAntreanSidang). Ajukan Klien manual yang melewati
@@ -11138,17 +11287,24 @@ app.post('/api/sidang/:id/klien', requireAuth, (req, res) => {
   // v1.77: jenis usulan + asal permohonan dari registrasi (kiriman
   // form diabaikan); rekomendasi/deskripsi/kelengkapan dari PK.
   const form = formPesertaSidangV177(b, l);
+  if (form.tingkat_risiko_tidak_sah) {
+    return res.status(400).json({ error: 'Tingkat risiko harus Rendah, Sedang, atau Tinggi.' });
+  }
   let info;
   try {
     info = db.prepare(`INSERT INTO sidang_klien
-      (sidang_id,litmas_id,klien_id,jenis_usulan,asal_permohonan,rekomendasi,deskripsi_usulan,kelengkapan,didaftarkan_oleh,didaftarkan_pada)
-      VALUES (?,?,?,?,?,?,?,?,?,datetime('now','localtime'))`)
+      (sidang_id,litmas_id,klien_id,jenis_usulan,asal_permohonan,rekomendasi,deskripsi_usulan,kelengkapan,tingkat_risiko,didaftarkan_oleh,didaftarkan_pada)
+      VALUES (?,?,?,?,?,?,?,?,?,?,datetime('now','localtime'))`)
       .run(sid(s.id), sid(l.id), sid(l.klien_id), form.jenis_usulan, form.asal_permohonan,
-        form.rekomendasi, form.deskripsi_usulan, form.kelengkapan, sid(req.user.id));
+        form.rekomendasi, form.deskripsi_usulan, form.kelengkapan, form.tingkat_risiko, sid(req.user.id));
   } catch (e) {
     info = db.prepare('INSERT INTO sidang_klien (sidang_id,litmas_id,klien_id) VALUES (?,?,?)')
       .run(sid(s.id), sid(l.id), sid(l.klien_id));
+    if (form.tingkat_risiko) {
+      try { db.prepare('UPDATE sidang_klien SET tingkat_risiko=? WHERE id=?').run(form.tingkat_risiko, info.lastInsertRowid); } catch (e2) { /* kolom lama */ }
+    }
   }
+  simpanRisikoPesertaSidangV180(l, form);
   const alur = antrean.alur;
   if (alur) {
     setTahapAlur(alur.id, 'SIDANG_TPP', { eventJenis: 'SIDANG_DIJADWALKAN',
@@ -11265,7 +11421,7 @@ app.get('/api/sidang/:id/laporan', requireAuth, (req, res) => {
   const judul = pesertaId ? 'LAPORAN HASIL SIDANG TPP — PESERTA' : 'LAPORAN HASIL SIDANG TPP';
   const baris = items.map((it, i) => `<tr>
     <td>${i + 1}</td>
-    <td><b>${escHtml(it.klien_nama || '-')}</b><br>${escHtml(it.klien_no_register_lama || it.klien_no_registrasi || '-')} • ${escHtml(it.klien_kategori || '-')}</td>
+    <td><b>${escHtml(it.klien_nama || '-')}</b><br>${escHtml(noRegTampilServer(it) || '-')} • ${escHtml(it.klien_kategori || '-')}</td>
     <td>${escHtml(it.litmas_no || '-')}<br>${escHtml(it.jenis_usulan || it.litmas_jenis || '-')}</td>
     <td>${escHtml(it.pk_nama || '-')}</td>
     <td><b>${escHtml(it.keputusan || 'Diajukan')}</b>${it.tanggal_keputusan ? '<br>' + escHtml(tglFmt(it.tanggal_keputusan)) : ''}${it.tindak_lanjut ? '<br>Tindak lanjut: ' + escHtml(it.tindak_lanjut) : ''}</td>
@@ -14049,6 +14205,38 @@ app.post('/api/klien/:id/dokumen', requireAuth, upload.single('file'), (req, res
 app.get('/api/dokumen/jenis-referensi', requireAuth, (req, res) => {
   res.json({ umum: JENIS_DOKUMEN_UMUM_V153, jalur_khusus: JENIS_DOKUMEN_JALUR_KHUSUS_V153 });
 });
+// v1.80 — nama unduhan bukti pelaksanaan rapi (Fayhsa 16 Des 2026
+// malam): '<Jenis> - <nomor Litmas terdaftar> - <tanggal unggah>'
+// + ekstensi asli, mis. 'Foto Pelaksanaan Tugas -
+// 1801-Lit.PB-10-XII-2026 - 2026-12-16.jpg'. Nomor Litmas
+// no_permintaan; cadangan nomor register klien, lalu id dokumen.
+// Karakter tak aman nama file (/ \ : * ? " < > |) jadi '-'.
+const LABEL_UNDUHAN_BUKTI_V180 = {
+  [JENIS_FOTO_PELAKSANAAN_V166]: 'Foto Pelaksanaan Tugas',
+  [JENIS_SURAT_SRIKANDI_V166]: 'Surat Tugas',
+  [JENIS_DRAFT_LITMAS_V166]: 'Laporan Litmas Draft',
+};
+function namaUnduhanDokumenV180(d) {
+  const label = LABEL_UNDUHAN_BUKTI_V180[d.jenis];
+  if (!label) return d.nama_asli;
+  let nomor = null;
+  try {
+    const l = d.litmas_id ? db.prepare('SELECT no_permintaan FROM litmas WHERE id=?').get(d.litmas_id) : null;
+    nomor = l && l.no_permintaan;
+    if (!nomor) {
+      const k = db.prepare('SELECT no_register_lama, no_registrasi FROM klien WHERE id=?').get(d.klien_id);
+      nomor = k && (k.no_register_lama || k.no_registrasi);
+    }
+  } catch (e) { /* cadangan di bawah */ }
+  nomor = String(nomor || ('Dokumen ' + d.id)).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim();
+  const tanggal = String(d.created_at || '').slice(0, 10);
+  const extAsli = String(d.nama_asli || '').match(/\.[A-Za-z0-9]{1,10}$/);
+  const extMime = { 'image/jpeg': '.jpg', 'image/png': '.png', 'application/pdf': '.pdf',
+    'application/msword': '.doc',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx' }[d.mime] || '';
+  const ext = extAsli ? extAsli[0].toLowerCase() : extMime;
+  return label + ' - ' + nomor + (tanggal ? ' - ' + tanggal : '') + ext;
+}
 app.get('/api/dokumen/:id/download', requireAuth, (req, res) => {
   const d = db.prepare('SELECT * FROM dokumen WHERE id=?').get(req.params.id);
   if (!d) return res.status(404).send('Dokumen tidak ditemukan');
@@ -14065,7 +14253,7 @@ app.get('/api/dokumen/:id/download', requireAuth, (req, res) => {
   }
   const berkasUnduh = pathUploadsAmanV177(d.nama_file); // v1.77 klasifikasi + lama, anti-traversal
   if (!berkasUnduh || !fs.existsSync(berkasUnduh)) return res.status(404).send('Dokumen tidak ditemukan');
-  res.download(berkasUnduh, d.nama_asli);
+  res.download(berkasUnduh, namaUnduhanDokumenV180(d)); // v1.80 nama rapi bukti pelaksanaan
 });
 app.delete('/api/dokumen/:id', requireAuth, (req, res) => {
   const d = db.prepare('SELECT * FROM dokumen WHERE id=?').get(req.params.id);
@@ -17623,7 +17811,7 @@ app.get('/api/surat-tugas/:id/cetak', requireAuth, (req, res) => {
   <table><tbody>
     <tr><td>Nama</td><td><b>${escHtml(pk ? pk.nama : '-')}</b></td></tr>
     <tr><td>Jabatan</td><td>${escHtml(pk && pk.peran === 'PK' ? labelJabatanPK(pk) : 'Pembimbing Kemasyarakatan')} — Seksi ${escHtml(pk ? pk.seksi : '-')}</td></tr>
-    <tr><td>Klien</td><td><b>${escHtml(k ? k.nama : '-')}</b>${k ? ' • Nomor Registrasi ' + escHtml(k.no_register_lama || k.no_registrasi || '-') + ' • ' + escHtml(k.kategori || '') : ''}</td></tr>
+    <tr><td>Klien</td><td><b>${escHtml(k ? k.nama : '-')}</b>${k ? ' • Nomor Registrasi ' + escHtml(noRegTampilServer(k) || '-') + ' • ' + escHtml(k.kategori || '') : ''}</td></tr>
     <tr><td>Layanan / tugas</td><td>${escHtml(st.jenis_layanan || '-')}</td></tr>
     ${lit ? `<tr><td>Litmas</td><td>${escHtml(lit.no_permintaan || '')} — ${escHtml(lit.jenis_litmas || '')} • Tenggat ${escHtml(lit.deadline || '-')}</td></tr>` : ''}
     <tr><td>Tanggal terbit</td><td>${escHtml(tglTerbit)}</td></tr>
@@ -17672,7 +17860,7 @@ app.get('/api/antrian-tpp', requireAuth, requireMatrixOrFungsi('sidang', 'lihat'
       sid(req.user.id), sid(req.user.id), sid(req.user.id), sid(req.user.id)];
   }
   const rows = db.prepare(`SELECT a.*, k.nama AS klien_nama, k.no_registrasi AS no_registrasi, k.kategori AS kategori, u.nama AS pk_nama, l.no_permintaan AS litmas_no, l.jenis_litmas AS litmas_jenis, l.pemohon AS litmas_pemohon, l.rekomendasi AS litmas_rekomendasi, l.kelengkapan AS litmas_kelengkapan,
-    l.pk_id AS litmas_pk_id, k.pk_id AS klien_pk_id,
+    l.pk_id AS litmas_pk_id, k.pk_id AS klien_pk_id, k.asesmen_risiko AS klien_asesmen_risiko, k.no_register_lama AS klien_no_register_lama,
     (SELECT tq.pk_id FROM tugas_pk tq WHERE tq.litmas_id IN (CAST(a.litmas_id AS TEXT), CAST(a.litmas_id AS TEXT)||'.0') ORDER BY tq.id DESC LIMIT 1) AS tugas_pk_id,
     (SELECT an.tgl_periksa FROM anev_litmas an WHERE an.litmas_id=a.litmas_id AND an.hasil='LAYAK_SIDANG' ORDER BY an.id DESC LIMIT 1) AS tgl_lolos_anev,
     (SELECT u2.nama FROM anev_litmas an2 LEFT JOIN users u2 ON u2.id=an2.pemeriksa_id WHERE an2.litmas_id=a.litmas_id AND an2.hasil='LAYAK_SIDANG' ORDER BY an2.id DESC LIMIT 1) AS anev_pemeriksa_nama,
@@ -17743,19 +17931,23 @@ app.post('/api/alur/:id/jadwal-sidang', requireAuth, (req, res) => {
       return res.status(400).json({ error: pendaftaran.label + ' — pilih jadwal sidang lain atau hubungi Operator Sidang TPP.' });
     }
     const form = formPesertaSidangV177(b, l); // v1.77 jenis+asal dari registrasi
+    if (form.tingkat_risiko_tidak_sah) {
+      return res.status(400).json({ error: 'Tingkat risiko harus Rendah, Sedang, atau Tinggi.' });
+    }
     let infoK;
     try {
       infoK = db.prepare(`INSERT INTO sidang_klien
-        (sidang_id,litmas_id,klien_id,jenis_usulan,asal_permohonan,rekomendasi,deskripsi_usulan,kelengkapan,didaftarkan_oleh,didaftarkan_pada)
-        VALUES (?,?,?,?,?,?,?,?,?,datetime('now','localtime'))`)
+        (sidang_id,litmas_id,klien_id,jenis_usulan,asal_permohonan,rekomendasi,deskripsi_usulan,kelengkapan,tingkat_risiko,didaftarkan_oleh,didaftarkan_pada)
+        VALUES (?,?,?,?,?,?,?,?,?,?,datetime('now','localtime'))`)
         .run(sid(s.id), sid(l.id), sid(l.klien_id),
           form.jenis_usulan, form.asal_permohonan,
           form.rekomendasi, form.deskripsi_usulan,
-          form.kelengkapan, sid(req.user.id));
+          form.kelengkapan, form.tingkat_risiko, sid(req.user.id));
     } catch (e) {
       infoK = db.prepare('INSERT INTO sidang_klien (sidang_id,litmas_id,klien_id) VALUES (?,?,?)')
         .run(sid(s.id), sid(l.id), sid(l.klien_id));
     }
+    simpanRisikoPesertaSidangV180(l, form);
     setTahapAlur(a.id, 'SIDANG_TPP', { eventJenis: 'SIDANG_DIJADWALKAN',
       judul: `Terdaftar Sidang TPP: ${s.tanggal}${s.waktu ? ' ' + s.waktu : ''}`,
       catatan: `Sidang ${s.no_sidang || s.id}${s.tempat ? ' — ' + s.tempat : ''} — didaftarkan oleh ${req.user.nama}`,
@@ -17772,6 +17964,10 @@ app.post('/api/alur/:id/jadwal-sidang', requireAuth, (req, res) => {
   if (waktu && !/^([01]\d|2[0-3]):[0-5]\d$/.test(waktu)) {
     return res.status(400).json({ error: 'Waktu sidang tidak valid — isi jam:menit (cth 09:00).' });
   }
+  const formBaru = formPesertaSidangV177(b, l); // v1.77 jenis+asal dari registrasi
+  if (formBaru.tingkat_risiko_tidak_sah) {
+    return res.status(400).json({ error: 'Tingkat risiko harus Rendah, Sedang, atau Tinggi.' });
+  }
   const no = b.no_sidang || ('TPP-' + String(b.tanggal).replace(/-/g, '') + '-' + String(Date.now()).slice(-4));
   let infoS;
   try {
@@ -17785,19 +17981,19 @@ app.post('/api/alur/:id/jadwal-sidang', requireAuth, (req, res) => {
     infoS = db.prepare('INSERT INTO sidang_tpp (no_sidang,tanggal,tempat,ketua,peserta,status,jenis_sidang,created_by) VALUES (?,?,?,?,?,?,?,?)')
       .run(no, b.tanggal, b.tempat || null, b.ketua || null, b.peserta || null, 'Terjadwal', 'LITMAS', sid(req.user.id));
   }
-  const formBaru = formPesertaSidangV177(b, l); // v1.77 jenis+asal dari registrasi
   let infoK;
   try {
     infoK = db.prepare(`INSERT INTO sidang_klien
-      (sidang_id,litmas_id,klien_id,jenis_usulan,asal_permohonan,rekomendasi,deskripsi_usulan,kelengkapan,didaftarkan_oleh,didaftarkan_pada)
-      VALUES (?,?,?,?,?,?,?,?,?,datetime('now','localtime'))`)
+      (sidang_id,litmas_id,klien_id,jenis_usulan,asal_permohonan,rekomendasi,deskripsi_usulan,kelengkapan,tingkat_risiko,didaftarkan_oleh,didaftarkan_pada)
+      VALUES (?,?,?,?,?,?,?,?,?,?,datetime('now','localtime'))`)
       .run(sid(infoS.lastInsertRowid), sid(l.id), sid(l.klien_id),
         formBaru.jenis_usulan, formBaru.asal_permohonan, formBaru.rekomendasi,
-        formBaru.deskripsi_usulan, formBaru.kelengkapan, sid(req.user.id));
+        formBaru.deskripsi_usulan, formBaru.kelengkapan, formBaru.tingkat_risiko, sid(req.user.id));
   } catch (e) {
     infoK = db.prepare('INSERT INTO sidang_klien (sidang_id,litmas_id,klien_id) VALUES (?,?,?)')
       .run(sid(infoS.lastInsertRowid), sid(l.id), sid(l.klien_id));
   }
+  simpanRisikoPesertaSidangV180(l, formBaru);
   setTahapAlur(a.id, 'SIDANG_TPP', { eventJenis: 'SIDANG_DIJADWALKAN', judul: `Sidang TPP dijadwalkan: ${b.tanggal}${waktu ? ' ' + waktu : ''}`, catatan: `Sidang ${no}${b.tempat ? ' — ' + b.tempat : ''} — dijadwalkan Operator TPP ${req.user.nama}`, actorId: req.user.id, refTabel: 'sidang_tpp', refId: infoS.lastInsertRowid });
   logAkt(l.klien_id, req.user.id, 'Sidang TPP dijadwalkan', `Sidang ${no} tanggal ${b.tanggal} — Litmas ${l.no_permintaan || l.id}`);
   res.json({ ok: true, sidang_id: infoS.lastInsertRowid, sidang_klien_id: infoK.lastInsertRowid, no_sidang: no });
