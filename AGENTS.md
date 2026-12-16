@@ -3105,6 +3105,56 @@ internal di teks terlihat pengguna.
   mengalir, tombol tidak menimpa nomor, screenshot v169-*.png); regresi v158–v168 disesuaikan hanya
   kunci APP_VERSION (+ hitungan hubungan v168).
 
+## Definisi v1.70 — Pengingat H-7 Hari Kerja (APP_VERSION v1.70)
+
+Keputusan Fayhsa 16 Des 2026: pengingat H-7 pengakhiran masa
+bimbingan yang jatuh Sabtu/Minggu/libur nasional/cuti bersama
+DIMAJUKAN ke hari kerja sebelumnya. Contoh: klien berakhir
+31 Des 2026–3 Jan 2027, H-7 kalender jatuh 24–27 Des 2026
+(24 cuti bersama, 25 Natal, 26–27 akhir pekan) → pengingat
+Rabu 23 Des 2026. Gerbang v1.47–v1.69 utuh; tanpa perubahan
+skema/data; tanpa detail internal di teks terlihat pengguna.
+
+1. **Satu helper bersama.** `tanggalPengingatH7(tgl_akhir)` di
+   server.js dan cerminnya di public/app.js: H-7 kalender dari
+   tanggal akhir, lalu mundur terus sampai hari kerja menurut
+   kalender libur SKB existing (hari-libur-skb-2026-2027.json /
+   /hari-libur-skb.js, pola v1.16 tambahHariKerja/sisaHariKerja;
+   cuti bersama = non-kerja). H-7 yang sudah hari kerja tidak
+   berubah. Tanggal tidak sah → kosong/null. Hanya tanggal
+   pengingat yang berubah — tanggal akhir/ekspirasi itu sendiri
+   dan deadline Litmas tidak diubah.
+2. **Semua permukaan H-7 pengakhiran satu tanggal yang sama**
+   (audit pemakai hitungan tgl_akhir-7: hanya tiga permukaan ini;
+   sapu pengingat WhatsApp hanya tenggat Litmas H-3/H-1/lewat,
+   tidak ada jalur H-7 pengakhiran, jadi tidak berubah):
+   Profil Klien 360 (bagian Pengakhiran, berlabel "dimajukan ke
+   hari kerja sebelumnya" bila memang dimajukan; helper lama
+   kurangHariKalender dihapus), Agenda (item Pengingat
+   Pengakhiran (H-7) bertanggal pengingat hasil penyesuaian,
+   judul menyebut jatuh tempo + dimajukan bila berlaku; hanya
+   klien aktif turunan seperti sebelumnya), dan Beranda
+   (daftar klien mendekati akhir bimbingan menampilkan
+   Pengingat H-7 dari server `tgl_pengingat_h7`; hitungan
+   `pengakhiranH7` = pengingat H-7 hasil penyesuaian sudah
+   jatuh tempo dan masa bimbingan belum berakhir — setara
+   jendela lama tgl_akhir [hari ini, hari ini+7] sebelum
+   penyesuaian hari kerja, sehingga hitungan muncul tepat pada
+   tanggal pengingat yang sama dengan Agenda/Profil 360).
+   Cetak laporan klien hanya memuat periode pembimbingan,
+   bukan tanggal H-7, jadi tidak berubah.
+3. `APP_VERSION` v1.69 → v1.70, satu sumber di public/app.js.
+- Uji: `node tools/test-v170.mjs` (contoh 31 Des 2026–3 Jan 2027
+  → 23 Des 2026, H-7 hari kerja biasa tidak berubah, H-7
+  Sabtu/Minggu biasa dimajukan Jumat, H-7 libur tunggal
+  dimajukan, tanggal tidak sah kosong, cermin browser = server
+  = Agenda = Beranda untuk klien contoh yang sama, hitungan
+  Beranda pengingat jatuh tempo, tanggal akhir tidak berubah);
+  Playwright HP Profil 360/Agenda/Beranda klien contoh berakhir
+  31 Des 2026 menampilkan pengingat 23 Des 2026, screenshot
+  v170-*.png; regresi v158–v169 disesuaikan hanya kunci
+  APP_VERSION.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

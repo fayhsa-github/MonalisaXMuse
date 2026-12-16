@@ -5556,6 +5556,24 @@ function sisaHariKerja(deadlineISO, dariISO) {
   }
   return maju ? hitung : -hitung;
 }
+// v1.70 — tanggal pengingat pengakhiran H-7 (keputusan Fayhsa
+// 16 Des 2026): H-7 kalender dari tgl_akhir; bila jatuh Sabtu/Minggu/
+// libur nasional/cuti bersama (tabel SKB v1.16), DIMAJUKAN ke hari
+// kerja sebelumnya (mundur terus sampai hari kerja). Contoh: berakhir
+// 31 Des 2026-3 Jan 2027 -> H-7 kalender 24-27 Des (cuti bersama,
+// Natal, akhir pekan) -> pengingat Rabu 23 Des 2026. Hanya tanggal
+// pengingat yang berubah; tgl_akhir/ekspirasi tidak diubah. Cermin
+// browser: tanggalPengingatH7 di public/app.js (daftar libur sama
+// lewat /hari-libur-skb.js). Tanggal tidak sah -> null.
+function tanggalPengingatH7(tglAkhirISO) {
+  const iso = String(tglAkhirISO || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  let cur = dayjs(iso);
+  if (!cur.isValid() || cur.format('YYYY-MM-DD') !== iso) return null;
+  cur = cur.subtract(7, 'day');
+  while (!adalahHariKerja(cur)) cur = cur.subtract(1, 'day');
+  return cur.format('YYYY-MM-DD');
+}
 const TAHAP_SET = ['PRA_AJUDIKASI', 'AJUDIKASI', 'PASCA_AJUDIKASI'];
 // Batas hari kerja per jenis Litmas Bapas Jakbar (SE PAS-1736.PK.07.01/2026:
 // 7 hari kerja dewasa / 3 hari kerja anak, dirinci per jenis).
@@ -6105,15 +6123,26 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   // per id supaya bentuk + urutan tgl_akhir persis seperti dulu.
   const batasAkhir30 = db.prepare("SELECT date('now','+30 days') d").get().d;
   const kandidatAkhir = barisAktif.filter(r => r.tgl_akhir !== null && r.tgl_akhir !== undefined && String(r.tgl_akhir) <= batasAkhir30);
-  const akhirBimbingan = kandidatAkhir.length ? db.prepare(`SELECT * FROM klien k WHERE k.id IN (${kandidatAkhir.map(() => '?').join(',')}) ORDER BY k.tgl_akhir LIMIT 10`).all(...kandidatAkhir.map(r => r.id)) : [];
+  const akhirBimbingan = (kandidatAkhir.length ? db.prepare(`SELECT * FROM klien k WHERE k.id IN (${kandidatAkhir.map(() => '?').join(',')}) ORDER BY k.tgl_akhir LIMIT 10`).all(...kandidatAkhir.map(r => r.id)) : [])
+    .map(x => ({ ...x, tgl_pengingat_h7: tanggalPengingatH7(x.tgl_akhir) })); // v1.70 tanggal pengingat H-7 hari kerja untuk Beranda
   // v1.25 §2.4 — daftar di atas LIMIT 10, jadi panjangnya BUKAN hitungan
   // sejati; kartu memakai hitungan kandidat yang sama (tanpa LIMIT).
   const akhirBimbinganJumlah = kandidatAkhir.length;
-  // v1.3 koreksi SE 208 — pengakhiran H-7: klien yang tgl_akhir-nya dalam
-  // 7 hari kalender ke depan (pemberitahuan pengakhiran H-7).
-  const tglH7Dari = db.prepare("SELECT date('now','localtime') d").get().d;
-  const tglH7Sampai = db.prepare("SELECT date('now','localtime','+7 days') d").get().d;
-  const pengakhiranH7 = barisPartisi.filter(r => r.tgl_akhir !== null && r.tgl_akhir !== undefined && String(r.tgl_akhir) >= tglH7Dari && String(r.tgl_akhir) <= tglH7Sampai).length;
+  // v1.3 koreksi SE 208 — pengakhiran H-7 (pemberitahuan pengakhiran).
+  // v1.70 — dihitung dari tanggal pengingat H-7 hari kerja
+  // (tanggalPengingatH7, dimajukan bila H-7 kalender jatuh akhir
+  // pekan/libur/cuti bersama): pengingat sudah jatuh tempo dan masa
+  // bimbingan belum berakhir. Setara jendela lama tgl_akhir
+  // [hari ini, hari ini+7] sebelum penyesuaian hari kerja, jadi
+  // hitungan Beranda muncul tepat pada tanggal pengingat yang sama
+  // dengan Agenda/Profil 360.
+  const tglH7HariIni = db.prepare("SELECT date('now','localtime') d").get().d;
+  const pengakhiranH7 = barisPartisi.filter(r => {
+    if (r.tgl_akhir === null || r.tgl_akhir === undefined) return false;
+    if (String(r.tgl_akhir).slice(0, 10) < tglH7HariIni) return false;
+    const tglH7 = tanggalPengingatH7(r.tgl_akhir);
+    return tglH7 !== null && tglH7 <= tglH7HariIni;
+  }).length;
   // v1.4 — antrean Registrasi per tahap aktif + tugas baru PK.
   // Antrean: PK hanya antrean klien caseload dia (klien_id NULL disembunyikan
   // dari PK); Kasi/Kasubsi difilter kategori kliennya, tapi baris dengan
@@ -7861,7 +7890,8 @@ app.put('/api/pelimpahan/:id', requireAuth, requireRegistrasi('klien', 'ubah'), 
 // Sistem hanya mencatat pengakhiran yang diputuskan pejabat berwenang.
 // Alasan 'Meninggal' wajib disertai catatan (surat pemberitahuan
 // Penjamin/Keluarga). Pemberitahuan pengakhiran ke klien dilakukan
-// 7 hari sebelum jatuh tempo — lihat pengingat H-7 di /api/agenda.
+// 7 hari sebelum jatuh tempo (v1.70: dimajukan ke hari kerja
+// sebelumnya bila H-7 jatuh akhir pekan/libur) — lihat /api/agenda.
 app.post('/api/klien/:id/pengakhiran', requireAuth, requireRoles('KEPALA', 'KASI', 'ADMIN_TU', 'KASUBSI_REGISTRASI'), (req, res) => { // v1.47 pengakhiran tetap keputusan pejabat existing, bukan input registrasi
   const k = getKlienFor(req.user, req.params.id);
   if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
@@ -10856,24 +10886,26 @@ app.get('/api/agenda', requireAuth, (req, res) => {
   const akhir = db.prepare(`SELECT k.* FROM klien k WHERE k.tgl_akhir BETWEEN ? AND ? AND ${w} ORDER BY k.tgl_akhir`).all(dari, sampai, ...p);
   for (const kl of akhir) items.push({ jenis: 'Akhir Bimbingan', tanggal: kl.tgl_akhir, judul: `Akhir masa bimbingan (${kl.jenis_program})`, klien_nama: kl.nama, urgensi: urgensi(kl.tgl_akhir), ref_id: kl.id, ref_type: 'klien' });
   // 5. Pengingat Pengakhiran H-7 (SE 208: pemberitahuan 7 hari sebelum jatuh
-  // tempo). Tanggal item = tgl_akhir minus 7 hari kalender; tampil bila
-  // tanggal itu masuk rentang dari-sampai. Hanya klien aktif turunan (§2.1).
+  // tempo). Tampil bila tanggal pengingat masuk rentang dari-sampai.
+  // Hanya klien aktif turunan (§2.1).
   // v1.24 — H-7 hanya untuk klien AKTIF turunan (§2.1), bukan status tersimpan.
-  // v1.43 — kandidatnya baris aktif partisi; tgl_h7 = tgl_akhir
-  // minus 7 hari kalender (sama dengan date(tgl_akhir,'-7 days')),
-  // filter PK persis perbandingan teks query lama.
+  // v1.43 — kandidatnya baris aktif partisi, filter PK persis
+  // perbandingan teks query lama.
+  // v1.70 — tanggal item = tanggalPengingatH7(tgl_akhir): H-7 kalender
+  // yang dimajukan ke hari kerja sebelumnya bila jatuh Sabtu/Minggu/
+  // libur nasional/cuti bersama; tgl_akhir tidak berubah.
   const h7 = barisAktif
     .filter(kl => !pkFilter || String(kl.pk_id) === String(pkFilter))
     .map(kl => {
-      const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(kl.tgl_akhir || ''));
-      if (!m) return null;
-      const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) - 7));
-      const tgl_h7 = d.toISOString().slice(0, 10);
-      return tgl_h7 >= dari && tgl_h7 <= sampai ? { ...kl, tgl_h7 } : null;
+      const tgl_h7 = tanggalPengingatH7(kl.tgl_akhir);
+      return tgl_h7 && tgl_h7 >= dari && tgl_h7 <= sampai ? { ...kl, tgl_h7 } : null;
     })
     .filter(Boolean)
     .sort((a, b) => (a.tgl_h7 < b.tgl_h7 ? -1 : a.tgl_h7 > b.tgl_h7 ? 1 : 0));
-  for (const kl of h7) items.push({ jenis: 'Pengingat Pengakhiran (H-7)', tanggal: kl.tgl_h7, judul: `Pengakhiran ${kl.jenis_program} jatuh tempo ${kl.tgl_akhir} — beritahu klien`, klien_nama: kl.nama, urgensi: urgensi(kl.tgl_h7), ref_id: kl.id, ref_type: 'klien' });
+  for (const kl of h7) {
+    const dimajukan = (Date.parse(String(kl.tgl_akhir).slice(0, 10)) - Date.parse(kl.tgl_h7)) / 86400000 > 7;
+    items.push({ jenis: 'Pengingat Pengakhiran (H-7)', tanggal: kl.tgl_h7, judul: `Pengakhiran ${kl.jenis_program} jatuh tempo ${kl.tgl_akhir} — beritahu klien${dimajukan ? ' (pengingat dimajukan ke hari kerja sebelumnya)' : ''}`, klien_nama: kl.nama, urgensi: urgensi(kl.tgl_h7), ref_id: kl.id, ref_type: 'klien' });
+  }
   // 6. Batas Lapor Diri (SE 208: lapor diri maks 7 hari setelah putusan
   // dikeluarkan, untuk PENGAWASAN / KERJA_SOSIAL).
   w = s.where; p = [...s.params];

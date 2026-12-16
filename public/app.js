@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.69';
+const APP_VERSION = 'v1.70';
 // v1.46 — identitas instansi (Multi-Bapas) dari config server
 // (window.INSTANSI, disajikan sebelum app.js; pola hari-libur-skb).
 // Semua teks/kop/footer/wilayah/peta membaca dari sini — tidak ada
@@ -291,6 +291,29 @@ function tambahHariKerja(tglISO, n) {
     d.setDate(d.getDate() + 1);
     if (adalahHariKerjaISO(formatLokal(d), d.getDay())) sisa--;
   }
+  return formatLokal(d);
+}
+/* v1.70: tanggal pengingat pengakhiran H-7 — cermin browser dari
+   tanggalPengingatH7 server. H-7 kalender dari tanggal akhir; bila
+   jatuh Sabtu/Minggu/libur nasional/cuti bersama (daftar SKB yang
+   sama dari server), dimajukan ke hari kerja sebelumnya. Tanggal
+   akhir/jatuh tempo tidak berubah. Tanggal tidak sah -> ''. */
+function tanggalPengingatH7(tglAkhirISO) {
+  if (!tglAkhirISO) return '';
+  const iso = String(tglAkhirISO).slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '';
+  if (window.dayjs) {
+    let cur = window.dayjs(iso);
+    if (!cur.isValid() || cur.format('YYYY-MM-DD') !== iso) return '';
+    cur = cur.subtract(7, 'day');
+    while (!adalahHariKerjaISO(cur.format('YYYY-MM-DD'), cur.day())) cur = cur.subtract(1, 'day');
+    return cur.format('YYYY-MM-DD');
+  }
+  const d = new Date(iso + 'T00:00:00'); if (isNaN(d)) return '';
+  if (`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` !== iso) return '';
+  const formatLokal = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  d.setDate(d.getDate() - 7);
+  while (!adalahHariKerjaISO(formatLokal(d), d.getDay())) d.setDate(d.getDate() - 1);
   return formatLokal(d);
 }
 function jenisLitmasByKode(kode) { return (JENIS_LITMAS || []).find(j => j.kode === kode) || null; }
@@ -1847,8 +1870,8 @@ async function renderDashboard(v) {
     ${agendaItems.length ? agendaItems.slice(0, 5).map(a => `<div class="list-row clickable" onclick="agendaGo('${esc(a.ref_type)}', ${a.ref_id})"><div class="grow"><b>${esc(a.jenis)}</b> — ${esc(a.judul)}<div class="meta">${fmtTgl(a.tanggal)}${a.klien_nama ? ' • ' + esc(a.klien_nama) : ''}</div></div>${agendaUrgencyBadge(a.urgensi)}</div>`).join('') + (agendaItems.length > 5 ? `<p class="hint">+ ${agendaItems.length - 5} agenda lainnya minggu ini.</p>` : '') : emptyState('📅', 'Tidak ada agenda minggu ini', 'Tidak ada tenggat Litmas, jadwal, sidang TPP, atau akhir bimbingan dalam 7 hari ke depan.')}</div>
 
   <div class="card anim-in-5"><div class="card-head"><h3>Klien mendekati akhir bimbingan (30 hari)</h3><span class="badge warn">${d.akhirBimbingan.length}</span></div>
-    ${d.pengakhiranH7 !== undefined && d.pengakhiranH7 !== null ? `<div class="notice"><b>${d.pengakhiranH7} klien berakhir dalam 7 hari</b> — surat pemberitahuan H-7 (SE 208) perlu dikirim sebelum jatuh tempo.</div>` : ''}
-    ${d.akhirBimbingan.length ? d.akhirBimbingan.map(x => `<div class="list-row"><div class="avatar sm ${avClass(x.nama)}">${initials(x.nama)}</div><div class="grow"><b>${esc(x.nama)}</b> <span class="muted">• ${esc(noRegTampil(x))}</span><div class="meta">${programLabel(x.jenis_program)} • Berakhir ${fmtTgl(x.tgl_akhir)}</div></div><button class="ghost sm" onclick="show('profil',${x.id})">Profil Klien 360 →</button></div>`).join('') : emptyState('🎉', 'Tidak ada klien yang hampir selesai', 'Tidak ada klien yang masa bimbingannya berakhir dalam 30 hari.')}</div>`;
+    ${d.pengakhiranH7 !== undefined && d.pengakhiranH7 !== null ? `<div class="notice"><b>${d.pengakhiranH7} pengingat pengakhiran H-7 sudah jatuh tempo</b> — surat pemberitahuan H-7 (SE 208) perlu dikirim sebelum jatuh tempo. Bila H-7 jatuh Sabtu, Minggu, libur nasional, atau cuti bersama, pengingat dimajukan ke hari kerja sebelumnya.</div>` : ''}
+    ${d.akhirBimbingan.length ? d.akhirBimbingan.map(x => `<div class="list-row"><div class="avatar sm ${avClass(x.nama)}">${initials(x.nama)}</div><div class="grow"><b>${esc(x.nama)}</b> <span class="muted">• ${esc(noRegTampil(x))}</span><div class="meta">${programLabel(x.jenis_program)} • Berakhir ${fmtTgl(x.tgl_akhir)} • Pengingat H-7 ${fmtTgl(x.tgl_pengingat_h7 || tanggalPengingatH7(x.tgl_akhir))}</div></div><button class="ghost sm" onclick="show('profil',${x.id})">Profil Klien 360 →</button></div>`).join('') : emptyState('🎉', 'Tidak ada klien yang hampir selesai', 'Tidak ada klien yang masa bimbingannya berakhir dalam 30 hari.')}</div>`;
   animateCounters(v);
 }
 
@@ -3050,18 +3073,16 @@ async function submitPelimpahanStatus(kid, pelId) {
   } catch (e) { toast(e.message, 'err'); }
 }
 /* ---------- v1.3 SE 208: Pengakhiran Pembimbingan ---------- */
-function kurangHariKalender(tglISO, n) {
-  if (!tglISO) return '';
-  const d = new Date(tglISO + 'T00:00:00'); if (isNaN(d)) return '';
-  d.setDate(d.getDate() - n);
-  return d.toISOString().slice(0, 10);
-}
+// v1.70 — tanggal pengingat H-7 dari helper bersama tanggalPengingatH7
+// (dimajukan ke hari kerja sebelumnya bila H-7 kalender jatuh akhir
+// pekan/libur nasional/cuti bersama; sama dengan Agenda/Beranda).
 function pengakhiranSectionHTML(k) {
-  const h7 = k.tgl_akhir ? kurangHariKalender(k.tgl_akhir, 7) : '';
+  const h7 = k.tgl_akhir ? tanggalPengingatH7(k.tgl_akhir) : '';
+  const h7Dimajukan = !!(h7 && (Date.parse(String(k.tgl_akhir).slice(0, 10)) - Date.parse(h7)) / 86400000 > 7);
   return `<div class="divider"></div>
   <div class="card-head"><h3>Pengakhiran</h3>${k.tgl_pengakhiran ? `<span class="badge slate">Diakhiri ${fmtTgl(k.tgl_pengakhiran)}</span>` : `<button class="primary sm noprint" onclick="openPengakhiranModal(${k.id})">Akhiri Pembimbingan</button>`}</div>
   ${k.alasan_pengakhiran ? `<dl class="kv"><dt>Alasan pengakhiran</dt><dd>${esc(k.alasan_pengakhiran)}</dd><dt>Tanggal pengakhiran</dt><dd>${fmtTgl(k.tgl_pengakhiran)}</dd>${k.catatan_pengakhiran ? `<dt>Catatan</dt><dd>${esc(k.catatan_pengakhiran)}</dd>` : ''}</dl>` : ''}
-  ${k.tgl_akhir && !k.tgl_pengakhiran ? `<div class="notice"><b>Pengingat pengakhiran (H-7):</b> surat pemberitahuan pengakhiran dikirim H-7 sebelum jatuh tempo — tanggal: <b>${fmtTgl(h7)}</b> (jatuh tempo ${fmtTgl(k.tgl_akhir)}). Bila jatuh tempo pada hari libur, diambil hari kerja berikutnya.</div>` : ''}
+  ${k.tgl_akhir && !k.tgl_pengakhiran ? `<div class="notice"><b>Pengingat pengakhiran (H-7):</b> surat pemberitahuan pengakhiran dikirim H-7 sebelum jatuh tempo — tanggal: <b>${fmtTgl(h7)}</b>${h7Dimajukan ? ' (dimajukan ke hari kerja sebelumnya)' : ''} (jatuh tempo ${fmtTgl(k.tgl_akhir)}). Bila tanggal H-7 jatuh Sabtu, Minggu, libur nasional, atau cuti bersama, pengingat dimajukan ke hari kerja sebelumnya; tanggal jatuh tempo tidak berubah.</div>` : ''}
   ${!k.tgl_akhir && !k.tgl_pengakhiran ? '<p class="muted small">Tanggal akhir pembimbingan belum diisi — pengingat H-7 akan muncul setelah tanggal akhir ditetapkan.</p>' : ''}`;
 }
 function openPengakhiranModal(kid) {
