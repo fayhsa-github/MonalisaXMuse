@@ -26,23 +26,23 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi + statis clean Litmas ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.95',
+cek('APP_VERSION tepat satu definisi = v1.96',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.95';"));
+  && app.includes("const APP_VERSION = 'v1.96';"));
 cek('definisi v1.73 di AGENTS.md sebelum Sebelum push',
   agents.indexOf('## Definisi v1.73') >= 0
   && agents.indexOf('## Definisi v1.73') < agents.indexOf('## Sebelum push')
   && agents.includes('Tampilan Clean'));
 cek('dropdown Status Litmas manual hilang dari UI + submit tanpa status',
   !app.includes('mLitPelStatus') && !app.includes('Status Litmas</label><select')
-  && app.includes('Status: ${esc(l.status_tampilan || l.status'));
+  && app.includes('<dt>Progres</dt><dd>${esc(l.progres_litmas_label || l.status_tampilan || l.status)}')); // v1.96 label progres pipeline
 cek('server menolak status manual mode pelaksanaan + auto Selesai bukti lengkap',
   srv.includes('status Litmas murni turunan aktivitas')
   && srv.includes('statusOtomatis173')
   && srv.includes("pelBukti173.foto && pelBukti173.surat_srikandi"));
 cek('modal bertab satu seksi: Langkah, Catat Pelaksanaan, detail Litmas',
   app.includes('function modalTab(btn, id)')
-  && app.includes("'tabLangkahBukti'") && app.includes("'tabPelHasil'")
+  && app.includes("'tabLangkahBukti'") && app.includes("'tabLangkahHasil'") // v1.92/v1.96 tab hasil langkah tugas
   && app.includes("'tabLitRingkas'") && css.includes('.modal-tabs button.active'));
 cek('wizard Assign bernomor seksi + kaki sticky',
   app.includes('1. Penyerahan Berkas') && app.includes('5. Penunjukan PK')

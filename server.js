@@ -4068,6 +4068,17 @@ function progresLitmasV183(lit) {
   }
   return progres;
 }
+// v1.96 — label progres Litmas untuk semua permukaan alur (tab
+// Litmas Profil 360, daftar Litmas, detail Litmas): satu sumber
+// pipeline 9 tahap; historis pasif = Alur Selesai (dianggap
+// selesai turunan), episode bertugas belum final tidak pernah
+// 'Selesai', tanpa tugas & belum selesai = null (status berkas).
+function labelProgresLitmasTampilV196(l) {
+  if (!l) return null;
+  if (litmasDianggapSelesai(l)) return 'Alur Selesai';
+  try { if (litmasPunyaTugasV177(l)) return progresLitmasV183(l); } catch (e) { /* status berkas */ }
+  return null;
+}
 function tampilanTugasV183(t) {
   const lit = litmasUntukTugasV183(t);
   if (!lit) return { litmas: null, progres_litmas_label: null, status_turunan: t.status };
@@ -4422,6 +4433,7 @@ function barisAlurBertugasV189() {
       k.pk_id AS klien_pk_id,
       l.no_permintaan AS litmas_no, l.deadline AS litmas_deadline,
       l.status AS litmas_status, ${tahunNoregSQL('l')} AS litmas_tahun_noreg,
+      ${KOLOM_SELESAI_ALUR_V196},
       (SELECT MAX(e.created_at) FROM alur_event e WHERE e.alur_id=a.id AND e.jenis='ANTRIAN_TPP') AS tgl_antrian,
       (SELECT MAX(e.created_at) FROM alur_event e WHERE e.alur_id=a.id AND e.jenis='LITMAS_SELESAI') AS tgl_litmas_selesai,
       (SELECT an.hasil FROM anev_litmas an WHERE an.litmas_id=a.litmas_id ORDER BY an.id DESC LIMIT 1) AS anev_hasil,
@@ -7253,6 +7265,178 @@ function tglISOValid(s) {
   if (d.getFullYear() !== th || d.getMonth() !== bl - 1 || d.getDate() !== tg) return null;
   return `${m[1]}-${m[2]}-${m[3]}`;
 }
+
+// ---------- v1.96 — tanggal bisnis untuk hitungan bulan/periode ----------
+// Temuan Fayhsa 17 Des 2026: statistik "bulan ini" terkesan banyak
+// karena memakai tanggal impor (created_at/updated_at), padahal file
+// CSV membawa tanggal register asli yang bukan bulan ini. Semua
+// hitungan bulan/periode kini memakai tanggal bisnis asli:
+//   klien baru   = tgl_daftar -> tgl_terima -> bulan/tahun pada nomor
+//                  register lama/resmi -> registrasi tgl_diterima
+//                  terawal -> Litmas/Pendampingan terawal;
+//   Litmas masuk = tgl_diterima -> tgl_registrasi -> tgl_permintaan
+//                  -> bulan/tahun nomor permintaan;
+//   Litmas/alur selesai = tgl_kirim_srikandi finalisasi (peserta,
+//                  lalu laporan tanpa peserta) -> event SELESAI alur
+//                  -> tgl_selesai tugas -> tgl_akhir kedudukan /
+//                  tgl_pengakhiran klien (alur non-Litmas).
+// created_at/updated_at (tanggal impor/sentuh terakhir) TIDAK pernah
+// jadi cadangan: tanggal bisnis kosong/tidak terbaca = tidak
+// dihitung pada bulan mana pun (jujur, tidak mengarang). Data input
+// aplikasi 2027 tetap benar karena tanggal bisnisnya terisi saat
+// input (tgl_daftar/tgl_diterima/tgl_kirim_srikandi hari itu).
+// Murni turunan hitungan; tidak ada data yang diubah massal.
+const BULAN_ROMAWI_KE_ANGKA_V196 = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10, XI: 11, XII: 12 };
+function tanggalBisnisValidV196(s) {
+  const mentah = String(s || '').trim();
+  if (!mentah) return null;
+  let m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/.exec(mentah);
+  let th, bl, tg;
+  if (m) { th = Number(m[1]); bl = Number(m[2]); tg = Number(m[3]); }
+  else {
+    m = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/.exec(mentah); // format Indonesia DD/MM/YYYY
+    if (!m) return null;
+    tg = Number(m[1]); bl = Number(m[2]); th = Number(m[3]);
+  }
+  if (th < 1900 || th > 2100) return null;
+  const d = new Date(th, bl - 1, tg);
+  if (d.getFullYear() !== th || d.getMonth() !== bl - 1 || d.getDate() !== tg) return null;
+  return `${th}-${String(bl).padStart(2, '0')}-${String(tg).padStart(2, '0')}`;
+}
+function bulanBisnisV196(s) {
+  const t = tanggalBisnisValidV196(s);
+  return t ? t.slice(0, 7) : null;
+}
+// Bulan/tahun yang terkode di nomor register/permintaan, mis.
+// PB.D/777/XII/2026, 0001/DW/XII/2026, 426/Lit.PB/08/XII/2026,
+// 908/Lit.PB/01/I/2027-9. Nomor hasil impor REG-YYYY-... sengaja
+// TIDAK dibaca: tahunnya tahun impor, bukan tahun register.
+function bulanDariNomorV196(no) {
+  const seg = String(no || '').trim().split('/').map(x => x.trim());
+  for (let i = 0; i + 1 < seg.length; i++) {
+    const bl = BULAN_ROMAWI_KE_ANGKA_V196[seg[i].toUpperCase()];
+    const m = /^((?:19|20)\d{2})(?:-\d+)?$/.exec(seg[i + 1]);
+    if (bl && m) return `${m[1]}-${String(bl).padStart(2, '0')}`;
+  }
+  return null;
+}
+function tahunDariNomorV196(no) {
+  const bulan = bulanDariNomorV196(no);
+  if (bulan) return Number(bulan.slice(0, 4));
+  const seg = String(no || '').trim().split('/').map(x => x.trim());
+  const akhir = seg[seg.length - 1] || '';
+  const m = /^((?:19|20)\d{2})(?:-\d+)?$/.exec(akhir);
+  return m ? Number(m[1]) : null;
+}
+// { tanggal, bulan, presisi } register klien; tanggal null bila yang
+// terbaca hanya bulan/tahun nomor (presisi 'bulan').
+function registerKlienV196(r) {
+  if (!r) return null;
+  for (const f of ['tgl_daftar', 'tgl_terima']) {
+    const t = tanggalBisnisValidV196(r[f]);
+    if (t) return { tanggal: t, bulan: t.slice(0, 7), presisi: 'hari' };
+  }
+  for (const f of ['no_register_lama', 'no_registrasi']) {
+    const b = bulanDariNomorV196(r[f]);
+    if (b) return { tanggal: null, bulan: b, presisi: 'bulan' };
+  }
+  for (const f of ['reg_tgl_diterima', 'litmas_tgl_masuk_min', 'pendampingan_tgl_registrasi_min']) {
+    const t = tanggalBisnisValidV196(r[f]);
+    if (t) return { tanggal: t, bulan: t.slice(0, 7), presisi: 'hari' };
+  }
+  return null;
+}
+function bulanRegisterKlienV196(r) {
+  const reg = registerKlienV196(r);
+  return reg ? reg.bulan : null;
+}
+function tahunRegisterKlienV196(r) {
+  const reg = registerKlienV196(r);
+  if (reg) return Number(reg.bulan.slice(0, 4));
+  return tahunDariNomorV196(r && r.no_register_lama) || tahunDariNomorV196(r && r.no_registrasi);
+}
+// Periode Buku Registrasi dari/sampai menurut tanggal register asli;
+// presisi bulan dibandingkan per bulan, tanpa tanggal = di luar
+// periode mana pun (tidak memakai tanggal impor).
+function dalamPeriodeRegisterV196(r, dari, sampai) {
+  const reg = registerKlienV196(r);
+  if (!reg) return false;
+  if (reg.presisi === 'hari') {
+    if (dari && reg.tanggal < dari) return false;
+    if (sampai && reg.tanggal > sampai) return false;
+    return true;
+  }
+  if (dari && reg.bulan < String(dari).slice(0, 7)) return false;
+  if (sampai && reg.bulan > String(sampai).slice(0, 7)) return false;
+  return true;
+}
+function bulanMasukLitmasV196(r) {
+  if (!r) return null;
+  for (const f of ['tgl_diterima', 'tgl_registrasi', 'tgl_permintaan']) {
+    const b = bulanBisnisV196(r[f]);
+    if (b) return b;
+  }
+  return bulanDariNomorV196(r.no_permintaan);
+}
+function bulanSelesaiLitmasV196(r) {
+  if (!r) return null;
+  for (const f of ['tgl_kirim_srikandi_peserta', 'tgl_kirim_srikandi_laporan', 'tgl_event_selesai', 'tugas_tgl_selesai']) {
+    const b = bulanBisnisV196(r[f]);
+    if (b) return b;
+  }
+  return null;
+}
+function bulanSelesaiAlurV196(r) {
+  const b = bulanSelesaiLitmasV196(r);
+  if (b) return b;
+  if (!r) return null;
+  return bulanBisnisV196(r.kedudukan_tgl_akhir) || bulanBisnisV196(r.klien_tgl_pengakhiran);
+}
+// Kolom kandidat tanggal register klien (alias klien = k) untuk
+// registerKlienV196; subkueri terawal per klien, arsip salah input
+// dan registrasi dibatalkan tidak ikut.
+const KOLOM_REGISTER_KLIEN_V196 = `k.tgl_daftar, k.tgl_terima, k.no_register_lama, k.no_registrasi,
+  (SELECT MIN(r196.tgl_diterima) FROM registrasi r196
+    WHERE r196.klien_id IN (CAST(k.id AS TEXT), CAST(k.id AS TEXT)||'.0')
+      AND r196.dibatalkan_pada IS NULL) AS reg_tgl_diterima,
+  (SELECT MIN(COALESCE(NULLIF(trim(COALESCE(l196.tgl_diterima,'')),''), NULLIF(trim(COALESCE(l196.tgl_registrasi,'')),''), NULLIF(trim(COALESCE(l196.tgl_permintaan,'')),'')))
+    FROM litmas l196
+    WHERE l196.klien_id IN (CAST(k.id AS TEXT), CAST(k.id AS TEXT)||'.0')
+      AND l196.arsip_pada IS NULL) AS litmas_tgl_masuk_min,
+  (SELECT MIN(COALESCE(NULLIF(trim(COALESCE(pd196.tgl_registrasi,'')),''), NULLIF(trim(COALESCE(pd196.tgl_pendampingan,'')),'')))
+    FROM pendampingan pd196
+    WHERE pd196.klien_id IN (CAST(k.id AS TEXT), CAST(k.id AS TEXT)||'.0')
+      AND pd196.arsip_pada IS NULL) AS pendampingan_tgl_registrasi_min`;
+// Tanggal selesai bisnis Litmas (alias litmas) sebagai kolom-kolom
+// kandidat bulanSelesaiLitmasV196.
+function kolomSelesaiLitmasV196(alias) {
+  const a = alias;
+  return `(SELECT MAX(fp196.tgl_kirim_srikandi) FROM finalisasi_peserta fp196
+      WHERE fp196.litmas_id IN (CAST(${a}.id AS TEXT), CAST(${a}.id AS TEXT)||'.0')) AS tgl_kirim_srikandi_peserta,
+    (SELECT MAX(fl196.tgl_kirim_srikandi) FROM finalisasi_laporan fl196
+      WHERE fl196.litmas_id IN (CAST(${a}.id AS TEXT), CAST(${a}.id AS TEXT)||'.0')
+        AND NOT EXISTS (SELECT 1 FROM finalisasi_peserta fp196b WHERE fp196b.finalisasi_id=fl196.id)) AS tgl_kirim_srikandi_laporan,
+    (SELECT MAX(e196.created_at) FROM alur_event e196 JOIN alur_kasus ak196 ON ak196.id=e196.alur_id
+      WHERE ak196.litmas_id IN (CAST(${a}.id AS TEXT), CAST(${a}.id AS TEXT)||'.0')
+        AND e196.jenis='SELESAI') AS tgl_event_selesai,
+    (SELECT MAX(t196.tgl_selesai) FROM tugas_pk t196
+      WHERE t196.litmas_id IN (CAST(${a}.id AS TEXT), CAST(${a}.id AS TEXT)||'.0')) AS tugas_tgl_selesai`;
+}
+// Tanggal selesai bisnis alur (alias alur = a, klien ter-join = k)
+// untuk bulanSelesaiAlurV196; satu definisi untuk Monitoring
+// (pipeline/per PK) dan saringan Daftar Alur Kasus.
+const KOLOM_SELESAI_ALUR_V196 = `(SELECT MAX(fp196.tgl_kirim_srikandi) FROM finalisasi_peserta fp196
+      WHERE a.litmas_id IS NOT NULL AND fp196.litmas_id IN (CAST(a.litmas_id AS TEXT), CAST(a.litmas_id AS TEXT)||'.0')) AS tgl_kirim_srikandi_peserta,
+    (SELECT MAX(fl196.tgl_kirim_srikandi) FROM finalisasi_laporan fl196
+      WHERE a.litmas_id IS NOT NULL AND fl196.litmas_id IN (CAST(a.litmas_id AS TEXT), CAST(a.litmas_id AS TEXT)||'.0')
+        AND NOT EXISTS (SELECT 1 FROM finalisasi_peserta fp196b WHERE fp196b.finalisasi_id=fl196.id)) AS tgl_kirim_srikandi_laporan,
+    (SELECT MAX(e196.created_at) FROM alur_event e196
+      WHERE e196.alur_id=a.id AND e196.jenis='SELESAI') AS tgl_event_selesai,
+    (SELECT MAX(t196.tgl_selesai) FROM tugas_pk t196
+      WHERE t196.alur_id IN (CAST(a.id AS TEXT), CAST(a.id AS TEXT)||'.0')
+         OR (a.litmas_id IS NOT NULL AND t196.litmas_id IN (CAST(a.litmas_id AS TEXT), CAST(a.litmas_id AS TEXT)||'.0'))) AS tugas_tgl_selesai,
+    (SELECT kh196.tgl_akhir FROM kedudukan_hukum kh196 WHERE kh196.id=a.kedudukan_id) AS kedudukan_tgl_akhir,
+    k.tgl_pengakhiran AS klien_tgl_pengakhiran`;
 function formatNomorLitmasStandar(urut, kode, tglISO) {
   const d = parseTglISO(tglISO);
   const tg = String(d.getDate()).padStart(2, '0');
@@ -9007,7 +9191,7 @@ function klienDetail(k, user) {
   const litmasV122 = litmasRows.map(l => {
     const sp = sprintTerakhir(l.id);
     return { ...l, penjamin_tertaut: penjaminTertautView(penjaminUntukLitmas(l)), ...finalisasiUntukLitmas(l.id), sprint: sprintView(l), pengingat_terakhir: pengingatTerakhirUntukLitmas(l.id),
-      dianggap_selesai: litmasDianggapSelesai(l) ? 1 : 0, status_tampilan: statusLitmasTurunanV177(l),
+      dianggap_selesai: litmasDianggapSelesai(l) ? 1 : 0, status_tampilan: statusLitmasTurunanV177(l), progres_litmas_label: labelProgresLitmasTampilV196(l),
       ref_tindak_pidana: refTindakPidanaView(l.ref_tindak_pidana_id),
       pelaksanaan: statusPelaksanaanLitmas(l) }; // v1.67 bukti baca-saja satu sumber
   });
@@ -10069,7 +10253,7 @@ app.get('/api/litmas', requireAuth, (req, res) => {
       (SELECT f.id FROM finalisasi_laporan f WHERE f.litmas_id=l.id AND NOT EXISTS (SELECT 1 FROM finalisasi_peserta fp2 WHERE fp2.finalisasi_id=f.id) ORDER BY f.id DESC LIMIT 1)) ORDER BY r.id LIMIT 1) AS registrasi_b1_id
     FROM litmas l JOIN klien k ON k.id=l.klien_id LEFT JOIN users u ON u.id=l.pk_id
     WHERE ${where} ORDER BY l.id DESC`;
-  const denganAnev = (rows) => rows.map(r => ({ ...r, anev_status: anevStatusUntukLitmas(r, r.anev_terakhir), anev_dianggap_lulus: anevDianggapLulus(r) ? 1 : 0, tahun_noreg_litmas: tahunNoregLitmas(r), dianggap_selesai: litmasDianggapSelesai(r) ? 1 : 0, status_tampilan: statusLitmasTurunanV177(r) }));
+  const denganAnev = (rows) => rows.map(r => ({ ...r, anev_status: anevStatusUntukLitmas(r, r.anev_terakhir), anev_dianggap_lulus: anevDianggapLulus(r) ? 1 : 0, tahun_noreg_litmas: tahunNoregLitmas(r), dianggap_selesai: litmasDianggapSelesai(r) ? 1 : 0, status_tampilan: statusLitmasTurunanV177(r), progres_litmas_label: labelProgresLitmasTampilV196(r) }));
   if (req.query.page == null && req.query.limit == null) return res.json(denganAnev(db.prepare(sql).all(...params)));
   const { page, limit, offset } = pageParams(req);
   const total = db.prepare(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE ${where}`).get(...params).c;
@@ -10126,7 +10310,7 @@ app.get('/api/litmas/:id', requireAuth, (req, res) => {
     penjamin_arsip: (l.penjamin_nama || l.penjamin_hubungan || l.penjamin_alamat || l.penjamin_telp)
       ? { nama: l.penjamin_nama || null, hubungan: l.penjamin_hubungan || null, alamat: l.penjamin_alamat || null, no_telp: l.penjamin_telp || null, no_ktp: l.penjamin_ktp || null, no_kk: l.penjamin_kk || null, tempat_tgl_lahir: l.penjamin_tempat_tgl_lahir || null, pernyataan: l.penjamin_pernyataan ? 1 : 0 } : null,
     penjamin_pilihan: db.prepare("SELECT * FROM penjamin WHERE arsip_pada IS NULL AND klien_id IN (?, ?||'.0') ORDER BY (status <> 'Aktif'), id DESC").all(sid(l.klien_id), sid(l.klien_id)).map(penjaminTertautView),
-    ...fin, tindak_nama: perkaraKlien(null, l), sprint: sprintView(l), pengingat_terakhir: pengingatTerakhirUntukLitmas(l.id), fonnte_aktif: fonnteAktif() ? 1 : 0, dianggap_selesai: litmasDianggapSelesai(l) ? 1 : 0, status_tampilan: statusLitmasTurunanV177(l), revisi: db.prepare('SELECT r.*, u.nama AS diubah_nama FROM litmas_revisi r LEFT JOIN users u ON u.id=r.diubah_oleh WHERE r.litmas_id=? ORDER BY r.versi ASC').all(l.id), anev_status: anevStatusUntukLitmas(l, anevRows.length ? anevRows[0].hasil : null), anev_dianggap_lulus: anevDianggapLulus(l) ? 1 : 0, tahun_noreg_litmas: tahunNoregLitmas(l), anev: anevRows, riwayat_anev: riwayatAnevLitmas(l.id), penugasan: anevPenugasanAktif(l.id), pelaksanaan: statusPelaksanaanLitmas(l) });
+    ...fin, tindak_nama: perkaraKlien(null, l), sprint: sprintView(l), pengingat_terakhir: pengingatTerakhirUntukLitmas(l.id), fonnte_aktif: fonnteAktif() ? 1 : 0, dianggap_selesai: litmasDianggapSelesai(l) ? 1 : 0, status_tampilan: statusLitmasTurunanV177(l), progres_litmas_label: labelProgresLitmasTampilV196(l), revisi: db.prepare('SELECT r.*, u.nama AS diubah_nama FROM litmas_revisi r LEFT JOIN users u ON u.id=r.diubah_oleh WHERE r.litmas_id=? ORDER BY r.versi ASC').all(l.id), anev_status: anevStatusUntukLitmas(l, anevRows.length ? anevRows[0].hasil : null), anev_dianggap_lulus: anevDianggapLulus(l) ? 1 : 0, tahun_noreg_litmas: tahunNoregLitmas(l), anev: anevRows, riwayat_anev: riwayatAnevLitmas(l.id), penugasan: anevPenugasanAktif(l.id), pelaksanaan: statusPelaksanaanLitmas(l) });
 });
 app.post('/api/litmas', requireAuth, requireRegistrasi('litmas', 'buat'), (req, res) => { // v1.47 buat Litmas hanya Bagian Registrasi dan Admin TU/Admin TU (lantai server, matriks tidak bisa membuka)
   // v1.22+v1.47 — pembuat Litmas HANYA Bagian Registrasi (Kasubsi
@@ -13606,16 +13790,39 @@ app.get('/api/laporan', requireAuth, (req, res) => {
   const pelanggaranBulanIni = q(`SELECT COUNT(*) c FROM pelanggaran p JOIN klien k ON k.id=p.klien_id WHERE strftime('%Y-%m', p.tanggal)=? AND ${s.where}`, [bulan, ...s.params]).c;
   // Sidang bulan ini: sidang yang pesertanya (klien) masuk scope pengguna.
   const sidangBulanIni = q(`SELECT COUNT(DISTINCT s.id) c FROM sidang_tpp s JOIN sidang_klien sk ON sk.sidang_id=s.id JOIN klien k ON k.id=sk.klien_id WHERE strftime('%Y-%m', s.tanggal)=? AND ${s.where}`, [bulan, ...s.params]).c;
-  const klienBaruBulanIni = q(`SELECT COUNT(*) c FROM klien k WHERE strftime('%Y-%m', k.created_at)=? AND ${s.where}`, [bulan, ...s.params]).c;
-  // Selesai bulan ini = masa bimbingan (tgl_akhir) berakhir pada bulan tersebut.
-  const selesaiBulanIni = q(`SELECT COUNT(*) c FROM klien k WHERE strftime('%Y-%m', k.tgl_akhir)=? AND ${s.where}`, [bulan, ...s.params]).c;
+  // v1.96 — "bulan ini" dari tanggal bisnis asli, bukan tanggal
+  // impor: klien baru dari tanggal register (tgl_daftar CSV dsb.,
+  // registerKlienV196), Litmas masuk dari tanggal diterima, Litmas
+  // selesai dari tanggal kirim Srikandi finalisasi. Tanggal bisnis
+  // kosong/tidak terbaca tidak dihitung bulan mana pun dan dilaporkan
+  // terpisah sebagai *TanpaTanggal supaya jujur terlihat.
+  const barisKlienBulan196 = db.prepare(`SELECT k.tgl_akhir, k.tgl_pengakhiran, ${KOLOM_REGISTER_KLIEN_V196}
+    FROM klien k WHERE ${s.where}`).all(...s.params);
+  let klienBaruBulanIni = 0, klienBaruTanpaTanggalRegister = 0, selesaiBulanIni = 0;
+  for (const r of barisKlienBulan196) {
+    const bulanReg = bulanRegisterKlienV196(r);
+    if (!bulanReg) klienBaruTanpaTanggalRegister++;
+    else if (bulanReg === bulan) klienBaruBulanIni++;
+    // Selesai bulan ini = pengakhiran tercatat bulan itu, selain itu
+    // masa bimbingan (tgl_akhir) berakhir pada bulan tersebut.
+    if ((bulanBisnisV196(r.tgl_pengakhiran) || bulanBisnisV196(r.tgl_akhir)) === bulan) selesaiBulanIni++;
+  }
   // v1.3 koreksi SE 208 — pelaporan bulanan tambahan.
   const registrasiBulanIni = klienBaruBulanIni; // alias eksplisit: registrasi baru bulan ini.
-  const litmasMasukBulan = q(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE strftime('%Y-%m', l.tgl_permintaan)=? AND l.arsip_pada IS NULL AND ${s.where}`, [bulan, ...s.params]).c;
-  // DEFINISI: litmas selesai bulan ini = Litmas berstatus Selesai yang
-  // tgl_permintaan-nya di bulan itu (tabel litmas tidak punya updated_at,
-  // jadi tanggal selesai tidak bisa dipakai).
-  const litmasSelesaiBulan = q(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE l.status='Selesai' AND strftime('%Y-%m', l.tgl_permintaan)=? AND l.arsip_pada IS NULL AND ${s.where}`, [bulan, ...s.params]).c;
+  const barisLitmasBulan196 = db.prepare(`SELECT l.status, l.no_permintaan, l.tgl_diterima, l.tgl_registrasi, l.tgl_permintaan,
+      ${kolomSelesaiLitmasV196('l')}
+    FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE l.arsip_pada IS NULL AND ${s.where}`).all(...s.params);
+  let litmasMasukBulan = 0, litmasMasukTanpaTanggal = 0, litmasSelesaiBulan = 0, litmasSelesaiTanpaTanggal = 0;
+  for (const r of barisLitmasBulan196) {
+    const bulanMasuk = bulanMasukLitmasV196(r);
+    if (!bulanMasuk) litmasMasukTanpaTanggal++;
+    else if (bulanMasuk === bulan) litmasMasukBulan++;
+    if (r.status === 'Selesai') {
+      const bulanSelesai = bulanSelesaiLitmasV196(r);
+      if (!bulanSelesai) litmasSelesaiTanpaTanggal++;
+      else if (bulanSelesai === bulan) litmasSelesaiBulan++;
+    }
+  }
   // v1.6 — rekap modul baru (PAS-05/2026 + Standar Bimbingan 2016).
   const izinPerJenis = db.prepare(`SELECT i.jenis, COUNT(*) AS jumlah FROM izin i JOIN klien k ON k.id=i.klien_id WHERE ${s.where} GROUP BY i.jenis`).all(...s.params);
   const izinAktif = q(`SELECT COUNT(*) c FROM izin i JOIN klien k ON k.id=i.klien_id WHERE i.status NOT IN ('SELESAI','DITOLAK','DIBATALKAN') AND ${s.where}`, s.params).c;
@@ -13640,7 +13847,7 @@ app.get('/api/laporan', requireAuth, (req, res) => {
   // v1.6 — peringatan rasio beban PK 1:10 (Standar Bimbingan 2016 §3i):
   // peringatan, BUKAN pembatas keras.
   const perPK16 = perPK ? perPK.map(p => ({ ...p, beban_lebih: p.jumlah > 10 })) : null;
-  const laporan = { bulan, cakupan, totalKlien, klienBerjalan: ringkas.berjalan, klienArsipBerakhir: ringkas.arsip_berakhir, klienAktif: klienAktifLap, klienBerakhir: klienBerakhirLap, klienPembimbinganBerakhir: klienPembimbinganBerakhirLap, klienBebasMurni: klienBebasMurniLap, klienBelumAktif: klienBelumAktifLap, klienLitmasSaja: klienLitmasSajaLap, litmasRincian: litmasRincianLap, perKecamatan, perProgram, litmas, pelanggaranBulanIni, sidangBulanIni, klienBaruBulanIni, selesaiBulanIni, registrasiBulanIni, litmas_masuk_bulan: litmasMasukBulan, litmas_selesai_bulan: litmasSelesaiBulan, izinPerJenis, izinAktif, pengawasanAktif, pengawasanPerJenis, usulanPerJenjang, dpoJumlah, afterCareAktif, kelompokJumlah };
+  const laporan = { bulan, cakupan, totalKlien, klienBerjalan: ringkas.berjalan, klienArsipBerakhir: ringkas.arsip_berakhir, klienAktif: klienAktifLap, klienBerakhir: klienBerakhirLap, klienPembimbinganBerakhir: klienPembimbinganBerakhirLap, klienBebasMurni: klienBebasMurniLap, klienBelumAktif: klienBelumAktifLap, klienLitmasSaja: klienLitmasSajaLap, litmasRincian: litmasRincianLap, perKecamatan, perProgram, litmas, pelanggaranBulanIni, sidangBulanIni, klienBaruBulanIni, selesaiBulanIni, registrasiBulanIni, litmas_masuk_bulan: litmasMasukBulan, litmas_selesai_bulan: litmasSelesaiBulan, klienBaruTanpaTanggalRegister, litmasMasukTanpaTanggal, litmasSelesaiTanpaTanggal, izinPerJenis, izinAktif, pengawasanAktif, pengawasanPerJenis, usulanPerJenjang, dpoJumlah, afterCareAktif, kelompokJumlah };
   // v1.33 — perSeksi/perPK hanya untuk non-PK (field-nya tidak ada
   // sama sekali di respons PK, bukan sekadar disembunyikan UI).
   if (!isPK) { laporan.perSeksi = perSeksi; laporan.perPK = perPK16; }
@@ -15853,7 +16060,10 @@ app.post('/api/perbaikan/:id/tolak', requireAuth, requireMatrix('perbaikan', 'ub
 // sama (tidak ada kode program Monalisa untuk ketiganya, jadi bila tidak ada
 // kedudukan seperti itu hasilnya kosong). Bila ragu, default 'Pembimbingan'
 // TIDAK dipakai sebagai filter — filter yang tidak cocok diabaikan.
-// dari/sampai = periode registrasi (date created_at).
+// dari/sampai = periode tanggal register asli klien (v1.96:
+// tgl_daftar CSV dsb. lewat dalamPeriodeRegisterV196, bukan
+// created_at tanggal impor; tanpa tanggal register terbaca klien
+// tidak masuk periode mana pun).
 app.get('/api/buku-register', requireAuth, (req, res) => {
   if (tolakPKLaporan(req, res)) return; // v1.33
   const s = klienScope(req.user);
@@ -15861,8 +16071,8 @@ app.get('/api/buku-register', requireAuth, (req, res) => {
   if (req.query.kategori) { where += ' AND k.kategori = ?'; params.push(req.query.kategori); }
   if (req.query.buku) { where += ' AND k.kode_buku = ?'; params.push(req.query.buku); }
   if (req.query.kode_buku) { where += ' AND k.kode_buku = ?'; params.push(req.query.kode_buku); }
-  if (req.query.dari) { where += ' AND date(k.created_at) >= ?'; params.push(req.query.dari); }
-  if (req.query.sampai) { where += ' AND date(k.created_at) <= ?'; params.push(req.query.sampai); }
+  const dari196 = tanggalBisnisValidV196(req.query.dari);
+  const sampai196 = tanggalBisnisValidV196(req.query.sampai);
   const layanan = req.query.jenis_layanan;
   // v1.24 — layanan 'Litmas' memakai turunan (punya baris Litmas), bukan
   // status tersimpan 'Litmas' (bisa basi dari impor).
@@ -15876,7 +16086,8 @@ app.get('/api/buku-register', requireAuth, (req, res) => {
     where += ' AND EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE kh.klien_id=k.id AND kh.jenis=? AND kh.arsip_pada IS NULL)';
     params.push(layanan);
   }
-  const sql = `SELECT k.id, k.no_registrasi, k.no_register_lama, k.kode_buku, k.no_urut_buku, k.nama, k.kategori, k.jenis_program, k.status, u.nama AS pk_nama, k.tgl_mulai FROM klien k LEFT JOIN users u ON u.id=k.pk_id WHERE ${where} ORDER BY k.kode_buku, k.no_urut_buku`;
+  const adaPeriode196 = !!(dari196 || sampai196);
+  const sql = `SELECT k.id, k.no_registrasi, k.no_register_lama, k.kode_buku, k.no_urut_buku, k.nama, k.kategori, k.jenis_program, k.status, u.nama AS pk_nama, k.tgl_mulai${adaPeriode196 ? ', ' + KOLOM_REGISTER_KLIEN_V196 : ''} FROM klien k LEFT JOIN users u ON u.id=k.pk_id WHERE ${where} ORDER BY k.kode_buku, k.no_urut_buku`;
   // v1.24 — tiap baris membawa keaktifan turunan (§2.1); UI menampilkan
   // itu, bukan status tersimpan. (status tersimpan tetap dikirim sebagai
   // cermin data, bukan sumber tampilan.)
@@ -15891,6 +16102,17 @@ app.get('/api/buku-register', requireAuth, (req, res) => {
       return { ...r, keaktifan: keak, keaktifan_label: keaktifanLabelV152(keak), arsip_berakhir: arsipBerakhirDariKeaktifan(keak), bebas_murni: k ? k.bebas_murni : bebasMurniFlag(r.id) };
     });
   };
+  if (adaPeriode196) {
+    // Saringan periode tanggal register asli di JS (definisi yang
+    // sama dengan hitungan bulan v1.96), pagination sesudahnya
+    // supaya total = baris yang benar-benar tampil.
+    const semua = db.prepare(sql).all(...params)
+      .filter(r => dalamPeriodeRegisterV196(r, dari196, sampai196))
+      .map(({ tgl_daftar, tgl_terima, reg_tgl_diterima, litmas_tgl_masuk_min, pendampingan_tgl_registrasi_min, ...r }) => r);
+    if (req.query.page == null && req.query.limit == null) return res.json(denganKeaktifan(semua));
+    const { page, limit, offset } = pageParams(req);
+    return res.json({ rows: denganKeaktifan(semua.slice(offset, offset + limit)), total: semua.length, page, limit, totalPages: Math.max(1, Math.ceil(semua.length / limit)) });
+  }
   if (req.query.page == null && req.query.limit == null) return res.json(denganKeaktifan(db.prepare(sql).all(...params)));
   const { page, limit, offset } = pageParams(req);
   const total = db.prepare(`SELECT COUNT(*) c FROM klien k WHERE ${where}`).get(...params).c;
@@ -15898,12 +16120,27 @@ app.get('/api/buku-register', requireAuth, (req, res) => {
   res.json({ rows: denganKeaktifan(rows), total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) });
 });
 const BUKU_REGISTER = ['DEWASA', 'ANAK', 'ANAK_LT12'];
+// v1.96 — penutupan tahunan menghitung klien menurut tahun register
+// asli (tahunRegisterKlienV196: tgl_daftar dsb., termasuk tahun yang
+// terkode di nomor register), bukan tahun impor created_at. Klien
+// tanpa tahun register terbaca tidak masuk penutupan tahun mana pun.
+function hitungPenutupanBukuV196(tahun) {
+  const rows = db.prepare(`SELECT k.kode_buku, ${KOLOM_REGISTER_KLIEN_V196}
+    FROM klien k WHERE k.kode_buku IN (${BUKU_REGISTER.map(() => '?').join(',')}) AND k.arsip_pada IS NULL`)
+    .all(...BUKU_REGISTER);
+  const hitung = new Map(BUKU_REGISTER.map(b => [b, 0]));
+  for (const r of rows) {
+    if (tahunRegisterKlienV196(r) === Number(tahun)) hitung.set(r.kode_buku, (hitung.get(r.kode_buku) || 0) + 1);
+  }
+  return hitung;
+}
 app.get('/api/buku-register/penutupan', requireAuth, (req, res) => {
   if (tolakPKLaporan(req, res)) return; // v1.33
   const tahun = req.query.tahun || String(new Date().getFullYear());
+  const hitung196 = hitungPenutupanBukuV196(tahun);
   const rekap = BUKU_REGISTER.map(buku => ({
     kode_buku: buku,
-    jumlah: db.prepare("SELECT COUNT(*) c FROM klien WHERE kode_buku=? AND strftime('%Y', created_at)=? AND arsip_pada IS NULL").get(buku, tahun).c,
+    jumlah: hitung196.get(buku) || 0,
   }));
   const penutupan = db.prepare('SELECT * FROM penutupan_register WHERE tahun=? ORDER BY kode_buku').all(tahun);
   res.json({ tahun: Number(tahun), rekap, penutupan });
@@ -15913,13 +16150,15 @@ app.post('/api/buku-register/penutupan', requireAuth, requireMatrix('laporan', '
   const b = req.body || {};
   const tahun = Number(b.tahun) || new Date().getFullYear();
   const tanggalTutup = b.tanggal_tutup || hariIniLocal();
-  // Hitung ulang dari klien yang created_at-nya di tahun itu; penutupan lama
-  // tahun yang sama dihapus dulu agar penutupan ulang idempotent.
+  // Hitung ulang dari klien yang tahun register aslinya tahun itu
+  // (v1.96, sama dengan GET penutupan); penutupan lama tahun yang
+  // sama dihapus dulu agar penutupan ulang idempotent.
+  const hitung196 = hitungPenutupanBukuV196(tahun);
   db.prepare('DELETE FROM penutupan_register WHERE tahun=?').run(tahun);
   const rows = [];
   let totalKlien = 0;
   for (const buku of BUKU_REGISTER) {
-    const jumlah = db.prepare("SELECT COUNT(*) c FROM klien WHERE kode_buku=? AND strftime('%Y', created_at)=? AND arsip_pada IS NULL").get(buku, String(tahun)).c; // v1.34 selaras GET penutupan
+    const jumlah = hitung196.get(buku) || 0;
     if (!jumlah) continue; // buku tanpa klien tidak disimpan barisnya
     totalKlien += jumlah;
     const info = db.prepare('INSERT INTO penutupan_register (tahun,kode_buku,jumlah,tanggal_tutup,catatan_ba,ditutup_oleh,created_by) VALUES (?,?,?,?,?,?,?)')
@@ -19979,7 +20218,16 @@ app.get('/api/alur', requireAuth, requireMatrix('alur', 'lihat', 'KEPALA', 'KASI
     // Monitoring: alur berjalan + Alur Selesai bulan ini; Ditolak dan
     // selesai bulan-bulan sebelumnya tidak masuk daftar Monitoring
     // (riwayat lengkap tetap di Profil Klien 360).
-    where += ` AND (${statusAlurTurunanSQL('a')}='BERJALAN' OR (${statusAlurTurunanSQL('a')}='SELESAI' AND strftime('%Y-%m', a.updated_at)=strftime('%Y-%m','now','localtime')))`;
+    // v1.96 — selesai bulan ini dari tanggal selesai bisnis
+    // (kirim Srikandi/event SELESAI/tugas/kedudukan), bukan
+    // updated_at sentuhan terakhir/impor.
+    where += ` AND (${statusAlurTurunanSQL('a')}='BERJALAN' OR (${statusAlurTurunanSQL('a')}='SELESAI' AND strftime('%Y-%m', COALESCE(
+      (SELECT MAX(fp196.tgl_kirim_srikandi) FROM finalisasi_peserta fp196 WHERE a.litmas_id IS NOT NULL AND fp196.litmas_id IN (CAST(a.litmas_id AS TEXT), CAST(a.litmas_id AS TEXT)||'.0')),
+      (SELECT MAX(fl196.tgl_kirim_srikandi) FROM finalisasi_laporan fl196 WHERE a.litmas_id IS NOT NULL AND fl196.litmas_id IN (CAST(a.litmas_id AS TEXT), CAST(a.litmas_id AS TEXT)||'.0') AND NOT EXISTS (SELECT 1 FROM finalisasi_peserta fp196b WHERE fp196b.finalisasi_id=fl196.id)),
+      (SELECT MAX(e196.created_at) FROM alur_event e196 WHERE e196.alur_id=a.id AND e196.jenis='SELESAI'),
+      (SELECT MAX(t196.tgl_selesai) FROM tugas_pk t196 WHERE t196.alur_id IN (CAST(a.id AS TEXT), CAST(a.id AS TEXT)||'.0') OR (a.litmas_id IS NOT NULL AND t196.litmas_id IN (CAST(a.litmas_id AS TEXT), CAST(a.litmas_id AS TEXT)||'.0'))),
+      (SELECT kh196.tgl_akhir FROM kedudukan_hukum kh196 WHERE kh196.id=a.kedudukan_id),
+      k.tgl_pengakhiran))=strftime('%Y-%m','now','localtime')))`;
   }
   if (req.query.klien_id) { where += ' AND a.klien_id = ?'; params.push(req.query.klien_id); }
   if (req.query.tahap) {
@@ -20463,8 +20711,11 @@ app.get('/api/monitoring', requireAuth, requireMatrix('monitoring', 'lihat', 'KE
     if (ada) ada.c += 1; else perTahapRows.push({ tahap_turunan: r.tahap_turunan, c: 1 });
   }
   const bulanIni = db.prepare("SELECT strftime('%Y-%m','now','localtime') b").get().b;
+  // v1.96 — selesai bulan ini dari tanggal selesai bisnis alur
+  // (bulanSelesaiAlurV196), bukan updated_at impor/sentuhan terakhir;
+  // tanpa tanggal selesai terbaca tidak dihitung bulan ini.
   const selesaiBulanIni = barisBertugas189.filter(r => r.status_turunan === 'SELESAI'
-    && String(r.updated_at || '').slice(0, 7) === bulanIni).length;
+    && bulanSelesaiAlurV196(r) === bulanIni).length;
   // v1.61 — pipeline PERSIS 9 tahap Monitoring: tahap turunan lama
   // diagregat lewat pemetaan yang sama dengan Daftar Alur Kasus;
   // Alur Selesai (tahap terakhir) = selesai bulan ini (v1.56).
@@ -20518,7 +20769,7 @@ app.get('/api/monitoring', requireAuth, requireMatrix('monitoring', 'lihat', 'KE
       menungguSidang: barisAlurBertugasV189().filter(r => r.status_turunan === 'BERJALAN'
         && r.tahap_turunan === 'ANTRIAN_TPP' && pkEpisodeCocokV189(r, u.id, false)).length,
       selesaiBulan: barisAlurBertugasV189().filter(r => r.status_turunan === 'SELESAI'
-        && String(r.updated_at || '').slice(0, 7) === bulanIni
+        && bulanSelesaiAlurV196(r) === bulanIni
         && pkEpisodeCocokV189(r, u.id, false)).length,
     };
   });

@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.95';
+const APP_VERSION = 'v1.96';
 /* v1.88 — Mode gelap/terang. Pilihan tersimpan per perangkat/browser
    (localStorage 'monalisa-tema'); belum pernah memilih = ikut
    preferensi sistem, termasuk bila sistem berubah selagi aplikasi
@@ -676,7 +676,7 @@ function stepperHTML(k) {
     const mark = (doneAll || i < cur) ? '✓' : (i + 1);
     return `<div class="pipe-step ${cls}"><div class="pipe-dot">${mark}</div><div class="pipe-label">${s.label}</div></div>`;
   }).join('')}</div>
-  <div class="pipe-desc"><b>Langkah saat ini: ${doneAll ? 'Pembimbingan Berakhir' : STAGES[cur].label}.</b> ${STAGES[doneAll ? 6 : cur].desc}</div>`;
+  <div class="pipe-desc">Langkah saat ini: <b>${doneAll ? 'Pembimbingan Berakhir' : STAGES[cur].label}</b></div>`;
 }
 function litmasStatusBadge(st) {
   const label = st === 'Selesai' ? 'Litmas Selesai' : st;
@@ -2957,9 +2957,8 @@ async function loadAlurTimelineSection(id) {
   try {
     const d = await api('/api/alur?klien_id=' + id);
     const rows = Array.isArray(d) ? d : (d.rows || []);
-    if (!rows.length) { el.innerHTML = '<div class="divider"></div><h3>Timeline Alur</h3><p class="muted small">Belum ada alur kasus untuk klien ini — alur terbentuk otomatis saat ada registrasi / Litmas / layanan baru.</p>'; return; }
-    el.innerHTML = `<div class="divider"></div><h3>Timeline Alur (${rows.length} alur)</h3>
-    <p class="muted small">Satu usulan/layanan = satu alur. Klien dengan usulan berikutnya punya alur baru di bawah nomor register yang sama.</p>
+    if (!rows.length) { el.innerHTML = '<div class="divider"></div><h3>Timeline Alur</h3><p class="muted small">Belum ada alur kasus.</p>'; return; }
+    el.innerHTML = `<div class="divider"></div><h3>Timeline Alur (${rows.length})</h3>
     ${rows.map(a => `<div style="margin-bottom:14px"><div class="card-head"><div><b>${esc(a.jenis_usulan || '')}</b> ${alurTahapBadge(a.tahap_monitoring || a.tahap)} <span class="muted small">${a.litmas_no ? 'Litmas ' + esc(a.litmas_no) + ' • ' : ''}${a.surat_tugas ? 'Surat tugas ' + esc(a.surat_tugas.nomor) + ' • ' : ''}PK ${esc(a.pk_nama || '-')}</span></div><button class="ghost sm noprint" onclick="show('alur',${a.id})">Lihat Alur →</button></div>
     ${(a.events || []).length ? `<ul class="timeline">${a.events.map(e => `<li>${alurEventIcon(e.jenis)} <b>${esc(e.judul)}</b><br><span class="muted small">${fmtTgl(e.created_at)}${e.actor_nama ? ' oleh ' + esc(e.actor_nama) : ''}${e.catatan ? '<br>' + esc(e.catatan) : ''}</span></li>`).join('')}</ul>` : '<p class="muted small">Belum ada event.</p>'}</div>`).join('')}`;
   } catch (e) { el.innerHTML = '<div class="divider"></div><h3>Timeline Alur</h3><p class="muted small">Gagal memuat timeline alur.</p>'; }
@@ -2979,7 +2978,7 @@ function renderProfile() {
         <button class="ghost sm noprint" onclick="show('klien', undefined, {kembali:true})">← Kembali</button>
         <h2 style="margin-top:8px">${esc(k.nama)} ${residivisBadge(k)} ${residivisGandaBadge(k)} ${isContoh(k) ? '<span class="badge violet">CONTOH</span>' : ''}</h2>
         <p class="muted" style="margin:0">No Registrasi <b style="color:var(--ink)">${esc(noRegTampil(k))}</b> • ${esc(k.kategori)} • PK: <b style="color:var(--ink)">${esc(k.pk_nama || '-')}</b></p>
-        <div class="info-chips">${keaktifanBadge(k)} ${risikoBadge(k.asesmen_risiko)} <span class="chip">${programLabel(k.jenis_program)}</span>${k.keaktifan === 'aktif' ? `<span class="chip">Periode ${fmtTgl(k.tgl_mulai)} – ${fmtTgl(k.tgl_akhir)}</span>` : ''}${(k.tidak_lapor_berturut || 0) >= 3 ? '<span class="badge danger">Tidak wajib lapor 3x berturut-turut — dapat diusulkan pencabutan</span>' : ''}</div>
+        <div class="info-chips">${keaktifanBadge(k)} ${risikoBadge(k.asesmen_risiko)}${k.keaktifan === 'aktif' ? ` <span class="chip">${programLabel(k.jenis_program)}</span><span class="chip">Periode ${fmtTgl(k.tgl_mulai)} – ${fmtTgl(k.tgl_akhir)}</span>` : ''}${(k.tidak_lapor_berturut || 0) >= 3 ? '<span class="badge danger">Tidak wajib lapor 3x berturut-turut — dapat diusulkan pencabutan</span>' : ''}</div>
       </div>
       <div class="btn-row noprint">
         ${k.boleh_alih_pk ? `<button class="gold" onclick="openAlihPkKlienModal()">⇄ ${k.pk_pembimbingan && k.pk_pembimbingan.nama ? 'Alihkan ke PK Lain' : 'Tunjuk PK Pembimbingan'}</button>` : ''}
@@ -2988,8 +2987,8 @@ function renderProfile() {
         ${bisaArsip() && k.arsip_pada ? `<button class="primary" onclick="pulihkanArsip('klien', ${k.id}, '${esc(k.nama)}', 'profil')">Pulihkan dari Arsip</button>` : ''}
       </div>
     </div>
-    ${!k.arsip_pada && klienArsipBerakhirUI(k) ? `<p class="notice"><b>Pembimbingan berakhir — klien ini terarsip otomatis.</b> Riwayat tetap utuh di profil ini. Bila ada perkara/episode baru, Registrasi membuat episode baru di bawah klien yang sama dan label arsip hilang otomatis.</p>` : ''}
-    ${k.arsip_pada ? `<p class="notice"><b>Klien ini terarsip</b> sejak ${esc(String(k.arsip_pada).slice(0, 16))}${k.arsip_alasan ? ' — alasan: ' + esc(k.arsip_alasan) : ''}. Data terarsip tidak tampil di daftar, pencarian, Beranda, maupun laporan. Pulihkan dari tombol di atas atau menu Arsip Data bila ternyata bukan salah input.</p>` : ''}
+    ${!k.arsip_pada && klienArsipBerakhirUI(k) ? `<p class="notice"><b>Berakhir — Arsip.</b> Riwayat tetap utuh; label arsip hilang otomatis bila ada episode baru lewat Registrasi.</p>` : ''}
+    ${k.arsip_pada ? `<p class="notice"><b>Terarsip (salah input)</b> sejak ${esc(String(k.arsip_pada).slice(0, 16))}${k.arsip_alasan ? ' — ' + esc(k.arsip_alasan) : ''}. Pulihkan lewat tombol di atas bila bukan salah input.</p>` : ''}
     <div class="divider"></div>
     <div class="section-label" style="margin-top:0">Alur proses klien ini</div>
     ${stepperHTML(k)}
@@ -3090,70 +3089,97 @@ async function simpanNoHpKlien(kid) {
 }
 function tabBodyHTML(k, ks, ksPct) {
   if (CUR_TAB === 'ringkasan') {
+    // v1.96 — Ringkasan clean: info penting saja, field kosong tidak
+    // ditampilkan (bukan deretan '-'), tidak ada blok dobel (Data
+    // Migrasi dilipat ke Perkara/Tahapan; penjamin ringkas di atas,
+    // kelola + riwayatnya di seksi Penjamin bawah). Periode/Program
+    // hanya Sedang Dibimbing (v1.80), badge Berakhir — Arsip (v1.93)
+    // dan risiko Belum dinilai/Sidang TPP (v1.95) di kepala profil.
     const kdTahapPidana = [...(k.kedudukan || [])].reverse().find(x => x.tgl_mulai_ditahan || x.tgl_sepertiga || x.tgl_setengah || x.tgl_duapertiga || x.tgl_ekspirasi) || {};
-    const tahapanPidanaBaris = [['Mulai Ditahan', kdTahapPidana.tgl_mulai_ditahan], ['1/3 Masa Pidana', kdTahapPidana.tgl_sepertiga], ['1/2 Masa Pidana', kdTahapPidana.tgl_setengah], ['2/3 Masa Pidana', kdTahapPidana.tgl_duapertiga], ['Ekspirasi (tanggal akhir)', kdTahapPidana.tgl_ekspirasi || k.tgl_akhir]].filter(([, t]) => t);
+    const tahapanPidanaBaris = [['Mulai Ditahan', kdTahapPidana.tgl_mulai_ditahan], ['1/3 Masa Pidana', kdTahapPidana.tgl_sepertiga], ['1/2 Masa Pidana', kdTahapPidana.tgl_setengah], ['2/3 Masa Pidana', kdTahapPidana.tgl_duapertiga], ['Ekspirasi', kdTahapPidana.tgl_ekspirasi || (k.keaktifan === 'aktif' ? k.tgl_akhir : null)]].filter(([, t]) => t);
     const penjaminLitmas = penjaminLitmasDari(k);
     const pen = penjaminLitmas || k;
+    const ada = v => v !== null && v !== undefined && String(v).trim() !== '' && String(v).trim() !== '-';
+    const baris = (label, nilai) => ada(nilai) ? `<dt>${label}</dt><dd>${nilai}</dd>` : '';
+    const ttl = [k.tempat_lahir, k.tgl_lahir ? fmtTgl(k.tgl_lahir) : ''].filter(Boolean).join(', ');
+    const identitas = [
+      baris('NIK', esc(k.nik || '')),
+      baris('Tempat, tgl lahir', esc(ttl) + (k.tgl_lahir ? ` <span class="muted">(${umurLabel(k.tgl_lahir)})</span>` : '')),
+      baris('Jenis kelamin', k.jenis_kelamin === 'P' ? 'Perempuan' : k.jenis_kelamin === 'L' ? 'Laki-laki' : ''),
+      baris('Agama', esc(k.agama || '')),
+      baris('Pekerjaan', esc(k.pekerjaan || '')),
+      baris('Pendidikan', esc(k.pendidikan_terakhir || '')),
+      baris('Minat dan bakat', esc(k.minat_bakat || '')),
+      baris('Kewarganegaraan', esc(k.kewarganegaraan || '')),
+      k.residivis ? baris('Residivis', 'Ya') : '',
+      baris('Riwayat medis', esc(k.riwayat_medis || '')),
+      baris('Alamat', esc(k.alamat || '')),
+      ada(k.no_hp) || k.boleh_update_no_hp ? `<dt>No HP</dt><dd>${esc(k.no_hp || '-')}${riwayatNoHpHTML(k)}${k.boleh_update_no_hp ? `<div class="btn-row noprint" style="margin-top:6px"><button class="ghost sm" onclick="openUpdateNoHpModal(${k.id})">Perbarui Nomor HP</button></div>` : ''}</dd>` : '',
+    ].join('');
+    const penjaminRingkas = penjaminLitmasKosong(pen)
+      ? penjaminKosongHTML('Belum ada data penjamin tercatat', 'Data penjamin tahap Litmas untuk klien ini masih kosong.')
+      : `<dl class="kv">${[
+        baris('Nama', esc(pen.penjamin_nama || '')),
+        pen.penjamin_hubungan ? `<dt>Hubungan</dt><dd>${esc(pen.penjamin_hubungan)}</dd>` : '',
+        baris('No telp', esc(pen.penjamin_telp || pen.penjamin_hp || '')),
+        baris('Alamat', esc(pen.penjamin_alamat || '')),
+        // Data sebagian tanpa nama tetap terlihat (v1.38).
+        !ada(pen.penjamin_nama) ? baris('No KTP', esc(pen.penjamin_ktp || '')) + baris('No KK', esc(pen.penjamin_kk || '')) + baris('Tempat, tgl lahir', esc(pen.penjamin_tempat_tgl_lahir || '')) : '',
+        pen.penjamin_pernyataan ? baris('Pernyataan penjamin', 'Sudah diterima') : '',
+      ].join('')}</dl>`;
+    const perkaraTambahan = (n) => {
+      const g = f => k[f + '_' + n];
+      if (![g('perkara_tambahan'), g('no_putusan_tambahan'), g('tgl_putusan_tambahan'), g('vonis_tambahan'), g('denda_tambahan'), g('subsider_tambahan'), g('uang_pengganti_tambahan'), g('subsider_uang_pengganti_tambahan')].some(ada)) return '';
+      const rincian = [g('perkara_tambahan'), g('no_putusan_tambahan') ? 'putusan ' + g('no_putusan_tambahan') : '',
+        g('tgl_putusan_tambahan') ? fmtTgl(g('tgl_putusan_tambahan')) : '', g('vonis_tambahan') ? 'vonis ' + g('vonis_tambahan') : '',
+        g('denda_tambahan') ? 'denda ' + g('denda_tambahan') : '', g('subsider_tambahan') ? 'subsider ' + g('subsider_tambahan') : '',
+        g('uang_pengganti_tambahan') ? 'uang pengganti ' + g('uang_pengganti_tambahan') : '',
+        g('subsider_uang_pengganti_tambahan') ? 'subsider UP ' + g('subsider_uang_pengganti_tambahan') : ''].filter(Boolean).join(' • ');
+      return baris('Perkara tambahan ' + n, esc(rincian));
+    };
+    const pasalTindak = [esc(k.tindak_nama || (k.ref_tindak_pidana && (k.ref_tindak_pidana.nama_baku || k.ref_tindak_pidana.perkara)) || ''),
+      pasalRefHTML(k.ref_tindak_pidana, k.pasal ? 'Pasal ' + k.pasal : null),
+      k.uu && !(k.pasal || '').includes(k.uu) ? esc(k.uu) : ''].filter(x => ada(String(x).replace(/<[^>]+>/g, ''))).join(' — ');
+    const perkara = [
+      baris('Pasal &amp; tindak pidana', pasalTindak + (k.kategori_tindak_pidana ? `<div class="meta">Kategori: ${esc(k.kategori_tindak_pidana)}</div>` : '')),
+      baris('Lama pidana / vonis', esc([k.lama_pidana, k.vonis].filter(ada).join(' • '))),
+      baris('Asal UPT', esc(k.asal || '')),
+      baris('No register Lapas/Rutan', esc(k.no_register_lapas_rutan || '')),
+      baris('Perkara utama', esc(k.perkara_utama || '')),
+      k.perkara_lain ? baris('Perkara lain', 'Ya' + (ada(k.perkara_lain_rincian) ? ' — ' + esc(k.perkara_lain_rincian) : '')) : '',
+      baris('Status perkara tambahan', esc(k.status_perkara_tambahan || '')),
+      perkaraTambahan(1), perkaraTambahan(2),
+      baris('Denda', esc([k.denda, k.subsider_pidana ? 'subsider ' + k.subsider_pidana : ''].filter(ada).join(' • '))),
+      baris('Uang pengganti', esc([k.uang_pengganti, k.subsider_uang_pengganti ? 'subsider ' + k.subsider_uang_pengganti : ''].filter(ada).join(' • '))),
+      baris('Remisi', esc([k.remisi_bulan ? k.remisi_bulan + ' bulan' : '', k.remisi_hari ? k.remisi_hari + ' hari' : ''].filter(Boolean).join(' '))),
+      baris('Putusan', esc(k.no_putusan || '') + (k.tgl_putusan ? ' • ' + fmtTgl(k.tgl_putusan) : '')),
+      baris('No laporan polisi', esc(k.no_laporan_polisi || '')),
+      baris('Instansi penahan', esc(k.instansi_penahan || '')),
+      baris('Surat eksekusi', esc(k.no_eksekusi || '') + (k.tgl_eksekusi ? ' • ' + fmtTgl(k.tgl_eksekusi) : '')),
+      baris('No SK / Penetapan', esc(k.no_sk || '') + (k.tgl_sk ? ' • ' + fmtTgl(k.tgl_sk) : '')),
+    ].join('');
+    const program = k.keaktifan === 'aktif' ? [
+      baris('Program', programLabel(k.jenis_program)),
+      baris('Periode pembimbingan', fmtTgl(k.tgl_mulai) + ' s.d. ' + fmtTgl(k.tgl_akhir)),
+      k.masa_pengawasan_bulan ? baris('Masa pengawasan', k.masa_pengawasan_bulan + ' bulan') : '',
+      baris('PK', esc(k.pk_nama || '')),
+      baris('Risiko', esc(k.asesmen_risiko || 'Belum dinilai')),
+    ].join('') : '';
+    const tahapan = [
+      tahapanPidanaBaris.length ? baris('Tahapan pidana', tahapanPidanaBaris.map(([l, t]) => l + ': ' + fmtTgl(t)).join(' • ')) : '',
+      baris('Tahap bimbingan', esc(k.tahap_bimbingan || '')),
+      baris('Catatan', esc(k.catatan || '')),
+    ].join('');
     return `
     <div class="grid-3">
-      <div><div class="section-label" style="margin-top:0">Identitas</div><dl class="kv">
-        <dt>NIK</dt><dd>${esc(k.nik || '-')}</dd><dt>Tempat, tgl lahir</dt><dd>${esc(k.tempat_lahir ? k.tempat_lahir + ', ' : '')}${fmtTgl(k.tgl_lahir)}</dd>
-        <dt>Umur</dt><dd>${umurLabel(k.tgl_lahir)}${k.tgl_lahir ? ' (otomatis dari tanggal lahir)' : ''}</dd>
-        <dt>Jenis kelamin</dt><dd>${k.jenis_kelamin === 'P' ? 'Perempuan' : 'Laki-laki'}</dd>
-        <dt>Kewarganegaraan</dt><dd>${esc(k.kewarganegaraan || '-')}</dd>
-        <dt>Agama</dt><dd>${esc(k.agama || '-')}</dd>
-        <dt>Pekerjaan</dt><dd>${esc(k.pekerjaan || '-')}</dd>
-        <dt>Pendidikan terakhir</dt><dd>${esc(k.pendidikan_terakhir || '-')}</dd>
-        <dt>Minat dan bakat</dt><dd>${esc(k.minat_bakat || '-')}</dd>
-        <dt>Residivis (data)</dt><dd>${k.residivis ? 'Ya — tanda R (penanda lama dari data impor)' : 'Tidak'}</dd>
-        <dt>Pernah berakhir lalu aktif lagi</dt><dd>${k.residivis_ganda ? 'Ya — punya kedudukan Selesai dan Aktif' : 'Tidak'}</dd>
-        <dt>Riwayat medis</dt><dd>${esc(k.riwayat_medis || '-')}</dd>
-        <dt>Alamat</dt><dd>${esc(k.alamat || '-')}</dd><dt>No HP</dt><dd>${esc(k.no_hp || '-')} ${k.no_hp ? '<span class="badge">Nomor aktif</span>' : ''}${riwayatNoHpHTML(k)}${k.boleh_update_no_hp ? `<div class="btn-row noprint" style="margin-top:6px"><button class="ghost sm" onclick="openUpdateNoHpModal(${k.id})">Perbarui Nomor HP</button></div>` : ''}</dd></dl></div>
-      <div><div class="section-label" style="margin-top:0">Penjamin</div>${penjaminLitmasKosong(pen)
-        ? penjaminKosongHTML('Belum ada data penjamin tercatat', 'Data penjamin tahap Litmas untuk klien ini masih kosong.')
-        : `<dl class="kv">
-        <dt>Nama</dt><dd>${esc(pen.penjamin_nama || '-')}</dd>${pen.penjamin_hubungan ? `<dt>Hubungan</dt><dd>${esc(pen.penjamin_hubungan)}</dd>` : ''}<dt>No KTP</dt><dd>${esc(pen.penjamin_ktp || '-')}</dd>
-        <dt>No KK</dt><dd>${esc(pen.penjamin_kk || '-')}</dd><dt>Alamat</dt><dd>${esc(pen.penjamin_alamat || '-')}</dd>
-        ${pen.penjamin_tempat_tgl_lahir ? `<dt>Tempat, tgl lahir</dt><dd>${esc(pen.penjamin_tempat_tgl_lahir)}</dd>` : ''}${(pen.penjamin_telp || pen.penjamin_hp) ? `<dt>No telp</dt><dd>${esc(pen.penjamin_telp || pen.penjamin_hp)}</dd>` : ''}
-        ${pen.penjamin_pernyataan ? '<dt>Pernyataan penjamin (riwayat)</dt><dd>Surat pernyataan kesanggupan sudah diterima</dd>' : ''}</dl>`}
-        <div class="section-label">Perkara</div>
+      <div><div class="section-label" style="margin-top:0">Identitas</div>${identitas ? `<dl class="kv">${identitas}</dl>` : '<p class="muted small">Belum ada data identitas tercatat.</p>'}
+        <div class="section-label">Penjamin</div>${penjaminRingkas}</div>
+      <div><div class="section-label" style="margin-top:0">Perkara</div>
         ${bisaBagianRegistrasi() && !k.arsip_pada ? `<div class="btn-row noprint" style="margin-bottom:8px"><button class="ghost sm" onclick="openUbahPerkaraModal(${k.id})">Ubah Data Perkara</button></div>` : ''}
-        <dl class="kv">
-        <dt>Pasal &amp; tindak pidana</dt><dd>${esc(k.tindak_nama || (k.ref_tindak_pidana && (k.ref_tindak_pidana.nama_baku || k.ref_tindak_pidana.perkara)) || '-')} — ${pasalRefHTML(k.ref_tindak_pidana, k.pasal ? 'Pasal ' + k.pasal : null)}${k.uu && !(k.pasal || '').includes(k.uu) ? ' • ' + esc(k.uu) : ''}${k.kategori_tindak_pidana ? `<div class="meta">Kategori: ${esc(k.kategori_tindak_pidana)}</div>` : ''}</dd>
-        <dt>Lama pidana</dt><dd>${esc(k.lama_pidana || '-')}</dd>
-        ${k.instansi_penahan ? `<dt>Instansi penahan (riwayat)</dt><dd>${esc(k.instansi_penahan)}</dd>` : ''}
-        ${k.no_laporan_polisi ? `<dt>No laporan polisi (riwayat)</dt><dd>${esc(k.no_laporan_polisi)}</dd>` : ''}
-        <dt>Perkara lain</dt><dd>${k.perkara_lain ? 'Ya — ' + esc(k.perkara_lain_rincian || '') : 'Tidak'}</dd>
-        <dt>Asal UPT</dt><dd>${esc(k.asal || '-')}</dd>
-        ${k.no_register_lapas_rutan ? `<dt>No register Lapas/Rutan</dt><dd>${esc(k.no_register_lapas_rutan)}</dd>` : ''}
-        ${k.perkara_utama ? `<dt>Perkara utama/juncto (data lama)</dt><dd>${esc(k.perkara_utama)}</dd>` : ''}
-        ${k.vonis ? `<dt>Vonis pidana</dt><dd>${esc(k.vonis)}</dd>` : ''}
-        ${k.denda ? `<dt>Denda</dt><dd>${esc(k.denda)}${k.subsider_pidana ? ' • subsider ' + esc(k.subsider_pidana) : ''}</dd>` : (k.subsider_pidana ? `<dt>Subsider pidana</dt><dd>${esc(k.subsider_pidana)}</dd>` : '')}
-        ${k.uang_pengganti ? `<dt>Uang pengganti</dt><dd>${esc(k.uang_pengganti)}${k.subsider_uang_pengganti ? ' • subsider ' + esc(k.subsider_uang_pengganti) : ''}</dd>` : (k.subsider_uang_pengganti ? `<dt>Subsider uang pengganti</dt><dd>${esc(k.subsider_uang_pengganti)}</dd>` : '')}
-        ${(k.remisi_bulan || k.remisi_hari) ? `<dt>Remisi</dt><dd>${esc([k.remisi_bulan ? k.remisi_bulan + ' bulan' : '', k.remisi_hari ? k.remisi_hari + ' hari' : ''].filter(Boolean).join(' '))}</dd>` : ''}
-        ${k.no_putusan ? `<dt>Putusan</dt><dd>${esc(k.no_putusan)}${k.tgl_putusan ? ' • ' + fmtTgl(k.tgl_putusan) : ''}</dd>` : ''}
-        ${k.no_eksekusi ? `<dt>Surat eksekusi</dt><dd>${esc(k.no_eksekusi)}${k.tgl_eksekusi ? ' • ' + fmtTgl(k.tgl_eksekusi) : ''}</dd>` : ''}
-        ${k.status_perkara_tambahan ? `<dt>Status perkara tambahan</dt><dd>${esc(k.status_perkara_tambahan)}</dd>` : ''}
-        ${(k.perkara_tambahan_1 || k.no_putusan_tambahan_1 || k.tgl_putusan_tambahan_1 || k.vonis_tambahan_1 || k.denda_tambahan_1 || k.subsider_tambahan_1 || k.uang_pengganti_tambahan_1 || k.subsider_uang_pengganti_tambahan_1) ? `<dt>Perkara tambahan 1</dt><dd>${esc(k.perkara_tambahan_1 || '-')}${k.no_putusan_tambahan_1 ? ' • putusan ' + esc(k.no_putusan_tambahan_1) : ''}${k.tgl_putusan_tambahan_1 ? ' • ' + fmtTgl(k.tgl_putusan_tambahan_1) : ''}${k.vonis_tambahan_1 ? ' • vonis ' + esc(k.vonis_tambahan_1) : ''}${k.denda_tambahan_1 ? ' • denda ' + esc(k.denda_tambahan_1) : ''}${k.subsider_tambahan_1 ? ' • subsider ' + esc(k.subsider_tambahan_1) : ''}${k.uang_pengganti_tambahan_1 ? ' • uang pengganti ' + esc(k.uang_pengganti_tambahan_1) : ''}${k.subsider_uang_pengganti_tambahan_1 ? ' • subsider UP ' + esc(k.subsider_uang_pengganti_tambahan_1) : ''}</dd>` : ''}
-        ${(k.perkara_tambahan_2 || k.no_putusan_tambahan_2 || k.tgl_putusan_tambahan_2 || k.vonis_tambahan_2 || k.denda_tambahan_2 || k.subsider_tambahan_2 || k.uang_pengganti_tambahan_2 || k.subsider_uang_pengganti_tambahan_2) ? `<dt>Perkara tambahan 2</dt><dd>${esc(k.perkara_tambahan_2 || '-')}${k.no_putusan_tambahan_2 ? ' • putusan ' + esc(k.no_putusan_tambahan_2) : ''}${k.tgl_putusan_tambahan_2 ? ' • ' + fmtTgl(k.tgl_putusan_tambahan_2) : ''}${k.vonis_tambahan_2 ? ' • vonis ' + esc(k.vonis_tambahan_2) : ''}${k.denda_tambahan_2 ? ' • denda ' + esc(k.denda_tambahan_2) : ''}${k.subsider_tambahan_2 ? ' • subsider ' + esc(k.subsider_tambahan_2) : ''}${k.uang_pengganti_tambahan_2 ? ' • uang pengganti ' + esc(k.uang_pengganti_tambahan_2) : ''}${k.subsider_uang_pengganti_tambahan_2 ? ' • subsider UP ' + esc(k.subsider_uang_pengganti_tambahan_2) : ''}</dd>` : ''}
-        </dl></div>
-      <div>${k.keaktifan === 'aktif' ? `<div class="section-label" style="margin-top:0">Program &amp; Pembimbingan</div><dl class="kv">
-        <dt>Program</dt><dd>${programLabel(k.jenis_program)}</dd>
-        ${k.masa_pengawasan_bulan ? `<dt>Masa pengawasan</dt><dd>${k.masa_pengawasan_bulan} bulan (maks 36 bln)</dd>` : ''}
-        <dt>Periode pembimbingan</dt><dd>${fmtTgl(k.tgl_mulai)} s.d. ${fmtTgl(k.tgl_akhir)}</dd>
-        ${tahapanPidanaBaris.length ? `<dt>Tahapan pidana</dt><dd>${tahapanPidanaBaris.map(([l, t]) => l + ': ' + fmtTgl(t)).join(' • ')}</dd>` : ''}
-        <dt>PK</dt><dd>${esc(k.pk_nama || '-')}</dd><dt>Risiko</dt><dd>${esc(k.asesmen_risiko || 'Belum dinilai')}</dd></dl>`
-        : (tahapanPidanaBaris.length ? `<div class="section-label" style="margin-top:0">Tahapan Pidana</div><dl class="kv"><dt>Tahapan pidana</dt><dd>${tahapanPidanaBaris.map(([l, t]) => l + ': ' + fmtTgl(t)).join(' • ')}</dd></dl>` : '')}
-        ${k.catatan ? `<p class="hint">Catatan: ${esc(k.catatan)}</p>` : ''}</div>
+        ${perkara ? `<dl class="kv">${perkara}</dl>` : '<p class="muted small">Belum ada data perkara tercatat.</p>'}</div>
+      <div>${program ? `<div class="section-label" style="margin-top:0">Program &amp; Pembimbingan</div><dl class="kv">${program}</dl>` : ''}
+        ${tahapan ? `<div class="section-label" style="${program ? '' : 'margin-top:0'}">Tahapan Pidana</div><dl class="kv">${tahapan}</dl>` : ''}</div>
     </div>
-    ${(k.no_register_lama || k.no_register_litmas_lama || k.no_sk || k.vonis || k.tahap_bimbingan) ? `<div class="divider"></div><h3>Data Migrasi (Arsip Excel)</h3><dl class="kv">
-      <dt>No register lama</dt><dd>${esc(k.no_register_lama || '-')}</dd>
-      <dt>No register Litmas lama</dt><dd>${esc(k.no_register_litmas_lama || '-')}</dd>
-      <dt>No SK / Penetapan</dt><dd>${esc(k.no_sk || '-')}${k.tgl_sk ? ' • ' + fmtTgl(k.tgl_sk) : ''}</dd>
-      <dt>Vonis</dt><dd>${esc(k.vonis || '-')}</dd>
-      <dt>No / tgl eksekusi</dt><dd>${esc(k.no_eksekusi || '-')}${k.tgl_eksekusi ? ' • ' + fmtTgl(k.tgl_eksekusi) : ''}</dd>
-      <dt>Tahap bimbingan</dt><dd>${esc(k.tahap_bimbingan || '-')}</dd></dl>
-      <p class="hint">Data hasil migrasi dari file Excel Bapas (Des 2026).</p>` : ''}
     ${kedudukanSectionHTML(k)}
     ${riwayatAlihPkHTML(k)}
     ${penjaminSectionHTML(k)}
@@ -3162,20 +3188,20 @@ function tabBodyHTML(k, ks, ksPct) {
     ${pengakhiranSectionHTML(k)}
     ${pernyataanSectionHTML(k)}
     <div id="orientasiSection"><p class="muted small">Memuat orientasi &amp; kartu pembimbingan…</p></div>
-    <div id="tahapSection"><p class="muted small">Memuat tahap bimbingan &amp; re-assessment…</p></div>
+    <div id="tahapSection"><p class="muted small">Memuat tahap bimbingan…</p></div>
     <div id="alurTimelineSection"><p class="muted small">Memuat timeline alur…</p></div>
     ${ks ? `<div class="divider"></div><h3>Pidana Kerja Sosial</h3>
       <div class="chart-wrap">${donutSVG([{ label: 'Selesai', value: ks.jam_selesai }, { label: 'Sisa', value: Math.max(ks.total_jam - ks.jam_selesai, 0) }], ks.total_jam, 'jam')}
       <div style="flex:1;min-width:220px"><p><b>${ks.jam_selesai}/${ks.total_jam} jam</b> • ${ksPct}% selesai • Status: ${esc(ks.status)}</p>
-      <p class="muted small">Mitra: ${esc(ks.mitra_nama || '-')} • KUHP UU 1/2023 Pasal 85: total 8–240 jam.</p>
+      <p class="muted small">Mitra: ${esc(ks.mitra_nama || '-')}</p>
       <div class="progress"><i style="width:${ksPct}%"></i></div>
       <div class="btn-row noprint" style="margin-top:10px"><label style="margin:0">Update jam selesai:</label><input id="ksJam" type="number" min="0" max="${ks.total_jam}" value="${ks.jam_selesai}" style="width:110px"><button class="primary sm" onclick="updateKs(${ks.id})">Simpan Progres</button></div></div></div>`
-    : (k.program_kerja || []).length ? `<div class="divider"></div><h3>Program Kerja</h3>${k.program_kerja.map(p => `<div class="list-row"><div class="grow"><b>${esc(p.nama_program)}</b><div class="meta">${esc(p.jenis || '-')} • Mitra: ${esc(p.mitra_nama || '-')} • ${esc(p.status)}</div></div></div>`).join('')}` : ''}`;
+    : (k.program_kerja || []).length ? `<div class="divider"></div><h3>Program Kerja</h3>${k.program_kerja.map(p => `<div class="list-row"><div class="grow"><b>${esc(p.nama_program)}</b><div class="meta">${esc([p.jenis, p.mitra_nama ? 'Mitra: ' + p.mitra_nama : '', p.status].filter(Boolean).join(' • '))}</div></div></div>`).join('')}` : ''}`;
   }
   if (CUR_TAB === 'litmas') return `
     <div class="card-head"><h3>Litmas — Penelitian Kemasyarakatan</h3></div>
-    ${(k.litmas || []).length ? k.litmas.map(l => { const jl = jenisLitmasByKode(l.jenis_litmas); return `<div class="list-row litmas-row"><div class="grow litmas-isi"><div class="litmas-judul"><b>${esc(l.no_permintaan || 'Tanpa nomor')}</b> ${litmasStatusBadge(l.status_tampilan || l.status)} ${l.dianggap_selesai ? '<span class="badge slate" title="Litmas historis pasif dianggap sudah selesai — status di berkas tidak diubah">Litmas historis</span>' : ''} ${l.kelengkapan ? `<span class="badge ${l.kelengkapan === 'Lengkap' ? '' : 'danger'}">Kelengkapan: ${esc(l.kelengkapan)}</span>` : ''} ${l.sisa_hari_kerja !== undefined && l.sisa_hari_kerja !== null ? sisaHariKerjaBadge(l.sisa_hari_kerja) : ''}</div><div class="meta">${l.jenis_litmas ? esc(jl ? jl.nama : l.jenis_litmas) + (jl ? ' • ' + jl.hari_kerja + ' hari kerja' : '') + ' • ' : ''}Pemohon: ${esc(l.pemohon || '-')} • Permintaan ${fmtTgl(l.tgl_permintaan)} • Diterima ${fmtTgl(l.tgl_diterima)} • Tenggat ${fmtTgl(l.deadline)} ${urgencyBadge(l.deadline)}</div>${l.pasal || l.ref_tindak_pidana ? `<div class="meta">Pasal: ${pasalRefHTML(l.ref_tindak_pidana, l.pasal ? 'Pasal ' + l.pasal : null)}${l.uu ? ' • ' + esc(l.uu) : ''}${l.perkara_utama ? ' • Perkara utama: ' + esc(l.perkara_utama) : ''}</div>` : ''}
-      ${(l.no_surat_masuk || l.no_surat_permintaan || l.no_surat_pelimpahan) ? `<div class="meta">${[l.no_surat_masuk ? 'Surat masuk: ' + esc(l.no_surat_masuk) : '', l.no_surat_permintaan ? 'Surat permintaan: ' + esc(l.no_surat_permintaan) : '', l.no_surat_pelimpahan ? 'Surat pelimpahan: ' + esc(l.no_surat_pelimpahan) + (l.tgl_surat_pelimpahan ? ' (' + fmtTgl(l.tgl_surat_pelimpahan) + ')' : '') : '', l.tgl_registrasi ? 'Registrasi Litmas: ' + fmtTgl(l.tgl_registrasi) : ''].filter(Boolean).join(' • ')}</div>` : ''}<div class="meta">Jalur KUHAP: ${esc(l.jalur_kuhap || '-')}</div>${l.pasal54 ? `<div class="meta">Pasal 54: ${esc(l.pasal54)}</div>` : ''}${(l.penjamin_tertaut || l.penjamin_nama) ? `<div class="meta">Penjamin: ${esc((l.penjamin_tertaut && l.penjamin_tertaut.nama) || l.penjamin_nama)}${(l.penjamin_tertaut ? l.penjamin_tertaut.surat_pernyataan_kesanggupan : l.penjamin_pernyataan) ? ' • pernyataan penjamin (riwayat)' : ''}</div>` : ''}${l.penilaian_mutu ? `<div class="meta">Penilaian mutu: ${esc(l.penilaian_mutu)}</div>` : ''}${l.rekomendasi ? `<div class="meta"><b>Rekomendasi:</b> ${esc(l.rekomendasi)}</div>` : ''}${l.terkirim_srikandi ? `<div class="meta">Terkirim Srikandi${l.tgl_kirim_srikandi ? ' (' + fmtTgl(l.tgl_kirim_srikandi) + ')' : ''}${l.finalisasi_status ? ' ' + finalisasiBadge(l.finalisasi_status) : ''}</div>` : ''}${l.terkirim_srikandi && l.finalisasi_status === 'SELESAI' && !l.registrasi_b1_id ? `<div style="margin-top:6px"><button class="gold sm noprint" onclick="openRegistrasiB1Modal(${l.finalisasi_id}, ${k.id})">Tambah Registrasi Klien Aktif →</button></div>` : ''}${l.registrasi_b1_id ? `<div class="meta">Sudah diregistrasi sebagai klien aktif — <a href="#" onclick="event.preventDefault(); show('registrasi',${l.registrasi_b1_id})">Registrasi #${l.registrasi_b1_id}</a></div>` : ''}${l.pelaksanaan ? `<div class="meta">Bukti pelaksanaan: foto ${l.pelaksanaan.foto ? '✓' : 'belum ada'} • surat tugas ${l.pelaksanaan.surat_srikandi ? '✓' : 'belum ada'}${l.pelaksanaan.laporan_draft ? ' • laporan draft ✓' : ''}</div>` : ''}${l.no_registrasi_litmas ? `<div class="meta">No. Reg Litmas: <b>${esc(l.no_registrasi_litmas)}</b></div>` : ''}${l.pengingat_terakhir ? `<div class="meta">${pengingatBadge(l.pengingat_terakhir)}</div>` : ''}</div><div class="btn-row litmas-aksi">${sprintButtonsHTML(l.id, l.sprint)}${bisaBagianRegistrasi() ? `<button class="ghost sm noprint" onclick="openLitmasRevisiModal(${l.id})">Ubah Data Litmas</button>` : ''}${bisaArsip() ? `<button class="ghost sm noprint" onclick="openArsipModal('litmas', ${l.id}, '${esc(l.no_permintaan || 'Litmas')}', 'profil')">Arsipkan</button>` : ''}</div></div>`; }).join('') : emptyState('📄', 'Belum ada Litmas', 'Litmas dibuat Bagian Registrasi dan Admin TU lewat wizard registrasi atas permintaan pengadilan, Lapas, atau Rutan.', '')}`;
+    ${(k.litmas || []).length ? k.litmas.map(l => { const jl = jenisLitmasByKode(l.jenis_litmas); return `<div class="list-row litmas-row"><div class="grow litmas-isi"><div class="litmas-judul"><b>${esc(l.no_permintaan || 'Tanpa nomor')}</b> ${l.progres_litmas_label ? `<span class="badge ${l.progres_litmas_label === 'Alur Selesai' ? '' : 'info'}">${esc(l.progres_litmas_label)}</span>` : litmasStatusBadge(l.status_tampilan || l.status)} ${l.dianggap_selesai ? '<span class="badge slate" title="Litmas historis pasif dianggap sudah selesai — status di berkas tidak diubah">Litmas historis</span>' : ''} ${l.kelengkapan ? `<span class="badge ${l.kelengkapan === 'Lengkap' ? '' : 'danger'}">Kelengkapan: ${esc(l.kelengkapan)}</span>` : ''} ${l.sisa_hari_kerja !== undefined && l.sisa_hari_kerja !== null ? sisaHariKerjaBadge(l.sisa_hari_kerja) : ''}</div><div class="meta">${[l.jenis_litmas ? esc(jl ? jl.nama : l.jenis_litmas) : '', l.pemohon ? 'Pemohon: ' + esc(l.pemohon) : '', l.tgl_diterima ? 'Diterima ' + fmtTgl(l.tgl_diterima) : (l.tgl_permintaan ? 'Permintaan ' + fmtTgl(l.tgl_permintaan) : ''), l.deadline ? 'Tenggat ' + fmtTgl(l.deadline) + (l.progres_litmas_label === 'Alur Selesai' || l.dianggap_selesai ? '' : ' ' + urgencyBadge(l.deadline)) : ''].filter(Boolean).join(' • ')}</div>${l.pasal || l.ref_tindak_pidana ? `<div class="meta">Pasal: ${pasalRefHTML(l.ref_tindak_pidana, l.pasal ? 'Pasal ' + l.pasal : null)}${l.uu ? ' • ' + esc(l.uu) : ''}${l.perkara_utama ? ' • Perkara utama: ' + esc(l.perkara_utama) : ''}</div>` : ''}
+      ${(l.no_surat_masuk || l.no_surat_permintaan || l.no_surat_pelimpahan) ? `<div class="meta">${[l.no_surat_masuk ? 'Surat masuk: ' + esc(l.no_surat_masuk) : '', l.no_surat_permintaan ? 'Surat permintaan: ' + esc(l.no_surat_permintaan) : '', l.no_surat_pelimpahan ? 'Surat pelimpahan: ' + esc(l.no_surat_pelimpahan) + (l.tgl_surat_pelimpahan ? ' (' + fmtTgl(l.tgl_surat_pelimpahan) + ')' : '') : '', l.tgl_registrasi ? 'Registrasi Litmas: ' + fmtTgl(l.tgl_registrasi) : ''].filter(Boolean).join(' • ')}</div>` : ''}${(l.jalur_kuhap || l.pasal54) ? `<div class="meta">${[l.jalur_kuhap ? 'Jalur KUHAP: ' + esc(l.jalur_kuhap) : '', l.pasal54 ? 'Pasal 54: ' + esc(l.pasal54) : ''].filter(Boolean).join(' • ')}</div>` : ''}${(l.penjamin_tertaut || l.penjamin_nama) ? `<div class="meta">Penjamin: ${esc((l.penjamin_tertaut && l.penjamin_tertaut.nama) || l.penjamin_nama)}${(l.penjamin_tertaut ? l.penjamin_tertaut.surat_pernyataan_kesanggupan : l.penjamin_pernyataan) ? ' • pernyataan penjamin diterima' : ''}</div>` : ''}${l.penilaian_mutu ? `<div class="meta">Penilaian mutu: ${esc(l.penilaian_mutu)}</div>` : ''}${l.rekomendasi ? `<div class="meta"><b>Rekomendasi:</b> ${esc(l.rekomendasi)}</div>` : ''}${l.terkirim_srikandi ? `<div class="meta">Terkirim Srikandi${l.tgl_kirim_srikandi ? ' (' + fmtTgl(l.tgl_kirim_srikandi) + ')' : ''}${l.finalisasi_status ? ' ' + finalisasiBadge(l.finalisasi_status) : ''}</div>` : ''}${l.terkirim_srikandi && l.finalisasi_status === 'SELESAI' && !l.registrasi_b1_id ? `<div style="margin-top:6px"><button class="gold sm noprint" onclick="openRegistrasiB1Modal(${l.finalisasi_id}, ${k.id})">Tambah Registrasi Klien Aktif →</button></div>` : ''}${l.registrasi_b1_id ? `<div class="meta">Sudah diregistrasi sebagai klien aktif — <a href="#" onclick="event.preventDefault(); show('registrasi',${l.registrasi_b1_id})">Registrasi #${l.registrasi_b1_id}</a></div>` : ''}${l.pelaksanaan ? `<div class="meta">Bukti pelaksanaan: foto ${l.pelaksanaan.foto ? '✓' : 'belum ada'} • surat tugas ${l.pelaksanaan.surat_srikandi ? '✓' : 'belum ada'}${l.pelaksanaan.laporan_draft ? ' • laporan draft ✓' : ''}</div>` : ''}${l.no_registrasi_litmas ? `<div class="meta">No. Reg Litmas: <b>${esc(l.no_registrasi_litmas)}</b></div>` : ''}${l.pengingat_terakhir ? `<div class="meta">${pengingatBadge(l.pengingat_terakhir)}</div>` : ''}</div><div class="btn-row litmas-aksi">${sprintButtonsHTML(l.id, l.sprint)}${bisaBagianRegistrasi() ? `<button class="ghost sm noprint" onclick="openLitmasRevisiModal(${l.id})">Ubah Data Litmas</button>` : ''}${bisaArsip() ? `<button class="ghost sm noprint" onclick="openArsipModal('litmas', ${l.id}, '${esc(l.no_permintaan || 'Litmas')}', 'profil')">Arsipkan</button>` : ''}</div></div>`; }).join('') : emptyState('📄', 'Belum ada Litmas', 'Litmas masuk lewat Registrasi.', '')}`;
   if (CUR_TAB === 'pendampingan') return pendampinganSectionHTML(k);
   if (CUR_TAB === 'jadwal') return `
     <div class="card-head"><h3>Jadwal Pembimbingan — Wajib Lapor / Kunjungan Rumah / Konseling</h3><button class="primary sm noprint" onclick="openJadwalModal(${k.id})">+ Tambah Jadwal</button></div>
@@ -3226,7 +3252,7 @@ function kedudukanSectionHTML(k) {
       return `<div class="meta">Dasar hukum: <b>${esc(DASAR_HUKUM_JENIS_LABEL[x.dasar_hukum_jenis] || x.dasar_hukum_jenis || '-')}</b> — ${esc(x.dasar_hukum_nomor)}${x.dasar_hukum_tanggal ? ' (' + fmtTgl(x.dasar_hukum_tanggal) + ')' : ''}${x.dasar_hukum_penerbit ? ' • ' + esc(x.dasar_hukum_penerbit) : ''}${dok}${x.registrasi_terkait ? ` • <a href="#" onclick="event.preventDefault(); show('registrasi',${x.registrasi_terkait.id})">Registrasi #${x.registrasi_terkait.id}</a>` : ''}</div>`;
     }
     // Data lama (grandfather §2.4): tampilkan no. SK berkas klien sebagai teks.
-    return `<div class="meta">Dasar hukum: belum tercatat${k.no_sk ? ` (data lama — no. SK di berkas klien: ${esc(k.no_sk)})` : ' (data lama)'}</div>`;
+    return k.no_sk ? `<div class="meta">Dasar hukum: SK ${esc(k.no_sk)}</div>` : '';
   };
   // v1.38 — baris kedudukan di HP: badge masuk baris judul (melipat
   // bersama judul) dan tombol di wadah aksi sendiri, supaya teks tidak
@@ -3243,8 +3269,8 @@ function kedudukanSectionHTML(k) {
     ${bisaArsip() ? `<button class="ghost sm" onclick="openArsipModal('layanan', ${x.id}, '${esc((x.jenis || 'Layanan') + ' (' + programLabel(x.program) + ')')}', 'profil')">Arsipkan</button>` : ''}</div></div>`;
   return `<div class="divider"></div>
   <div class="card-head"><h3>Riwayat Kedudukan Hukum</h3>${bisaBagianRegistrasi() ? `<button class="primary sm noprint" onclick="openKedudukanModal(${k.id}, '${esc(k.nama)}')">Catat Riwayat Kedudukan</button>` : ''}</div>
-  ${k.residivis_ganda ? `<p class="notice"><b>Pernah berakhir lalu aktif lagi:</b> klien ini punya kedudukan berstatus <b>Selesai</b> dan kedudukan berstatus <b>Aktif</b> — tampil keduanya di bawah, jangan hapus salah satunya.</p>` : ''}
-  ${list.length ? ['PRA_AJUDIKASI', 'AJUDIKASI', 'PASCA_AJUDIKASI'].map(t => byTahap(t).length ? `<div class="section-label">${TAHAP_LABEL[t]}</div>${byTahap(t).map(rowHTML).join('')}` : '').join('') : '<p class="muted small">Belum ada riwayat kedudukan hukum. Program saat ini: ' + esc(programLabel(k.jenis_program)) + '.</p>'}`;
+  ${k.residivis_ganda ? `<p class="notice"><b>Pernah berakhir lalu aktif lagi</b> — riwayat Selesai dan Aktif tampil keduanya.</p>` : ''}
+  ${list.length ? ['PRA_AJUDIKASI', 'AJUDIKASI', 'PASCA_AJUDIKASI'].map(t => byTahap(t).length ? `<div class="section-label">${TAHAP_LABEL[t]}</div>${byTahap(t).map(rowHTML).join('')}` : '').join('') : '<p class="muted small">Belum ada riwayat kedudukan hukum.</p>'}`;
 }
 /* ---------- v1.34: Ubah Assign Layanan (Bagian Registrasi) ---------- */
 // Membetulkan assign yang terlanjur salah (mis. Pembimbingan padahal
@@ -3532,8 +3558,7 @@ function pelimpahanSectionHTML(k) {
   };
   return `<div class="divider"></div>
   <div class="card-head"><h3>Pelimpahan Pembimbingan</h3><button class="primary sm noprint" onclick="openPelimpahanModal(${k.id})">+ Ajukan Pelimpahan</button></div>
-  <p class="muted small">Lapor ke Bapas tujuan maks 30 hari sejak surat penghadapan diterima (SE 208); pengakhiran di Bapas asal setelah konfirmasi penerimaan (maks 30 hari).</p>
-  ${list.length ? list.map(rowHTML).join('') : '<p class="muted small">Belum ada pelimpahan untuk klien ini.</p>'}`;
+  ${list.length ? list.map(rowHTML).join('') : '<p class="muted small">Belum ada pelimpahan.</p>'}`;
 }
 async function openPelimpahanModal(kid) {
   const k = CUR_KLIEN;
@@ -3618,8 +3643,8 @@ function pengakhiranSectionHTML(k) {
   return `<div class="divider"></div>
   <div class="card-head"><h3>Pengakhiran</h3>${k.tgl_pengakhiran ? `<span class="badge slate">Diakhiri ${fmtTgl(k.tgl_pengakhiran)}</span>` : (bisaPengakhiranUI() ? `<button class="primary sm noprint" onclick="openPengakhiranModal(${k.id})">Akhiri Pembimbingan</button>` : '')}</div>
   ${k.alasan_pengakhiran ? `<dl class="kv"><dt>Alasan pengakhiran</dt><dd>${esc(k.alasan_pengakhiran)}</dd><dt>Tanggal pengakhiran</dt><dd>${fmtTgl(k.tgl_pengakhiran)}</dd>${k.catatan_pengakhiran ? `<dt>Catatan</dt><dd>${esc(k.catatan_pengakhiran)}</dd>` : ''}</dl>` : ''}
-  ${k.tgl_akhir && !k.tgl_pengakhiran ? `<div class="notice"><b>Pengingat pengakhiran (H-7):</b> surat pemberitahuan pengakhiran dikirim H-7 sebelum jatuh tempo — tanggal: <b>${fmtTgl(h7)}</b>${h7Dimajukan ? ' (dimajukan ke hari kerja sebelumnya)' : ''} (jatuh tempo ${fmtTgl(k.tgl_akhir)}). Bila tanggal H-7 jatuh Sabtu, Minggu, libur nasional, atau cuti bersama, pengingat dimajukan ke hari kerja sebelumnya; tanggal jatuh tempo tidak berubah.</div>` : ''}
-  ${!k.tgl_akhir && !k.tgl_pengakhiran ? '<p class="muted small">Tanggal akhir pembimbingan belum diisi — pengingat H-7 akan muncul setelah tanggal akhir ditetapkan.</p>' : ''}`;
+  ${k.tgl_akhir && !k.tgl_pengakhiran ? `<div class="notice">Pengingat pengakhiran H-7: <b>${fmtTgl(h7)}</b>${h7Dimajukan ? ' (dimajukan ke hari kerja sebelumnya)' : ''} • jatuh tempo ${fmtTgl(k.tgl_akhir)}</div>` : ''}
+  ${!k.tgl_akhir && !k.tgl_pengakhiran ? '<p class="muted small">Tanggal akhir pembimbingan belum diisi.</p>' : ''}`;
 }
 function openPengakhiranModal(kid) {
   const today = new Date().toISOString().slice(0, 10);
@@ -3654,7 +3679,7 @@ function pernyataanSectionHTML(k) {
   if (!klienSedangDibimbingUI(k)) return ''; // v1.75: hanya Sedang Dibimbing
   const today = new Date().toISOString().slice(0, 10);
   return `<div class="divider"></div>
-  <div class="card-head"><h3>Surat Pernyataan Kesanggupan Klien (Lampiran IV SE 208)</h3></div>
+  <div class="card-head"><h3>Pernyataan Kesanggupan Klien</h3></div>
   <p class="muted small">Status: <b>${k.pernyataan_kesanggupan ? 'Sudah ditandatangani' + (k.pernyataan_kesanggupan_tgl ? ' pada ' + fmtTgl(k.pernyataan_kesanggupan_tgl) : '') : 'Belum tercatat ditandatangani'}</b></p>
   <div class="form-grid noprint">
     <div><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pernyataanChk" ${k.pernyataan_kesanggupan ? 'checked' : ''}> Surat pernyataan kesanggupan sudah ditandatangani klien</label></div>
@@ -3763,7 +3788,8 @@ function cetakLaporanKlien() {
   // alamat utuh tahap Litmas di bawah tetap tampil apa adanya.
   const penAktif = (k.penjamin || []).find(p => (p.status || 'Aktif') === 'Aktif') || null;
   const keaktifan = k.keaktifan === 'aktif' ? 'Sedang Dibimbing' : k.keaktifan === 'belum_aktif' ? 'Belum Dibimbing' : k.keaktifan === 'litmas_saja' ? 'Litmas Saja' : 'Berakhir — Arsip';
-  const baris = (label, nilai) => `<tr><td>${label}</td><td>${nilai}</td></tr>`;
+  const baris = (label, nilai) => (nilai === null || nilai === undefined || String(nilai).replace(/<[^>]+>/g, '').trim() === '' || String(nilai).trim() === '-')
+    ? '' : `<tr><td>${label}</td><td>${nilai}</td></tr>`; // v1.96 cetak clean: baris kosong tidak dicetak
   const litmasRows = (k.litmas || []).map(l => { const jl = jenisLitmasByKode(l.jenis_litmas); return `<tr><td>${esc(l.no_permintaan || '-')}${l.no_registrasi_litmas ? `<br>No. Reg Litmas: ${esc(l.no_registrasi_litmas)}` : ''}</td><td>${esc(jl ? jl.nama : (l.jenis_litmas || '-'))}</td><td>${esc(l.pemohon || '-')}</td><td>${fmtTgl(l.tgl_permintaan)}</td><td>${fmtTgl(l.deadline)}</td><td>${esc(l.status_tampilan || l.status || '-')}</td><td>${esc(l.rekomendasi || '—')}</td></tr>`; }).join('');
   const jadwalRows = (k.jadwal || []).map(j => `<tr><td>${esc(jenisJadwalLabel(j.jenis))}</td><td>${fmtTgl(j.tanggal)}</td><td>${esc(j.status || '-')}</td><td>${esc(j.keterangan || '-')}</td></tr>`).join('');
   cetakDokumenHTML(`
@@ -3782,20 +3808,24 @@ function cetakLaporanKlien() {
     ${baris('Alamat', esc(k.alamat || '-'))}
     ${baris('No. Telepon', esc(k.no_hp || '-'))}
   </tbody></table>
-  ${k.keaktifan === 'aktif' ? '<h3>Program &amp; Pembimbingan</h3>' : '<h3>Program</h3>'}
+  ${k.keaktifan === 'aktif' ? `<h3>Program &amp; Pembimbingan</h3>
   <table class="print-table"><tbody>
     ${baris('Program', esc(programLabel(k.jenis_program)))}
-    ${k.keaktifan === 'aktif' ? baris('Periode Pembimbingan', `${fmtTgl(k.tgl_mulai)} s.d. ${fmtTgl(k.tgl_akhir)}`) : ''}
+    ${baris('Periode Pembimbingan', `${fmtTgl(k.tgl_mulai)} s.d. ${fmtTgl(k.tgl_akhir)}`)}
     ${baris('Pembimbing Kemasyarakatan', esc(k.pk_nama || '-'))}
     ${baris('Risiko', esc(k.asesmen_risiko || 'Belum dinilai'))}
-  </tbody></table>
+  </tbody></table>` : `<h3>Pembimbing Kemasyarakatan</h3>
+  <table class="print-table"><tbody>
+    ${baris('Pembimbing Kemasyarakatan', esc(k.pk_nama || '-'))}
+    ${baris('Risiko', esc(k.asesmen_risiko || 'Belum dinilai'))}
+  </tbody></table>`}
   <h3>Perkara</h3>
   <table class="print-table"><tbody>
     ${baris('Pasal & Tindak Pidana', esc([k.tindak_nama, k.pasal ? 'Pasal ' + k.pasal : '', k.uu].filter(Boolean).join(' — ') || '-'))}
     ${baris('Lama Pidana', esc(k.lama_pidana || '-'))}
     ${baris('Instansi Penahan', esc(k.instansi_penahan || '-'))}
     ${k.no_register_lapas_rutan ? baris('No Register Lapas/Rutan', esc(k.no_register_lapas_rutan)) : ''}
-    ${k.perkara_utama ? baris('Perkara Utama/Juncto (data lama)', esc(k.perkara_utama)) : ''}
+    ${k.perkara_utama ? baris('Perkara Utama', esc(k.perkara_utama)) : ''}
     ${k.vonis ? baris('Vonis Pidana', esc(k.vonis)) : ''}
     ${k.denda ? baris('Denda', esc(k.denda) + (k.subsider_pidana ? ' • subsider ' + esc(k.subsider_pidana) : '')) : (k.subsider_pidana ? baris('Subsider Pidana', esc(k.subsider_pidana)) : '')}
     ${k.uang_pengganti ? baris('Uang Pengganti', esc(k.uang_pengganti) + (k.subsider_uang_pengganti ? ' • subsider ' + esc(k.subsider_uang_pengganti) : '')) : (k.subsider_uang_pengganti ? baris('Subsider Uang Pengganti', esc(k.subsider_uang_pengganti)) : '')}
@@ -3814,7 +3844,7 @@ function cetakLaporanKlien() {
     ${penAktif && penAktif.kecamatan ? baris('Kecamatan', esc(penAktif.kecamatan)) : ''}
     ${pen.penjamin_tempat_tgl_lahir ? baris('Tempat, Tanggal Lahir', esc(pen.penjamin_tempat_tgl_lahir)) : ''}
     ${(pen.penjamin_telp || pen.penjamin_hp) ? baris('No Telp', esc(pen.penjamin_telp || pen.penjamin_hp)) : ''}
-    ${pen.penjamin_pernyataan ? baris('Pernyataan Penjamin (riwayat)', 'Sudah diterima') : ''}
+    ${pen.penjamin_pernyataan ? baris('Pernyataan Penjamin', 'Sudah diterima') : ''}
   </tbody></table>`}
   <h3>Litmas — Penelitian Kemasyarakatan (${(k.litmas || []).length})</h3>
   ${litmasRows ? `<table class="print-table"><thead><tr><th>No. Permintaan</th><th>Jenis</th><th>Pemohon</th><th>Permintaan</th><th>Tenggat</th><th>Status</th><th>Rekomendasi</th></tr></thead><tbody>${litmasRows}</tbody></table>` : '<p class="muted">Belum ada Litmas.</p>'}
@@ -5332,15 +5362,24 @@ function agendaUrgencyBadge(u) {
   if (u === 'Segera') return '<span class="badge warn">Segera</span>';
   return '<span class="badge">Normal</span>';
 }
-const LITMAS_STEPS = ['Permintaan Masuk', 'Ditugaskan ke PK', 'Penelitian Berjalan', 'Laporan Selesai', 'Rekomendasi', 'Sidang TPP'];
+// v1.96 — stepper Litmas = pipeline Monitoring 9 tahap yang sama
+// (ALUR_TAHAP_LIST/LABEL), posisi dari label progres server
+// (progres_litmas_label): tidak ada lagi 6 tahap lama yang bisa
+// bilang 'Laporan Selesai' sebelum laporan final Srikandi.
 function litmasStep(l) {
-  if (l.status === 'Selesai') return l.rekomendasi ? 4 : 3;
-  if (l.status === 'Diproses') return l.pk_id ? 2 : 1;
+  const label = l.progres_litmas_label || null;
+  if (label) {
+    const i = ALUR_TAHAP_LIST.findIndex(t => ALUR_TAHAP_LABEL_FE[t] === label);
+    if (i >= 0) return i;
+  }
+  if (l.dianggap_selesai || l.status_tampilan === 'Selesai') return ALUR_TAHAP_LIST.length - 1;
+  if (l.status === 'Selesai') return ALUR_TAHAP_LIST.indexOf('FINALISASI'); // bertugas, belum final Srikandi
+  if (l.status === 'Diproses') return ALUR_TAHAP_LIST.indexOf(l.pk_id ? 'PELAKSANAAN' : 'REGISTRASI');
   return 0;
 }
 function litmasMiniStepper(l) {
   const cur = litmasStep(l);
-  return `<div class="mini-steps">${LITMAS_STEPS.map((s, i) => `<div class="mini-step ${i < cur ? 'done' : i === cur ? 'active' : ''}"><div class="mini-dot">${i < cur ? '✓' : i + 1}</div><div class="mini-label">${s}</div></div>`).join('')}</div>`;
+  return `<div class="mini-steps">${ALUR_TAHAP_LIST.map((t, i) => { const s = ALUR_TAHAP_LABEL_FE[t]; return `<div class="mini-step ${i < cur ? 'done' : i === cur ? 'active' : ''}"><div class="mini-dot">${i < cur ? '✓' : i + 1}</div><div class="mini-label">${s}</div></div>`; }).join('')}</div>`;
 }
 function agendaGo(refType, refId) {
   if (!refId) return;
@@ -5529,17 +5568,17 @@ async function loadLitmasList() {
     const pg = pagedRows(d);
     LITMAS_ROWS = pg.rows; LITMAS.page = pg.page; LITMAS_PERKAT = d.perKategori || null;
     if (!pg.rows.length) { el.innerHTML = emptyState('📄', 'Tidak ada Litmas yang cocok', 'Coba ubah tahun Litmas (saat ini: ' + (LITMAS.tahun === 'semua' ? 'semua tahun' : LITMAS.tahun === 'tanpa' ? 'tanpa tahun permintaan' : 'tahun ' + LITMAS.tahun) + ') atau hapus filter status / PK.'); return; }
-    el.innerHTML = `${LITMAS_PERKAT ? `<p class="hint" style="margin:0 0 8px"><span class="badge info">Dewasa ${LITMAS_PERKAT.Dewasa || 0}</span> <span class="badge violet">Anak ${LITMAS_PERKAT.Anak || 0}</span> <span class="muted">dari ${pg.total} Litmas hasil filter saat ini</span></p>` : ''}<div class="table-wrap"><table><thead><tr><th>No Permintaan</th><th>Klien</th><th>Kategori</th><th>Jenis Litmas</th><th>Pemohon</th><th>Tenggat</th><th>Kelengkapan</th><th>PK</th><th>Status</th><th>Anev</th><th>Rekomendasi</th><th></th></tr></thead><tbody>
+    el.innerHTML = `${LITMAS_PERKAT ? `<p class="hint" style="margin:0 0 8px"><span class="badge info">Dewasa ${LITMAS_PERKAT.Dewasa || 0}</span> <span class="badge violet">Anak ${LITMAS_PERKAT.Anak || 0}</span> <span class="muted">dari ${pg.total} Litmas hasil filter saat ini</span></p>` : ''}<div class="table-wrap"><table><thead><tr><th>No Permintaan</th><th>Klien</th><th>Kategori</th><th>Jenis Litmas</th><th>Pemohon</th><th>Tenggat</th><th>Kelengkapan</th><th>PK</th><th>Progres</th><th>Anev</th><th>Rekomendasi</th><th></th></tr></thead><tbody>
     ${pg.rows.map(l => { const jl = jenisLitmasByKode(l.jenis_litmas); return `<tr>
       <td><button class="linklike" onclick="openLitmasDetail(${l.id})">${esc(l.no_permintaan || '-')}</button>${l.no_registrasi_litmas ? `<br><span class="muted small">No. Reg Litmas: ${esc(l.no_registrasi_litmas)}</span>` : ''}</td>
       <td><button class="linklike" onclick="show('profil',${l.klien_id})">${esc(l.klien_nama || '-')}</button><br><span class="muted small">${esc(noRegTampil(l))}</span></td>
       <td>${kategoriBadge(l.klien_kategori)}</td>
       <td>${l.jenis_litmas ? esc(jl ? jl.nama : l.jenis_litmas) + (jl ? `<br><span class="muted small">${jl.hari_kerja} hari kerja • ${esc(jl.kategori || '')}</span>` : '') : '-'}</td>
       <td>${esc(l.pemohon || '-')}</td>
-      <td>${fmtTgl(l.deadline)}<br>${l.sisa_hari_kerja !== undefined && l.sisa_hari_kerja !== null ? sisaHariKerjaBadge(l.sisa_hari_kerja) : urgencyBadge(l.deadline)}</td>
+      <td>${fmtTgl(l.deadline)}${l.progres_litmas_label === 'Alur Selesai' || l.dianggap_selesai ? '' : '<br>' + (l.sisa_hari_kerja !== undefined && l.sisa_hari_kerja !== null ? sisaHariKerjaBadge(l.sisa_hari_kerja) : urgencyBadge(l.deadline))}</td>
       <td>${l.kelengkapan ? `<span class="badge ${l.kelengkapan === 'Lengkap' ? '' : 'danger'}">${esc(l.kelengkapan)}</span>` : '-'}</td>
       <td>${esc(l.pk_nama || '-')}</td>
-      <td>${litmasStatusBadge(l.status_tampilan || l.status)}${l.dianggap_selesai ? `<br><span class="badge slate" title="Litmas historis pasif dianggap sudah selesai — status di berkas tidak diubah">Litmas historis</span>` : ''}</td>
+      <td>${l.progres_litmas_label ? `<span class="badge ${l.progres_litmas_label === 'Alur Selesai' ? '' : 'info'}">${esc(l.progres_litmas_label)}</span>` : litmasStatusBadge(l.status_tampilan || l.status)}${l.dianggap_selesai ? `<br><span class="badge slate">Litmas historis</span>` : ''}</td>
       <td>${anevBadge(l.anev_status || 'Belum Diperiksa', l.anev_dianggap_lulus)}</td>
       <td class="small">${esc(l.rekomendasi || '—')}</td>
       <td>${bisaBagianRegistrasi() ? ` <button class="ghost sm" onclick="openLitmasRevisiModal(${l.id})">Ubah Data Litmas</button>` : ''}</td></tr>`; }).join('')}
@@ -5568,24 +5607,24 @@ async function openLitmasDetail(id) {
       <div class="section-label" style="margin-top:0">Alur Litmas</div>${litmasMiniStepper(l)}
       <dl class="kv" style="margin-top:14px">
         <dt>Klien</dt><dd><b>${esc(l.klien_nama)}</b> (${esc(noRegTampil(l) || '-')})</dd>
-        <dt>Jenis Litmas</dt><dd>${l.jenis_litmas ? esc(jl ? jl.nama : l.jenis_litmas) + (jl ? ` • ${jl.hari_kerja} hari kerja (SE PAS-1736/2026)` : '') : '-'}</dd>
-        <dt>Pemohon</dt><dd>${esc(l.pemohon || '-')}</dd>
-        <dt>Tanggal permintaan</dt><dd>${fmtTgl(l.tgl_permintaan)}</dd>
-        <dt>Tanggal diterima</dt><dd>${fmtTgl(l.tgl_diterima)}</dd>
+        ${l.jenis_litmas ? `<dt>Jenis Litmas</dt><dd>${esc(jl ? jl.nama : l.jenis_litmas)}${jl ? ` • ${jl.hari_kerja} hari kerja` : ''}</dd>` : ''}
+        ${l.pemohon ? `<dt>Pemohon</dt><dd>${esc(l.pemohon)}</dd>` : ''}
+        ${l.tgl_permintaan ? `<dt>Tanggal permintaan</dt><dd>${fmtTgl(l.tgl_permintaan)}</dd>` : ''}
+        ${l.tgl_diterima ? `<dt>Tanggal diterima</dt><dd>${fmtTgl(l.tgl_diterima)}</dd>` : ''}
         <dt>Tenggat</dt><dd>${fmtTgl(l.deadline)} ${l.sisa_hari_kerja !== undefined && l.sisa_hari_kerja !== null ? sisaHariKerjaBadge(l.sisa_hari_kerja) : urgencyBadge(l.deadline)}${l.alasan_deadline_manual ? `<br><span class="muted small">Tenggat manual: ${esc(l.alasan_deadline_manual)}</span>` : ''}</dd>
         ${l.jenis_litmas === 'ANTAR_BAPAS' ? `<dt>Tenggat pemenuhan data</dt><dd>${fmtTgl(l.deadline_pemenuhan_data)} <span class="muted small">(2 hari anak / 3 hari dewasa, SE 208)</span></dd>` : ''}
-        <dt>Kelengkapan</dt><dd>${esc(l.kelengkapan || '-')} ${l.alasan_penolakan ? `<br><span class="muted small">Alasan: ${esc(l.alasan_penolakan)}</span>` : ''}</dd>
-        <dt>Penilaian mutu</dt><dd>${esc(l.penilaian_mutu || '-')}</dd>
-        <dt>Penjamin</dt><dd>${esc((l.penjamin_tertaut && l.penjamin_tertaut.nama) || l.penjamin_nama || '-')} ${((l.penjamin_tertaut && l.penjamin_tertaut.hubungan) || l.penjamin_hubungan) ? '(' + esc((l.penjamin_tertaut && l.penjamin_tertaut.hubungan) || l.penjamin_hubungan) + ')' : ''} ${((l.penjamin_tertaut && l.penjamin_tertaut.no_telp) || l.penjamin_telp) ? '• Telp ' + esc((l.penjamin_tertaut && l.penjamin_tertaut.no_telp) || l.penjamin_telp) : ''} ${(l.penjamin_tertaut ? l.penjamin_tertaut.surat_pernyataan_kesanggupan : l.penjamin_pernyataan) ? '• pernyataan penjamin (riwayat)' : ''}</dd>
+        ${l.kelengkapan ? `<dt>Kelengkapan</dt><dd>${esc(l.kelengkapan)}${l.alasan_penolakan ? `<br><span class="muted small">Alasan: ${esc(l.alasan_penolakan)}</span>` : ''}</dd>` : ''}
+        ${l.penilaian_mutu ? `<dt>Penilaian mutu</dt><dd>${esc(l.penilaian_mutu)}</dd>` : ''}
+        <dt>Penjamin</dt><dd>${esc((l.penjamin_tertaut && l.penjamin_tertaut.nama) || l.penjamin_nama || '-')} ${((l.penjamin_tertaut && l.penjamin_tertaut.hubungan) || l.penjamin_hubungan) ? '(' + esc((l.penjamin_tertaut && l.penjamin_tertaut.hubungan) || l.penjamin_hubungan) + ')' : ''} ${((l.penjamin_tertaut && l.penjamin_tertaut.no_telp) || l.penjamin_telp) ? '• Telp ' + esc((l.penjamin_tertaut && l.penjamin_tertaut.no_telp) || l.penjamin_telp) : ''} ${(l.penjamin_tertaut ? l.penjamin_tertaut.surat_pernyataan_kesanggupan : l.penjamin_pernyataan) ? '• pernyataan penjamin diterima' : ''}</dd>
         ${l.jenis_litmas === 'ANTAR_BAPAS' ? `<dt>Bapas asal → tujuan</dt><dd>${esc(l.bapas_asal || '-')} → ${esc(l.bapas_tujuan || '-')}</dd>` : ''}
-        <dt>PK</dt><dd>${esc(l.pk_nama || '-')}</dd>
-        <dt>Jalur KUHAP</dt><dd>${esc(l.jalur_kuhap || '-')}</dd>
-        <dt>Pasal 54</dt><dd>${esc(l.pasal54 || '-')}</dd>
-        <dt>Status</dt><dd>${esc(l.status_tampilan || l.status)}${l.dianggap_selesai ? ' <span class="badge slate" title="Litmas historis pasif dianggap sudah selesai — status di berkas tidak diubah">Litmas historis — dianggap selesai</span>' : ''}</dd>
-        <dt>Rekomendasi</dt><dd>${esc(l.rekomendasi || '—')}</dd>
-        <dt>Sprint (Surat Perintah)</dt><dd>${l.sprint ? esc(l.sprint.nomor) + ' — ' + esc(l.sprint.status) : 'Belum dibuat'} ${sprintButtonsHTML(l.id, l.sprint)}</dd>
-        <dt>No. Reg Litmas</dt><dd>${l.no_registrasi_litmas ? esc(l.no_registrasi_litmas) : '<span class="muted">Belum diisi — di-update PK di Tugas Saya setelah laporan final Srikandi</span>'}</dd>
-        <dt>Pengingat WhatsApp</dt><dd>${l.pengingat_terakhir ? pengingatBadge(l.pengingat_terakhir) : '<span class="muted">Belum ada pengingat tercatat</span>'} ${fonnteNonaktifBadge(l.fonnte_aktif)}</dd></dl>
+        ${l.pk_nama ? `<dt>PK</dt><dd>${esc(l.pk_nama)}</dd>` : ''}
+        ${l.jalur_kuhap ? `<dt>Jalur KUHAP</dt><dd>${esc(l.jalur_kuhap)}</dd>` : ''}
+        ${l.pasal54 ? `<dt>Pasal 54</dt><dd>${esc(l.pasal54)}</dd>` : ''}
+        <dt>Progres</dt><dd>${esc(l.progres_litmas_label || l.status_tampilan || l.status)}${l.dianggap_selesai ? ' <span class="badge slate">Litmas historis</span>' : ''}</dd>
+        ${l.rekomendasi ? `<dt>Rekomendasi</dt><dd>${esc(l.rekomendasi)}</dd>` : ''}
+        <dt>Sprint (Surat Perintah)</dt><dd>${l.sprint ? esc(l.sprint.nomor) + ' — ' + (l.sprint.status === 'TERBIT' ? 'Terbit' : 'Draf') : 'Belum dibuat'} ${sprintButtonsHTML(l.id, l.sprint)}</dd>
+        ${l.no_registrasi_litmas ? `<dt>No. Reg Litmas</dt><dd>${esc(l.no_registrasi_litmas)}</dd>` : ''}
+        ${l.pengingat_terakhir ? `<dt>Pengingat WhatsApp</dt><dd>${pengingatBadge(l.pengingat_terakhir)} ${fonnteNonaktifBadge(l.fonnte_aktif)}</dd>` : ''}</dl>
       </div>
       <div class="modal-tab-panel hidden" id="tabLitAnev">
       <h3 style="margin-top:0">Anev — gerbang Sidang TPP</h3>
@@ -5602,17 +5641,17 @@ async function openLitmasDetail(id) {
       ${(!l.anev_dianggap_lulus && isPenulis && !anevLolos && !anevPerlu && !(l.penugasan && l.penugasan.diterima_pada)) ? `<div id="anevAssignBox" style="margin-top:10px"><p class="muted small">Memuat calon pemeriksa anev…</p></div>` : (l.penugasan && !l.anev_dianggap_lulus ? `<p class="muted small">Pemeriksa: <b>${esc(l.penugasan.pemeriksa_nama || '—')}</b>${l.penugasan.diterima_pada ? ' — sudah diklaim/diterima.' : ' — menunggu diklaim/diterima.'}</p>` : '')}
       <div class="divider"></div>
       <h3>Diskusi Anev</h3>
-      <p class="muted small">Riwayat permanen penulis + pemeriksa; bukan pengganti putusan Anev.</p>
+      <p class="muted small">Penulis + pemeriksa saja.</p>
       ${l.pelaksanaan && l.pelaksanaan.laporan_draft ? `<p class="muted small">Laporan Litmas draft: <b>versi ${esc(l.pelaksanaan.versi_draft || 1)}</b> ${tombolPreviewHTML(l.pelaksanaan.laporan_draft.download_url, '⬇ Unduh laporan', 'Laporan Litmas Draft', 'linklike')}</p>` : ''}
       <div id="diskusiAnevBox" style="margin-top:10px"><p class="muted small">Memuat diskusi…</p></div>
       </div>
       <div class="modal-tab-panel hidden" id="tabLitRiwayat">
       <h3 style="margin-top:0">Hasil Penggalian Data</h3>
       ${(l.penggalian_penjamin || l.penggalian_masyarakat || l.penggalian_pemerintah || l.penggalian_lain) ? `<dl class="kv">
-        <dt>Wawancara penjamin</dt><dd>${esc(l.penggalian_penjamin || '-')}</dd>
-        <dt>Wawancara masyarakat</dt><dd>${esc(l.penggalian_masyarakat || '-')}</dd>
-        <dt>Wawancara pemerintah setempat</dt><dd>${esc(l.penggalian_pemerintah || '-')}</dd>
-        <dt>Lain-lain</dt><dd>${esc(l.penggalian_lain || '-')}</dd></dl>` : '<p class="muted small">Belum ada hasil penggalian data untuk Litmas ini.</p>'}
+        ${l.penggalian_penjamin ? `<dt>Wawancara penjamin</dt><dd>${esc(l.penggalian_penjamin)}</dd>` : ''}
+        ${l.penggalian_masyarakat ? `<dt>Wawancara masyarakat</dt><dd>${esc(l.penggalian_masyarakat)}</dd>` : ''}
+        ${l.penggalian_pemerintah ? `<dt>Wawancara pemerintah setempat</dt><dd>${esc(l.penggalian_pemerintah)}</dd>` : ''}
+        ${l.penggalian_lain ? `<dt>Lain-lain</dt><dd>${esc(l.penggalian_lain)}</dd>` : ''}</dl>` : '<p class="muted small">Belum ada hasil penggalian data.</p>'}
       </div>
       </div>`,
       `<button class="ghost" onclick="closeModal()">Tutup</button><button class="ghost" onclick="closeModal(); show('profil',${l.klien_id})">Profil Klien 360 →</button>${bisaBagianRegistrasi() ? `<button class="ghost" onclick="closeModal(); openLitmasRevisiModal(${l.id})">Ubah Data Litmas</button>` : ''}`);
@@ -6877,7 +6916,7 @@ async function loadLaporan() {
       <div><div class="section-label" style="margin-top:0">Rekap per PK</div>
         <div class="table-wrap"><table><tbody>${(d.perPK || []).map(p => `<tr><td>${esc(p.nama)}</td><td><b>${p.jumlah}</b></td></tr>`).join('') || '<tr><td colspan="2" class="muted">Belum ada data.</td></tr>'}</tbody></table></div></div>
     </div>`}
-    <p class="hint" style="margin-top:14px">Definisi: Litmas dihitung sepanjang waktu per status; "selesai bulan ini" = klien yang masa bimbingannya (tgl_akhir) berakhir pada bulan ${esc(d.bulan)}; sidang bulan ini = sidang berpeserta dalam scope Anda.</p>
+    <p class="hint" style="margin-top:14px">Definisi: angka bulan ${esc(d.bulan)} memakai tanggal aslinya — klien baru dari tanggal register, Litmas masuk dari tanggal diterima, Litmas selesai dari tanggal kirim Srikandi, klien selesai dari tanggal pengakhiran/akhir bimbingan; bukan tanggal data dimasukkan. Yang tanggal aslinya kosong tidak dihitung pada bulan mana pun${(d.klienBaruTanpaTanggalRegister || d.litmasMasukTanpaTanggal || d.litmasSelesaiTanpaTanggal) ? ` (tanpa tanggal terbaca: klien ${d.klienBaruTanpaTanggalRegister || 0} • Litmas masuk ${d.litmasMasukTanpaTanggal || 0} • Litmas selesai ${d.litmasSelesaiTanpaTanggal || 0})` : ''}. Litmas dihitung sepanjang waktu per status; sidang bulan ini = sidang berpeserta dalam scope Anda.</p>
     ${isPK
       ? `<div class="notice" style="margin-top:14px"><b>Aktivitas beban kasus Anda — bulan ${esc(d.bulan)}:</b> Klien baru bulan ini <b>${d.klienBaruBulanIni ?? '—'}</b> • Litmas masuk bulan ini <b>${d.litmas_masuk_bulan ?? '—'}</b> • Litmas selesai bulan ini <b>${d.litmas_selesai_bulan ?? '—'}</b>.</div>`
       : (d.registrasiBulanIni !== undefined || d.litmas_masuk_bulan !== undefined || d.litmas_selesai_bulan !== undefined) ? `<div class="notice" style="margin-top:14px"><b>Pelaporan bulanan ke Kanwil (tembusan Kabid Bimkemas) — bulan ${esc(d.bulan)}:</b> Registrasi bulan ini <b>${d.registrasiBulanIni ?? d.klienBaruBulanIni ?? '—'}</b> • Litmas masuk bulan ini <b>${d.litmas_masuk_bulan ?? '—'}</b> • Litmas selesai bulan ini <b>${d.litmas_selesai_bulan ?? '—'}</b>.</div>` : `<p class="hint" style="margin-top:14px">Laporan pelaksanaan registrasi Klien + Litmas disampaikan Kepala Bapas setiap bulan ke Kanwil (tembusan Kabid Bimkemas).</p>`}
@@ -8642,13 +8681,12 @@ function penjaminSectionHTML(k) {
   const adaAktif = list.some(p => (p.status || 'Aktif') === 'Aktif');
   return `<div class="divider"></div>
   <div class="card-head"><h3>Penjamin</h3>${canReg ? `<button class="primary sm noprint" onclick="openPenjaminModal(${k.id})">+ Tambah Penjamin</button>` : ''}</div>
-  <p class="muted small">Minimal 1 penjamin aktif untuk program integrasi; hanya 1 aktif.</p>
   ${list.length && !adaAktif ? penjaminKosongHTML('Tidak ada penjamin aktif', 'Penjamin yang tercatat di bawah ini semuanya tidak aktif.') : ''}
   ${list.length ? `<div class="table-wrap"><table><thead><tr><th>Nama</th><th>Hubungan</th><th>Wilayah</th><th>Kontak</th><th>Status</th><th></th></tr></thead><tbody>
   ${list.map(p => `<tr><td><b>${esc(p.nama)}</b>${p.alamat ? `<br><span class="muted small">${esc(p.alamat)}</span>` : ''}${[p.agama, p.pendidikan_terakhir, p.pekerjaan].filter(Boolean).length ? `<br><span class="muted small">${[p.agama, p.pendidikan_terakhir, p.pekerjaan].filter(Boolean).map(esc).join(' • ')}</span>` : ''}</td><td>${esc(p.hubungan || '-')}</td><td>${esc(penjaminKelKec(p) || '-')}</td><td>${esc(p.no_telp || '-')}${p.no_ktp ? `<br><span class="muted small">KTP ${esc(p.no_ktp)}</span>` : ''}</td>
     <td><span class="badge ${p.status === 'Aktif' ? '' : 'slate'}">${p.status === 'Aktif' ? 'Aktif' : 'Tidak Aktif (riwayat)'}</span></td>
     <td>${canReg ? `<button class="ghost sm noprint" onclick="openUbahPenjaminModal(${k.id}, ${p.id})">Ubah</button> ` : ''}${canReg ? `<button class="ghost sm noprint" onclick="togglePenjaminStatus(${k.id}, ${p.id}, '${esc(p.status || 'Aktif')}')">${p.status === 'Aktif' ? 'Nonaktifkan' : 'Aktifkan'}</button>` : ''} ${bisaArsip() ? `<button class="ghost sm noprint" onclick="openArsipModal('penjamin', ${p.id}, '${esc(p.nama)}', 'profil')">Arsipkan</button>` : ''}</td></tr>`).join('')}
-  </tbody></table></div>` : penjaminKosongHTML('Belum ada penjamin', 'Tambahkan lewat tombol + Tambah Penjamin.')}`;
+  </tbody></table></div>` : penjaminKosongHTML('Belum ada penjamin tercatat', canReg ? 'Tambahkan lewat tombol + Tambah Penjamin.' : 'Belum ada penjamin untuk klien ini.')}`;
 }
 function tugasSectionHTML(k) {
   const list = k.tugas || [];
@@ -9096,18 +9134,17 @@ async function renderMonitoring(v) {
   MON = { q: '', tahap: '', page: 1 };
   v.innerHTML = `
   <div class="card anim-in-1">
-    <div class="card-head"><div><h2>Monitoring</h2><p class="muted" style="margin:0">Layanan terdaftar + PK tertunjuk saja; data historis di menu Litmas/Daftar Klien.${ME.peran === 'PK' ? ' Anda hanya melihat beban kasus Anda sendiri.' : ''}</p></div>
+    <div class="card-head"><div><h2>Monitoring</h2><p class="muted" style="margin:0">Layanan bertugas yang berjalan.${ME.peran === 'PK' ? ' Beban kasus Anda sendiri.' : ''}</p></div>
     <div class="btn-row"><button class="ghost" onclick="show('monitoring')">↻ Muat ulang</button></div></div>
     <div class="grid" style="margin-top:12px">
       <div class="stat accent-green"><div class="stat-icon">${ico('check', 20)}</div><b data-count="${m.selesaiBulanIni || 0}">0</b><span>Alur selesai bulan ini</span><div class="stat-sub">Usulan → selesai penuh</div></div>
       <div class="stat ${perhatian.length ? 'accent-red' : 'accent-green'}"><div class="stat-icon">${ico('alert', 20)}</div><b data-count="${perhatian.length}">0</b><span>Alur butuh perhatian</span><div class="stat-sub">${perhatian.length ? 'Tenggat lewat / anev belum ditugaskan / antrean lama' : 'Tidak ada alur yang bermasalah'}</div></div>
     </div>
   </div>
-  <div class="card anim-in-2"><h3>Pipeline per tahap (layanan bertugas yang berjalan)</h3>
+  <div class="card anim-in-2"><h3>Pipeline Alur Litmas</h3>
     ${pipeline.map(p => `<div style="display:flex;align-items:center;gap:10px;margin:7px 0"><span style="width:190px" class="small">${esc(p.label)}</span><div class="progress" style="flex:1"><i style="width:${Math.round(p.jumlah / maxTahap * 100)}%"></i></div><b style="width:44px;text-align:right">${p.jumlah}</b></div>`).join('')}
   </div>
   <div class="card anim-in-2"><h3>Grafik Monitoring</h3>
-    <p class="muted small" style="margin:0">Grafik dari data monitoring yang sama — tanpa memuat ulang data.</p>
     <div class="charts-grid">
       <div class="chart-box"><h4>Kasus per tahap</h4><div class="chart-canvas-wrap tall"><canvas id="chTahap" aria-label="Grafik batang kasus per tahap"></canvas></div><p class="muted chart-empty hidden" id="chTahapEmpty">Belum ada alur yang berjalan — grafik muncul begitu ada kasus masuk.</p></div>
       <div class="chart-box"><h4>Distribusi tahap</h4><div class="chart-canvas-wrap"><canvas id="chDonat" aria-label="Grafik donat distribusi tahap"></canvas></div><p class="muted chart-empty hidden" id="chDonatEmpty">Belum ada alur yang berjalan — grafik muncul begitu ada kasus masuk.</p></div>
@@ -9128,7 +9165,7 @@ async function renderMonitoring(v) {
     ${(m.perPK || []).map(p => `<tr><td><b>${esc(p.nama)}</b><br><span class="muted small">${esc(seksiLabel(p.seksi))} • ${esc(p.jabatan_label)}${p.adalah_pemeriksa_anev ? ' • Pemeriksa anev' : ''}</span></td><td><b>${p.aktif}</b></td><td>${p.litmasTenggat}</td><td>${p.litmasLewat ? `<span class="badge danger">${p.litmasLewat}</span>` : '0'}</td><td>${p.menungguAnev}</td><td>${p.anevDiperiksa || 0}</td><td>${p.anevPerluPerbaikan ? `<span class="badge danger">${p.anevPerluPerbaikan}</span>` : '0'}</td><td>${p.anevLolosBulanIni || 0}</td><td>${p.anevMemeriksa || 0}</td><td>${p.menungguSidang}</td><td>${p.selesaiBulan}</td></tr>`).join('')}
     </tbody></table></div>` : '<p class="muted">Belum ada PK aktif.</p>'}
   </div>
-  <div class="card anim-in-5"><div class="card-head"><div><h3>Layanan Terpantau</h3><p class="muted" style="margin:0">Layanan hasil assign yang PK-nya sudah ditunjuk, statusnya berubah otomatis dari aktivitas pelaksanaan.</p></div>
+  <div class="card anim-in-5"><div class="card-head"><div><h3>Layanan Terpantau</h3></div>
     ${m.layanan ? `<span class="chip">${m.layanan.ringkasan.total} layanan • ${m.layanan.ringkasan.berjalan} berjalan • ${m.layanan.ringkasan.menunggu} menunggu pelaksanaan • ${m.layanan.ringkasan.selesai} selesai</span>` : ''}</div>
     ${(m.layanan && m.layanan.daftar.length) ? `<div class="table-wrap"><table><thead><tr><th>Klien</th><th>Layanan</th><th>PK</th><th>Mulai</th><th>Status layanan</th><th>Rincian aktivitas</th></tr></thead><tbody>
     ${m.layanan.daftar.map(d => `<tr><td><button class="linklike" onclick="show('profil',${d.klien_id})"><b>${esc(d.klien_nama || '-')}</b></button><br><span class="muted small">${esc(noRegTampil(d) || '')}</span> ${kategoriBadge(d.kategori)}</td>
@@ -9138,7 +9175,7 @@ async function renderMonitoring(v) {
     <td class="small">${esc(d.rincian || '-')}</td></tr>`).join('')}
     </tbody></table></div>` : '<p class="muted">Belum ada layanan bertugas yang terpantau. Layanan tampil di sini sesudah PK ditunjuk.</p>'}
   </div>
-  <div class="card anim-in-5"><div class="card-head"><div><h3>Daftar Alur Kasus</h3><p class="muted" style="margin:0">Hanya alur layanan bertugas terdaftar. Klik baris untuk melihat timeline lengkap alur.</p></div></div>
+  <div class="card anim-in-5"><div class="card-head"><div><h3>Daftar Alur Kasus</h3></div></div>
     <div class="toolbar">
       <div class="search"><input id="monQ" placeholder="Cari nama klien / no registrasi…" oninput="MON.q=this.value; debounced('mon', ()=>{MON.page=1; loadMonitoringList();})"></div>
       <select onchange="MON.tahap=this.value; MON.page=1; loadMonitoringList()"><option value="">Semua langkah</option>${ALUR_TAHAP_LIST.map(t => `<option value="${t}">${ALUR_TAHAP_LABEL_FE[t]}</option>`).join('')}</select>
@@ -9167,8 +9204,8 @@ async function loadMonitoringList() {
     const pg = pagedRows(d);
     MON.page = pg.page;
     if (!pg.rows.length) { el.innerHTML = emptyState('📋', 'Tidak ada alur yang cocok', 'Coba ubah kata kunci atau hapus filter tahap.'); return; }
-    el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Klien</th><th>Usulan</th><th>Tahap</th><th>PK</th><th>Surat Tugas</th><th>Diperbarui</th></tr></thead><tbody>
-    ${pg.rows.map(a => `<tr class="clickable" onclick="show('alur',${a.id})"><td><b>${esc(a.klien_nama || '—')}</b><br><span class="muted small">${esc(noRegTampil(a))}</span></td><td>${esc(a.jenis_usulan || '')}${a.litmas_no ? `<br><span class="muted small">${esc(a.litmas_no)}</span>` : ''}</td><td>${alurTahapBadge(a.tahap_monitoring || a.tahap)}</td><td>${esc(a.pk_nama || '-')}</td><td>${a.surat_tugas ? esc(a.surat_tugas.nomor) : '—'}${a.litmas_id ? `<br>${sprintButtonsHTML(a.litmas_id, a.sprint, true)}` : ''}</td><td>${fmtTgl(a.updated_at)}</td></tr>`).join('')}
+    el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Klien</th><th>Usulan</th><th>Tahap</th><th>PK</th><th>Surat Tugas</th><th>Tenggat Litmas</th></tr></thead><tbody>
+    ${pg.rows.map(a => `<tr class="clickable" onclick="show('alur',${a.id})"><td><b>${esc(a.klien_nama || '—')}</b><br><span class="muted small">${esc(noRegTampil(a))}</span></td><td>${esc(a.jenis_usulan || '')}${a.litmas_no ? `<br><span class="muted small">${esc(a.litmas_no)}</span>` : ''}</td><td>${alurTahapBadge(a.tahap_monitoring || a.tahap)}</td><td>${esc(a.pk_nama || '-')}</td><td>${a.surat_tugas ? esc(a.surat_tugas.nomor) : '—'}${a.litmas_id ? `<br>${sprintButtonsHTML(a.litmas_id, a.sprint, true)}` : ''}</td><td>${a.litmas_deadline ? fmtTgl(a.litmas_deadline) + ((a.tahap_monitoring || a.tahap) === 'SELESAI' ? '' : ' ' + urgencyBadge(a.litmas_deadline)) : '—'}</td></tr>`).join('')}
     </tbody></table></div>${pagerHTML(pg.total, pg.page, pg.totalPages, pg.limit, 'mon')}`;
   } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat alur: ${esc(e.message)}</div>`; }
 }
@@ -9353,7 +9390,7 @@ async function renderAlurDetail(v, id) {
     <button class="ghost sm noprint" onclick="show('monitoring', undefined, {kembali:true})">← Kembali ke Monitoring</button>
     <div class="card-head" style="margin-top:10px"><div><h2>Alur Kasus — ${esc(a.klien_nama || '—')}</h2>
     <p class="muted" style="margin:0">Nomor Registrasi <b style="color:var(--ink)">${esc(noRegTampil(a) || '-')}</b> • Usulan <b style="color:var(--ink)">${esc(a.jenis_usulan || '')}</b>${a.litmas_no ? ' • Litmas ' + esc(a.litmas_no) : ''} • PK: <b style="color:var(--ink)">${esc(a.pk_nama || '-')}</b></p></div>
-    <div class="btn-row">${alurTahapBadge(a.tahap_monitoring || a.tahap)}<span class="badge ${a.status === 'SELESAI' ? '' : a.status === 'DITOLAK' ? 'danger' : 'info'}">${esc(a.status)}</span></div></div>
+    <div class="btn-row">${alurTahapBadge(a.tahap_monitoring || a.tahap)}</div></div>
     <div class="divider"></div>
     <div class="section-label" style="margin-top:0">Tahap alur</div>
     <div class="mini-steps">${ALUR_TAHAP_LIST.map((t, i) => { const cur = ALUR_TAHAP_LIST.indexOf(a.tahap_monitoring || tahapMonitoringFE(a.tahap)); return `<div class="mini-step ${i < cur ? 'done' : i === cur ? 'active' : ''}"><div class="mini-dot">${i < cur ? '✓' : i + 1}</div><div class="mini-label">${ALUR_TAHAP_LABEL_FE[t]}</div></div>`; }).join('')}</div>
@@ -9362,18 +9399,18 @@ async function renderAlurDetail(v, id) {
   <div class="card anim-in-2"><div class="card-head"><div><h3>${a.litmas_id ? 'Dokumen Tugas — Surat Perintah (Sprint)' : 'Surat Tugas'}</h3><p class="muted" style="margin:0">${a.litmas_id ? 'Satu penunjukan = satu Surat Perintah (Sprint).' : 'Diterbitkan otomatis saat PK ditunjuk untuk layanan non-Litmas.'}</p></div>
     ${st ? tombolPreviewHTML('/api/surat-tugas/' + st.id + '/cetak', '🖨 Cetak Surat Tugas', 'Surat Tugas ' + (st.nomor || ''), 'gold', 'Surat Tugas ' + (st.nomor || st.id) + '.html') : ''}</div>
     ${a.litmas_id ? `<p>${sprintButtonsHTML(a.litmas_id, a.sprint)}</p>` : ''}
-    ${st ? `${a.litmas_id ? '<p class="hint">Surat Tugas di bawah ini riwayat lama penunjukan ini (sebelum sprint satu jalur) — tetap terbaca, tidak diterbitkan baru.</p>' : ''}<dl class="kv"><dt>Nomor</dt><dd><b>${esc(st.nomor)}</b> <span class="badge gold">DRAFT</span></dd><dt>PK</dt><dd>${esc(a.pk_nama || '-')}</dd><dt>Layanan / tugas</dt><dd>${esc(st.jenis_layanan || '-')}</dd><dt>Tanggal terbit</dt><dd>${fmtTgl(st.tgl_terbit)}</dd><dt>Batas pelaksanaan</dt><dd>${fmtTgl(st.deadline)}</dd></dl>` : `<p class="muted">${a.litmas_id ? 'Sprint lahir otomatis saat PK ditunjuk.' : 'Belum ada surat tugas — diterbitkan otomatis saat PK ditunjuk.'}</p>`}
+    ${st ? `${a.litmas_id ? '<p class="hint">Surat Tugas lama penunjukan ini — riwayat, tetap terbaca.</p>' : ''}<dl class="kv"><dt>Nomor</dt><dd><b>${esc(st.nomor)}</b> <span class="badge gold">DRAFT</span></dd><dt>PK</dt><dd>${esc(a.pk_nama || '-')}</dd><dt>Layanan / tugas</dt><dd>${esc(st.jenis_layanan || '-')}</dd><dt>Tanggal terbit</dt><dd>${fmtTgl(st.tgl_terbit)}</dd><dt>Batas pelaksanaan</dt><dd>${fmtTgl(st.deadline)}</dd></dl>` : `<p class="muted">${a.litmas_id ? 'Sprint lahir otomatis saat PK ditunjuk.' : 'Belum ada surat tugas — diterbitkan otomatis saat PK ditunjuk.'}</p>`}
   </div>
   <div class="card anim-in-3"><div class="card-head"><div><h3>Bukti Pelaksanaan PK</h3></div></div>
     ${a.pelaksanaan ? buktiPelaksanaanBacaSajaHTML({ pk_id: a.pk_id, pelaksanaan: a.pelaksanaan }) : ''}
     ${(a.bukti || []).length ? `<ul class="timeline">${a.bukti.map(b => `<li><b>${b.jenis === 'MULAI_KERJA' ? '▶️ Mulai kerja' : b.jenis === 'DOKUMEN' ? '📎 Dokumen' : b.jenis === 'LITMAS' ? '📄 Litmas dikirim' : '📝 Catatan'}</b> — ${esc(b.judul)}<br><span class="muted small">${fmtTgl(b.created_at)} oleh ${esc(b.created_nama || '—')}${b.catatan ? '<br>' + esc(b.catatan) : ''}</span></li>`).join('')}</ul>` : '<p class="muted small">Belum ada bukti pelaksanaan.</p>'}
   </div>
-  <div class="card anim-in-4"><div class="card-head"><div><h3>Timeline Alur</h3><p class="muted" style="margin:0">Semua langkah tercatat otomatis dengan waktu &amp; pelakunya.</p></div></div>
+  <div class="card anim-in-4"><div class="card-head"><div><h3>Timeline Alur</h3></div></div>
     ${(a.events || []).length ? `<ul class="timeline">${a.events.map(e => `<li>${alurEventIcon(e.jenis)} <b>${esc(e.judul)}</b><br><span class="muted small">${fmtTgl(e.created_at)}${e.actor_nama ? ' oleh ' + esc(e.actor_nama) : ''}${e.catatan ? '<br>' + esc(e.catatan) : ''}</span></li>`).join('')}</ul>` : '<p class="muted small">Belum ada event.</p>'}
   </div>
-  ${a.sidang ? `<div class="card anim-in-5"><div class="card-head"><div><h3>Sidang TPP</h3><p class="muted" style="margin:0">Sidang yang dijadwalkan dari alur ini.</p></div><button class="ghost sm" onclick="show('sidang',${a.sidang.id})">Detail Sidang →</button></div>
-    <dl class="kv"><dt>No sidang</dt><dd><b>${esc(a.sidang.no_sidang || '-')}</b></dd><dt>Tanggal</dt><dd>${fmtTgl(a.sidang.tanggal)}</dd><dt>Tempat</dt><dd>${esc(a.sidang.tempat || '-')}</dd><dt>Status</dt><dd>${esc(a.sidang.status)}</dd></dl>
-    ${a.finalisasi ? `<p class="muted small">Pengiriman Srikandi: <b>${esc(a.finalisasi.status || '-')}</b>${a.finalisasi.nomor_surat_keluar ? ' • No. surat keluar ' + esc(a.finalisasi.nomor_surat_keluar) : ''}</p>` : ''}</div>` : ''}`;
+  ${a.sidang ? `<div class="card anim-in-5"><div class="card-head"><div><h3>Sidang TPP</h3></div><button class="ghost sm" onclick="show('sidang',${a.sidang.id})">Detail Sidang →</button></div>
+    <dl class="kv"><dt>No sidang</dt><dd><b>${esc(a.sidang.no_sidang || '-')}</b></dd><dt>Tanggal</dt><dd>${fmtTgl(a.sidang.tanggal)}</dd>${a.sidang.tempat ? `<dt>Tempat</dt><dd>${esc(a.sidang.tempat)}</dd>` : ''}<dt>Status</dt><dd>${esc(sidangStatusLabel(a.sidang.status))}</dd></dl>
+    ${a.finalisasi ? `<p class="muted small">Pengiriman Srikandi: ${finalisasiBadge(a.finalisasi.status)}${a.finalisasi.nomor_surat_keluar ? ' • No. surat keluar ' + esc(a.finalisasi.nomor_surat_keluar) : ''}${a.finalisasi.tgl_kirim_srikandi ? ' • Terkirim ' + fmtTgl(a.finalisasi.tgl_kirim_srikandi) : ''}</p>` : ''}</div>` : ''}`;
 }
 /* ---------- v1.10: Fungsi Tugas ---------- */
 // v1.11 — kartu dashboard Alur Otomatis + Monitoring: menunggu jadwal sidang
@@ -10657,20 +10694,17 @@ async function loadOrientasiSection(kid) {
     const list = Array.isArray(rows) ? rows : [];
     const o = list[0];
     el.innerHTML = `<div class="divider"></div>
-    <div class="card-head"><h3>Orientasi &amp; Kartu Pembimbingan (Standar Bimbingan 2016)</h3>${CUR_KLIEN && String(CUR_KLIEN.id) === String(kid) && klienSedangDibimbingUI(CUR_KLIEN) ? `<span class="btn-row"><button class="ghost sm noprint" onclick="cetakDokumenOrientasi(${kid})">🖨 Cetak Dokumen Orientasi</button><button class="ghost sm noprint" onclick="cetakKartuPembimbingan(${kid})">🪪 Cetak Kartu Pembimbingan</button>${o ? '' : `<button class="primary sm noprint" onclick="openOrientasiModal(${kid})">+ Catat Orientasi</button>`}</span>` : ''}</div>
-    ${!o && CUR_KLIEN && String(CUR_KLIEN.id) === String(kid) && !klienSedangDibimbingUI(CUR_KLIEN) ? `<p class="hint">${PESAN_BELUM_TERDAFTAR_UI} Orientasi pembimbingan dicatat sesudah klien terdaftar pembimbingan aktif.</p>` : ''}
+    <div class="card-head"><h3>Orientasi &amp; Kartu Pembimbingan</h3>${CUR_KLIEN && String(CUR_KLIEN.id) === String(kid) && klienSedangDibimbingUI(CUR_KLIEN) ? `<span class="btn-row"><button class="ghost sm noprint" onclick="cetakDokumenOrientasi(${kid})">🖨 Cetak Dokumen Orientasi</button><button class="ghost sm noprint" onclick="cetakKartuPembimbingan(${kid})">🪪 Cetak Kartu Pembimbingan</button>${o ? '' : `<button class="primary sm noprint" onclick="openOrientasiModal(${kid})">+ Catat Orientasi</button>`}</span>` : ''}</div>
+    ${!o && CUR_KLIEN && String(CUR_KLIEN.id) === String(kid) && !klienSedangDibimbingUI(CUR_KLIEN) ? `<p class="hint">Orientasi dicatat sesudah klien Sedang Dibimbing.</p>` : ''}
     ${o ? `<dl class="kv">
       <dt>Tanggal orientasi</dt><dd>${fmtTgl(o.tgl_orientasi)}</dd>
-      <dt>Hak dijelaskan</dt><dd>${o.hak_dijelaskan ? 'Ya (10 hak)' : 'Belum'}</dd>
-      <dt>Kewajiban dijelaskan</dt><dd>${o.kewajiban_dijelaskan ? 'Ya (6 kewajiban)' : 'Belum'}</dd>
-      <dt>Larangan dijelaskan</dt><dd>${o.larangan_dijelaskan ? 'Ya (5 larangan)' : 'Belum'}</dd>
-      <dt>Sanksi dijelaskan</dt><dd>${o.sanksi_dijelaskan ? 'Ya' : 'Belum'}</dd>
+      <dt>Materi dijelaskan</dt><dd>${[['Hak', o.hak_dijelaskan], ['Kewajiban', o.kewajiban_dijelaskan], ['Larangan', o.larangan_dijelaskan], ['Sanksi', o.sanksi_dijelaskan]].map(([l, v]) => (v ? '✓ ' : '— ') + l).join(' • ')}</dd>
       <dt>Pernyataan kesanggupan</dt><dd>${o.pernyataan_kesanggupan ? 'Ditandatangani' : 'Belum'}</dd>
-      <dt>Saksi penjamin / PK</dt><dd>${esc(o.saksi_penjamin || '-')} / ${esc(o.saksi_pk || '-')}</dd>
+      ${(o.saksi_penjamin || o.saksi_pk) ? `<dt>Saksi penjamin / PK</dt><dd>${esc(o.saksi_penjamin || '-')} / ${esc(o.saksi_pk || '-')}</dd>` : ''}
       <dt>Dikukuhkan Kepala Bapas</dt><dd>${o.dikukuhkan_kepala ? 'Ya' : 'Belum'}</dd>
-      <dt>No. Kartu Pembimbingan</dt><dd><b>${esc(o.no_kartu_pembimbingan || '-')}</b></dd></dl>
+      ${o.no_kartu_pembimbingan ? `<dt>No. Kartu Pembimbingan</dt><dd><b>${esc(o.no_kartu_pembimbingan)}</b></dd>` : ''}</dl>
       ${CUR_KLIEN && String(CUR_KLIEN.id) === String(kid) && klienSedangDibimbingUI(CUR_KLIEN) ? `<p class="noprint"><button class="ghost sm" onclick="openOrientasiModal(${kid}, ${o.id})">Ubah Orientasi</button></p>` : ''}`
-    : `<p class="muted small">Belum ada orientasi tercatat. Orientasi menjelaskan hak (10), kewajiban (6), larangan (5), dan sanksi kepada klien — dicatat di awal pembimbingan.</p>`}`;
+    : `<p class="muted small">Belum ada orientasi tercatat.</p>`}`;
   } catch (e) { el.innerHTML = ''; }
 }
 async function loadTahapSection(kid) {
@@ -10680,7 +10714,7 @@ async function loadTahapSection(kid) {
     if (!d || !d.tahap) { el.innerHTML = ''; return; }
     const labelTahap = { AWAL: 'Tahap Awal (0–1/4)', LANJUTAN: 'Tahap Lanjutan (1/4–3/4)', AKHIR: 'Tahap Akhir (3/4–selesai)' };
     el.innerHTML = `<div class="divider"></div>
-    <div class="card-head"><h3>Tahap Bimbingan &amp; Re-assessment</h3><button class="ghost sm noprint" onclick="show('tahap')">Buka Tahap &amp; Re-assessment →</button></div>
+    <div class="card-head"><h3>Tahap Bimbingan</h3><button class="ghost sm noprint" onclick="show('tahap')">Buka Tahap &amp; Re-assessment →</button></div>
     <dl class="kv">
       <dt>Tahap saat ini</dt><dd><b>${esc(labelTahap[d.tahap] || d.tahap)}</b> — periode ${fmtTgl(d.tgl_mulai)} s.d. ${fmtTgl(d.tgl_akhir)}</dd>
       <dt>Batas 1/4 / 3/4</dt><dd>${fmtTgl(d.batas_seperempat)} / ${fmtTgl(d.batas_tigaperempat)}</dd>

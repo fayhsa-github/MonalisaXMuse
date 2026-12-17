@@ -30,9 +30,9 @@ const hitung = (t, s) => t.split(s).length - 1;
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.95',
+cek('APP_VERSION tepat satu definisi = v1.96',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.95';"));
+  && app.includes("const APP_VERSION = 'v1.96';"));
 cek('definisi v1.90 ada di AGENTS.md sebelum bagian Sebelum push',
   agents.includes('## Definisi v1.90 — Login Layout v8 Gedung Full Layar')
   && agents.indexOf('## Definisi v1.90') < agents.indexOf('## Sebelum push'));

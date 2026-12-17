@@ -5265,6 +5265,81 @@ Profil 360 sebagai sumber badge ditolak Fayhsa).
   lama disesuaikan, kunci label "Akhiri Kedudukan" test lama
   (v154/v180) disesuaikan ke satu pintu v1.95.
 
+## Definisi v1.96 — Statistik Bulan Ini dari Tanggal Bisnis Asli (APP_VERSION v1.96)
+Temuan Fayhsa 17 Des 2026: "Klien baru bulan ini 229, Litmas masuk
+bulan ini 0, Litmas selesai bulan ini 0 — terkesan banyak bener
+bulan ini, padahal ada tanggal register yang di file csv dan itu
+bukan bulan ini ya". Penyebabnya hitungan bulan memakai tanggal
+impor (`klien.created_at`) dan tanggal permintaan Litmas, bukan
+tanggal bisnisnya.
+1. **Satu definisi tanggal bisnis** (helper `*V196` di server.js):
+   klien baru/registrasi bulan ini dari tanggal register asli —
+   `tgl_daftar` (CSV/wizard) -> `tgl_terima` -> bulan/tahun yang
+   terkode di nomor register lama/resmi (`PB.D/777/XII/2026`,
+   `0001/DW/XII/2026`) -> `registrasi.tgl_diterima` terawal ->
+   Litmas/Pendampingan terawal. Litmas masuk bulan ini dari
+   `tgl_diterima` -> `tgl_registrasi` -> `tgl_permintaan` ->
+   bulan/tahun nomor permintaan. Litmas selesai bulan ini dari
+   tanggal kirim Srikandi finalisasi (peserta, lalu laporan tanpa
+   peserta) -> event alur `SELESAI` -> `tugas_pk.tgl_selesai`;
+   klien selesai bulan ini dari `tgl_pengakhiran`, selain itu
+   `tgl_akhir` masa bimbingan. Nomor impor `REG-YYYY-...` sengaja
+   tidak dibaca sebagai tanggal register (tahunnya tahun impor).
+2. **Tanpa tanggal bisnis = tidak dihitung bulan mana pun.**
+   `created_at`/`updated_at` (tanggal impor/sentuhan terakhir)
+   tidak pernah jadi cadangan; yang kosong/tidak terbaca
+   dilaporkan terpisah (`klienBaruTanpaTanggalRegister`,
+   `litmasMasukTanpaTanggal`, `litmasSelesaiTanpaTanggal`) dan
+   terlihat di teks definisi Laporan. Litmas historis Selesai
+   tanpa tanggal kirim Srikandi tercatat memang tidak masuk
+   hitungan selesai bulan mana pun — bukan dikarang dari tanggal
+   permintaan/impornya.
+3. **Sweep permukaan periode yang sama**: Laporan & Statistik
+   (klien baru/registrasi, Litmas masuk/selesai, klien selesai —
+   sumber angka yang juga dimuat Beranda), Monitoring (Alur
+   Selesai bulan ini di pipeline + kolom Selesai bln ini per PK,
+   dari tanggal selesai bisnis alur: kirim Srikandi/event
+   SELESAI/tugas/kedudukan/pengakhiran) + saringan Daftar Alur
+   Kasus terdaftar yang sama, dan Buku Registrasi (filter
+   dari/sampai = periode tanggal register asli; penutupan
+   tahunan GET+POST menghitung tahun register asli, termasuk
+   tahun terkode nomor register). Yang sudah benar tidak diubah:
+   sidang/pelanggaran/anev bulan ini (tanggal sidang/kejadian/
+   periksa), Agenda (tanggal bisnis), grafik per program/
+   kecamatan (tanpa periode), audit/pengingat log (waktu
+   aktivitas nyata memang `created_at`).
+4. **Scope/arsip tetap**: PK hanya caseload sendiri (klienScope
+   yang sama), arsip Berakhir v1.93 tetap keluar hitungan aktif
+   Beranda dan Laporan tetap historis; murni turunan hitungan,
+   tanpa ubah data massal/skema/matriks. Data input aplikasi
+   2027 tetap terhitung bulan berjalan karena tanggal bisnisnya
+   terisi saat input (`tgl_daftar`/`tgl_diterima`/
+   `tgl_kirim_srikandi` hari itu).
+`APP_VERSION` v1.95 -> v1.96 satu sumber. Tanpa Playwright.
+- Uji: `node tools/test-v196.mjs` — hasil persis di laporan
+  paket; regresi v195/v193/v192/v191 + kunci APP_VERSION test
+  lama disesuaikan.
+
+- **Ringkasan Profil 360 clean (v1.96, tambahan Fayhsa):** tab Ringkasan hanya
+  info penting terisi — field kosong hilang (bukan deretan `-`), blok dobel
+  dilipat (Data Migrasi masuk Perkara/Tahapan/kepala profil), Periode +
+  Program hanya klien Sedang Dibimbing (kepala profil, ringkasan, dan cetak
+  Laporan Klien sama), badge `Berakhir — Arsip`, risiko `Belum dinilai`
+  mengikuti isian daftar Sidang TPP, `Akhiri Pembimbingan` satu pintu,
+  Orientasi & Kartu Pembimbingan hanya Sedang Dibimbing, tanpa teks panjang
+  dan tanpa nama file mentah (label dokumen + Unduh/pratinjau). Penjamin
+  ringkas nama/hubungan/telp/alamat; data sebagian tetap terlihat.
+- **Ringkasan alur Litmas clean (v1.96, tambahan Fayhsa):** Monitoring
+  pipeline/daftar Alur Kasus, detail Alur Kasus, tab Litmas Profil 360,
+  daftar Litmas, dan detail Litmas satu sumber tahap pipeline 9 tahap
+  (`progres_litmas_label` server dari `labelProgresLitmasTampilV196` +
+  `ALUR_TAHAP_LIST` frontend; stepper detail Litmas bukan lagi 6 tahap
+  lama). Label progres manusiawi, tidak pernah `Selesai` sebelum laporan
+  final Srikandi ter-upload (historis pasif = `Alur Selesai` + badge
+  Litmas historis), tanpa badge kode mentah dobel, tanpa nama file mentah,
+  teks penjelasan panjang dipangkas, kolom daftar alur = Tenggat Litmas
+  (bukan tanggal sentuhan terakhir).
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

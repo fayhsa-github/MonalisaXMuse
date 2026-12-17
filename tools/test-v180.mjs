@@ -32,9 +32,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v1.95',
+cek('APP_VERSION tepat satu definisi = v1.96',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.95';"));
+  && app.includes("const APP_VERSION = 'v1.96';"));
 cek('definisi v1.80 di AGENTS.md sesudah v1.79, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.80') > agents.indexOf('## Definisi v1.79')
   && agents.indexOf('## Definisi v1.80') < agents.indexOf('## Sebelum push'));
@@ -134,7 +134,7 @@ cek('header Profil tanpa Buku Registrasi/No. urut, PK dari pk_nama server',
   !segProfil.includes('Buku Registrasi:') && !segProfil.includes('No. urut')
   && segProfil.includes("PK: <b style=\"color:var(--ink)\">${esc(k.pk_nama || '-')}</b>"));
 cek('chip Periode header hanya klien aktif',
-  segProfil.includes("${k.keaktifan === 'aktif' ? `<span class=\"chip\">Periode"));
+  segProfil.includes("k.keaktifan === 'aktif' ? ` <span class=\"chip\">${programLabel(k.jenis_program)}</span><span class=\"chip\">Periode")); // v1.96 chip Program+Periode satu gerbang aktif
 cek('Langkah Penerimaan SLA hilang dari UI',
   !app.includes('Langkah Penerimaan') && !app.includes('SLA 15/20'));
 cek('Jenis penyerahan + Lokasi serah terima tidak ditampilkan di Profil/cetak',
@@ -143,7 +143,7 @@ cek('Jenis penyerahan + Lokasi serah terima tidak ditampilkan di Profil/cetak',
 cek('isian wizard Jenis penyerahan/Lokasi tetap ada (data tetap dicatat)',
   app.includes('id="wJenisPenyerahan"') && app.includes('id="wLokasiSerah"'));
 cek('Program & Pembimbingan Profil hanya klien aktif',
-  app.includes("${k.keaktifan === 'aktif' ? `<div class=\"section-label\" style=\"margin-top:0\">Program &amp; Pembimbingan</div>"));
+  app.includes("const program = k.keaktifan === 'aktif' ? [")); // v1.96 blok program clean satu gerbang aktif
 cek('Checklist Verifikasi Surat tidak tampil di mana pun',
   !app.includes('Checklist Verifikasi Surat') && !app.includes('checklistSectionHTML')
   && !app.includes('regChecklistHTML'));
