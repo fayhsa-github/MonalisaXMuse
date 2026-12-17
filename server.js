@@ -2310,14 +2310,18 @@ function migrateV152() {
 migrateV152();
 
 // Empat label keaktifan seragam v1.52 (badge/filter/daftar/laporan).
+// v1.93 — Berakhir berlabel "Berakhir — Arsip": klien yang
+// pembimbingannya berakhir terarsip OTOMATIS (turunan keaktifan,
+// tanpa kolom/tombol manual), riwayat tetap utuh. Beda dari arsip
+// salah input v1.34 (arsip_pada, khusus ADMIN_TU, soft-delete).
 const LABEL_KEAKTIFAN_V152 = {
   aktif: 'Sedang Dibimbing',
   belum_aktif: 'Belum Dibimbing',
-  berakhir: 'Berakhir',
+  berakhir: 'Berakhir — Arsip',
   litmas_saja: 'Litmas Saja',
 };
 function keaktifanLabelV152(keaktifan) {
-  return LABEL_KEAKTIFAN_V152[keaktifan] || 'Berakhir';
+  return LABEL_KEAKTIFAN_V152[keaktifan] || 'Berakhir — Arsip';
 }
 // Status sidang TURUNAN keputusan peserta: semua peserta diputuskan
 // (Disetujui/Ditolak/Perlu Perbaikan) = Sidang Selesai; sebagian
@@ -6373,6 +6377,15 @@ function klienKeaktifan(klienId) {
     return (jalur && jalur.c > 0) ? 'belum_aktif' : 'litmas_saja';
   } catch (e) { return 'berakhir'; }
 }
+// v1.93 — arsip Berakhir murni turunan: predikat SQL yang sama
+// dengan partisi keaktifan (berakhir = pernah dibimbing DAN bukan
+// aktif, ATAU bebas murni). Tidak ada kolom arsip baru — episode
+// baru yang membuat klien aktif/belum/litmas-saja lagi otomatis
+// menghilangkan label arsipnya. JANGAN campur arsip_pada (v1.34).
+function klienBerakhirSQL(k) {
+  return `((${klienPernahDibimbingSQL(k)} AND NOT (${klienAktifSQL(k)})) OR ${bebasMurniSQL(k)})`;
+}
+function arsipBerakhirDariKeaktifan(keaktifan) { return keaktifan === 'berakhir' ? 1 : 0; }
 // v1.58 — gerbang terdaftar pembimbingan aktif (aturan Fayhsa
 // 14 Des 2026): klien yang belum terdaftar layanan pembimbingan
 // BELUM BISA dilakukan pengawasan, pencabutan, Bimker, program
@@ -6566,6 +6579,7 @@ function lengkapiPartisi(rows) {
     r.belum_aktif = (r.belum_jalur && !r.pernah && !r.bebas_murni) ? 1 : 0;
     r.litmas_saja = r.belum_jalur ? 0 : 1;
     r.keaktifan = r.aktif ? 'aktif' : r.berakhir ? 'berakhir' : r.belum_aktif ? 'belum_aktif' : 'litmas_saja';
+    r.arsip_berakhir = r.berakhir ? 1 : 0; // v1.93 turunan, bukan kolom
   }
   return rows;
 }
@@ -6590,7 +6604,7 @@ function barisPartisiKlien(scope) {
 }
 // Ringkasan partisi dari baris (total + empat kategori + rincian).
 function ringkasPartisi(rows) {
-  const r = { total: rows.length, aktif: 0, berakhir: 0, pembimbingan_berakhir: 0, bebas_murni: 0, belum_aktif: 0, litmas_saja: 0, terverifikasi: 0, residivis_data: 0, residivis_ganda: 0 };
+  const r = { total: rows.length, aktif: 0, berakhir: 0, arsip_berakhir: 0, berjalan: 0, pembimbingan_berakhir: 0, bebas_murni: 0, belum_aktif: 0, litmas_saja: 0, terverifikasi: 0, residivis_data: 0, residivis_ganda: 0 };
   for (const x of rows) {
     r.aktif += x.aktif ? 1 : 0;
     r.berakhir += x.berakhir ? 1 : 0;
@@ -6602,6 +6616,10 @@ function ringkasPartisi(rows) {
     r.residivis_data += x.residivis_data ? 1 : 0;
     r.residivis_ganda += x.residivis_ganda ? 1 : 0;
   }
+  // v1.93 — berjalan = tanpa arsip Berakhir (aktif+belum+litmas saja);
+  // arsip_berakhir = Berakhir itu sendiri (termasuk Bebas Murni).
+  r.arsip_berakhir = r.berakhir;
+  r.berjalan = r.total - r.berakhir;
   return r;
 }
 // Keaktifan banyak klien sekaligus (Buku Registrasi): flag partisi
@@ -6614,7 +6632,7 @@ function keaktifanMassal(ids) {
     const potong = unik.slice(i, i + 500);
     const rows = lengkapiPartisi(db.prepare(
       sqlBarisPartisiKlien(`k.id IN (${potong.map(() => '?').join(',')})`)).all(...potong.map(Number)));
-    for (const r of rows) hasil.set(idKan(r.id), { keaktifan: r.keaktifan, bebas_murni: r.bebas_murni ? 1 : 0 });
+    for (const r of rows) hasil.set(idKan(r.id), { keaktifan: r.keaktifan, bebas_murni: r.bebas_murni ? 1 : 0, arsip_berakhir: r.arsip_berakhir ? 1 : 0 });
   }
   return hasil;
 }
@@ -7525,7 +7543,7 @@ app.delete('/api/profil/foto', requireAuth, (req, res) => {
 // (b) Litmas yang kliennya sudah terdaftar pembimbingan;
 // (c) Litmas-only (klien TIDAK terdaftar pembimbingan). Masing-masing:
 // baris Litmas, klien berbeda, pecahan Masuk/Diproses vs Selesai.
-function litmasRincianScope(sc) {
+function litmasRincianScope(sc, tanpaArsipBerakhirIds = null) {
   // v1.43 — satu pindai GROUP BY flag terdaftar (dulu dua query
   // yang masing-masing menilai predikat terdaftar per baris
   // Litmas); angka sama persis.
@@ -7533,7 +7551,12 @@ function litmasRincianScope(sc) {
     terdaftar: { baris: 0, klien: 0, masuk: 0, selesai: 0 },
     litmas_only: { baris: 0, klien: 0, masuk: 0, selesai: 0 },
   };
-  const rows = db.prepare(`SELECT (CASE WHEN ${terdaftarPembimbinganSQL('k')} THEN 1 ELSE 0 END) AS terdaftar, COUNT(*) AS baris, COUNT(DISTINCT l.klien_id) AS klien, SUM(CASE WHEN l.status IN ('Masuk','Diproses') THEN 1 ELSE 0 END) AS masuk, SUM(CASE WHEN l.status='Selesai' THEN 1 ELSE 0 END) AS selesai FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE l.arsip_pada IS NULL AND ${sc.where} GROUP BY terdaftar`).all(...sc.params);
+  // v1.93 — Beranda mengirim id arsip Berakhir scope-nya supaya
+  // rincian Litmas Beranda hanya klien berjalan; Laporan (historis)
+  // memanggil tanpa argumen ini dan angkanya tidak berubah.
+  const saringArsip = (tanpaArsipBerakhirIds && tanpaArsipBerakhirIds.length)
+    ? ` AND k.id NOT IN (${tanpaArsipBerakhirIds.map(() => '?').join(',')})` : '';
+  const rows = db.prepare(`SELECT (CASE WHEN ${terdaftarPembimbinganSQL('k')} THEN 1 ELSE 0 END) AS terdaftar, COUNT(*) AS baris, COUNT(DISTINCT l.klien_id) AS klien, SUM(CASE WHEN l.status IN ('Masuk','Diproses') THEN 1 ELSE 0 END) AS masuk, SUM(CASE WHEN l.status='Selesai' THEN 1 ELSE 0 END) AS selesai FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE l.arsip_pada IS NULL AND ${sc.where}${saringArsip} GROUP BY terdaftar`).all(...sc.params, ...(tanpaArsipBerakhirIds || []));
   for (const r of rows) {
     const tujuan = r.terdaftar ? hasil.terdaftar : hasil.litmas_only;
     tujuan.baris = r.baris || 0;
@@ -7566,6 +7589,15 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   const residivisData = ringkas.residivis_data;
   const residivisGanda = ringkas.residivis_ganda;
   const barisAktif = barisPartisi.filter(r => r.aktif);
+  // v1.93 — arsip Berakhir keluar dari hitungan aktif Beranda:
+  // angka utama = klien berjalan (tanpa arsip), arsip tampil
+  // terpisah sekunder. totalKlien/klienBerakhir tetap dikirim apa
+  // adanya supaya Laporan historis + rekonsiliasi tidak berubah.
+  const klienBerjalan = ringkas.berjalan;
+  const klienArsipBerakhir = ringkas.arsip_berakhir;
+  const idArsipBerakhir = barisPartisi.filter(r => r.berakhir).map(r => r.id);
+  const tanpaArsipBerakhirSQL = idArsipBerakhir.length
+    ? ` AND k.id NOT IN (${idArsipBerakhir.map(() => '?').join(',')})` : '';
   // v1.22 — aturan Litmas lalu (klarifikasi 11 Des 2026 08:27 WIB):
   // hanya Litmas Masuk/Diproses dengan tahun noreg >= 2027 (v1.44;
   // fallback tgl_diterima/tgl_permintaan, atau tahun tidak terbaca)
@@ -7579,7 +7611,8 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   // v1.25 §3.4 — Jadwal hari ini = baris manual hari ini + baris turunan
   // Wajib Lapor jatuh tempo hari ini (fungsi yang sama §3.1, dedupe §3.2).
   const hariIniDash = db.prepare("SELECT date('now','localtime') d").get().d;
-  const jadwalHariIni = [...db.prepare(`SELECT j.*, k.nama AS klien_nama FROM jadwal j JOIN klien k ON k.id=j.klien_id WHERE j.tanggal = date('now','localtime') AND j.status='Terjadwal' AND ${s.where} ORDER BY j.tanggal`).all(...s.params), ...wajlapTurunanDalamRentang(s, hariIniDash, hariIniDash, barisAktif)];
+  // v1.93 — jadwal manual klien arsip Berakhir tidak memenuhi Beranda.
+  const jadwalHariIni = [...db.prepare(`SELECT j.*, k.nama AS klien_nama FROM jadwal j JOIN klien k ON k.id=j.klien_id WHERE j.tanggal = date('now','localtime') AND j.status='Terjadwal' AND ${s.where}${tanpaArsipBerakhirSQL} ORDER BY j.tanggal`).all(...s.params, ...idArsipBerakhir), ...wajlapTurunanDalamRentang(s, hariIniDash, hariIniDash, barisAktif)];
   // v1.25 §3.5 — klien aktif TANPA tgl_mulai: tidak punya jangkar, jadi
   // tidak punya jadwal turunan — masuk daftar "lengkapi tanggal mulai".
   const tanpaTglMulai = barisAktif.filter(r => r.tgl_mulai === null || r.tgl_mulai === undefined || String(r.tgl_mulai).trim() === '');
@@ -7588,7 +7621,7 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
     contoh: tanpaTglMulai.length ? db.prepare(`SELECT k.id, k.nama, k.no_registrasi, k.no_register_lama, u.nama AS pk_nama FROM klien k LEFT JOIN users u ON u.id=k.pk_id WHERE k.id IN (${tanpaTglMulai.map(() => '?').join(',')}) ORDER BY k.nama LIMIT 10`).all(...tanpaTglMulai.map(r => r.id)) : [],
   };
   // v1.25 §8.1 — rincian Litmas (b)/(c) untuk blok rincian Beranda.
-  const litmasRincian = litmasRincianScope(s);
+  const litmasRincian = litmasRincianScope(s, idArsipBerakhir); // v1.93 Beranda: klien berjalan saja
   // v1.24 — daftar pengingat ini memakai derivasi aktif (§2.1), bukan
   // status tersimpan 'Pembimbingan' (bisa basi dari impor).
   // v1.43 — kandidat akhir bimbingan dari baris aktif partisi
@@ -7611,7 +7644,7 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   // hitungan Beranda muncul tepat pada tanggal pengingat yang sama
   // dengan Agenda/Profil 360.
   const tglH7HariIni = db.prepare("SELECT date('now','localtime') d").get().d;
-  const pengakhiranH7 = barisPartisi.filter(r => {
+  const pengakhiranH7 = barisAktif.filter(r => { // v1.93 hanya Sedang Dibimbing, arsip Berakhir keluar
     if (r.tgl_akhir === null || r.tgl_akhir === undefined) return false;
     if (String(r.tgl_akhir).slice(0, 10) < tglH7HariIni) return false;
     const tglH7 = tanggalPengingatH7(r.tgl_akhir);
@@ -7651,9 +7684,13 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
     FROM tugas_pk t JOIN klien k ON k.id=t.klien_id LEFT JOIN users u ON u.id=t.pk_id
     WHERE t.status='BARU' AND k.arsip_pada IS NULL AND (t.litmas_id IS NULL OR NOT EXISTS (SELECT 1 FROM litmas la WHERE la.id=CAST(t.litmas_id AS INTEGER) AND la.arsip_pada IS NOT NULL)) AND ${tugasWhere} ORDER BY (t.deadline IS NULL), t.deadline ASC, t.id ASC LIMIT 5`).all(...tugasParams);
   // v1.6 — ringkasan modul baru (PAS-05/2026 + Standar Bimbingan 2016).
-  const izinAktif = q(`SELECT COUNT(*) c FROM izin i JOIN klien k ON k.id=i.klien_id WHERE i.status NOT IN ('SELESAI','DITOLAK','DIBATALKAN') AND ${s.where}`, s.params).c;
-  const pengawasanAktif = q(`SELECT COUNT(*) c FROM pengawasan p JOIN klien k ON k.id=p.klien_id WHERE p.status='Aktif' AND ${s.where}`, s.params).c;
-  const verifikasiPencabutan = q(`SELECT COUNT(*) c FROM usulan_pencabutan up JOIN klien k ON k.id=up.klien_id WHERE up.alasan_terverifikasi=0 AND ${s.where}`, s.params).c;
+  // v1.93 — kartu aktif Beranda hanya klien berjalan: catatan
+  // izin/pengawasan/pencabutan milik klien arsip Berakhir (sisa
+  // status lama) tidak ikut hitungan aktif dashboard. Menu modul
+  // + Laporan historis tidak diubah.
+  const izinAktif = q(`SELECT COUNT(*) c FROM izin i JOIN klien k ON k.id=i.klien_id WHERE i.status NOT IN ('SELESAI','DITOLAK','DIBATALKAN') AND ${s.where}${tanpaArsipBerakhirSQL}`, [...s.params, ...idArsipBerakhir]).c;
+  const pengawasanAktif = q(`SELECT COUNT(*) c FROM pengawasan p JOIN klien k ON k.id=p.klien_id WHERE p.status='Aktif' AND ${s.where}${tanpaArsipBerakhirSQL}`, [...s.params, ...idArsipBerakhir]).c;
+  const verifikasiPencabutan = q(`SELECT COUNT(*) c FROM usulan_pencabutan up JOIN klien k ON k.id=up.klien_id WHERE up.alasan_terverifikasi=0 AND ${s.where}${tanpaArsipBerakhirSQL}`, [...s.params, ...idArsipBerakhir]).c;
   // Revisi 2 Des 2026 (Fayhsa): Litmas Selesai yang belum Layak Sidang.
   const litmasMenungguAnev = daftarMenungguAnev(req.user).length; // v1.31 definisi antrean 2027+
   // Revisi 2 Des 2026 (Fayhsa, dikonfirmasi 12:17 WIB): sidang yang sudah
@@ -7714,7 +7751,7 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   // (Admin TU / Bagian Registrasi / pejabat); PK biasa tidak
   // menerima angkanya sama sekali dari server.
   const pkKosong = bolehLihatPkKosong(req.user) ? {
-    klien: barisPartisi.filter(r => r.pk_id === null || r.pk_id === undefined).length,
+    klien: barisPartisi.filter(r => !r.berakhir && (r.pk_id === null || r.pk_id === undefined)).length, // v1.93 tanpa arsip Berakhir, sama dengan daftar PK kosong default
     litmas: q(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE l.pk_id IS NULL AND l.arsip_pada IS NULL AND ${s.where}`, s.params).c,
   } : null;
   // v1.11 — Alur Otomatis: menunggu jadwal sidang + butuh perhatian.
@@ -7732,6 +7769,8 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
     const ringkasKat = ringkasPartisi(barisPartisi.filter(r => r.kategori === kat));
     perKategori[kat] = {
       total: ringkasKat.total,
+      berjalan: ringkasKat.berjalan, // v1.93 angka utama Beranda
+      arsip_berakhir: ringkasKat.arsip_berakhir,
       aktif: ringkasKat.aktif,
       berakhir: ringkasKat.berakhir,
       pembimbingan_berakhir: ringkasKat.pembimbingan_berakhir,
@@ -7740,7 +7779,7 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
       litmas_saja: ringkasKat.litmas_saja,
     };
   }
-  res.json({ totalKlien, klienAktif, klienBerakhir, klienPembimbinganBerakhir, klienBebasMurni, klienBelumAktif, klienLitmasSaja, klienAktifTerverifikasi, perKategori, residivisData, residivisGanda, litmasJalan, litmasTenggat, jadwalHariIni, akhirBimbingan, akhirBimbinganJumlah, wajlapTanpaTglMulai, litmasRincian, pengakhiranH7, antreanRegistrasi, tugasBaru: { jumlah: tugasBaruJumlah, items: tugasBaruItems }, izinAktif, pengawasanAktif, verifikasiPencabutan, litmasMenungguAnev, sidangMenungguFinalisasi, transisiJatuhTempo, bebanPKLebih, perbaikanMenunggu, perbaikanTotal, pkKosong, alurMenungguJadwal, alurPerluPerhatian });
+  res.json({ totalKlien, klienBerjalan, klienArsipBerakhir, klienAktif, klienBerakhir, klienPembimbinganBerakhir, klienBebasMurni, klienBelumAktif, klienLitmasSaja, klienAktifTerverifikasi, perKategori, residivisData, residivisGanda, litmasJalan, litmasTenggat, jadwalHariIni, akhirBimbingan, akhirBimbinganJumlah, wajlapTanpaTglMulai, litmasRincian, pengakhiranH7, antreanRegistrasi, tugasBaru: { jumlah: tugasBaruJumlah, items: tugasBaruItems }, izinAktif, pengawasanAktif, verifikasiPencabutan, litmasMenungguAnev, sidangMenungguFinalisasi, transisiJatuhTempo, bebanPKLebih, perbaikanMenunggu, perbaikanTotal, pkKosong, alurMenungguJadwal, alurPerluPerhatian });
 });
 
 // ---------- Referensi (Master Data) ----------
@@ -8257,11 +8296,33 @@ app.get('/api/klien', requireAuth, (req, res) => {
   // Dibimbing (terdaftar pembimbingan aktif); Litmas saja dan
   // Berakhir tidak muncul. Scope caseload/seksi di atas tetap.
   const konteksTerdaftar = req.query.konteks === 'terdaftar_pembimbingan';
+  // v1.93 — arsip Berakhir otomatis: daftar kerja DEFAULT hanya
+  // klien berjalan (tanpa Berakhir/Bebas Murni). Arsip tetap
+  // ditemukan lewat ?keaktifan=arsip (alias berakhir lama tetap
+  // jalan), ?keaktifan=semua, dan pencarian ?q= (picker episode
+  // baru + cek nama lama tidak tertutup). Id arsip diambil dari
+  // partisi keaktifan scope yang sama dengan Beranda/Laporan
+  // (cache v1.43) supaya angka antarlayar satu sumber dan daftar
+  // tidak menilai ulang predikat turunan per baris.
+  const idArsipScope = () => barisPartisiKlien(s).filter(r => r.berakhir).map(r => r.id);
   if (konteksTerdaftar) { where += ` AND ${klienAktifSQL('k')}`; }
   else if (req.query.keaktifan === 'aktif') { where += ` AND ${klienAktifSQL('k')}`; }
-  else if (req.query.keaktifan === 'berakhir') { where += ` AND ((${klienPernahDibimbingSQL('k')} AND NOT (${klienAktifSQL('k')})) OR ${bebasMurniSQL('k')})`; }
+  else if (req.query.keaktifan === 'berakhir' || req.query.keaktifan === 'arsip' || req.query.arsip === '1') {
+    const ids = idArsipScope();
+    if (ids.length) { where += ` AND k.id IN (${ids.map(() => '?').join(',')})`; params.push(...ids); }
+    else where += ' AND 1=0';
+  }
   else if (req.query.keaktifan === 'belum_aktif') { where += ` AND ${klienBelumAktifJalurSQL('k')} AND NOT (${klienAktifSQL('k')}) AND NOT (${klienPernahDibimbingSQL('k')}) AND NOT (${bebasMurniSQL('k')})`; }
   else if (req.query.keaktifan === 'litmas_saja') { where += ` AND NOT (${klienBelumAktifJalurSQL('k')})`; }
+  else if (req.query.keaktifan === 'semua' || req.query.semua === '1' || q
+    || req.query.antrean === '1' || req.query.bebas_murni === '1'
+    || req.query.akhir_30 === '1' || req.query.tanpa_tgl_mulai === '1') {
+    // Semua termasuk arsip / pencarian / antrean episode baru /
+    // drill-down yang predikatnya sendiri sudah khusus.
+  } else {
+    const ids = idArsipScope();
+    if (ids.length) { where += ` AND k.id NOT IN (${ids.map(() => '?').join(',')})`; params.push(...ids); }
+  }
   // v1.25 §8.5 — sub-himpunan bebas-murni di dalam Berakhir, dijangkau
   // lewat ?bebas_murni=1 (berlaku bersama ?keaktifan=berakhir).
   if (req.query.bebas_murni === '1') { where += ` AND ${bebasMurniSQL('k')}`; }
@@ -8338,7 +8399,7 @@ app.get('/api/klien', requireAuth, (req, res) => {
       if (!jalur && adaPendampingan(k)) jalur = true;
     } catch (e) { gagal = true; }
     const keaktifan = gagal ? 'berakhir' : (kedAktif ? 'aktif' : ((pernah || bebas) ? 'berakhir' : (jalur ? 'belum_aktif' : 'litmas_saja')));
-    return { ...k, keaktifan, bebas_murni: bebas ? 1 : 0, kedudukan_aktif: kedAktif };
+    return { ...k, keaktifan, keaktifan_label: keaktifanLabelV152(keaktifan), arsip_berakhir: arsipBerakhirDariKeaktifan(keaktifan), bebas_murni: bebas ? 1 : 0, kedudukan_aktif: kedAktif };
   });
   // v1.43 — tambahKeaktifan massal: hasil sama persis dengan
   // per-baris di atas, tetapi kedudukan/Litmas/pendampingan/
@@ -8425,7 +8486,7 @@ app.get('/api/klien', requireAuth, (req, res) => {
           kedAktif = { program: cocok.program, tahap_turunan: cocok.tahap_turunan, registrasi_id: reg ? reg.id : null, dasar_hukum_jenis: reg ? reg.dasar_hukum_jenis : null, dasar_hukum_nomor: reg ? reg.dasar_hukum_nomor : null, dasar_hukum_penerbit: reg ? reg.dasar_hukum_penerbit : null, dasar_hukum_tanggal: reg ? reg.dasar_hukum_tanggal : null };
         }
         const keaktifan = kedAktif ? 'aktif' : ((pernah || bebas) ? 'berakhir' : (jalur ? 'belum_aktif' : 'litmas_saja'));
-        return { ...k, keaktifan, bebas_murni: bebas ? 1 : 0, kedudukan_aktif: kedAktif };
+        return { ...k, keaktifan, keaktifan_label: keaktifanLabelV152(keaktifan), arsip_berakhir: arsipBerakhirDariKeaktifan(keaktifan), bebas_murni: bebas ? 1 : 0, kedudukan_aktif: kedAktif };
       });
     } catch (e) {
       return tambahKeaktifanPerBaris(rows);
@@ -9035,8 +9096,11 @@ function klienDetail(k, user) {
     residivis_data: (k.residivis === 1 || k.residivis === '1') ? 1 : 0,
     residivis_ganda: residivisGanda ? 1 : 0,
     // v1.22 — keaktifan level klien (definisi baru §2.1). TANPA label_peralihan (Q1).
+    // v1.93 — arsip_berakhir turunan keaktifan yang sama; riwayat
+    // Profil 360 klien arsip tetap terbaca penuh.
     keaktifan: klienKeaktifan(k.id),
     keaktifan_label: keaktifanLabelV152(klienKeaktifan(k.id)),
+    arsip_berakhir: arsipBerakhirDariKeaktifan(klienKeaktifan(k.id)),
     bebas_murni: bebasMurniFlag(k.id),
     finalisasi_terkait: finalisasiTerkait,
     registrasi_terkait: registrasiTerkait,
@@ -9084,10 +9148,14 @@ app.get('/api/klien/saran-nama', requireAuth, (req, res) => {
   const konteksTerdaftar = req.query.konteks === 'terdaftar_pembimbingan';
   const semua = db.prepare(`SELECT k.id, k.nama, k.no_registrasi, k.no_register_lama, k.kategori, k.pk_id FROM klien k WHERE ${s.where}${konteksTerdaftar ? ` AND ${klienAktifSQL('k')}` : ''}`).all(...s.params);
   const fuse = new Fuse(semua, { keys: [{ name: 'nama', weight: 0.7 }, { name: 'no_registrasi', weight: 0.15 }, { name: 'no_register_lama', weight: 0.15 }], threshold: 0.4, ignoreLocation: true, minMatchCharLength: 2, includeScore: true });
-  const saran = fuse.search(q, { limit: 5 }).map(r => ({
+  const terpilih = fuse.search(q, { limit: 5 });
+  const keakSaran = keaktifanMassal(terpilih.map(r => r.item.id)); // v1.93 label arsip di saran/picker
+  const saran = terpilih.map(r => ({
     id: r.item.id, nama: r.item.nama,
     no_registrasi: r.item.no_registrasi || null, no_register_lama: r.item.no_register_lama || null,
     kategori: r.item.kategori || null,
+    keaktifan: (keakSaran.get(idKan(r.item.id)) || {}).keaktifan || null,
+    arsip_berakhir: (keakSaran.get(idKan(r.item.id)) || {}).arsip_berakhir || 0,
     // PK: 1 bila klien ini hanya bisa diakses lewat Litmas (bukan caseload).
     lewat_litmas: req.user.peran === 'PK' && String(r.item.pk_id) !== String(req.user.id) ? 1 : 0,
   }));
@@ -9160,6 +9228,7 @@ app.get('/api/klien/cek-nama-lama', requireAuth, requireRegistrasi(), (req, res)
         status_klien: k.status || null,
         keaktifan: klienKeaktifan(k.id),
         keaktifan_label: keaktifanLabelV152(klienKeaktifan(k.id)),
+        arsip_berakhir: arsipBerakhirDariKeaktifan(klienKeaktifan(k.id)), // v1.93 riwayat nama lama tetap ditemukan
         pk_nama: k.pk_nama_klien || (terakhir && terakhir.pk_nama) || (kedudukan.find(x => x.pk_nama) || {}).pk_nama || null,
         jenis_bimbingan: terakhir
           ? { jenis: terakhir.jenis || null, program: terakhir.program || null }
@@ -13510,7 +13579,7 @@ app.get('/api/laporan', requireAuth, (req, res) => {
   // v1.6 — peringatan rasio beban PK 1:10 (Standar Bimbingan 2016 §3i):
   // peringatan, BUKAN pembatas keras.
   const perPK16 = perPK ? perPK.map(p => ({ ...p, beban_lebih: p.jumlah > 10 })) : null;
-  const laporan = { bulan, cakupan, totalKlien, klienAktif: klienAktifLap, klienBerakhir: klienBerakhirLap, klienPembimbinganBerakhir: klienPembimbinganBerakhirLap, klienBebasMurni: klienBebasMurniLap, klienBelumAktif: klienBelumAktifLap, klienLitmasSaja: klienLitmasSajaLap, litmasRincian: litmasRincianLap, perKecamatan, perProgram, litmas, pelanggaranBulanIni, sidangBulanIni, klienBaruBulanIni, selesaiBulanIni, registrasiBulanIni, litmas_masuk_bulan: litmasMasukBulan, litmas_selesai_bulan: litmasSelesaiBulan, izinPerJenis, izinAktif, pengawasanAktif, pengawasanPerJenis, usulanPerJenjang, dpoJumlah, afterCareAktif, kelompokJumlah };
+  const laporan = { bulan, cakupan, totalKlien, klienBerjalan: ringkas.berjalan, klienArsipBerakhir: ringkas.arsip_berakhir, klienAktif: klienAktifLap, klienBerakhir: klienBerakhirLap, klienPembimbinganBerakhir: klienPembimbinganBerakhirLap, klienBebasMurni: klienBebasMurniLap, klienBelumAktif: klienBelumAktifLap, klienLitmasSaja: klienLitmasSajaLap, litmasRincian: litmasRincianLap, perKecamatan, perProgram, litmas, pelanggaranBulanIni, sidangBulanIni, klienBaruBulanIni, selesaiBulanIni, registrasiBulanIni, litmas_masuk_bulan: litmasMasukBulan, litmas_selesai_bulan: litmasSelesaiBulan, izinPerJenis, izinAktif, pengawasanAktif, pengawasanPerJenis, usulanPerJenjang, dpoJumlah, afterCareAktif, kelompokJumlah };
   // v1.33 — perSeksi/perPK hanya untuk non-PK (field-nya tidak ada
   // sama sekali di respons PK, bukan sekadar disembunyikan UI).
   if (!isPK) { laporan.perSeksi = perSeksi; laporan.perPK = perPK16; }
@@ -13596,7 +13665,13 @@ app.get('/api/agenda', requireAuth, (req, res) => {
   const urgensi = (tgl) => tgl < today ? 'Lewat' : tgl === today ? 'Hari ini' : tgl <= tglSegera ? 'Segera' : 'Normal';
   // v1.43 — baris aktif scope dari partisi keaktifan (cache berbagi
   // dengan Beranda) untuk butir H-7/wajib lapor/transisi di bawah.
-  const barisAktif = barisPartisiKlien(s).filter(r => r.aktif);
+  const barisPartisiAgenda = barisPartisiKlien(s);
+  const barisAktif = barisPartisiAgenda.filter(r => r.aktif);
+  // v1.93 — pengingat/jadwal klien arsip Berakhir tidak memenuhi
+  // Agenda/Beranda. Tenggat Litmas + sidang yang episodenya
+  // benar-benar berjalan tetap tampil (pekerjaan berjalan).
+  const idArsipAgenda = new Set(barisPartisiAgenda.filter(r => r.berakhir).map(r => idKan(r.id)));
+  const bukanArsipAgenda = (kid) => !idArsipAgenda.has(idKan(kid));
   const items = [];
   const pkFilter = req.query.pk_id ? Number(req.query.pk_id) : null;
   // 1. Tenggat Litmas (Masuk/Diproses)
@@ -13607,7 +13682,8 @@ app.get('/api/agenda', requireAuth, (req, res) => {
   // 2. Jadwal (Terjadwal)
   w = s.where; p = [...s.params];
   if (pkFilter) { w += ' AND k.pk_id = ?'; p.push(String(pkFilter)); } // v1.20.1: k.pk_id TEXT di snapshot
-  const jad = db.prepare(`SELECT j.*, k.nama AS klien_nama FROM jadwal j JOIN klien k ON k.id=j.klien_id WHERE j.status='Terjadwal' AND j.tanggal BETWEEN ? AND ? AND ${w} ORDER BY j.tanggal`).all(dari, sampai, ...p);
+  const jad = db.prepare(`SELECT j.*, k.nama AS klien_nama FROM jadwal j JOIN klien k ON k.id=j.klien_id WHERE j.status='Terjadwal' AND j.tanggal BETWEEN ? AND ? AND ${w} ORDER BY j.tanggal`).all(dari, sampai, ...p)
+    .filter(j => bukanArsipAgenda(j.klien_id));
   for (const j of jad) items.push({ jenis: 'Jadwal', tanggal: j.tanggal, judul: `${j.jenis} — ${j.keterangan || ''}`.trim(), klien_nama: j.klien_nama, urgensi: urgensi(j.tanggal), ref_id: j.id, ref_type: 'jadwal' });
   // 3. Sidang TPP (Terjadwal/Berlangsung) — tampilkan bila ada peserta klien dalam scope
   const sid = db.prepare(`SELECT s.*, GROUP_CONCAT(k.nama, ', ') AS peserta_nama FROM sidang_tpp s
@@ -13623,7 +13699,8 @@ app.get('/api/agenda', requireAuth, (req, res) => {
   // 4. Akhir masa bimbingan (tgl_akhir)
   w = s.where; p = [...s.params];
   if (pkFilter) { w += ' AND k.pk_id = ?'; p.push(String(pkFilter)); } // v1.20.1: k.pk_id TEXT di snapshot
-  const akhir = db.prepare(`SELECT k.* FROM klien k WHERE k.tgl_akhir BETWEEN ? AND ? AND ${w} ORDER BY k.tgl_akhir`).all(dari, sampai, ...p);
+  const akhir = db.prepare(`SELECT k.* FROM klien k WHERE k.tgl_akhir BETWEEN ? AND ? AND ${w} ORDER BY k.tgl_akhir`).all(dari, sampai, ...p)
+    .filter(kl => bukanArsipAgenda(kl.id));
   for (const kl of akhir) items.push({ jenis: 'Akhir Bimbingan', tanggal: kl.tgl_akhir, judul: `Akhir masa bimbingan (${kl.jenis_program})`, klien_nama: kl.nama, urgensi: urgensi(kl.tgl_akhir), ref_id: kl.id, ref_type: 'klien' });
   // 5. Pengingat Pengakhiran H-7 (SE 208: pemberitahuan 7 hari sebelum jatuh
   // tempo). Tampil bila tanggal pengingat masuk rentang dari-sampai.
@@ -13650,12 +13727,14 @@ app.get('/api/agenda', requireAuth, (req, res) => {
   // dikeluarkan, untuk PENGAWASAN / KERJA_SOSIAL).
   w = s.where; p = [...s.params];
   if (pkFilter) { w += ' AND k.pk_id = ?'; p.push(String(pkFilter)); } // v1.20.1: k.pk_id TEXT di snapshot
-  const batas = db.prepare(`SELECT k.* FROM klien k WHERE k.tgl_batas_lapor_diri BETWEEN ? AND ? AND ${w} ORDER BY k.tgl_batas_lapor_diri`).all(dari, sampai, ...p);
+  const batas = db.prepare(`SELECT k.* FROM klien k WHERE k.tgl_batas_lapor_diri BETWEEN ? AND ? AND ${w} ORDER BY k.tgl_batas_lapor_diri`).all(dari, sampai, ...p)
+    .filter(kl => bukanArsipAgenda(kl.id));
   for (const kl of batas) items.push({ jenis: 'Batas Lapor Diri', tanggal: kl.tgl_batas_lapor_diri, judul: `Batas lapor diri (${kl.jenis_program})`, klien_nama: kl.nama, urgensi: urgensi(kl.tgl_batas_lapor_diri), ref_id: kl.id, ref_type: 'klien' });
   // ---- v1.6 (PAS-05/2026 + Standar Bimbingan 2016) ----
   // 7. Verifikasi pencabutan maks 7 hari kerja (PAS-05 Bab III.C.2):
   // usulan belum terverifikasi — tenggat = tgl_usulan + 7 hari kerja.
-  const usulanBelum = db.prepare(`SELECT up.*, k.nama AS klien_nama FROM usulan_pencabutan up JOIN klien k ON k.id=up.klien_id WHERE up.alasan_terverifikasi=0 AND ${s.where}`).all(...s.params);
+  const usulanBelum = db.prepare(`SELECT up.*, k.nama AS klien_nama FROM usulan_pencabutan up JOIN klien k ON k.id=up.klien_id WHERE up.alasan_terverifikasi=0 AND ${s.where}`).all(...s.params)
+    .filter(u => bukanArsipAgenda(u.klien_id));
   for (const u of usulanBelum) {
     const dl = tambahHariKerja(u.tgl_usulan, 7);
     if (dl && dl >= dari && dl <= sampai) items.push({ jenis: 'Verifikasi Pencabutan (7 hari kerja)', tanggal: dl, judul: `Verifikasi alasan ketidakpatuhan — ${u.alasan}`, klien_nama: u.klien_nama, urgensi: urgensi(dl), ref_id: u.id, ref_type: 'usulan-pencabutan' });
@@ -15748,7 +15827,7 @@ app.get('/api/buku-register', requireAuth, (req, res) => {
     return rows.map(r => {
       const k = peta.get(idKan(r.id));
       const keak = k ? k.keaktifan : klienKeaktifan(r.id);
-      return { ...r, keaktifan: keak, keaktifan_label: keaktifanLabelV152(keak), bebas_murni: k ? k.bebas_murni : bebasMurniFlag(r.id) };
+      return { ...r, keaktifan: keak, keaktifan_label: keaktifanLabelV152(keak), arsip_berakhir: arsipBerakhirDariKeaktifan(keak), bebas_murni: k ? k.bebas_murni : bebasMurniFlag(r.id) };
     });
   };
   if (req.query.page == null && req.query.limit == null) return res.json(denganKeaktifan(db.prepare(sql).all(...params)));

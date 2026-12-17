@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.92';
+const APP_VERSION = 'v1.93';
 /* v1.88 — Mode gelap/terang. Pilihan tersimpan per perangkat/browser
    (localStorage 'monalisa-tema'); belum pernah memilih = ikut
    preferensi sistem, termasuk bila sistem berubah selagi aplikasi
@@ -698,8 +698,10 @@ function keaktifanBadge(k) {
   if (k.keaktifan === 'aktif') return '<span class="badge">Sedang Dibimbing</span>';
   if (k.keaktifan === 'belum_aktif') return '<span class="badge slate">Belum Dibimbing</span>';
   if (k.keaktifan === 'litmas_saja') return '<span class="badge slate">Litmas Saja</span>';
-  return '<span class="badge slate">Berakhir</span>' + (k.bebas_murni ? ' <span class="badge slate" title="Bebas Murni — Litmas selesai dan masa pidana sudah lewat">Bebas Murni</span>' : '');
+  // v1.93 — Berakhir terarsip otomatis (turunan, riwayat tetap).
+  return '<span class="badge slate" title="Pembimbingan berakhir — klien terarsip otomatis, riwayat tetap bisa dilihat">Berakhir — Arsip</span>' + (k.bebas_murni ? ' <span class="badge slate" title="Bebas Murni — Litmas selesai dan masa pidana sudah lewat">Bebas Murni</span>' : '');
 }
+function klienArsipBerakhirUI(k) { return !!k && (k.keaktifan === 'berakhir' || k.arsip_berakhir === 1); }
 function risikoBadge(r) {
   return r === 'Tinggi' ? '<span class="badge danger">Risiko Tinggi</span>'
     : r === 'Sedang' ? '<span class="badge warn">Risiko Sedang</span>'
@@ -755,7 +757,7 @@ function stackedBarsHTML(parts) {
   const lebar = v => Math.round(v / maks * 1000) / 10;
   return `<ul class="legend stack-legend">
       <li><span class="sw sw-aktif"></span>Sedang Dibimbing<b>${totAktif}</b></li>
-      <li><span class="sw sw-berakhir"></span>Berakhir<b>${totBerakhir}</b></li>
+      <li><span class="sw sw-berakhir"></span>Berakhir — Arsip<b>${totBerakhir}</b></li>
     </ul>` + rows.map(p => `<div class="bar-row bar-row-stack"><span>${esc(p.label)}</span>
       <div class="bar-track bar-track-stack" role="img" aria-label="${esc(p.label)}: ${p.aktif} sedang dibimbing, ${p.berakhir} berakhir" title="Sedang Dibimbing ${p.aktif} • Berakhir ${p.berakhir}">
         <div class="bar-seg bar-seg-aktif" style="width:${lebar(p.aktif)}%"></div><div class="bar-seg bar-seg-berakhir" style="width:${lebar(p.berakhir)}%"></div>
@@ -2313,17 +2315,21 @@ async function renderDashboard(v) {
   ]);
   if (hasilDash.e) { v.innerHTML = `<div class="alert">Gagal memuat dashboard: ${esc(hasilDash.e.message)}</div>`; return; }
   const d = hasilDash.d;
-  const programParts = (lap && lap.perProgram ? lap.perProgram : []).map(p => ({ label: programLabel(p.program), value: p.jumlah })).sort((a, b) => b.value - a.value);
+  // v1.93 — grafik Beranda hanya klien berjalan; arsip Berakhir
+  // keluar dari hitungan aktif dashboard (Laporan tetap historis).
+  const programParts = (lap && lap.perProgram ? lap.perProgram : []).map(p => ({ label: programLabel(p.program), value: (p.jumlah || 0) - (p.berakhir || 0) })).filter(p => p.value > 0).sort((a, b) => b.value - a.value);
+  const klienBerjalanDash = d.klienBerjalan != null ? d.klienBerjalan : (d.totalKlien - (d.klienBerakhir || 0));
+  const klienArsipDash = d.klienArsipBerakhir != null ? d.klienArsipBerakhir : (d.klienBerakhir || 0);
   // Donut keaktifan butuh data per klien. Bila total klien > 500, jangan memuat
   // seluruh daftar klien ke memori — ganti donut keaktifan dengan ringkasan program
   // (dari /api/laporan) dan tampilkan catatan.
-  const bigData = d.totalKlien > 500;
+  const bigData = klienBerjalanDash > 500;
   let klien = [], keaktifanParts = [];
   if (!bigData) {
     try { klien = await api('/api/klien'); KLIEN = klien; } catch (e) { klien = []; }
     // v1.24 — donut memakai keaktifan turunan (§2.1), bukan status tersimpan.
     const byKeaktifan = {};
-    klien.forEach(k => { const key = k.keaktifan === 'aktif' ? 'Sedang Dibimbing' : k.keaktifan === 'belum_aktif' ? 'Belum Dibimbing' : k.keaktifan === 'litmas_saja' ? 'Litmas Saja' : 'Berakhir'; byKeaktifan[key] = (byKeaktifan[key] || 0) + 1; });
+    klien.forEach(k => { if (k.keaktifan === 'berakhir') return; const key = k.keaktifan === 'aktif' ? 'Sedang Dibimbing' : k.keaktifan === 'belum_aktif' ? 'Belum Dibimbing' : 'Litmas Saja'; byKeaktifan[key] = (byKeaktifan[key] || 0) + 1; });
     keaktifanParts = Object.entries(byKeaktifan).map(([label, value]) => ({ label, value }));
   }
   // v1.61 — pipeline Beranda SATU SUMBER dengan Monitoring: perTahap
@@ -2344,7 +2350,7 @@ async function renderDashboard(v) {
   const cakupanTeks = isPK ? 'Di bawah ini hanya beban kasus &amp; tugas <b>Anda</b> — bukan data global Bapas.'
     : isPimpinan ? 'Gambaran <b>global</b> ' + esc(INST.nama_singkat) + '.'
     : 'Data <b>seksi Anda</b> (Dewasa/Anak).';
-  const labelKlien = isPK ? 'Klien beban kasus Anda' : isPimpinan ? 'Total klien' : 'Klien seksi Anda';
+  const labelKlien = isPK ? 'Klien berjalan beban kasus Anda' : isPimpinan ? 'Klien berjalan' : 'Klien berjalan seksi Anda';
   // v1.25 — kartu Beranda bisa diklik (drill-down): tiap kartu membuka
   // tabel + filter yang sama dengan angka kartu. Keaktifan tiga keadaan:
   // Aktif = terdaftar pembimbingan (SK/penetapan) dan pembimbingan
@@ -2358,14 +2364,14 @@ async function renderDashboard(v) {
     <p class="muted" style="margin:0">Anda masuk sebagai <b>${esc(ME.peran_label)}</b> • Seksi ${esc(ME.seksi)}. ${cakupanTeks}</p></div>
     ${bisaBagianRegistrasi() ? `<button class="gold" onclick="show('registrasi-wizard', {fresh:true})">+ Registrasi Klien</button>` : ''}</div>
     <div class="grid" style="margin-top:14px">
-      <div class="stat clickable" role="button" tabindex="0" onclick="bukaKlienKeaktifan('')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();bukaKlienKeaktifan('')}"><b data-count="${d.totalKlien}">0</b><span class="stat-label">${labelKlien}</span><div class="stat-sub">${(d.klienAktif != null && d.klienBerakhir != null && d.klienBelumAktif != null) ? `Sedang Dibimbing: ${d.klienAktif} • Berakhir: ${d.klienBerakhir} • Belum Dibimbing: ${d.klienBelumAktif}${d.klienLitmasSaja != null ? ` • Litmas Saja: ${d.klienLitmasSaja}` : ''}` : 'Rincian di menu Klien'}</div>${(d.klienBebasMurni != null) ? `<div class="stat-sub"><button class="linklike" onclick="event.stopPropagation();bukaKlienBebasMurni()">termasuk Bebas Murni: ${d.klienBebasMurni}</button></div>` : ''}${(d.klienAktifTerverifikasi != null) ? `<div class="stat-sub">Sedang Dibimbing terverifikasi: ${d.klienAktifTerverifikasi}</div>` : ''}${(d.residivisData != null && d.residivisGanda != null) ? `<div class="stat-sub">Residivis (data): ${d.residivisData} • Berakhir lalu dibimbing lagi: ${d.residivisGanda}</div>` : ''}</div>
+      <div class="stat clickable" role="button" tabindex="0" onclick="bukaKlienKeaktifan('')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();bukaKlienKeaktifan('')}"><b data-count="${klienBerjalanDash}">0</b><span class="stat-label">${labelKlien}</span><div class="stat-sub">${(d.klienAktif != null && d.klienBelumAktif != null) ? `Sedang Dibimbing: ${d.klienAktif} • Belum Dibimbing: ${d.klienBelumAktif}${d.klienLitmasSaja != null ? ` • Litmas Saja: ${d.klienLitmasSaja}` : ''}` : 'Rincian di menu Klien'}</div><div class="stat-sub"><button class="linklike" onclick="event.stopPropagation();bukaKlienArsip()">Arsip Berakhir: ${klienArsipDash}${d.klienBebasMurni != null ? ` (termasuk Bebas Murni: ${d.klienBebasMurni})` : ''}</button> • Total termasuk arsip: ${d.totalKlien}</div>${(d.klienAktifTerverifikasi != null) ? `<div class="stat-sub">Sedang Dibimbing terverifikasi: ${d.klienAktifTerverifikasi}</div>` : ''}${(d.residivisData != null && d.residivisGanda != null) ? `<div class="stat-sub">Residivis (data): ${d.residivisData} • Berakhir lalu dibimbing lagi: ${d.residivisGanda}</div>` : ''}</div>
       <div class="stat clickable" role="button" tabindex="0" title="${modeSimulasi() ? 'Mode Simulasi: Litmas semua tahun dihitung menurut status nyata.' : 'Episode tugas aktif semua tahun dihitung berjalan; historis pasif dianggap selesai.'}" onclick="bukaLitmasBerjalan()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();bukaLitmasBerjalan()}"><b data-count="${d.litmasJalan}">0</b><span class="stat-label">Litmas berjalan</span><div class="stat-sub">Belum terkirim ke Srikandi</div></div>
       <div class="stat clickable" role="button" tabindex="0" onclick="bukaAgendaHariIni()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();bukaAgendaHariIni()}"><b data-count="${d.jadwalHariIni.length}">0</b><span class="stat-label">Jadwal hari ini</span><div class="stat-sub">Wajib Lapor • Kunjungan Rumah • Konseling</div></div>
       <div class="stat clickable" role="button" tabindex="0" onclick="bukaKlienAkhir30()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();bukaKlienAkhir30()}"><b data-count="${d.akhirBimbinganJumlah != null ? d.akhirBimbinganJumlah : d.akhirBimbingan.length}">0</b><span class="stat-label">Klien hampir selesai</span><div class="stat-sub">Berakhir dalam 30 hari</div></div>
     </div>
   </div>
 
-  ${d.litmasRincian ? `<div class="card anim-in-2"><div class="card-head"><div><h3>Rincian Litmas</h3><p class="muted" style="margin:0">Klik untuk melihat daftarnya.</p></div></div>
+  ${d.litmasRincian ? `<div class="card anim-in-2"><div class="card-head"><div><h3>Rincian Litmas Klien Berjalan</h3><p class="muted" style="margin:0">Tanpa arsip Berakhir — klik untuk melihat daftarnya. Rekap historis lengkap di Laporan.</p></div></div>
     <div class="grid-2">
       <div class="clickable" role="button" tabindex="0" onclick="bukaLitmasTerdaftar('1')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();bukaLitmasTerdaftar('1')}" style="background:var(--canvas-soft);border-radius:12px;padding:12px 14px"><span class="badge info">Klien terdaftar pembimbingan</span> <b style="font-size:20px">${d.litmasRincian.terdaftar.baris}</b> <span class="muted small">baris / ${d.litmasRincian.terdaftar.klien} klien</span><div class="small" style="margin-top:6px">Masuk: <b>${d.litmasRincian.terdaftar.masuk}</b> • Selesai: <b>${d.litmasRincian.terdaftar.selesai}</b></div></div>
       <div class="clickable" role="button" tabindex="0" onclick="bukaLitmasTerdaftar('0')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();bukaLitmasTerdaftar('0')}" style="background:var(--canvas-soft);border-radius:12px;padding:12px 14px"><span class="badge violet">Litmas-only</span> <b style="font-size:20px">${d.litmasRincian.litmas_only.baris}</b> <span class="muted small">baris / ${d.litmasRincian.litmas_only.klien} klien</span><div class="small" style="margin-top:6px">Masuk: <b>${d.litmasRincian.litmas_only.masuk}</b> • Selesai: <b>${d.litmasRincian.litmas_only.selesai}</b></div></div>
@@ -2373,10 +2379,10 @@ async function renderDashboard(v) {
 
   ${(d.wajlapTanpaTglMulai && d.wajlapTanpaTglMulai.jumlah > 0) ? `<div class="card anim-in-2"><div class="card-head"><div><h3>Lengkapi tanggal mulai pembimbingan</h3><p class="muted" style="margin:0"><b>${d.wajlapTanpaTglMulai.jumlah} klien Sedang Dibimbing</b> belum punya tanggal mulai — jadwal Wajib Lapor bulanannya belum bisa dihitung.</p></div><button class="primary sm" onclick="bukaKlienTanpaTglMulai()">Lihat klien →</button></div></div>` : ''}
 
-  ${d.perKategori ? `<div class="card anim-in-2"><div class="card-head"><div><h3>Dewasa vs Anak</h3><p class="muted" style="margin:0">Sedang Dibimbing = pembimbingan berjalan; berakhir = sudah berakhir/bebas murni.</p></div></div>
+  ${d.perKategori ? `<div class="card anim-in-2"><div class="card-head"><div><h3>Dewasa vs Anak — Klien Berjalan</h3><p class="muted" style="margin:0">Angka besar tanpa arsip Berakhir; arsip ditampilkan kecil terpisah.</p></div></div>
     <div class="grid-2">
-      <div style="background:var(--canvas-soft);border-radius:12px;padding:12px 14px"><span class="badge info">Dewasa</span> <b style="font-size:20px">${d.perKategori.Dewasa.total}</b> <span class="muted small">klien</span><div class="small" style="margin-top:6px">Sedang Dibimbing: <b>${d.perKategori.Dewasa.aktif}</b> • Berakhir: <b>${d.perKategori.Dewasa.berakhir}</b></div></div>
-      <div style="background:var(--canvas-soft);border-radius:12px;padding:12px 14px"><span class="badge violet">Anak</span> <b style="font-size:20px">${d.perKategori.Anak.total}</b> <span class="muted small">klien</span><div class="small" style="margin-top:6px">Sedang Dibimbing: <b>${d.perKategori.Anak.aktif}</b> • Berakhir: <b>${d.perKategori.Anak.berakhir}</b></div></div>
+      <div style="background:var(--canvas-soft);border-radius:12px;padding:12px 14px"><span class="badge info">Dewasa</span> <b style="font-size:20px">${d.perKategori.Dewasa.berjalan != null ? d.perKategori.Dewasa.berjalan : d.perKategori.Dewasa.total - d.perKategori.Dewasa.berakhir}</b> <span class="muted small">klien berjalan</span><div class="small" style="margin-top:6px">Sedang Dibimbing: <b>${d.perKategori.Dewasa.aktif}</b> • Belum Dibimbing: <b>${d.perKategori.Dewasa.belum_aktif || 0}</b> • Litmas Saja: <b>${d.perKategori.Dewasa.litmas_saja || 0}</b></div><div class="small muted">Arsip Berakhir: ${d.perKategori.Dewasa.berakhir} • Total termasuk arsip: ${d.perKategori.Dewasa.total}</div></div>
+      <div style="background:var(--canvas-soft);border-radius:12px;padding:12px 14px"><span class="badge violet">Anak</span> <b style="font-size:20px">${d.perKategori.Anak.berjalan != null ? d.perKategori.Anak.berjalan : d.perKategori.Anak.total - d.perKategori.Anak.berakhir}</b> <span class="muted small">klien berjalan</span><div class="small" style="margin-top:6px">Sedang Dibimbing: <b>${d.perKategori.Anak.aktif}</b> • Belum Dibimbing: <b>${d.perKategori.Anak.belum_aktif || 0}</b> • Litmas Saja: <b>${d.perKategori.Anak.litmas_saja || 0}</b></div><div class="small muted">Arsip Berakhir: ${d.perKategori.Anak.berakhir} • Total termasuk arsip: ${d.perKategori.Anak.total}</div></div>
     </div></div>` : ''}
 
   ${dashboardPetaHTML()}
@@ -2396,11 +2402,11 @@ async function renderDashboard(v) {
   </div>
 
   <div class="grid-2">
-    <div class="card anim-in-3"><h3>${bigData ? 'Klien per Program' : 'Keaktifan Klien'}</h3>
+    <div class="card anim-in-3"><h3>${bigData ? 'Klien Berjalan per Program' : 'Keaktifan Klien Berjalan'}</h3>
       ${bigData
-        ? (programParts.length ? donutSVG(programParts, d.totalKlien, 'klien') + '<p class="hint" style="margin-top:10px">Donat memakai rekap program bulan berjalan.</p>' : emptyState('📊', 'Belum ada klien', 'Belum ada klien yang bisa Anda akses.'))
-        : (keaktifanParts.length ? donutSVG(keaktifanParts, klien.length, 'klien') : emptyState('📊', 'Belum ada klien', 'Belum ada klien yang bisa Anda akses.'))}</div>
-    <div class="card anim-in-3"><h3>Klien per Program</h3>${programParts.length ? barsHTML(programParts, Math.max(...programParts.map(p => p.value))) : emptyState('📈', 'Belum ada data program', 'Program klien akan muncul setelah ada registrasi.')}
+        ? (programParts.length ? donutSVG(programParts, programParts.reduce((a, p) => a + p.value, 0), 'klien berjalan') + '<p class="hint" style="margin-top:10px">Tanpa arsip Berakhir. Rekap historis lengkap di Laporan.</p>' : emptyState('📊', 'Belum ada klien berjalan', 'Belum ada klien berjalan yang bisa Anda akses.'))
+        : (keaktifanParts.length ? donutSVG(keaktifanParts, keaktifanParts.reduce((a, p) => a + p.value, 0), 'klien berjalan') + `<p class="hint" style="margin-top:10px">Arsip Berakhir terpisah: <b>${klienArsipDash}</b> klien — lihat lewat filter Arsip di menu Klien.</p>` : emptyState('📊', 'Belum ada klien berjalan', 'Belum ada klien berjalan yang bisa Anda akses.'))}</div>
+    <div class="card anim-in-3"><h3>Klien Berjalan per Program</h3>${programParts.length ? barsHTML(programParts, Math.max(...programParts.map(p => p.value))) : emptyState('📈', 'Belum ada data program', 'Program klien akan muncul setelah ada registrasi.')}
     <p class="hint" style="margin-top:12px">PB/CB/CMB &amp; Asimilasi — UU 22/2022 • Pidana Pengawasan maks 36 bln &amp; Kerja Sosial 8–240 jam — KUHP UU 1/2023.</p></div>
   </div>
 
@@ -2591,10 +2597,10 @@ function petaPanelHTML(wil, judul, sub) {
   return `<div class="card-head"><div><h3>${esc(judul)}</h3><p class="muted" style="margin:0">${sub}</p></div></div>
   <div class="grid" style="margin-top:6px">
     <div class="stat accent-green"><div class="stat-icon">${ico('users', 20)}</div><b data-count="${wil.aktif}">0</b><span>Sedang Dibimbing</span><div class="stat-sub">Pembimbingan berjalan</div></div>
-    <div class="stat"><div class="stat-icon">${ico('check', 20)}</div><b data-count="${wil.berakhir != null ? wil.berakhir : wil.selesai}">0</b><span>Berakhir</span>${wil.bebas_murni != null ? `<div class="stat-sub">termasuk Bebas Murni: ${wil.bebas_murni}</div>` : ''}</div>
+    <div class="stat"><div class="stat-icon">${ico('check', 20)}</div><b data-count="${wil.berakhir != null ? wil.berakhir : wil.selesai}">0</b><span>Berakhir — Arsip</span>${wil.bebas_murni != null ? `<div class="stat-sub">termasuk Bebas Murni: ${wil.bebas_murni}</div>` : ''}</div>
     <div class="stat accent-gold"><div class="stat-icon">${ico('clipboard', 20)}</div><b data-count="${wil.belum_aktif != null ? wil.belum_aktif : 0}">0</b><span>Belum Dibimbing</span><div class="stat-sub">Litmas reintegrasi, belum pernah pembimbingan</div></div>
     <div class="stat"><div class="stat-icon">${ico('doc', 20)}</div><b data-count="${wil.litmas_saja != null ? wil.litmas_saja : 0}">0</b><span>Litmas Saja</span><div class="stat-sub">Litmas non-reintegrasi</div></div>
-    <div class="stat"><div class="stat-icon">${ico('doc', 20)}</div><b data-count="${wil.total}">0</b><span>Total klien</span><div class="stat-sub">Sedang Dibimbing + Berakhir + Belum Dibimbing + Litmas Saja</div></div>
+    <div class="stat"><div class="stat-icon">${ico('doc', 20)}</div><b data-count="${wil.total}">0</b><span>Total klien termasuk arsip</span><div class="stat-sub">Sedang Dibimbing + Berakhir — Arsip + Belum Dibimbing + Litmas Saja</div></div>
   </div>
   <h4 style="margin:16px 0 8px">Per program</h4>
   ${parts.length ? barsHTML(parts, maks) : '<p class="muted small">Belum ada klien di wilayah ini.</p>'}
@@ -2617,7 +2623,7 @@ function petaTampilPanel(wil) {
   } else if (wil._tingkat === 'kecamatan') {
     const kec = PETA.data.kecamatan.find(k => k.id === wil.id);
     el.innerHTML = petaPanelHTML(wil, 'Kecamatan ' + wil.nama, 'Klik poligon kelurahan untuk rincian per kelurahan.')
-      + `<h4 style="margin:16px 0 8px">Kelurahan di ${esc(wil.nama)}</h4><div class="table-wrap"><table><thead><tr><th>Kelurahan</th><th>Total</th><th>Sedang Dibimbing</th><th>Berakhir</th><th>Belum Dibimbing</th><th>Litmas</th></tr></thead><tbody>`
+      + `<h4 style="margin:16px 0 8px">Kelurahan di ${esc(wil.nama)}</h4><div class="table-wrap"><table><thead><tr><th>Kelurahan</th><th>Total</th><th>Sedang Dibimbing</th><th>Berakhir — Arsip</th><th>Belum Dibimbing</th><th>Litmas</th></tr></thead><tbody>`
       + (kec ? kec.kelurahan.map(kl => `<tr class="clickable" onclick="petaPilihWilayahById(${kl.id}, ${kec.id})"><td><b>${esc(kl.nama)}</b></td><td>${kl.total}</td><td>${kl.aktif}</td><td>${kl.berakhir != null ? kl.berakhir : kl.selesai}</td><td>${kl.belum_aktif != null ? kl.belum_aktif : 0}</td><td>${kl.litmas}</td></tr>`).join('') : '')
       + `</tbody></table></div><p style="margin-top:10px"><button class="ghost sm" onclick="petaReset()">← Kembali ke semua kecamatan</button></p>`;
   } else {
@@ -2713,18 +2719,18 @@ async function renderPeta(v) {
         <li><b>Warna poligon</b> menunjukkan jumlah klien Sedang Dibimbing (makin gelap = makin banyak, lihat legenda di bawah peta). Angka di dalam poligon = klien Sedang Dibimbing wilayah itu.</li>
         <li><b>Klik kecamatan</b> → peta zoom ke batas kecamatan itu &amp; menampilkan poligon kelurahannya, panel menampilkan rincian + tabel kelurahan.</li>
         <li><b>Klik kelurahan</b> → zoom ke batas kelurahan itu + rincian per program kelurahan itu.</li>
-        <li><b>Sedang Dibimbing</b> = pembimbingan berjalan dengan dasar SK/penetapan. <b>Berakhir</b> = pernah pembimbingan lalu berakhir, atau bebas murni (belum pernah pembimbingan, Litmas selesai, masa pidana lewat). <b>Belum Dibimbing</b> = Litmas reintegrasi, belum pernah pembimbingan. <b>Litmas Saja</b> = Litmas non-reintegrasi. <b>Litmas</b> = jumlah Litmas dari klien wilayah itu (satu klien bisa punya &gt;1 Litmas).</li>
+        <li><b>Sedang Dibimbing</b> = pembimbingan berjalan dengan dasar SK/penetapan. <b>Berakhir — Arsip</b> = pernah dibimbing lalu berakhir, atau bebas murni (belum pernah pembimbingan, Litmas selesai, masa pidana lewat). <b>Belum Dibimbing</b> = Litmas reintegrasi, belum pernah pembimbingan. <b>Litmas Saja</b> = Litmas non-reintegrasi. <b>Litmas</b> = jumlah Litmas dari klien wilayah itu (satu klien bisa punya &gt;1 Litmas).</li>
         <li>Gambar latar peta butuh internet; tanpa internet, peta latar kosong tapi poligon &amp; tabel tetap jalan.</li>
       </ul></div>
   </div>
   <div class="card anim-in-3"><div class="card-head"><div><h3>Jumlah per kecamatan</h3><p class="muted" style="margin:0"></p></div></div>
-    <div class="table-wrap"><table><thead><tr><th>Kecamatan</th><th>Total</th><th>Sedang Dibimbing</th><th>Berakhir</th><th>Belum Dibimbing</th><th>Litmas</th><th></th></tr></thead><tbody>
+    <div class="table-wrap"><table><thead><tr><th>Kecamatan</th><th>Total</th><th>Sedang Dibimbing</th><th>Berakhir — Arsip</th><th>Belum Dibimbing</th><th>Litmas</th><th></th></tr></thead><tbody>
     ${d.kecamatan.map(kc => `<tr><td><b>${esc(kc.nama)}</b></td><td>${kc.total}</td><td>${kc.aktif}</td><td>${kc.berakhir != null ? kc.berakhir : kc.selesai}</td><td>${kc.belum_aktif != null ? kc.belum_aktif : 0}</td><td>${kc.litmas}</td><td><button class="ghost sm" onclick="petaPilihWilayahByKec(${kc.id})">Lihat →</button></td></tr>`).join('')}
     <tr><td><b>Tanpa kecamatan</b> <span class="muted small">(kecamatan kosong di data)</span></td><td>${d.tanpaWilayah.total}</td><td>${d.tanpaWilayah.aktif}</td><td>${d.tanpaWilayah.berakhir != null ? d.tanpaWilayah.berakhir : d.tanpaWilayah.selesai}</td><td>${d.tanpaWilayah.belum_aktif != null ? d.tanpaWilayah.belum_aktif : 0}</td><td>${d.tanpaWilayah.litmas}</td><td></td></tr>
     <tr><td><b>Total</b></td><td><b>${d.total}</b></td><td><b>${d.kecamatan.reduce((s, k) => s + k.aktif, 0) + d.tanpaWilayah.aktif}</b></td><td><b>${d.kecamatan.reduce((s, k) => s + (k.berakhir != null ? k.berakhir : k.selesai), 0) + (d.tanpaWilayah.berakhir != null ? d.tanpaWilayah.berakhir : d.tanpaWilayah.selesai)}</b></td><td><b>${d.kecamatan.reduce((s, k) => s + (k.belum_aktif || 0), 0) + (d.tanpaWilayah.belum_aktif || 0)}</b></td><td><b>${d.kecamatan.reduce((s, k) => s + k.litmas, 0) + d.tanpaWilayah.litmas}</b></td><td></td></tr>
     </tbody></table></div></div>
   <details class="card anim-in-3"><summary style="cursor:pointer"><b>Jumlah per kelurahan (${kelSemua.length} kelurahan)</b> <span class="muted small">— klik untuk membuka</span></summary>
-    <div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Kelurahan</th><th>Kecamatan</th><th>Total</th><th>Sedang Dibimbing</th><th>Berakhir</th><th>Belum Dibimbing</th><th>Litmas</th></tr></thead><tbody>
+    <div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Kelurahan</th><th>Kecamatan</th><th>Total</th><th>Sedang Dibimbing</th><th>Berakhir — Arsip</th><th>Belum Dibimbing</th><th>Litmas</th></tr></thead><tbody>
     ${kelSemua.map(kl => `<tr><td><b>${esc(kl.nama)}</b></td><td>${esc(kl.kecNama)}</td><td>${kl.total}</td><td>${kl.aktif}</td><td>${kl.berakhir != null ? kl.berakhir : kl.selesai}</td><td>${kl.belum_aktif != null ? kl.belum_aktif : 0}</td><td>${kl.litmas}</td></tr>`).join('')}
     </tbody></table></div></details>`;
   animateCounters(v);
@@ -2787,13 +2793,13 @@ async function renderKlien(v) {
   const canReg = can(['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'ADMIN_TU']);
   v.innerHTML = `
   <div class="card anim-in-1">
-    <div class="card-head"><div><h2>Daftar Klien</h2><p class="muted" style="margin:0">Klik <b>Profil Klien 360</b> untuk detail klien.</p></div>
+    <div class="card-head"><div><h2>Daftar Klien</h2><p class="muted" style="margin:0">Default hanya klien berjalan — klien Berakhir terarsip otomatis. Cari nama atau pilih filter <b>Arsip Berakhir</b> untuk melihat riwayatnya. Klik <b>Profil Klien 360</b> untuk detail klien.</p></div>
     <button class="ghost" onclick="show('klien')">↻ Muat ulang</button></div>
     <div class="toolbar">
       <div class="search"><input id="q" placeholder="Cari nama / no registrasi…" value="${esc(KLIEN_FILTER.q)}" oninput="klienSearchInput(this.value)"></div>
       <select onchange="klienFilterChange('program', this.value)"><option value="">Semua program</option>${Object.keys(PROGRAM_LABEL).map(s => `<option value="${esc(s)}" ${KLIEN_FILTER.program === s ? 'selected' : ''}>${programLabel(s)}</option>`).join('')}</select>
       <select onchange="klienFilterChange('kategori', this.value)"><option value="">Dewasa &amp; Anak</option><option ${KLIEN_FILTER.kategori === 'Dewasa' ? 'selected' : ''}>Dewasa</option><option ${KLIEN_FILTER.kategori === 'Anak' ? 'selected' : ''}>Anak</option></select>
-      <select onchange="klienFilterChange('keaktifan', this.value)" title="Sedang Dibimbing = pembimbingan berjalan. Belum Dibimbing = Litmas reintegrasi, belum pernah pembimbingan. Berakhir = pernah pembimbingan lalu berakhir, atau bebas murni. Litmas Saja = Litmas non-reintegrasi."><option value="">Semua keaktifan</option><option value="aktif" ${KLIEN_FILTER.keaktifan === 'aktif' ? 'selected' : ''}>Sedang Dibimbing</option><option value="belum_aktif" ${KLIEN_FILTER.keaktifan === 'belum_aktif' ? 'selected' : ''}>Belum Dibimbing</option><option value="berakhir" ${KLIEN_FILTER.keaktifan === 'berakhir' ? 'selected' : ''}>Berakhir</option><option value="litmas_saja" ${KLIEN_FILTER.keaktifan === 'litmas_saja' ? 'selected' : ''}>Litmas Saja</option></select>
+      <select onchange="klienFilterChange('keaktifan', this.value)" title="Klien berjalan = tanpa arsip Berakhir. Sedang Dibimbing = pembimbingan berjalan. Belum Dibimbing = Litmas reintegrasi, belum pernah pembimbingan. Arsip Berakhir = pernah pembimbingan lalu berakhir, atau bebas murni — riwayat tetap bisa dilihat. Litmas Saja = Litmas non-reintegrasi."><option value="">Klien berjalan (tanpa arsip)</option><option value="aktif" ${KLIEN_FILTER.keaktifan === 'aktif' ? 'selected' : ''}>Sedang Dibimbing</option><option value="belum_aktif" ${KLIEN_FILTER.keaktifan === 'belum_aktif' ? 'selected' : ''}>Belum Dibimbing</option><option value="litmas_saja" ${KLIEN_FILTER.keaktifan === 'litmas_saja' ? 'selected' : ''}>Litmas Saja</option><option value="arsip" ${KLIEN_FILTER.keaktifan === 'arsip' || KLIEN_FILTER.keaktifan === 'berakhir' ? 'selected' : ''}>Arsip Berakhir</option><option value="semua" ${KLIEN_FILTER.keaktifan === 'semua' ? 'selected' : ''}>Semua termasuk arsip</option></select>
       <select onchange="klienFilterChange('kecamatan', this.value)"><option value="">Semua kecamatan</option>${(REFS.kecamatan || []).map(x => `<option value="${x.id}" ${String(KLIEN_FILTER.kecamatan) === String(x.id) ? 'selected' : ''}>${esc(x.nama)}</option>`).join('')}</select>
       ${ME && ME.peran === 'PK' ? '' : `<select onchange="klienFilterChange('pk', this.value)"><option value="">Semua PK</option>${PKLIST.filter(p => !ME || ME.peran === 'KEPALA' || ME.peran === 'ADMIN_TU' || !p.seksi || p.seksi === ME.seksi).map(p => `<option value="${p.id}" ${String(KLIEN_FILTER.pk) === String(p.id) ? 'selected' : ''}>${esc(p.nama)}</option>`).join('')}</select>`}
       ${bisaLihatPkKosong() ? `<label class="chk" title="Hanya klien impor yang PK-nya masih kosong"><input type="checkbox" ${KLIEN_FILTER.pk_kosong ? 'checked' : ''} onchange="klienFilterChange('pk_kosong', this.checked ? '1' : '')"> PK kosong</label>` : ''}
@@ -2882,7 +2888,7 @@ async function muatSaranNama(q) {
 function renderKlienTable(totalPages) {
   const el = $('#klienList'); if (!el) return;
   const list = KLIEN_ROWS;
-  if (!list.length) { el.innerHTML = emptyState('🔍', 'Tidak ada klien yang cocok', 'Coba ubah kata kunci atau hapus filter keaktifan / program / kategori.'); return; }
+  if (!list.length) { el.innerHTML = emptyState('🔍', 'Tidak ada klien yang cocok', 'Coba ubah kata kunci, atau pilih filter Arsip Berakhir / Semua termasuk arsip bila kliennya sudah berakhir.'); return; }
   // v1.9 — saat filter "PK kosong" aktif, tampilkan tombol Penunjukan PK per baris.
   const bisaTetapkanPK = KLIEN_FILTER.pk_kosong && bisaBagianRegistrasi(); // v1.47 penunjukan PK hanya Bagian Registrasi
   el.innerHTML = `${KLIEN_PERKAT ? `<p class="hint" style="margin:0 0 8px"><span class="badge info">Dewasa ${KLIEN_PERKAT.Dewasa || 0}</span> <span class="badge violet">Anak ${KLIEN_PERKAT.Anak || 0}</span> <span class="muted">dari ${KLIEN_TOTAL} klien hasil filter saat ini</span></p>` : ''}<div class="table-wrap"><table><thead><tr><th>Klien</th><th>Kategori</th><th>Program</th><th>PK</th><th>Risiko</th><th>Keaktifan</th><th class="actions">Aksi</th></tr></thead><tbody>
@@ -2976,6 +2982,7 @@ function renderProfile() {
         ${bisaArsip() && k.arsip_pada ? `<button class="primary" onclick="pulihkanArsip('klien', ${k.id}, '${esc(k.nama)}', 'profil')">Pulihkan dari Arsip</button>` : ''}
       </div>
     </div>
+    ${!k.arsip_pada && klienArsipBerakhirUI(k) ? `<p class="notice"><b>Pembimbingan berakhir — klien ini terarsip otomatis.</b> Riwayat tetap utuh di profil ini. Bila ada perkara/episode baru, Registrasi membuat episode baru di bawah klien yang sama dan label arsip hilang otomatis.</p>` : ''}
     ${k.arsip_pada ? `<p class="notice"><b>Klien ini terarsip</b> sejak ${esc(String(k.arsip_pada).slice(0, 16))}${k.arsip_alasan ? ' — alasan: ' + esc(k.arsip_alasan) : ''}. Data terarsip tidak tampil di daftar, pencarian, Beranda, maupun laporan. Pulihkan dari tombol di atas atau menu Arsip Data bila ternyata bukan salah input.</p>` : ''}
     <div class="divider"></div>
     <div class="section-label" style="margin-top:0">Alur proses klien ini</div>
@@ -3797,7 +3804,7 @@ function cetakLaporanKlien() {
   // v1.42 — kelurahan/kecamatan dari penjamin aktif (tabel penjamin);
   // alamat utuh tahap Litmas di bawah tetap tampil apa adanya.
   const penAktif = (k.penjamin || []).find(p => (p.status || 'Aktif') === 'Aktif') || null;
-  const keaktifan = k.keaktifan === 'aktif' ? 'Sedang Dibimbing' : k.keaktifan === 'belum_aktif' ? 'Belum Dibimbing' : k.keaktifan === 'litmas_saja' ? 'Litmas Saja' : 'Berakhir';
+  const keaktifan = k.keaktifan === 'aktif' ? 'Sedang Dibimbing' : k.keaktifan === 'belum_aktif' ? 'Belum Dibimbing' : k.keaktifan === 'litmas_saja' ? 'Litmas Saja' : 'Berakhir — Arsip';
   const baris = (label, nilai) => `<tr><td>${label}</td><td>${nilai}</td></tr>`;
   const litmasRows = (k.litmas || []).map(l => { const jl = jenisLitmasByKode(l.jenis_litmas); return `<tr><td>${esc(l.no_permintaan || '-')}${l.no_registrasi_litmas ? `<br>No. Reg Litmas: ${esc(l.no_registrasi_litmas)}` : ''}</td><td>${esc(jl ? jl.nama : (l.jenis_litmas || '-'))}</td><td>${esc(l.pemohon || '-')}</td><td>${fmtTgl(l.tgl_permintaan)}</td><td>${fmtTgl(l.deadline)}</td><td>${esc(l.status_tampilan || l.status || '-')}</td><td>${esc(l.rekomendasi || '—')}</td></tr>`; }).join('');
   const jadwalRows = (k.jadwal || []).map(j => `<tr><td>${esc(jenisJadwalLabel(j.jenis))}</td><td>${fmtTgl(j.tanggal)}</td><td>${esc(j.status || '-')}</td><td>${esc(j.keterangan || '-')}</td></tr>`).join('');
@@ -5326,7 +5333,7 @@ async function searchKlienPicker(prefix, diam) {
     if (sel) sel.innerHTML = '<option value="" selected>— Klik saran untuk memilih —</option>' + rows.map(k => `<option value="${k.id}">${esc(k.nama)} — ${esc(noRegTampil(k))}</option>`).join('');
     if (box) {
       box.innerHTML = rows.length
-        ? rows.map(k => { const label = k.nama + ' — ' + (noRegTampil(k) || '-'); return `<button type="button" class="klien-saran-item dd-item" role="option" onclick="pilihKlienSaran('${prefix}', ${k.id}, ${JSON.stringify(label).replace(/"/g, '&quot;')})"><b>${esc(k.nama)}</b> <span class="muted small">${esc(noRegTampil(k) || '-')}</span>${k.kategori ? ` <span class="muted small">• ${esc(k.kategori)}</span>` : ''}</button>`; }).join('')
+        ? rows.map(k => { const label = k.nama + ' — ' + (noRegTampil(k) || '-'); return `<button type="button" class="klien-saran-item dd-item" role="option" onclick="pilihKlienSaran('${prefix}', ${k.id}, ${JSON.stringify(label).replace(/"/g, '&quot;')})"><b>${esc(k.nama)}</b> <span class="muted small">${esc(noRegTampil(k) || '-')}</span>${k.kategori ? ` <span class="muted small">• ${esc(k.kategori)}</span>` : ''}${klienArsipBerakhirUI(k) ? ' <span class="badge slate">Berakhir — Arsip</span>' : ''}</button>`; }).join('')
         : `<div class="ss-kosong dd-kosong">${konteks ? 'Tidak ada klien Sedang Dibimbing yang cocok. Klien yang baru Litmas atau sudah Berakhir tidak tampil di sini — registrasi pembimbingan dulu.' : 'Klien tidak ditemukan.'}</div>`;
       box.classList.remove('hidden');
     }
@@ -6723,7 +6730,7 @@ async function loadBukuRegister() {
     const pr = $('#bukuPrint');
     if (pr) pr.innerHTML = `<h2>Buku Registrasi — ${esc(INST.nama)}</h2><p class="muted">Buku: ${esc(BUKU.buku ? bukuLabel(BUKU.buku) : 'Semua (3 buku)')} • Layanan: ${esc(BUKU.jenis_layanan || 'Semua')} • Periode: ${esc(BUKU.dari || '—')} s.d. ${esc(BUKU.sampai || '—')} • Dicetak ${new Date().toLocaleDateString('id-ID')}</p>
     <table class="print-table"><thead><tr><th>Buku</th><th>No. Urut</th><th>No Registrasi</th><th>Nama</th><th>Program</th><th>Keaktifan</th><th>PK</th><th>Tgl Mulai</th></tr></thead><tbody>
-    ${pg.rows.map(r => `<tr><td>${esc(bukuLabel(r.buku || r.kode_buku))}</td><td>${esc(r.no_urut_buku ?? '-')}</td><td>${esc(noRegTampil(r) || '-')}</td><td>${esc(r.nama)}</td><td>${esc(programLabel(r.jenis_program))}</td><td>${r.keaktifan === 'aktif' ? 'Sedang Dibimbing' : r.keaktifan === 'belum_aktif' ? 'Belum Dibimbing' : r.keaktifan === 'litmas_saja' ? 'Litmas Saja' : 'Berakhir'}</td><td>${esc(r.pk_nama || '-')}</td><td>${fmtTgl(r.tgl_mulai)}</td></tr>`).join('')}
+    ${pg.rows.map(r => `<tr><td>${esc(bukuLabel(r.buku || r.kode_buku))}</td><td>${esc(r.no_urut_buku ?? '-')}</td><td>${esc(noRegTampil(r) || '-')}</td><td>${esc(r.nama)}</td><td>${esc(programLabel(r.jenis_program))}</td><td>${r.keaktifan === 'aktif' ? 'Sedang Dibimbing' : r.keaktifan === 'belum_aktif' ? 'Belum Dibimbing' : r.keaktifan === 'litmas_saja' ? 'Litmas Saja' : 'Berakhir — Arsip'}</td><td>${esc(r.pk_nama || '-')}</td><td>${fmtTgl(r.tgl_mulai)}</td></tr>`).join('')}
     </tbody></table>`;
   } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat Buku Registrasi: ${esc(e.message)}</div>`; }
 }
@@ -6882,7 +6889,7 @@ async function loadLaporan() {
       .sort((a, b) => (b.aktif + b.berakhir) - (a.aktif + a.berakhir));
     const kecParts = (d.perKecamatan || []).map(k => ({ label: k.nama, aktif: k.aktif || 0, berakhir: k.berakhir || 0 }));
     const pkParts = (d.perPK || []).filter(p => p.jumlah > 0).map(p => ({ label: p.nama, value: p.jumlah }));
-    const subStacked = '<p class="hint" style="margin:0 0 10px">Emas = Sedang Dibimbing, navy = Berakhir.</p>';
+    const subStacked = '<p class="hint" style="margin:0 0 10px">Emas = Sedang Dibimbing, navy = Berakhir — Arsip (historis, tetap terhitung di Laporan).</p>';
     el.innerHTML = `
     <div class="grid" style="margin-top:6px">
       <div class="stat"><div class="stat-icon">${ico('users', 20)}</div><b data-count="${d.totalKlien}">0</b><span>Total klien</span><div class="stat-sub">${d.klienBaruBulanIni} baru bulan ini</div></div>
@@ -6893,31 +6900,31 @@ async function loadLaporan() {
     ${d.klienAktif != null ? `<div class="card" style="margin-top:16px"><h3>Keaktifan Klien</h3>
       <div class="table-wrap"><table><tbody>
         <tr><td>Sedang Dibimbing</td><td><b>${d.klienAktif}</b></td></tr>
-        <tr><td>Berakhir</td><td><b>${d.klienBerakhir}</b></td></tr>
-        <tr><td style="padding-left:24px" class="muted">di antaranya: Pembimbingan-berakhir</td><td><b>${d.klienPembimbinganBerakhir}</b></td></tr>
+        <tr><td>Berakhir — Arsip</td><td><b>${d.klienBerakhir}</b></td></tr>
+        <tr><td style="padding-left:24px" class="muted">di antaranya: Pembimbingan berakhir</td><td><b>${d.klienPembimbinganBerakhir}</b></td></tr>
         <tr><td style="padding-left:24px" class="muted">di antaranya: Bebas Murni</td><td><b>${d.klienBebasMurni}</b></td></tr>
         <tr><td>Belum Dibimbing</td><td><b>${d.klienBelumAktif}</b></td></tr>
         <tr><td>Litmas Saja (non-reintegrasi)</td><td><b>${d.klienLitmasSaja ?? '—'}</b></td></tr>
       </tbody></table></div>
       ${d.litmasRincian ? `<p class="hint" style="margin-top:10px">Litmas klien terdaftar pembimbingan: <b>${d.litmasRincian.terdaftar.baris}</b> baris / ${d.litmasRincian.terdaftar.klien} klien (${d.litmasRincian.terdaftar.masuk} Masuk • ${d.litmasRincian.terdaftar.selesai} Selesai) • Litmas-only: <b>${d.litmasRincian.litmas_only.baris}</b> baris / ${d.litmasRincian.litmas_only.klien} klien (${d.litmasRincian.litmas_only.masuk} Masuk • ${d.litmasRincian.litmas_only.selesai} Selesai)</p>` : ''}
-      <p class="hint">Sedang Dibimbing = ada SK/penetapan + berjalan. Berakhir = pernah dibimbing lalu berakhir / bebas murni. Belum Dibimbing = Litmas reintegrasi, belum pernah pembimbingan. Litmas Saja = Litmas non-reintegrasi, tidak masuk layanan bimbingan.</p></div>` : ''}
+      <p class="hint">Sedang Dibimbing = ada SK/penetapan + berjalan. Berakhir — Arsip = pernah dibimbing lalu berakhir / bebas murni, terarsip otomatis dan keluar dari hitungan aktif Beranda; di Laporan tetap terhitung historis. Belum Dibimbing = Litmas reintegrasi, belum pernah pembimbingan. Litmas Saja = Litmas non-reintegrasi, tidak masuk layanan bimbingan.</p></div>` : ''}
     <div class="grid-2" style="margin-top:16px">
       <div class="card" style="margin-bottom:0"><h3>Klien per Program</h3>${subStacked}${progParts.length ? stackedBarsHTML(progParts) : '<p class="muted">Belum ada data program.</p>'}</div>
       <div class="card" style="margin-bottom:0"><h3>Klien per Kecamatan</h3>${subStacked}${kecParts.length ? stackedBarsHTML(kecParts) : '<p class="muted">Belum ada data kecamatan.</p>'}</div>
     </div>
     ${isPK ? '' : `<div class="card" style="margin:16px 0 0"><h3>Klien per PK</h3>${pkParts.length ? barsHTML(pkParts, Math.max(...pkParts.map(p => p.value), 1)) : '<p class="muted">Belum ada klien yang ditugaskan ke PK.</p>'}</div>`}
     ${isPK ? `<div style="margin-top:16px"><div class="section-label" style="margin-top:0">Rekap per Program (beban kasus Anda)</div>
-        <div class="table-wrap"><table><thead><tr><th>Program</th><th>Sedang Dibimbing</th><th>Berakhir</th><th>Jumlah</th></tr></thead><tbody>${(d.perProgram || []).map(p => `<tr><td>${esc(programLabel(p.program))}</td><td>${p.aktif || 0}</td><td>${p.berakhir || 0}</td><td><b>${p.jumlah}</b></td></tr>`).join('') || '<tr><td colspan="4" class="muted">Belum ada data.</td></tr>'}</tbody></table></div>
-        <p class="hint" style="margin-top:8px">Jumlah = semua klien per program; grafik: Sedang Dibimbing vs Berakhir.</p></div>`
+        <div class="table-wrap"><table><thead><tr><th>Program</th><th>Sedang Dibimbing</th><th>Berakhir — Arsip</th><th>Jumlah</th></tr></thead><tbody>${(d.perProgram || []).map(p => `<tr><td>${esc(programLabel(p.program))}</td><td>${p.aktif || 0}</td><td>${p.berakhir || 0}</td><td><b>${p.jumlah}</b></td></tr>`).join('') || '<tr><td colspan="4" class="muted">Belum ada data.</td></tr>'}</tbody></table></div>
+        <p class="hint" style="margin-top:8px">Jumlah = semua klien per program termasuk arsip; grafik: Sedang Dibimbing vs Berakhir — Arsip.</p></div>`
     : `<div class="grid-2" style="margin-top:16px">
       <div><div class="section-label" style="margin-top:0">Rekap per Seksi</div>
         <div class="table-wrap"><table><tbody><tr><td>Bimbingan Klien Dewasa (BKD)</td><td><b>${(d.perSeksi || {}).BKD ?? '—'}</b></td></tr><tr><td>Bimbingan Klien Anak (BKA)</td><td><b>${(d.perSeksi || {}).BKA ?? '—'}</b></td></tr></tbody></table></div></div>
       <div><div class="section-label" style="margin-top:0">Rekap per Program</div>
-        <div class="table-wrap"><table><thead><tr><th>Program</th><th>Sedang Dibimbing</th><th>Berakhir</th><th>Jumlah</th></tr></thead><tbody>${(d.perProgram || []).map(p => `<tr><td>${esc(programLabel(p.program))}</td><td>${p.aktif || 0}</td><td>${p.berakhir || 0}</td><td><b>${p.jumlah}</b></td></tr>`).join('') || '<tr><td colspan="4" class="muted">Belum ada data.</td></tr>'}</tbody></table></div></div>
+        <div class="table-wrap"><table><thead><tr><th>Program</th><th>Sedang Dibimbing</th><th>Berakhir — Arsip</th><th>Jumlah</th></tr></thead><tbody>${(d.perProgram || []).map(p => `<tr><td>${esc(programLabel(p.program))}</td><td>${p.aktif || 0}</td><td>${p.berakhir || 0}</td><td><b>${p.jumlah}</b></td></tr>`).join('') || '<tr><td colspan="4" class="muted">Belum ada data.</td></tr>'}</tbody></table></div></div>
     </div>
     <div class="grid-2" style="margin-top:16px">
       <div><div class="section-label" style="margin-top:0">Rekap per Kecamatan</div>
-        <div class="table-wrap"><table><thead><tr><th>Kecamatan</th><th>Sedang Dibimbing</th><th>Berakhir</th><th>Jumlah</th></tr></thead><tbody>${(d.perKecamatan || []).map(k => `<tr><td>${esc(k.nama)}</td><td>${k.aktif || 0}</td><td>${k.berakhir || 0}</td><td><b>${k.jumlah}</b></td></tr>`).join('')}</tbody></table></div></div>
+        <div class="table-wrap"><table><thead><tr><th>Kecamatan</th><th>Sedang Dibimbing</th><th>Berakhir — Arsip</th><th>Jumlah</th></tr></thead><tbody>${(d.perKecamatan || []).map(k => `<tr><td>${esc(k.nama)}</td><td>${k.aktif || 0}</td><td>${k.berakhir || 0}</td><td><b>${k.jumlah}</b></td></tr>`).join('')}</tbody></table></div></div>
       <div><div class="section-label" style="margin-top:0">Rekap per PK</div>
         <div class="table-wrap"><table><tbody>${(d.perPK || []).map(p => `<tr><td>${esc(p.nama)}</td><td><b>${p.jumlah}</b></td></tr>`).join('') || '<tr><td colspan="2" class="muted">Belum ada data.</td></tr>'}</tbody></table></div></div>
     </div>`}
@@ -6938,9 +6945,9 @@ async function loadLaporan() {
     const pr = $('#lapPrint');
     if (pr) pr.innerHTML = `<p class="muted" style="margin:0">${esc(INST.nama_panjang)}</p><h2>${isPK ? 'Laporan Beban Kasus PK' : 'Laporan Bulanan'} — ${esc(d.bulan)}</h2><p class="muted">${isPK ? 'Beban Kasus: ' + esc((ME && ME.nama) || '') + ' • ' : ''}Dicetak ${new Date().toLocaleDateString('id-ID')}</p>
     <table class="print-table"><tbody>
-      <tr><td>Total klien</td><td><b>${d.totalKlien}</b></td></tr>
-      <tr><td>Keaktifan — Sedang Dibimbing / Berakhir / Belum Dibimbing / Litmas Saja</td><td><b>${d.klienAktif ?? '—'} / ${d.klienBerakhir ?? '—'} / ${d.klienBelumAktif ?? '—'} / ${d.klienLitmasSaja ?? '—'}</b></td></tr>
-      <tr><td>&nbsp;&nbsp;di antaranya Berakhir: Pembimbingan-berakhir / Bebas Murni</td><td><b>${d.klienPembimbinganBerakhir ?? '—'} / ${d.klienBebasMurni ?? '—'}</b></td></tr>
+      <tr><td>Total klien termasuk arsip</td><td><b>${d.totalKlien}</b></td></tr>
+      <tr><td>Keaktifan — Sedang Dibimbing / Berakhir — Arsip / Belum Dibimbing / Litmas Saja</td><td><b>${d.klienAktif ?? '—'} / ${d.klienBerakhir ?? '—'} / ${d.klienBelumAktif ?? '—'} / ${d.klienLitmasSaja ?? '—'}</b></td></tr>
+      <tr><td>&nbsp;&nbsp;di antaranya Berakhir — Arsip: Pembimbingan berakhir / Bebas Murni</td><td><b>${d.klienPembimbinganBerakhir ?? '—'} / ${d.klienBebasMurni ?? '—'}</b></td></tr>
       <tr><td>Klien baru bulan ini</td><td><b>${d.klienBaruBulanIni}</b></td></tr>
       ${isPK ? '' : `<tr><td>Seksi BKD / BKA</td><td><b>${(d.perSeksi || {}).BKD ?? '—'} / ${(d.perSeksi || {}).BKA ?? '—'}</b></td></tr>`}
       <tr><td>Litmas masuk / diproses / selesai</td><td><b>${d.litmas.masuk} / ${d.litmas.diproses} / ${d.litmas.selesai}</b></td></tr>
@@ -6948,8 +6955,8 @@ async function loadLaporan() {
       <tr><td>Pelanggaran bulan ini</td><td><b>${d.pelanggaranBulanIni}</b></td></tr>
       <tr><td>Klien selesai bulan ini</td><td><b>${d.selesaiBulanIni}</b></td></tr>
     </tbody></table>
-    <h3>Per Program</h3><table class="print-table"><thead><tr><th>Program</th><th>Sedang Dibimbing</th><th>Berakhir</th><th>Jumlah</th></tr></thead><tbody>${(d.perProgram || []).map(p => `<tr><td>${esc(programLabel(p.program))}</td><td>${p.aktif || 0}</td><td>${p.berakhir || 0}</td><td><b>${p.jumlah}</b></td></tr>`).join('')}</tbody></table>
-    ${isPK ? '' : `<h3>Per Kecamatan</h3><table class="print-table"><thead><tr><th>Kecamatan</th><th>Sedang Dibimbing</th><th>Berakhir</th><th>Jumlah</th></tr></thead><tbody>${(d.perKecamatan || []).map(k => `<tr><td>${esc(k.nama)}</td><td>${k.aktif || 0}</td><td>${k.berakhir || 0}</td><td><b>${k.jumlah}</b></td></tr>`).join('')}</tbody></table>`}
+    <h3>Per Program</h3><table class="print-table"><thead><tr><th>Program</th><th>Sedang Dibimbing</th><th>Berakhir — Arsip</th><th>Jumlah</th></tr></thead><tbody>${(d.perProgram || []).map(p => `<tr><td>${esc(programLabel(p.program))}</td><td>${p.aktif || 0}</td><td>${p.berakhir || 0}</td><td><b>${p.jumlah}</b></td></tr>`).join('')}</tbody></table>
+    ${isPK ? '' : `<h3>Per Kecamatan</h3><table class="print-table"><thead><tr><th>Kecamatan</th><th>Sedang Dibimbing</th><th>Berakhir — Arsip</th><th>Jumlah</th></tr></thead><tbody>${(d.perKecamatan || []).map(k => `<tr><td>${esc(k.nama)}</td><td>${k.aktif || 0}</td><td>${k.berakhir || 0}</td><td><b>${k.jumlah}</b></td></tr>`).join('')}</tbody></table>`}
     <p class="muted small">Rekap administratif; keputusan hukum tetap pejabat berwenang.</p>`;
   } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat laporan: ${esc(e.message)}</div>`; }
 }
@@ -9467,7 +9474,7 @@ function dashboardPerbaikanHTML(d) {
   return `<div class="card anim-in-2"><div class="card-head"><div><h3>Data Perlu Perbaikan</h3><p class="muted" style="margin:0">Baris impor yang tidak bisa diputuskan mesin — dibenahi dulu, baru diterapkan ke data.</p></div><button class="gold sm" onclick="show('perbaikan')">Buka →</button></div>
   <div class="grid" style="margin-top:6px">
     <div class="stat accent-amber"><div class="stat-icon">${ico('alert', 20)}</div><b data-count="${n}">0</b><span>Baris menunggu perbaikan</span><div class="stat-sub">Klien, Litmas &amp; Sidang TPP dari impor (total ${d.perbaikanTotal || 0})</div></div>
-    ${pk && bisaLihatPkKosong() ? `<div class="stat"><div class="stat-icon">${ico('users', 20)}</div><b data-count="${pk.klien || 0}">0</b><span>Klien tanpa PK</span><div class="stat-sub"><button class="linklike" onclick="bukaKlienPkKosong()">Penunjukan PK →</button></div></div>
+    ${pk && bisaLihatPkKosong() ? `<div class="stat"><div class="stat-icon">${ico('users', 20)}</div><b data-count="${pk.klien || 0}">0</b><span>Klien berjalan tanpa PK</span><div class="stat-sub">Tanpa arsip Berakhir • <button class="linklike" onclick="bukaKlienPkKosong()">Penunjukan PK →</button></div></div>
     <div class="stat"><div class="stat-icon">${ico('doc', 20)}</div><b data-count="${pk.litmas || 0}">0</b><span>Litmas tanpa PK</span><div class="stat-sub"><button class="linklike" onclick="bukaLitmasPkKosong()">Lihat Litmas →</button></div></div>` : ''}
   </div></div>`;
 }
@@ -9476,7 +9483,8 @@ function bukaLitmasPkKosong() { LITMAS.pk_kosong = '1'; LITMAS.page = 1; show('l
 // v1.25 — drill-down kartu Beranda (pola bukaKlienPkKosong): kartu bisa
 // diklik dan membuka tabel + filter yang sama dengan angka kartu.
 function bukaKlienKeaktifan(k) { KLIEN_FILTER.keaktifan = k || ''; KLIEN_FILTER.bebas_murni = ''; KLIEN_FILTER.akhir_30 = ''; KLIEN_FILTER.tanpa_tgl_mulai = ''; KLIEN_PAGE = 1; show('klien'); }
-function bukaKlienBebasMurni() { KLIEN_FILTER.keaktifan = 'berakhir'; KLIEN_FILTER.bebas_murni = '1'; KLIEN_FILTER.akhir_30 = ''; KLIEN_FILTER.tanpa_tgl_mulai = ''; KLIEN_PAGE = 1; show('klien'); }
+function bukaKlienArsip() { KLIEN_FILTER.keaktifan = 'arsip'; KLIEN_FILTER.bebas_murni = ''; KLIEN_FILTER.akhir_30 = ''; KLIEN_FILTER.tanpa_tgl_mulai = ''; KLIEN_PAGE = 1; show('klien'); }
+function bukaKlienBebasMurni() { KLIEN_FILTER.keaktifan = 'arsip'; KLIEN_FILTER.bebas_murni = '1'; KLIEN_FILTER.akhir_30 = ''; KLIEN_FILTER.tanpa_tgl_mulai = ''; KLIEN_PAGE = 1; show('klien'); }
 function bukaKlienAkhir30() { KLIEN_FILTER.akhir_30 = '1'; KLIEN_FILTER.keaktifan = ''; KLIEN_FILTER.bebas_murni = ''; KLIEN_FILTER.tanpa_tgl_mulai = ''; KLIEN_PAGE = 1; show('klien'); }
 function bukaKlienTanpaTglMulai() { KLIEN_FILTER.tanpa_tgl_mulai = '1'; KLIEN_FILTER.keaktifan = ''; KLIEN_FILTER.bebas_murni = ''; KLIEN_FILTER.akhir_30 = ''; KLIEN_PAGE = 1; show('klien'); }
 function bukaLitmasBerjalan() { LITMAS.berjalan = '1'; LITMAS.tahun = 'semua'; LITMAS.page = 1; show('litmas'); }

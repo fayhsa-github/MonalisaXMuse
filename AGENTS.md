@@ -5067,6 +5067,81 @@ yang aktif pembimbingan".
   paket; regresi v180/v191 + kunci APP_VERSION test lama
   v158-v191 disesuaikan.
 
+## Definisi v1.93 — Arsip Otomatis Klien Berakhir + Beranda Tanpa Arsip (APP_VERSION v1.93)
+
+Keputusan Fayhsa 17 Des 2026: "Klien yang berakhir bimbingan
+diarsipkan aja ya", ditambah di tengah paket: "info dashboard
+tidak terlihat banyak — arsip berakhir keluar hitungan aktif
+dashboard."
+1. **Arsip murni turunan, bukan salah input**: klien berstatus
+   turunan Berakhir (pernah dibimbing lalu berakhir, ATAU Bebas
+   Murni sebagai sub-hitungan di dalamnya) otomatis berlabel
+   "Berakhir — Arsip" (`arsip_berakhir` turunan keaktifan yang
+   sama, tanpa kolom/tombol manual baru, tanpa ubah/hapus data
+   massal, audit log tidak mencatat arsip turunan). BEDA dari
+   arsip salah input v1.34 (`arsip_pada`, soft-delete khusus
+   ADMIN_TU bisa pulih) — yang itu tidak berubah dan tidak
+   dicampur: arsip Berakhir adalah keadaan normal, riwayatnya
+   tetap utuh dan terbaca (Profil 360, kedudukan, Litmas,
+   penjamin, dokumen, timeline, Buku Registrasi, pencarian,
+   saran nama, cek nama klien lama/residivis).
+2. **Daftar kerja bersih**: Daftar Klien default hanya klien
+   berjalan (Sedang Dibimbing + Belum Dibimbing + Litmas Saja,
+   tanpa arsip) ditegakkan server dari partisi keaktifan scope
+   yang sama dengan Beranda/Laporan. Arsip ditemukan lewat
+   filter "Arsip Berakhir" (`?keaktifan=arsip`, alias lama
+   `berakhir` tetap jalan), "Semua termasuk arsip"
+   (`?keaktifan=semua`), dan pencarian nama/no registrasi
+   (termasuk picker episode baru). Badge "Berakhir — Arsip"
+   (+ Bebas Murni bila bebas murni) tampil di daftar arsip,
+   kepala Profil 360 (+ pemberitahuan arsip otomatis), picker,
+   Buku Registrasi, dan cetak laporan klien; klien berjalan
+   tidak berlabel arsip. Scope peran tidak berubah: PK hanya
+   arsip caseload-nya, Kepala baca-saja, tidak ada tombol
+   arsip/pulihkan manual baru untuk arsip Berakhir.
+3. **Hidup lagi alami**: episode/layanan baru yang sah untuk
+   klien yang sama (perkara baru/residivis lewat Registrasi)
+   membuat status turunannya bukan Berakhir lagi — label arsip
+   hilang otomatis dan klien kembali ke daftar berjalan, tanpa
+   tombol pulihkan. Gerbang picker/form existing tidak berubah:
+   form pembimbingan-pengawasan tetap hanya Sedang Dibimbing,
+   arsip tidak membuka layanan untuk klien berakhir dan tidak
+   menutup Registrasi membuat episode baru klien lama.
+4. **Beranda tanpa arsip di hitungan aktif**: kartu utama
+   Beranda kini "Klien berjalan" (Sedang + Belum + Litmas Saja)
+   dengan rincian berjalan; "Arsip Berakhir: N (termasuk Bebas
+   Murni: M) • Total termasuk arsip: T" tampil kecil terpisah
+   dan bisa diklik ke filter arsip. Dewasa vs Anak angka besar
+   = berjalan per kategori (arsip + total kecil terpisah),
+   donat keaktifan + grafik program Beranda hanya klien
+   berjalan, Rincian Litmas Beranda hanya Litmas klien berjalan.
+   Kartu aktif lain hanya pekerjaan berjalan: jadwal hari ini
+   manual, pengingat pengakhiran H-7 (hanya Sedang Dibimbing),
+   izin/pengawasan aktif, verifikasi pencabutan, dan klien
+   tanpa PK mengeluarkan klien arsip Berakhir; Agenda
+   (jadwal/akhir bimbingan/batas lapor diri/verifikasi
+   pencabutan) sama. Tenggat Litmas, antrean registrasi,
+   tugas baru, pipeline Monitoring (termasuk tahap Alur
+   Selesai), dan sidang yang episodenya benar-benar berjalan
+   tetap tampil — itu pekerjaan berjalan, bukan arsip.
+   `totalKlien`/`klienBerakhir` tetap dikirim apa adanya +
+   field baru `klienBerjalan`/`klienArsipBerakhir` satu sumber
+   partisi yang sama.
+5. **Sengaja tetap historis**: Laporan & Statistik (total,
+   keaktifan, per program/kecamatan/PK, rincian Litmas, cetak)
+   tetap menghitung arsip Berakhir berlabel "Berakhir — Arsip"
+   supaya rekonsiliasi historis tidak berubah; Peta wilayah
+   sama (total termasuk arsip berlabel jelas); Monitoring,
+   Registrasi, Tugas PK, menu modul (izin/pengawasan/dll.)
+   tidak disaring arsip — yang berubah hanya daftar kerja
+   default Klien + hitungan aktif Beranda/Agenda di atas.
+   Tanpa perubahan skema/matriks/status turunan; angka
+   historis tidak berubah hanya karena label arsip.
+   `APP_VERSION` v1.92 -> v1.93 satu sumber. Tanpa Playwright.
+- Uji: `node tools/test-v193.mjs` — hasil persis di laporan
+  paket; regresi v192 + kunci APP_VERSION test lama
+  v158-v192 disesuaikan.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari
