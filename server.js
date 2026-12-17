@@ -5328,6 +5328,20 @@ function migrateV180() {
   } catch (e) { console.log('Migrasi v1.80 dilewati:', e.message); }
 }
 migrateV180();
+// v1.95 — pengakhiran satu pintu "Akhiri Pembimbingan": catatan /
+// alasan rinci pengakhiran tersimpan di kolom sendiri (tadinya hanya
+// di log aktivitas, padahal Profil 360 sudah membacanya). Idempoten;
+// baris lama NULL, data historis tidak diubah.
+function migrateV195() {
+  try {
+    const cols = db.prepare('PRAGMA table_info(klien)').all().map(c => c.name);
+    if (cols.length && !cols.includes('catatan_pengakhiran')) {
+      db.exec('ALTER TABLE klien ADD COLUMN catatan_pengakhiran TEXT');
+      console.log('Migrasi v1.95: klien.catatan_pengakhiran ditambahkan');
+    }
+  } catch (e) { console.log('Migrasi v1.95 dilewati:', e.message); }
+}
+migrateV195();
 // v1.85 — nomor registrasi Litmas final ber-tahun
 // (WP.10.PAS.8/PK.07.01/XXX/2026, Fayhsa 17 Des 2026): kolom baru
 // litmas.no_registrasi_litmas, diisi PK di Tugas Saya sesudah
@@ -6756,9 +6770,16 @@ function bebasMurniUntukKlien(klienId) {
 // v1.22 — pengakhiran menutup SEMUA kedudukan Aktif klien (satu tempat;
 // dipakai POST /api/klien/:id/pengakhiran). String-kan id (pola v1.20.1:
 // kedudukan_hukum.klien_id TEXT di DB snapshot).
-function tutupKedudukanAktif(klienId) {
-  try { db.prepare("UPDATE kedudukan_hukum SET status='Selesai' WHERE arsip_pada IS NULL AND klien_id IN (CAST(? AS TEXT), CAST(? AS TEXT)||\'.0\') AND status='Aktif'").run(sid(klienId), sid(klienId)); }
-  catch (e) { console.log('v1.22 tutupKedudukanAktif dilewati:', e.message); }
+function tutupKedudukanAktif(klienId, statusTutup, tglAkhir) {
+  // v1.95 — status penutupan mengikuti alasan pengakhiran satu pintu
+  // (Cabut -> Dicabut, Pindah -> Dipindah, selain itu Selesai) dan
+  // tanggal akhirnya = tanggal pengakhiran; pemanggil lama tanpa
+  // argumen tetap Selesai tanpa mengubah tgl_akhir.
+  const st = ['Selesai', 'Dicabut', 'Dipindah'].includes(statusTutup) ? statusTutup : 'Selesai';
+  try {
+    if (tglAkhir) db.prepare("UPDATE kedudukan_hukum SET status=?, tgl_akhir=? WHERE arsip_pada IS NULL AND klien_id IN (CAST(? AS TEXT), CAST(? AS TEXT)||'.0') AND status='Aktif'").run(st, tglAkhir, sid(klienId), sid(klienId));
+    else db.prepare("UPDATE kedudukan_hukum SET status=? WHERE arsip_pada IS NULL AND klien_id IN (CAST(? AS TEXT), CAST(? AS TEXT)||'.0') AND status='Aktif'").run(st, sid(klienId), sid(klienId));
+  } catch (e) { console.log('v1.22 tutupKedudukanAktif dilewati:', e.message); }
 }
 // ---------- Validasi dasar hukum + jembatan finalisasi (v1.22, §3.7/§4.1) ----------
 const DASAR_HUKUM_JENIS = ['SK_REINTEGRASI', 'PENETAPAN_HAKIM', 'PUTUSAN_HAKIM', 'SK_PB', 'LAINNYA'];
@@ -8660,6 +8681,14 @@ function buatKlienInternal(payload, user, opsi = {}) {
   // (temuan audit v1.24: 579 klien impor/daftar tersimpan 'Registrasi'
   // padahal turunannya aktif).
   b.status = opsi.statusKlien || 'Registrasi';
+  // v1.95 — risiko satu sumber dari isian PK saat daftar Sidang TPP
+  // (keputusan Fayhsa 17 Des 2026): klien baru hasil registrasi
+  // TIDAK membawa asesmen_risiko kiriman/bawaan (dulu wizard mengisi
+  // 'Rendah' tanpa asesmen) — kosong = Belum dinilai sampai PK
+  // memilih tingkat risiko saat mendaftarkan peserta Sidang TPP.
+  // Jalur historis (perbaikan/impor data lama) tetap menghormati
+  // nilai tersimpan dari file sebagai nilai terakhir yang ada.
+  if (!opsi.historis) b.asesmen_risiko = null;
   // v1.3 koreksi SE 208/PAS-147 — Buku Registrasi 3 buku: kode dari kategori +
   // usia (Anak <12 thn -> ANAK_LT12); no_urut = COUNT buku itu + 1.
   // v1.36 — buku diselaraskan dengan kode nomor resmi: AB (termasuk
@@ -9040,9 +9069,10 @@ function klienDetail(k, user) {
     ...[...kedudukan].reverse().map(x => ({ id: x.pk_id, nama: x.pk_nama || namaUserDetail(x.pk_id) })),
   ];
   const pkEfektifDetail = pkKandidatDetail.find(x => x.nama) || { id: null, nama: null };
-  // v1.80 — risiko badge: asesmen klien; bila kosong, risiko peserta
-  // Sidang TPP terakhir / klasifikasi risiko terakhir (risiko lama
-  // tetap terbaca, tidak dihapus).
+  // v1.80+v1.95 — risiko badge satu sumber: asesmen klien (isian
+  // daftar Sidang TPP terakhir / nilai lama tersimpan); bila kosong,
+  // risiko peserta Sidang TPP terakhir. Klasifikasi fase bukan
+  // sumber badge (riwayat re-assessment saja).
   const normalRisikoDetail = (v) => {
     const m = String(v || '').match(/tinggi|sedang|rendah/i);
     return m ? m[0].charAt(0).toUpperCase() + m[0].slice(1).toLowerCase() : null;
@@ -9056,12 +9086,10 @@ function klienDetail(k, user) {
       if (sk) risikoTampilDetail = normalRisikoDetail(sk.tingkat_risiko);
     } catch (e) { /* kolom belum ada di DB sangat lama */ }
   }
-  if (!risikoTampilDetail) {
-    try {
-      const kr = db.prepare('SELECT tingkat FROM klasifikasi_risiko WHERE klien_id=? ORDER BY id DESC LIMIT 1').get(id);
-      if (kr) risikoTampilDetail = normalRisikoDetail(kr.tingkat);
-    } catch (e) { /* abaikan */ }
-  }
+  // v1.95 — klasifikasi re-assessment fase TIDAK lagi menjadi
+  // cadangan badge risiko: sumber badge hanya asesmen_risiko
+  // (isian daftar Sidang TPP terakhir / nilai lama tersimpan).
+  // Riwayat klasifikasi tetap terbaca di menu Fase/Profil 360.
   return {
     ...k,
     // v1.59 — foto terbaru + riwayat nomor HP + hak aksi pemakai ini
@@ -9725,6 +9753,19 @@ app.put('/api/klien/:id/kedudukan/:kid', requireAuth, requireRegistrasi(), (req,
   if (status !== ked.status && (!alasanStatus || !String(alasanStatus).trim())) {
     return res.status(400).json({ error: 'Mengubah status kedudukan wajib alasan koreksi — status layanan berubah otomatis mengikuti aktivitas, penutupan/pengaktifan manual harus beralasan.' });
   }
+  // v1.95 — pengakhiran SATU PINTU "Akhiri Pembimbingan" (keputusan
+  // Fayhsa 17 Des 2026): menutup kedudukan yang sedang berjalan
+  // (Aktif -> Selesai/Dicabut/Dipindah) untuk episode pembimbingan
+  // atau klien Sedang Dibimbing tidak lagi lewat endpoint ini —
+  // diarahkan ke pengakhiran resmi supaya alasan/tanggal/riwayat
+  // satu tempat dan status Berakhir -> Arsip turunan konsisten.
+  // Endpoint tetap hidup untuk koreksi riwayat yang sudah tertutup
+  // (Selesai<->Dicabut/Dipindah beralasan), ubah tgl_akhir, dan
+  // reaktivasi ber-SK di bawah — data historis tidak rusak.
+  if (ked.status === 'Aktif' && status !== 'Aktif'
+    && (episodePembimbingan(ked) || klienSedangDibimbing(k.id))) {
+    return res.status(409).json({ error: 'Pembimbingan diakhiri satu pintu lewat "Akhiri Pembimbingan" di Profil Klien 360 — penutupan kedudukan terpisah sudah tidak dipakai.' });
+  }
   // Riwayat manual (Catat Riwayat Kedudukan) tidak bisa diaktifkan
   // jadi layanan berjalan — itu jalan belakang melewati Assign
   // Layanan (tanpa catatan kerja/alur/Monitoring). Satu-satunya
@@ -9922,14 +9963,26 @@ app.post('/api/klien/:id/pengakhiran', requireAuth, requireRoles('KEPALA', 'KASI
   const b = req.body || {};
   if (!b.alasan || !['Selesai', 'Cabut', 'Meninggal', 'Pindah'].includes(b.alasan)) return res.status(400).json({ error: 'alasan harus Selesai, Cabut, Meninggal, atau Pindah' });
   if (b.alasan === 'Meninggal' && !(b.catatan || '').trim()) return res.status(400).json({ error: 'Pengakhiran karena Meninggal wajib disertai catatan (surat pemberitahuan Penjamin/Keluarga)' });
-  // v1.58 — pengakhiran karena pencabutan hanya klien Sedang
-  // Dibimbing; Selesai/Meninggal/Pindah adalah penutupan administratif.
-  if (b.alasan === 'Cabut' && tolakBelumTerdaftar(res, k.id, 'pencabutan')) return;
+  // v1.95 — satu pintu: pengakhiran hanya klien Sedang Dibimbing,
+  // alasan apa pun (Selesai/Cabut/Meninggal/Pindah — gabungan alasan
+  // pintu kedudukan lama Dicabut/Dipindah). Klien belum/berakhir
+  // tidak bisa diakhiri lagi dari sini.
+  if (tolakBelumTerdaftar(res, k.id, 'pengakhiran pembimbingan')) return;
   const tgl = b.tgl_pengakhiran || hariIniLocal();
-  db.prepare("UPDATE klien SET status='Selesai', alasan_pengakhiran=?, tgl_pengakhiran=?, updated_at=datetime('now','localtime') WHERE id=?").run(b.alasan, tgl, k.id);
-  // v1.22 — pengakhiran menutup Alur B: kedudukan Aktif episode itu ikut
-  // Selesai (satu tempat: tutupKedudukanAktif).
-  tutupKedudukanAktif(k.id);
+  if (!tglISOValid(String(tgl).slice(0, 10))) return res.status(400).json({ error: 'Tanggal pengakhiran tidak valid — pakai format tanggal yang benar.' });
+  const catatanAkhir = String(b.catatan || '').trim() || null;
+  try {
+    db.prepare("UPDATE klien SET status='Selesai', alasan_pengakhiran=?, tgl_pengakhiran=?, catatan_pengakhiran=?, updated_at=datetime('now','localtime') WHERE id=?").run(b.alasan, tgl, catatanAkhir, k.id);
+  } catch (e) { // DB sangat lama tanpa kolom catatan (migrasi v1.95 belum jalan)
+    db.prepare("UPDATE klien SET status='Selesai', alasan_pengakhiran=?, tgl_pengakhiran=?, updated_at=datetime('now','localtime') WHERE id=?").run(b.alasan, tgl, k.id);
+  }
+  // v1.22+v1.95 — pengakhiran menutup semua kedudukan Aktif klien
+  // dengan status mengikuti alasan (Cabut->Dicabut, Pindah->Dipindah,
+  // Selesai/Meninggal->Selesai) + tgl_akhir = tanggal pengakhiran,
+  // sehingga turunan Berakhir -> "Berakhir — Arsip" (v1.93) konsisten.
+  tutupKedudukanAktif(k.id,
+    b.alasan === 'Cabut' ? 'Dicabut' : b.alasan === 'Pindah' ? 'Dipindah' : 'Selesai',
+    String(tgl).slice(0, 10));
   logAkt(k.id, req.user.id, 'Pengakhiran klien', `Pengakhiran: ${b.alasan} (${tgl})` + (b.catatan ? ` — ${b.catatan}` : ''));
   res.json({ ok: true });
 });
@@ -12938,8 +12991,16 @@ function formPesertaSidangV177(b, l) {
     tingkat_risiko_tidak_sah: !!risikoTeks && !risikoCocok,
   };
 }
+// v1.95 — risiko satu sumber: nilai badge klien (asesmen_risiko,
+// ditulis isian daftar Sidang TPP terakhir) dinormalkan untuk
+// snapshot pengawasan/prefill klasifikasi. Kosong = Belum dinilai.
+function risikoBadgeKlienV195(k) {
+  const m = String((k && k.asesmen_risiko) || '').match(/tinggi|sedang|rendah/i);
+  return m ? m[0].charAt(0).toUpperCase() + m[0].slice(1).toLowerCase() : null;
+}
 // v1.80 — simpan risiko peserta ke klien supaya badge Profil 360 /
 // Daftar Klien ikut pilihan PK; tanpa pilihan, risiko lama utuh.
+// v1.95 — ini satu-satunya penulis badge risiko untuk data baru.
 function simpanRisikoPesertaSidangV180(l, form) {
   if (!l || !form || !form.tingkat_risiko) return;
   try {
@@ -17288,12 +17349,10 @@ function pastikanCatatanKerjaLayanan(k, b, jenisLayanan, program, kedudukanId, u
         db.prepare('UPDATE pengawasan SET kedudukan_id=?, pk_id=COALESCE(?,pk_id) WHERE id=?').run(sid(kedudukanId), pkId, row.id);
         hasil.pengawasan_id = row.id;
       } else {
-        let risiko = bersih(b.risiko_saat);
-        if (!risiko) {
-          const klas = db.prepare('SELECT tingkat FROM klasifikasi_risiko WHERE klien_id=? ORDER BY id DESC LIMIT 1').get(k.id);
-          if (klas) risiko = klas.tingkat;
-          else if (k.asesmen_risiko) { const m = String(k.asesmen_risiko).match(/tinggi|sedang|rendah/i); if (m) risiko = m[0].charAt(0).toUpperCase() + m[0].slice(1).toLowerCase(); }
-        }
+        // v1.95 — snapshot risiko pengawasan mengikuti badge satu
+        // sumber (isian daftar Sidang TPP terakhir); kiriman
+        // risiko_saat/klasifikasi fase tidak menjadi sumber lain.
+        const risiko = risikoBadgeKlienV195(k);
         const info = db.prepare('INSERT INTO pengawasan (klien_id,kedudukan_id,jenis_pengawasan,judul,risiko_saat,tgl_mulai,pk_id,created_by) VALUES (?,?,?,?,?,?,?,?)')
           .run(sid(k.id), sid(kedudukanId), b.jenis_pengawasan || 'Berkala', bersih(b.judul_pengawasan) || jenisLayanan, risiko, b.tgl_mulai || hariIniLocal(), pkId, sid(userId));
         hasil.pengawasan_id = info.lastInsertRowid;
@@ -20706,7 +20765,7 @@ app.post('/api/pengawasan', requireAuth, (req, res) => {
      catatan_hasil,laporan_pengawasan,status,pk_id,created_by)
     VALUES (?,?, ?,?,?,?,?,?,?,?, 'Aktif',?,?)`)
     .run(sid(k.id), null, String(b.program).toUpperCase(), b.jenis_pengawasan, judul,
-      ['Rendah', 'Sedang', 'Tinggi'].includes(b.risiko_saat) ? b.risiko_saat : null,
+      risikoBadgeKlienV195(k), // v1.95 snapshot badge Sidang TPP terakhir, bukan isian form
       b.tgl_mulai, b.tgl_akhir,
       String(b.hasil_pengawasan || b.catatan_hasil || '').trim() || null,
       String(b.laporan_pengawasan || '').trim() || null,
@@ -21051,7 +21110,10 @@ app.get('/api/klien/:id/tahap', requireAuth, (req, res) => {
   // RIWAYAT yang disetujui (tahap_tpp, informatif): tidak lagi menimpa
   // tampilan tahap dan tidak lagi menulis klien.tahap_bimbingan.
   const tppTerakhir = transisi.find(t => t.status === 'SELESAI') || null;
-  res.json({ ...hitung, tahap_berikutnya: berikutnya, batas_tahap_berikutnya: batasBerikutnya, perlu_transisi: perluTransisi, klasifikasi_terakhir: klas, transisi, tahap_tpp: tppTerakhir ? { tahap: tppTerakhir.tahap_ke, tanggal: tppTerakhir.tgl_transisi } : null });
+  // v1.95 — asesmen_risiko = badge satu sumber (daftar Sidang TPP
+  // terakhir) untuk prefill klasifikasi re-assessment; klasifikasi
+  // itu sendiri riwayat fase, tidak menulis balik badge.
+  res.json({ ...hitung, asesmen_risiko: risikoBadgeKlienV195(k), tahap_berikutnya: berikutnya, batas_tahap_berikutnya: batasBerikutnya, perlu_transisi: perluTransisi, klasifikasi_terakhir: klas, transisi, tahap_tpp: tppTerakhir ? { tahap: tppTerakhir.tahap_ke, tanggal: tppTerakhir.tgl_transisi } : null });
 });
 app.get('/api/klien/:id/klasifikasi', requireAuth, (req, res) => {
   const k = getKlienFor(req.user, req.params.id);

@@ -28,9 +28,9 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v1.93',
+cek('APP_VERSION tepat satu definisi = v1.95',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.93';"));
+  && app.includes("const APP_VERSION = 'v1.95';"));
 cek('definisi v1.75 di AGENTS.md sebelum Sebelum push',
   agents.indexOf('## Definisi v1.75') >= 0
   && agents.indexOf('## Definisi v1.75') < agents.indexOf('## Sebelum push')
@@ -77,6 +77,7 @@ cek('ketiga fungsi seksi bergerbang di awal fungsi',
     const fmtTgl = (x) => x || '-';
     const tanggalPengingatH7 = (x) => x;
     function klienSedangDibimbingUI(k) { return !!k && k.keaktifan === 'aktif'; }
+    function bisaPengakhiranUI() { return true; } // v1.95 gerbang peran tombol satu pintu
     ${ambil('function pelimpahanSectionHTML(k)', 'async function openPelimpahanModal')}
     ${ambil('function pengakhiranSectionHTML(k)', 'function openPengakhiranModal')}
     ${ambil('function pernyataanSectionHTML(k)', 'async function savePernyataan')}
@@ -178,7 +179,7 @@ try {
   const rApp = await fetch(sv.base + '/app.js');
   const isiApp = await rApp.text();
   cek('app.js tersaji v1.75 tanpa permukaan cetak pernyataan',
-    rApp.ok && isiApp.includes("const APP_VERSION = 'v1.93';")
+    rApp.ok && isiApp.includes("const APP_VERSION = 'v1.95';")
     && !isiApp.includes('cetakPernyataan') && !/Cetak Surat Pernyataan/i.test(isiApp)
     && !isiApp.includes('pernyataanPrint'));
   const reg = await login(sv.base, 'kasubsi_reg', 'reg123');

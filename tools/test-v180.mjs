@@ -6,7 +6,7 @@
 // tidak tampil, Periode + Program & Pembimbingan hanya Sedang
 // Dibimbing, risiko dipilih saat daftar Sidang TPP tersimpan +
 // badge Profil, kedudukan Litmas berlabel progres Litmas bukan
-// Aktif, Akhiri Kedudukan hanya klien aktif, Tugas PK terkait
+// Aktif, pengakhiran satu pintu (v1.95), Tugas PK terkait
 // berlabel progres Litmas bukan Selesai sebelum final Srikandi.
 // Tanpa Playwright: statis + unit helper asli + server sandbox.
 // Jalankan dari root salinan uji: node tools/test-v180.mjs
@@ -32,9 +32,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v1.93',
+cek('APP_VERSION tepat satu definisi = v1.95',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.93';"));
+  && app.includes("const APP_VERSION = 'v1.95';"));
 cek('definisi v1.80 di AGENTS.md sesudah v1.79, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.80') > agents.indexOf('## Definisi v1.79')
   && agents.indexOf('## Definisi v1.80') < agents.indexOf('## Sebelum push'));
@@ -151,8 +151,9 @@ const segKed = app.slice(app.indexOf('function kedudukanSectionHTML(k)'),
   app.indexOf('/* ---------- v1.34: Ubah Assign Layanan'));
 cek('keterangan Riwayat Kedudukan Hukum dihapus',
   !segKed.includes('Layanan baru lewat wizard Registrasi'));
-cek('Akhiri Kedudukan hanya klien Sedang Dibimbing',
-  segKed.includes("${k.keaktifan === 'aktif' && x.status !== 'Selesai' ? `<button class=\"ghost sm\" onclick=\"openTutupKedudukanModal"));
+cek('pengakhiran satu pintu v1.95: tanpa tombol kedudukan terpisah',
+  !segKed.includes('openTutupKedudukanModal') && !app.includes('Akhiri Kedudukan')
+  && app.includes('>Akhiri Pembimbingan</button>'));
 cek('kedudukan Litmas berlabel progres server, bukan Aktif',
   app.includes('x.status_label_turunan') && srv.includes('function labelProgresLitmasV180(l)')
   && srv.includes('status_label_turunan:'));

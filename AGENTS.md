@@ -5142,6 +5142,129 @@ dashboard."
   paket; regresi v192 + kunci APP_VERSION test lama
   v158-v192 disesuaikan.
 
+## Definisi v1.94 — Audit Tumpang Tindih: Label Satu Pintu (APP_VERSION v1.94)
+Audit keseluruhan permintaan Fayhsa 17 Des 2026 18:42 WIB
+("audit-audit lagi ya, pelan-pelan kalo ada yang tumpang tindih
+tombol dimana aja ada satu tujuan atau isian yang double di menu
+yang beda kasi tau ya, audit keseluruhan dan kembangkan pelan2
+menyeluruh ya"). Laporan lengkap temuan bernomor + daftar
+keputusan: `~/workspace/audit-tumpang-tindih-monalisa-2026-12-17.md`
+(di luar repo). Paket v1.94 hanya perbaikan aman tanpa mengubah
+aturan bisnis/role/alur; temuan yang butuh keputusan Fayhsa
+(menghapus menu/fitur, mengubah alur) TIDAK dikerjakan.
+1. **Satu pintu wizard, satu nama.** Tombol membuka Wizard
+   Registrasi kosong (`registrasi-wizard {fresh:true}`) tadinya
+   berlabel empat nama untuk tujuan yang sama persis: "+ Registrasi
+   Klien" (Beranda, Daftar Klien), "+ Registrasi Baru" (Registrasi),
+   "Assign Layanan (Wizard Registrasi)"/"Assign Layanan"
+   (Pendampingan Anak, Pembimbingan/After Care, tab Pendampingan
+   Profil 360), dan "Penunjukan PK" (baris Daftar Klien + baris
+   Data Perlu Perbaikan — menyesatkan: membuka wizard kosong, bukan
+   menunjuk PK klien baris itu). Semua kini "+ Registrasi Baru"
+   dengan title yang sama ("Wizard Registrasi: data klien,
+   penjamin, assign layanan, penunjukan PK"). Perilaku/gerbang
+   peran tidak berubah; konteks klien baris tetap tidak terbawa
+   (perbaikan konteks = keputusan terpisah di laporan audit).
+2. **Satu modal Catat Pelanggaran.** Modal kembar
+   `openPelanggaranModal` (Profil 360) dan
+   `openPelanggaranAddModal` (menu Pelanggaran & Pencabutan) —
+   isian/endpoint/validasi sama, beda hanya pilih klien vs klien
+   tetap — disatukan jadi `openPelanggaranModal(kid, asal)` +
+   `submitPelanggaran(kid, asal)`; sesudah simpan kembali ke
+   permukaan asal seperti sebelumnya.
+3. **Satu daftar field perkara.** Daftar field modal Ubah Data
+   Perkara (`FIELD_PERKARA_MODAL_V157` +
+   `FIELD_PERKARA_TAMBAHAN_MODAL_V157`) tadinya daftar kembar
+   manual dari daftar Assign Layanan
+   (`FIELD_PERKARA_*_LAYANAN_V168`); kini diturunkan (`map`) dari
+   daftar Assign itu, bentuk [field, label, tipe, contoh] sama
+   persis. Pintu koreksi Profil 360 tetap ada (keputusan
+   menghapusnya = daftar keputusan audit).
+4. **Label status/istilah seragam.** Filter status Tugas Saya +
+   Tugas PK tidak lagi menampilkan kode mentah BARU/DIPROSES/
+   SELESAI (label "Tugas Baru/Diproses/Selesai", nilai filter
+   tetap); toast status tugas sama. Sisa istilah "klien aktif"
+   pada tampilan (tooltip Peta, peringatan beban PK di Laporan &
+   Monitoring) menjadi "klien Sedang Dibimbing" selaras label
+   keaktifan lain; istilah alur "registrasi klien aktif (B1)"
+   tidak diubah. Status pengiriman Srikandi di tab Litmas
+   Profil 360 tidak lagi kode mentah (SELESAI/MENUNGGU_TTD) —
+   memakai `finalisasiBadge` yang sama dengan modal Tugas Saya.
+   Dua tombol "🖨 Cetak Laporan Pengawasan" yang isinya beda
+   dibedakan labelnya: "Cetak Rekap Pengawasan" (Laporan &
+   Statistik) vs "Cetak Laporan Pengawasan Klien Ini" (detail
+   Pengawasan); cetak ILN tetap. Tombol "Monitoring" di
+   Bimbingan Kerja menjadi "Monitoring Penempatan" supaya tidak
+   tertukar menu Monitoring.
+Tanpa perubahan server/skema/API/matriks/data; murni
+`public/app.js`. `APP_VERSION` v1.93 -> v1.94 satu sumber.
+Tanpa Playwright.
+- Uji: `node tools/test-v194.mjs` — hasil persis di laporan
+  paket; regresi v193/v192/v191 + kunci APP_VERSION test lama
+  v158-v193 disesuaikan, kunci label wizard test-v148
+  disesuaikan ke "+ Registrasi Baru".
+
+## Definisi v1.95 — Pengakhiran Satu Pintu + Risiko Satu Sumber Sidang TPP (APP_VERSION v1.95)
+Keputusan Fayhsa 17 Des 2026 18:50–18:51 WIB atas temuan audit
+tumpang tindih A3 + B5 (`~/workspace/audit-tumpang-tindih-monalisa-2026-12-17.md`):
+pengakhiran satu pintu bernama "Akhiri Pembimbingan", dan risiko
+klien ikut isian PK pas daftar Sidang TPP saja (usulan klasifikasi
+Profil 360 sebagai sumber badge ditolak Fayhsa).
+1. **Pengakhiran satu pintu.** Tombol/modal "Akhiri Kedudukan" per
+   baris kedudukan di Profil 360 dihapus dari seluruh permukaan;
+   satu-satunya pintu adalah seksi Pengakhiran "Akhiri
+   Pembimbingan" (`POST /api/klien/:id/pengakhiran`), hanya klien
+   Sedang Dibimbing (semua alasan; dulu Selesai/Meninggal/Pindah
+   boleh klien apa pun) dan hanya peran existing v1.47
+   (Kepala/Kasi/Kasubsi Registrasi/Admin TU — tombol UI kini
+   mengikuti gerbang yang sama, PK/Operator Registrasi tidak
+   melihatnya). Alasan gabungan kedua pintu lama: Selesai
+   (masa berakhir) / Cabut (dicabut) / Meninggal / Pindah
+   (dipindah) + catatan/alasan rinci yang kini tersimpan di
+   `klien.catatan_pengakhiran` (migrasi v1.95 idempoten, baris
+   lama NULL; tadinya hanya log aktivitas). Pengakhiran menutup
+   semua kedudukan Aktif dengan status mengikuti alasan
+   (Cabut→Dicabut, Pindah→Dipindah, Selesai/Meninggal→Selesai)
+   dan `tgl_akhir` = tanggal pengakhiran, tercatat aktivitas +
+   audit log; status turunan Berakhir → label "Berakhir — Arsip"
+   otomatis v1.93 tetap bekerja, riwayat utuh.
+2. **Endpoint kedudukan lama diarahkan, tidak dimatikan.**
+   `PUT /api/klien/:id/kedudukan/:kid` menolak 409 menutup
+   kedudukan Aktif episode pembimbingan / klien Sedang Dibimbing
+   (arahan ke "Akhiri Pembimbingan"), supaya tidak ada jalan
+   belakang mengakhiri pembimbingan tanpa pengakhiran resmi.
+   Endpoint tetap hidup untuk koreksi riwayat yang sudah tertutup
+   (Selesai↔Dicabut/Dipindah beralasan Registrasi), ubah
+   `tgl_akhir`, dan reaktivasi PB/CB/CMB ber-SK sah — data
+   historis tidak rusak dan tidak diubah massal.
+3. **Risiko satu sumber: isian daftar Sidang TPP.** Nilai tingkat
+   risiko yang dipilih PK saat mendaftarkan peserta Sidang TPP
+   (ketiga pintu pendaftaran existing v1.80) menjadi sumber
+   kebenaran badge Daftar Klien + Profil 360 lewat
+   `klien.asesmen_risiko`; tanpa pilihan, nilai tersimpan
+   terakhir tetap tampil sampai pendaftaran sidang baru
+   memperbaruinya. Bawaan 'Rendah' wizard dihapus: klien baru
+   registrasi tidak membawa `asesmen_risiko` kiriman (server
+   mengosongkan jalur non-historis) dan tampil "Risiko Belum
+   dinilai" (badge + Profil 360 + cetak) sampai dinilai di
+   sidang. Nilai lama tersimpan (termasuk hasil impor/perbaikan
+   historis) tidak dihapus/ditimpa massal.
+4. **Input risiko lain bukan sumber badge.** Klasifikasi Fase/
+   Profil 360 tetap riwayat re-assessment transisi tahap,
+   terisi awal dari risiko Sidang TPP terakhir
+   (`asesmen_risiko` di respons `/tahap`), dan tidak menulis
+   balik badge (cadangan klasifikasi di detail klien dihapus).
+   Form Pengawasan tidak lagi punya isian "Risiko saat ini":
+   `risiko_saat` adalah snapshot otomatis badge Sidang TPP
+   terakhir saat pengawasan dibuat (form tersendiri + catatan
+   assign layanan; kiriman `risiko_saat` diabaikan), riwayat
+   pengawasan lama utuh.
+`APP_VERSION` v1.94 -> v1.95 satu sumber. Tanpa Playwright.
+- Uji: `node tools/test-v195.mjs` — hasil persis di laporan
+  paket; regresi v194/v193/v192/v191 + kunci APP_VERSION test
+  lama disesuaikan, kunci label "Akhiri Kedudukan" test lama
+  (v154/v180) disesuaikan ke satu pintu v1.95.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari
