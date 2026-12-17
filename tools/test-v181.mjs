@@ -31,9 +31,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v1.90',
+cek('APP_VERSION tepat satu definisi = v1.91',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.90';"));
+  && app.includes("const APP_VERSION = 'v1.91';"));
 cek('definisi v1.81 di AGENTS.md sesudah v1.80, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.81') > agents.indexOf('## Definisi v1.80')
   && agents.indexOf('## Definisi v1.81') < agents.indexOf('## Sebelum push')

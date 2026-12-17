@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.90';
+const APP_VERSION = 'v1.91';
 /* v1.88 — Mode gelap/terang. Pilihan tersimpan per perangkat/browser
    (localStorage 'monalisa-tema'); belum pernah memilih = ikut
    preferensi sistem, termasuk bila sistem berubah selagi aplikasi
@@ -2970,6 +2970,7 @@ function renderProfile() {
         <div class="info-chips">${keaktifanBadge(k)} ${risikoBadge(k.asesmen_risiko)} <span class="chip">${programLabel(k.jenis_program)}</span>${k.keaktifan === 'aktif' ? `<span class="chip">Periode ${fmtTgl(k.tgl_mulai)} – ${fmtTgl(k.tgl_akhir)}</span>` : ''}${(k.tidak_lapor_berturut || 0) >= 3 ? '<span class="badge danger">Tidak wajib lapor 3x berturut-turut — dapat diusulkan pencabutan</span>' : ''}</div>
       </div>
       <div class="btn-row noprint">
+        ${k.boleh_alih_pk ? `<button class="gold" onclick="openAlihPkKlienModal()">⇄ ${k.pk_pembimbingan && k.pk_pembimbingan.nama ? 'Alihkan ke PK Lain' : 'Tunjuk PK Pembimbingan'}</button>` : ''}
         <button class="primary" onclick="cetakLaporanKlien()">🖨 Cetak Laporan Klien Ini</button>
         ${bisaArsip() && !k.arsip_pada ? `<button class="ghost" onclick="openArsipModal('klien', ${k.id}, '${esc(k.nama)}', 'profil')">Arsipkan Klien</button>` : ''}
         ${bisaArsip() && k.arsip_pada ? `<button class="primary" onclick="pulihkanArsip('klien', ${k.id}, '${esc(k.nama)}', 'profil')">Pulihkan dari Arsip</button>` : ''}
@@ -3141,6 +3142,7 @@ function tabBodyHTML(k, ks, ksPct) {
       <dt>Tahap bimbingan</dt><dd>${esc(k.tahap_bimbingan || '-')}</dd></dl>
       <p class="hint">Data hasil migrasi dari file Excel Bapas (Des 2026).</p>` : ''}
     ${kedudukanSectionHTML(k)}
+    ${riwayatAlihPkHTML(k)}
     ${penjaminSectionHTML(k)}
     ${tugasSectionHTML(k)}
     ${pelimpahanSectionHTML(k)}
@@ -8494,7 +8496,7 @@ let TUGPK_ROWS = [];
 async function renderTugasPK(v) {
   v.innerHTML = `
   <div class="card anim-in-1">
-    <div class="card-head"><div><h2>Tugas PK</h2><p class="muted" style="margin:0">Tugas lahir dari assign layanan + penunjukan PK.</p></div></div>
+    <div class="card-head"><div><h2>Tugas PK</h2><p class="muted" style="margin:0">Tugas lahir dari assign layanan + penunjukan PK. Klien yang sedang dibimbing dialihkan ke PK lain dari Profil Klien 360 (tombol Alihkan ke PK Lain).</p></div></div>
     <div class="toolbar">
       <div class="search"><input placeholder="Cari nama klien / jenis tugas…" value="${esc(TUGPK.q)}" oninput="TUGPK.q=this.value; debounced('tugpk', renderTugasPKTable)"></div>
       <select onchange="TUGPK.pk_id=this.value; loadTugasPKList()"><option value="">Semua PK</option>${PKLIST.map(p => `<option value="${p.id}" ${String(TUGPK.pk_id) === String(p.id) ? 'selected' : ''}>${esc(p.nama)}</option>`).join('')}</select>
@@ -8530,13 +8532,52 @@ function renderTugasPKTable() {
     <td>${t.status !== 'SELESAI' && t.sifat_tugas !== 'AD_HOC' && bisaBagianRegistrasi() ? `<button class="ghost sm" onclick="openAlihTugasModal(${t.id})">⇄ Alihkan</button>` : ''}</td></tr>`; }).join('')}
   </tbody></table></div>`;
 }
+// v1.91 — Alih PK klien pembimbingan aktif dari Profil Klien 360.
+// Satu pintu jelas untuk klien Sedang Dibimbing (tombol hanya tampil
+// bila server menandai boleh_alih_pk: Bagian Registrasi/Admin TU);
+// alih per tugas berjalan di Tugas PK tetap ada untuk episode lain.
+function riwayatAlihPkHTML(k) {
+  const rows = (k && k.riwayat_alih_pk) || [];
+  if (!rows.length) return '';
+  return `<div class="divider"></div><h3>Riwayat Alih PK</h3>
+    <ul class="timeline">${rows.map(a => `<li><b>${esc(a.aksi)}</b> — ${esc(a.detail || '')}<br><small class="muted">${fmtTgl(a.created_at)}${a.user_nama ? ' • oleh ' + esc(a.user_nama) : ''}</small></li>`).join('')}</ul>`;
+}
+function openAlihPkKlienModal() {
+  const k = CUR_KLIEN;
+  if (!k || !k.boleh_alih_pk) { toast('Alih PK hanya untuk klien yang sedang dibimbing, oleh Bagian Registrasi/Admin TU.', 'err'); return; }
+  const pkLama = k.pk_pembimbingan || {};
+  const pilihan = PKLIST.filter(p => String(p.id) !== String(pkLama.id || ''));
+  openModal('Alihkan ke PK Lain — ' + (k.nama || ''),
+    `<form id="alihPkForm" onsubmit="event.preventDefault(); submitAlihPkKlien()">
+      <p class="muted small">Klien: <b>${esc(k.nama || '-')}</b> • PK saat ini: <b>${esc(pkLama.nama || 'belum ada')}</b></p>
+      <label>PK pengganti <span class="req">*</span></label>
+      <select id="mAlihPkBaru" required><option value="">— Pilih PK pengganti —</option>${pilihan.map(p => `<option value="${p.id}">${esc(p.nama)} (${esc(seksiLabel(p.seksi))})</option>`).join('')}</select>
+      <label>Alasan pengalihan <span class="req">*</span></label>
+      <textarea id="mAlihPkAlasan" rows="3" placeholder="cth: PK pindah kantor / cuti / penyesuaian beban kerja" required></textarea>
+      <p class="hint">Caseload dan tugas yang masih berjalan pindah ke PK pengganti; riwayat alih tercatat di profil ini.</p>
+    </form>`,
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('alihPkForm').requestSubmit()">Alihkan PK</button>`);
+}
+async function submitAlihPkKlien() {
+  const k = CUR_KLIEN;
+  const pkId = $('#mAlihPkBaru').value;
+  const alasan = $('#mAlihPkAlasan').value.trim();
+  if (!pkId) { toast('Pilih PK pengganti dulu.', 'err'); return; }
+  if (!alasan) { toast('Alasan pengalihan wajib diisi.', 'err'); return; }
+  try {
+    const r = await api('/api/klien/' + k.id + '/alih-pk', { method: 'POST', body: JSON.stringify({ pk_id: Number(pkId), alasan_alih: alasan }) });
+    closeModal();
+    toast('Klien dialihkan ke PK ' + ((r.pk_baru && r.pk_baru.nama) || 'pengganti') + '.');
+    if (CUR_VIEW === 'profil') await profil(k.id);
+  } catch (e) { toast(e.message, 'err'); }
+}
 function openAlihTugasModal(id) {
   const t = TUGPK_ROWS.find(x => x.id === id);
   if (!t) { toast('Tugas tidak ditemukan.', 'err'); return; }
   openModal('Alih Penunjukan PK — ' + (t.jenis_tugas || ''),
     `<form id="alihForm" onsubmit="event.preventDefault(); submitAlihTugas(${t.id})">
       <p class="muted small">Klien: <b>${esc(t.klien_nama || '-')}</b> • PK saat ini: <b>${esc(t.pk_nama || '-')}</b> • Alih resmi memperbarui semua salinan sekaligus.</p>
-      <label>PK baru <span class="req">*</span></label><select id="mAlihPk">${PKLIST.map(p => `<option value="${p.id}" ${String(t.pk_id) === String(p.id) ? 'selected' : ''}>${esc(p.nama)} (${esc(seksiLabel(p.seksi))})</option>`).join('')}</select>
+      <label>PK baru <span class="req">*</span></label><select id="mAlihPk" required><option value="">— Pilih PK baru —</option>${PKLIST.filter(p => String(p.id) !== String(t.pk_id)).map(p => `<option value="${p.id}">${esc(p.nama)} (${esc(seksiLabel(p.seksi))})</option>`).join('')}</select>
       <label>Alasan pengalihan <span class="req">*</span></label><textarea id="mAlihAlasan" rows="3" placeholder="Alasan pengalihan tugas…" required></textarea>
     </form>`,
     `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('alihForm').requestSubmit()">Alihkan Tugas</button>`);

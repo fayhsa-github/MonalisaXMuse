@@ -4933,6 +4933,69 @@ perangkat). Tanpa ubah server/skema/data/peran/sesi.
   v158-v189 dan kunci login lama v126/v138/v159/v160/v162/v188
   disesuaikan ke layout v8.
 
+## Definisi v1.91 — Alih PK Klien Pembimbingan Aktif (APP_VERSION v1.91)
+
+Pertanyaan Fayhsa 17 Des 2026: klien pembimbingan aktif yang
+PK-nya pindah kantor/alasan lain harus digantikan PK lain — di
+mana settingnya. Keadaan existing: alih resmi hanya per tugas
+berjalan di menu Tugas PK (`PUT /api/tugas/:id`, satu pintu
+`penunjukanPkResmi`), jadi klien aktif historis tanpa tugas
+berjalan tidak punya pintu alih dan Profil Klien 360 tidak
+menampilkannya.
+1. **Satu pintu jelas di Profil Klien 360**: tombol emas
+   **Alihkan ke PK Lain** (PK kosong: **Tetapkan PK
+   Pembimbingan**) di kepala profil, hanya tampil bila server
+   menandai `boleh_alih_pk` (Bagian Registrasi/Admin TU + klien
+   Sedang Dibimbing + tidak terarsip). Modal menampilkan PK saat
+   ini, pilihan PK pengganti aktif (PK sekarang tidak ikut
+   pilihan), dan alasan bebas wajib diisi. Menu Tugas PK memberi
+   petunjuk satu baris ke pintu ini; alih per tugas berjalan di
+   Tugas PK tetap ada untuk episode lain (bukan pintu paralel —
+   keduanya memakai `penunjukanPkResmi` yang sama).
+2. **Endpoint `POST /api/klien/:id/alih-pk`** (`pk_id` +
+   `alasan_alih`, alasan bebas maks 500 karakter, berlaku hari
+   itu juga — pola existing tidak memakai tanggal berlaku
+   terpisah). Kewenangan sama persis alih tugas existing: hanya
+   Bagian Registrasi (Kasubsi Registrasi/Operator Registrasi) +
+   Admin TU; Kepala/Kasi/Kasubsi lain dan PK termasuk PK pemilik
+   ditolak 403 di server. PK pengganti wajib PK aktif dan tidak
+   boleh sama dengan PK sekarang (400; aturan PK-sama yang sama
+   kini juga ditegakkan di alih tugas Tugas PK, yang sebelumnya
+   menjadi penunjukan ulang). Klien bukan Sedang Dibimbing
+   (Litmas saja/Belum Dibimbing/Berakhir, definisi turunan yang
+   sama dengan badge) ditolak 409 berarahan; klien terarsip 409.
+3. **Efek konsisten satu transaksi**: caseload (`klien.pk_id`),
+   kedudukan episode pembimbingan aktif, tugas layanan berjalan
+   ber-PK lama/tertaut episode aktif (termasuk tugas Litmas
+   berjalan terkait klien ini — tugas ber-PK lain tidak direbut,
+   tugas ad-hoc/selesai dan Litmas historis pasif adalah riwayat
+   yang tidak ditulis ulang), Litmas berjalan ber-PK lama tanpa
+   tugas, alur yang masih berjalan (+ event `ALIH_PK`), dan
+   catatan layanan aktif (pendampingan Berjalan, pengawasan/
+   after care Aktif) pindah ke PK baru. Episode aktif tanpa tugas
+   berjalan mendapat tugas penunjukan baru (surat tugas DRAFT
+   baru, tenggat mengikuti akhir pembimbingan) supaya PK baru
+   melihatnya di Tugas Saya. Tugas kedua atas Litmas yang sama
+   hanya mengikuti salinan PK-nya — tidak ada tugas/surat/
+   WhatsApp dobel. WhatsApp + sprint mengikuti jalur existing:
+   hanya episode Litmas berjalan yang ikut pindah (tepat satu
+   pesan ke PK baru); alih pembimbingan murni tidak mengirim
+   WhatsApp baru.
+4. **Riwayat + audit**: satu baris aktivitas `Alih PK
+   Pembimbingan` (PK lama -> PK baru, alasan, tanggal, oleh
+   siapa) tampil di blok Riwayat Alih PK tab Ringkasan Profil 360
+   + Timeline (riwayat alih tugas lama ikut terbaca); audit log
+   v1.87 mencatat mutasinya sebagai aksi Alih PK modul Tugas PK
+   (PK pengganti + alasan terbaca, nilai sensitif tetap tidak
+   masuk log). Tanpa perubahan skema/matriks/status turunan/
+   angka keaktifan — yang berpindah hanya penanggung jawabnya,
+   jadi hitungan per PK (Beranda/Monitoring/Laporan) mengikuti
+   caseload baru.
+- `APP_VERSION` v1.90 -> v1.91 satu sumber. Tanpa Playwright.
+- Uji: `node tools/test-v191.mjs` — hasil persis di laporan
+  paket; regresi relevan + kunci APP_VERSION test lama
+  v158-v190 disesuaikan.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

@@ -5547,7 +5547,7 @@ const AUDIT_AKSI_SEGMEN_V187 = {
   'nomor-reg-litmas': 'Update Nomor Reg Litmas',
   'tanggapan-pk': 'Catat Tanggapan', keputusan: 'Catat Keputusan',
   submit: 'Submit', mulai: 'Mulai', selesai: 'Selesaikan',
-  arsip: 'Arsipkan',
+  arsip: 'Arsipkan', 'alih-pk': 'Alih PK', // v1.91
 };
 const AUDIT_FIELD_SENSITIF_V187 = /(password|passwd|token|secret|api_?key|nik|nip|ktp|_kk$|no_?telp|telepon|no_?hp|_hp$|whatsapp|email|alamat|tgl_?lahir|tanggal_?lahir|tanda_?tangan|foto|berkas|nama_?file|base64|url|cookie|session|sidik)/i;
 const AUDIT_FIELD_TEKS_PANJANG_V187 = /^(hasil|hasil_penggalian|catatan_ba|perubahan|snapshot|legacy_json|html|teks)$|(catatan|keterangan|isi|pesan|deskripsi|uraian|rekomendasi|kesimpulan|riwayat)/i;
@@ -5563,7 +5563,7 @@ const AUDIT_FIELD_LABEL_V187 = {
   program: 'Program', pasal: 'Pasal', tindak_pidana: 'Tindak pidana',
   no_registrasi: 'No. registrasi', no_permintaan: 'No. permintaan',
   nomor: 'Nomor', no_surat: 'No. surat', pemohon: 'Pemohon',
-  alasan: 'Alasan', deadline: 'Tenggat', tanggal: 'Tanggal',
+  alasan: 'Alasan', alasan_alih: 'Alasan alih', deadline: 'Tenggat', tanggal: 'Tanggal',
   username: 'Username', judul: 'Judul', tempat: 'Tempat',
   waktu: 'Waktu', kehadiran: 'Kehadiran', tingkat_risiko: 'Tingkat risiko',
   pk_id: 'PK', pemeriksa_id: 'Pemeriksa', user_id: 'User',
@@ -5625,7 +5625,7 @@ function detailAuditDariBodyV187(body, kedalaman, hasil) {
     } else if (teks.length > 200) {
       hasil.push(label + ': (' + teks.length + ' karakter)');
     } else {
-      hasil.push(label + ': ' + potongAuditV187(teks, field === 'alasan' ? 120 : 60));
+      hasil.push(label + ': ' + potongAuditV187(teks, (field === 'alasan' || field === 'alasan_alih') ? 120 : 60)); // v1.91 alasan alih terbaca di audit
     }
   }
   return hasil;
@@ -5648,6 +5648,7 @@ function klasifikasiAuditV187(req) {
   // Sub-jalur yang lebih spesifik daripada sumbernya.
   if (sumber === 'klien' && segmen.includes('penjamin')) modul = 'Penjamin';
   else if (sumber === 'klien' && segmen.includes('layanan')) modul = 'Assign Layanan';
+  else if (sumber === 'klien' && segmen.includes('alih-pk')) modul = 'Tugas PK'; // v1.91
   else if (sumber === 'klien' && (segmen.includes('dokumen') || segmen.includes('foto'))) modul = 'Dokumen';
   else if (sumber === 'litmas' && segmen.includes('sprint')) modul = 'Sprint';
   else if (sumber === 'litmas' && segmen.includes('anev')) modul = 'Anev';
@@ -9008,6 +9009,16 @@ function klienDetail(k, user) {
     riwayat_no_hp: riwayatNoHpViewV159(k),
     boleh_upload_foto: user ? bolehKelolaFotoKlienV159(user, k) : false,
     boleh_update_no_hp: user ? bolehUpdateNoHpKlienV159(user, k) : false,
+    // v1.91 — tombol Alihkan ke PK Lain di Profil 360: hanya Bagian
+    // Registrasi/Admin TU dan hanya klien Sedang Dibimbing (gerbang
+    // sesungguhnya di POST /api/klien/:id/alih-pk).
+    boleh_alih_pk: !!(user && adalahBagianRegistrasi(user) && !k.arsip_pada
+      && klienKeaktifan(k.id) === 'aktif'),
+    pk_pembimbingan: pkPembimbinganV191(k),
+    riwayat_alih_pk: db.prepare(`SELECT a.id, a.aksi, a.detail, a.created_at, u.nama AS user_nama
+      FROM aktivitas a LEFT JOIN users u ON u.id=a.user_id
+      WHERE a.klien_id=? AND a.aksi IN ('Alih PK Pembimbingan','Penunjukan PK dialihkan')
+      ORDER BY a.id DESC LIMIT 20`).all(id),
     penjamin_nama: pjAktifDetail ? pjAktifDetail.nama : null,
     penjamin_hubungan: pjAktifDetail ? pjAktifDetail.hubungan : null,
     penjamin_hp: pjAktifDetail ? pjAktifDetail.no_telp : null,
@@ -9352,7 +9363,196 @@ app.put('/api/klien/:id/pk', requireAuth, requireRegistrasi(), (req, res) => { /
   // Penunjukan PK & Tugas (atau alih tugas resmi di menu Tugas PK
   // untuk tugas yang sudah berjalan) — satu fungsi menulis
   // konsisten data/tugas/surat/pengingat ke PK yang sama.
-  return res.status(400).json({ error: 'Penunjukan PK hanya lewat wizard Registrasi (langkah Penunjukan PK & Tugas) supaya tugas, surat, dan pengingatnya terbentuk untuk PK yang sama. Untuk tugas yang sudah berjalan, gunakan alih tugas resmi di menu Tugas PK.' });
+  return res.status(400).json({ error: 'Penunjukan PK hanya lewat wizard Registrasi (langkah Penunjukan PK & Tugas) supaya tugas, surat, dan pengingatnya terbentuk untuk PK yang sama. Klien yang sedang dibimbing dialihkan ke PK lain dari tombol Alihkan ke PK Lain di Profil Klien 360; tugas yang sudah berjalan juga bisa dialihkan di menu Tugas PK.' }); // v1.91
+});
+
+// ---------- v1.91 — Alih PK klien pembimbingan aktif ----------
+// Fayhsa 17 Des 2026: klien Sedang Dibimbing yang PK-nya pindah
+// kantor / alasan lain harus bisa dialihkan ke PK lain, dan
+// settingnya harus jelas ditemukan. Keadaan existing: alih resmi
+// hanya per tugas berjalan di menu Tugas PK (PUT /api/tugas/:id,
+// Bagian Registrasi/Admin TU, alasan wajib, satu pintu
+// penunjukanPkResmi) — klien aktif historis tanpa tugas berjalan
+// tidak punya pintu alih sama sekali, dan Profil Klien 360 tidak
+// menampilkannya. v1.91 menambah SATU pintu jelas di Profil 360
+// (POST /api/klien/:id/alih-pk) yang memakai fungsi penunjukan
+// resmi yang sama per episode — bukan jalur paralel: caseload
+// (klien.pk_id), kedudukan episode pembimbingan aktif, tugas
+// layanan berjalan ber-PK lama (termasuk Litmas berjalan terkait),
+// alur berjalan, dan catatan layanan aktif pindah ke PK baru
+// sekaligus; episode aktif tanpa tugas berjalan mendapat tugas
+// penunjukan baru (pola penunjukan resmi, surat tugas DRAFT baru).
+// Litmas historis pasif dan tugas/episode selesai adalah riwayat:
+// penulis/PK lamanya tidak ditulis ulang. WhatsApp + sprint hanya
+// mengikuti jalur existing (episode Litmas berjalan yang ikut
+// pindah, tepat satu pesan per tugas Litmas itu; alih pembimbingan
+// murni tidak mengirim WhatsApp baru). Kewenangan sama persis alih
+// tugas existing: hanya Bagian Registrasi (Kasubsi Registrasi /
+// Operator Registrasi) + Admin TU; Kepala/Kasi/Kasubsi lain dan PK
+// (termasuk PK pemilik) 403 di server. Alasan bebas wajib diisi;
+// PK pengganti wajib PK aktif dan tidak boleh sama dengan PK
+// sekarang. Riwayat alih tercatat di aktivitas (PK lama -> PK baru
+// + alasan + oleh siapa + tanggal) dan tampil di Profil 360;
+// audit log v1.87 mencatat mutasinya (aksi Alih PK, modul Tugas PK).
+function episodePembimbinganAktifV191(k) {
+  const rows = db.prepare(`SELECT * FROM kedudukan_hukum
+    WHERE arsip_pada IS NULL AND klien_id IN (?, ?||'.0') ORDER BY id ASC`)
+    .all(sid(k.id), sid(k.id));
+  const terdaftar = terdaftarPembimbingan(k);
+  return rows.filter(x => kedudukanAktifBaru(x, k.status, terdaftar,
+    terdaftar && k.status !== 'Selesai' ? kedudukanTahapAkhirTurunan(x, k, rows) : null));
+}
+// PK penanggung jawab pembimbingan saat ini: PK episode
+// pembimbingan aktif, cadangan caseload klien.pk_id.
+function pkPembimbinganV191(k) {
+  const ep = episodePembimbinganAktifV191(k).find(x => x.pk_id);
+  const id = (ep && ep.pk_id) || k.pk_id || null;
+  if (!id) return { id: null, nama: null };
+  const u = db.prepare('SELECT id, nama FROM users WHERE id=?').get(Number(String(id).replace(/\.0$/, '')));
+  return u ? { id: u.id, nama: u.nama } : { id: null, nama: null };
+}
+app.post('/api/klien/:id/alih-pk', requireAuth, requireRegistrasi(), (req, res) => { // v1.91 hanya Bagian Registrasi/Admin TU, pola alih tugas existing
+  const k = getKlienUntukRegistrasi(req.user, req.params.id);
+  if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
+  if (k === 'forbidden') return res.status(403).json({ error: 'Tidak berhak atas klien ini' });
+  if (k.arsip_pada) return res.status(409).json({ error: 'Klien ini terarsip — pulihkan dulu dari menu Arsip sebelum mengalihkan PK.' });
+  const b = req.body || {};
+  const alasan = String(b.alasan_alih || b.alasan || '').trim();
+  if (!alasan) return res.status(400).json({ error: 'Alasan pengalihan wajib diisi — misalnya PK pindah kantor, cuti, atau penyesuaian beban kerja.' });
+  if (alasan.length > 500) return res.status(400).json({ error: 'Alasan pengalihan terlalu panjang — ringkas maksimal 500 karakter.' });
+  if (b.pk_id === undefined || b.pk_id === null || String(b.pk_id).trim() === '') {
+    return res.status(400).json({ error: 'PK pengganti wajib dipilih.' });
+  }
+  const pkBaru = db.prepare("SELECT * FROM users WHERE id=? AND peran='PK' AND aktif=1").get(b.pk_id);
+  if (!pkBaru) return res.status(400).json({ error: 'PK pengganti tidak ditemukan / tidak aktif — pilih PK aktif dari daftar.' });
+  // Gerbang pembimbingan aktif (definisi turunan yang sama dengan
+  // badge Sedang Dibimbing): Litmas saja / Belum Dibimbing /
+  // Berakhir tidak dialihkan dari pintu ini.
+  if (!klienSedangDibimbing(k.id)) {
+    const keaktifan = klienKeaktifan(k.id);
+    const arahan = keaktifan === 'berakhir'
+      ? 'pembimbingannya sudah berakhir, jadi tidak ada PK penanggung jawab yang perlu diganti'
+      : 'klien ini belum terdaftar layanan pembimbingan aktif (masih tahap Litmas/belum dibimbing) — tugas Litmas yang berjalan dialihkan di menu Tugas PK, dan penunjukan PK pembimbingan lahir dari registrasi berdasarkan SK reintegrasi/penetapan hakim';
+    return res.status(409).json({ error: `Alih PK hanya untuk klien yang sedang dalam pembimbingan — ${arahan}.` });
+  }
+  const pkLama = pkPembimbinganV191(k);
+  if (pkLama.id && Number(pkLama.id) === Number(pkBaru.id)) {
+    return res.status(400).json({ error: `PK pengganti tidak boleh sama dengan PK sekarang (${pkLama.nama}) — pilih PK lain.` });
+  }
+  const episodeAktif = episodePembimbinganAktifV191(k);
+  if (!episodeAktif.length) {
+    return res.status(409).json({ error: 'Episode pembimbingan aktif klien ini tidak ditemukan — periksa data kedudukan klien dulu.' });
+  }
+  const hasil = jalankanTransaksi(() => {
+    const tugasDialihkan = [], tugasBaru = [], litmasDialihkan = [];
+    const kedudukanSudah = new Set(), litmasSudah = new Set();
+    const alihSatu = (o) => {
+      const r = penunjukanPkResmi({ klien: k, pk: pkBaru, actorId: req.user.id, alasanAlih: alasan, ...o });
+      if (o.kedudukanId) kedudukanSudah.add(String(o.kedudukanId));
+      if (o.litmasId) { litmasSudah.add(String(o.litmasId)); litmasDialihkan.push(Number(o.litmasId)); }
+      return r;
+    };
+    // 1) Tugas layanan berjalan ber-PK lama (atau tertaut episode
+    //    pembimbingan aktif) ikut pindah di tempat — termasuk tugas
+    //    Litmas berjalan terkait klien ini, supaya caseload dan
+    //    Tugas Saya kedua PK konsisten. Tugas ber-PK lain yang bukan
+    //    PK lama tidak direbut; tugas ad-hoc/selesai riwayat utuh.
+    const kedAktifIds = new Set(episodeAktif.map(x => String(x.id)));
+    const tugasJalan = db.prepare(`SELECT * FROM tugas_pk
+      WHERE klien_id IN (?, ?||'.0') AND status IN ('BARU','DIPROSES') ORDER BY id ASC`)
+      .all(sid(k.id), sid(k.id))
+      .filter(t => sifatTugasDari(t) === 'LAYANAN'
+        && !barisTerarsip('litmas', t.litmas_id) && !barisTerarsip('kedudukan_hukum', t.kedudukan_id)
+        && ((pkLama.id && idKan(t.pk_id) === idKan(pkLama.id))
+          || (t.kedudukan_id && kedAktifIds.has(String(Number(t.kedudukan_id))))));
+    for (const t of tugasJalan) {
+      if (t.litmas_id && litmasSudah.has(String(Number(t.litmas_id)))) {
+        // Tugas kedua atas Litmas yang sama: cukup salinan PK-nya
+        // mengikuti, tanpa penunjukan/WhatsApp/sprint dobel.
+        db.prepare('UPDATE tugas_pk SET pk_id=?, alasan_alih=? WHERE id=?')
+          .run(sid(pkBaru.id), alasan, t.id);
+        tugasDialihkan.push(t.id);
+        continue;
+      }
+      const r = alihSatu({
+        tugasId: t.id, registrasiId: t.registrasi_id || null,
+        kedudukanId: t.kedudukan_id || null, litmasId: t.litmas_id || null,
+        jenisTugas: t.jenis_tugas, deskripsi: t.deskripsi || null,
+        deadline: t.deadline || null,
+      });
+      tugasDialihkan.push(r.tugasId);
+    }
+    // 2) Litmas berjalan ber-PK lama tanpa tugas berjalan: penunjukan
+    //    resmi atas Litmas itu (sprint + satu WhatsApp jalur existing).
+    for (const l of litmasBerjalanKlienV159(k.id)) {
+      if (litmasSudah.has(String(l.id))) continue;
+      const milikLama = pkLama.id ? idKan(l.pk_id) === idKan(pkLama.id) : !l.pk_id;
+      if (!milikLama) continue;
+      const r = alihSatu({ litmasId: l.id, jenisTugas: 'Laksanakan Litmas' });
+      tugasDialihkan.push(r.tugasId);
+    }
+    // 3) Episode pembimbingan aktif tanpa tugas berjalan tertaut
+    //    (klien aktif historis): tugas penunjukan baru untuk PK baru,
+    //    tenggat mengikuti akhir pembimbingan episode itu.
+    for (const ked of episodeAktif) {
+      if (kedudukanSudah.has(String(ked.id))) continue;
+      const r = alihSatu({
+        kedudukanId: ked.id,
+        jenisTugas: ked.jenis && !String(ked.jenis).startsWith('Litmas') ? ked.jenis : 'Pembimbingan',
+        deadline: (ked.tgl_akhir && ked.tgl_akhir >= hariIniLocal()) ? ked.tgl_akhir : null,
+      });
+      tugasBaru.push(r.tugasId);
+    }
+    // 4) Salinan aktif tersisa ber-PK lama mengikuti PK baru:
+    //    caseload + episode aktif (penjamin pengaman konsistensi),
+    //    catatan layanan aktif, dan alur yang masih berjalan.
+    db.prepare("UPDATE klien SET pk_id=?, updated_at=datetime('now','localtime') WHERE id=?")
+      .run(sid(pkBaru.id), k.id);
+    for (const ked of episodeAktif) {
+      db.prepare('UPDATE kedudukan_hukum SET pk_id=? WHERE id=?').run(sid(pkBaru.id), ked.id);
+    }
+    if (pkLama.id) {
+      for (const [tabel, syarat] of [
+        ['pendampingan', "status='Berjalan'"],
+        ['after_care', "status='Aktif'"],
+        ['pengawasan', "status='Aktif'"],
+      ]) {
+        const sqlAlih = (arsip) => `UPDATE ${tabel} SET pk_id=? WHERE klien_id IN (?, ?||'.0')
+          AND pk_id IN (?, ?||'.0') AND ${syarat}${arsip ? ' AND arsip_pada IS NULL' : ''}`;
+        try {
+          db.prepare(sqlAlih(true))
+            .run(sid(pkBaru.id), sid(k.id), sid(k.id), sid(pkLama.id), sid(pkLama.id));
+        } catch (e) {
+          try {
+            db.prepare(sqlAlih(false))
+              .run(sid(pkBaru.id), sid(k.id), sid(k.id), sid(pkLama.id), sid(pkLama.id));
+          } catch (e2) { /* tabel/kolom lama */ }
+        }
+      }
+      const alurJalan = db.prepare(`SELECT * FROM alur_kasus
+        WHERE klien_id IN (?, ?||'.0') AND pk_id IN (?, ?||'.0') ORDER BY id ASC`)
+        .all(sid(k.id), sid(k.id), sid(pkLama.id), sid(pkLama.id))
+        .filter(a => statusAlurTurunan(a) === 'BERJALAN' && !alurTerarsip(a));
+      for (const a of alurJalan) {
+        db.prepare('UPDATE alur_kasus SET pk_id=? WHERE id=?').run(sid(pkBaru.id), a.id);
+        catatAlur(a.id, { jenis: 'ALIH_PK', judul: 'PK dialihkan',
+          catatan: `${pkLama.nama} -> ${pkBaru.nama} — alasan: ${alasan}`,
+          actorId: req.user.id, refTabel: 'users', refId: pkBaru.id });
+      }
+    }
+    // 5) Riwayat alih satu baris ringkas (tampil Profil 360 +
+    //    Timeline): PK lama, PK baru, alasan, tanggal, oleh siapa.
+    logAkt(k.id, req.user.id, 'Alih PK Pembimbingan',
+      `PK ${pkLama.nama || '(belum ada)'} -> PK ${pkBaru.nama} — alasan: ${alasan} (${hariIniLocal()})`);
+    return { tugasDialihkan, tugasBaru, litmasDialihkan };
+  });
+  const segar = db.prepare('SELECT * FROM klien WHERE id=?').get(k.id);
+  res.json({ ok: true, klien_id: k.id,
+    pk_lama: pkLama, pk_baru: { id: pkBaru.id, nama: pkBaru.nama },
+    alasan_alih: alasan, tgl_berlaku: hariIniLocal(),
+    tugas_dialihkan: hasil.tugasDialihkan, tugas_baru: hasil.tugasBaru,
+    litmas_dialihkan: hasil.litmasDialihkan,
+    keaktifan: klienKeaktifan(k.id), pk_id: segar ? segar.pk_id : pkBaru.id });
 });
 
 // ---------- Kedudukan Hukum v1.3 (riwayat, living document) ----------
@@ -19495,6 +19695,7 @@ app.put('/api/tugas/:id', requireAuth, (req, res) => {
     if (!alasan) return res.status(400).json({ error: 'alasan_alih wajib diisi saat mengalihkan tugas' });
     const pkBaru = db.prepare("SELECT * FROM users WHERE id=? AND peran='PK' AND aktif=1").get(b.pk_id);
     if (!pkBaru) return res.status(400).json({ error: 'PK baru tidak ditemukan / tidak aktif' });
+    if (Number(pkBaru.id) === Number(t.pk_id)) return res.status(400).json({ error: 'PK baru tidak boleh sama dengan PK sekarang — pilih PK lain untuk mengalihkan tugas ini.' }); // v1.91
     if (sifat === 'AD_HOC') {
       return res.status(400).json({ error: 'Tugas ad-hoc lama tampil sebagai riwayat dan tidak bisa dialihkan — tugas baru hanya lahir dari layanan terdaftar lewat wizard Registrasi.' });
     }
