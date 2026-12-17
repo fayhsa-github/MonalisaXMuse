@@ -5548,9 +5548,10 @@ const AUDIT_AKSI_SEGMEN_V187 = {
   'tanggapan-pk': 'Catat Tanggapan', keputusan: 'Catat Keputusan',
   submit: 'Submit', mulai: 'Mulai', selesai: 'Selesaikan',
   arsip: 'Arsipkan', 'alih-pk': 'Alih PK', // v1.91
+  'hasil-penggalian': 'Catat Hasil/Penggalian', // v1.92
 };
 const AUDIT_FIELD_SENSITIF_V187 = /(password|passwd|token|secret|api_?key|nik|nip|ktp|_kk$|no_?telp|telepon|no_?hp|_hp$|whatsapp|email|alamat|tgl_?lahir|tanggal_?lahir|tanda_?tangan|foto|berkas|nama_?file|base64|url|cookie|session|sidik)/i;
-const AUDIT_FIELD_TEKS_PANJANG_V187 = /^(hasil|hasil_penggalian|catatan_ba|perubahan|snapshot|legacy_json|html|teks)$|(catatan|keterangan|isi|pesan|deskripsi|uraian|rekomendasi|kesimpulan|riwayat)/i;
+const AUDIT_FIELD_TEKS_PANJANG_V187 = /^(hasil|hasil_penggalian|catatan_ba|perubahan|snapshot|legacy_json|html|teks)$|(catatan|keterangan|isi|pesan|deskripsi|uraian|rekomendasi|kesimpulan|riwayat|penggalian)/i; // v1.92 isi penggalian tidak masuk audit
 const AUDIT_FIELD_LABEL_V187 = {
   nama: 'Nama', klien_nama: 'Klien', penjamin_nama: 'Penjamin',
   hubungan: 'Hubungan', status: 'Status', jenis: 'Jenis',
@@ -10170,6 +10171,28 @@ const FIELD_PELAKSANAAN_LITMAS_V147 = ['status', 'rekomendasi', 'kelengkapan', '
 function bolehCatatPelaksanaanLitmas(user, l) {
   return adalahBagianRegistrasi(user)
     || (l.pk_id != null && String(l.pk_id) === String(user.id));
+}
+// v1.92 — Hasil/Penggalian Litmas (field existing modal Catat
+// Pelaksanaan yang dihapus v1.80) diinput satu pintu dari Langkah
+// Tugas di Tugas Saya PK penulis, TIDAK mandatory (Fayhsa 17 Des
+// 2026: "dimunculin tapi gak mandatory"): boleh kosong/parsial dan
+// tidak pernah menghalangi bukti/draft/anev/TPP/Srikandi/Selesai —
+// tidak ada gerbang alur yang membaca field ini. Status Litmas
+// tidak ikut diubah dari pintu ini (turunan aktivitas, v1.73).
+const FIELD_HASIL_PENGGALIAN_V192 = ['kelengkapan', 'rekomendasi', 'pasal54',
+  'penggalian_penjamin', 'penggalian_masyarakat', 'penggalian_pemerintah', 'penggalian_lain'];
+const LABEL_HASIL_PENGGALIAN_V192 = {
+  kelengkapan: 'Kelengkapan berkas', rekomendasi: 'Rekomendasi PK',
+  pasal54: 'Pasal 54', penggalian_penjamin: 'Wawancara penjamin',
+  penggalian_masyarakat: 'Wawancara masyarakat',
+  penggalian_pemerintah: 'Wawancara pemerintah setempat',
+  penggalian_lain: 'Penggalian lain-lain',
+};
+function hasilPenggalianViewV192(l) {
+  if (!l) return null;
+  const hasil = {};
+  for (const f of FIELD_HASIL_PENGGALIAN_V192) hasil[f] = l[f] ?? null;
+  return hasil;
 }
 // Jenis dokumen yang dihitung sebagai bukti pelaksanaan Litmas.
 // Hanya lahir lewat jalur bukti resmi (POST /api/litmas/:id/
@@ -19352,7 +19375,12 @@ app.get('/api/tugas', requireAuth, (req, res) => {
       litmas_no_permintaan: litRow166 ? litRow166.no_permintaan : null,
       litmas_no_registrasi: litRow166 ? (litRow166.no_registrasi_litmas || null) : null, // v1.85
       litmas_no_tampil: litRow166 ? nomorLitmasTampil(litRow166) : null, // v1.85
-      litmas_status: litRow166 ? statusLitmasTurunanV177(litRow166) : null }; // v1.77/v1.83
+      litmas_status: litRow166 ? statusLitmasTurunanV177(litRow166) : null, // v1.77/v1.83
+      // v1.92 — isian Hasil/Penggalian untuk Langkah Tugas, hanya
+      // PK pemilik tugas / Admin TU (pintu isinya di Tugas Saya).
+      hasil_penggalian: (litRow166 && (req.user.peran === 'ADMIN_TU'
+        || (req.user.peran === 'PK' && Number(t.pk_id) === Number(req.user.id))))
+        ? hasilPenggalianViewV192(litRow166) : null };
   });
   res.json(pagedResult(req, rows, total));
 });
@@ -19503,6 +19531,9 @@ app.get('/api/tugas/:id', requireAuth, (req, res) => {
     progres_litmas_label: tampilanTugas.progres_litmas_label,
     status_tampilan: tampilanTugas.progres_litmas_label || tampilanTugas.status_turunan,
     litmas_episode_id: tampilanTugas.litmas ? tampilanTugas.litmas.id : null,
+    hasil_penggalian: (tampilanTugas.litmas && (req.user.peran === 'ADMIN_TU'
+      || (req.user.peran === 'PK' && Number(t.pk_id) === Number(req.user.id))))
+      ? hasilPenggalianViewV192(tampilanTugas.litmas) : null, // v1.92
     tgl_selesai: tampilanTugas.status_turunan === 'SELESAI' ? t.tgl_selesai : null });
 });
 // v1.85 — Update nomor registrasi Litmas ber-tahun
@@ -19556,6 +19587,60 @@ app.put('/api/tugas/:id/nomor-reg-litmas', requireAuth, (req, res) => {
       catatan: 'Di-update PK sesudah laporan final Srikandi ter-upload.', actorId: req.user.id, refTabel: 'litmas', refId: litmas.id });
   } catch (e) { /* event tidak menggagalkan update nomor */ }
   res.json({ ok: true, litmas_id: litmas.id, no_registrasi_litmas: nomor, tahun_reg_litmas: tahun });
+});
+// v1.92 — Simpan Hasil/Penggalian Litmas satu pintu dari Langkah
+// Tugas (Tugas Saya PK penulis). TIDAK mandatory: kiriman kosong/
+// parsial diterima, field yang tidak dikirim tidak diubah, field
+// dikirim kosong dikosongkan; status/alur Litmas tidak disentuh
+// sehingga tidak menghalangi bukti/draft/anev/TPP/Srikandi/
+// Selesai. Hanya PK pemilik tugas (Admin TU boleh koreksi lewat
+// pintu sama, pola nomor-reg v1.85); PK lain/pejabat 403. Pintu
+// lama Catat Pelaksanaan di Profil 360/daftar/detail Litmas tidak
+// dihidupkan lagi (v1.80); data lama tetap tampil baca-saja di
+// tab Penggalian & Riwayat detail Litmas + Profil 360.
+app.put('/api/tugas/:id/hasil-penggalian', requireAuth, (req, res) => {
+  const t = db.prepare('SELECT * FROM tugas_pk WHERE id=?').get(req.params.id);
+  if (!t || (req.user.peran !== 'ADMIN_TU' && (barisTerarsip('klien', t.klien_id) || barisTerarsip('litmas', t.litmas_id) || barisTerarsip('kedudukan_hukum', t.kedudukan_id)))) {
+    return res.status(404).json({ error: 'Tugas tidak ditemukan' });
+  }
+  if (req.user.peran !== 'ADMIN_TU' && !(req.user.peran === 'PK' && Number(t.pk_id) === Number(req.user.id))) {
+    return res.status(403).json({ error: 'Hasil/Penggalian Litmas hanya diisi PK pemilik tugas ini di Tugas Saya (Langkah Tugas).' });
+  }
+  const litmas = tampilanTugasV183(t).litmas;
+  if (!litmas) return res.status(400).json({ error: 'Tugas ini tidak tertaut Litmas.' });
+  if (litmasAtauKlienTerarsip(litmas) && req.user.peran !== 'ADMIN_TU') {
+    return res.status(404).json({ error: 'Litmas tidak ditemukan' });
+  }
+  const b = req.body || {};
+  const baru = {};
+  for (const f of FIELD_HASIL_PENGGALIAN_V192) {
+    if (b[f] === undefined) continue;
+    const nilai = b[f] === null ? null : String(b[f]).trim();
+    if (nilai && nilai.length > 20000) {
+      return res.status(400).json({ error: LABEL_HASIL_PENGGALIAN_V192[f] + ' terlalu panjang — ringkas maksimal 20.000 karakter.' });
+    }
+    baru[f] = nilai || null; // kosong = dikosongkan, tidak mandatory
+  }
+  if (baru.kelengkapan && !['Lengkap', 'Belum Lengkap'].includes(baru.kelengkapan)) {
+    return res.status(400).json({ error: 'Kelengkapan berkas pilih Lengkap atau Belum Lengkap, atau kosongkan.' });
+  }
+  const berubah = Object.keys(baru).filter(f => String(baru[f] ?? '') !== String(litmas[f] ?? ''));
+  if (berubah.length) {
+    jalankanTransaksi(() => {
+      const versi = (db.prepare('SELECT COALESCE(MAX(versi),0) m FROM litmas_revisi WHERE litmas_id=?').get(litmas.id).m || 0) + 1;
+      db.prepare('INSERT INTO litmas_revisi (litmas_id,versi,tanggal,perubahan,snapshot,diubah_oleh) VALUES (?,?,?,?,?,?)')
+        .run(sid(litmas.id), versi, hariIniLocal(),
+          'Hasil/Penggalian dicatat dari Langkah Tugas: ' + berubah.map(f => LABEL_HASIL_PENGGALIAN_V192[f]).join(', '),
+          JSON.stringify(litmas), sid(req.user.id));
+      db.prepare(`UPDATE litmas SET ${berubah.map(f => `${f}=?`).join(', ')} WHERE id=?`)
+        .run(...berubah.map(f => baru[f]), litmas.id);
+    });
+    logAkt(litmas.klien_id, req.user.id, 'Hasil/Penggalian Litmas dicatat',
+      `Litmas ${litmas.no_permintaan || litmas.id} — ${berubah.map(f => LABEL_HASIL_PENGGALIAN_V192[f]).join(', ')} (dari Langkah Tugas, tidak mandatory)`);
+  }
+  const segar = db.prepare('SELECT * FROM litmas WHERE id=?').get(litmas.id);
+  res.json({ ok: true, klien_id: litmas.klien_id, litmas_id: litmas.id,
+    berubah, hasil_penggalian: hasilPenggalianViewV192(segar) });
 });
 app.put('/api/tugas/:id', requireAuth, (req, res) => {
   const t = db.prepare('SELECT * FROM tugas_pk WHERE id=?').get(req.params.id);
@@ -21189,6 +21274,180 @@ app.put('/api/orientasi/:id', requireAuth, (req, res) => {
   if (b.pernyataan_kesanggupan !== undefined && toIntBool(b.pernyataan_kesanggupan)) db.prepare('UPDATE klien SET pernyataan_kesanggupan=1 WHERE id=?').run(o.klien_id);
   logAkt(o.klien_id, req.user.id, 'Orientasi diperbarui', `Orientasi #${o.id} diperbarui`);
   res.json({ ok: true });
+});
+
+// v1.92 — Dokumen cetak Orientasi & Kartu Pembimbingan (Standar
+// Bimbingan 2016, antrean Fayhsa 16 Des 2026 22:55; 17 Des 2026:
+// "dokumen cetak dan kartu bimbingan nanti kulihat di bagian klien
+// yang aktif pembimbingan"). Satu endpoint dokumen HTML berkop
+// Bapas, dicetak hanya dokumennya lewat preview modal v1.84:
+//   GET /api/klien/:id/dokumen-pembimbingan?jenis=orientasi|kartu
+// HANYA klien Sedang Dibimbing (definisi turunan yang sama dengan
+// badge) — Litmas saja/Belum Dibimbing/Berakhir ditolak 409 di
+// server, tombolnya pun hanya tampil di Profil 360 klien aktif.
+// Role: yang berwenang melihat klien itu (getKlienFor: pejabat
+// sesuai seksi, Kepala/Admin TU semua); PK hanya caseload
+// pembimbingannya sendiri (pkPenanggungJawabPembimbinganV159),
+// PK yang hanya tertaut Litmas lama ditolak 403. Isi murni data
+// existing (klien/episode aktif/PK/penjamin aktif/orientasi
+// tercatat/jadwal wajib lapor turunan + manual mendatang) —
+// nomor kartu/tanggal orientasi yang belum tercatat tampil
+// "belum tercatat", tidak dikarang. Catat Orientasi existing
+// (POST /api/klien/:id/orientasi) tidak berubah.
+const PROGRAM_LABEL_DOKUMEN_V192 = { PB: 'PB — Pembebasan Bersyarat', CB: 'CB — Cuti Bersyarat', CMB: 'CMB — Cuti Menjelang Bebas', ASIMILASI: 'Asimilasi', CMK: 'CMK — Cuti Mengunjungi Keluarga', MUTASI: 'Mutasi/Pindah', PEMBINAAN_AWAL: 'Pembinaan Awal', GRASI: 'Grasi', PERUBAHAN_PIDANA: 'Perubahan Pidana', PERAWATAN_LPAS: 'Perawatan di LPAS', PEMBINAAN_LPKA: 'Pembinaan di LPKA', DIVERSI: 'Diversi Anak', PENGAWASAN: 'Pidana Pengawasan', KERJA_SOSIAL: 'Pidana Kerja Sosial', AFTER_CARE: 'After Care' };
+app.get('/api/klien/:id/dokumen-pembimbingan', requireAuth, (req, res) => {
+  const jenis = String(req.query.jenis || 'orientasi').toLowerCase();
+  if (!['orientasi', 'kartu'].includes(jenis)) {
+    return res.status(400).json({ error: 'Jenis dokumen pembimbingan pilih orientasi atau kartu.' });
+  }
+  const k = getKlienFor(req.user, req.params.id);
+  if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
+  if (k === 'forbidden') return res.status(403).json({ error: 'Klien ini bukan beban kasus Anda / bukan seksi Anda' });
+  if (k.arsip_pada) return res.status(409).json({ error: 'Klien ini terarsip — dokumen pembimbingan tidak dicetak.' });
+  if (!klienSedangDibimbing(k.id)) {
+    return res.status(409).json({ error: 'Dokumen Orientasi & Kartu Pembimbingan hanya untuk klien yang sedang dalam pembimbingan — klien ini masih tahap Litmas/belum dibimbing atau pembimbingannya sudah berakhir.' });
+  }
+  if (req.user.peran === 'PK' && !pkPenanggungJawabPembimbinganV159(req.user, k)) {
+    return res.status(403).json({ error: 'Dokumen pembimbingan hanya dicetak PK penanggung jawab klien ini.' });
+  }
+  const episode = episodePembimbinganAktifV191(k)[0] || null;
+  const pk = pkPembimbinganV191(k);
+  const penjamin = penjaminAktifKlien(k.id);
+  const o = db.prepare('SELECT * FROM orientasi WHERE klien_id IN (?, ?||\'.0\') ORDER BY id DESC LIMIT 1')
+    .get(sid(k.id), sid(k.id)) || null;
+  const programKode = String((episode && (episode.program || episode.jenis)) || k.jenis_program || '').toUpperCase();
+  const program = PROGRAM_LABEL_DOKUMEN_V192[programKode] || (episode && (episode.jenis || episode.program)) || k.jenis_program || '-';
+  const tglMulai = (episode && episode.tgl_mulai) || k.tgl_mulai || null;
+  const tglAkhir = (episode && episode.tgl_akhir) || k.tgl_akhir || null;
+  const tglFmt = (t) => t ? fmtTglID(String(t).slice(0, 10)) : '-';
+  const noReg = noRegTampilServer(k) || '-';
+  // Jadwal wajib lapor: turunan bulanan existing (jangkar tanggal
+  // mulai klien) 12 tanggal mendatang + jadwal manual mendatang.
+  const hariIni = hariIniLocal();
+  const turunan = tanggalTurunanWajlap(k, hariIni, tambahBulanKalender(hariIni, 12) || hariIni).slice(0, 12);
+  const manual = db.prepare(`SELECT jenis, tanggal, keterangan, status FROM jadwal
+    WHERE klien_id IN (?, ?||'.0') AND tanggal >= ? AND status='Terjadwal'
+    ORDER BY tanggal ASC LIMIT 12`).all(sid(k.id), sid(k.id), hariIni);
+  // v1.92 (tambahan Fayhsa 17 Des 2026 09:15 WIB) — Kartu
+  // Pembimbingan OTOMATIS dari wajib lapor: baris kartu ter-generate
+  // dari jadwal turunan bulanan existing (jangkar tgl_mulai) +
+  // catatan wajib lapor yang sudah tercatat, bukan isian manual
+  // kosong dan bukan jadwal karangan di luar aturan turunan.
+  // Bulan yang sudah ada catatan tercatat memakai catatan itu
+  // (dedupe per bulan pola v1.25); jadwal turunan mendatang tampil
+  // dengan kehadiran/catatan/TTD kosong untuk dicetak. Rentang
+  // kartu: 6 bulan ke belakang s.d. 12 bulan ke depan.
+  const dariKartu = tambahBulanKalender(hariIni, -6) || hariIni;
+  const sampaiKartu = tambahBulanKalender(hariIni, 12) || hariIni;
+  const tercatatWajlap = db.prepare(`SELECT tanggal, keterangan, status,
+      tanggal_wajib_lapor_turunan FROM jadwal
+    WHERE klien_id IN (?, ?||'.0') AND jenis='Wajib Lapor' AND status<>'Dibatalkan'
+      AND COALESCE(tanggal_wajib_lapor_turunan, tanggal) >= ?
+      AND COALESCE(tanggal_wajib_lapor_turunan, tanggal) <= ?
+    ORDER BY COALESCE(tanggal_wajib_lapor_turunan, tanggal) ASC`)
+    .all(sid(k.id), sid(k.id), dariKartu, sampaiKartu);
+  const barisKartuMap = new Map();
+  for (const tgl of tanggalTurunanWajlap(k, dariKartu, sampaiKartu)) {
+    barisKartuMap.set(tgl.slice(0, 7), { tanggal: tgl, kehadiran: '', catatan: '', tercatat: false });
+  }
+  for (const j of tercatatWajlap) {
+    const tglJadwal = String(j.tanggal_wajib_lapor_turunan || j.tanggal || '').slice(0, 10);
+    if (!tglJadwal) continue;
+    barisKartuMap.set(tglJadwal.slice(0, 7), {
+      tanggal: tglJadwal,
+      kehadiran: j.status === 'Terjadwal' ? '' : (j.status || ''),
+      catatan: [j.keterangan || '',
+        j.tanggal && String(j.tanggal).slice(0, 10) !== tglJadwal
+          ? 'dicatat ' + tglFmt(j.tanggal) : ''].filter(Boolean).join(' • '),
+      tercatat: true,
+    });
+  }
+  const barisKartu = [...barisKartuMap.values()]
+    .sort((a, b) => a.tanggal.localeCompare(b.tanggal));
+  const kartuWajlapHTML = `
+    <h3>Wajib Lapor (otomatis dari jadwal pembimbingan)</h3>
+    ${barisKartu.length ? `<table><thead><tr><th>No</th><th>Tanggal Wajib Lapor</th><th>Kehadiran</th><th>Catatan</th><th>Tanda Tangan PK</th></tr></thead>
+      <tbody>${barisKartu.map((r, i) => `<tr><td>${i + 1}</td><td>${escHtml(tglFmt(r.tanggal))}</td><td>${escHtml(r.kehadiran || '')}</td><td>${escHtml(r.catatan || '')}</td><td style="min-width:110px;height:34px"></td></tr>`).join('')}</tbody></table>
+      <p class="muted">Baris ter-generate otomatis dari jadwal wajib lapor bulanan (berjangkar tanggal mulai pembimbingan) dan catatan wajib lapor yang sudah tercatat; kolom kosong diisi saat wajib lapor.</p>`
+      : '<p>Tanggal mulai pembimbingan belum terisi dan belum ada catatan wajib lapor — baris wajib lapor kartu belum bisa ter-generate. Lengkapi tanggal mulai pembimbingan agar jadwal bulanan otomatis tampil di kartu.</p>'}`;
+  const yaBelum = (v) => v ? 'Ya' : 'Belum';
+  const barisIdentitas = `
+    <tr><td>Nama klien</td><td><b>${escHtml(k.nama || '-')}</b></td></tr>
+    <tr><td>Nomor registrasi</td><td>${escHtml(noReg)}</td></tr>
+    <tr><td>Kategori</td><td>${escHtml(k.kategori || '-')}</td></tr>
+    <tr><td>Program pembimbingan</td><td>${escHtml(program)}</td></tr>
+    <tr><td>Periode pembimbingan</td><td>${escHtml(tglFmt(tglMulai))} s.d. ${escHtml(tglFmt(tglAkhir))}</td></tr>
+    <tr><td>Pembimbing Kemasyarakatan (PK)</td><td>${escHtml(pk.nama || '-')}</td></tr>
+    <tr><td>Penjamin</td><td>${penjamin ? escHtml(penjamin.nama || '-') + (penjamin.hubungan ? ' (' + escHtml(penjamin.hubungan) + ')' : '') : '-'}</td></tr>`;
+  const daftarMateri = (judul, items) => `<h3>${judul}</h3><ol>${items.map(x => `<li>${escHtml(x)}</li>`).join('')}</ol>`;
+  const jadwalHTML = `
+    <h3>Jadwal Wajib Lapor</h3>
+    ${turunan.length
+      ? `<p>Wajib lapor bulanan terjadwal otomatis berjangkar tanggal mulai pembimbingan (${escHtml(tglFmt(k.tgl_mulai))}). Tanggal mendatang:</p>
+         <p><b>${turunan.map(t => escHtml(tglFmt(t))).join(' • ')}</b></p>`
+      : '<p>Tanggal mulai pembimbingan belum terisi — jadwal wajib lapor bulanan belum bisa dihitung. Jadwal ditetapkan PK dan dicatat di Jadwal Pembimbingan.</p>'}
+    ${manual.length ? `<table><thead><tr><th>Tanggal</th><th>Jenis jadwal</th><th>Keterangan</th></tr></thead>
+      <tbody>${manual.map(j => `<tr><td>${escHtml(tglFmt(j.tanggal))}</td><td>${escHtml(j.jenis || '-')}</td><td>${escHtml(j.keterangan || '-')}</td></tr>`).join('')}</tbody></table>` : ''}`;
+  const ttdHTML = `
+    <table class="ttd"><tbody><tr>
+      <td>Klien<br><br><br><br>( ${escHtml(k.nama || '........................')} )</td>
+      <td>Saksi penjamin<br><br><br><br>( ${escHtml((o && o.saksi_penjamin) || (penjamin && penjamin.nama) || '........................')} )</td>
+      <td>Pembimbing Kemasyarakatan<br><br><br><br>( ${escHtml((o && o.saksi_pk) || pk.nama || '........................')} )</td>
+    </tr></tbody></table>
+    <p class="muted">Mengetahui, Kepala ${escHtml(INSTANSI.nama)}${INSTANSI.nama_kepala ? ': <b>' + escHtml(INSTANSI.nama_kepala) + '</b>' : ''}${o && o.dikukuhkan_kepala ? ' — orientasi dikukuhkan Kepala Bapas.' : ''}</p>`;
+  const judul = jenis === 'kartu' ? 'KARTU PEMBIMBINGAN' : 'DOKUMEN ORIENTASI PEMBIMBINGAN';
+  const isi = jenis === 'kartu' ? `
+    <table class="kv"><tbody>
+      <tr><td>No. Kartu Pembimbingan</td><td><b>${escHtml((o && o.no_kartu_pembimbingan) || 'Belum tercatat — catat orientasi dulu')}</b></td></tr>
+      ${barisIdentitas}
+      <tr><td>Orientasi</td><td>${o ? escHtml(tglFmt(o.tgl_orientasi)) + ' — hak/kewajiban/larangan/sanksi ' + ((o.hak_dijelaskan && o.kewajiban_dijelaskan && o.larangan_dijelaskan && o.sanksi_dijelaskan) ? 'sudah dijelaskan' : 'belum lengkap dijelaskan') : 'Belum tercatat'}</td></tr>
+    </tbody></table>
+    ${kartuWajlapHTML}
+    <p>Kartu ini wajib dibawa klien saat wajib lapor dan kegiatan pembimbingan. Kehilangan kartu dilaporkan segera kepada PK.</p>
+    ${ttdHTML}` : `
+    <table class="kv"><tbody>
+      ${barisIdentitas}
+      <tr><td>Tanggal orientasi</td><td>${o ? escHtml(tglFmt(o.tgl_orientasi)) : 'Belum tercatat'}</td></tr>
+      <tr><td>No. Kartu Pembimbingan</td><td><b>${escHtml((o && o.no_kartu_pembimbingan) || 'Belum tercatat')}</b></td></tr>
+      <tr><td>Materi dijelaskan</td><td>Hak: ${yaBelum(o && o.hak_dijelaskan)} • Kewajiban: ${yaBelum(o && o.kewajiban_dijelaskan)} • Larangan: ${yaBelum(o && o.larangan_dijelaskan)} • Sanksi: ${yaBelum(o && o.sanksi_dijelaskan)}</td></tr>
+      <tr><td>Pernyataan kesanggupan</td><td>${o && o.pernyataan_kesanggupan ? 'Ditandatangani' : 'Belum'}</td></tr>
+    </tbody></table>
+    <p>Orientasi menjelaskan hak, kewajiban, larangan, dan sanksi kepada klien di awal pembimbingan (Standar Bimbingan Klien Pemasyarakatan 2016).</p>
+    ${daftarMateri('Hak Klien', ORIENTASI_HAK)}
+    ${daftarMateri('Kewajiban Klien', ORIENTASI_KEWAJIBAN)}
+    ${daftarMateri('Larangan', ORIENTASI_LARANGAN)}
+    <h3>Sanksi</h3>
+    <p>Ketidakpatuhan terhadap kewajiban dan program pembimbingan dapat berakibat sanksi sesuai ketentuan, termasuk usulan pencabutan program integrasi (antara lain tidak wajib lapor 3 kali berturut-turut).</p>
+    ${jadwalHTML}
+    ${ttdHTML}`;
+  const html = `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">
+  <title>${judul} — ${escHtml(k.nama || '')}</title>
+  <style>body{font-family:Georgia,serif;max-width:820px;margin:32px auto;padding:0 24px;color:#111}
+  h1{font-size:15px;text-align:center;margin:0;color:#0B1F3A}h2{font-size:17px;text-align:center;margin:14px 0 2px}
+  h3{font-size:14px;margin:18px 0 6px;color:#0B1F3A}.sub{text-align:center;font-size:13px}
+  hr{border:0;border-top:3px double #111;margin:10px 0 16px}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13px}
+  th,td{border:1px solid #999;padding:6px 8px;vertical-align:top;text-align:left}
+  th{background:#F6F9FC}.kv td{border:0;padding:3px 8px}.kv td:first-child{width:220px}
+  .ttd td{border:0;width:33%;text-align:center;padding-top:18px}
+  ol{margin:4px 0 10px;padding-left:22px;font-size:13px}li{margin:2px 0}
+  p{font-size:13px}.muted{color:#555;font-size:12px}
+  @page{size:A4;margin:14mm 12mm}
+  tr{break-inside:avoid}thead{display:table-header-group}
+  @media print{body{margin:0;max-width:none;padding:0}.noprint{display:none!important}}</style></head><body>
+  <h1>${escHtml(INSTANSI.nama_panjang.toUpperCase())}</h1>
+  <p class="sub">${escHtml(INSTANSI.alamat_kop || INSTANSI.alamat_surat_tugas || '')}${INSTANSI.telepon ? ' • Telepon ' + escHtml(INSTANSI.telepon) : ''}</p><hr>
+  <h2>${judul}</h2>
+  <p class="sub">Standar Bimbingan Klien Pemasyarakatan 2016 • MONALISA • ${escHtml(INSTANSI.nama)}</p>
+  ${isi}
+  <p class="noprint" style="text-align:center"><button onclick="window.print()" style="padding:10px 22px;font-size:15px;cursor:pointer">🖨 Cetak ${jenis === 'kartu' ? 'Kartu Pembimbingan' : 'Dokumen Orientasi'}</button></p>
+  </body></html>`;
+  if (req.query.unduh === '1') {
+    const namaBerkas = (jenis === 'kartu' ? 'Kartu Pembimbingan' : 'Dokumen Orientasi Pembimbingan')
+      + ' - ' + String(noReg).replace(/[^A-Za-z0-9._-]+/g, '-') + '.html';
+    res.setHeader('Content-Disposition', `attachment; filename="${namaBerkas}"`);
+  }
+  res.type('html').send(html);
 });
 
 // ---------- After Care / Bimbingan Tambahan (Standar Bimbingan 2016 §3b) ----------

@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.91';
+const APP_VERSION = 'v1.92';
 /* v1.88 — Mode gelap/terang. Pilihan tersimpan per perangkat/browser
    (localStorage 'monalisa-tema'); belum pernah memilih = ikut
    preferensi sistem, termasuk bila sistem berubah selagi aplikasi
@@ -584,7 +584,7 @@ async function bukaPreviewFile(url, judul, namaCadangan) {
 // lolos dari permukaan mana pun tetap masuk preview, tidak langsung
 // mengunduh/membuka tab file. Tautan eksternal (draft Google Docs)
 // bukan unduhan Monalisa dan tidak disentuh.
-const POLA_UNDUH_V184 = /^\/api\/(dokumen\/\d+\/download|import\/[a-z-]*template|sidang\/\d+\/(laporan|rekap-absensi-pk)|klien\/\d+\/foto|profil\/foto|litmas\/\d+\/sprint|surat-tugas\/\d+\/cetak)(\?|$)/;
+const POLA_UNDUH_V184 = /^\/api\/(dokumen\/\d+\/download|import\/[a-z-]*template|sidang\/\d+\/(laporan|rekap-absensi-pk)|klien\/\d+\/(foto|dokumen-pembimbingan)|profil\/foto|litmas\/\d+\/sprint|surat-tugas\/\d+\/cetak)(\?|$)/; // v1.92 dokumen pembimbingan ikut preview
 document.addEventListener('click', (e) => {
   const el = e.target.closest && e.target.closest('[data-preview-url]');
   if (el) {
@@ -8293,7 +8293,7 @@ async function openLangkahTugasModal(id) {
       ${checklistTugasHTML(t)}
       ${alurBaruModal ? '' : `<p class="hint">Unggah foto + surat Srikandi di sini.</p>`}
       <div class="modal-tabs-wrap">
-      ${alurBaruModal ? modalTabsHTML([['tabLangkahBukti', '1. Bukti'], ['tabLangkahDraft', '2. Draft & Anev']], (pel.foto && pel.surat_srikandi && !pel.laporan_draft) ? 'tabLangkahDraft' : 'tabLangkahBukti') : ''}
+      ${modalTabsHTML(alurBaruModal ? [['tabLangkahBukti', '1. Bukti'], ['tabLangkahDraft', '2. Draft & Anev'], ['tabLangkahHasil', '3. Hasil/Penggalian (opsional)']] : [['tabLangkahBukti', '1. Bukti'], ['tabLangkahHasil', '2. Hasil/Penggalian (opsional)']], (alurBaruModal && pel.foto && pel.surat_srikandi && !pel.laporan_draft) ? 'tabLangkahDraft' : 'tabLangkahBukti')}
       <div class="modal-tab-panel${alurBaruModal && pel.foto && pel.surat_srikandi && !pel.laporan_draft ? ' hidden' : ''}" id="tabLangkahBukti">
       <div class="section-label">Foto pelaksanaan + surat tugas Srikandi</div>
       <label>Foto pelaksanaan tugas (JPG/PNG, maks 10MB)${pel.foto ? ` — sudah ada ✓ ${tombolPreviewHTML(pel.foto.download_url, '⬇ Unduh', 'Foto Pelaksanaan Tugas', 'linklike')}` : ''}</label>
@@ -8315,6 +8315,9 @@ async function openLangkahTugasModal(id) {
       <div class="modal-actions"><button class="primary" onclick="submitDraftLangkah(${t.id}, ${t.litmas_id})">${perluRevisi ? 'Unggah Revisi Laporan' : 'Unggah Draft + Pilih Anev'}</button></div>
       <div class="modal-actions"><button class="ghost" onclick="closeModal(); openLitmasDetail(${t.litmas_id})">Diskusi Anev →</button>${pel.tahap === 'ANTRIAN_TPP' ? `<button class="primary" onclick="closeModal(); show('sidang', 'antrean')">Daftar Sidang TPP →</button>` : ''}</div>
       </div>` : ''}
+      <div class="modal-tab-panel hidden" id="tabLangkahHasil">
+      ${hasilPenggalianFormHTML(t)}
+      </div>
       </div>
     </div>`,
     `<button class="ghost" onclick="closeModal()">Tutup</button>`);
@@ -8334,6 +8337,45 @@ async function openLangkahTugasModal(id) {
       if (sel) sel.innerHTML = '<option value="">Calon pemeriksa gagal dimuat</option>';
     }
   }
+}
+// v1.92 — Hasil/Penggalian Litmas satu pintu di Langkah Tugas PK
+// penulis, TIDAK mandatory (Fayhsa 17 Des 2026): boleh kosong,
+// boleh diisi sebagian, boleh dilewati — tidak menghalangi bukti,
+// draft, anev, Sidang TPP, Srikandi, maupun Selesai. Field yang
+// sama dengan modal Catat Pelaksanaan lama (dihapus v1.80);
+// permukaan lain hanya menampilkan baca-saja.
+function hasilPenggalianFormHTML(t) {
+  const h = t.hasil_penggalian || {};
+  const area = (id, label, nilai, contoh) => `<label>${label} <span class="muted">(opsional)</span></label><textarea id="${id}" rows="3" placeholder="${esc(contoh)}">${esc(nilai || '')}</textarea>`;
+  return `<div class="section-label">Hasil / Penggalian Litmas (tidak wajib)</div>
+      <p class="hint">Boleh kosong atau diisi sebagian — tidak menghalangi langkah berikutnya. Isi seperlunya saja, simpan kapan pun.</p>
+      <label>Kelengkapan berkas <span class="muted">(opsional)</span></label>
+      <select id="mHasilKelengkapan"><option value="">— Belum dicatat —</option>${['Lengkap', 'Belum Lengkap'].map(x => `<option ${h.kelengkapan === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
+      ${area('mHasilRekomendasi', 'Rekomendasi PK', h.rekomendasi, 'Rekomendasi hasil Litmas…')}
+      <label>Pasal 54 <span class="muted">(opsional)</span></label><input id="mHasilPasal54" value="${esc(h.pasal54 || '')}" placeholder="Catatan Pasal 54 bila ada">
+      ${area('mHasilPenggalianPenjamin', 'Wawancara penjamin', h.penggalian_penjamin, 'Hasil wawancara penjamin…')}
+      ${area('mHasilPenggalianMasyarakat', 'Wawancara masyarakat', h.penggalian_masyarakat, 'Hasil wawancara masyarakat/lingkungan…')}
+      ${area('mHasilPenggalianPemerintah', 'Wawancara pemerintah setempat', h.penggalian_pemerintah, 'Hasil wawancara pemerintah setempat…')}
+      ${area('mHasilPenggalianLain', 'Penggalian lain-lain', h.penggalian_lain, 'Hasil penggalian lain…')}
+      <div class="modal-actions"><button class="primary" onclick="submitHasilPenggalian(${t.id})">Simpan Hasil/Penggalian</button></div>`;
+}
+async function submitHasilPenggalian(tugasId) {
+  const nilai = (id) => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+  const body = {
+    kelengkapan: nilai('mHasilKelengkapan'),
+    rekomendasi: nilai('mHasilRekomendasi'),
+    pasal54: nilai('mHasilPasal54'),
+    penggalian_penjamin: nilai('mHasilPenggalianPenjamin'),
+    penggalian_masyarakat: nilai('mHasilPenggalianMasyarakat'),
+    penggalian_pemerintah: nilai('mHasilPenggalianPemerintah'),
+    penggalian_lain: nilai('mHasilPenggalianLain'),
+  };
+  try {
+    const d = await api('/api/tugas/' + tugasId + '/hasil-penggalian', { method: 'PUT', body: JSON.stringify(body) });
+    const t = TGS_ROWS.find(x => x.id === tugasId);
+    if (t) t.hasil_penggalian = d.hasil_penggalian;
+    toast('Hasil/Penggalian tersimpan. Boleh dilengkapi lagi kapan pun — langkah berikutnya tidak terhalang.');
+  } catch (e) { toast(e.message, 'err'); }
 }
 async function submitBuktiLangkah(tugasId, litmasId) {
   const foto = document.getElementById('mLangkahFoto');
@@ -10653,7 +10695,7 @@ async function loadOrientasiSection(kid) {
     const list = Array.isArray(rows) ? rows : [];
     const o = list[0];
     el.innerHTML = `<div class="divider"></div>
-    <div class="card-head"><h3>Orientasi &amp; Kartu Pembimbingan (Standar Bimbingan 2016)</h3>${o ? `<button class="ghost sm noprint" onclick="cetakKartuPembimbingan(${kid})">🪪 Cetak Kartu Pembimbingan</button>` : (CUR_KLIEN && String(CUR_KLIEN.id) === String(kid) && !klienSedangDibimbingUI(CUR_KLIEN) ? '' : `<button class="primary sm noprint" onclick="openOrientasiModal(${kid})">+ Catat Orientasi</button>`)}</div>
+    <div class="card-head"><h3>Orientasi &amp; Kartu Pembimbingan (Standar Bimbingan 2016)</h3>${CUR_KLIEN && String(CUR_KLIEN.id) === String(kid) && klienSedangDibimbingUI(CUR_KLIEN) ? `<span class="btn-row"><button class="ghost sm noprint" onclick="cetakDokumenOrientasi(${kid})">🖨 Cetak Dokumen Orientasi</button><button class="ghost sm noprint" onclick="cetakKartuPembimbingan(${kid})">🪪 Cetak Kartu Pembimbingan</button>${o ? '' : `<button class="primary sm noprint" onclick="openOrientasiModal(${kid})">+ Catat Orientasi</button>`}</span>` : ''}</div>
     ${!o && CUR_KLIEN && String(CUR_KLIEN.id) === String(kid) && !klienSedangDibimbingUI(CUR_KLIEN) ? `<p class="hint">${PESAN_BELUM_TERDAFTAR_UI} Orientasi pembimbingan dicatat sesudah klien terdaftar pembimbingan aktif.</p>` : ''}
     ${o ? `<dl class="kv">
       <dt>Tanggal orientasi</dt><dd>${fmtTgl(o.tgl_orientasi)}</dd>
@@ -10665,7 +10707,7 @@ async function loadOrientasiSection(kid) {
       <dt>Saksi penjamin / PK</dt><dd>${esc(o.saksi_penjamin || '-')} / ${esc(o.saksi_pk || '-')}</dd>
       <dt>Dikukuhkan Kepala Bapas</dt><dd>${o.dikukuhkan_kepala ? 'Ya' : 'Belum'}</dd>
       <dt>No. Kartu Pembimbingan</dt><dd><b>${esc(o.no_kartu_pembimbingan || '-')}</b></dd></dl>
-      <p class="noprint"><button class="ghost sm" onclick="openOrientasiModal(${kid}, ${o.id})">Ubah Orientasi</button></p>`
+      ${CUR_KLIEN && String(CUR_KLIEN.id) === String(kid) && klienSedangDibimbingUI(CUR_KLIEN) ? `<p class="noprint"><button class="ghost sm" onclick="openOrientasiModal(${kid}, ${o.id})">Ubah Orientasi</button></p>` : ''}`
     : `<p class="muted small">Belum ada orientasi tercatat. Orientasi menjelaskan hak (10), kewajiban (6), larangan (5), dan sanksi kepada klien — dicatat di awal pembimbingan.</p>`}`;
   } catch (e) { el.innerHTML = ''; }
 }
@@ -10720,25 +10762,18 @@ async function submitOrientasi(kid, orientasiId) {
     closeModal(); if (CUR_VIEW !== 'profil') return; await profil(kid);
   } catch (e) { toast(e.message, 'err'); }
 }
-async function cetakKartuPembimbingan(kid) {
-  try {
-    const k = CUR_KLIEN && CUR_KLIEN.id === kid ? CUR_KLIEN : await api('/api/klien/' + kid);
-    const rows = await api('/api/klien/' + kid + '/orientasi');
-    const o = (Array.isArray(rows) ? rows : [])[0];
-    if (!o) { toast('Belum ada orientasi — catat orientasi dulu.', 'err'); return; }
-    cetakV16('KARTU PEMBIMBINGAN', INST.nama + ' • Standar Bimbingan Klien Pemasyarakatan 2016',
-      `<table class="print-table"><tbody>
-      <tr><td>No. Kartu</td><td><b>${esc(o.no_kartu_pembimbingan || '-')}</b></td></tr>
-      <tr><td>Nama klien</td><td><b>${esc(k.nama)}</b></td></tr>
-      <tr><td>Nomor Registrasi</td><td>${esc(noRegTampil(k))}</td></tr>
-      <tr><td>Program</td><td>${esc(programLabel(k.jenis_program))} • Periode ${fmtTgl(k.tgl_mulai)} s.d. ${fmtTgl(k.tgl_akhir)}</td></tr>
-      <tr><td>PK</td><td>${esc(k.pk_nama || '-')}</td></tr>
-      <tr><td>Orientasi</td><td>${fmtTgl(o.tgl_orientasi)} — hak/kewajiban/larangan/sanksi dijelaskan</td></tr>
-      <tr><td>Wajib lapor</td><td>Bulanan, sesuai jadwal yang ditetapkan PK</td></tr></tbody></table>
-      <p class="muted small">Kartu ini wajib dibawa klien saat wajib lapor dan kegiatan pembimbingan. Kehilangan kartu dilaporkan segera kepada PK.</p>`);
-  } catch (e) { toast(e.message, 'err'); }
+// v1.92 — dokumen cetak Orientasi & Kartu Pembimbingan dari server
+// (berkop Bapas, hanya klien Sedang Dibimbing — server menolak
+// Litmas saja/Berakhir dan PK bukan penanggung jawab), dibuka
+// lewat preview modal v1.84: cetak/unduh hanya dokumennya.
+function cetakDokumenOrientasi(kid) {
+  bukaPreviewFile('/api/klien/' + kid + '/dokumen-pembimbingan?jenis=orientasi',
+    'Dokumen Orientasi Pembimbingan', 'Dokumen Orientasi Pembimbingan.html');
 }
-
+function cetakKartuPembimbingan(kid) {
+  bukaPreviewFile('/api/klien/' + kid + '/dokumen-pembimbingan?jenis=kartu',
+    'Kartu Pembimbingan', 'Kartu Pembimbingan.html');
+}
 /* ---------- BAP & Laporan Kunjungan Rumah (template cetak PAS-05/2026) ---------- */
 const BAP_18_PERTANYAAN = [
   'Identitas klien (nama, tempat/tanggal lahir, alamat, pekerjaan)',

@@ -4996,6 +4996,77 @@ menampilkannya.
   paket; regresi relevan + kunci APP_VERSION test lama
   v158-v190 disesuaikan.
 
+## Definisi v1.92 — Hasil/Penggalian di Langkah Tugas (Tidak Mandatory) + Dokumen Cetak Orientasi & Kartu Pembimbingan (APP_VERSION v1.92)
+
+Keputusan Fayhsa 17 Des 2026 09:13 WIB: "kalo mau diinput dari
+satu pintu di langkah tugas pk aja, itu juga kuatir si pk males
+isi ya, gapapa di munculin tapi gak mandatory ya, oke lanjut
+dokumen cetak dan kartu bimbingan nanti kulihat di bagian klien
+yang aktif pembimbingan".
+1. **Akar/keadaan existing**: field Hasil/Penggalian (kelengkapan,
+   rekomendasi PK, Pasal 54, wawancara penjamin/masyarakat/
+   pemerintah setempat/lain-lain) + endpoint simpan pelaksanaan
+   `PUT /api/litmas/:id` masih hidup, tetapi pintu inputnya
+   (modal Catat Pelaksanaan) dihapus v1.80 sehingga tidak ada
+   tempat mengisinya; data lama tetap tampil baca-saja di tab
+   Penggalian & Riwayat detail Litmas + Profil 360. Tombol Cetak
+   Kartu Pembimbingan existing client-side hanya bila orientasi
+   tercatat dan tanpa gerbang Sedang Dibimbing di server;
+   dokumen Orientasi cetak belum ada (antrean 16 Des 22:55).
+2. **Satu pintu Langkah Tugas, tidak mandatory**: tab
+   "Hasil/Penggalian (opsional)" di modal Langkah Tugas Tugas
+   Saya PK penulis (alur baru maupun Litmas lama), terisi data
+   tersimpan, simpan lewat `PUT /api/tugas/:id/hasil-penggalian`.
+   Boleh kosong, boleh parsial (field tidak dikirim tidak
+   diubah, dikirim kosong dikosongkan), boleh dilewati — tidak
+   ada gerbang bukti/draft/anev/TPP/Srikandi/Selesai yang
+   membaca field ini dan status/alur Litmas tidak disentuh
+   pintu ini. Kelengkapan hanya Lengkap/Belum Lengkap/kosong.
+   Hanya PK pemilik tugas (Admin TU boleh koreksi lewat pintu
+   sama); PK lain/pejabat 403 server, isian hanya dikirim
+   server ke pemilik/Admin TU di daftar/detail tugas.
+   Perubahan tercatat `litmas_revisi` + aktivitas (nama field,
+   bukan isi) + audit log (isi penggalian tidak masuk audit).
+   Tombol/modal Catat Pelaksanaan Litmas TIDAK dihidupkan lagi
+   di Profil 360/daftar Litmas/detail Litmas; permukaan itu
+   tetap baca-saja, nama file mentah tidak tampil.
+3. **Dokumen cetak Orientasi & Kartu Pembimbingan**: tombol
+   Cetak Dokumen Orientasi + Cetak Kartu Pembimbingan di seksi
+   Orientasi Profil Klien 360 HANYA klien Sedang Dibimbing,
+   membuka preview modal v1.84 dari
+   `GET /api/klien/:id/dokumen-pembimbingan?jenis=orientasi|kartu`
+   (dokumen HTML berkop Bapas, cetak/unduh hanya dokumennya,
+   nama unduhan rapi). Server menolak 409 klien Litmas saja/
+   Belum Dibimbing/Berakhir/terarsip dan 403 PK bukan
+   penanggung jawab pembimbingan klien itu (PK hanya caseload
+   sendiri; pejabat sesuai seksi, Kepala/Admin TU semua).
+   Isi dari data existing: identitas klien, nomor registrasi
+   tampil, program + periode episode pembimbingan aktif, PK,
+   penjamin aktif, orientasi tercatat (tanggal/materi/
+   pernyataan/nomor kartu — belum tercatat tampil apa adanya,
+   tidak dikarang), materi hak/kewajiban/larangan/sanksi
+   Standar Bimbingan 2016 (dokumen orientasi), jadwal wajib
+   lapor turunan bulanan mendatang + jadwal manual mendatang
+   bila ada (dokumen orientasi), dan garis tanda tangan
+   klien/saksi penjamin/PK + mengetahui Kepala Bapas. Kartu
+   Pembimbingan otomatis dari wajib lapor (tambahan Fayhsa
+   17 Des 2026 09:15 WIB): baris kartu (tanggal, kehadiran,
+   catatan, tanda tangan PK) ter-generate dari jadwal turunan
+   bulanan berjangkar tanggal mulai + catatan wajib lapor
+   tercatat (dedupe per bulan, catatan menang; rentang 6 bulan
+   ke belakang s.d. 12 bulan ke depan), bukan isian manual
+   kosong dan bukan jadwal di luar aturan turunan existing;
+   belum ada catatan kehadiran = jadwal turunan tampil dengan
+   kolom kehadiran/catatan/TTD kosong untuk dicetak, tanggal
+   mulai kosong + tanpa catatan = keterangan jujur belum bisa
+   ter-generate. Catat/Ubah Orientasi existing
+   tetap; tombolnya hanya tampil klien Sedang Dibimbing.
+4. Tanpa perubahan skema/matriks/status turunan/angka;
+   `APP_VERSION` v1.91 -> v1.92 satu sumber. Tanpa Playwright.
+- Uji: `node tools/test-v192.mjs` — hasil persis di laporan
+  paket; regresi v180/v191 + kunci APP_VERSION test lama
+  v158-v191 disesuaikan.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari
