@@ -35,7 +35,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.04';"));
+  && app.includes("const APP_VERSION = 'v2.05';"));
 cek('definisi v2.02 di AGENTS.md sesudah v2.01, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.02') > agents.indexOf('## Definisi v2.01')
   && agents.indexOf('## Definisi v2.02') < agents.indexOf('## Sebelum push')
@@ -259,7 +259,7 @@ try {
     && !halaman.includes('masuk-overlay'));
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v2.03 + goyang + durasi pan baru',
-    appSaji.includes("const APP_VERSION = 'v2.04';")
+    appSaji.includes("const APP_VERSION = 'v2.05';")
     && appSaji.includes('goyangKartuLoginV202')
     && appSaji.includes('Math.max(14000, Math.min(32000, jarak / (vw * 0.032) * 1000))'));
   const cssSaji = await (await fetch(sv.base + '/style.css')).text();

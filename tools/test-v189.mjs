@@ -35,7 +35,7 @@ console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.04';"));
+  && app.includes("const APP_VERSION = 'v2.05';"));
 cek('definisi v1.89 ada di AGENTS.md sebelum bagian Sebelum push',
   agents.includes('## Definisi v1.89 — Percepatan Loading Beranda + Menu')
   && agents.indexOf('## Definisi v1.89') < agents.indexOf('## Sebelum push'));
@@ -79,10 +79,10 @@ cek('Beranda empat sumber paralel + gagal per sumber',
 cek('referensi latar + hak/fungsi paralel',
   app.includes('loadRefs().catch(() => {});')
   && app.includes('await Promise.all([loadHakAksesSaya(), loadFungsiSaya()])'));
-cek('overlay tetap ada, minimum 2000ms (v2.03), maks 8 detik, reduced-motion utuh',
-  app.includes('const MENU_LOADING_MIN_MS = 2000, MENU_LOADING_MAKS_MS = 8000;')
+cek('overlay tetap ada, tanpa minimum di atas data (v2.05), maks 8 detik, reduced-motion utuh',
+  app.includes('const MENU_LOADING_MAKS_MS = 8000;') && !app.includes('MENU_LOADING_MIN_MS =')
   && app.includes('function tampilkanLoadingMenu()')
-  && app.includes("window.matchMedia('(prefers-reduced-motion: reduce)').matches\n    ? 0 : MENU_LOADING_MIN_MS"));
+  && app.includes('sembunyikanLoadingMenu(sesi.seq);'));
 cek('mode gelap v1.88 tidak disentuh (toggle + token gelap utuh)',
   app.includes("const TEMA_KUNCI_V188 = 'monalisa-tema';")
   && html.includes('data-tema-toggle'));

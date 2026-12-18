@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.04';
+const APP_VERSION = 'v2.05';
 /* v1.88 — Mode gelap/terang. Pilihan tersimpan per perangkat/browser
    (localStorage 'monalisa-tema'); belum pernah memilih = ikut
    preferensi sistem, termasuk bila sistem berubah selagi aplikasi
@@ -2077,6 +2077,33 @@ function skeleton(n = 3, kartuOverlay = false, jenis = 'umum') {
   return `<div class="skeleton-halaman" data-skeleton-jenis="${jenis}">${logo}`
     + `<div class="skeleton-section" aria-hidden="true">${section}${pengisi}</div></div>`;
 }
+// v2.05 — skeleton per section untuk section yang datanya tiba
+// bertahap sesudah kerangka halaman tampil (Profil 360, Laporan,
+// Monitoring, Peta, Admin Fonnte, tab Bimker/Pembimbingan/
+// Pengawasan, daftar tabel, dsb.). Satu aturan: skeleton section
+// hanya tampil sebelum data section itu tampil; loader section
+// mengganti isi wadahnya (innerHTML) begitu data tiba, jadi
+// skeleton section itu hilang di frame yang sama dengan data
+// aslinya, dan section lain yang belum tiba tetap skeleton.
+// Bahan .skeleton yang sama (shimmer, gelap, reduced-motion,
+// cetak disembunyikan); BUKAN .skeleton-halaman, jadi gerbang
+// overlay menu tidak tertahan section yang masih memuat.
+function skeletonSection(jenis = 'daftar') {
+  const garis = (w, h = 13, mb = 9) => `<div class="skeleton" style="height:${h}px;width:${w};margin-bottom:${mb}px"></div>`;
+  const ulang = (jml, fn) => Array.from({ length: jml }, (_, i) => fn(i)).join('');
+  const ISI = {
+    daftar: () => ulang(4, () =>
+      `<div class="skel-daftar-baris"><div class="skeleton skel-avatar"></div><div class="skel-daftar-teks">${garis('56%', 15, 7)}${garis('82%', 12, 0)}</div>${garis('64px', 26, 0)}</div>`),
+    tabel: () => `<div class="skel-tabel-head">${ulang(5, () => garis('100%', 12, 0))}</div>`
+      + ulang(5, () => `<div class="skel-tabel-baris">${garis('100%', 14, 0)}${garis('82%', 14, 0)}${garis('64%', 14, 0)}${garis('46%', 14, 0)}${garis('58%', 14, 0)}</div>`),
+    panel: () => garis('42%', 18, 12) + garis('92%') + garis('86%') + garis('64%', 13, 0),
+    peta: () => '<div class="skeleton skel-peta skel-peta-inline"></div>',
+    grafik: () => `<div class="skel-grafik skel-grafik-inline">${[42, 68, 54, 86, 62, 96, 74, 58].map(h =>
+      `<div class="skeleton skel-batang" style="height:${h}%"></div>`).join('')}</div>`,
+  };
+  const isi = (ISI[jenis] || ISI.daftar)();
+  return `<div class="skel-section-inline" data-skeleton-section="${jenis}" role="status" aria-label="Memuat">${isi}</div>`;
+}
 // v1.62 — particle portrait logo loading dalam aplikasi, gaya
 // v1.55 persis (klarifikasi Fayhsa 15 Des 2026 02:20 WIB):
 // partikel kecil berkumpul membentuk mark segi enam+M Monalisa di
@@ -2219,7 +2246,17 @@ function pasangParticleLogo() {
 // sedang tergulir (klik menu lalu scroll ke atas v1.78);
 // diukur ulang satu frame sesudah tampil, sesudah scroll
 // direset showIsi. Gagal ukur = cadangan CSS di style.css.
-const MENU_LOADING_MIN_MS = 2000, MENU_LOADING_MAKS_MS = 8000; // v2.03: 300 -> 2000 (v1.89: 650 -> 300)
+// v2.05 — TIDAK ada lagi durasi minimum overlay di atas data:
+// minimum 2.000ms v2.03 membuat skeleton tetap menindih halaman
+// yang datanya sudah render (keluhan Fayhsa 18 Des 2026 malam,
+// kasus Peta: tabel Jumlah per kecamatan sudah muncul, skeleton
+// masih di atasnya karena renderPeta masih menunggu Leaflet/
+// GeoJSON dan overlay ditahan minimum). Kini overlay hilang di
+// frame yang sama saat konten asli menggantikan skeleton inline
+// (pantauKontenSiapV205), atau saat render selesai, mana yang
+// lebih dulu; maks 8 detik tetap jaring pengaman. Loading awal
+// + animasi login v2.02-v2.04 tidak berubah.
+const MENU_LOADING_MAKS_MS = 8000;
 let menuLoadingSeq = 0;
 function posisikanLoadingMenu(ov) {
   try {
@@ -2241,10 +2278,44 @@ function posisikanLoadingMenu(ov) {
     ov.style.top = Math.round(rTop.bottom) + 'px';
     ov.style.left = Math.round(rKolom.left) + 'px';
     ov.style.width = Math.round(rKolom.width) + 'px';
+    ov.style.bottom = '0px'; // v2.05 — tegaskan sampai bawah layar
+    ov.style.height = 'auto';
   } catch (e) { /* posisi cadangan CSS tetap dipakai */ }
+}
+let menuLoadingPengamatV205 = null;
+function hentikanPantauKontenV205() {
+  if (menuLoadingPengamatV205) { try { menuLoadingPengamatV205.disconnect(); } catch (e) {} }
+  menuLoadingPengamatV205 = null;
+}
+// v2.05 — gerbang konten asli: overlay hanya boleh tampil
+// sebelum data halaman tujuan tampil. showIsi mengganti simpul
+// #appView (dataset.navSeq baru) lalu memasang skeleton inline;
+// begitu isi #appView baru itu bukan lagi .skeleton-halaman
+// (kerangka + data section pertama sudah render — mis. Peta:
+// panel + tabel kecamatan tampil selagi Leaflet/GeoJSON masih
+// dimuat, Monitoring: pipeline/tabel tampil selagi library
+// grafik + daftar alur dimuat, Profil/Laporan/Admin Fonnte:
+// kerangka tampil selagi section-nya memuat), overlay hilang
+// seketika di frame yang sama, tidak menunggu render async
+// sisanya selesai dan tidak ditahan durasi minimum. Konten
+// halaman lama (navSeq belum berganti) tidak memicu gerbang.
+function pantauKontenSiapV205(seq, navSeqAwal) {
+  hentikanPantauKontenV205();
+  if (typeof MutationObserver === 'undefined' || !document.body) return;
+  const cek = () => {
+    if (seq !== menuLoadingSeq) { hentikanPantauKontenV205(); return; }
+    const v = document.getElementById('appView');
+    if (!v || Number(v.dataset.navSeq || 0) === navSeqAwal) return;
+    if (!v.children || !v.children.length) return;
+    if (v.querySelector && v.querySelector('.skeleton-halaman')) return;
+    sembunyikanLoadingMenu(seq);
+  };
+  menuLoadingPengamatV205 = new MutationObserver(cek);
+  menuLoadingPengamatV205.observe(document.body, { childList: true, subtree: true });
 }
 function tampilkanLoadingMenu(jenis) {
   const seq = ++menuLoadingSeq;
+  const navSeqAwal = typeof NAV_SEQ !== 'undefined' ? NAV_SEQ : 0;
   let ov = document.getElementById('menuLoading');
   if (!ov) {
     ov = document.createElement('div');
@@ -2263,6 +2334,7 @@ function tampilkanLoadingMenu(jenis) {
   ov.innerHTML = skeleton(3, true, jenis || 'umum');
   posisikanLoadingMenu(ov); // v1.81 — di atas konten, bukan tengah layar
   ov.classList.add('tampil');
+  pantauKontenSiapV205(seq, navSeqAwal); // v2.05 — hilang saat data tampil
   requestAnimationFrame(() => {
     if (seq === menuLoadingSeq) posisikanLoadingMenu(ov);
     pasangParticleLogo();
@@ -2272,14 +2344,25 @@ function tampilkanLoadingMenu(jenis) {
 }
 function sembunyikanLoadingMenu(seq) {
   if (seq !== menuLoadingSeq) return; // navigasi lebih baru yang berhak
+  hentikanPantauKontenV205();
   const ov = document.getElementById('menuLoading');
-  if (ov) ov.classList.remove('tampil');
+  // v2.05 — hilang seketika (tanpa fade di atas data) dan isi
+  // skeleton dibuang dari dokumen, jadi tidak ada skeleton
+  // tersisa menindih data yang sudah tampil.
+  if (ov) { ov.classList.remove('tampil'); ov.innerHTML = ''; }
 }
 function selesaiLoadingMenu(sesi) {
-  const kurang = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ? 0 : MENU_LOADING_MIN_MS - (Date.now() - sesi.mulai);
-  if (kurang > 0) setTimeout(() => sembunyikanLoadingMenu(sesi.seq), kurang);
-  else sembunyikanLoadingMenu(sesi.seq);
+  // v2.05 — render selesai = data tampil: overlay hilang saat
+  // itu juga, tanpa durasi minimum (lihat MENU_LOADING_MAKS_MS).
+  sembunyikanLoadingMenu(sesi.seq);
+}
+// v2.05 — ukuran layar berubah selagi overlay tampil: ukur ulang
+// geometri kolom konten supaya overlay tetap sehalaman konten.
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('resize', () => {
+    const ov = document.getElementById('menuLoading');
+    if (ov && ov.classList.contains('tampil')) posisikanLoadingMenu(ov);
+  });
 }
 // v1.60 — animasi logo brand loading/login persis contoh yang
 // disetujui Fayhsa (koreksi 15 Des 2026: TIDAK oval): logo putih
@@ -2934,7 +3017,7 @@ async function renderPeta(v) {
     <button class="ghost sm" onclick="petaReset()">⟲ Semua kecamatan</button></div>
     <p class="hint">Peta memakai poligon batas wilayah, bukan alamat rumah klien.</p>
     ${INST.geojson_kecamatan && INST.geojson_kelurahan
-      ? `<div id="petaMap" class="peta-map" role="application" aria-label="Peta sebaran klien ${esc(INST.kota)}"></div>`
+      ? `<div id="petaMap" class="peta-map" role="application" aria-label="Peta sebaran klien ${esc(INST.kota)}">${skeletonSection('peta')}</div>`
       : `<div class="empty-state"><p><b>Peta wilayah belum tersedia untuk ${esc(INST.nama)}.</b></p><p class="muted">Berkas batas wilayah belum tersedia, jadi peta tidak ditampilkan. Angka sebaran per kecamatan dan kelurahan tetap bisa dilihat pada tabel di bawah.</p></div>`}
     <div class="peta-legenda" aria-label="Legenda warna peta"><span>Makin gelap = makin banyak klien Aktif Bimbingan:</span>${['#F2E8C9', '#E3CD85', '#C9A227', '#8A6D1B', '#0B1F3A'].map(w => `<i style="background:${w}"></i>`).join('')}<span>sedikit → banyak</span></div>
     <p class="hint hidden" id="petaTileWarn">⚠ Gambar peta gagal dimuat — mungkin perangkat sedang offline. Poligon &amp; tabel di bawah tetap menampilkan angka.</p>
@@ -2969,6 +3052,10 @@ async function renderPeta(v) {
   const ok = await muatLeaflet();
   if (mySeq !== NAV_SEQ) return; // v1.20.3 — basi: jangan inisialisasi Leaflet di wadah tampilan lain.
   const wadah = document.getElementById('petaMap');
+  // v2.05 — skeleton bidang peta dibuang tepat sebelum Leaflet
+  // mengambil alih wadah (atau saat gagal: peringatan tampil,
+  // tabel kecamatan yang sudah tampil tidak ditindih skeleton).
+  if (wadah) wadah.innerHTML = '';
   if (!ok || !window.L || !wadah) { const w = document.getElementById('petaLibWarn'); if (w) w.classList.remove('hidden'); return; }
   try {
     const map = L.map('petaMap', { scrollWheelZoom: true }).setView(PETA_PUSAT, 12);
@@ -2982,6 +3069,8 @@ async function renderPeta(v) {
     petaTampilSemua(); // semua kecamatan terlihat sejak awal, di semua lebar layar
     setTimeout(() => { try { map.invalidateSize(); } catch (e) {} }, 300);
   } catch (e) {
+    const wadahGagal = document.getElementById('petaMap');
+    if (wadahGagal && !PETA.map) wadahGagal.innerHTML = ''; // v2.05 skeleton peta tidak tertinggal
     console.error('Peta gagal diinisialisasi:', e);
     const w = document.getElementById('petaLibWarn'); if (w) { w.classList.remove('hidden'); w.textContent = '⚠ Peta gagal diinisialisasi — tabel di bawah tetap menampilkan angka.'; }
   }
@@ -3035,7 +3124,7 @@ async function renderKlien(v) {
       <label class="chk" title="Klien Aktif Bimbingan yang masa bimbingannya berakhir dalam 30 hari"><input type="checkbox" ${KLIEN_FILTER.akhir_30 ? 'checked' : ''} onchange="klienFilterChange('akhir_30', this.checked ? '1' : '')"> Berakhir 30 hari</label>
       <label class="chk" title="Klien Aktif Bimbingan tanpa tanggal mulai — jadwal Wajib Lapor bulanannya belum bisa dihitung"><input type="checkbox" ${KLIEN_FILTER.tanpa_tgl_mulai ? 'checked' : ''} onchange="klienFilterChange('tanpa_tgl_mulai', this.checked ? '1' : '')"> Tanpa tanggal mulai</label>
     </div>
-    <div id="klienList"></div>
+    <div id="klienList">${skeletonSection('tabel')}</div>
   </div>
   ${canReg ? `<div class="card anim-in-2">
     <div class="card-head"><div><h3>Impor Klien (CSV)</h3><p class="muted small" style="margin:0">Kolom wajib: <b>nama + kategori + jenis program</b>. NIK yang sudah ada menjadi kedudukan baru klien lama.</p></div>
@@ -3050,7 +3139,7 @@ async function renderKlien(v) {
 }
 async function loadKlien() {
   const el = $('#klienList'); if (!el) return;
-  el.innerHTML = '<p class="muted">Memuat klien…</p>';
+  el.innerHTML = skeletonSection('tabel'); // v2.05
   const qs = new URLSearchParams({ page: String(KLIEN_PAGE), limit: String(KLIEN_LIMIT) });
   if (KLIEN_FILTER.q) qs.set('q', KLIEN_FILTER.q);
   if (KLIEN_FILTER.program) qs.set('program', KLIEN_FILTER.program);
@@ -3410,9 +3499,9 @@ function tabBodyHTML(k, ks, ksPct) {
     ${pelimpahanSectionHTML(k)}
     ${pengakhiranSectionHTML(k)}
     ${pernyataanSectionHTML(k)}
-    <div id="orientasiSection"><p class="muted small">Memuat orientasi &amp; kartu pembimbingan…</p></div>
-    <div id="tahapSection"><p class="muted small">Memuat tahap bimbingan…</p></div>
-    <div id="alurTimelineSection"><p class="muted small">Memuat timeline alur…</p></div>
+    <div id="orientasiSection">${skeletonSection('panel')}</div>
+    <div id="tahapSection">${skeletonSection('panel')}</div>
+    <div id="alurTimelineSection">${skeletonSection('daftar')}</div>
     ${ks ? `<div class="divider"></div><h3>Pidana Kerja Sosial</h3>
       <div class="chart-wrap">${donutSVG([{ label: 'Selesai', value: ks.jam_selesai }, { label: 'Sisa', value: Math.max(ks.total_jam - ks.jam_selesai, 0) }], ks.total_jam, 'jam')}
       <div style="flex:1;min-width:220px"><p><b>${ks.jam_selesai}/${ks.total_jam} jam</b> • ${ksPct}% selesai • Status: ${esc(ks.status)}</p>
@@ -4503,7 +4592,7 @@ function refPanelHTML(key) {
     ${cfg.filter ? `<div class="ref-filter"><select id="refBaruF-${key}" aria-label="${cfg.filter.label}" onchange="cariRefBaru('${key}')">${refOpts(cfg.filter.opts).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></div>` : ''}
     ${refBisa('buat') && !cfg.bacaSaja ? `<div class="btn-row"><button class="primary" onclick="openRefBaruEditor('${key}')">+ Tambah</button></div>` : ''}
   </div>
-  <div id="refBaruList-${key}"><p class="muted small">Memuat…</p></div></div>`;
+  <div id="refBaruList-${key}">${skeletonSection('daftar')}</div></div>`;
 }
 function refBaruSectionsHTML() {
   const tabBtn = key => `<button type="button" role="tab" aria-selected="${key === REF_TAB_AKTIF}" id="refTabBtn-${key}" class="${key === REF_TAB_AKTIF ? 'active' : ''}" onclick="showRefTab('${key}')">${REF_BARU_CFG[key].label} <span class="tab-count" id="refTabCount-${key}"></span></button>`;
@@ -4839,7 +4928,7 @@ async function renderAdminFonnte(v) {
     <p class="muted" style="margin:0">Perangkat pengirim, kuota pesan, dan masa berlaku paket.</p></div>
     <div class="btn-row">${d.fonnte_aktif ? '<span class="badge">Pengingat aktif</span>' : fonnteNonaktifBadge(0)}
     <button class="ghost sm" onclick="afMuatStatus(true)">Muat ulang status</button></div></div>
-    <div id="afStatus"><p class="muted">Memuat status perangkat…</p></div>
+    <div id="afStatus">${skeletonSection('panel')}</div>
   </div>
   <div class="card anim-in-2"><div class="card-head"><div><h3>Token Perangkat</h3>
     <p class="muted" style="margin:0">Token menghubungkan Monalisa ke nomor WhatsApp pengirim. Nilai token tidak pernah ditampilkan utuh.</p></div></div>
@@ -4865,7 +4954,7 @@ async function renderAdminFonnte(v) {
     <textarea id="afUjiPesan" rows="3" maxlength="1000">Pesan uji dari Monalisa — pengingat WhatsApp ${esc(INST.nama)} sudah aktif. Mohon tidak membalas pesan ini.</textarea>
     <div class="btn-row"><button class="primary" onclick="afKirimUji()">Kirim Pesan Uji</button></div>
   </div>` : ''}
-  <div id="afSprint"><p class="muted">Memuat pengaturan draft sprint…</p></div>
+  <div id="afSprint">${skeletonSection('panel')}</div>
   <div class="card anim-in-3"><div class="card-head"><div><h3>Log Pengiriman</h3>
     <p class="muted" style="margin:0">Semua pengingat yang tercatat, terbaru dulu.</p></div></div>
     <div class="toolbar">
@@ -4880,7 +4969,7 @@ async function renderAdminFonnte(v) {
         ${Object.entries(AF_JENIS_LABEL).map(([k, l]) => `<option value="${k}" ${AF_LOG.jenis === k ? 'selected' : ''}>${l}</option>`).join('')}
       </select>
     </div>
-    <div id="afLog"><p class="muted">Memuat log…</p></div>
+    <div id="afLog">${skeletonSection('tabel')}</div>
   </div>
   <div class="card anim-in-3"><div class="card-head"><div><h3>Riwayat Perubahan Token</h3>
     <p class="muted" style="margin:0">Siapa mengubah atau menghapus token dan kapan. Nilai token tidak dicatat.</p></div></div>
@@ -4943,7 +5032,7 @@ async function afMuatSprint() {
         <option value="DILEWATI" ${AF_SPRINT_LOG.status === 'DILEWATI' ? 'selected' : ''}>Dilewati</option>
       </select>
     </div>
-    <div id="afSprintLog"><p class="muted">Memuat log…</p></div>
+    <div id="afSprintLog">${skeletonSection('tabel')}</div>
   </div>
   ${(d.audit || []).length ? `<div class="card anim-in-3"><div class="card-head"><div><h3>Riwayat Pengaturan Sprint</h3>
     <p class="muted" style="margin:0">Siapa mengubah pengaturan sprint dan kapan. Nilai token tidak dicatat.</p></div></div>
@@ -5752,7 +5841,7 @@ async function renderLitmas(v) {
       <label class="chk" title="Hanya Litmas yang masih berjalan"><input type="checkbox" ${LITMAS.berjalan ? 'checked' : ''} onchange="LITMAS.berjalan=this.checked?'1':''; LITMAS.page=1; loadLitmasList()"> Hanya yang berjalan</label>
       <select onchange="LITMAS.terdaftar=this.value; LITMAS.page=1; loadLitmasList()" title="Klien Litmas ini terdaftar pembimbingan atau hanya Litmas"><option value="">Terdaftar &amp; Litmas-only</option><option value="1" ${LITMAS.terdaftar === '1' ? 'selected' : ''}>Klien terdaftar pembimbingan</option><option value="0" ${LITMAS.terdaftar === '0' ? 'selected' : ''}>Litmas-only</option></select>
     </div>
-    <div id="litmasList"></div>
+    <div id="litmasList">${skeletonSection('tabel')}</div>
   </div>
   <div class="print-only" id="litmasPrint"></div>`;
   isiOpsiTahunLitmas();
@@ -5774,7 +5863,7 @@ async function isiOpsiTahunLitmas() {
 }
 async function loadLitmasList() {
   const el = $('#litmasList'); if (!el) return;
-  el.innerHTML = '<p class="muted">Memuat Litmas…</p>';
+  el.innerHTML = skeletonSection('tabel'); // v2.05
   const qs = new URLSearchParams({ page: String(LITMAS.page), limit: String(LITMAS.limit) });
   if (LITMAS.q) qs.set('q', LITMAS.q);
   if (LITMAS.status) qs.set('status', LITMAS.status);
@@ -5861,12 +5950,12 @@ async function openLitmasDetail(id) {
         <div class="row"><label>Catatan (wajib bila Perlu Perbaikan Litmas)<textarea id="mAnevCatatan" rows="2" placeholder="Tulis apa yang harus diperbaiki PK…"></textarea></label></div>
         <div class="modal-actions"><button class="primary" onclick="submitAnev(${l.id})">Simpan Hasil Anev</button></div>
       </div>` : (isPenulis && !l.anev_dianggap_lulus ? `<p class="muted small">Anda penulisnya — pilih pemeriksa Ahli Muda/Madya di bawah.${anevPerlu ? ' Revisi ke pemeriksa yang sama.' : ''}</p>` : '')}
-      ${(!l.anev_dianggap_lulus && isPenulis && !anevLolos && !anevPerlu && !(l.penugasan && l.penugasan.diterima_pada)) ? `<div id="anevAssignBox" style="margin-top:10px"><p class="muted small">Memuat calon pemeriksa anev…</p></div>` : (l.penugasan && !l.anev_dianggap_lulus ? `<p class="muted small">Pemeriksa: <b>${esc(l.penugasan.pemeriksa_nama || '—')}</b>${l.penugasan.diterima_pada ? ' — sudah diklaim/diterima.' : ' — menunggu diklaim/diterima.'}</p>` : '')}
+      ${(!l.anev_dianggap_lulus && isPenulis && !anevLolos && !anevPerlu && !(l.penugasan && l.penugasan.diterima_pada)) ? `<div id="anevAssignBox" style="margin-top:10px">${skeletonSection('panel')}</div>` : (l.penugasan && !l.anev_dianggap_lulus ? `<p class="muted small">Pemeriksa: <b>${esc(l.penugasan.pemeriksa_nama || '—')}</b>${l.penugasan.diterima_pada ? ' — sudah diklaim/diterima.' : ' — menunggu diklaim/diterima.'}</p>` : '')}
       <div class="divider"></div>
       <h3>Diskusi Anev</h3>
       <p class="muted small">Penulis + pemeriksa saja.</p>
       ${l.pelaksanaan && l.pelaksanaan.laporan_draft ? `<p class="muted small">Laporan Litmas draft: <b>versi ${esc(l.pelaksanaan.versi_draft || 1)}</b> ${tombolPreviewHTML(l.pelaksanaan.laporan_draft.download_url, '⬇ Unduh laporan', 'Laporan Litmas Draft', 'linklike')}</p>` : ''}
-      <div id="diskusiAnevBox" style="margin-top:10px"><p class="muted small">Memuat diskusi…</p></div>
+      <div id="diskusiAnevBox" style="margin-top:10px">${skeletonSection('daftar')}</div>
       </div>
       <div class="modal-tab-panel hidden" id="tabLitRiwayat">
       <h3 style="margin-top:0">Hasil Penggalian Data</h3>
@@ -5907,7 +5996,7 @@ async function renderPendampingan(v) {
       <select id="pendTahun" onchange="PENDAMPINGAN.tahun=this.value; PENDAMPINGAN.page=1; loadPendampinganList()"><option value="semua" ${PENDAMPINGAN.tahun === 'semua' ? 'selected' : ''}>Semua tahun</option></select>
       <select onchange="PENDAMPINGAN.status=this.value; PENDAMPINGAN.page=1; loadPendampinganList()"><option value="">Semua status</option>${['Berjalan', 'Selesai'].map(st => `<option ${PENDAMPINGAN.status === st ? 'selected' : ''}>${st}</option>`).join('')}</select>
     </div>
-    <div id="pendampinganList"></div>
+    <div id="pendampinganList">${skeletonSection('tabel')}</div>
   </div>`;
   isiOpsiTahunPendampingan();
   loadPendampinganList();
@@ -5923,7 +6012,7 @@ async function isiOpsiTahunPendampingan() {
 }
 async function loadPendampinganList() {
   const el = $('#pendampinganList'); if (!el) return;
-  el.innerHTML = '<p class="muted">Memuat pendampingan…</p>';
+  el.innerHTML = skeletonSection('tabel'); // v2.05
   const qs = new URLSearchParams({ page: String(PENDAMPINGAN.page), limit: String(PENDAMPINGAN.limit) });
   if (PENDAMPINGAN.q) qs.set('q', PENDAMPINGAN.q);
   if (PENDAMPINGAN.jenis) qs.set('jenis', PENDAMPINGAN.jenis);
@@ -6028,19 +6117,19 @@ async function renderSidang(v, tabDiminta) {
       : 'Kasus yang sudah <b>Layak Sidang</b> dan belum didaftarkan ke jadwal. Jadwal dibuat <b>Operator Sidang TPP</b>; PK mendaftarkan Litmas lulus anev caseload-nya ke jadwal pilihan.'}</p></div>
     ${adalahOperatorTppUI() ? '<button class="gold" onclick="openSidangModal()">+ Buat Jadwal Sidang TPP</button>' : ''}</div>
     <div class="tabs noprint" role="tablist" aria-label="Sidang TPP" style="margin-top:12px">${bolehAntrean ? `<button type="button" role="tab" aria-selected="${tab === 'antrean'}" class="${tab === 'antrean' ? 'active' : ''}" onclick="gantiTabSidang('antrean')">Antrean</button>` : ''}${bolehJadwal ? `<button type="button" role="tab" aria-selected="${tab === 'jadwal'}" class="${tab === 'jadwal' ? 'active' : ''}" onclick="gantiTabSidang('jadwal')">Jadwal &amp; Hasil</button>` : ''}</div>
-    <div id="sidangTabIsi"></div>
+    <div id="sidangTabIsi">${skeletonSection('tabel')}</div>
   </div>`;
   const isi = (v.querySelector && v.querySelector('#sidangTabIsi')) || document.getElementById('sidangTabIsi');
   if (!isi) return;
   if (!bolehAntrean && !bolehJadwal) { isi.innerHTML = '<div class="alert">Menu Sidang TPP di luar hak akses peran Anda.</div>'; return; }
   if (tab === 'antrean') { await renderAntrianTPP(isi); return; }
   isi.innerHTML = `
-    <div id="antreanSidangCard"></div>
+    <div id="antreanSidangCard">${skeletonSection('panel')}</div>
     <div class="toolbar">
       <div class="search"><input id="sdQ" placeholder="Cari no sidang / ketua / tempat…" value="${esc(SIDANG.q)}" oninput="SIDANG.q=this.value; debounced('sidang', ()=>{SIDANG.page=1; loadSidangList();})"></div>
       <select onchange="SIDANG.status=this.value; SIDANG.page=1; loadSidangList()"><option value="">Semua status</option>${SIDANG_STATUSES.map(s => `<option value="${s}" ${SIDANG.status === s ? 'selected' : ''}>${sidangStatusLabel(s)}</option>`).join('')}</select>
     </div>
-    <div id="sidangList"></div>`;
+    <div id="sidangList">${skeletonSection('tabel')}</div>`;
   loadSidangAntreanCard();
   loadSidangList();
 }
@@ -6049,13 +6138,13 @@ async function loadSidangAntreanCard() {
   const el = document.getElementById('antreanSidangCard'); if (!el) return;
   try {
     const rows = await api('/api/antrian-tpp');
-    if (!rows.length) return;
+    if (!rows.length) { el.innerHTML = ''; return; } // v2.05 skeleton dibersihkan
     el.innerHTML = `<div class="notice" style="margin-top:12px"><b>${rows.length} kasus dalam Antrean Sidang TPP</b> (sudah Layak Sidang) — PK mendaftarkan ke jadwal pilihan Operator TPP. <button class="linklike" onclick="gantiTabSidang('antrean')">Buka tab Antrean →</button></div>`;
-  } catch (e) { /* abaikan — kartu antrean tidak wajib */ }
+  } catch (e) { el.innerHTML = ''; /* abaikan — kartu antrean tidak wajib; skeleton v2.05 dibersihkan */ }
 }
 async function loadSidangList() {
   const el = $('#sidangList'); if (!el) return;
-  el.innerHTML = '<p class="muted">Memuat sidang…</p>';
+  el.innerHTML = skeletonSection('tabel'); // v2.05
   const qs = new URLSearchParams({ page: String(SIDANG.page), limit: String(SIDANG.limit) });
   if (SIDANG.q) qs.set('q', SIDANG.q);
   if (SIDANG.status) qs.set('status', SIDANG.status);
@@ -6403,24 +6492,24 @@ async function renderBimker(v) {
     ${klienPickerHTML('bkAs', 'Lihat asesmen klien', 'terdaftar_pembimbingan')}
     <p><button class="ghost" onclick="BIMKER.klienId=pickedKlien('bkAs'); loadBimkerAsesmen()">Tampilkan Asesmen</button>
     <button class="ghost" onclick="BIMKER.klienId=''; loadBimkerAsesmen()">Tampilkan asesmen terbaru (semua klien)</button></p>
-    <div id="bimAsesmen"></div>
+    <div id="bimAsesmen">${skeletonSection('daftar')}</div>
   </div>
   <div class="card anim-in-2">
     <div class="card-head"><h3>Program Pelatihan / Keterampilan</h3><button class="primary sm" onclick="openProgramKerjaModal()">+ Tambah Program</button></div>
     <div class="toolbar"><select onchange="BIMKER.progStatus=this.value; loadBimkerProgram()"><option value="">Semua status</option>${['Berjalan', 'Selesai', 'Berhenti'].map(s => `<option ${BIMKER.progStatus === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
-    <div id="bimProgram"></div>
+    <div id="bimProgram">${skeletonSection('tabel')}</div>
   </div>
   <div class="card anim-in-3">
     <div class="card-head"><h3>Penempatan Kerja / Usaha</h3><button class="primary sm" onclick="openPenempatanModal()">+ Tambah Penempatan</button></div>
     <div class="toolbar"><select onchange="BIMKER.penStatus=this.value; loadBimkerPenempatan()"><option value="">Semua status</option>${['Aktif', 'Selesai', 'Berhenti'].map(s => `<option ${BIMKER.penStatus === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
-    <div id="bimPenempatan"></div>
+    <div id="bimPenempatan">${skeletonSection('tabel')}</div>
   </div>
-  <div class="card anim-in-4"><div class="card-head"><h3>Rekap per Mitra</h3><span class="chip">Program • Penempatan • Kerja Sosial</span></div><div id="bimRekap"></div></div>`;
+  <div class="card anim-in-4"><div class="card-head"><h3>Rekap per Mitra</h3><span class="chip">Program • Penempatan • Kerja Sosial</span></div><div id="bimRekap">${skeletonSection('tabel')}</div></div>`;
   loadBimkerAsesmen(); loadBimkerProgram(); loadBimkerPenempatan(); loadBimkerRekap();
 }
 async function loadBimkerAsesmen() {
   const el = $('#bimAsesmen'); if (!el) return;
-  el.innerHTML = '<p class="muted">Memuat asesmen…</p>';
+  el.innerHTML = skeletonSection('daftar'); // v2.05
   try {
     const d = await api('/api/asesmen-kerja' + (BIMKER.klienId ? '?klien_id=' + BIMKER.klienId : ''));
     const rows = Array.isArray(d) ? d : [];
@@ -6450,7 +6539,7 @@ async function submitAsesmen() {
 }
 async function loadBimkerProgram() {
   const el = $('#bimProgram'); if (!el) return;
-  el.innerHTML = '<p class="muted">Memuat program…</p>';
+  el.innerHTML = skeletonSection('tabel'); // v2.05
   try {
     const d = await api('/api/program-kerja' + (BIMKER.progStatus ? '?status=' + encodeURIComponent(BIMKER.progStatus) : ''));
     const rows = Array.isArray(d) ? d : [];
@@ -6509,7 +6598,7 @@ async function submitProgramKerjaEdit(id) {
 }
 async function loadBimkerPenempatan() {
   const el = $('#bimPenempatan'); if (!el) return;
-  el.innerHTML = '<p class="muted">Memuat penempatan…</p>';
+  el.innerHTML = skeletonSection('tabel'); // v2.05
   try {
     const d = await api('/api/penempatan' + (BIMKER.penStatus ? '?status=' + encodeURIComponent(BIMKER.penStatus) : ''));
     const rows = Array.isArray(d) ? d : [];
@@ -6589,7 +6678,7 @@ async function submitMonitoring(penId) {
 }
 async function loadBimkerRekap() {
   const el = $('#bimRekap'); if (!el) return;
-  el.innerHTML = '<p class="muted">Memuat rekap mitra…</p>';
+  el.innerHTML = skeletonSection('tabel'); // v2.05
   try {
     const d = await api('/api/bimker/rekap-mitra');
     const rows = Array.isArray(d) ? d : [];
@@ -6617,7 +6706,7 @@ async function renderPembimbingan(v) {
       <select onchange="BIMB.pk_id=this.value; loadPembimbinganList()"><option value="">Semua PK</option>${PKLIST.map(p => `<option value="${p.id}" ${String(BIMB.pk_id) === String(p.id) ? 'selected' : ''}>${esc(p.nama)}</option>`).join('')}</select>
       <select onchange="BIMB.jenis=this.value; loadPembimbinganList()"><option value="">Semua jenis</option>${JENIS_JADWAL.map(j => `<option value="${j}" ${BIMB.jenis === j ? 'selected' : ''}>${jenisJadwalLabel(j)}</option>`).join('')}</select>
     </div>
-    <div id="bimbList"></div>
+    <div id="bimbList">${skeletonSection('daftar')}</div>
   </div>
   <div class="card anim-in-2">
     <div class="card-head"><h3>Evaluasi Berkala per Klien</h3><button class="primary sm" onclick="openEvaluasiModal()">+ Tambah Evaluasi</button></div>
@@ -6628,19 +6717,19 @@ async function renderPembimbingan(v) {
   <div class="card anim-in-3">
     <div class="card-head"><div><h3>Tim Pengawasan Pidana Kerja Sosial</h3><p class="muted" style="margin:0">Dugaan pelanggaran kerja sosial: tim → verifikasi maks 7 hari → Sidang TPP → rekomendasi Jaksa.</p></div>
     <button class="primary sm" onclick="openTimPengawasanModal()">+ Bentuk Tim Pengawasan</button></div>
-    <div id="timList"><p class="muted">Memuat tim pengawasan…</p></div>
+    <div id="timList">${skeletonSection('daftar')}</div>
   </div>
   <div class="card anim-in-3">
     <div class="card-head"><div><h3>After Care — Register Bimbingan Tambahan</h3><p class="muted" style="margin:0">Bimbingan tambahan maks 6 bulan, dikuatkan SK Kepala Bapas, PK sedapat mungkin yang menangani sejak awal.</p></div>
     ${bisaBagianRegistrasi() ? '<button class="gold" onclick="show(\'registrasi-wizard\', {fresh:true})" title="Wizard Registrasi: data klien, penjamin, assign layanan, penunjukan PK">+ Registrasi Baru</button>' : ''}</div>
     <p class="muted small">After Care lahir dari Assign Layanan wizard Registrasi. Statusnya berubah otomatis dari tanggal akhir.</p>
-    <div id="afterCareList"><p class="muted">Memuat After Care…</p></div>
+    <div id="afterCareList">${skeletonSection('daftar')}</div>
   </div>`;
   loadPembimbinganList(); loadTimPengawasanList(); loadAfterCareList();
 }
 async function loadPembimbinganList() {
   const el = $('#bimbList'); if (!el) return;
-  el.innerHTML = '<p class="muted">Memuat jadwal…</p>';
+  el.innerHTML = skeletonSection('daftar'); // v2.05
   const qs = new URLSearchParams();
   if (BIMB.dari) qs.set('dari', BIMB.dari);
   if (BIMB.sampai) qs.set('sampai', BIMB.sampai);
@@ -6696,7 +6785,7 @@ async function loadEvaluasiList() {
   const el = $('#evalList'); if (!el) return;
   const kid = pickedKlien('evKlien');
   if (!kid) { el.innerHTML = '<p class="muted small">Pilih klien dulu (Cari → pilih dari daftar).</p>'; return; }
-  el.innerHTML = '<p class="muted">Memuat evaluasi…</p>';
+  el.innerHTML = skeletonSection('daftar'); // v2.05
   try {
     const d = await api('/api/evaluasi?klien_id=' + kid);
     const rows = Array.isArray(d) ? d : [];
@@ -6746,17 +6835,17 @@ async function renderPelanggaran(v) {
     <div class="card-head"><div><h2>Pelanggaran &amp; Pencabutan</h2><p class="muted" style="margin:0">Usulan pencabutan diputuskan Kepala Bapas/Kasi; status tidak berubah otomatis.</p></div>
     <button class="gold" onclick="openPelanggaranModal(null, 'menu')">+ Catat Pelanggaran</button></div>
     <div class="section-label" style="margin-top:0">⚠ Pengingat pelanggar berulang (≥ 2 pelanggaran)</div>
-    <div id="pelRekap"></div>
+    <div id="pelRekap">${skeletonSection('panel')}</div>
     <div class="toolbar" style="margin-top:16px">
       <div class="search"><input id="pelQ" placeholder="Cari nama klien / jenis pelanggaran…" value="${esc(PEL.q)}" oninput="PEL.q=this.value; debounced('pelanggaran', ()=>{PEL.page=1; loadPelanggaranList();})"></div>
       <select onchange="PEL.tingkat=this.value; PEL.page=1; loadPelanggaranList()"><option value="">Semua tingkat</option>${['Ringan', 'Sedang', 'Berat'].map(t => `<option ${PEL.tingkat === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
     </div>
-    <div id="pelList"></div>
+    <div id="pelList">${skeletonSection('daftar')}</div>
   </div>
   <div class="card anim-in-2">
     <div class="card-head"><h3>Usulan Pencabutan</h3><button class="primary sm" onclick="openUsulanModal()">+ Usul Pencabutan</button></div>
     <div class="toolbar"><select onchange="PEL.usulanStatus=this.value; loadUsulanList()"><option value="">Semua status usulan</option>${['Diajukan', 'Disetujui', 'Ditolak'].map(s => `<option ${PEL.usulanStatus === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
-    <div id="usulanList"></div>
+    <div id="usulanList">${skeletonSection('daftar')}</div>
   </div>
   <div class="card anim-in-3">
     <div class="card-head"><div><h3>Surat Pemanggilan 1 / 2 / 3</h3><p class="muted" style="margin:0">Bertahap (PAS-05); ke-3 diabaikan → kunjungan rumah &amp; usulan pencabutan.</p></div>
@@ -6769,6 +6858,7 @@ async function renderPelanggaran(v) {
 }
 async function loadPelanggaranRekap() {
   const el = $('#pelRekap'); if (!el) return;
+  el.innerHTML = skeletonSection('panel'); // v2.05
   try {
     const d = await api('/api/pelanggaran/rekap');
     const rows = Array.isArray(d) ? d : [];
@@ -6779,7 +6869,7 @@ async function loadPelanggaranRekap() {
 }
 async function loadPelanggaranList() {
   const el = $('#pelList'); if (!el) return;
-  el.innerHTML = '<p class="muted">Memuat pelanggaran…</p>';
+  el.innerHTML = skeletonSection('daftar'); // v2.05
   const qs = new URLSearchParams({ page: String(PEL.page), limit: String(PEL.limit) });
   if (PEL.q) qs.set('q', PEL.q);
   if (PEL.tingkat) qs.set('tingkat', PEL.tingkat);
@@ -6816,7 +6906,7 @@ async function submitPelanggaranEdit(id) {
 }
 async function loadUsulanList() {
   const el = $('#usulanList'); if (!el) return;
-  el.innerHTML = '<p class="muted">Memuat usulan…</p>';
+  el.innerHTML = skeletonSection('daftar'); // v2.05
   try {
     const d = await api('/api/usulan-pencabutan' + (PEL.usulanStatus ? '?status=' + encodeURIComponent(PEL.usulanStatus) : ''));
     const rows = Array.isArray(d) ? d : [];
@@ -6921,7 +7011,7 @@ let BUKU_TAHUN = new Date().getFullYear();
 function bukuFilterChange(key, val) { BUKU[key] = val; BUKU.page = 1; loadBukuRegister(); }
 async function loadBukuRegister() {
   const el = $('#bukuBody'); if (!el) return;
-  el.innerHTML = '<p class="muted">Memuat Buku Registrasi…</p>';
+  el.innerHTML = skeletonSection('tabel'); // v2.05
   const qs = new URLSearchParams({ page: String(BUKU.page), limit: String(BUKU.limit) });
   if (BUKU.buku) qs.set('buku', BUKU.buku);
   if (BUKU.jenis_layanan) qs.set('jenis_layanan', BUKU.jenis_layanan);
@@ -6947,7 +7037,7 @@ async function loadBukuRegister() {
 }
 async function loadPenutupanRekap() {
   const el = $('#penutupanBody'); if (!el) return;
-  el.innerHTML = '<p class="muted">Memuat rekap penutupan…</p>';
+  el.innerHTML = skeletonSection('panel'); // v2.05
   try {
     const d = await api('/api/buku-register/penutupan?tahun=' + BUKU_TAHUN);
     const rekap = d.rekap || [];
@@ -7006,7 +7096,7 @@ async function renderLaporan(v) {
       <div><label style="margin:0 0 3px">Bulan laporan</label><input type="month" id="lapBulan" value="${LAP_BULAN}"></div>
       <button class="primary" style="align-self:flex-end" onclick="LAP_BULAN=$('#lapBulan').value||LAP_BULAN; loadLaporan()">Muat Laporan</button>
     </div>
-    <div id="lapBody"></div>
+    <div id="lapBody">${skeletonSection('tabel')}</div>
   </div>
   <div class="card anim-in-2">
     <div class="card-head"><div><h2>Laporan Pengawasan</h2><p class="muted" style="margin:0">Rekap pengawasan per program/jenis/status — form tersendiri di menu Pengawasan.</p></div>
@@ -7016,12 +7106,12 @@ async function renderLaporan(v) {
       <div><label style="margin:0 0 3px">Sampai</label><input type="date" id="lapPngSampai"></div>
       <button class="primary" style="align-self:flex-end" onclick="loadLaporanPengawasan()">Tampilkan</button>
     </div>
-    <div id="lapPengawasanBody"><p class="muted">Memuat laporan pengawasan…</p></div>
+    <div id="lapPengawasanBody">${skeletonSection('tabel')}</div>
   </div>
   <div class="print-only" id="lapPrint"></div>` + (isPK ? '' : `
   <div class="card anim-in-2">
     <div class="card-head"><div><h2>Dasar Hukum</h2><p class="muted" style="margin:0">Acuan hukum — Standar Registrasi Klien PAS-147/2025 &amp; SE 208/2026.</p></div></div>
-    <div id="dasarHukumBody"><p class="muted">Memuat dasar hukum…</p></div>
+    <div id="dasarHukumBody">${skeletonSection('tabel')}</div>
     <p class="hint" style="margin-top:12px">Laporan pelaksanaan registrasi Klien + Litmas disampaikan Kepala Bapas setiap bulan ke Kanwil (tembusan Kabid Bimkemas).</p>
   </div>
   <div class="card anim-in-2">
@@ -7034,7 +7124,7 @@ async function renderLaporan(v) {
       <div><label style="margin:0 0 3px">Sampai</label><input type="date" id="bukuSampai" value="${BUKU.sampai}" onchange="bukuFilterChange('sampai', this.value)"></div>
       <button class="primary" style="align-self:flex-end" onclick="BUKU.page=1; loadBukuRegister()">Tampilkan</button>
     </div>
-    <div id="bukuBody"></div>
+    <div id="bukuBody">${skeletonSection('tabel')}</div>
   </div>
   <div class="print-only" id="bukuPrint"></div>
   <div class="card anim-in-3">
@@ -7043,7 +7133,7 @@ async function renderLaporan(v) {
       <div><label style="margin:0 0 3px">Tahun</label><input type="number" id="penTahun" value="${BUKU_TAHUN}" min="2020" max="2100" style="width:120px" onchange="BUKU_TAHUN=Number(this.value)||BUKU_TAHUN; loadPenutupanRekap()"></div>
       <button class="primary" style="align-self:flex-end" onclick="loadPenutupanRekap()">Tampilkan Rekap</button>
     </div>
-    <div id="penutupanBody"></div>
+    <div id="penutupanBody">${skeletonSection('panel')}</div>
     ${can(['KEPALA', 'ADMIN_TU']) ? `<div class="divider"></div><h3>Tutup tahun register</h3>
     <div class="form-grid">
       <div><label>Tanggal tutup <span class="req">*</span></label><input id="penTglTutup" type="date" value="${todayISO(0)}"></div>
@@ -7090,7 +7180,7 @@ function cetakLaporanPengawasanRekap() {
 }
 async function loadLaporan() {
   const el = $('#lapBody'); if (!el) return;
-  el.innerHTML = '<p class="muted">Memuat laporan…</p>';
+  el.innerHTML = skeletonSection('tabel'); // v2.05
   try {
     const d = await api('/api/laporan?bulan=' + LAP_BULAN);
     // v1.33 — PK: hanya caseload; rekap per PK/seksi + tabel kecamatan
@@ -7183,13 +7273,13 @@ async function renderAgenda(v) {
       <div><label style="margin:0 0 3px">Sampai</label><input type="date" id="agSampai" value="${AG.sampai}" onchange="AG.sampai=this.value; loadAgendaList()"></div>
       <select onchange="AG.pk_id=this.value; loadAgendaList()"><option value="">Semua PK</option>${PKLIST.map(p => `<option value="${p.id}" ${String(AG.pk_id) === String(p.id) ? 'selected' : ''}>${esc(p.nama)}</option>`).join('')}</select>
     </div>
-    <div id="agendaList"></div>
+    <div id="agendaList">${skeletonSection('daftar')}</div>
   </div>`;
   loadAgendaList();
 }
 async function loadAgendaList() {
   const el = $('#agendaList'); if (!el) return;
-  el.innerHTML = '<p class="muted">Memuat agenda…</p>';
+  el.innerHTML = skeletonSection('daftar'); // v2.05
   const qs = new URLSearchParams();
   if (AG.dari) qs.set('dari', AG.dari);
   if (AG.sampai) qs.set('sampai', AG.sampai);
@@ -8762,13 +8852,13 @@ async function renderTugasPK(v) {
       <select onchange="TUGPK.pk_id=this.value; loadTugasPKList()"><option value="">Semua PK</option>${PKLIST.map(p => `<option value="${p.id}" ${String(TUGPK.pk_id) === String(p.id) ? 'selected' : ''}>${esc(p.nama)}</option>`).join('')}</select>
       <select onchange="TUGPK.status=this.value; loadTugasPKList()"><option value="">Semua status</option>${[['BARU', 'Tugas Baru'], ['DIPROSES', 'Tugas Diproses'], ['SELESAI', 'Tugas Selesai']].map(([val, lab]) => `<option value="${val}" ${TUGPK.status === val ? 'selected' : ''}>${lab}</option>`).join('')}</select>
     </div>
-    <div id="tugasPkList"></div>
+    <div id="tugasPkList">${skeletonSection('daftar')}</div>
   </div>`;
   loadTugasPKList();
 }
 async function loadTugasPKList() {
   const el = $('#tugasPkList'); if (!el) return;
-  el.innerHTML = '<p class="muted">Memuat tugas…</p>';
+  el.innerHTML = skeletonSection('daftar'); // v2.05
   const qs = new URLSearchParams();
   if (TUGPK.pk_id) qs.set('pk_id', TUGPK.pk_id);
   if (TUGPK.status) qs.set('status', TUGPK.status);
@@ -9328,6 +9418,11 @@ function tampilkanGrafikKosong(canvasId, emptyId, kosong) {
   const cv = document.getElementById(canvasId), em = document.getElementById(emptyId);
   if (cv) cv.style.display = kosong ? 'none' : '';
   if (em) em.classList.toggle('hidden', !kosong);
+  // v2.05 — skeleton grafik section ini hilang begitu grafik
+  // digambar / dinyatakan kosong, di frame yang sama.
+  const lapis = cv && cv.parentElement
+    ? cv.parentElement.querySelector('.skel-grafik-lapis') : null;
+  if (lapis) lapis.remove();
 }
 // v1.61 — grafik memakai array pipeline yang SAMA dengan pipeline
 // per tahap di atasnya (satu respons /api/monitoring, diteruskan
@@ -9364,6 +9459,7 @@ function renderMonitoringCharts(m, pipeline) {
   renderMonitoringChartsIsi189(m, pipeline);
 }
 function renderMonitoringChartsGagal189() {
+  document.querySelectorAll('.skel-grafik-lapis').forEach(el => el.remove()); // v2.05
   ['chTahapEmpty', 'chPKEmpty', 'chDonatEmpty'].forEach(id => { const el = document.getElementById(id); if (el) { el.classList.remove('hidden'); el.textContent = 'Grafik tidak tersedia — library grafik gagal dimuat. Tabel di bawah tetap bisa dipakai.'; } });
 }
 function renderMonitoringChartsIsi189(m, pipeline) {
@@ -9433,9 +9529,9 @@ async function renderMonitoring(v) {
   </div>
   <div class="card anim-in-2"><h3>Grafik Monitoring</h3>
     <div class="charts-grid">
-      <div class="chart-box"><h4>Kasus per tahap</h4><div class="chart-canvas-wrap tall"><canvas id="chTahap" aria-label="Grafik batang kasus per tahap"></canvas></div><p class="muted chart-empty hidden" id="chTahapEmpty">Belum ada alur yang berjalan — grafik muncul begitu ada kasus masuk.</p></div>
-      <div class="chart-box"><h4>Distribusi tahap</h4><div class="chart-canvas-wrap"><canvas id="chDonat" aria-label="Grafik donat distribusi tahap"></canvas></div><p class="muted chart-empty hidden" id="chDonatEmpty">Belum ada alur yang berjalan — grafik muncul begitu ada kasus masuk.</p></div>
-      <div class="chart-box wide"><h4>Beban per PK — alur aktif</h4><div class="chart-canvas-wrap"><canvas id="chPK" aria-label="Grafik batang beban per PK"></canvas></div><p class="muted chart-empty hidden" id="chPKEmpty">Belum ada PK dengan alur aktif — grafik muncul begitu ada kasus ditugaskan.</p></div>
+      <div class="chart-box"><h4>Kasus per tahap</h4><div class="chart-canvas-wrap tall"><canvas id="chTahap" aria-label="Grafik batang kasus per tahap"></canvas><div class="skel-grafik-lapis" data-skeleton-section="grafik" role="status" aria-label="Memuat">${skeletonSection('grafik')}</div></div><p class="muted chart-empty hidden" id="chTahapEmpty">Belum ada alur yang berjalan — grafik muncul begitu ada kasus masuk.</p></div>
+      <div class="chart-box"><h4>Distribusi tahap</h4><div class="chart-canvas-wrap"><canvas id="chDonat" aria-label="Grafik donat distribusi tahap"></canvas><div class="skel-grafik-lapis" data-skeleton-section="grafik" role="status" aria-label="Memuat">${skeletonSection('grafik')}</div></div><p class="muted chart-empty hidden" id="chDonatEmpty">Belum ada alur yang berjalan — grafik muncul begitu ada kasus masuk.</p></div>
+      <div class="chart-box wide"><h4>Beban per PK — alur aktif</h4><div class="chart-canvas-wrap"><canvas id="chPK" aria-label="Grafik batang beban per PK"></canvas><div class="skel-grafik-lapis" data-skeleton-section="grafik" role="status" aria-label="Memuat">${skeletonSection('grafik')}</div></div><p class="muted chart-empty hidden" id="chPKEmpty">Belum ada PK dengan alur aktif — grafik muncul begitu ada kasus ditugaskan.</p></div>
     </div>
   </div>
   <div class="card anim-in-3"><h3>Alur butuh perhatian</h3>
@@ -9467,12 +9563,13 @@ async function renderMonitoring(v) {
       <div class="search"><input id="monQ" placeholder="Cari nama klien / no registrasi…" oninput="MON.q=this.value; debounced('mon', ()=>{MON.page=1; loadMonitoringList();})"></div>
       <select onchange="MON.tahap=this.value; MON.page=1; loadMonitoringList()"><option value="">Semua langkah</option>${ALUR_TAHAP_LIST.map(t => `<option value="${t}">${ALUR_TAHAP_LABEL_FE[t]}</option>`).join('')}</select>
     </div>
-    <div id="monList"></div>
+    <div id="monList">${skeletonSection('tabel')}</div>
   </div>`;
   if (mySeq !== NAV_SEQ) return; // v1.20.3 — basi: jangan buat Chart di kanvas tampilan lain.
   if (bisaRegistrasi() || can(['ADMIN_TU'])) {
     const wadah = document.createElement('div');
     wadah.id = 'pengingatGagalCard';
+    wadah.innerHTML = skeletonSection('daftar'); // v2.05
     v.appendChild(wadah);
     loadPengingatGagal();
   }
@@ -9482,7 +9579,7 @@ async function renderMonitoring(v) {
 }
 async function loadMonitoringList() {
   const el = $('#monList'); if (!el) return;
-  el.innerHTML = '<p class="muted">Memuat alur…</p>';
+  el.innerHTML = skeletonSection('tabel'); // v2.05
   const qs = new URLSearchParams({ page: String(MON.page), limit: '20', terdaftar: '1' }); // v1.56 sinkron tugas
   if (MON.q) qs.set('q', MON.q);
   if (MON.tahap) qs.set('tahap', MON.tahap);
@@ -9780,16 +9877,16 @@ async function renderPerbaikan(v) {
         <option value="semua" ${PERB.arsip === 'semua' ? 'selected' : ''}>Semua termasuk arsip</option>
       </select>
     </div>
-    <div id="perbRingk"></div>
-    <div id="perbKategori" style="margin-top:18px"></div>
-    <div id="perbKategoriList"></div>
+    <div id="perbRingk">${skeletonSection('panel')}</div>
+    <div id="perbKategori" style="margin-top:18px">${skeletonSection('panel')}</div>
+    <div id="perbKategoriList">${skeletonSection('tabel')}</div>
     <h3 style="margin:22px 0 0">Baris impor manual</h3>
     <div class="toolbar" style="margin-top:10px">
       <div class="search"><input id="perbQ" placeholder="Cari nama / no register / alasan…" value="${esc(PERB.q)}" oninput="PERB.q=this.value; debounced('perb', ()=>{PERB.page=1; loadPerbaikanList();})"></div>
       <select onchange="PERB.jenis=this.value; PERB.page=1; loadPerbaikanList()"><option value="">Semua jenis</option><option value="KLIEN" ${PERB.jenis === 'KLIEN' ? 'selected' : ''}>Klien</option><option value="LITMAS" ${PERB.jenis === 'LITMAS' ? 'selected' : ''}>Litmas</option><option value="SIDANG_TPP" ${PERB.jenis === 'SIDANG_TPP' ? 'selected' : ''}>Sidang TPP</option><option value="KEDUDUKAN" ${PERB.jenis === 'KEDUDUKAN' ? 'selected' : ''}>Kedudukan</option></select>
       <select onchange="PERB.status=this.value; PERB.page=1; loadPerbaikanList()"><option value="">Semua status</option><option value="MENUNGGU" ${PERB.status === 'MENUNGGU' ? 'selected' : ''}>Menunggu</option><option value="DIPERBAIKI" ${PERB.status === 'DIPERBAIKI' ? 'selected' : ''}>Diperbaiki</option><option value="DITOLAK" ${PERB.status === 'DITOLAK' ? 'selected' : ''}>Ditolak</option></select>
     </div>
-    <div id="perbList"></div>
+    <div id="perbList">${skeletonSection('tabel')}</div>
   </div>`;
   await loadPerbaikanRingkasan();
   loadPerbaikanKategori();
@@ -9797,6 +9894,7 @@ async function renderPerbaikan(v) {
 }
 async function loadPerbaikanRingkasan() {
   const el = $('#perbRingk'); if (!el) return;
+  el.innerHTML = skeletonSection('panel'); // v2.05
   try {
     const r = await api('/api/perbaikan/ringkasan' + (PERB.arsip ? '?arsip=' + PERB.arsip : ''));
     PERB_RINGK = r;
@@ -9816,6 +9914,7 @@ async function loadPerbaikanRingkasan() {
 
 async function loadPerbaikanKategori() {
   const el = $('#perbKategori'); if (!el) return;
+  el.innerHTML = skeletonSection('panel'); // v2.05
   try {
     const r = await api('/api/perbaikan/kategori' + (PERB.arsip ? '?arsip=' + PERB.arsip : ''));
     const daftar = r.kategori || [];
@@ -9837,7 +9936,7 @@ function pilihPerbaikanKategori(kode) {
 async function loadPerbaikanKategoriList() {
   const el = $('#perbKategoriList'); if (!el || !PERB_KAT.kode) return;
   const fokusCari = document.activeElement && document.activeElement.id === 'perbKatQ';
-  el.innerHTML = '<p class="muted" style="margin-top:14px">Memuat…</p>';
+  el.innerHTML = skeletonSection('tabel'); // v2.05
   const qs = new URLSearchParams({ page: String(PERB_KAT.page), limit: String(PERB_KAT.limit) });
   if (PERB_KAT.q) qs.set('q', PERB_KAT.q);
   if (PERB.arsip) qs.set('arsip', PERB.arsip); // v1.98
@@ -9867,7 +9966,7 @@ async function loadPerbaikanKategoriList() {
 }
 async function loadPerbaikanList() {
   const el = $('#perbList'); if (!el) return;
-  el.innerHTML = '<p class="muted">Memuat…</p>';
+  el.innerHTML = skeletonSection('tabel'); // v2.05
   const qs = new URLSearchParams({ page: String(PERB.page), limit: String(PERB.limit) });
   if (PERB.jenis) qs.set('jenis', PERB.jenis);
   if (PERB.status) qs.set('status', PERB.status);
@@ -10143,13 +10242,13 @@ async function renderIzin(v) {
       <select onchange="IZIN_F.jenis=this.value; loadIzinList()"><option value="">Semua jenis</option><option value="LUAR_KOTA">Luar Kota</option><option value="LUAR_NEGERI">Luar Negeri</option></select>
       <select onchange="IZIN_F.status=this.value; loadIzinList()"><option value="">Semua status</option>${['DIAJUKAN', 'VERIFIKASI_PK', 'TPP_BAPAS', 'DISETUJUI', 'SK_DITERBITKAN', 'BERJALAN', 'SELESAI', 'DITOLAK', 'DIBATALKAN'].map(s => `<option value="${s}">${IZIN_STEP_LABEL_FE[s]}</option>`).join('')}</select>
     </div>
-    <div id="izinList"></div>
+    <div id="izinList">${skeletonSection('tabel')}</div>
   </div>`;
   loadIzinList();
 }
 async function loadIzinList() {
   const el = $('#izinList'); if (!el) return;
-  el.innerHTML = '<p class="muted">Memuat izin…</p>';
+  el.innerHTML = skeletonSection('tabel'); // v2.05
   const qs = new URLSearchParams();
   if (IZIN_F.jenis) qs.set('jenis', IZIN_F.jenis);
   if (IZIN_F.status) qs.set('status', IZIN_F.status);
@@ -10333,7 +10432,7 @@ async function renderPengawasan(v) {
       <select onchange="PNG.jenis=this.value; loadPengawasanList()"><option value="">Semua jenis</option>${['Berkala', 'Insidentil', 'Berbasis Risiko', 'Terpadu'].map(j => `<option>${j}</option>`).join('')}</select>
       <select onchange="PNG.status=this.value; loadPengawasanList()"><option value="">Semua status</option><option>Aktif</option><option>Selesai</option></select>
     </div>
-    <div id="pngList"></div>
+    <div id="pngList">${skeletonSection('daftar')}</div>
   </div>`;
   loadPengawasanList();
 }
@@ -10375,7 +10474,7 @@ async function submitPengawasan() {
 }
 async function loadPengawasanList() {
   const el = $('#pngList'); if (!el) return;
-  el.innerHTML = '<p class="muted">Memuat pengawasan…</p>';
+  el.innerHTML = skeletonSection('daftar'); // v2.05
   const qs = new URLSearchParams();
   if (PNG.jenis) qs.set('jenis_pengawasan', PNG.jenis);
   if (PNG.status) qs.set('status', PNG.status);
@@ -10440,7 +10539,7 @@ async function renderTahap(v) {
   <div class="card anim-in-1">
     <div class="card-head"><div><h2>Fase Pembimbingan &amp; Penilaian Ulang</h2><p class="muted" style="margin:0">Fase pembimbingan: Awal (0–1/4) → Lanjutan (1/4–3/4) → Akhir (3/4–selesai). Tiap pergantian fase wajib Litmas/penilaian kembali + klasifikasi risiko baru + Sidang TPP. Di fase akhir: matriks program pengakhiran ditentukan Sidang TPP.</p></div></div>
     <div class="section-label" style="margin-top:0">⚠ Transisi tahap jatuh tempo (batas 1/4 atau 3/4 sudah lewat, belum ada transisi selesai)</div>
-    <div id="transisiJatuhTempo"><p class="muted">Memuat…</p></div>
+    <div id="transisiJatuhTempo">${skeletonSection('daftar')}</div>
     <div class="divider"></div>
     ${klienPickerHTML('thKlien', 'Pilih klien untuk melihat tahap & riwayat re-assessment', 'terdaftar_pembimbingan')}
     <p><button class="ghost" onclick="loadTahapKlien()">Tampilkan Tahap Klien</button></p>
@@ -10461,7 +10560,7 @@ async function loadTahapKlien() {
   const el = $('#tahapDetail'); if (!el) return;
   const kid = pickedKlien('thKlien');
   if (!kid) { el.innerHTML = '<p class="muted small">Pilih klien dulu (Cari → pilih dari daftar).</p>'; return; }
-  el.innerHTML = '<p class="muted">Memuat tahap…</p>';
+  el.innerHTML = skeletonSection('daftar'); // v2.05
   try {
     const d = await api('/api/klien/' + kid + '/tahap');
     TAHAP_KLIEN = { id: Number(kid), ...d };
@@ -10482,7 +10581,7 @@ async function loadTahapKlien() {
     ${(d.transisi || []).length ? d.transisi.map(t => `<div class="list-row"><div class="grow"><b>${esc(t.tahap_dari)} → ${esc(t.tahap_ke)}</b> <span class="badge ${t.status === 'SELESAI' ? '' : 'warn'}">${esc(t.status)}</span><div class="meta">${fmtTgl(t.tgl_transisi)}${t.catatan ? ' • ' + esc(t.catatan) : ''}</div></div>${t.status !== 'SELESAI' ? `<button class="primary sm" onclick="openLengkapiTransisiModal(${t.id})">Lengkapi Re-assessment / TPP →</button>` : ''}</div>`).join('') : '<p class="muted small">Belum ada transisi tahap.</p>'}
     <h3>Riwayat Klasifikasi Risiko (re-assessment fase)</h3>
     ${(d.klasifikasi_terakhir || []).length ? `<div class="table-wrap"><table><thead><tr><th>Tahap</th><th>Tingkat</th><th>Tanggal</th><th>Catatan</th></tr></thead><tbody>${d.klasifikasi_terakhir.map(c => `<tr><td>${esc(c.tahap)}</td><td>${risikoBadge(c.tingkat)}</td><td>${fmtTgl(c.tgl_klasifikasi)}</td><td class="small">${esc(c.catatan || '—')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted small">Belum ada klasifikasi risiko — klasifikasi pertama dibuat saat re-assessment.</p>'}
-    <div id="matriksList"></div>`;
+    <div id="matriksList">${skeletonSection('daftar')}</div>`;
     loadMatriksList(kid);
   } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat tahap: ${esc(e.message)}</div>`; }
 }
@@ -10490,9 +10589,9 @@ async function loadMatriksList(kid) {
   const el = $('#matriksList'); if (!el) return;
   try {
     const rows = await api('/api/klien/' + kid + '/program-pengakhiran');
-    if (!rows.length) return;
+    if (!rows.length) { el.innerHTML = ''; return; } // v2.05 skeleton dibersihkan
     el.innerHTML = `<div class="divider"></div><h3>Matriks Program Pengakhiran</h3>` + rows.map(m => `<div class="list-row"><div class="grow"><b>Status: ${esc(m.status)}</b><div class="meta">${(m.matriks || []).map(x => esc(typeof x === 'string' ? x : (x.program || x.nama || JSON.stringify(x)))).join(' • ')}</div>${m.keputusan_tpp ? `<div class="meta">Keputusan TPP: ${esc(m.keputusan_tpp)}</div>` : ''}</div>${m.status === 'DISUSUN' || m.status === 'DIAJUKAN_TPP' ? `<button class="ghost sm" onclick="openMatriksKeputusanModal(${m.id})">Keputusan TPP →</button>` : ''}</div>`).join('');
-  } catch (e) { /* abaikan */ }
+  } catch (e) { el.innerHTML = ''; /* abaikan; skeleton v2.05 dibersihkan */ }
 }
 // v1.95 — klasifikasi fase = riwayat re-assessment saja; terisi awal
 // dari risiko daftar Sidang TPP terakhir dan tidak mengubah badge.
@@ -10622,7 +10721,7 @@ async function renderKelompok(v) {
   <div class="card anim-in-1">
     <div class="card-head"><div><h2>Kelompok Layanan Bimbingan Integrasi</h2><p class="muted" style="margin:0">Pengawasan berbasis masyarakat; ditetapkan SK Kepala Kanwil/Kepala Bapas.</p></div>
     <button class="gold" onclick="openKelompokModal()">+ Bentuk Kelompok</button></div>
-    <div id="kelList"></div>
+    <div id="kelList">${skeletonSection('daftar')}</div>
   </div>`;
   try {
     const rows = await api('/api/kelompok-layanan');
@@ -10735,7 +10834,7 @@ async function loadPemanggilanList() {
   const el = $('#pemanggilanList'); if (!el) return;
   const kid = pickedKlien('pmKlien');
   if (!kid) { el.innerHTML = '<p class="muted small">Pilih klien dulu (Cari → pilih dari daftar).</p>'; return; }
-  el.innerHTML = '<p class="muted">Memuat pemanggilan…</p>';
+  el.innerHTML = skeletonSection('daftar'); // v2.05
   try {
     const rows = await api('/api/pemanggilan?klien_id=' + kid);
     PM_ROWS = Array.isArray(rows) ? rows : [];

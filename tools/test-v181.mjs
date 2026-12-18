@@ -33,7 +33,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.04';"));
+  && app.includes("const APP_VERSION = 'v2.05';"));
 cek('definisi v1.81 di AGENTS.md sesudah v1.80, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.81') > agents.indexOf('## Definisi v1.80')
   && agents.indexOf('## Definisi v1.81') < agents.indexOf('## Sebelum push')
@@ -43,7 +43,7 @@ console.log('== Statis: posisi di atas konten, bukan tengah layar ==');
 const segCss = css.slice(css.indexOf('/* v1.80 — overlay animasi loading'),
   css.indexOf('/* Hover lift kartu angka dashboard'));
 cek('overlay tidak lagi sepenuh layar / tengah / berlatar dim',
-  !segCss.includes('inset:0') && !segCss.includes('place-items:center')
+  !/#menuLoading\{[^}]*inset:0/.test(segCss) && !segCss.includes('place-items:center')
   && !segCss.includes('background:rgba(246,249,252')
   && !segCss.includes('420px'));
 cek('cadangan CSS desktop: bawah topbar, sesudah sidebar 228, menutup kolom konten sampai bawah layar (v2.04)',
@@ -78,8 +78,8 @@ cek('show() pembungkus overlay, hanya klik menu/pindah menu, login tidak dobel',
   (app.match(/async function show\(view, arg, opts\) \{/g) || []).length === 1
   && app.includes('const sesi = (ME && LOADING_HIDDEN && (klikMenu || view !== CUR_VIEW))')
   && app.includes('finally { if (sesi) selesaiLoadingMenu(sesi); }'));
-cek('durasi minimum 2000ms (v2.03, sebelumnya 300ms) + maks 8 detik utuh',
-  app.includes('const MENU_LOADING_MIN_MS = 2000, MENU_LOADING_MAKS_MS = 8000;'));
+cek('tanpa durasi minimum di atas data (v2.05) + maks 8 detik utuh',
+  app.includes('const MENU_LOADING_MAKS_MS = 8000;') && !app.includes('MENU_LOADING_MIN_MS ='));
 cek('kartu overlay sama seperti skeleton dashboard (particle + progress, satu sumber)',
   app.includes("ov.innerHTML = skeleton(3, true, jenis || 'umum');")
   && app.includes("kartuOverlay ? ' menu-loading-kartu' : ''")
@@ -92,13 +92,13 @@ cek('skeleton semua menu berjenis section tujuan: tidak ada skeleton(2), semua c
   && app.includes("if (view === 'dashboard') { setPage('Beranda', ''); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg));"));
 cek('reduced-motion: CSS tanpa transisi/particle + JS tanpa durasi minimum',
   css.includes('#menuLoading{transition:none}')
-  && app.includes("window.matchMedia('(prefers-reduced-motion: reduce)').matches\n    ? 0 : MENU_LOADING_MIN_MS"));
+  && app.includes('sembunyikanLoadingMenu(sesi.seq);'));
 
 console.log('== Unit: geometri + klik beruntun + durasi (stub DOM) ==');
 {
   const seg = app.slice(app.indexOf('const SKELETON_JENIS_MENU'),
       app.indexOf('// v1.62 — particle portrait logo loading'))
-    + app.slice(app.indexOf('const MENU_LOADING_MIN_MS'),
+    + app.slice(app.indexOf('const MENU_LOADING_MAKS_MS'),
       app.indexOf('// v1.60 — animasi logo brand loading/login'));
   let reduced = false, particle = 0;
   const timers = [], elemen = {};
@@ -152,11 +152,8 @@ console.log('== Unit: geometri + klik beruntun + durasi (stub DOM) ==');
   cek('unit: token lama tidak menyembunyikan overlay navigasi baru',
     ov.classList.contains('tampil'));
   api.selesaiLoadingMenu(s2);
-  const tunda = timers[timers.length - 1];
-  cek('unit: selesai cepat ditunda sampai durasi minimum 2000ms (v2.03, sebelumnya 300ms)',
-    tunda.ms > 1900 && tunda.ms <= 2000 && ov.classList.contains('tampil'), tunda.ms);
-  tunda.fn();
-  cek('unit: sesudah minimum overlay hilang', !ov.classList.contains('tampil'));
+  cek('unit: selesai cepat overlay langsung hilang tanpa durasi minimum (v2.05)',
+    !ov.classList.contains('tampil') && ov.innerHTML === '');
   reduced = true;
   const s3 = api.tampilkanLoadingMenu();
   api.selesaiLoadingMenu(s3);
@@ -168,7 +165,7 @@ console.log('== Unit: geometri + klik beruntun + durasi (stub DOM) ==');
   // pengukuran gagal diam-diam, overlay tetap jalan (cadangan CSS).
   const seg = app.slice(app.indexOf('const SKELETON_JENIS_MENU'),
       app.indexOf('// v1.62 — particle portrait logo loading'))
-    + app.slice(app.indexOf('const MENU_LOADING_MIN_MS'),
+    + app.slice(app.indexOf('const MENU_LOADING_MAKS_MS'),
       app.indexOf('// v1.60 — animasi logo brand loading/login'));
   const elemen = {};
   const buatEl = () => {

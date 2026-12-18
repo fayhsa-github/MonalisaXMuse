@@ -5820,6 +5820,93 @@ public/style.css, tanpa ubah server/API/skema/data/peran:
   cetak/HP) — hasil persis di laporan paket; kunci skeleton
   lama test-v181 disesuaikan ke perilaku baru ini.
 
+## Definisi v2.05 — Skeleton Hilang Tepat Saat Data Tampil (APP_VERSION v2.05)
+Keluhan Fayhsa 18 Des 2026 malam sesudah v2.04: beberapa
+halaman/section data aslinya sudah muncul tetapi skeleton di
+atasnya masih loading/tumpang tindih; kasus screenshot-nya
+menu Peta Sebaran Klien — skeleton masih tampil di atas,
+sementara tabel Jumlah per kecamatan sudah muncul di bawahnya.
+Kasus kedua menu Agenda & Pengingat — skeleton masih tampil
+di atas, data wajib lapor sudah muncul di bawahnya
+(`renderAgenda` kembali sesudah kerangka, `loadAgendaList`
+mengisi data cepat, overlay ditahan minimum).
+Akar masalah: (1) overlay skeleton menu ditahan durasi
+minimum 2.000ms (v2.03) sesudah render selesai; (2) overlay
+baru dilepas saat seluruh render async selesai
+(`show()` finally), padahal banyak halaman merender kerangka
++ data section pertama lebih dulu lalu melanjutkan async —
+Peta menunggu Leaflet/GeoJSON sesudah panel + tabel
+kecamatan tampil, Monitoring menunggu library grafik +
+daftar alur, Profil 360/Laporan/Admin Fonnte/Bimker/
+Pembimbingan/Pengawasan/tab daftar menunggu section-nya;
+(3) section bertahap itu hanya berplaceholder teks
+"Memuat…" dan overlay memudar (transisi opacity) di atas
+data. Perbaikan satu aturan di public/app.js + style.css,
+tanpa ubah server/API/skema/data/peran/submenu:
+1. **Overlay hilang di frame yang sama saat data tampil.**
+   Gerbang `pantauKontenSiapV205` (MutationObserver): begitu
+   isi `#appView` baru (navSeq berganti) bukan lagi
+   `.skeleton-halaman` — kerangka + data pertama sudah
+   render — overlay hilang seketika, tidak menunggu sisa
+   async dan tidak ditahan durasi minimum (minimum menu
+   v2.03 dihapus; maks 8 detik + token klik beruntun tetap).
+   Render selesai (`selesaiLoadingMenu`) juga langsung
+   menyembunyikan. Sembunyi = tanpa fade + isi skeleton
+   dibuang dari dokumen; geometri ditegaskan sampai bawah
+   layar (`bottom:0`) dan diukur ulang saat resize.
+   Skeleton tetap menyeluruh sehalaman + siluet section per
+   menu (v2.04) selama data belum siap; loading awal +
+   animasi login v2.02–v2.04, layer Profil/Logout/menu
+   v2.04, animasi gulir, mode gelap/cetak/reduced-motion
+   tidak berubah.
+2. **Skeleton per section untuk data bertahap**
+   (`skeletonSection(jenis)`: daftar/tabel/panel/peta/
+   grafik, bahan `.skeleton` yang sama, bukan
+   `.skeleton-halaman` jadi tidak menahan overlay): semua
+   placeholder "Memuat…" section diganti siluet section-nya
+   — Profil 360 (orientasi/tahap/timeline), Laporan
+   (laporan/pengawasan/dasar hukum/buku/penutupan),
+   Monitoring (daftar alur + 3 kotak grafik), Peta (bidang
+   peta saja; dibuang tepat sebelum Leaflet mengambil alih
+   atau saat gagal, tabel kecamatan tidak ditindih),
+   Admin Fonnte (status/sprint/log), Bimker (asesmen/
+   program/penempatan/rekap mitra), Pembimbingan (jadwal/
+   evaluasi), Pengawasan (tim/After Care/daftar), Klien/
+   Litmas/Pendampingan/Sidang/Izin/Tahap/Pelanggaran/
+   Agenda/Tugas PK/Perbaikan/Referensi, kartu antrean
+   Sidang, rekap Pelanggaran, ringkasan/kategori Perbaikan,
+   daftar Kelompok, pengingat gagal Monitoring, diskusi/
+   calon pemeriksa anev, matriks Tahap (yang bisa kosong/
+   gagal membersihkan skeletonnya). Sweep menyeluruh
+   (penegasan Fayhsa): 36 permukaan diperiksa (31 menu
+   `SKELETON_JENIS_MENU` + 5 detail registrasi/alur/izin/
+   kelompok/sidang) — 20 menu datanya tampil bertahap
+   sesudah kerangka, sisanya menunggu data dulu baru
+   kerangka; semuanya tadinya bisa ditindih overlay
+   minimum 2 detik, kini satu aturan yang sama. Loader
+   section
+   mengganti `innerHTML` wadahnya begitu data tiba, jadi
+   skeleton section itu hilang bersamaan data aslinya dan
+   section yang belum tiba tetap skeleton.
+3. **Footer sidebar menempel di bawah** (tambahan Fayhsa,
+   screenshot Monitoring sidebar HP: tombol Keluar tidak pas,
+   harus scroll ke bawah lagi): akar masalah tinggi sidebar
+   `100vh` di HP melebihi layar terlihat (bar browser) dan
+   daftar menu tidak bisa menyusut (`min-height` otomatis),
+   jadi footer Profil/Keluar terdorong di bawah viewport.
+   Kini sidebar `height:100dvh` + `max-height:100dvh`
+   (desktop sticky + HP fixed), brand + footer `flex:none`,
+   daftar menu `flex:1;min-height:0;overflow-y:auto` scroll
+   di tengah dengan ruang bawah 18px (menu terakhir tidak
+   tertutup), footer margin bawah + `safe-area-inset-bottom`.
+   Layer sidebar HP 97/scrim 96/modal 100 + dropdown
+   Profil/Logout topbar 96 tidak berubah.
+`APP_VERSION` v2.04 -> v2.05 satu sumber. Tanpa Playwright.
+- Uji: `node tools/test-v205.mjs` (termasuk skenario bernama
+  Peta + data section tiba bertahap) — hasil persis di
+  laporan paket; kunci minimum overlay test lama
+  (v180/v181/v189/v203/v204) disesuaikan ke perilaku ini.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

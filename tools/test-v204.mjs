@@ -40,7 +40,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.04',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.04';"));
+  && app.includes("const APP_VERSION = 'v2.05';"));
 cek('definisi v2.04 di AGENTS.md sesudah v2.03, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.04') > agents.indexOf('## Definisi v2.03')
   && agents.indexOf('## Definisi v2.04') < agents.indexOf('## Sebelum push')
@@ -108,10 +108,10 @@ cek('putar ulang membersihkan goyang/tanpa-anim-masuk + reflow + lepas siap pasa
 cek('sesi berakhir -> login diputar ulang; ganti password tampil -> diputar (2 jalur must_change)',
   app.includes("if (LOADING_HIDDEN) putarAnimasiMasukAuthV204(document.getElementById('loginView'));")
   && hitung(app, "if (LOADING_HIDDEN) putarAnimasiMasukAuthV204($('#changePwView'));") === 2);
-cek('loading awal minimum 3,4 dtk + failsafe 5 dtk + loading sesudah login minimum 2 dtk utuh',
+cek('loading awal minimum 3,4 dtk + failsafe 5 dtk utuh; overlay menu tanpa minimum di atas data (v2.05)',
   app.includes('const LOADING_MIN_V203 = 3400;')
   && app.includes('setTimeout(hideLoadingOverlay, 5000)')
-  && app.includes('const MENU_LOADING_MIN_MS = 2000, MENU_LOADING_MAKS_MS = 8000;'));
+  && app.includes('const MENU_LOADING_MAKS_MS = 8000;') && !app.includes('MENU_LOADING_MIN_MS ='));
 
 console.log('== Perilaku vm: urutan tidak mulai sebelum overlay hilang total ==');
 {
@@ -318,7 +318,7 @@ cek('kartu skeleton dilewati animasi gulir v2.01 (tidak tersembunyi menunggu gul
       && (h.match(/class="skeleton/g) || []).length >= 35
       && !h.includes('undefined')));
   // Unit overlay: geometri kolom konten desktop + HP.
-  const segOv = segSkel + app.slice(app.indexOf('const MENU_LOADING_MIN_MS'),
+  const segOv = segSkel + app.slice(app.indexOf('const MENU_LOADING_MAKS_MS'),
     app.indexOf('// v1.60 — animasi logo brand loading/login'));
   let geo = { kolom: { left: 228, width: 1212 }, topBottom: 70 };
   const elemen = {};
@@ -418,7 +418,7 @@ try {
     && !halaman.includes('Selamat datang di MONALISA'));
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v2.04 + pemicu putar sesudah overlay hilang',
-    appSaji.includes("const APP_VERSION = 'v2.04';")
+    appSaji.includes("const APP_VERSION = 'v2.05';")
     && appSaji.includes('putarAnimasiMasukAuthTerlihatV204'));
   const cssSaji = await (await fetch(sv.base + '/style.css')).text();
   cek('style.css tersaji gerbang anim-masuk-jalan, tanpa pause lama',
