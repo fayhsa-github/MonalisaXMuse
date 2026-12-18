@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.97';
+const APP_VERSION = 'v1.98';
 /* v1.88 — Mode gelap/terang. Pilihan tersimpan per perangkat/browser
    (localStorage 'monalisa-tema'); belum pernah memilih = ikut
    preferensi sistem, termasuk bila sistem berubah selagi aplikasi
@@ -9444,7 +9444,7 @@ function dashboardFungsiHTML() {
 }
 
 /* ---------- v1.9: Data Perlu Perbaikan ---------- */
-const PERB = { jenis: '', status: 'MENUNGGU', q: '', page: 1, limit: 25 };
+const PERB = { jenis: '', status: 'MENUNGGU', q: '', page: 1, limit: 25, arsip: '' }; // v1.98 arsip: ''=antrean aktif, 'arsip', 'semua'
 // v1.45 — kategori turunan (PK/ekspirasi/penjamin/kecamatan/tgl lahir
 // kosong): daftar dihitung server dari data yang ada, dicicil sesuai
 // caseload; melengkapi data lewat Profil Klien 360 / Penunjukan PK wizard / detail
@@ -9467,7 +9467,7 @@ function dashboardPerbaikanHTML(d) {
   const pk = d.pkKosong || null; // v1.56 null untuk PK biasa
   return `<div class="card anim-in-2"><div class="card-head"><div><h3>Data Perlu Perbaikan</h3><p class="muted" style="margin:0">Baris impor yang tidak bisa diputuskan mesin — dibenahi dulu, baru diterapkan ke data.</p></div><button class="gold sm" onclick="show('perbaikan')">Buka →</button></div>
   <div class="grid" style="margin-top:6px">
-    <div class="stat accent-amber"><div class="stat-icon">${ico('alert', 20)}</div><b data-count="${n}">0</b><span>Baris menunggu perbaikan</span><div class="stat-sub">Klien, Litmas &amp; Sidang TPP dari impor (total ${d.perbaikanTotal || 0})</div></div>
+    <div class="stat accent-amber"><div class="stat-icon">${ico('alert', 20)}</div><b data-count="${n}">0</b><span>Baris menunggu perbaikan</span><div class="stat-sub">Klien, Litmas &amp; Sidang TPP dari impor (total ${d.perbaikanTotal || 0} baris aktif${d.perbaikanArsipBerakhir ? ` • ${d.perbaikanArsipBerakhir} menunggu di Arsip Berakhir` : ''})</div></div>
     ${pk && bisaLihatPkKosong() ? `<div class="stat"><div class="stat-icon">${ico('users', 20)}</div><b data-count="${pk.klien || 0}">0</b><span>Klien berjalan tanpa PK</span><div class="stat-sub">Tanpa arsip Berakhir • <button class="linklike" onclick="bukaKlienPkKosong()">Penunjukan PK →</button></div></div>
     <div class="stat"><div class="stat-icon">${ico('doc', 20)}</div><b data-count="${pk.litmas || 0}">0</b><span>Litmas tanpa PK</span><div class="stat-sub"><button class="linklike" onclick="bukaLitmasPkKosong()">Lihat Litmas →</button></div></div>` : ''}
   </div></div>`;
@@ -9492,8 +9492,15 @@ async function renderPerbaikan(v) {
   PERB.page = 1;
   v.innerHTML = `
   <div class="card anim-in-1">
-    <div class="card-head"><div><h2>Data Perlu Perbaikan</h2><p class="muted" style="margin:0">Baris impor yang perlu dibenahi manual, lalu <b>Terapkan</b> supaya masuk ke data klien / Litmas / sidang.</p></div>
+    <div class="card-head"><div><h2>Data Perlu Perbaikan</h2><p class="muted" style="margin:0">Baris impor yang perlu dibenahi manual, lalu <b>Terapkan</b> supaya masuk ke data klien / Litmas / sidang. Klien yang sudah berakhir terarsip otomatis.</p></div>
     <button class="ghost" onclick="show('perbaikan')">↻ Muat ulang</button></div>
+    <div class="toolbar" style="margin-top:10px">
+      <select onchange="PERB.arsip=this.value; PERB.page=1; PERB_KAT.page=1; loadPerbaikanRingkasan(); loadPerbaikanKategori(); loadPerbaikanList(); if (PERB_KAT.kode) loadPerbaikanKategoriList();">
+        <option value="" ${PERB.arsip === '' ? 'selected' : ''}>Antrean aktif (tanpa arsip)</option>
+        <option value="arsip" ${PERB.arsip === 'arsip' ? 'selected' : ''}>Arsip Berakhir</option>
+        <option value="semua" ${PERB.arsip === 'semua' ? 'selected' : ''}>Semua termasuk arsip</option>
+      </select>
+    </div>
     <div id="perbRingk"></div>
     <div id="perbKategori" style="margin-top:18px"></div>
     <div id="perbKategoriList"></div>
@@ -9512,18 +9519,18 @@ async function renderPerbaikan(v) {
 async function loadPerbaikanRingkasan() {
   const el = $('#perbRingk'); if (!el) return;
   try {
-    const r = await api('/api/perbaikan/ringkasan');
+    const r = await api('/api/perbaikan/ringkasan' + (PERB.arsip ? '?arsip=' + PERB.arsip : ''));
     PERB_RINGK = r;
     const pj = r.per_jenis || {};
     const pk = r.pk_kosong || null; // v1.56 null untuk PK biasa
     el.innerHTML = `
     <div class="grid" style="margin-top:14px">
-      <div class="stat accent-amber"><div class="stat-icon">${ico('alert', 20)}</div><b>${r.menunggu}</b><span>Menunggu perbaikan</span><div class="stat-sub">dari total ${r.total} baris manual • ${r.diperbaiki} diperbaiki • ${r.ditolak} ditolak</div></div>
+      <div class="stat accent-amber"><div class="stat-icon">${ico('alert', 20)}</div><b>${r.menunggu}</b><span>Menunggu perbaikan${PERB.arsip === 'arsip' ? ' (Arsip Berakhir)' : PERB.arsip === 'semua' ? ' (termasuk arsip)' : ''}</span><div class="stat-sub">dari total ${r.total} baris manual${PERB.arsip === '' ? ' aktif' : ''} • ${r.diperbaiki} diperbaiki • ${r.ditolak} ditolak${PERB.arsip === '' && r.arsip_berakhir && r.arsip_berakhir.menunggu ? ` • ${r.arsip_berakhir.menunggu} menunggu di Arsip Berakhir` : ''}</div></div>
       <div class="stat"><div class="stat-icon">${ico('users', 20)}</div><b>${(pj.KLIEN || {}).menunggu || 0}</b><span>Klien menunggu</span><div class="stat-sub">${(pj.KLIEN || {}).diperbaiki || 0} diperbaiki • ${(pj.KLIEN || {}).ditolak || 0} ditolak</div></div>
       <div class="stat"><div class="stat-icon">${ico('doc', 20)}</div><b>${(pj.LITMAS || {}).menunggu || 0}</b><span>Litmas menunggu</span><div class="stat-sub">${(pj.LITMAS || {}).diperbaiki || 0} diperbaiki • ${(pj.LITMAS || {}).ditolak || 0} ditolak</div></div>
       <div class="stat"><div class="stat-icon">${ico('gavel', 20)}</div><b>${(pj.SIDANG_TPP || {}).menunggu || 0}</b><span>Sidang TPP menunggu</span><div class="stat-sub">${(pj.SIDANG_TPP || {}).diperbaiki || 0} diperbaiki • ${(pj.SIDANG_TPP || {}).ditolak || 0} ditolak</div></div>
     </div>
-    ${pk && bisaLihatPkKosong() ? `<div class="notice" style="margin-top:12px"><b>PK kosong (data impor):</b> ${pk.klien || 0} klien dan ${pk.litmas || 0} Litmas belum punya PK — nama PK historis dibiarkan kosong (tidak dibuatkan akun); staff menunjuk PK Monalisa yang aktif.
+    ${pk && bisaLihatPkKosong() ? `<div class="notice" style="margin-top:12px"><b>PK kosong (data impor)${PERB.arsip === 'arsip' ? ' — Arsip Berakhir' : PERB.arsip === '' ? ' — klien berjalan' : ''}:</b> ${pk.klien || 0} klien dan ${pk.litmas || 0} Litmas belum punya PK — nama PK historis dibiarkan kosong (tidak dibuatkan akun); staff menunjuk PK Monalisa yang aktif.
       <div class="btn-row" style="margin-top:8px"><button class="ghost sm" onclick="bukaKlienPkKosong()">Lihat klien tanpa PK →</button><button class="ghost sm" onclick="bukaLitmasPkKosong()">Lihat Litmas tanpa PK →</button></div></div>` : ''}`;
   } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat ringkasan: ${esc(e.message)}</div>`; }
 }
@@ -9531,11 +9538,11 @@ async function loadPerbaikanRingkasan() {
 async function loadPerbaikanKategori() {
   const el = $('#perbKategori'); if (!el) return;
   try {
-    const r = await api('/api/perbaikan/kategori');
+    const r = await api('/api/perbaikan/kategori' + (PERB.arsip ? '?arsip=' + PERB.arsip : ''));
     const daftar = r.kategori || [];
     el.innerHTML = `
     <h3 style="margin:0">Perlu dilengkapi per kategori</h3>
-    <p class="muted small" style="margin:4px 0 0">Mengikuti data yang ada${ME && ME.peran === 'PK' ? ' untuk beban kasus Anda' : ''} — lengkapi lewat Profil Klien 360, lalu barisnya hilang sendiri. Klik kategori untuk melihat daftarnya.</p>
+    <p class="muted small" style="margin:4px 0 0">Mengikuti data yang ada${ME && ME.peran === 'PK' ? ' untuk beban kasus Anda' : ''}${PERB.arsip === 'arsip' ? ' — hanya klien Berakhir — Arsip' : PERB.arsip === 'semua' ? ' — termasuk Arsip Berakhir' : ' — tanpa klien yang sudah berakhir'} — lengkapi lewat Profil Klien 360, lalu barisnya hilang sendiri. Klik kategori untuk melihat daftarnya.</p>
     <div class="grid" style="margin-top:12px">
       ${daftar.map(kat => `<div class="stat clickable" role="button" tabindex="0" ${PERB_KAT.kode === kat.kode ? 'style="outline:2px solid var(--gold); outline-offset:-2px"' : ''} onclick="pilihPerbaikanKategori('${kat.kode}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();pilihPerbaikanKategori('${kat.kode}')}">
         <b>${kat.jumlah}</b><span class="stat-label">${esc(kat.label)}</span>
@@ -9554,6 +9561,7 @@ async function loadPerbaikanKategoriList() {
   el.innerHTML = '<p class="muted" style="margin-top:14px">Memuat…</p>';
   const qs = new URLSearchParams({ page: String(PERB_KAT.page), limit: String(PERB_KAT.limit) });
   if (PERB_KAT.q) qs.set('q', PERB_KAT.q);
+  if (PERB.arsip) qs.set('arsip', PERB.arsip); // v1.98
   try {
     const d = await api('/api/perbaikan/kategori/' + PERB_KAT.kode + '?' + qs.toString());
     const pg = pagedRows(d);
@@ -9567,11 +9575,11 @@ async function loadPerbaikanKategoriList() {
     if (!pg.rows.length) { el.innerHTML = kepala + emptyState('🎉', 'Tidak ada baris yang cocok', 'Kategori ini sudah lengkap untuk cakupan Anda, atau ubah kata kunci pencarian.'); return; }
     el.innerHTML = kepala + `<div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>Nama / No Register</th><th>Kategori / Program</th><th>PK</th><th>Yang perlu dilengkapi</th><th class="actions">Aksi</th></tr></thead><tbody>
     ${pg.rows.map((r, i) => `<tr>
-      <td><div class="cell-name"><div class="avatar sm ${avClass(r.nama || '?')}">${initials(r.nama || '?')}</div><div><b>${esc(r.nama || '(tanpa nama)')}</b><span>${esc(noRegTampil(r) || '-')}</span>${r.entitas === 'LITMAS' ? `<span>Litmas ${esc(r.no_permintaan || '-')}</span>` : ''}</div></div></td>
+      <td><div class="cell-name"><div class="avatar sm ${avClass(r.nama || '?')}">${initials(r.nama || '?')}</div><div><b>${esc(r.nama || '(tanpa nama)')}</b><span>${esc(noRegTampil(r) || '-')}</span>${r.entitas === 'LITMAS' ? `<span>Litmas ${esc(r.no_permintaan || '-')}</span>` : ''}${r.arsip_berakhir ? '<span class="badge slate">Berakhir — Arsip</span>' : ''}</div></div></td>
       <td class="small">${esc(r.kategori || '-')}<br><span class="muted">${esc(programLabel(r.jenis_program) || '-')}</span></td>
       <td class="small">${esc(r.pk_nama || '—')}</td>
       <td class="small">${esc(r.alasan || '-')}</td>
-      <td class="actions">${r.entitas === 'KLIEN' && PERB_KAT.kode === 'PK_KOSONG' && bisaTetapkan ? `<button class="gold sm" onclick="show('registrasi-wizard', {fresh:true})" title="Wizard Registrasi: data klien, penjamin, assign layanan, penunjukan PK">+ Registrasi Baru</button> ` : ''}${r.entitas === 'LITMAS' ? `<button class="ghost sm" onclick="openLitmasDetail(${r.litmas_id})">Detail Litmas</button> ` : ''}<button class="primary sm" onclick="show('profil',${r.klien_id})">Profil Klien 360 →</button></td></tr>`).join('')}
+      <td class="actions">${r.entitas === 'KLIEN' && PERB_KAT.kode === 'PK_KOSONG' && bisaTetapkan && !r.arsip_berakhir ? `<button class="gold sm" onclick="show('registrasi-wizard', {fresh:true})" title="Wizard Registrasi: data klien, penjamin, assign layanan, penunjukan PK">+ Registrasi Baru</button> ` : ''}${r.entitas === 'LITMAS' ? `<button class="ghost sm" onclick="openLitmasDetail(${r.litmas_id})">Detail Litmas</button> ` : ''}<button class="primary sm" onclick="show('profil',${r.klien_id})">Profil Klien 360 →</button></td></tr>`).join('')}
     </tbody></table></div>${pagerHTML(pg.total, pg.page, pg.totalPages, pg.limit, 'perbaikan-kategori')}`;
     // Kotak cari ikut dirender ulang bersama daftar — kembalikan
     // fokusnya supaya petugas bisa lanjut mengetik.
@@ -9585,19 +9593,20 @@ async function loadPerbaikanList() {
   if (PERB.jenis) qs.set('jenis', PERB.jenis);
   if (PERB.status) qs.set('status', PERB.status);
   if (PERB.q) qs.set('q', PERB.q);
+  if (PERB.arsip) qs.set('arsip', PERB.arsip); // v1.98 pencarian tanpa filter arsip menemukan semua
   try {
     const d = await api('/api/perbaikan?' + qs.toString());
     const pg = pagedRows(d);
     PERB_ROWS = pg.rows; PERB.page = pg.page;
-    if (!pg.rows.length) { el.innerHTML = emptyState('🔍', 'Tidak ada baris yang cocok', 'Coba ubah kata kunci atau hapus filter jenis / status.'); return; }
+    if (!pg.rows.length) { el.innerHTML = emptyState('🔍', 'Tidak ada baris yang cocok', PERB.arsip === 'arsip' ? 'Tidak ada baris Arsip Berakhir yang cocok.' : 'Coba ubah kata kunci atau hapus filter jenis / status. Baris klien yang sudah berakhir ada di filter Arsip Berakhir.'); return; }
     el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Nama / No Register</th><th>Jenis</th><th>Alasan perlu perbaikan</th><th>Sumber</th><th>Status</th><th class="actions">Aksi</th></tr></thead><tbody>
     ${pg.rows.map(r => `<tr>
-      <td><div class="cell-name"><div class="avatar sm ${avClass(r.nama || r.no_register || '?')}">${initials(r.nama || '?')}</div><div><b>${esc(r.nama || '(tanpa nama)')}</b><span>${esc(r.no_register || '-')}</span></div></div></td>
+      <td><div class="cell-name"><div class="avatar sm ${avClass(r.nama || r.no_register || '?')}">${initials(r.nama || '?')}</div><div><b>${esc(r.nama || '(tanpa nama)')}</b><span>${esc(r.no_register || '-')}</span>${r.arsip_berakhir ? '<span class="badge slate">Berakhir — Arsip</span>' : ''}</div></div></td>
       <td>${perbJenisBadge(r.jenis)}</td>
       <td class="small perb-alasan" title="${esc(r.alasan)}">${esc((r.alasan || '').length > 140 ? r.alasan.slice(0, 140) + '…' : r.alasan)}</td>
       <td class="small muted">${esc(r.sumber || '-')}</td>
       <td>${perbStatusBadge(r.status)}</td>
-      <td class="actions"><button class="primary sm" onclick="bukaPerbaikan(${r.id})">${r.status === 'MENUNGGU' ? 'Perbaiki →' : 'Lihat →'}</button></td></tr>`).join('')}
+      <td class="actions"><button class="primary sm" onclick="bukaPerbaikan(${r.id})">${r.status === 'MENUNGGU' && !r.arsip_berakhir ? 'Perbaiki →' : 'Lihat →'}</button></td></tr>`).join('')}
     </tbody></table></div>${pagerHTML(pg.total, pg.page, pg.totalPages, pg.limit, 'perbaikan')}`;
   } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat: ${esc(e.message)}</div>`; }
 }
@@ -9621,11 +9630,12 @@ async function bukaPerbaikan(id) {
   const bisaUbah = (hakAksi('perbaikan', 'ubah') ?? can(['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'ADMIN_TU']));
   const bisaTerapkan = (hakAksi('perbaikan', 'buat') ?? can(['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'ADMIN_TU']));
   const menunggu = r.status === 'MENUNGGU';
+  const arsipBerakhir = !!r.arsip_berakhir; // v1.98 baca-saja selama klien Berakhir
   const hasil = r.hasil || null;
   openModal('Perbaikan #' + r.id + ' — ' + (PERB_JENIS_LABEL[r.jenis] || r.jenis),
-    `<div class="notice perb-alasan-box"><b>Kenapa baris ini perlu perbaikan?</b><br>${esc(r.alasan)}</div>
+    `${arsipBerakhir ? '<div class="notice"><span class="badge slate">Berakhir — Arsip</span> Baris ini terarsip karena kliennya sudah berakhir, jadi hanya bisa dilihat. Bila klien aktif lagi dengan episode baru, baris ini kembali ke antrean aktif otomatis.</div>' : ''}<div class="notice perb-alasan-box"><b>Kenapa baris ini perlu perbaikan?</b><br>${esc(r.alasan)}</div>
     <dl class="kv">
-      <dt>Jenis</dt><dd>${perbJenisBadge(r.jenis)} ${perbStatusBadge(r.status)}</dd>
+      <dt>Jenis</dt><dd>${perbJenisBadge(r.jenis)} ${perbStatusBadge(r.status)}${arsipBerakhir ? ' <span class="badge slate">Berakhir — Arsip</span>' : ''}</dd>
       <dt>Sumber</dt><dd>${esc(r.sumber || '-')}</dd>
       <dt>Masuk</dt><dd>${fmtTgl((r.created_at || '').slice(0, 10))}</dd>
       ${hasil ? `<dt>Hasil diterapkan</dt><dd>${perbHasilHTML(hasil)}</dd>` : ''}
@@ -9633,13 +9643,13 @@ async function bukaPerbaikan(id) {
       ${r.status === 'DIPERBAIKI' ? `<dt>Diperbaiki oleh</dt><dd>${esc(r.diperbaiki_nama || '-')} • ${fmtTgl((r.tgl_perbaiki || '').slice(0, 10))}${r.catatan_perbaikan ? `<br><span class="muted small">${esc(r.catatan_perbaikan)}</span>` : ''}</dd>` : ''}
     </dl>
     <div class="divider"></div>
-    <h3>Data baris (bisa diedit)</h3>
-    <p class="hint">Data baru diterapkan setelah tombol <b>Terapkan ke Data</b> ditekan.</p>
-    <div class="form-grid">${perbFormFields(r.jenis, d)}</div>
+    <h3>Data baris${arsipBerakhir ? ' (arsip — baca saja)' : ' (bisa diedit)'}</h3>
+    ${arsipBerakhir ? '' : '<p class="hint">Data baru diterapkan setelah tombol <b>Terapkan ke Data</b> ditekan.</p>'}
+    <div class="form-grid">${perbFormFields(r.jenis, d, arsipBerakhir)}</div>
     <div class="divider"></div>
     <h3>Data asli (legacy_json)</h3>
     <pre class="small perb-legacy">${esc(JSON.stringify(d.legacy_json || {}, null, 1))}</pre>`,
-    menunggu ? `
+    menunggu && !arsipBerakhir ? `
       ${bisaUbah ? `<button class="primary" onclick="simpanPerbaikan(${r.id})">💾 Simpan Perubahan</button>` : ''}
       ${bisaTerapkan ? `<button class="gold" onclick="perbTerapkanPanel(${r.id})">✓ Terapkan ke Data</button>` : ''}
       ${bisaUbah ? `<button class="danger" onclick="perbTolakPanel(${r.id})">✕ Tolak Baris</button>` : ''}
@@ -9698,34 +9708,35 @@ const PERB_FIELDS = {
     ['tgl_akhir', 'Tanggal akhir kedudukan yang benar', 'date', 1],
   ],
 };
-function perbFieldInput(key, label, type, d, req) {
+function perbFieldInput(key, label, type, d, req, nonaktif) {
+  const dis = nonaktif ? ' disabled' : '';
   const v = d[key] ?? '';
   const id = 'pf_' + key;
   const reqMark = req ? ' <span class="req">*</span>' : '';
   if (type.startsWith('select:')) {
     const opts = type.slice(7).split(',');
     const keep = String(v) && !opts.includes(String(v)) ? `<option value="${esc(v)}" selected>${esc(v)} (nilai lama)</option>` : '';
-    return `<div><label>${label}${reqMark}</label><select id="${id}">${keep}${opts.map(o => `<option value="${esc(o)}" ${String(v) === o ? 'selected' : ''}>${o === '' ? '—' : esc(o)}</option>`).join('')}</select></div>`;
+    return `<div><label>${label}${reqMark}</label><select id="${id}"${dis}>${keep}${opts.map(o => `<option value="${esc(o)}" ${String(v) === o ? 'selected' : ''}>${o === '' ? '—' : esc(o)}</option>`).join('')}</select></div>`;
   }
   if (type === 'select-agama') { // v1.68 agama ubah data = daftar yang sama dengan wizard/penjamin
-    return `<div><label>${label}${reqMark}</label><select id="${id}">${agamaOptions(String(v || ''))}</select></div>`;
+    return `<div><label>${label}${reqMark}</label><select id="${id}"${dis}>${agamaOptions(String(v || ''))}</select></div>`;
   }
   if (type === 'pasal-ref') { // v1.68 satu field pasal & tindak pidana; tindak/perkara/uu lama di data tidak dikirim = utuh
-    return `<div><label>${label}${reqMark}</label><input id="${id}" value="${esc(v)}" placeholder="Ketik nomor pasal / nama tindak pidana, pilih dari referensi" onfocus="pasangAutocompletePasal('${id}','${id}_info',null,'${id}_ref')"><input type="hidden" id="${id}_ref"><p class="hint" id="${id}_info"></p></div>`;
+    return `<div><label>${label}${reqMark}</label><input id="${id}"${dis} value="${esc(v)}" placeholder="Ketik nomor pasal / nama tindak pidana, pilih dari referensi" onfocus="pasangAutocompletePasal('${id}','${id}_info',null,'${id}_ref')"><input type="hidden" id="${id}_ref"><p class="hint" id="${id}_info"></p></div>`;
   }
   if (type.startsWith('saran:')) { // v1.68 dropdown saran referensi, nilai lama tetap utuh
-    return `<div><label>${label}${reqMark}</label><input id="${id}" list="${type.slice(6)}" placeholder="Pilih / ketik" value="${esc(v)}"></div>`;
+    return `<div><label>${label}${reqMark}</label><input id="${id}"${dis} list="${type.slice(6)}" placeholder="Pilih / ketik" value="${esc(v)}"></div>`;
   }
   if (type === 'select-litmas') {
     const opts = (JENIS_LITMAS.length ? JENIS_LITMAS : DEFAULT_JENIS_LITMAS).map(j => j.kode);
     const keep = String(v) && !opts.includes(String(v)) ? `<option value="${esc(v)}" selected>${esc(v)} (nilai lama)</option>` : '';
-    return `<div><label>${label}${reqMark}</label><select id="${id}">${keep}${opts.map(o => `<option value="${esc(o)}" ${String(v) === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>`;
+    return `<div><label>${label}${reqMark}</label><select id="${id}"${dis}>${keep}${opts.map(o => `<option value="${esc(o)}" ${String(v) === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>`;
   }
   const t = type === 'date' ? 'date' : 'text';
-  return `<div><label>${label}${reqMark}</label><input id="${id}" type="${t}" value="${esc(v)}"></div>`;
+  return `<div><label>${label}${reqMark}</label><input id="${id}"${dis} type="${t}" value="${esc(v)}"></div>`;
 }
-function perbFormFields(jenis, d) {
-  return (PERB_FIELDS[jenis] || []).map(([k, label, type, req]) => perbFieldInput(k, label, type, d, req)).join('');
+function perbFormFields(jenis, d, nonaktif) {
+  return (PERB_FIELDS[jenis] || []).map(([k, label, type, req]) => perbFieldInput(k, label, type, d, req, nonaktif)).join('');
 }
 function perbKumpulkanForm(jenis) {
   const out = {};

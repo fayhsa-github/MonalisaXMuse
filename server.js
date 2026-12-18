@@ -247,8 +247,9 @@ app.use('/api', (req, res, next) => {
 // pendek cache itu sendiri.
 const cachePartisiKlien = new Map();
 let cacheAlurBertugasV189 = null; // v1.89 — fakta alur bertugas (definisi barisAlurBertugasV189)
+let cachePerbaikanArsipV198 = null; // v1.98 — peta tautan perbaikan_data -> klien Berakhir
 app.use((req, res, next) => {
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) { cachePartisiKlien.clear(); cacheAlurBertugasV189 = null; }
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) { cachePartisiKlien.clear(); cacheAlurBertugasV189 = null; cachePerbaikanArsipV198 = null; }
   next();
 });
 
@@ -7982,17 +7983,23 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   // v1.9 — Data Perlu Perbaikan: antrean baris manual yang menunggu
   // diverifikasi + klien/Litmas impor yang PK-nya masih kosong.
   // v1.26 — hitungan mengikuti akun login (rancangan §2): PK hanya
-  // menghitung baris yang menjadi bagiannya. perbaikanTotal = semua
-  // baris terlihat user itu (semua status) untuk subjudul kartu.
+  // menghitung baris yang menjadi bagiannya. perbaikanTotal = baris aktif terlihat user itu (semua status)
+  // untuk subjudul kartu; v1.98 arsip Berakhir keluar, dilaporkan
+  // terpisah sebagai perbaikanArsipBerakhir (menunggu).
   const scPerb = perbaikanScopeWhere(req.user, 'p');
-  const perbaikanMenunggu = q(`SELECT COUNT(*) c FROM perbaikan_data p WHERE p.status='MENUNGGU' AND ${scPerb.where}`, scPerb.params).c;
-  const perbaikanTotal = q(`SELECT COUNT(*) c FROM perbaikan_data p WHERE ${scPerb.where}`, scPerb.params).c;
+  // v1.98 — kartu Beranda hanya antrean aktif: baris klien Berakhir
+  // terarsip otomatis keluar hitungan (arsipnya dilaporkan terpisah).
+  const barisPerbDash = db.prepare(`SELECT p.* FROM perbaikan_data p WHERE ${scPerb.where}`).all(...scPerb.params)
+    .map(r => ({ ...r, arsip_berakhir: arsipBerakhirPerbaikanV198(r) }));
+  const perbaikanMenunggu = barisPerbDash.filter(r => r.status === 'MENUNGGU' && !r.arsip_berakhir).length;
+  const perbaikanTotal = barisPerbDash.filter(r => !r.arsip_berakhir).length;
+  const perbaikanArsipBerakhir = barisPerbDash.filter(r => r.status === 'MENUNGGU' && r.arsip_berakhir).length;
   // v1.56 — PK kosong hanya untuk peran berwenang menindaklanjuti
   // (Admin TU / Bagian Registrasi / pejabat); PK biasa tidak
   // menerima angkanya sama sekali dari server.
   const pkKosong = bolehLihatPkKosong(req.user) ? {
     klien: barisPartisi.filter(r => !r.berakhir && (r.pk_id === null || r.pk_id === undefined)).length, // v1.93 tanpa arsip Berakhir, sama dengan daftar PK kosong default
-    litmas: q(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE l.pk_id IS NULL AND l.arsip_pada IS NULL AND ${s.where}`, s.params).c,
+    litmas: db.prepare(`SELECT l.klien_id FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE l.pk_id IS NULL AND l.arsip_pada IS NULL AND ${s.where}`).all(...s.params).filter(r => !idKlienBerakhirV198().has(idKan(r.klien_id))).length, // v1.98 Litmas klien Berakhir ikut arsip
   } : null;
   // v1.11 — Alur Otomatis: menunggu jadwal sidang + butuh perhatian.
   // v1.89 — dari fakta alur bertugas sekali hitung (definisi sama:
@@ -8019,7 +8026,7 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
       litmas_saja: ringkasKat.litmas_saja,
     };
   }
-  res.json({ totalKlien, klienBerjalan, klienArsipBerakhir, klienAktif, klienBerakhir, klienPembimbinganBerakhir, klienBebasMurni, klienBelumAktif, klienLitmasSaja, klienAktifTerverifikasi, perKategori, residivisData, residivisGanda, litmasJalan, litmasTenggat, jadwalHariIni, akhirBimbingan, akhirBimbinganJumlah, wajlapTanpaTglMulai, litmasRincian, pengakhiranH7, antreanRegistrasi, tugasBaru: { jumlah: tugasBaruJumlah, items: tugasBaruItems }, izinAktif, pengawasanAktif, verifikasiPencabutan, litmasMenungguAnev, sidangMenungguFinalisasi, transisiJatuhTempo, bebanPKLebih, perbaikanMenunggu, perbaikanTotal, pkKosong, alurMenungguJadwal, alurPerluPerhatian });
+  res.json({ totalKlien, klienBerjalan, klienArsipBerakhir, klienAktif, klienBerakhir, klienPembimbinganBerakhir, klienBebasMurni, klienBelumAktif, klienLitmasSaja, klienAktifTerverifikasi, perKategori, residivisData, residivisGanda, litmasJalan, litmasTenggat, jadwalHariIni, akhirBimbingan, akhirBimbinganJumlah, wajlapTanpaTglMulai, litmasRincian, pengakhiranH7, antreanRegistrasi, tugasBaru: { jumlah: tugasBaruJumlah, items: tugasBaruItems }, izinAktif, pengawasanAktif, verifikasiPencabutan, litmasMenungguAnev, sidangMenungguFinalisasi, transisiJatuhTempo, bebanPKLebih, perbaikanMenunggu, perbaikanTotal, perbaikanArsipBerakhir, pkKosong, alurMenungguJadwal, alurPerluPerhatian });
 });
 
 // ---------- Referensi (Master Data) ----------
@@ -15424,6 +15431,118 @@ function perbaikanScopeWhere(user, alias = 'p') {
   return { where, params: [user.nama, String(user.id), String(user.id)] };
 }
 
+// ---------- v1.98 — Data Perlu Perbaikan klien Berakhir terarsip ----------
+// Keputusan Fayhsa 18 Des 2026 07:19 WIB: "Yang perlu perbaikan kalo
+// dah berakhir di arsipkan aja". Sama seperti arsip klien v1.93:
+// murni turunan status Berakhir (termasuk Bebas Murni) dari partisi
+// keaktifan yang sama — tanpa kolom/tombol arsip manual, tanpa
+// hapus/ubah data massal, beda dari arsip salah input v1.34
+// (arsip_pada). Baris perbaikan_data tidak selalu punya klien_id
+// (baris impor yang belum tentu sudah jadi klien), jadi tautan ke
+// klien dicari presisi: klien_id/kedudukan_id di data/hasil, nomor
+// register klien, nomor Litmas, atau nama + tanggal lahir persis.
+// Nama saja TIDAK cukup (nama sama bisa orang lain / episode baru).
+// Bila tautannya ambigu (ada klien berjalan DAN Berakhir) baris
+// tetap di antrean aktif — tidak disembunyikan diam-diam. Tanpa
+// tautan klien sama sekali baris juga tetap aktif (memang belum
+// bisa diputuskan mesin). Klien hidup lagi (episode baru sah,
+// status bukan Berakhir) -> barisnya kembali aktif otomatis.
+function idKlienBerakhirV198() {
+  return new Set(barisPartisiKlien({ where: 'k.arsip_pada IS NULL', params: [] })
+    .filter(r => r.berakhir).map(r => idKan(r.id)));
+}
+function petaPerbaikanArsipV198() {
+  const kunci = `${hariIniLocal()}|${versiDataV189()}`;
+  const simpan = cachePerbaikanArsipV198;
+  if (simpan && simpan.kunci === kunci && Date.now() - simpan.pada < TTL_CACHE_PARTISI_MS) return simpan.peta;
+  const berakhir = idKlienBerakhirV198();
+  const byId = new Set(); const byNoReg = new Map(); const byNamaTgl = new Map();
+  const tambah = (map, k, id) => {
+    if (!k) return;
+    if (!map.has(k)) map.set(k, new Set());
+    map.get(k).add(id);
+  };
+  const norm = (v) => String(v || '').trim().toLowerCase();
+  for (const k of db.prepare('SELECT id, nama, tgl_lahir, no_registrasi, no_register_lama FROM klien WHERE arsip_pada IS NULL').all()) {
+    const id = idKan(k.id); byId.add(id);
+    tambah(byNoReg, norm(k.no_register_lama), id);
+    tambah(byNoReg, norm(k.no_registrasi), id);
+    if (norm(k.nama) && norm(k.tgl_lahir)) tambah(byNamaTgl, norm(k.nama) + '|' + norm(k.tgl_lahir), id);
+  }
+  const byNoLitmas = new Map();
+  for (const l of db.prepare('SELECT klien_id, no_permintaan FROM litmas WHERE arsip_pada IS NULL').all()) {
+    if (byId.has(idKan(l.klien_id))) tambah(byNoLitmas, norm(l.no_permintaan), idKan(l.klien_id));
+  }
+  const byKedudukan = new Map();
+  for (const kh of db.prepare('SELECT id, klien_id FROM kedudukan_hukum WHERE arsip_pada IS NULL').all()) {
+    if (byId.has(idKan(kh.klien_id))) byKedudukan.set(idKan(kh.id), idKan(kh.klien_id));
+  }
+  const peta = { berakhir, byId, byNoReg, byNamaTgl, byNoLitmas, byKedudukan, norm };
+  cachePerbaikanArsipV198 = { kunci, pada: Date.now(), peta };
+  return peta;
+}
+function klienTertautPerbaikanV198(row, peta) {
+  const ids = new Set();
+  let data = {}, hasil = {};
+  try { data = JSON.parse(row.data_json || '{}') || {}; } catch (e) { data = {}; }
+  try { hasil = JSON.parse(row.hasil_json || '{}') || {}; } catch (e) { hasil = {}; }
+  for (const kid of [data.klien_id, hasil.klien_id]) {
+    if (kid !== null && kid !== undefined && kid !== '' && peta.byId.has(idKan(kid))) ids.add(idKan(kid));
+  }
+  for (const khid of [data.kedudukan_id, hasil.kedudukan_id]) {
+    const kid = peta.byKedudukan.get(idKan(khid));
+    if (kid) ids.add(kid);
+  }
+  const nomorKlien = [data.no_register_lama, data.no_registrasi];
+  const nomorLitmas = [data.no_permintaan, data.no_register_litmas, data.no_register_litmas_lama];
+  if (row.jenis === 'KLIEN' || row.jenis === 'KEDUDUKAN') nomorKlien.push(row.no_register);
+  if (row.jenis === 'LITMAS' || row.jenis === 'SIDANG_TPP' || row.jenis === 'KLIEN') nomorLitmas.push(row.no_register);
+  // Berjenjang: tautan kuat (id/nomor) mengalahkan nama+tgl lahir,
+  // supaya baris ber-nomor register tidak jadi ambigu hanya karena
+  // ada klien lain bernama + bertanggal lahir sama.
+  if (ids.size) return ids;
+  for (const n of nomorKlien) for (const id of (peta.byNoReg.get(peta.norm(n)) || [])) ids.add(id);
+  for (const n of nomorLitmas) for (const id of (peta.byNoLitmas.get(peta.norm(n)) || [])) ids.add(id);
+  if (ids.size) return ids;
+  const nama = row.nama || data.nama || data.klien_nama;
+  const tgl = data.tgl_lahir || data.klien_tgl_lahir;
+  if (peta.norm(nama) && peta.norm(tgl)) {
+    for (const id of (peta.byNamaTgl.get(peta.norm(nama) + '|' + peta.norm(tgl)) || [])) ids.add(id);
+  }
+  return ids;
+}
+function arsipBerakhirPerbaikanV198(row, peta) {
+  const p = peta || petaPerbaikanArsipV198();
+  const ids = klienTertautPerbaikanV198(row, p);
+  return (ids.size > 0 && [...ids].every(id => p.berakhir.has(id))) ? 1 : 0;
+}
+// Mode partisi arsip perbaikan: 'berjalan' (default, antrean aktif
+// tanpa arsip) / 'arsip' (hanya Berakhir — Arsip) / 'semua'.
+// Pencarian ?q= tanpa mode eksplisit menemukan semua termasuk
+// arsip (pola Daftar Klien v1.93), baris arsipnya ber-badge.
+function modeArsipPerbaikanV198(req) {
+  const v = String((req.query && (req.query.arsip || req.query.keaktifan)) || '').toLowerCase();
+  if (v === 'arsip' || v === 'berakhir' || v === '1') return 'arsip';
+  if (v === 'semua') return 'semua';
+  if (v === 'berjalan' || v === 'aktif') return 'berjalan';
+  return (req.query && String(req.query.q || '').trim()) ? 'semua' : 'berjalan';
+}
+function cocokModeArsipV198(arsipBerakhir, mode) {
+  return mode === 'semua' || (mode === 'arsip' ? !!arsipBerakhir : !arsipBerakhir);
+}
+// PK kosong (notice menu perbaikan) mengikuti partisi yang sama:
+// mode berjalan tanpa klien Berakhir, mode arsip hanya Berakhir.
+function pkKosongPerbaikanV198(mode) {
+  const berakhir = idKlienBerakhirV198();
+  const klien = db.prepare('SELECT id FROM klien WHERE pk_id IS NULL AND arsip_pada IS NULL').all()
+    .filter(r => cocokModeArsipV198(berakhir.has(idKan(r.id)) ? 1 : 0, mode)).length;
+  const litmas = db.prepare(`SELECT l.klien_id FROM litmas l JOIN klien k ON k.id=l.klien_id
+    WHERE l.pk_id IS NULL AND l.arsip_pada IS NULL AND k.arsip_pada IS NULL`).all()
+    .filter(r => cocokModeArsipV198(berakhir.has(idKan(r.klien_id)) ? 1 : 0, mode)).length;
+  return { klien, litmas };
+}
+const PESAN_ARSIP_PERBAIKAN_V198 = 'Baris ini terarsip karena kliennya sudah Berakhir — tidak bisa dikerjakan selama klien Berakhir. Bila klien aktif lagi dengan episode baru, baris ini kembali ke antrean aktif otomatis.';
+
 // ---------- v1.45 — Kategori Data Perlu Perbaikan turunan ----------
 // Keputusan Fayhsa 13 Des 2026 malam: daftar perbaikan per kategori
 // masuk menu Data Perlu Perbaikan supaya bisa dicicil petugas sesuai
@@ -15524,9 +15643,11 @@ function perbaikanKategoriQuery(user, kode, q) {
     WHERE l.arsip_pada IS NULL AND k.arsip_pada IS NULL AND ${kosongSQL('l.pk_id')} AND ${sc.where}${cariLitmas}`;
   return { sql, params: [...sc.params, ...cariParams, ...sc.params, ...cariLitmasParams] };
 }
-function perbaikanKategoriHitung(user, kode) {
+function perbaikanKategoriHitung(user, kode, mode = 'berjalan') {
   const { sql, params } = perbaikanKategoriQuery(user, kode, '');
-  return db.prepare(`SELECT COUNT(*) c FROM (${sql})`).get(...params).c;
+  const berakhir = idKlienBerakhirV198(); // v1.98 kategori klien Berakhir ikut arsip
+  return db.prepare(`SELECT klien_id FROM (${sql})`).all(...params)
+    .filter(r => cocokModeArsipV198(berakhir.has(idKan(r.klien_id)) ? 1 : 0, mode)).length;
 }
 // v1.56 — kategori PK kosong hanya untuk peran yang berwenang
 // menindaklanjuti penunjukan PK: Admin TU, Bagian Registrasi
@@ -15546,14 +15667,17 @@ function perbaikanKategoriUntukUser(user) {
   return PERBAIKAN_KATEGORI_V145.filter(kat =>
     kat.kode !== 'PK_KOSONG' || bolehLihatPkKosong(user));
 }
-function perbaikanKategoriRingkasan(user) {
+function perbaikanKategoriRingkasan(user, mode = 'berjalan') {
+  const berakhir = idKlienBerakhirV198();
   return perbaikanKategoriUntukUser(user).map((kat) => {
-    const hasil = { ...kat, jumlah: perbaikanKategoriHitung(user, kat.kode) };
+    const hasil = { ...kat, jumlah: perbaikanKategoriHitung(user, kat.kode, mode) };
     if (kat.kode === 'PK_KOSONG') {
       const sc = perbaikanKategoriScopeWhere(user);
       hasil.rincian = {
-        klien: db.prepare(`SELECT COUNT(*) c FROM klien k WHERE k.arsip_pada IS NULL AND ${kosongSQL('k.pk_id')} AND ${sc.where}`).get(...sc.params).c,
-        litmas: db.prepare(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE l.arsip_pada IS NULL AND k.arsip_pada IS NULL AND ${kosongSQL('l.pk_id')} AND ${sc.where}`).get(...sc.params).c,
+        klien: db.prepare(`SELECT k.id FROM klien k WHERE k.arsip_pada IS NULL AND ${kosongSQL('k.pk_id')} AND ${sc.where}`).all(...sc.params)
+          .filter(r => cocokModeArsipV198(berakhir.has(idKan(r.id)) ? 1 : 0, mode)).length,
+        litmas: db.prepare(`SELECT l.klien_id FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE l.arsip_pada IS NULL AND k.arsip_pada IS NULL AND ${kosongSQL('l.pk_id')} AND ${sc.where}`).all(...sc.params)
+          .filter(r => cocokModeArsipV198(berakhir.has(idKan(r.klien_id)) ? 1 : 0, mode)).length,
       };
     }
     return hasil;
@@ -15958,26 +16082,41 @@ app.get('/api/perbaikan/ringkasan', requireAuth, requireMatrix('perbaikan', 'lih
   // menghitung baris yang menjadi bagiannya. v1.56 — pk_kosong
   // hanya dikirim ke peran berwenang menindaklanjuti penunjukan
   // PK (bolehLihatPkKosong); PK biasa menerima null.
+  // v1.98 — hitungan utama = partisi mode (default antrean aktif
+  // tanpa arsip Berakhir; ?arsip=arsip/semua untuk filter menu),
+  // badge sidebar memakai default ini. Rincian arsip_berakhir
+  // selalu dikirim terpisah supaya terlihat, tidak tercampur.
+  const mode = modeArsipPerbaikanV198(req);
   const sc = perbaikanScopeWhere(req.user, 'p');
+  const peta = petaPerbaikanArsipV198();
+  const semua = db.prepare(`SELECT p.* FROM perbaikan_data p WHERE ${sc.where}`).all(...sc.params)
+    .map(r => ({ ...r, arsip_berakhir: arsipBerakhirPerbaikanV198(r, peta) }));
+  const dalamMode = semua.filter(r => cocokModeArsipV198(r.arsip_berakhir, mode));
+  const hitung = (rows, status) => rows.filter(r => !status || r.status === status).length;
   const perJenis = {};
   for (const j of ['KLIEN', 'LITMAS', 'SIDANG_TPP', 'KEDUDUKAN']) {
+    const rowsJ = dalamMode.filter(r => r.jenis === j);
     perJenis[j] = {
-      menunggu: db.prepare(`SELECT COUNT(*) c FROM perbaikan_data p WHERE p.jenis=? AND p.status='MENUNGGU' AND ${sc.where}`).get(j, ...sc.params).c,
-      diperbaiki: db.prepare(`SELECT COUNT(*) c FROM perbaikan_data p WHERE p.jenis=? AND p.status='DIPERBAIKI' AND ${sc.where}`).get(j, ...sc.params).c,
-      ditolak: db.prepare(`SELECT COUNT(*) c FROM perbaikan_data p WHERE p.jenis=? AND p.status='DITOLAK' AND ${sc.where}`).get(j, ...sc.params).c,
+      menunggu: hitung(rowsJ, 'MENUNGGU'),
+      diperbaiki: hitung(rowsJ, 'DIPERBAIKI'),
+      ditolak: hitung(rowsJ, 'DITOLAK'),
     };
   }
-  const total = db.prepare(`SELECT COUNT(*) c FROM perbaikan_data p WHERE ${sc.where}`).get(...sc.params).c;
-  const menunggu = db.prepare(`SELECT COUNT(*) c FROM perbaikan_data p WHERE p.status='MENUNGGU' AND ${sc.where}`).get(...sc.params).c;
-  // v1.26 — top-level diperbaiki/ditolak (scope): selama ini respons
-  // tidak membawanya sehingga subjudul halaman menampilkan "undefined".
-  const diperbaiki = db.prepare(`SELECT COUNT(*) c FROM perbaikan_data p WHERE p.status='DIPERBAIKI' AND ${sc.where}`).get(...sc.params).c;
-  const ditolak = db.prepare(`SELECT COUNT(*) c FROM perbaikan_data p WHERE p.status='DITOLAK' AND ${sc.where}`).get(...sc.params).c;
-  const pkKosong = bolehLihatPkKosong(req.user) ? {
-    klien: db.prepare('SELECT COUNT(*) c FROM klien WHERE pk_id IS NULL').get().c,
-    litmas: db.prepare('SELECT COUNT(*) c FROM litmas WHERE pk_id IS NULL').get().c,
-  } : null;
-  res.json({ total, menunggu, diperbaiki, ditolak, per_jenis: perJenis, pk_kosong: pkKosong });
+  const arsipRows = semua.filter(r => r.arsip_berakhir);
+  const pkKosong = bolehLihatPkKosong(req.user) ? pkKosongPerbaikanV198(mode) : null;
+  res.json({
+    total: dalamMode.length,
+    menunggu: hitung(dalamMode, 'MENUNGGU'),
+    diperbaiki: hitung(dalamMode, 'DIPERBAIKI'),
+    ditolak: hitung(dalamMode, 'DITOLAK'),
+    per_jenis: perJenis, pk_kosong: pkKosong, mode_arsip: mode,
+    arsip_berakhir: {
+      total: arsipRows.length,
+      menunggu: hitung(arsipRows, 'MENUNGGU'),
+      diperbaiki: hitung(arsipRows, 'DIPERBAIKI'),
+      ditolak: hitung(arsipRows, 'DITOLAK'),
+    },
+  });
 });
 app.get('/api/perbaikan', requireAuth, requireMatrix('perbaikan', 'lihat', ...PERBAIKAN_LIHAT_ROLES), (req, res) => {
   let where = '1=1'; const params = [];
@@ -15989,11 +16128,25 @@ app.get('/api/perbaikan', requireAuth, requireMatrix('perbaikan', 'lihat', ...PE
   // melihat baris yang menjadi bagiannya.
   const sc = perbaikanScopeWhere(req.user, 'p');
   where += ' AND ' + sc.where; params.push(...sc.params);
-  const sql = `SELECT id, jenis, status, alasan, sumber, nama, no_register, created_at, diperbaiki_oleh, tgl_perbaiki, catatan_perbaikan FROM perbaikan_data p WHERE ${where} ORDER BY id`;
+  // v1.98 — default antrean aktif tanpa arsip Berakhir; filter
+  // ?arsip=arsip/semua membuka arsipnya (ber-badge), pencarian
+  // tanpa mode eksplisit menemukan semua termasuk arsip.
+  const mode = modeArsipPerbaikanV198(req);
+  const peta = petaPerbaikanArsipV198();
+  const semua = db.prepare(`SELECT p.* FROM perbaikan_data p WHERE ${where} ORDER BY p.id`).all(...params)
+    .map(r => ({ ...r, arsip_berakhir: arsipBerakhirPerbaikanV198(r, peta) }))
+    .filter(r => cocokModeArsipV198(r.arsip_berakhir, mode));
   const { page, limit, offset } = pageParams(req);
-  const total = db.prepare(`SELECT COUNT(*) c FROM perbaikan_data p WHERE ${where}`).get(...params).c;
-  const rows = db.prepare(sql + ' LIMIT ? OFFSET ?').all(...params, limit, offset);
-  res.json({ rows, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) });
+  const total = semua.length;
+  const rows = semua.slice(offset, offset + limit).map(r => ({
+    id: r.id, jenis: r.jenis, status: r.status, alasan: r.alasan, sumber: r.sumber,
+    nama: r.nama, no_register: r.no_register, created_at: r.created_at,
+    diperbaiki_oleh: r.diperbaiki_oleh, tgl_perbaiki: r.tgl_perbaiki,
+    catatan_perbaikan: r.catatan_perbaikan,
+    arsip_berakhir: r.arsip_berakhir,
+    keaktifan_label: r.arsip_berakhir ? 'Berakhir — Arsip' : null,
+  }));
+  res.json({ rows, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)), mode_arsip: mode });
 });
 
 // v1.45 — ringkasan + daftar kategori turunan (definisi di
@@ -16001,7 +16154,8 @@ app.get('/api/perbaikan', requireAuth, requireMatrix('perbaikan', 'lihat', ...PE
 // 360 / ubah data / Tetapkan PK / detail Litmas yang sudah ada, lalu
 // baris hilang sendiri dari daftar karena turunannya terpenuhi.
 app.get('/api/perbaikan/kategori', requireAuth, requireMatrix('perbaikan', 'lihat', ...PERBAIKAN_LIHAT_ROLES), (req, res) => {
-  res.json({ kategori: perbaikanKategoriRingkasan(req.user) });
+  const mode = modeArsipPerbaikanV198(req); // v1.98 kartu kategori tanpa arsip Berakhir secara default
+  res.json({ kategori: perbaikanKategoriRingkasan(req.user, mode), mode_arsip: mode });
 });
 app.get('/api/perbaikan/kategori/:kode', requireAuth, requireMatrix('perbaikan', 'lihat', ...PERBAIKAN_LIHAT_ROLES), (req, res) => {
   const kat = PERBAIKAN_KATEGORI_V145.find((x) => x.kode === req.params.kode);
@@ -16013,11 +16167,20 @@ app.get('/api/perbaikan/kategori/:kode', requireAuth, requireMatrix('perbaikan',
   }
   const q = (req.query.q || '').trim();
   const { sql, params } = perbaikanKategoriQuery(req.user, kat.kode, q);
-  const total = db.prepare(`SELECT COUNT(*) c FROM (${sql})`).get(...params).c;
+  // v1.98 — baris kategori klien Berakhir terarsip: default keluar,
+  // ?arsip=arsip/semua menampilkannya ber-badge, pencarian tanpa
+  // mode eksplisit menemukan semua. Scope PK tetap di query.
+  const mode = modeArsipPerbaikanV198(req);
+  const berakhir = idKlienBerakhirV198();
+  const semua = db.prepare(`SELECT * FROM (${sql}) ORDER BY nama COLLATE NOCASE, entitas, klien_id, litmas_id`)
+    .all(...params)
+    .map(r => ({ ...r, arsip_berakhir: berakhir.has(idKan(r.klien_id)) ? 1 : 0,
+      keaktifan_label: berakhir.has(idKan(r.klien_id)) ? 'Berakhir — Arsip' : null }))
+    .filter(r => cocokModeArsipV198(r.arsip_berakhir, mode));
+  const total = semua.length;
   const { page, limit, offset } = pageParams(req);
-  const rows = db.prepare(`SELECT * FROM (${sql}) ORDER BY nama COLLATE NOCASE, entitas, klien_id, litmas_id LIMIT ? OFFSET ?`)
-    .all(...params, limit, offset);
-  res.json({ kategori: kat, rows, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) });
+  const rows = semua.slice(offset, offset + limit);
+  res.json({ kategori: kat, rows, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)), mode_arsip: mode });
 });
 app.get('/api/perbaikan/:id', requireAuth, requireMatrix('perbaikan', 'lihat', ...PERBAIKAN_LIHAT_ROLES), (req, res) => {
   const row = perbaikanGet(req.params.id);
@@ -16029,7 +16192,10 @@ app.get('/api/perbaikan/:id', requireAuth, requireMatrix('perbaikan', 'lihat', .
     const ada = db.prepare(`SELECT 1 AS ada FROM perbaikan_data p WHERE p.id=? AND ${sc.where}`).get(req.params.id, ...sc.params);
     if (!ada) return res.status(403).json({ error: 'Baris perbaikan ini di luar cakupan Anda' });
   }
-  res.json(perbaikanParse(row));
+  const parsed = perbaikanParse(row);
+  parsed.arsip_berakhir = arsipBerakhirPerbaikanV198(row); // v1.98
+  parsed.keaktifan_label = parsed.arsip_berakhir ? 'Berakhir — Arsip' : null;
+  res.json(parsed);
 });
 // Edit field-field kunci di data_json (hanya baris MENUNGGU). Kunci yang
 // boleh diubah = kunci yang sudah ada di data_json (kecuali legacy_json).
@@ -16038,6 +16204,7 @@ app.put('/api/perbaikan/:id', requireAuth, requireMatrix('perbaikan', 'ubah', ..
   const row = perbaikanGet(req.params.id);
   if (!row) return res.status(404).json({ error: 'Baris perbaikan tidak ditemukan' });
   if (row.status !== 'MENUNGGU') return res.status(400).json({ error: 'Hanya baris MENUNGGU yang bisa diedit — baris ini sudah ' + row.status });
+  if (arsipBerakhirPerbaikanV198(row)) return res.status(409).json({ error: PESAN_ARSIP_PERBAIKAN_V198 }); // v1.98 baca-saja selama Berakhir
   const data = JSON.parse(row.data_json || '{}');
   const perubahan = (req.body || {}).data || req.body || {};
   // v1.24 — status klien TIDAK bisa diedit lewat perbaikan (status berubah
@@ -16067,6 +16234,7 @@ app.post('/api/perbaikan/:id/selesaikan', requireAuth, requireMatrix('perbaikan'
   const row = perbaikanGet(req.params.id);
   if (!row) return res.status(404).json({ error: 'Baris perbaikan tidak ditemukan' });
   if (row.status !== 'MENUNGGU') return res.status(400).json({ error: 'Baris ini sudah ' + row.status + ' — tidak bisa diterapkan lagi' });
+  if (arsipBerakhirPerbaikanV198(row)) return res.status(409).json({ error: PESAN_ARSIP_PERBAIKAN_V198 }); // v1.98
   const d = JSON.parse(row.data_json || '{}');
   const body = req.body || {};
   try {
@@ -16094,6 +16262,7 @@ app.post('/api/perbaikan/:id/tolak', requireAuth, requireMatrix('perbaikan', 'ub
   const row = perbaikanGet(req.params.id);
   if (!row) return res.status(404).json({ error: 'Baris perbaikan tidak ditemukan' });
   if (row.status !== 'MENUNGGU') return res.status(400).json({ error: 'Baris ini sudah ' + row.status + ' — tidak bisa ditolak lagi' });
+  if (arsipBerakhirPerbaikanV198(row)) return res.status(409).json({ error: PESAN_ARSIP_PERBAIKAN_V198 }); // v1.98
   const alasan = ((req.body || {}).alasan || '').trim();
   if (!alasan) return res.status(400).json({ error: 'Alasan penolakan wajib diisi' });
   db.prepare("UPDATE perbaikan_data SET status='DITOLAK', diperbaiki_oleh=?, tgl_perbaiki=?, catatan_perbaikan=? WHERE id=?")

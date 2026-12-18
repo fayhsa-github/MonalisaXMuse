@@ -5384,6 +5384,56 @@ v1.95 diperluas, bukan pintu baru.
   disesuaikan, ekspektasi v195 "PK 403" disesuaikan menjadi
   "PK lain bukan penanggung jawab 403".
 
+## Definisi v1.98 — Data Perlu Perbaikan Klien Berakhir Terarsip Otomatis (APP_VERSION v1.98)
+Keputusan Fayhsa 18 Des 2026 07:19 WIB: "Yang perlu perbaikan
+kalo dah berakhir di arsipkan aja sayang".
+1. **Arsip murni turunan, sama sumber v1.93**: baris Data Perlu
+   Perbaikan milik klien berstatus turunan Berakhir (termasuk
+   Bebas Murni, label "Berakhir — Arsip") otomatis terarsip —
+   tanpa kolom/tombol arsip manual, tanpa hapus/ubah data
+   massal, beda dari arsip salah input v1.34. Baris manual
+   (`perbaikan_data`) ditautkan ke klien secara presisi
+   (klien_id/kedudukan_id, nomor register klien, nomor Litmas,
+   atau nama + tanggal lahir persis, berjenjang kuat-ke-lemah;
+   nama saja tidak cukup).
+   Tautan ambigu (ada klien berjalan dan Berakhir) atau tanpa
+   tautan klien = tetap antrean aktif, tidak disembunyikan.
+   Kategori turunan v1.45 (PK/ekspirasi/penjamin/kecamatan/
+   tanggal lahir kosong) mengikuti partisi yang sama.
+2. **Keluar antrean aktif + semua hitungan aktif**: daftar
+   default menu Data Perlu Perbaikan, kartu kategori, ringkasan
+   per jenis, badge sidebar, kartu Beranda (termasuk PK kosong
+   klien/Litmas) hanya antrean aktif; jumlah arsip dilaporkan
+   terpisah berlabel Arsip Berakhir, tidak tercampur. Tidak ada
+   permukaan Laporan yang menampilkan antrean perbaikan, jadi
+   tidak ada angka historis laporan yang diubah paket ini.
+3. **Tetap ditemukan**: filter menu "Arsip Berakhir" /
+   "Semua termasuk arsip" (`?arsip=arsip|semua`, alias
+   keaktifan) untuk baris manual + kategori, badge
+   "Berakhir — Arsip" pada barisnya, dan pencarian nama/nomor
+   tanpa filter arsip menemukan semua termasuk arsip. Riwayat
+   DIPERBAIKI/DITOLAK tidak dihapus dan ikut partisi yang sama.
+4. **Hidup lagi alami + baca-saja selama Berakhir**: episode
+   baru sah membuat klien bukan Berakhir lagi -> barisnya
+   kembali antrean aktif otomatis tanpa tombol pulihkan.
+   PK bisa membuka filter arsip dan melihat baris arsip
+   klien Berakhir caseload-nya sendiri (filter tidak
+   disembunyikan dari akun PK; PK lain tidak bisa melihat
+   arsip caseload orang lain, ditegakkan server). Selama
+   terarsip baris manual hanya bisa dilihat: edit/
+   Terapkan/Tolak ditolak server 409 berarahan jelas (form
+   detail nonaktif, tombol aksi tidak tampil). Scope tetap:
+   PK hanya baris caseload-nya termasuk arsipnya (v1.26/v1.45),
+   filter arsip tidak membuka data di luar scope, matriks hak
+   tidak diubah.
+`APP_VERSION` v1.97 -> v1.98 satu sumber. Tanpa Playwright.
+- Uji: `node tools/test-v198.mjs` — hasil persis di laporan
+  paket; regresi v193/v197 + kunci APP_VERSION test lama
+  v158-v197 disesuaikan. Angka kategori/ringkasan DB
+  terintegrasi lama (v1.45/v1.56) kini angka antrean aktif
+  tanpa arsip Berakhir; total termasuk arsip lewat
+  `?arsip=semua`.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari
