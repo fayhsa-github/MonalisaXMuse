@@ -24,9 +24,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v1.96',
+cek('APP_VERSION tepat satu definisi = v1.97',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.96';"));
+  && app.includes("const APP_VERSION = 'v1.97';"));
 cek('definisi v1.95 di AGENTS.md sesudah v1.94, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.95') > agents.indexOf('## Definisi v1.94')
   && agents.indexOf('## Definisi v1.95') < agents.indexOf('## Sebelum push')
@@ -40,9 +40,9 @@ cek('label/modal pintu kedudukan lama hilang dari UI',
 cek('satu tombol + modal Akhiri Pembimbingan bergerbang peran existing',
   (app.match(/>Akhiri Pembimbingan<\/button>/g) || []).length === 1
   && app.includes("openModal('Akhiri Pembimbingan'")
-  && app.includes('function bisaPengakhiranUI()')
+  && app.includes('function bisaPengakhiranUI(k)') // v1.97 PK penanggung jawab ikut
   && app.includes("['KEPALA', 'KASI', 'ADMIN_TU', 'KASUBSI_REGISTRASI'].includes(ME.peran)")
-  && app.includes('bisaPengakhiranUI() ? `<button class="primary sm noprint" onclick="openPengakhiranModal'));
+  && app.includes('bisaPengakhiranUI(k) ? `<button class="primary sm noprint" onclick="openPengakhiranModal'));
 cek('alasan gabungan kedua pintu + catatan rinci di modal',
   app.includes("'Cabut — pembimbingan dicabut'")
   && app.includes("'Pindah — dipindah ke Bapas lain'")
@@ -156,11 +156,12 @@ try {
   const admin = await login(sv.base, 'admin', 'admin123');
   const fay = await login(sv.base, 'fayhsa', 'fayhsa123');
   const kasubsi = await login(sv.base, 'kasubsi_reg', 'reg123');
+  const pkLain195 = await login(sv.base, 'pk_anak', 'pk123'); // v1.97 PK bukan penanggung jawab
   cek('login admin + PK + Kasubsi Registrasi sandbox', admin.ok && fay.ok && kasubsi.ok);
 
   const appJs = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v1.95 tanpa pintu kedudukan lama',
-    appJs.includes("const APP_VERSION = 'v1.96';")
+    appJs.includes("const APP_VERSION = 'v1.97';")
     && !appJs.includes('Akhiri Kedudukan')
     && appJs.includes('>Akhiri Pembimbingan</button>'));
 
@@ -274,9 +275,11 @@ try {
   cek('kedudukan K1 tetap Aktif sesudah penolakan pintu lama',
     det1masih.keaktifan === 'aktif'
     && (det1masih.kedudukan || []).some(x => Number(x.id) === Number(k1.ked) && x.status === 'Aktif'));
-  const akhirPk = await api(sv.base, fay.cookie, 'POST', `/api/klien/${k1.id}/pengakhiran`,
+  // v1.97: PK penanggung jawab kini bisa (diuji test-v197);
+  // yang tetap ditolak adalah PK lain bukan penanggung jawab.
+  const akhirPk = await api(sv.base, pkLain195.cookie, 'POST', `/api/klien/${k1.id}/pengakhiran`,
     { alasan: 'Selesai', tgl_pengakhiran: hariIni });
-  cek('PK tidak bisa mengakhiri pembimbingan (403 gerbang existing)',
+  cek('PK lain bukan penanggung jawab tidak bisa mengakhiri (403, v1.97)',
     akhirPk.status === 403, akhirPk.teks.slice(0, 200));
   const akhirBelum = await api(sv.base, admin.cookie, 'POST', `/api/klien/${k3}/pengakhiran`,
     { alasan: 'Selesai', tgl_pengakhiran: hariIni });
@@ -315,6 +318,7 @@ try {
     koreksi.ok, koreksi.teks.slice(0, 250));
 
   const db2 = new DatabaseSync(path.join(dir, 'data', 'monalisa.db'));
+  db2.exec('PRAGMA busy_timeout = 10000'); // tulis audit/sesi server bisa selesai sesudah respons
   const akt = db2.prepare(
     "SELECT aksi, detail FROM aktivitas WHERE klien_id=? AND aksi='Pengakhiran klien' ORDER BY id DESC LIMIT 1")
     .get(String(k1.id));

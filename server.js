@@ -882,7 +882,7 @@ const MODUL_HAK_AKSES = [
   { kode: 'dashboard', label: 'Beranda', deskripsi: 'Ringkasan, KPI & pengingat hari ini', menu: 'dashboard', cakupan: 'Lihat: tampil di menu. Tidak ada aksi tulis.' },
   { kode: 'tugas-saya', label: 'Tugas Saya', deskripsi: 'Tugas pembimbingan yang ditugaskan kepada PK', menu: 'tugas-saya', cakupan: 'Khusus PK: lihat menu + ubah status tugas miliknya. Pejabat/Admin TU tidak melihat menu ini — tugas PK dilihat lewat menu Tugas PK.' }, // v1.65
   { kode: 'registrasi', label: 'Registrasi', deskripsi: 'Antrean penerimaan, verifikasi, penjamin, layanan & penunjukan PK', menu: 'registrasi', cakupan: 'Buat/Ubah: antrean registrasi, penjamin & assign layanan — hanya Bagian Registrasi dan Admin TU (Kasubsi Registrasi/Operator Registrasi) dan Admin TU; Kepala/Kasi/Kasubsi lain hanya melihat.' },
-  { kode: 'klien', label: 'Klien & Registrasi', deskripsi: 'Daftar klien, Profil Klien 360, kedudukan hukum, pelimpahan & pengakhiran', menu: 'klien', cakupan: 'Buat: klien baru, pelimpahan & pengakhiran. Kedudukan hukum & status/tahapan tetap memakai aturan lama.' },
+  { kode: 'klien', label: 'Klien & Registrasi', deskripsi: 'Daftar klien, Profil Klien 360, kedudukan hukum, pelimpahan & pengakhiran', menu: 'klien', cakupan: 'Buat: klien baru, pelimpahan & pengakhiran. Pengakhiran satu pintu: pejabat existing/Kasubsi Registrasi/Admin TU atau PK penanggung jawab klien caseload sendiri (aturan khusus server, bukan matriks). Kedudukan hukum & status/tahapan tetap memakai aturan lama.' },
   { kode: 'perbaikan', label: 'Data Perlu Perbaikan', deskripsi: 'Baris impor yang perlu diverifikasi manual (klien, Litmas, Sidang TPP) — dibenahi lalu diterapkan ke data', menu: 'perbaikan', cakupan: 'Lihat: tampil di menu & ringkasan. Buat: menerapkan perbaikan ke data (tulis klien/Litmas/sidang). Ubah: mengedit data baris & menolak. Hapus: tidak dipakai — baris yang ditolak tetap tersimpan sebagai riwayat.' },
   { kode: 'litmas', label: 'Litmas', deskripsi: 'Penelitian kemasyarakatan, tenggat & anev', menu: 'litmas', cakupan: 'Lihat: tampil di menu (menu Litmas hanya tampil, tanpa tombol tambah). Buat: hanya Bagian Registrasi dan Admin TU (Kasubsi Registrasi/Operator Registrasi) dan Admin TU lewat wizard registrasi; PK tidak membuat Litmas — ditunjuk lewat pk_id dan Litmas muncul otomatis di akunnya. Ubah: PK penulis mencatat pelaksanaan Litmas-nya (bukti surat tugas bertanda tangan + foto); ubah data Litmas hanya jalur revisi Registrasi/Admin TU. Gerbang Anev aturan khusus v1.31: pemeriksa Pembimbing Kemasyarakatan Ahli Muda/Ahli Madya dipilih penulis lalu mengklaim/menerima; hasil mutlak pemeriksa; penulis tidak boleh memeriksa sendiri; pejabat hanya memantau progres.' },
   { kode: 'pendampingan', label: 'Pendampingan', deskripsi: 'Pendampingan anak di Kepolisian, Kejaksaan & Pengadilan (termasuk Diversi)', menu: 'pendampingan', cakupan: 'Lihat: tampil di menu; PK hanya pendampingan yang PK-nya dia atau kliennya beban kasus dia. Buat: hanya Registrasi (fungsi OPERATOR_REGISTRASI + peran pengelola registrasi); impor massal hanya lewat skrip impor.' },
@@ -5914,6 +5914,13 @@ function getKlienFor(user, id) {
     // Profil Klien 360 anak itu (pola via Litmas di atas).
     const viaPendampingan = db.prepare(`SELECT 1 AS ada FROM pendampingan pd WHERE ${idMatchSQL('pd.klien_id', '?')} AND ${idMatchSQL('pd.pk_id', '?')} AND pd.arsip_pada IS NULL LIMIT 1`).get(String(k.id), String(k.id), String(user.id), String(user.id));
     if (viaPendampingan) return k;
+    // v1.97 — PK penanggung jawab pembimbingan (definisi Alih PK
+    // v1.91: episode aktif ber-PK dia, cadangan caseload) boleh
+    // membuka Profil 360 kliennya walau klien.pk_id kosong/belum
+    // caseload dan tanpa Litmas/Pendampingan tertaut — tanpa ini
+    // tombol Akhiri Pembimbingan v1.97 tidak akan pernah terlihat
+    // oleh penanggung jawab episode. PK lain tetap forbidden.
+    if (bolehPengakhiranV197(user, k)) return k;
     return 'forbidden';
   }
   if ((user.peran === 'KASI' || user.peran.startsWith('KASUBSI')) && k.kategori !== (user.seksi === 'BKA' ? 'Anak' : 'Dewasa')) return 'forbidden';
@@ -5931,7 +5938,9 @@ function klienDalamScopeTanpaArsip(user, k) {
     const viaLitmas = db.prepare(`SELECT 1 AS ada FROM litmas l WHERE ${idMatchSQL('l.klien_id', '?')} AND ${idMatchSQL('l.pk_id', '?')} AND l.arsip_pada IS NULL LIMIT 1`).get(String(k.id), String(k.id), String(user.id), String(user.id));
     if (viaLitmas) return true;
     const viaPendampingan = db.prepare(`SELECT 1 AS ada FROM pendampingan pd WHERE ${idMatchSQL('pd.klien_id', '?')} AND ${idMatchSQL('pd.pk_id', '?')} AND pd.arsip_pada IS NULL LIMIT 1`).get(String(k.id), String(k.id), String(user.id), String(user.id));
-    return !!viaPendampingan;
+    if (viaPendampingan) return true;
+    const pkTanggung = pkPembimbinganV191(k); // v1.97 penanggung jawab episode (k terarsip: tanpa gerbang arsip bolehPengakhiranV197)
+    return !!pkTanggung.id && String(pkTanggung.id) === String(user.id);
   }
   if (user.peran === 'KASI' || user.peran.startsWith('KASUBSI')) {
     return k.kategori === (user.seksi === 'BKA' ? 'Anak' : 'Dewasa');
@@ -6491,6 +6500,32 @@ function bolehUpdateNoHpKlienV159(user, k) {
   if (!user || !k || k === 'forbidden' || k.arsip_pada) return false;
   if (!klienSedangDibimbing(k.id)) return false;
   return adalahBagianRegistrasi(user) || pkPenanggungJawabPembimbinganV159(user, k);
+}
+// v1.97 — pengakhiran satu pintu juga bisa dilakukan PK penanggung
+// jawab (keputusan Fayhsa 18 Des 2026: "Pengakhiran bisa juga
+// dilakukan pk ya"). Satu definisi penanggung jawab yang sama dengan
+// Alih PK v1.91 (pkPembimbinganV191: PK episode pembimbingan aktif,
+// cadangan caseload klien.pk_id — klien.pk_id kosong tapi episode
+// aktif ber-PK tetap tertangani, dan sebaliknya episode tanpa PK
+// jatuh ke caseload). Peran existing v1.47/v1.95 tidak berubah
+// (Kepala/Kasi/Kasubsi Registrasi/Admin TU, Kasi/Kasubsi tetap
+// se-seksi seperti getKlienFor); PK lain — termasuk PK yang hanya
+// ditunjuk di Litmas/Pendampingan klien ini — bukan penanggung
+// jawab pembimbingannya dan ditolak server. Gerbang Sedang
+// Dibimbing tetap terpisah sesudahnya (409), jadi PK penanggung
+// jawab klien yang belum dibimbing menerima 409, bukan 403.
+function bolehPengakhiranV197(user, k) {
+  if (!user || !k || k === 'forbidden') return false;
+  if (k.arsip_pada && user.peran !== 'ADMIN_TU') return false;
+  if (['KEPALA', 'ADMIN_TU'].includes(user.peran)) return true;
+  if (user.peran === 'KASI' || user.peran === 'KASUBSI_REGISTRASI') {
+    return k.kategori === (user.seksi === 'BKA' ? 'Anak' : 'Dewasa');
+  }
+  if (user.peran === 'PK') {
+    const pk = pkPembimbinganV191(k);
+    return !!pk.id && String(pk.id) === String(user.id);
+  }
+  return false;
 }
 function fotoKlienViewV159(k) {
   if (!k || !k.foto_dokumen_id) return null;
@@ -9288,6 +9323,11 @@ function klienDetail(k, user) {
     // sesungguhnya di POST /api/klien/:id/alih-pk).
     boleh_alih_pk: !!(user && adalahBagianRegistrasi(user) && !k.arsip_pada
       && klienKeaktifan(k.id) === 'aktif'),
+    // v1.97 — tombol Akhiri Pembimbingan Profil 360 mengikuti
+    // gerbang server yang sama (bolehPengakhiranV197): peran
+    // existing + PK penanggung jawab klien ini; PK lain tidak
+    // melihat tombolnya (server tetap penentu).
+    boleh_pengakhiran: user ? bolehPengakhiranV197(user, k) : false,
     pk_pembimbingan: pkPembimbinganV191(k),
     riwayat_alih_pk: db.prepare(`SELECT a.id, a.aksi, a.detail, a.created_at, u.nama AS user_nama
       FROM aktivitas a LEFT JOIN users u ON u.id=a.user_id
@@ -10135,15 +10175,25 @@ app.put('/api/pelimpahan/:id', requireAuth, requireRegistrasi('klien', 'ubah'), 
 });
 
 // ---------- Pengakhiran (v1.3 koreksi SE PAS-208.UM.01.01/2026) ----------
-// Sistem hanya mencatat pengakhiran yang diputuskan pejabat berwenang.
+// Sistem hanya mencatat pengakhiran yang diputuskan pejabat berwenang
+// atau PK penanggung jawab kliennya (v1.97).
 // Alasan 'Meninggal' wajib disertai catatan (surat pemberitahuan
 // Penjamin/Keluarga). Pemberitahuan pengakhiran ke klien dilakukan
 // 7 hari sebelum jatuh tempo (v1.70: dimajukan ke hari kerja
 // sebelumnya bila H-7 jatuh akhir pekan/libur) — lihat /api/agenda.
-app.post('/api/klien/:id/pengakhiran', requireAuth, requireRoles('KEPALA', 'KASI', 'ADMIN_TU', 'KASUBSI_REGISTRASI'), (req, res) => { // v1.47 pengakhiran tetap keputusan pejabat existing, bukan input registrasi
-  const k = getKlienFor(req.user, req.params.id);
-  if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
-  if (k === 'forbidden') return res.status(403).json({ error: 'Klien ini bukan beban kasus Anda / bukan seksi Anda' });
+app.post('/api/klien/:id/pengakhiran', requireAuth, (req, res) => { // v1.97 gerbang bolehPengakhiranV197: peran existing v1.47/v1.95 + PK penanggung jawab caseload sendiri
+  // Klien dibaca langsung lalu satu gerbang bolehPengakhiranV197
+  // menentukan (bukan getKlienFor yang juga mengakui akses baca
+  // PK Litmas/Pendampingan — akses baca itu BUKAN hak mengakhiri).
+  // Semantik lama dipertahankan: tidak ada/terarsip non-Admin 404,
+  // di luar hak 403.
+  const k = db.prepare('SELECT * FROM klien WHERE id=?').get(req.params.id);
+  if (!k || (k.arsip_pada && req.user.peran !== 'ADMIN_TU')) return res.status(404).json({ error: 'Klien tidak ditemukan' });
+  if (!bolehPengakhiranV197(req.user, k)) {
+    return res.status(403).json({ error: req.user.peran === 'PK'
+      ? 'Pengakhiran hanya bisa dilakukan PK penanggung jawab klien ini, atau pejabat/Kasubsi Registrasi/Admin TU'
+      : 'Peran Anda tidak berhak melakukan ini' });
+  }
   const b = req.body || {};
   if (!b.alasan || !['Selesai', 'Cabut', 'Meninggal', 'Pindah'].includes(b.alasan)) return res.status(400).json({ error: 'alasan harus Selesai, Cabut, Meninggal, atau Pindah' });
   if (b.alasan === 'Meninggal' && !(b.catatan || '').trim()) return res.status(400).json({ error: 'Pengakhiran karena Meninggal wajib disertai catatan (surat pemberitahuan Penjamin/Keluarga)' });

@@ -5340,6 +5340,50 @@ tanggal bisnisnya.
   teks penjelasan panjang dipangkas, kolom daftar alur = Tenggat Litmas
   (bukan tanggal sentuhan terakhir).
 
+## Definisi v1.97 — Pengakhiran Juga oleh PK Penanggung Jawab (APP_VERSION v1.97)
+Keputusan Fayhsa 18 Des 2026 06:54 WIB: "Pengakhiran bisa juga
+dilakukan pk ya" — gerbang satu pintu "Akhiri Pembimbingan"
+v1.95 diperluas, bukan pintu baru.
+1. **PK penanggung jawab boleh mengakhiri caseload sendiri.**
+   `POST /api/klien/:id/pengakhiran` kini satu gerbang server
+   `bolehPengakhiranV197`: peran existing v1.47/v1.95
+   (Kepala/Kasi/Kasubsi Registrasi/Admin TU, Kasi/Kasubsi tetap
+   se-seksi) DITAMBAH PK penanggung jawab klien itu. Definisi
+   penanggung jawab sama persis Alih PK v1.91
+   (`pkPembimbinganV191`: PK episode pembimbingan aktif,
+   cadangan caseload `klien.pk_id`) — `klien.pk_id` kosong tapi
+   episode aktif ber-PK tertangani, episode tanpa PK jatuh ke
+   caseload. PK lain ditolak 403 di server, termasuk PK yang
+   hanya ditunjuk di Litmas/Pendampingan klien itu (akses baca
+   Profil 360 bukan hak mengakhiri).
+2. **Kepala tidak dilonggarkan.** Hak Kepala pada endpoint ini
+   adalah hak existing sejak v1.47 ("pengakhiran tetap
+   keputusan pejabat existing (Kepala/Kasi/Kasubsi
+   Registrasi/Admin TU)") dan dipertahankan apa adanya di
+   v1.97; tidak ada hak baru untuk Kepala — di luar
+   pengakhiran ini Kepala tetap baca-saja.
+3. **Syarat v1.95 tetap utuh.** Hanya klien Sedang Dibimbing
+   (PK penanggung jawab klien belum dibimbing menerima 409,
+   bukan 403), alasan Selesai/Cabut/Meninggal/Pindah + catatan
+   (Meninggal wajib catatan), semua kedudukan Aktif tertutup
+   mengikuti alasan, label turunan "Berakhir — Arsip" v1.93,
+   aktivitas + audit log mencatat siapa yang mengakhiri.
+4. **UI selaras server.** Detail klien membawa bendera
+   `boleh_pengakhiran` dari gerbang yang sama; tombol/modal
+   "Akhiri Pembimbingan" di Profil 360 tampil untuk PK
+   penanggung jawab klien Sedang Dibimbing dan tidak tampil
+   untuk PK lain. PK penanggung jawab episode kini juga bisa
+   membuka Profil 360 kliennya (`getKlienFor`) walau belum
+   caseload/tanpa Litmas tertaut, supaya tombol itu terlihat.
+   Teks cakupan modul Klien di matriks hak akses disesuaikan
+   menyebut aturan khusus ini; nilai matriks tidak diubah
+   (tetap hanya Admin TU yang mengubah matriks).
+`APP_VERSION` v1.96 -> v1.97 satu sumber. Tanpa Playwright.
+- Uji: `node tools/test-v197.mjs` — hasil persis di laporan
+  paket; regresi v196/v195/v193 + kunci APP_VERSION test lama
+  disesuaikan, ekspektasi v195 "PK 403" disesuaikan menjadi
+  "PK lain bukan penanggung jawab 403".
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

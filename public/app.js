@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v1.96';
+const APP_VERSION = 'v1.97';
 /* v1.88 — Mode gelap/terang. Pilihan tersimpan per perangkat/browser
    (localStorage 'monalisa-tema'); belum pernah memilih = ikut
    preferensi sistem, termasuk bila sistem berubah selagi aplikasi
@@ -1181,11 +1181,19 @@ function bisaBagianRegistrasi() {
   return ['ADMIN_TU', 'KASUBSI_REGISTRASI'].includes((ME || {}).peran) || punyaFungsiKode('OPERATOR_REGISTRASI');
 }
 function bisaBuatLitmas() { return bisaBagianRegistrasi(); }
-// v1.95 — pengakhiran satu pintu "Akhiri Pembimbingan": hanya
-// pejabat/Kasubsi Registrasi/Admin TU (gerbang existing v1.47,
-// server penentu); PK/Operator Registrasi tidak melihat tombolnya.
-function bisaPengakhiranUI() {
-  return !!ME && ['KEPALA', 'KASI', 'ADMIN_TU', 'KASUBSI_REGISTRASI'].includes(ME.peran);
+// v1.95+v1.97 — pengakhiran satu pintu "Akhiri Pembimbingan":
+// pejabat/Kasubsi Registrasi/Admin TU (gerbang existing v1.47)
+// DITAMBAH PK penanggung jawab klien ini (Fayhsa 18 Des 2026).
+// Bendera boleh_pengakhiran dari detail klien adalah cermin
+// gerbang server yang sama; cadangan di bawah hanya bila detail
+// lama tanpa bendera (PK penanggung jawab dari pk_pembimbingan).
+// PK lain/Operator Registrasi tidak melihat tombolnya.
+function bisaPengakhiranUI(k) {
+  if (!ME) return false;
+  if (k && k.boleh_pengakhiran !== undefined) return !!k.boleh_pengakhiran;
+  if (['KEPALA', 'KASI', 'ADMIN_TU', 'KASUBSI_REGISTRASI'].includes(ME.peran)) return true;
+  return ME.peran === 'PK' && !!k && !!k.pk_pembimbingan
+    && String(k.pk_pembimbingan.id) === String(ME.id);
 }
 // v1.56 — PK kosong hanya tampil untuk peran berwenang
 // menindaklanjuti penunjukan PK (Admin TU/Bagian Registrasi/
@@ -3641,7 +3649,7 @@ function pengakhiranSectionHTML(k) {
   const h7 = k.tgl_akhir ? tanggalPengingatH7(k.tgl_akhir) : '';
   const h7Dimajukan = !!(h7 && (Date.parse(String(k.tgl_akhir).slice(0, 10)) - Date.parse(h7)) / 86400000 > 7);
   return `<div class="divider"></div>
-  <div class="card-head"><h3>Pengakhiran</h3>${k.tgl_pengakhiran ? `<span class="badge slate">Diakhiri ${fmtTgl(k.tgl_pengakhiran)}</span>` : (bisaPengakhiranUI() ? `<button class="primary sm noprint" onclick="openPengakhiranModal(${k.id})">Akhiri Pembimbingan</button>` : '')}</div>
+  <div class="card-head"><h3>Pengakhiran</h3>${k.tgl_pengakhiran ? `<span class="badge slate">Diakhiri ${fmtTgl(k.tgl_pengakhiran)}</span>` : (bisaPengakhiranUI(k) ? `<button class="primary sm noprint" onclick="openPengakhiranModal(${k.id})">Akhiri Pembimbingan</button>` : '')}</div>
   ${k.alasan_pengakhiran ? `<dl class="kv"><dt>Alasan pengakhiran</dt><dd>${esc(k.alasan_pengakhiran)}</dd><dt>Tanggal pengakhiran</dt><dd>${fmtTgl(k.tgl_pengakhiran)}</dd>${k.catatan_pengakhiran ? `<dt>Catatan</dt><dd>${esc(k.catatan_pengakhiran)}</dd>` : ''}</dl>` : ''}
   ${k.tgl_akhir && !k.tgl_pengakhiran ? `<div class="notice">Pengingat pengakhiran H-7: <b>${fmtTgl(h7)}</b>${h7Dimajukan ? ' (dimajukan ke hari kerja sebelumnya)' : ''} • jatuh tempo ${fmtTgl(k.tgl_akhir)}</div>` : ''}
   ${!k.tgl_akhir && !k.tgl_pengakhiran ? '<p class="muted small">Tanggal akhir pembimbingan belum diisi.</p>' : ''}`;
