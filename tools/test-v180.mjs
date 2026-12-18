@@ -32,9 +32,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v2.02',
+cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.02';"));
+  && app.includes("const APP_VERSION = 'v2.03';"));
 cek('definisi v1.80 di AGENTS.md sesudah v1.79, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.80') > agents.indexOf('## Definisi v1.79')
   && agents.indexOf('## Definisi v1.80') < agents.indexOf('## Sebelum push'));
@@ -50,7 +50,7 @@ cek('overlay hanya klik menu/pindah menu, login + sesudah loading awal',
   && app.includes("onclick=\"show('${k}', undefined, {menu:true})\""));
 cek('overlay hilang di finally (konten siap/gagal), durasi min + maks',
   app.includes('finally { if (sesi) selesaiLoadingMenu(sesi); }')
-  && app.includes('const MENU_LOADING_MIN_MS = 300, MENU_LOADING_MAKS_MS = 8000;'));
+  && app.includes('const MENU_LOADING_MIN_MS = 2000, MENU_LOADING_MAKS_MS = 8000;'));
 cek('kartu overlay sama seperti skeleton dashboard',
   // v1.81: satu sumber skeleton(3, true) — kartu particle +
   // skeleton di bawahnya, markup MONALISA/progress cukup sekali.
@@ -114,8 +114,8 @@ cek('definisi loading menu tercatat di AGENTS v1.80',
   // konten siap seketika -> tunggu sisa durasi minimum
   api180.selesaiLoadingMenu(s2);
   const tunda = timers[timers.length - 1];
-  cek('unit: selesai cepat ditunda sampai durasi minimum 300ms (v1.89, sebelumnya 650ms)',
-    tunda.ms > 200 && tunda.ms <= 300 && ov.classList.contains('tampil'), tunda.ms);
+  cek('unit: selesai cepat ditunda sampai durasi minimum 2000ms (v2.03, sebelumnya 300ms)',
+    tunda.ms > 1900 && tunda.ms <= 2000 && ov.classList.contains('tampil'), tunda.ms);
   tunda.fn();
   cek('unit: sesudah minimum overlay hilang', !ov.classList.contains('tampil'));
   reduced = true;

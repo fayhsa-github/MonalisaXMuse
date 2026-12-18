@@ -30,9 +30,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v2.02',
+cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.02';"));
+  && app.includes("const APP_VERSION = 'v2.03';"));
 cek('definisi v2.01 di AGENTS.md sesudah v2.00, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.01') > agents.indexOf('## Definisi v2.00')
   && agents.indexOf('## Definisi v2.01') < agents.indexOf('## Sebelum push')
@@ -256,8 +256,8 @@ const dir = buatSandbox();
 const sv = await jalankanServer(dir);
 try {
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
-  cek('app.js tersaji v2.02 + mekanisme gulir',
-    appSaji.includes("const APP_VERSION = 'v2.02';")
+  cek('app.js tersaji v2.03 + mekanisme gulir',
+    appSaji.includes("const APP_VERSION = 'v2.03';")
     && appSaji.includes('siapkanAnimasiGulirV201')
     && appSaji.includes('IntersectionObserver'));
   const cssSaji = await (await fetch(sv.base + '/style.css')).text();

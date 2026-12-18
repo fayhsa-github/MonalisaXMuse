@@ -23,9 +23,9 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi + UI satu pintu statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v2.02',
+cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.02';"));
+  && app.includes("const APP_VERSION = 'v2.03';"));
 cek('definisi v1.67 di AGENTS.md sebelum Sebelum push, akar bug tercatat',
   agents.indexOf('## Definisi v1.67') >= 0
   && agents.indexOf('## Definisi v1.67') < agents.indexOf('## Sebelum push')

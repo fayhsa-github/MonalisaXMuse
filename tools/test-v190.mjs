@@ -30,9 +30,9 @@ const hitung = (t, s) => t.split(s).length - 1;
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v2.02',
+cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.02';"));
+  && app.includes("const APP_VERSION = 'v2.03';"));
 cek('definisi v1.90 ada di AGENTS.md sebelum bagian Sebelum push',
   agents.includes('## Definisi v1.90 — Login Layout v8 Gedung Full Layar')
   && agents.indexOf('## Definisi v1.90') < agents.indexOf('## Sebelum push'));
@@ -58,8 +58,8 @@ cek('bar atas kementerian + nama panjang instansi di kedua shell',
 cek('kutipan PASTI persis tetap di kedua shell + eyebrow',
   hitung(html, 'Transformasi digital layanan pemasyarakatan untuk mewujudkan pelayanan publik yang PASTI (Profesional, Akuntabel, Sinergi, Transparan, dan Inovatif).') === 2
   && hitung(html, 'PELAYANAN PUBLIK PASTI') === 2);
-cek('logo M asli di chip kartu (2x, + cincin segi enam v2.02) + MONALISA + tagline instansi singkat',
-  hitung(html, '<div class="logo-chip"><svg class="cincin-logo"') === 2
+cek('logo M asli di chip kartu (2x, tanpa cincin sejak v2.03) + MONALISA + tagline instansi singkat',
+  hitung(html, '<div class="logo-chip"><img src="logo-mark-putih.svg"') === 2 && !html.includes('cincin-logo') /* cincin dihapus v2.03 */
   && hitung(html, '<img src="logo-mark-putih.svg" alt="Logo MONALISA"></div>') === 2
   && hitung(html, 'Monitoring Evaluasi Kinerja Pelayanan Publik {{INSTANSI_NAMA_SINGKAT}}') === 3 /* 2 kartu + footer app */
   && existsSync('public/logo-mark-putih.svg'));

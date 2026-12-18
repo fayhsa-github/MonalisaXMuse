@@ -25,9 +25,9 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v2.02',
+cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.02';"));
+  && app.includes("const APP_VERSION = 'v2.03';"));
 cek('definisi v1.59 ada di AGENTS.md', agents.includes('## Definisi v1.59'));
 cek('server: migrasi + gerbang foto/HP v1.59',
   ['function migrateV159', 'function pkDitugaskanKlienV159',
@@ -56,7 +56,7 @@ cek('server+UI: session idle 30 menit + cache no-store + cek popstate',
 cek('UI: logo brand shine loop tanpa lingkaran putih; particle hanya skeleton v1.62',
   app.includes('logo-shine') && app.includes('mulaiPanGedungLoginV190') /* v1.90 login v8 */
   && !app.includes('loading-ring')
-  && app.includes('const PARTIKEL_MAKS = 220, PARTIKEL_DURASI = 900;')
+  && app.includes('const PARTIKEL_MAKS = 220, PARTIKEL_DURASI = 1400;')
   && app.includes("document.querySelectorAll('.loading-logo-mark')"));
 cek('UI: avatar foto + riwayat HP + tombol berwenang',
   app.includes('function avatarKlienHTML') && app.includes('riwayatNoHpHTML')

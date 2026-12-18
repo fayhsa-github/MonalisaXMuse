@@ -34,9 +34,9 @@ const blokPasang = app.slice(app.indexOf('function pasangParticleLogo()'),
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v2.02',
+cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.02';"));
+  && app.includes("const APP_VERSION = 'v2.03';"));
 cek('definisi v1.62 ada di AGENTS.md sebelum bagian Sebelum push',
   agents.includes('## Definisi v1.62 — Particle Portrait Loading Dashboard')
   && agents.indexOf('## Definisi v1.62') < agents.indexOf('## Sebelum push')
@@ -61,7 +61,7 @@ cek('cakupan hanya skeleton dalam aplikasi, logo login tidak ikut',
 
 console.log('== Parameter gaya v1.55 persis: maks 220, ±900ms, ringan HP ==');
 cek('maks 220 partikel + durasi 900ms persis sebelumnya',
-  app.includes('const PARTIKEL_MAKS = 220, PARTIKEL_DURASI = 900;')
+  app.includes('const PARTIKEL_MAKS = 220, PARTIKEL_DURASI = 1400;')
   && blokSkeleton.includes('titik.slice(0, PARTIKEL_MAKS)')
   && blokSkeleton.includes('(now - t0) / PARTIKEL_DURASI'));
 cek('sampling piksel logo-mark.svg yang sama di kanvas kecil 56x56',
@@ -128,8 +128,8 @@ cek('partikel overlay maks 46 + berhenti saat overlay hilang + failsafe 5 detik'
   && /function hideLoadingOverlay\(\) \{[\s\S]*?berhentiPartikelLoading\(\);/.test(app)
   && app.includes('setTimeout(hideLoadingOverlay, 5000)'));
 cek('login/ganti password: 2 logo putih chip v8, shine brand overlay loading (v1.90)',
-  hitung(idx, '<div class="logo-chip"><svg class="cincin-logo"') === 2 && hitung(idx, '<img src="logo-mark-putih.svg" alt="Logo MONALISA"></div>') === 2
-  && /\.logo-shine-brand\{background:linear-gradient\(115deg,transparent 35%,rgba\(255,215,120,\.85\) 50%,transparent 65%\);[\s\S]*?mask-image:url\(logo-mark-putih\.svg\)[\s\S]*?animation:loadingSapu 2\.8s ease \.9s infinite\}/.test(css)
+  hitung(idx, '<div class="logo-chip"><img src="logo-mark-putih.svg"') === 2 && !idx.includes('cincin-logo') /* cincin dihapus v2.03 */ && hitung(idx, '<img src="logo-mark-putih.svg" alt="Logo MONALISA"></div>') === 2
+  && /\.logo-shine-brand\{background:linear-gradient\(115deg,transparent 35%,rgba\(255,215,120,\.85\) 50%,transparent 65%\);[\s\S]*?mask-image:url\(logo-mark-putih\.svg\)[\s\S]*?animation:loadingSapu 3\.6s ease 1\.3s infinite\}/.test(css)
   && idx.includes('class="logo-shine logo-shine-brand"'));
 cek('shine fallback dashboard tetap mask logo-mark.svg/logoSapu/logoGlow',
   /\.logo-shine\{[\s\S]*?mask-image:url\(logo-mark\.svg\)/.test(css)
@@ -182,8 +182,8 @@ function buatSandbox() {
     const rApp = await fetch(base + '/app.js');
     const isiApp = await rApp.text();
     cek('app.js tersaji: v1.66 + particle portrait maks 220/900ms',
-      rApp.ok && isiApp.includes("const APP_VERSION = 'v2.02';")
-      && isiApp.includes('const PARTIKEL_MAKS = 220, PARTIKEL_DURASI = 900;')
+      rApp.ok && isiApp.includes("const APP_VERSION = 'v2.03';")
+      && isiApp.includes('const PARTIKEL_MAKS = 220, PARTIKEL_DURASI = 1400;')
       && isiApp.includes('requestAnimationFrame(pasangParticleLogo);'),
       String(rApp.status));
     const rLogo = await fetch(base + '/logo-mark.svg');

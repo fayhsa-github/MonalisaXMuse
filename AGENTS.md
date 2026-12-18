@@ -5591,6 +5591,77 @@ berubah perilakunya.
   paket; regresi relevan + kunci APP_VERSION test lama dan
   rumus durasi pan test-v190 disesuaikan.
 
+## Definisi v2.03 — Logo Tanpa Cincin + Animasi Loop + Loading & Urutan Masuk Diperlambat (APP_VERSION v2.03)
+Koreksi Fayhsa atas animasi login v2.02: logo asli dibiarkan apa
+adanya TANPA bentuk/cincin segi enam tambahan — cincin segi enam
+emas yang digambar mengelilingi chip logo (SVG `.cincin-logo` +
+animasi `gambarSegiV202`) dihapus dari kedua shell `.auth-v8`
+(login + ganti password); logo M asli (`logo-mark-putih.svg` di
+chip kartu v8) tidak diganti bentuknya. Animasi logo tetap ada
+dan kini berulang halus: pop masuk sekali (`logoPopV202`,
+diperlambat jadi 1,15 dtk, jeda 1,1 dtk), lalu logo bernapas
+halus terus-menerus (`logoNapasV203`: scale 1 -> 1,045 + naik
+2px, 2,6 dtk ease-in-out `infinite alternate`, mulai 2,25 dtk
+persis sesudah pop selesai; logo tidak pernah hilang/mengedip).
+Animasi terakhir tombol Masuk — kilau menyapu — juga di-loop
+terus, bukan sekali: `kilauTombolV203` siklus 3,4 dtk mulai
+3,1 dtk (tetap penutup urutan masuk), sapuan transform
+selesai di 38% siklus (~1,3 dtk) lalu jeda diam sampai siklus
+berikutnya, `ease-in-out infinite`; kilau hover lama dibuang
+(kilau kini selalu menyapu berkala, tombol terangkat + panah
+bergeser saat disentuh tetap). Berlaku tombol utama kedua shell
+(Masuk Aplikasi + Simpan Password Baru, shell sama seperti
+v2.02). Urutan masuk login sekalian diperlambat secukupnya
+atas permintaan Fayhsa supaya animasinya kelihatan: tiap tahap
+v2.02 dilonggarkan kira-kira 1,4x (bar atas 1,1 dtk, kutipan
+kabur->jelas 1,6 dtk, kartu kaca 1,5 dtk, logo pop 1,15 dtk,
+isian/tombol naik 0,9 dtk bergiliran jeda 1,95-2,71 dtk,
+catatan/kaki menyusul 2,7/2,85 dtk, total urutan +-3,8 dtk).
+Tidak menghalangi input lama-lama: isian NIP mulai tampil
++-2,1 dtk dan animasi hanya opacity/transform tanpa mematikan
+pointer-events, jadi isian/tombol tetap bisa diklik/diketik
+selama animasi berjalan. Animasi loading awal sebelum login
+juga diperlambat supaya kelihatan penuh: logo brand masuk
+1,6 -> 2,3 dtk + napas 4,2 dtk, teks MONALISA/kepanjangan/
+bilah progress/"Memuat aplikasi..." naik 1,4 dtk bergiliran
+(jeda 0,85-1,65 dtk), sapuan cahaya logo 3,6 dtk, bilah
+progress geser 1,7 dtk, dan overlay tampil minimum 3,4 dtk
+menutupi satu siklus animasi penuh (logo masuk 2,3 dtk, teks
+terakhir selesai 3,05 dtk, sapuan cahaya pertama selesai
+menyapu +-3,24 dtk)
+(`LOADING_MIN_V203` di app.js; hide yang dipanggil lebih awal
+karena sesi/dashboard sudah siap ditunda sampai minimum itu,
+failsafe paksa hilang tetap 5 dtk, jadi tidak terasa macet).
+Selama overlay awal tampil, animasi masuk login ditahan
+(`body.loading-awal`, animation-play-state paused) dan baru
+jalan begitu overlay hilang, supaya urutan masuk login tidak
+habis di belakang overlay. Loading sesudah login (overlay
+loading menu/skeleton dalam aplikasi) juga dibuat agak lama
+seperti loading sebelum login: durasi minimum
+`MENU_LOADING_MIN_MS` 300 -> 2.000ms menutupi satu siklus
+animasi penuh (particle portrait 900 -> 1.400ms, logo skeleton
+masuk 1,1 -> 1,5 dtk, sapuan logo pertama selesai +-1,93 dtk
+dari siklus 2,6 dtk jeda 0,5 dtk, bilah progress satu siklus
+1,6 dtk, glow logo 3 dtk); konten tetap render
+paralel di bawah overlay dan overlay pointer-events none,
+maksimum tetap 8 dtk. `prefers-reduced-motion`: loading awal
+statis tanpa tampil minimum, loading menu tanpa durasi minimum
++ particle/shine mati (aturan existing), sama seperti loop
+logo/kilau login di atas. Sisanya persis v2.02/v1.90: gedung
+cinematic full layar + pan MIGRASI, kutipan PASTI utuh,
+partikel, goyang kartu login gagal, TANPA overlay/transisi
+"Selamat datang" sesudah Masuk, alur login/sesi/redirect tidak
+berubah. `prefers-reduced-motion` mematikan semuanya termasuk
+kedua loop (aturan blanket `.auth-v8` v2.02: animasi + transisi
+mati, partikel disembunyikan, logo + tombol diam apa adanya).
+Murni tampilan: tanpa ubah server/API/skema/data/peran/sesi,
+tanpa library/dependensi baru.
+`APP_VERSION` v2.02 -> v2.03 satu sumber. Tanpa Playwright.
+- Uji: `node tools/test-v203.mjs` — hasil persis di laporan
+  paket; regresi relevan + kunci APP_VERSION dan ekspektasi
+  cincin/kilau/waktu urutan masuk test lama (v160/v162/v190/v202)
+  disesuaikan.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

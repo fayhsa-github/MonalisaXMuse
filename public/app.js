@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.02';
+const APP_VERSION = 'v2.03';
 /* v1.88 — Mode gelap/terang. Pilihan tersimpan per perangkat/browser
    (localStorage 'monalisa-tema'); belum pernah memilih = ikut
    preferensi sistem, termasuk bila sistem berubah selagi aplikasi
@@ -1957,7 +1957,7 @@ function skeleton(n = 3, kartuOverlay = false) {
   // v1.62 — di atas logo itu dipasang particle portrait gaya
   // v1.55 persis (klarifikasi Fayhsa 15 Des 2026 02:20 WIB:
   // gaya sebelumnya yang keren, bukan efek baru): maks 220
-  // partikel berkumpul membentuk mark Monalisa ±900ms lalu
+  // partikel berkumpul membentuk mark Monalisa ±1.400ms lalu
   // memudar dan berhenti total. Pemicu sesudah skeleton masuk
   // dokumen; hanya skeleton loading dalam aplikasi, loading/
   // login awal v1.60 tidak diubah.
@@ -1976,14 +1976,14 @@ function skeleton(n = 3, kartuOverlay = false) {
 // v1.55 persis (klarifikasi Fayhsa 15 Des 2026 02:20 WIB):
 // partikel kecil berkumpul membentuk mark segi enam+M Monalisa di
 // atas logo biasa, lalu memudar. Ringan di HP: maks 220 partikel,
-// canvas 2D sekali jalan ±900ms, DPR dibatasi 1,5, berhenti total
+// canvas 2D sekali jalan ±1.400ms (v2.03, dari ±900ms), DPR dibatasi 1,5, berhenti total
 // (cancelAnimationFrame + canvas dibuang) saat selesai / elemen
 // lepas dari dokumen, mati pada prefers-reduced-motion, dan
 // sampling logo gagal = fallback logo biasa tanpa error. Logo di
 // bawahnya tetap tampil selama animasi, jadi loading tidak pernah
 // tertahan. Hanya skeleton dashboard/dalam aplikasi — loading/
 // login awal v1.60 dan logo sidebar tidak diubah.
-const PARTIKEL_MAKS = 220, PARTIKEL_DURASI = 900;
+const PARTIKEL_MAKS = 220, PARTIKEL_DURASI = 1400; // v2.03: 900 -> 1400
 function efekParticleLogo(wadah) {
   if (!wadah || !wadah.dataset || wadah.dataset.partikel
     || typeof wadah.getBoundingClientRect !== 'function') return;
@@ -2091,10 +2091,14 @@ function pasangParticleLogo() {
 // diklik / pindah menu, konten tetap render paralel di bawahnya,
 // dan overlay hilang saat konten siap dengan durasi minimum
 // singkat supaya particle sempat terlihat (650ms di v1.80/v1.81;
-// v1.89 diturunkan ke 300ms — animasi + skeleton seragam tetap
-// tampil tiap klik menu sesuai permintaan Fayhsa, tetapi menu yang
-// datanya sudah siap tidak lagi ditahan overlay lebih lama dari
-// yang perlu untuk melihat animasinya mulai). Overlay
+// v1.89 diturunkan ke 300ms; v2.03 dinaikkan lagi ke 2.000ms
+// atas permintaan Fayhsa — loading sesudah login dibuat agak
+// lama seperti loading sebelum login, supaya satu siklus
+// animasi penuh selesai dulu (particle portrait 1.400ms, logo
+// masuk 1,5 dtk, sapuan logo pertama selesai +-1,93 dtk, bilah
+// progress satu siklus 1,6 dtk); konten tetap
+// render paralel di bawah overlay dan overlay pointer-events
+// none, jadi tidak terasa macet/menghalangi). Overlay
 // pointer-events:none (tidak menghalangi klik/scroll), maks
 // 8 detik (tidak pernah menahan tampilan), token urutan supaya
 // klik menu beruntun tidak saling menyembunyikan, dan tidak
@@ -2110,7 +2114,7 @@ function pasangParticleLogo() {
 // sedang tergulir (klik menu lalu scroll ke atas v1.78);
 // diukur ulang satu frame sesudah tampil, sesudah scroll
 // direset showIsi. Gagal ukur = cadangan CSS di style.css.
-const MENU_LOADING_MIN_MS = 300, MENU_LOADING_MAKS_MS = 8000; // v1.89: 650 -> 300
+const MENU_LOADING_MIN_MS = 2000, MENU_LOADING_MAKS_MS = 8000; // v2.03: 300 -> 2000 (v1.89: 650 -> 300)
 let menuLoadingSeq = 0;
 function posisikanLoadingMenu(ov) {
   try {
@@ -8864,11 +8868,22 @@ async function togglePenjaminStatus(kid, pid, curStatus) {
 // contoh (maks 46 titik, lebih sedikit di layar sempit supaya
 // ringan di HP; berhenti total begitu overlay hilang).
 // Logo sidebar tidak diubah; particle portrait v1.62 hanya di
-// skeleton sesudah masuk aplikasi. Failsafe: overlay tidak boleh memblokir pemakaian
-// lebih dari 5 detik; hideLoadingOverlay() dipanggil begitu
-// sesi/dashboard siap. Reduced-motion: tanpa partikel, logo
-// statis + shine disembunyikan (CSS).
+// skeleton sesudah masuk aplikasi. v2.03: animasi loading awal
+// diperlambat + overlay tampil minimum 3,4 detik supaya satu
+// siklus animasi penuh selesai dulu (logo masuk 2,3 dtk, teks
+// terakhir selesai 3,05 dtk, sapuan cahaya pertama selesai
+// menyapu +-3,24 dtk) sebelum login tampil (permintaan
+// Fayhsa), tetapi tidak terasa macet: hideLoadingOverlay() yang
+// dipanggil lebih awal (sesi/dashboard sudah siap) ditunda
+// sampai minimum itu, dan failsafe tetap memaksa hilang pada
+// 5 detik. Selama overlay tampil, animasi masuk login ditahan
+// (kelas body.loading-awal di index.html/style.css) dan baru
+// jalan begitu overlay hilang. Reduced-motion: tanpa partikel,
+// logo statis + shine disembunyikan (CSS), dan TANPA tampil
+// minimum — overlay hilang begitu siap.
+const LOADING_MIN_V203 = 3400;
 let LOADING_HIDDEN = false;
+let LOADING_MULAI = 0, LOADING_TUNDA = null;
 let partikelRaf = 0, partikelResize = null;
 function mulaiPartikelLoading() {
   const c = document.getElementById('loadingPartikel');
@@ -8908,16 +8923,28 @@ function berhentiPartikelLoading() {
 }
 function initLoadingOverlay() {
   if (!document.getElementById('loadingOverlay')) return;
+  LOADING_MULAI = Date.now();
   mulaiPartikelLoading();
   setTimeout(hideLoadingOverlay, 5000);
 }
 function hideLoadingOverlay() {
-  if (LOADING_HIDDEN) return; LOADING_HIDDEN = true;
+  if (LOADING_HIDDEN) return;
+  const diam = window.matchMedia
+    && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const sisa = LOADING_MULAI ? LOADING_MIN_V203 - (Date.now() - LOADING_MULAI) : 0;
+  if (!diam && sisa > 0) {
+    if (!LOADING_TUNDA) LOADING_TUNDA = setTimeout(() => {
+      LOADING_TUNDA = null; hideLoadingOverlay();
+    }, sisa);
+    return;
+  }
+  LOADING_HIDDEN = true;
   berhentiPartikelLoading();
+  if (document.body) document.body.classList.remove('loading-awal');
   const ov = document.getElementById('loadingOverlay');
   if (!ov) return;
   ov.classList.add('hide');
-  setTimeout(() => ov.classList.add('gone'), 500);
+  setTimeout(() => ov.classList.add('gone'), 650);
 }
 /* ---------- v1.90 — pan gedung login layout v8 ----------
    Persis preview v8: foto gedung (1374x656) full layar, sapuan

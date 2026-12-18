@@ -24,9 +24,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v2.02',
+cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.02';"));
+  && app.includes("const APP_VERSION = 'v2.03';"));
 cek('definisi v1.94 di AGENTS.md sesudah v1.93, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.94') > agents.indexOf('## Definisi v1.93')
   && agents.indexOf('## Definisi v1.94') < agents.indexOf('## Sebelum push')
@@ -155,7 +155,7 @@ try {
 
   const appJs = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v1.95 + label wizard seragam',
-    appJs.includes("const APP_VERSION = 'v2.02';")
+    appJs.includes("const APP_VERSION = 'v2.03';")
     && appJs.includes('>+ Registrasi Baru</button>')
     && !appJs.includes('>Assign Layanan (Wizard Registrasi)</button>'));
 

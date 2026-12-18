@@ -36,9 +36,9 @@ const SHA_LOGO_CONTOH = 'a752e722ac7a69fa5ef0b7db6d0105b5b30d0adfc1be6c526bbdfc7
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v2.02',
+cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.02';"));
+  && app.includes("const APP_VERSION = 'v2.03';"));
 cek('definisi v1.60 animasi logo brand ada di AGENTS.md, oval batal',
   agents.includes('## Definisi v1.60 — Animasi Logo Brand Loading/Login')
   && agents.includes('logo TIDAK oval'));
@@ -74,20 +74,20 @@ cek('overlay lama hilang: tanpa loading-3d/spinner/no-webgl/Three.js',
 cek('latar navy radial contoh + logo 170px masuk/napas + glow emas',
   css.includes('background:radial-gradient(ellipse at 50% 38%,#16345f 0%,#0B1F3A 55%,#071426 100%)')
   && /\.loading-brand-logo\{[^}]*width:min\(170px,52vw\)/.test(css)
-  && css.includes('animation:loadingLogoMasuk 1.6s cubic-bezier(.2,.8,.25,1) both')
-  && css.includes('loadingLogoNapas 3.2s ease-in-out 1.7s infinite')
+  && css.includes('animation:loadingLogoMasuk 2.3s cubic-bezier(.2,.8,.25,1) both')
+  && css.includes('loadingLogoNapas 4.2s ease-in-out 2.4s infinite')
   && css.includes('filter:drop-shadow(0 0 18px rgba(201,162,39,.45)) drop-shadow(0 10px 24px rgba(0,0,0,.45))'));
 cek('masuk scale+blur overshoot persis contoh',
   css.includes('@keyframes loadingLogoMasuk{0%{opacity:0;transform:scale(.72) translateY(26px);filter:blur(10px)}')
   && css.includes('75%{transform:scale(1.05) translateY(0)}')
   && css.includes('@keyframes loadingLogoNapas{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}'));
 cek('teks naik bertahap + bilah progress persis contoh',
-  /\.loading-brand\{letter-spacing:\.38em;text-indent:\.38em;font-size:32px;[^}]*animation:loadingNaik 1s ease \.55s both\}/.test(css)
-  && /\.loading-sub\{opacity:\.88;line-height:1\.55;font-size:15px;\s*animation:loadingNaik 1s ease \.8s both\}/.test(css)
-  && /\.loading-bar\{width:190px;height:3px;[^}]*animation:loadingNaik 1s ease 1s both\}/.test(css)
+  /\.loading-brand\{letter-spacing:\.38em;text-indent:\.38em;font-size:32px;[^}]*animation:loadingNaik 1\.4s ease \.85s both\}/.test(css)
+  && /\.loading-sub\{opacity:\.88;line-height:1\.55;font-size:15px;\s*animation:loadingNaik 1\.4s ease 1\.2s both\}/.test(css)
+  && /\.loading-bar\{width:190px;height:3px;[^}]*animation:loadingNaik 1\.4s ease 1\.5s both\}/.test(css)
   && css.includes('background:linear-gradient(90deg,#C9A227,#ffe9a8)')
-  && css.includes('animation:loadingBarGeser 1.25s ease-in-out infinite')
-  && /\.loading-text\{color:#e8c96a;font-size:14px;animation:loadingNaik 1s ease 1\.1s both\}/.test(css));
+  && css.includes('animation:loadingBarGeser 1.7s ease-in-out infinite')
+  && /\.loading-text\{color:#e8c96a;font-size:14px;animation:loadingNaik 1\.4s ease 1\.65s both\}/.test(css));
 cek('partikel emas melayang: maks 46, warna contoh, berhenti saat hilang',
   app.includes('function mulaiPartikelLoading()')
   && app.includes('Math.min(46, Math.max(24, Math.round(window.innerWidth / 24)))')
@@ -100,7 +100,7 @@ cek('failsafe overlay 5 detik + hideLoadingOverlay tetap',
 
 console.log('== Login/ganti password logo putih di chip kartu v8 (v1.90) ==');
 cek('login + ganti password: 2 logo-mark-putih, tanpa logo-mark.svg di index',
-  hitung(idx, '<div class="logo-chip"><svg class="cincin-logo"') === 2 && hitung(idx, '<img src="logo-mark-putih.svg" alt="Logo MONALISA"></div>') === 2
+  hitung(idx, '<div class="logo-chip"><img src="logo-mark-putih.svg"') === 2 && !idx.includes('cincin-logo') /* cincin dihapus v2.03 */ && hitung(idx, '<img src="logo-mark-putih.svg" alt="Logo MONALISA"></div>') === 2
   && !idx.includes('src="logo-mark.svg"'));
 cek('kartu login kaca v8 + brand MONALISA (v1.90, panel navy lama dibuang)',
   css.includes('.auth-v8 .kartu{') && css.includes('backdrop-filter:blur(18px) saturate(1.35)')
@@ -110,7 +110,7 @@ cek('chip logo login v8 58px gradasi navy, logo M asli di tengah',
   /\.auth-v8 \.logo-chip\{[^}]*width:58px;height:58px[^}]*background:linear-gradient\(160deg,#14365F/.test(css)
   && css.includes('.auth-v8 .logo-chip img{width:34px;height:41px'));
 cek('shine brand bermask siluet logo putih, loop ketara, terpisah dashboard',
-  /\.logo-shine-brand\{background:linear-gradient\(115deg,transparent 35%,rgba\(255,215,120,\.85\) 50%,transparent 65%\);[\s\S]*?mask-image:url\(logo-mark-putih\.svg\)[\s\S]*?animation:loadingSapu 2\.8s ease \.9s infinite\}/.test(css)
+  /\.logo-shine-brand\{background:linear-gradient\(115deg,transparent 35%,rgba\(255,215,120,\.85\) 50%,transparent 65%\);[\s\S]*?mask-image:url\(logo-mark-putih\.svg\)[\s\S]*?animation:loadingSapu 3\.6s ease 1\.3s infinite\}/.test(css)
   && css.includes('@keyframes loadingSapu')
   && idx.includes('class="logo-shine logo-shine-brand"')); /* v1.90 shine statis overlay loading */
 cek('logo instansi khusus mengganti chip login + sidebar (v1.90)',
@@ -124,12 +124,12 @@ cek('skeleton dashboard: fallback logo-mark.svg + logo-shine + progress + pemicu
   app.includes('<div class="loading-logo-mark logo-brand-anim"><img src="logo-mark.svg" alt=""><span class="logo-shine" aria-hidden="true"></span></div>')
   && app.includes('loading-progress')
   && app.includes('requestAnimationFrame(pasangParticleLogo);')
-  && app.includes('const PARTIKEL_MAKS = 220, PARTIKEL_DURASI = 900;'));
+  && app.includes('const PARTIKEL_MAKS = 220, PARTIKEL_DURASI = 1400;'));
 cek('shine + animasi dashboard tetap mask logo-mark.svg/logoSapu/logoGlow',
   /\.logo-shine\{[\s\S]*?mask-image:url\(logo-mark\.svg\)/.test(css)
   && css.includes('@keyframes logoSapu') && css.includes('@keyframes logoGlow')
-  && /logoGlow 2\.2s ease-in-out 1\.15s infinite/.test(css)
-  && /logoSapu 2\.2s ease-in-out \.7s infinite/.test(css));
+  && /logoGlow 3s ease-in-out 1\.55s infinite/.test(css)
+  && /logoSapu 2\.6s ease-in-out \.5s infinite/.test(css));
 cek('logo sidebar tetap logo-mark-light.svg (tepat 1)',
   hitung(idx, 'logo-mark-light.svg') === 1
   && idx.includes('<div class="brand-logo"><img src="logo-mark-light.svg"'));
