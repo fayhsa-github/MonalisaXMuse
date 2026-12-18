@@ -5434,6 +5434,48 @@ kalo dah berakhir di arsipkan aja sayang".
   tanpa arsip Berakhir; total termasuk arsip lewat
   `?arsip=semua`.
 
+## Definisi v1.99 — Layer Sidebar HP di Atas Konten (APP_VERSION v1.99)
+Temuan Fayhsa 18 Des 2026 11:23 WIB (screenshot HP menu Fase
+Pembimbingan & Penilaian Ulang `#/tahap`): sidebar terbuka tetapi
+kartu konten + dropdown pencarian klien menutupi menu sidebar.
+Akar masalah: wadah dropdown konten diangkat ke z-index 90/95
+(v1.48/v1.68) dan loading menu 95, sedangkan sidebar HP lama 40 +
+scrim 35.
+1. **Skala layer satu urutan** (lebar ≤900px): konten + semua
+   dropdown/picker/select kustom konten (pencarian klien
+   `.klien-saran`, bisa-diketik `.ss-list`, panel saran `.dd-list`,
+   wadah kartu/toolbar/wizard/ref-toolbar yang membuka dropdown
+   maks 95) + loading menu (95) + topbar (30; dropdown badge user
+   terkurung di konteks topbar) < scrim sidebar (96) < sidebar HP
+   terbuka (97) < modal sejati (100) < toast (200) < overlay
+   loading awal (9999). Klik scrim menutup sidebar dan klik menu
+   menutup sidebar (perilaku existing `toggleSidebar(false)` di
+   scrim + `showIsi`, dikunci test v1.99).
+2. **Keputusan modal**: modal sejati tetap DI ATAS sidebar —
+   modal yang dibuka dari konten tetap bisa diakses dan
+   backdrop-nya menutupi sidebar+scrim sekaligus (tidak dobel
+   gelap bertumpuk). Sidebar tidak bisa dibuka selagi modal
+   terbuka (hamburger di bawah backdrop modal) dan modal tidak
+   bisa dibuka dari konten selagi sidebar terbuka (konten di
+   bawah scrim), jadi keduanya tidak berebut. Toast tetap di atas
+   modal/sidebar (pemberitahuan sesaat, hilang sendiri).
+   Dropdown bawaan peramban (select/datalist native) adalah UI
+   peramban di luar jangkauan CSS dan tertutup saat hamburger
+   disentuh — di luar skala ini.
+3. **Sweep permukaan sejenis**: kotak peta kini konteks tumpuk
+   sendiri (`position:relative` + `z-index:0`) supaya panel peta
+   vendor (z-index 400–1000) tidak bocor menutupi sidebar/modal;
+   sidebar HP tertutup `visibility:hidden` sesudah transisi geser
+   (bayangan/klik tidak bocor ke tepi konten, terbuka langsung
+   terlihat); scrim ikut disembunyikan saat cetak seperti sidebar.
+   Desktop (>900px) tidak berubah: sidebar kolom tetap 40,
+   dropdown konten di kolom main tidak menimpa kolom sidebar.
+   Tanpa ubah API/skema/data/perilaku selain layer.
+`APP_VERSION` v1.98 -> v1.99 satu sumber. Tanpa Playwright.
+- Uji: `node tools/test-v199.mjs` — hasil persis di laporan
+  paket; regresi relevan + kunci APP_VERSION test lama
+  disesuaikan.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

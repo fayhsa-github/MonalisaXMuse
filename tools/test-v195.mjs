@@ -24,9 +24,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v1.98',
+cek('APP_VERSION tepat satu definisi = v1.99',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.98';"));
+  && app.includes("const APP_VERSION = 'v1.99';"));
 cek('definisi v1.95 di AGENTS.md sesudah v1.94, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.95') > agents.indexOf('## Definisi v1.94')
   && agents.indexOf('## Definisi v1.95') < agents.indexOf('## Sebelum push')
@@ -161,7 +161,7 @@ try {
 
   const appJs = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v1.95 tanpa pintu kedudukan lama',
-    appJs.includes("const APP_VERSION = 'v1.98';")
+    appJs.includes("const APP_VERSION = 'v1.99';")
     && !appJs.includes('Akhiri Kedudukan')
     && appJs.includes('>Akhiri Pembimbingan</button>'));
 
