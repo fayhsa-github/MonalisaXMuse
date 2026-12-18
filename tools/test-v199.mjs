@@ -2,7 +2,7 @@
 // 18 Des 2026 11:23 WIB, menu Fase Pembimbingan & Penilaian Ulang
 // #/tahap: kartu konten + dropdown pencarian klien menutupi menu
 // sidebar yang terbuka). Skala layer: konten + dropdown/picker
-// konten (maks 95) + loading menu (95) + topbar (30) < scrim (96)
+// konten (maks 95) + loading menu (95) < topbar+dropdown user (96, v2.04) = scrim (96)
 // < sidebar HP (97) < modal sejati (100) < toast (200) < overlay
 // loading awal (9999). Klik scrim/menu menutup sidebar. Panel peta
 // vendor terkurung konteks tumpuk kotak peta. Tanpa Playwright.
@@ -44,7 +44,7 @@ console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.03';"));
+  && app.includes("const APP_VERSION = 'v2.04';"));
 cek('definisi v1.99 di AGENTS.md sesudah v1.98, sebelum Sebelum push, memuat keputusan modal',
   agents.indexOf('## Definisi v1.99') > agents.indexOf('## Definisi v1.98')
   && agents.indexOf('## Definisi v1.99') < agents.indexOf('## Sebelum push')
@@ -75,7 +75,6 @@ const permukaanKonten = [
   ['daftar dropdown bisa-diketik', '.ss-list'],
   ['saran pencarian klien', '.klien-saran'],
   ['loading menu', '#menuLoading'],
-  ['topbar', '.topbar'],
   ['dropdown badge user', '.user-dropdown'],
   ['modal dropdown terbuka (di dalam modal)', '.modal:has(.ss-wrap.terbuka)'],
 ];
@@ -84,11 +83,11 @@ for (const [nama, frag] of permukaanKonten) {
   cek(`${nama} (${frag}) ada + z-index maks 95 < scrim 96`,
     zs.length > 0 && Math.max(...zs) <= 95, JSON.stringify(zs));
 }
-cek('tidak ada z-index liar 96/97 selain scrim/sidebar HP',
+cek('z-index 96/97 hanya scrim+topbar (v2.04) dan sidebar HP, tidak ada yang liar',
   aturan.filter(a => a.z === 96 || a.z === 97)
-    .every(a => a.selektor === '.sidebar' || a.selektor === '.side-scrim')
+    .every(a => ['.sidebar', '.side-scrim', '.topbar'].includes(a.selektor))
   && aturan.filter(a => a.z === 97).length === 1
-  && aturan.filter(a => a.z === 96).length === 1,
+  && aturan.filter(a => a.z === 96).length === 2,
   JSON.stringify(aturan.filter(a => a.z >= 96 && a.z <= 99)));
 cek('tidak ada permukaan konten z-index 98/99 (celah antara sidebar dan modal kosong)',
   !aturan.some(a => a.z === 98 || a.z === 99));
@@ -99,7 +98,7 @@ cek('modal sejati z-index 100 > sidebar 97 (backdrop menutupi sidebar+scrim)',
 cek('toast z-index 200 > modal, overlay loading awal 9999 paling atas',
   aturan.some(a => a.selektor === '#toastRoot' && a.z === 200)
   && aturan.some(a => a.selektor === '#loadingOverlay' && a.z === 9999));
-cek('urutan penuh: dropdown konten 95 < scrim 96 < sidebar 97 < modal 100 < toast 200 < loading 9999',
+cek('urutan penuh: dropdown konten/skeleton 95 < topbar+dropdown user/scrim 96 < sidebar 97 < modal 100 < toast 200 < loading 9999',
   95 < 96 && 96 < 97 && 97 < 100 && 100 < 200 && 200 < 9999);
 
 console.log('== Peta vendor terkurung + cetak ==');
@@ -166,7 +165,7 @@ async function mulaiServer(dir) {
       halaman.includes('id="sideScrim"') && halaman.includes('class="hamburger"')
       && halaman.includes('id="sidebar"'));
     const appSaji = await (await fetch(sv.base + '/app.js')).text();
-    cek('app.js tersaji APP_VERSION v1.99', appSaji.includes("const APP_VERSION = 'v2.03';"));
+    cek('app.js tersaji APP_VERSION v1.99', appSaji.includes("const APP_VERSION = 'v2.04';"));
   } finally {
     await sv.berhenti();
   }

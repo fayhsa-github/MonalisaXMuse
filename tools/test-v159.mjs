@@ -27,7 +27,7 @@ console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.03';"));
+  && app.includes("const APP_VERSION = 'v2.04';"));
 cek('definisi v1.59 ada di AGENTS.md', agents.includes('## Definisi v1.59'));
 cek('server: migrasi + gerbang foto/HP v1.59',
   ['function migrateV159', 'function pkDitugaskanKlienV159',

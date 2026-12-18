@@ -33,7 +33,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.03';"));
+  && app.includes("const APP_VERSION = 'v2.04';"));
 cek('definisi v1.81 di AGENTS.md sesudah v1.80, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.81') > agents.indexOf('## Definisi v1.80')
   && agents.indexOf('## Definisi v1.81') < agents.indexOf('## Sebelum push')
@@ -46,13 +46,13 @@ cek('overlay tidak lagi sepenuh layar / tengah / berlatar dim',
   !segCss.includes('inset:0') && !segCss.includes('place-items:center')
   && !segCss.includes('background:rgba(246,249,252')
   && !segCss.includes('420px'));
-cek('cadangan CSS desktop: bawah topbar, sesudah sidebar 228 + padding 28, maks selebar konten',
-  segCss.includes('#menuLoading{position:fixed;top:100px;left:calc(228px + 28px);')
-  && segCss.includes('width:min(1124px,calc(100vw - 228px - 56px))'));
-cek('cadangan CSS HP <=900px: atas konten padding 16, selebar layar-32',
+cek('cadangan CSS desktop: bawah topbar, sesudah sidebar 228, menutup kolom konten sampai bawah layar (v2.04)',
+  segCss.includes('#menuLoading{position:fixed;top:70px;left:228px;bottom:0;')
+  && segCss.includes('width:calc(100vw - 228px)'));
+cek('cadangan CSS HP <=900px: bawah topbar, selebar layar penuh (v2.04)',
   segCss.includes('@media(max-width:900px)')
-  && segCss.includes('#menuLoading{top:86px;left:16px;width:calc(100vw - 32px)}'));
-cek('kartu selebar konten seperti skeleton dashboard, latar hanya seluas tumpukan',
+  && segCss.includes('#menuLoading{top:66px;left:0;width:100vw;padding:16px}'));
+cek('kartu selebar konten seperti skeleton dashboard, latar buram sehalaman konten (v2.04)',
   segCss.includes('.menu-loading-kartu{width:100%;box-shadow:var(--shadow-lg)}')
   && segCss.includes('background:var(--bg);'));
 cek('acuan geometri skeleton dashboard utuh (sidebar 228, main maks 1180 padding 30/28, HP 16)',
@@ -64,11 +64,11 @@ cek('overlay tidak menghalangi klik, di bawah modal, cetak disembunyikan',
   && css.includes('#menuLoading{display:none!important}'));
 cek('posisikanLoadingMenu mengukur topbar + main (padding ikut)',
   app.includes('function posisikanLoadingMenu(ov)')
-  && app.includes("document.querySelector('.app-main main')")
+  && app.includes("document.querySelector('.app-main')")
   && app.includes("document.querySelector('.topbar')")
-  && app.includes('ov.style.top = Math.round(rTop.bottom + padAtas)')
-  && app.includes('ov.style.left = Math.round(rMain.left + padKiri)')
-  && app.includes('ov.style.width = Math.max(0, Math.round(rMain.width - padKiri - padKanan))'));
+  && app.includes('ov.style.top = Math.round(rTop.bottom)')
+  && app.includes('ov.style.left = Math.round(rKolom.left)')
+  && app.includes('ov.style.width = Math.round(rKolom.width)'));
 cek('posisi dipasang sebelum tampil + diukur ulang satu frame (sesudah scroll atas)',
   app.includes('posisikanLoadingMenu(ov); // v1.81')
   && app.includes('if (seq === menuLoadingSeq) posisikanLoadingMenu(ov);'));
@@ -81,29 +81,29 @@ cek('show() pembungkus overlay, hanya klik menu/pindah menu, login tidak dobel',
 cek('durasi minimum 2000ms (v2.03, sebelumnya 300ms) + maks 8 detik utuh',
   app.includes('const MENU_LOADING_MIN_MS = 2000, MENU_LOADING_MAKS_MS = 8000;'));
 cek('kartu overlay sama seperti skeleton dashboard (particle + progress, satu sumber)',
-  app.includes('ov.innerHTML = skeleton(3, true);')
+  app.includes("ov.innerHTML = skeleton(3, true, jenis || 'umum');")
   && app.includes("kartuOverlay ? ' menu-loading-kartu' : ''")
   && (app.match(/<b>MONALISA<\/b><p>Memuat data…<\/p>/g) || []).length === 1
   && (app.match(/class="loading-progress"/g) || []).length === 1
   && app.includes("document.querySelector('#menuLoading.tampil .loading-logo-mark')"));
-cek('skeleton seragam semua menu: tidak ada skeleton(2), semua cabang showIsi skeleton(3)',
+cek('skeleton semua menu berjenis section tujuan: tidak ada skeleton(2), semua cabang showIsi skeleton berjenis (v2.04)',
   !app.includes('skeleton(2)')
-  && (app.match(/v\.innerHTML = skeleton\(3\);/g) || []).length >= 25
-  && app.includes("if (view === 'dashboard') { setPage('Beranda', ''); v.innerHTML = skeleton(3);"));
+  && (app.match(/v\.innerHTML = skeleton\(3, false, skeletonJenisMenu\(view, arg\)\);/g) || []).length >= 31
+  && app.includes("if (view === 'dashboard') { setPage('Beranda', ''); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg));"));
 cek('reduced-motion: CSS tanpa transisi/particle + JS tanpa durasi minimum',
   css.includes('#menuLoading{transition:none}')
   && app.includes("window.matchMedia('(prefers-reduced-motion: reduce)').matches\n    ? 0 : MENU_LOADING_MIN_MS"));
 
 console.log('== Unit: geometri + klik beruntun + durasi (stub DOM) ==');
 {
-  const seg = app.slice(app.indexOf('function skeleton('),
+  const seg = app.slice(app.indexOf('const SKELETON_JENIS_MENU'),
       app.indexOf('// v1.62 — particle portrait logo loading'))
     + app.slice(app.indexOf('const MENU_LOADING_MIN_MS'),
       app.indexOf('// v1.60 — animasi logo brand loading/login'));
   let reduced = false, particle = 0;
   const timers = [], elemen = {};
   // Geometri bisa diganti antar-klik (desktop -> HP).
-  let geo = { main: { left: 324, width: 1180 }, topBottom: 70,
+  let geo = { kolom: { left: 228, width: 1212 }, topBottom: 70,
     pad: { paddingTop: '30px', paddingLeft: '28px', paddingRight: '28px' } };
   const buatEl = () => {
     const kelas = new Set();
@@ -115,8 +115,8 @@ console.log('== Unit: geometri + klik beruntun + durasi (stub DOM) ==');
     getElementById: id => elemen[id] || null,
     createElement: () => buatEl(),
     body: { appendChild: el => { elemen[el.id] = el; } },
-    querySelector: sel => sel === '.app-main main'
-      ? { getBoundingClientRect: () => geo.main }
+    querySelector: sel => sel === '.app-main'
+      ? { getBoundingClientRect: () => geo.kolom }
       : sel === '.topbar'
         ? { getBoundingClientRect: () => ({ bottom: geo.topBottom }) } : null,
   };
@@ -130,23 +130,23 @@ console.log('== Unit: geometri + klik beruntun + durasi (stub DOM) ==');
   // Desktop lebar: main terpusat maks 1180 sesudah sidebar.
   const s1 = api.tampilkanLoadingMenu();
   const ov = elemen.menuLoading;
-  cek('unit desktop: kartu di puncak konten (top=topbar+30, left=main+28, lebar=konten 1124)',
-    ov.style.top === '100px' && ov.style.left === '352px' && ov.style.width === '1124px',
+  cek('unit desktop: overlay menutup kolom konten dari bawah topbar (v2.04)',
+    ov.style.top === '70px' && ov.style.left === '228px' && ov.style.width === '1212px',
     JSON.stringify(ov.style));
   cek('unit: tampil + kartu MONALISA + particle dipasang + failsafe 8 detik',
     ov.classList.contains('tampil') && ov.innerHTML.includes('<b>MONALISA</b>')
     && particle >= 1 && timers.some(x => x.ms === 8000));
-  cek('unit: overlay = kartu particle di atas + 3 kartu skeleton di bawahnya',
-    ov.innerHTML.indexOf('menu-loading-kartu') < ov.innerHTML.indexOf('anim-in-1')
-    && (ov.innerHTML.match(/class="card anim-in-\d"/g) || []).length === 3
-    && (ov.innerHTML.match(/class="skeleton"/g) || []).length === 9);
+  cek('unit: overlay = kartu particle di atas + siluet section sehalaman di bawahnya (v2.04)',
+    ov.innerHTML.indexOf('menu-loading-kartu') < ov.innerHTML.indexOf('skeleton-section')
+    && ov.innerHTML.includes('skeleton-halaman')
+    && (ov.innerHTML.match(/class="skeleton/g) || []).length >= 35);
 
   // HP: sidebar sembunyi, main padding 16 selebar layar.
-  geo = { main: { left: 0, width: 390 }, topBottom: 66,
+  geo = { kolom: { left: 0, width: 390 }, topBottom: 66,
     pad: { paddingTop: '16px', paddingLeft: '16px', paddingRight: '16px' } };
   const s2 = api.tampilkanLoadingMenu(); // klik menu beruntun
-  cek('unit HP: kartu di puncak konten (top=topbar+16, left=16, lebar=layar-32)',
-    ov.style.top === '82px' && ov.style.left === '16px' && ov.style.width === '358px',
+  cek('unit HP: overlay selebar layar dari bawah topbar (v2.04)',
+    ov.style.top === '66px' && ov.style.left === '0px' && ov.style.width === '390px',
     JSON.stringify(ov.style));
   api.sembunyikanLoadingMenu(s1.seq);
   cek('unit: token lama tidak menyembunyikan overlay navigasi baru',
@@ -166,7 +166,7 @@ console.log('== Unit: geometri + klik beruntun + durasi (stub DOM) ==');
 {
   // Stub minim ala test-v180 (tanpa querySelector/style geometri):
   // pengukuran gagal diam-diam, overlay tetap jalan (cadangan CSS).
-  const seg = app.slice(app.indexOf('function skeleton('),
+  const seg = app.slice(app.indexOf('const SKELETON_JENIS_MENU'),
       app.indexOf('// v1.62 — particle portrait logo loading'))
     + app.slice(app.indexOf('const MENU_LOADING_MIN_MS'),
       app.indexOf('// v1.60 — animasi logo brand loading/login'));

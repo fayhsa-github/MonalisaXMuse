@@ -32,7 +32,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.03';"));
+  && app.includes("const APP_VERSION = 'v2.04';"));
 cek('definisi v2.01 di AGENTS.md sesudah v2.00, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.01') > agents.indexOf('## Definisi v2.00')
   && agents.indexOf('## Definisi v2.01') < agents.indexOf('## Sebelum push')
@@ -46,10 +46,10 @@ console.log('== Statis: mekanisme + cakupan + pengaman ==');
 const awalBlok = app.indexOf('let GULIR_OBSERVER_V201');
 const akhirBlok = app.indexOf('/* ---------- Router ---------- */');
 const blok = app.slice(awalBlok, akhirBlok);
-cek('blok gulir ada sebelum Router, memakai IntersectionObserver rootMargin -8% threshold 0.05',
+cek('blok gulir ada sebelum Router, memakai IntersectionObserver rootMargin -12% threshold 0.05 (v2.04)',
   awalBlok > 0 && akhirBlok > awalBlok
   && blok.includes('new IntersectionObserver')
-  && blok.includes("rootMargin: '0px 0px -8% 0px'")
+  && blok.includes("rootMargin: '0px 0px -12% 0px'")
   && blok.includes('threshold: 0.05'));
 cek('tanpa pendengar scroll di blok gulir',
   !/addEventListener\(\s*['"]scroll/.test(blok) && !blok.includes('onscroll'));
@@ -71,8 +71,8 @@ cek('reduced-motion dicek sebelum menyiapkan + pendengar perubahan di tengah ses
 cek('observer gagal = keadaan siap dibersihkan (konten tidak hilang)',
   blok.includes("querySelectorAll('.gulir-siap:not(.gulir-tampil)')")
   && blok.includes("classList.remove('gulir-siap')"));
-cek('CSS siap hanya opacity+transform 14px, tampil kembali normal, animation none anti-dobel',
-  css.includes('#appView .gulir-siap{opacity:0;transform:translateY(14px);transition:opacity .45s ease,transform .45s cubic-bezier(.2,.7,.3,1);animation:none}')
+cek('CSS siap hanya opacity+transform 36px+scale .97 durasi .7 dtk (v2.04), tampil kembali normal, animation none anti-dobel',
+  css.includes('#appView .gulir-siap{opacity:0;transform:translateY(36px) scale(.97);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,.3,1);animation:none}')
   && css.includes('#appView .gulir-siap.gulir-tampil{opacity:1;transform:none}'));
 cek('CSS reduced-motion + print memaksa kartu tampil apa adanya',
   css.includes('@media(prefers-reduced-motion:reduce){\n  #appView .gulir-siap{opacity:1;transform:none;transition:none;animation:none}')
@@ -161,9 +161,9 @@ function buatDunia({ kurangGerak = false, adaIO = true, ioMelempar = false } = {
     { target: b, isIntersecting: true, boundingClientRect: { bottom: 750 } },
     { target: c, isIntersecting: false, boundingClientRect: { bottom: -50 } },
   ]);
-  cek('sebaris tampil berurutan jeda 0/45ms; terlewati di atas layar ikut tampil',
+  cek('sebaris tampil berurutan jeda 0/70ms (v2.04); terlewati di atas layar ikut tampil',
     a._set.has('gulir-tampil') && b._set.has('gulir-tampil') && c._set.has('gulir-tampil')
-    && a.style.transitionDelay === '0ms' && b.style.transitionDelay === '45ms'
+    && a.style.transitionDelay === '0ms' && b.style.transitionDelay === '70ms'
     && d.observer.diamati.size === 0);
 }
 // 3) Pengecualian: nested, loading, skeleton, tab tersembunyi (rect nol).
@@ -257,7 +257,7 @@ const sv = await jalankanServer(dir);
 try {
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v2.03 + mekanisme gulir',
-    appSaji.includes("const APP_VERSION = 'v2.03';")
+    appSaji.includes("const APP_VERSION = 'v2.04';")
     && appSaji.includes('siapkanAnimasiGulirV201')
     && appSaji.includes('IntersectionObserver'));
   const cssSaji = await (await fetch(sv.base + '/style.css')).text();

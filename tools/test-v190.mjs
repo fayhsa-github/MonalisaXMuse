@@ -32,7 +32,7 @@ console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.03';"));
+  && app.includes("const APP_VERSION = 'v2.04';"));
 cek('definisi v1.90 ada di AGENTS.md sebelum bagian Sebelum push',
   agents.includes('## Definisi v1.90 — Login Layout v8 Gedung Full Layar')
   && agents.indexOf('## Definisi v1.90') < agents.indexOf('## Sebelum push'));
@@ -44,8 +44,8 @@ cek('versi tampil di kaki kartu login + ganti password dari APP_VERSION',
 
 console.log('== Shell v8: gedung, bar, kutipan, kartu ==');
 cek('login + ganti password shell auth-v8 (ganti password hidden)',
-  html.includes('<section id="loginView" class="auth-v8">')
-  && html.includes('<section id="changePwView" class="auth-v8 hidden">'));
+  html.includes('<section id="loginView" class="auth-v8 anim-masuk-siap">')
+  && html.includes('<section id="changePwView" class="auth-v8 hidden anim-masuk-siap">'));
 cek('panggung gedung + 9 lapisan cahaya/scrim di kedua shell',
   hitung(html, '<img class="gedung" alt="" src="gedung-login.jpg">') === 2
   && ['grade-siang', 'matahari', 'leak', 'malam', 'lampu',
@@ -273,7 +273,7 @@ async function jalankanServer(dir) {
     const r = await fetch(sv.base + '/');
     const t = await r.text();
     cek('GET / 200 memuat shell v8 + kutipan + form NIP, tanpa badge contoh',
-      r.status === 200 && t.includes('class="auth-v8"')
+      r.status === 200 && t.includes('class="auth-v8 anim-masuk-siap"')
       && t.includes('pelayanan publik yang PASTI')
       && t.includes('id="lgUser"') && t.includes('Balai Pemasyarakatan Kelas I Jakarta Barat')
       && t.includes('Bapas Kelas I Jakarta Barat')

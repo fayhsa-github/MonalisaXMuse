@@ -5662,6 +5662,164 @@ tanpa library/dependensi baru.
   cincin/kilau/waktu urutan masuk test lama (v160/v162/v190/v202)
   disesuaikan.
 
+## Definisi v2.04 — Animasi Form Login Diputar Sesudah Loading Hilang (APP_VERSION v2.04)
+Perbaikan keluhan Fayhsa 18 Des 2026 21:14 WIB sesudah pull
+v2.03: "login formnya gak ada animasinya kek di contoh".
+Akar masalah di kode v2.02/v2.03: animasi urutan masuk
+terpasang pada elemen `.auth-v8` sejak cat pertama dan hanya
+ditahan dengan `animation-play-state:paused`
+(`body.loading-awal`) selama overlay loading awal tampil.
+Begitu overlay mulai hilang, kelas penahan dilepas bersamaan
+dengan fade overlay 600ms, jadi awal urutan (bar atas, awal
+kartu) berjalan tertutup overlay yang memudar; dan bila sesi
+masih aktif, login disembunyikan lalu urutan masuk habis
+diam-diam selagi di dalam aplikasi, sehingga login yang
+ditampilkan lagi (sesi berakhir) tampil tanpa animasi sama
+sekali — animasi sekali jalan tidak pernah diputar ulang.
+Perbaikan: urutan masuk digerbang kelas `.anim-masuk-jalan`
+— semua aturan animasi masuk/loop auth (bar atas turun,
+kutipan PASTI kabur->jelas + garis emas, kartu kaca masuk
+miring, logo pop + napas loop, judul/garis emas, isian +
+tombol naik bergiliran, kilau tombol loop, catatan/kaki,
+partikel) hanya berlaku di bawah kelas itu, yang baru
+dipasang `putarAnimasiMasukAuthV204()` di app.js SESUDAH
+overlay loading awal hilang total (fade 650ms selesai),
+sehingga seluruh urutan +-3,8 dtk terlihat penuh sesudah
+loading, tidak terhalang. Selama menunggu, shell
+`.anim-masuk-siap` (di index.html kedua shell) menyembunyikan
+bar atas/kutipan/kartu + pointer-events mati, gedung tetap
+terlihat selagi overlay memudar; animasi dasar fadeUp v1.90
+pada `.kiri`/`.kartu` dibuang supaya tidak ada animasi lain
+yang berjalan di belakang overlay. Urutan diputar ULANG dari
+awal (lepas kelas + reflow + pasang lagi, goyang/
+tanpa-anim-masuk dibersihkan) tiap login ditampilkan lagi
+sesudah sesi berakhir dan tiap ganti password ditampilkan
+sesudah overlay hilang; bila login tersembunyi saat overlay
+hilang (sesi aktif) tidak ada yang diputar diam-diam.
+Amplitudo gerak dinaikkan sedikit dari preview supaya jelas
+di HP (turun 22px, naik 26px, kartu 42px + scale .95 +
+rotateX 6deg); waktu/urutan persis v2.03. Sisanya persis
+v2.03/v2.02/v1.90: gedung cinematic full layar pan MIGRASI
+tepi kiri -> ujung kanan -> kembali + cahaya ikut toggle,
+kutipan PASTI utuh, logo asli tanpa cincin/bentuk tambahan +
+napas loop, kilau tombol loop, loading awal minimum 3,4 dtk
++ failsafe 5 dtk, loading sesudah login minimum 2 dtk,
+TANPA overlay/transisi "Selamat datang", form asli
+NIP/password + mata + Lupa password + versi, isian tetap
+bisa diklik selama animasi (opacity/transform saja).
+`prefers-reduced-motion` mematikan semuanya dan
+`.anim-masuk-siap` tidak menyembunyikan apa pun.
+Murni tampilan: tanpa ubah server/API/skema/data/peran/sesi,
+tanpa library/dependensi baru.
+`APP_VERSION` v2.03 -> v2.04 satu sumber. Tanpa Playwright.
+- Uji: `node tools/test-v204.mjs` — hasil persis di laporan
+  paket; regresi relevan + kunci APP_VERSION dan ekspektasi
+  gerbang animasi test lama (v202/v203) disesuaikan.
+
+### Penyesuaian v2.04 — Skeleton Sehalaman Konten + Siluet Section per Menu (APP_VERSION tetap v2.04)
+Keluhan Fayhsa 18 Des 2026 21:20 WIB: "Efek skeletonnya ada
+yang gak menyeluruh si halaman konten", ditambah "skeleton
+disesuaikan section halamannya juga". Akar masalah: skeleton
+v1.81 hanya kartu logo particle + 3 kartu pendek (3 garis per
+kartu) di puncak konten — overlay `#menuLoading` tingginya
+hanya seluas tumpukan itu, jadi sisa halaman di bawahnya
+kosong (footer naik saat skeleton inline) atau konten baru
+yang render paralel bocor terlihat di bawah skeleton selama
+durasi minimum 2 detik (v2.03), lalu layout melompat saat
+overlay hilang; polanya pun generik sama untuk semua menu.
+Perbaikan satu sumber di `skeleton()` (public/app.js) +
+public/style.css, tanpa ubah server/API/skema/data/peran:
+1. **Menyeluruh sehalaman konten**: overlay menutup seluruh
+   kolom konten `.app-main` (padding main + footer ikut
+   tertutup) dari bawah topbar sampai bawah layar
+   (`bottom:0`, latar buram `var(--bg)`, `overflow:hidden`;
+   `posisikanLoadingMenu` mengukur kolom konten + topbar,
+   cadangan CSS sidebar 228/topbar ±70 desktop, HP selebar
+   layar/topbar ±66). Sidebar + topbar tetap terlihat,
+   `pointer-events:none`, z-index 95 (di bawah scrim/sidebar
+   HP 96/97 v1.99, modal 100, toast 200), token klik
+   beruntun, minimum 2.000ms/maks 8 detik, dan tidak tampil
+   selama loading awal/login — semua persis v1.80–v2.03.
+   Skeleton inline (render ulang menu sama + dashboard
+   pertama) wadahnya `.skeleton-halaman` setinggi area
+   konten (`min-height:100dvh-196px`, HP `-150px`) dengan
+   section pengisi terakhir memanjang mengisi sisa tinggi,
+   jadi halaman tidak kolaps dan footer tidak naik.
+2. **Siluet mengikuti section halaman tujuan**
+   (`SKELETON_JENIS_MENU` + `skeletonJenisMenu(view, arg)`,
+   dipakai overlay dari `show()` dan skeleton inline semua
+   cabang `showIsi` + Profil 360 + detail Sidang TPP;
+   permukaan detail registrasi/alur/izin/kelompok/sidang
+   memakai siluet detail): Beranda = 4 kartu statistik +
+   grafik donut/batang + pipeline + 2 daftar; Monitoring/
+   Alur/Laporan = statistik + pipeline + grafik + tabel;
+   Peta = toolbar + bidang peta besar + legenda chip +
+   daftar/tabel; Wizard Registrasi = stepper + form 2 kolom
+   + tombol kaki; Profil 360 = kepala avatar/judul/chip +
+   tab + rincian + daftar; detail = kepala + rincian +
+   daftar/timeline + tabel; Anev/Sidang TPP/Bimbingan
+   Kerja/Fungsi Tugas = tab + toolbar + tabel; Klien/
+   Perbaikan/Litmas/Tahap/Arsip/Audit Log = statistik +
+   toolbar + tabel + pager; Registrasi/Pendampingan/Izin/
+   Kelompok/Pelanggaran/User/Tugas PK = toolbar + tabel +
+   pager; Tugas Saya = toolbar + daftar tugas; Pembimbingan/
+   Pengawasan/Agenda = statistik + daftar berkelompok;
+   Referensi/Admin Fonnte = panel form/rincian + tabel log;
+   Hak Akses = matriks baris × kotak centang. Bahasa visual
+   seragam: bahan `.skeleton` yang sama (shimmer, gradasi
+   mode gelap v1.88, `prefers-reduced-motion` mematikan
+   shimmer/particle/transisi + tanpa durasi minimum, cetak
+   menyembunyikan overlay + skeleton inline), lebar
+   persen/flex + grid runtuh di HP ≤900px (statistik 2
+   kolom, dua kolom/form jadi 1 kolom) tanpa overflow.
+   Kartu skeleton dilewati animasi gulir v2.01
+   (`kartu-skeleton`) supaya tidak ada siluet tersembunyi
+   menunggu gulir.
+3. **Sweep layer semua menu + dropdown Profil/Logout**
+   (tambahan Fayhsa 18 Des 2026 21:23 WIB: "cek posisi menu
+   Profil dan Logout jangan ketindih" + "menu juga dicek
+   jangan ketindih"): temuan — topbar lama z-index 30
+   mengurung dropdown badge user (z-index 60 di dalamnya)
+   di bawah kartu/dropdown konten terbuka (90/95) dan
+   skeleton loading menu (95), jadi Profil/Logout bisa
+   ketindih di semua menu. Topbar naik ke z-index 96
+   (setier scrim sidebar HP 96 dan sesudah scrim di DOM):
+   skala berlaku kini konten/dropdown konten/skeleton
+   (maks 95) < topbar + dropdown user (96) = scrim (96) <
+   sidebar HP terbuka (97) < modal sejati (100) < toast
+   (200) < overlay loading awal (9999); sidebar desktop
+   (40, kolom sendiri), panel peta terkurung konteksnya
+   (z-index 0, vendor 400–1000 di dalam), dropdown di modal
+   terkurung modal-root (100), thead tabel/wizard-foot/
+   modal-head-foot di dalam konteksnya masing-masing.
+   Dropdown user tetap kanan-atas (`right:0`, min 180px,
+   maks `100vw-24px`; nama user disembunyikan di HP ≤640px)
+   dan tertutup klik luar/Escape/klik menu sidebar seperti
+   sebelumnya; toast (teks saja) kini `pointer-events:none`
+   supaya terbaca tanpa menghalangi klik tombol di
+   bawahnya. Tanpa ubah perilaku menu/role.
+4. **Amplitudo animasi gulir dikuatkan** (tambahan Fayhsa
+   18 Des 2026 21:24 WIB: "animasi scroll kurang kelihatan,
+   kuatkan amplitudonya tetap ringan"): kartu v2.01 naik
+   14px -> 36px + scale .97, durasi .45 -> .7 detik, jeda
+   urutan sebaris 45 -> 70ms (maks 4), pemicu
+   IntersectionObserver `rootMargin` bawah -8% -> -12%
+   (bergerak sesudah kartu lebih masuk layar), bersih kelas
+   900 -> 1.250ms. Tetap opacity/transform saja, tanpa
+   library/pendengar scroll, sekali tampil, kartu
+   loading/skeleton/modal/dropdown/sidebar/login di luar
+   cakupan, `prefers-reduced-motion` tanpa animasi, dan
+   kegagalan observer tidak menyembunyikan konten. Animasi
+   login/loading v2.02–v2.04
+   (gedung, kutipan PASTI, gerbang `.anim-masuk-jalan`,
+   minimum loading awal 3,4 dtk/sesudah login 2 dtk) tidak
+   disentuh. Tanpa Playwright.
+- Uji: `node tools/test-v204.mjs` diperluas (inventaris
+  pemetaan 31 permukaan menu/detail, siluet per jenis,
+  overlay sehalaman, geometri unit, gelap/reduced-motion/
+  cetak/HP) — hasil persis di laporan paket; kunci skeleton
+  lama test-v181 disesuaikan ke perilaku baru ini.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

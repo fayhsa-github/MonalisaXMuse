@@ -37,7 +37,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.03';"));
+  && app.includes("const APP_VERSION = 'v2.04';"));
 cek('definisi v2.03 di AGENTS.md sesudah v2.02, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.03') > agents.indexOf('## Definisi v2.02')
   && agents.indexOf('## Definisi v2.03') < agents.indexOf('## Sebelum push')
@@ -64,7 +64,7 @@ cek('chip logo v8 utuh (bentuk chip existing, bukan bentuk tambahan baru)',
 
 console.log('== Animasi logo berulang halus (pop lalu napas loop) ==');
 cek('pop masuk diperlambat lalu napas loop mulai persis sesudah pop selesai (1,1+1,15=2,25)',
-  css.includes('.auth-v8 .logo-chip{animation:logoPopV202 1.15s 1.1s cubic-bezier(.22,.9,.3,1.25) backwards,logoNapasV203 2.6s 2.25s ease-in-out infinite alternate}')
+  css.includes('.auth-v8.anim-masuk-jalan .logo-chip{animation:logoPopV202 1.15s 1.1s cubic-bezier(.22,.9,.3,1.25) backwards,logoNapasV203 2.6s 2.25s ease-in-out infinite alternate}')
   && css.includes('@keyframes logoPopV202{0%{opacity:0;transform:scale(.6) rotate(-8deg)}60%{opacity:1;transform:scale(1.07) rotate(2deg)}100%{opacity:1;transform:none}}'));
 cek('napas loop halus: scale kecil + naik 2px, bolak-balik, logo tidak hilang/mengedip',
   css.includes('@keyframes logoNapasV203{from{transform:scale(1) translateY(0)}to{transform:scale(1.045) translateY(-2px)}}')
@@ -72,7 +72,7 @@ cek('napas loop halus: scale kecil + naik 2px, bolak-balik, logo tidak hilang/me
 
 console.log('== Kilau tombol Masuk loop terus dengan jeda ==');
 cek('kilau loop: siklus 3,4 dtk mulai 3,1 dtk (terakhir di urutan masuk), infinite',
-  css.includes('.auth-v8 .primary::after{animation:kilauTombolV203 3.4s 3.1s ease-in-out infinite}')
+  css.includes('.auth-v8.anim-masuk-jalan .primary::after{animation:kilauTombolV203 3.4s 3.1s ease-in-out infinite}')
   && !css.includes('kilauTombolV202'));
 cek('sapuan selesai 38% siklus lalu jeda diam sampai 100% (tidak menyapu terus-menerus)',
   css.includes('@keyframes kilauTombolV203{0%{opacity:0;transform:translateX(0) skewX(-18deg)}10%{opacity:1}38%{opacity:1;transform:translateX(400%) skewX(-18deg)}46%,100%{opacity:0;transform:translateX(400%) skewX(-18deg)}}'));
@@ -88,7 +88,7 @@ cek('tombol terangkat + panah bergeser saat disentuh tetap',
 
 console.log('== Reduced-motion + yang dipertahankan ==');
 cek('reduced-motion: semua animasi+transisi auth mati (kedua loop ikut), partikel disembunyikan',
-  css.includes('@media(prefers-reduced-motion:reduce){\n  .auth-v8 *,.auth-v8 *::before,.auth-v8 *::after{animation:none!important;transition:none!important}\n  .auth-v8 .partikel{display:none}\n}'));
+  css.includes('@media(prefers-reduced-motion:reduce){\n  .auth-v8 *,.auth-v8 *::before,.auth-v8 *::after{animation:none!important;transition:none!important}\n  .auth-v8 .partikel{display:none}\n  .auth-v8.anim-masuk-siap .bar-atas,.auth-v8.anim-masuk-siap .kiri,.auth-v8.anim-masuk-siap .kartu{opacity:1;pointer-events:auto}\n}'));
 cek('gedung cinematic + kutipan PASTI utuh di kedua shell',
   hitung(html, '<img class="gedung" alt="" src="gedung-login.jpg">') === 2
   && hitung(html, 'Transformasi digital layanan pemasyarakatan untuk mewujudkan pelayanan publik yang PASTI (Profesional, Akuntabel, Sinergi, Transparan, dan Inovatif).') === 2
@@ -101,15 +101,15 @@ cek('tanpa transisi/overlay selamat datang, login() persis existing',
   && app.includes("api('/api/login', { method: 'POST', body: JSON.stringify({ nip: $('#lgUser').value.trim(), username: $('#lgUser').value.trim(), password: $('#lgPass').value }) })")
   && app.includes('else start();'));
 cek('urutan masuk diperlambat +-1,4x (total +-3,8 dtk) + partikel + goyang gagal utuh',
-  css.includes('.auth-v8 .kementerian{animation:turunHalusV202 1.1s .1s ease-out backwards}')
-  && css.includes('.auth-v8 .kartu{animation:kartuMasukV202 1.5s .55s cubic-bezier(.22,.9,.3,1) backwards}')
-  && css.includes('.auth-v8 .auth-quote p{animation:kabutJelasV202 1.6s .9s ease-out backwards}')
-  && css.includes('.auth-v8 .kartu form>*{animation:naikHalusV202 .9s ease-out backwards}')
-  && css.includes('.auth-v8 .kartu form>*:nth-child(2){animation-delay:2.07s}')
-  && css.includes('.auth-v8 .kartu form>*:nth-child(5){animation-delay:2.47s}')
-  && css.includes('.auth-v8 .kaki{animation:naikHalusV202 .9s 2.85s ease-out backwards}')
-  && css.includes('.auth-v8 .partikel i{animation:melayangV202 var(--t) ease-in-out var(--dl) infinite}')
-  && css.includes('.auth-v8 .kartu.goyang{animation:goyangV202 .45s ease}')
+  css.includes('.auth-v8.anim-masuk-jalan .kementerian{animation:turunHalusV202 1.1s .1s ease-out backwards}')
+  && css.includes('.auth-v8.anim-masuk-jalan .kartu{animation:kartuMasukV202 1.5s .55s cubic-bezier(.22,.9,.3,1) backwards}')
+  && css.includes('.auth-v8.anim-masuk-jalan .auth-quote p{animation:kabutJelasV202 1.6s .9s ease-out backwards}')
+  && css.includes('.auth-v8.anim-masuk-jalan .kartu form>*{animation:naikHalusV202 .9s ease-out backwards}')
+  && css.includes('.auth-v8.anim-masuk-jalan .kartu form>*:nth-child(2){animation-delay:2.07s}')
+  && css.includes('.auth-v8.anim-masuk-jalan .kartu form>*:nth-child(5){animation-delay:2.47s}')
+  && css.includes('.auth-v8.anim-masuk-jalan .kaki{animation:naikHalusV202 .9s 2.85s ease-out backwards}')
+  && css.includes('.auth-v8.anim-masuk-jalan .partikel i{animation:melayangV202 var(--t) ease-in-out var(--dl) infinite}')
+  && css.includes('.auth-v8 .kartu.goyang,.auth-v8.anim-masuk-jalan .kartu.goyang{animation:goyangV202 .45s ease}')
   && hitung(html, 'class="partikel"') === 2);
 
 console.log('== Loading awal sebelum login diperlambat + tampil minimum ==');
@@ -124,7 +124,7 @@ cek('tampil minimum 3,4 dtk (satu siklus penuh) + failsafe 5 dtk + animasi login
   app.includes('const LOADING_MIN_V203 = 3400;')
   && app.includes('setTimeout(hideLoadingOverlay, 5000)')
   && html.includes('<body class="loading-awal">')
-  && css.includes('body.loading-awal .auth-v8 *,body.loading-awal .auth-v8 *::before,body.loading-awal .auth-v8 *::after{animation-play-state:paused!important}')
+  && !css.includes('animation-play-state:paused') && css.includes('.auth-v8.anim-masuk-jalan .kartu{animation:kartuMasukV202')
   && app.includes("document.body.classList.remove('loading-awal')"));
 cek('reduced-motion loading awal statis (CSS existing)',
   /@media\(prefers-reduced-motion:reduce\)\{[\s\S]*?\.loading-brand-logo,\.loading-brand,\.loading-sub,[\s\S]*?animation:none!important[\s\S]*?\.loading-partikel\{display:none!important\}/.test(css));
@@ -232,7 +232,7 @@ try {
     && !halaman.includes('masuk-overlay'));
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v2.03',
-    appSaji.includes("const APP_VERSION = 'v2.03';"));
+    appSaji.includes("const APP_VERSION = 'v2.04';"));
   const cssSaji = await (await fetch(sv.base + '/style.css')).text();
   cek('style.css tersaji napas logo loop + kilau loop + reduced-motion, tanpa cincin',
     cssSaji.includes('@keyframes logoNapasV203')

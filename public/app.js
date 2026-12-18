@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.03';
+const APP_VERSION = 'v2.04';
 /* v1.88 — Mode gelap/terang. Pilihan tersimpan per perangkat/browser
    (localStorage 'monalisa-tema'); belum pernah memilih = ikut
    preferensi sistem, termasuk bila sistem berubah selagi aplikasi
@@ -335,6 +335,10 @@ function sesiBerakhirKeLogin(pesan) {
   sembunyikanLoadingMenu(menuLoadingSeq); // v1.80 — overlay menu tidak menimpa login
   document.getElementById('appShell').classList.add('hidden');
   document.getElementById('loginView').classList.remove('hidden');
+  // v2.04 — login tampil lagi sesudah sesi berakhir: urutan masuk
+  // diputar ulang dari awal (sebelumnya animasi sekali jalan sudah
+  // habis selagi di dalam aplikasi, jadi form tampil tanpa animasi).
+  if (LOADING_HIDDEN) putarAnimasiMasukAuthV204(document.getElementById('loginView'));
   if (pesan) toast(pesan, 'err');
 }
 setInterval(() => {
@@ -776,7 +780,7 @@ async function login() {
     // server mencari berdasarkan NIP dulu, lalu Username.
     const d = await api('/api/login', { method: 'POST', body: JSON.stringify({ nip: $('#lgUser').value.trim(), username: $('#lgUser').value.trim(), password: $('#lgPass').value }) });
     ME = d.user;
-    if (ME.must_change_password) { $('#loginView').classList.add('hidden'); $('#changePwView').classList.remove('hidden'); hideLoadingOverlay(); }
+    if (ME.must_change_password) { $('#loginView').classList.add('hidden'); $('#changePwView').classList.remove('hidden'); hideLoadingOverlay(); if (LOADING_HIDDEN) putarAnimasiMasukAuthV204($('#changePwView')); }
     else start();
   } catch (e) { $('#loginMsg').innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; goyangKartuLoginV202(); }
   finally { if (btn) { btn.disabled = false; btn.innerHTML = 'Masuk Aplikasi ' + PANAH_LOGIN_V190; } }
@@ -1947,7 +1951,43 @@ function perbaruiKecamatanPenjamin(p) {
   if (info) info.textContent = w && w.kecamatan ? 'Kecamatan ' + w.kecamatan + (w.kota ? ' • ' + w.kota : '') + (w.provinsi ? ' • ' + w.provinsi : '') : 'Kecamatan terisi otomatis dari kelurahan.';
 }
 function setPage(title, sub) { $('#pageTitle').textContent = title; $('#pageSub').textContent = sub || ''; }
-function skeleton(n = 3, kartuOverlay = false) {
+// v2.04 (tambahan Fayhsa 18 Des 2026 21:20 WIB) — skeleton
+// menyeluruh sehalaman konten + siluetnya mengikuti section
+// halaman tujuan. Akar masalah sebelumnya: skeleton hanya
+// kartu logo + 3 kartu pendek (logo + 3 x 3 garis) di puncak
+// konten, jadi sisa halaman di bawahnya kosong (footer naik)
+// atau konten baru yang render paralel bocor terlihat di
+// bawah tumpukan skeleton selama durasi minimum 2 detik,
+// lalu layout melompat saat overlay hilang; dan polanya
+// generik sama untuk semua menu. Kini satu sumber skeleton()
+// membangun siluet section per jenis halaman (kartu statistik,
+// grafik, toolbar+tabel, tab, form/wizard, peta, profil/detail,
+// daftar/agenda, matriks, panel pengaturan) di dalam wadah
+// .skeleton-halaman setinggi area konten (CSS min-height
+// se-viewport; overlay menutup sampai bawah layar), bahasa
+// visualnya tetap seragam (warna .skeleton yang sama, mode
+// gelap/terang + reduced-motion + cetak dari aturan existing).
+const SKELETON_JENIS_MENU = {
+  dashboard: 'beranda', 'tugas-saya': 'tugas', registrasi: 'tabel',
+  'registrasi-wizard': 'wizard', klien: 'tabel-stat',
+  perbaikan: 'tabel-stat', profil: 'profil', litmas: 'tabel-stat',
+  pendampingan: 'tabel', anev: 'tab-tabel', sidang: 'tab-tabel',
+  alur: 'grafik', monitoring: 'grafik', peta: 'peta',
+  bimker: 'tab-tabel', pembimbingan: 'daftar', izin: 'tabel',
+  pengawasan: 'daftar', tahap: 'tabel-stat', kelompok: 'tabel',
+  pelanggaran: 'tabel', laporan: 'grafik', agenda: 'daftar',
+  referensi: 'panel', users: 'tabel', 'hak-akses': 'matriks',
+  fungsi: 'tab-tabel', 'admin-fonnte': 'panel', arsip: 'tabel-stat',
+  'audit-log': 'tabel-stat', 'tugas-pk': 'tabel',
+};
+function skeletonJenisMenu(view, arg) {
+  // Permukaan detail di bawah menu daftar memakai siluet detail.
+  const adaArg = arg !== undefined && arg !== null && arg !== '';
+  if (adaArg && ['registrasi', 'alur', 'izin', 'kelompok'].includes(view)) return 'detail';
+  if (view === 'sidang' && adaArg && arg !== 'antrean' && arg !== 'jadwal') return 'detail';
+  return SKELETON_JENIS_MENU[view] || 'umum';
+}
+function skeleton(n = 3, kartuOverlay = false, jenis = 'umum') {
   // v1.59 — loading logo brand Monalisa (contoh disetujui Fayhsa):
   // logo asli masuk + napas halus + sapuan cahaya emas berulang
   // jelas (reveal loop) + bilah progress, TANPA cincin/lingkaran
@@ -1970,7 +2010,72 @@ function skeleton(n = 3, kartuOverlay = false) {
     <div class="loading-logo-teks"><b>MONALISA</b><p>Memuat data…</p>
     <div class="loading-progress" aria-hidden="true"><span></span></div></div></div>`;
   requestAnimationFrame(pasangParticleLogo);
-  return logo + Array.from({ length: n }, (_, i) => `<div class="card anim-in-${i + 1}"><div class="skeleton" style="height:20px;width:45%;margin-bottom:12px"></div><div class="skeleton" style="height:14px;width:90%;margin-bottom:8px"></div><div class="skeleton" style="height:14px;width:70%"></div></div>`).join('');
+  // --- Bahan siluet section (semua memakai .skeleton yang sama) ---
+  const garis = (w, h = 14, mb = 8) => `<div class="skeleton" style="height:${h}px;width:${w};margin-bottom:${mb}px"></div>`;
+  const judul = (w = '38%') => garis(w, 20, 14);
+  const kartu = (isi, kelas = '') => `<div class="card kartu-skeleton ${kelas}">${isi}</div>`;
+  const ulang = (jml, fn) => Array.from({ length: jml }, (_, i) => fn(i)).join('');
+  const statRow = (jml = 4) => `<div class="skel-stat">${ulang(jml, () =>
+    `<div class="card kartu-skeleton">${garis('55%', 12, 10)}${garis('70%', 28, 0)}</div>`)}</div>`;
+  const toolbar = () => `<div class="skel-toolbar">${garis('34%', 38, 0)}${garis('18%', 38, 0)}${garis('18%', 38, 0)}<span class="skel-spacer"></span>${garis('14%', 38, 0)}</div>`;
+  const tabel = (baris = 7) => kartu(judul('30%') + toolbar()
+    + `<div class="skel-tabel-head">${ulang(5, () => garis('100%', 12, 0))}</div>`
+    + ulang(baris, () => `<div class="skel-tabel-baris">${garis('100%', 14, 0)}${garis('82%', 14, 0)}${garis('64%', 14, 0)}${garis('46%', 14, 0)}${garis('58%', 14, 0)}</div>`)
+    + `<div class="skel-pager">${garis('22%', 14, 0)}<span class="skel-spacer"></span>${garis('26%', 30, 0)}</div>`);
+  const grafikBatang = () => kartu(judul('46%')
+    + `<div class="skel-grafik">${[42, 68, 54, 86, 62, 96, 74, 58].map(h =>
+      `<div class="skeleton skel-batang" style="height:${h}%"></div>`).join('')}</div>`
+    + garis('62%', 12, 0));
+  const grafikDonut = () => kartu(judul('52%')
+    + `<div class="skel-donut-baris"><div class="skeleton skel-donut"></div><div class="skel-legenda">${ulang(4, () => garis('86%', 13, 12))}</div></div>`);
+  const pipeline = () => kartu(judul('44%')
+    + `<div class="skel-pipeline">${ulang(6, () =>
+      '<span class="skeleton skel-pipe-dot"></span><span class="skeleton skel-pipe-garis"></span>')}<span class="skeleton skel-pipe-dot"></span></div>`
+    + `<div class="skel-pipe-label">${ulang(7, () => garis('100%', 11, 0))}</div>`);
+  const daftar = (baris = 6) => kartu(judul('36%') + ulang(baris, () =>
+    `<div class="skel-daftar-baris"><div class="skeleton skel-avatar"></div><div class="skel-daftar-teks">${garis('58%', 15, 7)}${garis('82%', 12, 0)}</div>${garis('64px', 26, 0)}</div>`));
+  const tabBar = () => `<div class="skel-tabs">${ulang(4, (_, i) => garis(i ? '15%' : '19%', 34, 0))}</div>`;
+  const formKartu = (baris = 4) => kartu(judul('34%')
+    + `<div class="skel-form">${ulang(baris * 2, () =>
+      `<div>${garis('42%', 12, 8)}${garis('100%', 38, 0)}</div>`)}</div>`
+    + `<div class="skel-pager"><span class="skel-spacer"></span>${garis('110px', 38, 0)}${garis('140px', 38, 0)}</div>`);
+  const stepper = () => `<div class="skel-stepper">${ulang(4, () =>
+    '<span class="skeleton skel-step-dot"></span><span class="skel-step-teks">'
+    + garis('72px', 12, 0) + '</span><span class="skeleton skel-pipe-garis"></span>')}</div>`;
+  const kepalaProfil = () => kartu(`<div class="skel-profil-head"><div class="skeleton skel-avatar-besar"></div>`
+    + `<div class="skel-daftar-teks">${garis('46%', 24, 10)}${garis('64%', 14, 12)}`
+    + `<div class="skel-chips">${ulang(4, () => garis('92px', 26, 0))}</div></div></div>`);
+  const kvKartu = () => kartu(judul('32%') + `<div class="skel-kv">${ulang(6, () =>
+    garis('68%', 13, 0) + garis('88%', 13, 0))}</div>`);
+  const petaKartu = () => kartu(judul('42%') + toolbar()
+    + '<div class="skeleton skel-peta"></div>'
+    + `<div class="skel-chips" style="margin-top:14px">${ulang(5, () => garis('104px', 24, 0))}</div>`);
+  const matriks = () => kartu(judul('36%') + toolbar()
+    + `<div class="skel-tabel-head">${ulang(6, () => garis('100%', 12, 0))}</div>`
+    + ulang(8, () => `<div class="skel-matriks-baris">${garis('100%', 14, 0)}${ulang(5, () => '<span class="skeleton skel-kotak"></span>')}</div>`));
+  // Pengisi bawah: section terakhir memanjang mengisi sisa
+  // tinggi wadah, jadi tidak ada celah kosong di bawah skeleton.
+  const pengisi = kartu(judul('28%') + ulang(4, () => garis('92%', 13, 12)) + garis('64%', 13, 0), 'skel-pengisi');
+  const duaKolom = (a, b) => `<div class="skel-dua">${a}${b}</div>`;
+  const SECTION = {
+    beranda: () => statRow(4) + duaKolom(grafikDonut(), grafikBatang()) + pipeline() + duaKolom(daftar(4), daftar(4)),
+    'tabel-stat': () => statRow(4) + tabel(7),
+    tabel: () => tabel(8),
+    'tab-tabel': () => tabBar() + tabel(7),
+    tugas: () => toolbar() + daftar(7),
+    daftar: () => statRow(3) + daftar(6) + daftar(4),
+    grafik: () => statRow(4) + pipeline() + duaKolom(grafikBatang(), grafikDonut()) + tabel(5),
+    peta: () => petaKartu() + duaKolom(daftar(4), tabel(4)),
+    wizard: () => stepper() + formKartu(4),
+    profil: () => kepalaProfil() + tabBar() + duaKolom(kvKartu(), daftar(4)),
+    detail: () => kepalaProfil() + duaKolom(kvKartu(), daftar(5)) + tabel(4),
+    panel: () => duaKolom(formKartu(3), kvKartu()) + tabel(5),
+    matriks: () => matriks(),
+    umum: () => statRow(3) + tabel(7),
+  };
+  const section = (SECTION[jenis] || SECTION.umum)();
+  return `<div class="skeleton-halaman" data-skeleton-jenis="${jenis}">${logo}`
+    + `<div class="skeleton-section" aria-hidden="true">${section}${pengisi}</div></div>`;
 }
 // v1.62 — particle portrait logo loading dalam aplikasi, gaya
 // v1.55 persis (klarifikasi Fayhsa 15 Des 2026 02:20 WIB):
@@ -2119,23 +2224,26 @@ let menuLoadingSeq = 0;
 function posisikanLoadingMenu(ov) {
   try {
     if (!ov || !ov.style || typeof document.querySelector !== 'function') return;
-    const main = document.querySelector('.app-main main');
+    // v2.04 — overlay menutup SELURUH kolom konten (.app-main:
+    // padding main + footer ikut tertutup) dari bawah topbar
+    // sampai bawah layar (bottom:0 di CSS), bukan hanya
+    // tumpukan kartu di puncak konten; siluet skeleton di
+    // dalamnya tetap selebar konten main (padding overlay +
+    // maks 1124px di CSS, persis geometri main 1180-56).
+    const kolom = document.querySelector('.app-main')
+      || document.querySelector('.app-main main');
     const topbar = document.querySelector('.topbar');
-    if (!main || !topbar || typeof main.getBoundingClientRect !== 'function'
+    if (!kolom || !topbar || typeof kolom.getBoundingClientRect !== 'function'
       || typeof topbar.getBoundingClientRect !== 'function') return;
-    const rMain = main.getBoundingClientRect();
+    const rKolom = kolom.getBoundingClientRect();
     const rTop = topbar.getBoundingClientRect();
-    if (!rMain.width) return;
-    const cs = typeof getComputedStyle === 'function' ? getComputedStyle(main) : null;
-    const padAtas = cs ? parseFloat(cs.paddingTop) || 0 : 0;
-    const padKiri = cs ? parseFloat(cs.paddingLeft) || 0 : 0;
-    const padKanan = cs ? parseFloat(cs.paddingRight) || 0 : 0;
-    ov.style.top = Math.round(rTop.bottom + padAtas) + 'px';
-    ov.style.left = Math.round(rMain.left + padKiri) + 'px';
-    ov.style.width = Math.max(0, Math.round(rMain.width - padKiri - padKanan)) + 'px';
+    if (!rKolom.width) return;
+    ov.style.top = Math.round(rTop.bottom) + 'px';
+    ov.style.left = Math.round(rKolom.left) + 'px';
+    ov.style.width = Math.round(rKolom.width) + 'px';
   } catch (e) { /* posisi cadangan CSS tetap dipakai */ }
 }
-function tampilkanLoadingMenu() {
+function tampilkanLoadingMenu(jenis) {
   const seq = ++menuLoadingSeq;
   let ov = document.getElementById('menuLoading');
   if (!ov) {
@@ -2146,12 +2254,13 @@ function tampilkanLoadingMenu() {
     document.body.appendChild(ov);
   }
   // Kartu segar tiap navigasi: particle portrait jalan lagi.
-  // v1.81 — isi overlay = skeleton(3) yang sama persis dengan
-  // dashboard: kartu particle di atas + 3 kartu skeleton di
-  // bawahnya, seragam tiap menu diklik (konten render paralel
-  // di bawahnya, skeleton tetap terlihat selama durasi
-  // minimum walau menu cepat selesai render).
-  ov.innerHTML = skeleton(3, true);
+  // v1.81 — isi overlay = skeleton() satu sumber dengan
+  // skeleton inline tiap menu (kartu particle di atas +
+  // siluet section di bawahnya); v2.04 siluetnya mengikuti
+  // section menu tujuan dan menutup sehalaman konten, jadi
+  // konten yang render paralel di bawahnya tidak bocor
+  // terlihat selama durasi minimum.
+  ov.innerHTML = skeleton(3, true, jenis || 'umum');
   posisikanLoadingMenu(ov); // v1.81 — di atas konten, bukan tengah layar
   ov.classList.add('tampil');
   requestAnimationFrame(() => {
@@ -2226,7 +2335,7 @@ function gulirKurangGerakV201() {
 }
 function tampilkanGulirV201(el, urutan) {
   if (GULIR_OBSERVER_V201) GULIR_OBSERVER_V201.unobserve(el);
-  el.style.transitionDelay = Math.min(urutan || 0, 4) * 45 + 'ms';
+  el.style.transitionDelay = Math.min(urutan || 0, 4) * 70 + 'ms'; // v2.04 jeda urutan 45 -> 70ms
   el.classList.add('gulir-tampil');
   // Sesudah transisi selesai kelas dilepas supaya transisi hover
   // kartu kembali seperti semula; anim-in sudah dicopot saat
@@ -2234,7 +2343,7 @@ function tampilkanGulirV201(el, urutan) {
   setTimeout(() => {
     el.classList.remove('gulir-siap', 'gulir-tampil');
     el.style.transitionDelay = '';
-  }, 900);
+  }, 1250); // v2.04 sesudah transisi .7 dtk + jeda maks 280ms
 }
 function siapkanAnimasiGulirV201(akar) {
   try {
@@ -2250,7 +2359,7 @@ function siapkanAnimasiGulirV201(akar) {
             tampilkanGulirV201(e.target, urutan++);
           }
         }
-      }, { rootMargin: '0px 0px -8% 0px', threshold: 0.05 });
+      }, { rootMargin: '0px 0px -12% 0px', threshold: 0.05 }); // v2.04 pemicu lebih dalam supaya geraknya terlihat
       if (window.matchMedia && !GULIR_MQ_V201) {
         GULIR_MQ_V201 = matchMedia('(prefers-reduced-motion: reduce)');
         const saatBerubah = (ev) => {
@@ -2266,6 +2375,7 @@ function siapkanAnimasiGulirV201(akar) {
       if (el.dataset.gulirV201) return;
       el.dataset.gulirV201 = '1';
       if (el.classList.contains('loading-logo')) return;
+      if (el.classList.contains('kartu-skeleton')) return; // v2.04 — siluet skeleton tidak ikut animasi gulir
       if (el.querySelector(':scope > .skeleton')) return;
       if (el.parentElement && el.parentElement.closest('.card, .stat')) return;
       // Hanya kartu yang sepenuhnya di bawah layar yang disiapkan;
@@ -2298,7 +2408,7 @@ function siapkanAnimasiGulirV201(akar) {
 async function show(view, arg, opts) {
   const klikMenu = !!(opts && opts.menu);
   const sesi = (ME && LOADING_HIDDEN && (klikMenu || view !== CUR_VIEW))
-    ? tampilkanLoadingMenu() : null;
+    ? tampilkanLoadingMenu(skeletonJenisMenu(view, arg)) : null;
   try { return await showIsi(view, arg, opts); }
   finally { if (sesi) selesaiLoadingMenu(sesi); }
 }
@@ -2378,42 +2488,42 @@ async function showIsi(view, arg, opts) {
   // v1.78 — tegaskan paling atas sesudah konten lama diganti, supaya
   // perubahan tinggi konten tidak menyisakan posisi lama.
   if (scrollPulih === null) scrollKeAtasInstant();
-  if (view === 'dashboard') { setPage('Beranda', ''); v.innerHTML = skeleton(3); await renderDashboard(v); return; }
-  if (view === 'klien') { setPage('Daftar Klien', 'Daftar klien — registrasi lewat menu Registrasi'); v.innerHTML = skeleton(3); await renderKlien(v); return; }
-  if (view === 'perbaikan') { setPage('Data Perlu Perbaikan', 'Baris impor untuk diverifikasi'); v.innerHTML = skeleton(3); await renderPerbaikan(v); return; }
-  if (view === 'registrasi') { if (arg) { setPage('Detail Registrasi', 'Registrasi, klien, penjamin & layanan'); v.innerHTML = skeleton(3); await renderRegistrasiDetail(v, arg); return; } setPage('Registrasi', 'Antrean penerimaan & penunjukan PK'); v.innerHTML = skeleton(3); await renderRegistrasi(v); return; }
-  if (view === 'registrasi-wizard') { setPage('Wizard Registrasi', 'Data Klien → Penjamin → Assign Layanan + Penunjukan PK'); v.innerHTML = skeleton(3); await renderRegWizard(v, arg); return; }
-  if (view === 'tugas-saya') { setPage('Tugas Saya', 'Tugas Anda'); v.innerHTML = skeleton(3); await renderTugasSaya(v); return; }
-  if (view === 'tugas-pk') { setPage('Tugas PK', 'Penugasan & pengalihan tugas'); v.innerHTML = skeleton(3); await renderTugasPK(v); return; }
+  if (view === 'dashboard') { setPage('Beranda', ''); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderDashboard(v); return; }
+  if (view === 'klien') { setPage('Daftar Klien', 'Daftar klien — registrasi lewat menu Registrasi'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderKlien(v); return; }
+  if (view === 'perbaikan') { setPage('Data Perlu Perbaikan', 'Baris impor untuk diverifikasi'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderPerbaikan(v); return; }
+  if (view === 'registrasi') { if (arg) { setPage('Detail Registrasi', 'Registrasi, klien, penjamin & layanan'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderRegistrasiDetail(v, arg); return; } setPage('Registrasi', 'Antrean penerimaan & penunjukan PK'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderRegistrasi(v); return; }
+  if (view === 'registrasi-wizard') { setPage('Wizard Registrasi', 'Data Klien → Penjamin → Assign Layanan + Penunjukan PK'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderRegWizard(v, arg); return; }
+  if (view === 'tugas-saya') { setPage('Tugas Saya', 'Tugas Anda'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderTugasSaya(v); return; }
+  if (view === 'tugas-pk') { setPage('Tugas PK', 'Penugasan & pengalihan tugas'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderTugasPK(v); return; }
   if (view === 'profil') { await profil(arg); return; }
-  if (view === 'litmas') { setPage('Litmas', 'Daftar Litmas'); v.innerHTML = skeleton(3); await renderLitmas(v); return; }
-  if (view === 'pendampingan') { setPage('Pendampingan Anak', 'Pendampingan anak di Kepolisian, Kejaksaan, dan Pengadilan'); v.innerHTML = skeleton(3); await renderPendampingan(v); return; }
-  if (view === 'anev') { setPage('Anev — Pemeriksaan Litmas', 'Pemeriksaan Litmas oleh pemeriksa sebelum Sidang TPP'); v.innerHTML = skeleton(3); await renderAnev(v); return; }
+  if (view === 'litmas') { setPage('Litmas', 'Daftar Litmas'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderLitmas(v); return; }
+  if (view === 'pendampingan') { setPage('Pendampingan Anak', 'Pendampingan anak di Kepolisian, Kejaksaan, dan Pengadilan'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderPendampingan(v); return; }
+  if (view === 'anev') { setPage('Anev — Pemeriksaan Litmas', 'Pemeriksaan Litmas oleh pemeriksa sebelum Sidang TPP'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderAnev(v); return; }
   if (view === 'sidang') {
-    if (arg !== undefined && arg !== null && arg !== '' && arg !== 'antrean' && arg !== 'jadwal') { setPage('Sidang TPP', 'Peserta, keputusan & berita acara'); v.innerHTML = skeleton(3); await renderSidangDetail(v, arg); return; }
+    if (arg !== undefined && arg !== null && arg !== '' && arg !== 'antrean' && arg !== 'jadwal') { setPage('Sidang TPP', 'Peserta, keputusan & berita acara'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderSidangDetail(v, arg); return; }
     const tabSidang = arg === 'jadwal' ? 'jadwal' : 'antrean'; // klik menu = tab Antrean (tab pertama)
     setPage('Sidang TPP', tabSidang === 'jadwal' ? 'Jadwal & Hasil — jadwal, peserta & keputusan' : 'Antrean — Layak anev, belum terdaftar ke jadwal');
-    v.innerHTML = skeleton(3); await renderSidang(v, tabSidang); return;
+    v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderSidang(v, tabSidang); return;
   }
-  if (view === 'alur') { if (arg) { setPage('Alur Kasus', 'Linimasa otomatis usulan → registrasi → surat tugas → anev → sidang TPP → pengiriman Srikandi → selesai'); v.innerHTML = skeleton(3); await renderAlurDetail(v, arg); return; } setPage('Monitoring', 'Alur layanan, beban kasus PK & butuh perhatian'); v.innerHTML = skeleton(3); await renderMonitoring(v); return; }
-  if (view === 'monitoring') { setPage('Monitoring', 'Alur layanan, beban kasus PK & butuh perhatian'); v.innerHTML = skeleton(3); await renderMonitoring(v); return; }
-  if (view === 'peta') { setPage('Peta Sebaran Klien', 'Klien aktif per kecamatan & kelurahan'); v.innerHTML = skeleton(3); await renderPeta(v); return; }
-  if (view === 'bimker') { setPage('Bimbingan Kerja', 'Asesmen, program & mitra'); v.innerHTML = skeleton(3); await renderBimker(v); return; }
-  if (view === 'pembimbingan') { setPage('Pembimbingan', 'Jadwal Pembimbingan, catatan & evaluasi'); v.innerHTML = skeleton(3); await renderPembimbingan(v); return; }
-  if (view === 'izin') { if (arg) { setPage('Detail Izin', 'Dokumen & pengawasan'); v.innerHTML = skeleton(3); await renderIzinDetail(v, arg); return; } setPage('Izin Luar Kota/Negeri', 'Permohonan & pengawasan izin'); v.innerHTML = skeleton(3); await renderIzin(v); return; }
-  if (view === 'pengawasan') { setPage('Pengawasan', 'Pengawasan berkala & insidentil'); v.innerHTML = skeleton(3); await renderPengawasan(v); return; }
-  if (view === 'tahap') { setPage('Fase Pembimbingan & Penilaian Ulang', 'Fase pembimbingan, klasifikasi & matriks pengakhiran'); v.innerHTML = skeleton(3); await renderTahap(v); return; }
-  if (view === 'kelompok') { if (arg) { setPage('Detail Kelompok Layanan Bimbingan Integrasi', 'Anggota & rapat berkala'); v.innerHTML = skeleton(3); await renderKelompokDetail(v, arg); return; } setPage('Kelompok Layanan Bimbingan Integrasi', 'Pengawasan berbasis masyarakat'); v.innerHTML = skeleton(3); await renderKelompok(v); return; }
-  if (view === 'pelanggaran') { setPage('Pelanggaran & Pencabutan', 'Pelanggaran, pelanggar berulang & usulan pencabutan'); v.innerHTML = skeleton(3); await renderPelanggaran(v); return; }
-  if (view === 'laporan') { setPage('Laporan & Statistik', 'Rekap bulanan'); v.innerHTML = skeleton(3); await renderLaporan(v); return; }
-  if (view === 'agenda') { setPage('Agenda & Pengingat', 'Litmas, jadwal, sidang & akhir bimbingan'); v.innerHTML = skeleton(3); await renderAgenda(v); return; }
-  if (view === 'referensi') { setPage('Referensi', ''); v.innerHTML = skeleton(3); await renderReferensi(v); return; }
-  if (view === 'users') { setPage('Manajemen User', 'Akun, peran, seksi lengkap & jabatan struktural'); v.innerHTML = skeleton(3); await renderUsers(v); return; }
-  if (view === 'hak-akses') { setPage('Hak Akses', 'Matriks Hak Akses menu × peran — beda dari Fungsi Tugas per user'); v.innerHTML = skeleton(3); await renderHakAkses(v); return; }
-  if (view === 'fungsi') { setPage('Fungsi Tugas', 'Fungsi tugas tambahan per user — beda dari Hak Akses menu per peran'); v.innerHTML = skeleton(3); await renderFungsi(v); return; }
-  if (view === 'admin-fonnte') { setPage('Admin Fonnte & Draft Sprint', 'Pengingat WhatsApp & draft sprint'); v.innerHTML = skeleton(3); await renderAdminFonnte(v); return; }
-  if (view === 'arsip') { setPage('Arsip Data', 'Data salah input yang diarsipkan'); v.innerHTML = skeleton(3); await renderArsip(v); return; }
-  if (view === 'audit-log') { setPage('Audit Log', 'Tracing perubahan semua user'); v.innerHTML = skeleton(3); await renderAuditLog(v); return; }
+  if (view === 'alur') { if (arg) { setPage('Alur Kasus', 'Linimasa otomatis usulan → registrasi → surat tugas → anev → sidang TPP → pengiriman Srikandi → selesai'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderAlurDetail(v, arg); return; } setPage('Monitoring', 'Alur layanan, beban kasus PK & butuh perhatian'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderMonitoring(v); return; }
+  if (view === 'monitoring') { setPage('Monitoring', 'Alur layanan, beban kasus PK & butuh perhatian'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderMonitoring(v); return; }
+  if (view === 'peta') { setPage('Peta Sebaran Klien', 'Klien aktif per kecamatan & kelurahan'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderPeta(v); return; }
+  if (view === 'bimker') { setPage('Bimbingan Kerja', 'Asesmen, program & mitra'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderBimker(v); return; }
+  if (view === 'pembimbingan') { setPage('Pembimbingan', 'Jadwal Pembimbingan, catatan & evaluasi'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderPembimbingan(v); return; }
+  if (view === 'izin') { if (arg) { setPage('Detail Izin', 'Dokumen & pengawasan'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderIzinDetail(v, arg); return; } setPage('Izin Luar Kota/Negeri', 'Permohonan & pengawasan izin'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderIzin(v); return; }
+  if (view === 'pengawasan') { setPage('Pengawasan', 'Pengawasan berkala & insidentil'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderPengawasan(v); return; }
+  if (view === 'tahap') { setPage('Fase Pembimbingan & Penilaian Ulang', 'Fase pembimbingan, klasifikasi & matriks pengakhiran'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderTahap(v); return; }
+  if (view === 'kelompok') { if (arg) { setPage('Detail Kelompok Layanan Bimbingan Integrasi', 'Anggota & rapat berkala'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderKelompokDetail(v, arg); return; } setPage('Kelompok Layanan Bimbingan Integrasi', 'Pengawasan berbasis masyarakat'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderKelompok(v); return; }
+  if (view === 'pelanggaran') { setPage('Pelanggaran & Pencabutan', 'Pelanggaran, pelanggar berulang & usulan pencabutan'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderPelanggaran(v); return; }
+  if (view === 'laporan') { setPage('Laporan & Statistik', 'Rekap bulanan'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderLaporan(v); return; }
+  if (view === 'agenda') { setPage('Agenda & Pengingat', 'Litmas, jadwal, sidang & akhir bimbingan'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderAgenda(v); return; }
+  if (view === 'referensi') { setPage('Referensi', ''); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderReferensi(v); return; }
+  if (view === 'users') { setPage('Manajemen User', 'Akun, peran, seksi lengkap & jabatan struktural'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderUsers(v); return; }
+  if (view === 'hak-akses') { setPage('Hak Akses', 'Matriks Hak Akses menu × peran — beda dari Fungsi Tugas per user'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderHakAkses(v); return; }
+  if (view === 'fungsi') { setPage('Fungsi Tugas', 'Fungsi tugas tambahan per user — beda dari Hak Akses menu per peran'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderFungsi(v); return; }
+  if (view === 'admin-fonnte') { setPage('Admin Fonnte & Draft Sprint', 'Pengingat WhatsApp & draft sprint'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderAdminFonnte(v); return; }
+  if (view === 'arsip') { setPage('Arsip Data', 'Data salah input yang diarsipkan'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderArsip(v); return; }
+  if (view === 'audit-log') { setPage('Audit Log', 'Tracing perubahan semua user'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderAuditLog(v); return; }
 }
 
 /* ---------- Dashboard ---------- */
@@ -3048,7 +3158,7 @@ async function profil(id) {
   const mySeq = NAV_SEQ; // v1.20.3 — token navigasi (profil dipanggil dari show('profil') atau situs re-render).
   setPage('Profil Klien 360', 'Ringkasan & timeline klien');
   const v = $('#appView');
-  v.innerHTML = skeleton(3);
+  v.innerHTML = skeleton(3, false, 'profil');
   try { CUR_KLIEN = await api('/api/klien/' + id); window._klienId = id; }
   catch (e) { v.innerHTML = `<div class="alert">Gagal memuat profil: ${esc(e.message)}</div><p><button class="ghost" onclick="show('klien', undefined, {kembali:true})">← Kembali ke daftar klien</button></p>`; return; }
   try { CUR_KLIEN.pelimpahan = await api('/api/klien/' + id + '/pelimpahan'); } catch (e) { CUR_KLIEN.pelimpahan = CUR_KLIEN.pelimpahan || []; }
@@ -5999,7 +6109,7 @@ async function tutupBukaPendaftaran(sidangId, aksi) {
 }
 async function renderSidangDetail(v, id) {
   SIDANG_DETAIL_ID = id;
-  v.innerHTML = skeleton(3);
+  v.innerHTML = skeleton(3, false, 'detail');
   // v1.78 — segarkan fungsi tugas: Operator TPP yang baru diberi
   // fungsi oleh Admin TU saat sesi berjalan langsung melihat
   // tombol Submit Keputusan tanpa login ulang (FUNGSI_SAYA lama
@@ -8876,9 +8986,20 @@ async function togglePenjaminStatus(kid, pid, curStatus) {
 // Fayhsa), tetapi tidak terasa macet: hideLoadingOverlay() yang
 // dipanggil lebih awal (sesi/dashboard sudah siap) ditunda
 // sampai minimum itu, dan failsafe tetap memaksa hilang pada
-// 5 detik. Selama overlay tampil, animasi masuk login ditahan
-// (kelas body.loading-awal di index.html/style.css) dan baru
-// jalan begitu overlay hilang. Reduced-motion: tanpa partikel,
+// 5 detik. v2.04: animasi masuk login TIDAK lagi sekadar
+// di-pause (animation-play-state) selagi overlay tampil —
+// cara itu membuat urutan masuk mulai berjalan bersamaan
+// dengan fade overlay (600ms pertama tertutup overlay yang
+// memudar) dan habis diam-diam selagi login tersembunyi
+// (sesi masih aktif -> masuk aplikasi -> login ditampilkan
+// lagi tanpa animasi; keluhan Fayhsa 18 Des 2026). Sekarang
+// urutan masuk digerbang kelas .anim-masuk-jalan yang baru
+// dipasang putarAnimasiMasukAuthV204() SESUDAH overlay
+// benar-benar hilang (fade selesai), dan diputar ulang tiap
+// login/ganti password ditampilkan lagi. Selama menunggu,
+// shell ber-.anim-masuk-siap (bar/kutipan/kartu tak terlihat,
+// gedung tetap terlihat selagi overlay memudar).
+// Reduced-motion: tanpa partikel,
 // logo statis + shine disembunyikan (CSS), dan TANPA tampil
 // minimum — overlay hilang begitu siap.
 const LOADING_MIN_V203 = 3400;
@@ -8927,6 +9048,26 @@ function initLoadingOverlay() {
   mulaiPartikelLoading();
   setTimeout(hideLoadingOverlay, 5000);
 }
+// v2.04 — putar (ulang) urutan masuk shell auth (login/ganti
+// password): lepas kelas jalan + paksa reflow supaya animasi
+// mulai dari nol, lalu pasang lagi. Dipanggil hanya saat shell
+// benar-benar terlihat: sesudah overlay awal hilang total,
+// saat sesi berakhir kembali ke login, dan saat ganti password
+// ditampilkan sesudah overlay hilang. Isian tetap bisa diklik
+// selama animasi (hanya opacity/transform, tanpa pointer-events).
+function putarAnimasiMasukAuthV204(el) {
+  if (!el || !el.classList) return;
+  const kartu = el.querySelector ? el.querySelector('.kartu') : null;
+  if (kartu) kartu.classList.remove('goyang', 'tanpa-anim-masuk');
+  el.classList.remove('anim-masuk-jalan');
+  void el.offsetWidth; /* reflow: animasi berikutnya mulai dari awal */
+  el.classList.remove('anim-masuk-siap');
+  el.classList.add('anim-masuk-jalan');
+}
+function putarAnimasiMasukAuthTerlihatV204() {
+  document.querySelectorAll('.auth-v8:not(.hidden)')
+    .forEach(el => putarAnimasiMasukAuthV204(el));
+}
 function hideLoadingOverlay() {
   if (LOADING_HIDDEN) return;
   const diam = window.matchMedia
@@ -8942,9 +9083,18 @@ function hideLoadingOverlay() {
   berhentiPartikelLoading();
   if (document.body) document.body.classList.remove('loading-awal');
   const ov = document.getElementById('loadingOverlay');
-  if (!ov) return;
+  if (!ov) { putarAnimasiMasukAuthTerlihatV204(); return; }
   ov.classList.add('hide');
-  setTimeout(() => ov.classList.add('gone'), 650);
+  // v2.04 — urutan masuk login baru dimulai sesudah fade overlay
+  // selesai (650ms), bukan bersamaan dengannya, supaya seluruh
+  // urutan (bar atas -> kutipan -> kartu -> logo -> isian ->
+  // tombol) terlihat penuh tanpa tertutup overlay memudar.
+  // Bila login sudah tersembunyi (sesi aktif, sudah di aplikasi)
+  // tidak ada yang diputar; nanti login tampil lagi diputar ulang.
+  setTimeout(() => {
+    ov.classList.add('gone');
+    putarAnimasiMasukAuthTerlihatV204();
+  }, 650);
 }
 /* ---------- v1.90 — pan gedung login layout v8 ----------
    Persis preview v8: foto gedung (1374x656) full layar, sapuan
@@ -9063,7 +9213,7 @@ initLoadingOverlay();
   } catch (e) { /* logo bawaan tetap tampil */ }
   try {
     const d = await api('/api/me'); ME = d.user;
-    if (ME.must_change_password) { $('#loginView').classList.add('hidden'); $('#changePwView').classList.remove('hidden'); hideLoadingOverlay(); }
+    if (ME.must_change_password) { $('#loginView').classList.add('hidden'); $('#changePwView').classList.remove('hidden'); hideLoadingOverlay(); if (LOADING_HIDDEN) putarAnimasiMasukAuthV204($('#changePwView')); }
     else start();
   } catch (e) { /* tetap di halaman login */ hideLoadingOverlay(); }
 })();

@@ -34,7 +34,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.03';"));
+  && app.includes("const APP_VERSION = 'v2.04';"));
 cek('definisi v1.80 di AGENTS.md sesudah v1.79, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.80') > agents.indexOf('## Definisi v1.79')
   && agents.indexOf('## Definisi v1.80') < agents.indexOf('## Sebelum push'));
@@ -54,7 +54,7 @@ cek('overlay hilang di finally (konten siap/gagal), durasi min + maks',
 cek('kartu overlay sama seperti skeleton dashboard',
   // v1.81: satu sumber skeleton(3, true) — kartu particle +
   // skeleton di bawahnya, markup MONALISA/progress cukup sekali.
-  app.includes('ov.innerHTML = skeleton(3, true);')
+  app.includes("ov.innerHTML = skeleton(3, true, jenis || 'umum');") // v2.04 berjenis section menu
   && app.includes("kartuOverlay ? ' menu-loading-kartu' : ''")
   && (app.match(/<b>MONALISA<\/b><p>Memuat data…<\/p>/g) || []).length === 1
   && (app.match(/class="loading-progress"/g) || []).length === 1);
@@ -65,7 +65,7 @@ cek('sesi berakhir menyembunyikan overlay menu',
 cek('CSS overlay tidak menghalangi, di bawah modal, cetak disembunyikan',
   // v1.81: posisi pindah dari tengah layar (inset:0 + place-items
   // center) ke atas area konten seperti skeleton dashboard.
-  css180.includes('#menuLoading{position:fixed;top:100px;left:calc(228px + 28px);')
+  css180.includes('#menuLoading{position:fixed;top:70px;left:228px;bottom:0;') // v2.04 sehalaman konten
   && !css180.includes('#menuLoading{position:fixed;inset:0')
   && css180.includes('pointer-events:none;')
   && css180.includes('transition:opacity .18s ease,visibility .18s}')
