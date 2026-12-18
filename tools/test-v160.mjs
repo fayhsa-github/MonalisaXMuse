@@ -36,9 +36,9 @@ const SHA_LOGO_CONTOH = 'a752e722ac7a69fa5ef0b7db6d0105b5b30d0adfc1be6c526bbdfc7
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v2.01',
+cek('APP_VERSION tepat satu definisi = v2.02',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.01';"));
+  && app.includes("const APP_VERSION = 'v2.02';"));
 cek('definisi v1.60 animasi logo brand ada di AGENTS.md, oval batal',
   agents.includes('## Definisi v1.60 — Animasi Logo Brand Loading/Login')
   && agents.includes('logo TIDAK oval'));
@@ -100,7 +100,7 @@ cek('failsafe overlay 5 detik + hideLoadingOverlay tetap',
 
 console.log('== Login/ganti password logo putih di chip kartu v8 (v1.90) ==');
 cek('login + ganti password: 2 logo-mark-putih, tanpa logo-mark.svg di index',
-  hitung(idx, '<div class="logo-chip"><img src="logo-mark-putih.svg"') === 2
+  hitung(idx, '<div class="logo-chip"><svg class="cincin-logo"') === 2 && hitung(idx, '<img src="logo-mark-putih.svg" alt="Logo MONALISA"></div>') === 2
   && !idx.includes('src="logo-mark.svg"'));
 cek('kartu login kaca v8 + brand MONALISA (v1.90, panel navy lama dibuang)',
   css.includes('.auth-v8 .kartu{') && css.includes('backdrop-filter:blur(18px) saturate(1.35)')

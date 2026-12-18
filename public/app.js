@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.01';
+const APP_VERSION = 'v2.02';
 /* v1.88 — Mode gelap/terang. Pilihan tersimpan per perangkat/browser
    (localStorage 'monalisa-tema'); belum pernah memilih = ikut
    preferensi sistem, termasuk bila sistem berubah selagi aplikasi
@@ -778,8 +778,26 @@ async function login() {
     ME = d.user;
     if (ME.must_change_password) { $('#loginView').classList.add('hidden'); $('#changePwView').classList.remove('hidden'); hideLoadingOverlay(); }
     else start();
-  } catch (e) { $('#loginMsg').innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; }
+  } catch (e) { $('#loginMsg').innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; goyangKartuLoginV202(); }
   finally { if (btn) { btn.disabled = false; btn.innerHTML = 'Masuk Aplikasi ' + PANAH_LOGIN_V190; } }
+}
+// v2.02 — goyang halus kartu login saat login gagal (preview animasi
+// login). Murni tampilan: pesan error + alur login tidak berubah.
+// Sesudah goyang selesai kartu ditandai tanpa-anim-masuk supaya
+// animasi masuk tidak terulang; reduced-motion = tidak goyang.
+function goyangKartuLoginV202() {
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const kartu = document.querySelector('#loginView .kartu');
+  if (!kartu) return;
+  kartu.classList.remove('goyang');
+  void kartu.offsetWidth; /* mulai ulang goyangan pada gagal berikutnya */
+  kartu.classList.add('goyang');
+  kartu.addEventListener('animationend', function selesai(ev) {
+    if (ev.animationName !== 'goyangV202') return;
+    kartu.classList.remove('goyang');
+    kartu.classList.add('tanpa-anim-masuk');
+    kartu.removeEventListener('animationend', selesai);
+  });
 }
 const EYE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
 const EYE_OFF_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/></svg>';
@@ -8906,7 +8924,8 @@ function hideLoadingOverlay() {
    mulai pas kata MIGRASI di tepi kiri layar (area di kirinya tidak
    pernah diambil) bergerak ke kanan sampai ujung kanan tulisan
    fasad di tengah layar, tahan, kembali, tahan, ulang. Kecepatan
-   adaptif dari jarak sapuan (26-60 dtk satu arah), ayunan vertikal
+   adaptif dari jarak sapuan (14-32 dtk satu arah sejak v2.02,
+   dipercepat dari 26-60 dtk atas koreksi Fayhsa), ayunan vertikal
    + napas zoom halus ala drone, easeInOutSine. Cahaya siang/malam
    murni CSS mengikuti toggle gelap/terang v1.88. Kontrol sapuan
    preview (Putar lagi/Pelan/Normal + label + progres) tidak
@@ -8924,7 +8943,7 @@ function mulaiPanGedungLoginV190() {
   const diam = window.matchMedia
     && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let W = 0, H = 0, limpahX = 0, limpahY = 0;
-  let xMulai = 0, xSelesai = 0, yTengah = 0, durasi = 36000;
+  let xMulai = 0, xSelesai = 0, yTengah = 0, durasi = 20000;
   const jepit = (v, min, maks) => Math.min(maks, Math.max(min, v));
   function ukur() {
     const vw = window.innerWidth, vh = window.innerHeight;
@@ -8944,7 +8963,7 @@ function mulaiPanGedungLoginV190() {
     xSelesai = jepit(vw / 2 - TULISAN.kanan * W, -limpahX, 0);
     yTengah = jepit(vh / 2 - TULISAN.tengahY * H, -limpahY, 0);
     const jarak = Math.abs(xSelesai - xMulai);
-    durasi = Math.max(26000, Math.min(60000, jarak / (vw * 0.016) * 1000));
+    durasi = Math.max(14000, Math.min(32000, jarak / (vw * 0.032) * 1000));
   }
   function gambar(p) { /* p: 0 = MIGRASI tepi kiri, 1 = ujung kanan tulisan di tengah */
     const e = 0.5 - 0.5 * Math.cos(Math.PI * p);

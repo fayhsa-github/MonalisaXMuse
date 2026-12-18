@@ -5548,6 +5548,49 @@ API/skema/data/perilaku selain animasi ini.
   paket; regresi relevan + kunci APP_VERSION test lama
   disesuaikan.
 
+## Definisi v2.02 — Animasi Masuk Login + Pan Gedung Dipercepat (APP_VERSION v2.02)
+Preview animasi login yang disetujui Fayhsa dipasang ke shell
+`.auth-v8` existing (login + ganti password), dengan dua koreksi
+persis Fayhsa: (1) transisi login TIDAK usah — overlay "Selamat
+datang di MONALISA" sesudah Masuk dan transisi sesudah login TIDAK
+dipasang, alur login/sesi/redirect persis existing; (2) gerakan
+gedung dipercepat lagi. Yang dipasang dari preview: urutan masuk
+bertahap (bar atas kementerian + toggle turun, eyebrow naik,
+kutipan PASTI dari kabur jadi jelas + garis emas kutipan tumbuh,
+kartu kaca masuk miring halus, logo pop + cincin segi enam emas
+digambar mengelilingi chip logo, judul/tagline/garis pemisah
+emas tumbuh, isian + tombol naik bergiliran, kilau tombol sekali
+di akhir urutan, catatan + kaki kartu menyusul), partikel cahaya
+halus melayang (12 titik, HP 7), isian fokus berbingkai emas +
+ikon ikut emas, tombol terangkat saat disentuh (panah bergeser,
+kilau menyapu, tekan sedikit mengecil), mata password mengecil
+saat ditekan, toggle tema berputar kecil saat disentuh, dan
+goyang halus kartu saat login gagal (pesan error persis existing;
+sesudah goyang animasi masuk tidak terulang). Elemen khusus
+preview lain tidak dipasang: badge preview, kontrol sapuan,
+label shot, bilah progres, toast contoh, tombol muat contoh.
+Layout v8 v1.90 dipertahankan persis: gedung full layar
+`public/gedung-login.jpg`, pan mulai pas kata MIGRASI di tepi
+kiri -> ujung kanan tulisan fasad di tengah -> tahan -> kembali,
+cahaya ikut toggle gelap blue-hour/terang siang, kutipan PASTI
+utuh, bar atas kementerian, logo M segi enam asli, form
+NIP/password + mata password + Lupa password + versi di kaki
+kartu. Hanya kecepatan pan yang berubah: durasi adaptif satu
+arah dari 26-60 dtk (jarak/(lebar layar x 0,016)) menjadi
+14-32 dtk (jarak/(lebar layar x 0,032), kira-kira dua kali
+lebih cepat; jeda tahan di ujung tetap 2,6 dtk, easeInOutSine +
+ayunan/napas zoom sama). Animasi ringan transform/opacity saja
+(blur kutipan sesaat 1,1 dtk), tanpa library/dependensi baru,
+`prefers-reduced-motion` mematikan semua animasi + transisi auth
+dan menyembunyikan partikel (pan gedung tetap diam di tengah).
+Murni tampilan: tanpa ubah server/API/skema/data/peran/sesi,
+login asli (NIP/password, error, session, redirect) tidak
+berubah perilakunya.
+`APP_VERSION` v2.01 -> v2.02 satu sumber. Tanpa Playwright.
+- Uji: `node tools/test-v202.mjs` — hasil persis di laporan
+  paket; regresi relevan + kunci APP_VERSION test lama dan
+  rumus durasi pan test-v190 disesuaikan.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

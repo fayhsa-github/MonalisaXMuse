@@ -22,9 +22,9 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION tepat satu definisi = v2.01',
+cek('APP_VERSION tepat satu definisi = v2.02',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.01';"));
+  && app.includes("const APP_VERSION = 'v2.02';"));
 cek('definisi v1.68 di AGENTS.md sebelum Sebelum push, akar tercatat',
   agents.indexOf('## Definisi v1.68') >= 0
   && agents.indexOf('## Definisi v1.68') < agents.indexOf('## Sebelum push')
