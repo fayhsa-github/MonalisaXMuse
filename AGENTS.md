@@ -5476,6 +5476,45 @@ scrim 35.
   paket; regresi relevan + kunci APP_VERSION test lama
   disesuaikan.
 
+## Definisi v2.00 — Label "Aktif Bimbingan" + "Belum Aktif Bimbingan" (APP_VERSION v2.00)
+Dua label tampilan keadaan klien diganti seragam supaya simetris
+(keputusan Fayhsa 18 Des 2026): yang sebelumnya "Sedang Dibimbing"
+menjadi **Aktif Bimbingan**, dan yang sebelumnya "Belum Dibimbing"
+menjadi **Belum Aktif Bimbingan** — di semua permukaan terlihat
+pengguna: Beranda (kartu + per kategori + legenda donut + batang
+stacked), filter/tooltip/badge Daftar Klien, Profil 360 (badge +
+cetak Laporan Klien + seksi pembimbingan/orientasi), Wilayah/Peta
+(kartu, tooltip poligon, tabel kecamatan/kelurahan, teks
+penjelasan), Buku Registrasi, Laporan & Statistik (baris + hint +
+header tabel + ringkasan keaktifan + cetak), picker konteks
+terdaftar + cek nama lama (lewat `keaktifan_label` server), Tugas
+PK/Monitoring (beban PK, alih PK), Izin, dan pesan error/toast
+server+UI yang menyebut keadaan itu. Frasa turunan label yang sama
+ikut diluruskan: "klien yang sedang dibimbing" dan "klien yang
+sedang dalam pembimbingan" menjadi "klien Aktif Bimbingan";
+"Sedang dalam Pembimbingan" tidak dipakai lagi sebagai label.
+Monitoring pipeline tahap tidak menampilkan label ini langsung,
+dan semuanya mengalir dari label yang sama
+(`LABEL_KEAKTIFAN_V152` di server + cermin tampilan app.js).
+Makna/status turunan/hitungan TIDAK berubah: Aktif Bimbingan =
+terdaftar pembimbingan (SK reintegrasi/penetapan hakim) dan
+pembimbingan berjalan; Belum Aktif Bimbingan = klien Litmas
+reintegrasi (PB/CB/CMB/Asimilasi) yang belum terdaftar
+pembimbingan di Bapas; nilai internal/enum API tetap `aktif` dan
+`belum_aktif`, yang berubah hanya label tampilan (termasuk kunci
+warna donut `KEAKTIFAN_WARNA` dan kunci legenda `byKeaktifan` yang
+memang adalah label tampil; identifier internal lama seperti
+`klienSedangDibimbing`/`klienSedangDibimbingUI` dipertahankan —
+bukan teks terlihat pengguna). Sisa frasa lama yang bukan label
+klien sekalian diluruskan maknanya: pengingat WhatsApp "belum
+aktif" dan "Peta wilayah belum tersedia". Penyebutan label lama di
+bagian riwayat AGENTS.md sebelum v2.00 adalah catatan sejarah;
+definisi aktif memakai istilah baru ini.
+`APP_VERSION` v1.99 -> v2.00 satu sumber. Tanpa Playwright.
+- Uji: `node tools/test-v200.mjs` — hasil persis di laporan
+  paket; regresi relevan + kunci APP_VERSION/label test lama
+  disesuaikan.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

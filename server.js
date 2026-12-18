@@ -2316,8 +2316,8 @@ migrateV152();
 // tanpa kolom/tombol manual), riwayat tetap utuh. Beda dari arsip
 // salah input v1.34 (arsip_pada, khusus ADMIN_TU, soft-delete).
 const LABEL_KEAKTIFAN_V152 = {
-  aktif: 'Sedang Dibimbing',
-  belum_aktif: 'Belum Dibimbing',
+  aktif: 'Aktif Bimbingan',
+  belum_aktif: 'Belum Aktif Bimbingan',
   berakhir: 'Berakhir — Arsip',
   litmas_saja: 'Litmas Saja',
 };
@@ -6186,7 +6186,7 @@ function bebasMurniSQL(k) {
 // v1.38 butir 1 — tahap akhir selesai = Berakhir di semua hitungan
 // (keputusan Fayhsa 13 Des 2026 10:26 WIB, pilihan a). Temuan uji:
 // 'Tahap Akhir (selesai) — 2023-03-25' sudah lewat tapi kedudukan
-// PASCA PB masih badge Aktif + 'Sedang dalam Pembimbingan' karena
+// PASCA PB masih badge Aktif + 'Aktif Bimbingan' karena
 // tgl_akhir kedudukan kosong. Tanggal tahap-akhir itu menjadi
 // tgl_akhir TURUNAN hanya untuk kedudukan yang cocok persis:
 // episode pembimbingan Aktif, tgl_akhir kosong, satu-satunya
@@ -6426,7 +6426,7 @@ function arsipBerakhirDariKeaktifan(keaktifan) { return keaktifan === 'berakhir'
 // 14 Des 2026): klien yang belum terdaftar layanan pembimbingan
 // BELUM BISA dilakukan pengawasan, pencabutan, Bimker, program
 // pembimbingan/pengawasan, izin luar kota/luar negeri, dan
-// sejenisnya. Hanya klien Sedang Dibimbing (klienAktifSQL:
+// sejenisnya. Hanya klien Aktif Bimbingan (klienAktifSQL:
 // terdaftar berdasar hukum SK reintegrasi/penetapan hakim +
 // episode pembimbingan berjalan, definisi v1.28/v1.52) yang
 // lolos. Litmas dan Pendampingan TIDAK ikut gerbang ini (layanan
@@ -6447,7 +6447,7 @@ function gerbangTerdaftarPembimbingan(klienId, aksi) {
   if (klienSedangDibimbing(klienId)) return null;
   return {
     status: 409,
-    error: `Klien ini belum terdaftar layanan pembimbingan aktif — ${aksi} hanya untuk klien yang sedang dalam pembimbingan. Registrasi pembimbingan dulu berdasarkan SK reintegrasi/penetapan hakim, baru ${aksi} dapat dilakukan.`,
+    error: `Klien ini belum terdaftar layanan pembimbingan aktif — ${aksi} hanya untuk klien Aktif Bimbingan. Registrasi pembimbingan dulu berdasarkan SK reintegrasi/penetapan hakim, baru ${aksi} dapat dilakukan.`,
   };
 }
 function tolakBelumTerdaftar(res, klienId, aksi) {
@@ -6481,10 +6481,10 @@ function bolehKelolaFotoKlienV159(user, k) {
   return adalahBagianRegistrasi(user) || pkDitugaskanKlienV159(user, k);
 }
 // Nomor HP: hanya konteks pembimbingan aktif. PK penanggung jawab =
-// klien Sedang Dibimbing (v1.28/v1.52) DAN (episode pembimbingan
+// klien Aktif Bimbingan (v1.28/v1.52) DAN (episode pembimbingan
 // berjalan ber-pk_id user ini ATAU caseload klien.pk_id user ini).
 // Litmas saja / Berakhir / PK lain ditolak server; Bagian Registrasi
-// dan Admin TU boleh memperbarui nomor klien yang sedang dibimbing.
+// dan Admin TU boleh memperbarui nomor klien Aktif Bimbingan.
 function pkPenanggungJawabPembimbinganV159(user, k) {
   if (!user || !k || user.peran !== 'PK') return false;
   if (!klienSedangDibimbing(k.id)) return false;
@@ -6512,9 +6512,9 @@ function bolehUpdateNoHpKlienV159(user, k) {
 // (Kepala/Kasi/Kasubsi Registrasi/Admin TU, Kasi/Kasubsi tetap
 // se-seksi seperti getKlienFor); PK lain — termasuk PK yang hanya
 // ditunjuk di Litmas/Pendampingan klien ini — bukan penanggung
-// jawab pembimbingannya dan ditolak server. Gerbang Sedang
-// Dibimbing tetap terpisah sesudahnya (409), jadi PK penanggung
-// jawab klien yang belum dibimbing menerima 409, bukan 403.
+// jawab pembimbingannya dan ditolak server. Gerbang Aktif
+// Bimbingan tetap terpisah sesudahnya (409), jadi PK penanggung
+// jawab klien yang belum aktif bimbingan menerima 409, bukan 403.
 function bolehPengakhiranV197(user, k) {
   if (!user || !k || k === 'forbidden') return false;
   if (k.arsip_pada && user.peran !== 'ADMIN_TU') return false;
@@ -7885,7 +7885,7 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   // hitungan Beranda muncul tepat pada tanggal pengingat yang sama
   // dengan Agenda/Profil 360.
   const tglH7HariIni = db.prepare("SELECT date('now','localtime') d").get().d;
-  const pengakhiranH7 = barisAktif.filter(r => { // v1.93 hanya Sedang Dibimbing, arsip Berakhir keluar
+  const pengakhiranH7 = barisAktif.filter(r => { // v1.93 hanya Aktif Bimbingan, arsip Berakhir keluar
     if (r.tgl_akhir === null || r.tgl_akhir === undefined) return false;
     if (String(r.tgl_akhir).slice(0, 10) < tglH7HariIni) return false;
     const tglH7 = tanggalPengingatH7(r.tgl_akhir);
@@ -8539,8 +8539,8 @@ app.get('/api/klien', requireAuth, (req, res) => {
   // dibimbing DAN bukan bebas murni.
   // TANPA nilai 'peralihan' (Q1).
   // v1.58 — picker konteks pengawasan/pencabutan/Bimker/izin/program
-  // pembimbingan-pengawasan: server HANYA menampilkan klien Sedang
-  // Dibimbing (terdaftar pembimbingan aktif); Litmas saja dan
+  // pembimbingan-pengawasan: server HANYA menampilkan klien Aktif
+  // Bimbingan (terdaftar pembimbingan aktif); Litmas saja dan
   // Berakhir tidak muncul. Scope caseload/seksi di atas tetap.
   const konteksTerdaftar = req.query.konteks === 'terdaftar_pembimbingan';
   // v1.93 — arsip Berakhir otomatis: daftar kerja DEFAULT hanya
@@ -8596,7 +8596,7 @@ app.get('/api/klien', requireAuth, (req, res) => {
               WHERE t159.klien_id=k.id AND t159.created_at > r.created_at
                 AND (t159.kedudukan_id IS NOT NULL OR t159.litmas_id IS NOT NULL))))))`;
   if (konteksTerdaftar) {
-    // Klien Sedang Dibimbing tetap tampil di picker konteks ini walau
+    // Klien Aktif Bimbingan tetap tampil di picker konteks ini walau
     // ada registrasi episode lain yang masih berjalan (mis. Litmas
     // perkara baru) — yang disaring hanya keaktifannya.
   } else if (req.query.antrean === '1') {
@@ -9326,7 +9326,7 @@ function klienDetail(k, user) {
     boleh_upload_foto: user ? bolehKelolaFotoKlienV159(user, k) : false,
     boleh_update_no_hp: user ? bolehUpdateNoHpKlienV159(user, k) : false,
     // v1.91 — tombol Alihkan ke PK Lain di Profil 360: hanya Bagian
-    // Registrasi/Admin TU dan hanya klien Sedang Dibimbing (gerbang
+    // Registrasi/Admin TU dan hanya klien Aktif Bimbingan (gerbang
     // sesungguhnya di POST /api/klien/:id/alih-pk).
     boleh_alih_pk: !!(user && adalahBagianRegistrasi(user) && !k.arsip_pada
       && klienKeaktifan(k.id) === 'aktif'),
@@ -9372,7 +9372,7 @@ function klienDetail(k, user) {
       .map(r => ({ ...r, jenis_label: labelJenisPendampingan(r.jenis) })),
     // v1.52 — Profil: satu daftar Jadwal Pembimbingan turunan+manual
     // (turunan sekitar 45 hari lalu s.d. 45 hari depan untuk klien
-    // Sedang Dibimbing; manual bulan itu menutupi turunannya).
+    // Aktif Bimbingan; manual bulan itu menutupi turunannya).
     jadwal: (() => {
       const manual = db.prepare('SELECT * FROM jadwal WHERE klien_id=? ORDER BY tanggal').all(id)
         .map(j => ({ ...j, turunan: 0 }));
@@ -9403,7 +9403,7 @@ app.get('/api/klien/saran-nama', requireAuth, (req, res) => {
   if (q.length < 3) return res.json({ saran: [] });
   const s = klienAksesScope(req.user);
   // v1.58 — saran picker konteks terdaftar_pembimbingan disaring
-  // server sama seperti /api/klien: hanya Sedang Dibimbing.
+  // server sama seperti /api/klien: hanya Aktif Bimbingan.
   const konteksTerdaftar = req.query.konteks === 'terdaftar_pembimbingan';
   const semua = db.prepare(`SELECT k.id, k.nama, k.no_registrasi, k.no_register_lama, k.kategori, k.pk_id FROM klien k WHERE ${s.where}${konteksTerdaftar ? ` AND ${klienAktifSQL('k')}` : ''}`).all(...s.params);
   const fuse = new Fuse(semua, { keys: [{ name: 'nama', weight: 0.7 }, { name: 'no_registrasi', weight: 0.15 }, { name: 'no_register_lama', weight: 0.15 }], threshold: 0.4, ignoreLocation: true, minMatchCharLength: 2, includeScore: true });
@@ -9632,10 +9632,10 @@ app.put('/api/klien/:id/no-hp', requireAuth, (req, res) => {
   if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
   if (k === 'forbidden') return res.status(403).json({ error: 'Klien ini bukan beban kasus Anda / bukan seksi Anda' });
   if (!klienSedangDibimbing(k.id)) {
-    return res.status(409).json({ error: 'Nomor HP hanya diperbarui pada konteks pembimbingan aktif — klien ini belum/tidak lagi Sedang Dibimbing (Litmas saja atau Berakhir tidak bisa diperbarui lewat jalur ini)' });
+    return res.status(409).json({ error: 'Nomor HP hanya diperbarui pada konteks pembimbingan aktif — klien ini belum/tidak lagi Aktif Bimbingan (Litmas saja atau Berakhir tidak bisa diperbarui lewat jalur ini)' });
   }
   if (!bolehUpdateNoHpKlienV159(req.user, k)) {
-    return res.status(403).json({ error: 'Nomor HP klien yang sedang dibimbing hanya diperbarui PK penanggung jawab pembimbingannya, atau Bagian Registrasi/Admin TU' });
+    return res.status(403).json({ error: 'Nomor HP klien Aktif Bimbingan hanya diperbarui PK penanggung jawab pembimbingannya, atau Bagian Registrasi/Admin TU' });
   }
   const baru = String((req.body || {}).no_hp ?? '').trim().replace(/[\s.()-]/g, '');
   if (!/^\+?\d{8,15}$/.test(baru)) {
@@ -9692,11 +9692,11 @@ app.put('/api/klien/:id/pk', requireAuth, requireRegistrasi(), (req, res) => { /
   // Penunjukan PK & Tugas (atau alih tugas resmi di menu Tugas PK
   // untuk tugas yang sudah berjalan) — satu fungsi menulis
   // konsisten data/tugas/surat/pengingat ke PK yang sama.
-  return res.status(400).json({ error: 'Penunjukan PK hanya lewat wizard Registrasi (langkah Penunjukan PK & Tugas) supaya tugas, surat, dan pengingatnya terbentuk untuk PK yang sama. Klien yang sedang dibimbing dialihkan ke PK lain dari tombol Alihkan ke PK Lain di Profil Klien 360; tugas yang sudah berjalan juga bisa dialihkan di menu Tugas PK.' }); // v1.91
+  return res.status(400).json({ error: 'Penunjukan PK hanya lewat wizard Registrasi (langkah Penunjukan PK & Tugas) supaya tugas, surat, dan pengingatnya terbentuk untuk PK yang sama. Klien Aktif Bimbingan dialihkan ke PK lain dari tombol Alihkan ke PK Lain di Profil Klien 360; tugas yang sudah berjalan juga bisa dialihkan di menu Tugas PK.' }); // v1.91
 });
 
 // ---------- v1.91 — Alih PK klien pembimbingan aktif ----------
-// Fayhsa 17 Des 2026: klien Sedang Dibimbing yang PK-nya pindah
+// Fayhsa 17 Des 2026: klien Aktif Bimbingan yang PK-nya pindah
 // kantor / alasan lain harus bisa dialihkan ke PK lain, dan
 // settingnya harus jelas ditemukan. Keadaan existing: alih resmi
 // hanya per tugas berjalan di menu Tugas PK (PUT /api/tugas/:id,
@@ -9755,14 +9755,14 @@ app.post('/api/klien/:id/alih-pk', requireAuth, requireRegistrasi(), (req, res) 
   const pkBaru = db.prepare("SELECT * FROM users WHERE id=? AND peran='PK' AND aktif=1").get(b.pk_id);
   if (!pkBaru) return res.status(400).json({ error: 'PK pengganti tidak ditemukan / tidak aktif — pilih PK aktif dari daftar.' });
   // Gerbang pembimbingan aktif (definisi turunan yang sama dengan
-  // badge Sedang Dibimbing): Litmas saja / Belum Dibimbing /
+  // badge Aktif Bimbingan): Litmas saja / Belum Aktif Bimbingan /
   // Berakhir tidak dialihkan dari pintu ini.
   if (!klienSedangDibimbing(k.id)) {
     const keaktifan = klienKeaktifan(k.id);
     const arahan = keaktifan === 'berakhir'
       ? 'pembimbingannya sudah berakhir, jadi tidak ada PK penanggung jawab yang perlu diganti'
-      : 'klien ini belum terdaftar layanan pembimbingan aktif (masih tahap Litmas/belum dibimbing) — tugas Litmas yang berjalan dialihkan di menu Tugas PK, dan penunjukan PK pembimbingan lahir dari registrasi berdasarkan SK reintegrasi/penetapan hakim';
-    return res.status(409).json({ error: `Alih PK hanya untuk klien yang sedang dalam pembimbingan — ${arahan}.` });
+      : 'klien ini belum terdaftar layanan pembimbingan aktif (masih tahap Litmas/belum aktif bimbingan) — tugas Litmas yang berjalan dialihkan di menu Tugas PK, dan penunjukan PK pembimbingan lahir dari registrasi berdasarkan SK reintegrasi/penetapan hakim';
+    return res.status(409).json({ error: `Alih PK hanya untuk klien Aktif Bimbingan — ${arahan}.` });
   }
   const pkLama = pkPembimbinganV191(k);
   if (pkLama.id && Number(pkLama.id) === Number(pkBaru.id)) {
@@ -9987,7 +9987,7 @@ app.put('/api/klien/:id/kedudukan/:kid', requireAuth, requireRegistrasi(), (req,
   // v1.95 — pengakhiran SATU PINTU "Akhiri Pembimbingan" (keputusan
   // Fayhsa 17 Des 2026): menutup kedudukan yang sedang berjalan
   // (Aktif -> Selesai/Dicabut/Dipindah) untuk episode pembimbingan
-  // atau klien Sedang Dibimbing tidak lagi lewat endpoint ini —
+  // atau klien Aktif Bimbingan tidak lagi lewat endpoint ini —
   // diarahkan ke pengakhiran resmi supaya alasan/tanggal/riwayat
   // satu tempat dan status Berakhir -> Arsip turunan konsisten.
   // Endpoint tetap hidup untuk koreksi riwayat yang sudah tertutup
@@ -10204,7 +10204,7 @@ app.post('/api/klien/:id/pengakhiran', requireAuth, (req, res) => { // v1.97 ger
   const b = req.body || {};
   if (!b.alasan || !['Selesai', 'Cabut', 'Meninggal', 'Pindah'].includes(b.alasan)) return res.status(400).json({ error: 'alasan harus Selesai, Cabut, Meninggal, atau Pindah' });
   if (b.alasan === 'Meninggal' && !(b.catatan || '').trim()) return res.status(400).json({ error: 'Pengakhiran karena Meninggal wajib disertai catatan (surat pemberitahuan Penjamin/Keluarga)' });
-  // v1.95 — satu pintu: pengakhiran hanya klien Sedang Dibimbing,
+  // v1.95 — satu pintu: pengakhiran hanya klien Aktif Bimbingan,
   // alasan apa pun (Selesai/Cabut/Meninggal/Pindah — gabungan alasan
   // pintu kedudukan lama Dicabut/Dipindah). Klien belum/berakhir
   // tidak bisa diakhiri lagi dari sini.
@@ -14148,7 +14148,7 @@ app.post('/api/jadwal', requireAuth, requireMatrixOrFungsi('pembimbingan', 'buat
   if (k.arsip_pada) return res.status(409).json({ error: 'Klien ini terarsip — pulihkan dulu dari menu Arsip sebelum menambah data.' });
   const jenis = b.jenis || 'Wajib Lapor';
   // v1.58 — jadwal pembimbingan (Wajib Lapor/Kunjungan Rumah/
-  // Konseling) hanya klien Sedang Dibimbing; jadwal Pendampingan
+  // Konseling) hanya klien Aktif Bimbingan; jadwal Pendampingan
   // dan Sidang tidak ikut gerbang.
   if (['Wajib Lapor', 'Home Visit', 'Konseling'].includes(jenis)
     && tolakBelumTerdaftar(res, k.id, 'jadwal pembimbingan')) return;
@@ -21893,8 +21893,8 @@ app.put('/api/orientasi/:id', requireAuth, (req, res) => {
 // yang aktif pembimbingan"). Satu endpoint dokumen HTML berkop
 // Bapas, dicetak hanya dokumennya lewat preview modal v1.84:
 //   GET /api/klien/:id/dokumen-pembimbingan?jenis=orientasi|kartu
-// HANYA klien Sedang Dibimbing (definisi turunan yang sama dengan
-// badge) — Litmas saja/Belum Dibimbing/Berakhir ditolak 409 di
+// HANYA klien Aktif Bimbingan (definisi turunan yang sama dengan
+// badge) — Litmas saja/Belum Aktif Bimbingan/Berakhir ditolak 409 di
 // server, tombolnya pun hanya tampil di Profil 360 klien aktif.
 // Role: yang berwenang melihat klien itu (getKlienFor: pejabat
 // sesuai seksi, Kepala/Admin TU semua); PK hanya caseload
@@ -21916,7 +21916,7 @@ app.get('/api/klien/:id/dokumen-pembimbingan', requireAuth, (req, res) => {
   if (k === 'forbidden') return res.status(403).json({ error: 'Klien ini bukan beban kasus Anda / bukan seksi Anda' });
   if (k.arsip_pada) return res.status(409).json({ error: 'Klien ini terarsip — dokumen pembimbingan tidak dicetak.' });
   if (!klienSedangDibimbing(k.id)) {
-    return res.status(409).json({ error: 'Dokumen Orientasi & Kartu Pembimbingan hanya untuk klien yang sedang dalam pembimbingan — klien ini masih tahap Litmas/belum dibimbing atau pembimbingannya sudah berakhir.' });
+    return res.status(409).json({ error: 'Dokumen Orientasi & Kartu Pembimbingan hanya untuk klien Aktif Bimbingan — klien ini masih tahap Litmas/belum aktif bimbingan atau pembimbingannya sudah berakhir.' });
   }
   if (req.user.peran === 'PK' && !pkPenanggungJawabPembimbinganV159(req.user, k)) {
     return res.status(403).json({ error: 'Dokumen pembimbingan hanya dicetak PK penanggung jawab klien ini.' });

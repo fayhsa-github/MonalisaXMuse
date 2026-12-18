@@ -32,9 +32,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v1.99',
+cek('APP_VERSION tepat satu definisi = v2.00',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.99';"));
+  && app.includes("const APP_VERSION = 'v2.00';"));
 cek('definisi v1.91 di AGENTS.md sesudah v1.90, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.91') > agents.indexOf('## Definisi v1.90')
   && agents.indexOf('## Definisi v1.91') < agents.indexOf('## Sebelum push')
@@ -55,7 +55,7 @@ cek('riwayat alih tampil di Ringkasan Profil 360',
   && app.includes('Riwayat Alih PK'));
 cek('modal alih tugas Tugas PK tidak lagi memilih PK sekarang',
   app.includes("PKLIST.filter(p => String(p.id) !== String(t.pk_id))")
-  && app.includes('Klien yang sedang dibimbing dialihkan ke PK lain dari Profil Klien 360'));
+  && app.includes('Klien Aktif Bimbingan dialihkan ke PK lain dari Profil Klien 360'));
 cek('server: endpoint alih-pk khusus Bagian Registrasi + gerbang aktif + validasi',
   srv.includes("app.post('/api/klien/:id/alih-pk', requireAuth, requireRegistrasi()")
   && srv.includes('klienSedangDibimbing(k.id)')

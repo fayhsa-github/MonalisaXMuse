@@ -24,9 +24,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v1.99',
+cek('APP_VERSION tepat satu definisi = v2.00',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.99';"));
+  && app.includes("const APP_VERSION = 'v2.00';"));
 cek('definisi v1.94 di AGENTS.md sesudah v1.93, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.94') > agents.indexOf('## Definisi v1.93')
   && agents.indexOf('## Definisi v1.94') < agents.indexOf('## Sebelum push')
@@ -66,7 +66,7 @@ cek('filter status Tugas Saya + Tugas PK berlabel manusiawi, nilai tetap',
   && !app.includes("['BARU', 'DIPROSES', 'SELESAI'].map(s => `<option")
   && app.includes("status === 'SELESAI' ? 'Tugas Selesai.'"));
 cek('tampilan klien aktif menjadi Sedang Dibimbing (Peta + beban PK)',
-  (app.match(/klien Sedang Dibimbing/g) || []).length >= 5
+  (app.match(/klien Aktif Bimbingan/g) || []).length >= 5
   && !app.includes('} klien aktif`')
   && !app.includes("' klien aktif)'"));
 cek('status Srikandi Profil 360 memakai badge, bukan kode mentah',
@@ -155,7 +155,7 @@ try {
 
   const appJs = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v1.95 + label wizard seragam',
-    appJs.includes("const APP_VERSION = 'v1.99';")
+    appJs.includes("const APP_VERSION = 'v2.00';")
     && appJs.includes('>+ Registrasi Baru</button>')
     && !appJs.includes('>Assign Layanan (Wizard Registrasi)</button>'));
 

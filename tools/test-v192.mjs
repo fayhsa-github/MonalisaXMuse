@@ -25,9 +25,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v1.99',
+cek('APP_VERSION tepat satu definisi = v2.00',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.99';"));
+  && app.includes("const APP_VERSION = 'v2.00';"));
 cek('definisi v1.92 di AGENTS.md sesudah v1.91, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.92') > agents.indexOf('## Definisi v1.91')
   && agents.indexOf('## Definisi v1.92') < agents.indexOf('## Sebelum push')
@@ -194,7 +194,7 @@ try {
   db.prepare(
     `INSERT INTO jadwal (klien_id,jenis,tanggal,keterangan,status,tanggal_wajib_lapor_turunan)
      VALUES (?,'Wajib Lapor',?,'Hadir tepat waktu 192','Hadir',?)`).run(kB, tglCatatB, tglCatatB);
-  // C: Litmas saja (belum dibimbing). D: Berakhir + orientasi lama.
+  // C: Litmas saja (belum aktif bimbingan). D: Berakhir + orientasi lama.
   const kC = db.prepare(
     `INSERT INTO klien (nama,kategori,no_registrasi,jenis_program,pk_id,status)
      VALUES ('Klien Litmas Saja 192C','Dewasa','REG-2026-1923','PB',?,'Litmas')`).run(pk.id).lastInsertRowid;

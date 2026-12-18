@@ -27,9 +27,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v1.99',
+cek('APP_VERSION tepat satu definisi = v2.00',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.99';"));
+  && app.includes("const APP_VERSION = 'v2.00';"));
 cek('definisi v1.93 di AGENTS.md sesudah v1.92, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.93') > agents.indexOf('## Definisi v1.92')
   && agents.indexOf('## Definisi v1.93') < agents.indexOf('## Sebelum push')
@@ -206,7 +206,7 @@ try {
   db.prepare(`INSERT INTO litmas (klien_id,no_permintaan,pemohon,tgl_permintaan,status,jenis_litmas,pk_id,legacy_json)
     VALUES (?,'1933/Lit.PB/01/I/2025','Lapas Contoh 193','2025-01-02','Selesai','PB',?,?)`)
     .run(kC, pk.id, JSON.stringify({ tgl_ekspirasi: '2025-06-01' }));
-  // D: Belum Dibimbing (Litmas PB berjalan). E: Litmas Saja.
+  // D: Belum Aktif Bimbingan (Litmas PB berjalan). E: Litmas Saja.
   const kD = insKlien.run('Belum Uji193 D', 'REG-2027-1934', null, 'PB', pk.id, 'Litmas', null, null).lastInsertRowid;
   db.prepare(`INSERT INTO litmas (klien_id,no_permintaan,pemohon,tgl_permintaan,deadline,status,jenis_litmas,pk_id)
     VALUES (?,'1934/Lit.PB/01/I/2027','Lapas Contoh 193',?,?, 'Diproses','PB',?)`)
@@ -273,7 +273,7 @@ try {
     JSON.stringify({ k: detB.keaktifan, l: detB.keaktifan_label, a: detB.arsip_berakhir }));
   const detA = (await api(sv.base, pk.cookie, 'GET', `/api/klien/${kA}`)).json;
   cek('klien Sedang Dibimbing tidak berlabel arsip',
-    detA.keaktifan === 'aktif' && detA.arsip_berakhir === 0 && detA.keaktifan_label === 'Sedang Dibimbing');
+    detA.keaktifan === 'aktif' && detA.arsip_berakhir === 0 && detA.keaktifan_label === 'Aktif Bimbingan');
   const cekNama = (await api(sv.base, registrasi.cookie, 'GET',
     '/api/klien/cek-nama-lama?q=' + encodeURIComponent('Berakhir Uji193 B'))).json;
   const kandidatB = (cekNama.kandidat || []).find(k => Number(k.id) === Number(kB));

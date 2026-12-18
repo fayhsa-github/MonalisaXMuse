@@ -32,9 +32,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v1.99',
+cek('APP_VERSION tepat satu definisi = v2.00',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.99';"));
+  && app.includes("const APP_VERSION = 'v2.00';"));
 cek('definisi v1.80 di AGENTS.md sesudah v1.79, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.80') > agents.indexOf('## Definisi v1.79')
   && agents.indexOf('## Definisi v1.80') < agents.indexOf('## Sebelum push'));
@@ -429,7 +429,7 @@ try {
   cek('Profil A: PK tampil dari tugas tertaut (bukan -)',
     detA.pk_nama === 'PK Lain 180' && Number(detA.pk_id_efektif) === Number(pkLain.id),
     JSON.stringify({ pk: detA.pk_nama, id: detA.pk_id_efektif }));
-  cek('Profil A: belum dibimbing + risiko lama Rendah terbaca',
+  cek('Profil A: belum aktif bimbingan + risiko lama Rendah terbaca',
     detA.keaktifan === 'belum_aktif' && detA.asesmen_risiko === 'Rendah',
     JSON.stringify({ k: detA.keaktifan, r: detA.asesmen_risiko }));
   const kedDetA = (detA.kedudukan || [])[0] || {};

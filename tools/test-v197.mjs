@@ -24,9 +24,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v1.99',
+cek('APP_VERSION tepat satu definisi = v2.00',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.99';"));
+  && app.includes("const APP_VERSION = 'v2.00';"));
 cek('definisi v1.97 di AGENTS.md sesudah v1.96, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.97') > agents.indexOf('## Definisi v1.96')
   && agents.indexOf('## Definisi v1.97') < agents.indexOf('## Sebelum push')
@@ -88,7 +88,7 @@ console.log('== Render UI: tombol tampil/hilang sesuai peran ==');
   const kasubsi = buat({ id: 3, peran: 'KASUBSI_REGISTRASI' });
   cek('UI peran existing Kasubsi Registrasi: tombol tetap tampil',
     kasubsi.pengakhiranSectionHTML({ ...dasar, boleh_pengakhiran: true }).includes('>Akhiri Pembimbingan</button>'));
-  cek('UI klien belum dibimbing: seksi + tombol hilang untuk PK penanggung jawab',
+  cek('UI klien belum aktif bimbingan: seksi + tombol hilang untuk PK penanggung jawab',
     pkSendiri.pengakhiranSectionHTML({ ...dasar, keaktifan: 'litmas_saja', boleh_pengakhiran: true }) === '');
 }
 
@@ -192,7 +192,7 @@ try {
   };
   // A: caseload + episode PK Fayhsa. B: klien.pk_id kosong, episode
   // PK Fayhsa. C: episode tanpa PK, caseload Fayhsa. D/E/F/G: untuk
-  // peran existing Kepala/Kasi/Kasubsi/Admin. H: belum dibimbing
+  // peran existing Kepala/Kasi/Kasubsi/Admin. H: belum aktif bimbingan
   // caseload Fayhsa. I: aktif caseload Fayhsa tapi PK lain ditunjuk
   // di Litmas (akses baca, bukan hak mengakhiri).
   const kA = buatAktif('Aktif PK Uji197', 'PB.1971/2026', fay.id, fay.id);
@@ -231,7 +231,7 @@ try {
     && detB_fay.json.pk_pembimbingan && Number(detB_fay.json.pk_pembimbingan.id) === Number(fay.id),
     JSON.stringify({ s: detB_fay.status, b: detB_fay.json && detB_fay.json.boleh_pengakhiran }));
 
-  console.log('== Penolakan: PK lain 403, belum dibimbing 409 ==');
+  console.log('== Penolakan: PK lain 403, belum aktif bimbingan 409 ==');
   const akhirPkLain = await api(sv.base, pkLain.cookie, 'POST', `/api/klien/${kA.id}/pengakhiran`,
     { alasan: 'Selesai', tgl_pengakhiran: hariIni });
   cek('PK lain bukan penanggung jawab ditolak 403',
@@ -245,7 +245,7 @@ try {
     detA_masih.keaktifan === 'aktif' && !detA_masih.tgl_pengakhiran);
   const akhirBelum = await api(sv.base, fay.cookie, 'POST', `/api/klien/${kH}/pengakhiran`,
     { alasan: 'Selesai', tgl_pengakhiran: hariIni });
-  cek('PK penanggung klien belum dibimbing ditolak 409 (gerbang v1.95)',
+  cek('PK penanggung klien belum aktif bimbingan ditolak 409 (gerbang v1.95)',
     akhirBelum.status === 409, akhirBelum.teks.slice(0, 250));
 
   console.log('== PK penanggung jawab mengakhiri caseload sendiri ==');

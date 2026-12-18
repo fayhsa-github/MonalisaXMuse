@@ -24,9 +24,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v1.99',
+cek('APP_VERSION tepat satu definisi = v2.00',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.99';"));
+  && app.includes("const APP_VERSION = 'v2.00';"));
 cek('definisi v1.95 di AGENTS.md sesudah v1.94, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.95') > agents.indexOf('## Definisi v1.94')
   && agents.indexOf('## Definisi v1.95') < agents.indexOf('## Sebelum push')
@@ -161,7 +161,7 @@ try {
 
   const appJs = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v1.95 tanpa pintu kedudukan lama',
-    appJs.includes("const APP_VERSION = 'v1.99';")
+    appJs.includes("const APP_VERSION = 'v2.00';")
     && !appJs.includes('Akhiri Kedudukan')
     && appJs.includes('>Akhiri Pembimbingan</button>'));
 
@@ -185,7 +185,7 @@ try {
   const k1 = buatAktif('Aktif Pindah Uji195', 'PB.1951/2026', 'Sedang');
   const k2 = buatAktif('Aktif Cabut Uji195', 'PB.1952/2026', 'Rendah');
   const k5 = buatAktif('Aktif Risiko Uji195', 'PB.1955/2026', null);
-  // K3 belum dibimbing (Litmas saja), K4 riwayat sudah tertutup.
+  // K3 belum aktif bimbingan (Litmas saja), K4 riwayat sudah tertutup.
   const k3 = db.prepare(
     `INSERT INTO klien (nama,kategori,no_registrasi,jenis_program,pk_id,status)
      VALUES ('Belum Uji195','Dewasa','REG-195-3','PB',?,'Litmas')`).run(fay.id).lastInsertRowid;
@@ -283,7 +283,7 @@ try {
     akhirPk.status === 403, akhirPk.teks.slice(0, 200));
   const akhirBelum = await api(sv.base, admin.cookie, 'POST', `/api/klien/${k3}/pengakhiran`,
     { alasan: 'Selesai', tgl_pengakhiran: hariIni });
-  cek('klien belum dibimbing tidak bisa diakhiri (409)',
+  cek('klien belum aktif bimbingan tidak bisa diakhiri (409)',
     akhirBelum.status === 409, akhirBelum.teks.slice(0, 250));
 
   const akhir1 = await api(sv.base, kasubsi.cookie, 'POST', `/api/klien/${k1.id}/pengakhiran`,
