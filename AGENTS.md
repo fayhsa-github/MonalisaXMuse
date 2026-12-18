@@ -5515,6 +5515,39 @@ definisi aktif memakai istilah baru ini.
   paket; regresi relevan + kunci APP_VERSION/label test lama
   disesuaikan.
 
+## Definisi v2.01 — Animasi Gulir Ringan Kartu (APP_VERSION v2.01)
+Kartu konten (`.card`/`.stat` di dalam `#appView`) yang masih di
+bawah layar saat render muncul halus — fade + naik kecil 14px,
+0,45 detik, hanya `opacity`/`transform` — saat digulir masuk
+layar, sekali tampil tidak berulang. Mekanisme:
+`IntersectionObserver` (`rootMargin` bawah -8%, `threshold`
+0,05; kartu sebaris muncul berurutan jeda maks 4×45ms), tanpa
+pendengar scroll dan tanpa library baru, dipanggil dari
+`rapikanUI()` (MutationObserver existing) sehingga render menu,
+tab, filter, dan tambahan async tercakup; kartu yang sudah
+diproses ditandai `dataset.gulirV201` dan dilewati. Kartu yang
+sudah terlihat saat render tidak disentuh (animasi masuk
+`anim-in-*` existing tetap jalan, tidak dobel); kartu di bawah
+layar dicopot `anim-in-*`-nya dan diberi `.gulir-siap` sampai
+masuk layar (atau sudah terlewati di atas layar karena pulih
+posisi scroll/lompat jauh), lalu kelas dilepas sesudah transisi
+supaya hover kartu kembali seperti semula. Kartu di dalam kartu,
+kartu loading/skeleton, modal, dropdown, sidebar, topbar, dan
+login di luar cakupan (pemindaian hanya `#appView`).
+`prefers-reduced-motion` = tanpa animasi sama sekali (JS tidak
+menyiapkan apa pun, CSS memaksa tampil, dan pengaktifan di
+tengah sesi langsung menampilkan kartu yang menunggu). Konten
+tidak boleh hilang: tanpa JS/`IntersectionObserver` atau bila
+observer gagal, tidak ada kartu yang disembunyikan (keadaan siap
+dibersihkan), dan cetak selalu menampilkan kartu apa adanya
+(`@media print` memaksa opacity/transform normal) termasuk kartu
+yang belum sempat digulir. Murni tampilan: tanpa ubah
+API/skema/data/perilaku selain animasi ini.
+`APP_VERSION` v2.00 -> v2.01 satu sumber. Tanpa Playwright.
+- Uji: `node tools/test-v201.mjs` — hasil persis di laporan
+  paket; regresi relevan + kunci APP_VERSION test lama
+  disesuaikan.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

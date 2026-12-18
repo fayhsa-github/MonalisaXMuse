@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.00';
+const APP_VERSION = 'v2.01';
 /* v1.88 — Mode gelap/terang. Pilihan tersimpan per perangkat/browser
    (localStorage 'monalisa-tema'); belum pernah memilih = ikut
    preferensi sistem, termasuk bila sistem berubah selagi aplikasi
@@ -2179,6 +2179,89 @@ function animateCounters(root) {
     const step = now => { const p = Math.min((now - t0) / dur, 1); el.textContent = fmt(target * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
   });
+}
+
+/* v2.01 — animasi gulir ringan: kartu (.card/.stat di #appView)
+   yang masih di bawah layar muncul halus (fade + naik kecil)
+   saat digulir masuk. Ringan di HP: IntersectionObserver (tanpa
+   pendengar scroll, tanpa library baru), hanya opacity/transform,
+   sekali tampil tidak berulang. Kartu yang sudah terlihat saat
+   render tidak disentuh (animasi masuk existing tetap jalan);
+   kartu di dalam kartu, kartu loading/skeleton, modal, dropdown,
+   sidebar, dan login di luar cakupan (pemindaian hanya #appView).
+   prefers-reduced-motion = tanpa animasi sama sekali, termasuk
+   bila diaktifkan selagi aplikasi terbuka. Bila observer tidak
+   ada/gagal, tidak ada kartu yang disembunyikan — konten tampil
+   apa adanya seperti sebelumnya. Dipanggil dari rapikanUI()
+   (MutationObserver existing, debounce 30ms) supaya render menu,
+   tab, filter, dan tambahan async ikut tercakup tanpa pemindaian
+   baru; kartu yang sudah diproses ditandai dataset dan dilewati. */
+let GULIR_OBSERVER_V201 = null;
+let GULIR_MQ_V201 = null;
+function gulirKurangGerakV201() {
+  try { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  catch (e) { return true; }
+}
+function tampilkanGulirV201(el, urutan) {
+  if (GULIR_OBSERVER_V201) GULIR_OBSERVER_V201.unobserve(el);
+  el.style.transitionDelay = Math.min(urutan || 0, 4) * 45 + 'ms';
+  el.classList.add('gulir-tampil');
+  // Sesudah transisi selesai kelas dilepas supaya transisi hover
+  // kartu kembali seperti semula; anim-in sudah dicopot saat
+  // disiapkan, jadi tidak ada animasi masuk yang terpicu ulang.
+  setTimeout(() => {
+    el.classList.remove('gulir-siap', 'gulir-tampil');
+    el.style.transitionDelay = '';
+  }, 900);
+}
+function siapkanAnimasiGulirV201(akar) {
+  try {
+    if (!akar || typeof IntersectionObserver === 'undefined' || gulirKurangGerakV201()) return;
+    if (!GULIR_OBSERVER_V201) {
+      GULIR_OBSERVER_V201 = new IntersectionObserver((entri) => {
+        let urutan = 0;
+        for (const e of entri) {
+          // Sudah masuk layar, atau sudah terlewati di atas layar
+          // (pulih posisi scroll / lompat jauh): tampilkan, jangan
+          // sampai ada kartu tertinggal tersembunyi.
+          if (e.isIntersecting || (e.boundingClientRect && e.boundingClientRect.bottom < 0)) {
+            tampilkanGulirV201(e.target, urutan++);
+          }
+        }
+      }, { rootMargin: '0px 0px -8% 0px', threshold: 0.05 });
+      if (window.matchMedia && !GULIR_MQ_V201) {
+        GULIR_MQ_V201 = matchMedia('(prefers-reduced-motion: reduce)');
+        const saatBerubah = (ev) => {
+          if (!ev.matches) return;
+          document.querySelectorAll('#appView .gulir-siap:not(.gulir-tampil)')
+            .forEach(el => tampilkanGulirV201(el, 0));
+        };
+        if (GULIR_MQ_V201.addEventListener) GULIR_MQ_V201.addEventListener('change', saatBerubah);
+      }
+    }
+    const tinggiLayar = window.innerHeight || 0;
+    akar.querySelectorAll('.card, .stat').forEach(el => {
+      if (el.dataset.gulirV201) return;
+      el.dataset.gulirV201 = '1';
+      if (el.classList.contains('loading-logo')) return;
+      if (el.querySelector(':scope > .skeleton')) return;
+      if (el.parentElement && el.parentElement.closest('.card, .stat')) return;
+      // Hanya kartu yang sepenuhnya di bawah layar yang disiapkan;
+      // yang sudah terlihat (atau tersembunyi di tab nonaktif,
+      // rect nol) tampil seperti biasa tanpa disembunyikan.
+      if (el.getBoundingClientRect().top < tinggiLayar) return;
+      el.classList.remove('anim-in', 'anim-in-1', 'anim-in-2', 'anim-in-3', 'anim-in-4', 'anim-in-5');
+      el.classList.add('gulir-siap');
+      GULIR_OBSERVER_V201.observe(el);
+    });
+  } catch (e) {
+    // Observer gagal: bersihkan keadaan siap supaya tidak ada
+    // konten yang tertinggal tersembunyi.
+    try {
+      akar.querySelectorAll('.gulir-siap:not(.gulir-tampil)')
+        .forEach(el => el.classList.remove('gulir-siap'));
+    } catch (e2) { /* konten tetap tampil apa adanya */ }
+  }
 }
 
 /* ---------- Router ---------- */
@@ -11436,6 +11519,7 @@ function rapikanUI() {
   document.querySelectorAll('select').forEach(sel => { if (!jadikanSearchableSelect(sel) && sel.dataset.ss) ssSinkron(sel); });
   document.querySelectorAll('input[list]').forEach(jadikanDropdownSaran); // v1.68
   tandaiWajib();
+  siapkanAnimasiGulirV201(document.getElementById('appView')); // v2.01
 }
 function jadwalkanRapikanUI() { clearTimeout(_rapikanTimer); _rapikanTimer = setTimeout(rapikanUI, 30); }
 if (typeof document !== 'undefined' && document.body) {
