@@ -24,7 +24,7 @@ const akar = process.cwd();
 const srv = readFileSync('server.js', 'utf8');
 const app = readFileSync('public/app.js', 'utf8');
 const idx = readFileSync('public/index.html', 'utf8');
-const agents = readFileSync('AGENTS.md', 'utf8');
+const agents = readFileSync('AGENTS.md', 'utf8') + '\n' + readFileSync('AGENTS-arsip-riwayat.md', 'utf8'); // v2.09 AGENTS ringkas + arsip riwayat
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));

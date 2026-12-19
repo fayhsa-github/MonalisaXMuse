@@ -24,7 +24,7 @@ const akar = process.cwd();
 const app = readFileSync('public/app.js', 'utf8');
 const css = readFileSync('public/style.css', 'utf8');
 const html = readFileSync('public/index.html', 'utf8');
-const agents = readFileSync('AGENTS.md', 'utf8');
+const agents = readFileSync('AGENTS.md', 'utf8') + '\n' + readFileSync('AGENTS-arsip-riwayat.md', 'utf8'); // v2.09 AGENTS ringkas + arsip riwayat
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 const hitung = (t, s) => t.split(s).length - 1;
 
@@ -35,7 +35,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.08';"));
+  && app.includes("const APP_VERSION = 'v2.09';"));
 cek('definisi v2.02 di AGENTS.md sesudah v2.01, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.02') > agents.indexOf('## Definisi v2.01')
   && agents.indexOf('## Definisi v2.02') < agents.indexOf('## Sebelum push')
@@ -103,7 +103,7 @@ cek('fokus emas (bingkai + ikon), tombol terangkat + panah (kilau loop v2.03, bu
 cek('reduced-motion: semua animasi+transisi auth mati, partikel disembunyikan',
   css.includes('@media(prefers-reduced-motion:reduce){\n  .auth-v8 *,.auth-v8 *::before,.auth-v8 *::after{animation:none!important;transition:none!important}\n  .auth-v8 .partikel{display:none}\n  .auth-v8.anim-masuk-siap .bar-atas,.auth-v8.anim-masuk-siap .kiri,.auth-v8.anim-masuk-siap .kartu{opacity:1;pointer-events:auto}\n}'));
 cek('layout v8 utuh: gedung, kutipan PASTI, bar kementerian, form, versi kaki',
-  hitung(html, '<img class="gedung" alt="" src="gedung-login.jpg">') === 2
+  hitung(html, '<img class="gedung" alt="" src="gedung-login.jpg" onerror=') === 2
   && hitung(html, 'Transformasi digital layanan pemasyarakatan untuk mewujudkan pelayanan publik yang PASTI (Profesional, Akuntabel, Sinergi, Transparan, dan Inovatif).') === 2
   && hitung(html, 'Kementerian Imigrasi dan Pemasyarakatan RI') === 2
   && html.includes('<input id="lgUser"') && html.includes('<input id="lgPass" type="password"')
@@ -113,7 +113,7 @@ cek('layout v8 utuh: gedung, kutipan PASTI, bar kementerian, form, versi kaki',
 console.log('== Pan gedung dipercepat (vm, DOM palsu) ==');
 function jalankanPan({ vw, vh, reduced = false }) {
   const awal = app.indexOf('function mulaiPanGedungLoginV190()');
-  const akhir = app.indexOf('\nmulaiPanGedungLoginV190();', awal);
+  const akhir = app.indexOf('\ntry { mulaiPanGedungLoginV190();', awal);
   if (!(awal > -1 && akhir > awal)) throw new Error('fungsi pan tidak ketemu');
   const img = { style: {} };
   const seksi = { classList: { contains: () => false } };
@@ -259,7 +259,7 @@ try {
     && !halaman.includes('masuk-overlay'));
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v2.03 + goyang + durasi pan baru',
-    appSaji.includes("const APP_VERSION = 'v2.08';")
+    appSaji.includes("const APP_VERSION = 'v2.09';")
     && appSaji.includes('goyangKartuLoginV202')
     && appSaji.includes('Math.max(14000, Math.min(32000, jarak / (vw * 0.032) * 1000))'));
   const cssSaji = await (await fetch(sv.base + '/style.css')).text();

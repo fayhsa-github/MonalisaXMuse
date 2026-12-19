@@ -21,7 +21,7 @@ const tidur = (ms) => new Promise(r => setTimeout(r, ms));
 const akar = process.cwd();
 const srv = readFileSync('server.js', 'utf8');
 const app = readFileSync('public/app.js', 'utf8');
-const agents = readFileSync('AGENTS.md', 'utf8');
+const agents = readFileSync('AGENTS.md', 'utf8') + '\n' + readFileSync('AGENTS-arsip-riwayat.md', 'utf8'); // v2.09 AGENTS ringkas + arsip riwayat
 
 const LABEL9 = ['Usulan Masuk', 'Registrasi', 'Pelaksanaan PK', 'Litmas Selesai Draft',
   'Anev', 'Antrean Sidang TPP', 'Sidang TPP', 'Litmas Final Pengiriman Srikandi', 'Alur Selesai'];

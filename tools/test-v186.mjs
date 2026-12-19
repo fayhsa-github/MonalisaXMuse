@@ -20,7 +20,7 @@ function cek(nama, kond, info = '') {
   else { gagal++; console.log(`  FAIL ${nama} ${String(info).slice(0, 300)}`); }
 }
 const app = readFileSync('public/app.js', 'utf8');
-const agents = readFileSync('AGENTS.md', 'utf8');
+const agents = readFileSync('AGENTS.md', 'utf8') + '\n' + readFileSync('AGENTS-arsip-riwayat.md', 'utf8'); // v2.09 AGENTS ringkas + arsip riwayat
 const srv = readFileSync('server.js', 'utf8');
 const skema = readFileSync('db/schema.sql', 'utf8');
 const tidur = (ms) => new Promise(r => setTimeout(r, ms));

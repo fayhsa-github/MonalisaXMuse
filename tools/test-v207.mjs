@@ -25,7 +25,7 @@ const akar = process.cwd();
 const app = readFileSync('public/app.js', 'utf8');
 const css = readFileSync('public/style.css', 'utf8');
 const html = readFileSync('public/index.html', 'utf8');
-const agents = readFileSync('AGENTS.md', 'utf8');
+const agents = readFileSync('AGENTS.md', 'utf8') + '\n' + readFileSync('AGENTS-arsip-riwayat.md', 'utf8'); // v2.09 AGENTS ringkas + arsip riwayat
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 const hitung = (t, s) => t.split(s).length - 1;
 
@@ -34,9 +34,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v2.08 (kunci versi disesuaikan v2.08)',
+cek('APP_VERSION tepat satu definisi = v2.09 (kunci versi disesuaikan v2.09)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.08';"));
+  && app.includes("const APP_VERSION = 'v2.09';"));
 cek('definisi v2.07 di AGENTS.md sesudah v2.06, sebelum Sebelum push, akar masalah tertulis',
   agents.indexOf('## Definisi v2.07') > agents.indexOf('## Definisi v2.06')
   && agents.indexOf('## Definisi v2.07') < agents.indexOf('## Sebelum push')
@@ -50,7 +50,7 @@ cek('failsafe inline ada SEBELUM vendor + app.js, timer 3 detik, hanya saat logi
   html.indexOf('anim-masuk-siap\'))return;') > -1
   && html.indexOf('anim-masuk-siap\'))return;') < html.indexOf('vendor/dayjs.min.js')
   && html.indexOf('vendor/dayjs.min.js') < html.indexOf('src="app.js"')
-  && html.includes('},3000);})();</script>')
+  && html.includes('},800);})();</script>')
   && html.includes("login.classList.remove('anim-masuk-siap');")
   && html.includes("login.classList.add('anim-masuk-jalan');"));
 cek('failsafe inline tidak mengganggu sesi aktif/ganti password/aplikasi tampil',
@@ -64,7 +64,7 @@ cek('CSS overlay lepas sendiri 6 detik (v2.08, sesudah minimum 3,4 + failsafe JS
   css.includes('@keyframes lepasOverlayV207{to{opacity:0;visibility:hidden;pointer-events:none}}')
   && css.includes('#loadingOverlay:not(.gone){animation:lepasOverlayV207 .01s linear 6s forwards}'));
 cek('overlay tetap mulai gone (tanpa loading awal, keputusan v2.06)',
-  html.includes('<div id="loadingOverlay" class="gone" role="status"')
+  html.includes('<div id="loadingOverlay" class="gone" hidden style="display:none" role="status"')
   && !html.includes('loading-awal') && !app.includes('initLoadingOverlay'));
 
 console.log('== Jalur lepas 2: api() berbatas waktu ==');
@@ -137,7 +137,7 @@ cek('reduced-motion: gerbang tidak menyembunyikan form',
 
 console.log('== Perilaku vm: failsafe inline index.html ==');
 {
-  const awal = html.indexOf('<script>(function(){\n/* v2.08 penjaga overlay'); // v2.08 skrip inline kini penjaga + failsafe
+  const awal = html.indexOf('<script>(function(){\n/* v2.09 penjaga overlay'); // v2.08 skrip inline kini penjaga + failsafe
   const akhir = html.indexOf('</script>', awal);
   cek('skrip failsafe inline ketemu untuk uji vm', awal > -1 && akhir > awal);
   const kode = html.slice(awal + '<script>'.length, akhir);
@@ -167,8 +167,8 @@ console.log('== Perilaku vm: failsafe inline index.html ==');
   // app.js mati/lambat: gerbang lepas + urutan masuk jalan.
   const mati = jalankan({ login: ['auth-v8', 'anim-masuk-siap'], shell: ['hidden'], ganti: ['hidden'] });
   mati.timer.fn();
-  cek('vm app.js mati: form login lepas gerbang + animasi jalan sesudah 3 detik',
-    mati.timer.ms === 3000 && !mati.els.loginView.kelas.has('anim-masuk-siap')
+  cek('vm app.js mati: form login lepas gerbang + animasi jalan maks 0,8 detik (v2.09 langsung login)',
+    mati.timer.ms === 800 && !mati.els.loginView.kelas.has('anim-masuk-siap')
     && mati.els.loginView.kelas.has('anim-masuk-jalan'));
   // Sesi aktif, aplikasi tampil: failsafe tidak menyentuh apa-apa.
   const aktif = jalankan({ login: ['auth-v8', 'hidden', 'anim-masuk-siap'], shell: [], ganti: ['hidden'] });
@@ -349,8 +349,8 @@ try {
     && halaman.indexOf('anim-masuk-siap\'))return;') < halaman.indexOf('vendor/dayjs.min.js')
     && halaman.includes('id="lgUser"') && halaman.includes('id="loginBtn"'));
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
-  cek('app.js tersaji v2.08 + timeout api + token boot',
-    appSaji.includes("const APP_VERSION = 'v2.08';")
+  cek('app.js tersaji v2.09 + timeout api + token boot',
+    appSaji.includes("const APP_VERSION = 'v2.09';")
     && appSaji.includes('AUTH_SEQ_V207') && appSaji.includes('timeoutMs'));
   const cssSaji = await (await fetch(sv.base + '/style.css')).text();
   cek('style.css tersaji: lepas gerbang + lepas overlay CSS',

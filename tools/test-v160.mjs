@@ -24,7 +24,7 @@ const akar = process.cwd();
 const app = readFileSync('public/app.js', 'utf8');
 const css = readFileSync('public/style.css', 'utf8');
 const idx = readFileSync('public/index.html', 'utf8');
-const agents = readFileSync('AGENTS.md', 'utf8');
+const agents = readFileSync('AGENTS.md', 'utf8') + '\n' + readFileSync('AGENTS-arsip-riwayat.md', 'utf8'); // v2.09 AGENTS ringkas + arsip riwayat
 const hitung = (s, t) => s.split(t).length - 1;
 function pngTertanam(s) {
   const m = s.match(/data:image\/png;base64,([A-Za-z0-9+/=]+)/);

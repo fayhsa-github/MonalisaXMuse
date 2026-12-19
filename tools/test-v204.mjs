@@ -31,7 +31,7 @@ const akar = process.cwd();
 const app = readFileSync('public/app.js', 'utf8');
 const css = readFileSync('public/style.css', 'utf8');
 const html = readFileSync('public/index.html', 'utf8');
-const agents = readFileSync('AGENTS.md', 'utf8');
+const agents = readFileSync('AGENTS.md', 'utf8') + '\n' + readFileSync('AGENTS-arsip-riwayat.md', 'utf8'); // v2.09 AGENTS ringkas + arsip riwayat
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 const hitung = (t, s) => t.split(s).length - 1;
 
@@ -42,7 +42,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.04',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.08';"));
+  && app.includes("const APP_VERSION = 'v2.09';"));
 cek('definisi v2.04 di AGENTS.md sesudah v2.03, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.04') > agents.indexOf('## Definisi v2.03')
   && agents.indexOf('## Definisi v2.04') < agents.indexOf('## Sebelum push')
@@ -221,7 +221,7 @@ console.log('== Perilaku vm: login langsung, overlay hanya sesudah login (v2.06)
 
 console.log('== Yang dipertahankan: gedung, kutipan, form asli, tanpa selamat datang ==');
 cek('gedung cinematic + pan MIGRASI + cahaya toggle utuh',
-  hitung(html, 'src="gedung-login.jpg"') === 2
+  hitung(html, 'src="gedung-login.jpg" onerror=') === 2
   && app.includes('mulaiPanGedungLoginV190')
   && css.includes('html[data-tema="gelap"] .auth-v8 .gedung{filter:brightness(.6)'));
 cek('kutipan PASTI utuh di kedua shell',
@@ -231,7 +231,7 @@ cek('logo asli tanpa cincin + form NIP/password + mata + Lupa password + versi',
   && hitung(html, '<div class="logo-chip"><img src="logo-mark-putih.svg" alt="Logo MONALISA"></div>') === 2
   && html.includes('id="lgUser"') && html.includes('id="lgPass"')
   && html.includes("togglePw('lgPass', this)") && html.includes('Lupa password?')
-  && hitung(html, 'data-app-version') === 2);
+  && hitung(html, 'data-app-version') === 3);
 cek('tanpa overlay/transisi selamat datang, alur login asli utuh',
   !html.includes('Selamat datang di MONALISA') && !html.includes('masuk-overlay')
   && app.includes("api('/api/login', { method: 'POST', timeoutMs: 15000, body: JSON.stringify({ nip: $('#lgUser').value.trim(), username: $('#lgUser').value.trim(), password: $('#lgPass').value }) })") // v2.07 timeout auth
@@ -429,11 +429,11 @@ try {
   cek('halaman tersaji: kedua shell siap-animasi, gedung + kutipan PASTI, tanpa selamat datang',
     halaman.includes('<section id="loginView" class="auth-v8 anim-masuk-siap">')
     && halaman.includes('<section id="changePwView" class="auth-v8 hidden anim-masuk-siap">')
-    && hitung(halaman, 'src="gedung-login.jpg"') === 2
+    && (halaman.match(/src="gedung-login\.jpg\?v=\d+"/g) || []).length === 2
     && !halaman.includes('Selamat datang di MONALISA'));
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v2.06 + pemicu putar login langsung (tanpa loading awal)',
-    appSaji.includes("const APP_VERSION = 'v2.08';")
+    appSaji.includes("const APP_VERSION = 'v2.09';")
     && appSaji.includes('function tampilkanLoadingSetelahLoginV206()')
     && !appSaji.includes('putarAnimasiMasukAuthTerlihatV204'));
   const cssSaji = await (await fetch(sv.base + '/style.css')).text();

@@ -25,7 +25,7 @@ function cek(nama, kond, info = '') {
 const tidur = (ms) => new Promise(r => setTimeout(r, ms));
 const app = readFileSync('public/app.js', 'utf8');
 const srv = readFileSync('server.js', 'utf8');
-const agents = readFileSync('AGENTS.md', 'utf8');
+const agents = readFileSync('AGENTS.md', 'utf8') + '\n' + readFileSync('AGENTS-arsip-riwayat.md', 'utf8'); // v2.09 AGENTS ringkas + arsip riwayat
 const seg = (a, b) => app.slice(app.indexOf(a), app.indexOf(b));
 
 console.log('== Sintaks + versi + definisi ==');

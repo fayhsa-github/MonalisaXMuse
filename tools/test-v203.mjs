@@ -27,7 +27,7 @@ const akar = process.cwd();
 const app = readFileSync('public/app.js', 'utf8');
 const css = readFileSync('public/style.css', 'utf8');
 const html = readFileSync('public/index.html', 'utf8');
-const agents = readFileSync('AGENTS.md', 'utf8');
+const agents = readFileSync('AGENTS.md', 'utf8') + '\n' + readFileSync('AGENTS-arsip-riwayat.md', 'utf8'); // v2.09 AGENTS ringkas + arsip riwayat
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 const hitung = (t, s) => t.split(s).length - 1;
 
@@ -38,7 +38,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.08';"));
+  && app.includes("const APP_VERSION = 'v2.09';"));
 cek('definisi v2.03 di AGENTS.md sesudah v2.02, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.03') > agents.indexOf('## Definisi v2.02')
   && agents.indexOf('## Definisi v2.03') < agents.indexOf('## Sebelum push')
@@ -91,7 +91,7 @@ console.log('== Reduced-motion + yang dipertahankan ==');
 cek('reduced-motion: semua animasi+transisi auth mati (kedua loop ikut), partikel disembunyikan',
   css.includes('@media(prefers-reduced-motion:reduce){\n  .auth-v8 *,.auth-v8 *::before,.auth-v8 *::after{animation:none!important;transition:none!important}\n  .auth-v8 .partikel{display:none}\n  .auth-v8.anim-masuk-siap .bar-atas,.auth-v8.anim-masuk-siap .kiri,.auth-v8.anim-masuk-siap .kartu{opacity:1;pointer-events:auto}\n}'));
 cek('gedung cinematic + kutipan PASTI utuh di kedua shell',
-  hitung(html, '<img class="gedung" alt="" src="gedung-login.jpg">') === 2
+  hitung(html, '<img class="gedung" alt="" src="gedung-login.jpg" onerror=') === 2
   && hitung(html, 'Transformasi digital layanan pemasyarakatan untuk mewujudkan pelayanan publik yang PASTI (Profesional, Akuntabel, Sinergi, Transparan, dan Inovatif).') === 2
   && hitung(html, 'PELAYANAN PUBLIK PASTI') === 2
   && app.includes('durasi = Math.max(14000, Math.min(32000, jarak / (vw * 0.032) * 1000));'));
@@ -231,13 +231,13 @@ try {
   const halaman = await (await fetch(sv.base + '/')).text();
   cek('halaman tersaji: logo tanpa cincin, gedung + kutipan PASTI, tanpa overlay selamat datang',
     !halaman.includes('cincin-logo')
-    && hitung(halaman, '<div class="logo-chip"><img src="logo-mark-putih.svg"') === 2
-    && hitung(halaman, 'src="gedung-login.jpg"') === 2
+    && (halaman.match(/<div class="logo-chip"><img src="logo-mark-putih\.svg\?v=\d+"/g) || []).length === 2
+    && (halaman.match(/src="gedung-login\.jpg\?v=\d+"/g) || []).length === 2
     && !halaman.includes('Selamat datang di MONALISA')
     && !halaman.includes('masuk-overlay'));
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v2.03',
-    appSaji.includes("const APP_VERSION = 'v2.08';"));
+    appSaji.includes("const APP_VERSION = 'v2.09';"));
   const cssSaji = await (await fetch(sv.base + '/style.css')).text();
   cek('style.css tersaji napas logo loop + kilau loop + reduced-motion, tanpa cincin',
     cssSaji.includes('@keyframes logoNapasV203')

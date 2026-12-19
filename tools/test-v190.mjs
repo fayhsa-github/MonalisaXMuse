@@ -25,7 +25,7 @@ const akar = process.cwd();
 const app = readFileSync('public/app.js', 'utf8');
 const css = readFileSync('public/style.css', 'utf8');
 const html = readFileSync('public/index.html', 'utf8');
-const agents = readFileSync('AGENTS.md', 'utf8');
+const agents = readFileSync('AGENTS.md', 'utf8') + '\n' + readFileSync('AGENTS-arsip-riwayat.md', 'utf8'); // v2.09 AGENTS ringkas + arsip riwayat
 const hitung = (t, s) => t.split(s).length - 1;
 
 console.log('== Sintaks + versi + definisi ==');
@@ -142,7 +142,7 @@ console.log('== Foto gedung berkas ==');
 console.log('== Mesin pan dieksekusi dari app.js (vm, DOM palsu) ==');
 function jalankanPan({ vw, vh, reduced = false, terlihat = true }) {
   const awal = app.indexOf('function mulaiPanGedungLoginV190()');
-  const akhir = app.indexOf('\nmulaiPanGedungLoginV190();', awal);
+  const akhir = app.indexOf('\ntry { mulaiPanGedungLoginV190();', awal);
   assertPan(awal > -1 && akhir > awal);
   const kode = app.slice(awal, akhir);
   const img = { style: {} };

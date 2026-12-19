@@ -29,7 +29,7 @@ const akar = process.cwd();
 const app = readFileSync('public/app.js', 'utf8');
 const css = readFileSync('public/style.css', 'utf8');
 const html = readFileSync('public/index.html', 'utf8');
-const agents = readFileSync('AGENTS.md', 'utf8');
+const agents = readFileSync('AGENTS.md', 'utf8') + '\n' + readFileSync('AGENTS-arsip-riwayat.md', 'utf8'); // v2.09 AGENTS ringkas + arsip riwayat
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 const hitung = (t, s) => t.split(s).length - 1;
 
@@ -40,7 +40,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.05',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.08';"));
+  && app.includes("const APP_VERSION = 'v2.09';"));
 cek('definisi v2.05 di AGENTS.md sesudah v2.04, sebelum Sebelum push, menyebut kasus Peta',
   agents.indexOf('## Definisi v2.05') > agents.indexOf('## Definisi v2.04')
   && agents.indexOf('## Definisi v2.05') < agents.indexOf('## Sebelum push')
@@ -380,7 +380,7 @@ const sv = await jalankanServer(buatSandbox());
 try {
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v2.05 + gerbang konten + skeleton section',
-    appSaji.includes("const APP_VERSION = 'v2.08';")
+    appSaji.includes("const APP_VERSION = 'v2.09';")
     && appSaji.includes('pantauKontenSiapV205')
     && appSaji.includes('function skeletonSection'));
   const cssSaji = await (await fetch(sv.base + '/style.css')).text();

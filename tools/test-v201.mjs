@@ -22,7 +22,7 @@ function cek(nama, kond, info = '') {
 const tidur = (ms) => new Promise(r => setTimeout(r, ms));
 const app = readFileSync('public/app.js', 'utf8');
 const css = readFileSync('public/style.css', 'utf8');
-const agents = readFileSync('AGENTS.md', 'utf8');
+const agents = readFileSync('AGENTS.md', 'utf8') + '\n' + readFileSync('AGENTS-arsip-riwayat.md', 'utf8'); // v2.09 AGENTS ringkas + arsip riwayat
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 
 console.log('== Sintaks + versi + definisi ==');
@@ -32,7 +32,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.08';"));
+  && app.includes("const APP_VERSION = 'v2.09';"));
 cek('definisi v2.01 di AGENTS.md sesudah v2.00, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.01') > agents.indexOf('## Definisi v2.00')
   && agents.indexOf('## Definisi v2.01') < agents.indexOf('## Sebelum push')
@@ -257,7 +257,7 @@ const sv = await jalankanServer(dir);
 try {
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v2.03 + mekanisme gulir',
-    appSaji.includes("const APP_VERSION = 'v2.08';")
+    appSaji.includes("const APP_VERSION = 'v2.09';")
     && appSaji.includes('siapkanAnimasiGulirV201')
     && appSaji.includes('IntersectionObserver'));
   const cssSaji = await (await fetch(sv.base + '/style.css')).text();

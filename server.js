@@ -228,18 +228,58 @@ function kirimIndexInstansi(req, res, next) {
       try { return String(Math.floor(fs.statSync(path.join(__dirname, 'public', nama)).mtimeMs)); }
       catch (e) { return '0'; }
     };
+    // v2.09 — SEMUA aset halaman awal berversi cap ubah berkas
+    // (bukan hanya style/app): vendor, config, hari libur, foto
+    // gedung, dan logo tidak pernah berpasangan campuran versi
+    // dari cache sesudah pull. Versi aplikasi ikut dicetak
+    // server di login + overlay (dari APP_VERSION app.js di
+    // disk) supaya layar yang nyangkut pun menunjukkan versi
+    // yang benar-benar tersaji di perangkat.
+    let versiAplikasi = '';
+    try {
+      const mVersi = /const APP_VERSION = '([^']+)'/.exec(
+        fs.readFileSync(path.join(__dirname, 'public', 'app.js'), 'utf8'));
+      if (mVersi) versiAplikasi = mVersi[1];
+    } catch (e) { /* versi kosong: app.js tetap mengisinya */ }
+    const asetBerversi = [
+      ['href="style.css"', 'style.css'], ['src="app.js"', 'app.js'],
+      ['src="vendor/dayjs.min.js"', 'vendor/dayjs.min.js'],
+      ['src="vendor/papaparse.min.js"', 'vendor/papaparse.min.js'],
+      ["from './vendor/fuse.min.mjs'", 'vendor/fuse.min.mjs'],
+      ['src="config-instansi.js"', 'config-instansi.js'],
+      ['src="hari-libur-skb.js"', 'hari-libur-skb.js'],
+      ['src="gedung-login.jpg"', 'gedung-login.jpg'],
+      ['src="logo-mark-putih.svg"', 'logo-mark-putih.svg'],
+      ['src="logo-mark-light.svg"', 'logo-mark-light.svg'],
+      ['href="favicon.svg"', 'favicon.svg'],
+    ];
+    for (const [pola, nama] of asetBerversi) {
+      const cap = capAset(nama);
+      html = html.split(pola).join(
+        pola.replace(/"$/, `?v=${cap}"`).replace(/'$/, `?v=${cap}'`));
+    }
+    if (versiAplikasi) {
+      html = html
+        .split('<div class="loading-versi" data-app-version></div>')
+        .join(`<div class="loading-versi" data-app-version>${esc(versiAplikasi)}</div>`)
+        .split('<span class="versi" data-app-version aria-label="Versi aplikasi"></span>')
+        .join(`<span class="versi" data-app-version aria-label="Versi aplikasi">${esc(versiAplikasi)}</span>`);
+    }
     html = html
-      .replace('href="style.css"', `href="style.css?v=${capAset('style.css')}"`)
-      .replace('src="app.js"', `src="app.js?v=${capAset('app.js')}"`)
       .replaceAll('{{INSTANSI_NAMA_PANJANG}}', esc(INSTANSI.nama_panjang))
       .replaceAll('{{INSTANSI_NAMA_SINGKAT}}', esc(INSTANSI.nama_singkat))
       .replaceAll('{{INSTANSI_NAMA}}', esc(INSTANSI.nama));
-    res.type('html').set('Cache-Control', 'no-store').send(html);
+    res.type('html').set('Cache-Control', 'no-store, no-cache, must-revalidate')
+      .set('Pragma', 'no-cache').set('Expires', '0').send(html);
   } catch (e) { next(e); }
 }
 app.get(['/', '/index.html'], kirimIndexInstansi);
 app.use(express.static(path.join(__dirname, 'public'), {
-  setHeaders: (res) => res.set('Cache-Control', 'no-cache'),
+  // v2.09 — kode halaman (html/js/css) tidak disimpan cache
+  // sama sekali; gambar/aset lain cukup revalidasi. Campuran
+  // versi lama dari cache adalah jalan overlay nyangkut.
+  setHeaders: (res, berkas) => res.set('Cache-Control',
+    /\.(html|js|mjs|css)$/i.test(berkas) ? 'no-store' : 'no-cache'),
 }));
 // v1.59 — data sensitif tidak boleh tersimpan di cache browser:
 // semua respons API no-store (termasuk foto/dokumen klien), supaya
@@ -22386,7 +22426,15 @@ app.use((err, req, res, next) => {
 // v1.64 — alamat API yang tidak dikenal (mis. /api/profil/<id orang
 // lain>) dijawab 404, bukan halaman aplikasi.
 app.all('/api/*', (req, res) => res.status(404).json({ error: 'Tidak ditemukan' }));
-app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+// v2.09 — fallback alamat tak dikenal memakai penyaji index
+// yang sama (berversi + no-store + identitas instansi), bukan
+// berkas mentah tanpa cap aset. Aset ber-ekstensi yang tidak
+// ada tetap 404 jujur (mis. foto gedung belum terpasang di
+// perangkat), bukan HTML 200 yang menyamar jadi gambar.
+app.get('*', (req, res, next) => {
+  if (/\.[a-z0-9]+$/i.test(req.path)) return res.status(404).send('Tidak ditemukan');
+  return kirimIndexInstansi(req, res, next);
+});
 // v1.38 butir 1 — baris perbaikan tahap-akhir ambigu (idempotent).
 seedPerbaikanTahapAkhirV138();
 app.listen(PORT, () => {
