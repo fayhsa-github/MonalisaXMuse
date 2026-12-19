@@ -1940,17 +1940,23 @@ function migrateV134() {
 migrateV134();
 
 // v1.36 — Nomor register klien standar registrasi resmi (keputusan
-// Fayhsa 13 Des 2026): NNNN/KODE/BULAN_ROMAWI/TAHUN, urutan SATU
-// gabungan semua kategori per tahun registrasi, reset tiap tahun.
-// Tabel penghitung per tahun supaya urutan tidak mundur bila klien
-// bernomor resmi diarsipkan; generator juga melanjutkan sesudah nomor
-// resmi terbesar yang sudah ada di data (termasuk hasil impor).
+// Fayhsa 13 Des 2026): NNNN/KODE/BULAN_ROMAWI/TAHUN. Urutan awalnya
+// satu gabungan semua kategori per tahun registrasi; v2.22 (keputusan
+// Fayhsa 19 Des 2026) mengubahnya menjadi urutan per tipe klien
+// (kode DW/AN/AB masing-masing sendiri), tiap tipe mulai dari 1 tiap
+// awal tahun registrasi. Tabel penghitung per (tahun, kode) supaya
+// urutan tidak mundur bila klien bernomor resmi diarsipkan; generator
+// juga melanjutkan sesudah nomor resmi terbesar tipe itu yang sudah
+// ada di data tahun itu (termasuk hasil impor/manual). DB lama bentuk
+// penghitung gabungan (tahun saja) dibangun ulang migrateV222.
 // Migrasi idempotent; tabel baru kosong = tidak mengubah data lama.
 function migrateV136() {
   try {
     db.exec(`CREATE TABLE IF NOT EXISTS nomor_register_urut (
-      tahun INTEGER PRIMARY KEY,
-      urut_terakhir INTEGER NOT NULL DEFAULT 0
+      tahun INTEGER NOT NULL,
+      kode TEXT NOT NULL CHECK (kode IN ('DW','AN','AB')),
+      urut_terakhir INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (tahun, kode)
     )`);
   } catch (e) { console.log('Migrasi v1.36 dilewati:', e.message); }
 }
@@ -5623,6 +5629,70 @@ function migrateV208() {
   } catch (e) { console.log('Migrasi v2.08 dilewati:', e.message); }
 }
 migrateV208();
+// v2.22 — nomor urut klien per tipe (Fayhsa 19 Des 2026): "Tiap awal
+// tahun nomor urut klien dimulai dari satu ya, terus nanti nomornya
+// harus urut berdasarkan tipe klien". Penghitung lama satu baris per
+// tahun (urutan gabungan DW/AN/AB) dibangun ulang menjadi satu baris
+// per (tahun, kode). Benih tiap (tahun, kode) = nomor resmi terbesar
+// tipe itu yang sudah tercatat di klien tahun itu (no_registrasi /
+// no_register_lama, termasuk terarsip/impor/manual) — nomor yang
+// sudah terbit/historis TIDAK diubah dan tidak diterbitkan ulang;
+// celah urutan gabungan lama yang tidak pernah tercatat ke klien mana
+// pun tidak dipertahankan sebagai lantai semua tipe (itu akan membuat
+// tipe pertama tahun baru mulai bukan dari 1). Tahun baru tanpa nomor
+// tercatat = tiap tipe mulai 0001. Idempoten: bentuk baru (ada kolom
+// kode) tidak disentuh; jalan di DB fresh maupun DB lama.
+function migrateV222() {
+  try {
+    const cols = db.prepare('PRAGMA table_info(nomor_register_urut)').all().map(c => c.name);
+    if (!cols.length) {
+      db.exec(`CREATE TABLE IF NOT EXISTS nomor_register_urut (
+        tahun INTEGER NOT NULL,
+        kode TEXT NOT NULL CHECK (kode IN ('DW','AN','AB')),
+        urut_terakhir INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (tahun, kode)
+      )`);
+      return;
+    }
+    if (cols.includes('kode')) return;
+    const benih = new Map();
+    const kolKlien = db.prepare('PRAGMA table_info(klien)').all().map(c => c.name);
+    if (kolKlien.includes('no_registrasi')) {
+      const kolomLama = kolKlien.includes('no_register_lama') ? 'no_register_lama' : 'NULL AS no_register_lama';
+      const pola = /^(\d{4,})\/(AN|AB|DW)\/(I|II|III|IV|V|VI|VII|VIII|IX|X|XI|XII)\/(\d{4})$/;
+      for (const r of db.prepare(`SELECT no_registrasi, ${kolomLama} FROM klien`).all()) {
+        for (const v of [r.no_registrasi, r.no_register_lama]) {
+          const m = pola.exec(String(v || '').trim().toUpperCase());
+          if (!m) continue;
+          const kunci = `${Number(m[4])}|${m[2]}`;
+          if (Number(m[1]) > (benih.get(kunci) || 0)) benih.set(kunci, Number(m[1]));
+        }
+      }
+    }
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.exec(`CREATE TABLE nomor_register_urut_v222 (
+        tahun INTEGER NOT NULL,
+        kode TEXT NOT NULL CHECK (kode IN ('DW','AN','AB')),
+        urut_terakhir INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (tahun, kode)
+      )`);
+      const ins = db.prepare('INSERT INTO nomor_register_urut_v222 (tahun, kode, urut_terakhir) VALUES (?, ?, ?)');
+      for (const [kunci, urut] of benih) {
+        const [tahun, kode] = kunci.split('|');
+        ins.run(Number(tahun), kode, urut);
+      }
+      db.exec('DROP TABLE nomor_register_urut');
+      db.exec('ALTER TABLE nomor_register_urut_v222 RENAME TO nomor_register_urut');
+      db.exec('COMMIT');
+    } catch (e) {
+      try { db.exec('ROLLBACK'); } catch (e2) { /* abaikan */ }
+      throw e;
+    }
+    console.log('Migrasi v2.22: penghitung nomor register per tipe klien (tahun, kode)');
+  } catch (e) { console.log('Migrasi v2.22 dilewati:', e.message); }
+}
+migrateV222();
 
 const AUDIT_MODUL_V187 = {
   klien: 'Klien', registrasi: 'Registrasi', litmas: 'Litmas',
@@ -7334,9 +7404,12 @@ function hitungKodeBuku(kategori, tglLahir) {
   const jml = db.prepare('SELECT COUNT(*) c FROM klien WHERE kode_buku=?').get(kode).c;
   return { kode_buku: kode, no_urut_buku: jml + 1 };
 }
-// ---------- Nomor register resmi v1.36 ----------
+// ---------- Nomor register resmi v1.36, urutan per tipe v2.22 ----------
 // Format pedoman registrasi: NNNN/KODE/BULAN_ROMAWI/TAHUN — urutan 4
-// digit SATU gabungan semua kategori, reset tiap tahun registrasi;
+// digit per tipe klien (kode DW/AN/AB urut sendiri-sendiri), tiap
+// tipe mulai dari 1 tiap awal tahun registrasi (Fayhsa 19 Des 2026:
+// Dewasa pertama 2027 = 0001/DW/I/2027 dan Anak pertama 2027 =
+// 0001/AN/I/2027, Dewasa kedua = 0002/DW/...);
 // DW = Klien Dewasa, AN = Klien Anak, AB = Klien Anak di bawah 12
 // Tahun. Contoh pedoman: 0001/AN/II/2025, 0002/AB/I/2026,
 // 0003/DW/IX/2027. Nomor resmi disimpan di klien.no_registrasi;
@@ -7441,37 +7514,46 @@ function formatNomorRegisterResmi(urut, kode, tglRegistrasi) {
   const d = parseTglISO(tglRegistrasi) || parseTglISO(hariIniLocal());
   return `${String(urut).padStart(4, '0')}/${kode}/${BULAN_ROMAWI[d.getMonth()]}/${d.getFullYear()}`;
 }
-// Urutan resmi terbesar yang sudah ada pada tahun itu di data klien
-// (no_registrasi maupun no_register_lama, termasuk hasil impor dan
-// baris terarsip) — generator melanjutkan sesudahnya, tidak bentrok
-// dengan nomor yang diterbitkan manual lalu diimpor.
-function urutTerbesarNomorResmi(tahun) {
+// Urutan resmi terbesar TIPE ITU (kode sama) yang sudah ada pada
+// tahun itu di data klien (no_registrasi maupun no_register_lama,
+// termasuk hasil impor dan baris terarsip) — generator melanjutkan
+// sesudahnya, tidak bentrok dengan nomor tipe sama yang diterbitkan
+// manual lalu diimpor; nomor tipe lain tahun sama tidak menaikkan
+// urutan tipe ini (v2.22).
+function urutTerbesarNomorResmi(tahun, kode) {
   let maks = 0;
   const rows = db.prepare(`SELECT no_registrasi, no_register_lama FROM klien
     WHERE no_registrasi LIKE '%/' || ? OR no_register_lama LIKE '%/' || ?`).all(String(tahun), String(tahun));
   for (const r of rows) {
     for (const v of [r.no_registrasi, r.no_register_lama]) {
       const p = nomorRegisterResmi(v);
-      if (p && p.tahun === tahun && p.urut > maks) maks = p.urut;
+      if (p && p.tahun === tahun && p.kode === kode && p.urut > maks) maks = p.urut;
     }
   }
   return maks;
 }
-// Terbitkan nomor resmi berikutnya. Atomik: penghitung per tahun
-// dinaikkan dengan satu pernyataan upsert yang tidak pernah mundur
-// di bawah nomor terbesar yang sudah ada di data; seluruhnya sinkron
-// (tanpa await di tengah) sehingga dua registrasi berurutan tidak
-// bisa mendapat urutan yang sama. Dipanggil di dalam transaksi
-// penyimpanan klien (POST /api/klien) supaya nomor yang gagal
-// tersimpan tidak membakar urutan.
+// Terbitkan nomor resmi berikutnya untuk TIPE klien ini (v2.22:
+// urutan per kode DW/AN/AB, mulai 1 tiap awal tahun registrasi —
+// bulan Romawi + tahun dari tanggal registrasi bisnis pemanggil).
+// Atomik: penghitung per (tahun, kode) dinaikkan dengan satu
+// pernyataan upsert yang tidak pernah mundur di bawah nomor terbesar
+// tipe itu yang sudah ada di data; seluruhnya sinkron (tanpa await
+// di tengah) sehingga dua registrasi berurutan/bersamaan tidak bisa
+// mendapat urutan yang sama untuk tipe + tahun yang sama. Dipanggil
+// di dalam transaksi penyimpanan klien (POST /api/klien) supaya
+// nomor yang gagal tersimpan tidak membakar urutan. Satu-satunya
+// penerbit nomor register klien: wizard/buat klien/ganti klien lewat
+// buatKlienInternal, Terapkan perbaikan langsung ke sini; impor CSV
+// tidak menerbitkan nomor resmi (nomor file dihormati, tanpa nomor
+// tetap REG- dan tidak membakar urutan).
 function terbitkanNomorRegisterResmi({ kategori, tglLahir, jenisProgram, tglRegistrasi }) {
   const tgl = parseTglISO(tglRegistrasi) ? String(tglRegistrasi).slice(0, 10) : hariIniLocal();
   const tahun = Number(tgl.slice(0, 4));
-  const dasar = urutTerbesarNomorResmi(tahun);
-  const row = db.prepare(`INSERT INTO nomor_register_urut (tahun, urut_terakhir) VALUES (?, ?)
-    ON CONFLICT(tahun) DO UPDATE SET urut_terakhir = MAX(urut_terakhir, excluded.urut_terakhir - 1) + 1
-    RETURNING urut_terakhir`).get(tahun, dasar + 1);
   const kode = kodeRegisterResmi(kategori, tglLahir, jenisProgram, tgl);
+  const dasar = urutTerbesarNomorResmi(tahun, kode);
+  const row = db.prepare(`INSERT INTO nomor_register_urut (tahun, kode, urut_terakhir) VALUES (?, ?, ?)
+    ON CONFLICT(tahun, kode) DO UPDATE SET urut_terakhir = MAX(urut_terakhir, excluded.urut_terakhir - 1) + 1
+    RETURNING urut_terakhir`).get(tahun, kode, dasar + 1);
   return formatNomorRegisterResmi(row.urut_terakhir, kode, tgl);
 }
 

@@ -6963,6 +6963,103 @@ di user pk dihilangkan aja dari dashboard".
   tanpa Alur Proses Bisnis dan bagian lain rapi, login
   pejabat/Admin kartu tetap tampil.
 
+
+## Definisi v2.21
+
+Permintaan Fayhsa 19 Des 2026: "Fungsi saya juga ilangin aja
+dari dashboard pk".
+
+- Seksi yang dihilangkan persis kartu Beranda "Fungsi saya"
+  (chip fungsi yang dipegang user, keterangan "Hak fungsi
+  digabung dengan hak peran.", tombol Kelola Fungsi Tugas
+  khusus Admin TU; v1.10) dari `dashboardFungsiHTML()` di
+  `public/app.js`, pola sama v2.20.
+- Definisi PK sama v2.20: peran persis `ME.peran === 'PK'`
+  (definisi dashboard existing). PK ber-fungsi tambahan
+  (Operator TPP/Registrasi dll.) tetap dashboard PK dan
+  kartunya tidak tampil; Kepala/Kasi/Kasubsi/Admin TU/
+  Registrasi/Operator ber-peran non-PK tetap melihat kartu
+  itu persis seperti sebelumnya (chip + keterangan sama).
+- Untuk PK kartu tidak dirender sama sekali (bukan
+  disembunyikan CSS): tidak ada label/chip/keterangan fungsi
+  di Beranda PK, tidak ada lubang/kartu kosong, skeleton
+  Beranda tidak memuat siluet kartu fungsi (sebelumnya pun
+  tidak ada siluet khusus fungsi; skeleton PK tetap tanpa
+  pipeline v2.20). Bagian Beranda PK lain utuh.
+- Hanya tampilan Beranda: `FUNGSI_SAYA` tetap dimuat dari
+  `/api/fungsi/saya` (hak fungsi PK tetap berlaku di menu
+  lain), API/skema/hak akses/menu Fungsi Tugas + Atur Fungsi
+  tidak diubah. Tanpa dependensi baru.
+- `APP_VERSION` v2.20 -> v2.21 satu sumber di `public/app.js`;
+  kunci versi test lama disesuaikan. Tanpa Playwright. Uji:
+  `node tools/test-v221.mjs` (render Beranda PK ber-fungsi vs
+  pejabat/Admin ber-fungsi, skeleton, bagian lain tetap ada,
+  hak fungsi tetap terbaca) + regresi v220/v219/v218/v205.
+  Hasil persis di laporan paket. Batas jujur: belum tercek
+  visual di HP Fayhsa; ceknya kaki kartu v2.21, login PK
+  dashboard tanpa Fungsi saya dan tanpa Alur Proses Bisnis,
+  login pejabat/Admin kartu Fungsi saya tetap tampil.
+
+## Definisi v2.22
+
+Permintaan Fayhsa 19 Des 2026 23:58 WIB: "Tiap awal tahun nomor
+urut klien dimulai dari satu ya, terus nanti nomornya harus urut
+berdasarkan tipe klien".
+
+- Nomor register klien tetap format resmi
+  `NNNN/KODE/BULAN_ROMAWI/TAHUN` (DW Dewasa, AN Anak, AB Anak
+  terbukti <12 tahun — aturan kode existing tidak berubah), tetapi
+  urutannya kini PER TIPE klien: DW, AN, dan AB masing-masing urut
+  sendiri-sendiri dan tiap tipe mulai dari 1 tiap awal tahun
+  registrasi. Contoh: Dewasa pertama 2027 = `0001/DW/I/2027`,
+  Anak pertama 2027 = `0001/AN/I/2027`, Dewasa kedua =
+  `0002/DW/...`, Anak kedua = `0002/AN/...`. Ini menggantikan
+  urutan satu gabungan semua kategori v1.36. Bulan Romawi + tahun
+  mengikuti tanggal registrasi bisnis existing per pintu
+  (tgl_daftar wizard/buat klien/ganti klien; Terapkan perbaikan
+  tanggal bisnis barisnya), bukan tanggal impor; reset saat tahun
+  registrasi berganti.
+- Satu penerbit `terbitkanNomorRegisterResmi` untuk semua pintu
+  yang menerbitkan nomor resmi: wizard Registrasi, buat klien
+  baru, dan ganti klien lewat `buatKlienInternal`; Terapkan Data
+  Perlu Perbaikan (klien/Litmas/Sidang TPP) langsung ke generator
+  yang sama. Tidak ada pintu yang menghitung urutan sendiri.
+  Impor CSV tetap jalurnya: nomor dari file dihormati, baris tanpa
+  nomor tetap REG- dan tidak membakar urutan resmi. Nomor kiriman
+  petugas/manual tetap dihormati apa adanya.
+- Penghitung atomik per (tahun, kode) — upsert satu pernyataan
+  dalam transaksi penyimpanan, sinkron tanpa await, dua registrasi
+  bersamaan tipe+tahun sama tidak bisa berbagi urutan; gagal
+  simpan tidak membakar urutan. Generator melanjutkan sesudah
+  nomor resmi terbesar TIPE SAMA tahun sama yang sudah tercatat
+  (no_registrasi/no_register_lama, termasuk manual/impor/
+  terarsip) supaya nomor tipe itu tidak diterbitkan ulang; nomor
+  tipe lain tidak menaikkan urutan tipe ini.
+- Migrasi DB lama `migrateV222`: tabel penghitung gabungan lama
+  (satu baris per tahun) dibangun ulang menjadi per (tahun, kode),
+  dibenihi nomor resmi terbesar per tipe+tahun yang sudah
+  tercatat. Nomor yang sudah terbit/data historis TIDAK diubah
+  massal dan tidak diterbitkan ulang; lantai gabungan lama tidak
+  diterapkan ke semua tipe (tipe pertama tahun baru tetap mulai
+  0001). Idempoten (bentuk baru tidak disentuh), aman DB fresh
+  maupun DB lama; nomor Litmas/sprint/buku registrasi tidak
+  berubah (urutan gabungan nomor permintaan Litmas tetap).
+- Tampilan nomor format sama di semua permukaan (nomor tampil
+  existing); tidak ada teks aturan urutan gabungan untuk nomor
+  klien yang tersisa di AGENTS/tampilan.
+- `APP_VERSION` v2.21 -> v2.22 satu sumber di `public/app.js`;
+  kunci versi test lama disesuaikan, ekspektasi urutan test v1.36
+  disesuaikan ke per tipe. Tanpa Playwright. Uji:
+  `node tools/test-v222.mjs` (DW/AN/AB pertama tahun baru sama-sama
+  0001, kedua masing-masing 0002, reset tahun berikutnya, bulan
+  Romawi, format, konkurensi campuran DW+AN, manual/historis tidak
+  menaikkan tipe lain + tidak berubah, wizard+ganti klien generator
+  sama, upgrade penghitung gabungan lama + restart idempoten)
+  + regresi v221/v220/v219/v205. Hasil persis di laporan paket.
+  Batas jujur: belum tercek visual di HP Fayhsa; ceknya kaki kartu
+  v2.22, registrasi Dewasa + Anak awal tahun berikutnya
+  masing-masing mulai 0001 sesuai tipenya.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.20';
+const APP_VERSION = 'v2.22';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -10738,7 +10738,15 @@ function dashboardV111HTML(d) {
 
 /* ---------- v1.10: Fungsi Tugas ---------- */
 // Kartu dashboard — baris chip fungsi yang dipegang user yang login.
+// v2.21 — Beranda PK tanpa kartu "Fungsi saya" (permintaan Fayhsa
+// 19 Des 2026: "Fungsi saya juga ilangin aja dari dashboard pk"):
+// peran persis 'PK' (definisi dashboard existing, sama v2.20) tidak
+// merender kartu ini sama sekali — PK ber-fungsi tambahan tetap
+// dashboard PK. Ini hanya tampilan Beranda: FUNGSI_SAYA tetap
+// dimuat (hak fungsi Operator dll. tetap jalan), API/hak akses/
+// menu Fungsi Tugas tidak diubah. Peran lain persis seperti semula.
 function dashboardFungsiHTML() {
+  if (ME && ME.peran === 'PK') return '';
   const list = fungsiSayaList();
   if (!list.length) return '';
   return `<div class="card anim-in-2"><div class="card-head"><div><h3>Fungsi saya</h3><p class="muted" style="margin:0">Hak fungsi digabung dengan hak peran.</p></div>${can(['ADMIN_TU']) ? '<button class="ghost sm" onclick="show(\'fungsi\')">Kelola Fungsi Tugas →</button>' : ''}</div>

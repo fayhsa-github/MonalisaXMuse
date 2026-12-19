@@ -85,7 +85,11 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
 - Satu klien = satu nomor register seumur hidup; usulan baru =
   alur baru di bawah klien sama. Nomor register resmi
   `NNNN/KODE/BULAN_ROMAWI/TAHUN` (DW Dewasa, AN Anak, AB hanya
-  terbukti <12 tahun), urutan gabungan reset tiap tahun.
+  terbukti <12 tahun), urutan per tipe klien (DW/AN/AB urut
+  sendiri-sendiri), tiap tipe mulai dari 1 tiap awal tahun
+  registrasi (v2.22; bulan/tahun dari tanggal registrasi bisnis,
+  nomor terbit/historis tidak diubah, generator melanjutkan
+  sesudah nomor terbesar tipe sama tahun sama).
   Nomor tampil = nomor lama bila ada, selain itu nomor baru
   (`noRegTampil`). Nomor permintaan Litmas pola standar
   `URUT/Lit.KODE/TANGGAL/BULAN_ROMAWI/TAHUN`; nomor registrasi
@@ -203,6 +207,15 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   Peran lain (Kepala/Kasi/Kasubsi, Admin TU, Registrasi,
   Operator ber-peran non-PK) tetap melihatnya persis seperti
   sebelumnya; menu Monitoring tidak berubah untuk siapa pun.
+- **Beranda PK tanpa Fungsi Saya (v2.21)**: kartu "Fungsi saya"
+  (chip fungsi yang dipegang) tidak ditampilkan di dashboard
+  user PK (peran persis `PK`, definisi sama v2.20; PK
+  ber-fungsi tambahan tetap dashboard PK) — tidak dirender
+  sama sekali, tanpa lubang/kartu kosong, skeleton Beranda
+  tidak memuat siluetnya. Hanya tampilan Beranda: fungsi/hak
+  PK (mis. Operator) tetap berlaku, `FUNGSI_SAYA` tetap dimuat,
+  API/hak akses/menu Fungsi Tugas tidak berubah. Peran lain
+  tetap melihat kartu itu persis seperti sebelumnya.
 - Anev hanya PK Muda/Madya (PK Pertama tidak, PK Utama dilewati,
   pejabat/Admin TU memantau baca-saja). Penulis memilih pemeriksa
   (semua PK boleh Anak+Dewasa; jenjang minimal sederajat; tidak
