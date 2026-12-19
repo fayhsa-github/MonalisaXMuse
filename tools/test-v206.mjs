@@ -39,9 +39,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v2.06',
+cek('APP_VERSION tepat satu definisi = v2.10',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.09';"));
+  && app.includes("const APP_VERSION = 'v2.10';"));
 cek('definisi v2.06 di AGENTS.md sesudah v2.05, sebelum Sebelum push, menyebut permintaan Fayhsa',
   agents.indexOf('## Definisi v2.06') > agents.indexOf('## Definisi v2.05')
   && agents.indexOf('## Definisi v2.06') < agents.indexOf('## Sebelum push')
@@ -52,26 +52,25 @@ cek('tanpa dependensi baru (package.json tetap 9 dependensi existing)',
 cek('kurung CSS seimbang', (css.match(/{/g) || []).length === (css.match(/}/g) || []).length);
 
 console.log('== Buka page: tanpa loading awal, form login langsung ==');
-cek('body tanpa loading-awal + overlay mulai gone (tidak tampil sebelum login)',
+cek('body tanpa loading-awal + tanpa elemen overlay (v2.10)',
   html.includes('<body>') && !html.includes('loading-awal')
-  && html.includes('<div id="loadingOverlay" class="gone" hidden style="display:none" role="status"')
-  && css.includes('#loadingOverlay.gone{display:none}'));
+  && !html.includes('<div id="loadingOverlay"')
+  && html.includes('<section id="loginView" class="auth-v8 anim-masuk-jalan">'));
 cek('tidak ada lagi initLoadingOverlay / loading-awal di app+index+css',
   !app.includes('initLoadingOverlay') && !app.includes('loading-awal')
   && !css.includes('loading-awal'));
 cek('sweep: frasa "loading awal" hanya pernyataan negasi v2.06',
   (app + css + html).split('\n').filter(b => b.includes('loading awal'))
-    .every(b => /tidak ada|tanpa|bukan lagi|dihapus|stuck|dikeluhkan|TANPA overlay|persis loading awal|terasa loading awal/.test(b)),
+    .every(b => /tidak ada|tanpa|bukan lagi|dihapus|stuck|dikeluhkan|TANPA overlay|persis loading awal|terasa loading awal|inilah loading awal|loading awal$|loading awal tidak/.test(b)),
   (app + css + html).split('\n').filter(b => b.includes('loading awal')).join(' | '));
 cek('state awal LOADING_HIDDEN true (overlay tidak tampil sebelum login)',
   app.includes('let LOADING_HIDDEN = true; // v2.06'));
-cek('cek sesi belum login -> urutan masuk login diputar langsung, tanpa hide overlay',
-  app.includes("if (!ME && seqBootV207 === AUTH_SEQ_V207) putarAnimasiMasukAuthV204($('#loginView'));") // v2.07 token boot
-  && !/catch \(e\) \{[^}]*hideLoadingOverlay/.test(app));
-cek('failsafe cek sesi menggantung 0,8 detik (v2.09 langsung login): form login tetap tampil',
-  app.includes('const tundaLoginV206 = setTimeout(() => {')
-  && app.includes("if (!ME && seqBootV207 === AUTH_SEQ_V207) putarAnimasiMasukAuthV204($('#loginView'));") // v2.07 token boot
-  && app.includes('}, 800);'));
+cek('cek sesi belum login -> form yang sudah tampil dibiarkan (v2.10)',
+  app.includes('if (sempatSembunyi) putarAnimasiMasukAuthV204')
+  && !app.includes('tundaLoginV206'));
+cek('failsafe inline 0,8 detik (v2.10 langsung login): form tetap tampil',
+  html.includes('setTimeout(tampilkanLogin,800);')
+  && html.includes('sesi-mungkin-aktif'));
 cek('wajib ganti password (2 jalur) tanpa overlay, shell diputar langsung',
   hitung(app, "putarAnimasiMasukAuthV204($('#changePwView')); }") === 2
   && !app.includes("hideLoadingOverlay(); if (LOADING_HIDDEN)"));
@@ -100,7 +99,7 @@ cek('animasi overlay utuh: logo 2,3 dtk + sapuan 3,6 dtk + teks bergiliran + bar
   && css.includes('#loadingOverlay{position:fixed;inset:0;z-index:9999;'));
 cek('sesi berakhir selagi overlay tampil: hilang paksa + login diputar ulang',
   app.includes('hideLoadingOverlay(true);')
-  && app.includes("if (paksa) { ov.classList.add('hide', 'gone'); return; }"));
+  && app.includes('if (paksa) { buangOverlayV210(); return; }'));
 cek('start() tidak menghidupkan lagi aplikasi bila sesi berakhir di tengah',
   app.includes('if (!ME) return; // v2.06'));
 
@@ -116,7 +115,7 @@ cek('logo asli tanpa cincin + napas loop + kilau tombol loop utuh',
   && css.includes('.auth-v8.anim-masuk-jalan .primary::after{animation:kilauTombolV203 3.4s 3.1s ease-in-out infinite}'));
 cek('isian bisa diklik selama animasi masuk (jalan tanpa pointer-events mati)',
   !css.split('\n').some(b => b.includes('.auth-v8.anim-masuk-jalan') && b.includes('pointer-events:none'))
-  && css.includes('.auth-v8.anim-masuk-siap .bar-atas,.auth-v8.anim-masuk-siap .kiri,.auth-v8.anim-masuk-siap .kartu{opacity:0;pointer-events:none}'));
+  && !css.includes('.auth-v8.anim-masuk-siap .kartu{opacity:0'));
 cek('skeleton menu v2.05 utuh: tanpa minimum di atas data, gerbang konten, per section',
   app.includes('const MENU_LOADING_MAKS_MS = 8000;') && !app.includes('MENU_LOADING_MIN_MS =')
   && app.includes('function pantauKontenSiapV205(seq, navSeqAwal)')
@@ -126,8 +125,8 @@ cek('footer sidebar HP menempel (dvh) + layer topbar/sidebar/modal utuh',
   css.includes('height:100dvh;max-height:100dvh;width:276px;z-index:97;')
   && css.includes('.topbar{position:sticky;top:0;z-index:96;')
   && css.includes('.modal-root{position:fixed;inset:0;z-index:100;'));
-cek('reduced-motion: auth mati + siap tidak menyembunyikan, overlay statis',
-  css.includes('.auth-v8.anim-masuk-siap .bar-atas,.auth-v8.anim-masuk-siap .kiri,.auth-v8.anim-masuk-siap .kartu{opacity:1;pointer-events:auto}')
+cek('reduced-motion: auth mati, overlay statis',
+  css.includes('.auth-v8 *,.auth-v8 *::before,.auth-v8 *::after{animation:none!important;transition:none!important}')
   && /\.loading-brand-logo,\.loading-brand,\.loading-sub,[\s\S]*?animation:none!important/.test(css));
 
 console.log('== Perilaku vm: alur buka page -> login -> aplikasi ==');
@@ -364,19 +363,19 @@ async function jalankanServer(dir) {
 const sv = await jalankanServer(buatSandbox());
 try {
   const halaman = await (await fetch(sv.base + '/')).text();
-  cek('halaman tersaji: overlay mulai gone, body tanpa loading-awal, form login ada',
-    halaman.includes('<div id="loadingOverlay" class="gone" hidden style="display:none"')
+  cek('halaman tersaji: tanpa elemen overlay, form login langsung ada',
+    !halaman.includes('<div id="loadingOverlay"')
     && !halaman.includes('loading-awal')
     && halaman.includes('id="lgUser"') && halaman.includes('id="loginBtn"')
     && (halaman.match(/src="gedung-login\.jpg\?v=\d+"/g) || []).length === 2);
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
-  cek('app.js tersaji v2.06 + loading sesudah login satu pintu start()',
-    appSaji.includes("const APP_VERSION = 'v2.09';")
+  cek('app.js tersaji v2.10 + loading sesudah login satu pintu start()',
+    appSaji.includes("const APP_VERSION = 'v2.10';")
     && appSaji.includes('function tampilkanLoadingSetelahLoginV206()')
     && !appSaji.includes('initLoadingOverlay'));
   const cssSaji = await (await fetch(sv.base + '/style.css')).text();
-  cek('style.css tersaji: overlay gone + animasi overlay utuh',
-    cssSaji.includes('#loadingOverlay.gone{display:none}')
+  cek('style.css tersaji: tanpa gerbang form + animasi overlay utuh',
+    !cssSaji.includes('lepasGerbangAuthV207')
     && cssSaji.includes('animation:loadingLogoMasuk 2.3s'));
   const meTanpaSesi = await fetch(sv.base + '/api/me');
   cek('tanpa sesi /api/me ditolak (jalur form login langsung)', !meTanpaSesi.ok,

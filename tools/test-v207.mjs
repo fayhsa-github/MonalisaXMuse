@@ -34,9 +34,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v2.09 (kunci versi disesuaikan v2.09)',
+cek('APP_VERSION tepat satu definisi = v2.10 (kunci versi disesuaikan v2.10)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.09';"));
+  && app.includes("const APP_VERSION = 'v2.10';"));
 cek('definisi v2.07 di AGENTS.md sesudah v2.06, sebelum Sebelum push, akar masalah tertulis',
   agents.indexOf('## Definisi v2.07') > agents.indexOf('## Definisi v2.06')
   && agents.indexOf('## Definisi v2.07') < agents.indexOf('## Sebelum push')
@@ -46,25 +46,24 @@ cek('tanpa dependensi baru (package.json tetap 9 dependensi existing)',
 cek('kurung CSS seimbang', (css.match(/{/g) || []).length === (css.match(/}/g) || []).length);
 
 console.log('== Jalur lepas 1: failsafe inline + CSS (app.js lambat/gagal/galatan) ==');
-cek('failsafe inline ada SEBELUM vendor + app.js, timer 3 detik, hanya saat login masih digerbang',
-  html.indexOf('anim-masuk-siap\'))return;') > -1
-  && html.indexOf('anim-masuk-siap\'))return;') < html.indexOf('vendor/dayjs.min.js')
+cek('failsafe inline v2.10 SEBELUM vendor + app.js, timer 0,8 detik (form sudah tampil dari markup)',
+  html.indexOf('failsafe boot inline') > -1
+  && html.indexOf('failsafe boot inline') < html.indexOf('vendor/dayjs.min.js')
   && html.indexOf('vendor/dayjs.min.js') < html.indexOf('src="app.js"')
-  && html.includes('},800);})();</script>')
-  && html.includes("login.classList.remove('anim-masuk-siap');")
-  && html.includes("login.classList.add('anim-masuk-jalan');"));
+  && html.includes('setTimeout(tampilkanLogin,800);')
+  && html.includes('<section id="loginView" class="auth-v8 anim-masuk-jalan">'));
 cek('failsafe inline tidak mengganggu sesi aktif/ganti password/aplikasi tampil',
-  html.includes("if(login.classList.contains('hidden'))return;")
+  html.includes("if(!login||login.classList.contains('hidden'))return;")
   && html.includes("if(shell&&!shell.classList.contains('hidden'))return;")
   && html.includes("if(ganti&&!ganti.classList.contains('hidden'))return;"));
-cek('CSS gerbang auth lepas sendiri 4 detik walau JS mati total',
-  css.includes('@keyframes lepasGerbangAuthV207{to{opacity:1;pointer-events:auto}}')
-  && css.includes('animation:lepasGerbangAuthV207 .4s ease 4s forwards'));
+cek('CSS tanpa gerbang form (v2.10): form terlihat walau JS mati total',
+  !css.includes('lepasGerbangAuthV207')
+  && !html.includes('anim-masuk-siap'));
 cek('CSS overlay lepas sendiri 6 detik (v2.08, sesudah minimum 3,4 + failsafe JS 5)',
   css.includes('@keyframes lepasOverlayV207{to{opacity:0;visibility:hidden;pointer-events:none}}')
   && css.includes('#loadingOverlay:not(.gone){animation:lepasOverlayV207 .01s linear 6s forwards}'));
-cek('overlay tetap mulai gone (tanpa loading awal, keputusan v2.06)',
-  html.includes('<div id="loadingOverlay" class="gone" hidden style="display:none" role="status"')
+cek('overlay tidak ada di markup awal (tanpa loading awal, v2.10)',
+  !html.includes('<div id="loadingOverlay"')
   && !html.includes('loading-awal') && !app.includes('initLoadingOverlay'));
 
 console.log('== Jalur lepas 2: api() berbatas waktu ==');
@@ -87,7 +86,7 @@ cek('AUTH_SEQ_V207 naik di login/ganti password/logout/sesi berakhir',
 cek('hasil cek sesi boot basi dibuang, tidak menimpa login manual',
   app.includes('const seqBootV207 = AUTH_SEQ_V207;')
   && app.includes('if (seqBootV207 !== AUTH_SEQ_V207 || ME) return;')
-  && app.includes('if (!ME && seqBootV207 === AUTH_SEQ_V207) putarAnimasiMasukAuthV204'));
+  && app.includes('if (sempatSembunyi) putarAnimasiMasukAuthV204'));
 cek('ganti password tanpa ME kembali ke login (sesi habis di shell ganti password)',
   app.includes("if (!ME) { sesiBerakhirKeLogin('Sesi berakhir — silakan login ulang'); return; }"));
 
@@ -102,11 +101,11 @@ cek('failsafe overlay dipasang SEBELUM partikel + partikel try/catch',
 cek('fade overlay bertoken, tidak menyembunyikan overlay baru',
   app.includes('let LOADING_SEQ_V207 = 0;')
   && app.includes('const seqFadeV207 = ++LOADING_SEQ_V207;')
-  && app.includes('if (LOADING_HIDDEN && seqFadeV207 === LOADING_SEQ_V207) ov.classList.add(\'gone\')'));
+  && app.includes('if (LOADING_HIDDEN && seqFadeV207 === LOADING_SEQ_V207) buangOverlayV210()'));
 cek('putar animasi auth selalu melepas gerbang walau galat di tengah',
   /function putarAnimasiMasukAuthV204\(el\) \{[\s\S]*?try \{[\s\S]*?\} catch \(e\) \{[^}]*\}\s*\n\s*el\.classList\.remove\('anim-masuk-siap'\);/.test(app));
 cek('sesi berakhir hanya berhenti bila sudah di login bersih, selain itu melepas semua',
-  app.includes("&& !loginKini.classList.contains('anim-masuk-siap')")
+  app.includes('&& !overlayKini) return;')
   && app.includes("if (gantiPwKini) gantiPwKini.classList.add('hidden');")
   && !app.includes('function sesiBerakhirKeLogin(pesan) {\n  if (!ME) return;'));
 cek('logout maks menunggu 3 detik lalu reload apa pun hasilnya',
@@ -132,18 +131,18 @@ cek('skeleton menu v2.05 utuh',
 cek('seksi Pernyataan Kesanggupan tetap hilang bersih',
   !app.includes('pernyataanSectionHTML') && !app.includes('savePernyataan')
   && !html.includes('Pernyataan Kesanggupan Klien'));
-cek('reduced-motion: gerbang tidak menyembunyikan form',
-  css.includes('.auth-v8.anim-masuk-siap .bar-atas,.auth-v8.anim-masuk-siap .kiri,.auth-v8.anim-masuk-siap .kartu{opacity:1;pointer-events:auto}'));
+cek('reduced-motion: animasi auth mati, form statis terlihat',
+  css.includes('.auth-v8 *,.auth-v8 *::before,.auth-v8 *::after{animation:none!important;transition:none!important}'));
 
 console.log('== Perilaku vm: failsafe inline index.html ==');
 {
-  const awal = html.indexOf('<script>(function(){\n/* v2.09 penjaga overlay'); // v2.08 skrip inline kini penjaga + failsafe
+  const awal = html.indexOf('<script>(function(){\nfunction tampilkanLogin()'); // v2.10 failsafe inline
   const akhir = html.indexOf('</script>', awal);
   cek('skrip failsafe inline ketemu untuk uji vm', awal > -1 && akhir > awal);
   const kode = html.slice(awal + '<script>'.length, akhir);
   function buatEl(kelasAwal) {
     const kelas = new Set(kelasAwal);
-    return { kelas, classList: {
+    return { kelas, offsetWidth: 100, parentNode: null, classList: {
       add: (...k) => k.forEach(x => kelas.add(x)),
       remove: (...k) => k.forEach(x => kelas.delete(x)),
       contains: k => kelas.has(k),
@@ -152,26 +151,30 @@ console.log('== Perilaku vm: failsafe inline index.html ==');
   function jalankan(keadaan) {
     const els = {
       loginView: buatEl(keadaan.login), appShell: buatEl(keadaan.shell),
-      changePwView: buatEl(keadaan.ganti), loadingOverlay: buatEl(['gone']),
+      changePwView: buatEl(keadaan.ganti),
     };
     let timer = null;
+    const root = new Set(keadaan.sesi ? ['sesi-mungkin-aktif'] : []);
     const sandbox = {
-      document: { getElementById: id => els[id] || null },
+      document: { getElementById: id => els[id] || null,
+        documentElement: { classList: { contains: c => root.has(c),
+          remove: c => root.delete(c) } } },
+      window: { addEventListener: () => {} },
       setTimeout: (fn, ms) => { timer = { fn, ms }; return 1; },
-      setInterval: () => 2, Date, // v2.08 penjaga overlay inline
+      console,
     };
     vm.createContext(sandbox);
     vm.runInContext(kode, sandbox);
     return { els, timer };
   }
   // app.js mati/lambat: gerbang lepas + urutan masuk jalan.
-  const mati = jalankan({ login: ['auth-v8', 'anim-masuk-siap'], shell: ['hidden'], ganti: ['hidden'] });
+  const mati = jalankan({ login: ['auth-v8', 'anim-masuk-jalan'], shell: ['hidden'], ganti: ['hidden'], sesi: true });
   mati.timer.fn();
-  cek('vm app.js mati: form login lepas gerbang + animasi jalan maks 0,8 detik (v2.09 langsung login)',
-    mati.timer.ms === 800 && !mati.els.loginView.kelas.has('anim-masuk-siap')
+  cek('vm app.js mati + penanda sesi: form tampil maks 0,8 detik (v2.10 langsung login)',
+    mati.timer.ms === 800
     && mati.els.loginView.kelas.has('anim-masuk-jalan'));
   // Sesi aktif, aplikasi tampil: failsafe tidak menyentuh apa-apa.
-  const aktif = jalankan({ login: ['auth-v8', 'hidden', 'anim-masuk-siap'], shell: [], ganti: ['hidden'] });
+  const aktif = jalankan({ login: ['auth-v8', 'hidden'], shell: [], ganti: ['hidden'] });
   aktif.timer.fn();
   cek('vm sesi aktif: failsafe tidak menampilkan login di atas aplikasi',
     aktif.els.loginView.kelas.has('hidden') && !aktif.els.loginView.kelas.has('anim-masuk-jalan'));
@@ -179,9 +182,9 @@ console.log('== Perilaku vm: failsafe inline index.html ==');
   const normal = jalankan({ login: ['auth-v8', 'anim-masuk-jalan'], shell: ['hidden'], ganti: ['hidden'] });
   normal.timer.fn();
   cek('vm login normal: failsafe tidak me-restart animasi',
-    normal.els.loginView.kelas.has('anim-masuk-jalan') && !normal.els.loginView.kelas.has('anim-masuk-siap'));
+    normal.els.loginView.kelas.has('anim-masuk-jalan') && normal.els.loginView.kelas.has('anim-masuk-jalan'));
   // Shell ganti password tampil: tidak ditindih login.
-  const ganti = jalankan({ login: ['auth-v8', 'hidden', 'anim-masuk-siap'], shell: ['hidden'], ganti: [] });
+  const ganti = jalankan({ login: ['auth-v8', 'hidden'], shell: ['hidden'], ganti: [] });
   ganti.timer.fn();
   cek('vm ganti password: failsafe tidak menindih shell ganti password',
     ganti.els.loginView.kelas.has('hidden') && !ganti.els.loginView.kelas.has('anim-masuk-jalan'));
@@ -344,17 +347,17 @@ async function jalankanServer(dir) {
 const sv = await jalankanServer(buatSandbox());
 try {
   const halaman = await (await fetch(sv.base + '/')).text();
-  cek('halaman tersaji: overlay gone, failsafe inline sebelum vendor, form login ada',
-    halaman.includes('<div id="loadingOverlay" class="gone"')
-    && halaman.indexOf('anim-masuk-siap\'))return;') < halaman.indexOf('vendor/dayjs.min.js')
+  cek('halaman tersaji: tanpa overlay, failsafe inline sebelum vendor, form login ada',
+    !halaman.includes('<div id="loadingOverlay"')
+    && halaman.indexOf('failsafe boot inline') < halaman.indexOf('vendor/dayjs.min.js')
     && halaman.includes('id="lgUser"') && halaman.includes('id="loginBtn"'));
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
-  cek('app.js tersaji v2.09 + timeout api + token boot',
-    appSaji.includes("const APP_VERSION = 'v2.09';")
+  cek('app.js tersaji v2.10 + timeout api + token boot',
+    appSaji.includes("const APP_VERSION = 'v2.10';")
     && appSaji.includes('AUTH_SEQ_V207') && appSaji.includes('timeoutMs'));
   const cssSaji = await (await fetch(sv.base + '/style.css')).text();
-  cek('style.css tersaji: lepas gerbang + lepas overlay CSS',
-    cssSaji.includes('lepasGerbangAuthV207') && cssSaji.includes('lepasOverlayV207'));
+  cek('style.css tersaji: tanpa gerbang form + lepas overlay CSS',
+    !cssSaji.includes('lepasGerbangAuthV207') && cssSaji.includes('lepasOverlayV207'));
   const meTanpaSesi = await fetch(sv.base + '/api/me');
   cek('tanpa sesi /api/me ditolak (jalur form login langsung)', !meTanpaSesi.ok,
     'status=' + meTanpaSesi.status);

@@ -40,7 +40,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.05',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.09';"));
+  && app.includes("const APP_VERSION = 'v2.10';"));
 cek('definisi v2.05 di AGENTS.md sesudah v2.04, sebelum Sebelum push, menyebut kasus Peta',
   agents.indexOf('## Definisi v2.05') > agents.indexOf('## Definisi v2.04')
   && agents.indexOf('## Definisi v2.05') < agents.indexOf('## Sebelum push')
@@ -302,12 +302,12 @@ console.log('== Perilaku vm: overlay + section tiba bertahap (termasuk Peta) =='
 }
 
 console.log('== Yang tidak berubah: login/loading setelah login (v2.06), layer, gulir, gelap/reduced-motion ==');
-cek('loading setelah login minimum 3,4 dtk + failsafe 5 dtk + gerbang animasi login v2.04 utuh (v2.06: mulai gone, bukan buka page)',
+cek('loading setelah login minimum 3,4 dtk + failsafe 5 dtk + animasi login langsung (v2.10: tanpa elemen overlay di markup)',
   app.includes('const LOADING_MIN_V203 = 3400;')
   && app.includes('setTimeout(hideLoadingOverlay, 5000)')
   && app.includes('function putarAnimasiMasukAuthV204(el)')
-  && html.includes('<div id="loadingOverlay" class="gone"')
-  && html.includes('<section id="loginView" class="auth-v8 anim-masuk-siap">'));
+  && !html.includes('<div id="loadingOverlay"')
+  && html.includes('<section id="loginView" class="auth-v8 anim-masuk-jalan">'));
 cek('layer Profil/Logout/menu v2.04 tidak kambuh (topbar 96 > skeleton 95, sidebar HP 97, modal 100)',
   css.includes('.topbar{position:sticky;top:0;z-index:96;')
   && /#menuLoading\{[^}]*z-index:95;/.test(css)
@@ -380,7 +380,7 @@ const sv = await jalankanServer(buatSandbox());
 try {
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v2.05 + gerbang konten + skeleton section',
-    appSaji.includes("const APP_VERSION = 'v2.09';")
+    appSaji.includes("const APP_VERSION = 'v2.10';")
     && appSaji.includes('pantauKontenSiapV205')
     && appSaji.includes('function skeletonSection'));
   const cssSaji = await (await fetch(sv.base + '/style.css')).text();

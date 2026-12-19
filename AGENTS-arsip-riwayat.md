@@ -6241,6 +6241,56 @@ menjawab bila yang tersaji di perangkat campuran versi lama
   login/overlay adalah buktinya; revert ke boot v2.05 hanya
   bila Fayhsa memutuskan mengorbankan loading-sesudah-login.
 
+## Definisi v2.10 — Loading Awal Dihapus: Langsung Form Login, Overlay Lahir Sesudah Masuk (APP_VERSION v2.10)
+Fayhsa 19 Des 2026 09:10 WIB sesudah v2.09 ter-push:
+"Loadingnya masih muncul di awal page". Diagnosis kode v2.09:
+overlay memang mulai hidden, tetapi form login masih
+digerbang `.anim-masuk-siap` (bar/kutipan/kartu opacity 0 +
+tidak bisa diklik) sampai app.js/cek sesi/failsafe 0,8 detik
+melepasnya — cat pertama adalah gedung gelap tanpa form,
+persis terasa loading awal, makin lama bila script lambat di
+HP; elemen overlay juga masih ada di markup awal sehingga
+campuran versi/bfcache masih punya sesuatu untuk
+dihidupkan. Perbaikan sempit boot/login/loading saja:
+- **Elemen overlay dihapus dari markup awal.** Overlay
+  beranimasi (logo asli + shine loop + partikel + minimum
+  3,4 dtk + failsafe 5 dtk + lepas CSS 6 dtk) dibuat dinamis
+  `buatOverlayLoadingV210()` hanya dari
+  `tampilkanLoadingSetelahLoginV206()` sesudah aksi
+  Masuk/ganti password eksplisit (`start(true)`), lalu
+  dibuang dari dokumen sesudah fade/paksa — bukan
+  disembunyikan. Sebelum login mustahil tampil, termasuk
+  kilasan sebelum CSS/JS termuat, tanpa JS, campuran versi
+  lama, dan bfcache (pageshow persisted membuang sisa
+  overlay). Boot sesi aktif tidak membuat overlay sama
+  sekali; logout/sesi berakhir kembali ke form tanpa
+  loading awal.
+- **Gerbang form dihapus.** `loginView` mulai
+  `anim-masuk-jalan` di markup: urutan masuk (gedung
+  cinematic pan MIGRASI, kutipan PASTI, logo loop, kilau
+  tombol Masuk loop) jalan dari cat pertama murni CSS,
+  isian bisa diklik selama animasi, tanpa menunggu JS.
+  Refresh sesi aktif tidak berkedip form lewat penanda
+  perangkat `monalisa-sesi` (dipasang sesudah login, dihapus
+  logout/sesi berakhir): hanya bila penanda ada form
+  disembunyikan sesaat selagi cek sesi, dilepas app.js
+  begitu sesi dipastikan atau failsafe inline 0,8 detik
+  (urutan masuk diputar ulang saat itu). Penjaga overlay
+  inline v2.09 diganti failsafe kecil ini. Versi tercetak
+  server kini di kaki kartu login; overlay dinamis mencetak
+  APP_VERSION yang sama.
+- Skeleton menu v2.05, footer sidebar HP, spesimen TTD
+  v2.08, label Aktif/Belum Aktif Bimbingan, fitur/role/API/
+  skema/data tidak berubah; Pernyataan Kesanggupan tetap
+  hilang; prefers-reduced-motion dihormati.
+- Uji: `node tools/test-v210.mjs` (statis markup/CSS awal
+  tanpa overlay+tanpa gerbang, vm overlay dinamis
+  lahir/dibuang + failsafe inline/bfcache, server sandbox
+  halaman tersaji tanpa elemen loading + versi v2.10).
+  Batas jujur: belum cek visual HP Fayhsa; versi v2.10 di
+  kaki kartu login adalah bukti perangkat sudah pull +
+  restart + hard refresh versi ini.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

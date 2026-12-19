@@ -35,7 +35,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.09';"));
+  && app.includes("const APP_VERSION = 'v2.10';"));
 cek('definisi v2.02 di AGENTS.md sesudah v2.01, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.02') > agents.indexOf('## Definisi v2.01')
   && agents.indexOf('## Definisi v2.02') < agents.indexOf('## Sebelum push')
@@ -91,7 +91,7 @@ cek('partikel 12 titik di kedua shell, HP 7, melayang halus',
 cek('tanpa cincin logo segi enam di kedua shell (v2.03), logo M asli tetap',
   !html.includes('cincin-logo')
   && !html.includes('points="50,3 91,26.5 91,73.5 50,97 9,73.5 9,26.5"')
-  && hitung(html, '<img src="logo-mark-putih.svg" alt="Logo MONALISA">') === 3); // +1 overlay loading existing
+  && hitung(html, '<img src="logo-mark-putih.svg" alt="Logo MONALISA">') === 2); // v2.10 overlay dinamis memakai logo yang sama
 cek('fokus emas (bingkai + ikon), tombol terangkat + panah (kilau loop v2.03, bukan hover), mata/toggle disentuh',
   css.includes('.auth-v8 .field:focus-within>svg{color:var(--gold);opacity:1}')
   && css.includes('.auth-v8 .field:focus-within input{border-color:var(--gold);box-shadow:0 0 0 3px rgba(201,162,39,.28)}')
@@ -101,7 +101,7 @@ cek('fokus emas (bingkai + ikon), tombol terangkat + panah (kilau loop v2.03, bu
   && css.includes('.auth-v8 .eye-btn:active{transform:translateY(-50%) scale(.9)}')
   && css.includes('.auth-v8 .tema-toggle:hover{transform:rotate(18deg)}'));
 cek('reduced-motion: semua animasi+transisi auth mati, partikel disembunyikan',
-  css.includes('@media(prefers-reduced-motion:reduce){\n  .auth-v8 *,.auth-v8 *::before,.auth-v8 *::after{animation:none!important;transition:none!important}\n  .auth-v8 .partikel{display:none}\n  .auth-v8.anim-masuk-siap .bar-atas,.auth-v8.anim-masuk-siap .kiri,.auth-v8.anim-masuk-siap .kartu{opacity:1;pointer-events:auto}\n}'));
+  css.includes('@media(prefers-reduced-motion:reduce){\n  .auth-v8 *,.auth-v8 *::before,.auth-v8 *::after{animation:none!important;transition:none!important}\n  .auth-v8 .partikel{display:none}\n  html.sesi-mungkin-aktif .auth-v8 .bar-atas,html.sesi-mungkin-aktif .auth-v8 .kiri,html.sesi-mungkin-aktif .auth-v8 .kartu{opacity:0;pointer-events:none}\n}'));
 cek('layout v8 utuh: gedung, kutipan PASTI, bar kementerian, form, versi kaki',
   hitung(html, '<img class="gedung" alt="" src="gedung-login.jpg" onerror=') === 2
   && hitung(html, 'Transformasi digital layanan pemasyarakatan untuk mewujudkan pelayanan publik yang PASTI (Profesional, Akuntabel, Sinergi, Transparan, dan Inovatif).') === 2
@@ -259,7 +259,7 @@ try {
     && !halaman.includes('masuk-overlay'));
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v2.03 + goyang + durasi pan baru',
-    appSaji.includes("const APP_VERSION = 'v2.09';")
+    appSaji.includes("const APP_VERSION = 'v2.10';")
     && appSaji.includes('goyangKartuLoginV202')
     && appSaji.includes('Math.max(14000, Math.min(32000, jarak / (vw * 0.032) * 1000))'));
   const cssSaji = await (await fetch(sv.base + '/style.css')).text();

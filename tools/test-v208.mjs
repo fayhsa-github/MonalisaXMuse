@@ -33,9 +33,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v2.09',
+cek('APP_VERSION tepat satu definisi = v2.10',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.09';"));
+  && app.includes("const APP_VERSION = 'v2.10';"));
 cek('definisi v2.08 di AGENTS.md sesudah v2.07, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.08') > agents.indexOf('## Definisi v2.07')
   && agents.indexOf('## Definisi v2.08') < agents.indexOf('## Sebelum push')
@@ -104,58 +104,60 @@ console.log('== Statis: loading awal benar-benar hilang ==');
 cek('overlay hanya dariLogin eksplisit; boot sesi aktif tanpa overlay',
   app.includes('async function start(dariLogin) {')
   && app.includes('if (dariLogin) tampilkanLoadingSetelahLoginV206();')
-  && (app.match(/start\(true\)/g) || []).length === 2
+  && (app.match(/start\(true\);/g) || []).length === 2
   && app.includes('else start(); // v2.08 sesi aktif: langsung aplikasi, TANPA overlay loading awal')
   && (app.match(/tampilkanLoadingSetelahLoginV206\(\);/g) || []).length === 1);
-cek('penjaga inline mandiri: cap sengaja + batas 6 detik (v2.09)',
-  html.includes('penjaga overlay mandiri')
-  && html.includes('var sengajaSah=sengaja>0&&(Date.now()-sengaja<6000)&&shellTampil&&!loginTampil;')
-  && html.indexOf('penjaga overlay mandiri') < html.indexOf('vendor/dayjs.min.js'));
-cek('CSS failsafe overlay 6 detik + overlay mulai gone',
+cek('failsafe inline v2.10 sebelum vendor (overlay tidak ada di markup)',
+  html.includes('failsafe boot inline')
+  && html.includes('setTimeout(tampilkanLogin,800);')
+  && html.indexOf('failsafe boot inline') < html.indexOf('vendor/dayjs.min.js'));
+cek('CSS failsafe overlay 6 detik + tanpa elemen overlay di markup (v2.10)',
   css.includes('#loadingOverlay:not(.gone){animation:lepasOverlayV207 .01s linear 6s forwards}')
-  && html.includes('<div id="loadingOverlay" class="gone" hidden style="display:none"'));
+  && !html.includes('<div id="loadingOverlay"'));
 cek('URL aset berversi cap ubah berkas dari server',
   srv.includes('const capAset = (nama) =>')
   && srv.includes('const asetBerversi = [') && srv.includes("'gedung-login.jpg'"));
 
-// Penjaga inline dijalankan di vm dengan DOM tiruan.
-console.log('== Perilaku vm: penjaga overlay inline ==');
+// Failsafe inline v2.10 dijalankan di vm dengan DOM tiruan.
+console.log('== Perilaku vm: failsafe inline v2.10 ==');
 {
-  const m = html.match(/<script>\(function\(\)\{\n\/\* v2\.09 penjaga overlay[\s\S]*?\}\)\(\);<\/script>/);
-  cek('skrip penjaga inline ditemukan utuh di index', !!m);
+  const m = html.match(/<script>\(function\(\)\{\nfunction tampilkanLogin\(\)[\s\S]*?\}\)\(\);<\/script>/);
+  cek('skrip failsafe inline ditemukan utuh di index', !!m);
   const buatEl = (kelas) => {
-    const s = new Set(kelas);
-    return { classList: {
-      contains: (c) => s.has(c),
-      add: (...cs) => cs.forEach(c => s.add(c)),
-      remove: (...cs) => cs.forEach(c => s.delete(c)),
-    }, _set: s, hidden: false, style: { display: '' }, dataset: {} };
+    const st = new Set(kelas);
+    return { classList: { contains: c => st.has(c),
+      add: (...cs) => cs.forEach(c => st.add(c)),
+      remove: (...cs) => cs.forEach(c => st.delete(c)) },
+      _set: st, offsetWidth: 100, parentNode: null };
   };
-  const jalankan = (kelasLogin, kelasShell, kelasOv, putaran) => {
-    const els = { loginView: buatEl(kelasLogin), appShell: buatEl(kelasShell),
-      changePwView: buatEl(['hidden']), loadingOverlay: buatEl(kelasOv) };
-    let intervalFn = null;
+  const jalankan = (els, sesi) => {
+    let pageshowFn = null, timer = null;
+    const root = new Set(sesi ? ['sesi-mungkin-aktif'] : []);
     const ctx = vm.createContext({
-      document: { getElementById: (id) => els[id] || null },
-      window: { addEventListener: () => {} },
-      setInterval: (fn) => { intervalFn = fn; return 1; },
-      setTimeout: () => 2, Date, console,
+      document: { getElementById: id => els[id] || null,
+        documentElement: { classList: { contains: c => root.has(c),
+          remove: c => root.delete(c) } } },
+      window: { addEventListener: (ev, fn) => { if (ev === 'pageshow') pageshowFn = fn; } },
+      setTimeout: (fn, ms) => { timer = { fn, ms }; return 1; },
+      console,
     });
     vm.runInContext(m[0].replace(/^<script>|<\/script>$/g, ''), ctx);
-    for (let i = 0; i < putaran; i++) intervalFn();
-    return els;
+    return { pageshowFn, timer, root };
   };
-  // Overlay tampil + form login tampil + aplikasi belum: langsung hilang.
-  let els = jalankan(['auth-v8', 'anim-masuk-siap'], ['hidden'], [], 1);
-  cek('vm overlay di atas form login: disembunyikan + gerbang form dilepas',
-    els.loadingOverlay._set.has('gone')
-    && !els.loginView._set.has('anim-masuk-siap')
-    && els.loginView._set.has('anim-masuk-jalan'));
-  // v2.09 overlay sesudah login tanpa cap sengaja = tidak sah,
-  // penjaga melepasnya (app.js v2.09 selalu memasang cap).
-  els = jalankan(['hidden'], [], [], 2);
-  cek('vm overlay tanpa cap sengaja: dilepas penjaga (v2.09)',
-    els.loadingOverlay._set.has('gone'));
+  let els = { loginView: buatEl(['auth-v8', 'anim-masuk-jalan']),
+    appShell: buatEl(['hidden']), changePwView: buatEl(['hidden']) };
+  let j = jalankan(els, true);
+  j.timer.fn();
+  cek('vm penanda sesi + app.js mati: form tampil maks 0,8 detik',
+    j.timer.ms === 800 && !j.root.has('sesi-mungkin-aktif'));
+  const ov = buatEl([]); let dibuang = false;
+  ov.parentNode = { removeChild: () => { dibuang = true; } };
+  els = { loginView: buatEl(['auth-v8', 'anim-masuk-jalan']),
+    appShell: buatEl(['hidden']), changePwView: buatEl(['hidden']),
+    loadingOverlay: ov };
+  j = jalankan(els, false);
+  j.pageshowFn({ persisted: true });
+  cek('vm bfcache: sisa overlay dibuang', dibuang);
 }
 
 // ---------- server sandbox ----------
@@ -232,10 +234,10 @@ const dir = buatSandbox();
 const sv = await jalankanServer(dir);
 try {
   const halaman = await (await fetch(sv.base + '/')).text();
-  cek('halaman tersaji: overlay gone + aset berversi + penjaga inline',
-    halaman.includes('<div id="loadingOverlay" class="gone" hidden style="display:none"')
+  cek('halaman tersaji: tanpa elemen overlay + aset berversi + failsafe inline',
+    !halaman.includes('<div id="loadingOverlay"')
     && /style\.css\?v=\d+/.test(halaman) && /app\.js\?v=\d+/.test(halaman)
-    && halaman.includes('penjaga overlay mandiri')
+    && halaman.includes('failsafe boot inline')
     && halaman.includes('id="lgUser"'));
   const admin = await login(sv.base, 'admin', 'admin123');
   let nUser = 0;

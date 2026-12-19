@@ -38,7 +38,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.09';"));
+  && app.includes("const APP_VERSION = 'v2.10';"));
 cek('definisi v2.03 di AGENTS.md sesudah v2.02, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.03') > agents.indexOf('## Definisi v2.02')
   && agents.indexOf('## Definisi v2.03') < agents.indexOf('## Sebelum push')
@@ -57,7 +57,7 @@ cek('cincin logo hilang total dari HTML+CSS (elemen, polygon, keyframes gambar)'
   && !css.includes('gambarSegiV202'));
 cek('logo M asli tetap di chip kedua shell (login + ganti password)',
   hitung(html, '<div class="logo-chip"><img src="logo-mark-putih.svg" alt="Logo MONALISA"></div>') === 2
-  && hitung(html, '<img src="logo-mark-putih.svg" alt="Logo MONALISA">') === 3 // +1 overlay loading existing
+  && hitung(html, '<img src="logo-mark-putih.svg" alt="Logo MONALISA">') === 2 // v2.10 overlay dinamis memakai logo yang sama
   && existsSync('public/logo-mark-putih.svg'));
 cek('chip logo v8 utuh (bentuk chip existing, bukan bentuk tambahan baru)',
   css.includes('.auth-v8 .logo-chip{flex:none;width:58px;height:58px;border-radius:16px')
@@ -89,7 +89,7 @@ cek('tombol terangkat + panah bergeser saat disentuh tetap',
 
 console.log('== Reduced-motion + yang dipertahankan ==');
 cek('reduced-motion: semua animasi+transisi auth mati (kedua loop ikut), partikel disembunyikan',
-  css.includes('@media(prefers-reduced-motion:reduce){\n  .auth-v8 *,.auth-v8 *::before,.auth-v8 *::after{animation:none!important;transition:none!important}\n  .auth-v8 .partikel{display:none}\n  .auth-v8.anim-masuk-siap .bar-atas,.auth-v8.anim-masuk-siap .kiri,.auth-v8.anim-masuk-siap .kartu{opacity:1;pointer-events:auto}\n}'));
+  css.includes('@media(prefers-reduced-motion:reduce){\n  .auth-v8 *,.auth-v8 *::before,.auth-v8 *::after{animation:none!important;transition:none!important}\n  .auth-v8 .partikel{display:none}\n  html.sesi-mungkin-aktif .auth-v8 .bar-atas,html.sesi-mungkin-aktif .auth-v8 .kiri,html.sesi-mungkin-aktif .auth-v8 .kartu{opacity:0;pointer-events:none}\n}'));
 cek('gedung cinematic + kutipan PASTI utuh di kedua shell',
   hitung(html, '<img class="gedung" alt="" src="gedung-login.jpg" onerror=') === 2
   && hitung(html, 'Transformasi digital layanan pemasyarakatan untuk mewujudkan pelayanan publik yang PASTI (Profesional, Akuntabel, Sinergi, Transparan, dan Inovatif).') === 2
@@ -121,10 +121,10 @@ cek('animasi overlay loading diperlambat (logo 2,3 dtk, teks 1,4 dtk bergiliran,
   && css.includes('animation:loadingNaik 1.4s ease 1.65s both')
   && css.includes('animation:loadingBarGeser 1.7s ease-in-out infinite')
   && css.includes('animation:loadingSapu 3.6s ease 1.3s infinite'));
-cek('tampil minimum 3,4 dtk (satu siklus penuh) + failsafe 5 dtk; v2.06 overlay mulai gone, tanpa loading awal buka page',
+cek('tampil minimum 3,4 dtk (satu siklus penuh) + failsafe 5 dtk; v2.10 tanpa elemen overlay di markup',
   app.includes('const LOADING_MIN_V203 = 3400;')
   && app.includes('setTimeout(hideLoadingOverlay, 5000)')
-  && html.includes('<div id="loadingOverlay" class="gone"')
+  && !html.includes('<div id="loadingOverlay"')
   && !html.includes('loading-awal') && !app.includes('loading-awal')
   && !css.includes('animation-play-state:paused') && css.includes('.auth-v8.anim-masuk-jalan .kartu{animation:kartuMasukV202'));
 cek('reduced-motion overlay loading statis (CSS existing)',
@@ -237,7 +237,7 @@ try {
     && !halaman.includes('masuk-overlay'));
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v2.03',
-    appSaji.includes("const APP_VERSION = 'v2.09';"));
+    appSaji.includes("const APP_VERSION = 'v2.10';"));
   const cssSaji = await (await fetch(sv.base + '/style.css')).text();
   cek('style.css tersaji napas logo loop + kilau loop + reduced-motion, tanpa cincin',
     cssSaji.includes('@keyframes logoNapasV203')

@@ -29,9 +29,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v2.09',
+cek('APP_VERSION tepat satu definisi = v2.10',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.09';"));
+  && app.includes("const APP_VERSION = 'v2.10';"));
 cek('definisi v2.09 di AGENTS.md sesudah v2.08, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.09') > agents.indexOf('## Definisi v2.08')
   && agents.indexOf('## Definisi v2.09') < agents.indexOf('## Sebelum push')
@@ -42,18 +42,18 @@ cek('kurung CSS seimbang',
   (css.match(/{/g) || []).length === (css.match(/}/g) || []).length);
 
 console.log('== Statis: overlay mustahil tampil sebelum login ==');
-cek('markup overlay hidden + display:none inline + gone + versi',
-  html.includes('<div id="loadingOverlay" class="gone" hidden style="display:none"')
-  && html.includes('<div class="loading-versi" data-app-version></div>')
-  && css.includes('#loadingOverlay[hidden]{display:none!important}'));
-cek('noscript: overlay hilang + form terlihat tanpa JS',
-  html.includes('<noscript><style>#loadingOverlay{display:none!important}')
+cek('markup awal tanpa elemen overlay sama sekali (v2.10)',
+  !html.includes('<div id="loadingOverlay"')
+  && !html.includes('Memuat aplikasi...')
+  && app.includes('function buatOverlayLoadingV210()'));
+cek('noscript: form terlihat tanpa JS, tanpa overlay (v2.10)',
+  html.includes('<noscript><style>.auth-v8 .bar-atas')
   && html.includes('opacity:1!important;pointer-events:auto!important'));
 cek('gedung gagal muat disembunyikan, tidak menahan login',
   (html.match(/onerror="this\.style\.display='none'"/g) || []).length === 2);
 cek('overlay hanya login eksplisit; boot sesi aktif tanpa overlay',
   app.includes('if (dariLogin) tampilkanLoadingSetelahLoginV206();')
-  && (app.match(/start\(true\)/g) || []).length === 2
+  && (app.match(/start\(true\);/g) || []).length === 2
   && app.includes('else start(); // v2.08 sesi aktif: langsung aplikasi, TANPA overlay loading awal'));
 cek('cap sengaja dipasang sebelum tampil, dibersihkan saat hide',
   app.includes('ov.dataset.sengaja = String(Date.now())')
@@ -63,12 +63,11 @@ cek('cap sengaja dipasang sebelum tampil, dibersihkan saat hide',
   && app.includes('ov.hidden = false') && app.includes('ov.hidden = true'));
 cek('hide berbasis DOM (bendera tak sinkron tetap melepas)',
   app.includes('const ovTerlihat209') && app.includes('if (LOADING_HIDDEN && ovTerlihat209) paksa = true;'));
-cek('penjaga inline cap sengaja sebelum vendor + pageshow',
-  html.includes('penjaga overlay mandiri')
-  && html.includes('var sengajaSah=sengaja>0&&(Date.now()-sengaja<6000)&&shellTampil&&!loginTampil;')
+cek('failsafe inline v2.10 sebelum vendor + pageshow buang sisa overlay',
+  html.includes('failsafe boot inline')
+  && html.includes('setTimeout(tampilkanLogin,800);')
   && html.includes("window.addEventListener('pageshow'")
-  && html.indexOf('penjaga overlay mandiri') < html.indexOf('vendor/dayjs.min.js')
-  && html.includes('},800);})();</script>'));
+  && html.indexOf('failsafe boot inline') < html.indexOf('vendor/dayjs.min.js'));
 cek('CSS failsafe 6 detik termasuk reduced-motion',
   (css.match(/#loadingOverlay:not\(\.gone\)\{animation:lepasOverlayV207 \.01s linear 6s forwards\}/g) || []).length === 2);
 cek('minimum 3,4 dtk + failsafe app.js 5 detik tetap',
@@ -88,74 +87,46 @@ cek('server: cap semua aset + versi tercetak + no-store + fallback sama',
   && srv.includes('return kirimIndexInstansi(req, res, next);')
   && !srv.includes("res.sendFile(path.join(__dirname, 'public', 'index.html'))"));
 
-console.log('== Perilaku vm: penjaga inline campuran versi ==');
+console.log('== Perilaku vm: failsafe inline v2.10 ==');
 {
-  const m = html.match(/<script>\(function\(\)\{\n\/\* v2\.09 penjaga overlay[\s\S]*?\}\)\(\);<\/script>/);
-  cek('skrip penjaga inline v2.09 ditemukan utuh', !!m);
-  const buatEl = (kelas, opts = {}) => {
-    const s = new Set(kelas);
-    return { classList: {
-      contains: (c) => s.has(c),
-      add: (...cs) => cs.forEach(c => s.add(c)),
-      remove: (...cs) => cs.forEach(c => s.delete(c)),
-    }, _set: s, hidden: !!opts.hidden,
-      style: { display: opts.display || '' }, dataset: opts.dataset || {} };
+  const m = html.match(/<script>\(function\(\)\{\nfunction tampilkanLogin\(\)[\s\S]*?\}\)\(\);<\/script>/);
+  cek('skrip failsafe inline v2.10 ditemukan utuh', !!m);
+  const buatEl = (kelas) => {
+    const st = new Set(kelas);
+    return { classList: { contains: c => st.has(c),
+      add: (...cs) => cs.forEach(c => st.add(c)),
+      remove: (...cs) => cs.forEach(c => st.delete(c)) },
+      _set: st, offsetWidth: 100, parentNode: null };
   };
-  const jalankan = (els) => {
-    let intervalFn = null, pageshowFn = null, timer = null;
+  const jalankan = (els, sesi) => {
+    let pageshowFn = null, timer = null;
+    const root = new Set(sesi ? ['sesi-mungkin-aktif'] : []);
     const ctx = vm.createContext({
-      document: { getElementById: (id) => els[id] || null },
+      document: { getElementById: id => els[id] || null,
+        documentElement: { classList: { contains: c => root.has(c),
+          remove: c => root.delete(c) } } },
       window: { addEventListener: (ev, fn) => { if (ev === 'pageshow') pageshowFn = fn; } },
-      setInterval: (fn) => { intervalFn = fn; return 1; },
-      setTimeout: (fn, ms) => { timer = { fn, ms }; return 2; },
-      Date, console,
+      setTimeout: (fn, ms) => { timer = { fn, ms }; return 1; },
+      console,
     });
     vm.runInContext(m[0].replace(/^<script>|<\/script>$/g, ''), ctx);
-    return { intervalFn, pageshowFn, timer };
+    return { pageshowFn, timer, root };
   };
-  const dasar = (ovOpts, ovKelas = []) => ({
-    loginView: buatEl(['auth-v8', 'anim-masuk-siap']),
-    appShell: buatEl(['hidden']), changePwView: buatEl(['hidden']),
-    loadingOverlay: buatEl(ovKelas, ovOpts) });
-  // app.js lama melepas .gone saja: hidden+inline tetap menahan.
-  let els = dasar({ hidden: true, display: 'none' }, ['gone']);
-  els.loadingOverlay.classList.remove('gone');
-  jalankan(els).intervalFn();
-  cek('vm campuran app.js lama: overlay tetap hidden+display none',
-    els.loadingOverlay.hidden === true && els.loadingOverlay.style.display === 'none');
-  // Overlay tampil tanpa cap di atas form login: dipaksa hilang.
-  els = dasar({});
-  jalankan(els).intervalFn();
-  cek('vm overlay tanpa cap di atas login: hilang + gerbang lepas',
-    els.loadingOverlay._set.has('gone') && els.loadingOverlay.hidden === true
-    && !els.loginView._set.has('anim-masuk-siap')
+  let els = { loginView: buatEl(['auth-v8', 'anim-masuk-jalan']),
+    appShell: buatEl(['hidden']), changePwView: buatEl(['hidden']) };
+  let j = jalankan(els, true);
+  j.timer.fn();
+  cek('vm penanda sesi + app.js mati: form tampil maks 0,8 detik',
+    j.timer.ms === 800 && !j.root.has('sesi-mungkin-aktif')
     && els.loginView._set.has('anim-masuk-jalan'));
-  // Overlay sah sesudah login (cap segar, shell tampil): dibiarkan.
-  els = dasar({ dataset: { sengaja: String(Date.now()) } });
-  els.loginView = buatEl(['hidden']); els.appShell = buatEl([]);
-  jalankan(els).intervalFn();
-  cek('vm overlay sah sesudah login: tidak diganggu penjaga',
-    !els.loadingOverlay._set.has('gone') && els.loadingOverlay.hidden === false);
-  // Cap basi >6 detik: dipaksa hilang walau shell tampil.
-  els = dasar({ dataset: { sengaja: String(Date.now() - 7000) } });
-  els.loginView = buatEl(['hidden']); els.appShell = buatEl([]);
-  jalankan(els).intervalFn();
-  cek('vm cap basi >6 detik: overlay dipaksa hilang',
-    els.loadingOverlay._set.has('gone') && els.loadingOverlay.hidden === true);
-  // bfcache: pageshow persisted memeriksa ulang.
-  els = dasar({});
-  const j = jalankan(els);
-  els.loadingOverlay.classList.remove('gone', 'hide');
-  els.loadingOverlay.hidden = false; els.loadingOverlay.style.display = '';
+  const ov = buatEl([]); let dibuang = false;
+  ov.parentNode = { removeChild: () => { dibuang = true; } };
+  els = { loginView: buatEl(['auth-v8', 'anim-masuk-jalan']),
+    appShell: buatEl(['hidden']), changePwView: buatEl(['hidden']),
+    loadingOverlay: ov };
+  j = jalankan(els, false);
   j.pageshowFn({ persisted: true });
-  cek('vm bfcache pageshow: overlay tanpa cap dilepas',
-    els.loadingOverlay._set.has('gone') && els.loadingOverlay.hidden === true);
-  // JS app mati: gerbang form lepas 2 detik.
-  els = dasar({ hidden: true, display: 'none' }, ['gone']);
-  const j2 = jalankan(els);
-  j2.timer.fn();
-  cek('vm app.js mati: form lepas gerbang maks 0,8 detik (langsung login)',
-    j2.timer.ms === 800 && els.loginView._set.has('anim-masuk-jalan'));
+  cek('vm bfcache: sisa overlay dibuang', dibuang);
 }
 
 console.log('== Perilaku vm: tampil/hide overlay tak sinkron ==');
@@ -259,10 +230,10 @@ const sv = await jalankanServer(buatSandbox(false));
 try {
   const rHal = await fetch(sv.base + '/');
   const halaman = await rHal.text();
-  cek('halaman: overlay hidden+inline, versi v2.09 tercetak server',
-    halaman.includes('<div id="loadingOverlay" class="gone" hidden style="display:none"')
-    && halaman.includes('<div class="loading-versi" data-app-version>v2.09</div>')
-    && halaman.includes('data-app-version aria-label="Versi aplikasi">v2.09</span>')
+  cek('halaman: tanpa elemen overlay, versi v2.10 tercetak server di kaki login',
+    !halaman.includes('<div id="loadingOverlay"')
+    && !halaman.includes('Memuat aplikasi...')
+    && halaman.includes('data-app-version aria-label="Versi aplikasi">v2.10</span>')
     && halaman.includes('id="lgUser"'));
   cek('halaman: semua aset awal berversi cap',
     /style\.css\?v=\d+/.test(halaman) && /app\.js\?v=\d+/.test(halaman)
@@ -275,18 +246,18 @@ try {
   cek('header index no-store',
     String(rHal.headers.get('cache-control') || '').includes('no-store'));
   const rApp = await fetch(sv.base + '/app.js?v=123');
-  cek('app.js tersaji v2.09 + no-store',
-    (await rApp.text()).includes("const APP_VERSION = 'v2.09';")
+  cek('app.js tersaji v2.10 + no-store',
+    (await rApp.text()).includes("const APP_VERSION = 'v2.10';")
     && String(rApp.headers.get('cache-control') || '').includes('no-store'));
   const rCss = await fetch(sv.base + '/style.css?v=123');
-  cek('style.css no-store + aturan hidden overlay',
-    (await rCss.text()).includes('#loadingOverlay[hidden]{display:none!important}')
+  cek('style.css no-store + tanpa gerbang form (v2.10)',
+    (await rCss.text()).includes('html.sesi-mungkin-aktif .auth-v8 .kartu{opacity:0;pointer-events:none}')
     && String(rCss.headers.get('cache-control') || '').includes('no-store'));
   const rFallback = await fetch(sv.base + '/jalur-tak-dikenal');
   const fb = await rFallback.text();
   cek('fallback alamat tak dikenal: index berversi + tanpa token mentah',
     rFallback.ok && /app\.js\?v=\d+/.test(fb)
-    && !fb.includes('{{INSTANSI') && fb.includes('v2.09'));
+    && !fb.includes('{{INSTANSI') && fb.includes('v2.10'));
   const rMe = await fetch(sv.base + '/api/me');
   cek('belum login: /api/me 401 (form login yang tampil)', rMe.status === 401);
   const rLogin = await fetch(sv.base + '/api/login', { method: 'POST',

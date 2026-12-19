@@ -259,9 +259,10 @@ function kirimIndexInstansi(req, res, next) {
         pola.replace(/"$/, `?v=${cap}"`).replace(/'$/, `?v=${cap}'`));
     }
     if (versiAplikasi) {
+      // v2.10 — overlay tidak ada di markup awal (dibuat dinamis
+      // sesudah login, versi dari APP_VERSION); versi tercetak
+      // server cukup di kaki kartu login/ganti password.
       html = html
-        .split('<div class="loading-versi" data-app-version></div>')
-        .join(`<div class="loading-versi" data-app-version>${esc(versiAplikasi)}</div>`)
         .split('<span class="versi" data-app-version aria-label="Versi aplikasi"></span>')
         .join(`<span class="versi" data-app-version aria-label="Versi aplikasi">${esc(versiAplikasi)}</span>`);
     }

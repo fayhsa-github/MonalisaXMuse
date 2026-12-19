@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.09';
+const APP_VERSION = 'v2.10';
 /* v1.88 — Mode gelap/terang. Pilihan tersimpan per perangkat/browser
    (localStorage 'monalisa-tema'); belum pernah memilih = ikut
    preferensi sistem, termasuk bila sistem berubah selagi aplikasi
@@ -95,6 +95,27 @@ let ME = null, REFS = {}, KLIEN = [], PKLIST = [];
 // logout/sesi berakhir, supaya cek sesi boot yang lambat tidak
 // menimpa hasil login manual (atau sebaliknya) sesudahnya.
 let AUTH_SEQ_V207 = 0;
+// v2.10 — penanda perangkat "sesi mungkin masih aktif": dipasang
+// sesudah login/ganti password/boot sesi aktif, dihapus saat
+// logout/sesi berakhir. Script <head> index.html membacanya
+// sebelum cat pertama: hanya bila ada, form login disembunyikan
+// sesaat selagi cek sesi (refresh sesi aktif tanpa kedip form);
+// tanpa penanda form tampil beranimasi langsung, tanpa loading
+// awal dalam bentuk apa pun. Bukan data sesi — hanya penanda
+// tampilan; kebenaran sesi tetap cek /api/me di server.
+const SESI_PENANDA_V210 = 'monalisa-sesi';
+function tandaiSesiMungkinAktifV210(aktif) {
+  try {
+    if (aktif) localStorage.setItem(SESI_PENANDA_V210, '1');
+    else localStorage.removeItem(SESI_PENANDA_V210);
+  } catch (e) { /* penanda gagal: form tampil langsung, aman */ }
+  if (!aktif) {
+    try { document.documentElement.classList.remove('sesi-mungkin-aktif'); } catch (e) {}
+  }
+}
+function lepasSembunyiLoginV210() {
+  try { document.documentElement.classList.remove('sesi-mungkin-aktif'); } catch (e) {}
+}
 // v1.71 — Mode Simulasi: flag dari server (pub//api/me), hanya ON
 // bila server start MONALISA_MODE_SIMULASI=1.
 function modeSimulasi() { return !!(ME && ME.mode_simulasi); }
@@ -341,9 +362,9 @@ function sesiBerakhirKeLogin(pesan) {
   const overlayKini = document.getElementById('loadingOverlay');
   if (!ME && shellKini && shellKini.classList.contains('hidden')
       && loginKini && !loginKini.classList.contains('hidden')
-      && !loginKini.classList.contains('anim-masuk-siap')
-      && (!overlayKini || overlayKini.classList.contains('gone'))) return;
+      && !overlayKini) return; // v2.10 overlay hanya ada sesudah login eksplisit; tidak ada elemen = bersih
   AUTH_SEQ_V207++;
+  tandaiSesiMungkinAktifV210(false); // v2.10 login berikutnya tampil langsung
   ME = null;
   try { history.replaceState(null, '', '#/'); } catch (e) {}
   const v = document.getElementById('appView');
@@ -359,7 +380,7 @@ function sesiBerakhirKeLogin(pesan) {
   // v2.06 — bila sesi berakhir selagi overlay loading setelah
   // login masih tampil, overlay hilang paksa seketika (tanpa
   // minimum/fade) supaya tidak menindih login.
-  try { hideLoadingOverlay(true); } catch (e) { const ovLepas = document.getElementById('loadingOverlay'); if (ovLepas) ovLepas.classList.add('hide', 'gone'); } // v2.07 jalur lepas terakhir
+  try { hideLoadingOverlay(true); } catch (e) { const ovLepas = document.getElementById('loadingOverlay'); if (ovLepas && ovLepas.parentNode) ovLepas.parentNode.removeChild(ovLepas); } // v2.10 overlay dibuang dari dokumen
   putarAnimasiMasukAuthV204(document.getElementById('loginView'));
   if (pesan) toast(pesan, 'err');
 }
@@ -828,6 +849,7 @@ async function login() {
     if (!d || !d.user) throw new Error('Login gagal — coba lagi.'); // v2.07 respons tanpa user tidak masuk start()
     AUTH_SEQ_V207++; // v2.07 login manual membatalkan cek sesi boot yang masih berjalan
     ME = d.user;
+    tandaiSesiMungkinAktifV210(true); lepasSembunyiLoginV210(); // v2.10
     if (ME.must_change_password) { $('#loginView').classList.add('hidden'); $('#changePwView').classList.remove('hidden'); putarAnimasiMasukAuthV204($('#changePwView')); } // v2.06 tanpa loading sebelum masuk aplikasi
     else start(true); // v2.08 overlay hanya sesudah login eksplisit
   } catch (e) { $('#loginMsg').innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; goyangKartuLoginV202(); }
@@ -873,6 +895,7 @@ async function changePw() {
 }
 async function logout() {
   AUTH_SEQ_V207++; // v2.07
+  tandaiSesiMungkinAktifV210(false); // v2.10 sesudah reload form login tampil langsung
   try { hideLoadingOverlay(true); } catch (e) { /* overlay dilepas reload di bawah */ }
   // v2.07 — logout tidak menggantung selamanya bila fetch
   // menggantung: tunggu maks 3 detik, lalu reload apa pun hasilnya.
@@ -1759,8 +1782,9 @@ async function start(dariLogin) {
   // browser satu perangkat) terasa stuck. Kini boot sesi aktif
   // langsung masuk aplikasi tanpa overlay sama sekali;
   // sebelum login overlay tidak pernah tampil.
+  tandaiSesiMungkinAktifV210(true); lepasSembunyiLoginV210(); // v2.10 sesi terbukti aktif
   if (dariLogin) tampilkanLoadingSetelahLoginV206();
-  else { try { hideLoadingOverlay(true); } catch (e) { const ovAwal = document.getElementById('loadingOverlay'); if (ovAwal) ovAwal.classList.add('hide', 'gone'); } }
+  else { try { hideLoadingOverlay(true); } catch (e) { const ovAwal = document.getElementById('loadingOverlay'); if (ovAwal && ovAwal.parentNode) ovAwal.parentNode.removeChild(ovAwal); } } // v2.10 boot sesi aktif: overlay tidak dibuat sama sekali
   // v2.07 — seluruh isi start() di dalam try/finally: dulu
   // galat apa pun sesudah overlay tampil (data user tak lengkap,
   // bangunNav/show melempar) melewati hideLoadingOverlay() di
@@ -9295,8 +9319,35 @@ function berhentiPartikelLoading() {
 // partikel jalan lagi, minimum + failsafe dihitung dari sini.
 // Sudah tampil = tidak di-restart (start() bisa terpanggil
 // ulang, overlay tetap satu).
+// v2.10 — elemen overlay TIDAK ada di markup awal; dibuat di
+// sini, satu-satunya pintu, hanya sesudah aksi Masuk/ganti
+// password eksplisit (start(true)). Isi sama persis overlay
+// lama: logo asli tanpa bentuk tambahan + shine loop, teks,
+// bilah, versi. Dibuang dari dokumen oleh hideLoadingOverlay.
+function buatOverlayLoadingV210() {
+  try {
+    const ov = document.createElement('div');
+    ov.id = 'loadingOverlay';
+    ov.setAttribute('role', 'status');
+    ov.setAttribute('aria-label', 'Memuat MONALISA');
+    const logo = (typeof INST !== 'undefined' && INST && INST.logo) || 'logo-mark-putih.svg';
+    const singkat = (typeof INST !== 'undefined' && INST && INST.nama_singkat) || '';
+    ov.innerHTML = '<canvas id="loadingPartikel" class="loading-partikel" aria-hidden="true"></canvas>'
+      + '<div class="loading-stage">'
+      + '<div class="loading-brand-logo"><img src="' + esc(logo) + '" alt="Logo MONALISA"><span class="logo-shine logo-shine-brand" aria-hidden="true"></span></div>'
+      + '<div class="loading-brand">MONALISA</div>'
+      + '<div class="loading-sub">Monitoring Evaluasi Kinerja Pelayanan Publik<br>' + esc(singkat) + '</div>'
+      + '<div class="loading-bar" aria-hidden="true"><i></i></div>'
+      + '<div class="loading-text">Memuat aplikasi...</div>'
+      + '<div class="loading-versi" data-app-version>' + esc(APP_VERSION) + '</div>'
+      + '</div>';
+    document.body.appendChild(ov);
+    return ov;
+  } catch (e) { return null; }
+}
 function tampilkanLoadingSetelahLoginV206() {
-  const ov = document.getElementById('loadingOverlay');
+  let ov = document.getElementById('loadingOverlay');
+  if (!ov) ov = buatOverlayLoadingV210(); // v2.10 lahir hanya sesudah login eksplisit
   if (!ov) { LOADING_HIDDEN = true; return; }
   // v2.09 — sudah tampil sah (cap sengaja segar) = tidak restart;
   // keadaan DOM yang menentukan, bukan hanya bendera, supaya
@@ -9356,8 +9407,7 @@ function hideLoadingOverlay(paksa) {
   // walau bendera mengira sudah hilang (tak sinkron sesudah
   // penjaga inline/bfcache); yang benar-benar hilang = diam.
   const ovAwal209 = document.getElementById('loadingOverlay');
-  const ovTerlihat209 = ovAwal209 && !ovAwal209.classList.contains('gone')
-    && !ovAwal209.hidden;
+  const ovTerlihat209 = ovAwal209 && !ovAwal209.classList.contains('gone'); // v2.10 elemen ada = tampil (tidak ada di markup awal)
   if (LOADING_HIDDEN && !ovTerlihat209) return;
   if (LOADING_HIDDEN && ovTerlihat209) paksa = true;
   const diam = window.matchMedia
@@ -9377,16 +9427,19 @@ function hideLoadingOverlay(paksa) {
   const ov = document.getElementById('loadingOverlay');
   if (!ov) return;
   try { if (ov.dataset) delete ov.dataset.sengaja; } catch (e) {}
-  if (paksa) { try { ov.hidden = true; if (ov.style) ov.style.display = 'none'; } catch (e) {} }
-  if (paksa) { ov.classList.add('hide', 'gone'); return; }
+  // v2.10 — overlay dibuang dari dokumen (bukan disembunyikan):
+  // keadaan awal page (tanpa elemen loading) pulih persis.
+  const buangOverlayV210 = () => {
+    ov.classList.add('hide', 'gone');
+    try { ov.hidden = true; if (ov.style) ov.style.display = 'none'; } catch (e) {}
+    if (ov.parentNode) ov.parentNode.removeChild(ov);
+  };
+  if (paksa) { buangOverlayV210(); return; }
   ov.classList.add('hide');
-  // v2.09 — sesudah fade, kunci lagi hidden + display inline
-  // supaya keadaan awal markup pulih persis.
-  setTimeout(() => { if (LOADING_HIDDEN) { try { ov.hidden = true; if (ov.style) ov.style.display = 'none'; } catch (e) {} } }, 700);
   // v2.07 — timer fade bertoken: bila overlay diputar lagi
   // dalam 650ms (login ulang cepat), fade lama tidak
-  // menyembunyikan overlay baru di tengah jalan.
-  setTimeout(() => { if (LOADING_HIDDEN && seqFadeV207 === LOADING_SEQ_V207) ov.classList.add('gone'); }, 650);
+  // membuang overlay baru di tengah jalan.
+  setTimeout(() => { if (LOADING_HIDDEN && seqFadeV207 === LOADING_SEQ_V207) buangOverlayV210(); }, 650);
 }
 /* ---------- v1.90 — pan gedung login layout v8 ----------
    Persis preview v8: foto gedung (1374x656) full layar, sapuan
@@ -9512,26 +9565,33 @@ try { mulaiPanGedungLoginV190(); } catch (e) { /* v2.09 pan gedung gagal tidak m
         .forEach(img => { img.src = INST.logo; });
     }
   } catch (e) { /* logo bawaan tetap tampil */ }
-  // v2.06 failsafe cek sesi lambat/menggantung: form login
-  // tampil sesudah 2 detik walau cek belum menjawab; bila sesi
-  // ternyata aktif, start() mengambil alih langsung ke
-  // aplikasi tanpa overlay (v2.08).
+  // v2.10 — form login sudah tampil beranimasi dari markup;
+  // tidak ada gerbang/timer yang menahannya. Cek sesi hanya
+  // menentukan: sesi aktif = langsung aplikasi tanpa overlay
+  // (form sempat disembunyikan penanda perangkat, jadi tidak
+  // berkedip); belum login = form yang sudah tampil dibiarkan
+  // (animasi tidak diulang di tengah pengguna mengetik),
+  // kecuali form sempat disembunyikan penanda — saat itu
+  // urutan masuk diputar dari awal begitu penanda dilepas.
   const seqBootV207 = AUTH_SEQ_V207; // v2.07
-  const tundaLoginV206 = setTimeout(() => {
-    if (!ME && seqBootV207 === AUTH_SEQ_V207) putarAnimasiMasukAuthV204($('#loginView'));
-  }, 800); // v2.09 Fayhsa 09:02: buka page langsung form login, gerbang maks 0,8 dtk
   try {
     const d = await api('/api/me', { timeoutMs: 10000 }); // v2.07 cek sesi tidak menggantung selamanya
-    clearTimeout(tundaLoginV206);
     // v2.07 — selama cek sesi berjalan pengguna bisa saja sudah
-    // login manual (form tampil oleh failsafe 0,8 detik): hasil
-    // cek lama tidak menimpa ME/start() kedua kalinya.
+    // login manual: hasil cek lama tidak menimpa ME/start()
+    // kedua kalinya.
     if (seqBootV207 !== AUTH_SEQ_V207 || ME) return;
     if (!d || !d.user) throw new Error('Sesi tidak terbaca');
     ME = d.user;
-    if (ME.must_change_password) { $('#loginView').classList.add('hidden'); $('#changePwView').classList.remove('hidden'); putarAnimasiMasukAuthV204($('#changePwView')); } // v2.06 tanpa loading sebelum masuk aplikasi
+    tandaiSesiMungkinAktifV210(true);
+    if (ME.must_change_password) { lepasSembunyiLoginV210(); $('#loginView').classList.add('hidden'); $('#changePwView').classList.remove('hidden'); putarAnimasiMasukAuthV204($('#changePwView')); } // v2.06 tanpa loading sebelum masuk aplikasi
     else start(); // v2.08 sesi aktif: langsung aplikasi, TANPA overlay loading awal
-  } catch (e) { /* tetap di halaman login, tampil langsung */ clearTimeout(tundaLoginV206); if (!ME && seqBootV207 === AUTH_SEQ_V207) putarAnimasiMasukAuthV204($('#loginView')); }
+  } catch (e) { /* tetap di halaman login, sudah tampil langsung */
+    if (!ME && seqBootV207 === AUTH_SEQ_V207) {
+      const sempatSembunyi = document.documentElement.classList.contains('sesi-mungkin-aktif');
+      tandaiSesiMungkinAktifV210(false);
+      if (sempatSembunyi) putarAnimasiMasukAuthV204($('#loginView'));
+    }
+  }
 })();
 
 /* ================================================================

@@ -222,16 +222,20 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   loop, kilau tombol Masuk loop, tanpa transisi selamat datang,
   animasi form terlihat penuh sesudah gerbang dilepas. Toggle
   gelap/terang tersimpan per perangkat; cetak selalu terang.
-- **Loading hanya sesudah login eksplisit** (keputusan final
-  Fayhsa 19 Des 2026 09:02 WIB): buka page langsung form login
-  tampil tanpa loading awal sama sekali (gerbang animasi form
-  maks 0,8 detik), boot sesi
-  aktif langsung masuk aplikasi. Overlay mulai `hidden` +
-  display inline + cap `data-sengaja`; hanya app.js yang bisa
-  menampilkannya sesudah Masuk/ganti password (minimum 3,4 dtk,
-  failsafe berlapis inline/CSS/app.js, campuran versi lama
-  tidak bisa menampilkannya). Aset halaman awal berversi cap +
-  no-store; versi tercetak server di login + overlay.
+- **Loading awal dihapus; loading hanya sesudah login
+  eksplisit** (keputusan final Fayhsa 19 Des 2026): buka page
+  langsung form login tampil beranimasi sejak cat pertama —
+  tidak ada elemen overlay/loading di markup awal dan tidak
+  ada gerbang yang menyembunyikan form menunggu JS/cek sesi.
+  Overlay beranimasi dibuat dinamis app.js hanya sesudah
+  Masuk/ganti password (minimum 3,4 dtk, failsafe 5 dtk,
+  dibuang dari dokumen sesudah hilang). Boot/refresh sesi
+  aktif langsung masuk aplikasi tanpa overlay dan tanpa
+  kedip form (penanda perangkat `monalisa-sesi` menyembunyikan
+  form sesaat selagi cek sesi, failsafe inline 0,8 detik;
+  penanda dihapus saat logout/sesi berakhir). Aset halaman
+  awal berversi cap + no-store; versi tercetak server di kaki
+  kartu login.
 - Skeleton per section mengikuti bentuk halamannya dan hilang
   seketika data tampil — tidak pernah loading di atas data yang
   sudah muncul. Sidebar HP di atas kartu/dropdown, footer

@@ -42,7 +42,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.04',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.09';"));
+  && app.includes("const APP_VERSION = 'v2.10';"));
 cek('definisi v2.04 di AGENTS.md sesudah v2.03, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.04') > agents.indexOf('## Definisi v2.03')
   && agents.indexOf('## Definisi v2.04') < agents.indexOf('## Sebelum push')
@@ -65,10 +65,10 @@ cek('semua aturan animasi masuk/loop auth di bawah gerbang .anim-masuk-jalan',
   barisAnimasiAuth.length >= 15
   && barisAnimasiAuth.every(b => b.includes('.auth-v8.anim-masuk-jalan')),
   barisAnimasiAuth.filter(b => !b.includes('anim-masuk-jalan')).join(' | '));
-cek('kedua shell mulai .anim-masuk-siap (bar/kutipan/kartu sembunyi + tak bisa diklik, gedung terlihat)',
-  html.includes('<section id="loginView" class="auth-v8 anim-masuk-siap">')
-  && html.includes('<section id="changePwView" class="auth-v8 hidden anim-masuk-siap">')
-  && css.includes('.auth-v8.anim-masuk-siap .bar-atas,.auth-v8.anim-masuk-siap .kiri,.auth-v8.anim-masuk-siap .kartu{opacity:0;pointer-events:none}'));
+cek('login beranimasi dari markup tanpa gerbang; ganti password tersembunyi (v2.10)',
+  html.includes('<section id="loginView" class="auth-v8 anim-masuk-jalan">')
+  && html.includes('<section id="changePwView" class="auth-v8 hidden">')
+  && !html.includes('anim-masuk-siap'));
 
 console.log('== Urutan masuk persis preview, jelas terlihat ==');
 cek('bar atas turun -> kutipan kabur-jelas + garis emas -> kartu miring -> logo pop+napas loop',
@@ -97,11 +97,11 @@ cek('isian tetap bisa diklik selama animasi (tidak ada pointer-events mati di at
   !css.split('\n').some(b => b.includes('.auth-v8.anim-masuk-jalan') && b.includes('pointer-events:none')));
 
 console.log('== Pemicu putar: cek sesi belum login + tiap tampil lagi (v2.06) ==');
-cek('urutan diputar begitu cek sesi memastikan belum login, hide overlay tidak lagi memutar auth',
+cek('urutan jalan dari markup; diulang hanya bila sempat sembunyi penanda sesi (v2.10)',
   app.includes('function putarAnimasiMasukAuthV204(el)')
-  && app.includes("if (!ME && seqBootV207 === AUTH_SEQ_V207) putarAnimasiMasukAuthV204($('#loginView'));") // v2.07 token boot
+  && app.includes('if (sempatSembunyi) putarAnimasiMasukAuthV204')
   && !app.includes('putarAnimasiMasukAuthTerlihatV204')
-  && app.includes("setTimeout(() => { if (LOADING_HIDDEN && seqFadeV207 === LOADING_SEQ_V207) ov.classList.add('gone'); }, 650);")); // v2.07 fade bertoken
+  && app.includes('if (LOADING_HIDDEN && seqFadeV207 === LOADING_SEQ_V207) buangOverlayV210()'));
 cek('putar ulang membersihkan goyang/tanpa-anim-masuk + reflow + lepas siap pasang jalan',
   app.includes("kartu.classList.remove('goyang', 'tanpa-anim-masuk')")
   && app.includes("el.classList.remove('anim-masuk-jalan');")
@@ -231,14 +231,13 @@ cek('logo asli tanpa cincin + form NIP/password + mata + Lupa password + versi',
   && hitung(html, '<div class="logo-chip"><img src="logo-mark-putih.svg" alt="Logo MONALISA"></div>') === 2
   && html.includes('id="lgUser"') && html.includes('id="lgPass"')
   && html.includes("togglePw('lgPass', this)") && html.includes('Lupa password?')
-  && hitung(html, 'data-app-version') === 3);
+  && hitung(html, 'data-app-version') === 2); // v2.10 overlay dinamis mencetak versi sendiri
 cek('tanpa overlay/transisi selamat datang, alur login asli utuh',
   !html.includes('Selamat datang di MONALISA') && !html.includes('masuk-overlay')
   && app.includes("api('/api/login', { method: 'POST', timeoutMs: 15000, body: JSON.stringify({ nip: $('#lgUser').value.trim(), username: $('#lgUser').value.trim(), password: $('#lgPass').value }) })") // v2.07 timeout auth
   && app.includes('else start();'));
-cek('prefers-reduced-motion mematikan animasi auth + siap tidak menyembunyikan form',
-  css.includes('.auth-v8 *,.auth-v8 *::before,.auth-v8 *::after{animation:none!important;transition:none!important}')
-  && css.includes('.auth-v8.anim-masuk-siap .bar-atas,.auth-v8.anim-masuk-siap .kiri,.auth-v8.anim-masuk-siap .kartu{opacity:1;pointer-events:auto}'));
+cek('prefers-reduced-motion mematikan animasi auth, form statis terlihat',
+  css.includes('.auth-v8 *,.auth-v8 *::before,.auth-v8 *::after{animation:none!important;transition:none!important}'));
 
 console.log('== Penyesuaian v2.04: skeleton sehalaman + siluet section per menu ==');
 cek('definisi penyesuaian skeleton v2.04 di AGENTS.md (versi tetap v2.04)',
@@ -427,13 +426,13 @@ const sv = await jalankanServer(buatSandbox());
 try {
   const halaman = await (await fetch(sv.base + '/')).text();
   cek('halaman tersaji: kedua shell siap-animasi, gedung + kutipan PASTI, tanpa selamat datang',
-    halaman.includes('<section id="loginView" class="auth-v8 anim-masuk-siap">')
-    && halaman.includes('<section id="changePwView" class="auth-v8 hidden anim-masuk-siap">')
+    halaman.includes('<section id="loginView" class="auth-v8 anim-masuk-jalan">')
+    && halaman.includes('<section id="changePwView" class="auth-v8 hidden">')
     && (halaman.match(/src="gedung-login\.jpg\?v=\d+"/g) || []).length === 2
     && !halaman.includes('Selamat datang di MONALISA'));
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v2.06 + pemicu putar login langsung (tanpa loading awal)',
-    appSaji.includes("const APP_VERSION = 'v2.09';")
+    appSaji.includes("const APP_VERSION = 'v2.10';")
     && appSaji.includes('function tampilkanLoadingSetelahLoginV206()')
     && !appSaji.includes('putarAnimasiMasukAuthTerlihatV204'));
   const cssSaji = await (await fetch(sv.base + '/style.css')).text();
