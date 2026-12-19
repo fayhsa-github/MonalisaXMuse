@@ -232,8 +232,14 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   dibuang dari dokumen sesudah hilang). Boot/refresh sesi
   aktif langsung masuk aplikasi tanpa overlay dan tanpa
   kedip form (penanda perangkat `monalisa-sesi` menyembunyikan
-  form sesaat selagi cek sesi, failsafe inline 0,8 detik;
-  penanda dihapus saat logout/sesi berakhir). Aset halaman
+  form sesaat selagi cek sesi, batas 0,8 detik di <head>;
+  penanda dihapus saat logout/sesi berakhir). Selama penanda
+  aktif timeline animasi masuk DIBEKUKAN CSS
+  (`animation-play-state:paused`, v2.12) supaya urutan masuk
+  tidak bermain di balik penyembunyian itu; boot belum login
+  memutar ulang urutan masuk kecuali pengguna sudah mengetik,
+  dan bfcache Back/Forward memutarnya ulang — tanpa timer/
+  gerbang baru yang menahan form. Aset halaman
   awal berversi cap hash isi + no-store; versi tercetak
   server di kaki kartu login + overlay sesudah login.
   Campuran versi lama (cache/tab/instance lama) sembuh

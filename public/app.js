@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.11';
+const APP_VERSION = 'v2.12';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -9435,6 +9435,29 @@ function putarAnimasiMasukAuthV204(el) {
   el.classList.remove('anim-masuk-siap');
   el.classList.add('anim-masuk-jalan');
 }
+// v2.12 — boot memastikan belum login: urutan masuk diputar
+// dari awal di depan mata, KECUALI pengguna sudah mengetik/
+// fokus di isian selagi cek sesi berjalan (form tidak boleh
+// memudar di tengah ketikan). Dulu boot hanya memutar ulang
+// bila penanda sesi masih ada saat cek sesi menjawab; bila
+// cek sesi menjawab sesudah batas penanda 0,8 detik (atau
+// app.js sendiri lambat termuat di HP), animasi markup sudah
+// bermain/habis sebelum terlihat dan form tampil diam —
+// keluhan Fayhsa sesudah v2.11. Timeline yang dibekukan CSS
+// selama penanda sesi (v2.12) + putar ulang di sini membuat
+// urutan masuk selalu terlihat penuh sekali, tanpa timer
+// atau gerbang baru yang menahan form.
+function putarUlangAnimasiLoginBootV212() {
+  try {
+    const user = document.getElementById('lgUser');
+    const pass = document.getElementById('lgPass');
+    const sedangMengetik = (user && user.value) || (pass && pass.value)
+      || document.activeElement === user || document.activeElement === pass;
+    if (sedangMengetik) return false;
+    putarAnimasiMasukAuthV204(document.getElementById('loginView'));
+    return true;
+  } catch (e) { return false; }
+}
 // v2.06 — sembunyikan overlay loading setelah login: normalnya
 // menunggu minimum 3,4 dtk (satu siklus animasi penuh) lalu
 // memudar 650ms di atas aplikasi yang sudah siap. paksa=true
@@ -9627,9 +9650,8 @@ try { mulaiPanGedungLoginV190(); } catch (e) { /* v2.09 pan gedung gagal tidak m
   } catch (e) { /* tetap di halaman login, sudah tampil langsung */
     bersihkanOverlayAsingV211(); // v2.11 overlay asing yang muncul selagi cek sesi tidak menahan form
     if (!ME && seqBootV207 === AUTH_SEQ_V207) {
-      const sempatSembunyi = document.documentElement.classList.contains('sesi-mungkin-aktif');
       tandaiSesiMungkinAktifV210(false);
-      if (sempatSembunyi) putarAnimasiMasukAuthV204($('#loginView'));
+      putarUlangAnimasiLoginBootV212(); // v2.12 urutan masuk terlihat penuh, kecuali sudah mengetik
     }
   }
 })();

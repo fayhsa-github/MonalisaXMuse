@@ -6367,6 +6367,77 @@ tanpa dependensi baru.
   laporan paket; regresi relevan + kunci APP_VERSION test
   lama disesuaikan.
 
+## Definisi v2.12 — Animasi Login Terlihat Penuh: Timeline Dibekukan Selama Penanda Sesi (APP_VERSION v2.12)
+Fayhsa 19 Des 2026 sesudah v2.11: animasi login contoh/
+preview tidak muncul. Diagnosis berbasis kode (preview
+`preview-login-monalisa-animasi` vs implementasi): urutan
+preview (bar atas turun, kutipan PASTI kabur jadi jelas +
+garis emas, kartu kaca miring tipis, logo pop, isian/tombol
+naik bergiliran, kilau tombol, partikel, goyang saat gagal)
+sudah ada di CSS sejak v2.02-v2.03, tetapi tiga jalur
+membuatnya bermain sebelum terlihat: (1) penanda perangkat
+`monalisa-sesi` (terpasang sesudah login sebelumnya, hanya
+dihapus logout/sesi berakhir) menyembunyikan bar/kutipan/
+kartu `opacity:0` selagi cek sesi, sementara timeline
+animasi tetap jalan sejak cat pertama karena kelas
+`anim-masuk-jalan` ada di markup; timer <head> 0,8 detik
+melepas penanda TANPA memutar ulang, dan timer inline bawah
+0,8 detik yang dulu bertugas memutar ulang kalah balapan
+(kelas sudah lepas saat ia memeriksa, cabang putar ulangnya
+mati); boot juga hanya memutar ulang bila penanda masih ada
+saat cek sesi menjawab, jadi cek sesi lambat (HP/Termux/
+tunnel) = animasi habis di balik penyembunyian, form tampil
+diam. (2) app.js lambat termuat / tab dipulihkan bfcache:
+animasi markup selesai sebelum pengguna melihat, pageshow
+hanya memutar ulang bila penanda masih ada. (3) Urutan
+terlalu lambat mulai: isian baru mulai tampil +-2 detik,
+kilau pertama 3,1 detik, amplitudo kecil di HP.
+Perbaikan tanpa timer/failsafe/gerbang baru, boot
+disederhanakan:
+- **CSS**: selama `html.sesi-mungkin-aktif`, seluruh
+  timeline animasi auth dibekukan di titik awal
+  (`animation-play-state:paused`; kelas dipasang <head>
+  sebelum CSS, beku sebelum cat pertama). Penanda lepas
+  (cek sesi belum login / batas 0,8 detik existing) =
+  urutan masuk bermain penuh dari awal di depan mata.
+  Refresh sesi aktif tetap langsung aplikasi tanpa kedip
+  form dan tanpa overlay. Urutan dimulai lebih awal dan
+  amplitudo dinaikkan (bar 0 dtk, kartu 0,3, kutipan PASTI
+  0,55 kabur 10px jadi jelas, logo pop 0,85 lalu napas loop
+  logo asli tanpa bentuk tambahan, isian/tombol bergiliran
+  1,55-2,03, kaki 2,45 selesai +-3,3 dtk, kilau tombol loop
+  mulai 2,4 dtk, partikel lebih besar/terang); isian tetap
+  bisa diklik/diketik selama animasi.
+- **app.js**: boot memastikan belum login memutar ulang
+  urutan masuk (`putarUlangAnimasiLoginBootV212`) kecuali
+  pengguna sudah mengetik/fokus selagi cek sesi lambat —
+  cek sesi lambat/gagal tetap form usable, tidak memudar di
+  tengah ketikan.
+- **index.html**: timer inline bawah 0,8 detik duplikat yang
+  kalah balapan dihapus; bfcache pageshow memutar ulang
+  urutan masuk setiap form login yang tampil (Back/Forward),
+  sisa overlay tetap dibuang.
+Keputusan Fayhsa utuh: buka page belum login langsung form
+beranimasi seperti preview tanpa loading awal dan tanpa
+transisi selamat datang; loading minimum 3,4 dtk hanya
+sesudah Masuk/ganti password eksplisit lalu aplikasi;
+gedung cinematic pan MIGRASI, kutipan PASTI utuh, form
+NIP/password asli, versi di kaki kartu; skeleton menu +
+spesimen TTD utuh; fitur/role/API/skema/data tidak berubah.
+prefers-reduced-motion tetap mematikan animasi (persis
+preview). Batas jujur: belum tercek di HP Fayhsa; campuran
+versi lama utuh/instance lama tetap hanya sembuh dengan
+pull folder yang dijalankan + restart + tutup tab lama.
+`APP_VERSION` v2.11 -> v2.12 satu sumber. Tanpa Playwright,
+tanpa dependensi baru.
+- Uji: `node tools/test-v212.mjs` (urutan render terparse
+  dari CSS: delay/durasi/urutan/total 3-4 dtk + loop logo/
+  kilau/partikel; vm boot putar ulang vs sudah mengetik,
+  bfcache, overlay sesudah Masuk sekali lalu dibuang,
+  server sandbox versi/login/sesi/logout). Hasil persis di
+  laporan paket; regresi v211/v210/v205/v202/v203 + kunci
+  test lama disesuaikan.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari
