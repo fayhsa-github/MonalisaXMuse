@@ -35,7 +35,7 @@ console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.05';"));
+  && app.includes("const APP_VERSION = 'v2.06';"));
 cek('definisi v1.89 ada di AGENTS.md sebelum bagian Sebelum push',
   agents.includes('## Definisi v1.89 — Percepatan Loading Beranda + Menu')
   && agents.indexOf('## Definisi v1.89') < agents.indexOf('## Sebelum push'));
@@ -81,7 +81,7 @@ cek('referensi latar + hak/fungsi paralel',
   && app.includes('await Promise.all([loadHakAksesSaya(), loadFungsiSaya()])'));
 cek('overlay tetap ada, tanpa minimum di atas data (v2.05), maks 8 detik, reduced-motion utuh',
   app.includes('const MENU_LOADING_MAKS_MS = 8000;') && !app.includes('MENU_LOADING_MIN_MS =')
-  && app.includes('function tampilkanLoadingMenu()')
+  && app.includes('function tampilkanLoadingMenu(jenis)') // berjenis section sejak v2.04
   && app.includes('sembunyikanLoadingMenu(sesi.seq);'));
 cek('mode gelap v1.88 tidak disentuh (toggle + token gelap utuh)',
   app.includes("const TEMA_KUNCI_V188 = 'monalisa-tema';")

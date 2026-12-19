@@ -5907,6 +5907,96 @@ tanpa ubah server/API/skema/data/peran/submenu:
   laporan paket; kunci minimum overlay test lama
   (v180/v181/v189/v203/v204) disesuaikan ke perilaku ini.
 
+## Definisi v2.06 — Loading Awal Dipindah ke Sesudah Login (APP_VERSION v2.06)
+Permintaan Fayhsa 19 Des 2026 08:05 WIB: "Loading awal pas
+buka page di pindah ke loading setelah login aja deh".
+Overlay loading beranimasi penuh v1.60/v2.03 (logo brand
+putih masuk + glow + sapuan cahaya reveal loop + partikel
+emas + teks naik bertahap + bilah progress, tampil minimum
+3,4 dtk satu siklus penuh, failsafe 5 detik) TIDAK lagi
+tampil saat membuka halaman sebelum login: elemen
+`#loadingOverlay` mulai `.gone` di index.html dan
+`body.loading-awal` dihapus, jadi form login tampil
+langsung/secepatnya — gedung cinematic v8 + urutan masuk
+v2.02–v2.04 diputar `putarAnimasiMasukAuthV204()` begitu
+cek sesi (`/api/me`) memastikan belum login, tanpa menunggu
+loading apa pun (isian tetap bisa diklik selama animasi).
+Cek sesi yang menggantung >2 detik tidak menahan form:
+failsafe memutar urutan masuk login, dan bila sesi ternyata
+aktif `start()` tetap mengambil alih. Overlay baru diputar
+dari awal `tampilkanLoadingSetelahLoginV206()` di `start()`
+— satu pintu untuk login berhasil, ganti password selesai,
+dan sesi masih aktif saat buka page — lalu hilang sesudah
+minimum 3,4 dtk DAN aplikasi siap (`hideLoadingOverlay()`
+di akhir `start()`, memudar 650ms di atas aplikasi;
+failsafe 5 detik tetap memaksa hilang). Sesi aktif saat
+buka page: kartu login tidak pernah diputar (tidak
+berkedip; hanya gedung sesaat selagi cek sesi lokal
+berjalan), langsung overlay setelah login lalu aplikasi —
+loading tidak muncul dua kali. Wajib ganti password
+(login maupun sesi aktif) menampilkan shell ganti password
+tanpa overlay; overlay baru tampil sesudah password diganti
+dan masuk aplikasi. Sesi berakhir selagi overlay tampil:
+overlay hilang paksa seketika (`hideLoadingOverlay(true)`,
+tanpa minimum/fade) dan urutan masuk login diputar ulang;
+`start()` yang masih berjalan tidak menghidupkan lagi
+aplikasi di belakang login (penjaga `if (!ME) return;`).
+Selama overlay tampil `LOADING_HIDDEN` false sehingga
+overlay skeleton menu v2.05 tidak dobel di dashboard
+pertama; sesudah overlay hilang navigasi menu memakai
+skeleton hilang-saat-data-tampil v2.05 seperti biasa.
+Tambahan Fayhsa 19 Des 2026 (screenshot Profil 360 sesudah
+Simpan Status Pernyataan): skeleton section nyangkut di
+tengah halaman sebelum Timeline. Akar masalah:
+`setProfileTab('ringkasan')` me-render ulang tab Ringkasan
+(skeleton Orientasi + Tahap + Timeline) tetapi hanya memuat
+ulang Timeline, jadi skeleton Orientasi + Tahap tidak pernah
+diganti data; loader section juga menangkap elemen sebelum
+`await`, sehingga re-render di tengah (ganti tab / simpan
+lalu profil dimuat ulang) membuat hasil loader tertulis ke
+simpul lama yang sudah lepas dan skeleton baru nyangkut.
+Perbaikan: satu pintu `muatSectionProfil360V206(id)` memuat
+ketiga section, dipakai `profil()` dan
+`setProfileTab('ringkasan')` (kedua situs render Profil);
+ketiga loader menulis ke elemen terkini sesudah `await` dan
+berhenti bila klien yang tampil sudah berganti. Sweep pola
+sama: tab Sidang TPP dan Referensi sudah me-render +
+memuat ulang loader-nya, tab modal hanya toggle tampil,
+permukaan daftar lain me-render skeleton + loader dalam
+fungsi yang sama — tidak ada situs sejenis lain. Tambahan
+Fayhsa berikutnya di paket yang sama: seksi "Pernyataan
+Kesanggupan Klien" di Profil 360 dihilangkan sama sekali
+(situs render + `pernyataanSectionHTML` + `savePernyataan`
+dihapus bersih, tanpa skeleton/divider/placeholder kosong;
+seksi Pengakhiran langsung diikuti Orientasi) — melengkapi
+v1.75 yang dulu hanya menghapus cetaknya. Data tersimpan
+lama TIDAK dihapus: kolom `klien.pernyataan_kesanggupan`
+(+ tanggal), endpoint generik PUT tahapan, dan sinkronisasi
+dari pencatatan Orientasi tetap ada di server tanpa
+perubahan; yang tersisa di tampilan hanya label berbeda
+konteks — baris/checkbox "Pernyataan kesanggupan" di seksi
++ modal Orientasi (materi orientasi) dan pernyataan
+penjamin (dokumen kesiapan penjamin) — bukan seksi yang
+dihapus.
+`prefers-reduced-motion`: tanpa partikel, overlay statis
+tanpa tampil minimum (hilang begitu aplikasi siap), urutan
+masuk login mati + form tidak tersembunyi — persis
+sebelumnya. Sisanya tidak berubah: gedung cinematic pan
+MIGRASI + cahaya ikut toggle, kutipan PASTI, logo asli
+tanpa bentuk tambahan + napas loop, kilau tombol loop,
+TANPA transisi/overlay selamat datang, form NIP/password
+asli, skeleton per section + footer sidebar HP menempel
+v2.05, submenu sidebar tetap ditunda. Murni tampilan:
+tanpa ubah server/API/skema/data/peran/sesi, tanpa
+library/dependensi baru. Definisi loading awal sebelum
+login di bagian v1.60/v1.80/v1.81/v1.99/v2.03–v2.05 adalah
+catatan sejarah dan digantikan definisi ini.
+`APP_VERSION` v2.05 -> v2.06 satu sumber. Tanpa Playwright.
+- Uji: `node tools/test-v206.mjs` — hasil persis di laporan
+  paket; regresi relevan + kunci APP_VERSION dan kunci
+  loading awal test lama (v160/v162/v180/v202/v203/v204/
+  v205) disesuaikan ke perilaku ini.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

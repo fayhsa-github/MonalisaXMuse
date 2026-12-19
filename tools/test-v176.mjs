@@ -28,7 +28,7 @@ console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.05';"));
+  && app.includes("const APP_VERSION = 'v2.06';"));
 cek('definisi v1.76 di AGENTS.md, v1.75 tetap terbaca',
   agents.indexOf('## Definisi v1.75') >= 0
   && agents.indexOf('## Definisi v1.76') > agents.indexOf('## Definisi v1.75')

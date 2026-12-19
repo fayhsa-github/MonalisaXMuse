@@ -4,8 +4,9 @@
 // segi enam tambahan (cincin dihapus), logo tetap dianimasikan
 // dan berulang halus (pop masuk lalu napas loop), kilau menyapu
 // tombol Masuk di-loop terus dengan jeda, urutan masuk login
-// diperlambat, loading awal tampil minimum 3,4 dtk, loading
-// sesudah login minimum 2.000ms (satu siklus animasi penuh).
+// diperlambat, overlay loading tampil minimum 3,4 dtk (sejak
+// v2.06 hanya sesudah login, bukan buka page), loading menu
+// sesudah login minimum 2.000ms (dihapus v2.05).
 // Gedung cinematic + kutipan PASTI dipertahankan, tanpa transisi
 // selamat datang, prefers-reduced-motion mematikan kedua loop.
 // Tanpa Playwright: statis + server sandbox login asli.
@@ -37,7 +38,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.05';"));
+  && app.includes("const APP_VERSION = 'v2.06';"));
 cek('definisi v2.03 di AGENTS.md sesudah v2.02, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.03') > agents.indexOf('## Definisi v2.02')
   && agents.indexOf('## Definisi v2.03') < agents.indexOf('## Sebelum push')
@@ -112,36 +113,35 @@ cek('urutan masuk diperlambat +-1,4x (total +-3,8 dtk) + partikel + goyang gagal
   && css.includes('.auth-v8 .kartu.goyang,.auth-v8.anim-masuk-jalan .kartu.goyang{animation:goyangV202 .45s ease}')
   && hitung(html, 'class="partikel"') === 2);
 
-console.log('== Loading awal sebelum login diperlambat + tampil minimum ==');
-cek('animasi loading awal diperlambat (logo 2,3 dtk, teks 1,4 dtk bergiliran, sapuan 3,6 dtk)',
+console.log('== Overlay loading diperlambat + tampil minimum (v2.06: sesudah login) ==');
+cek('animasi overlay loading diperlambat (logo 2,3 dtk, teks 1,4 dtk bergiliran, sapuan 3,6 dtk)',
   css.includes('animation:loadingLogoMasuk 2.3s cubic-bezier(.2,.8,.25,1) both')
   && css.includes('loadingLogoNapas 4.2s ease-in-out 2.4s infinite')
   && css.includes('animation:loadingNaik 1.4s ease .85s both')
   && css.includes('animation:loadingNaik 1.4s ease 1.65s both')
   && css.includes('animation:loadingBarGeser 1.7s ease-in-out infinite')
   && css.includes('animation:loadingSapu 3.6s ease 1.3s infinite'));
-cek('tampil minimum 3,4 dtk (satu siklus penuh) + failsafe 5 dtk + animasi login ditahan selama overlay',
+cek('tampil minimum 3,4 dtk (satu siklus penuh) + failsafe 5 dtk; v2.06 overlay mulai gone, tanpa loading awal buka page',
   app.includes('const LOADING_MIN_V203 = 3400;')
   && app.includes('setTimeout(hideLoadingOverlay, 5000)')
-  && html.includes('<body class="loading-awal">')
-  && !css.includes('animation-play-state:paused') && css.includes('.auth-v8.anim-masuk-jalan .kartu{animation:kartuMasukV202')
-  && app.includes("document.body.classList.remove('loading-awal')"));
-cek('reduced-motion loading awal statis (CSS existing)',
+  && html.includes('<div id="loadingOverlay" class="gone"')
+  && !html.includes('loading-awal') && !app.includes('loading-awal')
+  && !css.includes('animation-play-state:paused') && css.includes('.auth-v8.anim-masuk-jalan .kartu{animation:kartuMasukV202'));
+cek('reduced-motion overlay loading statis (CSS existing)',
   /@media\(prefers-reduced-motion:reduce\)\{[\s\S]*?\.loading-brand-logo,\.loading-brand,\.loading-sub,[\s\S]*?animation:none!important[\s\S]*?\.loading-partikel\{display:none!important\}/.test(css));
 {
   const awal = app.indexOf('const LOADING_MIN_V203');
   const akhir = app.indexOf('/* ---------- v1.90', awal);
-  cek('blok loading awal ketemu untuk uji vm', awal > -1 && akhir > awal);
+  cek('blok overlay loading ketemu untuk uji vm', awal > -1 && akhir > awal);
   const kode = app.slice(awal, akhir);
   function jalankanLoading(reduced) {
-    const kelasOv = new Set(), kelasBody = new Set(['loading-awal']);
-    const ov = { classList: { add: k => kelasOv.add(k), contains: k => kelasOv.has(k) } };
+    const kelasOv = new Set(['gone']); // v2.06 mulai tidak tampil
+    const ov = { offsetWidth: 100, classList: { add: (...k) => k.forEach(x => kelasOv.add(x)), remove: (...k) => k.forEach(x => kelasOv.delete(x)), contains: k => kelasOv.has(k) } };
     const timers = [];
     let sekarang = 100000;
     const sandbox = {
       document: {
         getElementById: id => id === 'loadingOverlay' ? ov : null,
-        body: { classList: { remove: k => kelasBody.delete(k), contains: k => kelasBody.has(k) } },
       },
       window: { matchMedia: () => ({ matches: reduced }), addEventListener: () => {}, removeEventListener: () => {} },
       matchMedia: () => ({ matches: reduced }),
@@ -150,22 +150,27 @@ cek('reduced-motion loading awal statis (CSS existing)',
       Date: { now: () => sekarang },
     };
     vm.createContext(sandbox);
-    vm.runInContext(kode + '\ninitLoadingOverlay();', sandbox);
-    return { sandbox, ov, kelasBody, timers, maju: ms => { sekarang += ms; } };
+    vm.runInContext(kode, sandbox);
+    return { sandbox, ov, kelasOv, timers, maju: ms => { sekarang += ms; } };
   }
   const L = jalankanLoading(false);
-  vm.runInContext('hideLoadingOverlay();', L.sandbox); // sesi siap seketika
+  cek('vm: sebelum login overlay gone + hide tidak melakukan apa-apa (v2.06)',
+    L.kelasOv.has('gone') && (vm.runInContext('hideLoadingOverlay();', L.sandbox), L.timers.length === 0));
+  vm.runInContext('tampilkanLoadingSetelahLoginV206();', L.sandbox); // sesudah login
+  cek('vm: sesudah login overlay tampil (gone lepas) + failsafe 5 dtk terpasang',
+    !L.kelasOv.has('gone') && L.timers.some(x => x.ms === 5000));
+  vm.runInContext('hideLoadingOverlay();', L.sandbox); // dashboard siap seketika
   const tunda = L.timers[L.timers.length - 1];
-  cek('vm: hide terlalu awal ditunda sampai minimum 3,4 dtk, login masih ditahan',
-    tunda.ms === 3400 && !L.ov.classList.contains('hide') && L.kelasBody.has('loading-awal')
+  cek('vm: hide terlalu awal ditunda sampai minimum 3,4 dtk, overlay tetap tampil',
+    tunda.ms === 3400 && !L.ov.classList.contains('hide')
     && L.timers.some(x => x.ms === 5000), JSON.stringify(L.timers.map(x => x.ms)));
   L.maju(3400); tunda.fn();
-  cek('vm: sesudah minimum overlay hilang + animasi login dilepas',
-    L.ov.classList.contains('hide') && !L.kelasBody.has('loading-awal'));
+  cek('vm: sesudah minimum overlay memudar hilang di atas aplikasi',
+    L.ov.classList.contains('hide'));
   const R = jalankanLoading(true);
-  vm.runInContext('hideLoadingOverlay();', R.sandbox);
+  vm.runInContext('tampilkanLoadingSetelahLoginV206(); hideLoadingOverlay();', R.sandbox);
   cek('vm: reduced-motion tanpa tampil minimum, overlay langsung hilang',
-    R.ov.classList.contains('hide') && !R.kelasBody.has('loading-awal'));
+    R.ov.classList.contains('hide'));
 }
 
 console.log('== Loading sesudah login diperlambat (minimum 2.000ms, satu siklus penuh) ==');
@@ -232,7 +237,7 @@ try {
     && !halaman.includes('masuk-overlay'));
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v2.03',
-    appSaji.includes("const APP_VERSION = 'v2.05';"));
+    appSaji.includes("const APP_VERSION = 'v2.06';"));
   const cssSaji = await (await fetch(sv.base + '/style.css')).text();
   cek('style.css tersaji napas logo loop + kilau loop + reduced-motion, tanpa cincin',
     cssSaji.includes('@keyframes logoNapasV203')

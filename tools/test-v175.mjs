@@ -30,7 +30,7 @@ console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.05';"));
+  && app.includes("const APP_VERSION = 'v2.06';"));
 cek('definisi v1.75 di AGENTS.md sebelum Sebelum push',
   agents.indexOf('## Definisi v1.75') >= 0
   && agents.indexOf('## Definisi v1.75') < agents.indexOf('## Sebelum push')
@@ -49,24 +49,23 @@ cek('tidak ada endpoint cetak pernyataan di server',
   !/pernyataan[^\n]{0,40}cetak|cetak[^\n]{0,40}pernyataan/i.test(srv));
 
 console.log('== Yang bukan cetak tetap utuh ==');
-cek('seksi status pernyataan Profil 360 tetap (checkbox+tanggal+simpan)',
-  app.includes('function pernyataanSectionHTML(k)')
-  && app.includes('${pernyataanSectionHTML(k)}')
-  && app.includes('id="pernyataanChk"') && app.includes('id="pernyataanTgl"')
-  && app.includes('Simpan Status Pernyataan')
-  && app.includes('async function savePernyataan(kid)'));
-cek('simpan status tetap lewat PUT tahapan bersama',
-  app.includes("api('/api/klien/' + kid + '/tahapan', { method: 'PUT'")
-  && srv.includes("'pernyataan_kesanggupan_tgl'"));
+cek('seksi Pernyataan Kesanggupan Klien hilang sama sekali (v2.06, melengkapi v1.75)',
+  !app.includes('pernyataanSectionHTML') && !app.includes('savePernyataan')
+  && !app.includes('id="pernyataanChk"') && !app.includes('id="pernyataanTgl"')
+  && !app.includes('Simpan Status Pernyataan')
+  && !app.includes('<h3>Pernyataan Kesanggupan Klien</h3>'));
+cek('data lama + endpoint generik tahapan tetap di server (tidak dihapus massal, v2.06)',
+  srv.includes("'pernyataan_kesanggupan_tgl'"));
 cek('checkbox orientasi pernyataan tetap',
   app.includes('id="mOrPernyataan"') && app.includes('Pernyataan kesanggupan ditandatangani'));
-cek('riwayat pernyataan penjamin tetap (termasuk Cetak Laporan)',
-  app.includes('Pernyataan Penjamin (riwayat)') && app.includes('pernyataan penjamin (riwayat)'));
-console.log('== Seksi Pelimpahan/Pengakhiran/Pernyataan hanya Sedang Dibimbing ==');
+cek('pernyataan penjamin tetap tampil (Profil + cetak laporan, label bersih v1.80)',
+  app.includes("baris('Pernyataan Penjamin', 'Sudah diterima')")
+  && app.includes("baris('Pernyataan penjamin', 'Sudah diterima')"));
+console.log('== Seksi Pelimpahan/Pengakhiran hanya Sedang Dibimbing (Pernyataan dihapus v2.06) ==');
 cek('helper kanonis Sedang Dibimbing = keaktifan aktif',
   app.includes("function klienSedangDibimbingUI(k) { return !!k && k.keaktifan === 'aktif'; }"));
-cek('ketiga fungsi seksi bergerbang di awal fungsi',
-  (app.match(/if \(!klienSedangDibimbingUI\(k\)\) return '';/g) || []).length === 3);
+cek('kedua fungsi seksi bergerbang di awal fungsi',
+  (app.match(/if \(!klienSedangDibimbingUI\(k\)\) return '';/g) || []).length === 2);
 // Render nyata fungsi seksi hasil ekstrak dari app.js (stub seperlunya)
 {
   const ambil = (mulai, akhir) => app.slice(app.indexOf(mulai), app.indexOf(akhir, app.indexOf(mulai)));
@@ -80,23 +79,19 @@ cek('ketiga fungsi seksi bergerbang di awal fungsi',
     function bisaPengakhiranUI() { return true; } // v1.95 gerbang peran tombol satu pintu
     ${ambil('function pelimpahanSectionHTML(k)', 'async function openPelimpahanModal')}
     ${ambil('function pengakhiranSectionHTML(k)', 'function openPengakhiranModal')}
-    ${ambil('function pernyataanSectionHTML(k)', 'async function savePernyataan')}
-    return { pelimpahanSectionHTML, pengakhiranSectionHTML, pernyataanSectionHTML };`;
+    return { pelimpahanSectionHTML, pengakhiranSectionHTML };`;
   const fn = new Function(kode)();
-  const dasar = { id: 175, pelimpahan: [], tgl_akhir: '2027-01-01', pernyataan_kesanggupan: 0 };
+  const dasar = { id: 175, pelimpahan: [], tgl_akhir: '2027-01-01' };
   for (const keaktifan of ['belum_aktif', 'litmas_saja', 'berakhir', undefined]) {
     const k = { ...dasar, keaktifan };
-    cek(`keaktifan=${keaktifan}: ketiga seksi sembunyi`,
-      fn.pelimpahanSectionHTML(k) === '' && fn.pengakhiranSectionHTML(k) === ''
-      && fn.pernyataanSectionHTML(k) === '');
+    cek(`keaktifan=${keaktifan}: kedua seksi sembunyi`,
+      fn.pelimpahanSectionHTML(k) === '' && fn.pengakhiranSectionHTML(k) === '');
   }
   const aktif = { ...dasar, keaktifan: 'aktif' };
   cek('Sedang Dibimbing: Pelimpahan tampil', fn.pelimpahanSectionHTML(aktif).includes('Pelimpahan Pembimbingan'));
   cek('Sedang Dibimbing: Pengakhiran tampil', fn.pengakhiranSectionHTML(aktif).includes('<h3>Pengakhiran</h3>'));
-  const pern = fn.pernyataanSectionHTML(aktif);
-  cek('Sedang Dibimbing: status Pernyataan tampil TANPA tombol cetak',
-    pern.includes('Surat Pernyataan Kesanggupan Klien') && pern.includes('Simpan Status Pernyataan')
-    && !/Cetak/i.test(pern));
+  cek('Sedang Dibimbing: tidak ada seksi Pernyataan tersisa di render Profil',
+    !app.includes('Pernyataan Kesanggupan Klien'));
 }
 cek('Cetak Laporan Klien Ini + helper cetak generik tetap',
   app.includes('onclick="cetakLaporanKlien()"') && app.includes('function cetakLaporanKlien()')
@@ -179,7 +174,7 @@ try {
   const rApp = await fetch(sv.base + '/app.js');
   const isiApp = await rApp.text();
   cek('app.js tersaji v1.75 tanpa permukaan cetak pernyataan',
-    rApp.ok && isiApp.includes("const APP_VERSION = 'v2.05';")
+    rApp.ok && isiApp.includes("const APP_VERSION = 'v2.06';")
     && !isiApp.includes('cetakPernyataan') && !/Cetak Surat Pernyataan/i.test(isiApp)
     && !isiApp.includes('pernyataanPrint'));
   const reg = await login(sv.base, 'kasubsi_reg', 'reg123');

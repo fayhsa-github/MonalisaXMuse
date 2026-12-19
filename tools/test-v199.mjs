@@ -4,7 +4,7 @@
 // sidebar yang terbuka). Skala layer: konten + dropdown/picker
 // konten (maks 95) + loading menu (95) < topbar+dropdown user (96, v2.04) = scrim (96)
 // < sidebar HP (97) < modal sejati (100) < toast (200) < overlay
-// loading awal (9999). Klik scrim/menu menutup sidebar. Panel peta
+// loading setelah login (9999, v2.06). Klik scrim/menu menutup sidebar. Panel peta
 // vendor terkurung konteks tumpuk kotak peta. Tanpa Playwright.
 // Jalankan dari root salinan uji: node tools/test-v199.mjs
 import { readFileSync, mkdtempSync, cpSync, mkdirSync, symlinkSync } from 'node:fs';
@@ -44,7 +44,7 @@ console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.05';"));
+  && app.includes("const APP_VERSION = 'v2.06';"));
 cek('definisi v1.99 di AGENTS.md sesudah v1.98, sebelum Sebelum push, memuat keputusan modal',
   agents.indexOf('## Definisi v1.99') > agents.indexOf('## Definisi v1.98')
   && agents.indexOf('## Definisi v1.99') < agents.indexOf('## Sebelum push')
@@ -95,7 +95,7 @@ cek('tidak ada permukaan konten z-index 98/99 (celah antara sidebar dan modal ko
 console.log('== Keputusan modal/toast/loading di atas sidebar ==');
 cek('modal sejati z-index 100 > sidebar 97 (backdrop menutupi sidebar+scrim)',
   aturan.some(a => a.selektor === '.modal-root' && a.z === 100));
-cek('toast z-index 200 > modal, overlay loading awal 9999 paling atas',
+cek('toast z-index 200 > modal, overlay loading setelah login 9999 paling atas (v2.06)',
   aturan.some(a => a.selektor === '#toastRoot' && a.z === 200)
   && aturan.some(a => a.selektor === '#loadingOverlay' && a.z === 9999));
 cek('urutan penuh: dropdown konten/skeleton 95 < topbar+dropdown user/scrim 96 < sidebar 97 < modal 100 < toast 200 < loading 9999',
@@ -165,7 +165,7 @@ async function mulaiServer(dir) {
       halaman.includes('id="sideScrim"') && halaman.includes('class="hamburger"')
       && halaman.includes('id="sidebar"'));
     const appSaji = await (await fetch(sv.base + '/app.js')).text();
-    cek('app.js tersaji APP_VERSION v1.99', appSaji.includes("const APP_VERSION = 'v2.05';"));
+    cek('app.js tersaji APP_VERSION v1.99', appSaji.includes("const APP_VERSION = 'v2.06';"));
   } finally {
     await sv.berhenti();
   }

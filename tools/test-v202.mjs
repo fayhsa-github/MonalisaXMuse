@@ -35,7 +35,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.05';"));
+  && app.includes("const APP_VERSION = 'v2.06';"));
 cek('definisi v2.02 di AGENTS.md sesudah v2.01, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.02') > agents.indexOf('## Definisi v2.01')
   && agents.indexOf('## Definisi v2.02') < agents.indexOf('## Sebelum push')
@@ -58,7 +58,7 @@ cek('tidak ada elemen khusus preview lain (badge/kontrol/progres/toast contoh)',
   && !html.includes('Ulang animasi') && !html.includes('btnPelan'));
 cek('login() persis existing: POST /api/login, must_change_password, start(), error loginMsg',
   app.includes("api('/api/login', { method: 'POST', body: JSON.stringify({ nip: $('#lgUser').value.trim(), username: $('#lgUser').value.trim(), password: $('#lgPass').value }) })")
-  && app.includes("if (ME.must_change_password) { $('#loginView').classList.add('hidden'); $('#changePwView').classList.remove('hidden'); hideLoadingOverlay(); if (LOADING_HIDDEN) putarAnimasiMasukAuthV204($('#changePwView')); }")
+  && app.includes("if (ME.must_change_password) { $('#loginView').classList.add('hidden'); $('#changePwView').classList.remove('hidden'); putarAnimasiMasukAuthV204($('#changePwView')); }") // v2.06 tanpa loading sebelum masuk aplikasi
   && app.includes('else start();')
   && app.includes("$('#loginMsg').innerHTML = '<div class=\"alert\">' + esc(e.message) + '</div>'; goyangKartuLoginV202();"));
 
@@ -259,7 +259,7 @@ try {
     && !halaman.includes('masuk-overlay'));
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v2.03 + goyang + durasi pan baru',
-    appSaji.includes("const APP_VERSION = 'v2.05';")
+    appSaji.includes("const APP_VERSION = 'v2.06';")
     && appSaji.includes('goyangKartuLoginV202')
     && appSaji.includes('Math.max(14000, Math.min(32000, jarak / (vw * 0.032) * 1000))'));
   const cssSaji = await (await fetch(sv.base + '/style.css')).text();

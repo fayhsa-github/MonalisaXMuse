@@ -1,4 +1,5 @@
-// Uji v2.04 — animasi form login diputar sesudah loading hilang.
+// Uji v2.04 — animasi form login digerbang + diputar saat tampil
+// (sejak v2.06: langsung sesudah cek sesi, tanpa loading awal).
 // Keluhan Fayhsa 18 Des 2026: form login tidak terlihat
 // beranimasi seperti contoh preview. Akar masalah v2.02/v2.03:
 // animasi urutan masuk terpasang sejak cat pertama dan hanya
@@ -7,7 +8,8 @@
 // diam-diam selagi login tersembunyi (sesi aktif), tanpa
 // pernah diputar ulang saat login ditampilkan lagi.
 // Perbaikan: urutan digerbang .anim-masuk-jalan, dipasang
-// putarAnimasiMasukAuthV204() sesudah overlay hilang total,
+// putarAnimasiMasukAuthV204() saat shell terlihat (v2.06:
+// cek sesi belum login / sesi berakhir / ganti password),
 // diputar ulang tiap login/ganti password tampil lagi.
 // Tanpa Playwright: statis + vm perilaku + server sandbox.
 // Penyesuaian v2.04 (Fayhsa 21:20 WIB): skeleton sehalaman
@@ -40,7 +42,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.04',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.05';"));
+  && app.includes("const APP_VERSION = 'v2.06';"));
 cek('definisi v2.04 di AGENTS.md sesudah v2.03, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.04') > agents.indexOf('## Definisi v2.03')
   && agents.indexOf('## Definisi v2.04') < agents.indexOf('## Sebelum push')
@@ -94,26 +96,28 @@ cek('goyang gagal + tanpa-anim-masuk tetap mengalahkan animasi masuk bergerbang'
 cek('isian tetap bisa diklik selama animasi (tidak ada pointer-events mati di aturan jalan)',
   !css.split('\n').some(b => b.includes('.auth-v8.anim-masuk-jalan') && b.includes('pointer-events:none')));
 
-console.log('== Pemicu putar: sesudah overlay hilang total + tiap tampil lagi ==');
-cek('hideLoadingOverlay memutar urutan sesudah fade 650ms, hanya shell terlihat',
+console.log('== Pemicu putar: cek sesi belum login + tiap tampil lagi (v2.06) ==');
+cek('urutan diputar begitu cek sesi memastikan belum login, hide overlay tidak lagi memutar auth',
   app.includes('function putarAnimasiMasukAuthV204(el)')
-  && app.includes("document.querySelectorAll('.auth-v8:not(.hidden)')")
-  && /setTimeout\(\(\) => \{\s*ov\.classList\.add\('gone'\);\s*putarAnimasiMasukAuthTerlihatV204\(\);\s*\}, 650\)/.test(app));
+  && app.includes("clearTimeout(tundaLoginV206); putarAnimasiMasukAuthV204($('#loginView'));")
+  && !app.includes('putarAnimasiMasukAuthTerlihatV204')
+  && /setTimeout\(\(\) => \{ ov\.classList\.add\('gone'\); \}, 650\)/.test(app));
 cek('putar ulang membersihkan goyang/tanpa-anim-masuk + reflow + lepas siap pasang jalan',
   app.includes("kartu.classList.remove('goyang', 'tanpa-anim-masuk')")
   && app.includes("el.classList.remove('anim-masuk-jalan');")
   && app.includes('void el.offsetWidth;')
   && app.includes("el.classList.remove('anim-masuk-siap');")
   && app.includes("el.classList.add('anim-masuk-jalan');"));
-cek('sesi berakhir -> login diputar ulang; ganti password tampil -> diputar (2 jalur must_change)',
-  app.includes("if (LOADING_HIDDEN) putarAnimasiMasukAuthV204(document.getElementById('loginView'));")
-  && hitung(app, "if (LOADING_HIDDEN) putarAnimasiMasukAuthV204($('#changePwView'));") === 2);
-cek('loading awal minimum 3,4 dtk + failsafe 5 dtk utuh; overlay menu tanpa minimum di atas data (v2.05)',
+cek('sesi berakhir -> overlay paksa hilang + login diputar ulang; ganti password tampil -> diputar (2 jalur must_change)',
+  app.includes('hideLoadingOverlay(true);')
+  && app.includes("putarAnimasiMasukAuthV204(document.getElementById('loginView'));")
+  && hitung(app, "putarAnimasiMasukAuthV204($('#changePwView')); }") === 2);
+cek('loading setelah login minimum 3,4 dtk + failsafe 5 dtk utuh (v2.06); overlay menu tanpa minimum di atas data (v2.05)',
   app.includes('const LOADING_MIN_V203 = 3400;')
   && app.includes('setTimeout(hideLoadingOverlay, 5000)')
   && app.includes('const MENU_LOADING_MAKS_MS = 8000;') && !app.includes('MENU_LOADING_MIN_MS ='));
 
-console.log('== Perilaku vm: urutan tidak mulai sebelum overlay hilang total ==');
+console.log('== Perilaku vm: login langsung, overlay hanya sesudah login (v2.06) ==');
 {
   const awal = app.indexOf('const LOADING_MIN_V203');
   const akhir = app.indexOf('/* ---------- v1.90', awal);
@@ -137,10 +141,9 @@ console.log('== Perilaku vm: urutan tidak mulai sebelum overlay hilang total =='
     };
   }
   function jalankan(reduced, loginTersembunyi) {
-    const ov = buatEl([]);
+    const ov = buatEl(['gone']); // v2.06 mulai tidak tampil
     const login = buatEl(loginTersembunyi
       ? ['auth-v8', 'hidden', 'anim-masuk-siap'] : ['auth-v8', 'anim-masuk-siap']);
-    const kelasBody = new Set(['loading-awal']);
     const timers = [];
     let sekarang = 100000;
     const sandbox = {
@@ -148,7 +151,6 @@ console.log('== Perilaku vm: urutan tidak mulai sebelum overlay hilang total =='
         getElementById: id => id === 'loadingOverlay' ? ov : (id === 'loginView' ? login : null),
         querySelectorAll: sel => sel === '.auth-v8:not(.hidden)'
           ? (login.kelas.has('hidden') ? [] : [login]) : [],
-        body: { classList: { remove: k => kelasBody.delete(k), contains: k => kelasBody.has(k) } },
       },
       window: { matchMedia: () => ({ matches: reduced }), addEventListener: () => {}, removeEventListener: () => {} },
       matchMedia: () => ({ matches: reduced }),
@@ -157,51 +159,64 @@ console.log('== Perilaku vm: urutan tidak mulai sebelum overlay hilang total =='
       Date: { now: () => sekarang },
     };
     vm.createContext(sandbox);
-    vm.runInContext(kode + '\ninitLoadingOverlay();', sandbox);
-    return { sandbox, ov, login, kelasBody, timers, maju: ms => { sekarang += ms; } };
+    vm.runInContext(kode, sandbox);
+    return { sandbox, ov, login, timers, maju: ms => { sekarang += ms; } };
   }
-  // Login terlihat: hide awal ditunda; sesudah minimum overlay
-  // memudar tetapi urutan BELUM jalan; baru sesudah 650ms jalan.
+  // Buka page belum login: overlay gone, urutan masuk login
+  // diputar langsung (cek sesi), tanpa menunggu loading.
   const L = jalankan(false, false);
+  cek('vm: buka page overlay gone, login siap diputar langsung tanpa loading awal',
+    L.ov.kelas.has('gone') && L.login.kelas.has('anim-masuk-siap'));
+  vm.runInContext("putarAnimasiMasukAuthV204(document.getElementById('loginView'));", L.sandbox);
+  cek('vm: urutan masuk login jalan seketika, siap dilepas, goyang lama dibersihkan',
+    L.login.kelas.has('anim-masuk-jalan') && !L.login.kelas.has('anim-masuk-siap')
+    && !L.login.kartuKelas.has('goyang') && !L.login.kartuKelas.has('tanpa-anim-masuk'));
+  // Sesudah login berhasil: overlay diputar, hide awal ditunda
+  // minimum, sesudah minimum memudar lalu gone; hide TIDAK
+  // memutar ulang urutan login.
+  L.login.kelas.add('hidden');
+  vm.runInContext('tampilkanLoadingSetelahLoginV206();', L.sandbox);
+  cek('vm: sesudah login overlay tampil (gone lepas)', !L.ov.kelas.has('gone'));
   vm.runInContext('hideLoadingOverlay();', L.sandbox);
   const tunda = L.timers[L.timers.length - 1];
-  cek('vm: hide terlalu awal ditunda 3,4 dtk, urutan belum jalan, form masih siap-sembunyi',
-    tunda.ms === 3400 && !L.login.kelas.has('anim-masuk-jalan')
-    && L.login.kelas.has('anim-masuk-siap') && L.kelasBody.has('loading-awal'));
+  cek('vm: hide terlalu awal ditunda 3,4 dtk, overlay tetap tampil di atas aplikasi',
+    tunda.ms === 3400 && !L.ov.kelas.has('hide'));
   L.maju(3400); tunda.fn();
   const fade = L.timers[L.timers.length - 1];
-  cek('vm: overlay mulai memudar, urutan masuk BELUM dimulai (tidak tertutup fade)',
-    L.ov.kelas.has('hide') && fade.ms === 650
-    && !L.login.kelas.has('anim-masuk-jalan') && L.login.kelas.has('anim-masuk-siap'));
+  cek('vm: sesudah minimum overlay mulai memudar di atas aplikasi siap',
+    L.ov.kelas.has('hide') && fade.ms === 650);
   fade.fn();
-  cek('vm: sesudah overlay hilang total urutan jalan, siap dilepas, goyang lama dibersihkan',
-    L.ov.kelas.has('gone') && L.login.kelas.has('anim-masuk-jalan')
-    && !L.login.kelas.has('anim-masuk-siap')
-    && !L.login.kartuKelas.has('goyang') && !L.login.kartuKelas.has('tanpa-anim-masuk'));
+  cek('vm: sesudah fade overlay gone total, urutan login tidak diputar ulang oleh hide',
+    L.ov.kelas.has('gone') && L.login.kelas.has('hidden'));
   // Putar ulang (sesi berakhir): jalan dilepas-pasang lagi.
   L.login.kartuKelas.add('goyang'); L.login.kartuKelas.add('tanpa-anim-masuk');
   vm.runInContext("putarAnimasiMasukAuthV204(document.getElementById('loginView'));", L.sandbox);
   cek('vm: putar ulang sesudah sesi berakhir memasang jalan lagi + membersihkan goyang',
     L.login.kelas.has('anim-masuk-jalan') && !L.login.kartuKelas.has('goyang')
     && !L.login.kartuKelas.has('tanpa-anim-masuk'));
-  // Sesi aktif: login tersembunyi saat overlay hilang -> tidak
-  // ada animasi yang habis diam-diam; tampil lagi baru jalan.
+  // Sesi aktif saat buka page: login tidak pernah diputar
+  // (tidak berkedip), overlay sesudah login tampil lalu hilang
+  // sesudah minimum; login tampil lagi baru urutan jalan.
   const S = jalankan(false, true);
+  vm.runInContext('tampilkanLoadingSetelahLoginV206();', S.sandbox);
+  cek('vm: sesi aktif overlay tampil, urutan login tidak diputar diam-diam',
+    !S.ov.kelas.has('gone') && !S.login.kelas.has('anim-masuk-jalan')
+    && S.login.kelas.has('anim-masuk-siap'));
   S.maju(3400);
   vm.runInContext('hideLoadingOverlay();', S.sandbox);
   S.timers[S.timers.length - 1].fn();
-  cek('vm: sesi aktif (login tersembunyi) urutan tidak diputar diam-diam',
-    !S.login.kelas.has('anim-masuk-jalan') && S.login.kelas.has('anim-masuk-siap'));
+  cek('vm: sesi aktif overlay hilang sesudah minimum, login tetap belum diputar',
+    S.ov.kelas.has('gone') && !S.login.kelas.has('anim-masuk-jalan'));
   S.login.kelas.delete('hidden');
   vm.runInContext("putarAnimasiMasukAuthV204(document.getElementById('loginView'));", S.sandbox);
   cek('vm: login ditampilkan lagi -> urutan diputar dari awal',
     S.login.kelas.has('anim-masuk-jalan') && !S.login.kelas.has('anim-masuk-siap'));
   // Reduced-motion: tanpa minimum, form tidak tersembunyi siap.
   const R = jalankan(true, false);
-  vm.runInContext('hideLoadingOverlay();', R.sandbox);
+  vm.runInContext('tampilkanLoadingSetelahLoginV206(); hideLoadingOverlay();', R.sandbox);
   R.timers[R.timers.length - 1].fn();
-  cek('vm: reduced-motion overlay langsung hilang + siap dilepas (form tampil, CSS mematikan animasi)',
-    R.ov.kelas.has('hide') && !R.login.kelas.has('anim-masuk-siap'));
+  cek('vm: reduced-motion overlay sesudah login langsung hilang tanpa minimum',
+    R.ov.kelas.has('hide') && R.ov.kelas.has('gone'));
 }
 
 console.log('== Yang dipertahankan: gedung, kutipan, form asli, tanpa selamat datang ==');
@@ -319,7 +334,7 @@ cek('kartu skeleton dilewati animasi gulir v2.01 (tidak tersembunyi menunggu gul
       && !h.includes('undefined')));
   // Unit overlay: geometri kolom konten desktop + HP.
   const segOv = segSkel + app.slice(app.indexOf('const MENU_LOADING_MAKS_MS'),
-    app.indexOf('// v1.60 — animasi logo brand loading/login'));
+    app.indexOf('// v1.60 — animasi logo brand overlay loading'));
   let geo = { kolom: { left: 228, width: 1212 }, topBottom: 70 };
   const elemen = {};
   const buatEl = () => {
@@ -417,9 +432,10 @@ try {
     && hitung(halaman, 'src="gedung-login.jpg"') === 2
     && !halaman.includes('Selamat datang di MONALISA'));
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
-  cek('app.js tersaji v2.04 + pemicu putar sesudah overlay hilang',
-    appSaji.includes("const APP_VERSION = 'v2.05';")
-    && appSaji.includes('putarAnimasiMasukAuthTerlihatV204'));
+  cek('app.js tersaji v2.06 + pemicu putar login langsung (tanpa loading awal)',
+    appSaji.includes("const APP_VERSION = 'v2.06';")
+    && appSaji.includes('function tampilkanLoadingSetelahLoginV206()')
+    && !appSaji.includes('putarAnimasiMasukAuthTerlihatV204'));
   const cssSaji = await (await fetch(sv.base + '/style.css')).text();
   cek('style.css tersaji gerbang anim-masuk-jalan, tanpa pause lama',
     cssSaji.includes('.auth-v8.anim-masuk-jalan .kartu{animation:kartuMasukV202')

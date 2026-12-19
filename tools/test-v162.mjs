@@ -28,15 +28,15 @@ const hitung = (s, t) => s.split(t).length - 1;
 // Blok skeleton + particle portrait (di antara skeleton() dan
 // komentar animasi loading/login v1.60).
 const blokSkeleton = app.slice(app.indexOf('function skeleton('),
-  app.indexOf('// v1.60 — animasi logo brand loading/login'));
+  app.indexOf('// v1.60 — animasi logo brand overlay loading'));
 const blokPasang = app.slice(app.indexOf('function pasangParticleLogo()'),
-  app.indexOf('// v1.60 — animasi logo brand loading/login'));
+  app.indexOf('const MENU_LOADING_MAKS_MS')); // sebelum overlay menu v1.80/v2.05
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.05';"));
+  && app.includes("const APP_VERSION = 'v2.06';"));
 cek('definisi v1.62 ada di AGENTS.md sebelum bagian Sebelum push',
   agents.includes('## Definisi v1.62 — Particle Portrait Loading Dashboard')
   && agents.indexOf('## Definisi v1.62') < agents.indexOf('## Sebelum push')
@@ -95,11 +95,11 @@ cek('lepas dokumen: sampling tidak mulai + animasi berhenti (isConnected)',
   hitung(blokSkeleton, 'wadah.isConnected') >= 2
   && blokSkeleton.includes('if (!wadah.isConnected) return;')
   && blokSkeleton.includes('if (!wadah.isConnected) { berhenti(); return; }'));
-cek('tidak bocor pindah menu: penanda dataset anti-dobel, tanpa interval/listener global',
-  blokSkeleton.includes('if (!wadah || wadah.dataset.partikel) return;')
+cek('tidak bocor pindah menu: penanda dataset anti-dobel, tanpa interval/listener global di particle',
+  blokSkeleton.includes('if (!wadah || !wadah.dataset || wadah.dataset.partikel')
   && blokSkeleton.includes("wadah.dataset.partikel = '1';")
-  && !blokSkeleton.includes('setInterval')
-  && !blokSkeleton.includes('addEventListener'));
+  && !blokPasang.includes('setInterval')
+  && !blokPasang.includes('addEventListener'));
 
 console.log('== Reduced-motion + fallback sampling/canvas gagal ==');
 cek('prefers-reduced-motion: tanpa partikel, logo statis existing',
@@ -113,7 +113,7 @@ cek('sampling/canvas gagal: fallback logo biasa tetap tampil tanpa error',
   && blokSkeleton.includes('} catch (e) { berhenti(); }')
   && !blokSkeleton.includes("querySelector('img')"));
 cek('cetak menyembunyikan canvas partikel + panel loading',
-  /@media print\{\.loading-logo\{display:none!important\}[\s\S]*?\.particle-canvas\{display:none!important\}\}/.test(css));
+  /@media print\{\.loading-logo\{display:none!important\}[\s\S]*?\.particle-canvas\{display:none!important\}/.test(css));
 
 console.log('== Loading/login v1.60 + sidebar utuh ==');
 cek('overlay: canvas partikel emas + logo putih + shine brand persis v1.60',
@@ -125,7 +125,7 @@ cek('partikel overlay maks 46 + berhenti saat overlay hilang + failsafe 5 detik'
   app.includes('function mulaiPartikelLoading()')
   && app.includes('Math.min(46, Math.max(24, Math.round(window.innerWidth / 24)))')
   && app.includes("x.fillStyle = 'rgba(232,201,106,.55)'")
-  && /function hideLoadingOverlay\(\) \{[\s\S]*?berhentiPartikelLoading\(\);/.test(app)
+  && /function hideLoadingOverlay\(paksa\) \{[\s\S]*?berhentiPartikelLoading\(\);/.test(app)
   && app.includes('setTimeout(hideLoadingOverlay, 5000)'));
 cek('login/ganti password: 2 logo putih chip v8, shine brand overlay loading (v1.90)',
   hitung(idx, '<div class="logo-chip"><img src="logo-mark-putih.svg"') === 2 && !idx.includes('cincin-logo') /* cincin dihapus v2.03 */ && hitung(idx, '<img src="logo-mark-putih.svg" alt="Logo MONALISA"></div>') === 2
@@ -182,7 +182,7 @@ function buatSandbox() {
     const rApp = await fetch(base + '/app.js');
     const isiApp = await rApp.text();
     cek('app.js tersaji: v1.66 + particle portrait maks 220/900ms',
-      rApp.ok && isiApp.includes("const APP_VERSION = 'v2.05';")
+      rApp.ok && isiApp.includes("const APP_VERSION = 'v2.06';")
       && isiApp.includes('const PARTIKEL_MAKS = 220, PARTIKEL_DURASI = 1400;')
       && isiApp.includes('requestAnimationFrame(pasangParticleLogo);'),
       String(rApp.status));

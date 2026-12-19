@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.05';
+const APP_VERSION = 'v2.06';
 /* v1.88 — Mode gelap/terang. Pilihan tersimpan per perangkat/browser
    (localStorage 'monalisa-tema'); belum pernah memilih = ikut
    preferensi sistem, termasuk bila sistem berubah selagi aplikasi
@@ -338,7 +338,11 @@ function sesiBerakhirKeLogin(pesan) {
   // v2.04 — login tampil lagi sesudah sesi berakhir: urutan masuk
   // diputar ulang dari awal (sebelumnya animasi sekali jalan sudah
   // habis selagi di dalam aplikasi, jadi form tampil tanpa animasi).
-  if (LOADING_HIDDEN) putarAnimasiMasukAuthV204(document.getElementById('loginView'));
+  // v2.06 — bila sesi berakhir selagi overlay loading setelah
+  // login masih tampil, overlay hilang paksa seketika (tanpa
+  // minimum/fade) supaya tidak menindih login.
+  hideLoadingOverlay(true);
+  putarAnimasiMasukAuthV204(document.getElementById('loginView'));
   if (pesan) toast(pesan, 'err');
 }
 setInterval(() => {
@@ -780,7 +784,7 @@ async function login() {
     // server mencari berdasarkan NIP dulu, lalu Username.
     const d = await api('/api/login', { method: 'POST', body: JSON.stringify({ nip: $('#lgUser').value.trim(), username: $('#lgUser').value.trim(), password: $('#lgPass').value }) });
     ME = d.user;
-    if (ME.must_change_password) { $('#loginView').classList.add('hidden'); $('#changePwView').classList.remove('hidden'); hideLoadingOverlay(); if (LOADING_HIDDEN) putarAnimasiMasukAuthV204($('#changePwView')); }
+    if (ME.must_change_password) { $('#loginView').classList.add('hidden'); $('#changePwView').classList.remove('hidden'); putarAnimasiMasukAuthV204($('#changePwView')); } // v2.06 tanpa loading sebelum masuk aplikasi
     else start();
   } catch (e) { $('#loginMsg').innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; goyangKartuLoginV202(); }
   finally { if (btn) { btn.disabled = false; btn.innerHTML = 'Masuk Aplikasi ' + PANAH_LOGIN_V190; } }
@@ -1570,6 +1574,12 @@ async function refreshPerbaikanBadge() {
 }
 function markNavActive(k) { document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.nav === k)); }
 async function start() {
+  // v2.06 — satu pintu loading setelah login: login berhasil,
+  // ganti password selesai, dan sesi masih aktif saat buka page
+  // semuanya lewat start(), jadi overlay beranimasi penuh hanya
+  // tampil di sini (sekali, tidak dobel) menutupi peralihan ke
+  // aplikasi sampai hideLoadingOverlay() di akhir start().
+  tampilkanLoadingSetelahLoginV206();
   $('#loginView').classList.add('hidden'); $('#changePwView').classList.add('hidden');
   $('#appShell').classList.remove('hidden');
   const bannerSim = document.getElementById('modeSimulasiBanner');
@@ -1581,7 +1591,9 @@ async function start() {
   // v1.7 — matriks hak akses dimuat dulu supaya menu dirender sesuai hak user.
   // v1.10 — fungsi tugas yang dipegang ikut dimuat (chip "Fungsi saya").
   // v1.89 — hak akses + fungsi dimuat paralel (sebelumnya berurutan).
-  await Promise.all([loadHakAksesSaya(), loadFungsiSaya()]); bangunNav();
+  await Promise.all([loadHakAksesSaya(), loadFungsiSaya()]);
+  if (!ME) return; // v2.06 sesi berakhir selagi start(): jangan hidupkan lagi aplikasi di belakang login
+  bangunNav();
   $('#todayChip').textContent = '📅 ' + new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const seqAwal = NAV_SEQ; // v1.20.3 — token navigasi sebelum referensi dimuat.
   // v1.89 — referensi form (17 permintaan) dimuat di latar, Beranda
@@ -1598,7 +1610,7 @@ async function start() {
     if (viewHash) show(viewHash, mHash[2] ? decodeURIComponent(mHash[2]) : undefined);
     else show('dashboard');
   } // v1.20.3 — jangan paksa kembali ke Beranda bila pengguna sudah pindah menu saat referensi dimuat (di server dingin loadRefs bisa molor belasan detik karena /api/peta-sebaran yang berat memblokir event loop Node).
-  hideLoadingOverlay(); // v1.18 — aplikasi siap (dashboard tampil).
+  hideLoadingOverlay(); // v2.06 aplikasi siap (dashboard tampil); minimum 3,4 dtk tetap dijaga hideLoadingOverlay.
 }
 // v1.68 — referensi form dimuat PARALEL satu janji bersama. Akar list
 // kosong: dulu 17 permintaan berurutan dan menu sudah bisa diklik
@@ -2113,8 +2125,8 @@ function skeletonSection(jenis = 'daftar') {
 // lepas dari dokumen, mati pada prefers-reduced-motion, dan
 // sampling logo gagal = fallback logo biasa tanpa error. Logo di
 // bawahnya tetap tampil selama animasi, jadi loading tidak pernah
-// tertahan. Hanya skeleton dashboard/dalam aplikasi — loading/
-// login awal v1.60 dan logo sidebar tidak diubah.
+// tertahan. Hanya skeleton dashboard/dalam aplikasi — overlay
+// loading setelah login v1.60/v2.06 dan logo sidebar tidak diubah.
 const PARTIKEL_MAKS = 220, PARTIKEL_DURASI = 1400; // v2.03: 900 -> 1400
 function efekParticleLogo(wadah) {
   if (!wadah || !wadah.dataset || wadah.dataset.partikel
@@ -2234,7 +2246,7 @@ function pasangParticleLogo() {
 // pointer-events:none (tidak menghalangi klik/scroll), maks
 // 8 detik (tidak pernah menahan tampilan), token urutan supaya
 // klik menu beruntun tidak saling menyembunyikan, dan tidak
-// tampil selama loading awal/login masih ada (LOADING_HIDDEN)
+// tampil selama overlay loading setelah login masih ada (LOADING_HIDDEN, v2.06)
 // supaya tidak dobel. prefers-reduced-motion: tanpa durasi
 // minimum + particle/shine mati (CSS + efekParticleLogo).
 // v1.81 (Fayhsa 16 Des 2026 malam) — kartu loading menu di
@@ -2254,8 +2266,9 @@ function pasangParticleLogo() {
 // GeoJSON dan overlay ditahan minimum). Kini overlay hilang di
 // frame yang sama saat konten asli menggantikan skeleton inline
 // (pantauKontenSiapV205), atau saat render selesai, mana yang
-// lebih dulu; maks 8 detik tetap jaring pengaman. Loading awal
-// + animasi login v2.02-v2.04 tidak berubah.
+// lebih dulu; maks 8 detik tetap jaring pengaman. Animasi login
+// v2.02-v2.04 tidak berubah; overlay loading beranimasi penuh
+// pindah ke sesudah login sejak v2.06 (bukan lagi buka page).
 const MENU_LOADING_MAKS_MS = 8000;
 let menuLoadingSeq = 0;
 function posisikanLoadingMenu(ov) {
@@ -2364,7 +2377,7 @@ if (typeof window !== 'undefined' && window.addEventListener) {
     if (ov && ov.classList.contains('tampil')) posisikanLoadingMenu(ov);
   });
 }
-// v1.60 — animasi logo brand loading/login persis contoh yang
+// v1.60 — animasi logo brand overlay loading persis contoh yang
 // disetujui Fayhsa (koreksi 15 Des 2026: TIDAK oval): logo putih
 // M segi enam transparan (logo-mark-putih.svg) masuk
 // scale+blur overshoot + napas + glow emas (CSS
@@ -2375,7 +2388,8 @@ if (typeof window !== 'undefined' && window.addEventListener) {
 // Logo sidebar TIDAK diubah (penegasan Fayhsa) — shine
 // dashboard tetap .logo-shine bermask logo-mark.svg di
 // skeleton(); particle portrait v1.62 hanya menumpang di atas
-// skeleton itu; loading tetap persis v1.60, login layout v8 v1.90.
+// skeleton itu; overlay loading tetap persis v1.60 (sejak v2.06
+// hanya sesudah login), login layout v8 v1.90.
 // v1.90 — shine logo kepala login v1.60 dibuang:
 // logo M kini di chip kartu layout v8 tanpa shine; shine overlay
 // loading + skeleton dashboard tidak berubah.
@@ -2485,9 +2499,10 @@ function siapkanAnimasiGulirV201(akar) {
 // termasuk menu yang sedang aktif) dan pindah menu apa pun
 // (drill-down/detail/kembali/history). Render ulang menu yang
 // sama (tab, refresh sesudah simpan) tidak memakai overlay —
-// skeleton inline tetap seperti sebelumnya. Loading awal/login
-// belum hilang (LOADING_HIDDEN false, mis. dashboard pertama
-// dari start()) = tanpa overlay, tidak dobel.
+// skeleton inline tetap seperti sebelumnya. Overlay loading
+// setelah login masih tampil (LOADING_HIDDEN false, mis.
+// dashboard pertama dari start()) = tanpa overlay menu, tidak
+// dobel (v2.06).
 async function show(view, arg, opts) {
   const klikMenu = !!(opts && opts.menu);
   const sesi = (ME && LOADING_HIDDEN && (klikMenu || view !== CUR_VIEW))
@@ -3256,26 +3271,45 @@ async function profil(id) {
   if (!Array.isArray(CUR_KLIEN.tugas)) { try { CUR_KLIEN.tugas = pagedRows(await api('/api/tugas?klien_id=' + id)).rows; } catch (e) { CUR_KLIEN.tugas = []; } }
   if (mySeq !== NAV_SEQ) return; // v1.20.3 — basi: jangan tulis profil ke tampilan lain.
   renderProfile();
-  loadOrientasiSection(id);
-  loadTahapSection(id);
-  loadAlurTimelineSection(id);
+  muatSectionProfil360V206(id);
 }
 // v1.11 — Timeline Alur di Profil Klien 360: semua alur klien ini (satu usulan =
 // satu alur; klien lama dengan usulan berikutnya punya beberapa alur),
 // masing-masing dengan event-nya, kronologis.
 async function loadAlurTimelineSection(id) {
-  const el = document.getElementById('alurTimelineSection');
-  if (!el) return;
+  if (!document.getElementById('alurTimelineSection')) return;
   try {
     const d = await api('/api/alur?klien_id=' + id);
+    // v2.06 — tulis ke elemen TERKINI: re-render Profil (ganti
+    // tab / simpan lalu profil dimuat ulang) mengganti simpul
+    // section selagi loader menunggu, menulis ke simpul lama
+    // yang sudah lepas membuat skeleton section baru nyangkut.
+    const el = document.getElementById('alurTimelineSection');
+    if (!el || !CUR_KLIEN || String(CUR_KLIEN.id) !== String(id)) return;
     const rows = Array.isArray(d) ? d : (d.rows || []);
     if (!rows.length) { el.innerHTML = '<div class="divider"></div><h3>Timeline Alur</h3><p class="muted small">Belum ada alur kasus.</p>'; return; }
     el.innerHTML = `<div class="divider"></div><h3>Timeline Alur (${rows.length})</h3>
     ${rows.map(a => `<div style="margin-bottom:14px"><div class="card-head"><div><b>${esc(a.jenis_usulan || '')}</b> ${alurTahapBadge(a.tahap_monitoring || a.tahap)} <span class="muted small">${a.litmas_no ? 'Litmas ' + esc(a.litmas_no) + ' • ' : ''}${a.surat_tugas ? 'Surat tugas ' + esc(a.surat_tugas.nomor) + ' • ' : ''}PK ${esc(a.pk_nama || '-')}</span></div><button class="ghost sm noprint" onclick="show('alur',${a.id})">Lihat Alur →</button></div>
     ${(a.events || []).length ? `<ul class="timeline">${a.events.map(e => `<li>${alurEventIcon(e.jenis)} <b>${esc(e.judul)}</b><br><span class="muted small">${fmtTgl(e.created_at)}${e.actor_nama ? ' oleh ' + esc(e.actor_nama) : ''}${e.catatan ? '<br>' + esc(e.catatan) : ''}</span></li>`).join('')}</ul>` : '<p class="muted small">Belum ada event.</p>'}</div>`).join('')}`;
-  } catch (e) { el.innerHTML = '<div class="divider"></div><h3>Timeline Alur</h3><p class="muted small">Gagal memuat timeline alur.</p>'; }
+  } catch (e) {
+    const el = document.getElementById('alurTimelineSection');
+    if (el && CUR_KLIEN && String(CUR_KLIEN.id) === String(id))
+      el.innerHTML = '<div class="divider"></div><h3>Timeline Alur</h3><p class="muted small">Gagal memuat timeline alur.</p>';
+  }
 }
-function setProfileTab(tab) { CUR_TAB = tab; renderProfile(); if (tab === 'ringkasan' && CUR_KLIEN) loadAlurTimelineSection(CUR_KLIEN.id); }
+// v2.06 — satu pintu muat section async tab Ringkasan Profil
+// 360 (Orientasi, Tahap, Timeline): dipakai profil() dan
+// setProfileTab('ringkasan'). Sebelumnya ganti tab kembali ke
+// Ringkasan hanya memuat ulang Timeline, jadi skeleton
+// Orientasi + Tahap di atas Timeline nyangkut selamanya
+// (temuan Fayhsa 19 Des 2026). Setiap render Ringkasan wajib
+// lewat sini.
+function muatSectionProfil360V206(id) {
+  loadOrientasiSection(id);
+  loadTahapSection(id);
+  loadAlurTimelineSection(id);
+}
+function setProfileTab(tab) { CUR_TAB = tab; renderProfile(); if (tab === 'ringkasan' && CUR_KLIEN) muatSectionProfil360V206(CUR_KLIEN.id); }
 function renderProfile() {
   const k = CUR_KLIEN, v = $('#appView'); if (!k) return;
   const ks = (k.kerja_sosial || [])[0];
@@ -3498,7 +3532,6 @@ function tabBodyHTML(k, ks, ksPct) {
     ${tugasSectionHTML(k)}
     ${pelimpahanSectionHTML(k)}
     ${pengakhiranSectionHTML(k)}
-    ${pernyataanSectionHTML(k)}
     <div id="orientasiSection">${skeletonSection('panel')}</div>
     <div id="tahapSection">${skeletonSection('panel')}</div>
     <div id="alurTimelineSection">${skeletonSection('daftar')}</div>
@@ -3982,33 +4015,6 @@ async function submitPengakhiran(kid) {
     await profil(kid);
   } catch (e) { toast(e.message, 'err'); }
 }
-/* ---------- v1.3 SE 208 Lampiran IV: status Surat Pernyataan Kesanggupan Klien ----------
-   v1.75: cetak surat ini dihapus dari semua permukaan (tombol kepala
-   Profil 360 + tombol seksi ini + fungsi cetak + wadah print yatim);
-   pencatatan status ditandatangani/tanggal tetap, tanpa endpoint cetak
-   (cetak lama murni klien dari data profil). */
-function pernyataanSectionHTML(k) {
-  if (!klienSedangDibimbingUI(k)) return ''; // v1.75: hanya Aktif Bimbingan
-  const today = new Date().toISOString().slice(0, 10);
-  return `<div class="divider"></div>
-  <div class="card-head"><h3>Pernyataan Kesanggupan Klien</h3></div>
-  <p class="muted small">Status: <b>${k.pernyataan_kesanggupan ? 'Sudah ditandatangani' + (k.pernyataan_kesanggupan_tgl ? ' pada ' + fmtTgl(k.pernyataan_kesanggupan_tgl) : '') : 'Belum tercatat ditandatangani'}</b></p>
-  <div class="form-grid noprint">
-    <div><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pernyataanChk" ${k.pernyataan_kesanggupan ? 'checked' : ''}> Surat pernyataan kesanggupan sudah ditandatangani klien</label></div>
-    <div><label>Tanggal pernyataan</label><input id="pernyataanTgl" type="date" value="${esc(k.pernyataan_kesanggupan_tgl || today)}"></div>
-  </div>
-  <p class="noprint"><button class="primary sm" onclick="savePernyataan(${k.id})">Simpan Status Pernyataan</button></p>`;
-}
-async function savePernyataan(kid) {
-  const body = { pernyataan_kesanggupan: $('#pernyataanChk').checked ? 1 : 0, pernyataan_kesanggupan_tgl: $('#pernyataanTgl').value || null };
-  try {
-    await api('/api/klien/' + kid + '/tahapan', { method: 'PUT', body: JSON.stringify(body) });
-    toast('Status surat pernyataan kesanggupan tersimpan.');
-    if (CUR_VIEW !== 'profil') return; // v1.20.3
-    await profil(kid);
-  } catch (e) { toast(e.message, 'err'); }
-}
-
 /* ---------- v1.27.1 — Cetak hanya tabel/dokumen ----------
    Aturan Fayhsa 12 Des 2026: tombol cetak mencetak tabel/dokumen yang
    dihasilkan saja, bukan halaman keseluruhan. Dokumen disalin ke wadah
@@ -9060,41 +9066,46 @@ async function togglePenjaminStatus(kid, pid, curStatus) {
 }
 
 /* ---------- v1.60 — Overlay loading logo brand putih ---------- */
-// Overlay awal (sebelum login) persis contoh animasi Fayhsa: logo
-// putih M segi enam transparan (logo-mark-putih.svg di index.html)
+// Overlay loading persis contoh animasi Fayhsa: logo putih M
+// segi enam transparan (logo-mark-putih.svg di index.html)
 // masuk scale+blur overshoot + glow emas + sapuan cahaya reveal
 // loop + teks naik bertahap + bilah progress (CSS), ditambah
 // partikel emas melayang di canvas #loadingPartikel seperti
 // contoh (maks 46 titik, lebih sedikit di layar sempit supaya
 // ringan di HP; berhenti total begitu overlay hilang).
 // Logo sidebar tidak diubah; particle portrait v1.62 hanya di
-// skeleton sesudah masuk aplikasi. v2.03: animasi loading awal
-// diperlambat + overlay tampil minimum 3,4 detik supaya satu
-// siklus animasi penuh selesai dulu (logo masuk 2,3 dtk, teks
+// skeleton sesudah masuk aplikasi. v2.03: animasi overlay
+// diperlambat + tampil minimum 3,4 detik supaya satu siklus
+// animasi penuh selesai dulu (logo masuk 2,3 dtk, teks
 // terakhir selesai 3,05 dtk, sapuan cahaya pertama selesai
-// menyapu +-3,24 dtk) sebelum login tampil (permintaan
-// Fayhsa), tetapi tidak terasa macet: hideLoadingOverlay() yang
-// dipanggil lebih awal (sesi/dashboard sudah siap) ditunda
-// sampai minimum itu, dan failsafe tetap memaksa hilang pada
-// 5 detik. v2.04: animasi masuk login TIDAK lagi sekadar
-// di-pause (animation-play-state) selagi overlay tampil —
-// cara itu membuat urutan masuk mulai berjalan bersamaan
-// dengan fade overlay (600ms pertama tertutup overlay yang
-// memudar) dan habis diam-diam selagi login tersembunyi
-// (sesi masih aktif -> masuk aplikasi -> login ditampilkan
-// lagi tanpa animasi; keluhan Fayhsa 18 Des 2026). Sekarang
-// urutan masuk digerbang kelas .anim-masuk-jalan yang baru
-// dipasang putarAnimasiMasukAuthV204() SESUDAH overlay
-// benar-benar hilang (fade selesai), dan diputar ulang tiap
-// login/ganti password ditampilkan lagi. Selama menunggu,
-// shell ber-.anim-masuk-siap (bar/kutipan/kartu tak terlihat,
-// gedung tetap terlihat selagi overlay memudar).
-// Reduced-motion: tanpa partikel,
-// logo statis + shine disembunyikan (CSS), dan TANPA tampil
-// minimum — overlay hilang begitu siap.
+// menyapu +-3,24 dtk); hideLoadingOverlay() yang dipanggil
+// lebih awal (dashboard sudah siap) ditunda sampai minimum
+// itu, dan failsafe tetap memaksa hilang pada 5 detik.
+// v2.06 (Fayhsa 19 Des 2026: "Loading awal pas buka page di
+// pindah ke loading setelah login aja deh") — overlay ini
+// TIDAK lagi tampil saat membuka halaman sebelum login:
+// elemen mulai .gone di index.html, form login (gedung +
+// urutan masuk v2.02-v2.04) tampil langsung begitu cek sesi
+// memastikan belum login. Overlay baru diputar dari awal
+// tampilkanLoadingSetelahLoginV206() di start() — satu pintu
+// untuk login berhasil, ganti password selesai, dan sesi
+// masih aktif saat buka page — lalu hilang sesudah minimum
+// 3,4 dtk DAN aplikasi siap (hideLoadingOverlay di akhir
+// start()), failsafe 5 detik tetap. Selama overlay tampil
+// LOADING_HIDDEN false, jadi overlay skeleton menu v2.05
+// tidak dobel di dashboard pertama; sesudah overlay hilang
+// navigasi menu memakai skeleton seperti biasa. Urutan masuk
+// login tetap digerbang .anim-masuk-jalan
+// (putarAnimasiMasukAuthV204) dan diputar ulang tiap
+// login/ganti password ditampilkan; sesi aktif saat buka
+// page tidak pernah memutarnya (kartu login tidak berkedip,
+// hanya gedung sesaat selagi cek sesi lokal berjalan).
+// Reduced-motion: tanpa partikel, logo statis + shine
+// disembunyikan (CSS), dan TANPA tampil minimum — overlay
+// hilang begitu aplikasi siap.
 const LOADING_MIN_V203 = 3400;
-let LOADING_HIDDEN = false;
-let LOADING_MULAI = 0, LOADING_TUNDA = null;
+let LOADING_HIDDEN = true; // v2.06 overlay tidak tampil sebelum login
+let LOADING_MULAI = 0, LOADING_TUNDA = null, LOADING_FAILSAFE = null;
 let partikelRaf = 0, partikelResize = null;
 function mulaiPartikelLoading() {
   const c = document.getElementById('loadingPartikel');
@@ -9132,19 +9143,32 @@ function berhentiPartikelLoading() {
   if (partikelResize) window.removeEventListener('resize', partikelResize);
   partikelResize = null;
 }
-function initLoadingOverlay() {
-  if (!document.getElementById('loadingOverlay')) return;
+// v2.06 — putar overlay loading sesudah login dari awal:
+// lepas .gone/.hide (animasi CSS anak mulai lagi dari nol),
+// partikel jalan lagi, minimum + failsafe dihitung dari sini.
+// Sudah tampil = tidak di-restart (start() bisa terpanggil
+// ulang, overlay tetap satu).
+function tampilkanLoadingSetelahLoginV206() {
+  const ov = document.getElementById('loadingOverlay');
+  if (!ov) { LOADING_HIDDEN = true; return; }
+  if (!LOADING_HIDDEN) return;
+  LOADING_HIDDEN = false;
   LOADING_MULAI = Date.now();
+  if (LOADING_TUNDA) { clearTimeout(LOADING_TUNDA); LOADING_TUNDA = null; }
+  if (LOADING_FAILSAFE) { clearTimeout(LOADING_FAILSAFE); LOADING_FAILSAFE = null; }
+  ov.classList.remove('hide', 'gone');
+  void ov.offsetWidth; /* reflow: animasi overlay mulai dari awal */
   mulaiPartikelLoading();
-  setTimeout(hideLoadingOverlay, 5000);
+  LOADING_FAILSAFE = setTimeout(hideLoadingOverlay, 5000);
 }
 // v2.04 — putar (ulang) urutan masuk shell auth (login/ganti
 // password): lepas kelas jalan + paksa reflow supaya animasi
 // mulai dari nol, lalu pasang lagi. Dipanggil hanya saat shell
-// benar-benar terlihat: sesudah overlay awal hilang total,
-// saat sesi berakhir kembali ke login, dan saat ganti password
-// ditampilkan sesudah overlay hilang. Isian tetap bisa diklik
-// selama animasi (hanya opacity/transform, tanpa pointer-events).
+// benar-benar terlihat: v2.06 begitu cek sesi memastikan belum
+// login (tanpa menunggu loading apa pun), saat sesi berakhir
+// kembali ke login, dan saat ganti password ditampilkan.
+// Isian tetap bisa diklik selama animasi (hanya
+// opacity/transform, tanpa pointer-events).
 function putarAnimasiMasukAuthV204(el) {
   if (!el || !el.classList) return;
   const kartu = el.querySelector ? el.querySelector('.kartu') : null;
@@ -9154,37 +9178,31 @@ function putarAnimasiMasukAuthV204(el) {
   el.classList.remove('anim-masuk-siap');
   el.classList.add('anim-masuk-jalan');
 }
-function putarAnimasiMasukAuthTerlihatV204() {
-  document.querySelectorAll('.auth-v8:not(.hidden)')
-    .forEach(el => putarAnimasiMasukAuthV204(el));
-}
-function hideLoadingOverlay() {
+// v2.06 — sembunyikan overlay loading setelah login: normalnya
+// menunggu minimum 3,4 dtk (satu siklus animasi penuh) lalu
+// memudar 650ms di atas aplikasi yang sudah siap. paksa=true
+// (sesi berakhir selagi overlay tampil) hilang seketika tanpa
+// minimum/fade supaya login tidak tertindih.
+function hideLoadingOverlay(paksa) {
   if (LOADING_HIDDEN) return;
   const diam = window.matchMedia
     && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const sisa = LOADING_MULAI ? LOADING_MIN_V203 - (Date.now() - LOADING_MULAI) : 0;
-  if (!diam && sisa > 0) {
+  if (!paksa && !diam && sisa > 0) {
     if (!LOADING_TUNDA) LOADING_TUNDA = setTimeout(() => {
       LOADING_TUNDA = null; hideLoadingOverlay();
     }, sisa);
     return;
   }
   LOADING_HIDDEN = true;
+  if (LOADING_TUNDA) { clearTimeout(LOADING_TUNDA); LOADING_TUNDA = null; }
+  if (LOADING_FAILSAFE) { clearTimeout(LOADING_FAILSAFE); LOADING_FAILSAFE = null; }
   berhentiPartikelLoading();
-  if (document.body) document.body.classList.remove('loading-awal');
   const ov = document.getElementById('loadingOverlay');
-  if (!ov) { putarAnimasiMasukAuthTerlihatV204(); return; }
+  if (!ov) return;
+  if (paksa) { ov.classList.add('hide', 'gone'); return; }
   ov.classList.add('hide');
-  // v2.04 — urutan masuk login baru dimulai sesudah fade overlay
-  // selesai (650ms), bukan bersamaan dengannya, supaya seluruh
-  // urutan (bar atas -> kutipan -> kartu -> logo -> isian ->
-  // tombol) terlihat penuh tanpa tertutup overlay memudar.
-  // Bila login sudah tersembunyi (sesi aktif, sudah di aplikasi)
-  // tidak ada yang diputar; nanti login tampil lagi diputar ulang.
-  setTimeout(() => {
-    ov.classList.add('gone');
-    putarAnimasiMasukAuthTerlihatV204();
-  }, 650);
+  setTimeout(() => { ov.classList.add('gone'); }, 650);
 }
 /* ---------- v1.90 — pan gedung login layout v8 ----------
    Persis preview v8: foto gedung (1374x656) full layar, sapuan
@@ -9279,11 +9297,14 @@ function mulaiPanGedungLoginV190() {
 }
 mulaiPanGedungLoginV190();
 
-initLoadingOverlay();
-
 /* ---------- Init: cek sesi ---------- */
-/* v1.18 — overlay disembunyikan di kedua cabang: sesi ada (start() menyembunyikan
-   di akhirnya, setelah dashboard tampil) maupun tidak ada sesi / sesi gagal. */
+/* v2.06 — tidak ada loading awal saat buka page: belum login =
+   urutan masuk login diputar begitu cek sesi menjawab; sesi
+   masih aktif = start() memutar overlay loading setelah login
+   (kartu login tidak pernah diputar, jadi tidak berkedip);
+   wajib ganti password = shell ganti password diputar tanpa
+   overlay. Cek sesi yang menggantung >2 detik tidak menahan
+   form login selamanya (failsafe di bawah). */
 (async () => {
   // v1.90 — kaki kartu login/ganti password (Aplikasi Internal +
   // nama instansi + versi) final di index.html layout v8; salinan
@@ -9301,11 +9322,19 @@ initLoadingOverlay();
         .forEach(img => { img.src = INST.logo; });
     }
   } catch (e) { /* logo bawaan tetap tampil */ }
+  // v2.06 failsafe cek sesi lambat/menggantung: form login
+  // tampil sesudah 2 detik walau cek belum menjawab; bila sesi
+  // ternyata aktif, start() tetap mengambil alih dengan
+  // overlay loading setelah login.
+  const tundaLoginV206 = setTimeout(() => {
+    if (!ME) putarAnimasiMasukAuthV204($('#loginView'));
+  }, 2000);
   try {
     const d = await api('/api/me'); ME = d.user;
-    if (ME.must_change_password) { $('#loginView').classList.add('hidden'); $('#changePwView').classList.remove('hidden'); hideLoadingOverlay(); if (LOADING_HIDDEN) putarAnimasiMasukAuthV204($('#changePwView')); }
+    clearTimeout(tundaLoginV206);
+    if (ME.must_change_password) { $('#loginView').classList.add('hidden'); $('#changePwView').classList.remove('hidden'); putarAnimasiMasukAuthV204($('#changePwView')); } // v2.06 tanpa loading sebelum masuk aplikasi
     else start();
-  } catch (e) { /* tetap di halaman login */ hideLoadingOverlay(); }
+  } catch (e) { /* tetap di halaman login, tampil langsung */ clearTimeout(tundaLoginV206); putarAnimasiMasukAuthV204($('#loginView')); }
 })();
 
 /* ================================================================
@@ -11085,9 +11114,11 @@ async function loadAfterCareList() {
 }
 /* ---------- Orientasi + Kartu Pembimbingan (Profil Klien 360) ---------- */
 async function loadOrientasiSection(kid) {
-  const el = $('#orientasiSection'); if (!el) return;
+  if (!$('#orientasiSection')) return;
   try {
     const rows = await api('/api/klien/' + kid + '/orientasi');
+    const el = $('#orientasiSection'); // v2.06 elemen terkini, bukan simpul lepas
+    if (!el || !CUR_KLIEN || String(CUR_KLIEN.id) !== String(kid)) return;
     const list = Array.isArray(rows) ? rows : [];
     const o = list[0];
     el.innerHTML = `<div class="divider"></div>
@@ -11102,12 +11133,17 @@ async function loadOrientasiSection(kid) {
       ${o.no_kartu_pembimbingan ? `<dt>No. Kartu Pembimbingan</dt><dd><b>${esc(o.no_kartu_pembimbingan)}</b></dd>` : ''}</dl>
       ${CUR_KLIEN && String(CUR_KLIEN.id) === String(kid) && klienSedangDibimbingUI(CUR_KLIEN) ? `<p class="noprint"><button class="ghost sm" onclick="openOrientasiModal(${kid}, ${o.id})">Ubah Orientasi</button></p>` : ''}`
     : `<p class="muted small">Belum ada orientasi tercatat.</p>`}`;
-  } catch (e) { el.innerHTML = ''; }
+  } catch (e) {
+    const el = $('#orientasiSection');
+    if (el && CUR_KLIEN && String(CUR_KLIEN.id) === String(kid)) el.innerHTML = '';
+  }
 }
 async function loadTahapSection(kid) {
-  const el = $('#tahapSection'); if (!el) return;
+  if (!$('#tahapSection')) return;
   try {
     const d = await api('/api/klien/' + kid + '/tahap');
+    const el = $('#tahapSection'); // v2.06 elemen terkini, bukan simpul lepas
+    if (!el || !CUR_KLIEN || String(CUR_KLIEN.id) !== String(kid)) return;
     if (!d || !d.tahap) { el.innerHTML = ''; return; }
     const labelTahap = { AWAL: 'Tahap Awal (0–1/4)', LANJUTAN: 'Tahap Lanjutan (1/4–3/4)', AKHIR: 'Tahap Akhir (3/4–selesai)' };
     el.innerHTML = `<div class="divider"></div>
@@ -11120,7 +11156,10 @@ async function loadTahapSection(kid) {
       <dt>Klasifikasi re-assessment terakhir</dt><dd>${(d.klasifikasi_terakhir || [])[0] ? esc((d.klasifikasi_terakhir[0]).tahap) + ': ' + esc((d.klasifikasi_terakhir[0]).tingkat) + ' (' + fmtTgl((d.klasifikasi_terakhir[0]).tgl_klasifikasi) + ')' : 'Belum ada'}</dd>
     </dl>
     ${d.perlu_transisi ? '<p><span class="badge danger">Batas tahap sudah lewat — wajib re-assessment + Sidang TPP tahap</span></p>' : ''}`;
-  } catch (e) { el.innerHTML = ''; }
+  } catch (e) {
+    const el = $('#tahapSection');
+    if (el && CUR_KLIEN && String(CUR_KLIEN.id) === String(kid)) el.innerHTML = '';
+  }
 }
 function openOrientasiModal(kid, orientasiId) {
   openModal(orientasiId ? 'Ubah Orientasi' : 'Catat Orientasi Klien',

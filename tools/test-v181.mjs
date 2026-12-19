@@ -33,7 +33,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.05';"));
+  && app.includes("const APP_VERSION = 'v2.06';"));
 cek('definisi v1.81 di AGENTS.md sesudah v1.80, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.81') > agents.indexOf('## Definisi v1.80')
   && agents.indexOf('## Definisi v1.81') < agents.indexOf('## Sebelum push')
@@ -99,7 +99,7 @@ console.log('== Unit: geometri + klik beruntun + durasi (stub DOM) ==');
   const seg = app.slice(app.indexOf('const SKELETON_JENIS_MENU'),
       app.indexOf('// v1.62 — particle portrait logo loading'))
     + app.slice(app.indexOf('const MENU_LOADING_MAKS_MS'),
-      app.indexOf('// v1.60 — animasi logo brand loading/login'));
+      app.indexOf('// v1.60 — animasi logo brand overlay loading'));
   let reduced = false, particle = 0;
   const timers = [], elemen = {};
   // Geometri bisa diganti antar-klik (desktop -> HP).
@@ -166,7 +166,7 @@ console.log('== Unit: geometri + klik beruntun + durasi (stub DOM) ==');
   const seg = app.slice(app.indexOf('const SKELETON_JENIS_MENU'),
       app.indexOf('// v1.62 — particle portrait logo loading'))
     + app.slice(app.indexOf('const MENU_LOADING_MAKS_MS'),
-      app.indexOf('// v1.60 — animasi logo brand loading/login'));
+      app.indexOf('// v1.60 — animasi logo brand overlay loading'));
   const elemen = {};
   const buatEl = () => {
     const kelas = new Set();

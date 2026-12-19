@@ -38,7 +38,7 @@ console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.05';"));
+  && app.includes("const APP_VERSION = 'v2.06';"));
 cek('definisi v1.60 animasi logo brand ada di AGENTS.md, oval batal',
   agents.includes('## Definisi v1.60 — Animasi Logo Brand Loading/Login')
   && agents.includes('logo TIDAK oval'));
@@ -93,10 +93,10 @@ cek('partikel emas melayang: maks 46, warna contoh, berhenti saat hilang',
   && app.includes('Math.min(46, Math.max(24, Math.round(window.innerWidth / 24)))')
   && app.includes("x.fillStyle = 'rgba(232,201,106,.55)'")
   && app.includes('function berhentiPartikelLoading()')
-  && /function hideLoadingOverlay\(\) \{[\s\S]*?berhentiPartikelLoading\(\);/.test(app));
+  && /function hideLoadingOverlay\(paksa\) \{[\s\S]*?berhentiPartikelLoading\(\);/.test(app));
 cek('failsafe overlay 5 detik + hideLoadingOverlay tetap',
   app.includes('setTimeout(hideLoadingOverlay, 5000)')
-  && app.includes('function hideLoadingOverlay()'));
+  && app.includes('function hideLoadingOverlay(paksa)')); // v2.06 paksa = sesi berakhir
 
 console.log('== Login/ganti password logo putih di chip kartu v8 (v1.90) ==');
 cek('login + ganti password: 2 logo-mark-putih, tanpa logo-mark.svg di index',

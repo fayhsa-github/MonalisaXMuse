@@ -33,7 +33,7 @@ try { execFileSync('node', ['--check', 'server.js'], { stdio: 'pipe' }); cek('no
 catch (e) { cek('node --check server.js', false, e.message); }
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.05';"));
+  && app.includes("const APP_VERSION = 'v2.06';"));
 cek('definisi v1.79 di AGENTS.md sesudah v1.78, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.79') > agents.indexOf('## Definisi v1.78')
   && agents.indexOf('## Definisi v1.79') < agents.indexOf('## Sebelum push'));

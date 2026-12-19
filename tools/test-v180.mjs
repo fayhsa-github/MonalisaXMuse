@@ -34,7 +34,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.05';"));
+  && app.includes("const APP_VERSION = 'v2.06';"));
 cek('definisi v1.80 di AGENTS.md sesudah v1.79, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.80') > agents.indexOf('## Definisi v1.79')
   && agents.indexOf('## Definisi v1.80') < agents.indexOf('## Sebelum push'));
@@ -45,7 +45,7 @@ cek('show() pembungkus overlay, isi lama jadi showIsi satu kali',
   (app.match(/async function show\(view, arg, opts\) \{/g) || []).length === 1
   && (app.match(/async function showIsi\(view, arg, opts\) \{/g) || []).length === 1
   && app.includes('return await showIsi(view, arg, opts);'));
-cek('overlay hanya klik menu/pindah menu, login + sesudah loading awal',
+cek('overlay hanya klik menu/pindah menu, sesudah overlay loading setelah login hilang (v2.06)',
   app.includes('const sesi = (ME && LOADING_HIDDEN && (klikMenu || view !== CUR_VIEW))')
   && app.includes("onclick=\"show('${k}', undefined, {menu:true})\""));
 cek('overlay hilang di finally (konten siap/gagal), durasi min + maks',
@@ -81,7 +81,7 @@ cek('definisi loading menu tercatat di AGENTS v1.80',
   const seg = app.slice(app.indexOf('function skeleton('),
       app.indexOf('// v1.62 — particle portrait logo loading'))
     + app.slice(app.indexOf('const MENU_LOADING_MAKS_MS'),
-      app.indexOf('// v1.60 — animasi logo brand loading/login'));
+      app.indexOf('// v1.60 — animasi logo brand overlay loading'));
   let reduced = false;
   const timers = [];
   const elemen = {};
