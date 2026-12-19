@@ -2347,7 +2347,7 @@ migrateV150();
 // satu pemilik kebenaran per entitas. Keaktifan klien dari kedudukan
 // (partisi existing), terkirim Srikandi dari finalisasi PER PESERTA,
 // tahap alur proyeksi turunan saat dibaca, status sidang turunan
-// keputusan peserta, wajib lapor turunan bulanan dari tgl_mulai.
+// keputusan peserta, wajib lapor turunan bulanan (dasar v2.24).
 // Kolom status lama TIDAK dihapus dan data 2026 ke bawah tidak
 // ditulis ulang massal; cermin manual berhenti ditulis kecuali
 // penanda terminal manusia (pengakhiran klien, penutupan kedudukan
@@ -5206,61 +5206,275 @@ function transisiSelesaiSet() {
   } catch (e) { /* tabel belum ada di DB sangat lama */ }
   return set;
 }
-// v1.52 — SATU definisi wajib lapor berikutnya: tanggal turunan
-// bulanan berjangkar tgl_mulai pertama mulai hari ini yang bulannya
-// belum ada hasil/jadwal manual tercatat. Definisi lama (jadwal
-// manual terakhir + 1 bulan) dihapus. Tanpa tgl_mulai tidak ada
-// tanggal turunan — lengkapi tanggal mulai pembimbingan dulu.
+// v2.24 — SATU definisi wajib lapor berikutnya + rantai jadwal
+// turunannya (Fayhsa 20 Des 2026: "terkait wajib lapor, jadwal
+// wajib lapor berikutnya berdasarkan wajib lapor terakhir ya,
+// kalo gada data wajib lapor terakhir ya dibuat berdasarkan
+// tanggal register klien itu"):
+//   1. ada kehadiran wajib lapor tercatat (jadwal Wajib Lapor
+//      status Hadir) -> berikutnya = tanggal Hadir terakhir
+//      + 1 bulan, bulan-bulan sesudahnya berantai dari tanggal
+//      itu (dasar 'tercatat');
+//   2. belum ada Hadir tercatat -> berjangkar tanggal register
+//      bisnis klien (dasar 'register', definisi tanggal register
+//      v1.96 yang berpresisi hari: tgl_daftar -> tgl_terima ->
+//      registrasi tgl_diterima terawal -> Litmas masuk terawal
+//      -> Pendampingan terawal; bulan dari nomor register saja
+//      tidak cukup jadi jangkar hari, tanggal impor/created_at
+//      TIDAK pernah dipakai);
+//   3. tanggal register pun kosong -> jangkar lama tgl_mulai
+//      kedudukan/klien (dasar 'mulai').
+// Geser hari libur v2.23 tetap berlaku untuk tiap kejadian
+// rantai ini. Tercatat/manual tidak diubah. Berikutnya untuk
+// dasar tercatat adalah kejadian rantai pertama yang belum
+// tertutup manual/catatan walau tanggalnya sudah lewat (belum
+// lapor = tetap jatuh tempo, bukan dilompati ke bulan
+// sesudahnya); untuk dasar register/mulai berikutnya adalah
+// kejadian pertama mulai hari ini yang belum tertutup.
 function wajibLaporBerikutnya(klienId) {
-  const k = db.prepare('SELECT id, nama, tgl_mulai, tgl_akhir FROM klien WHERE id=?').get(klienId);
-  if (!k || !k.tgl_mulai) {
-    return { tanggal: null, dasar: null, turunan: 1, ada_jadwal_sebelumnya: false,
-      pesan: 'Tanggal mulai pembimbingan belum terisi — wajib lapor turunan berjangkar tanggal mulai, lengkapi dulu tanggal mulainya.' };
+  const k = db.prepare('SELECT id, nama, tgl_mulai, tgl_akhir, tgl_daftar, tgl_terima FROM klien WHERE id=?').get(klienId);
+  const adaManual = k ? db.prepare("SELECT COUNT(*) c FROM jadwal WHERE klien_id IN (?, ?||'.0') AND jenis='Wajib Lapor' AND status<>'Dibatalkan'")
+    .get(sid(k.id), sid(k.id)).c > 0 : false;
+  const kk = k ? dasarWajlapKlien(k) : null;
+  if (!kk || !kk.wajlap_dasar) {
+    return { tanggal: null, tanggal_asli: null, digeser: 0, dasar: null, dasar_jenis: null,
+      turunan: 1, ada_jadwal_sebelumnya: adaManual, lewat: 0,
+      pesan: 'Tanggal wajib lapor berikutnya belum bisa dihitung — belum ada wajib lapor tercatat, tanggal register, atau tanggal mulai pembimbingan. Lengkapi tanggal register/tanggal mulai dulu.' };
   }
   const hariIni = hariIniLocal();
-  const sampai = tambahBulanKalender(hariIni, 24);
-  const kandidat = tanggalTurunanWajlap(k, hariIni, sampai);
-  const tercatat = new Set(db.prepare("SELECT strftime('%Y-%m', tanggal) bln FROM jadwal WHERE klien_id IN (?, ?||'.0') AND jenis='Wajib Lapor' AND status<>'Dibatalkan'")
-    .all(sid(k.id), sid(k.id)).map(r => r.bln));
-  const tanggal = kandidat.find(t => !tercatat.has(t.slice(0, 7))) || null;
-  return { tanggal, dasar: String(k.tgl_mulai).slice(0, 10), turunan: 1, ada_jadwal_sebelumnya: tercatat.size > 0,
-    pesan: tanggal ? null : 'Tidak ada wajib lapor turunan berikutnya dalam masa pembimbingan ini.' };
+  const sampai = tambahBulanKalender(hariIni > kk.wajlap_dasar ? hariIni : kk.wajlap_dasar, 24);
+  const dari = kk.wajlap_dasar_jenis === 'tercatat' ? kk.wajlap_dasar : hariIni;
+  const kandidat = kejadianTurunanWajlap(kk, dari, sampai);
+  // Tertutup = definisi dedupe Agenda yang sama: manual selain
+  // Tidak Hadir/Dibatalkan + catatan bimbingan tertaut. Tidak
+  // Hadir tidak menutup (laporannya belum terjadi).
+  const tertutup = new Set(db.prepare("SELECT strftime('%Y-%m', COALESCE(tanggal_wajib_lapor_turunan, tanggal)) bln FROM jadwal WHERE klien_id IN (?, ?||'.0') AND jenis='Wajib Lapor' AND status NOT IN ('Tidak Hadir','Dibatalkan')")
+    .all(sid(kk.id), sid(kk.id)).map(r => r.bln));
+  try {
+    for (const r of db.prepare(`SELECT strftime('%Y-%m', COALESCE(j.tanggal_wajib_lapor_turunan, cb.tanggal)) bln FROM catatan_bimbingan cb JOIN jadwal j ON j.id=cb.jadwal_id WHERE cb.klien_id IN (?, ?||'.0') AND j.jenis='Wajib Lapor'`)
+      .all(sid(kk.id), sid(kk.id))) tertutup.add(r.bln);
+  } catch (e) { /* tabel catatan belum ada di DB sangat lama */ }
+  const kejadian = kandidat.find(t => !tertutup.has(t.bulan)) || null;
+  return { tanggal: kejadian ? kejadian.tanggal : null,
+    tanggal_asli: kejadian ? kejadian.tanggal_asli : null,
+    digeser: kejadian && kejadian.digeser ? 1 : 0,
+    dasar: kk.wajlap_dasar, dasar_jenis: kk.wajlap_dasar_jenis,
+    turunan: 1, ada_jadwal_sebelumnya: adaManual,
+    lewat: kejadian && kejadian.tanggal < hariIni ? 1 : 0,
+    pesan: kejadian ? null : 'Tidak ada wajib lapor berikutnya dalam masa pembimbingan ini.' };
 }
-// ---------- Helpers v1.25 — Jadwal Wajib Lapor Turunan (rancangan §3) ----------
-// Deret bulanan berjangkar klien.tgl_mulai, tiap bulan tanggal yang sama
-// sampai tgl_akhir; tanggal 28–31 yang tidak ada di bulan tujuan dijepit
-// ke hari terakhir bulan itu; jangkar ASLI dipakai tiap bulan (JANGAN
-// dirantai: 31 Jan -> 28 Feb -> 31 Mar, bukan 28 Mar). Murni tampilan —
+// ---------- Helpers Jadwal Wajib Lapor Turunan ----------
+// Rantai bulanan dari dasar v2.24 di atas (tercatat +1 bulan
+// dst. / register / tgl_mulai); tanggal 28–31 yang tidak ada di
+// bulan tujuan dijepit ke hari terakhir bulan itu; dasar ASLI
+// dipakai tiap bulan (JANGAN dirantai dari hasil jepitan: dasar
+// 31 Jan -> 28 Feb -> 31 Mar, bukan 28 Mar). Kejadian sebelum
+// tgl_mulai pembimbingan tidak dilahirkan. Murni tampilan —
 // TIDAK menulis baris jadwal ke DB.
-function tanggalTurunanWajlap(klien, dari, sampai) {
-  if (!klien || !klien.tgl_mulai) return [];
-  const jangkar = String(klien.tgl_mulai).slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(jangkar)) return [];
+// v2.23 (Fayhsa 20 Des 2026: "Jadwal wajib lapor kalo jatuhnya hari
+// libur sabtu minggu dan libur nasional atau cuti bersama di geser ke
+// hari berikutnya ya") — tanggal turunan yang jatuh Sabtu/Minggu/libur
+// nasional/cuti bersama DIGESER MAJU ke hari kerja berikutnya (berantai:
+// Sabtu -> Senin libur -> Selasa), memakai helper hari kerja existing
+// adalahHariKerja + tabel SKB satu sumber hari-libur-skb-2026-2027.json
+// (v1.16; tahun di luar tabel hanya melewati Sabtu/Minggu). Ini BEDA
+// arah dari pengingat H-7 yang dimajukan ke hari kerja sebelumnya
+// (tanggalPengingatH7, tidak berubah) dan deadline Litmas tidak berubah.
+// Identitas kejadian tetap bulan tanggal ASLI rantai (`bulan`),
+// walau geseran menyeberang bulan: dedupe/tercatat memakai bulan
+// asli, jadi geseran tidak menelan kejadian bulan berikutnya dan
+// dasar bulan berikutnya tidak ikut bergeser. Rentang dari-sampai
+// menilai tanggal SESUDAH geser. Batas akhir masa: kejadian yang
+// tanggal aslinya sesudah tgl_akhir tidak lahir; bila tanggal asli
+// masih dalam masa tetapi hari kerja berikutnya baru jatuh SESUDAH
+// tgl_akhir, kejadian itu tidak dijadwalkan — tidak ada wajib lapor
+// sesudah masa bimbingan berakhir (dan tidak dimundurkan melawan
+// aturan geser ke berikutnya). Tanggal tercatat/manual yang sudah
+// ada tidak pernah diubah helper ini.
+function geserWajlapKeHariKerjaBerikutnya(tglISO) {
+  const iso = String(tglISO || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  let cur = dayjs(iso);
+  if (!cur.isValid() || cur.format('YYYY-MM-DD') !== iso) return null;
+  while (!adalahHariKerja(cur)) cur = cur.add(1, 'day');
+  return cur.format('YYYY-MM-DD');
+}
+function tanggalWajlapValid(s) {
+  const iso = String(s || '').trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  const d = dayjs(iso);
+  return d.isValid() && d.format('YYYY-MM-DD') === iso ? iso : null;
+}
+// Dasar rantai dari nilai yang sudah diketahui pemanggil.
+function dasarWajlapDariNilai(klien, terakhir, register) {
+  const t = tanggalWajlapValid(terakhir);
+  if (t) return { tanggal: t, jenis: 'tercatat' };
+  const r = tanggalWajlapValid(register);
+  if (r) return { tanggal: r, jenis: 'register' };
+  const m = tanggalWajlapValid(klien && klien.tgl_mulai);
+  if (m) return { tanggal: m, jenis: 'mulai' };
+  return null;
+}
+function lengkapiDasarWajlap(klien, terakhir, register) {
+  const dasar = dasarWajlapDariNilai(klien, terakhir, register);
+  return { ...klien,
+    wajlap_dasar: dasar ? dasar.tanggal : null,
+    wajlap_dasar_jenis: dasar ? dasar.jenis : null };
+}
+// Tanggal register bisnis berpresisi hari dari baris kandidat
+// v1.96 (tgl_daftar/tgl_terima/reg_tgl_diterima/
+// litmas_tgl_masuk_min/pendampingan_tgl_registrasi_min).
+function tanggalRegisterWajlapDariBaris(r) {
+  if (!r) return null;
+  for (const f of ['tgl_daftar', 'tgl_terima', 'reg_tgl_diterima',
+    'litmas_tgl_masuk_min', 'pendampingan_tgl_registrasi_min']) {
+    const t = tanggalBisnisValidV196(r[f]);
+    if (t) return t;
+  }
+  return null;
+}
+// Satu klien: tempel dasar rantai (query Hadir terakhir +
+// kandidat register). Baris yang sudah berdasar dipakai apa
+// adanya; klien di luar DB jatuh ke tgl_mulai-nya sendiri.
+function dasarWajlapKlien(klien) {
+  if (!klien) return klien;
+  if (tanggalWajlapValid(klien.wajlap_dasar)) return klien;
+  let terakhir = null, register = tanggalRegisterWajlapDariBaris(klien);
+  try {
+    const rows = db.prepare(`SELECT tanggal FROM jadwal
+      WHERE klien_id IN (?, ?||'.0') AND jenis='Wajib Lapor' AND status='Hadir'
+      ORDER BY tanggal DESC, id DESC`).all(sid(klien.id), sid(klien.id));
+    for (const r of rows) { terakhir = tanggalWajlapValid(r.tanggal); if (terakhir) break; }
+  } catch (e) { /* jadwal belum ada di DB sangat lama */ }
+  if (!terakhir && !register && klien.id !== null && klien.id !== undefined) {
+    try {
+      const r = db.prepare(`SELECT ${KOLOM_REGISTER_KLIEN_V196} FROM klien k WHERE k.id=?`).get(klien.id);
+      register = tanggalRegisterWajlapDariBaris(r);
+    } catch (e) { /* kolom register belum ada di DB sangat lama */ }
+  }
+  return lengkapiDasarWajlap(klien, terakhir, register);
+}
+// Banyak klien sekaligus (Beranda/Agenda/Pembimbingan): dua
+// query per potongan id, bukan query per klien.
+function dasarWajlapMassal(rows) {
+  const daftar = rows || [];
+  if (!daftar.length) return [];
+  const terakhirMap = new Map(), registerMap = new Map();
+  const ids = [...new Set(daftar.map(r => idKan(r.id)).filter(Boolean))];
+  for (let i = 0; i < ids.length; i += 400) {
+    const potong = ids.slice(i, i + 400);
+    const ph = potong.map(() => '?').join(',');
+    try {
+      const hadir = db.prepare(`SELECT klien_id, tanggal FROM jadwal
+        WHERE jenis='Wajib Lapor' AND status='Hadir'
+          AND klien_id IN (${ph}, ${potong.map(() => "?||'.0'").join(',')})
+        ORDER BY tanggal DESC, id DESC`).all(...potong, ...potong);
+      for (const r of hadir) {
+        const kunci = idKan(r.klien_id);
+        if (kunci && !terakhirMap.has(kunci)) {
+          const t = tanggalWajlapValid(r.tanggal);
+          if (t) terakhirMap.set(kunci, t);
+        }
+      }
+    } catch (e) { /* jadwal belum ada di DB sangat lama */ }
+    try {
+      const regs = db.prepare(`SELECT k.id, ${KOLOM_REGISTER_KLIEN_V196}
+        FROM klien k WHERE k.id IN (${ph})`).all(...potong.map(Number));
+      for (const r of regs) {
+        const t = tanggalRegisterWajlapDariBaris(r);
+        if (t) registerMap.set(idKan(r.id), t);
+      }
+    } catch (e) { /* kolom register belum ada di DB sangat lama */ }
+  }
+  return daftar.map(r => tanggalWajlapValid(r.wajlap_dasar) ? r
+    : lengkapiDasarWajlap(r, terakhirMap.get(idKan(r.id)) || null,
+      registerMap.get(idKan(r.id)) || tanggalRegisterWajlapDariBaris(r)));
+}
+function kejadianTurunanWajlap(klien, dari, sampai) {
+  if (!klien) return [];
+  const dasar = tanggalWajlapValid(klien.wajlap_dasar)
+    || tanggalWajlapValid(klien.tgl_mulai);
+  if (!dasar) return [];
+  const dasarJenis = tanggalWajlapValid(klien.wajlap_dasar)
+    ? (klien.wajlap_dasar_jenis || 'mulai') : 'mulai';
+  const offset = dasarJenis === 'tercatat' ? 1 : 0;
+  const tglMulai = tanggalWajlapValid(klien.tgl_mulai);
   const tglAkhir = klien.tgl_akhir ? String(klien.tgl_akhir).slice(0, 10) : null;
   const hasil = [];
-  // Mulai dari bulan `dari` (minus 1 bulan pengaman) supaya jangkar
-  // bertahun lalu tidak diulang dari awal.
-  let n0 = 0;
-  const blnDari = String(dari).slice(0, 7), blnJangkar = jangkar.slice(0, 7);
-  if (blnDari > blnJangkar) {
+  // Mulai dari bulan `dari` (minus 1 bulan pengaman) supaya dasar
+  // bertahun lalu tidak diulang dari awal — sekaligus menangkap
+  // kejadian bulan lalu yang geserannya baru masuk rentang ini.
+  let n0 = offset;
+  const blnDari = String(dari).slice(0, 7), blnDasar = dasar.slice(0, 7);
+  if (blnDari > blnDasar) {
     const [ty, tm] = blnDari.split('-').map(Number);
-    const [jy, jm] = blnJangkar.split('-').map(Number);
-    n0 = Math.max(0, (ty - jy) * 12 + (tm - jm) - 1);
+    const [jy, jm] = blnDasar.split('-').map(Number);
+    n0 = Math.max(offset, (ty - jy) * 12 + (tm - jm) - 1);
   }
-  for (let n = n0; n <= 1200; n++) {
-    const tgl = tambahBulanKalender(jangkar, n);
-    if (!tgl) break;
-    if (tgl > sampai) break;
-    if (tglAkhir && tgl > tglAkhir) break;
-    if (tgl >= dari) hasil.push(tgl);
+  for (let n = n0; n <= 1200 + offset; n++) {
+    const asli = tambahBulanKalender(dasar, n);
+    if (!asli) break;
+    if (tglAkhir && asli > tglAkhir) break;
+    const tanggal = geserWajlapKeHariKerjaBerikutnya(asli);
+    if (!tanggal) break;
+    // Geseran monoton mengikuti tanggal asli: sekali tanggal jadwal
+    // melewati `sampai`, kejadian berikutnya lebih jauh lagi.
+    if (tanggal > sampai) break;
+    // Hari kerja berikutnya sesudah masa berakhir: tidak dijadwalkan
+    // (lihat catatan v2.23 di atas), kejadian sesudahnya pun tidak.
+    if (tglAkhir && tanggal > tglAkhir) break;
+    // Belum masa pembimbingan: rantai register/tercatat episode
+    // lama tidak melahirkan wajib lapor sebelum tgl_mulai.
+    if (tglMulai && asli < tglMulai) continue;
+    if (tanggal >= dari) {
+      hasil.push({ tanggal, tanggal_asli: asli, bulan: asli.slice(0, 7),
+        digeser: tanggal !== asli, dasar, dasar_jenis: dasarJenis });
+    }
   }
   return hasil;
+}
+function tanggalTurunanWajlap(klien, dari, sampai) {
+  return kejadianTurunanWajlap(klien, dari, sampai).map(t => t.tanggal);
+}
+// Keterangan baris turunan satu teks untuk semua permukaan:
+// menyebut dasar rantainya (tercatat/register/mulai) + geseran
+// dan tanggal aslinya bila digeser, supaya PK/klien tahu kenapa
+// tanggalnya segitu.
+function keteranganTurunanWajlap(k, kejadian) {
+  const dasar = (kejadian && kejadian.dasar) || k.wajlap_dasar || k.tgl_mulai;
+  const jenis = (kejadian && kejadian.dasar_jenis) || k.wajlap_dasar_jenis || 'mulai';
+  const dasarTeks = jenis === 'tercatat'
+    ? `Jadwal turunan — 1 bulan dari wajib lapor terakhir ${fmtTglID(String(dasar).slice(0, 10))}`
+    : jenis === 'register'
+      ? `Jadwal turunan — berjangkar tanggal register ${fmtTglID(String(dasar).slice(0, 10))}`
+      : `Jadwal turunan — berjangkar tgl mulai ${fmtTglID(String(dasar).slice(0, 10))}`;
+  return kejadian && kejadian.digeser
+    ? `${dasarTeks}; tanggal asli ${fmtTglID(kejadian.tanggal_asli)} jatuh hari libur, digeser ke hari kerja berikutnya`
+    : dasarTeks;
+}
+// Kejadian turunan yang cocok dengan satu tanggal kiriman
+// (tanggal asli rantai ATAU tanggal jadwal sesudah geser), untuk
+// menautkan hasil tercatat ke bulan aslinya. Null bila tanggal
+// itu bukan kejadian turunan klien ini.
+function kejadianWajlapUntukTanggal(klien, tglISO) {
+  const iso = String(tglISO || '').slice(0, 10);
+  if (!klien || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  const kk = dasarWajlapKlien(klien);
+  if (!kk.wajlap_dasar) return null;
+  const dari = tambahBulanKalender(iso, -2) || iso;
+  const sampai = tambahBulanKalender(iso, 2) || iso;
+  return kejadianTurunanWajlap(kk, dari, sampai)
+    .find(t => t.tanggal_asli === iso || t.tanggal === iso) || null;
 }
 // Dedupe §3.2 per (klien, bulan): (a) jadwal Wajib Lapor manual pada
 // bulan itu dengan status apa pun KECUALI 'Tidak Hadir'/'Dibatalkan'
 // menutupi; (b) catatan_bimbingan pada bulan itu yang jadwal_id-nya
 // menunjuk jadwal Wajib Lapor klien itu menutupi. 'Tidak Hadir' TIDAK
 // menutupi (laporannya tidak terjadi — pengingat tetap hidup).
+// v2.23 — bulan dedupe adalah bulan tanggal ASLI berjangkar: baris
+// tertaut memakai tanggal_wajib_lapor_turunan (tanggal asli), dan
+// catatan memakai bulan tertaut jadwalnya bila ada, bukan bulan
+// tanggal catatan/hasil yang bisa menyeberang bulan karena geseran.
 function wajlapDedupeSet(scope, tutupSemuaManual = false) {
   const manual = new Set(), viaCatatan = new Set();
   try {
@@ -5269,28 +5483,29 @@ function wajlapDedupeSet(scope, tutupSemuaManual = false) {
     for (const r of rows) manual.add(`${idKan(r.kid)}|${r.bln}`);
   } catch (e) { /* jadwal kosong/DB lama — dedupe kosong */ }
   try {
-    const rows = db.prepare(`SELECT cb.klien_id AS kid, strftime('%Y-%m', cb.tanggal) AS bln FROM catatan_bimbingan cb JOIN jadwal j ON j.id=cb.jadwal_id JOIN klien k ON k.id=cb.klien_id WHERE j.jenis='Wajib Lapor' AND ${scope.where}`).all(...scope.params);
+    const rows = db.prepare(`SELECT cb.klien_id AS kid, strftime('%Y-%m', COALESCE(j.tanggal_wajib_lapor_turunan, cb.tanggal)) AS bln FROM catatan_bimbingan cb JOIN jadwal j ON j.id=cb.jadwal_id JOIN klien k ON k.id=cb.klien_id WHERE j.jenis='Wajib Lapor' AND ${scope.where}`).all(...scope.params);
     for (const r of rows) viaCatatan.add(`${idKan(r.kid)}|${r.bln}`);
   } catch (e) { /* abaikan */ }
   return { manual, viaCatatan };
 }
-// SATU-SATUNYA sumber turunan Wajib Lapor (dipakai dashboard §3.4 +
-// agenda butir 8 §3.3): klien AKTIF (definisi baru §1.3) DENGAN tgl_mulai.
+// SATU-SATUNYA sumber turunan Wajib Lapor (dipakai dashboard +
+// agenda + Pembimbingan): klien AKTIF (definisi turunan) yang
+// punya dasar rantai v2.24 (tercatat/register/tgl_mulai).
 function wajlapTurunanDalamRentang(scope, dari, sampai, barisAktif, tutupSemuaManual = false) {
   const dedupe = wajlapDedupeSet(scope, tutupSemuaManual);
-  // v1.43 — pemanggil Beranda/Agenda menyerahkan baris aktif dari
-  // partisi keaktifan scope yang sama (saringan tgl_mulai yang sama
-  // persis diterapkan di sini), jadi predikat aktif tidak dipindai
-  // ulang; tanpa barisAktif perilaku lama persis.
-  const aktif = barisAktif
-    ? barisAktif.filter(k => k.tgl_mulai !== null && k.tgl_mulai !== undefined && String(k.tgl_mulai).trim() !== '')
-    : db.prepare(`SELECT k.id, k.nama, k.no_registrasi, k.no_register_lama, k.tgl_mulai, k.tgl_akhir, k.pk_id FROM klien k WHERE ${klienAktifSQL('k')} AND k.tgl_mulai IS NOT NULL AND TRIM(k.tgl_mulai)<>'' AND ${scope.where}`).all(...scope.params);
+  // Pemanggil Beranda/Agenda menyerahkan baris aktif dari partisi
+  // keaktifan scope yang sama; tanpa barisAktif query aktif yang
+  // sama persis. Dasar rantai ditempel massal sesudahnya.
+  const aktifMentah = barisAktif
+    ? barisAktif
+    : db.prepare(`SELECT k.id, k.nama, k.no_registrasi, k.no_register_lama, k.tgl_mulai, k.tgl_akhir, k.pk_id FROM klien k WHERE ${klienAktifSQL('k')} AND ${scope.where}`).all(...scope.params);
+  const aktif = dasarWajlapMassal(aktifMentah).filter(k => k.wajlap_dasar);
   const hasil = [];
   for (const k of aktif) {
-    for (const tgl of tanggalTurunanWajlap(k, dari, sampai)) {
-      const kunci = `${idKan(k.id)}|${tgl.slice(0, 7)}`;
+    for (const kejadian of kejadianTurunanWajlap(k, dari, sampai)) {
+      const kunci = `${idKan(k.id)}|${kejadian.bulan}`;
       if (dedupe.manual.has(kunci) || dedupe.viaCatatan.has(kunci)) continue;
-      hasil.push({ id: null, turunan: 1, jenis: 'Wajib Lapor', tanggal: tgl, tanggal_turunan: tgl, klien_id: k.id, klien_nama: k.nama, pk_id: k.pk_id ?? null, tgl_mulai: String(k.tgl_mulai).slice(0, 10), keterangan: `Jadwal turunan — berjangkar tgl mulai ${fmtTglID(String(k.tgl_mulai).slice(0, 10))}`, status: 'Terjadwal' });
+      hasil.push({ id: null, turunan: 1, jenis: 'Wajib Lapor', tanggal: kejadian.tanggal, tanggal_turunan: kejadian.tanggal, tanggal_asli: kejadian.tanggal_asli, digeser: kejadian.digeser ? 1 : 0, klien_id: k.id, klien_nama: k.nama, pk_id: k.pk_id ?? null, tgl_mulai: k.tgl_mulai ? String(k.tgl_mulai).slice(0, 10) : null, wajlap_dasar: kejadian.dasar, wajlap_dasar_jenis: kejadian.dasar_jenis, keterangan: keteranganTurunanWajlap(k, kejadian), status: 'Terjadwal' });
     }
   }
   return hasil;
@@ -5300,17 +5515,19 @@ function wajlapTurunanDalamRentang(scope, dari, sampai, barisAktif, tutupSemuaMa
 // dengan daftar Jadwal Pembimbingan (manual bulan itu menutupi
 // turunan, termasuk hasil Tidak Hadir yang tertaut tanggal turunan).
 function wajlapTurunanKlien(k, dari, sampai) {
-  if (!k || !k.tgl_mulai) return [];
+  if (!k) return [];
+  const kk = dasarWajlapKlien(k);
+  if (!kk.wajlap_dasar) return [];
   const tercatat = new Set(db.prepare("SELECT strftime('%Y-%m', COALESCE(tanggal_wajib_lapor_turunan, tanggal)) bln FROM jadwal WHERE klien_id IN (?, ?||'.0') AND jenis='Wajib Lapor' AND status<>'Dibatalkan'")
-    .all(sid(k.id), sid(k.id)).map(r => r.bln));
+    .all(sid(kk.id), sid(kk.id)).map(r => r.bln));
   const viaCatatan = new Set();
   try {
-    for (const r of db.prepare(`SELECT strftime('%Y-%m', cb.tanggal) bln FROM catatan_bimbingan cb JOIN jadwal j ON j.id=cb.jadwal_id WHERE cb.klien_id IN (?, ?||'.0') AND j.jenis='Wajib Lapor'`)
-      .all(sid(k.id), sid(k.id))) viaCatatan.add(r.bln);
+    for (const r of db.prepare(`SELECT strftime('%Y-%m', COALESCE(j.tanggal_wajib_lapor_turunan, cb.tanggal)) bln FROM catatan_bimbingan cb JOIN jadwal j ON j.id=cb.jadwal_id WHERE cb.klien_id IN (?, ?||'.0') AND j.jenis='Wajib Lapor'`)
+      .all(sid(kk.id), sid(kk.id))) viaCatatan.add(r.bln);
   } catch (e) { /* abaikan */ }
-  return tanggalTurunanWajlap(k, dari, sampai)
-    .filter(tgl => !tercatat.has(tgl.slice(0, 7)) && !viaCatatan.has(tgl.slice(0, 7)))
-    .map(tgl => ({ id: null, turunan: 1, jenis: 'Wajib Lapor', tanggal: tgl, tanggal_turunan: tgl, klien_id: k.id, klien_nama: k.nama, pk_id: k.pk_id ?? null, tgl_mulai: String(k.tgl_mulai).slice(0, 10), keterangan: `Jadwal turunan — berjangkar tgl mulai ${fmtTglID(String(k.tgl_mulai).slice(0, 10))}`, status: 'Terjadwal' }));
+  return kejadianTurunanWajlap(kk, dari, sampai)
+    .filter(kejadian => !tercatat.has(kejadian.bulan) && !viaCatatan.has(kejadian.bulan))
+    .map(kejadian => ({ id: null, turunan: 1, jenis: 'Wajib Lapor', tanggal: kejadian.tanggal, tanggal_turunan: kejadian.tanggal, tanggal_asli: kejadian.tanggal_asli, digeser: kejadian.digeser ? 1 : 0, klien_id: kk.id, klien_nama: kk.nama, pk_id: kk.pk_id ?? null, tgl_mulai: kk.tgl_mulai ? String(kk.tgl_mulai).slice(0, 10) : null, wajlap_dasar: kejadian.dasar, wajlap_dasar_jenis: kejadian.dasar_jenis, keterangan: keteranganTurunanWajlap(kk, kejadian), status: 'Terjadwal' }));
 }
 
 // v1.72 — akun pemeriksa Anev CONTOH khusus simulasi/seed segar.
@@ -5694,6 +5911,71 @@ function migrateV222() {
 }
 migrateV222();
 
+// v2.24 — pengingat wajib lapor WA ke klien/penjamin (Fayhsa
+// 20 Des 2026): pengingat_log menerima jenis 'WAJIB_LAPOR' +
+// kolom klien_id supaya riwayat kirimnya tercatat di log yang
+// sama dengan penunjukan/deadline/uji (satu fungsi kirim, satu
+// log). CHECK lama tidak memuat jenis baru, jadi tabel dibangun
+// ulang sekali (pola v1.32); semua baris + kolom lama disalin
+// utuh, indeks dibuat ulang (tanpa indeks unik lama yang sudah
+// diganti indeks biasa di v1.53). Idempoten: bentuk baru tidak
+// disentuh; aman DB fresh maupun DB lama.
+function migrateV224() {
+  try {
+    const def = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='pengingat_log'").get();
+    const buatIndeks = () => {
+      db.exec('CREATE INDEX IF NOT EXISTS idx_pengingat_litmas ON pengingat_log(litmas_id)');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_pengingat_tugas_jenis ON pengingat_log(tugas_id, jenis)');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_pengingat_litmas_jenis_tanggal ON pengingat_log(litmas_id, jenis, tanggal)');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_pengingat_klien_jenis ON pengingat_log(klien_id, jenis)');
+    };
+    const definisiBaru = (nama) => `CREATE TABLE ${nama} (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        jenis TEXT NOT NULL CHECK (jenis IN ('PENUNJUKAN','DEADLINE_H3','DEADLINE_H1','DEADLINE_LEWAT','ALIH_TUGAS','UJI','WAJIB_LAPOR')),
+        litmas_id INTEGER REFERENCES litmas(id),
+        tugas_id INTEGER REFERENCES tugas_pk(id),
+        pk_id INTEGER REFERENCES users(id),
+        klien_id INTEGER REFERENCES klien(id),
+        target TEXT,
+        status TEXT NOT NULL CHECK (status IN ('TERKIRIM','GAGAL','DILEWATI')),
+        alasan TEXT,
+        fonnte_id TEXT,
+        respons TEXT,
+        tanggal TEXT,
+        pesan TEXT,
+        kirim_ulang_dari_id INTEGER,
+        created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+      )`;
+    if (!def) {
+      db.exec(definisiBaru('pengingat_log'));
+      buatIndeks();
+      return;
+    }
+    const cols = db.prepare('PRAGMA table_info(pengingat_log)').all().map(c => c.name);
+    if (def.sql && def.sql.includes("'WAJIB_LAPOR'") && cols.includes('klien_id')) {
+      buatIndeks();
+      return;
+    }
+    const salin = ['id', 'jenis', 'litmas_id', 'tugas_id', 'pk_id', 'klien_id', 'target',
+      'status', 'alasan', 'fonnte_id', 'respons', 'tanggal', 'pesan',
+      'kirim_ulang_dari_id', 'created_at'].filter(c => cols.includes(c));
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.exec(definisiBaru('pengingat_log_v224'));
+      db.exec(`INSERT INTO pengingat_log_v224 (${salin.join(',')}) SELECT ${salin.join(',')} FROM pengingat_log`);
+      db.exec('DROP TABLE pengingat_log');
+      db.exec('ALTER TABLE pengingat_log_v224 RENAME TO pengingat_log');
+      buatIndeks();
+      db.exec('COMMIT');
+    } catch (e) {
+      try { db.exec('ROLLBACK'); } catch (e2) { /* abaikan */ }
+      throw e;
+    }
+    console.log('Migrasi v2.24: pengingat_log menerima jenis WAJIB_LAPOR + klien_id');
+  } catch (e) { console.log('Migrasi v2.24 dilewati:', e.message); }
+}
+migrateV224();
+
 const AUDIT_MODUL_V187 = {
   klien: 'Klien', registrasi: 'Registrasi', litmas: 'Litmas',
   tugas: 'Tugas PK', anev: 'Anev', sidang: 'Sidang TPP',
@@ -5740,6 +6022,7 @@ const AUDIT_AKSI_SEGMEN_V187 = {
   submit: 'Submit', mulai: 'Mulai', selesai: 'Selesaikan',
   arsip: 'Arsipkan', 'alih-pk': 'Alih PK', // v1.91
   'hasil-penggalian': 'Catat Hasil/Penggalian', // v1.92
+  pengingat: 'Kirim Pengingat Wajib Lapor', // v2.24
 };
 const AUDIT_FIELD_SENSITIF_V187 = /(password|passwd|token|secret|api_?key|nik|nip|ktp|_kk$|no_?telp|telepon|no_?hp|_hp$|whatsapp|email|alamat|tgl_?lahir|tanggal_?lahir|tanda_?tangan|foto|berkas|nama_?file|base64|url|cookie|session|sidik)/i;
 const AUDIT_FIELD_TEKS_PANJANG_V187 = /^(hasil|hasil_penggalian|catatan_ba|perubahan|snapshot|legacy_json|html|teks)$|(catatan|keterangan|isi|pesan|deskripsi|uraian|rekomendasi|kesimpulan|riwayat|penggalian)/i; // v1.92 isi penggalian tidak masuk audit
@@ -5840,6 +6123,7 @@ function klasifikasiAuditV187(req) {
   // Sub-jalur yang lebih spesifik daripada sumbernya.
   if (sumber === 'klien' && segmen.includes('penjamin')) modul = 'Penjamin';
   else if (sumber === 'klien' && segmen.includes('layanan')) modul = 'Assign Layanan';
+  else if (sumber === 'klien' && segmen.includes('wajib-lapor')) modul = 'Pembimbingan'; // v2.24
   else if (sumber === 'klien' && segmen.includes('alih-pk')) modul = 'Tugas PK'; // v1.91
   else if (sumber === 'klien' && (segmen.includes('dokumen') || segmen.includes('foto'))) modul = 'Dokumen';
   else if (sumber === 'litmas' && segmen.includes('sprint')) modul = 'Sprint';
@@ -6833,6 +7117,35 @@ function fotoKlienViewV159(k) {
   try { d = db.prepare('SELECT id, nama_asli, mime, ukuran, uploaded_by, created_at FROM dokumen WHERE id=? AND klien_id IN (?, ?||\'.0\')').get(k.foto_dokumen_id, String(k.id), String(k.id)); } catch (e) { d = null; }
   if (!d) return null;
   return { dokumen_id: d.id, url: `/api/klien/${k.id}/foto?v=${d.id}`, mime: d.mime || null, created_at: d.created_at || null };
+}
+// v2.24 — foto klien ikut dicetak di dokumen Kartu/Orientasi
+// (Fayhsa 20 Des 2026 00:35 WIB): ditempel sebagai data URL
+// seperti spesimen tanda tangan, supaya tetap tampil saat
+// dokumen diunduh/dicetak di luar aplikasi. Berkas dibaca
+// lewat jalur uploads aman existing, mime gambar saja, nama
+// file mentah tidak tampil. Belum ada foto/berkas hilang =
+// placeholder inisial sopan, foto tidak dikarang. Gerbang
+// akses dokumennya tidak berubah (endpoint pemanggil).
+function fotoKlienCetakHTML(k) {
+  const inisial = String((k && k.nama) || '?').trim().split(/\s+/).slice(0, 2)
+    .map(w => w[0] || '').join('').toUpperCase() || '?';
+  let dataUrl = null;
+  try {
+    const foto = fotoKlienViewV159(k);
+    const d = foto ? db.prepare('SELECT nama_file, mime FROM dokumen WHERE id=?').get(foto.dokumen_id) : null;
+    const berkas = d ? pathUploadsAmanV177(d.nama_file) : null;
+    const mime = String((d && d.mime) || '').toLowerCase();
+    if (berkas && ['image/jpeg', 'image/png', 'image/webp'].includes(mime) && fs.existsSync(berkas)) {
+      const buf = fs.readFileSync(berkas);
+      if (buf.length && buf.length <= 10 * 1024 * 1024) {
+        dataUrl = `data:${mime};base64,` + buf.toString('base64');
+      }
+    }
+  } catch (e) { dataUrl = null; }
+  return `<div class="foto-cetak">${dataUrl
+    ? `<img src="${dataUrl}" alt="Foto ${escHtml((k && k.nama) || 'klien')}">`
+    : `<div class="foto-placeholder" role="img" aria-label="Belum ada foto klien"><span>${escHtml(inisial)}</span></div>`}
+    <div class="foto-caption">${dataUrl ? 'Foto klien' : 'Belum ada foto'}</div></div>`;
 }
 function riwayatNoHpViewV159(k) {
   let rows = [];
@@ -8235,8 +8548,9 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   const hariIniDash = db.prepare("SELECT date('now','localtime') d").get().d;
   // v1.93 — jadwal manual klien arsip Berakhir tidak memenuhi Beranda.
   const jadwalHariIni = [...db.prepare(`SELECT j.*, k.nama AS klien_nama FROM jadwal j JOIN klien k ON k.id=j.klien_id WHERE j.tanggal = date('now','localtime') AND j.status='Terjadwal' AND ${s.where}${tanpaArsipBerakhirSQL} ORDER BY j.tanggal`).all(...s.params, ...idArsipBerakhir), ...wajlapTurunanDalamRentang(s, hariIniDash, hariIniDash, barisAktif)];
-  // v1.25 §3.5 — klien aktif TANPA tgl_mulai: tidak punya jangkar, jadi
-  // tidak punya jadwal turunan — masuk daftar "lengkapi tanggal mulai".
+  // Klien aktif TANPA tgl_mulai masuk daftar "lengkapi tanggal
+  // mulai" (periode pembimbingan belum lengkap) walau jadwal
+  // wajib lapornya kini bisa berdasar tercatat/register v2.24.
   const tanpaTglMulai = barisAktif.filter(r => r.tgl_mulai === null || r.tgl_mulai === undefined || String(r.tgl_mulai).trim() === '');
   const wajlapTanpaTglMulai = {
     jumlah: tanpaTglMulai.length,
@@ -9720,6 +10034,10 @@ function klienDetail(k, user) {
     riwayat_no_hp: riwayatNoHpViewV159(k),
     boleh_upload_foto: user ? bolehKelolaFotoKlienV159(user, k) : false,
     boleh_update_no_hp: user ? bolehUpdateNoHpKlienV159(user, k) : false,
+    // v2.24 — tombol pengingat wajib lapor WA: gerbang sama
+    // persis update nomor HP (PK penanggung jawab / Bagian
+    // Registrasi/Admin TU, klien Aktif Bimbingan); server penentu.
+    boleh_kirim_pengingat_wajlap: user ? bolehUpdateNoHpKlienV159(user, k) : false,
     // v1.91 — tombol Alihkan ke PK Lain di Profil 360: hanya Bagian
     // Registrasi/Admin TU dan hanya klien Aktif Bimbingan (gerbang
     // sesungguhnya di POST /api/klien/:id/alih-pk).
@@ -14041,8 +14359,8 @@ app.get('/api/bimker/rekap-mitra', requireAuth, (req, res) => {
 
 // ---------- Jadwal gabungan ter-scope (v1.2) ----------
 app.get('/api/jadwal-semua', requireAuth, (req, res) => {
-  // v1.52 — satu daftar Jadwal Pembimbingan: manual + turunan wajib
-  // lapor bulanan dari tgl_mulai, tanpa dobel klien+bulan (manual
+  // Satu daftar Jadwal Pembimbingan: manual + rantai turunan wajib
+  // lapor bulanan v2.24, tanpa dobel klien+bulan (manual
   // bulan itu, termasuk hasil tertaut tanggal turunan, menutupi
   // turunannya). Riwayat manual lama tetap tampil apa adanya.
   const s = klienScope(req.user);
@@ -14525,20 +14843,17 @@ app.get('/api/agenda', requireAuth, (req, res) => {
     const dl = tambahHariKerja(u.tgl_usulan, 7);
     if (dl && dl >= dari && dl <= sampai) items.push({ jenis: 'Verifikasi Pencabutan (7 hari kerja)', tanggal: dl, judul: `Verifikasi alasan ketidakpatuhan — ${u.alasan}`, klien_nama: u.klien_nama, urgensi: urgensi(dl), ref_id: u.id, ref_type: 'usulan-pencabutan' });
   }
-  // 8. Wajib Lapor Bulanan — v1.25 §3.3 (menggantikan butir lama):
-  // (a) TURUNAN berjangkar tgl_mulai untuk klien aktif DENGAN tgl_mulai
-  // (fungsi bersama §3.1 + dedupe §3.2); (b) SISA fallback untuk klien
-  // aktif TANPA tgl_mulai yang PUNYA jadwal Wajib Lapor terakhir
-  // (terakhir + 1 bulan, dengan dedupe jadwal Terjadwal depan yang
-  // sudah ada). Fallback lama "belum pernah dijadwalkan -> hari ini
-  // + 1 bulan" DIHAPUS (tanggal khayalan — digantikan daftar §3.5).
+  // 8. Wajib Lapor Bulanan — rantai turunan v2.24 (tercatat
+  // terakhir +1 bulan / tanggal register / tgl_mulai) untuk
+  // klien aktif, fungsi bersama + dedupe yang sama dengan
+  // Beranda/Pembimbingan/Profil.
   for (const t of wajlapTurunanDalamRentang(s, dari, sampai, barisAktif)) {
-    items.push({ jenis: 'Wajib Lapor Bulanan', tanggal: t.tanggal, judul: `Wajib lapor bulanan jatuh tempo — berjangkar tgl mulai ${fmtTglID(t.tgl_mulai)}`, klien_nama: t.klien_nama, urgensi: urgensi(t.tanggal), ref_id: t.klien_id, ref_type: 'klien', turunan: 1 });
+    items.push({ jenis: 'Wajib Lapor Bulanan', tanggal: t.tanggal, tanggal_asli: t.tanggal_asli || t.tanggal, digeser: t.digeser ? 1 : 0, judul: `Wajib lapor bulanan jatuh tempo — ${t.keterangan ? t.keterangan.replace(/^Jadwal turunan — /, '') : 'jadwal turunan'}`, klien_nama: t.klien_nama, urgensi: urgensi(t.tanggal), ref_id: t.klien_id, ref_type: 'klien', turunan: 1 });
   }
-  // v1.52 — fallback manual terakhir + 1 bulan untuk klien tanpa
-  // tgl_mulai DIHAPUS: satu definisi berikutnya adalah turunan
-  // berjangkar tgl_mulai; tanpa tgl_mulai masuk daftar lengkapi
-  // tanggal mulai di Beranda, bukan tanggal khayalan di Agenda.
+  // Tanpa dasar rantai sama sekali (belum ada Hadir tercatat,
+  // tanggal register, maupun tgl_mulai) tidak ada tanggal
+  // khayalan di Agenda — kliennya masuk daftar lengkapi data
+  // di Beranda.
   // 9. Transisi tahap bimbingan 1/4 & 3/4 (Standar Bimbingan 2016 §3b).
   // v1.24 — transisi tahap hanya untuk klien AKTIF turunan (§2.1).
   const transisiRows = barisAktif;
@@ -14649,52 +14964,79 @@ app.post('/api/jadwal', requireAuth, requireMatrixOrFungsi('pembimbingan', 'buat
   // Hadir membuat/memperbarui baris manual tertaut tanggal turunan
   // itu. Jadwal Wajib Lapor Terjadwal pada bulan yang sudah ada
   // turunan/manual ditolak berarahan catat hasil.
+  // v2.23 — kiriman boleh tanggal jadwal sesudah geser (yang tampil
+  // di layar) atau tanggal asli berjangkar; tautan tersimpan selalu
+  // tanggal ASLI (tanggal_wajib_lapor_turunan), tanggal hasil
+  // tercatat apa adanya dan tidak digeser/diubah aturan ini.
   const tanggalTurunan = b.tanggal_turunan || b.tanggal_wajib_lapor_turunan || null;
   if (jenis === 'Wajib Lapor' && tanggalTurunan) {
     if (!['Hadir', 'Tidak Hadir'].includes(status)) {
-      return res.status(400).json({ error: 'Wajib lapor turunan sudah terjadwal otomatis dari tanggal mulai — catat hasilnya (Hadir / Tidak Hadir), bukan membuat jadwal baru' });
+      return res.status(400).json({ error: 'Wajib lapor turunan sudah terjadwal otomatis — catat hasilnya (Hadir / Tidak Hadir), bukan membuat jadwal baru' });
     }
-    const tanggalHasil = b.tanggal || tanggalTurunan;
+    const kejadian = kejadianWajlapUntukTanggal(k, tanggalTurunan);
+    const tautAsli = kejadian ? kejadian.tanggal_asli : String(tanggalTurunan).slice(0, 10);
+    const tanggalHasil = b.tanggal || (kejadian ? kejadian.tanggal : tanggalTurunan);
     const ada = db.prepare(`SELECT * FROM jadwal WHERE klien_id IN (?, ?||'.0') AND jenis='Wajib Lapor'
-      AND strftime('%Y-%m', COALESCE(tanggal_wajib_lapor_turunan, tanggal)) = strftime('%Y-%m', ?) AND status<>'Dibatalkan'
-      ORDER BY id DESC LIMIT 1`).get(sid(k.id), sid(k.id), tanggalTurunan);
+      AND (strftime('%Y-%m', COALESCE(tanggal_wajib_lapor_turunan, tanggal)) = strftime('%Y-%m', ?)
+        OR tanggal_wajib_lapor_turunan IN (?, ?)) AND status<>'Dibatalkan'
+      ORDER BY id DESC LIMIT 1`).get(sid(k.id), sid(k.id), tautAsli, String(tanggalTurunan).slice(0, 10), tautAsli);
     if (ada) {
-      db.prepare('UPDATE jadwal SET status=?, tanggal=?, tanggal_wajib_lapor_turunan=COALESCE(tanggal_wajib_lapor_turunan,?), keterangan=COALESCE(?,keterangan) WHERE id=?')
-        .run(status, tanggalHasil, tanggalTurunan, b.keterangan || null, ada.id);
-      logAkt(b.klien_id, req.user.id, 'Hasil wajib lapor dicatat', `Wajib lapor turunan ${tanggalTurunan} — ${status}`);
-      return res.json({ ok: true, id: ada.id, tanggal: tanggalHasil, tanggal_turunan: tanggalTurunan, status, turunan: 1 });
+      db.prepare('UPDATE jadwal SET status=?, tanggal=?, tanggal_wajib_lapor_turunan=?, keterangan=COALESCE(?,keterangan) WHERE id=?')
+        .run(status, tanggalHasil, tautAsli, b.keterangan || null, ada.id);
+      logAkt(b.klien_id, req.user.id, 'Hasil wajib lapor dicatat', `Wajib lapor turunan ${tautAsli} — ${status}`);
+      return res.json({ ok: true, id: ada.id, tanggal: tanggalHasil, tanggal_turunan: tautAsli, tanggal_asli: tautAsli, digeser: kejadian && kejadian.digeser ? 1 : 0, status, turunan: 1 });
     }
     const infoHasil = db.prepare('INSERT INTO jadwal (klien_id,jenis,tanggal,keterangan,status,tanggal_wajib_lapor_turunan,created_by) VALUES (?,?,?,?,?,?,?)')
-      .run(sid(b.klien_id), jenis, tanggalHasil, b.keterangan || `Hasil wajib lapor turunan ${tanggalTurunan}`, status, tanggalTurunan, sid(req.user.id));
-    logAkt(b.klien_id, req.user.id, 'Hasil wajib lapor dicatat', `Wajib lapor turunan ${tanggalTurunan} — ${status}`);
-    return res.json({ ok: true, id: infoHasil.lastInsertRowid, tanggal: tanggalHasil, tanggal_turunan: tanggalTurunan, status, turunan: 1 });
+      .run(sid(b.klien_id), jenis, tanggalHasil, b.keterangan || `Hasil wajib lapor turunan ${tautAsli}`, status, tautAsli, sid(req.user.id));
+    logAkt(b.klien_id, req.user.id, 'Hasil wajib lapor dicatat', `Wajib lapor turunan ${tautAsli} — ${status}`);
+    return res.json({ ok: true, id: infoHasil.lastInsertRowid, tanggal: tanggalHasil, tanggal_turunan: tautAsli, tanggal_asli: tautAsli, digeser: kejadian && kejadian.digeser ? 1 : 0, status, turunan: 1 });
   }
   let tanggal = b.tanggal;
   if (jenis === 'Wajib Lapor' && !tanggal) {
     const berikut = wajibLaporBerikutnya(k.id);
-    if (!berikut.tanggal) return res.status(400).json({ error: berikut.pesan || 'Tanggal wajib lapor berikutnya tidak bisa ditentukan dari tanggal mulai pembimbingan' });
+    if (!berikut.tanggal) return res.status(400).json({ error: berikut.pesan || 'Tanggal wajib lapor berikutnya belum bisa ditentukan' });
     tanggal = berikut.tanggal;
   }
   if (!tanggal) return res.status(400).json({ error: 'tanggal wajib diisi' });
   if (jenis === 'Wajib Lapor') {
     const bulan = String(tanggal).slice(0, 7);
+    // v2.23 — kejadian turunan dikenali dari tanggal jadwal sesudah
+    // geser yang persis sama (bisa menyeberang bulan) maupun dari
+    // bulan tanggal aslinya; tautan hasil selalu tanggal asli.
+    const kDasar = dasarWajlapKlien(k);
+    const sekitar = kDasar.wajlap_dasar
+      ? kejadianTurunanWajlap(kDasar, tambahBulanKalender(String(tanggal).slice(0, 10), -2) || tanggal, tambahBulanKalender(String(tanggal).slice(0, 10), 2) || tanggal)
+      : [];
+    const kejadianTepat = sekitar.find(t => t.tanggal === String(tanggal).slice(0, 10) || t.tanggal_asli === String(tanggal).slice(0, 10)) || null;
+    const kejadianBulan = sekitar.find(t => t.bulan === bulan) || null;
+    // Tanggal persis kejadian mengidentifikasi bulan aslinya saja
+    // (hasil geseran bulan lalu tetap bisa dicatat walau bulan ini
+    // sudah tercatat); tanpa tanggal persis, bulan kiriman yang dicek.
+    const bulanCek = [kejadianTepat ? kejadianTepat.bulan : bulan];
+    // v2.24 — dobel juga dikenali dari tanggal aktual yang sama
+    // persis dan dari kehadiran Hadir lain pada bulan aktual yang
+    // sama (rantai berikutnya kini berdasar Hadir terakhir itu,
+    // jadi jadwal manual bulan yang sama adalah dobel).
     const manualAda = db.prepare(`SELECT id, status FROM jadwal WHERE klien_id IN (?, ?||'.0') AND jenis='Wajib Lapor'
-      AND strftime('%Y-%m', COALESCE(tanggal_wajib_lapor_turunan, tanggal))=? AND status<>'Dibatalkan' LIMIT 1`)
-      .get(sid(k.id), sid(k.id), bulan);
+      AND status<>'Dibatalkan' AND (
+        strftime('%Y-%m', COALESCE(tanggal_wajib_lapor_turunan, tanggal)) IN (${bulanCek.map(() => '?').join(',')})
+        OR tanggal = ?
+        OR (status='Hadir' AND strftime('%Y-%m', tanggal) = ?)) LIMIT 1`)
+      .get(sid(k.id), sid(k.id), ...bulanCek, String(tanggal).slice(0, 10), bulan);
     if (manualAda) {
       return res.status(400).json({ error: 'Wajib lapor bulan ini sudah ada di Jadwal Pembimbingan — catat hasilnya (Hadir / Tidak Hadir) pada jadwal itu, bukan membuat jadwal dobel' });
     }
-    const turunanBulan = k.tgl_mulai ? tanggalTurunanWajlap(k, bulan + '-01', bulan + '-31') : [];
-    if (turunanBulan.length && status === 'Terjadwal') {
-      return res.status(400).json({ error: `Wajib lapor ${turunanBulan[0]} sudah terjadwal otomatis (turunan tanggal mulai) — catat hasilnya (Hadir / Tidak Hadir) pada tanggal turunan itu, bukan membuat jadwal manual dobel` });
+    const kejadianTurunan = kejadianTepat || kejadianBulan;
+    if (kejadianTurunan && status === 'Terjadwal') {
+      return res.status(400).json({ error: `Wajib lapor ${kejadianTurunan.tanggal} sudah terjadwal otomatis — catat hasilnya (Hadir / Tidak Hadir) pada tanggal turunan itu, bukan membuat jadwal manual dobel` });
     }
     // Hasil Hadir/Tidak pada bulan turunan tanpa tanggal_turunan
-    // eksplisit tetap tertaut tanggal turunannya.
-    const tautTurunan = turunanBulan[0] || null;
+    // eksplisit tetap tertaut tanggal asli turunannya.
+    const tautTurunan = kejadianTurunan ? kejadianTurunan.tanggal_asli : null;
     const info = db.prepare('INSERT INTO jadwal (klien_id,jenis,tanggal,keterangan,status,tanggal_wajib_lapor_turunan,created_by) VALUES (?,?,?,?,?,?,?)')
       .run(sid(b.klien_id), jenis, tanggal, b.keterangan || null, status, tautTurunan, sid(req.user.id));
     logAkt(b.klien_id, req.user.id, status === 'Terjadwal' ? 'Jadwal dibuat' : 'Hasil wajib lapor dicatat', `${jenis} pada ${tanggal} — ${status}`);
-    return res.json({ ok: true, id: info.lastInsertRowid, tanggal, tanggal_turunan: tautTurunan, status });
+    return res.json({ ok: true, id: info.lastInsertRowid, tanggal, tanggal_turunan: tautTurunan, tanggal_asli: tautTurunan, digeser: kejadianTurunan && kejadianTurunan.digeser ? 1 : 0, status });
   }
   const info = db.prepare('INSERT INTO jadwal (klien_id,jenis,tanggal,keterangan,status,created_by) VALUES (?,?,?,?,?,?)').run(sid(b.klien_id), jenis, tanggal, b.keterangan || null, status, sid(req.user.id));
   logAkt(b.klien_id, req.user.id, 'Jadwal dibuat', `${jenis} pada ${tanggal}`);
@@ -19277,13 +19619,17 @@ async function kirimDanCatatPengingat(o) {
     let hasil;
     if (!pk && o.targetLangsung === undefined) hasil = { ok: false, dilewati: true, alasan: 'PK belum ditunjuk', respons: null };
     else if (!fonnteAktif()) hasil = { ok: false, dilewati: true, alasan: 'Pengingat WhatsApp belum aktif', respons: null };
-    else if (!target) hasil = { ok: false, dilewati: true, alasan: o.jenis === 'UJI' ? 'Nomor tujuan tidak valid' : 'Nomor HP PK belum diisi atau tidak valid', respons: null };
+    else if (!target) hasil = { ok: false, dilewati: true, alasan: o.alasanTargetTidakValid || (o.jenis === 'UJI' ? 'Nomor tujuan tidak valid' : 'Nomor HP PK belum diisi atau tidak valid'), respons: null };
     else hasil = await fonnte.kirimFonnte({ target, message: o.pesan, token: tokenFonnteEfektif() });
     const status = hasil.ok ? 'TERKIRIM' : (hasil.dilewati ? 'DILEWATI' : 'GAGAL');
     const info = db.prepare(`INSERT INTO pengingat_log
-      (jenis,litmas_id,tugas_id,pk_id,target,status,alasan,fonnte_id,respons,tanggal,pesan,kirim_ulang_dari_id)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
-      .run(o.jenis, sid(o.litmasId), sid(o.tugasId), sid(o.pkId), target, status,
+      (jenis,litmas_id,tugas_id,pk_id,klien_id,target,status,alasan,fonnte_id,respons,tanggal,pesan,kirim_ulang_dari_id)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      // v2.24 — nomor klien/penjamin tidak disimpan di log
+      // (simpanTarget:false); riwayat cukup klien + tanggal +
+      // status, kirim ulang dari Profil 360.
+      .run(o.jenis, sid(o.litmasId), sid(o.tugasId), sid(o.pkId), sid(o.klienId),
+        o.simpanTarget === false ? null : target, status,
         hasil.alasan || null, hasil.fonnteId || null, hasil.respons || null, o.tanggal || hariIniLocal(),
         o.pesanSimpan || null, sid(o.kirimUlangDariId));
     return db.prepare('SELECT * FROM pengingat_log WHERE id=?').get(info.lastInsertRowid);
@@ -19604,12 +19950,12 @@ app.get('/api/pengingat', requireAuth, (req, res) => {
   let where = '1=1'; const params = [];
   if (req.query.status) { where += ' AND p.status=?'; params.push(req.query.status); }
   if (req.query.litmas_id) { where += ' AND p.litmas_id IN (?, ?||\'.0\')'; params.push(sid(req.query.litmas_id), sid(req.query.litmas_id)); }
-  const rows = db.prepare(`SELECT p.id,p.jenis,p.litmas_id,p.tugas_id,p.pk_id,p.status,p.alasan,p.created_at,
+  const rows = db.prepare(`SELECT p.id,p.jenis,p.litmas_id,p.tugas_id,p.pk_id,p.klien_id,p.status,p.alasan,p.tanggal,p.created_at,
       u.nama AS pk_nama, l.no_permintaan AS litmas_no, l.sprint_url AS litmas_sprint_url, k.nama AS klien_nama
     FROM pengingat_log p
     LEFT JOIN users u ON u.id=p.pk_id
     LEFT JOIN litmas l ON l.id=p.litmas_id
-    LEFT JOIN klien k ON k.id=l.klien_id
+    LEFT JOIN klien k ON k.id=COALESCE(l.klien_id, p.klien_id)
     WHERE ${where} ORDER BY p.id DESC LIMIT 100`).all(...params)
     // v1.71 — baris pengingat membawa sprint yang sama supaya tombol
     // Surat Perintah (Sprint) DRAFT/TERBIT satu label di semua permukaan.
@@ -19623,6 +19969,12 @@ app.get('/api/pengingat', requireAuth, (req, res) => {
 // { error, kode } untuk kegagalan prasyarat.
 const PESAN_UJI_DEFAULT = `Pesan uji dari Monalisa — pengingat WhatsApp ${INSTANSI.nama} sudah aktif. Mohon tidak membalas pesan ini.`;
 async function kirimUlangPengingat(log) {
+  // v2.24 — pengingat wajib lapor dikirim ulang dari Profil 360
+  // kliennya (nomor tujuan tidak disimpan di log), bukan dari
+  // daftar log Admin/Registrasi.
+  if (log.jenis === 'WAJIB_LAPOR') {
+    return { error: 'Pengingat wajib lapor dikirim ulang dari Profil Klien 360 (tab Jadwal & Bimbingan).', kode: 400 };
+  }
   // v1.53 — kirim ulang lewat fungsi kirim yang sama dan menambah
   // baris log percobaan BARU (kirim_ulang_dari_id menunjuk baris
   // asal); baris riwayat lama tidak ditimpa.
@@ -19800,21 +20152,21 @@ app.post('/api/admin-fonnte/uji', requireAuth, async (req, res) => {
 app.get('/api/admin-fonnte/log', requireAuth, (req, res) => {
   if (!gerbangAdminFonnteLihat(req, res)) return;
   const STATUS_SAH = ['TERKIRIM', 'GAGAL', 'DILEWATI'];
-  const JENIS_SAH = ['PENUNJUKAN', 'DEADLINE_H3', 'DEADLINE_H1', 'DEADLINE_LEWAT', 'ALIH_TUGAS', 'UJI'];
+  const JENIS_SAH = ['PENUNJUKAN', 'DEADLINE_H3', 'DEADLINE_H1', 'DEADLINE_LEWAT', 'ALIH_TUGAS', 'UJI', 'WAJIB_LAPOR'];
   let where = '1=1'; const params = [];
   if (STATUS_SAH.includes(req.query.status)) { where += ' AND p.status=?'; params.push(req.query.status); }
   if (JENIS_SAH.includes(req.query.jenis)) { where += ' AND p.jenis=?'; params.push(req.query.jenis); }
   const { page, limit, offset } = pageParams(req);
   const total = db.prepare(`SELECT COUNT(*) c FROM pengingat_log p WHERE ${where}`).get(...params).c;
   // Respons mentah layanan + id internal TIDAK dikirim ke browser.
-  const rows = db.prepare(`SELECT p.id,p.jenis,p.litmas_id,p.tugas_id,p.pk_id,p.target,p.status,p.alasan,p.created_at,
+  const rows = db.prepare(`SELECT p.id,p.jenis,p.litmas_id,p.tugas_id,p.pk_id,p.klien_id,p.target,p.status,p.alasan,p.tanggal,p.created_at,
       u.nama AS pk_nama, l.no_permintaan AS litmas_no, k.nama AS klien_nama
     FROM pengingat_log p
     LEFT JOIN users u ON u.id=p.pk_id
     LEFT JOIN litmas l ON l.id=p.litmas_id
-    LEFT JOIN klien k ON k.id=l.klien_id
+    LEFT JOIN klien k ON k.id=COALESCE(l.klien_id, p.klien_id)
     WHERE ${where} ORDER BY p.id DESC LIMIT ? OFFSET ?`).all(...params, limit, offset)
-    .map(r => ({ ...r, bisa_kirim_ulang: req.user.peran === 'ADMIN_TU' && r.status !== 'TERKIRIM' }));
+    .map(r => ({ ...r, bisa_kirim_ulang: req.user.peran === 'ADMIN_TU' && r.status !== 'TERKIRIM' && r.jenis !== 'WAJIB_LAPOR' }));
   res.json({ rows, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) });
 });
 app.post('/api/admin-fonnte/log/:id/kirim-ulang', requireAuth, async (req, res) => {
@@ -21543,6 +21895,85 @@ app.get('/api/klien/:id/wajib-lapor-berikutnya', requireAuth, (req, res) => {
   if (k === 'forbidden') return res.status(403).json({ error: 'Klien ini bukan beban kasus Anda / bukan seksi Anda' });
   res.json(wajibLaporBerikutnya(k.id));
 });
+// v2.24 — kirim pengingat wajib lapor WhatsApp ke klien atau
+// penjamin aktif (Fayhsa 20 Des 2026). Satu pintu aksi di UI:
+// Profil 360 tab Jadwal & Bimbingan. Gerbang server sama persis
+// update nomor HP klien (bolehUpdateNoHpKlienV159): PK
+// penanggung jawab pembimbingan klien Aktif Bimbingan ini, atau
+// Bagian Registrasi/Admin TU; Kepala hanya melihat, PK lain
+// 403. Tanggalnya wajib lapor berikutnya definisi yang sama;
+// nomor kosong/tidak valid dijawab jujur berkode supaya UI
+// membuka isian nomor klien (jalur PUT no-hp existing) atau
+// arahan melengkapi nomor penjamin lewat pintu penjamin
+// existing (Bagian Registrasi) — nomor tidak pernah dikarang.
+// Kirim lewat kirimDanCatatPengingat/Fonnte existing; gagal
+// dilaporkan apa adanya (ok:false + status/alasan), tercatat
+// di pengingat_log + aktivitas + audit tanpa nomor HP.
+app.post('/api/klien/:id/wajib-lapor/pengingat', requireAuth, async (req, res) => {
+  const k = klienUntukFotoHpV159(req);
+  if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
+  if (k === 'forbidden') return res.status(403).json({ error: 'Klien ini bukan beban kasus Anda / bukan seksi Anda' });
+  if (!klienSedangDibimbing(k.id)) {
+    return res.status(409).json({ error: 'Pengingat wajib lapor hanya untuk klien Aktif Bimbingan — klien ini belum/tidak lagi Aktif Bimbingan.' });
+  }
+  if (!bolehUpdateNoHpKlienV159(req.user, k)) {
+    return res.status(403).json({ error: 'Pengingat wajib lapor hanya dikirim PK penanggung jawab pembimbingannya, atau Bagian Registrasi/Admin TU — Kepala hanya melihat.' });
+  }
+  const penerima = String((req.body || {}).penerima || 'klien').toLowerCase();
+  if (!['klien', 'penjamin'].includes(penerima)) {
+    return res.status(400).json({ error: 'Penerima pengingat pilih klien atau penjamin.' });
+  }
+  const berikut = wajibLaporBerikutnya(k.id);
+  if (!berikut.tanggal) {
+    return res.status(409).json({ error: berikut.pesan || 'Tanggal wajib lapor berikutnya belum bisa ditentukan.' });
+  }
+  const penjamin = penerima === 'penjamin' ? penjaminAktifKlien(k.id) : null;
+  if (penerima === 'penjamin' && !penjamin) {
+    return res.status(400).json({ error: 'Belum ada penjamin aktif tercatat untuk klien ini — lengkapi data penjamin dulu lewat seksi Penjamin di Profil Klien 360 (Bagian Registrasi).',
+      kode: 'penjamin_belum_ada' });
+  }
+  const nomorMentah = penerima === 'penjamin' ? penjamin.no_telp : k.no_hp;
+  const target = fonnte.normalisasiNoTelp(nomorMentah);
+  if (!target) {
+    return res.status(400).json(penerima === 'penjamin'
+      ? { error: 'Nomor HP penjamin aktif belum diisi atau tidak valid — lengkapi lewat seksi Penjamin di Profil Klien 360 (Bagian Registrasi), atau kirim pengingat ke nomor klien.',
+          kode: 'nomor_penjamin_kosong' }
+      : { error: 'Nomor HP klien belum diisi atau tidak valid — isi nomor HP klien dulu, atau kirim pengingat ke penjamin.',
+          kode: 'nomor_klien_kosong' });
+  }
+  const pk = pkPembimbinganV191(k);
+  const pesan = fonnte.renderPesanWajibLapor({
+    penerima,
+    namaKlien: k.nama,
+    namaPenjamin: penjamin ? penjamin.nama : null,
+    hubunganPenjamin: penjamin ? penjamin.hubungan : null,
+    tanggalWajibLapor: berikut.tanggal,
+    tanggalAsli: berikut.digeser ? berikut.tanggal_asli : null,
+    namaBapas: INSTANSI.nama,
+    alamatBapas: INSTANSI.alamat || INSTANSI.alamat_kop || null,
+    namaPk: pk.nama || (req.user.peran === 'PK' ? req.user.nama : null),
+    lewat: !!berikut.lewat,
+  });
+  const baris = await kirimDanCatatPengingat({
+    jenis: 'WAJIB_LAPOR', klienId: k.id,
+    pkId: pk.id || (req.user.peran === 'PK' ? req.user.id : null),
+    targetLangsung: target, pesan, tanggal: berikut.tanggal,
+    lewatiDedupe: true, simpanTarget: false,
+    alasanTargetTidakValid: penerima === 'penjamin'
+      ? 'Nomor HP penjamin belum diisi atau tidak valid'
+      : 'Nomor HP klien belum diisi atau tidak valid',
+  });
+  if (!baris) {
+    return res.status(400).json({ error: 'Pengingat belum bisa dicatat — coba lagi sebentar lagi.' });
+  }
+  logAkt(k.id, req.user.id,
+    baris.status === 'TERKIRIM' ? 'Pengingat wajib lapor terkirim' : 'Pengingat wajib lapor belum terkirim',
+    `Pengingat wajib lapor ${berikut.tanggal} ke ${penerima} — ${baris.status}${baris.alasan ? ' (' + baris.alasan + ')' : ''}`);
+  res.json({ ok: baris.status === 'TERKIRIM', status: baris.status,
+    alasan: baris.alasan || null, penerima, tanggal: berikut.tanggal,
+    tanggal_asli: berikut.tanggal_asli, digeser: berikut.digeser,
+    dasar: berikut.dasar, dasar_jenis: berikut.dasar_jenis });
+});
 
 // ---------- Izin Luar Kota & Luar Negeri (PAS-05 Bab III.D) ----------
 const IZIN_KELOLA_ROLES = ['KEPALA', 'KASI', 'KASUBSI_BIMKEMAS', 'PK', 'ADMIN_TU'];
@@ -22437,16 +22868,24 @@ app.get('/api/klien/:id/dokumen-pembimbingan', requireAuth, (req, res) => {
   const tglAkhir = (episode && episode.tgl_akhir) || k.tgl_akhir || null;
   const tglFmt = (t) => t ? fmtTglID(String(t).slice(0, 10)) : '-';
   const noReg = noRegTampilServer(k) || '-';
-  // Jadwal wajib lapor: turunan bulanan existing (jangkar tanggal
-  // mulai klien) 12 tanggal mendatang + jadwal manual mendatang.
+  // Jadwal wajib lapor: rantai turunan v2.24 yang sama dengan
+  // semua permukaan (tercatat terakhir +1 bulan / tanggal
+  // register / tgl_mulai), 12 tanggal mendatang + manual.
+  const kWajlap = dasarWajlapKlien(k);
+  const dasarWajlapTeks = !kWajlap.wajlap_dasar ? null
+    : kWajlap.wajlap_dasar_jenis === 'tercatat'
+      ? `1 bulan dari wajib lapor terakhir ${tglFmt(kWajlap.wajlap_dasar)}`
+      : kWajlap.wajlap_dasar_jenis === 'register'
+        ? `berjangkar tanggal register ${tglFmt(kWajlap.wajlap_dasar)}`
+        : `berjangkar tanggal mulai pembimbingan ${tglFmt(kWajlap.wajlap_dasar)}`;
   const hariIni = hariIniLocal();
-  const turunan = tanggalTurunanWajlap(k, hariIni, tambahBulanKalender(hariIni, 12) || hariIni).slice(0, 12);
+  const turunan = tanggalTurunanWajlap(kWajlap, hariIni, tambahBulanKalender(hariIni, 12) || hariIni).slice(0, 12);
   const manual = db.prepare(`SELECT jenis, tanggal, keterangan, status FROM jadwal
     WHERE klien_id IN (?, ?||'.0') AND tanggal >= ? AND status='Terjadwal'
     ORDER BY tanggal ASC LIMIT 12`).all(sid(k.id), sid(k.id), hariIni);
   // v1.92 (tambahan Fayhsa 17 Des 2026 09:15 WIB) — Kartu
   // Pembimbingan OTOMATIS dari wajib lapor: baris kartu ter-generate
-  // dari jadwal turunan bulanan existing (jangkar tgl_mulai) +
+  // dari rantai jadwal turunan v2.24 yang sama +
   // catatan wajib lapor yang sudah tercatat, bukan isian manual
   // kosong dan bukan jadwal karangan di luar aturan turunan.
   // Bulan yang sudah ada catatan tercatat memakai catatan itu
@@ -22455,26 +22894,34 @@ app.get('/api/klien/:id/dokumen-pembimbingan', requireAuth, (req, res) => {
   // kartu: 6 bulan ke belakang s.d. 12 bulan ke depan.
   const dariKartu = tambahBulanKalender(hariIni, -6) || hariIni;
   const sampaiKartu = tambahBulanKalender(hariIni, 12) || hariIni;
+  // v2.23 — baris turunan kartu memakai tanggal jadwal sesudah
+  // geser hari kerja berikutnya, dikunci per bulan tanggal asli
+  // berjangkar; baris yang sudah tercatat tampil tanggal aktualnya
+  // apa adanya (tidak digeser), tautan tanggal aslinya disebut di
+  // catatan bila berbeda.
   const tercatatWajlap = db.prepare(`SELECT tanggal, keterangan, status,
       tanggal_wajib_lapor_turunan FROM jadwal
     WHERE klien_id IN (?, ?||'.0') AND jenis='Wajib Lapor' AND status<>'Dibatalkan'
-      AND COALESCE(tanggal_wajib_lapor_turunan, tanggal) >= ?
-      AND COALESCE(tanggal_wajib_lapor_turunan, tanggal) <= ?
+      AND ((COALESCE(tanggal_wajib_lapor_turunan, tanggal) >= ?
+        AND COALESCE(tanggal_wajib_lapor_turunan, tanggal) <= ?)
+        OR (tanggal >= ? AND tanggal <= ?))
     ORDER BY COALESCE(tanggal_wajib_lapor_turunan, tanggal) ASC`)
-    .all(sid(k.id), sid(k.id), dariKartu, sampaiKartu);
+    .all(sid(k.id), sid(k.id), dariKartu, sampaiKartu, dariKartu, sampaiKartu);
   const barisKartuMap = new Map();
-  for (const tgl of tanggalTurunanWajlap(k, dariKartu, sampaiKartu)) {
-    barisKartuMap.set(tgl.slice(0, 7), { tanggal: tgl, kehadiran: '', catatan: '', tercatat: false });
+  for (const kejadian of kejadianTurunanWajlap(kWajlap, dariKartu, sampaiKartu)) {
+    barisKartuMap.set(kejadian.bulan, { tanggal: kejadian.tanggal, kehadiran: '',
+      catatan: kejadian.digeser ? `digeser dari ${tglFmt(kejadian.tanggal_asli)} (hari libur)` : '',
+      tercatat: false });
   }
   for (const j of tercatatWajlap) {
-    const tglJadwal = String(j.tanggal_wajib_lapor_turunan || j.tanggal || '').slice(0, 10);
-    if (!tglJadwal) continue;
-    barisKartuMap.set(tglJadwal.slice(0, 7), {
-      tanggal: tglJadwal,
+    const tglTertaut = String(j.tanggal_wajib_lapor_turunan || j.tanggal || '').slice(0, 10);
+    const tglAktual = String(j.tanggal || tglTertaut).slice(0, 10);
+    if (!tglTertaut || !tglAktual) continue;
+    barisKartuMap.set(tglTertaut.slice(0, 7), {
+      tanggal: tglAktual,
       kehadiran: j.status === 'Terjadwal' ? '' : (j.status || ''),
       catatan: [j.keterangan || '',
-        j.tanggal && String(j.tanggal).slice(0, 10) !== tglJadwal
-          ? 'dicatat ' + tglFmt(j.tanggal) : ''].filter(Boolean).join(' • '),
+        tglTertaut !== tglAktual ? 'jadwal turunan ' + tglFmt(tglTertaut) : ''].filter(Boolean).join(' • '),
       tercatat: true,
     });
   }
@@ -22484,8 +22931,8 @@ app.get('/api/klien/:id/dokumen-pembimbingan', requireAuth, (req, res) => {
     <h3>Wajib Lapor (otomatis dari jadwal pembimbingan)</h3>
     ${barisKartu.length ? `<table><thead><tr><th>No</th><th>Tanggal Wajib Lapor</th><th>Kehadiran</th><th>Catatan</th><th>Tanda Tangan PK</th></tr></thead>
       <tbody>${barisKartu.map((r, i) => `<tr><td>${i + 1}</td><td>${escHtml(tglFmt(r.tanggal))}</td><td>${escHtml(r.kehadiran || '')}</td><td>${escHtml(r.catatan || '')}</td><td style="min-width:110px;height:34px">${r.tercatat && pk.id ? imgSpesimenTtdV208(pk.id, 'max-width:110px;max-height:40px;display:block', pk.nama || 'PK') : ''}</td></tr>`).join('')}</tbody></table>
-      <p class="muted">Baris ter-generate otomatis dari jadwal wajib lapor bulanan (berjangkar tanggal mulai pembimbingan) dan catatan wajib lapor yang sudah tercatat; kolom kosong diisi saat wajib lapor. Tanda tangan PK pada baris tercatat memakai spesimen Profil Saya; baris mendatang sengaja kosong.</p>`
-      : '<p>Tanggal mulai pembimbingan belum terisi dan belum ada catatan wajib lapor — baris wajib lapor kartu belum bisa ter-generate. Lengkapi tanggal mulai pembimbingan agar jadwal bulanan otomatis tampil di kartu.</p>'}`;
+      <p class="muted">Baris ter-generate otomatis dari jadwal wajib lapor bulanan (${escHtml(dasarWajlapTeks || 'dasar jadwal belum tercatat')}) dan catatan wajib lapor yang sudah tercatat; bila tanggalnya jatuh Sabtu, Minggu, libur nasional, atau cuti bersama, jadwal digeser ke hari kerja berikutnya. Kolom kosong diisi saat wajib lapor. Tanda tangan PK pada baris tercatat memakai spesimen Profil Saya; baris mendatang sengaja kosong.</p>`
+      : '<p>Belum ada wajib lapor tercatat, tanggal register, atau tanggal mulai pembimbingan — baris wajib lapor kartu belum bisa ter-generate. Lengkapi tanggal register/tanggal mulai agar jadwal bulanan otomatis tampil di kartu.</p>'}`;
   const yaBelum = (v) => v ? 'Ya' : 'Belum';
   const barisIdentitas = `
     <tr><td>Nama klien</td><td><b>${escHtml(k.nama || '-')}</b></td></tr>
@@ -22499,9 +22946,9 @@ app.get('/api/klien/:id/dokumen-pembimbingan', requireAuth, (req, res) => {
   const jadwalHTML = `
     <h3>Jadwal Wajib Lapor</h3>
     ${turunan.length
-      ? `<p>Wajib lapor bulanan terjadwal otomatis berjangkar tanggal mulai pembimbingan (${escHtml(tglFmt(k.tgl_mulai))}). Tanggal mendatang:</p>
+      ? `<p>Wajib lapor bulanan terjadwal otomatis (${escHtml(dasarWajlapTeks || '')}); bila tanggalnya jatuh Sabtu, Minggu, libur nasional, atau cuti bersama, jadwal digeser ke hari kerja berikutnya. Tanggal mendatang:</p>
          <p><b>${turunan.map(t => escHtml(tglFmt(t))).join(' • ')}</b></p>`
-      : '<p>Tanggal mulai pembimbingan belum terisi — jadwal wajib lapor bulanan belum bisa dihitung. Jadwal ditetapkan PK dan dicatat di Jadwal Pembimbingan.</p>'}
+      : '<p>Belum ada wajib lapor tercatat, tanggal register, atau tanggal mulai pembimbingan — jadwal wajib lapor bulanan belum bisa dihitung. Jadwal ditetapkan PK dan dicatat di Jadwal Pembimbingan.</p>'}
     ${manual.length ? `<table><thead><tr><th>Tanggal</th><th>Jenis jadwal</th><th>Keterangan</th></tr></thead>
       <tbody>${manual.map(j => `<tr><td>${escHtml(tglFmt(j.tanggal))}</td><td>${escHtml(j.jenis || '-')}</td><td>${escHtml(j.keterangan || '-')}</td></tr>`).join('')}</tbody></table>` : ''}`;
   const ttdHTML = `
@@ -22516,21 +22963,21 @@ app.get('/api/klien/:id/dokumen-pembimbingan', requireAuth, (req, res) => {
     <p class="muted">Mengetahui, Kepala ${escHtml(INSTANSI.nama)}${INSTANSI.nama_kepala ? ': <b>' + escHtml(INSTANSI.nama_kepala) + '</b>' : ''}${o && o.dikukuhkan_kepala ? ' — orientasi dikukuhkan Kepala Bapas.' : ''}</p>`;
   const judul = jenis === 'kartu' ? 'KARTU PEMBIMBINGAN' : 'DOKUMEN ORIENTASI PEMBIMBINGAN';
   const isi = jenis === 'kartu' ? `
-    <table class="kv"><tbody>
+    <div class="identitas-cetak">${fotoKlienCetakHTML(k)}<table class="kv"><tbody>
       <tr><td>No. Kartu Pembimbingan</td><td><b>${escHtml((o && o.no_kartu_pembimbingan) || 'Belum tercatat — catat orientasi dulu')}</b></td></tr>
       ${barisIdentitas}
       <tr><td>Orientasi</td><td>${o ? escHtml(tglFmt(o.tgl_orientasi)) + ' — hak/kewajiban/larangan/sanksi ' + ((o.hak_dijelaskan && o.kewajiban_dijelaskan && o.larangan_dijelaskan && o.sanksi_dijelaskan) ? 'sudah dijelaskan' : 'belum lengkap dijelaskan') : 'Belum tercatat'}</td></tr>
-    </tbody></table>
+    </tbody></table></div>
     ${kartuWajlapHTML}
     <p>Kartu ini wajib dibawa klien saat wajib lapor dan kegiatan pembimbingan. Kehilangan kartu dilaporkan segera kepada PK.</p>
     ${ttdHTML}` : `
-    <table class="kv"><tbody>
+    <div class="identitas-cetak">${fotoKlienCetakHTML(k)}<table class="kv"><tbody>
       ${barisIdentitas}
       <tr><td>Tanggal orientasi</td><td>${o ? escHtml(tglFmt(o.tgl_orientasi)) : 'Belum tercatat'}</td></tr>
       <tr><td>No. Kartu Pembimbingan</td><td><b>${escHtml((o && o.no_kartu_pembimbingan) || 'Belum tercatat')}</b></td></tr>
       <tr><td>Materi dijelaskan</td><td>Hak: ${yaBelum(o && o.hak_dijelaskan)} • Kewajiban: ${yaBelum(o && o.kewajiban_dijelaskan)} • Larangan: ${yaBelum(o && o.larangan_dijelaskan)} • Sanksi: ${yaBelum(o && o.sanksi_dijelaskan)}</td></tr>
       <tr><td>Pernyataan kesanggupan</td><td>${o && o.pernyataan_kesanggupan ? 'Ditandatangani' : 'Belum'}</td></tr>
-    </tbody></table>
+    </tbody></table></div>
     <p>Orientasi menjelaskan hak, kewajiban, larangan, dan sanksi kepada klien di awal pembimbingan (Standar Bimbingan Klien Pemasyarakatan 2016).</p>
     ${daftarMateri('Hak Klien', ORIENTASI_HAK)}
     ${daftarMateri('Kewajiban Klien', ORIENTASI_KEWAJIBAN)}
@@ -22548,6 +22995,14 @@ app.get('/api/klien/:id/dokumen-pembimbingan', requireAuth, (req, res) => {
   table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13px}
   th,td{border:1px solid #999;padding:6px 8px;vertical-align:top;text-align:left}
   th{background:#F6F9FC}.kv td{border:0;padding:3px 8px}.kv td:first-child{width:220px}
+  .identitas-cetak{display:flex;gap:18px;align-items:flex-start;margin:14px 0}
+  .identitas-cetak table{flex:1;min-width:0;margin:0}
+  .foto-cetak{flex:none;width:104px;text-align:center}
+  .foto-cetak img{display:block;width:104px;height:104px;object-fit:cover;border:2px solid #C9A227;border-radius:10px;background:#fff}
+  .foto-placeholder{width:104px;height:104px;border:1.5px dashed #94A3B8;border-radius:10px;background:#F6F9FC;color:#0B1F3A;display:grid;place-items:center}
+  .foto-placeholder span{font-size:32px;font-weight:700;letter-spacing:.04em}
+  .foto-caption{margin-top:5px;font-size:10.5px;color:#64748D;line-height:1.3}
+  @media print{.identitas-cetak{break-inside:avoid}.foto-cetak img,.foto-placeholder{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
   .ttd td{border:0;width:33%;text-align:center;padding-top:18px}
   ol{margin:4px 0 10px;padding-left:22px;font-size:13px}li{margin:2px 0}
   p{font-size:13px}.muted{color:#555;font-size:12px}

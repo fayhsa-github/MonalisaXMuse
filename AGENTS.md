@@ -278,6 +278,80 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
 - Pengingat H-7 pengakhiran yang jatuh akhir pekan/libur/cuti
   bersama dimajukan ke hari kerja sebelumnya, sama di Profil
   360/Agenda/Beranda.
+- **Jadwal wajib lapor berikutnya dari terakhir tercatat
+  (v2.24) + geser hari kerja berikutnya (v2.23)**: berikutnya =
+  tanggal kehadiran wajib lapor tercatat terakhir (status Hadir)
+  + 1 bulan, bulan sesudahnya berantai dari tanggal itu; belum
+  ada Hadir tercatat = berjangkar tanggal register bisnis klien
+  berpresisi hari (definisi v1.96: tgl_daftar → tgl_terima →
+  registrasi/Litmas/Pendampingan terawal; bulan nomor register
+  saja tidak jadi jangkar, tanggal impor/`created_at` tidak
+  pernah dipakai); register pun kosong = jangkar lama
+  `tgl_mulai`. Tanggal turunan yang jatuh Sabtu/Minggu/libur
+  nasional/cuti bersama digeser MAJU berantai ke hari kerja
+  berikutnya (tabel SKB satu sumber, helper hari kerja
+  existing) — beda arah dari H-7 di atas, deadline Litmas tidak
+  berubah. Satu definisi kejadian untuk semua permukaan
+  (Agenda & Pengingat, Beranda/Jadwal hari ini + hitungan,
+  Pembimbingan, Profil 360, wajib lapor berikutnya/modal,
+  Kartu Pembimbingan/Orientasi cetak, hitungan/belum tercatat);
+  keterangan menyebut dasarnya (tercatat/register/mulai) +
+  tanggal asli yang digeser. Identitas kejadian = bulan tanggal
+  asli rantai walau geseran menyeberang bulan (dedupe/tercatat
+  per bulan asli, tautan hasil tersimpan tanggal asli, dasar
+  bulan berikutnya tidak ikut bergeser); kejadian sebelum
+  `tgl_mulai` tidak dilahirkan. Berikutnya dasar tercatat yang
+  sudah lewat dan belum tertutup tetap jatuh tempo (tidak
+  dilompati). Tanggal manual/tercatat kehadiran tidak diubah
+  dan tidak digeser. Bila hari kerja berikutnya baru jatuh
+  sesudah `tgl_akhir`, kejadian itu tidak dijadwalkan (tidak ada
+  wajib lapor sesudah masa berakhir, tidak dimundurkan).
+- **Pengingat WhatsApp wajib lapor (v2.24)**: satu pintu aksi di
+  Profil 360 tab Jadwal & Bimbingan; kirim ke nomor HP klien
+  atau penjamin aktif dengan kalimat berbeda penerima (penjamin
+  disapa + diminta mengingatkan/mendampingi klien yang
+  dijamin), isi nama klien + tanggal berikutnya + tempat Bapas
+  (config instansi) + nama PK penanggung jawab, lewat Fonnte
+  existing server-side (token tersamar hanya Admin TU). Nomor
+  klien kosong diisi di modal yang sama lewat jalur nomor HP
+  existing (riwayat nomor lama tersimpan) lalu dikirim; nomor
+  penjamin kosong/penjamin belum ada dijawab jujur + diarahkan
+  ke pintu penjamin existing (Bagian Registrasi), nomor tidak
+  dikarang. Gerbang server sama update nomor HP: PK penanggung
+  jawab klien Aktif Bimbingan atau Bagian Registrasi/Admin TU;
+  Kepala baca-saja, PK lain 403. Gagal kirim dilaporkan jujur
+  (tidak pura-pura terkirim); tercatat di log pengingat +
+  aktivitas + audit tanpa nomor HP (nomor klien/penjamin tidak
+  disimpan di log, kirim ulang dari Profil 360).
+- **Nomor HP penjamin aktif kelihatan di Profil 360 (v2.24)**:
+  ringkasan, seksi Penjamin, dan cetak laporan membaca satu
+  sumber penjamin aktif (tertaut Litmas lama tidak menutupi
+  yang aktif; data sebagian Litmas hanya cadangan bila belum
+  ada penjamin aktif). Nomor kosong tampil jujur "Belum ada
+  nomor" + jalan isi lewat Ubah Penjamin existing (Bagian
+  Registrasi/Admin TU); yang lain diarahkan meminta Bagian
+  Registrasi. Hak baca mengikuti saringan profil server
+  existing (PK caseload sendiri + pejabat berwenang; PK lain
+  tetap tidak bisa membuka profil), tidak dilonggarkan.
+- **Ringkasan Profil 360 rapih user friendly (v2.24)**:
+  section kartu sejajar (Identitas, Penjamin, Perkara,
+  Program & Pembimbingan, Tahapan Pidana) dengan ikon inline
+  SVG + aksen warna secukupnya per section, spacing satu
+  ritme, HP satu kolom, gelap/terang sama rapihnya, brand
+  navy + emas. Hanya presentasi: data/API, label status
+  turunan, dan hak akses tidak berubah; Program/Periode hanya
+  Aktif Bimbingan dan section tahap yang tidak berlaku tidak
+  dirender. Tanpa library/CDN baru.
+- **Foto klien ikut dicetak (v2.24)**: dokumen cetak laporan
+  klien (Cetak Laporan Klien Profil 360, Kartu Pembimbingan,
+  Dokumen Orientasi, Catatan Hasil Bimbingan, Laporan Hasil
+  Kunjungan Rumah) menyertakan foto klien proporsional di
+  kop/identitas; belum ada foto = placeholder inisial +
+  "Belum ada foto", foto tidak dikarang, nama file mentah
+  tidak tampil, cetak selalu terang. Dokumen server
+  menempelkan foto sebagai data URL agar tetap tampil saat
+  diunduh. Surat resmi (pemanggilan/izin/BAP/penghentian)
+  tetap tanpa foto. Hak akses cetak existing tidak berubah.
 
 ## Tampilan & loading
 

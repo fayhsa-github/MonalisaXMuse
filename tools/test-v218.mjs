@@ -30,7 +30,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.18',
   hitung(app, /const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) === 1
-  && app.includes("const APP_VERSION = 'v2.22';"));
+  && app.includes("const APP_VERSION = 'v2.24';"));
 cek('definisi v2.18 di arsip sesudah v2.17, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.18') > agents.indexOf('## Definisi v2.17')
   && agents.indexOf('## Definisi v2.18') < agents.indexOf('## Sebelum push'));

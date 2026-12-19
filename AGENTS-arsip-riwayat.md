@@ -7060,6 +7060,199 @@ berdasarkan tipe klien".
   v2.22, registrasi Dewasa + Anak awal tahun berikutnya
   masing-masing mulai 0001 sesuai tipenya.
 
+## Definisi v2.23
+
+Permintaan Fayhsa 20 Des 2026: "Jadwal wajib lapor kalo jatuhnya
+hari libur sabtu minggu dan libur nasional atau cuti bersama di
+geser ke hari berikutnya ya".
+
+- Jadwal wajib lapor TURUNAN bulanan berjangkar `tgl_mulai` yang
+  tanggal aslinya jatuh Sabtu/Minggu/libur nasional/cuti bersama
+  digeser MAJU ke hari kerja berikutnya, berantai (mis. Sabtu
+  15 Agu 2026 -> Minggu -> Senin 17 Agu libur nasional -> Selasa
+  18 Agu; Kamis 24 Des 2026 cuti bersama -> Jumat Natal ->
+  akhir pekan -> Senin 28 Des). Satu sumber: helper hari kerja
+  existing `adalahHariKerja` + tabel SKB
+  `hari-libur-skb-2026-2027.json` (v1.16, cuti bersama =
+  non-kerja; tahun di luar tabel hanya melewati Sabtu/Minggu) —
+  tidak ada daftar libur kedua. Arahnya berlawanan dengan
+  pengingat H-7 pengakhiran yang dimajukan ke hari kerja
+  sebelumnya (tidak berubah); deadline Litmas tidak berubah.
+- Satu definisi kejadian `kejadianTurunanWajlap` untuk semua
+  permukaan yang menurunkan jadwal wajib lapor: Agenda &
+  Pengingat, Beranda/Jadwal hari ini + hitungannya,
+  Pembimbingan (`/api/jadwal-semua`), Profil 360, wajib lapor
+  berikutnya/modal tambah jadwal, Kartu Pembimbingan +
+  Orientasi cetak. Rentang tanggal menilai tanggal sesudah
+  geser; keterangan/judul menyebut tanggal asli yang digeser.
+- Identitas kejadian tetap bulan tanggal ASLI berjangkar walau
+  geseran menyeberang bulan (Minggu 31 Mei 2026 -> Senin 1 Jun
+  libur Pancasila -> Selasa 2 Jun): dedupe manual/catatan dan
+  belum-tercatat memakai bulan asli, hasil tercatat tertaut
+  tanggal asli (`tanggal_wajib_lapor_turunan`), dan jangkar
+  bulan berikutnya tidak ikut bergeser (30 Jun tetap kejadian
+  Juni tersendiri). Kiriman hasil boleh tanggal jadwal sesudah
+  geser atau tanggal asli; server menormalkan tautannya.
+- Tanggal yang sudah tercatat (hasil Hadir/Tidak Hadir, jadwal
+  manual) tidak diubah dan tidak digeser mundur/maju oleh
+  aturan ini; kartu cetak menampilkan tanggal aktual tercatat
+  apa adanya. Jadwal manual Terjadwal dobel pada bulan/tanggal
+  kejadian turunan tetap ditolak berarahan catat hasil, dengan
+  tanggal jadwal sesudah geser pada pesannya.
+- Batas akhir masa: kejadian bertanggal asli sesudah
+  `tgl_akhir` tidak lahir (aturan lama); bila tanggal asli
+  masih dalam masa tetapi hari kerja berikutnya baru jatuh
+  sesudah `tgl_akhir`, kejadian itu tidak dijadwalkan — tidak
+  ada wajib lapor sesudah masa bimbingan berakhir dan tidak
+  dimundurkan melawan aturan geser ke berikutnya. Tanpa
+  migrasi/skema baru; data historis tidak diubah massal.
+- `APP_VERSION` v2.22 -> v2.23 satu sumber di `public/app.js`;
+  kunci versi test lama disesuaikan. Tanpa Playwright. Uji:
+  `node tools/test-v223.mjs` (Sabtu/Minggu/libur nasional/cuti
+  bersama/berantai, hari kerja biasa tidak geser, lintas bulan
+  + dedupe/tercatat, batas tgl_akhir, permukaan
+  Agenda/Beranda/Pembimbingan/Profil/kartu-orientasi, tercatat
+  tidak berubah, H-7 + deadline Litmas tidak berubah) + regresi
+  v222/v221/v220/v205. Hasil persis di laporan paket. Batas
+  jujur: belum tercek visual di HP Fayhsa; ceknya kaki kartu
+  v2.23, klien berjangkar tanggal libur tampil di hari kerja
+  berikutnya di Agenda/Beranda/Profil 360/Kartu dengan catatan
+  tanggal aslinya.
+
+## Definisi v2.24
+
+Permintaan Fayhsa 20 Des 2026 00:20 WIB: "terkait wajib lapor,
+jadwal wajib lapor berikutnya berdasarkan wajib lapor terakhir
+ya, kalo gada data wajib lapor terakhir ya dibuat berdasarkan
+tanggal register klien itu, terus bisa dibuatkan fitur reminder
+ke nomor hp klien untuk wajib lapor, kalo nomornya belum ada
+lanjut isi nomor hp klien tsb ke pk, atau kasih pilihan untuk
+di kirimkan ke penjamin, sesuaikan kalimat reminder untuk ke
+klien dan penjamin ya".
+
+- Dasar rantai jadwal wajib lapor turunan berubah dari jangkar
+  tunggal `tgl_mulai` (v2.23) menjadi berjenjang: (1) ada
+  kehadiran wajib lapor tercatat (jadwal Wajib Lapor status
+  Hadir) → berikutnya = Hadir terakhir + 1 bulan dan bulan
+  sesudahnya berantai dari tanggal itu; (2) belum ada Hadir →
+  berjangkar tanggal register bisnis klien berpresisi hari
+  (definisi v1.96: `tgl_daftar` → `tgl_terima` → registrasi
+  `tgl_diterima` terawal → Litmas masuk terawal → Pendampingan
+  terawal; bulan/tahun nomor register saja tidak cukup jadi
+  jangkar hari, tanggal impor/`created_at` tidak pernah
+  dipakai); (3) register pun kosong → jangkar lama `tgl_mulai`.
+  Kejadian sebelum `tgl_mulai` tidak dilahirkan. Geser hari
+  libur v2.23 (Sabtu/Minggu/libur nasional/cuti bersama →
+  hari kerja berikutnya berantai, satu tabel SKB), identitas
+  bulan tanggal asli, dedupe manual/catatan, tautan hasil, dan
+  batas `tgl_akhir` (geseran melewati akhir masa = tidak
+  dijadwalkan) berlaku persis seperti v2.23 untuk rantai baru
+  ini. Tercatat/manual tidak diubah massal.
+- Satu definisi kejadian `kejadianTurunanWajlap` + dasar
+  `dasarWajlapKlien`/`dasarWajlapMassal` untuk semua permukaan:
+  Agenda & Pengingat (judul menyebut dasar), Beranda/Jadwal
+  hari ini + hitungannya, Pembimbingan (`/api/jadwal-semua`),
+  Profil 360, wajib lapor berikutnya/modal tambah jadwal,
+  Kartu Pembimbingan + Orientasi cetak (teks dasar sama).
+  Berikutnya dasar tercatat yang sudah lewat dan belum
+  tertutup manual/catatan tetap jatuh tempo (pengingat
+  menyebut sudah lewat), tidak dilompati ke bulan sesudahnya;
+  dasar register/mulai berikutnya = kejadian pertama mulai
+  hari ini yang belum tertutup. Tidak Hadir tidak menutup
+  kejadian (laporan belum terjadi), sama dengan dedupe Agenda.
+- Pengingat WhatsApp wajib lapor: satu pintu aksi di Profil
+  360 tab Jadwal & Bimbingan (tempat jadwal berikutnya +
+  nomor HP/penjamin klien ini; Agenda/Pembimbingan tetap
+  daftar tanpa tombol dobel). Pilihan penerima nomor HP klien
+  atau penjamin aktif; kalimat berbeda penerima — ke klien
+  menyapa klien, ke penjamin menyapa penjamin + menyebut
+  klien yang dijamin + meminta mengingatkan/mendampingi;
+  keduanya memuat nama klien, tanggal wajib lapor berikutnya
+  (+ catatan geseran bila digeser, kalimat sudah-lewat bila
+  lewat), tempat Bapas dari config instansi, dan nama PK
+  penanggung jawab. Kirim lewat fungsi + log Fonnte existing
+  server-side (jenis log `WAJIB_LAPOR`, migrasi `migrateV224`
+  membangun ulang `pengingat_log` + kolom `klien_id`, baris
+  lama utuh, idempoten); token tetap tersamar hanya Admin TU,
+  WA penunjukan PK tidak berubah. Gagal/belum aktif dilaporkan
+  jujur (`ok:false` + status/alasan), tidak pura-pura
+  terkirim; tercatat di log pengingat + aktivitas klien +
+  audit tanpa nomor HP, dan nomor klien/penjamin tidak
+  disimpan di log (kirim ulang dari Profil 360, bukan daftar
+  log Admin/Registrasi).
+- Nomor HP klien kosong: form isi nomor di modal pengingat
+  yang sama, tersimpan lewat `PUT /api/klien/:id/no-hp`
+  existing (nomor lama jadi riwayat, nomor baru aktif), lalu
+  pengingat langsung dikirim. Penjamin belum ada/nomornya
+  kosong: keadaan jujur + arahan pintu penjamin existing
+  (tambah/ubah penjamin Bagian Registrasi di seksi Penjamin
+  Profil 360; tombolnya tampil hanya untuk yang berwenang),
+  nomor tidak dikarang dan hak penjamin tidak dilonggarkan.
+- Hak akses server sama pola update nomor HP existing: hanya
+  PK penanggung jawab pembimbingan klien Aktif Bimbingan ini
+  atau Bagian Registrasi/Admin TU yang bisa kirim pengingat/
+  isi nomor; Kepala baca-saja (403), PK lain 403, klien belum/
+  tidak lagi Aktif Bimbingan 409.
+- Tambahan Fayhsa 20 Des 2026 00:29 WIB: nomor HP penjamin
+  harus kelihatan di profil klien. Ringkasan Profil 360, seksi
+  Penjamin (kolom "No HP Penjamin"), dan cetak laporan kini
+  membaca satu sumber penjamin aktif (`penjaminProfilDari`:
+  penjamin aktif menang atas tertaut Litmas lama; data
+  sebagian Litmas hanya cadangan bila belum ada penjamin
+  aktif). Nomor kosong tampil jujur "Belum ada nomor" + jalan
+  isi lewat Ubah Penjamin existing untuk Bagian
+  Registrasi/Admin TU, selain itu arahan meminta Bagian
+  Registrasi; nomor tidak dikarang. Hak baca tidak berubah:
+  saringan profil server existing (PK caseload sendiri +
+  pejabat berwenang melihat, PK lain 403).
+- Tambahan Fayhsa 20 Des 2026 00:30 WIB: "ringkasan profil
+  klien dibagusin user friendly section warna ikon" + "yang
+  rapih ya". Tab Ringkasan Profil 360 menjadi section kartu
+  sejajar (Identitas navy, Penjamin emas, Perkara violet,
+  Program & Pembimbingan hijau, Tahapan Pidana biru) dengan
+  ikon inline SVG existing/baru sekeluarga, aksen tipis +
+  chip ikon lembut, spacing konsisten (gap/padding 16, HP
+  12 satu kolom), teks tidak sesak, gelap/terang memakai
+  token tema + aksen gelap per section, cetak tetap terang.
+  Hanya presentasi: data/API, status turunan + label
+  Aktif/Belum Aktif Bimbingan, dan hak akses tidak berubah;
+  Program/Periode hanya Aktif Bimbingan, section tahap yang
+  tidak berlaku tidak dirender; tanpa library/CDN baru, tanpa
+  nama file mentah.
+- Tambahan Fayhsa 20 Des 2026 00:35 WIB: "cetak laporan
+  klien foto ikut dicetak". Cetak Laporan Klien (Profil 360),
+  Kartu Pembimbingan, Dokumen Orientasi, Catatan Hasil
+  Bimbingan, dan Laporan Hasil Kunjungan Rumah kini
+  menyertakan foto klien proporsional (96-104px, object-fit
+  cover, bingkai emas) di kop/identitas; belum ada foto =
+  placeholder inisial + "Belum ada foto", tidak dikarang,
+  nama file mentah tidak tampil, cetak selalu terang dan
+  blok identitas tidak terpotong halaman. Kartu/Orientasi
+  server menempelkan foto data URL (mime gambar saja, jalur
+  uploads aman existing) supaya tampil juga sesudah unduh.
+  Surat resmi (pemanggilan/izin/BAP/penghentian) tetap tanpa
+  foto. Hak akses cetak existing tidak berubah (PK caseload
+  sendiri, Kepala baca-saja, PK lain 403).
+- `APP_VERSION` v2.23 -> v2.24 satu sumber di `public/app.js`;
+  kunci versi test lama disesuaikan. Tanpa Playwright. Uji:
+  `node tools/test-v224.mjs` (berikutnya dari Hadir terakhir
+  +1 bulan, fallback tanggal register lalu tgl_mulai, geser
+  libur tetap, batas tgl_akhir, permukaan
+  Agenda/Beranda/Pembimbingan/Profil/kartu konsisten,
+  pengingat ke klien + penjamin kalimat beda mock Fonnte,
+  nomor kosong → isi → kirim, penjamin kosong jujur, gagal
+  kirim jujur, PK lain/Kepala ditolak, audit/log tanpa nomor,
+  nomor penjamin tampil untuk yang berhak + kosong jujur +
+  foto cetak ada/placeholder/layout utuh +
+  PK lain 403, Ringkasan section/ikon/aksen + tahap tidak
+  berlaku tidak tampil + gelap/terang/HP markup, migrasi log
+  lama) + regresi v223/v222/v221/v220/v205. Hasil
+  persis di laporan paket. Batas jujur: belum tercek visual di
+  HP Fayhsa dan belum kirim WA asli; ceknya kaki kartu v2.24,
+  Profil 360 tab Jadwal klien Aktif Bimbingan → Kirim
+  Pengingat Wajib Lapor, tab Ringkasan section rapih +
+  nomor HP penjamin, gelap/terang dan HP/desktop.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

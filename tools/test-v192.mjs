@@ -27,7 +27,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.08';"));
+  && app.includes("const APP_VERSION = 'v2.24';"));
 cek('definisi v1.92 di AGENTS.md sesudah v1.91, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.92') > agents.indexOf('## Definisi v1.91')
   && agents.indexOf('## Definisi v1.92') < agents.indexOf('## Sebelum push')
@@ -70,7 +70,7 @@ cek('server: gerbang Sedang Dibimbing + PK penanggung jawab + kartu otomatis waj
   && srv.includes('if (!klienSedangDibimbing(k.id))')
   && srv.includes('pkPenanggungJawabPembimbinganV159(req.user, k)')
   && srv.includes('Kartu\n  // Pembimbingan OTOMATIS dari wajib lapor')
-  && srv.includes('barisKartuMap') && srv.includes('tanggalTurunanWajlap(k, dariKartu, sampaiKartu)'));
+  && srv.includes('barisKartuMap') && srv.includes('kejadianTurunanWajlap(k, dariKartu, sampaiKartu)'));
 
 // ---------- server sandbox ----------
 console.log('== Server sandbox ==');
