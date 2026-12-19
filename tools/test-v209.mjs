@@ -31,7 +31,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.10',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.10';"));
+  && app.includes("const APP_VERSION = 'v2.11';"));
 cek('definisi v2.09 di AGENTS.md sesudah v2.08, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.09') > agents.indexOf('## Definisi v2.08')
   && agents.indexOf('## Definisi v2.09') < agents.indexOf('## Sebelum push')
@@ -156,13 +156,13 @@ console.log('== Perilaku vm: tampil/hide overlay tak sinkron ==');
       matchMedia: () => ({ matches: false }),
       setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
       clearTimeout: () => {}, requestAnimationFrame: () => 1,
-      cancelAnimationFrame: () => {}, Date, console,
+      cancelAnimationFrame: () => {}, Date, console, tandaiMasukEksplisitV211: () => {},
     };
     vm.createContext(sandbox);
     vm.runInContext(kode + '\n;globalThis.__api={tampilkanLoadingSetelahLoginV206,hideLoadingOverlay,hidden:()=>LOADING_HIDDEN};', sandbox);
     return { els, timers, api: sandbox.__api };
   }
-  const A = jalankan(['gone']);
+  const A = jalankan(['gone','overlay-sesudah-login-v211']);
   A.api.tampilkanLoadingSetelahLoginV206();
   cek('vm tampil sesudah login: cap+hidden lepas+gone lepas',
     !A.els.loadingOverlay.kelas.has('gone')
@@ -178,7 +178,7 @@ console.log('== Perilaku vm: tampil/hide overlay tak sinkron ==');
     && !A.els.loadingOverlay.dataset.sengaja
     && A.api.hidden() === true);
   // Bendera mengira hilang tapi DOM tampil: hide tetap melepas.
-  const B = jalankan([]);
+  const B = jalankan(['overlay-sesudah-login-v211']);
   B.api.hideLoadingOverlay();
   cek('vm tak sinkron: DOM tampil dilepas walau bendera hilang',
     B.els.loadingOverlay.kelas.has('gone')
@@ -233,21 +233,21 @@ try {
   cek('halaman: tanpa elemen overlay, versi v2.10 tercetak server di kaki login',
     !halaman.includes('<div id="loadingOverlay"')
     && !halaman.includes('Memuat aplikasi...')
-    && halaman.includes('data-app-version aria-label="Versi aplikasi">v2.10</span>')
+    && halaman.includes('data-app-version aria-label="Versi aplikasi">v2.11</span>')
     && halaman.includes('id="lgUser"'));
   cek('halaman: semua aset awal berversi cap',
-    /style\.css\?v=\d+/.test(halaman) && /app\.js\?v=\d+/.test(halaman)
-    && /vendor\/dayjs\.min\.js\?v=\d+/.test(halaman)
-    && /vendor\/papaparse\.min\.js\?v=\d+/.test(halaman)
-    && /vendor\/fuse\.min\.mjs\?v=\d+/.test(halaman)
-    && /gedung-login\.jpg\?v=\d+/.test(halaman)
-    && /logo-mark-putih\.svg\?v=\d+/.test(halaman)
-    && /favicon\.svg\?v=\d+/.test(halaman));
+    /style\.css\?v=[0-9a-f]+/.test(halaman) && /app\.js\?v=[0-9a-f]+/.test(halaman)
+    && /vendor\/dayjs\.min\.js\?v=[0-9a-f]+/.test(halaman)
+    && /vendor\/papaparse\.min\.js\?v=[0-9a-f]+/.test(halaman)
+    && /vendor\/fuse\.min\.mjs\?v=[0-9a-f]+/.test(halaman)
+    && /gedung-login\.jpg\?v=[0-9a-f]+/.test(halaman)
+    && /logo-mark-putih\.svg\?v=[0-9a-f]+/.test(halaman)
+    && /favicon\.svg\?v=[0-9a-f]+/.test(halaman));
   cek('header index no-store',
     String(rHal.headers.get('cache-control') || '').includes('no-store'));
   const rApp = await fetch(sv.base + '/app.js?v=123');
   cek('app.js tersaji v2.10 + no-store',
-    (await rApp.text()).includes("const APP_VERSION = 'v2.10';")
+    (await rApp.text()).includes("const APP_VERSION = 'v2.11';")
     && String(rApp.headers.get('cache-control') || '').includes('no-store'));
   const rCss = await fetch(sv.base + '/style.css?v=123');
   cek('style.css no-store + tanpa gerbang form (v2.10)',
@@ -256,8 +256,8 @@ try {
   const rFallback = await fetch(sv.base + '/jalur-tak-dikenal');
   const fb = await rFallback.text();
   cek('fallback alamat tak dikenal: index berversi + tanpa token mentah',
-    rFallback.ok && /app\.js\?v=\d+/.test(fb)
-    && !fb.includes('{{INSTANSI') && fb.includes('v2.10'));
+    rFallback.ok && /app\.js\?v=[0-9a-f]+/.test(fb)
+    && !fb.includes('{{INSTANSI') && fb.includes('v2.11'));
   const rMe = await fetch(sv.base + '/api/me');
   cek('belum login: /api/me 401 (form login yang tampil)', rMe.status === 401);
   const rLogin = await fetch(sv.base + '/api/login', { method: 'POST',

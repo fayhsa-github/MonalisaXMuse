@@ -41,7 +41,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.10',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.10';"));
+  && app.includes("const APP_VERSION = 'v2.11';"));
 cek('definisi v2.06 di AGENTS.md sesudah v2.05, sebelum Sebelum push, menyebut permintaan Fayhsa',
   agents.indexOf('## Definisi v2.06') > agents.indexOf('## Definisi v2.05')
   && agents.indexOf('## Definisi v2.06') < agents.indexOf('## Sebelum push')
@@ -154,7 +154,7 @@ console.log('== Perilaku vm: alur buka page -> login -> aplikasi ==');
     };
   }
   function jalankan(reduced, loginTersembunyi) {
-    const ov = buatEl(['gone']);
+    const ov = buatEl(['gone','overlay-sesudah-login-v211']);
     const login = buatEl(loginTersembunyi
       ? ['auth-v8', 'hidden', 'anim-masuk-siap'] : ['auth-v8', 'anim-masuk-siap']);
     const timers = [];
@@ -178,7 +178,7 @@ console.log('== Perilaku vm: alur buka page -> login -> aplikasi ==');
       clearTimeout: () => {},
       cancelAnimationFrame: () => { rafBatal++; },
       requestAnimationFrame: () => { rafJalan++; return rafJalan; },
-      Date: { now: () => sekarang },
+      Date: { now: () => sekarang }, tandaiMasukEksplisitV211: () => {},
     };
     vm.createContext(sandbox);
     vm.runInContext(kode, sandbox);
@@ -367,10 +367,10 @@ try {
     !halaman.includes('<div id="loadingOverlay"')
     && !halaman.includes('loading-awal')
     && halaman.includes('id="lgUser"') && halaman.includes('id="loginBtn"')
-    && (halaman.match(/src="gedung-login\.jpg\?v=\d+"/g) || []).length === 2);
+    && (halaman.match(/src="gedung-login\.jpg\?v=[0-9a-f]+"/g) || []).length === 2);
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v2.10 + loading sesudah login satu pintu start()',
-    appSaji.includes("const APP_VERSION = 'v2.10';")
+    appSaji.includes("const APP_VERSION = 'v2.11';")
     && appSaji.includes('function tampilkanLoadingSetelahLoginV206()')
     && !appSaji.includes('initLoadingOverlay'));
   const cssSaji = await (await fetch(sv.base + '/style.css')).text();

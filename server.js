@@ -215,6 +215,15 @@ app.get('/config-instansi.js', (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.send(`window.INSTANSI = ${JSON.stringify(configInstansi.configPublik(INSTANSI))};\n`);
 });
+// v2.11 — pembaca versi aplikasi dari app.js di disk (satu
+// sumber APP_VERSION), dipakai penyaji index + log start.
+function versiAplikasiDiDiskV211() {
+  try {
+    const m = /const APP_VERSION = '([^']+)'/.exec(
+      fs.readFileSync(path.join(__dirname, 'public', 'app.js'), 'utf8'));
+    return m ? m[1] : '';
+  } catch (e) { return ''; }
+}
 function kirimIndexInstansi(req, res, next) {
   try {
     const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -222,11 +231,20 @@ function kirimIndexInstansi(req, res, next) {
     // v2.08 — URL aset utama berversi cap ubah berkas: sesudah
     // pull, index baru tidak pernah berpasangan dengan app.js/
     // style.css cache versi lama (campuran itu salah satu jalan
-    // overlay/form bisa nyangkut di perangkat). Cap dari mtime
-    // berkas di disk, berubah sendiri tiap versi baru ter-pull.
+    // overlay/form bisa nyangkut di perangkat).
+    // v2.11 — cap dari HASH ISI berkas, bukan mtime: mtime bisa
+    // sama untuk isi berbeda (salin/tar yang mempertahankan
+    // waktu berkas, pull dua versi berdekatan), dan URL cap yang
+    // sama membuat browser memakai aset cache lama di bawah
+    // index baru. Isi beda = cap beda, selalu — hash dihitung
+    // dari isi disk saat itu juga (aset awal total +-1,3 MB,
+    // ringan), tanpa cache per mtime yang bisa basi.
     const capAset = (nama) => {
-      try { return String(Math.floor(fs.statSync(path.join(__dirname, 'public', nama)).mtimeMs)); }
-      catch (e) { return '0'; }
+      try {
+        return crypto.createHash('sha1')
+          .update(fs.readFileSync(path.join(__dirname, 'public', nama)))
+          .digest('hex').slice(0, 12);
+      } catch (e) { return '0'; }
     };
     // v2.09 — SEMUA aset halaman awal berversi cap ubah berkas
     // (bukan hanya style/app): vendor, config, hari libur, foto
@@ -235,12 +253,7 @@ function kirimIndexInstansi(req, res, next) {
     // server di login + overlay (dari APP_VERSION app.js di
     // disk) supaya layar yang nyangkut pun menunjukkan versi
     // yang benar-benar tersaji di perangkat.
-    let versiAplikasi = '';
-    try {
-      const mVersi = /const APP_VERSION = '([^']+)'/.exec(
-        fs.readFileSync(path.join(__dirname, 'public', 'app.js'), 'utf8'));
-      if (mVersi) versiAplikasi = mVersi[1];
-    } catch (e) { /* versi kosong: app.js tetap mengisinya */ }
+    const versiAplikasi = versiAplikasiDiDiskV211();
     const asetBerversi = [
       ['href="style.css"', 'style.css'], ['src="app.js"', 'app.js'],
       ['src="vendor/dayjs.min.js"', 'vendor/dayjs.min.js'],
@@ -259,6 +272,8 @@ function kirimIndexInstansi(req, res, next) {
         pola.replace(/"$/, `?v=${cap}"`).replace(/'$/, `?v=${cap}'`));
     }
     if (versiAplikasi) {
+      html = html.replace('<html lang="id">',
+        `<html lang="id" data-versi-aplikasi="${esc(versiAplikasi)}">`);
       // v2.10 — overlay tidak ada di markup awal (dibuat dinamis
       // sesudah login, versi dari APP_VERSION); versi tercetak
       // server cukup di kaki kartu login/ganti password.
@@ -22438,12 +22453,29 @@ app.get('*', (req, res, next) => {
 });
 // v1.38 butir 1 — baris perbaikan tahap-akhir ambigu (idempotent).
 seedPerbaikanTahapAkhirV138();
-app.listen(PORT, () => {
-  console.log(`MONALISA berjalan di http://localhost:${PORT} — login awal: admin / admin123 (wajib ganti password)`);
+// v2.11 — log start menyebut versi yang benar-benar jalan +
+// galat port dipakai dijelaskan terang: akar "sudah pull tapi
+// layar lama masih tampil" yang paling masuk akal adalah
+// instance lama masih memegang port (server baru gagal start,
+// browser tetap dilayani kode lama dari folder/proses lama).
+// Pesan ini membuat keadaan itu terlihat di terminal, bukan
+// menyamar sebagai versi baru yang stuck.
+const serverHttpV211 = app.listen(PORT, () => {
+  console.log(`MONALISA ${versiAplikasiDiDiskV211() || ''} berjalan di http://localhost:${PORT} — login awal: admin / admin123 (wajib ganti password)`);
   if (MODE_SIMULASI) console.log(LABEL_MODE_SIMULASI + ' (MONALISA_MODE_SIMULASI=1)');
   // Khusus uji otomatis (NODE_ENV=test): jalankan sapu deadline sekali
   // saat start supaya dedupe sapu bisa diuji tanpa menunggu pukul 07:00.
   if (process.env.NODE_ENV === 'test' && process.env.FONNTE_SAPU_SEKARANG === '1') {
     sapuPengingatTenggat(hariIniLocal()).catch(e => console.log('v1.30 sapu uji dilewati:', e.message));
   }
+});
+serverHttpV211.on('error', (err) => {
+  if (err && err.code === 'EADDRINUSE') {
+    console.error(`MONALISA ${versiAplikasiDiDiskV211() || ''} TIDAK jalan: port ${PORT} sudah dipakai instance lain. `
+      + 'Browser masih dilayani instance lama itu (kode lama), bukan versi ini. '
+      + 'Tutup/stop server lama dulu, lalu jalankan lagi server ini.');
+  } else {
+    console.error('MONALISA gagal start:', err && err.message ? err.message : err);
+  }
+  process.exit(1);
 });

@@ -234,8 +234,16 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   kedip form (penanda perangkat `monalisa-sesi` menyembunyikan
   form sesaat selagi cek sesi, failsafe inline 0,8 detik;
   penanda dihapus saat logout/sesi berakhir). Aset halaman
-  awal berversi cap + no-store; versi tercetak server di kaki
-  kartu login.
+  awal berversi cap hash isi + no-store; versi tercetak
+  server di kaki kartu login + overlay sesudah login.
+  Campuran versi lama (cache/tab/instance lama) sembuh
+  sendiri: penjaga inline <head> membuang overlay apa pun
+  tanpa aksi Masuk eksplisit, CSS hanya menampilkan overlay
+  berlabel sesudah-login, app.js membuang overlay/gerbang
+  asing saat boot; overlay tanpa nomor versi = bukan versi
+  ini (versi overlay ada sejak v2.09). Log start server
+  menyebut versi; port dipakai instance lama = pesan terang
+  bahwa versi baru TIDAK jalan.
 - Skeleton per section mengikuti bentuk halamannya dan hilang
   seketika data tampil — tidak pernah loading di atas data yang
   sudah muncul. Sidebar HP di atas kartu/dropdown, footer

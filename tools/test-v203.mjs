@@ -38,7 +38,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.10';"));
+  && app.includes("const APP_VERSION = 'v2.11';"));
 cek('definisi v2.03 di AGENTS.md sesudah v2.02, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.03') > agents.indexOf('## Definisi v2.02')
   && agents.indexOf('## Definisi v2.03') < agents.indexOf('## Sebelum push')
@@ -135,7 +135,7 @@ cek('reduced-motion overlay loading statis (CSS existing)',
   cek('blok overlay loading ketemu untuk uji vm', awal > -1 && akhir > awal);
   const kode = app.slice(awal, akhir);
   function jalankanLoading(reduced) {
-    const kelasOv = new Set(['gone']); // v2.06 mulai tidak tampil
+    const kelasOv = new Set(['gone','overlay-sesudah-login-v211']); // v2.06 mulai tidak tampil
     const ov = { offsetWidth: 100, classList: { add: (...k) => k.forEach(x => kelasOv.add(x)), remove: (...k) => k.forEach(x => kelasOv.delete(x)), contains: k => kelasOv.has(k) } };
     const timers = [];
     let sekarang = 100000;
@@ -147,7 +147,7 @@ cek('reduced-motion overlay loading statis (CSS existing)',
       matchMedia: () => ({ matches: reduced }),
       setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
       clearTimeout: () => {}, cancelAnimationFrame: () => {}, requestAnimationFrame: () => 0,
-      Date: { now: () => sekarang },
+      Date: { now: () => sekarang }, tandaiMasukEksplisitV211: () => {},
     };
     vm.createContext(sandbox);
     vm.runInContext(kode, sandbox);
@@ -231,13 +231,13 @@ try {
   const halaman = await (await fetch(sv.base + '/')).text();
   cek('halaman tersaji: logo tanpa cincin, gedung + kutipan PASTI, tanpa overlay selamat datang',
     !halaman.includes('cincin-logo')
-    && (halaman.match(/<div class="logo-chip"><img src="logo-mark-putih\.svg\?v=\d+"/g) || []).length === 2
-    && (halaman.match(/src="gedung-login\.jpg\?v=\d+"/g) || []).length === 2
+    && (halaman.match(/<div class="logo-chip"><img src="logo-mark-putih\.svg\?v=[0-9a-f]+"/g) || []).length === 2
+    && (halaman.match(/src="gedung-login\.jpg\?v=[0-9a-f]+"/g) || []).length === 2
     && !halaman.includes('Selamat datang di MONALISA')
     && !halaman.includes('masuk-overlay'));
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v2.03',
-    appSaji.includes("const APP_VERSION = 'v2.10';"));
+    appSaji.includes("const APP_VERSION = 'v2.11';"));
   const cssSaji = await (await fetch(sv.base + '/style.css')).text();
   cek('style.css tersaji napas logo loop + kilau loop + reduced-motion, tanpa cincin',
     cssSaji.includes('@keyframes logoNapasV203')

@@ -42,7 +42,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.04',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.10';"));
+  && app.includes("const APP_VERSION = 'v2.11';"));
 cek('definisi v2.04 di AGENTS.md sesudah v2.03, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.04') > agents.indexOf('## Definisi v2.03')
   && agents.indexOf('## Definisi v2.04') < agents.indexOf('## Sebelum push')
@@ -141,7 +141,7 @@ console.log('== Perilaku vm: login langsung, overlay hanya sesudah login (v2.06)
     };
   }
   function jalankan(reduced, loginTersembunyi) {
-    const ov = buatEl(['gone']); // v2.06 mulai tidak tampil
+    const ov = buatEl(['gone','overlay-sesudah-login-v211']); // v2.06 mulai tidak tampil
     const login = buatEl(loginTersembunyi
       ? ['auth-v8', 'hidden', 'anim-masuk-siap'] : ['auth-v8', 'anim-masuk-siap']);
     const timers = [];
@@ -156,7 +156,7 @@ console.log('== Perilaku vm: login langsung, overlay hanya sesudah login (v2.06)
       matchMedia: () => ({ matches: reduced }),
       setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
       clearTimeout: () => {}, cancelAnimationFrame: () => {}, requestAnimationFrame: () => 0,
-      Date: { now: () => sekarang },
+      Date: { now: () => sekarang }, tandaiMasukEksplisitV211: () => {},
     };
     vm.createContext(sandbox);
     vm.runInContext(kode, sandbox);
@@ -428,11 +428,11 @@ try {
   cek('halaman tersaji: kedua shell siap-animasi, gedung + kutipan PASTI, tanpa selamat datang',
     halaman.includes('<section id="loginView" class="auth-v8 anim-masuk-jalan">')
     && halaman.includes('<section id="changePwView" class="auth-v8 hidden">')
-    && (halaman.match(/src="gedung-login\.jpg\?v=\d+"/g) || []).length === 2
+    && (halaman.match(/src="gedung-login\.jpg\?v=[0-9a-f]+"/g) || []).length === 2
     && !halaman.includes('Selamat datang di MONALISA'));
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v2.06 + pemicu putar login langsung (tanpa loading awal)',
-    appSaji.includes("const APP_VERSION = 'v2.10';")
+    appSaji.includes("const APP_VERSION = 'v2.11';")
     && appSaji.includes('function tampilkanLoadingSetelahLoginV206()')
     && !appSaji.includes('putarAnimasiMasukAuthTerlihatV204'));
   const cssSaji = await (await fetch(sv.base + '/style.css')).text();

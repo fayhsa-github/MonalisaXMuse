@@ -33,7 +33,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.10',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.10';"));
+  && app.includes("const APP_VERSION = 'v2.11';"));
 cek('definisi v2.10 di arsip sesudah v2.09, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.10') > agents.indexOf('## Definisi v2.09')
   && agents.indexOf('## Definisi v2.10') < agents.indexOf('## Sebelum push')
@@ -132,7 +132,7 @@ console.log('== Perilaku vm: overlay dinamis lahir + dibuang ==');
       setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
       clearTimeout: () => {}, requestAnimationFrame: () => 1,
       cancelAnimationFrame: () => {}, Date, console,
-      esc: s => String(s ?? ''), APP_VERSION: 'v2.10',
+      esc: s => String(s ?? ''), APP_VERSION: 'v2.10', tandaiMasukEksplisitV211: () => {},
       INST: { nama_singkat: 'Bapas Contoh', logo: null },
     };
     vm.createContext(sandbox);
@@ -273,20 +273,20 @@ try {
     !halaman.includes('<div id="loadingOverlay"')
     && !halaman.includes('Memuat aplikasi...')
     && halaman.includes('<section id="loginView" class="auth-v8 anim-masuk-jalan">')
-    && halaman.includes('data-app-version aria-label="Versi aplikasi">v2.10</span>')
+    && halaman.includes('data-app-version aria-label="Versi aplikasi">v2.11</span>')
     && halaman.includes('id="lgUser"'));
   cek('halaman: aset awal berversi cap + header no-store',
-    /style\.css\?v=\d+/.test(halaman) && /app\.js\?v=\d+/.test(halaman)
+    /style\.css\?v=[0-9a-f]+/.test(halaman) && /app\.js\?v=[0-9a-f]+/.test(halaman)
     && String(rHal.headers.get('cache-control') || '').includes('no-store'));
   const rApp = await fetch(sv.base + '/app.js?v=123');
   cek('app.js tersaji v2.10 + overlay dinamis + no-store',
-    (await rApp.text()).includes("const APP_VERSION = 'v2.10';")
+    (await rApp.text()).includes("const APP_VERSION = 'v2.11';")
     && String(rApp.headers.get('cache-control') || '').includes('no-store'));
   const rFallback = await fetch(sv.base + '/jalur-tak-dikenal');
   const fb = await rFallback.text();
   cek('fallback: index sama tanpa elemen loading + v2.10',
     rFallback.ok && !fb.includes('<div id="loadingOverlay"')
-    && !fb.includes('{{INSTANSI') && fb.includes('v2.10'));
+    && !fb.includes('{{INSTANSI') && fb.includes('v2.11'));
   const rMe = await fetch(sv.base + '/api/me');
   cek('belum login: /api/me 401 (form login yang tampil)', rMe.status === 401);
   const rLogin = await fetch(sv.base + '/api/login', { method: 'POST',

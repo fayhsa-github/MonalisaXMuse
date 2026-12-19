@@ -6291,6 +6291,82 @@ dihidupkan. Perbaikan sempit boot/login/loading saja:
   kaki kartu login adalah bukti perangkat sudah pull +
   restart + hard refresh versi ini.
 
+## Definisi v2.11 — Loading Awal dari Versi Lama Tidak Bisa Menahan Form Login (APP_VERSION v2.11)
+Fayhsa 19 Des 2026 09:27 WIB sesudah pull v2.10: layar biru
+logo MONALISA "Memuat aplikasi..." tanpa nomor versi terlihat,
+stuck, tidak pernah sampai form login. Alur yang diminta
+persis: masuk login page dengan animasi transisi, sesudah
+login loading page, lalu aplikasi. Diagnosis jujur: overlay
+v2.10 dibuat dinamis hanya sesudah Masuk eksplisit dan selalu
+mencetak APP_VERSION, dan markup awal v2.10 tidak punya
+elemen overlay sama sekali — jadi layar tanpa versi itu
+bukan v2.10 utuh, melainkan overlay markup versi lama
+(nomor versi di overlay baru ada sejak v2.09; CSS lepas
+sendiri baru sejak v2.07) yang tersaji lewat salah satu
+jalur campuran: index/CSS lama berpasangan app.js baru
+(boot belum login v2.10 tidak pernah membuang elemen overlay
+asing yang sudah ada di markup lama — celah nyata yang
+ditemukan di audit ini), index baru berpasangan app.js/CSS
+lama, tab/bfcache snapshot lama, cache lama utuh, atau
+instance lama masih memegang port/folder lain sehingga
+server baru gagal start dan browser tetap dilayani kode
+lama. Tidak ada service worker/manifest/PWA di repo.
+Perbaikan sempit boot/login/loading saja, berlapis supaya
+campuran apa pun sembuh sendiri dan loading awal mustahil
+tampil sebelum aksi Masuk eksplisit:
+- **Penjaga inline <head>** (sebelum CSS + semua script):
+  overlay apa pun yang muncul tanpa submit form login/ganti
+  password eksplisit di halaman itu langsung dibuang
+  (MutationObserver + interval 200ms 60 detik pertama +
+  pageshow bfcache), gerbang form lama `.anim-masuk-siap`
+  dilepas, form yang tersembunyi di belakang overlay asing
+  ditampilkan lagi, penyembunyian penanda sesi dibatasi
+  total 0,8 detik sejak <head>.
+- **CSS**: hanya overlay berlabel
+  `.overlay-sesudah-login-v211` (dibuat app.js sesudah Masuk)
+  yang boleh tampil; elemen overlay markup lama tanpa label
+  itu `display:none` bahkan sebelum JavaScript jalan.
+  Nomor versi overlay + kaki login dibuat lebih terbaca.
+- **app.js**: begitu jalan, overlay/gerbang asing dibuang
+  sebelum apa pun; boot belum login membuang lagi overlay
+  yang muncul selagi cek sesi; elemen asing tidak dipakai
+  ulang saat overlay sah dibuat (selalu segar + versi
+  tercetak); bendera Masuk eksplisit direset saat login
+  gagal/ganti password wajib/logout/sesi berakhir/overlay
+  selesai, supaya penjaga aktif lagi di form login.
+- **Server**: cap aset halaman awal dari hash isi berkas
+  (bukan mtime yang bisa sama untuk isi beda), versi
+  tercetak server di kaki login + atribut
+  `data-versi-aplikasi`, log start menyebut versi yang
+  benar-benar jalan, dan port yang masih dipegang instance
+  lama menghasilkan pesan terang bahwa versi ini TIDAK
+  jalan dan browser masih dilayani instance lama.
+Keputusan Fayhsa utuh: langsung login page beranimasi
+(gedung cinematic pan MIGRASI, kutipan PASTI utuh, logo asli
+tanpa bentuk tambahan di-loop, kilau tombol Masuk di-loop,
+tanpa transisi selamat datang), loading beranimasi minimum
+3,4 dtk hanya sesudah login/ganti password eksplisit, lalu
+aplikasi; skeleton menu v2.05 + spesimen TTD v2.08 utuh;
+Pernyataan Kesanggupan tetap hilang; fitur/role/API/skema/
+data tidak berubah. Batas jujur: bila perangkat menyajikan
+versi lama UTUH (instance/folder lama yang belum ter-pull,
+tab snapshot lama yang tidak pernah memuat ulang), kode
+v2.11 tidak berjalan di sana dan tidak bisa memperbaikinya
+dari jauh — buktinya overlay tanpa nomor versi / kaki login
+bukan v2.11; obatnya stop instance lama, pull di folder
+yang sama dengan yang dijalankan, restart (log harus
+menyebut v2.11), tutup tab lama + hard refresh.
+`APP_VERSION` v2.10 -> v2.11 satu sumber. Tanpa Playwright,
+tanpa dependensi baru.
+- Uji: `node tools/test-v211.mjs` (statis + vm campuran
+  versi: overlay asing dibuang penjaga/app.js/CSS, overlay
+  sah sesudah Masuk tampil + versi + dibuang sesudahnya,
+  bfcache, server sandbox cap hash isi berubah saat isi
+  berubah, versi tercetak, login/sesi/logout, port dipakai
+  instance lain = pesan terang + exit). Hasil persis di
+  laporan paket; regresi relevan + kunci APP_VERSION test
+  lama disesuaikan.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

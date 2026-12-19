@@ -2,7 +2,34 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.10';
+const APP_VERSION = 'v2.11';
+/* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
+   dari campuran cache/tab/instance lama) begitu app.js jalan,
+   sebelum apa pun: dulu boot belum login tidak pernah membuang
+   elemen #loadingOverlay yang sudah ada di markup lama, jadi
+   index/CSS lama + app.js baru bisa stuck di layar biru
+   "Memuat aplikasi..." tanpa versi dan tidak pernah sampai
+   form login. Overlay sah hanya lahir sesudah Masuk eksplisit
+   (kelas overlay-sesudah-login-v211, dibuat di bawah); yang
+   sudah ada saat boot pasti asing dan dibuang. Gerbang form
+   lama .anim-masuk-siap ikut dilepas supaya form login
+   tampil beranimasi. Penjaga <head> index.html v2.11 menjaga
+   jalur yang sama sebelum app.js termuat. */
+function bersihkanOverlayAsingV211() {
+  try {
+    const ov = document.getElementById('loadingOverlay');
+    if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
+    const login = document.getElementById('loginView');
+    if (login && login.classList && login.classList.contains('anim-masuk-siap')) {
+      login.classList.remove('anim-masuk-siap');
+      login.classList.add('anim-masuk-jalan');
+    }
+  } catch (e) { /* penjaga head + CSS tetap menjaga */ }
+}
+bersihkanOverlayAsingV211();
+function tandaiMasukEksplisitV211(sah) {
+  try { window.__monalisaMasukEksplisitV211 = !!sah; } catch (e) {}
+}
 /* v1.88 — Mode gelap/terang. Pilihan tersimpan per perangkat/browser
    (localStorage 'monalisa-tema'); belum pernah memilih = ikut
    preferensi sistem, termasuk bila sistem berubah selagi aplikasi
@@ -364,6 +391,7 @@ function sesiBerakhirKeLogin(pesan) {
       && loginKini && !loginKini.classList.contains('hidden')
       && !overlayKini) return; // v2.10 overlay hanya ada sesudah login eksplisit; tidak ada elemen = bersih
   AUTH_SEQ_V207++;
+  tandaiMasukEksplisitV211(false); // v2.11 penjaga overlay aktif lagi di form login
   tandaiSesiMungkinAktifV210(false); // v2.10 login berikutnya tampil langsung
   ME = null;
   try { history.replaceState(null, '', '#/'); } catch (e) {}
@@ -850,9 +878,9 @@ async function login() {
     AUTH_SEQ_V207++; // v2.07 login manual membatalkan cek sesi boot yang masih berjalan
     ME = d.user;
     tandaiSesiMungkinAktifV210(true); lepasSembunyiLoginV210(); // v2.10
-    if (ME.must_change_password) { $('#loginView').classList.add('hidden'); $('#changePwView').classList.remove('hidden'); putarAnimasiMasukAuthV204($('#changePwView')); } // v2.06 tanpa loading sebelum masuk aplikasi
+    if (ME.must_change_password) { tandaiMasukEksplisitV211(false); $('#loginView').classList.add('hidden'); $('#changePwView').classList.remove('hidden'); putarAnimasiMasukAuthV204($('#changePwView')); } // v2.06 tanpa loading sebelum masuk aplikasi; v2.11 overlay baru sah sesudah ganti password eksplisit
     else start(true); // v2.08 overlay hanya sesudah login eksplisit
-  } catch (e) { $('#loginMsg').innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; goyangKartuLoginV202(); }
+  } catch (e) { tandaiMasukEksplisitV211(false); $('#loginMsg').innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; goyangKartuLoginV202(); } // v2.11 login gagal: penjaga overlay aktif lagi
   finally { if (btn) { btn.disabled = false; btn.innerHTML = 'Masuk Aplikasi ' + PANAH_LOGIN_V190; } }
 }
 // v2.02 — goyang halus kartu login saat login gagal (preview animasi
@@ -891,10 +919,11 @@ async function changePw() {
     AUTH_SEQ_V207++; // v2.07
     ME.must_change_password = false; $('#changePwView').classList.add('hidden'); start(true); // v2.08 masuk aplikasi sesudah ganti password = sesudah login
     toast('Password berhasil diganti. Selamat datang, ' + ME.nama + '!');
-  } catch (e) { $('#pwMsg').innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; }
+  } catch (e) { tandaiMasukEksplisitV211(false); $('#pwMsg').innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; } // v2.11
 }
 async function logout() {
   AUTH_SEQ_V207++; // v2.07
+  tandaiMasukEksplisitV211(false); // v2.11
   tandaiSesiMungkinAktifV210(false); // v2.10 sesudah reload form login tampil langsung
   try { hideLoadingOverlay(true); } catch (e) { /* overlay dilepas reload di bawah */ }
   // v2.07 — logout tidak menggantung selamanya bila fetch
@@ -9328,6 +9357,7 @@ function buatOverlayLoadingV210() {
   try {
     const ov = document.createElement('div');
     ov.id = 'loadingOverlay';
+    ov.className = 'overlay-sesudah-login-v211'; // v2.11 satu-satunya overlay yang boleh tampil (CSS membuang yang tanpa kelas ini)
     ov.setAttribute('role', 'status');
     ov.setAttribute('aria-label', 'Memuat MONALISA');
     const logo = (typeof INST !== 'undefined' && INST && INST.logo) || 'logo-mark-putih.svg';
@@ -9346,7 +9376,15 @@ function buatOverlayLoadingV210() {
   } catch (e) { return null; }
 }
 function tampilkanLoadingSetelahLoginV206() {
+  tandaiMasukEksplisitV211(true); // v2.11 aksi Masuk eksplisit: penjaga head mengizinkan overlay ini
   let ov = document.getElementById('loadingOverlay');
+  // v2.11 — elemen asing tanpa kelas sah (markup versi lama)
+  // tidak dipakai ulang: dibuang, overlay sah dibuat segar
+  // lengkap dengan nomor versi tercetak.
+  if (ov && !(ov.classList && ov.classList.contains('overlay-sesudah-login-v211'))) {
+    if (ov.parentNode) ov.parentNode.removeChild(ov);
+    ov = null;
+  }
   if (!ov) ov = buatOverlayLoadingV210(); // v2.10 lahir hanya sesudah login eksplisit
   if (!ov) { LOADING_HIDDEN = true; return; }
   // v2.09 — sudah tampil sah (cap sengaja segar) = tidak restart;
@@ -9433,6 +9471,7 @@ function hideLoadingOverlay(paksa) {
     ov.classList.add('hide', 'gone');
     try { ov.hidden = true; if (ov.style) ov.style.display = 'none'; } catch (e) {}
     if (ov.parentNode) ov.parentNode.removeChild(ov);
+    tandaiMasukEksplisitV211(false); // v2.11 overlay selesai: penjaga aktif lagi
   };
   if (paksa) { buangOverlayV210(); return; }
   ov.classList.add('hide');
@@ -9583,9 +9622,10 @@ try { mulaiPanGedungLoginV190(); } catch (e) { /* v2.09 pan gedung gagal tidak m
     if (!d || !d.user) throw new Error('Sesi tidak terbaca');
     ME = d.user;
     tandaiSesiMungkinAktifV210(true);
-    if (ME.must_change_password) { lepasSembunyiLoginV210(); $('#loginView').classList.add('hidden'); $('#changePwView').classList.remove('hidden'); putarAnimasiMasukAuthV204($('#changePwView')); } // v2.06 tanpa loading sebelum masuk aplikasi
+    if (ME.must_change_password) { tandaiMasukEksplisitV211(false); lepasSembunyiLoginV210(); $('#loginView').classList.add('hidden'); $('#changePwView').classList.remove('hidden'); putarAnimasiMasukAuthV204($('#changePwView')); } // v2.06 tanpa loading sebelum masuk aplikasi
     else start(); // v2.08 sesi aktif: langsung aplikasi, TANPA overlay loading awal
   } catch (e) { /* tetap di halaman login, sudah tampil langsung */
+    bersihkanOverlayAsingV211(); // v2.11 overlay asing yang muncul selagi cek sesi tidak menahan form
     if (!ME && seqBootV207 === AUTH_SEQ_V207) {
       const sempatSembunyi = document.documentElement.classList.contains('sesi-mungkin-aktif');
       tandaiSesiMungkinAktifV210(false);

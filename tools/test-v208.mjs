@@ -35,7 +35,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.10',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.10';"));
+  && app.includes("const APP_VERSION = 'v2.11';"));
 cek('definisi v2.08 di AGENTS.md sesudah v2.07, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.08') > agents.indexOf('## Definisi v2.07')
   && agents.indexOf('## Definisi v2.08') < agents.indexOf('## Sebelum push')
@@ -236,7 +236,7 @@ try {
   const halaman = await (await fetch(sv.base + '/')).text();
   cek('halaman tersaji: tanpa elemen overlay + aset berversi + failsafe inline',
     !halaman.includes('<div id="loadingOverlay"')
-    && /style\.css\?v=\d+/.test(halaman) && /app\.js\?v=\d+/.test(halaman)
+    && /style\.css\?v=[0-9a-f]+/.test(halaman) && /app\.js\?v=[0-9a-f]+/.test(halaman)
     && halaman.includes('failsafe boot inline')
     && halaman.includes('id="lgUser"'));
   const admin = await login(sv.base, 'admin', 'admin123');

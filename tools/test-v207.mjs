@@ -36,7 +36,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.10 (kunci versi disesuaikan v2.10)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.10';"));
+  && app.includes("const APP_VERSION = 'v2.11';"));
 cek('definisi v2.07 di AGENTS.md sesudah v2.06, sebelum Sebelum push, akar masalah tertulis',
   agents.indexOf('## Definisi v2.07') > agents.indexOf('## Definisi v2.06')
   && agents.indexOf('## Definisi v2.07') < agents.indexOf('## Sebelum push')
@@ -204,7 +204,7 @@ console.log('== Perilaku vm: overlay + gerbang auth tahan galat ==');
     }, querySelector: () => { if (kartuMelempar) throw new Error('kartu rusak'); return null; } };
   }
   function jalankan(opts = {}) {
-    const ov = buatEl(['gone']);
+    const ov = buatEl(['gone','overlay-sesudah-login-v211']);
     const login = buatEl(['auth-v8', 'anim-masuk-siap'], opts.kartuMelempar);
     const timers = [];
     let sekarang = 100000;
@@ -221,7 +221,7 @@ console.log('== Perilaku vm: overlay + gerbang auth tahan galat ==');
       clearTimeout: () => {},
       cancelAnimationFrame: () => {},
       requestAnimationFrame: () => 1,
-      Date: { now: () => sekarang },
+      Date: { now: () => sekarang }, tandaiMasukEksplisitV211: () => {},
     };
     vm.createContext(sandbox);
     vm.runInContext(kode, sandbox);
@@ -353,7 +353,7 @@ try {
     && halaman.includes('id="lgUser"') && halaman.includes('id="loginBtn"'));
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v2.10 + timeout api + token boot',
-    appSaji.includes("const APP_VERSION = 'v2.10';")
+    appSaji.includes("const APP_VERSION = 'v2.11';")
     && appSaji.includes('AUTH_SEQ_V207') && appSaji.includes('timeoutMs'));
   const cssSaji = await (await fetch(sv.base + '/style.css')).text();
   cek('style.css tersaji: tanpa gerbang form + lepas overlay CSS',
