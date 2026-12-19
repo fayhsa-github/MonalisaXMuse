@@ -6781,6 +6781,147 @@ data/peran. `APP_VERSION` v2.15 -> v2.16 satu sumber di
   kartu v2.18, gambar TTD pakai jari di Profil Saya =
   halaman/modal diam, goresan mengikuti jari sampai lepas.
 
+## Definisi v2.19
+- Agenda & Pengingat menampilkan "Menunggu Upload Laporan
+  Bertandatangan" untuk sidang data lalu (screenshot Fayhsa
+  19 Des 2026 18:01-18:03 WIB: Sidang TPP-2026-11-19-85,
+  17 peserta, "Tanpa klien terkait", status Lewat) padahal di
+  Tugas Saya tidak muncul dan detail Sidang TPP tidak punya
+  pintu upload — pengingat yang tidak bisa diselesaikan di
+  mana pun. Akar: MENUNGGU_FINALISASI_SQL menghitung peserta
+  diputuskan yang finalisasinya belum SELESAI tanpa syarat
+  tugas tertaut; dipakai Agenda (item level sidang, klien null)
+  dan hitungan Beranda.
+- Satu definisi menunggu finalisasi per peserta
+  (menungguFinalisasiPesertaSQL) untuk Agenda + Beranda:
+  peserta diputuskan, finalisasi belum SELESAI, DAN Litmas-nya
+  punya tugas_pk tertaut (episode aktif, helper
+  litmasPunyaTugasSQL). Historis pasif tanpa tugas tertaut
+  dianggap selesai turunan: tidak masuk Agenda, tidak dihitung
+  Beranda. Tanpa ubah/hapus data massal, tanpa pintu upload
+  baru di Sidang TPP, gerbang finalisasi existing tidak diubah.
+- Item Agenda finalisasi per peserta/klien dalam scope
+  pengguna (scopeMenungguFinalisasiV219): nama klien tampil,
+  judul menyebut sidang + penyelesaiannya di Tugas Saya. PK
+  hanya peserta yang tugasnya milik dia (klik ke Tugas Saya,
+  pintu Pengiriman Srikandi sebenarnya); peran non-PK sesuai
+  scope existing (Kasi/Kasubsi per kategori, Kepala/Admin TU
+  semua), klik ke detail Sidang TPP baca-saja, judul menyebut
+  PK pemilik tugas. Filter PK Agenda menyaring pemilik tugas.
+  Batas Agenda 30 hari lalu untuk item ini dihapus supaya
+  pekerjaan bertugas belum selesai tidak hilang selagi Beranda
+  masih menghitungnya.
+- Beranda: hitungan per peserta/laporan (nama field
+  sidangMenungguFinalisasi dipertahankan), label "Laporan
+  menunggu pengiriman Srikandi"; kartu PK tombolnya ke Tugas
+  Saya, kartu pejabat tetap Buka Sidang. Sapuan: definisi lama
+  hanya dipakai Agenda + Beranda; Monitoring tahap FINALISASI
+  sudah khusus alur bertugas terdaftar, tidak berubah.
+  `APP_VERSION` v2.18 -> v2.19 satu sumber di `public/app.js`.
+  Tanpa Playwright, tanpa skema/dependensi baru.
+- Uji: `node tools/test-v219.mjs` (historis pasif tanpa tugas
+  tidak masuk Agenda/hitungan, peserta bertugas muncul per
+  klien + hitungan naik, finalisasi SELESAI menghilangkan
+  item, scope PK lain tidak melihat caseload PK pemilik,
+  klik PK/pejabat) + regresi v218/v217/v189. Hasil persis di
+  laporan paket. Batas jujur: belum tercek visual di HP
+  Fayhsa; ceknya kaki kartu v2.19, Agenda tidak lagi
+  menampilkan sidang data lalu tanpa tugas, peserta bertugas
+  tetap muncul dan klik PK ke Tugas Saya.
+
+- Bagian status turunan + crop foto klien (paket v2.19 yang sama):
+- Laporan Fayhsa 19 Des 2026: Profil Klien 360 Riwayat
+  Kedudukan Hukum menampilkan "Pembimbingan — PB — Pembebasan
+  Bersyarat" badge "Berjalan" padahal hasil Sidang TPP peserta
+  itu Ditolak. Kata Fayhsa: kalau hasil sidang ditolak,
+  pembimbingannya bukan berjalan tapi tidak aktif; kalau Litmas
+  disetujui tapi baru Litmas saja dan belum didaftarkan sebagai
+  klien pembimbingan, statusnya belum aktif. Tambahannya:
+  "berlaku ke semua".
+- Akar: (1) badge kedudukan di app.js jatuh ke "Berjalan" untuk
+  setiap kedudukan berstatus tersimpan Aktif milik klien yang
+  keaktifannya bukan aktif; (2) turunan server tidak membaca
+  keputusan Sidang TPP sama sekali — noreg lama berkode
+  PB/CB/CMB + kedudukan episode Aktif bertanggal membuat klien
+  Aktif Bimbingan walau usulan terkait Ditolak; (3) Monitoring
+  melabeli layanan pembimbingan Aktif "Berjalan" tanpa cek
+  penolakan/registrasi.
+- Aturan turunan satu sumber server
+  (episodeDitolakV219SQL/episodePembimbinganSahSQL, cermin JS
+  episodeDitolakV219/labelKedudukanPembimbinganV219; app.js
+  hanya menampilkan label server): berlaku SEMUA klien/episode
+  (data baru maupun historis/impor), semua program
+  pembimbingan, Anak dan Dewasa, semua peran yang melihat,
+  semua tahun — tanpa pengecualian per menu/peran/tahun,
+  tanpa ubah/hapus data historis massal (murni turunan).
+  Terkait = peserta Sidang TPP klien yang sama berprogram sama
+  (jenis_usulan/jenis Litmas = program kedudukan) atau tertaut
+  alur episode yang sama; keputusan izin/pencabutan berjenis
+  lain tidak menyentuh pembimbingan berjalan. Ditolak terkait
+  = episode tidak Berjalan, tidak Aktif Bimbingan, tidak
+  pernah-dibimbing (sendirian), badge "Tidak Aktif", status
+  klien Belum Aktif Bimbingan (atau Bebas Murni/Berakhir bila
+  ekspirasi lewat menurut aturan existing). Litmas disetujui
+  (anev Layak/Sidang TPP Disetujui) tanpa registrasi
+  pembimbingan ber-SK reintegrasi/penetapan hakim = Belum Aktif
+  Bimbingan, badge kedudukan "Belum Aktif". Klien terdaftar sah
+  (noreg lama berkode pembimbingan data lama, atau registrasi
+  SELESAI berdasar hukum tertaut kedudukan) yang masa
+  bimbingannya belum berakhir tetap Aktif Bimbingan/Berjalan —
+  tanpa penolakan terkait tidak ada yang berubah. Penolakan
+  hanya menonaktifkan episode terkait: Disetujui terkait
+  sesudah penolakan atau registrasi pembimbingan sah
+  ber-SK/penetapan sesudah penolakan (dasar hukum tertaut
+  kedudukan episode itu) menghidupkan episode lagi, episode
+  baru sah sesudah penolakan lama bisa aktif lagi;
+  residivis/arsip/Bebas Murni turunan existing tidak rusak
+  (episode ditolak bukan "aktif lagi" residivis ganda).
+- Sapuan satu sumber: Profil Klien 360 (badge status, Riwayat
+  Kedudukan Hukum, Orientasi/Kartu + Periode/Program hanya
+  Aktif), Daftar Klien + filter/badge, Beranda hitungan,
+  Monitoring (status layanan Tidak Aktif/Belum Aktif) +
+  Laporan & Statistik, Agenda & Pengingat (wajib lapor turunan
+  tidak lahir dari pembimbingan ditolak/belum terdaftar),
+  picker konteks terdaftar_pembimbingan (pembimbingan/
+  pengawasan/izin/bimker hanya Aktif), Data Perlu Perbaikan
+  arsip Berakhir, Alih PK/Akhiri Pembimbingan + gerbang server
+  lain (klienAktifSQL/klienKeaktifan/partisi/tambahKeaktifan
+  yang sama), cek nama lama. Riwayat historis tetap terbaca,
+  tidak dilabeli Berjalan/Aktif bila ditolak/belum terdaftar.
+- Tambahan Fayhsa paket yang sama: "unggah foto klien bisa
+  diatur seperti foto profil crop geser zoom". Editor crop
+  foto profil v1.65 digeneralisasi jadi satu komponen
+  bukaEditorCropFoto ber-target (profil/klien) — semua pintu
+  unggah foto klien (satu-satunya pintu avatar: Profil Klien
+  360; wizard registrasi tidak punya unggah foto klien;
+  dokumen "Foto Klien (3 posisi)" di tab Dokumen tetap berkas
+  dokumen utuh, bukan avatar) lewat editor yang sama: geser
+  jari+mouse+panah, zoom slider, pratinjau lingkaran, hasil
+  persegi 512×512 ke endpoint existing /api/klien/:id/foto
+  (tersimpan terklasifikasi uploads/klien/<id>/, nama generik,
+  nama file mentah tidak tampil), batal/X/Escape tidak
+  menimpa foto lama, seret tidak menggeser modal (touch-action
+  none inline + preventDefault passive:false + gesturestart +
+  kunci scroll modal selama seretan, pola v2.18), zoom tidak
+  memicu zoom halaman. Hak existing utuh: PK hanya klien
+  caseload/tugasnya, Bagian Registrasi/Admin TU, Kepala hanya
+  melihat — ditegakkan server, ganti/hapus mengikuti hak yang
+  sama; avatar tampil konsisten Profil 360/daftar.
+- `APP_VERSION` v2.18 -> v2.19 satu sumber di `public/app.js`;
+  kunci versi test lama disesuaikan. Tanpa Playwright, tanpa
+  skema/dependensi baru. Uji: `node tools/test-v219-status-crop.mjs`
+  (fixture anonim lintas program PB/CB/CMB + Anak/Dewasa:
+  ditolak+kedudukan impor, disetujui belum registrasi,
+  terdaftar sah aktif, episode baru sesudah penolakan,
+  berakhir/Bebas Murni; picker/agenda wajib lapor/gerbang
+  server; editor crop foto klien satu komponen + hak server
+  tidak berubah + batal tidak menimpa) + regresi v218/v205/
+  v200. Hasil persis di laporan
+  paket. Batas jujur: belum tercek visual di HP Fayhsa;
+  ceknya kaki kartu v2.19, Profil 360 kasus ditolak tidak
+  Berjalan, Litmas disetujui belum terdaftar = Belum Aktif
+  Bimbingan, klien aktif sah tetap Aktif Bimbingan.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

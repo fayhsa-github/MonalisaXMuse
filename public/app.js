@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.18';
+const APP_VERSION = 'v2.19';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -1584,14 +1584,19 @@ async function submitProfilKontak() {
     toast('Data kontak tersimpan.');
   } catch (e) { if (msg) msg.innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; }
 }
-// v1.65 — editor crop foto profil (Fayhsa 15 Des 2026): gambar
-// lebar/besar bisa digeser (sentuh + mouse, tombol panah juga) dan
-// di-zoom di pratinjau lingkaran sebelum disimpan; hasil yang
-// diunggah persegi 512×512 dari canvas ke endpoint foto existing.
-// Batal/X/Escape tidak mengunggah apa pun — foto lama utuh.
-// Asal JPG/PNG/WebP maks 15 MB (hasil crop jauh di bawah batas
-// server 5 MB, tetap diperiksa sebelum unggah); ringan di HP:
-// satu gambar, canvas kecil, tanpa library.
+// v1.65+v2.19 — SATU editor crop foto (Fayhsa 15 Des 2026 foto
+// profil; 19 Des 2026 "unggah foto klien bisa diatur seperti
+// foto profil crop geser zoom"): gambar lebar/besar bisa
+// digeser (sentuh + mouse, tombol panah juga) dan di-zoom di
+// pratinjau lingkaran sebelum disimpan; hasil yang diunggah
+// persegi 512×512 dari canvas ke endpoint foto existing target
+// (foto profil /api/profil/foto, foto klien /api/klien/:id/foto
+// bergerbang server existing — hak tidak dilonggarkan). Semua
+// pintu unggah foto klien lewat editor yang sama ini, tidak ada
+// editor kedua. Batal/X/Escape tidak mengunggah apa pun — foto
+// lama utuh. Asal JPG/PNG/WebP maks 15 MB (hasil crop jauh di
+// bawah batas server 5 MB, tetap diperiksa sebelum unggah);
+// ringan di HP: satu gambar, canvas kecil, tanpa library.
 const FOTO_PROFIL_MAKS_ASAL = 15 * 1024 * 1024;
 const FOTO_PROFIL_MAKS_HASIL = 5 * 1024 * 1024;
 let CROP_FOTO = null;
@@ -1601,7 +1606,10 @@ function bersihkanCropFoto() {
   if (CROP_FOTO.bitmap && CROP_FOTO.bitmap.close) { try { CROP_FOTO.bitmap.close(); } catch (e) { /* abaikan */ } }
   CROP_FOTO = null;
 }
-async function unggahFotoProfil(input) {
+function unggahFotoProfil(input) {
+  return bukaEditorCropFoto(input, { jenis: 'profil' });
+}
+async function bukaEditorCropFoto(input, target) {
   const f = input && input.files && input.files[0];
   if (input) input.value = '';
   if (!f) return;
@@ -1639,12 +1647,14 @@ async function unggahFotoProfil(input) {
     return;
   }
   bersihkanCropFoto();
-  CROP_FOTO = { sumber, bitmap, url, w, h, zoom: 1, x: 0, y: 0, seret: null, menyimpan: false, skala: 1, sisi: 280 };
-  openModal('Atur Foto Profil',
+  const untukKlien = target && target.jenis === 'klien';
+  CROP_FOTO = { sumber, bitmap, url, w, h, zoom: 1, x: 0, y: 0, seret: null, menyimpan: false, skala: 1, sisi: 280,
+    target: untukKlien ? { jenis: 'klien', kid: target.kid } : { jenis: 'profil' } };
+  openModal(untukKlien ? 'Atur Foto Klien' : 'Atur Foto Profil',
     `<p class="muted small" style="margin-top:0">Geser gambar untuk mengatur posisi di tengah lingkaran, atur zoom bila gambar terlalu besar atau lebar. Hasil yang disimpan persegi.</p>
     <div class="crop-wrap">
-      <div class="crop-lingkaran" id="cropLingkaran" style="touch-action:none;overscroll-behavior:none" tabindex="0" role="img" aria-label="Pratinjau foto profil berbentuk lingkaran. Seret untuk menggeser gambar, atau pakai tombol panah.">
-        <img id="cropGambar" alt="Pratinjau foto profil" draggable="false">
+      <div class="crop-lingkaran" id="cropLingkaran" style="touch-action:none;overscroll-behavior:none" tabindex="0" role="img" aria-label="Pratinjau ${untukKlien ? 'foto klien' : 'foto profil'} berbentuk lingkaran. Seret untuk menggeser gambar, atau pakai tombol panah.">
+        <img id="cropGambar" alt="Pratinjau ${untukKlien ? 'foto klien' : 'foto profil'}" draggable="false">
       </div>
     </div>
     <div class="crop-zoom">
@@ -1668,11 +1678,20 @@ function pasangCropFoto() {
   const cegahScrollCrop = (e) => { if (e.cancelable) e.preventDefault(); };
   el.addEventListener('touchstart', cegahScrollCrop, { passive: false });
   el.addEventListener('touchmove', cegahScrollCrop, { passive: false });
+  el.addEventListener('gesturestart', cegahScrollCrop, { passive: false }); // zoom jari tidak memicu zoom halaman
   el.addEventListener('pointerdown', (e) => {
     if (!CROP_FOTO) return;
     CROP_FOTO.seret = { id: e.pointerId, px: e.clientX, py: e.clientY, x0: CROP_FOTO.x, y0: CROP_FOTO.y };
     try { el.setPointerCapture(e.pointerId); } catch (err) { /* abaikan */ }
     el.classList.add('menyeret');
+    // v2.19 — kunci scroll modal selama satu seretan (pola
+    // canvas spesimen v2.18), pulihkan saat lepas.
+    const modalCrop = el.closest('.modal');
+    if (modalCrop) {
+      CROP_FOTO.scrollModalAwal = modalCrop.scrollTop;
+      modalCrop.style.overflowY = 'hidden';
+      modalCrop.style.overscrollBehavior = 'none';
+    }
     e.preventDefault();
   }, { passive: false });
   el.addEventListener('pointermove', (e) => {
@@ -1686,6 +1705,12 @@ function pasangCropFoto() {
   const lepas = (e) => {
     if (CROP_FOTO && CROP_FOTO.seret && CROP_FOTO.seret.id === e.pointerId) CROP_FOTO.seret = null;
     el.classList.remove('menyeret');
+    const modalCrop = el.closest('.modal');
+    if (modalCrop) {
+      modalCrop.style.overflowY = '';
+      modalCrop.style.overscrollBehavior = '';
+      if (CROP_FOTO && CROP_FOTO.scrollModalAwal != null) modalCrop.scrollTop = CROP_FOTO.scrollModalAwal;
+    }
   };
   el.addEventListener('pointerup', lepas);
   el.addEventListener('pointercancel', lepas);
@@ -1734,8 +1759,11 @@ function tengahCropFoto() {
   renderCropFoto();
 }
 function batalCropFoto() {
+  // Batal tidak mengunggah apa pun — foto lama (profil/klien) utuh.
+  const untukKlien = CROP_FOTO && CROP_FOTO.target && CROP_FOTO.target.jenis === 'klien';
   bersihkanCropFoto();
-  renderProfilModal();
+  if (untukKlien) closeModal(); // kembali ke Profil Klien 360
+  else renderProfilModal();
 }
 async function simpanCropFoto() {
   if (!CROP_FOTO || CROP_FOTO.menyimpan) return;
@@ -1760,16 +1788,31 @@ async function simpanCropFoto() {
     const blob = await new Promise((selesai) => kanvas.toBlob(selesai, 'image/jpeg', 0.92));
     if (!blob) throw new Error('Hasil crop gagal dibuat. Coba lagi.');
     if (blob.size > FOTO_PROFIL_MAKS_HASIL) throw new Error('Hasil crop terlalu besar (maks 5 MB). Kecilkan zoom lalu coba lagi.');
+    const target = CROP_FOTO.target || { jenis: 'profil' };
     const fd = new FormData();
-    fd.append('file', blob, 'foto-profil.jpg');
-    const r = await fetch('/api/profil/foto', { method: 'POST', body: fd });
+    let r;
+    if (target.jenis === 'klien') {
+      // Nama berkas generik — nama file mentah tidak tampil;
+      // server menyimpan terklasifikasi uploads/klien/<id>/.
+      fd.append('file', blob, 'foto-klien.jpg');
+      r = await fetch('/api/klien/' + target.kid + '/foto', { method: 'POST', body: fd });
+    } else {
+      fd.append('file', blob, 'foto-profil.jpg');
+      r = await fetch('/api/profil/foto', { method: 'POST', body: fd });
+    }
     const t = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(t.error || 'Foto gagal diunggah');
     if (t.user) ME = { ...ME, ...t.user };
     bersihkanCropFoto();
-    pasangAvatarSaya();
-    renderProfilModal();
-    toast('Foto profil tersimpan.');
+    if (target.jenis === 'klien') {
+      closeModal();
+      toast('Foto klien tersimpan.');
+      await profil(target.kid); // avatar Profil 360/daftar segar
+    } else {
+      pasangAvatarSaya();
+      renderProfilModal();
+      toast('Foto profil tersimpan.');
+    }
   } catch (e) {
     if (CROP_FOTO) CROP_FOTO.menyimpan = false;
     if (btn) { btn.disabled = false; btn.textContent = 'Simpan Foto'; }
@@ -4119,21 +4162,15 @@ function penjaminLitmasDari(k) {
 function penjaminKosongHTML(teks, sub) {
   return `<div class="penjamin-kosong" role="status"><b>${esc(teks)}</b><span>${esc(sub)}</span></div>`;
 }
-// v1.59 — unggah/ganti/hapus foto + perbarui nomor HP (Profil Klien 360).
+// v1.59+v2.19 — unggah/ganti foto lewat editor crop bersama +
+// hapus foto + perbarui nomor HP (Profil Klien 360).
 // Gerbang sesungguhnya di server; tombol hanya tampil bila server
 // menandai boleh_upload_foto / boleh_update_no_hp untuk pemakai ini.
-async function unggahFotoKlien(kid, input) {
-  const f = input && input.files && input.files[0];
-  if (!f) return;
-  const fd = new FormData(); fd.append('file', f);
-  try {
-    const r = await fetch('/api/klien/' + kid + '/foto', { method: 'POST', body: fd });
-    const t = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(t.error || 'Foto gagal diunggah');
-    toast('Foto klien tersimpan.');
-    await profil(kid);
-  } catch (e) { toast(e.message, 'err'); }
-  finally { if (input) input.value = ''; }
+function unggahFotoKlien(kid, input) {
+  // v2.19 — satu pintu editor crop yang sama dengan foto profil
+  // (geser + zoom + pratinjau lingkaran, batal tidak menimpa).
+  // Gerbang hak foto klien tetap di server endpoint existing.
+  return bukaEditorCropFoto(input, { jenis: 'klien', kid });
 }
 async function hapusFotoKlien(kid) {
   if (!confirm('Hapus foto klien ini dari Profil Klien 360 dan daftar klien?')) return;
@@ -4300,10 +4337,11 @@ function tabBodyHTML(k, ks, ksPct) {
     <ul class="timeline">${(k.aktivitas || []).map(a => `<li><b>${esc(a.aksi)}</b> — ${esc(a.detail || '')}<br><small class="muted">${esc(a.created_at)} • oleh ${esc(a.user_nama || '-')}</small></li>`).join('') || '<li>Belum ada aktivitas.</li>'}</ul>`;
 }
 /* ---------- v1.3: Riwayat Kedudukan Hukum (living document) ---------- */
-// v1.80 — kedudukan episode Litmas / klien belum Aktif Bimbingan
-// tidak dilabeli 'Aktif' (status tersimpan episode), labelnya
-// mengikuti keadaan klien: Litmas untuk episode Litmas, Berjalan
-// untuk layanan lain yang belum jadi pembimbingan aktif.
+// v1.80+v2.19 — kedudukan episode Litmas / klien belum Aktif
+// Bimbingan tidak dilabeli 'Aktif' (status tersimpan episode):
+// Litmas = progres Litmas, pembimbingan belum/tidak aktif =
+// Belum Aktif/Tidak Aktif dari server, Berjalan hanya layanan
+// non-pembimbingan yang memang berjalan.
 function labelStatusKedudukan(k, x) {
   const st = (x && (x.status_turunan || x.status)) || 'Aktif';
   // v1.80/v1.83 — episode Litmas (mis. Litmas PB): label progres
@@ -4314,6 +4352,18 @@ function labelStatusKedudukan(k, x) {
     return x.status_label_turunan || 'Pelaksanaan PK';
   }
   if (st !== 'Aktif') return st;
+  // v2.19 — label kedudukan pembimbingan dari server satu sumber
+  // (status_label_turunan): Aktif hanya episode sah terdaftar
+  // berjalan; ditolak Sidang TPP terkait = Tidak Aktif; belum
+  // terdaftar pembimbingan = Belum Aktif. Berlaku semua
+  // klien/episode/program/kategori/peran — tidak pernah
+  // 'Berjalan' untuk pembimbingan yang belum/tidak aktif.
+  if (x && x.status_label_turunan) return x.status_label_turunan;
+  if (x && String(x.jenis || '').startsWith('Pembimbingan')) {
+    if (x.is_aktif_baru) return 'Aktif';
+    if (x.ditolak_turunan) return 'Tidak Aktif';
+    return (k && k.keaktifan === 'aktif') ? 'Aktif' : 'Belum Aktif';
+  }
   if (k && (k.keaktifan === 'aktif' || x.is_aktif_baru)) return 'Aktif';
   if (k && k.keaktifan) return 'Berjalan';
   return st;
@@ -6434,6 +6484,9 @@ function agendaGo(refType, refId) {
   if (!refId) return;
   if (refType === 'klien') show('profil', refId);
   else if (refType === 'sidang') show('sidang', refId);
+  // v2.19 — finalisasi peserta bertugas diselesaikan PK di Tugas
+  // Saya (Pengiriman Srikandi); menu Sidang TPP hanya tampil.
+  else if (refType === 'finalisasi-tugas') show('tugas-saya');
   else if (refType === 'litmas') openLitmasDetail(refId);
   else if (refType === 'alur') show('alur', refId);
   else if (refType === 'jadwal') show('pembimbingan');
@@ -10216,7 +10269,7 @@ function dashboardPerhatianSayaHTML(d) {
   return `<div class="card attention-card anim-in-2"><div class="card-head"><div><h3>Perlu perhatian saya</h3><p class="muted" style="margin:0">Hanya dari beban kasus Anda — klik untuk membuka menunya.</p></div></div>
   <div class="grid" style="margin-top:6px">
     <div class="stat accent-amber"><div class="stat-icon">${ico('doc', 20)}</div><b data-count="${d.litmasMenungguAnev || 0}">0</b><span>Litmas menunggu Anev</span><div class="stat-sub"><button class="linklike" onclick="show('anev')">Buka Anev →</button></div></div>
-    <div class="stat accent-red"><div class="stat-icon">${ico('gavel', 20)}</div><b data-count="${d.sidangMenungguFinalisasi || 0}">0</b><span>Sidang menunggu pengiriman Srikandi</span><div class="stat-sub"><button class="linklike" onclick="show('sidang', 'jadwal')">Buka Sidang →</button></div></div>
+    <div class="stat accent-red"><div class="stat-icon">${ico('gavel', 20)}</div><b data-count="${d.sidangMenungguFinalisasi || 0}">0</b><span>Laporan menunggu pengiriman Srikandi</span><div class="stat-sub"><button class="linklike" onclick="show('tugas-saya')">Buka Tugas Saya →</button></div></div>
     <div class="stat accent-amber"><div class="stat-icon">${ico('clock', 20)}</div><b data-count="${d.transisiJatuhTempo || 0}">0</b><span>Transisi tahap jatuh tempo</span><div class="stat-sub"><button class="linklike" onclick="show('tahap')">Re-assessment →</button></div></div>
   </div></div>`;
 }
@@ -10237,7 +10290,7 @@ function dashboardV16HTML(d, opts) {
     <div class="stat accent-amber"><div class="stat-icon">${ico('clock', 20)}</div><b data-count="${d.transisiJatuhTempo || 0}">0</b><span>Transisi tahap jatuh tempo</span><div class="stat-sub"><button class="linklike" onclick="show('tahap')">Re-assessment →</button></div></div>
     <div class="stat accent-red"><div class="stat-icon">${ico('alert', 20)}</div><b data-count="${d.verifikasiPencabutan || 0}">0</b><span>Usulan pencabutan belum terverifikasi</span><div class="stat-sub">Verifikasi maks 7 hari kerja • <button class="linklike" onclick="show('pelanggaran')">Buka →</button></div></div>
     <div class="stat accent-amber"><div class="stat-icon">${ico('doc', 20)}</div><b data-count="${d.litmasMenungguAnev || 0}">0</b><span>Litmas menunggu Anev</span><div class="stat-sub">Periksa dulu sebelum Sidang TPP • <button class="linklike" onclick="show('anev')">Buka Anev →</button></div></div>
-    <div class="stat accent-red"><div class="stat-icon">${ico('gavel', 20)}</div><b data-count="${d.sidangMenungguFinalisasi || 0}">0</b><span>Sidang menunggu pengiriman Srikandi</span><div class="stat-sub">Menunggu unggah laporan bertandatangan • <button class="linklike" onclick="show('sidang', 'jadwal')">Buka Sidang →</button></div></div>
+    <div class="stat accent-red"><div class="stat-icon">${ico('gavel', 20)}</div><b data-count="${d.sidangMenungguFinalisasi || 0}">0</b><span>Laporan menunggu pengiriman Srikandi</span><div class="stat-sub">Menunggu unggah laporan bertandatangan di Tugas Saya PK • <button class="linklike" onclick="show('sidang', 'jadwal')">Buka Sidang →</button></div></div>
   </div>
   ${beban.length ? `<div class="notice" style="margin-top:12px"><b>⚠ Rasio beban kasus PK 1:10 (Standar Bimbingan 2016):</b> ${beban.map(p => esc(p.nama) + ' (' + p.jumlah + ' klien Aktif Bimbingan)').join(', ')} — peringatan, bukan pembatas keras.</div>` : ''}</div>`;
 }

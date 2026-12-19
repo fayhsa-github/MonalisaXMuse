@@ -108,7 +108,31 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   Litmas Diversi/PB/CB/CMB.
 - **Belum Aktif Bimbingan**: Litmas reintegrasi
   (PB/CB/CMB/Asimilasi) belum pernah di-assign pembimbingan,
-  ekspirasi belum lewat. **Berakhir**: pernah pembimbingan lalu
+  ekspirasi belum lewat. Litmas disetujui (anev Layak/Sidang TPP
+  Disetujui) tapi belum didaftarkan pembimbingan berdasar
+  SK reintegrasi/penetapan hakim tetap Belum Aktif Bimbingan.
+- **Ditolak Sidang TPP = tidak aktif (v2.19, berlaku semua)**:
+  hasil Sidang TPP Ditolak untuk usulan terkait membuat episode
+  pembimbingan itu tidak Berjalan dan tidak Aktif Bimbingan —
+  semua klien/episode (baru + historis/impor), semua program,
+  Anak/Dewasa, semua peran/tahun, tanpa pengecualian per
+  menu/peran/tahun dan tanpa ubah/hapus data historis massal
+  (murni turunan satu sumber server). Baris kedudukan impor
+  berstatus Aktif/bertanggal mulai dan noreg lama berkode
+  PB/CB/CMB tidak mengalahkan penolakan terkait; badge
+  kedudukan pembimbingan: Aktif hanya episode sah terdaftar
+  berjalan, ditolak = "Tidak Aktif", belum terdaftar =
+  "Belum Aktif" (tidak pernah "Berjalan"). Penolakan hanya
+  menonaktifkan episode terkait, bukan klien seumur hidup:
+  Disetujui terkait sesudahnya atau registrasi pembimbingan sah
+  ber-SK/penetapan sesudah penolakan menghidupkan episode lagi;
+  klien terdaftar sah yang masa bimbingannya belum berakhir
+  tetap Aktif Bimbingan. Semua permukaan/hitungan (Profil 360,
+  Daftar Klien, Beranda, Monitoring/Laporan/Statistik, Agenda/
+  wajib lapor turunan, picker pembimbingan/pengawasan/izin/
+  bimker, Data Perlu Perbaikan arsip, Alih PK/Akhiri
+  Pembimbingan, Orientasi/Kartu, gerbang server) membaca
+  turunan yang sama. **Berakhir**: pernah pembimbingan lalu
   berakhir, atau Bebas Murni (belum pernah dibimbing + Litmas
   Selesai + ekspirasi lewat; sub-hitungan tetap terlihat di
   dalam Berakhir). Litmas non-reintegrasi = Layanan Litmas saja
@@ -185,7 +209,24 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   keputusan kliennya sendiri. Absensi Hadir (tanggapan + tanda
   tangan canvas) / Tidak Hadir (alasan). Pengiriman Srikandi
   aksi PK di Tugas Saya, bukan menu Sidang TPP.
-- Profil Saya: user mengubah foto sendiri (crop drag/zoom),
+- Menunggu finalisasi (Agenda + Beranda, satu definisi per
+  peserta, v2.19): hanya peserta diputuskan yang Litmas-nya
+  punya tugas tertaut (episode aktif) dan finalisasinya belum
+  SELESAI. Historis pasif tanpa tugas tertaut dianggap selesai
+  turunan — tidak diingatkan, tidak dihitung, tidak wajib
+  finalisasi mundur, tanpa pintu upload baru di Sidang TPP.
+  Item Agenda per peserta/klien dalam scope pengguna (PK hanya
+  tugas miliknya; pejabat/Admin sesuai scope existing); klik PK
+  pemilik tugas ke Tugas Saya, peran lain ke detail Sidang TPP
+  baca-saja. Hitungan Beranda per peserta/laporan, tombol PK ke
+  Tugas Saya, tombol pejabat ke Sidang.
+- Profil Saya: user mengubah foto sendiri (crop drag/zoom);
+  unggah/ganti foto klien memakai editor crop yang sama persis
+  (satu komponen bukaEditorCropFoto, geser+zoom+pratinjau
+  lingkaran, batal tidak menimpa, seret tidak menggeser modal —
+  v2.19), hak foto klien existing tidak dilonggarkan (PK
+  caseload/tugas Litmas/Pendampingan/Pembimbingan atau Bagian
+  Registrasi/Admin TU, ditegakkan server);
   kontak, dan spesimen tanda tangan canvas transparan; nama/
   NIP/role/jabatan Admin TU. Spesimen tertempel di posisi tanda
   tangan PK pada dokumen hasil Monalisa; absensi Sidang TPP
