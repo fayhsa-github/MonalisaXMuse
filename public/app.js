@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.19';
+const APP_VERSION = 'v2.20';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -2788,8 +2788,13 @@ function skeleton(n = 3, kartuOverlay = false, jenis = 'umum') {
   // tinggi wadah, jadi tidak ada celah kosong di bawah skeleton.
   const pengisi = kartu(judul('28%') + ulang(4, () => garis('92%', 13, 12)) + garis('64%', 13, 0), 'skel-pengisi');
   const duaKolom = (a, b) => `<div class="skel-dua">${a}${b}</div>`;
+  // v2.20 — Beranda PK tanpa seksi Alur Proses Bisnis (permintaan
+  // Fayhsa 19 Des 2026): siluet pipeline juga tidak tampil untuk PK
+  // (peran persis 'PK', definisi dashboard existing), supaya tidak
+  // ada kartu kosong/lubang; peran lain persis seperti sebelumnya.
+  const berandaPK = !!(typeof ME !== 'undefined' && ME && ME.peran === 'PK');
   const SECTION = {
-    beranda: () => statRow(4) + duaKolom(grafikDonut(), grafikBatang()) + pipeline() + duaKolom(daftar(4), daftar(4)),
+    beranda: () => statRow(4) + duaKolom(grafikDonut(), grafikBatang()) + (berandaPK ? '' : pipeline()) + duaKolom(daftar(4), daftar(4)),
     'tabel-stat': () => statRow(4) + tabel(7),
     tabel: () => tabel(8),
     'tab-tabel': () => tabBar() + tabel(7),
@@ -3398,6 +3403,12 @@ function dashGantiHalaman(jenis, page) {
 /* ---------- Dashboard ---------- */
 async function renderDashboard(v) {
   const bulanIni = new Date().toISOString().slice(0, 7);
+  // v2.20 — dashboard sadar peran (definisi existing v1.20):
+  // isPK = peran persis 'PK'. Pejabat (Kepala/Kasi/Kasubsi) dan
+  // Admin TU adalah nilai peran tersendiri, jadi tidak ikut
+  // terpengaruh; PK ber-fungsi tambahan (mis. Operator) tetap
+  // dashboard PK seperti cakupan/perhatian existing.
+  const isPK = !!(ME && ME.peran === 'PK');
   // v1.89 — empat sumber Beranda dimuat PARALEL (sebelumnya
   // berurutan dashboard -> laporan -> monitoring -> agenda, jadi
   // latensi + antrean server menumpuk). Kegagalan tiap sumber
@@ -3408,7 +3419,11 @@ async function renderDashboard(v) {
   const [hasilDash, lap, monBerandaAwal, agendaAwal] = await Promise.all([
     api('/api/dashboard').then(d => ({ d })).catch(e => ({ e })),
     api('/api/laporan?bulan=' + bulanIni).catch(() => null),
-    api('/api/monitoring').catch(() => null),
+    // v2.20 — /api/monitoring di Beranda hanya untuk kartu Alur
+    // Proses Bisnis; PK tidak menampilkannya, jadi tidak dimuat
+    // sama sekali untuk PK (API/hitungan Monitoring tidak diubah,
+    // menu Monitoring tetap persis untuk semua peran).
+    isPK ? Promise.resolve(null) : api('/api/monitoring').catch(() => null),
     api('/api/agenda').catch(() => []),
   ]);
   if (hasilDash.e) { v.innerHTML = `<div class="alert">Gagal memuat dashboard: ${esc(hasilDash.e.message)}</div>`; return; }
@@ -3446,7 +3461,6 @@ async function renderDashboard(v) {
   const agendaItems = Array.isArray(agendaAwal) ? agendaAwal : []; // v1.89 — paralel di atas
   // v1.20 — dashboard sadar peran (presentasi saja; hak akses & angka
   // tetap difilter server lewat klienScope di /api/dashboard & /api/laporan).
-  const isPK = ME && ME.peran === 'PK';
   const isPimpinan = ME && (ME.peran === 'KEPALA' || ME.peran === 'ADMIN_TU');
   const cakupanTeks = isPK ? 'Di bawah ini hanya beban kasus &amp; tugas <b>Anda</b> — bukan data global Bapas.'
     : isPimpinan ? 'Gambaran <b>global</b> ' + esc(INST.nama_singkat) + '.'
@@ -3495,12 +3509,12 @@ async function renderDashboard(v) {
   ${dashboardPerbaikanHTML(d)}
   ${dashboardFungsiHTML()}
 
-  <div class="card anim-in-2">
+  ${isPK ? '' : `<div class="card anim-in-2">
     <div class="card-head"><h3>Alur Proses Bisnis — Pipeline Monitoring</h3><span class="chip">Usulan Masuk → Alur Selesai</span></div>
     <p class="muted small">Sembilan tahap yang sama dengan Monitoring — tahap ditentukan otomatis, tidak diubah manual.</p>
     <div class="pipeline">${pipelineBeranda.map(p => `<div class="pipe-step ${p.jumlah ? 'active' : ''}"><div class="pipe-dot">${p.jumlah == null ? '—' : p.jumlah}</div><div class="pipe-label">${esc(p.label)}</div></div>`).join('')}</div>
     <div class="grid" style="margin-top:14px">${pipelineBeranda.map(p => `<div style="background:var(--canvas-soft);border-radius:12px;padding:10px 12px"><b>${p.jumlah == null ? '—' : p.jumlah}</b> <span class="small muted">${esc(p.label)}</span></div>`).join('')}</div>
-  </div>
+  </div>`}
 
   <div class="grid-2">
     <div class="card anim-in-3"><h3>${bigData ? 'Klien Berjalan per Program' : 'Keaktifan Klien Berjalan'}</h3>

@@ -6922,6 +6922,47 @@ data/peran. `APP_VERSION` v2.15 -> v2.16 satu sumber di
   Berjalan, Litmas disetujui belum terdaftar = Belum Aktif
   Bimbingan, klien aktif sah tetap Aktif Bimbingan.
 
+## Definisi v2.20
+
+Permintaan Fayhsa 19 Des 2026 23:42 WIB: "Alur proses bisnis
+di user pk dihilangkan aja dari dashboard".
+
+- Seksi yang dihilangkan persis kartu Beranda "Alur Proses
+  Bisnis — Pipeline Monitoring" (chip "Usulan Masuk → Alur
+  Selesai", sembilan tahap pipeline dari `/api/monitoring`,
+  v1.61) di `renderDashboard` `public/app.js`. Kartu itu tidak
+  punya klik/drill-down/listener sendiri.
+- Definisi PK = definisi dashboard existing (v1.20):
+  `isPK = ME.peran === 'PK'`. Kepala/Kasi/Kasubsi/Admin TU
+  adalah nilai peran tersendiri sehingga tetap melihat kartu
+  persis seperti sebelumnya (data, hitungan, tampilan);
+  PK ber-fungsi tambahan (Operator TPP/Registrasi) tetap
+  dashboard PK — sama seperti cakupan "beban kasus Anda" dan
+  kartu perhatian existing yang juga memakai definisi ini.
+- Untuk PK kartu tidak dirender sama sekali (bukan
+  disembunyikan): tidak ada label/chip/legend tahapnya di
+  Beranda PK, tidak ada lubang/kartu kosong, siluet pipeline
+  di skeleton Beranda juga tidak tampil untuk PK, dan
+  Beranda PK tidak lagi memuat `/api/monitoring` (di Beranda
+  data itu hanya untuk kartu tersebut). Bagian Beranda PK
+  lain utuh: kartu statistik, rincian Litmas, peta,
+  perhatian saya, perbaikan, fungsi, grafik keaktifan/program,
+  Litmas mendekati tenggat (paginasi), Jadwal hari ini,
+  Agenda minggu ini, akhir bimbingan.
+- API/hitungan bersama tidak diubah: `/api/monitoring` dan
+  menu Monitoring (Pipeline Alur Litmas + grafik) tetap persis
+  untuk semua peran termasuk PK; saringan caseload PK di
+  server tidak dilonggarkan. Tanpa skema/dependensi baru.
+- `APP_VERSION` v2.19 -> v2.20 satu sumber di `public/app.js`;
+  kunci versi test lama disesuaikan. Tanpa Playwright. Uji:
+  `node tools/test-v220.mjs` (render Beranda PK vs
+  pejabat/Admin, skeleton, bagian lain tetap ada, Monitoring
+  utuh) + regresi v219/v219-status-crop/v218/v205. Hasil
+  persis di laporan paket. Batas jujur: belum tercek visual
+  di HP Fayhsa; ceknya kaki kartu v2.20, login PK dashboard
+  tanpa Alur Proses Bisnis dan bagian lain rapi, login
+  pejabat/Admin kartu tetap tampil.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

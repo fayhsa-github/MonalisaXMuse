@@ -194,6 +194,15 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
 
 - Menu Tugas Saya khusus PK; pejabat melihat Tugas PK. Tidak ada
   tugas ad-hoc — tugas hanya dari layanan terdaftar.
+- **Beranda PK tanpa Alur Proses Bisnis (v2.20)**: kartu
+  "Alur Proses Bisnis — Pipeline Monitoring" tidak ditampilkan
+  di dashboard user PK (peran persis `PK`, definisi dashboard
+  existing; PK ber-fungsi tambahan tetap dashboard PK) —
+  termasuk siluet skeleton-nya, tanpa lubang/kartu kosong, dan
+  Beranda PK tidak memuat `/api/monitoring` untuk kartu itu.
+  Peran lain (Kepala/Kasi/Kasubsi, Admin TU, Registrasi,
+  Operator ber-peran non-PK) tetap melihatnya persis seperti
+  sebelumnya; menu Monitoring tidak berubah untuk siapa pun.
 - Anev hanya PK Muda/Madya (PK Pertama tidak, PK Utama dilewati,
   pejabat/Admin TU memantau baca-saja). Penulis memilih pemeriksa
   (semua PK boleh Anak+Dewasa; jenjang minimal sederajat; tidak
