@@ -217,7 +217,9 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tabel hanya kolom penting, informasi hanya di tahap yang
   relevan, teks keterangan pendek. Sapu semua layar untuk
   perbaikan yang sama — Fayhsa tidak mengulang per menu.
-- Login: gedung cinematic full layar (pan MIGRASI), kutipan
+- Login: gedung cinematic full layar (pan MIGRASI tetap cepat
+  14-32 dtk satu arah, kecepatan v2.02 — jangan kembalikan ke
+  26-60 dtk preview), kutipan
   PASTI utuh, logo asli tanpa bentuk tambahan dianimasikan +
   loop, kilau tombol Masuk loop, tanpa transisi selamat datang,
   animasi form terlihat penuh sesudah gerbang dilepas. Toggle

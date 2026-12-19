@@ -8053,7 +8053,7 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   const litmasJalan = q(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE (l.status IN ('Masuk','Diproses')
     OR (l.status='Selesai' AND ${litmasPunyaTugasSQL('l.id')}
       AND NOT ${laporanFinalTeruploadSQL('l.id')})) AND NOT ${LITMAS_LALU_SQL} AND l.arsip_pada IS NULL AND ${s.where}`, s.params).c; // v1.77 belum upload final = berjalan
-  const litmasTenggat = db.prepare(`SELECT l.*, k.nama AS klien_nama, k.kategori AS kategori FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE l.status IN ('Masuk','Diproses') AND l.deadline <= date('now','+7 days') AND l.arsip_pada IS NULL AND ${s.where} ORDER BY l.deadline LIMIT 10`).all(...s.params)
+  const litmasTenggat = db.prepare(`SELECT l.*, k.nama AS klien_nama, k.kategori AS kategori FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE l.status IN ('Masuk','Diproses') AND l.deadline <= date('now','+7 days') AND l.arsip_pada IS NULL AND ${s.where} ORDER BY l.deadline`).all(...s.params) // v2.13: LIMIT 10 lama dilepas — Beranda memaginasi 10/halaman, badge = total sebenarnya; WHERE/urutan/scope peran tidak berubah
     .map(l => ({ ...l, sisa_hari_kerja: sisaHariKerja(l.deadline) }));
   // v1.25 §3.4 — Jadwal hari ini = baris manual hari ini + baris turunan
   // Wajib Lapor jatuh tempo hari ini (fungsi yang sama §3.1, dedupe §3.2).

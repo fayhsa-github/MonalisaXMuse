@@ -6438,6 +6438,55 @@ tanpa dependensi baru.
   laporan paket; regresi v211/v210/v205/v202/v203 + kunci
   test lama disesuaikan.
 
+## Definisi v2.13 — Beranda: Dua Tabel Berpaginasi 10 Baris (APP_VERSION v2.13)
+Fayhsa 19 Des 2026 sesudah v2.12: section Beranda "Litmas
+mendekati tenggat" dan "Jadwal hari ini" panjang sampai bawah.
+Keduanya kini TABEL 10 baris per halaman, paginasi masing-masing
+independen (state `DASH_PAGER.tenggat`/`jadwal` terpisah; tombol
+Sebelumnya/Berikutnya + "Menampilkan X–Y dari N" + "Hal a / b";
+ganti halaman hanya menggambar ulang section itu, tanpa muat
+ulang data dan tanpa menyentuh section lain). Data segar
+(renderDashboard) mereset kedua halaman ke 1; halaman dijepit
+bila data menyusut. Keadaan kosong tetap emptyState existing
+tanpa tabel/pager; total <= 10 tanpa pager. Kolom tenggat:
+Klien (+no permintaan +badge kategori) | Jenis Litmas
+(+status • pemohon) | Tenggat | Sisa (badge existing). Kolom
+jadwal: Jadwal (+keterangan) | Klien | Status (badge Turunan +
+tombol Hadir/Tidak Hadir existing + badge status). Data, urutan,
+dan saring peran persis existing; satu-satunya ubahan server:
+`LIMIT 10` lama pada query litmasTenggat dilepas (WHERE/urutan/
+scope sama) supaya pager bisa jalan dan badge judul = total
+sebenarnya (sebelumnya terpotong diam-diam di 10). HP: teks
+tabel membungkus (`overflow-wrap:anywhere`), pager membungkus,
+tidak melebar keluar kartu. `APP_VERSION` v2.12 -> v2.13 satu
+sumber. Tanpa Playwright, tanpa dependensi baru, tanpa skema.
+Tambahan Fayhsa 19 Des 2026 (paket sama): animasi login dibuat
+PERSIS file preview kirimannya (`index__12.html`) — timeline +
+amplitudo preview dipulihkan dari perlambatan/pembesaran
+v2.02-v2.12 (bar .05, kartu 1,05/.4 miring 30px/.965/4deg,
+kutipan blur 7px, logo pop .85/.75, isian 1,36-1,72, catatan
+1,86, kaki 1,96 selesai 2,61 dtk, partikel ukuran preview,
+bar memuat tombol saat Memeriksa) — dengan koreksinya: pan
+gedung TETAP CEPAT 14-32 dtk satu arah kecepatan v2.02
+(`jarak/(lebar layar x 0,032)` dijepit 14-32; keputusan Fayhsa
+19 Des 2026, TIDAK ikut melambat ke 26-60 dtk file preview),
+tanpa transisi selamat
+datang (overlay masuk preview tidak dipasang), logo asli tanpa
+cincin/bentuk tambahan lalu napas di-loop sesudah pop, kilau
+tombol terakhir di-loop mulai 2,1 dtk. Kontrol sapuan/badge
+preview tidak dipasang. Aturan boot v2.10-v2.12 tetap: tanpa
+loading awal, timeline beku selama penanda sesi, putar ulang
+boot/bfcache kecuali sudah mengetik, overlay hanya sesudah
+Masuk eksplisit. Ganti password anak form 6/7 meneruskan
+langkah preview (1,8/1,88 dtk).
+- Uji: `node tools/test-v213.mjs` (vm helper paginasi data
+  sintetis 25/23 baris: 10 per halaman, independen, jepit,
+  kosong, <=10 tanpa pager, urutan + aksi existing utuh;
+  statis versi/definisi/query server/CSS + timeline login
+  persis preview + tiga koreksi). Hasil persis di laporan
+  paket; regresi relevan + kunci APP_VERSION test lama
+  disesuaikan. Batas jujur: belum tercek visual di HP Fayhsa.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

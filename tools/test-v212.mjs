@@ -36,9 +36,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v2.12',
+cek('APP_VERSION tepat satu definisi = v2.13',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.12';"));
+  && app.includes("const APP_VERSION = 'v2.13';"));
 cek('definisi v2.12 di arsip sesudah v2.11, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.12') > agents.indexOf('## Definisi v2.11')
   && agents.indexOf('## Definisi v2.12') < agents.indexOf('## Sebelum push')
@@ -63,14 +63,14 @@ const kilau = aturan('.primary::after'), partikel = aturan('.partikel i');
 cek('semua elemen kunci punya aturan animasi masuk',
   [bar, toggle, eyebrow, garisQ, kutipan, kartu, logo, pemisah, h2, catatan, kaki, kilau].every(Boolean),
   JSON.stringify({ bar, kartu, logo, kaki, kilau }));
-cek('bar atas turun paling awal (delay 0), toggle menyusul',
-  bar.delay === 0 && bar.nama === 'turunHalusV202' && toggle.delay > bar.delay && toggle.delay <= 0.5);
+cek('bar atas turun paling awal (delay 0,05 persis preview v2.13), toggle menyusul',
+  bar.delay === 0.05 && bar.nama === 'turunHalusV202' && toggle.delay > bar.delay && toggle.delay <= 0.5);
 cek('kartu kaca masuk miring tipis sebelum isian (delay <=0,5 dtk)',
-  kartu.nama === 'kartuMasukV202' && kartu.delay <= 0.5
-  && css.includes('translateY(56px) scale(.94) rotateX(8deg)'));
+  kartu.nama === 'kartuMasukV202' && kartu.delay === 0.4 && kartu.dur === 1.05
+  && css.includes('translateY(30px) scale(.965) rotateX(4deg)'));
 cek('kutipan PASTI kabur jadi jelas + garis emas tumbuh',
   kutipan.nama === 'kabutJelasV202' && garisQ.nama === 'garisKutipanV202'
-  && css.includes('@keyframes kabutJelasV202{from{opacity:0;filter:blur(10px)')
+  && css.includes('@keyframes kabutJelasV202{from{opacity:0;filter:blur(7px);transform:translateY(10px)}')
   && html.includes('PASTI (Profesional, Akuntabel, Sinergi, Transparan, dan Inovatif)'));
 cek('logo asli pop lalu napas loop tanpa bentuk tambahan',
   logo.nama === 'logoPopV202' && logo.sisa.includes('logoNapasV203')
@@ -87,14 +87,14 @@ cek('isian/tombol naik bergiliran sesudah kartu, berurutan naik',
   && delayForm[0] > kartu.delay
   && delayForm.every((d, i) => i === 0 || d > delayForm[i - 1]),
   JSON.stringify(delayForm));
-cek('total urutan masuk 3-4 detik (kaki selesai di rentang itu)',
-  kaki.akhir >= 3 && kaki.akhir <= 4, `kaki akhir=${kaki.akhir}`);
+cek('total urutan masuk persis preview (kaki selesai 2,61 dtk)',
+  Math.abs(kaki.akhir - 2.61) < 0.001, `kaki akhir=${kaki.akhir}`);
 cek('kilau tombol loop mulai sebelum urutan selesai',
   kilau.nama === 'kilauTombolV203' && kilau.sisa.includes('infinite') && kilau.delay < kaki.akhir);
 cek('partikel cahaya halus loop',
   !!partikel || css.includes('.auth-v8.anim-masuk-jalan .partikel i{animation:melayangV202 var(--t) ease-in-out var(--dl) infinite}'));
-cek('amplitudo terlihat: turun -28px, naik 34px',
-  css.includes('translateY(-28px)') && css.includes('translateY(34px)'));
+cek('amplitudo persis preview: turun -16px, naik 18px',
+  css.includes('translateY(-16px)') && css.includes('translateY(18px)'));
 cek('isian bisa diklik selama animasi (aturan masuk tanpa pointer-events:none)',
   !/\.auth-v8\.anim-masuk-jalan[^{]*\{[^}]*pointer-events:none/.test(css)
   && html.includes('id="lgUser"') && !html.includes('id="lgUser" disabled'));
@@ -240,7 +240,7 @@ console.log('== Perilaku vm: overlay sesudah Masuk sekali lalu hilang ==');
     setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
     clearTimeout: () => {}, requestAnimationFrame: () => 1,
     cancelAnimationFrame: () => {}, Date, console,
-    esc: s => String(s ?? ''), APP_VERSION: 'v2.12',
+    esc: s => String(s ?? ''), APP_VERSION: 'v2.13',
     INST: { nama_singkat: 'Bapas Contoh', logo: null } };
   vm.createContext(sandbox);
   vm.runInContext(tandai + '\n' + app.slice(awal, akhir)
@@ -248,10 +248,10 @@ console.log('== Perilaku vm: overlay sesudah Masuk sekali lalu hilang ==');
   const api212 = sandbox.__api;
   cek('vm cold signed out: tidak ada elemen overlay', !els.loadingOverlay && api212.hidden() === true);
   api212.tampilkanLoadingSetelahLoginV206();
-  cek('vm sesudah Masuk: overlay lahir sekali berlabel + versi v2.12',
+  cek('vm sesudah Masuk: overlay lahir sekali berlabel + versi v2.13',
     !!els.loadingOverlay
     && els.loadingOverlay._set.has('overlay-sesudah-login-v211')
-    && els.loadingOverlay.innerHTML.includes('v2.12'));
+    && els.loadingOverlay.innerHTML.includes('v2.13'));
   const ovPertama = els.loadingOverlay;
   api212.tampilkanLoadingSetelahLoginV206();
   cek('vm Masuk dipanggil ulang: overlay tetap satu (tidak restart/dobel)',
@@ -300,17 +300,17 @@ function buatSandbox() {
     }
     await tidur(300);
     const halaman = await (await fetch(base + '/')).text();
-    cek('halaman tersaji: form beranimasi langsung, tanpa overlay, versi v2.12 di kaki kartu',
+    cek('halaman tersaji: form beranimasi langsung, tanpa overlay, versi v2.13 di kaki kartu',
       halaman.includes('<section id="loginView" class="auth-v8 anim-masuk-jalan">')
       && !halaman.includes('<div id="loadingOverlay"')
-      && halaman.includes('data-app-version aria-label="Versi aplikasi">v2.12</span>')
+      && halaman.includes('data-app-version aria-label="Versi aplikasi">v2.13</span>')
       && halaman.includes('id="lgUser"') && halaman.includes('id="lgPass"'));
     const cssSaji = await (await fetch(base + '/style.css')).text();
-    cek('style.css tersaji: timeline beku penanda sesi + urutan v2.12',
+    cek('style.css tersaji: timeline beku penanda sesi + urutan persis preview v2.13',
       cssSaji.includes('animation-play-state:paused!important')
-      && cssSaji.includes('kartuMasukV202 1.4s .3s'));
-    cek('log start menyebut MONALISA v2.12 berjalan',
-      keluaran.includes('MONALISA v2.12 berjalan'), keluaran.slice(-300));
+      && cssSaji.includes('kartuMasukV202 1.05s .4s'));
+    cek('log start menyebut MONALISA v2.13 berjalan',
+      keluaran.includes('MONALISA v2.13 berjalan'), keluaran.slice(-300));
     const rMe = await fetch(base + '/api/me');
     cek('belum login: /api/me 401 (form login yang tampil)', rMe.status === 401);
     const rLogin = await fetch(base + '/api/login', { method: 'POST',

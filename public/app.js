@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.12';
+const APP_VERSION = 'v2.13';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -869,7 +869,7 @@ function stackedBarsHTML(parts) {
 // sesudah login() selesai supaya tidak hilang jadi teks polos.
 const PANAH_LOGIN_V190 = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 async function login() {
-  const btn = $('#loginBtn'); if (btn) { btn.disabled = true; btn.textContent = 'Memeriksa…'; }
+  const btn = $('#loginBtn'); if (btn) { btn.disabled = true; btn.classList.add('memuat'); btn.textContent = 'Memeriksa…'; } // v2.13 bar memuat persis preview
   try {
     // v1.13 — kolom login menerima NIP maupun Username (masa transisi);
     // server mencari berdasarkan NIP dulu, lalu Username.
@@ -881,7 +881,7 @@ async function login() {
     if (ME.must_change_password) { tandaiMasukEksplisitV211(false); $('#loginView').classList.add('hidden'); $('#changePwView').classList.remove('hidden'); putarAnimasiMasukAuthV204($('#changePwView')); } // v2.06 tanpa loading sebelum masuk aplikasi; v2.11 overlay baru sah sesudah ganti password eksplisit
     else start(true); // v2.08 overlay hanya sesudah login eksplisit
   } catch (e) { tandaiMasukEksplisitV211(false); $('#loginMsg').innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; goyangKartuLoginV202(); } // v2.11 login gagal: penjaga overlay aktif lagi
-  finally { if (btn) { btn.disabled = false; btn.innerHTML = 'Masuk Aplikasi ' + PANAH_LOGIN_V190; } }
+  finally { if (btn) { btn.disabled = false; btn.classList.remove('memuat'); btn.innerHTML = 'Masuk Aplikasi ' + PANAH_LOGIN_V190; } }
 }
 // v2.02 — goyang halus kartu login saat login gagal (preview animasi
 // login). Murni tampilan: pesan error + alur login tidak berubah.
@@ -2870,6 +2870,58 @@ async function showIsi(view, arg, opts) {
   if (view === 'audit-log') { setPage('Audit Log', 'Tracing perubahan semua user'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderAuditLog(v); return; }
 }
 
+
+/* ---------- v2.13: tabel Beranda berpaginasi (10 baris/halaman) ----------
+   Dua section Beranda ("Litmas mendekati tenggat" + "Jadwal hari
+   ini") tadinya daftar panjang sampai bawah. Kini tabel 10 baris
+   per halaman, paginasi masing-masing INDEPENDEN (state terpisah,
+   ganti halaman hanya menggambar ulang section itu — tanpa muat
+   ulang data, tanpa menyentuh section lain). Data + urutan +
+   saring peran persis dari /api/dashboard existing (server hanya
+   melepas LIMIT 10 lama di litmasTenggat supaya pager bisa jalan
+   dan badge = total sebenarnya); tiap renderDashboard (data segar) halaman direset ke 1.
+   Keadaan kosong tetap emptyState existing, tanpa tabel/pager. */
+const DASH_PER_HALAMAN = 10;
+const DASH_PAGER = {
+  tenggat: { rows: [], page: 1 },
+  jadwal: { rows: [], page: 1 },
+};
+function dashPagerPotong(st) {
+  const total = st.rows.length;
+  const totalPages = Math.max(1, Math.ceil(total / DASH_PER_HALAMAN));
+  st.page = Math.min(Math.max(1, st.page || 1), totalPages); // jepit: data menyusut tidak menyisakan halaman kosong
+  const awal = (st.page - 1) * DASH_PER_HALAMAN;
+  return { total, totalPages, page: st.page, rows: st.rows.slice(awal, awal + DASH_PER_HALAMAN), dari: total ? awal + 1 : 0, sampai: Math.min(total, awal + DASH_PER_HALAMAN) };
+}
+function dashPagerHTML(jenis, p) {
+  if (p.total <= DASH_PER_HALAMAN) return ''; // satu halaman: tanpa pager, tetap rapi
+  return `<div class="pager dash-pager"><span class="muted small">Menampilkan ${p.dari}–${p.sampai} dari ${p.total}</span><div class="btn-row">
+    <button type="button" class="ghost sm" ${p.page <= 1 ? 'disabled' : ''} onclick="dashGantiHalaman('${jenis}', ${p.page - 1})">← Sebelumnya</button>
+    <span class="small">Hal ${p.page} / ${p.totalPages}</span>
+    <button type="button" class="ghost sm" ${p.page >= p.totalPages ? 'disabled' : ''} onclick="dashGantiHalaman('${jenis}', ${p.page + 1})">Berikutnya →</button></div></div>`;
+}
+function dashTenggatHTML() {
+  const p = dashPagerPotong(DASH_PAGER.tenggat);
+  if (!p.total) return emptyState('✅', 'Tidak ada Litmas mendesak', 'Semua Litmas masih jauh dari tenggat.');
+  return `<div class="table-wrap dash-tabel-wrap"><table class="dash-tabel"><thead><tr><th>Klien</th><th>Jenis Litmas</th><th>Tenggat</th><th>Sisa</th></tr></thead><tbody>`
+    + p.rows.map(x => `<tr><td><b>${esc(x.klien_nama)}</b>${x.no_permintaan ? `<div class="meta muted small">${esc(x.no_permintaan)}</div>` : ''}${x.kategori ? `<span class="badge ${x.kategori === 'Anak' ? 'violet' : 'info'}">${esc(x.kategori)}</span>` : ''}</td><td>${esc(x.jenis_litmas || '')}<div class="meta muted small">${esc(x.status)} • ${esc(x.pemohon || '-')}</div></td><td>${fmtTgl(x.deadline)}</td><td>${x.sisa_hari_kerja !== undefined && x.sisa_hari_kerja !== null ? sisaHariKerjaBadge(x.sisa_hari_kerja) : urgencyBadge(x.deadline)}</td></tr>`).join('')
+    + `</tbody></table></div>` + dashPagerHTML('tenggat', p);
+}
+function dashJadwalHTML() {
+  const p = dashPagerPotong(DASH_PAGER.jadwal);
+  if (!p.total) return emptyState('🗓', 'Tidak ada jadwal hari ini', 'Tidak ada Wajib Lapor, Kunjungan Rumah, atau Konseling yang terjadwal hari ini.');
+  return `<div class="table-wrap dash-tabel-wrap"><table class="dash-tabel"><thead><tr><th>Jadwal</th><th>Klien</th><th>Status</th></tr></thead><tbody>`
+    + p.rows.map(x => `<tr><td><b>${esc(jenisJadwalLabel(x.jenis))}</b><div class="meta muted small">${esc(x.keterangan || 'Tanpa keterangan')}</div></td><td>${esc(x.klien_nama)}</td><td><div class="dash-aksi">${x.turunan ? `<span class="badge gold" title="Jadwal turunan dari tanggal mulai pembimbingan.">Turunan</span><button type="button" class="primary sm" onclick="catatHasilWajlap(${x.klien_id}, '${x.tanggal}', 'Hadir', 'dashboard')">✓ Hadir</button><button type="button" class="ghost sm" onclick="catatHasilWajlap(${x.klien_id}, '${x.tanggal}', 'Tidak Hadir', 'dashboard')">Tidak Hadir</button>` : ''}<span class="badge slate">${esc(x.status || 'Terjadwal')}</span></div></td></tr>`).join('')
+    + `</tbody></table></div>` + dashPagerHTML('jadwal', p);
+}
+function dashGantiHalaman(jenis, page) {
+  const st = DASH_PAGER[jenis];
+  if (!st) return;
+  st.page = page;
+  const el = document.getElementById(jenis === 'tenggat' ? 'dashTenggatIsi' : 'dashJadwalIsi');
+  if (el) el.innerHTML = jenis === 'tenggat' ? dashTenggatHTML() : dashJadwalHTML();
+}
+
 /* ---------- Dashboard ---------- */
 async function renderDashboard(v) {
   const bulanIni = new Date().toISOString().slice(0, 7);
@@ -2888,6 +2940,9 @@ async function renderDashboard(v) {
   ]);
   if (hasilDash.e) { v.innerHTML = `<div class="alert">Gagal memuat dashboard: ${esc(hasilDash.e.message)}</div>`; return; }
   const d = hasilDash.d;
+  // v2.13 — data segar: isi + reset halaman kedua tabel Beranda.
+  DASH_PAGER.tenggat = { rows: Array.isArray(d.litmasTenggat) ? d.litmasTenggat : [], page: 1 };
+  DASH_PAGER.jadwal = { rows: Array.isArray(d.jadwalHariIni) ? d.jadwalHariIni : [], page: 1 };
   // v1.93 — grafik Beranda hanya klien berjalan; arsip Berakhir
   // keluar dari hitungan aktif dashboard (Laporan tetap historis).
   const programParts = (lap && lap.perProgram ? lap.perProgram : []).map(p => ({ label: programLabel(p.program), value: (p.jumlah || 0) - (p.berakhir || 0) })).filter(p => p.value > 0).sort((a, b) => b.value - a.value);
@@ -2985,9 +3040,9 @@ async function renderDashboard(v) {
 
   <div class="grid-2">
     <div class="card anim-in-4"><div class="card-head"><h3>⚠ Litmas mendekati tenggat</h3><span class="badge warn">${d.litmasTenggat.length}</span></div>
-      ${d.litmasTenggat.length ? d.litmasTenggat.map(x => `<div class="list-row"><div class="grow"><b>${esc(x.klien_nama)}</b> <span class="muted">• ${esc(x.no_permintaan || '')}</span> ${x.kategori ? `<span class="badge ${x.kategori === 'Anak' ? 'violet' : 'info'}">${esc(x.kategori)}</span>` : ''}<div class="meta">${esc(x.jenis_litmas || '')} • Tenggat ${fmtTgl(x.deadline)} • ${esc(x.status)} • ${esc(x.pemohon || '-')}</div></div>${x.sisa_hari_kerja !== undefined && x.sisa_hari_kerja !== null ? sisaHariKerjaBadge(x.sisa_hari_kerja) : urgencyBadge(x.deadline)}</div>`).join('') : emptyState('✅', 'Tidak ada Litmas mendesak', 'Semua Litmas masih jauh dari tenggat.')}</div>
+      <div id="dashTenggatIsi">${dashTenggatHTML()}</div></div>
     <div class="card anim-in-4"><div class="card-head"><h3>🗓 Jadwal hari ini</h3><span class="badge info">${d.jadwalHariIni.length}</span></div>
-      ${d.jadwalHariIni.length ? d.jadwalHariIni.map(x => `<div class="list-row"><div class="grow"><b>${esc(jenisJadwalLabel(x.jenis))}</b> — ${esc(x.klien_nama)}<div class="meta">${esc(x.keterangan || 'Tanpa keterangan')}</div></div>${x.turunan ? `<span class="badge gold" title="Jadwal turunan dari tanggal mulai pembimbingan.">Turunan</span><button class="primary sm" onclick="catatHasilWajlap(${x.klien_id}, '${x.tanggal}', 'Hadir', 'dashboard')">✓ Hadir</button><button class="ghost sm" onclick="catatHasilWajlap(${x.klien_id}, '${x.tanggal}', 'Tidak Hadir', 'dashboard')">Tidak Hadir</button>` : ''}<span class="badge slate">${esc(x.status || 'Terjadwal')}</span></div>`).join('') : emptyState('🗓', 'Tidak ada jadwal hari ini', 'Tidak ada Wajib Lapor, Kunjungan Rumah, atau Konseling yang terjadwal hari ini.')}</div>
+      <div id="dashJadwalIsi">${dashJadwalHTML()}</div></div>
   </div>
 
   <div class="card anim-in-5"><div class="card-head"><h3>📅 Agenda minggu ini</h3><button class="ghost sm" onclick="show('agenda')">Lihat Agenda Lengkap →</button></div>
@@ -9508,8 +9563,9 @@ function hideLoadingOverlay(paksa) {
    mulai pas kata MIGRASI di tepi kiri layar (area di kirinya tidak
    pernah diambil) bergerak ke kanan sampai ujung kanan tulisan
    fasad di tengah layar, tahan, kembali, tahan, ulang. Kecepatan
-   adaptif dari jarak sapuan (14-32 dtk satu arah sejak v2.02,
-   dipercepat dari 26-60 dtk atas koreksi Fayhsa), ayunan vertikal
+   adaptif dari jarak sapuan TETAP CEPAT 14-32 dtk satu arah
+   (kecepatan v2.02; keputusan Fayhsa 19 Des 2026 — pan TIDAK
+   ikut melambat ke 26-60 dtk file preview), ayunan vertikal
    + napas zoom halus ala drone, easeInOutSine. Cahaya siang/malam
    murni CSS mengikuti toggle gelap/terang v1.88. Kontrol sapuan
    preview (Putar lagi/Pelan/Normal + label + progres) tidak
@@ -9547,7 +9603,7 @@ function mulaiPanGedungLoginV190() {
     xSelesai = jepit(vw / 2 - TULISAN.kanan * W, -limpahX, 0);
     yTengah = jepit(vh / 2 - TULISAN.tengahY * H, -limpahY, 0);
     const jarak = Math.abs(xSelesai - xMulai);
-    durasi = Math.max(14000, Math.min(32000, jarak / (vw * 0.032) * 1000));
+    durasi = Math.max(14000, Math.min(32000, jarak / (vw * 0.032) * 1000)); // v2.13 koreksi Fayhsa: pan tetap cepat 14-32 dtk satu arah (kecepatan v2.02), bukan 26-60 preview
   }
   function gambar(p) { /* p: 0 = MIGRASI tepi kiri, 1 = ujung kanan tulisan di tengah */
     const e = 0.5 - 0.5 * Math.cos(Math.PI * p);
