@@ -6487,6 +6487,58 @@ langkah preview (1,8/1,88 dtk).
   paket; regresi relevan + kunci APP_VERSION test lama
   disesuaikan. Batas jujur: belum tercek visual di HP Fayhsa.
 
+## Definisi v2.14 — Animasi Login Terlihat Saat Halaman Benar-Benar Terlihat + Kilau Tombol Loop Jelas (APP_VERSION v2.14)
+Fayhsa 19 Des 2026 sesudah v2.13: animasi login belum
+kelihatan dan animasi tombol belum loop. Perbandingan baris
+demi baris CSS/JS login v2.13 vs preview `index__12.html`:
+timeline masuk repo sudah persis preview (bar .05, kartu
+1,05/.4, logo pop .85/.75 lalu napas loop, isian 1,36-1,72,
+catatan 1,86, kaki 1,96 selesai 2,61 detik, kelas
+`anim-masuk-jalan` ada di markup, selektor cocok DOM, CSS
+valid) — bukan CSS yang kurang. Akar di perangkat nyata:
+(1) urutan masuk jalan sejak cat pertama, padahal halaman
+hampir selalu dimuat selagi pengguna masih di aplikasi lain
+(Termux sesudah restart/pull, tab lama, layar terkunci),
+jadi 2,6 detik urutan selesai sebelum halaman terlihat;
+putar ulang yang ada hanya boot (sesudah cek sesi) dan
+bfcache. (2) Putar ulang boot v2.12 menahan diri bila isian
+terisi — di HP isian NIP/password terisi autofill begitu
+halaman dibuka, jadi putar ulang hampir tidak pernah jalan.
+(3) Kilau tombol memang `infinite`, tetapi siklus lama
+3,4 detik: sapuan redup (alpha .35, ease-in-out) hanya
++-1,3 detik lalu jeda gelap +-1,8 detik — di HP terasa
+tidak loop. Perbaikan tanpa timer/failsafe/gerbang baru,
+tanpa loading awal, form tidak pernah disembunyikan, isian
+bisa diklik selama animasi, reduced-motion tetap mematikan:
+- **index.html** (skrip inline bawah existing): ketikan asli
+  di isian login ditandai `beforeinput`/`keydown`
+  (`__monalisaLoginDiketikV214`; autofill tidak menandainya);
+  `visibilitychange` kembali terlihat sesudah tersembunyi
+  >=0,5 detik (termasuk halaman dimuat di latar) memutar
+  ulang urutan masuk bila form login yang tampil dan belum
+  mengetik asli/fokus. Di dalam aplikasi/ganti password
+  diam (penjaga `tampilkanLogin` existing).
+- **app.js**: putar ulang boot hanya ditahan ketikan asli/
+  fokus, bukan isi autofill. `APP_VERSION` v2.13 -> v2.14.
+- **style.css**: kilau tombol siklus 2,2 detik mulai 2,1
+  detik (sapuan 1,1 detik persis durasi preview + jeda
+  1,1 detik), gradien lebih terang putih .55 + emas .7,
+  tetap loop tanpa henti; timeline/amplitudo preview,
+  pan gedung cepat 14-32 detik, kutipan PASTI, logo asli
+  loop, tanpa transisi selamat datang — semua utuh.
+Batas jujur: bila "Hapus animasi"/penghemat baterai HP
+menyalakan prefers-reduced-motion, animasi memang mati
+(persis preview) — cek visual Fayhsa menyertakan itu.
+Tanpa Playwright, tanpa dependensi baru, fitur lain tidak
+disentuh.
+- Uji: `node tools/test-v214.mjs` (statis timeline/kilau
+  terparse + vm skrip inline: kembali-terlihat memutar
+  ulang, ketikan asli/fokus/aplikasi tampil menahan,
+  autofill boot tetap memutar ulang; tanpa timer/gerbang
+  baru). Hasil persis di laporan paket; regresi
+  v213/v212/v211/v210/v205 + kunci versi test lama
+  disesuaikan (semantik autofill test-v212 diperbarui).
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

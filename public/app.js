@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.13';
+const APP_VERSION = 'v2.14';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -9506,7 +9506,18 @@ function putarUlangAnimasiLoginBootV212() {
   try {
     const user = document.getElementById('lgUser');
     const pass = document.getElementById('lgPass');
-    const sedangMengetik = (user && user.value) || (pass && pass.value)
+    // v2.14 — yang menahan putar ulang hanya ketikan ASLI
+    // pengguna (bendera beforeinput/keydown skrip inline
+    // index.html) atau fokus di isian. Isi isian saja tidak
+    // lagi dihitung mengetik: di HP isian NIP/password hampir
+    // selalu terisi otomatis (autofill) begitu halaman dibuka,
+    // dan aturan lama (value terisi = sudah mengetik) membuat
+    // putar ulang boot hampir tidak pernah jalan di perangkat
+    // nyata — animasi markup yang sudah lewat sebelum terlihat
+    // tidak pernah diputar lagi. Autofill tidak memudar:
+    // isian tetap terisi + bisa diklik selama animasi.
+    const sedangMengetik = (typeof window !== 'undefined'
+        && window.__monalisaLoginDiketikV214)
       || document.activeElement === user || document.activeElement === pass;
     if (sedangMengetik) return false;
     putarAnimasiMasukAuthV204(document.getElementById('loginView'));

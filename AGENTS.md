@@ -239,9 +239,16 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   aktif timeline animasi masuk DIBEKUKAN CSS
   (`animation-play-state:paused`, v2.12) supaya urutan masuk
   tidak bermain di balik penyembunyian itu; boot belum login
-  memutar ulang urutan masuk kecuali pengguna sudah mengetik,
-  dan bfcache Back/Forward memutarnya ulang — tanpa timer/
-  gerbang baru yang menahan form. Aset halaman
+  memutar ulang urutan masuk kecuali pengguna sudah mengetik
+  ASLI (bendera beforeinput/keydown v2.14 — isi autofill
+  BUKAN mengetik dan tidak menahan putar ulang), bfcache
+  Back/Forward memutarnya ulang, dan halaman yang kembali
+  terlihat sesudah tersembunyi >=0,5 detik (pindah aplikasi/
+  tab/layar terkunci, v2.14) memutarnya ulang bila form login
+  yang tampil dan belum mengetik/fokus — tanpa timer/gerbang
+  baru yang menahan form. Kilau tombol Masuk loop siklus
+  2,2 detik (sapuan 1,1 detik persis preview + jeda 1,1 detik,
+  kilau terang; v2.14) mulai 2,1 detik. Aset halaman
   awal berversi cap hash isi + no-store; versi tercetak
   server di kaki kartu login + overlay sesudah login.
   Campuran versi lama (cache/tab/instance lama) sembuh

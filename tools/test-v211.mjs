@@ -34,9 +34,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v2.13',
+cek('APP_VERSION tepat satu definisi = v2.14',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.13';"));
+  && app.includes("const APP_VERSION = 'v2.14';"));
 cek('definisi v2.11 di arsip sesudah v2.10, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.11') > agents.indexOf('## Definisi v2.10')
   && agents.indexOf('## Definisi v2.11') < agents.indexOf('## Sebelum push')
@@ -220,7 +220,7 @@ console.log('== Perilaku vm: app.js boot + overlay sah ==');
       setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
       clearTimeout: () => {}, requestAnimationFrame: () => 1,
       cancelAnimationFrame: () => {}, Date, console,
-      esc: s => String(s ?? ''), APP_VERSION: 'v2.13',
+      esc: s => String(s ?? ''), APP_VERSION: 'v2.14',
       INST: { nama_singkat: 'Bapas Contoh', logo: null },
     };
     vm.createContext(sandbox);
@@ -231,11 +231,11 @@ console.log('== Perilaku vm: app.js boot + overlay sah ==');
   const A = jalankan();
   cek('vm awal page: tidak ada elemen overlay', !A.els.loadingOverlay && A.api.hidden() === true);
   A.api.tampilkanLoadingSetelahLoginV206();
-  cek('vm sesudah Masuk: overlay lahir berlabel + isi lengkap + versi v2.13',
+  cek('vm sesudah Masuk: overlay lahir berlabel + isi lengkap + versi v2.14',
     !!A.els.loadingOverlay
     && A.els.loadingOverlay._set.has('overlay-sesudah-login-v211')
     && A.els.loadingOverlay.innerHTML.includes('Memuat aplikasi...')
-    && A.els.loadingOverlay.innerHTML.includes('v2.13')
+    && A.els.loadingOverlay.innerHTML.includes('v2.14')
     && A.win.__monalisaMasukEksplisitV211 === true
     && A.api.hidden() === false);
   A.api.hideLoadingOverlay(true);
@@ -250,7 +250,7 @@ console.log('== Perilaku vm: app.js boot + overlay sah ==');
   cek('vm elemen asing saat Masuk: diganti overlay segar berlabel + versi',
     !!B.els.loadingOverlay && B.els.loadingOverlay !== asing
     && B.els.loadingOverlay._set.has('overlay-sesudah-login-v211')
-    && B.els.loadingOverlay.innerHTML.includes('v2.13'));
+    && B.els.loadingOverlay.innerHTML.includes('v2.14'));
   B.api.mundurkan();
   B.api.hideLoadingOverlay();
   const fade = B.timers.filter(t => t.ms === 650).pop();
@@ -305,12 +305,12 @@ const sv = await jalankanServer(dirSandbox);
 try {
   const rHal = await fetch(sv.base + '/');
   const halaman = await rHal.text();
-  cek('halaman tersaji: tanpa elemen loading, form langsung, versi v2.13 tercetak',
+  cek('halaman tersaji: tanpa elemen loading, form langsung, versi v2.14 tercetak',
     !halaman.includes('<div id="loadingOverlay"')
     && !halaman.includes('Memuat aplikasi...')
     && halaman.includes('<section id="loginView" class="auth-v8 anim-masuk-jalan">')
-    && halaman.includes('data-versi-aplikasi="v2.13"')
-    && halaman.includes('data-app-version aria-label="Versi aplikasi">v2.13</span>')
+    && halaman.includes('data-versi-aplikasi="v2.14"')
+    && halaman.includes('data-app-version aria-label="Versi aplikasi">v2.14</span>')
     && halaman.includes('id="lgUser"'));
   const capStyle = (h) => (h.match(/style\.css\?v=([0-9a-f]+)/) || [])[1];
   const capApp = (h) => (h.match(/app\.js\?v=([0-9a-f]+)/) || [])[1];
@@ -324,17 +324,17 @@ try {
   cek('cap berubah saat isi berkas berubah (cache lama tidak terpakai lagi)',
     capStyle(halaman2) && capStyle(halaman2) !== capStyle(halaman)
     && capApp(halaman2) === capApp(halaman));
-  cek('log start menyebut versi v2.13 yang jalan',
-    sv.keluaran().includes('MONALISA v2.13 berjalan'), sv.keluaran().slice(-300));
+  cek('log start menyebut versi v2.14 yang jalan',
+    sv.keluaran().includes('MONALISA v2.14 berjalan'), sv.keluaran().slice(-300));
   const rApp = await fetch(sv.base + '/app.js?v=123');
-  cek('app.js tersaji v2.13 + penjaga overlay asing + no-store',
-    (await rApp.text()).includes("const APP_VERSION = 'v2.13';")
+  cek('app.js tersaji v2.14 + penjaga overlay asing + no-store',
+    (await rApp.text()).includes("const APP_VERSION = 'v2.14';")
     && String(rApp.headers.get('cache-control') || '').includes('no-store'));
   const rFallback = await fetch(sv.base + '/jalur-tak-dikenal');
   const fb = await rFallback.text();
-  cek('fallback: index sama tanpa elemen loading + v2.13',
+  cek('fallback: index sama tanpa elemen loading + v2.14',
     rFallback.ok && !fb.includes('<div id="loadingOverlay"')
-    && !fb.includes('{{INSTANSI') && fb.includes('v2.13'));
+    && !fb.includes('{{INSTANSI') && fb.includes('v2.14'));
   const rMe = await fetch(sv.base + '/api/me');
   cek('belum login: /api/me 401 (form login yang tampil)', rMe.status === 401);
   const rLogin = await fetch(sv.base + '/api/login', { method: 'POST',
@@ -377,7 +377,7 @@ try {
   penahan.close();
   cek('port dipakai instance lain: pesan terang TIDAK jalan + exit 1',
     anak.exitCode === 1
-    && keluaran.includes('MONALISA v2.13 TIDAK jalan')
+    && keluaran.includes('MONALISA v2.14 TIDAK jalan')
     && keluaran.includes('instance lama'),
     `exit=${anak.exitCode} ${keluaran.slice(-400)}`);
 }
