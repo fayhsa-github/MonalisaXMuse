@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.15';
+const APP_VERSION = 'v2.16';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -881,6 +881,187 @@ const PANAH_LOGIN_V190 = '<svg class="panah-masuk" viewBox="0 0 24 24" fill="non
 // v2.15 — kunci emas tombol Masuk (preview variatif); dipasang
 // ulang hanya bila markup lama tanpa ikon (campuran cache).
 const KUNCI_LOGIN_V215 = '<svg class="ikon-kunci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.5" cy="12" r="3.5"/><path d="M10 12h10M16.5 12v3.6M20 12v2.8"/></svg>';
+/* v2.16 — PENYEMBUH tampilan login variatif (screenshot HP
+   Fayhsa 19 Des 2026: kaki kartu v2.15 tetapi ikon orang/
+   gembok masih lama statis, tombol hanya panah tanpa kunci
+   emas, Lupa password tanpa kunci kecil, logo M masih di
+   chip, isian autofill kuning; Fayhsa bertanya ada overlay
+   form login lain?). Diagnosis kode nyata: TIDAK ada form
+   login duplikat/overlay form lain dan app.js tidak pernah
+   me-render ulang form login — satu-satunya form adalah
+   #formLogin di index.html (ganti password shell kedua).
+   Nomor versi kaki kartu hanya membuktikan app.js di disk
+   server baru (server mencetak APP_VERSION dari app.js),
+   BUKAN index.html/style.css yang ter-render ikut baru:
+   pull tidak utuh / campuran cache menyajikan markup+CSS
+   lama di bawah app.js baru, persis gejala screenshot.
+   Penyembuh ini memeriksa DOM yang BENAR-BENAR ter-render
+   saat boot dan menaikkan markup lama di tempat (kunci
+   emas tombol, kunci kecil Lupa password, orang+centang
+   NIP, gembok ber-bagian, pupil mata, perisai, bintang,
+   aurora/sapu, logo dilepas dari chip) + menyuntik CSS
+   kritis bila style.css ter-render belum memuat aturan
+   v2.15/v2.16 (termasuk anti-kuning autofill). Markup yang
+   sudah baru tidak diubah sama sekali. Tanpa gerbang/
+   timer/loading baru; isian tetap bisa diklik; kegagalan
+   penyembuh tidak boleh mengganggu login. */
+const KUNCI_KECIL_V216 = '<svg class="ikon-kunci-kecil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.5" cy="12" r="3.5"/><path d="M10 12h10M16.5 12v3.6M20 12v2.8"/></svg>';
+const ORANG_V216 = '<svg class="ikon-orang" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="orang-kepala" cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>';
+const CEK_NIP_V216 = '<svg class="cek-nip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg>';
+const GEMBOK_V216 = '<svg class="ikon-gembok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="gembok-lengkung" d="M8 11V7a4 4 0 0 1 8 0v4"/><rect class="gembok-badan" x="4" y="11" width="16" height="10" rx="2"/><circle class="gembok-lubang" cx="12" cy="15" r="1.6" fill="currentColor" stroke="none"/><path d="M12 16.2v2.3"/></svg>';
+const PERISAI_V216 = '<svg class="ikon-perisai" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 2.6v5.2c0 4.6-3 8.4-7 10.2-4-1.8-7-5.6-7-10.2V5.6Z"/><path class="perisai-centang" d="M9 11.6l2.2 2.2L15.4 9.6"/></svg>';
+const BINTANG_V216 = '<svg class="bintang" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2Z"/></svg>';
+/* CSS kritis v2.16 — hanya disuntik bila style.css yang
+   ter-render belum memuat penandanya (campuran versi lama).
+   Isinya sama dengan aturan style.css v2.15/v2.16 untuk
+   ikon/logo/autofill + loop hidupnya, supaya markup lama
+   yang disembuhkan tidak tampil sebagai SVG raksasa/statis
+   di bawah CSS lama. */
+const CSS_KRITIS_LOGIN_V216 = [
+  '.auth-v8 .logo-asli{background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;flex:none;width:56px;height:66px;object-fit:contain;display:block}',
+  '@media(max-width:860px){.auth-v8 .logo-asli{width:48px;height:57px}}',
+  '.auth-v8 .primary .ikon-kunci{width:19px;height:19px;flex:none;color:#E7CE6B;transform-origin:27% 50%}',
+  '.auth-v8 .primary .panah-masuk{width:17px;height:17px;flex:none}',
+  '.auth-v8 .lupa .ikon-kunci-kecil{width:13px;height:13px;vertical-align:-2px;margin-right:4px;color:#C9A227}',
+  '.auth-v8 .field>svg.cek-nip{left:auto;right:13px;top:50%;width:20px;height:20px;color:#C9A227;opacity:0;transform:translateY(-50%) scale(.4) rotate(-18deg);transition:opacity .3s ease,transform .45s cubic-bezier(.22,.9,.3,1.5)}',
+  '.auth-v8 #fieldUser.terisi>svg.cek-nip{opacity:1;transform:translateY(-50%) scale(1) rotate(0)}',
+  '.auth-v8 .cek-nip path{stroke-dasharray:22;stroke-dashoffset:22;transition:stroke-dashoffset .5s ease .08s}',
+  '.auth-v8 #fieldUser.terisi .cek-nip path{stroke-dashoffset:0}',
+  '.auth-v8 .ikon-perisai{width:15px;height:15px;vertical-align:-3px;margin-right:5px;color:#C9A227}',
+  '.auth-v8 .bintang{width:13px;height:13px;vertical-align:-1px;color:#E7CE6B}',
+  '.auth-v8 .field input:-webkit-autofill,.auth-v8 .field input:-webkit-autofill:hover,.auth-v8 .field input:-webkit-autofill:focus{-webkit-text-fill-color:#fff;caret-color:#E7CE6B;box-shadow:inset 0 0 0 1000px #22385C;transition:background-color 9999s ease-in-out 0s}',
+  'html[data-tema="terang"] .auth-v8 .field input:-webkit-autofill,html[data-tema="terang"] .auth-v8 .field input:-webkit-autofill:hover,html[data-tema="terang"] .auth-v8 .field input:-webkit-autofill:focus{-webkit-text-fill-color:#0B1F3A;caret-color:#C9A227;box-shadow:inset 0 0 0 1000px #F2F7FC}',
+  '@keyframes kunciGoyangV216{0%,72%,100%{transform:rotate(0)}80%{transform:rotate(-16deg)}88%{transform:rotate(11deg)}94%{transform:rotate(-5deg)}}',
+  '@keyframes logoMelayangV216{0%,100%{transform:translateY(0) rotate(0) scale(1)}50%{transform:translateY(-5px) rotate(1.6deg) scale(1.03)}}',
+  '@keyframes gembokIntipV216{0%,86%,100%{transform:rotate(0)}91%{transform:rotate(-11deg)}95%{transform:rotate(3deg)}}',
+  '@keyframes mataKedipV216{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}',
+  '@keyframes bintangKilauV216{0%,100%{transform:scale(.55) rotate(0);opacity:.45}50%{transform:scale(1.18) rotate(45deg);opacity:1}}',
+  '.auth-v8.anim-masuk-jalan .primary .ikon-kunci{animation:kunciGoyangV216 5.5s ease-in-out 3.6s infinite}',
+  '.auth-v8.anim-masuk-jalan .logo-asli{animation:logoMelayangV216 5.2s ease-in-out 2s infinite}',
+  '.auth-v8 .ikon-gembok .gembok-lengkung{transform-box:fill-box;transform-origin:0% 100%;transition:transform .5s cubic-bezier(.22,.9,.3,1.35)}',
+  '.auth-v8 .field-gembok:focus-within .gembok-lengkung{transform:rotate(-19deg)}',
+  '.auth-v8 .field-gembok.terbuka .gembok-lengkung{transform:rotate(-32deg)}',
+  '.auth-v8.anim-masuk-jalan .field-gembok:not(:focus-within):not(.terbuka):not(.mengunci) .gembok-lengkung{animation:gembokIntipV216 6.5s ease-in-out 7s infinite}',
+  '.auth-v8.anim-masuk-jalan .eye-btn svg{animation:mataKedipV216 5.8s ease-in-out 3.2s infinite}',
+  '.auth-v8.anim-masuk-jalan .bintang{animation:bintangKilauV216 3.4s ease-in-out 2.8s infinite}',
+  '@media(prefers-reduced-motion:reduce){.auth-v8 .primary .ikon-kunci,.auth-v8 .logo-asli,.auth-v8 .gembok-lengkung,.auth-v8 .eye-btn svg,.auth-v8 .bintang{animation:none!important;transition:none!important}}',
+].join('\n');
+function cssLoginSudahBaruV216() {
+  try {
+    let adaKunci = false, adaAutofill = false;
+    for (const lembar of document.styleSheets) {
+      let aturan; try { aturan = lembar.cssRules; } catch (e) { continue; }
+      if (!aturan) continue;
+      for (const r of aturan) {
+        const teks = (r && r.cssText) || '';
+        if (teks.includes('ikon-kunci')) adaKunci = true;
+        if (teks.includes('-webkit-autofill')) adaAutofill = true;
+      }
+    }
+    return adaKunci && adaAutofill;
+  } catch (e) { return false; }
+}
+function suntikCssKritisLoginV216() {
+  try {
+    if (document.getElementById('cssKritisLoginV216')) return;
+    if (cssLoginSudahBaruV216()) return;
+    const st = document.createElement('style');
+    st.id = 'cssKritisLoginV216';
+    st.textContent = CSS_KRITIS_LOGIN_V216;
+    (document.head || document.documentElement).appendChild(st);
+  } catch (e) { /* CSS style.css tetap jalur utama */ }
+}
+function pastikanLoginVariatifV216() {
+  try {
+    suntikCssKritisLoginV216();
+    document.querySelectorAll('.auth-v8').forEach(shell => {
+      /* Logo asli tanpa chip: lepas pembungkus chip lama,
+         kelas logo-asli dipasang apa adanya. */
+      const logo = shell.querySelector('.brand img');
+      if (logo) {
+        logo.classList.add('logo-asli');
+        const bungkus = logo.parentNode;
+        if (bungkus && bungkus.classList && !bungkus.classList.contains('brand')
+            && bungkus.parentNode) {
+          bungkus.parentNode.insertBefore(logo, bungkus);
+          bungkus.parentNode.removeChild(bungkus);
+        }
+      }
+      /* Aurora + sapuan cahaya panggung (markup lama belum ada). */
+      const panggung = shell.querySelector('.panggung');
+      if (panggung && !panggung.querySelector('.aurora')) {
+        panggung.insertAdjacentHTML('beforeend',
+          '<div class="aurora aurora-a" aria-hidden="true"></div>'
+          + '<div class="aurora aurora-b" aria-hidden="true"></div>'
+          + '<div class="sapu" aria-hidden="true"></div>');
+      }
+      /* Eyebrow: titik + bintang (isi kutipan tidak disentuh). */
+      const eyebrow = shell.querySelector('.eyebrow');
+      if (eyebrow && !eyebrow.querySelector('.bintang')) {
+        if (!eyebrow.querySelector('.titik')) {
+          eyebrow.insertAdjacentHTML('afterbegin', '<span class="titik" aria-hidden="true"></span>');
+        }
+        eyebrow.insertAdjacentHTML('beforeend', BINTANG_V216);
+      }
+      /* Field NIP: id + ikon orang berkepala + centang emas. */
+      const user = shell.querySelector('#lgUser');
+      if (user) {
+        const field = user.closest ? user.closest('.field') : null;
+        if (field) {
+          if (!field.id) field.id = 'fieldUser';
+          if (!field.querySelector('.ikon-orang')) field.insertAdjacentHTML('afterbegin', ORANG_V216);
+          else {
+            const kepala = field.querySelector('.ikon-orang circle');
+            if (kepala) kepala.classList.add('orang-kepala');
+          }
+          if (!field.querySelector('.cek-nip')) field.insertAdjacentHTML('beforeend', CEK_NIP_V216);
+        }
+      }
+      /* Field password (login + ganti password): kelas gembok,
+         ikon gembok ber-bagian, pupil mata. */
+      shell.querySelectorAll('input[type="password"]').forEach(inp => {
+        const field = inp.closest ? inp.closest('.field') : null;
+        if (!field) return;
+        field.classList.add('field-gembok');
+        if (inp.id === 'lgPass' && !field.id) field.id = 'fieldPass';
+        if (!field.querySelector('.ikon-gembok')) {
+          const svgLama = field.querySelector('svg');
+          if (svgLama && svgLama.parentNode) svgLama.parentNode.removeChild(svgLama);
+          field.insertAdjacentHTML('afterbegin', GEMBOK_V216);
+        } else {
+          const lengkung = field.querySelector('.ikon-gembok path');
+          if (lengkung) lengkung.classList.add('gembok-lengkung');
+          const badan = field.querySelector('.ikon-gembok rect');
+          if (badan) badan.classList.add('gembok-badan');
+          const lubang = field.querySelector('.ikon-gembok circle');
+          if (lubang) lubang.classList.add('gembok-lubang');
+        }
+        const pupil = field.querySelector('.eye-btn circle');
+        if (pupil) pupil.classList.add('pupil');
+      });
+      /* Lupa password: kunci kecil di depan teks existing. */
+      const lupa = shell.querySelector('.lupa');
+      if (lupa && !lupa.querySelector('.ikon-kunci-kecil')) {
+        lupa.insertAdjacentHTML('afterbegin', KUNCI_KECIL_V216);
+      }
+      /* Tombol utama: kunci emas + span teks + panah. Teks
+         existing dipertahankan (panah teks lama dibuang). */
+      const btn = shell.querySelector('.primary');
+      if (btn && !btn.querySelector('.ikon-kunci')) {
+        const teks = String(btn.textContent || '').replace(/→/g, '').trim()
+          || (shell.id === 'changePwView' ? 'Simpan Password Baru' : 'Masuk Aplikasi');
+        btn.innerHTML = KUNCI_LOGIN_V215
+          + '<span class="teks-masuk">' + esc(teks) + '</span> ' + PANAH_LOGIN_V190;
+      }
+      /* Catatan: perisai di depan teks resmi existing. */
+      const catatan = shell.querySelector('.catatan');
+      if (catatan && !catatan.querySelector('.ikon-perisai')) {
+        catatan.insertAdjacentHTML('afterbegin', PERISAI_V216);
+      }
+    });
+  } catch (e) { /* penyembuh gagal tidak boleh mengganggu login */ }
+}
+pastikanLoginVariatifV216();
 async function login() {
   const btn = $('#loginBtn');
   const fieldUser = document.getElementById('fieldUser');

@@ -36,9 +36,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v2.15',
+cek('APP_VERSION tepat satu definisi = v2.16',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.15';"));
+  && app.includes("const APP_VERSION = 'v2.16';"));
 cek('definisi v2.12 di arsip sesudah v2.11, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.12') > agents.indexOf('## Definisi v2.11')
   && agents.indexOf('## Definisi v2.12') < agents.indexOf('## Sebelum push')
@@ -156,7 +156,7 @@ console.log('== Perilaku vm: boot putar ulang vs sudah mengetik (cek sesi lambat
   cek('vm cold belum login, belum mengetik: urutan masuk diputar dari awal',
     j.hasil === true && j.login._set.has('anim-masuk-jalan'));
   j = jalankan('19800101', false);
-  cek('vm isian terisi autofill (v2.15): tetap diputar ulang, isi tidak hilang',
+  cek('vm isian terisi autofill (v2.16): tetap diputar ulang, isi tidak hilang',
     j.hasil === true && j.login._set.has('anim-masuk-jalan'));
   j = jalankan('19800101', false, true);
   cek('vm cek sesi lambat, sudah mengetik asli: form tidak memudar (tidak diputar ulang)',
@@ -244,7 +244,7 @@ console.log('== Perilaku vm: overlay sesudah Masuk sekali lalu hilang ==');
     setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
     clearTimeout: () => {}, requestAnimationFrame: () => 1,
     cancelAnimationFrame: () => {}, Date, console,
-    esc: s => String(s ?? ''), APP_VERSION: 'v2.15',
+    esc: s => String(s ?? ''), APP_VERSION: 'v2.16',
     INST: { nama_singkat: 'Bapas Contoh', logo: null } };
   vm.createContext(sandbox);
   vm.runInContext(tandai + '\n' + app.slice(awal, akhir)
@@ -252,10 +252,10 @@ console.log('== Perilaku vm: overlay sesudah Masuk sekali lalu hilang ==');
   const api212 = sandbox.__api;
   cek('vm cold signed out: tidak ada elemen overlay', !els.loadingOverlay && api212.hidden() === true);
   api212.tampilkanLoadingSetelahLoginV206();
-  cek('vm sesudah Masuk: overlay lahir sekali berlabel + versi v2.15',
+  cek('vm sesudah Masuk: overlay lahir sekali berlabel + versi v2.16',
     !!els.loadingOverlay
     && els.loadingOverlay._set.has('overlay-sesudah-login-v211')
-    && els.loadingOverlay.innerHTML.includes('v2.15'));
+    && els.loadingOverlay.innerHTML.includes('v2.16'));
   const ovPertama = els.loadingOverlay;
   api212.tampilkanLoadingSetelahLoginV206();
   cek('vm Masuk dipanggil ulang: overlay tetap satu (tidak restart/dobel)',
@@ -304,17 +304,17 @@ function buatSandbox() {
     }
     await tidur(300);
     const halaman = await (await fetch(base + '/')).text();
-    cek('halaman tersaji: form beranimasi langsung, tanpa overlay, versi v2.15 di kaki kartu',
+    cek('halaman tersaji: form beranimasi langsung, tanpa overlay, versi v2.16 di kaki kartu',
       halaman.includes('<section id="loginView" class="auth-v8 anim-masuk-jalan">')
       && !halaman.includes('<div id="loadingOverlay"')
-      && halaman.includes('data-app-version aria-label="Versi aplikasi">v2.15</span>')
+      && halaman.includes('data-app-version aria-label="Versi aplikasi">v2.16</span>')
       && halaman.includes('id="lgUser"') && halaman.includes('id="lgPass"'));
     const cssSaji = await (await fetch(base + '/style.css')).text();
-    cek('style.css tersaji: timeline beku penanda sesi + urutan persis preview v2.15',
+    cek('style.css tersaji: timeline beku penanda sesi + urutan persis preview v2.16',
       cssSaji.includes('animation-play-state:paused!important')
       && cssSaji.includes('kartuMasukV215 1.05s .5s'));
-    cek('log start menyebut MONALISA v2.15 berjalan',
-      keluaran.includes('MONALISA v2.15 berjalan'), keluaran.slice(-300));
+    cek('log start menyebut MONALISA v2.16 berjalan',
+      keluaran.includes('MONALISA v2.16 berjalan'), keluaran.slice(-300));
     const rMe = await fetch(base + '/api/me');
     cek('belum login: /api/me 401 (form login yang tampil)', rMe.status === 401);
     const rLogin = await fetch(base + '/api/login', { method: 'POST',

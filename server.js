@@ -22460,6 +22460,27 @@ seedPerbaikanTahapAkhirV138();
 // browser tetap dilayani kode lama dari folder/proses lama).
 // Pesan ini membuat keadaan itu terlihat di terminal, bukan
 // menyamar sebagai versi baru yang stuck.
+/* v2.16 — diagnosis screenshot HP Fayhsa (kaki kartu v2.15
+   tetapi tampilan login masih lama): versi kaki kartu hanya
+   membuktikan app.js di disk baru, bukan index.html/style.css
+   ikut baru. Bila pull di perangkat tidak utuh (markup/CSS
+   lama di bawah app.js baru), log start kini menyebutnya
+   terang di terminal; app.js menyembuhkan DOM ter-render di
+   browser, tetapi pull utuh tetap jalan bersihnya. Hanya
+   log server, tidak ada teks internal ke pengguna. */
+function peringatanPullTidakUtuhV216() {
+  try {
+    const baca = (nama) => { try { return fs.readFileSync(path.join(__dirname, 'public', nama), 'utf8'); } catch (e) { return ''; } };
+    const kurang = [];
+    if (!baca('index.html').includes('ikon-kunci')) kurang.push('index.html');
+    if (!baca('style.css').includes('-webkit-autofill')) kurang.push('style.css');
+    if (kurang.length) {
+      console.error('MONALISA ' + (versiAplikasiDiDiskV211() || '') + ': berkas tampilan login belum ikut ter-pull utuh (' + kurang.join(', ') + ' masih versi lama). '
+        + 'Tampilan login disembuhkan sementara di browser, tetapi pull ulang sampai utuh lalu restart server.');
+    }
+  } catch (e) { /* peringatan saja, server tetap jalan */ }
+}
+peringatanPullTidakUtuhV216();
 const serverHttpV211 = app.listen(PORT, () => {
   console.log(`MONALISA ${versiAplikasiDiDiskV211() || ''} berjalan di http://localhost:${PORT} — login awal: admin / admin123 (wajib ganti password)`);
   if (MODE_SIMULASI) console.log(LABEL_MODE_SIMULASI + ' (MONALISA_MODE_SIMULASI=1)');

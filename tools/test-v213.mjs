@@ -1,4 +1,4 @@
-// Uji v2.15 — Beranda: "Litmas mendekati tenggat" + "Jadwal hari
+// Uji v2.16 — Beranda: "Litmas mendekati tenggat" + "Jadwal hari
 // ini" jadi tabel berpaginasi 10 baris/halaman, independen.
 // Data uji SINTETIS (Contoh NN), bukan data klien asli.
 // Bukti: vm helper paginasi dari app.js + statis versi/query/CSS.
@@ -25,9 +25,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v2.15',
+cek('APP_VERSION tepat satu definisi = v2.16',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.15';"));
+  && app.includes("const APP_VERSION = 'v2.16';"));
 cek('definisi v2.15 di arsip sesudah v2.14, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.15') > agents.indexOf('## Definisi v2.14')
   && agents.indexOf('## Definisi v2.15') < agents.indexOf('## Sebelum push'));
@@ -59,7 +59,7 @@ cek('CSS HP: teks membungkus + pager membungkus + aturan 640px',
 console.log('== vm: perilaku paginasi (data sintetis) ==');
 const awal = app.indexOf('const DASH_PER_HALAMAN = 10;');
 const akhir = app.indexOf('/* ---------- Dashboard ---------- */');
-cek('blok helper v2.15 ditemukan utuh', awal > 0 && akhir > awal);
+cek('blok helper v2.16 ditemukan utuh', awal > 0 && akhir > awal);
 const els = { dashTenggatIsi: { innerHTML: '' }, dashJadwalIsi: { innerHTML: '' } };
 const sandbox = {
   console,
@@ -200,5 +200,5 @@ cek('boot v2.12 utuh: timeline beku penanda sesi + tanpa loading awal',
   css.includes('html.sesi-mungkin-aktif .auth-v8 *,html.sesi-mungkin-aktif .auth-v8 *::before,html.sesi-mungkin-aktif .auth-v8 *::after{animation-play-state:paused!important}')
   && html.includes('<section id="loginView" class="auth-v8 anim-masuk-jalan">'));
 
-console.log(`\nHasil v2.15: ${lulus} lulus, ${gagal} gagal`);
+console.log(`\nHasil v2.16: ${lulus} lulus, ${gagal} gagal`);
 process.exit(gagal ? 1 : 0);

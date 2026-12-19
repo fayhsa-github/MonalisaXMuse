@@ -6597,6 +6597,77 @@ Tanpa Playwright.
   v205 + kunci versi/timeline test lama disesuaikan. Batas
   jujur: belum tercek visual di HP Fayhsa.
 
+## Definisi v2.16 — Penyembuh Tampilan Login Variatif (APP_VERSION v2.16)
+Screenshot HP Fayhsa 19 Des 2026 sesudah pull v2.15: kaki
+kartu tertulis v2.15 tetapi tampilan login belum berubah
+seperti preview variatif yang disetujui — ikon orang NIP +
+gembok password masih lama statis, tombol "Masuk Aplikasi"
+hanya panah lama tanpa kunci emas, "Lupa password?" tanpa
+kunci kecil, logo M masih di dalam chip/kotak membulat,
+isian autofill kuning. Fayhsa bertanya apa ada overlay
+login form lain. Diagnosis dari kode nyata: TIDAK ada form
+login duplikat/overlay form lain di markup/app.js dan
+app.js tidak pernah me-render ulang form login — satu-
+satunya form adalah #formLogin di index.html (shell kedua
+ganti password). Markup v2.15 di repo memang memuat ikon
+baru dan logo tanpa chip. Nomor versi kaki kartu dicetak
+server dari APP_VERSION app.js di disk, jadi hanya
+membuktikan app.js baru; index.html/style.css yang
+ter-render bisa tetap lama (pull tidak utuh di perangkat /
+campuran cache), persis gejala screenshot. Dua cacat nyata
+di kode v2.15 ikut ditemukan: (1) centang emas NIP kalah
+specificity .auth-v8 .field>svg (0,2,1) atas .cek-nip
+(0,2,0) sehingga left/opacity/transform-nya tertimpa;
+(2) belum ada aturan autofill, jadi isian terisi otomatis
+kuning bawaan browser.
+Perbaikan v2.16: app.js memeriksa DOM login yang benar-
+benar ter-render saat boot (pastikanLoginVariatifV216,
+sebelum pasangAnimasiLoginV215) dan menaikkan markup lama
+di tempat — kunci emas tombol + span teks + panah, kunci
+kecil Lupa password, ikon orang berkepala + centang NIP +
+id field, gembok ber-bagian + pupil mata (login + ganti
+password), perisai catatan, titik/bintang eyebrow,
+aurora/sapu panggung, logo dilepas dari chip pembungkus
+lama + kelas logo-asli; markup yang sudah baru tidak
+diubah, penyembuh idempoten dan kegagalannya tidak
+mengganggu login. Bila style.css ter-render belum memuat
+penanda ikon-kunci + autofill (CSS lama), CSS kritis
+disuntik sekali (ukuran/warna ikon, logo tanpa chip,
+centang kanan, autofill anti-kuning, loop kunci/logo/
+gembok/mata/bintang, reduced-motion mati). style.css
+sendiri diperbaiki: autofill mengikuti kartu kaca dua
+tema (bayangan inset, teks tema, caret emas), selector
+centang .field>svg.cek-nip menang specificity, pop fokus
+tidak menimpa centang, logo eksplisit tanpa latar/
+bingkai/bentuk tambahan. Server memperingatkan di log
+start bila index.html/style.css di disk masih versi lama
+(pull tampilan tidak utuh) — hanya log server, tanpa teks
+internal ke pengguna selain nomor versi login. Aturan
+Fayhsa utuh: tanpa loading awal (loading hanya sesudah
+Masuk eksplisit +-3,4 dtk), tanpa transisi selamat
+datang, logo M asli tanpa chip/cincin/bentuk tambahan
+melayang loop, kilau tombol Masuk loop siklus 2,2 dtk,
+pan gedung cepat 14-32 dtk mulai kata MIGRASI, kutipan
+PASTI utuh, form NIP/password asli, penjaga boot
+v2.09-v2.14 utuh (overlay asing dibuang, putar ulang saat
+kembali terlihat, autofill tidak menahan animasi),
+prefers-reduced-motion dihormati, isian bisa diklik
+selama animasi, login + ganti password disapu sama,
+tanpa library/CDN/dependensi baru, tanpa ubah API/skema/
+data/peran. `APP_VERSION` v2.15 -> v2.16 satu sumber di
+`public/app.js`. Tanpa Playwright.
+- Uji: `node tools/test-v216.mjs` (markup ter-render
+  terparse: form tunggal, ikon baru di dalam form yang
+  tampil, logo tanpa chip; vm penyembuh melawan DOM
+  markup lama + markup baru + idempoten; autofill/
+  specificity/kilau/pan/reduced-motion/penjaga boot).
+  Hasil persis di laporan paket; regresi v215/v214/v213/
+  v205 + kunci versi test lama disesuaikan. Batas jujur:
+  belum tercek visual di HP Fayhsa; bila pull di perangkat
+  tetap tidak utuh, penyembuh menaikkan tampilan dari
+  app.js baru tetapi pull utuh + restart + hard refresh
+  tetap jalan bersihnya.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

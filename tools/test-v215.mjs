@@ -28,9 +28,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v2.15',
+cek('APP_VERSION tepat satu definisi = v2.16',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.15';"));
+  && app.includes("const APP_VERSION = 'v2.16';"));
 cek('definisi v2.15 di arsip sesudah v2.14, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.15') > agents.indexOf('## Definisi v2.14')
   && agents.indexOf('## Definisi v2.15') < agents.indexOf('## Sebelum push'));
@@ -106,7 +106,7 @@ const aturanCSS = [
   '.auth-v8 #fieldUser:focus-within .orang-kepala{animation:kepalaAnggukV215 .55s ease}',
   '.auth-v8 #fieldUser.ketik .orang-kepala{animation:kepalaAnggukV215 .4s ease}',
   'animation:kepalaIntipV215 8.5s ease-in-out 6s infinite',
-  '.auth-v8 #fieldUser.terisi .cek-nip{opacity:1;transform:translateY(-50%) scale(1) rotate(0)}',
+  '.auth-v8 #fieldUser.terisi>svg.cek-nip{opacity:1;transform:translateY(-50%) scale(1) rotate(0)}',
   '.auth-v8 #fieldUser.terisi .cek-nip path{stroke-dashoffset:0}',
   // perisai + bintang + toggle
   'animation:perisaiGambarV215 6s ease-in-out 3s infinite',

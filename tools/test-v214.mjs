@@ -28,9 +28,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v2.15',
+cek('APP_VERSION tepat satu definisi = v2.16',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.15';"));
+  && app.includes("const APP_VERSION = 'v2.16';"));
 cek('definisi v2.15 di arsip sesudah v2.14, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.15') > agents.indexOf('## Definisi v2.14')
   && agents.indexOf('## Definisi v2.15') < agents.indexOf('## Sebelum push'));
@@ -51,7 +51,7 @@ const aturanLogin = [
   '.auth-v8.anim-masuk-jalan .kaki{animation:naikHalusV202 .65s 2.24s ease-out backwards}',
   '.auth-v8.anim-masuk-jalan .partikel i{animation:melayangV215 var(--t) ease-in-out var(--dl) infinite}',
 ];
-cek('timeline variatif v2.15 utuh (11 aturan)', aturanLogin.every(a => css.includes(a)),
+cek('timeline variatif v2.16 utuh (11 aturan)', aturanLogin.every(a => css.includes(a)),
   aturanLogin.filter(a => !css.includes(a)).join(' | '));
 cek('delay isian/tombol persis preview variatif 1,58-1,98',
   [1.58, 1.66, 1.76, 1.84, 1.98].every((d, i) =>

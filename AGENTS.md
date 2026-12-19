@@ -230,6 +230,16 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tanpa transisi selamat datang, animasi form terlihat penuh
   sesudah gerbang dilepas. Toggle
   gelap/terang tersimpan per perangkat; cetak selalu terang.
+  v2.16: tidak ada form login duplikat/overlay form lain —
+  versi kaki kartu hanya membuktikan app.js baru, bukan
+  markup/CSS ter-render ikut baru (pull tidak utuh/campuran
+  cache = tampilan lama di bawah versi baru, screenshot
+  Fayhsa 19 Des 2026); app.js menyembuhkan DOM login yang
+  benar-benar ter-render (kunci emas/kecil, orang+centang,
+  gembok, perisai, bintang, logo lepas chip) + CSS kritis
+  bila style.css lama, autofill tidak kuning dua tema,
+  centang NIP menang specificity, log start server
+  memperingatkan pull tampilan tidak utuh.
 - **Loading awal dihapus; loading hanya sesudah login
   eksplisit** (keputusan final Fayhsa 19 Des 2026): buka page
   langsung form login tampil beranimasi sejak cat pertama —
