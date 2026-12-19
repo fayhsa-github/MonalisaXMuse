@@ -34,7 +34,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.06';"));
+  && app.includes("const APP_VERSION = 'v2.07';"));
 cek('definisi v1.80 di AGENTS.md sesudah v1.79, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.80') > agents.indexOf('## Definisi v1.79')
   && agents.indexOf('## Definisi v1.80') < agents.indexOf('## Sebelum push'));
@@ -61,7 +61,7 @@ cek('kartu overlay sama seperti skeleton dashboard',
 cek('particle hanya kartu overlay saat tampil (tidak dobel skeleton)',
   app.includes("document.querySelector('#menuLoading.tampil .loading-logo-mark')"));
 cek('sesi berakhir menyembunyikan overlay menu',
-  app.includes('sembunyikanLoadingMenu(menuLoadingSeq); // v1.80'));
+  app.includes('try { sembunyikanLoadingMenu(menuLoadingSeq); }'));
 cek('CSS overlay tidak menghalangi, di bawah modal, cetak disembunyikan',
   // v1.81: posisi pindah dari tengah layar (inset:0 + place-items
   // center) ke atas area konten seperti skeleton dashboard.

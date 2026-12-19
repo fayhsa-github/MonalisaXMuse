@@ -29,7 +29,7 @@ console.log('== Sintaks + versi + definisi + UI statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.06';"));
+  && app.includes("const APP_VERSION = 'v2.07';"));
 cek('definisi v1.66 di AGENTS.md sebelum Sebelum push, mencakup jadwal+keputusan+laporan sidang',
   agents.indexOf('## Definisi v1.66') >= 0
   && agents.indexOf('## Definisi v1.66') < agents.indexOf('## Sebelum push')

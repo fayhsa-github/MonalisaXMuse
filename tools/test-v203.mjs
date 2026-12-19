@@ -38,7 +38,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.06';"));
+  && app.includes("const APP_VERSION = 'v2.07';"));
 cek('definisi v2.03 di AGENTS.md sesudah v2.02, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.03') > agents.indexOf('## Definisi v2.02')
   && agents.indexOf('## Definisi v2.03') < agents.indexOf('## Sebelum push')
@@ -99,7 +99,7 @@ cek('tanpa transisi/overlay selamat datang, login() persis existing',
   !html.includes('masuk-overlay') && !css.includes('masuk-overlay')
   && !app.includes('masuk-overlay')
   && !html.includes('Selamat datang di MONALISA')
-  && app.includes("api('/api/login', { method: 'POST', body: JSON.stringify({ nip: $('#lgUser').value.trim(), username: $('#lgUser').value.trim(), password: $('#lgPass').value }) })")
+  && app.includes("api('/api/login', { method: 'POST', timeoutMs: 15000, body: JSON.stringify({ nip: $('#lgUser').value.trim(), username: $('#lgUser').value.trim(), password: $('#lgPass').value }) })")
   && app.includes('else start();'));
 cek('urutan masuk diperlambat +-1,4x (total +-3,8 dtk) + partikel + goyang gagal utuh',
   css.includes('.auth-v8.anim-masuk-jalan .kementerian{animation:turunHalusV202 1.1s .1s ease-out backwards}')
@@ -237,7 +237,7 @@ try {
     && !halaman.includes('masuk-overlay'));
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v2.03',
-    appSaji.includes("const APP_VERSION = 'v2.06';"));
+    appSaji.includes("const APP_VERSION = 'v2.07';"));
   const cssSaji = await (await fetch(sv.base + '/style.css')).text();
   cek('style.css tersaji napas logo loop + kilau loop + reduced-motion, tanpa cincin',
     cssSaji.includes('@keyframes logoNapasV203')

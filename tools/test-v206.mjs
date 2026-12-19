@@ -41,7 +41,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.06',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.06';"));
+  && app.includes("const APP_VERSION = 'v2.07';"));
 cek('definisi v2.06 di AGENTS.md sesudah v2.05, sebelum Sebelum push, menyebut permintaan Fayhsa',
   agents.indexOf('## Definisi v2.06') > agents.indexOf('## Definisi v2.05')
   && agents.indexOf('## Definisi v2.06') < agents.indexOf('## Sebelum push')
@@ -66,11 +66,11 @@ cek('sweep: frasa "loading awal" hanya pernyataan negasi v2.06',
 cek('state awal LOADING_HIDDEN true (overlay tidak tampil sebelum login)',
   app.includes('let LOADING_HIDDEN = true; // v2.06'));
 cek('cek sesi belum login -> urutan masuk login diputar langsung, tanpa hide overlay',
-  app.includes("clearTimeout(tundaLoginV206); putarAnimasiMasukAuthV204($('#loginView'));")
+  app.includes("if (!ME && seqBootV207 === AUTH_SEQ_V207) putarAnimasiMasukAuthV204($('#loginView'));") // v2.07 token boot
   && !/catch \(e\) \{[^}]*hideLoadingOverlay/.test(app));
 cek('failsafe cek sesi menggantung 2 detik: form login tetap tampil',
   app.includes('const tundaLoginV206 = setTimeout(() => {')
-  && app.includes('if (!ME) putarAnimasiMasukAuthV204($(\'#loginView\'));')
+  && app.includes("if (!ME && seqBootV207 === AUTH_SEQ_V207) putarAnimasiMasukAuthV204($('#loginView'));") // v2.07 token boot
   && app.includes('}, 2000);'));
 cek('wajib ganti password (2 jalur) tanpa overlay, shell diputar langsung',
   hitung(app, "putarAnimasiMasukAuthV204($('#changePwView')); }") === 2
@@ -370,7 +370,7 @@ try {
     && hitung(halaman, 'src="gedung-login.jpg"') === 2);
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v2.06 + loading sesudah login satu pintu start()',
-    appSaji.includes("const APP_VERSION = 'v2.06';")
+    appSaji.includes("const APP_VERSION = 'v2.07';")
     && appSaji.includes('function tampilkanLoadingSetelahLoginV206()')
     && !appSaji.includes('initLoadingOverlay'));
   const cssSaji = await (await fetch(sv.base + '/style.css')).text();

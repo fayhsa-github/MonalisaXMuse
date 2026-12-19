@@ -42,7 +42,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.04',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.06';"));
+  && app.includes("const APP_VERSION = 'v2.07';"));
 cek('definisi v2.04 di AGENTS.md sesudah v2.03, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.04') > agents.indexOf('## Definisi v2.03')
   && agents.indexOf('## Definisi v2.04') < agents.indexOf('## Sebelum push')
@@ -99,9 +99,9 @@ cek('isian tetap bisa diklik selama animasi (tidak ada pointer-events mati di at
 console.log('== Pemicu putar: cek sesi belum login + tiap tampil lagi (v2.06) ==');
 cek('urutan diputar begitu cek sesi memastikan belum login, hide overlay tidak lagi memutar auth',
   app.includes('function putarAnimasiMasukAuthV204(el)')
-  && app.includes("clearTimeout(tundaLoginV206); putarAnimasiMasukAuthV204($('#loginView'));")
+  && app.includes("if (!ME && seqBootV207 === AUTH_SEQ_V207) putarAnimasiMasukAuthV204($('#loginView'));") // v2.07 token boot
   && !app.includes('putarAnimasiMasukAuthTerlihatV204')
-  && /setTimeout\(\(\) => \{ ov\.classList\.add\('gone'\); \}, 650\)/.test(app));
+  && app.includes("setTimeout(() => { if (LOADING_HIDDEN && seqFadeV207 === LOADING_SEQ_V207) ov.classList.add('gone'); }, 650);")); // v2.07 fade bertoken
 cek('putar ulang membersihkan goyang/tanpa-anim-masuk + reflow + lepas siap pasang jalan',
   app.includes("kartu.classList.remove('goyang', 'tanpa-anim-masuk')")
   && app.includes("el.classList.remove('anim-masuk-jalan');")
@@ -234,7 +234,7 @@ cek('logo asli tanpa cincin + form NIP/password + mata + Lupa password + versi',
   && hitung(html, 'data-app-version') === 2);
 cek('tanpa overlay/transisi selamat datang, alur login asli utuh',
   !html.includes('Selamat datang di MONALISA') && !html.includes('masuk-overlay')
-  && app.includes("api('/api/login', { method: 'POST', body: JSON.stringify({ nip: $('#lgUser').value.trim(), username: $('#lgUser').value.trim(), password: $('#lgPass').value }) })")
+  && app.includes("api('/api/login', { method: 'POST', timeoutMs: 15000, body: JSON.stringify({ nip: $('#lgUser').value.trim(), username: $('#lgUser').value.trim(), password: $('#lgPass').value }) })") // v2.07 timeout auth
   && app.includes('else start();'));
 cek('prefers-reduced-motion mematikan animasi auth + siap tidak menyembunyikan form',
   css.includes('.auth-v8 *,.auth-v8 *::before,.auth-v8 *::after{animation:none!important;transition:none!important}')
@@ -433,7 +433,7 @@ try {
     && !halaman.includes('Selamat datang di MONALISA'));
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v2.06 + pemicu putar login langsung (tanpa loading awal)',
-    appSaji.includes("const APP_VERSION = 'v2.06';")
+    appSaji.includes("const APP_VERSION = 'v2.07';")
     && appSaji.includes('function tampilkanLoadingSetelahLoginV206()')
     && !appSaji.includes('putarAnimasiMasukAuthTerlihatV204'));
   const cssSaji = await (await fetch(sv.base + '/style.css')).text();

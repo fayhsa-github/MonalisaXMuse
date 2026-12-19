@@ -5997,6 +5997,76 @@ catatan sejarah dan digantikan definisi ini.
   loading awal test lama (v160/v162/v180/v202/v203/v204/
   v205) disesuaikan ke perilaku ini.
 
+## Definisi v2.07 — Stuck Loading Awal Mustahil: Jalur Lepas di Semua Jalur Boot (APP_VERSION v2.07)
+Laporan Fayhsa 19 Des 2026 pagi sesudah v2.06 ter-push:
+stuck di loading awal. Akar masalah di kode v2.06 (bukan
+satu titik, melainkan gerbang tanpa jalur lepas): (1) form
+login mulai digerbang `.anim-masuk-siap` (opacity 0 +
+pointer-events none) dan HANYA app.js yang melepasnya —
+padahal app.js script terakhir sesudah dayjs/papaparse/
+config/hari-libur dan boot cek sesi ada di baris ~9.300,
+jadi script apa pun yang lambat/gagal dimuat/galatan
+sebelum boot (atau campuran cache versi lama-baru)
+meninggalkan gedung saja tanpa form selamanya; failsafe
+2 detik v2.06 pun hidup di dalam app.js yang sama.
+(2) `api()` tanpa timeout: fetch menggantung menahan cek
+sesi boot, tombol login disabled "Memeriksa…", ganti
+password, dan start() tanpa batas. (3) Overlay sesudah
+login: failsafe 5 detik dipasang SESUDAH
+mulaiPartikelLoading(), jadi galat partikel = failsafe
+tidak pernah terpasang = overlay menahan selamanya;
+start() tanpa try/finally, galat di tengah melewati
+hideLoadingOverlay() akhir. (4) Race boot vs login
+manual: form tampil oleh failsafe 2 detik, pengguna login,
+lalu hasil cek sesi lama menimpa ME dan memanggil start()
+kedua kali (atau menampilkan login di belakang aplikasi).
+(5) Timer fade overlay 650ms tanpa token bisa
+menyembunyikan overlay yang baru diputar lagi;
+sesiBerakhirKeLogin() early-return bila ME kosong walau
+overlay/shell masih tampil; logout menggantung menunggu
+fetch.
+Perbaikan — keputusan Fayhsa v2.06 dipertahankan persis
+(loading awal tetap dipindah ke sesudah login, form login
+langsung tampil beranimasi, loading penuh sesudah
+login/ganti password/sesi aktif minimum 3,4 dtk, gedung
+cinematic + kutipan PASTI + logo loop + kilau tombol loop,
+tanpa transisi selamat datang, skeleton v2.05, seksi
+Pernyataan Kesanggupan tetap hilang), ditambah jalur
+lepas berlapis supaya stuck mustahil: failsafe inline di
+index.html SEBELUM vendor/app.js melepas gerbang +
+memutar urutan masuk sesudah 3 detik bila app.js belum
+mengambil alih (tidak mengganggu sesi aktif/ganti
+password/aplikasi yang sudah tampil); CSS
+lepasGerbangAuthV207 melepas gerbang sendiri sesudah
+4 detik walau JS mati total, dan lepasOverlayV207
+melepas overlay sesudah 9 detik walau timer JS mati
+(jalur normal 3,4/5 detik tetap lebih dulu, fade normal
+tidak ditimpa). api() berbatas waktu (bawaan 30 detik,
+auth 15 detik, cek sesi boot 10 detik) dengan pesan
+"Koneksi ke server terlalu lama — coba lagi."; token
+AUTH_SEQ_V207 membatalkan hasil cek sesi boot yang kalah
+cepat dari login/ganti password/logout/sesi berakhir;
+start() try/catch/finally (overlay selalu dilepas, galat
+dilaporkan toast, ME kosong kembali ke login); failsafe
+overlay dipasang sebelum partikel + partikel try/catch;
+putarAnimasiMasukAuthV204 selalu melepas gerbang walau
+galat di tengah; fade overlay bertoken LOADING_SEQ_V207;
+sesiBerakhirKeLogin hanya berhenti bila sudah di login
+bersih, selain itu selalu melepas overlay/shell/ganti
+password; logout maks menunggu 3 detik lalu reload;
+respons login/cek sesi tanpa user tidak masuk start().
+Sweep jalur boot: belum login, sesi aktif, sesi habis,
+API gagal/lambat/menggantung, wajib ganti password,
+logout — semuanya berakhir di form login terlihat atau
+aplikasi terlihat, tidak ada overlay/gerbang yang
+menahan selamanya. Murni tampilan + ketahanan klien:
+tanpa ubah server/API/skema/data/peran/sesi, tanpa
+library/dependensi baru.
+`APP_VERSION` v2.06 -> v2.07 satu sumber. Tanpa Playwright.
+- Uji: `node tools/test-v207.mjs` — hasil persis di laporan
+  paket; regresi relevan + kunci APP_VERSION dan kunci
+  boot test lama (v204/v206) disesuaikan ke perilaku ini.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari
