@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.07';
+const APP_VERSION = 'v2.08';
 /* v1.88 — Mode gelap/terang. Pilihan tersimpan per perangkat/browser
    (localStorage 'monalisa-tema'); belum pernah memilih = ikut
    preferensi sistem, termasuk bila sistem berubah selagi aplikasi
@@ -829,7 +829,7 @@ async function login() {
     AUTH_SEQ_V207++; // v2.07 login manual membatalkan cek sesi boot yang masih berjalan
     ME = d.user;
     if (ME.must_change_password) { $('#loginView').classList.add('hidden'); $('#changePwView').classList.remove('hidden'); putarAnimasiMasukAuthV204($('#changePwView')); } // v2.06 tanpa loading sebelum masuk aplikasi
-    else start();
+    else start(true); // v2.08 overlay hanya sesudah login eksplisit
   } catch (e) { $('#loginMsg').innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; goyangKartuLoginV202(); }
   finally { if (btn) { btn.disabled = false; btn.innerHTML = 'Masuk Aplikasi ' + PANAH_LOGIN_V190; } }
 }
@@ -867,7 +867,7 @@ async function changePw() {
   try {
     await api('/api/change-password', { method: 'POST', timeoutMs: 15000, body: JSON.stringify({ lama: $('#pwLama').value, baru }) });
     AUTH_SEQ_V207++; // v2.07
-    ME.must_change_password = false; $('#changePwView').classList.add('hidden'); start();
+    ME.must_change_password = false; $('#changePwView').classList.add('hidden'); start(true); // v2.08 masuk aplikasi sesudah ganti password = sesudah login
     toast('Password berhasil diganti. Selamat datang, ' + ME.nama + '!');
   } catch (e) { $('#pwMsg').innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; }
 }
@@ -962,6 +962,20 @@ function renderProfilModal() {
       <div style="margin-top:10px"><button type="submit" class="primary">Simpan Data Kontak</button></div>
     </form>
     <div class="divider"></div>
+    <h3>Spesimen Tanda Tangan</h3>
+    <p class="muted small">Gambar tanda tangan Anda sekali di sini — spesimen ini yang tertempel di posisi tanda tangan Anda pada dokumen Monalisa (antara lain Berita Acara &amp; rekap absensi Sidang TPP, Orientasi &amp; Kartu Pembimbingan, surat tugas, dan laporan cetak), jadi tidak perlu tanda tangan ulang di tiap dokumen/sidang. Hanya Anda yang bisa membuat, mengganti, dan menghapus spesimen Anda.</p>
+    ${m.spesimen_ttd_url ? `<div class="spesimen-preview"><img src="${esc(m.spesimen_ttd_url)}" alt="Spesimen tanda tangan ${esc(m.nama || 'saya')}"></div>
+    <p class="muted small">Spesimen tersimpan tampil di atas. Untuk mengganti, gambar yang baru di kotak bawah lalu Simpan Spesimen.</p>`
+      : '<p class="muted small">Belum ada spesimen tersimpan — ruang tanda tangan pada dokumen masih kosong sampai Anda menyimpannya di sini.</p>'}
+    <canvas id="spesimenCanvas" class="spesimen-canvas" width="640" height="220" aria-label="Kotak menggambar spesimen tanda tangan"></canvas>
+    <div id="spesimenMsg"></div>
+    <p class="btn-row" style="margin-top:8px">
+      <button type="button" class="ghost sm" onclick="bersihkanCanvasSpesimen()">Bersihkan</button>
+      <button type="button" class="primary sm" id="spesimenSimpanBtn" onclick="simpanSpesimenTtd()">Simpan Spesimen</button>
+      ${m.spesimen_ttd_url ? '<button type="button" class="ghost sm" onclick="hapusSpesimenTtd()">Hapus Spesimen</button>' : ''}
+      <span class="muted small">Gambar dengan jari/mouse di kotak putih di atas.</span>
+    </p>
+    <div class="divider"></div>
     <h3>Ganti Password</h3>
     <form id="profilPwForm" onsubmit="event.preventDefault(); submitProfilPw();">
       <label>Password lama <span class="req">*</span></label><input id="mProfilPwLama" type="password" autocomplete="current-password" required>
@@ -971,6 +985,112 @@ function renderProfilModal() {
       <div style="margin-top:10px"><button type="submit" class="primary">Simpan Password Baru</button></div>
     </form>`,
     `<button class="ghost" onclick="closeModal()">Tutup</button>`);
+  pasangCanvasSpesimenV208();
+}
+// v2.08 — canvas spesimen tanda tangan Profil Saya: transparan
+// (tanpa latar putih di hasil PNG), pointer jari+mouse, hasil
+// dipangkas ke kotak goresan + bantalan supaya tertempel pas
+// di posisi tanda tangan dokumen. Simpan/ganti/hapus hanya
+// akun login sendiri (gerbang server /api/profil/spesimen-ttd).
+function pasangCanvasSpesimenV208() {
+  const cv = document.getElementById('spesimenCanvas');
+  if (!cv || !cv.getContext) return;
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.strokeStyle = '#0B1F3A'; ctx.lineWidth = 3;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  cv.dataset.berisi = '';
+  let menggambar = false, terakhir = null;
+  const posisi = (e) => {
+    const r = cv.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * cv.width / r.width,
+      y: (e.clientY - r.top) * cv.height / r.height };
+  };
+  cv.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); menggambar = true; terakhir = posisi(e);
+    if (cv.setPointerCapture) { try { cv.setPointerCapture(e.pointerId); } catch (err) { /* abaikan */ } }
+    // Titik awal: ketukan singkat tetap meninggalkan goresan.
+    ctx.beginPath(); ctx.moveTo(terakhir.x, terakhir.y);
+    ctx.lineTo(terakhir.x + 0.1, terakhir.y + 0.1); ctx.stroke();
+    cv.dataset.berisi = '1';
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!menggambar) return;
+    e.preventDefault();
+    const p = posisi(e);
+    ctx.beginPath(); ctx.moveTo(terakhir.x, terakhir.y);
+    ctx.lineTo(p.x, p.y); ctx.stroke();
+    terakhir = p; cv.dataset.berisi = '1';
+  });
+  const berhenti = () => { menggambar = false; terakhir = null; };
+  cv.addEventListener('pointerup', berhenti);
+  cv.addEventListener('pointercancel', berhenti);
+}
+function bersihkanCanvasSpesimen() {
+  const cv = document.getElementById('spesimenCanvas');
+  if (!cv || !cv.getContext) return;
+  cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
+  cv.dataset.berisi = '';
+  const msg = $('#spesimenMsg'); if (msg) msg.innerHTML = '';
+}
+function pngSpesimenTerpangkasV208(cv) {
+  const ctx = cv.getContext('2d');
+  const data = ctx.getImageData(0, 0, cv.width, cv.height).data;
+  let minX = cv.width, minY = cv.height, maksX = -1, maksY = -1;
+  for (let y = 0; y < cv.height; y++) {
+    for (let x = 0; x < cv.width; x++) {
+      if (data[(y * cv.width + x) * 4 + 3] > 0) {
+        if (x < minX) minX = x; if (x > maksX) maksX = x;
+        if (y < minY) minY = y; if (y > maksY) maksY = y;
+      }
+    }
+  }
+  if (maksX < 0) return null;
+  const pad = 12;
+  minX = Math.max(0, minX - pad); minY = Math.max(0, minY - pad);
+  maksX = Math.min(cv.width - 1, maksX + pad);
+  maksY = Math.min(cv.height - 1, maksY + pad);
+  const hasil = document.createElement('canvas');
+  hasil.width = maksX - minX + 1; hasil.height = maksY - minY + 1;
+  hasil.getContext('2d').drawImage(cv, minX, minY, hasil.width, hasil.height,
+    0, 0, hasil.width, hasil.height);
+  return hasil.toDataURL('image/png');
+}
+async function simpanSpesimenTtd() {
+  const cv = document.getElementById('spesimenCanvas');
+  const msg = $('#spesimenMsg');
+  if (!cv || !cv.dataset.berisi) {
+    if (msg) msg.innerHTML = '<div class="alert">Gambar tanda tangan Anda dulu di kotak yang tersedia.</div>';
+    return;
+  }
+  const png = pngSpesimenTerpangkasV208(cv);
+  if (!png) {
+    if (msg) msg.innerHTML = '<div class="alert">Gambar tanda tangan Anda dulu di kotak yang tersedia.</div>';
+    return;
+  }
+  const btn = document.getElementById('spesimenSimpanBtn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan…'; }
+  try {
+    const d = await api('/api/profil/spesimen-ttd',
+      { method: 'PUT', body: JSON.stringify({ tanda_tangan: png }) });
+    if (d && d.user) ME = { ...ME, ...d.user };
+    renderProfilModal();
+    const msg2 = $('#spesimenMsg');
+    if (msg2) msg2.innerHTML = '<div class="ok">Spesimen tanda tangan tersimpan — mulai sekarang tertempel di dokumen Anda.</div>';
+    toast('Spesimen tanda tangan tersimpan.');
+  } catch (e) {
+    if (btn) { btn.disabled = false; btn.textContent = 'Simpan Spesimen'; }
+    if (msg) msg.innerHTML = '<div class="alert">' + esc(e.message) + '</div>';
+  }
+}
+async function hapusSpesimenTtd() {
+  if (!confirm('Hapus spesimen tanda tangan Anda? Dokumen berikutnya kembali beruang tanda tangan kosong sampai Anda membuat spesimen baru.')) return;
+  try {
+    const d = await api('/api/profil/spesimen-ttd', { method: 'DELETE' });
+    if (d && d.user) ME = { ...ME, ...d.user };
+    renderProfilModal();
+    toast('Spesimen tanda tangan dihapus.');
+  } catch (e) { toast(e.message, 'err'); }
 }
 async function submitProfilKontak() {
   const msg = $('#profilKontakMsg');
@@ -1628,13 +1748,19 @@ async function refreshPerbaikanBadge() {
   } catch (e) { /* abaikan — badge tidak wajib */ }
 }
 function markNavActive(k) { document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.nav === k)); }
-async function start() {
-  // v2.06 — satu pintu loading setelah login: login berhasil,
-  // ganti password selesai, dan sesi masih aktif saat buka page
-  // semuanya lewat start(), jadi overlay beranimasi penuh hanya
-  // tampil di sini (sekali, tidak dobel) menutupi peralihan ke
-  // aplikasi sampai hideLoadingOverlay() di akhir start().
-  tampilkanLoadingSetelahLoginV206();
+async function start(dariLogin) {
+  // v2.08 — overlay loading HANYA sesudah aksi login/ganti
+  // password eksplisit di halaman ini (dariLogin=true dari
+  // handler login/changePw). Akar keluhan Fayhsa 19 Des 2026
+  // "masih stuck di loading awal sesudah v2.07": boot dengan
+  // sesi masih aktif ikut lewat start() dan memutar overlay
+  // minimum 3,4 dtk tiap buka/refresh halaman — dari sisi
+  // pengguna itu persis loading awal, dan di HP (server +
+  // browser satu perangkat) terasa stuck. Kini boot sesi aktif
+  // langsung masuk aplikasi tanpa overlay sama sekali;
+  // sebelum login overlay tidak pernah tampil.
+  if (dariLogin) tampilkanLoadingSetelahLoginV206();
+  else { try { hideLoadingOverlay(true); } catch (e) { const ovAwal = document.getElementById('loadingOverlay'); if (ovAwal) ovAwal.classList.add('hide', 'gone'); } }
   // v2.07 — seluruh isi start() di dalam try/finally: dulu
   // galat apa pun sesudah overlay tampil (data user tak lengkap,
   // bangunNav/show melempar) melewati hideLoadingOverlay() di
@@ -6321,12 +6447,13 @@ async function renderSidangDetail(v, id) {
     <h3>Berita Acara Sidang</h3>
     ${beritaAcaraSidangHTML(s)}
   </div>`;
-  initCanvasTtdPk(s);
 }
 // v1.81 — Berita Acara Sidang khusus Operator Sidang TPP yang
 // menulis/mengedit (Admin TU cadangan operator); PK peserta mengisi
-// absensi: Hadir = tanggapan + tanda tangan canvas, Tidak Hadir =
-// alasan tanpa tanggapan/TTD; Operator merekap absensi seluruh PK
+// absensi: Hadir = tanggapan (v2.08: tanpa tanda tangan canvas
+// per sidang — spesimen Profil Saya tertempel di Berita Acara/
+// rekap), Tidak Hadir = alasan tanpa tanggapan/TTD; Operator
+// merekap absensi seluruh PK
 // peserta (tabel + cetak), pejabat/Kepala baca-saja. Penentu field
 // server boleh_ubah_berita_acara/boleh_tanggapan_pk/rekap_absensi_pk
 // (gerbang yang sama dengan server), lokal hanya cadangan lama.
@@ -6365,7 +6492,7 @@ function beritaAcaraSidangHTML(s) {
              <td style="white-space:pre-wrap">${esc(r.status_absensi === 'Hadir' ? (r.tanggapan || '-')
                : r.status_absensi === 'Tidak Hadir' ? ('Alasan: ' + (r.alasan_tidak_hadir || '-'))
                : 'Belum mengisi absensi/tanggapan')}</td>
-             <td>${r.tanda_tangan ? `<img src="${esc(r.tanda_tangan)}" alt="Tanda tangan ${esc(r.pk_nama || 'PK')}" style="max-width:150px;max-height:64px;background:#fff">` : '-'}</td>
+             <td>${r.status_absensi === 'Hadir' && r.tanda_tangan ? `<img src="${esc(r.tanda_tangan)}" alt="Tanda tangan ${esc(r.pk_nama || 'PK')}" style="max-width:150px;max-height:64px;background:#fff">` : '-'}</td>
              <td class="small">${esc(String(r.updated_at || '-').slice(0, 16))}</td></tr>`).join('')}
            </tbody></table></div>`
         : '<p class="muted">Belum ada PK peserta pada jadwal ini.</p>')
@@ -6381,10 +6508,9 @@ function beritaAcaraSidangHTML(s) {
        <div id="sdHadirPk" ${kehadiranSaya === 'Tidak Hadir' ? 'style="display:none"' : ''}>
          <label>Tanggapan atas berita acara <span class="req">*</span></label>
          <textarea id="sdTanggapanPk" rows="4" maxlength="5000" placeholder="Tanggapan atas berita acara sidang ini…">${esc(s.tanggapan_saya || '')}</textarea>
-         <label>Tanda tangan <span class="req">*</span></label>
-         <canvas id="sdTtdPk" width="520" height="180" style="display:block;width:100%;max-width:520px;height:auto;background:#fff;border:1px solid var(--hairline);border-radius:8px;touch-action:none"></canvas>
-         <p class="btn-row"><button class="ghost sm" type="button" onclick="hapusCanvasTtdPk()">Hapus Tanda Tangan</button>
-         <span class="muted small">Tanda tangan di kotak di atas (jari/mouse).</span></p>
+         <p class="muted small">${ME && ME.spesimen_ttd_url
+          ? 'Tanda tangan tidak perlu digambar lagi di sini — spesimen tanda tangan dari Profil Saya tertempel di Berita Acara &amp; rekap absensi.'
+          : 'Tanda tangan memakai spesimen dari Profil Saya — Anda belum punya spesimen, buat dulu lewat menu Profil (klik nama Anda di pojok kanan atas) supaya tertempel di Berita Acara &amp; rekap absensi.'}</p>
        </div>
        <div id="sdTidakHadirPk" ${kehadiranSaya === 'Tidak Hadir' ? '' : 'style="display:none"'}>
          <label>Alasan tidak hadir <span class="req">*</span></label>
@@ -6402,65 +6528,18 @@ function gantiKehadiranPk() {
   if (dH) dH.style.display = hadir ? '' : 'none';
   if (dT) dT.style.display = hadir ? 'none' : '';
 }
-// Canvas tanda tangan PK: gambar bebas pointer (jari/mouse),
-// tanda tangan tersimpan digambar kembali supaya tampil + bisa
-// disimpan ulang tanpa menggambar lagi.
-function initCanvasTtdPk(s) {
-  const cv = document.getElementById('sdTtdPk');
-  if (!cv || !cv.getContext) return;
-  const ctx = cv.getContext('2d');
-  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
-  ctx.strokeStyle = '#0B1F3A'; ctx.lineWidth = 2.4;
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  cv.dataset.berisi = '';
-  if (s && s.tanda_tangan_saya) {
-    const img = new Image();
-    img.onload = () => { ctx.drawImage(img, 0, 0, cv.width, cv.height); };
-    img.src = s.tanda_tangan_saya;
-    cv.dataset.berisi = '1';
-  }
-  let menggambar = false, terakhir = null;
-  const posisi = (e) => {
-    const r = cv.getBoundingClientRect();
-    return { x: (e.clientX - r.left) * cv.width / r.width,
-      y: (e.clientY - r.top) * cv.height / r.height };
-  };
-  cv.addEventListener('pointerdown', (e) => {
-    e.preventDefault(); menggambar = true; terakhir = posisi(e);
-    if (cv.setPointerCapture) cv.setPointerCapture(e.pointerId);
-  });
-  cv.addEventListener('pointermove', (e) => {
-    if (!menggambar) return;
-    e.preventDefault();
-    const p = posisi(e);
-    ctx.beginPath(); ctx.moveTo(terakhir.x, terakhir.y);
-    ctx.lineTo(p.x, p.y); ctx.stroke();
-    terakhir = p; cv.dataset.berisi = '1';
-  });
-  const berhenti = () => { menggambar = false; terakhir = null; };
-  cv.addEventListener('pointerup', berhenti);
-  cv.addEventListener('pointercancel', berhenti);
-}
-function hapusCanvasTtdPk() {
-  const cv = document.getElementById('sdTtdPk');
-  if (!cv || !cv.getContext) return;
-  const ctx = cv.getContext('2d');
-  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
-  cv.dataset.berisi = '';
-}
 async function saveBeritaAcara(id) {
   try { await api('/api/sidang/' + id, { method: 'PUT', body: JSON.stringify({ berita_acara: $('#sdBA').value }) }); toast('Berita acara tersimpan.'); }
   catch (e) { toast(e.message, 'err'); }
 }
 async function saveTanggapanPk(id) {
   const kehadiran = ($('#sdKehadiranPk') || {}).value || 'Hadir';
-  const body = { kehadiran, tanggapan: '', alasan_tidak_hadir: '', tanda_tangan: '' };
+  // v2.08 — tanpa tanda tangan canvas per sidang; spesimen
+  // Profil Saya yang tertempel di Berita Acara/rekap.
+  const body = { kehadiran, tanggapan: '', alasan_tidak_hadir: '' };
   if (kehadiran === 'Hadir') {
     body.tanggapan = ($('#sdTanggapanPk') || {}).value || '';
     if (!body.tanggapan.trim()) { toast('PK yang Hadir wajib mengisi tanggapan.', 'err'); return; }
-    const cv = document.getElementById('sdTtdPk');
-    if (!cv || !cv.dataset.berisi) { toast('PK yang Hadir wajib tanda tangan pada canvas.', 'err'); return; }
-    body.tanda_tangan = cv.toDataURL('image/png');
   } else {
     body.alasan_tidak_hadir = ($('#sdAlasanPk') || {}).value || '';
     if (!body.alasan_tidak_hadir.trim()) { toast('PK yang Tidak Hadir wajib menulis alasan.', 'err'); return; }
@@ -9380,13 +9459,15 @@ function mulaiPanGedungLoginV190() {
 mulaiPanGedungLoginV190();
 
 /* ---------- Init: cek sesi ---------- */
-/* v2.06 — tidak ada loading awal saat buka page: belum login =
-   urutan masuk login diputar begitu cek sesi menjawab; sesi
-   masih aktif = start() memutar overlay loading setelah login
-   (kartu login tidak pernah diputar, jadi tidak berkedip);
-   wajib ganti password = shell ganti password diputar tanpa
-   overlay. Cek sesi yang menggantung >2 detik tidak menahan
-   form login selamanya (failsafe di bawah). */
+/* v2.06+v2.08 — tidak ada loading awal saat buka page: belum
+   login = urutan masuk login diputar begitu cek sesi menjawab;
+   sesi masih aktif = langsung masuk aplikasi TANPA overlay
+   (v2.08; sebelumnya overlay ikut tampil tiap buka halaman dan
+   itulah "loading awal" yang dikeluhkan Fayhsa); wajib ganti
+   password = shell ganti password diputar tanpa overlay.
+   Overlay beranimasi hanya sesudah aksi login eksplisit.
+   Cek sesi yang menggantung >2 detik tidak menahan form login
+   selamanya (failsafe di bawah). */
 (async () => {
   // v1.90 — kaki kartu login/ganti password (Aplikasi Internal +
   // nama instansi + versi) final di index.html layout v8; salinan
@@ -9406,8 +9487,8 @@ mulaiPanGedungLoginV190();
   } catch (e) { /* logo bawaan tetap tampil */ }
   // v2.06 failsafe cek sesi lambat/menggantung: form login
   // tampil sesudah 2 detik walau cek belum menjawab; bila sesi
-  // ternyata aktif, start() tetap mengambil alih dengan
-  // overlay loading setelah login.
+  // ternyata aktif, start() mengambil alih langsung ke
+  // aplikasi tanpa overlay (v2.08).
   const seqBootV207 = AUTH_SEQ_V207; // v2.07
   const tundaLoginV206 = setTimeout(() => {
     if (!ME && seqBootV207 === AUTH_SEQ_V207) putarAnimasiMasukAuthV204($('#loginView'));
@@ -9422,7 +9503,7 @@ mulaiPanGedungLoginV190();
     if (!d || !d.user) throw new Error('Sesi tidak terbaca');
     ME = d.user;
     if (ME.must_change_password) { $('#loginView').classList.add('hidden'); $('#changePwView').classList.remove('hidden'); putarAnimasiMasukAuthV204($('#changePwView')); } // v2.06 tanpa loading sebelum masuk aplikasi
-    else start();
+    else start(); // v2.08 sesi aktif: langsung aplikasi, TANPA overlay loading awal
   } catch (e) { /* tetap di halaman login, tampil langsung */ clearTimeout(tundaLoginV206); if (!ME && seqBootV207 === AUTH_SEQ_V207) putarAnimasiMasukAuthV204($('#loginView')); }
 })();
 
@@ -9435,7 +9516,18 @@ mulaiPanGedungLoginV190();
    ================================================================ */
 
 /* ---------- Cetak dokumen generik (kop Bapas + tabel + tanda tangan) ---------- */
+// v2.08 — posisi tanda tangan Pembimbing Kemasyarakatan memakai
+// spesimen Profil Saya akun yang mencetak bila ia PK (nama ikut
+// tercetak); dicetak pejabat/bukan PK atau PK belum punya
+// spesimen = ruang kosong + titik-titik seperti semula.
+// Spesimen PK lain tidak diambil dari browser — dokumen server
+// (orientasi/kartu/rekap/surat tugas) yang menempelkan spesimen
+// PK terkaitnya.
 function cetakV16(judul, subjudul, isiHTML) {
+  const sayaPk = ME && ME.peran === 'PK';
+  const ttdPkHTML = sayaPk && ME.spesimen_ttd_url
+    ? `<img src="${esc(ME.spesimen_ttd_url)}" alt="Tanda tangan ${esc(ME.nama || 'PK')}" style="max-width:190px;max-height:72px;display:block;margin:2px auto">(${esc(ME.nama || '........................')})`
+    : '<br><br><br><br>(........................)';
   let el = document.getElementById('v16Print');
   if (!el) { el = document.createElement('div'); el.id = 'v16Print'; el.className = 'print-only'; document.body.appendChild(el); }
   el.innerHTML = `<p style="text-align:center;margin-bottom:0"><b>${esc(INST.nama_panjang.toUpperCase())}</b></p>
@@ -9446,7 +9538,7 @@ function cetakV16(judul, subjudul, isiHTML) {
   ${isiHTML}
   <br><br>
   <table style="width:100%;text-align:center"><tr>
-    <td>${esc(INST.kota)}, ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}<br><b>Pembimbing Kemasyarakatan</b><br><br><br><br>(........................)</td>
+    <td>${esc(INST.kota)}, ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}<br><b>Pembimbing Kemasyarakatan</b>${ttdPkHTML}</td>
     <td><br><b>Mengetahui,<br>Kepala ${esc(INST.nama)}</b><br><br><br><br>(........................)</td>
   </tr></table>
   `;

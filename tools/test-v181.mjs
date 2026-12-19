@@ -33,7 +33,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.07';"));
+  && app.includes("const APP_VERSION = 'v2.08';"));
 cek('definisi v1.81 di AGENTS.md sesudah v1.80, sebelum Sebelum push',
   agents.indexOf('## Definisi v1.81') > agents.indexOf('## Definisi v1.80')
   && agents.indexOf('## Definisi v1.81') < agents.indexOf('## Sebelum push')
@@ -214,13 +214,12 @@ cek('absensi/TTD/rekap: kolom kehadiran+alasan+TTD, gerbang Hadir/Tidak Hadir, r
   && srv.includes('function rekapAbsensiPkSidang(user, sidangId)')
   && srv.includes('function tandaTanganPngSah(v)')
   && srv.includes("app.get('/api/sidang/:id/rekap-absensi-pk'")
-  && srv.includes('PK yang Hadir wajib tanda tangan pada canvas tanda tangan')
+  && srv.includes('tanda tangan canvas per sidang TIDAK wajib lagi') // v2.08 spesimen profil
   && srv.includes('PK yang Tidak Hadir wajib menulis alasan tidak hadir')
   && srv.includes('REKAP ABSENSI PESERTA SIDANG TPP')
   && app.includes('id="sdKehadiranPk"')
-  && app.includes('<canvas id="sdTtdPk"')
-  && app.includes('function initCanvasTtdPk(s)')
-  && app.includes("cv.toDataURL('image/png')")
+  && !app.includes('sdTtdPk') // v2.08 canvas per sidang dihapus
+  && app.includes('spesimen tanda tangan dari Profil Saya tertempel di Berita Acara')
   && app.includes('Rekap Absensi Peserta Sidang TPP — Seluruh PK')
   && app.includes('/rekap-absensi-pk'));
 cek('UI mengikuti field server: BA baca-saja bukan textarea untuk PK, kolom tanggapan PK peserta',
@@ -381,18 +380,20 @@ try {
     && detOpAwal.json.rekap_absensi_pk.every(r => r.status_absensi === 'Belum mengisi'),
     JSON.stringify(detOpAwal.json.rekap_absensi_pk).slice(0, 300));
   const TTD_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=';
-  // Hadir wajib tanggapan + TTD; Tidak Hadir wajib alasan.
+  // v2.08 — Hadir wajib tanggapan saja (spesimen profil yang
+  // tertempel); Tidak Hadir wajib alasan.
   put = await api181(sv181.base, fay.cookie, 'PUT', `/api/sidang/${sidangId}/tanggapan-pk`,
     { kehadiran: 'Hadir', tanggapan: 'Setuju tanpa TTD.' });
-  cek('Hadir tanpa tanda tangan canvas ditolak 400',
-    put.status === 400 && put.teks.includes('wajib tanda tangan'), put.teks.slice(0, 200));
+  cek('Hadir tanpa tanda tangan canvas diterima (v2.08)',
+    put.ok && put.json.kehadiran_saya === 'Hadir', put.teks.slice(0, 200));
   put = await api181(sv181.base, fay.cookie, 'PUT', `/api/sidang/${sidangId}/tanggapan-pk`,
     { kehadiran: 'Hadir', tanda_tangan: TTD_PNG });
   cek('Hadir tanpa tanggapan ditolak 400',
     put.status === 400 && put.teks.includes('wajib mengisi tanggapan'), put.teks.slice(0, 200));
   put = await api181(sv181.base, fay.cookie, 'PUT', `/api/sidang/${sidangId}/tanggapan-pk`,
     { kehadiran: 'Hadir', tanggapan: 'Setuju.', tanda_tangan: 'data:image/png;base64,bukanpng' });
-  cek('tanda tangan bukan PNG sah ditolak 400', put.status === 400, put.teks.slice(0, 200));
+  cek('tanda tangan bukan PNG sah diabaikan, tanggapan tetap tersimpan (v2.08)',
+    put.ok && put.json.tanggapan_saya === 'Setuju.', put.teks.slice(0, 200));
   put = await api181(sv181.base, pkPeserta.cookie, 'PUT', `/api/sidang/${sidangId}/tanggapan-pk`,
     { kehadiran: 'Tidak Hadir' });
   cek('Tidak Hadir tanpa alasan ditolak 400',

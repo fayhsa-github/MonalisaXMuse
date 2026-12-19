@@ -219,7 +219,18 @@ function kirimIndexInstansi(req, res, next) {
   try {
     const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     let html = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
+    // v2.08 — URL aset utama berversi cap ubah berkas: sesudah
+    // pull, index baru tidak pernah berpasangan dengan app.js/
+    // style.css cache versi lama (campuran itu salah satu jalan
+    // overlay/form bisa nyangkut di perangkat). Cap dari mtime
+    // berkas di disk, berubah sendiri tiap versi baru ter-pull.
+    const capAset = (nama) => {
+      try { return String(Math.floor(fs.statSync(path.join(__dirname, 'public', nama)).mtimeMs)); }
+      catch (e) { return '0'; }
+    };
     html = html
+      .replace('href="style.css"', `href="style.css?v=${capAset('style.css')}"`)
+      .replace('src="app.js"', `src="app.js?v=${capAset('app.js')}"`)
       .replaceAll('{{INSTANSI_NAMA_PANJANG}}', esc(INSTANSI.nama_panjang))
       .replaceAll('{{INSTANSI_NAMA_SINGKAT}}', esc(INSTANSI.nama_singkat))
       .replaceAll('{{INSTANSI_NAMA}}', esc(INSTANSI.nama));
@@ -282,6 +293,7 @@ fs.mkdirSync(path.join(__dirname, 'uploads'), { recursive: true });
 // berkas BARU tersimpan terklasifikasi per pemilik + jenis:
 //   uploads/klien/<klien_id>/<slug-jenis>/<berkas>     (tabel dokumen)
 //   uploads/pengguna/<user_id>/foto-profil/<berkas>    (users.foto_path)
+//   uploads/pengguna/<user_id>/spesimen-ttd/<berkas>   (users.spesimen_ttd_path, v2.08)
 // Path relatif itu yang disimpan di dokumen.nama_file /
 // users.foto_path (pemisah '/'), jadi backup = salin folder uploads/
 // + database bersama-sama dan restore tinggal mengembalikannya.
@@ -343,6 +355,10 @@ function folderKlienV177(klienId, jenis) {
 }
 function folderPenggunaV177(userId) {
   return `pengguna/${idFolderUploadsV177(userId)}/foto-profil`;
+}
+// v2.08 — spesimen tanda tangan per pengguna, folder sendiri.
+function folderSpesimenTtdV208(userId) {
+  return `pengguna/${idFolderUploadsV177(userId)}/spesimen-ttd`;
 }
 // Resolver satu pintu path tersimpan -> path disk. Menerima path
 // klasifikasi v1.77 DAN nama polos lama di akar uploads/. Menolak
@@ -5397,8 +5413,8 @@ migrateV186();
 // Sidang TPP: berita acara ditulis/diedit khusus Operator Sidang
 // TPP (Admin TU cadangan operator, pola keputusan v1.78); PK
 // peserta/penulis mengisi kehadiran satu baris per PK per sidang:
-// Hadir = tanggapan + tanda tangan canvas wajib; Tidak Hadir =
-// alasan wajib tanpa tanggapan/TTD. Idempoten untuk DB lama
+// Hadir = tanggapan (v2.08: tanpa canvas per sidang, spesimen
+// profil yang tertempel); Tidak Hadir = alasan wajib. Idempoten untuk DB lama
 // (termasuk tabel bentuk awal penyesuaian ini yang tanggapan-nya
 // NOT NULL — dibangun ulang, baris lama dipertahankan).
 function migrateV181() {
@@ -5533,6 +5549,24 @@ function migrateV189() {
   }
 }
 migrateV189();
+// v2.08 — spesimen tanda tangan di Profil Saya (Fayhsa 19 Des
+// 2026): kolom path + cap ubah di users; berkas PNG transparan
+// di uploads terklasifikasi (pola foto profil v1.64/v1.77).
+// Idempoten, aman DB lama (kolom baru NULL = belum punya
+// spesimen, ruang tanda tangan dokumen kosong seperti semula).
+function migrateV208() {
+  try {
+    const cols = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
+    if (!cols.length) return;
+    for (const kolom of ['spesimen_ttd_path', 'spesimen_ttd_diubah_pada']) {
+      if (!cols.includes(kolom)) {
+        db.exec(`ALTER TABLE users ADD COLUMN ${kolom} TEXT`);
+        console.log(`Migrasi v2.08: users.${kolom} ditambahkan`);
+      }
+    }
+  } catch (e) { console.log('Migrasi v2.08 dilewati:', e.message); }
+}
+migrateV208();
 
 const AUDIT_MODUL_V187 = {
   klien: 'Klien', registrasi: 'Registrasi', litmas: 'Litmas',
@@ -5796,6 +5830,11 @@ function catatAuditMutasiV187(req, res, respons) {
       : 'Pengaturan/token diperbarui (nilai tidak dicatat)';
   } else if (sumber === 'users' && klas.segmen.includes('reset-password')) {
     detail = 'Password user direset (nilai tidak dicatat)';
+  } else if (sumber === 'profil' && klas.segmen.includes('spesimen-ttd')) {
+    // v2.08 — isi gambar spesimen tidak pernah masuk audit.
+    detail = req.method === 'DELETE'
+      ? 'Spesimen tanda tangan dihapus (isi gambar tidak dicatat)'
+      : 'Spesimen tanda tangan disimpan/diganti (isi gambar tidak dicatat)';
   } else if (sumber === 'profil' && req.method === 'PUT') {
     const field = Object.keys(req.body || {}).filter(f => f !== 'id');
     detail = field.length
@@ -5829,12 +5868,53 @@ function fotoProfilUrlV164(u) {
   const v = String(u.foto_diubah_pada || u.foto_path).replace(/[^0-9A-Za-z]/g, '');
   return '/api/profil/foto?v=' + v;
 }
+// v2.08 — spesimen tanda tangan: URL pratinjau HANYA untuk akun
+// pemiliknya sendiri (pub hanya dipakai respons akun login);
+// spesimen pengguna lain tidak pernah disajikan lewat endpoint
+// profil — ia hanya tertempel server-side di dokumen resmi yang
+// memang berhak dilihat pembacanya (helper di bawah).
+function spesimenTtdUrlV208(u) {
+  if (!u || !u.spesimen_ttd_path) return null;
+  const v = String(u.spesimen_ttd_diubah_pada || u.spesimen_ttd_path)
+    .replace(/[^0-9A-Za-z]/g, '');
+  return '/api/profil/spesimen-ttd?v=' + v;
+}
+// Fondasi surat penerimaan Google nanti (rencana Fayhsa 19 Des
+// 2026, belum dibangun): backend mengambil PNG transparan
+// spesimen seorang pengguna lewat helper ini — satu pintu baca
+// berkas, path aman anti-traversal, magic PNG diperiksa ulang.
+// Mengembalikan Buffer atau null (belum punya spesimen).
+function spesimenTtdPngBufferV208(userId) {
+  try {
+    const u = db.prepare('SELECT spesimen_ttd_path FROM users WHERE CAST(id AS INTEGER)=CAST(? AS INTEGER)')
+      .get(sid(userId));
+    if (!u || !u.spesimen_ttd_path) return null;
+    const berkas = pathUploadsAmanV177(u.spesimen_ttd_path);
+    if (!berkas || !fs.existsSync(berkas)) return null;
+    const buf = fs.readFileSync(berkas);
+    if (buf.length <= 8 || buf.length > 300000
+      || buf[0] !== 0x89 || buf[1] !== 0x50 || buf[2] !== 0x4e || buf[3] !== 0x47) return null;
+    return buf;
+  } catch (e) { return null; }
+}
+function spesimenTtdDataUrlV208(userId) {
+  const buf = spesimenTtdPngBufferV208(userId);
+  return buf ? 'data:image/png;base64,' + buf.toString('base64') : null;
+}
+// Tempel spesimen di posisi tanda tangan dokumen cetak server.
+// Belum punya spesimen = string kosong, ruang tanda tangan
+// kosong + nama tetap seperti semula (tidak dikarang).
+function imgSpesimenTtdV208(userId, gaya, label) {
+  const url = spesimenTtdDataUrlV208(userId);
+  if (!url) return '';
+  return `<img src="${url}" alt="Tanda tangan ${escHtml(label || '')}" style="${gaya || 'max-width:190px;max-height:72px;display:block;margin:2px auto'}">`;
+}
 function pub(u) {
   if (!u) return null;
   // v1.71 — PK: jabatan + jabatan_fungsional_label satu label
   // jenjang lengkap yang sama (turunan helper efektif).
   const jenjang = u.peran === 'PK' ? jenjangEfektifPK(u) : (u.jabatan_fungsional || null);
-  return { id: u.id, username: u.username, nip: u.nip || null, nama: u.nama, peran: u.peran, peran_label: PERAN_LABEL[u.peran], seksi: u.seksi, jabatan_fungsional: jenjang, jabatan_fungsional_label: jenjang ? JABATAN_LABEL[jenjang] : null, pangkat_golongan: u.pangkat_golongan || null, jabatan: u.peran === 'PK' ? JABATAN_LABEL[jenjang] : (u.jabatan || null), bagian: u.bagian || null, no_telp: u.no_telp || null, email: u.email || null, email_google: u.email_google || null, alamat: u.alamat || null, foto_url: fotoProfilUrlV164(u), must_change_password: !!u.must_change_password, mode_simulasi: MODE_SIMULASI ? 1 : 0 };
+  return { id: u.id, username: u.username, nip: u.nip || null, nama: u.nama, peran: u.peran, peran_label: PERAN_LABEL[u.peran], seksi: u.seksi, jabatan_fungsional: jenjang, jabatan_fungsional_label: jenjang ? JABATAN_LABEL[jenjang] : null, pangkat_golongan: u.pangkat_golongan || null, jabatan: u.peran === 'PK' ? JABATAN_LABEL[jenjang] : (u.jabatan || null), bagian: u.bagian || null, no_telp: u.no_telp || null, email: u.email || null, email_google: u.email_google || null, alamat: u.alamat || null, foto_url: fotoProfilUrlV164(u), ada_spesimen_ttd: !!(u.spesimen_ttd_path), spesimen_ttd_url: spesimenTtdUrlV208(u), must_change_password: !!u.must_change_password, mode_simulasi: MODE_SIMULASI ? 1 : 0 };
 }
 function logAkt(klienId, userId, aksi, detail) {
   db.prepare('INSERT INTO aktivitas (klien_id,user_id,aksi,detail) VALUES (?,?,?,?)').run(sid(klienId), sid(userId), aksi, detail || '');
@@ -7633,6 +7713,8 @@ const PROFIL_FIELD_TERLINDUNGI_V164 = {
   pangkat_golongan: 'Pangkat/golongan', bagian: 'Bagian', aktif: 'Status aktif',
   must_change_password: 'Status password', password_hash: 'Password',
   foto_path: 'Foto profil', foto_mime: 'Foto profil',
+  spesimen_ttd_path: 'Spesimen tanda tangan',
+  spesimen_ttd_diubah_pada: 'Spesimen tanda tangan',
 };
 app.get('/api/profil', requireAuth, (req, res) => res.json({ user: pub(req.user) }));
 app.put('/api/profil', requireAuth, (req, res) => {
@@ -7778,6 +7860,74 @@ app.delete('/api/profil/foto', requireAuth, (req, res) => {
   }
   const segar = db.prepare('SELECT * FROM users WHERE id=?').get(req.user.id);
   res.json({ ok: true, user: pub(segar), foto_url: null });
+});
+
+// v2.08 — spesimen tanda tangan Profil Saya (Fayhsa 19 Des
+// 2026): semua akun login boleh membuat spesimennya sendiri
+// (fokus PK; pejabat ikut bisa supaya dokumen yang posisi
+// tanda tangannya atas nama mereka tidak terhalang). Canvas
+// transparan di browser -> PNG data URL -> berkas server-side
+// per pengguna. Hanya pemilik yang menyimpan/mengganti/
+// menghapus/melihat pratinjaunya: endpoint tanpa parameter id
+// pengguna lain. Audit tanpa isi gambar.
+function pngSpesimenSahV208(v) {
+  const m = /^data:image\/png;base64,([A-Za-z0-9+/=\s]+)$/.exec(String(v || ''));
+  if (!m || m[1].length > 400000) return null;
+  let buf;
+  try { buf = Buffer.from(m[1], 'base64'); } catch (e) { return null; }
+  if (buf.length <= 8 || buf.length > 300000
+    || buf[0] !== 0x89 || buf[1] !== 0x50 || buf[2] !== 0x4e || buf[3] !== 0x47) return null;
+  // Dimensi dari IHDR: wajar untuk tanda tangan, bukan gambar raksasa.
+  if (buf.length < 24 || buf.toString('ascii', 12, 16) !== 'IHDR') return null;
+  const lebar = buf.readUInt32BE(16), tinggi = buf.readUInt32BE(20);
+  if (lebar < 40 || lebar > 2000 || tinggi < 20 || tinggi > 1000) return null;
+  return buf;
+}
+app.put('/api/profil/spesimen-ttd', requireAuth, (req, res) => {
+  const b = req.body || {};
+  if (b.id !== undefined && Number(b.id) !== Number(req.user.id)) {
+    return res.status(403).json({ error: 'Spesimen tanda tangan hanya bisa diubah untuk akun Anda sendiri' });
+  }
+  const buf = pngSpesimenSahV208(b.tanda_tangan);
+  if (!buf) {
+    return res.status(400).json({ error: 'Spesimen belum terbaca — gambar tanda tangan Anda di kotak yang tersedia, lalu simpan.' });
+  }
+  try {
+    const folder = folderSpesimenTtdV208(req.user.id);
+    const rel = `${folder}/spesimen-ttd-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.png`;
+    const tujuan = pathUploadsAmanV177(rel);
+    if (!tujuan) throw new Error('path spesimen tidak sah');
+    fs.mkdirSync(path.dirname(tujuan), { recursive: true });
+    fs.writeFileSync(tujuan, buf);
+    const lama = req.user.spesimen_ttd_path || null;
+    db.prepare("UPDATE users SET spesimen_ttd_path=?, spesimen_ttd_diubah_pada=strftime('%Y-%m-%d %H:%M:%f','now','localtime') WHERE id=?")
+      .run(rel, req.user.id);
+    if (lama && lama !== rel) hapusBerkasUploadsV177(lama);
+    logAkt(null, req.user.id, 'Spesimen tanda tangan disimpan', lama ? 'diganti' : 'baru');
+    const segar = db.prepare('SELECT * FROM users WHERE id=?').get(req.user.id);
+    res.json({ ok: true, user: pub(segar), spesimen_ttd_url: spesimenTtdUrlV208(segar) });
+  } catch (e) {
+    console.error('PUT spesimen tanda tangan gagal:', e);
+    res.status(400).json({ error: 'Spesimen tanda tangan gagal disimpan. Coba lagi atau hubungi Admin TU.' });
+  }
+});
+app.get('/api/profil/spesimen-ttd', requireAuth, (req, res) => {
+  const buf = spesimenTtdPngBufferV208(req.user.id);
+  if (!buf) return res.status(404).send('Spesimen belum ada');
+  res.type('image/png');
+  res.set('Cache-Control', 'no-store'); // spesimen akun sendiri
+  res.send(buf);
+});
+app.delete('/api/profil/spesimen-ttd', requireAuth, (req, res) => {
+  const lama = req.user.spesimen_ttd_path || null;
+  if (lama) {
+    db.prepare('UPDATE users SET spesimen_ttd_path=NULL, spesimen_ttd_diubah_pada=NULL WHERE id=?')
+      .run(req.user.id);
+    hapusBerkasUploadsV177(lama);
+    logAkt(null, req.user.id, 'Spesimen tanda tangan dihapus', '');
+  }
+  const segar = db.prepare('SELECT * FROM users WHERE id=?').get(req.user.id);
+  res.json({ ok: true, user: pub(segar), spesimen_ttd_url: null });
 });
 
 // v1.25 §8.1 — rincian Litmas (b)/(c) untuk Beranda + Laporan:
@@ -12518,7 +12668,13 @@ function rekapAbsensiPkSidang(user, sidangId) {
       kehadiran: t ? (t.kehadiran || 'Hadir') : null,
       tanggapan: t ? t.tanggapan : null,
       alasan_tidak_hadir: t ? t.alasan_tidak_hadir : null,
-      tanda_tangan: t ? t.tanda_tangan : null,
+      // v2.08 — tanda tangan absensi lama tampil apa adanya;
+      // isian baru tanpa canvas memakai spesimen profil PK
+      // yang Hadir. Tidak Hadir/belum mengisi: tanpa tanda tangan.
+      tanda_tangan: (t && (t.kehadiran || 'Hadir') === 'Hadir')
+        ? (t.tanda_tangan && tandaTanganPngSah(t.tanda_tangan)
+          ? t.tanda_tangan : spesimenTtdDataUrlV208(id))
+        : null,
       updated_at: t ? t.updated_at : null,
       status_absensi: t ? (t.kehadiran || 'Hadir') : 'Belum mengisi' };
   }).sort((a, b) => String(a.pk_nama).localeCompare(String(b.pk_nama), 'id'));
@@ -12826,10 +12982,13 @@ app.put('/api/sidang/:id', requireAuth, (req, res) => { // v1.66 metadata jadwal
 // PK peserta/penulis caseload pada jadwal ini yang mengisi
 // barisnya sendiri (satu per PK per sidang, upsert); Operator/
 // Admin TU/pejabat/Kepala baca-saja + rekap, PK bukan peserta
-// ditolak. Hadir wajib tanggapan + tanda tangan canvas PNG;
-// Tidak Hadir wajib alasan dan tanggapan/TTD dikosongkan server
-// (kiriman tanggapan/TTD pada Tidak Hadir tidak disimpan).
-// Isian serba kosong menghapus baris sendiri.
+// ditolak. v2.08 (Fayhsa 19 Des 2026): Hadir cukup tanggapan —
+// tanda tangan canvas per sidang TIDAK wajib lagi, spesimen
+// Profil Saya yang tertempel di Berita Acara/rekap; tanda
+// tangan canvas lama tetap tersimpan dan tampil bila ada
+// (mengubah tanggapan tidak menghapusnya). Tidak Hadir wajib
+// alasan; tanggapan dikosongkan server dan tanda tangan tidak
+// ditampilkan. Isian serba kosong menghapus baris sendiri.
 app.put('/api/sidang/:id/tanggapan-pk', requireAuth, (req, res) => {
   const s = db.prepare('SELECT * FROM sidang_tpp WHERE id=?').get(req.params.id);
   if (!s || (req.user.peran !== 'ADMIN_TU' && sidangPesertaTerarsip(s.id))) {
@@ -12867,15 +13026,21 @@ app.put('/api/sidang/:id/tanggapan-pk', requireAuth, (req, res) => {
     if (!tanggapan) {
       return res.status(400).json({ error: 'PK yang Hadir wajib mengisi tanggapan atas berita acara sidang.' });
     }
-    if (!tandaTanganPngSah(tandaTangan)) {
-      return res.status(400).json({ error: 'PK yang Hadir wajib tanda tangan pada canvas tanda tangan.' });
-    }
+    // v2.08 — tanpa canvas per sidang; kiriman tanda tangan
+    // lama yang sah tetap diterima demi kompatibilitas.
   } else if (!alasan) {
     return res.status(400).json({ error: 'PK yang Tidak Hadir wajib menulis alasan tidak hadir.' });
   }
   const simpanTanggapan = kehadiran === 'Hadir' ? tanggapan : null;
   const simpanAlasan = kehadiran === 'Tidak Hadir' ? alasan : null;
-  const simpanTtd = kehadiran === 'Hadir' ? tandaTangan : null;
+  // v2.08 — tanda tangan canvas lama tidak dihapus oleh isian
+  // baru tanpa canvas (termasuk beralih Tidak Hadir: tersimpan
+  // sebagai riwayat, hanya tidak ditampilkan).
+  const barisLama = db.prepare(`SELECT tanda_tangan FROM sidang_tpp_tanggapan_pk
+    WHERE CAST(sidang_id AS INTEGER)=? AND CAST(user_id AS INTEGER)=?`)
+    .get(sidangId, userId);
+  const simpanTtd = (tandaTangan && tandaTanganPngSah(tandaTangan))
+    ? tandaTangan : ((barisLama && barisLama.tanda_tangan) || null);
   db.prepare(`INSERT INTO sidang_tpp_tanggapan_pk
       (sidang_id, user_id, kehadiran, tanggapan, alasan_tidak_hadir, tanda_tangan)
     VALUES (?,?,?,?,?,?)
@@ -12887,11 +13052,11 @@ app.put('/api/sidang/:id/tanggapan-pk', requireAuth, (req, res) => {
     .run(sidangId, userId, kehadiran, simpanTanggapan, simpanAlasan, simpanTtd);
   logAkt(null, req.user.id, 'Absensi PK Sidang TPP',
     `Sidang ${s.no_sidang || s.id} (${s.tanggal}) — PK ${req.user.nama}: ${kehadiran}`
-    + (kehadiran === 'Hadir' ? ' + tanggapan + tanda tangan' : ' — alasan tersimpan'));
+    + (kehadiran === 'Hadir' ? ' + tanggapan' : ' — alasan tersimpan'));
   res.json({ ok: true, kehadiran_saya: kehadiran,
     tanggapan_saya: simpanTanggapan || '',
     alasan_tidak_hadir_saya: simpanAlasan || '',
-    tanda_tangan_saya: simpanTtd || '',
+    tanda_tangan_saya: kehadiran === 'Hadir' ? (simpanTtd || '') : '',
     tanggapan_pk: tanggapanPkUntukUser(req.user, s.id),
     rekap_absensi_pk: rekapAbsensiPkSidang(req.user, s.id) });
 });
@@ -12918,7 +13083,7 @@ app.get('/api/sidang/:id/rekap-absensi-pk', requireAuth, (req, res) => {
       : r.status_absensi === 'Tidak Hadir'
         ? 'Alasan: ' + escHtml(r.alasan_tidak_hadir || '-')
         : '<span class="muted">Belum mengisi absensi/tanggapan</span>'}</td>
-    <td>${r.tanda_tangan && tandaTanganPngSah(r.tanda_tangan)
+    <td>${r.status_absensi === 'Hadir' && r.tanda_tangan && tandaTanganPngSah(r.tanda_tangan)
       ? `<img class="ttd" src="${r.tanda_tangan}" alt="Tanda tangan ${escHtml(r.pk_nama || 'PK')}">`
       : '-'}</td>
     <td>${escHtml(String(r.updated_at || '-').slice(0, 16))}</td>
@@ -12949,7 +13114,7 @@ app.get('/api/sidang/:id/rekap-absensi-pk', requireAuth, (req, res) => {
   ${s.berita_acara ? `<p><b>Berita acara:</b><br>${escHtml(s.berita_acara)}</p>` : ''}
   <table><thead><tr><th>No</th><th>PK Peserta</th><th>Kehadiran</th><th>Tanggapan / Alasan Tidak Hadir</th><th>Tanda Tangan</th><th>Diisi</th></tr></thead>
   <tbody>${baris || '<tr><td colspan="6">Belum ada PK peserta pada jadwal ini.</td></tr>'}</tbody></table>
-  <p class="muted">Berita acara ditulis Operator Sidang TPP; PK yang Hadir memberi tanggapan dan tanda tangan, PK yang Tidak Hadir menulis alasan tanpa tanggapan/tanda tangan.</p>
+  <p class="muted">Berita acara ditulis Operator Sidang TPP; PK yang Hadir memberi tanggapan dan tanda tangannya memakai spesimen di Profil Saya, PK yang Tidak Hadir menulis alasan tanpa tanggapan/tanda tangan.</p>
   <p class="noprint" style="text-align:center"><button onclick="window.print()" style="padding:10px 22px;font-size:15px;cursor:pointer">🖨 Cetak Rekap Absensi</button></p>
   </body></html>`;
   if (req.query.unduh === '1') {
@@ -13463,9 +13628,16 @@ app.get('/api/sidang/:id/laporan', requireAuth, (req, res) => {
       .filter(r => !pesertaId || idKan(r.user_id) === idKan((items[0] || {}).litmas_pk_id)
         || idKan(r.user_id) === idKan((items[0] || {}).klien_pk_id));
     return tg.length ? `<p><b>Absensi &amp; Tanggapan PK:</b></p><ul>${tg.map(r =>
-      `<li><b>${escHtml(r.pk_nama || 'PK')}</b> — ${escHtml(r.kehadiran || 'Hadir')} (${escHtml(String(r.updated_at || '').slice(0, 16))}): ${escHtml(r.kehadiran === 'Tidak Hadir' ? ('Alasan: ' + (r.alasan_tidak_hadir || '-')) : (r.tanggapan || '-'))}</li>`).join('')}</ul>` : ''; })()}
+      `<li><b>${escHtml(r.pk_nama || 'PK')}</b> — ${escHtml(r.kehadiran || 'Hadir')} (${escHtml(String(r.updated_at || '').slice(0, 16))}): ${escHtml(r.kehadiran === 'Tidak Hadir' ? ('Alasan: ' + (r.alasan_tidak_hadir || '-')) : (r.tanggapan || '-'))}${(r.kehadiran || 'Hadir') === 'Hadir'
+        ? (r.tanda_tangan && tandaTanganPngSah(r.tanda_tangan)
+          ? `<br><img src="${r.tanda_tangan}" alt="Tanda tangan ${escHtml(r.pk_nama || 'PK')}" style="max-width:180px;max-height:72px">`
+          : imgSpesimenTtdV208(r.user_id, 'max-width:180px;max-height:72px;display:block;margin:2px 0', r.pk_nama || 'PK'))
+        : ''}</li>`).join('')}</ul>` : ''; })()}
   <p class="muted">Keputusan di atas adalah keputusan Sidang TPP yang dicatat Operator TPP sesuai hasil sidang.</p>
-  <div class="ttd"><div>${escHtml(INSTANSI.kota)}, ${escHtml(tglFmt(hariIniLocal()))}<br><b>Operator Sidang TPP</b><br><br><br><br>(........................)</div></div>
+  <div class="ttd"><div>${escHtml(INSTANSI.kota)}, ${escHtml(tglFmt(hariIniLocal()))}<br><b>Operator Sidang TPP</b>${punyaFungsi(req.user.id, 'OPERATOR_TPP')
+    ? (imgSpesimenTtdV208(req.user.id, 'max-width:190px;max-height:72px;display:block;margin:2px auto', req.user.nama)
+      || '<br><br><br><br>') + '(' + escHtml(req.user.nama) + ')'
+    : '<br><br><br><br>(........................)'}</div></div>
   <p class="noprint" style="text-align:center"><button onclick="window.print()" style="padding:10px 22px;font-size:15px;cursor:pointer">🖨 Cetak Laporan</button></p>
   </body></html>`;
   if (req.query.unduh === '1') {
@@ -20556,7 +20728,10 @@ app.get('/api/surat-tugas/:id/cetak', requireAuth, (req, res) => {
   </tbody></table>
   <p>Untuk melaksanakan tugas sebagaimana dimaksud di atas sesuai ketentuan peraturan perundang-undangan yang berlaku, dan melaporkan hasil pelaksanaan tugas kepada Kepala Bapas melalui Kasi/Kasubsi yang membidangi.</p>
   <div class="ttd"><div>${escHtml(INSTANSI.kota)}, ${escHtml(tglTerbit)}<br><b>Kepala ${escHtml(INSTANSI.nama)}</b><br><br><br><br>(........................)</div>
-  <div><br><b>${escHtml(pk && pk.peran === 'PK' ? labelJabatanPK(pk) : 'Pembimbing Kemasyarakatan')}</b><br><br><br><br>(${escHtml(pk ? pk.nama : '........................')})</div></div>
+  <div><br><b>${escHtml(pk && pk.peran === 'PK' ? labelJabatanPK(pk) : 'Pembimbing Kemasyarakatan')}</b>${pk
+    ? (imgSpesimenTtdV208(pk.id, 'max-width:190px;max-height:72px;display:block;margin:2px auto', pk.nama)
+      || '<br><br><br><br>')
+    : '<br><br><br><br>'}(${escHtml(pk ? pk.nama : '........................')})</div></div>
   <p class="muted">Surat tugas diterbitkan otomatis saat tugas PK dibuat (status DRAFT). Template resmi menyusul dari Kepala Bapas.</p>
   <p class="noprint" style="text-align:center"><button onclick="window.print()" style="padding:10px 22px;font-size:15px;cursor:pointer">🖨 Cetak Surat Tugas</button></p>
   </body></html>`);
@@ -21978,8 +22153,8 @@ app.get('/api/klien/:id/dokumen-pembimbingan', requireAuth, (req, res) => {
   const kartuWajlapHTML = `
     <h3>Wajib Lapor (otomatis dari jadwal pembimbingan)</h3>
     ${barisKartu.length ? `<table><thead><tr><th>No</th><th>Tanggal Wajib Lapor</th><th>Kehadiran</th><th>Catatan</th><th>Tanda Tangan PK</th></tr></thead>
-      <tbody>${barisKartu.map((r, i) => `<tr><td>${i + 1}</td><td>${escHtml(tglFmt(r.tanggal))}</td><td>${escHtml(r.kehadiran || '')}</td><td>${escHtml(r.catatan || '')}</td><td style="min-width:110px;height:34px"></td></tr>`).join('')}</tbody></table>
-      <p class="muted">Baris ter-generate otomatis dari jadwal wajib lapor bulanan (berjangkar tanggal mulai pembimbingan) dan catatan wajib lapor yang sudah tercatat; kolom kosong diisi saat wajib lapor.</p>`
+      <tbody>${barisKartu.map((r, i) => `<tr><td>${i + 1}</td><td>${escHtml(tglFmt(r.tanggal))}</td><td>${escHtml(r.kehadiran || '')}</td><td>${escHtml(r.catatan || '')}</td><td style="min-width:110px;height:34px">${r.tercatat && pk.id ? imgSpesimenTtdV208(pk.id, 'max-width:110px;max-height:40px;display:block', pk.nama || 'PK') : ''}</td></tr>`).join('')}</tbody></table>
+      <p class="muted">Baris ter-generate otomatis dari jadwal wajib lapor bulanan (berjangkar tanggal mulai pembimbingan) dan catatan wajib lapor yang sudah tercatat; kolom kosong diisi saat wajib lapor. Tanda tangan PK pada baris tercatat memakai spesimen Profil Saya; baris mendatang sengaja kosong.</p>`
       : '<p>Tanggal mulai pembimbingan belum terisi dan belum ada catatan wajib lapor — baris wajib lapor kartu belum bisa ter-generate. Lengkapi tanggal mulai pembimbingan agar jadwal bulanan otomatis tampil di kartu.</p>'}`;
   const yaBelum = (v) => v ? 'Ya' : 'Belum';
   const barisIdentitas = `
@@ -22003,7 +22178,10 @@ app.get('/api/klien/:id/dokumen-pembimbingan', requireAuth, (req, res) => {
     <table class="ttd"><tbody><tr>
       <td>Klien<br><br><br><br>( ${escHtml(k.nama || '........................')} )</td>
       <td>Saksi penjamin<br><br><br><br>( ${escHtml((o && o.saksi_penjamin) || (penjamin && penjamin.nama) || '........................')} )</td>
-      <td>Pembimbing Kemasyarakatan<br><br><br><br>( ${escHtml((o && o.saksi_pk) || pk.nama || '........................')} )</td>
+      <td>Pembimbing Kemasyarakatan${pk.id && (!o || !o.saksi_pk || o.saksi_pk === pk.nama)
+        ? (imgSpesimenTtdV208(pk.id, 'max-width:170px;max-height:64px;display:block;margin:2px auto', pk.nama || 'PK')
+          || '<br><br><br><br>')
+        : '<br><br><br><br>'}( ${escHtml((o && o.saksi_pk) || pk.nama || '........................')} )</td>
     </tr></tbody></table>
     <p class="muted">Mengetahui, Kepala ${escHtml(INSTANSI.nama)}${INSTANSI.nama_kepala ? ': <b>' + escHtml(INSTANSI.nama_kepala) + '</b>' : ''}${o && o.dikukuhkan_kepala ? ' — orientasi dikukuhkan Kepala Bapas.' : ''}</p>`;
   const judul = jenis === 'kartu' ? 'KARTU PEMBIMBINGAN' : 'DOKUMEN ORIENTASI PEMBIMBINGAN';

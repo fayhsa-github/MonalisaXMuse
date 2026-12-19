@@ -6067,6 +6067,103 @@ library/dependensi baru.
   paket; regresi relevan + kunci APP_VERSION dan kunci
   boot test lama (v204/v206) disesuaikan ke perilaku ini.
 
+## Definisi v2.08 — Spesimen Tanda Tangan Profil + Loading Awal Benar-Benar Hilang (APP_VERSION v2.08)
+Permintaan Fayhsa 19 Des 2026 08:42 WIB: "Buat spesimen ttd
+aja dulu di profil pk sekarang pake canvas, itu nanti bisa
+dipake buat semua dokumen yang dihasilkan di monalisa terus
+spesimen ttd pk ditempel di posisi ttd pk didokumen, jadi
+seperti ttd di sidang tpp gak usah lagi kan..." + tambahan
+pagi yang sama: loading awal "Memuat aplikasi…" masih tampil/
+stuck sesudah v2.07, harus benar-benar tidak tampil sebelum
+login, hanya sesudah login.
+- **Spesimen di Profil Saya** (semua akun login, fokus PK;
+  pejabat ikut bisa supaya posisi tanda tangan atas nama
+  mereka tidak terhalang): canvas gambar jari+mouse
+  transparan, Bersihkan, Simpan Spesimen, Hapus Spesimen,
+  pratinjau spesimen tersimpan; ganti = gambar baru + simpan.
+  Hasil dipangkas ke kotak goresan + bantalan di browser,
+  disimpan PNG transparan server-side per pengguna
+  (`users.spesimen_ttd_path`/`spesimen_ttd_diubah_pada`,
+  migrasi idempoten `migrateV208` + `db/schema.sql`; berkas
+  `uploads/pengguna/<user_id>/spesimen-ttd/`, pola foto profil
+  v1.64/v1.77 — backup DB + uploads bersama). Endpoint tanpa
+  parameter id pengguna lain (`PUT/GET/DELETE
+  /api/profil/spesimen-ttd`): hanya pemilik yang
+  menyimpan/mengganti/menghapus/melihat pratinjaunya;
+  spesimen orang lain tidak pernah disajikan lewat endpoint
+  profil, hanya tertempel server-side di dokumen resmi yang
+  berhak dilihat pembacanya. PNG divalidasi server (magic +
+  dimensi IHDR wajar + maks 300KB). Audit log + aktivitas
+  mencatat simpan/ganti/hapus TANPA isi gambar. Field
+  spesimen terlindungi di `PUT /api/profil` (tidak bisa
+  diubah lewat jalur kontak).
+- **Tertempel di semua dokumen berposisi tanda tangan PK**:
+  Orientasi & Kartu Pembimbingan (posisi PK; baris wajib
+  lapor kartu yang SUDAH tercatat — baris mendatang sengaja
+  kosong, tidak ditandatangani di muka; saksi PK bernama
+  orang lain tidak ditempeli spesimen PK), rekap absensi +
+  Berita Acara/laporan hasil Sidang TPP (PK Hadir; posisi
+  Operator Sidang TPP bila yang mencetak pemegang fungsi
+  Operator), surat tugas cetak (posisi PK), dan dokumen
+  cetak generik `cetakV16` (pengawasan/izin/pemanggilan/
+  usulan pencabutan/BAP/catatan bimbingan/kunjungan rumah/
+  rekap pengawasan — spesimen akun yang mencetak bila ia PK,
+  nama ikut tercetak). Belum punya spesimen = ruang kosong +
+  nama/titik-titik seperti semula, tidak dikarang. Posisi
+  Kepala (sprint/surat tugas/cetakV16) dan pejabat pengesah
+  SPD tidak ditempeli: nama Kepala dari config instansi,
+  bukan akun login tertentu — menunggu keputusan Fayhsa bila
+  mau. Dokumen tabel/rekap tanpa posisi tanda tangan (buku
+  register, laporan bulanan, daftar Litmas, audit log,
+  laporan klien Profil 360) tidak berubah.
+- **Tanda tangan Sidang TPP tidak usah lagi**: absensi PK
+  Hadir cukup tanggapan, canvas per sidang dihapus dari UI
+  dan kewajiban server; teks UI/cetak yang menyebut wajib
+  tanda tangan diperbarui. Tanda tangan canvas lama tetap
+  tersimpan dan tampil apa adanya bila ada (mengubah
+  tanggapan/beralih Tidak Hadir tidak menghapusnya; Tidak
+  Hadir tidak menampilkannya), kiriman tanda tangan lama
+  yang sah tetap diterima demi kompatibilitas, yang tidak
+  sah diabaikan.
+- **Fondasi surat penerimaan Google** (rencana saja, template
+  Fayhsa belum siap — notif/surat penerimaan TIDAK dibangun
+  sekarang): backend mengambil PNG transparan spesimen lewat
+  satu helper `spesimenTtdPngBufferV208(userId)` (path aman,
+  magic PNG diperiksa ulang) untuk ditempel di posisi tanda
+  tangan PK surat penerimaan nanti.
+- **Loading awal benar-benar hilang**: akar "masih stuck di
+  loading awal sesudah v2.07" di kode adalah boot sesi masih
+  aktif ikut lewat `start()` dan memutar overlay minimum
+  3,4 dtk tiap buka/refresh halaman — dari sisi pengguna
+  persis loading awal, dan di HP (server + browser satu
+  perangkat) terasa stuck; failsafe v2.07 melepasnya, tetapi
+  overlay-nya sendiri memang tampil. Kini `start(dariLogin)`:
+  overlay HANYA sesudah aksi login/ganti password eksplisit
+  di halaman itu; boot sesi aktif langsung masuk aplikasi
+  tanpa overlay, sebelum login overlay tidak pernah tampil.
+  Penjaga inline mandiri di index.html (tidak bergantung
+  app.js, jadi campuran cache versi lama tidak bisa menahan
+  layar): overlay tampil selagi form login tampil + aplikasi
+  belum tampil langsung disembunyikan dan gerbang form
+  dilepas; overlay tampil terus >6 detik dipaksa hilang.
+  Failsafe CSS overlay 9 -> 6 detik. URL `app.js`/`style.css`
+  di index berversi cap ubah berkas dari server, jadi index
+  baru tidak berpasangan dengan aset cache versi lama
+  sesudah pull. Keputusan v2.06/v2.07 lain utuh: form login
+  langsung tampil beranimasi, loading penuh minimum 3,4 dtk
+  sesudah login eksplisit, failsafe 5 detik, gerbang auth
+  lepas 3 detik inline/4 detik CSS, api() berbatas waktu.
+  Bila di perangkat masih tampil sesudah pull v2.08 +
+  restart + hard refresh, yang berjalan bukan kode ini
+  (instance/folder lain atau pull belum masuk) — cek nomor
+  versi di halaman login harus v2.08.
+- `APP_VERSION` v2.07 -> v2.08 satu sumber. Tanpa Playwright,
+  tanpa dependensi baru.
+- Uji: `node tools/test-v208.mjs` — hasil persis di laporan
+  paket; regresi relevan (v181 absensi, v192 dokumen
+  pembimbingan, v207 loading, v164 profil) + kunci
+  APP_VERSION test lama disesuaikan.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

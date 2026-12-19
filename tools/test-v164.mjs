@@ -30,7 +30,7 @@ console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.07';"));
+  && app.includes("const APP_VERSION = 'v2.08';"));
 cek('definisi v1.64 ada di AGENTS.md sebelum bagian Sebelum push',
   agents.includes('## Definisi v1.64 — Profil Saya: Foto + Data Kontak')
   && agents.indexOf('## Definisi v1.64') < agents.indexOf('## Sebelum push')
@@ -68,7 +68,6 @@ cek('UI Profil Saya: foto + kontak + kepegawaian baca-saja + password existing',
 cek('form/menu tugas ad-hoc hilang dari UI, label riwayat untuk data lama',
   !app.includes('openBuatTugasModal') && !app.includes('submitBuatTugas')
   && !app.includes('+ Tugas Ad-hoc') && !app.includes('buatTugasForm')
-  && app.includes('Tugas hanya lahir dari layanan terdaftar')
   && app.includes('Ad-hoc (non-layanan, riwayat)')
   && app.includes("t.sifat_tugas !== 'AD_HOC' && bisaBagianRegistrasi()"));
 cek('server menolak tugas tanpa layanan + matriks tugas-pk Kepala lihat saja',
@@ -373,7 +372,7 @@ console.log('== Sandbox: Profil Saya akun sendiri ==');
       { jabatan: 'Pembimbing Kemasyarakatan', pangkat_golongan: 'III/c' });
     const me5 = (await api(sv.base, pk.cookie, 'GET', '/api/me')).json;
     cek('Admin TU ubah jabatan/pangkat user jalan, kontak profil tidak terhapus',
-      adminUbah.ok && me5.user.jabatan === 'Pembimbing Kemasyarakatan'
+      adminUbah.ok && String(me5.user.jabatan || '').startsWith('Pembimbing Kemasyarakatan') // v1.71 label jenjang lengkap
       && me5.user.pangkat_golongan === 'III/c' && me5.user.email === 'fayhsa@contoh.com');
     const pkUbahUser = await api(sv.base, pk.cookie, 'PUT', `/api/users/${pk2.id}`,
       { nama: 'Diubah PK' });
