@@ -6668,6 +6668,74 @@ data/peran. `APP_VERSION` v2.15 -> v2.16 satu sumber di
   app.js baru tetapi pull utuh + restart + hard refresh
   tetap jalan bersihnya.
 
+## Definisi v2.17 — Tombol Masuk Tidak Memanjang (APP_VERSION v2.17)
+- Diagnosis screenshot Fayhsa 19 Des 2026 (tombol Masuk
+  Aplikasi memanjang ke bawah saat klik/login gagal, area
+  biru besar di bawah password sesudah error, tampilan
+  belum sesuai preview variatif): ripple klik v2.15 adalah
+  span sebesar +-2,2x lebar tombol. Pada CSS utuh ia
+  absolut, tetapi pada campuran CSS lama (style.css belum
+  memuat aturan .ripple, CSS kritis penyembuh v2.16 pun
+  belum memuatnya) span itu jadi item flex statis di dalam
+  tombol flex sehingga tingginya menentukan tinggi tombol.
+  Tinggi tombol juga belum dikunci, jadi anak apa pun yang
+  membesar ikut memanjangkan tombol.
+- Perbaikan berlapis, login + ganti password disapu sama:
+  (1) .auth-v8 .primary tinggi dikunci 50px
+  (height=min-height=max-height, flex:none, anak flex:none,
+  teks nowrap, gradasi persis preview #1B4A80);
+  (2) ripple dibuat dengan gaya inline absolut +
+  pointer-events none (di luar alur layout apa pun versi
+  CSS ter-render), ripple lama dibuang sebelum yang baru,
+  semua ripple dibuang saat login/ganti password selesai
+  (berhasil/gagal/kosong) dan sisa ripple dibuang
+  penyembuh saat boot; (3) CSS kritis penyembuh dilengkapi
+  layout tombol tetap + ripple absolut + memuat + salah +
+  ikon field/mata, dan penanda CSS-baru kini juga menuntut
+  .ripple + max-height 50px (style v2.16 tetap dapat CSS
+  kritis); penyembuh membangun ulang tombol yang ikon/
+  teks/panahnya belum lengkap; (4) ganti password kini
+  sama seperti login: tombol memuat nonaktif + teks
+  Menyimpan, gembok mengunci, kosong/tidak sama/gagal =
+  penanda salah + goyang kartu, teks dipulihkan di finally;
+  tilt kaca kedua kartu; selector animasi masuk tombol
+  ganti password diperbaiki (.auth-v8#changePwView, dulu
+  keturunan yang tidak pernah cocok).
+- Samakan persis preview (Fayhsa 19 Des 2026, animasi
+  belum sama contoh): blok CSS final v2.17 menegaskan
+  deklarasi preview apa adanya untuk login + ganti
+  password (filter gedung gelap, malam, toggle, kutipan,
+  kartu/hover, pemisah, lupa button, field/fokus/mata,
+  tombol hover -2px/active .985, versi, urutan masuk
+  lengkap termasuk panggung memudar 1,1 dtk dan naikHalus
+  16px dengan delay persis, aurora/sapu/partikel 14 titik
+  persis markup preview, HP partikel ke-10+ disembunyikan),
+  pan gedung persis mode Cepat preview (tahan 1,8 dtk,
+  durasi jarak/(lebar*0,045) dijepit 14-20 dtk, napas zoom
+  0,02), mata password fokus kembali ke isian, goyang
+  melepas tilt dulu, NIP inputmode numeric + form
+  novalidate. Elemen khusus preview (badge PREVIEW,
+  kontrol sapuan, label shot, progres, toast contoh)
+  tetap tidak dipasang.
+- Aturan Fayhsa utuh: logo asli tanpa chip/cincin/bentuk
+  tambahan melayang loop, kutipan PASTI utuh, pan gedung
+  cepat 14-32 dtk satu arah, tanpa loading awal, tanpa
+  transisi selamat datang, loading hanya sesudah Masuk/
+  ganti password eksplisit, kilau tombol loop 2,2 dtk,
+  animasi variatif v2.15, penjaga boot v2.09-v2.14 utuh,
+  prefers-reduced-motion dihormati, isian bisa diklik
+  selama animasi, tanpa library/CDN/dependensi baru,
+  tanpa ubah API/skema/data/peran. `APP_VERSION` v2.16 ->
+  v2.17 satu sumber di `public/app.js`. Tanpa Playwright.
+- Uji: `node tools/test-v217.mjs` (tinggi tetap + ripple
+  inline/kritis + vm penyembuh CSS lama & baru + sweep
+  ganti password + aturan paten) + regresi v216/v215/
+  v214/v213/v205 + server salinan uji start + login gagal
+  API. Hasil persis di laporan paket. Batas jujur: belum
+  tercek visual di HP Fayhsa; ceknya kaki kartu v2.17,
+  klik Masuk dengan password salah = tombol tetap 50px,
+  tidak ada area biru memanjang sesudah error.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

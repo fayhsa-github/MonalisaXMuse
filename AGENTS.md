@@ -239,7 +239,17 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   gembok, perisai, bintang, logo lepas chip) + CSS kritis
   bila style.css lama, autofill tidak kuning dua tema,
   centang NIP menang specificity, log start server
-  memperingatkan pull tampilan tidak utuh.
+  memperingatkan pull tampilan tidak utuh. v2.17: tombol
+  Masuk/Simpan tinggi dikunci 50px, ripple klik absolut
+  inline + CSS kritis (tidak pernah jadi item layout tombol
+  pada campuran CSS lama — akar tombol memanjang biru
+  sesudah klik/login gagal), ripple dibuang saat
+  login/ganti password selesai, ganti password sama-sama
+  memuat/salah/goyang/tilt, selector animasi tombol ganti
+  password diperbaiki; animasi/deklarasi login+ganti
+  password persis preview variatif (blok CSS final v2.17,
+  partikel 14 titik, pan mode Cepat preview 14-20 dtk)
+  selain koreksi paten di atas.
 - **Loading awal dihapus; loading hanya sesudah login
   eksplisit** (keputusan final Fayhsa 19 Des 2026): buka page
   langsung form login tampil beranimasi sejak cat pertama —

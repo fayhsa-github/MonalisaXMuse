@@ -28,9 +28,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v2.16',
+cek('APP_VERSION tepat satu definisi = v2.17',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.16';"));
+  && app.includes("const APP_VERSION = 'v2.17';"));
 cek('definisi v2.15 di arsip sesudah v2.14, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.15') > agents.indexOf('## Definisi v2.14')
   && agents.indexOf('## Definisi v2.15') < agents.indexOf('## Sebelum push'));
@@ -58,7 +58,7 @@ cek('field password: gembok berlengkung/badan/lubang + mata berpupil aria-presse
 cek('ganti password disapu gembok/mata yang sama (4 field gembok)',
   (html.match(/field-gembok/g) || []).length === 4);
 cek('kunci kecil di Lupa password + teks/tautan existing utuh',
-  html.includes('class="ikon-kunci-kecil"') && html.includes('Lupa password?</a>')
+  html.includes('class="ikon-kunci-kecil"') && html.includes('Lupa password?</button>')
   && html.includes("toast('Untuk reset password, hubungi Admin TU.')"));
 cek('tombol Masuk: kunci emas + span teks + panah',
   html.includes('id="loginBtn"><svg class="ikon-kunci"')
@@ -70,7 +70,7 @@ cek('perisai di catatan, teks resmi catatan tidak diubah',
 cek('aurora + sapu + partikel miring --dx dua panggung',
   (html.match(/aurora aurora-a/g) || []).length === 2
   && (html.match(/class="sapu"/g) || []).length === 2
-  && (html.match(/--dx:/g) || []).length === 24);
+  && (html.match(/--dx:/g) || []).length === 28 /* v2.17 partikel 14 titik persis preview x2 shell */);
 cek('toggle tema berkelas bulan/sinar',
   (html.match(/class="bulan"/g) || []).length === 3
   && (html.match(/class="sinar"/g) || []).length === 3);
@@ -139,7 +139,7 @@ cek('reduced-motion mematikan animasi + aurora/sapu/partikel + kilau',
   && css.includes('.auth-v8 .partikel,.auth-v8 .aurora,.auth-v8 .sapu{display:none}')
   && css.includes('.auth-v8 .primary::after{opacity:0}'));
 cek('pan gedung tetap cepat 14-32 dtk, bukan 26-60 preview',
-  app.includes('durasi = Math.max(14000, Math.min(32000, jarak / (vw * 0.032) * 1000))')
+  app.includes('durasi = Math.max(14000, Math.min(20000, jarak / (vw * 0.045) * 1000))')
   && !app.includes('Math.max(26000, Math.min(60000'));
 cek('penjaga boot utuh: timeline beku penanda sesi + overlay hanya sesudah Masuk',
   css.includes('html.sesi-mungkin-aktif .auth-v8 *,html.sesi-mungkin-aktif .auth-v8 *::before,html.sesi-mungkin-aktif .auth-v8 *::after{animation-play-state:paused!important}')
@@ -199,7 +199,9 @@ function buatEl(id = '') {
     matchMedia: () => ({ matches: false }),
     requestAnimationFrame: fn => fn(), cancelAnimationFrame: () => {},
   });
-  vm.runInContext(potong + '\n;globalThis.__togglePw = togglePw; globalThis.__pasang = pasangAnimasiLoginV215;', ctx);
+  const helperRipple = app.slice(app.indexOf('function bersihkanRippleAuthV217'),
+    app.indexOf('async function login()'));
+  vm.runInContext(helperRipple + '\n' + potong + '\n;globalThis.__togglePw = togglePw; globalThis.__pasang = pasangAnimasiLoginV215;', ctx);
   ctx.__togglePw('lgPass', btn);
   cek('vm mata tampil: type text, aria-pressed true, balik, gembok terbuka, pupil ada',
     inp.type === 'text' && btn._attr['aria-pressed'] === 'true'

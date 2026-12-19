@@ -28,9 +28,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v2.16',
+cek('APP_VERSION tepat satu definisi = v2.17',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.16';"));
+  && app.includes("const APP_VERSION = 'v2.17';"));
 cek('definisi v2.15 di arsip sesudah v2.14, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.15') > agents.indexOf('## Definisi v2.14')
   && agents.indexOf('## Definisi v2.15') < agents.indexOf('## Sebelum push'));
@@ -63,7 +63,7 @@ cek('markup: kelas animasi di login, tanpa overlay/loading awal, isian tidak dis
   && !html.includes('masuk-overlay') && !html.includes('Selamat datang di MONALISA'));
 cek('kutipan PASTI utuh + pan gedung cepat 14-32 dtk + logo asli tanpa cincin',
   html.includes('PASTI (Profesional, Akuntabel, Sinergi, Transparan, dan Inovatif)')
-  && app.includes('durasi = Math.max(14000, Math.min(32000, jarak / (vw * 0.032) * 1000))')
+  && app.includes('durasi = Math.max(14000, Math.min(20000, jarak / (vw * 0.045) * 1000))')
   && html.includes('<img class="logo-asli" src="logo-mark-putih.svg"')
   && !html.includes('logo-chip') && !css.includes('cincin-logo'));
 cek('reduced-motion tetap mematikan animasi auth (persis preview)',

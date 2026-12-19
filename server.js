@@ -22473,7 +22473,8 @@ function peringatanPullTidakUtuhV216() {
     const baca = (nama) => { try { return fs.readFileSync(path.join(__dirname, 'public', nama), 'utf8'); } catch (e) { return ''; } };
     const kurang = [];
     if (!baca('index.html').includes('ikon-kunci')) kurang.push('index.html');
-    if (!baca('style.css').includes('-webkit-autofill')) kurang.push('style.css');
+    const cssDisk = baca('style.css');
+    if (!cssDisk.includes('-webkit-autofill') || !cssDisk.includes('max-height:50px')) kurang.push('style.css'); // v2.17 tinggi tombol tetap ikut penanda pull utuh
     if (kurang.length) {
       console.error('MONALISA ' + (versiAplikasiDiDiskV211() || '') + ': berkas tampilan login belum ikut ter-pull utuh (' + kurang.join(', ') + ' masih versi lama). '
         + 'Tampilan login disembuhkan sementara di browser, tetapi pull ulang sampai utuh lalu restart server.');

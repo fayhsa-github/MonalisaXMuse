@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.16';
+const APP_VERSION = 'v2.17';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -920,6 +920,18 @@ const BINTANG_V216 = '<svg class="bintang" viewBox="0 0 24 24" fill="currentColo
 const CSS_KRITIS_LOGIN_V216 = [
   '.auth-v8 .logo-asli{background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;flex:none;width:56px;height:66px;object-fit:contain;display:block}',
   '@media(max-width:860px){.auth-v8 .logo-asli{width:48px;height:57px}}',
+  /* v2.17 — layout tombol + ripple di CSS kritis: campuran
+     CSS lama tidak lagi bisa membuat tombol memanjang. */
+  '.auth-v8 .primary{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:9px;width:100%;height:50px;min-height:50px;max-height:50px;flex:none;margin-top:20px;padding:13px;border:0;border-radius:12px;background:linear-gradient(160deg,#1B4A80,#0B1F3A);color:#fff;font-size:15px;font-weight:700;line-height:1.2;cursor:pointer}',
+  '.auth-v8 .primary>*{flex:none}',
+  '.auth-v8 .primary .teks-masuk{white-space:nowrap}',
+  '.auth-v8 .primary .ripple{position:absolute;top:0;left:0;flex:none;border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(255,255,255,.55),rgba(255,255,255,0) 70%);transform:translate(-50%,-50%) scale(0);opacity:.9}',
+  '.auth-v8 .primary.memuat{pointer-events:none;opacity:.92}',
+  '.auth-v8 .field{position:relative}',
+  '.auth-v8 .field>svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:18px;height:18px;opacity:.65;pointer-events:none}',
+  '.auth-v8 .field.salah input{border-color:#E0655A;box-shadow:0 0 0 3px rgba(224,101,90,.3)}',
+  '.auth-v8 .eye-btn{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;background:transparent;color:inherit;display:grid;place-items:center;padding:0;cursor:pointer}',
+  '.auth-v8 .eye-btn svg{width:19px;height:19px}',
   '.auth-v8 .primary .ikon-kunci{width:19px;height:19px;flex:none;color:#E7CE6B;transform-origin:27% 50%}',
   '.auth-v8 .primary .panah-masuk{width:17px;height:17px;flex:none}',
   '.auth-v8 .lupa .ikon-kunci-kecil{width:13px;height:13px;vertical-align:-2px;margin-right:4px;color:#C9A227}',
@@ -948,7 +960,7 @@ const CSS_KRITIS_LOGIN_V216 = [
 ].join('\n');
 function cssLoginSudahBaruV216() {
   try {
-    let adaKunci = false, adaAutofill = false;
+    let adaKunci = false, adaAutofill = false, adaRipple = false, adaTinggiTetap = false;
     for (const lembar of document.styleSheets) {
       let aturan; try { aturan = lembar.cssRules; } catch (e) { continue; }
       if (!aturan) continue;
@@ -956,9 +968,11 @@ function cssLoginSudahBaruV216() {
         const teks = (r && r.cssText) || '';
         if (teks.includes('ikon-kunci')) adaKunci = true;
         if (teks.includes('-webkit-autofill')) adaAutofill = true;
+        if (teks.includes('.ripple')) adaRipple = true;
+        if (teks.includes('max-height: 50px') || teks.includes('max-height:50px')) adaTinggiTetap = true;
       }
     }
-    return adaKunci && adaAutofill;
+    return adaKunci && adaAutofill && adaRipple && adaTinggiTetap; // v2.17 style v2.16 (tanpa tinggi tetap) tetap dapat CSS kritis
   } catch (e) { return false; }
 }
 function suntikCssKritisLoginV216() {
@@ -1047,7 +1061,8 @@ function pastikanLoginVariatifV216() {
       /* Tombol utama: kunci emas + span teks + panah. Teks
          existing dipertahankan (panah teks lama dibuang). */
       const btn = shell.querySelector('.primary');
-      if (btn && !btn.querySelector('.ikon-kunci')) {
+      if (btn) btn.querySelectorAll('.ripple').forEach(r => { if (r.parentNode) r.parentNode.removeChild(r); }); // v2.17 ripple sisa tidak menempel
+      if (btn && (!btn.querySelector('.ikon-kunci') || !btn.querySelector('.teks-masuk') || !btn.querySelector('.panah-masuk'))) {
         const teks = String(btn.textContent || '').replace(/→/g, '').trim()
           || (shell.id === 'changePwView' ? 'Simpan Password Baru' : 'Masuk Aplikasi');
         btn.innerHTML = KUNCI_LOGIN_V215
@@ -1062,6 +1077,18 @@ function pastikanLoginVariatifV216() {
   } catch (e) { /* penyembuh gagal tidak boleh mengganggu login */ }
 }
 pastikanLoginVariatifV216();
+/* v2.17 — ripple klik tidak boleh menentukan ukuran tombol:
+   gaya posisinya dipasang INLINE saat dibuat (absolut,
+   pointer-events none) sehingga tetap di luar alur layout
+   walau style.css ter-render versi lama tanpa aturan
+   .ripple; ripple lama dibuang sebelum yang baru, dan
+   semua ripple dibuang begitu login/ganti password selesai
+   (berhasil/gagal/kosong) supaya area biru besar sesudah
+   error tidak tertinggal. Tinggi tombol juga dikunci
+   50px di style.css + CSS kritis. */
+function bersihkanRippleAuthV217(btn) {
+  try { if (btn) btn.querySelectorAll('.ripple').forEach(r => r.remove()); } catch (e) { /* abaikan */ }
+}
 async function login() {
   const btn = $('#loginBtn');
   const fieldUser = document.getElementById('fieldUser');
@@ -1074,6 +1101,7 @@ async function login() {
   if (nipKosong || passKosong) {
     if (fieldUser) fieldUser.classList.toggle('salah', nipKosong);
     if (fieldPass) fieldPass.classList.toggle('salah', passKosong);
+    bersihkanRippleAuthV217(btn);
     goyangKartuLoginV202();
     (nipKosong ? $('#lgUser') : $('#lgPass')).focus();
     return;
@@ -1095,16 +1123,18 @@ async function login() {
     if (ME.must_change_password) { tandaiMasukEksplisitV211(false); $('#loginView').classList.add('hidden'); $('#changePwView').classList.remove('hidden'); putarAnimasiMasukAuthV204($('#changePwView')); } // v2.06 tanpa loading sebelum masuk aplikasi; v2.11 overlay baru sah sesudah ganti password eksplisit
     else start(true); // v2.08 overlay hanya sesudah login eksplisit
   } catch (e) { tandaiMasukEksplisitV211(false); $('#loginMsg').innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; if (fieldPass) { fieldPass.classList.remove('salah'); void fieldPass.offsetWidth; fieldPass.classList.add('salah'); } goyangKartuLoginV202(); } // v2.11 login gagal: penjaga overlay aktif lagi; v2.15 gembok bergetar merah
-  finally { if (btn) { btn.disabled = false; btn.classList.remove('memuat'); const t = btn.querySelector('.teks-masuk'); if (t) t.textContent = 'Masuk Aplikasi'; else btn.innerHTML = KUNCI_LOGIN_V215 + '<span class="teks-masuk">Masuk Aplikasi</span> ' + PANAH_LOGIN_V190; } if (fieldPass && !berhasilV215) fieldPass.classList.remove('mengunci'); }
+  finally { bersihkanRippleAuthV217(btn); if (btn) { btn.disabled = false; btn.classList.remove('memuat'); const t = btn.querySelector('.teks-masuk'); if (t) t.textContent = 'Masuk Aplikasi'; else btn.innerHTML = KUNCI_LOGIN_V215 + '<span class="teks-masuk">Masuk Aplikasi</span> ' + PANAH_LOGIN_V190; } if (fieldPass && !berhasilV215) fieldPass.classList.remove('mengunci'); }
 }
 // v2.02 — goyang halus kartu login saat login gagal (preview animasi
 // login). Murni tampilan: pesan error + alur login tidak berubah.
 // Sesudah goyang selesai kartu ditandai tanpa-anim-masuk supaya
 // animasi masuk tidak terulang; reduced-motion = tidak goyang.
-function goyangKartuLoginV202() {
+function goyangKartuLoginV202() { goyangKartuAuthV217('#loginView'); }
+function goyangKartuAuthV217(shellSel) {
   if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const kartu = document.querySelector('#loginView .kartu');
+  const kartu = document.querySelector(shellSel + ' .kartu');
   if (!kartu) return;
+  kartu.style.transform = ''; // v2.17 persis preview: tilt dilepas sebelum goyang
   kartu.classList.remove('goyang');
   void kartu.offsetWidth; /* mulai ulang goyangan pada gagal berikutnya */
   kartu.classList.add('goyang');
@@ -1129,6 +1159,7 @@ function togglePw(id, btn) {
   btn.classList.remove('balik'); void btn.offsetWidth; btn.classList.add('balik');
   const field = inp.closest ? inp.closest('.field') : null;
   if (field) field.classList.toggle('terbuka', show);
+  inp.focus(); // v2.17 persis preview: fokus kembali ke isian password
 }
 /* v2.15 — animasi login variatif (preview disetujui Fayhsa),
    murni tampilan: denyut ketikan gembok/orang, centang emas NIP
@@ -1169,19 +1200,30 @@ function pasangAnimasiLoginV215() {
     if (diam) return;
     document.querySelectorAll('.auth-v8 .primary').forEach(btn => {
       btn.addEventListener('pointerdown', (e) => {
+        if (btn.disabled) return;
+        bersihkanRippleAuthV217(btn);
         const r = btn.getBoundingClientRect();
         const rip = document.createElement('span');
         rip.className = 'ripple';
         const ukuran = Math.max(r.width, r.height) * 2.2;
+        /* v2.17 gaya inline absolut: ripple tidak pernah jadi
+           item layout tombol, apa pun versi CSS ter-render. */
+        rip.style.position = 'absolute';
+        rip.style.pointerEvents = 'none';
+        rip.style.borderRadius = '50%';
+        rip.style.flex = 'none';
+        rip.style.background = 'radial-gradient(circle,rgba(255,255,255,.55),rgba(255,255,255,0) 70%)';
+        rip.style.transform = 'translate(-50%,-50%) scale(0)';
         rip.style.width = ukuran + 'px'; rip.style.height = ukuran + 'px';
         rip.style.left = (e.clientX - r.left) + 'px'; rip.style.top = (e.clientY - r.top) + 'px';
         btn.appendChild(rip);
         requestAnimationFrame(() => rip.classList.add('jalan'));
+        rip.addEventListener('animationend', () => rip.remove());
         setTimeout(() => rip.remove(), 700);
       });
     });
-    const kartu = document.querySelector('#loginView .kartu');
-    if (kartu && window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches) {
+    document.querySelectorAll('.auth-v8 .kartu').forEach(kartu => { // v2.17 tilt login + ganti password
+    if (window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches) {
       let rafTilt = null;
       kartu.addEventListener('pointermove', (e) => {
         if (kartu.classList.contains('goyang')) return;
@@ -1200,19 +1242,40 @@ function pasangAnimasiLoginV215() {
         setTimeout(() => { kartu.style.transition = ''; }, 520);
       });
     }
+    });
   } catch (e) { /* animasi gagal tidak boleh mengganggu login */ }
 }
 pasangAnimasiLoginV215();
 async function changePw() {
   if (!ME) { sesiBerakhirKeLogin('Sesi berakhir — silakan login ulang'); return; } // v2.07
+  const btn = document.querySelector('#changePwView .primary');
+  const fields = ['pwLama', 'pwBaru', 'pwBaru2'].map(id => {
+    const inp = document.getElementById(id);
+    return inp && inp.closest ? inp.closest('.field') : null;
+  });
   const baru = $('#pwBaru').value, ulang = $('#pwBaru2').value;
-  if (baru !== ulang) { $('#pwMsg').innerHTML = '<div class="alert">Password baru dan ulangannya tidak sama.</div>'; return; }
+  // v2.17 — kosong/tidak sama: penanda salah + goyang kartu +
+  // ripple dibuang, sama seperti login; tombol tidak berubah ukuran.
+  const kosong = [!$('#pwLama').value, !baru, !ulang];
+  if (kosong.some(Boolean) || baru !== ulang) {
+    fields.forEach((f, i) => { if (f) f.classList.toggle('salah', kosong[i] || (i > 0 && baru !== ulang)); });
+    bersihkanRippleAuthV217(btn);
+    $('#pwMsg').innerHTML = '<div class="alert">'
+      + (kosong.some(Boolean) ? 'Isi password lama, password baru, dan ulangannya.' : 'Password baru dan ulangannya tidak sama.')
+      + '</div>';
+    goyangKartuAuthV217('#changePwView');
+    return;
+  }
+  fields.forEach(f => { if (f) { f.classList.remove('salah'); f.classList.add('mengunci'); } });
+  const teksBtn = btn ? btn.querySelector('.teks-masuk') : null;
+  if (btn) { btn.disabled = true; btn.classList.add('memuat'); if (teksBtn) teksBtn.textContent = 'Menyimpan…'; }
   try {
     await api('/api/change-password', { method: 'POST', timeoutMs: 15000, body: JSON.stringify({ lama: $('#pwLama').value, baru }) });
     AUTH_SEQ_V207++; // v2.07
     ME.must_change_password = false; $('#changePwView').classList.add('hidden'); start(true); // v2.08 masuk aplikasi sesudah ganti password = sesudah login
     toast('Password berhasil diganti. Selamat datang, ' + ME.nama + '!');
-  } catch (e) { tandaiMasukEksplisitV211(false); $('#pwMsg').innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; } // v2.11
+  } catch (e) { tandaiMasukEksplisitV211(false); $('#pwMsg').innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; fields.forEach(f => { if (f) { f.classList.remove('salah'); void f.offsetWidth; f.classList.add('salah'); } }); goyangKartuAuthV217('#changePwView'); } // v2.11 + v2.17 gembok bergetar merah
+  finally { bersihkanRippleAuthV217(btn); if (btn) { btn.disabled = false; btn.classList.remove('memuat'); const t = btn.querySelector('.teks-masuk'); if (t) t.textContent = 'Simpan Password Baru'; } fields.forEach(f => { if (f) f.classList.remove('mengunci'); }); }
 }
 async function logout() {
   AUTH_SEQ_V207++; // v2.07
@@ -9886,7 +9949,7 @@ function mulaiPanGedungLoginV190() {
   /* Tulisan fasad: MIGRASI mulai ±33,8% lebar foto, ujung kanan
      tulisan 64,5%, pita tulisan ±50,5% tinggi foto (preview v8). */
   const TULISAN = { migrasiKiri: 0.338, kanan: 0.645, tengahY: 0.505 };
-  const TAHAN = 2600; /* jeda diam di titik awal/akhir (ms) */
+  const TAHAN = 1800; /* v2.17 persis preview variatif: jeda diam di titik awal/akhir (ms) */
   const diam = window.matchMedia
     && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let W = 0, H = 0, limpahX = 0, limpahY = 0;
@@ -9910,14 +9973,14 @@ function mulaiPanGedungLoginV190() {
     xSelesai = jepit(vw / 2 - TULISAN.kanan * W, -limpahX, 0);
     yTengah = jepit(vh / 2 - TULISAN.tengahY * H, -limpahY, 0);
     const jarak = Math.abs(xSelesai - xMulai);
-    durasi = Math.max(14000, Math.min(32000, jarak / (vw * 0.032) * 1000)); // v2.13 koreksi Fayhsa: pan tetap cepat 14-32 dtk satu arah (kecepatan v2.02), bukan 26-60 preview
+    durasi = Math.max(14000, Math.min(20000, jarak / (vw * 0.045) * 1000)); // v2.17 persis mode Cepat preview variatif (14-20 dtk, di dalam paten cepat 14-32 dtk Fayhsa)
   }
   function gambar(p) { /* p: 0 = MIGRASI tepi kiri, 1 = ujung kanan tulisan di tengah */
     const e = 0.5 - 0.5 * Math.cos(Math.PI * p);
     const x = xMulai + (xSelesai - xMulai) * e;
     const ayun = Math.min(18, limpahY * 0.04);
     const y = jepit(yTengah + Math.sin(p * Math.PI * 2) * ayun, -limpahY, 0);
-    const s = 1 + 0.018 * Math.sin(p * Math.PI);
+    const s = 1 + 0.02 * Math.sin(p * Math.PI); // v2.17 napas zoom persis preview
     const tr = 'translate3d(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px,0) scale(' + s.toFixed(4) + ')';
     imgs.forEach(img => { img.style.transform = tr; });
   }

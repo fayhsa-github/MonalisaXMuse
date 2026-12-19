@@ -25,9 +25,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v2.16',
+cek('APP_VERSION tepat satu definisi = v2.17',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.16';"));
+  && app.includes("const APP_VERSION = 'v2.17';"));
 cek('definisi v2.15 di arsip sesudah v2.14, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.15') > agents.indexOf('## Definisi v2.14')
   && agents.indexOf('## Definisi v2.15') < agents.indexOf('## Sebelum push'));
@@ -191,7 +191,7 @@ cek('koreksi 2: logo asli tanpa chip/bentuk tambahan, pop .9/.92 lalu melayang l
 cek('koreksi 3: kilau tombol terakhir di-loop mulai 2,1 dtk',
   css.includes('.auth-v8.anim-masuk-jalan .primary::after{animation:kilauTombolV203 2.2s 2.1s ease infinite}'));
 cek('pan gedung tetap cepat 14-32 dtk (kecepatan v2.02, koreksi Fayhsa) + bar memuat persis preview',
-  app.includes('durasi = Math.max(14000, Math.min(32000, jarak / (vw * 0.032) * 1000))')
+  app.includes('durasi = Math.max(14000, Math.min(20000, jarak / (vw * 0.045) * 1000))')
   && !app.includes('Math.max(26000, Math.min(60000')
   && css.includes('.auth-v8 .primary.memuat::before')
   && css.includes('animation:muatGeserV213 .9s ease-in-out infinite alternate')

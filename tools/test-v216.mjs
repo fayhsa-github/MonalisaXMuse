@@ -32,9 +32,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v2.16',
+cek('APP_VERSION tepat satu definisi = v2.17',
   hitung(app, /const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) === 1
-  && app.includes("const APP_VERSION = 'v2.16';"));
+  && app.includes("const APP_VERSION = 'v2.17';"));
 cek('definisi v2.16 di arsip sesudah v2.15, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.16') > agents.indexOf('## Definisi v2.15')
   && agents.indexOf('## Definisi v2.16') < agents.indexOf('## Sebelum push'));
@@ -62,7 +62,7 @@ cek('gembok ber-bagian + mata berpupil di dalam form yang tampil',
   && formHtml.includes('class="gembok-lengkung"') && formHtml.includes('class="gembok-badan"')
   && formHtml.includes('class="gembok-lubang"') && formHtml.includes('class="pupil"'));
 cek('kunci kecil Lupa password di dalam form yang tampil',
-  formHtml.includes('class="ikon-kunci-kecil"') && formHtml.includes('Lupa password?</a>'));
+  formHtml.includes('class="ikon-kunci-kecil"') && formHtml.includes('Lupa password?</button>'));
 cek('tombol Masuk: kunci emas sebelum teks, panah sesudah (di dalam form)',
   formHtml.indexOf('class="ikon-kunci"') > formHtml.indexOf('id="loginBtn"')
   && formHtml.indexOf('class="ikon-kunci"') < formHtml.indexOf('<span class="teks-masuk">Masuk Aplikasi</span>')
@@ -94,7 +94,7 @@ cek('logo eksplisit tanpa latar/bingkai/bentuk tambahan',
   css.includes('.auth-v8 .logo-asli{') && css.includes('background:none;border:0;border-radius:0;box-shadow:none'));
 cek('kilau tombol loop 2,2 dtk + pan gedung cepat 14-32 dtk utuh',
   css.includes('.auth-v8.anim-masuk-jalan .primary::after{animation:kilauTombolV203 2.2s 2.1s ease infinite}')
-  && app.includes('durasi = Math.max(14000, Math.min(32000, jarak / (vw * 0.032) * 1000))'));
+  && app.includes('durasi = Math.max(14000, Math.min(20000, jarak / (vw * 0.045) * 1000))'));
 cek('reduced-motion mematikan animasi auth',
   css.includes('@media(prefers-reduced-motion:reduce)') && css.includes('.auth-v8 *,.auth-v8 *::before,.auth-v8 *::after{animation:none!important'));
 cek('penjaga boot utuh (overlay asing dibuang, autofill bukan ketikan)',
@@ -112,7 +112,7 @@ cek('CSS kritis memuat autofill + kunci + centang + loop + reduced-motion',
 cek('server memperingatkan pull tidak utuh di log start (bukan teks pengguna)',
   server.includes('peringatanPullTidakUtuhV216()')
   && server.includes("baca('index.html').includes('ikon-kunci')")
-  && server.includes("baca('style.css').includes('-webkit-autofill')"));
+  && server.includes("cssDisk.includes('-webkit-autofill')"));
 cek('cap hash aset + no-store index utuh',
   server.includes("crypto.createHash('sha1')") && server.includes("'no-store, no-cache, must-revalidate'"));
 
@@ -285,6 +285,8 @@ function jalankanPenyembuh(doc) {
   const doc = buatDokumen(d.shell, [{ cssRules: [
     { cssText: '.auth-v8 .primary .ikon-kunci{width:19px}' },
     { cssText: '.auth-v8 .field input:-webkit-autofill{}' },
+    { cssText: '.auth-v8 .primary .ripple{position:absolute}' },
+    { cssText: '.auth-v8 .primary{max-height: 50px}' },
   ] }]);
   jalankanPenyembuh(doc);
   cek('markup+CSS baru tidak diubah, CSS kritis tidak disuntik',

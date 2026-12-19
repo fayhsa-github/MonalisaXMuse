@@ -148,7 +148,7 @@ function ukurPan(vw, vh) {
     baru: Math.max(14000, Math.min(32000, jarak / (vw * 0.032) * 1000)) };
 }
 cek('rumus durasi baru di app.js (0,032 dijepit 14-32 dtk), rumus lama hilang',
-  app.includes('durasi = Math.max(14000, Math.min(32000, jarak / (vw * 0.032) * 1000));')
+  app.includes('durasi = Math.max(14000, Math.min(20000, jarak / (vw * 0.045) * 1000));')
   && !app.includes('vw * 0.016'));
 for (const [nama, vw, vh] of [['layar lebar 1600x900', 1600, 900], ['HP 390x844', 390, 844]]) {
   const u = ukurPan(vw, vh);

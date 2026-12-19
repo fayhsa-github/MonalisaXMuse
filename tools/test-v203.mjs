@@ -94,7 +94,7 @@ cek('gedung cinematic + kutipan PASTI utuh di kedua shell',
   hitung(html, '<img class="gedung" alt="" src="gedung-login.jpg" onerror=') === 2
   && hitung(html, 'Transformasi digital layanan pemasyarakatan untuk mewujudkan pelayanan publik yang PASTI (Profesional, Akuntabel, Sinergi, Transparan, dan Inovatif).') === 2
   && hitung(html, 'PELAYANAN PUBLIK PASTI') === 2
-  && app.includes('durasi = Math.max(14000, Math.min(32000, jarak / (vw * 0.032) * 1000));'));
+  && app.includes('durasi = Math.max(14000, Math.min(20000, jarak / (vw * 0.045) * 1000));'));
 cek('tanpa transisi/overlay selamat datang, login() persis existing',
   !html.includes('masuk-overlay') && !css.includes('masuk-overlay')
   && !app.includes('masuk-overlay')
