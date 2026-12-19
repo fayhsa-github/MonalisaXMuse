@@ -190,6 +190,12 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   NIP/role/jabatan Admin TU. Spesimen tertempel di posisi tanda
   tangan PK pada dokumen hasil Monalisa; absensi Sidang TPP
   tanpa canvas per sidang untuk yang sudah berspesimen.
+  Canvas spesimen (dan seret crop foto) TIDAK BOLEH membuat
+  halaman/modal ikut scroll saat digambar jari di HP (v2.18):
+  touch-action:none inline + CSS + JS (tidak tergantung versi
+  CSS ter-render), touchstart/touchmove preventDefault
+  passive:false, pointer capture, scroll modal dikunci selama
+  satu goresan, overscroll tidak merambat.
 - Navigasi Back/Forward + alamat per menu, peran ditegakkan
   server, sesi idle 30 menit berakhir memaksa login ulang,
   cache tidak menyimpan data sensitif sesudah logout. Klik menu

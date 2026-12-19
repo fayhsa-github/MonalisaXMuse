@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.17';
+const APP_VERSION = 'v2.18';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -1375,7 +1375,7 @@ function renderProfilModal() {
     ${m.spesimen_ttd_url ? `<div class="spesimen-preview"><img src="${esc(m.spesimen_ttd_url)}" alt="Spesimen tanda tangan ${esc(m.nama || 'saya')}"></div>
     <p class="muted small">Spesimen tersimpan tampil di atas. Untuk mengganti, gambar yang baru di kotak bawah lalu Simpan Spesimen.</p>`
       : '<p class="muted small">Belum ada spesimen tersimpan — ruang tanda tangan pada dokumen masih kosong sampai Anda menyimpannya di sini.</p>'}
-    <canvas id="spesimenCanvas" class="spesimen-canvas" width="640" height="220" aria-label="Kotak menggambar spesimen tanda tangan"></canvas>
+    <div class="spesimen-wrap" style="touch-action:none;overscroll-behavior:none"><canvas id="spesimenCanvas" class="spesimen-canvas" width="640" height="220" style="touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none" aria-label="Kotak menggambar spesimen tanda tangan"></canvas></div>
     <div id="spesimenMsg"></div>
     <p class="btn-row" style="margin-top:8px">
       <button type="button" class="ghost sm" onclick="bersihkanCanvasSpesimen()">Bersihkan</button>
@@ -1395,7 +1395,7 @@ function renderProfilModal() {
     `<button class="ghost" onclick="closeModal()">Tutup</button>`);
   pasangCanvasSpesimenV208();
 }
-// v2.08 — canvas spesimen tanda tangan Profil Saya: transparan
+// v2.08 (+v2.18 anti-scroll sentuh) — canvas spesimen tanda tangan Profil Saya: transparan
 // (tanpa latar putih di hasil PNG), pointer jari+mouse, hasil
 // dipangkas ke kotak goresan + bantalan supaya tertempel pas
 // di posisi tanda tangan dokumen. Simpan/ganti/hapus hanya
@@ -1408,31 +1408,98 @@ function pasangCanvasSpesimenV208() {
   ctx.strokeStyle = '#0B1F3A'; ctx.lineWidth = 3;
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   cv.dataset.berisi = '';
-  let menggambar = false, terakhir = null;
-  const posisi = (e) => {
-    const r = cv.getBoundingClientRect();
-    return { x: (e.clientX - r.left) * cv.width / r.width,
-      y: (e.clientY - r.top) * cv.height / r.height };
+  // v2.18 — halaman/modal TIDAK boleh ikut scroll saat jari
+  // menggambar (laporan Fayhsa 19 Des 2026, HP sentuh). Akar:
+  // touch-action:none dulu hanya ada di style.css, jadi
+  // campuran CSS lama/cache membuat browser mengambil alih
+  // geseran jari jadi scroll dan pointercancel memutus
+  // goresan. Kini berlapis dan tidak tergantung versi CSS:
+  // (1) style inline di markup + ditegaskan lagi di sini,
+  // (2) touchstart/touchmove preventDefault passive:false
+  // untuk browser/WebView yang mengabaikan touch-action,
+  // (3) pointer capture supaya goresan tetap milik canvas,
+  // (4) scroll modal dikunci selama satu goresan dan posisi
+  // scroll dipulihkan, overscroll tidak merambat ke halaman.
+  cv.style.touchAction = 'none';
+  cv.style.overscrollBehavior = 'none';
+  cv.style.userSelect = 'none';
+  cv.style.webkitUserSelect = 'none';
+  cv.style.webkitTouchCallout = 'none';
+  const pembungkus = cv.parentElement;
+  if (pembungkus) {
+    pembungkus.style.touchAction = 'none';
+    pembungkus.style.overscrollBehavior = 'none';
+  }
+  const modal = cv.closest ? cv.closest('.modal') : null;
+  let menggambar = false, terakhir = null, pointerAktif = null;
+  let scrollModalAwal = null;
+  const kunciScroll = () => {
+    if (!modal) return;
+    scrollModalAwal = modal.scrollTop;
+    modal.classList.add('spesimen-menggambar');
+    modal.style.overflowY = 'hidden';
+    modal.style.overscrollBehavior = 'none';
   };
+  const lepasScroll = () => {
+    if (!modal) return;
+    modal.classList.remove('spesimen-menggambar');
+    modal.style.overflowY = '';
+    modal.style.overscrollBehavior = '';
+    if (scrollModalAwal != null && modal.scrollTop !== scrollModalAwal) {
+      modal.scrollTop = scrollModalAwal;
+    }
+    scrollModalAwal = null;
+  };
+  const posisi = (e) => {
+    // Rect dibaca ulang tiap event: koordinat tetap benar
+    // walau halaman/modal ter-scroll atau ter-zoom.
+    const r = cv.getBoundingClientRect();
+    const x = (e.clientX - r.left) * cv.width / r.width;
+    const y = (e.clientY - r.top) * cv.height / r.height;
+    return { x: Math.min(cv.width, Math.max(0, x)),
+      y: Math.min(cv.height, Math.max(0, y)) };
+  };
+  const goresKe = (p) => {
+    ctx.beginPath(); ctx.moveTo(terakhir.x, terakhir.y);
+    ctx.lineTo(p.x, p.y); ctx.stroke();
+    terakhir = p; cv.dataset.berisi = '1';
+  };
+  const cegahScrollSentuh = (e) => { if (e.cancelable) e.preventDefault(); };
+  cv.addEventListener('touchstart', cegahScrollSentuh, { passive: false });
+  cv.addEventListener('touchmove', cegahScrollSentuh, { passive: false });
+  cv.addEventListener('gesturestart', cegahScrollSentuh, { passive: false });
+  cv.addEventListener('contextmenu', (e) => e.preventDefault());
   cv.addEventListener('pointerdown', (e) => {
-    e.preventDefault(); menggambar = true; terakhir = posisi(e);
+    if (menggambar) return; // jari kedua tidak melompatkan garis
+    e.preventDefault();
+    menggambar = true; pointerAktif = e.pointerId; terakhir = posisi(e);
+    kunciScroll();
     if (cv.setPointerCapture) { try { cv.setPointerCapture(e.pointerId); } catch (err) { /* abaikan */ } }
     // Titik awal: ketukan singkat tetap meninggalkan goresan.
     ctx.beginPath(); ctx.moveTo(terakhir.x, terakhir.y);
     ctx.lineTo(terakhir.x + 0.1, terakhir.y + 0.1); ctx.stroke();
     cv.dataset.berisi = '1';
-  });
+  }, { passive: false });
   cv.addEventListener('pointermove', (e) => {
-    if (!menggambar) return;
+    if (!menggambar || e.pointerId !== pointerAktif) return;
     e.preventDefault();
-    const p = posisi(e);
-    ctx.beginPath(); ctx.moveTo(terakhir.x, terakhir.y);
-    ctx.lineTo(p.x, p.y); ctx.stroke();
-    terakhir = p; cv.dataset.berisi = '1';
-  });
-  const berhenti = () => { menggambar = false; terakhir = null; };
-  cv.addEventListener('pointerup', berhenti);
-  cv.addEventListener('pointercancel', berhenti);
+    // Titik-titik antara (coalesced) membuat goresan mulus
+    // walau jari bergerak cepat.
+    const titik = (e.getCoalescedEvents && e.getCoalescedEvents().length)
+      ? e.getCoalescedEvents() : [e];
+    titik.forEach((ev) => goresKe(posisi(ev)));
+  }, { passive: false });
+  const berhenti = (e) => {
+    if (e && pointerAktif != null && e.pointerId !== pointerAktif) return;
+    if (e) e.preventDefault();
+    if (cv.releasePointerCapture && pointerAktif != null) {
+      try { cv.releasePointerCapture(pointerAktif); } catch (err) { /* abaikan */ }
+    }
+    menggambar = false; terakhir = null; pointerAktif = null;
+    lepasScroll();
+  };
+  cv.addEventListener('pointerup', berhenti, { passive: false });
+  cv.addEventListener('pointercancel', berhenti, { passive: false });
 }
 function bersihkanCanvasSpesimen() {
   const cv = document.getElementById('spesimenCanvas');
@@ -1576,7 +1643,7 @@ async function unggahFotoProfil(input) {
   openModal('Atur Foto Profil',
     `<p class="muted small" style="margin-top:0">Geser gambar untuk mengatur posisi di tengah lingkaran, atur zoom bila gambar terlalu besar atau lebar. Hasil yang disimpan persegi.</p>
     <div class="crop-wrap">
-      <div class="crop-lingkaran" id="cropLingkaran" tabindex="0" role="img" aria-label="Pratinjau foto profil berbentuk lingkaran. Seret untuk menggeser gambar, atau pakai tombol panah.">
+      <div class="crop-lingkaran" id="cropLingkaran" style="touch-action:none;overscroll-behavior:none" tabindex="0" role="img" aria-label="Pratinjau foto profil berbentuk lingkaran. Seret untuk menggeser gambar, atau pakai tombol panah.">
         <img id="cropGambar" alt="Pratinjau foto profil" draggable="false">
       </div>
     </div>
@@ -1594,13 +1661,20 @@ function pasangCropFoto() {
   const img = document.getElementById('cropGambar');
   if (!el || !img || !CROP_FOTO) return;
   img.src = CROP_FOTO.url;
+  // v2.18 — pola anti-scroll yang sama seperti canvas
+  // spesimen: seret foto di HP tidak boleh menggeser modal.
+  el.style.touchAction = 'none';
+  el.style.overscrollBehavior = 'none';
+  const cegahScrollCrop = (e) => { if (e.cancelable) e.preventDefault(); };
+  el.addEventListener('touchstart', cegahScrollCrop, { passive: false });
+  el.addEventListener('touchmove', cegahScrollCrop, { passive: false });
   el.addEventListener('pointerdown', (e) => {
     if (!CROP_FOTO) return;
     CROP_FOTO.seret = { id: e.pointerId, px: e.clientX, py: e.clientY, x0: CROP_FOTO.x, y0: CROP_FOTO.y };
     try { el.setPointerCapture(e.pointerId); } catch (err) { /* abaikan */ }
     el.classList.add('menyeret');
     e.preventDefault();
-  });
+  }, { passive: false });
   el.addEventListener('pointermove', (e) => {
     const s = CROP_FOTO && CROP_FOTO.seret;
     if (!s || s.id !== e.pointerId) return;
@@ -1608,7 +1682,7 @@ function pasangCropFoto() {
     CROP_FOTO.y = s.y0 + (e.clientY - s.py);
     renderCropFoto();
     e.preventDefault();
-  });
+  }, { passive: false });
   const lepas = (e) => {
     if (CROP_FOTO && CROP_FOTO.seret && CROP_FOTO.seret.id === e.pointerId) CROP_FOTO.seret = null;
     el.classList.remove('menyeret');

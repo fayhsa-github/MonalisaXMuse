@@ -6736,6 +6736,51 @@ data/peran. `APP_VERSION` v2.15 -> v2.16 satu sumber di
   klik Masuk dengan password salah = tombol tetap 50px,
   tidak ada area biru memanjang sesudah error.
 
+## Definisi v2.18
+- Canvas spesimen tanda tangan Profil Saya susah dipakai di
+  HP sentuh: halaman/modal ikut scroll saat jari menggambar
+  (laporan Fayhsa 19 Des 2026). Akar: touch-action:none
+  sejak v2.08 hanya ada di style.css — campuran CSS lama/
+  cache (pelajaran v2.16) membuat browser mengambil alih
+  geseran jari jadi scroll dan pointercancel memutus
+  goresan; tidak ada pengaman touch preventDefault, modal
+  tanpa overscroll-behavior, scroll modal tidak dikunci.
+- Perbaikan berlapis, tidak tergantung versi CSS ter-render:
+  pembungkus .spesimen-wrap + canvas membawa style inline
+  touch-action:none + overscroll-behavior:none (+ user-
+  select/touch-callout none) dan JS menegaskannya lagi saat
+  canvas dipasang; touchstart/touchmove/gesturestart
+  preventDefault {passive:false}; pointerdown/move/up/
+  cancel {passive:false} + preventDefault + setPointerCapture/
+  releasePointerCapture; satu pointer aktif (jari kedua tidak
+  melompatkan garis); titik coalesced untuk goresan mulus;
+  koordinat dari getBoundingClientRect tiap event (benar
+  walau ter-scroll/zoom) dijepit ke kotak canvas; scroll
+  modal dikunci selama satu goresan (kelas
+  spesimen-menggambar + overflowY hidden inline) lalu posisi
+  scroll dipulihkan; .modal overscroll-behavior:contain,
+  .modal-root none, contextmenu canvas dicegah.
+- Sapuan pola sama: seret crop foto profil (.crop-lingkaran)
+  mendapat inline touch-action/overscroll + JS yang sama +
+  touch preventDefault passive:false. Canvas lain bukan
+  permukaan gambar (grafik, partikel pointer-events:none)
+  dan canvas per sidang TPP sudah dihapus v2.08 — tidak ada
+  pintu baru.
+- Aturan spesimen tidak berubah: PNG transparan per user,
+  hanya pemilik simpan/ganti/hapus/lihat (gerbang server
+  /api/profil/spesimen-ttd), audit tanpa isi gambar,
+  tertempel di dokumen seperti sebelumnya. Tanpa ubah
+  API/skema/data/peran/dependensi. `APP_VERSION` v2.17 ->
+  v2.18 satu sumber di `public/app.js`. Tanpa Playwright.
+- Uji: `node tools/test-v218.mjs` (touch-action inline/CSS/
+  JS, preventDefault passive:false, pointer capture, kunci
+  scroll + overscroll, koordinat rect, sapuan crop, fitur
+  spesimen utuh, simulasi handler canvas di vm) + regresi
+  v217/v216/v215/v205. Hasil persis di laporan paket. Batas
+  jujur: belum tercek sentuh fisik di HP Fayhsa; ceknya kaki
+  kartu v2.18, gambar TTD pakai jari di Profil Saya =
+  halaman/modal diam, goresan mengikuti jari sampai lepas.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

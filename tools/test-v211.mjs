@@ -34,9 +34,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v2.17',
+cek('APP_VERSION tepat satu definisi = v2.18',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.17';"));
+  && app.includes("const APP_VERSION = 'v2.18';"));
 cek('definisi v2.11 di arsip sesudah v2.10, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.11') > agents.indexOf('## Definisi v2.10')
   && agents.indexOf('## Definisi v2.11') < agents.indexOf('## Sebelum push')
@@ -328,7 +328,7 @@ try {
     sv.keluaran().includes('MONALISA v2.16 berjalan'), sv.keluaran().slice(-300));
   const rApp = await fetch(sv.base + '/app.js?v=123');
   cek('app.js tersaji v2.16 + penjaga overlay asing + no-store',
-    (await rApp.text()).includes("const APP_VERSION = 'v2.17';")
+    (await rApp.text()).includes("const APP_VERSION = 'v2.18';")
     && String(rApp.headers.get('cache-control') || '').includes('no-store'));
   const rFallback = await fetch(sv.base + '/jalur-tak-dikenal');
   const fb = await rFallback.text();
