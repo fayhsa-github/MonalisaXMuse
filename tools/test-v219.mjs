@@ -30,9 +30,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v2.24',
+cek('APP_VERSION tepat satu definisi = v2.25',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.24';"));
+  && app.includes("const APP_VERSION = 'v2.25';"));
 cek('definisi v2.19 di arsip sesudah v2.18, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.19') > agents.indexOf('## Definisi v2.18')
   && agents.indexOf('## Definisi v2.19') < agents.indexOf('## Sebelum push'));

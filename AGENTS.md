@@ -352,6 +352,25 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   menempelkan foto sebagai data URL agar tetap tampil saat
   diunduh. Surat resmi (pemanggilan/izin/BAP/penghentian)
   tetap tanpa foto. Hak akses cetak existing tidak berubah.
+- **Nomor HP paste langsung kanonis (v2.25)**: bentuk
+  tersimpan satu: `62xxxxxxxxxx` digit saja (awalan 62,
+  digit berikutnya 8, total 10-15 digit), satu helper
+  `normalisasiNoTelp` server + cermin persis browser.
+  Paste/ketik/blur di isian bertanda `data-no-hp` (Profil
+  Saya, Perbarui Nomor HP klien, pengingat wajib lapor,
+  Admin Fonnte, Manajemen User, Wizard Registrasi, form
+  penjamin, Data Perlu Perbaikan `pf_no_hp`, kontak anggota
+  kelompok) langsung merapikan +62 berformat, 08..., dan
+  tautan `wa.me/...` (termasuk https + query) ke kanonis.
+  Server menyimpan kanonis di semua jalur simpan itu
+  (termasuk buat klien, Ubah Data identitas, penjamin
+  tambah/ubah/kiriman Litmas); nomor tidak valid (mis.
+  021...) tidak dikarang — Profil/User/uji Fonnte tetap
+  menolak, klien/penjamin simpan apa adanya, kontak anggota
+  hanya dirapikan bila utuh nomor valid. Nomor sama beda
+  format bukan nomor baru (riwayat lama utuh, tidak
+  duplikat). Data lama tidak diubah massal, impor CSV
+  tidak diubah, hak akses tidak dilonggarkan.
 
 ## Tampilan & loading
 

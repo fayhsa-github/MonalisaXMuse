@@ -40,6 +40,19 @@ const Papa = require('papaparse');
 // (FONNTE_TOKEN tetap cadangan). Tanpa token fitur nonaktif dan tidak
 // ada panggilan keluar. Token tidak pernah dikirim utuh ke browser/log.
 const fonnte = require('./lib/fonnte');
+// v2.25 — nomor HP paste WhatsApp dll disimpan kanonis
+// 62xxxxxxxxxx (satu helper normalisasiNoTelp lib/fonnte.js,
+// cermin persis di public/app.js). Nomor yang tidak valid
+// (mis. telepon kantor 021...) TIDAK dikarang: jalur klien/
+// penjamin menyimpannya apa adanya (trim saja); jalur Profil
+// Saya/Manajemen User/uji Fonnte tetap menolak seperti semula.
+// Data lama tidak diubah massal; impor CSV tidak diubah.
+function nomorHpKanonisAtauMentahV225(nilai) {
+  if (nilai === null || nilai === undefined) return null;
+  const mentah = String(nilai).trim();
+  if (!mentah) return null;
+  return fonnte.normalisasiNoTelp(mentah) || mentah;
+}
 // v1.37 — integrasi sprint Google Docs (backend Apps Script milik
 // Fayhsa): Monalisa mengirim data sprint minimal saat PK ditunjuk,
 // backend mengembalikan URL + DOCX di jawaban permintaan yang sama
@@ -7155,16 +7168,26 @@ function riwayatNoHpViewV159(k) {
       WHERE r.klien_id IN (?, ?||'.0') ORDER BY r.id DESC`).all(String(k.id), String(k.id));
   } catch (e) { rows = []; }
   const aktif = String(k.no_hp || '').trim();
+  // v2.25 — nomor sama beda format (0812... lama vs 62812...
+  // kanonis) adalah nomor yang sama: baris riwayat lama utuh
+  // apa adanya, tetapi tidak tampil sebagai "nomor lama"
+  // duplikat hanya karena formatnya dirapikan saat simpan.
+  const aktifKanonis = fonnte.normalisasiNoTelp(aktif);
+  const samaNomor = (nilai) => {
+    const v = String(nilai || '').trim();
+    return !!aktif && (v === aktif
+      || (!!aktifKanonis && fonnte.normalisasiNoTelp(v) === aktifKanonis));
+  };
   // Nomor dari impor/registrasi sesudah migrasi yang belum punya baris
   // riwayat tetap terbaca sebagai riwayat awal (tidak ditulis diam-diam
   // saat baca; barisnya dibuat saat nomor pertama kali diperbarui).
-  if (aktif && !rows.some(r => String(r.no_hp).trim() === aktif)) {
+  if (aktif && !rows.some(r => samaNomor(r.no_hp))) {
     rows = [{ id: null, no_hp: aktif, sumber: 'Data awal', aktif: 1, created_at: k.created_at || null, dicatat_oleh_nama: null }, ...rows];
   }
   return rows.map(r => ({
     ...r,
-    aktif: aktif && String(r.no_hp).trim() === aktif ? 1 : 0,
-    label: aktif && String(r.no_hp).trim() === aktif ? 'Nomor aktif' : 'Nomor lama',
+    aktif: samaNomor(r.no_hp) ? 1 : 0,
+    label: samaNomor(r.no_hp) ? 'Nomor aktif' : 'Nomor lama',
   }));
 }
 // ---------- v1.43 — Partisi keaktifan SATU query (temuan F13) ----------
@@ -8293,11 +8316,10 @@ app.put('/api/profil', requireAuth, (req, res) => {
   if (b.no_telp !== undefined) {
     if (b.no_telp === null || String(b.no_telp).trim() === '') nilai.no_telp = null;
     else {
-      // Pola v1.59 (8–15 angka, boleh diawali +) lalu dinormalisasi
-      // seperti Manajemen User supaya pengingat WhatsApp langsung
-      // memakai nomor baru dalam bentuk yang sama.
-      const mentah = String(b.no_telp).trim().replace(/[\s.()-]/g, '');
-      const norm = /^\+?\d{8,15}$/.test(mentah) ? fonnte.normalisasiNoTelp(mentah) : null;
+      // v2.25 — langsung normalisasiNoTelp (pra-regex lama
+      // dilepas supaya paste wa.me/+62 berformat diterima);
+      // nomor tidak valid tetap ditolak seperti semula.
+      const norm = fonnte.normalisasiNoTelp(b.no_telp);
       if (!norm) return res.status(400).json({ error: 'Nomor HP tidak valid — gunakan nomor HP Indonesia, contoh 0812xxxxxxxx.' });
       nilai.no_telp = norm;
     }
@@ -9574,6 +9596,11 @@ function buatKlienInternal(payload, user, opsi = {}) {
   // sekali di langkah Penunjukan PK & Tugas; klien/kedudukan awal
   // lahir tanpa PK (tanpa tugas/surat/pengingat bayangan).
   if (!opsi.historis) b.pk_id = null; // historis perbaikan: PK data lama dipertahankan
+  // v2.25 — nomor HP klien + penjamin kiriman disimpan kanonis
+  // 62xxxxxxxxxx bila valid; tidak valid apa adanya, tidak
+  // dikarang. Impor CSV tidak lewat sini dan tidak diubah.
+  if (b.no_hp !== undefined) b.no_hp = nomorHpKanonisAtauMentahV225(b.no_hp);
+  if (b.penjamin_hp !== undefined) b.penjamin_hp = nomorHpKanonisAtauMentahV225(b.penjamin_hp);
   const err = validasiKUHAP_Baru(b);
   if (err) throw { status: 400, error: err };
   // v1.68 — jenis program diputuskan di Assign Layanan (jenis layanan
@@ -9804,6 +9831,7 @@ app.put('/api/klien/:id', requireAuth, requireRegistrasi('klien', 'ubah'), (req,
     else if (f === 'tgl_lahir') nilai = b.tgl_lahir ? String(b.tgl_lahir).slice(0, 10) : null;
     else if (f === 'residivis') nilai = toIntBool(b.residivis) ?? 0;
     else if (f === 'kelurahan_id') nilai = b.kelurahan_id ? sid(b.kelurahan_id) : null;
+    else if (f === 'no_hp') nilai = nomorHpKanonisAtauMentahV225(b.no_hp); // v2.25 kanonis bila valid, mentah bila tidak
     else nilai = b[f] == null ? null : (String(b[f]).trim() || null);
     sets.push(`${f}=?`); vals.push(nilai); diubah.push(f);
   }
@@ -9818,11 +9846,18 @@ app.put('/api/klien/:id', requireAuth, requireRegistrasi('klien', 'ubah'), (req,
   }
   if (!diubah.length) return res.status(400).json({ error: 'Tidak ada data klien yang diubah' });
   const hpLama = String(k.no_hp || '').trim();
-  const hpBaru = b.no_hp === undefined ? hpLama : String(b.no_hp || '').trim();
+  const hpBaru = b.no_hp === undefined ? hpLama
+    : (nomorHpKanonisAtauMentahV225(b.no_hp) || '');
+  // v2.25 — nomor sama beda format bukan nomor baru: format
+  // tersimpan dirapikan kanonis, riwayat lama tetap utuh dan
+  // tidak lahir baris riwayat duplikat.
+  const hpKanonisSama = !!hpBaru && !!hpLama
+    && fonnte.normalisasiNoTelp(hpBaru)
+    && fonnte.normalisasiNoTelp(hpBaru) === fonnte.normalisasiNoTelp(hpLama);
   jalankanTransaksi(() => {
     db.prepare(`UPDATE klien SET ${sets.join(', ')}, updated_at=datetime('now','localtime') WHERE id=?`).run(...vals, k.id);
     // v1.59 — nomor HP lama tidak pernah dihapus: masuk riwayat.
-    if (hpBaru && hpBaru !== hpLama) {
+    if (hpBaru && hpBaru !== hpLama && !hpKanonisSama) {
       try {
         if (hpLama) {
           const adaLama = db.prepare("SELECT id FROM riwayat_no_hp_klien WHERE klien_id IN (?, ?||'.0') AND TRIM(no_hp)=? LIMIT 1").get(String(k.id), String(k.id), hpLama);
@@ -10356,12 +10391,20 @@ app.put('/api/klien/:id/no-hp', requireAuth, (req, res) => {
   if (!bolehUpdateNoHpKlienV159(req.user, k)) {
     return res.status(403).json({ error: 'Nomor HP klien Aktif Bimbingan hanya diperbarui PK penanggung jawab pembimbingannya, atau Bagian Registrasi/Admin TU' });
   }
-  const baru = String((req.body || {}).no_hp ?? '').trim().replace(/[\s.()-]/g, '');
-  if (!/^\+?\d{8,15}$/.test(baru)) {
+  // v2.25 — paste wa.me/+62 berformat disimpan kanonis;
+  // nomor di luar pola seluler tetap memakai validasi lama
+  // (8-15 angka, boleh diawali +) dan disimpan bentuk
+  // ringkasnya apa adanya, tidak dikarang jadi 62...
+  const mentahNoHp = String((req.body || {}).no_hp ?? '').trim();
+  const kanonisNoHp = fonnte.normalisasiNoTelp(mentahNoHp);
+  const baru = kanonisNoHp || mentahNoHp.replace(/[\s.()-]/g, '');
+  if (!kanonisNoHp && !/^\+?\d{8,15}$/.test(baru)) {
     return res.status(400).json({ error: 'Nomor HP wajib berupa 8–15 angka (boleh diawali +)' });
   }
   const lama = String(k.no_hp || '').trim();
-  if (lama && lama.replace(/[\s.()-]/g, '') === baru) {
+  // v2.25 — nomor sama beda format = tidak berubah (riwayat utuh).
+  if (lama && ((kanonisNoHp && fonnte.normalisasiNoTelp(lama) === kanonisNoHp)
+      || lama.replace(/[\s.()-]/g, '') === baru)) {
     return res.json({ ok: true, no_hp: k.no_hp, riwayat_no_hp: riwayatNoHpViewV159(k), tidak_berubah: true });
   }
   jalankanTransaksi(() => {
@@ -11185,7 +11228,7 @@ app.post('/api/litmas', requireAuth, requireRegistrasi('litmas', 'buat'), (req, 
       if (galatNikLitmas) return res.status(400).json({ error: galatNikLitmas });
       const infoPj = db.prepare('INSERT INTO penjamin (klien_id,nama,hubungan,tempat_lahir,alamat,no_telp,no_ktp,no_kk,status,dibuat_oleh,tgl_daftar) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
         .run(sid(k.id), String(b.penjamin_nama).trim(), kanonisHubunganPenjamin(b.penjamin_hubungan) || null, b.penjamin_tempat_tgl_lahir || null,
-          b.penjamin_alamat || null, b.penjamin_telp || null, b.penjamin_ktp || null, b.penjamin_kk || null,
+          b.penjamin_alamat || null, nomorHpKanonisAtauMentahV225(b.penjamin_telp), b.penjamin_ktp || null, b.penjamin_kk || null, // v2.25 kanonis bila valid
           'Aktif', sid(req.user.id), hariIniLocal()); // v1.56 identitas saja, tanpa surat kesiapan
       nonaktifkanPenjaminLain(k.id, infoPj.lastInsertRowid);
       penjaminLitmas = db.prepare('SELECT * FROM penjamin WHERE id=?').get(infoPj.lastInsertRowid);
@@ -16547,7 +16590,7 @@ function perbaikanPenjamin(klienId, d, normRef, userId) {
   const b = {
     nama: d.penjamin_nama, hubungan: normRef(d.penjamin_hubungan, 'hubungan', 'hubungan'),
     tempat_lahir: d.penjamin_tempat_lahir || null, tgl_lahir: d.penjamin_tgl_lahir || null,
-    alamat: d.penjamin_alamat || null, no_telp: d.penjamin_hp || d.penjamin_no_telp || null,
+    alamat: d.penjamin_alamat || null, no_telp: nomorHpKanonisAtauMentahV225(d.penjamin_hp || d.penjamin_no_telp), // v2.25
     no_ktp: d.penjamin_no_ktp || null, no_kk: d.penjamin_no_kk || null,
   };
   return imporPenjamin(klienId, b, userId);
@@ -16774,7 +16817,7 @@ function perbaikanTerapkanLitmas(d, body, req, perbaikanId) {
     .run(sid(klienId), noPermintaan, d.pemohon || null, d.tgl_permintaan || null, null, sid(pkId), statusLitmas, kodeLitmas,
       d.tgl_diterima || null, d.bapas_asal || null, d.bapas_tujuan || null,
       d.penjamin_nama || null, hubNorm, d.penjamin_alamat || null,
-      tempatTglPenjamin, d.penjamin_no_telp || null, legacyJson,
+      tempatTglPenjamin, nomorHpKanonisAtauMentahV225(d.penjamin_no_telp), legacyJson, // v2.25
       d.pasal || null, sid(tpRes.tindak_pidana_id), sid(tpRes.ref_id));
   logAkt(klienId, req.user.id, 'Data Perlu Perbaikan diterapkan', `Baris perbaikan #${perbaikanId} (${nama}) dibuat menjadi Litmas ${noPermintaan} (${kodeLitmas})`);
   return { klien_id: klienId, litmas_id: info.lastInsertRowid, no_permintaan: noPermintaan };
@@ -17045,7 +17088,11 @@ app.put('/api/perbaikan/:id', requireAuth, requireMatrix('perbaikan', 'ubah', ..
     return res.status(400).json({ error: 'Status klien berubah otomatis mengikuti pembimbingan dan tidak bisa diubah manual' });
   for (const [k, v] of Object.entries(perubahan)) {
     if (k === 'legacy_json' || k === '_alasan' || !(k in data)) continue;
-    data[k] = v === '' ? null : v;
+    // v2.25 — isian nomor HP Data Perlu Perbaikan disimpan
+    // kanonis bila valid; tidak valid apa adanya.
+    data[k] = v === '' ? null
+      : (['no_hp', 'klien_no_hp', 'penjamin_hp', 'penjamin_no_telp'].includes(k)
+        ? nomorHpKanonisAtauMentahV225(v) : v);
   }
   if (row.jenis === 'KLIEN' && !(data.nama || '').trim()) return res.status(400).json({ error: 'Nama klien tidak boleh kosong' });
   if (row.jenis === 'LITMAS' && !(data.klien_nama || '').trim()) return res.status(400).json({ error: 'Nama klien tidak boleh kosong' });
@@ -18290,6 +18337,9 @@ function bersihkanPayloadPenjamin(b) {
   const out = { ...(b || {}) };
   // v1.69 — varian hubungan dikenal disimpan sebagai label kanonis.
   if (out.hubungan !== undefined && out.hubungan !== null) out.hubungan = kanonisHubunganPenjamin(out.hubungan);
+  // v2.25 — No HP penjamin (tambah/ubah/wizard) disimpan
+  // kanonis 62xxxxxxxxxx bila valid; tidak valid apa adanya.
+  if (out.no_telp !== undefined) out.no_telp = nomorHpKanonisAtauMentahV225(out.no_telp);
   for (const f of FIELD_PENJAMIN_DILUAR_IDENTITAS_V156) delete out[f];
   return out;
 }
@@ -22746,7 +22796,9 @@ app.post('/api/kelompok-layanan/:id/anggota', requireAuth, requireMatrixOrFungsi
   const b = req.body || {};
   if (!b.unsur || !String(b.unsur).trim()) return res.status(400).json({ error: 'unsur wajib diisi (cth: Lurah, Babinsa, Babinkamtibmas, Tokoh Masyarakat)' });
   const info = db.prepare('INSERT INTO kelompok_anggota (kelompok_id,unsur,nama_anggota,peran,kontak) VALUES (?,?,?,?,?)')
-    .run(sid(kl.id), b.unsur, b.nama_anggota || null, b.peran || null, b.kontak || null);
+    // v2.25 — kontak yang utuh nomor HP valid disimpan kanonis;
+    // kontak alamat/teks lain apa adanya.
+    .run(sid(kl.id), b.unsur, b.nama_anggota || null, b.peran || null, nomorHpKanonisAtauMentahV225(b.kontak));
   res.json({ ok: true, id: info.lastInsertRowid });
 });
 app.post('/api/kelompok-layanan/:id/rapat', requireAuth, requireMatrixOrFungsi('kelompok', 'ubah', ['OPERATOR_BIMKEMAS'], ...KELOMPOK_ROLES), (req, res) => {

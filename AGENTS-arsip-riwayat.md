@@ -7253,6 +7253,69 @@ klien dan penjamin ya".
   Pengingat Wajib Lapor, tab Ringkasan section rapih +
   nomor HP penjamin, gelap/terang dan HP/desktop.
 
+## Definisi v2.25
+
+Permintaan Fayhsa: isian nomor HP langsung format sesuai
+saat paste dari WhatsApp dll.
+
+- Format kanonis satu bentuk tersimpan: `62xxxxxxxxxx`
+  digit saja, awalan 62, digit berikutnya 8, total 10-15
+  digit (bentuk existing `users.no_telp` + target Fonnte).
+  `klien.no_hp` dan `penjamin.no_telp` yang dulu mentah
+  kini disatukan ke kanonis saat disimpan. Satu helper
+  `normalisasiNoTelp` (`lib/fonnte.js`) diperluas +
+  cermin persis `normalisasiNoTelpV225` di `public/app.js`:
+  menerima +62 812-3456-7890, 62812..., 0812 3456 7890,
+  0812-3456-7890, (+62) 812..., +62 (812)..., spasi/titik/
+  strip/kurung, awalan 62 tanpa +, 0 di depan, dan tautan
+  `wa.me/62812...` termasuk `https://wa.me/...` dengan
+  query (segmen nomor saja yang diambil, sisa tautan
+  dibuang). Teks yang bukan nomor utuh (kalimat berisi
+  nomor, alamat) tidak ditebak.
+- Browser: SATU handler delegasi global paste+input+blur
+  untuk input bertanda `data-no-hp`; nilai langsung
+  kanonis bila utuh nomor valid, tidak valid dibiarkan
+  apa adanya. Permukaan: Profil Saya `mProfilNoTelp`,
+  Perbarui Nomor HP klien `hpBaruKlien`, pengingat wajib
+  lapor `wajlapHpKlien`, Admin Fonnte `afUjiNomor`,
+  Manajemen User `uNoTelp`, Wizard Registrasi `wHp`, form
+  penjamin `penjaminFormHTML` (`wPjTelp` + `mPjTelp`),
+  Data Perlu Perbaikan `pf_no_hp` (tipe tel), kontak
+  anggota kelompok `mAngKontak` (hanya bila utuh nomor
+  valid; alamat/teks lain utuh).
+- Pengaman server simpan kanonis (valid -> kanonis, tidak
+  valid tidak dikarang): `buatKlienInternal` (nomor klien
+  + penjamin kiriman), Ubah Data identitas, PUT
+  `/klien/:id/no-hp` (fallback validasi lama 8-15 angka
+  untuk nomor di luar pola seluler; nomor sama beda format
+  = tidak berubah, riwayat utuh), tambah/ubah penjamin
+  lewat `bersihkanPayloadPenjamin`, penjamin kiriman
+  Litmas, Profil Saya (pra-regex lama dilepas agar wa.me
+  diterima, penolakan nomor tidak valid tetap), Manajemen
+  User, uji Fonnte, pengingat wajib lapor (target
+  kanonis dari nomor tersimpan format apa pun), Data
+  Perlu Perbaikan (edit baris + terapkan), kontak anggota
+  kelompok. Riwayat nomor lama tampil utuh; nomor sama
+  beda format tidak lahir sebagai riwayat duplikat.
+- Batas: nomor tidak valid (mis. telepon kantor 021...)
+  tidak dikarang — Profil/User/uji Fonnte tetap menolak,
+  klien/penjamin simpan apa adanya. Data lama tidak
+  diubah massal (hanya dirapikan saat disimpan ulang
+  lewat jalur di atas), impor CSV tidak diubah, hak akses
+  tidak dilonggarkan, tanpa dependensi baru.
+- `APP_VERSION` v2.24 -> v2.25 satu sumber di
+  `public/app.js`; kunci versi test lama disesuaikan.
+  Tanpa Playwright. Uji: `node tools/test-v225.mjs`
+  (varian paste client+server, permukaan lengkap, simpan
+  kanonis tiap jalur, tidak valid tidak dikarang, hak
+  akses, Fonnte mock tanpa WA asli) + regresi v224+v205.
+  Hasil persis di laporan paket. Batas jujur: belum
+  tercek visual di HP Fayhsa dan belum kirim WA asli;
+  ceknya kaki kartu v2.25, paste tautan wa.me/+62
+  berformat di Profil Saya + Wizard + penjamin langsung
+  jadi 62..., nomor 021... tetap apa adanya/ditolak
+  sesuai jalurnya.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

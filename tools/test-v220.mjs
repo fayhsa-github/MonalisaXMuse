@@ -28,9 +28,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v2.24',
+cek('APP_VERSION tepat satu definisi = v2.25',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.24';"));
+  && app.includes("const APP_VERSION = 'v2.25';"));
 cek('definisi v2.20 di arsip sesudah v2.19, sebelum Sebelum push',
   arsip.indexOf('## Definisi v2.20') > arsip.indexOf('## Definisi v2.19')
   && arsip.indexOf('## Definisi v2.20') < arsip.indexOf('## Sebelum push'));
@@ -124,7 +124,7 @@ vm.runInContext(app + `
   pager: () => DASH_PAGER, versi: () => APP_VERSION,
 };`, konteks);
 const uji = konteks.__uji220;
-cek('APP_VERSION terbaca v2.24 di runtime', uji.versi() === 'v2.24');
+cek('APP_VERSION terbaca v2.25 di runtime', uji.versi() === 'v2.25');
 
 async function renderSebagai(peran, fungsi = null) {
   panggilanFetch.length = 0;

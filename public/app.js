@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.24';
+const APP_VERSION = 'v2.25';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -305,6 +305,62 @@ const DEFAULT_JENIS_LITMAS = [
 ];
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// v2.25 — nomor HP paste dari WhatsApp dll langsung format
+// kanonis 62xxxxxxxxxx (digit saja, awalan 62, digit
+// berikutnya 8, total 10-15 digit). Cermin persis
+// normalisasiNoTelp server (lib/fonnte.js): +62 812-3456-7890,
+// 62812..., 0812 3456 7890, (+62) 812..., +62 (812)...,
+// wa.me/62812... termasuk https://wa.me/... dengan query,
+// spasi/titik/strip/kurung, 62 tanpa +, 0 di depan. Nomor
+// tidak valid (mis. 021...) dikembalikan null dan isian
+// dibiarkan apa adanya — tidak dikarang.
+function normalisasiNoTelpV225(input) {
+  if (input === null || input === undefined) return null;
+  let s = String(input).trim();
+  if (!s) return null;
+  const waMe = s.match(/^(?:https?:\/\/)?(?:www\.)?wa\.me\/(.+)$/i);
+  if (waMe) {
+    s = waMe[1].split(/[?&#/]/)[0].trim();
+    try { s = decodeURIComponent(s); } catch (e) { /* biarkan apa adanya */ }
+  }
+  s = s.replace(/[\s.\-()]/g, '');
+  if (s.startsWith('+')) s = s.slice(1);
+  if (!/^\d+$/.test(s)) return null;
+  if (s.startsWith('0')) s = '62' + s.slice(1);
+  if (!/^628\d{7,12}$/.test(s)) return null;
+  if (s.length < 10 || s.length > 15) return null;
+  return s;
+}
+// v2.25 — SATU handler delegasi global untuk semua isian
+// bertanda data-no-hp (Profil Saya, Perbarui Nomor HP klien,
+// pengingat wajib lapor, Admin Fonnte, Manajemen User, Wizard
+// Registrasi, form penjamin, Data Perlu Perbaikan, kontak
+// anggota kelompok): paste/input/blur langsung merapikan ke
+// kanonis bila utuh nomor valid; selain itu dibiarkan.
+function tanganiInputNoHpV225(e) {
+  const el = e && e.target;
+  if (!el || el.tagName !== 'INPUT' || !el.hasAttribute
+      || !el.hasAttribute('data-no-hp') || el.disabled || el.readOnly) return;
+  if (e.type === 'paste') {
+    const teks = e.clipboardData && e.clipboardData.getData
+      ? e.clipboardData.getData('text') : '';
+    if (!teks) return;
+    const awal = typeof el.selectionStart === 'number' ? el.selectionStart : el.value.length;
+    const akhir = typeof el.selectionEnd === 'number' ? el.selectionEnd : el.value.length;
+    const calon = el.value.slice(0, awal) + teks + el.value.slice(akhir);
+    const norm = normalisasiNoTelpV225(calon) || normalisasiNoTelpV225(teks);
+    if (!norm) return; // bukan nomor valid utuh: paste biasa
+    e.preventDefault();
+    el.value = norm;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    return;
+  }
+  const norm = normalisasiNoTelpV225(el.value);
+  if (norm && el.value !== norm) el.value = norm;
+}
+document.addEventListener('paste', tanganiInputNoHpV225);
+document.addEventListener('input', tanganiInputNoHpV225);
+document.addEventListener('blur', tanganiInputNoHpV225, true);
 // v1.55 — umur otomatis dari tanggal lahir (kolom Usia CSV adalah
 // turunan, tidak diketik/disimpan). Kategori Anak/Dewasa mengikuti
 // umur bila tanggal lahir diisi (tetap bisa dikoreksi petugas).
@@ -1375,7 +1431,7 @@ function renderProfilModal() {
     <h3>Data Kontak Saya</h3>
     <form id="profilKontakForm" onsubmit="event.preventDefault(); submitProfilKontak();">
       <div class="form-grid">
-        <div><label>Nomor HP (WhatsApp)</label><input id="mProfilNoTelp" type="tel" inputmode="tel" autocomplete="tel" placeholder="cth: 081234567890" value="${esc(m.no_telp || '')}"></div>
+        <div><label>Nomor HP (WhatsApp)</label><input id="mProfilNoTelp" type="tel" inputmode="tel" autocomplete="tel" data-no-hp placeholder="cth: 081234567890" value="${esc(m.no_telp || '')}"></div>
         <div><label>Email</label><input id="mProfilEmail" type="email" autocomplete="email" placeholder="cth: nama@contoh.com" value="${esc(m.email || '')}"></div>
         <div><label>Email Google (draft sprint)</label><input id="mProfilEmailGoogle" type="email" placeholder="cth: nama@gmail.com" value="${esc(m.email_google || '')}"></div>
         <div><label>Alamat domisili</label><input id="mProfilAlamat" autocomplete="street-address" placeholder="Alamat tempat tinggal saat ini" value="${esc(m.alamat || '')}"></div>
@@ -4237,7 +4293,7 @@ function openUpdateNoHpModal(kid) {
   openModal('Perbarui Nomor HP — ' + k.nama,
     `<p class="hint">Nomor lama tidak dihapus — tersimpan sebagai riwayat nomor lama. Nomor baru menjadi nomor aktif.</p>
      <div class="form-grid"><div><label>Nomor HP aktif saat ini</label><input value="${esc(k.no_hp || '-')}" disabled></div>
-     <div><label>Nomor HP baru</label><input id="hpBaruKlien" inputmode="tel" placeholder="cth: 081234567890"></div></div>
+     <div><label>Nomor HP baru</label><input id="hpBaruKlien" type="tel" inputmode="tel" data-no-hp placeholder="cth: 081234567890"></div></div>
      ${riwayatNoHpHTML(k)}`,
     `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="simpanNoHpKlien(${k.id})">Simpan Nomor HP</button>`);
 }
@@ -4290,7 +4346,7 @@ async function openPengingatWajlapModal(kid, penerimaAwal) {
        <div id="wajlapNomorKlien" ${penerima === 'klien' ? '' : 'style="display:none"'}>
          ${nomorKlienAda
            ? `<label>Nomor HP klien tercatat</label><input value="${esc(k.no_hp)}" disabled>`
-           : `<label>Nomor HP klien belum ada — isi dulu</label><input id="wajlapHpKlien" inputmode="tel" placeholder="cth: 081234567890"><p class="hint">Nomor tersimpan sebagai nomor aktif (riwayat nomor lama tetap tersimpan), lalu pengingat dikirim ke nomor ini.</p>`}
+           : `<label>Nomor HP klien belum ada — isi dulu</label><input id="wajlapHpKlien" type="tel" inputmode="tel" data-no-hp placeholder="cth: 081234567890"><p class="hint">Nomor tersimpan sebagai nomor aktif (riwayat nomor lama tetap tersimpan), lalu pengingat dikirim ke nomor ini.</p>`}
        </div>
        <div id="wajlapNomorPenjamin" ${penerima === 'penjamin' ? '' : 'style="display:none"'}>
          ${!penjamin
@@ -5901,7 +5957,7 @@ async function renderAdminFonnte(v) {
   <div class="card anim-in-3"><div class="card-head"><div><h3>Kirim Pesan Uji</h3>
     <p class="muted" style="margin:0">Satu pesan ke nomor pilihan untuk memastikan pengiriman berjalan. Tercatat di log sebagai Pesan uji.</p></div></div>
     <label>Nomor HP tujuan</label>
-    <input id="afUjiNomor" inputmode="tel" placeholder="0812xxxxxxxx">
+    <input id="afUjiNomor" type="tel" inputmode="tel" data-no-hp placeholder="0812xxxxxxxx">
     <label>Isi pesan</label>
     <textarea id="afUjiPesan" rows="3" maxlength="1000">Pesan uji dari Monalisa — pengingat WhatsApp ${esc(INST.nama)} sudah aktif. Mohon tidak membalas pesan ini.</textarea>
     <div class="btn-row"><button class="primary" onclick="afKirimUji()">Kirim Pesan Uji</button></div>
@@ -6238,7 +6294,7 @@ function userFormModalHTML(u) {
       <div><label>Pangkat/Golongan</label><input id="uPangkat" list="dl-pangkat" value="${esc(u ? (u.pangkat_golongan || '') : '')}" placeholder="Pilih atau ketik — cth: Penata (III/c)"></div>
       <div><label>Jabatan Struktural</label><input id="uJabatanTxt" list="dl-jabatan-pegawai" value="${esc(u ? (u.jabatan || '') : '')}" placeholder="Pilih atau ketik jabatan struktural"></div>
       <div><label>Unit Kerja</label><input id="uBagian" list="dl-bagian" value="${esc(u ? (u.bagian || '') : '')}" placeholder="Pilih atau ketik unit kerja"></div>
-      <div><label>No. HP (WhatsApp)</label><input id="uNoTelp" value="${esc(u ? (u.no_telp || '') : '')}" placeholder="cth: 0812xxxxxxxx"></div>
+      <div><label>No. HP (WhatsApp)</label><input id="uNoTelp" type="tel" inputmode="tel" data-no-hp value="${esc(u ? (u.no_telp || '') : '')}" placeholder="cth: 0812xxxxxxxx"></div>
       <div><label>Email Google</label><input id="uEmailGoogle" value="${esc(u ? (u.email_google || '') : '')}" placeholder="cth: nama@gmail.com"></div>
       <div><label>Seksi</label><select id="uSeksi">${['UMUM', 'BKD', 'BKA'].map(x => `<option value="${x}" ${(u ? u.seksi : 'UMUM') === x ? 'selected' : ''}>${SEKSI_LABEL[x]}</option>`).join('')}</select></div>
       <div><label>Jenjang PK (khusus PK)</label><select id="uJabatan"><option value="">— Pembimbing Kemasyarakatan Ahli Pertama (bawaan) —</option>${['PK_PERTAMA', 'PK_MUDA', 'PK_MADYA', 'PK_UTAMA'].map(j => `<option value="${j}" ${u && u.jabatan_fungsional === j ? 'selected' : ''}>${JABATAN_LABEL_FE[j]}</option>`).join('')}</select></div>
@@ -8784,7 +8840,7 @@ function regWizKlienFormHTML(k) {
     <div><label>Pendidikan terakhir</label><input id="wPendidikan" placeholder="Pilih / ketik pendidikan" list="dl-pendidikan" value="${esc(v.pendidikan_terakhir || '')}"></div>
     <div><label>Minat dan bakat</label><input id="wMinatBakat" placeholder="cth: Otomotif / Menjahit" value="${esc(v.minat_bakat || '')}"></div>
     <div><label>Kategori <span class="req">*</span></label><select id="wKategori"><option ${v.kategori === 'Anak' ? '' : 'selected'}>Dewasa</option><option ${v.kategori === 'Anak' ? 'selected' : ''}>Anak</option></select><p class="hint">Mengikuti umur otomatis bila tanggal lahir diisi.</p></div>
-    <div><label>No HP klien</label><input id="wHp" placeholder="08xxxxxxxxxx" value="${esc(v.no_hp || '')}"></div>
+    <div><label>No HP klien</label><input id="wHp" type="tel" inputmode="tel" data-no-hp placeholder="08xxxxxxxxxx" value="${esc(v.no_hp || '')}"></div>
     <div><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="wResidivis" ${residivis ? 'checked' : ''}> Residivis (tanda R)</label><p class="hint">Dicentang bila klien pernah menjalani pidana sebelumnya.</p></div>
     <div class="full"><label>Riwayat medis / kesehatan</label><textarea id="wRiwayatMedis" rows="2" placeholder="cth: Asma, diabetes — obat rutin… (kosongkan bila tidak ada)">${esc(v.riwayat_medis || '')}</textarea></div>
   </div>
@@ -9873,7 +9929,7 @@ function penjaminFormHTML(p, pj) {
   <div class="modal-tab-panel hidden" id="${p}TabAlamat"><div class="form-grid">
     <div class="full"><label>Alamat jalan penjamin</label><input id="${p}Alamat" placeholder="Jl. … No. …, RT/RW" value="${esc(v.alamat || '')}"></div>
     <div><label>Kelurahan penjamin</label><input id="${p}Kelurahan" placeholder="Pilih / ketik kelurahan" list="dl-kelurahan" value="${esc(v.kelurahan || '')}" oninput="perbaruiKecamatanPenjamin('${p}')"><p class="hint" id="${p}KecamatanInfo">${esc(v.kecamatan ? 'Kecamatan ' + v.kecamatan : 'Kecamatan otomatis.')}</p></div>
-    <div><label>No HP penjamin</label><input id="${p}Telp" placeholder="08xxxxxxxxxx" value="${esc(v.no_telp || '')}"></div>
+    <div><label>No HP penjamin</label><input id="${p}Telp" type="tel" inputmode="tel" data-no-hp placeholder="08xxxxxxxxxx" value="${esc(v.no_telp || '')}"></div>
     <div><label>No KTP</label><input id="${p}Ktp" placeholder="16 digit NIK penjamin" inputmode="numeric" maxlength="16" pattern="[0-9]{16}" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,16)" value="${esc(v.no_ktp || '')}"></div>
     <div><label>No KK</label><input id="${p}Kk" placeholder="No Kartu Keluarga" value="${esc(v.no_kk || '')}"></div>
   </div></div>
@@ -11145,7 +11201,7 @@ const PERB_FIELDS = {
     ['tgl_mulai', 'Tgl mulai pembimbingan', 'date'], ['tgl_akhir', 'Ekspirasi (tgl akhir)', 'date'],
     ['no_register_lama', 'No register klien lama', 'text'], ['no_register_litmas_lama', 'No register Litmas lama', 'text'],
     ['penjamin_nama', 'Nama penjamin', 'text'], ['penjamin_hubungan', 'Hubungan penjamin', 'saran:dl-hubungan'],
-    ['alamat', 'Alamat', 'text'], ['no_hp', 'No HP', 'text'], ['pendidikan_terakhir', 'Pendidikan', 'saran:dl-pendidikan'], ['pekerjaan', 'Pekerjaan', 'saran:dl-pekerjaan'], ['agama', 'Agama', 'select-agama'],
+    ['alamat', 'Alamat', 'text'], ['no_hp', 'No HP', 'tel'], ['pendidikan_terakhir', 'Pendidikan', 'saran:dl-pendidikan'], ['pekerjaan', 'Pekerjaan', 'saran:dl-pekerjaan'], ['agama', 'Agama', 'select-agama'],
   ],
   LITMAS: [
     ['klien_nama', 'Nama klien', 'text', 1], ['klien_kategori', 'Kategori klien', 'select:Dewasa,Anak'],
@@ -11200,8 +11256,10 @@ function perbFieldInput(key, label, type, d, req, nonaktif) {
     const keep = String(v) && !opts.includes(String(v)) ? `<option value="${esc(v)}" selected>${esc(v)} (nilai lama)</option>` : '';
     return `<div><label>${label}${reqMark}</label><select id="${id}"${dis}>${keep}${opts.map(o => `<option value="${esc(o)}" ${String(v) === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>`;
   }
-  const t = type === 'date' ? 'date' : 'text';
-  return `<div><label>${label}${reqMark}</label><input id="${id}"${dis} type="${t}" value="${esc(v)}"></div>`;
+  const t = type === 'date' ? 'date' : type === 'tel' ? 'tel' : 'text';
+  // v2.25 — pf_no_hp isian nomor HP: paste langsung kanonis.
+  const noHpAttr = key === 'no_hp' ? ' inputmode="tel" data-no-hp' : '';
+  return `<div><label>${label}${reqMark}</label><input id="${id}"${dis} type="${t}"${noHpAttr} value="${esc(v)}"></div>`;
 }
 function perbFormFields(jenis, d, nonaktif) {
   return (PERB_FIELDS[jenis] || []).map(([k, label, type, req]) => perbFieldInput(k, label, type, d, req, nonaktif)).join('');
@@ -11877,7 +11935,7 @@ function openAnggotaModal(kelId) {
       <datalist id="unsurList"><option>Lurah</option><option>Kepala Desa</option><option>RT</option><option>RW</option><option>Babinsa</option><option>Babinkamtibmas</option><option>Tokoh Masyarakat</option><option>Tokoh Agama</option><option>Kelompok Peduli Pemasyarakatan</option></datalist>
       <label>Nama anggota</label><input id="mAngNama">
       <label>Peran dalam kelompok</label><input id="mAngPeran" placeholder="cth: Ketua / Sekretaris / Anggota">
-      <label>Kontak</label><input id="mAngKontak" placeholder="No. HP / alamat">
+      <label>Kontak</label><input id="mAngKontak" data-no-hp placeholder="No. HP / alamat">
     </form>`,
     `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('angForm').requestSubmit()">Simpan Anggota</button>`);
 }
