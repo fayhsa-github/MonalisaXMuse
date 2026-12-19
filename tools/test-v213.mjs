@@ -1,4 +1,4 @@
-// Uji v2.14 — Beranda: "Litmas mendekati tenggat" + "Jadwal hari
+// Uji v2.15 — Beranda: "Litmas mendekati tenggat" + "Jadwal hari
 // ini" jadi tabel berpaginasi 10 baris/halaman, independen.
 // Data uji SINTETIS (Contoh NN), bukan data klien asli.
 // Bukti: vm helper paginasi dari app.js + statis versi/query/CSS.
@@ -25,12 +25,12 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v2.14',
+cek('APP_VERSION tepat satu definisi = v2.15',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.14';"));
-cek('definisi v2.14 di arsip sesudah v2.12, sebelum Sebelum push',
-  agents.indexOf('## Definisi v2.14') > agents.indexOf('## Definisi v2.12')
-  && agents.indexOf('## Definisi v2.14') < agents.indexOf('## Sebelum push'));
+  && app.includes("const APP_VERSION = 'v2.15';"));
+cek('definisi v2.15 di arsip sesudah v2.14, sebelum Sebelum push',
+  agents.indexOf('## Definisi v2.15') > agents.indexOf('## Definisi v2.14')
+  && agents.indexOf('## Definisi v2.15') < agents.indexOf('## Sebelum push'));
 cek('tanpa dependensi baru (9 dependensi existing)', Object.keys(pkg.dependencies).length === 9);
 cek('kurung CSS seimbang', (css.match(/{/g) || []).length === (css.match(/}/g) || []).length);
 
@@ -59,7 +59,7 @@ cek('CSS HP: teks membungkus + pager membungkus + aturan 640px',
 console.log('== vm: perilaku paginasi (data sintetis) ==');
 const awal = app.indexOf('const DASH_PER_HALAMAN = 10;');
 const akhir = app.indexOf('/* ---------- Dashboard ---------- */');
-cek('blok helper v2.14 ditemukan utuh', awal > 0 && akhir > awal);
+cek('blok helper v2.15 ditemukan utuh', awal > 0 && akhir > awal);
 const els = { dashTenggatIsi: { innerHTML: '' }, dashJadwalIsi: { innerHTML: '' } };
 const sandbox = {
   console,
@@ -158,36 +158,36 @@ cek('jenis tak dikenal: tidak error, state utuh', A.DASH_PAGER.tenggat.page === 
 
 console.log('== Login: animasi persis preview + tiga koreksi ==');
 const aturanLogin = [
-  '.auth-v8.anim-masuk-jalan .kementerian{animation:turunHalusV202 .8s .05s ease-out backwards}',
-  '.auth-v8.anim-masuk-jalan .bar-atas .tema-toggle{animation:turunHalusV202 .8s .3s ease-out backwards}',
-  '.auth-v8.anim-masuk-jalan .eyebrow{animation:naikHalusV202 .8s .35s ease-out backwards}',
-  '.auth-v8.anim-masuk-jalan .auth-quote::before{animation:garisKutipanV202 1s .5s ease-out backwards}',
-  '.auth-v8.anim-masuk-jalan .auth-quote p{animation:kabutJelasV202 1.1s .6s ease-out backwards}',
-  '.auth-v8.anim-masuk-jalan .kartu{animation:kartuMasukV202 1.05s .4s cubic-bezier(.22,.9,.3,1) both}',
-  '.auth-v8.anim-masuk-jalan .brand h1,.auth-v8.anim-masuk-jalan .brand .tagline{animation:naikHalusV202 .7s .95s ease-out backwards}',
-  '.auth-v8.anim-masuk-jalan .pemisah{animation:garisEmasV202 .9s 1.1s ease-out backwards}',
-  '.auth-v8.anim-masuk-jalan .kartu h2{animation:naikHalusV202 .65s 1.2s ease-out backwards}',
-  '.auth-v8.anim-masuk-jalan .kartu .sub{animation:naikHalusV202 .65s 1.28s ease-out backwards}',
-  '.auth-v8.anim-masuk-jalan .catatan{animation:naikHalusV202 .65s 1.86s ease-out backwards}',
-  '.auth-v8.anim-masuk-jalan .kaki{animation:naikHalusV202 .65s 1.96s ease-out backwards}',
+  '.auth-v8.anim-masuk-jalan .kementerian{animation:dariKiriV215 .85s .08s cubic-bezier(.22,.9,.3,1) backwards}',
+  '.auth-v8.anim-masuk-jalan .bar-atas .tema-toggle{animation:togglePutarV215 .8s .36s cubic-bezier(.22,.9,.3,1) backwards}',
+  '.auth-v8.anim-masuk-jalan .eyebrow{animation:eyebrowMekarV215 .8s .45s ease-out backwards}',
+  '.auth-v8.anim-masuk-jalan .auth-quote::before{animation:garisKutipanV202 1.05s .6s ease-out backwards}',
+  '.auth-v8.anim-masuk-jalan .auth-quote p{animation:kutipanMasukV215 1.15s .72s cubic-bezier(.22,.9,.3,1) backwards}',
+  '.auth-v8.anim-masuk-jalan .kartu{animation:kartuMasukV215 1.05s .5s cubic-bezier(.22,.9,.3,1) backwards}',
+  '.auth-v8.anim-masuk-jalan .brand h1{animation:judulGeserV215 .7s 1.12s ease-out backwards}',
+  '.auth-v8.anim-masuk-jalan .pemisah{animation:garisEmasV202 .9s 1.3s ease-out backwards}',
+  '.auth-v8.anim-masuk-jalan .kartu h2{animation:labelKiriV215 .65s 1.42s ease-out backwards}',
+  '.auth-v8.anim-masuk-jalan .kartu .sub{animation:naikHalusV202 .65s 1.5s ease-out backwards}',
+  '.auth-v8.anim-masuk-jalan .catatan{animation:naikHalusV202 .65s 2.14s ease-out backwards}',
+  '.auth-v8.anim-masuk-jalan .kaki{animation:naikHalusV202 .65s 2.24s ease-out backwards}',
 ];
 cek('timeline masuk persis preview (12 aturan)', aturanLogin.every(a => css.includes(a)),
   aturanLogin.filter(a => !css.includes(a)).join(' | '));
-const delayForm = [1.36, 1.44, 1.52, 1.6, 1.72];
-cek('delay isian/tombol persis preview 1,36-1,72',
+const delayForm = [1.58, 1.66, 1.76, 1.84, 1.98];
+cek('delay isian/tombol persis preview variatif 1,58-1,98',
   delayForm.every((d, i) => css.includes(`.kartu form>*:nth-child(${i + 1}){animation-delay:${d}s}`)));
-cek('amplitudo persis preview (turun -16, naik 18, kartu 30/.965/4deg, blur 7)',
-  css.includes('translateY(-16px)') && css.includes('translateY(18px)')
-  && css.includes('translateY(30px) scale(.965) rotateX(4deg)')
-  && css.includes('filter:blur(7px);transform:translateY(10px)')
-  && css.includes('18%{opacity:.75}82%{opacity:.55}')
+cek('amplitudo persis preview variatif (kiri -34, naik 18, kartu 46/34 rotateY-7, blur 6)',
+  css.includes('translateX(-34px)') && css.includes('translateY(18px)')
+  && css.includes('translate(46px,34px) rotateY(-7deg) rotateX(3deg) scale(.96)')
+  && css.includes('skewX(-3deg);filter:blur(6px)')
+  && css.includes('16%{opacity:.8}80%{opacity:.5}')
   && css.includes('.auth-v8 .partikel i{position:absolute;left:var(--x);top:var(--y);width:var(--s);height:var(--s)'));
 cek('koreksi 1: tanpa transisi selamat datang / overlay masuk preview',
   !html.includes('masuk-overlay') && !html.includes('Selamat datang di MONALISA')
   && !css.includes('.masuk-overlay') && !css.includes('cincin-logo'));
-cek('koreksi 2: logo asli tanpa bentuk tambahan, pop .85/.75 lalu napas loop',
-  css.includes('.auth-v8.anim-masuk-jalan .logo-chip{animation:logoPopV202 .85s .75s cubic-bezier(.22,.9,.3,1.25) both,logoNapasV203 2.6s 1.6s ease-in-out infinite alternate}')
-  && html.includes('<div class="logo-chip"><img src="logo-mark-putih.svg"'));
+cek('koreksi 2: logo asli tanpa chip/bentuk tambahan, pop .9/.92 lalu melayang loop',
+  css.includes('.auth-v8.anim-masuk-jalan .logo-asli{animation:logoPopV215 .9s .92s cubic-bezier(.22,.9,.3,1.2) backwards,logoMelayangV215 5.2s ease-in-out 2s infinite}')
+  && html.includes('<img class="logo-asli" src="logo-mark-putih.svg"') && !html.includes('logo-chip'));
 cek('koreksi 3: kilau tombol terakhir di-loop mulai 2,1 dtk',
   css.includes('.auth-v8.anim-masuk-jalan .primary::after{animation:kilauTombolV203 2.2s 2.1s ease infinite}'));
 cek('pan gedung tetap cepat 14-32 dtk (kecepatan v2.02, koreksi Fayhsa) + bar memuat persis preview',
@@ -200,5 +200,5 @@ cek('boot v2.12 utuh: timeline beku penanda sesi + tanpa loading awal',
   css.includes('html.sesi-mungkin-aktif .auth-v8 *,html.sesi-mungkin-aktif .auth-v8 *::before,html.sesi-mungkin-aktif .auth-v8 *::after{animation-play-state:paused!important}')
   && html.includes('<section id="loginView" class="auth-v8 anim-masuk-jalan">'));
 
-console.log(`\nHasil v2.14: ${lulus} lulus, ${gagal} gagal`);
+console.log(`\nHasil v2.15: ${lulus} lulus, ${gagal} gagal`);
 process.exit(gagal ? 1 : 0);

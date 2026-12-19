@@ -6539,6 +6539,64 @@ disentuh.
   v213/v212/v211/v210/v205 + kunci versi test lama
   disesuaikan (semantik autofill test-v212 diperbarui).
 
+## Definisi v2.15 — Animasi Login Variatif (APP_VERSION v2.15)
+Fayhsa 19 Des 2026 menyetujui preview animasi login variatif
+(`preview-login-monalisa-variatif/index.html`) untuk dipasang ke
+aplikasi. Terpasang persis isinya, disesuaikan ke form asli:
+gembok password hidup (lengkung tergambar saat masuk, membuka
+miring -19deg saat fokus, -32deg + emas saat mata menampilkan
+isi, mengintip sesekali saat diam, lubang membesar saat terisi,
+badan berdenyut tiap ketikan, bergetar merah saat submit
+kosong/gagal, mengunci rapat selama tombol Memeriksa/loading
+sesudah Masuk); kunci emas tombol Masuk (masuk berputar,
+bergoyang sesekali loop, berputar membuka kunci saat memuat;
+kilau tetap loop jelas siklus 2,2 dtk mulai 2,1 dtk v2.14,
+panah bernapas, ripple klik); kunci kecil Lupa password
+berputar hover/fokus + garis emas; mata berkedip sesekali,
+pupil melirik, emas + balik saat isi tampil; ikon orang NIP
+kepala mengangguk fokus/ketik + mengintip saat diam, centang
+emas tergambar di kanan kolom begitu NIP >= 4 karakter;
+perisai keamanan di catatan bawah form (teks resmi tidak
+diubah) centang tergambar berulang halus; bintang kecil
+berkilau + titik berdenyut di eyebrow (isi kutipan PASTI
+utuh); toggle tema sinar matahari berputar pelan mode gelap,
+bulan bergoyang mode terang, ikon berputar sekali saat diklik;
+urutan masuk variatif antar elemen (bar dari kiri, toggle
+berputar masuk, eyebrow mekar, kutipan miring kabur->jelas,
+kartu perspektif, logo pop lalu melayang loop, judul geser,
+label dari kiri/field dari kanan/tombol memantul, catatan +
+kaki menyusul), aurora + sapuan cahaya + partikel miring
+halus, tilt kaca tipis desktop. Submit kosong kini ditahan di
+tampilan (penanda merah + goyang + fokus, tanpa kirim, isi
+tidak dihapus); login gagal gembok bergetar merah; selama
+Memeriksa ikon tombol tidak hilang (teks span diganti, bukan
+innerHTML). Shell ganti password disapu ikon/animasi yang sama.
+Aturan Fayhsa utuh: logo M segi enam asli TANPA chip/cincin/
+bentuk tambahan (chip lama dihapus) melayang loop, kutipan
+PASTI utuh, pan gedung cinematic MIGRASI tepi kiri -> ujung
+kanan tulisan -> kembali TETAP CEPAT 14-32 dtk satu arah
+(bukan 26-60 preview), cahaya ikut toggle gelap blue-hour/
+terang siang, TANPA transisi/overlay Selamat datang, TANPA
+loading awal (buka page langsung form beranimasi; loading
+hanya sesudah Masuk/ganti password eksplisit; refresh sesi
+aktif langsung aplikasi tanpa kedip form/overlay), penjaga
+boot v2.09-v2.14 utuh (overlay asing dibuang, timeline beku
+selama penanda sesi, putar ulang kembali terlihat >=0,5 dtk
+bila belum mengetik asli, autofill tidak menahan putar ulang),
+form NIP/password + mata + Lupa password berfungsi, perilaku
+login asli tidak berubah, versi v2.15 di kaki kartu login,
+prefers-reduced-motion mematikan animasi, ringan
+transform/opacity saja, HP tidak overflow, tanpa
+library/CDN baru, tanpa ubah server/API/skema/data/peran.
+`APP_VERSION` v2.14 -> v2.15 satu sumber di `public/app.js`.
+Tanpa Playwright.
+- Uji: `node tools/test-v215.mjs` (statis markup/CSS/JS +
+  vm pasangAnimasiLoginV215/togglePw/login kosong-gagal-memuat
+  + penjaga boot/kilau/pan/kutipan/reduced-motion). Hasil
+  persis di laporan paket; regresi v214/v213/v212/v211/v210/
+  v205 + kunci versi/timeline test lama disesuaikan. Batas
+  jujur: belum tercek visual di HP Fayhsa.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.14';
+const APP_VERSION = 'v2.15';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -72,6 +72,16 @@ function terapkanTema(tema, simpan, diam) {
 }
 function toggleTema() {
   terapkanTema(temaAktif() === 'gelap' ? 'terang' : 'gelap', true);
+  // v2.15 — ikon toggle berputar sekali saat diklik (preview
+  // variatif); sinar/bulan sesudahnya beranimasi lewat CSS.
+  try {
+    if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+      document.querySelectorAll('.auth-v8 [data-tema-toggle]').forEach(btn => {
+        btn.classList.remove('berputar'); void btn.offsetWidth; btn.classList.add('berputar');
+        setTimeout(() => btn.classList.remove('berputar'), 650);
+      });
+    }
+  } catch (e) { /* murni tampilan */ }
 }
 /* Grafik Chart.js yang sudah tergambar: warna teks/grid/batang navy
    disesuaikan di tempat (tanpa memuat ulang halaman/data). */
@@ -867,21 +877,44 @@ function stackedBarsHTML(parts) {
 /* ---------- Auth ---------- */
 // v1.90 — panah tombol Masuk Aplikasi layout v8; dipasang ulang
 // sesudah login() selesai supaya tidak hilang jadi teks polos.
-const PANAH_LOGIN_V190 = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+const PANAH_LOGIN_V190 = '<svg class="panah-masuk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+// v2.15 — kunci emas tombol Masuk (preview variatif); dipasang
+// ulang hanya bila markup lama tanpa ikon (campuran cache).
+const KUNCI_LOGIN_V215 = '<svg class="ikon-kunci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.5" cy="12" r="3.5"/><path d="M10 12h10M16.5 12v3.6M20 12v2.8"/></svg>';
 async function login() {
-  const btn = $('#loginBtn'); if (btn) { btn.disabled = true; btn.classList.add('memuat'); btn.textContent = 'Memeriksa…'; } // v2.13 bar memuat persis preview
+  const btn = $('#loginBtn');
+  const fieldUser = document.getElementById('fieldUser');
+  const fieldPass = document.getElementById('fieldPass');
+  // v2.15 — submit kosong: field kosong berpenanda merah +
+  // gembok bergetar + kartu goyang + fokus ke yang kosong,
+  // tanpa mengirim apa pun (persis preview). Isi tidak dihapus.
+  const nipKosong = !$('#lgUser').value.trim();
+  const passKosong = !$('#lgPass').value;
+  if (nipKosong || passKosong) {
+    if (fieldUser) fieldUser.classList.toggle('salah', nipKosong);
+    if (fieldPass) fieldPass.classList.toggle('salah', passKosong);
+    goyangKartuLoginV202();
+    (nipKosong ? $('#lgUser') : $('#lgPass')).focus();
+    return;
+  }
+  if (fieldUser) fieldUser.classList.remove('salah');
+  if (fieldPass) { fieldPass.classList.remove('salah'); fieldPass.classList.add('mengunci'); } // v2.15 gembok mengunci rapat selama Memeriksa
+  let berhasilV215 = false;
+  const teksBtn = btn ? btn.querySelector('.teks-masuk') : null;
+  if (btn) { btn.disabled = true; btn.classList.add('memuat'); if (teksBtn) teksBtn.textContent = 'Memeriksa…'; else btn.textContent = 'Memeriksa…'; } // v2.13 bar memuat + v2.15 kunci berputar, ikon tetap
   try {
     // v1.13 — kolom login menerima NIP maupun Username (masa transisi);
     // server mencari berdasarkan NIP dulu, lalu Username.
     const d = await api('/api/login', { method: 'POST', timeoutMs: 15000, body: JSON.stringify({ nip: $('#lgUser').value.trim(), username: $('#lgUser').value.trim(), password: $('#lgPass').value }) });
     if (!d || !d.user) throw new Error('Login gagal — coba lagi.'); // v2.07 respons tanpa user tidak masuk start()
+    berhasilV215 = true; // v2.15 gembok tetap mengunci selama overlay sesudah Masuk
     AUTH_SEQ_V207++; // v2.07 login manual membatalkan cek sesi boot yang masih berjalan
     ME = d.user;
     tandaiSesiMungkinAktifV210(true); lepasSembunyiLoginV210(); // v2.10
     if (ME.must_change_password) { tandaiMasukEksplisitV211(false); $('#loginView').classList.add('hidden'); $('#changePwView').classList.remove('hidden'); putarAnimasiMasukAuthV204($('#changePwView')); } // v2.06 tanpa loading sebelum masuk aplikasi; v2.11 overlay baru sah sesudah ganti password eksplisit
     else start(true); // v2.08 overlay hanya sesudah login eksplisit
-  } catch (e) { tandaiMasukEksplisitV211(false); $('#loginMsg').innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; goyangKartuLoginV202(); } // v2.11 login gagal: penjaga overlay aktif lagi
-  finally { if (btn) { btn.disabled = false; btn.classList.remove('memuat'); btn.innerHTML = 'Masuk Aplikasi ' + PANAH_LOGIN_V190; } }
+  } catch (e) { tandaiMasukEksplisitV211(false); $('#loginMsg').innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; if (fieldPass) { fieldPass.classList.remove('salah'); void fieldPass.offsetWidth; fieldPass.classList.add('salah'); } goyangKartuLoginV202(); } // v2.11 login gagal: penjaga overlay aktif lagi; v2.15 gembok bergetar merah
+  finally { if (btn) { btn.disabled = false; btn.classList.remove('memuat'); const t = btn.querySelector('.teks-masuk'); if (t) t.textContent = 'Masuk Aplikasi'; else btn.innerHTML = KUNCI_LOGIN_V215 + '<span class="teks-masuk">Masuk Aplikasi</span> ' + PANAH_LOGIN_V190; } if (fieldPass && !berhasilV215) fieldPass.classList.remove('mengunci'); }
 }
 // v2.02 — goyang halus kartu login saat login gagal (preview animasi
 // login). Murni tampilan: pesan error + alur login tidak berubah.
@@ -901,15 +934,94 @@ function goyangKartuLoginV202() {
     kartu.removeEventListener('animationend', selesai);
   });
 }
-const EYE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
-const EYE_OFF_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/></svg>';
+const EYE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle class="pupil" cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle class="pupil" cx="12" cy="12" r="3"/><path d="M3 3l18 18"/></svg>';
 function togglePw(id, btn) {
   const inp = document.getElementById(id);
   const show = inp.type === 'password';
   inp.type = show ? 'text' : 'password';
   btn.innerHTML = show ? EYE_OFF_SVG : EYE_SVG;
   btn.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
+  // v2.15 — mata emas saat isi tampil + animasi balik + gembok
+  // membuka lebih lebar (kelas terbuka di field pembungkus).
+  btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+  btn.classList.remove('balik'); void btn.offsetWidth; btn.classList.add('balik');
+  const field = inp.closest ? inp.closest('.field') : null;
+  if (field) field.classList.toggle('terbuka', show);
 }
+/* v2.15 — animasi login variatif (preview disetujui Fayhsa),
+   murni tampilan: denyut ketikan gembok/orang, centang emas NIP
+   (>= 4 karakter), penanda salah lepas saat mengetik, ripple
+   tombol Masuk, tilt kaca tipis desktop. Tanpa timer/gerbang
+   yang menahan form; isian bisa diklik selama animasi masuk;
+   reduced-motion = tanpa ripple/tilt (CSS mematikan sisanya).
+   Keadaan awal disinkron dari isi autofill tanpa menganggapnya
+   ketikan asli (bendera putar ulang v2.14 tidak disentuh). */
+function pasangAnimasiLoginV215() {
+  try {
+    const diam = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const timerKetik = new WeakMap();
+    const denyutKetik = (field) => {
+      if (!field || diam) return;
+      field.classList.remove('ketik'); void field.offsetWidth; field.classList.add('ketik');
+      clearTimeout(timerKetik.get(field));
+      timerKetik.set(field, setTimeout(() => field.classList.remove('ketik'), 420));
+    };
+    const user = document.getElementById('lgUser');
+    const fieldUser = document.getElementById('fieldUser');
+    const sinkronUser = () => {
+      if (user && fieldUser) fieldUser.classList.toggle('terisi', user.value.trim().length >= 4);
+    };
+    if (user && fieldUser) {
+      sinkronUser();
+      user.addEventListener('input', () => { fieldUser.classList.remove('salah'); sinkronUser(); denyutKetik(fieldUser); });
+      user.addEventListener('change', sinkronUser);
+    }
+    document.querySelectorAll('.auth-v8 .field-gembok').forEach(field => {
+      const inp = field.querySelector('input');
+      if (!inp) return;
+      const sinkron = () => field.classList.toggle('terisi', inp.value.length > 0);
+      sinkron();
+      inp.addEventListener('input', () => { field.classList.remove('salah'); sinkron(); denyutKetik(field); });
+      inp.addEventListener('change', sinkron);
+    });
+    if (diam) return;
+    document.querySelectorAll('.auth-v8 .primary').forEach(btn => {
+      btn.addEventListener('pointerdown', (e) => {
+        const r = btn.getBoundingClientRect();
+        const rip = document.createElement('span');
+        rip.className = 'ripple';
+        const ukuran = Math.max(r.width, r.height) * 2.2;
+        rip.style.width = ukuran + 'px'; rip.style.height = ukuran + 'px';
+        rip.style.left = (e.clientX - r.left) + 'px'; rip.style.top = (e.clientY - r.top) + 'px';
+        btn.appendChild(rip);
+        requestAnimationFrame(() => rip.classList.add('jalan'));
+        setTimeout(() => rip.remove(), 700);
+      });
+    });
+    const kartu = document.querySelector('#loginView .kartu');
+    if (kartu && window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches) {
+      let rafTilt = null;
+      kartu.addEventListener('pointermove', (e) => {
+        if (kartu.classList.contains('goyang')) return;
+        const r = kartu.getBoundingClientRect();
+        const px = (e.clientX - r.left) / r.width - 0.5;
+        const py = (e.clientY - r.top) / r.height - 0.5;
+        if (rafTilt) cancelAnimationFrame(rafTilt);
+        rafTilt = requestAnimationFrame(() => {
+          kartu.style.transform = 'perspective(1100px) rotateY(' + (px * 3.2).toFixed(2) + 'deg) rotateX(' + (-py * 2.6).toFixed(2) + 'deg) translateY(-2px)';
+        });
+      });
+      kartu.addEventListener('pointerleave', () => {
+        if (rafTilt) cancelAnimationFrame(rafTilt);
+        kartu.style.transition = 'transform .5s ease, box-shadow .35s ease';
+        kartu.style.transform = '';
+        setTimeout(() => { kartu.style.transition = ''; }, 520);
+      });
+    }
+  } catch (e) { /* animasi gagal tidak boleh mengganggu login */ }
+}
+pasangAnimasiLoginV215();
 async function changePw() {
   if (!ME) { sesiBerakhirKeLogin('Sesi berakhir — silakan login ulang'); return; } // v2.07
   const baru = $('#pwBaru').value, ulang = $('#pwBaru2').value;
@@ -9483,7 +9595,10 @@ function putarAnimasiMasukAuthV204(el) {
   // meninggalkan form tak terlihat selamanya.
   try {
     const kartu = el.querySelector ? el.querySelector('.kartu') : null;
-    if (kartu) kartu.classList.remove('goyang', 'tanpa-anim-masuk');
+    if (kartu) { kartu.classList.remove('goyang', 'tanpa-anim-masuk'); kartu.style.transform = ''; }
+    // v2.15 — shell ditampilkan lagi = keadaan memuat/salah lama
+    // dibersihkan (gembok tidak terkunci/merah dari sesi lalu).
+    if (el.querySelectorAll) el.querySelectorAll('.field.mengunci,.field.salah').forEach(f => f.classList.remove('mengunci', 'salah'));
     el.classList.remove('anim-masuk-jalan');
     void el.offsetWidth; /* reflow: animasi berikutnya mulai dari awal */
   } catch (e) { /* lanjut ke pelepasan gerbang di bawah */ }

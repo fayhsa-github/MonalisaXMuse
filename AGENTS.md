@@ -220,9 +220,15 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
 - Login: gedung cinematic full layar (pan MIGRASI tetap cepat
   14-32 dtk satu arah, kecepatan v2.02 — jangan kembalikan ke
   26-60 dtk preview), kutipan
-  PASTI utuh, logo asli tanpa bentuk tambahan dianimasikan +
-  loop, kilau tombol Masuk loop, tanpa transisi selamat datang,
-  animasi form terlihat penuh sesudah gerbang dilepas. Toggle
+  PASTI utuh, logo asli tanpa chip/cincin/bentuk tambahan
+  melayang loop, kilau tombol Masuk loop siklus 2,2 dtk,
+  animasi variatif v2.15 (gembok password hidup, kunci emas
+  tombol + kunci kecil Lupa password, mata berkedip/pupil
+  melirik, ikon orang + centang emas NIP, perisai catatan,
+  bintang eyebrow, sinar/bulan toggle, urutan masuk variatif,
+  aurora/sapuan/partikel miring, ripple + tilt tipis desktop),
+  tanpa transisi selamat datang, animasi form terlihat penuh
+  sesudah gerbang dilepas. Toggle
   gelap/terang tersimpan per perangkat; cetak selalu terang.
 - **Loading awal dihapus; loading hanya sesudah login
   eksplisit** (keputusan final Fayhsa 19 Des 2026): buka page

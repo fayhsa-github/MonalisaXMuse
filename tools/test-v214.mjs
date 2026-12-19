@@ -28,33 +28,33 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v2.14',
+cek('APP_VERSION tepat satu definisi = v2.15',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.14';"));
-cek('definisi v2.14 di arsip sesudah v2.13, sebelum Sebelum push',
-  agents.indexOf('## Definisi v2.14') > agents.indexOf('## Definisi v2.13')
-  && agents.indexOf('## Definisi v2.14') < agents.indexOf('## Sebelum push'));
+  && app.includes("const APP_VERSION = 'v2.15';"));
+cek('definisi v2.15 di arsip sesudah v2.14, sebelum Sebelum push',
+  agents.indexOf('## Definisi v2.15') > agents.indexOf('## Definisi v2.14')
+  && agents.indexOf('## Definisi v2.15') < agents.indexOf('## Sebelum push'));
 cek('tanpa dependensi baru (9 dependensi existing)', Object.keys(pkg.dependencies).length === 9);
 cek('kurung CSS seimbang', (css.match(/{/g) || []).length === (css.match(/}/g) || []).length);
 
 console.log('== Timeline masuk persis preview tetap utuh ==');
 const aturanLogin = [
-  '.auth-v8.anim-masuk-jalan .kementerian{animation:turunHalusV202 .8s .05s ease-out backwards}',
-  '.auth-v8.anim-masuk-jalan .bar-atas .tema-toggle{animation:turunHalusV202 .8s .3s ease-out backwards}',
-  '.auth-v8.anim-masuk-jalan .eyebrow{animation:naikHalusV202 .8s .35s ease-out backwards}',
-  '.auth-v8.anim-masuk-jalan .auth-quote::before{animation:garisKutipanV202 1s .5s ease-out backwards}',
-  '.auth-v8.anim-masuk-jalan .auth-quote p{animation:kabutJelasV202 1.1s .6s ease-out backwards}',
-  '.auth-v8.anim-masuk-jalan .kartu{animation:kartuMasukV202 1.05s .4s cubic-bezier(.22,.9,.3,1) both}',
-  '.auth-v8.anim-masuk-jalan .logo-chip{animation:logoPopV202 .85s .75s cubic-bezier(.22,.9,.3,1.25) both,logoNapasV203 2.6s 1.6s ease-in-out infinite alternate}',
-  '.auth-v8.anim-masuk-jalan .pemisah{animation:garisEmasV202 .9s 1.1s ease-out backwards}',
-  '.auth-v8.anim-masuk-jalan .catatan{animation:naikHalusV202 .65s 1.86s ease-out backwards}',
-  '.auth-v8.anim-masuk-jalan .kaki{animation:naikHalusV202 .65s 1.96s ease-out backwards}',
-  '.auth-v8.anim-masuk-jalan .partikel i{animation:melayangV202 var(--t) ease-in-out var(--dl) infinite}',
+  '.auth-v8.anim-masuk-jalan .kementerian{animation:dariKiriV215 .85s .08s cubic-bezier(.22,.9,.3,1) backwards}',
+  '.auth-v8.anim-masuk-jalan .bar-atas .tema-toggle{animation:togglePutarV215 .8s .36s cubic-bezier(.22,.9,.3,1) backwards}',
+  '.auth-v8.anim-masuk-jalan .eyebrow{animation:eyebrowMekarV215 .8s .45s ease-out backwards}',
+  '.auth-v8.anim-masuk-jalan .auth-quote::before{animation:garisKutipanV202 1.05s .6s ease-out backwards}',
+  '.auth-v8.anim-masuk-jalan .auth-quote p{animation:kutipanMasukV215 1.15s .72s cubic-bezier(.22,.9,.3,1) backwards}',
+  '.auth-v8.anim-masuk-jalan .kartu{animation:kartuMasukV215 1.05s .5s cubic-bezier(.22,.9,.3,1) backwards}',
+  '.auth-v8.anim-masuk-jalan .logo-asli{animation:logoPopV215 .9s .92s cubic-bezier(.22,.9,.3,1.2) backwards,logoMelayangV215 5.2s ease-in-out 2s infinite}',
+  '.auth-v8.anim-masuk-jalan .pemisah{animation:garisEmasV202 .9s 1.3s ease-out backwards}',
+  '.auth-v8.anim-masuk-jalan .catatan{animation:naikHalusV202 .65s 2.14s ease-out backwards}',
+  '.auth-v8.anim-masuk-jalan .kaki{animation:naikHalusV202 .65s 2.24s ease-out backwards}',
+  '.auth-v8.anim-masuk-jalan .partikel i{animation:melayangV215 var(--t) ease-in-out var(--dl) infinite}',
 ];
-cek('timeline preview utuh (11 aturan)', aturanLogin.every(a => css.includes(a)),
+cek('timeline variatif v2.15 utuh (11 aturan)', aturanLogin.every(a => css.includes(a)),
   aturanLogin.filter(a => !css.includes(a)).join(' | '));
-cek('delay isian/tombol persis preview 1,36-1,72',
-  [1.36, 1.44, 1.52, 1.6, 1.72].every((d, i) =>
+cek('delay isian/tombol persis preview variatif 1,58-1,98',
+  [1.58, 1.66, 1.76, 1.84, 1.98].every((d, i) =>
     css.includes(`.kartu form>*:nth-child(${i + 1}){animation-delay:${d}s}`)));
 cek('markup: kelas animasi di login, tanpa overlay/loading awal, isian tidak disabled',
   html.includes('<section id="loginView" class="auth-v8 anim-masuk-jalan">')
@@ -64,8 +64,8 @@ cek('markup: kelas animasi di login, tanpa overlay/loading awal, isian tidak dis
 cek('kutipan PASTI utuh + pan gedung cepat 14-32 dtk + logo asli tanpa cincin',
   html.includes('PASTI (Profesional, Akuntabel, Sinergi, Transparan, dan Inovatif)')
   && app.includes('durasi = Math.max(14000, Math.min(32000, jarak / (vw * 0.032) * 1000))')
-  && html.includes('<div class="logo-chip"><img src="logo-mark-putih.svg"')
-  && !css.includes('cincin-logo'));
+  && html.includes('<img class="logo-asli" src="logo-mark-putih.svg"')
+  && !html.includes('logo-chip') && !css.includes('cincin-logo'));
 cek('reduced-motion tetap mematikan animasi auth (persis preview)',
   css.includes('@media(prefers-reduced-motion:reduce){\n  .auth-v8 *,.auth-v8 *::before,.auth-v8 *::after{animation:none!important'));
 
