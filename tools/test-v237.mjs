@@ -30,7 +30,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION = v2.41 tepat satu',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.47';"));
+  && app.includes("const APP_VERSION = 'v2.48';"));
 cek('definisi v2.37 di arsip sesudah v2.36',
   arsip.indexOf('## Definisi v2.37') > arsip.indexOf('## Definisi v2.36'));
 cek('aturan hidup Operator Persuratan v2.37',

@@ -764,6 +764,15 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tidak memutar ulang. Gerakan masuk lembut satu kurva
   transform/opacity (kartu naik pelan tanpa putar/skala
   melompat), tombol Masuk diam, kilau tombol selow 2,8 dtk sekali saja lembut (tidak menyilaukan).
+- **Skeleton tidak abadi (v2.48, Fayhsa: skeleton Data
+  Perbaikan di atas "Baris impor manual" jalan terus saat
+  pertama dimuat)**: skeleton hanya untuk data yang benar-benar
+  sedang dimuat — wadah yang loader-nya belum jalan (mis. daftar
+  kategori perbaikan sebelum kategori dipilih) menampilkan
+  petunjuk jujur, bukan skeleton. Begitu data/kosong/gagal
+  tampil skeleton diganti di frame yang sama; pengaman terakhir
+  penjaga global mengganti skeleton inline >12 detik dengan
+  pesan jujur muat ulang, di semua menu.
 - Skeleton per section mengikuti bentuk halamannya dan hilang
   seketika data tampil — tidak pernah loading di atas data yang
   sudah muncul. Sidebar HP di atas kartu/dropdown, footer

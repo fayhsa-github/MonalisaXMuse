@@ -8016,6 +8016,23 @@ dihapus, tidak ada validasi angka saja. Server mencari NIP dulu
 lalu Username; password wajib dan rate limit tetap. Uji
 test-v247.
 
+## Definisi v2.48 — Skeleton tidak abadi
+Fayhsa 20 Des 2026: di menu Data Perbaikan, di atas tulisan
+"Baris impor manual", skeleton jalan terus kalau pertama
+di-load. Akarnya wadah daftar kategori (#perbKategoriList)
+dipasangi skeleton sejak render, padahal belum ada kategori
+dipilih sehingga loadPerbaikanKategoriList berhenti di awal
+dan tidak pernah menggantinya. Perbaikan: tanpa kategori
+wadah menampilkan petunjuk "Pilih kategori di atas untuk
+melihat daftar barisnya", loader tanpa kode membersihkan
+skeleton, kategori lama yang masih terpilih tetap dimuat saat
+menu dibuka lagi. Sapu pola sama: skeletonSection kini bercap
+waktu mulai dan penjaga global (mulaiPenjagaSkeletonV248)
+mengganti skeleton inline yang bertahan >12 detik dengan
+pesan jujur "Data belum termuat. Muat ulang menu ini" di
+semua menu — tidak ada skeleton abadi; data/kosong/gagal
+tetap mengganti skeleton seperti sebelumnya. Uji test-v248.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

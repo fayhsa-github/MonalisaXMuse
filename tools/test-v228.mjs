@@ -35,7 +35,7 @@ for (const f of ['public/app.js', 'server.js', 'lib/config-instansi.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.28',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.47';"));
+  && app.includes("const APP_VERSION = 'v2.48';"));
 cek('definisi v2.28 di arsip sesudah v2.27, sebelum Sebelum push',
   arsip.indexOf('## Definisi v2.28') > arsip.indexOf('## Definisi v2.27')
   && arsip.indexOf('## Definisi v2.28') < arsip.indexOf('## Sebelum push'));
@@ -291,7 +291,7 @@ console.log('== Sandbox: struktur + CORS + tanpa data pribadi ==');
       && !JSON.stringify(p).includes('UJI-V228'));
     const appSaji = await (await fetch(sv.base + '/app.js')).text();
     cek('app.js tersaji v2.28',
-      appSaji.includes("const APP_VERSION = 'v2.47';"));
+      appSaji.includes("const APP_VERSION = 'v2.48';"));
   } finally { await sv.berhenti(); }
 }
 

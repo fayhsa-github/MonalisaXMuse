@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.47';
+const APP_VERSION = 'v2.48';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -3033,7 +3033,29 @@ function skeletonSection(jenis = 'daftar') {
       `<div class="skeleton skel-batang" style="height:${h}%"></div>`).join('')}</div>`,
   };
   const isi = (ISI[jenis] || ISI.daftar)();
-  return `<div class="skel-section-inline" data-skeleton-section="${jenis}" role="status" aria-label="Memuat">${isi}</div>`;
+  mulaiPenjagaSkeletonV248();
+  return `<div class="skel-section-inline" data-skeleton-section="${jenis}" data-skel-mulai="${Date.now()}" role="status" aria-label="Memuat">${isi}</div>`;
+}
+// v2.48 — penjaga skeleton abadi (Fayhsa: skeleton di Data
+// Perbaikan jalan terus saat pertama dimuat). Akarnya wadah
+// daftar kategori dipasangi skeleton padahal belum ada kategori
+// dipilih sehingga loader-nya tidak pernah jalan. Aturan hidup:
+// skeleton hanya untuk data yang benar-benar sedang dimuat;
+// begitu data/kosong/gagal tampil skeleton diganti. Penjaga ini
+// pengaman terakhir untuk semua menu: skeleton inline yang
+// bertahan >12 detik diganti pesan jujur, tidak berputar selamanya.
+let __penjagaSkeletonV248 = null;
+function mulaiPenjagaSkeletonV248() {
+  if (__penjagaSkeletonV248 || typeof setInterval !== 'function') return;
+  __penjagaSkeletonV248 = setInterval(() => {
+    if (typeof document === 'undefined' || !document.querySelectorAll) return;
+    const sekarang = Date.now();
+    document.querySelectorAll('[data-skeleton-section][data-skel-mulai]').forEach(el => {
+      if (sekarang - Number(el.getAttribute('data-skel-mulai') || 0) > 12000) {
+        el.outerHTML = '<div class="alert">Data belum termuat. Muat ulang menu ini untuk mencoba lagi.</div>';
+      }
+    });
+  }, 3000);
 }
 // v1.62 — particle portrait logo loading dalam aplikasi, gaya
 // v1.55 persis (klarifikasi Fayhsa 15 Des 2026 02:20 WIB):
@@ -11938,7 +11960,7 @@ async function renderPerbaikan(v) {
     </div>
     <div id="perbRingk">${skeletonSection('panel')}</div>
     <div id="perbKategori" style="margin-top:18px">${skeletonSection('panel')}</div>
-    <div id="perbKategoriList">${skeletonSection('tabel')}</div>
+    <div id="perbKategoriList">${PERB_KAT.kode ? skeletonSection('tabel') : '<p class="muted small" style="margin-top:14px">Pilih kategori di atas untuk melihat daftar barisnya.</p>'}</div>
     <h3 style="margin:22px 0 0">Baris impor manual</h3>
     <div class="toolbar" style="margin-top:10px">
       <div class="search"><input id="perbQ" placeholder="Cari nama / no register / alasan…" value="${esc(PERB.q)}" oninput="PERB.q=this.value; debounced('perb', ()=>{PERB.page=1; loadPerbaikanList();})"></div>
@@ -11949,6 +11971,7 @@ async function renderPerbaikan(v) {
   </div>`;
   await loadPerbaikanRingkasan();
   loadPerbaikanKategori();
+  if (PERB_KAT.kode) loadPerbaikanKategoriList(); // v2.48 kategori lama tetap dimuat, tanpa kategori tanpa skeleton
   loadPerbaikanList();
 }
 async function loadPerbaikanRingkasan() {
@@ -11993,7 +12016,10 @@ function pilihPerbaikanKategori(kode) {
   loadPerbaikanKategoriList();
 }
 async function loadPerbaikanKategoriList() {
-  const el = $('#perbKategoriList'); if (!el || !PERB_KAT.kode) return;
+  const el = $('#perbKategoriList'); if (!el) return;
+  // v2.48 belum ada kategori dipilih = tidak ada yang dimuat,
+  // jadi tidak boleh ada skeleton yang tertinggal.
+  if (!PERB_KAT.kode) { el.innerHTML = '<p class="muted small" style="margin-top:14px">Pilih kategori di atas untuk melihat daftar barisnya.</p>'; return; }
   const fokusCari = document.activeElement && document.activeElement.id === 'perbKatQ';
   el.innerHTML = skeletonSection('tabel'); // v2.05
   const qs = new URLSearchParams({ page: String(PERB_KAT.page), limit: String(PERB_KAT.limit) });
