@@ -772,7 +772,11 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   gedung tidak ada = gradien navy-emas tanpa kedip;
   aurora/partikel berat tetap mati (v2.42).
 - **Peta Sebaran pin point + tooltip (v2.50, Fayhsa)**: pin tetes
-  navy/emas di titik tengah kecamatan/kelurahan berisi angka Aktif
+  navy/emas di titik tengah kecamatan/kelurahan (centroid luas
+  poligon wilayah — v2.51, bukan tengah kotak pembatas/rata-rata
+  titik sudut; lubang mengurangi, multi-poligon dan gabungan
+  kelurahan sekecamatan tertimbang luas, ujung pin persis di
+  titik tengahnya, fallback tanpa GeoJSON pin yang sama) berisi angka Aktif
   Bimbingan (makin besar/gelap = makin banyak), jatuh masuk
   berurutan halus + denyut pelan + hover membesar, tooltip kartu
   navy bertepi emas berisi agregat wilayah saja (nama wilayah,
@@ -780,6 +784,13 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   teratas) — tidak pernah nama/alamat persis klien; data tetap
   tersaring server per peran, poligon + drill-down + tabel tetap.
   Gerakan transform/opacity ringan, reduced-motion diam.
+  Warna hidup + tooltip bergantian (v2.52, Fayhsa): skala warna
+  krem→emas→perunggu→biru baja→navy kontras terbaca; bila peta diam
+  (tanpa hover/ketuk/geser 4 detik) tooltip wilayah muncul
+  bergantian satu per satu tiap 3,2 detik dengan animasi masuk
+  memantul halus + pin aktif membesar berpendar emas, berhenti
+  seketika saat pengguna menyentuh/menggeser/hover dan lanjut lagi
+  sesudah diam; reduced-motion tanpa rotasi otomatis.
 - **Skeleton tidak abadi (v2.48, Fayhsa: skeleton Data
   Perbaikan di atas "Baris impor manual" jalan terus saat
   pertama dimuat)**: skeleton hanya untuk data yang benar-benar

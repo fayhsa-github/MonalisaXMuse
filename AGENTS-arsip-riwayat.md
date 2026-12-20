@@ -8058,6 +8058,36 @@ tanpa nama/alamat persis klien, hak akses server tidak berubah.
 Fallback tanpa GeoJSON memakai pin yang sama. Reduced-motion
 diam. Uji test-v250.
 
+## Definisi v2.51 — Pin Peta Sebaran di tengah area
+Fayhsa 20 Des 2026: pin point tidak di tengah area. Akarnya pin
+ditaruh di tengah kotak pembatas poligon (getBounds().getCenter())
+— meleset untuk wilayah miring/cekung. Perbaikan: titik pin =
+centroid luas poligon (shoelace) wilayahnya; cincin luar berbobot
++, lubang -, multi-poligon dan gabungan poligon kelurahan
+sekecamatan tertimbang luas, arah putaran cincin tidak
+diasumsikan, poligon degenerat jatuh ke rata-rata titik unik.
+Berlaku kecamatan + kelurahan; fallback tanpa GeoJSON memakai
+pin yang sama dari titik tengah config. Ujung tetes pin persis di
+titik tengahnya (tinggi ikon + jangkar = d/2 + d/√2, sebelumnya
+d+14 tetap membuat ujung melayang di atas titik). Uji test-v251.
+
+## Definisi v2.52 — Warna hidup + tooltip bergantian Peta Sebaran
+Fayhsa 20 Des 2026: warnanya yang menarik, tooltip muncul bergantian
+kalau tidak disentuh/diam, munculnya yang menarik. Skala warna
+choropleth diperhidup krem→emas terang→emas→perunggu→biru baja→navy
+(6 tingkat, kontras angka pin dijaga), poligon lebih pekat, pin
+bergradien kilau + cincin emas, legenda mengikuti skala yang sama.
+Saat peta diam 4 detik (tanpa hover/ketuk/geser/roda/tombol),
+tooltip wilayah muncul bergantian satu per satu tiap 3,2 detik:
+pin aktif membesar berpendar emas, tooltip masuk memantul halus
+(margin + skala isi, transform wadah Leaflet tidak diganggu).
+Aktivitas pengguna apa pun menghentikan rotasi seketika (tooltip
+pin yang sedang di-hover pengguna tidak ditutup dari bawah
+kursornya), sesudah diam lagi rotasi lanjut sendiri; timer dibuang
+saat layer diganti/peta dihancurkan. Reduced-motion: tanpa rotasi
+otomatis dan animasi tooltip mati. Pin tetap centroid v2.51, isi
+tooltip agregat wilayah saja. Uji test-v252.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

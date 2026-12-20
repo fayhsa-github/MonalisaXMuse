@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.50';
+const APP_VERSION = 'v2.52';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -3804,15 +3804,63 @@ async function muatGeoJSON() {
     return PETA.geo;
   } catch (e) { PETA.geoGagal = true; return null; }
 }
-// Skala warna choropleth (navy/emas): makin gelap = makin banyak klien.
-// Akar kuadrat supaya wilayah kecil tetap terbaca bedanya.
-const PETA_WARNA = ['#F2E8C9', '#E3CD85', '#C9A227', '#8A6D1B', '#0B1F3A'];
+// Skala warna choropleth (navy/emas, v2.52 lebih hidup: krem -> emas
+// terang -> emas -> perunggu -> biru baja -> navy): makin gelap/pekat
+// = makin banyak klien. Akar kuadrat supaya wilayah kecil tetap
+// terbaca bedanya. Kontras angka pin dijaga di petaPin.
+const PETA_WARNA = ['#FBEFC7', '#F2D06B', '#E3A72F', '#B96A1B', '#274E7D', '#0B1F3A'];
 function petaWarna(total, maks) {
   const t = Math.sqrt(Math.max(total, 0) / Math.max(maks, 1));
   return PETA_WARNA[Math.min(PETA_WARNA.length - 1, Math.floor(t * PETA_WARNA.length))];
 }
 function petaStyleWilayah(wil, maks) {
-  return { color: '#FFFFFF', weight: 1.5, opacity: 1, fillColor: petaWarna(wil.aktif, maks), fillOpacity: 0.78 };
+  return { color: '#FFF7E0', weight: 1.6, opacity: 1, fillColor: petaWarna(wil.aktif, maks), fillOpacity: 0.84 };
+}
+// v2.51 — Titik tengah pin = centroid poligon wilayah yang benar
+// (Fayhsa: pin point tidak di tengah area). Sebelumnya pin ditaruh di
+// tengah kotak pembatas (getBounds().getCenter()) — untuk wilayah
+// miring/cekung titik itu meleset dari tengah areanya, bahkan bisa di
+// luar poligon. Sekarang centroid luas poligon (rumus shoelace):
+// cincin luar berbobot +, lubang berbobot -, multi-poligon dan
+// gabungan kelurahan sekecamatan ditimbang menurut luasnya — bukan
+// rata-rata titik sudut. Koordinat GeoJSON [lng, lat]; hasil [lat, lng].
+function petaCentroidCincin(cincin) {
+  let luas2 = 0, nx = 0, ny = 0;
+  for (let i = 0, j = cincin.length - 1; i < cincin.length; j = i++) {
+    const [xi, yi] = cincin[i], [xj, yj] = cincin[j];
+    const silang = xj * yi - xi * yj;
+    luas2 += silang; nx += (xj + xi) * silang; ny += (yj + yi) * silang;
+  }
+  return { luas2, nx, ny };
+}
+function petaCentroidPoligon(masukan) {
+  const daftar = Array.isArray(masukan) ? masukan : [masukan];
+  let luas2 = 0, nx = 0, ny = 0;
+  const titikCadangan = [];
+  const tambahPoligon = (cincinSemua) => {
+    (cincinSemua || []).forEach((cincin, idx) => {
+      if (!cincin || cincin.length < 3) return;
+      cincin.forEach(t => titikCadangan.push(t));
+      const c = petaCentroidCincin(cincin);
+      if (!c.luas2) return;
+      // Arah putaran cincin di GeoJSON tidak selalu konsisten:
+      // cincin luar selalu +, lubang (idx > 0) selalu -.
+      const tanda = (idx === 0 ? 1 : -1) * Math.sign(c.luas2);
+      luas2 += tanda * c.luas2; nx += tanda * c.nx; ny += tanda * c.ny;
+    });
+  };
+  daftar.forEach(item => {
+    const g = item && item.type === 'Feature' ? item.geometry : item;
+    if (!g) return;
+    if (g.type === 'Polygon') tambahPoligon(g.coordinates);
+    else if (g.type === 'MultiPolygon') (g.coordinates || []).forEach(tambahPoligon);
+  });
+  if (luas2) return [ny / (3 * luas2), nx / (3 * luas2)];
+  // Poligon degenerat (luas nol): rata-rata titik sudut unik.
+  const unik = [...new Map(titikCadangan.map(t => [t[0] + ',' + t[1], t])).values()];
+  if (!unik.length) return null;
+  const sx = unik.reduce((a, t) => a + t[0], 0), sy = unik.reduce((a, t) => a + t[1], 0);
+  return [sy / unik.length, sx / unik.length];
 }
 // v2.50 — Pin point + tooltip menarik (Fayhsa): pin tetes navy/emas
 // di titik tengah wilayah berisi angka Aktif Bimbingan, jatuh masuk
@@ -3841,16 +3889,102 @@ function petaPin(wil, latlng, maks, tingkat, idx) {
   const t = Math.sqrt(Math.max(wil.aktif, 0) / Math.max(maks, 1));
   const d = Math.round(34 + 18 * t); // diameter kepala pin 34-52px
   const bg = petaWarna(wil.aktif, maks);
-  const fg = (bg === '#F2E8C9' || bg === '#E3CD85' || bg === '#C9A227') ? '#0B1F3A' : '#FFFFFF';
+  const fg = (bg === '#FBEFC7' || bg === '#F2D06B' || bg === '#E3A72F') ? '#0B1F3A' : '#FFFFFF';
+  // v2.51 — ujung pin tepat di titik tengah wilayah: kepala pin
+  // kotak d×d diputar -45°, ujung tetesnya di tengah bawah sejauh
+  // d/2 + d/√2 dari atas; tinggi ikon + jangkar persis sejauh itu
+  // (sebelumnya d+14 tetap, ujungnya melayang di atas titiknya).
+  const tinggi = Math.round(d / 2 + d / Math.SQRT2);
   const icon = L.divIcon({
     className: 'peta-pin-wrap',
-    html: `<div class="peta-pin" style="--pin-bg:${bg};--pin-fg:${fg};width:${d}px;height:${d + 14}px;animation-delay:${(idx || 0) * 70}ms"><span class="peta-pin-kepala" style="width:${d}px;height:${d}px"><b>${wil.aktif}</b></span></div>`,
-    iconSize: [d, d + 14], iconAnchor: [Math.round(d / 2), d + 14],
+    html: `<div class="peta-pin" style="--pin-bg:${bg};--pin-fg:${fg};width:${d}px;height:${tinggi}px;animation-delay:${(idx || 0) * 70}ms"><span class="peta-pin-kepala" style="width:${d}px;height:${d}px"><b>${wil.aktif}</b></span></div>`,
+    iconSize: [d, tinggi], iconAnchor: [d / 2, tinggi],
   });
   const m = L.marker(latlng, { icon, keyboard: true, riseOnHover: true,
     title: wil.nama + ' — ' + wil.aktif + ' klien Aktif Bimbingan' });
   m.bindTooltip(petaTooltipHTML(wil, tingkat), PETA_TT_OPSI);
   m.on('click', () => petaPilihWilayah(wil, tingkat));
+  return m;
+}
+// v2.52 — Tooltip bergantian saat peta diam (Fayhsa): bila tidak ada
+// hover/ketuk/geser selama jedaDiam, tooltip wilayah muncul bergantian
+// satu per satu (pin aktif membesar + berpendar emas, tooltip masuk
+// dengan animasi memantul halus di CSS). Aktivitas pengguna apa pun
+// menghentikannya seketika; sesudah diam lagi rotasi lanjut sendiri.
+// Reduced-motion: tidak ada rotasi otomatis sama sekali. Isi tooltip
+// tetap agregat wilayah dari pin centroid v2.51.
+const PETA_ROTASI = { jedaDiam: 4000, tampil: 3200 };
+function petaGerakDikurangi() {
+  return typeof window !== 'undefined' && window.matchMedia
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+function petaRotasiState() {
+  if (!PETA.rotasi) PETA.rotasi = { timer: null, idx: 0, marker: null, berjalan: false };
+  return PETA.rotasi;
+}
+function petaRotasiTutupAktif(r) {
+  if (!r.marker) return;
+  const m = r.marker; r.marker = null;
+  try {
+    const el = m.getElement && m.getElement();
+    const pin = el && el.querySelector ? el.querySelector('.peta-pin') : null;
+    if (pin) pin.classList.remove('peta-pin-aktif');
+    // Pin sedang di-hover pengguna: tooltip itu milik pengguna,
+    // jangan ditutup dari bawah kursornya.
+    if (!(el && el.matches && el.matches(':hover'))) m.closeTooltip();
+  } catch (e) {}
+}
+function petaRotasiHenti() {
+  const r = petaRotasiState();
+  if (r.timer) { clearTimeout(r.timer); r.timer = null; }
+  r.berjalan = false;
+  petaRotasiTutupAktif(r);
+}
+function petaRotasiJadwal() {
+  const r = petaRotasiState();
+  if (r.timer) { clearTimeout(r.timer); r.timer = null; }
+  if (!PETA.map || !(PETA.pinMarkers || []).length || petaGerakDikurangi()) return;
+  r.timer = setTimeout(petaRotasiLangkah, PETA_ROTASI.jedaDiam);
+}
+function petaRotasiLangkah() {
+  const r = petaRotasiState();
+  r.timer = null;
+  const daftar = PETA.pinMarkers || [];
+  if (!PETA.map || !daftar.length || petaGerakDikurangi()) { r.berjalan = false; return; }
+  if (typeof document !== 'undefined' && document.hidden) { petaRotasiJadwal(); return; }
+  petaRotasiTutupAktif(r);
+  const m = daftar[r.idx % daftar.length];
+  r.idx = (r.idx + 1) % daftar.length;
+  r.marker = m; r.berjalan = true;
+  try {
+    const el = m.getElement && m.getElement();
+    const pin = el && el.querySelector ? el.querySelector('.peta-pin') : null;
+    if (pin) pin.classList.add('peta-pin-aktif');
+    m.openTooltip();
+  } catch (e) {}
+  r.timer = setTimeout(petaRotasiLangkah, PETA_ROTASI.tampil);
+}
+// Aktivitas pengguna: rotasi berhenti seketika, lalu dijadwalkan lagi
+// sesudah peta benar-benar diam selama jedaDiam.
+function petaAktivitasPengguna() {
+  petaRotasiHenti();
+  petaRotasiJadwal();
+}
+function petaPasangAktivitas(map) {
+  if (!map || map._petaAktivitasV252) return;
+  map._petaAktivitasV252 = true;
+  map.on('mousemove movestart zoomstart dragstart click', petaAktivitasPengguna);
+  try {
+    const wadah = map.getContainer();
+    ['pointerdown', 'touchstart', 'wheel', 'keydown'].forEach(ev =>
+      wadah.addEventListener(ev, petaAktivitasPengguna, { passive: true }));
+  } catch (e) {}
+}
+function petaTambahPin(layer, wil, latlng, maks, tingkat, idx) {
+  const m = petaPin(wil, latlng, maks, tingkat, idx);
+  if (!PETA.pinMarkers) PETA.pinMarkers = [];
+  PETA.pinMarkers.push(m);
+  layer.addLayer(m);
   return m;
 }
 function petaFitBounds(b) {
@@ -3859,6 +3993,7 @@ function petaFitBounds(b) {
   try { PETA.map.fitBounds(b, { padding: [24, 24], animate: !rm }); } catch (e) {}
 }
 function hancurkanPeta() {
+  petaRotasiHenti(); PETA.pinMarkers = []; // v2.52 timer rotasi tidak hidup sesudah peta dibuang
   try { if (PETA.map) { PETA.map.stop(); PETA.map.remove(); } } catch (e) {} // v1.20.3 — stop() dulu: mematikan animasi zoom/flyTo yang sedang jalan supaya tidak melempar _leaflet_pos saat wadah peta diganti.
   PETA.map = null; PETA.layer = null;
 }
@@ -3881,6 +4016,7 @@ function petaBuatMarker(wil, latlng, maxTotal, tingkat, idx) {
 }
 function petaGambarLayer() {
   if (!PETA.map || !PETA.data) return;
+  petaRotasiHenti(); PETA.pinMarkers = []; // v2.52 daftar pin tingkat ini saja
   if (PETA.layer) { try { PETA.map.removeLayer(PETA.layer); } catch (e) {} }
   const layer = L.layerGroup();
   const geo = PETA.geo;
@@ -3899,7 +4035,7 @@ function petaGambarLayer() {
           if (!kc) return;
           l.bindTooltip(petaTooltipHTML(kc, 'kecamatan'), { ...PETA_TT_OPSI, sticky: true, offset: [0, -12] });
           l.on('click', () => petaPilihWilayah(kc, 'kecamatan'));
-          l.on('mouseover', () => l.setStyle({ weight: 3, color: '#C9A227', fillOpacity: 0.9 }));
+          l.on('mouseover', () => l.setStyle({ weight: 3, color: '#FFD75E', fillOpacity: 0.95 }));
           l.on('mouseout', () => gj.resetStyle(l));
         },
       });
@@ -3907,8 +4043,10 @@ function petaGambarLayer() {
       PETA.data.kecamatan.forEach((kc, i) => {
         const feats = geo.kelurahan.features.filter(f => f.properties.kecamatan_id === kc.id);
         if (!feats.length) return;
-        const b = L.geoJSON({ type: 'FeatureCollection', features: feats }).getBounds();
-        if (b.isValid()) layer.addLayer(petaPin(kc, b.getCenter(), maks, 'kecamatan', i));
+        // v2.51 — centroid gabungan poligon kelurahan sekecamatan
+        // (tertimbang luas), bukan tengah kotak pembatasnya.
+        const tengah = petaCentroidPoligon(feats);
+        if (tengah) petaTambahPin(layer, kc, tengah, maks, 'kecamatan', i);
       });
     } else {
       const kec = PETA.data.kecamatan.find(k => k.id === PETA.kecId);
@@ -3923,7 +4061,7 @@ function petaGambarLayer() {
             if (!kl) return;
             l.bindTooltip(petaTooltipHTML(kl, 'kelurahan'), { ...PETA_TT_OPSI, sticky: true, offset: [0, -12] });
             l.on('click', () => petaPilihWilayah(kl, 'kelurahan'));
-            l.on('mouseover', () => l.setStyle({ weight: 3, color: '#C9A227', fillOpacity: 0.9 }));
+            l.on('mouseover', () => l.setStyle({ weight: 3, color: '#FFD75E', fillOpacity: 0.95 }));
             l.on('mouseout', () => gj.resetStyle(l));
           },
         });
@@ -3931,8 +4069,8 @@ function petaGambarLayer() {
         kec.kelurahan.forEach((kl, i) => {
           const feat = geo.kelurahan.features.find(f => f.properties.id === kl.id);
           if (!feat) return;
-          const b = L.geoJSON(feat).getBounds();
-          if (b.isValid()) layer.addLayer(petaPin(kl, b.getCenter(), maks, 'kelurahan', i));
+          const tengah = petaCentroidPoligon(feat);
+          if (tengah) petaTambahPin(layer, kl, tengah, maks, 'kelurahan', i);
         });
       }
     }
@@ -3940,17 +4078,18 @@ function petaGambarLayer() {
     // Fallback: GeoJSON gagal dimuat — marker centroid lama (v1.20).
     if (PETA.tingkat === 'kecamatan') {
       const maks = Math.max(1, ...PETA.data.kecamatan.map(k => k.aktif));
-      PETA.data.kecamatan.forEach((kc, i) => { const c = petaCentroidKec(kc.id, kc.nama); if (c) layer.addLayer(petaBuatMarker(kc, c, maks, 'kecamatan', i)); });
+      PETA.data.kecamatan.forEach((kc, i) => { const c = petaCentroidKec(kc.id, kc.nama); if (c) petaTambahPin(layer, kc, c, maks, 'kecamatan', i); });
     } else {
       const kec = PETA.data.kecamatan.find(k => k.id === PETA.kecId);
       if (kec) {
         const maks = Math.max(1, ...kec.kelurahan.map(k => k.aktif));
-        kec.kelurahan.forEach((kl, i) => { const c = petaCentroidKel(kec.id, i, kec.nama); if (c) layer.addLayer(petaBuatMarker(kl, c, maks, 'kelurahan', i)); });
+        kec.kelurahan.forEach((kl, i) => { const c = petaCentroidKel(kec.id, i, kec.nama); if (c) petaTambahPin(layer, kl, c, maks, 'kelurahan', i); });
       }
     }
   }
   layer.addTo(PETA.map);
   PETA.layer = layer;
+  petaRotasiJadwal(); // v2.52 tooltip bergantian sesudah peta diam
 }
 function petaProgramParts(wil) {
   return (wil.perProgram || []).map(p => ({ label: programLabel(p.program), value: p.jumlah })).sort((a, b) => b.value - a.value);
@@ -4071,7 +4210,7 @@ async function renderPeta(v) {
     ${INST.geojson_kecamatan && INST.geojson_kelurahan
       ? `<div id="petaMap" class="peta-map" role="application" aria-label="Peta sebaran klien ${esc(INST.kota)}">${skeletonSection('peta')}</div>`
       : `<div class="empty-state"><p><b>Peta wilayah belum tersedia untuk ${esc(INST.nama)}.</b></p><p class="muted">Berkas batas wilayah belum tersedia, jadi peta tidak ditampilkan. Angka sebaran per kecamatan dan kelurahan tetap bisa dilihat pada tabel di bawah.</p></div>`}
-    <div class="peta-legenda" aria-label="Legenda warna peta"><span>Pin point &amp; warna wilayah — makin besar/gelap = makin banyak klien Aktif Bimbingan:</span>${['#F2E8C9', '#E3CD85', '#C9A227', '#8A6D1B', '#0B1F3A'].map(w => `<i style="background:${w}"></i>`).join('')}<span>sedikit → banyak</span></div>
+    <div class="peta-legenda" aria-label="Legenda warna peta"><span>Pin point &amp; warna wilayah — makin besar/gelap = makin banyak klien Aktif Bimbingan:</span>${PETA_WARNA.map(w => `<i style="background:${w}"></i>`).join('')}<span>sedikit → banyak</span></div>
     <p class="hint hidden" id="petaTileWarn">⚠ Gambar peta gagal dimuat — mungkin perangkat sedang offline. Poligon &amp; tabel di bawah tetap menampilkan angka.</p>
     <p class="hint hidden" id="petaGeoWarn">⚠ Batas wilayah gagal dimuat — menampilkan marker titik sebagai cadangan. Tabel di bawah tetap menampilkan angka.</p>
     <p class="hint hidden" id="petaLibWarn">⚠ Peta gagal dimuat — tabel di bawah tetap menampilkan angka.</p>
@@ -4081,6 +4220,7 @@ async function renderPeta(v) {
     <div class="card anim-in-2"><div class="card-head"><div><h3>Cara membaca peta</h3></div></div>
       <ul class="small" style="margin:0;padding-left:18px;line-height:1.7">
         <li><b>Pin point</b> di tengah wilayah berisi jumlah klien Aktif Bimbingan — makin besar dan gelap pinnya, makin banyak kliennya. Arahkan kursor (atau ketuk) pin untuk tooltip ringkasan wilayah.</li>
+        <li>Bila peta dibiarkan diam, <b>tooltip wilayah muncul bergantian</b> satu per satu; sentuh, geser, atau arahkan kursor untuk menghentikannya.</li>
         <li><b>Klik kecamatan</b> → peta zoom ke batas kecamatan itu &amp; menampilkan poligon kelurahannya, panel menampilkan rincian + tabel kelurahan.</li>
         <li><b>Klik kelurahan</b> → zoom ke batas kelurahan itu + rincian per program kelurahan itu.</li>
         <li><b>Aktif Bimbingan</b> = pembimbingan berjalan dengan dasar SK/penetapan. <b>Berakhir — Arsip</b> = pernah dibimbing lalu berakhir, atau bebas murni (belum pernah pembimbingan, Litmas selesai, masa pidana lewat). <b>Belum Aktif Bimbingan</b> = Litmas reintegrasi, belum pernah pembimbingan. <b>Litmas Saja</b> = Litmas non-reintegrasi. <b>Litmas</b> = jumlah Litmas dari klien wilayah itu (satu klien bisa punya &gt;1 Litmas).</li>
@@ -4115,6 +4255,7 @@ async function renderPeta(v) {
       .on('tileerror', () => { const w = document.getElementById('petaTileWarn'); if (w) w.classList.remove('hidden'); })
       .addTo(map);
     PETA.map = map;
+    petaPasangAktivitas(map); // v2.52 aktivitas menghentikan rotasi tooltip
     await muatGeoJSON();
     if (PETA.geoGagal) { const w = document.getElementById('petaGeoWarn'); if (w) w.classList.remove('hidden'); }
     petaGambarLayer();
