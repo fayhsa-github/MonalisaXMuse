@@ -302,8 +302,16 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   Litmas/finalisasi. Buku Surat Perintah: semua user mengambil
   nomor sendiri + mencatat (perihal, tanggal surat, tanggal
   dibuat, PIC), tiap user hanya melihat nomornya sendiri
-  (server-side); nomor mengisi draft sprint Litmas-nya bila
-  masih kosong. Audit persuratan hanya nomor/klasifikasi/
+  (server-side); nomor PK.07.01 mengisi draft sprint Litmas-nya
+  bila masih kosong. Jenis/klasifikasi Surat Perintah TIDAK cuma
+  satu (v2.39, keluhan Fayhsa): seluruh 230 klasifikasi arsip
+  yang sama ter-seed idempoten ke buku PERINTAH sebagai pilihan
+  yang bisa dicari (kode/nama/bidang), format selalu TANPA tahun
+  WP.10.PAS.8/<kode klasifikasi>/XXX, urutan per klasifikasi
+  tidak lompat, bawaan tanpa pilihan tetap Litmas PK.07.01 dan
+  draft sprint Litmas tetap PK.07.01 (nomor klasifikasi lain
+  tidak mengisinya). Kelola Jenis mencakup kedua buku; jenis
+  PERINTAH baru/diubah selalu tersimpan tanpa tahun. Audit persuratan hanya nomor/klasifikasi/
   status — perihal/tujuan tidak masuk audit.
 - **Beranda PK tanpa Alur Proses Bisnis (v2.20)**: kartu
   "Alur Proses Bisnis — Pipeline Monitoring" tidak ditampilkan

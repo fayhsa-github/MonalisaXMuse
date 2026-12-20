@@ -7823,6 +7823,25 @@ autofill tidak kuning, pan gedung cepat existing, kutipan
 PASTI utuh, reduced-motion mematikan semuanya. Aturan
 login lain tidak berubah. Uji test-v238 + regresi v229.
 
+## Definisi v2.39 — Klasifikasi Surat Perintah lengkap (20 Des 2026)
+Keluhan Fayhsa: jenis dan klasifikasi Surat Perintah kok cuma
+satu. Buku Surat Perintah diperluas seperti Surat Keluar:
+seluruh 230 klasifikasi Lampiran II Permen Imipas 8/2026 dari
+db/ref-klasifikasi-surat.json ter-seed idempoten ke jenis_surat
+buku PERINTAH (INSERT OR IGNORE per buku+kode/nama; DB lama
+terisi saat start, restart tidak menduplikat, jenis manual lama
+berkode sama tidak ditimpa) sebagai pilihan yang bisa dicari
+ketik kode/nama/bidang (kotak cari di form Ambil Nomor +
+GET /api/jenis-surat?q=). Format Surat Perintah tetap TANPA
+tahun untuk klasifikasi apa pun: WP.10.PAS.8/<kode>/XXX;
+jenis PERINTAH lama ber-tahun dinormalkan tanpa tahun dan
+Kelola Jenis memaksa tanpa tahun untuk buku PERINTAH. Urutan
+per klasifikasi buku perintah tidak lompat (transaksi, nomor
+batal tetap tercatat), tiap user hanya melihat nomornya
+sendiri. Bawaan tanpa pilihan tetap Litmas PK.07.01 'Surat
+Perintah' dan draft sprint Litmas hanya diisi nomor PK.07.01.
+Kelola Jenis mencakup kedua buku. Uji test-v239 + regresi v237.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

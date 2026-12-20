@@ -22215,13 +22215,23 @@ try {
   // v2.37: seluruh klasifikasi arsip Lampiran II Permen Imipas 8/2026 sebagai
   // pilihan klasifikasi surat keluar yang bisa dicari (keuangan, kepegawaian,
   // umum, teknis, dll). Data referensi kode+nama saja, tanpa data klien.
+  // v2.39 (keluhan Fayhsa jenis/klasifikasi Surat Perintah kok cuma satu):
+  // seluruh 230 klasifikasi yang sama juga ter-seed idempoten ke buku
+  // PERINTAH sebagai pilihan yang bisa dicari, SELALU tanpa tahun
+  // (WP.10.PAS.8/<kode>/XXX). Bawaan Litmas PK.07.01 'Surat Perintah'
+  // di atas tetap yang pertama (kode sama di referensi terabaikan
+  // INSERT OR IGNORE) dan draft sprint Litmas tetap memakai PK.07.01.
   try {
     const refKlas = JSON.parse(fs.readFileSync(
       path.join(__dirname, 'db', 'ref-klasifikasi-surat.json'), 'utf8'));
     for (const k of refKlas) {
       insJenis.run('KELUAR', k.nama, k.kode, 1, k.bidang || null);
+      insJenis.run('PERINTAH', k.nama, k.kode, 0, k.bidang || null);
     }
   } catch (e) { console.log('v2.37 seed klasifikasi surat dilewati:', e.message); }
+  // Format Surat Perintah tetap TANPA tahun untuk klasifikasi apa pun,
+  // termasuk jenis perintah lama yang terlanjur ber-tahun.
+  db.exec(`UPDATE jenis_surat SET ber_tahun=0 WHERE buku='PERINTAH' AND ber_tahun<>0`);
   for (const tabel of ['buku_surat_keluar', 'buku_surat_perintah']) {
     const cols = db.prepare(`PRAGMA table_info(${tabel})`).all().map(c => c.name);
     if (!cols.includes('jenis_id')) db.exec(`ALTER TABLE ${tabel} ADD COLUMN jenis_id INTEGER`);
@@ -22276,7 +22286,10 @@ function jenisSuratTerpilihV237(buku, jenisId) {
     const j = daftar.find(x => String(x.id) === String(jenisId));
     return j && j.aktif ? j : null;
   }
-  return daftar.find(j => j.aktif) || null;
+  // Bawaan kedua buku tetap Litmas PK.07.01 (v2.39: walau klasifikasi
+  // perintah sekarang ratusan, tanpa pilihan = PK.07.01).
+  return daftar.find(j => j.aktif && j.kode === 'PK.07.01')
+    || daftar.find(j => j.aktif) || null;
 }
 function tanggalPersuratanSah(v) {
   const s = String(v || '').trim();
@@ -22520,8 +22533,10 @@ app.post('/api/surat-perintah', requireAuth, (req, res) => {
       .run(tahun, urut, nomor, jenis.id, jenis.nama, jenis.kode, tanggalSurat, perihal,
         sid(req.user.id), req.user.nama, litmasId);
     // Nomor sprint draft Litmas terisi dari buku ini bila nomornya
-    // masih kosong (…..) — sprint existing tidak dirusak.
-    if (litmasId) {
+    // masih kosong (…..) — sprint existing tidak dirusak. Draft
+    // sprint Litmas tetap memakai PK.07.01 (v2.39): nomor klasifikasi
+    // lain yang tertaut Litmas tidak mengisi draft-nya.
+    if (litmasId && jenis.kode === 'PK.07.01') {
       try {
         db.prepare(`UPDATE surat_perintah SET nomor=?
           WHERE litmas_id IN (?, ?||'.0') AND nomor LIKE '%…..%'`)
@@ -22573,7 +22588,8 @@ function validasiJenisSuratV237(b) {
   if (!/^[A-Z]{2}\.\d{2}\.\d{2}$/.test(kode)) {
     return { error: 'Kode klasifikasi harus berbentuk PK.07.04 (2 huruf + 2 angka + 2 angka)' };
   }
-  return { buku, nama, kode, ber_tahun: b.ber_tahun ? 1 : 0,
+  // Buku PERINTAH selalu tanpa tahun (format Fayhsa), apa pun kiriman form.
+  return { buku, nama, kode, ber_tahun: buku === 'PERINTAH' ? 0 : (b.ber_tahun ? 1 : 0),
     aktif: b.aktif === undefined ? 1 : (b.aktif ? 1 : 0) };
 }
 app.post('/api/jenis-surat', requireAuth, gerbangKelolaJenisSurat, (req, res) => {

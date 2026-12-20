@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.38';
+const APP_VERSION = 'v2.39';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -6069,11 +6069,11 @@ async function renderSuratKeluar(v) {
   </div>
   <div class="card anim-in-1" style="margin-top:14px">
     <div class="card-head"><div><h2>Jenis Surat</h2>
-      <p class="muted small" style="margin:0">Fondasi perluasan: tambah jenis surat (mis. Pengawasan, Pendampingan, Pemanggilan Klien) dengan kode klasifikasinya — urutan nomor per jenis tetap tidak lompat, tanpa ubah kode.</p></div></div>
+      <p class="muted small" style="margin:0">Seluruh klasifikasi arsip terdaftar di kedua buku (Surat Keluar ber-tahun, Surat Perintah tanpa tahun). Tambah jenis surat lain (mis. Pemanggilan Klien) dengan kode klasifikasinya — urutan nomor per jenis tetap tidak lompat, tanpa ubah kode.</p></div></div>
     <div><label>Cari klasifikasi</label><input id="jsCari" placeholder="cth: keuangan, KU, kepegawaian, umum, PK.07…" oninput="persuratanMuatJenis(this.value)"></div>
     <div id="persuratanJenisList"><p class="muted small">Memuat jenis surat…</p></div>
     <div class="form-grid" style="margin-top:10px">
-      <div><label>Buku</label><select id="jsBuku">
+      <div><label>Buku</label><select id="jsBuku" onchange="var c=document.getElementById('jsBerTahun'); if(this.value==='PERINTAH'){c.checked=false;c.disabled=true;}else{c.disabled=false;c.checked=true;}">
         <option value="KELUAR">Buku Surat Keluar</option>
         <option value="PERINTAH">Buku Surat Perintah</option></select></div>
       <div><label>Nama jenis</label><input id="jsNama" placeholder="cth: Pengawasan"></div>
@@ -6087,8 +6087,8 @@ async function renderSuratKeluar(v) {
   </div>`;
   persuratanMuatJenis();
 }
-function persuratanSaringJenis(q) {
-  const sel = document.getElementById('skJenis');
+function persuratanSaringJenis(q, idSel) {
+  const sel = document.getElementById(idSel || 'skJenis');
   if (!sel) return;
   const kata = String(q || '').trim().toLowerCase();
   let terlihat = 0;
@@ -6180,9 +6180,11 @@ async function renderSuratPerintah(v) {
   v.innerHTML = `
   <div class="card anim-in-1">
     <div class="card-head"><div><h2>Ambil Nomor Surat Perintah</h2>
-      <p class="muted small" style="margin:0">Nomor ditentukan sistem berurutan — tidak diketik, tidak boleh lompat. Format WP.10.PAS.8/PK.07.01/nomor urut (tanpa tahun). Anda hanya melihat nomor catatan Anda sendiri.</p></div></div>
+      <p class="muted small" style="margin:0">Nomor ditentukan sistem berurutan — tidak diketik, tidak boleh lompat. Format WP.10.PAS.8/kode klasifikasi/nomor urut (tanpa tahun); bawaan Litmas PK.07.01. Anda hanya melihat nomor catatan Anda sendiri.</p></div></div>
     <div class="form-grid">
-      <div><label>Jenis surat</label><select id="spJenis">${persuratanJenisOptions(d.jenis)}</select></div>
+      <div><label>Klasifikasi surat perintah — cari kode/nama/bidang</label>
+        <input id="spJenisCari" placeholder="cth: keuangan, KU.01, kepegawaian, umum…" oninput="persuratanSaringJenis(this.value, 'spJenis')">
+        <select id="spJenis" style="margin-top:6px">${persuratanJenisOptions(d.jenis)}</select></div>
       <div><label>Tanggal surat</label><input id="spTanggal" type="date" value="${hariIniLokalISO()}"></div>
       ${tugasLitmas.length ? `<div><label>Tugas Litmas (opsional — nomor mengisi draft sprint)</label>
         <select id="spLitmas"><option value="">— Tanpa tugas Litmas —</option>
