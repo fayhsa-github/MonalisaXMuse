@@ -17,7 +17,7 @@ document.documentElement.style.colorScheme=t==='gelap'?'dark':'light';
    selagi cek sesi, supaya refresh sesi aktif tidak berkedip
    form. Tanpa penanda (belum login/sesudah logout) form login
    tampil beranimasi sejak cat pertama, tanpa loading awal. */
-try{if(localStorage.getItem('monalisa-sesi')==='1')document.documentElement.classList.add('sesi-mungkin-aktif');}catch(e){}})();</script>
+try{if(localStorage.getItem('monalisa-sesi')==='1'){document.documentElement.classList.add('sesi-mungkin-aktif');window.__monalisaLoginTersembunyiV246=true;}}catch(e){}})();</script>
 <script>/* v2.11 — penjaga tanpa loading awal, dipasang di <head> sebelum CSS
    dan semua script lain. Alur Fayhsa persis: buka page langsung
    form login beranimasi, loading HANYA sesudah Masuk/ganti
@@ -137,13 +137,13 @@ bersihkan();
       </div>
       <div class="pemisah"></div>
       <h2>Login Pegawai</h2>
-      <p class="sub">Masuk menggunakan NIP dan Password</p>
+      <p class="sub">Masuk menggunakan Username / NIP dan Password</p>
       <div id="loginMsg"></div>
       <form id="formLogin" novalidate onsubmit="event.preventDefault(); login();">
-        <label for="lgUser">NIP <span class="req">*</span></label>
+        <label for="lgUser">Username / NIP <span class="req">*</span></label>
         <div class="field" id="fieldUser">
           <svg class="ikon-orang" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="orang-kepala" cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
-          <input id="lgUser" value="" autocomplete="username" inputmode="numeric" placeholder="Masukkan NIP">
+          <input id="lgUser" value="" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Masukkan Username atau NIP">
           <svg class="cek-nip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg>
         </div>
         <div class="label-row"><label for="lgPass">Password <span class="req">*</span></label><button type="button" class="lupa" onclick="toast('Untuk reset password, hubungi Admin TU.');"><svg class="ikon-kunci-kecil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.5" cy="12" r="3.5"/><path d="M10 12h10M16.5 12v3.6M20 12v2.8"/></svg>Lupa password?</button></div>
@@ -154,7 +154,7 @@ bersihkan();
         </div>
         <button class="primary" type="submit" id="loginBtn"><svg class="ikon-kunci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.5" cy="12" r="3.5"/><path d="M10 12h10M16.5 12v3.6M20 12v2.8"/></svg><span class="teks-masuk">Masuk Aplikasi</span> <svg class="panah-masuk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
       </form>
-      <div class="catatan"><svg class="ikon-perisai" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 2.6v5.2c0 4.6-3 8.4-7 10.2-4-1.8-7-5.6-7-10.2V5.6Z"/><path class="perisai-centang" d="M9 11.6l2.2 2.2L15.4 9.6"/></svg>Login memakai NIP. Bila NIP belum diisi Admin, masih bisa memakai Username.<br>Untuk reset password, hubungi Admin TU.</div>
+      <div class="catatan"><svg class="ikon-perisai" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 2.6v5.2c0 4.6-3 8.4-7 10.2-4-1.8-7-5.6-7-10.2V5.6Z"/><path class="perisai-centang" d="M9 11.6l2.2 2.2L15.4 9.6"/></svg>Login bisa memakai Username atau NIP — termasuk Admin TU yang tidak punya NIP.<br>Untuk reset password, hubungi Admin TU.</div>
       <div class="kaki">
         <div><span>Aplikasi Internal</span><b>{{INSTANSI_NAMA}}</b></div>
         <span class="versi" data-app-version aria-label="Versi aplikasi"></span>
@@ -296,7 +296,7 @@ bersihkan();
      bisa diklik/diketik selama animasi; reduced-motion
      tetap mematikan animasi lewat CSS. -->
 <script>(function(){
-function tampilkanLogin(){try{
+function tampilkanLogin(paksa){try{
 var login=document.getElementById('loginView');
 var shell=document.getElementById('appShell');
 var ganti=document.getElementById('changePwView');
@@ -304,7 +304,7 @@ if(shell&&!shell.classList.contains('hidden'))return;
 if(ganti&&!ganti.classList.contains('hidden'))return;
 if(!login||login.classList.contains('hidden'))return;
 document.documentElement.classList.remove('sesi-mungkin-aktif');
-login.classList.remove('anim-masuk-jalan');void login.offsetWidth;login.classList.add('anim-masuk-jalan');
+if(paksa){login.classList.remove('anim-masuk-jalan');void login.offsetWidth;login.classList.add('anim-masuk-jalan');}
 }catch(e){}}
 var sembunyiPada=0;
 try{if(document.visibilityState==='hidden')sembunyiPada=Date.now();}catch(e){}
@@ -321,7 +321,7 @@ var aktif=document.activeElement;
 if(aktif&&(aktif.id==='lgUser'||aktif.id==='lgPass'))return;
 if(!sembunyiPada||Date.now()-sembunyiPada<500)return;
 sembunyiPada=0;
-tampilkanLogin();
+tampilkanLogin(false);
 }catch(err){}});
 }
 }catch(e){}
@@ -329,7 +329,7 @@ try{if(window.addEventListener)window.addEventListener('pageshow',function(e){
 if(!e||!e.persisted)return;
 try{window.__monalisaMasukEksplisitV211=false;}catch(err){}
 try{var ov=document.getElementById('loadingOverlay');if(ov&&ov.parentNode)ov.parentNode.removeChild(ov);}catch(err){}
-tampilkanLogin();
+tampilkanLogin(true);
 });}catch(e){}
 })();</script>
 <!-- Library lokal (tanpa CDN) -->

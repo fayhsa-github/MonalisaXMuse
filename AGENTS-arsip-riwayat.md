@@ -7989,6 +7989,33 @@ latar html mengikuti tema. Minimum 3,4 dtk, failsafe 5 dtk,
 tanpa loading awal, dan skeleton hilang saat data tampil tetap.
 Uji test-v245.
 
+## Definisi v2.46 — Satu form login, masuk halus
+Fayhsa 20 Des 2026: form login seperti muncul dua kali, buat yang
+halus. Akar: form tampil beranimasi sejak cat pertama, lalu boot
+cek sesi belum login memutar ulang urutan masuk
+(putarUlangAnimasiLoginBootV212) sehingga form memudar dan
+muncul lagi; kembali terlihat dari tab lain juga memutar ulang.
+Perbaikan: putar ulang hanya bila form sempat disembunyikan
+penanda sesi (belum pernah terlihat, bendera head
+__monalisaLoginTersembunyiV246) dan sekali saja; visibilitychange
+tidak memutar ulang (bfcache pageshow tetap). Duplikat markup
+login campuran cache lama dibuang saat boot (satuFormLoginV246:
+satu #loginView/kartu/#formLogin/tombol Masuk, yang pertama
+dipertahankan). Gerakan masuk dilembutkan: kartu naik pelan
+translate3d+opacity tanpa putar/skala, isi form berurutan tipis,
+tombol Masuk diam tanpa animasi masuk sendiri, kilau tombol selow 2,8 dtk sekali saja opacity maks .35 (Fayhsa: flash dibuat selow/pelan saja). Uji test-v246.
+
+## Definisi v2.47 — Login Username atau NIP
+Fayhsa 20 Des 2026: "Login jangan dikunci pake nomor aja dong kan
+bisa aja admin yang mau logon". Login tidak dikunci NIP/nomor:
+semua akun bisa masuk dengan Username ATAU NIP (bila NIP terisi),
+termasuk Admin TU yang mungkin tidak punya NIP. Label field
+"Username / NIP", subjudul + placeholder + catatan + pesan
+kesalahan menyesuaikan, keyboard angka (inputmode numeric)
+dihapus, tidak ada validasi angka saja. Server mencari NIP dulu
+lalu Username; password wajib dan rate limit tetap. Uji
+test-v247.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

@@ -8559,11 +8559,10 @@ function pagedResult(req, rows, total) {
 
 // ---------- Auth ----------
 app.post('/api/login', (req, res) => {
-  // v1.13 — login pakai NIP (Fayhsa 18:05 WIB). Kolom login menerima NIP
-  // maupun Username selama masa transisi: cari berdasarkan NIP dulu (bila
-  // `nip` terisi), bila tidak ketemu cari berdasarkan `username`. Akun yang
-  // sudah punya NIP tetap bisa login dengan Username-nya (fallback sengaja,
-  // supaya tidak ada yang terkunci setelah pull sebelum NIP diisi).
+  // v2.47 — login Username ATAU NIP untuk semua akun (Fayhsa 20 Des 2026:
+  // "jangan dikunci pake nomor aja, kan bisa aja admin yang mau logon").
+  // Cari berdasarkan NIP dulu bila terisi, lalu Username; Admin TU tanpa
+  // NIP tetap masuk dengan Username. Password + rate limit tetap.
   const { nip, username, password } = req.body || {};
   const kunci = String(nip || '').trim();
   const namaPengguna = String(username || '').trim();
@@ -8577,7 +8576,7 @@ app.post('/api/login', (req, res) => {
       entitasId: u ? u.id : null, entitasLabel: u ? u.nama : null,
       detail: 'Login gagal — kredensial salah atau akun nonaktif',
       req, statusHttp: 401 });
-    return res.status(401).json({ error: 'NIP/Username atau password salah, atau akun nonaktif' });
+    return res.status(401).json({ error: 'Username/NIP atau password salah, atau akun nonaktif' });
   }
   // v1.59 — session baru saat login (anti fixation) + cap aktivitas.
   req.session.regenerate(() => {

@@ -20,7 +20,7 @@ const server = readFileSync('server.js', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('versi v2.44', app.includes("APP_VERSION = 'v2.45'"));
+cek('versi v2.44', app.includes("APP_VERSION = 'v2.47'"));
 cek('aturan hidup surat dinas di AGENTS', /v2\.43/.test(agents) && /surat dinas/.test(agents));
 cek('definisi v2.43 di arsip', /Definisi v2\.43/.test(arsip));
 
@@ -115,7 +115,7 @@ try {
   const m = html.match(/src="(app\.js[^"]*)"/);
   if (m) {
     const js = await (await fetch(base + '/' + m[1].replace(/^\//, ''))).text();
-    cek('aset tersaji v2.44', js.includes("APP_VERSION = 'v2.45'"));
+    cek('aset tersaji v2.44', js.includes("APP_VERSION = 'v2.47'"));
     cek('aset tersaji istilah resmi', js.includes('Buku Register Surat Perintah'));
   } else cek('aset app.js ditemukan', false);
 } finally { anak.kill('SIGKILL'); }

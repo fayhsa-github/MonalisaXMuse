@@ -1,4 +1,4 @@
-// Uji v2.45 — transisi login -> loading -> Beranda tanpa kedip
+// Uji v2.47 — transisi login -> loading -> Beranda tanpa kedip
 // (Fayhsa: sesudah form login masuk aplikasi loadingnya ada flick).
 // Akar lama: start() tidak menunggu show() sehingga overlay bisa
 // memudar membuka skeleton lalu skeleton diganti data; panggung
@@ -23,7 +23,7 @@ const html = readFileSync('public/index.html', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('versi v2.45', app.includes("const APP_VERSION = 'v2.45';"));
+cek('versi v2.47', app.includes("const APP_VERSION = 'v2.47';"));
 cek('definisi v2.45 di arsip + aturan hidup AGENTS',
   /Definisi v2\.45/.test(arsip) && agents.includes('Transisi masuk tanpa kedip (v2.45'));
 
@@ -91,7 +91,7 @@ function buatSandbox(daftarOv) {
   daftarOv.forEach(el => { el.parentNode = body; });
   const sandbox = {
     console, setTimeout, clearTimeout, Date, Promise,
-    APP_VERSION: 'v2.45', INST: { logo: 'logo-mark-putih.svg', nama_singkat: 'Uji' },
+    APP_VERSION: 'v2.47', INST: { logo: 'logo-mark-putih.svg', nama_singkat: 'Uji' },
     esc: (s) => String(s), tandaiMasukEksplisitV211() {},
     matchMedia: () => ({ matches: false }),
     window: { matchMedia: () => ({ matches: false }), addEventListener() {}, removeEventListener() {}, innerWidth: 400, innerHeight: 800 },
@@ -153,7 +153,7 @@ function buatSandbox(daftarOv) {
   vm.runInContext('hideLoadingOverlay(true);', sandbox);
 }
 
-// Sandbox boot: login tersaji v2.45 + preload logo ikut tersaji.
+// Sandbox boot: login tersaji v2.47 + preload logo ikut tersaji.
 const dir = mkdtempSync(path.join(tmpdir(), 'monalisa-v245-'));
 for (const f of ['server.js', 'hari-libur-skb-2026-2027.json']) cpSync(path.join(akar, f), path.join(dir, f));
 for (const d of ['lib', 'db', 'public']) cpSync(path.join(akar, d), path.join(dir, d), { recursive: true });
@@ -188,7 +188,7 @@ try {
   cek('aset app.js ber-cap hash', !!m && /[?&]v=|-[a-f0-9]{6,}/.test(m[1]), m && m[1]);
   if (m) {
     const js = await (await fetch(base + '/' + m[1].replace(/^\//, ''))).text();
-    cek('aset tersaji v2.45', js.includes("APP_VERSION = 'v2.45'"));
+    cek('aset tersaji v2.47', js.includes("APP_VERSION = 'v2.47'"));
   }
 } finally { anak.kill('SIGKILL'); }
 

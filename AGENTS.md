@@ -57,8 +57,11 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
    tautannya pintu publik ke data klien — jangan disebar,
    matikan sesudah selesai, token dimasukkan Fayhsa sendiri di
    perangkatnya, tidak pernah lewat chat.
-5. **Login pakai NIP** (menggantikan username; password tetap).
-   Akun seed lama bisa username sampai Admin TU mengisi NIP.
+5. **Login Username atau NIP** (v2.47, Fayhsa: jangan dikunci
+   nomor saja — Admin TU bisa tidak punya NIP). Semua akun bisa
+   memakai Username ATAU NIP bila terisi; label field
+   "Username / NIP", tanpa keyboard angka/validasi nomor.
+   Password + rate limit tetap.
    Jangan minta/terima password, token, atau NIP pegawai di chat.
 6. **PK hanya melihat caseload miliknya** (saring di server,
    bukan cuma layar). Hanya ADMIN_TU mengubah matriks Hak Akses.
@@ -750,6 +753,17 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   (tidak pernah menahan aplikasi). Latar html mengikuti
   tema aplikasi. Aturan loading awal dihapus, minimum 3,4
   dtk, dan skeleton hilang saat data tampil tetap berlaku.
+- **Satu form login, masuk halus (v2.46, Fayhsa: form seperti
+  muncul dua kali + buat yang halus)**: tepat satu #loginView/
+  kartu/#formLogin/tombol Masuk sejak cat pertama — duplikat
+  markup campuran cache lama dibuang saat boot. Form yang sudah
+  tampil sejak cat pertama TIDAK diputar ulang animasi masuknya
+  sesudah cek sesi (putar ulang = muncul dua kali); putar ulang
+  hanya bila form sempat disembunyikan penanda sesi dan belum
+  pernah terlihat, sekali saja. Kembali terlihat dari tab lain
+  tidak memutar ulang. Gerakan masuk lembut satu kurva
+  transform/opacity (kartu naik pelan tanpa putar/skala
+  melompat), tombol Masuk diam, kilau tombol selow 2,8 dtk sekali saja lembut (tidak menyilaukan).
 - Skeleton per section mengikuti bentuk halamannya dan hilang
   seketika data tampil — tidak pernah loading di atas data yang
   sudah muncul. Sidebar HP di atas kartu/dropdown, footer

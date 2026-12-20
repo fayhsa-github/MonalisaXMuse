@@ -2363,3 +2363,26 @@ html[data-tema="gelap"] .ringkas-kosong{color:#FCD34D}
 .auth-v8.anim-masuk-jalan .logo-asli{animation:logoPopV215 .65s .18s cubic-bezier(.22,.61,.21,1) backwards,logoMelayangHalusV238 7s ease-in-out 1s infinite}
 .auth-v8 .kartu{backdrop-filter:blur(6px) saturate(1.1);-webkit-backdrop-filter:blur(6px) saturate(1.1);will-change:auto}
 .auth-v8 .gedung{will-change:auto}
+
+/* ---------- Auth v2.46 — satu form login, masuk halus ----------
+   Fayhsa: form seperti muncul dua kali, buat yang halus.
+   Satu gerakan masuk lembut saja: kartu meluncur naik pelan
+   (translate3d + opacity, tanpa putar/skala yang melompat),
+   isi form mengikuti berurutan tipis, tombol Masuk diam
+   (tanpa animasi masuk sendiri, hover/klik/loading tidak
+   mengubah posisi/ukuran). Semua transform/opacity agar
+   tidak patah-patah di HP. */
+@keyframes kartuHalusV246{from{opacity:0;transform:translate3d(0,18px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes isiHalusV246{from{opacity:0;transform:translate3d(0,8px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+.auth-v8.anim-masuk-jalan .kartu{animation:kartuHalusV246 .7s cubic-bezier(.22,.61,.21,1) backwards;will-change:transform,opacity}
+.auth-v8.anim-masuk-jalan .kartu form>*{animation:isiHalusV246 .5s cubic-bezier(.22,.61,.21,1) backwards}
+.auth-v8.anim-masuk-jalan #formLogin>*:nth-child(5){animation:isiHalusV246 .5s cubic-bezier(.22,.61,.21,1) backwards;animation-delay:.62s}
+.auth-v8 .primary,.auth-v8 .primary:hover,.auth-v8 .primary:active,.auth-v8 .primary:disabled,.auth-v8 .primary.memuat{transform:none}
+@media(prefers-reduced-motion:reduce){
+  .auth-v8.anim-masuk-jalan .kartu,.auth-v8.anim-masuk-jalan .kartu form>*{animation:none!important}
+}
+/* Kilau tombol Masuk selow (v2.46, Fayhsa): bergerak lambat
+   dan lembut, SEKALI saja, tidak menyilaukan; tombol diam. */
+@keyframes kilauSelowV246{0%{opacity:0;transform:translateX(0) skewX(-18deg)}25%{opacity:.35}75%{opacity:.35}100%{opacity:0;transform:translateX(400%) skewX(-18deg)}}
+.auth-v8.anim-masuk-jalan .primary::after{animation:kilauSelowV246 2.8s 1.4s cubic-bezier(.22,.61,.21,1) 1 both;will-change:transform,opacity}
+@media(prefers-reduced-motion:reduce){.auth-v8 .primary::after{animation:none!important;opacity:0}}

@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.45';
+const APP_VERSION = 'v2.47';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -27,6 +27,29 @@ function bersihkanOverlayAsingV211() {
   } catch (e) { /* penjaga head + CSS tetap menjaga */ }
 }
 bersihkanOverlayAsingV211();
+/* v2.46 — tepat SATU form login (Fayhsa: form seperti muncul dua
+   kali + buat yang halus). Duplikat markup login dari campuran
+   cache lama dibuang sejak boot: satu #loginView, satu kartu,
+   satu #formLogin, satu tombol Masuk. Yang pertama dipertahankan
+   (isian/autofill pengguna tidak hilang). */
+function satuFormLoginV246() {
+  try {
+    ['#loginView', '#formLogin', '#loginBtn'].forEach(sel => {
+      const semua = document.querySelectorAll(sel);
+      for (let i = 1; i < semua.length; i++) {
+        if (semua[i].parentNode) semua[i].parentNode.removeChild(semua[i]);
+      }
+    });
+    const login = document.getElementById('loginView');
+    if (login && login.querySelectorAll) {
+      const kartu = login.querySelectorAll('.kartu');
+      for (let i = 1; i < kartu.length; i++) {
+        if (kartu[i].parentNode) kartu[i].parentNode.removeChild(kartu[i]);
+      }
+    }
+  } catch (e) { /* markup normal memang satu; abaikan */ }
+}
+satuFormLoginV246();
 function tandaiMasukEksplisitV211(sah) {
   try { window.__monalisaMasukEksplisitV211 = !!sah; } catch (e) {}
 }
@@ -1186,7 +1209,8 @@ async function login() {
   const teksBtn = btn ? btn.querySelector('.teks-masuk') : null;
   if (btn) { btn.disabled = true; btn.classList.add('memuat'); if (teksBtn) teksBtn.textContent = 'Memeriksa…'; else btn.textContent = 'Memeriksa…'; } // v2.13 bar memuat + v2.15 kunci berputar, ikon tetap
   try {
-    // v1.13 — kolom login menerima NIP maupun Username (masa transisi);
+    // v2.47 — kolom login menerima Username ATAU NIP untuk semua akun
+    // (Fayhsa: jangan dikunci nomor saja, Admin TU bisa tidak punya NIP);
     // server mencari berdasarkan NIP dulu, lalu Username.
     const d = await api('/api/login', { method: 'POST', timeoutMs: 15000, body: JSON.stringify({ nip: $('#lgUser').value.trim(), username: $('#lgUser').value.trim(), password: $('#lgPass').value }) });
     if (!d || !d.user) throw new Error('Login gagal — coba lagi.'); // v2.07 respons tanpa user tidak masuk start()
@@ -11088,6 +11112,17 @@ function putarUlangAnimasiLoginBootV212() {
         && window.__monalisaLoginDiketikV214)
       || document.activeElement === user || document.activeElement === pass;
     if (sedangMengetik) return false;
+    // v2.46 — form yang sudah tampil sejak cat pertama TIDAK
+    // diputar ulang sesudah cek sesi: putar ulang itulah yang
+    // membuat form terlihat muncul dua kali (muncul, memudar,
+    // muncul lagi). Putar ulang hanya bila form memang sempat
+    // disembunyikan penanda sesi (belum pernah terlihat), dan
+    // hanya sekali.
+    const sempatTersembunyi = (typeof window !== 'undefined'
+      && window.__monalisaLoginTersembunyiV246);
+    if (!sempatTersembunyi || window.__monalisaLoginDiputarV246) return false;
+    window.__monalisaLoginDiputarV246 = true;
+    satuFormLoginV246();
     putarAnimasiMasukAuthV204(document.getElementById('loginView'));
     return true;
   } catch (e) { return false; }
