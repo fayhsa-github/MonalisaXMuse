@@ -198,6 +198,20 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
 
 - Menu Tugas Saya khusus PK; pejabat melihat Tugas PK. Tidak ada
   tugas ad-hoc — tugas hanya dari layanan terdaftar.
+- **Semua PK sama, tanpa beda Anak/Dewasa (v2.33)**: PK tidak
+  digolongkan PK Anak/PK Dewasa dan tidak dibatasi seksi
+  BKA/BKD — penunjukan/alih PK, pool anev, filter, dan laporan
+  per PK berlaku lintas kategori klien; yang membedakan PK
+  hanya jenjang (Pertama/Muda/Madya) + caseload-nya. Yang
+  dibedakan Anak/Dewasa adalah struktur Seksi: Kasi BKD
+  (Bimbingan Klien Dewasa) dan Kasi BKA (Bimbingan Klien
+  Anak), masing-masing membawahi Kasubsi Registrasi,
+  Kasubsi Bimbingan Kemasyarakatan, dan Kasubsi Bimbingan
+  Kerja seksinya; klien Anak/Dewasa tetap dibedakan sebagai
+  klien/layanan. Field lama
+  `users.seksi` pada PK adalah riwayat: tidak ditampilkan,
+  tidak dipakai menyaring/membatasi PK, akun PK baru/diubah
+  tersimpan UMUM.
 - **Beranda PK tanpa Alur Proses Bisnis (v2.20)**: kartu
   "Alur Proses Bisnis — Pipeline Monitoring" tidak ditampilkan
   di dashboard user PK (peran persis `PK`, definisi dashboard
@@ -423,8 +437,10 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   PK tanpa email: tercatat DILEWATI di email_log, penunjukan +
   WhatsApp tetap jalan, kegagalan email tidak menggagalkan
   alur utama. Backup DB memuat API key = rahasia.
-- **Kritik & Saran user (v2.31)**: menu Kritik & Saran semua
-  peran login (kategori Tampilan/Kecepatan/Fitur/Data/Lainnya,
+- **Kritik & Saran user (v2.31, koreksi v2.32)**: menu Kritik &
+  Saran semua peran login SELAIN Admin TU — Admin hanya
+  mengelola, tidak bisa kirim masukan (menu/form pengirim
+  tidak tampil untuk Admin, POST + Masukan Saya 403 di server) (kategori Tampilan/Kecepatan/Fitur/Data/Lainnya,
   menu terkait, isi, pilihan anonim, lampiran 1–3 screenshot
   JPG/PNG/WebP maks 5 MB/berkas berpratinjau + kompres browser,
   pengingat jangan lampirkan data klien). Masukan Saya

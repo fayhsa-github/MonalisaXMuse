@@ -1,6 +1,6 @@
 -- MONALISA — Seed referensi & klien CONTOH (bukan data asli)
 -- Dijalankan otomatis server saat database baru dibuat (users dibuat di server.js agar password ter-hash).
--- ID user seed: 1 admin, 2 kepala, 3 kasubsi_reg, 4 Fayhsa (PK BKD), 5 PK Anak, 6 Kasi BKD
+-- ID user seed: 1 admin, 2 kepala, 3 kasubsi_reg, 4 Fayhsa (PK), 5 PK Contoh, 6 Kasi BKD
 
 INSERT OR IGNORE INTO provinsi (id, nama) VALUES (1, 'DKI Jakarta');
 INSERT OR IGNORE INTO kota (id, nama, provinsi_id) VALUES (1, 'Jakarta Barat', 1), (2, 'Jakarta Pusat', 1), (3, 'Jakarta Selatan', 1);
@@ -114,7 +114,7 @@ INSERT OR IGNORE INTO mitra (id, nama, jenis, alamat, kecamatan_id) VALUES
   (3,'Taman Kota Kebon Jeruk (CONTOH)','Fasilitas Umum','Jl. Contoh No. 3, Kebon Jeruk',2),
   (4,'Balai Latihan Kerja Jakarta Barat (CONTOH)','Pelatihan Kerja','Jl. Contoh No. 4, Kembangan',4);
 
--- Klien CONTOH (pk_id 5 = Fayhsa, 6 = PK Anak)
+-- Klien CONTOH (pk_id 5 = Fayhsa, 6 = PK Contoh)
 -- v1.3 koreksi SE 208/PAS-147: Buku Register hanya 3 buku (DEWASA/ANAK/
 -- ANAK_LT12). Contoh lama memakai kode_buku dari kategorinya saja
 -- (Rina lahir 2008-03-03 — usianya 18 thn di 2026, tapi kategorinya Anak,

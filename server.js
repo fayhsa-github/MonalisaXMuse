@@ -957,11 +957,11 @@ migrateV16();
 const PERAN_ALL = ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU'];
 const PERAN_DESKRIPSI = {
   KEPALA: 'Kepala Bapas — pimpinan; memutus Sidang TPP dan menandatangani surat',
-  KASI: 'Kasi Bimbingan Klien — mengawasi Litmas, sidang & bimbingan satu seksi',
+  KASI: 'Kasi Bimbingan Klien Dewasa (BKD) / Anak (BKA) — membawahi Kasubsi Registrasi, Bimbingan Kemasyarakatan & Bimbingan Kerja seksinya',
   KASUBSI_REGISTRASI: 'Kasubsi Registrasi — menerima & memverifikasi registrasi klien',
-  KASUBSI_BIMKEMAS: 'Kasubsi Bimbingan Klien — pembimbingan, pengawasan & izin',
+  KASUBSI_BIMKEMAS: 'Kasubsi Bimbingan Kemasyarakatan — pembimbingan, pengawasan & izin',
   KASUBSI_BIMKER: 'Kasubsi Bimbingan Kerja — asesmen kerja & penempatan mitra',
-  PK: 'Pembimbing Kemasyarakatan — Litmas, pendampingan & bimbingan; hanya melihat beban kasus sendiri',
+  PK: 'Pembimbing Kemasyarakatan — Litmas, pendampingan & bimbingan klien Anak dan Dewasa; hanya melihat beban kasus sendiri',
   ADMIN_TU: 'Admin TU — mengelola user, data referensi & hak akses sistem',
 };
 // Modul = satu baris matriks. `menu` = kunci menu di app.js (null = tanpa menu,
@@ -5549,7 +5549,7 @@ function wajlapTurunanKlien(k, dari, sampai) {
 
 // v1.72 — akun pemeriksa Anev CONTOH khusus simulasi/seed segar.
 // Akar keluhan Fayhsa 16 Des 2026: seed hanya punya Fayhsa (Ahli
-// Muda) + pk_anak (Ahli Pertama), jadi untuk penulis Fayhsa pool
+// Muda) + PK contoh (Ahli Pertama), jadi untuk penulis Fayhsa pool
 // anev kosong (diri sendiri dikecualikan, Ahli Pertama di bawah
 // jenjang penulis) — dropdown pilih pemeriksa tidak ada isinya.
 // Akun contoh ini (Ahli Muda + dua Ahli Madya) membuat alur
@@ -5558,11 +5558,11 @@ function wajlapTurunanKlien(k, dari, sampai) {
 // Simulasi akun contoh ini DINONAKTIFKAN saat start (migrateV172)
 // supaya tidak masuk pool produksi dan tidak bisa login.
 const AKUN_ANEV_CONTOH_V172 = [
-  { username: 'anev_muda', password: 'anev123', nama: 'Pemeriksa Anev Ahli Muda (CONTOH)', seksi: 'BKD', jenjang: 'PK_MUDA' },
-  { username: 'anev_madya', password: 'anev123', nama: 'Pemeriksa Anev Ahli Madya (CONTOH)', seksi: 'BKA', jenjang: 'PK_MADYA' },
+  { username: 'anev_muda', password: 'anev123', nama: 'Pemeriksa Anev Ahli Muda (CONTOH)', seksi: 'UMUM', jenjang: 'PK_MUDA' },
+  { username: 'anev_madya', password: 'anev123', nama: 'Pemeriksa Anev Ahli Madya (CONTOH)', seksi: 'UMUM', jenjang: 'PK_MADYA' },
   // Madya kedua: penulis Ahli Madya pun harus punya calon sesama
   // Madya (pemeriksa >= penulis, bukan diri sendiri).
-  { username: 'anev_madya2', password: 'anev123', nama: 'Pemeriksa Anev Ahli Madya 2 (CONTOH)', seksi: 'BKD', jenjang: 'PK_MADYA' },
+  { username: 'anev_madya2', password: 'anev123', nama: 'Pemeriksa Anev Ahli Madya 2 (CONTOH)', seksi: 'UMUM', jenjang: 'PK_MADYA' },
 ];
 function seedUsers() {
   const count = db.prepare('SELECT COUNT(*) c FROM users').get().c;
@@ -5589,8 +5589,8 @@ function seedUsers() {
     ['kepala', 'kepala123', 'Kepala Bapas (CONTOH)', 'KEPALA', 'UMUM', 1],
     ['kasi_bkd', 'kasi123', 'Kasi Bimbingan Klien Dewasa (CONTOH)', 'KASI', 'BKD', 1],
     ['kasubsi_reg', 'reg123', 'Kasubsi Registrasi Dewasa (CONTOH)', 'KASUBSI_REGISTRASI', 'BKD', 1],
-    ['fayhsa', 'fayhsa123', 'Fayhsa', 'PK', 'BKD', 1],
-    ['pk_anak', 'pk123', 'PK Anak (CONTOH)', 'PK', 'BKA', 1],
+    ['fayhsa', 'fayhsa123', 'Fayhsa', 'PK', 'UMUM', 1],
+    ['pk_contoh', 'pk123', 'PK Contoh (CONTOH)', 'PK', 'UMUM', 1],
     // v1.72 — pemeriksa anev contoh (lihat AKUN_ANEV_CONTOH_V172).
     ...AKUN_ANEV_CONTOH_V172.map(a => [a.username, a.password, a.nama, 'PK', a.seksi, 1]),
   ];
@@ -5598,10 +5598,10 @@ function seedUsers() {
   for (const [u, p, n, r, s, m] of users) ins.run(u, bcrypt.hashSync(p, 10), n, r, s, m);
   // v1.71 — Fayhsa Penata Tingkat I (III/d) = Pembimbing
   // Kemasyarakatan Ahli Muda (Fayhsa 16 Des 2026); NIP tetap kosong
-  // (tidak dikarang). Contoh pk_anak Ahli Pertama tanpa pangkat/NIP
+  // (tidak dikarang). Contoh PK Ahli Pertama tanpa pangkat/NIP
   // karangan.
   db.prepare("UPDATE users SET pangkat_golongan='Penata Tingkat I (III/d)', jabatan_fungsional='PK_MUDA', jabatan=? WHERE username='fayhsa'").run(JABATAN_LABEL.PK_MUDA);
-  db.prepare("UPDATE users SET jabatan_fungsional='PK_PERTAMA', jabatan=? WHERE username='pk_anak'").run(JABATAN_LABEL.PK_PERTAMA);
+  db.prepare("UPDATE users SET jabatan_fungsional='PK_PERTAMA', jabatan=? WHERE username='pk_contoh'").run(JABATAN_LABEL.PK_PERTAMA);
   for (const a of AKUN_ANEV_CONTOH_V172) {
     db.prepare('UPDATE users SET jabatan_fungsional=?, jabatan=? WHERE username=?')
       .run(a.jenjang, JABATAN_LABEL[a.jenjang], a.username);
@@ -5639,6 +5639,11 @@ function migrateV172() {
   } catch (e) { console.log('Migrasi v1.72 akun anev contoh dilewati:', e.message); }
 }
 migrateV172();
+// v2.33 — semua PK sama, tidak dibedakan Anak/Dewasa: akun contoh
+// lama berlabel "PK Anak (CONTOH)" diganti nama tampilnya saja
+// (data/akun asli tidak disentuh; users.seksi lama PK dibiarkan
+// sebagai riwayat, tidak lagi dipakai membatasi/menampilkan PK).
+try { db.prepare("UPDATE users SET nama='PK Contoh (CONTOH)' WHERE nama='PK Anak (CONTOH)'").run(); } catch (e) { /* abaikan */ }
 // v1.80 — tingkat risiko peserta Sidang TPP (pilihan PK saat
 // mendaftarkan peserta): kolom baru sidang_klien.tingkat_risiko,
 // idempoten untuk DB lama; baris lama NULL (risiko lama klien di
@@ -6302,7 +6307,7 @@ function catatAuditMutasiV187(req, res, respons) {
 }
 
 // ---------- Helpers ----------
-const PERAN_LABEL = { KEPALA: 'Kepala Bapas', KASI: 'Kasi Bimbingan Klien', KASUBSI_REGISTRASI: 'Kasubsi Registrasi', KASUBSI_BIMKEMAS: 'Kasubsi Bimbingan Klien', KASUBSI_BIMKER: 'Kasubsi Bimbingan Kerja', PK: 'Pembimbing Kemasyarakatan', ADMIN_TU: 'Admin TU' };
+const PERAN_LABEL = { KEPALA: 'Kepala Bapas', KASI: 'Kasi Bimbingan Klien', KASUBSI_REGISTRASI: 'Kasubsi Registrasi', KASUBSI_BIMKEMAS: 'Kasubsi Bimbingan Kemasyarakatan', KASUBSI_BIMKER: 'Kasubsi Bimbingan Kerja', PK: 'Pembimbing Kemasyarakatan', ADMIN_TU: 'Admin TU' };
 // v1.64 — foto profil sendiri disajikan hanya lewat /api/profil/foto
 // (akun login); foto_url membawa penanda versi supaya badge topbar/
 // sidebar langsung berganti sesudah unggah/ganti/hapus.
@@ -6357,7 +6362,7 @@ function pub(u) {
   // v1.71 — PK: jabatan + jabatan_fungsional_label satu label
   // jenjang lengkap yang sama (turunan helper efektif).
   const jenjang = u.peran === 'PK' ? jenjangEfektifPK(u) : (u.jabatan_fungsional || null);
-  return { id: u.id, username: u.username, nip: u.nip || null, nama: u.nama, peran: u.peran, peran_label: PERAN_LABEL[u.peran], seksi: u.seksi, jabatan_fungsional: jenjang, jabatan_fungsional_label: jenjang ? JABATAN_LABEL[jenjang] : null, pangkat_golongan: u.pangkat_golongan || null, jabatan: u.peran === 'PK' ? JABATAN_LABEL[jenjang] : (u.jabatan || null), bagian: u.bagian || null, no_telp: u.no_telp || null, email: u.email || null, email_google: u.email_google || null, alamat: u.alamat || null, foto_url: fotoProfilUrlV164(u), ada_spesimen_ttd: !!(u.spesimen_ttd_path), spesimen_ttd_url: spesimenTtdUrlV208(u), must_change_password: !!u.must_change_password, mode_simulasi: MODE_SIMULASI ? 1 : 0 };
+  return { id: u.id, username: u.username, nip: u.nip || null, nama: u.nama, peran: u.peran, peran_label: PERAN_LABEL[u.peran], seksi: u.peran === 'PK' ? null : u.seksi, jabatan_fungsional: jenjang, jabatan_fungsional_label: jenjang ? JABATAN_LABEL[jenjang] : null, pangkat_golongan: u.pangkat_golongan || null, jabatan: u.peran === 'PK' ? JABATAN_LABEL[jenjang] : (u.jabatan || null), bagian: u.bagian || null, no_telp: u.no_telp || null, email: u.email || null, email_google: u.email_google || null, alamat: u.alamat || null, foto_url: fotoProfilUrlV164(u), ada_spesimen_ttd: !!(u.spesimen_ttd_path), spesimen_ttd_url: spesimenTtdUrlV208(u), must_change_password: !!u.must_change_password, mode_simulasi: MODE_SIMULASI ? 1 : 0 };
 }
 function logAkt(klienId, userId, aksi, detail) {
   db.prepare('INSERT INTO aktivitas (klien_id,user_id,aksi,detail) VALUES (?,?,?,?)').run(sid(klienId), sid(userId), aksi, detail || '');
@@ -9572,7 +9577,7 @@ app.post('/api/users', requireAuth, requireAdminTuSaja('buat'), (req, res) => { 
     if (!emailGoogleBaru) return res.status(400).json({ error: 'Email Google tidak valid — isi alamat email lengkap, contoh nama@gmail.com.' });
   }
   try {
-    const info = db.prepare('INSERT INTO users (username,nip,password_hash,nama,peran,seksi,jabatan_fungsional,pangkat_golongan,jabatan,bagian,no_telp,email_google,must_change_password) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1)').run(username.trim(), nipBaru, bcrypt.hashSync(password, 10), nama.trim(), peran, seksi || 'UMUM', jab, pgBaru, jbBaru, bgBaru, noTelpBaru, emailGoogleBaru);
+    const info = db.prepare('INSERT INTO users (username,nip,password_hash,nama,peran,seksi,jabatan_fungsional,pangkat_golongan,jabatan,bagian,no_telp,email_google,must_change_password) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1)').run(username.trim(), nipBaru, bcrypt.hashSync(password, 10), nama.trim(), peran, peran === 'PK' ? 'UMUM' : (seksi || 'UMUM'), jab, pgBaru, jbBaru, bgBaru, noTelpBaru, emailGoogleBaru);
     res.json({ ok: true, id: info.lastInsertRowid });
   } catch (e) { res.status(400).json({ error: 'Username sudah dipakai' }); }
 });
@@ -9582,7 +9587,7 @@ app.put('/api/users/:id', requireAuth, requireAdminTuSaja('ubah'), (req, res) =>
   const { nama, peran, seksi, aktif, jabatan_fungsional, nip, pangkat_golongan, jabatan, bagian, no_telp, email_google } = req.body || {};
   const namaBaru = nama !== undefined ? String(nama).trim() : target.nama;
   const peranBaru = peran !== undefined ? peran : target.peran;
-  const seksiBaru = seksi !== undefined ? seksi : target.seksi;
+  const seksiBaru = peranBaru === 'PK' ? 'UMUM' : (seksi !== undefined ? seksi : target.seksi); // v2.33 PK tanpa seksi Anak/Dewasa
   const aktifBaru = aktif !== undefined ? (aktif ? 1 : 0) : target.aktif;
   // v1.13 — NIP bisa diisi/diubah Admin (kosong = belum diisi; user lama
   // tanpa NIP tetap login pakai Username sampai NIP-nya diisi). Harus unik.
@@ -9657,7 +9662,10 @@ app.post('/api/users/:id/reset-password', requireAuth, requireAdminTuSaja('ubah'
   res.json({ ok: true });
 });
 app.get('/api/pk-list', requireAuth, (req, res) => {
-  res.json(db.prepare("SELECT id,nama,seksi FROM users WHERE peran='PK' AND aktif=1 ORDER BY nama").all());
+  // v2.33 — semua PK sama (Anak/Dewasa tidak dibedakan): daftar
+  // penunjukan hanya nama + jenjang, tanpa seksi.
+  res.json(db.prepare("SELECT id,nama,jabatan_fungsional FROM users WHERE peran='PK' AND aktif=1 ORDER BY nama").all()
+    .map(u => ({ id: u.id, nama: u.nama, jabatan_label: u.jabatan_fungsional ? JABATAN_LABEL[u.jabatan_fungsional] : null })));
 });
 
 // ---------- Klien ----------
@@ -10880,7 +10888,7 @@ app.put('/api/klien/:id/status', requireAuth, (req, res) => {
 });
 // v1.9 — tetapkan PK pada klien yang PK-nya masih kosong (khususnya klien
 // hasil impor; nama PK historis TIDAK dibuatkan akun — di sini staff
-// menunjuk PK Monalisa yang aktif, sesuai seksi klien: BKA=Anak, BKD=Dewasa).
+// menunjuk PK Monalisa yang aktif; semua PK bisa Anak/Dewasa, v2.33).
 // PK tidak boleh menetapkan PK (bukan tugasnya); Kasi/Kasubsi hanya seksi
 // yang sama (ditegakkan getKlienFor).
 app.put('/api/klien/:id/pk', requireAuth, requireRegistrasi(), (req, res) => { // v1.50 Tetapkan PK ditutup: Penunjukan PK satu pintu
@@ -13245,7 +13253,7 @@ app.get('/api/litmas/:id/anev/calon', requireAuth, (req, res) => {
     const k = klienUntukAnev(req.user, l);
     if (!k || k === 'forbidden') return res.status(403).json({ error: 'Tidak berhak atas klien ini' });
   }
-  const calon = calonAnevUntukLitmas(l).map(u => ({ id: u.id, nama: u.nama, peran: u.peran, peran_label: PERAN_LABEL[u.peran], jabatan_fungsional: u.jabatan_fungsional || null, jabatan_label: u.jabatan_label || null, seksi: u.seksi, sumber: u.sumber }));
+  const calon = calonAnevUntukLitmas(l).map(u => ({ id: u.id, nama: u.nama, peran: u.peran, peran_label: PERAN_LABEL[u.peran], jabatan_fungsional: u.jabatan_fungsional || null, jabatan_label: u.jabatan_label || null, sumber: u.sumber }));
   // v1.72 — info untuk pesan dropdown kosong yang jelas (bukan
   // placeholder bisu): jenjang penulis + jumlah pool keseluruhan.
   const penulisCalon = l.pk_id ? db.prepare('SELECT * FROM users WHERE id=?').get(l.pk_id) : null;
@@ -16033,7 +16041,7 @@ app.get('/api/import/template', requireAuth, (req, res) => {
   const kelContoh2 = ((INSTANSI.kecamatan[2] || INSTANSI.kecamatan[0] || {}).kelurahan || [])[0] || kecContoh2;
   const contoh = [
     `Budi Santoso (CONTOH),3173010101900001,Dewasa,L,1990-01-01,${INSTANSI.provinsi},${INSTANSI.kota},${kecContoh},${kelContoh},"Jl. Contoh No. 10",081200000001,Siti Aminah,Ibu,081200000002,Pencurian,KERJA_SOSIAL,,120,Rutan ${INSTANSI.kota} (CONTOH),2026-01-05,2026-07-05,fayhsa,Sedang,Pembimbingan,,Jakarta,Indonesia,Islam,Buruh Harian,SMA,,Rutan ${INSTANSI.kota} (CONTOH),0,0,,LP/001/I/2026,,,,PASCA_AJUDIKASI,362,,,,,,,,,,,,,,,,5,KUHP,`,
-    `Rina Maharani (CONTOH),3173030308100003,Anak,P,2008-03-03,${INSTANSI.provinsi},${INSTANSI.kota},${kecContoh2},${kelContoh2},"Jl. Contoh No. 30",081200000005,Agus Wijaya,Ayah,081200000006,Penganiayaan,DIVERSI,,,Polres ${INSTANSI.kota} (CONTOH),2026-02-01,2026-08-01,pk_anak,Sedang,Pembimbingan,,Jakarta,Indonesia,Islam,Pelajar,SMP,,Polres ${INSTANSI.kota} (CONTOH),0,0,,LP/002/II/2026,,,,PRA_AJUDIKASI,351,,,,,,,,,,,,,,,,4,KUHP,`,
+    `Rina Maharani (CONTOH),3173030308100003,Anak,P,2008-03-03,${INSTANSI.provinsi},${INSTANSI.kota},${kecContoh2},${kelContoh2},"Jl. Contoh No. 30",081200000005,Agus Wijaya,Ayah,081200000006,Penganiayaan,DIVERSI,,,Polres ${INSTANSI.kota} (CONTOH),2026-02-01,2026-08-01,pk_contoh,Sedang,Pembimbingan,,Jakarta,Indonesia,Islam,Pelajar,SMP,,Polres ${INSTANSI.kota} (CONTOH),0,0,,LP/002/II/2026,,,,PRA_AJUDIKASI,351,,,,,,,,,,,,,,,,4,KUHP,`,
   ];
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="template-impor-klien.csv"');
@@ -21500,6 +21508,9 @@ const uploadLampiranKritikV231 = multer({
   },
 });
 app.post('/api/kritik-saran', requireAuth, (req, res, next) => {
+  // v2.32 — Admin TU hanya mengelola, tidak bisa kirim masukan.
+  if (req.user.peran === 'ADMIN_TU')
+    return res.status(403).json({ error: 'Admin TU hanya mengelola Kritik & Saran, tidak mengirim masukan.' });
   uploadLampiranKritikV231.array('lampiran', KRITIK_LAMPIRAN_MAKS_V231)(req, res, (err) => {
     if (err) {
       for (const f of (req.files || [])) { try { fs.unlinkSync(f.path); } catch (e) { /* abaikan */ } }
@@ -21572,6 +21583,9 @@ app.post('/api/kritik-saran', requireAuth, (req, res, next) => {
   res.json({ ok: true, masukan: barisKritikV231(baris, false) });
 });
 app.get('/api/kritik-saran/saya', requireAuth, (req, res) => {
+  // v2.32 — Masukan Saya tidak untuk Admin TU (hanya mengelola).
+  if (req.user.peran === 'ADMIN_TU')
+    return res.status(403).json({ error: 'Admin TU hanya mengelola Kritik & Saran, tidak mengirim masukan.' });
   const rows = db.prepare(`SELECT k.*, u.nama AS pengirim_nama,
       u.peran AS pengirim_peran
     FROM kritik_saran k JOIN users u ON u.id=k.pengirim_id
@@ -22883,7 +22897,7 @@ app.get('/api/monitoring', requireAuth, requireMatrix('monitoring', 'lihat', 'KE
     const tulisanSaya = antreanKerja.filter(r => Number(r.penulis_id) === Number(u.id));
     const menunggu = tulisanSaya.filter(r => !r.penugasan_id && r.litmas_status === 'Selesai').length;
     return {
-      pk_id: u.id, nama: u.nama, seksi: u.seksi, jabatan: jenjangEfektifPK(u), jabatan_label: labelJabatanPK(u),
+      pk_id: u.id, nama: u.nama, jabatan: jenjangEfektifPK(u), jabatan_label: labelJabatanPK(u),
       adalah_pemeriksa_anev: adalahPemeriksaAnev(u),
       // v1.89 — hitungan per PK dari fakta alur bertugas sekali
       // hitung (cermin pkEpisodeAlurSQL), bukan 3 query pindai
@@ -22934,7 +22948,7 @@ app.get('/api/monitoring', requireAuth, requireMatrix('monitoring', 'lihat', 'KE
     bebanPemeriksa: (req.user.peran === 'PK' ? pkRows.filter(Boolean) : db.prepare("SELECT * FROM users WHERE peran='PK' AND aktif=1 ORDER BY nama").all())
       .filter(u => adalahPemeriksaAnev(u))
       .map(u => ({
-        pk_id: u.id, nama: u.nama, seksi: u.seksi, jabatan_label: labelJabatanPK(u),
+        pk_id: u.id, nama: u.nama, jabatan_label: labelJabatanPK(u),
         penugasanAktif: antreanScope.filter(r => Number(r.pemeriksa_id) === Number(u.id)).length,
       })).sort((a, b) => b.penugasanAktif - a.penugasanAktif || String(a.nama).localeCompare(String(b.nama), 'id')),
   };
@@ -23188,7 +23202,7 @@ app.get('/api/pengawasan', requireAuth, (req, res) => {
 // v1.55 — Pengawasan form tersendiri (keputusan Fayhsa 14 Des 2026
 // 21:32 WIB): untuk program PB/CB/CMB/Diversi dan lainnya, dibuat
 // di menu Pengawasan — bukan Assign Layanan wizard. Pencatatan
-// oleh PK pengawas / Bagian Registrasi / Kasubsi Bimbingan Klien /
+// oleh PK pengawas / Bagian Registrasi / Kasubsi Bimbingan Kemasyarakatan /
 // Admin TU; Kepala baca-saja. Status turunan 5 langkah.
 const PROGRAM_PENGAWASAN_V155 = ['PB', 'CB', 'CMB', 'DIVERSI', 'ASIMILASI',
   'PENGAWASAN', 'KERJA_SOSIAL', 'AFTER_CARE', 'LAINNYA'];
@@ -23197,7 +23211,7 @@ app.post('/api/pengawasan', requireAuth, (req, res) => {
     return res.status(403).json({ error: 'Kepala hanya melihat — pengawasan dicatat PK pengawas / Bagian Registrasi.' });
   }
   if (!['PK', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASI', 'ADMIN_TU'].includes(req.user.peran)) {
-    return res.status(403).json({ error: 'Pengawasan dicatat PK pengawas, Bagian Registrasi, Kasubsi Bimbingan Klien, atau Admin TU.' });
+    return res.status(403).json({ error: 'Pengawasan dicatat PK pengawas, Bagian Registrasi, Kasubsi Bimbingan Kemasyarakatan, atau Admin TU.' });
   }
   const b = req.body || {};
   const kurang = wajibKurang(b, [['klien_id', 'Klien', 'pilih'],

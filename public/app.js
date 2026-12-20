@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.31';
+const APP_VERSION = 'v2.33';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -1412,7 +1412,7 @@ function renderProfilModal() {
     `<div class="profile-head" style="margin-bottom:12px">
       <div>${fotoBesar}</div>
       <div class="grow"><h2 style="margin:0">${esc(m.nama || '-')}</h2>
-        <div class="meta">${esc(m.peran_label || m.peran || '-')}${m.seksi ? ' • ' + esc(seksiLabel(m.seksi)) : ''}</div>
+        <div class="meta">${esc(m.peran_label || m.peran || '-')}${m.seksi && m.peran !== 'PK' ? ' • ' + esc(seksiLabel(m.seksi)) : ''}</div>
         <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
           <label class="ghost sm" style="cursor:pointer;display:inline-flex;align-items:center;padding:6px 12px;border:1px solid var(--line);border-radius:999px">${m.foto_url ? 'Ganti Foto' : 'Unggah Foto'}<input type="file" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="unggahFotoProfil(this)"></label>
           ${m.foto_url ? '<button type="button" class="ghost sm" onclick="hapusFotoProfil()">Hapus Foto</button>' : ''}
@@ -1424,7 +1424,7 @@ function renderProfilModal() {
       <dt>Nama</dt><dd><b>${esc(m.nama || '-')}</b></dd>
       <dt>NIP</dt><dd>${esc(m.nip || '-')}</dd>
       <dt>Peran</dt><dd>${esc(m.peran_label || m.peran || '-')}</dd>
-      <dt>Seksi</dt><dd>${esc(seksiLabel(m.seksi) || '-')}</dd>
+      ${m.peran === 'PK' ? '' : `<dt>Seksi</dt><dd>${esc(seksiLabel(m.seksi) || '-')}</dd>`}
       ${m.jabatan_fungsional_label && m.jabatan_fungsional_label !== m.jabatan ? `<dt>Jabatan fungsional</dt><dd>${esc(m.jabatan_fungsional_label)}</dd>` : ''}
       ${m.pangkat_golongan ? `<dt>Pangkat/Golongan</dt><dd>${esc(m.pangkat_golongan)}</dd>` : ''}
       ${m.jabatan ? `<dt>Jabatan</dt><dd>${esc(m.jabatan)}</dd>` : ''}
@@ -2287,8 +2287,8 @@ function navItems() {
     // Admin TU (bukan modul matriks hak akses — gerbang peran di
     // sini + API 403 untuk peran lain termasuk Kepala).
     ['audit-log', 'Audit Log', 'doc', 'Administrasi', ['ADMIN_TU']],
-    // v2.31 — Kritik & Saran semua peran; pengelolaan hanya Admin TU
-    // (bukan modul matriks hak akses — gerbang peran di sini + API).
+    // v2.31/v2.32 — Kritik & Saran pengirim semua peran SELAIN
+    // Admin TU; Admin hanya mengelola (lantai di navItems + API).
     ['kritik-saran', 'Kritik & Saran', 'chat', 'Administrasi'],
     ['kelola-kritik', 'Kelola Kritik & Saran', 'chat', 'Administrasi', ['ADMIN_TU']],
   ];
@@ -2310,6 +2310,14 @@ function navItems() {
       if (!bisaLihatReferensi()) return false;
       const mRef = hakLihat(k);
       return mRef !== null ? mRef : true;
+    }
+    // v2.32 — lantai Kritik & Saran pengirim: Admin TU hanya
+    // mengelola, tidak pernah melihat menu/form pengirim walau
+    // matriks lama memberi lihat.
+    if (k === 'kritik-saran') {
+      if (ME && ME.peran === 'ADMIN_TU') return false;
+      const mKritik = hakLihat(k);
+      return mKritik !== null ? mKritik : true;
     }
     const m = hakLihat(k);
     if (m !== null) return m;
@@ -2392,7 +2400,7 @@ async function start(dariLogin) {
   const bannerSim = document.getElementById('modeSimulasiBanner');
   if (bannerSim) bannerSim.classList.toggle('hidden', !modeSimulasi());
   $('#userInfo').textContent = ME.nama;
-  $('#userRole').textContent = ME.peran_label + ' • ' + seksiLabel(ME.seksi);
+  $('#userRole').textContent = ME.peran === 'PK' ? (ME.jabatan_fungsional_label || ME.peran_label) : ME.peran_label + ' • ' + seksiLabel(ME.seksi);
   $('#topUser').textContent = ME.nama;
   pasangAvatarSaya(); // v1.64 foto profil / inisial di sidebar + topbar
   // v1.7 — matriks hak akses dimuat dulu supaya menu dirender sesuai hak user.
@@ -3337,7 +3345,7 @@ async function showIsi(view, arg, opts) {
   // v1.59 — alamat hash menu admin tidak membuka menu di luar hak
   // peran (PK mengetik #/users dst. diarahkan ke Beranda; API-nya
   // sendiri tetap 403 di server).
-  if (ME && ['users', 'hak-akses', 'fungsi', 'admin-fonnte', 'arsip', 'audit-log', 'kelola-kritik'].includes(view)
+  if (ME && ['users', 'hak-akses', 'fungsi', 'admin-fonnte', 'arsip', 'audit-log', 'kelola-kritik', 'kritik-saran'].includes(view)
     && !navItems().some(([k]) => k === view)) {
     toast('Menu itu di luar hak akses peran Anda.', 'err');
     if (view !== 'dashboard') return show('dashboard');
@@ -3571,7 +3579,7 @@ async function renderDashboard(v) {
   v.innerHTML = `
   <div class="card dash-hero anim-in-1">
     <div class="card-head"><div><h2>Selamat ${new Date().getHours() < 11 ? 'pagi' : new Date().getHours() < 15 ? 'siang' : new Date().getHours() < 19 ? 'sore' : 'malam'}, ${esc(ME.nama.split(' ')[0])} 👋</h2>
-    <p class="muted" style="margin:0">Anda masuk sebagai <b>${esc(ME.peran_label)}</b> • Seksi ${esc(ME.seksi)}. ${cakupanTeks}</p></div>
+    <p class="muted" style="margin:0">Anda masuk sebagai <b>${esc(ME.peran_label)}</b>${ME.peran === 'PK' ? '' : ' • Seksi ' + esc(ME.seksi)}. ${cakupanTeks}</p></div>
     ${bisaBagianRegistrasi() ? `<button class="gold" onclick="show('registrasi-wizard', {fresh:true})" title="Wizard Registrasi: data klien, penjamin, assign layanan, penunjukan PK">+ Registrasi Baru</button>` : ''}</div>
     <div class="grid" style="margin-top:14px">
       <div class="stat clickable" role="button" tabindex="0" onclick="bukaKlienKeaktifan('')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();bukaKlienKeaktifan('')}"><b data-count="${klienBerjalanDash}">0</b><span class="stat-label">${labelKlien}</span><div class="stat-sub">${(d.klienAktif != null && d.klienBelumAktif != null) ? `Aktif Bimbingan: ${d.klienAktif} • Belum Aktif Bimbingan: ${d.klienBelumAktif}${d.klienLitmasSaja != null ? ` • Litmas Saja: ${d.klienLitmasSaja}` : ''}` : 'Rincian di menu Klien'}</div><div class="stat-sub"><button class="linklike" onclick="event.stopPropagation();bukaKlienArsip()">Arsip Berakhir: ${klienArsipDash}${d.klienBebasMurni != null ? ` (termasuk Bebas Murni: ${d.klienBebasMurni})` : ''}</button> • Total termasuk arsip: ${d.totalKlien}</div>${(d.klienAktifTerverifikasi != null) ? `<div class="stat-sub">Aktif Bimbingan terverifikasi: ${d.klienAktifTerverifikasi}</div>` : ''}${(d.residivisData != null && d.residivisGanda != null) ? `<div class="stat-sub">Residivis (data): ${d.residivisData} • Berakhir lalu dibimbing lagi: ${d.residivisGanda}</div>` : ''}</div>
@@ -4017,7 +4025,7 @@ async function renderKlien(v) {
       <select onchange="klienFilterChange('kategori', this.value)"><option value="">Dewasa &amp; Anak</option><option ${KLIEN_FILTER.kategori === 'Dewasa' ? 'selected' : ''}>Dewasa</option><option ${KLIEN_FILTER.kategori === 'Anak' ? 'selected' : ''}>Anak</option></select>
       <select onchange="klienFilterChange('keaktifan', this.value)" title="Klien berjalan = tanpa arsip Berakhir. Aktif Bimbingan = pembimbingan berjalan. Belum Aktif Bimbingan = Litmas reintegrasi, belum pernah pembimbingan. Arsip Berakhir = pernah pembimbingan lalu berakhir, atau bebas murni — riwayat tetap bisa dilihat. Litmas Saja = Litmas non-reintegrasi."><option value="">Klien berjalan (tanpa arsip)</option><option value="aktif" ${KLIEN_FILTER.keaktifan === 'aktif' ? 'selected' : ''}>Aktif Bimbingan</option><option value="belum_aktif" ${KLIEN_FILTER.keaktifan === 'belum_aktif' ? 'selected' : ''}>Belum Aktif Bimbingan</option><option value="litmas_saja" ${KLIEN_FILTER.keaktifan === 'litmas_saja' ? 'selected' : ''}>Litmas Saja</option><option value="arsip" ${KLIEN_FILTER.keaktifan === 'arsip' || KLIEN_FILTER.keaktifan === 'berakhir' ? 'selected' : ''}>Arsip Berakhir</option><option value="semua" ${KLIEN_FILTER.keaktifan === 'semua' ? 'selected' : ''}>Semua termasuk arsip</option></select>
       <select onchange="klienFilterChange('kecamatan', this.value)"><option value="">Semua kecamatan</option>${(REFS.kecamatan || []).map(x => `<option value="${x.id}" ${String(KLIEN_FILTER.kecamatan) === String(x.id) ? 'selected' : ''}>${esc(x.nama)}</option>`).join('')}</select>
-      ${ME && ME.peran === 'PK' ? '' : `<select onchange="klienFilterChange('pk', this.value)"><option value="">Semua PK</option>${PKLIST.filter(p => !ME || ME.peran === 'KEPALA' || ME.peran === 'ADMIN_TU' || !p.seksi || p.seksi === ME.seksi).map(p => `<option value="${p.id}" ${String(KLIEN_FILTER.pk) === String(p.id) ? 'selected' : ''}>${esc(p.nama)}</option>`).join('')}</select>`}
+      ${ME && ME.peran === 'PK' ? '' : `<select onchange="klienFilterChange('pk', this.value)"><option value="">Semua PK</option>${PKLIST.map(p => `<option value="${p.id}" ${String(KLIEN_FILTER.pk) === String(p.id) ? 'selected' : ''}>${esc(p.nama)}</option>`).join('')}</select>`}
       ${bisaLihatPkKosong() ? `<label class="chk" title="Hanya klien impor yang PK-nya masih kosong"><input type="checkbox" ${KLIEN_FILTER.pk_kosong ? 'checked' : ''} onchange="klienFilterChange('pk_kosong', this.checked ? '1' : '')"> PK kosong</label>` : ''}
       <label class="chk" title="Klien Aktif Bimbingan yang masa bimbingannya berakhir dalam 30 hari"><input type="checkbox" ${KLIEN_FILTER.akhir_30 ? 'checked' : ''} onchange="klienFilterChange('akhir_30', this.checked ? '1' : '')"> Berakhir 30 hari</label>
       <label class="chk" title="Klien Aktif Bimbingan tanpa tanggal mulai pembimbingan"><input type="checkbox" ${KLIEN_FILTER.tanpa_tgl_mulai ? 'checked' : ''} onchange="klienFilterChange('tanpa_tgl_mulai', this.checked ? '1' : '')"> Tanpa tanggal mulai</label>
@@ -5978,6 +5986,11 @@ function ksKartuHTML(m, untukAdmin) {
   </div>`;
 }
 async function renderKritikSaran(v) {
+  // v2.32 — Admin TU hanya mengelola, tidak mengirim masukan.
+  if (ME && ME.peran === 'ADMIN_TU') {
+    v.innerHTML = '<div class="alert">Admin TU hanya mengelola Kritik &amp; Saran lewat menu Kelola Kritik &amp; Saran.</div>';
+    return;
+  }
   let d;
   try { d = await api('/api/kritik-saran/saya'); }
   catch (e) { v.innerHTML = `<div class="alert">Gagal memuat Kritik &amp; Saran: ${esc(e.message)}</div>`; return; }
@@ -6537,11 +6550,11 @@ async function afKirimUlang(id) {
 /* ---------- Manajemen User ---------- */
 const PERAN_INFO = {
   KEPALA: { label: 'Kepala Bapas', desc: 'Pimpinan Bapas — memutus Sidang TPP, menandatangani surat, melihat semua data.' },
-  KASI: { label: 'Kasi Bimbingan Klien', desc: 'Mengawasi Litmas, sidang & bimbingan satu seksi (Dewasa/Anak).' },
+  KASI: { label: 'Kasi Bimbingan Klien', desc: 'Seksi Bimbingan Klien Dewasa (BKD) atau Anak (BKA); membawahi Kasubsi Registrasi, Bimbingan Kemasyarakatan & Bimbingan Kerja.' },
   KASUBSI_REGISTRASI: { label: 'Kasubsi Registrasi', desc: 'Menerima & memverifikasi registrasi klien baru.' },
-  KASUBSI_BIMKEMAS: { label: 'Kasubsi Bimbingan Klien', desc: 'Pembimbingan, pengawasan, izin & kelompok layanan.' },
+  KASUBSI_BIMKEMAS: { label: 'Kasubsi Bimbingan Kemasyarakatan', desc: 'Pembimbingan, pengawasan, izin & kelompok layanan.' },
   KASUBSI_BIMKER: { label: 'Kasubsi Bimbingan Kerja', desc: 'Asesmen kerja, program & penempatan mitra kerja sosial.' },
-  PK: { label: 'Pembimbing Kemasyarakatan (PK)', desc: 'Membuat Litmas, mendampingi & membimbing klien — hanya melihat beban kasus sendiri.' },
+  PK: { label: 'Pembimbing Kemasyarakatan (PK)', desc: 'Membuat Litmas, mendampingi & membimbing klien Anak dan Dewasa — hanya melihat beban kasus sendiri.' },
   ADMIN_TU: { label: 'Admin TU', desc: 'Mengelola user, data referensi & hak akses. Satu-satunya yang boleh mengubah hak akses.' },
 };
 const PERAN_BADGE = { KEPALA: 'gold', KASI: 'info', KASUBSI_REGISTRASI: 'violet', KASUBSI_BIMKEMAS: 'violet', KASUBSI_BIMKER: 'violet', PK: '', ADMIN_TU: 'danger' };
@@ -6587,7 +6600,7 @@ function renderUsersList() {
     <td>${u.pangkat_golongan ? esc(u.pangkat_golongan) : '<span class="muted">—</span>'}</td>
     <td>${u.jabatan ? esc(u.jabatan) : '<span class="muted">—</span>'}</td>
     <td>${u.bagian ? esc(u.bagian) : '<span class="muted">—</span>'}</td>
-    <td>${peranBadge(u)}</td><td><div class="info-chips" style="margin-top:0">${(u.fungsi || []).map(fungsiChipHTML).join('') || '<span class="muted small">—</span>'}</div></td><td>${esc(seksiLabel(u.seksi))}</td>
+    <td>${peranBadge(u)}</td><td><div class="info-chips" style="margin-top:0">${(u.fungsi || []).map(fungsiChipHTML).join('') || '<span class="muted small">—</span>'}</div></td><td>${u.peran === 'PK' ? '<span class="muted">—</span>' : esc(seksiLabel(u.seksi))}</td>
     <td>${u.aktif ? '<span class="badge"><span class="dot"></span>Aktif</span>' : '<span class="badge danger">Nonaktif</span>'} ${u.must_change_password ? '<span class="badge warn">Wajib ganti password</span>' : ''}</td>
     ${bisaUbah ? `<td style="white-space:nowrap">
       <button class="ghost sm" onclick="openUserEditor(${u.id})">Ubah</button>
@@ -6630,11 +6643,11 @@ function userFormModalHTML(u) {
       <div><label>Unit Kerja</label><input id="uBagian" list="dl-bagian" value="${esc(u ? (u.bagian || '') : '')}" placeholder="Pilih atau ketik unit kerja"></div>
       <div><label>No. HP (WhatsApp)</label><input id="uNoTelp" type="tel" inputmode="tel" data-no-hp value="${esc(u ? (u.no_telp || '') : '')}" placeholder="cth: 0812xxxxxxxx"></div>
       <div><label>Email Google</label><input id="uEmailGoogle" value="${esc(u ? (u.email_google || '') : '')}" placeholder="cth: nama@gmail.com"></div>
-      <div><label>Seksi</label><select id="uSeksi">${['UMUM', 'BKD', 'BKA'].map(x => `<option value="${x}" ${(u ? u.seksi : 'UMUM') === x ? 'selected' : ''}>${SEKSI_LABEL[x]}</option>`).join('')}</select></div>
+      <div><label>Seksi (pejabat; PK tidak dibedakan Anak/Dewasa)</label><select id="uSeksi">${['UMUM', 'BKD', 'BKA'].map(x => `<option value="${x}" ${(u ? u.seksi : 'UMUM') === x ? 'selected' : ''}>${SEKSI_LABEL[x]}</option>`).join('')}</select></div>
       <div><label>Jenjang PK (khusus PK)</label><select id="uJabatan"><option value="">— Pembimbing Kemasyarakatan Ahli Pertama (bawaan) —</option>${['PK_PERTAMA', 'PK_MUDA', 'PK_MADYA', 'PK_UTAMA'].map(j => `<option value="${j}" ${u && u.jabatan_fungsional === j ? 'selected' : ''}>${JABATAN_LABEL_FE[j]}</option>`).join('')}</select></div>
       ${baru ? '' : `<div><label>Status</label><select id="uAktif"><option value="1" ${u.aktif ? 'selected' : ''}>Aktif</option><option value="0" ${!u.aktif ? 'selected' : ''} ${kunciPeran ? 'disabled' : ''}>Nonaktif</option></select></div>`}
     </div>
-    <p class="hint">Peran PK: jabatan otomatis mengikuti Jenjang PK. HP untuk WhatsApp, email Google untuk draft sprint.</p>
+    <p class="hint">Peran PK: jabatan otomatis mengikuti Jenjang PK; semua PK bisa tugas Anak dan Dewasa, seksi tidak dipakai untuk PK. HP untuk WhatsApp, email Google untuk draft sprint.</p>
     <label style="margin-top:10px">Peran (Hak Akses menu) <span class="req">*</span></label>
     <div class="role-grid">${Object.entries(PERAN_INFO).map(([k, x]) => `<label class="role-card${kunciPeran ? ' disabled' : ''}"><input type="radio" name="uPeran" value="${k}" ${peranAwal === k ? 'checked' : ''} ${kunciPeran ? 'disabled' : ''}><b>${x.label}</b><span>${x.desc}</span></label>`).join('')}</div>
     ${kunciPeran ? '<p class="hint">Peran dan status tidak bisa diubah di sini: ' + (saya ? 'ini akun Anda sendiri.' : 'ini satu-satunya Admin TU aktif — tambah Admin TU lain dulu.') + '</p>' : ''}
@@ -7121,7 +7134,7 @@ async function loadAnevAssignBox(litmasId) {
     el.innerHTML = `<div class="form" style="margin-top:10px">
       <div class="row"><label>Pilih pemeriksa Anev (Pembimbing Kemasyarakatan Ahli Muda/Ahli Madya)<select id="mAnevCalon">
         <option value="">— Pilih pemeriksa —</option>
-        ${(d.calon || []).map(c => `<option value="${c.id}" ${pen && Number(pen.pemeriksa_id) === Number(c.id) ? 'selected' : ''}>${esc(c.nama)} — ${esc(c.jabatan_label || '')} • Seksi ${esc(c.seksi)}</option>`).join('')}
+        ${(d.calon || []).map(c => `<option value="${c.id}" ${pen && Number(pen.pemeriksa_id) === Number(c.id) ? 'selected' : ''}>${esc(c.nama)} — ${esc(c.jabatan_label || '')}</option>`).join('')}
       </select></label></div>
       ${(d.calon || []).length ? '' : `<p class="muted small">${pesanCalonAnevKosong(d)}</p>`}
       ${pen ? `<p class="muted small">Ditugaskan ke <b>${esc(pen.pemeriksa_nama || '—')}</b> (${fmtTgl(pen.tgl_ditugaskan)})${pen.diterima_pada ? ' — sudah diklaim/diterima, hanya pemeriksa itu yang boleh memutuskan (hasil mutlak).' : ' — menunggu pemeriksa mengklaim/menerima.'}</p>` : '<p class="muted small">Belum ada pemeriksa — pilih di sini, atau pemeriksa mengambil dari antrean Menunggu pemeriksa.</p>'}
@@ -9655,11 +9668,9 @@ async function regWizAssignLayanan(selesaikan) {
 }
 /* --- Penunjukan PK di langkah Assign Layanan (v1.68) --- */
 function regWizPkOptions() {
-  const kat = REGW.klien && REGW.klien.kategori;
-  const seksi = kat === 'Anak' ? 'BKA' : kat === 'Dewasa' ? 'BKD' : '';
-  let list = PKLIST;
-  if (seksi) { const f = PKLIST.filter(p => p.seksi === seksi); if (f.length) list = f; }
-  return `<option value="">— Pilih PK —</option>` + list.map(p => `<option value="${p.id}" ${String(REGW.pkId) === String(p.id) ? 'selected' : ''}>${esc(p.nama)} (${esc(seksiLabel(p.seksi))})</option>`).join('');
+  // v2.33 — semua PK sama, bisa tugas Anak maupun Dewasa:
+  // daftar penunjukan tidak disaring kategori klien/seksi.
+  return `<option value="">— Pilih PK —</option>` + PKLIST.map(p => `<option value="${p.id}" ${String(REGW.pkId) === String(p.id) ? 'selected' : ''}>${esc(p.nama)}${p.jabatan_label ? ' (' + esc(p.jabatan_label) + ')' : ''}</option>`).join('');
 }
 function regWizJenisTugasOtomatis() {
   const lt = REGW.layananTerakhir;
@@ -9704,7 +9715,7 @@ function regWizPenunjukanHTML(jenisTerpilih) {
   const jt = REGW.jenisTugas || (lt ? regWizJenisTugasOtomatis() : (jenisTerpilih ? 'Tindaklanjuti ' + jenisTerpilih : ''));
   const ds = REGW.deskripsiTugas || regWizDeskripsiOtomatis();
   const dl = REGW.deadlineTugas || (lt && lt.deadline) || tambahHariKerja(todayISO(0), 7);
-  return `<p class="muted">Kategori: <b>${esc(k.kategori)}</b> — PK seksi ${k.kategori === 'Anak' ? 'Anak' : 'Dewasa'}.</p>
+  return `<p class="muted">Kategori klien: <b>${esc(k.kategori)}</b> — semua PK dapat ditunjuk untuk klien Anak maupun Dewasa.</p>
   <div class="form-grid">
     <div class="full"><label>PK — Penunjukan PK <span class="req">*</span></label><select id="wTugasPk" onchange="REGW.pkId=this.value">${regWizPkOptions()}</select></div>
     <div class="full"><label>Jenis tugas <span class="req">*</span></label><input id="wTugasJenis" value="${esc(jt)}" oninput="REGW.jenisTugas=this.value"></div>
@@ -10199,7 +10210,7 @@ function openAlihPkKlienModal() {
     `<form id="alihPkForm" onsubmit="event.preventDefault(); submitAlihPkKlien()">
       <p class="muted small">Klien: <b>${esc(k.nama || '-')}</b> • PK saat ini: <b>${esc(pkLama.nama || 'belum ada')}</b></p>
       <label>PK pengganti <span class="req">*</span></label>
-      <select id="mAlihPkBaru" required><option value="">— Pilih PK pengganti —</option>${pilihan.map(p => `<option value="${p.id}">${esc(p.nama)} (${esc(seksiLabel(p.seksi))})</option>`).join('')}</select>
+      <select id="mAlihPkBaru" required><option value="">— Pilih PK pengganti —</option>${pilihan.map(p => `<option value="${p.id}">${esc(p.nama)}${p.jabatan_label ? ' (' + esc(p.jabatan_label) + ')' : ''}</option>`).join('')}</select>
       <label>Alasan pengalihan <span class="req">*</span></label>
       <textarea id="mAlihPkAlasan" rows="3" placeholder="cth: PK pindah kantor / cuti / penyesuaian beban kerja" required></textarea>
       <p class="hint">Caseload dan tugas yang masih berjalan pindah ke PK pengganti; riwayat alih tercatat di profil ini.</p>
@@ -10225,7 +10236,7 @@ function openAlihTugasModal(id) {
   openModal('Alih Penunjukan PK — ' + (t.jenis_tugas || ''),
     `<form id="alihForm" onsubmit="event.preventDefault(); submitAlihTugas(${t.id})">
       <p class="muted small">Klien: <b>${esc(t.klien_nama || '-')}</b> • PK saat ini: <b>${esc(t.pk_nama || '-')}</b> • Alih resmi memperbarui semua salinan sekaligus.</p>
-      <label>PK baru <span class="req">*</span></label><select id="mAlihPk" required><option value="">— Pilih PK baru —</option>${PKLIST.filter(p => String(p.id) !== String(t.pk_id)).map(p => `<option value="${p.id}">${esc(p.nama)} (${esc(seksiLabel(p.seksi))})</option>`).join('')}</select>
+      <label>PK baru <span class="req">*</span></label><select id="mAlihPk" required><option value="">— Pilih PK baru —</option>${PKLIST.filter(p => String(p.id) !== String(t.pk_id)).map(p => `<option value="${p.id}">${esc(p.nama)}${p.jabatan_label ? ' (' + esc(p.jabatan_label) + ')' : ''}</option>`).join('')}</select>
       <label>Alasan pengalihan <span class="req">*</span></label><textarea id="mAlihAlasan" rows="3" placeholder="Alasan pengalihan tugas…" required></textarea>
     </form>`,
     `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('alihForm').requestSubmit()">Alihkan Tugas</button>`);
@@ -11017,7 +11028,7 @@ async function renderMonitoring(v) {
   </div>
   <div class="card anim-in-4"><h3>Beban per PK</h3>
     ${(m.perPK || []).length ? `<div class="table-wrap"><table><thead><tr><th>PK</th><th>Alur aktif</th><th>Litmas ≤7 hari</th><th>Litmas lewat</th><th>Menunggu anev</th><th>Diperiksa</th><th>Perlu perbaikan</th><th>Layak Sidang bln ini</th><th>Memeriksa</th><th>Menunggu sidang</th><th>Selesai bln ini</th></tr></thead><tbody>
-    ${(m.perPK || []).map(p => `<tr><td><b>${esc(p.nama)}</b><br><span class="muted small">${esc(seksiLabel(p.seksi))} • ${esc(p.jabatan_label)}${p.adalah_pemeriksa_anev ? ' • Pemeriksa anev' : ''}</span></td><td><b>${p.aktif}</b></td><td>${p.litmasTenggat}</td><td>${p.litmasLewat ? `<span class="badge danger">${p.litmasLewat}</span>` : '0'}</td><td>${p.menungguAnev}</td><td>${p.anevDiperiksa || 0}</td><td>${p.anevPerluPerbaikan ? `<span class="badge danger">${p.anevPerluPerbaikan}</span>` : '0'}</td><td>${p.anevLolosBulanIni || 0}</td><td>${p.anevMemeriksa || 0}</td><td>${p.menungguSidang}</td><td>${p.selesaiBulan}</td></tr>`).join('')}
+    ${(m.perPK || []).map(p => `<tr><td><b>${esc(p.nama)}</b><br><span class="muted small">${esc(p.jabatan_label)}${p.adalah_pemeriksa_anev ? ' • Pemeriksa anev' : ''}</span></td><td><b>${p.aktif}</b></td><td>${p.litmasTenggat}</td><td>${p.litmasLewat ? `<span class="badge danger">${p.litmasLewat}</span>` : '0'}</td><td>${p.menungguAnev}</td><td>${p.anevDiperiksa || 0}</td><td>${p.anevPerluPerbaikan ? `<span class="badge danger">${p.anevPerluPerbaikan}</span>` : '0'}</td><td>${p.anevLolosBulanIni || 0}</td><td>${p.anevMemeriksa || 0}</td><td>${p.menungguSidang}</td><td>${p.selesaiBulan}</td></tr>`).join('')}
     </tbody></table></div>` : '<p class="muted">Belum ada PK aktif.</p>'}
   </div>
   <div class="card anim-in-5"><div class="card-head"><div><h3>Layanan Terpantau</h3></div>

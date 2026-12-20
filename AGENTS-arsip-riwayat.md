@@ -7603,6 +7603,47 @@ sedang tidak tersedia".
   menanggapi di Kelola Kritik & Saran, pengirim menerima
   email + WhatsApp.
 
+## Definisi v2.32 — Admin hanya mengelola Kritik & Saran
+Koreksi Fayhsa 20 Des 2026: akun ADMIN_TU tidak melihat menu/
+form Kritik & Saran pengirim (lantai navItems mengalahkan
+matriks lama, alamat hash langsung diarahkan Beranda, render
+pengirim menolak Admin) dan server menolak POST
+`/api/kritik-saran` serta GET `/api/kritik-saran/saya` dari
+ADMIN_TU dengan 403. Admin tetap melihat Kelola Kritik &
+Saran + lencana Baru dan bisa saring/status/tanggapan.
+Peran lain tetap bisa kirim + Masukan Saya, tidak bisa
+mengelola. `APP_VERSION` v2.31 -> v2.32; kunci versi test
+lama disesuaikan. Uji: `node tools/test-v232.mjs` + regresi
+v2.31. Cek sesudah pull+restart: kaki kartu v2.32, akun
+Admin TU tanpa menu Kritik & Saran pengirim, akun PK tetap
+bisa kirim.
+
+## Definisi v2.33 — Semua PK sama, tanpa beda Anak/Dewasa
+Aturan Fayhsa 20 Des 2026: semua PK tidak ada beda, bisa
+melaksanakan tugas untuk Anak dan Dewasa, tidak dibedakan
+PK Anak/PK Dewasa. Sapuan seluruh aplikasi: picker
+penunjukan PK Wizard Registrasi tidak lagi disaring seksi
+klien (sebelumnya BKA/BKD) dan labelnya jenjang, teks
+penunjukan tidak menyebut PK seksi Anak/Dewasa, picker
+Alih PK + laporan per PK + calon anev tanpa label seksi,
+filter PK daftar klien semua PK, `/api/pk-list` dan payload
+per-PK/calon anev tanpa field seksi, Profil Saya/header/
+Beranda/manajemen user tidak menampilkan seksi untuk PK,
+akun PK dibuat/diubah tersimpan seksi UMUM, akun contoh
+"PK Anak" menjadi "PK Contoh" (username seed pk_contoh,
+nama contoh lama diganti tampilannya saja). Struktur Seksi ditegaskan: Kasi BKD dan Kasi BKA
+masing-masing membawahi Kasubsi Registrasi, Kasubsi
+Bimbingan Kemasyarakatan (label lama Kasubsi Bimbingan
+Klien dibetulkan), dan Kasubsi Bimbingan Kerja; kategori
+klien Anak/Dewasa
+tetap sebagai klien/layanan. Field lama `users.seksi` PK
+tidak dihapus: riwayat, berhenti dipakai membatasi/
+menampilkan. `APP_VERSION` v2.32 -> v2.33; kunci versi test
+lama disesuaikan. Uji: `node tools/test-v233.mjs` + regresi
+v2.32. Cek sesudah pull+restart: kaki kartu v2.33, picker
+penunjukan menampilkan semua PK untuk klien Anak maupun
+Dewasa tanpa label seksi.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

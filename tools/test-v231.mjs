@@ -39,14 +39,14 @@ for (const f of ['public/app.js', 'server.js', 'lib/email-resend.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v2.31',
+cek('APP_VERSION tepat satu definisi = v2.32',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.31';"));
-cek('definisi v2.31 di arsip sesudah v2.30, sebelum Sebelum push',
+  && app.includes("const APP_VERSION = 'v2.33';"));
+cek('definisi v2.31 di arsip sesudah v2.30, sebelum v2.32',
   arsip.indexOf('## Definisi v2.31') > arsip.indexOf('## Definisi v2.30')
-  && arsip.indexOf('## Definisi v2.31') < arsip.indexOf('## Sebelum push'));
+  && arsip.indexOf('## Definisi v2.31') < arsip.indexOf('## Definisi v2.32'));
 cek('aturan hidup AGENTS: kritik v2.31 + Admin tanpa notifikasi baru',
-  agents.includes('Kritik & Saran user (v2.31)')
+  agents.includes('Kritik & Saran user (v2.31, koreksi v2.32)')
   && agents.includes('Admin tidak menerima notifikasi masukan baru'));
 cek('tanpa dependensi baru (9 dependensi existing)',
   Object.keys(pkg.dependencies).length === 9);

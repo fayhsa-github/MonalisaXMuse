@@ -59,7 +59,7 @@ Akun awal (wajib ganti password saat login pertama):
 | `kasi_bkd` | `kasi123` | Kasi BKD |
 | `kasubsi_reg` | `reg123` | Kasubsi Registrasi |
 | `fayhsa` | `fayhsa123` | PK (Fayhsa) |
-| `pk_anak` | `pk123` | PK Anak |
+| `pk_contoh` | `pk123` | PK Contoh |
 
 > ⚠️ Segera ganti semua password awal setelah instalasi, terutama `admin`.
 > Sejak v1.13 login memakai **NIP** — akun awal di atas belum punya NIP, jadi login
