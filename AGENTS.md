@@ -407,6 +407,23 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   ini saja, cache 60 detik; endpoint lain tetap butuh
   login tanpa CORS longgar.
 
+- **Email otomatis Resend (v2.30)**: Monalisa mengirim email
+  dari domain Fayhsa (`monalisa@elbar.my.id` bawaan, nama
+  pengirim bawaan Monalisa Bapas Jakarta Barat) lewat Resend.
+  Pengaturan hanya Admin TU di kartu Email Otomatis menu Admin
+  Fonnte: API key server-side di tabel pengaturan, tampil
+  tersamar seperti token Fonnte (tidak pernah utuh di UI/log/
+  audit), alamat + nama pengirim, saklar aktif/nonaktif
+  (bawaan aktif sesudah API key diisi), tombol Kirim Email Uji
+  + log pengiriman. Pemakaian pertama: email penunjukan/alih
+  PK mendampingi WhatsApp di titik pemicu yang sama (ringkasan
+  tugas + tautan sprint bila ada; tanpa alamat/telp penjamin,
+  agama, perkara, pidana; tidak ke klien/penjamin), ke email
+  umum PK (cadangan email Google). Tanpa API key / saklar mati /
+  PK tanpa email: tercatat DILEWATI di email_log, penunjukan +
+  WhatsApp tetap jalan, kegagalan email tidak menggagalkan
+  alur utama. Backup DB memuat API key = rahasia.
+
 ## Tampilan & loading
 
 - UI Bahasa Indonesia, navy `#0B1F3A` + emas `#C9A227`, gaya

@@ -40,6 +40,10 @@ const Papa = require('papaparse');
 // (FONNTE_TOKEN tetap cadangan). Tanpa token fitur nonaktif dan tidak
 // ada panggilan keluar. Token tidak pernah dikirim utuh ke browser/log.
 const fonnte = require('./lib/fonnte');
+// v2.30 — email otomatis Resend (domain elbar.my.id): API key
+// server-side di tabel pengaturan, tampil tersamar, hanya Admin TU
+// mengelola; kegagalan tidak menggagalkan penunjukan PK.
+const emailResend = require('./lib/email-resend');
 // v2.25 — nomor HP paste WhatsApp dll disimpan kanonis
 // 62xxxxxxxxxx (satu helper normalisasiNoTelp lib/fonnte.js,
 // cermin persis di public/app.js). Nomor yang tidak valid
@@ -5996,7 +6000,7 @@ const AUDIT_MODUL_V187 = {
   users: 'User', 'hak-akses': 'Hak Akses', fungsi: 'Fungsi Tugas',
   profil: 'Profil Saya', 'change-password': 'Akun',
   ref: 'Referensi', 'ref-form': 'Referensi',
-  'admin-fonnte': 'Pengaturan', 'admin-sprint': 'Pengaturan',
+  'admin-fonnte': 'Pengaturan', 'admin-sprint': 'Pengaturan', 'admin-email': 'Pengaturan',
   arsip: 'Arsip Data', dokumen: 'Dokumen', import: 'Impor Data',
   perbaikan: 'Data Perlu Perbaikan', pendampingan: 'Pendampingan',
   pengawasan: 'Pengawasan', izin: 'Izin', bimker: 'Bimbingan Kerja',
@@ -6247,8 +6251,8 @@ function catatAuditMutasiV187(req, res, respons) {
   const sumber = klas.segmen[1] || '';
   let detail = '';
   if (sumber === 'change-password') detail = 'Password diganti (nilai tidak dicatat)';
-  else if ((sumber === 'admin-fonnte' || sumber === 'admin-sprint')
-      && (klas.segmen.includes('token') || klas.segmen.includes('pengaturan'))) {
+  else if ((sumber === 'admin-fonnte' || sumber === 'admin-sprint' || sumber === 'admin-email')
+      && (klas.segmen.includes('token') || klas.segmen.includes('pengaturan') || klas.segmen.includes('api-key'))) {
     detail = req.method === 'DELETE' ? 'Pengaturan/token dihapus (nilai tidak dicatat)'
       : 'Pengaturan/token diperbarui (nilai tidak dicatat)';
   } else if (sumber === 'users' && klas.segmen.includes('reset-password')) {
@@ -20160,10 +20164,17 @@ async function kirimPengingatPenunjukanSegar(o) {
   const data = dataPesanLitmas(litmas, pk);
   if (o.alihTugas) data.sprintUrl = sprintUrlBolehIkutAlih(litmas, o);
   const pesan = fonnte.renderPesanPenunjukan({ ...data, alihTugas: !!o.alihTugas });
-  return kirimDanCatatPengingat({
+  const logWa = await kirimDanCatatPengingat({
     jenis: o.alihTugas ? 'ALIH_TUGAS' : 'PENUNJUKAN',
     litmasId: litmas.id, tugasId: o.tugasId, pkId: pk.id, pesan,
   });
+  // v2.30 — email penunjukan mendampingi WhatsApp (bukan mengganti),
+  // titik pemicu yang sama sesudah tautan sprint final. Kegagalan/
+  // nonaktif/tanpa email PK tidak mengubah hasil WhatsApp/penunjukan.
+  try {
+    await kirimEmailPenunjukanSegarV230({ ...o, litmas, pk, data });
+  } catch (e) { console.log('v2.30 email penunjukan dilewati:', e.message); }
+  return logWa;
 }
 // Sapu tenggat: Litmas berjalan yang sisa hari kerjanya tepat 3 (H-3),
 // tepat 1 (H-1), atau tepat -1 (sekali lewat deadline, H+1 hari kerja).
@@ -21104,6 +21115,206 @@ app.post('/api/admin-sprint/log/:id/kirim-ulang', requireAuth, async (req, res) 
     ambilDocxSusulan: log.status === 'TERKIRIM' && !log.dokumen_id,
   });
   res.json({ ok: true, id: hasil ? hasil.id : null, status: hasil ? hasil.status : 'GAGAL', alasan: hasil ? hasil.alasan : null });
+});
+
+
+// ============ v2.30 — Email otomatis Resend (domain elbar.my.id) ============
+// Fayhsa 20 Des 2026: Monalisa kirim email otomatis pakai domain
+// sendiri lewat Resend. Pengaturan HANYA Admin TU (API key
+// server-side di tabel pengaturan, tampil tersamar seperti token
+// Fonnte, tidak pernah utuh di UI/log/audit; alamat pengirim
+// bawaan monalisa@elbar.my.id; nama pengirim bawaan Monalisa
+// Bapas Jakarta Barat; saklar aktif/nonaktif, bawaan aktif
+// sesudah API key diisi). Pemakaian pertama: email penunjukan PK
+// mendampingi WhatsApp di titik pemicu yang sama
+// (kirimPengingatPenunjukanSegar), ringkasan tugas + tautan sprint,
+// tanpa data penjamin/agama/perkara/pidana, tidak ke klien/penjamin.
+// Tanpa API key / saklar mati / PK tanpa email: tercatat DILEWATI
+// di email_log, alur utama tetap jalan seperti sekarang.
+try {
+  db.exec(`CREATE TABLE IF NOT EXISTS email_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    jenis TEXT NOT NULL,
+    litmas_id INTEGER,
+    tugas_id INTEGER,
+    pk_id INTEGER,
+    tujuan TEXT,
+    subjek TEXT,
+    status TEXT NOT NULL,
+    alasan TEXT,
+    resend_id TEXT,
+    respons TEXT,
+    created_at TEXT DEFAULT (datetime('now','localtime'))
+  )`);
+} catch (e) { console.log('v2.30 tabel email_log dilewati:', e.message); }
+const EMAIL_PENGIRIM_BAWAAN_V230 = 'monalisa@elbar.my.id';
+const EMAIL_NAMA_BAWAAN_V230 = 'Monalisa Bapas Jakarta Barat';
+function konfigurasiEmailV230() {
+  const apiKey = pengaturanNilai('resend_api_key');
+  const pengirim = emailResend.normalisasiEmail(pengaturanNilai('email_pengirim')) || EMAIL_PENGIRIM_BAWAAN_V230;
+  const namaPengirim = pengaturanNilai('email_nama_pengirim') || EMAIL_NAMA_BAWAAN_V230;
+  const saklarAktif = pengaturanNilai('email_aktif') !== '0';
+  return { apiKey, pengirim, namaPengirim, saklarAktif, aktif: !!(saklarAktif && apiKey) };
+}
+function ringkasanEmailV230() {
+  const k = konfigurasiEmailV230();
+  let diubahOleh = null, diubahPada = null;
+  try {
+    const r = db.prepare(`SELECT p.diubah_pada, u.nama AS diubah_nama FROM pengaturan p
+      LEFT JOIN users u ON u.id=p.diubah_oleh
+      WHERE p.kunci IN ('resend_api_key','email_pengirim','email_nama_pengirim','email_aktif')
+      ORDER BY p.diubah_pada DESC LIMIT 1`).get();
+    if (r) { diubahOleh = r.diubah_nama || null; diubahPada = r.diubah_pada || null; }
+  } catch (e) { /* abaikan — ringkasan tetap jalan */ }
+  return {
+    aktif: k.aktif,
+    saklar_aktif: k.saklarAktif,
+    api_key: { terpasang: !!k.apiKey, tersamar: emailResend.samarkanApiKey(k.apiKey) },
+    pengirim: k.pengirim,
+    nama_pengirim: k.namaPengirim,
+    diubah_oleh: diubahOleh,
+    diubah_pada: diubahPada,
+  };
+}
+function gerbangAdminEmailV230(req, res) {
+  if (req.user.peran !== 'ADMIN_TU') {
+    res.status(403).json({ error: 'Pengaturan email otomatis hanya untuk Admin TU' });
+    return false;
+  }
+  return true;
+}
+// Kirim + catat satu email. Tidak pernah melempar.
+async function kirimDanCatatEmailV230(o) {
+  try {
+    const k = konfigurasiEmailV230();
+    let hasil;
+    if (!k.saklarAktif) hasil = { ok: false, dilewati: true, alasan: 'Email otomatis nonaktif', respons: null };
+    else if (!k.apiKey) hasil = { ok: false, dilewati: true, alasan: 'Email otomatis belum aktif — API key belum diisi', respons: null };
+    else if (!emailResend.emailValid(o.ke)) hasil = { ok: false, dilewati: true, alasan: o.alasanTanpaEmail || 'Alamat email tujuan belum diisi atau tidak valid', respons: null };
+    else hasil = await emailResend.kirimEmailResend({
+      apiKey: k.apiKey, dariNama: k.namaPengirim, dariEmail: k.pengirim,
+      ke: o.ke, subjek: o.subjek, teks: o.teks, html: o.html,
+    });
+    const status = hasil.ok ? 'TERKIRIM' : (hasil.dilewati ? 'DILEWATI' : 'GAGAL');
+    const info = db.prepare(`INSERT INTO email_log
+      (jenis,litmas_id,tugas_id,pk_id,tujuan,subjek,status,alasan,resend_id,respons)
+      VALUES (?,?,?,?,?,?,?,?,?,?)`)
+      .run(o.jenis, sid(o.litmasId), sid(o.tugasId), sid(o.pkId),
+        emailResend.normalisasiEmail(o.ke), String(o.subjek || '').slice(0, 200),
+        status, hasil.alasan || null, hasil.resendId || null, hasil.respons || null);
+    return db.prepare('SELECT * FROM email_log WHERE id=?').get(info.lastInsertRowid);
+  } catch (e) {
+    console.log('v2.30 email gagal dicatat:', e.message);
+    return null;
+  }
+}
+// Email penunjukan/alih ke PK (email umum Profil Saya, cadangan
+// email Google). Dedupe penunjukan awal per tugas+PK supaya
+// pemicu ulang tidak mengirim dobel; alih tugas kejadian baru.
+async function kirimEmailPenunjukanSegarV230(o) {
+  const jenis = o.alihTugas ? 'ALIH_TUGAS' : 'PENUNJUKAN';
+  if (!o.alihTugas && o.tugasId) {
+    const sudah = db.prepare(
+      "SELECT id FROM email_log WHERE tugas_id IN (?, ?||'.0') AND pk_id IN (?, ?||'.0') AND jenis='PENUNJUKAN' LIMIT 1")
+      .get(sid(o.tugasId), sid(o.tugasId), sid(o.pk.id), sid(o.pk.id));
+    if (sudah) return null;
+  }
+  const isi = emailResend.renderEmailPenunjukan({
+    namaPk: o.data.namaPk, noRegister: o.data.noRegister,
+    noRegisterKlien: o.data.noRegisterKlien, namaKlien: o.data.namaWbp,
+    jenisLabel: o.data.jenisLabel, asalSurat: o.data.asalSurat,
+    deadline: o.litmas ? o.litmas.deadline : null,
+    sprintUrl: o.data.sprintUrl, alihTugas: !!o.alihTugas,
+  });
+  return kirimDanCatatEmailV230({
+    jenis, litmasId: o.litmas.id, tugasId: o.tugasId, pkId: o.pk.id,
+    ke: o.pk.email || o.pk.email_google || null,
+    alasanTanpaEmail: 'Email PK belum diisi di Profil Saya/Manajemen User',
+    subjek: isi.subjek, teks: isi.teks, html: isi.html,
+  });
+}
+app.get('/api/admin-email', requireAuth, (req, res) => {
+  if (!gerbangAdminEmailV230(req, res)) return;
+  let audit = [];
+  try {
+    audit = db.prepare(`SELECT a.aksi, a.detail, a.created_at, u.nama AS user_nama
+      FROM aktivitas a LEFT JOIN users u ON u.id=a.user_id
+      WHERE a.klien_id IS NULL AND a.aksi IN ('Pengaturan email disimpan','API key email dihapus')
+      ORDER BY a.id DESC LIMIT 20`).all();
+  } catch (e) { audit = []; }
+  res.json({ email: ringkasanEmailV230(), audit });
+});
+app.put('/api/admin-email/pengaturan', requireAuth, (req, res) => {
+  if (!gerbangAdminEmailV230(req, res)) return;
+  const b = req.body && typeof req.body === 'object' ? req.body : {};
+  const ada = ['api_key', 'pengirim', 'nama_pengirim', 'aktif'].filter(f => b[f] !== undefined);
+  if (!ada.length) return res.status(400).json({ error: 'Tidak ada pengaturan email yang diubah.' });
+  const simpan = db.prepare(`INSERT INTO pengaturan (kunci, nilai, diubah_oleh, diubah_pada)
+    VALUES (?, ?, ?, datetime('now','localtime'))
+    ON CONFLICT(kunci) DO UPDATE SET nilai=excluded.nilai, diubah_oleh=excluded.diubah_oleh, diubah_pada=excluded.diubah_pada`);
+  const diubah = [];
+  if (b.api_key !== undefined) {
+    if (typeof b.api_key !== 'string' || b.api_key.trim().length < 8 || b.api_key.trim().length > 255 || /\s/.test(b.api_key.trim())) {
+      return res.status(400).json({ error: 'API key tidak valid — tempel API key Resend apa adanya, tanpa spasi.' });
+    }
+    simpan.run('resend_api_key', b.api_key.trim(), sid(req.user.id));
+    diubah.push('API key');
+  }
+  if (b.pengirim !== undefined) {
+    const pengirim = emailResend.normalisasiEmail(b.pengirim);
+    if (!pengirim) return res.status(400).json({ error: 'Alamat pengirim tidak valid — isi alamat email lengkap, contoh monalisa@elbar.my.id.' });
+    simpan.run('email_pengirim', pengirim, sid(req.user.id));
+    diubah.push('alamat pengirim');
+  }
+  if (b.nama_pengirim !== undefined) {
+    const nama = typeof b.nama_pengirim === 'string' ? b.nama_pengirim.trim() : '';
+    if (!nama || nama.length > 100 || /[<>\r\n]/.test(nama)) {
+      return res.status(400).json({ error: 'Nama pengirim tidak valid — isi nama singkat tanpa tanda < >.' });
+    }
+    simpan.run('email_nama_pengirim', nama, sid(req.user.id));
+    diubah.push('nama pengirim');
+  }
+  if (b.aktif !== undefined) {
+    if (![true, false, 1, 0, '1', '0'].includes(b.aktif)) {
+      return res.status(400).json({ error: 'Saklar email tidak valid.' });
+    }
+    simpan.run('email_aktif', (b.aktif === true || b.aktif === 1 || b.aktif === '1') ? '1' : '0', sid(req.user.id));
+    diubah.push('saklar aktif');
+  }
+  logAkt(null, req.user.id, 'Pengaturan email disimpan',
+    `Pengaturan email otomatis diperbarui oleh Admin TU (${diubah.join(' + ')}; nilai API key tidak dicatat).`);
+  res.json({ ok: true, email: ringkasanEmailV230() });
+});
+app.delete('/api/admin-email/api-key', requireAuth, (req, res) => {
+  if (!gerbangAdminEmailV230(req, res)) return;
+  const info = db.prepare("DELETE FROM pengaturan WHERE kunci='resend_api_key'").run();
+  const terhapus = Number(info.changes) > 0;
+  if (terhapus) {
+    logAkt(null, req.user.id, 'API key email dihapus',
+      'API key email otomatis dihapus oleh Admin TU (nilai tidak dicatat).');
+  }
+  res.json({ ok: true, terhapus, email: ringkasanEmailV230() });
+});
+app.post('/api/admin-email/uji', requireAuth, async (req, res) => {
+  if (!gerbangAdminEmailV230(req, res)) return;
+  const tujuan = emailResend.normalisasiEmail(req.body && req.body.email);
+  if (!tujuan) return res.status(400).json({ error: 'Alamat email tujuan tidak valid — isi alamat email lengkap.' });
+  const isi = emailResend.renderEmailUji(INSTANSI.nama_panjang);
+  const baris = await kirimDanCatatEmailV230({
+    jenis: 'UJI', ke: tujuan, subjek: isi.subjek, teks: isi.teks, html: isi.html,
+  });
+  if (!baris) return res.status(400).json({ error: 'Email uji belum bisa dicatat — coba lagi' });
+  res.json({ ok: true, id: baris.id, status: baris.status, alasan: baris.alasan || null, tujuan });
+});
+app.get('/api/admin-email/log', requireAuth, (req, res) => {
+  if (!gerbangAdminEmailV230(req, res)) return;
+  const { page, limit, offset } = pageParams(req);
+  const total = db.prepare('SELECT COUNT(*) c FROM email_log').get().c;
+  const rows = db.prepare(`SELECT e.id,e.jenis,e.litmas_id,e.tugas_id,e.pk_id,e.tujuan,e.subjek,
+      e.status,e.alasan,e.created_at, u.nama AS pk_nama
+    FROM email_log e LEFT JOIN users u ON u.id=e.pk_id
+    ORDER BY e.id DESC LIMIT ? OFFSET ?`).all(limit, offset);
+  res.json({ rows, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) });
 });
 
 // --- Callback ber-token (kelengkapan rancangan Fayhsa) ---

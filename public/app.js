@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.29';
+const APP_VERSION = 'v2.30';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -5966,6 +5966,7 @@ async function renderAdminFonnte(v) {
     <div class="btn-row"><button class="primary" onclick="afKirimUji()">Kirim Pesan Uji</button></div>
   </div>` : ''}
   <div id="afSprint">${skeletonSection('panel')}</div>
+  ${kelola ? `<div id="afEmail">${skeletonSection('panel')}</div>` : ''}
   <div class="card anim-in-3"><div class="card-head"><div><h3>Log Pengiriman</h3>
     <p class="muted" style="margin:0">Semua pengingat yang tercatat, terbaru dulu.</p></div></div>
     <div class="toolbar">
@@ -5991,6 +5992,7 @@ async function renderAdminFonnte(v) {
   afMuatStatus(false);
   afMuatLog();
   afMuatSprint();
+  if (kelola) afMuatEmail();
 }
 /* ---------- Draft Sprint Google Docs v1.37 (kartu di Admin Fonnte) ---------- */
 // Saat PK ditunjuk, draft sprint dibuat dari template dokumen dan
@@ -6109,6 +6111,95 @@ async function afKirimUlangSprint(id) {
     AF_SPRINT_LOG.page = 1;
     afMuatSprintLog();
   } catch (e) { toast(e.message, 'err'); }
+}
+
+/* ---------- Email otomatis Resend v2.30 (kartu Admin, Admin TU saja) ---------- */
+async function afMuatEmail() {
+  const el = document.getElementById('afEmail');
+  if (!el) return;
+  let d;
+  try { d = await api('/api/admin-email'); }
+  catch (e) { el.innerHTML = ''; return; }
+  const em = d.email || {};
+  const tk = em.api_key || {};
+  el.innerHTML = `
+  <div class="card anim-in-3"><div class="card-head"><div><h3>Email Otomatis</h3>
+    <p class="muted" style="margin:0">PK ditunjuk → email penunjukan dari alamat domain sendiri, mendampingi WhatsApp. Belum diatur: penunjukan tetap berjalan seperti biasa.</p></div>
+    <div class="btn-row">${em.aktif ? '<span class="badge">Email aktif</span>' : '<span class="badge warn">Belum aktif</span>'}</div></div>
+    <dl class="kv">
+      <dt>API key</dt><dd>${tk.terpasang ? `Terpasang <b>${esc(tk.tersamar || '••••')}</b>` : 'Belum diisi'}${em.diubah_oleh ? ` — terakhir diubah ${esc(em.diubah_oleh)}${em.diubah_pada ? ', ' + fmtTgl(em.diubah_pada) : ''}` : ''}</dd>
+      <dt>Pengirim</dt><dd>${esc(em.nama_pengirim || '')} &lt;${esc(em.pengirim || '')}&gt;</dd>
+    </dl>
+    <label>API key Resend</label>
+    <input id="afEmailKey" type="password" autocomplete="off" placeholder="${tk.terpasang ? 'Kosongkan bila tidak diganti' : 'Tempel API key Resend di sini'}">
+    <label>Alamat pengirim</label>
+    <input id="afEmailPengirim" type="email" placeholder="monalisa@elbar.my.id" value="${esc(em.pengirim || '')}">
+    <label>Nama pengirim</label>
+    <input id="afEmailNama" placeholder="Monalisa Bapas Jakarta Barat" value="${esc(em.nama_pengirim || '')}">
+    <label class="chk"><input id="afEmailAktif" type="checkbox" ${em.saklar_aktif ? 'checked' : ''}> Email otomatis aktif</label>
+    <p class="hint">Domain pengirim harus sudah terverifikasi di Resend. API key tidak tampil utuh; jaga cadangan data seperti kata sandi.</p>
+    <div class="btn-row">
+      <button class="primary" onclick="afSimpanEmail()">Simpan Pengaturan Email</button>
+      ${tk.terpasang ? '<button class="ghost" onclick="afHapusEmailKey()">Hapus API Key</button>' : ''}
+    </div>
+    <label>Alamat email tujuan uji</label>
+    <input id="afEmailUji" type="email" placeholder="nama@contoh.com">
+    <div class="btn-row"><button class="primary" onclick="afKirimEmailUji()">Kirim Email Uji</button></div>
+    <div id="afEmailLog" style="margin-top:12px">${skeletonSection('tabel')}</div>
+  </div>`;
+  afMuatEmailLog();
+}
+async function afSimpanEmail() {
+  const key = ((document.getElementById('afEmailKey') || {}).value || '').trim();
+  const body = {
+    pengirim: ((document.getElementById('afEmailPengirim') || {}).value || '').trim(),
+    nama_pengirim: ((document.getElementById('afEmailNama') || {}).value || '').trim(),
+    aktif: !!((document.getElementById('afEmailAktif') || {}).checked),
+  };
+  if (key) body.api_key = key;
+  try {
+    await api('/api/admin-email/pengaturan', { method: 'PUT', body: JSON.stringify(body) });
+    toast('Pengaturan email tersimpan.');
+    show('admin-fonnte');
+  } catch (e) { toast(e.message, 'err'); }
+}
+function afHapusEmailKey() {
+  confirmModal('Hapus API key email?', 'Email otomatis berhenti terkirim sampai API key diisi lagi. Penunjukan PK dan WhatsApp tetap berjalan seperti biasa.', 'Hapus API Key', async () => {
+    try {
+      await api('/api/admin-email/api-key', { method: 'DELETE' });
+      toast('API key email dihapus.');
+      show('admin-fonnte');
+    } catch (e) { toast(e.message, 'err'); }
+  });
+}
+async function afKirimEmailUji() {
+  const email = ((document.getElementById('afEmailUji') || {}).value || '').trim();
+  if (!email) { toast('Isi alamat email tujuan uji dulu.', 'err'); return; }
+  try {
+    const d = await api('/api/admin-email/uji', { method: 'POST', body: JSON.stringify({ email }) });
+    if (d.status === 'TERKIRIM') toast('Email uji terkirim ke ' + d.tujuan + '.');
+    else toast('Email uji belum terkirim' + (d.alasan ? ' — ' + d.alasan : '') + '.', 'err');
+    afMuatEmailLog();
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function afMuatEmailLog() {
+  const el = document.getElementById('afEmailLog');
+  if (!el) return;
+  try {
+    const d = await api('/api/admin-email/log?limit=10');
+    const rows = d.rows || [];
+    if (!rows.length) { el.innerHTML = '<p class="muted">Belum ada catatan pengiriman email.</p>'; return; }
+    el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Waktu</th><th>Jenis</th><th>Tujuan</th><th>Status</th></tr></thead><tbody>
+      ${rows.map(r => `<tr>
+        <td>${fmtTgl(r.created_at)}${r.created_at ? '<br><span class="muted small">' + esc(String(r.created_at).slice(11, 16)) + '</span>' : ''}</td>
+        <td>${esc(AF_JENIS_LABEL[r.jenis] || r.jenis)}</td>
+        <td>${r.pk_nama ? esc(r.pk_nama) + '<br>' : ''}<span class="muted small">${esc(r.tujuan || '—')}</span></td>
+        <td>${afStatusBadge(r.status)}${r.alasan && r.status !== 'TERKIRIM' ? `<br><span class="muted small">${esc(r.alasan)}</span>` : ''}</td>
+      </tr>`).join('')}
+      </tbody></table></div>`;
+  } catch (e) {
+    el.innerHTML = `<div class="alert">${esc(e.message)}</div>`;
+  }
 }
 async function afMuatStatus(segar) {
   const el = document.getElementById('afStatus');

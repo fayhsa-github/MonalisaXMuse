@@ -7512,6 +7512,48 @@ sedang tidak tersedia".
   langsung bisa diketik, animasi masuk selesai < 1,2 dtk,
   tombol diam saat hover/klik, cahaya/logo hidup.
 
+## Definisi v2.30 — Email otomatis Resend domain elbar.my.id (20 Des 2026)
+
+- Fayhsa: Monalisa kirim email otomatis pakai domainnya
+  `elbar.my.id`, jalur Resend, "Buatkan paket email
+  Monalisanya sekarang".
+- Modul baru `lib/email-resend.js` (fetch bawaan Node, tanpa
+  dependensi baru, timeout 15 dtk, tidak pernah melempar):
+  POST `https://api.resend.com/emails` Bearer API key;
+  mock khusus uji `RESEND_MOCK_MODE` + tangkapan
+  `RESEND_MOCK_CAPTURE_FILE` (API key tidak ikut ditulis).
+- Pengaturan hanya Admin TU (kartu Email Otomatis di menu
+  Admin Fonnte; Kepala/peran lain 403 di semua API
+  `/api/admin-email*`): API key server-side tabel pengaturan
+  kunci `resend_api_key`, tampil tersamar `••••` + maks 4
+  karakter terakhir, tidak pernah utuh di UI/log/audit
+  (respons layanan diredaksi sebelum dipotong/disimpan);
+  alamat pengirim bawaan `monalisa@elbar.my.id`, nama
+  pengirim bawaan Monalisa Bapas Jakarta Barat, saklar
+  aktif/nonaktif (bawaan aktif sesudah API key diisi);
+  tombol Kirim Email Uji ke alamat isian, hasil jujur;
+  log `email_log` (jenis/tujuan/subjek/status/alasan).
+- Pemakaian pertama: penunjukan/alih PK — email mendampingi
+  WhatsApp di titik pemicu yang sama sesudah tautan sprint
+  final (kirimPengingatPenunjukanSegar), ringkasan tugas
+  (nomor permintaan, register klien, nama klien, jenis
+  Litmas, asal surat, tenggat) + tautan sprint bila ada;
+  tanpa alamat/telp penjamin, agama, perkara, pidana;
+  tidak ke klien/penjamin. Tujuan email umum PK, cadangan
+  email Google. Dedupe penunjukan awal per tugas+PK.
+- Tanpa API key / saklar mati / PK tanpa email: DILEWATI
+  tercatat, penunjukan + WhatsApp tetap sukses; kegagalan
+  Resend GAGAL tercatat, tidak menggagalkan alur utama.
+- `APP_VERSION` v2.29 -> v2.30; kunci versi test lama
+  disesuaikan. Tanpa Playwright, tanpa dependensi baru;
+  tabel baru `email_log` dibuat idempoten saat start.
+  Uji: `node tools/test-v230.mjs` (Resend mock lokal, tanpa
+  email asli) + regresi penunjukan. Cek sesudah pull+
+  restart: kaki kartu v2.30, Admin TU isi API key Resend
+  (domain elbar.my.id terverifikasi di Resend dulu) di kartu
+  Email Otomatis, Kirim Email Uji sampai, lalu penunjukan PK
+  berikutnya menerima WhatsApp + email.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari
