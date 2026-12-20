@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.44';
+const APP_VERSION = 'v2.45';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -2478,8 +2478,21 @@ async function start(dariLogin) {
     // halaman detail), selain itu Beranda seperti biasa.
     const mHash = /^#\/([a-z-]+)(?:\/(.+))?$/.exec(location.hash || '');
     const viewHash = mHash && ['dashboard','klien','perbaikan','registrasi','tugas-saya','tugas-pk','profil','litmas','pendampingan','anev','sidang','antrian-tpp','alur','monitoring','peta','bimker','pembimbingan','izin','pengawasan','tahap','kelompok','pelanggaran','laporan','agenda','referensi','users','hak-akses','fungsi','admin-fonnte','arsip','audit-log','kritik-saran','kelola-kritik','surat-keluar','surat-perintah'].includes(mHash[1]) ? mHash[1] : null;
-    if (viewHash) show(viewHash, mHash[2] ? decodeURIComponent(mHash[2]) : undefined);
-    else show('dashboard');
+    // v2.45 — transisi masuk tanpa kedip: tampilan awal DITUNGGU
+    // selesai render di balik overlay (dulu show() tidak ditunggu,
+    // finally langsung menjadwalkan overlay hilang sesudah minimum
+    // 3,4 dtk — bila data Beranda tiba sesudah itu, overlay memudar
+    // membuka skeleton inline, lalu skeleton diganti data: kedip
+    // dua tahap yang dilaporkan Fayhsa). Failsafe 5 dtk tetap
+    // melepas overlay walau render belum selesai, jadi overlay
+    // tidak pernah menahan aplikasi.
+    if (viewHash) await show(viewHash, mHash[2] ? decodeURIComponent(mHash[2]) : undefined);
+    else await show('dashboard');
+    // v2.45 — animasi masuk kartu (anim-in-*, maks .33+.5 dtk) dan
+    // count-up angka (750ms) Beranda selesai di balik overlay
+    // sebelum overlay memudar, supaya yang terbuka adalah data
+    // yang sudah diam, bukan kartu yang masih memudar naik.
+    if (dariLogin) await tungguTransisiMasukV245();
   } // v1.20.3 — jangan paksa kembali ke Beranda bila pengguna sudah pindah menu saat referensi dimuat (di server dingin loadRefs bisa molor belasan detik karena /api/peta-sebaran yang berat memblokir event loop Node).
   } catch (e) {
     if (ME) { try { toast('Aplikasi gagal dimuat penuh — coba muat ulang halaman.', 'err'); } catch (e2) {} }
@@ -10943,7 +10956,7 @@ function buatOverlayLoadingV210() {
     const singkat = (typeof INST !== 'undefined' && INST && INST.nama_singkat) || '';
     ov.innerHTML = '<canvas id="loadingPartikel" class="loading-partikel" aria-hidden="true"></canvas>'
       + '<div class="loading-stage">'
-      + '<div class="loading-brand-logo"><img src="' + esc(logo) + '" alt="Logo MONALISA"><span class="logo-shine logo-shine-brand" aria-hidden="true"></span></div>'
+      + '<div class="loading-brand-logo"><img src="' + esc(logo) + '" alt="Logo MONALISA" fetchpriority="high" decoding="sync"><span class="logo-shine logo-shine-brand" aria-hidden="true"></span></div>'
       + '<div class="loading-brand">MONALISA</div>'
       + '<div class="loading-sub">Monitoring Evaluasi Kinerja Pelayanan Publik<br>' + esc(singkat) + '</div>'
       + '<div class="loading-bar" aria-hidden="true"><i></i></div>'
@@ -10954,8 +10967,36 @@ function buatOverlayLoadingV210() {
     return ov;
   } catch (e) { return null; }
 }
+// v2.45 — jeda tenang transisi masuk: sesudah konten awal selesai
+// render, tunggu sampai animasi masuk kartu + count-up selesai
+// (850ms sejak konten siap) DAN minimum overlay 3,4 dtk terpenuhi,
+// dibatasi mulai+4,3 dtk supaya fade .65 dtk selesai sebelum
+// failsafe 5 dtk. Overlay yang sudah dilepas failsafe / reduced-
+// motion = tanpa jeda. Tidak pernah menahan aplikasi: batas atas
+// keras di atas, dan failsafe tetap jalan selama jeda ini.
+async function tungguTransisiMasukV245() {
+  try {
+    if (LOADING_HIDDEN || !LOADING_MULAI) return;
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const siap = Date.now();
+    const target = Math.min(
+      Math.max(LOADING_MULAI + LOADING_MIN_V203, siap + 850),
+      LOADING_MULAI + 4300);
+    const sisa = target - siap;
+    if (sisa > 0) await new Promise(r => setTimeout(r, sisa));
+  } catch (e) { /* jeda gagal tidak menahan masuk aplikasi */ }
+}
 function tampilkanLoadingSetelahLoginV206() {
   tandaiMasukEksplisitV211(true); // v2.11 aksi Masuk eksplisit: penjaga head mengizinkan overlay ini
+  // v2.45 — tepat SATU overlay: duplikat id dari campuran markup
+  // lama dibuang sebelum yang sah dipakai/dibuat, supaya tidak ada
+  // dua lapisan loading yang muncul-hilang bergantian.
+  try {
+    const semuaOv = document.querySelectorAll('#loadingOverlay');
+    for (let i = 1; i < semuaOv.length; i++) {
+      if (semuaOv[i].parentNode) semuaOv[i].parentNode.removeChild(semuaOv[i]);
+    }
+  } catch (e) { /* abaikan */ }
   let ov = document.getElementById('loadingOverlay');
   // v2.11 — elemen asing tanpa kelas sah (markup versi lama)
   // tidak dipakai ulang: dibuang, overlay sah dibuat segar
@@ -11063,6 +11104,13 @@ function hideLoadingOverlay(paksa) {
   const ovAwal209 = document.getElementById('loadingOverlay');
   const ovTerlihat209 = ovAwal209 && !ovAwal209.classList.contains('gone'); // v2.10 elemen ada = tampil (tidak ada di markup awal)
   if (LOADING_HIDDEN && !ovTerlihat209) return;
+  // v2.45 — fade yang sudah berjalan tidak dipotong: failsafe 5 dtk
+  // yang jatuh di tengah fade .65 dtk dulu membuang overlay
+  // seketika (paksa karena LOADING_HIDDEN sudah true), layar
+  // menyentak dari setengah pudar ke aplikasi. Kini fade dibiarkan
+  // selesai dan timer pembuangnya yang melepas elemen; paksa
+  // eksplisit (sesi berakhir) tetap seketika.
+  if (!paksa && ovTerlihat209 && ovAwal209.classList.contains('hide')) return;
   if (LOADING_HIDDEN && ovTerlihat209) paksa = true;
   const diam = window.matchMedia
     && matchMedia('(prefers-reduced-motion: reduce)').matches;

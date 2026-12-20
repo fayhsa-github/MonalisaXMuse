@@ -38,7 +38,7 @@
   --dd-item-teks:#0D253D; --dd-item-hover:#FBF3D9;
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
+html{scroll-behavior:smooth;background:var(--bg)} /* v2.45 latar html = latar aplikasi: tidak ada kedip putih di tepi transisi */
 /* v1.19 — jaring pengaman terakhir: halaman tidak boleh melebar karena satu
    elemen yang lolos. `clip` (bukan `hidden`) supaya topbar sticky tetap jalan. */
 html,body{overflow-x:clip}
@@ -1364,26 +1364,31 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
 .loading-partikel{position:absolute;inset:0;pointer-events:none}
 .loading-stage{position:relative}
 .loading-brand-logo{position:relative;width:min(170px,52vw);margin:0 auto;
-  animation:loadingLogoMasuk 2.3s cubic-bezier(.2,.8,.25,1) both,
-    loadingLogoNapas 4.2s ease-in-out 2.4s infinite}
+  /* v2.45 — logo langsung terlihat sejak cat pertama overlay
+     (dulu mulai opacity 0 + blur 10px selama 2,3 dtk dan teks
+     menunggu .85-1,65 dtk: sesudah form hilang layar sempat
+     navy kosong = kedip). Gerakan tetap halus, hanya tanpa
+     fase tak terlihat. */
+  animation:loadingLogoMasuk 1.4s cubic-bezier(.2,.8,.25,1) both,
+    loadingLogoNapas 4.2s ease-in-out 1.5s infinite}
 .loading-brand-logo img{width:100%;display:block;
   filter:drop-shadow(0 0 18px rgba(201,162,39,.45)) drop-shadow(0 10px 24px rgba(0,0,0,.45))}
-@keyframes loadingLogoMasuk{0%{opacity:0;transform:scale(.72) translateY(26px);filter:blur(10px)}
-  55%{opacity:1;filter:blur(0)}75%{transform:scale(1.05) translateY(0)}
+@keyframes loadingLogoMasuk{0%{opacity:.35;transform:scale(.92) translateY(10px)}
+  55%{opacity:1}75%{transform:scale(1.03) translateY(0)}
   100%{opacity:1;transform:scale(1)}}
 @keyframes loadingLogoNapas{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}
 .loading-brand{letter-spacing:.38em;text-indent:.38em;font-size:32px;font-weight:800;
-  margin:26px 0 8px;animation:loadingNaik 1.4s ease .85s both}
+  margin:26px 0 8px;animation:loadingNaik .7s ease .1s both} /* v2.45 teks tampil segera, tanpa fase kosong */
 .loading-sub{opacity:.88;line-height:1.55;font-size:15px;
-  animation:loadingNaik 1.4s ease 1.2s both}
+  animation:loadingNaik .7s ease .18s both}
 .loading-bar{width:190px;height:3px;background:rgba(255,255,255,.18);border-radius:99px;
-  margin:26px auto 14px;overflow:hidden;animation:loadingNaik 1.4s ease 1.5s both}
+  margin:26px auto 14px;overflow:hidden;animation:loadingNaik .7s ease .26s both}
 .loading-bar i{display:block;height:100%;width:42%;border-radius:99px;
   background:linear-gradient(90deg,#C9A227,#ffe9a8);
   animation:loadingBarGeser 1.7s ease-in-out infinite}
 @keyframes loadingBarGeser{0%{transform:translateX(-110%)}100%{transform:translateX(280%)}}
-@keyframes loadingNaik{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
-.loading-text{color:#e8c96a;font-size:14px;animation:loadingNaik 1.4s ease 1.65s both}
+@keyframes loadingNaik{from{opacity:.25;transform:translateY(8px)}to{opacity:1;transform:none}} /* v2.45 tidak pernah tak terlihat penuh */
+.loading-text{color:#e8c96a;font-size:14px;animation:loadingNaik .7s ease .34s both}
 
 /* ---------- v1.18 — Grafik Monitoring (Chart.js) ---------- */
 .charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px}

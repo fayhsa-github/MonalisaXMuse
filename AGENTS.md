@@ -734,6 +734,22 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   ini (versi overlay ada sejak v2.09). Log start server
   menyebut versi; port dipakai instance lama = pesan terang
   bahwa versi baru TIDAK jalan.
+- **Transisi masuk tanpa kedip (v2.45, Fayhsa: sesudah form
+  login masuk aplikasi loadingnya ada flick)**: tepat satu
+  overlay loading sesudah login (duplikat id markup lama
+  dibuang), logo overlay di-preload selagi form login tampil
+  dan panggung loading langsung terlihat sejak cat pertama
+  (tanpa fase opacity 0/blur/jeda teks yang membuat layar
+  navy kosong sesudah form hilang). Tampilan awal (Beranda/
+  hash) DITUNGGU selesai render di balik overlay sebelum
+  overlay dilepas — overlay tidak memudar membuka skeleton
+  inline lalu skeleton diganti data; animasi masuk kartu +
+  count-up selesai di balik overlay (jeda tenang maks
+  mulai+4,3 dtk), fade tidak dipotong failsafe 5 dtk, dan
+  failsafe tetap melepas overlay walau render belum selesai
+  (tidak pernah menahan aplikasi). Latar html mengikuti
+  tema aplikasi. Aturan loading awal dihapus, minimum 3,4
+  dtk, dan skeleton hilang saat data tampil tetap berlaku.
 - Skeleton per section mengikuti bentuk halamannya dan hilang
   seketika data tampil — tidak pernah loading di atas data yang
   sudah muncul. Sidebar HP di atas kartu/dropdown, footer

@@ -7968,6 +7968,27 @@ disentuh. Kolom grup ditambah untuk pencarian. Format nomor dan
 urutan tanpa terlewat tidak berubah. Uji test-v244.
 
 
+## Definisi v2.45 — Transisi masuk tanpa kedip
+Fayhsa 20 Des 2026: sesudah form login masuk aplikasi, loadingnya
+ada flick/kedip. Akar: (1) start() tidak menunggu show() tampilan
+awal — finally langsung menjadwalkan overlay hilang sesudah
+minimum 3,4 dtk, jadi bila data Beranda tiba sesudah itu overlay
+memudar membuka skeleton inline, lalu skeleton diganti data (kedip
+dua tahap); (2) panggung overlay mulai tak terlihat (logo opacity
+0 + blur 2,3 dtk, teks menunggu .85-1,65 dtk) sehingga sesudah form
+hilang layar sempat navy kosong, dan logo overlay belum tentu
+termuat; (3) failsafe 5 dtk yang jatuh di tengah fade membuang
+overlay seketika; (4) animasi masuk kartu/count-up Beranda bisa
+masih berjalan saat overlay memudar. Perbaikan: tampilan awal
+ditunggu selesai render di balik overlay, jeda tenang sampai
+animasi kartu/count-up selesai (maks mulai+4,3 dtk, fade selesai
+sebelum failsafe), fade tidak dipotong failsafe, tepat satu
+overlay (duplikat id dibuang), logo overlay di-preload + fetch
+priority, panggung loading langsung terlihat sejak cat pertama,
+latar html mengikuti tema. Minimum 3,4 dtk, failsafe 5 dtk,
+tanpa loading awal, dan skeleton hilang saat data tampil tetap.
+Uji test-v245.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari
