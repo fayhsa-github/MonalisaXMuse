@@ -361,6 +361,18 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   aurora/partikel/sapuan mati, loop kilau/cahaya berhenti,
   tersisa gerakan masuk singkat + logo asli; pan gedung
   berhenti saat mengetik. Aturan bisnis tidak berubah.
+- **Penulisan persuratan sesuai kaidah surat dinas (v2.43,
+  Fayhsa: "Tulisnya sesuaikan surat dinas ya")**: istilah resmi
+  di seluruh permukaan persuratan — Buku Register Surat
+  Keluar/Surat Perintah, Penanggung Jawab (bukan PIC), konsep
+  Surat Perintah (bukan draft sprint), pemberitahuan (bukan
+  notifikasi), permohonan/terbitkan nomor, Tanggal Surat/
+  Tanggal Pencatatan, Tujuan Surat, Contoh: (bukan cth:).
+  **Jenis Surat** = Surat Perintah / Surat Keluar;
+  **Klasifikasi** = kode + nama klasifikasi arsip (PK.07.01
+  Penelitian Kemasyarakatan, KU keuangan, dst) — label tidak
+  boleh menyebut klasifikasi sebagai jenis atau sebaliknya.
+  Format nomor, urutan tanpa terlewat, dan fungsi tidak berubah.
 - **Beranda PK tanpa Alur Proses Bisnis (v2.20)**: kartu
   "Alur Proses Bisnis — Pipeline Monitoring" tidak ditampilkan
   di dashboard user PK (peran persis `PK`, definisi dashboard

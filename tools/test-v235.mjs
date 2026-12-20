@@ -29,7 +29,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION = v2.41 tepat satu',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.42';"));
+  && app.includes("const APP_VERSION = 'v2.43';"));
 cek('definisi v2.35 di arsip sesudah v2.34',
   arsip.indexOf('## Definisi v2.35') > arsip.indexOf('## Definisi v2.34'));
 cek('aturan hidup peran tambahan + batasan keras',

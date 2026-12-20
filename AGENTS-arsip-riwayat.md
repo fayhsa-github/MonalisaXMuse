@@ -7924,6 +7924,24 @@ kilau tombol sekali saja, blur kartu 6px, pan gedung maks
 singkat halus + logo asli melayang pelan, tampilan tetap
 elegan dari gedung + gradien statis.
 
+## Definisi v2.43 — Penulisan persuratan sesuai surat dinas
+Fayhsa 20 Des 2026: "Tulisnya sesuaikan surat dinas ya", ditegaskan
+PK.07.01 itu klasifikasi (Litmas), bukan jenis surat; jenis suratnya
+Surat Perintah / Surat Keluar. Sapuan istilah seluruh permukaan
+persuratan (menu, form, tombol, label, pemberitahuan, pesan): Buku
+Surat Keluar/Perintah -> Buku Register Surat Keluar/Perintah, PIC ->
+Penanggung Jawab, draft sprint/Sprint -> konsep Surat Perintah/Surat
+Perintah, Minta Nomor Surat -> Permohonan Nomor Surat Keluar,
+Keluarkan Nomor -> Terbitkan Nomor, notifikasi -> pemberitahuan,
+Tanggal Dicatat/Dibuat -> Tanggal Pencatatan, Tujuan -> Tujuan Surat,
+cth: -> Contoh:, Upload Scan TTD -> Unggah Pindaian Tanda Tangan,
+token -> kode akses rahasia. Label dipisah tegas: "Jenis Surat" =
+Surat Perintah/Surat Keluar, "Klasifikasi" = kode + nama klasifikasi
+arsip (PK.07.01 Penelitian Kemasyarakatan, KU keuangan, dst); kartu
+Jenis Surat menjadi Klasifikasi Surat dan kolom Jenis menjadi
+Klasifikasi. Format nomor, aturan urutan tanpa terlewat, dan fungsi
+tidak berubah. Uji test-v243 menyapu istilah lama tidak baku.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

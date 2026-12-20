@@ -30,7 +30,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION = v2.41 tepat satu',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.42';"));
+  && app.includes("const APP_VERSION = 'v2.43';"));
 cek('definisi v2.37 di arsip sesudah v2.36',
   arsip.indexOf('## Definisi v2.37') > arsip.indexOf('## Definisi v2.36'));
 cek('aturan hidup Operator Persuratan v2.37',
@@ -39,8 +39,8 @@ cek('format nomor persis Fayhsa + fondasi jenis surat di server',
   srv.includes('/PK.07.01/XXX/2026') && srv.includes('jenis_surat')
   && srv.includes('OPERATOR_PERSURATAN'));
 cek('UI dua buku + tombol Minta Nomor Surat',
-  app.includes('Buku Surat Keluar') && app.includes('Buku Surat Perintah')
-  && app.includes('Minta Nomor Surat') && app.includes('Operator Persuratan'));
+  app.includes('Buku Register Surat Keluar') && app.includes('Buku Register Surat Perintah')
+  && app.includes('Permohonan Nomor Surat Keluar') && app.includes('Operator Persuratan'));
 
 // Menu UI (navItems) = modul matriks ber-menu, label sama.
 const navBlok = app.slice(app.indexOf('function navItems()'), app.indexOf('function bangunNav()'));

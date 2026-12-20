@@ -105,7 +105,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION = v2.41 tepat satu',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.42';"));
+  && app.includes("const APP_VERSION = 'v2.43';"));
 cek('definisi v2.41 di arsip sesudah v2.40, sebelum Sebelum push',
   arsip.indexOf('## Definisi v2.41') > arsip.indexOf('## Definisi v2.40')
   && arsip.indexOf('## Definisi v2.41') < arsip.indexOf('## Sebelum push'));
@@ -113,7 +113,7 @@ cek('aturan hidup AGENTS: perbaikan form surat perintah v2.41',
   agents.includes('v2.41'));
 cek('UI pesan jujur klasifikasi/tugas kosong + label cadangan',
   app.includes('Klasifikasi belum tersedia')
-  && app.includes('Tidak ada tugas Litmas berjalan')
+  && app.includes('Tidak ada tugas Penelitian Kemasyarakatan yang berjalan')
   && app.includes('j.label ||'));
 cek('UI tautan Litmas khusus PK tetap',
   app.includes("ME.peran === 'PK'") && app.includes('tugas_litmas'));
@@ -242,9 +242,9 @@ try {
     const rApp = await fetch(`${sv.base}/app.js?v=${capApp[1]}`);
     const teksApp = await rApp.text();
     cek('app.js ber-cap tersaji v2.41 + form surat perintah baru',
-      teksApp.includes("const APP_VERSION = 'v2.42';")
+      teksApp.includes("const APP_VERSION = 'v2.43';")
       && teksApp.includes('spJenisHint')
-      && teksApp.includes('Tidak ada tugas Litmas berjalan'));
+      && teksApp.includes('Tidak ada tugas Penelitian Kemasyarakatan yang berjalan'));
     cek('app.js no-store', /no-store/.test(rApp.headers.get('cache-control') || ''));
   }
 

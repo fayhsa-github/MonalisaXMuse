@@ -31,7 +31,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION = v2.41 tepat satu',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.42';"));
+  && app.includes("const APP_VERSION = 'v2.43';"));
 cek('definisi v2.39 di arsip sesudah v2.38, sebelum Sebelum push',
   arsip.indexOf('## Definisi v2.39') > arsip.indexOf('## Definisi v2.38')
   && arsip.indexOf('## Definisi v2.39') < arsip.indexOf('## Sebelum push'));
@@ -45,7 +45,7 @@ cek('server seed klasifikasi ke buku PERINTAH tanpa tahun',
 cek('UI kotak cari klasifikasi surat perintah',
   app.includes('id="spJenisCari"')
   && app.includes("persuratanSaringJenis(this.value, 'spJenis')")
-  && app.includes('Klasifikasi surat perintah — cari kode/nama/bidang'));
+  && app.includes('Klasifikasi — cari kode, nama, atau bidang'));
 
 // ---------- sandbox ----------
 function buatSandbox() {

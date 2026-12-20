@@ -1,4 +1,4 @@
-// Uji v2.42 — performa interaksi (keluhan Fayhsa: field login dan
+// Uji v2.43 — performa interaksi (keluhan Fayhsa: field login dan
 // pencarian terasa lemot). Bukti: login tanpa reflow paksa per
 // ketikan, debounce pencarian lebih sigap + permintaan beruntun
 // menyatu jadi satu, klasifikasi surat disaring lokal dari cache,
@@ -21,9 +21,9 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 const css = readFileSync('public/style.css', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('versi v2.42', app.includes("APP_VERSION = 'v2.42'"));
+cek('versi v2.43', app.includes("APP_VERSION = 'v2.43'"));
 cek('aturan hidup performa di AGENTS', /v2\.42/.test(agents) && /performa/i.test(agents));
-cek('definisi v2.42 di arsip', /Definisi v2\.42/.test(arsip));
+cek('definisi v2.43 di arsip', /Definisi v2\.42/.test(arsip));
 
 // Login: denyut ketik tanpa reflow paksa
 const blokDenyut = app.slice(app.indexOf('const denyutKetik'), app.indexOf('const user = document.getElementById'));
@@ -74,7 +74,7 @@ cek('logo asli tetap melayang pelan', css.includes('logoMelayangHalusV238 7s'));
 cek('pan gedung berhenti saat mengetik', app.includes("aktif.closest('.auth-v8')"));
 cek('pan gedung maks ~30fps', app.includes('now - gambarTerakhirV242 < 33'));
 
-// Sandbox boot: halaman login tersaji v2.42
+// Sandbox boot: halaman login tersaji v2.43
 const dir = mkdtempSync(path.join(tmpdir(), 'monalisa-v242-'));
 for (const f of ['server.js', 'hari-libur-skb-2026-2027.json']) cpSync(path.join(akar, f), path.join(dir, f));
 for (const d of ['lib', 'db', 'public']) cpSync(path.join(akar, d), path.join(dir, d), { recursive: true });
@@ -105,7 +105,7 @@ try {
   cek('aset app.js ber-cap hash', !!m && /[?&]v=|-[a-f0-9]{6,}/.test(m[1]), m && m[1]);
   if (m) {
     const js = await (await fetch(base + '/' + m[1].replace(/^\//, ''))).text();
-    cek('aset tersaji v2.42', js.includes("APP_VERSION = 'v2.42'"));
+    cek('aset tersaji v2.43', js.includes("APP_VERSION = 'v2.43'"));
   }
 } finally { anak.kill('SIGKILL'); }
 

@@ -30,7 +30,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION = v2.41 tepat satu',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.42';"));
+  && app.includes("const APP_VERSION = 'v2.43';"));
 cek('definisi v2.40 tombol sprint di arsip sesudah v2.39',
   arsip.indexOf('## Definisi v2.40 — Tombol Ambil Nomor Sprint') > arsip.indexOf('## Definisi v2.39')
   && arsip.indexOf('## Definisi v2.40') < arsip.indexOf('## Sebelum push'));
@@ -39,13 +39,13 @@ cek('aturan hidup AGENTS: tombol Ambil Nomor Sprint v2.40',
   || agents.includes('Ambil Nomor Sprint di Tugas Saya (v2.40)'));
 cek('UI tombol + modal Ambil Nomor Sprint',
   app.includes('function sprintNomorTugasHTML(t)')
-  && app.includes('>Ambil Nomor Sprint</button>')
+  && app.includes('>Ambil Nomor Surat Perintah</button>')
   && app.includes('function openAmbilNomorSprintModal(tugasId)')
-  && app.includes('Surat Perintah pelaksanaan Litmas')
+  && app.includes('Surat Perintah Pelaksanaan Penelitian Kemasyarakatan')
   && app.includes('id="mSprintPerihal"') && app.includes('id="mSprintTanggal"')
   && app.includes('${sprintNomorTugasHTML(t)}'));
 cek('UI tombol hanya bila nomor draft masih kosong, terisi jadi lencana nomor',
-  app.includes("!nomor.includes('…..')") && app.includes('Sprint: ${esc(nomor)}'));
+  app.includes("!nomor.includes('…..')") && app.includes('Nomor Surat Perintah: ${esc(nomor)}'));
 cek('buku manual tetap: pilihan Tugas Litmas khusus PK',
   app.includes("if (ME && ME.peran === 'PK')")
   && !app.includes('Khusus PK dengan tugas Litmas'));
