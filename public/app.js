@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.28';
+const APP_VERSION = 'v2.29';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -997,6 +997,9 @@ const CSS_KRITIS_LOGIN_V216 = [
   '.auth-v8 .primary .teks-masuk{white-space:nowrap}',
   '.auth-v8 .primary .ripple{position:absolute;top:0;left:0;flex:none;border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(255,255,255,.55),rgba(255,255,255,0) 70%);transform:translate(-50%,-50%) scale(0);opacity:.9}',
   '.auth-v8 .primary.memuat{pointer-events:none;opacity:.92}',
+  /* v2.29 — tombol tidak berubah ukuran/posisi hover/klik/
+     loading juga pada campuran CSS lama. */
+  '.auth-v8 .primary:hover,.auth-v8 .primary:active,.auth-v8 .primary:disabled,.auth-v8 .primary.memuat{transform:none!important;height:50px;min-height:50px;max-height:50px}',
   '.auth-v8 .field{position:relative}',
   '.auth-v8 .field>svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:18px;height:18px;opacity:.65;pointer-events:none}',
   '.auth-v8 .field.salah input{border-color:#E0655A;box-shadow:0 0 0 3px rgba(224,101,90,.3)}',

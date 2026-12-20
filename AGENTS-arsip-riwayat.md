@@ -7476,6 +7476,42 @@ sedang tidak tersedia".
   v2.28, landing page menampilkan Laporan Harian dengan
   angka hari ini.
 
+## Definisi v2.29 — Upgrade animasi login premium (20 Des 2026)
+
+- Fayhsa: "login form animasi di upgrade kali ya" lalu
+  memilih "Upgrade langsung yang paling bagus menurutmu"
+  (tanpa preview dulu atas pilihannya sendiri).
+- Blok CSS final v2.29 di style.css menang atas lapisan
+  v2.15/v2.17, login + ganti password sama: urutan masuk
+  dipercepat (kartu 0,12 dtk, logo 0,3 dtk, field bergilir
+  0,74-0,98 dtk, kaki 1,1 dtk — form penuh terlihat
+  < 1,2 dtk, sebelumnya ~2,9 dtk); cahaya hidup ber-loop
+  ringan (napas matahari/lampu, aurora 13/16 dtk, sapuan
+  9 dtk, partikel existing, kilau tepi emas kartu
+  berdenyut, logo asli berpendar + melayang, garis kutipan
+  berpendar, gradien tombol mengalir 7 dtk, ikon field
+  menyala emas saat fokus tanpa field bergeser).
+- Tombol Masuk tidak berubah ukuran/posisi saat hover/
+  klik/loading: transform hover/active v2.17 dicabut,
+  tinggi tetap dikunci 50px, aturan sama di CSS kritis
+  penyembuh app.js untuk campuran cache lama.
+- Paten login/loading utuh: tanpa loading awal/gerbang
+  animasi, form tampil + bisa dipakai sejak cat pertama
+  (input tidak menunggu animasi), satu salinan form,
+  logo asli tanpa chip/cincin, foto gedung + pan cepat
+  existing, kutipan PASTI utuh, kilau tombol loop 2,2 dtk
+  (mulai 1,25 dtk), autofill tidak kuning dua tema,
+  gelap/terang benar, prefers-reduced-motion mematikan
+  semua animasi baru, loading hanya sesudah Masuk
+  eksplisit, autentikasi/RBAC/session tidak disentuh.
+- `APP_VERSION` v2.28 -> v2.29; kunci versi test lama
+  disesuaikan. Tanpa Playwright, tanpa dependensi/skema
+  baru, tanpa aset biner baru. Uji: `node
+  tools/test-v229.mjs` + regresi v228. Cek sesudah
+  pull+restart+hard refresh: kaki kartu v2.29, form
+  langsung bisa diketik, animasi masuk selesai < 1,2 dtk,
+  tombol diam saat hover/klik, cahaya/logo hidup.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

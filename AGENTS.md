@@ -446,7 +446,18 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   password diperbaiki; animasi/deklarasi login+ganti
   password persis preview variatif (blok CSS final v2.17,
   partikel 14 titik, pan mode Cepat preview 14-20 dtk)
-  selain koreksi paten di atas.
+  selain koreksi paten di atas. v2.29 upgrade animasi
+  premium atas pilihan Fayhsa "yang paling bagus
+  menurutmu": urutan masuk dipercepat (form penuh terlihat
+  < 1,2 dtk), cahaya hidup ber-loop (napas matahari/lampu,
+  aurora/sapuan/partikel, kilau tepi kartu, logo berpendar,
+  gradien tombol mengalir, ikon field emas saat fokus),
+  tombol Masuk tidak berubah ukuran/posisi saat hover/
+  klik/loading (transform hover/active dicabut, tinggi
+  tetap dikunci 50px, juga di CSS kritis penyembuh).
+  Semua paten di atas tetap: tanpa loading awal/gerbang,
+  form bisa dipakai sejak cat pertama, satu form, logo
+  asli, autofill tidak kuning, reduced-motion mati.
 - **Loading awal dihapus; loading hanya sesudah login
   eksplisit** (keputusan final Fayhsa 19 Des 2026): buka page
   langsung form login tampil beranimasi sejak cat pertama —
