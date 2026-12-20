@@ -251,6 +251,20 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   luar Mode Simulasi — Admin TU mengaktifkan bila mau login
   contoh; contoh yang diubah/dihapus Admin tidak dihidupkan
   lagi oleh seed.
+- **Sinkronisasi Manajemen User × Hak Akses × fungsi (v2.36)**:
+  setiap menu adalah baris matriks Hak Akses (termasuk Peta,
+  Fungsi Tugas, Admin Fonnte, Arsip Data, Audit Log, Kritik &
+  Saran, Kelola Kritik & Saran) dengan label modul = label
+  menu dan label peran UI = label generik server; lantai
+  aturan inti = gerbang endpoint (Fungsi/Arsip/Audit/Kelola
+  Kritik hanya Admin TU utama, Admin Fonnte lihat
+  Kepala/Admin + kelola Admin, Kritik & Saran semua peran
+  selain Admin) tidak bisa dibuka matriks/fungsi/peran
+  tambahan. Hak efektif gabungan peran utama + tambahan +
+  fungsi operator setara peran tambahan (termasuk Operator
+  TPP) satu definisi untuk menu, tombol, dan endpoint.
+  Kasi/Kasubsi wajib seksi Anak (BKA)/Dewasa (BKD) saat
+  dibuat/diubah peran-seksinya; Kepala/Admin/PK UMUM.
 - **Beranda PK tanpa Alur Proses Bisnis (v2.20)**: kartu
   "Alur Proses Bisnis — Pipeline Monitoring" tidak ditampilkan
   di dashboard user PK (peran persis `PK`, definisi dashboard

@@ -972,17 +972,17 @@ const MODUL_HAK_AKSES = [
   { kode: 'dashboard', label: 'Beranda', deskripsi: 'Ringkasan, KPI & pengingat hari ini', menu: 'dashboard', cakupan: 'Lihat: tampil di menu. Tidak ada aksi tulis.' },
   { kode: 'tugas-saya', label: 'Tugas Saya', deskripsi: 'Tugas pembimbingan yang ditugaskan kepada PK', menu: 'tugas-saya', cakupan: 'Khusus PK: lihat menu + ubah status tugas miliknya. Pejabat/Admin TU tidak melihat menu ini — tugas PK dilihat lewat menu Tugas PK.' }, // v1.65
   { kode: 'registrasi', label: 'Registrasi', deskripsi: 'Antrean penerimaan, verifikasi, penjamin, layanan & penunjukan PK', menu: 'registrasi', cakupan: 'Buat/Ubah: antrean registrasi, penjamin & assign layanan — hanya Bagian Registrasi dan Admin TU (Kasubsi Registrasi Anak/Dewasa / Operator Registrasi) dan Admin TU; Kepala/Kasi/Kasubsi lain hanya melihat.' },
-  { kode: 'klien', label: 'Klien & Registrasi', deskripsi: 'Daftar klien, Profil Klien 360, kedudukan hukum, pelimpahan & pengakhiran', menu: 'klien', cakupan: 'Buat: klien baru, pelimpahan & pengakhiran. Pengakhiran satu pintu: pejabat existing/Kasubsi Registrasi Anak/Dewasa/Admin TU atau PK penanggung jawab klien caseload sendiri (aturan khusus server, bukan matriks). Kedudukan hukum & status/tahapan tetap memakai aturan lama.' },
+  { kode: 'klien', label: 'Daftar Klien', deskripsi: 'Daftar klien, Profil Klien 360, kedudukan hukum, pelimpahan & pengakhiran', menu: 'klien', cakupan: 'Buat: klien baru, pelimpahan & pengakhiran. Pengakhiran satu pintu: pejabat existing/Kasubsi Registrasi Anak/Dewasa/Admin TU atau PK penanggung jawab klien caseload sendiri (aturan khusus server, bukan matriks). Kedudukan hukum & status/tahapan tetap memakai aturan lama.' },
   { kode: 'perbaikan', label: 'Data Perlu Perbaikan', deskripsi: 'Baris impor yang perlu diverifikasi manual (klien, Litmas, Sidang TPP) — dibenahi lalu diterapkan ke data', menu: 'perbaikan', cakupan: 'Lihat: tampil di menu & ringkasan. Buat: menerapkan perbaikan ke data (tulis klien/Litmas/sidang). Ubah: mengedit data baris & menolak. Hapus: tidak dipakai — baris yang ditolak tetap tersimpan sebagai riwayat.' },
   { kode: 'litmas', label: 'Litmas', deskripsi: 'Penelitian kemasyarakatan, tenggat & anev', menu: 'litmas', cakupan: 'Lihat: tampil di menu (menu Litmas hanya tampil, tanpa tombol tambah). Buat: hanya Bagian Registrasi dan Admin TU (Kasubsi Registrasi Anak/Dewasa / Operator Registrasi) dan Admin TU lewat wizard registrasi; PK tidak membuat Litmas — ditunjuk lewat pk_id dan Litmas muncul otomatis di akunnya. Ubah: PK penulis mencatat pelaksanaan Litmas-nya (bukti surat tugas bertanda tangan + foto); ubah data Litmas hanya jalur revisi Registrasi/Admin TU. Gerbang Anev aturan khusus v1.31: pemeriksa Pembimbing Kemasyarakatan Ahli Muda/Ahli Madya dipilih penulis lalu mengklaim/menerima; hasil mutlak pemeriksa; penulis tidak boleh memeriksa sendiri; pejabat hanya memantau progres.' },
-  { kode: 'pendampingan', label: 'Pendampingan', deskripsi: 'Pendampingan anak di Kepolisian, Kejaksaan & Pengadilan (termasuk Diversi)', menu: 'pendampingan', cakupan: 'Lihat: tampil di menu; PK hanya pendampingan yang PK-nya dia atau kliennya beban kasus dia. Buat: hanya Registrasi (fungsi OPERATOR_REGISTRASI + peran pengelola registrasi); impor massal hanya lewat skrip impor.' },
-  { kode: 'anev', label: 'Anev', deskripsi: 'Persetujuan laporan Litmas sebelum Sidang TPP oleh Pembimbing Kemasyarakatan Ahli Muda/Ahli Madya', menu: 'anev', cakupan: 'Lihat: antrean anev sesuai peran (pemeriksa, penulis, atau monitoring pejabat/Admin TU). Putusan hanya pemeriksa Pembimbing Kemasyarakatan Ahli Muda/Ahli Madya yang ditugaskan dan sudah mengklaim/menerima — aturan khusus, bukan matriks; hasil mutlak pemeriksa.' },
+  { kode: 'pendampingan', label: 'Pendampingan Anak', deskripsi: 'Pendampingan anak di Kepolisian, Kejaksaan & Pengadilan (termasuk Diversi)', menu: 'pendampingan', cakupan: 'Lihat: tampil di menu; PK hanya pendampingan yang PK-nya dia atau kliennya beban kasus dia. Buat: hanya Registrasi (fungsi OPERATOR_REGISTRASI + peran pengelola registrasi); impor massal hanya lewat skrip impor.' },
+  { kode: 'anev', label: 'Anev — Pemeriksaan Litmas', deskripsi: 'Persetujuan laporan Litmas sebelum Sidang TPP oleh Pembimbing Kemasyarakatan Ahli Muda/Ahli Madya', menu: 'anev', cakupan: 'Lihat: antrean anev sesuai peran (pemeriksa, penulis, atau monitoring pejabat/Admin TU). Putusan hanya pemeriksa Pembimbing Kemasyarakatan Ahli Muda/Ahli Madya yang ditugaskan dan sudah mengklaim/menerima — aturan khusus, bukan matriks; hasil mutlak pemeriksa.' },
   { kode: 'sidang', label: 'Sidang TPP', deskripsi: 'Sidang TPP — tab Antrean (Layak anev belum terdaftar) & Jadwal & Hasil (jadwal, peserta, keputusan)', menu: 'sidang', cakupan: 'Lihat: menu Sidang TPP bertab Antrean | Jadwal & Hasil — tab Jadwal & Hasil mengikuti lihat modul ini, tab Antrean semua peran seperti menu Antrean lama (v1.79, satu menu). Buat: membuat jadwal sidang. Keputusan peserta di-submit Operator TPP/Admin TU sesuai hasil sidang manusia — PK penulis tidak bisa memutuskan kliennya sendiri, Kepala baca-saja; Pengiriman Srikandi hanya action Tugas Saya PK pemilik.' },
   { kode: 'pembimbingan', label: 'Pembimbingan', deskripsi: 'Jadwal, catatan bimbingan & evaluasi berkala', menu: 'pembimbingan', cakupan: 'Lihat: tampil di menu. Jadwal & evaluasi tetap terbuka.' },
   { kode: 'izin', label: 'Izin Luar Kota/Negeri', deskripsi: 'Permohonan izin, dokumen & pengawasan pelaksanaan', menu: 'izin', cakupan: 'Buat/Ubah: permohonan, langkah alur & pengawasan pelaksanaan. Keputusan TPP di dalam alur tetap Kepala/Kasi.' },
   { kode: 'pengawasan', label: 'Pengawasan', deskripsi: 'Pengawasan berkala/insidentil/berbasis risiko/terpadu + 5 langkah', menu: 'pengawasan', cakupan: 'Buat/Ubah: pengawasan, langkah prosedur & pemanggilan.' },
-  { kode: 'tahap', label: 'Tahap & Re-assessment', deskripsi: 'Tahapan 1/4–3/4, klasifikasi risiko & program pengakhiran', menu: 'tahap', cakupan: 'Lihat: tampil di menu. Transisi tahap tetap terbuka.' },
-  { kode: 'kelompok', label: 'Kelompok Layanan', deskripsi: 'Kelompok Layanan Bimbingan Integrasi (pemerintah setempat)', menu: 'kelompok', cakupan: 'Buat/Ubah: kelompok, anggota, rapat & info keberadaan klien.' },
+  { kode: 'tahap', label: 'Fase Pembimbingan & Penilaian Ulang', deskripsi: 'Tahapan 1/4–3/4, klasifikasi risiko & program pengakhiran', menu: 'tahap', cakupan: 'Lihat: tampil di menu. Transisi tahap tetap terbuka.' },
+  { kode: 'kelompok', label: 'Kelompok Layanan Bimbingan Integrasi', deskripsi: 'Kelompok Layanan Bimbingan Integrasi (pemerintah setempat)', menu: 'kelompok', cakupan: 'Buat/Ubah: kelompok, anggota, rapat & info keberadaan klien.' },
   { kode: 'tugas-pk', label: 'Tugas PK', deskripsi: 'Semua tugas PK dari layanan terdaftar: penunjukan & pengalihan resmi', menu: 'tugas-pk', cakupan: 'Buat/Ubah: penunjukan PK dari layanan terdaftar hanya Bagian Registrasi dan Admin TU; Kepala/Kasi/Kasubsi lain hanya melihat. Tugas ad-hoc non-layanan ditutup (data lama tampil riwayat).' }, // v1.64
   { kode: 'bimker', label: 'Bimbingan Kerja', deskripsi: 'Asesmen kemandirian, program, penempatan & mitra', menu: 'bimker', cakupan: 'Buat: asesmen kerja. Program & penempatan tetap terbuka.' },
   { kode: 'pelanggaran', label: 'Pelanggaran & Pencabutan', deskripsi: 'Pelanggaran, pemanggilan, usulan pencabutan & DPO', menu: 'pelanggaran', cakupan: 'Buat: Tim Pengawasan Kerja Sosial. Usulan pencabutan tetap terbuka; jenjang/penghentian/DPO tetap aturan khusus.' },
@@ -991,10 +991,21 @@ const MODUL_HAK_AKSES = [
   // v1.11 — Alur Otomatis + Monitoring Real-Time (Fayhsa 17:01 + 17:10 WIB).
   { kode: 'alur', label: 'Alur Kasus', deskripsi: 'Alur otomatis satu usulan/layanan: registrasi → surat tugas → pelaksanaan → anev → sidang TPP → finalisasi → selesai', menu: null, cakupan: 'Lihat: daftar & detail alur + timeline. Buat/Ubah: bukti pelaksanaan & penjadwalan sidang — PK hanya untuk caseload-nya sendiri. Hapus: tidak dipakai.' },
   { kode: 'monitoring', label: 'Monitoring', deskripsi: 'Monitoring real-time pekerjaan PK: pipeline per tahap, beban per PK & alur yang butuh perhatian', menu: 'monitoring', cakupan: 'Lihat: tampil di menu. PK hanya melihat ringkasan caseload-nya sendiri. Tidak ada aksi tulis.' },
-  { kode: 'referensi', label: 'Data Referensi', deskripsi: 'Master data dropdown: pasal, UPT/APH, pendidikan, pekerjaan, hubungan, kode Litmas', menu: 'referensi', cakupan: 'Lihat: pejabat dan Registrasi (baca-saja); PK tidak melihat menu ini — pilihan form tetap tersedia untuk semua user. Buat/Ubah/Hapus: hanya Admin TU.' }, // v1.63
+  { kode: 'referensi', label: 'Referensi', deskripsi: 'Master data dropdown: pasal, UPT/APH, pendidikan, pekerjaan, hubungan, kode Litmas', menu: 'referensi', cakupan: 'Lihat: pejabat dan Registrasi (baca-saja); PK tidak melihat menu ini — pilihan form tetap tersedia untuk semua user. Buat/Ubah/Hapus: hanya Admin TU.' }, // v1.63
   { kode: 'users', label: 'Manajemen User', deskripsi: 'Akun pengguna, peran, seksi & status aktif', menu: 'users', cakupan: 'Lihat: Kepala dan Admin TU melihat daftar. Buat/Ubah/Hapus (tambah, ubah peran/seksi, reset password, aktif/nonaktif): hanya Admin TU — Kepala hanya melihat.' },
   { kode: 'hak-akses', label: 'Hak Akses', deskripsi: 'Matriks hak akses modul × peran (hanya Admin TU)', menu: 'hak-akses', cakupan: 'Lihat/Ubah: matriks ini. Terkunci untuk Admin TU — tidak bisa diberikan ke peran lain.' },
   { kode: 'impor', label: 'Impor Data', deskripsi: 'Impor CSV klien, Litmas & Sidang TPP (tanpa menu)', menu: null, cakupan: 'Lihat: tampil di menu. Impor tetap aturan lama per jenis file.' },
+  // v2.36 — sinkronisasi: menu yang selama ini hanya bergerbang peran
+  // di UI/API kini baris matriks juga, dengan lantai aturan inti yang
+  // sama persis seperti gerbang endpoint-nya (tidak bisa dibuka
+  // matriks/fungsi/peran tambahan).
+  { kode: 'peta', label: 'Peta Sebaran Klien', deskripsi: 'Peta sebaran klien per wilayah', menu: 'peta', cakupan: 'Lihat: tampil di menu; isi mengikuti scope klien akun login (PK hanya caseload-nya). Tidak ada aksi tulis.' },
+  { kode: 'fungsi', label: 'Fungsi Tugas', deskripsi: 'Hak per fungsi tugas (Operator TPP/Registrasi/Bimkemas/Bimker, Pejabat, Tugas PK)', menu: 'fungsi', cakupan: 'Lihat/Ubah: hanya Admin TU — terkunci, tidak bisa diberikan ke peran lain, lewat fungsi, atau peran tambahan.' },
+  { kode: 'admin-fonnte', label: 'Admin Fonnte & Draft Sprint', deskripsi: 'Token WhatsApp Fonnte, email otomatis, draft sprint & log pengingat', menu: 'admin-fonnte', cakupan: 'Lihat: Kepala dan Admin TU (status/log). Buat/Ubah/Hapus (token, pengaturan, uji, kirim ulang): hanya Admin TU.' },
+  { kode: 'arsip', label: 'Arsip Data', deskripsi: 'Arsip data salah input + pemulihan', menu: 'arsip', cakupan: 'Lihat/Buat/Ubah: hanya Admin TU — terkunci, tidak bisa diberikan ke peran lain, lewat fungsi, atau peran tambahan.' },
+  { kode: 'audit-log', label: 'Audit Log', deskripsi: 'Jejak siapa mengubah apa + ekspor', menu: 'audit-log', cakupan: 'Lihat: hanya Admin TU — terkunci, tidak bisa diberikan ke peran lain, lewat fungsi, atau peran tambahan. Tidak ada aksi tulis.' },
+  { kode: 'kritik-saran', label: 'Kritik & Saran', deskripsi: 'Kirim masukan + lampiran screenshot, lihat status & tanggapan (Masukan Saya)', menu: 'kritik-saran', cakupan: 'Lihat/Buat: semua peran SELAIN Admin TU — Admin hanya mengelola, tidak bisa kirim masukan (lantai server). Ubah/Hapus: tidak dipakai, masukan tidak bisa diedit/dihapus pengirim.' },
+  { kode: 'kelola-kritik', label: 'Kelola Kritik & Saran', deskripsi: 'Semua masukan user: saring, ubah status, tanggapan, lencana Baru', menu: 'kelola-kritik', cakupan: 'Lihat/Ubah: hanya Admin TU utama — terkunci, tidak bisa diberikan ke peran lain, lewat fungsi, atau peran tambahan.' },
 ];
 // Seed = hasil audit (perilaku lama). Format: modul → peran → [lihat,buat,ubah,hapus].
 // Semua peran (urutan PERAN_ALL): KEPALA, KASI, KASUBSI_REGISTRASI,
@@ -1036,6 +1047,14 @@ const HAK_AKSES_DEFAULT = {
   'users':       { 'KEPALA': [1, 0, 0, 0], 'KASI': [0, 0, 0, 0], 'KASUBSI_REGISTRASI': [0, 0, 0, 0], 'KASUBSI_BIMKEMAS': [0, 0, 0, 0], 'KASUBSI_BIMKER': [0, 0, 0, 0], 'PK': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 1] }, // v1.47: Kepala hanya melihat daftar user; kelola user hanya Admin TU
   'hak-akses':   { 'KEPALA': [0, 0, 0, 0], 'KASI': [0, 0, 0, 0], 'KASUBSI_REGISTRASI': [0, 0, 0, 0], 'KASUBSI_BIMKEMAS': [0, 0, 0, 0], 'KASUBSI_BIMKER': [0, 0, 0, 0], 'PK': [0, 0, 0, 0], 'ADMIN_TU': [1, 0, 1, 0] },
   'impor':       { 'KEPALA': [0, 1, 0, 0], 'KASI': [0, 1, 0, 0], 'KASUBSI_REGISTRASI': [0, 1, 0, 0], 'KASUBSI_BIMKEMAS': [0, 1, 0, 0], 'KASUBSI_BIMKER': [0, 0, 0, 0], 'PK': [0, 0, 0, 0], 'ADMIN_TU': [0, 1, 0, 0] },
+  // v2.36 — bawaan = gerbang endpoint yang sudah berjalan.
+  'peta':        { 'KEPALA': [1, 0, 0, 0], 'KASI': [1, 0, 0, 0], 'KASUBSI_REGISTRASI': [1, 0, 0, 0], 'KASUBSI_BIMKEMAS': [1, 0, 0, 0], 'KASUBSI_BIMKER': [1, 0, 0, 0], 'PK': [1, 0, 0, 0], 'ADMIN_TU': [1, 0, 0, 0] },
+  'fungsi':      { 'KEPALA': [0, 0, 0, 0], 'KASI': [0, 0, 0, 0], 'KASUBSI_REGISTRASI': [0, 0, 0, 0], 'KASUBSI_BIMKEMAS': [0, 0, 0, 0], 'KASUBSI_BIMKER': [0, 0, 0, 0], 'PK': [0, 0, 0, 0], 'ADMIN_TU': [1, 0, 1, 0] },
+  'admin-fonnte': { 'KEPALA': [1, 0, 0, 0], 'KASI': [0, 0, 0, 0], 'KASUBSI_REGISTRASI': [0, 0, 0, 0], 'KASUBSI_BIMKEMAS': [0, 0, 0, 0], 'KASUBSI_BIMKER': [0, 0, 0, 0], 'PK': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 1] },
+  'arsip':       { 'KEPALA': [0, 0, 0, 0], 'KASI': [0, 0, 0, 0], 'KASUBSI_REGISTRASI': [0, 0, 0, 0], 'KASUBSI_BIMKEMAS': [0, 0, 0, 0], 'KASUBSI_BIMKER': [0, 0, 0, 0], 'PK': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 0] },
+  'audit-log':   { 'KEPALA': [0, 0, 0, 0], 'KASI': [0, 0, 0, 0], 'KASUBSI_REGISTRASI': [0, 0, 0, 0], 'KASUBSI_BIMKEMAS': [0, 0, 0, 0], 'KASUBSI_BIMKER': [0, 0, 0, 0], 'PK': [0, 0, 0, 0], 'ADMIN_TU': [1, 0, 0, 0] },
+  'kritik-saran': { 'KEPALA': [1, 1, 0, 0], 'KASI': [1, 1, 0, 0], 'KASUBSI_REGISTRASI': [1, 1, 0, 0], 'KASUBSI_BIMKEMAS': [1, 1, 0, 0], 'KASUBSI_BIMKER': [1, 1, 0, 0], 'PK': [1, 1, 0, 0], 'ADMIN_TU': [0, 0, 0, 0] },
+  'kelola-kritik': { 'KEPALA': [0, 0, 0, 0], 'KASI': [0, 0, 0, 0], 'KASUBSI_REGISTRASI': [0, 0, 0, 0], 'KASUBSI_BIMKEMAS': [0, 0, 0, 0], 'KASUBSI_BIMKER': [0, 0, 0, 0], 'PK': [0, 0, 0, 0], 'ADMIN_TU': [1, 0, 1, 0] },
 };
 // v1.47 — ATURAN INTI peran/alur (keputusan Fayhsa, audit menyeluruh
 // 13 Des 2026): lantai keamanan yang TIDAK bisa dibuka matriks/fungsi.
@@ -1072,6 +1091,13 @@ const ATURAN_INTI_MATRIKS_V147 = {
   // lewat matriks/fungsi (fungsi PEJABAT tidak lagi memberi lihat
   // semua modul untuk modul ini).
   'tugas-saya': { lihat: ['PK'], buat: ['PK'], ubah: ['PK'], hapus: [] },
+  // v2.36 — lantai menu administrasi = gerbang endpoint existing.
+  'fungsi': { lihat: ['ADMIN_TU'], buat: [], ubah: ['ADMIN_TU'], hapus: [] },
+  'admin-fonnte': { lihat: ['KEPALA', 'ADMIN_TU'], buat: ['ADMIN_TU'], ubah: ['ADMIN_TU'], hapus: ['ADMIN_TU'] },
+  'arsip': { lihat: ['ADMIN_TU'], buat: ['ADMIN_TU'], ubah: ['ADMIN_TU'], hapus: [] },
+  'audit-log': { lihat: ['ADMIN_TU'], buat: [], ubah: [], hapus: [] },
+  'kritik-saran': { lihat: ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK'], buat: ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK'], ubah: [], hapus: [] },
+  'kelola-kritik': { lihat: ['ADMIN_TU'], buat: [], ubah: ['ADMIN_TU'], hapus: [] },
 };
 const KOLOM_AKSI_MATRIKS = { lihat: 'boleh_lihat', buat: 'boleh_buat', ubah: 'boleh_ubah', hapus: 'boleh_hapus' };
 function langgarAturanIntiMatriks(modul, peran, flags) {
@@ -1269,7 +1295,7 @@ const FUNGSI_HAK_DEFAULT = {
 // (keputusan/persetujuan pejabat).
 FUNGSI_HAK_DEFAULT.PEJABAT = {};
 for (const m of MODUL_HAK_AKSES) {
-  if (m.kode === 'users' || m.kode === 'hak-akses' || m.kode === 'tugas-saya') continue; // v1.65 Tugas Saya khusus PK
+  if (['users', 'hak-akses', 'tugas-saya', 'fungsi', 'admin-fonnte', 'arsip', 'audit-log', 'kelola-kritik'].includes(m.kode)) continue; // v1.65 Tugas Saya khusus PK; v2.36 modul administrasi terkunci
   FUNGSI_HAK_DEFAULT.PEJABAT[m.kode] = ['sidang', 'pengawasan', 'izin', 'pelanggaran'].includes(m.kode) ? [1, 1, 1, 0] : [1, 0, 0, 0];
 }
 function seedFungsiTugas() {
@@ -3281,11 +3307,19 @@ function bolehAkses(user, modul, aksi) {
   // atur tidak pernah memberi modul ini ke peran selain PK, dan
   // hapus tidak untuk siapa pun.
   if (modul === 'tugas-saya' && (!user || user.peran !== 'PK' || aksi === 'hapus')) return false;
+  // v2.36 — lantai modul administrasi (sama dengan gerbang endpoint):
+  // matriks/fungsi/peran tambahan lama tidak pernah membukanya.
+  if (['fungsi', 'arsip', 'audit-log', 'kelola-kritik'].includes(modul)
+    && (!user || user.peran !== 'ADMIN_TU')) return false;
+  if (modul === 'admin-fonnte' && (!user
+    || (aksi === 'lihat' ? !['KEPALA', 'ADMIN_TU'].includes(user.peran) : user.peran !== 'ADMIN_TU'))) return false;
+  if (modul === 'kritik-saran' && (!user || user.peran === 'ADMIN_TU'
+    || aksi === 'ubah' || aksi === 'hapus')) return false;
   try {
     // v2.35 — hak gabungan peran utama + peran tambahan; modul
     // users/hak-akses tidak pernah ikut dari peran tambahan.
     const peranList = [user.peran];
-    if (!['users', 'hak-akses'].includes(modul)) {
+    if (!['users', 'hak-akses', 'fungsi', 'admin-fonnte', 'arsip', 'audit-log', 'kritik-saran', 'kelola-kritik'].includes(modul)) {
       for (const t of peranTambahanUser(user.id)) {
         if (PERAN_ALL.includes(t.peran) && !peranList.includes(t.peran)) peranList.push(t.peran);
       }
@@ -3343,8 +3377,17 @@ function punyaFungsi(userId, kode) {
 function fungsiHak(userId) {
   const dipegang = fungsiYangDipegang(userId);
   const out = {};
-  if (!dipegang.length) return out;
-  const ids = dipegang.map(f => f.id);
+  // v2.36 — peran tambahan setara fungsi operatornya juga di hak
+  // efektif (sebelumnya Operator TPP tambahan tidak muncul di
+  // /api/hak-akses/saya walau endpoint sidang menerimanya).
+  const petaTambahan = { OPERATOR_TPP: 'OPERATOR_TPP', KASUBSI_REGISTRASI: 'OPERATOR_REGISTRASI',
+    KASUBSI_BIMKEMAS: 'OPERATOR_BIMKEMAS', KASUBSI_BIMKER: 'OPERATOR_BIMKER' };
+  const kodeTambahan = peranTambahanUser(userId).map(t => petaTambahan[t.peran]).filter(Boolean);
+  const semuaKode = [...new Set([...dipegang.map(f => f.kode), ...kodeTambahan])];
+  if (!semuaKode.length) return out;
+  const ids = db.prepare(`SELECT id FROM fungsi_tugas WHERE aktif=1 AND kode IN (${semuaKode.map(() => '?').join(',')})`)
+    .all(...semuaKode).map(f => f.id);
+  if (!ids.length) return out;
   const rows = db.prepare(`SELECT * FROM fungsi_hak WHERE fungsi_id IN (${ids.map(() => '?').join(',')})`).all(...ids);
   for (const r of rows) {
     const m = out[r.modul] || (out[r.modul] = { lihat: 0, submit: 0, edit: 0, hapus: 0 });
@@ -3378,8 +3421,7 @@ function requireMatrixOrFungsi(modul, aksi, fungsiKode, ...legacyRoles) {
     if (hasil === true) return next();
     if (fungsiKode && fungsiKode.length) {
       const kol = FUNGSI_AKSI_KOLOM[aksi];
-      const dipegang = fungsiYangDipegang(req.user.id).map(f => f.kode);
-      if (fungsiKode.some(k => dipegang.includes(k))) {
+      if (fungsiKode.some(k => punyaFungsi(req.user.id, k))) {
         const hak = fungsiHak(req.user.id);
         if (kol && hak[modul] && hak[modul][kol]) return next();
       }
@@ -4935,6 +4977,15 @@ app.get('/api/hak-akses', requireAuth, requireRoles('ADMIN_TU'), (req, res) => {
   res.json({
     modul: MODUL_HAK_AKSES,
     peran: PERAN_ALL.map(k => ({ kode: k, label: labelPeranSeksi(k, null), deskripsi: PERAN_DESKRIPSI[k] })),
+    // v2.36 — peran tambahan yang bisa di-set Admin TU: haknya =
+    // baris peran Kasubsi di matriks ini (Anak/Dewasa per seksi)
+    // atau hak fungsi Operator TPP; tidak pernah membuka modul
+    // users/hak-akses/fungsi/kelola-kritik.
+    peran_tambahan: [
+      ...['KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'].flatMap(peran =>
+        ['BKA', 'BKD'].map(seksi => ({ peran, seksi, label: labelPeranTambahan(peran, seksi) }))),
+      { peran: 'OPERATOR_TPP', seksi: 'UMUM', label: 'Operator TPP' },
+    ],
     matriks: rows,
   });
 });
@@ -4955,7 +5006,7 @@ app.get('/api/hak-akses/saya', requireAuth, (req, res) => {
   const out = {};
   for (const m of MODUL_HAK_AKSES) {
     const r = rowsUtama.find(x => x.modul === m.kode);
-    const tRows = ['users', 'hak-akses'].includes(m.kode) ? []
+    const tRows = ['users', 'hak-akses', 'fungsi', 'admin-fonnte', 'arsip', 'audit-log', 'kritik-saran', 'kelola-kritik'].includes(m.kode) ? []
       : rowsTambahan.filter(x => x.modul === m.kode);
     const f = fh[m.kode];
     out[m.kode] = (r || tRows.length) ? {
@@ -4996,6 +5047,20 @@ app.get('/api/hak-akses/saya', requireAuth, (req, res) => {
       buat: pk && !!r.buat,
       ubah: pk && !!r.ubah,
       hapus: false,
+    };
+  }
+  // v2.36 — lantai modul administrasi di hak efektif: union
+  // matriks/fungsi/peran tambahan tidak pernah mengalahkan
+  // gerbang endpoint-nya (Admin tanpa Kritik & Saran pengirim,
+  // Kelola/Fungsi/Arsip/Audit hanya Admin TU utama, Admin
+  // Fonnte lihat Kepala/Admin + kelola Admin saja).
+  for (const modul of ['fungsi', 'admin-fonnte', 'arsip', 'audit-log', 'kritik-saran', 'kelola-kritik']) {
+    const r = out[modul] || { lihat: false, buat: false, ubah: false, hapus: false };
+    out[modul] = {
+      lihat: r.lihat && bolehAkses(req.user, modul, 'lihat') !== false,
+      buat: r.buat && bolehAkses(req.user, modul, 'buat') !== false,
+      ubah: r.ubah && bolehAkses(req.user, modul, 'ubah') !== false,
+      hapus: r.hapus && bolehAkses(req.user, modul, 'hapus') !== false,
     };
   }
   res.json({ peran: req.user.peran, modul: out });
@@ -5067,7 +5132,7 @@ app.post('/api/hak-akses/reset', requireAuth, requireRoles('ADMIN_TU'), (req, re
 // tetap terkunci untuk Admin TU (keputusan Fayhsa 2 Des 2026 12:27 WIB).
 // Hak hapus juga tidak bisa diberikan lewat fungsi (hapus hanya
 // Kepala/Kasi/Admin TU lewat matriks peran — Fayhsa 16:28 WIB).
-const FUNGSI_MODUL_TERKUNCI = ['users', 'hak-akses'];
+const FUNGSI_MODUL_TERKUNCI = ['users', 'hak-akses', 'fungsi', 'admin-fonnte', 'arsip', 'audit-log', 'kelola-kritik']; // v2.36
 function fungsiDenganHak(f) {
   const hak = db.prepare('SELECT modul,boleh_lihat,boleh_submit,boleh_edit,boleh_hapus FROM fungsi_hak WHERE fungsi_id=?').all(f.id);
   const out = {};
@@ -9784,6 +9849,13 @@ app.post('/api/users', requireAuth, requireAdminTuSaja('buat'), (req, res) => { 
   if (String(password).length < 6) return res.status(400).json({ error: 'Password awal minimal 6 karakter' });
   if (!PERAN_ALL.includes(peran)) return res.status(400).json({ error: 'Peran tidak dikenal' });
   if (seksi && !['UMUM', 'BKD', 'BKA'].includes(seksi)) return res.status(400).json({ error: 'Seksi harus UMUM, BKD, atau BKA' });
+  // v2.36 — sinkron label/scope: Kasi/Kasubsi wajib seksi Anak
+  // (BKA) atau Dewasa (BKD), tidak boleh UMUM (labelnya jadi
+  // generik dan scope seksinya kabur).
+  if (['KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'].includes(peran)
+    && !['BKA', 'BKD'].includes(seksi)) {
+    return res.status(400).json({ error: 'Seksi ' + labelPeranSeksi(peran, null) + ' wajib dipilih: Anak (BKA) atau Dewasa (BKD)' });
+  }
   // v1.71 — peran PK selalu tersimpan jenjang efektif + jabatan
   // label lengkapnya (jenjang terpilih > teks jabatan lama >
   // pangkat/golongan > bawaan Ahli Pertama), walau form mengirim
@@ -9813,7 +9885,7 @@ app.post('/api/users', requireAuth, requireAdminTuSaja('buat'), (req, res) => { 
     if (!emailGoogleBaru) return res.status(400).json({ error: 'Email Google tidak valid — isi alamat email lengkap, contoh nama@gmail.com.' });
   }
   try {
-    const info = db.prepare('INSERT INTO users (username,nip,password_hash,nama,peran,seksi,jabatan_fungsional,pangkat_golongan,jabatan,bagian,no_telp,email_google,must_change_password) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1)').run(username.trim(), nipBaru, bcrypt.hashSync(password, 10), nama.trim(), peran, peran === 'PK' ? 'UMUM' : (seksi || 'UMUM'), jab, pgBaru, jbBaru, bgBaru, noTelpBaru, emailGoogleBaru);
+    const info = db.prepare('INSERT INTO users (username,nip,password_hash,nama,peran,seksi,jabatan_fungsional,pangkat_golongan,jabatan,bagian,no_telp,email_google,must_change_password) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1)').run(username.trim(), nipBaru, bcrypt.hashSync(password, 10), nama.trim(), peran, ['KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'].includes(peran) ? seksi : 'UMUM', jab, pgBaru, jbBaru, bgBaru, noTelpBaru, emailGoogleBaru);
     res.json({ ok: true, id: info.lastInsertRowid });
   } catch (e) { res.status(400).json({ error: 'Username sudah dipakai' }); }
 });
@@ -9823,7 +9895,8 @@ app.put('/api/users/:id', requireAuth, requireAdminTuSaja('ubah'), (req, res) =>
   const { nama, peran, seksi, aktif, jabatan_fungsional, nip, pangkat_golongan, jabatan, bagian, no_telp, email_google } = req.body || {};
   const namaBaru = nama !== undefined ? String(nama).trim() : target.nama;
   const peranBaru = peran !== undefined ? peran : target.peran;
-  const seksiBaru = peranBaru === 'PK' ? 'UMUM' : (seksi !== undefined ? seksi : target.seksi); // v2.33 PK tanpa seksi Anak/Dewasa
+  const pejabatSeksi = ['KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'].includes(peranBaru);
+  const seksiBaru = pejabatSeksi ? (seksi !== undefined ? seksi : target.seksi) : 'UMUM'; // v2.33 PK tanpa seksi; v2.36 Kepala/Admin UMUM
   const aktifBaru = aktif !== undefined ? (aktif ? 1 : 0) : target.aktif;
   // v1.13 — NIP bisa diisi/diubah Admin (kosong = belum diisi; user lama
   // tanpa NIP tetap login pakai Username sampai NIP-nya diisi). Harus unik.
@@ -9877,6 +9950,13 @@ app.put('/api/users/:id', requireAuth, requireAdminTuSaja('ubah'), (req, res) =>
   if (!namaBaru) return res.status(400).json({ error: 'Nama wajib diisi' });
   if (!PERAN_ALL.includes(peranBaru)) return res.status(400).json({ error: 'Peran tidak dikenal' });
   if (!['UMUM', 'BKD', 'BKA'].includes(seksiBaru)) return res.status(400).json({ error: 'Seksi harus UMUM, BKD, atau BKA' });
+  // v2.36 — pejabat yang peran/seksinya diubah wajib Anak/Dewasa;
+  // ubah parsial (mis. aktif/nonaktif) akun lama ber-seksi UMUM
+  // tidak diblokir, Admin melengkapinya lewat form ubah user.
+  if (pejabatSeksi && (peran !== undefined || seksi !== undefined)
+    && !['BKA', 'BKD'].includes(seksiBaru)) {
+    return res.status(400).json({ error: 'Seksi ' + labelPeranSeksi(peranBaru, null) + ' wajib dipilih: Anak (BKA) atau Dewasa (BKD)' });
+  }
   const saya = Number(req.params.id) === Number(req.user.id);
   // Pengaman: jangan sampai tidak ada lagi Admin TU aktif yang bisa
   // mengelola sistem (matriks mensyaratkan ADMIN_TU tetap bisa masuk).

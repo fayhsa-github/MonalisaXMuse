@@ -36,7 +36,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.25',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.35';"));
+  && app.includes("const APP_VERSION = 'v2.36';"));
 cek('definisi v2.19 di arsip sesudah v2.18, sebelum Sebelum push, "berlaku ke semua"',
   agents.indexOf('Bagian status turunan + crop foto klien') > agents.indexOf('## Definisi v2.19')
   && agents.indexOf('## Definisi v2.19') < agents.indexOf('## Sebelum push')
@@ -199,7 +199,7 @@ try {
   const admin = await login(sv.base, 'admin', 'admin123');
   cek('login admin sandbox', admin.ok);
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
-  cek('app.js tersaji v2.25', appSaji.includes("const APP_VERSION = 'v2.35';"));
+  cek('app.js tersaji v2.25', appSaji.includes("const APP_VERSION = 'v2.36';"));
   const dash0 = (await api(sv.base, admin.cookie, 'GET', '/api/dashboard')).json;
   const lap0 = (await api(sv.base, admin.cookie, 'GET', '/api/laporan')).json;
 

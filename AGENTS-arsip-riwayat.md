@@ -7719,6 +7719,37 @@ tambahan, dan jalur DB existing (penanda dihapus + akun
 contoh dihapus = DB lama) menambah sekali nonaktif tanpa
 menimpa user asli berusername sama.
 
+## Definisi v2.36 — Sinkronisasi Manajemen User × Hak Akses × fungsi
+Audit atas pertanyaan Fayhsa 20 Des 2026 apakah Manajemen User,
+Hak Akses, dan fungsi sudah sinkron. Temuan yang diperbaiki:
+(1) tujuh menu selama ini di luar matriks (Peta Sebaran Klien,
+Fungsi Tugas, Admin Fonnte & Draft Sprint, Arsip Data, Audit
+Log, Kritik & Saran, Kelola Kritik & Saran) kini baris matriks
+dengan bawaan = gerbang endpoint existing + lantai aturan inti
+(Fungsi/Arsip/Audit/Kelola Kritik hanya Admin TU utama, Admin
+Fonnte lihat Kepala/Admin + kelola Admin, Kritik & Saran semua
+peran selain Admin) — tidak bisa dibuka matriks, fungsi, atau
+peran tambahan; hak efektif /api/hak-akses/saya dan menu UI
+memakai lantai yang sama. (2) Peran tambahan Operator TPP
+sebelumnya tidak muncul di hak efektif walau endpoint Sidang
+menerimanya — fungsiHak kini menggabungkan hak fungsi operator
+dari peran tambahan (Registrasi/Bimkemas/Bimker/TPP), dan
+requireMatrixOrFungsi mengakui kesetaraan itu. (3) Kasi/Kasubsi
+bisa tersimpan ber-seksi UMUM (label generik, scope kabur) —
+buat/ubah peran-seksi pejabat kini wajib Anak (BKA)/Dewasa
+(BKD) di server + form; Kepala/Admin/PK tersimpan UMUM; ubah
+parsial akun lama UMUM (aktif/nonaktif) tidak diblokir.
+(4) Label modul matriks disamakan label menu (Daftar Klien,
+Pendampingan Anak, Anev — Pemeriksaan Litmas, Fase
+Pembimbingan & Penilaian Ulang, Kelompok Layanan Bimbingan
+Integrasi, Referensi) dan label peran UI (Manajemen User +
+kepala kolom matriks) = label generik server. (5) Halaman Hak
+Akses menampilkan pilihan Peran Tambahan + aturan gabungannya
+(GET /api/hak-akses membawa peran_tambahan). Aturan bisnis
+yang sudah disetujui tidak diubah. Uji test-v236: tiap peran
+utama + tiap peran tambahan menu=matriks=endpoint, label
+identik, modul terkunci tidak terbuka peran tambahan.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

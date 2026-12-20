@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.35';
+const APP_VERSION = 'v2.36';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -2289,14 +2289,14 @@ function navItems() {
     ['hak-akses', 'Hak Akses', 'shield', 'Data Master', ['ADMIN_TU']],
     ['fungsi', 'Fungsi Tugas', 'shield', 'Data Master', ['ADMIN_TU']],
     // v1.32 — Ruang Admin Fonnte: kelola hanya ADMIN_TU; KEPALA lihat
-    // status/log saja. Bukan modul matriks hak akses — gerbang peran di
+    // status/log saja. Baris matriks v2.36 + lantai gerbang peran di
     // sini + API (peran lain menu tersembunyi, API 403).
     ['admin-fonnte', 'Admin Fonnte & Draft Sprint', 'shield', 'Administrasi', ['KEPALA', 'ADMIN_TU']],
-    // v1.34 — Arsip data salah input: hanya Admin TU (bukan modul
-    // matriks hak akses — gerbang peran di sini + API).
+    // v1.34 — Arsip data salah input: hanya Admin TU (baris
+    // matriks v2.36 + lantai gerbang peran di sini + API).
     ['arsip', 'Arsip Data', 'doc', 'Administrasi', ['ADMIN_TU']],
     // v1.87 — Audit Log tracing perubahan semua user: hanya
-    // Admin TU (bukan modul matriks hak akses — gerbang peran di
+    // Admin TU (baris matriks v2.36 + lantai gerbang peran di
     // sini + API 403 untuk peran lain termasuk Kepala).
     ['audit-log', 'Audit Log', 'doc', 'Administrasi', ['ADMIN_TU']],
     // v2.31/v2.32 — Kritik & Saran pengirim semua peran SELAIN
@@ -2322,6 +2322,19 @@ function navItems() {
       if (!bisaLihatReferensi()) return false;
       const mRef = hakLihat(k);
       return mRef !== null ? mRef : true;
+    }
+    // v2.36 — lantai menu administrasi = gerbang server: Fungsi/
+    // Arsip/Audit/Kelola Kritik hanya Admin TU utama, Admin
+    // Fonnte Kepala+Admin — matriks lama tidak membukanya.
+    if (['fungsi', 'arsip', 'audit-log', 'kelola-kritik'].includes(k)) {
+      if (!ME || ME.peran !== 'ADMIN_TU') return false;
+      const mAdm = hakLihat(k);
+      return mAdm !== null ? mAdm : true;
+    }
+    if (k === 'admin-fonnte') {
+      if (!ME || !['KEPALA', 'ADMIN_TU'].includes(ME.peran)) return false;
+      const mFon = hakLihat(k);
+      return mFon !== null ? mFon : true;
     }
     // v2.32 — lantai Kritik & Saran pengirim: Admin TU hanya
     // mengelola, tidak pernah melihat menu/form pengirim walau
@@ -6563,11 +6576,11 @@ async function afKirimUlang(id) {
 /* ---------- Manajemen User ---------- */
 const PERAN_INFO = {
   KEPALA: { label: 'Kepala Bapas', desc: 'Pimpinan Bapas — memutus Sidang TPP, menandatangani surat, melihat semua data.' },
-  KASI: { label: 'Kasi Bimbingan Klien Anak (BKA) / Dewasa (BKD)', desc: 'Kasi Bimbingan Klien Anak (BKA) membawahi Kasubsi Registrasi Anak, Kasubsi Bimbingan Kemasyarakatan Anak & Kasubsi Bimbingan Kerja Anak; Kasi Bimbingan Klien Dewasa (BKD) membawahi Kasubsi Registrasi Dewasa, Kasubsi Bimbingan Kemasyarakatan Dewasa & Kasubsi Bimbingan Kerja Dewasa; Seksi mengikuti pilihan di bawah.' },
+  KASI: { label: 'Kasi Bimbingan Klien Anak/Dewasa', desc: 'Kasi Bimbingan Klien Anak (BKA) membawahi Kasubsi Registrasi Anak, Kasubsi Bimbingan Kemasyarakatan Anak & Kasubsi Bimbingan Kerja Anak; Kasi Bimbingan Klien Dewasa (BKD) membawahi Kasubsi Registrasi Dewasa, Kasubsi Bimbingan Kemasyarakatan Dewasa & Kasubsi Bimbingan Kerja Dewasa; Seksi mengikuti pilihan di bawah.' },
   KASUBSI_REGISTRASI: { label: 'Kasubsi Registrasi Anak/Dewasa', desc: 'Menerima & memverifikasi registrasi klien baru seksinya; Anak/Dewasa mengikuti Seksi yang dipilih.' },
   KASUBSI_BIMKEMAS: { label: 'Kasubsi Bimbingan Kemasyarakatan Anak/Dewasa', desc: 'Pembimbingan, pengawasan, izin & kelompok layanan seksinya; Anak/Dewasa mengikuti Seksi yang dipilih.' },
   KASUBSI_BIMKER: { label: 'Kasubsi Bimbingan Kerja Anak/Dewasa', desc: 'Asesmen kerja, program & penempatan mitra kerja sosial seksinya; Anak/Dewasa mengikuti Seksi yang dipilih.' },
-  PK: { label: 'Pembimbing Kemasyarakatan (PK)', desc: 'Membuat Litmas, mendampingi & membimbing klien Anak dan Dewasa — hanya melihat beban kasus sendiri.' },
+  PK: { label: 'Pembimbing Kemasyarakatan', desc: 'Membuat Litmas, mendampingi & membimbing klien Anak dan Dewasa — hanya melihat beban kasus sendiri.' },
   ADMIN_TU: { label: 'Admin TU', desc: 'Mengelola user, data referensi & hak akses. Satu-satunya yang boleh mengubah hak akses.' },
 };
 const PERAN_BADGE = { KEPALA: 'gold', KASI: 'info', KASUBSI_REGISTRASI: 'violet', KASUBSI_BIMKEMAS: 'violet', KASUBSI_BIMKER: 'violet', PK: '', ADMIN_TU: 'danger' };
@@ -6691,6 +6704,11 @@ async function simpanUserForm(id) {
   const email_google = $('#uEmailGoogle').value.trim() || null;
   if (!nama) { toast('Nama wajib diisi.', 'err'); return; }
   if (!peran) { toast('Pilih peran user.', 'err'); return; }
+  // v2.36 — Kasi/Kasubsi wajib seksi Anak/Dewasa (sama server).
+  if (['KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'].includes(peran)
+    && !['BKA', 'BKD'].includes(seksi)) {
+    toast('Seksi Kasi/Kasubsi wajib dipilih: Anak (BKA) atau Dewasa (BKD).', 'err'); return;
+  }
   try {
     if (!u) {
       const username = $('#uUser').value.trim(), pass = $('#uPass').value;
@@ -6767,7 +6785,7 @@ async function simpanPeranTambahan(id) {
 
 /* ---------- Hak Akses (v1.7 — hanya Admin TU) ---------- */
 const HAK_AKSI = [['boleh_lihat', 'Lihat', 'L', 'lihat'], ['boleh_buat', 'Tambah', 'B', 'buat'], ['boleh_ubah', 'Ubah', 'U', 'ubah'], ['boleh_hapus', 'Hapus', 'H', 'hapus']];
-const HAK_PERAN_SINGKAT = { KEPALA: 'Kepala', KASI: 'Kasi Bimbingan Klien Anak (BKA) / Dewasa (BKD)', KASUBSI_REGISTRASI: 'Kasubsi Registrasi Anak/Dewasa', KASUBSI_BIMKEMAS: 'Kasubsi Bimbingan Kemasyarakatan Anak/Dewasa', KASUBSI_BIMKER: 'Kasubsi Bimbingan Kerja Anak/Dewasa', PK: 'PK', ADMIN_TU: 'Admin TU' };
+const HAK_PERAN_SINGKAT = { KEPALA: 'Kepala Bapas', KASI: 'Kasi Bimbingan Klien Anak/Dewasa', KASUBSI_REGISTRASI: 'Kasubsi Registrasi Anak/Dewasa', KASUBSI_BIMKEMAS: 'Kasubsi Bimbingan Kemasyarakatan Anak/Dewasa', KASUBSI_BIMKER: 'Kasubsi Bimbingan Kerja Anak/Dewasa', PK: 'Pembimbing Kemasyarakatan', ADMIN_TU: 'Admin TU' }; // v2.36 = label generik server
 let HAK_DATA = null;
 let HAK_AWAL = {};
 function hakLevel(f) {
@@ -6806,6 +6824,7 @@ async function renderHakAkses(v) {
     <p class="muted" style="margin:0">Siapa boleh membuka modul apa, dan boleh apa di dalamnya. Perubahan berlaku <b>segera</b> untuk semua user yang sedang memakai sistem.</p></div>
     <div class="btn-row"><button class="ghost" onclick="resetHakAkses()">Kembalikan ke bawaan</button><button class="primary" onclick="simpanHakAkses()">Simpan Perubahan</button></div></div>
   <p class="hint">Legenda: <b class="cb-lihat-txt">L</b> = Lihat • <b class="cb-buat-txt">B</b> = Tambah • <b class="cb-ubah-txt">U</b> = Ubah • <b class="cb-hapus-txt">H</b> = Hapus • Tingkat akses: <b>Lihat</b> &lt; <b>Kelola</b> &lt; <b>Penuh</b>. Baris <b>Hak Akses</b> terkunci — hanya Admin TU, tidak bisa diberikan ke peran lain dan tidak bisa dicabut dari Admin TU.</p>
+  <p class="hint"><b>Peran Tambahan</b> (Manajemen User → Atur Peran Tambahan): ${(d.peran_tambahan || []).map(t => esc(t.label)).join(' • ')}. Haknya gabungan tugas utama + baris peran Kasubsi di matriks ini (Anak/Dewasa mengikuti seksinya) atau hak fungsi Operator TPP — tidak pernah membuka Manajemen User, Hak Akses, Fungsi Tugas, atau Kelola Kritik &amp; Saran.</p>
   <div class="table-wrap"><table class="hak-table"><thead><tr><th>Modul</th>${peranList.map(p => `<th title="${esc(p.deskripsi)}">${esc(HAK_PERAN_SINGKAT[p.kode] || p.label)}<div class="th-sub">${esc(p.label)}</div></th>`).join('')}</tr></thead><tbody>
   ${d.modul.map(m => `<tr><td><b>${esc(m.label)}</b><div class="muted small">${esc(m.deskripsi)}</div>${m.kode === 'hak-akses' ? '<span class="badge gold">🔒 Terkunci</span>' : ''}</td>${peranList.map(p => `<td>${cellHTML(m, p)}</td>`).join('')}</tr>`).join('')}
   </tbody></table></div></div>
@@ -6851,7 +6870,7 @@ function resetHakAkses() {
 // matriks Hak Akses) — kolomnya tampil terkunci. Modul 'users' &
 // 'hak-akses' juga tidak bisa diberikan lewat fungsi.
 const FUNGSI_AKSI = [['lihat', 'Lihat', 'L'], ['submit', 'Submit', 'S'], ['edit', 'Edit', 'E'], ['hapus', 'Hapus', 'H']];
-const FUNGSI_MODUL_TERKUNCI = ['users', 'hak-akses'];
+const FUNGSI_MODUL_TERKUNCI = ['users', 'hak-akses', 'fungsi', 'admin-fonnte', 'arsip', 'audit-log', 'kelola-kritik']; // v2.36
 let FUNGSI_ALL = null, FUNGSI_PILIH = null;
 async function renderFungsi(v) {
   let d;
