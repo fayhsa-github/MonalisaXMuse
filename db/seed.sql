@@ -156,7 +156,7 @@ INSERT OR IGNORE INTO aktivitas (id, klien_id, user_id, aksi, detail) VALUES
 -- Sidang TPP contoh. sidang_klien TIDAK diisi di seed agar Litmas contoh tidak terkunci
 -- (satu Litmas hanya bisa diajukan sekali ke sidang aktif).
 INSERT OR IGNORE INTO sidang_tpp (id, no_sidang, tanggal, tempat, ketua, peserta, status, created_by) VALUES
-  (1,'TPP-2026-001','2026-12-10','Bapas Jakarta Barat','Kepala Bapas (CONTOH)','Kasi BKD, Kasubsi Bimkemas, PK','Terjadwal',2);
+  (1,'TPP-2026-001','2026-12-10','Bapas Jakarta Barat','Kepala Bapas (CONTOH)','Kasi Bimbingan Klien Dewasa (BKD), Kasubsi Bimbingan Kemasyarakatan Dewasa, PK','Terjadwal',2);
 INSERT OR IGNORE INTO asesmen_kerja (id, klien_id, tanggal, tingkat_kemandirian, keterampilan, minat, catatan, created_by) VALUES
   (1,1,'2026-12-01','Cukup Mandiri','Barista dasar','Kuliner','Contoh asesmen kerja. Bukan data asli.',5);
 INSERT OR IGNORE INTO penempatan_kerja (id, klien_id, mitra_id, posisi, jenis, tgl_mulai, status, catatan, created_by) VALUES

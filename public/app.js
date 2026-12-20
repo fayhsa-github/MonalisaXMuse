@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.33';
+const APP_VERSION = 'v2.34';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -825,7 +825,7 @@ const ico = (name, size) => (IC[name] || '').replace('width="18" height="18"', `
 
 /* ---------- Pipeline alur bisnis ---------- */
 const STAGES = [
-  { key: 'registrasi', label: 'Registrasi', desc: 'Klien didaftarkan Kasubsi Registrasi: identitas, alamat, penjamin, perkara, dan Penunjukan PK dilakukan.' },
+  { key: 'registrasi', label: 'Registrasi', desc: 'Klien didaftarkan Kasubsi Registrasi Anak/Dewasa: identitas, alamat, penjamin, perkara, dan Penunjukan PK dilakukan.' },
   { key: 'litmas', label: 'Litmas', desc: 'PK menyusun Penelitian Kemasyarakatan atas permintaan pemohon (pengadilan/Lapas/Rutan) sebelum tenggat.' },
   { key: 'rekomendasi', label: 'Rekomendasi', desc: 'Hasil Litmas selesai: rekomendasi PK — layak/tidak layak, beserta syarat dan program yang diusulkan.' },
   { key: 'tpp', label: 'Sidang TPP', desc: 'Tim Pengamat Pemasyarakatan (TPP) membahas rekomendasi Litmas dan memutuskan usulan program.' },
@@ -1412,7 +1412,7 @@ function renderProfilModal() {
     `<div class="profile-head" style="margin-bottom:12px">
       <div>${fotoBesar}</div>
       <div class="grow"><h2 style="margin:0">${esc(m.nama || '-')}</h2>
-        <div class="meta">${esc(m.peran_label || m.peran || '-')}${m.seksi && m.peran !== 'PK' ? ' • ' + esc(seksiLabel(m.seksi)) : ''}</div>
+        <div class="meta">${esc(m.peran_label || m.peran || '-')}${m.seksi && !['PK','KASI','KASUBSI_REGISTRASI','KASUBSI_BIMKEMAS','KASUBSI_BIMKER'].includes(m.peran) ? ' • ' + esc(seksiLabel(m.seksi)) : ''}</div>
         <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
           <label class="ghost sm" style="cursor:pointer;display:inline-flex;align-items:center;padding:6px 12px;border:1px solid var(--line);border-radius:999px">${m.foto_url ? 'Ganti Foto' : 'Unggah Foto'}<input type="file" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="unggahFotoProfil(this)"></label>
           ${m.foto_url ? '<button type="button" class="ghost sm" onclick="hapusFotoProfil()">Hapus Foto</button>' : ''}
@@ -2400,7 +2400,7 @@ async function start(dariLogin) {
   const bannerSim = document.getElementById('modeSimulasiBanner');
   if (bannerSim) bannerSim.classList.toggle('hidden', !modeSimulasi());
   $('#userInfo').textContent = ME.nama;
-  $('#userRole').textContent = ME.peran === 'PK' ? (ME.jabatan_fungsional_label || ME.peran_label) : ME.peran_label + ' • ' + seksiLabel(ME.seksi);
+  $('#userRole').textContent = ME.peran === 'PK' ? (ME.jabatan_fungsional_label || ME.peran_label) : (['KASI','KASUBSI_REGISTRASI','KASUBSI_BIMKEMAS','KASUBSI_BIMKER'].includes(ME.peran) ? ME.peran_label : ME.peran_label + ' • ' + seksiLabel(ME.seksi));
   $('#topUser').textContent = ME.nama;
   pasangAvatarSaya(); // v1.64 foto profil / inisial di sidebar + topbar
   // v1.7 — matriks hak akses dimuat dulu supaya menu dirender sesuai hak user.
@@ -3579,7 +3579,7 @@ async function renderDashboard(v) {
   v.innerHTML = `
   <div class="card dash-hero anim-in-1">
     <div class="card-head"><div><h2>Selamat ${new Date().getHours() < 11 ? 'pagi' : new Date().getHours() < 15 ? 'siang' : new Date().getHours() < 19 ? 'sore' : 'malam'}, ${esc(ME.nama.split(' ')[0])} 👋</h2>
-    <p class="muted" style="margin:0">Anda masuk sebagai <b>${esc(ME.peran_label)}</b>${ME.peran === 'PK' ? '' : ' • Seksi ' + esc(ME.seksi)}. ${cakupanTeks}</p></div>
+    <p class="muted" style="margin:0">Anda masuk sebagai <b>${esc(ME.peran_label)}</b>${ME.peran === 'PK' || ['KASI','KASUBSI_REGISTRASI','KASUBSI_BIMKEMAS','KASUBSI_BIMKER'].includes(ME.peran) ? '' : ' • ' + esc(seksiLabel(ME.seksi))}. ${cakupanTeks}</p></div>
     ${bisaBagianRegistrasi() ? `<button class="gold" onclick="show('registrasi-wizard', {fresh:true})" title="Wizard Registrasi: data klien, penjamin, assign layanan, penunjukan PK">+ Registrasi Baru</button>` : ''}</div>
     <div class="grid" style="margin-top:14px">
       <div class="stat clickable" role="button" tabindex="0" onclick="bukaKlienKeaktifan('')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();bukaKlienKeaktifan('')}"><b data-count="${klienBerjalanDash}">0</b><span class="stat-label">${labelKlien}</span><div class="stat-sub">${(d.klienAktif != null && d.klienBelumAktif != null) ? `Aktif Bimbingan: ${d.klienAktif} • Belum Aktif Bimbingan: ${d.klienBelumAktif}${d.klienLitmasSaja != null ? ` • Litmas Saja: ${d.klienLitmasSaja}` : ''}` : 'Rincian di menu Klien'}</div><div class="stat-sub"><button class="linklike" onclick="event.stopPropagation();bukaKlienArsip()">Arsip Berakhir: ${klienArsipDash}${d.klienBebasMurni != null ? ` (termasuk Bebas Murni: ${d.klienBebasMurni})` : ''}</button> • Total termasuk arsip: ${d.totalKlien}</div>${(d.klienAktifTerverifikasi != null) ? `<div class="stat-sub">Aktif Bimbingan terverifikasi: ${d.klienAktifTerverifikasi}</div>` : ''}${(d.residivisData != null && d.residivisGanda != null) ? `<div class="stat-sub">Residivis (data): ${d.residivisData} • Berakhir lalu dibimbing lagi: ${d.residivisGanda}</div>` : ''}</div>
@@ -6550,10 +6550,10 @@ async function afKirimUlang(id) {
 /* ---------- Manajemen User ---------- */
 const PERAN_INFO = {
   KEPALA: { label: 'Kepala Bapas', desc: 'Pimpinan Bapas — memutus Sidang TPP, menandatangani surat, melihat semua data.' },
-  KASI: { label: 'Kasi Bimbingan Klien', desc: 'Seksi Bimbingan Klien Dewasa (BKD) atau Anak (BKA); membawahi Kasubsi Registrasi, Bimbingan Kemasyarakatan & Bimbingan Kerja.' },
-  KASUBSI_REGISTRASI: { label: 'Kasubsi Registrasi', desc: 'Menerima & memverifikasi registrasi klien baru.' },
-  KASUBSI_BIMKEMAS: { label: 'Kasubsi Bimbingan Kemasyarakatan', desc: 'Pembimbingan, pengawasan, izin & kelompok layanan.' },
-  KASUBSI_BIMKER: { label: 'Kasubsi Bimbingan Kerja', desc: 'Asesmen kerja, program & penempatan mitra kerja sosial.' },
+  KASI: { label: 'Kasi Bimbingan Klien Anak (BKA) / Dewasa (BKD)', desc: 'Kasi Bimbingan Klien Anak (BKA) membawahi Kasubsi Registrasi Anak, Kasubsi Bimbingan Kemasyarakatan Anak & Kasubsi Bimbingan Kerja Anak; Kasi Bimbingan Klien Dewasa (BKD) membawahi Kasubsi Registrasi Dewasa, Kasubsi Bimbingan Kemasyarakatan Dewasa & Kasubsi Bimbingan Kerja Dewasa; Seksi mengikuti pilihan di bawah.' },
+  KASUBSI_REGISTRASI: { label: 'Kasubsi Registrasi Anak/Dewasa', desc: 'Menerima & memverifikasi registrasi klien baru seksinya; Anak/Dewasa mengikuti Seksi yang dipilih.' },
+  KASUBSI_BIMKEMAS: { label: 'Kasubsi Bimbingan Kemasyarakatan Anak/Dewasa', desc: 'Pembimbingan, pengawasan, izin & kelompok layanan seksinya; Anak/Dewasa mengikuti Seksi yang dipilih.' },
+  KASUBSI_BIMKER: { label: 'Kasubsi Bimbingan Kerja Anak/Dewasa', desc: 'Asesmen kerja, program & penempatan mitra kerja sosial seksinya; Anak/Dewasa mengikuti Seksi yang dipilih.' },
   PK: { label: 'Pembimbing Kemasyarakatan (PK)', desc: 'Membuat Litmas, mendampingi & membimbing klien Anak dan Dewasa — hanya melihat beban kasus sendiri.' },
   ADMIN_TU: { label: 'Admin TU', desc: 'Mengelola user, data referensi & hak akses. Satu-satunya yang boleh mengubah hak akses.' },
 };
@@ -6720,7 +6720,7 @@ async function submitResetPw(id) {
 
 /* ---------- Hak Akses (v1.7 — hanya Admin TU) ---------- */
 const HAK_AKSI = [['boleh_lihat', 'Lihat', 'L', 'lihat'], ['boleh_buat', 'Tambah', 'B', 'buat'], ['boleh_ubah', 'Ubah', 'U', 'ubah'], ['boleh_hapus', 'Hapus', 'H', 'hapus']];
-const HAK_PERAN_SINGKAT = { KEPALA: 'Kepala', KASI: 'Kasi', KASUBSI_REGISTRASI: 'Kasubsi Reg.', KASUBSI_BIMKEMAS: 'Kasubsi Bimkemas', KASUBSI_BIMKER: 'Kasubsi Bimker', PK: 'PK', ADMIN_TU: 'Admin TU' };
+const HAK_PERAN_SINGKAT = { KEPALA: 'Kepala', KASI: 'Kasi Bimbingan Klien Anak (BKA) / Dewasa (BKD)', KASUBSI_REGISTRASI: 'Kasubsi Registrasi Anak/Dewasa', KASUBSI_BIMKEMAS: 'Kasubsi Bimbingan Kemasyarakatan Anak/Dewasa', KASUBSI_BIMKER: 'Kasubsi Bimbingan Kerja Anak/Dewasa', PK: 'PK', ADMIN_TU: 'Admin TU' };
 let HAK_DATA = null;
 let HAK_AWAL = {};
 function hakLevel(f) {
@@ -7530,7 +7530,7 @@ function openSidangModal() {
       <label>Tempat / ruang <span class="req">*</span></label><input id="mSdTempat" placeholder="cth: Ruang Sidang TPP ${esc(INST.nama_singkat)}" required>
       <label>Keterangan</label><textarea id="mSdKeterangan" rows="2" placeholder="Keterangan jadwal (bila ada)…"></textarea>
       <label>Ketua sidang</label><input id="mSdKetua" placeholder="cth: Kepala Bapas">
-      <label>Peserta sidang</label><textarea id="mSdPeserta" rows="2" placeholder="cth: Kasi BKD, Kasubsi Bimkemas, PK"></textarea>
+      <label>Peserta sidang</label><textarea id="mSdPeserta" rows="2" placeholder="cth: Kasi Bimbingan Klien Dewasa (BKD), Kasubsi Bimbingan Kemasyarakatan Dewasa, PK"></textarea>
     </form>`,
     `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('sidangForm').requestSubmit()">Buat Jadwal</button>`);
 }
@@ -12519,7 +12519,7 @@ function openTimPengawasanModal() {
       ${klienPickerHTML('timKlien', 'Klien (program Kerja Sosial) <span class="req">*</span>')}
       <label>ID Kerja Sosial <span class="req">*</span></label><input id="mTimKs" type="number" placeholder="Lihat ID di Profil Klien 360 klien (bagian Pidana Kerja Sosial)" required>
       <label>No. Surat Perintah Kepala Bapas</label><input id="mTimSp" placeholder="cth: SP-001/XII/2026">
-      <label>Anggota tim</label><input id="mTimAnggota" placeholder="cth: PK A, PK B, Kasubsi Bimkemas">
+      <label>Anggota tim</label><input id="mTimAnggota" placeholder="cth: PK A, PK B, Kasubsi Bimbingan Kemasyarakatan Anak/Dewasa">
       <label>Tanggal pembentukan</label><input id="mTimTgl" type="date" value="${todayISO(0)}">
       <p class="hint">Tim melakukan investigasi &amp; verifikasi <b>maksimal 7 hari</b> (tenggat dihitung otomatis), lalu hasilnya dibawa ke Sidang TPP Bapas.</p>
     </form>`,

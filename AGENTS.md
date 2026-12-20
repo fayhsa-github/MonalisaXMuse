@@ -207,7 +207,17 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   (Bimbingan Klien Dewasa) dan Kasi BKA (Bimbingan Klien
   Anak), masing-masing membawahi Kasubsi Registrasi,
   Kasubsi Bimbingan Kemasyarakatan, dan Kasubsi Bimbingan
-  Kerja seksinya; klien Anak/Dewasa tetap dibedakan sebagai
+  Kerja seksinya. Label pejabat struktural selalu jelas
+  seksinya (v2.34): Kasi Bimbingan Klien Anak (BKA) /
+  Kasi Bimbingan Klien Dewasa (BKD) dan
+  keenam Kasubsi — Kasubsi Registrasi Anak, Kasubsi
+  Bimbingan Kemasyarakatan Anak, Kasubsi Bimbingan Kerja
+  Anak, Kasubsi Registrasi Dewasa, Kasubsi Bimbingan
+  Kemasyarakatan Dewasa, Kasubsi Bimbingan Kerja Dewasa —
+  di header/profil/Beranda/Manajemen User/deskripsi peran/
+  pesan error/laporan/API (satu helper labelPeranSeksi,
+  BKA=Anak, BKD=Dewasa; label generik tampil Anak/Dewasa);
+  klien Anak/Dewasa tetap dibedakan sebagai
   klien/layanan. Field lama
   `users.seksi` pada PK adalah riwayat: tidak ditampilkan,
   tidak dipakai menyaring/membatasi PK, akun PK baru/diubah

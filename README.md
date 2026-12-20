@@ -37,9 +37,9 @@ lalu dipublish ke internet. Itulah yang dibangun di folder ini.
 |---|---|
 | Kepala Bapas | Semua data Anak & Dewasa, semua modul, kelola user, persetujuan |
 | Kasi BKD / BKA | Semua data di seksinya saja (BKD = Dewasa, BKA = Anak) |
-| Kasubsi Registrasi | Registrasi klien, penunjukan PK, referensi |
-| Kasubsi Bimbingan Klien (Bimkemas) | Litmas, jadwal, konseling, pengawasan, pelanggaran |
-| Kasubsi Bimbingan Kerja (Bimker) | Program kerja & kerja sosial, mitra |
+| Kasubsi Registrasi Anak/Dewasa | Registrasi klien, penunjukan PK, referensi seksinya |
+| Kasubsi Bimbingan Kemasyarakatan Anak/Dewasa | Litmas, jadwal, konseling, pengawasan, pelanggaran seksinya |
+| Kasubsi Bimbingan Kerja Anak/Dewasa | Program kerja & kerja sosial, mitra seksinya |
 | PK | **Hanya caseload miliknya sendiri** (filter di server, bukan cuma di layar) |
 | Admin TU | Kelola user, referensi, administrasi, **dan satu-satunya yang boleh mengubah Hak Akses** |
 
@@ -57,7 +57,7 @@ Akun awal (wajib ganti password saat login pertama):
 | `admin` | `admin123` | Admin TU |
 | `kepala` | `kepala123` | Kepala Bapas |
 | `kasi_bkd` | `kasi123` | Kasi BKD |
-| `kasubsi_reg` | `reg123` | Kasubsi Registrasi |
+| `kasubsi_reg` | `reg123` | Kasubsi Registrasi Dewasa |
 | `fayhsa` | `fayhsa123` | PK (Fayhsa) |
 | `pk_contoh` | `pk123` | PK Contoh |
 

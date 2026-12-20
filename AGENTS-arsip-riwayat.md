@@ -7644,6 +7644,28 @@ v2.32. Cek sesudah pull+restart: kaki kartu v2.33, picker
 penunjukan menampilkan semua PK untuk klien Anak maupun
 Dewasa tanpa label seksi.
 
+## Definisi v2.34 — Label Kasubsi/Kasi jelas Anak/Dewasa
+Aturan Fayhsa 20 Des 2026: peran Kasubsi harus jelas
+seksi-nya — Kasubsi Registrasi Anak, Kasubsi Bimbingan
+Kemasyarakatan Anak, Kasubsi Bimbingan Kerja Anak,
+Kasubsi Registrasi Dewasa, Kasubsi Bimbingan
+Kemasyarakatan Dewasa, Kasubsi Bimbingan Kerja Dewasa;
+Kasi tampil lengkap Kasi Bimbingan Klien Anak (BKA) /
+Kasi Bimbingan Klien Dewasa (BKD). Satu helper
+server `labelPeranSeksi(peran, seksi)` (BKA=Anak,
+BKD=Dewasa, label generik matriks/picker tampil
+Anak/Dewasa) dipakai payload akun login, daftar user,
+calon anev, audit log + ekspor (seksi dari users), dan
+matriks hak akses; UI PERAN_INFO/HAK_PERAN_SINGKAT,
+header, Beranda, Profil, placeholder, dan deskripsi
+peran disapu sama. Kode peran/data tidak berubah; PK
+tetap tanpa seksi (v2.33). `APP_VERSION` v2.33 -> v2.34;
+kunci versi test lama disesuaikan. Uji:
+`node tools/test-v234.mjs` + regresi v2.33. Cek sesudah
+pull+restart: kaki kartu v2.34, akun Kasubsi/Kasi
+menampilkan label Anak/Dewasa sesuai seksinya di header
+dan Manajemen User.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

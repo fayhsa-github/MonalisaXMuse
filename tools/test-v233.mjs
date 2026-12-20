@@ -28,7 +28,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION = v2.33 tepat satu',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.33';"));
+  && app.includes("const APP_VERSION = 'v2.34';"));
 cek('definisi v2.33 di arsip sesudah v2.32',
   arsip.indexOf('## Definisi v2.33') > arsip.indexOf('## Definisi v2.32'));
 cek('aturan hidup: semua PK sama + struktur Kasi BKD/BKA',
@@ -42,12 +42,12 @@ cek('picker registrasi tidak menyaring seksi + teks penunjukan benar',
   && app.includes('semua PK dapat ditunjuk untuk klien Anak maupun Dewasa')
   && !app.includes('PK seksi'));
 cek('label Kasubsi Bimkemas benar (Bimbingan Kemasyarakatan)',
-  srv.includes("KASUBSI_BIMKEMAS: 'Kasubsi Bimbingan Kemasyarakatan'")
-  && app.includes("label: 'Kasubsi Bimbingan Kemasyarakatan'")
+  srv.includes("KASUBSI_BIMKEMAS: 'Kasubsi Bimbingan Kemasyarakatan Anak/Dewasa")
+  && app.includes("label: 'Kasubsi Bimbingan Kemasyarakatan Anak/Dewasa'")
   && !app.includes("label: 'Kasubsi Bimbingan Klien'"));
 cek('struktur seksi pejabat tetap ada (BKD/BKA + 3 Kasubsi)',
   srv.includes("'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'")
-  && app.includes('Seksi Bimbingan Klien Dewasa (BKD) atau Anak (BKA)'));
+  && app.includes('Kasi Bimbingan Klien Anak (BKA)') && app.includes('Kasi Bimbingan Klien Dewasa (BKD)'));
 
 // ---------- sandbox ----------
 function buatSandbox() {
