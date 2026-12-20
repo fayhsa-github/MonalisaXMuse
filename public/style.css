@@ -2386,3 +2386,13 @@ html[data-tema="gelap"] .ringkas-kosong{color:#FCD34D}
 @keyframes kilauSelowV246{0%{opacity:0;transform:translateX(0) skewX(-18deg)}25%{opacity:.35}75%{opacity:.35}100%{opacity:0;transform:translateX(400%) skewX(-18deg)}}
 .auth-v8.anim-masuk-jalan .primary::after{animation:kilauSelowV246 2.8s 1.4s cubic-bezier(.22,.61,.21,1) 1 both;will-change:transform,opacity}
 @media(prefers-reduced-motion:reduce){.auth-v8 .primary::after{animation:none!important;opacity:0}}
+
+/* ---------- Auth v2.49 — pan gedung bergerak lagi ----------
+   Fayhsa: gedung di login page tidak muter. Pan JS berjalan
+   (maks ~30fps, berhenti sesaat saat mengetik, reduced-motion
+   diam); satu layer transform saja. Bila berkas gedung tidak
+   ada, panggung gradien navy-emas elegan tanpa kedip.
+   Aurora/partikel berat v2.42 tetap mati. */
+.auth-v8 .panggung{background:radial-gradient(120% 90% at 78% 12%,#2A4A73 0%,#16305A 38%,#0B1F3A 72%,#071426 100%)}
+.auth-v8 .gedung{will-change:transform;backface-visibility:hidden}
+@media(prefers-reduced-motion:reduce){.auth-v8 .gedung{will-change:auto}}

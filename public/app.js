@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.48';
+const APP_VERSION = 'v2.49';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -11262,13 +11262,21 @@ function mulaiPanGedungLoginV190() {
       .some(el => !el.classList.contains('hidden'));
   }
   let fase = 'maju', mulaiFase = performance.now(), gambarTerakhirV242 = 0;
+  // v2.49 (Fayhsa: gedungnya tidak muter) — pan hanya berhenti
+  // sesaat sesudah BENAR-BENAR mengetik, bukan selama field
+  // berfokus. Field login otomatis berfokus/autofill, jadi
+  // penjaga lama (activeElement INPUT) membekukan gedung
+  // selamanya. Ketikan terakhir dicatat dari event input.
+  let ketikTerakhirV249 = 0;
+  document.querySelectorAll('.auth-v8 input').forEach(inp => {
+    inp.addEventListener('input', () => { ketikTerakhirV249 = performance.now(); });
+  });
   function langkah(now) {
-    // v2.42 ringan: pan berhenti selagi mengetik di form login
+    // v2.42+v2.49 ringan: pan berhenti sesaat selagi mengetik
     // (input responsif) dan digambar maks ~30x/detik.
-    const aktif = document.activeElement;
-    if (aktif && aktif.tagName === 'INPUT' && aktif.closest && aktif.closest('.auth-v8')) {
-      mulaiFase += 250;
-      setTimeout(() => requestAnimationFrame(langkah), 250);
+    if (now - ketikTerakhirV249 < 700) {
+      mulaiFase += 120;
+      setTimeout(() => requestAnimationFrame(langkah), 120);
       return;
     }
     if (now - gambarTerakhirV242 < 33) { requestAnimationFrame(langkah); return; }

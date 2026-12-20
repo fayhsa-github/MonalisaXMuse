@@ -21,7 +21,7 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 const css = readFileSync('public/style.css', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('versi v2.44', app.includes("APP_VERSION = 'v2.48'"));
+cek('versi v2.44', app.includes("APP_VERSION = 'v2.49'"));
 cek('aturan hidup performa di AGENTS', /v2\.42/.test(agents) && /performa/i.test(agents));
 cek('definisi v2.44 di arsip', /Definisi v2\.42/.test(arsip));
 
@@ -71,7 +71,7 @@ cek('aurora/partikel/sapuan login dimatikan',
 cek('kilau tombol hanya sekali, bukan loop',
   css.includes('animation:kilauTombolV203 1.1s 1.2s ease 1'));
 cek('logo asli tetap melayang pelan', css.includes('logoMelayangHalusV238 7s'));
-cek('pan gedung berhenti saat mengetik', app.includes("aktif.closest('.auth-v8')"));
+cek('pan gedung berhenti saat mengetik', app.includes('ketikTerakhirV249')); // v2.49: dari event input, bukan fokus
 cek('pan gedung maks ~30fps', app.includes('now - gambarTerakhirV242 < 33'));
 
 // Sandbox boot: halaman login tersaji v2.44
@@ -105,7 +105,7 @@ try {
   cek('aset app.js ber-cap hash', !!m && /[?&]v=|-[a-f0-9]{6,}/.test(m[1]), m && m[1]);
   if (m) {
     const js = await (await fetch(base + '/' + m[1].replace(/^\//, ''))).text();
-    cek('aset tersaji v2.44', js.includes("APP_VERSION = 'v2.48'"));
+    cek('aset tersaji v2.44', js.includes("APP_VERSION = 'v2.49'"));
   }
 } finally { anak.kill('SIGKILL'); }
 

@@ -8033,6 +8033,17 @@ pesan jujur "Data belum termuat. Muat ulang menu ini" di
 semua menu — tidak ada skeleton abadi; data/kosong/gagal
 tetap mengganti skeleton seperti sebelumnya. Uji test-v248.
 
+## Definisi v2.49 — Pan gedung login bergerak lagi
+Fayhsa 20 Des 2026: gedung di login page tidak muter. Akarnya
+penjaga performa v2.42 berhenti selama field login berfokus,
+padahal field otomatis berfokus/autofill sehingga pan beku
+selamanya. Perbaikan: pan hanya berhenti sesaat (<700ms)
+sesudah event input benar-benar mengetik, digambar maks
+~30fps, satu layer transform, reduced-motion diam di tengah.
+Berkas gedung-login.jpg termuat (onerror menyembunyikan img);
+bila tidak ada panggung gradien navy-emas elegan tanpa kedip.
+Aurora/partikel/sapuan berat tetap mati. Uji test-v249.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

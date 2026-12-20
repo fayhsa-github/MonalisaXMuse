@@ -764,6 +764,13 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tidak memutar ulang. Gerakan masuk lembut satu kurva
   transform/opacity (kartu naik pelan tanpa putar/skala
   melompat), tombol Masuk diam, kilau tombol selow 2,8 dtk sekali saja lembut (tidak menyilaukan).
+- **Pan gedung login bergerak (v2.49, Fayhsa: gedungnya tidak
+  muter)**: pan gedung halus ringan maks ~30fps hanya berhenti
+  sesaat sesudah benar-benar mengetik (event input), TIDAK
+  selama field berfokus/autofill (penjaga fokus membekukan
+  gedung selamanya). Reduced-motion diam di tengah; berkas
+  gedung tidak ada = gradien navy-emas tanpa kedip;
+  aurora/partikel berat tetap mati (v2.42).
 - **Skeleton tidak abadi (v2.48, Fayhsa: skeleton Data
   Perbaikan di atas "Baris impor manual" jalan terus saat
   pertama dimuat)**: skeleton hanya untuk data yang benar-benar
