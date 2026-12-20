@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.39';
+const APP_VERSION = 'v2.40';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -6254,6 +6254,48 @@ function persuratanTugasHTML(t) {
   }
   return `<button class="ghost sm" onclick="persuratanMintaNomor(${t.id}, ${t.litmas_id})">Minta Nomor Surat</button>`;
 }
+// v2.40 — tombol Ambil Nomor Sprint di Tugas Saya: sesudah
+// notifikasi penunjukan, PK sekali klik mengambil nomor Surat
+// Perintah tertaut tugas Litmas-nya (tanpa memilih manual di Buku
+// Surat Perintah). Tampil hanya bila draft sprint nomornya masih
+// kosong (…..); sesudah terisi berubah menampilkan nomornya.
+function sprintNomorTugasHTML(t) {
+  if (!t.litmas_id || !t.sprint) return '';
+  const nomor = String(t.sprint.nomor || '');
+  if (nomor && !nomor.includes('…..')) {
+    return `<span class="badge" title="Nomor Surat Perintah (Sprint) tugas ini">Sprint: ${esc(nomor)}</span>`;
+  }
+  return `<button class="gold sm" onclick="openAmbilNomorSprintModal(${t.id})">Ambil Nomor Sprint</button>`;
+}
+function openAmbilNomorSprintModal(tugasId) {
+  const t = TGS_ROWS.find(x => x.id === tugasId);
+  if (!t || !t.litmas_id) { toast('Tugas Litmas tidak ditemukan.', 'err'); return; }
+  const perihalBawaan = 'Surat Perintah pelaksanaan Litmas'
+    + (t.klien_nama ? ' — ' + t.klien_nama : '');
+  openModal('Ambil Nomor Sprint — ' + (t.klien_nama || 'Litmas'),
+    `<div class="form">
+      <p class="muted small">Nomor Surat Perintah berikutnya diambil dari Buku Surat Perintah dan langsung tertaut tugas Litmas ini — draft sprint-nya terisi otomatis. Klasifikasi <b>PK.07.01</b> (Litmas), format ${esc(INST.kode_surat || 'WP.10.PAS.8')}/PK.07.01/nomor urut tanpa tahun, urut tidak lompat.</p>
+      <label>Perihal <span class="req">*</span></label>
+      <input id="mSprintPerihal" value="${esc(perihalBawaan)}">
+      <label style="margin-top:10px">Tanggal surat</label>
+      <input id="mSprintTanggal" type="date" value="${hariIniLokalISO()}">
+    </div>`,
+    `<button class="ghost" onclick="closeModal()">Batal</button>
+     <button class="primary" onclick="ambilNomorSprint(${t.id}, ${t.litmas_id})">Ambil Nomor Sprint</button>`);
+}
+async function ambilNomorSprint(tugasId, litmasId) {
+  const perihal = ($('#mSprintPerihal').value || '').trim();
+  if (!perihal) { toast('Perihal wajib diisi.', 'err'); return; }
+  try {
+    const r = await api('/api/surat-perintah', { method: 'POST', body: JSON.stringify({
+      perihal, tanggal_surat: $('#mSprintTanggal').value, litmas_id: litmasId }) });
+    toast(r.sudah_ada
+      ? 'Tugas ini sudah punya nomor sprint: ' + r.nomor
+      : 'Nomor sprint Anda: ' + r.nomor + ' — draft sprint terisi.');
+    closeModal();
+    if (CUR_VIEW === 'tugas-saya') await renderTugasSaya($('#appView'));
+  } catch (e) { toast(e.message, 'err'); }
+}
 async function persuratanMintaNomor(tugasId, litmasId) {
   try {
     const r = await api('/api/permintaan-nomor', { method: 'POST',
@@ -10200,7 +10242,7 @@ function tenggatTugasHTML(t) {
 }
 function aksiTugasHTML(t) {
   const pel = t.pelaksanaan; const alurBaru = !!(pel && pel.alur_baru);
-  return `<div class="btn-row tugas-aksi-tabel">${t.litmas_id ? sprintButtonsHTML(t.litmas_id, t.sprint) : ''}${t.status === 'BARU' ? `<button class="primary sm" onclick="${alurBaru ? `openMulaiTugasModal(${t.id})` : `tugasSetStatus(${t.id}, 'DIPROSES')`}">${alurBaru ? '▶ Mulai + Unggah Bukti Pelaksanaan' : '▶ Mulai'}</button>` : ''}${t.litmas_id && !(alurBaru && t.status === 'BARU') && (t.status !== 'SELESAI' || (alurBaru && pel && !pel.laporan_draft)) ? `<button class="${alurBaru ? 'primary' : 'ghost'} sm" onclick="openLangkahTugasModal(${t.id})">${alurBaru && pel && pel.foto && pel.surat_srikandi && !pel.laporan_draft ? '📎 Unggah Draft Litmas' : '📎 Unggah Bukti Pelaksanaan'}</button>` : ''}${!t.litmas_id && t.status === 'DIPROSES' ? `<button class="primary sm" onclick="tugasSetStatus(${t.id}, 'SELESAI')">✓ Selesai</button>` : ''}${alurBaru && pel.tahap === 'ANTRIAN_TPP' ? `<button class="primary sm" onclick="show('sidang', 'antrean')">Daftar Sidang TPP →</button>` : ''}${pel && pel.pengiriman_srikandi && pel.pengiriman_srikandi.diputuskan && pel.pengiriman_srikandi.status !== 'SELESAI' ? `<button class="primary sm" onclick="openKirimSrikandiModal(${t.id})">✉ Kirim Srikandi</button>` : ''}${persuratanTugasHTML(t)}${pel && pel.tahap === 'SELESAI' ? `<button class="${t.litmas_no_registrasi ? 'ghost' : 'primary'} sm" onclick="openNomorRegLitmasModal(${t.id})">${t.litmas_no_registrasi ? 'Ubah No. Reg Litmas' : 'Update Nomor Registrasi Litmas'}</button>` : ''}<button class="ghost sm" onclick="openDetailTugasModal(${t.id})">Detail</button></div>`;
+  return `<div class="btn-row tugas-aksi-tabel">${t.litmas_id ? sprintButtonsHTML(t.litmas_id, t.sprint) : ''}${sprintNomorTugasHTML(t)}${t.status === 'BARU' ? `<button class="primary sm" onclick="${alurBaru ? `openMulaiTugasModal(${t.id})` : `tugasSetStatus(${t.id}, 'DIPROSES')`}">${alurBaru ? '▶ Mulai + Unggah Bukti Pelaksanaan' : '▶ Mulai'}</button>` : ''}${t.litmas_id && !(alurBaru && t.status === 'BARU') && (t.status !== 'SELESAI' || (alurBaru && pel && !pel.laporan_draft)) ? `<button class="${alurBaru ? 'primary' : 'ghost'} sm" onclick="openLangkahTugasModal(${t.id})">${alurBaru && pel && pel.foto && pel.surat_srikandi && !pel.laporan_draft ? '📎 Unggah Draft Litmas' : '📎 Unggah Bukti Pelaksanaan'}</button>` : ''}${!t.litmas_id && t.status === 'DIPROSES' ? `<button class="primary sm" onclick="tugasSetStatus(${t.id}, 'SELESAI')">✓ Selesai</button>` : ''}${alurBaru && pel.tahap === 'ANTRIAN_TPP' ? `<button class="primary sm" onclick="show('sidang', 'antrean')">Daftar Sidang TPP →</button>` : ''}${pel && pel.pengiriman_srikandi && pel.pengiriman_srikandi.diputuskan && pel.pengiriman_srikandi.status !== 'SELESAI' ? `<button class="primary sm" onclick="openKirimSrikandiModal(${t.id})">✉ Kirim Srikandi</button>` : ''}${persuratanTugasHTML(t)}${pel && pel.tahap === 'SELESAI' ? `<button class="${t.litmas_no_registrasi ? 'ghost' : 'primary'} sm" onclick="openNomorRegLitmasModal(${t.id})">${t.litmas_no_registrasi ? 'Ubah No. Reg Litmas' : 'Update Nomor Registrasi Litmas'}</button>` : ''}<button class="ghost sm" onclick="openDetailTugasModal(${t.id})">Detail</button></div>`;
 }
 function renderTugasSayaTable() {
   const el = $('#tugasSayaList'); if (!el) return;

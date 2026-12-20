@@ -7842,6 +7842,28 @@ sendiri. Bawaan tanpa pilihan tetap Litmas PK.07.01 'Surat
 Perintah' dan draft sprint Litmas hanya diisi nomor PK.07.01.
 Kelola Jenis mencakup kedua buku. Uji test-v239 + regresi v237.
 
+## Definisi v2.40 — Tombol Ambil Nomor Sprint di Tugas Saya (20 Des 2026)
+Fayhsa meminta tombol Ambil Nomor Sprint di Tugas Saya: sesudah
+notifikasi penunjukan tugas Litmas, PK sekali klik mengambil
+nomor Surat Perintah tertaut tugasnya tanpa memilih manual di
+Buku Surat Perintah. Tombol tampil di aksi tugas Litmas PK
+bila nomor draft sprint masih kosong (…..); klik membuka modal
+singkat (perihal terisi bawaan "Surat Perintah pelaksanaan
+Litmas — <klien>", tanggal surat hari ini bisa diubah,
+klasifikasi PK.07.01) lalu mengambil nomor lewat endpoint buku
+surat perintah existing dengan litmas_id tugas itu. Sesudah
+berhasil nomor tampil sebagai lencana "Sprint: <nomor>" di
+tugas, tombol hilang, draft sprint terisi. Satu tugas Litmas
+satu nomor sprint PK.07.01 dari buku: POST /api/surat-perintah
+ber-litmas_id PK.07.01 yang sudah punya catatan TERCATAT
+mengembalikan nomor yang sama (sudah_ada) di dalam transaksi,
+tidak membakar nomor baru — berlaku tombol Tugas Saya maupun
+buku manual. Hanya PK pemilik tugas (403 PK lain, validasi
+server existing). Buku Surat Perintah manual tidak berubah,
+termasuk pilihan Tugas Litmas khusus PK (usulan field selalu
+tampil dibatalkan Fayhsa: biar khusus PK saja). Uji test-v240 +
+regresi v239/v237.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

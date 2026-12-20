@@ -311,7 +311,20 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tidak lompat, bawaan tanpa pilihan tetap Litmas PK.07.01 dan
   draft sprint Litmas tetap PK.07.01 (nomor klasifikasi lain
   tidak mengisinya). Kelola Jenis mencakup kedua buku; jenis
-  PERINTAH baru/diubah selalu tersimpan tanpa tahun. Audit persuratan hanya nomor/klasifikasi/
+  PERINTAH baru/diubah selalu tersimpan tanpa tahun. Field
+  Pilihan Tugas Litmas di form Ambil Nomor Surat Perintah
+  khusus PK pemilik tugas (Fayhsa: biar begitu saja). Tombol
+  Ambil Nomor Sprint di Tugas Saya (v2.40): sesudah notifikasi
+  penunjukan, PK sekali klik mengambil nomor Surat Perintah
+  PK.07.01 tertaut tugas Litmas-nya lewat modal singkat
+  (perihal bawaan dari tugas, tanggal surat hari ini bisa
+  diubah) tanpa memilih manual di buku; tombol tampil hanya
+  bila nomor draft sprint masih kosong (…..), sesudah terisi
+  berubah menampilkan nomornya dan draft sprint terisi. Satu
+  tugas Litmas satu nomor sprint dari buku: ambil ulang
+  mengembalikan nomor yang sudah ada (sudah_ada), tidak
+  membakar nomor baru. Hanya PK pemilik tugas, server
+  memvalidasi; buku manual tetap jalan seperti sebelumnya. Audit persuratan hanya nomor/klasifikasi/
   status — perihal/tujuan tidak masuk audit.
 - **Beranda PK tanpa Alur Proses Bisnis (v2.20)**: kartu
   "Alur Proses Bisnis — Pipeline Monitoring" tidak ditampilkan

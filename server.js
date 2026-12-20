@@ -22523,7 +22523,24 @@ app.post('/api/surat-perintah', requireAuth, (req, res) => {
     if (!tugas) return res.status(403).json({ error: 'Litmas itu bukan tugas Anda' });
   }
   const tahun = Number(tanggalSurat.slice(0, 4));
-  const catatan = jalankanTransaksi(() => {
+  const hasilAmbil = jalankanTransaksi(() => {
+    // v2.40: satu tugas Litmas satu nomor sprint PK.07.01 dari buku
+    // — ambil ulang (tombol Tugas Saya / buku manual) mengembalikan
+    // nomor yang sudah ada, tidak membakar nomor baru.
+    if (litmasId && jenis.kode === 'PK.07.01') {
+      const sudahAda = db.prepare(`SELECT * FROM buku_surat_perintah
+        WHERE litmas_id IN (?, ?||'.0') AND klasifikasi='PK.07.01'
+          AND status='TERCATAT' ORDER BY id ASC LIMIT 1`)
+        .get(sid(litmasId), sid(litmasId));
+      if (sudahAda) {
+        try {
+          db.prepare(`UPDATE surat_perintah SET nomor=?
+            WHERE litmas_id IN (?, ?||'.0') AND nomor LIKE '%…..%'`)
+            .run(sudahAda.nomor, sid(litmasId), sid(litmasId));
+        } catch (e) { /* sprint belum ada */ }
+        return { catatan: sudahAda, sudahAda: true };
+      }
+    }
     const urut = urutBerikutnyaV237('buku_surat_perintah', jenis, tahun);
     const nomor = nomorPersuratanV237(jenis, urut, tahun);
     const info = db.prepare(`INSERT INTO buku_surat_perintah
@@ -22543,9 +22560,12 @@ app.post('/api/surat-perintah', requireAuth, (req, res) => {
           .run(nomor, sid(litmasId), sid(litmasId));
       } catch (e) { /* sprint belum ada — nomor tetap tercatat di buku */ }
     }
-    return db.prepare('SELECT * FROM buku_surat_perintah WHERE id=?').get(info.lastInsertRowid);
+    return { catatan: db.prepare('SELECT * FROM buku_surat_perintah WHERE id=?')
+      .get(info.lastInsertRowid), sudahAda: false };
   });
-  res.json({ ok: true, nomor: catatan.nomor, catatan: barisBukuPerintahV237(catatan) });
+  res.json({ ok: true, nomor: hasilAmbil.catatan.nomor,
+    sudah_ada: hasilAmbil.sudahAda,
+    catatan: barisBukuPerintahV237(hasilAmbil.catatan) });
 });
 app.post('/api/surat-perintah/:id/batal', requireAuth, (req, res) => {
   const r = db.prepare('SELECT * FROM buku_surat_perintah WHERE id=?').get(sid(req.params.id));
