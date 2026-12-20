@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.30';
+const APP_VERSION = 'v2.31';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -818,6 +818,7 @@ const IC = {
   alert: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>',
   user: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c.9-3.4 3.6-5.2 7-5.2s6.1 1.8 7 5.2"/></svg>',
   phone: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h4l1.5 5L8 10a13 13 0 0 0 6 6l2-2.5 5 1.5v4a2 2 0 0 1-2.2 2A18 18 0 0 1 3 5.2 2 2 0 0 1 5 3z"/></svg>',
+  chat: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.6A8.5 8.5 0 1 1 21 11.5z"/></svg>',
   map: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>',
 };
 const ico = (name, size) => (IC[name] || '').replace('width="18" height="18"', `width="${size || 18}" height="${size || 18}"`);
@@ -2286,6 +2287,10 @@ function navItems() {
     // Admin TU (bukan modul matriks hak akses — gerbang peran di
     // sini + API 403 untuk peran lain termasuk Kepala).
     ['audit-log', 'Audit Log', 'doc', 'Administrasi', ['ADMIN_TU']],
+    // v2.31 — Kritik & Saran semua peran; pengelolaan hanya Admin TU
+    // (bukan modul matriks hak akses — gerbang peran di sini + API).
+    ['kritik-saran', 'Kritik & Saran', 'chat', 'Administrasi'],
+    ['kelola-kritik', 'Kelola Kritik & Saran', 'chat', 'Administrasi', ['ADMIN_TU']],
   ];
   // v1.7 — menu dirender dari matriks hak akses (GET /api/hak-akses/saya
   // saat login). Bila matriks belum dimuat, pakai daftar peran lama.
@@ -2319,6 +2324,20 @@ function bangunNav() {
   }).join('');
   refreshPerbaikanBadge();
   refreshAnevBadge();
+  refreshKritikBadge();
+}
+// v2.31 — lencana jumlah masukan Baru di menu Kelola Kritik &
+// Saran (hanya Admin TU; Admin tidak dinotifikasi email/WA
+// masukan baru, penandanya di dalam aplikasi saja).
+async function refreshKritikBadge() {
+  if (!ME || ME.peran !== 'ADMIN_TU') return;
+  const btn = document.querySelector('#nav button[data-nav="kelola-kritik"]');
+  if (!btn) return;
+  try {
+    const r = await api('/api/kritik-saran/admin/badge');
+    const old = btn.querySelector('.nav-badge'); if (old) old.remove();
+    if (r && r.baru > 0) btn.insertAdjacentHTML('beforeend', `<span class="nav-badge">${r.baru}</span>`);
+  } catch (e) { /* abaikan — lencana tidak wajib */ }
 }
 // v1.31 — lencana antrean Anev di menu (pemeriksa: ditugaskan +
 // menunggu yang sah diambil; penulis: perlu perbaikan; pejabat/
@@ -2394,7 +2413,7 @@ async function start(dariLogin) {
     // v1.59 — buka dari hash riwayat bila ada (mis. muat ulang di
     // halaman detail), selain itu Beranda seperti biasa.
     const mHash = /^#\/([a-z-]+)(?:\/(.+))?$/.exec(location.hash || '');
-    const viewHash = mHash && ['dashboard','klien','perbaikan','registrasi','tugas-saya','tugas-pk','profil','litmas','pendampingan','anev','sidang','antrian-tpp','alur','monitoring','peta','bimker','pembimbingan','izin','pengawasan','tahap','kelompok','pelanggaran','laporan','agenda','referensi','users','hak-akses','fungsi','admin-fonnte','arsip','audit-log'].includes(mHash[1]) ? mHash[1] : null;
+    const viewHash = mHash && ['dashboard','klien','perbaikan','registrasi','tugas-saya','tugas-pk','profil','litmas','pendampingan','anev','sidang','antrian-tpp','alur','monitoring','peta','bimker','pembimbingan','izin','pengawasan','tahap','kelompok','pelanggaran','laporan','agenda','referensi','users','hak-akses','fungsi','admin-fonnte','arsip','audit-log','kritik-saran','kelola-kritik'].includes(mHash[1]) ? mHash[1] : null;
     if (viewHash) show(viewHash, mHash[2] ? decodeURIComponent(mHash[2]) : undefined);
     else show('dashboard');
   } // v1.20.3 — jangan paksa kembali ke Beranda bila pengguna sudah pindah menu saat referensi dimuat (di server dingin loadRefs bisa molor belasan detik karena /api/peta-sebaran yang berat memblokir event loop Node).
@@ -2783,6 +2802,7 @@ const SKELETON_JENIS_MENU = {
   referensi: 'panel', users: 'tabel', 'hak-akses': 'matriks',
   fungsi: 'tab-tabel', 'admin-fonnte': 'panel', arsip: 'tabel-stat',
   'audit-log': 'tabel-stat', 'tugas-pk': 'tabel',
+  'kritik-saran': 'panel', 'kelola-kritik': 'tabel-stat',
 };
 function skeletonJenisMenu(view, arg) {
   // Permukaan detail di bawah menu daftar memakai siluet detail.
@@ -3317,7 +3337,7 @@ async function showIsi(view, arg, opts) {
   // v1.59 — alamat hash menu admin tidak membuka menu di luar hak
   // peran (PK mengetik #/users dst. diarahkan ke Beranda; API-nya
   // sendiri tetap 403 di server).
-  if (ME && ['users', 'hak-akses', 'fungsi', 'admin-fonnte', 'arsip', 'audit-log'].includes(view)
+  if (ME && ['users', 'hak-akses', 'fungsi', 'admin-fonnte', 'arsip', 'audit-log', 'kelola-kritik'].includes(view)
     && !navItems().some(([k]) => k === view)) {
     toast('Menu itu di luar hak akses peran Anda.', 'err');
     if (view !== 'dashboard') return show('dashboard');
@@ -3419,6 +3439,8 @@ async function showIsi(view, arg, opts) {
   if (view === 'admin-fonnte') { setPage('Admin Fonnte & Draft Sprint', 'Pengingat WhatsApp & draft sprint'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderAdminFonnte(v); return; }
   if (view === 'arsip') { setPage('Arsip Data', 'Data salah input yang diarsipkan'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderArsip(v); return; }
   if (view === 'audit-log') { setPage('Audit Log', 'Tracing perubahan semua user'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderAuditLog(v); return; }
+  if (view === 'kritik-saran') { setPage('Kritik & Saran', 'Masukan Anda untuk perbaikan Monalisa'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderKritikSaran(v); return; }
+  if (view === 'kelola-kritik') { setPage('Kelola Kritik & Saran', 'Masukan semua user, status & tanggapan'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderKelolaKritik(v); return; }
 }
 
 
@@ -5910,6 +5932,224 @@ async function renderAuditLog(v) {
     </div>
   </div>`;
   animateCounters(v);
+}
+
+/* ---------- Kritik & Saran v2.31 ---------- */
+// Semua peran mengirim masukan (kategori, menu terkait, isi,
+// anonim, lampiran 1-3 screenshot berpratinjau); Masukan Saya
+// berstatus + tanggapan. Pengelolaan hanya Admin TU di menu
+// Kelola Kritik & Saran. Nama file lampiran mentah tidak tampil.
+let KS_LAMPIRAN_PILIHAN = []; // {file, url}
+let KS_ADMIN_FILTER = { kategori: '', menu: '', status: '', page: 1 };
+function ksStatusBadge(status, label) {
+  const kelas = { BARU: 'warn', DIBACA: 'info', DITINDAKLANJUTI: 'violet', SELESAI: '' }[status] || '';
+  return `<span class="badge ${kelas}">${esc(label || status)}</span>`;
+}
+function ksLampiranHTML(m) {
+  if (!m.lampiran || !m.lampiran.length) return '';
+  return `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${m.lampiran.map(l => `
+    <button type="button" class="ghost sm" style="padding:4px" title="${esc(l.label)} — klik untuk pratinjau"
+      onclick="bukaPreviewFile('${esc(l.url)}', '${esc(l.label)} Kritik & Saran', 'lampiran-kritik-saran.jpg')">
+      <img src="${esc(l.url)}" alt="${esc(l.label)}" style="width:84px;height:64px;object-fit:cover;border-radius:8px;display:block">
+      <span class="small">${esc(l.label)}</span>
+    </button>`).join('')}</div>`;
+}
+function ksKartuHTML(m, untukAdmin) {
+  const pengirim = untukAdmin
+    ? (m.anonim ? '<span class="badge slate">Anonim</span>'
+      : `<b>${esc(m.pengirim_nama || '-')}</b>`)
+    : (m.anonim ? '<span class="badge slate">Anonim</span>' : '');
+  return `<div class="card" style="margin-bottom:12px">
+    <div class="card-head"><div>
+      <h3 style="margin:0">${esc(m.kategori)} — ${esc(m.menu_terkait)}</h3>
+      <p class="muted small" style="margin:2px 0 0">${esc(String(m.created_at || '').slice(0, 16))} ${pengirim}</p>
+    </div>${ksStatusBadge(m.status, m.status_label)}</div>
+    <p style="white-space:pre-wrap;margin:8px 0">${esc(m.isi)}</p>
+    ${ksLampiranHTML(m)}
+    ${m.tanggapan ? `<div class="alert" style="margin-top:10px"><b>Tanggapan pengelola:</b><br><span style="white-space:pre-wrap">${esc(m.tanggapan)}</span></div>` : ''}
+    ${untukAdmin ? `<div class="form-grid" style="margin-top:10px">
+      <div><label>Status</label><select id="ksStatus-${m.id}">
+        ${['BARU', 'DIBACA', 'DITINDAKLANJUTI', 'SELESAI'].map(s =>
+          `<option value="${s}" ${m.status === s ? 'selected' : ''}>${({ BARU: 'Baru', DIBACA: 'Dibaca', DITINDAKLANJUTI: 'Ditindaklanjuti', SELESAI: 'Selesai' })[s]}</option>`).join('')}
+      </select></div>
+      <div><label>Tanggapan</label><textarea id="ksTanggapan-${m.id}" rows="2" maxlength="2000" placeholder="Tulis tanggapan untuk pengirim…">${esc(m.tanggapan || '')}</textarea></div>
+    </div>
+    <div class="btn-row" style="margin-top:8px"><button class="gold" onclick="ksSimpanTanggapan(${m.id})">Simpan Status &amp; Tanggapan</button></div>` : ''}
+  </div>`;
+}
+async function renderKritikSaran(v) {
+  let d;
+  try { d = await api('/api/kritik-saran/saya'); }
+  catch (e) { v.innerHTML = `<div class="alert">Gagal memuat Kritik &amp; Saran: ${esc(e.message)}</div>`; return; }
+  KS_LAMPIRAN_PILIHAN.forEach(x => { try { URL.revokeObjectURL(x.url); } catch (e) {} });
+  KS_LAMPIRAN_PILIHAN = [];
+  v.innerHTML = `
+  <div class="card anim-in-1">
+    <div class="card-head"><div><h2>Kirim Kritik &amp; Saran</h2>
+      <p class="muted small" style="margin:0">Masukan Anda membantu perbaikan Monalisa. Status dan tanggapan pengelola bisa dilihat di Masukan Saya di bawah.</p></div></div>
+    <div class="form-grid">
+      <div><label>Kategori <span class="req">*</span></label><select id="ksKategori">
+        <option value="">— Pilih kategori —</option>
+        ${(d.kategori || []).map(k => `<option>${esc(k)}</option>`).join('')}
+      </select></div>
+      <div><label>Menu terkait <span class="req">*</span></label><select id="ksMenu">
+        <option value="">— Pilih menu —</option>
+        ${(d.menu || []).map(k => `<option>${esc(k)}</option>`).join('')}
+      </select></div>
+    </div>
+    <div style="margin-top:10px"><label>Isi kritik / saran <span class="req">*</span></label>
+      <textarea id="ksIsi" rows="4" maxlength="2000" placeholder="Ceritakan kendala atau usulan Anda…"></textarea></div>
+    <div style="margin-top:10px"><label>Lampiran screenshot (maks 3 gambar)</label>
+      <input id="ksLampiran" type="file" accept="image/jpeg,image/png,image/webp" multiple onchange="ksPilihLampiran(this)">
+      <p class="muted small" style="margin:4px 0 0">Jangan lampirkan gambar berisi data klien.</p>
+      <div id="ksPratinjau" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"></div></div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:12px">
+      <input id="ksAnonim" type="checkbox" style="width:auto"> Kirim sebagai anonim (nama Anda tidak ditampilkan ke pengelola)
+    </label>
+    <div class="btn-row" style="margin-top:12px">
+      <button class="gold" id="ksKirim" onclick="ksKirimMasukan()">Kirim Masukan</button>
+    </div>
+  </div>
+  <h2 style="margin:18px 0 10px">Masukan Saya</h2>
+  ${d.rows && d.rows.length
+    ? d.rows.map(m => ksKartuHTML(m, false)).join('')
+    : emptyState('💬', 'Belum ada masukan', 'Masukan yang Anda kirim akan tampil di sini beserta status dan tanggapannya.')}`;
+}
+function ksGambarPratinjau() {
+  const el = document.getElementById('ksPratinjau');
+  if (!el) return;
+  el.innerHTML = KS_LAMPIRAN_PILIHAN.map((x, i) => `
+    <span style="display:inline-block;text-align:center">
+      <img src="${x.url}" alt="Lampiran ${i + 1}" style="width:96px;height:72px;object-fit:cover;border-radius:8px;display:block">
+      <button type="button" class="ghost sm" style="margin-top:4px" onclick="ksHapusLampiran(${i})">Hapus</button>
+    </span>`).join('');
+}
+function ksPilihLampiran(input) {
+  const berkas = Array.from((input && input.files) || []);
+  for (const f of berkas) {
+    if (KS_LAMPIRAN_PILIHAN.length >= 3) { toast('Lampiran maks 3 gambar.', 'err'); break; }
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) {
+      toast('Lampiran harus gambar JPG/PNG/WebP.', 'err'); continue;
+    }
+    if (f.size > 5 * 1024 * 1024) {
+      toast('Tiap lampiran tidak lebih dari 5 MB.', 'err'); continue;
+    }
+    KS_LAMPIRAN_PILIHAN.push({ file: f, url: URL.createObjectURL(f) });
+  }
+  if (input) input.value = '';
+  ksGambarPratinjau();
+}
+function ksHapusLampiran(i) {
+  const x = KS_LAMPIRAN_PILIHAN[i];
+  if (x) { try { URL.revokeObjectURL(x.url); } catch (e) {} }
+  KS_LAMPIRAN_PILIHAN.splice(i, 1);
+  ksGambarPratinjau();
+}
+// Kompres screenshot besar di browser (maks sisi 1600px, JPEG)
+// supaya unggahan ringan; gagal kompres = berkas asli dipakai.
+async function ksKompresGambar(file) {
+  try {
+    if (!file || file.size <= 600 * 1024 || typeof createImageBitmap !== 'function') return file;
+    const bmp = await createImageBitmap(file);
+    const skala = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    if (skala >= 1 && file.type === 'image/jpeg') return file;
+    const kanvas = document.createElement('canvas');
+    kanvas.width = Math.max(1, Math.round(bmp.width * skala));
+    kanvas.height = Math.max(1, Math.round(bmp.height * skala));
+    kanvas.getContext('2d').drawImage(bmp, 0, 0, kanvas.width, kanvas.height);
+    const blob = await new Promise(r => kanvas.toBlob(r, 'image/jpeg', 0.82));
+    return blob && blob.size < file.size ? blob : file;
+  } catch (e) { return file; }
+}
+async function ksKirimMasukan() {
+  const kategori = document.getElementById('ksKategori').value;
+  const menu = document.getElementById('ksMenu').value;
+  const isi = document.getElementById('ksIsi').value.trim();
+  const anonim = document.getElementById('ksAnonim').checked;
+  if (!kategori) return toast('Pilih kategori dulu.', 'err');
+  if (!menu) return toast('Pilih menu terkait dulu.', 'err');
+  if (isi.length < 5) return toast('Isi kritik/saran wajib diisi.', 'err');
+  const tombol = document.getElementById('ksKirim');
+  tombol.disabled = true;
+  try {
+    const fd = new FormData();
+    fd.append('kategori', kategori);
+    fd.append('menu_terkait', menu);
+    fd.append('isi', isi);
+    fd.append('anonim', anonim ? '1' : '0');
+    for (const x of KS_LAMPIRAN_PILIHAN) {
+      fd.append('lampiran', await ksKompresGambar(x.file), 'lampiran.jpg');
+    }
+    const r = await fetch('/api/kritik-saran', { method: 'POST', body: fd });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Masukan gagal dikirim');
+    toast('Masukan terkirim. Terima kasih!');
+    await renderKritikSaran(document.querySelector('#appView'));
+  } catch (e) {
+    toast(e.message, 'err');
+    tombol.disabled = false;
+  }
+}
+async function renderKelolaKritik(v) {
+  if (!ME || ME.peran !== 'ADMIN_TU') {
+    v.innerHTML = '<div class="alert">Menu Kelola Kritik &amp; Saran hanya untuk Admin TU.</div>';
+    return;
+  }
+  const f = KS_ADMIN_FILTER;
+  const qs = new URLSearchParams({ page: f.page, limit: 20 });
+  if (f.kategori) qs.set('kategori', f.kategori);
+  if (f.menu) qs.set('menu', f.menu);
+  if (f.status) qs.set('status', f.status);
+  let d;
+  try { d = await api('/api/kritik-saran/admin?' + qs.toString()); }
+  catch (e) { v.innerHTML = `<div class="alert">Gagal memuat masukan: ${esc(e.message)}</div>`; return; }
+  const r = d.ringkasan || {};
+  const opsi = (daftar, terpilih, label) =>
+    `<option value="">${label}</option>` + daftar.map(x =>
+      `<option value="${esc(x)}" ${terpilih === x ? 'selected' : ''}>${esc(x)}</option>`).join('');
+  v.innerHTML = `
+  <div class="grid anim-in-1" style="margin-bottom:14px">
+    <div class="stat"><span>Masukan Bulan Ini</span><b data-count="${r.bulan_ini || 0}">0</b><div class="stat-sub">masukan masuk</div></div>
+    <div class="stat"><span>Belum Dibaca</span><b data-count="${r.belum_dibaca || 0}">0</b><div class="stat-sub">status Baru</div></div>
+    <div class="stat"><span>Kategori Terbanyak</span><b style="font-size:22px">${esc(r.kategori_terbanyak ? r.kategori_terbanyak.kategori : '—')}</b><div class="stat-sub">${r.kategori_terbanyak ? r.kategori_terbanyak.jumlah + ' masukan' : 'belum ada masukan'}</div></div>
+    <div class="stat"><span>Total Masukan</span><b data-count="${r.total_semua || 0}">0</b><div class="stat-sub">sejak fitur aktif</div></div>
+  </div>
+  <div class="card anim-in-2">
+    <div class="card-head"><div><h2>Semua Masukan</h2>
+      <p class="muted small" style="margin:0">Pengirim anonim tidak ditampilkan namanya. Ubah status/tanggapan lalu simpan — pengirim menerima notifikasi email &amp; WhatsApp.</p></div></div>
+    <div class="toolbar">
+      <select onchange="KS_ADMIN_FILTER.kategori=this.value; KS_ADMIN_FILTER.page=1; renderKelolaKritik(document.querySelector('#appView'))">${opsi(d.kategori || [], f.kategori, 'Semua kategori')}</select>
+      <select onchange="KS_ADMIN_FILTER.menu=this.value; KS_ADMIN_FILTER.page=1; renderKelolaKritik(document.querySelector('#appView'))">${opsi(d.menu || [], f.menu, 'Semua menu')}</select>
+      <select onchange="KS_ADMIN_FILTER.status=this.value; KS_ADMIN_FILTER.page=1; renderKelolaKritik(document.querySelector('#appView'))">
+        <option value="">Semua status</option>
+        ${Object.entries(d.status || {}).map(([k, label]) =>
+          `<option value="${k}" ${f.status === k ? 'selected' : ''}>${esc(label)}</option>`).join('')}
+      </select>
+    </div>
+    ${d.rows && d.rows.length
+      ? d.rows.map(m => ksKartuHTML(m, true)).join('')
+      : emptyState('💬', 'Belum ada masukan', 'Tidak ada masukan yang cocok dengan saringan ini.')}
+    <div class="btn-row" style="margin-top:12px;justify-content:space-between">
+      <span class="muted small">Halaman ${d.page} dari ${d.totalPages} • ${d.total} masukan</span>
+      <span class="btn-row">
+        <button class="ghost sm" ${d.page <= 1 ? 'disabled' : ''} onclick="KS_ADMIN_FILTER.page=${d.page - 1}; renderKelolaKritik(document.querySelector('#appView'))">← Sebelumnya</button>
+        <button class="ghost sm" ${d.page >= d.totalPages ? 'disabled' : ''} onclick="KS_ADMIN_FILTER.page=${d.page + 1}; renderKelolaKritik(document.querySelector('#appView'))">Berikutnya →</button>
+      </span>
+    </div>
+  </div>`;
+  animateCounters(v);
+}
+async function ksSimpanTanggapan(id) {
+  const status = document.getElementById('ksStatus-' + id).value;
+  const tanggapan = document.getElementById('ksTanggapan-' + id).value.trim();
+  try {
+    const d = await api('/api/kritik-saran/admin/' + id, {
+      method: 'PUT', body: JSON.stringify({ status, tanggapan }),
+    });
+    toast(d.berubah ? 'Status & tanggapan tersimpan — pengirim dinotifikasi.' : 'Tidak ada perubahan.');
+    refreshKritikBadge();
+    await renderKelolaKritik(document.querySelector('#appView'));
+  } catch (e) { toast(e.message, 'err'); }
 }
 
 /* ---------- Admin Fonnte v1.32 ---------- */

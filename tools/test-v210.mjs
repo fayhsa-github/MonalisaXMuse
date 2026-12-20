@@ -33,7 +33,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.10',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.30';"));
+  && app.includes("const APP_VERSION = 'v2.31';"));
 cek('definisi v2.10 di arsip sesudah v2.09, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.10') > agents.indexOf('## Definisi v2.09')
   && agents.indexOf('## Definisi v2.10') < agents.indexOf('## Sebelum push')
@@ -280,7 +280,7 @@ try {
     && String(rHal.headers.get('cache-control') || '').includes('no-store'));
   const rApp = await fetch(sv.base + '/app.js?v=123');
   cek('app.js tersaji v2.10 + overlay dinamis + no-store',
-    (await rApp.text()).includes("const APP_VERSION = 'v2.30';")
+    (await rApp.text()).includes("const APP_VERSION = 'v2.31';")
     && String(rApp.headers.get('cache-control') || '').includes('no-store'));
   const rFallback = await fetch(sv.base + '/jalur-tak-dikenal');
   const fb = await rFallback.text();

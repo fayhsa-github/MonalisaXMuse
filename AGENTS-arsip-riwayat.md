@@ -7554,6 +7554,55 @@ sedang tidak tersedia".
   Email Otomatis, Kirim Email Uji sampai, lalu penunjukan PK
   berikutnya menerima WhatsApp + email.
 
+## Definisi v2.31 — Kritik & Saran dari para user (20 Des 2026)
+
+- Fayhsa minta fitur kritik dan saran dari para user, model
+  disetujui: menu Kritik & Saran semua peran, lampiran
+  screenshot, status + tanggapan, pengelolaan Admin TU.
+  Koreksi notifikasi Fayhsa: Admin TIDAK menerima email
+  maupun WhatsApp untuk masukan baru; hanya pengirim yang
+  menerima email + WhatsApp saat status berubah/ada tanggapan;
+  Admin hanya melihat masukan di aplikasi, dengan lencana
+  jumlah status Baru di menu Kelola Kritik & Saran.
+- Form: kategori (Tampilan, Kecepatan, Fitur, Data, Lainnya),
+  menu terkait (daftar menu Monalisa), isi 5–2000 karakter,
+  pilihan anonim, lampiran 1–3 gambar JPG/PNG/WebP maks
+  5 MB/berkas (tanda awal berkas diperiksa, pratinjau + hapus
+  pilihan sebelum kirim, kompres browser maks sisi 1600px,
+  pengingat jangan lampirkan data klien). Berkas di
+  `uploads/kritik-saran/<id>/` nama aman; nama asli tidak
+  disimpan/ditampilkan (label Lampiran N + pratinjau modal).
+- Masukan Saya: status Baru/Dibaca/Ditindaklanjuti/Selesai +
+  tanggapan pengelola + lampiran sendiri; tidak ada endpoint
+  edit/hapus untuk pengirim. Anonim: `pengirim_nama/peran`
+  null di respons admin, badge Anonim; pengirim tetap
+  melihat masukannya sendiri.
+- Pengelola hanya ADMIN_TU: `GET /api/kritik-saran/admin`
+  (saring kategori/menu/status + paginasi + ringkasan bulan
+  ini/belum dibaca/kategori terbanyak/total),
+  `PUT /api/kritik-saran/admin/:id` (status + tanggapan).
+  Peran lain 403 server-side termasuk Kepala; lampiran
+  `GET /api/kritik-saran/lampiran/:id` hanya pengirim +
+  Admin TU, no-store.
+- Notifikasi pengirim saja: email Resend v2.30 (jenis
+  `KRITIK_SARAN_TANGGAPAN` di email_log, ke email umum
+  cadangan email Google) + WhatsApp Fonnte (log
+  `kritik_saran_wa_log`, nomor HP pengirim) saat status/
+  tanggapan benar-benar berubah; tanpa email/nomor/key/token
+  tercatat DILEWATI, gagal tercatat GAGAL, alur tidak gagal.
+  Masukan baru nol notifikasi ke siapa pun.
+- Tabel baru idempoten `kritik_saran`,
+  `kritik_saran_lampiran`, `kritik_saran_wa_log`; audit
+  modul Kritik & Saran tanpa isi masukan/tanggapan.
+- `APP_VERSION` v2.30 -> v2.31; kunci versi test lama
+  disesuaikan. Tanpa Playwright, tanpa dependensi baru.
+  Uji: `node tools/test-v231.mjs` (Resend + Fonnte mock
+  lokal, tanpa email/WA asli) + regresi v2.30. Cek sesudah
+  pull+restart: kaki kartu v2.31, menu Kritik & Saran di
+  semua akun, kirim masukan anonim berlampiran, Admin TU
+  menanggapi di Kelola Kritik & Saran, pengirim menerima
+  email + WhatsApp.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

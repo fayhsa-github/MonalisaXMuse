@@ -423,6 +423,26 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   PK tanpa email: tercatat DILEWATI di email_log, penunjukan +
   WhatsApp tetap jalan, kegagalan email tidak menggagalkan
   alur utama. Backup DB memuat API key = rahasia.
+- **Kritik & Saran user (v2.31)**: menu Kritik & Saran semua
+  peran login (kategori Tampilan/Kecepatan/Fitur/Data/Lainnya,
+  menu terkait, isi, pilihan anonim, lampiran 1–3 screenshot
+  JPG/PNG/WebP maks 5 MB/berkas berpratinjau + kompres browser,
+  pengingat jangan lampirkan data klien). Masukan Saya
+  berstatus Baru/Dibaca/Ditindaklanjuti/Selesai + tanggapan
+  pengelola; masukan tidak bisa diedit/dihapus pengirim.
+  Anonim: nama pengirim disembunyikan dari pengelola (API +
+  tampilan), pengirim tetap melihat masukannya sendiri.
+  Pengelolaan hanya ADMIN_TU (menu Kelola Kritik & Saran:
+  saring kategori/menu/status, ubah status, tanggapan,
+  ringkasan bulan ini/belum dibaca/kategori terbanyak);
+  peran lain 403 di server, lampiran hanya pengirim + Admin
+  TU, nama file mentah tidak tampil. Notifikasi email Resend
+  + WhatsApp Fonnte HANYA ke pengirim saat status/tanggapan
+  berubah — Admin tidak menerima notifikasi masukan baru
+  (penandanya lencana jumlah Baru di menu Kelola, di dalam
+  aplikasi saja);
+  kegagalan/dilewati tercatat (email_log + kritik_saran_wa_log)
+  dan tidak menggagalkan alur. Audit tanpa isi masukan.
 
 ## Tampilan & loading
 

@@ -6001,6 +6001,7 @@ const AUDIT_MODUL_V187 = {
   profil: 'Profil Saya', 'change-password': 'Akun',
   ref: 'Referensi', 'ref-form': 'Referensi',
   'admin-fonnte': 'Pengaturan', 'admin-sprint': 'Pengaturan', 'admin-email': 'Pengaturan',
+  'kritik-saran': 'Kritik & Saran',
   arsip: 'Arsip Data', dokumen: 'Dokumen', import: 'Impor Data',
   perbaikan: 'Data Perlu Perbaikan', pendampingan: 'Pendampingan',
   pengawasan: 'Pengawasan', izin: 'Izin', bimker: 'Bimbingan Kerja',
@@ -6042,7 +6043,7 @@ const AUDIT_AKSI_SEGMEN_V187 = {
   pengingat: 'Kirim Pengingat Wajib Lapor', // v2.24
 };
 const AUDIT_FIELD_SENSITIF_V187 = /(password|passwd|token|secret|api_?key|nik|nip|ktp|_kk$|no_?telp|telepon|no_?hp|_hp$|whatsapp|email|alamat|tgl_?lahir|tanggal_?lahir|tanda_?tangan|foto|berkas|nama_?file|base64|url|cookie|session|sidik)/i;
-const AUDIT_FIELD_TEKS_PANJANG_V187 = /^(hasil|hasil_penggalian|catatan_ba|perubahan|snapshot|legacy_json|html|teks)$|(catatan|keterangan|isi|pesan|deskripsi|uraian|rekomendasi|kesimpulan|riwayat|penggalian)/i; // v1.92 isi penggalian tidak masuk audit
+const AUDIT_FIELD_TEKS_PANJANG_V187 = /^(hasil|hasil_penggalian|catatan_ba|perubahan|snapshot|legacy_json|html|teks)$|(catatan|keterangan|isi|pesan|deskripsi|uraian|rekomendasi|kesimpulan|riwayat|penggalian|tanggapan)/i; // v1.92 isi penggalian tidak masuk audit; v2.31 isi/tanggapan kritik juga tidak
 const AUDIT_FIELD_LABEL_V187 = {
   nama: 'Nama', klien_nama: 'Klien', penjamin_nama: 'Penjamin',
   hubungan: 'Hubungan', status: 'Status', jenis: 'Jenis',
@@ -6262,6 +6263,21 @@ function catatAuditMutasiV187(req, res, respons) {
     detail = req.method === 'DELETE'
       ? 'Spesimen tanda tangan dihapus (isi gambar tidak dicatat)'
       : 'Spesimen tanda tangan disimpan/diganti (isi gambar tidak dicatat)';
+  } else if (sumber === 'kritik-saran') {
+    // v2.31 — isi masukan + tanggapan tidak pernah masuk audit,
+    // berapa pun pendeknya; cukup kategori/menu/status/anonim.
+    const b = req.body || {};
+    const bagian = [];
+    if (b.kategori) bagian.push('Kategori: ' + potongAuditV187(b.kategori, 40));
+    if (b.menu_terkait) bagian.push('Menu terkait: ' + potongAuditV187(b.menu_terkait, 60));
+    if (b.status) bagian.push('Status: ' + potongAuditV187(b.status, 30));
+    if (b.anonim !== undefined) {
+      bagian.push('Anonim: ' + (['1', 'true', 'on', 'ya'].includes(String(b.anonim).toLowerCase()) ? 'Ya' : 'Tidak'));
+    }
+    if (Array.isArray(req.files) && req.files.length) {
+      bagian.push(req.files.length + ' lampiran gambar');
+    }
+    detail = bagian.join('; ');
   } else if (sumber === 'profil' && req.method === 'PUT') {
     const field = Object.keys(req.body || {}).filter(f => f !== 'id');
     detail = field.length
@@ -21315,6 +21331,370 @@ app.get('/api/admin-email/log', requireAuth, (req, res) => {
     FROM email_log e LEFT JOIN users u ON u.id=e.pk_id
     ORDER BY e.id DESC LIMIT ? OFFSET ?`).all(limit, offset);
   res.json({ rows, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) });
+});
+
+// ============ v2.31 — Kritik & Saran dari para user ============
+// Fayhsa 20 Des 2026: menu Kritik & Saran semua peran (kategori,
+// menu terkait, isi, anonim, lampiran 1-3 screenshot), Masukan
+// Saya berstatus Baru/Dibaca/Ditindaklanjuti/Selesai + tanggapan,
+// pengelolaan hanya ADMIN_TU (saring, status, tanggapan,
+// ringkasan). Anonim: nama pengirim disembunyikan dari pengelola
+// dan dari notifikasi pengelola; pengirim tetap melihat
+// masukannya sendiri. Lampiran gambar saja (JPG/PNG/WebP maks
+// 5 MB/berkas, tanda awal berkas diperiksa pola foto profil),
+// tersimpan uploads/kritik-saran/<id>/ dengan nama aman (nama
+// asli tidak disimpan/ditampilkan), hanya pengirim + Admin TU.
+// Notifikasi email Resend v2.30 + WhatsApp Fonnte HANYA ke
+// pengirim saat status/tanggapan berubah (Admin tidak menerima
+// notifikasi masukan baru); kegagalan/dilewati
+// tercatat jujur (email_log + kritik_saran_wa_log) dan tidak
+// pernah menggagalkan alur. Masukan tidak bisa diedit/dihapus
+// pengirim sesudah terkirim (tidak ada endpoint-nya).
+try {
+  db.exec(`CREATE TABLE IF NOT EXISTS kritik_saran (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    pengirim_id INTEGER NOT NULL REFERENCES users(id),
+    anonim INTEGER NOT NULL DEFAULT 0,
+    kategori TEXT NOT NULL,
+    menu_terkait TEXT NOT NULL,
+    isi TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'BARU'
+      CHECK (status IN ('BARU','DIBACA','DITINDAKLANJUTI','SELESAI')),
+    tanggapan TEXT,
+    ditanggapi_oleh INTEGER REFERENCES users(id),
+    ditanggapi_pada TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+  );
+  CREATE TABLE IF NOT EXISTS kritik_saran_lampiran (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kritik_id INTEGER NOT NULL REFERENCES kritik_saran(id),
+    path_rel TEXT NOT NULL,
+    mime TEXT NOT NULL,
+    ukuran INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+  );
+  CREATE TABLE IF NOT EXISTS kritik_saran_wa_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kritik_id INTEGER,
+    penerima_id INTEGER,
+    jenis TEXT NOT NULL,
+    target TEXT,
+    status TEXT NOT NULL CHECK (status IN ('TERKIRIM','GAGAL','DILEWATI')),
+    alasan TEXT,
+    fonnte_id TEXT,
+    respons TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_kritik_pengirim ON kritik_saran(pengirim_id);
+  CREATE INDEX IF NOT EXISTS idx_kritik_status ON kritik_saran(status);
+  CREATE INDEX IF NOT EXISTS idx_kritik_lampiran ON kritik_saran_lampiran(kritik_id);`);
+} catch (e) { console.log('v2.31 tabel kritik_saran dilewati:', e.message); }
+const KRITIK_KATEGORI_V231 = ['Tampilan', 'Kecepatan', 'Fitur', 'Data', 'Lainnya'];
+const KRITIK_MENU_V231 = ['Beranda', 'Tugas Saya', 'Registrasi', 'Daftar Klien',
+  'Data Perlu Perbaikan', 'Litmas', 'Pendampingan Anak', 'Anev — Pemeriksaan Litmas',
+  'Sidang TPP', 'Monitoring', 'Pembimbingan', 'Izin Luar Kota/Negeri', 'Pengawasan',
+  'Bimbingan Kerja', 'Pelanggaran & Pencabutan', 'Laporan & Statistik',
+  'Agenda & Pengingat', 'Profil Saya', 'Umum / Lainnya'];
+const KRITIK_STATUS_V231 = {
+  BARU: 'Baru', DIBACA: 'Dibaca',
+  DITINDAKLANJUTI: 'Ditindaklanjuti', SELESAI: 'Selesai',
+};
+const KRITIK_LAMPIRAN_MAKS_V231 = 3;
+const KRITIK_LAMPIRAN_UKURAN_V231 = 5 * 1024 * 1024;
+function lampiranKritikV231(kritikId) {
+  return db.prepare(`SELECT id, mime, ukuran FROM kritik_saran_lampiran
+    WHERE kritik_id=? ORDER BY id`).all(sid(kritikId))
+    .map((l, i) => ({ id: l.id, label: `Lampiran ${i + 1}`,
+      mime: l.mime, ukuran: l.ukuran,
+      url: `/api/kritik-saran/lampiran/${l.id}` }));
+}
+function barisKritikV231(r, untukAdmin) {
+  const anonim = !!r.anonim;
+  return {
+    id: r.id,
+    kategori: r.kategori,
+    menu_terkait: r.menu_terkait,
+    isi: r.isi,
+    anonim,
+    // Anonim: identitas pengirim tidak pernah sampai ke pengelola.
+    pengirim_nama: untukAdmin && anonim ? null : (r.pengirim_nama || null),
+    pengirim_peran: untukAdmin && anonim ? null : (r.pengirim_peran || null),
+    status: r.status,
+    status_label: KRITIK_STATUS_V231[r.status] || r.status,
+    tanggapan: r.tanggapan || null,
+    ditanggapi_pada: r.ditanggapi_pada || null,
+    created_at: r.created_at,
+    updated_at: r.updated_at,
+    lampiran: lampiranKritikV231(r.id),
+  };
+}
+async function kirimWaKritikV231(o) {
+  // Satu pintu WA kritik: Fonnte existing, tercatat jujur di
+  // kritik_saran_wa_log, tidak pernah melempar/menggagalkan alur.
+  try {
+    const target = fonnte.normalisasiNoTelp(o.penerima && o.penerima.no_telp);
+    let hasil;
+    if (!fonnteAktif()) hasil = { ok: false, dilewati: true, alasan: 'Pengingat WhatsApp belum aktif', respons: null };
+    else if (!target) hasil = { ok: false, dilewati: true, alasan: 'Nomor HP penerima belum diisi atau tidak valid', respons: null };
+    else hasil = await fonnte.kirimFonnte({
+      target, message: o.pesan, token: tokenFonnteEfektif() });
+    const status = hasil.ok ? 'TERKIRIM' : (hasil.dilewati ? 'DILEWATI' : 'GAGAL');
+    db.prepare(`INSERT INTO kritik_saran_wa_log
+      (kritik_id,penerima_id,jenis,target,status,alasan,fonnte_id,respons)
+      VALUES (?,?,?,?,?,?,?,?)`)
+      .run(sid(o.kritikId), sid(o.penerima && o.penerima.id), o.jenis,
+        target, status, hasil.alasan || null,
+        hasil.fonnteId || null, hasil.respons || null);
+    return status;
+  } catch (e) {
+    console.log('v2.31 WA kritik gagal dicatat:', e.message);
+    return null;
+  }
+}
+async function notifikasiKritikTanggapanV231(baris) {
+  const pengirim = db.prepare('SELECT * FROM users WHERE id=?')
+    .get(sid(baris.pengirim_id));
+  if (!pengirim) return;
+  const statusLabel = KRITIK_STATUS_V231[baris.status] || baris.status;
+  const isiEmail = emailResend.renderEmailKritikTanggapan({
+    namaPengirim: pengirim.nama, kategori: baris.kategori,
+    menuTerkait: baris.menu_terkait, statusLabel,
+    tanggapan: baris.tanggapan,
+  });
+  await kirimDanCatatEmailV230({
+    jenis: 'KRITIK_SARAN_TANGGAPAN', pkId: pengirim.id,
+    ke: pengirim.email || pengirim.email_google || null,
+    alasanTanpaEmail: 'Email pengirim belum diisi di Profil Saya',
+    subjek: isiEmail.subjek, teks: isiEmail.teks, html: isiEmail.html,
+  });
+  const pesanWa = [
+    '*Masukan Kritik & Saran Anda diperbarui*',
+    `Kategori: ${baris.kategori} — ${baris.menu_terkait}`,
+    `Status: ${statusLabel}`,
+    ...(baris.tanggapan ? ['', 'Tanggapan pengelola:', baris.tanggapan] : []),
+    '',
+    'Rinciannya di Monalisa — menu Kritik & Saran, bagian Masukan Saya.',
+    'Terima kasih atas masukannya.',
+    '— Monalisa (pesan otomatis)',
+  ].join('\n');
+  await kirimWaKritikV231({
+    kritikId: baris.id, penerima: pengirim,
+    jenis: 'KRITIK_SARAN_TANGGAPAN', pesan: pesanWa,
+  });
+}
+const uploadLampiranKritikV231 = multer({
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => cb(null, FOLDER_SEMENTARA_V177),
+    filename: (req, file, cb) => {
+      const ext = file.mimetype === 'image/png' ? '.png'
+        : file.mimetype === 'image/webp' ? '.webp' : '.jpg';
+      cb(null, `kritik-${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`);
+    },
+  }),
+  limits: { fileSize: KRITIK_LAMPIRAN_UKURAN_V231 + 1,
+    files: KRITIK_LAMPIRAN_MAKS_V231 },
+  fileFilter: (req, file, cb) => {
+    const ok = ['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype);
+    cb(ok ? null : new Error('jenis file tidak didukung'), ok);
+  },
+});
+app.post('/api/kritik-saran', requireAuth, (req, res, next) => {
+  uploadLampiranKritikV231.array('lampiran', KRITIK_LAMPIRAN_MAKS_V231)(req, res, (err) => {
+    if (err) {
+      for (const f of (req.files || [])) { try { fs.unlinkSync(f.path); } catch (e) { /* abaikan */ } }
+      return res.status(400).json({ error: 'Lampiran tidak bisa diunggah — maks 3 gambar JPG/PNG/WebP, tiap berkas tidak lebih dari 5 MB' });
+    }
+    next();
+  });
+}, async (req, res) => {
+  const berkas = req.files || [];
+  const bersihkan = () => {
+    for (const f of berkas) { try { fs.unlinkSync(f.path); } catch (e) { /* abaikan */ } }
+  };
+  const b = req.body || {};
+  const kategori = String(b.kategori || '').trim();
+  const menuTerkait = String(b.menu_terkait || '').trim();
+  const isi = String(b.isi || '').trim();
+  const anonim = ['1', 'true', 'on', 'ya'].includes(String(b.anonim || '').trim().toLowerCase()) ? 1 : 0;
+  if (!KRITIK_KATEGORI_V231.includes(kategori)) {
+    bersihkan();
+    return res.status(400).json({ error: 'Pilih kategori masukan dulu.' });
+  }
+  if (!KRITIK_MENU_V231.includes(menuTerkait)) {
+    bersihkan();
+    return res.status(400).json({ error: 'Pilih menu terkait dulu.' });
+  }
+  if (isi.length < 5 || isi.length > 2000) {
+    bersihkan();
+    return res.status(400).json({ error: 'Isi kritik/saran wajib diisi (5–2000 karakter).' });
+  }
+  for (const f of berkas) {
+    if (f.size > KRITIK_LAMPIRAN_UKURAN_V231 || !fotoKlienGambarSahV159(f)) {
+      bersihkan();
+      return res.status(400).json({ error: 'Lampiran harus gambar JPG/PNG/WebP yang sah, tiap berkas tidak lebih dari 5 MB' });
+    }
+  }
+  let baris = null;
+  const pathTersimpan = [];
+  try {
+    const info = db.prepare(`INSERT INTO kritik_saran
+      (pengirim_id,anonim,kategori,menu_terkait,isi)
+      VALUES (?,?,?,?,?)`)
+      .run(sid(req.user.id), anonim, kategori, menuTerkait, isi);
+    const kritikId = info.lastInsertRowid;
+    berkas.forEach((f, i) => {
+      const ext = f.mimetype === 'image/png' ? '.png'
+        : f.mimetype === 'image/webp' ? '.webp' : '.jpg';
+      const rel = pindahKeKlasifikasiV177(f.path,
+        `kritik-saran/${idFolderUploadsV177(kritikId)}`,
+        `lampiran-${i + 1}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`, f);
+      pathTersimpan.push(rel);
+      db.prepare(`INSERT INTO kritik_saran_lampiran
+        (kritik_id,path_rel,mime,ukuran) VALUES (?,?,?,?)`)
+        .run(sid(kritikId), rel, f.mimetype, f.size);
+    });
+    baris = db.prepare(`SELECT k.*, u.nama AS pengirim_nama,
+        u.peran AS pengirim_peran
+      FROM kritik_saran k JOIN users u ON u.id=k.pengirim_id
+      WHERE k.id=?`).get(sid(kritikId));
+  } catch (e) {
+    bersihkan();
+    for (const rel of pathTersimpan) hapusBerkasUploadsV177(rel);
+    console.error('POST kritik-saran gagal:', e);
+    return res.status(400).json({ error: 'Masukan gagal disimpan. Coba lagi atau hubungi Admin TU.' });
+  }
+  // Audit tanpa isi masukan (isi hanya di tabel + notifikasi).
+  logAkt(null, req.user.id, 'Kritik & saran dikirim',
+    `Kategori ${kategori}, menu ${menuTerkait}, ${anonim ? 'anonim' : 'bernama'}, ${berkas.length} lampiran.`);
+  // Koreksi Fayhsa: Admin TIDAK dinotifikasi masukan baru;
+  // hanya pengirim dinotifikasi saat status/tanggapan berubah.
+  res.json({ ok: true, masukan: barisKritikV231(baris, false) });
+});
+app.get('/api/kritik-saran/saya', requireAuth, (req, res) => {
+  const rows = db.prepare(`SELECT k.*, u.nama AS pengirim_nama,
+      u.peran AS pengirim_peran
+    FROM kritik_saran k JOIN users u ON u.id=k.pengirim_id
+    WHERE k.pengirim_id=? ORDER BY k.id DESC LIMIT 100`)
+    .all(sid(req.user.id));
+  res.json({ rows: rows.map(r => barisKritikV231(r, false)),
+    kategori: KRITIK_KATEGORI_V231, menu: KRITIK_MENU_V231,
+    status: KRITIK_STATUS_V231 });
+});
+function gerbangAdminKritikV231(req, res) {
+  if (req.user.peran !== 'ADMIN_TU') {
+    res.status(403).json({ error: 'Pengelolaan Kritik & Saran hanya untuk Admin TU' });
+    return false;
+  }
+  return true;
+}
+// Penanda di dalam aplikasi saja (Fayhsa: Admin tidak menerima
+// email/WA masukan baru) — jumlah status BARU untuk lencana menu
+// Kelola Kritik & Saran Admin TU.
+app.get('/api/kritik-saran/admin/badge', requireAuth, (req, res) => {
+  if (!gerbangAdminKritikV231(req, res)) return;
+  const baru = db.prepare(
+    "SELECT COUNT(*) c FROM kritik_saran WHERE status='BARU'").get().c;
+  res.json({ baru: Number(baru) || 0 });
+});
+app.get('/api/kritik-saran/admin', requireAuth, (req, res) => {
+  if (!gerbangAdminKritikV231(req, res)) return;
+  const { page, limit, offset } = pageParams(req);
+  const syarat = [], nilai = [];
+  if (KRITIK_KATEGORI_V231.includes(req.query.kategori)) {
+    syarat.push('k.kategori=?'); nilai.push(req.query.kategori);
+  }
+  if (KRITIK_MENU_V231.includes(req.query.menu)) {
+    syarat.push('k.menu_terkait=?'); nilai.push(req.query.menu);
+  }
+  if (KRITIK_STATUS_V231[req.query.status]) {
+    syarat.push('k.status=?'); nilai.push(req.query.status);
+  }
+  const where = syarat.length ? 'WHERE ' + syarat.join(' AND ') : '';
+  const total = db.prepare(`SELECT COUNT(*) c FROM kritik_saran k ${where}`)
+    .get(...nilai).c;
+  const rows = db.prepare(`SELECT k.*, u.nama AS pengirim_nama,
+      u.peran AS pengirim_peran
+    FROM kritik_saran k JOIN users u ON u.id=k.pengirim_id
+    ${where} ORDER BY k.id DESC LIMIT ? OFFSET ?`)
+    .all(...nilai, limit, offset);
+  const bulanIni = db.prepare(`SELECT COUNT(*) c FROM kritik_saran
+    WHERE strftime('%Y-%m', created_at)=strftime('%Y-%m','now','localtime')`).get().c;
+  const belumDibaca = db.prepare(
+    "SELECT COUNT(*) c FROM kritik_saran WHERE status='BARU'").get().c;
+  const terbanyak = db.prepare(`SELECT kategori, COUNT(*) c
+    FROM kritik_saran GROUP BY kategori ORDER BY c DESC, kategori LIMIT 1`).get();
+  res.json({
+    rows: rows.map(r => barisKritikV231(r, true)),
+    total, page, limit,
+    totalPages: Math.max(1, Math.ceil(total / limit)),
+    ringkasan: {
+      bulan_ini: Number(bulanIni) || 0,
+      belum_dibaca: Number(belumDibaca) || 0,
+      kategori_terbanyak: terbanyak
+        ? { kategori: terbanyak.kategori, jumlah: Number(terbanyak.c) || 0 }
+        : null,
+      total_semua: Number(db.prepare(
+        'SELECT COUNT(*) c FROM kritik_saran').get().c) || 0,
+    },
+    kategori: KRITIK_KATEGORI_V231, menu: KRITIK_MENU_V231,
+    status: KRITIK_STATUS_V231,
+  });
+});
+app.put('/api/kritik-saran/admin/:id', requireAuth, async (req, res) => {
+  if (!gerbangAdminKritikV231(req, res)) return;
+  const lama = db.prepare('SELECT * FROM kritik_saran WHERE id=?')
+    .get(sid(req.params.id));
+  if (!lama) return res.status(404).json({ error: 'Masukan tidak ditemukan' });
+  const b = req.body && typeof req.body === 'object' ? req.body : {};
+  const status = b.status === undefined ? lama.status : String(b.status || '').trim();
+  if (!KRITIK_STATUS_V231[status]) {
+    return res.status(400).json({ error: 'Status masukan tidak valid.' });
+  }
+  let tanggapan = lama.tanggapan;
+  if (b.tanggapan !== undefined) {
+    tanggapan = String(b.tanggapan || '').trim() || null;
+    if (tanggapan && tanggapan.length > 2000) {
+      return res.status(400).json({ error: 'Tanggapan terlalu panjang (maks 2000 karakter).' });
+    }
+  }
+  const berubah = status !== lama.status
+    || (tanggapan || null) !== (lama.tanggapan || null);
+  if (berubah) {
+    db.prepare(`UPDATE kritik_saran SET status=?, tanggapan=?,
+        ditanggapi_oleh=?, ditanggapi_pada=datetime('now','localtime'),
+        updated_at=datetime('now','localtime') WHERE id=?`)
+      .run(status, tanggapan, sid(req.user.id), sid(lama.id));
+    logAkt(null, req.user.id, 'Kritik & saran ditanggapi',
+      `Masukan #${lama.id} kategori ${lama.kategori} menu ${lama.menu_terkait}: status ${KRITIK_STATUS_V231[status]}${tanggapan ? ', ada tanggapan' : ''}.`);
+  }
+  const baris = db.prepare(`SELECT k.*, u.nama AS pengirim_nama,
+      u.peran AS pengirim_peran
+    FROM kritik_saran k JOIN users u ON u.id=k.pengirim_id
+    WHERE k.id=?`).get(sid(lama.id));
+  if (berubah) await notifikasiKritikTanggapanV231(baris);
+  res.json({ ok: true, berubah, masukan: barisKritikV231(baris, true) });
+});
+app.get('/api/kritik-saran/lampiran/:id', requireAuth, (req, res) => {
+  const l = db.prepare(`SELECT l.*, k.pengirim_id
+    FROM kritik_saran_lampiran l
+    JOIN kritik_saran k ON k.id=l.kritik_id WHERE l.id=?`)
+    .get(sid(req.params.id));
+  if (!l) return res.status(404).json({ error: 'Lampiran tidak ditemukan' });
+  const pemilik = String(l.pengirim_id) === String(req.user.id);
+  if (!pemilik && req.user.peran !== 'ADMIN_TU') {
+    return res.status(403).json({ error: 'Lampiran hanya untuk pengirim dan Admin TU' });
+  }
+  const berkas = pathUploadsAmanV177(l.path_rel);
+  if (!berkas || !fs.existsSync(berkas)) {
+    return res.status(404).json({ error: 'Lampiran tidak ditemukan' });
+  }
+  const ext = l.mime === 'image/png' ? '.png'
+    : l.mime === 'image/webp' ? '.webp' : '.jpg';
+  res.type(l.mime);
+  res.set('Cache-Control', 'no-store');
+  res.set('Content-Disposition', `inline; filename="lampiran-kritik-saran${ext}"`);
+  res.sendFile(berkas);
 });
 
 // --- Callback ber-token (kelengkapan rancangan Fayhsa) ---
