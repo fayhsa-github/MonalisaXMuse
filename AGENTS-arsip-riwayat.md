@@ -8044,6 +8044,20 @@ Berkas gedung-login.jpg termuat (onerror menyembunyikan img);
 bila tidak ada panggung gradien navy-emas elegan tanpa kedip.
 Aurora/partikel/sapuan berat tetap mati. Uji test-v249.
 
+## Definisi v2.50 — Pin point + tooltip Peta Sebaran
+Fayhsa 20 Des 2026: Peta Sebaran Klien pakai pin point dan
+tooltip, dibuat menarik animasi, warna, dan fontnya. Pin tetes
+navy/emas (skala warna choropleth existing) di titik tengah
+kecamatan/kelurahan berisi angka Aktif Bimbingan, ukuran mengikuti
+jumlah, jatuh masuk berurutan (jeda 70ms), cincin denyut pelan,
+hover membesar, klik drill-down seperti poligon. Tooltip kartu
+navy gradien bertepi emas, font aplikasi angka tabular: nama
+wilayah, Aktif Bimbingan besar, total/Belum Aktif/Berakhir —
+Arsip, program teratas, petunjuk klik — agregat wilayah saja,
+tanpa nama/alamat persis klien, hak akses server tidak berubah.
+Fallback tanpa GeoJSON memakai pin yang sama. Reduced-motion
+diam. Uji test-v250.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

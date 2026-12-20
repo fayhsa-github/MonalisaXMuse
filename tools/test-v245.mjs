@@ -23,7 +23,7 @@ const html = readFileSync('public/index.html', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('versi v2.48', app.includes("const APP_VERSION = 'v2.49';"));
+cek('versi v2.48', app.includes("const APP_VERSION = 'v2.50';"));
 cek('definisi v2.45 di arsip + aturan hidup AGENTS',
   /Definisi v2\.45/.test(arsip) && agents.includes('Transisi masuk tanpa kedip (v2.45'));
 
@@ -188,7 +188,7 @@ try {
   cek('aset app.js ber-cap hash', !!m && /[?&]v=|-[a-f0-9]{6,}/.test(m[1]), m && m[1]);
   if (m) {
     const js = await (await fetch(base + '/' + m[1].replace(/^\//, ''))).text();
-    cek('aset tersaji v2.47', js.includes("APP_VERSION = 'v2.49'"));
+    cek('aset tersaji v2.47', js.includes("APP_VERSION = 'v2.50'"));
   }
 } finally { anak.kill('SIGKILL'); }
 

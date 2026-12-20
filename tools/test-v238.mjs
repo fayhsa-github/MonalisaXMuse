@@ -34,7 +34,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.41',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.49';"));
+  && app.includes("const APP_VERSION = 'v2.50';"));
 cek('definisi v2.38 di arsip sesudah v2.37, sebelum Sebelum push',
   arsip.indexOf('## Definisi v2.38') > arsip.indexOf('## Definisi v2.37')
   && arsip.indexOf('## Definisi v2.38') < arsip.indexOf('## Sebelum push'));
@@ -175,7 +175,7 @@ console.log('== Sandbox: cold load signed-out ==');
     cek('cold load 200, form login langsung, versi v2.38',
       r.ok && halaman.includes('id="formLogin"')
       && halaman.includes('id="lgUser"') && halaman.includes('id="loginBtn"')
-      && halaman.includes('>v2.49<'));
+      && halaman.includes('>v2.50<'));
     const rCss = await fetch(sv.base + '/style.css');
     const cssSaji = await rCss.text();
     cek('style.css tersaji memuat blok v2.38 halus',

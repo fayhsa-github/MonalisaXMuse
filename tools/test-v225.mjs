@@ -39,7 +39,7 @@ for (const f of ['public/app.js', 'server.js', 'lib/fonnte.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.25',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.49';"));
+  && app.includes("const APP_VERSION = 'v2.50';"));
 cek('definisi v2.25 di arsip sesudah v2.24, sebelum Sebelum push',
   arsip.indexOf('## Definisi v2.25') > arsip.indexOf('## Definisi v2.24')
   && arsip.indexOf('## Definisi v2.25') < arsip.indexOf('## Sebelum push'));
@@ -547,7 +547,7 @@ console.log('== Sandbox: simpan kanonis tiap jalur + hak akses ==');
     // App tersaji memuat versi + handler.
     const appSaji = await (await fetch(sv.base + '/app.js')).text();
     cek('app.js tersaji v2.25 + handler data-no-hp',
-      appSaji.includes("const APP_VERSION = 'v2.49';")
+      appSaji.includes("const APP_VERSION = 'v2.50';")
       && appSaji.includes('function tanganiInputNoHpV225'));
   } finally {
     await sv.berhenti();

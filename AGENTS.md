@@ -771,6 +771,15 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   gedung selamanya). Reduced-motion diam di tengah; berkas
   gedung tidak ada = gradien navy-emas tanpa kedip;
   aurora/partikel berat tetap mati (v2.42).
+- **Peta Sebaran pin point + tooltip (v2.50, Fayhsa)**: pin tetes
+  navy/emas di titik tengah kecamatan/kelurahan berisi angka Aktif
+  Bimbingan (makin besar/gelap = makin banyak), jatuh masuk
+  berurutan halus + denyut pelan + hover membesar, tooltip kartu
+  navy bertepi emas berisi agregat wilayah saja (nama wilayah,
+  Aktif Bimbingan, total, Belum Aktif, Berakhir — Arsip, program
+  teratas) — tidak pernah nama/alamat persis klien; data tetap
+  tersaring server per peran, poligon + drill-down + tabel tetap.
+  Gerakan transform/opacity ringan, reduced-motion diam.
 - **Skeleton tidak abadi (v2.48, Fayhsa: skeleton Data
   Perbaikan di atas "Baris impor manual" jalan terus saat
   pertama dimuat)**: skeleton hanya untuk data yang benar-benar
