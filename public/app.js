@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.40';
+const APP_VERSION = 'v2.41';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -6010,8 +6010,14 @@ function persuratanStatusBadge(status) {
     : '<span class="badge">Tercatat</span>';
 }
 function persuratanJenisOptions(daftar) {
-  return (daftar || []).filter(j => j.aktif).map(j =>
-    `<option value="${j.id}">${esc(j.label)}</option>`).join('');
+  const aktif = (daftar || []).filter(j => j.aktif);
+  // v2.41: daftar kosong tampil jujur, bukan select kosong membingungkan;
+  // label cadangan dari kode+nama bila label server tidak ada.
+  if (!aktif.length) {
+    return '<option value="" disabled selected>Klasifikasi belum tersedia — hubungi Admin TU</option>';
+  }
+  return aktif.map(j =>
+    `<option value="${j.id}"${j.kode === 'PK.07.01' ? ' selected' : ''}>${esc(j.label || ((j.kode || '') + ' — ' + (j.nama || j.kode || '')))}</option>`).join('');
 }
 async function renderSuratKeluar(v) {
   let d;
@@ -6097,6 +6103,12 @@ function persuratanSaringJenis(q, idSel) {
     opt.hidden = !cocok;
     if (cocok) { terlihat++; if (terlihat === 1) sel.value = opt.value; }
   }
+  const hint = document.getElementById((idSel || 'skJenis') + 'Hint');
+  if (hint) {
+    hint.textContent = terlihat
+      ? terlihat + ' klasifikasi' + (kata ? ' cocok dengan pencarian.' : ' tersedia — ketik untuk mencari.')
+      : 'Tidak ada klasifikasi yang cocok — coba kata/kode lain.';
+  }
 }
 async function persuratanMuatJenis(q) {
   const el = document.getElementById('persuratanJenisList');
@@ -6170,12 +6182,30 @@ async function renderSuratPerintah(v) {
   let d;
   try { d = await api('/api/surat-perintah'); }
   catch (e) { v.innerHTML = `<div class="alert">Gagal memuat Buku Surat Perintah: ${esc(e.message)}</div>`; return; }
-  let tugasLitmas = [];
-  if (ME && ME.peran === 'PK') {
+  // v2.41: pilihan Tugas Litmas khusus PK (keputusan Fayhsa) —
+  // daftarnya dari server (semua tugas Litmas berjalan milik PK,
+  // termasuk tautan episode); cadangan memuat SEMUA halaman
+  // /api/tugas bila server lama belum mengirimnya.
+  let tugasLitmas = Array.isArray(d.tugas_litmas) ? d.tugas_litmas : null;
+  if (ME && ME.peran === 'PK' && !tugasLitmas) {
+    tugasLitmas = [];
     try {
-      const t = pagedRows(await api('/api/tugas')).rows;
-      tugasLitmas = t.filter(x => x.litmas_id);
-    } catch (e) { /* pilihan Litmas opsional */ }
+      let halaman = 1, totalHalaman = 1;
+      while (halaman <= totalHalaman && halaman <= 50) {
+        const hasil = pagedRows(await api(`/api/tugas?page=${halaman}&limit=200`));
+        totalHalaman = hasil.totalPages || 1;
+        for (const t of hasil.rows) {
+          const litId = t.litmas_episode_id || t.litmas_id;
+          if (litId && Number(t.pk_id) === Number(ME.id)
+            && t.status !== 'SELESAI'
+            && !tugasLitmas.some(x => Number(x.litmas_id) === Number(litId))) {
+            tugasLitmas.push({ litmas_id: litId, klien_nama: t.klien_nama,
+              litmas_no_permintaan: t.litmas_no_permintaan });
+          }
+        }
+        halaman++;
+      }
+    } catch (e) { /* pilihan Litmas opsional, pesan kosong di bawah */ }
   }
   v.innerHTML = `
   <div class="card anim-in-1">
@@ -6184,12 +6214,17 @@ async function renderSuratPerintah(v) {
     <div class="form-grid">
       <div><label>Klasifikasi surat perintah — cari kode/nama/bidang</label>
         <input id="spJenisCari" placeholder="cth: keuangan, KU.01, kepegawaian, umum…" oninput="persuratanSaringJenis(this.value, 'spJenis')">
-        <select id="spJenis" style="margin-top:6px">${persuratanJenisOptions(d.jenis)}</select></div>
+        <select id="spJenis" style="margin-top:6px">${persuratanJenisOptions(d.jenis)}</select>
+        <p class="muted small" id="spJenisHint" style="margin:4px 0 0">${(d.jenis || []).filter(j => j.aktif).length ? (d.jenis || []).filter(j => j.aktif).length + ' klasifikasi tersedia — ketik untuk mencari.' : 'Klasifikasi belum tersedia — hubungi Admin TU.'}</p></div>
       <div><label>Tanggal surat</label><input id="spTanggal" type="date" value="${hariIniLokalISO()}"></div>
-      ${tugasLitmas.length ? `<div><label>Tugas Litmas (opsional — nomor mengisi draft sprint)</label>
+      ${ME && ME.peran === 'PK' ? `<div><label>Tugas Litmas (opsional — nomor mengisi draft sprint)</label>
         <select id="spLitmas"><option value="">— Tanpa tugas Litmas —</option>
-        ${tugasLitmas.map(t => `<option value="${t.litmas_id}">${esc(t.klien_nama || 'Klien')}${t.litmas_no_permintaan ? ' • ' + esc(t.litmas_no_permintaan) : ''}</option>`).join('')}
-        </select></div>` : ''}
+        ${(tugasLitmas || []).length
+          ? tugasLitmas.map(t => `<option value="${t.litmas_id}">${esc(t.klien_nama || 'Klien')}${t.litmas_no_permintaan ? ' • ' + esc(t.litmas_no_permintaan) : ''}</option>`).join('')
+          : '<option value="" disabled>Tidak ada tugas Litmas berjalan</option>'}
+        </select>
+        ${!(tugasLitmas || []).length ? '<p class="muted small" style="margin:4px 0 0">Tidak ada tugas Litmas berjalan atas nama Anda — nomor tetap bisa diambil tanpa tautan tugas.</p>' : ''}
+        </div>` : ''}
     </div>
     <div style="margin-top:10px"><label>Perihal <span class="req">*</span></label>
       <input id="spPerihal" placeholder="cth: Surat Perintah pelaksanaan Litmas"></div>

@@ -324,7 +324,28 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tugas Litmas satu nomor sprint dari buku: ambil ulang
   mengembalikan nomor yang sudah ada (sudah_ada), tidak
   membakar nomor baru. Hanya PK pemilik tugas, server
-  memvalidasi; buku manual tetap jalan seperti sebelumnya. Audit persuratan hanya nomor/klasifikasi/
+  memvalidasi; buku manual tetap jalan seperti sebelumnya.
+  Perbaikan form Buku Surat Perintah (v2.41, laporan Fayhsa
+  klasifikasi kosong + tautan Litmas tanpa pilihan di DB lama):
+  seed klasifikasi tidak boleh gugur satu blok — kegagalan
+  indeks unik duplikat kode lama/kolom tidak membatalkan
+  pengisian 230 klasifikasi kedua buku; seed per (buku, kode),
+  label nama/bidang rusak diperbaiki dari referensi, aktif
+  dimatikan Admin dihormati, daftar form satu kode satu pilihan
+  berlabel tidak kosong, daftar kosong/pencarian tanpa hasil
+  tampil pesan jujur. Pilihan Tugas Litmas khusus PK diisi
+  server dari SEMUA tugas Litmas berjalan milik PK itu
+  (termasuk tautan episode kedudukan/registrasi, bukan halaman
+  pertama /api/tugas); kosong = keterangan jujur, nomor tetap
+  bisa diambil tanpa tautan. Validasi ambil nomor tertaut
+  mengakui tautan episode yang sama. Cek live PC 20 Des 2026:
+  kedua instance sebenarnya 230 klasifikasi aktif tiap buku dan
+  instance utama belum ada tugas Litmas PK — kosong di layar
+  adalah cache/render lama + memang belum ada tugas; aset
+  app.js/style.css ber-cap hash isi + no-store (v2.08/v2.09)
+  dikunci test agar cache lama tidak berpasangan index baru,
+  pilihan bawaan PK.07.01 terpilih eksplisit, dan hitungan
+  klasifikasi tampil di form. Audit persuratan hanya nomor/klasifikasi/
   status — perihal/tujuan tidak masuk audit.
 - **Beranda PK tanpa Alur Proses Bisnis (v2.20)**: kartu
   "Alur Proses Bisnis — Pipeline Monitoring" tidak ditampilkan

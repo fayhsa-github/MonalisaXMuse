@@ -28,9 +28,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION = v2.40 tepat satu',
+cek('APP_VERSION = v2.41 tepat satu',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.40';"));
+  && app.includes("const APP_VERSION = 'v2.41';"));
 cek('definisi v2.40 tombol sprint di arsip sesudah v2.39',
   arsip.indexOf('## Definisi v2.40 — Tombol Ambil Nomor Sprint') > arsip.indexOf('## Definisi v2.39')
   && arsip.indexOf('## Definisi v2.40') < arsip.indexOf('## Sebelum push'));

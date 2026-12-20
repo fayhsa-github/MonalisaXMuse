@@ -7864,6 +7864,38 @@ termasuk pilihan Tugas Litmas khusus PK (usulan field selalu
 tampil dibatalkan Fayhsa: biar khusus PK saja). Uji test-v240 +
 regresi v239/v237.
 
+## Definisi v2.41 — Perbaikan form Buku Surat Perintah DB lama (20 Des 2026)
+Fayhsa melaporkan di perangkatnya v2.40 form Buku Surat Perintah
+klasifikasinya kosong dan tautan Tugas Litmas tidak ada
+pilihannya. Reproduksi sandbox DB lama v2.37 (jenis_surat KELUAR
+lengkap + PERINTAH hanya PK.07.01 + duplikat kode jenis manual
+lama): pembuatan indeks unik (buku, kode) gagal dan membatalkan
+SELURUH blok seed, sehingga 230 klasifikasi PERINTAH tidak pernah
+terisi; label nama/bidang rusak tidak diperbaiki; pilihan Tugas
+Litmas hanya dari halaman pertama /api/tugas dan hanya
+tugas.litmas_id langsung, sehingga tugas tautan episode
+(kedudukan/registrasi -> alur_kasus) tidak tampil dan ambil nomor
+tertautnya ditolak. Perbaikan: tiap langkah seed try sendiri,
+seed berdasarkan keberadaan (buku, kode) + perbaiki label rusak
+dari referensi (aktif dimatikan Admin dihormati), daftar jenis
+satu kode satu pilihan berlabel tidak kosong, form menampilkan
+pesan jujur bila klasifikasi kosong/pencarian tanpa hasil dan
+bila PK tidak punya tugas Litmas berjalan. GET
+/api/surat-perintah mengirim tugas_litmas khusus PK: semua tugas
+Litmas berjalan milik PK itu (episode-aware, dedupe per Litmas,
+selesai turunan tidak ditawarkan); validasi POST mengakui tautan
+episode yang sama. Khusus PK untuk tautan Litmas tetap keputusan
+Fayhsa; non-PK tidak menerima pilihan. Cek live PC (read-only) sesudahnya: kedua instance jenis_surat
+KELUAR 230 aktif + PERINTAH 230 aktif (seed sebenarnya terisi),
+tugas_pk ber-Litmas instance utama 0 dan migrasi 1 — jadi kosong
+di layar Fayhsa adalah cache app.js lama/render select dan memang
+belum ada tugas Litmas PK di instance utama. Karena itu v2.41
+juga mengunci cache-busting aset (app.js/style.css ber-cap hash
+isi + no-store, index no-store) dengan test, menandai pilihan
+bawaan PK.07.01 terpilih eksplisit, dan menampilkan hitungan
+klasifikasi tersedia di form. Uji test-v241 skenario upgrade DB
+lama + regresi v240/v239.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari
