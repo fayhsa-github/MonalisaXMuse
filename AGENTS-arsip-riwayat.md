@@ -7316,6 +7316,41 @@ saat paste dari WhatsApp dll.
   jadi 62..., nomor 021... tetap apa adanya/ditolak
   sesuai jalurnya.
 
+## Definisi v2.26
+
+Permintaan Fayhsa 20 Des 2026: landing page ELBAR
+(elbar.my.id) menampilkan grafik angka layanan dinamis
+dari data agregat Monalisa di PC.
+
+- Endpoint baru `GET /api/publik/statistik`: satu-satunya
+  endpoint data tanpa login. HANYA angka total agregat —
+  klien (total, berjalan, Aktif Bimbingan, Belum Aktif
+  Bimbingan, Berakhir, sub Bebas Murni, Litmas saja),
+  layanan berjalan per jenis (Litmas, Pendampingan,
+  Pembimbingan, Kerja Sosial, After Care, Pengawasan),
+  Litmas berjalan + total/selesai tahun berjalan, dan
+  cap waktu. Tanpa nama, NIP, nomor register, alamat,
+  atau data pribadi apa pun.
+- Definisi hitung existing yang sama: partisi
+  `ringkasPartisi(barisPartisiKlien)` global seperti
+  Beranda, `litmasJalan` Beranda, status Litmas turunan
+  v1.77 + tahun Litmas existing, dan
+  `layananTerpantauMonitoring` global (status Berjalan/
+  Menunggu pelaksanaan) seperti Monitoring. Tidak ada
+  definisi hitung baru.
+- CORS hanya origin `elbar.my.id` dan `www.elbar.my.id`
+  (http/https), cache publik 60 detik. Hak akses semua
+  endpoint lain tidak berubah; tidak ada dependensi baru,
+  tidak ada perubahan skema/data.
+- `APP_VERSION` v2.25 -> v2.26; kunci versi test lama
+  disesuaikan. Tanpa Playwright. Uji:
+  `node tools/test-v226.mjs` + regresi v225. Batas
+  jujur: belum tercek di PC/landing page Fayhsa; ceknya
+  kaki kartu v2.26 lalu buka
+  `https://monalisa.elbar.my.id/api/publik/statistik`
+  tanpa login — harus JSON angka saja, dan grafik
+  landing page membaca angka yang sama dengan Beranda.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

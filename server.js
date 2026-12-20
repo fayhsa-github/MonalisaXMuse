@@ -8524,6 +8524,80 @@ function litmasRincianScope(sc, tanpaArsipBerakhirIds = null) {
   return hasil;
 }
 
+// ---------- Statistik publik agregat (v2.26) ----------
+// Satu-satunya endpoint tanpa login selain auth: HANYA angka
+// total agregat untuk grafik landing page ELBAR. Definisi sama
+// dengan Beranda (partisi ringkasPartisi global + litmasJalan)
+// dan Monitoring (layananTerpantauMonitoring global) — tidak
+// ada definisi hitung baru. Tanpa nama/NIP/nomor register/
+// alamat/data pribadi apa pun; endpoint lain tidak berubah.
+const ORIGIN_PUBLIK_V226 = new Set([
+  'https://elbar.my.id', 'https://www.elbar.my.id',
+  'http://elbar.my.id', 'http://www.elbar.my.id',
+]);
+function corsPublikV226(req, res) {
+  const origin = String(req.headers.origin || '');
+  if (ORIGIN_PUBLIK_V226.has(origin)) {
+    res.set('Access-Control-Allow-Origin', origin);
+    res.set('Vary', 'Origin');
+  }
+}
+function kategoriLayananPublikV226(r) {
+  const jenis = String(r.jenis_layanan || '');
+  const program = String(r.program || '').toUpperCase();
+  if (program === 'KERJA_SOSIAL' || /kerja sosial/i.test(jenis)) return 'kerja_sosial';
+  if (program === 'AFTER_CARE' || /after care/i.test(jenis)) return 'after_care';
+  if (program === 'PENGAWASAN' || /^pengawasan/i.test(jenis)) return 'pengawasan';
+  if (program === 'PENDAMPINGAN' || /^pendampingan/i.test(jenis)) return 'pendampingan';
+  if (/^litmas/i.test(jenis) || r.litmas_id) return 'litmas';
+  if (/^pembimbingan/i.test(jenis) || PROGRAM_PEMBIMBINGAN_SET.has(program)) return 'pembimbingan';
+  return null;
+}
+app.options('/api/publik/statistik', (req, res) => {
+  corsPublikV226(req, res);
+  res.set('Access-Control-Allow-Methods', 'GET, OPTIONS');
+  res.status(204).end();
+});
+app.get('/api/publik/statistik', (req, res) => {
+  corsPublikV226(req, res);
+  res.set('Cache-Control', 'public, max-age=60');
+  const scopeGlobal = { where: 'k.arsip_pada IS NULL', params: [] };
+  const ringkas = ringkasPartisi(barisPartisiKlien(scopeGlobal));
+  const layanan = { litmas: 0, pendampingan: 0, pembimbingan: 0, kerja_sosial: 0, after_care: 0, pengawasan: 0 };
+  const perJenisMonitoring = layananTerpantauMonitoring({ peran: 'ADMIN_TU' }).ringkasan.perJenis;
+  for (const [jenis, r] of Object.entries(perJenisMonitoring)) {
+    const kat = kategoriLayananPublikV226({ jenis_layanan: jenis });
+    if (kat) layanan[kat] += (r.berjalan || 0) + (r.menunggu || 0);
+  }
+  const litmasBerjalan = db.prepare(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE (l.status IN ('Masuk','Diproses')
+    OR (l.status='Selesai' AND ${litmasPunyaTugasSQL('l.id')}
+      AND NOT ${laporanFinalTeruploadSQL('l.id')})) AND NOT ${LITMAS_LALU_SQL} AND l.arsip_pada IS NULL AND ${scopeGlobal.where}`).get().c;
+  const tahun = Number(db.prepare("SELECT strftime('%Y','now','localtime') t").get().t);
+  const litmasTahunIni = db.prepare(`SELECT l.id, l.status FROM litmas l JOIN klien k ON k.id=l.klien_id
+    WHERE l.arsip_pada IS NULL AND ${scopeGlobal.where} AND ${tahunLitmasSQL('l')} = ?`).all(tahun);
+  const litmasSelesaiTahunIni = litmasTahunIni
+    .filter(l => statusLitmasTurunanV177(l) === 'Selesai').length;
+  res.json({
+    diperbarui_pada: new Date().toISOString(),
+    klien: {
+      total: ringkas.total,
+      berjalan: ringkas.berjalan,
+      aktif_bimbingan: ringkas.aktif,
+      belum_aktif_bimbingan: ringkas.belum_aktif,
+      berakhir: ringkas.berakhir,
+      bebas_murni: ringkas.bebas_murni,
+      litmas_saja: ringkas.litmas_saja,
+    },
+    layanan_berjalan: layanan,
+    litmas: {
+      berjalan: litmasBerjalan,
+      tahun,
+      total_tahun_ini: litmasTahunIni.length,
+      selesai_tahun_ini: litmasSelesaiTahunIni,
+    },
+  });
+});
+
 // ---------- Dashboard ----------
 app.get('/api/dashboard', requireAuth, (req, res) => {
   const s = klienScope(req.user);

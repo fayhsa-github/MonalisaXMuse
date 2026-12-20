@@ -372,6 +372,16 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   duplikat). Data lama tidak diubah massal, impor CSV
   tidak diubah, hak akses tidak dilonggarkan.
 
+- **Statistik publik agregat (v2.26)**: `GET
+  /api/publik/statistik` satu-satunya endpoint data tanpa
+  login, khusus grafik landing page ELBAR. Hanya angka
+  total agregat (klien per status turunan, layanan
+  berjalan per jenis, Litmas berjalan + tahun berjalan)
+  dari definisi Beranda/Monitoring yang sama — tanpa
+  nama/NIP/nomor register/alamat/data pribadi apa pun.
+  CORS hanya `elbar.my.id`/`www.elbar.my.id`, cache 60
+  detik; hak akses endpoint lain tidak dilonggarkan.
+
 ## Tampilan & loading
 
 - UI Bahasa Indonesia, navy `#0B1F3A` + emas `#C9A227`, gaya
