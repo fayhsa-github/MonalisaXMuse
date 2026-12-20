@@ -22214,6 +22214,7 @@ try {
 try {
   const colsJenis = db.prepare(`PRAGMA table_info(jenis_surat)`).all().map(c => c.name);
   if (!colsJenis.includes('bidang')) db.exec(`ALTER TABLE jenis_surat ADD COLUMN bidang TEXT`);
+  if (!colsJenis.includes('grup')) db.exec(`ALTER TABLE jenis_surat ADD COLUMN grup TEXT`);
 } catch (e) { console.log('v2.41 kolom bidang jenis_surat dilewati:', e.message); }
 try {
   db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_jenis_surat_buku_kode ON jenis_surat(buku, kode)`);
@@ -22222,44 +22223,73 @@ try {
 }
 try {
   const insJenis = db.prepare(`INSERT OR IGNORE INTO jenis_surat
-    (buku, nama, kode, ber_tahun, bidang) VALUES (?,?,?,?,?)`);
-  const adaJenis = db.prepare('SELECT id, nama, bidang FROM jenis_surat WHERE buku=? AND kode=? ORDER BY id LIMIT 1');
+    (buku, nama, kode, ber_tahun, bidang, grup) VALUES (?,?,?,?,?,?)`);
+  const adaJenis = db.prepare('SELECT id, nama, bidang, grup, aktif FROM jenis_surat WHERE buku=? AND kode=? ORDER BY id LIMIT 1');
+  // v2.44 (Fayhsa: "Kode klasifikasi dan jenisnya disesuaikan ya"):
+  // label nama/bidang/grup klasifikasi resmi Lampiran II Permen
+  // Imipas 8/2026 diperbarui di DB lama (termasuk nama lama
+  // 'Litmas'/'Surat Perintah' pada PK.07.01 menjadi Penelitian
+  // Kemasyarakatan), TANPA menghidupkan pilihan yang dinonaktifkan
+  // Admin (aktif tidak disentuh) dan tanpa menghapus baris apa pun.
   const perbaikiJenis = db.prepare(`UPDATE jenis_surat
-    SET nama=CASE WHEN nama IS NULL OR TRIM(nama)='' THEN ? ELSE nama END,
-        bidang=COALESCE(NULLIF(TRIM(bidang), ''), ?)
-    WHERE id=? AND (nama IS NULL OR TRIM(nama)='' OR bidang IS NULL OR TRIM(bidang)='')`);
-  function seedJenis(buku, nama, kode, berTahun, bidang) {
-    const ada = adaJenis.get(buku, kode);
-    if (ada) { perbaikiJenis.run(nama, bidang || null, ada.id); return; }
-    if (buku === 'PERINTAH') insJenis.run('PERINTAH', nama, kode, 0, bidang || null);
-    else insJenis.run(buku, nama, kode, berTahun, bidang || null);
+    SET nama=?, bidang=?, grup=? WHERE id=?`);
+  function seedJenis(buku, nama, kode, berTahun, bidang, grup) {
+    // Satu baris gagal (mis. nama sama dengan klasifikasi lain)
+    // tidak boleh membatalkan seed klasifikasi berikutnya.
+    try {
+      const ada = adaJenis.get(buku, kode);
+      if (ada) { perbaikiJenis.run(nama, bidang || null, grup || null, ada.id); return; }
+      if (buku === 'PERINTAH') insJenis.run('PERINTAH', nama, kode, 0, bidang || null, grup || null);
+      else insJenis.run(buku, nama, kode, berTahun, bidang || null, grup || null);
+    } catch (e) { /* lanjut klasifikasi berikutnya */ }
   }
-  seedJenis('KELUAR', 'Litmas', 'PK.07.01', 1, 'Pemasyarakatan (Teknis)');
-  seedJenis('PERINTAH', 'Surat Perintah', 'PK.07.01', 0, 'Pemasyarakatan (Teknis)');
+  seedJenis('KELUAR', 'Penelitian Kemasyarakatan', 'PK.07.01', 1,
+    'Pemasyarakatan (Teknis)', 'Pembimbingan Kemasyarakatan');
+  seedJenis('PERINTAH', 'Penelitian Kemasyarakatan', 'PK.07.01', 0,
+    'Pemasyarakatan (Teknis)', 'Pembimbingan Kemasyarakatan');
   // v2.37: seluruh klasifikasi arsip Lampiran II Permen Imipas 8/2026 sebagai
   // pilihan klasifikasi surat keluar yang bisa dicari (keuangan, kepegawaian,
   // umum, teknis, dll). Data referensi kode+nama saja, tanpa data klien.
-  // v2.39: seluruh 230 klasifikasi yang sama juga ter-seed idempoten ke buku
+  // v2.44: referensi terverifikasi ulang terhadap PDF Lampiran II
+  // Permen Imipas 8/2026 — 387 kode klasifikasi (ekstrak lama 230
+  // ternyata tidak lengkap: 159 kode hilang, 75 nama tidak sempurna,
+  // 4 kode salah KS.03.01/KS.04.01/KS.05.01/KS.06.01 yang resmi
+  // KS.03/KS.04/KS.05/KS.06). Kode salah lama dinonaktifkan (tidak
+  // dihapus, nomor yang sudah terbit tetap tercatat) hanya bila
+  // namanya persis sisa seed lama; kode buatan Admin tidak disentuh.
+  // v2.39: seluruh klasifikasi yang sama juga ter-seed idempoten ke buku
   // PERINTAH sebagai pilihan yang bisa dicari, SELALU tanpa tahun
   // (WP.10.PAS.8/<kode>/XXX). Bawaan Litmas PK.07.01 tetap yang pertama
   // dan draft sprint Litmas tetap memakai PK.07.01.
   try {
     const refKlas = JSON.parse(fs.readFileSync(
       path.join(__dirname, 'db', 'ref-klasifikasi-surat.json'), 'utf8'));
+    // Nama resmi yang sama untuk dua kode berbeda (Pencegahan
+    // GR.04.03/GR.08.01) diberi keterangan grup agar tetap bisa
+    // dibedakan dan tidak bentrok batas unik nama per buku.
+    const hitungNama = {};
+    for (const k of refKlas) if (k && k.nama) hitungNama[k.nama] = (hitungNama[k.nama] || 0) + 1;
     for (const k of refKlas) {
       if (!k || !k.kode || !k.nama) continue;
-      seedJenis('KELUAR', k.nama, k.kode, 1, k.bidang || null);
-      // baris persis pola lama agar jejak seed PERINTAH jelas:
-      if (!adaJenis.get('PERINTAH', k.kode)) {
-        insJenis.run('PERINTAH', k.nama, k.kode, 0, k.bidang || null);
-      } else {
-        seedJenis('PERINTAH', k.nama, k.kode, 0, k.bidang || null);
-      }
+      const nama = hitungNama[k.nama] > 1 && k.grup ? `${k.nama} (${k.grup})` : k.nama;
+      seedJenis('KELUAR', nama, k.kode, 1, k.bidang || null, k.grup || null);
+      seedJenis('PERINTAH', nama, k.kode, 0, k.bidang || null, k.grup || null);
+    }
+    const kodeSalahLama = {
+      'KS.03.01': 'Permintaan dan Pengelolaan Data Kerja Sama (dalam negeri dan luar negeri)',
+      'KS.04.01': 'Audiensi/Kunjungan (kementerian/lembaga, organisasi kemasyarakatan/lembaga swasta, organisasi internasional/organisasi internasional nonpemerintah)',
+      'KS.05.01': 'Pemantauan dan Evaluasi Kerja Sama',
+      'KS.06.01': 'Administrasi Kerja Sama',
+    };
+    const nonaktifSalah = db.prepare(
+      'UPDATE jenis_surat SET aktif=0 WHERE kode=? AND nama=?');
+    for (const [kode, nama] of Object.entries(kodeSalahLama)) {
+      nonaktifSalah.run(kode, nama);
     }
     const hitung = db.prepare(`SELECT buku, COUNT(DISTINCT kode) AS n FROM jenis_surat
       WHERE aktif=1 GROUP BY buku`).all();
-    console.log('v2.41 klasifikasi surat aktif:', JSON.stringify(hitung));
-  } catch (e) { console.log('v2.41 seed klasifikasi surat GAGAL:', e.message); }
+    console.log('v2.44 klasifikasi surat aktif:', JSON.stringify(hitung));
+  } catch (e) { console.log('v2.44 seed klasifikasi surat GAGAL:', e.message); }
   // Format Surat Perintah tetap TANPA tahun untuk klasifikasi apa pun,
   // termasuk jenis perintah lama yang terlanjur ber-tahun.
   db.exec(`UPDATE jenis_surat SET ber_tahun=0 WHERE buku='PERINTAH' AND ber_tahun<>0`);
@@ -22295,10 +22325,10 @@ function daftarJenisSuratV237(buku, hanyaAktif, cari) {
       ${hanyaAktif ? 'AND aktif=1' : ''} ORDER BY id`).all(buku);
     // Pencarian klasifikasi: ketik kode (KU.01), nama, atau bidang
     // (keuangan/kepegawaian/umum/teknis) — operator tidak menggulir
-    // 230 pilihan satu-satu.
+    // 387 pilihan satu-satu.
     const q = String(cari || '').trim().toLowerCase();
     if (q) {
-      rows = rows.filter(j => [j.kode, j.nama, j.bidang || '']
+      rows = rows.filter(j => [j.kode, j.nama, j.bidang || '', j.grup || '']
         .join(' ').toLowerCase().includes(q));
     }
     // v2.41: duplikat kode lama tidak tampil dobel di form —
@@ -22312,7 +22342,7 @@ function daftarJenisSuratV237(buku, hanyaAktif, cari) {
     return [...perKode.values()]
       .map(j => ({ id: j.id, buku: j.buku,
         nama: (j.nama && String(j.nama).trim()) || j.kode, kode: j.kode,
-        bidang: j.bidang || null,
+        bidang: j.bidang || null, grup: j.grup || null,
         ber_tahun: j.ber_tahun ? 1 : 0, aktif: j.aktif ? 1 : 0,
         label: j.kode + ' — ' + ((j.nama && String(j.nama).trim()) || j.kode)
           + (j.bidang ? ' · ' + j.bidang : '') }));

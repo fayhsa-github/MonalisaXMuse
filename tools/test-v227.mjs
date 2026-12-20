@@ -36,7 +36,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.27',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.43';"));
+  && app.includes("const APP_VERSION = 'v2.44';"));
 cek('definisi v2.27 di arsip sesudah v2.26, sebelum Sebelum push',
   arsip.indexOf('## Definisi v2.27') > arsip.indexOf('## Definisi v2.26')
   && arsip.indexOf('## Definisi v2.27') < arsip.indexOf('## Sebelum push'));
@@ -178,7 +178,7 @@ console.log('== Sandbox: CORS + layanan aktif turunan data historis ==');
       p.klien?.total === dasar.klien?.total + 1,
       `${dasar.klien?.total} -> ${p.klien?.total}`);
     const appSaji = await (await fetch(sv.base + '/app.js')).text();
-    cek('app.js tersaji v2.27', appSaji.includes("const APP_VERSION = 'v2.43';"));
+    cek('app.js tersaji v2.27', appSaji.includes("const APP_VERSION = 'v2.44';"));
   } finally { await sv.berhenti(); }
 }
 

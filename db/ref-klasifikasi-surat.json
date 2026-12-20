@@ -1,863 +1,5 @@
 [
  {
-  "bidang": "Hukum",
-  "kode": "HK.01.02",
-  "grup": "Penyusunan Peraturan PerundangUndangan Penyusunan Rencana",
-  "nama": "Instrumen Hukum Yang Bersifat Nasional"
- },
- {
-  "bidang": "Hukum",
-  "kode": "HK.01.03",
-  "grup": "Penyusunan Peraturan PerundangUndangan Penyusunan Rencana",
-  "nama": "Instrumen Hukum Yang Bersifat Internal"
- },
- {
-  "bidang": "Hukum",
-  "kode": "HK.02.01",
-  "grup": "",
-  "nama": "Advokasi Hukum Litigasi"
- },
- {
-  "bidang": "Hukum",
-  "kode": "HK.02.02",
-  "grup": "",
-  "nama": "Advokasi Hukum Nonlitigasi"
- },
- {
-  "bidang": "Hukum",
-  "kode": "HK.02.03",
-  "grup": "",
-  "nama": "Pengaduan Hukum"
- },
- {
-  "bidang": "Hukum",
-  "kode": "HK.02.04",
-  "grup": "",
-  "nama": "Bantuan Hukum"
- },
- {
-  "bidang": "Hukum",
-  "kode": "HK.02.05",
-  "grup": "",
-  "nama": "Layanan Aspirasi dan Pengaduan Online Rakyat"
- },
- {
-  "bidang": "Hukum",
-  "kode": "HK.02.06",
-  "grup": "",
-  "nama": "Sistem Informasi Pelayanan"
- },
- {
-  "bidang": "Hukum",
-  "kode": "HK.02.07",
-  "grup": "",
-  "nama": "Telaah Hukum"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.02.01",
-  "grup": "Visa dan Dokumen Perjalanan",
-  "nama": "Dokumen Perjalanan Republik Indonesia"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.02.03",
-  "grup": "Visa dan Dokumen Perjalanan",
-  "nama": "Buku Paspor Habis Masa Berlaku, Gagal Cetak, dan Tidak Diambil Surat Pejalanan Laksana Paspor W"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.02.05",
-  "grup": "Visa dan Dokumen Perjalanan",
-  "nama": "d. visa kunjungan usaha dan visa kunjungan tinggal terbatas; dan"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.02.06",
-  "grup": "Visa dan Dokumen Perjalanan",
-  "nama": "Bebas Visa Kunjungan"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.02.07",
-  "grup": "Visa dan Dokumen Perjalanan",
-  "nama": "Rekomendasi untuk Mendapatkan Work and Holiday Visa Pengelolaan Dokumen Blangko Dokumen Perjala"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.03.03",
-  "grup": "",
-  "nama": "Izin Tinggal Tetap"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.03.04",
-  "grup": "",
-  "nama": "Izin Tinggal Peralihan"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.03.07",
-  "grup": "",
-  "nama": "Alih Status (konversi) Izin Tinggal Termasuk Penolakannya Pengajuan Permohonan Keterangan Keimi"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.03.08",
-  "grup": "",
-  "nama": "Penelaahan Status Keimigrasian"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.03.10",
-  "grup": "",
-  "nama": "Pengelolaan Keimigrasian Golden Visa"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.03.11",
-  "grup": "",
-  "nama": "Diaspora"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.03.12",
-  "grup": "",
-  "nama": "Permohonan Exit Permit Only"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.03.13",
-  "grup": "",
-  "nama": "Permohonan Izin Masuk Kembali"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.03.14",
-  "grup": "",
-  "nama": "Anak Berkewarganegaraan Ganda"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.04.02",
-  "grup": "Dokumen Izin Tinggal",
-  "nama": "Penyidikan Keimigrasian"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.04.03",
-  "grup": "Dokumen Izin Tinggal",
-  "nama": "Pencegahan GR.04.03"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.04.12",
-  "grup": "Dokumen Izin Tinggal",
-  "nama": "Pengawasan Terhadap Warga Negara Indonesia pengawasan terhadap Warga Negara Asing"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.04.13",
-  "grup": "Dokumen Izin Tinggal",
-  "nama": "Daftar Pencarian Orang"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.04.14",
-  "grup": "Dokumen Izin Tinggal",
-  "nama": "Administrasi Pedentensian"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.05.04",
-  "grup": "Intelijen Keimigrasian",
-  "nama": "Penyelidikan dan Operasi Keimigrasian Pengamanan Keimigrasian Intelijen Laporan Hasil Kerja Sam"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.06.01",
-  "grup": "",
-  "nama": "Kerja Sama Keimigrasian dan Bina Perwakilan Kerja Sama Antarlembaga (dalam negeri)"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.06.02",
-  "grup": "",
-  "nama": "Kerja Sama Antarnegara"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.08.01",
-  "grup": "",
-  "nama": "Pencegahan GR.08.01"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.08.03",
-  "grup": "",
-  "nama": "Advokasi"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.08.04",
-  "grup": "",
-  "nama": "Investigasi"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.09.01",
-  "grup": "Tindak Lanjut atas",
-  "nama": "Produk Tempat Pemeriksa Keimigrasian"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.09.02",
-  "grup": "Tindak Lanjut atas",
-  "nama": "Monitoring dan Evaluasi Tempat Pemeriksaan Imigrasi"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.09.03",
-  "grup": "Tindak Lanjut atas",
-  "nama": "laporan"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.09.04",
-  "grup": "Tindak Lanjut atas",
-  "nama": "laporan inventarisasi sarana dan prasarana tempat pemeriksaan imigrasi laut, udara, dan darat"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.09.05",
-  "grup": "Tindak Lanjut atas",
-  "nama": "b. surat permohonan pengelolaan tempat darurat"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.09.06",
-  "grup": "Tindak Lanjut atas",
-  "nama": "a. surat perintah pengawasan operasional tempat pemeriksaan imigrasi laut"
- },
- {
-  "bidang": "Keimigrasian",
-  "kode": "GR.09.08",
-  "grup": "Tindak Lanjut atas",
-  "nama": "a. surat perintah pengawasan operasional perbatasan darat; dan"
- },
- {
-  "bidang": "Kerja Sama",
-  "kode": "KS.03.01",
-  "grup": "Kerja Sama",
-  "nama": "Permintaan dan Pengelolaan Data Kerja Sama (dalam negeri dan luar negeri)"
- },
- {
-  "bidang": "Kerja Sama",
-  "kode": "KS.04.01",
-  "grup": "Kerja Sama",
-  "nama": "Audiensi/Kunjungan (kementerian/lembaga, organisasi kemasyarakatan/lembaga swasta, organisasi i"
- },
- {
-  "bidang": "Kerja Sama",
-  "kode": "KS.05.01",
-  "grup": "Kerja Sama",
-  "nama": "Pemantauan dan Evaluasi Kerja Sama"
- },
- {
-  "bidang": "Kerja Sama",
-  "kode": "KS.06.01",
-  "grup": "Kerja Sama",
-  "nama": "Administrasi Kerja Sama"
- },
- {
-  "bidang": "Keuangan",
-  "kode": "KU.01.01",
-  "grup": "Pelaksanaan Anggaran",
-  "nama": "Pedoman, Petunjuk, dan Administrasi Pelaksanaan Anggaran"
- },
- {
-  "bidang": "Keuangan",
-  "kode": "KU.01.02",
-  "grup": "Pelaksanaan Anggaran",
-  "nama": "Daftar Isian Pelaksanaan Anggaran"
- },
- {
-  "bidang": "Keuangan",
-  "kode": "KU.01.03",
-  "grup": "Pelaksanaan Anggaran",
-  "nama": "Penerimaan Negara Bukan Pajak"
- },
- {
-  "bidang": "Keuangan",
-  "kode": "KU.02.01",
-  "grup": "Tata Usaha Keuangan",
-  "nama": "Tata Usaha Keuangan"
- },
- {
-  "bidang": "Keuangan",
-  "kode": "KU.02.02",
-  "grup": "Tata Usaha Keuangan",
-  "nama": "Pedoman dan Petunjuk Administrasi Keuangan"
- },
- {
-  "bidang": "Keuangan",
-  "kode": "KU.02.03",
-  "grup": "Tata Usaha Keuangan",
-  "nama": "Penatausahaan Hibah"
- },
- {
-  "bidang": "Keuangan",
-  "kode": "KU.02.04",
-  "grup": "Tata Usaha Keuangan",
-  "nama": "Pejabat Perbendaharaan Negara"
- },
- {
-  "bidang": "Keuangan",
-  "kode": "KU.02.05",
-  "grup": "Tata Usaha Keuangan",
-  "nama": "Penyelesaian Kerugian Negara"
- },
- {
-  "bidang": "Keuangan",
-  "kode": "KU.03.01",
-  "grup": "Perbendaharaan",
-  "nama": "Pertanggungjawaban Belanja"
- },
- {
-  "bidang": "Keuangan",
-  "kode": "KU.03.02",
-  "grup": "Perbendaharaan",
-  "nama": "Buku Kas Umum dan Buku Pembantu"
- },
- {
-  "bidang": "Keuangan",
-  "kode": "KU.03.03",
-  "grup": "Perbendaharaan",
-  "nama": "Laporan Pertanggungjawaban Bendahara Pengeluaran"
- },
- {
-  "bidang": "Keuangan",
-  "kode": "KU.03.04",
-  "grup": "Perbendaharaan",
-  "nama": "Laporan Pertanggungjawaban Bendahara Penerimaan"
- },
- {
-  "bidang": "Keuangan",
-  "kode": "KU.03.05",
-  "grup": "Perbendaharaan",
-  "nama": "Penerimaan Negara Pajak"
- },
- {
-  "bidang": "Keuangan",
-  "kode": "KU.04.01",
-  "grup": "Akuntansi dan Pelaporan",
-  "nama": "Laporan Keuangan"
- },
- {
-  "bidang": "Keuangan",
-  "kode": "KU.04.02",
-  "grup": "Akuntansi dan Pelaporan",
-  "nama": "Rekonsiliasi dan Data Laporan Keuangan"
- },
- {
-  "bidang": "Organisasi dan Tata Kerja",
-  "kode": "OT.01.01",
-  "grup": "",
-  "nama": "Organisasi dan Tata Kerja Kementerian"
- },
- {
-  "bidang": "Organisasi dan Tata Kerja",
-  "kode": "OT.01.02",
-  "grup": "",
-  "nama": "Organisasi dan Tata Kerja Kantor Wilayah"
- },
- {
-  "bidang": "Organisasi dan Tata Kerja",
-  "kode": "OT.01.03",
-  "grup": "",
-  "nama": "Organisasi dan Tata Kerja Unit Pelaksana Teknis Evaluasi Kelembagaan"
- },
- {
-  "bidang": "Organisasi dan Tata Kerja",
-  "kode": "OT.02.01",
-  "grup": "",
-  "nama": "Standarisasi Sarana Kerja"
- },
- {
-  "bidang": "Organisasi dan Tata Kerja",
-  "kode": "OT.02.02",
-  "grup": "",
-  "nama": "Sistem, Prosedur, dan Metode Kerja"
- },
- {
-  "bidang": "Organisasi dan Tata Kerja",
-  "kode": "OT.02.03",
-  "grup": "",
-  "nama": "Analisa dan Uraian Jabatan"
- },
- {
-  "bidang": "Organisasi dan Tata Kerja",
-  "kode": "OT.03.02",
-  "grup": "",
-  "nama": "Penilaian Mandiri Pelaksanaan Reformasi Birokrasi Zona Integritas"
- },
- {
-  "bidang": "Organisasi dan Tata Kerja",
-  "kode": "OT.03.03",
-  "grup": "",
-  "nama": "Evaluasi Reformasi Birokrasi"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.02.01",
-  "grup": "Pelayanan Pemasyarakatan",
-  "nama": "Registrasi Tahanan dan Anak"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.02.02",
-  "grup": "Pelayanan Pemasyarakatan",
-  "nama": "Registrasi Narapidana dan Anak Binaan"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.02.03",
-  "grup": "Pelayanan Pemasyarakatan",
-  "nama": "Registrasi Klien Pemasyarakatan"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.02.04",
-  "grup": "Pelayanan Pemasyarakatan",
-  "nama": "Registrasi Titipan"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.02.05",
-  "grup": "Pelayanan Pemasyarakatan",
-  "nama": "Administrasi Pelayanan Tahanan di Luar Rutan"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.03.01",
-  "grup": "Peminjaman/Bon Narapidana dan Anak Binaan",
-  "nama": "Admisi Orientasi"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.03.02",
-  "grup": "Peminjaman/Bon Narapidana dan Anak Binaan",
-  "nama": "Asesmen dan Klasifikasi"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.04.01",
-  "grup": "terkait dengan pelindungan data pribadi warga binaan",
-  "nama": "Mutasi Tahanan dan Anak"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.04.02",
-  "grup": "terkait dengan pelindungan data pribadi warga binaan",
-  "nama": "Mutasi Narapidana dan Anak Binaan"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.04.03",
-  "grup": "terkait dengan pelindungan data pribadi warga binaan",
-  "nama": "Mutasi Klien Pemasyarakatan"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.05.02",
-  "grup": "terkait dengan pelindungan data pribadi warga binaan",
-  "nama": "Layanan Kemandirian"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.05.03",
-  "grup": "terkait dengan pelindungan data pribadi warga binaan",
-  "nama": "Layanan Pelindungan Hukum Tahanan dan Anak"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.05.04",
-  "grup": "terkait dengan pelindungan data pribadi warga binaan",
-  "nama": "Pengeluaran Tahanan dan Anak"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.05.05",
-  "grup": "terkait dengan pelindungan data pribadi warga binaan",
-  "nama": "Pertimbangan Pemasyarakatan Pelayanan Tahanan dan Anak"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.06.01",
-  "grup": "",
-  "nama": "Pembinaan Kepribadian"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.06.02",
-  "grup": "",
-  "nama": "Pembinaan Kemandirian"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.06.03",
-  "grup": "",
-  "nama": "Asimilasi dan Integrasi Narapidana dan Anak Binaan"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.06.04",
-  "grup": "",
-  "nama": "Pengeluaran Narapidana dan Anak Binaan"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.07.01",
-  "grup": "Pertimbangan Pemasyarakatan Pembinaan Narapidana dan Anak Binaan",
-  "nama": "Penelitian Kemasyarakatan"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.07.02",
-  "grup": "Pertimbangan Pemasyarakatan Pembinaan Narapidana dan Anak Binaan",
-  "nama": "Pendampingan Klien Pemasyarakatan dan Upaya Keadilan Restoratif Pemasyarakatan"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.07.03",
-  "grup": "Pertimbangan Pemasyarakatan Pembinaan Narapidana dan Anak Binaan",
-  "nama": "Pembimbingan Klien Pemasyarakatan"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.07.04",
-  "grup": "Pertimbangan Pemasyarakatan Pembinaan Narapidana dan Anak Binaan",
-  "nama": "Pengawasan Klien Pemasyarakatan"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.07.05",
-  "grup": "Pertimbangan Pemasyarakatan Pembinaan Narapidana dan Anak Binaan",
-  "nama": "Pertimbangan Pemasyarakatan Pembimbingan klien Pemasyarakatan"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.08.01",
-  "grup": "terkait dengan pelindungan data pribadi warga binaan",
-  "nama": "Perawatan Kesehatan Dasar"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.08.02",
-  "grup": "terkait dengan pelindungan data pribadi warga binaan",
-  "nama": "Perawatan Kesehatan Lanjutan"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.08.03",
-  "grup": "terkait dengan pelindungan data pribadi warga binaan",
-  "nama": "Perawatan Kesehatan Khusus"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.08.04",
-  "grup": "terkait dengan pelindungan data pribadi warga binaan",
-  "nama": "Kebutuhan Lingkungan"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.09.01",
-  "grup": "Dasar dan Kesehatan",
-  "nama": "Intelijen Pemasyarakatan"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.09.02",
-  "grup": "Dasar dan Kesehatan",
-  "nama": "Pencegahan Gangguan Keamanan Pemeliharaan Keamanan Penindakan dan Pemulihan"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.10.01",
-  "grup": "dan",
-  "nama": "Pencegahan dan Pengendalian"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.10.02",
-  "grup": "dan",
-  "nama": "Fasilitasi Advokasi dan Investigasi Internal"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.11.01",
-  "grup": "Pengelolaan Data Pemasyarakatan",
-  "nama": "Pengelolaan Data Pemasyarakatan"
- },
- {
-  "bidang": "Pemasyarakatan (Teknis)",
-  "kode": "PK.11.02",
-  "grup": "Pengelolaan Data Pemasyarakatan",
-  "nama": "B Pengelolaan Data dan Informasi Narapidana Tindak Pidana yang Mengancam Keamanan Negara, Tahan"
- },
- {
-  "bidang": "Pengawasan",
-  "kode": "PW.01.01",
-  "grup": "Perencanaan jabatan fungsional",
-  "nama": "Kebijakan Pen gawasan"
- },
- {
-  "bidang": "Pengawasan",
-  "kode": "PW.01.02",
-  "grup": "Perencanaan jabatan fungsional",
-  "nama": "Perjanjian Kin erja Menteri, Wakil Menteri"
- },
- {
-  "bidang": "Pengawasan",
-  "kode": "PW.01.04",
-  "grup": "Perencanaan jabatan fungsional",
-  "nama": "dan Pimpinan Tinggi Madya Perjanjian Kinerja Pimpinan Tinggi Pratama ke Bawah Program Kerja Pen"
- },
- {
-  "bidang": "Pengawasan",
-  "kode": "PW.01.05",
-  "grup": "Perencanaan jabatan fungsional",
-  "nama": "Program Kerja Administrasi Umum"
- },
- {
-  "bidang": "Pengawasan",
-  "kode": "PW.01.06",
-  "grup": "Perencanaan jabatan fungsional",
-  "nama": "Rapat Koordinasi Pengawasan"
- },
- {
-  "bidang": "Pengawasan",
-  "kode": "PW.01.07",
-  "grup": "Perencanaan jabatan fungsional",
-  "nama": "Ikhtisar Hasil Pengawasan"
- },
- {
-  "bidang": "Pengawasan",
-  "kode": "PW.02.01",
-  "grup": "",
-  "nama": "Audit Kinerja dan Informasi, Reviu, dan Evaluasi"
- },
- {
-  "bidang": "Pengawasan",
-  "kode": "PW.02.02",
-  "grup": "",
-  "nama": "Audit Tujuan Tertentu/Khusus"
- },
- {
-  "bidang": "Pengawasan",
-  "kode": "PW.02.03",
-  "grup": "",
-  "nama": "Pemantauan/Monitoring"
- },
- {
-  "bidang": "Pengawasan",
-  "kode": "PW.02.04",
-  "grup": "",
-  "nama": "Pengawasan Lainnya, Pendampingan, Sosialisasi, dan Perjanjian Kerja Sama Pelaporan"
- },
- {
-  "bidang": "Pengawasan",
-  "kode": "PW.03.02",
-  "grup": "",
-  "nama": "khusus)"
- },
- {
-  "bidang": "Pengawasan",
-  "kode": "PW.03.05",
-  "grup": "",
-  "nama": "PW.03.05"
- },
- {
-  "bidang": "Pengawasan",
-  "kode": "PW.04.01",
-  "grup": "",
-  "nama": "Laporan Tindak Lanjut Hasil Audit Kinerja"
- },
- {
-  "bidang": "Pengawasan",
-  "kode": "PW.06.01",
-  "grup": "Pengaduan",
-  "nama": "Whistle Blowi ng System"
- },
- {
-  "bidang": "Pengawasan",
-  "kode": "PW.06.02",
-  "grup": "Pengaduan",
-  "nama": "Gratifikasi"
- },
- {
-  "bidang": "Pengawasan",
-  "kode": "PW.06.03",
-  "grup": "Pengaduan",
-  "nama": "Pengaduan Tertulis (sms gateway, po box, dan surat elektronik) Pengaduan melalui Aplikasi PANTA"
- },
- {
-  "bidang": "Pengawasan",
-  "kode": "PW.07.01",
-  "grup": "",
-  "nama": "Tanggapan/Telaahan Hukuman Disiplin"
- },
- {
-  "bidang": "Pengawasan",
-  "kode": "PW.07.02",
-  "grup": "",
-  "nama": "Tanggapan/Telaahan Hukuman Disiplin yang Ditindaklanjuti Daftar Nama Pegawai Kementerian yang D"
- },
- {
-  "bidang": "Pengawasan",
-  "kode": "PW.07.03",
-  "grup": "",
-  "nama": "Eselon II pribadi"
- },
- {
-  "bidang": "Pengelolaan Barang Milik Negara",
-  "kode": "PB.01.04",
-  "grup": "Perencanaan Kebutuhan Barang Milik Negara Usulan Rencana Kebutuhan Barang Milik",
-  "nama": "Rencana Kebutuhan Barang Milik Negara Kementerian Hasil Analisis Kebutuhan Barang Milik Negara"
- },
- {
-  "bidang": "Pengelolaan Barang Milik Negara",
-  "kode": "PB.01.05",
-  "grup": "Perencanaan Kebutuhan Barang Milik Negara Usulan Rencana Kebutuhan Barang Milik",
-  "nama": "Rencana Kebutuhan Aset Tidak Berwujud"
- },
- {
-  "bidang": "Pengelolaan Barang Milik Negara",
-  "kode": "PB.02.02",
-  "grup": "",
-  "nama": "Pengadaan Barang Persediaan (habis pakai) Pengadaan Barang Bukan Persediaan"
- },
- {
-  "bidang": "Pengelolaan Barang Milik Negara",
-  "kode": "PB.02.03",
-  "grup": "",
-  "nama": "Pengadaan Jasa Lainnya"
- },
- {
-  "bidang": "Pengelolaan Barang Milik Negara",
-  "kode": "PB.02.04",
-  "grup": "",
-  "nama": "Pengadaan Jasa Konsultasi"
- },
- {
-  "bidang": "Pengelolaan Barang Milik Negara",
-  "kode": "PB.02.05",
-  "grup": "",
-  "nama": "Pengadaan Teknis Aset Tetap (tanah)"
- },
- {
-  "bidang": "Pengelolaan Barang Milik Negara",
-  "kode": "PB.02.07",
-  "grup": "",
-  "nama": "Pengadaan Aset Tidak Berwujud (perangkat lunak) Pengadaan Sewa memuat perseorangan memuat perse"
- },
- {
-  "bidang": "Pengelolaan Barang Milik Negara",
-  "kode": "PB.02.08",
-  "grup": "",
-  "nama": "Pengadaan Modal Peralatan dan Mesin"
- },
- {
-  "bidang": "Pengelolaan Barang Milik Negara",
-  "kode": "PB.02.09",
-  "grup": "",
-  "nama": "Pekerjaan Konstruksi (bangunan)"
- },
- {
-  "bidang": "Pengelolaan Barang Milik Negara",
-  "kode": "PB.02.10",
-  "grup": "",
-  "nama": "Pengelolaan Layanan Pengadaan Secara Elektronik dan Data Informasi Pengadaan Barang/Jasa Pembin"
- },
- {
-  "bidang": "Pengelolaan Barang Milik Negara",
-  "kode": "PB.02.13",
-  "grup": "",
-  "nama": "Laporan Pengadaan Barang/Jasa"
- },
- {
-  "bidang": "Pengelolaan Barang Milik Negara",
-  "kode": "PB.02.15",
-  "grup": "",
-  "nama": "Telaahan Permasalahan Pengadaan Barang/Jasa Unit Kerja Pengadaan Barang dan Jasa"
- },
- {
-  "bidang": "Pengelolaan Barang Milik Negara",
-  "kode": "PB.02.16",
-  "grup": "",
-  "nama": "a. sekretariat Unit Kerja pengadaan barang dan jasa; dan"
- },
- {
-  "bidang": "Pengelolaan Barang Milik Negara",
-  "kode": "PB.03.02",
-  "grup": "",
-  "nama": "berkas alih fungsi barang milik negara (permohonan, surat keputusan, dan, tindak lanjut). Baran"
- },
- {
-  "bidang": "Pengelolaan Barang Milik Negara",
-  "kode": "PB.03.03",
-  "grup": "",
-  "nama": "Pemanfaatan Barang Milik Negara"
- },
- {
-  "bidang": "Pengelolaan Barang Milik Negara",
-  "kode": "PB.04.01",
-  "grup": "Penatausahaan Barang Milik Negara",
-  "nama": "Pencatataan Barang Milik Negara"
- },
- {
-  "bidang": "Pengelolaan Barang Milik Negara",
-  "kode": "PB.04.02",
-  "grup": "Penatausahaan Barang Milik Negara",
-  "nama": "Inventarisasi"
- },
- {
-  "bidang": "Pengelolaan Barang Milik Negara",
-  "kode": "PB.04.03",
-  "grup": "Penatausahaan Barang Milik Negara",
-  "nama": "Opname Fisik"
- },
- {
-  "bidang": "Pengelolaan Barang Milik Negara",
-  "kode": "PB.04.04",
-  "grup": "Penatausahaan Barang Milik Negara",
-  "nama": "Rekonsiliasi Data Barang Milik Negara"
- },
- {
-  "bidang": "Pengelolaan Barang Milik Negara",
-  "kode": "PB.04.05",
-  "grup": "Penatausahaan Barang Milik Negara",
-  "nama": "Pengawasan dan Pengendalian Barang Milik Negara Laporan Barang Milik Negara"
- },
- {
-  "bidang": "Pengelolaan Barang Milik Negara",
-  "kode": "PB.05.02",
-  "grup": "Pemindahtanganan dan Penghapusan",
-  "nama": "Tukar Menukar"
- },
- {
-  "bidang": "Pengelolaan Barang Milik Negara",
-  "kode": "PB.05.03",
-  "grup": "Pemindahtanganan dan Penghapusan",
-  "nama": "Hibah"
- },
- {
-  "bidang": "Pengelolaan Barang Milik Negara",
-  "kode": "PB.05.04",
-  "grup": "Pemindahtanganan dan Penghapusan",
-  "nama": "Pemusnahan dan Penghapusan Barang Milik Negara Tidak Bernilai Sejarah Pemusnahan dan Penghapusa"
- },
- {
   "bidang": "Perencanaan",
   "kode": "PR.01.01",
   "grup": "Kebijakan dan Strategis Pembangunan",
@@ -902,308 +44,962 @@
  {
   "bidang": "Perencanaan",
   "kode": "PR.02.01",
-  "grup": "",
+  "grup": "Evaluasi Program",
   "nama": "Evaluasi dan Kinerja Kementerian"
  },
  {
   "bidang": "Perencanaan",
   "kode": "PR.02.02",
-  "grup": "",
+  "grup": "Evaluasi Program",
   "nama": "Evaluasi dan Kinerja Satuan Kerja"
  },
  {
   "bidang": "Perencanaan",
-  "kode": "PR.04.01",
+  "kode": "PR.03",
   "grup": "",
-  "nama": "a. laporan bulanan"
+  "nama": "Laporan Akuntabilitas Kinerja Instansi Pemerintah"
+ },
+ {
+  "bidang": "Perencanaan",
+  "kode": "PR.04.01",
+  "grup": "Pelaporan",
+  "nama": "Laporan Tetap Periodik"
  },
  {
   "bidang": "Perencanaan",
   "kode": "PR.04.02",
-  "grup": "",
+  "grup": "Pelaporan",
   "nama": "Laporan Tahunan"
  },
  {
   "bidang": "Perencanaan",
   "kode": "PR.04.03",
-  "grup": "",
+  "grup": "Pelaporan",
   "nama": "Laporan Insidentil"
  },
  {
   "bidang": "Perencanaan",
+  "kode": "PR.05.01",
+  "grup": "Rapat Kerja",
+  "nama": "Rapat Kerja dengan Dewan Perwakilan Rakyat"
+ },
+ {
+  "bidang": "Perencanaan",
   "kode": "PR.05.02",
-  "grup": "",
-  "nama": "Rapat Kerja dengan Dewan Perwakilan Rakyat Rapat Kerja T ingkat Kementerian"
+  "grup": "Rapat Kerja",
+  "nama": "Rapat Kerja T ingkat Kementerian"
  },
  {
   "bidang": "Perencanaan",
   "kode": "PR.05.03",
-  "grup": "",
+  "grup": "Rapat Kerja",
   "nama": "Rapat Kerja Unit Utama (rapat kerja teknis)"
  },
  {
   "bidang": "Perencanaan",
   "kode": "PR.05.04",
-  "grup": "",
+  "grup": "Rapat Kerja",
   "nama": "Rapat Kerja Tingkat Kantor Wilayah"
  },
  {
   "bidang": "Perencanaan",
   "kode": "PR.05.05",
-  "grup": "",
+  "grup": "Rapat Kerja",
   "nama": "Rapat Pimpinan"
  },
  {
   "bidang": "Perencanaan",
   "kode": "PR.05.06",
-  "grup": "",
+  "grup": "Rapat Kerja",
   "nama": "Rapat Staf"
  },
  {
   "bidang": "Perencanaan",
   "kode": "PR.06.01",
-  "grup": "",
+  "grup": "Sidang Kabinet",
   "nama": "Sidang Kabinet Terbatas"
  },
  {
   "bidang": "Perencanaan",
   "kode": "PR.06.02",
-  "grup": "",
+  "grup": "Sidang Kabinet",
   "nama": "Sidang Kabinet Paripurna"
+ },
+ {
+  "bidang": "Perencanaan",
+  "kode": "PR.07.01",
+  "grup": "Penetapan Kinerja",
+  "nama": "Perjanjian Kinerja Jabatan Pimpinan Tinggi Utama dan Madya"
  },
  {
   "bidang": "Perencanaan",
   "kode": "PR.07.02",
   "grup": "Penetapan Kinerja",
-  "nama": "Perjanjian Kinerja Jabatan Pimpinan Tinggi Utama dan Madya Perjanjian Kinerja Jabatan Pimpinan"
+  "nama": "Perjanjian Kinerja Jabatan Pimpinan Tinggi Pratama ke bawah"
+ },
+ {
+  "bidang": "Keuangan",
+  "kode": "KU.01.01",
+  "grup": "Pelaksanaan Anggaran",
+  "nama": "Pedoman, Petunjuk, dan Administrasi Pelaksanaan Anggaran"
+ },
+ {
+  "bidang": "Keuangan",
+  "kode": "KU.01.02",
+  "grup": "Pelaksanaan Anggaran",
+  "nama": "Daftar Isian Pelaksanaan Anggaran"
+ },
+ {
+  "bidang": "Keuangan",
+  "kode": "KU.01.03",
+  "grup": "Pelaksanaan Anggaran",
+  "nama": "Penerimaan Negara Bukan Pajak"
+ },
+ {
+  "bidang": "Keuangan",
+  "kode": "KU.02.01",
+  "grup": "Tata Usaha Keuangan",
+  "nama": "Pedoman dan Petunjuk Administrasi Keuangan"
+ },
+ {
+  "bidang": "Keuangan",
+  "kode": "KU.02.02",
+  "grup": "Tata Usaha Keuangan",
+  "nama": "Penatausahaan Hibah"
+ },
+ {
+  "bidang": "Keuangan",
+  "kode": "KU.02.03",
+  "grup": "Tata Usaha Keuangan",
+  "nama": "Pejabat Perbendaharaan Negara"
+ },
+ {
+  "bidang": "Keuangan",
+  "kode": "KU.02.04",
+  "grup": "Tata Usaha Keuangan",
+  "nama": "Penyelesaian Kerugian Negara"
+ },
+ {
+  "bidang": "Keuangan",
+  "kode": "KU.02.05",
+  "grup": "Tata Usaha Keuangan",
+  "nama": "Penatausahaan Rekening Pemerintah"
+ },
+ {
+  "bidang": "Keuangan",
+  "kode": "KU.03.01",
+  "grup": "Perbendaharaan",
+  "nama": "Pertanggungjawaban Belanja"
+ },
+ {
+  "bidang": "Keuangan",
+  "kode": "KU.03.02",
+  "grup": "Perbendaharaan",
+  "nama": "Buku Kas Umum dan Buku Pembantu"
+ },
+ {
+  "bidang": "Keuangan",
+  "kode": "KU.03.03",
+  "grup": "Perbendaharaan",
+  "nama": "Laporan Pertanggungjawaban Bendahara Pengeluaran"
+ },
+ {
+  "bidang": "Keuangan",
+  "kode": "KU.03.04",
+  "grup": "Perbendaharaan",
+  "nama": "Laporan Pertanggungjawaban Bendahara Penerimaan"
+ },
+ {
+  "bidang": "Keuangan",
+  "kode": "KU.03.05",
+  "grup": "Perbendaharaan",
+  "nama": "Penerimaan Negara Pajak"
+ },
+ {
+  "bidang": "Keuangan",
+  "kode": "KU.04.01",
+  "grup": "Akuntansi dan Pelaporan",
+  "nama": "Laporan Keuangan"
+ },
+ {
+  "bidang": "Keuangan",
+  "kode": "KU.04.02",
+  "grup": "Akuntansi dan Pelaporan",
+  "nama": "Rekonsiliasi dan Data Laporan Keuangan"
+ },
+ {
+  "bidang": "Keuangan",
+  "kode": "KU.04.03",
+  "grup": "Akuntansi dan Pelaporan",
+  "nama": "Penyelesaian Tindak Lanjut Temuan Hasil Pemeriksaan Badan Pemeriksa Keuangan Republik Indonesia dan Inspektorat Jenderal"
+ },
+ {
+  "bidang": "Organisasi dan Tata Laksana",
+  "kode": "OT.01.01",
+  "grup": "Organisasi dan Tata Kerja",
+  "nama": "Organisasi dan Tata Kerja Kementerian"
+ },
+ {
+  "bidang": "Organisasi dan Tata Laksana",
+  "kode": "OT.01.02",
+  "grup": "Organisasi dan Tata Kerja",
+  "nama": "Organisasi dan Tata Kerja Kantor Wilayah"
+ },
+ {
+  "bidang": "Organisasi dan Tata Laksana",
+  "kode": "OT.01.03",
+  "grup": "Organisasi dan Tata Kerja",
+  "nama": "Organisasi dan Tata Kerja Unit Pelaksana Teknis"
+ },
+ {
+  "bidang": "Organisasi dan Tata Laksana",
+  "kode": "OT.01.04",
+  "grup": "Organisasi dan Tata Kerja",
+  "nama": "Evaluasi Kelembagaan"
+ },
+ {
+  "bidang": "Organisasi dan Tata Laksana",
+  "kode": "OT.02.01",
+  "grup": "Ketatalaksanaan",
+  "nama": "Standarisasi Sarana Kerja"
+ },
+ {
+  "bidang": "Organisasi dan Tata Laksana",
+  "kode": "OT.02.02",
+  "grup": "Ketatalaksanaan",
+  "nama": "Sistem, Prosedur, dan Metode Kerja"
+ },
+ {
+  "bidang": "Organisasi dan Tata Laksana",
+  "kode": "OT.02.03",
+  "grup": "Ketatalaksanaan",
+  "nama": "Analisa dan Uraian Jabatan"
+ },
+ {
+  "bidang": "Organisasi dan Tata Laksana",
+  "kode": "OT.03.01",
+  "grup": "Reformasi Birokrasi",
+  "nama": "Penilaian Mandiri Pelaksanaan Reformasi Birokrasi"
+ },
+ {
+  "bidang": "Organisasi dan Tata Laksana",
+  "kode": "OT.03.02",
+  "grup": "Reformasi Birokrasi",
+  "nama": "Zona Integritas"
+ },
+ {
+  "bidang": "Organisasi dan Tata Laksana",
+  "kode": "OT.03.03",
+  "grup": "Reformasi Birokrasi",
+  "nama": "Evaluasi Reformasi Birokrasi"
+ },
+ {
+  "bidang": "Organisasi dan Tata Laksana",
+  "kode": "OT.04",
+  "grup": "",
+  "nama": "Instruksi Menteri"
  },
  {
   "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
   "kode": "SA.01.01",
-  "grup": "",
-  "nama": "Formasi Sumber Daya Manusia Aparatur Inventarisasi Jabatan/Peta Jabatan"
+  "grup": "Formasi Sumber Daya Manusia Aparatur",
+  "nama": "Inventarisasi Jabatan/Peta Jabatan"
  },
  {
   "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
   "kode": "SA.01.02",
-  "grup": "",
+  "grup": "Formasi Sumber Daya Manusia Aparatur",
   "nama": "Evaluasi Jabatan"
  },
  {
   "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
   "kode": "SA.01.03",
-  "grup": "",
+  "grup": "Formasi Sumber Daya Manusia Aparatur",
   "nama": "Usulan Formasi"
  },
  {
   "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
   "kode": "SA.01.04",
-  "grup": "",
+  "grup": "Formasi Sumber Daya Manusia Aparatur",
   "nama": "Alokasi Formasi"
  },
  {
   "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
   "kode": "SA.02.01",
-  "grup": "",
-  "nama": "Penerimaan/Pengadaan Sumber Daya Manusia Aparatur Proses Penerimaan Sumber Daya Manusia Aparatu"
+  "grup": "Penerimaan/Pengadaan Sumber Daya Manusia Aparatur",
+  "nama": "Proses Penerimaan Sumber Daya Manusia Aparatur"
  },
  {
   "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
   "kode": "SA.02.02",
-  "grup": "",
+  "grup": "Penerimaan/Pengadaan Sumber Daya Manusia Aparatur",
   "nama": "Berkas Lamaran yang Tidak Diterima"
  },
  {
   "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.02.03",
+  "grup": "Penerimaan/Pengadaan Sumber Daya Manusia Aparatur",
+  "nama": "Surat Keputusan Calon Aparatur Sipil Negara/Aparatur Sipil Negara Kolektif"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.02.04",
+  "grup": "Penerimaan/Pengadaan Sumber Daya Manusia Aparatur",
+  "nama": "Penerimaan Sumber Daya Manusia Aparatur dari Sekolah Kedinasan Imigrasi dan Pemasyarakatan"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
   "kode": "SA.02.05",
-  "grup": "",
-  "nama": "Surat Keputusan Calon Aparatur Sipil Negara/Aparatur Sipil Negara Kolektif Penerimaan Sumber Da"
+  "grup": "Penerimaan/Pengadaan Sumber Daya Manusia Aparatur",
+  "nama": "Ujian Dinas dan Ujian Penyesuaian Ijazah"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.03.01",
+  "grup": "Pengangkatan Sumber Daya Manusia Aparatur",
+  "nama": "Pengangkatan Calon Aparatur Sipil Negara"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.03.02",
+  "grup": "Pengangkatan Sumber Daya Manusia Aparatur",
+  "nama": "Pengangkatan Aparatur Sipil Negara"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.03.03",
+  "grup": "Pengangkatan Sumber Daya Manusia Aparatur",
+  "nama": "Pengangkatan Jabatan Struktural"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.03.04",
+  "grup": "Pengangkatan Sumber Daya Manusia Aparatur",
+  "nama": "Pengangkatan Jabatan Fungsional"
  },
  {
   "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
   "kode": "SA.04.01",
   "grup": "Mutasi Sumber Daya Manusia Aparatur",
-  "nama": "Mutasi Sumber Daya Manusia Aparatur"
+  "nama": "Alih Tugas/Diperbantukan/Dipekerjakan/Pela ksana"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.04.02",
+  "grup": "Mutasi Sumber Daya Manusia Aparatur",
+  "nama": "Pelaksana Harian/Pelaksana Tugas"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.04.03",
+  "grup": "Mutasi Sumber Daya Manusia Aparatur",
+  "nama": "Pencantuman Gelar Akademik"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.04.04",
+  "grup": "Mutasi Sumber Daya Manusia Aparatur",
+  "nama": "Kenaikan Gaji Berkala"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.04.05",
+  "grup": "Mutasi Sumber Daya Manusia Aparatur",
+  "nama": "Kenaikan Pangkat/Golongan"
  },
  {
   "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
   "kode": "SA.04.06",
-  "grup": "",
+  "grup": "Mutasi Sumber Daya Manusia Aparatur",
   "nama": "Peninjauan Masa Kerja"
  },
  {
   "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
   "kode": "SA.04.07",
-  "grup": "",
+  "grup": "Mutasi Sumber Daya Manusia Aparatur",
   "nama": "Tim Penilai Kinerja"
  },
  {
   "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.04.08",
+  "grup": "Mutasi Sumber Daya Manusia Aparatur",
+  "nama": "Pengaktifan Kembali dari Cuti di Luar Tanggungan Negara dan Pemberhentian Sementara"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.05.01",
+  "grup": "Pembinaan Sumber Daya Manusia Aparatur",
+  "nama": "Penilaian Prestasi Kerja Pegawai"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.05.02",
+  "grup": "Pembinaan Sumber Daya Manusia Aparatur",
+  "nama": "Pembinaan Disiplin dan Kode Etik"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.05.03",
+  "grup": "Pembinaan Sumber Daya Manusia Aparatur",
+  "nama": "Pemberian Penghargaan dan Tanda Jasa"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.06.01",
+  "grup": "Pengembangan Sumber Daya Manusia Aparatur",
+  "nama": "Pengembangan Kompetensi Jabatan Pimpinan Tinggi dan Administrasi"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.06.02",
+  "grup": "Pengembangan Sumber Daya Manusia Aparatur",
+  "nama": "Pengembangan Kompetensi Fungsional"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
   "kode": "SA.06.03",
-  "grup": "",
+  "grup": "Pengembangan Sumber Daya Manusia Aparatur",
   "nama": "Pengiriman Peserta Diklat"
  },
  {
   "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
   "kode": "SA.06.04",
-  "grup": "",
+  "grup": "Pengembangan Sumber Daya Manusia Aparatur",
   "nama": "Beasiswa"
  },
  {
   "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
   "kode": "SA.07.01",
-  "grup": "",
+  "grup": "Hukuman Disiplin",
   "nama": "Tingkat Ringan (pernyataan tidak puas, teguran lisan, teguran tertulis)"
  },
  {
   "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
   "kode": "SA.07.02",
-  "grup": "",
-  "nama": "Tingkat Sedang (penundaan kenaikan gaji berkala, kenaikan pangkat) Tingkat Berat (penurunan pan"
+  "grup": "Hukuman Disiplin",
+  "nama": "Tingkat Sedang (penundaan kenaikan gaji berkala, kenaikan pangkat)"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.07.03",
+  "grup": "Hukuman Disiplin",
+  "nama": "Tingkat Berat (penurunan pangkat, pembebasan jabatan, pemberhentian dengan hormat/tidak dengan hormat)"
  },
  {
   "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
   "kode": "SA.08.01",
-  "grup": "",
-  "nama": "Tata Usaha Sumber Daya Manusia Aparatur Data Sumber Daya Manusia Aparatur"
+  "grup": "Tata Usaha Sumber Daya Manusia Aparatur",
+  "nama": "Data Sumber Daya Manusia Aparatur"
  },
  {
   "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
   "kode": "SA.08.02",
+  "grup": "Tata Usaha Sumber Daya Manusia Aparatur",
+  "nama": "Identitas Pegawai (kartu pegawai, kartu suami, kartu istri)"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.08.03",
+  "grup": "Tata Usaha Sumber Daya Manusia Aparatur",
+  "nama": "Izin Kepegawaian (izin belajar, tugas belajar dalam negeri, dan luar negeri)"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.08.04",
+  "grup": "Tata Usaha Sumber Daya Manusia Aparatur",
+  "nama": "Keanggotaan Sumber Daya Manusia Aparatur dalam Organisasi Sosial"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.08.05",
+  "grup": "Tata Usaha Sumber Daya Manusia Aparatur",
+  "nama": "Daftar Hadir/Absensi Sumber Daya Manusia Aparatur"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.09.01",
+  "grup": "Kesejahteraan Sumber Daya Manusia Aparatur",
+  "nama": "Kesehatan"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.09.02",
+  "grup": "Kesejahteraan Sumber Daya Manusia Aparatur",
+  "nama": "Tabungan Perumahan"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.09.03",
+  "grup": "Kesejahteraan Sumber Daya Manusia Aparatur",
+  "nama": "Tabungan dan Asuransi Pegawai Negeri"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.09.04",
+  "grup": "Kesejahteraan Sumber Daya Manusia Aparatur",
+  "nama": "Cuti"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.09.05",
+  "grup": "Kesejahteraan Sumber Daya Manusia Aparatur",
+  "nama": "Uang Duka Tewas"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.09.06",
+  "grup": "Kesejahteraan Sumber Daya Manusia Aparatur",
+  "nama": "Pembekalan Purnabakti"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.09.07",
+  "grup": "Kesejahteraan Sumber Daya Manusia Aparatur",
+  "nama": "Mutasi Keluarga"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.09.08",
+  "grup": "Kesejahteraan Sumber Daya Manusia Aparatur",
+  "nama": "Laporan Kekayaan (laporan harta kekayaan aparatur sipil negara dan laporan harta kekayaan penyelenggara negara)"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.10.01",
+  "grup": "Pembinaan Jabatan Nonmanajerial",
+  "nama": "Jabatan Pelaksana"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.10.02",
+  "grup": "Pembinaan Jabatan Nonmanajerial",
+  "nama": "Jabatan Fungsional"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.11.01",
+  "grup": "Pemberhentian Sumber Daya Manusia Aparatur",
+  "nama": "Pemberhentian atas Permintaan Sendiri"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.11.02",
+  "grup": "Pemberhentian Sumber Daya Manusia Aparatur",
+  "nama": "Pemberhentian karena Batas Usia Pensiun"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.11.03",
+  "grup": "Pemberhentian Sumber Daya Manusia Aparatur",
+  "nama": "Pemberhentian karena Keuzuran/Kondisi Jasmani dan Rohani /Meninggal Dunia"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.11.04",
+  "grup": "Pemberhentian Sumber Daya Manusia Aparatur",
+  "nama": "Pemberhentian karena Hilang"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.11.05",
+  "grup": "Pemberhentian Sumber Daya Manusia Aparatur",
+  "nama": "Pemberhentian Sementara"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.11.06",
+  "grup": "Pemberhentian Sumber Daya Manusia Aparatur",
+  "nama": "Pensiun Janda/Duda dan Anak"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.12",
   "grup": "",
-  "nama": "Identitas Pegawai (kartu pegawai, kartu"
+  "nama": "Berkas Perseorangan Pegawai Negeri Sipil"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.13",
+  "grup": "",
+  "nama": "Berkas Perseorangan Pegawai Pemerintah dengan Perjanjian Kerja"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.14",
+  "grup": "",
+  "nama": "Berkas Perseorangan Menteri, Wakil Menteri dan Pejabat Negara Lainnya"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.15",
+  "grup": "",
+  "nama": "Berkas Perseorangan Pimpinan Tinggi Madya"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
+  "kode": "SA.16",
+  "grup": "",
+  "nama": "Berkas Perseorangan Aparatur Sipil Negara yang Secara Individual Ditentukan Oleh Menteri Berjasa atau Terlibat Peristiwa Berskala Nasional"
  },
  {
   "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
   "kode": "SA.17.01",
-  "grup": "",
+  "grup": "Organisasi Nonkedinasan",
   "nama": "Korps Pegawai Republik Indonesia"
  },
  {
   "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
   "kode": "SA.17.02",
-  "grup": "",
+  "grup": "Organisasi Nonkedinasan",
   "nama": "Dharma Wanita"
  },
  {
   "bidang": "Sumber Daya Manusia Aparatur (Kepegawaian)",
   "kode": "SA.17.03",
-  "grup": "",
+  "grup": "Organisasi Nonkedinasan",
   "nama": "Koperasi"
  },
  {
-  "bidang": "Teknologi dan Informasi",
-  "kode": "TI.01.01",
-  "grup": "Perencanaan Teknologi Informasi",
-  "nama": "Rencana Induk Teknologi Informasi"
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.01.01",
+  "grup": "Perencanaan Kebutuhan Barang Milik Negara",
+  "nama": "Usulan Rencana Kebutuhan Barang Milik Negara"
  },
  {
-  "bidang": "Teknologi dan Informasi",
-  "kode": "TI.01.02",
-  "grup": "Perencanaan Teknologi Informasi",
-  "nama": "Penyusunan Program"
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.01.02",
+  "grup": "Perencanaan Kebutuhan Barang Milik Negara",
+  "nama": "Rencana Kebutuhan Barang Milik Negara Kementerian"
  },
  {
-  "bidang": "Teknologi dan Informasi",
-  "kode": "TI.01.03",
-  "grup": "Perencanaan Teknologi Informasi",
-  "nama": "Pengembangan Aplikasi"
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.01.03",
+  "grup": "Perencanaan Kebutuhan Barang Milik Negara",
+  "nama": "Hasil Analisis Kebutuhan Barang Milik Negara"
  },
  {
-  "bidang": "Teknologi dan Informasi",
-  "kode": "TI.01.04",
-  "grup": "Perencanaan Teknologi Informasi",
-  "nama": "Pengembangan Database, Situs Internet, dan Surat Elektronik Pengamanan Data"
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.01.04",
+  "grup": "Perencanaan Kebutuhan Barang Milik Negara",
+  "nama": "Rencana Kebutuhan Aset Berwujud"
  },
  {
-  "bidang": "Teknologi dan Informasi",
-  "kode": "TI.04.01",
-  "grup": "Standarisasi",
-  "nama": "Pedoman Informasi Standarisasi"
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.01.05",
+  "grup": "Perencanaan Kebutuhan Barang Milik Negara",
+  "nama": "Rencana Kebutuhan Aset Tidak Berwujud"
  },
  {
-  "bidang": "Teknologi dan Informasi",
-  "kode": "TI.04.02",
-  "grup": "Standarisasi",
-  "nama": "Implementasi Aplikasi"
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.02.01",
+  "grup": "Pengadaan Barang Milik Negara",
+  "nama": "Pengadaan Barang Persediaan (habis pakai)"
  },
  {
-  "bidang": "Teknologi dan Informasi",
-  "kode": "TI.04.03",
-  "grup": "Standarisasi",
-  "nama": "Implementasi Situs Internet, Internet, dan Surat Elektronik Uji Coba Infrastruktur"
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.02.02",
+  "grup": "Pengadaan Barang Milik Negara",
+  "nama": "Pengadaan Barang Bukan Persediaan"
  },
  {
-  "bidang": "Teknologi dan Informasi",
-  "kode": "TI.05.01",
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.02.03",
+  "grup": "Pengadaan Barang Milik Negara",
+  "nama": "Pengadaan Jasa Lainnya"
+ },
+ {
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.02.04",
+  "grup": "Pengadaan Barang Milik Negara",
+  "nama": "Pengadaan Jasa Konsultasi"
+ },
+ {
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.02.05",
+  "grup": "Pengadaan Barang Milik Negara",
+  "nama": "Pengadaan Teknis Aset Tetap (tanah)"
+ },
+ {
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.02.06",
+  "grup": "Pengadaan Barang Milik Negara",
+  "nama": "Pengadaan Aset Tidak Berwujud (perangkat lunak)"
+ },
+ {
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.02.07",
+  "grup": "Pengadaan Barang Milik Negara",
+  "nama": "Pengadaan Sewa"
+ },
+ {
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.02.08",
+  "grup": "Pengadaan Barang Milik Negara",
+  "nama": "Pengadaan Modal Peralatan dan Mesin"
+ },
+ {
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.02.09",
+  "grup": "Pengadaan Barang Milik Negara",
+  "nama": "Pekerjaan Konstruksi (bangunan) Pengelolaan Layanan Pengadaan Secara"
+ },
+ {
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.02.10",
+  "grup": "Pengadaan Barang Milik Negara",
+  "nama": "Elektronik dan Data Informasi Pengadaan Barang/Jasa"
+ },
+ {
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.02.11",
+  "grup": "Pengadaan Barang Milik Negara",
+  "nama": "Pembinaan, Bimbingan, Pendampingan, dan Konsultasi Teknis Pengadaan Barang/Jasa"
+ },
+ {
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.02.12",
+  "grup": "Pengadaan Barang Milik Negara",
+  "nama": "Tindaklanjut Hasil Pemeriksaan"
+ },
+ {
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.02.13",
+  "grup": "Pengadaan Barang Milik Negara",
+  "nama": "Laporan Pengadaan Barang/Jasa"
+ },
+ {
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.02.14",
+  "grup": "Pengadaan Barang Milik Negara",
+  "nama": "Telaahan Permasalahan Pengadaan Barang/Jasa"
+ },
+ {
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.02.15",
+  "grup": "Pengadaan Barang Milik Negara",
+  "nama": "Unit Kerja Pengadaan Barang dan Jasa"
+ },
+ {
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.02.16",
+  "grup": "Pengadaan Barang Milik Negara",
+  "nama": "Pendistribusian Barang Milik Negara"
+ },
+ {
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.03.01",
+  "grup": "Penetapan Status dan Pengamanan Barang Milik Negara",
+  "nama": "Penggunaan Barang Milik Negara"
+ },
+ {
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.03.02",
+  "grup": "Penetapan Status dan Pengamanan Barang Milik Negara",
+  "nama": "Barang Milik Negara Bernilai Sejarah"
+ },
+ {
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.03.03",
+  "grup": "Penetapan Status dan Pengamanan Barang Milik Negara",
+  "nama": "Pemanfaatan Barang Milik Negara"
+ },
+ {
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.03.04",
+  "grup": "Penetapan Status dan Pengamanan Barang Milik Negara",
+  "nama": "Pengamanan Dan Pemeliharaan"
+ },
+ {
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.03.05",
+  "grup": "Penetapan Status dan Pengamanan Barang Milik Negara",
+  "nama": "Rumah Negara"
+ },
+ {
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.04.01",
+  "grup": "Penatausahaan Barang Milik Negara",
+  "nama": "Pencatataan Barang Milik Negara"
+ },
+ {
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.04.02",
+  "grup": "Penatausahaan Barang Milik Negara",
+  "nama": "Inventarisasi"
+ },
+ {
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.04.03",
+  "grup": "Penatausahaan Barang Milik Negara",
+  "nama": "Opname Fisik"
+ },
+ {
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.04.04",
+  "grup": "Penatausahaan Barang Milik Negara",
+  "nama": "Rekonsiliasi Data Barang Milik Negara"
+ },
+ {
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.04.05",
+  "grup": "Penatausahaan Barang Milik Negara",
+  "nama": "Pengawasan dan Pengendalian Barang Milik Negara"
+ },
+ {
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.04.06",
+  "grup": "Penatausahaan Barang Milik Negara",
+  "nama": "Laporan Barang Milik Negara"
+ },
+ {
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.05.01",
+  "grup": "Pemindahtanganan dan Penghapusan",
+  "nama": "Penjualan"
+ },
+ {
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.05.02",
+  "grup": "Pemindahtanganan dan Penghapusan",
+  "nama": "Tukar Menukar"
+ },
+ {
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.05.03",
+  "grup": "Pemindahtanganan dan Penghapusan",
+  "nama": "Hibah"
+ },
+ {
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.05.04",
+  "grup": "Pemindahtanganan dan Penghapusan",
+  "nama": "Pemusnahan dan Penghapusan Barang Milik Negara Tidak Bernilai Sejarah"
+ },
+ {
+  "bidang": "Pengelolaan Barang Milik Negara",
+  "kode": "PB.05.05",
+  "grup": "Pemindahtanganan dan Penghapusan",
+  "nama": "Pemusnahan dan Penghapusan Barang Milik Negara Bernilai Sejarah"
+ },
+ {
+  "bidang": "Kerja Sama",
+  "kode": "KS.01.01",
+  "grup": "Penyusunan Rancangan Kerja Sama/Hubungan Lembaga dan Organisasi Kemasyarakatan",
+  "nama": "Lembaga Tinggi Negara (dalam negeri dan luar negeri)"
+ },
+ {
+  "bidang": "Kerja Sama",
+  "kode": "KS.01.02",
+  "grup": "Penyusunan Rancangan Kerja Sama/Hubungan Lembaga dan Organisasi Kemasyarakatan",
+  "nama": "Lembaga Pemerintah (dalam negeri dan luar negeri)"
+ },
+ {
+  "bidang": "Kerja Sama",
+  "kode": "KS.01.03",
+  "grup": "Penyusunan Rancangan Kerja Sama/Hubungan Lembaga dan Organisasi Kemasyarakatan",
+  "nama": "Organisasi Kemasyarakatan/Lembaga Swasta (dalam negeri dan luar negeri)"
+ },
+ {
+  "bidang": "Kerja Sama",
+  "kode": "KS.01.04",
+  "grup": "Penyusunan Rancangan Kerja Sama/Hubungan Lembaga dan Organisasi Kemasyarakatan",
+  "nama": "Perguruan Tinggi/Sekolah (dalam negeri dan luar negeri)"
+ },
+ {
+  "bidang": "Kerja Sama",
+  "kode": "KS.02",
   "grup": "",
-  "nama": "Pengelolaan Jaringan"
+  "nama": "Nota Kesepahaman/Nota Kesepakatan/Memorandum of Understanding (MoU)/Kontrak/ Perjanjian Kerja Sama Dalam Negeri dan Luar Negeri"
  },
  {
-  "bidang": "Teknologi dan Informasi",
-  "kode": "TI.05.02",
+  "bidang": "Kerja Sama",
+  "kode": "KS.03",
   "grup": "",
-  "nama": "Pengelolaan Jaringan Sistem Informasi"
+  "nama": "Permintaan dan Pengelolaan Data Kerja Sama (dalam negeri dan luar negeri)"
  },
  {
-  "bidang": "Teknologi dan Informasi",
-  "kode": "TI.05.03",
+  "bidang": "Kerja Sama",
+  "kode": "KS.04",
   "grup": "",
-  "nama": "Pengelolaan Database"
+  "nama": "Audiensi/Kunjungan (kementerian/lembaga, organisasi kemasyarakatan/lembaga swasta, organisasi internasional/organisasi internasional nonpemerintah)"
  },
  {
-  "bidang": "Teknologi dan Informasi",
-  "kode": "TI.05.05",
+  "bidang": "Kerja Sama",
+  "kode": "KS.05",
   "grup": "",
-  "nama": "Pengelolaan Situs Internet, Portal Internet, dan Surat Elektronik Pengelolaan Aplikasi"
+  "nama": "Pemantauan dan Evaluasi"
  },
  {
-  "bidang": "Teknologi dan Informasi",
-  "kode": "TI.05.06",
+  "bidang": "Kerja Sama",
+  "kode": "KS.06",
   "grup": "",
-  "nama": "Pengelolaan Alat Pendukung"
+  "nama": "Administrasi Kerja Sama"
  },
  {
-  "bidang": "Teknologi dan Informasi",
-  "kode": "TI.07.01",
-  "grup": "Naskah Layanan Keluhan",
-  "nama": "Media Massa (cetak, elektronik, dan media sosial)"
+  "bidang": "Hukum",
+  "kode": "HK.01.01",
+  "grup": "Penyusunan Peraturan Perundang-undangan",
+  "nama": "Penyusunan Rencana Pembentukan Perundang-Undangan"
  },
  {
-  "bidang": "Teknologi dan Informasi",
-  "kode": "TI.07.02",
-  "grup": "Naskah Layanan Keluhan",
-  "nama": "Sosialisasi dan Diseminasi"
+  "bidang": "Hukum",
+  "kode": "HK.01.02",
+  "grup": "Penyusunan Peraturan Perundang-undangan",
+  "nama": "Instrumen Hukum Yang Bersifat Nasional"
  },
  {
-  "bidang": "Teknologi dan Informasi",
-  "kode": "TI.07.04",
-  "grup": "Naskah Layanan Keluhan",
-  "nama": "Pengelolaan Pejabat Pengelola Informasi dan Dokumentasi Badan Koordinasi Hubungan Masyarakat"
+  "bidang": "Hukum",
+  "kode": "HK.01.03",
+  "grup": "Penyusunan Peraturan Perundang-undangan",
+  "nama": "Instrumen Hukum Yang Bersifat Internal"
  },
  {
-  "bidang": "Teknologi dan Informasi",
-  "kode": "TI.07.05",
-  "grup": "Naskah Layanan Keluhan",
-  "nama": "Peliputan"
+  "bidang": "Hukum",
+  "kode": "HK.02.01",
+  "grup": "Layanan Advokasi Hukum",
+  "nama": "Advokasi Hukum Litigasi"
  },
  {
-  "bidang": "Teknologi dan Informasi",
-  "kode": "TI.07.06",
-  "grup": "Naskah Layanan Keluhan",
-  "nama": "Konferensi Pers"
+  "bidang": "Hukum",
+  "kode": "HK.02.02",
+  "grup": "Layanan Advokasi Hukum",
+  "nama": "Advokasi Hukum Nonlitigasi"
  },
  {
-  "bidang": "Teknologi dan Informasi",
-  "kode": "TI.07.07",
-  "grup": "Naskah Layanan Keluhan",
-  "nama": "Siaran Pers"
+  "bidang": "Hukum",
+  "kode": "HK.02.03",
+  "grup": "Layanan Advokasi Hukum",
+  "nama": "Pengaduan Hukum"
  },
  {
-  "bidang": "Teknologi dan Informasi",
-  "kode": "TI.08.01",
+  "bidang": "Hukum",
+  "kode": "HK.02.04",
+  "grup": "Layanan Advokasi Hukum",
+  "nama": "Bantuan Hukum"
+ },
+ {
+  "bidang": "Hukum",
+  "kode": "HK.02.05",
+  "grup": "Layanan Advokasi Hukum",
+  "nama": "Layanan Aspirasi dan Pengaduan Online Rakyat"
+ },
+ {
+  "bidang": "Hukum",
+  "kode": "HK.02.06",
+  "grup": "Layanan Advokasi Hukum",
+  "nama": "Sistem Informasi Pelayanan Publik"
+ },
+ {
+  "bidang": "Hukum",
+  "kode": "HK.02.07",
+  "grup": "Layanan Advokasi Hukum",
+  "nama": "Telaah Hukum"
+ },
+ {
+  "bidang": "Hukum",
+  "kode": "HK.03",
   "grup": "",
-  "nama": "Dokumentasi/Liputan Kegiatan Kedinasan Menteri/Wakil Menteri dalam Berbagai Media"
+  "nama": "Sosialisasi/Penyuluhan dan Pembinaan Hukum"
  },
  {
   "bidang": "Umum",
@@ -1239,13 +1035,25 @@
   "bidang": "Umum",
   "kode": "UM.01.06",
   "grup": "Kearsipan",
-  "nama": "b. formulir check-list suhu dan kelembapan"
+  "nama": "Alih Media Arsip"
  },
  {
   "bidang": "Umum",
   "kode": "UM.01.07",
   "grup": "Kearsipan",
-  "nama": "Program Arsip Vital dan Terjaga - 64"
+  "nama": "Program Arsip Vital dan Terjaga"
+ },
+ {
+  "bidang": "Umum",
+  "kode": "UM.01.08",
+  "grup": "Kearsipan",
+  "nama": "Unggah Informasi Kearsipan pada Sistem Informasi Kearsipan Nasional"
+ },
+ {
+  "bidang": "Umum",
+  "kode": "UM.01.09",
+  "grup": "Kearsipan",
+  "nama": "Pemindahan Arsip"
  },
  {
   "bidang": "Umum",
@@ -1257,7 +1065,7 @@
   "bidang": "Umum",
   "kode": "UM.01.11",
   "grup": "Kearsipan",
-  "nama": "h. surat keputusan dari Menteri. Penyerahan Arsip pemusnahan Arsip"
+  "nama": "Penyerahan Arsip"
  },
  {
   "bidang": "Umum",
@@ -1279,104 +1087,1238 @@
  },
  {
   "bidang": "Umum",
+  "kode": "UM.02.01",
+  "grup": "Kerumahtanggaan",
+  "nama": "Administrasi Penggunaan Ruang dan Peralatan Kantor"
+ },
+ {
+  "bidang": "Umum",
+  "kode": "UM.02.02",
+  "grup": "Kerumahtanggaan",
+  "nama": "Administrasi Penggunaan dan Penghunian Rumah Negara"
+ },
+ {
+  "bidang": "Umum",
+  "kode": "UM.02.03",
+  "grup": "Kerumahtanggaan",
+  "nama": "Administrasi Penggunaan dan Pemeliharaan Kendaraan Dinas"
+ },
+ {
+  "bidang": "Umum",
   "kode": "UM.02.04",
-  "grup": "",
-  "nama": "Administrasi Penggunaan Ruang dan Peralatan Kantor Administrasi Penggunaan dan Penghunian Rumah"
+  "grup": "Kerumahtanggaan",
+  "nama": "Administrasi Penggunaan dan Pemeliharaan Barang Elektronik serta Mesin"
+ },
+ {
+  "bidang": "Umum",
+  "kode": "UM.02.05",
+  "grup": "Kerumahtanggaan",
+  "nama": "Administrasi Pemeliharaan Gedung dan Bangunan serta Area Kantor"
+ },
+ {
+  "bidang": "Umum",
+  "kode": "UM.02.06",
+  "grup": "Kerumahtanggaan",
+  "nama": "Administrasi Pemeliharaan Alat Kesehatan"
+ },
+ {
+  "bidang": "Umum",
+  "kode": "UM.02.07",
+  "grup": "Kerumahtanggaan",
+  "nama": "Administrasi Perjalanan Dinas (dalam negeri/luar negeri)"
+ },
+ {
+  "bidang": "Umum",
+  "kode": "UM.02.08",
+  "grup": "Kerumahtanggaan",
+  "nama": "Administrasi Penghematan Energi dan Air"
  },
  {
   "bidang": "Umum",
   "kode": "UM.03.01",
-  "grup": "",
+  "grup": "Keprotokolan",
   "nama": "Penyelenggaraan Upacara"
  },
  {
   "bidang": "Umum",
   "kode": "UM.03.02",
-  "grup": "",
-  "nama": "Pelayanan Tamu, Acara Kedinasan, Jamuan, dan Ramah Tamah Daftar Nama Pejabat Dan Alamat"
+  "grup": "Keprotokolan",
+  "nama": "Pelayanan Tamu, Acara Kedinasan, Jamuan, dan Ramah Tamah"
+ },
+ {
+  "bidang": "Umum",
+  "kode": "UM.03.03",
+  "grup": "Keprotokolan",
+  "nama": "Daftar Nama Pejabat Dan Alamat"
  },
  {
   "bidang": "Umum",
   "kode": "UM.04.01",
-  "grup": "",
-  "nama": "Pengamanan Personil (very very important person/very important person ) Pengamanan Lingkungan,"
+  "grup": "Pengamanan",
+  "nama": "Pengamanan Personil (very very important person/very important person )"
+ },
+ {
+  "bidang": "Umum",
+  "kode": "UM.04.02",
+  "grup": "Pengamanan",
+  "nama": "Pengamanan Lingkungan, Fisik, dan Instalasi"
+ },
+ {
+  "bidang": "Umum",
+  "kode": "UM.04.03",
+  "grup": "Pengamanan",
+  "nama": "Pengamanan Dokumen dan Informasi Rahasia"
  },
  {
   "bidang": "Umum",
   "kode": "UM.04.04",
-  "grup": "",
-  "nama": "Pengamanan Dokumen"
+  "grup": "Pengamanan",
+  "nama": "Laporan Keamanan"
  },
  {
   "bidang": "Umum",
   "kode": "UM.04.05",
-  "grup": "",
+  "grup": "Pengamanan",
   "nama": "Laporan Kejadian"
  },
  {
   "bidang": "Umum",
   "kode": "UM.04.06",
-  "grup": "",
+  "grup": "Pengamanan",
   "nama": "Bantuan Pengamanan"
  },
  {
   "bidang": "Umum",
+  "kode": "UM.05.01",
+  "grup": "Pembinaan Sikap Mental dan Layanan Kesehatan",
+  "nama": "Layanan Keagamaan dan Sosial"
+ },
+ {
+  "bidang": "Umum",
   "kode": "UM.05.02",
-  "grup": "dan Informasi",
+  "grup": "Pembinaan Sikap Mental dan Layanan Kesehatan",
   "nama": "Layanan Kesehatan Jasmani"
  },
  {
   "bidang": "Umum",
   "kode": "UM.05.03",
-  "grup": "dan Informasi",
+  "grup": "Pembinaan Sikap Mental dan Layanan Kesehatan",
   "nama": "Pelayanan Kesehatan"
  },
  {
   "bidang": "Umum",
   "kode": "UM.06.01",
-  "grup": "",
+  "grup": "Kepustakaan",
   "nama": "Akusisi"
  },
  {
   "bidang": "Umum",
   "kode": "UM.06.02",
-  "grup": "",
-  "nama": "d. pendistribusian bahan pustaka surplus; dan"
+  "grup": "Kepustakaan",
+  "nama": "Pegolahan Bahan Pustaka"
  },
  {
   "bidang": "Umum",
   "kode": "UM.06.03",
-  "grup": "",
-  "nama": "Pangkalan Data Koleksi"
+  "grup": "Kepustakaan",
+  "nama": "Pangkalan Data Koleksi rekaman kegiatan atau peristiwa yang berkaitan dengan data koleksi perpustakaan."
  },
  {
   "bidang": "Umum",
   "kode": "UM.06.04",
-  "grup": "",
-  "nama": "rekaman kegiatan atau peristiwa yang berkaitan dengan data koleksi perpustakaan. Layanan Perpus"
+  "grup": "Kepustakaan",
+  "nama": "Layanan Perpustakaan"
  },
  {
   "bidang": "Umum",
   "kode": "UM.06.05",
-  "grup": "",
+  "grup": "Kepustakaan",
   "nama": "Preservasi Bahan Pustaka"
  },
  {
   "bidang": "Umum",
   "kode": "UM.06.06",
-  "grup": "",
-  "nama": "Pengembangan Perpustakaan rekaman kegiatan atau peristiwa yang berkaitan dengan promosi perpust"
+  "grup": "Kepustakaan",
+  "nama": "Pengembangan Perpustakaan rekaman kegiatan atau peristiwa yang berkaitan dengan promosi perpustakaan, yaitu:"
  },
  {
   "bidang": "Umum",
   "kode": "UM.06.07",
-  "grup": "",
-  "nama": "e. promosi perpustakaan (publikasi, pameran). Pendidikan dan Pelatihan Perpustakaan"
+  "grup": "Kepustakaan",
+  "nama": "Pendidikan dan Pelatihan Perpustakaan"
  },
  {
   "bidang": "Umum",
   "kode": "UM.06.08",
-  "grup": "",
+  "grup": "Kepustakaan",
   "nama": "Tenaga Perpustakaan"
+ },
+ {
+  "bidang": "Pengawasan",
+  "kode": "PW.01.01",
+  "grup": "Perencanaan",
+  "nama": "Kebijakan Pen gawasan"
+ },
+ {
+  "bidang": "Pengawasan",
+  "kode": "PW.01.02",
+  "grup": "Perencanaan",
+  "nama": "Perjanjian Kin erja Menteri, Wakil Menteri, dan Pimpinan Tinggi Madya"
+ },
+ {
+  "bidang": "Pengawasan",
+  "kode": "PW.01.03",
+  "grup": "Perencanaan",
+  "nama": "Perjanjian Kinerja Pimpinan Tinggi Pratama ke Bawah"
+ },
+ {
+  "bidang": "Pengawasan",
+  "kode": "PW.01.04",
+  "grup": "Perencanaan",
+  "nama": "Program Kerja Pengawasan Tahunan"
+ },
+ {
+  "bidang": "Pengawasan",
+  "kode": "PW.01.05",
+  "grup": "Perencanaan",
+  "nama": "Program Kerja Administrasi Umum"
+ },
+ {
+  "bidang": "Pengawasan",
+  "kode": "PW.01.06",
+  "grup": "Perencanaan",
+  "nama": "Rapat Koordinasi Pengawasan"
+ },
+ {
+  "bidang": "Pengawasan",
+  "kode": "PW.01.07",
+  "grup": "Perencanaan",
+  "nama": "Ikhtisar Hasil Pengawasan"
+ },
+ {
+  "bidang": "Pengawasan",
+  "kode": "PW.02.01",
+  "grup": "Pelaksanaan Pengawasan",
+  "nama": "Audit Kinerja dan Informasi, Reviu, dan Evaluasi"
+ },
+ {
+  "bidang": "Pengawasan",
+  "kode": "PW.02.02",
+  "grup": "Pelaksanaan Pengawasan",
+  "nama": "Audit Tujuan Tertentu/Khusus"
+ },
+ {
+  "bidang": "Pengawasan",
+  "kode": "PW.02.03",
+  "grup": "Pelaksanaan Pengawasan",
+  "nama": "Pemantauan/Monitoring Pemantauan Badan Pemeriksa Keuangan Republik Indonesia"
+ },
+ {
+  "bidang": "Pengawasan",
+  "kode": "PW.02.04",
+  "grup": "Pelaksanaan Pengawasan",
+  "nama": "Pengawasan Lainnya, Pendampingan, Sosialisasi, dan Perjanjian Kerja Sama"
+ },
+ {
+  "bidang": "Pengawasan",
+  "kode": "PW.03.01",
+  "grup": "Pelaporan",
+  "nama": "Laporan Hasil Audit Kinerja Informasi Data Pendukung Pemeriksaan dalam Negeri dan Luar Negeri"
+ },
+ {
+  "bidang": "Pengawasan",
+  "kode": "PW.03.02",
+  "grup": "Pelaporan",
+  "nama": "Laporan Hasil Audit Tujuan Tertentu (audit khusus)"
+ },
+ {
+  "bidang": "Pengawasan",
+  "kode": "PW.03.03",
+  "grup": "Pelaporan",
+  "nama": "Pelaporan Pemantauan/Monitoring Badan Pemeriksan Keuangan Republik Indonesia, Badan Pengawasan Keuangan dan Pembangunan Republik Indonesia, Ombudsman Republik Indonesia, dan Inspektorat Jenderal"
+ },
+ {
+  "bidang": "Pengawasan",
+  "kode": "PW.03.04",
+  "grup": "Pelaporan",
+  "nama": "Pengawasan Lainnya, Pendampingan, Sosialisasi, dan Perjanjian Kerja Sama"
+ },
+ {
+  "bidang": "Pengawasan",
+  "kode": "PW.03.05",
+  "grup": "Pelaporan",
+  "nama": "Pelaporan Inspektorat Jenderal"
+ },
+ {
+  "bidang": "Pengawasan",
+  "kode": "PW.04.01",
+  "grup": "Tindak Lanjut",
+  "nama": "Laporan Tindak Lanjut Hasil Audit Kinerja"
+ },
+ {
+  "bidang": "Pengawasan",
+  "kode": "PW.04.02",
+  "grup": "Tindak Lanjut",
+  "nama": "Laporan Tindak Lanjut Hasil Audit Khusus"
+ },
+ {
+  "bidang": "Pengawasan",
+  "kode": "PW.04.03",
+  "grup": "Tindak Lanjut",
+  "nama": "Tindak Lanjut Badan Pengawasan Keuangan dan Pembangunan Republik Indonesia, Badan Pemeriksan Keuangan Republik Indonesia, dan Inspektorat Jenderal"
+ },
+ {
+  "bidang": "Pengawasan",
+  "kode": "PW.05",
+  "grup": "",
+  "nama": "Reviu"
+ },
+ {
+  "bidang": "Pengawasan",
+  "kode": "PW.06.01",
+  "grup": "Pengaduan",
+  "nama": "Whistle Blowi ng System"
+ },
+ {
+  "bidang": "Pengawasan",
+  "kode": "PW.06.02",
+  "grup": "Pengaduan",
+  "nama": "Gratifikasi"
+ },
+ {
+  "bidang": "Pengawasan",
+  "kode": "PW.06.03",
+  "grup": "Pengaduan",
+  "nama": "Pengaduan Tertulis (sms gateway, po box, dan surat elektronik)"
+ },
+ {
+  "bidang": "Pengawasan",
+  "kode": "PW.06.04",
+  "grup": "Pengaduan",
+  "nama": "Pengaduan melalui Aplikasi PANTAU IMIPAS dan LAPOR!"
+ },
+ {
+  "bidang": "Pengawasan",
+  "kode": "PW.06.05",
+  "grup": "Pengaduan",
+  "nama": "Pengaduan Ombusman Republik Indonesia"
+ },
+ {
+  "bidang": "Pengawasan",
+  "kode": "PW.07.01",
+  "grup": "Atensi dan Telaahan Disiplin yang Tidak Ditindaklanjuti",
+  "nama": "Tanggapan/Telaahan Hukuman Disiplin"
+ },
+ {
+  "bidang": "Pengawasan",
+  "kode": "PW.07.02",
+  "grup": "Atensi dan Telaahan Disiplin yang Tidak Ditindaklanjuti",
+  "nama": "Tanggapan/Telaahan Hukuman Disiplin yang Ditindaklanjuti"
+ },
+ {
+  "bidang": "Pengawasan",
+  "kode": "PW.07.03",
+  "grup": "Atensi dan Telaahan Disiplin yang Tidak Ditindaklanjuti",
+  "nama": "Daftar Nama Pegawai Kementerian yang Dikenakan Sanksi Hukuman Disiplin/Kartu Cela"
+ },
+ {
+  "bidang": "Teknologi dan Informasi",
+  "kode": "TI.01.01",
+  "grup": "Perencanaan Teknologi Informasi",
+  "nama": "Rencana Induk Teknologi Informasi"
+ },
+ {
+  "bidang": "Teknologi dan Informasi",
+  "kode": "TI.01.02",
+  "grup": "Perencanaan Teknologi Informasi",
+  "nama": "Penyusunan Program"
+ },
+ {
+  "bidang": "Teknologi dan Informasi",
+  "kode": "TI.01.03",
+  "grup": "Perencanaan Teknologi Informasi",
+  "nama": "Pengembangan Aplikasi"
+ },
+ {
+  "bidang": "Teknologi dan Informasi",
+  "kode": "TI.01.04",
+  "grup": "Perencanaan Teknologi Informasi",
+  "nama": "Pengembangan Database, Situs Internet, dan Surat Elektronik"
+ },
+ {
+  "bidang": "Teknologi dan Informasi",
+  "kode": "TI.02.01",
+  "grup": "Pengamanan Data",
+  "nama": "Kuesioner, Data Pendukung, dan Analisis"
+ },
+ {
+  "bidang": "Teknologi dan Informasi",
+  "kode": "TI.03",
+  "grup": "",
+  "nama": "Pengamanan Jaringan"
+ },
+ {
+  "bidang": "Teknologi dan Informasi",
+  "kode": "TI.04.01",
+  "grup": "Standarisasi",
+  "nama": "Pedoman Standarisasi Teknologi dan Informasi"
+ },
+ {
+  "bidang": "Teknologi dan Informasi",
+  "kode": "TI.04.02",
+  "grup": "Standarisasi",
+  "nama": "Implementasi Aplikasi"
+ },
+ {
+  "bidang": "Teknologi dan Informasi",
+  "kode": "TI.04.03",
+  "grup": "Standarisasi",
+  "nama": "Implementasi Situs Internet, Portal Internet, dan Surat Elektronik"
+ },
+ {
+  "bidang": "Teknologi dan Informasi",
+  "kode": "TI.04.04",
+  "grup": "Standarisasi",
+  "nama": "Uji Coba Infrastruktur"
+ },
+ {
+  "bidang": "Teknologi dan Informasi",
+  "kode": "TI.05.01",
+  "grup": "Pengelolaan Sistem Teknologi Informasi",
+  "nama": "Pengelolaan Jaringan"
+ },
+ {
+  "bidang": "Teknologi dan Informasi",
+  "kode": "TI.05.02",
+  "grup": "Pengelolaan Sistem Teknologi Informasi",
+  "nama": "Pengelolaan Jaringan Sistem Informasi"
+ },
+ {
+  "bidang": "Teknologi dan Informasi",
+  "kode": "TI.05.03",
+  "grup": "Pengelolaan Sistem Teknologi Informasi",
+  "nama": "Pengelolaan Database"
+ },
+ {
+  "bidang": "Teknologi dan Informasi",
+  "kode": "TI.05.04",
+  "grup": "Pengelolaan Sistem Teknologi Informasi",
+  "nama": "Pengelolaan Situs Internet, Portal Internet, dan Surat Elektronik"
+ },
+ {
+  "bidang": "Teknologi dan Informasi",
+  "kode": "TI.05.05",
+  "grup": "Pengelolaan Sistem Teknologi Informasi",
+  "nama": "Pengelolaan Aplikasi"
+ },
+ {
+  "bidang": "Teknologi dan Informasi",
+  "kode": "TI.05.06",
+  "grup": "Pengelolaan Sistem Teknologi Informasi",
+  "nama": "Pengelolaan Alat Pendukung"
+ },
+ {
+  "bidang": "Teknologi dan Informasi",
+  "kode": "TI.06.01",
+  "grup": "Layanan Sistem Teknologi dan Informasi",
+  "nama": "Naskah Layanan Keluhan Layanan Pengadaan Secara Elektronik"
+ },
+ {
+  "bidang": "Teknologi dan Informasi",
+  "kode": "TI.06.02",
+  "grup": "Layanan Sistem Teknologi dan Informasi",
+  "nama": "Tindak Lanjut Keluhan"
+ },
+ {
+  "bidang": "Teknologi dan Informasi",
+  "kode": "TI.06.03",
+  "grup": "Layanan Sistem Teknologi dan Informasi",
+  "nama": "Monitoring/Pemantauan Layanan Keluhan tentang Perangkat Lunak/Perangkat Keras"
+ },
+ {
+  "bidang": "Teknologi dan Informasi",
+  "kode": "TI.06.04",
+  "grup": "Layanan Sistem Teknologi dan Informasi",
+  "nama": "Evaluasi Teknologi Informasi"
+ },
+ {
+  "bidang": "Teknologi dan Informasi",
+  "kode": "TI.07.01",
+  "grup": "Informasi dan Komunikasi Publik",
+  "nama": "Media Massa (cetak, elektronik, dan media sosial)"
+ },
+ {
+  "bidang": "Teknologi dan Informasi",
+  "kode": "TI.07.02",
+  "grup": "Informasi dan Komunikasi Publik",
+  "nama": "Sosialisasi dan Diseminasi"
+ },
+ {
+  "bidang": "Teknologi dan Informasi",
+  "kode": "TI.07.03",
+  "grup": "Informasi dan Komunikasi Publik",
+  "nama": "Pengelolaan Pejabat Pengelola Informasi dan Dokumentasi"
+ },
+ {
+  "bidang": "Teknologi dan Informasi",
+  "kode": "TI.07.04",
+  "grup": "Informasi dan Komunikasi Publik",
+  "nama": "Badan Koordinasi Hubungan Masyarakat"
+ },
+ {
+  "bidang": "Teknologi dan Informasi",
+  "kode": "TI.07.05",
+  "grup": "Informasi dan Komunikasi Publik",
+  "nama": "Peliputan"
+ },
+ {
+  "bidang": "Teknologi dan Informasi",
+  "kode": "TI.07.06",
+  "grup": "Informasi dan Komunikasi Publik",
+  "nama": "Konferensi Pers"
+ },
+ {
+  "bidang": "Teknologi dan Informasi",
+  "kode": "TI.07.07",
+  "grup": "Informasi dan Komunikasi Publik",
+  "nama": "Siaran Pers"
+ },
+ {
+  "bidang": "Teknologi dan Informasi",
+  "kode": "TI.08.01",
+  "grup": "Dokumentasi/Liputan Kegiatan Kedinasan",
+  "nama": "Dokumentasi/Liputan Kegiatan Kedinasan Menteri/Wakil Menteri dalam Berbagai Media"
+ },
+ {
+  "bidang": "Teknologi dan Informasi",
+  "kode": "TI.08.02",
+  "grup": "Dokumentasi/Liputan Kegiatan Kedinasan",
+  "nama": "Dokumentasi/Liputan Kegiatan Kedinasan Pejabat Tinggi Madya ke Bawah dalam Berbagai Media"
+ },
+ {
+  "bidang": "Teknologi dan Informasi",
+  "kode": "TI.08.03",
+  "grup": "Dokumentasi/Liputan Kegiatan Kedinasan",
+  "nama": "Rekapitulasi Pemberitaan"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.01",
+  "grup": "",
+  "nama": "Perumusan Kebijakan dan Standardisasi Pemasyarakatan"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.02.01",
+  "grup": "Pelayanan Pemasyarakatan",
+  "nama": "Registrasi Tahanan dan Anak"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.02.02",
+  "grup": "Pelayanan Pemasyarakatan",
+  "nama": "Registrasi Narapidana dan Anak Binaan"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.02.03",
+  "grup": "Pelayanan Pemasyarakatan",
+  "nama": "Registrasi Klien Pemasyarakatan"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.02.04",
+  "grup": "Pelayanan Pemasyarakatan",
+  "nama": "Registrasi Titipan"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.02.05",
+  "grup": "Pelayanan Pemasyarakatan",
+  "nama": "Administrasi Pelayanan Tahanan di Luar Rutan"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.02.06",
+  "grup": "Pelayanan Pemasyarakatan",
+  "nama": "Peminjaman/Bon Narapidana dan Anak Binaan"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.03.01",
+  "grup": "Program Asesmen dan Klasifikasi",
+  "nama": "Admisi Orientasi"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.03.02",
+  "grup": "Program Asesmen dan Klasifikasi",
+  "nama": "Asesmen dan Klasifikasi"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.04.01",
+  "grup": "Mutasi",
+  "nama": "Mutasi Tahanan dan Anak"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.04.02",
+  "grup": "Mutasi",
+  "nama": "Mutasi Narapidana dan Anak Binaan"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.04.03",
+  "grup": "Mutasi",
+  "nama": "Mutasi Klien Pemasyarakatan"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.05.01",
+  "grup": "Bimbingan Kemasyarakatan dan Pengentasan Anak",
+  "nama": "Layanan Kepribadian"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.05.02",
+  "grup": "Bimbingan Kemasyarakatan dan Pengentasan Anak",
+  "nama": "Layanan Kemandirian"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.05.03",
+  "grup": "Bimbingan Kemasyarakatan dan Pengentasan Anak",
+  "nama": "Layanan Pelindungan Hukum Tahanan dan Anak"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.05.04",
+  "grup": "Bimbingan Kemasyarakatan dan Pengentasan Anak",
+  "nama": "Pengeluaran Tahanan dan Anak"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.05.05",
+  "grup": "Bimbingan Kemasyarakatan dan Pengentasan Anak",
+  "nama": "Pertimbangan Pemasyarakatan Pelayanan Tahanan dan Anak"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.06.01",
+  "grup": "Pembinaan Narapidana dan Anak Binaan",
+  "nama": "Pembinaan Kepribadian"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.06.02",
+  "grup": "Pembinaan Narapidana dan Anak Binaan",
+  "nama": "Pembinaan Kemandirian"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.06.03",
+  "grup": "Pembinaan Narapidana dan Anak Binaan",
+  "nama": "Asimilasi dan Integrasi Narapidana dan Anak Binaan"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.06.04",
+  "grup": "Pembinaan Narapidana dan Anak Binaan",
+  "nama": "Pengeluaran Narapidana dan Anak Binaan"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.06.05",
+  "grup": "Pembinaan Narapidana dan Anak Binaan",
+  "nama": "Pertimbangan Pemasyarakatan Pembinaan Narapidana dan Anak Binaan"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.07.01",
+  "grup": "Pembimbingan Kemasyarakatan",
+  "nama": "Penelitian Kemasyarakatan"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.07.02",
+  "grup": "Pembimbingan Kemasyarakatan",
+  "nama": "Pendampingan Klien Pemasyarakatan dan Upaya Keadilan Restoratif Pemasyarakatan"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.07.03",
+  "grup": "Pembimbingan Kemasyarakatan",
+  "nama": "Pembimbingan Klien Pemasyarakatan"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.07.04",
+  "grup": "Pembimbingan Kemasyarakatan",
+  "nama": "Pengawasan Klien Pemasyarakatan"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.07.05",
+  "grup": "Pembimbingan Kemasyarakatan",
+  "nama": "Pertimbangan Pemasyarakatan Pembimbingan Klien Pemasyarakatan"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.08.01",
+  "grup": "Perawatan Kesehatan dan Rehabilitasi",
+  "nama": "Perawatan Kesehatan Dasar"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.08.02",
+  "grup": "Perawatan Kesehatan dan Rehabilitasi",
+  "nama": "Perawatan Kesehatan Lanjutan"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.08.03",
+  "grup": "Perawatan Kesehatan dan Rehabilitasi",
+  "nama": "Perawatan Kesehatan Khusus"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.08.04",
+  "grup": "Perawatan Kesehatan dan Rehabilitasi",
+  "nama": "Kebutuhan Dasar dan Kesehatan Lingkungan"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.09.01",
+  "grup": "Pengamanan dan Intelijen",
+  "nama": "Intelijen Pemasyarakatan"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.09.02",
+  "grup": "Pengamanan dan Intelijen",
+  "nama": "Pencegahan Gangguan Keamanan dan Pemeliharaan Keamanan"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.09.03",
+  "grup": "Pengamanan dan Intelijen",
+  "nama": "Penindakan dan Pemulihan"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.10.01",
+  "grup": "Kepatuhan Internal",
+  "nama": "Pencegahan dan Pengendalian"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.10.02",
+  "grup": "Kepatuhan Internal",
+  "nama": "Fasilitasi Advokasi dan Investigasi Internal"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.11.01",
+  "grup": "Pengelolaan Data dan Informasi Pemasyarakatan",
+  "nama": "Pengelolaan Data dan Informasi"
+ },
+ {
+  "bidang": "Pemasyarakatan (Teknis)",
+  "kode": "PK.11.02",
+  "grup": "Pengelolaan Data dan Informasi Pemasyarakatan",
+  "nama": "Pengelolaan Data dan Informasi Narapidana Tindak Pidana yang Mengancam Keamanan Negara, Tahanan Politik, Perdagangan Manusia, Terorisme, Korupsi, Tindak Pidana Kejahatan Hak Asasi Manusia Berat, dan Tindak Pidana dengan Putusan Hukuman Mati"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.01",
+  "grup": "",
+  "nama": "Perumusan Kebijakan dan Standardisasi Keimigrasian"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.02.01",
+  "grup": "Visa dan Dokumen Perjalanan",
+  "nama": "Dokumen Perjalanan Republik Indonesia"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.02.02",
+  "grup": "Visa dan Dokumen Perjalanan",
+  "nama": "Buku Paspor Habis Masa Berlaku, Gagal Cetak, dan Tidak Diambil"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.02.03",
+  "grup": "Visa dan Dokumen Perjalanan",
+  "nama": "Surat Pejalanan Laksana Paspor Warga Negara Asing"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.02.04",
+  "grup": "Visa dan Dokumen Perjalanan",
+  "nama": "Fasilitas Keimigrasian antara lain Asia Pacific Economic Corporation Business Travel Card dan Smart Card"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.02.05",
+  "grup": "Visa dan Dokumen Perjalanan",
+  "nama": "Persetujuan Visa"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.02.06",
+  "grup": "Visa dan Dokumen Perjalanan",
+  "nama": "Bebas Visa Kunjungan"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.02.07",
+  "grup": "Visa dan Dokumen Perjalanan",
+  "nama": "Rekomendasi untuk Mendapatkan Work and Holiday Visa"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.02.08",
+  "grup": "Visa dan Dokumen Perjalanan",
+  "nama": "Pengelolaan Dokumen Blangko Dokumen Perjalanan Republik Indonesia, Visa, dan Permohonan Dokumen Perjalanan Republik Indonesia"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.03.01",
+  "grup": "Izin Tinggal dan Status Keimigrasian",
+  "nama": "Izin Tinggal Kunjungan"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.03.02",
+  "grup": "Izin Tinggal dan Status Keimigrasian",
+  "nama": "Izin Tinggal Terbatas"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.03.03",
+  "grup": "Izin Tinggal dan Status Keimigrasian",
+  "nama": "Izin Tinggal Tetap"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.03.04",
+  "grup": "Izin Tinggal dan Status Keimigrasian",
+  "nama": "Izin Tinggal Peralihan"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.03.05",
+  "grup": "Izin Tinggal dan Status Keimigrasian",
+  "nama": "Alih Status (konversi) Izin Tinggal Termasuk Penolakannya"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.03.06",
+  "grup": "Izin Tinggal dan Status Keimigrasian",
+  "nama": "Pengajuan Permohonan Keterangan Keimigrasian: surat keterangan keimigrasian (SKIM)"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.03.07",
+  "grup": "Izin Tinggal dan Status Keimigrasian",
+  "nama": "Pengambilan Data Biometrik"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.03.08",
+  "grup": "Izin Tinggal dan Status Keimigrasian",
+  "nama": "Penelaahan Status Keimigrasian"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.03.09",
+  "grup": "Izin Tinggal dan Status Keimigrasian",
+  "nama": "Pengelolaan Dokumen Izin Tinggal Keimigrasian"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.03.10",
+  "grup": "Izin Tinggal dan Status Keimigrasian",
+  "nama": "Golden Visa"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.03.11",
+  "grup": "Izin Tinggal dan Status Keimigrasian",
+  "nama": "Diaspora"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.03.12",
+  "grup": "Izin Tinggal dan Status Keimigrasian",
+  "nama": "Permohonan Exit Permit Only"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.03.13",
+  "grup": "Izin Tinggal dan Status Keimigrasian",
+  "nama": "Permohonan Izin Masuk Kembali"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.03.14",
+  "grup": "Izin Tinggal dan Status Keimigrasian",
+  "nama": "Anak Berkewarganegaraan Ganda"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.04.01",
+  "grup": "Pengawasan dan Penindakan Keimigrasian",
+  "nama": "Penyelidikan"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.04.02",
+  "grup": "Pengawasan dan Penindakan Keimigrasian",
+  "nama": "Penyidikan Keimigrasian"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.04.03",
+  "grup": "Pengawasan dan Penindakan Keimigrasian",
+  "nama": "Pencegahan"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.04.04",
+  "grup": "Pengawasan dan Penindakan Keimigrasian",
+  "nama": "Pencegahan Seseorang yang Memiliki Kasus Berdampak Nasional dan Internasional (tokoh dan kasus)"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.04.05",
+  "grup": "Pengawasan dan Penindakan Keimigrasian",
+  "nama": "Penangkalan"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.04.06",
+  "grup": "Pengawasan dan Penindakan Keimigrasian",
+  "nama": "Penangkalan Seseorang yang Memiliki Kasus Berdampak Nasional dan Internasional"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.04.07",
+  "grup": "Pengawasan dan Penindakan Keimigrasian",
+  "nama": "Imigran Ilegal"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.04.08",
+  "grup": "Pengawasan dan Penindakan Keimigrasian",
+  "nama": "Pencabutan, Pembatalan, Penahanan Dokumen Perjalanan dan Dokumen Keimigrasian termasuk Siar Paspor yang Dibatalkan"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.04.09",
+  "grup": "Pengawasan dan Penindakan Keimigrasian",
+  "nama": "Pengawasan Terhadap Warga Negara Indonesia"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.04.10",
+  "grup": "Pengawasan dan Penindakan Keimigrasian",
+  "nama": "Pengawasan terhadap Warga Negara Asing"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.04.11",
+  "grup": "Pengawasan dan Penindakan Keimigrasian",
+  "nama": "Penanganan terhadap Pengungsi dari Luar Negeri"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.04.12",
+  "grup": "Pengawasan dan Penindakan Keimigrasian",
+  "nama": "Tindakan Administratif Keimigrasian"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.04.13",
+  "grup": "Pengawasan dan Penindakan Keimigrasian",
+  "nama": "Daftar Pencarian Orang"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.04.14",
+  "grup": "Pengawasan dan Penindakan Keimigrasian",
+  "nama": "Administrasi Pedentensian"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.05.01",
+  "grup": "Intelijen Keimigrasian",
+  "nama": "Penyelidikan dan Operasi Intelijen Keimigrasian"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.05.02",
+  "grup": "Intelijen Keimigrasian",
+  "nama": "Pengamanan Keimigrasian"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.05.03",
+  "grup": "Intelijen Keimigrasian",
+  "nama": "Laporan Hasil Kerja Sama Intelijen Keimigrasian"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.05.04",
+  "grup": "Intelijen Keimigrasian",
+  "nama": "Produk Intelijen Keimigrasian"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.06.01",
+  "grup": "Kerja Sama Keimigrasian dan Bina Perwakilan",
+  "nama": "Kerja Sama Antarlembaga (dalam negeri)"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.06.02",
+  "grup": "Kerja Sama Keimigrasian dan Bina Perwakilan",
+  "nama": "Kerja Sama Antarnegara"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.06.03",
+  "grup": "Kerja Sama Keimigrasian dan Bina Perwakilan",
+  "nama": "Kerja Sama dengan Organisasi Internasional"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.06.04",
+  "grup": "Kerja Sama Keimigrasian dan Bina Perwakilan",
+  "nama": "Pembinaan Perwakilan Republik Indonesia di Luar Negeri"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.07.01",
+  "grup": "Teknologi Informasi Keimigrasian",
+  "nama": "Lintas Informasi Internal termasuk Tukar Menukar Informasi dan Pelaporan Kegiatan Keimigrasian Pertukaran Informasi dengan Institusi di Luar Imigrasi"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.07.02",
+  "grup": "Teknologi Informasi Keimigrasian",
+  "nama": "Lintas Informasi Eksternal termasuk Pertukaran Informasi dengan Institusi di Luar Imigrasi"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.07.03",
+  "grup": "Teknologi Informasi Keimigrasian",
+  "nama": "Data Keimigrasian"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.07.04",
+  "grup": "Teknologi Informasi Keimigrasian",
+  "nama": "Permohonan Data Keimigrasian"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.07.05",
+  "grup": "Teknologi Informasi Keimigrasian",
+  "nama": "Data Permohonan Ditolak Sistem"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.08.01",
+  "grup": "Kepatuhan Internal",
+  "nama": "Pencegahan"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.08.02",
+  "grup": "Kepatuhan Internal",
+  "nama": "Pengendalian"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.08.03",
+  "grup": "Kepatuhan Internal",
+  "nama": "Advokasi"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.08.04",
+  "grup": "Kepatuhan Internal",
+  "nama": "Investigasi"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.08.05",
+  "grup": "Kepatuhan Internal",
+  "nama": "Tindak Lanjut atas Pemeriksaan Inspektorat Jenderal"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.08.06",
+  "grup": "Kepatuhan Internal",
+  "nama": "Monitoring dan Evaluasi"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.09.01",
+  "grup": "Tempat Pemeriksaan Imigrasi",
+  "nama": "Produk Tempat Pemeriksa Keimigrasian"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.09.02",
+  "grup": "Tempat Pemeriksaan Imigrasi",
+  "nama": "Monitoring dan Evaluasi Tempat Pemeriksaan"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.09.03",
+  "grup": "Tempat Pemeriksaan Imigrasi",
+  "nama": "Pembinaan Tempat Pemeriksaan Imigrasi"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.09.04",
+  "grup": "Tempat Pemeriksaan Imigrasi",
+  "nama": "Pengelolaan Tempat Pemeriksaan Imigrasi"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.09.05",
+  "grup": "Tempat Pemeriksaan Imigrasi",
+  "nama": "Pemeriksaan Imigrasi Laut"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.09.06",
+  "grup": "Tempat Pemeriksaan Imigrasi",
+  "nama": "Pemeriksaan Imigrasi Udara"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.09.07",
+  "grup": "Tempat Pemeriksaan Imigrasi",
+  "nama": "Pemeriksaan Imigrasi Darat"
+ },
+ {
+  "bidang": "Keimigrasian",
+  "kode": "GR.09.08",
+  "grup": "Tempat Pemeriksaan Imigrasi",
+  "nama": "Tanda Masuk dan Tanda Keluar"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Imigrasi dan Pemasyarakatan",
+  "kode": "SM.01.01",
+  "grup": "Standar dan Program Pengembangan Kompetensi",
+  "nama": "Standar Kompetensi"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Imigrasi dan Pemasyarakatan",
+  "kode": "SM.01.02",
+  "grup": "Standar dan Program Pengembangan Kompetensi",
+  "nama": "Program Pelatihan"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Imigrasi dan Pemasyarakatan",
+  "kode": "SM.02.01",
+  "grup": "Pengembangan Kompetensi",
+  "nama": "Perencanaan Program Pengembangan Kompetensi"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Imigrasi dan Pemasyarakatan",
+  "kode": "SM.02.02",
+  "grup": "Pengembangan Kompetensi",
+  "nama": "Penyelenggaraan Program Pengembangan Kompetensi (pelatihan dan bimbingan teknis)"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Imigrasi dan Pemasyarakatan",
+  "kode": "SM.02.03",
+  "grup": "Pengembangan Kompetensi",
+  "nama": "Evaluasi dan Pelaporan Program Pengembangan Kompetensi"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Imigrasi dan Pemasyarakatan",
+  "kode": "SM.02.04",
+  "grup": "Pengembangan Kompetensi",
+  "nama": "Penjaminan Mutu Program Pengembangan Kompetensi (akreditasi dan sertifikasi)"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Imigrasi dan Pemasyarakatan",
+  "kode": "SM.02.05",
+  "grup": "Pengembangan Kompetensi",
+  "nama": "Pangkalan Data Peserta Pengembangan Kompetensi"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Imigrasi dan Pemasyarakatan",
+  "kode": "SM.03.01",
+  "grup": "Penilaian Kompetensi",
+  "nama": "Perencanaan Program Penilaian Kompetensi"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Imigrasi dan Pemasyarakatan",
+  "kode": "SM.03.02",
+  "grup": "Penilaian Kompetensi",
+  "nama": "Pelaksanaan Program Penilaian Kompetensi"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Imigrasi dan Pemasyarakatan",
+  "kode": "SM.03.03",
+  "grup": "Penilaian Kompetensi",
+  "nama": "Evaluasi dan Pelaporan Program Penilaian Kompetensi"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Imigrasi dan Pemasyarakatan",
+  "kode": "SM.03.04",
+  "grup": "Penilaian Kompetensi",
+  "nama": "Penjaminan Mutu Program Penilaian Kompetensi"
+ },
+ {
+  "bidang": "Sumber Daya Manusia Imigrasi dan Pemasyarakatan",
+  "kode": "SM.03.05",
+  "grup": "Penilaian Kompetensi",
+  "nama": "Pangkalan Data Penilaian Kompetensi"
+ },
+ {
+  "bidang": "Pusat Strategi Kebijakan",
+  "kode": "PS.01.01",
+  "grup": "Kajian Kebijakan",
+  "nama": "Agenda Setting"
+ },
+ {
+  "bidang": "Pusat Strategi Kebijakan",
+  "kode": "PS.01.02",
+  "grup": "Kajian Kebijakan",
+  "nama": "Formulasi Kebijakan"
+ },
+ {
+  "bidang": "Pusat Strategi Kebijakan",
+  "kode": "PS.01.03",
+  "grup": "Kajian Kebijakan",
+  "nama": "Implementasi Kebijakan"
+ },
+ {
+  "bidang": "Pusat Strategi Kebijakan",
+  "kode": "PS.01.04",
+  "grup": "Kajian Kebijakan",
+  "nama": "Evaluasi Kebijakan"
+ },
+ {
+  "bidang": "Pusat Strategi Kebijakan",
+  "kode": "PS.02.01",
+  "grup": "Survei Kepuasan Masyarakat",
+  "nama": "Penggalian Data Survei"
+ },
+ {
+  "bidang": "Pusat Strategi Kebijakan",
+  "kode": "PS.02.02",
+  "grup": "Survei Kepuasan Masyarakat",
+  "nama": "Pelaporan dan Evaluasi"
  }
 ]

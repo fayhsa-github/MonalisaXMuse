@@ -30,7 +30,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION = v2.41 tepat satu',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.43';"));
+  && app.includes("const APP_VERSION = 'v2.44';"));
 cek('definisi v2.37 di arsip sesudah v2.36',
   arsip.indexOf('## Definisi v2.37') > arsip.indexOf('## Definisi v2.36'));
 cek('aturan hidup Operator Persuratan v2.37',
@@ -181,9 +181,9 @@ try {
     setOp.ok && setOp.json.peran_tambahan[0].label === 'Operator Persuratan',
     JSON.stringify(setOp.json));
   const bukuOp = await api(sv.base, op.cookie, 'GET', '/api/surat-keluar');
-  cek('operator: buku surat keluar terbuka + jenis awal Litmas',
+  cek('operator: buku surat keluar terbuka + klasifikasi awal PK.07.01',
     bukuOp.ok && bukuOp.json.jenis.length >= 200
-    && bukuOp.json.jenis[0].nama === 'Litmas'
+    && bukuOp.json.jenis[0].nama === 'Penelitian Kemasyarakatan'
     && bukuOp.json.jenis[0].kode === 'PK.07.01'
     && bukuOp.json.jenis[0].ber_tahun === 1,
     JSON.stringify(bukuOp.json.jenis));

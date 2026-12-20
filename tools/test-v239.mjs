@@ -31,16 +31,16 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION = v2.41 tepat satu',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.43';"));
+  && app.includes("const APP_VERSION = 'v2.44';"));
 cek('definisi v2.39 di arsip sesudah v2.38, sebelum Sebelum push',
   arsip.indexOf('## Definisi v2.39') > arsip.indexOf('## Definisi v2.38')
   && arsip.indexOf('## Definisi v2.39') < arsip.indexOf('## Sebelum push'));
 cek('aturan hidup AGENTS: klasifikasi perintah lengkap v2.39',
   agents.includes('TIDAK cuma') && agents.includes('(v2.39, keluhan Fayhsa)')
   && agents.includes('WP.10.PAS.8/<kode klasifikasi>/XXX'));
-cek('referensi klasifikasi 230 kode', refKlas.length === 230, String(refKlas.length));
+cek('referensi klasifikasi 387 kode', refKlas.length === 387, String(refKlas.length));
 cek('server seed klasifikasi ke buku PERINTAH tanpa tahun',
-  srv.includes("insJenis.run('PERINTAH', k.nama, k.kode, 0, k.bidang || null)")
+  srv.includes("seedJenis('PERINTAH', nama, k.kode, 0, k.bidang || null, k.grup || null)")
   && srv.includes("UPDATE jenis_surat SET ber_tahun=0 WHERE buku='PERINTAH'"));
 cek('UI kotak cari klasifikasi surat perintah',
   app.includes('id="spJenisCari"')
@@ -142,8 +142,8 @@ try {
   const buku = await api(sv.base, pk.cookie, 'GET', '/api/surat-perintah');
   cek('klasifikasi perintah >=200 termuat di buku surat perintah',
     buku.ok && buku.json.jenis.length >= 200, String(buku.json.jenis.length));
-  cek('bawaan pertama tetap Surat Perintah PK.07.01 tanpa tahun',
-    buku.json.jenis[0].nama === 'Surat Perintah'
+  cek('bawaan pertama tetap PK.07.01 Penelitian Kemasyarakatan tanpa tahun',
+    buku.json.jenis[0].nama === 'Penelitian Kemasyarakatan'
     && buku.json.jenis[0].kode === 'PK.07.01'
     && buku.json.jenis[0].ber_tahun === 0,
     JSON.stringify(buku.json.jenis[0]));

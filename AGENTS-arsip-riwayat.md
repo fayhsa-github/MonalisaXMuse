@@ -7942,6 +7942,32 @@ Jenis Surat menjadi Klasifikasi Surat dan kolom Jenis menjadi
 Klasifikasi. Format nomor, aturan urutan tanpa terlewat, dan fungsi
 tidak berubah. Uji test-v243 menyapu istilah lama tidak baku.
 
+## Definisi v2.44 — Kode klasifikasi dan jenis surat disesuaikan
+Fayhsa 20 Des 2026: "Kode klasifikasi dan jenisnya disesuaikan ya".
+db/ref-klasifikasi-surat.json diverifikasi baris demi baris terhadap
+PDF Lampiran II Permen Imipas 8/2026 (53 halaman, tabel Akses Arsip):
+387 kode klasifikasi resmi. Ekstrak lama 230 kode ternyata tidak
+lengkap — 159 kode hilang (termasuk seluruh bidang SM Sumber Daya
+Manusia Imigrasi dan Pemasyarakatan dan PS Pusat Strategi Kebijakan,
+PR.03, SA.12-SA.16, TI.02.01 yang kodenya terpotong di PDF, OT.04),
+75 nama dikoreksi (nama tertukar antarbaris, sisa subbutir, label
+rusak), 164 grup/bidang dikoreksi (OT resmi Organisasi dan Tata
+Laksana), dan 4 kode salah KS.03.01/KS.04.01/KS.05.01/KS.06.01 yang
+resmi KS.03/KS.04/KS.05/KS.06. PK.07 grup Pembimbingan
+Kemasyarakatan: 07.01 Penelitian Kemasyarakatan, 07.02 Pendampingan
+Klien Pemasyarakatan dan Upaya Keadilan Restoratif Pemasyarakatan,
+07.03 Pembimbingan Klien Pemasyarakatan, 07.04 Pengawasan Klien
+Pemasyarakatan, 07.05 Pertimbangan Pemasyarakatan Pembimbingan
+Klien Pemasyarakatan. Jenis Surat tetap Surat Perintah dan Surat
+Keluar, terpisah dari Klasifikasi di label dan data. Seed upgrade
+memperbarui nama/bidang/grup resmi di DB lama kedua buku (termasuk
+label lama Litmas/Surat Perintah pada PK.07.01) tanpa menghidupkan
+pilihan yang dinonaktifkan Admin dan tanpa menghapus baris; kode
+salah sisa seed lama dinonaktifkan, kode buatan Admin tidak
+disentuh. Kolom grup ditambah untuk pencarian. Format nomor dan
+urutan tanpa terlewat tidak berubah. Uji test-v244.
+
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

@@ -283,10 +283,12 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   pola penomoran; format Fayhsa yang berlaku. Buku Surat Keluar (nomor, tanggal surat, tanggal
   dicatat, perihal, tujuan, PIC, status) hanya operator/Admin.
   Surat Keluar bukan hanya teknis: SELURUH klasifikasi arsip
-  Lampiran II Permen Imipas 8/2026 (230 kode: PR Perencanaan,
-  KU Keuangan, OT Organisasi, SA SDM Aparatur/kepegawaian, PB
-  BMN, KS Kerja Sama, HK Hukum, UM Umum, PW Pengawasan, TI,
-  PK Pemasyarakatan teknis, GR Keimigrasian) ter-seed dari
+  Lampiran II Permen Imipas 8/2026 (387 kode terverifikasi v2.44:
+  PR Perencanaan, KU Keuangan, OT Organisasi dan Tata Laksana,
+  SA SDM Aparatur/kepegawaian, PB BMN, KS Kerja Sama, HK Hukum,
+  UM Umum, PW Pengawasan, TI, PK Pemasyarakatan teknis,
+  GR Keimigrasian, SM SDM Imigrasi dan Pemasyarakatan,
+  PS Pusat Strategi Kebijakan) ter-seed dari
   db/ref-klasifikasi-surat.json sebagai pilihan klasifikasi yang
   BISA DICARI (ketik kode/nama/bidang, mis. "keuangan",
   "kepegawaian", "UM.01"); nomor mengikuti kode terpilih
@@ -304,7 +306,7 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   dibuat, PIC), tiap user hanya melihat nomornya sendiri
   (server-side); nomor PK.07.01 mengisi draft sprint Litmas-nya
   bila masih kosong. Jenis/klasifikasi Surat Perintah TIDAK cuma
-  satu (v2.39, keluhan Fayhsa): seluruh 230 klasifikasi arsip
+  satu (v2.39, keluhan Fayhsa): seluruh klasifikasi arsip
   yang sama ter-seed idempoten ke buku PERINTAH sebagai pilihan
   yang bisa dicari (kode/nama/bidang), format selalu TANPA tahun
   WP.10.PAS.8/<kode klasifikasi>/XXX, urutan per klasifikasi
@@ -329,7 +331,7 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   klasifikasi kosong + tautan Litmas tanpa pilihan di DB lama):
   seed klasifikasi tidak boleh gugur satu blok — kegagalan
   indeks unik duplikat kode lama/kolom tidak membatalkan
-  pengisian 230 klasifikasi kedua buku; seed per (buku, kode),
+  pengisian klasifikasi kedua buku; seed per (buku, kode),
   label nama/bidang rusak diperbaiki dari referensi, aktif
   dimatikan Admin dihormati, daftar form satu kode satu pilihan
   berlabel tidak kosong, daftar kosong/pencarian tanpa hasil
@@ -339,7 +341,7 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   pertama /api/tugas); kosong = keterangan jujur, nomor tetap
   bisa diambil tanpa tautan. Validasi ambil nomor tertaut
   mengakui tautan episode yang sama. Cek live PC 20 Des 2026:
-  kedua instance sebenarnya 230 klasifikasi aktif tiap buku dan
+  kedua instance sebenarnya klasifikasi aktif tiap buku dan
   instance utama belum ada tugas Litmas PK — kosong di layar
   adalah cache/render lama + memang belum ada tugas; aset
   app.js/style.css ber-cap hash isi + no-store (v2.08/v2.09)
@@ -373,6 +375,23 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   Penelitian Kemasyarakatan, KU keuangan, dst) — label tidak
   boleh menyebut klasifikasi sebagai jenis atau sebaliknya.
   Format nomor, urutan tanpa terlewat, dan fungsi tidak berubah.
+  **Kode klasifikasi disesuaikan sumber resmi (v2.44, Fayhsa:
+  "Kode klasifikasi dan jenisnya disesuaikan ya")**:
+  db/ref-klasifikasi-surat.json diverifikasi baris demi baris
+  terhadap PDF Lampiran II Permen Imipas 8/2026 — 387 kode
+  (ekstrak lama 230 tidak lengkap: 159 kode hilang termasuk
+  bidang SM/PS, 75 nama dikoreksi, kode salah KS.03.01/04.01/
+  05.01/06.01 resmi KS.03/04/05/06). PK.07 grup Pembimbingan
+  Kemasyarakatan: 07.01 Penelitian Kemasyarakatan, 07.02
+  Pendampingan Klien + Keadilan Restoratif, 07.03 Pembimbingan
+  Klien, 07.04 Pengawasan Klien, 07.05 Pertimbangan
+  Pembimbingan Klien. Seed upgrade memperbarui nama/bidang/grup
+  resmi di DB lama (label 'Litmas'/'Surat Perintah' pada
+  PK.07.01 menjadi Penelitian Kemasyarakatan di kedua buku)
+  tanpa menghidupkan pilihan nonaktif Admin, tanpa menghapus
+  baris; kode salah sisa seed lama dinonaktifkan, kode buatan
+  Admin tidak disentuh. Jenis Surat tetap Surat Perintah /
+  Surat Keluar, terpisah dari Klasifikasi.
 - **Beranda PK tanpa Alur Proses Bisnis (v2.20)**: kartu
   "Alur Proses Bisnis — Pipeline Monitoring" tidak ditampilkan
   di dashboard user PK (peran persis `PK`, definisi dashboard

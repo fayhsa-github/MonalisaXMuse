@@ -20,7 +20,7 @@ const server = readFileSync('server.js', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('versi v2.43', app.includes("APP_VERSION = 'v2.43'"));
+cek('versi v2.44', app.includes("APP_VERSION = 'v2.44'"));
 cek('aturan hidup surat dinas di AGENTS', /v2\.43/.test(agents) && /surat dinas/.test(agents));
 cek('definisi v2.43 di arsip', /Definisi v2\.43/.test(arsip));
 
@@ -85,7 +85,7 @@ for (const lama of ["label: 'Buku Surat Keluar'", "label: 'Buku Surat Perintah'"
 cek('format nomor perintah tanpa tahun tetap',
   blokTampil.includes('/PK.07.01/nomor urut tanpa tahun'));
 
-// Sandbox boot: login tersaji v2.43
+// Sandbox boot: login tersaji v2.44
 const dir = mkdtempSync(path.join(tmpdir(), 'monalisa-v243-'));
 for (const f of ['server.js', 'hari-libur-skb-2026-2027.json']) cpSync(path.join(akar, f), path.join(dir, f));
 for (const d of ['lib', 'db', 'public']) cpSync(path.join(akar, d), path.join(dir, d), { recursive: true });
@@ -115,7 +115,7 @@ try {
   const m = html.match(/src="(app\.js[^"]*)"/);
   if (m) {
     const js = await (await fetch(base + '/' + m[1].replace(/^\//, ''))).text();
-    cek('aset tersaji v2.43', js.includes("APP_VERSION = 'v2.43'"));
+    cek('aset tersaji v2.44', js.includes("APP_VERSION = 'v2.44'"));
     cek('aset tersaji istilah resmi', js.includes('Buku Register Surat Perintah'));
   } else cek('aset app.js ditemukan', false);
 } finally { anak.kill('SIGKILL'); }
