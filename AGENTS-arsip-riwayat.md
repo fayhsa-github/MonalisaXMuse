@@ -7351,6 +7351,49 @@ dari data agregat Monalisa di PC.
   tanpa login — harus JSON angka saja, dan grafik
   landing page membaca angka yang sama dengan Beranda.
 
+## Definisi v2.27
+
+Perbaikan statistik publik sesudah live di PC Fayhsa
+20 Des 2026: endpoint menjawab angka klien benar
+(total 9749, Aktif 1827, Belum Aktif 1452, Berakhir
+4180, Bebas Murni 1016, Litmas tahun ini 828/selesai
+710) tetapi `layanan_berjalan` keenamnya 0 dan landing
+page pratinjau muse.ai menampilkan "Data layanan
+sedang tidak tersedia".
+
+- Penyebab nol layanan: v2.26 mengambil ringkasan
+  `layananTerpantauMonitoring`, yang menurut definisi
+  Monitoring v1.56 hanya menghitung episode bertugas
+  nyata non-historis (kedudukan `legacy_json`/
+  `no_register_lama` tersaring, wajib `tugas_pk`
+  tertaut). Data historis impor hampir semua tanpa
+  tugas tertaut, jadi 0 — benar untuk Monitoring,
+  menyesatkan untuk grafik publik. Bukan bug query.
+  `litmas.berjalan` 0 juga definisi Beranda: Litmas
+  pasif pra-2027 dianggap selesai turunan, belum ada
+  episode bertugas berjalan.
+- `layanan_berjalan` kini layanan aktif turunan dari
+  catatan layanannya: Pembimbingan = Aktif Bimbingan
+  partisi Beranda, Litmas = `litmasJalan` Beranda,
+  Pendampingan = hasil belum terisi, Pengawasan =
+  status Aktif + 5 langkah belum semua Selesai, Kerja
+  Sosial = jam selesai < total jam, After Care =
+  tanggal akhir belum lewat; klien arsip Berakhir
+  tidak dihitung. Tanpa ubah data/definisi permukaan
+  lain.
+- CORS endpoint ini dibuka origin mana pun (`*`)
+  khusus endpoint agregat publik tanpa login ini,
+  agar landing page elbar.my.id dan link pratinjau
+  muse.ai sama-sama bisa membaca. Endpoint lain
+  tetap butuh login, tanpa CORS longgar.
+- `APP_VERSION` v2.26 -> v2.27; kunci versi test lama
+  disesuaikan. Tanpa Playwright, tanpa dependensi/
+  skema baru. Uji: `node tools/test-v227.mjs` +
+  regresi v226. Cek sesudah pull+restart: kaki kartu
+  v2.27, grafik landing page terisi (Pembimbingan =
+  Aktif Bimbingan), Litmas berjalan bisa tetap 0
+  sampai ada episode bertugas berjalan.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

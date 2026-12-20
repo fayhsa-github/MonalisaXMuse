@@ -372,15 +372,22 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   duplikat). Data lama tidak diubah massal, impor CSV
   tidak diubah, hak akses tidak dilonggarkan.
 
-- **Statistik publik agregat (v2.26)**: `GET
+- **Statistik publik agregat (v2.27)**: `GET
   /api/publik/statistik` satu-satunya endpoint data tanpa
   login, khusus grafik landing page ELBAR. Hanya angka
-  total agregat (klien per status turunan, layanan
-  berjalan per jenis, Litmas berjalan + tahun berjalan)
-  dari definisi Beranda/Monitoring yang sama — tanpa
-  nama/NIP/nomor register/alamat/data pribadi apa pun.
-  CORS hanya `elbar.my.id`/`www.elbar.my.id`, cache 60
-  detik; hak akses endpoint lain tidak dilonggarkan.
+  total agregat (klien per status turunan, layanan aktif
+  turunan per jenis, Litmas berjalan + tahun berjalan)
+  — tanpa nama/NIP/nomor register/alamat/data pribadi
+  apa pun. Layanan aktif turunan dari catatan layanannya
+  (Pembimbingan = Aktif Bimbingan partisi, Litmas =
+  litmasJalan Beranda, Pendampingan hasil belum terisi,
+  Pengawasan Aktif + langkah belum tuntas, Kerja Sosial
+  jam belum penuh, After Care belum lewat; klien Berakhir
+  tidak dihitung), BUKAN ringkasan Monitoring bertugas
+  yang mengosongkan data historis. Karena agregat publik
+  tanpa login, CORS origin mana pun (`*`) khusus endpoint
+  ini saja, cache 60 detik; endpoint lain tetap butuh
+  login tanpa CORS longgar.
 
 ## Tampilan & loading
 

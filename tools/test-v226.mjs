@@ -1,8 +1,7 @@
-// Uji v2.26 — endpoint publik agregat GET /api/publik/statistik
+// Uji v2.27 — endpoint publik agregat GET /api/publik/statistik
 // untuk grafik landing page ELBAR: tanpa login, HANYA angka
 // total agregat (tanpa field pribadi), angka sama dengan
-// definisi Beranda (dashboard admin global), CORS terbatas
-// elbar.my.id/www, cache singkat, endpoint lain tetap login.
+// definisi Beranda (dashboard admin global), CORS origin mana pun khusus endpoint ini (v2.27), cache singkat, endpoint lain tetap login.
 // Tanpa Playwright; DB sandbox segar + restart di DB yang sama
 // (jalur start ulang/migrasi), data live tidak disentuh.
 // Jalankan dari root salinan uji: node tools/test-v226.mjs
@@ -29,14 +28,14 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION tepat satu definisi = v2.26',
+cek('APP_VERSION tepat satu definisi = v2.27',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.26';"));
-cek('definisi v2.26 di arsip sesudah v2.25, sebelum Sebelum push',
-  arsip.indexOf('## Definisi v2.26') > arsip.indexOf('## Definisi v2.25')
-  && arsip.indexOf('## Definisi v2.26') < arsip.indexOf('## Sebelum push'));
-cek('aturan hidup AGENTS: statistik publik agregat (v2.26)',
-  agents.includes('Statistik publik agregat (v2.26)')
+  && app.includes("const APP_VERSION = 'v2.27';"));
+cek('definisi v2.27 di arsip sesudah v2.25, sebelum Sebelum push',
+  arsip.indexOf('## Definisi v2.27') > arsip.indexOf('## Definisi v2.25')
+  && arsip.indexOf('## Definisi v2.27') < arsip.indexOf('## Sebelum push'));
+cek('aturan hidup AGENTS: statistik publik agregat (v2.27)',
+  agents.includes('Statistik publik agregat (v2.27)')
   && agents.includes('/api/publik/statistik'));
 cek('tanpa dependensi baru (9 dependensi existing)', Object.keys(pkg.dependencies).length === 9);
 cek('endpoint publik tanpa requireAuth, dashboard tetap requireAuth',
@@ -123,20 +122,20 @@ console.log('== Sandbox: endpoint publik vs Beranda ==');
       headers: { Origin: 'https://elbar.my.id' } });
     const publik = await rPublik.json().catch(() => null);
     cek('tanpa login: 200 JSON', rPublik.ok && publik && typeof publik === 'object', rPublik.status);
-    cek('CORS origin elbar.my.id diizinkan persis',
-      rPublik.headers.get('access-control-allow-origin') === 'https://elbar.my.id',
+    cek('CORS origin elbar.my.id diizinkan (*)',
+      rPublik.headers.get('access-control-allow-origin') === '*',
       rPublik.headers.get('access-control-allow-origin'));
     cek('cache publik singkat 60 detik',
       /public, max-age=60/.test(rPublik.headers.get('cache-control') || ''),
       rPublik.headers.get('cache-control'));
     const rWww = await fetch(sv.base + '/api/publik/statistik', {
       headers: { Origin: 'https://www.elbar.my.id' } });
-    cek('CORS origin www.elbar.my.id diizinkan persis',
-      rWww.headers.get('access-control-allow-origin') === 'https://www.elbar.my.id');
+    cek('CORS origin www.elbar.my.id diizinkan (*)',
+      rWww.headers.get('access-control-allow-origin') === '*');
     const rAsing = await fetch(sv.base + '/api/publik/statistik', {
       headers: { Origin: 'https://contoh-asing.example' } });
-    cek('CORS origin asing tidak diberi izin',
-      !rAsing.headers.get('access-control-allow-origin'),
+    cek('CORS origin asing/pratinjau diizinkan khusus endpoint ini (*)',
+      rAsing.headers.get('access-control-allow-origin') === '*',
       rAsing.headers.get('access-control-allow-origin'));
     const rOptions = await fetch(sv.base + '/api/publik/statistik', {
       method: 'OPTIONS', headers: { Origin: 'https://elbar.my.id' } });
@@ -191,7 +190,7 @@ console.log('== Sandbox: endpoint publik vs Beranda ==');
     cek('litmas selesai tahun ini <= total tahun ini',
       publik.litmas?.selesai_tahun_ini <= publik.litmas?.total_tahun_ini);
     const appSaji = await (await fetch(sv.base + '/app.js')).text();
-    cek('app.js tersaji v2.26', appSaji.includes("const APP_VERSION = 'v2.26';"));
+    cek('app.js tersaji v2.27', appSaji.includes("const APP_VERSION = 'v2.27';"));
     var totalSebelumRestart = publik.klien?.total;
   } finally { await sv.berhenti(); }
 

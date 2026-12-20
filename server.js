@@ -8524,54 +8524,82 @@ function litmasRincianScope(sc, tanpaArsipBerakhirIds = null) {
   return hasil;
 }
 
-// ---------- Statistik publik agregat (v2.26) ----------
+// ---------- Statistik publik agregat (v2.26, CORS + layanan v2.27) ----------
 // Satu-satunya endpoint tanpa login selain auth: HANYA angka
-// total agregat untuk grafik landing page ELBAR. Definisi sama
-// dengan Beranda (partisi ringkasPartisi global + litmasJalan)
-// dan Monitoring (layananTerpantauMonitoring global) — tidak
-// ada definisi hitung baru. Tanpa nama/NIP/nomor register/
-// alamat/data pribadi apa pun; endpoint lain tidak berubah.
-const ORIGIN_PUBLIK_V226 = new Set([
-  'https://elbar.my.id', 'https://www.elbar.my.id',
-  'http://elbar.my.id', 'http://www.elbar.my.id',
-]);
-function corsPublikV226(req, res) {
-  const origin = String(req.headers.origin || '');
-  if (ORIGIN_PUBLIK_V226.has(origin)) {
-    res.set('Access-Control-Allow-Origin', origin);
-    res.set('Vary', 'Origin');
-  }
+// total agregat untuk grafik landing page ELBAR. Tanpa nama/
+// NIP/nomor register/alamat/data pribadi apa pun; endpoint
+// lain tidak berubah. v2.27: data ini memang agregat publik
+// tanpa login, jadi CORS dibuka origin mana pun KHUSUS
+// endpoint ini (landing page elbar.my.id + link pratinjau
+// muse.ai sama-sama bisa membaca); endpoint lain tetap
+// tanpa CORS longgar dan tetap butuh login.
+function corsPublikV227(req, res) {
+  res.set('Access-Control-Allow-Origin', '*');
 }
-function kategoriLayananPublikV226(r) {
-  const jenis = String(r.jenis_layanan || '');
-  const program = String(r.program || '').toUpperCase();
-  if (program === 'KERJA_SOSIAL' || /kerja sosial/i.test(jenis)) return 'kerja_sosial';
-  if (program === 'AFTER_CARE' || /after care/i.test(jenis)) return 'after_care';
-  if (program === 'PENGAWASAN' || /^pengawasan/i.test(jenis)) return 'pengawasan';
-  if (program === 'PENDAMPINGAN' || /^pendampingan/i.test(jenis)) return 'pendampingan';
-  if (/^litmas/i.test(jenis) || r.litmas_id) return 'litmas';
-  if (/^pembimbingan/i.test(jenis) || PROGRAM_PEMBIMBINGAN_SET.has(program)) return 'pembimbingan';
-  return null;
+// v2.27 — layanan berjalan publik = layanan AKTIF turunan dari
+// catatan layanannya sendiri, bukan ringkasan Monitoring:
+// Monitoring (v1.56) hanya menghitung episode bertugas nyata
+// non-historis (legacy_json/no_register_lama tersaring +
+// wajib tugas_pk tertaut), sehingga data historis impor
+// menghasilkan 0 semua walau klien Aktif Bimbingan ribuan —
+// benar untuk Monitoring, menyesatkan untuk grafik publik.
+// Definisi turunan per jenis memakai aturan existing:
+// Pembimbingan = Aktif Bimbingan partisi Beranda; Litmas =
+// litmasJalan Beranda (Litmas pasif pra-2027 dianggap selesai,
+// jadi bisa 0 sampai episode bertugas berjalan ada);
+// Pendampingan = hasil belum terisi (turunan existing);
+// Pengawasan = status Aktif Beranda + 5 langkah belum semua
+// Selesai (turunan Monitoring); Kerja Sosial = jam selesai
+// belum mencapai total jam (turunan Monitoring); After Care =
+// tanggal akhir belum lewat (turunan Monitoring). Klien arsip
+// Berakhir tidak dihitung (seperti pengawasanAktif Beranda).
+function layananAktifPublikV227(ringkas, barisPartisi, litmasBerjalan) {
+  const idBerakhir = new Set(barisPartisi.filter(r => r.berakhir).map(r => String(Number(r.id))));
+  const hitung = (sql) => {
+    try {
+      return db.prepare(sql).all()
+        .filter(r => !idBerakhir.has(String(Number(r.klien_id)))).length;
+    } catch (e) { return 0; } // tabel/kolom belum ada di DB sangat lama
+  };
+  return {
+    litmas: litmasBerjalan,
+    pendampingan: hitung(`SELECT pd.klien_id FROM pendampingan pd
+      JOIN klien k ON k.id = CAST(pd.klien_id AS INTEGER)
+      WHERE pd.arsip_pada IS NULL AND k.arsip_pada IS NULL
+        AND (pd.hasil IS NULL OR TRIM(pd.hasil) = '')`),
+    pembimbingan: ringkas.aktif,
+    kerja_sosial: hitung(`SELECT ks.klien_id FROM kerja_sosial ks
+      JOIN klien k ON k.id = CAST(ks.klien_id AS INTEGER)
+      WHERE k.arsip_pada IS NULL AND COALESCE(ks.status, '') <> 'Selesai'
+        AND COALESCE(ks.jam_selesai, 0) < ks.total_jam`),
+    after_care: hitung(`SELECT ac.klien_id FROM after_care ac
+      JOIN klien k ON k.id = CAST(ac.klien_id AS INTEGER)
+      WHERE k.arsip_pada IS NULL
+        AND (ac.tgl_akhir IS NULL OR TRIM(ac.tgl_akhir) = ''
+          OR ac.tgl_akhir >= date('now', 'localtime'))`),
+    pengawasan: hitung(`SELECT p.klien_id FROM pengawasan p
+      JOIN klien k ON k.id = CAST(p.klien_id AS INTEGER)
+      WHERE k.arsip_pada IS NULL AND p.status = 'Aktif'
+        AND NOT (p.langkah_persiapan = 'Selesai' AND p.langkah_lapangan = 'Selesai'
+          AND p.langkah_pencatatan = 'Selesai' AND p.langkah_pelaporan = 'Selesai'
+          AND p.langkah_monitoring = 'Selesai')`),
+  };
 }
 app.options('/api/publik/statistik', (req, res) => {
-  corsPublikV226(req, res);
+  corsPublikV227(req, res);
   res.set('Access-Control-Allow-Methods', 'GET, OPTIONS');
   res.status(204).end();
 });
 app.get('/api/publik/statistik', (req, res) => {
-  corsPublikV226(req, res);
+  corsPublikV227(req, res);
   res.set('Cache-Control', 'public, max-age=60');
   const scopeGlobal = { where: 'k.arsip_pada IS NULL', params: [] };
-  const ringkas = ringkasPartisi(barisPartisiKlien(scopeGlobal));
-  const layanan = { litmas: 0, pendampingan: 0, pembimbingan: 0, kerja_sosial: 0, after_care: 0, pengawasan: 0 };
-  const perJenisMonitoring = layananTerpantauMonitoring({ peran: 'ADMIN_TU' }).ringkasan.perJenis;
-  for (const [jenis, r] of Object.entries(perJenisMonitoring)) {
-    const kat = kategoriLayananPublikV226({ jenis_layanan: jenis });
-    if (kat) layanan[kat] += (r.berjalan || 0) + (r.menunggu || 0);
-  }
+  const barisPartisiPublik = barisPartisiKlien(scopeGlobal);
+  const ringkas = ringkasPartisi(barisPartisiPublik);
   const litmasBerjalan = db.prepare(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE (l.status IN ('Masuk','Diproses')
     OR (l.status='Selesai' AND ${litmasPunyaTugasSQL('l.id')}
       AND NOT ${laporanFinalTeruploadSQL('l.id')})) AND NOT ${LITMAS_LALU_SQL} AND l.arsip_pada IS NULL AND ${scopeGlobal.where}`).get().c;
+  const layanan = layananAktifPublikV227(ringkas, barisPartisiPublik, litmasBerjalan);
   const tahun = Number(db.prepare("SELECT strftime('%Y','now','localtime') t").get().t);
   const litmasTahunIni = db.prepare(`SELECT l.id, l.status FROM litmas l JOIN klien k ON k.id=l.klien_id
     WHERE l.arsip_pada IS NULL AND ${scopeGlobal.where} AND ${tahunLitmasSQL('l')} = ?`).all(tahun);
