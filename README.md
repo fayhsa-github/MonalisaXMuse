@@ -56,12 +56,22 @@ Akun awal (wajib ganti password saat login pertama):
 |---|---|---|
 | `admin` | `admin123` | Admin TU |
 | `kepala` | `kepala123` | Kepala Bapas |
-| `kasi_bkd` | `kasi123` | Kasi BKD |
-| `kasubsi_reg` | `reg123` | Kasubsi Registrasi Dewasa |
+| `kasi_bkd` | `kasi123` | Kasi Bimbingan Klien Dewasa (BKD) (CONTOH) |
+| `kasi_bka` | `kasi123` | Kasi Bimbingan Klien Anak (BKA) (CONTOH) |
+| `kasubsi_reg` | `reg123` | Kasubsi Registrasi Dewasa (CONTOH) |
+| `kasubsi_reg_anak` | `reg123` | Kasubsi Registrasi Anak (CONTOH) |
+| `kasubsi_bimkemas_anak` | `bimkemas123` | Kasubsi Bimbingan Kemasyarakatan Anak (CONTOH) |
+| `kasubsi_bimkemas_dewasa` | `bimkemas123` | Kasubsi Bimbingan Kemasyarakatan Dewasa (CONTOH) + tugas tambahan Operator TPP |
+| `kasubsi_bimker_anak` | `bimker123` | Kasubsi Bimbingan Kerja Anak (CONTOH) |
+| `kasubsi_bimker_dewasa` | `bimker123` | Kasubsi Bimbingan Kerja Dewasa (CONTOH) |
 | `fayhsa` | `fayhsa123` | PK (Fayhsa) |
-| `pk_contoh` | `pk123` | PK Contoh |
+| `pk_contoh` | `pk123` | PK Contoh (CONTOH) + tugas tambahan Kasubsi Registrasi Anak |
 
 > ⚠️ Segera ganti semua password awal setelah instalasi, terutama `admin`.
+> Akun contoh struktur pejabat/peran tambahan (v2.35) di database yang sudah
+> berjalan ditambahkan sekali dalam keadaan **nonaktif** (di luar Mode
+> Simulasi) — aktifkan dari Manajemen User bila mau login sebagai contoh,
+> lalu ganti passwordnya.
 > Sejak v1.13 login memakai **NIP** — akun awal di atas belum punya NIP, jadi login
 > sementara masih memakai Username di atas (fallback masa transisi) sampai Admin TU
 > mengisi NIP tiap pegawai di Manajemen User. User baru wajib punya NIP.

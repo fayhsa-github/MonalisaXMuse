@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.34';
+const APP_VERSION = 'v2.35';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -1424,6 +1424,7 @@ function renderProfilModal() {
       <dt>Nama</dt><dd><b>${esc(m.nama || '-')}</b></dd>
       <dt>NIP</dt><dd>${esc(m.nip || '-')}</dd>
       <dt>Peran</dt><dd>${esc(m.peran_label || m.peran || '-')}</dd>
+      ${tugasTambahanLabel(m) ? `<dt>Tugas tambahan</dt><dd>${esc(tugasTambahanLabel(m))}</dd>` : ''}
       ${m.peran === 'PK' ? '' : `<dt>Seksi</dt><dd>${esc(seksiLabel(m.seksi) || '-')}</dd>`}
       ${m.jabatan_fungsional_label && m.jabatan_fungsional_label !== m.jabatan ? `<dt>Jabatan fungsional</dt><dd>${esc(m.jabatan_fungsional_label)}</dd>` : ''}
       ${m.pangkat_golongan ? `<dt>Pangkat/Golongan</dt><dd>${esc(m.pangkat_golongan)}</dd>` : ''}
@@ -1914,7 +1915,18 @@ async function submitProfilPw() {
     $('#mProfilPwLama').value = ''; $('#mProfilPwBaru').value = ''; $('#mProfilPwBaru2').value = '';
   } catch (e) { msg.innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; }
 }
-function can(roles) { return ME && roles.includes(ME.peran); }
+// v2.35 — peran tambahan (membantu tugas Kasubsi/Operator TPP)
+// ikut menentukan menu/tombol; gerbang server tetap penentu.
+function peranTambahanSaya() { return (ME && ME.peran_tambahan) || []; }
+function punyaPeranTambahan(peran) { return peranTambahanSaya().some(t => t.peran === peran); }
+function tugasTambahanLabel(u) {
+  const daftar = (u && u.peran_tambahan) || [];
+  return daftar.length ? daftar.map(t => t.label).join(', ') : '';
+}
+function can(roles) {
+  return !!ME && (roles.includes(ME.peran)
+    || peranTambahanSaya().some(t => roles.includes(t.peran)));
+}
 /* ---------- Hak Akses v1.7 (matriks dari server) ---------- */
 // HAK = flag per modul untuk peran user yang login ({modul: {lihat,buat,ubah,hapus}}).
 // null = belum dimuat/gagal dimuat → pakai daftar peran hardcode lama (fallback).
@@ -1978,7 +1990,7 @@ function punyaFungsiKode(kode) { return fungsiSayaList().some(f => f.kode === ko
 // Litmas — Litmas lahir dari wizard registrasi (assign layanan +
 // penunjukan PK). Gerbang API tetap penentu di server.
 function bisaBagianRegistrasi() {
-  return ['ADMIN_TU', 'KASUBSI_REGISTRASI'].includes((ME || {}).peran) || punyaFungsiKode('OPERATOR_REGISTRASI');
+  return can(['ADMIN_TU', 'KASUBSI_REGISTRASI']) || punyaFungsiKode('OPERATOR_REGISTRASI');
 }
 function bisaBuatLitmas() { return bisaBagianRegistrasi(); }
 // v1.95+v1.97 — pengakhiran satu pintu "Akhiri Pembimbingan":
@@ -2003,9 +2015,9 @@ function bisaPengakhiranUI(k) {
 // Registrasi lihat saja, PK tanpa menu (server tetap penentu).
 // Pilihan dropdown form tetap tersedia untuk semua user.
 function bisaLihatReferensi() {
-  return !!ME && (['ADMIN_TU', 'KEPALA', 'KASI', 'KASUBSI_REGISTRASI',
-    'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'].includes(ME.peran)
-    || punyaFungsiKode('OPERATOR_REGISTRASI'));
+  return can(['ADMIN_TU', 'KEPALA', 'KASI', 'KASUBSI_REGISTRASI',
+    'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'])
+    || punyaFungsiKode('OPERATOR_REGISTRASI');
 }
 function bisaKelolaReferensi() { return !!ME && ME.peran === 'ADMIN_TU'; }
 // v1.65 — Tugas Saya khusus PK (Fayhsa 15 Des 2026 18:55 WIB):
@@ -2014,9 +2026,9 @@ function bisaKelolaReferensi() { return !!ME && ME.peran === 'ADMIN_TU'; }
 // non-PK walau matriks lama masih memberi lihat.
 function bisaTugasSaya() { return !!ME && ME.peran === 'PK'; }
 function bisaLihatPkKosong() {
-  return !!ME && (['ADMIN_TU', 'KEPALA', 'KASI', 'KASUBSI_REGISTRASI',
-    'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'].includes(ME.peran)
-    || punyaFungsiKode('OPERATOR_REGISTRASI'));
+  return can(['ADMIN_TU', 'KEPALA', 'KASI', 'KASUBSI_REGISTRASI',
+    'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'])
+    || punyaFungsiKode('OPERATOR_REGISTRASI');
 }
 // v1.29+v1.47 — tambah manual Pendampingan hanya Bagian Registrasi dan Admin TU.
 function bisaBuatPendampingan() { return bisaBagianRegistrasi(); }
@@ -2400,7 +2412,8 @@ async function start(dariLogin) {
   const bannerSim = document.getElementById('modeSimulasiBanner');
   if (bannerSim) bannerSim.classList.toggle('hidden', !modeSimulasi());
   $('#userInfo').textContent = ME.nama;
-  $('#userRole').textContent = ME.peran === 'PK' ? (ME.jabatan_fungsional_label || ME.peran_label) : (['KASI','KASUBSI_REGISTRASI','KASUBSI_BIMKEMAS','KASUBSI_BIMKER'].includes(ME.peran) ? ME.peran_label : ME.peran_label + ' • ' + seksiLabel(ME.seksi));
+  $('#userRole').textContent = (ME.peran === 'PK' ? (ME.jabatan_fungsional_label || ME.peran_label) : (['KASI','KASUBSI_REGISTRASI','KASUBSI_BIMKEMAS','KASUBSI_BIMKER'].includes(ME.peran) ? ME.peran_label : ME.peran_label + ' • ' + seksiLabel(ME.seksi)))
+    + (tugasTambahanLabel(ME) ? ' • Tugas tambahan: ' + tugasTambahanLabel(ME) : '');
   $('#topUser').textContent = ME.nama;
   pasangAvatarSaya(); // v1.64 foto profil / inisial di sidebar + topbar
   // v1.7 — matriks hak akses dimuat dulu supaya menu dirender sesuai hak user.
@@ -6600,11 +6613,12 @@ function renderUsersList() {
     <td>${u.pangkat_golongan ? esc(u.pangkat_golongan) : '<span class="muted">—</span>'}</td>
     <td>${u.jabatan ? esc(u.jabatan) : '<span class="muted">—</span>'}</td>
     <td>${u.bagian ? esc(u.bagian) : '<span class="muted">—</span>'}</td>
-    <td>${peranBadge(u)}</td><td><div class="info-chips" style="margin-top:0">${(u.fungsi || []).map(fungsiChipHTML).join('') || '<span class="muted small">—</span>'}</div></td><td>${u.peran === 'PK' ? '<span class="muted">—</span>' : esc(seksiLabel(u.seksi))}</td>
+    <td>${peranBadge(u)}${tugasTambahanLabel(u) ? `<div class="meta" style="margin-top:4px">Tugas tambahan: ${esc(tugasTambahanLabel(u))}</div>` : ''}</td><td><div class="info-chips" style="margin-top:0">${(u.fungsi || []).map(fungsiChipHTML).join('') || '<span class="muted small">—</span>'}</div></td><td>${u.peran === 'PK' ? '<span class="muted">—</span>' : esc(seksiLabel(u.seksi))}</td>
     <td>${u.aktif ? '<span class="badge"><span class="dot"></span>Aktif</span>' : '<span class="badge danger">Nonaktif</span>'} ${u.must_change_password ? '<span class="badge warn">Wajib ganti password</span>' : ''}</td>
     ${bisaUbah ? `<td style="white-space:nowrap">
       <button class="ghost sm" onclick="openUserEditor(${u.id})">Ubah</button>
       ${can(['ADMIN_TU']) ? `<button class="ghost sm" onclick="openAturFungsiModal(${u.id})">Atur Fungsi Tugas</button>` : ''}
+      ${ME && ME.peran === 'ADMIN_TU' ? `<button class="ghost sm" onclick="openAturPeranTambahanModal(${u.id})">Atur Peran Tambahan</button>` : ''}
       <button class="ghost sm" onclick="openResetPwModal(${u.id},'${esc(u.username)}')">Reset password</button>
       ${u.id === saya ? '' : `<button class="${u.aktif ? 'danger' : 'primary'} sm" onclick="askToggleAktif(${u.id}, ${u.aktif ? 0 : 1}, '${esc(u.nama)}')">${u.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>`}
     </td>` : ''}</tr>`).join('')}
@@ -6651,7 +6665,7 @@ function userFormModalHTML(u) {
     <label style="margin-top:10px">Peran (Hak Akses menu) <span class="req">*</span></label>
     <div class="role-grid">${Object.entries(PERAN_INFO).map(([k, x]) => `<label class="role-card${kunciPeran ? ' disabled' : ''}"><input type="radio" name="uPeran" value="${k}" ${peranAwal === k ? 'checked' : ''} ${kunciPeran ? 'disabled' : ''}><b>${x.label}</b><span>${x.desc}</span></label>`).join('')}</div>
     ${kunciPeran ? '<p class="hint">Peran dan status tidak bisa diubah di sini: ' + (saya ? 'ini akun Anda sendiri.' : 'ini satu-satunya Admin TU aktif — tambah Admin TU lain dulu.') + '</p>' : ''}
-    <p class="hint">Peran menentukan Hak Akses menu. Fungsi Tugas (tugas tambahan per user) diatur terpisah lewat tombol Atur Fungsi Tugas.</p>`;
+    <p class="hint">Peran menentukan Hak Akses menu. Pegawai yang membantu tugas Kasubsi bisa diberi Peran Tambahan lewat tombol Atur Peran Tambahan; Fungsi Tugas diatur terpisah lewat tombol Atur Fungsi Tugas.</p>`;
 }
 function openUserFormModal(id) {
   if (!userBisaUbah()) { toast('Hanya Admin TU yang bisa mengelola user.', 'err'); return; }
@@ -6716,6 +6730,39 @@ async function submitResetPw(id) {
   if (pw !== pw2) { toast('Password baru dan ulangannya tidak sama.', 'err'); return; }
   try { await api('/api/users/' + id + '/reset-password', { method: 'POST', body: JSON.stringify({ password: pw }) }); closeModal(); toast('Password berhasil direset.'); }
   catch (e) { toast(e.message, 'err'); }
+}
+
+/* ---------- Peran Tambahan v2.35 (hanya Admin TU) ---------- */
+// Pegawai siapa pun yang membantu tugas masing-masing Kasubsi
+// bisa di-set peran tambahannya selain tugas utama. Pilihan
+// hanya peran pembantu Kasubsi Anak/Dewasa + Operator TPP.
+const PILIHAN_PERAN_TAMBAHAN = [
+  { peran: 'KASUBSI_REGISTRASI', seksi: 'BKA', label: 'Kasubsi Registrasi Anak' },
+  { peran: 'KASUBSI_REGISTRASI', seksi: 'BKD', label: 'Kasubsi Registrasi Dewasa' },
+  { peran: 'KASUBSI_BIMKEMAS', seksi: 'BKA', label: 'Kasubsi Bimbingan Kemasyarakatan Anak' },
+  { peran: 'KASUBSI_BIMKEMAS', seksi: 'BKD', label: 'Kasubsi Bimbingan Kemasyarakatan Dewasa' },
+  { peran: 'KASUBSI_BIMKER', seksi: 'BKA', label: 'Kasubsi Bimbingan Kerja Anak' },
+  { peran: 'KASUBSI_BIMKER', seksi: 'BKD', label: 'Kasubsi Bimbingan Kerja Dewasa' },
+  { peran: 'OPERATOR_TPP', seksi: 'UMUM', label: 'Operator TPP' },
+];
+function openAturPeranTambahanModal(id) {
+  if (!ME || ME.peran !== 'ADMIN_TU') { toast('Hanya Admin TU yang bisa mengatur peran tambahan.', 'err'); return; }
+  const u = USERS_ALL.find(x => x.id === id);
+  if (!u) { toast('User tidak ditemukan.', 'err'); return; }
+  const dipegang = new Set((u.peran_tambahan || []).map(t => t.peran + '|' + t.seksi));
+  openModal('Atur Peran Tambahan — ' + u.nama,
+    `<p class="muted" style="margin-top:0">Tugas utama: <b>${esc(u.peran_label || u.peran)}</b>. Centang tugas tambahan untuk membantu Kasubsi/Operator TPP — hak aksesnya jadi gabungan. Admin TU, Kepala, Kasi, dan PK tidak bisa jadi peran tambahan.</p>
+    <div class="role-grid">${PILIHAN_PERAN_TAMBAHAN.map(p => `<label class="role-card"><input type="checkbox" data-peran-tambahan="${p.peran}|${p.seksi}" ${dipegang.has(p.peran + '|' + p.seksi) ? 'checked' : ''}><b>${p.label}</b><span>Membantu tugas ${p.label}</span></label>`).join('')}</div>`,
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="simpanPeranTambahan(${u.id})">Simpan Peran Tambahan</button>`);
+}
+async function simpanPeranTambahan(id) {
+  const daftar = [...document.querySelectorAll('input[data-peran-tambahan]:checked')]
+    .map(el => { const [peran, seksi] = el.dataset.peranTambahan.split('|'); return { peran, seksi }; });
+  try {
+    await api('/api/users/' + id + '/peran-tambahan', { method: 'PUT', body: JSON.stringify({ peran_tambahan: daftar }) });
+    toast('Peran tambahan diperbarui.');
+    closeModal(); show('users');
+  } catch (e) { toast(e.message, 'err'); }
 }
 
 /* ---------- Hak Akses (v1.7 — hanya Admin TU) ---------- */

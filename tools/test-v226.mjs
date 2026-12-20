@@ -30,7 +30,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.27',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.34';"));
+  && app.includes("const APP_VERSION = 'v2.35';"));
 cek('definisi v2.27 di arsip sesudah v2.25, sebelum Sebelum push',
   arsip.indexOf('## Definisi v2.27') > arsip.indexOf('## Definisi v2.25')
   && arsip.indexOf('## Definisi v2.27') < arsip.indexOf('## Sebelum push'));
@@ -190,7 +190,7 @@ console.log('== Sandbox: endpoint publik vs Beranda ==');
     cek('litmas selesai tahun ini <= total tahun ini',
       publik.litmas?.selesai_tahun_ini <= publik.litmas?.total_tahun_ini);
     const appSaji = await (await fetch(sv.base + '/app.js')).text();
-    cek('app.js tersaji v2.27', appSaji.includes("const APP_VERSION = 'v2.34';"));
+    cek('app.js tersaji v2.27', appSaji.includes("const APP_VERSION = 'v2.35';"));
     var totalSebelumRestart = publik.klien?.total;
   } finally { await sv.berhenti(); }
 

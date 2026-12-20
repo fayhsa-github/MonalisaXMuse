@@ -222,6 +222,35 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   `users.seksi` pada PK adalah riwayat: tidak ditampilkan,
   tidak dipakai menyaring/membatasi PK, akun PK baru/diubah
   tersimpan UMUM.
+- **Peran Tambahan pembantu Kasubsi (v2.35)**: pegawai siapa
+  pun yang membantu tugas masing-masing Kasubsi bisa di-set
+  peran tambahannya selain tugas utama — hanya ADMIN_TU yang
+  mengatur (Manajemen User → Atur Peran Tambahan), 0..n per
+  user, pilihan hanya Kasubsi Registrasi/Bimbingan
+  Kemasyarakatan/Bimbingan Kerja Anak/Dewasa (label v2.34) +
+  Operator TPP. Hak akses = gabungan peran utama + tambahan
+  ditegakkan server (matriks, gerbang Registrasi/Referensi/
+  Sidang/pengakhiran/pengawasan, scope klien seksi yang
+  dibantu, menu tampil sesuai gabungan); header/Profil/
+  Manajemen User menampilkan "Tugas tambahan: ...".
+  Batasan keras: peran tambahan TIDAK PERNAH Admin TU,
+  Kepala, Kasi, atau PK — Kelola Kritik & Saran, kelola
+  user/hak akses tetap hanya Admin TU utama, PK tidak bisa
+  membuka akun Admin, anev tetap tidak memeriksa sendiri,
+  penulis Litmas tetap tidak mencatat keputusan TPP
+  kliennya. Perubahan tercatat audit (modul Peran Tambahan).
+  User CONTOH struktur pejabat + peran tambahan (tambahan
+  v2.35): seed segar berisi Kasi BKA/BKD + keenam Kasubsi
+  Anak/Dewasa berlabel jelas, PK Contoh bertugas tambahan
+  Kasubsi Registrasi Anak, Kasubsi Bimbingan Kemasyarakatan
+  Dewasa contoh bertugas tambahan Operator TPP (nama
+  bertanda (CONTOH), tanpa NIP karangan, password pola akun
+  contoh existing wajib ganti). DB existing: yang kurang
+  ditambah SEKALI (penanda pengaturan, username belum ada
+  saja, user asli tidak ditimpa) dalam keadaan nonaktif di
+  luar Mode Simulasi — Admin TU mengaktifkan bila mau login
+  contoh; contoh yang diubah/dihapus Admin tidak dihidupkan
+  lagi oleh seed.
 - **Beranda PK tanpa Alur Proses Bisnis (v2.20)**: kartu
   "Alur Proses Bisnis — Pipeline Monitoring" tidak ditampilkan
   di dashboard user PK (peran persis `PK`, definisi dashboard

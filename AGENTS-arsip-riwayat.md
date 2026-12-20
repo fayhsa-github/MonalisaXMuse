@@ -7666,6 +7666,59 @@ pull+restart: kaki kartu v2.34, akun Kasubsi/Kasi
 menampilkan label Anak/Dewasa sesuai seksinya di header
 dan Manajemen User.
 
+## Definisi v2.35 — Peran Tambahan pembantu Kasubsi
+Aturan Fayhsa 20 Des 2026: pegawai siapa pun yang membantu
+tugas masing-masing Kasubsi bisa di-set perannya selain
+tugas utamanya. Setiap user punya peran utama + peran
+tambahan 0..n (tabel `user_peran_tambahan` idempoten, data
+lama utuh) yang diatur hanya ADMIN_TU di Manajemen User
+(tombol Atur Peran Tambahan, pilihan Kasubsi Registrasi/
+Bimbingan Kemasyarakatan/Bimbingan Kerja Anak/Dewasa +
+Operator TPP, label v2.34). Hak akses gabungan peran utama
++ tambahan ditegakkan server-side: matriks hak akses
+(`bolehAkses` + `/api/hak-akses/saya`, modul users/hak-akses
+tidak pernah dari tambahan), gerbang Bagian Registrasi,
+Referensi, keputusan Sidang TPP, pengakhiran, pengawasan,
+finalisasi, PK kosong, fungsi operator setara, scope klien
+caseload + seksi yang dibantu; menu/tombol UI mengikuti
+gabungan (`can()`), header/Profil/Manajemen User
+menampilkan "Tugas tambahan: ...". Batasan keras: peran
+tambahan tidak pernah ADMIN_TU/Kepala/Kasi/PK (ditolak
+server) — Kelola Kritik & Saran, kelola user/hak akses
+tetap Admin TU utama, PK tidak membuka akun Admin, anev
+tidak memeriksa sendiri, penulis tidak mencatat keputusan
+TPP kliennya. Perubahan tercatat audit modul Peran
+Tambahan. `APP_VERSION` v2.34 -> v2.35; kunci versi test
+lama disesuaikan. Uji: `node tools/test-v235.mjs` +
+regresi v2.34. Cek sesudah pull+restart: kaki kartu v2.35,
+Admin TU mengatur peran tambahan PK (mis. Kasubsi
+Registrasi Anak), menu Registrasi terbuka di akun PK itu
+dan headernya menyebut Tugas tambahan.
+Tambahan atas pertanyaan Fayhsa "Usernya kamu gak tambahin?
+Buat contoh": user CONTOH struktur pejabat dilengkapi di
+seed — Kasi Bimbingan Klien Anak (BKA) (`kasi_bka`) +
+Kasubsi Registrasi Anak (`kasubsi_reg_anak`), Bimbingan
+Kemasyarakatan Anak/Dewasa (`kasubsi_bimkemas_anak/dewasa`),
+Bimbingan Kerja Anak/Dewasa (`kasubsi_bimker_anak/dewasa`)
+melengkapi Kasi BKD + Kasubsi Registrasi Dewasa + PK Contoh
+yang sudah ada; PK Contoh diberi tugas tambahan Kasubsi
+Registrasi Anak dan Kasubsi Bimbingan Kemasyarakatan Dewasa
+contoh diberi tugas tambahan Operator TPP. Nama bertanda
+(CONTOH), tanpa NIP, password pola akun contoh existing
+(nama peran + 123, wajib ganti). Seed segar aktif seperti
+akun contoh lain; DB existing ditambah sekali (penanda
+`seed_contoh_v235`, hanya username belum ada, user asli
+tidak ditimpa, peran tambahan contoh hanya untuk akun
+bertanda (CONTOH)) dalam keadaan nonaktif di luar Mode
+Simulasi (pola v1.72) supaya login berpassword contoh tidak
+terbuka di produksi — Admin TU mengaktifkan dari Manajemen
+User. Bapas baru `seed_contoh:false` dilewati. Uji
+test-v235 diperluas: akun contoh + label + peran tambahan
+di seed segar, login PK Contoh/Kasubsi contoh melihat Tugas
+tambahan, dan jalur DB existing (penanda dihapus + akun
+contoh dihapus = DB lama) menambah sekali nonaktif tanpa
+menimpa user asli berusername sama.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari
