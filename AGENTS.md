@@ -228,7 +228,7 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   mengatur (Manajemen User → Atur Peran Tambahan), 0..n per
   user, pilihan hanya Kasubsi Registrasi/Bimbingan
   Kemasyarakatan/Bimbingan Kerja Anak/Dewasa (label v2.34) +
-  Operator TPP. Hak akses = gabungan peran utama + tambahan
+  Operator TPP + Operator Persuratan (v2.37). Hak akses = gabungan peran utama + tambahan
   ditegakkan server (matriks, gerbang Registrasi/Referensi/
   Sidang/pengakhiran/pengawasan, scope klien seksi yang
   dibantu, menu tampil sesuai gabungan); header/Profil/
@@ -265,6 +265,46 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   TPP) satu definisi untuk menu, tombol, dan endpoint.
   Kasi/Kasubsi wajib seksi Anak (BKA)/Dewasa (BKD) saat
   dibuat/diubah peran-seksinya; Kepala/Admin/PK UMUM.
+- **Operator Persuratan (v2.37)**: Operator TU = operator
+  persuratan — fungsi OPERATOR_PERSURATAN (tugas utama pegawai TU
+  di-set Admin lewat Fungsi Tugas) atau peran tambahan pilihan
+  baru Operator Persuratan (pola v2.35; batas keras peran
+  tambahan tetap). Dua buku nomor, URUTAN TIDAK BOLEH LOMPAT
+  (tegas Fayhsa): nomor ditentukan sistem satu antrean per buku
+  per tahun di dalam transaksi, tidak diketik, tidak dobel
+  walau bersamaan, nomor batal tetap tercatat BATAL tidak
+  dipakai ulang. Format PERSIS Fayhsa: kedua buku berkode
+  `<kode_surat>/PK.07.01` — Surat Perintah (sprint)
+  `WP.10.PAS.8/PK.07.01/XXX` TANPA tahun (urutan jalan terus
+  lintas tahun), Surat Keluar Litmas
+  `WP.10.PAS.8/PK.07.01/XXX/2026` ber-tahun di akhir (urutan
+  per tahun). PDF Lampiran II Permen Imipas 8/2026 adalah
+  klasifikasi keamanan/akses arsip (PK 07.01 Litmas), bukan
+  pola penomoran; format Fayhsa yang berlaku. Buku Surat Keluar (nomor, tanggal surat, tanggal
+  dicatat, perihal, tujuan, PIC, status) hanya operator/Admin.
+  Surat Keluar bukan hanya teknis: SELURUH klasifikasi arsip
+  Lampiran II Permen Imipas 8/2026 (230 kode: PR Perencanaan,
+  KU Keuangan, OT Organisasi, SA SDM Aparatur/kepegawaian, PB
+  BMN, KS Kerja Sama, HK Hukum, UM Umum, PW Pengawasan, TI,
+  PK Pemasyarakatan teknis, GR Keimigrasian) ter-seed dari
+  db/ref-klasifikasi-surat.json sebagai pilihan klasifikasi yang
+  BISA DICARI (ketik kode/nama/bidang, mis. "keuangan",
+  "kepegawaian", "UM.01"); nomor mengikuti kode terpilih
+  WP.10.PAS.8/<kode>/XXX/tahun, urutan per klasifikasi+buku
+  tidak lompat. Jenis surat bisa ditambah Admin/operator tanpa
+  ubah kode (fondasi pengawasan/pendampingan/pemanggilan).
+  dulu — modul matriks surat-keluar bawaan tertutup, Admin bisa
+  membuka ke peran lain lewat Hak Akses. PK meminta nomor
+  sesudah Sidang TPP selesai (tombol Minta Nomor Surat di Tugas
+  Saya, satu permintaan aktif per Litmas) → antrean operator
+  ber-lencana → operator mengeluarkan nomor → notifikasi DI
+  SISTEM saja ke PK (tanpa WA/email), nomor menempel di tugas
+  Litmas/finalisasi. Buku Surat Perintah: semua user mengambil
+  nomor sendiri + mencatat (perihal, tanggal surat, tanggal
+  dibuat, PIC), tiap user hanya melihat nomornya sendiri
+  (server-side); nomor mengisi draft sprint Litmas-nya bila
+  masih kosong. Audit persuratan hanya nomor/klasifikasi/
+  status — perihal/tujuan tidak masuk audit.
 - **Beranda PK tanpa Alur Proses Bisnis (v2.20)**: kartu
   "Alur Proses Bisnis — Pipeline Monitoring" tidak ditampilkan
   di dashboard user PK (peran persis `PK`, definisi dashboard

@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.36';
+const APP_VERSION = 'v2.37';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -2303,6 +2303,10 @@ function navItems() {
     // Admin TU; Admin hanya mengelola (lantai di navItems + API).
     ['kritik-saran', 'Kritik & Saran', 'chat', 'Administrasi'],
     ['kelola-kritik', 'Kelola Kritik & Saran', 'chat', 'Administrasi', ['ADMIN_TU']],
+    // v2.37 — Operator Persuratan: buku surat keluar operator/Admin
+    // saja (matriks), buku surat perintah semua user (nomor sendiri).
+    ['surat-keluar', 'Buku Surat Keluar', 'doc', 'Administrasi', ['ADMIN_TU']],
+    ['surat-perintah', 'Buku Surat Perintah', 'doc', 'Administrasi'],
   ];
   // v1.7 — menu dirender dari matriks hak akses (GET /api/hak-akses/saya
   // saat login). Bila matriks belum dimuat, pakai daftar peran lama.
@@ -2358,6 +2362,30 @@ function bangunNav() {
   refreshPerbaikanBadge();
   refreshAnevBadge();
   refreshKritikBadge();
+  refreshSuratKeluarBadge();
+  refreshNotifikasiBadge();
+}
+// v2.37 — lencana antrean permintaan nomor di menu Buku Surat
+// Keluar (operator/Admin; peran lain endpoint menjawab 0).
+async function refreshSuratKeluarBadge() {
+  const btn = document.querySelector('#nav button[data-nav="surat-keluar"]');
+  if (!btn) return;
+  try {
+    const r = await api('/api/surat-keluar/badge');
+    const old = btn.querySelector('.nav-badge'); if (old) old.remove();
+    if (r && r.menunggu > 0) btn.insertAdjacentHTML('beforeend', `<span class="nav-badge">${r.menunggu}</span>`);
+  } catch (e) { /* abaikan — lencana tidak wajib */ }
+}
+// v2.37 — lencana notifikasi di sistem belum dibaca di menu
+// Tugas Saya (mis. nomor surat keluar terbit untuk PK).
+async function refreshNotifikasiBadge() {
+  const btn = document.querySelector('#nav button[data-nav="tugas-saya"]');
+  if (!btn) return;
+  try {
+    const r = await api('/api/notifikasi/badge');
+    const old = btn.querySelector('.nav-badge'); if (old) old.remove();
+    if (r && r.belum_dibaca > 0) btn.insertAdjacentHTML('beforeend', `<span class="nav-badge">${r.belum_dibaca}</span>`);
+  } catch (e) { /* abaikan — lencana tidak wajib */ }
 }
 // v2.31 — lencana jumlah masukan Baru di menu Kelola Kritik &
 // Saran (hanya Admin TU; Admin tidak dinotifikasi email/WA
@@ -2447,7 +2475,7 @@ async function start(dariLogin) {
     // v1.59 — buka dari hash riwayat bila ada (mis. muat ulang di
     // halaman detail), selain itu Beranda seperti biasa.
     const mHash = /^#\/([a-z-]+)(?:\/(.+))?$/.exec(location.hash || '');
-    const viewHash = mHash && ['dashboard','klien','perbaikan','registrasi','tugas-saya','tugas-pk','profil','litmas','pendampingan','anev','sidang','antrian-tpp','alur','monitoring','peta','bimker','pembimbingan','izin','pengawasan','tahap','kelompok','pelanggaran','laporan','agenda','referensi','users','hak-akses','fungsi','admin-fonnte','arsip','audit-log','kritik-saran','kelola-kritik'].includes(mHash[1]) ? mHash[1] : null;
+    const viewHash = mHash && ['dashboard','klien','perbaikan','registrasi','tugas-saya','tugas-pk','profil','litmas','pendampingan','anev','sidang','antrian-tpp','alur','monitoring','peta','bimker','pembimbingan','izin','pengawasan','tahap','kelompok','pelanggaran','laporan','agenda','referensi','users','hak-akses','fungsi','admin-fonnte','arsip','audit-log','kritik-saran','kelola-kritik','surat-keluar','surat-perintah'].includes(mHash[1]) ? mHash[1] : null;
     if (viewHash) show(viewHash, mHash[2] ? decodeURIComponent(mHash[2]) : undefined);
     else show('dashboard');
   } // v1.20.3 — jangan paksa kembali ke Beranda bila pengguna sudah pindah menu saat referensi dimuat (di server dingin loadRefs bisa molor belasan detik karena /api/peta-sebaran yang berat memblokir event loop Node).
@@ -2837,6 +2865,7 @@ const SKELETON_JENIS_MENU = {
   fungsi: 'tab-tabel', 'admin-fonnte': 'panel', arsip: 'tabel-stat',
   'audit-log': 'tabel-stat', 'tugas-pk': 'tabel',
   'kritik-saran': 'panel', 'kelola-kritik': 'tabel-stat',
+  'surat-keluar': 'tabel-stat', 'surat-perintah': 'tabel-stat', // v2.37
 };
 function skeletonJenisMenu(view, arg) {
   // Permukaan detail di bawah menu daftar memakai siluet detail.
@@ -3475,6 +3504,8 @@ async function showIsi(view, arg, opts) {
   if (view === 'audit-log') { setPage('Audit Log', 'Tracing perubahan semua user'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderAuditLog(v); return; }
   if (view === 'kritik-saran') { setPage('Kritik & Saran', 'Masukan Anda untuk perbaikan Monalisa'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderKritikSaran(v); return; }
   if (view === 'kelola-kritik') { setPage('Kelola Kritik & Saran', 'Masukan semua user, status & tanggapan'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderKelolaKritik(v); return; }
+  if (view === 'surat-keluar') { setPage('Buku Surat Keluar', 'Operator Persuratan — antrean permintaan nomor & buku catatan'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderSuratKeluar(v); return; }
+  if (view === 'surat-perintah') { setPage('Buku Surat Perintah', 'Nomor surat perintah Anda sendiri'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderSuratPerintah(v); return; }
 }
 
 
@@ -5968,6 +5999,289 @@ async function renderAuditLog(v) {
   animateCounters(v);
 }
 
+/* ---------- Operator Persuratan v2.37 ---------- */
+// Dua buku nomor: Buku Surat Keluar (operator saja dulu + antrean
+// permintaan nomor PK sesudah Sidang TPP) dan Buku Surat Perintah
+// (semua user, hanya nomor sendiri). Nomor ditentukan sistem,
+// urutan tidak boleh lompat; nomor batal tetap tercatat.
+function persuratanStatusBadge(status) {
+  return status === 'BATAL'
+    ? '<span class="badge warn">Batal</span>'
+    : '<span class="badge">Tercatat</span>';
+}
+function persuratanJenisOptions(daftar) {
+  return (daftar || []).filter(j => j.aktif).map(j =>
+    `<option value="${j.id}">${esc(j.label)}</option>`).join('');
+}
+async function renderSuratKeluar(v) {
+  let d;
+  try { d = await api('/api/surat-keluar'); }
+  catch (e) { v.innerHTML = `<div class="alert">Buku Surat Keluar hanya untuk Operator Persuratan. ${esc(e.message)}</div>`; return; }
+  const antrean = d.antrean || [];
+  v.innerHTML = `
+  <div class="card anim-in-1">
+    <div class="card-head"><div><h2>Antrean Permintaan Nomor</h2>
+      <p class="muted small" style="margin:0">Permintaan nomor surat keluar dari PK sesudah Sidang TPP selesai. Keluarkan nomor — PK menerima notifikasi di sistem dan nomor menempel di Tugas Saya-nya.</p></div>
+      ${antrean.length ? `<span class="badge warn">${antrean.length} menunggu</span>` : ''}</div>
+    ${antrean.length ? `<div class="table-wrap"><table>
+      <thead><tr><th>PK</th><th>Klien / Litmas</th><th>Diminta</th><th>Aksi</th></tr></thead>
+      <tbody>${antrean.map(p => `<tr>
+        <td><b>${esc(p.pk_nama || '-')}</b></td>
+        <td>${esc(p.klien_nama || '-')}${p.litmas_no ? `<br><span class="muted small">Litmas ${esc(p.litmas_no)}${p.jenis_litmas ? ' • ' + esc(p.jenis_litmas) : ''}</span>` : ''}</td>
+        <td>${esc(String(p.diminta_pada || '').slice(0, 16))}</td>
+        <td><button class="gold sm" onclick="persuratanKeluarkanNomor(${p.id})">Keluarkan Nomor</button></td>
+      </tr>`).join('')}</tbody></table></div>`
+      : emptyState('✉️', 'Antrean kosong', 'Belum ada permintaan nomor dari PK.')}
+  </div>
+  <div class="card anim-in-1" style="margin-top:14px">
+    <div class="card-head"><div><h2>Catat Surat Keluar</h2>
+      <p class="muted small" style="margin:0">Nomor ditentukan sistem berurutan — tidak diketik, tidak boleh lompat. Format WP.10.PAS.8/PK.07.01/nomor urut/tahun.</p></div></div>
+    <div class="form-grid">
+      <div><label>Klasifikasi surat — cari kode/nama/bidang</label>
+        <input id="skJenisCari" placeholder="cth: keuangan, KU.01, kepegawaian, umum…" oninput="persuratanSaringJenis(this.value)">
+        <select id="skJenis" style="margin-top:6px">${persuratanJenisOptions(d.jenis)}</select></div>
+      <div><label>Tanggal surat</label><input id="skTanggal" type="date" value="${hariIniLokalISO()}"></div>
+      <div><label>Tujuan</label><input id="skTujuan" placeholder="cth: Kepala Lapas / Ketua Pengadilan"></div>
+    </div>
+    <div style="margin-top:10px"><label>Perihal <span class="req">*</span></label>
+      <input id="skPerihal" placeholder="cth: Laporan Penelitian Kemasyarakatan"></div>
+    <div class="btn-row" style="margin-top:12px">
+      <button class="gold" onclick="persuratanCatatKeluar()">Catat &amp; Ambil Nomor</button>
+    </div>
+  </div>
+  <div class="card anim-in-1" style="margin-top:14px">
+    <div class="card-head"><div><h2>Buku Surat Keluar ${esc(String(d.tahun))}</h2>
+      <p class="muted small" style="margin:0">Urutan nomor tahun ini utuh — nomor batal tetap tercatat dan tidak dipakai ulang.</p></div></div>
+    ${d.rows && d.rows.length ? `<div class="table-wrap"><table>
+      <thead><tr><th>Nomor</th><th>Jenis</th><th>Tanggal Surat</th><th>Tanggal Dicatat</th><th>Perihal</th><th>Tujuan</th><th>PIC</th><th>Status</th><th>Aksi</th></tr></thead>
+      <tbody>${d.rows.map(r => `<tr>
+        <td><b>${esc(r.nomor)}</b></td>
+        <td>${esc(r.jenis_nama || '-')}</td>
+        <td>${fmtTgl(r.tanggal_surat)}</td>
+        <td>${esc(String(r.tanggal_dicatat || '').slice(0, 16))}</td>
+        <td>${esc(r.perihal)}${r.sumber === 'PERMINTAAN_PK' ? '<br><span class="muted small">Permintaan PK</span>' : ''}</td>
+        <td>${esc(r.tujuan || '-')}</td>
+        <td>${esc(r.pic_nama || '-')}</td>
+        <td>${persuratanStatusBadge(r.status)}${r.alasan_batal ? `<br><span class="muted small">${esc(r.alasan_batal)}</span>` : ''}</td>
+        <td>${r.status === 'TERCATAT' ? `<button class="ghost sm" onclick="persuratanBatalKeluar(${r.id})">Batalkan</button>` : ''}</td>
+      </tr>`).join('')}</tbody></table></div>`
+      : emptyState('📕', 'Belum ada catatan', 'Surat keluar yang dicatat operator akan tampil di buku ini.')}
+  </div>
+  <div class="card anim-in-1" style="margin-top:14px">
+    <div class="card-head"><div><h2>Jenis Surat</h2>
+      <p class="muted small" style="margin:0">Fondasi perluasan: tambah jenis surat (mis. Pengawasan, Pendampingan, Pemanggilan Klien) dengan kode klasifikasinya — urutan nomor per jenis tetap tidak lompat, tanpa ubah kode.</p></div></div>
+    <div><label>Cari klasifikasi</label><input id="jsCari" placeholder="cth: keuangan, KU, kepegawaian, umum, PK.07…" oninput="persuratanMuatJenis(this.value)"></div>
+    <div id="persuratanJenisList"><p class="muted small">Memuat jenis surat…</p></div>
+    <div class="form-grid" style="margin-top:10px">
+      <div><label>Buku</label><select id="jsBuku">
+        <option value="KELUAR">Buku Surat Keluar</option>
+        <option value="PERINTAH">Buku Surat Perintah</option></select></div>
+      <div><label>Nama jenis</label><input id="jsNama" placeholder="cth: Pengawasan"></div>
+      <div><label>Kode klasifikasi</label><input id="jsKode" placeholder="cth: PK.07.04"></div>
+      <div><label style="display:flex;gap:8px;align-items:center;margin-top:22px">
+        <input id="jsBerTahun" type="checkbox" checked style="width:auto"> Nomor ber-tahun di akhir</label></div>
+    </div>
+    <div class="btn-row" style="margin-top:12px">
+      <button class="gold" onclick="persuratanTambahJenis()">Tambah Jenis Surat</button>
+    </div>
+  </div>`;
+  persuratanMuatJenis();
+}
+function persuratanSaringJenis(q) {
+  const sel = document.getElementById('skJenis');
+  if (!sel) return;
+  const kata = String(q || '').trim().toLowerCase();
+  let terlihat = 0;
+  for (const opt of sel.options) {
+    const cocok = !kata || opt.textContent.toLowerCase().includes(kata);
+    opt.hidden = !cocok;
+    if (cocok) { terlihat++; if (terlihat === 1) sel.value = opt.value; }
+  }
+}
+async function persuratanMuatJenis(q) {
+  const el = document.getElementById('persuratanJenisList');
+  if (!el) return;
+  try {
+    const d = await api('/api/jenis-surat' + (q ? '?q=' + encodeURIComponent(q) : ''));
+    const baris = (j, buku) => `<tr><td>${esc(buku)}</td><td><b>${esc(j.nama)}</b></td>
+      <td>${esc(j.kode)}</td><td>${j.ber_tahun ? 'Ber-tahun' : 'Tanpa tahun'}</td>
+      <td>${j.aktif ? '<span class="badge">Aktif</span>' : '<span class="badge warn">Nonaktif</span>'}</td>
+      <td><button class="ghost sm" onclick="persuratanToggleJenis(${j.id}, ${j.aktif ? 0 : 1})">${j.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button></td></tr>`;
+    const semua = [...(d.keluar || []).map(j => [j, 'Surat Keluar']),
+      ...(d.perintah || []).map(j => [j, 'Surat Perintah'])];
+    el.innerHTML = `<p class="muted small">${semua.length} klasifikasi${q ? ' cocok dengan pencarian' : ' terdaftar (seluruh klasifikasi arsip Kemenimipas)'}${semua.length > 40 ? ' — menampilkan 40 pertama, persempit dengan pencarian' : ''}.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Buku</th><th>Jenis</th><th>Kode</th><th>Format Tahun</th><th>Status</th><th>Aksi</th></tr></thead>
+      <tbody>${semua.slice(0, 40).map(([j, buku]) => baris(j, buku)).join('')}</tbody></table></div>`;
+  } catch (e) { el.innerHTML = `<p class="muted small">Gagal memuat jenis surat: ${esc(e.message)}</p>`; }
+}
+async function persuratanTambahJenis() {
+  try {
+    const r = await api('/api/jenis-surat', { method: 'POST', body: JSON.stringify({
+      buku: document.getElementById('jsBuku').value,
+      nama: document.getElementById('jsNama').value.trim(),
+      kode: document.getElementById('jsKode').value.trim(),
+      ber_tahun: document.getElementById('jsBerTahun').checked ? 1 : 0 }) });
+    toast('Jenis surat ' + r.jenis.nama + ' ditambahkan.');
+    await renderSuratKeluar(document.querySelector('#appView'));
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function persuratanToggleJenis(id, aktif) {
+  try {
+    await api('/api/jenis-surat/' + id, { method: 'PUT',
+      body: JSON.stringify({ aktif }) });
+    toast(aktif ? 'Jenis surat diaktifkan.' : 'Jenis surat dinonaktifkan.');
+    await renderSuratKeluar(document.querySelector('#appView'));
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function persuratanKeluarkanNomor(id) {
+  try {
+    const r = await api('/api/permintaan-nomor/' + id + '/keluarkan', {
+      method: 'POST', body: JSON.stringify({}) });
+    toast('Nomor ' + r.nomor + ' diterbitkan — PK menerima notifikasi di sistem.');
+    refreshSuratKeluarBadge();
+    await renderSuratKeluar(document.querySelector('#appView'));
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function persuratanCatatKeluar() {
+  const perihal = document.getElementById('skPerihal').value.trim();
+  if (!perihal) { toast('Perihal wajib diisi.', 'err'); return; }
+  try {
+    const r = await api('/api/surat-keluar', { method: 'POST', body: JSON.stringify({
+      jenis_id: Number(document.getElementById('skJenis').value) || null,
+      tanggal_surat: document.getElementById('skTanggal').value,
+      tujuan: document.getElementById('skTujuan').value.trim(),
+      perihal }) });
+    toast('Tercatat dengan nomor ' + r.nomor + '.');
+    await renderSuratKeluar(document.querySelector('#appView'));
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function persuratanBatalKeluar(id) {
+  const alasan = prompt('Alasan pembatalan nomor (nomor tetap tercatat batal, urutan tidak lompat):');
+  if (alasan === null) return;
+  try {
+    await api('/api/surat-keluar/' + id + '/batal', {
+      method: 'POST', body: JSON.stringify({ alasan }) });
+    toast('Nomor ditandai batal — tetap tercatat di buku.');
+    await renderSuratKeluar(document.querySelector('#appView'));
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function renderSuratPerintah(v) {
+  let d;
+  try { d = await api('/api/surat-perintah'); }
+  catch (e) { v.innerHTML = `<div class="alert">Gagal memuat Buku Surat Perintah: ${esc(e.message)}</div>`; return; }
+  let tugasLitmas = [];
+  if (ME && ME.peran === 'PK') {
+    try {
+      const t = pagedRows(await api('/api/tugas')).rows;
+      tugasLitmas = t.filter(x => x.litmas_id);
+    } catch (e) { /* pilihan Litmas opsional */ }
+  }
+  v.innerHTML = `
+  <div class="card anim-in-1">
+    <div class="card-head"><div><h2>Ambil Nomor Surat Perintah</h2>
+      <p class="muted small" style="margin:0">Nomor ditentukan sistem berurutan — tidak diketik, tidak boleh lompat. Format WP.10.PAS.8/PK.07.01/nomor urut (tanpa tahun). Anda hanya melihat nomor catatan Anda sendiri.</p></div></div>
+    <div class="form-grid">
+      <div><label>Jenis surat</label><select id="spJenis">${persuratanJenisOptions(d.jenis)}</select></div>
+      <div><label>Tanggal surat</label><input id="spTanggal" type="date" value="${hariIniLokalISO()}"></div>
+      ${tugasLitmas.length ? `<div><label>Tugas Litmas (opsional — nomor mengisi draft sprint)</label>
+        <select id="spLitmas"><option value="">— Tanpa tugas Litmas —</option>
+        ${tugasLitmas.map(t => `<option value="${t.litmas_id}">${esc(t.klien_nama || 'Klien')}${t.litmas_no_permintaan ? ' • ' + esc(t.litmas_no_permintaan) : ''}</option>`).join('')}
+        </select></div>` : ''}
+    </div>
+    <div style="margin-top:10px"><label>Perihal <span class="req">*</span></label>
+      <input id="spPerihal" placeholder="cth: Surat Perintah pelaksanaan Litmas"></div>
+    <div class="btn-row" style="margin-top:12px">
+      <button class="gold" onclick="persuratanAmbilPerintah()">Ambil Nomor</button>
+    </div>
+  </div>
+  <div class="card anim-in-1" style="margin-top:14px">
+    <div class="card-head"><div><h2>Nomor Surat Perintah Saya ${esc(String(d.tahun))}</h2>
+      <p class="muted small" style="margin:0">Hanya nomor Anda yang tampil di sini. Nomor batal tetap tercatat dan tidak dipakai ulang.</p></div></div>
+    ${d.rows && d.rows.length ? `<div class="table-wrap"><table>
+      <thead><tr><th>Nomor</th><th>Jenis</th><th>Perihal</th><th>Tanggal Surat</th><th>Tanggal Dibuat</th><th>PIC</th><th>Status</th><th>Aksi</th></tr></thead>
+      <tbody>${d.rows.map(r => `<tr>
+        <td><b>${esc(r.nomor)}</b></td>
+        <td>${esc(r.jenis_nama || '-')}</td>
+        <td>${esc(r.perihal)}</td>
+        <td>${fmtTgl(r.tanggal_surat)}</td>
+        <td>${esc(String(r.tanggal_dibuat || '').slice(0, 16))}</td>
+        <td>${esc(r.pic_nama || '-')}</td>
+        <td>${persuratanStatusBadge(r.status)}${r.alasan_batal ? `<br><span class="muted small">${esc(r.alasan_batal)}</span>` : ''}</td>
+        <td>${r.status === 'TERCATAT' ? `<button class="ghost sm" onclick="persuratanBatalPerintah(${r.id})">Batalkan</button>` : ''}</td>
+      </tr>`).join('')}</tbody></table></div>`
+      : emptyState('📗', 'Belum ada nomor', 'Nomor surat perintah yang Anda ambil akan tercatat di sini.')}
+  </div>`;
+}
+async function persuratanAmbilPerintah() {
+  const perihal = document.getElementById('spPerihal').value.trim();
+  if (!perihal) { toast('Perihal wajib diisi.', 'err'); return; }
+  const sel = document.getElementById('spLitmas');
+  try {
+    const r = await api('/api/surat-perintah', { method: 'POST', body: JSON.stringify({
+      jenis_id: Number(document.getElementById('spJenis').value) || null,
+      tanggal_surat: document.getElementById('spTanggal').value,
+      litmas_id: sel && sel.value ? Number(sel.value) : null,
+      perihal }) });
+    toast('Nomor surat perintah Anda: ' + r.nomor);
+    await renderSuratPerintah(document.querySelector('#appView'));
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function persuratanBatalPerintah(id) {
+  const alasan = prompt('Alasan pembatalan nomor (nomor tetap tercatat batal, urutan tidak lompat):');
+  if (alasan === null) return;
+  try {
+    await api('/api/surat-perintah/' + id + '/batal', {
+      method: 'POST', body: JSON.stringify({ alasan }) });
+    toast('Nomor ditandai batal — tetap tercatat di buku.');
+    await renderSuratPerintah(document.querySelector('#appView'));
+  } catch (e) { toast(e.message, 'err'); }
+}
+// Tombol + status permintaan nomor di Tugas Saya (sesudah Sidang
+// TPP diputuskan, sebelum finalisasi Srikandi selesai).
+function persuratanTugasHTML(t) {
+  const pel = t.pelaksanaan;
+  const ps = pel && pel.pengiriman_srikandi;
+  if (!t.litmas_id || !ps || !ps.diputuskan || ps.status === 'SELESAI') return '';
+  const pn = ps.permintaan_nomor;
+  if (pn && pn.status === 'SELESAI' && pn.nomor) {
+    return `<span class="badge" title="Nomor surat keluar dari Operator Persuratan">✉ ${esc(pn.nomor)}</span>`;
+  }
+  if (pn && pn.status === 'MENUNGGU') {
+    return '<span class="badge warn">Menunggu nomor surat keluar dari Operator Persuratan</span>';
+  }
+  return `<button class="ghost sm" onclick="persuratanMintaNomor(${t.id}, ${t.litmas_id})">Minta Nomor Surat</button>`;
+}
+async function persuratanMintaNomor(tugasId, litmasId) {
+  try {
+    const r = await api('/api/permintaan-nomor', { method: 'POST',
+      body: JSON.stringify({ litmas_id: litmasId, tugas_id: tugasId }) });
+    toast(r.permintaan && r.permintaan.nomor
+      ? 'Nomor surat keluar Anda: ' + r.permintaan.nomor
+      : 'Permintaan nomor terkirim ke Operator Persuratan — Anda menerima notifikasi di sistem saat nomor terbit.');
+    await renderTugasSaya(document.querySelector('#appView'));
+  } catch (e) { toast(e.message, 'err'); }
+}
+// Panel notifikasi di sistem (mis. nomor surat keluar terbit).
+async function persuratanNotifikasiHTML() {
+  try {
+    const d = await api('/api/notifikasi');
+    if (!d.rows || !d.rows.length) return '';
+    return `<div class="card anim-in-1" style="margin-bottom:14px">
+      <div class="card-head"><div><h2>Notifikasi</h2></div>
+      ${d.belum_dibaca ? `<button class="ghost sm" onclick="persuratanBacaNotifikasi()">Tandai sudah dibaca</button>` : ''}</div>
+      ${d.rows.slice(0, 5).map(n => `<p style="margin:6px 0">${n.dibaca ? '' : '<span class="badge warn">Baru</span> '}<b>${esc(n.judul)}</b>${n.isi ? `<br><span class="muted small">${esc(n.isi)}</span>` : ''}<br><span class="muted small">${esc(String(n.created_at || '').slice(0, 16))}</span></p>`).join('')}
+    </div>`;
+  } catch (e) { return ''; }
+}
+async function persuratanBacaNotifikasi() {
+  try {
+    await api('/api/notifikasi/baca', { method: 'POST', body: JSON.stringify({}) });
+    refreshNotifikasiBadge();
+    await renderTugasSaya(document.querySelector('#appView'));
+  } catch (e) { toast(e.message, 'err'); }
+}
+
 /* ---------- Kritik & Saran v2.31 ---------- */
 // Semua peran mengirim masukan (kategori, menu terkait, isi,
 // anonim, lampiran 1-3 screenshot berpratinjau); Masukan Saya
@@ -6762,6 +7076,7 @@ const PILIHAN_PERAN_TAMBAHAN = [
   { peran: 'KASUBSI_BIMKER', seksi: 'BKA', label: 'Kasubsi Bimbingan Kerja Anak' },
   { peran: 'KASUBSI_BIMKER', seksi: 'BKD', label: 'Kasubsi Bimbingan Kerja Dewasa' },
   { peran: 'OPERATOR_TPP', seksi: 'UMUM', label: 'Operator TPP' },
+  { peran: 'OPERATOR_PERSURATAN', seksi: 'UMUM', label: 'Operator Persuratan' }, // v2.37
 ];
 function openAturPeranTambahanModal(id) {
   if (!ME || ME.peran !== 'ADMIN_TU') { toast('Hanya Admin TU yang bisa mengatur peran tambahan.', 'err'); return; }
@@ -6769,7 +7084,7 @@ function openAturPeranTambahanModal(id) {
   if (!u) { toast('User tidak ditemukan.', 'err'); return; }
   const dipegang = new Set((u.peran_tambahan || []).map(t => t.peran + '|' + t.seksi));
   openModal('Atur Peran Tambahan — ' + u.nama,
-    `<p class="muted" style="margin-top:0">Tugas utama: <b>${esc(u.peran_label || u.peran)}</b>. Centang tugas tambahan untuk membantu Kasubsi/Operator TPP — hak aksesnya jadi gabungan. Admin TU, Kepala, Kasi, dan PK tidak bisa jadi peran tambahan.</p>
+    `<p class="muted" style="margin-top:0">Tugas utama: <b>${esc(u.peran_label || u.peran)}</b>. Centang tugas tambahan untuk membantu Kasubsi/Operator TPP/Operator Persuratan — hak aksesnya jadi gabungan. Admin TU, Kepala, Kasi, dan PK tidak bisa jadi peran tambahan.</p>
     <div class="role-grid">${PILIHAN_PERAN_TAMBAHAN.map(p => `<label class="role-card"><input type="checkbox" data-peran-tambahan="${p.peran}|${p.seksi}" ${dipegang.has(p.peran + '|' + p.seksi) ? 'checked' : ''}><b>${p.label}</b><span>Membantu tugas ${p.label}</span></label>`).join('')}</div>`,
     `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="simpanPeranTambahan(${u.id})">Simpan Peran Tambahan</button>`);
 }
@@ -6824,7 +7139,7 @@ async function renderHakAkses(v) {
     <p class="muted" style="margin:0">Siapa boleh membuka modul apa, dan boleh apa di dalamnya. Perubahan berlaku <b>segera</b> untuk semua user yang sedang memakai sistem.</p></div>
     <div class="btn-row"><button class="ghost" onclick="resetHakAkses()">Kembalikan ke bawaan</button><button class="primary" onclick="simpanHakAkses()">Simpan Perubahan</button></div></div>
   <p class="hint">Legenda: <b class="cb-lihat-txt">L</b> = Lihat • <b class="cb-buat-txt">B</b> = Tambah • <b class="cb-ubah-txt">U</b> = Ubah • <b class="cb-hapus-txt">H</b> = Hapus • Tingkat akses: <b>Lihat</b> &lt; <b>Kelola</b> &lt; <b>Penuh</b>. Baris <b>Hak Akses</b> terkunci — hanya Admin TU, tidak bisa diberikan ke peran lain dan tidak bisa dicabut dari Admin TU.</p>
-  <p class="hint"><b>Peran Tambahan</b> (Manajemen User → Atur Peran Tambahan): ${(d.peran_tambahan || []).map(t => esc(t.label)).join(' • ')}. Haknya gabungan tugas utama + baris peran Kasubsi di matriks ini (Anak/Dewasa mengikuti seksinya) atau hak fungsi Operator TPP — tidak pernah membuka Manajemen User, Hak Akses, Fungsi Tugas, atau Kelola Kritik &amp; Saran.</p>
+  <p class="hint"><b>Peran Tambahan</b> (Manajemen User → Atur Peran Tambahan): ${(d.peran_tambahan || []).map(t => esc(t.label)).join(' • ')}. Haknya gabungan tugas utama + baris peran Kasubsi di matriks ini (Anak/Dewasa mengikuti seksinya) atau hak fungsi Operator TPP/Operator Persuratan — tidak pernah membuka Manajemen User, Hak Akses, Fungsi Tugas, atau Kelola Kritik &amp; Saran.</p>
   <div class="table-wrap"><table class="hak-table"><thead><tr><th>Modul</th>${peranList.map(p => `<th title="${esc(p.deskripsi)}">${esc(HAK_PERAN_SINGKAT[p.kode] || p.label)}<div class="th-sub">${esc(p.label)}</div></th>`).join('')}</tr></thead><tbody>
   ${d.modul.map(m => `<tr><td><b>${esc(m.label)}</b><div class="muted small">${esc(m.deskripsi)}</div>${m.kode === 'hak-akses' ? '<span class="badge gold">🔒 Terkunci</span>' : ''}</td>${peranList.map(p => `<td>${cellHTML(m, p)}</td>`).join('')}</tr>`).join('')}
   </tbody></table></div></div>
@@ -9824,7 +10139,8 @@ async function renderTugasSaya(v) {
   try { rows = pagedRows(await api('/api/tugas')).rows; }
   catch (e) { v.innerHTML = `<div class="alert">Gagal memuat tugas: ${esc(e.message)}</div><p class="muted small">Coba muat ulang; bila tetap gagal, hubungi Admin TU.</p>`; return; }
   TGS_ROWS = rows;
-  v.innerHTML = `
+  const notifHTML = await persuratanNotifikasiHTML(); // v2.37
+  v.innerHTML = notifHTML + `
   <div class="card anim-in-1">
     <div class="card-head"><div><h2>Tugas Saya</h2><p class="muted" style="margin:0">Tugas dari Penunjukan PK oleh Bagian Registrasi dan Admin TU. Selesaikan sesuai tenggat.</p></div></div>
     <div class="toolbar toolbar-tugas-saya">
@@ -9882,7 +10198,7 @@ function tenggatTugasHTML(t) {
 }
 function aksiTugasHTML(t) {
   const pel = t.pelaksanaan; const alurBaru = !!(pel && pel.alur_baru);
-  return `<div class="btn-row tugas-aksi-tabel">${t.litmas_id ? sprintButtonsHTML(t.litmas_id, t.sprint) : ''}${t.status === 'BARU' ? `<button class="primary sm" onclick="${alurBaru ? `openMulaiTugasModal(${t.id})` : `tugasSetStatus(${t.id}, 'DIPROSES')`}">${alurBaru ? '▶ Mulai + Unggah Bukti Pelaksanaan' : '▶ Mulai'}</button>` : ''}${t.litmas_id && !(alurBaru && t.status === 'BARU') && (t.status !== 'SELESAI' || (alurBaru && pel && !pel.laporan_draft)) ? `<button class="${alurBaru ? 'primary' : 'ghost'} sm" onclick="openLangkahTugasModal(${t.id})">${alurBaru && pel && pel.foto && pel.surat_srikandi && !pel.laporan_draft ? '📎 Unggah Draft Litmas' : '📎 Unggah Bukti Pelaksanaan'}</button>` : ''}${!t.litmas_id && t.status === 'DIPROSES' ? `<button class="primary sm" onclick="tugasSetStatus(${t.id}, 'SELESAI')">✓ Selesai</button>` : ''}${alurBaru && pel.tahap === 'ANTRIAN_TPP' ? `<button class="primary sm" onclick="show('sidang', 'antrean')">Daftar Sidang TPP →</button>` : ''}${pel && pel.pengiriman_srikandi && pel.pengiriman_srikandi.diputuskan && pel.pengiriman_srikandi.status !== 'SELESAI' ? `<button class="primary sm" onclick="openKirimSrikandiModal(${t.id})">✉ Kirim Srikandi</button>` : ''}${pel && pel.tahap === 'SELESAI' ? `<button class="${t.litmas_no_registrasi ? 'ghost' : 'primary'} sm" onclick="openNomorRegLitmasModal(${t.id})">${t.litmas_no_registrasi ? 'Ubah No. Reg Litmas' : 'Update Nomor Registrasi Litmas'}</button>` : ''}<button class="ghost sm" onclick="openDetailTugasModal(${t.id})">Detail</button></div>`;
+  return `<div class="btn-row tugas-aksi-tabel">${t.litmas_id ? sprintButtonsHTML(t.litmas_id, t.sprint) : ''}${t.status === 'BARU' ? `<button class="primary sm" onclick="${alurBaru ? `openMulaiTugasModal(${t.id})` : `tugasSetStatus(${t.id}, 'DIPROSES')`}">${alurBaru ? '▶ Mulai + Unggah Bukti Pelaksanaan' : '▶ Mulai'}</button>` : ''}${t.litmas_id && !(alurBaru && t.status === 'BARU') && (t.status !== 'SELESAI' || (alurBaru && pel && !pel.laporan_draft)) ? `<button class="${alurBaru ? 'primary' : 'ghost'} sm" onclick="openLangkahTugasModal(${t.id})">${alurBaru && pel && pel.foto && pel.surat_srikandi && !pel.laporan_draft ? '📎 Unggah Draft Litmas' : '📎 Unggah Bukti Pelaksanaan'}</button>` : ''}${!t.litmas_id && t.status === 'DIPROSES' ? `<button class="primary sm" onclick="tugasSetStatus(${t.id}, 'SELESAI')">✓ Selesai</button>` : ''}${alurBaru && pel.tahap === 'ANTRIAN_TPP' ? `<button class="primary sm" onclick="show('sidang', 'antrean')">Daftar Sidang TPP →</button>` : ''}${pel && pel.pengiriman_srikandi && pel.pengiriman_srikandi.diputuskan && pel.pengiriman_srikandi.status !== 'SELESAI' ? `<button class="primary sm" onclick="openKirimSrikandiModal(${t.id})">✉ Kirim Srikandi</button>` : ''}${persuratanTugasHTML(t)}${pel && pel.tahap === 'SELESAI' ? `<button class="${t.litmas_no_registrasi ? 'ghost' : 'primary'} sm" onclick="openNomorRegLitmasModal(${t.id})">${t.litmas_no_registrasi ? 'Ubah No. Reg Litmas' : 'Update Nomor Registrasi Litmas'}</button>` : ''}<button class="ghost sm" onclick="openDetailTugasModal(${t.id})">Detail</button></div>`;
 }
 function renderTugasSayaTable() {
   const el = $('#tugasSayaList'); if (!el) return;

@@ -7750,6 +7750,54 @@ yang sudah disetujui tidak diubah. Uji test-v236: tiap peran
 utama + tiap peran tambahan menu=matriks=endpoint, label
 identik, modul terkunci tidak terbuka peran tambahan.
 
+## Definisi v2.37 — Operator Persuratan (20 Des 2026 sore)
+Tambahan Fayhsa: Surat Keluar TU banyak jenis/klasifikasi
+(keuangan, kepegawaian, umum, dll) — seluruh klasifikasi PDF
+Permen Imipas 8/2026 dimuat sebagai pilihan yang bisa dicari
+(230 kode ter-seed db/ref-klasifikasi-surat.json, kelompok per
+bidang), nomor WP.10.PAS.8/<kode terpilih>/XXX/tahun, urutan
+per klasifikasi+buku tidak lompat.
+Fayhsa: Operator TU terkait persuratan. Buku Surat Keluar
+dicatat operator untuk laporan siap kirim Srikandi (nomor,
+tanggal surat, tanggal dicatat, perihal, tujuan, PIC); PK
+meminta nomor surat keluar sesudah Sidang TPP selesai,
+operator menerima + mencatat nomornya, PK mendapat notifikasi
+di sistem untuk finalisasi laporan Litmas. Buku Surat
+Perintah dibuka untuk semua yang ingin nomor surat perintah,
+dicatat user itu sendiri untuk dikirim ke Srikandi; tiap user
+hanya melihat nomornya sendiri, nomor lain tidak bisa, tetapi
+urutan tidak boleh lompat (nomor otomatis urutan, perihal,
+tanggal surat, tanggal dibuat, PIC). Keputusan Fayhsa: buku
+surat keluar dilihat operator saja dulu, nanti bisa di-set
+Admin untuk user lain; notifikasi cukup di sistem; format
+penomoran mengikuti lampirannya di WhatsApp (PDF Lampiran II
+Permen Imipas 8/2026 Sistem Klasifikasi Keamanan dan Akses
+Arsip Dinamis Kemenimipas) — PDF itu klasifikasi keamanan/
+akses arsip, tidak memuat pola penomoran surat, tetapi memuat
+kode klasifikasi PK 07 Pembimbingan Kemasyarakatan (07.01
+Penelitian Kemasyarakatan, 07.02 Pendampingan, 07.03
+Pembimbingan, 07.04 Pengawasan, 07.05 Pertimbangan); pola
+nomor PERSIS dari Fayhsa: kedua buku berkode
+WP.10.PAS.8/PK.07.01 — Surat Perintah (sprint)
+WP.10.PAS.8/PK.07.01/XXX tanpa tahun (urutan jalan terus
+lintas tahun), Surat Keluar Litmas WP.10.PAS.8/PK.07.01/XXX/2026
+ber-tahun di akhir (urutan per tahun).
+Dibangun: fungsi + peran tambahan Operator Persuratan, modul
+matriks surat-keluar (bawaan operator/Admin, Admin bisa
+membuka) + surat-perintah (semua peran, nomor sendiri saja),
+tabel buku_surat_keluar/permintaan_nomor_surat/
+buku_surat_perintah/notifikasi_sistem idempoten, nomor atomik
+transaksi per buku per tahun, batal tetap tercatat, antrean
+operator ber-lencana, notifikasi sistem ke PK, nomor menempel
+di Tugas Saya/finalisasi, nomor surat perintah mengisi draft
+sprint yang masih kosong. Fondasi jenis surat (tambahan
+Fayhsa: nanti mungkin ada surat pengawasan, pendampingan,
+pemanggilan klien, dan lainnya): tabel jenis_surat bisa
+ditambah Admin/operator tanpa ubah kode (kode klasifikasi +
+ber-tahun per jenis), urutan per jenis+buku tidak lompat;
+alur pengawasan/pendampingan/pemanggilan tidak dibangun
+sekarang. Uji test-v237.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

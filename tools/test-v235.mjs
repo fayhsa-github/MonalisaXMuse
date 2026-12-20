@@ -27,9 +27,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION = v2.36 tepat satu',
+cek('APP_VERSION = v2.37 tepat satu',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.36';"));
+  && app.includes("const APP_VERSION = 'v2.37';"));
 cek('definisi v2.35 di arsip sesudah v2.34',
   arsip.indexOf('## Definisi v2.35') > arsip.indexOf('## Definisi v2.34'));
 cek('aturan hidup peran tambahan + batasan keras',
@@ -37,7 +37,7 @@ cek('aturan hidup peran tambahan + batasan keras',
   && agents.replace(/\s+/g, ' ').includes('TIDAK PERNAH Admin TU'));
 cek('server: tabel + pilihan terbatas + gerbang gabungan',
   srv.includes('CREATE TABLE IF NOT EXISTS user_peran_tambahan')
-  && srv.includes("PERAN_TAMBAHAN_BOLEH = ['KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'OPERATOR_TPP']")
+  && srv.includes("PERAN_TAMBAHAN_BOLEH = ['KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'OPERATOR_TPP', 'OPERATOR_PERSURATAN']")
   && srv.includes('function punyaPeran(user, ...roles)'));
 cek('server: user contoh struktur pejabat + peran tambahan contoh',
   srv.includes('AKUN_CONTOH_V235') && srv.includes('PERAN_TAMBAHAN_CONTOH_V235')

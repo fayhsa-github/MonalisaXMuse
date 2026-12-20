@@ -1006,6 +1006,10 @@ const MODUL_HAK_AKSES = [
   { kode: 'audit-log', label: 'Audit Log', deskripsi: 'Jejak siapa mengubah apa + ekspor', menu: 'audit-log', cakupan: 'Lihat: hanya Admin TU — terkunci, tidak bisa diberikan ke peran lain, lewat fungsi, atau peran tambahan. Tidak ada aksi tulis.' },
   { kode: 'kritik-saran', label: 'Kritik & Saran', deskripsi: 'Kirim masukan + lampiran screenshot, lihat status & tanggapan (Masukan Saya)', menu: 'kritik-saran', cakupan: 'Lihat/Buat: semua peran SELAIN Admin TU — Admin hanya mengelola, tidak bisa kirim masukan (lantai server). Ubah/Hapus: tidak dipakai, masukan tidak bisa diedit/dihapus pengirim.' },
   { kode: 'kelola-kritik', label: 'Kelola Kritik & Saran', deskripsi: 'Semua masukan user: saring, ubah status, tanggapan, lencana Baru', menu: 'kelola-kritik', cakupan: 'Lihat/Ubah: hanya Admin TU utama — terkunci, tidak bisa diberikan ke peran lain, lewat fungsi, atau peran tambahan.' },
+  // v2.37 — Operator Persuratan (Fayhsa 20 Des 2026): dua buku
+  // nomor persuratan, urutan sistem tidak boleh lompat.
+  { kode: 'surat-keluar', label: 'Buku Surat Keluar', deskripsi: 'Buku catatan surat keluar + antrean permintaan nomor dari PK sesudah Sidang TPP', menu: 'surat-keluar', cakupan: 'Lihat/Buat/Ubah: Operator Persuratan (fungsi/peran tambahan) + Admin TU. Bawaan tertutup untuk peran lain — Admin TU bisa membuka lihat/buat/ubah ke peran lain lewat matriks ini.' },
+  { kode: 'surat-perintah', label: 'Buku Surat Perintah', deskripsi: 'Ambil + catat nomor surat perintah sendiri; tiap user hanya melihat nomornya sendiri', menu: 'surat-perintah', cakupan: 'Lihat/Buat/Ubah: semua peran untuk nomornya sendiri (disaring pemilik di server, nomor user lain tidak pernah tampil). Hapus: tidak dipakai — nomor batal tetap tercatat.' },
 ];
 // Seed = hasil audit (perilaku lama). Format: modul → peran → [lihat,buat,ubah,hapus].
 // Semua peran (urutan PERAN_ALL): KEPALA, KASI, KASUBSI_REGISTRASI,
@@ -1055,6 +1059,10 @@ const HAK_AKSES_DEFAULT = {
   'audit-log':   { 'KEPALA': [0, 0, 0, 0], 'KASI': [0, 0, 0, 0], 'KASUBSI_REGISTRASI': [0, 0, 0, 0], 'KASUBSI_BIMKEMAS': [0, 0, 0, 0], 'KASUBSI_BIMKER': [0, 0, 0, 0], 'PK': [0, 0, 0, 0], 'ADMIN_TU': [1, 0, 0, 0] },
   'kritik-saran': { 'KEPALA': [1, 1, 0, 0], 'KASI': [1, 1, 0, 0], 'KASUBSI_REGISTRASI': [1, 1, 0, 0], 'KASUBSI_BIMKEMAS': [1, 1, 0, 0], 'KASUBSI_BIMKER': [1, 1, 0, 0], 'PK': [1, 1, 0, 0], 'ADMIN_TU': [0, 0, 0, 0] },
   'kelola-kritik': { 'KEPALA': [0, 0, 0, 0], 'KASI': [0, 0, 0, 0], 'KASUBSI_REGISTRASI': [0, 0, 0, 0], 'KASUBSI_BIMKEMAS': [0, 0, 0, 0], 'KASUBSI_BIMKER': [0, 0, 0, 0], 'PK': [0, 0, 0, 0], 'ADMIN_TU': [1, 0, 1, 0] },
+  // v2.37 — buku surat keluar bawaan operator/Admin saja; buku
+  // surat perintah semua peran (nomor sendiri saja di server).
+  'surat-keluar': { 'KEPALA': [0, 0, 0, 0], 'KASI': [0, 0, 0, 0], 'KASUBSI_REGISTRASI': [0, 0, 0, 0], 'KASUBSI_BIMKEMAS': [0, 0, 0, 0], 'KASUBSI_BIMKER': [0, 0, 0, 0], 'PK': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 0] },
+  'surat-perintah': { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 1, 1, 0], 'KASUBSI_REGISTRASI': [1, 1, 1, 0], 'KASUBSI_BIMKEMAS': [1, 1, 1, 0], 'KASUBSI_BIMKER': [1, 1, 1, 0], 'PK': [1, 1, 1, 0], 'ADMIN_TU': [1, 1, 1, 0] },
 };
 // v1.47 — ATURAN INTI peran/alur (keputusan Fayhsa, audit menyeluruh
 // 13 Des 2026): lantai keamanan yang TIDAK bisa dibuka matriks/fungsi.
@@ -1266,6 +1274,7 @@ const FUNGSI_TUGAS_SEED = [
   { kode: 'OPERATOR_REGISTRASI', nama: 'Operator Registrasi', deskripsi: 'Mengelola antrean registrasi, penjamin, layanan & penunjukan PK', otomatis: 0 },
   { kode: 'OPERATOR_BIMKEMAS', nama: 'Operator Bimkemas', deskripsi: 'Mengelola pembimbingan, pengawasan, izin & tahap bimbingan', otomatis: 0 },
   { kode: 'OPERATOR_BIMKER', nama: 'Operator Bimker', deskripsi: 'Mengelola Bimbingan Kerja: asesmen, program & penempatan kerja', otomatis: 0 },
+  { kode: 'OPERATOR_PERSURATAN', nama: 'Operator Persuratan', deskripsi: 'Operator TU persuratan: buku surat keluar, antrean permintaan nomor PK & pengeluaran nomor', otomatis: 0 }, // v2.37
   { kode: 'PEJABAT', nama: 'Pejabat', deskripsi: 'Kepala Bapas + Kasi + Kasubsi (otomatis dari jabatan)', otomatis: 1 },
 ];
 // Hak bawaan per fungsi (§5 rancangan; Fayhsa "OK semua" 16:28 WIB —
@@ -1287,6 +1296,7 @@ const FUNGSI_HAK_DEFAULT = {
   OPERATOR_REGISTRASI: { registrasi: [1, 1, 1, 0], litmas: [1, 1, 1, 0], pendampingan: [1, 1, 0, 0], klien: [1, 1, 1, 0], 'tugas-pk': [1, 1, 0, 0], referensi: [1, 0, 0, 0] }, // v1.47: Bagian Registrasi penuh (klien/litmas/registrasi); v1.63: Referensi lihat saja
   OPERATOR_BIMKEMAS: { pembimbingan: [1, 1, 1, 0], pengawasan: [1, 1, 1, 0], izin: [1, 1, 1, 0], tahap: [1, 0, 1, 0], kelompok: [1, 1, 1, 0] },
   OPERATOR_BIMKER: { bimker: [1, 1, 1, 0], klien: [1, 0, 0, 0], laporan: [1, 0, 0, 0] },
+  OPERATOR_PERSURATAN: { 'surat-keluar': [1, 1, 1, 0], 'surat-perintah': [1, 1, 1, 0] }, // v2.37
 };
 // Pejabat: lihat SEMUA modul (kecuali 'users' & 'hak-akses' yang terkunci
 // Admin TU — tidak bisa diberikan lewat fungsi, dan 'tugas-saya' yang
@@ -1295,7 +1305,7 @@ const FUNGSI_HAK_DEFAULT = {
 // (keputusan/persetujuan pejabat).
 FUNGSI_HAK_DEFAULT.PEJABAT = {};
 for (const m of MODUL_HAK_AKSES) {
-  if (['users', 'hak-akses', 'tugas-saya', 'fungsi', 'admin-fonnte', 'arsip', 'audit-log', 'kelola-kritik'].includes(m.kode)) continue; // v1.65 Tugas Saya khusus PK; v2.36 modul administrasi terkunci
+  if (['users', 'hak-akses', 'tugas-saya', 'fungsi', 'admin-fonnte', 'arsip', 'audit-log', 'kelola-kritik', 'surat-keluar'].includes(m.kode)) continue; // v2.37 buku surat keluar operator/Admin saja, bukan semua pejabat // v1.65 Tugas Saya khusus PK; v2.36 modul administrasi terkunci
   FUNGSI_HAK_DEFAULT.PEJABAT[m.kode] = ['sidang', 'pengawasan', 'izin', 'pelanggaran'].includes(m.kode) ? [1, 1, 1, 0] : [1, 0, 0, 0];
 }
 function seedFungsiTugas() {
@@ -1421,6 +1431,11 @@ function migrateV147() {
       // TUGAS_PK; fungsi lain (termasuk PEJABAT yang dulu memberi
       // lihat semua modul) dicabut lihat/submit/edit-nya, dan hapus
       // tidak pernah lewat fungsi untuk modul ini.
+      // v2.37 — buku surat keluar lewat fungsi hanya Operator
+      // Persuratan (PEJABAT lama yang terlanjur berhak dicabut);
+      // buku surat perintah tidak pernah hapus lewat fungsi.
+      if (h.modul === 'surat-keluar' && kode !== 'OPERATOR_PERSURATAN') { lihat = 0; submit = 0; edit = 0; hapus = 0; }
+      if (h.modul === 'surat-perintah') hapus = 0;
       if (h.modul === 'tugas-saya') {
         hapus = 0;
         if (kode !== 'TUGAS_PK') { lihat = 0; submit = 0; edit = 0; }
@@ -3282,9 +3297,10 @@ const HAK_AKSI_KOLOM = { lihat: 'boleh_lihat', buat: 'boleh_buat', ubah: 'boleh_
 // keras: TIDAK PERNAH ADMIN_TU, Kepala, Kasi, atau PK — jadi
 // Kelola Kritik & Saran, kelola user/hak akses tetap hanya
 // Admin TU utama, dan PK tidak bisa membuka akun Admin.
-const PERAN_TAMBAHAN_BOLEH = ['KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'OPERATOR_TPP'];
+const PERAN_TAMBAHAN_BOLEH = ['KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'OPERATOR_TPP', 'OPERATOR_PERSURATAN']; // v2.37 + Operator Persuratan
 function labelPeranTambahan(peran, seksi) {
   if (peran === 'OPERATOR_TPP') return 'Operator TPP';
+  if (peran === 'OPERATOR_PERSURATAN') return 'Operator Persuratan'; // v2.37
   return labelPeranSeksi(peran, seksi);
 }
 function peranTambahanUser(userId) {
@@ -3370,7 +3386,8 @@ function punyaFungsi(userId, kode) {
   // Kasubsi Registrasi/Bimkemas/Bimker = operator bidang itu,
   // Operator TPP tambahan = fungsi Operator TPP.
   const peta = { OPERATOR_TPP: 'OPERATOR_TPP', OPERATOR_REGISTRASI: 'KASUBSI_REGISTRASI',
-    OPERATOR_BIMKEMAS: 'KASUBSI_BIMKEMAS', OPERATOR_BIMKER: 'KASUBSI_BIMKER' };
+    OPERATOR_BIMKEMAS: 'KASUBSI_BIMKEMAS', OPERATOR_BIMKER: 'KASUBSI_BIMKER',
+    OPERATOR_PERSURATAN: 'OPERATOR_PERSURATAN' }; // v2.37
   return !!peta[kode] && peranTambahanUser(userId).some(t => t.peran === peta[kode]);
 }
 // Hak gabungan semua fungsi yang dipegang: {modul: {lihat,submit,edit,hapus}}.
@@ -3381,7 +3398,8 @@ function fungsiHak(userId) {
   // efektif (sebelumnya Operator TPP tambahan tidak muncul di
   // /api/hak-akses/saya walau endpoint sidang menerimanya).
   const petaTambahan = { OPERATOR_TPP: 'OPERATOR_TPP', KASUBSI_REGISTRASI: 'OPERATOR_REGISTRASI',
-    KASUBSI_BIMKEMAS: 'OPERATOR_BIMKEMAS', KASUBSI_BIMKER: 'OPERATOR_BIMKER' };
+    KASUBSI_BIMKEMAS: 'OPERATOR_BIMKEMAS', KASUBSI_BIMKER: 'OPERATOR_BIMKER',
+    OPERATOR_PERSURATAN: 'OPERATOR_PERSURATAN' }; // v2.37
   const kodeTambahan = peranTambahanUser(userId).map(t => petaTambahan[t.peran]).filter(Boolean);
   const semuaKode = [...new Set([...dipegang.map(f => f.kode), ...kodeTambahan])];
   if (!semuaKode.length) return out;
@@ -4985,6 +5003,7 @@ app.get('/api/hak-akses', requireAuth, requireRoles('ADMIN_TU'), (req, res) => {
       ...['KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'].flatMap(peran =>
         ['BKA', 'BKD'].map(seksi => ({ peran, seksi, label: labelPeranTambahan(peran, seksi) }))),
       { peran: 'OPERATOR_TPP', seksi: 'UMUM', label: 'Operator TPP' },
+      { peran: 'OPERATOR_PERSURATAN', seksi: 'UMUM', label: 'Operator Persuratan' }, // v2.37
     ],
     matriks: rows,
   });
@@ -5244,6 +5263,7 @@ app.get('/api/users/:id/peran-tambahan', requireAuth, requireMatrix('users', 'li
       ...['KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'].flatMap(peran =>
         ['BKA', 'BKD'].map(seksi => ({ peran, seksi, label: labelPeranTambahan(peran, seksi) }))),
       { peran: 'OPERATOR_TPP', seksi: 'UMUM', label: 'Operator TPP' },
+      { peran: 'OPERATOR_PERSURATAN', seksi: 'UMUM', label: 'Operator Persuratan' }, // v2.37
     ] });
 });
 app.put('/api/users/:id/peran-tambahan', requireAuth, requireAdminTuSaja('ubah'), (req, res) => {
@@ -5256,7 +5276,7 @@ app.put('/api/users/:id/peran-tambahan', requireAuth, requireAdminTuSaja('ubah')
   for (const item of daftar) {
     const peran = item && item.peran;
     if (!PERAN_TAMBAHAN_BOLEH.includes(peran)) {
-      return res.status(400).json({ error: 'Peran tambahan hanya boleh membantu tugas Kasubsi (Registrasi/Bimbingan Kemasyarakatan/Bimbingan Kerja Anak/Dewasa) atau Operator TPP — Admin TU, Kepala, Kasi, dan PK tidak bisa jadi peran tambahan' });
+      return res.status(400).json({ error: 'Peran tambahan hanya boleh membantu tugas Kasubsi (Registrasi/Bimbingan Kemasyarakatan/Bimbingan Kerja Anak/Dewasa), Operator TPP, atau Operator Persuratan — Admin TU, Kepala, Kasi, dan PK tidak bisa jadi peran tambahan' });
     }
     let seksi = 'UMUM';
     if (peran.startsWith('KASUBSI')) {
@@ -6260,6 +6280,8 @@ const AUDIT_MODUL_V187 = {
   ref: 'Referensi', 'ref-form': 'Referensi',
   'admin-fonnte': 'Pengaturan', 'admin-sprint': 'Pengaturan', 'admin-email': 'Pengaturan',
   'kritik-saran': 'Kritik & Saran',
+  'surat-keluar': 'Persuratan', 'surat-perintah': 'Persuratan', // v2.37
+  'permintaan-nomor': 'Persuratan', 'jenis-surat': 'Persuratan', notifikasi: 'Notifikasi',
   arsip: 'Arsip Data', dokumen: 'Dokumen', import: 'Impor Data',
   perbaikan: 'Data Perlu Perbaikan', pendampingan: 'Pendampingan',
   pengawasan: 'Pengawasan', izin: 'Izin', bimker: 'Bimbingan Kerja',
@@ -6542,6 +6564,17 @@ function catatAuditMutasiV187(req, res, respons) {
     if (Array.isArray(req.files) && req.files.length) {
       bagian.push(req.files.length + ' lampiran gambar');
     }
+    detail = bagian.join('; ');
+  } else if (['surat-keluar', 'surat-perintah', 'permintaan-nomor', 'jenis-surat'].includes(sumber)) {
+    // v2.37 — audit persuratan: nomor/klasifikasi/status saja;
+    // perihal + tujuan (bisa memuat nama klien) tidak masuk audit.
+    const b = req.body || {};
+    const r = (respons && typeof respons === 'object' && !Array.isArray(respons)) ? respons : {};
+    const nomor = r.nomor || (r.catatan && r.catatan.nomor) || (r.permintaan && r.permintaan.nomor) || null;
+    const bagian = [];
+    if (nomor) bagian.push('Nomor: ' + potongAuditV187(nomor, 60));
+    if (b.klasifikasi) bagian.push('Klasifikasi: ' + potongAuditV187(b.klasifikasi, 30));
+    if (b.status) bagian.push('Status: ' + potongAuditV187(b.status, 30));
     detail = bagian.join('; ');
   } else if (sumber === 'profil' && req.method === 'PUT') {
     const field = Object.keys(req.body || {}).filter(f => f !== 'id');
@@ -12241,7 +12274,20 @@ function statusPelaksanaanLitmas(l) {
         status: statusKirim,
         status_surat: sk.status_surat || null,
         tgl_kirim_srikandi: sk.tgl_kirim_srikandi || null,
-        nomor_surat_keluar: sk.nomor_surat_keluar || null,
+        // v2.37 — nomor dari Operator Persuratan menempel di tugas
+        // Litmas untuk finalisasi (cadangan bila finalisasi kosong).
+        nomor_surat_keluar: sk.nomor_surat_keluar || (() => { try {
+          const pn = db.prepare(`SELECT nomor FROM permintaan_nomor_surat
+            WHERE litmas_id IN (?, ?||'.0') AND status='SELESAI'
+            ORDER BY id DESC LIMIT 1`).get(sid(l.id), sid(l.id));
+          return pn ? pn.nomor : null;
+        } catch (e) { return null; } })(),
+        permintaan_nomor: (() => { try {
+          const pn = db.prepare(`SELECT status, nomor FROM permintaan_nomor_surat
+            WHERE litmas_id IN (?, ?||'.0') ORDER BY id DESC LIMIT 1`)
+            .get(sid(l.id), sid(l.id));
+          return pn ? { status: pn.status, nomor: pn.nomor } : null;
+        } catch (e) { return null; } })(),
         perihal: sk.perihal || null,
         dokumen_id: sk.dokumen_id || null,
         terkirim: terkirim ? 1 : 0,
@@ -22031,6 +22077,559 @@ app.get('/api/kritik-saran/lampiran/:id', requireAuth, (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.set('Content-Disposition', `inline; filename="lampiran-kritik-saran${ext}"`);
   res.sendFile(berkas);
+});
+
+// ============ v2.37 — Operator Persuratan ============
+// Fayhsa 20 Des 2026: Operator TU = operator persuratan. Dua buku
+// nomor: (1) Buku Surat Keluar — dicatat operator untuk laporan
+// siap kirim Srikandi; PK meminta nomor sesudah Sidang TPP selesai
+// (tombol di Tugas Saya), operator mengeluarkan nomor, PK dapat
+// notifikasi DI SISTEM saja, nomor menempel di tugas Litmas untuk
+// finalisasi. Buku hanya dilihat operator dulu; Admin TU bisa
+// membuka ke peran lain lewat matriks Hak Akses modul surat-keluar.
+// (2) Buku Surat Perintah — semua user mengambil nomor sendiri +
+// mencatat; tiap user hanya melihat nomornya sendiri.
+// URUTAN KEDUA BUKU TIDAK BOLEH LOMPAT (tegas Fayhsa): nomor
+// ditentukan sistem dalam satu antrean per buku per tahun di dalam
+// transaksi, tidak diketik user/operator, tidak dobel walau
+// bersamaan; nomor batal tetap tercatat berstatus BATAL dan tidak
+// dipakai ulang.
+//
+// Format penomoran PERSIS dari Fayhsa (20 Des 2026, sesudah
+// lampiran PDF klasifikasi arsip PK 07 + database surat keluar
+// lama dianalisis): kedua buku memakai kode yang sama
+// <kode_surat>/PK.07.01 — Surat Perintah (sprint)
+// WP.10.PAS.8/PK.07.01/XXX TANPA tahun, Surat Keluar Litmas
+// WP.10.PAS.8/PK.07.01/XXX/2026 ber-tahun di akhir. XXX nomor
+// urut masing-masing buku tidak boleh lompat: surat keluar
+// urut per tahun (tahun tampil di nomor), surat perintah urut
+// jalan terus lintas tahun (tanpa tahun di nomor, jadi tidak
+// reset agar nomor tidak dobel). PDF Lampiran II Permen Imipas
+// 8/2026 adalah klasifikasi keamanan & akses arsip dinamis
+// (PK 07.01 = Penelitian Kemasyarakatan), bukan pola penomoran;
+// format Fayhsa di atas yang berlaku.
+// Fondasi jenis surat (tambahan Fayhsa): nanti mungkin ada surat
+// pengawasan, pendampingan, pemanggilan klien, dan lainnya —
+// field jenis surat pada kedua buku, daftar jenis di tabel
+// jenis_surat (kode klasifikasi + ber-tahun/tidak per jenis)
+// bisa ditambah Admin/operator tanpa ubah kode; format
+// <kode_surat>/<kode jenis>/XXX[/tahun], urutan per jenis+buku
+// tetap tidak lompat. Awal: Litmas (surat keluar, ber-tahun) +
+// Surat Perintah (sprint, tanpa tahun). Alur pengawasan/
+// pendampingan/pemanggilan TIDAK dibangun sekarang.
+try {
+  db.exec(`CREATE TABLE IF NOT EXISTS jenis_surat (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    buku TEXT NOT NULL CHECK (buku IN ('KELUAR','PERINTAH')),
+    nama TEXT NOT NULL,
+    kode TEXT NOT NULL,
+    ber_tahun INTEGER NOT NULL DEFAULT 1,
+    aktif INTEGER NOT NULL DEFAULT 1,
+    bidang TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    UNIQUE (buku, nama)
+  );
+  CREATE TABLE IF NOT EXISTS buku_surat_keluar (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tahun INTEGER NOT NULL,
+    urut INTEGER NOT NULL,
+    nomor TEXT NOT NULL UNIQUE,
+    jenis_id INTEGER REFERENCES jenis_surat(id),
+    jenis_nama TEXT,
+    klasifikasi TEXT NOT NULL DEFAULT 'PK.07.01',
+    tanggal_surat TEXT NOT NULL,
+    tanggal_dicatat TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    perihal TEXT NOT NULL,
+    tujuan TEXT,
+    pic_id INTEGER REFERENCES users(id),
+    pic_nama TEXT,
+    status TEXT NOT NULL DEFAULT 'TERCATAT' CHECK (status IN ('TERCATAT','BATAL')),
+    sumber TEXT NOT NULL DEFAULT 'OPERATOR' CHECK (sumber IN ('OPERATOR','PERMINTAAN_PK')),
+    permintaan_id INTEGER,
+    litmas_id INTEGER,
+    dicatat_oleh INTEGER REFERENCES users(id),
+    alasan_batal TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    UNIQUE (jenis_id, tahun, urut)
+  );
+  CREATE TABLE IF NOT EXISTS permintaan_nomor_surat (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    litmas_id INTEGER NOT NULL,
+    tugas_id INTEGER,
+    pk_id INTEGER NOT NULL REFERENCES users(id),
+    status TEXT NOT NULL DEFAULT 'MENUNGGU' CHECK (status IN ('MENUNGGU','SELESAI')),
+    buku_id INTEGER REFERENCES buku_surat_keluar(id),
+    nomor TEXT,
+    diminta_pada TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    dikeluarkan_oleh INTEGER REFERENCES users(id),
+    dikeluarkan_pada TEXT
+  );
+  CREATE TABLE IF NOT EXISTS buku_surat_perintah (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tahun INTEGER NOT NULL,
+    urut INTEGER NOT NULL,
+    nomor TEXT NOT NULL UNIQUE,
+    jenis_id INTEGER REFERENCES jenis_surat(id),
+    jenis_nama TEXT,
+    klasifikasi TEXT NOT NULL DEFAULT 'PK.07.01',
+    tanggal_surat TEXT NOT NULL,
+    tanggal_dibuat TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    perihal TEXT NOT NULL,
+    pic_id INTEGER NOT NULL REFERENCES users(id),
+    pic_nama TEXT,
+    status TEXT NOT NULL DEFAULT 'TERCATAT' CHECK (status IN ('TERCATAT','BATAL')),
+    litmas_id INTEGER,
+    alasan_batal TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    UNIQUE (jenis_id, urut)
+  );
+  CREATE TABLE IF NOT EXISTS notifikasi_sistem (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    jenis TEXT NOT NULL,
+    judul TEXT NOT NULL,
+    isi TEXT,
+    ref_tabel TEXT,
+    ref_id INTEGER,
+    dibaca_pada TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_buku_keluar_tahun ON buku_surat_keluar(tahun, urut);
+  CREATE INDEX IF NOT EXISTS idx_buku_perintah_tahun ON buku_surat_perintah(tahun, urut);
+  CREATE INDEX IF NOT EXISTS idx_buku_perintah_pic ON buku_surat_perintah(pic_id);
+  CREATE INDEX IF NOT EXISTS idx_permintaan_nomor_status ON permintaan_nomor_surat(status);
+  CREATE INDEX IF NOT EXISTS idx_permintaan_nomor_litmas ON permintaan_nomor_surat(litmas_id);
+  CREATE INDEX IF NOT EXISTS idx_notifikasi_user ON notifikasi_sistem(user_id, dibaca_pada);`);
+  // Satu permintaan aktif per Litmas ditegakkan indeks unik parsial.
+  db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_permintaan_nomor_aktif
+    ON permintaan_nomor_surat(litmas_id) WHERE status='MENUNGGU'`);
+} catch (e) { console.log('v2.37 tabel persuratan dilewati:', e.message); }
+try {
+  const colsJenis = db.prepare(`PRAGMA table_info(jenis_surat)`).all().map(c => c.name);
+  if (!colsJenis.includes('bidang')) db.exec(`ALTER TABLE jenis_surat ADD COLUMN bidang TEXT`);
+  db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_jenis_surat_buku_kode ON jenis_surat(buku, kode)`);
+  const insJenis = db.prepare(`INSERT OR IGNORE INTO jenis_surat
+    (buku, nama, kode, ber_tahun, bidang) VALUES (?,?,?,?,?)`);
+  insJenis.run('KELUAR', 'Litmas', 'PK.07.01', 1, 'Pemasyarakatan (Teknis)');
+  insJenis.run('PERINTAH', 'Surat Perintah', 'PK.07.01', 0, 'Pemasyarakatan (Teknis)');
+  // v2.37: seluruh klasifikasi arsip Lampiran II Permen Imipas 8/2026 sebagai
+  // pilihan klasifikasi surat keluar yang bisa dicari (keuangan, kepegawaian,
+  // umum, teknis, dll). Data referensi kode+nama saja, tanpa data klien.
+  try {
+    const refKlas = JSON.parse(fs.readFileSync(
+      path.join(__dirname, 'db', 'ref-klasifikasi-surat.json'), 'utf8'));
+    for (const k of refKlas) {
+      insJenis.run('KELUAR', k.nama, k.kode, 1, k.bidang || null);
+    }
+  } catch (e) { console.log('v2.37 seed klasifikasi surat dilewati:', e.message); }
+  for (const tabel of ['buku_surat_keluar', 'buku_surat_perintah']) {
+    const cols = db.prepare(`PRAGMA table_info(${tabel})`).all().map(c => c.name);
+    if (!cols.includes('jenis_id')) db.exec(`ALTER TABLE ${tabel} ADD COLUMN jenis_id INTEGER`);
+    if (!cols.includes('jenis_nama')) db.exec(`ALTER TABLE ${tabel} ADD COLUMN jenis_nama TEXT`);
+  }
+} catch (e) { console.log('v2.37 seed jenis surat dilewati:', e.message); }
+
+function adalahOperatorPersuratan(user) {
+  return !!user && (user.peran === 'ADMIN_TU' || punyaFungsi(user.id, 'OPERATOR_PERSURATAN'));
+}
+// Gerbang buku surat keluar: operator/Admin selalu; peran lain hanya
+// bila Admin TU membukanya lewat matriks Hak Akses (keputusan Fayhsa:
+// operator saja dulu, nanti bisa di-set Admin untuk user lain).
+function bolehBukuSuratKeluar(user, aksi) {
+  if (!user) return false;
+  if (adalahOperatorPersuratan(user)) return true;
+  return bolehAkses(user, 'surat-keluar', aksi) === true;
+}
+function gerbangBukuSuratKeluar(aksi) {
+  return (req, res, next) => {
+    if (!bolehBukuSuratKeluar(req.user, aksi)) {
+      return res.status(403).json({ error: 'Buku Surat Keluar hanya untuk Operator Persuratan (Admin TU bisa membuka akses peran lain lewat Hak Akses)' });
+    }
+    next();
+  };
+}
+function daftarJenisSuratV237(buku, hanyaAktif, cari) {
+  try {
+    let rows = db.prepare(`SELECT * FROM jenis_surat WHERE buku=?
+      ${hanyaAktif ? 'AND aktif=1' : ''} ORDER BY id`).all(buku);
+    // Pencarian klasifikasi: ketik kode (KU.01), nama, atau bidang
+    // (keuangan/kepegawaian/umum/teknis) — operator tidak menggulir
+    // 230 pilihan satu-satu.
+    const q = String(cari || '').trim().toLowerCase();
+    if (q) {
+      rows = rows.filter(j => [j.kode, j.nama, j.bidang || '']
+        .join(' ').toLowerCase().includes(q));
+    }
+    return rows
+      .map(j => ({ id: j.id, buku: j.buku, nama: j.nama, kode: j.kode,
+        bidang: j.bidang || null,
+        ber_tahun: j.ber_tahun ? 1 : 0, aktif: j.aktif ? 1 : 0,
+        label: j.kode + ' — ' + j.nama + (j.bidang ? ' · ' + j.bidang : '') }));
+  } catch (e) { return []; }
+}
+// Jenis terpilih: jenis_id dari body, atau jenis awal buku itu.
+// Jenis nonaktif / buku lain ditolak.
+function jenisSuratTerpilihV237(buku, jenisId) {
+  const daftar = daftarJenisSuratV237(buku, false);
+  if (!daftar.length) return null;
+  if (jenisId) {
+    const j = daftar.find(x => String(x.id) === String(jenisId));
+    return j && j.aktif ? j : null;
+  }
+  return daftar.find(j => j.aktif) || null;
+}
+function tanggalPersuratanSah(v) {
+  const s = String(v || '').trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) ? s : null;
+}
+// Nomor berikutnya satu antrean per jenis+buku (+tahun bila jenis
+// ber-tahun). WAJIB dipanggil di dalam jalankanTransaksi:
+// urut = MAX(urut lingkup itu)+1, baris batal ikut terhitung
+// sehingga urutan tidak pernah lompat/dobel.
+function urutBerikutnyaV237(tabel, jenis, tahun) {
+  const r = jenis.ber_tahun
+    ? db.prepare(`SELECT COALESCE(MAX(urut),0) AS m FROM ${tabel}
+        WHERE jenis_id=? AND tahun=?`).get(jenis.id, tahun)
+    : db.prepare(`SELECT COALESCE(MAX(urut),0) AS m FROM ${tabel}
+        WHERE jenis_id=?`).get(jenis.id);
+  return Number(r.m) + 1;
+}
+function nomorPersuratanV237(jenis, urut, tahun) {
+  // WP.10.PAS.8/<kode jenis>/XXX[/tahun] — Litmas ber-tahun,
+  // Surat Perintah tanpa tahun (format persis Fayhsa).
+  return `${INSTANSI.kode_surat}/${jenis.kode}/${urut}`
+    + (jenis.ber_tahun ? `/${tahun}` : '');
+}
+function buatNotifikasiSistemV237(userId, jenis, judul, isi, refTabel, refId) {
+  try {
+    db.prepare(`INSERT INTO notifikasi_sistem (user_id, jenis, judul, isi, ref_tabel, ref_id)
+      VALUES (?,?,?,?,?,?)`).run(sid(userId), jenis, judul, isi || null, refTabel || null, refId || null);
+  } catch (e) { console.error('Notifikasi sistem gagal:', e.message); }
+}
+function barisBukuKeluarV237(r) {
+  return { id: r.id, tahun: r.tahun, urut: r.urut, nomor: r.nomor,
+    jenis_id: r.jenis_id, jenis_nama: r.jenis_nama, klasifikasi: r.klasifikasi, tanggal_surat: r.tanggal_surat,
+    tanggal_dicatat: r.tanggal_dicatat, perihal: r.perihal, tujuan: r.tujuan,
+    pic_id: r.pic_id, pic_nama: r.pic_nama, status: r.status, sumber: r.sumber,
+    litmas_id: r.litmas_id, alasan_batal: r.alasan_batal };
+}
+function barisBukuPerintahV237(r) {
+  return { id: r.id, tahun: r.tahun, urut: r.urut, nomor: r.nomor,
+    jenis_id: r.jenis_id, jenis_nama: r.jenis_nama, klasifikasi: r.klasifikasi, tanggal_surat: r.tanggal_surat,
+    tanggal_dibuat: r.tanggal_dibuat, perihal: r.perihal,
+    pic_id: r.pic_id, pic_nama: r.pic_nama, status: r.status,
+    litmas_id: r.litmas_id, alasan_batal: r.alasan_batal };
+}
+
+// --- Buku Surat Keluar: daftar + catat langsung + batal ---
+app.get('/api/surat-keluar', requireAuth, gerbangBukuSuratKeluar('lihat'), (req, res) => {
+  const tahun = Number(req.query.tahun) || Number(hariIniLocal().slice(0, 4));
+  const rows = db.prepare(`SELECT * FROM buku_surat_keluar WHERE tahun=?
+    ORDER BY urut DESC LIMIT 500`).all(tahun);
+  const antrean = db.prepare(`SELECT p.*, u.nama AS pk_nama, k.nama AS klien_nama,
+      l.no_permintaan AS litmas_no, l.jenis_litmas
+    FROM permintaan_nomor_surat p
+    JOIN users u ON u.id=p.pk_id
+    LEFT JOIN litmas l ON l.id=p.litmas_id
+    LEFT JOIN klien k ON k.id IN (CAST(l.klien_id AS TEXT), CAST(l.klien_id AS TEXT)||'.0')
+    WHERE p.status='MENUNGGU' ORDER BY p.id`).all();
+  res.json({ tahun, jenis: daftarJenisSuratV237('KELUAR', false),
+    rows: rows.map(barisBukuKeluarV237),
+    antrean: antrean.map(p => ({ id: p.id, litmas_id: p.litmas_id, tugas_id: p.tugas_id,
+      pk_id: p.pk_id, pk_nama: p.pk_nama, klien_nama: p.klien_nama,
+      litmas_no: p.litmas_no, jenis_litmas: p.jenis_litmas, diminta_pada: p.diminta_pada })) });
+});
+app.get('/api/surat-keluar/badge', requireAuth, (req, res) => {
+  if (!bolehBukuSuratKeluar(req.user, 'lihat')) return res.json({ menunggu: 0 });
+  const c = db.prepare("SELECT COUNT(*) c FROM permintaan_nomor_surat WHERE status='MENUNGGU'").get().c;
+  res.json({ menunggu: c });
+});
+app.post('/api/surat-keluar', requireAuth, gerbangBukuSuratKeluar('buat'), (req, res) => {
+  const b = req.body || {};
+  const jenis = jenisSuratTerpilihV237('KELUAR', b.jenis_id);
+  const tanggalSurat = tanggalPersuratanSah(b.tanggal_surat) || hariIniLocal();
+  const perihal = String(b.perihal || '').trim();
+  const tujuan = String(b.tujuan || '').trim() || null;
+  if (!jenis) return res.status(400).json({ error: 'Jenis surat tidak dikenal atau tidak aktif' });
+  if (!perihal) return res.status(400).json({ error: 'Perihal wajib diisi' });
+  const tahun = Number(tanggalSurat.slice(0, 4));
+  const catatan = jalankanTransaksi(() => {
+    const urut = urutBerikutnyaV237('buku_surat_keluar', jenis, tahun);
+    const nomor = nomorPersuratanV237(jenis, urut, tahun);
+    const info = db.prepare(`INSERT INTO buku_surat_keluar
+      (tahun, urut, nomor, jenis_id, jenis_nama, klasifikasi, tanggal_surat, perihal, tujuan,
+       pic_id, pic_nama, sumber, dicatat_oleh)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,'OPERATOR',?)`)
+      .run(tahun, urut, nomor, jenis.id, jenis.nama, jenis.kode, tanggalSurat, perihal, tujuan,
+        sid(req.user.id), req.user.nama, sid(req.user.id));
+    return db.prepare('SELECT * FROM buku_surat_keluar WHERE id=?').get(info.lastInsertRowid);
+  });
+  res.json({ ok: true, nomor: catatan.nomor, catatan: barisBukuKeluarV237(catatan) });
+});
+app.post('/api/surat-keluar/:id/batal', requireAuth, gerbangBukuSuratKeluar('ubah'), (req, res) => {
+  const r = db.prepare('SELECT * FROM buku_surat_keluar WHERE id=?').get(sid(req.params.id));
+  if (!r) return res.status(404).json({ error: 'Catatan surat keluar tidak ditemukan' });
+  if (r.status === 'BATAL') return res.json({ ok: true, nomor: r.nomor, catatan: barisBukuKeluarV237(r) });
+  const alasan = String((req.body || {}).alasan || '').trim() || null;
+  db.prepare("UPDATE buku_surat_keluar SET status='BATAL', alasan_batal=? WHERE id=?")
+    .run(alasan, sid(r.id));
+  const baru = db.prepare('SELECT * FROM buku_surat_keluar WHERE id=?').get(sid(r.id));
+  res.json({ ok: true, nomor: baru.nomor, catatan: barisBukuKeluarV237(baru) });
+});
+
+// --- Permintaan nomor PK sesudah Sidang TPP selesai ---
+app.post('/api/permintaan-nomor', requireAuth, (req, res) => {
+  if (req.user.peran !== 'PK') {
+    return res.status(403).json({ error: 'Permintaan nomor surat keluar hanya untuk PK pemilik tugas Litmas' });
+  }
+  const litmasId = Number((req.body || {}).litmas_id);
+  const tugasId = Number((req.body || {}).tugas_id) || null;
+  if (!Number.isInteger(litmasId) || litmasId <= 0) {
+    return res.status(400).json({ error: 'Litmas wajib dipilih' });
+  }
+  const litmas = db.prepare('SELECT * FROM litmas WHERE id=?').get(litmasId);
+  if (!litmas) return res.status(404).json({ error: 'Litmas tidak ditemukan' });
+  // Pemilik tugas: PK penanggung jawab Litmas ini.
+  const tugas = db.prepare(`SELECT * FROM tugas_pk WHERE litmas_id IN (?, ?||'.0')
+    AND pk_id IN (?, ?||'.0') ORDER BY id DESC LIMIT 1`)
+    .get(sid(litmasId), sid(litmasId), sid(req.user.id), sid(req.user.id));
+  const pkLitmas = String(litmas.pk_id || '') === String(req.user.id)
+    || String(litmas.pk_id || '') === String(req.user.id) + '.0';
+  if (!tugas && !pkLitmas) {
+    return res.status(403).json({ error: 'Litmas ini bukan tugas Anda' });
+  }
+  // Syarat Fayhsa: sesudah Sidang TPP selesai (keputusan peserta
+  // tercatat) — sama gerbangnya dengan pengiriman Srikandi.
+  const sk = db.prepare(`SELECT keputusan FROM sidang_klien
+    WHERE litmas_id IN (?, ?||'.0') ORDER BY id DESC LIMIT 1`)
+    .get(sid(litmasId), sid(litmasId));
+  if (!sk || !['Disetujui', 'Ditolak', 'Perlu Perbaikan'].includes(sk.keputusan)) {
+    return res.status(400).json({ error: 'Nomor surat keluar diminta sesudah Sidang TPP selesai dan keputusan tercatat' });
+  }
+  const sudahSelesai = db.prepare(`SELECT * FROM permintaan_nomor_surat
+    WHERE litmas_id=? AND status='SELESAI' ORDER BY id DESC LIMIT 1`).get(litmasId);
+  if (sudahSelesai) {
+    return res.json({ ok: true, sudah_ada: true, permintaan: { id: sudahSelesai.id,
+      status: sudahSelesai.status, nomor: sudahSelesai.nomor } });
+  }
+  try {
+    const info = db.prepare(`INSERT INTO permintaan_nomor_surat (litmas_id, tugas_id, pk_id)
+      VALUES (?,?,?)`).run(litmasId, tugasId || (tugas ? tugas.id : null), sid(req.user.id));
+    const p = db.prepare('SELECT * FROM permintaan_nomor_surat WHERE id=?').get(info.lastInsertRowid);
+    return res.json({ ok: true, permintaan: { id: p.id, status: p.status, nomor: null } });
+  } catch (e) {
+    if (/UNIQUE constraint/i.test(String(e && e.message))) {
+      const aktif = db.prepare(`SELECT * FROM permintaan_nomor_surat
+        WHERE litmas_id=? AND status='MENUNGGU'`).get(litmasId);
+      return res.json({ ok: true, sudah_ada: true, permintaan: { id: aktif.id,
+        status: aktif.status, nomor: null } });
+    }
+    throw e;
+  }
+});
+// Operator mengeluarkan nomor untuk satu permintaan antrean.
+app.post('/api/permintaan-nomor/:id/keluarkan', requireAuth, gerbangBukuSuratKeluar('buat'), (req, res) => {
+  const p = db.prepare('SELECT * FROM permintaan_nomor_surat WHERE id=?').get(sid(req.params.id));
+  if (!p) return res.status(404).json({ error: 'Permintaan nomor tidak ditemukan' });
+  if (p.status === 'SELESAI') {
+    return res.json({ ok: true, sudah_ada: true, nomor: p.nomor,
+      permintaan: { id: p.id, status: p.status, nomor: p.nomor } });
+  }
+  const b = req.body || {};
+  const jenis = jenisSuratTerpilihV237('KELUAR', b.jenis_id);
+  const tanggalSurat = tanggalPersuratanSah(b.tanggal_surat) || hariIniLocal();
+  if (!jenis) return res.status(400).json({ error: 'Jenis surat tidak dikenal atau tidak aktif' });
+  const litmas = db.prepare(`SELECT l.*, k.nama AS klien_nama FROM litmas l
+    LEFT JOIN klien k ON k.id IN (CAST(l.klien_id AS TEXT), CAST(l.klien_id AS TEXT)||'.0')
+    WHERE l.id=?`).get(p.litmas_id);
+  const pk = db.prepare('SELECT nama FROM users WHERE id=?').get(p.pk_id);
+  const perihal = String(b.perihal || '').trim()
+    || ('Laporan Penelitian Kemasyarakatan' + (litmas && litmas.jenis_litmas ? ' ' + litmas.jenis_litmas : ''));
+  const tujuan = String(b.tujuan || '').trim() || null;
+  const tahun = Number(tanggalSurat.slice(0, 4));
+  const hasil = jalankanTransaksi(() => {
+    const urut = urutBerikutnyaV237('buku_surat_keluar', jenis, tahun);
+    const nomor = nomorPersuratanV237(jenis, urut, tahun);
+    const info = db.prepare(`INSERT INTO buku_surat_keluar
+      (tahun, urut, nomor, jenis_id, jenis_nama, klasifikasi, tanggal_surat, perihal, tujuan,
+       pic_id, pic_nama, sumber, permintaan_id, litmas_id, dicatat_oleh)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,'PERMINTAAN_PK',?,?,?)`)
+      .run(tahun, urut, nomor, jenis.id, jenis.nama, jenis.kode, tanggalSurat, perihal, tujuan,
+        sid(p.pk_id), pk ? pk.nama : null, sid(p.id), p.litmas_id, sid(req.user.id));
+    db.prepare(`UPDATE permintaan_nomor_surat SET status='SELESAI', buku_id=?,
+        nomor=?, dikeluarkan_oleh=?, dikeluarkan_pada=datetime('now','localtime')
+      WHERE id=?`).run(info.lastInsertRowid, nomor, sid(req.user.id), sid(p.id));
+    // Nomor menempel di finalisasi Litmas bila barisnya sudah ada
+    // dan nomornya masih kosong (tidak menimpa koreksi PK).
+    try {
+      db.prepare(`UPDATE finalisasi_laporan SET nomor_surat_keluar=?
+        WHERE litmas_id IN (?, ?||'.0')
+          AND (nomor_surat_keluar IS NULL OR TRIM(nomor_surat_keluar)='')`)
+        .run(nomor, sid(p.litmas_id), sid(p.litmas_id));
+    } catch (e) { /* finalisasi belum ada — nomor tetap di permintaan */ }
+    return { nomor, bukuId: info.lastInsertRowid };
+  });
+  // Notifikasi DI SISTEM saja ke PK (tanpa WhatsApp/email).
+  buatNotifikasiSistemV237(p.pk_id, 'NOMOR_SURAT_KELUAR',
+    'Nomor surat keluar Litmas Anda sudah terbit',
+    'Nomor ' + hasil.nomor + ' untuk finalisasi laporan Litmas'
+      + (litmas && litmas.no_permintaan ? ' ' + litmas.no_permintaan : '')
+      + '. Nomor sudah menempel di Tugas Saya.',
+    'permintaan_nomor_surat', p.id);
+  res.json({ ok: true, nomor: hasil.nomor,
+    permintaan: { id: p.id, status: 'SELESAI', nomor: hasil.nomor } });
+});
+
+// --- Buku Surat Perintah: ambil nomor sendiri, lihat punya sendiri ---
+app.get('/api/surat-perintah', requireAuth, (req, res) => {
+  if (bolehAkses(req.user, 'surat-perintah', 'lihat') === false) {
+    return res.status(403).json({ error: 'Peran Anda tidak berhak membuka Buku Surat Perintah' });
+  }
+  const tahun = Number(req.query.tahun) || Number(hariIniLocal().slice(0, 4));
+  const rows = db.prepare(`SELECT * FROM buku_surat_perintah
+    WHERE tahun=? AND pic_id IN (?, ?||'.0') ORDER BY urut DESC LIMIT 500`)
+    .all(tahun, sid(req.user.id), sid(req.user.id));
+  res.json({ tahun, jenis: daftarJenisSuratV237('PERINTAH', true),
+    rows: rows.map(barisBukuPerintahV237) });
+});
+app.post('/api/surat-perintah', requireAuth, (req, res) => {
+  if (bolehAkses(req.user, 'surat-perintah', 'buat') === false) {
+    return res.status(403).json({ error: 'Peran Anda tidak berhak mengambil nomor surat perintah' });
+  }
+  const b = req.body || {};
+  const jenis = jenisSuratTerpilihV237('PERINTAH', b.jenis_id);
+  const tanggalSurat = tanggalPersuratanSah(b.tanggal_surat) || hariIniLocal();
+  const perihal = String(b.perihal || '').trim();
+  if (!jenis) return res.status(400).json({ error: 'Jenis surat tidak dikenal atau tidak aktif' });
+  if (!perihal) return res.status(400).json({ error: 'Perihal wajib diisi' });
+  const litmasId = Number(b.litmas_id) || null;
+  if (litmasId) {
+    const tugas = db.prepare(`SELECT id FROM tugas_pk WHERE litmas_id IN (?, ?||'.0')
+      AND pk_id IN (?, ?||'.0') LIMIT 1`)
+      .get(sid(litmasId), sid(litmasId), sid(req.user.id), sid(req.user.id));
+    if (!tugas) return res.status(403).json({ error: 'Litmas itu bukan tugas Anda' });
+  }
+  const tahun = Number(tanggalSurat.slice(0, 4));
+  const catatan = jalankanTransaksi(() => {
+    const urut = urutBerikutnyaV237('buku_surat_perintah', jenis, tahun);
+    const nomor = nomorPersuratanV237(jenis, urut, tahun);
+    const info = db.prepare(`INSERT INTO buku_surat_perintah
+      (tahun, urut, nomor, jenis_id, jenis_nama, klasifikasi, tanggal_surat, perihal,
+       pic_id, pic_nama, litmas_id)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
+      .run(tahun, urut, nomor, jenis.id, jenis.nama, jenis.kode, tanggalSurat, perihal,
+        sid(req.user.id), req.user.nama, litmasId);
+    // Nomor sprint draft Litmas terisi dari buku ini bila nomornya
+    // masih kosong (…..) — sprint existing tidak dirusak.
+    if (litmasId) {
+      try {
+        db.prepare(`UPDATE surat_perintah SET nomor=?
+          WHERE litmas_id IN (?, ?||'.0') AND nomor LIKE '%…..%'`)
+          .run(nomor, sid(litmasId), sid(litmasId));
+      } catch (e) { /* sprint belum ada — nomor tetap tercatat di buku */ }
+    }
+    return db.prepare('SELECT * FROM buku_surat_perintah WHERE id=?').get(info.lastInsertRowid);
+  });
+  res.json({ ok: true, nomor: catatan.nomor, catatan: barisBukuPerintahV237(catatan) });
+});
+app.post('/api/surat-perintah/:id/batal', requireAuth, (req, res) => {
+  const r = db.prepare('SELECT * FROM buku_surat_perintah WHERE id=?').get(sid(req.params.id));
+  if (!r) return res.status(404).json({ error: 'Catatan surat perintah tidak ditemukan' });
+  if (String(r.pic_id) !== String(req.user.id) && String(r.pic_id) !== String(req.user.id) + '.0') {
+    return res.status(403).json({ error: 'Nomor surat perintah user lain tidak bisa diubah' });
+  }
+  if (r.status === 'BATAL') return res.json({ ok: true, nomor: r.nomor, catatan: barisBukuPerintahV237(r) });
+  const alasan = String((req.body || {}).alasan || '').trim() || null;
+  db.prepare("UPDATE buku_surat_perintah SET status='BATAL', alasan_batal=? WHERE id=?")
+    .run(alasan, sid(r.id));
+  const baru = db.prepare('SELECT * FROM buku_surat_perintah WHERE id=?').get(sid(r.id));
+  res.json({ ok: true, nomor: baru.nomor, catatan: barisBukuPerintahV237(baru) });
+});
+
+// --- Jenis surat: fondasi perluasan (pengawasan/pendampingan/
+// pemanggilan/lainnya nanti) — Admin/operator menambah tanpa
+// ubah kode. Urutan nomor per jenis+buku tetap tidak lompat. ---
+app.get('/api/jenis-surat', requireAuth, (req, res) => {
+  const buku = String(req.query.buku || '').toUpperCase();
+  if (buku === 'KELUAR' && !bolehBukuSuratKeluar(req.user, 'lihat')) {
+    return res.status(403).json({ error: 'Jenis surat keluar hanya untuk Operator Persuratan' });
+  }
+  const q = String(req.query.q || '');
+  res.json({ keluar: daftarJenisSuratV237('KELUAR', false, q),
+    perintah: daftarJenisSuratV237('PERINTAH', false, q) });
+});
+function gerbangKelolaJenisSurat(req, res, next) {
+  if (!adalahOperatorPersuratan(req.user)) {
+    return res.status(403).json({ error: 'Jenis surat hanya dikelola Admin TU / Operator Persuratan' });
+  }
+  next();
+}
+function validasiJenisSuratV237(b) {
+  const buku = String(b.buku || '').toUpperCase();
+  const nama = String(b.nama || '').trim();
+  const kode = String(b.kode || '').trim().toUpperCase();
+  if (!['KELUAR', 'PERINTAH'].includes(buku)) return { error: 'Buku wajib KELUAR atau PERINTAH' };
+  if (!nama || nama.length > 120) return { error: 'Nama jenis surat wajib diisi (maks 120 karakter)' };
+  if (!/^[A-Z]{2}\.\d{2}\.\d{2}$/.test(kode)) {
+    return { error: 'Kode klasifikasi harus berbentuk PK.07.04 (2 huruf + 2 angka + 2 angka)' };
+  }
+  return { buku, nama, kode, ber_tahun: b.ber_tahun ? 1 : 0,
+    aktif: b.aktif === undefined ? 1 : (b.aktif ? 1 : 0) };
+}
+app.post('/api/jenis-surat', requireAuth, gerbangKelolaJenisSurat, (req, res) => {
+  const v = validasiJenisSuratV237(req.body || {});
+  if (v.error) return res.status(400).json({ error: v.error });
+  try {
+    const info = db.prepare(`INSERT INTO jenis_surat (buku, nama, kode, ber_tahun, aktif)
+      VALUES (?,?,?,?,?)`).run(v.buku, v.nama, v.kode, v.ber_tahun, v.aktif);
+    const j = daftarJenisSuratV237(v.buku, false).find(x => String(x.id) === String(info.lastInsertRowid));
+    res.json({ ok: true, jenis: j });
+  } catch (e) {
+    if (/UNIQUE constraint/i.test(String(e && e.message))) {
+      return res.status(400).json({ error: 'Jenis surat dengan nama itu sudah ada di buku ini' });
+    }
+    throw e;
+  }
+});
+app.put('/api/jenis-surat/:id', requireAuth, gerbangKelolaJenisSurat, (req, res) => {
+  const lama = db.prepare('SELECT * FROM jenis_surat WHERE id=?').get(sid(req.params.id));
+  if (!lama) return res.status(404).json({ error: 'Jenis surat tidak ditemukan' });
+  const v = validasiJenisSuratV237({ buku: lama.buku, nama: lama.nama,
+    kode: lama.kode, ber_tahun: lama.ber_tahun, aktif: lama.aktif, ...(req.body || {}) });
+  if (v.error) return res.status(400).json({ error: v.error });
+  try {
+    db.prepare('UPDATE jenis_surat SET nama=?, kode=?, ber_tahun=?, aktif=? WHERE id=?')
+      .run(v.nama, v.kode, v.ber_tahun, v.aktif, sid(lama.id));
+  } catch (e) {
+    if (/UNIQUE constraint/i.test(String(e && e.message))) {
+      return res.status(400).json({ error: 'Jenis surat dengan nama itu sudah ada di buku ini' });
+    }
+    throw e;
+  }
+  const j = daftarJenisSuratV237(lama.buku, false).find(x => String(x.id) === String(lama.id));
+  res.json({ ok: true, jenis: j });
+});
+
+// --- Notifikasi di sistem (punya sendiri saja) ---
+app.get('/api/notifikasi', requireAuth, (req, res) => {
+  const rows = db.prepare(`SELECT * FROM notifikasi_sistem
+    WHERE user_id IN (?, ?||'.0') ORDER BY id DESC LIMIT 50`)
+    .all(sid(req.user.id), sid(req.user.id));
+  res.json({ rows: rows.map(r => ({ id: r.id, jenis: r.jenis, judul: r.judul,
+      isi: r.isi, dibaca: !!r.dibaca_pada, created_at: r.created_at })),
+    belum_dibaca: rows.filter(r => !r.dibaca_pada).length });
+});
+app.get('/api/notifikasi/badge', requireAuth, (req, res) => {
+  const c = db.prepare(`SELECT COUNT(*) c FROM notifikasi_sistem
+    WHERE user_id IN (?, ?||'.0') AND dibaca_pada IS NULL`)
+    .get(sid(req.user.id), sid(req.user.id)).c;
+  res.json({ belum_dibaca: c });
+});
+app.post('/api/notifikasi/baca', requireAuth, (req, res) => {
+  db.prepare(`UPDATE notifikasi_sistem SET dibaca_pada=datetime('now','localtime')
+    WHERE user_id IN (?, ?||'.0') AND dibaca_pada IS NULL`)
+    .run(sid(req.user.id), sid(req.user.id));
+  res.json({ ok: true });
 });
 
 // --- Callback ber-token (kelengkapan rancangan Fayhsa) ---

@@ -28,9 +28,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION = v2.36 tepat satu',
+cek('APP_VERSION = v2.37 tepat satu',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.36';"));
+  && app.includes("const APP_VERSION = 'v2.37';"));
 cek('definisi v2.36 di arsip sesudah v2.35',
   arsip.indexOf('## Definisi v2.36') > arsip.indexOf('## Definisi v2.35'));
 cek('aturan hidup sinkronisasi v2.36',
@@ -143,10 +143,11 @@ try {
   cek('matriks memuat modul administrasi v2.36',
     ['peta', 'fungsi', 'admin-fonnte', 'arsip', 'audit-log', 'kritik-saran', 'kelola-kritik']
       .every(k => kodeModul.includes(k)), kodeModul.join(','));
-  cek('matriks menampilkan 7 pilihan peran tambahan berlabel Anak/Dewasa',
-    (matriks.json.peran_tambahan || []).length === 7
+  cek('matriks menampilkan 8 pilihan peran tambahan berlabel Anak/Dewasa',
+    (matriks.json.peran_tambahan || []).length === 8
     && matriks.json.peran_tambahan[0].label === 'Kasubsi Registrasi Anak'
-    && matriks.json.peran_tambahan[6].label === 'Operator TPP',
+    && matriks.json.peran_tambahan[6].label === 'Operator TPP'
+    && matriks.json.peran_tambahan[7].label === 'Operator Persuratan', // v2.37
     JSON.stringify(matriks.json.peran_tambahan));
   cek('label peran matriks = label generik',
     (matriks.json.peran || []).map(p => p.label).join('|') ===
