@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.41';
+const APP_VERSION = 'v2.42';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -1248,8 +1248,10 @@ function pasangAnimasiLoginV215() {
     const diam = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const timerKetik = new WeakMap();
     const denyutKetik = (field) => {
+      // v2.42: tanpa void offsetWidth (reflow paksa) tiap ketikan —
+      // kelas cukup ditambah sekali, timer yang diperpanjang.
       if (!field || diam) return;
-      field.classList.remove('ketik'); void field.offsetWidth; field.classList.add('ketik');
+      if (!field.classList.contains('ketik')) field.classList.add('ketik');
       clearTimeout(timerKetik.get(field));
       timerKetik.set(field, setTimeout(() => field.classList.remove('ketik'), 420));
     };
@@ -4066,7 +4068,7 @@ let _klienSearchTimer = null;
 function klienSearchInput(val) {
   KLIEN_FILTER.q = val;
   clearTimeout(_klienSearchTimer);
-  _klienSearchTimer = setTimeout(() => { KLIEN_PAGE = 1; loadKlien(); }, 400);
+  _klienSearchTimer = setTimeout(() => { KLIEN_PAGE = 1; loadKlien(); }, 250); // v2.42
 }
 function klienFilterChange(key, val) { KLIEN_FILTER[key] = val; KLIEN_PAGE = 1; loadKlien(); }
 async function renderKlien(v) {
@@ -4100,9 +4102,12 @@ async function renderKlien(v) {
     : `<div class="card anim-in-2"><div class="notice" style="margin:0"><b>Registrasi dibuat oleh Bagian Registrasi</b> lewat Wizard Registrasi, lalu PK ditunjuk.</div></div>`}`;
   loadKlien();
 }
+let _klienSeqV242 = 0;
 async function loadKlien() {
   const el = $('#klienList'); if (!el) return;
-  el.innerHTML = skeletonSection('tabel'); // v2.05
+  const seq = ++_klienSeqV242; // v2.42 abaikan respons basi
+  if (!KLIEN_ROWS.length) el.innerHTML = skeletonSection('tabel'); // v2.42 tabel lama tetap tampil saat mencari
+  else el.style.opacity = '.55';
   const qs = new URLSearchParams({ page: String(KLIEN_PAGE), limit: String(KLIEN_LIMIT) });
   if (KLIEN_FILTER.q) qs.set('q', KLIEN_FILTER.q);
   if (KLIEN_FILTER.program) qs.set('program', KLIEN_FILTER.program);
@@ -4116,6 +4121,8 @@ async function loadKlien() {
   if (KLIEN_FILTER.pk_kosong) qs.set('pk_kosong', '1');
   try {
     const d = await api('/api/klien?' + qs.toString());
+    if (seq !== _klienSeqV242) return;
+    el.style.opacity = '';
     const pg = pagedRows(d);
     KLIEN_ROWS = pg.rows; KLIEN_TOTAL = pg.total; KLIEN_PAGE = pg.page; KLIEN = pg.rows; KLIEN_PERKAT = d.perKategori || null;
     cacheNamaKlien(pg.rows);
@@ -4124,7 +4131,7 @@ async function loadKlien() {
     // "Mungkin maksud Anda" (pencarian toleran typo, cakupan = yang boleh
     // diakses pemakai, termasuk klien yang hanya ditunjuk lewat Litmas).
     if (KLIEN_FILTER.q && KLIEN_FILTER.q.trim().length >= 3 && pg.rows.length < 3) muatSaranNama(KLIEN_FILTER.q.trim());
-  } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat klien: ${esc(e.message)}</div>`; }
+  } catch (e) { if (seq === _klienSeqV242) { el.style.opacity = ''; el.innerHTML = `<div class="alert">Gagal memuat klien: ${esc(e.message)}</div>`; } }
 }
 /* v1.23 — "Mungkin maksud Anda" (Daftar Klien).
    UX: bila pencarian eksak menghasilkan 0–2 baris, tampil kotak saran di
@@ -6076,7 +6083,7 @@ async function renderSuratKeluar(v) {
   <div class="card anim-in-1" style="margin-top:14px">
     <div class="card-head"><div><h2>Jenis Surat</h2>
       <p class="muted small" style="margin:0">Seluruh klasifikasi arsip terdaftar di kedua buku (Surat Keluar ber-tahun, Surat Perintah tanpa tahun). Tambah jenis surat lain (mis. Pemanggilan Klien) dengan kode klasifikasinya — urutan nomor per jenis tetap tidak lompat, tanpa ubah kode.</p></div></div>
-    <div><label>Cari klasifikasi</label><input id="jsCari" placeholder="cth: keuangan, KU, kepegawaian, umum, PK.07…" oninput="persuratanMuatJenis(this.value)"></div>
+    <div><label>Cari klasifikasi</label><input id="jsCari" placeholder="cth: keuangan, KU, kepegawaian, umum, PK.07…" oninput="debounced('jenis-surat', () => persuratanMuatJenis(this.value), 200)"></div>
     <div id="persuratanJenisList"><p class="muted small">Memuat jenis surat…</p></div>
     <div class="form-grid" style="margin-top:10px">
       <div><label>Buku</label><select id="jsBuku" onchange="var c=document.getElementById('jsBerTahun'); if(this.value==='PERINTAH'){c.checked=false;c.disabled=true;}else{c.disabled=false;c.checked=true;}">
@@ -6099,9 +6106,11 @@ function persuratanSaringJenis(q, idSel) {
   const kata = String(q || '').trim().toLowerCase();
   let terlihat = 0;
   for (const opt of sel.options) {
-    const cocok = !kata || opt.textContent.toLowerCase().includes(kata);
-    opt.hidden = !cocok;
-    if (cocok) { terlihat++; if (terlihat === 1) sel.value = opt.value; }
+    // v2.42: label kecil dihitung sekali, hidden hanya diubah bila berubah
+    if (opt._labelKecilV242 == null) opt._labelKecilV242 = opt.textContent.toLowerCase();
+    const cocok = !kata || opt._labelKecilV242.includes(kata);
+    if (opt.hidden === cocok) opt.hidden = !cocok;
+    if (cocok) { terlihat++; if (terlihat === 1 && sel.value !== opt.value) sel.value = opt.value; }
   }
   const hint = document.getElementById((idSel || 'skJenis') + 'Hint');
   if (hint) {
@@ -6110,11 +6119,16 @@ function persuratanSaringJenis(q, idSel) {
       : 'Tidak ada klasifikasi yang cocok — coba kata/kode lain.';
   }
 }
+let _jenisSuratCacheV242 = null; // v2.42: muat sekali, saring lokal
 async function persuratanMuatJenis(q) {
   const el = document.getElementById('persuratanJenisList');
   if (!el) return;
   try {
-    const d = await api('/api/jenis-surat' + (q ? '?q=' + encodeURIComponent(q) : ''));
+    if (!_jenisSuratCacheV242) _jenisSuratCacheV242 = await api('/api/jenis-surat');
+    const kata = String(q || '').trim().toLowerCase();
+    const saring = (daftar) => !kata ? (daftar || [])
+      : (daftar || []).filter(j => [j.kode, j.nama, j.bidang || ''].join(' ').toLowerCase().includes(kata));
+    const d = { keluar: saring(_jenisSuratCacheV242.keluar), perintah: saring(_jenisSuratCacheV242.perintah) };
     const baris = (j, buku) => `<tr><td>${esc(buku)}</td><td><b>${esc(j.nama)}</b></td>
       <td>${esc(j.kode)}</td><td>${j.ber_tahun ? 'Ber-tahun' : 'Tanpa tahun'}</td>
       <td>${j.aktif ? '<span class="badge">Aktif</span>' : '<span class="badge warn">Nonaktif</span>'}</td>
@@ -6127,7 +6141,7 @@ async function persuratanMuatJenis(q) {
       <tbody>${semua.slice(0, 40).map(([j, buku]) => baris(j, buku)).join('')}</tbody></table></div>`;
   } catch (e) { el.innerHTML = `<p class="muted small">Gagal memuat jenis surat: ${esc(e.message)}</p>`; }
 }
-async function persuratanTambahJenis() {
+async function persuratanTambahJenis() { _jenisSuratCacheV242 = null; // v2.42
   try {
     const r = await api('/api/jenis-surat', { method: 'POST', body: JSON.stringify({
       buku: document.getElementById('jsBuku').value,
@@ -7376,7 +7390,7 @@ function gotoPage(ns, p) {
   else if (ns === 'mon') { MON.page = p; loadMonitoringList(); }
 }
 const _debTimers = {};
-function debounced(key, fn, ms) { clearTimeout(_debTimers[key]); _debTimers[key] = setTimeout(fn, ms || 400); }
+function debounced(key, fn, ms) { clearTimeout(_debTimers[key]); _debTimers[key] = setTimeout(fn, ms || 250); } // v2.42: 400->250ms, terasa responsif
 function todayISO(off) { const t = new Date(); t.setDate(t.getDate() + (off || 0)); return t.toISOString().slice(0, 10); }
 function monthISO() { return new Date().toISOString().slice(0, 7); }
 // v1.58 — picker konteks 'terdaftar_pembimbingan' (pengawasan,
@@ -7402,7 +7416,7 @@ function klienPickerInput(prefix) {
   if (sel && qEl && qEl.dataset.pilihan && qEl.value !== qEl.dataset.pilihan) { sel.value = ''; qEl.dataset.pilihan = ''; }
   clearTimeout(_pickerTimers[prefix]);
   if (!qEl || qEl.value.trim().length < 2) { const b = $('#' + prefix + 'Saran'); if (b) b.classList.add('hidden'); return; }
-  _pickerTimers[prefix] = setTimeout(() => searchKlienPicker(prefix, true), 250);
+  _pickerTimers[prefix] = setTimeout(() => searchKlienPicker(prefix, true), 180); // v2.42
 }
 function klienPickerKey(e, prefix) {
   const box = $('#' + prefix + 'Saran');
@@ -11142,8 +11156,18 @@ function mulaiPanGedungLoginV190() {
     return [...document.querySelectorAll('.auth-v8')]
       .some(el => !el.classList.contains('hidden'));
   }
-  let fase = 'maju', mulaiFase = performance.now();
+  let fase = 'maju', mulaiFase = performance.now(), gambarTerakhirV242 = 0;
   function langkah(now) {
+    // v2.42 ringan: pan berhenti selagi mengetik di form login
+    // (input responsif) dan digambar maks ~30x/detik.
+    const aktif = document.activeElement;
+    if (aktif && aktif.tagName === 'INPUT' && aktif.closest && aktif.closest('.auth-v8')) {
+      mulaiFase += 250;
+      setTimeout(() => requestAnimationFrame(langkah), 250);
+      return;
+    }
+    if (now - gambarTerakhirV242 < 33) { requestAnimationFrame(langkah); return; }
+    gambarTerakhirV242 = now;
     if (authTerlihat()) {
       const t = now - mulaiFase;
       if (fase === 'maju') {
@@ -13243,17 +13267,20 @@ function ddAturArah(wrap) {
 }
 function ssRenderList(wrap, sel, inp) {
   const list = wrap.querySelector('.ss-list');
-  const semua = [...sel.options].map(o => ({ value: o.value, label: o.textContent.trim() }));
+  if (!wrap._ssOpsiCacheV242 || wrap._ssOpsiCacheV242.length !== sel.options.length)
+    wrap._ssOpsiCacheV242 = [...sel.options].map(o => ({ value: o.value, label: o.textContent.trim() }));
+  const semua = wrap._ssOpsiCacheV242; // v2.42 cache opsi
   const q = inp.value === ssLabelTerpilih(sel) ? '' : inp.value;
   const cocok = ssSaringOpsi(semua, q);
-  const hasil = cocok.slice(0, 80);
+  const hasil = cocok.slice(0, 50); // v2.42 batas render
   wrap._ssHasil = hasil;
   if (wrap._ssAktif == null || wrap._ssAktif >= hasil.length) wrap._ssAktif = hasil.findIndex(o => String(o.value) === String(sel.value));
   list.innerHTML = (hasil.length
     ? hasil.map((o, i) => `<button type="button" class="ss-item dd-item${i === wrap._ssAktif ? ' aktif' : ''}${String(o.value) === String(sel.value) ? ' terpilih' : ''}" data-i="${i}" role="option">${esc(o.label) || '—'}</button>`).join('')
     : '<div class="ss-kosong dd-kosong">Tidak ada pilihan yang cocok.</div>')
     + (cocok.length > hasil.length ? `<div class="ss-kosong dd-kosong">Menampilkan ${hasil.length} dari ${cocok.length} pilihan — ketik untuk menyaring.</div>` : '');
-  list.querySelectorAll('.ss-item').forEach(b => b.addEventListener('mousedown', e => { e.preventDefault(); ssPilih(wrap, sel, inp, hasil[Number(b.dataset.i)]); }));
+  if (!list._delegasiV242) { list._delegasiV242 = true; // v2.42 satu listener
+    list.addEventListener('mousedown', e => { const b = e.target.closest('.ss-item'); if (!b) return; e.preventDefault(); ssPilih(wrap, sel, inp, (wrap._ssHasil || [])[Number(b.dataset.i)]); }); }
 }
 function ssPilih(wrap, sel, inp, opsi) {
   if (!opsi) return;
@@ -13325,7 +13352,7 @@ function ddSaranOpsi(inp) {
 function ddSaranRender(wrap, inp, semuaOpsi) {
   const list = wrap.querySelector('.ss-list');
   const semua = semuaOpsi ? ddSaranOpsi(inp) : ssSaringOpsi(ddSaranOpsi(inp), inp.value);
-  const hasil = semua.slice(0, 80);
+  const hasil = semua.slice(0, 50); // v2.42
   wrap._ddHasil = hasil;
   if (wrap._ddAktif == null || wrap._ddAktif >= hasil.length) wrap._ddAktif = hasil.findIndex(o => o.value === inp.value);
   list.innerHTML = (hasil.length
@@ -13651,8 +13678,8 @@ function bersihkanTandaWajib(kontrol) {
   const err2 = wadah && wadah.querySelector(':scope > .field-err');
   if (err2) err2.remove();
 }
-function tandaiWajib() {
-  document.querySelectorAll('label .req').forEach(bintang => {
+function tandaiWajib(akar) { // v2.42 bisa dibatasi akar baru
+  (akar || document).querySelectorAll('label .req').forEach(bintang => {
     const label = bintang.closest('label');
     if (!label || label.dataset.wajibSiap) return;
     const kontrol = kontrolDariLabel(label);
@@ -13663,8 +13690,8 @@ function tandaiWajib() {
     if (tampil && tampil !== kontrol) tampil.setAttribute('aria-required', 'true');
   });
   const wadahSet = new Set();
-  document.querySelectorAll('#modalBody, .wizard-body').forEach(w => wadahSet.add(w));
-  document.querySelectorAll('form').forEach(f => {
+  (akar || document).querySelectorAll('#modalBody, .wizard-body').forEach(w => wadahSet.add(w));
+  (akar || document).querySelectorAll('form').forEach(f => {
     if (!f.closest('#modalBody, .wizard-body')) wadahSet.add(f);
   });
   wadahSet.forEach(w => {
@@ -13773,14 +13800,32 @@ if (typeof document !== 'undefined') {
     }
   }, true));
 }
-function rapikanUI() {
-  document.querySelectorAll('.toolbar, .ref-toolbar').forEach(rapikanToolbar);
-  document.querySelectorAll('select').forEach(sel => { if (!jadikanSearchableSelect(sel) && sel.dataset.ss) ssSinkron(sel); });
-  document.querySelectorAll('input[list]').forEach(jadikanDropdownSaran); // v1.68
-  tandaiWajib();
+function rapikanUI(akarList) {
+  // v2.42 inkremental: hanya akar yang baru masuk DOM, bukan sapu
+  // seluruh halaman tiap mutasi (render daftar/modal terasa lemot).
+  const akar = (akarList && akarList.length) ? akarList : [document];
+  for (const a of akar) {
+    if (!a || !a.querySelectorAll) continue;
+    if (a.classList && (a.classList.contains('toolbar') || a.classList.contains('ref-toolbar'))) rapikanToolbar(a);
+    a.querySelectorAll('.toolbar, .ref-toolbar').forEach(rapikanToolbar);
+    if (a.tagName === 'SELECT') { if (!jadikanSearchableSelect(a) && a.dataset.ss) ssSinkron(a); }
+    a.querySelectorAll('select').forEach(sel => { if (!jadikanSearchableSelect(sel) && sel.dataset.ss) ssSinkron(sel); });
+    if (a.tagName === 'INPUT' && a.hasAttribute && a.hasAttribute('list')) jadikanDropdownSaran(a);
+    a.querySelectorAll('input[list]').forEach(jadikanDropdownSaran); // v1.68
+    tandaiWajib(a === document ? null : a);
+  }
   siapkanAnimasiGulirV201(document.getElementById('appView')); // v2.01
 }
-function jadwalkanRapikanUI() { clearTimeout(_rapikanTimer); _rapikanTimer = setTimeout(rapikanUI, 30); }
+let _rapikanAkarV242 = [];
+function jadwalkanRapikanUI(mutasi) {
+  if (Array.isArray(mutasi)) for (const m of mutasi)
+    for (const n of m.addedNodes || []) if (n.nodeType === 1) _rapikanAkarV242.push(n);
+  clearTimeout(_rapikanTimer);
+  _rapikanTimer = setTimeout(() => {
+    const akar = _rapikanAkarV242; _rapikanAkarV242 = [];
+    rapikanUI(akar.length ? akar : null);
+  }, 30);
+}
 if (typeof document !== 'undefined' && document.body) {
   new MutationObserver(jadwalkanRapikanUI).observe(document.body, { childList: true, subtree: true });
   document.addEventListener('click', e => { if (!e.target.closest('.ss-wrap')) ssTutupSemua(null); });

@@ -347,6 +347,20 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   pilihan bawaan PK.07.01 terpilih eksplisit, dan hitungan
   klasifikasi tampil di form. Audit persuratan hanya nomor/klasifikasi/
   status — perihal/tujuan tidak masuk audit.
+- **Performa interaksi (v2.42, keluhan Fayhsa field login +
+  pencarian lemot)**: mengetik tidak boleh memicu reflow paksa
+  (tanpa `void offsetWidth` per ketikan di login), debounce
+  pencarian bawaan 250ms (picker klien 180ms) dan ketikan
+  beruntun menyatu jadi satu permintaan, daftar yang sudah
+  termuat disaring lokal dari cache (klasifikasi surat dimuat
+  sekali), render pilihan dropdown maks 50 baris dengan opsi
+  ter-cache + satu listener delegasi, `rapikanUI` inkremental
+  hanya akar DOM baru (bukan sapu seluruh halaman tiap mutasi),
+  pencarian daftar tidak mengosongkan tabel lama dan respons
+  basi diabaikan. Animasi login dikurangi nyata:
+  aurora/partikel/sapuan mati, loop kilau/cahaya berhenti,
+  tersisa gerakan masuk singkat + logo asli; pan gedung
+  berhenti saat mengetik. Aturan bisnis tidak berubah.
 - **Beranda PK tanpa Alur Proses Bisnis (v2.20)**: kartu
   "Alur Proses Bisnis — Pipeline Monitoring" tidak ditampilkan
   di dashboard user PK (peran persis `PK`, definisi dashboard

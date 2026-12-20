@@ -7896,6 +7896,34 @@ bawaan PK.07.01 terpilih eksplisit, dan menampilkan hitungan
 klasifikasi tersedia di form. Uji test-v241 skenario upgrade DB
 lama + regresi v240/v239.
 
+## Definisi v2.42 — Performa interaksi
+Keluhan Fayhsa 20 Des 2026: interaksi aplikasi agak lemot, seperti
+mengisi field login dan pencarian. Akar yang ditemukan: denyut
+ketik login memaksa reflow (`void offsetWidth`) tiap ketikan;
+debounce pencarian 400ms terasa menunggu; cari klasifikasi di
+Kelola Jenis memanggil server tiap ketikan tanpa debounce;
+saring 230 opsi menghitung ulang label kecil tiap ketikan;
+dropdown searchable membangun ulang opsi + listener per baris
+tiap ketikan (render 80); MutationObserver `rapikanUI` menyapu
+seluruh dokumen (semua select/input/toolbar + tandaiWajib) tiap
+mutasi DOM; pencarian klien mengosongkan tabel jadi skeleton dan
+respons basi bisa menimpa hasil baru. Perbaikan: login tanpa
+reflow paksa (kelas ditambah sekali), debounce bawaan 250ms +
+picker 180ms, jenis surat dimuat sekali lalu disaring lokal
+(cache dibatalkan saat tambah jenis), label klasifikasi dihitung
+sekali dan `hidden` hanya diubah bila berubah, render pilihan
+maks 50 dengan cache opsi + delegasi listener, rapikanUI
+inkremental hanya akar yang baru masuk DOM, tabel klien lama
+tetap tampil saat mencari + penanda urutan membuang respons
+basi. Uji test-v242 (termasuk simulasi 12 ketikan = 1
+permintaan) + regresi v241/v240. Tambahan Fayhsa: animasi
+login dikurangi — aurora/partikel/sapuan dimatikan, loop
+matahari/lampu/kilau tepi/titik/pemisah/kunci berhenti,
+kilau tombol sekali saja, blur kartu 6px, pan gedung maks
+~30fps dan berhenti selagi mengetik; tersisa gerakan masuk
+singkat halus + logo asli melayang pelan, tampilan tetap
+elegan dari gedung + gradien statis.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari
