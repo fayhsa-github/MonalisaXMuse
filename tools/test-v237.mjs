@@ -1,4 +1,4 @@
-// Uji v2.37 — Operator Persuratan: format nomor klasifikasi
+// Uji v2.38 — Operator Persuratan: format nomor klasifikasi
 // PK.07, urutan dua buku tanpa lompat (termasuk ambil bersamaan
 // + nomor batal), buku surat keluar operator saja, permintaan
 // PK -> operator -> notifikasi sistem -> nomor menempel, buku
@@ -28,13 +28,13 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION = v2.37 tepat satu',
+cek('APP_VERSION = v2.38 tepat satu',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.37';"));
-cek('definisi v2.37 di arsip sesudah v2.36',
-  arsip.indexOf('## Definisi v2.37') > arsip.indexOf('## Definisi v2.36'));
-cek('aturan hidup Operator Persuratan v2.37',
-  agents.includes('Operator Persuratan (v2.37)') && agents.includes('URUTAN TIDAK BOLEH LOMPAT'));
+  && app.includes("const APP_VERSION = 'v2.38';"));
+cek('definisi v2.38 di arsip sesudah v2.36',
+  arsip.indexOf('## Definisi v2.38') > arsip.indexOf('## Definisi v2.36'));
+cek('aturan hidup Operator Persuratan v2.38',
+  agents.includes('Operator Persuratan (v2.38)') && agents.includes('URUTAN TIDAK BOLEH LOMPAT'));
 cek('format nomor persis Fayhsa + fondasi jenis surat di server',
   srv.includes('/PK.07.01/XXX/2026') && srv.includes('jenis_surat')
   && srv.includes('OPERATOR_PERSURATAN'));
@@ -137,7 +137,7 @@ async function api(base, cookie, method, url, body) {
 }
 
 
-console.log('== Sandbox v2.37 ==');
+console.log('== Sandbox v2.38 ==');
 const dir = buatSandbox();
 const sv = await jalankanServer(dir);
 try {

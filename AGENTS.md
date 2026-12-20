@@ -601,6 +601,14 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tombol Masuk tidak berubah ukuran/posisi saat hover/
   klik/loading (transform hover/active dicabut, tinggi
   tetap dikunci 50px, juga di CSS kritis penyembuh).
+  v2.38 animasi login dihaluskan (keluhan Fayhsa gerak
+  patah-patah): semua animasi login hanya transform +
+  opacity (tanpa filter/box-shadow/background-position/
+  blur beranimasi, tanpa mix-blend lapisan bergerak,
+  aurora/partikel dikurangi, blur kaca kartu diturunkan),
+  will-change seperlunya, easing masuk satu kurva, form
+  penuh selesai <= 1,2 dtk, tombol Masuk tetap diam,
+  logo asli ber-loop transform saja.
   Semua paten di atas tetap: tanpa loading awal/gerbang,
   form bisa dipakai sejak cat pertama, satu form, logo
   asli, autofill tidak kuning, reduced-motion mati.

@@ -27,7 +27,7 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 const blok229 = css.slice(css.indexOf('Auth v2.29'),
-  css.indexOf('App shell: sidebar'));
+  css.indexOf('Auth v2.38'));
 
 console.log('== Sintaks + versi + definisi ==');
 for (const f of ['public/app.js', 'server.js']) {
@@ -36,7 +36,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.29',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.37';"));
+  && app.includes("const APP_VERSION = 'v2.38';"));
 cek('definisi v2.29 di arsip sesudah v2.28, sebelum Sebelum push',
   arsip.indexOf('## Definisi v2.29') > arsip.indexOf('## Definisi v2.28')
   && arsip.indexOf('## Definisi v2.29') < arsip.indexOf('## Sebelum push'));
@@ -171,9 +171,9 @@ console.log('== Sandbox: cold load signed-out, entry sequence ==');
     cek('tepat satu form login tersaji, tanpa overlay loading awal',
       (halaman.match(/id="formLogin"/g) || []).length === 1
       && !/id="loadingOverlay"/.test(halaman));
-    cek('kaki kartu versi tercetak server v2.30',
+    cek('kaki kartu versi tercetak server v2.38',
       /data-app-version[^>]*>v2\.30</.test(halaman)
-      || halaman.includes('>v2.30<'),
+      || halaman.includes('>v2.38<'),
       halaman.slice(halaman.indexOf('data-app-version') - 40,
         halaman.indexOf('data-app-version') + 80));
     const rCss = await fetch(sv.base + '/style.css');
@@ -184,8 +184,8 @@ console.log('== Sandbox: cold load signed-out, entry sequence ==');
       && /\.primary:hover\{transform:none/.test(cssSaji));
     const rApp = await fetch(sv.base + '/app.js');
     const appSaji = await rApp.text();
-    cek('app.js tersaji v2.30',
-      appSaji.includes("const APP_VERSION = 'v2.37';"));
+    cek('app.js tersaji v2.38',
+      appSaji.includes("const APP_VERSION = 'v2.38';"));
     const rMe = await fetch(sv.base + '/api/me');
     cek('signed-out: /api/me 401 (auth tidak berubah)',
       rMe.status === 401, `${rMe.status}`);

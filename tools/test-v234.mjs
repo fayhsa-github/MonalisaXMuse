@@ -32,9 +32,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION = v2.37 tepat satu',
+cek('APP_VERSION = v2.38 tepat satu',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.37';"));
+  && app.includes("const APP_VERSION = 'v2.38';"));
 cek('definisi v2.34 di arsip sesudah v2.33',
   arsip.indexOf('## Definisi v2.34') > arsip.indexOf('## Definisi v2.33'));
 cek('aturan hidup: keenam Kasubsi + Kasi Anak (BKA)/Dewasa (BKD)',

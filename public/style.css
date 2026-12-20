@@ -758,6 +758,107 @@ html[data-tema="terang"] .auth-v8 .field:focus-within>svg{color:var(--gold)}
   .auth-v8 .kartu::before{animation:none!important}
 }
 
+
+/* ---------- Auth v2.38 — animasi login dihaluskan ----------
+   Fayhsa 20 Des 2026: pergerakan login patah-patah, tidak
+   halus seperti loading sesudah login. Akar mahalnya lapisan
+   v2.29: beberapa loop menganimasikan properti paint
+   (filter drop-shadow logo, background-position gradien
+   tombol, box-shadow garis kutipan + titik eyebrow, blur
+   kutipan masuk) bersamaan dengan aurora 62vmax mix-blend
+   screen, sapuan mix-blend, partikel banyak, dan kartu
+   backdrop-filter blur 18px yang ikut bergerak — repaint
+   besar tiap frame di HP. Blok final ini menang atas
+   v2.15/v2.17/v2.29: SEMUA animasi login hanya transform +
+   opacity (GPU/compositor, sehalus loading pasca-login),
+   will-change hanya elemen yang benar-benar bergerak,
+   easing masuk satu kurva konsisten, urutan masuk form
+   penuh selesai <= 1,2 dtk dan langsung bisa diketik,
+   tombol Masuk tetap diam (hover/klik/loading), logo asli
+   ber-loop transform saja, cahaya tetap hidup tapi murah.
+   Paten utuh: tanpa overlay/gerbang, satu form, autofill
+   tidak kuning, pan gedung cepat existing, reduced-motion
+   mematikan semuanya. */
+@keyframes kutipanHalusV238{from{opacity:0;transform:translate3d(-22px,0,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes titikHalusV238{0%,100%{opacity:.55;transform:scale(1)}50%{opacity:1;transform:scale(1.35)}}
+@keyframes logoMelayangHalusV238{0%,100%{transform:translate3d(0,0,0) rotate(0) scale(1)}50%{transform:translate3d(0,-5px,0) rotate(1.4deg) scale(1.03)}}
+@keyframes cahayaHalusV238{0%,100%{opacity:.7;transform:scale(1)}50%{opacity:1;transform:scale(1.05)}}
+@keyframes auroraHalusAV238{from{transform:translate3d(0,0,0) scale(1);opacity:.34}to{transform:translate3d(5vmax,3vmax,0) scale(1.08);opacity:.5}}
+@keyframes auroraHalusBV238{from{transform:translate3d(0,0,0) scale(1.06);opacity:.44}to{transform:translate3d(-5vmax,-4vmax,0) scale(.97);opacity:.3}}
+/* Panggung murah: tanpa mix-blend pada lapisan bergerak,
+   aurora lebih kecil, gedung satu layer GPU. */
+.auth-v8 .gedung{will-change:transform;backface-visibility:hidden}
+.auth-v8 .matahari,.auth-v8 .lampu,.auth-v8 .leak{mix-blend-mode:normal;will-change:opacity,transform}
+.auth-v8 .aurora{width:44vmax;height:44vmax;mix-blend-mode:normal;will-change:transform,opacity;contain:layout paint}
+.auth-v8 .aurora-a{left:-12vmax;top:-20vmax}
+.auth-v8 .aurora-b{right:-14vmax;bottom:-22vmax}
+.auth-v8.anim-masuk-jalan .aurora-a{animation:auroraHalusAV238 18s ease-in-out infinite alternate}
+.auth-v8.anim-masuk-jalan .aurora-b{animation:auroraHalusBV238 22s ease-in-out infinite alternate}
+.auth-v8 .sapu{mix-blend-mode:normal;will-change:transform,opacity}
+.auth-v8.anim-masuk-jalan .sapu{animation:sapuLewatV215 12s ease-in-out 2s infinite}
+.auth-v8.anim-masuk-jalan .matahari{animation:cahayaHalusV238 10s ease-in-out infinite}
+.auth-v8.anim-masuk-jalan .lampu{animation:cahayaHalusV238 8.5s ease-in-out infinite}
+.auth-v8 .partikel{contain:layout paint}
+.auth-v8 .partikel i{will-change:transform,opacity}
+.auth-v8 .partikel i:nth-child(n+7){display:none}
+@media(max-width:860px){.auth-v8 .partikel i:nth-child(n+5){display:none}}
+/* Kartu: blur kaca diturunkan + bayangan statis (tidak
+   ditransisikan), kilau tepi hanya opacity. */
+.auth-v8 .kartu{backdrop-filter:blur(10px) saturate(1.15);-webkit-backdrop-filter:blur(10px) saturate(1.15);transition:none;will-change:transform}
+.auth-v8 .kartu:hover{box-shadow:0 24px 60px rgba(4,10,24,.5),inset 0 1px 0 rgba(255,255,255,.35)}
+html[data-tema="terang"] .auth-v8 .kartu:hover{box-shadow:0 24px 60px rgba(8,20,38,.38),inset 0 1px 0 rgba(255,255,255,.9)}
+.auth-v8.anim-masuk-jalan .kartu::before{animation:kilauTepiKartuV229 5s ease-in-out 1.2s infinite;will-change:opacity}
+/* Loop paint lama dimatikan: logo tanpa filter beranimasi,
+   kutipan tanpa box-shadow beranimasi, titik tanpa denyut
+   box-shadow, tombol tanpa gradien background-position. */
+.auth-v8.anim-masuk-jalan .auth-quote{animation:none}
+.auth-v8 .eyebrow .titik{box-shadow:none;will-change:transform,opacity}
+.auth-v8.anim-masuk-jalan .eyebrow .titik{animation:titikHalusV238 2.8s ease-in-out 1.2s infinite}
+.auth-v8 .pemisah::after{box-shadow:none;will-change:transform,opacity}
+.auth-v8 .field input{transition:border-color .2s ease}
+.auth-v8 .primary{transition:opacity .2s ease}
+.auth-v8 .primary:hover{transform:none;box-shadow:0 10px 24px rgba(8,20,38,.4)}
+.auth-v8 .primary:active{transform:none;box-shadow:0 10px 24px rgba(8,20,38,.4)}
+.auth-v8 .primary:disabled,.auth-v8 .primary.memuat{transform:none}
+/* Urutan masuk: satu easing, semua selesai <= 1,2 dtk. */
+.auth-v8.anim-masuk-jalan .panggung{animation:panggungMasukV217 .6s cubic-bezier(.22,.61,.21,1) backwards}
+.auth-v8.anim-masuk-jalan .kementerian{animation:dariKiriV215 .55s .02s cubic-bezier(.22,.61,.21,1) backwards}
+.auth-v8.anim-masuk-jalan .bar-atas .tema-toggle{animation:togglePutarV215 .5s .1s cubic-bezier(.22,.61,.21,1) backwards}
+.auth-v8.anim-masuk-jalan .eyebrow{animation:eyebrowMekarV215 .5s .14s cubic-bezier(.22,.61,.21,1) backwards}
+.auth-v8.anim-masuk-jalan .auth-quote::before{animation:garisKutipanV202 .55s .2s cubic-bezier(.22,.61,.21,1) backwards}
+.auth-v8.anim-masuk-jalan .auth-quote p{animation:kutipanHalusV238 .6s .24s cubic-bezier(.22,.61,.21,1) backwards}
+.auth-v8.anim-masuk-jalan .kartu{animation:kartuMasukV215 .7s .06s cubic-bezier(.22,.61,.21,1) backwards}
+.auth-v8 .kartu.goyang,.auth-v8.anim-masuk-jalan .kartu.goyang{animation:goyangV202 .45s ease}
+.auth-v8 .kartu.tanpa-anim-masuk,.auth-v8.anim-masuk-jalan .kartu.tanpa-anim-masuk{animation:none}
+.auth-v8.anim-masuk-jalan .logo-asli{animation:logoPopV215 .65s .18s cubic-bezier(.22,.61,.21,1) backwards,logoMelayangHalusV238 5.2s ease-in-out .95s infinite;will-change:transform,opacity}
+.auth-v8.anim-masuk-jalan .brand h1{animation:judulGeserV215 .5s .3s cubic-bezier(.22,.61,.21,1) backwards}
+.auth-v8.anim-masuk-jalan .brand .tagline{animation:naikHalusV217 .5s .36s cubic-bezier(.22,.61,.21,1) backwards}
+.auth-v8.anim-masuk-jalan .pemisah{animation:garisEmasV202 .6s .4s cubic-bezier(.22,.61,.21,1) backwards}
+.auth-v8.anim-masuk-jalan .pemisah::after{animation:titikGarisJalanV215 5s ease-in-out 1.4s infinite}
+.auth-v8.anim-masuk-jalan .kartu h2{animation:labelKiriV215 .45s .46s cubic-bezier(.22,.61,.21,1) backwards}
+.auth-v8.anim-masuk-jalan .kartu .sub{animation:naikHalusV217 .45s .5s cubic-bezier(.22,.61,.21,1) backwards}
+.auth-v8.anim-masuk-jalan .kartu form>*{animation-duration:.45s;animation-timing-function:cubic-bezier(.22,.61,.21,1)}
+.auth-v8.anim-masuk-jalan .kartu form>*:nth-child(1){animation-delay:.5s}
+.auth-v8.anim-masuk-jalan .kartu form>*:nth-child(2){animation-delay:.54s}
+.auth-v8.anim-masuk-jalan .kartu form>*:nth-child(3){animation-delay:.58s}
+.auth-v8.anim-masuk-jalan .kartu form>*:nth-child(4){animation-delay:.62s}
+.auth-v8.anim-masuk-jalan .kartu form>*:nth-child(5){animation-delay:.66s}
+.auth-v8.anim-masuk-jalan .kartu form>*:nth-child(6){animation-delay:.7s}
+.auth-v8.anim-masuk-jalan .kartu form>*:nth-child(7){animation-delay:.74s}
+.auth-v8.anim-masuk-jalan #formLogin>*:nth-child(5){animation:tombolMasukV215 .5s .66s cubic-bezier(.22,.61,.21,1) backwards}
+.auth-v8#changePwView.anim-masuk-jalan .kartu form>*:nth-child(7){animation:tombolMasukV215 .5s .74s cubic-bezier(.22,.61,.21,1) backwards}
+.auth-v8.anim-masuk-jalan .catatan{animation:naikHalusV217 .45s .72s cubic-bezier(.22,.61,.21,1) backwards}
+.auth-v8.anim-masuk-jalan .kaki{animation:naikHalusV217 .45s .75s cubic-bezier(.22,.61,.21,1) backwards}
+.auth-v8.anim-masuk-jalan .primary::after{animation:kilauTombolV203 2.2s 1.2s ease infinite;will-change:transform,opacity}
+.auth-v8.anim-masuk-jalan .primary .ikon-kunci{animation:kunciMasukV215 .65s .85s cubic-bezier(.22,.61,.21,1) backwards,kunciGoyangV215 5.5s ease-in-out 2.4s infinite}
+.auth-v8.anim-masuk-jalan .primary.memuat .ikon-kunci,.auth-v8 .primary.memuat .ikon-kunci{animation:kunciPutarV215 .55s ease-in-out infinite alternate}
+@media(prefers-reduced-motion:reduce){
+  .auth-v8 *,.auth-v8 *::before,.auth-v8 *::after{animation:none!important;transition:none!important}
+  .auth-v8 .partikel,.auth-v8 .aurora,.auth-v8 .sapu{display:none}
+  .auth-v8 .primary::after{opacity:0}
+  .auth-v8 .kartu::before{animation:none!important}
+}
+
 /* ---------- App shell: sidebar + topbar ---------- */
 .app-shell{display:grid;grid-template-columns:228px 1fr;min-height:100vh}
 /* v2.05 — footer sidebar (Profil/Keluar) selalu terlihat

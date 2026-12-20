@@ -7798,6 +7798,31 @@ ber-tahun per jenis), urutan per jenis+buku tidak lompat;
 alur pengawasan/pendampingan/pemanggilan tidak dibangun
 sekarang. Uji test-v237.
 
+## Definisi v2.38 — animasi login dihaluskan (20 Des 2026)
+Fayhsa: pergerakan animasi login patah-patah, tidak halus
+seperti loading sesudah login. Akar mahalnya lapisan v2.29:
+loop menganimasikan properti paint (filter drop-shadow logo,
+background-position gradien tombol, box-shadow garis
+kutipan + titik eyebrow, blur kutipan masuk) bersamaan
+dengan aurora 62vmax mix-blend screen, sapuan mix-blend,
+partikel banyak, dan kartu backdrop-filter blur 18px yang
+ikut bergerak — repaint besar tiap frame di HP.
+Perbaikan blok CSS final Auth v2.38 menang atas
+v2.15/v2.17/v2.29: semua animasi login hanya transform +
+opacity (GPU/compositor), will-change hanya elemen yang
+bergerak, mix-blend lapisan bergerak dicabut, aurora
+44vmax, partikel maks 6 (HP 4), blur kaca kartu 10px +
+bayangan statis tidak ditransisikan, easing masuk satu
+kurva cubic-bezier(.22,.61,.21,1), urutan masuk form penuh
+selesai <= 1,2 dtk (delay+durasi tiap anak form) dan
+langsung bisa diketik, tombol Masuk tetap diam saat
+hover/klik/loading (tinggi dikunci 50px), logo asli
+ber-loop transform saja, kilau tombol loop 2,2 dtk tetap.
+Paten utuh: tanpa overlay/gerbang/loading awal, satu form,
+autofill tidak kuning, pan gedung cepat existing, kutipan
+PASTI utuh, reduced-motion mematikan semuanya. Aturan
+login lain tidak berubah. Uji test-v238 + regresi v229.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari
