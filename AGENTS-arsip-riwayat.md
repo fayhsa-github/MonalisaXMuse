@@ -7394,6 +7394,88 @@ sedang tidak tersedia".
   Aktif Bimbingan), Litmas berjalan bisa tetap 0
   sampai ada episode bertugas berjalan.
 
+## Definisi v2.28 — Laporan Harian publik di landing page ELBAR (20 Des 2026)
+- Fayhsa meminta laporan seperti LAPORAN HARIAN BAPAS
+  WhatsApp dibuatkan di landing page ELBAR, dinamis dari
+  Monalisa. Dipakai endpoint existing
+  `GET /api/publik/statistik` (satu alamat untuk landing
+  page), ditambah field `laporan_harian`; field lama
+  tidak berubah. HANYA angka agregat — nama pengakhiran
+  di laporan WA TIDAK tampil publik, cukup jumlahnya;
+  tanpa nama klien/PK/NIP/register apa pun.
+- Isi: tanggal hari ini + jam data Asia/Jakarta; klien
+  aktif Dewasa/Anak per tindak pidana
+  (Terorisme/Narkotika/Korupsi/Umum-lainnya dari nama
+  tindak pidana/perkara utama) + Laki-laki/Perempuan +
+  total; Litmas akumulasi tahun berjalan per jenis
+  Dewasa (PB, CB, CMB, Perawatan, Awal, Asimilasi Kerja
+  Sosial, Pindah Lapas, Perubahan Pidana, CMK, Remisi,
+  Grasi, Bimbingan Lanjutan, Pindah Bimbingan) dan Anak
+  (PN, Diversi, PB, CB, CMB, Awal, Pindah Lapas,
+  Perubahan Pidana, CMK, Perawatan, Saksi, <12 Tahun)
+  permintaan/penyelesaian + total + tertunda; harian
+  hari ini: wajib lapor, pendampingan Anak per tahap +
+  berhasil diversi per tingkat, pengakhiran, penerimaan,
+  pengawasan, pelanggaran syarat umum/khusus, pengajuan
+  izin keluar negeri, Sidang TPP (Dewasa/Anak).
+- Definisi: klien aktif = Aktif Bimbingan partisi
+  existing (terdekat format laporan harian; total bisa
+  beda dari hitungan manual WA 1.552 vs endpoint 1.827
+  pada 20 Des 2026 karena turunan Monalisa memasukkan
+  episode historis sah terdaftar berjalan — tidak
+  dipaksa sama). Litmas = kohort tahun bisnis berjalan,
+  penyelesaian = status turunan Selesai kohort itu,
+  tertunda = selisihnya. Pemetaan kode jenis existing
+  (termasuk kode lama berimbuhan .D/.An): Asimilasi/
+  ASS/pihak-3 -> Asimilasi Kerja Sosial, Mutasi ->
+  Pindah Lapas, PINDAH -> Pindah Bimbingan, BIMB/
+  Pembimbingan -> Bimbingan Lanjutan, SIDANG/
+  Peradilan Anak -> PN, SAKSI_KORBAN -> Saksi,
+  ANAK_DI_BAWAH_12/12TH -> <12 Tahun; Remisi belum ada
+  kode jenisnya di data, tampil 0. Jenis tak terpetakan
+  tetap masuk total permintaan/penyelesaian.
+- Harian dari tanggal bisnis catatan existing (bukan
+  impor/created_at): wajib lapor = jadwal Hadir hari
+  ini; pendampingan = tgl_pendampingan (cadangan
+  tgl_registrasi), tahap dari jenis, berhasil diversi =
+  jenis diversi + hasil memuat "berhasil"; pengakhiran
+  = tgl_pengakhiran; penerimaan = tgl_daftar (cadangan
+  tgl_terima); pengawasan = ada langkah bertanggal hari
+  ini; pelanggaran = tanggal hari ini, syarat umum
+  eksplisit/tindak pidana baru, syarat khusus eksplisit
+  (tak terklasifikasi tidak dihitung keduanya); izin =
+  LUAR_NEGERI tgl_permohonan; Sidang TPP = peserta
+  sidang bertanggal hari ini. Yang belum bersumber
+  tampil 0 apa adanya.
+- Field `infografis` persis gambar Laporan Harian
+  Fayhsa 20 Des 2026: pegawai total/pejabat struktural
+  (Kepala/Kasi/Kasubsi)/JFT (PK/jabatan fungsional)/JFU
+  (sisanya) dari user aktif; Pembimbingan harian
+  Anak/Dewasa (Penerimaan, Bimbingan = catatan
+  bimbingan hari ini, Bimbingan Online = jadwal
+  berketerangan online/daring hari ini, Pelimpahan =
+  surat penghadapan/pelimpahan hari ini, Pengakhiran,
+  Bimbingan Lanjut = After Care mulai hari ini);
+  Pengawasan Anak/Dewasa; Pendampingan Dewasa/Anak per
+  Kepolisian/Kejaksaan/Pengadilan; Data Klien Anak
+  aktif per kedudukan (Diversi, Latihan Kerja,
+  Penetapan Anak <12th, CB, PB, CMB, Pidana Bersyarat,
+  AKOT) dan Dewasa (Pidana Bersyarat, Asimilasi, CMB,
+  CB, PB, Kerja Sosial, Pindah Bimbingan) dari
+  kedudukan aktif terbaru per klien Aktif Bimbingan;
+  Anggaran alokasi/penyerapan dari config-instansi
+  lokal (`anggaran_alokasi`/`anggaran_penyerapan`,
+  bawaan 0 — belum ada sumbernya di Monalisa, Admin
+  mengisi file config, angka gambar tidak di-hardcode);
+  Litmas Anak/Dewasa termasuk Assessment (ASESMEN).
+- CORS `*` khusus endpoint publik ini saja; endpoint
+  lain tetap 401. `APP_VERSION` v2.27 -> v2.28; kunci
+  versi test lama disesuaikan. Tanpa Playwright, tanpa
+  dependensi/skema baru. Uji: `node tools/test-v228.mjs`
+  + regresi v227. Cek sesudah pull+restart: kaki kartu
+  v2.28, landing page menampilkan Laporan Harian dengan
+  angka hari ini.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

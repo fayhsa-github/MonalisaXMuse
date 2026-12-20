@@ -378,7 +378,25 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   total agregat (klien per status turunan, layanan aktif
   turunan per jenis, Litmas berjalan + tahun berjalan)
   — tanpa nama/NIP/nomor register/alamat/data pribadi
-  apa pun. Layanan aktif turunan dari catatan layanannya
+  apa pun. **Laporan Harian publik (v2.28)** di endpoint
+  yang sama (field `laporan_harian`, format laporan WA
+  Bapas): tanggal + jam data Asia/Jakarta, klien Aktif
+  Bimbingan Dewasa/Anak per tindak pidana
+  (Terorisme/Narkotika/Korupsi/Umum) + Laki-laki/Perempuan,
+  Litmas akumulasi tahun berjalan per jenis
+  permintaan/penyelesaian/tertunda, dan harian hari ini
+  (wajib lapor Hadir, pendampingan Anak + berhasil diversi,
+  pengakhiran jumlah saja, penerimaan, pengawasan,
+  pelanggaran syarat umum/khusus, izin keluar negeri,
+  peserta Sidang TPP) dari tanggal bisnis catatan existing
+  — nama pengakhiran/klien/PK tidak pernah tampil publik,
+  yang belum bersumber tampil 0 apa adanya. Field
+  `infografis` mengikuti gambar Laporan Harian Fayhsa:
+  pegawai (struktural/JFT/JFU dari user aktif),
+  pembimbingan harian, pengawasan, pendampingan per
+  tahap, data klien aktif per kedudukan, anggaran dari
+  `anggaran_alokasi`/`anggaran_penyerapan` di
+  config-instansi lokal (bawaan 0, diisi Admin). Layanan aktif turunan dari catatan layanannya
   (Pembimbingan = Aktif Bimbingan partisi, Litmas =
   litmasJalan Beranda, Pendampingan hasil belum terisi,
   Pengawasan Aktif + langkah belum tuntas, Kerja Sosial

@@ -8585,6 +8585,320 @@ function layananAktifPublikV227(ringkas, barisPartisi, litmasBerjalan) {
           AND p.langkah_monitoring = 'Selesai')`),
   };
 }
+// v2.28 — Laporan Harian publik (format laporan WA Bapas)
+// di endpoint yang sama: HANYA angka agregat, tanpa nama
+// klien/PK/NIP/register (nama pengakhiran laporan WA tidak
+// tampil publik, cukup jumlahnya). Klien aktif = Aktif
+// Bimbingan partisi existing (definisi terdekat format
+// laporan harian; totalnya bisa beda dari hitungan manual
+// WA karena turunan Monalisa memasukkan episode historis
+// sah terdaftar berjalan). Litmas akumulasi = kohort tahun
+// berjalan (tahun bisnis Litmas existing), penyelesaian =
+// status turunan Selesai dari kohort itu, tertunda =
+// permintaan - penyelesaian. Harian = catatan aktivitas
+// bertanggal bisnis hari ini (bukan created_at/impor);
+// yang belum ada sumbernya di Monalisa tampil 0 apa adanya.
+const PETA_LITMAS_DEWASA_V228 = {
+  PB: 'pb', CB: 'cb', CMB: 'cmb',
+  PERAWATAN: 'perawatan', RWT: 'perawatan', PERAWATAN_LPAS: 'perawatan',
+  AWAL: 'awal', PEMBINAAN_AWAL: 'awal', PEMBIMBINGAN_AWAL: 'awal',
+  ASIMILASI: 'asimilasi_kerja_sosial', ASS: 'asimilasi_kerja_sosial',
+  ASIMILASI_PIHAK3: 'asimilasi_kerja_sosial',
+  ASIMILASI_NON_PIHAK3: 'asimilasi_kerja_sosial',
+  ASIMILASI_KERJA_SOSIAL: 'asimilasi_kerja_sosial',
+  MUTASI: 'pindah_lapas', PINDAH_LAPAS: 'pindah_lapas',
+  PERUBAHAN_PIDANA: 'perubahan_pidana', PERPID: 'perubahan_pidana',
+  CMK: 'cmk', CUTI_KELUARGA: 'cmk',
+  REMISI: 'remisi', GRASI: 'grasi',
+  BIMB: 'bimbingan_lanjutan', PEMBIMBINGAN: 'bimbingan_lanjutan',
+  BIMBINGAN_LANJUTAN: 'bimbingan_lanjutan',
+  PINDAH: 'pindah_bimbingan', PINDAH_BIMBINGAN: 'pindah_bimbingan',
+  ASESMEN: 'assessment', ASSESSMENT: 'assessment',
+};
+const PETA_LITMAS_ANAK_V228 = {
+  PN: 'pn', PA: 'pn', SIDANG: 'pn', PERADILAN_ANAK: 'pn', PERSIDANGAN: 'pn',
+  DIVERSI: 'diversi', DIVERSI_PENGADILAN: 'diversi',
+  PB: 'pb', CB: 'cb', CMB: 'cmb',
+  AWAL: 'awal', PEMBINAAN_AWAL: 'awal', PEMBIMBINGAN_AWAL: 'awal',
+  MUTASI: 'pindah_lapas', PINDAH_LAPAS: 'pindah_lapas',
+  PERUBAHAN_PIDANA: 'perubahan_pidana', PERPID: 'perubahan_pidana',
+  CMK: 'cmk', CUTI_KELUARGA: 'cmk',
+  PERAWATAN: 'perawatan', RWT: 'perawatan', PERAWATAN_LPAS: 'perawatan',
+  SAKSI: 'saksi', SAKSI_KORBAN: 'saksi',
+  ANAK_DI_BAWAH_12: 'di_bawah_12_tahun', '12TH': 'di_bawah_12_tahun',
+  ASESMEN: 'assessment', ASSESSMENT: 'assessment',
+};
+function kodeLitmasNormalV228(kode) {
+  // Kode referensi lama berimbuhan kelompok (PB.D, Lit.PB.An,
+  // 12TH.A): ambil inti kodenya saja.
+  let k = String(kode || '').trim().toUpperCase();
+  k = k.replace(/^LIT\./, '').replace(/\.(D|AN|A)$/, '');
+  return k;
+}
+function laporanHarianPublikV228(barisPartisi, hariIni, tahun) {
+  const nolDA = () => ({ dewasa: 0, anak: 0 });
+  const aman = (fn) => { try { return fn(); } catch (e) { return []; } };
+  const isiDA = (rows) => {
+    const o = nolDA();
+    for (const r of rows || []) {
+      if (r.kategori === 'Dewasa') o.dewasa += Number(r.c) || 0;
+      else if (r.kategori === 'Anak') o.anak += Number(r.c) || 0;
+    }
+    return o;
+  };
+  // --- Klien aktif bimbingan per kategori/tindak pidana/jenis kelamin
+  const idAktif = barisPartisi.filter(r => r.aktif).map(r => Number(r.id));
+  const klienAktif = {
+    dewasa: { tindak_pidana: { terorisme: 0, narkotika: 0, korupsi: 0, umum: 0 }, laki_laki: 0, perempuan: 0, total: 0 },
+    anak: { tindak_pidana: { terorisme: 0, narkotika: 0, korupsi: 0, umum: 0 }, laki_laki: 0, perempuan: 0, total: 0 },
+    total: 0,
+  };
+  for (let i = 0; i < idAktif.length; i += 500) {
+    const potong = idAktif.slice(i, i + 500);
+    const rows = aman(() => db.prepare(`SELECT k.kategori, k.jenis_kelamin,
+        COALESCE(tp.nama, k.perkara_utama, '') AS perkara
+      FROM klien k LEFT JOIN tindak_pidana tp ON tp.id = k.tindak_pidana_id
+      WHERE k.id IN (${potong.map(() => '?').join(',')})`).all(...potong));
+    for (const r of rows) {
+      const tujuan = r.kategori === 'Anak' ? klienAktif.anak : klienAktif.dewasa;
+      const p = String(r.perkara || '').toLowerCase();
+      if (/terorisme|teroris/.test(p)) tujuan.tindak_pidana.terorisme++;
+      else if (/narkotika|narkoba|psikotropika/.test(p)) tujuan.tindak_pidana.narkotika++;
+      else if (/korupsi|tipikor/.test(p)) tujuan.tindak_pidana.korupsi++;
+      else tujuan.tindak_pidana.umum++;
+      if (r.jenis_kelamin === 'L') tujuan.laki_laki++;
+      else if (r.jenis_kelamin === 'P') tujuan.perempuan++;
+      tujuan.total++; klienAktif.total++;
+    }
+  }
+  // --- Litmas akumulasi tahun berjalan per jenis
+  const buatJenis = (kunci) => Object.fromEntries(
+    kunci.map(k => [k, { permintaan: 0, penyelesaian: 0 }]));
+  const litmasTahun = {
+    tahun,
+    dewasa: { per_jenis: buatJenis(['pb', 'cb', 'cmb', 'perawatan', 'awal',
+      'asimilasi_kerja_sosial', 'pindah_lapas', 'perubahan_pidana', 'cmk',
+      'remisi', 'grasi', 'bimbingan_lanjutan', 'pindah_bimbingan', 'assessment']),
+      total_permintaan: 0, total_penyelesaian: 0, tertunda: 0 },
+    anak: { per_jenis: buatJenis(['pn', 'diversi', 'pb', 'cb', 'cmb', 'awal',
+      'pindah_lapas', 'perubahan_pidana', 'cmk', 'perawatan', 'saksi',
+      'di_bawah_12_tahun', 'assessment']),
+      total_permintaan: 0, total_penyelesaian: 0, tertunda: 0 },
+  };
+  const barisLitmas = aman(() => db.prepare(`SELECT l.id, l.status,
+      l.jenis_litmas, k.kategori FROM litmas l
+    JOIN klien k ON k.id = l.klien_id
+    WHERE l.arsip_pada IS NULL AND k.arsip_pada IS NULL
+      AND ${tahunLitmasSQL('l')} = ?`).all(tahun));
+  for (const l of barisLitmas) {
+    const anak = l.kategori === 'Anak';
+    const grup = anak ? litmasTahun.anak : litmasTahun.dewasa;
+    const kunci = (anak ? PETA_LITMAS_ANAK_V228 : PETA_LITMAS_DEWASA_V228)
+      [kodeLitmasNormalV228(l.jenis_litmas)];
+    const selesai = statusLitmasTurunanV177(l) === 'Selesai' ? 1 : 0;
+    grup.total_permintaan++; grup.total_penyelesaian += selesai;
+    if (kunci && grup.per_jenis[kunci]) {
+      grup.per_jenis[kunci].permintaan++;
+      grup.per_jenis[kunci].penyelesaian += selesai;
+    }
+  }
+  for (const grup of [litmasTahun.dewasa, litmasTahun.anak]) {
+    grup.tertunda = grup.total_permintaan - grup.total_penyelesaian;
+  }
+  // --- Harian hari ini (tanggal bisnis)
+  const hitungDA = (sql, params = []) => isiDA(aman(() =>
+    db.prepare(sql).all(...params)));
+  const wajibLapor = hitungDA(`SELECT k.kategori, COUNT(*) c FROM jadwal j
+    JOIN klien k ON k.id = j.klien_id
+    WHERE j.jenis = 'Wajib Lapor' AND j.status = 'Hadir'
+      AND substr(j.tanggal, 1, 10) = ? AND k.arsip_pada IS NULL
+    GROUP BY k.kategori`, [hariIni]);
+  const pendampinganRows = aman(() => db.prepare(`SELECT pd.jenis, pd.hasil
+    FROM pendampingan pd JOIN klien k ON k.id = pd.klien_id
+    WHERE pd.arsip_pada IS NULL AND k.arsip_pada IS NULL
+      AND substr(COALESCE(NULLIF(TRIM(pd.tgl_pendampingan), ''),
+        pd.tgl_registrasi), 1, 10) = ?`).all(hariIni));
+  const pendampinganAnak = {
+    per_tahap: { kepolisian: 0, kejaksaan: 0, pengadilan: 0, lainnya: 0 },
+    berhasil_diversi: { kepolisian: 0, kejaksaan: 0, pengadilan: 0, total: 0 },
+    total: 0,
+  };
+  for (const r of pendampinganRows) {
+    const j = String(r.jenis || '').toLowerCase();
+    const tahap = /pol/.test(j) ? 'kepolisian'
+      : /kjk|kejaksaan|jaksa/.test(j) ? 'kejaksaan'
+      : /pn|pengadilan|hakim/.test(j) ? 'pengadilan' : 'lainnya';
+    pendampinganAnak.per_tahap[tahap]++; pendampinganAnak.total++;
+    if (/div/.test(j) && /berhasil/i.test(String(r.hasil || ''))
+        && tahap !== 'lainnya') {
+      pendampinganAnak.berhasil_diversi[tahap]++;
+      pendampinganAnak.berhasil_diversi.total++;
+    }
+  }
+  const pengakhiran = hitungDA(`SELECT kategori, COUNT(*) c FROM klien
+    WHERE arsip_pada IS NULL AND substr(tgl_pengakhiran, 1, 10) = ?
+    GROUP BY kategori`, [hariIni]);
+  const penerimaan = hitungDA(`SELECT kategori, COUNT(*) c FROM klien
+    WHERE arsip_pada IS NULL
+      AND substr(COALESCE(NULLIF(TRIM(tgl_daftar), ''), tgl_terima), 1, 10) = ?
+    GROUP BY kategori`, [hariIni]);
+  const pengawasan = hitungDA(`SELECT k.kategori, COUNT(*) c FROM pengawasan p
+    JOIN klien k ON k.id = p.klien_id
+    WHERE k.arsip_pada IS NULL AND ? IN (
+      substr(p.langkah_persiapan_tgl, 1, 10), substr(p.langkah_lapangan_tgl, 1, 10),
+      substr(p.langkah_pencatatan_tgl, 1, 10), substr(p.langkah_pelaporan_tgl, 1, 10),
+      substr(p.langkah_monitoring_tgl, 1, 10))
+    GROUP BY k.kategori`, [hariIni]);
+  const pelanggaranRows = aman(() => db.prepare(`SELECT k.kategori,
+      p.jenis, p.tingkat FROM pelanggaran p
+    JOIN klien k ON k.id = p.klien_id
+    WHERE k.arsip_pada IS NULL AND substr(p.tanggal, 1, 10) = ?`).all(hariIni));
+  const pelanggaran = { syarat_umum: nolDA(), syarat_khusus: nolDA() };
+  for (const r of pelanggaranRows) {
+    const teks = `${r.jenis || ''} ${r.tingkat || ''}`.toLowerCase();
+    const sisi = r.kategori === 'Anak' ? 'anak' : 'dewasa';
+    // Tindak pidana baru = pelanggaran syarat umum (aturan existing).
+    if (/syarat umum|tindak pidana baru/.test(teks)) pelanggaran.syarat_umum[sisi]++;
+    else if (/syarat khusus/.test(teks)) pelanggaran.syarat_khusus[sisi]++;
+  }
+  const izinKeluarNegeri = hitungDA(`SELECT k.kategori, COUNT(*) c FROM izin i
+    JOIN klien k ON k.id = i.klien_id
+    WHERE i.jenis = 'LUAR_NEGERI' AND k.arsip_pada IS NULL
+      AND substr(i.tgl_permohonan, 1, 10) = ?
+    GROUP BY k.kategori`, [hariIni]);
+  const sidangTpp = hitungDA(`SELECT k.kategori, COUNT(*) c FROM sidang_klien sk
+    JOIN sidang_tpp st ON st.id = sk.sidang_id
+    JOIN klien k ON k.id = sk.klien_id
+    WHERE substr(st.tanggal, 1, 10) = ? AND k.arsip_pada IS NULL
+    GROUP BY k.kategori`, [hariIni]);
+  // --- Infografis Laporan Harian (v2.28, format gambar Fayhsa)
+  const pegawaiRows = aman(() => db.prepare(
+    'SELECT peran, jabatan_fungsional FROM users WHERE aktif = 1').all());
+  const pegawai = { total: pegawaiRows.length, pejabat_struktural: 0, jft: 0, jfu: 0 };
+  for (const u of pegawaiRows) {
+    if (['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS',
+      'KASUBSI_BIMKER'].includes(u.peran)) pegawai.pejabat_struktural++;
+    else if (u.peran === 'PK' || u.jabatan_fungsional) pegawai.jft++;
+    else pegawai.jfu++;
+  }
+  const bimbinganHariIni = hitungDA(`SELECT k.kategori, COUNT(*) c
+    FROM catatan_bimbingan cb JOIN klien k ON k.id = cb.klien_id
+    WHERE substr(cb.tanggal, 1, 10) = ? AND k.arsip_pada IS NULL
+    GROUP BY k.kategori`, [hariIni]);
+  const bimbinganOnline = hitungDA(`SELECT k.kategori, COUNT(*) c FROM jadwal j
+    JOIN klien k ON k.id = j.klien_id
+    WHERE substr(j.tanggal, 1, 10) = ? AND k.arsip_pada IS NULL
+      AND (LOWER(COALESCE(j.keterangan, '')) LIKE '%online%'
+        OR LOWER(COALESCE(j.keterangan, '')) LIKE '%daring%')
+    GROUP BY k.kategori`, [hariIni]);
+  const pelimpahanHariIni = hitungDA(`SELECT k.kategori, COUNT(*) c
+    FROM pelimpahan pl JOIN klien k ON k.id = pl.klien_id
+    WHERE k.arsip_pada IS NULL AND ? IN (
+      substr(pl.tgl_surat_penghadapan, 1, 10),
+      substr(pl.tgl_surat_pelimpahan, 1, 10))
+    GROUP BY k.kategori`, [hariIni]);
+  const bimbinganLanjut = hitungDA(`SELECT k.kategori, COUNT(*) c
+    FROM after_care ac JOIN klien k ON k.id = ac.klien_id
+    WHERE k.arsip_pada IS NULL AND substr(ac.tgl_mulai, 1, 10) = ?
+    GROUP BY k.kategori`, [hariIni]);
+  const pembimbinganHarian = {};
+  for (const sisi of ['anak', 'dewasa']) {
+    pembimbinganHarian[sisi] = {
+      penerimaan: penerimaan[sisi],
+      bimbingan: bimbinganHariIni[sisi],
+      bimbingan_online: bimbinganOnline[sisi],
+      pelimpahan: pelimpahanHariIni[sisi],
+      pengakhiran: pengakhiran[sisi],
+      bimbingan_lanjut: bimbinganLanjut[sisi],
+    };
+  }
+  const pendampinganInfografis = {
+    dewasa: { kepolisian: 0, kejaksaan: 0, pengadilan: 0 },
+    anak: { kepolisian: 0, kejaksaan: 0, pengadilan: 0 },
+  };
+  for (const r of aman(() => db.prepare(`SELECT pd.jenis, k.kategori
+      FROM pendampingan pd JOIN klien k ON k.id = pd.klien_id
+      WHERE pd.arsip_pada IS NULL AND k.arsip_pada IS NULL
+        AND substr(COALESCE(NULLIF(TRIM(pd.tgl_pendampingan), ''),
+          pd.tgl_registrasi), 1, 10) = ?`).all(hariIni))) {
+    const j = String(r.jenis || '').toLowerCase();
+    const tahap = /pol/.test(j) ? 'kepolisian'
+      : /kjk|kejaksaan|jaksa/.test(j) ? 'kejaksaan'
+      : /pn|pengadilan|hakim/.test(j) ? 'pengadilan' : null;
+    if (tahap) pendampinganInfografis[r.kategori === 'Anak' ? 'anak' : 'dewasa'][tahap]++;
+  }
+  // Data klien aktif per kedudukan: satu kedudukan aktif terbaru
+  // per klien Aktif Bimbingan, programnya dipetakan ke label gambar.
+  const dataKlienAnak = { diversi: 0, latihan_kerja: 0,
+    penetapan_anak_di_bawah_12_tahun: 0, cb: 0, pb: 0, cmb: 0,
+    pidana_bersyarat: 0, akot: 0 };
+  const dataKlienDewasa = { pidana_bersyarat: 0, asimilasi: 0, cmb: 0,
+    cb: 0, pb: 0, kerja_sosial: 0, pindah_bimbingan: 0 };
+  const PETA_KEDUDUKAN_ANAK = { DIVERSI: 'diversi',
+    LATIHAN_KERJA: 'latihan_kerja', KERJA_SOSIAL: 'latihan_kerja',
+    ANAK_DI_BAWAH_12: 'penetapan_anak_di_bawah_12_tahun',
+    '12TH': 'penetapan_anak_di_bawah_12_tahun',
+    CB: 'cb', PB: 'pb', CMB: 'cmb',
+    PIB: 'pidana_bersyarat', PIDANA_BERSYARAT: 'pidana_bersyarat',
+    AKOT: 'akot' };
+  const PETA_KEDUDUKAN_DEWASA = { PIB: 'pidana_bersyarat',
+    PIDANA_BERSYARAT: 'pidana_bersyarat',
+    ASIMILASI: 'asimilasi', ASS: 'asimilasi',
+    ASIMILASI_PIHAK3: 'asimilasi', ASIMILASI_NON_PIHAK3: 'asimilasi',
+    CMB: 'cmb', CB: 'cb', PB: 'pb', KERJA_SOSIAL: 'kerja_sosial',
+    PINDAH: 'pindah_bimbingan', PINDAH_BIMBINGAN: 'pindah_bimbingan' };
+  const idAktifSet = new Set(idAktif);
+  const kedudukanRows = aman(() => db.prepare(`SELECT kh.klien_id,
+      kh.program, k.kategori FROM kedudukan_hukum kh
+    JOIN klien k ON k.id = kh.klien_id
+    WHERE kh.status = 'Aktif' AND kh.arsip_pada IS NULL
+      AND k.arsip_pada IS NULL
+      AND (kh.tgl_akhir IS NULL OR substr(kh.tgl_akhir, 1, 10) >= ?)
+    ORDER BY kh.id DESC`).all(hariIni));
+  const sudahDihitung = new Set();
+  for (const r of kedudukanRows) {
+    const kid = Number(r.klien_id);
+    if (!idAktifSet.has(kid) || sudahDihitung.has(kid)) continue;
+    const anak = r.kategori === 'Anak';
+    const kunci = (anak ? PETA_KEDUDUKAN_ANAK : PETA_KEDUDUKAN_DEWASA)
+      [kodeLitmasNormalV228(r.program)];
+    if (!kunci) continue;
+    sudahDihitung.add(kid);
+    (anak ? dataKlienAnak : dataKlienDewasa)[kunci]++;
+  }
+  const infografis = {
+    pegawai,
+    pembimbingan: pembimbinganHarian,
+    pengawasan: { anak: pengawasan.anak, dewasa: pengawasan.dewasa },
+    pendampingan: pendampinganInfografis,
+    data_klien_anak: dataKlienAnak,
+    data_klien_dewasa: dataKlienDewasa,
+    anggaran: {
+      alokasi: Number(INSTANSI.anggaran_alokasi) || 0,
+      penyerapan: Number(INSTANSI.anggaran_penyerapan) || 0,
+    },
+  };
+  const jamData = new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit',
+    second: '2-digit', hour12: false }).format(new Date());
+  return {
+    tanggal: hariIni,
+    jam_data: jamData.replace(/\./g, ':'),
+    klien_aktif: klienAktif,
+    litmas_tahun_berjalan: litmasTahun,
+    harian: {
+      wajib_lapor: wajibLapor,
+      pendampingan_anak: pendampinganAnak,
+      pengakhiran,
+      penerimaan,
+      pengawasan,
+      pelanggaran,
+      izin_keluar_negeri: izinKeluarNegeri,
+      sidang_tpp: sidangTpp,
+    },
+    infografis,
+  };
+}
 app.options('/api/publik/statistik', (req, res) => {
   corsPublikV227(req, res);
   res.set('Access-Control-Allow-Methods', 'GET, OPTIONS');
@@ -8623,6 +8937,8 @@ app.get('/api/publik/statistik', (req, res) => {
       total_tahun_ini: litmasTahunIni.length,
       selesai_tahun_ini: litmasSelesaiTahunIni,
     },
+    laporan_harian: laporanHarianPublikV228(
+      barisPartisiPublik, hariIniLocal(), tahun),
   });
 });
 
