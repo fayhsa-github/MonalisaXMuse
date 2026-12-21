@@ -37,15 +37,15 @@ for (const f of ['public/app.js', 'server.js', 'lib/email-resend.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.32',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.57';"));
+  && app.includes("const APP_VERSION = 'v2.59';"));
 cek('definisi v2.31 di arsip sesudah v2.30, sebelum v2.32',
   arsip.indexOf('## Definisi v2.31') > arsip.indexOf('## Definisi v2.30')
   && arsip.indexOf('## Definisi v2.31') < arsip.indexOf('## Definisi v2.32'));
 cek('aturan hidup AGENTS: kritik v2.31 + Admin tanpa notifikasi baru',
   agents.includes('Kritik & Saran user (v2.31, koreksi v2.32)')
   && agents.includes('Admin tidak menerima notifikasi masukan baru'));
-cek('tanpa dependensi baru (9 dependensi existing)',
-  Object.keys(pkg.dependencies).length === 9);
+cek('dependensi 10 termasuk sharp v2.59',
+  Object.keys(pkg.dependencies).length === 10 && !!pkg.dependencies.sharp);
 cek('server: endpoint kritik + badge + tanpa notifikasi Admin baru',
   srv.includes("app.post('/api/kritik-saran'")
   && srv.includes("app.get('/api/kritik-saran/saya'")
@@ -166,7 +166,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION = v2.32 tepat satu',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.57';"));
+  && app.includes("const APP_VERSION = 'v2.59';"));
 cek('definisi v2.32 di arsip sesudah v2.31, sebelum Sebelum push',
   arsip.indexOf('## Definisi v2.32') > arsip.indexOf('## Definisi v2.31')
   && arsip.indexOf('## Definisi v2.32') < arsip.indexOf('## Sebelum push'));
@@ -217,10 +217,12 @@ try {
   const daftar = await api(sv.base, admin.cookie, 'GET', '/api/kritik-saran/admin');
   cek('Admin tetap bisa kelola daftar masukan',
     daftar.ok && daftar.json.rows.some(r => r.id === id), JSON.stringify(daftar.json));
+  await api(sv.base, admin.cookie, 'POST',
+    '/api/kritik-saran/admin/' + id + '/buka', {});
   const tanggap = await api(sv.base, admin.cookie, 'PUT',
     '/api/kritik-saran/admin/' + id,
-    { status: 'DITINDAKLANJUTI', tanggapan: 'Sedang kami perbaiki.' });
-  cek('Admin tetap bisa status + tanggapan',
+    { tanggapan: 'Sedang kami perbaiki.' });
+  cek('Admin tetap bisa tanggapan (Ditindaklanjuti otomatis)',
     tanggap.ok && tanggap.json.masukan.status === 'DITINDAKLANJUTI',
     JSON.stringify(tanggap.json));
 } finally { await sv.berhenti(); }

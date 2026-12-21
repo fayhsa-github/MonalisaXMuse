@@ -30,13 +30,13 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.25',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.57';"));
+  && app.includes("const APP_VERSION = 'v2.59';"));
 cek('definisi v2.21 di arsip sesudah v2.20, sebelum Sebelum push',
   arsip.indexOf('## Definisi v2.21') > arsip.indexOf('## Definisi v2.20')
   && arsip.indexOf('## Definisi v2.21') < arsip.indexOf('## Sebelum push'));
 cek('aturan hidup AGENTS: Beranda PK tanpa Fungsi Saya',
   agents.includes('Beranda PK tanpa Fungsi Saya (v2.21)'));
-cek('tanpa dependensi baru (9 dependensi existing)', Object.keys(pkg.dependencies).length === 9);
+cek('dependensi 10 termasuk sharp v2.59', Object.keys(pkg.dependencies).length === 10 && !!pkg.dependencies.sharp);
 
 console.log('== Statis: gerbang peran + skeleton + hak/API utuh ==');
 const awalFungsi = app.indexOf('function dashboardFungsiHTML()');

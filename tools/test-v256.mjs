@@ -1,4 +1,4 @@
-// Uji v2.57 — tingkat keamanan Surat Keluar dipilih operator
+// Uji v2.58 — tingkat keamanan Surat Keluar dipilih operator
 // SR/R/T/B, bawaan T klasifikasi klien/Litmas, tersimpan di buku.
 // Surat Perintah tetap tanpa huruf keamanan dan tanpa tahun.
 // Jalankan: node tools/test-v256.mjs
@@ -24,9 +24,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('versi v2.57', app.includes("const APP_VERSION = 'v2.57';"));
-cek('definisi v2.57 di arsip + aturan hidup AGENTS',
-  /Definisi v2\.56/.test(arsip) && agents.includes('Tingkat keamanan Surat Keluar (v2.57'));
+cek('versi v2.58', app.includes("const APP_VERSION = 'v2.59';"));
+cek('definisi v2.58 di arsip + aturan hidup AGENTS',
+  /Definisi v2\.56/.test(arsip) && agents.includes('Tingkat keamanan Surat Keluar (v2.58'));
 cek('server: SR/R/T/B + bawaan T kode PK. + tersimpan',
   srv.includes("SR: 'Sangat Rahasia'") && srv.includes("startsWith('PK.') ? 'T' : 'B'")
   && srv.includes('tingkat_keamanan'));
@@ -70,7 +70,7 @@ try {
   for (let i = 0; i < 60 && !halaman; i++) {
     try { halaman = await (await fetch(base + '/')).text(); } catch { await tidur(400); }
   }
-  cek('sandbox login tersaji kaki v2.57', halaman.includes('>v2.57<'), log.slice(-300));
+  cek('sandbox login tersaji kaki v2.58', halaman.includes('>v2.59<'), log.slice(-300));
   let login = await api(null, 'POST', '/api/login', { username: 'admin', password: 'admin123' });
   if (!login.ok) login = await api(null, 'POST', '/api/login', { username: 'admin', password: 'admin123X1' });
   if (login.ok && login.json.user && login.json.user.must_change_password) {

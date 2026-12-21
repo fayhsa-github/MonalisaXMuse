@@ -8156,6 +8156,43 @@ dibatasi mulai+4,3 dtk; overlay dibuang pada transitionend
 opacity (cadangan 900ms); shimmer skeleton diam selama
 transisi. Paten v2.45/v2.46/v2.53 tetap. Uji test-v257.
 
+## Definisi v2.58 — Status Kritik & Saran mengikuti alur otomatis
+Fayhsa 21 Des 2026: status Kritik & Saran mengikuti alur
+otomatis, bukan dipilih manual Admin. Baru -> Dibaca otomatis
+karena Admin membuka pesan kritik/sarannya (kartu Baru belum
+menampilkan isi, tombol Buka Masukan) -> Ditindaklanjuti
+sesudah Admin menanggapi dengan balasan dan lampiran yang
+terkirim ke user pengirim (lampiran tanggapan maks 3
+gambar/PDF 5 MB, nama file mentah tidak tampil, lampiran
+user + tanggapan bisa tempel screenshot clipboard Ctrl+V
+berpratinjau) -> Selesai
+ketika user pengirim konfirmasi selesai di akunnya (tombol
+Konfirmasi Selesai di Masukan Saya). Status turunan murni dari
+penanda tahap (dibaca_pada/tanggapan/selesai_pada), tidak bisa
+loncat: tanggapan sebelum dibuka ditolak, konfirmasi sebelum
+ditanggapi ditolak, kiriman status manual ditolak server.
+Email/WA ke pengirim tiap status/tanggapan berubah tetap;
+Admin hanya menerima di aplikasi, tidak bisa kirim masukan,
+Kelola hanya ADMIN_TU. Baris lama di-backfill penandanya dari
+status tersimpan. Uji test-v258.
+
+## Definisi v2.59 — Kompresi gambar server-side
+Fayhsa 21 Des 2026: semua hasil lampiran gambar/foto disimpan
+di server dikompres. Semua unggahan gambar/foto baru
+dikompres server sebelum disimpan (satu helper
+kompresBerkasGambarV259 + kompresBufferPngV259): lampiran
+Kritik & Saran user + tanggapan Admin maks sisi 1600, foto
+bukti pelaksanaan/dokumen gambar/scan sprint 1920, foto
+klien/profil 1024, spesimen + absensi tanda tangan PNG
+1000x500. Kualitas JPEG/WebP 82, PNG palet, orientasi EXIF
+diluruskan, metadata dibuang, format tetap sama; hasil hanya
+dipakai bila lebih kecil, gagal kompres berkas asli tetap
+tersimpan. PDF/dokumen/CSV tidak diubah, lampiran lama tidak
+diubah massal. Dependensi baru sharp (prebuilt Windows/Linux,
+tanpa build step; npm install sekali sesudah pull di tiap
+instance, server tetap jalan tanpa sharp dengan kompresi
+dilewati + peringatan log). Uji test-v259.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

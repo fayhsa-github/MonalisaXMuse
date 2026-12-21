@@ -36,15 +36,15 @@ for (const f of ['public/app.js', 'server.js', 'lib/email-resend.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.30',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.57';"));
+  && app.includes("const APP_VERSION = 'v2.59';"));
 cek('definisi v2.30 di arsip sesudah v2.29, sebelum Sebelum push',
   arsip.indexOf('## Definisi v2.30') > arsip.indexOf('## Definisi v2.29')
   && arsip.indexOf('## Definisi v2.30') < arsip.indexOf('## Sebelum push'));
 cek('aturan hidup AGENTS: email Resend v2.30 + bawaan pengirim',
   agents.includes('Email otomatis Resend (v2.30)')
   && agents.includes('monalisa@elbar.my.id'));
-cek('tanpa dependensi baru (9 dependensi existing)',
-  Object.keys(pkg.dependencies).length === 9);
+cek('dependensi 10 termasuk sharp v2.59',
+  Object.keys(pkg.dependencies).length === 10 && !!pkg.dependencies.sharp);
 cek('server: endpoint admin-email + pemicu penunjukan yang sama',
   srv.includes("app.get('/api/admin-email'")
   && srv.includes("app.put('/api/admin-email/pengaturan'")

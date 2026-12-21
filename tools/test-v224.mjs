@@ -75,14 +75,14 @@ for (const f of ['public/app.js', 'server.js', 'lib/fonnte.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.25',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.57';"));
+  && app.includes("const APP_VERSION = 'v2.59';"));
 cek('definisi v2.24 di arsip sesudah v2.23, sebelum Sebelum push',
   arsip.indexOf('## Definisi v2.24') > arsip.indexOf('## Definisi v2.23')
   && arsip.indexOf('## Definisi v2.24') < arsip.indexOf('## Sebelum push'));
 cek('aturan hidup AGENTS: dasar tercatat/register/mulai + pengingat WA',
   agents.includes('Jadwal wajib lapor berikutnya dari terakhir tercatat')
   && agents.includes('Pengingat WhatsApp wajib lapor (v2.24)'));
-cek('tanpa dependensi baru (9 dependensi existing)', Object.keys(pkg.dependencies).length === 9);
+cek('dependensi 10 termasuk sharp v2.59', Object.keys(pkg.dependencies).length === 10 && !!pkg.dependencies.sharp);
 
 console.log('== Statis: satu definisi + satu pintu pengingat ==');
 cek('satu kejadian turunan + dasar tunggal/massal + berikutnya',

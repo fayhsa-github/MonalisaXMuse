@@ -35,15 +35,15 @@ for (const f of ['public/app.js', 'server.js', 'lib/config-instansi.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.28',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.57';"));
+  && app.includes("const APP_VERSION = 'v2.59';"));
 cek('definisi v2.28 di arsip sesudah v2.27, sebelum Sebelum push',
   arsip.indexOf('## Definisi v2.28') > arsip.indexOf('## Definisi v2.27')
   && arsip.indexOf('## Definisi v2.28') < arsip.indexOf('## Sebelum push'));
 cek('aturan hidup AGENTS: Laporan Harian publik (v2.28) + infografis',
   agents.includes('Laporan Harian publik (v2.28)')
   && agents.includes('infografis'));
-cek('tanpa dependensi baru (9 dependensi existing)',
-  Object.keys(pkg.dependencies).length === 9);
+cek('dependensi 10 termasuk sharp v2.59',
+  Object.keys(pkg.dependencies).length === 10 && !!pkg.dependencies.sharp);
 cek('CORS * hanya helper endpoint publik, dashboard tetap requireAuth',
   (srv.match(/Access-Control-Allow-Origin/g) || []).length === 1
   && srv.includes("app.get('/api/dashboard', requireAuth"));
@@ -291,7 +291,7 @@ console.log('== Sandbox: struktur + CORS + tanpa data pribadi ==');
       && !JSON.stringify(p).includes('UJI-V228'));
     const appSaji = await (await fetch(sv.base + '/app.js')).text();
     cek('app.js tersaji v2.28',
-      appSaji.includes("const APP_VERSION = 'v2.57';"));
+      appSaji.includes("const APP_VERSION = 'v2.59';"));
   } finally { await sv.berhenti(); }
 }
 

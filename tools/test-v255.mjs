@@ -18,7 +18,7 @@ const server = readFileSync('server.js', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('versi v2.55', app.includes("const APP_VERSION = 'v2.57';"));
+cek('versi v2.55', app.includes("const APP_VERSION = 'v2.59';"));
 cek('definisi v2.55 di arsip + aturan hidup AGENTS',
   /Definisi v2\.55/.test(arsip) && agents.includes('PK Penanggung Jawab di Ringkasan Profil 360 (v2.55'));
 cek('kartu PK Penanggung Jawab selalu di Ringkasan (bukan hanya Program aktif)',
@@ -56,7 +56,7 @@ try {
   for (let i = 0; i < 40 && !halaman; i++) {
     try { halaman = await (await fetch(`http://127.0.0.1:${port}/`)).text(); } catch { await tidur(250); }
   }
-  cek('sandbox login tersaji kaki v2.55', halaman.includes('>v2.57<'), log.slice(-400));
+  cek('sandbox login tersaji kaki v2.55', halaman.includes('>v2.59<'), log.slice(-400));
 } finally { proc.kill(); }
 
 console.log(`\n${lulus} lulus, ${gagal} gagal`);

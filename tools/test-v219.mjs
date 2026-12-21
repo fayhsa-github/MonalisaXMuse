@@ -32,13 +32,13 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.25',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.57';"));
+  && app.includes("const APP_VERSION = 'v2.59';"));
 cek('definisi v2.19 di arsip sesudah v2.18, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.19') > agents.indexOf('## Definisi v2.18')
   && agents.indexOf('## Definisi v2.19') < agents.indexOf('## Sebelum push'));
 cek('aturan hidup AGENTS: menunggu finalisasi hanya peserta bertugas',
   agents.includes('Menunggu finalisasi (Agenda + Beranda, satu definisi per'));
-cek('tanpa dependensi baru (9 dependensi existing)', Object.keys(pkg.dependencies).length === 9);
+cek('dependensi 10 termasuk sharp v2.59', Object.keys(pkg.dependencies).length === 10 && !!pkg.dependencies.sharp);
 
 console.log('== Statis: satu definisi + scope + pintu klik ==');
 cek('predikat peserta mensyaratkan tugas tertaut (litmasPunyaTugasSQL)',

@@ -1,4 +1,4 @@
-// Uji v2.57 — Beranda tampil sekali sudah diam, tanpa blink/flick
+// Uji v2.58 — Beranda tampil sekali sudah diam, tanpa blink/flick
 // (Fayhsa: blink/flick loading setelah masuk dashboard masih ada).
 // Sumber kedip tersisa v2.56: failsafe membuka skeleton, badge
 // sidebar belakangan, avatar/font berganti sesudah fade, timer
@@ -22,8 +22,8 @@ const css = readFileSync('public/style.css', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('versi v2.57', app.includes("const APP_VERSION = 'v2.57';"));
-cek('definisi v2.57 di arsip + aturan hidup AGENTS',
+cek('versi v2.58', app.includes("const APP_VERSION = 'v2.59';"));
+cek('definisi v2.58 di arsip + aturan hidup AGENTS',
   /Definisi v2\.57/.test(arsip) && agents.includes('Beranda tampil sekali sudah diam (v2.57'));
 cek('failsafe bertanda + tunda selama render awal, batas 10 dtk',
   app.includes('hideLoadingOverlay(false, true), 5000)')
@@ -68,7 +68,7 @@ cek('paten lama tetap: minimum 3,4 dtk + satu overlay + tanpa logo kedua',
   const docEl = buatEl();
   const sandbox = {
     console, setTimeout, clearTimeout, Date, Promise,
-    APP_VERSION: 'v2.57', INST: { logo: 'logo-mark-putih.svg', nama_singkat: 'Uji' },
+    APP_VERSION: 'v2.59', INST: { logo: 'logo-mark-putih.svg', nama_singkat: 'Uji' },
     esc: (s) => String(s), tandaiMasukEksplisitV211() {},
     matchMedia: () => ({ matches: false }),
     window: { matchMedia: () => ({ matches: false }), addEventListener() {}, removeEventListener() {}, innerWidth: 400, innerHeight: 800 },
@@ -108,7 +108,7 @@ cek('paten lama tetap: minimum 3,4 dtk + satu overlay + tanpa logo kedua',
     !body.anak.some(x => x.id === 'loadingOverlay'));
 }
 
-// Sandbox boot: login tersaji v2.57, tanpa overlay di markup awal.
+// Sandbox boot: login tersaji v2.58, tanpa overlay di markup awal.
 const dir = mkdtempSync(path.join(tmpdir(), 'monalisa-v257-'));
 for (const f of ['server.js', 'hari-libur-skb-2026-2027.json']) cpSync(path.join(akar, f), path.join(dir, f));
 for (const d of ['lib', 'db', 'public']) cpSync(path.join(akar, d), path.join(dir, d), { recursive: true });
@@ -140,8 +140,8 @@ try {
   const m = tersaji.match(/src="(app\.js[^"]*)"/);
   if (m) {
     const js = await (await fetch(base + '/' + m[1].replace(/^\//, ''))).text();
-    cek('aset tersaji v2.57', js.includes("APP_VERSION = 'v2.57'"));
-  } else cek('aset tersaji v2.57', false, 'app.js tidak ditemukan');
+    cek('aset tersaji v2.58', js.includes("APP_VERSION = 'v2.59'"));
+  } else cek('aset tersaji v2.58', false, 'app.js tidak ditemukan');
 } finally { anak.kill('SIGKILL'); }
 
 console.log(`\n${lulus} lulus, ${gagal} gagal`);

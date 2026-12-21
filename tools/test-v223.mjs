@@ -47,14 +47,14 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.25',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.57';"));
+  && app.includes("const APP_VERSION = 'v2.59';"));
 cek('definisi v2.23 di arsip sesudah v2.22, sebelum Sebelum push',
   arsip.indexOf('## Definisi v2.23') > arsip.indexOf('## Definisi v2.22')
   && arsip.indexOf('## Definisi v2.23') < arsip.indexOf('## Sebelum push'));
 cek('aturan hidup AGENTS: geser ke hari kerja berikutnya + batas tgl_akhir',
   agents.includes('geser hari kerja berikutnya (v2.23)')
   && agents.includes('wajib lapor sesudah masa berakhir'));
-cek('tanpa dependensi baru (9 dependensi existing)', Object.keys(pkg.dependencies).length === 9);
+cek('dependensi 10 termasuk sharp v2.59', Object.keys(pkg.dependencies).length === 10 && !!pkg.dependencies.sharp);
 
 console.log('== Statis: satu sumber turunan + satu tabel libur ==');
 cek('satu helper geser + satu definisi kejadian turunan',

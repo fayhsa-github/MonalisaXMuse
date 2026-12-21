@@ -30,14 +30,14 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.27',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.57';"));
+  && app.includes("const APP_VERSION = 'v2.59';"));
 cek('definisi v2.27 di arsip sesudah v2.25, sebelum Sebelum push',
   arsip.indexOf('## Definisi v2.27') > arsip.indexOf('## Definisi v2.25')
   && arsip.indexOf('## Definisi v2.27') < arsip.indexOf('## Sebelum push'));
 cek('aturan hidup AGENTS: statistik publik agregat (v2.27)',
   agents.includes('Statistik publik agregat (v2.27)')
   && agents.includes('/api/publik/statistik'));
-cek('tanpa dependensi baru (9 dependensi existing)', Object.keys(pkg.dependencies).length === 9);
+cek('dependensi 10 termasuk sharp v2.59', Object.keys(pkg.dependencies).length === 10 && !!pkg.dependencies.sharp);
 cek('endpoint publik tanpa requireAuth, dashboard tetap requireAuth',
   srv.includes("app.get('/api/publik/statistik', (req, res)")
   && srv.includes("app.get('/api/dashboard', requireAuth"));
@@ -190,7 +190,7 @@ console.log('== Sandbox: endpoint publik vs Beranda ==');
     cek('litmas selesai tahun ini <= total tahun ini',
       publik.litmas?.selesai_tahun_ini <= publik.litmas?.total_tahun_ini);
     const appSaji = await (await fetch(sv.base + '/app.js')).text();
-    cek('app.js tersaji v2.27', appSaji.includes("const APP_VERSION = 'v2.57';"));
+    cek('app.js tersaji v2.27', appSaji.includes("const APP_VERSION = 'v2.59';"));
     var totalSebelumRestart = publik.klien?.total;
   } finally { await sv.berhenti(); }
 

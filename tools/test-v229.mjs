@@ -36,15 +36,15 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.29',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.57';"));
+  && app.includes("const APP_VERSION = 'v2.59';"));
 cek('definisi v2.29 di arsip sesudah v2.28, sebelum Sebelum push',
   arsip.indexOf('## Definisi v2.29') > arsip.indexOf('## Definisi v2.28')
   && arsip.indexOf('## Definisi v2.29') < arsip.indexOf('## Sebelum push'));
 cek('aturan hidup AGENTS: v2.29 upgrade animasi premium',
   agents.includes('v2.29 upgrade animasi')
   && agents.includes('tidak berubah ukuran/posisi'));
-cek('tanpa dependensi baru (9 dependensi existing)',
-  Object.keys(pkg.dependencies).length === 9);
+cek('dependensi 10 termasuk sharp v2.59',
+  Object.keys(pkg.dependencies).length === 10 && !!pkg.dependencies.sharp);
 cek('blok CSS final v2.29 ada sesudah blok v2.17',
   css.indexOf('Auth v2.29') > css.indexOf('Auth v2.17')
   && blok229.length > 2000);
@@ -173,7 +173,7 @@ console.log('== Sandbox: cold load signed-out, entry sequence ==');
       && !/id="loadingOverlay"/.test(halaman));
     cek('kaki kartu versi tercetak server v2.41',
       /data-app-version[^>]*>v2\.30</.test(halaman)
-      || halaman.includes('>v2.57<'),
+      || halaman.includes('>v2.59<'),
       halaman.slice(halaman.indexOf('data-app-version') - 40,
         halaman.indexOf('data-app-version') + 80));
     const rCss = await fetch(sv.base + '/style.css');
@@ -185,7 +185,7 @@ console.log('== Sandbox: cold load signed-out, entry sequence ==');
     const rApp = await fetch(sv.base + '/app.js');
     const appSaji = await rApp.text();
     cek('app.js tersaji v2.41',
-      appSaji.includes("const APP_VERSION = 'v2.57';"));
+      appSaji.includes("const APP_VERSION = 'v2.59';"));
     const rMe = await fetch(sv.base + '/api/me');
     cek('signed-out: /api/me 401 (auth tidak berubah)',
       rMe.status === 401, `${rMe.status}`);

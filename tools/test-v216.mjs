@@ -34,11 +34,11 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.18',
   hitung(app, /const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) === 1
-  && app.includes("const APP_VERSION = 'v2.57';"));
+  && app.includes("const APP_VERSION = 'v2.59';"));
 cek('definisi v2.16 di arsip sesudah v2.15, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.16') > agents.indexOf('## Definisi v2.15')
   && agents.indexOf('## Definisi v2.16') < agents.indexOf('## Sebelum push'));
-cek('tanpa dependensi baru (9 dependensi existing)', Object.keys(pkg.dependencies).length === 9);
+cek('dependensi 10 termasuk sharp v2.59', Object.keys(pkg.dependencies).length === 10 && !!pkg.dependencies.sharp);
 cek('kurung CSS seimbang', hitung(css, /{/g) === hitung(css, /}/g));
 
 console.log('== Markup yang benar-benar dirender: form tunggal, ikon baru di dalamnya ==');

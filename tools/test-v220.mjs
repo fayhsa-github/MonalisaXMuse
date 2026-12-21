@@ -30,13 +30,13 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.25',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.57';"));
+  && app.includes("const APP_VERSION = 'v2.59';"));
 cek('definisi v2.20 di arsip sesudah v2.19, sebelum Sebelum push',
   arsip.indexOf('## Definisi v2.20') > arsip.indexOf('## Definisi v2.19')
   && arsip.indexOf('## Definisi v2.20') < arsip.indexOf('## Sebelum push'));
 cek('aturan hidup AGENTS: Beranda PK tanpa Alur Proses Bisnis',
   agents.includes('Beranda PK tanpa Alur Proses Bisnis (v2.20)'));
-cek('tanpa dependensi baru (9 dependensi existing)', Object.keys(pkg.dependencies).length === 9);
+cek('dependensi 10 termasuk sharp v2.59', Object.keys(pkg.dependencies).length === 10 && !!pkg.dependencies.sharp);
 
 console.log('== Statis: gerbang peran + skeleton + Monitoring utuh ==');
 const awalDash = app.indexOf('async function renderDashboard(v)');

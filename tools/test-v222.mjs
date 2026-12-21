@@ -45,7 +45,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.25',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.57';"));
+  && app.includes("const APP_VERSION = 'v2.59';"));
 cek('definisi v2.22 di arsip sesudah v2.21, sebelum Sebelum push',
   arsip.indexOf('## Definisi v2.22') > arsip.indexOf('## Definisi v2.21')
   && arsip.indexOf('## Definisi v2.22') < arsip.indexOf('## Sebelum push'));
@@ -54,7 +54,7 @@ cek('aturan hidup AGENTS: urutan per tipe mulai 1 tiap awal tahun',
   && agents.includes('tiap tipe mulai dari 1 tiap awal tahun'));
 cek('tidak ada teks aturan urutan gabungan di AGENTS/tampilan',
   !agents.includes('urutan gabungan') && !app.includes('urutan gabungan'));
-cek('tanpa dependensi baru (9 dependensi existing)', Object.keys(pkg.dependencies).length === 9);
+cek('dependensi 10 termasuk sharp v2.59', Object.keys(pkg.dependencies).length === 10 && !!pkg.dependencies.sharp);
 
 console.log('== Statis: satu generator per (tahun,kode) + migrasi ==');
 cek('satu penerbit: definisi + 4 titik panggil (buatKlienInternal + 3 Terapkan perbaikan)',

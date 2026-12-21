@@ -656,8 +656,17 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   Anonim: nama pengirim disembunyikan dari pengelola (API +
   tampilan), pengirim tetap melihat masukannya sendiri.
   Pengelolaan hanya ADMIN_TU (menu Kelola Kritik & Saran:
-  saring kategori/menu/status, ubah status, tanggapan,
-  ringkasan bulan ini/belum dibaca/kategori terbanyak);
+  saring kategori/menu/status, ringkasan bulan ini/belum
+  dibaca/kategori terbanyak). **Status mengikuti alur otomatis,
+  tidak dipilih manual (v2.58)**: Baru -> Dibaca otomatis saat
+  Admin membuka pesan (kartu Baru belum menampilkan isi) ->
+  Ditindaklanjuti sesudah tanggapan + lampiran tanggapan
+  (maks 3 gambar/PDF 5 MB, nama mentah tidak tampil, bisa
+  tempel screenshot clipboard Ctrl+V — juga lampiran masukan
+  user) terkirim
+  ke pengirim -> Selesai saat pengirim konfirmasi selesai di
+  Masukan Saya; tidak bisa loncat tahap, status turunan dari
+  penanda tahap;
   peran lain 403 di server, lampiran hanya pengirim + Admin
   TU, nama file mentah tidak tampil. Notifikasi email Resend
   + WhatsApp Fonnte HANYA ke pengirim saat status/tanggapan
@@ -666,6 +675,21 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   aplikasi saja);
   kegagalan/dilewati tercatat (email_log + kritik_saran_wa_log)
   dan tidak menggagalkan alur. Audit tanpa isi masukan.
+- **Kompresi gambar server-side (v2.59, Fayhsa: semua hasil
+  lampiran gambar/foto disimpan di server dikompres)**: semua
+  unggahan gambar/foto BARU dikompres di server sebelum
+  disimpan — lampiran Kritik & Saran user + tanggapan Admin
+  (maks sisi 1600), foto bukti pelaksanaan + dokumen/scan
+  gambar (1920), foto klien/profil (1024), spesimen + absensi
+  tanda tangan PNG (1000x500). Sisi terpanjang dibatasi,
+  kualitas JPEG/WebP 82, PNG palet, orientasi EXIF diluruskan,
+  metadata dibuang, format tetap sama (mime/ekstensi tidak
+  berubah); hasil hanya dipakai bila lebih kecil, gagal
+  kompres = berkas asli tetap tersimpan. PDF/dokumen/CSV
+  tidak diubah; lampiran lama tidak diubah massal. Pustaka
+  sharp (prebuilt, tanpa build step) — sesudah pull jalankan
+  `npm install` sekali di tiap instance; tanpa sharp server
+  tetap jalan, kompresi dilewati + peringatan log.
 
 ## Tampilan & loading
 

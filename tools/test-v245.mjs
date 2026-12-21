@@ -23,7 +23,7 @@ const html = readFileSync('public/index.html', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('versi v2.48', app.includes("const APP_VERSION = 'v2.57';"));
+cek('versi v2.48', app.includes("const APP_VERSION = 'v2.59';"));
 cek('definisi v2.45 di arsip + aturan hidup AGENTS',
   /Definisi v2\.45/.test(arsip) && agents.includes('Transisi masuk tanpa kedip (v2.45'));
 
@@ -137,7 +137,7 @@ function buatSandbox(daftarOv) {
   vm.runInContext('hideLoadingOverlay();', sandbox); // failsafe jatuh di tengah fade
   cek('simulasi: failsafe di tengah fade tidak membuang seketika',
     body.anak.some(x => x.id === 'loadingOverlay'));
-  await tidur(1000); // v2.57 cadangan buang 900ms
+  await tidur(1000); // v2.58 cadangan buang 900ms
   cek('simulasi: fade selesai lalu overlay dibuang',
     !body.anak.some(x => x.id === 'loadingOverlay'));
 }
@@ -188,7 +188,7 @@ try {
   cek('aset app.js ber-cap hash', !!m && /[?&]v=|-[a-f0-9]{6,}/.test(m[1]), m && m[1]);
   if (m) {
     const js = await (await fetch(base + '/' + m[1].replace(/^\//, ''))).text();
-    cek('aset tersaji v2.47', js.includes("APP_VERSION = 'v2.57'"));
+    cek('aset tersaji v2.47', js.includes("APP_VERSION = 'v2.59'"));
   }
 } finally { anak.kill('SIGKILL'); }
 

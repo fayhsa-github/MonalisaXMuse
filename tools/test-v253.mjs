@@ -23,7 +23,7 @@ const html = readFileSync('public/index.html', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('versi v2.55', app.includes("const APP_VERSION = 'v2.57';"));
+cek('versi v2.55', app.includes("const APP_VERSION = 'v2.59';"));
 cek('definisi v2.53 di arsip + aturan hidup AGENTS',
   /Definisi v2\.53/.test(arsip) && agents.includes('Tanpa kedip logo sesudah loading (v2.53'));
 
@@ -31,7 +31,7 @@ cek('definisi v2.53 di arsip + aturan hidup AGENTS',
 cek('LOADING_HIDDEN tidak dibalik di awal fade',
   app.includes('LOADING_HIDDEN tetap false selama fade berjalan')
   && app.includes('LOADING_HIDDEN = true; // v2.53 transisi masuk selesai persis saat overlay dibuang'));
-cek('overlay dibuang sekali sesudah fade .65 dtk (transitionend v2.57)',
+cek('overlay dibuang sekali sesudah fade .65 dtk (transitionend v2.58)',
   app.includes("ov.addEventListener('transitionend'")
   && css.includes('transition:opacity .65s ease,visibility .65s ease}'));
 cek('animasi logo overlay dibekukan selagi fade',
@@ -117,7 +117,7 @@ cek('Beranda tetap ditunggu di balik overlay, minimum+failsafe tetap',
   cek('simulasi: failsafe di tengah fade tidak membuang/membalik bendera',
     body.anak.some(x => x.id === 'loadingOverlay')
     && vm.runInContext('LOADING_HIDDEN', sandbox) === false);
-  await tidur(1000); // v2.57 cadangan buang 900ms
+  await tidur(1000); // v2.58 cadangan buang 900ms
   cek('simulasi: fade selesai overlay dibuang sekali, bendera true',
     !body.anak.some(x => x.id === 'loadingOverlay')
     && vm.runInContext('LOADING_HIDDEN', sandbox) === true);
@@ -157,7 +157,7 @@ try {
   const m = tersaji.match(/src="(app\.js[^"]*)"/);
   if (m) {
     const js = await (await fetch(base + '/' + m[1].replace(/^\//, ''))).text();
-    cek('aset tersaji v2.55', js.includes("APP_VERSION = 'v2.57'"));
+    cek('aset tersaji v2.55', js.includes("APP_VERSION = 'v2.59'"));
   } else cek('aset tersaji v2.55', false, 'app.js tidak ditemukan');
 } finally { anak.kill('SIGKILL'); }
 

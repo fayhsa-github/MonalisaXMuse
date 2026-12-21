@@ -33,13 +33,13 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.10',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.57';"));
+  && app.includes("const APP_VERSION = 'v2.59';"));
 cek('definisi v2.10 di arsip sesudah v2.09, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.10') > agents.indexOf('## Definisi v2.09')
   && agents.indexOf('## Definisi v2.10') < agents.indexOf('## Sebelum push')
   && agents.includes('Loading awal dihapus'));
-cek('tanpa dependensi baru (9 dependensi existing)',
-  Object.keys(pkg.dependencies).length === 9);
+cek('dependensi 10 termasuk sharp v2.59',
+  Object.keys(pkg.dependencies).length === 10 && !!pkg.dependencies.sharp);
 cek('kurung CSS seimbang',
   (css.match(/{/g) || []).length === (css.match(/}/g) || []).length);
 
@@ -280,7 +280,7 @@ try {
     && String(rHal.headers.get('cache-control') || '').includes('no-store'));
   const rApp = await fetch(sv.base + '/app.js?v=123');
   cek('app.js tersaji v2.10 + overlay dinamis + no-store',
-    (await rApp.text()).includes("const APP_VERSION = 'v2.57';")
+    (await rApp.text()).includes("const APP_VERSION = 'v2.59';")
     && String(rApp.headers.get('cache-control') || '').includes('no-store'));
   const rFallback = await fetch(sv.base + '/jalur-tak-dikenal');
   const fb = await rFallback.text();

@@ -39,14 +39,14 @@ for (const f of ['public/app.js', 'server.js', 'lib/fonnte.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.25',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.57';"));
+  && app.includes("const APP_VERSION = 'v2.59';"));
 cek('definisi v2.25 di arsip sesudah v2.24, sebelum Sebelum push',
   arsip.indexOf('## Definisi v2.25') > arsip.indexOf('## Definisi v2.24')
   && arsip.indexOf('## Definisi v2.25') < arsip.indexOf('## Sebelum push'));
 cek('aturan hidup AGENTS: nomor HP paste langsung kanonis (v2.25)',
   agents.includes('Nomor HP paste langsung kanonis (v2.25)')
   && agents.includes('data-no-hp'));
-cek('tanpa dependensi baru (9 dependensi existing)', Object.keys(pkg.dependencies).length === 9);
+cek('dependensi 10 termasuk sharp v2.59', Object.keys(pkg.dependencies).length === 10 && !!pkg.dependencies.sharp);
 
 // ---------- Unit varian: server + cermin client persis ----------
 console.log('== Unit: varian paste server + client ==');
@@ -547,7 +547,7 @@ console.log('== Sandbox: simpan kanonis tiap jalur + hak akses ==');
     // App tersaji memuat versi + handler.
     const appSaji = await (await fetch(sv.base + '/app.js')).text();
     cek('app.js tersaji v2.25 + handler data-no-hp',
-      appSaji.includes("const APP_VERSION = 'v2.57';")
+      appSaji.includes("const APP_VERSION = 'v2.59';")
       && appSaji.includes('function tanganiInputNoHpV225'));
   } finally {
     await sv.berhenti();

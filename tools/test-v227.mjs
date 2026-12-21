@@ -36,14 +36,14 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.27',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.57';"));
+  && app.includes("const APP_VERSION = 'v2.59';"));
 cek('definisi v2.27 di arsip sesudah v2.26, sebelum Sebelum push',
   arsip.indexOf('## Definisi v2.27') > arsip.indexOf('## Definisi v2.26')
   && arsip.indexOf('## Definisi v2.27') < arsip.indexOf('## Sebelum push'));
 cek('aturan hidup AGENTS: statistik publik agregat (v2.27) CORS * khusus endpoint',
   agents.includes('Statistik publik agregat (v2.27)')
   && agents.includes('CORS origin mana pun'));
-cek('tanpa dependensi baru (9 dependensi existing)', Object.keys(pkg.dependencies).length === 9);
+cek('dependensi 10 termasuk sharp v2.59', Object.keys(pkg.dependencies).length === 10 && !!pkg.dependencies.sharp);
 cek('CORS * hanya di helper endpoint publik, dashboard tetap requireAuth',
   srv.includes("res.set('Access-Control-Allow-Origin', '*')")
   && (srv.match(/Access-Control-Allow-Origin/g) || []).length === 1
@@ -178,7 +178,7 @@ console.log('== Sandbox: CORS + layanan aktif turunan data historis ==');
       p.klien?.total === dasar.klien?.total + 1,
       `${dasar.klien?.total} -> ${p.klien?.total}`);
     const appSaji = await (await fetch(sv.base + '/app.js')).text();
-    cek('app.js tersaji v2.27', appSaji.includes("const APP_VERSION = 'v2.57';"));
+    cek('app.js tersaji v2.27', appSaji.includes("const APP_VERSION = 'v2.59';"));
   } finally { await sv.berhenti(); }
 }
 

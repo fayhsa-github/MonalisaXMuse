@@ -40,15 +40,15 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.05',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.57';"));
+  && app.includes("const APP_VERSION = 'v2.59';"));
 cek('definisi v2.05 di AGENTS.md sesudah v2.04, sebelum Sebelum push, menyebut kasus Peta',
   agents.indexOf('## Definisi v2.05') > agents.indexOf('## Definisi v2.04')
   && agents.indexOf('## Definisi v2.05') < agents.indexOf('## Sebelum push')
   && agents.includes('Peta Sebaran Klien')
   && agents.includes('pantauKontenSiapV205')
   && agents.includes('skeletonSection'));
-cek('tanpa dependensi baru (package.json tetap 9 dependensi existing)',
-  Object.keys(pkg.dependencies).length === 9);
+cek('dependensi 10 termasuk sharp v2.59',
+  Object.keys(pkg.dependencies).length === 10 && !!pkg.dependencies.sharp);
 cek('kurung CSS seimbang', (css.match(/{/g) || []).length === (css.match(/}/g) || []).length);
 
 console.log('== Akar masalah dikunci: tidak ada minimum/fade di atas data ==');
@@ -380,7 +380,7 @@ const sv = await jalankanServer(buatSandbox());
 try {
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v2.05 + gerbang konten + skeleton section',
-    appSaji.includes("const APP_VERSION = 'v2.57';")
+    appSaji.includes("const APP_VERSION = 'v2.59';")
     && appSaji.includes('pantauKontenSiapV205')
     && appSaji.includes('function skeletonSection'));
   const cssSaji = await (await fetch(sv.base + '/style.css')).text();

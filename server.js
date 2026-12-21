@@ -466,6 +466,68 @@ function pindahKeKlasifikasiV177(berkasSementara, folderRelatif, namaBerkas, fil
   if (fileObj) { fileObj.path = tujuan; fileObj.filename = rel; }
   return rel;
 }
+
+// ---------- v2.59 — kompresi gambar server-side ----------
+// Fayhsa: semua hasil lampiran gambar/foto disimpan di server
+// dikompres. Semua unggahan gambar/foto BARU (lampiran Kritik &
+// Saran user + tanggapan Admin, foto bukti pelaksanaan, foto
+// klien/profil, dokumen gambar, scan sprint, spesimen/absensi
+// tanda tangan) diperkecil di server sebelum disimpan: sisi
+// terpanjang dibatasi, kualitas diturunkan wajar, metadata
+// (EXIF) dibuang, orientasi foto HP diluruskan. Format tetap
+// sama (JPEG/PNG/WebP) supaya mime/ekstensi/unduhan tidak
+// berubah; PDF/dokumen/CSV tidak diubah. Hasil kompres hanya
+// dipakai bila benar-benar lebih kecil; gagal kompres = berkas
+// asli tetap tersimpan (unggahan tidak gagal karenanya).
+// Lampiran lama tidak diubah massal. Pustaka: sharp (prebuilt
+// Windows/Linux, tanpa build step); server tetap jalan tanpa
+// sharp (kompresi dilewati + peringatan log) sampai npm install.
+let sharpV259 = null;
+try { sharpV259 = require('sharp'); }
+catch (e) { console.warn('Kompresi gambar nonaktif: jalankan npm install untuk mengaktifkannya.'); }
+const MIME_GAMBAR_V259 = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+async function kompresBerkasGambarV259(fileObj, maksSisi) {
+  if (!fileObj || !fileObj.path || !sharpV259) return fileObj;
+  if (!MIME_GAMBAR_V259.includes(String(fileObj.mimetype || '').toLowerCase())) return fileObj;
+  const batas = maksSisi || 1920;
+  const sementara = fileObj.path + '.kompres-v259';
+  try {
+    const meta = await sharpV259(fileObj.path).metadata();
+    if (!['jpeg', 'png', 'webp'].includes(meta.format)) return fileObj;
+    const sisi = Math.max(meta.width || 0, meta.height || 0);
+    if (sisi <= batas && (fileObj.size || 0) <= 300 * 1024) return fileObj;
+    let pipa = sharpV259(fileObj.path).rotate()
+      .resize({ width: batas, height: batas, fit: 'inside', withoutEnlargement: true });
+    if (meta.format === 'jpeg') pipa = pipa.jpeg({ quality: 82, mozjpeg: true });
+    else if (meta.format === 'png') pipa = pipa.png({ compressionLevel: 9, palette: true, quality: 85 });
+    else pipa = pipa.webp({ quality: 82 });
+    await pipa.toFile(sementara);
+    const ukuranBaru = fs.statSync(sementara).size;
+    if (ukuranBaru > 0 && ukuranBaru < (fileObj.size || Infinity)) {
+      fs.renameSync(sementara, fileObj.path);
+      fileObj.size = ukuranBaru;
+    } else {
+      try { fs.unlinkSync(sementara); } catch (e) { /* abaikan */ }
+    }
+  } catch (e) {
+    try { fs.unlinkSync(sementara); } catch (e2) { /* abaikan */ }
+    console.error('Kompresi gambar gagal, berkas asli dipakai:', e.message);
+  }
+  return fileObj;
+}
+async function kompresBufferPngV259(buf, maksLebar, maksTinggi) {
+  if (!buf || !sharpV259) return buf;
+  try {
+    const hasil = await sharpV259(buf)
+      .resize({ width: maksLebar || 1000, height: maksTinggi || 500, fit: 'inside', withoutEnlargement: true })
+      .png({ compressionLevel: 9, palette: true, quality: 90 })
+      .toBuffer();
+    return hasil.length > 0 && hasil.length < buf.length ? hasil : buf;
+  } catch (e) {
+    console.error('Kompresi PNG gagal, berkas asli dipakai:', e.message);
+    return buf;
+  }
+}
 const db = new DatabaseSync(path.join(__dirname, 'data', 'monalisa.db'));
 db.exec('PRAGMA foreign_keys = ON');
 // v1.43 — setelan baca per koneksi (tidak mengubah berkas data):
@@ -1005,7 +1067,7 @@ const MODUL_HAK_AKSES = [
   { kode: 'arsip', label: 'Arsip Data', deskripsi: 'Arsip data salah input + pemulihan', menu: 'arsip', cakupan: 'Lihat/Buat/Ubah: hanya Admin TU — terkunci, tidak bisa diberikan ke peran lain, lewat fungsi, atau peran tambahan.' },
   { kode: 'audit-log', label: 'Audit Log', deskripsi: 'Jejak siapa mengubah apa + ekspor', menu: 'audit-log', cakupan: 'Lihat: hanya Admin TU — terkunci, tidak bisa diberikan ke peran lain, lewat fungsi, atau peran tambahan. Tidak ada aksi tulis.' },
   { kode: 'kritik-saran', label: 'Kritik & Saran', deskripsi: 'Kirim masukan + lampiran screenshot, lihat status & tanggapan (Masukan Saya)', menu: 'kritik-saran', cakupan: 'Lihat/Buat: semua peran SELAIN Admin TU — Admin hanya mengelola, tidak bisa kirim masukan (lantai server). Ubah/Hapus: tidak dipakai, masukan tidak bisa diedit/dihapus pengirim.' },
-  { kode: 'kelola-kritik', label: 'Kelola Kritik & Saran', deskripsi: 'Semua masukan user: saring, ubah status, tanggapan, lencana Baru', menu: 'kelola-kritik', cakupan: 'Lihat/Ubah: hanya Admin TU utama — terkunci, tidak bisa diberikan ke peran lain, lewat fungsi, atau peran tambahan.' },
+  { kode: 'kelola-kritik', label: 'Kelola Kritik & Saran', deskripsi: 'Semua masukan user: saring, buka (Dibaca otomatis), tanggapan + lampiran (Ditindaklanjuti otomatis), lencana Baru', menu: 'kelola-kritik', cakupan: 'Lihat/Ubah: hanya Admin TU utama — terkunci, tidak bisa diberikan ke peran lain, lewat fungsi, atau peran tambahan.' },
   // v2.37 — Operator Persuratan (Fayhsa 20 Des 2026): dua buku
   // nomor persuratan, urutan sistem tidak boleh lompat.
   { kode: 'surat-keluar', label: 'Buku Register Surat Keluar', deskripsi: 'Buku register Surat Keluar dan antrean permohonan nomor dari Pembimbing Kemasyarakatan sesudah Sidang TPP', menu: 'surat-keluar', cakupan: 'Lihat/Buat/Ubah: Operator Persuratan (fungsi/peran tambahan) + Admin TU. Bawaan tertutup untuk peran lain — Admin TU bisa membuka lihat/buat/ubah ke peran lain lewat matriks ini.' },
@@ -8737,7 +8799,7 @@ app.post('/api/profil/foto', requireAuth, (req, res, next) => {
     if (err) return res.status(400).json({ error: 'Foto tidak bisa diunggah — pastikan gambar JPG/PNG/WebP dan ukurannya tidak lebih dari 5 MB' });
     next();
   });
-}, (req, res) => {
+}, async (req, res) => {
   const bersihkan = () => { if (req.file) { try { fs.unlinkSync(req.file.path); } catch (e) { /* abaikan */ } } };
   if (!req.file) return res.status(400).json({ error: 'Pilih berkas foto dulu (JPG/PNG/WebP, maks 5 MB)' });
   if (req.file.size > 5 * 1024 * 1024) {
@@ -8748,6 +8810,7 @@ app.post('/api/profil/foto', requireAuth, (req, res, next) => {
     bersihkan();
     return res.status(400).json({ error: 'Berkas itu bukan gambar JPG/PNG/WebP yang sah' });
   }
+  await kompresBerkasGambarV259(req.file, 1024); // v2.59 foto profil dikompres di server
   try {
     const lama = req.user.foto_path || null;
     // v1.77: foto profil terklasifikasi per pengguna.
@@ -8807,12 +8870,13 @@ function pngSpesimenSahV208(v) {
   if (lebar < 40 || lebar > 2000 || tinggi < 20 || tinggi > 1000) return null;
   return buf;
 }
-app.put('/api/profil/spesimen-ttd', requireAuth, (req, res) => {
+app.put('/api/profil/spesimen-ttd', requireAuth, async (req, res) => {
   const b = req.body || {};
   if (b.id !== undefined && Number(b.id) !== Number(req.user.id)) {
     return res.status(403).json({ error: 'Spesimen tanda tangan hanya bisa diubah untuk akun Anda sendiri' });
   }
-  const buf = pngSpesimenSahV208(b.tanda_tangan);
+  const bufMentah = pngSpesimenSahV208(b.tanda_tangan);
+  const buf = bufMentah ? await kompresBufferPngV259(bufMentah, 1000, 500) : null; // v2.59
   if (!buf) {
     return res.status(400).json({ error: 'Spesimen belum terbaca — gambar tanda tangan Anda di kotak yang tersedia, lalu simpan.' });
   }
@@ -11124,7 +11188,7 @@ app.post('/api/klien/:id/foto', requireAuth, (req, res, next) => {
     if (err) return res.status(400).json({ error: 'Foto tidak bisa diunggah — pastikan gambar JPG/PNG/WebP dan ukurannya tidak lebih dari 5 MB' });
     next();
   });
-}, (req, res) => {
+}, async (req, res) => {
   const bersihkan = () => { if (req.file) { try { fs.unlinkSync(req.file.path); } catch (e) { /* abaikan */ } } };
   const k = klienUntukFotoHpV159(req);
   if (!k) { bersihkan(); return res.status(404).json({ error: 'Klien tidak ditemukan' }); }
@@ -11137,6 +11201,7 @@ app.post('/api/klien/:id/foto', requireAuth, (req, res, next) => {
     bersihkan();
     return res.status(400).json({ error: 'Berkas itu bukan gambar JPG/PNG/WebP yang sah' });
   }
+  await kompresBerkasGambarV259(req.file, 1024); // v2.59 foto klien dikompres di server
   try {
     const dokumenId = jalankanTransaksi(() => {
       const idBaru = simpanDokumenSatuPintu({ klienId: k.id, litmasId: null, jenis: 'Foto Klien (3 posisi)', namaAsli: req.file.originalname, namaFile: req.file.filename, berkasSementara: req.file.path, fileObj: req.file, ukuran: req.file.size, mime: req.file.mimetype, uploadedBy: req.user.id });
@@ -12712,6 +12777,7 @@ app.post('/api/litmas/:id/bukti-pelaksanaan', requireAuth, (req, res, next) => {
       }
     }
   }
+  for (const { f } of berkas) await kompresBerkasGambarV259(f, 1920); // v2.59 foto bukti dikompres, PDF utuh
   const alur = cariAlurTerbuka(l.klien_id, l.id);
   const dokumenIds = [];
   let suratTerbaca = null;
@@ -14457,7 +14523,7 @@ app.put('/api/sidang/:id', requireAuth, (req, res) => { // v1.66 metadata jadwal
 // (mengubah tanggapan tidak menghapusnya). Tidak Hadir wajib
 // alasan; tanggapan dikosongkan server dan tanda tangan tidak
 // ditampilkan. Isian serba kosong menghapus baris sendiri.
-app.put('/api/sidang/:id/tanggapan-pk', requireAuth, (req, res) => {
+app.put('/api/sidang/:id/tanggapan-pk', requireAuth, async (req, res) => {
   const s = db.prepare('SELECT * FROM sidang_tpp WHERE id=?').get(req.params.id);
   if (!s || (req.user.peran !== 'ADMIN_TU' && sidangPesertaTerarsip(s.id))) {
     return res.status(404).json({ error: 'Sidang tidak ditemukan' });
@@ -14507,8 +14573,13 @@ app.put('/api/sidang/:id/tanggapan-pk', requireAuth, (req, res) => {
   const barisLama = db.prepare(`SELECT tanda_tangan FROM sidang_tpp_tanggapan_pk
     WHERE CAST(sidang_id AS INTEGER)=? AND CAST(user_id AS INTEGER)=?`)
     .get(sidangId, userId);
-  const simpanTtd = (tandaTangan && tandaTanganPngSah(tandaTangan))
+  let simpanTtd = (tandaTangan && tandaTanganPngSah(tandaTangan))
     ? tandaTangan : ((barisLama && barisLama.tanda_tangan) || null);
+  if (tandaTangan && simpanTtd === tandaTangan) { // v2.59 absensi dikompres
+    const bufTtd = Buffer.from(tandaTangan.split(',')[1] || '', 'base64');
+    const bufKecil = await kompresBufferPngV259(bufTtd, 1000, 500);
+    if (bufKecil !== bufTtd) simpanTtd = 'data:image/png;base64,' + bufKecil.toString('base64');
+  }
   db.prepare(`INSERT INTO sidang_tpp_tanggapan_pk
       (sidang_id, user_id, kehadiran, tanggapan, alasan_tidak_hadir, tanda_tangan)
     VALUES (?,?,?,?,?,?)
@@ -18092,7 +18163,7 @@ const upload = multer({ storage, limits: { fileSize: 10 * 1024 * 1024 }, fileFil
   const ok = ['application/pdf', 'image/jpeg', 'image/png', 'image/jpg'].includes(file.mimetype);
   cb(ok ? null : new Error('Hanya PDF/JPG/PNG yang diizinkan'), ok);
 } });
-app.post('/api/klien/:id/dokumen', requireAuth, upload.single('file'), (req, res) => { // v1.47 gerbang peran dokumen umum (celah minor)
+app.post('/api/klien/:id/dokumen', requireAuth, upload.single('file'), async (req, res) => { // v1.47 gerbang peran dokumen umum (celah minor)
   const bersihkan = () => { if (req.file) { try { fs.unlinkSync(req.file.path); } catch (e) { /* abaikan */ } } };
   // Bagian Registrasi (termasuk Operator Registrasi) + Admin TU
   // bekerja atas semua klien; PK hanya klien caseload-nya/ditunjuk
@@ -18124,6 +18195,7 @@ app.post('/api/klien/:id/dokumen', requireAuth, upload.single('file'), (req, res
     return res.status(400).json({ error: 'Jenis dokumen dipilih dari daftar referensi: ' + JENIS_DOKUMEN_UMUM_V153.join(', ') });
   }
   if (!req.file) return res.status(400).json({ error: 'File wajib diunggah (PDF/JPG/PNG, maks 10MB)' });
+  await kompresBerkasGambarV259(req.file, 1920); // v2.59 dokumen gambar dikompres, PDF utuh
   const dokumenIdBaru = simpanDokumenSatuPintu({ klienId: k.id, litmasId: req.body.litmas_id, jenis: jenisDokumen, namaAsli: req.file.originalname, namaFile: req.file.filename, berkasSementara: req.file.path, fileObj: req.file, ukuran: req.file.size, mime: req.file.mimetype, uploadedBy: req.user.id });
   // v1.59 — unggahan Foto Klien berbentuk gambar lewat tab Dokumen
   // menjadi foto yang tampil di Profil 360 + daftar klien.
@@ -19819,11 +19891,12 @@ function assignLayananInternal(klienId, payload, user) {
 // Satu pintu dokumen: jenis khusus lahir dari jalur ini, tersimpan
 // di dokumen klien, lalu assign menautkannya ke episode
 // (kedudukan_id + litmas_id). Format/ukuran pola dokumen existing.
-app.post('/api/klien/:id/dokumen-usulan', requireAuth, requireRegistrasi('registrasi', 'buat'), upload.single('file'), (req, res) => {
+app.post('/api/klien/:id/dokumen-usulan', requireAuth, requireRegistrasi('registrasi', 'buat'), upload.single('file'), async (req, res) => {
   const bersihkan = () => { if (req.file) { try { fs.unlinkSync(req.file.path); } catch (e) { /* abaikan */ } } };
   const k = getKlienUntukRegistrasi(req.user, req.params.id);
   if (!k || k === 'forbidden' || k.arsip_pada) { bersihkan(); return res.status(403).json({ error: 'Tidak berhak atas klien ini' }); }
   if (!req.file) return res.status(400).json({ error: 'Dokumen usulan wajib dilampirkan (PDF/JPG/PNG, maks 10 MB)' });
+  await kompresBerkasGambarV259(req.file, 1920); // v2.59 usulan gambar dikompres, PDF utuh
   const dokumenIdBaru = simpanDokumenSatuPintu({ klienId: k.id, litmasId: null, jenis: JENIS_DOKUMEN_USULAN_V168, namaAsli: req.file.originalname, namaFile: req.file.filename, berkasSementara: req.file.path, fileObj: req.file, ukuran: req.file.size, mime: req.file.mimeType || req.file.mimetype, uploadedBy: req.user.id });
   logAkt(k.id, req.user.id, 'Dokumen usulan diunggah', req.file.originalname);
   res.json({ ok: true, id: dokumenIdBaru, jenis: JENIS_DOKUMEN_USULAN_V168, nama_asli: req.file.originalname });
@@ -20806,7 +20879,7 @@ app.post('/api/litmas/:id/sprint/:sprintId/ttd', requireAuth, (req, res, next) =
     if (err) return res.status(400).json({ error: 'File tidak bisa diunggah. Gunakan PDF/JPG/PNG, maks 10MB.' });
     next();
   });
-}, (req, res) => {
+}, async (req, res) => {
   const buangFile = () => { if (req.file) { try { fs.unlinkSync(req.file.path); } catch (e) {} } };
   if (!adalahRegistrasi(req.user) && req.user.peran !== 'ADMIN_TU') {
     buangFile();
@@ -20818,6 +20891,7 @@ app.post('/api/litmas/:id/sprint/:sprintId/ttd', requireAuth, (req, res, next) =
     .get(req.params.sprintId, sid(litmas.id), sid(litmas.id));
   if (!sprint) { buangFile(); return res.status(404).json({ error: 'Sprint tidak ditemukan untuk Litmas ini' }); }
   if (!req.file) return res.status(400).json({ error: 'File scan tanda tangan wajib diunggah (PDF/JPG/PNG, maks 10MB)' });
+  await kompresBerkasGambarV259(req.file, 1920); // v2.59 scan gambar dikompres, PDF utuh
   const infoD = { lastInsertRowid: simpanDokumenSatuPintu({ klienId: litmas.klien_id, litmasId: litmas.id, jenis: 'Sprint Bertandatangan', namaAsli: req.file.originalname, namaFile: req.file.filename, berkasSementara: req.file.path, fileObj: req.file, ukuran: req.file.size, mime: req.file.mimetype, uploadedBy: req.user.id }) };
   db.prepare("UPDATE surat_perintah SET dokumen_ttd_id=?, status='TERBIT' WHERE id=?").run(sid(infoD.lastInsertRowid), sprint.id);
   logAkt(litmas.klien_id, req.user.id, 'Sprint terbit', `Sprint ${configInstansi.nomorSprintTampil(sprint.nomor)} ditandatangani Kepala — scan diunggah, status TERBIT`);
@@ -21776,6 +21850,27 @@ try {
   CREATE INDEX IF NOT EXISTS idx_kritik_status ON kritik_saran(status);
   CREATE INDEX IF NOT EXISTS idx_kritik_lampiran ON kritik_saran_lampiran(kritik_id);`);
 } catch (e) { console.log('v2.31 tabel kritik_saran dilewati:', e.message); }
+// v2.58 — status Kritik & Saran mengikuti alur otomatis, bukan
+// dipilih manual Admin (Fayhsa 21 Des 2026): Baru -> Dibaca saat
+// Admin membuka pesan -> Ditindaklanjuti sesudah tanggapan (+
+// lampiran) terkirim ke pengirim -> Selesai saat pengirim
+// konfirmasi selesai di akunnya. Kolom penanda tiap tahap +
+// sumber lampiran (pengirim/tanggapan); baris lama di-backfill
+// dari status tersimpan supaya tidak mundur.
+try {
+  const kolKritik = db.prepare('PRAGMA table_info(kritik_saran)').all().map(c => c.name);
+  for (const [kol, def] of [['dibaca_oleh', 'INTEGER'], ['dibaca_pada', 'TEXT'],
+      ['selesai_pada', 'TEXT']])
+    if (!kolKritik.includes(kol))
+      db.exec(`ALTER TABLE kritik_saran ADD COLUMN ${kol} ${def}`);
+  const kolLamp = db.prepare('PRAGMA table_info(kritik_saran_lampiran)').all().map(c => c.name);
+  if (!kolLamp.includes('sumber'))
+    db.exec("ALTER TABLE kritik_saran_lampiran ADD COLUMN sumber TEXT NOT NULL DEFAULT 'PENGIRIM'");
+  db.exec(`UPDATE kritik_saran SET dibaca_pada=COALESCE(dibaca_pada, updated_at)
+    WHERE status<>'BARU' AND dibaca_pada IS NULL;
+    UPDATE kritik_saran SET selesai_pada=COALESCE(selesai_pada, updated_at)
+    WHERE status='SELESAI' AND selesai_pada IS NULL;`);
+} catch (e) { console.log('v2.58 kolom alur kritik dilewati:', e.message); }
 const KRITIK_KATEGORI_V231 = ['Tampilan', 'Kecepatan', 'Fitur', 'Data', 'Lainnya'];
 const KRITIK_MENU_V231 = ['Beranda', 'Tugas Saya', 'Registrasi', 'Daftar Klien',
   'Data Perlu Perbaikan', 'Litmas', 'Pendampingan Anak', 'Anev — Pemeriksaan Litmas',
@@ -21788,12 +21883,21 @@ const KRITIK_STATUS_V231 = {
 };
 const KRITIK_LAMPIRAN_MAKS_V231 = 3;
 const KRITIK_LAMPIRAN_UKURAN_V231 = 5 * 1024 * 1024;
-function lampiranKritikV231(kritikId) {
+function lampiranKritikV231(kritikId, sumber) {
   return db.prepare(`SELECT id, mime, ukuran FROM kritik_saran_lampiran
-    WHERE kritik_id=? ORDER BY id`).all(sid(kritikId))
-    .map((l, i) => ({ id: l.id, label: `Lampiran ${i + 1}`,
+    WHERE kritik_id=? AND COALESCE(sumber,'PENGIRIM')=? ORDER BY id`)
+    .all(sid(kritikId), sumber || 'PENGIRIM')
+    .map((l, i) => ({ id: l.id,
+      label: (sumber === 'TANGGAPAN' ? 'Lampiran tanggapan ' : 'Lampiran ') + (i + 1),
       mime: l.mime, ukuran: l.ukuran,
       url: `/api/kritik-saran/lampiran/${l.id}` }));
+}
+// v2.58 status turunan murni dari aktivitas alur, tidak manual.
+function statusKritikV258(r) {
+  if (r.selesai_pada) return 'SELESAI';
+  if (r.tanggapan) return 'DITINDAKLANJUTI';
+  if (r.dibaca_pada) return 'DIBACA';
+  return 'BARU';
 }
 function barisKritikV231(r, untukAdmin) {
   const anonim = !!r.anonim;
@@ -21806,13 +21910,16 @@ function barisKritikV231(r, untukAdmin) {
     // Anonim: identitas pengirim tidak pernah sampai ke pengelola.
     pengirim_nama: untukAdmin && anonim ? null : (r.pengirim_nama || null),
     pengirim_peran: untukAdmin && anonim ? null : (r.pengirim_peran || null),
-    status: r.status,
-    status_label: KRITIK_STATUS_V231[r.status] || r.status,
+    status: statusKritikV258(r),
+    status_label: KRITIK_STATUS_V231[statusKritikV258(r)],
+    dibaca_pada: r.dibaca_pada || null,
     tanggapan: r.tanggapan || null,
     ditanggapi_pada: r.ditanggapi_pada || null,
+    selesai_pada: r.selesai_pada || null,
     created_at: r.created_at,
     updated_at: r.updated_at,
     lampiran: lampiranKritikV231(r.id),
+    lampiran_tanggapan: lampiranKritikV231(r.id, 'TANGGAPAN'),
   };
 }
 async function kirimWaKritikV231(o) {
@@ -21842,7 +21949,7 @@ async function notifikasiKritikTanggapanV231(baris) {
   const pengirim = db.prepare('SELECT * FROM users WHERE id=?')
     .get(sid(baris.pengirim_id));
   if (!pengirim) return;
-  const statusLabel = KRITIK_STATUS_V231[baris.status] || baris.status;
+  const statusLabel = KRITIK_STATUS_V231[statusKritikV258(baris)];
   const isiEmail = emailResend.renderEmailKritikTanggapan({
     namaPengirim: pengirim.nama, kategori: baris.kategori,
     menuTerkait: baris.menu_terkait, statusLabel,
@@ -21924,6 +22031,7 @@ app.post('/api/kritik-saran', requireAuth, (req, res, next) => {
       return res.status(400).json({ error: 'Lampiran harus gambar JPG/PNG/WebP yang sah, tiap berkas tidak lebih dari 5 MB' });
     }
   }
+  for (const f of berkas) await kompresBerkasGambarV259(f, 1600); // v2.59 lampiran dikompres di server
   let baris = null;
   const pathTersimpan = [];
   try {
@@ -22033,32 +22141,21 @@ app.get('/api/kritik-saran/admin', requireAuth, (req, res) => {
     status: KRITIK_STATUS_V231,
   });
 });
-app.put('/api/kritik-saran/admin/:id', requireAuth, async (req, res) => {
+// v2.58 — Admin membuka pesan: BARU -> DIBACA otomatis.
+app.post('/api/kritik-saran/admin/:id/buka', requireAuth, async (req, res) => {
   if (!gerbangAdminKritikV231(req, res)) return;
   const lama = db.prepare('SELECT * FROM kritik_saran WHERE id=?')
     .get(sid(req.params.id));
   if (!lama) return res.status(404).json({ error: 'Masukan tidak ditemukan' });
-  const b = req.body && typeof req.body === 'object' ? req.body : {};
-  const status = b.status === undefined ? lama.status : String(b.status || '').trim();
-  if (!KRITIK_STATUS_V231[status]) {
-    return res.status(400).json({ error: 'Status masukan tidak valid.' });
-  }
-  let tanggapan = lama.tanggapan;
-  if (b.tanggapan !== undefined) {
-    tanggapan = String(b.tanggapan || '').trim() || null;
-    if (tanggapan && tanggapan.length > 2000) {
-      return res.status(400).json({ error: 'Tanggapan terlalu panjang (maks 2000 karakter).' });
-    }
-  }
-  const berubah = status !== lama.status
-    || (tanggapan || null) !== (lama.tanggapan || null);
-  if (berubah) {
-    db.prepare(`UPDATE kritik_saran SET status=?, tanggapan=?,
-        ditanggapi_oleh=?, ditanggapi_pada=datetime('now','localtime'),
+  let berubah = false;
+  if (statusKritikV258(lama) === 'BARU') {
+    db.prepare(`UPDATE kritik_saran SET status='DIBACA', dibaca_oleh=?,
+        dibaca_pada=datetime('now','localtime'),
         updated_at=datetime('now','localtime') WHERE id=?`)
-      .run(status, tanggapan, sid(req.user.id), sid(lama.id));
-    logAkt(null, req.user.id, 'Kritik & saran ditanggapi',
-      `Masukan #${lama.id} kategori ${lama.kategori} menu ${lama.menu_terkait}: status ${KRITIK_STATUS_V231[status]}${tanggapan ? ', ada tanggapan' : ''}.`);
+      .run(sid(req.user.id), sid(lama.id));
+    berubah = true;
+    logAkt(null, req.user.id, 'Kritik & saran dibaca',
+      `Masukan #${lama.id} kategori ${lama.kategori} menu ${lama.menu_terkait}: status Dibaca.`);
   }
   const baris = db.prepare(`SELECT k.*, u.nama AS pengirim_nama,
       u.peran AS pengirim_peran
@@ -22066,6 +22163,143 @@ app.put('/api/kritik-saran/admin/:id', requireAuth, async (req, res) => {
     WHERE k.id=?`).get(sid(lama.id));
   if (berubah) await notifikasiKritikTanggapanV231(baris);
   res.json({ ok: true, berubah, masukan: barisKritikV231(baris, true) });
+});
+const uploadLampiranTanggapanV258 = multer({
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => cb(null, FOLDER_SEMENTARA_V177),
+    filename: (req, file, cb) => {
+      const ext = file.mimetype === 'application/pdf' ? '.pdf'
+        : file.mimetype === 'image/png' ? '.png'
+        : file.mimetype === 'image/webp' ? '.webp' : '.jpg';
+      cb(null, `tanggapan-${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`);
+    },
+  }),
+  limits: { fileSize: KRITIK_LAMPIRAN_UKURAN_V231 + 1,
+    files: KRITIK_LAMPIRAN_MAKS_V231 },
+  fileFilter: (req, file, cb) => {
+    const ok = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
+      .includes(file.mimetype);
+    cb(ok ? null : new Error('jenis file tidak didukung'), ok);
+  },
+});
+// v2.58 — tanggapan Admin (+ lampiran) terkirim ke pengirim:
+// DIBACA -> DITINDAKLANJUTI otomatis. Status tidak bisa dipilih.
+app.put('/api/kritik-saran/admin/:id', requireAuth, (req, res, next) => {
+  if (!gerbangAdminKritikV231(req, res)) return;
+  uploadLampiranTanggapanV258.array('lampiran', KRITIK_LAMPIRAN_MAKS_V231)(req, res, (err) => {
+    if (err) {
+      for (const f of (req.files || [])) { try { fs.unlinkSync(f.path); } catch (e) { /* abaikan */ } }
+      return res.status(400).json({ error: 'Lampiran tanggapan tidak bisa diunggah — maks 3 berkas gambar/PDF, tiap berkas tidak lebih dari 5 MB' });
+    }
+    next();
+  });
+}, async (req, res) => {
+  const berkas = req.files || [];
+  const bersihkan = () => {
+    for (const f of berkas) { try { fs.unlinkSync(f.path); } catch (e) { /* abaikan */ } }
+  };
+  const lama = db.prepare('SELECT * FROM kritik_saran WHERE id=?')
+    .get(sid(req.params.id));
+  if (!lama) { bersihkan(); return res.status(404).json({ error: 'Masukan tidak ditemukan' }); }
+  const b = req.body && typeof req.body === 'object' ? req.body : {};
+  if (b.status !== undefined) {
+    bersihkan();
+    return res.status(400).json({ error: 'Status Kritik & Saran mengikuti alur otomatis dan tidak dipilih manual.' });
+  }
+  const statusKini = statusKritikV258(lama);
+  if (statusKini === 'BARU') {
+    bersihkan();
+    return res.status(409).json({ error: 'Buka masukan ini dulu — status Dibaca tercatat otomatis, baru tanggapan bisa dikirim.' });
+  }
+  if (statusKini === 'SELESAI') {
+    bersihkan();
+    return res.status(409).json({ error: 'Masukan ini sudah Selesai dikonfirmasi pengirim.' });
+  }
+  const tanggapan = String(b.tanggapan || '').trim();
+  if (!tanggapan || tanggapan.length > 2000) {
+    bersihkan();
+    return res.status(400).json({ error: 'Tanggapan wajib diisi (maks 2000 karakter) agar status menjadi Ditindaklanjuti.' });
+  }
+  for (const f of berkas) {
+    let sah = f.size <= KRITIK_LAMPIRAN_UKURAN_V231;
+    if (sah && f.mimetype === 'application/pdf') {
+      try {
+        const fd = fs.openSync(f.path, 'r');
+        const buf = Buffer.alloc(5);
+        fs.readSync(fd, buf, 0, 5, 0); fs.closeSync(fd);
+        sah = buf.toString('latin1') === '%PDF-';
+      } catch (e) { sah = false; }
+    } else if (sah) sah = fotoKlienGambarSahV159(f);
+    if (!sah) {
+      bersihkan();
+      return res.status(400).json({ error: 'Lampiran tanggapan harus gambar JPG/PNG/WebP atau PDF yang sah, tiap berkas tidak lebih dari 5 MB' });
+    }
+  }
+  for (const f of berkas) await kompresBerkasGambarV259(f, 1600); // v2.59 lampiran tanggapan dikompres, PDF utuh
+  const berubah = tanggapan !== (lama.tanggapan || null) || berkas.length > 0;
+  const pathTersimpan = [];
+  try {
+    if (berubah) {
+      db.prepare(`UPDATE kritik_saran SET status='DITINDAKLANJUTI',
+          tanggapan=?, ditanggapi_oleh=?,
+          ditanggapi_pada=datetime('now','localtime'),
+          updated_at=datetime('now','localtime') WHERE id=?`)
+        .run(tanggapan, sid(req.user.id), sid(lama.id));
+      berkas.forEach((f, i) => {
+        const ext = f.mimetype === 'application/pdf' ? '.pdf'
+          : f.mimetype === 'image/png' ? '.png'
+          : f.mimetype === 'image/webp' ? '.webp' : '.jpg';
+        const rel = pindahKeKlasifikasiV177(f.path,
+          `kritik-saran/${idFolderUploadsV177(lama.id)}`,
+          `tanggapan-${i + 1}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`, f);
+        pathTersimpan.push(rel);
+        db.prepare(`INSERT INTO kritik_saran_lampiran
+          (kritik_id,path_rel,mime,ukuran,sumber) VALUES (?,?,?,?,?)`)
+          .run(sid(lama.id), rel, f.mimetype, f.size, 'TANGGAPAN');
+      });
+      logAkt(null, req.user.id, 'Kritik & saran ditanggapi',
+        `Masukan #${lama.id} kategori ${lama.kategori} menu ${lama.menu_terkait}: status Ditindaklanjuti, ada tanggapan, ${berkas.length} lampiran tanggapan.`);
+    } else bersihkan();
+  } catch (e) {
+    bersihkan();
+    for (const rel of pathTersimpan) hapusBerkasUploadsV177(rel);
+    console.error('PUT tanggapan kritik gagal:', e);
+    return res.status(400).json({ error: 'Tanggapan gagal disimpan. Coba lagi.' });
+  }
+  const baris = db.prepare(`SELECT k.*, u.nama AS pengirim_nama,
+      u.peran AS pengirim_peran
+    FROM kritik_saran k JOIN users u ON u.id=k.pengirim_id
+    WHERE k.id=?`).get(sid(lama.id));
+  if (berubah) await notifikasiKritikTanggapanV231(baris);
+  res.json({ ok: true, berubah, masukan: barisKritikV231(baris, true) });
+});
+// v2.58 — pengirim konfirmasi selesai: DITINDAKLANJUTI -> SELESAI.
+app.post('/api/kritik-saran/:id/konfirmasi-selesai', requireAuth, async (req, res) => {
+  if (req.user.peran === 'ADMIN_TU')
+    return res.status(403).json({ error: 'Admin TU hanya mengelola Kritik & Saran, tidak mengirim masukan.' });
+  const lama = db.prepare('SELECT * FROM kritik_saran WHERE id=?')
+    .get(sid(req.params.id));
+  if (!lama) return res.status(404).json({ error: 'Masukan tidak ditemukan' });
+  if (String(lama.pengirim_id) !== String(req.user.id))
+    return res.status(403).json({ error: 'Konfirmasi selesai hanya oleh pengirim masukan ini.' });
+  const statusKini = statusKritikV258(lama);
+  if (statusKini === 'SELESAI')
+    return res.json({ ok: true, berubah: false,
+      masukan: barisKritikV231({ ...lama, pengirim_nama: req.user.nama,
+        pengirim_peran: req.user.peran }, false) });
+  if (statusKini !== 'DITINDAKLANJUTI')
+    return res.status(409).json({ error: 'Masukan baru bisa dikonfirmasi selesai sesudah ditanggapi pengelola (status Ditindaklanjuti).' });
+  db.prepare(`UPDATE kritik_saran SET status='SELESAI',
+      selesai_pada=datetime('now','localtime'),
+      updated_at=datetime('now','localtime') WHERE id=?`).run(sid(lama.id));
+  logAkt(null, req.user.id, 'Kritik & saran selesai',
+    `Masukan #${lama.id} kategori ${lama.kategori} menu ${lama.menu_terkait}: dikonfirmasi selesai oleh pengirim.`);
+  const baris = db.prepare(`SELECT k.*, u.nama AS pengirim_nama,
+      u.peran AS pengirim_peran
+    FROM kritik_saran k JOIN users u ON u.id=k.pengirim_id
+    WHERE k.id=?`).get(sid(lama.id));
+  await notifikasiKritikTanggapanV231(baris);
+  res.json({ ok: true, berubah: true, masukan: barisKritikV231(baris, false) });
 });
 app.get('/api/kritik-saran/lampiran/:id', requireAuth, (req, res) => {
   const l = db.prepare(`SELECT l.*, k.pengirim_id
@@ -22081,7 +22315,8 @@ app.get('/api/kritik-saran/lampiran/:id', requireAuth, (req, res) => {
   if (!berkas || !fs.existsSync(berkas)) {
     return res.status(404).json({ error: 'Lampiran tidak ditemukan' });
   }
-  const ext = l.mime === 'image/png' ? '.png'
+  const ext = l.mime === 'application/pdf' ? '.pdf'
+    : l.mime === 'image/png' ? '.png'
     : l.mime === 'image/webp' ? '.webp' : '.jpg';
   res.type(l.mime);
   res.set('Cache-Control', 'no-store');
