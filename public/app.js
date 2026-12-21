@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.72';
+const APP_VERSION = 'v2.75';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -741,9 +741,18 @@ function tombolPreviewHTML(url, label, judul, cls, namaCadangan, opsi) {
 // jadi tidak memakan tempat penyimpanan PC.
 function tombolDokumenAsesmenV272(id, instrumen, label) {
   const url = '/api/asesmen/' + id + '/dokumen?instrumen=' + instrumen;
-  return tombolPreviewHTML(url, label, 'Dokumen Asesmen', 'ghost sm',
+  return tombolPreviewHTML(url, label, 'Dokumen Asesmen — ' + label, 'ghost sm',
     'asesmen-' + instrumen + '-' + id + '.pdf',
     { unduhUrl: url + '&format=pdf', cetak: true });
+}
+// v2.74 — dokumen asesmen terpisah per instrumen (Fayhsa:
+// "Dokumen asesmennya dibuat terpisah aja"): tidak ada lagi
+// dokumen gabungan "Dokumen A4"; yang ada empat dokumen
+// sendiri-sendiri, masing-masing pratinjau + Cetak + Unduh PDF.
+function tombolDokumenAsesmenTerpisahV274(id) {
+  return [['rri', 'RRI'], ['kriminogenik', 'Kriminogenik'],
+    ['ispn', 'ISPN'], ['persetujuan', 'Lembar Persetujuan']]
+    .map(([ins, lab]) => tombolDokumenAsesmenV272(id, ins, lab)).join('');
 }
 function cetakPreviewFileV272() {
   const frame = document.getElementById('previewFileFrame');
@@ -15087,7 +15096,7 @@ async function loadAsesmenSection(kid) {
       • Petugas: ${esc(a.petugas_nama || '-')} • Tanda tangan klien: ${a.ada_ttd_klien ? 'sudah ✓' : 'belum'}</div></div>
       <div class="btn-row">
         <button class="ghost sm" onclick="openAsesmenModal(${kid}, ${a.id})">${d.boleh_isi ? 'Buka / Ubah' : 'Lihat'}</button>
-        ${tombolDokumenAsesmenV272(a.id, 'semua', '📄 Dokumen A4')}
+        ${tombolDokumenAsesmenTerpisahV274(a.id)}
       </div></div>`).join('');
     el.innerHTML = `<div class="section-label">Asesmen RRI • Kebutuhan Kriminogenik • ISPN</div>
       <p class="hint">Asesmen menempel pada layanan klien yang terdaftar; risiko klien terintegrasi otomatis dari asesmen lengkap terakhir (utama RRI, cadangan ISPN).</p>
@@ -15115,6 +15124,7 @@ function asesmenSoalHTML(prefix, items, jawaban, berSkor) {
 function asesmenJawab(prefix, i, nilai) {
   if (!ASESMEN_FORM) return;
   ASESMEN_FORM.jawaban[prefix][i] = Number(nilai);
+  asesmenTtdTandaiBerubahV273();
   asesmenSegarkanRingkasan();
 }
 function asesmenSegarkanRingkasan() {
@@ -15135,7 +15145,18 @@ async function openAsesmenModal(kid, asesmenId, konteks) {
     const j0 = (lama && lama.jawaban) || {};
     const isi = (arr, n) => Array.from({ length: n }, (_, i) => (Array.isArray(arr) && arr[i] !== undefined ? arr[i] : null));
     ASESMEN_FORM = {
-      kid, id: lama ? lama.id : null,
+      kid, nama_klien: (d.klien && d.klien.nama) || null,
+      // v2.75 identitas untuk form consent yang dibaca klien
+      // sebelum tanda tangan (dari data registrasi, sama dengan
+      // dokumen Lembar Persetujuan) + nama petugas PK.
+      consent_klien: d.klien ? {
+        nama: d.klien.nama || '', no_registrasi: d.klien.no_registrasi || '',
+        tgl_lahir: d.klien.tgl_lahir || null,
+        jenis_kelamin: d.klien.jenis_kelamin || null,
+        asal: d.klien.asal || null,
+      } : null,
+      petugas_nama: (d.petugas && d.petugas.nama) || '',
+      id: lama ? lama.id : null,
       kedudukan_id: lama ? lama.kedudukan_id : (konteks.kedudukan_id || ''),
       litmas_id: konteks.litmas_id || (lama && lama.litmas_id) || null,
       tugas_id: konteks.tugas_id || (lama && lama.tugas_id) || null,
@@ -15147,6 +15168,12 @@ async function openAsesmenModal(kid, asesmenId, konteks) {
       },
       demografi: (lama && lama.demografi) || {},
       adaTtd: !!(lama && lama.ada_ttd_klien),
+      // v2.73 tanda tangan klien bisa diambil sebelum simpan:
+      // ditahan di form (ttdPending), ikut terkirim sekali
+      // simpan. ttdJawabanBerubah menandai jawaban diubah
+      // sesudah klien tanda tangan (peringatan jujur, tanda
+      // tangan tidak dikosongkan diam-diam).
+      ttdPending: null, ttdJawabanBerubah: false,
     };
     const k = d.klien;
     const demo = ASESMEN_FORM.demografi;
@@ -15186,7 +15213,7 @@ async function openAsesmenModal(kid, asesmenId, konteks) {
         ${k.boleh_upload_foto ? `<label class="ghost sm" style="cursor:pointer;display:inline-block">Ganti Foto Klien (geser &amp; zoom)<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="unggahFotoKlien(${kid}, this)"></label>
         <p class="hint">Foto satu sumber dengan Profil Klien 360. Simpan asesmen dulu sebelum mengganti foto.</p>` : ''}
         <label>Layanan klien yang terdaftar <span class="req">*</span></label>
-        <select id="asLayanan" ${lama ? 'disabled' : ''}>
+        <select id="asLayanan" ${lama ? 'disabled' : ''} onchange="asesmenTtdSegarkanV273()">
           <option value="">— Pilih layanan terdaftar —</option>
           ${(d.layanan || []).map(l => `<option value="${l.id}" ${String(ASESMEN_FORM.kedudukan_id) === String(l.id) ? 'selected' : ''}>${esc(l.label)}</option>`).join('')}
         </select>
@@ -15245,16 +15272,76 @@ async function openAsesmenModal(kid, asesmenId, konteks) {
           ${ispnHTML}
         </div>
         </div>
+        ${d.boleh_isi ? `<p class="hint" id="asesmenTtdHint" role="status"></p>
+        <div class="btn-row"><button class="ghost sm" id="asTtdHapusBtn" onclick="hapusTtdKlienAsesmenV273()" style="display:none">Hapus Tanda Tangan Klien</button></div>` : ''}
         <div class="btn-row" id="asesmenDokumenRow">
-          ${lama ? ['semua|🖨 Dokumen A4', 'rri|RRI', 'kriminogenik|Kriminogenik', 'ispn|ISPN', 'persetujuan|Lembar Persetujuan']
-            .map(x => { const [ins, lab] = x.split('|');
-              return tombolDokumenAsesmenV272(lama.id, ins, lab); }).join('') : ''}
+          ${lama ? tombolDokumenAsesmenTerpisahV274(lama.id) : ''}
         </div>
       </div>`,
       `<button class="ghost" onclick="closeModal()">Tutup</button>
-       ${d.boleh_isi ? `<button class="ghost" id="asTtdBtn" onclick="openTtdKlienAsesmen()" ${lama ? '' : 'disabled title="Simpan asesmen dulu"'}>✍ Tanda Tangan Klien${ASESMEN_FORM.adaTtd ? ' ✓' : ''}</button>
+       ${d.boleh_isi ? `<button class="ghost" id="asTtdBtn" onclick="openTtdKlienAsesmen()">✍ Tanda Tangan Klien${ASESMEN_FORM.adaTtd ? ' ✓' : ''}</button>
        <button class="primary" onclick="submitAsesmen()">Simpan Asesmen</button>` : ''}`);
     asesmenSegarkanRingkasan();
+    asesmenTtdSegarkanV273();
+  } catch (e) { toast(e.message, 'err'); }
+}
+// v2.73 indikator tanda tangan klien di form: sudah diambil
+// sebelum simpan (menunggu Simpan), sudah tersimpan, dan
+// peringatan bila jawaban diubah sesudah klien tanda tangan.
+function asesmenTtdSegarkanV273() {
+  if (!ASESMEN_FORM) return;
+  const btn = document.getElementById('asTtdBtn');
+  const hint = document.getElementById('asesmenTtdHint');
+  const hapus = document.getElementById('asTtdHapusBtn');
+  const layananEl = document.getElementById('asLayanan');
+  const layananDipilih = !!(ASESMEN_FORM.id || ASESMEN_FORM.kedudukan_id
+    || (layananEl && layananEl.value));
+  if (btn) {
+    btn.disabled = !layananDipilih;
+    btn.title = layananDipilih ? '' : 'Pilih layanan klien yang terdaftar dulu';
+    btn.textContent = '✍ Tanda Tangan Klien'
+      + ((ASESMEN_FORM.ttdPending || ASESMEN_FORM.adaTtd) ? ' ✓' : '');
+  }
+  if (hapus) hapus.style.display = (ASESMEN_FORM.ttdPending || ASESMEN_FORM.adaTtd) ? '' : 'none';
+  if (hint) {
+    let teks = '';
+    if (ASESMEN_FORM.ttdPending) {
+      teks = 'Tanda tangan klien sudah diambil ✓ — tersimpan bersamaan saat tombol Simpan Asesmen ditekan (belum tersimpan sampai saat itu).';
+    } else if (ASESMEN_FORM.adaTtd) {
+      teks = 'Tanda tangan klien sudah tersimpan ✓ dan tertempel di dokumen asesmen.';
+    } else {
+      teks = 'Klien bisa tanda tangan sekarang, sebelum asesmen disimpan — sekali jalan di depan klien.';
+    }
+    if (ASESMEN_FORM.ttdJawabanBerubah && (ASESMEN_FORM.ttdPending || ASESMEN_FORM.adaTtd)) {
+      teks += ' Catatan: jawaban diubah sesudah klien tanda tangan — tanda tangan tetap tersimpan; bila perubahannya besar, minta klien tanda tangan ulang.';
+    }
+    hint.textContent = teks;
+  }
+}
+function asesmenTtdTandaiBerubahV273() {
+  if (ASESMEN_FORM && (ASESMEN_FORM.ttdPending || ASESMEN_FORM.adaTtd)
+    && !ASESMEN_FORM.ttdJawabanBerubah) {
+    ASESMEN_FORM.ttdJawabanBerubah = true;
+    asesmenTtdSegarkanV273();
+  }
+}
+async function hapusTtdKlienAsesmenV273() {
+  if (!ASESMEN_FORM) return;
+  if (ASESMEN_FORM.ttdPending) {
+    ASESMEN_FORM.ttdPending = null;
+    ASESMEN_FORM.ttdJawabanBerubah = false;
+    asesmenTtdSegarkanV273();
+    toast('Tanda tangan klien yang belum tersimpan dihapus.');
+    return;
+  }
+  if (!ASESMEN_FORM.id || !ASESMEN_FORM.adaTtd) return;
+  try {
+    await api('/api/asesmen/' + ASESMEN_FORM.id + '/ttd-klien', { method: 'DELETE' });
+    ASESMEN_FORM.adaTtd = false;
+    ASESMEN_FORM.ttdJawabanBerubah = false;
+    asesmenTtdSegarkanV273();
+    toast('Tanda tangan klien dihapus dari asesmen.');
+    if (CUR_VIEW === 'profil' && CUR_TAB === 'asesmen') loadAsesmenSection(ASESMEN_FORM.kid);
   } catch (e) { toast(e.message, 'err'); }
 }
 function asesmenJawabKrim(mulai, i, nilai) { asesmenJawab('krim', mulai + i, nilai); }
@@ -15262,11 +15349,13 @@ function asesmenJawabIspn(mulai, i, nilai) { asesmenJawab('ispn', mulai + i, nil
 function asesmenAngka(kunci, nilai) {
   if (!ASESMEN_FORM) return;
   ASESMEN_FORM.jawaban[kunci] = nilai === '' ? null : Number(nilai);
+  asesmenTtdTandaiBerubahV273();
   asesmenSegarkanRingkasan();
 }
 function asesmenTp(i, nilai) {
   if (!ASESMEN_FORM) return;
   ASESMEN_FORM.jawaban.ispnTp[i] = nilai.trim() || null;
+  asesmenTtdTandaiBerubahV273();
   asesmenSegarkanRingkasan();
 }
 async function submitAsesmen() {
@@ -15289,49 +15378,125 @@ async function submitAsesmen() {
     tujuan: document.getElementById('asTujuan').value.trim() || null,
     lokasi: document.getElementById('asLokasi').value.trim() || null,
     jawaban: ASESMEN_FORM.jawaban, demografi: demo,
+    // v2.73 tanda tangan yang diambil sebelum simpan ikut
+    // terkirim dan tersimpan bersamaan sekali simpan.
+    ...(ASESMEN_FORM.ttdPending ? { ttd_klien_data_url: ASESMEN_FORM.ttdPending } : {}),
   };
+  const ttdIkutSimpan = !!ASESMEN_FORM.ttdPending;
   try {
     const d = ASESMEN_FORM.id
       ? await api('/api/asesmen/' + ASESMEN_FORM.id, { method: 'PUT', body: JSON.stringify(body) })
       : await api('/api/klien/' + ASESMEN_FORM.kid + '/asesmen', { method: 'POST', body: JSON.stringify(body) });
     ASESMEN_FORM.id = d.asesmen.id;
     ASESMEN_FORM.kedudukan_id = d.asesmen.kedudukan_id;
-    const ttdBtn = document.getElementById('asTtdBtn');
-    if (ttdBtn) ttdBtn.disabled = false;
+    ASESMEN_FORM.ttdPending = null;
+    ASESMEN_FORM.adaTtd = !!d.asesmen.ada_ttd_klien;
+    ASESMEN_FORM.ttdJawabanBerubah = false;
+    asesmenTtdSegarkanV273();
     const row = document.getElementById('asesmenDokumenRow');
-    if (row) row.innerHTML = ['semua|🖨 Dokumen A4', 'rri|RRI', 'kriminogenik|Kriminogenik', 'ispn|ISPN', 'persetujuan|Lembar Persetujuan']
-      .map(x => { const [ins, lab] = x.split('|');
-        return tombolDokumenAsesmenV272(d.asesmen.id, ins, lab); }).join('');
-    toast('Asesmen tersimpan.' + (d.asesmen.risiko_detail
+    if (row) row.innerHTML = tombolDokumenAsesmenTerpisahV274(d.asesmen.id);
+    toast('Asesmen tersimpan.' + (ttdIkutSimpan && d.asesmen.ada_ttd_klien
+      ? ' Tanda tangan klien ikut tersimpan ✓.' : '') + (d.asesmen.risiko_detail
       ? ' Risiko klien terintegrasi: ' + d.asesmen.risiko_detail + '.' : ' Belum lengkap, risiko klien belum berubah.'));
     if (CUR_VIEW === 'profil' && CUR_TAB === 'asesmen') loadAsesmenSection(ASESMEN_FORM.kid);
   } catch (e) { toast(e.message, 'err'); }
 }
-// Modal tanda tangan klien layar penuh: HANYA nama klien,
-// pernyataan persetujuan, canvas jari, Hapus/Selesai — hasil
-// dan skor asesmen tidak terlihat sama sekali.
+// Modal tanda tangan klien layar penuh DUA LANGKAH (v2.75,
+// Fayhsa 22 Des 2026: "sebelum klien ttd tunjukkan dulu form
+// consentnya baru ttd dia"): langkah 1 klien membaca form
+// consent (lembar persetujuan lengkap, teks satu sumber dari
+// definisi server = dokumen Lembar Persetujuan), langkah 2
+// canvas tanda tangan jari. Hasil dan skor asesmen tidak
+// terlihat sama sekali di kedua langkah.
 function openTtdKlienAsesmen() {
-  if (!ASESMEN_FORM || !ASESMEN_FORM.id) { toast('Simpan asesmen dulu sebelum tanda tangan klien.', 'err'); return; }
-  const nama = (CUR_KLIEN && String(CUR_KLIEN.id) === String(ASESMEN_FORM.kid) && CUR_KLIEN.nama) || 'Klien Pemasyarakatan';
+  if (!ASESMEN_FORM) return;
+  // v2.73 bisa tanda tangan sebelum asesmen disimpan; yang
+  // wajib sudah jelas klien + layanan terdaftarnya.
+  const layananEl = document.getElementById('asLayanan');
+  if (!ASESMEN_FORM.id && !(layananEl && layananEl.value) && !ASESMEN_FORM.kedudukan_id) {
+    toast('Pilih layanan klien yang terdaftar dulu, baru klien tanda tangan.', 'err');
+    if (layananEl) layananEl.focus();
+    return;
+  }
+  const consent = (ASESMEN_DEF && ASESMEN_DEF.consent) || null;
+  if (!consent) {
+    toast('Form persetujuan belum termuat — tutup dan buka lagi form asesmen.', 'err');
+    return;
+  }
+  const ck = ASESMEN_FORM.consent_klien || {};
+  const nama = ck.nama || ASESMEN_FORM.nama_klien
+    || (CUR_KLIEN && String(CUR_KLIEN.id) === String(ASESMEN_FORM.kid) && CUR_KLIEN.nama)
+    || 'Klien Pemasyarakatan';
+  const jk = ck.jenis_kelamin === 'P' ? 'Perempuan'
+    : ck.jenis_kelamin === 'L' ? 'Laki-laki' : '—';
+  const lokasiPidanaEl = document.getElementById('asDemo_lokasi_pidana');
+  const lokasiPidana = (lokasiPidanaEl && lokasiPidanaEl.value.trim())
+    || (ASESMEN_FORM.demografi && ASESMEN_FORM.demografi.lokasi_pidana)
+    || ck.asal || '—';
+  const tglEl = document.getElementById('asTgl');
+  const tglPelaksanaan = (tglEl && tglEl.value) || hariIniLokalISO();
+  const barisIdentitas = [
+    ['Nama Lengkap', nama],
+    ['Tanggal Lahir', null],
+    ['Jenis Kelamin', jk],
+    ['Nomor Register', ck.no_registrasi || ''],
+    ['Status Pidana', 'Klien Pemasyarakatan'],
+    ['Lokasi Menjalani Pidana', lokasiPidana],
+  ].map(([label, nilai]) => `<div class="consent-kv-baris"><span>${esc(label)}</span><b>${
+    label === 'Tanggal Lahir' ? fmtTgl(ck.tgl_lahir) : esc(nilai || '—')}</b></div>`).join('');
   const overlay = document.createElement('div');
   overlay.className = 'ttd-klien-overlay';
   overlay.id = 'ttdKlienOverlay';
-  overlay.innerHTML = `<div class="ttd-klien-kartu" role="dialog" aria-modal="true" aria-label="Tanda tangan klien">
-    <h2>Lembar Persetujuan Asesmen</h2>
-    <p>Saya, <b>${esc(nama)}</b>, menyatakan bersedia diwawancarai sebagai subjek asesmen
-    risiko residivisme dan kebutuhan kriminogenik, memberikan informasi yang sebenar-benarnya,
-    bersikap kooperatif selama proses wawancara, dan menjalankan program yang direkomendasikan
-    berdasarkan hasil asesmen. Pernyataan ini saya tandatangani dalam keadaan sadar dan tidak
-    ada paksaan dari pihak manapun.</p>
-    <p class="muted small">Silakan tanda tangan di kotak berikut:</p>
-    <canvas id="ttdKlienCanvas" class="ttd-klien-canvas" aria-label="Area tanda tangan klien"></canvas>
-    <div class="btn-row" style="justify-content:space-between;margin-top:12px">
-      <button class="ghost" onclick="hapusTtdKlienCanvas()">Hapus</button>
-      <span><button class="ghost" onclick="tutupTtdKlienAsesmen()">Batal</button>
-      <button class="primary" onclick="simpanTtdKlienAsesmen()">Selesai</button></span>
+  overlay.innerHTML = `<div class="ttd-klien-kartu" role="dialog" aria-modal="true" aria-label="Form persetujuan dan tanda tangan klien">
+    <div id="consentLangkah1V275">
+      <p class="consent-langkah">Langkah 1 dari 2 — Baca form persetujuan</p>
+      <h2>${esc(consent.judul)}</h2>
+      <div class="consent-isi" tabindex="0" aria-label="Isi form persetujuan">
+        <p>${esc(consent.pembukaIdentitas)}</p>
+        <div class="consent-kv">${barisIdentitas}</div>
+        <p>${esc(consent.pembuka)}</p>
+        <ol>${(consent.items || []).map(i => `<li>${esc(i)}</li>`).join('')}</ol>
+        <p>${esc(consent.penutup)}</p>
+        <p class="consent-tanggal">Jakarta, ${fmtTgl(tglPelaksanaan)}</p>
+        <p class="muted">Petugas asesmen: <b>${esc(ASESMEN_FORM.petugas_nama || '—')}</b></p>
+      </div>
+      <div class="btn-row consent-tombol">
+        <button class="ghost" onclick="tutupTtdKlienAsesmen()">Batal</button>
+        <button class="primary" onclick="consentLanjutTtdV275()">Saya sudah membaca — Lanjut Tanda Tangan</button>
+      </div>
+    </div>
+    <div id="consentLangkah2V275" hidden>
+      <p class="consent-langkah">Langkah 2 dari 2 — Tanda tangan</p>
+      <h2>Tanda Tangan Klien</h2>
+      <p>Saya, <b>${esc(nama)}</b>, menyatakan bersedia diwawancarai sebagai subjek asesmen
+      sesuai form persetujuan yang sudah saya baca.</p>
+      <p class="muted small">Silakan tanda tangan di kotak berikut:</p>
+      <canvas id="ttdKlienCanvas" class="ttd-klien-canvas" aria-label="Area tanda tangan klien"></canvas>
+      <div class="btn-row" style="justify-content:space-between;margin-top:12px">
+        <button class="ghost" onclick="hapusTtdKlienCanvas()">Hapus</button>
+        <span><button class="ghost" onclick="consentKembaliV275()">← Baca lagi persetujuan</button>
+        <button class="ghost" onclick="tutupTtdKlienAsesmen()">Batal</button>
+        <button class="primary" onclick="simpanTtdKlienAsesmen()">Selesai</button></span>
+      </div>
     </div></div>`;
   document.body.appendChild(overlay);
+  overlay.scrollTop = 0;
+}
+// v2.75 langkah 2: canvas baru disiapkan saat langkah tanda
+// tangan dibuka (ukurannya benar sesudah terlihat); coretan
+// yang sudah ada tidak hilang bila klien kembali membaca
+// consent lalu lanjut lagi.
+function consentLanjutTtdV275() {
+  const l1 = document.getElementById('consentLangkah1V275');
+  const l2 = document.getElementById('consentLangkah2V275');
+  if (!l1 || !l2) return;
+  l1.hidden = true;
+  l2.hidden = false;
+  const overlay = document.getElementById('ttdKlienOverlay');
+  if (overlay) overlay.scrollTop = 0;
   const canvas = document.getElementById('ttdKlienCanvas');
+  if (!canvas || canvas._siapV275) return;
+  canvas._siapV275 = true;
   const rasio = Math.min(window.devicePixelRatio || 1, 2);
   const rect = canvas.getBoundingClientRect();
   canvas.width = Math.max(300, Math.round(rect.width * rasio));
@@ -15346,7 +15511,7 @@ function openTtdKlienAsesmen() {
     return { x: (t.clientX - r.left) * (canvas.width / r.width),
              y: (t.clientY - r.top) * (canvas.height / r.height) };
   };
-  const mulai = (e) => { e.preventDefault(); menggambar = true; terakhir = posisi(e); };
+  const mulai = (e) => { e.preventDefault(); menggambar = true; terakhir = posisi(e); canvas._adaCoretan = true; };
   const gerak = (e) => {
     if (!menggambar) return;
     e.preventDefault();
@@ -15363,9 +15528,18 @@ function openTtdKlienAsesmen() {
   canvas.addEventListener('touchend', selesai);
   canvas._bersihkan = () => window.removeEventListener('mouseup', selesai);
 }
+function consentKembaliV275() {
+  const l1 = document.getElementById('consentLangkah1V275');
+  const l2 = document.getElementById('consentLangkah2V275');
+  if (!l1 || !l2) return;
+  l2.hidden = true;
+  l1.hidden = false;
+  const overlay = document.getElementById('ttdKlienOverlay');
+  if (overlay) overlay.scrollTop = 0;
+}
 function hapusTtdKlienCanvas() {
   const canvas = document.getElementById('ttdKlienCanvas');
-  if (canvas) canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+  if (canvas) { canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height); canvas._adaCoretan = false; }
 }
 function tutupTtdKlienAsesmen() {
   const overlay = document.getElementById('ttdKlienOverlay');
@@ -15375,14 +15549,26 @@ function tutupTtdKlienAsesmen() {
 }
 async function simpanTtdKlienAsesmen() {
   const canvas = document.getElementById('ttdKlienCanvas');
-  if (!canvas || !ASESMEN_FORM || !ASESMEN_FORM.id) return;
+  if (!canvas || !ASESMEN_FORM) return;
+  if (!canvas._adaCoretan) { toast('Klien belum tanda tangan — silakan tanda tangan di kotak yang tersedia.', 'err'); return; }
+  const dataUrl = canvas.toDataURL('image/png');
+  // v2.73 asesmen belum disimpan: tanda tangan ditahan di form
+  // dan ikut tersimpan bersamaan saat Simpan Asesmen ditekan.
+  if (!ASESMEN_FORM.id) {
+    ASESMEN_FORM.ttdPending = dataUrl;
+    ASESMEN_FORM.ttdJawabanBerubah = false;
+    tutupTtdKlienAsesmen();
+    asesmenTtdSegarkanV273();
+    toast('Tanda tangan klien sudah diambil ✓ — tersimpan bersamaan saat Simpan Asesmen ditekan.');
+    return;
+  }
   try {
     await api('/api/asesmen/' + ASESMEN_FORM.id + '/ttd-klien', {
-      method: 'POST', body: JSON.stringify({ data_url: canvas.toDataURL('image/png') }) });
+      method: 'POST', body: JSON.stringify({ data_url: dataUrl }) });
     ASESMEN_FORM.adaTtd = true;
-    const btn = document.getElementById('asTtdBtn');
-    if (btn) btn.textContent = '✍ Tanda Tangan Klien ✓';
+    ASESMEN_FORM.ttdJawabanBerubah = false;
     tutupTtdKlienAsesmen();
+    asesmenTtdSegarkanV273();
     toast('Tanda tangan klien tersimpan dan tertempel di dokumen asesmen.');
     if (CUR_VIEW === 'profil' && CUR_TAB === 'asesmen') loadAsesmenSection(ASESMEN_FORM.kid);
   } catch (e) { toast(e.message, 'err'); }

@@ -1052,6 +1052,68 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   di modal. pdfkit dependensi package.json: sesudah pull
   npm install sekali tiap instance (pola sharp v2.59); belum
   terpasang = 503 jujur + arahkan Cetak, pratinjau tetap jalan.
+- **Tanda tangan klien asesmen sebelum simpan (v2.73, Fayhsa
+  22 Des 2026: asesmen disimpan dulu baru ttd klien? "Iya gitu
+  aja" untuk tanda tangan dulu baru simpan sekalian)**: tombol
+  Tanda Tangan Klien aktif sejak form asesmen baru dibuka
+  begitu klien + layanan terdaftar dipilih, sebelum simpan
+  pertama; modal layar penuh tetap hanya nama + pernyataan +
+  canvas (skor tidak terlihat). Tanda tangan ditahan di form
+  (indikator "sudah diambil ✓ — tersimpan bersamaan saat
+  Simpan Asesmen ditekan", bisa dihapus sebelum simpan) lalu
+  ikut terkirim sekali simpan; server memvalidasi PNG sebelum
+  menulis dan menyimpan asesmen + tanda tangan dalam satu
+  transaksi — tanda tangan tidak valid/gagal simpan = tidak
+  ada yang tersimpan, tidak ada tanda tangan yatim. Asesmen
+  yang sudah tersimpan tetap bisa tanda tangan ulang/ganti/
+  hapus seperti sebelumnya. Jawaban diubah sesudah klien tanda
+  tangan: tanda tangan TIDAK dikosongkan diam-diam, form
+  memberi catatan jujur + anjuran tanda tangan ulang bila
+  perubahannya besar (tanda tangan = persetujuan wawancara,
+  bukan persetujuan skor yang tidak dilihat klien). Canvas
+  kosong ditolak di form. Hanya PK caseload (server), isi
+  gambar tidak masuk audit/log.
+- **Dokumen asesmen terpisah per instrumen (v2.74, Fayhsa
+  22 Des 2026: "Dokumen asesmennya dibuat terpisah aja")**:
+  tidak ada lagi dokumen gabungan "Dokumen A4" (instrumen=
+  semua) di permukaan mana pun — riwayat tab Asesmen Profil
+  360, form asesmen, dan sesudah simpan hanya menampilkan
+  empat dokumen terpisah: RRI, Kebutuhan Kriminogenik, ISPN,
+  Lembar Persetujuan, masing-masing pratinjau HTML A4 sendiri
+  ber-tombol Cetak + Unduh PDF sendiri (pola v2.72, PDF sesaat
+  di memori tidak disimpan, nama asesmen-<instrumen>-<id>.pdf).
+  Tiap dokumen lengkap berdiri sendiri masing-masing berkop
+  sendiri (Fayhsa: "Masing-masing pake kop ya"): kop Bapas
+  berlogo Kemenimipas asli yang diperbesar (pratinjau/cetak
+  104px, PDF 84pt/~29,6mm, Fayhsa: "logo imipasnya di gedein
+  lagi dong") + RAHASIA, identitas + label layanan tahap +
+  foto, tabel
+  instrumen itu saja, total/kategori, spesimen PK + tanda
+  tangan klien di posisinya. Endpoint dokumen menolak jujur
+  (400) instrumen=semua/tanpa instrumen/tidak dikenal —
+  pintu gabungan ditutup di server, bukan cuma tombolnya
+  hilang. Isi/rumus asesmen, alur tanda tangan v2.73, dan
+  risiko tidak berubah.
+- **Form consent dulu sebelum klien tanda tangan asesmen
+  (v2.75, Fayhsa 22 Des 2026: "sebelum klien ttd tunjukkan
+  dulu form consentnya baru ttd dia")**: modal Tanda Tangan
+  Klien dua langkah dalam modal layar penuh yang sama —
+  langkah 1 klien membaca form consent lengkap (lembar
+  persetujuan: identitas klien dari data registrasi, nama
+  petugas PK, tanggal pelaksanaan; huruf besar terbaca di
+  HP, isi bisa digulir) lalu tombol "Saya sudah membaca —
+  Lanjut Tanda Tangan" (atau Batal); langkah 2 canvas jari
+  + Hapus/Selesai dengan tombol kembali membaca persetujuan
+  (coretan tidak hilang). Hasil/skor asesmen tidak terlihat
+  di kedua langkah; canvas kosong tetap ditolak. Teks
+  consent satu sumber `CONSENT_ASESMEN` di
+  lib/asesmen-v269.js, dikirim lewat GET /api/asesmen/definisi
+  dan dipakai model dokumen Lembar Persetujuan — yang dibaca
+  klien persis yang tercetak, tidak ada dua teks yang drift.
+  Alur simpan v2.73 tidak berubah (ttd sebelum simpan ditahan
+  di form ikut sekali simpan; ttd ulang sesudah simpan juga
+  melewati consent dulu; catatan jawaban diubah sesudah ttd
+  tetap ada).
 - **Skeleton tidak abadi (v2.48, Fayhsa: skeleton Data
   Perbaikan di atas "Baris impor manual" jalan terus saat
   pertama dimuat)**: skeleton hanya untuk data yang benar-benar

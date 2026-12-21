@@ -26159,6 +26159,10 @@ app.get('/api/asesmen/definisi', requireAuth, (req, res) => {
     krimGroups: asesmenV269.KRIM_GROUPS, krimB1: asesmenV269.KRIM_B1,
     krimB2: asesmenV269.KRIM_B2, ispnDims: asesmenV269.ISPN_DIMS,
     ispnTindakPidana: asesmenV269.ISPN_TINDAK_PIDANA,
+    // v2.75 teks consent satu sumber dengan dokumen Lembar
+    // Persetujuan: modal menampilkan form consent ini dulu,
+    // baru klien tanda tangan.
+    consent: asesmenV269.CONSENT_ASESMEN,
   });
 });
 app.get('/api/klien/:id/asesmen', requireAuth, (req, res) => {
@@ -26193,6 +26197,24 @@ app.get('/api/klien/:id/asesmen', requireAuth, (req, res) => {
       ada_spesimen_ttd: !!req.user.spesimen_ttd_path },
   });
 });
+// v2.73 — tanda tangan klien bisa diambil SEBELUM asesmen
+// disimpan (Fayhsa 22 Des 2026: "bisa tanda tangan dulu baru
+// simpan sekalian, biar sekali jalan di depan klien"): gambar
+// ditahan di form lalu ikut terkirim saat Simpan; server
+// memvalidasi PNG sebelum menulis apa pun dan menyimpan
+// asesmen + tanda tangan dalam satu transaksi — gagal simpan
+// tidak meninggalkan tanda tangan yatim. Alur lama (asesmen
+// tersimpan lalu tanda tangan ulang/ganti/hapus lewat endpoint
+// ttd-klien) tetap jalan. Isi gambar tidak masuk audit/log.
+function asesmenValidasiTtdKlienV273(dataUrl) {
+  const s = String(dataUrl || '');
+  const m = s.match(/^data:image\/png;base64,([A-Za-z0-9+/=]+)$/);
+  if (!m) return null;
+  const buf = Buffer.from(m[1], 'base64');
+  if (buf.length <= 8 || buf.length > 300000
+    || buf[0] !== 0x89 || buf[1] !== 0x50 || buf[2] !== 0x4e || buf[3] !== 0x47) return null;
+  return s;
+}
 function asesmenSimpanV269(req, res, existing) {
   const b = req.body || {};
   const klienId = existing ? existing.klien_id : req.params.id;
@@ -26208,36 +26230,58 @@ function asesmenSimpanV269(req, res, existing) {
   if (!ked) {
     return res.status(400).json({ error: 'Pilih layanan klien yang terdaftar dulu — asesmen menempel pada layanan itu' });
   }
+  // v2.73 tanda tangan klien yang diambil sebelum simpan:
+  // divalidasi SEBELUM menulis; tidak valid = tidak ada yang
+  // tersimpan sama sekali (bukan asesmen tanpa tanda tangan).
+  const ttdMentah = b.ttd_klien_data_url;
+  const ttdBaru = (ttdMentah === undefined || ttdMentah === null || ttdMentah === '')
+    ? null : asesmenValidasiTtdKlienV273(ttdMentah);
+  if (ttdMentah && !ttdBaru) {
+    return res.status(400).json({ error: 'Tanda tangan klien belum terbaca — silakan tanda tangan lagi, asesmen belum disimpan' });
+  }
+  const ttdHapus = b.ttd_klien_hapus === true && !ttdBaru;
   const jawaban = (b.jawaban && typeof b.jawaban === 'object') ? b.jawaban : {};
   const demografi = (b.demografi && typeof b.demografi === 'object') ? b.demografi : {};
   const hasil = asesmenV269.hitungAsesmen(jawaban);
   const teks = (v, maks) => (v === null || v === undefined ? null : String(v).trim().slice(0, maks) || null);
   const tgl = teks(b.tgl_pelaksanaan, 10);
   let id = existing ? existing.id : null;
-  if (existing) {
-    db.prepare(`UPDATE asesmen_klien SET tgl_pelaksanaan=?, tujuan=?, lokasi=?,
-        jawaban_json=?, demografi_json=?, hasil_json=?, risiko_badge=?, risiko_detail=?,
-        petugas_id=?, updated_at=datetime('now','localtime') WHERE id=?`)
-      .run(tgl, teks(b.tujuan, 200), teks(b.lokasi, 200),
-        JSON.stringify(jawaban), JSON.stringify(demografi), JSON.stringify(hasil),
-        hasil.risikoBadge, hasil.risikoDetail, sid(req.user.id), id);
-  } else {
-    const litmasId = b.litmas_id ? Number(b.litmas_id) : null;
-    const tugasId = b.tugas_id ? Number(b.tugas_id) : null;
-    const info = db.prepare(`INSERT INTO asesmen_klien
-        (klien_id,kedudukan_id,litmas_id,tugas_id,petugas_id,tgl_pelaksanaan,tujuan,lokasi,
-         jawaban_json,demografi_json,hasil_json,risiko_badge,risiko_detail)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-      .run(sid(k.id), sid(ked.id), litmasId || null, tugasId || null, sid(req.user.id),
-        tgl, teks(b.tujuan, 200), teks(b.lokasi, 200),
-        JSON.stringify(jawaban), JSON.stringify(demografi), JSON.stringify(hasil),
-        hasil.risikoBadge, hasil.risikoDetail);
-    id = info.lastInsertRowid;
-  }
-  asesmenSegarkanRisikoKlienV269(k.id);
+  // v2.73 satu transaksi: asesmen + tanda tangan klien +
+  // segarkan risiko tersimpan bersamaan atau tidak sama sekali.
+  jalankanTransaksi(() => {
+    if (existing) {
+      db.prepare(`UPDATE asesmen_klien SET tgl_pelaksanaan=?, tujuan=?, lokasi=?,
+          jawaban_json=?, demografi_json=?, hasil_json=?, risiko_badge=?, risiko_detail=?,
+          petugas_id=?, updated_at=datetime('now','localtime') WHERE id=?`)
+        .run(tgl, teks(b.tujuan, 200), teks(b.lokasi, 200),
+          JSON.stringify(jawaban), JSON.stringify(demografi), JSON.stringify(hasil),
+          hasil.risikoBadge, hasil.risikoDetail, sid(req.user.id), id);
+      if (ttdBaru) {
+        db.prepare("UPDATE asesmen_klien SET ttd_klien_png=?, ttd_klien_pada=datetime('now','localtime') WHERE id=?")
+          .run(ttdBaru, id);
+      } else if (ttdHapus) {
+        db.prepare('UPDATE asesmen_klien SET ttd_klien_png=NULL, ttd_klien_pada=NULL WHERE id=?').run(id);
+      }
+    } else {
+      const litmasId = b.litmas_id ? Number(b.litmas_id) : null;
+      const tugasId = b.tugas_id ? Number(b.tugas_id) : null;
+      const info = db.prepare(`INSERT INTO asesmen_klien
+          (klien_id,kedudukan_id,litmas_id,tugas_id,petugas_id,tgl_pelaksanaan,tujuan,lokasi,
+           jawaban_json,demografi_json,hasil_json,risiko_badge,risiko_detail,
+           ttd_klien_png,ttd_klien_pada)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,CASE WHEN ? IS NULL THEN NULL ELSE datetime('now','localtime') END)`)
+        .run(sid(k.id), sid(ked.id), litmasId || null, tugasId || null, sid(req.user.id),
+          tgl, teks(b.tujuan, 200), teks(b.lokasi, 200),
+          JSON.stringify(jawaban), JSON.stringify(demografi), JSON.stringify(hasil),
+          hasil.risikoBadge, hasil.risikoDetail, ttdBaru, ttdBaru);
+      id = info.lastInsertRowid;
+    }
+    asesmenSegarkanRisikoKlienV269(k.id);
+  });
   logAkt(k.id, req.user.id, existing ? 'Asesmen diperbarui' : 'Asesmen dicatat',
     'Layanan ' + asesmenLabelLayananV271(k, ked)
-    + (hasil.risikoDetail ? ' • ' + hasil.risikoDetail : ' • belum lengkap'));
+    + (hasil.risikoDetail ? ' • ' + hasil.risikoDetail : ' • belum lengkap')
+    + (ttdBaru ? ' • tanda tangan klien dicatat' : ''));
   res.json({ ok: true, asesmen: asesmenViewV269(asesmenAmbilV269(id), asesmenLabelLayananV271(k, ked)) });
 }
 app.post('/api/klien/:id/asesmen', requireAuth, (req, res) => asesmenSimpanV269(req, res, null));
@@ -26266,14 +26310,8 @@ app.post('/api/asesmen/:id/ttd-klien', requireAuth, (req, res) => {
   if (!k || !asesmenBolehTulisV269(req.user, k)) {
     return res.status(403).json({ error: 'Tanda tangan klien hanya dicatat PK yang ditugaskan pada klien ini' });
   }
-  const dataUrl = String((req.body && req.body.data_url) || '');
-  const m = dataUrl.match(/^data:image\/png;base64,([A-Za-z0-9+/=]+)$/);
-  if (!m) return res.status(400).json({ error: 'Tanda tangan belum terbaca — silakan tanda tangan lagi' });
-  const buf = Buffer.from(m[1], 'base64');
-  if (buf.length <= 8 || buf.length > 300000
-    || buf[0] !== 0x89 || buf[1] !== 0x50 || buf[2] !== 0x4e || buf[3] !== 0x47) {
-    return res.status(400).json({ error: 'Tanda tangan belum terbaca — silakan tanda tangan lagi' });
-  }
+  const dataUrl = asesmenValidasiTtdKlienV273((req.body && req.body.data_url) || '');
+  if (!dataUrl) return res.status(400).json({ error: 'Tanda tangan belum terbaca — silakan tanda tangan lagi' });
   db.prepare("UPDATE asesmen_klien SET ttd_klien_png=?, ttd_klien_pada=datetime('now','localtime'), updated_at=datetime('now','localtime') WHERE id=?")
     .run(dataUrl, r.id);
   logAkt(k.id, req.user.id, 'Tanda tangan klien asesmen dicatat', '');
@@ -26378,7 +26416,7 @@ function asesmenModelDokumenV272(r, k, instrumen) {
     spesimen: spesimenTtdPngBufferV208(r.petugas_id),
     klienNama: k.nama || '', ttdKlien });
   const bagian = [];
-  if (instrumen === 'semua' || instrumen === 'rri') {
+  if (instrumen === 'rri') {
     bagian.push({ t: 'h2', teks: 'INSTRUMEN PENILAIAN RISIKO RESIDIVISME INDONESIA (RRI)' },
       ...tabelSkor('Risiko Residivisme Indonesia — Bagian A: Faktor Risiko Utama',
         asesmenV269.RRI_A, hasil.rri.bagianA.jawaban),
@@ -26400,7 +26438,7 @@ function asesmenModelDokumenV272(r, k, instrumen) {
         asesmenV269.RRI_D, hasil.rri.bagianD.jawaban),
       tandaTangan('Petugas Asesmen'));
   }
-  if (instrumen === 'semua' || instrumen === 'kriminogenik') {
+  if (instrumen === 'kriminogenik') {
     bagian.push({ t: 'h2', teks: 'INSTRUMEN ASESMEN KEBUTUHAN KRIMINOGENIK' });
     asesmenV269.KRIM_GROUPS.forEach((g, gi) => {
       bagian.push(...tabelSkor(g.title, g.qs, hasil.krim.perFaktor[gi].jawaban),
@@ -26431,30 +26469,25 @@ function asesmenModelDokumenV272(r, k, instrumen) {
         asesmenV269.KRIM_B2, hasil.krim.bagianB2.jawaban),
       tandaTangan('Petugas Asesmen'));
   }
-  if (instrumen === 'semua' || instrumen === 'persetujuan') {
-    bagian.push({ t: 'h2', teks: 'LEMBAR PERSETUJUAN (INFORMED CONSENT)' },
-      { t: 'p', teks: 'Saya yang bertanda tangan di bawah ini:' },
+  if (instrumen === 'persetujuan') {
+    // v2.75 teks consent satu sumber (CONSENT_ASESMEN): persis
+    // yang dibaca klien di modal sebelum tanda tangan.
+    const consent = asesmenV269.CONSENT_ASESMEN;
+    bagian.push({ t: 'h2', teks: consent.judul },
+      { t: 'p', teks: consent.pembukaIdentitas },
       { t: 'kv', rows: [
         ['Nama Lengkap', k.nama || ''], ['Tanggal Lahir', fmtTgl(k.tgl_lahir)],
         ['Jenis Kelamin', jk], ['Nomor Register', noRegTampilServer(k) || ''],
         ['Status Pidana', 'Klien Pemasyarakatan'],
         ['Lokasi Menjalani Pidana', demografi.lokasi_pidana || k.asal || '—'],
       ] },
-      { t: 'p', teks: 'Setelah mendapatkan informasi dari petugas asesmen terkait tujuan '
-        + 'pelaksanaan asesmen risiko residivisme dan kebutuhan kriminogenik, dengan ini '
-        + 'saya menyatakan bersedia untuk:' },
-      { t: 'ol', items: [
-        'Diwawancarai sebagai subjek asesmen risiko residivisme dan kebutuhan kriminogenik;',
-        'Memberikan informasi yang sebenar-benarnya, baik selama proses wawancara ataupun saat dibutuhkan wawancara ulang/tambahan setelahnya;',
-        'Bersikap kooperatif selama proses wawancara hingga selesai;',
-        'Menjalankan program pembinaan dan/atau program pembimbingan yang direkomendasikan kepada saya berdasarkan hasil asesmen.',
-      ] },
-      { t: 'p', teks: 'Pernyataan ini saya tandatangani dalam keadaan sadar dan tidak '
-        + 'ada paksaan dari pihak manapun.' },
+      { t: 'p', teks: consent.pembuka },
+      { t: 'ol', items: consent.items },
+      { t: 'p', teks: consent.penutup },
       { t: 'p', kanan: true, teks: 'Jakarta, ' + fmtTgl(r.tgl_pelaksanaan) },
       tandaTangan('Petugas Asesmen'));
   }
-  if (instrumen === 'semua' || instrumen === 'ispn') {
+  if (instrumen === 'ispn') {
     bagian.push({ t: 'h2', teks: 'PENORMAAN INSTRUMEN SCREENING PENEMPATAN NARAPIDANA (ISPN)' },
       { t: 'kv', rows: [
         ['Tanggal Penilaian', fmtTgl(r.tgl_pelaksanaan)],
@@ -26538,7 +26571,10 @@ function asesmenModelDokumenV272(r, k, instrumen) {
       tandaTangan('Pembimbing Kemasyarakatan'));
   }
   return {
-    judul: 'Dokumen Asesmen — ' + (k.nama || ''),
+    judul: 'Dokumen Asesmen '
+      + ({ rri: 'RRI', kriminogenik: 'Kebutuhan Kriminogenik',
+        ispn: 'ISPN', persetujuan: 'Lembar Persetujuan' }[instrumen] || '')
+      + ' — ' + (k.nama || ''),
     kop: { logo: asesmenLogoBufferV272() },
     identitas: { foto, rows: [
       ['Nama Lengkap Narapidana/Klien Pemasyarakatan', k.nama || ''],
@@ -26615,8 +26651,8 @@ function asesmenDokumenHTMLV269(r, k, instrumen) {
 <style>
 @page{size:A4 portrait;margin:16mm}
 body{font-family:Arial,Helvetica,sans-serif;color:#111;font-size:11pt;line-height:1.45;margin:0}
-.kop{display:flex;gap:14px;align-items:flex-start;border-bottom:3px double #0B1F3A;padding-bottom:8px}
-.kop-logo{width:72px;height:72px;object-fit:contain}
+.kop{display:flex;gap:14px;align-items:center;border-bottom:3px double #0B1F3A;padding-bottom:8px}
+.kop-logo{width:104px;height:104px;object-fit:contain;flex:none}
 .kop-teks{text-align:center;flex:1;font-size:11pt}
 .kop-bapas{font-weight:bold;font-size:13pt}
 .kop-alamat{font-size:9.5pt}
@@ -26682,8 +26718,16 @@ app.get('/api/asesmen/:id/dokumen', requireAuth, async (req, res) => {
   req.params.id = r.klien_id;
   const k = klienUntukFotoHpV159(req);
   if (!k || k === 'forbidden') return res.status(403).send('Tidak berhak');
-  const instrumen = ['rri', 'kriminogenik', 'ispn', 'persetujuan', 'semua']
-    .includes(String(req.query.instrumen || '')) ? String(req.query.instrumen) : 'semua';
+  // v2.74 dokumen asesmen terpisah per instrumen (Fayhsa:
+  // "Dokumen asesmennya dibuat terpisah aja"): dokumen gabungan
+  // instrumen=semua ditutup — permintaan tanpa instrumen atau
+  // instrumen tidak dikenal ditolak jujur, tidak ada pintu
+  // gabungan yang masih bisa dipratinjau/diunduh.
+  const instrumen = String(req.query.instrumen || '');
+  if (!['rri', 'kriminogenik', 'ispn', 'persetujuan'].includes(instrumen)) {
+    return res.status(400).json({ error: 'Dokumen asesmen dibuat terpisah per instrumen. '
+      + 'Pilih salah satu: RRI, Kebutuhan Kriminogenik, ISPN, atau Lembar Persetujuan.' });
+  }
   res.set('Cache-Control', 'no-store');
   // v2.72: unduhan = PDF sungguhan; tanpa parameter unduh/format
   // tetap pratinjau HTML A4 (modal + tombol Cetak peramban).

@@ -8569,3 +8569,111 @@ Keterangan "PDF dibuat saat itu juga dan tidak disimpan di
 server" tampil di modal pratinjau. Unduhan HTML dokumen lain
 (laporan/rekap Sidang TPP) tidak diubah. Login/loading tidak
 disentuh. Uji test-v272.
+
+## Definisi v2.73
+
+Fayhsa 22 Des 2026 02:09 WIB bertanya "Jadi alurnya asesmen di
+simpan dulu ya baru ttd klien?", asisten menawarkan tanda
+tangan dulu baru simpan sekalian biar sekali jalan di depan
+klien, Fayhsa menjawab "Iya gitu aja" (02:12 WIB). Tombol
+Tanda Tangan Klien kini aktif sejak form asesmen baru dibuka
+begitu klien + layanan terdaftar dipilih (sebelumnya nonaktif
+sampai asesmen disimpan pertama kali); modal layar penuh
+tetap hanya nama klien + pernyataan persetujuan + canvas jari
++ Hapus/Selesai, skor tidak terlihat sama sekali. Tanda
+tangan yang diambil sebelum simpan ditahan di form
+(ttdPending) dengan indikator "sudah diambil ✓ — tersimpan
+bersamaan saat Simpan Asesmen ditekan (belum tersimpan sampai
+saat itu)" dan tombol Hapus Tanda Tangan Klien; saat Simpan
+ditekan gambar ikut terkirim (ttd_klien_data_url). Server
+memvalidasi PNG (magic + ukuran, helper
+asesmenValidasiTtdKlienV273 dipakai juga endpoint ttd-klien
+lama) SEBELUM menulis apa pun, lalu menyimpan asesmen +
+tanda tangan + segarkan risiko dalam satu transaksi
+(jalankanTransaksi) — tanda tangan tidak valid = 400 dan
+tidak ada asesmen yang tersimpan, gagal simpan tidak
+meninggalkan tanda tangan yatim. PUT asesmen tersimpan juga
+menerima ttd_klien_data_url/ttd_klien_hapus. Alur lama tetap:
+asesmen tersimpan bisa tanda tangan ulang/ganti lewat modal
+(endpoint ttd-klien langsung) dan hapus (DELETE). Keputusan
+jawaban diubah sesudah klien tanda tangan: tanda tangan
+tetap tersimpan dan tidak dikosongkan diam-diam — tanda
+tangan itu persetujuan diwawancarai, bukan persetujuan hasil
+skor yang memang tidak dilihat klien — form menampilkan
+catatan jujur "jawaban diubah sesudah klien tanda tangan"
++ anjuran minta tanda tangan ulang bila perubahannya besar.
+Canvas kosong kini ditolak di form sebelum Selesai. Nama
+klien di modal diambil dari data registrasi form (bukan hanya
+CUR_KLIEN) supaya benar juga dari Langkah Tugas. Hanya PK
+caseload (server), audit/aktivitas tanpa isi gambar.
+Login/loading tidak disentuh. Uji test-v273.
+
+## Definisi v2.74
+
+Fayhsa 22 Des 2026 02:16 WIB: "Dokumen asesmennya dibuat
+terpisah aja". Dokumen gabungan "Dokumen A4" (instrumen=semua:
+RRI + Kriminogenik + persetujuan + ISPN satu dokumen) dihapus
+dari seluruh permukaan asesmen — baris riwayat tab Asesmen
+Profil 360 (sebelumnya hanya tombol gabungan), baris dokumen
+form asesmen, dan baris dokumen sesudah simpan. Yang ada hanya
+empat dokumen terpisah per instrumen: RRI, Kebutuhan
+Kriminogenik, ISPN, dan Lembar Persetujuan, lewat satu helper
+tombolDokumenAsesmenTerpisahV274; masing-masing pratinjau HTML
+A4 sendiri dengan tombol Cetak + Unduh PDF sendiri (pola
+v2.72, PDF dibuat sesaat di memori tidak disimpan di server,
+nama berkas asesmen-<instrumen>-<id>.pdf) dan judul pratinjau/
+dokumen menyebut instrumennya. Tiap dokumen tetap lengkap
+berdiri sendiri dari model dokumen yang sama, masing-masing
+memakai kop surat sendiri yang lengkap (Fayhsa: "Masing-masing
+pake kop ya") di pratinjau HTML, cetak, dan PDF: kop Bapas
+Kelas I Jakarta Barat berlogo Kemenimipas asli + label
+RAHASIA, identitas klien + label layanan
+tahap benar (v2.71) + foto, tabel instrumen itu saja,
+total/kategori/tabel acuan, spesimen PK + tanda tangan klien
+di posisinya; Lembar Persetujuan tetap dokumen sendiri.
+Endpoint GET /api/asesmen/:id/dokumen menutup pintu gabungan
+di server: instrumen wajib salah satu rri/kriminogenik/ispn/
+persetujuan; instrumen=semua, tanpa instrumen, atau tidak
+dikenal ditolak 400 jujur ("Dokumen asesmen dibuat terpisah
+per instrumen...") sesudah gerbang hak akses existing, jadi
+PK bukan caseload tetap 403. Model dokumen tidak lagi punya
+cabang gabungan. Isi/rumus asesmen, alur tanda tangan v2.73,
+dan risiko klien tidak berubah. Logo Kemenimipas di kop
+diperbesar atas kata Fayhsa ("Terus logo imipasnya di gedein
+lagi dong"): pratinjau/cetak 72px menjadi 104px, PDF 58pt
+menjadi 84pt (sekitar 29,6mm) dan diratakan tengah terhadap
+teks kop bertingkat; aset asli 208x208px tetap tajam di A4.
+Login/loading tidak disentuh. Uji test-v274.
+
+## Definisi v2.75
+
+Fayhsa 22 Des 2026 02:19 WIB: "Jadi sebelum klien ttd
+tunjukkan dulu form consentnya baru ttd dia". Modal Tanda
+Tangan Klien asesmen (sebelumnya langsung nama + pernyataan
+singkat + canvas) menjadi dua langkah dalam modal layar
+penuh yang sama. Langkah 1 — form consent: isi lembar
+persetujuan lengkap yang akan ditandatangani klien (judul
+LEMBAR PERSETUJUAN (INFORMED CONSENT), identitas klien dari
+data registrasi — nama, tanggal lahir, jenis kelamin, nomor
+register, status pidana, lokasi menjalani pidana — teks
+persetujuan empat butir, penutup sadar/tanpa paksaan,
+Jakarta + tanggal pelaksanaan dari isian form, nama petugas
+PK), huruf besar terbaca nyaman di HP dan isi bisa digulir,
+tanpa hasil/skor asesmen sama sekali; tombol "Saya sudah
+membaca — Lanjut Tanda Tangan" dan Batal. Langkah 2 — tanda
+tangan: canvas jari seperti sebelumnya + Hapus/Selesai,
+tombol "Baca lagi persetujuan" kembali ke langkah 1 tanpa
+menghilangkan coretan; canvas kosong tetap ditolak. Teks
+consent satu sumber: konstanta CONSENT_ASESMEN di
+lib/asesmen-v269.js dikirim server lewat
+GET /api/asesmen/definisi untuk modal dan dipakai model
+dokumen Lembar Persetujuan (pratinjau/cetak/PDF) — yang
+dibaca klien persis yang tercetak, tidak ada dua teks yang
+bisa drift; teks ringkas lama di modal dihapus. Alur simpan
+v2.73 tidak berubah: tanda tangan sebelum simpan ditahan di
+form dan ikut tersimpan sekali Simpan Asesmen (satu
+transaksi, tidak ada ttd yatim), tanda tangan ulang/ganti
+sesudah simpan juga melewati langkah consent dulu, catatan
+jujur jawaban diubah sesudah ttd tetap ada, hanya PK
+caseload (server). Login/loading tidak disentuh. Uji
+test-v275.

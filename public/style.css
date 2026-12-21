@@ -2856,3 +2856,27 @@ html[data-tema="gelap"] .peta-sorot-cahaya-v268{filter:drop-shadow(0 0 6px rgba(
 .foto-koordinat-koreksi-v270 summary{cursor:pointer;font-size:.9em}
 @media (max-width:640px){.foto-koordinat-grid-v270{grid-template-columns:1fr 1fr}}
 @media print{.foto-koordinat-v270{border-color:#bbb}}
+
+/* v2.75 — Form consent dulu sebelum klien tanda tangan asesmen:
+   modal dua langkah (baca persetujuan -> canvas), huruf besar
+   terbaca di HP, isi consent bisa digulir, tanpa skor. */
+.ttd-klien-kartu [hidden]{display:none!important}
+.consent-langkah{margin:0 0 6px;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#8a6d1a}
+.consent-isi{font-size:17px;line-height:1.65;max-height:min(62vh,560px);overflow-y:auto;-webkit-overflow-scrolling:touch;border:1px solid #d8dee9;border-radius:12px;padding:16px 18px;background:#fff}
+.consent-isi p{margin:0 0 12px}
+.consent-isi ol{margin:0 0 12px;padding-left:24px}
+.consent-isi li{margin-bottom:8px}
+.consent-kv{margin:0 0 14px}
+.consent-kv-baris{display:flex;gap:10px;padding:5px 0;border-bottom:1px dashed #e3e8f2}
+.consent-kv-baris span{flex:0 0 42%;color:#445}
+.consent-kv-baris b{flex:1;overflow-wrap:anywhere}
+.consent-tanggal{text-align:right}
+.consent-tombol{justify-content:space-between;margin-top:14px;flex-wrap:wrap;gap:10px}
+.consent-tombol .primary{min-height:48px;font-size:16px}
+@media (max-width:640px){
+  .consent-isi{font-size:16.5px;max-height:58vh;padding:14px}
+  .consent-kv-baris{flex-direction:column;gap:0}
+  .consent-kv-baris span{flex:none;font-size:14px}
+  .consent-tombol .primary{flex:1 1 100%;order:-1}
+}
+@media print{.consent-isi{max-height:none;overflow:visible}}
