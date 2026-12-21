@@ -8139,6 +8139,23 @@ dikenal ditolak server. Tingkat tidak memisahkan antrean urutan,
 nomor lama tidak diubah. Surat Perintah tetap tanpa huruf
 keamanan dan tanpa tahun. Uji test-v256.
 
+
+## Definisi v2.57 — Beranda tampil sekali sudah diam, tanpa blink/flick
+Fayhsa 21 Des 2026: blink/flick loading setelah masuk dashboard
+masih ada, minta dicek. Audit transisi login -> loading ->
+Beranda v2.56 menemukan sumber kedip tersisa: failsafe 5 dtk
+yang jatuh selagi tampilan awal masih render memudar membuka
+skeleton lalu skeleton diganti data; lencana sidebar tiba
+belakangan sesudah fade; foto avatar/logo shell dan font bisa
+berganti sesudah fade; overlay dibuang timer tetap 700ms bisa
+memotong fade di frame lambat; shimmer skeleton berkedip bila
+terpaksa terbuka. Perbaikan: failsafe bertanda menunda
+pelepasan selama render awal berjalan (batas keras
+mulai+10 dtk); jeda tenang menunggu badge/font/gambar shell
+dibatasi mulai+4,3 dtk; overlay dibuang pada transitionend
+opacity (cadangan 900ms); shimmer skeleton diam selama
+transisi. Paten v2.45/v2.46/v2.53 tetap. Uji test-v257.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

@@ -2509,3 +2509,8 @@ html[data-tema="gelap"] .ringkas-kosong{color:#FCD34D}
   .ringkas-seksi .kv dd{margin-bottom:8px}
   .ringkas-seksi .kv dd:last-child{margin-bottom:0}
 }
+
+/* v2.57 — selama transisi masuk, shimmer skeleton diam: bila
+   overlay terpaksa lepas sebelum data tiba, yang terbuka siluet
+   tenang, bukan skeleton berkedip yang lalu diganti data. */
+.transisi-masuk-v257 .skeleton{animation:none!important}

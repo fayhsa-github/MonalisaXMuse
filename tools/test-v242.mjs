@@ -21,7 +21,7 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 const css = readFileSync('public/style.css', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('versi v2.44', app.includes("APP_VERSION = 'v2.56'"));
+cek('versi v2.44', app.includes("APP_VERSION = 'v2.57'"));
 cek('aturan hidup performa di AGENTS', /v2\.42/.test(agents) && /performa/i.test(agents));
 cek('definisi v2.44 di arsip', /Definisi v2\.42/.test(arsip));
 
@@ -105,7 +105,7 @@ try {
   cek('aset app.js ber-cap hash', !!m && /[?&]v=|-[a-f0-9]{6,}/.test(m[1]), m && m[1]);
   if (m) {
     const js = await (await fetch(base + '/' + m[1].replace(/^\//, ''))).text();
-    cek('aset tersaji v2.44', js.includes("APP_VERSION = 'v2.56'"));
+    cek('aset tersaji v2.44', js.includes("APP_VERSION = 'v2.57'"));
   }
 } finally { anak.kill('SIGKILL'); }
 

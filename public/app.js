@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.56';
+const APP_VERSION = 'v2.57';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -2385,11 +2385,12 @@ function bangunNav() {
     const head = grp !== lastLabel ? `<div class="nav-label">${grp}</div>` : ''; lastLabel = grp;
     return head + `<button data-nav="${k}" onclick="show('${k}', undefined, {menu:true})">${ico(ic)}<span>${l}</span></button>`;
   }).join('');
-  refreshPerbaikanBadge();
-  refreshAnevBadge();
-  refreshKritikBadge();
-  refreshSuratKeluarBadge();
-  refreshNotifikasiBadge();
+  // v2.57 — janji lencana sidebar dicatat supaya transisi masuk
+  // bisa menunggunya selesai di balik overlay (lencana yang muncul
+  // belakangan sesudah fade = kedip di sidebar).
+  window.__badgeJanjiV257 = Promise.allSettled([
+    refreshPerbaikanBadge(), refreshAnevBadge(), refreshKritikBadge(),
+    refreshSuratKeluarBadge(), refreshNotifikasiBadge()]);
 }
 // v2.37 — lencana antrean permintaan nomor di menu Buku Surat
 // Keluar (operator/Admin; peran lain endpoint menjawab 0).
@@ -2510,8 +2511,11 @@ async function start(dariLogin) {
     // dua tahap yang dilaporkan Fayhsa). Failsafe 5 dtk tetap
     // melepas overlay walau render belum selesai, jadi overlay
     // tidak pernah menahan aplikasi.
-    if (viewHash) await show(viewHash, mHash[2] ? decodeURIComponent(mHash[2]) : undefined);
-    else await show('dashboard');
+    if (dariLogin) TRANSISI_RENDER_AWAL_V257 = true; // v2.57 failsafe tidak memudar ke skeleton
+    try {
+      if (viewHash) await show(viewHash, mHash[2] ? decodeURIComponent(mHash[2]) : undefined);
+      else await show('dashboard');
+    } finally { TRANSISI_RENDER_AWAL_V257 = false; }
     // v2.45 — animasi masuk kartu (anim-in-*, maks .33+.5 dtk) dan
     // count-up angka (750ms) Beranda selesai di balik overlay
     // sebelum overlay memudar, supaya yang terbuka adalah data
@@ -11152,6 +11156,7 @@ const LOADING_MIN_V203 = 3400;
 let LOADING_HIDDEN = true; // v2.06 overlay tidak tampil sebelum login
 let LOADING_MULAI = 0, LOADING_TUNDA = null, LOADING_FAILSAFE = null;
 let LOADING_SEQ_V207 = 0; // v2.07 token fade: timer fade lama tidak menyembunyikan overlay yang baru diputar lagi
+let TRANSISI_RENDER_AWAL_V257 = false; // v2.57 tampilan awal masih render di balik overlay
 let partikelRaf = 0, partikelResize = null;
 function mulaiPartikelLoading() {
   const c = document.getElementById('loadingPartikel');
@@ -11238,6 +11243,24 @@ async function tungguTransisiMasukV245() {
       LOADING_MULAI + 4300);
     const sisa = target - siap;
     if (sisa > 0) await new Promise(r => setTimeout(r, sisa));
+    // v2.57 — sumber kedip tersisa sesudah fade: lencana sidebar
+    // yang tiba belakangan, foto avatar/logo shell yang baru
+    // termuat, dan font yang berganti. Semuanya ditunggu di balik
+    // overlay, dibatasi sisa sampai mulai+4,3 dtk (tidak menahan).
+    const batasV257 = Math.max(0, LOADING_MULAI + 4300 - Date.now());
+    if (batasV257 > 0) {
+      const tungguV257 = [];
+      if (window.__badgeJanjiV257) tungguV257.push(window.__badgeJanjiV257);
+      if (document.fonts && document.fonts.ready) tungguV257.push(document.fonts.ready);
+      try {
+        document.querySelectorAll('#appShell img').forEach(img => {
+          if (img.decode) tungguV257.push(img.decode().catch(() => {}));
+        });
+      } catch (e) { /* gambar gagal tidak menahan */ }
+      if (tungguV257.length) await Promise.race([
+        Promise.allSettled(tungguV257),
+        new Promise(r => setTimeout(r, batasV257))]);
+    }
   } catch (e) { /* jeda gagal tidak menahan masuk aplikasi */ }
 }
 function tampilkanLoadingSetelahLoginV206() {
@@ -11279,12 +11302,13 @@ function tampilkanLoadingSetelahLoginV206() {
   if (LOADING_TUNDA) { clearTimeout(LOADING_TUNDA); LOADING_TUNDA = null; }
   if (LOADING_FAILSAFE) { clearTimeout(LOADING_FAILSAFE); LOADING_FAILSAFE = null; }
   ov.classList.remove('hide', 'gone');
+  try { document.documentElement.classList.add('transisi-masuk-v257'); } catch (e) {} // v2.57 shimmer skeleton diam selama transisi
   void ov.offsetWidth; /* reflow: animasi overlay mulai dari awal */
   // v2.07 — failsafe dipasang SEBELUM partikel: dulu urutannya
   // terbalik, jadi galat di mulaiPartikelLoading() membuat
   // failsafe tidak pernah terpasang dan overlay menahan layar
   // selamanya. Partikel kini juga dibungkus try/catch.
-  LOADING_FAILSAFE = setTimeout(hideLoadingOverlay, 5000);
+  LOADING_FAILSAFE = setTimeout(() => hideLoadingOverlay(false, true), 5000); // v2.57 failsafe bertanda
   try { mulaiPartikelLoading(); } catch (e) { /* partikel gagal: overlay tetap tampil + failsafe jalan */ }
 }
 // v2.04 — putar (ulang) urutan masuk shell auth (login/ganti
@@ -11362,7 +11386,18 @@ function putarUlangAnimasiLoginBootV212() {
 // memudar 650ms di atas aplikasi yang sudah siap. paksa=true
 // (sesi berakhir selagi overlay tampil) hilang seketika tanpa
 // minimum/fade supaya login tidak tertindih.
-function hideLoadingOverlay(paksa) {
+function hideLoadingOverlay(paksa, dariFailsafeV257) {
+  // v2.57 — akar kedip tersisa: failsafe 5 dtk yang jatuh selagi
+  // tampilan awal masih render memudar membuka skeleton, lalu
+  // skeleton diganti data (blink dua tahap di perangkat lambat/
+  // tunnel). Failsafe kini menunda pelepasannya selama render
+  // awal berjalan, dengan batas keras mulai+10 dtk supaya overlay
+  // tidak pernah menahan aplikasi selamanya.
+  if (dariFailsafeV257 && !paksa && TRANSISI_RENDER_AWAL_V257
+      && LOADING_MULAI && Date.now() - LOADING_MULAI < 10000) {
+    LOADING_FAILSAFE = setTimeout(() => hideLoadingOverlay(false, true), 500);
+    return;
+  }
   // v2.09 — overlay yang terlihat di DOM selalu bisa dilepas
   // walau bendera mengira sudah hilang (tak sinkron sesudah
   // penjaga inline/bfcache); yang benar-benar hilang = diam.
@@ -11407,13 +11442,29 @@ function hideLoadingOverlay(paksa) {
     try { ov.hidden = true; if (ov.style) ov.style.display = 'none'; } catch (e) {}
     if (ov.parentNode) ov.parentNode.removeChild(ov);
     tandaiMasukEksplisitV211(false); // v2.11 overlay selesai: penjaga aktif lagi
+    try { document.documentElement.classList.remove('transisi-masuk-v257'); } catch (e) {} // v2.57
   };
   if (paksa) { buangOverlayV210(); return; }
   ov.classList.add('hide');
   // v2.07 — timer fade bertoken: bila overlay diputar lagi
   // dalam 650ms (login ulang cepat), fade lama tidak
   // membuang overlay baru di tengah jalan.
-  setTimeout(() => { if (seqFadeV207 === LOADING_SEQ_V207) buangOverlayV210(); }, 700); // v2.53 sesudah transisi .65 dtk selesai, sekali buang
+  // v2.57 — overlay dibuang saat fade benar-benar selesai
+  // (transitionend opacity), bukan timer tetap 700ms yang bisa
+  // memotong fade di frame lambat (sentakan/kedip di akhir fade).
+  // Timer 900ms hanya cadangan bila transitionend tidak datang.
+  let sudahBuangV257 = false;
+  const buangSekaliV257 = () => {
+    if (sudahBuangV257 || seqFadeV207 !== LOADING_SEQ_V207) return;
+    sudahBuangV257 = true; buangOverlayV210();
+  };
+  try {
+    ov.addEventListener('transitionend', (ev) => {
+      if (ev && ev.propertyName && ev.propertyName !== 'opacity') return;
+      buangSekaliV257();
+    }, { once: true });
+  } catch (e) { /* cadangan timer di bawah */ }
+  setTimeout(buangSekaliV257, 900);
 }
 /* ---------- v1.90 — pan gedung login layout v8 ----------
    Persis preview v8: foto gedung (1374x656) full layar, sapuan

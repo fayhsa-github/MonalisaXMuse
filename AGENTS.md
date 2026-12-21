@@ -787,6 +787,17 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   di awal fade. Animasi logo/teks/bilah overlay dibekukan
   selagi fade .65 dtk, overlay dibuang sekali sesudahnya
   membuka Beranda yang sudah diam. Logo sidebar di-preload.
+- **Beranda tampil sekali sudah diam (v2.57, Fayhsa: blink/flick
+  loading setelah masuk dashboard masih ada)**: failsafe 5 dtk
+  tidak memudar membuka skeleton selagi tampilan awal masih
+  render — pelepasannya ditunda selama render awal berjalan
+  dengan batas keras mulai+10 dtk (overlay tidak pernah menahan
+  selamanya). Jeda tenang transisi juga menunggu lencana
+  sidebar, font, dan gambar shell (logo/avatar) selesai di
+  balik overlay (dibatasi mulai+4,3 dtk). Overlay dibuang saat
+  fade benar-benar selesai (transitionend opacity, cadangan
+  900ms), bukan timer tetap yang memotong fade di frame lambat.
+  Shimmer skeleton diam selama transisi masuk.
 - **Satu form login, masuk halus (v2.46, Fayhsa: form seperti
   muncul dua kali + buat yang halus)**: tepat satu #loginView/
   kartu/#formLogin/tombol Masuk sejak cat pertama — duplikat
