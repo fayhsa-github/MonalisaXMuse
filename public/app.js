@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.59';
+const APP_VERSION = 'v2.60';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -1470,7 +1470,7 @@ function renderProfilModal() {
       <div id="profilKontakMsg"></div>
       <div style="margin-top:10px"><button type="submit" class="primary">Simpan Data Kontak</button></div>
     </form>
-    <div class="divider"></div>
+    ${m.peran === 'ADMIN_TU' ? '' : `<div class="divider"></div>
     <h3>Spesimen Tanda Tangan</h3>
     <p class="muted small">Gambar tanda tangan Anda sekali di sini — spesimen ini yang tertempel di posisi tanda tangan Anda pada dokumen Monalisa (antara lain Berita Acara &amp; rekap absensi Sidang TPP, Orientasi &amp; Kartu Pembimbingan, surat tugas, dan laporan cetak), jadi tidak perlu tanda tangan ulang di tiap dokumen/sidang. Hanya Anda yang bisa membuat, mengganti, dan menghapus spesimen Anda.</p>
     ${m.spesimen_ttd_url ? `<div class="spesimen-preview"><img src="${esc(m.spesimen_ttd_url)}" alt="Spesimen tanda tangan ${esc(m.nama || 'saya')}"></div>
@@ -1483,7 +1483,7 @@ function renderProfilModal() {
       <button type="button" class="primary sm" id="spesimenSimpanBtn" onclick="simpanSpesimenTtd()">Simpan Spesimen</button>
       ${m.spesimen_ttd_url ? '<button type="button" class="ghost sm" onclick="hapusSpesimenTtd()">Hapus Spesimen</button>' : ''}
       <span class="muted small">Gambar dengan jari/mouse di kotak putih di atas.</span>
-    </p>
+    </p>`}
     <div class="divider"></div>
     <h3>Ganti Password</h3>
     <form id="profilPwForm" onsubmit="event.preventDefault(); submitProfilPw();">
@@ -2482,7 +2482,10 @@ async function start(dariLogin) {
   $('#userInfo').textContent = ME.nama;
   $('#userRole').textContent = (ME.peran === 'PK' ? (ME.jabatan_fungsional_label || ME.peran_label) : (['KASI','KASUBSI_REGISTRASI','KASUBSI_BIMKEMAS','KASUBSI_BIMKER'].includes(ME.peran) ? ME.peran_label : ME.peran_label + ' • ' + seksiLabel(ME.seksi)))
     + (tugasTambahanLabel(ME) ? ' • Tugas tambahan: ' + tugasTambahanLabel(ME) : '');
-  $('#topUser').textContent = ME.nama;
+  $('#topUser').textContent = ME.nama; // v2.60 label nama badge kanan atas
+  $('#topUser').title = ME.nama || '';
+  const chipUserV260 = document.getElementById('userChipBtn');
+  if (chipUserV260) chipUserV260.setAttribute('aria-label', 'Menu pengguna ' + (ME.nama || ''));
   pasangAvatarSaya(); // v1.64 foto profil / inisial di sidebar + topbar
   // v1.7 — matriks hak akses dimuat dulu supaya menu dirender sesuai hak user.
   // v1.10 — fungsi tugas yang dipegang ikut dimuat (chip "Fungsi saya").

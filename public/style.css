@@ -906,6 +906,9 @@ html[data-tema="terang"] .auth-v8 .kartu:hover{box-shadow:0 24px 60px rgba(8,20,
 .user-chip:hover{background:var(--canvas-soft)}
 .user-chip:focus-visible{outline:none;border-color:var(--dd-fokus-garis);box-shadow:var(--dd-fokus-ring)}
 .user-chip .chip-caret{flex:none}
+/* v2.60 label nama user di badge kanan atas: terbaca, nama panjang elipsis */
+.user-chip{min-width:0;max-width:min(320px,46vw)}
+.user-chip #topUser{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 /* v1.22 — dropdown badge user (09:12 WIB): menu Profil/Logout di bawah chip, rata kanan. */
 .user-menu{position:relative}
 .user-dropdown{position:absolute;right:0;top:calc(100% + var(--dd-list-jarak));min-width:180px;max-width:calc(100vw - 24px);background:var(--dd-list-bg);border:1px solid var(--dd-list-garis);border-radius:var(--dd-list-radius);box-shadow:var(--dd-list-shadow);padding:var(--dd-list-pad);z-index:60}
@@ -1195,7 +1198,7 @@ td.actions .btn-row{flex-wrap:nowrap;justify-content:flex-end}
      judul dipotong elipsis — topbar tidak lagi melebar/meninggi. */
   .topbar{padding:10px 12px;gap:10px}
   .topbar .sub{display:none}
-  .topbar #topUser{display:none}
+  .topbar #topUser{display:block;max-width:96px;font-size:12.5px} /* v2.60 nama tetap tampil ringkas di HP */
   .topbar h1{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .topbar>div{min-width:0}
   /* v1.19 — stepper melipat 2 baris di HP (7 tahap tidak muat 1 baris);

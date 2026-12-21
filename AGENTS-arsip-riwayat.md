@@ -8193,6 +8193,18 @@ tanpa build step; npm install sekali sesudah pull di tiap
 instance, server tetap jalan tanpa sharp dengan kompresi
 dilewati + peringatan log). Uji test-v259.
 
+## Definisi v2.60 — Label nama badge user + Admin tanpa spesimen
+Fayhsa 21 Des 2026: badge user sebelah kanan belum ada label
+namanya; Admin tidak usah ada spesimen tanda tangan di profil.
+Nama user tampil di sebelah avatar kanan atas (topbar),
+terbaca, nama panjang elipsis dengan title nama utuh dan
+aria-label menu pengguna bernama; layar sempit (HP) nama
+tetap tampil ringkas maks 96px, tidak lagi disembunyikan CSS
+(aturan lama v1.19). Bagian Spesimen Tanda Tangan di Profil
+Saya disembunyikan untuk ADMIN_TU saja; peran lain tetap
+melihat dan memakai spesimen seperti sebelumnya. Uji
+test-v260.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

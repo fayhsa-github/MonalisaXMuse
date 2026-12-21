@@ -105,7 +105,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION = v2.41 tepat satu',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.59';"));
+  && app.includes("const APP_VERSION = 'v2.60';"));
 cek('definisi v2.41 di arsip sesudah v2.40, sebelum Sebelum push',
   arsip.indexOf('## Definisi v2.41') > arsip.indexOf('## Definisi v2.40')
   && arsip.indexOf('## Definisi v2.41') < arsip.indexOf('## Sebelum push'));
@@ -242,7 +242,7 @@ try {
     const rApp = await fetch(`${sv.base}/app.js?v=${capApp[1]}`);
     const teksApp = await rApp.text();
     cek('app.js ber-cap tersaji v2.41 + form surat perintah baru',
-      teksApp.includes("const APP_VERSION = 'v2.59';")
+      teksApp.includes("const APP_VERSION = 'v2.60';")
       && teksApp.includes('spJenisHint')
       && teksApp.includes('Tidak ada tugas Penelitian Kemasyarakatan yang berjalan'));
     cek('app.js no-store', /no-store/.test(rApp.headers.get('cache-control') || ''));

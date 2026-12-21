@@ -99,7 +99,7 @@ async function api(base, cookie, method, url, body) {
 
 
 console.log('== Referensi klasifikasi resmi ==');
-cek('APP_VERSION v2.44', app.includes("const APP_VERSION = 'v2.59';"));
+cek('APP_VERSION v2.44', app.includes("const APP_VERSION = 'v2.60';"));
 cek('definisi v2.44 di arsip', arsip.includes('## Definisi v2.44'));
 cek('aturan hidup v2.44 di AGENTS', agents.includes('v2.44') && agents.includes('387'));
 cek('387 kode klasifikasi', ref.length === 387, String(ref.length));

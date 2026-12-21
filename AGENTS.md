@@ -460,7 +460,13 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   caseload/tugas Litmas/Pendampingan/Pembimbingan atau Bagian
   Registrasi/Admin TU, ditegakkan server);
   kontak, dan spesimen tanda tangan canvas transparan; nama/
-  NIP/role/jabatan Admin TU. Spesimen tertempel di posisi tanda
+  NIP/role/jabatan Admin TU. **Admin tanpa spesimen (v2.60,
+  Fayhsa)**: bagian Spesimen Tanda Tangan tidak tampil di
+  Profil Saya ADMIN_TU; peran lain tetap. **Label nama badge
+  user (v2.60)**: nama user tampil di sebelah avatar kanan
+  atas (topbar), terbaca, nama panjang elipsis + title nama
+  utuh, layar sempit tetap tampil ringkas (tidak
+  disembunyikan). Spesimen tertempel di posisi tanda
   tangan PK pada dokumen hasil Monalisa; absensi Sidang TPP
   tanpa canvas per sidang untuk yang sudah berspesimen.
   Canvas spesimen (dan seret crop foto) TIDAK BOLEH membuat

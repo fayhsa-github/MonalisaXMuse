@@ -24,7 +24,7 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('versi v2.58', app.includes("const APP_VERSION = 'v2.59';"));
+cek('versi v2.58', app.includes("const APP_VERSION = 'v2.60';"));
 cek('definisi v2.58 di arsip + aturan hidup AGENTS',
   /Definisi v2\.56/.test(arsip) && agents.includes('Tingkat keamanan Surat Keluar (v2.58'));
 cek('server: SR/R/T/B + bawaan T kode PK. + tersimpan',
@@ -70,7 +70,7 @@ try {
   for (let i = 0; i < 60 && !halaman; i++) {
     try { halaman = await (await fetch(base + '/')).text(); } catch { await tidur(400); }
   }
-  cek('sandbox login tersaji kaki v2.58', halaman.includes('>v2.59<'), log.slice(-300));
+  cek('sandbox login tersaji kaki v2.58', halaman.includes('>v2.60<'), log.slice(-300));
   let login = await api(null, 'POST', '/api/login', { username: 'admin', password: 'admin123' });
   if (!login.ok) login = await api(null, 'POST', '/api/login', { username: 'admin', password: 'admin123X1' });
   if (login.ok && login.json.user && login.json.user.must_change_password) {

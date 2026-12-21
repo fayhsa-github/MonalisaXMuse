@@ -125,7 +125,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION = v2.58 tepat satu',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.59';"));
+  && app.includes("const APP_VERSION = 'v2.60';"));
 cek('definisi v2.58 di arsip sesudah v2.57',
   arsip.indexOf('## Definisi v2.58') > arsip.indexOf('## Definisi v2.57'));
 cek('aturan hidup alur otomatis v2.58',
