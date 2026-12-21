@@ -2820,3 +2820,30 @@ html[data-tema="gelap"] .peta-sorot-cahaya-v268{filter:drop-shadow(0 0 6px rgba(
   .peta-sorot-cahaya-v268{display:none!important}
   .peta-wilayah-sorot-v268{filter:none}
 }
+
+/* v2.69 — Asesmen PK (RRI/Kriminogenik/ISPN): form ringan di HP,
+   ringkasan skor menempel, modal tanda tangan klien layar penuh
+   bersih dari hasil asesmen. Cetak dokumen A4 dari server. */
+.asesmen-identitas{display:flex;gap:14px;align-items:flex-start;margin-bottom:10px}
+.asesmen-foto{width:84px;height:112px;object-fit:cover;border-radius:10px;border:1px solid var(--line);flex:none}
+.asesmen-foto-kosong{display:flex;align-items:center;justify-content:center;text-align:center;color:var(--muted);font-size:12px;background:var(--canvas-soft)}
+.asesmen-ringkasan{position:sticky;top:0;z-index:2;background:var(--card);border:1px solid var(--line);border-left:4px solid #C9A227;border-radius:10px;padding:9px 12px;margin:12px 0;font-size:13.5px}
+.asesmen-q{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0}
+.asesmen-q-teks{margin-bottom:8px;line-height:1.45}
+.asesmen-opts{display:flex;flex-wrap:wrap;gap:8px}
+.asesmen-opt{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:999px;padding:7px 12px;cursor:pointer;min-height:38px}
+.asesmen-opt:has(input:checked){border-color:#C9A227;background:rgba(201,162,39,.14);font-weight:600}
+.asesmen-opt input{accent-color:#0B1F3A;width:18px;height:18px}
+.ttd-klien-overlay{position:fixed;inset:0;z-index:400;background:#fff;color:#0B1F3A;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+.ttd-klien-kartu{width:min(680px,100%);background:#fff}
+.ttd-klien-kartu h2{margin-top:0}
+.ttd-klien-canvas{width:100%;height:min(46vh,340px);border:1.5px dashed #0B1F3A;border-radius:12px;background:#fff;touch-action:none;display:block}
+@media (max-width:640px){
+  .asesmen-identitas{flex-direction:row}
+  .asesmen-foto{width:66px;height:88px}
+  .asesmen-opt{flex:1 1 42%;justify-content:center}
+  .ttd-klien-overlay{align-items:flex-start}
+}
+@media print{
+  .ttd-klien-overlay{display:none!important}
+}

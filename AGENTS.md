@@ -970,6 +970,31 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   geser tetap menghentikan rotasi seketika. Reduced-motion
   tanpa bouncing, tanpa animasi garis, dan garis cahaya
   statis tanpa aliran; cetak tanpa tooltip/sorotan.
+- **Asesmen PK (v2.69, Fayhsa 22 Des 2026: "Ok di pasang di
+  monalisa ya")**: form RRI + Kebutuhan Kriminogenik + ISPN
+  persis blanko Litmas PB 2026 + master ISPN (rumus penormaan
+  dan nilai tindak pidana dari master, contoh kosong nilai
+  final 36,86 MINIMUM). Pintu masuk tab Asesmen Profil 360 +
+  tab Asesmen Langkah Tugas; klien dari data registrasi
+  (identitas otomatis), asesmen dipilih untuk layanan klien
+  yang terdaftar (episode kedudukan) dan riwayatnya menempel
+  layanan itu tidak ditimpa. Hanya PK caseload mengisi
+  (server), pejabat membaca sesuai scope. Skor dihitung
+  server dari jawaban (`lib/asesmen-v269.js` satu sumber
+  definisi). Risiko klien satu sumber turunan asesmen lengkap
+  terakhir: utama kategori RRI, cadangan rekomendasi ISPN
+  bila RRI belum lengkap; badge Rendah/Sedang/Tinggi (Sangat
+  Tinggi/Super Maksimum masuk Tinggi, rincian asli tetap di
+  Profil 360 + dokumen); tanpa asesmen lengkap nilai lama
+  utuh, data lama tidak diubah massal. Foto klien satu sumber
+  Profil 360 dua arah (ganti dari form = ganti foto profil,
+  crop geser/zoom existing), spesimen TTD PK Profil Saya
+  tertempel posisi Petugas Asesmen, tanda tangan klien modal
+  layar penuh hanya nama + pernyataan + canvas (skor tidak
+  terlihat) tertempel posisi klien. Dokumen hasil A4 berkop
+  logo Kemenimipas asli (`public/logo-kemenimipas.png` aset
+  biner kirim terpisah seperti foto gedung, fallback kop teks
+  rapi), warna tabel konsisten, RAHASIA, pratinjau modal dulu.
 - **Skeleton tidak abadi (v2.48, Fayhsa: skeleton Data
   Perbaikan di atas "Baris impor manual" jalan terus saat
   pertama dimuat)**: skeleton hanya untuk data yang benar-benar

@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.68';
+const APP_VERSION = 'v2.69';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -4888,12 +4888,12 @@ function muatSectionProfil360V206(id) {
   loadTahapSection(id);
   loadAlurTimelineSection(id);
 }
-function setProfileTab(tab) { CUR_TAB = tab; renderProfile(); if (tab === 'ringkasan' && CUR_KLIEN) muatSectionProfil360V206(CUR_KLIEN.id); }
+function setProfileTab(tab) { CUR_TAB = tab; renderProfile(); if (tab === 'ringkasan' && CUR_KLIEN) muatSectionProfil360V206(CUR_KLIEN.id); if (tab === 'asesmen' && CUR_KLIEN) loadAsesmenSection(CUR_KLIEN.id); }
 function renderProfile() {
   const k = CUR_KLIEN, v = $('#appView'); if (!k) return;
   const ks = (k.kerja_sosial || [])[0];
   const ksPct = ks && ks.total_jam ? Math.round(ks.jam_selesai / ks.total_jam * 100) : 0;
-  const tabs = [['ringkasan', 'Ringkasan'], ['litmas', 'Litmas'], ['pendampingan', 'Pendampingan Anak'], ['jadwal', 'Jadwal & Bimbingan'], ['dokumen', 'Dokumen'], ['timeline', 'Timeline']];
+  const tabs = [['ringkasan', 'Ringkasan'], ['litmas', 'Litmas'], ['pendampingan', 'Pendampingan Anak'], ['jadwal', 'Jadwal & Bimbingan'], ['asesmen', 'Asesmen'], ['dokumen', 'Dokumen'], ['timeline', 'Timeline']];
   v.innerHTML = `
   <div class="card anim-in-1">
     <div class="profile-head">
@@ -5124,6 +5124,7 @@ async function kirimPengingatWajlap(kid) {
   }
 }
 function tabBodyHTML(k, ks, ksPct) {
+  if (CUR_TAB === 'asesmen') return '<div id="asesmenSection"><p class="muted small">Memuat asesmen…</p></div>'; // v2.69
   if (CUR_TAB === 'ringkasan') {
     // v1.96 — Ringkasan clean: info penting saja, field kosong tidak
     // ditampilkan (bukan deretan '-'), tidak ada blok dobel (Data
@@ -11186,7 +11187,7 @@ async function openLangkahTugasModal(id) {
       ${checklistTugasHTML(t)}
       ${alurBaruModal ? '' : `<p class="hint">Unggah foto + surat Srikandi di sini.</p>`}
       <div class="modal-tabs-wrap">
-      ${modalTabsHTML(alurBaruModal ? [['tabLangkahBukti', '1. Bukti'], ['tabLangkahDraft', '2. Draft & Anev'], ['tabLangkahHasil', '3. Hasil/Penggalian (opsional)']] : [['tabLangkahBukti', '1. Bukti'], ['tabLangkahHasil', '2. Hasil/Penggalian (opsional)']], (alurBaruModal && pel.foto && pel.surat_srikandi && !pel.laporan_draft) ? 'tabLangkahDraft' : 'tabLangkahBukti')}
+      ${modalTabsHTML(alurBaruModal ? [['tabLangkahBukti', '1. Bukti'], ['tabLangkahDraft', '2. Draft & Anev'], ['tabLangkahHasil', '3. Hasil/Penggalian (opsional)'], ['tabLangkahAsesmen', '4. Asesmen']] : [['tabLangkahBukti', '1. Bukti'], ['tabLangkahHasil', '2. Hasil/Penggalian (opsional)'], ['tabLangkahAsesmen', '3. Asesmen']], (alurBaruModal && pel.foto && pel.surat_srikandi && !pel.laporan_draft) ? 'tabLangkahDraft' : 'tabLangkahBukti')}
       <div class="modal-tab-panel${alurBaruModal && pel.foto && pel.surat_srikandi && !pel.laporan_draft ? ' hidden' : ''}" id="tabLangkahBukti">
       <div class="section-label">Foto pelaksanaan + surat tugas Srikandi</div>
       <label>Foto pelaksanaan tugas (JPG/PNG, maks 10MB)${pel.foto ? ` — sudah ada ✓ ${tombolPreviewHTML(pel.foto.download_url, '⬇ Unduh', 'Foto Pelaksanaan Tugas', 'linklike')}` : ''}</label>
@@ -11210,6 +11211,12 @@ async function openLangkahTugasModal(id) {
       </div>` : ''}
       <div class="modal-tab-panel hidden" id="tabLangkahHasil">
       ${hasilPenggalianFormHTML(t)}
+      </div>
+      <div class="modal-tab-panel hidden" id="tabLangkahAsesmen">
+        <div class="section-label">Asesmen RRI • Kebutuhan Kriminogenik • ISPN</div>
+        <p class="hint">Asesmen untuk layanan terdaftar klien ini; skor/kategori otomatis dan risiko klien terintegrasi dari hasil asesmen lengkap.</p>
+        <div class="btn-row"><button class="primary" onclick="openAsesmenModal(${t.klien_id}, null, {kedudukan_id: ${t.kedudukan_id || 'null'}, litmas_id: ${t.litmas_id || 'null'}, tugas_id: ${t.id}})">Buka Form Asesmen</button>
+        <button class="ghost" onclick="closeModal(); show('profil', ${t.klien_id}); setTimeout(() => setProfileTab('asesmen'), 350)">Riwayat Asesmen di Profil 360</button></div>
       </div>
       </div>
     </div>`,
@@ -14841,3 +14848,369 @@ if (typeof document !== 'undefined' && document.body) {
   document.addEventListener('click', e => { if (!e.target.closest('.ss-wrap')) ssTutupSemua(null); });
   jadwalkanRapikanUI();
 }
+
+
+// ---------- v2.69 — Asesmen PK (RRI, Kebutuhan Kriminogenik, ISPN) ----------
+// Pintu masuk satu: tab Asesmen di Profil Klien 360 + tab Asesmen
+// di Langkah Tugas (Tugas Saya). Klien dari data registrasi
+// (identitas otomatis), asesmen dipilih untuk layanan terdaftar,
+// skor tampil langsung dan dihitung ulang server saat simpan.
+// Foto klien satu sumber Profil 360; spesimen PK dari Profil
+// Saya; tanda tangan klien modal layar penuh tanpa skor.
+let ASESMEN_DEF = null;
+let ASESMEN_FORM = null;
+async function asesmenDefinisiV269() {
+  if (!ASESMEN_DEF) ASESMEN_DEF = await api('/api/asesmen/definisi');
+  return ASESMEN_DEF;
+}
+function asesmenHitungUI(def, j) {
+  const kategori = (ranges, skor) => {
+    for (const [batas, kat] of ranges) if (skor <= batas) return kat;
+    return ranges[ranges.length - 1][1];
+  };
+  const rriTotal = def.rriA.reduce((s, it, i) => s + (j.rriA[i] == null ? 0 : it.opts[j.rriA[i]][1]), 0);
+  const rriTerj = j.rriA.filter(v => v != null).length;
+  let pos = 0, krimTotal = 0, krimTerj = 0;
+  const perFaktor = def.krimGroups.map(g => {
+    let total = 0, terj = 0;
+    g.qs.forEach(q => { const v = j.krim[pos++]; if (v != null) { total += q.opts[v][1]; terj++; } });
+    krimTotal += total; krimTerj += terj;
+    return { total, terj, kategori: terj === g.qs.length ? kategori(g.ranges, total) : null };
+  });
+  const dims = def.ispnDims.map((dm, di) => {
+    const mulai = def.ispnDims.slice(0, di).reduce((s, x) => s + x.items.length, 0);
+    const total = dm.items.reduce((s, _, i) => s + (j.ispn[mulai + i] === 1 ? 1 : 0), 0);
+    return { total, penormaan: total * 0.25 };
+  });
+  const ispnTerj = j.ispn.filter(v => v != null).length;
+  const totalDim = ((dims.reduce((s, x) => s + x.penormaan, 0) - 4.17) / 5.13) * 0.5;
+  const totalLama = (((j.lamaPidanaBulan ?? 0) - 68) / 43) * 0.15;
+  const totalSisa = (((j.sisaPidanaBulan ?? 0) - 35) / 53) * 0.2;
+  const tpMap = new Map(def.ispnTindakPidana);
+  const totalTp = ((j.ispnTp.reduce((s, v) => s + (v && tpMap.has(v) ? tpMap.get(v) : 0), 0) - 0.79) / 0.22) * 0.15;
+  const nilaiFinal = (totalDim + totalLama + totalSisa + totalTp) * 10 + 50;
+  const rekomendasi = nilaiFinal <= 44.67 ? 'MINIMUM' : nilaiFinal <= 56.41 ? 'MEDIUM'
+    : nilaiFinal <= 76.98 ? 'MAKSIMUM' : 'SUPER MAKSIMUM';
+  return {
+    rri: { total: rriTotal, terjawab: rriTerj, lengkap: rriTerj === def.rriA.length,
+      kategori: rriTerj === def.rriA.length
+        ? kategori([[6, 'RENDAH'], [11, 'SEDANG'], [15, 'TINGGI'], [999, 'SANGAT TINGGI']], rriTotal) : null },
+    krim: { perFaktor, total: krimTotal, terjawab: krimTerj, lengkap: krimTerj === 30,
+      kategori: krimTerj === 30
+        ? kategori([[10, 'RENDAH'], [22, 'SEDANG'], [29, 'TINGGI'], [999, 'SANGAT TINGGI']], krimTotal) : null },
+    ispn: { dims, terjawab: ispnTerj, lengkap: ispnTerj === 31, nilaiFinal, rekomendasi },
+  };
+}
+async function loadAsesmenSection(kid) {
+  const el = document.getElementById('asesmenSection');
+  if (!el) return;
+  try {
+    const d = await api('/api/klien/' + kid + '/asesmen');
+    const baris = (d.daftar || []).map(a => `<div class="list-row">
+      <div class="grow"><b>Asesmen ${fmtTgl(a.tgl_pelaksanaan || a.created_at)}</b>
+      ${a.risiko_detail ? `<span class="badge ${a.risiko_badge === 'Tinggi' ? 'danger' : a.risiko_badge === 'Sedang' ? 'warn' : ''}">${esc(a.risiko_detail)}</span>` : '<span class="badge slate">Belum lengkap</span>'}
+      <div class="meta">Layanan: ${esc(((d.layanan || []).find(l => String(l.id) === String(a.kedudukan_id)) || {}).label || a.kedudukan_id)}
+      • Petugas: ${esc(a.petugas_nama || '-')} • Tanda tangan klien: ${a.ada_ttd_klien ? 'sudah ✓' : 'belum'}</div></div>
+      <div class="btn-row">
+        <button class="ghost sm" onclick="openAsesmenModal(${kid}, ${a.id})">${d.boleh_isi ? 'Buka / Ubah' : 'Lihat'}</button>
+        ${tombolPreviewHTML('/api/asesmen/' + a.id + '/dokumen?instrumen=semua', '🖨 Dokumen A4', 'Dokumen Asesmen', 'ghost sm', 'asesmen-' + a.id + '.html')}
+      </div></div>`).join('');
+    el.innerHTML = `<div class="section-label">Asesmen RRI • Kebutuhan Kriminogenik • ISPN</div>
+      <p class="hint">Asesmen menempel pada layanan klien yang terdaftar; risiko klien terintegrasi otomatis dari asesmen lengkap terakhir (utama RRI, cadangan ISPN).</p>
+      ${d.boleh_isi ? `<div class="btn-row noprint"><button class="primary sm" onclick="openAsesmenModal(${kid}, null)">+ Asesmen Baru</button></div>` : ''}
+      ${baris || emptyState('📋', 'Belum ada asesmen', 'Asesmen RRI, Kebutuhan Kriminogenik, dan ISPN untuk layanan terdaftar akan tampil di sini.')}`;
+  } catch (e) {
+    el.innerHTML = `<p class="muted small">Asesmen gagal dimuat: ${esc(e.message)}</p>`;
+  }
+}
+function asesmenSoalHTML(prefix, items, jawaban, berSkor) {
+  return items.map((it, i) => {
+    const q = typeof it === 'string' ? it : it.q;
+    const opts = typeof it === 'string' ? [['Ya', 1], ['Tidak', 0]] : it.opts;
+    const nama = prefix + i;
+    return `<div class="asesmen-q"><div class="asesmen-q-teks"><b>${esc(it.n || (i + 1))}.</b> ${esc(q)}</div>
+      <div class="asesmen-opts">${opts.map((o, oi) => {
+        const nilai = typeof it === 'string' ? o[1] : oi;
+        const terpilih = typeof it === 'string' ? jawaban[i] === o[1] : jawaban[i] === oi;
+        return `<label class="asesmen-opt"><input type="radio" name="${nama}" value="${nilai}"
+          ${terpilih ? 'checked' : ''} onchange="asesmenJawab('${prefix}', ${i}, this.value)">
+          <span>${esc(o[0])}${berSkor ? ` <span class="muted small">skor ${o[1]}</span>` : ''}</span></label>`;
+      }).join('')}</div></div>`;
+  }).join('');
+}
+function asesmenJawab(prefix, i, nilai) {
+  if (!ASESMEN_FORM) return;
+  ASESMEN_FORM.jawaban[prefix][i] = Number(nilai);
+  asesmenSegarkanRingkasan();
+}
+function asesmenSegarkanRingkasan() {
+  const el = document.getElementById('asesmenRingkasan');
+  if (!el || !ASESMEN_FORM || !ASESMEN_DEF) return;
+  const h = asesmenHitungUI(ASESMEN_DEF, ASESMEN_FORM.jawaban);
+  const angka = n => n.toFixed(2).replace('.', ',');
+  el.innerHTML = `<b>RRI:</b> ${h.rri.total} (${h.rri.terjawab}/10) ${h.rri.kategori ? '• ' + h.rri.kategori : ''}
+    &nbsp; <b>Kriminogenik:</b> ${h.krim.total} (${h.krim.terjawab}/30) ${h.krim.kategori ? '• ' + h.krim.kategori : ''}
+    &nbsp; <b>ISPN:</b> ${angka(h.ispn.nilaiFinal)} • ${h.ispn.rekomendasi} (${h.ispn.terjawab}/31)`;
+}
+async function openAsesmenModal(kid, asesmenId, konteks) {
+  konteks = konteks || {};
+  try {
+    const [def, d] = await Promise.all([
+      asesmenDefinisiV269(), api('/api/klien/' + kid + '/asesmen')]);
+    const lama = asesmenId ? (d.daftar || []).find(a => String(a.id) === String(asesmenId)) : null;
+    const j0 = (lama && lama.jawaban) || {};
+    const isi = (arr, n) => Array.from({ length: n }, (_, i) => (Array.isArray(arr) && arr[i] !== undefined ? arr[i] : null));
+    ASESMEN_FORM = {
+      kid, id: lama ? lama.id : null,
+      kedudukan_id: lama ? lama.kedudukan_id : (konteks.kedudukan_id || ''),
+      litmas_id: konteks.litmas_id || (lama && lama.litmas_id) || null,
+      tugas_id: konteks.tugas_id || (lama && lama.tugas_id) || null,
+      jawaban: {
+        rriA: isi(j0.rriA, 10), rriB: isi(j0.rriB, 4), rriC: isi(j0.rriC, 3), rriD: isi(j0.rriD, 3),
+        krim: isi(j0.krim, 30), krimB1: isi(j0.krimB1, 9), krimB2: isi(j0.krimB2, 9),
+        ispn: isi(j0.ispn, 31), ispnTp: isi(j0.ispnTp, 4),
+        lamaPidanaBulan: j0.lamaPidanaBulan ?? null, sisaPidanaBulan: j0.sisaPidanaBulan ?? null,
+      },
+      demografi: (lama && lama.demografi) || {},
+      adaTtd: !!(lama && lama.ada_ttd_klien),
+    };
+    const k = d.klien;
+    const demo = ASESMEN_FORM.demografi;
+    const fieldDemo = (id, label, nilai) => `<label>${label}</label>
+      <input id="asDemo_${id}" value="${esc(nilai || '')}">`;
+    let posKrim = 0;
+    const krimHTML = def.krimGroups.map(g => {
+      const mulai = posKrim; posKrim += g.qs.length;
+      return `<div class="section-label">${esc(g.title)}</div>`
+        + asesmenSoalHTML('krim', g.qs.map((q, i) => ({ ...q, _i: mulai + i })),
+          ASESMEN_FORM.jawaban.krim.slice(mulai, mulai + g.qs.length), true)
+          .replaceAll("asesmenJawab('krim', ", "asesmenJawabKrim(" + mulai + ", ");
+    }).join('');
+    let posIspn = 0;
+    const ispnHTML = def.ispnDims.map((dm, di) => {
+      const mulai = posIspn; posIspn += dm.items.length;
+      return `<div class="section-label">${esc(dm.title)}</div>`
+        + asesmenSoalHTML('ispn', dm.items,
+          ASESMEN_FORM.jawaban.ispn.slice(mulai, mulai + dm.items.length), false)
+          .replaceAll("asesmenJawab('ispn', ", "asesmenJawabIspn(" + mulai + ", ")
+        + `<label>Catatan PK — ${esc(dm.short)}</label>
+           <textarea id="asCatatanDim${di}" rows="2">${esc(((demo.catatan_dimensi || [])[di]) || '')}</textarea>`;
+    }).join('');
+    openModal('Asesmen — ' + (k.nama || ''),
+      `<div class="form asesmen-form">
+        <div class="asesmen-identitas">
+          ${k.foto_url ? `<img class="asesmen-foto" src="${esc(k.foto_url)}" alt="Foto klien">`
+            : '<div class="asesmen-foto asesmen-foto-kosong">Belum ada<br>foto klien</div>'}
+          <dl class="kv">
+            <dt>Nama klien</dt><dd><b>${esc(k.nama || '')}</b></dd>
+            <dt>No. Register</dt><dd>${esc(k.no_registrasi || '')}</dd>
+            <dt>Tanggal lahir</dt><dd>${fmtTgl(k.tgl_lahir)}</dd>
+            <dt>Jenis kelamin</dt><dd>${k.jenis_kelamin === 'P' ? 'Perempuan' : k.jenis_kelamin === 'L' ? 'Laki-laki' : '-'}</dd>
+            <dt>Petugas asesmen</dt><dd>${esc(d.petugas.nama || '')}${d.petugas.ada_spesimen_ttd ? ' • spesimen TTD tertempel otomatis' : ' • belum ada spesimen TTD di Profil Saya'}</dd>
+          </dl>
+        </div>
+        ${k.boleh_upload_foto ? `<label class="ghost sm" style="cursor:pointer;display:inline-block">Ganti Foto Klien (geser &amp; zoom)<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="unggahFotoKlien(${kid}, this)"></label>
+        <p class="hint">Foto satu sumber dengan Profil Klien 360. Simpan asesmen dulu sebelum mengganti foto.</p>` : ''}
+        <label>Layanan klien yang terdaftar <span class="req">*</span></label>
+        <select id="asLayanan" ${lama ? 'disabled' : ''}>
+          <option value="">— Pilih layanan terdaftar —</option>
+          ${(d.layanan || []).map(l => `<option value="${l.id}" ${String(ASESMEN_FORM.kedudukan_id) === String(l.id) ? 'selected' : ''}>${esc(l.label)}</option>`).join('')}
+        </select>
+        ${(d.layanan || []).length ? '' : '<p class="hint">Klien ini belum punya layanan terdaftar — daftarkan dulu lewat Wizard Registrasi.</p>'}
+        <label>Tanggal pelaksanaan asesmen</label>
+        <input id="asTgl" type="date" value="${esc((lama && lama.tgl_pelaksanaan) || hariIniLokalISO())}">
+        <label>Tujuan asesmen</label>
+        <input id="asTujuan" value="${esc((lama && lama.tujuan) || '')}" placeholder="cth: Perencanaan program re-integrasi PB">
+        <label>Lokasi pelaksanaan</label>
+        <input id="asLokasi" value="${esc((lama && lama.lokasi) || '')}" placeholder="cth: Bapas Kelas I Jakarta Barat">
+        <div id="asesmenRingkasan" class="asesmen-ringkasan" role="status"></div>
+        <div class="modal-tabs-wrap">
+        ${modalTabsHTML([['tabAsRri', 'RRI'], ['tabAsKrim', 'Kriminogenik'], ['tabAsIspn', 'ISPN']], 'tabAsRri')}
+        <div class="modal-tab-panel" id="tabAsRri">
+          <p class="hint">Pedoman Penggunaan dan Penilaian Instrumen Asesmen Risiko Residivisme Indonesia dan Instrumen Asesmen Kebutuhan Kriminogenik versi 02 Tahun 2021.</p>
+          <div class="section-label">Bagian A — Faktor Risiko Utama</div>
+          ${asesmenSoalHTML('rriA', def.rriA, ASESMEN_FORM.jawaban.rriA, true)}
+          <div class="section-label">Bagian B — Faktor Risiko Tambahan (bila Bagian A RENDAH)</div>
+          ${asesmenSoalHTML('rriB', def.rriB, ASESMEN_FORM.jawaban.rriB, false)}
+          <div class="section-label">Bagian C — Khusus Perempuan</div>
+          ${asesmenSoalHTML('rriC', def.rriC, ASESMEN_FORM.jawaban.rriC, false)}
+          <div class="section-label">Bagian D — Khusus Narkotika/Obat-obatan Terlarang</div>
+          ${asesmenSoalHTML('rriD', def.rriD, ASESMEN_FORM.jawaban.rriD, false)}
+        </div>
+        <div class="modal-tab-panel hidden" id="tabAsKrim">
+          ${krimHTML}
+          <div class="section-label">Bagian B.1 — Pertimbangan Tindak Pidana Tertentu</div>
+          ${asesmenSoalHTML('krimB1', def.krimB1, ASESMEN_FORM.jawaban.krimB1, false)}
+          <div class="section-label">Bagian B.2 — Pertimbangan Lain/Faktor Kebutuhan Tambahan</div>
+          ${asesmenSoalHTML('krimB2', def.krimB2, ASESMEN_FORM.jawaban.krimB2, false)}
+        </div>
+        <div class="modal-tab-panel hidden" id="tabAsIspn">
+          <div class="section-label">Data Demografi &amp; Variabel Pidana</div>
+          ${fieldDemo('tindak_pidana', 'Tindak pidana', demo.tindak_pidana || k.pasal)}
+          ${fieldDemo('lokasi_pidana', 'Lokasi pidana', demo.lokasi_pidana || k.asal)}
+          <label>Lama pidana (bulan)</label>
+          <input id="asLamaPidana" type="number" min="0" value="${ASESMEN_FORM.jawaban.lamaPidanaBulan ?? ''}" oninput="asesmenAngka('lamaPidanaBulan', this.value)">
+          <label>Sisa pidana (bulan)</label>
+          <input id="asSisaPidana" type="number" min="0" value="${ASESMEN_FORM.jawaban.sisaPidanaBulan ?? ''}" oninput="asesmenAngka('sisaPidanaBulan', this.value)">
+          ${fieldDemo('domisili_keluarga', 'Domisili keluarga', demo.domisili_keluarga)}
+          ${fieldDemo('status_pernikahan', 'Status pernikahan', demo.status_pernikahan)}
+          ${fieldDemo('kelompok_etnis', 'Kelompok etnis yang diikuti di Lapas/Rutan', demo.kelompok_etnis)}
+          ${fieldDemo('jumlah_residivisme', 'Jumlah pengulangan tindak pidana (kali)', demo.jumlah_residivisme)}
+          ${fieldDemo('kunjungan_keluarga', 'Frekuensi kunjungan keluarga sebulan (kali)', demo.kunjungan_keluarga)}
+          ${fieldDemo('kunjungan_non_keluarga', 'Frekuensi kunjungan non keluarga sebulan (kali)', demo.kunjungan_non_keluarga)}
+          ${fieldDemo('pelanggaran_tata_tertib', 'Pelanggaran tata tertib 6 bulan terakhir', demo.pelanggaran_tata_tertib)}
+          ${fieldDemo('program_kepribadian', 'Program pembinaan/pelayanan kepribadian 6 bulan terakhir', demo.program_kepribadian)}
+          ${fieldDemo('pelatihan_kemandirian', 'Pelatihan kemandirian/keterampilan di Lapas/Rutan', demo.pelatihan_kemandirian)}
+          ${fieldDemo('keahlian', 'Keahlian/keterampilan (bakat)', demo.keahlian)}
+          ${fieldDemo('penyakit', 'Penyakit/perawatan kesehatan yang dibutuhkan', demo.penyakit)}
+          <div class="section-label">Variabel IV — Tindak Pidana (maks 4)</div>
+          ${[0, 1, 2, 3].map(i => `<label>Tindak pidana ${i + 1}</label>
+            <input id="asTp${i}" list="asTpList" value="${esc(ASESMEN_FORM.jawaban.ispnTp[i] || '')}"
+              placeholder="Ketik untuk mencari jenis tindak pidana" onchange="asesmenTp(${i}, this.value)">`).join('')}
+          <datalist id="asTpList">${def.ispnTindakPidana.map(([nama]) => `<option value="${esc(nama)}">`).join('')}</datalist>
+          ${ispnHTML}
+        </div>
+        </div>
+        <div class="btn-row" id="asesmenDokumenRow">
+          ${lama ? ['semua|🖨 Dokumen A4', 'rri|RRI', 'kriminogenik|Kriminogenik', 'ispn|ISPN', 'persetujuan|Lembar Persetujuan']
+            .map(x => { const [ins, lab] = x.split('|');
+              return tombolPreviewHTML('/api/asesmen/' + lama.id + '/dokumen?instrumen=' + ins, lab, 'Dokumen Asesmen', 'ghost sm', 'asesmen-' + ins + '-' + lama.id + '.html'); }).join('') : ''}
+        </div>
+      </div>`,
+      `<button class="ghost" onclick="closeModal()">Tutup</button>
+       ${d.boleh_isi ? `<button class="ghost" id="asTtdBtn" onclick="openTtdKlienAsesmen()" ${lama ? '' : 'disabled title="Simpan asesmen dulu"'}>✍ Tanda Tangan Klien${ASESMEN_FORM.adaTtd ? ' ✓' : ''}</button>
+       <button class="primary" onclick="submitAsesmen()">Simpan Asesmen</button>` : ''}`);
+    asesmenSegarkanRingkasan();
+  } catch (e) { toast(e.message, 'err'); }
+}
+function asesmenJawabKrim(mulai, i, nilai) { asesmenJawab('krim', mulai + i, nilai); }
+function asesmenJawabIspn(mulai, i, nilai) { asesmenJawab('ispn', mulai + i, nilai); }
+function asesmenAngka(kunci, nilai) {
+  if (!ASESMEN_FORM) return;
+  ASESMEN_FORM.jawaban[kunci] = nilai === '' ? null : Number(nilai);
+  asesmenSegarkanRingkasan();
+}
+function asesmenTp(i, nilai) {
+  if (!ASESMEN_FORM) return;
+  ASESMEN_FORM.jawaban.ispnTp[i] = nilai.trim() || null;
+  asesmenSegarkanRingkasan();
+}
+async function submitAsesmen() {
+  if (!ASESMEN_FORM) return;
+  const layananEl = document.getElementById('asLayanan');
+  const kedudukanId = ASESMEN_FORM.id ? ASESMEN_FORM.kedudukan_id : (layananEl && layananEl.value);
+  if (!kedudukanId) { toast('Pilih layanan klien yang terdaftar dulu.', 'err'); return; }
+  const demo = { ...ASESMEN_FORM.demografi };
+  document.querySelectorAll('[id^="asDemo_"]').forEach(el => {
+    demo[el.id.slice(7)] = el.value.trim() || null;
+  });
+  demo.catatan_dimensi = [0, 1, 2, 3].map(di => {
+    const el = document.getElementById('asCatatanDim' + di);
+    return el ? el.value.trim() : '';
+  });
+  const body = {
+    kedudukan_id: Number(kedudukanId),
+    litmas_id: ASESMEN_FORM.litmas_id, tugas_id: ASESMEN_FORM.tugas_id,
+    tgl_pelaksanaan: document.getElementById('asTgl').value || null,
+    tujuan: document.getElementById('asTujuan').value.trim() || null,
+    lokasi: document.getElementById('asLokasi').value.trim() || null,
+    jawaban: ASESMEN_FORM.jawaban, demografi: demo,
+  };
+  try {
+    const d = ASESMEN_FORM.id
+      ? await api('/api/asesmen/' + ASESMEN_FORM.id, { method: 'PUT', body: JSON.stringify(body) })
+      : await api('/api/klien/' + ASESMEN_FORM.kid + '/asesmen', { method: 'POST', body: JSON.stringify(body) });
+    ASESMEN_FORM.id = d.asesmen.id;
+    ASESMEN_FORM.kedudukan_id = d.asesmen.kedudukan_id;
+    const ttdBtn = document.getElementById('asTtdBtn');
+    if (ttdBtn) ttdBtn.disabled = false;
+    const row = document.getElementById('asesmenDokumenRow');
+    if (row) row.innerHTML = ['semua|🖨 Dokumen A4', 'rri|RRI', 'kriminogenik|Kriminogenik', 'ispn|ISPN', 'persetujuan|Lembar Persetujuan']
+      .map(x => { const [ins, lab] = x.split('|');
+        return tombolPreviewHTML('/api/asesmen/' + d.asesmen.id + '/dokumen?instrumen=' + ins, lab, 'Dokumen Asesmen', 'ghost sm', 'asesmen-' + ins + '-' + d.asesmen.id + '.html'); }).join('');
+    toast('Asesmen tersimpan.' + (d.asesmen.risiko_detail
+      ? ' Risiko klien terintegrasi: ' + d.asesmen.risiko_detail + '.' : ' Belum lengkap, risiko klien belum berubah.'));
+    if (CUR_VIEW === 'profil' && CUR_TAB === 'asesmen') loadAsesmenSection(ASESMEN_FORM.kid);
+  } catch (e) { toast(e.message, 'err'); }
+}
+// Modal tanda tangan klien layar penuh: HANYA nama klien,
+// pernyataan persetujuan, canvas jari, Hapus/Selesai — hasil
+// dan skor asesmen tidak terlihat sama sekali.
+function openTtdKlienAsesmen() {
+  if (!ASESMEN_FORM || !ASESMEN_FORM.id) { toast('Simpan asesmen dulu sebelum tanda tangan klien.', 'err'); return; }
+  const nama = (CUR_KLIEN && String(CUR_KLIEN.id) === String(ASESMEN_FORM.kid) && CUR_KLIEN.nama) || 'Klien Pemasyarakatan';
+  const overlay = document.createElement('div');
+  overlay.className = 'ttd-klien-overlay';
+  overlay.id = 'ttdKlienOverlay';
+  overlay.innerHTML = `<div class="ttd-klien-kartu" role="dialog" aria-modal="true" aria-label="Tanda tangan klien">
+    <h2>Lembar Persetujuan Asesmen</h2>
+    <p>Saya, <b>${esc(nama)}</b>, menyatakan bersedia diwawancarai sebagai subjek asesmen
+    risiko residivisme dan kebutuhan kriminogenik, memberikan informasi yang sebenar-benarnya,
+    bersikap kooperatif selama proses wawancara, dan menjalankan program yang direkomendasikan
+    berdasarkan hasil asesmen. Pernyataan ini saya tandatangani dalam keadaan sadar dan tidak
+    ada paksaan dari pihak manapun.</p>
+    <p class="muted small">Silakan tanda tangan di kotak berikut:</p>
+    <canvas id="ttdKlienCanvas" class="ttd-klien-canvas" aria-label="Area tanda tangan klien"></canvas>
+    <div class="btn-row" style="justify-content:space-between;margin-top:12px">
+      <button class="ghost" onclick="hapusTtdKlienCanvas()">Hapus</button>
+      <span><button class="ghost" onclick="tutupTtdKlienAsesmen()">Batal</button>
+      <button class="primary" onclick="simpanTtdKlienAsesmen()">Selesai</button></span>
+    </div></div>`;
+  document.body.appendChild(overlay);
+  const canvas = document.getElementById('ttdKlienCanvas');
+  const rasio = Math.min(window.devicePixelRatio || 1, 2);
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = Math.max(300, Math.round(rect.width * rasio));
+  canvas.height = Math.max(180, Math.round(rect.height * rasio));
+  const ctx = canvas.getContext('2d');
+  ctx.lineWidth = 2.4 * rasio; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#0B1F3A';
+  let menggambar = false, terakhir = null;
+  const posisi = (e) => {
+    const r = canvas.getBoundingClientRect();
+    const t = e.touches ? e.touches[0] : e;
+    return { x: (t.clientX - r.left) * (canvas.width / r.width),
+             y: (t.clientY - r.top) * (canvas.height / r.height) };
+  };
+  const mulai = (e) => { e.preventDefault(); menggambar = true; terakhir = posisi(e); };
+  const gerak = (e) => {
+    if (!menggambar) return;
+    e.preventDefault();
+    const p = posisi(e);
+    ctx.beginPath(); ctx.moveTo(terakhir.x, terakhir.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+    terakhir = p;
+  };
+  const selesai = () => { menggambar = false; };
+  canvas.addEventListener('mousedown', mulai);
+  canvas.addEventListener('mousemove', gerak);
+  window.addEventListener('mouseup', selesai);
+  canvas.addEventListener('touchstart', mulai, { passive: false });
+  canvas.addEventListener('touchmove', gerak, { passive: false });
+  canvas.addEventListener('touchend', selesai);
+  canvas._bersihkan = () => window.removeEventListener('mouseup', selesai);
+}
+function hapusTtdKlienCanvas() {
+  const canvas = document.getElementById('ttdKlienCanvas');
+  if (canvas) canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+}
+function tutupTtdKlienAsesmen() {
+  const overlay = document.getElementById('ttdKlienOverlay');
+  const canvas = document.getElementById('ttdKlienCanvas');
+  if (canvas && canvas._bersihkan) canvas._bersihkan();
+  if (overlay) overlay.remove();
+}
+async function simpanTtdKlienAsesmen() {
+  const canvas = document.getElementById('ttdKlienCanvas');
+  if (!canvas || !ASESMEN_FORM || !ASESMEN_FORM.id) return;
+  try {
+    await api('/api/asesmen/' + ASESMEN_FORM.id + '/ttd-klien', {
+      method: 'POST', body: JSON.stringify({ data_url: canvas.toDataURL('image/png') }) });
+    ASESMEN_FORM.adaTtd = true;
+    const btn = document.getElementById('asTtdBtn');
+    if (btn) btn.textContent = '✍ Tanda Tangan Klien ✓';
+    tutupTtdKlienAsesmen();
+    toast('Tanda tangan klien tersimpan dan tertempel di dokumen asesmen.');
+    if (CUR_VIEW === 'profil' && CUR_TAB === 'asesmen') loadAsesmenSection(ASESMEN_FORM.kid);
+  } catch (e) { toast(e.message, 'err'); }
+}
+

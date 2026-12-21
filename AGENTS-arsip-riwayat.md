@@ -8432,3 +8432,42 @@ cahaya statis tanpa aliran dan tanpa animasi tempo,
 gelap/terang terbaca, cetak tanpa tooltip/sorotan.
 Login/loading tidak disentuh.
 Uji test-v268.
+
+## Definisi v2.69 — Asesmen PK RRI/Kriminogenik/ISPN terpasang di Monalisa (22 Des 2026)
+
+Fayhsa mengirim blanko Litmas PB 2026 (RRI + Kebutuhan
+Kriminogenik + ISPN + lembar persetujuan) dan master ISPN
+(rumus penormaan + nilai 66 jenis tindak pidana, pilihan
+kosong 0), menyetujui preview form, lalu: klien dipilih dari
+data registrasi, foto otomatis nyambung Profil Klien,
+asesmen dipilih untuk layanan yang terdaftar dan terintegrasi
+risiko klien, dokumen print PDF A4 persis contoh berkop logo
+Kemenimipas + warna tabel konsisten + nama/spesimen PK di
+posisi petugas asesmen + tanda tangan klien modal layar penuh
+tanpa hasil asesmen terlihat, "Ok di pasang di monalisa ya".
+Pemasangan: `lib/asesmen-v269.js` satu sumber definisi +
+hitung server (RRI A 10 soal kategori 0-6/7-11/12-15/16-17,
+B/C/D ceklis; Kriminogenik 29 nomor/30 entri 7 faktor + B.1
++ B.2; ISPN 31 indikator 4 dimensi, penormaan dimensi x0,25,
+total dimensi ((jumlah-4,17)/5,13)x0,5, lama ((bulan-68)/43)
+x0,15, sisa ((bulan-35)/53)x0,2, tindak pidana ((jumlah
+nilai-0,79)/0,22)x0,15, nilai final (total x10)+50,
+rekomendasi Minimum/Medium/Maksimum/Super Maksimum, contoh
+kosong 36,86 MINIMUM). Tabel baru `asesmen_klien` (migrasi
+idempoten) menempel klien + kedudukan layanan terdaftar
+(+ litmas/tugas bila dari Langkah Tugas), jawaban + demografi
++ hasil turunan + tanda tangan klien tersimpan, riwayat per
+layanan tidak ditimpa. Endpoint definisi, daftar/simpan/ubah
+asesmen per klien, tanda tangan klien, dokumen A4 per
+instrumen/semua. Hanya PK caseload menulis (server menolak
+PK lain/pejabat), pejabat membaca sesuai scope. Risiko
+klien turunan asesmen lengkap terakhir (utama RRI, cadangan
+ISPN lengkap), badge Rendah/Sedang/Tinggi dengan rincian
+Sangat Tinggi/Super Maksimum tetap tampil; tanpa asesmen
+lengkap nilai lama utuh. Foto klien Profil 360 dua arah,
+spesimen PK Profil Saya, modal tanda tangan klien layar
+penuh bersih skor. Logo Kemenimipas asli dari kop blanko
+Fayhsa di `public/logo-kemenimipas.png` (biner, kirim
+terpisah ke PC seperti foto gedung; fallback kop teks).
+Login/loading tidak disentuh.
+Uji test-v269.
