@@ -951,9 +951,25 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   lurus diagonal; saat muncul garis digambar mengalir pin ->
   tooltip lalu putus-putusnya mengalir pelan searah itu selama
   tampil, berlaku pin/poligon/rotasi diam, geser/zoom kurva
-  dihitung ulang tetap menunjuk pin. Reduced-motion tanpa
-  bouncing dan tanpa animasi garis (garis berbelok statis),
-  cetak tanpa tooltip.
+  dihitung ulang tetap menunjuk pin. Sorotan garis cahaya
+  wilayah + tempo santai (v2.68, Fayhsa: area yang disorot
+  pake efek garis cahaya mengelilingi area, tooltip muncul
+  jangan terlalu cepat, perpindahannya juga jangan buru-buru):
+  wilayah aktif (hover/ketuk pin, hover poligon, rotasi diam)
+  batas luarnya dilingkungi garis cahaya emas mengalir
+  menyusuri keliling area + poligonnya bertepi emas berpendar
+  lembut, menyala/memudar berangsur saat pindah area, wilayah
+  lain tidak digelapkan, overlay batas luar saja (ringan HP),
+  hilang bersih bersama tooltip. Tempo seluruhnya santai:
+  hover menunggu 220ms sebelum tooltip + sorotan tampil
+  (fokus keyboard langsung), animasi masuk kotak 0,85 dtk,
+  draw-in garis 0,95 dtk, aliran 1,6 dtk, pergi memudar
+  0,45 dtk; rotasi diam menunggu 6 dtk, tiap tooltip tampil
+  5,2 dtk lalu memudar + bernafas 0,9 dtk sebelum wilayah
+  berikutnya (dulu 4 dtk/3,2 dtk/pindah seketika). Sentuh/
+  geser tetap menghentikan rotasi seketika. Reduced-motion
+  tanpa bouncing, tanpa animasi garis, dan garis cahaya
+  statis tanpa aliran; cetak tanpa tooltip/sorotan.
 - **Skeleton tidak abadi (v2.48, Fayhsa: skeleton Data
   Perbaikan di atas "Baris impor manual" jalan terus saat
   pertama dimuat)**: skeleton hanya untuk data yang benar-benar

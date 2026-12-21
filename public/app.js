@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.67';
+const APP_VERSION = 'v2.68';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -3944,9 +3944,117 @@ function petaGarisKurvaV267(kepala, ujung, diKanan) {
   const c1x = kepala.x + arah * lengkung, c2x = ujung.x - arah * lengkung;
   return `M ${r(kepala.x)} ${r(kepala.y)} C ${r(c1x)} ${r(kepala.y)}, ${r(c2x)} ${r(ujung.y)}, ${r(ujung.x)} ${r(ujung.y)}`;
 }
+// v2.68 — sorotan garis cahaya wilayah + tempo tooltip santai
+// (Fayhsa: "Area map yang di soror pake efek garis cahaya gitu
+// dong mengelilingi area, terus waktu tooltip muncul jangan
+// terlalu cepat" + "Waktu prpindahannya juga jangan buruburu").
+// Wilayah aktif (hover/ketuk pin, hover poligon, giliran rotasi
+// diam) disorot: batas luar areanya dilingkungi garis cahaya
+// emas yang mengalir menyusuri keliling wilayah (overlay
+// poligon batas luar, tidak interaktif) dan poligon wilayahnya
+// sendiri bertepi emas berpendar lembut (kelas CSS, transisi
+// halus). Sorotan lama memudar bersih saat pindah/hilang,
+// tidak menggelapkan wilayah lain. Overlay hanya batas luar
+// (fitur kecamatan/kelurahan GeoJSON, ringan di HP) dan hanya
+// ada selagi wilayah itu aktif. Reduced-motion: garis cahaya
+// statis tanpa aliran.
+// Tempo seluruhnya santai — muncul, tampil, pindah: hover
+// menunggu jedaHover sebelum tooltip + sorotan tampil (pin
+// membesar tetap umpan balik seketika, fokus keyboard dan
+// rotasi langsung), animasi masuk kotak/garis diperlambat di
+// CSS/draw-in, rotasi diam menunggu jedaDiam lalu tiap tooltip
+// tampil tampilRotasi, memudar memudar, dan bernafas jedaPindah
+// sebelum wilayah berikutnya. Sentuh/geser tetap menghentikan
+// rotasi seketika; hover pindah wilayah tidak terasa lag.
+const PETA_TEMPO_V268 = { jedaHover: 220, jedaDiam: 6000, tampilRotasi: 5200, jedaPindah: 900, memudar: 450 };
+function petaWilKunciV268(tingkat, id) { return tingkat + ':' + id; }
+function petaSorotStateV268() {
+  if (!PETA.sorotV268) PETA.sorotV268 = { kunci: null, overlay: null, memudar: [] };
+  return PETA.sorotV268;
+}
+// Registry wilayah tingkat yang sedang digambar: kunci
+// tingkat:id -> poligon anggota + fitur batas luar untuk garis
+// cahaya. Diisi petaGambarLayer, dikosongkan tiap gambar ulang.
+function petaDaftarWilayahV268(kunci, layer, fitur) {
+  if (!PETA.wilayahV268) PETA.wilayahV268 = {};
+  if (!PETA.wilayahV268[kunci]) PETA.wilayahV268[kunci] = { layers: [], fitur: fitur || null };
+  if (layer) PETA.wilayahV268[kunci].layers.push(layer);
+  if (fitur && !PETA.wilayahV268[kunci].fitur) PETA.wilayahV268[kunci].fitur = fitur;
+}
+function petaSorotKelasV268(kunci, pasang) {
+  const reg = PETA.wilayahV268 && PETA.wilayahV268[kunci];
+  if (!reg) return;
+  reg.layers.forEach(l => {
+    try {
+      const el = l.getElement && l.getElement();
+      if (el && el.classList) el.classList.toggle('peta-wilayah-sorot-v268', !!pasang);
+    } catch (e) {}
+  });
+}
+function petaSorotBuangOverlayV268(overlay) {
+  try { if (PETA.map && overlay) PETA.map.removeLayer(overlay); } catch (e) {}
+}
+function petaSorotSembunyiV268(halus) {
+  const st = petaSorotStateV268();
+  if (st.kunci) petaSorotKelasV268(st.kunci, false);
+  st.kunci = null;
+  if (st.overlay) {
+    const overlay = st.overlay; st.overlay = null;
+    if (halus && !petaGerakDikurangi()) {
+      // Memudar dulu baru dibuang — perpindahan antar-area
+      // bertransisi halus, tidak menyentak.
+      try {
+        overlay.eachLayer(l => {
+          const el = l.getElement && l.getElement();
+          if (el && el.classList) el.classList.remove('tampil');
+        });
+      } catch (e) {}
+      st.memudar.push(overlay);
+      setTimeout(() => {
+        st.memudar = st.memudar.filter(o => o !== overlay);
+        petaSorotBuangOverlayV268(overlay);
+      }, PETA_TEMPO_V268.memudar + 30);
+    } else petaSorotBuangOverlayV268(overlay);
+  }
+  if (!halus) { // paksa (layer/peta dibuang): tidak ada sisa memudar
+    st.memudar.forEach(petaSorotBuangOverlayV268);
+    st.memudar = [];
+  }
+}
+function petaSorotTampilV268(kunci) {
+  const st = petaSorotStateV268();
+  if (!kunci) { petaSorotSembunyiV268(true); return; }
+  if (st.kunci === kunci && st.overlay) return; // sudah menyorot wilayah ini
+  petaSorotSembunyiV268(true); // sorotan lama memudar bersih
+  st.kunci = kunci;
+  petaSorotKelasV268(kunci, true);
+  const reg = PETA.wilayahV268 && PETA.wilayahV268[kunci];
+  if (!reg || !reg.fitur || !PETA.map || typeof L === 'undefined') return; // fallback tanpa GeoJSON: tanpa garis cahaya
+  try {
+    const overlay = L.geoJSON(reg.fitur, {
+      interactive: false,
+      style: {
+        className: 'peta-sorot-cahaya-v268', color: '#FFE38A', weight: 2.6,
+        opacity: 1, fill: false, dashArray: '14 10', lineCap: 'round',
+      },
+    });
+    overlay.addTo(PETA.map);
+    st.overlay = overlay;
+    overlay.eachLayer(l => {
+      try {
+        if (l.bringToFront) l.bringToFront();
+        const el = l.getElement && l.getElement();
+        if (el && el.classList) {
+          if (petaGerakDikurangi()) el.classList.add('tampil');
+          else requestAnimationFrame(() => el.classList.add('tampil')); // cahaya menyala berangsur
+        }
+      } catch (e) {}
+    });
+  } catch (e) {}
+}
 const PETA_TT_FRAME_V266 = { jarakTepi: 10, kepalaPin: 18 };
 function petaTooltipStateV266() {
-  if (!PETA.ttFrame) PETA.ttFrame = { aktif: null, raf: 0, garisTimer: 0, garisToken: 0 };
+  if (!PETA.ttFrame) PETA.ttFrame = { aktif: null, raf: 0, garisTimer: 0, garisToken: 0, tunda: null, pergiTimer: 0 };
   return PETA.ttFrame;
 }
 function petaTooltipElemenV266() {
@@ -4036,7 +4144,7 @@ function petaGarisGambarV267(el) {
     });
     void el.garis.getBoundingClientRect(); // kunci keadaan awal draw-in
     jalur.forEach(g => {
-      g.style.transition = 'stroke-dashoffset .55s cubic-bezier(.35,.7,.3,1)';
+      g.style.transition = 'stroke-dashoffset .95s cubic-bezier(.35,.7,.3,1)'; // v2.68 draw-in diperlambat (dulu .55 dtk)
       g.style.strokeDashoffset = '0';
     });
     st.garisTimer = setTimeout(() => {
@@ -4044,15 +4152,19 @@ function petaGarisGambarV267(el) {
       if (token !== st.garisToken) return; // tooltip baru mengambil alih
       bersihkan();
       el.garis.classList.add('alir'); // aliran putus-putus pin -> tooltip
-    }, 580);
+    }, 980); // v2.68 mengikuti draw-in .95 dtk
   } catch (e) { bersihkan(); el.garis.classList.add('alir'); }
 }
-function petaTooltipTampilV266(kunci, html, latlng, jenis) {
+function petaTooltipTampilV266(kunci, html, latlng, jenis, wilKunci) {
   if (!latlng) return;
   const st = petaTooltipStateV266(), el = petaTooltipElemenV266();
   if (!el) return;
+  if (st.tunda) { clearTimeout(st.tunda.timer); st.tunda = null; } // tampil langsung membatalkan tunda hover
+  if (st.pergiTimer) { clearTimeout(st.pergiTimer); st.pergiTimer = 0; } // batalkan memudar yang sedang jalan
+  el.kotak.classList.remove('pergi'); el.garis.classList.remove('pergi');
   const sama = st.aktif && st.aktif.kunci === kunci && st.aktif.html === html;
-  st.aktif = { kunci, html, latlng, jenis: jenis || 'pin' };
+  st.aktif = { kunci, html, latlng, jenis: jenis || 'pin', wilKunci: wilKunci || null };
+  petaSorotTampilV268(wilKunci); // v2.68 garis cahaya mengelilingi wilayah aktif
   if (!sama) {
     el.kotak.innerHTML = html;
     el.kotak.classList.remove('masuk');
@@ -4062,24 +4174,72 @@ function petaTooltipTampilV266(kunci, html, latlng, jenis) {
   petaTooltipPosisiV266();
   if (!sama) petaGarisGambarV267(el); // v2.67 draw-in + aliran garis
 }
+// v2.68 — hover tidak buru-buru: tooltip + sorotan tampil
+// sesudah jedaHover, jadi menyapu kursor melintasi wilayah
+// tidak membuat tooltip berkedip pindah-pindah; berhenti di
+// satu wilayah sebentar saja sudah tampil (tidak terasa lag).
+function petaTooltipJadwalTampilV268(kunci, html, latlng, jenis, wilKunci) {
+  if (!latlng) return;
+  const st = petaTooltipStateV266();
+  if (st.aktif && st.aktif.kunci === kunci) { // sudah tampil: perbarui titik saja
+    st.aktif.latlng = latlng;
+    petaTooltipJadwalPosisiV266();
+    return;
+  }
+  if (st.tunda && st.tunda.kunci === kunci) { st.tunda.latlng = latlng; return; }
+  if (st.tunda) clearTimeout(st.tunda.timer);
+  const tunda = { kunci, html, latlng, jenis, wilKunci, timer: 0 };
+  tunda.timer = setTimeout(() => {
+    if (st.tunda !== tunda) return;
+    st.tunda = null;
+    petaTooltipTampilV266(tunda.kunci, tunda.html, tunda.latlng, tunda.jenis, tunda.wilKunci);
+  }, PETA_TEMPO_V268.jedaHover);
+  st.tunda = tunda;
+}
 function petaTooltipSembunyiV266(kunci) {
   const st = petaTooltipStateV266();
+  if (kunci && st.tunda && st.tunda.kunci === kunci) {
+    clearTimeout(st.tunda.timer); st.tunda = null; // hover keburu pergi sebelum jeda santai selesai
+  }
   if (kunci && (!st.aktif || st.aktif.kunci !== kunci)) return;
   st.aktif = null;
   const el = petaTooltipElemenV266();
-  if (!el) return;
+  if (!el) { petaSorotSembunyiV268(!kunci ? false : true); return; }
   st.garisToken++; // batalkan draw-in/aliran yang sedang jalan
   if (st.garisTimer) { clearTimeout(st.garisTimer); st.garisTimer = 0; }
-  el.kotak.classList.remove('tampil', 'masuk');
-  el.garis.classList.remove('tampil', 'alir');
-  if (!kunci) { el.kotak.remove(); el.garis.remove(); } // paksa: layer/peta dibuang
+  if (!kunci) { // paksa: layer/peta dibuang, tanpa memudar
+    if (st.tunda) { clearTimeout(st.tunda.timer); st.tunda = null; }
+    if (st.pergiTimer) { clearTimeout(st.pergiTimer); st.pergiTimer = 0; }
+    petaSorotSembunyiV268(false);
+    el.kotak.classList.remove('tampil', 'masuk', 'pergi');
+    el.garis.classList.remove('tampil', 'alir', 'pergi');
+    el.kotak.remove(); el.garis.remove();
+    return;
+  }
+  // v2.68 pergi memudar halus (dulu hilang seketika), sorotan
+  // garis cahaya ikut memudar — perpindahan tidak menyentak.
+  petaSorotSembunyiV268(true);
+  el.kotak.classList.remove('masuk');
+  el.kotak.classList.add('pergi');
+  el.garis.classList.remove('alir');
+  el.garis.classList.add('pergi');
+  if (st.pergiTimer) clearTimeout(st.pergiTimer);
+  const lama = petaGerakDikurangi() ? 0 : PETA_TEMPO_V268.memudar + 10;
+  st.pergiTimer = setTimeout(() => {
+    st.pergiTimer = 0;
+    if (st.aktif) return; // tooltip baru sudah tampil, jangan disembunyikan
+    el.kotak.classList.remove('tampil', 'pergi');
+    el.garis.classList.remove('tampil', 'pergi');
+  }, lama);
 }
-function petaPasangTooltipPoligonV266(layer, html) {
+function petaPasangTooltipPoligonV266(layer, html, wilKunci) {
   const kunci = 'poligon-' + L.stamp(layer);
-  layer.on('mouseover', e => petaTooltipTampilV266(kunci, html, e.latlng, 'poligon'));
+  layer.on('mouseover', e => petaTooltipJadwalTampilV268(kunci, html, e.latlng, 'poligon', wilKunci));
   layer.on('mousemove', e => {
     const st = petaTooltipStateV266();
-    if (!st.aktif || st.aktif.kunci !== kunci || !e.latlng) return;
+    if (!e.latlng) return;
+    if (st.tunda && st.tunda.kunci === kunci) { st.tunda.latlng = e.latlng; return; }
+    if (!st.aktif || st.aktif.kunci !== kunci) return;
     st.aktif.latlng = e.latlng; // garis mengikuti titik kursor, kotak tetap di pinggir frame
     petaTooltipJadwalPosisiV266();
   });
@@ -4103,15 +4263,16 @@ function petaPin(wil, latlng, maks, tingkat, idx) {
   const m = L.marker(latlng, { icon, keyboard: true, riseOnHover: true,
     title: wil.nama + ' — ' + wil.aktif + ' klien Aktif Bimbingan' });
   const htmlTt = petaTooltipHTML(wil, tingkat), kunciTt = 'pin-' + L.stamp(m);
-  m._petaTtKunciV266 = kunciTt; m._petaTtHTMLV266 = htmlTt; // rotasi diam memakai tooltip frame yang sama
-  m.on('mouseover', () => petaTooltipTampilV266(kunciTt, htmlTt, m.getLatLng(), 'pin'));
+  const wilKunciTt = petaWilKunciV268(tingkat, wil.id); // v2.68 sorotan garis cahaya wilayah pin ini
+  m._petaTtKunciV266 = kunciTt; m._petaTtHTMLV266 = htmlTt; m._petaWilKunciV268 = wilKunciTt; // rotasi diam memakai tooltip frame yang sama
+  m.on('mouseover', () => petaTooltipJadwalTampilV268(kunciTt, htmlTt, m.getLatLng(), 'pin', wilKunciTt));
   m.on('mouseout', () => petaTooltipSembunyiV266(kunciTt));
-  m.on('add', () => { // fokus keyboard sama seperti hover
+  m.on('add', () => { // fokus keyboard langsung tampil (sengaja, tanpa jeda hover)
     try {
       const el = m.getElement && m.getElement();
       if (el && !el._petaTtFrameV266) {
         el._petaTtFrameV266 = true;
-        el.addEventListener('focus', () => petaTooltipTampilV266(kunciTt, htmlTt, m.getLatLng(), 'pin'));
+        el.addEventListener('focus', () => petaTooltipTampilV266(kunciTt, htmlTt, m.getLatLng(), 'pin', wilKunciTt));
         el.addEventListener('blur', () => petaTooltipSembunyiV266(kunciTt));
       }
     } catch (e) {}
@@ -4126,7 +4287,11 @@ function petaPin(wil, latlng, maks, tingkat, idx) {
 // menghentikannya seketika; sesudah diam lagi rotasi lanjut sendiri.
 // Reduced-motion: tidak ada rotasi otomatis sama sekali. Isi tooltip
 // tetap agregat wilayah dari pin centroid v2.51.
-const PETA_ROTASI = { jedaDiam: 4000, tampil: 3200 };
+// v2.68 tempo rotasi diperlambat (dulu jedaDiam 4000, tampil
+// 3200, pindah seketika): diam lebih lama sebelum mulai, tiap
+// tooltip tampil lebih lama, lalu memudar + bernafas jedaPindah
+// sebelum wilayah berikutnya — perpindahan tidak buru-buru.
+const PETA_ROTASI = { jedaDiam: PETA_TEMPO_V268.jedaDiam, tampil: PETA_TEMPO_V268.tampilRotasi, jedaPindah: PETA_TEMPO_V268.jedaPindah };
 function petaGerakDikurangi() {
   return typeof window !== 'undefined' && window.matchMedia
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -4173,9 +4338,21 @@ function petaRotasiLangkah() {
     const el = m.getElement && m.getElement();
     const pin = el && el.querySelector ? el.querySelector('.peta-pin') : null;
     if (pin) pin.classList.add('peta-pin-aktif');
-    petaTooltipTampilV266(m._petaTtKunciV266, m._petaTtHTMLV266, m.getLatLng(), 'pin');
+    petaTooltipTampilV266(m._petaTtKunciV266, m._petaTtHTMLV266, m.getLatLng(), 'pin', m._petaWilKunciV268);
   } catch (e) {}
-  r.timer = setTimeout(petaRotasiLangkah, PETA_ROTASI.tampil);
+  r.timer = setTimeout(petaRotasiJedaPindahV268, PETA_ROTASI.tampil);
+}
+// v2.68 — napas antar-wilayah rotasi: tooltip + sorotan lama
+// memudar dulu, jeda sejenak, baru wilayah berikutnya muncul.
+// Aktivitas pengguna di tengah jeda tetap menghentikan seketika
+// (petaRotasiHenti membersihkan timer ini juga).
+function petaRotasiJedaPindahV268() {
+  const r = petaRotasiState();
+  r.timer = null;
+  if (!PETA.map || !(PETA.pinMarkers || []).length || petaGerakDikurangi()) { r.berjalan = false; return; }
+  if (typeof document !== 'undefined' && document.hidden) { petaRotasiHenti(); petaRotasiJadwal(); return; }
+  petaRotasiTutupAktif(r); // memudar halus, bukan hilang seketika
+  r.timer = setTimeout(petaRotasiLangkah, PETA_ROTASI.jedaPindah);
 }
 // Aktivitas pengguna: rotasi berhenti seketika, lalu dijadwalkan lagi
 // sesudah peta benar-benar diam selama jedaDiam.
@@ -4230,6 +4407,7 @@ function petaBuatMarker(wil, latlng, maxTotal, tingkat, idx) {
 function petaGambarLayer() {
   if (!PETA.map || !PETA.data) return;
   petaRotasiHenti(); petaTooltipSembunyiV266(); PETA.pinMarkers = []; // v2.52 daftar pin tingkat ini saja
+  PETA.wilayahV268 = {}; // v2.68 registry sorotan garis cahaya tingkat ini saja
   if (PETA.layer) { try { PETA.map.removeLayer(PETA.layer); } catch (e) {} }
   const layer = L.layerGroup();
   const geo = PETA.geo;
@@ -4246,10 +4424,15 @@ function petaGambarLayer() {
         onEachFeature: (f, l) => {
           const kc = byKec.get(f.properties.kecamatan_id);
           if (!kc) return;
-          petaPasangTooltipPoligonV266(l, petaTooltipHTML(kc, 'kecamatan'));
+          // v2.68 sorotan sekecamatan: anggota = poligon kelurahan
+          // ini, garis cahaya mengelilingi batas luar kecamatan
+          // (fitur GeoJSON kecamatan; cadangan gabungan kelurahan).
+          const fiturKec = ((geo.kecamatan && geo.kecamatan.features) || [])
+            .find(x => x.properties.id === kc.id)
+            || geo.kelurahan.features.filter(x => x.properties.kecamatan_id === kc.id);
+          petaDaftarWilayahV268(petaWilKunciV268('kecamatan', kc.id), l, fiturKec);
+          petaPasangTooltipPoligonV266(l, petaTooltipHTML(kc, 'kecamatan'), petaWilKunciV268('kecamatan', kc.id));
           l.on('click', () => petaPilihWilayah(kc, 'kecamatan'));
-          l.on('mouseover', () => l.setStyle({ weight: 3, color: '#FFD75E', fillOpacity: 0.95 }));
-          l.on('mouseout', () => gj.resetStyle(l));
         },
       });
       layer.addLayer(gj);
@@ -4272,10 +4455,10 @@ function petaGambarLayer() {
           onEachFeature: (f, l) => {
             const kl = byKel.get(f.properties.id);
             if (!kl) return;
-            petaPasangTooltipPoligonV266(l, petaTooltipHTML(kl, 'kelurahan'));
+            // v2.68 garis cahaya mengelilingi batas kelurahan ini.
+            petaDaftarWilayahV268(petaWilKunciV268('kelurahan', kl.id), l, f);
+            petaPasangTooltipPoligonV266(l, petaTooltipHTML(kl, 'kelurahan'), petaWilKunciV268('kelurahan', kl.id));
             l.on('click', () => petaPilihWilayah(kl, 'kelurahan'));
-            l.on('mouseover', () => l.setStyle({ weight: 3, color: '#FFD75E', fillOpacity: 0.95 }));
-            l.on('mouseout', () => gj.resetStyle(l));
           },
         });
         layer.addLayer(gj);
@@ -4432,8 +4615,8 @@ async function renderPeta(v) {
     <div class="card anim-in-2" id="petaPanel"></div>
     <div class="card anim-in-2"><div class="card-head"><div><h3>Cara membaca peta</h3></div></div>
       <ul class="small" style="margin:0;padding-left:18px;line-height:1.7">
-        <li><b>Pin point</b> di tengah wilayah berisi jumlah klien Aktif Bimbingan — makin besar dan gelap pinnya, makin banyak kliennya. Arahkan kursor (atau ketuk) pin untuk tooltip ringkasan wilayah di pinggir frame peta, bergaris penghubung berbelok halus ke pinnya.</li>
-        <li>Bila peta dibiarkan diam, <b>tooltip wilayah muncul bergantian</b> satu per satu; sentuh, geser, atau arahkan kursor untuk menghentikannya.</li>
+        <li><b>Pin point</b> di tengah wilayah berisi jumlah klien Aktif Bimbingan — makin besar dan gelap pinnya, makin banyak kliennya. Arahkan kursor (atau ketuk) pin untuk tooltip ringkasan wilayah di pinggir frame peta, bergaris penghubung berbelok halus ke pinnya; wilayah yang disorot dilingkungi <b>garis cahaya emas</b> mengelilingi areanya.</li>
+        <li>Bila peta dibiarkan diam, <b>tooltip wilayah muncul bergantian</b> satu per satu dengan tempo santai; sentuh, geser, atau arahkan kursor untuk menghentikannya.</li>
         <li><b>Klik kecamatan</b> → peta zoom ke batas kecamatan itu &amp; menampilkan poligon kelurahannya, panel menampilkan rincian + tabel kelurahan.</li>
         <li><b>Klik kelurahan</b> → zoom ke batas kelurahan itu + rincian per program kelurahan itu.</li>
         <li><b>Aktif Bimbingan</b> = pembimbingan berjalan dengan dasar SK/penetapan. <b>Berakhir — Arsip</b> = pernah dibimbing lalu berakhir, atau bebas murni (belum pernah pembimbingan, Litmas selesai, masa pidana lewat). <b>Belum Aktif Bimbingan</b> = Litmas reintegrasi, belum pernah pembimbingan. <b>Litmas Saja</b> = Litmas non-reintegrasi. <b>Litmas</b> = jumlah Litmas dari klien wilayah itu (satu klien bisa punya &gt;1 Litmas).</li>

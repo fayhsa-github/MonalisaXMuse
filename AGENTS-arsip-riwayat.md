@@ -8399,3 +8399,36 @@ Reduced-motion garis berbelok statis tanpa draw-in/aliran,
 gelap/terang terbaca, cetak tanpa tooltip/garis. Login/loading
 tidak disentuh.
 Uji test-v267.
+
+## Definisi v2.68 — Sorotan garis cahaya wilayah + tempo tooltip santai (21 Des 2026)
+
+Fayhsa: "Area map yang di soror pake efek garis cahaya gitu
+dong mengelilingi area, terus waktu tooltip muncul jangan
+terlalu cepat" + "Waktu prpindahannya juga jangan buruburu" —
+sesudah v2.67 live, wilayah yang disorot belum menonjol dan
+tempo tooltip terasa buru-buru. Perbaikan sorotan: wilayah
+aktif (hover/ketuk/fokus pin, hover poligon, giliran rotasi
+diam) batas luar areanya dilingkungi garis cahaya emas yang
+mengalir menyusuri keliling wilayah (overlay poligon batas
+luar GeoJSON kecamatan/kelurahan, tidak interaktif, dash
+bergerak + glow drop-shadow, menyala/memudar berangsur) dan
+poligon wilayahnya bertepi emas berpendar lembut bertransisi
+halus (sekecamatan = semua poligon kelurahannya); wilayah
+lain tidak digelapkan, sorotan lama memudar bersih saat
+pindah/hilang bersama tooltip, fallback tanpa GeoJSON tanpa
+garis cahaya. Perbaikan tempo (lama -> baru): hover tampil
+seketika -> menunggu 220ms (menyapu kursor tidak berkedip,
+fokus keyboard tetap langsung), animasi masuk kotak
+0,5 -> 0,85 dtk, ayunan balon 2,6 -> 3,4 dtk, draw-in garis
+0,55 -> 0,95 dtk, aliran putus-putus 0,9 -> 1,6 dtk, pergi
+hilang seketika -> memudar 0,45 dtk; rotasi diam menunggu
+4 -> 6 dtk, tiap tooltip tampil 3,2 -> 5,2 dtk, pindah
+seketika -> memudar + bernafas 0,9 dtk sebelum wilayah
+berikutnya. Sentuh/geser/hover tetap menghentikan rotasi
+seketika, hover pindah wilayah tidak terasa lag. Bentuk
+kotak halus, isi ringkas, posisi pinggir frame, dan garis
+kurva S v2.65-v2.67 tidak berubah. Reduced-motion garis
+cahaya statis tanpa aliran dan tanpa animasi tempo,
+gelap/terang terbaca, cetak tanpa tooltip/sorotan.
+Login/loading tidak disentuh.
+Uji test-v268.
