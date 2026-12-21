@@ -20,7 +20,7 @@ const html = readFileSync('public/index.html', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('versi v2.48', app.includes("const APP_VERSION = 'v2.62';"));
+cek('versi v2.48', app.includes("const APP_VERSION = 'v2.63';"));
 cek('definisi v2.47 di arsip + aturan hidup AGENTS',
   /Definisi v2\.46/.test(arsip) && agents.includes('Satu form login, masuk halus (v2.46'));
 
@@ -117,11 +117,11 @@ try {
   cek('tersaji tepat satu form login + satu tombol Masuk',
     hitung(halaman, /id="formLogin"/g) === 1 && hitung(halaman, /id="loginBtn"/g) === 1
     && hitung(halaman, /id="loginView"/g) === 1);
-  cek('kaki login v2.47', halaman.includes('>v2.61<'));
+  cek('kaki login v2.47', halaman.includes('>v2.63<'));
   const mJs = halaman.match(/src="(app\.js[^"]*)"/);
   const rJs = await fetch(`http://127.0.0.1:${port}/${mJs ? mJs[1].replace(/^\//,'') : 'app.js'}`);
   const js = await rJs.text();
-  cek('app.js tersaji v2.47 satu form', js.includes("APP_VERSION = 'v2.62'")
+  cek('app.js tersaji v2.47 satu form', js.includes("APP_VERSION = 'v2.63'")
     && js.includes('satuFormLoginV246'));
 } finally {
   proc.kill('SIGTERM');

@@ -856,6 +856,11 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   dtk, loading hanya sesudah login minimum 3,4 dtk, tanpa
   blink/flick v2.57, gedung berhenti sesaat saat mengetik,
   tombol Masuk diam.
+- **Field login diam saat klik Masuk (v2.63, Fayhsa: klik pertama
+  field username/password terlihat hilang sesaat)**: begitu Masuk
+  diklik, animasi masuk + transisi field dimatikan
+  (.masuk-diklik-v263) dan field terkunci terlihat penuh diam
+  sampai loading sesudah login mengambil alih.
 - **Satu form login, masuk halus (v2.46, Fayhsa: form seperti
   muncul dua kali + buat yang halus)**: tepat satu #loginView/
   kartu/#formLogin/tombol Masuk sejak cat pertama — duplikat

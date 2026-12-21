@@ -41,7 +41,7 @@ for (const f of ['public/app.js', 'server.js', 'lib/email-resend.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.32',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.62';"));
+  && app.includes("const APP_VERSION = 'v2.63';"));
 cek('definisi v2.31 di arsip sesudah v2.30, sebelum v2.32',
   arsip.indexOf('## Definisi v2.31') > arsip.indexOf('## Definisi v2.30')
   && arsip.indexOf('## Definisi v2.31') < arsip.indexOf('## Definisi v2.32'));
@@ -311,7 +311,7 @@ try {
     && tanggap.json.masukan.tanggapan.includes('kami perbaiki'));
   const capEmail = bacaCapture(captureEmail);
   const capWa = bacaCapture(captureWa);
-  cek('notifikasi kritik tanpa email (v2.62 WA saja)',
+  cek('notifikasi kritik tanpa email (v2.63 WA saja)',
     capEmail.length === 0, JSON.stringify(capEmail));
   cek('WA tanggapan hanya ke pengirim, bukan Admin',
     capWa.length === 2 && capWa.every(c => c.target === '6281234567231')
@@ -325,7 +325,7 @@ try {
   cek('pengirim melihat status + tanggapan di Masukan Saya',
     saya2.json.rows[0].status === 'DITINDAKLANJUTI'
     && saya2.json.rows[0].tanggapan.includes('kami perbaiki'));
-  // v2.62 kirim ulang teks sama = pesan chat baru, WA lagi.
+  // v2.63 kirim ulang teks sama = pesan chat baru, WA lagi.
   const ulang = await api(sv.base, admin.cookie, 'PUT',
     `/api/kritik-saran/admin/${idAnon}`,
     { tanggapan: 'Sedang kami perbaiki, terima kasih.' });

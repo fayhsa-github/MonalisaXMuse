@@ -8254,3 +8254,16 @@ eksplisit Fayhsa untuk push itu — "lanjut" umum bukan izin push.
 - UI Bahasa Indonesia, warna navy `#0B1F3A` + emas `#C9A227`.
 - Kalau ragu antara dua penafsiran, tanya dulu sebelum mengubah perilaku sistem.
   Jawaban singkat dulu, hasil kerja setelahnya.
+
+
+## Definisi v2.63 — Field login diam saat klik Masuk (21 Des 2026)
+
+Fayhsa: bug kecil, ketika tombol login pertama kali diklik ada
+transisi field username dan password sehingga field terlihat
+hilang sesaat; harusnya tidak usah. Perbaikan: login() menandai
+#loginView .masuk-diklik-v263 sebelum permintaan login, blok CSS
+v2.63 mematikan animasi masuk + transisi anak form/field/input
+dan mengunci opacity 1, transform none, visibility visible —
+field tetap diam terlihat sampai loading sesudah login mengambil
+alih. Paten v2.61 transisi halus, form sekali, tombol diam,
+loading sesudah login, tanpa blink tetap.

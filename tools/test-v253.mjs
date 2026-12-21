@@ -23,7 +23,7 @@ const html = readFileSync('public/index.html', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('versi v2.55', app.includes("const APP_VERSION = 'v2.62';"));
+cek('versi v2.55', app.includes("const APP_VERSION = 'v2.63';"));
 cek('definisi v2.53 di arsip + aturan hidup AGENTS',
   /Definisi v2\.53/.test(arsip) && agents.includes('Tanpa kedip logo sesudah loading (v2.53'));
 
@@ -157,7 +157,7 @@ try {
   const m = tersaji.match(/src="(app\.js[^"]*)"/);
   if (m) {
     const js = await (await fetch(base + '/' + m[1].replace(/^\//, ''))).text();
-    cek('aset tersaji v2.55', js.includes("APP_VERSION = 'v2.62'"));
+    cek('aset tersaji v2.55', js.includes("APP_VERSION = 'v2.63'"));
   } else cek('aset tersaji v2.55', false, 'app.js tidak ditemukan');
 } finally { anak.kill('SIGKILL'); }
 

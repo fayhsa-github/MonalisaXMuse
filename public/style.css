@@ -2589,3 +2589,16 @@ html[data-tema="gelap"] .ringkas-kosong{color:#FCD34D}
   #loadingOverlay{transition:none!important;will-change:auto}
   #appView .gulir-siap{opacity:1;transform:none;transition:none;animation:none}
 }
+
+/* ---------- v2.63 — Field login diam saat klik Masuk ----------
+   Bug Fayhsa: klik pertama tombol Masuk memicu transisi field
+   username/password sehingga field terlihat hilang sesaat.
+   Begitu Masuk diklik (.masuk-diklik-v263 dari login()), animasi
+   masuk + transisi field dimatikan dan field dikunci terlihat
+   penuh diam sampai loading sesudah login mengambil alih. */
+.auth-v8.masuk-diklik-v263 .kartu form>*,
+.auth-v8.masuk-diklik-v263 .field,
+.auth-v8.masuk-diklik-v263 .field input{
+  animation:none!important;transition:none!important;
+  opacity:1!important;transform:none!important;visibility:visible!important;
+}

@@ -28,7 +28,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION = v2.33 tepat satu',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.62';"));
+  && app.includes("const APP_VERSION = 'v2.63';"));
 cek('definisi v2.33 di arsip sesudah v2.32',
   arsip.indexOf('## Definisi v2.33') > arsip.indexOf('## Definisi v2.32'));
 cek('aturan hidup: semua PK sama + struktur Kasi BKD/BKA',

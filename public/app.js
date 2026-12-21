@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.62';
+const APP_VERSION = 'v2.63';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -1203,6 +1203,11 @@ async function login() {
     (nipKosong ? $('#lgUser') : $('#lgPass')).focus();
     return;
   }
+  // v2.63 — klik Masuk: bekukan field username/password apa adanya
+  // (animasi masuk field dimatikan) supaya tidak terlihat hilang/
+  // bergerak sesaat sebelum loading mengambil alih.
+  const loginViewV263 = document.getElementById('loginView');
+  if (loginViewV263) loginViewV263.classList.add('masuk-diklik-v263');
   if (fieldUser) fieldUser.classList.remove('salah');
   if (fieldPass) { fieldPass.classList.remove('salah'); fieldPass.classList.add('mengunci'); } // v2.15 gembok mengunci rapat selama Memeriksa
   let berhasilV215 = false;

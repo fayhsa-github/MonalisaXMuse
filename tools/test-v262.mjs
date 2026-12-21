@@ -117,15 +117,15 @@ async function kirimMasukan(base, cookie, isian, lampiran = []) {
   return { ok: r.ok, status: r.status, json, teks };
 }
 
-console.log('== Sintaks + versi + ruang chat v2.62 ==');
+console.log('== Sintaks + versi + ruang chat v2.63 ==');
 for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION v2.62', app.includes("const APP_VERSION = 'v2.62';"));
+cek('APP_VERSION v2.63', app.includes("const APP_VERSION = 'v2.63';"));
 cek('definisi v2.62 di arsip sesudah v2.61',
   arsip.indexOf('## Definisi v2.62') > arsip.indexOf('## Definisi v2.61'));
-cek('aturan hidup ruang chat v2.62', agents.includes('ruang chat'));
+cek('aturan hidup ruang chat v2.63', agents.includes('ruang chat'));
 cek('UI ruang chat gelembung + kolom kirim + Ctrl+V',
   app.includes('function ksChatHTML') && app.includes('Ruang Chat')
   && app.includes('ksChat-') && app.includes('ksKirimChat')
@@ -141,7 +141,7 @@ cek('server utas balasan + endpoint balas pengirim',
   && srv.includes("app.post('/api/kritik-saran/:id/balas'")
   && srv.includes('function utasKritikV262'));
 
-console.log('== Sandbox v2.62 ==');
+console.log('== Sandbox v2.63 ==');
 const dir = buatSandbox();
 const sv = await jalankanServer(dir, {});
 try {
@@ -214,5 +214,5 @@ try {
   const html = await (await fetch(sv.base + '/')).text();
   cek('sandbox login tersaji', html.includes('Masuk'));
 } finally { await sv.berhenti(); }
-console.log(`\nHasil v2.62: ${lulus} lulus, ${gagal} gagal`);
+console.log(`\nHasil v2.63: ${lulus} lulus, ${gagal} gagal`);
 process.exit(gagal ? 1 : 0);
