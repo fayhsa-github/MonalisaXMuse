@@ -1114,6 +1114,43 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   di form ikut sekali simpan; ttd ulang sesudah simpan juga
   melewati consent dulu; catatan jawaban diubah sesudah ttd
   tetap ada).
+- **Dokumen asesmen: halaman identitas RRI/Kriminogenik,
+  ISPN/Persetujuan bersih (v2.76, Fayhsa 22 Des 2026)**: blok
+  identitas pembuka + foto + catatan PENTING hanya di halaman
+  pertama dokumen RRI dan Kebutuhan Kriminogenik, tanpa bagian
+  lain di halaman itu; isi instrumen mulai halaman kedua
+  (pratinjau HTML, cetak, dan PDF sama). Foto klien di tengah
+  di bawah kotak RAHASIA dengan jarak, tidak mepet. Dokumen
+  ISPN dan Lembar Persetujuan tidak memakai blok identitas
+  pembuka dan tidak memakai foto (kop + RAHASIA tetap; data
+  demografi ISPN dan identitas di dalam consent tetap ada).
+- **Tabel hasil asesmen Profil 360 (v2.77, Fayhsa: tabel hasil
+  asesmen di profil dirapikan biar enak dilihat)**: riwayat
+  asesmen tab Asesmen Profil Klien 360 tampil sebagai tabel
+  rapi satu baris per asesmen — Tanggal, Layanan (label tahap
+  v2.71), RRI skor/kategori, Kriminogenik total/kategori, ISPN
+  nilai final/rekomendasi (belum lengkap tampil terjawabnya),
+  Petugas, TTD Klien, dan tombol Buka + dokumen terpisah.
+  HP gulir mendatar dalam wadah tabel, gelap/terang token tema.
+- **Menu Asesmen Manual (v2.78, Fayhsa: menu khusus asesmen
+  yang tidak ada kaitannya dengan klien terdaftar, isian
+  manual)**: menu Asesmen Manual untuk PK — identitas diketik
+  manual (nama wajib, nomor register, tempat/tanggal lahir,
+  jenis kelamin, pendidikan, pekerjaan, tindak pidana, lokasi
+  pidana, layanan), data PK otomatis dari akun login (nama,
+  jenjang lengkap, spesimen tanda tangan tertempel dokumen),
+  umur otomatis dari tanggal lahir, skor/kategori RRI +
+  Kriminogenik + penormaan ISPN otomatis server. Foto manual
+  unggah + geser/zoom untuk dokumen RRI/Kriminogenik. Tanda
+  tangan klien lewat consent dulu (v2.75), bisa sebelum simpan
+  ikut sekali simpan (v2.73). Tersimpan di tabel tersendiri
+  asesmen_manual: tidak menempel klien/layanan, tidak
+  mengubah risiko klien mana pun. PK hanya melihat/mengubah/
+  menghapus miliknya; pejabat/Admin TU melihat semua
+  (matriks asesmen-manual + lantai server buat/ubah/hapus
+  hanya PK pemilik). Daftar riwayat bisa dicari; dokumen
+  terpisah per instrumen berkop + Cetak/Unduh PDF sesaat pola
+  v2.72/v2.74/v2.76. Audit tanpa identitas/jawaban/foto/ttd.
 - **Skeleton tidak abadi (v2.48, Fayhsa: skeleton Data
   Perbaikan di atas "Baris impor manual" jalan terus saat
   pertama dimuat)**: skeleton hanya untuk data yang benar-benar

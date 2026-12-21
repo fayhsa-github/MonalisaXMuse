@@ -2880,3 +2880,20 @@ html[data-tema="gelap"] .peta-sorot-cahaya-v268{filter:drop-shadow(0 0 6px rgba(
   .consent-tombol .primary{flex:1 1 100%;order:-1}
 }
 @media print{.consent-isi{max-height:none;overflow:visible}}
+
+/* v2.77 — Tabel hasil asesmen Profil 360 rapi: kolom tanggal,
+   layanan, RRI, Kriminogenik, ISPN, petugas, TTD, dokumen.
+   HP: gulir mendatar dalam wadah, header menempel (table-wrap). */
+.asesmen-tabel-wrap{margin-top:10px}
+.asesmen-tabel{min-width:860px}
+.asesmen-tabel th,.asesmen-tabel td{vertical-align:top}
+.asesmen-tabel td .badge{margin-top:3px}
+.asesmen-dokumen-btn{flex-wrap:wrap;gap:6px}
+@media (max-width:640px){.asesmen-tabel{min-width:760px}}
+@media print{.asesmen-tabel{min-width:0}.asesmen-dokumen-btn{display:none}}
+
+/* v2.78 — Menu Asesmen Manual: foto manual geser/zoom 3:4 */
+.as-man-foto-kotak{position:relative;width:132px;height:176px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--canvas-soft);touch-action:none;cursor:grab}
+.as-man-foto-kotak img{position:absolute;left:50%;top:50%;width:100%;height:100%;object-fit:cover;transform:translate(-50%,-50%);pointer-events:none}
+.foto-kosong-manual{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--muted);font-size:12px}
+@media print{.as-man-foto-kotak{border-color:#bbb}}

@@ -8677,3 +8677,74 @@ sesudah simpan juga melewati langkah consent dulu, catatan
 jujur jawaban diubah sesudah ttd tetap ada, hanya PK
 caseload (server). Login/loading tidak disentuh. Uji
 test-v275.
+
+## Definisi v2.76
+
+Fayhsa 22 Des 2026 06:21 WIB mengutip blok identitas dokumen
+asesmen (identitas klien, layanan, tujuan, tanggal, petugas,
+catatan PENTING pedoman, judul penormaan ISPN) dan mengarahkan:
+bagian itu dan foto tidak perlu pada ISPN dan surat pernyataan
+persetujuan; untuk RRI dan Kriminogenik blok itu khusus halaman
+pertama tanpa bagian lain, bagian lain mulai halaman kedua dan
+seterusnya, foto di tengah di bawah kotak RAHASIA dengan jarak,
+jangan terlalu mepet. Model dokumen kini menandai
+halamanIdentitas hanya untuk rri/kriminogenik; identitas dan
+penting null untuk ispn/persetujuan. Pratinjau HTML memakai
+.halaman-identitas page-break-after + .foto-tengah margin
+30px auto 26px; PDF menggambar foto terpusat 22pt di bawah
+RAHASIA, identitas di bawah foto, PENTING, lalu addPage.
+Demografi ISPN dan identitas consent tetap. Login/loading
+tidak disentuh. Uji test-v276.
+
+## Definisi v2.77
+
+Fayhsa 22 Des 2026 06:21 WIB: "Tabel hasil asesmen di profil
+dirapikan ya biar enak dilihat". Riwayat asesmen tab Asesmen
+Profil Klien 360 yang sebelumnya daftar baris longgar menjadi
+tabel rapi (table-wrap existing, header menempel, HP gulir
+mendatar): Tanggal, Layanan berlabel tahap v2.71, RRI
+skor + badge kategori, Kriminogenik total + badge kategori,
+ISPN nilai final + badge rekomendasi (instrumen belum lengkap
+menampilkan jumlah terjawab, tidak dikarang lengkap), Petugas,
+TTD Klien Sudah/Belum, dan kolom Dokumen berisi Buka/Ubah atau
+Lihat + empat tombol dokumen terpisah v2.74. Hasil dibaca dari
+hasil_json yang sudah dikirim API asesmen klien; tidak ada
+endpoint/data baru, hak akses tidak berubah. Login/loading
+tidak disentuh. Uji test-v277.
+
+## Definisi v2.78
+
+Fayhsa 22 Des 2026 06:21 WIB: "Kemudian buatkan menu khusus
+untuk asesmen seperti yang udah kamu buat yang tidak ada
+kaitannya dengan klien terdaftar ya, jadi isinya manual deh,
+tapi data pk tetap terisi otomatis, dan isian lain yang bisa
+terisi otomatis dari data isian seperti umur setelah isi
+tanggal lahir dan lainnya, ini tersimpan di tabel menu
+asesmen tanpa klien terdaftar". Menu Asesmen Manual (grup
+Litmas & Sidang) + modul matriks asesmen-manual: PK buat/ubah/
+hapus hanya miliknya, pejabat/Admin TU lihat semua, lantai
+server buat/ubah/hapus hanya PK. Tabel baru asesmen_manual
+(migrasi idempoten) terpisah dari asesmen_klien: identitas_json
+manual (nama wajib), jawaban/demografi/hasil sama seperti
+asesmen terdaftar, foto_data_url hasil crop, tanda tangan
+klien. Tidak ada klien_id/kedudukan_id, risiko klien tidak
+disentuh. Form memakai tab instrumen yang sama
+(asesmenTabsHTMLV278) dengan form terdaftar; identitas manual
+di atasnya, petugas otomatis (nama, jenjang labelJabatanPK,
+spesimen Profil Saya), umur turunan tanggal lahir terhadap
+tanggal pelaksanaan (tampil langsung + di daftar/API),
+skor/kategori/penormaan server. Foto manual unggah JPG/PNG/
+WebP, geser jari/mouse + zoom slider di kotak 3:4, hasil crop
+600x800 JPEG tersimpan menempel asesmen manual untuk halaman
+identitas RRI/Kriminogenik; ISPN/Persetujuan tetap tanpa foto
+(v2.76). Consent dulu sebelum ttd (v2.75) dengan identitas
+manual terbaru, ttd sebelum simpan ikut sekali simpan dalam
+satu transaksi (v2.73), ttd ulang/hapus endpoint manual.
+Daftar riwayat tabel rapi pola v2.77 + cari nama/nomor/layanan/
+petugas + hapus milik sendiri berkonfirmasi. Dokumen terpisah
+per instrumen berkop logo, Cetak + Unduh PDF sesaat di memori
+tidak disimpan, nama asesmen-manual-<instrumen>-<id>.pdf;
+model dokumen yang sama ber-opsi manual (foto unggahan, label
+layanan manual, jabatan petugas). Audit modul Asesmen Manual
+tanpa nama/identitas/jawaban/foto/tanda tangan. Login/loading
+tidak disentuh. Uji test-v278.

@@ -1079,6 +1079,9 @@ const MODUL_HAK_AKSES = [
   // nomor persuratan, urutan sistem tidak boleh lompat.
   { kode: 'surat-keluar', label: 'Buku Register Surat Keluar', deskripsi: 'Buku register Surat Keluar dan antrean permohonan nomor dari Pembimbing Kemasyarakatan sesudah Sidang TPP', menu: 'surat-keluar', cakupan: 'Lihat/Buat/Ubah: Operator Persuratan (fungsi/peran tambahan) + Admin TU. Bawaan tertutup untuk peran lain — Admin TU bisa membuka lihat/buat/ubah ke peran lain lewat matriks ini.' },
   { kode: 'surat-perintah', label: 'Buku Register Surat Perintah', deskripsi: 'Pengambilan dan pencatatan nomor Surat Perintah; setiap pengguna hanya melihat nomor atas namanya sendiri', menu: 'surat-perintah', cakupan: 'Lihat/Buat/Ubah: semua peran untuk nomor atas namanya sendiri (disaring berdasarkan pemilik di server; nomor pengguna lain tidak pernah tampil). Hapus: tidak digunakan; nomor yang dibatalkan tetap tercatat.' },
+  // v2.78 — menu Asesmen Manual (Fayhsa: menu khusus asesmen
+  // yang tidak ada kaitannya dengan klien terdaftar, isian manual).
+  { kode: 'asesmen-manual', label: 'Asesmen Manual', deskripsi: 'Asesmen RRI, Kebutuhan Kriminogenik, dan ISPN isian manual tanpa klien terdaftar', menu: 'asesmen-manual', cakupan: 'Lihat: PK hanya asesmen manual miliknya, pejabat/Admin TU melihat semua. Buat/Ubah/Hapus: hanya PK pemilik asesmen manual itu (lantai server); tidak menempel klien/layanan dan tidak mengubah risiko klien mana pun.' },
 ];
 // Seed = hasil audit (perilaku lama). Format: modul → peran → [lihat,buat,ubah,hapus].
 // Semua peran (urutan PERAN_ALL): KEPALA, KASI, KASUBSI_REGISTRASI,
@@ -1132,6 +1135,7 @@ const HAK_AKSES_DEFAULT = {
   // surat perintah semua peran (nomor sendiri saja di server).
   'surat-keluar': { 'KEPALA': [0, 0, 0, 0], 'KASI': [0, 0, 0, 0], 'KASUBSI_REGISTRASI': [0, 0, 0, 0], 'KASUBSI_BIMKEMAS': [0, 0, 0, 0], 'KASUBSI_BIMKER': [0, 0, 0, 0], 'PK': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 0] },
   'surat-perintah': { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 1, 1, 0], 'KASUBSI_REGISTRASI': [1, 1, 1, 0], 'KASUBSI_BIMKEMAS': [1, 1, 1, 0], 'KASUBSI_BIMKER': [1, 1, 1, 0], 'PK': [1, 1, 1, 0], 'ADMIN_TU': [1, 1, 1, 0] },
+  'asesmen-manual': { 'KEPALA': [1, 0, 0, 0], 'KASI': [1, 0, 0, 0], 'KASUBSI_REGISTRASI': [1, 0, 0, 0], 'KASUBSI_BIMKEMAS': [1, 0, 0, 0], 'KASUBSI_BIMKER': [1, 0, 0, 0], 'PK': [1, 1, 1, 1], 'ADMIN_TU': [1, 0, 0, 0] },
 };
 // v1.47 — ATURAN INTI peran/alur (keputusan Fayhsa, audit menyeluruh
 // 13 Des 2026): lantai keamanan yang TIDAK bisa dibuka matriks/fungsi.
@@ -1175,6 +1179,7 @@ const ATURAN_INTI_MATRIKS_V147 = {
   'audit-log': { lihat: ['ADMIN_TU'], buat: [], ubah: [], hapus: [] },
   'kritik-saran': { lihat: ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK'], buat: ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK'], ubah: [], hapus: [] },
   'kelola-kritik': { lihat: ['ADMIN_TU'], buat: [], ubah: ['ADMIN_TU'], hapus: [] },
+  'asesmen-manual': { buat: ['PK'], ubah: ['PK'], hapus: ['PK'] },
 };
 const KOLOM_AKSI_MATRIKS = { lihat: 'boleh_lihat', buat: 'boleh_buat', ubah: 'boleh_ubah', hapus: 'boleh_hapus' };
 function langgarAturanIntiMatriks(modul, peran, flags) {
@@ -3400,6 +3405,10 @@ function bolehAkses(user, modul, aksi) {
     || (aksi === 'lihat' ? !['KEPALA', 'ADMIN_TU'].includes(user.peran) : user.peran !== 'ADMIN_TU'))) return false;
   if (modul === 'kritik-saran' && (!user || user.peran === 'ADMIN_TU'
     || aksi === 'ubah' || aksi === 'hapus')) return false;
+  // v2.78 — lantai Asesmen Manual: buat/ubah/hapus hanya PK
+  // (pemilik ditegakkan endpoint), peran tambahan tidak membuka.
+  if (modul === 'asesmen-manual' && aksi !== 'lihat'
+    && (!user || user.peran !== 'PK')) return false;
   try {
     // v2.35 — hak gabungan peran utama + peran tambahan; modul
     // users/hak-akses tidak pernah ikut dari peran tambahan.
@@ -6359,7 +6368,7 @@ const AUDIT_MODUL_V187 = {
   orientasi: 'Orientasi', 'kerja-sosial': 'Kerja Sosial',
   'after-care': 'After Care', jadwal: 'Jadwal',
   'catatan-bimbingan': 'Catatan Bimbingan', evaluasi: 'Evaluasi',
-  'asesmen-kerja': 'Asesmen Kerja', penempatan: 'Penempatan',
+  'asesmen-kerja': 'Asesmen Kerja', 'asesmen-manual': 'Asesmen Manual', penempatan: 'Penempatan',
   pemanggilan: 'Pemanggilan', 'program-kerja': 'Program Kerja',
   'rencana-program': 'Rencana Program',
   'program-pengakhiran': 'Program Pengakhiran',
@@ -6557,6 +6566,10 @@ function labelEntitasAuditV187(req, respons, klas) {
       if (s) return potongAuditV187('Sidang TPP ' + (s.no_sidang || s.tanggal || ''), 160);
     } catch (e) { /* abaikan */ }
   }
+  if (sumber === 'asesmen-manual') {
+    // v2.78 — label audit tanpa nama/identitas manual.
+    return 'Asesmen manual' + (klas.entitasId ? ' #' + klas.entitasId : '');
+  }
   if (sumber === 'users') {
     const nama = (r.user && r.user.nama) || b.nama
       || (klas.entitasId ? namaUserAuditV187(klas.entitasId) : null);
@@ -6645,6 +6658,10 @@ function catatAuditMutasiV187(req, res, respons) {
     if (b.klasifikasi) bagian.push('Klasifikasi: ' + potongAuditV187(b.klasifikasi, 30));
     if (b.status) bagian.push('Status: ' + potongAuditV187(b.status, 30));
     detail = bagian.join('; ');
+  } else if (sumber === 'asesmen-manual') {
+    // v2.78 — audit asesmen manual tanpa nilai sensitif:
+    // identitas/jawaban/foto/tanda tangan tidak masuk audit.
+    detail = 'Asesmen manual (identitas dan jawaban tidak dicatat)';
   } else if (sumber === 'profil' && req.method === 'PUT') {
     const field = Object.keys(req.body || {}).filter(f => f !== 'id');
     detail = field.length
@@ -26356,12 +26373,13 @@ function asesmenLogoBufferV272() {
     return buf;
   } catch (e) { return null; }
 }
-function asesmenModelDokumenV272(r, k, instrumen) {
+function asesmenModelDokumenV272(r, k, instrumen, opsi) {
+  opsi = opsi || {}; // v2.78 opsi manual: foto/layanan/jabatan petugas
   const parse = (x) => { try { return JSON.parse(x || '{}'); } catch (e) { return {}; } };
   const jawaban = parse(r.jawaban_json);
   const demografi = parse(r.demografi_json);
   const hasil = asesmenV269.hitungAsesmen(jawaban);
-  const petugas = db.prepare('SELECT nama, nip FROM users WHERE id=?').get(r.petugas_id) || {};
+  const petugas = db.prepare('SELECT * FROM users WHERE id=?').get(r.petugas_id) || {};
   const fmtTgl = (iso) => {
     if (!iso) return '—';
     const bln = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -26371,7 +26389,7 @@ function asesmenModelDokumenV272(r, k, instrumen) {
   const fmtAngka = (n) => (n === null || n === undefined || !Number.isFinite(Number(n))
     ? '—' : Number(n).toFixed(2).replace('.', ','));
   const jk = k.jenis_kelamin === 'P' ? 'Perempuan' : k.jenis_kelamin === 'L' ? 'Laki-laki' : '—';
-  const foto = (() => {
+  const foto = opsi.foto !== undefined ? opsi.foto : (() => {
     const f = fotoKlienViewV159(k);
     const d = f ? db.prepare('SELECT nama_file, mime FROM dokumen WHERE id=?').get(f.dokumen_id) : null;
     const berkas = d ? pathUploadsAmanV177(d.nama_file) : null;
@@ -26570,36 +26588,46 @@ function asesmenModelDokumenV272(r, k, instrumen) {
       ] },
       tandaTangan('Pembimbing Kemasyarakatan'));
   }
+  // v2.76 — Fayhsa 22 Des 2026: blok identitas pembuka + foto +
+  // catatan PENTING hanya halaman pertama RRI/Kriminogenik
+  // (foto di tengah di bawah RAHASIA, berjarak; isi instrumen
+  // mulai halaman kedua). ISPN + Lembar Persetujuan bersih dari
+  // blok itu (demografi ISPN dan identitas consent di dalam
+  // instrumennya sendiri tetap ada).
+  const halamanIdentitas = instrumen === 'rri' || instrumen === 'kriminogenik';
   return {
     judul: 'Dokumen Asesmen '
       + ({ rri: 'RRI', kriminogenik: 'Kebutuhan Kriminogenik',
         ispn: 'ISPN', persetujuan: 'Lembar Persetujuan' }[instrumen] || '')
       + ' — ' + (k.nama || ''),
     kop: { logo: asesmenLogoBufferV272() },
-    identitas: { foto, rows: [
+    halamanIdentitas,
+    identitas: halamanIdentitas ? { foto, rows: [
       ['Nama Lengkap Narapidana/Klien Pemasyarakatan', k.nama || ''],
       ['Nomor Register', noRegTampilServer(k) || ''],
       ['Tanggal Lahir', fmtTgl(k.tgl_lahir)],
       ['Jenis Kelamin', jk],
       ['Tindak Pidana', demografi.tindak_pidana || k.pasal || '—'],
       ['Lokasi Pidana', demografi.lokasi_pidana || k.asal || '—'],
-      ['Layanan', asesmenLabelLayananV271(k,
-        db.prepare('SELECT * FROM kedudukan_hukum WHERE id=?').get(r.kedudukan_id))],
+      ['Layanan', opsi.layananLabel || asesmenLabelLayananV271(k,
+        r.kedudukan_id ? db.prepare('SELECT * FROM kedudukan_hukum WHERE id=?').get(r.kedudukan_id) : null)],
       ['Tujuan Asesmen', r.tujuan || '—'],
       ['Tanggal Pelaksanaan Asesmen', fmtTgl(r.tgl_pelaksanaan)],
       ['Nama Petugas Asesmen', petugas.nama || ''],
-    ] },
-    penting: 'Pelaksanaan asesmen risiko residivisme dan kebutuhan kriminogenik terhadap '
+      ...(opsi.tampilJabatanPetugas
+        ? [['Jabatan Petugas Asesmen', petugas.peran === 'PK' ? labelJabatanPK(petugas) : (petugas.jabatan || '—')]] : []),
+    ] } : null,
+    penting: halamanIdentitas ? ('Pelaksanaan asesmen risiko residivisme dan kebutuhan kriminogenik terhadap '
       + 'narapidana/klien pemasyarakatan WAJIB dilakukan berdasarkan Pedoman Penggunaan dan '
       + 'Penilaian Instrumen Asesmen Risiko Residivisme Indonesia dan Instrumen Asesmen '
-      + 'Kebutuhan Kriminogenik versi 02 Tahun 2021.',
+      + 'Kebutuhan Kriminogenik versi 02 Tahun 2021.') : null,
     bagian,
   };
 }
 // Pratinjau HTML A4 dari model yang sama (tombol Cetak membuka
 // dialog cetak peramban dari dokumen bersih ini, @page A4).
-function asesmenDokumenHTMLV269(r, k, instrumen) {
-  const model = asesmenModelDokumenV272(r, k, instrumen);
+function asesmenDokumenHTMLV269(r, k, instrumen, opsi) {
+  const model = asesmenModelDokumenV272(r, k, instrumen, opsi);
   const logo = asesmenLogoDataUrlV269();
   const kop = `<div class="kop">${logo ? `<img class="kop-logo" src="${logo}" alt="Logo Kementerian Imigrasi dan Pemasyarakatan">` : ''}
     <div class="kop-teks">
@@ -26614,12 +26642,16 @@ function asesmenDokumenHTMLV269(r, k, instrumen) {
     <div class="rahasia">R A H A S I A</div>`;
   const kvHTML = (rows) => `<table class="kv"><tbody>${rows.map(([l, v]) =>
     `<tr><td>${escHtml(l)}</td><td>: ${escHtml(v)}</td></tr>`).join('')}</tbody></table>`;
-  const foto = model.identitas.foto;
-  const identitas = `<div class="identitas-wrap">
-    <div class="foto-kotak">${foto
+  const foto = model.identitas ? model.identitas.foto : null;
+  // v2.76 halaman pertama RRI/Kriminogenik: foto di tengah di
+  // bawah kotak RAHASIA dengan jarak, identitas di bawahnya,
+  // lalu page break — isi instrumen mulai halaman kedua.
+  const identitas = model.identitas ? `<div class="halaman-identitas">
+    <div class="foto-kotak foto-tengah">${foto
       ? `<img src="data:${foto.mime};base64,${foto.buffer.toString('base64')}" alt="Foto klien pemasyarakatan">`
       : '<div class="foto-kosong">foto klien<br>pemasyarakatan</div>'}</div>
-    ${kvHTML(model.identitas.rows)}</div>`;
+    ${kvHTML(model.identitas.rows)}
+    <p><b>PENTING:</b> ${escHtml(model.penting)}</p></div>` : '';
   const blokHTML = (blok) => {
     if (blok.t === 'h2') return `<h2>${escHtml(blok.teks)}</h2>`;
     if (blok.t === 'h3') return `<h3>${escHtml(blok.teks)}</h3>`;
@@ -26668,7 +26700,8 @@ table.asesmen tr.kategori td{background:#E2F2E7;font-weight:bold}
 table.acuan th,table.acuan td{text-align:center}
 table.kv{border-collapse:collapse}
 table.kv td{padding:2px 8px 2px 0;vertical-align:top}
-.identitas-wrap{display:flex;gap:16px;align-items:flex-start;margin:10px 0}
+.halaman-identitas{page-break-after:always;break-after:page}
+.foto-tengah{margin:30px auto 26px}
 .foto-kotak{width:30mm;height:40mm;border:1px solid #555;flex:none;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .foto-kotak img{width:100%;height:100%;object-fit:cover}
 .foto-kosong{text-align:center;color:#555;font-size:9pt}
@@ -26680,7 +26713,6 @@ table.kv td{padding:2px 8px 2px 0;vertical-align:top}
 </style></head><body>
 ${kop}
 ${identitas}
-<p><b>PENTING:</b> ${escHtml(model.penting)}</p>
 ${model.bagian.map(blokHTML).join('\n')}
 </body></html>`;
 }
@@ -26734,7 +26766,7 @@ app.get('/api/asesmen/:id/dokumen', requireAuth, async (req, res) => {
   if (req.query.unduh || String(req.query.format || '') === 'pdf') {
     try {
       const model = asesmenModelDokumenV272(r, k, instrumen);
-      model.identitas.foto = await asesmenFotoPdfV272(model.identitas.foto);
+      if (model.identitas) model.identitas.foto = await asesmenFotoPdfV272(model.identitas.foto);
       const ttdCache = new Map();
       for (const blok of model.bagian) {
         if (blok.t !== 'ttd') continue;
@@ -26762,6 +26794,314 @@ app.get('/api/asesmen/:id/dokumen', requireAuth, async (req, res) => {
   }
   res.type('html');
   return res.send(asesmenDokumenHTMLV269(r, k, instrumen));
+});
+
+// ---------- v2.78 — Menu Asesmen Manual ----------
+// Fayhsa 22 Des 2026: "buatkan menu khusus untuk asesmen seperti
+// yang udah kamu buat yang tidak ada kaitannya dengan klien
+// terdaftar ya, jadi isinya manual deh, tapi data pk tetap
+// terisi otomatis, dan isian lain yang bisa terisi otomatis
+// dari data isian seperti umur setelah isi tanggal lahir dan
+// lainnya, ini tersimpan di tabel menu asesmen tanpa klien
+// terdaftar". Tabel tersendiri asesmen_manual: tidak menempel
+// klien/layanan, tidak mengubah risiko klien mana pun. PK
+// pemilik mengisi/mengubah/menghapus miliknya; pejabat/Admin TU
+// melihat. Dokumen terpisah per instrumen berkop + Cetak/Unduh
+// PDF sesaat memakai model dokumen yang sama (v2.76 halaman
+// identitas RRI/Kriminogenik, ISPN/Persetujuan bersih).
+function migrateV278() {
+  db.exec(`CREATE TABLE IF NOT EXISTS asesmen_manual (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    petugas_id INTEGER REFERENCES users(id),
+    identitas_json TEXT NOT NULL DEFAULT '{}',
+    tgl_pelaksanaan TEXT,
+    tujuan TEXT,
+    lokasi TEXT,
+    jawaban_json TEXT NOT NULL DEFAULT '{}',
+    demografi_json TEXT NOT NULL DEFAULT '{}',
+    hasil_json TEXT NOT NULL DEFAULT '{}',
+    risiko_badge TEXT,
+    risiko_detail TEXT,
+    foto_data_url TEXT,
+    ttd_klien_png TEXT,
+    ttd_klien_pada TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+  )`);
+  db.exec('CREATE INDEX IF NOT EXISTS idx_asesmen_manual_petugas ON asesmen_manual(petugas_id, id)');
+}
+try { migrateV278(); } catch (e) { console.log('Migrasi v2.78 dilewati:', e.message); }
+const ASESMEN_MANUAL_IDENTITAS_V278 = ['nama', 'no_registrasi', 'tempat_lahir',
+  'tgl_lahir', 'jenis_kelamin', 'pendidikan_terakhir', 'pekerjaan',
+  'tindak_pidana', 'lokasi_pidana', 'layanan'];
+function asesmenManualUmurV278(tglLahir, tglAcuan) {
+  const a = String(tglLahir || '').slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const b = String(tglAcuan || '').slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/)
+    || new Date().toISOString().slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!a || !b) return null;
+  let umur = Number(b[1]) - Number(a[1]);
+  if (Number(b[2]) < Number(a[2])
+    || (Number(b[2]) === Number(a[2]) && Number(b[3]) < Number(a[3]))) umur--;
+  return umur >= 0 && umur <= 130 ? umur : null;
+}
+function asesmenManualBolehLihatV278(user, r) {
+  if (!user || bolehAkses(user, 'asesmen-manual', 'lihat') === false) return false;
+  if (user.peran === 'PK') return String(r.petugas_id) === String(user.id);
+  return true; // pejabat/Admin TU melihat sesuai peran
+}
+function asesmenManualBolehTulisV278(user, r) {
+  return !!user && user.peran === 'PK'
+    && bolehAkses(user, 'asesmen-manual', r ? 'ubah' : 'buat') !== false
+    && (!r || String(r.petugas_id) === String(user.id));
+}
+function asesmenManualAmbilV278(id) {
+  try {
+    return db.prepare(`SELECT a.*, u.nama AS petugas_nama FROM asesmen_manual a
+      LEFT JOIN users u ON u.id = CAST(a.petugas_id AS INTEGER) WHERE a.id=?`).get(id) || null;
+  } catch (e) { return null; }
+}
+function asesmenManualViewV278(r, lengkap) {
+  if (!r) return null;
+  const parse = (x) => { try { return JSON.parse(x || '{}'); } catch (e) { return {}; } };
+  const identitas = parse(r.identitas_json);
+  const petugasRow = db.prepare('SELECT * FROM users WHERE id=?').get(r.petugas_id) || {};
+  const view = {
+    id: r.id, petugas_id: r.petugas_id,
+    petugas_nama: r.petugas_nama || petugasRow.nama || null,
+    petugas_jabatan: petugasRow.peran === 'PK' ? labelJabatanPK(petugasRow) : (petugasRow.jabatan || null),
+    identitas: { ...identitas, umur: asesmenManualUmurV278(identitas.tgl_lahir, r.tgl_pelaksanaan) },
+    tgl_pelaksanaan: r.tgl_pelaksanaan, tujuan: r.tujuan, lokasi: r.lokasi,
+    hasil: parse(r.hasil_json), risiko_badge: r.risiko_badge,
+    risiko_detail: r.risiko_detail,
+    ada_foto: !!r.foto_data_url,
+    ada_ttd_klien: !!r.ttd_klien_png, ttd_klien_pada: r.ttd_klien_pada,
+    created_at: r.created_at, updated_at: r.updated_at,
+  };
+  if (lengkap) {
+    view.jawaban = parse(r.jawaban_json);
+    view.demografi = parse(r.demografi_json);
+    view.foto_data_url = r.foto_data_url || null;
+  }
+  return view;
+}
+function asesmenManualPetugasSayaV278(user) {
+  const u = db.prepare('SELECT * FROM users WHERE id=?').get(user.id) || user;
+  return { id: user.id, nama: u.nama || user.nama,
+    jabatan: u.peran === 'PK' ? labelJabatanPK(u) : (u.jabatan || null),
+    nip: u.nip || null, ada_spesimen_ttd: !!u.spesimen_ttd_path };
+}
+function asesmenManualValidasiFotoV278(dataUrl) {
+  if (dataUrl === undefined || dataUrl === null || dataUrl === '') return null;
+  const s = String(dataUrl);
+  const m = s.match(/^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/);
+  if (!m) return false;
+  const buf = Buffer.from(m[2], 'base64');
+  const magicOk = m[1] === 'png'
+    ? (buf[0] === 0x89 && buf[1] === 0x50)
+    : (buf[0] === 0xff && buf[1] === 0xd8);
+  if (buf.length <= 8 || buf.length > 1500000 || !magicOk) return false;
+  return s;
+}
+app.get('/api/asesmen-manual', requireAuth, (req, res) => {
+  if (bolehAkses(req.user, 'asesmen-manual', 'lihat') === false) {
+    return res.status(403).json({ error: 'Menu Asesmen Manual di luar hak akses peran Anda' });
+  }
+  const q = String(req.query.q || '').trim().toLowerCase();
+  let rows = [];
+  try {
+    rows = db.prepare(`SELECT a.*, u.nama AS petugas_nama FROM asesmen_manual a
+      LEFT JOIN users u ON u.id = CAST(a.petugas_id AS INTEGER)
+      ${req.user.peran === 'PK' ? 'WHERE CAST(a.petugas_id AS TEXT)=?' : ''}
+      ORDER BY a.id DESC LIMIT 500`)
+      .all(...(req.user.peran === 'PK' ? [sid(req.user.id)] : []));
+  } catch (e) { rows = []; }
+  let daftar = rows.map(r => asesmenManualViewV278(r, false));
+  if (q) {
+    daftar = daftar.filter(a => [a.identitas.nama, a.identitas.no_registrasi,
+      a.identitas.layanan, a.petugas_nama, a.tujuan]
+      .some(v => String(v || '').toLowerCase().includes(q)));
+  }
+  res.json({ daftar, boleh_isi: asesmenManualBolehTulisV278(req.user, null),
+    petugas: asesmenManualPetugasSayaV278(req.user) });
+});
+app.get('/api/asesmen-manual/:id', requireAuth, (req, res) => {
+  const r = asesmenManualAmbilV278(req.params.id);
+  if (!r) return res.status(404).json({ error: 'Asesmen manual tidak ditemukan' });
+  if (!asesmenManualBolehLihatV278(req.user, r)) {
+    return res.status(403).json({ error: 'Asesmen manual ini milik PK lain' });
+  }
+  res.json({ asesmen: asesmenManualViewV278(r, true),
+    boleh_isi: asesmenManualBolehTulisV278(req.user, r),
+    petugas: asesmenManualPetugasSayaV278(req.user) });
+});
+function asesmenManualSimpanV278(req, res, existing) {
+  if (!asesmenManualBolehTulisV278(req.user, existing)) {
+    return res.status(403).json({ error: 'Asesmen manual hanya diisi PK pemiliknya — pejabat hanya melihat hasilnya' });
+  }
+  const b = req.body || {};
+  const identitasMentah = (b.identitas && typeof b.identitas === 'object') ? b.identitas : {};
+  const teks = (v, maks) => (v === null || v === undefined ? null : String(v).trim().slice(0, maks) || null);
+  const identitas = {};
+  for (const kunci of ASESMEN_MANUAL_IDENTITAS_V278) {
+    identitas[kunci] = teks(identitasMentah[kunci], kunci === 'nama' ? 160 : 200);
+  }
+  if (!identitas.nama) {
+    return res.status(400).json({ error: 'Nama pada identitas manual wajib diisi' });
+  }
+  if (identitas.jenis_kelamin && !['L', 'P'].includes(identitas.jenis_kelamin)) {
+    identitas.jenis_kelamin = null;
+  }
+  const ttdMentah = b.ttd_klien_data_url;
+  const ttdBaru = (ttdMentah === undefined || ttdMentah === null || ttdMentah === '')
+    ? null : asesmenValidasiTtdKlienV273(ttdMentah);
+  if (ttdMentah && !ttdBaru) {
+    return res.status(400).json({ error: 'Tanda tangan klien belum terbaca — silakan tanda tangan lagi, asesmen belum disimpan' });
+  }
+  const ttdHapus = b.ttd_klien_hapus === true && !ttdBaru;
+  let fotoBaru;
+  if (b.foto_data_url !== undefined) {
+    fotoBaru = asesmenManualValidasiFotoV278(b.foto_data_url);
+    if (fotoBaru === false) {
+      return res.status(400).json({ error: 'Foto manual belum terbaca — unggah foto JPG/PNG lalu atur geser/zoom lagi' });
+    }
+  }
+  const jawaban = (b.jawaban && typeof b.jawaban === 'object') ? b.jawaban : {};
+  const demografi = (b.demografi && typeof b.demografi === 'object') ? b.demografi : {};
+  // Identitas manual menjadi sumber demografi ISPN yang sama
+  // (tidak diketik dobel): tindak pidana/lokasi dari identitas.
+  if (!demografi.tindak_pidana && identitas.tindak_pidana) demografi.tindak_pidana = identitas.tindak_pidana;
+  if (!demografi.lokasi_pidana && identitas.lokasi_pidana) demografi.lokasi_pidana = identitas.lokasi_pidana;
+  const hasil = asesmenV269.hitungAsesmen(jawaban);
+  const tgl = teks(b.tgl_pelaksanaan, 10);
+  let id = existing ? existing.id : null;
+  jalankanTransaksi(() => {
+    if (existing) {
+      db.prepare(`UPDATE asesmen_manual SET identitas_json=?, tgl_pelaksanaan=?,
+          tujuan=?, lokasi=?, jawaban_json=?, demografi_json=?, hasil_json=?,
+          risiko_badge=?, risiko_detail=?,
+          ${fotoBaru !== undefined ? 'foto_data_url=?,' : ''}
+          updated_at=datetime('now','localtime') WHERE id=?`)
+        .run(JSON.stringify(identitas), tgl, teks(b.tujuan, 200), teks(b.lokasi, 200),
+          JSON.stringify(jawaban), JSON.stringify(demografi), JSON.stringify(hasil),
+          hasil.risikoBadge, hasil.risikoDetail,
+          ...(fotoBaru !== undefined ? [fotoBaru] : []), id);
+      if (ttdBaru) {
+        db.prepare("UPDATE asesmen_manual SET ttd_klien_png=?, ttd_klien_pada=datetime('now','localtime') WHERE id=?").run(ttdBaru, id);
+      } else if (ttdHapus) {
+        db.prepare('UPDATE asesmen_manual SET ttd_klien_png=NULL, ttd_klien_pada=NULL WHERE id=?').run(id);
+      }
+    } else {
+      const info = db.prepare(`INSERT INTO asesmen_manual
+          (petugas_id,identitas_json,tgl_pelaksanaan,tujuan,lokasi,
+           jawaban_json,demografi_json,hasil_json,risiko_badge,risiko_detail,
+           foto_data_url,ttd_klien_png,ttd_klien_pada)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,CASE WHEN ? IS NULL THEN NULL ELSE datetime('now','localtime') END)`)
+        .run(sid(req.user.id), JSON.stringify(identitas), tgl,
+          teks(b.tujuan, 200), teks(b.lokasi, 200),
+          JSON.stringify(jawaban), JSON.stringify(demografi), JSON.stringify(hasil),
+          hasil.risikoBadge, hasil.risikoDetail,
+          fotoBaru === undefined ? null : fotoBaru, ttdBaru, ttdBaru);
+      id = info.lastInsertRowid;
+    }
+  });
+  res.json({ ok: true, asesmen: asesmenManualViewV278(asesmenManualAmbilV278(id), true) });
+}
+app.post('/api/asesmen-manual', requireAuth, (req, res) => asesmenManualSimpanV278(req, res, null));
+app.put('/api/asesmen-manual/:id', requireAuth, (req, res) => {
+  const r = asesmenManualAmbilV278(req.params.id);
+  if (!r) return res.status(404).json({ error: 'Asesmen manual tidak ditemukan' });
+  return asesmenManualSimpanV278(req, res, r);
+});
+app.delete('/api/asesmen-manual/:id', requireAuth, (req, res) => {
+  const r = asesmenManualAmbilV278(req.params.id);
+  if (!r) return res.status(404).json({ error: 'Asesmen manual tidak ditemukan' });
+  if (!asesmenManualBolehTulisV278(req.user, r)
+    || bolehAkses(req.user, 'asesmen-manual', 'hapus') === false) {
+    return res.status(403).json({ error: 'Asesmen manual hanya dihapus PK pemiliknya' });
+  }
+  db.prepare('DELETE FROM asesmen_manual WHERE id=?').run(r.id);
+  res.json({ ok: true });
+});
+app.post('/api/asesmen-manual/:id/ttd-klien', requireAuth, (req, res) => {
+  const r = asesmenManualAmbilV278(req.params.id);
+  if (!r) return res.status(404).json({ error: 'Asesmen manual tidak ditemukan' });
+  if (!asesmenManualBolehTulisV278(req.user, r)) {
+    return res.status(403).json({ error: 'Tanda tangan klien hanya dicatat PK pemilik asesmen manual ini' });
+  }
+  const dataUrl = asesmenValidasiTtdKlienV273((req.body && req.body.data_url) || '');
+  if (!dataUrl) return res.status(400).json({ error: 'Tanda tangan belum terbaca — silakan tanda tangan lagi' });
+  db.prepare("UPDATE asesmen_manual SET ttd_klien_png=?, ttd_klien_pada=datetime('now','localtime'), updated_at=datetime('now','localtime') WHERE id=?")
+    .run(dataUrl, r.id);
+  res.json({ ok: true, asesmen: asesmenManualViewV278(asesmenManualAmbilV278(r.id), true) });
+});
+app.delete('/api/asesmen-manual/:id/ttd-klien', requireAuth, (req, res) => {
+  const r = asesmenManualAmbilV278(req.params.id);
+  if (!r) return res.status(404).json({ error: 'Asesmen manual tidak ditemukan' });
+  if (!asesmenManualBolehTulisV278(req.user, r)) {
+    return res.status(403).json({ error: 'Tanda tangan klien hanya diubah PK pemilik asesmen manual ini' });
+  }
+  db.prepare("UPDATE asesmen_manual SET ttd_klien_png=NULL, ttd_klien_pada=NULL, updated_at=datetime('now','localtime') WHERE id=?").run(r.id);
+  res.json({ ok: true, asesmen: asesmenManualViewV278(asesmenManualAmbilV278(r.id), true) });
+});
+app.get('/api/asesmen-manual/:id/dokumen', requireAuth, async (req, res) => {
+  const r = asesmenManualAmbilV278(req.params.id);
+  if (!r) return res.status(404).send('Asesmen manual tidak ditemukan');
+  if (!asesmenManualBolehLihatV278(req.user, r)) return res.status(403).send('Tidak berhak');
+  const instrumen = String(req.query.instrumen || '');
+  if (!['rri', 'kriminogenik', 'ispn', 'persetujuan'].includes(instrumen)) {
+    return res.status(400).json({ error: 'Dokumen asesmen dibuat terpisah per instrumen. '
+      + 'Pilih salah satu: RRI, Kebutuhan Kriminogenik, ISPN, atau Lembar Persetujuan.' });
+  }
+  const parse = (x) => { try { return JSON.parse(x || '{}'); } catch (e) { return {}; } };
+  const identitas = parse(r.identitas_json);
+  const kManual = {
+    nama: identitas.nama || '', no_registrasi: identitas.no_registrasi || '',
+    tgl_lahir: identitas.tgl_lahir || null, tempat_lahir: identitas.tempat_lahir || null,
+    jenis_kelamin: identitas.jenis_kelamin || null,
+    pendidikan_terakhir: identitas.pendidikan_terakhir || null,
+    pekerjaan: identitas.pekerjaan || null,
+    pasal: identitas.tindak_pidana || null, asal: identitas.lokasi_pidana || null,
+  };
+  const fotoManual = (() => {
+    const m = String(r.foto_data_url || '').match(/^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/);
+    if (!m) return null;
+    const buf = Buffer.from(m[2], 'base64');
+    return buf.length > 8 ? { buffer: buf, mime: 'image/' + m[1] } : null;
+  })();
+  const opsi = { foto: fotoManual, layananLabel: identitas.layanan || 'Asesmen Manual',
+    tampilJabatanPetugas: true };
+  res.set('Cache-Control', 'no-store');
+  if (req.query.unduh || String(req.query.format || '') === 'pdf') {
+    try {
+      const model = asesmenModelDokumenV272(r, kManual, instrumen, opsi);
+      if (model.identitas) model.identitas.foto = await asesmenFotoPdfV272(model.identitas.foto);
+      const ttdCache = new Map();
+      for (const blok of model.bagian) {
+        if (blok.t !== 'ttd') continue;
+        for (const kunci of ['spesimen', 'ttdKlien']) {
+          if (!blok[kunci]) continue;
+          if (!ttdCache.has(blok[kunci]))
+            ttdCache.set(blok[kunci], await asesmenTtdPdfV272(blok[kunci]));
+          blok[kunci] = ttdCache.get(blok[kunci]);
+        }
+      }
+      const pdf = await pdfAsesmenV272.buatPdfAsesmenV272(model);
+      res.type('application/pdf')
+        .set('Content-Disposition', `attachment; filename="asesmen-manual-${instrumen}-${r.id}.pdf"`)
+        .set('Content-Length', String(pdf.length));
+      return res.send(pdf);
+    } catch (e) {
+      if (e && e.kode === 'PDF_TIDAK_TERSEDIA') {
+        return res.status(503).json({ error: 'Unduhan PDF belum tersedia di perangkat ini. '
+          + 'Gunakan tombol Cetak, lalu pilih Simpan sebagai PDF.' });
+      }
+      console.error('PDF asesmen manual gagal:', e && e.message);
+      return res.status(500).json({ error: 'Dokumen PDF gagal dibuat. '
+        + 'Gunakan tombol Cetak, lalu pilih Simpan sebagai PDF.' });
+    }
+  }
+  res.type('html');
+  return res.send(asesmenDokumenHTMLV269(r, kManual, instrumen, opsi));
 });
 
 app.all('/api/*', (req, res) => res.status(404).json({ error: 'Tidak ditemukan' }));
