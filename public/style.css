@@ -2754,3 +2754,28 @@ html[data-tema="gelap"] #appView .table-wrap.tabel-gulir-v264 thead th{box-shado
 @media print{
   .peta-tt-frame-v266,.peta-tt-garis-v266{display:none!important}
 }
+
+/* ---------- v2.67 — Garis penghubung tooltip peta berbelok
+   halus (Fayhsa: dibuat belokan satu atau dua kali menuju
+   tooltip biar tidak kaku dan tidak memotong area lain,
+   animasi penghubungnya halus). Garis SVG sekarang path kurva
+   S dua belokan dari app.js (petaGarisKurvaV267): keluar pin
+   mendatar, melengkung lembut di tengah, masuk sisi kotak
+   mendatar. Saat tooltip muncul garis digambar mengalir dari
+   pin ke tooltip (draw-in di app.js), lalu putus-putus emasnya
+   mengalir pelan searah pin -> tooltip selama tampil (kelas
+   .alir, dashoffset menurun = pola bergerak mengikuti arah
+   path). Tipis agak transparan seperti v2.66, pointer-events
+   none warisan .peta-tt-garis-v266, hilang bersama kotak,
+   bouncing kotak tetap. Reduced-motion: garis berbelok statis
+   tanpa aliran/draw-in. Cetak tanpa garis. */
+.peta-tt-garis-bayang-v267{fill:none;stroke:rgba(11,31,58,.35);stroke-width:3.5;stroke-linecap:round}
+.peta-tt-garis-utama-v267{fill:none;stroke:rgba(255,215,94,.85);stroke-width:1.6;stroke-linecap:round;stroke-dasharray:5 4}
+.peta-tt-garis-v266.alir .peta-tt-garis-utama-v267{animation:peta-tt-garis-alir-v267 .9s linear infinite}
+@keyframes peta-tt-garis-alir-v267{from{stroke-dashoffset:9}to{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){
+  .peta-tt-garis-v266.alir .peta-tt-garis-utama-v267{animation:none}
+}
+@media print{
+  .peta-tt-garis-v266{display:none!important}
+}

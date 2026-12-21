@@ -8369,3 +8369,33 @@ peta, reduced-motion tanpa bouncing, gelap/terang kartu
 navy-emas existing, cetak tanpa tooltip. Login/loading
 tidak disentuh.
 Uji test-v266.
+
+## Definisi v2.67 — Garis penghubung tooltip peta berbelok halus (21 Des 2026)
+
+Fayhsa: "Garis penghubungnya dibuat belokan satu atau dua kali
+menuju tooltip dong biar terkesan gak kaku dan gak memotong
+area lain, dibuat halus animasi penghubungnya" — sesudah v2.66
+live, garis emas lurus diagonal dari pin ke kotak di pinggir
+frame terasa kaku memotong wilayah lain. Perbaikan: garis SVG
+<line> lurus diganti <path> kurva S dua belokan (Bezier kubik,
+petaGarisKurvaV267): keluar kepala pin mendatar, melengkung
+lembut di tengah, masuk sisi kotak mendatar rapi; titik kontrol
+sejajar ujung masing-masing, jarak lengkung mengikuti jarak
+pin-kotak (45%, maks 180px) dan dijaga tidak melewati ujung
+seberang pada layar sempit/HP. Animasi penghubung halus: saat
+tooltip muncul garis digambar mengalir dari pin ke tooltip
+(draw-in stroke-dashoffset 0,55 dtk sekali per tooltip baru),
+lalu putus-putus emasnya mengalir pelan searah pin -> tooltip
+selama tampil (kelas .alir, dashoffset 9 -> 0 berulang);
+tooltip baru/sembunyi membatalkan draw-in lama (token), hover
+poligon mengikuti kursor tanpa draw-in ulang. Berlaku konsisten
+hover/ketuk/fokus pin, hover poligon, dan rotasi saat peta diam
+v2.52; peta digeser/zoom/resize kurva dihitung ulang tetap
+berbelok menunjuk pin, pin keluar frame kotak + garis sembunyi
+seperti v2.66. Bentuk kotak halus, isi ringkas, balloon bouncing
+dan posisi pinggir frame v2.66 tidak berubah; garis tetap tipis
+agak transparan + titik di kepala pin, pointer-events none.
+Reduced-motion garis berbelok statis tanpa draw-in/aliran,
+gelap/terang terbaca, cetak tanpa tooltip/garis. Login/loading
+tidak disentuh.
+Uji test-v267.

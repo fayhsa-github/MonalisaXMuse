@@ -943,8 +943,17 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   frame lalu mengambang naik-turun sangat pelan +-3px selama
   tampil seperti balon tertambat garisnya; bentuk tetap kotak
   halus bersudut membulat lembut, bukan balon bulat/oval —
-  yang bouncing hanya geraknya. Reduced-motion tanpa
-  bouncing, cetak tanpa tooltip.
+  yang bouncing hanya geraknya. Garis penghubung berbelok
+  halus (v2.67, Fayhsa: belokan satu atau dua kali biar tidak
+  kaku dan tidak memotong area lain, animasi penghubungnya
+  halus): kurva S dua belokan keluar pin mendatar, melengkung
+  lembut di tengah, masuk sisi kotak mendatar — bukan garis
+  lurus diagonal; saat muncul garis digambar mengalir pin ->
+  tooltip lalu putus-putusnya mengalir pelan searah itu selama
+  tampil, berlaku pin/poligon/rotasi diam, geser/zoom kurva
+  dihitung ulang tetap menunjuk pin. Reduced-motion tanpa
+  bouncing dan tanpa animasi garis (garis berbelok statis),
+  cetak tanpa tooltip.
 - **Skeleton tidak abadi (v2.48, Fayhsa: skeleton Data
   Perbaikan di atas "Baris impor manual" jalan terus saat
   pertama dimuat)**: skeleton hanya untuk data yang benar-benar
