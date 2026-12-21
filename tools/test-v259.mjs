@@ -124,7 +124,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION = v2.59 tepat satu',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.60';"));
+  && app.includes("const APP_VERSION = 'v2.61';"));
 cek('definisi v2.59 di arsip sesudah v2.58',
   arsip.indexOf('## Definisi v2.59') > arsip.indexOf('## Definisi v2.58'));
 cek('aturan hidup kompresi gambar v2.59',
@@ -220,7 +220,7 @@ try {
     semua.every(b => b.size < besar.length),
     JSON.stringify(semua.map(b => b.size)));
   const html = await (await fetch(sv.base + '/')).text();
-  cek('sandbox login tersaji kaki v2.59', html.includes('>v2.60<'));
+  cek('sandbox login tersaji kaki v2.59', html.includes('>v2.61<'));
 } finally { await sv.berhenti(); }
 
 console.log(`\nHasil v2.59: ${lulus} lulus, ${gagal} gagal`);

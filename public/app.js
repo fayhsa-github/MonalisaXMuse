@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.60';
+const APP_VERSION = 'v2.61';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -11266,22 +11266,29 @@ function mulaiPartikelLoading() {
   ukur();
   partikelResize = ukur;
   window.addEventListener('resize', ukur);
-  const jumlah = Math.min(46, Math.max(24, Math.round(window.innerWidth / 24)));
+  const jumlah = Math.min(28, Math.max(14, Math.round(window.innerWidth / 36))); // v2.61 lebih sedikit: canvas tidak berebut frame dengan logo/bilah
   const ps = [];
   for (let i = 0; i < jumlah; i++) ps.push({
     x: Math.random() * window.innerWidth,
     y: window.innerHeight * .25 + Math.random() * window.innerHeight * .6,
     r: Math.random() * 2 + .6, s: Math.random() * .45 + .15, a: Math.random() * Math.PI * 2,
   });
-  const gambar = () => {
+  let gambarTerakhirV261 = 0;
+  const gambar = (now) => {
     if (LOADING_HIDDEN) return;
+    // v2.61 — gerak berbasis selang waktu (dt), bukan per frame:
+    // kecepatan sama dan mulus di layar 60Hz maupun 120Hz, dan
+    // frame yang terlambat tidak membuat partikel melompat.
+    const dt = gambarTerakhirV261 ? Math.min(50, now - gambarTerakhirV261) / 16.7 : 1;
+    gambarTerakhirV261 = now;
     x.clearRect(0, 0, W, H);
+    x.beginPath(); // v2.61 satu path + satu fill per frame
     for (const q of ps) {
-      q.y -= q.s; q.x += Math.sin(q.a += .012) * .25;
+      q.y -= q.s * dt; q.x += Math.sin(q.a += .012 * dt) * .25 * dt;
       if (q.y < H * .12) { q.y = H * .88; q.x = Math.random() * W; }
-      x.beginPath(); x.arc(q.x, q.y, q.r, 0, 7);
-      x.fillStyle = 'rgba(232,201,106,.55)'; x.fill();
+      x.moveTo(q.x + q.r, q.y); x.arc(q.x, q.y, q.r, 0, 7);
     }
+    x.fillStyle = 'rgba(232,201,106,.55)'; x.fill();
     partikelRaf = requestAnimationFrame(gambar);
   };
   partikelRaf = requestAnimationFrame(gambar);
@@ -11624,7 +11631,7 @@ function mulaiPanGedungLoginV190() {
     return [...document.querySelectorAll('.auth-v8')]
       .some(el => !el.classList.contains('hidden'));
   }
-  let fase = 'maju', mulaiFase = performance.now(), gambarTerakhirV242 = 0;
+  let fase = 'maju', waktuFaseV261 = 0, langkahTerakhirV261 = 0, kecepatanPanV261 = 1;
   // v2.49 (Fayhsa: gedungnya tidak muter) — pan hanya berhenti
   // sesaat sesudah BENAR-BENAR mengetik, bukan selama field
   // berfokus. Field login otomatis berfokus/autofill, jadi
@@ -11635,36 +11642,38 @@ function mulaiPanGedungLoginV190() {
     inp.addEventListener('input', () => { ketikTerakhirV249 = performance.now(); });
   });
   function langkah(now) {
-    // v2.42+v2.49 ringan: pan berhenti sesaat selagi mengetik
-    // (input responsif) dan digambar maks ~30x/detik.
-    if (now - ketikTerakhirV249 < 700) {
-      mulaiFase += 120;
-      setTimeout(() => requestAnimationFrame(langkah), 120);
-      return;
-    }
-    if (now - gambarTerakhirV242 < 33) { requestAnimationFrame(langkah); return; }
-    gambarTerakhirV242 = now;
-    if (authTerlihat()) {
-      const t = now - mulaiFase;
-      if (fase === 'maju') {
-        const p = Math.min(1, t / durasi); gambar(p);
-        if (p >= 1) { fase = 'tahanKanan'; mulaiFase = now; }
-      } else if (fase === 'tahanKanan') {
-        gambar(1);
-        if (t >= TAHAN) { fase = 'mundur'; mulaiFase = now; }
-      } else if (fase === 'mundur') {
-        const q = Math.min(1, t / durasi); gambar(1 - q);
-        if (q >= 1) { fase = 'tahanKiri'; mulaiFase = now; }
-      } else {
-        gambar(0);
-        if (t >= TAHAN) { fase = 'maju'; mulaiFase = now; }
-      }
-    } else {
+    // v2.61 — pan digambar tiap frame rAF (60fps, tidak lagi
+    // dikunci ~30fps yang terasa patah) dengan waktu fase yang
+    // maju menurut selang nyata (dt). Berhenti sesaat saat
+    // mengetik tidak lagi mendadak: kecepatan pan melambat dan
+    // bangkit lagi berangsur (damping), jadi gedung tidak
+    // menyentak berhenti/mulai. Satu transform translate3d saja.
+    if (!authTerlihat()) {
       // v2.09 — auth tersembunyi (di dalam aplikasi): jangan
       // putar rAF 60x/detik selamanya di HP; cek lagi berkala.
-      mulaiFase = now; /* jeda selagi di dalam aplikasi */
+      langkahTerakhirV261 = 0;
       setTimeout(() => requestAnimationFrame(langkah), 500);
       return;
+    }
+    const dt = langkahTerakhirV261 ? Math.min(100, now - langkahTerakhirV261) : 16.7;
+    langkahTerakhirV261 = now;
+    const targetKecepatan = (now - ketikTerakhirV249 < 700) ? 0 : 1;
+    kecepatanPanV261 += (targetKecepatan - kecepatanPanV261) * Math.min(1, dt / 90);
+    if (Math.abs(targetKecepatan - kecepatanPanV261) < 0.01) kecepatanPanV261 = targetKecepatan;
+    waktuFaseV261 += dt * kecepatanPanV261;
+    const t = waktuFaseV261;
+    if (fase === 'maju') {
+      const p = Math.min(1, t / durasi); gambar(p);
+      if (p >= 1) { fase = 'tahanKanan'; waktuFaseV261 = 0; }
+    } else if (fase === 'tahanKanan') {
+      gambar(1);
+      if (t >= TAHAN) { fase = 'mundur'; waktuFaseV261 = 0; }
+    } else if (fase === 'mundur') {
+      const q = Math.min(1, t / durasi); gambar(1 - q);
+      if (q >= 1) { fase = 'tahanKiri'; waktuFaseV261 = 0; }
+    } else {
+      gambar(0);
+      if (t >= TAHAN) { fase = 'maju'; waktuFaseV261 = 0; }
     }
     requestAnimationFrame(langkah);
   }

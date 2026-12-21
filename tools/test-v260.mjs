@@ -16,8 +16,8 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
 console.log('== Versi + definisi v2.60 ==');
-cek('APP_VERSION = v2.60 tepat satu',
-  (app.match(/const APP_VERSION = 'v2\.60';/g) || []).length === 1);
+cek('APP_VERSION = v2.61 tepat satu',
+  (app.match(/const APP_VERSION = 'v2\.61';/g) || []).length === 1);
 cek('definisi v2.60 di arsip sesudah v2.59',
   arsip.indexOf('## Definisi v2.60') > arsip.indexOf('## Definisi v2.59'));
 cek('aturan hidup v2.60 di AGENTS',

@@ -22,7 +22,7 @@ const css = readFileSync('public/style.css', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('versi v2.58', app.includes("const APP_VERSION = 'v2.60';"));
+cek('versi v2.58', app.includes("const APP_VERSION = 'v2.61';"));
 cek('definisi v2.58 di arsip + aturan hidup AGENTS',
   /Definisi v2\.57/.test(arsip) && agents.includes('Beranda tampil sekali sudah diam (v2.57'));
 cek('failsafe bertanda + tunda selama render awal, batas 10 dtk',
@@ -140,7 +140,7 @@ try {
   const m = tersaji.match(/src="(app\.js[^"]*)"/);
   if (m) {
     const js = await (await fetch(base + '/' + m[1].replace(/^\//, ''))).text();
-    cek('aset tersaji v2.58', js.includes("APP_VERSION = 'v2.60'"));
+    cek('aset tersaji v2.58', js.includes("APP_VERSION = 'v2.61'"));
   } else cek('aset tersaji v2.58', false, 'app.js tidak ditemukan');
 } finally { anak.kill('SIGKILL'); }
 

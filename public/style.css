@@ -2517,3 +2517,75 @@ html[data-tema="gelap"] .ringkas-kosong{color:#FCD34D}
    overlay terpaksa lepas sebelum data tiba, yang terbuka siluet
    tenang, bukan skeleton berkedip yang lalu diganti data. */
 .transisi-masuk-v257 .skeleton{animation:none!important}
+
+/* ---------- v2.61 — Transisi login/loading/dashboard dihaluskan ----------
+   Fayhsa: ada user bilang transisi login form, loading, dan
+   dashboard kurang halus. Satu kurva easing untuk seluruh
+   rangkaian (form muncul -> tombol Masuk -> loading -> Beranda
+   terbuka), timeline masuk login dipadatkan (form penuh <1,2 dtk,
+   sekali), blur kaca dikurangi supaya pan gedung di belakang
+   kartu tidak memaksa repaint berat di HP, logo loading tanpa
+   overshoot menyentak, fade overlay memakai kurva yang sama,
+   kartu Beranda masuk seirama. Hanya transform/opacity;
+   will-change seperlunya; reduced-motion diam. Paten tetap:
+   form sekali, loading hanya sesudah login minimum 3,4 dtk,
+   tanpa blink/flick, gedung berhenti sesaat saat mengetik,
+   tombol Masuk diam. */
+:root{--ease-halus-v261:cubic-bezier(.22,.61,.21,1)}
+/* Form login: urutan masuk lebih rapat, satu kurva, selesai <1,2 dtk */
+.auth-v8.anim-masuk-jalan .panggung{animation-duration:.5s;animation-timing-function:var(--ease-halus-v261)}
+.auth-v8.anim-masuk-jalan .kementerian{animation-duration:.45s;animation-delay:0s;animation-timing-function:var(--ease-halus-v261)}
+.auth-v8.anim-masuk-jalan .bar-atas .tema-toggle{animation-duration:.45s;animation-delay:.06s;animation-timing-function:var(--ease-halus-v261)}
+.auth-v8.anim-masuk-jalan .eyebrow{animation-duration:.45s;animation-delay:.1s;animation-timing-function:var(--ease-halus-v261)}
+.auth-v8.anim-masuk-jalan .auth-quote::before{animation-duration:.5s;animation-delay:.14s;animation-timing-function:var(--ease-halus-v261)}
+.auth-v8.anim-masuk-jalan .auth-quote p{animation-duration:.55s;animation-delay:.18s;animation-timing-function:var(--ease-halus-v261)}
+.auth-v8.anim-masuk-jalan .kartu{animation:kartuHalusV246 .6s var(--ease-halus-v261) backwards;will-change:transform,opacity}
+.auth-v8 .kartu{backdrop-filter:blur(4px) saturate(1.08);-webkit-backdrop-filter:blur(4px) saturate(1.08)}
+.auth-v8.anim-masuk-jalan .logo-asli{animation:logoPopV215 .55s .12s var(--ease-halus-v261) backwards,logoMelayangHalusV238 7s ease-in-out .8s infinite;will-change:transform,opacity}
+.auth-v8.anim-masuk-jalan .brand h1{animation-duration:.45s;animation-delay:.22s;animation-timing-function:var(--ease-halus-v261)}
+.auth-v8.anim-masuk-jalan .brand .tagline{animation-duration:.45s;animation-delay:.27s;animation-timing-function:var(--ease-halus-v261)}
+.auth-v8.anim-masuk-jalan .pemisah{animation-duration:.5s;animation-delay:.3s;animation-timing-function:var(--ease-halus-v261)}
+.auth-v8.anim-masuk-jalan .kartu h2{animation-duration:.4s;animation-delay:.34s;animation-timing-function:var(--ease-halus-v261)}
+.auth-v8.anim-masuk-jalan .kartu .sub{animation-duration:.4s;animation-delay:.38s;animation-timing-function:var(--ease-halus-v261)}
+.auth-v8.anim-masuk-jalan .kartu form>*{animation:isiHalusV246 .42s var(--ease-halus-v261) backwards}
+.auth-v8.anim-masuk-jalan .kartu form>*:nth-child(1){animation-delay:.38s}
+.auth-v8.anim-masuk-jalan .kartu form>*:nth-child(2){animation-delay:.42s}
+.auth-v8.anim-masuk-jalan .kartu form>*:nth-child(3){animation-delay:.46s}
+.auth-v8.anim-masuk-jalan .kartu form>*:nth-child(4){animation-delay:.5s}
+.auth-v8.anim-masuk-jalan .kartu form>*:nth-child(5){animation-delay:.54s}
+.auth-v8.anim-masuk-jalan .kartu form>*:nth-child(6){animation-delay:.58s}
+.auth-v8.anim-masuk-jalan .kartu form>*:nth-child(7){animation-delay:.62s}
+.auth-v8.anim-masuk-jalan #formLogin>*:nth-child(5){animation:isiHalusV246 .42s var(--ease-halus-v261) backwards;animation-delay:.54s}
+.auth-v8#changePwView.anim-masuk-jalan .kartu form>*:nth-child(7){animation:isiHalusV246 .42s var(--ease-halus-v261) backwards;animation-delay:.62s}
+.auth-v8.anim-masuk-jalan .catatan{animation-duration:.4s;animation-delay:.66s;animation-timing-function:var(--ease-halus-v261)}
+.auth-v8.anim-masuk-jalan .kaki{animation-duration:.4s;animation-delay:.7s;animation-timing-function:var(--ease-halus-v261)}
+/* Tombol Masuk diam, hanya warna yang bertransisi halus */
+.auth-v8 .primary{transition:background .25s var(--ease-halus-v261),color .25s var(--ease-halus-v261),opacity .25s var(--ease-halus-v261)}
+.auth-v8 .primary,.auth-v8 .primary:hover,.auth-v8 .primary:active,.auth-v8 .primary:disabled,.auth-v8 .primary.memuat{transform:none}
+.auth-v8 .field input{transition:border-color .25s var(--ease-halus-v261),box-shadow .25s var(--ease-halus-v261),background .25s var(--ease-halus-v261)}
+/* Loading sesudah login: masuk lembut satu kurva, tanpa overshoot */
+#loadingOverlay{transition:opacity .65s var(--ease-halus-v261),visibility .65s var(--ease-halus-v261);will-change:opacity}
+.loading-stage{animation:loadingPanggungV261 .45s var(--ease-halus-v261) backwards;will-change:transform,opacity}
+@keyframes loadingPanggungV261{from{opacity:.4;transform:translate3d(0,10px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+.loading-brand-logo{animation:loadingLogoHalusV261 1.1s var(--ease-halus-v261) both,loadingLogoNapasV261 4.2s ease-in-out 1.2s infinite;will-change:transform,opacity}
+@keyframes loadingLogoHalusV261{from{opacity:.35;transform:scale(.96) translate3d(0,8px,0)}to{opacity:1;transform:scale(1) translate3d(0,0,0)}}
+@keyframes loadingLogoNapasV261{0%,100%{transform:scale(1)}50%{transform:scale(1.02)}}
+.loading-brand-logo img{filter:drop-shadow(0 8px 18px rgba(0,0,0,.4))}
+.loading-brand,.loading-sub,.loading-bar,.loading-text{animation-timing-function:var(--ease-halus-v261)}
+.loading-bar i{animation-timing-function:var(--ease-halus-v261);will-change:transform}
+/* Beranda terbuka seirama: kartu masuk satu kurva, jeda rapat */
+.anim-in{animation:fadeUp .45s var(--ease-halus-v261) backwards}
+.anim-in-1{animation:fadeUp .45s .04s var(--ease-halus-v261) backwards}
+.anim-in-2{animation:fadeUp .45s .08s var(--ease-halus-v261) backwards}
+.anim-in-3{animation:fadeUp .45s .12s var(--ease-halus-v261) backwards}
+.anim-in-4{animation:fadeUp .45s .16s var(--ease-halus-v261) backwards}
+.anim-in-5{animation:fadeUp .45s .2s var(--ease-halus-v261) backwards}
+.view-enter{animation:fadeUp .4s var(--ease-halus-v261) backwards}
+#appView .gulir-siap{transform:translate3d(0,24px,0) scale(.985);transition:opacity .6s var(--ease-halus-v261),transform .6s var(--ease-halus-v261)}
+@media(prefers-reduced-motion:reduce){
+  .auth-v8.anim-masuk-jalan .kartu,.auth-v8.anim-masuk-jalan .kartu form>*,
+  .loading-stage,.loading-brand-logo,.anim-in,.anim-in-1,.anim-in-2,
+  .anim-in-3,.anim-in-4,.anim-in-5,.view-enter{animation:none!important}
+  #loadingOverlay{transition:none!important;will-change:auto}
+  #appView .gulir-siap{opacity:1;transform:none;transition:none;animation:none}
+}

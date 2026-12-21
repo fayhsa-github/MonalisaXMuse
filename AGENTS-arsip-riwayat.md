@@ -8205,6 +8205,24 @@ Saya disembunyikan untuk ADMIN_TU saja; peran lain tetap
 melihat dan memakai spesimen seperti sebelumnya. Uji
 test-v260.
 
+## Definisi v2.61 — Transisi login/loading/dashboard dihaluskan
+Fayhsa 21 Des 2026: ada user bilang transisi login form,
+loading, dan dashboard kurang halus. Audit: pan gedung dikunci
+~30fps dan berhenti/mulai mendadak saat mengetik, timeline masuk
+login kepanjangan dengan easing berbeda-beda, blur kaca kartu
+memaksa repaint di atas gedung bergerak, partikel loading
+full-canvas gerak per frame (kecepatan beda di 60/120Hz), logo
+loading overshoot, fade overlay dan kartu Beranda beda kurva.
+Perbaikan: satu kurva easing seluruh rangkaian, timeline login
+dipadatkan form penuh <1,2 dtk sekali, blur dikurangi, pan
+gedung tiap frame rAF berbasis dt dengan damping saat mengetik,
+partikel lebih sedikit berbasis dt satu fill per frame, logo
+loading tanpa overshoot, kartu Beranda seirama. Hanya
+transform/opacity, will-change seperlunya, reduced-motion
+diam. Paten tetap: loading hanya sesudah login minimum 3,4
+dtk, tanpa blink/flick v2.57, tombol Masuk diam. Uji
+test-v261.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

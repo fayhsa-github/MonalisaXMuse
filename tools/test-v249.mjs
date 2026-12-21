@@ -20,14 +20,14 @@ const html = readFileSync('public/index.html', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('versi v2.55', app.includes("const APP_VERSION = 'v2.60';"));
+cek('versi v2.55', app.includes("const APP_VERSION = 'v2.61';"));
 cek('definisi v2.49 di arsip + aturan hidup AGENTS',
   /Definisi v2\.49/.test(arsip) && agents.includes('Pan gedung login bergerak'));
 cek('pan berhenti dari event input, bukan fokus field',
   app.includes('ketikTerakhirV249') && app.includes("addEventListener('input'")
   && !/activeElement[\s\S]{0,200}mulaiFase \+= 250/.test(app));
-cek('pan maks ~30fps + reduced-motion diam',
-  app.includes('gambarTerakhirV242 < 33')
+cek('pan tiap frame rAF berbasis dt + damping (v2.61) + reduced-motion diam',
+  app.includes('kecepatanPanV261') && app.includes('waktuFaseV261 += dt * kecepatanPanV261')
   && app.includes("matchMedia('(prefers-reduced-motion: reduce)')")
   && app.includes('if (diam) { gambar(0.5); return; }'));
 cek('berkas gedung dirujuk + onerror sembunyi, gradien cadangan',
@@ -79,7 +79,11 @@ cek('gedung bergerak walau field berfokus', img.style.transform !== trAwal,
 pendengarInput.forEach(fn => fn()); // benar-benar mengetik
 const trKetik = img.style.transform;
 maju(300);
-cek('pan berhenti sesaat selagi mengetik', img.style.transform === trKetik,
+// v2.61 berhenti sesaat dengan damping: gerak melambat jauh
+// (bukan menyentak berhenti), lalu jalan lagi.
+const xDari = (tr) => Number((String(tr).match(/translate3d\((-?[\d.]+)px/) || [])[1] || 0);
+cek('pan melambat berhenti sesaat selagi mengetik (damping v2.61)',
+  Math.abs(xDari(img.style.transform) - xDari(trKetik)) < 2,
   `${trKetik} -> ${img.style.transform}`);
 maju(3000);
 cek('pan jalan lagi sesudah berhenti mengetik', img.style.transform !== trKetik,
@@ -106,7 +110,7 @@ try {
   for (let i = 0; i < 40 && !halaman; i++) {
     try { halaman = await (await fetch(`http://127.0.0.1:${port}/`)).text(); } catch { await tidur(250); }
   }
-  cek('sandbox login tersaji kaki v2.49', halaman.includes('>v2.60<'), log.slice(-400));
+  cek('sandbox login tersaji kaki v2.49', halaman.includes('>v2.61<'), log.slice(-400));
   const rGedung = await fetch(`http://127.0.0.1:${port}/gedung-login.jpg`);
   cek('berkas gedung tersaji dari server', rGedung.ok, String(rGedung.status));
 } finally { proc.kill(); }

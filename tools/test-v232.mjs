@@ -37,7 +37,7 @@ for (const f of ['public/app.js', 'server.js', 'lib/email-resend.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.32',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.60';"));
+  && app.includes("const APP_VERSION = 'v2.61';"));
 cek('definisi v2.31 di arsip sesudah v2.30, sebelum v2.32',
   arsip.indexOf('## Definisi v2.31') > arsip.indexOf('## Definisi v2.30')
   && arsip.indexOf('## Definisi v2.31') < arsip.indexOf('## Definisi v2.32'));
@@ -166,7 +166,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION = v2.32 tepat satu',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.60';"));
+  && app.includes("const APP_VERSION = 'v2.61';"));
 cek('definisi v2.32 di arsip sesudah v2.31, sebelum Sebelum push',
   arsip.indexOf('## Definisi v2.32') > arsip.indexOf('## Definisi v2.31')
   && arsip.indexOf('## Definisi v2.32') < arsip.indexOf('## Sebelum push'));

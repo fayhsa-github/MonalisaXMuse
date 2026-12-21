@@ -828,6 +828,22 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   fade benar-benar selesai (transitionend opacity, cadangan
   900ms), bukan timer tetap yang memotong fade di frame lambat.
   Shimmer skeleton diam selama transisi masuk.
+- **Transisi login/loading/dashboard halus (v2.61, Fayhsa: ada
+  user bilang kurang halus)**: satu kurva easing untuk seluruh
+  rangkaian form muncul -> tombol Masuk -> loading -> Beranda
+  terbuka; timeline masuk login dipadatkan (form penuh <1,2 dtk,
+  sekali), blur kaca kartu dikurangi agar pan gedung di
+  belakangnya ringan di HP, pan gedung digambar tiap frame rAF
+  (60fps, waktu fase berbasis dt) dan berhenti sesaat saat
+  mengetik dengan damping (melambat/bangkit berangsur, tidak
+  menyentak), partikel loading lebih sedikit + gerak berbasis
+  dt + satu fill per frame, logo loading tanpa overshoot,
+  fade overlay dan kartu Beranda memakai kurva yang sama.
+  Hanya transform/opacity, will-change seperlunya,
+  reduced-motion diam. Semua paten tetap: form sekali <1,2
+  dtk, loading hanya sesudah login minimum 3,4 dtk, tanpa
+  blink/flick v2.57, gedung berhenti sesaat saat mengetik,
+  tombol Masuk diam.
 - **Satu form login, masuk halus (v2.46, Fayhsa: form seperti
   muncul dua kali + buat yang halus)**: tepat satu #loginView/
   kartu/#formLogin/tombol Masuk sejak cat pertama — duplikat
