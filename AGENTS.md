@@ -995,6 +995,29 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   logo Kemenimipas asli (`public/logo-kemenimipas.png` aset
   biner kirim terpisah seperti foto gedung, fallback kop teks
   rapi), warna tabel konsisten, RAHASIA, pratinjau modal dulu.
+- **Foto pelaksanaan berkoordinat (v2.70, Fayhsa 22 Des 2026:
+  foto wawancara klien, foto penjamin, foto RT/RW atau
+  perwakilan wilayah, masing-masing dengan koordinatnya)**:
+  tiga foto di Tugas Saya → Langkah Tugas (satu pintu upload
+  tetap), jenis dokumen Foto Wawancara Klien / Foto Penjamin /
+  Foto RT/RW Perwakilan Wilayah, folder upload terklasifikasi,
+  kompresi v2.59. Foto wawancara klien = foto pelaksanaan
+  utama wajib lanjut tahap (foto lama Foto Bukti Pelaksanaan
+  tetap sah memenuhi gerbang, tugas lama tidak macet); foto
+  penjamin + RT/RW diminta dan tampil di checklist tetapi
+  tidak menghalangi draft/anev. Koordinat per foto: GPS
+  perangkat PK saat unggah (tombol Ambil koordinat GPS +
+  otomatis saat foto dipilih), cadangan EXIF GPS JPEG dibaca
+  server sebelum kompresi, atau manual; tersimpan lintang/
+  bujur + sumber (GPS/EXIF/manual) + waktu + akurasi di
+  dokumen. Tanpa koordinat foto tetap diterima tercatat jujur
+  "koordinat tidak tercatat"; koordinat invalid (separuh/di
+  luar bumi/0,0) ditolak. PK penulis bisa mengoreksi/
+  mengosongkan koordinat foto terunggah (manual). Koordinat +
+  waktu + tautan peta tampil di Langkah Tugas, checklist,
+  Profil 360/Alur baca-saja untuk peran berwenang; koordinat
+  data lokasi sensitif — tidak masuk WA/email/endpoint
+  publik/audit/aktivitas (nilai tidak dicatat).
 - **Skeleton tidak abadi (v2.48, Fayhsa: skeleton Data
   Perbaikan di atas "Baris impor manual" jalan terus saat
   pertama dimuat)**: skeleton hanya untuk data yang benar-benar

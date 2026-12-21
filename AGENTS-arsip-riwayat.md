@@ -8471,3 +8471,28 @@ Fayhsa di `public/logo-kemenimipas.png` (biner, kirim
 terpisah ke PC seperti foto gedung; fallback kop teks).
 Login/loading tidak disentuh.
 Uji test-v269.
+
+## Definisi v2.70
+
+Fayhsa 22 Des 2026 01:14 WIB: "Pada saat pelaksanaan tugas
+tambahkan foto wawancara dengan klien dengan koordinatnya, foto
+penjamin dengan koordinat, foto rt / rw atau perwakilan wilayah
+dengan koordinat juga". Tiga foto pelaksanaan berkoordinat di
+Tugas Saya → Langkah Tugas: Foto Wawancara Klien (utama, wajib
+lanjut tahap — foto lama Foto Bukti Pelaksanaan tetap sah,
+tugas lama tidak macet), Foto Penjamin dan Foto RT/RW
+Perwakilan Wilayah (diminta, tampil checklist, tidak
+menghalangi draft/anev). Koordinat per foto dari GPS perangkat
+PK (tombol + otomatis saat foto dipilih, kamera langsung di
+HP), cadangan EXIF GPS JPEG dibaca server kode sendiri sebelum
+kompresi v2.59, atau manual; tersimpan lintang/bujur + sumber
+GPS/EXIF/manual + waktu + akurasi (kolom dokumen, migrasi
+idempoten, lama NULL terbaca). Tanpa koordinat diterima
+tercatat jujur "koordinat tidak tercatat"; invalid ditolak.
+Koreksi manual PK penulis lewat Langkah Tugas. Tampil
+koordinat + waktu + tautan peta di Langkah Tugas/checklist/
+Profil 360/Alur baca-saja peran berwenang; tidak masuk
+WA/email/endpoint publik/audit (field koordinat sensitif di
+audit, aktivitas tanpa nilai). Satu pintu upload, PK penulis
+saja server, folder terklasifikasi, login/loading tidak
+disentuh. Uji test-v270.

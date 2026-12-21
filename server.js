@@ -400,6 +400,9 @@ const SLUG_JENIS_DOKUMEN_V177 = {
   'Dokumen Lain': 'dokumen-lain',
   'Surat Tugas Bertandatangan': 'surat-tugas-bertandatangan',
   'Foto Bukti Pelaksanaan': 'foto-bukti-pelaksanaan',
+  'Foto Wawancara Klien': 'foto-wawancara-klien', // v2.70
+  'Foto Penjamin': 'foto-penjamin', // v2.70
+  'Foto RT/RW Perwakilan Wilayah': 'foto-rt-rw-perwakilan-wilayah', // v2.70
   'Sprint Bertandatangan': 'sprint-bertandatangan',
   'Surat Tugas Srikandi': 'surat-tugas-srikandi',
   'Sprint Litmas': 'sprint-litmas',
@@ -6386,7 +6389,7 @@ const AUDIT_AKSI_SEGMEN_V187 = {
   'hasil-penggalian': 'Catat Hasil/Penggalian', // v1.92
   pengingat: 'Kirim Pengingat Wajib Lapor', // v2.24
 };
-const AUDIT_FIELD_SENSITIF_V187 = /(password|passwd|token|secret|api_?key|nik|nip|ktp|_kk$|no_?telp|telepon|no_?hp|_hp$|whatsapp|email|alamat|tgl_?lahir|tanggal_?lahir|tanda_?tangan|foto|berkas|nama_?file|base64|url|cookie|session|sidik)/i;
+const AUDIT_FIELD_SENSITIF_V187 = /(password|passwd|token|secret|api_?key|nik|nip|ktp|_kk$|no_?telp|telepon|no_?hp|_hp$|whatsapp|email|alamat|tgl_?lahir|tanggal_?lahir|tanda_?tangan|foto|berkas|koordinat|lintang|bujur|nama_?file|base64|url|cookie|session|sidik)/i;
 const AUDIT_FIELD_TEKS_PANJANG_V187 = /^(hasil|hasil_penggalian|catatan_ba|perubahan|snapshot|legacy_json|html|teks)$|(catatan|keterangan|isi|pesan|deskripsi|uraian|rekomendasi|kesimpulan|riwayat|penggalian|tanggapan)/i; // v1.92 isi penggalian tidak masuk audit; v2.31 isi/tanggapan kritik juga tidak
 const AUDIT_FIELD_LABEL_V187 = {
   nama: 'Nama', klien_nama: 'Klien', penjamin_nama: 'Penjamin',
@@ -12200,12 +12203,158 @@ function hasilPenggalianViewV192(l) {
 // bukti-pelaksanaan bergerbang PK penulis/Registrasi, dan unggah
 // sprint bertanda tangan) — endpoint dokumen umum menolak jenis
 // ini supaya bukti tidak bisa dipalsukan peran lain.
-const JENIS_DOKUMEN_BUKTI_LITMAS_V147 = ['Surat Tugas Bertandatangan', 'Foto Bukti Pelaksanaan', 'Sprint Bertandatangan', 'Surat Tugas Srikandi'];
+const JENIS_DOKUMEN_BUKTI_LITMAS_V147 = ['Surat Tugas Bertandatangan', 'Foto Bukti Pelaksanaan', 'Foto Wawancara Klien', 'Foto Penjamin', 'Foto RT/RW Perwakilan Wilayah', 'Sprint Bertandatangan', 'Surat Tugas Srikandi'];
 // v1.66 — jenis jalur khusus alur pelaksanaan: surat tugas dari
 // Srikandi (PDF) + laporan Litmas draft berversi (satu file aktif).
 const JENIS_SURAT_SRIKANDI_V166 = 'Surat Tugas Srikandi';
 const JENIS_DRAFT_LITMAS_V166 = 'Laporan Litmas Draft';
 const JENIS_FOTO_PELAKSANAAN_V166 = 'Foto Bukti Pelaksanaan';
+// v2.70 — tiga foto pelaksanaan berkoordinat (Fayhsa 22 Des 2026:
+// foto wawancara klien, foto penjamin, foto RT/RW atau perwakilan
+// wilayah, masing-masing dengan koordinatnya). Foto wawancara
+// klien adalah foto pelaksanaan utama yang wajib untuk lanjut
+// tahap (foto lama 'Foto Bukti Pelaksanaan' tetap sah memenuhi
+// gerbang yang sama, tugas lama tidak macet). Foto penjamin +
+// RT/RW diminta dan tampil di checklist, tetapi TIDAK menghalangi
+// draft/anev (penjamin/perangkat wilayah bisa tidak ditemui saat
+// kunjungan; pola tidak-mandatory Fayhsa). Koordinat dari GPS
+// perangkat PK saat unggah, cadangan EXIF GPS foto, atau manual;
+// tidak ada koordinat = foto tetap diterima, tercatat jujur
+// "koordinat tidak tercatat", koordinat tidak pernah dikarang.
+// Koordinat data lokasi sensitif: hanya tampil di aplikasi untuk
+// peran berwenang, tidak masuk WA/email/endpoint publik/audit.
+const JENIS_FOTO_WAWANCARA_V270 = 'Foto Wawancara Klien';
+const JENIS_FOTO_PENJAMIN_V270 = 'Foto Penjamin';
+const JENIS_FOTO_RT_RW_V270 = 'Foto RT/RW Perwakilan Wilayah';
+const SUMBER_KOORDINAT_V270 = ['GPS', 'EXIF', 'MANUAL'];
+const LABEL_SUMBER_KOORDINAT_V270 = { GPS: 'GPS perangkat', EXIF: 'EXIF foto', MANUAL: 'manual' };
+// Validasi koordinat kiriman: keduanya ada atau keduanya kosong.
+// Mengembalikan {lat,lng,sumber,waktu,akurasi} | null (tidak ada)
+// | 'INVALID'. Nilai di luar bumi / 0,0 / bukan angka = INVALID.
+function validasiKoordinatV270(body, awalan) {
+  const b = body || {};
+  const latMentah = b[awalan + '_lat'], lngMentah = b[awalan + '_lng'];
+  const kosong = (v) => v === undefined || v === null || String(v).trim() === '';
+  if (kosong(latMentah) && kosong(lngMentah)) return null;
+  if (kosong(latMentah) || kosong(lngMentah)) return 'INVALID';
+  const lat = Number(String(latMentah).trim().replace(',', '.'));
+  const lng = Number(String(lngMentah).trim().replace(',', '.'));
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)
+      || lat < -90 || lat > 90 || lng < -180 || lng > 180
+      || (lat === 0 && lng === 0)) return 'INVALID';
+  let sumber = String(b[awalan + '_sumber'] || 'MANUAL').trim().toUpperCase();
+  if (!SUMBER_KOORDINAT_V270.includes(sumber)) sumber = 'MANUAL';
+  let waktu = String(b[awalan + '_waktu'] || '').trim();
+  const t = waktu ? new Date(waktu) : null;
+  waktu = (t && Number.isFinite(t.getTime())) ? t.toISOString() : new Date().toISOString();
+  const akurasi = Number(b[awalan + '_akurasi']);
+  return { lat, lng, sumber, waktu,
+    akurasi: Number.isFinite(akurasi) && akurasi >= 0 ? akurasi : null };
+}
+// Baca EXIF GPS JPEG dengan kode sendiri (tanpa library baru):
+// segmen APP1 "Exif" -> TIFF IFD0 -> penunjuk GPS IFD (0x8825) ->
+// lat/lng derajat-menit-detik + arah. Gagal/tidak ada = null,
+// tidak pernah mengarang. Dibaca SEBELUM kompresi v2.59 karena
+// kompresi membuang metadata.
+function bacaExifGpsV270(filePath) {
+  try {
+    const buf = fs.readFileSync(filePath);
+    if (buf.length < 4 || buf[0] !== 0xFF || buf[1] !== 0xD8) return null;
+    let pos = 2, tiff = -1;
+    while (pos + 4 <= buf.length) {
+      if (buf[pos] !== 0xFF) break;
+      const marker = buf[pos + 1];
+      if (marker === 0xDA || marker === 0xD9) break; // SOS/EOI
+      const panjang = buf.readUInt16BE(pos + 2);
+      if (panjang < 2 || pos + 2 + panjang > buf.length) break;
+      if (marker === 0xE1 && buf.toString('latin1', pos + 4, pos + 10) === 'Exif\0\0') {
+        tiff = pos + 10; break;
+      }
+      pos += 2 + panjang;
+    }
+    if (tiff < 0 || tiff + 8 > buf.length) return null;
+    const endian = buf.toString('latin1', tiff, tiff + 2);
+    const le = endian === 'II';
+    if (!le && endian !== 'MM') return null;
+    const u16 = (o) => le ? buf.readUInt16LE(o) : buf.readUInt16BE(o);
+    const u32 = (o) => le ? buf.readUInt32LE(o) : buf.readUInt32BE(o);
+    if (u16(tiff + 2) !== 42) return null;
+    const bacaIfd = (offset) => {
+      const hasil = {};
+      const awal = tiff + offset;
+      if (awal + 2 > buf.length) return hasil;
+      const jumlah = u16(awal);
+      for (let i = 0; i < jumlah; i++) {
+        const e = awal + 2 + i * 12;
+        if (e + 12 > buf.length) break;
+        hasil[u16(e)] = { tipe: u16(e + 2), hitung: u32(e + 4), nilai: e + 8 };
+      }
+      return hasil;
+    };
+    const ifd0 = bacaIfd(u32(tiff + 4));
+    if (!ifd0[0x8825]) return null;
+    const gps = bacaIfd(u32(ifd0[0x8825].nilai));
+    const teks = (tag) => {
+      const g = gps[tag]; if (!g) return '';
+      const awal = g.hitung <= 4 ? g.nilai : tiff + u32(g.nilai);
+      return buf.toString('latin1', awal, Math.min(awal + g.hitung, buf.length))
+        .replace(/\0.*$/, '').trim();
+    };
+    const derajat = (tag) => {
+      const g = gps[tag]; if (!g || g.hitung < 3) return null;
+      const awal = tiff + u32(g.nilai);
+      const rasional = (o) => {
+        const pembilang = u32(o), penyebut = u32(o + 4);
+        return penyebut ? pembilang / penyebut : 0;
+      };
+      if (awal + 24 > buf.length) return null;
+      return rasional(awal) + rasional(awal + 8) / 60 + rasional(awal + 16) / 3600;
+    };
+    let lat = derajat(2), lng = derajat(4);
+    if (lat === null || lng === null) return null;
+    if (/^S/i.test(teks(1))) lat = -lat;
+    if (/^W/i.test(teks(3))) lng = -lng;
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)
+        || lat < -90 || lat > 90 || lng < -180 || lng > 180
+        || (lat === 0 && lng === 0)) return null;
+    let waktu = new Date().toISOString();
+    const tgl = teks(29); // GPSDateStamp YYYY:MM:DD
+    const m = tgl.match(/^(\d{4}):(\d{2}):(\d{2})$/);
+    if (m) {
+      const jam = gps[7] && gps[7].hitung >= 3 ? (() => {
+        const awal = tiff + u32(gps[7].nilai);
+        const r = (o) => { const d = u32(o + 4); return d ? u32(o) / d : 0; };
+        return awal + 24 <= buf.length ? [r(awal), r(awal + 8), r(awal + 16)] : [0, 0, 0];
+      })() : [0, 0, 0];
+      const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3],
+        Math.floor(jam[0]), Math.floor(jam[1]), Math.floor(jam[2])));
+      if (Number.isFinite(d.getTime())) waktu = d.toISOString();
+    }
+    return { lat, lng, sumber: 'EXIF', waktu, akurasi: null };
+  } catch (e) { return null; }
+}
+function koordinatViewV270(d) {
+  if (!d || d.koordinat_lat === null || d.koordinat_lat === undefined
+      || d.koordinat_lng === null || d.koordinat_lng === undefined) return null;
+  const lat = Number(d.koordinat_lat), lng = Number(d.koordinat_lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return { lat, lng, sumber: d.koordinat_sumber || null,
+    sumber_label: LABEL_SUMBER_KOORDINAT_V270[d.koordinat_sumber] || null,
+    waktu: d.koordinat_waktu || null,
+    akurasi: d.koordinat_akurasi === null || d.koordinat_akurasi === undefined
+      ? null : Number(d.koordinat_akurasi),
+    peta_url: 'https://www.google.com/maps?q=' + lat + ',' + lng };
+}
+function koordinatTeksV270(d) {
+  const k = koordinatViewV270(d);
+  if (!k) return 'koordinat tidak tercatat';
+  const waktu = k.waktu ? new Date(k.waktu) : null;
+  const waktuTeks = waktu && Number.isFinite(waktu.getTime())
+    ? waktu.toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric',
+        month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : null;
+  return 'Koordinat ' + k.lat.toFixed(6) + ', ' + k.lng.toFixed(6)
+    + (k.sumber_label ? ' (' + k.sumber_label + (waktuTeks ? ', ' + waktuTeks : '') + ')' : '');
+}
 // v1.53 — dokumen/bukti SATU pintu upload: semua jalur (tab Dokumen
 // Profil Klien 360, Catat Pelaksanaan Litmas, pelaksanaan layanan/alur, scan sprint,
 // finalisasi Srikandi, draft sprint Google) menyimpan lewat
@@ -12233,9 +12382,13 @@ function simpanDokumenSatuPintu(o) {
   }
   let info;
   try {
-    info = db.prepare('INSERT INTO dokumen (klien_id,litmas_id,jenis,nama_asli,nama_file,ukuran,mime,uploaded_by,versi,keterangan_baca,kedudukan_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+    const koord = o.koordinat || null; // v2.70 koordinat foto pelaksanaan
+    info = db.prepare('INSERT INTO dokumen (klien_id,litmas_id,jenis,nama_asli,nama_file,ukuran,mime,uploaded_by,versi,keterangan_baca,kedudukan_id,koordinat_lat,koordinat_lng,koordinat_sumber,koordinat_waktu,koordinat_akurasi) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
       .run(sid(o.klienId), sid(o.litmasId), jenis, o.namaAsli, namaFileSimpan, o.ukuran ?? null, o.mime || null, sid(o.uploadedBy),
-        o.versi ?? null, o.keteranganBaca ? JSON.stringify(o.keteranganBaca) : null, sid(o.kedudukanId));
+        o.versi ?? null, o.keteranganBaca ? JSON.stringify(o.keteranganBaca) : null, sid(o.kedudukanId),
+        koord ? koord.lat : null, koord ? koord.lng : null,
+        koord ? koord.sumber : null, koord ? koord.waktu : null,
+        koord ? koord.akurasi : null);
   } catch (e) {
     try {
       // DB sangat lama tanpa kolom v1.66 (migrasi belum jalan).
@@ -12296,11 +12449,17 @@ function dokumenViewV166(d) {
   return { id: d.id, jenis: d.jenis, nama_asli: d.nama_asli, ukuran: d.ukuran,
     mime: d.mime, versi: d.versi ?? null, created_at: d.created_at,
     uploaded_nama: d.uploaded_nama || null, keterangan_baca: baca,
+    koordinat: koordinatViewV270(d), // v2.70
+    koordinat_teks: koordinatTeksV270(d),
     download_url: '/api/dokumen/' + d.id + '/download' };
 }
 function alurBaruLitmas(l) { return !anevDianggapLulus(l); } // noreg >=2027
 function statusPelaksanaanLitmas(l) {
-  const foto = dokumenLitmasTerbaru(l.id, JENIS_FOTO_PELAKSANAAN_V166);
+  const fotoLama = dokumenLitmasTerbaru(l.id, JENIS_FOTO_PELAKSANAAN_V166);
+  const fotoWawancara = dokumenLitmasTerbaru(l.id, JENIS_FOTO_WAWANCARA_V270);
+  const fotoPenjamin = dokumenLitmasTerbaru(l.id, JENIS_FOTO_PENJAMIN_V270);
+  const fotoRtRw = dokumenLitmasTerbaru(l.id, JENIS_FOTO_RT_RW_V270);
+  const foto = fotoWawancara || fotoLama; // v2.70 foto utama; lama tetap sah
   const surat = dokumenLitmasTerbaru(l.id, JENIS_SURAT_SRIKANDI_V166);
   const draft = dokumenLitmasTerbaru(l.id, JENIS_DRAFT_LITMAS_V166);
   const tugas = (() => { try {
@@ -12412,7 +12571,7 @@ function statusPelaksanaanLitmas(l) {
       return { kode: 'SELESAI', label: 'Selesai', penjelasan: 'Laporan final Srikandi sudah ter-upload.' };
     }
     if (tahap === 'BELUM_DIMULAI') return { kode: 'MULAI', label: 'Mulai tugas', penjelasan: 'Isi rencana tanggal pelaksanaan.' };
-    if (tahap === 'PELAKSANAAN') return { kode: 'UNGGAH_BUKTI', label: 'Unggah bukti pelaksanaan', penjelasan: 'Foto pelaksanaan + PDF surat tugas Srikandi.' };
+    if (tahap === 'PELAKSANAAN') return { kode: 'UNGGAH_BUKTI', label: 'Unggah bukti pelaksanaan', penjelasan: 'Foto wawancara klien (berkoordinat) + foto penjamin + foto RT/RW + PDF surat tugas Srikandi.' };
     if (tahap === 'BUKTI_LENGKAP') return { kode: 'UNGGAH_DRAFT', label: 'Unggah draft Litmas', penjelasan: 'Unggah draft lalu pilih pemeriksa Anev.' };
     if (tahap === 'LITMAS_SELESAI_DRAFT') return { kode: 'PILIH_ANEV', label: 'Pilih pemeriksa Anev', penjelasan: 'Draft sudah ter-upload, tentukan pemeriksa.' };
     if (tahap === 'ANEV') return { kode: 'MENUNGGU_ANEV', label: 'Menunggu Anev', penjelasan: 'Pantau chat Anev; revisi bila diminta.' };
@@ -12436,6 +12595,9 @@ function statusPelaksanaanLitmas(l) {
     tugas_status: tugas ? (tugas.status === 'SELESAI' && !selesaiFinal177
       && litmasPunyaTugasV177(l) ? 'DIPROSES' : tugas.status) : null, // v1.77
     foto: dokumenViewV166(foto),
+    foto_wawancara: dokumenViewV166(fotoWawancara),
+    foto_penjamin: dokumenViewV166(fotoPenjamin),
+    foto_rt_rw: dokumenViewV166(fotoRtRw),
     surat_srikandi: dokumenViewV166(surat),
     surat_terbaca: bacaSurat ? {
       nomor_surat: bacaSurat.nomor_surat || null,
@@ -12460,9 +12622,21 @@ function statusPelaksanaanLitmas(l) {
     checklist: [
       { kode: 'MULAI', label: 'Mulai + rencana tanggal pelaksanaan', selesai: mulai ? 1 : 0,
         keterangan: rencana ? 'Rencana ' + rencana : null },
-      { kode: 'FOTO', label: 'Foto pelaksanaan tugas', selesai: foto ? 1 : 0,
-        keterangan: foto ? 'Terunggah ' + String(foto.created_at || '').slice(0, 10) : null,
-        unduh_url: foto ? '/api/dokumen/' + foto.id + '/download' : null }, // v1.80 tombol Unduh, tanpa nama file mentah
+      { kode: 'FOTO', label: 'Foto wawancara klien', selesai: foto ? 1 : 0,
+        keterangan: foto ? 'Terunggah ' + String(foto.created_at || '').slice(0, 10)
+          + ' • ' + koordinatTeksV270(foto) : null,
+        unduh_url: foto ? '/api/dokumen/' + foto.id + '/download' : null,
+        peta_url: foto && koordinatViewV270(foto) ? koordinatViewV270(foto).peta_url : null }, // v2.70
+      { kode: 'FOTO_PENJAMIN', label: 'Foto penjamin', selesai: fotoPenjamin ? 1 : 0,
+        keterangan: fotoPenjamin ? 'Terunggah ' + String(fotoPenjamin.created_at || '').slice(0, 10)
+          + ' • ' + koordinatTeksV270(fotoPenjamin) : 'Diminta — tidak menghalangi draft',
+        unduh_url: fotoPenjamin ? '/api/dokumen/' + fotoPenjamin.id + '/download' : null,
+        peta_url: fotoPenjamin && koordinatViewV270(fotoPenjamin) ? koordinatViewV270(fotoPenjamin).peta_url : null },
+      { kode: 'FOTO_RT_RW', label: 'Foto RT/RW atau perwakilan wilayah', selesai: fotoRtRw ? 1 : 0,
+        keterangan: fotoRtRw ? 'Terunggah ' + String(fotoRtRw.created_at || '').slice(0, 10)
+          + ' • ' + koordinatTeksV270(fotoRtRw) : 'Diminta — tidak menghalangi draft',
+        unduh_url: fotoRtRw ? '/api/dokumen/' + fotoRtRw.id + '/download' : null,
+        peta_url: fotoRtRw && koordinatViewV270(fotoRtRw) ? koordinatViewV270(fotoRtRw).peta_url : null },
       { kode: 'SURAT_SRIKANDI', label: 'Surat tugas dari Srikandi (PDF)', selesai: surat ? 1 : 0,
         keterangan: surat ? (bacaSurat && bacaSurat.label_surat ? bacaSurat.label_surat
           : bacaSurat && bacaSurat.nomor_surat ? 'Nomor terbaca: ' + bacaSurat.nomor_surat
@@ -12492,7 +12666,9 @@ function statusPelaksanaanLitmas(l) {
 function kekuranganPelaksanaanV166(l, wajibDraft) {
   if (!alurBaruLitmas(l)) return [];
   const kurang = [];
-  if (!dokumenLitmasTerbaru(l.id, JENIS_FOTO_PELAKSANAAN_V166)) kurang.push('foto pelaksanaan tugas');
+  if (!dokumenLitmasTerbaru(l.id, JENIS_FOTO_WAWANCARA_V270)
+      && !dokumenLitmasTerbaru(l.id, JENIS_FOTO_PELAKSANAAN_V166))
+    kurang.push('foto wawancara klien'); // v2.70 penjamin/RT-RW tidak menghalangi
   if (!dokumenLitmasTerbaru(l.id, JENIS_SURAT_SRIKANDI_V166)) kurang.push('surat tugas dari Srikandi (PDF)');
   if (wajibDraft && !dokumenLitmasTerbaru(l.id, JENIS_DRAFT_LITMAS_V166)) kurang.push('laporan Litmas draft');
   return kurang;
@@ -12713,6 +12889,9 @@ app.post('/api/litmas/:id/bukti-pelaksanaan', requireAuth, (req, res, next) => {
     { name: 'surat_tugas', maxCount: 1 },
     { name: 'surat_srikandi', maxCount: 1 },
     { name: 'foto_bukti', maxCount: 1 },
+    { name: 'foto_wawancara', maxCount: 1 }, // v2.70
+    { name: 'foto_penjamin', maxCount: 1 },
+    { name: 'foto_rt_rw', maxCount: 1 },
     { name: 'file', maxCount: 1 },
   ])(req, res, (err) => {
     if (err) { console.error('Upload bukti Litmas ditolak:', err.message); return res.status(400).json({ error: 'File tidak bisa diunggah — pastikan PDF/JPG/PNG dan ukurannya tidak lebih dari 10MB' }); }
@@ -12722,6 +12901,9 @@ app.post('/api/litmas/:id/bukti-pelaksanaan', requireAuth, (req, res, next) => {
   const berkas = [];
   for (const [field, jenis] of [['surat_tugas', 'Surat Tugas Bertandatangan'],
       ['surat_srikandi', JENIS_SURAT_SRIKANDI_V166],
+      ['foto_wawancara', JENIS_FOTO_WAWANCARA_V270],
+      ['foto_penjamin', JENIS_FOTO_PENJAMIN_V270],
+      ['foto_rt_rw', JENIS_FOTO_RT_RW_V270],
       ['foto_bukti', 'Foto Bukti Pelaksanaan'], ['file', 'Foto Bukti Pelaksanaan']]) {
     const f = req.files && req.files[field] && req.files[field][0];
     if (f) berkas.push({ f, jenis, field });
@@ -12754,7 +12936,7 @@ app.post('/api/litmas/:id/bukti-pelaksanaan', requireAuth, (req, res, next) => {
       return res.status(400).json({ error: 'Surat tugas yang dihitung adalah PDF surat tugas dari Srikandi — unggah foto pelaksanaan + PDF surat Srikandi dari Tugas Saya (Langkah Tugas), bukan surat tugas bertanda tangan' });
     }
   }
-  if (!berkas.length) return res.status(400).json({ error: 'Unggah foto pelaksanaan tugas dan/atau surat tugas dari Srikandi (PDF)' });
+  if (!berkas.length) return res.status(400).json({ error: 'Unggah foto wawancara klien / penjamin / RT-RW dan/atau surat tugas dari Srikandi (PDF)' });
   // v1.66 validasi keras format (magic bytes semua field, B):
   // surat Srikandi wajib PDF sungguhan; foto pelaksanaan (field
   // foto_bukti maupun file) wajib JPG/PNG sungguhan; surat tugas
@@ -12768,10 +12950,10 @@ app.post('/api/litmas/:id/bukti-pelaksanaan', requireAuth, (req, res, next) => {
         bersihkan();
         return res.status(400).json({ error: 'Surat tugas dari Srikandi wajib file PDF — unggah PDF surat tugasnya, bukan foto/scan gambar' });
       }
-    } else if (field === 'foto_bukti' || field === 'file') {
+    } else if (['foto_bukti', 'file', 'foto_wawancara', 'foto_penjamin', 'foto_rt_rw'].includes(field)) {
       if (!['jpg', 'png'].includes(magic) || magic !== dariMime) {
         bersihkan();
-        return res.status(400).json({ error: 'Foto pelaksanaan tugas wajib gambar JPG/PNG sungguhan — file yang diunggah bukan gambar JPG/PNG' });
+        return res.status(400).json({ error: 'Foto pelaksanaan wajib gambar JPG/PNG sungguhan — file yang diunggah bukan gambar JPG/PNG' });
       }
     } else if (field === 'surat_tugas') {
       if (!['pdf', 'jpg', 'png'].includes(magic) || magic !== dariMime) {
@@ -12780,17 +12962,35 @@ app.post('/api/litmas/:id/bukti-pelaksanaan', requireAuth, (req, res, next) => {
       }
     }
   }
+  // v2.70 — koordinat tiap foto: kiriman GPS/manual divalidasi
+  // (invalid = seluruh unggahan ditolak, tidak ada yang tersimpan);
+  // kosong = coba EXIF GPS foto; tetap kosong = diterima tercatat
+  // jujur tanpa koordinat. EXIF dibaca sebelum kompresi v2.59
+  // membuang metadata.
+  const LABEL_FOTO_V270 = { foto_wawancara: 'Foto wawancara klien',
+    foto_penjamin: 'Foto penjamin', foto_rt_rw: 'Foto RT/RW atau perwakilan wilayah',
+    foto_bukti: 'Foto pelaksanaan', file: 'Foto pelaksanaan' };
+  for (const x of berkas) {
+    if (!LABEL_FOTO_V270[x.field]) continue;
+    const koord = validasiKoordinatV270(req.body, x.field);
+    if (koord === 'INVALID') {
+      bersihkan();
+      return res.status(400).json({ error: 'Koordinat ' + LABEL_FOTO_V270[x.field]
+        + ' tidak valid — isi lintang (-90 s.d. 90) dan bujur (-180 s.d. 180) keduanya, atau kosongkan keduanya' });
+    }
+    x.koordinat = koord || bacaExifGpsV270(x.f.path);
+  }
   for (const { f } of berkas) await kompresBerkasGambarV259(f, 1920); // v2.59 foto bukti dikompres, PDF utuh
   const alur = cariAlurTerbuka(l.klien_id, l.id);
   const dokumenIds = [];
   let suratTerbaca = null;
-  for (const { f, jenis, field } of berkas) {
+  for (const { f, jenis, field, koordinat } of berkas) {
     let keteranganBaca = null;
     if (field === 'surat_srikandi') {
       keteranganBaca = await bacaSuratTugasSrikandi(f.path);
       suratTerbaca = keteranganBaca;
     }
-    const dokumenIdBaru = simpanDokumenSatuPintu({ klienId: l.klien_id, litmasId: l.id, jenis, namaAsli: f.originalname, namaFile: f.filename, berkasSementara: f.path, fileObj: f, ukuran: f.size, mime: f.mimetype, uploadedBy: req.user.id, keteranganBaca });
+    const dokumenIdBaru = simpanDokumenSatuPintu({ klienId: l.klien_id, litmasId: l.id, jenis, namaAsli: f.originalname, namaFile: f.filename, berkasSementara: f.path, fileObj: f, ukuran: f.size, mime: f.mimetype, uploadedBy: req.user.id, keteranganBaca, koordinat: koordinat || null });
     dokumenIds.push(dokumenIdBaru);
     if (alur) {
       db.prepare('INSERT INTO bukti_pelaksanaan (alur_id,jenis,judul,catatan,dokumen_id,created_by) VALUES (?,?,?,?,?,?)')
@@ -12827,6 +13027,38 @@ app.post('/api/litmas/:id/bukti-pelaksanaan', requireAuth, (req, res, next) => {
   res.json({ ok: true, dokumen_ids: dokumenIds, bukti_tercatat: true,
     litmas_status: statusOtomatis173,
     surat_terbaca: suratTerbaca, pelaksanaan: statusPelaksanaanLitmas(l) });
+});
+
+// v2.70 — koreksi koordinat foto pelaksanaan oleh PK penulis:
+// isi manual, atau kosongkan (koordinat tidak tercatat). Nilai
+// koordinat tidak masuk audit/aktivitas.
+app.put('/api/litmas/:id/bukti-foto/:dokumenId/koordinat', requireAuth, (req, res) => {
+  const l = db.prepare('SELECT * FROM litmas WHERE id=?').get(req.params.id);
+  if (!l || (l.arsip_pada && req.user.peran !== 'ADMIN_TU'))
+    return res.status(404).json({ error: 'Litmas tidak ditemukan' });
+  if (!(l.pk_id != null && String(l.pk_id) === String(req.user.id)))
+    return res.status(403).json({ error: 'Koordinat foto pelaksanaan hanya dikoreksi PK penulis lewat Tugas Saya (Langkah Tugas)' });
+  const d = db.prepare('SELECT * FROM dokumen WHERE id=? AND litmas_id IN (?, ?||\'.0\')')
+    .get(sid(req.params.dokumenId), sid(l.id), sid(l.id));
+  if (!d || ![JENIS_FOTO_WAWANCARA_V270, JENIS_FOTO_PENJAMIN_V270,
+      JENIS_FOTO_RT_RW_V270, JENIS_FOTO_PELAKSANAAN_V166].includes(d.jenis))
+    return res.status(404).json({ error: 'Foto pelaksanaan tidak ditemukan' });
+  const koord = validasiKoordinatV270(
+    { koordinat_lat: (req.body || {}).koordinat_lat,
+      koordinat_lng: (req.body || {}).koordinat_lng,
+      koordinat_sumber: 'MANUAL',
+      koordinat_waktu: (req.body || {}).koordinat_waktu }, 'koordinat');
+  if (koord === 'INVALID')
+    return res.status(400).json({ error: 'Koordinat tidak valid — isi lintang (-90 s.d. 90) dan bujur (-180 s.d. 180) keduanya, atau kosongkan keduanya' });
+  db.prepare(`UPDATE dokumen SET koordinat_lat=?, koordinat_lng=?,
+      koordinat_sumber=?, koordinat_waktu=?, koordinat_akurasi=? WHERE id=?`)
+    .run(koord ? koord.lat : null, koord ? koord.lng : null,
+      koord ? 'MANUAL' : null, koord ? koord.waktu : null, null, sid(d.id));
+  logAkt(l.klien_id, req.user.id, 'Koordinat foto pelaksanaan dikoreksi',
+    `Litmas ${l.no_permintaan || l.id}: ${d.jenis} (nilai koordinat tidak dicatat)`);
+  const baru = db.prepare('SELECT * FROM dokumen WHERE id=?').get(sid(d.id));
+  res.json({ ok: true, dokumen: dokumenViewV166(baru),
+    pelaksanaan: statusPelaksanaanLitmas(l) });
 });
 
 // v1.66 — laporan Litmas draft + pilih Anev / revisi mengganti file.
@@ -23941,7 +24173,7 @@ app.get('/api/alur/:id', requireAuth, requireMatrix('alur', 'lihat', 'KEPALA', '
   if (a === 'forbidden') return res.status(403).json({ error: 'Alur ini bukan beban kasus Anda / bukan seksi Anda' });
   const v = alurView(a);
   const events = alurEvents(a.id);
-  const bukti = db.prepare(`SELECT b.*, u.nama AS created_nama, d.nama_asli AS dokumen_nama FROM bukti_pelaksanaan b LEFT JOIN users u ON u.id=b.created_by LEFT JOIN dokumen d ON d.id=b.dokumen_id WHERE b.alur_id=? ORDER BY b.created_at DESC, b.id DESC`).all(a.id);
+  const bukti = db.prepare(`SELECT b.*, u.nama AS created_nama, d.nama_asli AS dokumen_nama, d.jenis AS dokumen_jenis, d.koordinat_lat, d.koordinat_lng, d.koordinat_sumber, d.koordinat_waktu, d.koordinat_akurasi FROM bukti_pelaksanaan b LEFT JOIN users u ON u.id=b.created_by LEFT JOIN dokumen d ON d.id=b.dokumen_id WHERE b.alur_id=? ORDER BY b.created_at DESC, b.id DESC`).all(a.id);
   const sidang = a.litmas_id ? db.prepare(`SELECT st.* FROM sidang_klien sk JOIN sidang_tpp st ON st.id=sk.sidang_id WHERE sk.litmas_id IN (?, ?||\'.0\') ORDER BY sk.id DESC LIMIT 1`).get(sid(a.litmas_id), sid(a.litmas_id)) : null;
   const finalisasi = sidang ? finalisasiDenganDokumen(sidang.id) : null;
   const litAlur = a.litmas_id ? db.prepare('SELECT * FROM litmas WHERE id=?').get(a.litmas_id) : null;
@@ -24009,7 +24241,7 @@ app.get('/api/alur/:id/bukti', requireAuth, (req, res) => {
   const a = alurUntukUser(req.user, req.params.id);
   if (!a) return res.status(404).json({ error: 'Alur tidak ditemukan' });
   if (a === 'forbidden') return res.status(403).json({ error: 'Alur ini bukan beban kasus Anda / bukan seksi Anda' });
-  res.json(db.prepare(`SELECT b.*, u.nama AS created_nama, d.nama_asli AS dokumen_nama FROM bukti_pelaksanaan b LEFT JOIN users u ON u.id=b.created_by LEFT JOIN dokumen d ON d.id=b.dokumen_id WHERE b.alur_id=? ORDER BY b.created_at DESC, b.id DESC`).all(a.id));
+  res.json(db.prepare(`SELECT b.*, u.nama AS created_nama, d.nama_asli AS dokumen_nama, d.jenis AS dokumen_jenis, d.koordinat_lat, d.koordinat_lng, d.koordinat_sumber, d.koordinat_waktu, d.koordinat_akurasi FROM bukti_pelaksanaan b LEFT JOIN users u ON u.id=b.created_by LEFT JOIN dokumen d ON d.id=b.dokumen_id WHERE b.alur_id=? ORDER BY b.created_at DESC, b.id DESC`).all(a.id));
 });
 // Antrean Sidang TPP: alur yang Layak Sidang tapi belum dijadwalkan sidang.
 // Diurutkan berdasarkan tanggal Layak Sidang (paling lama menunggu di atas).
@@ -25803,6 +26035,20 @@ function migrateV269() {
   db.exec('CREATE INDEX IF NOT EXISTS idx_asesmen_kedudukan ON asesmen_klien(kedudukan_id, id)');
 }
 migrateV269();
+// v2.70 — kolom koordinat foto pelaksanaan di dokumen (idempoten;
+// dokumen lama NULL = koordinat tidak tercatat, tetap terbaca).
+function migrateV270() {
+  const cols = db.prepare('PRAGMA table_info(dokumen)').all().map(c => c.name);
+  const tambah = (col, def) => {
+    if (!cols.includes(col)) db.exec(`ALTER TABLE dokumen ADD COLUMN ${col} ${def}`);
+  };
+  tambah('koordinat_lat', 'REAL');
+  tambah('koordinat_lng', 'REAL');
+  tambah('koordinat_sumber', 'TEXT');
+  tambah('koordinat_waktu', 'TEXT');
+  tambah('koordinat_akurasi', 'REAL');
+}
+try { migrateV270(); } catch (e) { console.log('Migrasi v2.70 dilewati:', e.message); }
 function asesmenLayananOptionsV269(klienId) {
   try {
     return db.prepare(`SELECT kh.id, kh.program, kh.jenis, kh.tahap, kh.status, kh.tgl_mulai, kh.tgl_akhir,

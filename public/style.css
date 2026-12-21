@@ -2847,3 +2847,12 @@ html[data-tema="gelap"] .peta-sorot-cahaya-v268{filter:drop-shadow(0 0 6px rgba(
 @media print{
   .ttd-klien-overlay{display:none!important}
 }
+
+/* v2.70 — Foto pelaksanaan berkoordinat (wawancara klien, penjamin, RT/RW) */
+.foto-koordinat-v270{border:1px solid var(--border,#d8dee9);border-radius:12px;padding:12px;margin:10px 0;background:var(--surface-2,transparent)}
+.foto-koordinat-grid-v270{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.foto-koordinat-grid-v270 label{margin:0}
+.foto-koordinat-koreksi-v270{margin-top:10px}
+.foto-koordinat-koreksi-v270 summary{cursor:pointer;font-size:.9em}
+@media (max-width:640px){.foto-koordinat-grid-v270{grid-template-columns:1fr 1fr}}
+@media print{.foto-koordinat-v270{border-color:#bbb}}

@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.69';
+const APP_VERSION = 'v2.70';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -5262,7 +5262,7 @@ function tabBodyHTML(k, ks, ksPct) {
   if (CUR_TAB === 'litmas') return `
     <div class="card-head"><h3>Litmas — Penelitian Kemasyarakatan</h3></div>
     ${(k.litmas || []).length ? k.litmas.map(l => { const jl = jenisLitmasByKode(l.jenis_litmas); return `<div class="list-row litmas-row"><div class="grow litmas-isi"><div class="litmas-judul"><b>${esc(l.no_permintaan || 'Tanpa nomor')}</b> ${l.progres_litmas_label ? `<span class="badge ${l.progres_litmas_label === 'Alur Selesai' ? '' : 'info'}">${esc(l.progres_litmas_label)}</span>` : litmasStatusBadge(l.status_tampilan || l.status)} ${l.dianggap_selesai ? '<span class="badge slate" title="Litmas historis pasif dianggap sudah selesai — status di berkas tidak diubah">Litmas historis</span>' : ''} ${l.kelengkapan ? `<span class="badge ${l.kelengkapan === 'Lengkap' ? '' : 'danger'}">Kelengkapan: ${esc(l.kelengkapan)}</span>` : ''} ${l.sisa_hari_kerja !== undefined && l.sisa_hari_kerja !== null ? sisaHariKerjaBadge(l.sisa_hari_kerja) : ''}</div><div class="meta">${[l.jenis_litmas ? esc(jl ? jl.nama : l.jenis_litmas) : '', l.pemohon ? 'Pemohon: ' + esc(l.pemohon) : '', l.tgl_diterima ? 'Diterima ' + fmtTgl(l.tgl_diterima) : (l.tgl_permintaan ? 'Permintaan ' + fmtTgl(l.tgl_permintaan) : ''), l.deadline ? 'Tenggat ' + fmtTgl(l.deadline) + (l.progres_litmas_label === 'Alur Selesai' || l.dianggap_selesai ? '' : ' ' + urgencyBadge(l.deadline)) : ''].filter(Boolean).join(' • ')}</div>${l.pasal || l.ref_tindak_pidana ? `<div class="meta">Pasal: ${pasalRefHTML(l.ref_tindak_pidana, l.pasal ? 'Pasal ' + l.pasal : null)}${l.uu ? ' • ' + esc(l.uu) : ''}${l.perkara_utama ? ' • Perkara utama: ' + esc(l.perkara_utama) : ''}</div>` : ''}
-      ${(l.no_surat_masuk || l.no_surat_permintaan || l.no_surat_pelimpahan) ? `<div class="meta">${[l.no_surat_masuk ? 'Surat masuk: ' + esc(l.no_surat_masuk) : '', l.no_surat_permintaan ? 'Surat permintaan: ' + esc(l.no_surat_permintaan) : '', l.no_surat_pelimpahan ? 'Surat pelimpahan: ' + esc(l.no_surat_pelimpahan) + (l.tgl_surat_pelimpahan ? ' (' + fmtTgl(l.tgl_surat_pelimpahan) + ')' : '') : '', l.tgl_registrasi ? 'Registrasi Litmas: ' + fmtTgl(l.tgl_registrasi) : ''].filter(Boolean).join(' • ')}</div>` : ''}${(l.jalur_kuhap || l.pasal54) ? `<div class="meta">${[l.jalur_kuhap ? 'Jalur KUHAP: ' + esc(l.jalur_kuhap) : '', l.pasal54 ? 'Pasal 54: ' + esc(l.pasal54) : ''].filter(Boolean).join(' • ')}</div>` : ''}${(l.penjamin_tertaut || l.penjamin_nama) ? `<div class="meta">Penjamin: ${esc((l.penjamin_tertaut && l.penjamin_tertaut.nama) || l.penjamin_nama)}${(l.penjamin_tertaut ? l.penjamin_tertaut.surat_pernyataan_kesanggupan : l.penjamin_pernyataan) ? ' • pernyataan penjamin diterima' : ''}</div>` : ''}${l.penilaian_mutu ? `<div class="meta">Penilaian mutu: ${esc(l.penilaian_mutu)}</div>` : ''}${l.rekomendasi ? `<div class="meta"><b>Rekomendasi:</b> ${esc(l.rekomendasi)}</div>` : ''}${l.terkirim_srikandi ? `<div class="meta">Terkirim Srikandi${l.tgl_kirim_srikandi ? ' (' + fmtTgl(l.tgl_kirim_srikandi) + ')' : ''}${l.finalisasi_status ? ' ' + finalisasiBadge(l.finalisasi_status) : ''}</div>` : ''}${l.terkirim_srikandi && l.finalisasi_status === 'SELESAI' && !l.registrasi_b1_id ? `<div style="margin-top:6px"><button class="gold sm noprint" onclick="openRegistrasiB1Modal(${l.finalisasi_id}, ${k.id})">Tambah Registrasi Klien Aktif →</button></div>` : ''}${l.registrasi_b1_id ? `<div class="meta">Sudah diregistrasi sebagai klien aktif — <a href="#" onclick="event.preventDefault(); show('registrasi',${l.registrasi_b1_id})">Registrasi #${l.registrasi_b1_id}</a></div>` : ''}${l.pelaksanaan ? `<div class="meta">Bukti pelaksanaan: foto ${l.pelaksanaan.foto ? '✓' : 'belum ada'} • surat tugas ${l.pelaksanaan.surat_srikandi ? '✓' : 'belum ada'}${l.pelaksanaan.laporan_draft ? ' • laporan draft ✓' : ''}</div>` : ''}${l.no_registrasi_litmas ? `<div class="meta">No. Reg Litmas: <b>${esc(l.no_registrasi_litmas)}</b></div>` : ''}${l.pengingat_terakhir ? `<div class="meta">${pengingatBadge(l.pengingat_terakhir)}</div>` : ''}</div><div class="btn-row litmas-aksi">${sprintButtonsHTML(l.id, l.sprint)}${bisaBagianRegistrasi() ? `<button class="ghost sm noprint" onclick="openLitmasRevisiModal(${l.id})">Ubah Data Litmas</button>` : ''}${bisaArsip() ? `<button class="ghost sm noprint" onclick="openArsipModal('litmas', ${l.id}, '${esc(l.no_permintaan || 'Litmas')}', 'profil')">Arsipkan</button>` : ''}</div></div>`; }).join('') : emptyState('📄', 'Belum ada Litmas', 'Litmas masuk lewat Registrasi.', '')}`;
+      ${(l.no_surat_masuk || l.no_surat_permintaan || l.no_surat_pelimpahan) ? `<div class="meta">${[l.no_surat_masuk ? 'Surat masuk: ' + esc(l.no_surat_masuk) : '', l.no_surat_permintaan ? 'Surat permintaan: ' + esc(l.no_surat_permintaan) : '', l.no_surat_pelimpahan ? 'Surat pelimpahan: ' + esc(l.no_surat_pelimpahan) + (l.tgl_surat_pelimpahan ? ' (' + fmtTgl(l.tgl_surat_pelimpahan) + ')' : '') : '', l.tgl_registrasi ? 'Registrasi Litmas: ' + fmtTgl(l.tgl_registrasi) : ''].filter(Boolean).join(' • ')}</div>` : ''}${(l.jalur_kuhap || l.pasal54) ? `<div class="meta">${[l.jalur_kuhap ? 'Jalur KUHAP: ' + esc(l.jalur_kuhap) : '', l.pasal54 ? 'Pasal 54: ' + esc(l.pasal54) : ''].filter(Boolean).join(' • ')}</div>` : ''}${(l.penjamin_tertaut || l.penjamin_nama) ? `<div class="meta">Penjamin: ${esc((l.penjamin_tertaut && l.penjamin_tertaut.nama) || l.penjamin_nama)}${(l.penjamin_tertaut ? l.penjamin_tertaut.surat_pernyataan_kesanggupan : l.penjamin_pernyataan) ? ' • pernyataan penjamin diterima' : ''}</div>` : ''}${l.penilaian_mutu ? `<div class="meta">Penilaian mutu: ${esc(l.penilaian_mutu)}</div>` : ''}${l.rekomendasi ? `<div class="meta"><b>Rekomendasi:</b> ${esc(l.rekomendasi)}</div>` : ''}${l.terkirim_srikandi ? `<div class="meta">Terkirim Srikandi${l.tgl_kirim_srikandi ? ' (' + fmtTgl(l.tgl_kirim_srikandi) + ')' : ''}${l.finalisasi_status ? ' ' + finalisasiBadge(l.finalisasi_status) : ''}</div>` : ''}${l.terkirim_srikandi && l.finalisasi_status === 'SELESAI' && !l.registrasi_b1_id ? `<div style="margin-top:6px"><button class="gold sm noprint" onclick="openRegistrasiB1Modal(${l.finalisasi_id}, ${k.id})">Tambah Registrasi Klien Aktif →</button></div>` : ''}${l.registrasi_b1_id ? `<div class="meta">Sudah diregistrasi sebagai klien aktif — <a href="#" onclick="event.preventDefault(); show('registrasi',${l.registrasi_b1_id})">Registrasi #${l.registrasi_b1_id}</a></div>` : ''}${l.pelaksanaan ? `<div class="meta">Bukti pelaksanaan: foto wawancara ${l.pelaksanaan.foto ? '✓' : 'belum ada'} • foto penjamin ${l.pelaksanaan.foto_penjamin ? '✓' : 'belum ada'} • foto RT/RW ${l.pelaksanaan.foto_rt_rw ? '✓' : 'belum ada'} • surat tugas ${l.pelaksanaan.surat_srikandi ? '✓' : 'belum ada'}${l.pelaksanaan.laporan_draft ? ' • laporan draft ✓' : ''}</div>` : ''}${l.no_registrasi_litmas ? `<div class="meta">No. Reg Litmas: <b>${esc(l.no_registrasi_litmas)}</b></div>` : ''}${l.pengingat_terakhir ? `<div class="meta">${pengingatBadge(l.pengingat_terakhir)}</div>` : ''}</div><div class="btn-row litmas-aksi">${sprintButtonsHTML(l.id, l.sprint)}${bisaBagianRegistrasi() ? `<button class="ghost sm noprint" onclick="openLitmasRevisiModal(${l.id})">Ubah Data Litmas</button>` : ''}${bisaArsip() ? `<button class="ghost sm noprint" onclick="openArsipModal('litmas', ${l.id}, '${esc(l.no_permintaan || 'Litmas')}', 'profil')">Arsipkan</button>` : ''}</div></div>`; }).join('') : emptyState('📄', 'Belum ada Litmas', 'Litmas masuk lewat Registrasi.', '')}`;
   if (CUR_TAB === 'pendampingan') return pendampinganSectionHTML(k);
   if (CUR_TAB === 'jadwal') return `
     <div class="card-head"><h3>Jadwal Pembimbingan — Wajib Lapor / Kunjungan Rumah / Konseling</h3><div class="btn-row noprint">${k.boleh_kirim_pengingat_wajlap ? `<button class="gold sm" onclick="openPengingatWajlapModal(${k.id})">Kirim Pengingat Wajib Lapor</button>` : ''}<button class="primary sm" onclick="openJadwalModal(${k.id})">+ Tambah Jadwal</button></div></div>
@@ -6068,7 +6068,10 @@ function buktiPelaksanaanBacaSajaHTML(l) {
   const labelSurat = pel && pel.surat_terbaca && pel.surat_terbaca.label_surat
     ? ` • Label surat: <b>${esc(pel.surat_terbaca.label_surat)}</b>` : '';
   return `<div class="section-label">Bukti Pelaksanaan</div>
-      ${pel ? baris('Foto pelaksanaan tugas', pel.foto) + baris('Surat tugas', pel.surat_srikandi, labelSurat)
+      ${pel ? baris('Foto wawancara klien', pel.foto, koordinatFotoExtraV270(pel.foto))
+        + baris('Foto penjamin', pel.foto_penjamin, koordinatFotoExtraV270(pel.foto_penjamin))
+        + baris('Foto RT/RW atau perwakilan wilayah', pel.foto_rt_rw, koordinatFotoExtraV270(pel.foto_rt_rw))
+        + baris('Surat tugas', pel.surat_srikandi, labelSurat)
         + baris('Laporan Litmas draft', pel.laporan_draft, pel.versi_draft ? ' • versi ' + esc(pel.versi_draft) : '')
         : '<div class="meta">Belum ada bukti pelaksanaan.</div>'}`;
 }
@@ -11063,7 +11066,7 @@ function checklistTugasHTML(t) {
     <div class="meta"><b>${esc(pel.label)}</b>${pel.rencana_tanggal_pelaksanaan ? ' • Rencana pelaksanaan ' + fmtTgl(pel.rencana_tanggal_pelaksanaan) : ''}${pel.pemeriksa ? ' • Pemeriksa Anev ' + esc(pel.pemeriksa.nama) : ''}</div>
     ${pel.aksi_berikutnya ? `<div class="meta"><b>Langkah berikutnya:</b> ${esc(pel.aksi_berikutnya.label)} — ${esc(pel.aksi_berikutnya.penjelasan || '')}</div>` : ''}
     <ol class="checklist-langkah">${(pel.checklist || []).map(c =>
-      `<li class="${c.selesai ? 'selesai' : ''}"><span class="checklist-tanda">${c.selesai ? '✓' : '○'}</span> ${esc(c.label)}${c.keterangan ? `<span class="muted small"> — ${esc(c.keterangan)}</span>` : ''}${c.unduh_url ? ` ${tombolPreviewHTML(c.unduh_url, '⬇ Unduh', c.label || 'Bukti Pelaksanaan', 'ghost sm')}` : ''}</li>`).join('')}
+      `<li class="${c.selesai ? 'selesai' : ''}"><span class="checklist-tanda">${c.selesai ? '✓' : '○'}</span> ${esc(c.label)}${c.keterangan ? `<span class="muted small"> — ${esc(c.keterangan)}</span>` : ''}${c.unduh_url ? ` ${tombolPreviewHTML(c.unduh_url, '⬇ Unduh', c.label || 'Bukti Pelaksanaan', 'ghost sm')}` : ''}${c.peta_url ? ` <a class="ghost sm btn" href="${esc(c.peta_url)}" target="_blank" rel="noopener">📍 Peta</a>` : ''}</li>`).join('')}
     </ol>
     ${pel.surat_terbaca ? `<div class="meta">Surat Srikandi: ${pel.surat_terbaca.label_surat ? '<b>' + esc(pel.surat_terbaca.label_surat) + '</b> • ' : ''}${pel.surat_terbaca.nomor_surat ? 'nomor terbaca <b>' + esc(pel.surat_terbaca.nomor_surat) + '</b>' : 'nomor tidak terbaca'} • barcode ${pel.surat_terbaca.barcode_terbaca ? 'terbaca' : 'tidak terbaca'}${pel.surat_terbaca.tanda_tangan_elektronik ? ' • tanda tangan elektronik terbaca' : ''}</div>` : ''}
   </div>`;
@@ -11189,9 +11192,11 @@ async function openLangkahTugasModal(id) {
       <div class="modal-tabs-wrap">
       ${modalTabsHTML(alurBaruModal ? [['tabLangkahBukti', '1. Bukti'], ['tabLangkahDraft', '2. Draft & Anev'], ['tabLangkahHasil', '3. Hasil/Penggalian (opsional)'], ['tabLangkahAsesmen', '4. Asesmen']] : [['tabLangkahBukti', '1. Bukti'], ['tabLangkahHasil', '2. Hasil/Penggalian (opsional)'], ['tabLangkahAsesmen', '3. Asesmen']], (alurBaruModal && pel.foto && pel.surat_srikandi && !pel.laporan_draft) ? 'tabLangkahDraft' : 'tabLangkahBukti')}
       <div class="modal-tab-panel${alurBaruModal && pel.foto && pel.surat_srikandi && !pel.laporan_draft ? ' hidden' : ''}" id="tabLangkahBukti">
-      <div class="section-label">Foto pelaksanaan + surat tugas Srikandi</div>
-      <label>Foto pelaksanaan tugas (JPG/PNG, maks 10MB)${pel.foto ? ` — sudah ada ✓ ${tombolPreviewHTML(pel.foto.download_url, '⬇ Unduh', 'Foto Pelaksanaan Tugas', 'linklike')}` : ''}</label>
-      <input id="mLangkahFoto" type="file" accept=".jpg,.jpeg,.png">
+      <div class="section-label">Foto pelaksanaan berkoordinat + surat tugas Srikandi</div>
+      <p class="hint">Foto wawancara klien wajib untuk lanjut tahap. Foto penjamin dan foto RT/RW/perwakilan wilayah diminta — tidak menghalangi draft bila belum ditemui. Ambil koordinat GPS di lokasi foto, atau kosongkan bila tidak tersedia (tercatat jujur, unggahan tetap diterima).</p>
+      ${slotFotoKoordinatV270(t, 'foto_wawancara', 'Foto wawancara klien', pel.foto, true)}
+      ${slotFotoKoordinatV270(t, 'foto_penjamin', 'Foto penjamin', pel.foto_penjamin, false)}
+      ${slotFotoKoordinatV270(t, 'foto_rt_rw', 'Foto RT/RW atau perwakilan wilayah', pel.foto_rt_rw, false)}
       <label>Surat tugas dari Srikandi (PDF, maks 10MB)${pel.surat_srikandi ? ` — sudah ada ✓ ${tombolPreviewHTML(pel.surat_srikandi.download_url, '⬇ Unduh', 'Surat Tugas', 'linklike')}` : ''}</label>
       <input id="mLangkahSurat" type="file" accept=".pdf,application/pdf">
       <label>Catatan pelaksanaan (opsional)</label><textarea id="mLangkahCatatan" rows="2" placeholder="cth: Wawancara penjamin & kunjungan rumah selesai"></textarea>
@@ -11277,16 +11282,125 @@ async function submitHasilPenggalian(tugasId) {
     toast('Hasil/Penggalian tersimpan. Boleh dilengkapi lagi kapan pun — langkah berikutnya tidak terhalang.');
   } catch (e) { toast(e.message, 'err'); }
 }
+// v2.70 — tiga foto pelaksanaan berkoordinat (Fayhsa 22 Des 2026):
+// wawancara klien (wajib lanjut tahap), penjamin, RT/RW atau
+// perwakilan wilayah (diminta, tidak menghalangi draft). Koordinat
+// GPS perangkat saat di lokasi, cadangan EXIF foto di server, atau
+// manual; kosong = tercatat jujur, unggahan tetap diterima.
+function koordinatFotoExtraV270(dok) {
+  if (!dok) return '';
+  const k = dok.koordinat;
+  return ' • ' + esc(dok.koordinat_teks || 'koordinat tidak tercatat')
+    + (k && k.peta_url ? ` <a href="${esc(k.peta_url)}" target="_blank" rel="noopener">📍 Lihat peta</a>` : '');
+}
+function slotFotoKoordinatV270(t, slot, label, dok, wajib) {
+  const k = dok && dok.koordinat;
+  return `<div class="foto-koordinat-v270">
+    <label>${esc(label)}${wajib ? ' <span class="req">*</span>' : ''} (JPG/PNG, maks 10MB)${dok
+      ? ` — sudah ada ✓ ${tombolPreviewHTML(dok.download_url, '⬇ Unduh', label, 'linklike')}${koordinatFotoExtraV270(dok)}` : ''}</label>
+    <input id="mFoto_${slot}" type="file" accept=".jpg,.jpeg,.png" capture="environment"
+      onchange="fotoKoordinatPilihV270('${slot}')">
+    <div class="btn-row" style="margin-top:6px">
+      <button type="button" class="ghost sm" onclick="ambilGpsFotoV270('${slot}')">📍 Ambil koordinat GPS</button>
+      <span class="muted small" id="gpsStatus_${slot}"></span>
+    </div>
+    <div class="foto-koordinat-grid-v270">
+      <label>Lintang (lat)<input id="mKoord_${slot}_lat" inputmode="decimal" placeholder="-6.2…" oninput="koordinatManualV270('${slot}')"></label>
+      <label>Bujur (lng)<input id="mKoord_${slot}_lng" inputmode="decimal" placeholder="106.8…" oninput="koordinatManualV270('${slot}')"></label>
+    </div>
+    <input type="hidden" id="mKoord_${slot}_sumber" value="">
+    <input type="hidden" id="mKoord_${slot}_waktu" value="">
+    <input type="hidden" id="mKoord_${slot}_akurasi" value="">
+    ${dok ? `<details class="foto-koordinat-koreksi-v270">
+      <summary>Koreksi koordinat foto yang sudah terunggah</summary>
+      <div class="foto-koordinat-grid-v270">
+        <label>Lat<input id="mKoreksi_${slot}_lat" inputmode="decimal" value="${k ? esc(k.lat) : ''}"></label>
+        <label>Lng<input id="mKoreksi_${slot}_lng" inputmode="decimal" value="${k ? esc(k.lng) : ''}"></label>
+      </div>
+      <button type="button" class="ghost sm" onclick="submitKoordinatFotoV270(${t.id}, ${t.litmas_id}, ${dok.id}, '${slot}')">Simpan Koordinat</button>
+      <span class="muted small">Kosongkan keduanya = koordinat tidak tercatat.</span>
+    </details>` : ''}
+  </div>`;
+}
+function koordinatManualV270(slot) {
+  const sumber = document.getElementById('mKoord_' + slot + '_sumber');
+  if (sumber && sumber.value === 'GPS') sumber.value = 'MANUAL';
+  else if (sumber && !sumber.value) sumber.value = 'MANUAL';
+}
+function fotoKoordinatPilihV270(slot) {
+  const lat = document.getElementById('mKoord_' + slot + '_lat');
+  if (lat && !lat.value.trim()) ambilGpsFotoV270(slot);
+}
+function ambilGpsFotoV270(slot) {
+  const status = document.getElementById('gpsStatus_' + slot);
+  const setStatus = (teks) => { if (status) status.textContent = teks; };
+  if (!navigator.geolocation) {
+    setStatus('GPS tidak tersedia di perangkat ini — isi manual atau kosongkan.');
+    return;
+  }
+  setStatus('Mengambil GPS…');
+  navigator.geolocation.getCurrentPosition((pos) => {
+    const c = pos.coords || {};
+    const isi = (akhiran, nilai) => {
+      const el = document.getElementById('mKoord_' + slot + '_' + akhiran);
+      if (el) el.value = nilai;
+    };
+    isi('lat', Number(c.latitude).toFixed(7));
+    isi('lng', Number(c.longitude).toFixed(7));
+    isi('sumber', 'GPS');
+    isi('waktu', new Date(pos.timestamp || Date.now()).toISOString());
+    isi('akurasi', c.accuracy != null ? Math.round(c.accuracy) : '');
+    setStatus('Koordinat GPS tercatat' + (c.accuracy != null
+      ? ' (akurasi ±' + Math.round(c.accuracy) + ' m)' : '') + '.');
+  }, () => {
+    setStatus('GPS tidak didapat (izin ditolak/sinyal lemah) — foto tetap bisa diunggah, koordinat tercatat jujur.');
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+}
+async function submitKoordinatFotoV270(tugasId, litmasId, dokumenId, slot) {
+  const lat = document.getElementById('mKoreksi_' + slot + '_lat').value.trim();
+  const lng = document.getElementById('mKoreksi_' + slot + '_lng').value.trim();
+  if ((lat && !lng) || (!lat && lng)) {
+    toast('Isi lintang dan bujur keduanya, atau kosongkan keduanya.', 'err'); return;
+  }
+  try {
+    await api('/api/litmas/' + litmasId + '/bukti-foto/' + dokumenId + '/koordinat', {
+      method: 'PUT',
+      body: JSON.stringify({ koordinat_lat: lat, koordinat_lng: lng }),
+    });
+    toast('Koordinat tersimpan ✓');
+    openLangkahTugasModal(tugasId);
+  } catch (e) { toast(e.message, 'err'); }
+}
 async function submitBuktiLangkah(tugasId, litmasId) {
-  const foto = document.getElementById('mLangkahFoto');
   const surat = document.getElementById('mLangkahSurat');
   const fd = new FormData();
-  if (foto && foto.files[0]) fd.append('foto_bukti', foto.files[0]);
+  const slotFoto = [['foto_wawancara', 'Foto wawancara klien'],
+    ['foto_penjamin', 'Foto penjamin'],
+    ['foto_rt_rw', 'Foto RT/RW atau perwakilan wilayah']];
+  for (const [slot, label] of slotFoto) {
+    const input = document.getElementById('mFoto_' + slot);
+    if (!input || !input.files[0]) continue;
+    const lat = document.getElementById('mKoord_' + slot + '_lat').value.trim();
+    const lng = document.getElementById('mKoord_' + slot + '_lng').value.trim();
+    if ((lat && !lng) || (!lat && lng)) {
+      toast('Koordinat ' + label + ': isi lintang dan bujur keduanya, atau kosongkan keduanya.', 'err');
+      return;
+    }
+    fd.append(slot, input.files[0]);
+    if (lat && lng) {
+      fd.append(slot + '_lat', lat);
+      fd.append(slot + '_lng', lng);
+      fd.append(slot + '_sumber',
+        document.getElementById('mKoord_' + slot + '_sumber').value || 'MANUAL');
+      fd.append(slot + '_waktu', document.getElementById('mKoord_' + slot + '_waktu').value);
+      fd.append(slot + '_akurasi', document.getElementById('mKoord_' + slot + '_akurasi').value);
+    }
+  }
   if (surat && surat.files[0]) fd.append('surat_srikandi', surat.files[0]);
   const catatanEl = document.getElementById('mLangkahCatatan');
   if (catatanEl && catatanEl.value.trim()) fd.append('catatan', catatanEl.value.trim());
-  if (!fd.has('foto_bukti') && !fd.has('surat_srikandi')) {
-    toast('Pilih foto pelaksanaan dan/atau surat tugas Srikandi dulu.', 'err'); return;
+  if (!slotFoto.some(([slot]) => fd.has(slot)) && !fd.has('surat_srikandi')) {
+    toast('Pilih foto wawancara/penjamin/RT-RW dan/atau surat tugas Srikandi dulu.', 'err'); return;
   }
   try {
     const r = await fetch('/api/litmas/' + litmasId + '/bukti-pelaksanaan', { method: 'POST', body: fd });
@@ -11294,16 +11408,23 @@ async function submitBuktiLangkah(tugasId, litmasId) {
     if (!r.ok) throw new Error(d.error || 'Gagal mengunggah bukti — bukti TIDAK tersimpan, coba lagi');
     // v1.67 — sukses hanya bila server membuktikan tersimpan di checklist.
     const pel = d.pelaksanaan || {};
-    const fotoTersimpan = !fd.has('foto_bukti') || !!pel.foto;
-    const suratTersimpan = !fd.has('surat_srikandi') || !!pel.surat_srikandi;
-    if (!d.ok || !fotoTersimpan || !suratTersimpan) {
+    const terbukti = (!fd.has('foto_wawancara') || !!pel.foto_wawancara)
+      && (!fd.has('foto_penjamin') || !!pel.foto_penjamin)
+      && (!fd.has('foto_rt_rw') || !!pel.foto_rt_rw)
+      && (!fd.has('surat_srikandi') || !!pel.surat_srikandi);
+    if (!d.ok || !terbukti) {
       throw new Error('Bukti belum terbukti tersimpan di server — muat ulang Tugas Saya dan unggah lagi bila checklist belum tercentang');
     }
-    toast('Bukti tersimpan ✓ ' + (d.surat_terbaca
+    const koordInfo = slotFoto.filter(([slot]) => fd.has(slot)).map(([slot, label]) => {
+      const dok = slot === 'foto_wawancara' ? pel.foto_wawancara
+        : slot === 'foto_penjamin' ? pel.foto_penjamin : pel.foto_rt_rw;
+      return label + ': ' + (dok && dok.koordinat_teks ? dok.koordinat_teks : 'koordinat tidak tercatat');
+    }).join(' • ');
+    toast('Bukti tersimpan ✓ ' + (koordInfo ? koordInfo + '. ' : '') + (d.surat_terbaca
       ? 'Bukti terunggah. ' + (d.surat_terbaca.label_surat ? 'Label surat: ' + d.surat_terbaca.label_surat + '. ' : '')
         + (d.surat_terbaca.nomor_surat ? 'Nomor surat terbaca: ' + d.surat_terbaca.nomor_surat + '. ' : 'Nomor surat tidak terbaca. ')
         + (d.surat_terbaca.barcode_terbaca ? 'Barcode terbaca.' : 'Barcode tidak terbaca — unggahan tetap diterima.')
-      : 'foto pelaksanaan tercatat.') + (d.litmas_status === 'Selesai' ? ' Litmas Selesai otomatis (bukti lengkap).' : ''));
+      : '') + (d.litmas_status === 'Selesai' ? ' Litmas Selesai otomatis (bukti lengkap).' : ''));
     if (d.litmas_status === 'Selesai') { closeModal(); if (CUR_VIEW === 'tugas-saya') show('tugas-saya'); }
     else openLangkahTugasModal(tugasId);
   } catch (e) { toast(e.message, 'err'); }
