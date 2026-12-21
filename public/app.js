@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.65';
+const APP_VERSION = 'v2.66';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -3903,36 +3903,130 @@ function petaTooltipHTML(wil, tingkat) {
     ${prog.length ? `<div class="peta-tt-prog">${prog.map(x => `${esc(programLabel(x.program))} <b>${x.jumlah}</b>`).join(' · ')}</div>` : ''}
   </div>`;
 }
-// v2.65 — tooltip di SAMPING pin, bukan di atasnya menutupi tengah
-// peta (Fayhsa): direction 'auto' Leaflet memilih kanan bila pin di
-// paruh kiri peta dan kiri bila pin di paruh kanan, offset x berlaku
-// simetris kedua sisi. Jarak 32px memberi ruang garis penghubung
-// CSS (style.css v2.65: garis ::after + titik ujung ::before dari
-// kotak ke kepala pin). Offset y -20 menyejajarkan tengah tooltip
-// dengan kepala pin (ujung pin di titik wilayah, kepala di atasnya).
-const PETA_TT_OPSI = { direction: 'auto', offset: [32, -20], opacity: 1, className: 'peta-tooltip-v250' };
-// Tooltip poligon (hover wilayah) gaya yang sama, sticky mengikuti
-// kursor: garis penghubung menunjuk ke titik kursor (offset y 0).
-const PETA_TT_POLIGON_OPSI = { direction: 'auto', offset: [32, 0], opacity: 1, className: 'peta-tooltip-v250', sticky: true };
-// Pin dekat tepi atas/bawah peta: geser kotak tooltip masuk ke
-// dalam peta, garis penghubung tetap menunjuk kepala pin lewat
-// variabel --peta-tt-garis-v265 (posisi garis relatif kotak).
-function petaTooltipJagaTepiV265(e) {
+// v2.66 — tooltip menempel di PINGGIR FRAME peta (Fayhsa:
+// "Sekalain aja tooltipnya di pinggir frame mapnya"), bukan lagi
+// melayang di samping pin menutupi area peta. Tooltip Leaflet
+// terikat latlng tidak bisa menempel di tepi bingkai, jadi kotak
+// + garis penghubung adalah overlay sendiri di dalam kontainer
+// peta: posisi dihitung dari koordinat layar pin/kursor terhadap
+// ukuran kontainer. Sisi berlawanan pin (pin paruh kiri ->
+// tooltip pinggir kanan frame, paruh kanan -> pinggir kiri),
+// vertikal kira-kira sejajar pin dijaga di dalam frame. Garis
+// emas tipis agak transparan + titik di kepala pin (SVG,
+// pointer-events none, hilang bersama kotak). Peta digeser/zoom/
+// resize selagi tooltip tampil: posisi dihitung ulang (rAF) —
+// kotak tetap di pinggir frame, garis tetap menunjuk pin; pin/
+// kursor keluar frame = kotak + garis disembunyikan (tidak
+// menggantung), tampil lagi bila titiknya kembali masuk.
+// Berlaku sama hover/ketuk/fokus pin, hover poligon (garis
+// menunjuk titik kursor), dan rotasi saat peta diam v2.52.
+// Isi tetap ringkas agregat v2.65, bentuk kotak halus, balloon
+// bouncing di CSS v2.66.
+const PETA_TT_FRAME_V266 = { jarakTepi: 10, kepalaPin: 18 };
+function petaTooltipStateV266() {
+  if (!PETA.ttFrame) PETA.ttFrame = { aktif: null, raf: 0 };
+  return PETA.ttFrame;
+}
+function petaTooltipElemenV266() {
   try {
-    const tt = e && e.tooltip && e.tooltip.getElement && e.tooltip.getElement();
     const wadah = PETA.map && PETA.map.getContainer && PETA.map.getContainer();
-    if (!tt || !wadah) return;
-    const r = tt.getBoundingClientRect(), w = wadah.getBoundingClientRect();
-    let dy = 0;
-    if (r.top < w.top + 4) dy = Math.ceil(w.top + 4 - r.top);
-    else if (r.bottom > w.bottom - 4) dy = -Math.ceil(r.bottom - (w.bottom - 4));
-    if (!dy) return;
-    // Lewat variabel, bukan marginTop langsung: animasi balloon
-    // v2.65 (mengambang naik-turun) memakai margin-top yang sama
-    // sebagai dasar ayunannya di style.css.
-    tt.style.setProperty('--peta-tt-dy-v265', dy + 'px');
-    tt.style.setProperty('--peta-tt-garis-v265', `calc(50% - ${dy}px)`);
-  } catch (err) {}
+    if (!wadah) return null;
+    let garis = wadah.querySelector(':scope > .peta-tt-garis-v266');
+    let kotak = wadah.querySelector(':scope > .peta-tt-frame-v266');
+    if (!garis) {
+      garis = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      garis.setAttribute('class', 'peta-tt-garis-v266');
+      garis.setAttribute('aria-hidden', 'true');
+      garis.innerHTML = '<line class="peta-tt-garis-bayang-v266"></line>'
+        + '<line class="peta-tt-garis-utama-v266"></line>'
+        + '<circle class="peta-tt-garis-titik-v266" r="3.5"></circle>';
+      wadah.appendChild(garis);
+    }
+    if (!kotak) {
+      kotak = document.createElement('div');
+      kotak.className = 'peta-tt-frame-v266';
+      kotak.setAttribute('aria-hidden', 'true');
+      wadah.appendChild(kotak);
+    }
+    if (PETA.map && !PETA.map._petaTtFrameV266) {
+      PETA.map._petaTtFrameV266 = true;
+      PETA.map.on('move zoom resize', petaTooltipJadwalPosisiV266);
+    }
+    return { wadah, garis, kotak };
+  } catch (e) { return null; }
+}
+function petaTooltipPosisiV266() {
+  const st = petaTooltipStateV266(), a = st.aktif;
+  if (!a || !PETA.map) return;
+  const el = petaTooltipElemenV266();
+  if (!el) return;
+  try {
+    const ukuran = PETA.map.getSize(), w = ukuran.x, h = ukuran.y;
+    const titik = PETA.map.latLngToContainerPoint(a.latlng);
+    const kepala = { x: titik.x, y: titik.y - (a.jenis === 'pin' ? PETA_TT_FRAME_V266.kepalaPin : 0) };
+    if (kepala.x < -24 || kepala.x > w + 24 || kepala.y < -24 || kepala.y > h + 24) {
+      el.kotak.classList.remove('tampil'); el.garis.classList.remove('tampil');
+      return;
+    }
+    const tepi = PETA_TT_FRAME_V266.jarakTepi;
+    const lebar = el.kotak.offsetWidth, tinggi = el.kotak.offsetHeight;
+    const diKanan = kepala.x < w / 2; // sisi frame berlawanan pin
+    const kiri = diKanan ? Math.max(tepi, w - tepi - lebar) : tepi;
+    const atas = Math.min(Math.max(tepi, kepala.y - tinggi / 2), Math.max(tepi, h - tepi - tinggi));
+    el.kotak.style.left = kiri + 'px';
+    el.kotak.style.top = atas + 'px';
+    el.kotak.classList.toggle('sisi-kanan', diKanan);
+    el.kotak.classList.toggle('sisi-kiri', !diKanan);
+    const ujungX = diKanan ? kiri : kiri + lebar, ujungY = atas + tinggi / 2;
+    el.garis.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    el.garis.querySelectorAll('line').forEach(g => {
+      g.setAttribute('x1', kepala.x); g.setAttribute('y1', kepala.y);
+      g.setAttribute('x2', ujungX); g.setAttribute('y2', ujungY);
+    });
+    const titikEl = el.garis.querySelector('circle');
+    if (titikEl) { titikEl.setAttribute('cx', kepala.x); titikEl.setAttribute('cy', kepala.y); }
+    el.kotak.classList.add('tampil'); el.garis.classList.add('tampil');
+  } catch (e) {}
+}
+function petaTooltipJadwalPosisiV266() {
+  const st = petaTooltipStateV266();
+  if (st.raf) return;
+  st.raf = requestAnimationFrame(() => { st.raf = 0; petaTooltipPosisiV266(); });
+}
+function petaTooltipTampilV266(kunci, html, latlng, jenis) {
+  if (!latlng) return;
+  const st = petaTooltipStateV266(), el = petaTooltipElemenV266();
+  if (!el) return;
+  const sama = st.aktif && st.aktif.kunci === kunci && st.aktif.html === html;
+  st.aktif = { kunci, html, latlng, jenis: jenis || 'pin' };
+  if (!sama) {
+    el.kotak.innerHTML = html;
+    el.kotak.classList.remove('masuk');
+    void el.kotak.offsetWidth; // putar ulang bouncing masuk sekali per tooltip baru
+    el.kotak.classList.add('masuk');
+  }
+  petaTooltipPosisiV266();
+}
+function petaTooltipSembunyiV266(kunci) {
+  const st = petaTooltipStateV266();
+  if (kunci && (!st.aktif || st.aktif.kunci !== kunci)) return;
+  st.aktif = null;
+  const el = petaTooltipElemenV266();
+  if (!el) return;
+  el.kotak.classList.remove('tampil', 'masuk');
+  el.garis.classList.remove('tampil');
+  if (!kunci) { el.kotak.remove(); el.garis.remove(); } // paksa: layer/peta dibuang
+}
+function petaPasangTooltipPoligonV266(layer, html) {
+  const kunci = 'poligon-' + L.stamp(layer);
+  layer.on('mouseover', e => petaTooltipTampilV266(kunci, html, e.latlng, 'poligon'));
+  layer.on('mousemove', e => {
+    const st = petaTooltipStateV266();
+    if (!st.aktif || st.aktif.kunci !== kunci || !e.latlng) return;
+    st.aktif.latlng = e.latlng; // garis mengikuti titik kursor, kotak tetap di pinggir frame
+    petaTooltipJadwalPosisiV266();
+  });
+  layer.on('mouseout', () => petaTooltipSembunyiV266(kunci));
 }
 function petaPin(wil, latlng, maks, tingkat, idx) {
   const t = Math.sqrt(Math.max(wil.aktif, 0) / Math.max(maks, 1));
@@ -3951,8 +4045,20 @@ function petaPin(wil, latlng, maks, tingkat, idx) {
   });
   const m = L.marker(latlng, { icon, keyboard: true, riseOnHover: true,
     title: wil.nama + ' — ' + wil.aktif + ' klien Aktif Bimbingan' });
-  m.bindTooltip(petaTooltipHTML(wil, tingkat), PETA_TT_OPSI);
-  m.on('tooltipopen', petaTooltipJagaTepiV265); // v2.65 hover/ketuk/rotasi diam sama
+  const htmlTt = petaTooltipHTML(wil, tingkat), kunciTt = 'pin-' + L.stamp(m);
+  m._petaTtKunciV266 = kunciTt; m._petaTtHTMLV266 = htmlTt; // rotasi diam memakai tooltip frame yang sama
+  m.on('mouseover', () => petaTooltipTampilV266(kunciTt, htmlTt, m.getLatLng(), 'pin'));
+  m.on('mouseout', () => petaTooltipSembunyiV266(kunciTt));
+  m.on('add', () => { // fokus keyboard sama seperti hover
+    try {
+      const el = m.getElement && m.getElement();
+      if (el && !el._petaTtFrameV266) {
+        el._petaTtFrameV266 = true;
+        el.addEventListener('focus', () => petaTooltipTampilV266(kunciTt, htmlTt, m.getLatLng(), 'pin'));
+        el.addEventListener('blur', () => petaTooltipSembunyiV266(kunciTt));
+      }
+    } catch (e) {}
+  });
   m.on('click', () => petaPilihWilayah(wil, tingkat));
   return m;
 }
@@ -3981,7 +4087,7 @@ function petaRotasiTutupAktif(r) {
     if (pin) pin.classList.remove('peta-pin-aktif');
     // Pin sedang di-hover pengguna: tooltip itu milik pengguna,
     // jangan ditutup dari bawah kursornya.
-    if (!(el && el.matches && el.matches(':hover'))) m.closeTooltip();
+    if (!(el && el.matches && el.matches(':hover'))) petaTooltipSembunyiV266(m._petaTtKunciV266);
   } catch (e) {}
 }
 function petaRotasiHenti() {
@@ -4010,7 +4116,7 @@ function petaRotasiLangkah() {
     const el = m.getElement && m.getElement();
     const pin = el && el.querySelector ? el.querySelector('.peta-pin') : null;
     if (pin) pin.classList.add('peta-pin-aktif');
-    m.openTooltip();
+    petaTooltipTampilV266(m._petaTtKunciV266, m._petaTtHTMLV266, m.getLatLng(), 'pin');
   } catch (e) {}
   r.timer = setTimeout(petaRotasiLangkah, PETA_ROTASI.tampil);
 }
@@ -4043,7 +4149,7 @@ function petaFitBounds(b) {
   try { PETA.map.fitBounds(b, { padding: [24, 24], animate: !rm }); } catch (e) {}
 }
 function hancurkanPeta() {
-  petaRotasiHenti(); PETA.pinMarkers = []; // v2.52 timer rotasi tidak hidup sesudah peta dibuang
+  petaRotasiHenti(); petaTooltipSembunyiV266(); PETA.pinMarkers = []; // v2.52 timer rotasi tidak hidup sesudah peta dibuang
   try { if (PETA.map) { PETA.map.stop(); PETA.map.remove(); } } catch (e) {} // v1.20.3 — stop() dulu: mematikan animasi zoom/flyTo yang sedang jalan supaya tidak melempar _leaflet_pos saat wadah peta diganti.
   PETA.map = null; PETA.layer = null;
 }
@@ -4066,7 +4172,7 @@ function petaBuatMarker(wil, latlng, maxTotal, tingkat, idx) {
 }
 function petaGambarLayer() {
   if (!PETA.map || !PETA.data) return;
-  petaRotasiHenti(); PETA.pinMarkers = []; // v2.52 daftar pin tingkat ini saja
+  petaRotasiHenti(); petaTooltipSembunyiV266(); PETA.pinMarkers = []; // v2.52 daftar pin tingkat ini saja
   if (PETA.layer) { try { PETA.map.removeLayer(PETA.layer); } catch (e) {} }
   const layer = L.layerGroup();
   const geo = PETA.geo;
@@ -4083,7 +4189,7 @@ function petaGambarLayer() {
         onEachFeature: (f, l) => {
           const kc = byKec.get(f.properties.kecamatan_id);
           if (!kc) return;
-          l.bindTooltip(petaTooltipHTML(kc, 'kecamatan'), PETA_TT_POLIGON_OPSI);
+          petaPasangTooltipPoligonV266(l, petaTooltipHTML(kc, 'kecamatan'));
           l.on('click', () => petaPilihWilayah(kc, 'kecamatan'));
           l.on('mouseover', () => l.setStyle({ weight: 3, color: '#FFD75E', fillOpacity: 0.95 }));
           l.on('mouseout', () => gj.resetStyle(l));
@@ -4109,7 +4215,7 @@ function petaGambarLayer() {
           onEachFeature: (f, l) => {
             const kl = byKel.get(f.properties.id);
             if (!kl) return;
-            l.bindTooltip(petaTooltipHTML(kl, 'kelurahan'), PETA_TT_POLIGON_OPSI);
+            petaPasangTooltipPoligonV266(l, petaTooltipHTML(kl, 'kelurahan'));
             l.on('click', () => petaPilihWilayah(kl, 'kelurahan'));
             l.on('mouseover', () => l.setStyle({ weight: 3, color: '#FFD75E', fillOpacity: 0.95 }));
             l.on('mouseout', () => gj.resetStyle(l));
@@ -4269,7 +4375,7 @@ async function renderPeta(v) {
     <div class="card anim-in-2" id="petaPanel"></div>
     <div class="card anim-in-2"><div class="card-head"><div><h3>Cara membaca peta</h3></div></div>
       <ul class="small" style="margin:0;padding-left:18px;line-height:1.7">
-        <li><b>Pin point</b> di tengah wilayah berisi jumlah klien Aktif Bimbingan — makin besar dan gelap pinnya, makin banyak kliennya. Arahkan kursor (atau ketuk) pin untuk tooltip ringkasan wilayah.</li>
+        <li><b>Pin point</b> di tengah wilayah berisi jumlah klien Aktif Bimbingan — makin besar dan gelap pinnya, makin banyak kliennya. Arahkan kursor (atau ketuk) pin untuk tooltip ringkasan wilayah di pinggir frame peta, bergaris penghubung ke pinnya.</li>
         <li>Bila peta dibiarkan diam, <b>tooltip wilayah muncul bergantian</b> satu per satu; sentuh, geser, atau arahkan kursor untuk menghentikannya.</li>
         <li><b>Klik kecamatan</b> → peta zoom ke batas kecamatan itu &amp; menampilkan poligon kelurahannya, panel menampilkan rincian + tabel kelurahan.</li>
         <li><b>Klik kelurahan</b> → zoom ke batas kelurahan itu + rincian per program kelurahan itu.</li>

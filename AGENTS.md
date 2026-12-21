@@ -921,28 +921,30 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   sesudah diam; reduced-motion tanpa rotasi otomatis. Pin dan
   tooltip ringkas (v2.54, Fayhsa: kegedean, peta ketutupan): kepala
   pin 24-34px, tooltip +-168px (HP maks 62vw), angka pin mengikuti
-  jumlah digit — tidak menutupi wilayah/pin lain. Tooltip
-  samping + garis penghubung (v2.65, Fayhsa: tooltip terlalu
-  dekat dan besar menutupi area peta): tooltip tidak lagi di atas
-  pin, melainkan di kanan/kiri pin dipilih otomatis sesuai posisi
-  pin di layar (direction auto: pin paruh kiri -> tooltip kanan,
-  paruh kanan -> kiri), berjarak 32px dengan garis penghubung
-  emas + titik ujung ke kepala pin (pseudo-element CSS, tidak
-  menangkap klik, hilang bersama tooltip); berlaku sama untuk
-  tooltip pin, hover poligon (sticky, garis ke titik kursor),
-  dan rotasi saat peta diam. Isi disederhanakan: nama wilayah +
+  jumlah digit — tidak menutupi wilayah/pin lain. Tooltip di
+  pinggir frame + garis penghubung (v2.66, Fayhsa: sekalian
+  tooltipnya di pinggir frame mapnya; menggantikan posisi
+  samping pin v2.65): kotak tooltip menempel tepi dalam frame
+  peta sisi berlawanan pin (pin paruh kiri -> pinggir kanan,
+  paruh kanan -> pinggir kiri), vertikal kira-kira sejajar pin
+  dijaga di dalam frame, dengan garis penghubung emas tipis +
+  titik ujung ke kepala pin (overlay kontainer peta + garis
+  SVG, tidak menangkap klik, hilang bersama kotak); peta
+  digeser/zoom selagi tampil kotak tetap di pinggir frame dan
+  garis tetap menunjuk pin, pin keluar frame kotak + garis
+  disembunyikan. Berlaku sama untuk tooltip pin
+  (hover/ketuk/fokus), hover poligon (garis ke titik kursor),
+  dan rotasi saat peta diam. Isi ringkas: nama wilayah +
   tingkat, Aktif Bimbingan, satu baris Total/Belum
   Aktif/Berakhir, satu baris program teratas — tanpa
-  eyebrow/grid/hint klik, tetap agregat saja. Kotak +-146px, HP
-  maks setengah lebar layar dikurangi jarak garis supaya tidak
-  keluar peta; pin dekat tepi atas/bawah kotak digeser masuk
-  dengan garis tetap menunjuk kepala pin. Balloon bouncing
-  (Fayhsa): masuk memantul ringan dari sisi pin lalu mengambang
-  naik-turun sangat pelan +-3px selama tampil seperti balon
-  tertambat garisnya (garis tetap menyambung, amplitudo kecil);
-  bentuk tetap kotak halus bersudut membulat lembut, bukan balon
-  bulat/oval — yang bouncing hanya geraknya. Reduced-motion
-  tanpa bouncing, cetak tanpa tooltip.
+  eyebrow/grid/hint klik, tetap agregat saja. Kotak +-146px,
+  HP dibatasi lebarnya supaya tidak menutupi seluruh peta.
+  Balloon bouncing (Fayhsa): masuk memantul ringan dari sisi
+  frame lalu mengambang naik-turun sangat pelan +-3px selama
+  tampil seperti balon tertambat garisnya; bentuk tetap kotak
+  halus bersudut membulat lembut, bukan balon bulat/oval —
+  yang bouncing hanya geraknya. Reduced-motion tanpa
+  bouncing, cetak tanpa tooltip.
 - **Skeleton tidak abadi (v2.48, Fayhsa: skeleton Data
   Perbaikan di atas "Baris impor manual" jalan terus saat
   pertama dimuat)**: skeleton hanya untuk data yang benar-benar

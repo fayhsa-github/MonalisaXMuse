@@ -8337,3 +8337,35 @@ Reduced-motion tanpa bouncing sama sekali, gelap/terang kartu
 navy-emas existing, cetak tanpa tooltip. Login/loading tidak
 disentuh.
 Uji test-v265.
+
+## Definisi v2.66 — Tooltip Peta Sebaran di pinggir frame peta (21 Des 2026)
+
+Fayhsa: "Sekalain aja tooltipnya di pinggir frame mapnya" —
+sesudah v2.65 live, tooltip kotak halus di samping pin masih
+melayang di area peta; sekalian dipindah menempel di pinggir
+frame peta. Perbaikan: tooltip Leaflet terikat latlng diganti
+overlay sendiri di dalam kontainer peta (kotak + garis SVG),
+posisi dihitung dari koordinat layar pin/kursor terhadap
+ukuran kontainer — sisi frame berlawanan pin (pin paruh kiri
+-> tooltip pinggir kanan frame, paruh kanan -> pinggir kiri),
+vertikal kira-kira sejajar pin dijaga di dalam frame, jadi
+area peta di sekitar pin tidak tertutup sama sekali. Garis
+penghubung emas tipis agak transparan berputus halus + titik
+di kepala pin, pointer-events none, hilang bersama kotak.
+Berlaku konsisten hover/ketuk/fokus pin, hover poligon
+(kotak di pinggir frame berlawanan kursor, garis mengikuti
+titik kursor), dan rotasi tooltip saat peta diam v2.52.
+Peta digeser/zoom/resize selagi tooltip tampil: posisi
+dihitung ulang lewat rAF, kotak tetap di pinggir frame,
+garis tetap menunjuk pin; pin/kursor keluar frame kotak +
+garis disembunyikan (tidak menggantung aneh), tampil lagi
+bila titiknya kembali masuk. Bentuk tetap kotak halus radius
+12px, isi ringkas v2.65 (nama wilayah + tingkat, Aktif
+Bimbingan, satu baris Total/Belum Aktif/Berakhir, program
+teratas, agregat saja), balloon bouncing tetap (masuk
+memantul ringan dari sisi frame + mengambang pelan +-3px),
+HP lebar kotak dibatasi 44vw supaya tidak menutupi seluruh
+peta, reduced-motion tanpa bouncing, gelap/terang kartu
+navy-emas existing, cetak tanpa tooltip. Login/loading
+tidak disentuh.
+Uji test-v266.
