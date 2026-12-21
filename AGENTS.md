@@ -1018,6 +1018,26 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   Profil 360/Alur baca-saja untuk peran berwenang; koordinat
   data lokasi sensitif — tidak masuk WA/email/endpoint
   publik/audit/aktivitas (nilai tidak dicatat).
+- **Label layanan asesmen mengikuti tahap episode (v2.71,
+  koreksi Fayhsa 22 Des 2026: klien masih Litmas CB tampil
+  pilihan "CB Aktif")**: pilihan layanan terdaftar di form
+  asesmen (Profil 360 + Langkah Tugas), riwayat/detail
+  asesmen, dan dokumen hasil A4 memakai label turunan tahap
+  episode yang sedang berjalan — episode Litmas atau program
+  pembimbingan yang belum Aktif Bimbingan (belum terdaftar
+  ber-SK reintegrasi/penetapan hakim) berlabel "Litmas
+  <program>" (Litmas CB/PB/CMB), label "<program> Aktif"
+  hanya episode yang benar-benar membuat klien Aktif
+  Bimbingan (definisi turunan existing, status tersimpan
+  kedudukan tidak menentukan label). Asesmen tetap menempel
+  episode yang sama; label riwayat turunan tahap episode
+  sekarang (episode kemudian aktif program = label riwayat
+  ikut tahap terbaru), riwayat tidak dipindah/ditulis ulang.
+  Di Tugas PK saat pelaksanaan (tugas DIPROSES) ada tombol
+  Asesmen di baris tugas + panel Bukti Langkah Tugas yang
+  membuka form yang sama dengan konteks klien/layanan tugas
+  terbawa (Fayhsa 22 Des 2026: diperiksa lagi semua kliennya +
+  tombol asesmen saat pelaksanaan).
 - **Skeleton tidak abadi (v2.48, Fayhsa: skeleton Data
   Perbaikan di atas "Baris impor manual" jalan terus saat
   pertama dimuat)**: skeleton hanya untuk data yang benar-benar

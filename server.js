@@ -26049,15 +26049,55 @@ function migrateV270() {
   tambah('koordinat_akurasi', 'REAL');
 }
 try { migrateV270(); } catch (e) { console.log('Migrasi v2.70 dilewati:', e.message); }
-function asesmenLayananOptionsV269(klienId) {
+// v2.71 — label layanan asesmen mengikuti tahap episode yang
+// sedang berjalan, BUKAN status tersimpan kedudukan (koreksi
+// Fayhsa 22 Des 2026: klien masih Litmas CB tampil "CB Aktif").
+// Episode Litmas (jenis "Litmas CB/PB/CMB", status tersimpan
+// Aktif) berlabel Litmas <program>; kedudukan program
+// pembimbingan yang belum Aktif Bimbingan turunan (belum
+// terdaftar ber-SK/penetapan) juga Litmas <program>. Label
+// "<program> Aktif" hanya episode yang benar-benar membuat
+// klien Aktif Bimbingan (kedudukanAktifBaru + terdaftar, definisi
+// turunan existing). Label murni turunan tahap sekarang: riwayat
+// asesmen mengikuti tahap episode terbaru, id episode tidak
+// berubah dan riwayat tidak dipindah.
+function asesmenLabelLayananV271(k, kh, semuaKedudukan) {
+  if (!kh) return 'Layanan';
+  const jenis = String(kh.jenis || '').trim();
+  const prog = String(kh.program || '').trim().toUpperCase();
+  const progTampil = { DIVERSI: 'Diversi' }[prog] || prog;
+  const mulai = kh.tgl_mulai ? ' • mulai ' + kh.tgl_mulai : '';
+  if (jenis.startsWith('Litmas')) return jenis + mulai;
+  if (PROGRAM_PEMBIMBINGAN_SET.has(prog)) {
+    let semua = semuaKedudukan;
+    if (!semua && k) {
+      try {
+        semua = db.prepare(`SELECT * FROM kedudukan_hukum
+          WHERE klien_id IN (?, ?||'.0') AND arsip_pada IS NULL`)
+          .all(sid(k.id), sid(k.id));
+      } catch (e) { semua = [kh]; }
+    }
+    const aktif = !!k && kedudukanAktifBaru(kh, k.status,
+      terdaftarPembimbingan(k),
+      kedudukanTahapAkhirTurunan(kh, k, semua || [kh]));
+    if (aktif) return progTampil + ' Aktif' + mulai;
+    if (kh.status === 'Aktif') {
+      return 'Litmas ' + progTampil
+        + (episodeDitolakV219(kh) ? ' • Tidak Aktif' : '') + mulai;
+    }
+    return progTampil + (kh.status ? ' • ' + kh.status : '') + mulai;
+  }
+  return [jenis || progTampil || 'Layanan', kh.status || '']
+    .filter(Boolean).join(' • ') + mulai;
+}
+function asesmenLayananOptionsV269(k) {
   try {
-    return db.prepare(`SELECT kh.id, kh.program, kh.jenis, kh.tahap, kh.status, kh.tgl_mulai, kh.tgl_akhir,
+    const rows = db.prepare(`SELECT kh.id, kh.klien_id, kh.program, kh.jenis, kh.tahap, kh.status, kh.tgl_mulai, kh.tgl_akhir,
         kh.pk_id, u.nama AS pk_nama
       FROM kedudukan_hukum kh LEFT JOIN users u ON u.id = CAST(kh.pk_id AS INTEGER)
       WHERE kh.klien_id IN (?, ?||'.0') AND kh.arsip_pada IS NULL
-      ORDER BY kh.id DESC`).all(sid(klienId), sid(klienId))
-      .map(x => ({ ...x, label: [x.program || x.jenis || 'Layanan', x.status || '',
-        x.tgl_mulai ? 'mulai ' + x.tgl_mulai : ''].filter(Boolean).join(' • ') }));
+      ORDER BY kh.id DESC`).all(sid(k.id), sid(k.id));
+    return rows.map(x => ({ ...x, label: asesmenLabelLayananV271(k, x, rows) }));
   } catch (e) { return []; }
 }
 function asesmenBolehTulisV269(user, k) {
@@ -26065,13 +26105,14 @@ function asesmenBolehTulisV269(user, k) {
   // pejabat/Admin TU membaca sesuai scope, tidak mengisi.
   return !!user && user.peran === 'PK' && pkDitugaskanKlienV159(user, k);
 }
-function asesmenViewV269(r) {
+function asesmenViewV269(r, layananLabel) {
   if (!r) return null;
   const parse = (s) => { try { return JSON.parse(s || '{}'); } catch (e) { return {}; } };
   return {
     id: r.id, klien_id: r.klien_id, kedudukan_id: r.kedudukan_id,
     litmas_id: r.litmas_id, tugas_id: r.tugas_id, petugas_id: r.petugas_id,
     petugas_nama: r.petugas_nama || null,
+    layanan_label: layananLabel || null, // v2.71 label turunan tahap episode
     tgl_pelaksanaan: r.tgl_pelaksanaan, tujuan: r.tujuan, lokasi: r.lokasi,
     jawaban: parse(r.jawaban_json), demografi: parse(r.demografi_json),
     hasil: parse(r.hasil_json), risiko_badge: r.risiko_badge,
@@ -26122,12 +26163,14 @@ app.get('/api/klien/:id/asesmen', requireAuth, (req, res) => {
   const k = klienUntukFotoHpV159(req);
   if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
   if (k === 'forbidden') return res.status(403).json({ error: 'Klien ini bukan beban kasus Anda / bukan seksi Anda' });
+  const layananOptions = asesmenLayananOptionsV269(k);
   let daftar = [];
   try {
     daftar = db.prepare(`SELECT a.*, u.nama AS petugas_nama FROM asesmen_klien a
       LEFT JOIN users u ON u.id = CAST(a.petugas_id AS INTEGER)
       WHERE a.klien_id IN (?, ?||'.0') ORDER BY a.id DESC`).all(sid(k.id), sid(k.id))
-      .map(asesmenViewV269);
+      .map(r => asesmenViewV269(r,
+        (layananOptions.find(l => String(l.id) === String(r.kedudukan_id)) || {}).label));
   } catch (e) { daftar = []; }
   const foto = fotoKlienViewV159(k);
   res.json({
@@ -26141,7 +26184,7 @@ app.get('/api/klien/:id/asesmen', requireAuth, (req, res) => {
       foto_url: foto ? foto.url : null,
       boleh_upload_foto: bolehKelolaFotoKlienV159(req.user, k),
     },
-    layanan: asesmenLayananOptionsV269(k.id),
+    layanan: layananOptions,
     daftar,
     boleh_isi: asesmenBolehTulisV269(req.user, k),
     petugas: { id: req.user.id, nama: req.user.nama, nip: req.user.nip || null,
@@ -26191,9 +26234,9 @@ function asesmenSimpanV269(req, res, existing) {
   }
   asesmenSegarkanRisikoKlienV269(k.id);
   logAkt(k.id, req.user.id, existing ? 'Asesmen diperbarui' : 'Asesmen dicatat',
-    'Layanan ' + (ked.program || ked.jenis || ked.id)
+    'Layanan ' + asesmenLabelLayananV271(k, ked)
     + (hasil.risikoDetail ? ' • ' + hasil.risikoDetail : ' • belum lengkap'));
-  res.json({ ok: true, asesmen: asesmenViewV269(asesmenAmbilV269(id)) });
+  res.json({ ok: true, asesmen: asesmenViewV269(asesmenAmbilV269(id), asesmenLabelLayananV271(k, ked)) });
 }
 app.post('/api/klien/:id/asesmen', requireAuth, (req, res) => asesmenSimpanV269(req, res, null));
 app.put('/api/asesmen/:id', requireAuth, (req, res) => {
@@ -26207,7 +26250,9 @@ app.get('/api/asesmen/:id', requireAuth, (req, res) => {
   req.params.id = r.klien_id;
   const k = klienUntukFotoHpV159(req);
   if (!k || k === 'forbidden') return res.status(403).json({ error: 'Tidak berhak melihat asesmen ini' });
-  res.json({ asesmen: asesmenViewV269(r), boleh_isi: asesmenBolehTulisV269(req.user, k) });
+  const kedR = db.prepare('SELECT * FROM kedudukan_hukum WHERE id=?').get(r.kedudukan_id);
+  res.json({ asesmen: asesmenViewV269(r, asesmenLabelLayananV271(k, kedR)),
+    boleh_isi: asesmenBolehTulisV269(req.user, k) });
 });
 // Tanda tangan klien dari modal layar penuh (tanpa skor): PNG
 // canvas jari, diperiksa magic + ukuran, tersimpan menempel
@@ -26230,7 +26275,7 @@ app.post('/api/asesmen/:id/ttd-klien', requireAuth, (req, res) => {
   db.prepare("UPDATE asesmen_klien SET ttd_klien_png=?, ttd_klien_pada=datetime('now','localtime'), updated_at=datetime('now','localtime') WHERE id=?")
     .run(dataUrl, r.id);
   logAkt(k.id, req.user.id, 'Tanda tangan klien asesmen dicatat', '');
-  res.json({ ok: true, asesmen: asesmenViewV269(asesmenAmbilV269(r.id)) });
+  res.json({ ok: true, asesmen: asesmenViewV269(asesmenAmbilV269(r.id), asesmenLabelLayananV271(k, db.prepare('SELECT * FROM kedudukan_hukum WHERE id=?').get(r.kedudukan_id))) });
 });
 app.delete('/api/asesmen/:id/ttd-klien', requireAuth, (req, res) => {
   const r = asesmenAmbilV269(req.params.id);
@@ -26240,7 +26285,7 @@ app.delete('/api/asesmen/:id/ttd-klien', requireAuth, (req, res) => {
     return res.status(403).json({ error: 'Tanda tangan klien hanya diubah PK yang ditugaskan pada klien ini' });
   }
   db.prepare("UPDATE asesmen_klien SET ttd_klien_png=NULL, ttd_klien_pada=NULL, updated_at=datetime('now','localtime') WHERE id=?").run(r.id);
-  res.json({ ok: true, asesmen: asesmenViewV269(asesmenAmbilV269(r.id)) });
+  res.json({ ok: true, asesmen: asesmenViewV269(asesmenAmbilV269(r.id), asesmenLabelLayananV271(k, db.prepare('SELECT * FROM kedudukan_hukum WHERE id=?').get(r.kedudukan_id))) });
 });
 // Dokumen hasil A4 persis blanko: kop logo Kemenimipas asli,
 // warna tabel konsisten, RAHASIA, centang jawaban, total/
@@ -26303,6 +26348,8 @@ function asesmenDokumenHTMLV269(r, k, instrumen) {
       <tr><td>Jenis Kelamin</td><td>: ${k.jenis_kelamin === 'P' ? 'Perempuan' : k.jenis_kelamin === 'L' ? 'Laki-laki' : '—'}</td></tr>
       <tr><td>Tindak Pidana</td><td>: ${escHtml(demografi.tindak_pidana || k.pasal || '—')}</td></tr>
       <tr><td>Lokasi Pidana</td><td>: ${escHtml(demografi.lokasi_pidana || k.asal || '—')}</td></tr>
+      <tr><td>Layanan</td><td>: ${escHtml(asesmenLabelLayananV271(k,
+        db.prepare('SELECT * FROM kedudukan_hukum WHERE id=?').get(r.kedudukan_id)))}</td></tr>
       <tr><td>Tujuan Asesmen</td><td>: ${escHtml(r.tujuan || '—')}</td></tr>
       <tr><td>Tanggal Pelaksanaan Asesmen</td><td>: ${fmtTgl(r.tgl_pelaksanaan)}</td></tr>
       <tr><td>Nama Petugas Asesmen</td><td>: ${escHtml(petugas.nama || '')}</td></tr>

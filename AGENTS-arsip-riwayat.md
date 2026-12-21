@@ -8496,3 +8496,44 @@ WA/email/endpoint publik/audit (field koordinat sensitif di
 audit, aktivitas tanpa nilai). Satu pintu upload, PK penulis
 saja server, folder terklasifikasi, login/loading tidak
 disentuh. Uji test-v270.
+
+## Definisi v2.71
+
+Koreksi Fayhsa 22 Des 2026 01:26 WIB: "Untuk form asesmen saat
+pilih layanan terdaftar contoh [klien] pilihannya adalah cb
+aktif, padahal klien tersebut masih litmas belum aktif program
+cb, maka harusnya layanannya adalah litmas cb dong ya
+pilihannya". Akar masalah: label pilihan layanan asesmen v2.69
+dibangun dari program + status tersimpan kedudukan ("CB •
+Aktif"), padahal episode Litmas memang tersimpan berstatus
+Aktif dengan jenis "Litmas CB" — status tersimpan bukan status
+program. Perbaikan: satu helper label turunan server
+(asesmenLabelLayananV271) untuk pilihan layanan form asesmen
+(Profil 360 tab Asesmen + Langkah Tugas), riwayat/detail
+asesmen (layanan_label), dokumen hasil A4 (baris Layanan di
+identitas), dan log aktivitas simpan. Episode berjenis Litmas
+berlabel jenisnya (Litmas CB/PB/CMB); kedudukan program
+pembimbingan (PB/CB/CMB/Diversi) berlabel "<program> Aktif"
+hanya bila episode itu membuat klien Aktif Bimbingan menurut
+definisi turunan existing (terdaftar ber-SK/penetapan +
+kedudukanAktifBaru, ditolak Sidang TPP = Litmas <program> •
+Tidak Aktif); belum aktif berlabel Litmas <program>; selesai/
+berakhir berlabel program + statusnya. Layanan lain
+(Pendampingan/Pengawasan/dst) label jenis + status seperti
+sebelumnya. Permukaan lain (Profil 360 kedudukan, picker)
+sudah memakai jenis + label status turunan v2.19, tidak ada
+label keliru yang sama. Asesmen tetap menempel episode yang
+sama (id tidak berubah, tanpa migrasi); label riwayat murni
+turunan tahap episode sekarang — bila episode kemudian aktif
+program, label riwayat mengikuti tahap terbaru secara jujur,
+riwayat tidak dipindah. Aturan status turunan Aktif/Belum
+Aktif Bimbingan tidak berubah. Sapuan semua kombinasi tahap
+dikunci test (Litmas CB/PB/CMB/Diversi, Aktif PB/CB/CMB,
+Berakhir, Ditolak, Pendampingan/Kerja Sosial/After Care/
+Pengawasan). Tambahan Fayhsa 01:28 WIB: tombol Asesmen di
+Tugas PK ketika pelaksanaan — tampil di baris tugas DIPROSES
+Tugas Saya + panel Bukti Langkah Tugas, membuka form asesmen
+yang sama dengan konteks klien + layanan terdaftar tugas
+(kedudukan/litmas/tugas) terbawa otomatis; hanya PK penulis
+caseload yang mengisi (server). Login/loading tidak disentuh.
+Uji test-v271.
