@@ -46,6 +46,8 @@ const fonnte = require('./lib/fonnte');
 const emailResend = require('./lib/email-resend');
 // v2.69 — asesmen PK RRI/Kriminogenik/ISPN (definisi + hitung server).
 const asesmenV269 = require('./lib/asesmen-v269');
+// v2.72 — PDF sungguhan dokumen asesmen, dibuat lokal (PDFKit).
+const pdfAsesmenV272 = require('./lib/pdf-asesmen-v272');
 // v2.25 — nomor HP paste WhatsApp dll disimpan kanonis
 // 62xxxxxxxxxx (satu helper normalisasiNoTelp lib/fonnte.js,
 // cermin persis di public/app.js). Nomor yang tidak valid
@@ -26301,21 +26303,268 @@ function asesmenLogoDataUrlV269() {
     return 'data:image/png;base64,' + buf.toString('base64');
   } catch (e) { return null; }
 }
-function asesmenDokumenHTMLV269(r, k, instrumen) {
-  const parse = (s) => { try { return JSON.parse(s || '{}'); } catch (e) { return {}; } };
+// v2.72 — satu model dokumen asesmen untuk pratinjau HTML A4
+// DAN unduhan PDF sungguhan (keluhan Fayhsa: unduhan kok HTML).
+// Isi tidak dobel: kop, identitas+foto, tabel, tanda tangan dari
+// model yang sama; HTML untuk pratinjau/cetak peramban, PDF
+// dibuat lokal lib/pdf-asesmen-v272.js.
+function asesmenLogoBufferV272() {
+  try {
+    const berkas = path.join(__dirname, 'public', 'logo-kemenimipas.png');
+    if (!fs.existsSync(berkas)) return null;
+    const buf = fs.readFileSync(berkas);
+    if (buf.length <= 8 || buf.length > 2 * 1024 * 1024
+      || buf[0] !== 0x89 || buf[1] !== 0x50) return null;
+    return buf;
+  } catch (e) { return null; }
+}
+function asesmenModelDokumenV272(r, k, instrumen) {
+  const parse = (x) => { try { return JSON.parse(x || '{}'); } catch (e) { return {}; } };
   const jawaban = parse(r.jawaban_json);
   const demografi = parse(r.demografi_json);
   const hasil = asesmenV269.hitungAsesmen(jawaban);
   const petugas = db.prepare('SELECT nama, nip FROM users WHERE id=?').get(r.petugas_id) || {};
-  const logo = asesmenLogoDataUrlV269();
   const fmtTgl = (iso) => {
     if (!iso) return '—';
     const bln = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
     const m = String(iso).slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    return m ? `${Number(m[3])} ${bln[Number(m[2]) - 1]} ${m[1]}` : escHtml(iso);
+    return m ? `${Number(m[3])} ${bln[Number(m[2]) - 1]} ${m[1]}` : String(iso);
   };
   const fmtAngka = (n) => (n === null || n === undefined || !Number.isFinite(Number(n))
     ? '—' : Number(n).toFixed(2).replace('.', ','));
+  const jk = k.jenis_kelamin === 'P' ? 'Perempuan' : k.jenis_kelamin === 'L' ? 'Laki-laki' : '—';
+  const foto = (() => {
+    const f = fotoKlienViewV159(k);
+    const d = f ? db.prepare('SELECT nama_file, mime FROM dokumen WHERE id=?').get(f.dokumen_id) : null;
+    const berkas = d ? pathUploadsAmanV177(d.nama_file) : null;
+    const mime = String((d && d.mime) || '').toLowerCase();
+    if (berkas && ['image/jpeg', 'image/png', 'image/webp'].includes(mime) && fs.existsSync(berkas)) {
+      const buf = fs.readFileSync(berkas);
+      if (buf.length && buf.length <= 10 * 1024 * 1024) return { buffer: buf, mime };
+    }
+    return null;
+  })();
+  const ttdKlien = (() => {
+    const m = String(r.ttd_klien_png || '').match(/^data:image\/png;base64,([A-Za-z0-9+/=]+)$/);
+    if (!m) return null;
+    const buf = Buffer.from(m[1], 'base64');
+    return buf.length > 8 && buf[0] === 0x89 && buf[1] === 0x50 ? buf : null;
+  })();
+  const sel = (teks, span) => ({ teks: teks === null || teks === undefined ? '' : String(teks), ...(span ? { span } : {}) });
+  const tabelSkor = (judul, items, idxArr) => [
+    { t: 'h3', teks: judul },
+    { t: 'tabel', header: ['No', 'Pertanyaan', 'Jawaban', 'Skor', 'Nilai'],
+      lebar: [0.6, 4.2, 2.6, 0.8, 0.8],
+      rows: items.map((it, i) => {
+        const v = idxArr[i];
+        return { cells: [sel(it.n || (i + 1)), sel(it.q),
+          sel(it.opts.map((o, oi) => `${v === oi ? '√' : '☐'} ${o[0]}`).join('\n')),
+          sel(it.opts.map(o => o[1]).join('\n')),
+          sel(v === null || v === undefined ? '' : it.opts[v][1])] };
+      }) },
+  ];
+  const tabelCeklis = (judul, items, arr) => [
+    { t: 'h3', teks: judul },
+    { t: 'tabel', header: ['No', 'Pertanyaan', 'Jawaban', 'Jumlah'],
+      lebar: [0.6, 5.4, 2.2, 1],
+      rows: [...items.map((q, i) => ({ cells: [sel(i + 1), sel(q),
+        sel(arr[i] === 1 ? '√ Ya' : arr[i] === 0 ? '√ Tidak' : '☐ Ya\n☐ Tidak'),
+        sel(arr[i] === 1 ? 1 : arr[i] === 0 ? 0 : '')] })),
+        { kelas: 'total', cells: [sel('Jumlah Ya', 3), sel(arr.filter(v => v === 1).length)] }] },
+  ];
+  const tandaTangan = (kiriLabel) => ({ t: 'ttd', kiriLabel,
+    petugasId: r.petugas_id, petugasNama: petugas.nama || '',
+    petugasNip: petugas.nip || null,
+    spesimen: spesimenTtdPngBufferV208(r.petugas_id),
+    klienNama: k.nama || '', ttdKlien });
+  const bagian = [];
+  if (instrumen === 'semua' || instrumen === 'rri') {
+    bagian.push({ t: 'h2', teks: 'INSTRUMEN PENILAIAN RISIKO RESIDIVISME INDONESIA (RRI)' },
+      ...tabelSkor('Risiko Residivisme Indonesia — Bagian A: Faktor Risiko Utama',
+        asesmenV269.RRI_A, hasil.rri.bagianA.jawaban),
+      { t: 'tabel', lebar: [7.2, 0.8], rows: [
+        { kelas: 'total', cells: [sel('NILAI TOTAL'), sel(hasil.rri.bagianA.total)] },
+      ] },
+      { t: 'tabel', lebar: [2, 6], rows: [
+        { kelas: 'kategori', cells: [sel('KATEGORI'),
+          sel('TINGKAT RISIKO RESIDIVIS ' + (hasil.rri.bagianA.kategori || 'BELUM LENGKAP'))] },
+      ] },
+      { t: 'h3', teks: 'Tabel Acuan Nilai Kategori Tingkat Risiko Residivisme Indonesia' },
+      { t: 'tabel', acuan: true, header: ['RENDAH', 'SEDANG', 'TINGGI', 'SANGAT TINGGI'],
+        rows: [{ cells: [sel('0–6'), sel('7–11'), sel('12–15'), sel('16–17')] }] },
+      ...tabelCeklis('Bagian B: Faktor Risiko Tambahan (digunakan apabila Bagian A kategori RENDAH)',
+        asesmenV269.RRI_B, hasil.rri.bagianB.jawaban),
+      ...tabelCeklis('Bagian C: Faktor Risiko Khusus Narapidana/Klien Pemasyarakatan Perempuan',
+        asesmenV269.RRI_C, hasil.rri.bagianC.jawaban),
+      ...tabelCeklis('Bagian D: Faktor Risiko Khusus Tindak Pidana Narkotika/Obat-obatan Terlarang',
+        asesmenV269.RRI_D, hasil.rri.bagianD.jawaban),
+      tandaTangan('Petugas Asesmen'));
+  }
+  if (instrumen === 'semua' || instrumen === 'kriminogenik') {
+    bagian.push({ t: 'h2', teks: 'INSTRUMEN ASESMEN KEBUTUHAN KRIMINOGENIK' });
+    asesmenV269.KRIM_GROUPS.forEach((g, gi) => {
+      bagian.push(...tabelSkor(g.title, g.qs, hasil.krim.perFaktor[gi].jawaban),
+        { t: 'tabel', lebar: [6.2, 1.8], rows: [
+          { kelas: 'total', cells: [sel('Total ' + g.title),
+            sel(hasil.krim.perFaktor[gi].total + ' — '
+              + (hasil.krim.perFaktor[gi].kategori || 'BELUM LENGKAP'))] },
+        ] });
+    });
+    bagian.push(
+      { t: 'tabel', lebar: [7.2, 0.8], rows: [
+        { kelas: 'total', cells: [sel('TOTAL NILAI KESELURUHAN'), sel(hasil.krim.total)] },
+      ] },
+      { t: 'tabel', lebar: [2, 6], rows: [
+        { kelas: 'kategori', cells: [sel('KATEGORI'),
+          sel(hasil.krim.kategori || 'BELUM LENGKAP')] },
+      ] },
+      { t: 'h3', teks: 'Tabel Acuan Nilai Kategori Tingkat Kebutuhan Kriminogenik' },
+      { t: 'tabel', acuan: true, lebar: [3, 1, 1, 1, 1],
+        header: ['Total Nilai Tiap Faktor', 'RENDAH', 'SEDANG', 'TINGGI', 'SANGAT TINGGI'],
+        rows: [...asesmenV269.KRIM_GROUPS.map(g => ({
+          cells: [sel(g.title), ...g.acuan.map(a => sel(a))] })),
+          { kelas: 'total', cells: [sel('TOTAL NILAI KESELURUHAN'),
+            sel('0–10'), sel('11–22'), sel('23–29'), sel('>30')] }] },
+      ...tabelCeklis('Bagian B.1: Pertimbangan Tindak Pidana Tertentu',
+        asesmenV269.KRIM_B1, hasil.krim.bagianB1.jawaban),
+      ...tabelCeklis('Bagian B.2: Pertimbangan Lain/Faktor Kebutuhan Tambahan',
+        asesmenV269.KRIM_B2, hasil.krim.bagianB2.jawaban),
+      tandaTangan('Petugas Asesmen'));
+  }
+  if (instrumen === 'semua' || instrumen === 'persetujuan') {
+    bagian.push({ t: 'h2', teks: 'LEMBAR PERSETUJUAN (INFORMED CONSENT)' },
+      { t: 'p', teks: 'Saya yang bertanda tangan di bawah ini:' },
+      { t: 'kv', rows: [
+        ['Nama Lengkap', k.nama || ''], ['Tanggal Lahir', fmtTgl(k.tgl_lahir)],
+        ['Jenis Kelamin', jk], ['Nomor Register', noRegTampilServer(k) || ''],
+        ['Status Pidana', 'Klien Pemasyarakatan'],
+        ['Lokasi Menjalani Pidana', demografi.lokasi_pidana || k.asal || '—'],
+      ] },
+      { t: 'p', teks: 'Setelah mendapatkan informasi dari petugas asesmen terkait tujuan '
+        + 'pelaksanaan asesmen risiko residivisme dan kebutuhan kriminogenik, dengan ini '
+        + 'saya menyatakan bersedia untuk:' },
+      { t: 'ol', items: [
+        'Diwawancarai sebagai subjek asesmen risiko residivisme dan kebutuhan kriminogenik;',
+        'Memberikan informasi yang sebenar-benarnya, baik selama proses wawancara ataupun saat dibutuhkan wawancara ulang/tambahan setelahnya;',
+        'Bersikap kooperatif selama proses wawancara hingga selesai;',
+        'Menjalankan program pembinaan dan/atau program pembimbingan yang direkomendasikan kepada saya berdasarkan hasil asesmen.',
+      ] },
+      { t: 'p', teks: 'Pernyataan ini saya tandatangani dalam keadaan sadar dan tidak '
+        + 'ada paksaan dari pihak manapun.' },
+      { t: 'p', kanan: true, teks: 'Jakarta, ' + fmtTgl(r.tgl_pelaksanaan) },
+      tandaTangan('Petugas Asesmen'));
+  }
+  if (instrumen === 'semua' || instrumen === 'ispn') {
+    bagian.push({ t: 'h2', teks: 'PENORMAAN INSTRUMEN SCREENING PENEMPATAN NARAPIDANA (ISPN)' },
+      { t: 'kv', rows: [
+        ['Tanggal Penilaian', fmtTgl(r.tgl_pelaksanaan)],
+        ['Nama Petugas PK', petugas.nama || ''],
+        ['Lokasi Pelaksanaan Screening', r.lokasi || '—'],
+      ] },
+      { t: 'h3', teks: 'Data Demografi Narapidana' },
+      { t: 'kv', rows: [
+        ['Nama Narapidana', k.nama], ['Jenis Kelamin', jk === '—' ? '' : jk],
+        ['Tempat Lahir', k.tempat_lahir], ['Tanggal Lahir', fmtTgl(k.tgl_lahir)],
+        ['Pendidikan Terakhir', k.pendidikan_terakhir], ['Pekerjaan Terakhir', k.pekerjaan],
+        ['Tindak Pidana', demografi.tindak_pidana || k.pasal],
+        ['Lama Pidana (bulan)', hasil.ispn.lamaPidanaBulan],
+        ['Sisa Pidana (bulan)', hasil.ispn.sisaPidanaBulan],
+        ['Domisili Keluarga', demografi.domisili_keluarga],
+        ['Status Pernikahan', demografi.status_pernikahan],
+        ['Kelompok Etnis yang Diikuti di dalam Lapas/Rutan', demografi.kelompok_etnis],
+        ['Jumlah Pengulangan Tindak Pidana (residivisme)', demografi.jumlah_residivisme],
+        ['Frekuensi Kunjungan Keluarga dalam Sebulan', demografi.kunjungan_keluarga],
+        ['Frekuensi Kunjungan Non Keluarga dalam Sebulan', demografi.kunjungan_non_keluarga],
+        ['Pelanggaran Tata Tertib 6 Bulan Terakhir', demografi.pelanggaran_tata_tertib],
+        ['Program Pembinaan/Pelayanan Kepribadian 6 Bulan Terakhir', demografi.program_kepribadian],
+        ['Pelatihan Kemandirian/Keterampilan di Lapas/Rutan', demografi.pelatihan_kemandirian],
+        ['Keahlian/Keterampilan (Bakat)', demografi.keahlian],
+        ['Penyakit/Perawatan Kesehatan yang Dibutuhkan', demografi.penyakit],
+      ].map(([l, v]) => [l, v === null || v === undefined || v === '' ? '—' : String(v)]) },
+      { t: 'h3', teks: 'Variabel I. Dimensi Risiko' });
+    hasil.ispn.dimensi.forEach((dm, di) => {
+      bagian.push({ t: 'h3', teks: dm.judul },
+        { t: 'tabel', header: ['No', 'Indikator', 'Jawaban (Ya=1, Tidak=0)', 'Nilai'],
+          lebar: [0.6, 5.6, 2.2, 0.8],
+          rows: [...asesmenV269.ISPN_DIMS[di].items.map((it, i) => ({ cells: [
+            sel(i + 1), sel(it),
+            sel(dm.jawaban[i] === 1 ? '√ Ya' : dm.jawaban[i] === 0 ? '√ Tidak' : '☐ Ya\n☐ Tidak'),
+            sel(dm.jawaban[i] === null ? '' : dm.jawaban[i])] })),
+            { kelas: 'total', cells: [sel('TOTAL', 3), sel(dm.total)] }] },
+        { t: 'p', teks: 'Catatan PK: ' + ((demografi.catatan_dimensi || [])[di] || '') });
+    });
+    bagian.push(
+      { t: 'h3', teks: 'Pembobotan Dimensi Risiko' },
+      { t: 'tabel', header: ['No', 'Dimensi Risiko', 'Nilai', 'Penormaan'],
+        lebar: [0.6, 4, 1.4, 1.6],
+        rows: [...hasil.ispn.dimensi.map((dm, i) => ({ cells: [
+          sel(i + 1), sel(dm.dimensi), sel(dm.total), sel(fmtAngka(dm.penormaan))] })),
+          { kelas: 'total', cells: [sel('Total Nilai Dimensi Risiko', 3),
+            sel(fmtAngka(hasil.ispn.totalDimensiRisiko))] }] },
+      { t: 'h3', teks: 'Variabel II. Lama Pidana' },
+      { t: 'tabel', lebar: [2.6, 1, 2.6, 1], rows: [{ cells: [
+        sel('Lama Pidana (bulan)'), sel(hasil.ispn.lamaPidanaBulan ?? '—'),
+        sel('Total Nilai Lama Pidana'), sel(fmtAngka(hasil.ispn.totalLamaPidana))] }] },
+      { t: 'h3', teks: 'Variabel III. Sisa Pidana' },
+      { t: 'tabel', lebar: [2.6, 1, 2.6, 1], rows: [{ cells: [
+        sel('Sisa Pidana (bulan)'), sel(hasil.ispn.sisaPidanaBulan ?? '—'),
+        sel('Total Nilai Sisa Pidana'), sel(fmtAngka(hasil.ispn.totalSisaPidana))] }] },
+      { t: 'h3', teks: 'Variabel IV. Tindak Pidana' },
+      { t: 'tabel', header: ['No', 'Tindak Pidana', 'Nilai Tindak Pidana'],
+        lebar: [0.6, 5, 2],
+        rows: [...hasil.ispn.tindakPidana.map((tp, i) => ({ cells: [
+          sel(i + 1), sel(tp || '—'), sel(fmtAngka(hasil.ispn.nilaiTindakPidana[i]))] })),
+          { kelas: 'total', cells: [sel('Total Skor Tindak Pidana', 2),
+            sel(fmtAngka(hasil.ispn.totalSkorTindakPidana))] }] },
+      { t: 'h3', teks: 'Penormaan Akhir' },
+      { t: 'tabel', header: ['No', 'Variabel', 'Nilai'], lebar: [0.6, 4.5, 1.8],
+        rows: [
+          { cells: [sel(1), sel('Dimensi Risiko'), sel(fmtAngka(hasil.ispn.totalDimensiRisiko))] },
+          { cells: [sel(2), sel('Lama Pidana'), sel(fmtAngka(hasil.ispn.totalLamaPidana))] },
+          { cells: [sel(3), sel('Sisa Pidana'), sel(fmtAngka(hasil.ispn.totalSisaPidana))] },
+          { cells: [sel(4), sel('Tindak Pidana'), sel(fmtAngka(hasil.ispn.totalSkorTindakPidana))] },
+          { kelas: 'total', cells: [sel('NILAI FINAL', 2), sel(fmtAngka(hasil.ispn.nilaiFinal))] },
+        ] },
+      { t: 'h3', teks: 'Rekomendasi Risiko' },
+      { t: 'tabel', acuan: true,
+        header: ['MINIMUM', 'MEDIUM', 'MAKSIMUM', 'SUPER MAKSIMUM'],
+        rows: [{ cells: [sel('≤44,68'), sel('44,69–56,41'), sel('56,42–76,98'), sel('≥76,99')] }] },
+      { t: 'h3', teks: 'Kesimpulan' },
+      { t: 'kv', rows: [
+        ['NAMA NARAPIDANA', k.nama || ''],
+        ['NILAI FINAL', fmtAngka(hasil.ispn.nilaiFinal)],
+        ['RISIKO', hasil.ispn.rekomendasi],
+      ] },
+      tandaTangan('Pembimbing Kemasyarakatan'));
+  }
+  return {
+    judul: 'Dokumen Asesmen — ' + (k.nama || ''),
+    kop: { logo: asesmenLogoBufferV272() },
+    identitas: { foto, rows: [
+      ['Nama Lengkap Narapidana/Klien Pemasyarakatan', k.nama || ''],
+      ['Nomor Register', noRegTampilServer(k) || ''],
+      ['Tanggal Lahir', fmtTgl(k.tgl_lahir)],
+      ['Jenis Kelamin', jk],
+      ['Tindak Pidana', demografi.tindak_pidana || k.pasal || '—'],
+      ['Lokasi Pidana', demografi.lokasi_pidana || k.asal || '—'],
+      ['Layanan', asesmenLabelLayananV271(k,
+        db.prepare('SELECT * FROM kedudukan_hukum WHERE id=?').get(r.kedudukan_id))],
+      ['Tujuan Asesmen', r.tujuan || '—'],
+      ['Tanggal Pelaksanaan Asesmen', fmtTgl(r.tgl_pelaksanaan)],
+      ['Nama Petugas Asesmen', petugas.nama || ''],
+    ] },
+    penting: 'Pelaksanaan asesmen risiko residivisme dan kebutuhan kriminogenik terhadap '
+      + 'narapidana/klien pemasyarakatan WAJIB dilakukan berdasarkan Pedoman Penggunaan dan '
+      + 'Penilaian Instrumen Asesmen Risiko Residivisme Indonesia dan Instrumen Asesmen '
+      + 'Kebutuhan Kriminogenik versi 02 Tahun 2021.',
+    bagian,
+  };
+}
+// Pratinjau HTML A4 dari model yang sama (tombol Cetak membuka
+// dialog cetak peramban dari dokumen bersih ini, @page A4).
+function asesmenDokumenHTMLV269(r, k, instrumen) {
+  const model = asesmenModelDokumenV272(r, k, instrumen);
+  const logo = asesmenLogoDataUrlV269();
   const kop = `<div class="kop">${logo ? `<img class="kop-logo" src="${logo}" alt="Logo Kementerian Imigrasi dan Pemasyarakatan">` : ''}
     <div class="kop-teks">
       <div>KEMENTERIAN IMIGRASI DAN PEMASYARAKATAN REPUBLIK INDONESIA</div>
@@ -26327,197 +26576,42 @@ function asesmenDokumenHTMLV269(r, k, instrumen) {
       Laman: bapasjakbar.kemenkumham.go.id, Pos-el: bapasbarat.dki@gmail.com</div>
     </div></div>
     <div class="rahasia">R A H A S I A</div>`;
+  const kvHTML = (rows) => `<table class="kv"><tbody>${rows.map(([l, v]) =>
+    `<tr><td>${escHtml(l)}</td><td>: ${escHtml(v)}</td></tr>`).join('')}</tbody></table>`;
+  const foto = model.identitas.foto;
   const identitas = `<div class="identitas-wrap">
-    <div class="foto-kotak">${(() => {
-      const foto = fotoKlienViewV159(k);
-      const d = foto ? db.prepare('SELECT nama_file, mime FROM dokumen WHERE id=?').get(foto.dokumen_id) : null;
-      const berkas = d ? pathUploadsAmanV177(d.nama_file) : null;
-      const mime = String((d && d.mime) || '').toLowerCase();
-      if (berkas && ['image/jpeg', 'image/png', 'image/webp'].includes(mime) && fs.existsSync(berkas)) {
-        const buf = fs.readFileSync(berkas);
-        if (buf.length && buf.length <= 10 * 1024 * 1024) {
-          return `<img src="data:${mime};base64,${buf.toString('base64')}" alt="Foto klien pemasyarakatan">`;
-        }
-      }
-      return '<div class="foto-kosong">foto klien<br>pemasyarakatan</div>';
-    })()}</div>
-    <table class="kv"><tbody>
-      <tr><td>Nama Lengkap Narapidana/Klien Pemasyarakatan</td><td>: ${escHtml(k.nama || '')}</td></tr>
-      <tr><td>Nomor Register</td><td>: ${escHtml(noRegTampilServer(k) || '')}</td></tr>
-      <tr><td>Tanggal Lahir</td><td>: ${fmtTgl(k.tgl_lahir)}</td></tr>
-      <tr><td>Jenis Kelamin</td><td>: ${k.jenis_kelamin === 'P' ? 'Perempuan' : k.jenis_kelamin === 'L' ? 'Laki-laki' : '—'}</td></tr>
-      <tr><td>Tindak Pidana</td><td>: ${escHtml(demografi.tindak_pidana || k.pasal || '—')}</td></tr>
-      <tr><td>Lokasi Pidana</td><td>: ${escHtml(demografi.lokasi_pidana || k.asal || '—')}</td></tr>
-      <tr><td>Layanan</td><td>: ${escHtml(asesmenLabelLayananV271(k,
-        db.prepare('SELECT * FROM kedudukan_hukum WHERE id=?').get(r.kedudukan_id)))}</td></tr>
-      <tr><td>Tujuan Asesmen</td><td>: ${escHtml(r.tujuan || '—')}</td></tr>
-      <tr><td>Tanggal Pelaksanaan Asesmen</td><td>: ${fmtTgl(r.tgl_pelaksanaan)}</td></tr>
-      <tr><td>Nama Petugas Asesmen</td><td>: ${escHtml(petugas.nama || '')}</td></tr>
-    </tbody></table></div>`;
-  const tabelSkor = (judul, items, idxArr) => `
-    <h3>${escHtml(judul)}</h3>
-    <table class="asesmen"><thead><tr><th>No</th><th>Pertanyaan</th><th>Jawaban</th><th>Skor</th><th>Nilai</th></tr></thead>
-    <tbody>${items.map((it, i) => {
-      const v = idxArr[i];
-      return `<tr><td>${escHtml(it.n || (i + 1))}</td><td>${escHtml(it.q)}</td>
-        <td>${it.opts.map((o, oi) => `${v === oi ? '√' : '☐'} ${escHtml(o[0])}`).join('<br>')}</td>
-        <td>${it.opts.map(o => o[1]).join('<br>')}</td>
-        <td>${v === null || v === undefined ? '' : it.opts[v][1]}</td></tr>`;
-    }).join('')}</tbody></table>`;
-  const tabelCeklis = (judul, items, arr) => `
-    <h3>${escHtml(judul)}</h3>
-    <table class="asesmen"><thead><tr><th>No</th><th>Pertanyaan</th><th>Jawaban</th><th>Jumlah</th></tr></thead>
-    <tbody>${items.map((q, i) => `<tr><td>${i + 1}</td><td>${escHtml(q)}</td>
-      <td>${arr[i] === 1 ? '√ Ya' : arr[i] === 0 ? '√ Tidak' : '☐ Ya &nbsp; ☐ Tidak'}</td>
-      <td>${arr[i] === 1 ? 1 : arr[i] === 0 ? 0 : ''}</td></tr>`).join('')}
-    <tr class="total"><td colspan="3">Jumlah Ya</td><td>${arr.filter(v => v === 1).length}</td></tr>
-    </tbody></table>`;
-  const tandaTangan = (kiriLabel) => `<div class="ttd-wrap">
-    <div class="ttd"><div>${escHtml(kiriLabel)},</div>
-      <div class="ttd-ruang">${imgSpesimenTtdV208(r.petugas_id, 'max-width:190px;max-height:72px;display:block;margin:2px auto', petugas.nama || 'Petugas Asesmen')}</div>
-      <div class="ttd-nama">${escHtml(petugas.nama || '')}</div>
-      ${petugas.nip ? `<div>NIP. ${escHtml(petugas.nip)}</div>` : ''}</div>
+    <div class="foto-kotak">${foto
+      ? `<img src="data:${foto.mime};base64,${foto.buffer.toString('base64')}" alt="Foto klien pemasyarakatan">`
+      : '<div class="foto-kosong">foto klien<br>pemasyarakatan</div>'}</div>
+    ${kvHTML(model.identitas.rows)}</div>`;
+  const blokHTML = (blok) => {
+    if (blok.t === 'h2') return `<h2>${escHtml(blok.teks)}</h2>`;
+    if (blok.t === 'h3') return `<h3>${escHtml(blok.teks)}</h3>`;
+    if (blok.t === 'p') return `<p${blok.kanan ? ' style="text-align:right"' : ''}>${escHtml(blok.teks)}</p>`;
+    if (blok.t === 'ol') return `<ol>${blok.items.map(i => `<li>${escHtml(i)}</li>`).join('')}</ol>`;
+    if (blok.t === 'kv') return kvHTML(blok.rows);
+    if (blok.t === 'tabel') {
+      const selHTML = (c) => `<td${c.span ? ` colspan="${c.span}"` : ''}>${escHtml(c.teks).replace(/\n/g, '<br>')}</td>`;
+      return `<table class="asesmen${blok.acuan ? ' acuan' : ''}">`
+        + (blok.header ? `<thead><tr>${blok.header.map(h => `<th>${escHtml(h)}</th>`).join('')}</tr></thead>` : '')
+        + `<tbody>${blok.rows.map(row =>
+          `<tr${row.kelas ? ` class="${row.kelas}"` : ''}>${row.cells.map(selHTML).join('')}</tr>`).join('')}</tbody></table>`;
+    }
+    if (blok.t === 'ttd') {
+      return `<div class="ttd-wrap">
+    <div class="ttd"><div>${escHtml(blok.kiriLabel)},</div>
+      <div class="ttd-ruang">${imgSpesimenTtdV208(r.petugas_id, 'max-width:190px;max-height:72px;display:block;margin:2px auto', blok.petugasNama || 'Petugas Asesmen')}</div>
+      <div class="ttd-nama">${escHtml(blok.petugasNama)}</div>
+      ${blok.petugasNip ? `<div>NIP. ${escHtml(blok.petugasNip)}</div>` : ''}</div>
     <div class="ttd"><div>Narapidana/Klien Pemasyarakatan,</div>
-      <div class="ttd-ruang">${r.ttd_klien_png ? `<img src="${r.ttd_klien_png}" alt="Tanda tangan klien" style="max-width:190px;max-height:72px;display:block;margin:2px auto">` : ''}</div>
-      <div class="ttd-nama">${escHtml(k.nama || '')}</div></div>
+      <div class="ttd-ruang">${blok.ttdKlien ? `<img src="data:image/png;base64,${blok.ttdKlien.toString('base64')}" alt="Tanda tangan klien" style="max-width:190px;max-height:72px;display:block;margin:2px auto">` : ''}</div>
+      <div class="ttd-nama">${escHtml(blok.klienNama)}</div></div>
   </div>`;
-  const bagian = [];
-  if (instrumen === 'semua' || instrumen === 'rri') {
-    bagian.push(`<h2>INSTRUMEN PENILAIAN RISIKO RESIDIVISME INDONESIA (RRI)</h2>
-      ${tabelSkor('Risiko Residivisme Indonesia — Bagian A: Faktor Risiko Utama',
-        asesmenV269.RRI_A, hasil.rri.bagianA.jawaban)}
-      <table class="asesmen"><tbody>
-        <tr class="total"><td>NILAI TOTAL</td><td>${hasil.rri.bagianA.total}</td></tr>
-        <tr class="kategori"><td>KATEGORI</td><td>TINGKAT RISIKO RESIDIVIS ${escHtml(hasil.rri.bagianA.kategori || 'BELUM LENGKAP')}</td></tr>
-      </tbody></table>
-      <h3>Tabel Acuan Nilai Kategori Tingkat Risiko Residivisme Indonesia</h3>
-      <table class="asesmen acuan"><thead><tr><th>RENDAH</th><th>SEDANG</th><th>TINGGI</th><th>SANGAT TINGGI</th></tr></thead>
-      <tbody><tr><td>0–6</td><td>7–11</td><td>12–15</td><td>16–17</td></tr></tbody></table>
-      ${tabelCeklis('Bagian B: Faktor Risiko Tambahan (digunakan apabila Bagian A kategori RENDAH)',
-        asesmenV269.RRI_B, hasil.rri.bagianB.jawaban)}
-      ${tabelCeklis('Bagian C: Faktor Risiko Khusus Narapidana/Klien Pemasyarakatan Perempuan',
-        asesmenV269.RRI_C, hasil.rri.bagianC.jawaban)}
-      ${tabelCeklis('Bagian D: Faktor Risiko Khusus Tindak Pidana Narkotika/Obat-obatan Terlarang',
-        asesmenV269.RRI_D, hasil.rri.bagianD.jawaban)}
-      ${tandaTangan('Petugas Asesmen')}`);
-  }
-  if (instrumen === 'semua' || instrumen === 'kriminogenik') {
-    let pos = 0;
-    const grupHTML = asesmenV269.KRIM_GROUPS.map((g, gi) => {
-      const idx = hasil.krim.perFaktor[gi].jawaban;
-      pos += g.qs.length;
-      return tabelSkor(g.title, g.qs, idx)
-        + `<table class="asesmen"><tbody><tr class="total"><td>Total ${escHtml(g.title)}</td>
-           <td>${hasil.krim.perFaktor[gi].total} — ${escHtml(hasil.krim.perFaktor[gi].kategori || 'BELUM LENGKAP')}</td></tr></tbody></table>`;
-    }).join('');
-    bagian.push(`<h2>INSTRUMEN ASESMEN KEBUTUHAN KRIMINOGENIK</h2>
-      ${grupHTML}
-      <table class="asesmen"><tbody>
-        <tr class="total"><td>TOTAL NILAI KESELURUHAN</td><td>${hasil.krim.total}</td></tr>
-        <tr class="kategori"><td>KATEGORI</td><td>${escHtml(hasil.krim.kategori || 'BELUM LENGKAP')}</td></tr>
-      </tbody></table>
-      <h3>Tabel Acuan Nilai Kategori Tingkat Kebutuhan Kriminogenik</h3>
-      <table class="asesmen acuan"><thead><tr><th>Total Nilai Tiap Faktor</th><th>RENDAH</th><th>SEDANG</th><th>TINGGI</th><th>SANGAT TINGGI</th></tr></thead>
-      <tbody>${asesmenV269.KRIM_GROUPS.map(g => `<tr><td>${escHtml(g.title)}</td>${g.acuan.map(a => `<td>${escHtml(a)}</td>`).join('')}</tr>`).join('')}
-      <tr class="total"><td>TOTAL NILAI KESELURUHAN</td><td>0–10</td><td>11–22</td><td>23–29</td><td>&gt;30</td></tr></tbody></table>
-      ${tabelCeklis('Bagian B.1: Pertimbangan Tindak Pidana Tertentu', asesmenV269.KRIM_B1, hasil.krim.bagianB1.jawaban)}
-      ${tabelCeklis('Bagian B.2: Pertimbangan Lain/Faktor Kebutuhan Tambahan', asesmenV269.KRIM_B2, hasil.krim.bagianB2.jawaban)}
-      ${tandaTangan('Petugas Asesmen')}`);
-  }
-  if (instrumen === 'semua' || instrumen === 'persetujuan') {
-    bagian.push(`<h2>LEMBAR PERSETUJUAN (INFORMED CONSENT)</h2>
-      <p>Saya yang bertanda tangan di bawah ini:</p>
-      <table class="kv"><tbody>
-        <tr><td>Nama Lengkap</td><td>: ${escHtml(k.nama || '')}</td></tr>
-        <tr><td>Tanggal Lahir</td><td>: ${fmtTgl(k.tgl_lahir)}</td></tr>
-        <tr><td>Jenis Kelamin</td><td>: ${k.jenis_kelamin === 'P' ? 'Perempuan' : k.jenis_kelamin === 'L' ? 'Laki-laki' : '—'}</td></tr>
-        <tr><td>Nomor Register</td><td>: ${escHtml(noRegTampilServer(k) || '')}</td></tr>
-        <tr><td>Status Pidana</td><td>: Klien Pemasyarakatan</td></tr>
-        <tr><td>Lokasi Menjalani Pidana</td><td>: ${escHtml(demografi.lokasi_pidana || k.asal || '—')}</td></tr>
-      </tbody></table>
-      <p>Setelah mendapatkan informasi dari petugas asesmen terkait tujuan pelaksanaan asesmen
-      risiko residivisme dan kebutuhan kriminogenik, dengan ini saya menyatakan bersedia untuk:</p>
-      <ol>
-        <li>Diwawancarai sebagai subjek asesmen risiko residivisme dan kebutuhan kriminogenik;</li>
-        <li>Memberikan informasi yang sebenar-benarnya, baik selama proses wawancara ataupun saat dibutuhkan wawancara ulang/tambahan setelahnya;</li>
-        <li>Bersikap kooperatif selama proses wawancara hingga selesai;</li>
-        <li>Menjalankan program pembinaan dan/atau program pembimbingan yang direkomendasikan kepada saya berdasarkan hasil asesmen.</li>
-      </ol>
-      <p>Pernyataan ini saya tandatangani dalam keadaan sadar dan tidak ada paksaan dari pihak manapun.</p>
-      <p style="text-align:right">Jakarta, ${fmtTgl(r.tgl_pelaksanaan)}</p>
-      ${tandaTangan('Petugas Asesmen')}`);
-  }
-  if (instrumen === 'semua' || instrumen === 'ispn') {
-    const dimsHTML = hasil.ispn.dimensi.map((dm, di) => `
-      <h3>${escHtml(dm.judul)}</h3>
-      <table class="asesmen"><thead><tr><th>No</th><th>Indikator</th><th>Jawaban (Ya=1, Tidak=0)</th><th>Nilai</th></tr></thead>
-      <tbody>${asesmenV269.ISPN_DIMS[di].items.map((it, i) => `<tr><td>${i + 1}</td><td>${escHtml(it)}</td>
-        <td>${dm.jawaban[i] === 1 ? '√ Ya' : dm.jawaban[i] === 0 ? '√ Tidak' : '☐ Ya &nbsp; ☐ Tidak'}</td>
-        <td>${dm.jawaban[i] === null ? '' : dm.jawaban[i]}</td></tr>`).join('')}
-      <tr class="total"><td colspan="3">TOTAL</td><td>${dm.total}</td></tr></tbody></table>
-      <p>Catatan PK: ${escHtml((demografi.catatan_dimensi || [])[di] || '')}</p>`).join('');
-    bagian.push(`<h2>PENORMAAN INSTRUMEN SCREENING PENEMPATAN NARAPIDANA (ISPN)</h2>
-      <table class="kv"><tbody>
-        <tr><td>Tanggal Penilaian</td><td>: ${fmtTgl(r.tgl_pelaksanaan)}</td></tr>
-        <tr><td>Nama Petugas PK</td><td>: ${escHtml(petugas.nama || '')}</td></tr>
-        <tr><td>Lokasi Pelaksanaan Screening</td><td>: ${escHtml(r.lokasi || '—')}</td></tr>
-      </tbody></table>
-      <h3>Data Demografi Narapidana</h3>
-      <table class="kv"><tbody>
-        ${[['Nama Narapidana', k.nama], ['Jenis Kelamin', k.jenis_kelamin === 'P' ? 'Perempuan' : k.jenis_kelamin === 'L' ? 'Laki-laki' : ''],
-           ['Tempat Lahir', k.tempat_lahir], ['Tanggal Lahir', fmtTgl(k.tgl_lahir)],
-           ['Pendidikan Terakhir', k.pendidikan_terakhir], ['Pekerjaan Terakhir', k.pekerjaan],
-           ['Tindak Pidana', demografi.tindak_pidana || k.pasal],
-           ['Lama Pidana (bulan)', hasil.ispn.lamaPidanaBulan], ['Sisa Pidana (bulan)', hasil.ispn.sisaPidanaBulan],
-           ['Domisili Keluarga', demografi.domisili_keluarga], ['Status Pernikahan', demografi.status_pernikahan],
-           ['Kelompok Etnis yang Diikuti di dalam Lapas/Rutan', demografi.kelompok_etnis],
-           ['Jumlah Pengulangan Tindak Pidana (residivisme)', demografi.jumlah_residivisme],
-           ['Frekuensi Kunjungan Keluarga dalam Sebulan', demografi.kunjungan_keluarga],
-           ['Frekuensi Kunjungan Non Keluarga dalam Sebulan', demografi.kunjungan_non_keluarga],
-           ['Pelanggaran Tata Tertib 6 Bulan Terakhir', demografi.pelanggaran_tata_tertib],
-           ['Program Pembinaan/Pelayanan Kepribadian 6 Bulan Terakhir', demografi.program_kepribadian],
-           ['Pelatihan Kemandirian/Keterampilan di Lapas/Rutan', demografi.pelatihan_kemandirian],
-           ['Keahlian/Keterampilan (Bakat)', demografi.keahlian],
-           ['Penyakit/Perawatan Kesehatan yang Dibutuhkan', demografi.penyakit],
-          ].map(([l, v]) => `<tr><td>${escHtml(l)}</td><td>: ${escHtml(v === null || v === undefined || v === '' ? '—' : v)}</td></tr>`).join('')}
-      </tbody></table>
-      <h3>Variabel I. Dimensi Risiko</h3>
-      ${dimsHTML}
-      <h3>Pembobotan Dimensi Risiko</h3>
-      <table class="asesmen"><thead><tr><th>No</th><th>Dimensi Risiko</th><th>Nilai</th><th>Penormaan</th></tr></thead>
-      <tbody>${hasil.ispn.dimensi.map((dm, i) => `<tr><td>${i + 1}</td><td>${escHtml(dm.dimensi)}</td><td>${dm.total}</td><td>${fmtAngka(dm.penormaan)}</td></tr>`).join('')}
-      <tr class="total"><td colspan="3">Total Nilai Dimensi Risiko</td><td>${fmtAngka(hasil.ispn.totalDimensiRisiko)}</td></tr></tbody></table>
-      <h3>Variabel II. Lama Pidana</h3>
-      <table class="asesmen"><tbody><tr><td>Lama Pidana (bulan)</td><td>${hasil.ispn.lamaPidanaBulan ?? '—'}</td>
-        <td>Total Nilai Lama Pidana</td><td>${fmtAngka(hasil.ispn.totalLamaPidana)}</td></tr></tbody></table>
-      <h3>Variabel III. Sisa Pidana</h3>
-      <table class="asesmen"><tbody><tr><td>Sisa Pidana (bulan)</td><td>${hasil.ispn.sisaPidanaBulan ?? '—'}</td>
-        <td>Total Nilai Sisa Pidana</td><td>${fmtAngka(hasil.ispn.totalSisaPidana)}</td></tr></tbody></table>
-      <h3>Variabel IV. Tindak Pidana</h3>
-      <table class="asesmen"><thead><tr><th>No</th><th>Tindak Pidana</th><th>Nilai Tindak Pidana</th></tr></thead>
-      <tbody>${hasil.ispn.tindakPidana.map((tp, i) => `<tr><td>${i + 1}</td><td>${escHtml(tp || '—')}</td><td>${fmtAngka(hasil.ispn.nilaiTindakPidana[i])}</td></tr>`).join('')}
-      <tr class="total"><td colspan="2">Total Skor Tindak Pidana</td><td>${fmtAngka(hasil.ispn.totalSkorTindakPidana)}</td></tr></tbody></table>
-      <h3>Penormaan Akhir</h3>
-      <table class="asesmen"><thead><tr><th>No</th><th>Variabel</th><th>Nilai</th></tr></thead><tbody>
-        <tr><td>1</td><td>Dimensi Risiko</td><td>${fmtAngka(hasil.ispn.totalDimensiRisiko)}</td></tr>
-        <tr><td>2</td><td>Lama Pidana</td><td>${fmtAngka(hasil.ispn.totalLamaPidana)}</td></tr>
-        <tr><td>3</td><td>Sisa Pidana</td><td>${fmtAngka(hasil.ispn.totalSisaPidana)}</td></tr>
-        <tr><td>4</td><td>Tindak Pidana</td><td>${fmtAngka(hasil.ispn.totalSkorTindakPidana)}</td></tr>
-        <tr class="total"><td colspan="2">NILAI FINAL</td><td>${fmtAngka(hasil.ispn.nilaiFinal)}</td></tr>
-      </tbody></table>
-      <h3>Rekomendasi Risiko</h3>
-      <table class="asesmen acuan"><thead><tr><th>MINIMUM</th><th>MEDIUM</th><th>MAKSIMUM</th><th>SUPER MAKSIMUM</th></tr></thead>
-      <tbody><tr><td>≤44,68</td><td>44,69–56,41</td><td>56,42–76,98</td><td>≥76,99</td></tr></tbody></table>
-      <h3>Kesimpulan</h3>
-      <table class="kv"><tbody>
-        <tr><td>NAMA NARAPIDANA</td><td>: ${escHtml(k.nama || '')}</td></tr>
-        <tr><td>NILAI FINAL</td><td>: ${fmtAngka(hasil.ispn.nilaiFinal)}</td></tr>
-        <tr><td>RISIKO</td><td>: ${escHtml(hasil.ispn.rekomendasi)}</td></tr>
-      </tbody></table>
-      ${tandaTangan('Pembimbing Kemasyarakatan')}`);
-  }
+    }
+    return '';
+  };
   return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">
-<title>Dokumen Asesmen — ${escHtml(k.nama || '')}</title>
+<title>${escHtml(model.judul)}</title>
 <style>
 @page{size:A4 portrait;margin:16mm}
 body{font-family:Arial,Helvetica,sans-serif;color:#111;font-size:11pt;line-height:1.45;margin:0}
@@ -26550,14 +26644,39 @@ table.kv td{padding:2px 8px 2px 0;vertical-align:top}
 </style></head><body>
 ${kop}
 ${identitas}
-<p><b>PENTING:</b> Pelaksanaan asesmen risiko residivisme dan kebutuhan kriminogenik terhadap
-narapidana/klien pemasyarakatan WAJIB dilakukan berdasarkan Pedoman Penggunaan dan Penilaian
-Instrumen Asesmen Risiko Residivisme Indonesia dan Instrumen Asesmen Kebutuhan Kriminogenik
-versi 02 Tahun 2021.</p>
-${bagian.join('\n')}
+<p><b>PENTING:</b> ${escHtml(model.penting)}</p>
+${model.bagian.map(blokHTML).join('\n')}
 </body></html>`;
 }
-app.get('/api/asesmen/:id/dokumen', requireAuth, (req, res) => {
+// Foto untuk PDF: WebP tidak bisa ditanam PDFKit dan foto besar
+// membuat berkas berat — dikonversi/dikecilkan sharp bila ada
+// (v2.59). Tanpa sharp: JPEG/PNG wajar ditanam apa adanya,
+// WebP dilewati jujur (kotak foto kosong berlabel, isi lain utuh).
+// Spesimen + tanda tangan klien dinormalkan sharp (PNG wajar)
+// sebelum ditanam PDF: PNG canvas tertentu gagal dibaca pustaka
+// PDF dan membuat dokumen macet. Tanpa sharp ditanam apa adanya
+// (batas waktu lib PDF menjaga unduhan tidak menggantung).
+async function asesmenTtdPdfV272(buf) {
+  if (!buf || !sharpV259) return buf;
+  try {
+    return await sharpV259(buf)
+      .resize({ width: 700, height: 220, fit: 'inside', withoutEnlargement: true })
+      .png().toBuffer();
+  } catch (e) { return null; } // gambar rusak: ruang kosong, PDF tetap jadi
+}
+async function asesmenFotoPdfV272(foto) {
+  if (!foto) return null;
+  if (sharpV259) {
+    try {
+      return await sharpV259(foto.buffer).rotate()
+        .resize({ width: 600, height: 800, fit: 'inside', withoutEnlargement: true })
+        .jpeg({ quality: 82 }).toBuffer();
+    } catch (e) { return null; } // foto rusak: kotak kosong, PDF tetap jadi
+  }
+  if (foto.mime === 'image/webp' || foto.buffer.length > 2 * 1024 * 1024) return null;
+  return foto.buffer;
+}
+app.get('/api/asesmen/:id/dokumen', requireAuth, async (req, res) => {
   const r = asesmenAmbilV269(req.params.id);
   if (!r) return res.status(404).send('Asesmen tidak ditemukan');
   req.params.id = r.klien_id;
@@ -26565,11 +26684,40 @@ app.get('/api/asesmen/:id/dokumen', requireAuth, (req, res) => {
   if (!k || k === 'forbidden') return res.status(403).send('Tidak berhak');
   const instrumen = ['rri', 'kriminogenik', 'ispn', 'persetujuan', 'semua']
     .includes(String(req.query.instrumen || '')) ? String(req.query.instrumen) : 'semua';
-  res.type('html').set('Cache-Control', 'no-store');
-  if (req.query.unduh) {
-    res.set('Content-Disposition', `attachment; filename="asesmen-${instrumen}-${r.id}.html"`);
+  res.set('Cache-Control', 'no-store');
+  // v2.72: unduhan = PDF sungguhan; tanpa parameter unduh/format
+  // tetap pratinjau HTML A4 (modal + tombol Cetak peramban).
+  if (req.query.unduh || String(req.query.format || '') === 'pdf') {
+    try {
+      const model = asesmenModelDokumenV272(r, k, instrumen);
+      model.identitas.foto = await asesmenFotoPdfV272(model.identitas.foto);
+      const ttdCache = new Map();
+      for (const blok of model.bagian) {
+        if (blok.t !== 'ttd') continue;
+        for (const kunci of ['spesimen', 'ttdKlien']) {
+          if (!blok[kunci]) continue;
+          if (!ttdCache.has(blok[kunci]))
+            ttdCache.set(blok[kunci], await asesmenTtdPdfV272(blok[kunci]));
+          blok[kunci] = ttdCache.get(blok[kunci]);
+        }
+      }
+      const pdf = await pdfAsesmenV272.buatPdfAsesmenV272(model);
+      res.type('application/pdf')
+        .set('Content-Disposition', `attachment; filename="asesmen-${instrumen}-${r.id}.pdf"`)
+        .set('Content-Length', String(pdf.length));
+      return res.send(pdf);
+    } catch (e) {
+      if (e && e.kode === 'PDF_TIDAK_TERSEDIA') {
+        return res.status(503).json({ error: 'Unduhan PDF belum tersedia di perangkat ini. '
+          + 'Gunakan tombol Cetak, lalu pilih Simpan sebagai PDF.' });
+      }
+      console.error('PDF asesmen gagal:', e && e.message);
+      return res.status(500).json({ error: 'Dokumen PDF gagal dibuat. '
+        + 'Gunakan tombol Cetak, lalu pilih Simpan sebagai PDF.' });
+    }
   }
-  res.send(asesmenDokumenHTMLV269(r, k, instrumen));
+  res.type('html');
+  return res.send(asesmenDokumenHTMLV269(r, k, instrumen));
 });
 
 app.all('/api/*', (req, res) => res.status(404).json({ error: 'Tidak ditemukan' }));

@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.71';
+const APP_VERSION = 'v2.72';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -731,10 +731,44 @@ function ukuranFileV184(bytes) {
   return Math.max(1, Math.round(b / 1024)) + ' KB';
 }
 // Tombol permukaan pemanggil: klik membuka preview, bukan unduh.
-function tombolPreviewHTML(url, label, judul, cls, namaCadangan) {
-  return `<button type="button" class="${esc(cls || 'ghost sm')}" data-preview-url="${esc(url)}" data-preview-judul="${esc(judul || label || 'Pratinjau File')}"${namaCadangan ? ` data-preview-nama="${esc(namaCadangan)}"` : ''}>${label}</button>`;
+function tombolPreviewHTML(url, label, judul, cls, namaCadangan, opsi) {
+  opsi = opsi || {};
+  return `<button type="button" class="${esc(cls || 'ghost sm')}" data-preview-url="${esc(url)}" data-preview-judul="${esc(judul || label || 'Pratinjau File')}"${namaCadangan ? ` data-preview-nama="${esc(namaCadangan)}"` : ''}${opsi.unduhUrl ? ` data-preview-unduh-url="${esc(opsi.unduhUrl)}"` : ''}${opsi.cetak ? ' data-preview-cetak="1"' : ''}>${label}</button>`;
 }
-async function bukaPreviewFile(url, judul, namaCadangan) {
+// v2.72 — tombol dokumen asesmen: pratinjau HTML A4 tetap (masih
+// bisa diubah), di modalnya ada Cetak langsung + Unduh PDF.
+// PDF dibuat server saat itu juga dan tidak disimpan di server,
+// jadi tidak memakan tempat penyimpanan PC.
+function tombolDokumenAsesmenV272(id, instrumen, label) {
+  const url = '/api/asesmen/' + id + '/dokumen?instrumen=' + instrumen;
+  return tombolPreviewHTML(url, label, 'Dokumen Asesmen', 'ghost sm',
+    'asesmen-' + instrumen + '-' + id + '.pdf',
+    { unduhUrl: url + '&format=pdf', cetak: true });
+}
+function cetakPreviewFileV272() {
+  const frame = document.getElementById('previewFileFrame');
+  if (frame && frame.contentWindow) {
+    frame.contentWindow.focus();
+    frame.contentWindow.print();
+  }
+}
+async function unduhPdfPreviewFileV272(url, nama) {
+  try {
+    const r = await fetch(url, { credentials: 'same-origin' });
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      throw new Error(j.error || 'Unduhan PDF gagal. Gunakan tombol Cetak, lalu pilih Simpan sebagai PDF.');
+    }
+    const blob = await r.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = namaFileDariHeaderV184(r.headers.get('content-disposition'), nama);
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function bukaPreviewFile(url, judul, namaCadangan, opsi) {
+  opsi = opsi || {};
   if (!url) return;
   const root = $('#modalRoot'), body = $('#modalBody'), foot = $('#modalFoot');
   let sebelum = null;
@@ -767,13 +801,20 @@ async function bukaPreviewFile(url, judul, namaCadangan) {
     if (jenis === 'gambar') {
       body.innerHTML = meta + `<div class="preview-file-gambar"><img src="${sesi.blobUrl}" alt="Pratinjau ${esc(judul || 'file')}"></div>`;
     } else if (jenis === 'pdf') {
-      body.innerHTML = meta + `<iframe class="preview-file-frame" src="${sesi.blobUrl}" title="Pratinjau ${esc(judul || 'file')}"></iframe>`;
+      body.innerHTML = meta + `<iframe class="preview-file-frame" id="previewFileFrame" src="${sesi.blobUrl}" title="Pratinjau ${esc(judul || 'file')}"></iframe>`;
     } else if (jenis === 'html') {
-      body.innerHTML = meta + `<iframe class="preview-file-frame" sandbox="allow-scripts allow-modals" src="${sesi.blobUrl}" title="Pratinjau ${esc(judul || 'file')}"></iframe>`;
+      body.innerHTML = meta + (opsi.unduhUrl
+        ? '<p class="muted small" style="margin:0 0 10px">Pratinjau dokumen A4 — isinya mengikuti asesmen terakhir dan masih bisa diubah. PDF dibuat saat itu juga saat diunduh dan tidak disimpan di server.</p>' : '')
+        + `<iframe class="preview-file-frame" id="previewFileFrame" sandbox="allow-scripts allow-modals" src="${sesi.blobUrl}" title="Pratinjau ${esc(judul || 'file')}"></iframe>`;
     } else {
       body.innerHTML = meta + `<div class="preview-file-keterangan"><p><b>Pratinjau tidak tersedia untuk format ${esc(labelFormatV184(r.headers.get('content-type') || blob.type, nama))}.</b></p><p class="muted">File tetap bisa diunduh — klik tombol <b>Download</b> di bawah ini.</p></div>`;
     }
-    foot.innerHTML = `<button class="ghost" onclick="closeModal()">Tutup</button><a class="primary btn-link" href="${sesi.blobUrl}" download="${esc(nama)}">⬇ Download</a>`;
+    foot.innerHTML = `<button class="ghost" onclick="closeModal()">Tutup</button>`
+      + (opsi.cetak && jenis === 'html'
+        ? '<button class="ghost" onclick="cetakPreviewFileV272()">🖨 Cetak</button>' : '')
+      + (opsi.unduhUrl
+        ? `<button class="primary" onclick="unduhPdfPreviewFileV272('${esc(opsi.unduhUrl)}', '${esc(nama)}')">⬇ Unduh PDF</button>`
+        : `<a class="primary btn-link" href="${sesi.blobUrl}" download="${esc(nama)}">⬇ Download</a>`);
   } catch (e) {
     if (PREVIEW_FILE !== sesi) return;
     body.innerHTML = `<p class="muted" style="margin:12px 0">${esc(e.message || 'Pratinjau gagal dimuat.')}</p>`;
@@ -789,7 +830,9 @@ document.addEventListener('click', (e) => {
   const el = e.target.closest && e.target.closest('[data-preview-url]');
   if (el) {
     e.preventDefault(); e.stopPropagation();
-    bukaPreviewFile(el.getAttribute('data-preview-url'), el.getAttribute('data-preview-judul'), el.getAttribute('data-preview-nama') || undefined);
+    bukaPreviewFile(el.getAttribute('data-preview-url'), el.getAttribute('data-preview-judul'), el.getAttribute('data-preview-nama') || undefined,
+      { unduhUrl: el.getAttribute('data-preview-unduh-url') || undefined,
+        cetak: el.getAttribute('data-preview-cetak') === '1' });
     return;
   }
   const a = e.target.closest && e.target.closest('a[href]');
@@ -15044,7 +15087,7 @@ async function loadAsesmenSection(kid) {
       • Petugas: ${esc(a.petugas_nama || '-')} • Tanda tangan klien: ${a.ada_ttd_klien ? 'sudah ✓' : 'belum'}</div></div>
       <div class="btn-row">
         <button class="ghost sm" onclick="openAsesmenModal(${kid}, ${a.id})">${d.boleh_isi ? 'Buka / Ubah' : 'Lihat'}</button>
-        ${tombolPreviewHTML('/api/asesmen/' + a.id + '/dokumen?instrumen=semua', '🖨 Dokumen A4', 'Dokumen Asesmen', 'ghost sm', 'asesmen-' + a.id + '.html')}
+        ${tombolDokumenAsesmenV272(a.id, 'semua', '📄 Dokumen A4')}
       </div></div>`).join('');
     el.innerHTML = `<div class="section-label">Asesmen RRI • Kebutuhan Kriminogenik • ISPN</div>
       <p class="hint">Asesmen menempel pada layanan klien yang terdaftar; risiko klien terintegrasi otomatis dari asesmen lengkap terakhir (utama RRI, cadangan ISPN).</p>
@@ -15205,7 +15248,7 @@ async function openAsesmenModal(kid, asesmenId, konteks) {
         <div class="btn-row" id="asesmenDokumenRow">
           ${lama ? ['semua|🖨 Dokumen A4', 'rri|RRI', 'kriminogenik|Kriminogenik', 'ispn|ISPN', 'persetujuan|Lembar Persetujuan']
             .map(x => { const [ins, lab] = x.split('|');
-              return tombolPreviewHTML('/api/asesmen/' + lama.id + '/dokumen?instrumen=' + ins, lab, 'Dokumen Asesmen', 'ghost sm', 'asesmen-' + ins + '-' + lama.id + '.html'); }).join('') : ''}
+              return tombolDokumenAsesmenV272(lama.id, ins, lab); }).join('') : ''}
         </div>
       </div>`,
       `<button class="ghost" onclick="closeModal()">Tutup</button>
@@ -15258,7 +15301,7 @@ async function submitAsesmen() {
     const row = document.getElementById('asesmenDokumenRow');
     if (row) row.innerHTML = ['semua|🖨 Dokumen A4', 'rri|RRI', 'kriminogenik|Kriminogenik', 'ispn|ISPN', 'persetujuan|Lembar Persetujuan']
       .map(x => { const [ins, lab] = x.split('|');
-        return tombolPreviewHTML('/api/asesmen/' + d.asesmen.id + '/dokumen?instrumen=' + ins, lab, 'Dokumen Asesmen', 'ghost sm', 'asesmen-' + ins + '-' + d.asesmen.id + '.html'); }).join('');
+        return tombolDokumenAsesmenV272(d.asesmen.id, ins, lab); }).join('');
     toast('Asesmen tersimpan.' + (d.asesmen.risiko_detail
       ? ' Risiko klien terintegrasi: ' + d.asesmen.risiko_detail + '.' : ' Belum lengkap, risiko klien belum berubah.'));
     if (CUR_VIEW === 'profil' && CUR_TAB === 'asesmen') loadAsesmenSection(ASESMEN_FORM.kid);

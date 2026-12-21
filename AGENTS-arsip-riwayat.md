@@ -8537,3 +8537,35 @@ yang sama dengan konteks klien + layanan terdaftar tugas
 (kedudukan/litmas/tugas) terbawa otomatis; hanya PK penulis
 caseload yang mengisi (server). Login/loading tidak disentuh.
 Uji test-v271.
+
+## Definisi v2.72
+
+Keluhan Fayhsa 22 Des 2026 01:42 WIB: "File download asesmen
+kok html ya bukan pdf?", lalu "Kalo gak print pdf langsung",
+lalu koreksi arah 01:45 WIB: "Gapapa previewnya html kan masih
+bisa diubah, kalo langsung dibuat pdf bukannya makan tempat
+penyimpanan?". Pratinjau dokumen asesmen tetap HTML A4 (isi
+mengikuti asesmen terakhir, masih bisa diubah), tetapi unduhan
+sekarang berkas PDF sungguhan (application/pdf, nama
+asesmen-<instrumen>-<id>.pdf) dan di modal pratinjau ada tombol
+Cetak yang membuka dialog cetak peramban langsung dari dokumen
+A4 bersih (@page A4 margin 16mm, bisa Simpan sebagai PDF) +
+tombol Unduh PDF. PDF dibuat LOKAL sesaat saat diminta di
+memori server (PDFKit, JS murni, lib/pdf-asesmen-v272.js) dan
+langsung dikirim sebagai unduhan — TIDAK disimpan di disk/
+server, tidak ada penumpukan berkas PDF di PC, data klien tidak
+ke layanan luar. Satu model dokumen server
+(asesmenModelDokumenV272) untuk pratinjau HTML dan PDF supaya
+isi tidak dobel: kop logo Kemenimipas, RAHASIA, warna tabel
+konsisten, centang jawaban (di PDF digambar vektor, Helvetica
+tidak punya glyph-nya), total/kategori/tabel acuan, foto klien
+(dikonversi/dikecilkan sharp bila ada), spesimen PK + tanda
+tangan klien di posisinya, label layanan tahap v2.71.
+Dependensi baru pdfkit di package.json — sesudah pull jalankan
+npm install sekali di tiap instance (pola sharp v2.59); belum
+terpasang = unduhan PDF menjawab jujur 503 + mengarahkan tombol
+Cetak, pratinjau/cetak tetap jalan, tidak ada berkas rusak.
+Keterangan "PDF dibuat saat itu juga dan tidak disimpan di
+server" tampil di modal pratinjau. Unduhan HTML dokumen lain
+(laporan/rekap Sidang TPP) tidak diubah. Login/loading tidak
+disentuh. Uji test-v272.

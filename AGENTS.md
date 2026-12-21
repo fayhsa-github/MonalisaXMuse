@@ -1038,6 +1038,20 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   membuka form yang sama dengan konteks klien/layanan tugas
   terbawa (Fayhsa 22 Des 2026: diperiksa lagi semua kliennya +
   tombol asesmen saat pelaksanaan).
+- **Dokumen asesmen PDF sesaat + cetak langsung (v2.72,
+  Fayhsa: unduhan kok HTML bukan PDF; preview HTML tidak
+  apa-apa masih bisa diubah, PDF jangan makan penyimpanan)**:
+  pratinjau dokumen asesmen tetap HTML A4 dari model dokumen
+  yang sama (asesmenModelDokumenV272, isi mengikuti asesmen
+  terakhir), modal pratinjau ber-tombol Cetak (dialog cetak
+  peramban dari dokumen A4 bersih, @page A4 16mm) + Unduh PDF.
+  Unduhan berkas PDF sungguhan dibuat lokal sesaat di memori
+  server (PDFKit lib/pdf-asesmen-v272.js) dan langsung
+  dikirim — TIDAK disimpan di disk/server, tidak menumpuk di
+  PC, data klien tidak ke layanan luar; keterangan itu tampil
+  di modal. pdfkit dependensi package.json: sesudah pull
+  npm install sekali tiap instance (pola sharp v2.59); belum
+  terpasang = 503 jujur + arahkan Cetak, pratinjau tetap jalan.
 - **Skeleton tidak abadi (v2.48, Fayhsa: skeleton Data
   Perbaikan di atas "Baris impor manual" jalan terus saat
   pertama dimuat)**: skeleton hanya untuk data yang benar-benar
