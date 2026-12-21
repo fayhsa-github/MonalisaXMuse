@@ -19,7 +19,7 @@ const server = readFileSync('server.js', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('versi v2.48', app.includes("const APP_VERSION = 'v2.61';"));
+cek('versi v2.48', app.includes("const APP_VERSION = 'v2.62';"));
 cek('definisi v2.47 di arsip + aturan hidup AGENTS',
   /Definisi v2\.47/.test(arsip) && agents.includes('Login Username atau NIP'));
 cek('label field Username / NIP', html.includes('<label for="lgUser">Username / NIP'));

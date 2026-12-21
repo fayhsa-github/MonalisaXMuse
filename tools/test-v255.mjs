@@ -18,7 +18,7 @@ const server = readFileSync('server.js', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('versi v2.55', app.includes("const APP_VERSION = 'v2.61';"));
+cek('versi v2.55', app.includes("const APP_VERSION = 'v2.62';"));
 cek('definisi v2.55 di arsip + aturan hidup AGENTS',
   /Definisi v2\.55/.test(arsip) && agents.includes('PK Penanggung Jawab di Ringkasan Profil 360 (v2.55'));
 cek('kartu PK Penanggung Jawab selalu di Ringkasan (bukan hanya Program aktif)',

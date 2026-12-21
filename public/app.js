@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.61';
+const APP_VERSION = 'v2.62';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -6657,6 +6657,7 @@ async function persuratanBacaNotifikasi() {
 let KS_LAMPIRAN_PILIHAN = []; // {file, url}
 let KS_ADMIN_FILTER = { kategori: '', menu: '', status: '', page: 1 };
 let KS_TANGGAPAN_PILIHAN = {}; // id masukan -> [{file,url}] tempelan clipboard
+let KS_CHAT_TERBUKA = {}; // v2.62 id masukan -> ruang chat sedang dibuka
 function ksStatusBadge(status, label) {
   const kelas = { BARU: 'warn', DIBACA: 'info', DITINDAKLANJUTI: 'violet', SELESAI: '' }[status] || '';
   return `<span class="badge ${kelas}">${esc(label || status)}</span>`;
@@ -6673,20 +6674,55 @@ function ksLampiranHTML(m, daftar) {
       <span class="small">${esc(l.label)}</span>
     </button>`).join('')}</div>`;
 }
+// v2.62 ruang chat Kritik & Saran: gelembung Admin vs pengirim
+// urut waktu, kolom kirim di bawah, lampiran + paste Ctrl+V di
+// dalam chat. Selama belum Selesai kedua pihak bisa membalas;
+// sesudah Selesai utas terkunci.
+function ksChatHTML(m, untukAdmin) {
+  const utas = m.utas || [];
+  const gelembung = utas.map(b => {
+    const saya = untukAdmin ? b.dari === 'ADMIN' : b.dari === 'PENGIRIM';
+    const label = b.dari === 'ADMIN' ? 'Admin TU'
+      : (untukAdmin ? (m.anonim ? 'Pengirim (anonim)' : (b.nama || m.pengirim_nama || 'Pengirim'))
+        : 'Anda');
+    return `<div style="display:flex;justify-content:${saya ? 'flex-end' : 'flex-start'};margin:6px 0">
+      <div style="max-width:82%;padding:8px 12px;border-radius:14px;${saya
+        ? 'background:var(--navy,#0B1F3A);color:#fff;border-bottom-right-radius:4px'
+        : 'background:var(--surface-2,#eef1f6);border-bottom-left-radius:4px'}">
+        <div class="small" style="font-weight:700;opacity:.85">${esc(label)} · ${esc(String(b.created_at || '').slice(0, 16))}</div>
+        <div style="white-space:pre-wrap">${esc(b.isi)}</div>
+        ${ksLampiranHTML(m, b.lampiran)}
+      </div></div>`;
+  }).join('');
+  const terkunci = m.status === 'SELESAI';
+  const bisaKirim = !terkunci && (untukAdmin ? m.status !== 'BARU' : true);
+  return `<div style="margin-top:12px;border:1px solid var(--border,#d9dee8);border-radius:14px;padding:10px">
+    <div class="small" style="font-weight:700;margin-bottom:4px">Ruang Chat${untukAdmin && m.balasan_belum_dibaca ? ` <span class="badge warn">${m.balasan_belum_dibaca} balasan baru</span>` : ''}</div>
+    ${utas.length ? gelembung : '<p class="muted small" style="margin:6px 0">Belum ada balasan. Percakapan dengan ' + (untukAdmin ? 'pengirim' : 'Admin TU') + ' tampil di sini.</p>'}
+    ${terkunci ? '<p class="muted small" style="margin:8px 0 0">Masukan sudah Selesai — riwayat chat hanya bisa dilihat, tidak bisa mengirim pesan baru.</p>'
+    : bisaKirim ? `<div style="margin-top:10px;border-top:1px solid var(--border,#d9dee8);padding-top:10px">
+      <textarea id="ksChat-${m.id}" rows="2" maxlength="2000" placeholder="Tulis balasan… (tempel screenshot Ctrl+V untuk melampirkan)" onpaste="ksTempelLampiranTanggapan(event, ${m.id})"></textarea>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">
+        <input id="ksLampiranTanggapan-${m.id}" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple style="flex:1;min-width:180px">
+        <button class="gold" onclick="ksKirimChat(${m.id}, ${untukAdmin ? 'true' : 'false'})">Kirim</button>
+      </div>
+      <div id="ksPratinjauTanggapan-${m.id}" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"></div>
+      <p class="muted small" style="margin:4px 0 0">Lampiran maks 3 gambar/PDF, tiap berkas maks 5 MB. ${untukAdmin ? 'Balasan pertama mengubah status menjadi Ditindaklanjuti otomatis.' : 'Status tidak mundur; Selesai hanya bila Anda mengonfirmasi.'}</p>
+    </div>` : ''}
+  </div>`;
+}
 function ksKartuHTML(m, untukAdmin) {
   const pengirim = untukAdmin
     ? (m.anonim ? '<span class="badge slate">Anonim</span>'
       : `<b>${esc(m.pengirim_nama || '-')}</b>`)
     : (m.anonim ? '<span class="badge slate">Anonim</span>' : '');
-  // v2.58 alur otomatis: Admin membuka pesan -> Dibaca. Selama
-  // Baru, isi belum ditampilkan; tombol Buka mencatat Dibaca.
   if (untukAdmin && m.status === 'BARU') {
     return `<div class="card" style="margin-bottom:12px">
       <div class="card-head"><div>
         <h3 style="margin:0">${esc(m.kategori)} — ${esc(m.menu_terkait)}</h3>
         <p class="muted small" style="margin:2px 0 0">${esc(String(m.created_at || '').slice(0, 16))} ${pengirim}</p>
       </div>${ksStatusBadge(m.status, m.status_label)}</div>
-      <p class="muted small" style="margin:8px 0">Masukan belum dibuka. Membukanya mencatat status Dibaca otomatis dan memberi tahu pengirim.</p>
+      <p class="muted small" style="margin:8px 0">Masukan belum dibuka. Membukanya mencatat status Dibaca otomatis dan membuka ruang chat dengan pengirim.</p>
       <div class="btn-row"><button class="gold" onclick="ksBukaMasukan(${m.id})">Buka Masukan</button></div>
     </div>`;
   }
@@ -6697,24 +6733,64 @@ function ksKartuHTML(m, untukAdmin) {
     </div>${ksStatusBadge(m.status, m.status_label)}</div>
     <p style="white-space:pre-wrap;margin:8px 0">${esc(m.isi)}</p>
     ${ksLampiranHTML(m)}
-    ${m.tanggapan ? `<div class="alert" style="margin-top:10px"><b>Tanggapan pengelola:</b><br><span style="white-space:pre-wrap">${esc(m.tanggapan)}</span>${ksLampiranHTML(m, m.lampiran_tanggapan)}</div>` : ''}
+    ${KS_CHAT_TERBUKA[m.id] ? ksChatHTML(m, untukAdmin) : ''}
+    <div class="btn-row" style="margin-top:10px">
+      <button class="ghost sm" onclick="ksToggleChat(${m.id}, ${untukAdmin ? 'true' : 'false'})">${KS_CHAT_TERBUKA[m.id] ? 'Tutup Ruang Chat' : (m.status === 'SELESAI' ? 'Buka Riwayat Chat' : ((m.utas && m.utas.length) ? 'Buka Tanggapan / Ruang Chat' : 'Buka Ruang Chat'))}${untukAdmin && m.balasan_belum_dibaca ? ` (${m.balasan_belum_dibaca} balasan baru)` : ''}</button>
+    </div>
     ${!untukAdmin && m.status === 'DITINDAKLANJUTI' ? `
       <p class="muted small" style="margin:10px 0 0">Sudah ditanggapi pengelola. Bila sudah beres, konfirmasi selesai di sini.</p>
       <div class="btn-row" style="margin-top:8px"><button class="gold" onclick="ksKonfirmasiSelesai(${m.id})">Konfirmasi Selesai</button></div>` : ''}
-    ${untukAdmin && m.status !== 'SELESAI' ? `<div style="margin-top:10px">
-      <label>Tanggapan untuk pengirim <span class="req">*</span></label>
-      <textarea id="ksTanggapan-${m.id}" rows="2" maxlength="2000" placeholder="Tulis tanggapan untuk pengirim… (tempel screenshot Ctrl+V untuk melampirkan)" onpaste="ksTempelLampiranTanggapan(event, ${m.id})">${esc(m.tanggapan || '')}</textarea>
-      <label style="margin-top:8px">Lampiran tanggapan (maks 3 gambar/PDF)</label>
-      <input id="ksLampiranTanggapan-${m.id}" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple>
-      <div id="ksPratinjauTanggapan-${m.id}" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"></div>
-      <p class="muted small" style="margin:4px 0 0">Mengirim tanggapan mengubah status menjadi Ditindaklanjuti otomatis; Selesai hanya sesudah pengirim mengonfirmasi.</p>
-    </div>
-    <div class="btn-row" style="margin-top:8px"><button class="gold" onclick="ksSimpanTanggapan(${m.id})">Kirim Tanggapan</button></div>` : ''}
   </div>`;
+}
+async function ksKirimChat(id, untukAdmin) {
+  const isi = document.getElementById('ksChat-' + id).value.trim();
+  if (!isi) return toast('Balasan wajib diisi.', 'err');
+  const input = document.getElementById('ksLampiranTanggapan-' + id);
+  const berkas = [...Array.from((input && input.files) || []),
+    ...(KS_TANGGAPAN_PILIHAN[id] || []).map(x => x.file)];
+  if (berkas.length > 3) return toast('Lampiran maks 3 berkas.', 'err');
+  try {
+    const fd = new FormData();
+    fd.append(untukAdmin ? 'tanggapan' : 'isi', isi);
+    for (const f of berkas) fd.append('lampiran', f, 'lampiran-balasan');
+    const r = untukAdmin
+      ? await fetch('/api/kritik-saran/admin/' + id, { method: 'PUT', body: fd })
+      : await fetch('/api/kritik-saran/' + id + '/balas', { method: 'POST', body: fd });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Balasan gagal dikirim');
+    (KS_TANGGAPAN_PILIHAN[id] || []).forEach(x => { try { URL.revokeObjectURL(x.url); } catch (e) {} });
+    delete KS_TANGGAPAN_PILIHAN[id];
+    KS_CHAT_TERBUKA[id] = true;
+    toast('Balasan terkirim.');
+    if (untukAdmin) {
+      refreshKritikBadge();
+      await renderKelolaKritik(document.querySelector('#appView'));
+    } else {
+      await renderKritikSaran(document.querySelector('#appView'));
+    }
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function ksToggleChat(id, untukAdmin) {
+  const membuka = !KS_CHAT_TERBUKA[id];
+  KS_CHAT_TERBUKA[id] = membuka;
+  // v2.62 Admin membuka tanggapan/ruang chat = balasan pengirim
+  // terbaca, lencana turun (status Dibaca sudah dari Buka Masukan).
+  if (membuka && untukAdmin) {
+    try {
+      await api('/api/kritik-saran/admin/' + id + '/buka', { method: 'POST' });
+      refreshKritikBadge();
+    } catch (e) { /* tetap tampilkan chat */ }
+    await renderKelolaKritik(document.querySelector('#appView'));
+  } else if (untukAdmin) {
+    await renderKelolaKritik(document.querySelector('#appView'));
+  } else {
+    await renderKritikSaran(document.querySelector('#appView'));
+  }
 }
 async function ksBukaMasukan(id) {
   try {
     await api('/api/kritik-saran/admin/' + id + '/buka', { method: 'POST' });
+    KS_CHAT_TERBUKA[id] = true;
     refreshKritikBadge();
     await renderKelolaKritik(document.querySelector('#appView'));
   } catch (e) { toast(e.message, 'err'); }
@@ -6922,7 +6998,7 @@ async function renderKelolaKritik(v) {
   </div>
   <div class="card anim-in-2">
     <div class="card-head"><div><h2>Semua Masukan</h2>
-      <p class="muted small" style="margin:0">Pengirim anonim tidak ditampilkan namanya. Status mengikuti alur otomatis: buka masukan (Dibaca), kirim tanggapan (Ditindaklanjuti), pengirim konfirmasi (Selesai) — pengirim menerima notifikasi email &amp; WhatsApp tiap tahap.</p></div></div>
+      <p class="muted small" style="margin:0">Pengirim anonim tidak ditampilkan namanya. Status mengikuti alur otomatis: buka masukan (Dibaca), balas di ruang chat (Ditindaklanjuti), pengirim konfirmasi (Selesai). Selama belum Selesai kedua pihak bisa membalas terus di ruang chat.</p></div></div>
     <div class="toolbar">
       <select onchange="KS_ADMIN_FILTER.kategori=this.value; KS_ADMIN_FILTER.page=1; renderKelolaKritik(document.querySelector('#appView'))">${opsi(d.kategori || [], f.kategori, 'Semua kategori')}</select>
       <select onchange="KS_ADMIN_FILTER.menu=this.value; KS_ADMIN_FILTER.page=1; renderKelolaKritik(document.querySelector('#appView'))">${opsi(d.menu || [], f.menu, 'Semua menu')}</select>
@@ -6945,28 +7021,6 @@ async function renderKelolaKritik(v) {
   </div>`;
   animateCounters(v);
 }
-async function ksSimpanTanggapan(id) {
-  const tanggapan = document.getElementById('ksTanggapan-' + id).value.trim();
-  if (!tanggapan) return toast('Tanggapan wajib diisi.', 'err');
-  const input = document.getElementById('ksLampiranTanggapan-' + id);
-  const berkas = [...Array.from((input && input.files) || []),
-    ...(KS_TANGGAPAN_PILIHAN[id] || []).map(x => x.file)];
-  if (berkas.length > 3) return toast('Lampiran tanggapan maks 3 berkas.', 'err');
-  try {
-    const fd = new FormData();
-    fd.append('tanggapan', tanggapan);
-    for (const f of berkas) fd.append('lampiran', f, 'lampiran-tanggapan');
-    const r = await fetch('/api/kritik-saran/admin/' + id, { method: 'PUT', body: fd });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.error || 'Tanggapan gagal dikirim');
-    (KS_TANGGAPAN_PILIHAN[id] || []).forEach(x => { try { URL.revokeObjectURL(x.url); } catch (e) {} });
-    delete KS_TANGGAPAN_PILIHAN[id];
-    toast(d.berubah ? 'Tanggapan terkirim — status Ditindaklanjuti, pengirim dinotifikasi.' : 'Tidak ada perubahan.');
-    refreshKritikBadge();
-    await renderKelolaKritik(document.querySelector('#appView'));
-  } catch (e) { toast(e.message, 'err'); }
-}
-
 /* ---------- Admin Fonnte v1.32 ---------- */
 // Ruang pengelolaan pengingat WhatsApp: status perangkat/kuota, token
 // (tersamar — nilai utuh tidak pernah sampai ke browser), pesan uji,

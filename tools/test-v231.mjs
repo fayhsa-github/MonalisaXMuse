@@ -41,7 +41,7 @@ for (const f of ['public/app.js', 'server.js', 'lib/email-resend.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.32',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.61';"));
+  && app.includes("const APP_VERSION = 'v2.62';"));
 cek('definisi v2.31 di arsip sesudah v2.30, sebelum v2.32',
   arsip.indexOf('## Definisi v2.31') > arsip.indexOf('## Definisi v2.30')
   && arsip.indexOf('## Definisi v2.31') < arsip.indexOf('## Definisi v2.32'));
@@ -311,10 +311,8 @@ try {
     && tanggap.json.masukan.tanggapan.includes('kami perbaiki'));
   const capEmail = bacaCapture(captureEmail);
   const capWa = bacaCapture(captureWa);
-  cek('email tanggapan hanya ke pengirim, bukan Admin',
-    capEmail.length === 2 && capEmail.every(c => c.to === 'pk231@contoh.com')
-    && String(capEmail[1].text).includes('Sedang kami perbaiki'),
-    JSON.stringify(capEmail));
+  cek('notifikasi kritik tanpa email (v2.62 WA saja)',
+    capEmail.length === 0, JSON.stringify(capEmail));
   cek('WA tanggapan hanya ke pengirim, bukan Admin',
     capWa.length === 2 && capWa.every(c => c.target === '6281234567231')
     && String(capWa[1].message).includes('Ditindaklanjuti')
@@ -327,14 +325,14 @@ try {
   cek('pengirim melihat status + tanggapan di Masukan Saya',
     saya2.json.rows[0].status === 'DITINDAKLANJUTI'
     && saya2.json.rows[0].tanggapan.includes('kami perbaiki'));
-  // Simpan tanpa perubahan: tidak ada notifikasi ulang.
+  // v2.62 kirim ulang teks sama = pesan chat baru, WA lagi.
   const ulang = await api(sv.base, admin.cookie, 'PUT',
     `/api/kritik-saran/admin/${idAnon}`,
     { tanggapan: 'Sedang kami perbaiki, terima kasih.' });
-  cek('simpan tanpa perubahan: nol notifikasi ulang',
-    ulang.ok && ulang.json.berubah === false
-    && bacaCapture(captureEmail).length === 2
-    && bacaCapture(captureWa).length === 2);
+  cek('pesan chat baru: WA lagi, tetap tanpa email',
+    ulang.ok && ulang.json.berubah === true
+    && bacaCapture(captureEmail).length === 0
+    && bacaCapture(captureWa).length === 3);
   // Audit tanpa isi masukan/tanggapan.
   const auditBocor = db.prepare(
     "SELECT COUNT(*) c FROM audit_log WHERE detail LIKE '%Daftar Litmas lama%' OR detail LIKE '%Sedang kami perbaiki%'").get().c;
@@ -342,9 +340,9 @@ try {
     "SELECT COUNT(*) c FROM aktivitas WHERE detail LIKE '%Daftar Litmas lama%' OR detail LIKE '%Sedang kami perbaiki%'").get().c;
   cek('audit + aktivitas tanpa isi masukan/tanggapan',
     Number(auditBocor) === 0 && Number(aktBocor) === 0);
-  cek('log email + WA tanggapan TERKIRIM tercatat',
-    db.prepare("SELECT COUNT(*) c FROM email_log WHERE jenis='KRITIK_SARAN_TANGGAPAN' AND status='TERKIRIM'").get().c === 2
-    && db.prepare("SELECT COUNT(*) c FROM kritik_saran_wa_log WHERE jenis='KRITIK_SARAN_TANGGAPAN' AND status='TERKIRIM'").get().c === 2);
+  cek('log WA tanggapan TERKIRIM tercatat, nol email kritik',
+    db.prepare("SELECT COUNT(*) c FROM email_log WHERE jenis='KRITIK_SARAN_TANGGAPAN'").get().c === 0
+    && db.prepare("SELECT COUNT(*) c FROM kritik_saran_wa_log WHERE jenis='KRITIK_SARAN_TANGGAPAN' AND status='TERKIRIM'").get().c === 3);
   db.close();
 } finally { await sv.berhenti(); }
 
@@ -379,7 +377,7 @@ console.log('== Sandbox: tanpa email/WA aktif alur tetap sukses ==');
       tanggap.ok && tanggap.json.berubah === true);
     cek('nol kiriman mock, DILEWATI tercatat jujur',
       bacaCapture(capE2).length === 0 && bacaCapture(capW2).length === 0
-      && db2.prepare("SELECT COUNT(*) c FROM email_log WHERE jenis='KRITIK_SARAN_TANGGAPAN' AND status='DILEWATI'").get().c === 2
+      && db2.prepare("SELECT COUNT(*) c FROM email_log WHERE jenis='KRITIK_SARAN_TANGGAPAN'").get().c === 0
       && db2.prepare("SELECT COUNT(*) c FROM kritik_saran_wa_log WHERE jenis='KRITIK_SARAN_TANGGAPAN' AND status='DILEWATI'").get().c === 2);
     db2.close();
   } finally { await sv2.berhenti(); }

@@ -672,11 +672,23 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   user) terkirim
   ke pengirim -> Selesai saat pengirim konfirmasi selesai di
   Masukan Saya; tidak bisa loncat tahap, status turunan dari
-  penanda tahap;
+  penanda tahap. **Ruang chat dua arah (v2.62, Fayhsa:
+  jadikan ruang chat saja)**: selama belum Selesai, pengirim
+  dan Admin membalas terus-menerus di ruang chat dalam masukan
+  (gelembung Admin vs pengirim urut waktu, kolom kirim di
+  bawah, lampiran gambar/PDF maks 3x5 MB + paste Ctrl+V di
+  dalam chat, bukan form tanggapan terpisah; daftar masukan tetap ringkas, ruang chat muncul ketika tanggapan/masukan dibuka — Admin membuka masukan = Dibaca + chat tampil, user membuka tanggapan/chat di Masukan Saya); balasan user
+  tidak memundurkan status, balasan Admin pertama =
+  Ditindaklanjuti, sesudah Selesai ruang chat hanya riwayat read-only
+  (history + lampiran bisa dilihat kedua sisi, tanpa kolom
+  kirim; kirim baru ditolak server). Balasan Admin menotifikasi pengirim WhatsApp saja (tanpa email, Fayhsa; email penunjukan PK tidak berubah);
+  balasan pengirim memberi lencana balasan belum dibaca di
+  menu Kelola (dalam aplikasi saja, Admin tetap tanpa
+  email/WA masukan baru). Anonim tetap tersembunyi dari Admin
+  di seluruh utas; tanggapan lama menjadi balasan pertama;
   peran lain 403 di server, lampiran hanya pengirim + Admin
-  TU, nama file mentah tidak tampil. Notifikasi email Resend
-  + WhatsApp Fonnte HANYA ke pengirim saat status/tanggapan
-  berubah — Admin tidak menerima notifikasi masukan baru
+  TU, nama file mentah tidak tampil. Notifikasi WhatsApp Fonnte saja (v2.62, tanpa email)
+  HANYA ke pengirim saat status/tanggapan berubah — Admin tidak menerima notifikasi masukan baru
   (penandanya lencana jumlah Baru di menu Kelola, di dalam
   aplikasi saja);
   kegagalan/dilewati tercatat (email_log + kritik_saran_wa_log)

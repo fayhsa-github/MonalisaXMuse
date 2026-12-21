@@ -8223,6 +8223,26 @@ diam. Paten tetap: loading hanya sesudah login minimum 3,4
 dtk, tanpa blink/flick v2.57, tombol Masuk diam. Uji
 test-v261.
 
+## Definisi v2.62 — Ruang chat Kritik & Saran dua arah
+Fayhsa 21 Des 2026: kalau Kritik & Saran belum selesai, user
+dan Admin bisa memberi tanggapan terus sampai user konfirmasi
+selesai — jadikan ruang chat saja. Utas balasan tersimpan urut
+(kritik_saran_balasan, lampiran menempel per balasan, tanggapan
+Admin lama dipindah jadi balasan pertama); tampilan ruang chat
+gelembung Admin vs pengirim, kolom kirim di bawah, lampiran
+gambar/PDF maks 3x5 MB + paste screenshot Ctrl+V di dalam chat,
+bukan form tanggapan terpisah. Daftar masukan tetap ringkas: ruang chat muncul ketika tanggapan/masukan dibuka (Admin Buka Masukan = Dibaca lalu chat tampil; sesudah itu tombol Buka Tanggapan/Ruang Chat; user membuka chat di Masukan Saya). Status turunan v2.58 tetap:
+Baru -> Dibaca saat Admin membuka -> Ditindaklanjuti sesudah
+balasan Admin pertama -> Selesai hanya konfirmasi pengirim;
+balasan pengirim tidak memundurkan status; sesudah Selesai
+ruang chat terbuka sebagai riwayat read-only saja (history +
+lampiran, tanpa kolom kirim, kirim baru 409). Notifikasi
+kritik WhatsApp saja tanpa email (Fayhsa; email penunjukan PK
+tidak berubah): balasan Admin menotifikasi pengirim WA; balasan pengirim memberi lencana balasan
+belum dibaca untuk Admin di dalam aplikasi (Admin tetap tanpa
+email/WA masukan baru), turun saat Admin membuka utas. Anonim
+tetap tanpa identitas pengirim di sisi Admin. Uji test-v262.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari
