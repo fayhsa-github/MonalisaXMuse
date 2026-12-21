@@ -8267,3 +8267,73 @@ dan mengunci opacity 1, transform none, visibility visible —
 field tetap diam terlihat sampai loading sesudah login mengambil
 alih. Paten v2.61 transisi halus, form sekali, tombol diam,
 loading sesudah login, tanpa blink tetap.
+
+## Definisi v2.64 — Efek tampilan preview (21 Des 2026)
+
+Fayhsa menyetujui preview efek tampilan dari video Mado Labs
+("Oke boleh pasang"). Enam efek yang cocok dipasang di dalam
+aplikasi saja (#appView), login/loading tidak disentuh:
+(1) spotlight card — cahaya emas mengikuti kursor di kartu
+statistik Beranda (.dash-hero .stat::before + variabel
+--spot-x/y-v264 dari satu pointermove pasif khusus pointer
+halus, digabung rAF); (2) hover feedback — tombol
+primary/gold/ghost/danger terangkat 1px dan baris tabel
+beraksen garis emas kiri, hanya (hover:hover) pointer halus,
+transform/warna saja tanpa geser layout; (3) sticky header
+tabel daftar panjang (thead .table-wrap existing v1.9) +
+bayangan tipis dan garis emas selagi panel tergulir
+(.tabel-gulir-v264 dari pendengar scroll pasif capture);
+(4) tombol back-to-top bulat navy-emas muncul sesudah scroll
+>600px di dalam aplikasi, sembunyi sebelum login dan saat
+modal/sidebar HP terbuka, z-index 90 di bawah dropdown
+konten/scrim/sidebar/modal/toast, klik kembali ke atas halus
+(reduced-motion: seketika); (5) smooth scrolling existing;
+(6) scroll reveal ringan existing v2.01/v2.61 (kartu di bawah
+layar fade+naik sekali, konten tidak pernah tertinggal
+tersembunyi). Magnetic button, tilt card, custom cursor, dan
+dropdown menu baru tidak dipasang (salah klik, ganggu baca
+angka, tidak jalan di HP, menu existing sudah cukup). Tanpa
+library baru, gelap/terang ikut token tema, cetak tanpa efek,
+prefers-reduced-motion mematikan gerak + smooth scroll.
+Uji test-v264.
+
+## Definisi v2.65 — Tooltip Peta Sebaran di samping pin + garis penghubung (21 Des 2026)
+
+Fayhsa: tooltip pin point Peta Sebaran terlalu dekat dan besar
+jadi menutupi area peta; posisinya digeser sebelah kanan atau
+kiri sesuai area yang di-pin, pakai garis penghubung dari pin
+point ke tooltip yang tidak menutupi area map di tengah, dan
+tooltipnya disederhanakan. Perbaikan: direction 'auto' Leaflet
+(pin di paruh kiri peta -> tooltip di kanan pin, paruh kanan ->
+di kiri, offset x 32px simetris kedua sisi, tengah tooltip
+sejajar kepala pin), garis penghubung emas 20px + titik ujung
+di kepala pin lewat pseudo-element CSS ::after/::before
+(panah segitiga bawaan diganti titik; pointer-events none,
+hilang bersama tooltip) — dipilih CSS murni, tanpa elemen/
+library baru, karena Leaflet sudah menempelkan kelas arah
+(leaflet-tooltip-right/left) pada kotak tooltip. Berlaku
+konsisten tooltip pin, hover poligon kecamatan/kelurahan
+(sticky mengikuti kursor, garis menunjuk titik kursor), dan
+rotasi tooltip saat peta diam v2.52. Isi disederhanakan: nama
+wilayah + tingkat, angka Aktif Bimbingan, satu baris kecil
+Total/Belum Aktif/Berakhir, satu baris program teratas; eyebrow,
+grid tiga kolom, chip program, dan hint klik dibuang; tetap
+agregat wilayah saja. Kotak +-146px (sebelumnya 168px), HP maks
+calc(50vw - 46px) supaya kotak + garis tidak keluar peta; pin
+dekat tepi atas/bawah kotak digeser masuk peta dengan posisi
+garis menyesuaikan (--peta-tt-garis-v265) tetap menunjuk kepala
+pin. Balloon bouncing (tambahan Fayhsa malam yang sama):
+tooltip tampil sebagai balloon bergerak bouncing — masuk
+memantul ringan dari sisi pin (overshoot margin kecil + skala
+isi dari sisi pin) lalu mengambang naik-turun sangat pelan
++-3px selama tampil seperti balon tertambat garis
+penghubungnya, garis/titik ikut kotak dan tetap menyambung ke
+kepala pin, amplitudo kecil tidak menutupi tengah peta/
+mengganggu pin lain; ketuk pin di HP bouncing yang sama.
+Bentuknya tetap kotak halus (koreksi Fayhsa): kartu kecil
+bersudut membulat lembut, bukan balon bulat/oval — yang
+bouncing hanya geraknya, garis penghubung ke sisi kotak.
+Reduced-motion tanpa bouncing sama sekali, gelap/terang kartu
+navy-emas existing, cetak tanpa tooltip. Login/loading tidak
+disentuh.
+Uji test-v265.

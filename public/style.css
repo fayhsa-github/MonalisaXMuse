@@ -2602,3 +2602,119 @@ html[data-tema="gelap"] .ringkas-kosong{color:#FCD34D}
   animation:none!important;transition:none!important;
   opacity:1!important;transform:none!important;visibility:visible!important;
 }
+
+/* ---------- v2.64 — Efek tampilan preview (disetujui Fayhsa) ----------
+   Enam efek dari preview video Mado Labs, hanya di dalam aplikasi
+   (#appView); login/loading tidak disentuh. Spotlight card kartu
+   statistik Beranda, hover feedback tombol + baris tabel, sticky
+   header tabel (existing .table-wrap thead) + bayangan saat panel
+   digulir, tombol back-to-top, smooth scrolling existing
+   (html{scroll-behavior:smooth}), scroll reveal ringan existing
+   v2.01/v2.61. Magnetic button, tilt card, custom cursor, dan
+   dropdown menu baru tidak dipasang. Animasi hanya
+   transform/opacity, tanpa library baru; hover hanya pointer
+   halus supaya HP sentuh tidak kena keadaan hover lengket. */
+@media(hover:hover) and (pointer:fine){
+  /* 1. Spotlight card: cahaya emas lembut mengikuti kursor di
+     dalam kartu statistik Beranda; isi kartu di atas cahaya. */
+  #appView .dash-hero .stat::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .25s ease;background:radial-gradient(220px circle at var(--spot-x-v264,50%) var(--spot-y-v264,50%),rgba(201,162,39,.20),rgba(201,162,39,0) 65%)}
+  #appView .dash-hero .stat:hover::before{opacity:1}
+  html[data-tema="gelap"] #appView .dash-hero .stat::before{background:radial-gradient(220px circle at var(--spot-x-v264,50%) var(--spot-y-v264,50%),rgba(231,206,107,.22),rgba(231,206,107,0) 65%)}
+  #appView .dash-hero .stat>*{position:relative;z-index:1}
+  /* 2. Hover feedback: tombol terangkat 1px (transform, layout
+     tidak bergeser), baris tabel beraksen garis emas kiri. */
+  #appView button.primary,#appView button.gold,#appView button.ghost,#appView button.danger{transition:background .15s,color .15s,border-color .15s,transform .15s ease}
+  #appView button.primary:hover:not(:disabled),#appView button.gold:hover:not(:disabled),#appView button.ghost:hover:not(:disabled),#appView button.danger:hover:not(:disabled){transform:translateY(-1px)}
+  #appView button.primary:active:not(:disabled),#appView button.gold:active:not(:disabled),#appView button.ghost:active:not(:disabled),#appView button.danger:active:not(:disabled){transform:translateY(0)}
+  #appView tbody tr:hover{background:#F3F7FC}
+  #appView tbody tr:hover td:first-child{box-shadow:inset 3px 0 0 var(--gold)}
+  html[data-tema="gelap"] #appView tbody tr:hover{background:#1A2F52}
+}
+/* 3. Sticky header: thead .table-wrap sudah menempel (v1.9);
+   v2.64 menambah bayangan tipis + garis emas hanya selagi
+   panel tabel tergulir (.tabel-gulir-v264 dari app.js). */
+#appView .table-wrap.tabel-gulir-v264 thead th{box-shadow:0 1px 0 var(--gold),0 10px 14px -10px rgba(11,31,58,.35)}
+html[data-tema="gelap"] #appView .table-wrap.tabel-gulir-v264 thead th{box-shadow:0 1px 0 var(--gold),0 10px 14px -10px rgba(0,0,0,.65)}
+/* 4. Back to top: bulat navy-emas, muncul sesudah scroll jauh
+   (.tampil dari app.js). z-index 90 di bawah dropdown konten
+   terbuka (95), topbar/scrim (96), sidebar HP (97), modal
+   (100), toast (200) — tidak pernah menutupi modal/sidebar. */
+.tombol-ke-atas-v264{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:90;width:46px;height:46px;border-radius:50%;border:1px solid rgba(201,162,39,.65);background:var(--navy);color:var(--gold-2);display:grid;place-items:center;cursor:pointer;box-shadow:var(--shadow-lg);opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .25s ease,transform .25s ease}
+.tombol-ke-atas-v264.tampil{opacity:1;transform:none;pointer-events:auto}
+.tombol-ke-atas-v264 svg{width:20px;height:20px}
+@media(hover:hover) and (pointer:fine){
+  .tombol-ke-atas-v264:hover{background:var(--navy-2);color:#fff}
+}
+@media(max-width:900px){
+  .tombol-ke-atas-v264{right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+}
+/* 5+6. Smooth scrolling + scroll reveal existing; reduced-motion
+   mematikan gerak v2.64 dan smooth scroll, konten tetap tampil. */
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .tombol-ke-atas-v264{transition:none;transform:none}
+  #appView .dash-hero .stat::before{transition:none}
+  #appView button.primary,#appView button.gold,#appView button.ghost,#appView button.danger{transition:none}
+  #appView button.primary:hover,#appView button.gold:hover,#appView button.ghost:hover,#appView button.danger:hover{transform:none}
+}
+/* Cetak selalu terang tanpa efek. */
+@media print{
+  .tombol-ke-atas-v264{display:none!important}
+  #appView .dash-hero .stat::before{display:none!important}
+  #appView .table-wrap.tabel-gulir-v264 thead th{box-shadow:none}
+}
+
+/* ---------- v2.65 — Tooltip Peta Sebaran di samping pin + garis
+   penghubung (Fayhsa: tooltip terlalu dekat dan besar menutupi
+   area peta; geser ke kanan/kiri sesuai area pin, pakai garis
+   penghubung, sederhanakan tooltipnya). Arah dipilih Leaflet
+   direction 'auto' di app.js (pin paruh kiri -> tooltip kanan,
+   paruh kanan -> kiri); blok ini menggambar garisnya: ::after
+   garis emas 20px dari tepi kotak ke arah pin, ::before titik
+   ujung di kepala pin (panah segitiga bawaan Leaflet diganti).
+   Jarak kotak-pin 32px dari offset app.js, margin bawaan Leaflet
+   dinolkan supaya garis persis menyambung. Garis/titik tidak
+   menangkap klik/hover dan hilang bersama tooltip. Kotak
+   diperkecil +-146px (HP dibatasi setengah lebar layar supaya
+   tidak keluar peta), isi ringkas app.js. Balloon bouncing
+   (Fayhsa): masuk memantul ringan dari sisi pin (overshoot
+   kecil margin, transform wadah milik Leaflet tidak diganggu)
+   lalu mengambang naik-turun sangat pelan +-3px selama tampil
+   seperti balon tertambat garis penghubungnya — garis/titik
+   ikut kotak, tetap menyambung ke kepala pin, amplitudo kecil
+   tidak mengganggu baca/pin lain. Ayunan memakai margin-top
+   berdasar --peta-tt-dy-v265 (geseran penjaga tepi app.js);
+   reduced-motion tanpa bouncing sama sekali. Bentuk tetap kotak
+   halus (Fayhsa): kartu kecil bersudut membulat lembut, bukan
+   balon bulat/oval — yang bouncing hanya geraknya. */
+.leaflet-tooltip.peta-tooltip-v250{border-radius:12px;margin-top:var(--peta-tt-dy-v265,0px);animation:none}
+.leaflet-tooltip.peta-tooltip-v250.leaflet-tooltip-right{margin-left:0;animation:peta-tt-masuk-kanan-v265 .5s cubic-bezier(.2,1.3,.35,1) both,peta-tt-balon-v265 2.6s ease-in-out .5s infinite alternate}
+.leaflet-tooltip.peta-tooltip-v250.leaflet-tooltip-left{margin-left:0;animation:peta-tt-masuk-kiri-v265 .5s cubic-bezier(.2,1.3,.35,1) both,peta-tt-balon-v265 2.6s ease-in-out .5s infinite alternate}
+@keyframes peta-tt-masuk-kanan-v265{0%{opacity:0;margin-left:-14px}55%{opacity:1;margin-left:4px}78%{margin-left:-2px}100%{opacity:1;margin-left:0}}
+@keyframes peta-tt-masuk-kiri-v265{0%{opacity:0;margin-left:14px}55%{opacity:1;margin-left:-4px}78%{margin-left:2px}100%{opacity:1;margin-left:0}}
+@keyframes peta-tt-balon-v265{from{margin-top:calc(var(--peta-tt-dy-v265,0px) - 3px)}to{margin-top:calc(var(--peta-tt-dy-v265,0px) + 3px)}}
+.leaflet-tooltip.peta-tooltip-v250::after{content:"";position:absolute;top:var(--peta-tt-garis-v265,50%);width:20px;height:2px;transform:translateY(-50%);pointer-events:none}
+.leaflet-tooltip.peta-tooltip-v250.leaflet-tooltip-right::after{right:100%;background:linear-gradient(90deg,rgba(255,215,94,.25),#FFD75E)}
+.leaflet-tooltip.peta-tooltip-v250.leaflet-tooltip-left::after{left:100%;background:linear-gradient(270deg,rgba(255,215,94,.25),#FFD75E)}
+.leaflet-tooltip.peta-tooltip-v250::before{width:7px;height:7px;border:1.5px solid #0B1F3A;border-radius:50%;background:#FFD75E;top:var(--peta-tt-garis-v265,50%);margin-top:0;transform:translateY(-50%);pointer-events:none;box-shadow:0 0 0 1px rgba(255,215,94,.55)}
+.leaflet-tooltip.peta-tooltip-v250.leaflet-tooltip-right::before{left:auto;right:calc(100% + 16.5px);margin-right:0}
+.leaflet-tooltip.peta-tooltip-v250.leaflet-tooltip-left::before{right:auto;left:calc(100% + 16.5px);margin-left:0}
+.peta-tt{padding:7px 9px 6px;width:146px;max-width:min(146px,calc(50vw - 46px));animation:peta-tt-isi-v265 .5s cubic-bezier(.2,1.3,.35,1) both}
+.leaflet-tooltip-right .peta-tt{transform-origin:0 50%}
+.leaflet-tooltip-left .peta-tt{transform-origin:100% 50%}
+@keyframes peta-tt-isi-v265{0%{transform:scale(.94)}55%{transform:scale(1.02)}78%{transform:scale(.995)}100%{transform:scale(1)}}
+.peta-tt-nama{font-size:13.5px;margin:0 0 4px}
+.peta-tt-tingkat{font-size:8.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#FFD75E;white-space:nowrap}
+.peta-tt-utama{gap:5px;padding:3px 7px;border-radius:7px}
+.peta-tt-utama b{font-size:17px}
+.peta-tt-utama span{font-size:10px}
+.peta-tt-rincian{margin-top:5px;font-size:10px;line-height:1.45;color:#C8D2E4}
+.peta-tt-rincian b{color:#fff;font-variant-numeric:tabular-nums}
+.peta-tt-prog{display:block;margin-top:2px;font-size:10px;line-height:1.45;color:#EDE4C8}
+.peta-tt-prog b{color:#FFE38A;font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){
+  .leaflet-tooltip.peta-tooltip-v250.leaflet-tooltip-right,.leaflet-tooltip.peta-tooltip-v250.leaflet-tooltip-left,.peta-tt{animation:none}
+}
+@media print{
+  .leaflet-tooltip.peta-tooltip-v250{display:none!important}
+}

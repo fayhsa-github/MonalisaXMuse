@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.63';
+const APP_VERSION = 'v2.65';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -3892,22 +3892,48 @@ function petaCentroidPoligon(masukan) {
 function petaTooltipHTML(wil, tingkat) {
   const prog = (wil.perProgram || []).slice().sort((a, b) => b.jumlah - a.jumlah).slice(0, 3);
   const berakhir = wil.berakhir != null ? wil.berakhir : (wil.selesai || 0);
+  // v2.65 — isi disederhanakan (Fayhsa: tooltip terlalu besar
+  // menutupi peta): nama wilayah + Aktif Bimbingan tetap inti,
+  // sisanya satu baris rincian + satu baris program teratas.
+  // Eyebrow/grid/hint klik lama dibuang; tetap agregat saja.
   return `<div class="peta-tt">
-    <div class="peta-tt-eyebrow">${tingkat === 'kecamatan' ? 'Kecamatan' : 'Kelurahan'}</div>
-    <div class="peta-tt-nama">${esc(wil.nama)}</div>
-    <div class="peta-tt-utama"><b>${wil.aktif}</b><span>klien Aktif Bimbingan</span></div>
-    <div class="peta-tt-grid">
-      <div><b>${wil.total}</b><span>Total klien</span></div>
-      <div><b>${wil.belum_aktif || 0}</b><span>Belum Aktif</span></div>
-      <div><b>${berakhir}</b><span>Berakhir — Arsip</span></div>
-    </div>
-    ${prog.length ? `<div class="peta-tt-prog">${prog.map(x => `<span>${esc(programLabel(x.program))} <b>${x.jumlah}</b></span>`).join('')}</div>` : ''}
-    <div class="peta-tt-hint">${tingkat === 'kecamatan' ? 'Klik untuk rincian per kelurahan' : 'Klik untuk rincian wilayah ini'}</div>
+    <div class="peta-tt-nama">${esc(wil.nama)} <span class="peta-tt-tingkat">${tingkat === 'kecamatan' ? 'Kecamatan' : 'Kelurahan'}</span></div>
+    <div class="peta-tt-utama"><b>${wil.aktif}</b><span>Aktif Bimbingan</span></div>
+    <div class="peta-tt-rincian">Total <b>${wil.total}</b> · Belum Aktif <b>${wil.belum_aktif || 0}</b> · Berakhir <b>${berakhir}</b></div>
+    ${prog.length ? `<div class="peta-tt-prog">${prog.map(x => `${esc(programLabel(x.program))} <b>${x.jumlah}</b>`).join(' · ')}</div>` : ''}
   </div>`;
 }
-// v2.54 — tooltip ringkas dekat pin (offset mengikuti pin yang
-// dikecilkan) supaya tidak menutupi wilayah/pin lain.
-const PETA_TT_OPSI = { direction: 'top', offset: [0, -30], opacity: 1, className: 'peta-tooltip-v250' };
+// v2.65 — tooltip di SAMPING pin, bukan di atasnya menutupi tengah
+// peta (Fayhsa): direction 'auto' Leaflet memilih kanan bila pin di
+// paruh kiri peta dan kiri bila pin di paruh kanan, offset x berlaku
+// simetris kedua sisi. Jarak 32px memberi ruang garis penghubung
+// CSS (style.css v2.65: garis ::after + titik ujung ::before dari
+// kotak ke kepala pin). Offset y -20 menyejajarkan tengah tooltip
+// dengan kepala pin (ujung pin di titik wilayah, kepala di atasnya).
+const PETA_TT_OPSI = { direction: 'auto', offset: [32, -20], opacity: 1, className: 'peta-tooltip-v250' };
+// Tooltip poligon (hover wilayah) gaya yang sama, sticky mengikuti
+// kursor: garis penghubung menunjuk ke titik kursor (offset y 0).
+const PETA_TT_POLIGON_OPSI = { direction: 'auto', offset: [32, 0], opacity: 1, className: 'peta-tooltip-v250', sticky: true };
+// Pin dekat tepi atas/bawah peta: geser kotak tooltip masuk ke
+// dalam peta, garis penghubung tetap menunjuk kepala pin lewat
+// variabel --peta-tt-garis-v265 (posisi garis relatif kotak).
+function petaTooltipJagaTepiV265(e) {
+  try {
+    const tt = e && e.tooltip && e.tooltip.getElement && e.tooltip.getElement();
+    const wadah = PETA.map && PETA.map.getContainer && PETA.map.getContainer();
+    if (!tt || !wadah) return;
+    const r = tt.getBoundingClientRect(), w = wadah.getBoundingClientRect();
+    let dy = 0;
+    if (r.top < w.top + 4) dy = Math.ceil(w.top + 4 - r.top);
+    else if (r.bottom > w.bottom - 4) dy = -Math.ceil(r.bottom - (w.bottom - 4));
+    if (!dy) return;
+    // Lewat variabel, bukan marginTop langsung: animasi balloon
+    // v2.65 (mengambang naik-turun) memakai margin-top yang sama
+    // sebagai dasar ayunannya di style.css.
+    tt.style.setProperty('--peta-tt-dy-v265', dy + 'px');
+    tt.style.setProperty('--peta-tt-garis-v265', `calc(50% - ${dy}px)`);
+  } catch (err) {}
+}
 function petaPin(wil, latlng, maks, tingkat, idx) {
   const t = Math.sqrt(Math.max(wil.aktif, 0) / Math.max(maks, 1));
   const d = Math.round(24 + 10 * t); // v2.54 diameter kepala pin 24-34px (sebelumnya 34-52, kegedean menutupi peta)
@@ -3926,6 +3952,7 @@ function petaPin(wil, latlng, maks, tingkat, idx) {
   const m = L.marker(latlng, { icon, keyboard: true, riseOnHover: true,
     title: wil.nama + ' — ' + wil.aktif + ' klien Aktif Bimbingan' });
   m.bindTooltip(petaTooltipHTML(wil, tingkat), PETA_TT_OPSI);
+  m.on('tooltipopen', petaTooltipJagaTepiV265); // v2.65 hover/ketuk/rotasi diam sama
   m.on('click', () => petaPilihWilayah(wil, tingkat));
   return m;
 }
@@ -4056,7 +4083,7 @@ function petaGambarLayer() {
         onEachFeature: (f, l) => {
           const kc = byKec.get(f.properties.kecamatan_id);
           if (!kc) return;
-          l.bindTooltip(petaTooltipHTML(kc, 'kecamatan'), { ...PETA_TT_OPSI, sticky: true, offset: [0, -12] });
+          l.bindTooltip(petaTooltipHTML(kc, 'kecamatan'), PETA_TT_POLIGON_OPSI);
           l.on('click', () => petaPilihWilayah(kc, 'kecamatan'));
           l.on('mouseover', () => l.setStyle({ weight: 3, color: '#FFD75E', fillOpacity: 0.95 }));
           l.on('mouseout', () => gj.resetStyle(l));
@@ -4082,7 +4109,7 @@ function petaGambarLayer() {
           onEachFeature: (f, l) => {
             const kl = byKel.get(f.properties.id);
             if (!kl) return;
-            l.bindTooltip(petaTooltipHTML(kl, 'kelurahan'), { ...PETA_TT_OPSI, sticky: true, offset: [0, -12] });
+            l.bindTooltip(petaTooltipHTML(kl, 'kelurahan'), PETA_TT_POLIGON_OPSI);
             l.on('click', () => petaPilihWilayah(kl, 'kelurahan'));
             l.on('mouseover', () => l.setStyle({ weight: 3, color: '#FFD75E', fillOpacity: 0.95 }));
             l.on('mouseout', () => gj.resetStyle(l));
@@ -14348,6 +14375,93 @@ if (typeof document !== 'undefined') {
     }
   }, true));
 }
+/* v2.64 — efek tampilan preview yang disetujui Fayhsa (video
+   Mado Labs): spotlight card kartu statistik Beranda, bayangan
+   sticky header saat panel tabel digulir, dan tombol
+   back-to-top. Hover feedback, smooth scrolling, dan scroll
+   reveal ringan murni CSS/existing (v2.01) di style.css.
+   Ringan: satu pendengar scroll pasif (capture, untuk panel
+   .table-wrap) + satu pointermove pasif khusus pointer halus,
+   keduanya digabung rAF; tidak ada kerja per ketikan dan
+   login/loading tidak disentuh. Gagal pasang = aplikasi jalan
+   apa adanya, konten tidak pernah disembunyikan efek. */
+let KE_ATAS_V264 = null;
+let SPOT_RAF_V264 = 0;
+let SPOT_TARGET_V264 = null;
+function kurangGerakV264() {
+  try { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  catch (e) { return true; }
+}
+function perbaruiKeAtasV264() {
+  try {
+    if (!KE_ATAS_V264) return;
+    const shell = document.getElementById('appShell');
+    const modal = document.getElementById('modalRoot');
+    const sb = document.getElementById('sidebar');
+    // Hanya di dalam aplikasi sesudah login, scroll sudah jauh,
+    // dan tidak saat modal/sidebar HP terbuka (z-index tombol
+    // 90 juga di bawah scrim 96/sidebar 97/modal 100/toast 200).
+    const tampil = !!(shell && !shell.classList.contains('hidden')
+      && (!modal || modal.classList.contains('hidden'))
+      && !(sb && sb.classList.contains('open'))
+      && (window.scrollY || 0) > 600);
+    KE_ATAS_V264.classList.toggle('tampil', tampil);
+    KE_ATAS_V264.tabIndex = tampil ? 0 : -1;
+    KE_ATAS_V264.setAttribute('aria-hidden', tampil ? 'false' : 'true');
+  } catch (e) { /* tombol sekadar tidak tampil */ }
+}
+function pasangEfekV264() {
+  try {
+    if (typeof document === 'undefined' || !document.body) return;
+    if (document.getElementById('tombolKeAtasV264')) return; // sekali saja
+    const btn = document.createElement('button');
+    btn.id = 'tombolKeAtasV264';
+    btn.type = 'button';
+    btn.className = 'tombol-ke-atas-v264';
+    btn.setAttribute('aria-label', 'Kembali ke atas');
+    btn.title = 'Kembali ke atas';
+    btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>';
+    btn.addEventListener('click', () => {
+      window.scrollTo({ top: 0, behavior: kurangGerakV264() ? 'auto' : 'smooth' });
+    });
+    document.body.appendChild(btn);
+    KE_ATAS_V264 = btn;
+    let gulirRaf = 0;
+    document.addEventListener('scroll', (e) => {
+      const t = e.target;
+      // Bayangan header menempel hanya selagi panel tabel
+      // benar-benar tergulir; kembali ke atas panel = bersih.
+      if (t && t.classList && t.classList.contains('table-wrap')) {
+        t.classList.toggle('tabel-gulir-v264', (t.scrollTop || 0) > 0);
+      }
+      if (!gulirRaf) {
+        gulirRaf = requestAnimationFrame(() => { gulirRaf = 0; perbaruiKeAtasV264(); });
+      }
+    }, { capture: true, passive: true });
+    // Spotlight hanya perangkat berkursor halus; HP sentuh
+    // tidak memasang pendengar ini sama sekali.
+    if (window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches) {
+      document.addEventListener('pointermove', (e) => {
+        const kartu = (e.target && e.target.closest)
+          ? e.target.closest('#appView .dash-hero .stat') : null;
+        if (!kartu) return;
+        SPOT_TARGET_V264 = { kartu, x: e.clientX, y: e.clientY };
+        if (SPOT_RAF_V264) return;
+        SPOT_RAF_V264 = requestAnimationFrame(() => {
+          SPOT_RAF_V264 = 0;
+          const s = SPOT_TARGET_V264;
+          if (!s) return;
+          const r = s.kartu.getBoundingClientRect();
+          s.kartu.style.setProperty('--spot-x-v264',
+            ((s.x - r.left) / Math.max(r.width, 1) * 100) + '%');
+          s.kartu.style.setProperty('--spot-y-v264',
+            ((s.y - r.top) / Math.max(r.height, 1) * 100) + '%');
+        });
+      }, { passive: true });
+    }
+    perbaruiKeAtasV264();
+  } catch (e) { /* efek gagal: tampilan apa adanya */ }
+}
 function rapikanUI(akarList) {
   // v2.42 inkremental: hanya akar yang baru masuk DOM, bukan sapu
   // seluruh halaman tiap mutasi (render daftar/modal terasa lemot).
@@ -14363,6 +14477,8 @@ function rapikanUI(akarList) {
     tandaiWajib(a === document ? null : a);
   }
   siapkanAnimasiGulirV201(document.getElementById('appView')); // v2.01
+  pasangEfekV264(); // v2.64 sekali saja (penjaga id di dalamnya)
+  perbaruiKeAtasV264(); // v2.64 modal/sidebar/login berubah tanpa scroll
 }
 let _rapikanAkarV242 = [];
 function jadwalkanRapikanUI(mutasi) {
