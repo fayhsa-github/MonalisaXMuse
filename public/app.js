@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.54';
+const APP_VERSION = 'v2.55';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -4844,7 +4844,14 @@ function tabBodyHTML(k, ks, ksPct) {
       seksiRingkas('violet', 'gavel', 'Perkara',
         (bisaBagianRegistrasi() && !k.arsip_pada ? `<div class="btn-row noprint ringkas-aksi-atas"><button class="ghost sm" onclick="openUbahPerkaraModal(${k.id})">Ubah Data Perkara</button></div>` : '')
         + (perkara ? `<dl class="kv">${perkara}</dl>` : '<p class="muted small ringkas-hampa">Belum ada data perkara tercatat.</p>')),
-      seksiRingkas('hijau', 'clipboard', 'Program &amp; Pembimbingan', program ? `<dl class="kv">${program}</dl>` : '')
+      // v2.55 — nama PK penanggung jawab selalu tampil di Ringkasan
+      // (Fayhsa: nama PK tidak ada), beserta jenjang lengkapnya;
+      // belum ada PK tampil jujur, tidak dikarang.
+      seksiRingkas('hijau', 'user', 'PK Penanggung Jawab', k.pk_penanggung_jawab && k.pk_penanggung_jawab.nama
+        ? `<dl class="kv">${baris('Nama PK', `<b>${esc(k.pk_penanggung_jawab.nama)}</b>`)}${baris('Jabatan', esc(k.pk_penanggung_jawab.jabatan || ''))}</dl>`
+        : (k.pk_nama ? `<dl class="kv">${baris('Nama PK', `<b>${esc(k.pk_nama)}</b>`)}</dl>`
+          : '<p class="muted small ringkas-hampa">Belum ada PK penanggung jawab tercatat untuk klien ini.</p>'))
+        + seksiRingkas('hijau', 'clipboard', 'Program &amp; Pembimbingan', program ? `<dl class="kv">${program}</dl>` : '')
         + seksiRingkas('biru', 'clock', 'Tahapan Pidana', tahapan ? `<dl class="kv">${tahapan}</dl>` : ''),
     ].filter(Boolean);
     return `

@@ -2489,3 +2489,23 @@ html[data-tema="gelap"] .ringkas-kosong{color:#FCD34D}
 .peta-tt-prog{gap:3px;margin-top:5px}
 .peta-tt-prog span{font-size:9.5px;padding:1px 6px}
 .peta-tt-hint{margin-top:5px;font-size:9.5px}
+
+/* ---------- v2.55 — Kartu Ringkasan Profil 360 dirapikan ----------
+   Identitas/Perkara/Penjamin/PK sejajar satu ritme: label-nilai
+   konsisten, teks panjang membungkus wajar (tidak patah di tengah
+   nomor putusan/alamat), HP satu kolom, gelap/terang token tema. */
+.ringkasan-grid{align-items:stretch}
+.ringkas-seksi{height:100%}
+.ringkasan-kolom>.ringkas-seksi{height:auto;flex:0 1 auto}
+.ringkas-seksi .kv{grid-template-columns:128px minmax(0,1fr);gap:9px 14px;align-items:start}
+.ringkas-seksi .kv dt{line-height:1.45;overflow-wrap:break-word}
+.ringkas-seksi .kv dd{line-height:1.5;overflow-wrap:break-word;word-break:normal}
+.ringkas-seksi .kv dd .badge{vertical-align:1px}
+@media(max-width:720px){
+  .ringkas-seksi .kv{grid-template-columns:112px minmax(0,1fr);gap:8px 10px}
+}
+@media(max-width:420px){
+  .ringkas-seksi .kv{grid-template-columns:minmax(0,1fr);gap:2px}
+  .ringkas-seksi .kv dd{margin-bottom:8px}
+  .ringkas-seksi .kv dd:last-child{margin-bottom:0}
+}

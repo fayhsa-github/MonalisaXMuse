@@ -8115,6 +8115,16 @@ tetap terbaca, offset tooltip mengikuti pin kecil. Isi tooltip
 agregat, rotasi saat diam, warna hidup, dan centroid v2.51 tidak
 berubah. Uji test-v254.
 
+## Definisi v2.55 — Nama PK di Ringkasan Profil 360 + kartu dirapikan
+Fayhsa 21 Des 2026 (screenshot Profil Klien 360 Ringkasan): nama PK
+tidak tampil, kartu Identitas/Perkara/Penjamin dirapikan lagi. Kartu
+PK Penanggung Jawab selalu tampil di Ringkasan berisi nama PK efektif
+existing + jenjang lengkap labelJabatanPK (server pk_penanggung_jawab),
+belum ada PK keterangan jujur. Kartu sejajar satu ritme, label-nilai
+konsisten (128px), teks panjang overflow-wrap break-word tanpa patah
+tengah nomor putusan/alamat, HP <=420px satu kolom, gelap/terang token
+tema. Hak akses tidak berubah. Uji test-v255.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

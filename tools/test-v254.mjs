@@ -1,4 +1,4 @@
-// Uji v2.54 — pin + tooltip Peta Sebaran dikecilkan.
+// Uji v2.55 — pin + tooltip Peta Sebaran dikecilkan.
 // Fayhsa: pin point dan tooltip kegedean, petanya ketutupan tooltip.
 // Jalankan: node tools/test-v254.mjs
 import { readFileSync, mkdtempSync, cpSync, mkdirSync, symlinkSync, existsSync } from 'node:fs';
@@ -18,7 +18,7 @@ const css = readFileSync('public/style.css', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('versi v2.54', app.includes("const APP_VERSION = 'v2.54';"));
+cek('versi v2.55', app.includes("const APP_VERSION = 'v2.55';"));
 cek('definisi v2.54 di arsip + aturan hidup AGENTS',
   /Definisi v2\.54/.test(arsip) && agents.includes('Pin dan\n  tooltip ringkas (v2.54'));
 cek('kepala pin dikecilkan 24-34px (bukan 34-52)',
@@ -26,7 +26,7 @@ cek('kepala pin dikecilkan 24-34px (bukan 34-52)',
   && !app.includes('Math.round(34 + 18 * t)'));
 cek('angka pin font mengikuti jumlah digit agar muat',
   app.includes("String(wil.aktif).length >= 4 ? 9"));
-cek('tooltip ringkas 168px, HP maks 62vw, min-width lama hilang di blok v2.54',
+cek('tooltip ringkas 168px, HP maks 62vw, min-width lama hilang di blok v2.55',
   css.includes('.peta-tt{padding:8px 10px 7px;min-width:0;width:168px;max-width:min(184px,62vw)'));
 cek('offset tooltip mengikuti pin kecil',
   app.includes("offset: [0, -30]") && !app.includes("offset: [0, -40]"));
@@ -59,7 +59,7 @@ cek('ujung pin tetap jangkar di centroid (tinggi = d/2 + d/akar2)',
 cek('tooltip pin offset ringkas + isi agregat',
   kecil.tt.opsi.offset[1] === -30 && kecil.tt.html.includes('klien Aktif Bimbingan'));
 
-// Sandbox boot: kaki login v2.54.
+// Sandbox boot: kaki login v2.55.
 const sandbox = mkdtempSync(path.join(tmpdir(), 'monalisa-v254-'));
 for (const dir of ['public', 'db', 'lib']) if (existsSync(dir)) cpSync(dir, path.join(sandbox, dir), { recursive: true });
 for (const f of ['server.js', 'package.json']) cpSync(f, path.join(sandbox, f));
@@ -80,7 +80,7 @@ try {
   for (let i = 0; i < 40 && !halaman; i++) {
     try { halaman = await (await fetch(`http://127.0.0.1:${port}/`)).text(); } catch { await tidur(250); }
   }
-  cek('sandbox login tersaji kaki v2.54', halaman.includes('>v2.54<'), log.slice(-400));
+  cek('sandbox login tersaji kaki v2.55', halaman.includes('>v2.55<'), log.slice(-400));
 } finally { proc.kill(); }
 
 console.log(`\n${lulus} lulus, ${gagal} gagal`);

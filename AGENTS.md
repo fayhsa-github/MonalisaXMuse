@@ -530,6 +530,17 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   Registrasi. Hak baca mengikuti saringan profil server
   existing (PK caseload sendiri + pejabat berwenang; PK lain
   tetap tidak bisa membuka profil), tidak dilonggarkan.
+- **PK Penanggung Jawab di Ringkasan Profil 360 (v2.55,
+  Fayhsa: nama PK tidak tampil, kartu Identitas/Perkara/
+  Penjamin dirapikan)**: kartu PK Penanggung Jawab selalu
+  tampil di tab Ringkasan (bukan hanya kepala profil / kartu
+  Program klien Aktif) berisi nama PK efektif (klien/tugas/
+  Litmas/alur/kedudukan, definisi existing) + jenjang lengkap
+  satu sumber labelJabatanPK; belum ada PK = keterangan jujur.
+  Kartu Identitas/Perkara/Penjamin/PK sejajar satu ritme,
+  label-nilai konsisten, teks panjang membungkus wajar tanpa
+  patah di tengah nomor/alamat, HP sempit satu kolom,
+  gelap/terang token tema. Hak akses profil tidak berubah.
 - **Ringkasan Profil 360 rapih user friendly (v2.24)**:
   section kartu sejajar (Identitas, Penjamin, Perkara,
   Program & Pembimbingan, Tahapan Pidana) dengan ikon inline

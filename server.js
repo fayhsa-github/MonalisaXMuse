@@ -10833,6 +10833,16 @@ function klienDetail(k, user) {
     ...[...kedudukan].reverse().map(x => ({ id: x.pk_id, nama: x.pk_nama || namaUserDetail(x.pk_id) })),
   ];
   const pkEfektifDetail = pkKandidatDetail.find(x => x.nama) || { id: null, nama: null };
+  // v2.55 — PK penanggung jawab Profil 360 beserta jenjang lengkapnya
+  // (satu sumber labelJabatanPK) untuk kartu Ringkasan; null jujur
+  // bila belum ada PK tertaut tugas/layanan/kedudukan mana pun.
+  const pkPenanggungJawabDetail = (() => {
+    const uid = pkEfektifDetail.id;
+    if (uid === undefined || uid === null || String(uid).trim() === '') return null;
+    const u = db.prepare('SELECT nama, jabatan, jabatan_fungsional, pangkat_golongan FROM users WHERE id=?')
+      .get(Number(String(uid).replace(/\.0$/, '')));
+    return u && u.nama ? { nama: u.nama, jabatan: labelJabatanPK(u) } : null;
+  })();
   // v1.80+v1.95 — risiko badge satu sumber: asesmen klien (isian
   // daftar Sidang TPP terakhir / nilai lama tersimpan); bila kosong,
   // risiko peserta Sidang TPP terakhir. Klasifikasi fase bukan
@@ -10890,6 +10900,7 @@ function klienDetail(k, user) {
       ? { nama: k.penjamin_nama || null, hubungan: k.penjamin_hubungan || null, no_telp: k.penjamin_hp || null } : null,
     pk_id_efektif: pkEfektifDetail.id,
     pk_nama: pkEfektifDetail.nama,
+    pk_penanggung_jawab: pkPenanggungJawabDetail,
     asesmen_risiko: risikoTampilDetail,
     tindak_nama: tpKlien ? tpKlien.nama : null,
     ref_tindak_pidana: refTindakPidanaView(k.ref_tindak_pidana_id),

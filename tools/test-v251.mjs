@@ -17,7 +17,7 @@ const app = readFileSync('public/app.js', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('versi v2.54', app.includes("const APP_VERSION = 'v2.54';"));
+cek('versi v2.55', app.includes("const APP_VERSION = 'v2.55';"));
 cek('definisi v2.53 di arsip + aturan hidup AGENTS',
   /Definisi v2\.51/.test(arsip) && agents.includes('centroid luas'));
 cek('pin kecamatan + kelurahan dari centroid poligon, bukan getCenter kotak pembatas',
@@ -131,7 +131,7 @@ try {
   for (let i = 0; i < 40 && !halaman; i++) {
     try { halaman = await (await fetch(`http://127.0.0.1:${port}/`)).text(); } catch { await tidur(250); }
   }
-  cek('sandbox login tersaji kaki v2.54', halaman.includes('>v2.54<'), log.slice(-400));
+  cek('sandbox login tersaji kaki v2.55', halaman.includes('>v2.55<'), log.slice(-400));
 } finally { proc.kill(); }
 
 console.log(`\n${lulus} lulus, ${gagal} gagal`);

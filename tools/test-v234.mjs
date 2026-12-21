@@ -34,7 +34,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION = v2.41 tepat satu',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.54';"));
+  && app.includes("const APP_VERSION = 'v2.55';"));
 cek('definisi v2.34 di arsip sesudah v2.33',
   arsip.indexOf('## Definisi v2.34') > arsip.indexOf('## Definisi v2.33'));
 cek('aturan hidup: keenam Kasubsi + Kasi Anak (BKA)/Dewasa (BKD)',
