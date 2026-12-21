@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.52';
+const APP_VERSION = 'v2.54';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -2931,11 +2931,20 @@ function skeleton(n = 3, kartuOverlay = false, jenis = 'umum') {
   // loading klik menu (tampilkanLoadingMenu) supaya komposisi
   // kartu particle di atas + skeleton di bawahnya SATU sumber
   // dengan skeleton dashboard, seragam semua menu.
-  const logo = `<div class="card loading-logo${kartuOverlay ? ' menu-loading-kartu' : ''}" role="status" aria-label="Memuat">
+  // v2.53 — selama overlay loading sesudah login masih ada di
+  // dokumen (termasuk selagi memudar / failsafe membuka Beranda
+  // yang datanya belum tiba), skeleton TIDAK memasang kartu logo
+  // kedua: logo overlay yang memudar lalu logo skeleton yang
+  // muncul di Beranda itulah kedip logo yang dilaporkan Fayhsa.
+  // Siluet section tetap tampil; kartu logo hanya untuk loading
+  // menu biasa sesudah transisi masuk selesai.
+  const overlayMasukAdaV253 = !kartuOverlay && typeof document !== 'undefined'
+    && document.getElementById && document.getElementById('loadingOverlay');
+  const logo = overlayMasukAdaV253 ? '' : `<div class="card loading-logo${kartuOverlay ? ' menu-loading-kartu' : ''}" role="status" aria-label="Memuat">
     <div class="loading-logo-mark logo-brand-anim"><img src="logo-mark.svg" alt=""><span class="logo-shine" aria-hidden="true"></span></div>
     <div class="loading-logo-teks"><b>MONALISA</b><p>Memuat data…</p>
     <div class="loading-progress" aria-hidden="true"><span></span></div></div></div>`;
-  requestAnimationFrame(pasangParticleLogo);
+  if (!overlayMasukAdaV253) requestAnimationFrame(pasangParticleLogo); // v2.53 tanpa particle logo kedua selama transisi masuk
   // --- Bahan siluet section (semua memakai .skeleton yang sama) ---
   const garis = (w, h = 14, mb = 8) => `<div class="skeleton" style="height:${h}px;width:${w};margin-bottom:${mb}px"></div>`;
   const judul = (w = '38%') => garis(w, 20, 14);
@@ -3884,10 +3893,12 @@ function petaTooltipHTML(wil, tingkat) {
     <div class="peta-tt-hint">${tingkat === 'kecamatan' ? 'Klik untuk rincian per kelurahan' : 'Klik untuk rincian wilayah ini'}</div>
   </div>`;
 }
-const PETA_TT_OPSI = { direction: 'top', offset: [0, -40], opacity: 1, className: 'peta-tooltip-v250' };
+// v2.54 — tooltip ringkas dekat pin (offset mengikuti pin yang
+// dikecilkan) supaya tidak menutupi wilayah/pin lain.
+const PETA_TT_OPSI = { direction: 'top', offset: [0, -30], opacity: 1, className: 'peta-tooltip-v250' };
 function petaPin(wil, latlng, maks, tingkat, idx) {
   const t = Math.sqrt(Math.max(wil.aktif, 0) / Math.max(maks, 1));
-  const d = Math.round(34 + 18 * t); // diameter kepala pin 34-52px
+  const d = Math.round(24 + 10 * t); // v2.54 diameter kepala pin 24-34px (sebelumnya 34-52, kegedean menutupi peta)
   const bg = petaWarna(wil.aktif, maks);
   const fg = (bg === '#FBEFC7' || bg === '#F2D06B' || bg === '#E3A72F') ? '#0B1F3A' : '#FFFFFF';
   // v2.51 — ujung pin tepat di titik tengah wilayah: kepala pin
@@ -3897,7 +3908,7 @@ function petaPin(wil, latlng, maks, tingkat, idx) {
   const tinggi = Math.round(d / 2 + d / Math.SQRT2);
   const icon = L.divIcon({
     className: 'peta-pin-wrap',
-    html: `<div class="peta-pin" style="--pin-bg:${bg};--pin-fg:${fg};width:${d}px;height:${tinggi}px;animation-delay:${(idx || 0) * 70}ms"><span class="peta-pin-kepala" style="width:${d}px;height:${d}px"><b>${wil.aktif}</b></span></div>`,
+    html: `<div class="peta-pin" style="--pin-bg:${bg};--pin-fg:${fg};width:${d}px;height:${tinggi}px;animation-delay:${(idx || 0) * 70}ms"><span class="peta-pin-kepala" style="width:${d}px;height:${d}px"><b style="font-size:${String(wil.aktif).length >= 4 ? 9 : String(wil.aktif).length === 3 ? 10.5 : 12}px">${wil.aktif}</b></span></div>`,
     iconSize: [d, tinggi], iconAnchor: [d / 2, tinggi],
   });
   const m = L.marker(latlng, { icon, keyboard: true, riseOnHover: true,
@@ -11347,17 +11358,23 @@ function hideLoadingOverlay(paksa) {
     }, sisa);
     return;
   }
-  LOADING_HIDDEN = true;
+  // v2.53 — LOADING_HIDDEN tetap false selama fade berjalan dan
+  // baru true saat overlay benar-benar dibuang di bawah. Dulu
+  // bendera dibalik di awal fade, jadi navigasi/show apa pun di
+  // tengah fade mengira loading sudah selesai dan memasang
+  // overlay menu/skeleton berlogo kedua di atas Beranda yang
+  // baru terbuka — logo berkedip sesudah loading.
   const seqFadeV207 = ++LOADING_SEQ_V207; // v2.07
   if (LOADING_TUNDA) { clearTimeout(LOADING_TUNDA); LOADING_TUNDA = null; }
   if (LOADING_FAILSAFE) { clearTimeout(LOADING_FAILSAFE); LOADING_FAILSAFE = null; }
   try { berhentiPartikelLoading(); } catch (e) { /* v2.07 partikel gagal berhenti tidak menahan overlay */ }
   const ov = document.getElementById('loadingOverlay');
-  if (!ov) return;
+  if (!ov) { LOADING_HIDDEN = true; return; } // v2.53 overlay sudah tidak ada = transisi selesai, bendera tidak nyangkut
   try { if (ov.dataset) delete ov.dataset.sengaja; } catch (e) {}
   // v2.10 — overlay dibuang dari dokumen (bukan disembunyikan):
   // keadaan awal page (tanpa elemen loading) pulih persis.
   const buangOverlayV210 = () => {
+    LOADING_HIDDEN = true; // v2.53 transisi masuk selesai persis saat overlay dibuang
     ov.classList.add('hide', 'gone');
     try { ov.hidden = true; if (ov.style) ov.style.display = 'none'; } catch (e) {}
     if (ov.parentNode) ov.parentNode.removeChild(ov);
@@ -11368,7 +11385,7 @@ function hideLoadingOverlay(paksa) {
   // v2.07 — timer fade bertoken: bila overlay diputar lagi
   // dalam 650ms (login ulang cepat), fade lama tidak
   // membuang overlay baru di tengah jalan.
-  setTimeout(() => { if (LOADING_HIDDEN && seqFadeV207 === LOADING_SEQ_V207) buangOverlayV210(); }, 650);
+  setTimeout(() => { if (seqFadeV207 === LOADING_SEQ_V207) buangOverlayV210(); }, 700); // v2.53 sesudah transisi .65 dtk selesai, sekali buang
 }
 /* ---------- v1.90 — pan gedung login layout v8 ----------
    Persis preview v8: foto gedung (1374x656) full layar, sapuan

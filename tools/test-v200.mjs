@@ -40,7 +40,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.52';"));
+  && app.includes("const APP_VERSION = 'v2.54';"));
 cek('definisi v2.00 di AGENTS.md sesudah v1.99, sebelum Sebelum push, makna + enum tetap',
   agents.indexOf('## Definisi v2.00') > agents.indexOf('## Definisi v1.99')
   && agents.indexOf('## Definisi v2.00') < agents.indexOf('## Sebelum push')
@@ -217,7 +217,7 @@ try {
   cek('login admin sandbox', admin.ok);
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v2.03 + kedua label baru, nol istilah lama',
-    appSaji.includes("const APP_VERSION = 'v2.52';")
+    appSaji.includes("const APP_VERSION = 'v2.54';")
     && appSaji.includes(BARU) && appSaji.includes(BARU_AKTIF)
     && !/belum dibimbing/i.test(appSaji) && !/sedang dibimbing/i.test(appSaji)
     && !/sedang dalam pembimbingan/i.test(appSaji));

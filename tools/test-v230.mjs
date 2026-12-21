@@ -36,7 +36,7 @@ for (const f of ['public/app.js', 'server.js', 'lib/email-resend.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.30',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.52';"));
+  && app.includes("const APP_VERSION = 'v2.54';"));
 cek('definisi v2.30 di arsip sesudah v2.29, sebelum Sebelum push',
   arsip.indexOf('## Definisi v2.30') > arsip.indexOf('## Definisi v2.29')
   && arsip.indexOf('## Definisi v2.30') < arsip.indexOf('## Sebelum push'));

@@ -1,4 +1,4 @@
-// Uji v2.52 — warna hidup + tooltip bergantian saat peta diam.
+// Uji v2.53 — warna hidup + tooltip bergantian saat peta diam.
 // Fayhsa: warnanya yang menarik, tooltip muncul bergantian kalau
 // tidak disentuh/diam, munculnya yang menarik.
 // Jalankan: node tools/test-v252.mjs
@@ -19,13 +19,13 @@ const css = readFileSync('public/style.css', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('versi v2.52', app.includes("const APP_VERSION = 'v2.52';"));
-cek('definisi v2.52 di arsip + aturan hidup AGENTS',
+cek('versi v2.54', app.includes("const APP_VERSION = 'v2.54';"));
+cek('definisi v2.53 di arsip + aturan hidup AGENTS',
   /Definisi v2\.52/.test(arsip) && agents.includes('tooltip bergantian'));
 cek('skala warna hidup krem-emas-perunggu-navy 6 tingkat',
   app.includes("const PETA_WARNA = ['#FBEFC7', '#F2D06B', '#E3A72F', '#B96A1B', '#274E7D', '#0B1F3A'];")
   && app.includes('${PETA_WARNA.map(w =>'));
-cek('pin centroid v2.52 tetap, pin terkumpul untuk rotasi',
+cek('pin centroid v2.53 tetap, pin terkumpul untuk rotasi',
   app.includes('const tengah = petaCentroidPoligon(feats);')
   && app.includes("petaTambahPin(layer, kc, tengah, maks, 'kecamatan', i)")
   && app.includes("petaTambahPin(layer, kl, tengah, maks, 'kelurahan', i)"));
@@ -97,7 +97,7 @@ ctx.PETA.map = null;
 ctx.petaRotasiJadwal();
 cek('peta dibuang: rotasi tidak dijadwalkan', ctx.PETA.rotasi.timer === null);
 
-// Sandbox boot: kaki login v2.52.
+// Sandbox boot: kaki login v2.53.
 const sandbox = mkdtempSync(path.join(tmpdir(), 'monalisa-v252-'));
 for (const dir of ['public', 'db', 'lib']) if (existsSync(dir)) cpSync(dir, path.join(sandbox, dir), { recursive: true });
 for (const f of ['server.js', 'package.json']) cpSync(f, path.join(sandbox, f));
@@ -118,7 +118,7 @@ try {
   for (let i = 0; i < 40 && !halaman; i++) {
     try { halaman = await (await fetch(`http://127.0.0.1:${port}/`)).text(); } catch { await tidur(250); }
   }
-  cek('sandbox login tersaji kaki v2.52', halaman.includes('>v2.52<'), log.slice(-400));
+  cek('sandbox login tersaji kaki v2.54', halaman.includes('>v2.54<'), log.slice(-400));
 } finally { proc.kill(); }
 
 console.log(`\n${lulus} lulus, ${gagal} gagal`);

@@ -1,4 +1,4 @@
-// Uji v2.52 — pin Peta Sebaran di titik tengah area (centroid poligon).
+// Uji v2.53 — pin Peta Sebaran di titik tengah area (centroid poligon).
 // Fayhsa: pin point tidak di tengah area (sebelumnya tengah kotak
 // pembatas). Jalankan: node tools/test-v251.mjs
 import { readFileSync, mkdtempSync, cpSync, mkdirSync, symlinkSync, existsSync } from 'node:fs';
@@ -17,8 +17,8 @@ const app = readFileSync('public/app.js', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('versi v2.52', app.includes("const APP_VERSION = 'v2.52';"));
-cek('definisi v2.52 di arsip + aturan hidup AGENTS',
+cek('versi v2.54', app.includes("const APP_VERSION = 'v2.54';"));
+cek('definisi v2.53 di arsip + aturan hidup AGENTS',
   /Definisi v2\.51/.test(arsip) && agents.includes('centroid luas'));
 cek('pin kecamatan + kelurahan dari centroid poligon, bukan getCenter kotak pembatas',
   app.includes('const tengah = petaCentroidPoligon(feats);')
@@ -110,7 +110,7 @@ cek('ujung pin tepat di titik tengahnya (jangkar = ujung tetes)',
   && pin.o.icon.iconSize[1] === Math.round(d / 2 + d / Math.SQRT2),
   JSON.stringify(pin.o.icon));
 
-// Sandbox boot: kaki login v2.52.
+// Sandbox boot: kaki login v2.53.
 const sandbox = mkdtempSync(path.join(tmpdir(), 'monalisa-v251-'));
 for (const dir of ['public', 'db', 'lib']) if (existsSync(dir)) cpSync(dir, path.join(sandbox, dir), { recursive: true });
 for (const f of ['server.js', 'package.json']) cpSync(f, path.join(sandbox, f));
@@ -131,7 +131,7 @@ try {
   for (let i = 0; i < 40 && !halaman; i++) {
     try { halaman = await (await fetch(`http://127.0.0.1:${port}/`)).text(); } catch { await tidur(250); }
   }
-  cek('sandbox login tersaji kaki v2.52', halaman.includes('>v2.52<'), log.slice(-400));
+  cek('sandbox login tersaji kaki v2.54', halaman.includes('>v2.54<'), log.slice(-400));
 } finally { proc.kill(); }
 
 console.log(`\n${lulus} lulus, ${gagal} gagal`);

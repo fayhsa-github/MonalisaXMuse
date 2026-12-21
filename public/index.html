@@ -5,6 +5,7 @@
 <!-- v2.45 logo overlay loading sesudah login dimuat lebih dulu selagi form login tampil, supaya overlay tidak pernah tampil tanpa logo (kedip logo muncul belakangan) -->
 <link rel="preload" as="image" href="logo-mark-putih.svg">
 <link rel="preload" as="image" href="logo-mark.svg">
+<link rel="preload" as="image" href="logo-mark-light.svg"><!-- v2.53 logo sidebar siap sebelum Beranda terbuka, tidak berkedip muncul belakangan -->
 <script>/* v1.88 — tema awal sebelum CSS dimuat (tanpa kedip salah tema):
    pilihan tersimpan menang; belum pernah memilih = ikut sistem. */
 (function(){var t=null;try{t=localStorage.getItem('monalisa-tema');}catch(e){}
@@ -233,7 +234,7 @@ bersihkan();
   <div id="sideScrim" class="side-scrim hidden" onclick="toggleSidebar(false)"></div>
   <aside id="sidebar" class="sidebar">
     <div class="side-brand">
-      <div class="brand-logo"><img src="logo-mark-light.svg" alt="Logo MONALISA"></div>
+      <div class="brand-logo"><img src="logo-mark-light.svg" alt="Logo MONALISA" fetchpriority="high" decoding="sync"></div>
       <div><h1>MONALISA</h1><small>{{INSTANSI_NAMA_SINGKAT}}</small></div>
     </div>
     <nav id="nav" class="side-nav" aria-label="Navigasi utama"></nav>

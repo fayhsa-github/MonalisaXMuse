@@ -8088,6 +8088,33 @@ saat layer diganti/peta dihancurkan. Reduced-motion: tanpa rotasi
 otomatis dan animasi tooltip mati. Pin tetap centroid v2.51, isi
 tooltip agregat wilayah saja. Uji test-v252.
 
+## Definisi v2.53 — Tanpa kedip logo sesudah loading
+Fayhsa 20 Des 2026: masih ada blink logo loading pas masuk
+dashboard setelah loading. Akarnya dua: (1) LOADING_HIDDEN dibalik
+true di awal fade overlay, jadi show/navigasi di tengah fade
+mengira loading selesai dan bisa memasang overlay menu/skeleton
+berlogo kedua; (2) bila failsafe 5 dtk membuka Beranda yang
+datanya belum tiba, skeleton Beranda memasang kartu logo loading
+kedua persis sesudah logo overlay memudar. Perbaikan: bendera
+tetap false sampai overlay benar-benar dibuang (700ms sesudah
+fade .65 dtk, sekali buang bertoken); skeleton tanpa kartu
+logo/particle selama elemen overlay sesudah login masih ada di
+dokumen; animasi logo/teks/bilah/sapuan overlay dibekukan selagi
+fade; logo sidebar logo-mark-light.svg di-preload +
+fetchpriority tinggi. Minimum 3,4 dtk, failsafe, satu overlay,
+satu form login, dan Beranda ditunggu di balik overlay (v2.45/
+v2.46) tidak berubah. Uji test-v253.
+
+## Definisi v2.54 — Pin + tooltip Peta Sebaran dikecilkan
+Fayhsa 20 Des 2026: pin point dan tooltip kegedean, petanya
+ketutupan tooltip. Kepala pin 34-52px menjadi 24-34px (angka pin
+font mengikuti jumlah digit agar muat), denyut/hover/pin aktif
+rotasi diperkecil proporsional; tooltip min 196/maks 248px menjadi
+ringkas 168px (maks 184px/62vw di HP) dengan padding/font diperkecil
+tetap terbaca, offset tooltip mengikuti pin kecil. Isi tooltip
+agregat, rotasi saat diam, warna hidup, dan centroid v2.51 tidak
+berubah. Uji test-v254.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

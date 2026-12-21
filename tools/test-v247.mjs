@@ -19,7 +19,7 @@ const server = readFileSync('server.js', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('versi v2.48', app.includes("const APP_VERSION = 'v2.52';"));
+cek('versi v2.48', app.includes("const APP_VERSION = 'v2.54';"));
 cek('definisi v2.47 di arsip + aturan hidup AGENTS',
   /Definisi v2\.47/.test(arsip) && agents.includes('Login Username atau NIP'));
 cek('label field Username / NIP', html.includes('<label for="lgUser">Username / NIP'));
@@ -70,7 +70,7 @@ try {
     await tidur(200);
   }
   cek('sandbox login tersaji label Username / NIP + kaki v2.48',
-    halaman.includes('Username / NIP') && halaman.includes('>v2.52<'), log.slice(-400));
+    halaman.includes('Username / NIP') && halaman.includes('>v2.54<'), log.slice(-400));
   const admin = await login('admin', 'admin123');
   cek('Admin TU login pakai Username (tanpa NIP)',
     admin.status === 200 && admin.body.user && admin.body.user.peran === 'ADMIN_TU',

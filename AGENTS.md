@@ -753,6 +753,16 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   (tidak pernah menahan aplikasi). Latar html mengikuti
   tema aplikasi. Aturan loading awal dihapus, minimum 3,4
   dtk, dan skeleton hilang saat data tampil tetap berlaku.
+- **Tanpa kedip logo sesudah loading (v2.53, Fayhsa: masih ada
+  blink logo loading pas masuk dashboard setelah loading)**:
+  selama overlay sesudah login masih ada di dokumen (termasuk
+  selagi memudar dan bila failsafe membuka Beranda yang datanya
+  belum tiba), skeleton tidak memasang kartu logo/particle
+  kedua dan overlay menu tidak dipasang — `LOADING_HIDDEN`
+  tetap false sampai overlay benar-benar dibuang, bukan dibalik
+  di awal fade. Animasi logo/teks/bilah overlay dibekukan
+  selagi fade .65 dtk, overlay dibuang sekali sesudahnya
+  membuka Beranda yang sudah diam. Logo sidebar di-preload.
 - **Satu form login, masuk halus (v2.46, Fayhsa: form seperti
   muncul dua kali + buat yang halus)**: tepat satu #loginView/
   kartu/#formLogin/tombol Masuk sejak cat pertama — duplikat
@@ -790,7 +800,10 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   bergantian satu per satu tiap 3,2 detik dengan animasi masuk
   memantul halus + pin aktif membesar berpendar emas, berhenti
   seketika saat pengguna menyentuh/menggeser/hover dan lanjut lagi
-  sesudah diam; reduced-motion tanpa rotasi otomatis.
+  sesudah diam; reduced-motion tanpa rotasi otomatis. Pin dan
+  tooltip ringkas (v2.54, Fayhsa: kegedean, peta ketutupan): kepala
+  pin 24-34px, tooltip +-168px (HP maks 62vw), angka pin mengikuti
+  jumlah digit — tidak menutupi wilayah/pin lain.
 - **Skeleton tidak abadi (v2.48, Fayhsa: skeleton Data
   Perbaikan di atas "Baris impor manual" jalan terus saat
   pertama dimuat)**: skeleton hanya untuk data yang benar-benar

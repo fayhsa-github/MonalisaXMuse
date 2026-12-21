@@ -1,4 +1,4 @@
-// Uji v2.52 — pin point + tooltip Peta Sebaran menarik.
+// Uji v2.53 — pin point + tooltip Peta Sebaran menarik.
 // Fayhsa: pin point + tooltip, animasi/warna/font menarik.
 // Jalankan: node tools/test-v250.mjs
 import { readFileSync, mkdtempSync, cpSync, mkdirSync, symlinkSync, existsSync } from 'node:fs';
@@ -18,8 +18,8 @@ const css = readFileSync('public/style.css', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('versi v2.52', app.includes("const APP_VERSION = 'v2.52';"));
-cek('definisi v2.52 di arsip + aturan hidup AGENTS',
+cek('versi v2.54', app.includes("const APP_VERSION = 'v2.54';"));
+cek('definisi v2.53 di arsip + aturan hidup AGENTS',
   /Definisi v2\.50/.test(arsip) && agents.includes('Peta Sebaran pin point + tooltip'));
 cek('pin dipakai di poligon kecamatan + kelurahan + fallback',
   app.includes("petaTambahPin(layer, kc, tengah, maks, 'kecamatan', i)")
@@ -75,7 +75,7 @@ cek('pin kecil lebih kecil dari pin besar',
   pinKecil.o.icon.iconSize[0] < pin.o.icon.iconSize[0],
   `${pinKecil.o.icon.iconSize} vs ${pin.o.icon.iconSize}`);
 
-// Sandbox boot: kaki login v2.52.
+// Sandbox boot: kaki login v2.53.
 const sandbox = mkdtempSync(path.join(tmpdir(), 'monalisa-v250-'));
 for (const d of ['public', 'db', 'lib']) if (existsSync(d)) cpSync(d, path.join(sandbox, d), { recursive: true });
 for (const f of ['server.js', 'package.json']) cpSync(f, path.join(sandbox, f));
@@ -96,7 +96,7 @@ try {
   for (let i = 0; i < 40 && !halaman; i++) {
     try { halaman = await (await fetch(`http://127.0.0.1:${port}/`)).text(); } catch { await tidur(250); }
   }
-  cek('sandbox login tersaji kaki v2.52', halaman.includes('>v2.52<'), log.slice(-400));
+  cek('sandbox login tersaji kaki v2.54', halaman.includes('>v2.54<'), log.slice(-400));
 } finally { proc.kill(); }
 
 console.log(`\n${lulus} lulus, ${gagal} gagal`);
