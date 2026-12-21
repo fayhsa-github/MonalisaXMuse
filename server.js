@@ -22308,6 +22308,10 @@ try {
     if (!cols.includes('jenis_id')) db.exec(`ALTER TABLE ${tabel} ADD COLUMN jenis_id INTEGER`);
     if (!cols.includes('jenis_nama')) db.exec(`ALTER TABLE ${tabel} ADD COLUMN jenis_nama TEXT`);
   }
+  // v2.56: tingkat keamanan Surat Keluar tersimpan di catatan buku
+  // (SR/R/T/B); nomor lama tidak diubah, kolom lama kosong jujur.
+  const colsKeluar = db.prepare(`PRAGMA table_info(buku_surat_keluar)`).all().map(c => c.name);
+  if (!colsKeluar.includes('tingkat_keamanan')) db.exec(`ALTER TABLE buku_surat_keluar ADD COLUMN tingkat_keamanan TEXT`);
 } catch (e) { console.log('v2.41 seed jenis surat dilewati:', e.message); }
 
 function adalahOperatorPersuratan(user) {
@@ -22388,10 +22392,30 @@ function urutBerikutnyaV237(tabel, jenis, tahun) {
         WHERE jenis_id=?`).get(jenis.id);
   return Number(r.m) + 1;
 }
-function nomorPersuratanV237(jenis, urut, tahun) {
-  // WP.10.PAS.8/<kode jenis>/XXX[/tahun] — Litmas ber-tahun,
-  // Surat Perintah tanpa tahun (format persis Fayhsa).
-  return `${INSTANSI.kode_surat}/${jenis.kode}/${urut}`
+const TINGKAT_KEAMANAN_V256 = {
+  SR: 'Sangat Rahasia', R: 'Rahasia', T: 'Terbatas', B: 'Biasa',
+};
+// v2.56 (keputusan Fayhsa): tingkat keamanan Surat Keluar dipilih
+// operator SR/R/T/B. Bawaan T (Terbatas) untuk klasifikasi
+// klien/Litmas (PK.07.01 dst, kode PK.), klasifikasi lain bawaan
+// B (Biasa) — operator tetap bisa mengubah pilihannya. Pilihan
+// tidak dikenal ditolak (null), tidak dikarang.
+function tingkatKeamananV256(jenis, pilihan) {
+  if (!jenis || jenis.buku !== 'KELUAR') return null;
+  const p = String(pilihan || '').trim().toUpperCase();
+  if (p) return Object.prototype.hasOwnProperty.call(TINGKAT_KEAMANAN_V256, p) ? p : null;
+  return String(jenis.kode || '').startsWith('PK.') ? 'T' : 'B';
+}
+function nomorPersuratanV237(jenis, urut, tahun, tingkat) {
+  // Surat Keluar WP.10.PAS.8/<SR|R|T|B>/<kode klasifikasi>/XXX/tahun
+  // (contoh WP.10.PAS.8/T/PK.07.01/1212/2026). Surat Perintah tetap
+  // WP.10.PAS.8/<kode>/XXX tanpa huruf keamanan dan tanpa tahun.
+  // Nomor lama yang sudah terbit tidak diubah; urutan per
+  // klasifikasi+buku (+tahun surat keluar) tidak lompat/dobel —
+  // tingkat keamanan tidak memisahkan antrean urutan.
+  const keamanan = jenis.buku === 'KELUAR'
+    ? '/' + (tingkatKeamananV256(jenis, tingkat) || 'T') : '';
+  return `${INSTANSI.kode_surat}${keamanan}/${jenis.kode}/${urut}`
     + (jenis.ber_tahun ? `/${tahun}` : '');
 }
 function buatNotifikasiSistemV237(userId, jenis, judul, isi, refTabel, refId) {
@@ -22405,6 +22429,8 @@ function barisBukuKeluarV237(r) {
     jenis_id: r.jenis_id, jenis_nama: r.jenis_nama, klasifikasi: r.klasifikasi, tanggal_surat: r.tanggal_surat,
     tanggal_dicatat: r.tanggal_dicatat, perihal: r.perihal, tujuan: r.tujuan,
     pic_id: r.pic_id, pic_nama: r.pic_nama, status: r.status, sumber: r.sumber,
+    tingkat_keamanan: r.tingkat_keamanan || null,
+    tingkat_keamanan_label: TINGKAT_KEAMANAN_V256[r.tingkat_keamanan] || null,
     litmas_id: r.litmas_id, alasan_batal: r.alasan_batal };
 }
 function barisBukuPerintahV237(r) {
@@ -22446,16 +22472,18 @@ app.post('/api/surat-keluar', requireAuth, gerbangBukuSuratKeluar('buat'), (req,
   const tujuan = String(b.tujuan || '').trim() || null;
   if (!jenis) return res.status(400).json({ error: 'Klasifikasi surat tidak dikenal atau tidak aktif' });
   if (!perihal) return res.status(400).json({ error: 'Perihal wajib diisi' });
+  const tingkat = tingkatKeamananV256(jenis, b.tingkat_keamanan);
+  if (!tingkat) return res.status(400).json({ error: 'Tingkat keamanan tidak dikenal (SR Sangat Rahasia, R Rahasia, T Terbatas, B Biasa)' });
   const tahun = Number(tanggalSurat.slice(0, 4));
   const catatan = jalankanTransaksi(() => {
     const urut = urutBerikutnyaV237('buku_surat_keluar', jenis, tahun);
-    const nomor = nomorPersuratanV237(jenis, urut, tahun);
+    const nomor = nomorPersuratanV237(jenis, urut, tahun, tingkat);
     const info = db.prepare(`INSERT INTO buku_surat_keluar
       (tahun, urut, nomor, jenis_id, jenis_nama, klasifikasi, tanggal_surat, perihal, tujuan,
-       pic_id, pic_nama, sumber, dicatat_oleh)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,'OPERATOR',?)`)
+       pic_id, pic_nama, sumber, dicatat_oleh, tingkat_keamanan)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,'OPERATOR',?,?)`)
       .run(tahun, urut, nomor, jenis.id, jenis.nama, jenis.kode, tanggalSurat, perihal, tujuan,
-        sid(req.user.id), req.user.nama, sid(req.user.id));
+        sid(req.user.id), req.user.nama, sid(req.user.id), tingkat);
     return db.prepare('SELECT * FROM buku_surat_keluar WHERE id=?').get(info.lastInsertRowid);
   });
   res.json({ ok: true, nomor: catatan.nomor, catatan: barisBukuKeluarV237(catatan) });
@@ -22540,16 +22568,18 @@ app.post('/api/permintaan-nomor/:id/keluarkan', requireAuth, gerbangBukuSuratKel
   const perihal = String(b.perihal || '').trim()
     || ('Laporan Penelitian Kemasyarakatan' + (litmas && litmas.jenis_litmas ? ' ' + litmas.jenis_litmas : ''));
   const tujuan = String(b.tujuan || '').trim() || null;
+  const tingkat = tingkatKeamananV256(jenis, b.tingkat_keamanan);
+  if (!tingkat) return res.status(400).json({ error: 'Tingkat keamanan tidak dikenal (SR Sangat Rahasia, R Rahasia, T Terbatas, B Biasa)' });
   const tahun = Number(tanggalSurat.slice(0, 4));
   const hasil = jalankanTransaksi(() => {
     const urut = urutBerikutnyaV237('buku_surat_keluar', jenis, tahun);
-    const nomor = nomorPersuratanV237(jenis, urut, tahun);
+    const nomor = nomorPersuratanV237(jenis, urut, tahun, tingkat);
     const info = db.prepare(`INSERT INTO buku_surat_keluar
       (tahun, urut, nomor, jenis_id, jenis_nama, klasifikasi, tanggal_surat, perihal, tujuan,
-       pic_id, pic_nama, sumber, permintaan_id, litmas_id, dicatat_oleh)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,'PERMINTAAN_PK',?,?,?)`)
+       pic_id, pic_nama, sumber, permintaan_id, litmas_id, dicatat_oleh, tingkat_keamanan)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,'PERMINTAAN_PK',?,?,?,?)`)
       .run(tahun, urut, nomor, jenis.id, jenis.nama, jenis.kode, tanggalSurat, perihal, tujuan,
-        sid(p.pk_id), pk ? pk.nama : null, sid(p.id), p.litmas_id, sid(req.user.id));
+        sid(p.pk_id), pk ? pk.nama : null, sid(p.id), p.litmas_id, sid(req.user.id), tingkat);
     db.prepare(`UPDATE permintaan_nomor_surat SET status='SELESAI', buku_id=?,
         nomor=?, dikeluarkan_oleh=?, dikeluarkan_pada=datetime('now','localtime')
       WHERE id=?`).run(info.lastInsertRowid, nomor, sid(req.user.id), sid(p.id));

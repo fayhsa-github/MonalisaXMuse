@@ -395,6 +395,19 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   baris; kode salah sisa seed lama dinonaktifkan, kode buatan
   Admin tidak disentuh. Jenis Surat tetap Surat Perintah /
   Surat Keluar, terpisah dari Klasifikasi.
+- **Tingkat keamanan Surat Keluar (v2.56, keputusan Fayhsa)**:
+  huruf tingkat keamanan khusus Surat Keluar, dipilih operator:
+  SR Sangat Rahasia, R Rahasia, T Terbatas, B Biasa. Format
+  `WP.10.PAS.8/<SR|R|T|B>/<kode klasifikasi>/XXX/tahun`
+  (contoh `WP.10.PAS.8/T/PK.07.01/1212/2026`). Bawaan T untuk
+  klasifikasi klien/Litmas (PK.07.01 dst, kode PK.), B untuk
+  klasifikasi lain; pilihan tampil di form Pencatatan Surat
+  Keluar dan antrean permohonan nomor, tersimpan di catatan
+  buku (`tingkat_keamanan`), pilihan tidak dikenal ditolak.
+  Tingkat tidak memisahkan antrean urutan (tetap per
+  klasifikasi+buku+tahun, tidak lompat/dobel), nomor lama yang
+  sudah terbit tidak diubah. Surat Perintah tetap
+  `WP.10.PAS.8/<kode>/XXX` tanpa huruf keamanan dan tanpa tahun.
 - **Beranda PK tanpa Alur Proses Bisnis (v2.20)**: kartu
   "Alur Proses Bisnis — Pipeline Monitoring" tidak ditampilkan
   di dashboard user PK (peran persis `PK`, definisi dashboard

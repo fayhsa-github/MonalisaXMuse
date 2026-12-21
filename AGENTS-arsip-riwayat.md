@@ -8125,6 +8125,20 @@ konsisten (128px), teks panjang overflow-wrap break-word tanpa patah
 tengah nomor putusan/alamat, HP <=420px satu kolom, gelap/terang token
 tema. Hak akses tidak berubah. Uji test-v255.
 
+## Definisi v2.56 — Tingkat keamanan Surat Keluar SR/R/T/B
+Fayhsa 21 Des 2026: huruf T (Terbatas) khusus surat keluar, lalu
+diputuskan tingkat keamanan Surat Keluar bisa dipilih operator:
+SR Sangat Rahasia, R Rahasia, T Terbatas, B Biasa. Format
+WP.10.PAS.8/<SR|R|T|B>/<kode klasifikasi>/XXX/tahun (contoh
+WP.10.PAS.8/T/PK.07.01/1212/2026). Bawaan T untuk klasifikasi
+klien/Litmas (PK.07.01 dst), B klasifikasi lain; pilihan di form
+Pencatatan Surat Keluar (mengikuti klasifikasi terpilih) dan
+antrean permohonan nomor (bawaan T), tersimpan tingkat_keamanan
+di catatan buku + tampil di tabel register, pilihan tidak
+dikenal ditolak server. Tingkat tidak memisahkan antrean urutan,
+nomor lama tidak diubah. Surat Perintah tetap tanpa huruf
+keamanan dan tanpa tahun. Uji test-v256.
+
 ## Sebelum push perubahan skema/migrasi
 Uji dulu jalur upgrade database LAMA (bukan cuma database fresh): salin `data/monalisa.db`
 versi lama, jalankan server, pastikan migrasi sukses dan data lama utuh. Pelajaran dari

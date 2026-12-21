@@ -30,7 +30,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION = v2.41 tepat satu',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.55';"));
+  && app.includes("const APP_VERSION = 'v2.56';"));
 cek('definisi v2.37 di arsip sesudah v2.36',
   arsip.indexOf('## Definisi v2.37') > arsip.indexOf('## Definisi v2.36'));
 cek('aturan hidup Operator Persuratan v2.37',
@@ -198,13 +198,13 @@ try {
   // Catat langsung: format + urutan tanpa lompat + batal.
   const catat1 = await api(sv.base, op.cookie, 'POST', '/api/surat-keluar',
     { perihal: 'Surat pembimbingan uji', tujuan: 'Instansi Uji' });
-  cek('catat langsung: nomor format WP.10.PAS.8/PK.07.01/1/tahun',
-    catat1.ok && catat1.json.nomor === 'WP.10.PAS.8/PK.07.01/1/' + tahun,
+  cek('catat langsung: nomor format WP.10.PAS.8/T/PK.07.01/1/tahun',
+    catat1.ok && catat1.json.nomor === 'WP.10.PAS.8/T/PK.07.01/1/' + tahun,
     JSON.stringify(catat1.json));
   const catat2 = await api(sv.base, op.cookie, 'POST', '/api/surat-keluar',
     { klasifikasi: 'PK.07.01', perihal: 'Laporan Litmas uji' });
   cek('urutan lanjut 2 (satu antrean per buku)',
-    catat2.json.nomor === 'WP.10.PAS.8/PK.07.01/2/' + tahun, catat2.json.nomor);
+    catat2.json.nomor === 'WP.10.PAS.8/T/PK.07.01/2/' + tahun, catat2.json.nomor);
   const batal = await api(sv.base, op.cookie, 'POST',
     '/api/surat-keluar/' + catat2.json.catatan.id + '/batal', { alasan: 'Salah catat uji' });
   cek('nomor batal tetap tercatat BATAL',
@@ -212,7 +212,7 @@ try {
   const catat3 = await api(sv.base, op.cookie, 'POST', '/api/surat-keluar',
     { perihal: 'Surat sesudah batal uji' });
   cek('sesudah batal urutan lanjut 3, tidak lompat/tidak pakai ulang',
-    catat3.json.nomor === 'WP.10.PAS.8/PK.07.01/3/' + tahun, catat3.json.nomor);
+    catat3.json.nomor === 'WP.10.PAS.8/T/PK.07.01/3/' + tahun, catat3.json.nomor);
   cek('jenis tidak dikenal ditolak',
     (await api(sv.base, op.cookie, 'POST', '/api/surat-keluar',
       { jenis_id: 99999, perihal: 'Uji' })).status === 400);
@@ -276,7 +276,7 @@ try {
   const keluar = await api(sv.base, op.cookie, 'POST',
     '/api/permintaan-nomor/' + minta.json.permintaan.id + '/keluarkan', {});
   cek('operator keluarkan nomor: urut lanjut 14 format PK.07.01',
-    keluar.ok && keluar.json.nomor === 'WP.10.PAS.8/PK.07.01/14/' + tahun,
+    keluar.ok && keluar.json.nomor === 'WP.10.PAS.8/T/PK.07.01/14/' + tahun,
     JSON.stringify(keluar.json));
   const keluarLagi = await api(sv.base, op.cookie, 'POST',
     '/api/permintaan-nomor/' + minta.json.permintaan.id + '/keluarkan', {});
@@ -285,7 +285,7 @@ try {
   const notif = await api(sv.base, pk.cookie, 'GET', '/api/notifikasi');
   cek('notifikasi di sistem ke PK berisi nomor',
     notif.json.belum_dibaca === 1
-    && notif.json.rows[0].isi.includes('WP.10.PAS.8/PK.07.01/14/' + tahun),
+    && notif.json.rows[0].isi.includes('WP.10.PAS.8/T/PK.07.01/14/' + tahun),
     JSON.stringify(notif.json));
   const notifLain = await api(sv.base, pkLain.cookie, 'GET', '/api/notifikasi');
   cek('notifikasi PK lain kosong', notifLain.json.belum_dibaca === 0);
@@ -295,7 +295,7 @@ try {
   cek('nomor menempel di tugas Litmas PK (pengiriman_srikandi)',
     !!barisTugas && barisTugas.pelaksanaan
     && barisTugas.pelaksanaan.pengiriman_srikandi
-    && barisTugas.pelaksanaan.pengiriman_srikandi.nomor_surat_keluar === 'WP.10.PAS.8/PK.07.01/14/' + tahun
+    && barisTugas.pelaksanaan.pengiriman_srikandi.nomor_surat_keluar === 'WP.10.PAS.8/T/PK.07.01/14/' + tahun
     && barisTugas.pelaksanaan.pengiriman_srikandi.permintaan_nomor.status === 'SELESAI',
     JSON.stringify(barisTugas && barisTugas.pelaksanaan && barisTugas.pelaksanaan.pengiriman_srikandi));
 
@@ -356,8 +356,8 @@ try {
     !!jenisPengawasan.json.jenis, JSON.stringify(cariPengawasan.json).slice(0, 200));
   const catatPengawasan = await api(sv.base, op.cookie, 'POST', '/api/surat-keluar',
     { jenis_id: jenisPengawasan.json.jenis.id, perihal: 'Surat pengawasan uji' });
-  cek('jenis baru urutan sendiri mulai 1: WP.10.PAS.8/PK.07.04/1/tahun',
-    catatPengawasan.json.nomor === 'WP.10.PAS.8/PK.07.04/1/' + tahun
+  cek('jenis baru urutan sendiri mulai 1: WP.10.PAS.8/T/PK.07.04/1/tahun',
+    catatPengawasan.json.nomor === 'WP.10.PAS.8/T/PK.07.04/1/' + tahun
     && /Pengawasan/.test(catatPengawasan.json.catatan.jenis_nama),
     JSON.stringify(catatPengawasan.json));
   // v2.39: PK.07.03 buku PERINTAH sudah ter-seed dari klasifikasi PDF.
@@ -399,7 +399,7 @@ try {
   const catatKu = await api(sv.base, op.cookie, 'POST', '/api/surat-keluar',
     { jenis_id: ku.id, perihal: 'UJI KEUANGAN', tujuan: 'UJI', tanggal_surat: tahun + '-01-15' });
   cek('klasifikasi: nomor surat keluar memakai kode terpilih KU.01.02',
-    catatKu.ok && catatKu.json.nomor === 'WP.10.PAS.8/KU.01.02/1/' + tahun,
+    catatKu.ok && catatKu.json.nomor === 'WP.10.PAS.8/B/KU.01.02/1/' + tahun,
     catatKu.json.nomor);
 
   const audit = await api(sv.base, admin.cookie, 'GET', '/api/audit-log?modul=Persuratan');

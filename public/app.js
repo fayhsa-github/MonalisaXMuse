@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.55';
+const APP_VERSION = 'v2.56';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -6270,7 +6270,22 @@ function persuratanJenisOptions(daftar) {
     return '<option value="" disabled selected>Klasifikasi belum tersedia — hubungi Admin TU</option>';
   }
   return aktif.map(j =>
-    `<option value="${j.id}"${j.kode === 'PK.07.01' ? ' selected' : ''}>${esc(j.label || ((j.kode || '') + ' — ' + (j.nama || j.kode || '')))}</option>`).join('');
+    `<option value="${j.id}" data-kode="${esc(j.kode || '')}"${j.kode === 'PK.07.01' ? ' selected' : ''}>${esc(j.label || ((j.kode || '') + ' — ' + (j.nama || j.kode || '')))}</option>`).join('');
+}
+// v2.56: tingkat keamanan Surat Keluar dipilih operator —
+// SR Sangat Rahasia, R Rahasia, T Terbatas, B Biasa. Bawaan T
+// untuk klasifikasi klien/Litmas (PK.07.01 dst), B untuk lainnya.
+function persuratanTingkatOptions(terpilih) {
+  const daftar = [['SR', 'SR — Sangat Rahasia'], ['R', 'R — Rahasia'],
+    ['T', 'T — Terbatas'], ['B', 'B — Biasa']];
+  return daftar.map(([kode, label]) =>
+    `<option value="${kode}"${kode === (terpilih || 'T') ? ' selected' : ''}>${label}</option>`).join('');
+}
+function persuratanJenisKeluarBerubah(sel) {
+  const opt = sel && sel.selectedOptions && sel.selectedOptions[0];
+  const kode = (opt && opt.dataset && opt.dataset.kode) || '';
+  const tingkat = document.getElementById('skTingkat');
+  if (tingkat) tingkat.value = kode.startsWith('PK.') ? 'T' : 'B';
 }
 async function renderSuratKeluar(v) {
   let d;
@@ -6283,22 +6298,24 @@ async function renderSuratKeluar(v) {
       <p class="muted small" style="margin:0">Permohonan nomor Surat Keluar dari Pembimbing Kemasyarakatan sesudah Sidang TPP selesai. Terbitkan nomor — Pembimbing Kemasyarakatan menerima pemberitahuan melalui sistem dan nomor tercantum pada tugasnya.</p></div>
       ${antrean.length ? `<span class="badge warn">${antrean.length} menunggu</span>` : ''}</div>
     ${antrean.length ? `<div class="table-wrap"><table>
-      <thead><tr><th>PK</th><th>Klien / Litmas</th><th>Tanggal Permohonan</th><th>Aksi</th></tr></thead>
+      <thead><tr><th>PK</th><th>Klien / Litmas</th><th>Tanggal Permohonan</th><th>Tingkat Keamanan</th><th>Aksi</th></tr></thead>
       <tbody>${antrean.map(p => `<tr>
         <td><b>${esc(p.pk_nama || '-')}</b></td>
         <td>${esc(p.klien_nama || '-')}${p.litmas_no ? `<br><span class="muted small">Litmas ${esc(p.litmas_no)}${p.jenis_litmas ? ' • ' + esc(p.jenis_litmas) : ''}</span>` : ''}</td>
         <td>${esc(String(p.diminta_pada || '').slice(0, 16))}</td>
+        <td><select id="antreanTingkat-${p.id}" aria-label="Tingkat Keamanan">${persuratanTingkatOptions('T')}</select></td>
         <td><button class="gold sm" onclick="persuratanKeluarkanNomor(${p.id})">Terbitkan Nomor</button></td>
       </tr>`).join('')}</tbody></table></div>`
       : emptyState('✉️', 'Antrean kosong', 'Belum ada permohonan nomor Surat Keluar dari Pembimbing Kemasyarakatan.')}
   </div>
   <div class="card anim-in-1" style="margin-top:14px">
     <div class="card-head"><div><h2>Pencatatan Surat Keluar</h2>
-      <p class="muted small" style="margin:0">Nomor ditentukan oleh sistem secara berurutan tanpa terlewat dan tidak diketik secara manual. Penulisan nomor: WP.10.PAS.8/PK.07.01/nomor urut/tahun.</p></div></div>
+      <p class="muted small" style="margin:0">Nomor ditentukan oleh sistem secara berurutan tanpa terlewat dan tidak diketik secara manual. Penulisan nomor: WP.10.PAS.8/tingkat keamanan/kode klasifikasi/nomor urut/tahun — tingkat keamanan dipilih operator: SR Sangat Rahasia, R Rahasia, T Terbatas, B Biasa (bawaan T untuk klasifikasi klien/Penelitian Kemasyarakatan), khusus Surat Keluar.</p></div></div>
     <div class="form-grid">
       <div><label>Klasifikasi — cari kode, nama, atau bidang</label>
         <input id="skJenisCari" placeholder="Contoh: keuangan, KU.01, kepegawaian, umum…" oninput="persuratanSaringJenis(this.value)">
-        <select id="skJenis" style="margin-top:6px">${persuratanJenisOptions(d.jenis)}</select></div>
+        <select id="skJenis" style="margin-top:6px" onchange="persuratanJenisKeluarBerubah(this)">${persuratanJenisOptions(d.jenis)}</select></div>
+      <div><label>Tingkat Keamanan</label><select id="skTingkat">${persuratanTingkatOptions('T')}</select></div>
       <div><label>Tanggal Surat</label><input id="skTanggal" type="date" value="${hariIniLokalISO()}"></div>
       <div><label>Tujuan Surat</label><input id="skTujuan" placeholder="Contoh: Kepala Lapas/Ketua Pengadilan"></div>
     </div>
@@ -6312,9 +6329,10 @@ async function renderSuratKeluar(v) {
     <div class="card-head"><div><h2>Buku Register Surat Keluar ${esc(String(d.tahun))}</h2>
       <p class="muted small" style="margin:0">Urutan nomor tahun ini utuh; nomor yang dibatalkan tetap tercatat dan tidak digunakan kembali.</p></div></div>
     ${d.rows && d.rows.length ? `<div class="table-wrap"><table>
-      <thead><tr><th>Nomor</th><th>Klasifikasi</th><th>Tanggal Surat</th><th>Tanggal Pencatatan</th><th>Perihal</th><th>Tujuan Surat</th><th>Penanggung Jawab</th><th>Status</th><th>Aksi</th></tr></thead>
+      <thead><tr><th>Nomor</th><th>Tingkat Keamanan</th><th>Klasifikasi</th><th>Tanggal Surat</th><th>Tanggal Pencatatan</th><th>Perihal</th><th>Tujuan Surat</th><th>Penanggung Jawab</th><th>Status</th><th>Aksi</th></tr></thead>
       <tbody>${d.rows.map(r => `<tr>
         <td><b>${esc(r.nomor)}</b></td>
+        <td>${esc(r.tingkat_keamanan ? r.tingkat_keamanan + ' — ' + (r.tingkat_keamanan_label || '') : '-')}</td>
         <td>${esc(r.jenis_nama || '-')}</td>
         <td>${fmtTgl(r.tanggal_surat)}</td>
         <td>${esc(String(r.tanggal_dicatat || '').slice(0, 16))}</td>
@@ -6408,8 +6426,10 @@ async function persuratanToggleJenis(id, aktif) {
 }
 async function persuratanKeluarkanNomor(id) {
   try {
+    const tingkatEl = document.getElementById('antreanTingkat-' + id);
     const r = await api('/api/permintaan-nomor/' + id + '/keluarkan', {
-      method: 'POST', body: JSON.stringify({}) });
+      method: 'POST', body: JSON.stringify({
+        tingkat_keamanan: tingkatEl ? tingkatEl.value : 'T' }) });
     toast('Nomor ' + r.nomor + ' telah diterbitkan; Pembimbing Kemasyarakatan menerima pemberitahuan melalui sistem.');
     refreshSuratKeluarBadge();
     await renderSuratKeluar(document.querySelector('#appView'));
@@ -6421,6 +6441,7 @@ async function persuratanCatatKeluar() {
   try {
     const r = await api('/api/surat-keluar', { method: 'POST', body: JSON.stringify({
       jenis_id: Number(document.getElementById('skJenis').value) || null,
+      tingkat_keamanan: document.getElementById('skTingkat').value,
       tanggal_surat: document.getElementById('skTanggal').value,
       tujuan: document.getElementById('skTujuan').value.trim(),
       perihal }) });
