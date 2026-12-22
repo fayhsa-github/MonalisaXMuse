@@ -34,7 +34,7 @@ cek('node --check server.js + app.js + skrip bertahap',
   && nodeCheck('tools/perbaikan-data-bertahap.mjs'));
 cek('APP_VERSION tepat satu definisi = v1.49 (naik dari v1.48)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.86';"));
+  && app.includes("const APP_VERSION = 'v2.88';"));
 cek('server: lima kategori turunan + endpoint ringkasan/daftar',
   ['PK_KOSONG', 'EKSPIRASI_KOSONG', 'PENJAMIN_KOSONG', 'KECAMATAN_KOSONG', 'TGL_LAHIR_KOSONG']
     .every(k => srv.includes(`kode: '${k}'`))

@@ -32,7 +32,7 @@ console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.86';"));
+  && app.includes("const APP_VERSION = 'v2.88';"));
 cek('definisi v1.61 ada di AGENTS.md', agents.includes('## Definisi v1.61 — Monitoring Pipeline Seragam'));
 
 console.log('== Statis: 9 tahap persis server + UI, grafik satu sumber ==');

@@ -28,7 +28,7 @@ console.log('== Sintaks + versi + UI statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
 cek('APP_VERSION tepat satu definisi = v1.57 (kunci disesuaikan v1.57)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.86';"));
+  && app.includes("const APP_VERSION = 'v2.88';"));
 cek('UI tidak memuat Tolak Berkas / modal / batas tolak / ringkasan penolakan',
   !app.includes('Tolak Berkas') && !app.includes('openRegTolakModal')
   && !app.includes('submitRegTolak') && !app.includes('openRegWizTolakModal')
