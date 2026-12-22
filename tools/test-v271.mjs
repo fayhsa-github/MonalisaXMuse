@@ -26,7 +26,7 @@ const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.82';"));
+cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.84';"));
 cek('definisi v2.71 di arsip sesudah v2.70 + aturan hidup label layanan asesmen',
   arsip.indexOf('## Definisi v2.71') > arsip.indexOf('## Definisi v2.70')
   && agents.includes('Label layanan asesmen mengikuti tahap episode (v2.71'));

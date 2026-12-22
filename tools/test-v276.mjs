@@ -25,7 +25,7 @@ const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server/app/pdf', nodeCheck('server.js') && nodeCheck('public/app.js') && nodeCheck('lib/pdf-asesmen-v272.js'));
-cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.82';"));
+cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.84';"));
 cek('definisi v2.76 di arsip sesudah v2.75 + aturan hidup', arsip.indexOf('## Definisi v2.76') > arsip.indexOf('## Definisi v2.75') && agents.includes('(v2.76'));
 cek('model: halamanIdentitas hanya rri/kriminogenik, identitas+penting null selain itu',
   srv.includes("const halamanIdentitas = instrumen === 'rri' || instrumen === 'kriminogenik';")
@@ -38,7 +38,7 @@ cek('HTML: halaman identitas page-break + foto tengah berjarak',
 cek('PDF: foto terpusat berjarak + addPage sebelum isi, tanpa identitas bila null',
   pdfLib.includes('const fotoX = KIRI + (LEBAR - fotoW) / 2')
   && pdfLib.includes('const idY = y + 22')
-  && pdfLib.includes('doc.addPage(); y = MARGIN;')
+  && pdfLib.includes('doc.addPage(); y = ATAS_ISI;')
   && pdfLib.includes('if (idn) {'));
 cek('login tidak disentuh blok dokumen', !srv.slice(srv.indexOf('function asesmenModelDokumenV272')).includes('formLogin'));
 

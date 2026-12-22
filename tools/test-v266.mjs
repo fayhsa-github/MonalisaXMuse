@@ -19,7 +19,7 @@ const blok = css.slice(css.indexOf('v2.66 — Tooltip Peta Sebaran di pinggir fr
 const ttFn = app.slice(app.indexOf('function petaTooltipHTML'),
   app.indexOf('function petaPin'));
 
-cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.82';"));
+cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.84';"));
 cek('definisi v2.66 di arsip sesudah v2.65 + aturan hidup pinggir frame',
   arsip.indexOf('## Definisi v2.66') > arsip.indexOf('## Definisi v2.65')
   && agents.includes('Tooltip di\n  pinggir frame + garis penghubung (v2.66'));

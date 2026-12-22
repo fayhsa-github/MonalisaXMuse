@@ -18,7 +18,7 @@ const app = readFileSync('public/app.js', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('versi v2.48', app.includes("const APP_VERSION = 'v2.82';"));
+cek('versi v2.48', app.includes("const APP_VERSION = 'v2.84';"));
 cek('definisi v2.48 di arsip + aturan hidup AGENTS',
   /Definisi v2\.48/.test(arsip) && agents.includes('Skeleton tidak abadi'));
 cek('tanpa kategori: petunjuk jujur, bukan skeleton',

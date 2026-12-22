@@ -33,7 +33,7 @@ console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js + lib asesmen',
   nodeCheck('server.js') && nodeCheck('public/app.js')
   && nodeCheck('lib/asesmen-v269.js'));
-cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.82';"));
+cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.84';"));
 cek('definisi v2.75 di arsip sesudah v2.74 + aturan hidup consent dulu',
   arsip.indexOf('## Definisi v2.75') > arsip.indexOf('## Definisi v2.74')
   && agents.includes('Form consent dulu sebelum klien tanda tangan asesmen')
