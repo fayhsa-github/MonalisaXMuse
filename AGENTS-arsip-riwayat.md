@@ -9005,3 +9005,37 @@ menumpuk di bawah identitas dengan tombol foto di sampingnya,
 cetak terang oval berbingkai emas tanpa bayangan. CSS saja,
 tanpa library baru; data/API/aturan bisnis/hak akses/login
 tidak berubah. Uji test-v291.
+
+## Definisi v2.92
+
+Bingkai foto Profil Klien 360 model ID card disesuaikan
+Monalisa + posisi mobile sama desktop + tombol foto sesudah
+klik (Fayhsa 22 Des 2026 20:02 WIB, referensi gambar ID card
+dua sisi foto bulat besar dalam lengkung warna bercincin
+tebal: "Model bingkai fotonya dibuat menarik gitu dan
+disesuaikan di monalisa ya, tanpa embel2 hanya bingkai dan
+foto, terus yang sekarang kalo tampilan mobile fotonya jadi
+dibawah tombol cetak gak kayak versi dekstop posisinya, terus
+untuk tombol hapus dan ganti foto adanya setelah foto di
+klik ya"). Foto bulat besar 168px desktop tetap di kanan,
+dalam cincin tebal gradasi navy-emas .p360-foto-bingkai +
+lengkung gradasi menyapu dari atas ala ID card (navy-emas
+Monalisa, bukan oranye referensi), bayangan halus kanan
+bawah, tanpa dekorasi lain — hanya bingkai dan foto.
+Fallback inisial dalam bingkai sama, crop geser-zoom existing
+tetap jalan. Tombol Ganti/Unggah + Hapus Foto tidak lagi
+permanen di kepala profil: klik foto membuka tampilan foto
+(pratinjau existing bukaPreviewFile diperluas opsi fotoKlien;
+belum ada foto = modal inisial berbingkai sama + keterangan
+"Belum ada foto klien.") dan tombol foto hanya di dalamnya,
+hanya untuk yang berhak (boleh_upload_foto dari server; yang
+tidak berhak hanya pratinjau + Download), hapus menutup modal
+lalu profil dimuat ulang. Mobile <=640px grid sama seperti
+desktop: kembali/nama/status di kiri, foto kanan sejajar
+diperkecil 104px (88px <=420px), grid keterangan 2 kolom +
+tombol aksi melebar di bawahnya — foto tidak lagi jatuh di
+bawah tombol cetak. Tablet 144px/120px, gelap gradasi +
+bayangan disesuaikan, cetak terang berbingkai emas tanpa
+bayangan/lengkung. Info sekali v2.90, panel alur, tujuh tab
+utuh; data/API/aturan bisnis/hak akses/login tidak berubah,
+tanpa library baru. Uji test-v292.

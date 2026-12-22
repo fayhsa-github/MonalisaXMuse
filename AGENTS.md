@@ -661,6 +661,29 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   cetak terang tanpa bayangan. CSS saja di akhir style.css,
   tanpa library/efek berat; data/API/hak akses/login tidak
   berubah.
+- **Bingkai foto ID card + mobile sama desktop + tombol foto
+  sesudah klik (v2.92, Fayhsa 22 Des 2026 20:02 WIB: model
+  bingkai foto referensi ID card dibuat menarik disesuaikan
+  Monalisa, tanpa embel-embel hanya bingkai dan foto; mobile
+  foto tidak di bawah tombol cetak, posisinya seperti desktop;
+  tombol Hapus dan Ganti Foto hanya sesudah foto diklik)**:
+  menggantikan bingkai oval + tombol permanen v2.91. Foto
+  klien bulat besar 168px desktop di kanan dalam cincin tebal
+  gradasi navy-emas (.p360-foto-bingkai) dengan lengkung
+  gradasi menyapu dari atas ala ID card (warna Monalisa, bukan
+  oranye), bayangan halus kanan bawah, bersih tanpa dekorasi
+  lain; fallback inisial dalam bingkai sama, crop geser-zoom
+  existing tetap. Kepala profil tanpa tombol foto permanen:
+  klik foto membuka tampilan foto (pratinjau existing
+  diperluas; belum ada foto = inisial + keterangan jujur) dan
+  di dalamnya tombol Ganti/Unggah Foto + Hapus Foto hanya
+  untuk yang berhak (boleh_upload_foto server), yang tidak
+  berhak hanya pratinjau. Mobile <=640px posisi sama seperti
+  desktop: foto kanan sejajar identitas (kembali/nama/status
+  di kiri, foto diperkecil bertahap 104px/88px), grid
+  keterangan + tombol aksi melebar di bawahnya. Gelap/terang
+  sama bagusnya, cetak terang berbingkai emas tanpa bayangan/
+  lengkung. Data/API/hak akses/login tidak berubah.
 - **Foto klien ikut dicetak (v2.24)**: dokumen cetak laporan
   klien (Cetak Laporan Klien Profil 360, Kartu Pembimbingan,
   Dokumen Orientasi, Catatan Hasil Bimbingan, Laporan Hasil

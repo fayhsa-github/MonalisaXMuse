@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.91';
+const APP_VERSION = 'v2.92';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -831,6 +831,12 @@ async function bukaPreviewFile(url, judul, namaCadangan, opsi) {
       body.innerHTML = meta + `<div class="preview-file-keterangan"><p><b>Pratinjau tidak tersedia untuk format ${esc(labelFormatV184(r.headers.get('content-type') || blob.type, nama))}.</b></p><p class="muted">File tetap bisa diunduh — klik tombol <b>Download</b> di bawah ini.</p></div>`;
     }
     foot.innerHTML = `<button class="ghost" onclick="closeModal()">Tutup</button>`
+      // v2.92 — pratinjau foto klien Profil 360 diperluas: tombol
+      // Ganti/Hapus Foto hanya ada di sini sesudah foto diklik,
+      // dan hanya untuk yang berhak (boleh_upload_foto server);
+      // yang tidak berhak hanya pratinjau + Download.
+      + (opsi.fotoKlien && opsi.fotoKlien.boleh
+        ? `<label class="ghost" style="cursor:pointer;display:inline-flex;align-items:center">Ganti Foto<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="unggahFotoKlien(${opsi.fotoKlien.id}, this)"></label><button class="ghost" onclick="hapusFotoKlien(${opsi.fotoKlien.id})">Hapus Foto</button>` : '')
       + (opsi.cetak && jenis === 'html'
         ? '<button class="ghost" onclick="cetakPreviewFileV272()">🖨 Cetak</button>' : '')
       + (opsi.unduhUrl
@@ -5134,6 +5140,14 @@ function renderProfile() {
   const k = CUR_KLIEN, v = $('#appView'); if (!k) return;
   const ks = (k.kerja_sosial || [])[0];
   const ksPct = ks && ks.total_jam ? Math.round(ks.jam_selesai / ks.total_jam * 100) : 0;
+  // v2.92 — bingkai foto model ID card disesuaikan Monalisa
+  // (Fayhsa 22 Des 2026 20:02): foto bulat besar dalam cincin
+  // tebal + lengkung gradasi navy-emas menyapu, tanpa embel-
+  // embel hanya bingkai dan foto; posisi mobile sama seperti
+  // desktop (foto kanan sejajar identitas, bukan di bawah
+  // tombol cetak); tombol Ganti/Hapus Foto hanya ada sesudah
+  // foto diklik (di dalam pratinjau foto), tidak permanen di
+  // kepala profil.
   // v2.91 — foto klien di kanan kepala profil, lebih besar,
   // di dalam gradasi oval setengah lingkaran navy-emas dengan
   // bayangan menggelap kanan bawah (Fayhsa 22 Des 2026 19:36).
@@ -5178,8 +5192,7 @@ function renderProfile() {
         </div>
       </div>
       <div class="p360-foto-wrap">
-        <div class="p360-foto-oval">${k.foto_url ? `<span class="p360-foto-klik" data-preview-url="/api/klien/${k.id}/foto" data-preview-judul="Foto Klien — ${esc(k.nama || '')}" data-preview-nama="Foto Klien.jpg" title="Klik untuk pratinjau">${avatarKlienHTML(k, 'lg')}</span>` : avatarKlienHTML(k, 'lg')}</div>
-        ${k.boleh_upload_foto ? `<div class="btn-row noprint p360-foto-aksi"><label class="ghost sm" style="cursor:pointer">${k.foto_url ? 'Ganti Foto' : 'Unggah Foto'}<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="unggahFotoKlien(${k.id}, this)"></label>${k.foto_url ? `<button class="ghost sm" onclick="hapusFotoKlien(${k.id})">Hapus Foto</button>` : ''}</div>` : ''}
+        <button type="button" class="p360-foto-klik" onclick="bukaFotoKlien360()" title="Klik untuk melihat foto" aria-label="Lihat foto klien ${esc(k.nama || '')}"><span class="p360-foto-bingkai">${avatarKlienHTML(k, 'lg')}</span></button>
       </div>
     </div>
     ${!k.arsip_pada && klienArsipBerakhirUI(k) ? `<p class="notice p360-notice">Riwayat tetap utuh; label arsip hilang otomatis bila ada episode baru lewat Registrasi.</p>` : ''}
@@ -5265,6 +5278,27 @@ function penjaminKosongHTML(teks, sub) {
 // hapus foto + perbarui nomor HP (Profil Klien 360).
 // Gerbang sesungguhnya di server; tombol hanya tampil bila server
 // menandai boleh_upload_foto / boleh_update_no_hp untuk pemakai ini.
+// v2.92 — klik foto klien di kepala Profil 360 membuka tampilan
+// foto; tombol Ganti/Unggah + Hapus Foto hanya ada di dalamnya
+// (Fayhsa 22 Des 2026 20:02), tidak lagi permanen di kepala
+// profil. Ada foto = pratinjau existing diperluas tombol foto
+// sesuai hak; belum ada foto = inisial dalam bingkai sama +
+// keterangan jujur + Unggah Foto bila berhak. Yang tidak berhak
+// hanya melihat pratinjau, tanpa tombol foto.
+function bukaFotoKlien360() {
+  const k = CUR_KLIEN; if (!k) return;
+  const judul = 'Foto Klien — ' + (k.nama || '');
+  if (k.foto_url) {
+    bukaPreviewFile('/api/klien/' + k.id + '/foto', judul, 'Foto Klien.jpg',
+      { fotoKlien: { id: k.id, boleh: !!k.boleh_upload_foto } });
+    return;
+  }
+  openModal(judul,
+    `<div class="p360-foto-modal"><span class="p360-foto-bingkai p360-foto-bingkai-modal">${avatarKlienHTML(k, 'lg')}</span><p class="muted" style="margin:14px 0 0">Belum ada foto klien.</p></div>`,
+    `<button class="ghost" onclick="closeModal()">Tutup</button>`
+    + (k.boleh_upload_foto
+      ? `<label class="primary" style="cursor:pointer;display:inline-flex;align-items:center">Unggah Foto<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="unggahFotoKlien(${k.id}, this)"></label>` : ''));
+}
 function unggahFotoKlien(kid, input) {
   // v2.19 — satu pintu editor crop yang sama dengan foto profil
   // (geser + zoom + pratinjau lingkaran, batal tidak menimpa).
@@ -5276,6 +5310,7 @@ async function hapusFotoKlien(kid) {
   try {
     await api('/api/klien/' + kid + '/foto', { method: 'DELETE' });
     toast('Foto klien dihapus.');
+    closeModal(); // v2.92 — hapus dari dalam pratinjau foto: tutup dulu
     await profil(kid);
   } catch (e) { toast(e.message, 'err'); }
 }
