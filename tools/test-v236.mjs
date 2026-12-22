@@ -30,7 +30,7 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION = v2.80 tepat satu',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.82';"));
+  && app.includes("const APP_VERSION = 'v2.84';"));
 cek('definisi v2.36 di arsip sesudah v2.35',
   arsip.indexOf('## Definisi v2.36') > arsip.indexOf('## Definisi v2.35'));
 cek('aturan hidup sinkronisasi v2.36',
