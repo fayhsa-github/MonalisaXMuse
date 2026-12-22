@@ -42,14 +42,14 @@ cek('kurung CSS seimbang', (css.match(/{/g) || []).length === (css.match(/}/g) |
 console.log('== Butir 5: versi di login, satu sumber ==');
 const versiMatch = app.match(/const APP_VERSION = '(v\d+\.\d+(?:\.\d+)?)';/g) || [];
 cek('APP_VERSION tepat satu definisi', versiMatch.length === 1, versiMatch.join(','));
-cek('APP_VERSION = v1.45 (naik v1.45 perbaikan data)', app.includes("const APP_VERSION = 'v1.45';"));
+cek('APP_VERSION = v1.45 (naik v1.45 perbaikan data)', app.includes("const APP_VERSION = 'v2.82';"));
 cek('versi diisi ke [data-app-version]', app.includes("document.querySelectorAll('[data-app-version]')")
   && app.includes('el.textContent = APP_VERSION'));
 cek('elemen versi ada di login + ganti password (2x)',
-  (html.match(/class="login-version" data-app-version/g) || []).length === 2);
+  (html.match(/class="versi" data-app-version/g) || []).length === 2);
 cek('nomor versi tidak di-hardcode di index.html', !/v1\.38/.test(html));
-cek('CSS .login-version ada + kosong disembunyikan',
-  css.includes('.login-version{') && css.includes('.login-version:empty{display:none}'));
+cek('CSS .auth-v8 .versi ada + kosong disembunyikan (v1.90)',
+  css.includes('.auth-v8 .versi{') && css.includes('.auth-v8 .versi:empty{display:none}'));
 cek('footer tetap pendek tanpa versi (versi hanya di login)',
   html.includes('<footer class="app-foot"><b>MONALISA</b> <span class="foot-sep">•</span> Monitoring Evaluasi Kinerja Pelayanan Publik Bapas Jakarta Barat</footer>'));
 
@@ -136,20 +136,20 @@ cek('cadangan klien hanya hubungan/hp penjamin: tidak kosong',
 cek('Ringkasan + cetak menampilkan hubungan/tempat-tgl-lahir/telp penjamin sebagian',
   app.includes('<dt>Hubungan</dt><dd>${esc(pen.penjamin_hubungan)}</dd>')
   && app.includes("baris('Hubungan', esc(pen.penjamin_hubungan))")
-  && app.includes("baris('No Telp', esc(pen.penjamin_telp || pen.penjamin_hp))"));
+  && app.includes("baris('No HP Penjamin', esc(pen.penjamin_telp || pen.penjamin_hp || 'Belum ada nomor'))"));
 cek('penjamin benar-benar kosong: tidak ada yang terpilih',
   penFn.penjaminLitmasDari({ litmas: [{}, { penjamin_nama: '  ' }] }) === null
   && penFn.penjaminLitmasDari({}) === null);
-cek('Ringkasan + cetak memilih penjamin lewat penjaminLitmasDari (bukan penjamin_nama saja)',
-  (app.match(/= penjaminLitmasDari\(k\);/g) || []).length === 2
+cek('Ringkasan + cetak memilih penjamin lewat penjaminProfilDari v2.24: aktif satu sumber, Litmas cadangan (bukan penjamin_nama saja)',
+  (app.match(/= penjaminProfilDari\(k\);/g) || []).length === 2
   && !app.includes('.find(l => l.penjamin_nama)'));
 cek('cetak penjamin menampilkan No KTP/KK (data sebagian terlihat)',
   app.includes("baris('No KTP', esc(pen.penjamin_ktp || '-'))")
   && app.includes("baris('No KK', esc(pen.penjamin_kk || '-'))"));
-cek('Ringkasan memakai kotak kosong penjamin Litmas',
-  app.includes("penjaminKosongHTML('Belum ada data penjamin tercatat', 'Data penjamin tahap Litmas untuk klien ini masih kosong.')"));
+cek('Ringkasan memakai kotak kosong penjamin + jalan isi existing',
+  app.includes("penjaminKosongHTML('Belum ada penjamin tercatat'"));
 cek('cetak laporan penjamin kosong tertulis jelas',
-  app.includes("penjaminLitmasKosong(pen) ? '<p class=\"muted\">Belum ada data penjamin tercatat.</p>'"));
+  app.includes("penjaminLitmasKosong(pen) && !(penAktif && (penAktif.kelurahan || penAktif.kecamatan)) ? '<p class=\"muted\">Belum ada data penjamin tercatat.</p>'"));
 // Render bagian Penjamin: kosong / tidak ada aktif / ada aktif.
 function buatPenjaminHTML(peranReg) {
   const kode = ambilFungsi(app, 'function penjaminSectionHTML(k) {', 'function tugasSectionHTML');

@@ -23,13 +23,13 @@ const app = readFileSync('public/app.js', 'utf8');
 const css = readFileSync('public/style.css', 'utf8');
 const html = readFileSync('public/index.html', 'utf8');
 const schema = readFileSync('db/schema.sql', 'utf8');
-const agents = readFileSync('AGENTS.md', 'utf8');
+const agents = readFileSync('AGENTS.md', 'utf8') + '\n' + readFileSync('AGENTS-arsip-riwayat.md', 'utf8'); // v2.09 AGENTS ringkas + arsip riwayat
 
 console.log('== Sintaks + versi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
 cek('APP_VERSION tepat satu definisi = v1.57 (kunci disesuaikan v1.57)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.62';"));
+  && app.includes("const APP_VERSION = 'v2.82';"));
 cek('definisi v1.55 ada di AGENTS.md', agents.includes('## Definisi v1.55'));
 
 console.log('== Dropdown seragam (statis) ==');
@@ -125,7 +125,7 @@ cek('loading logo Monalisa di skeleton (mark + cincin + progress)',
 cek('animasi loading CSS transform saja (denyut/putar/progress)',
   /@keyframes logoDenyut\{[^}]*transform:scale/.test(css)
   && css.includes('animation:cincinPutar .9s linear infinite')
-  && css.includes('animation:progressJalan 1.15s ease-in-out infinite'));
+  && css.includes('animation:progressJalan 1.6s ease-in-out infinite'));
 cek('count-up dashboard sekali per elemen + format ribuan id-ID',
   app.includes('dataset.sudahHitung') && app.includes("toLocaleString('id-ID')")
   && app.includes('animateCounters(v)'));

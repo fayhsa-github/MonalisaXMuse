@@ -20,7 +20,7 @@ const tidur = (ms) => new Promise(r => setTimeout(r, ms));
 const akar = process.cwd();
 const srv = readFileSync('server.js', 'utf8');
 const app = readFileSync('public/app.js', 'utf8');
-const agents = readFileSync('AGENTS.md', 'utf8');
+const agents = readFileSync('AGENTS.md', 'utf8') + '\n' + readFileSync('AGENTS-arsip-riwayat.md', 'utf8'); // v2.09 AGENTS ringkas + arsip riwayat
 
 const FIELD_DIPAKAI = ['no_register_lapas_rutan', 'denda', 'subsider_pidana',
   'uang_pengganti', 'subsider_uang_pengganti', 'status_perkara_tambahan',
@@ -38,7 +38,7 @@ console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
 cek('APP_VERSION tepat satu definisi = v1.57',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.62';"));
+  && app.includes("const APP_VERSION = 'v2.82';"));
 cek('definisi v1.57 ada di AGENTS.md', agents.includes('## Definisi v1.57'));
 
 console.log('== Statis: server ==');

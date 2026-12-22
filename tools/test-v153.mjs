@@ -27,7 +27,7 @@ const tidur = (ms) => new Promise(r => setTimeout(r, ms));
 const akar = process.cwd();
 const srv = readFileSync('server.js', 'utf8');
 const app = readFileSync('public/app.js', 'utf8');
-const agents = readFileSync('AGENTS.md', 'utf8');
+const agents = readFileSync('AGENTS.md', 'utf8') + '\n' + readFileSync('AGENTS-arsip-riwayat.md', 'utf8'); // v2.09 AGENTS ringkas + arsip riwayat
 const sprintLib = readFileSync('lib/sprint-apps-script.js', 'utf8');
 
 console.log('== Sintaks + versi + statis satu jalur ==');
@@ -35,7 +35,7 @@ cek('node --check server.js + app.js + sprint lib',
   nodeCheck('server.js') && nodeCheck('public/app.js') && nodeCheck('lib/sprint-apps-script.js'));
 cek('APP_VERSION tepat satu definisi = v1.53',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.62';"));
+  && app.includes("const APP_VERSION = 'v2.82';"));
 cek('definisi v1.53 ada di AGENTS.md + token Fonnte hanya Monalisa',
   agents.includes('## Definisi v1.53') && agents.includes('Token Fonnte hanya ada di Monalisa')
   && agents.includes('kirim_wa:false'));
@@ -342,7 +342,7 @@ console.log('== Dashboard + Pasal 114 salinan DB terintegrasi ==');
       const admin = await login(sv.base, 'admin', 'admin123');
       const dash = (await api(sv.base, admin.cookie, 'GET', '/api/dashboard')).json || {};
       console.log(`  dashboard: total=${dash.totalKlien} aktif=${dash.klienAktif} berakhir=${dash.klienBerakhir} belum=${dash.klienBelumAktif} litmasSaja=${dash.klienLitmasSaja}`);
-      cek('dashboard acuan total 9.691 Sedang Dibimbing 1.856 Berakhir 4.155 Belum Dibimbing 1.390 Litmas Saja 2.290 (drift ekspirasi harian wajar, jumlah = total)',
+      cek('dashboard acuan total 9.691 Sedang Dibimbing 1.856 Berakhir 4.155 Belum Aktif Bimbingan 1.390 Litmas Saja 2.290 (drift ekspirasi harian wajar, jumlah = total)',
         dash.totalKlien === 9691 && dash.klienAktif === 1856
         && dash.klienAktif + dash.klienBerakhir + dash.klienBelumAktif + dash.klienLitmasSaja === dash.totalKlien,
         JSON.stringify(dash).slice(0, 220));

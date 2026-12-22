@@ -34,7 +34,7 @@ cek('node --check server.js + app.js + skrip bertahap',
   && nodeCheck('tools/perbaikan-data-bertahap.mjs'));
 cek('APP_VERSION tepat satu definisi = v1.49 (naik dari v1.48)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.49';"));
+  && app.includes("const APP_VERSION = 'v2.82';"));
 cek('server: lima kategori turunan + endpoint ringkasan/daftar',
   ['PK_KOSONG', 'EKSPIRASI_KOSONG', 'PENJAMIN_KOSONG', 'KECAMATAN_KOSONG', 'TGL_LAHIR_KOSONG']
     .every(k => srv.includes(`kode: '${k}'`))
@@ -171,10 +171,10 @@ if (!existsSync(dbSumber)) {
         && dash.klienBerakhir + dash.klienBelumAktif === 5545
         && dash.klienBerakhir >= 4154 && dash.klienLitmasSaja === 2290);
 
-      const kat = (await api(sv.base, admin.cookie, 'GET', '/api/perbaikan/kategori')).json.kategori;
+      const kat = (await api(sv.base, admin.cookie, 'GET', '/api/perbaikan/kategori?arsip=semua')).json.kategori; // v1.98 angka historis total termasuk arsip; default kini antrean aktif
       const perKode = Object.fromEntries(kat.map(k => [k.kode, k]));
       console.log('  .. kategori Admin', JSON.stringify(kat.map(k => [k.kode, k.jumlah, k.rincian || null])));
-      cek('kategori PK kosong = 2204 (klien 969 + Litmas 1235)',
+      cek('kategori PK kosong total termasuk arsip = 2204 (klien 969 + Litmas 1235, v1.98)',
         perKode.PK_KOSONG.jumlah === 2204
         && perKode.PK_KOSONG.rincian.klien === 969
         && perKode.PK_KOSONG.rincian.litmas === 1235);
@@ -188,14 +188,14 @@ if (!existsSync(dbSumber)) {
 
       for (const k of kat) {
         const d = (await api(sv.base, admin.cookie, 'GET',
-          `/api/perbaikan/kategori/${k.kode}?page=1&limit=5`)).json;
+          `/api/perbaikan/kategori/${k.kode}?arsip=semua&page=1&limit=5`)).json;
         cek(`daftar ${k.kode}: total = ringkasan, baris beralasan + klien_id`,
           d.total === k.jumlah && d.rows.length === Math.min(5, k.jumlah)
           && d.rows.every(r => r.klien_id && r.alasan && r.entitas),
           JSON.stringify({ total: d.total, jumlah: k.jumlah }));
       }
       const pkRows = (await api(sv.base, admin.cookie, 'GET',
-        '/api/perbaikan/kategori/PK_KOSONG?page=1&limit=50')).json.rows;
+        '/api/perbaikan/kategori/PK_KOSONG?arsip=semua&page=1&limit=50')).json.rows;
       cek('daftar PK kosong memuat baris KLIEN dan LITMAS',
         pkRows.some(r => r.entitas === 'KLIEN')
         && pkRows.some(r => r.entitas === 'LITMAS' && r.litmas_id && r.no_permintaan));

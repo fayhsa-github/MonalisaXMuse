@@ -27,7 +27,7 @@ console.log('== Sintaks + versi + UI statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
 cek('APP_VERSION tepat satu definisi = v1.57 (kunci disesuaikan v1.57)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.60';"));
+  && app.includes("const APP_VERSION = 'v2.82';"));
 cek('wizard tepat 4 langkah Data Klien -> Penjamin -> Assign Layanan -> Penunjukan PK',
   app.includes("const REG_WIZ_STEPS = ['Data Klien', 'Penjamin', 'Assign Layanan', 'Penunjukan PK & Tugas']"));
 cek('tidak ada langkah penerimaan tersendiri di wizard',
@@ -318,8 +318,8 @@ console.log('== Sandbox alur wizard 4 langkah ==');
       !app.includes('wizardBox') && !app.includes('WIZARD_STEPS')
       && !app.includes('5 langkah, tersimpan setelah Review')
       && !app.includes('function renderWizard(') && !app.includes('function submitReg('));
-    cek('tombol + Registrasi Klien mengarah Wizard Registrasi',
-      (app.match(/show\('registrasi-wizard', \{fresh:true\}\)\">\+ Registrasi Klien/g) || []).length >= 2);
+    cek('tombol + Registrasi Baru mengarah Wizard Registrasi (label seragam v1.94)',
+      (app.match(/show\('registrasi-wizard', \{fresh:true\}\)\" title=\"Wizard Registrasi[^\"]*\">\+ Registrasi Baru/g) || []).length >= 2);
     cek('impor CSV tetap ada, pembuatan klien UI hanya wizard',
       app.includes('submitImportCSV')
       && (app.match(/api\('\/api\/klien', \{ method: 'POST'/g) || []).length === 1);

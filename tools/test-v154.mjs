@@ -23,15 +23,15 @@ const tidur = (ms) => new Promise(r => setTimeout(r, ms));
 const akar = process.cwd();
 const srv = readFileSync('server.js', 'utf8');
 const app = readFileSync('public/app.js', 'utf8');
-const agents = readFileSync('AGENTS.md', 'utf8');
+const agents = readFileSync('AGENTS.md', 'utf8') + '\n' + readFileSync('AGENTS-arsip-riwayat.md', 'utf8'); // v2.09 AGENTS ringkas + arsip riwayat
 
 console.log('== Sintaks + versi + kamus statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
 cek('APP_VERSION tepat satu definisi = v1.57 (kunci disesuaikan v1.57)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.62';"));
+  && app.includes("const APP_VERSION = 'v2.82';"));
 cek('definisi v1.54 ada di AGENTS.md', agents.includes('## Definisi v1.54'));
-const kamusAda = ['Catat Pelaksanaan Litmas', 'Ubah Data Litmas', 'Akhiri Kedudukan',
+const kamusAda = ['Catat Pelaksanaan Litmas', 'Ubah Data Litmas', // v1.95 'Akhiri Kedudukan' dihapus, satu pintu Akhiri Pembimbingan
   'Akhiri Pembimbingan', 'Pengiriman Srikandi', 'Catat Sudah Dikirim via Srikandi',
   'Anev — Pemeriksaan Litmas', 'Layak Sidang', 'Perlu Perbaikan Litmas',
   'Jabatan Struktural', 'Jenjang PK', 'Seksi Bimbingan Klien Dewasa',
@@ -270,7 +270,7 @@ console.log('== Dashboard + Monitoring salinan DB terintegrasi ==');
       const admin = await login(sv.base, 'admin', 'admin123');
       const dash = (await api(sv.base, admin.cookie, 'GET', '/api/dashboard')).json || {};
       console.log(`  dashboard: total=${dash.totalKlien} aktif=${dash.klienAktif} berakhir=${dash.klienBerakhir} belum=${dash.klienBelumAktif} litmasSaja=${dash.klienLitmasSaja}`);
-      cek('dashboard acuan total 9.691 Sedang Dibimbing 1.856 Berakhir 4.155 Belum Dibimbing 1.390 Litmas Saja 2.290 (drift ekspirasi harian wajar, jumlah = total)',
+      cek('dashboard acuan total 9.691 Sedang Dibimbing 1.856 Berakhir 4.155 Belum Aktif Bimbingan 1.390 Litmas Saja 2.290 (drift ekspirasi harian wajar, jumlah = total)',
         dash.totalKlien === 9691 && dash.klienAktif === 1856
         && dash.klienAktif + dash.klienBerakhir + dash.klienBelumAktif + dash.klienLitmasSaja === dash.totalKlien,
         JSON.stringify(dash).slice(0, 220));

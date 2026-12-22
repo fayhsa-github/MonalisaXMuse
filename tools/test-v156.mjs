@@ -20,13 +20,13 @@ const tidur = (ms) => new Promise(r => setTimeout(r, ms));
 const akar = process.cwd();
 const srv = readFileSync('server.js', 'utf8');
 const app = readFileSync('public/app.js', 'utf8');
-const agents = readFileSync('AGENTS.md', 'utf8');
+const agents = readFileSync('AGENTS.md', 'utf8') + '\n' + readFileSync('AGENTS-arsip-riwayat.md', 'utf8'); // v2.09 AGENTS ringkas + arsip riwayat
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
 cek('APP_VERSION tepat satu definisi = v1.57 (kunci disesuaikan v1.57)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v1.62';"));
+  && app.includes("const APP_VERSION = 'v2.82';"));
 cek('definisi v1.56 ada di AGENTS.md', agents.includes('## Definisi v1.56'));
 
 console.log('== Statis: gerbang v1.56 ==');
@@ -323,10 +323,10 @@ if (!existsSync(dbAcuan)) {
     const antre = (await api(sv.base, admin.cookie, 'GET', '/api/antrian-tpp')).json;
     const antreN = Array.isArray(antre) ? antre.length : (antre.rows || antre.antrian || []).length;
     cek('Antrean TPP DB terintegrasi kosong', antreN === 0, JSON.stringify(antre).slice(0, 160));
-    const katAdmin = (await api(sv.base, admin.cookie, 'GET', '/api/perbaikan/kategori')).json.kategori || [];
+    const katAdmin = (await api(sv.base, admin.cookie, 'GET', '/api/perbaikan/kategori?arsip=semua')).json.kategori || []; // v1.98 total termasuk arsip
     const perKode = Object.fromEntries(katAdmin.map(k => [k.kode, k.jumlah]));
     console.log('  .. kategori Admin', JSON.stringify(perKode));
-    cek('kategori Admin tetap PK_KOSONG 2.204',
+    cek('kategori Admin total termasuk arsip tetap PK_KOSONG 2.204 (v1.98)',
       perKode.PK_KOSONG === 2204 && perKode.EKSPIRASI_KOSONG === 758
       && perKode.PENJAMIN_KOSONG === 759 && perKode.KECAMATAN_KOSONG === 2205
       && perKode.TGL_LAHIR_KOSONG === 1852);
