@@ -913,6 +913,16 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   halaman 2 Bagian A + hasil, halaman 3 Bagian B/C/D +
   tanda tangan petugas dan klien saja (pemisah halaman tegas
   sebelum Bagian B di PDF + pratinjau HTML).
+  Susunan halaman Kriminogenik (v2.86, Fayhsa): halaman 1
+  identitas, halaman 2 Keluarga dan Pernikahan + Pendidikan
+  dan Pekerjaan, halaman 3 Penggunaan Narkotika/Obat-obatan
+  Terlarang/Konsumsi Alkohol + Hubungan Sosial, halaman 4
+  Waktu Luang/Rekreasi + Manajemen Keuangan + Sikap
+  Anti-Sosial/Pandangan terhadap Tindak Kriminal sampai hasil
+  (total + kategori), halaman 5 Tabel Acuan Nilai Kategori
+  Tingkat Kebutuhan Kriminogenik, halaman 6 Bagian B.1,
+  halaman 7 Bagian B.2 + tanda tangan petugas dan klien
+  (pemisah halaman tegas + ukuran rapat seperti RRI).
 - **Efek tampilan preview (v2.64, Fayhsa menyetujui preview
   efek dari video Mado Labs: "Oke boleh pasang")**: enam efek
   ringan di dalam aplikasi saja, login/loading tidak disentuh

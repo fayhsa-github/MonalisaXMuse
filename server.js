@@ -26698,6 +26698,12 @@ function asesmenModelDokumenV272(r, k, instrumen, opsi) {
   if (instrumen === 'kriminogenik') {
     bagian.push({ t: 'h2', teks: 'INSTRUMEN ASESMEN KEBUTUHAN KRIMINOGENIK' });
     asesmenV269.KRIM_GROUPS.forEach((g, gi) => {
+      // v2.86 Fayhsa: susunan halaman Kriminogenik — hal 3
+      // Narkotika (grup 2) + Hubungan Sosial (3); hal 4 Waktu
+      // Luang (4) + Manajemen Keuangan (5) + Sikap Anti-Sosial
+      // (6) sampai hasil; hal 5 Tabel Acuan; hal 6 B.1; hal 7
+      // B.2 + tanda tangan. Hal 1 identitas, hal 2 grup 0-1.
+      if (gi === 2 || gi === 4) bagian.push({ t: 'halaman-baru' });
       bagian.push(...tabelSkor(g.title, g.qs, hasil.krim.perFaktor[gi].jawaban),
         { t: 'tabel', lebar: [6.2, 1.8], rows: [
           { kelas: 'total', cells: [sel('Total ' + g.title),
@@ -26713,6 +26719,7 @@ function asesmenModelDokumenV272(r, k, instrumen, opsi) {
         { kelas: 'kategori', cells: [sel('KATEGORI'),
           sel(hasil.krim.kategori || 'BELUM LENGKAP')] },
       ] },
+      { t: 'halaman-baru' },
       { t: 'h3', teks: 'Tabel Acuan Nilai Kategori Tingkat Kebutuhan Kriminogenik' },
       { t: 'tabel', acuan: true, lebar: [3, 1, 1, 1, 1],
         header: ['Total Nilai Tiap Faktor', 'RENDAH', 'SEDANG', 'TINGGI', 'SANGAT TINGGI'],
@@ -26720,8 +26727,10 @@ function asesmenModelDokumenV272(r, k, instrumen, opsi) {
           cells: [sel(g.title), ...g.acuan.map(a => sel(a))] })),
           { kelas: 'total', cells: [sel('TOTAL NILAI KESELURUHAN'),
             sel('0–10'), sel('11–22'), sel('23–29'), sel('>30')] }] },
+      { t: 'halaman-baru' },
       ...tabelCeklis('Bagian B.1: Pertimbangan Tindak Pidana Tertentu',
         asesmenV269.KRIM_B1, hasil.krim.bagianB1.jawaban),
+      { t: 'halaman-baru' },
       ...tabelCeklis('Bagian B.2: Pertimbangan Lain/Faktor Kebutuhan Tambahan',
         asesmenV269.KRIM_B2, hasil.krim.bagianB2.jawaban),
       tandaTangan('Petugas Asesmen'));
@@ -26841,7 +26850,7 @@ function asesmenModelDokumenV272(r, k, instrumen, opsi) {
       + ' — ' + (k.nama || ''),
     kop: { logo: asesmenLogoBufferV272() },
     halamanIdentitas,
-    rapatV284: instrumen === 'rri', // v2.84 dokumen RRI rapat
+    rapatV284: instrumen === 'rri' || instrumen === 'kriminogenik', // v2.84 RRI rapat, v2.86 Kriminogenik rapat
     identitas: halamanIdentitas ? { foto, rows: [
       ['Nama Lengkap Narapidana/Klien Pemasyarakatan', k.nama || ''],
       ['Nomor Register', noRegTampilServer(k) || ''],

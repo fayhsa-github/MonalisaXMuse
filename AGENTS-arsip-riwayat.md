@@ -8867,3 +8867,23 @@ ukuran rapat v2.84 membuat B/C/D + tanda tangan muat satu
 halaman. Instrumen lain tidak berubah. Uji test-v285 (render
 PDF RRI sungguhan: 3 halaman, Bagian B tidak di halaman 2,
 B/C/D + tanda tangan di halaman 3).
+
+## Definisi v2.86
+
+Susunan halaman dokumen Asesmen Kebutuhan Kriminogenik
+(Fayhsa 22 Des 2026): halaman 1 identitas, halaman 2
+Keluarga dan Pernikahan + Pendidikan dan Pekerjaan,
+halaman 3 Penggunaan Narkotika, Obat-obatan Terlarang, dan
+Konsumsi Alkohol + Hubungan Sosial, halaman 4 Waktu
+Luang/Rekreasi + Manajemen Keuangan + Sikap
+Anti-Sosial/Pandangan terhadap Tindak Kriminal sampai hasil
+(total nilai keseluruhan + kategori), halaman 5 Tabel Acuan
+Nilai Kategori Tingkat Kebutuhan Kriminogenik, halaman 6
+Bagian B.1: Pertimbangan Tindak Pidana Tertentu, halaman 7
+Bagian B.2: Pertimbangan Lain/Faktor Kebutuhan Tambahan +
+tanda tangan petugas dan klien. Pemisah halaman tegas (blok
+halaman-baru) di model dokumen, dirender PDF dan pratinjau
+HTML; Kriminogenik memakai ukuran rapat seperti RRI v2.84
+supaya tiap kelompok muat halamannya. RRI/ISPN tidak
+berubah. Uji test-v286 (render PDF Kriminogenik sungguhan:
+7 halaman, isi per halaman 3-7 sesuai susunan).
