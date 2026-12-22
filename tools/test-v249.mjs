@@ -20,7 +20,7 @@ const html = readFileSync('public/index.html', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('versi v2.55', app.includes("const APP_VERSION = 'v2.84';"));
+cek('versi v2.55', app.includes("const APP_VERSION = 'v2.85';"));
 cek('definisi v2.49 di arsip + aturan hidup AGENTS',
   /Definisi v2\.49/.test(arsip) && agents.includes('Pan gedung login bergerak'));
 cek('pan berhenti dari event input, bukan fokus field',

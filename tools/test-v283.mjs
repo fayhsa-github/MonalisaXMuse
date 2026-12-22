@@ -15,7 +15,7 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 const blok = css.slice(css.indexOf('v2.83 — Login muat satu layar'));
 
-cek('APP_VERSION v2.83', app.includes("const APP_VERSION = 'v2.84';"));
+cek('APP_VERSION v2.83', app.includes("const APP_VERSION = 'v2.85';"));
 cek('definisi v2.83 di arsip sesudah v2.82 + aturan hidup',
   arsip.indexOf('## Definisi v2.83') > arsip.indexOf('## Definisi v2.82')
   && agents.includes('Login muat satu layar tanpa scrollbar (v2.83'));

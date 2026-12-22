@@ -30,7 +30,7 @@ const pdfLib = readFileSync('lib/pdf-asesmen-v272.js', 'utf8');
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js',
   nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.84';"));
+cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.85';"));
 cek('definisi v2.74 di arsip sesudah v2.73 + aturan hidup dokumen terpisah',
   arsip.indexOf('## Definisi v2.74') > arsip.indexOf('## Definisi v2.73')
   && agents.includes('Dokumen asesmen terpisah per instrumen (v2.74'));

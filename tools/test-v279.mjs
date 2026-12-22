@@ -31,7 +31,7 @@ const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server/app/lib', nodeCheck('server.js') && nodeCheck('public/app.js')
   && nodeCheck('lib/totp-v279.js'));
-cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.84';"));
+cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.85';"));
 cek('definisi v2.79 di arsip sesudah v2.78 + aturan hidup 2FA pilihan',
   arsip.indexOf('## Definisi v2.79') > arsip.indexOf('## Definisi v2.78')
   && agents.includes('Verifikasi 2 Langkah pilihan Profil Saya (v2.79'));

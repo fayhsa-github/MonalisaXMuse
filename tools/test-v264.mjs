@@ -20,7 +20,7 @@ const blok = css.slice(css.indexOf('v2.64 — Efek tampilan preview'));
 const js = app.slice(app.indexOf('v2.64 — efek tampilan preview'),
   app.indexOf('function rapikanUI'));
 
-cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.84';"));
+cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.85';"));
 cek('definisi v2.64 di arsip sesudah v2.63 + aturan hidup',
   arsip.indexOf('## Definisi v2.64') > arsip.indexOf('## Definisi v2.63')
   && agents.includes('Efek tampilan preview (v2.64'));

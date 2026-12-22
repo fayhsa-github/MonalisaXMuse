@@ -20,7 +20,7 @@ const html = readFileSync('public/index.html', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('versi v2.48', app.includes("const APP_VERSION = 'v2.84';"));
+cek('versi v2.48', app.includes("const APP_VERSION = 'v2.85';"));
 cek('definisi v2.47 di arsip + aturan hidup AGENTS',
   /Definisi v2\.46/.test(arsip) && agents.includes('Satu form login, masuk halus (v2.46'));
 

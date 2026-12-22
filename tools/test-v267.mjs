@@ -18,7 +18,7 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 const blok = css.slice(css.indexOf('v2.67 — Garis penghubung tooltip peta berbelok'));
 
-cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.84';"));
+cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.85';"));
 cek('definisi v2.67 di arsip sesudah v2.66 + aturan hidup garis berbelok',
   arsip.indexOf('## Definisi v2.67') > arsip.indexOf('## Definisi v2.66')
   && agents.includes('Garis penghubung berbelok\n  halus (v2.67'));

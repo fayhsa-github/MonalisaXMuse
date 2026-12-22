@@ -30,7 +30,7 @@ const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.84';"));
+cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.85';"));
 cek('definisi v2.70 di arsip sesudah v2.69 + aturan hidup foto berkoordinat',
   arsip.indexOf('## Definisi v2.70') > arsip.indexOf('## Definisi v2.69')
   && agents.includes('Foto pelaksanaan berkoordinat (v2.70'));
