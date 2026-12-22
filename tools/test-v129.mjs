@@ -31,7 +31,7 @@ const app = readFileSync('public/app.js', 'utf8');
 const schema = readFileSync('db/schema.sql', 'utf8');
 cek('APP_VERSION tepat satu definisi = v1.47',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.85';"));
+  && app.includes("const APP_VERSION = 'v2.86';"));
 cek('menu Pendampingan sesudah Litmas di sidebar',
   app.indexOf("['litmas', 'Litmas'") >= 0
   && app.indexOf("['pendampingan', 'Pendampingan'") > app.indexOf("['litmas', 'Litmas'"));

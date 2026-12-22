@@ -41,7 +41,7 @@ cek('node --check server.js', nodeCheck('server.js'));
 cek('node --check public/app.js', nodeCheck('public/app.js'));
 cek('APP_VERSION tepat satu definisi = v1.47',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.85';"));
+  && app.includes("const APP_VERSION = 'v2.86';"));
 cek('migrasi indeks v1.43 idempoten berpenjaga kolom',
   srv.includes('function migrateV143()')
   && srv.includes('idx_litmas_status_id_klien')

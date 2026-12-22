@@ -30,7 +30,7 @@ const srv = readFileSync('server.js', 'utf8');
 const app = readFileSync('public/app.js', 'utf8');
 cek('APP_VERSION tepat satu definisi = v1.49 (naik dari v1.47)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.85';"));
+  && app.includes("const APP_VERSION = 'v2.86';"));
 cek('menu Anev + renderAnev + badge antrean',
   app.includes("['anev', 'Anev'") && app.includes('async function renderAnev')
   && app.includes('/api/anev/antrean') && app.includes('refreshAnevBadge'));

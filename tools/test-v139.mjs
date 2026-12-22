@@ -35,7 +35,7 @@ const app = readFileSync('public/app.js', 'utf8');
 const fonnteLib = readFileSync('lib/fonnte.js', 'utf8');
 cek('APP_VERSION tepat satu definisi = v1.45',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.85';"));
+  && app.includes("const APP_VERSION = 'v2.86';"));
 cek('orkestrator satu pesan terpasang di kedua handler (penunjukan + alih)',
   (srv.match(/picuPenunjukanSatuPesan\(\{/g) || []).length === 2);
 cek('pasangan pemicu lama sudah tidak dipanggil handler',
