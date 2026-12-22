@@ -1,0 +1,11 @@
+import fs from 'node:fs';
+const app=fs.readFileSync('public/app.js','utf8'), srv=fs.readFileSync('server.js','utf8');
+const agents=fs.readFileSync('AGENTS.md','utf8'), arsip=fs.readFileSync('AGENTS-arsip-riwayat.md','utf8');
+let lulus=0,gagal=0; const cek=(n,c)=>{c?lulus++:gagal++; console.log((c?'✓ ':'✗ ')+n);};
+cek('APP_VERSION v2.81', app.includes("const APP_VERSION = 'v2.82';"));
+cek('tidak ada label SK PB tampil', !app.includes('SK PB') && !srv.includes('SK PB'));
+cek('label Reintegrasi di peta label app', (app.match(/SK_PB: 'Reintegrasi'/g)||[]).length>=3);
+cek('label Reintegrasi di server', srv.includes("SK_PB: 'Reintegrasi'"));
+cek('nilai tersimpan SK_PB tetap', app.includes('value="SK_PB"'));
+cek('definisi v2.81 di arsip sesudah v2.80 + aturan hidup', arsip.indexOf('## Definisi v2.81')>arsip.indexOf('## Definisi v2.80') && agents.includes('v2.81'));
+console.log(`\nv2.81: ${lulus} lulus, ${gagal} gagal`); process.exit(gagal?1:0);

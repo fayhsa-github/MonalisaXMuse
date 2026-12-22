@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.79';
+const APP_VERSION = 'v2.82';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -306,8 +306,8 @@ function pulihkanScrollDaftar(y, seq) {
 // data checklist lama hanya tampil sebagai riwayat bila sudah ada.
 const TAHAP_LABEL = { PRA_AJUDIKASI: 'Pra-Ajudikasi', AJUDIKASI: 'Ajudikasi', PASCA_AJUDIKASI: 'Pasca-Ajudikasi' };
 // v1.22 — jenis dasar hukum registrasi klien aktif (§3.7).
-const DASAR_HUKUM_JENIS = ['SK_REINTEGRASI', 'PENETAPAN_HAKIM', 'PUTUSAN_HAKIM', 'SK_PB', 'LAINNYA'];
-const DASAR_HUKUM_JENIS_LABEL = { SK_REINTEGRASI: 'SK Reintegrasi (PB/CB/CMB/Asimilasi)', PENETAPAN_HAKIM: 'Penetapan Hakim', PUTUSAN_HAKIM: 'Putusan Hakim', SK_PB: 'SK PB', LAINNYA: 'Lainnya' };
+const DASAR_HUKUM_JENIS = ['SK_PB', 'PENETAPAN_HAKIM', 'PUTUSAN_HAKIM', 'LAINNYA']; // v2.82 satu Reintegrasi saja
+const DASAR_HUKUM_JENIS_LABEL = { SK_REINTEGRASI: 'Reintegrasi', PENETAPAN_HAKIM: 'Penetapan Hakim', PUTUSAN_HAKIM: 'Putusan Hakim', SK_PB: 'Reintegrasi', LAINNYA: 'Lainnya' };
 const DEFAULT_JENIS_LITMAS = [
   { kode: 'DIVERSI', nama: 'Litmas Diversi', hari_kerja: 3, tahap: 'PRA_AJUDIKASI', kategori: 'Anak' },
   { kode: 'SIDANG', nama: 'Litmas Sidang Pengadilan', hari_kerja: 3, tahap: 'AJUDIKASI', kategori: 'Anak' },
@@ -5076,7 +5076,7 @@ async function submitImportCSV() {
 // dihapus; registrasi hanya lewat Wizard Registrasi 4 langkah.
 /* ---------- v1.51: checklist verifikasi dihapus ---------- */
 /* ---------- v1.3 SE 208: jenis penyerahan & Pos Bapas ---------- */
-const JENIS_PENYERAHAN_LABEL = { LITMAS: 'Permintaan Litmas', PENDAMPINGAN: 'Permintaan Pendampingan', PUTUSAN_HAKIM: 'Penetapan/Putusan Hakim', SK_PB: 'SK PB', PELIMPAHAN: 'Pelimpahan Bimbingan' };
+const JENIS_PENYERAHAN_LABEL = { LITMAS: 'Permintaan Litmas', PENDAMPINGAN: 'Permintaan Pendampingan', PUTUSAN_HAKIM: 'Penetapan/Putusan Hakim', SK_PB: 'Reintegrasi', PELIMPAHAN: 'Pelimpahan Bimbingan' };
 
 /* ---------- Profil Klien 360 ---------- */
 async function profil(id) {
@@ -5814,7 +5814,7 @@ function openRegistrasiB1Modal(finalisasiId, klienId) {
     `<form id="b1Form" onsubmit="event.preventDefault(); submitRegistrasiB1(${finalisasiId}, ${klienId || 'null'})">
       <p class="muted small" style="margin-top:0">Dari Pengiriman Srikandi <b>#${finalisasiId}</b> — registrasi klien aktif (B1) ini tertaut balik ke Litmas + sidang + laporan asalnya. Satu pengiriman Srikandi hanya boleh melahirkan satu registrasi klien aktif.</p>
       <div class="form-grid">
-        <div><label>Jenis masuk <span class="req">*</span></label><select id="mB1JenisMasuk"><option value="SK_PB">SK PB (reintegrasi)</option><option value="PENYERAHAN_PUTUSAN">Penyerahan Putusan</option></select></div>
+        <div><label>Jenis masuk <span class="req">*</span></label><select id="mB1JenisMasuk"><option value="SK_PB">Reintegrasi</option><option value="PENYERAHAN_PUTUSAN">Penyerahan Putusan</option></select></div>
         <div><label>Pemohon</label><input id="mB1Pemohon" placeholder="cth: Lapas Kelas I Cipinang"></div>
       </div>
       <div class="section-label">Dasar hukum (wajib — disalin dari Dokumen Penerimaan Klien)</div>
@@ -10150,7 +10150,7 @@ const REG_TAHAP = ['DITERIMA', 'VERIFIKASI_DOKUMEN', 'TERDAFTAR', 'PENJAMIN', 'L
 const REG_TAHAP_LABEL = { DITERIMA: 'Diterima', VERIFIKASI_DOKUMEN: 'Verifikasi Dokumen', TERDAFTAR: 'Terdaftar', PENJAMIN: 'Penjamin', LAYANAN: 'Layanan', PK_DITUGASKAN: 'PK Ditugaskan', SELESAI: 'Registrasi Selesai', DITOLAK: 'Ditolak', DIBATALKAN: 'Dibatalkan' }; // v1.86
 const REG_TAHAP_BADGE = { DITERIMA: 'info', VERIFIKASI_DOKUMEN: 'info', TERDAFTAR: 'violet', PENJAMIN: 'violet', LAYANAN: 'gold', PK_DITUGASKAN: 'gold', SELESAI: '', DITOLAK: 'danger', DIBATALKAN: 'slate' }; // v1.86
 const JENIS_MASUK_LIST = ['PERMINTAAN_LITMAS', 'PERMINTAAN_PENDAMPINGAN', 'PENYERAHAN_PUTUSAN', 'SK_PB', 'PELIMPAHAN', 'POS_BAPAS'];
-const JENIS_MASUK_LABEL = { PERMINTAAN_LITMAS: 'Permintaan Litmas', PERMINTAAN_PENDAMPINGAN: 'Permintaan Pendampingan', PENYERAHAN_PUTUSAN: 'Penyerahan Putusan', SK_PB: 'SK PB', PELIMPAHAN: 'Pelimpahan', POS_BAPAS: 'Pos Bapas' };
+const JENIS_MASUK_LABEL = { PERMINTAAN_LITMAS: 'Permintaan Litmas', PERMINTAAN_PENDAMPINGAN: 'Permintaan Pendampingan', PENYERAHAN_PUTUSAN: 'Penyerahan Putusan', SK_PB: 'Reintegrasi', PELIMPAHAN: 'Pelimpahan', POS_BAPAS: 'Pos Bapas' };
 const REG_KELOLA = ['KASUBSI_REGISTRASI', 'ADMIN_TU']; // v1.47 input registrasi hanya Bagian Registrasi/Admin TU (Operator Registrasi lewat bisaBagianRegistrasi)
 const REGF = { tahap: '', jenis_masuk: '', q: '', kategori: '', penjamin: '', layanan: '' }; // v1.83 filter kategori/penjamin/layanan
 let REG_ROWS = [], REG_CUR = null;
@@ -10608,7 +10608,7 @@ function regWizPenerimaanHTML() {
   // v1.51 — isian penyerahan di Assign Layanan hanya empat:
   // jenis penyerahan, pemohon, tanggal diterima, lokasi serah terima.
   // Jenis masuk diturunkan dari jenis penyerahan; dasar hukum hanya
-  // tampil untuk SK PB / Penetapan-Putusan Hakim (gerbang pembimbingan).
+  // tampil untuk Reintegrasi / Penetapan-Putusan Hakim (gerbang pembimbingan).
   const w = REGW;
   return `<div class="section-label" style="margin-top:0">1. Penyerahan Berkas</div>
   <div class="form-grid">
@@ -10623,7 +10623,7 @@ function regWizPenerimaanHTML() {
   <div id="wWrapPosBapas" class="hidden"><div class="notice"><b>Pos Bapas:</b> BAST + dokumentasi; dokumen ke Bapas maks 10 hari kerja.</div></div>
   ${w.finalisasiId ? `<div class="notice" style="margin-top:10px">Dari Pengiriman Srikandi <b>#${w.finalisasiId}</b> — registrasi klien aktif ini tertaut ke Litmas + sidang + laporan asalnya.</div>` : ''}
   <div id="wWrapDasarHukum" class="${['SK_PB', 'PENYERAHAN_PUTUSAN'].includes(w.jenisMasuk) ? '' : 'hidden'}">
-    <div class="section-label">Dasar hukum klien aktif (wajib untuk SK PB / Penetapan-Putusan Hakim)</div>
+    <div class="section-label">Dasar hukum klien aktif (wajib untuk Reintegrasi / Penetapan-Putusan Hakim)</div>
     <div class="form-grid">
       <div><label>Jenis dasar hukum <span class="req">*</span></label><select id="wDhJenis" onchange="REGW.dasarHukum.jenis=this.value">${DASAR_HUKUM_JENIS.map(j => `<option value="${j}" ${(w.dasarHukum || {}).jenis === j ? 'selected' : ''}>${DASAR_HUKUM_JENIS_LABEL[j]}</option>`).join('')}</select></div>
       <div><label>Nomor SK / penetapan / putusan <span class="req">*</span></label><input id="wDhNomor" placeholder="cth: PAS-1234.PK.05.09 Tahun 2026" value="${esc((w.dasarHukum || {}).nomor || '')}" oninput="REGW.dasarHukum.nomor=this.value"></div>
@@ -11080,6 +11080,15 @@ function regWizStep3HTML() {
       f.tglEkspirasi = f.tglEkspirasi || kedTerakhir.tgl_ekspirasi || '';
     }
     if (!f.tglEkspirasi && REGW.klien.tgl_akhir) f.tglEkspirasi = String(REGW.klien.tgl_akhir).slice(0, 10);
+    // v2.82 — field surat mengikuti data Litmas terakhir klien
+    const litTerakhir = [...(REGW.klien.litmas || [])].reverse().find(l => l.no_permintaan || l.no_surat_permintaan || l.no_surat_pelimpahan);
+    if (litTerakhir) {
+      f.noPermintaan = f.noPermintaan || litTerakhir.no_permintaan || '';
+      f.noSuratPermintaan = f.noSuratPermintaan || litTerakhir.no_surat_permintaan || '';
+      f.tglSuratPermintaan = f.tglSuratPermintaan || (litTerakhir.tgl_permintaan ? String(litTerakhir.tgl_permintaan).slice(0, 10) : '');
+      f.noSuratPelimpahan = f.noSuratPelimpahan || litTerakhir.no_surat_pelimpahan || '';
+      f.tglSuratPelimpahan = f.tglSuratPelimpahan || (litTerakhir.tgl_surat_pelimpahan ? String(litTerakhir.tgl_surat_pelimpahan).slice(0, 10) : '');
+    }
   }
   const programJenis = regWizProgramForJenis(jenis);
   return `${belumKlien ? '<div class="notice"><b>Klien belum dipilih.</b> Tab ini boleh dibuka dan isian layanan boleh disiapkan, tetapi Assign Layanan hanya bisa disimpan sesudah klien dipilih/terdaftar di tab Data Klien dan dokumen usulan dilampirkan.</div>' : ''}${regWizPenerimaanHTML()}

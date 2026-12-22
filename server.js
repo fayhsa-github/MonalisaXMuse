@@ -1886,6 +1886,10 @@ function migrateV122() {
     let n = 0;
     for (const nama of seed) n += ins.run(nama).changes;
     if (n > 0) console.log(`Migrasi v1.22: ref_penerbit_dasar_hukum di-seed ${n} baris`);
+    // v2.82 — penerbit Kementerian Hukum -> Kementerian Imigrasi dan Pemasyarakatan
+    try { db.prepare("UPDATE ref_penerbit_dasar_hukum SET nama='Kementerian Imigrasi dan Pemasyarakatan' WHERE nama='Kementerian Hukum'").run();
+      db.prepare("UPDATE registrasi SET dasar_hukum_penerbit='Kementerian Imigrasi dan Pemasyarakatan' WHERE dasar_hukum_penerbit='Kementerian Hukum'").run();
+    } catch (e) {}
   } catch (e) { console.log('Migrasi v1.22 (ref penerbit) dilewati:', e.message); }
   // (b) 7 kolom baru di registrasi — KOLOM DULU, baru index (c).
   const cols = (t) => db.prepare(`PRAGMA table_info(${t})`).all().map(c => c.name);
@@ -7921,8 +7925,8 @@ function tutupKedudukanAktif(klienId, statusTutup, tglAkhir) {
   } catch (e) { console.log('v1.22 tutupKedudukanAktif dilewati:', e.message); }
 }
 // ---------- Validasi dasar hukum + jembatan finalisasi (v1.22, §3.7/§4.1) ----------
-const DASAR_HUKUM_JENIS = ['SK_REINTEGRASI', 'PENETAPAN_HAKIM', 'PUTUSAN_HAKIM', 'SK_PB', 'LAINNYA'];
-const DASAR_HUKUM_JENIS_LABEL = { SK_REINTEGRASI: 'SK Reintegrasi (PB/CB/CMB/Asimilasi)', PENETAPAN_HAKIM: 'Penetapan Hakim', PUTUSAN_HAKIM: 'Putusan Hakim', SK_PB: 'SK PB', LAINNYA: 'Lainnya' };
+const DASAR_HUKUM_JENIS = ['SK_PB', 'PENETAPAN_HAKIM', 'PUTUSAN_HAKIM', 'LAINNYA']; // v2.82 satu Reintegrasi saja
+const DASAR_HUKUM_JENIS_LABEL = { SK_REINTEGRASI: 'Reintegrasi', PENETAPAN_HAKIM: 'Penetapan Hakim', PUTUSAN_HAKIM: 'Putusan Hakim', SK_PB: 'Reintegrasi', LAINNYA: 'Lainnya' };
 function daftarPenerbitDasarHukum() {
   try { return db.prepare('SELECT nama FROM ref_penerbit_dasar_hukum ORDER BY id').all().map(r => r.nama); }
   catch (e) { return []; }
@@ -7935,7 +7939,7 @@ function validasiDasarHukum(b, jenisMasuk) {
   const ada = ['dasar_hukum_jenis', 'dasar_hukum_nomor', 'dasar_hukum_tanggal', 'dasar_hukum_penerbit', 'dasar_hukum_dokumen_id'].some(k => b[k] !== undefined && b[k] !== null && String(b[k]).trim() !== '');
   const wajib = ['SK_PB', 'PENYERAHAN_PUTUSAN'].includes(jenisMasuk);
   if (!wajib && !ada) return null;
-  if (b.dasar_hukum_jenis !== undefined && b.dasar_hukum_jenis !== null && String(b.dasar_hukum_jenis).trim() !== '' && !DASAR_HUKUM_JENIS.includes(String(b.dasar_hukum_jenis).toUpperCase())) return 'dasar_hukum_jenis harus SK_REINTEGRASI, PENETAPAN_HAKIM, PUTUSAN_HAKIM, SK_PB, atau LAINNYA';
+  if (b.dasar_hukum_jenis !== undefined && b.dasar_hukum_jenis !== null && String(b.dasar_hukum_jenis).trim() !== '' && ![...DASAR_HUKUM_JENIS, 'SK_REINTEGRASI'].includes(String(b.dasar_hukum_jenis).toUpperCase())) return 'dasar_hukum_jenis harus Reintegrasi, Penetapan Hakim, Putusan Hakim, atau Lainnya';
   if (wajib) {
     if (!b.dasar_hukum_jenis || !String(b.dasar_hukum_jenis).trim()) return 'Dasar hukum wajib diisi untuk jenis masuk ini: jenis dasar hukum (SK reintegrasi / penetapan hakim / putusan hakim)';
     if (!b.dasar_hukum_nomor || !String(b.dasar_hukum_nomor).trim()) return 'Dasar hukum wajib diisi untuk jenis masuk ini: nomor SK/penetapan/putusan — disalin dari Dokumen Penerimaan Klien (bukan dari PDF Srikandi)';
@@ -10416,9 +10420,12 @@ app.get('/api/klien', requireAuth, (req, res) => {
   // dengan registrasi SELESAI (kedudukan sama, atau belum-layanan
   // berjenis masuk + tanggal diterima sama) bukan antrean tersendiri
   // dan tidak menyembunyikan klien dari Daftar Klien.
+  // v2.80 — registrasi DIBATALKAN tidak pernah menyembunyikan klien
+  // (bug Herryanto 22 Des 2026: dibatalkan_pada terisi tapi tahap
+  // masih DITERIMA, klien hilang dari Daftar Klien).
   const registrasiAktifEpisodeSQL = `EXISTS (SELECT 1 FROM registrasi r WHERE r.klien_id=k.id
-    AND r.tahap NOT IN ('SELESAI','DITOLAK')
-    AND NOT EXISTS (SELECT 1 FROM registrasi r2 WHERE r2.klien_id=k.id AND r2.tahap='SELESAI'
+    AND r.tahap NOT IN ('SELESAI','DITOLAK') AND r.dibatalkan_pada IS NULL
+    AND NOT EXISTS (SELECT 1 FROM registrasi r2 WHERE r2.klien_id=k.id AND r2.tahap='SELESAI' AND r2.dibatalkan_pada IS NULL
       AND ((r.kedudukan_id IS NOT NULL AND r2.kedudukan_id IS NOT NULL
               AND CAST(r2.kedudukan_id AS INTEGER)=CAST(r.kedudukan_id AS INTEGER))
         OR (r.kedudukan_id IS NULL AND r2.jenis_masuk=r.jenis_masuk
@@ -10432,6 +10439,10 @@ app.get('/api/klien', requireAuth, (req, res) => {
     // perkara baru) — yang disaring hanya keaktifannya.
   } else if (req.query.antrean === '1') {
     where += ` AND ${registrasiAktifEpisodeSQL}`;
+  } else if (q) {
+    // v2.80 — pencarian nama/nomor tetap menemukan klien yang
+    // sedang di antrean registrasi aktif; daftar default tanpa
+    // pencarian tetap menyembunyikan antrean seperti semula.
   } else {
     where += ` AND NOT ${registrasiAktifEpisodeSQL}`;
   }
@@ -18766,7 +18777,7 @@ app.delete('/api/dokumen/:id', requireAuth, (req, res) => {
 
 // ============ v1.4 — Modul Registrasi (alur kerja tersendiri) ============
 // Registrasi dipisah dari Daftar Klien: antrean masuk (permintaan Litmas /
-// penyerahan putusan / SK PB / pelimpahan / Pos Bapas) -> verifikasi dokumen
+// penyerahan putusan / reintegrasi / pelimpahan / Pos Bapas) -> verifikasi dokumen
 // -> terdaftar -> penjamin -> layanan -> PK ditugaskan -> selesai/ditolak.
 // Penjamin: satu penjamin Aktif per klien. Tugas PK: antrean kerja PK.
 const JENIS_MASUK_REG = ['PERMINTAAN_LITMAS', 'PERMINTAAN_PENDAMPINGAN', 'PENYERAHAN_PUTUSAN', 'SK_PB', 'PELIMPAHAN', 'POS_BAPAS'];

@@ -145,6 +145,15 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   dalam Berakhir). Litmas non-reintegrasi = Layanan Litmas saja
   / pengawasan tersendiri, di luar hitungan tiga kategori.
   Label lama "Sedang/Belum Dibimbing" tidak dipakai lagi.
+- Daftar Klien (v2.80): klien di antrean registrasi aktif
+  disembunyikan dari daftar default, tapi pencarian nama/nomor
+  tetap menemukannya; registrasi DIBATALKAN tidak pernah
+  menyembunyikan klien.
+- Jenis penyerahan reintegrasi berlabel "Reintegrasi" (v2.81,
+  mencakup CB/PB/CMB/Asimilasi; nilai tersimpan SK_PB tetap).
+- Dasar hukum satu "Reintegrasi" saja, penerbit Kementerian
+  Imigrasi dan Pemasyarakatan, field surat Assign mengikuti
+  data Litmas terakhir klien (v2.82).
 - Klien Berakhir = "Berakhir — Arsip" turunan: Beranda/Daftar
   Klien fokus yang berjalan, arsip tetap ditemukan pencarian +
   filter, deteksi klien lama/residivis tetap menemukan arsip

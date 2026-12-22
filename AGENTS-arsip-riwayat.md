@@ -8786,3 +8786,38 @@ tanpa rahasia, kode, kode cadangan, atau password (cabang
 audit khusus + field rahasia/cadangan sensitif). Tanpa
 dependensi baru (crypto bawaan Node), tanpa layanan luar.
 Uji test-v279.
+
+## Definisi v2.80
+
+Daftar Klien tidak lagi menghilangkan klien karena registrasi
+baru (bug nyata 22 Des 2026, klien lama Litmas CB selesai tidak
+muncul saat dicari): registrasi yang sudah DIBATALKAN
+(dibatalkan_pada terisi, tahap bisa masih DITERIMA) tidak pernah
+menyembunyikan klien dari Daftar Klien, dan pencarian nama/nomor
+(?q=) tetap menemukan klien yang sedang di antrean registrasi
+aktif. Daftar default tanpa pencarian tetap menyembunyikan
+antrean registrasi aktif seperti semula (diurus menu
+Registrasi); ?antrean=1 tetap hanya antrean aktif belum
+dibatalkan. Sapuan pola sama: antrean Beranda + daftar
+Registrasi sudah memakai registrasiTampil (dibatalkan = tahap
+DIBATALKAN), picker konteks terdaftar tidak menyaring antrean.
+Uji test-v280.
+
+## Definisi v2.81
+
+Label jenis penyerahan "SK PB" diganti "Reintegrasi" di semua
+permukaan (form Wizard Registrasi/Assign Layanan, daftar,
+detail, timeline, dasar hukum) karena reintegrasi bisa CB, PB,
+CMB, atau Asimilasi (Fayhsa 22 Des 2026). Nilai tersimpan
+SK_PB tidak diubah, data lama tetap terbaca. Uji test-v281.
+
+## Definisi v2.82
+
+Jenis dasar hukum tidak tumpang tindih: cukup "Reintegrasi"
+saja (nilai lama SK_REINTEGRASI tetap terbaca). Penerbit
+"Kementerian Hukum" diganti "Kementerian Imigrasi dan
+Pemasyarakatan" termasuk migrasi data lama. Field Nomor
+register Litmas, Nomor/Tanggal surat permintaan, dan
+Nomor/Tanggal surat pelimpahan di Assign Layanan terisi
+otomatis dari Litmas terakhir klien (Fayhsa 22 Des 2026).
+Uji test-v282.
