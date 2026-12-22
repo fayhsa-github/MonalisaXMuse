@@ -30,7 +30,7 @@ console.log('== Sintaks + versi + UI statis ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
 cek('APP_VERSION tepat satu definisi = v1.57 (kunci disesuaikan v1.57)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.84';"));
+  && app.includes("const APP_VERSION = 'v2.85';"));
 cek('definisi v1.52 ada di AGENTS.md', agents.includes('## Definisi v1.52'));
 cek('label keaktifan empat seragam di UI, label lama hilang',
   ['Aktif Bimbingan', 'Belum Aktif Bimbingan', 'Berakhir', 'Litmas Saja'].every(x => app.includes(x))

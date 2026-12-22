@@ -26684,6 +26684,9 @@ function asesmenModelDokumenV272(r, k, instrumen, opsi) {
       { t: 'h3', teks: 'Tabel Acuan Nilai Kategori Tingkat Risiko Residivisme Indonesia' },
       { t: 'tabel', acuan: true, header: ['RENDAH', 'SEDANG', 'TINGGI', 'SANGAT TINGGI'],
         rows: [{ cells: [sel('0–6'), sel('7–11'), sel('12–15'), sel('16–17')] }] },
+      // v2.85 Fayhsa: Bagian B/C/D + tanda tangan di halaman 3
+      // saja (halaman 1 identitas, halaman 2 Bagian A + hasil).
+      { t: 'halaman-baru' },
       ...tabelCeklis('Bagian B: Faktor Risiko Tambahan (digunakan apabila Bagian A kategori RENDAH)',
         asesmenV269.RRI_B, hasil.rri.bagianB.jawaban),
       ...tabelCeklis('Bagian C: Faktor Risiko Khusus Narapidana/Klien Pemasyarakatan Perempuan',
@@ -26890,6 +26893,7 @@ function asesmenDokumenHTMLV269(r, k, instrumen, opsi) {
     ${kvHTML(model.identitas.rows)}
     <p class="penting"><b>PENTING:</b> ${escHtml(model.penting)}</p></div>` : '';
   const blokHTML = (blok) => {
+    if (blok.t === 'halaman-baru') return '<div class="halaman-baru"></div>'; // v2.85
     if (blok.t === 'h2') return `<h2>${escHtml(blok.teks)}</h2>`;
     if (blok.t === 'h3') return `<h3>${escHtml(blok.teks)}</h3>`;
     if (blok.t === 'p') return `<p${blok.kanan ? ' style="text-align:right"' : ''}>${escHtml(blok.teks)}</p>`;
@@ -26938,6 +26942,7 @@ table.acuan th,table.acuan td{text-align:center}
 table.kv{border-collapse:collapse}
 table.kv td{padding:2px 8px 2px 0;vertical-align:top}
 .halaman-identitas{page-break-after:always;break-after:page}
+.halaman-baru{page-break-before:always;break-before:page} /* v2.85 B/C/D+ttd halaman 3 */
 .penting{text-align:center}
 .halaman-identitas table.kv{margin-left:36px;width:calc(100% - 72px);table-layout:fixed}
 .halaman-identitas table.kv td:first-child{width:52%}

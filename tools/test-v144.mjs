@@ -33,7 +33,7 @@ cek('node --check server.js + app.js + lib + skrip',
   && nodeCheck('lib/ref-tindak-pidana.js') && nodeCheck('tools/penyesuaian-tindak-pidana.mjs'));
 cek('APP_VERSION tepat satu definisi = v1.47',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.84';"));
+  && app.includes("const APP_VERSION = 'v2.85';"));
 cek('migrasi v1.44 + filter tahun noreg + autocomplete untuk_form',
   srv.includes('function migrateV144()') && srv.includes('function tahunLitmasSQL')
   && srv.includes("req.query.untuk_form === '1'") && app.includes('untuk_form=1')

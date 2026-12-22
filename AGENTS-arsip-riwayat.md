@@ -8854,3 +8854,16 @@ tangan petugas + klien tidak terpisah di halaman 4.
 Instrumen lain tidak diubah ukurannya. Uji test-v284
 (render PDF RRI sungguhan: 3 halaman, kanan maks tabel
 dalam margin).
+
+## Definisi v2.85
+
+Dokumen RRI: Bagian B/C/D dan tanda tangan di halaman 3 saja
+(Fayhsa 22 Des 2026). Susunan tetap 3 halaman: halaman 1
+identitas, halaman 2 Bagian A + nilai total/kategori/tabel
+acuan, halaman 3 Bagian B + C + D + tanda tangan petugas dan
+klien. Pemisah halaman tegas (blok halaman-baru) sebelum
+Bagian B di model dokumen, dirender PDF dan pratinjau HTML;
+ukuran rapat v2.84 membuat B/C/D + tanda tangan muat satu
+halaman. Instrumen lain tidak berubah. Uji test-v285 (render
+PDF RRI sungguhan: 3 halaman, Bagian B tidak di halaman 2,
+B/C/D + tanda tangan di halaman 3).

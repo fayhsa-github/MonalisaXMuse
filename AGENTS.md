@@ -909,6 +909,10 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   supaya tanda tangan petugas + klien satu halaman dengan
   akhir instrumen (total 3 halaman). Instrumen lain tetap
   ukuran semula; pratinjau HTML mengikuti (body.rapat-rri).
+  Susunan halaman RRI (v2.85, Fayhsa): halaman 1 identitas,
+  halaman 2 Bagian A + hasil, halaman 3 Bagian B/C/D +
+  tanda tangan petugas dan klien saja (pemisah halaman tegas
+  sebelum Bagian B di PDF + pratinjau HTML).
 - **Efek tampilan preview (v2.64, Fayhsa menyetujui preview
   efek dari video Mado Labs: "Oke boleh pasang")**: enam efek
   ringan di dalam aplikasi saja, login/loading tidak disentuh
