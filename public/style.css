@@ -2897,3 +2897,12 @@ html[data-tema="gelap"] .peta-sorot-cahaya-v268{filter:drop-shadow(0 0 6px rgba(
 .as-man-foto-kotak img{position:absolute;left:50%;top:50%;width:100%;height:100%;object-fit:cover;transform:translate(-50%,-50%);pointer-events:none}
 .foto-kosong-manual{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--muted);font-size:12px}
 @media print{.as-man-foto-kotak{border-color:#bbb}}
+
+/* v2.79 — Verifikasi 2 Langkah Profil Saya: QR aktivasi +
+   kunci manual + kode cadangan sekali tampil */
+.dua-fa-qr{display:flex;justify-content:center;margin:10px 0}
+.dua-fa-qr svg{width:220px;height:220px;max-width:80vw;border:1px solid var(--line);border-radius:12px;background:#fff}
+.dua-fa-kunci{font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.12em;overflow-wrap:anywhere}
+.dua-fa-cadangan{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:8px}
+.dua-fa-cadangan code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:16px;text-align:center;padding:8px 4px;border:1px dashed var(--line);border-radius:8px;background:var(--canvas-soft)}
+@media print{.dua-fa-qr,.dua-fa-cadangan{display:none}}

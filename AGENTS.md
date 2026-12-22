@@ -475,6 +475,26 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   CSS ter-render), touchstart/touchmove preventDefault
   passive:false, pointer capture, scroll modal dikunci selama
   satu goresan, overscroll tidak merambat.
+- **Verifikasi 2 Langkah pilihan Profil Saya (v2.79, Fayhsa:
+  "Kasi pilihan aja di menu profil untuk verifikasi 2 langkah
+  ya di monalisa")**: PILIHAN tiap pengguna di Profil Saya,
+  tidak dipaksa peran mana pun (anjuran tampil untuk Admin TU/
+  Kepala). Metode lokal tanpa layanan luar: kode aplikasi
+  authenticator (TOTP HMAC-SHA1, lib/totp-v279.js + encoder QR
+  lokal, tanpa dependensi baru) + 8 kode cadangan sekali pakai
+  ter-hash tampil sekali saat aktivasi. Rahasia di tabel
+  user_2fa database lokal, tampil sekali saat penyiapan (QR +
+  kunci manual), sesudah aktif tidak pernah tampil lagi dan
+  tidak masuk log/audit/chat. Aktivasi wajib satu kode benar;
+  matikan wajib password + kode saat ini. Login tanpa 2FA
+  persis seperti sebelumnya; ber-2FA sesudah password benar
+  masuk sesi setengah jalan (tanpa userId, tidak bisa API apa
+  pun, 5 menit) lalu kode 6 digit/kode cadangan di kartu login
+  yang sama; kode tidak bisa dipakai ulang (counter terakhir),
+  5 kode salah = kunci 5 menit. Admin TU bisa reset 2FA
+  pengguna (Manajemen User, audit tanpa rahasia) — sesudahnya
+  login password saja + aktivasi ulang sendiri. Idle timeout
+  30 menit tetap.
 - Navigasi Back/Forward + alamat per menu, peran ditegakkan
   server, sesi idle 30 menit berakhir memaksa login ulang,
   cache tidak menyimpan data sensitif sesudah logout. Klik menu

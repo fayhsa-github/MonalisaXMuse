@@ -48,6 +48,9 @@ const emailResend = require('./lib/email-resend');
 const asesmenV269 = require('./lib/asesmen-v269');
 // v2.72 — PDF sungguhan dokumen asesmen, dibuat lokal (PDFKit).
 const pdfAsesmenV272 = require('./lib/pdf-asesmen-v272');
+// v2.79 — verifikasi 2 langkah (TOTP) lokal, pilihan di Profil
+// Saya; rahasia/kode tidak pernah ke layanan luar.
+const totpV279 = require('./lib/totp-v279');
 // v2.25 — nomor HP paste WhatsApp dll disimpan kanonis
 // 62xxxxxxxxxx (satu helper normalisasiNoTelp lib/fonnte.js,
 // cermin persis di public/app.js). Nomor yang tidak valid
@@ -351,7 +354,8 @@ app.use((req, res, next) => {
 app.use((req, res, next) => {
   if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)
     || !String(req.path || '').startsWith('/api/')
-    || req.path === '/api/login' || req.path === '/api/logout') return next();
+    || req.path === '/api/login' || req.path === '/api/logout'
+    || req.path === '/api/login/2fa' || req.path === '/api/login/2fa/batal') return next(); // v2.79 langkah kode diaudit eksplisit di handler
   let badanRespons = null;
   const jsonAsli = res.json.bind(res);
   res.json = (obj) => { badanRespons = obj; return jsonAsli(obj); };
@@ -6400,7 +6404,7 @@ const AUDIT_AKSI_SEGMEN_V187 = {
   'hasil-penggalian': 'Catat Hasil/Penggalian', // v1.92
   pengingat: 'Kirim Pengingat Wajib Lapor', // v2.24
 };
-const AUDIT_FIELD_SENSITIF_V187 = /(password|passwd|token|secret|api_?key|nik|nip|ktp|_kk$|no_?telp|telepon|no_?hp|_hp$|whatsapp|email|alamat|tgl_?lahir|tanggal_?lahir|tanda_?tangan|foto|berkas|koordinat|lintang|bujur|nama_?file|base64|url|cookie|session|sidik)/i;
+const AUDIT_FIELD_SENSITIF_V187 = /(password|passwd|token|secret|rahasia|cadangan|api_?key|nik|nip|ktp|_kk$|no_?telp|telepon|no_?hp|_hp$|whatsapp|email|alamat|tgl_?lahir|tanggal_?lahir|tanda_?tangan|foto|berkas|koordinat|lintang|bujur|nama_?file|base64|url|cookie|session|sidik)/i; // v2.79 rahasia/kode cadangan 2FA tidak masuk audit
 const AUDIT_FIELD_TEKS_PANJANG_V187 = /^(hasil|hasil_penggalian|catatan_ba|perubahan|snapshot|legacy_json|html|teks)$|(catatan|keterangan|isi|pesan|deskripsi|uraian|rekomendasi|kesimpulan|riwayat|penggalian|tanggapan)/i; // v1.92 isi penggalian tidak masuk audit; v2.31 isi/tanggapan kritik juga tidak
 const AUDIT_FIELD_LABEL_V187 = {
   nama: 'Nama', klien_nama: 'Klien', penjamin_nama: 'Penjamin',
@@ -6662,6 +6666,13 @@ function catatAuditMutasiV187(req, res, respons) {
     // v2.78 — audit asesmen manual tanpa nilai sensitif:
     // identitas/jawaban/foto/tanda tangan tidak masuk audit.
     detail = 'Asesmen manual (identitas dan jawaban tidak dicatat)';
+  } else if (sumber === 'profil' && klas.segmen.includes('verifikasi-2-langkah')) {
+    // v2.79 — audit 2FA tanpa rahasia/kode/kode cadangan/password.
+    detail = klas.segmen.includes('aktifkan') ? 'Verifikasi 2 langkah diaktifkan (rahasia dan kode tidak dicatat)'
+      : klas.segmen.includes('matikan') ? 'Verifikasi 2 langkah dimatikan (kode tidak dicatat)'
+      : 'Pengaturan verifikasi 2 langkah dimulai (rahasia tidak dicatat)';
+  } else if (sumber === 'users' && klas.segmen.includes('reset-2fa')) {
+    detail = 'Verifikasi 2 langkah user direset Admin TU (rahasia dan kode tidak dicatat)';
   } else if (sumber === 'profil' && req.method === 'PUT') {
     const field = Object.keys(req.body || {}).filter(f => f !== 'id');
     detail = field.length
@@ -8643,6 +8654,163 @@ function pagedResult(req, rows, total) {
   return { rows, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) };
 }
 
+// ---------- v2.79 — Verifikasi 2 Langkah (pilihan Profil Saya) ----------
+// Fayhsa 22 Des 2026: "Kasi pilihan aja di menu profil untuk
+// verifikasi 2 langkah ya di monalisa". PILIHAN tiap pengguna,
+// tidak dipaksa peran mana pun. Metode lokal tanpa layanan luar:
+// kode sekali pakai aplikasi authenticator (TOTP HMAC-SHA1,
+// lib/totp-v279.js) + kode cadangan sekali pakai ter-hash.
+// Rahasia disimpan server-side di tabel user_2fa database lokal,
+// hanya tampil SEKALI saat penyiapan (QR + kunci manual), tidak
+// pernah tampil lagi sesudah aktif dan tidak masuk log/audit.
+// Login pengguna tanpa 2FA persis seperti sebelumnya; pengguna
+// ber-2FA sesudah password benar masuk sesi setengah jalan
+// (pending2faUserId, TANPA userId) yang tidak bisa mengakses API
+// apa pun sampai kode benar — requireAuth hanya mengakui userId.
+function migrateV279() {
+  db.exec(`CREATE TABLE IF NOT EXISTS user_2fa (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id),
+    rahasia TEXT NOT NULL,
+    aktif INTEGER NOT NULL DEFAULT 0,
+    kode_cadangan_hash TEXT NOT NULL DEFAULT '[]',
+    counter_terakhir INTEGER NOT NULL DEFAULT -1,
+    gagal INTEGER NOT NULL DEFAULT 0,
+    terkunci_sampai INTEGER NOT NULL DEFAULT 0,
+    dibuat_pada TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    diaktifkan_pada TEXT
+  )`);
+}
+try { migrateV279(); } catch (e) { console.log('Migrasi v2.79 dilewati:', e.message); }
+const DUAFA_GAGAL_MAKS_V279 = 5;
+const DUAFA_KUNCI_MS_V279 = 5 * 60 * 1000;
+const DUAFA_SESI_MS_V279 = 5 * 60 * 1000;
+function duaFaBarisV279(userId) {
+  try {
+    return db.prepare('SELECT * FROM user_2fa WHERE user_id=?')
+      .get(Number(userId)) || null;
+  } catch (e) { return null; }
+}
+function duaFaAktifV279(userId) {
+  const r = duaFaBarisV279(userId);
+  return !!(r && r.aktif);
+}
+function duaFaSisaCadanganV279(r) {
+  try { return JSON.parse(r.kode_cadangan_hash || '[]').length; }
+  catch (e) { return 0; }
+}
+// Periksa kode TOTP atau kode cadangan untuk baris 2FA aktif.
+// Berhasil: counter terakhir maju (kode sama tidak bisa dipakai
+// ulang dalam jendelanya), kode cadangan terpakai dibuang,
+// hitungan gagal nol. Gagal: hitungan naik; 5 kali gagal =
+// terkunci 5 menit. Mengembalikan { ok } atau { ok:false, error }.
+function duaFaPeriksaKodeV279(r, kode) {
+  const sekarang = Date.now();
+  if (r.terkunci_sampai && sekarang < r.terkunci_sampai) {
+    const menit = Math.max(1, Math.ceil((r.terkunci_sampai - sekarang) / 60000));
+    return { ok: false, terkunci: true,
+      error: `Terlalu banyak kode salah — coba lagi dalam ${menit} menit, atau hubungi Admin TU untuk mereset verifikasi 2 langkah Anda.` };
+  }
+  const gagal = () => {
+    const jumlah = (r.gagal || 0) + 1;
+    const kunci = jumlah >= DUAFA_GAGAL_MAKS_V279
+      ? sekarang + DUAFA_KUNCI_MS_V279 : 0;
+    db.prepare('UPDATE user_2fa SET gagal=?, terkunci_sampai=? WHERE user_id=?')
+      .run(kunci ? 0 : jumlah, kunci, r.user_id);
+    return { ok: false, terkunci: !!kunci,
+      error: kunci
+        ? 'Terlalu banyak kode salah — verifikasi dikunci 5 menit. Coba lagi sesudahnya, atau hubungi Admin TU.'
+        : 'Kode verifikasi salah atau sudah dipakai — periksa aplikasi authenticator Anda lalu coba lagi.' };
+  };
+  const bersih = String(kode || '').trim();
+  if (/^\d{6}$/.test(bersih.replace(/\s+/g, ''))) {
+    const counter = totpV279.verifikasiTotp(r.rahasia, bersih);
+    if (counter < 0 || counter <= (r.counter_terakhir ?? -1)) return gagal();
+    db.prepare('UPDATE user_2fa SET counter_terakhir=?, gagal=0, terkunci_sampai=0 WHERE user_id=?')
+      .run(counter, r.user_id);
+    return { ok: true, cara: 'totp' };
+  }
+  if (totpV279.tampakKodeCadangan(bersih)) {
+    let daftar = [];
+    try { daftar = JSON.parse(r.kode_cadangan_hash || '[]'); } catch (e) { daftar = []; }
+    const hash = totpV279.hashKodeCadangan(bersih);
+    const idx = daftar.indexOf(hash);
+    if (idx < 0) return gagal();
+    daftar.splice(idx, 1); // sekali pakai: langsung dibuang
+    db.prepare('UPDATE user_2fa SET kode_cadangan_hash=?, gagal=0, terkunci_sampai=0 WHERE user_id=?')
+      .run(JSON.stringify(daftar), r.user_id);
+    return { ok: true, cara: 'cadangan', sisa_cadangan: daftar.length };
+  }
+  return gagal();
+}
+// Status untuk Profil Saya: TIDAK PERNAH memuat rahasia/kode.
+app.get('/api/profil/verifikasi-2-langkah', requireAuth, (req, res) => {
+  const r = duaFaBarisV279(req.user.id);
+  res.json({ aktif: !!(r && r.aktif),
+    sisa_kode_cadangan: r && r.aktif ? duaFaSisaCadanganV279(r) : 0,
+    diaktifkan_pada: r && r.aktif ? r.diaktifkan_pada : null });
+});
+// Mulai penyiapan: rahasia baru (penyiapan lama yang belum aktif
+// diganti), QR + kunci manual tampil SEKALI di respons ini saja.
+app.post('/api/profil/verifikasi-2-langkah/mulai', requireAuth, (req, res) => {
+  if (duaFaAktifV279(req.user.id)) {
+    return res.status(400).json({ error: 'Verifikasi 2 langkah sudah aktif — matikan dulu bila ingin menyiapkan ulang.' });
+  }
+  const rahasia = totpV279.buatRahasia();
+  db.prepare(`INSERT INTO user_2fa (user_id, rahasia, aktif, kode_cadangan_hash,
+      counter_terakhir, gagal, terkunci_sampai, dibuat_pada, diaktifkan_pada)
+    VALUES (?, ?, 0, '[]', -1, 0, 0, datetime('now','localtime'), NULL)
+    ON CONFLICT(user_id) DO UPDATE SET rahasia=excluded.rahasia, aktif=0,
+      kode_cadangan_hash='[]', counter_terakhir=-1, gagal=0,
+      terkunci_sampai=0, dibuat_pada=datetime('now','localtime'),
+      diaktifkan_pada=NULL`).run(req.user.id, rahasia);
+  const url = totpV279.urlOtpauth(
+    { penerbit: 'MONALISA', akun: req.user.username, rahasia });
+  res.json({ ok: true, rahasia, url, qr_svg: totpV279.qrSvg(url) });
+});
+// Aktifkan: wajib satu kode benar dari aplikasi authenticator.
+// Kode cadangan dibuat + tampil SEKALI di respons ini; server
+// hanya menyimpan hash-nya.
+app.post('/api/profil/verifikasi-2-langkah/aktifkan', requireAuth, (req, res) => {
+  const r = duaFaBarisV279(req.user.id);
+  if (!r) return res.status(400).json({ error: 'Mulai penyiapan verifikasi 2 langkah dulu.' });
+  if (r.aktif) return res.status(400).json({ error: 'Verifikasi 2 langkah sudah aktif.' });
+  const counter = totpV279.verifikasiTotp(r.rahasia, (req.body || {}).kode);
+  if (counter < 0) {
+    return res.status(400).json({ error: 'Kode verifikasi salah — periksa aplikasi authenticator Anda (kode berubah tiap 30 detik) lalu coba lagi.' });
+  }
+  const cadangan = totpV279.buatKodeCadangan(8);
+  db.prepare(`UPDATE user_2fa SET aktif=1, kode_cadangan_hash=?,
+      counter_terakhir=?, gagal=0, terkunci_sampai=0,
+      diaktifkan_pada=datetime('now','localtime') WHERE user_id=?`)
+    .run(JSON.stringify(cadangan.map(totpV279.hashKodeCadangan)),
+      counter, req.user.id);
+  res.json({ ok: true, aktif: true, kode_cadangan: cadangan });
+});
+// Matikan: wajib password + kode saat ini (authenticator atau
+// kode cadangan). Baris dihapus seluruhnya.
+app.post('/api/profil/verifikasi-2-langkah/matikan', requireAuth, (req, res) => {
+  const r = duaFaBarisV279(req.user.id);
+  if (!r || !r.aktif) return res.status(400).json({ error: 'Verifikasi 2 langkah belum aktif.' });
+  const { password, kode } = req.body || {};
+  if (!bcrypt.compareSync(password || '', req.user.password_hash)) {
+    return res.status(400).json({ error: 'Password salah.' });
+  }
+  const hasil = duaFaPeriksaKodeV279(r, kode);
+  if (!hasil.ok) return res.status(400).json({ error: hasil.error });
+  db.prepare('DELETE FROM user_2fa WHERE user_id=?').run(req.user.id);
+  res.json({ ok: true, aktif: false });
+});
+// Reset oleh Admin TU (pengguna kehilangan HP): lewat Manajemen
+// User, tercatat audit tanpa nilai rahasia. Pengguna sesudahnya
+// login password saja dan bisa mengaktifkan ulang dari profil.
+app.post('/api/users/:id/reset-2fa', requireAuth, requireAdminTuSaja('ubah'), (req, res) => {
+  const target = db.prepare('SELECT id, nama FROM users WHERE id=?').get(req.params.id);
+  if (!target) return res.status(404).json({ error: 'User tidak ditemukan' });
+  const ada = duaFaBarisV279(target.id);
+  db.prepare('DELETE FROM user_2fa WHERE user_id=?').run(target.id);
+  res.json({ ok: true, sebelumnya_aktif: !!(ada && ada.aktif) });
+});
+
 // ---------- Auth ----------
 app.post('/api/login', (req, res) => {
   // v2.47 — login Username ATAU NIP untuk semua akun (Fayhsa 20 Des 2026:
@@ -8664,6 +8832,18 @@ app.post('/api/login', (req, res) => {
       req, statusHttp: 401 });
     return res.status(401).json({ error: 'Username/NIP atau password salah, atau akun nonaktif' });
   }
+  // v2.79 — pengguna yang mengaktifkan verifikasi 2 langkah:
+  // password benar belum masuk aplikasi. Sesi setengah jalan
+  // (pending2faUserId, tanpa userId) tidak bisa mengakses API
+  // apa pun; kode benar di /api/login/2fa yang menuntaskannya.
+  // Pengguna tanpa 2FA: alur persis seperti sebelumnya.
+  if (duaFaAktifV279(u.id)) {
+    return req.session.regenerate(() => {
+      req.session.pending2faUserId = u.id;
+      req.session.pending2faSampai = Date.now() + DUAFA_SESI_MS_V279;
+      req.session.save(() => res.json({ ok: true, perlu_2fa: true }));
+    });
+  }
   // v1.59 — session baru saat login (anti fixation) + cap aktivitas.
   req.session.regenerate(() => {
     req.session.userId = u.id;
@@ -8674,6 +8854,50 @@ app.post('/api/login', (req, res) => {
       res.json({ ok: true, user: pub(u) });
     });
   });
+});
+// v2.79 — langkah kode verifikasi 2 langkah sesudah password.
+app.post('/api/login/2fa', (req, res) => {
+  const pendingId = req.session && req.session.pending2faUserId;
+  const sampai = Number(req.session && req.session.pending2faSampai || 0);
+  if (!pendingId || Date.now() > sampai) {
+    return res.status(401).json({ error: 'Sesi login berakhir — silakan masuk lagi dengan Username/NIP dan password.', sesi_2fa_habis: true });
+  }
+  const u = db.prepare('SELECT * FROM users WHERE id=? AND aktif=1').get(pendingId);
+  const r = u ? duaFaBarisV279(u.id) : null;
+  if (!u || !r || !r.aktif) {
+    return res.status(401).json({ error: 'Sesi login berakhir — silakan masuk lagi dengan Username/NIP dan password.', sesi_2fa_habis: true });
+  }
+  const hasil = duaFaPeriksaKodeV279(r, (req.body || {}).kode);
+  if (!hasil.ok) {
+    catatAuditV187({ user: u, aksi: 'Login Gagal', modul: 'Akun',
+      entitasId: u.id, entitasLabel: u.nama,
+      detail: 'Kode verifikasi 2 langkah salah atau terkunci (kode tidak dicatat)',
+      req, statusHttp: 401 });
+    return res.status(401).json({ error: hasil.error, terkunci: !!hasil.terkunci });
+  }
+  // Session baru lagi sesudah 2FA tuntas (anti fixation) + idle
+  // timeout 30 menit existing mulai dari sini.
+  req.session.regenerate(() => {
+    req.session.userId = u.id;
+    req.session.terakhirAktif = Date.now();
+    req.session.save(() => {
+      catatAuditV187({ user: u, aksi: 'Login', modul: 'Akun',
+        entitasId: u.id, entitasLabel: u.nama,
+        detail: hasil.cara === 'cadangan'
+          ? 'Login dengan verifikasi 2 langkah (kode cadangan dipakai)'
+          : 'Login dengan verifikasi 2 langkah',
+        req, statusHttp: 200 });
+      res.json({ ok: true, user: pub(u),
+        ...(hasil.cara === 'cadangan'
+          ? { sisa_kode_cadangan: hasil.sisa_cadangan } : {}) });
+    });
+  });
+});
+app.post('/api/login/2fa/batal', (req, res) => {
+  if (req.session) req.session.destroy(() => {
+    res.clearCookie('connect.sid'); res.json({ ok: true });
+  });
+  else res.json({ ok: true });
 });
 app.post('/api/logout', (req, res) => {
   // v1.87 — logout tercatat sebelum session dihancurkan.
@@ -9956,7 +10180,8 @@ app.get('/api/users', requireAuth, requireMatrix('users', 'lihat', 'KEPALA', 'AD
     const jenjang = u.peran === 'PK' ? jenjangEfektifPK(u) : (u.jabatan_fungsional || null);
     return { ...u, jabatan_fungsional: jenjang, jabatan_fungsional_label: jenjang ? JABATAN_LABEL[jenjang] : null,
       jabatan: u.peran === 'PK' ? JABATAN_LABEL[jenjang] : u.jabatan,
-      peran_label: labelPeranSeksi(u.peran, u.seksi), fungsi: fungsiYangDipegang(u.id), peran_tambahan: peranTambahanUser(u.id) };
+      peran_label: labelPeranSeksi(u.peran, u.seksi), fungsi: fungsiYangDipegang(u.id), peran_tambahan: peranTambahanUser(u.id),
+      dua_fa_aktif: duaFaAktifV279(u.id) }; // v2.79 status saja, rahasia tidak pernah keluar
   }));
 });
 app.post('/api/users', requireAuth, requireAdminTuSaja('buat'), (req, res) => { // v1.47 Kepala hanya melihat

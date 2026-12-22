@@ -8748,3 +8748,41 @@ model dokumen yang sama ber-opsi manual (foto unggahan, label
 layanan manual, jabatan petugas). Audit modul Asesmen Manual
 tanpa nama/identitas/jawaban/foto/tanda tangan. Login/loading
 tidak disentuh. Uji test-v278.
+
+## Definisi v2.79
+
+Verifikasi 2 Langkah sebagai pilihan di Profil Saya (Fayhsa
+22 Des 2026: "Kasi pilihan aja di menu profil untuk verifikasi
+2 langkah ya di monalisa", sesudah membahas Clerk — layanan
+login luar dinilai tidak cocok untuk Monalisa lokal, dipilih
+2FA lokal). Seksi Verifikasi 2 Langkah di modal Profil Saya
+semua peran: belum aktif = penjelasan + tombol Aktifkan
+(anjuran khusus Admin TU/Kepala Bapas tampil, tidak ada
+paksaan peran mana pun); penyiapan menampilkan QR (encoder QR
+lokal mode byte ECC M di lib/totp-v279.js, terverifikasi
+terbaca jsQR vendor) + kunci manual SEKALI, aktivasi wajib
+satu kode TOTP benar, lalu 8 kode cadangan sekali pakai
+tampil sekali (server hanya menyimpan hash SHA-256-nya).
+Aktif = status + sisa kode cadangan + form matikan wajib
+password + kode saat ini (authenticator/kode cadangan).
+Tabel baru user_2fa (migrasi idempoten): rahasia base32
+server-side database lokal, aktif, hash kode cadangan,
+counter terakhir (anti pakai ulang dalam jendela ±1 langkah),
+hitungan gagal + kunci 5 menit sesudah 5 kode salah.
+Login: tanpa 2FA persis seperti sebelumnya; ber-2FA sesudah
+Username/NIP + password benar masuk sesi setengah jalan
+pending2faUserId TANPA userId (requireAuth menolak semua API,
+kedaluwarsa 5 menit), langkah kode tampil di kartu login yang
+sama (form tidak muncul dua kali, loading hanya sesudah kode
+benar, tombol Batal kembali ke login), kode cadangan yang
+terpakai memberi tahu sisanya. Wajib ganti password tetap
+sesudah 2FA tuntas; idle timeout 30 menit tidak berubah.
+Admin TU mereset 2FA pengguna dari Manajemen User (badge
+"2FA aktif" + tombol Reset 2FA berkonfirmasi, lantai
+requireAdminTuSaja) untuk yang kehilangan HP; sesudah reset
+login password saja dan aktivasi ulang sendiri. Audit:
+aktivasi/mati/reset/login ber-2FA/login gagal kode tercatat
+tanpa rahasia, kode, kode cadangan, atau password (cabang
+audit khusus + field rahasia/cadangan sensitif). Tanpa
+dependensi baru (crypto bawaan Node), tanpa layanan luar.
+Uji test-v279.

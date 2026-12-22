@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.78';
+const APP_VERSION = 'v2.79';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -1282,6 +1282,14 @@ async function login() {
     // (Fayhsa: jangan dikunci nomor saja, Admin TU bisa tidak punya NIP);
     // server mencari berdasarkan NIP dulu, lalu Username.
     const d = await api('/api/login', { method: 'POST', timeoutMs: 15000, body: JSON.stringify({ nip: $('#lgUser').value.trim(), username: $('#lgUser').value.trim(), password: $('#lgPass').value }) });
+    // v2.79 — akun ber-verifikasi 2 langkah: password benar,
+    // lanjut langkah kode di kartu login yang sama (form tidak
+    // muncul dua kali, loading hanya sesudah kode benar).
+    if (d && d.perlu_2fa) {
+      berhasilV215 = true;
+      tampilLangkah2faV279();
+      return;
+    }
     if (!d || !d.user) throw new Error('Login gagal — coba lagi.'); // v2.07 respons tanpa user tidak masuk start()
     berhasilV215 = true; // v2.15 gembok tetap mengunci selama overlay sesudah Masuk
     AUTH_SEQ_V207++; // v2.07 login manual membatalkan cek sesi boot yang masih berjalan
@@ -1291,6 +1299,81 @@ async function login() {
     else start(true); // v2.08 overlay hanya sesudah login eksplisit
   } catch (e) { tandaiMasukEksplisitV211(false); $('#loginMsg').innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; if (fieldPass) { fieldPass.classList.remove('salah'); void fieldPass.offsetWidth; fieldPass.classList.add('salah'); } goyangKartuLoginV202(); } // v2.11 login gagal: penjaga overlay aktif lagi; v2.15 gembok bergetar merah
   finally { bersihkanRippleAuthV217(btn); if (btn) { btn.disabled = false; btn.classList.remove('memuat'); const t = btn.querySelector('.teks-masuk'); if (t) t.textContent = 'Masuk Aplikasi'; else btn.innerHTML = KUNCI_LOGIN_V215 + '<span class="teks-masuk">Masuk Aplikasi</span> ' + PANAH_LOGIN_V190; } if (fieldPass && !berhasilV215) fieldPass.classList.remove('mengunci'); }
+}
+/* v2.79 — langkah kode verifikasi 2 langkah di kartu login yang
+   sama: form Username/Password disembunyikan, form kode tampil
+   menggantikannya (satu kartu, tidak muncul dua kali). Dibangun
+   dinamis supaya campuran markup lama tetap bisa. Loading
+   sesudah login hanya jalan sesudah kode benar (start(true)). */
+function tampilLangkah2faV279() {
+  const form = document.getElementById('formLogin');
+  if (!form) return;
+  let langkah = document.getElementById('formLogin2fa');
+  if (!langkah) {
+    langkah = document.createElement('form');
+    langkah.id = 'formLogin2fa';
+    langkah.setAttribute('novalidate', '');
+    langkah.innerHTML = `
+      <p class="sub" style="margin-top:0">Akun Anda memakai verifikasi 2 langkah. Masukkan kode 6 digit dari aplikasi authenticator, atau satu kode cadangan Anda.</p>
+      <label for="lgKode2fa">Kode verifikasi <span class="req">*</span></label>
+      <div class="field" id="fieldKode2fa">
+        <input id="lgKode2fa" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="123456" style="letter-spacing:.35em;font-size:20px;text-align:center">
+      </div>
+      <button class="primary" type="submit" id="login2faBtn"><span class="teks-masuk">Verifikasi &amp; Masuk</span></button>
+      <p style="text-align:center;margin:12px 0 0"><button type="button" class="lupa" onclick="batal2faV279()">Batal — kembali ke login</button></p>`;
+    langkah.addEventListener('submit', (e) => { e.preventDefault(); submitKode2faV279(); });
+    form.parentNode.insertBefore(langkah, form.nextSibling);
+  }
+  form.classList.add('hidden');
+  langkah.classList.remove('hidden');
+  const msg = $('#loginMsg'); if (msg) msg.innerHTML = '';
+  const inp = document.getElementById('lgKode2fa');
+  if (inp) { inp.value = ''; setTimeout(() => inp.focus(), 60); }
+}
+function sembunyiLangkah2faV279() {
+  const form = document.getElementById('formLogin');
+  const langkah = document.getElementById('formLogin2fa');
+  if (langkah) langkah.classList.add('hidden');
+  if (form) form.classList.remove('hidden');
+  const loginView = document.getElementById('loginView');
+  if (loginView) loginView.classList.remove('masuk-diklik-v263');
+}
+async function submitKode2faV279() {
+  const inp = document.getElementById('lgKode2fa');
+  const btn = document.getElementById('login2faBtn');
+  const kode = inp ? inp.value.trim() : '';
+  if (!kode) { if (inp) inp.focus(); return; }
+  if (btn) { btn.disabled = true; const t = btn.querySelector('.teks-masuk'); if (t) t.textContent = 'Memeriksa…'; }
+  try {
+    const d = await api('/api/login/2fa', { method: 'POST', timeoutMs: 15000, body: JSON.stringify({ kode }) });
+    if (!d || !d.user) throw new Error('Verifikasi gagal — coba lagi.');
+    AUTH_SEQ_V207++;
+    ME = d.user;
+    tandaiSesiMungkinAktifV210(true); lepasSembunyiLoginV210();
+    sembunyiLangkah2faV279();
+    if (d.sisa_kode_cadangan !== undefined) {
+      setTimeout(() => toast('Kode cadangan terpakai. Sisa kode cadangan Anda: ' + d.sisa_kode_cadangan + '.'), 600);
+    }
+    if (ME.must_change_password) { tandaiMasukEksplisitV211(false); $('#loginView').classList.add('hidden'); $('#changePwView').classList.remove('hidden'); putarAnimasiMasukAuthV204($('#changePwView')); }
+    else start(true); // overlay hanya sesudah login tuntas
+  } catch (e) {
+    if (e && e.data && e.data.sesi_2fa_habis) {
+      sembunyiLangkah2faV279();
+      const pass = $('#lgPass'); if (pass) pass.value = '';
+    }
+    $('#loginMsg').innerHTML = '<div class="alert">' + esc(e.message) + '</div>';
+    goyangKartuLoginV202();
+    if (inp) { inp.select(); inp.focus(); }
+  } finally {
+    if (btn) { btn.disabled = false; const t = btn.querySelector('.teks-masuk'); if (t) t.textContent = 'Verifikasi & Masuk'; }
+  }
+}
+async function batal2faV279() {
+  try { await api('/api/login/2fa/batal', { method: 'POST' }); } catch (e) { /* tetap kembali */ }
+  sembunyiLangkah2faV279();
+  const pass = $('#lgPass'); if (pass) { pass.value = ''; pass.focus(); }
+  const fieldPass = document.getElementById('fieldPass');
+  if (fieldPass) fieldPass.classList.remove('mengunci');
 }
 // v2.02 — goyang halus kartu login saat login gagal (preview animasi
 // login). Murni tampilan: pesan error + alur login tidak berubah.
@@ -1554,6 +1637,9 @@ function renderProfilModal() {
       <span class="muted small">Gambar dengan jari/mouse di kotak putih di atas.</span>
     </p>`}
     <div class="divider"></div>
+    <h3>Verifikasi 2 Langkah</h3>
+    <div id="profil2fa"><p class="muted small">Memuat status verifikasi 2 langkah…</p></div>
+    <div class="divider"></div>
     <h3>Ganti Password</h3>
     <form id="profilPwForm" onsubmit="event.preventDefault(); submitProfilPw();">
       <label>Password lama <span class="req">*</span></label><input id="mProfilPwLama" type="password" autocomplete="current-password" required>
@@ -1564,6 +1650,96 @@ function renderProfilModal() {
     </form>`,
     `<button class="ghost" onclick="closeModal()">Tutup</button>`);
   pasangCanvasSpesimenV208();
+  muatStatus2faV279();
+}
+/* v2.79 — Verifikasi 2 Langkah di Profil Saya (pilihan tiap
+   pengguna, Fayhsa 22 Des 2026): aktifkan dengan aplikasi
+   authenticator (pindai QR / ketik kunci), kode cadangan tampil
+   sekali, matikan wajib password + kode. Rahasia hanya tampil
+   saat penyiapan; status tidak pernah memuat rahasia. */
+async function muatStatus2faV279() {
+  const box = document.getElementById('profil2fa');
+  if (!box) return;
+  try {
+    const d = await api('/api/profil/verifikasi-2-langkah');
+    renderStatus2faV279(d);
+  } catch (e) {
+    box.innerHTML = '<p class="muted small">Status verifikasi 2 langkah tidak bisa dimuat — tutup lalu buka lagi Profil Saya.</p>';
+  }
+}
+function renderStatus2faV279(d) {
+  const box = document.getElementById('profil2fa');
+  if (!box) return;
+  const anjuran = ME && ['ADMIN_TU', 'KEPALA'].includes(ME.peran)
+    ? ' <b>Khusus Admin TU dan Kepala Bapas, sangat dianjurkan mengaktifkannya</b> karena akun Anda berwenang luas.'
+    : '';
+  if (!d || !d.aktif) {
+    box.innerHTML = `<p class="muted small">Belum aktif. Bila diaktifkan, sesudah password benar Anda diminta kode 6 digit dari aplikasi authenticator di HP (mis. Google Authenticator) sebelum masuk — akun tetap aman walau password diketahui orang lain. Ini pilihan Anda sendiri, tidak wajib.${anjuran}</p>
+      <div id="profil2faMsg"></div>
+      <p style="margin-top:8px"><button type="button" class="primary sm" onclick="mulai2faV279()">Aktifkan Verifikasi 2 Langkah</button></p>`;
+    return;
+  }
+  box.innerHTML = `<p class="muted small"><span class="badge"><span class="dot"></span>Aktif</span> Login Anda dilindungi kode aplikasi authenticator. Sisa kode cadangan: <b>${esc(String(d.sisa_kode_cadangan ?? 0))}</b>.${d.sisa_kode_cadangan === 0 ? ' Kode cadangan habis — bila HP hilang, minta Admin TU mereset verifikasi 2 langkah Anda lewat Manajemen User.' : ' Simpan kode cadangan di tempat aman; tiap kode hanya bisa dipakai sekali.'}</p>
+    <form onsubmit="event.preventDefault(); matikan2faV279();">
+      <div class="form-grid">
+        <div><label>Password Anda <span class="req">*</span></label><input id="m2faPw" type="password" autocomplete="current-password" required></div>
+        <div><label>Kode authenticator / kode cadangan <span class="req">*</span></label><input id="m2faKode" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="123456" required></div>
+      </div>
+      <div id="profil2faMsg"></div>
+      <p style="margin-top:8px"><button type="submit" class="danger sm">Matikan Verifikasi 2 Langkah</button></p>
+    </form>`;
+}
+async function mulai2faV279() {
+  const box = document.getElementById('profil2fa');
+  if (!box) return;
+  try {
+    const d = await api('/api/profil/verifikasi-2-langkah/mulai', { method: 'POST' });
+    const kunciKelompok = String(d.rahasia || '').replace(/(.{4})/g, '$1 ').trim();
+    box.innerHTML = `<ol class="muted small" style="margin:0 0 8px;padding-left:18px">
+        <li>Buka aplikasi authenticator di HP Anda (mis. Google Authenticator), tambah akun, lalu pindai kode QR ini. Bila tidak bisa memindai, ketik kunci manualnya.</li>
+        <li>Masukkan kode 6 digit yang muncul di aplikasi untuk mengaktifkan.</li>
+      </ol>
+      <div class="dua-fa-qr">${d.qr_svg || ''}</div>
+      <p class="muted small" style="text-align:center">Kunci manual (hanya tampil sekarang):<br><b class="dua-fa-kunci">${esc(kunciKelompok)}</b></p>
+      <form onsubmit="event.preventDefault(); aktifkan2faV279();">
+        <label>Kode 6 digit dari aplikasi <span class="req">*</span></label>
+        <input id="m2faKodeAktif" autocomplete="one-time-code" inputmode="numeric" spellcheck="false" placeholder="123456" style="letter-spacing:.35em;font-size:20px;text-align:center" required>
+        <div id="profil2faMsg"></div>
+        <p class="btn-row" style="margin-top:8px">
+          <button type="button" class="ghost sm" onclick="muatStatus2faV279()">Batal</button>
+          <button type="submit" class="primary sm">Aktifkan</button>
+        </p>
+      </form>`;
+    const inp = document.getElementById('m2faKodeAktif');
+    if (inp) inp.focus();
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function aktifkan2faV279() {
+  const box = document.getElementById('profil2fa');
+  const msg = document.getElementById('profil2faMsg');
+  try {
+    const d = await api('/api/profil/verifikasi-2-langkah/aktifkan',
+      { method: 'POST', body: JSON.stringify({ kode: $('#m2faKodeAktif').value.trim() }) });
+    if (!box) return;
+    box.innerHTML = `<p class="muted small"><b>Verifikasi 2 langkah aktif.</b> Simpan kode cadangan ini sekarang — <b>hanya tampil sekali ini</b>. Pakai satu kode bila HP authenticator tidak bisa diakses; tiap kode sekali pakai.</p>
+      <div class="dua-fa-cadangan">${(d.kode_cadangan || []).map(k => `<code>${esc(k)}</code>`).join('')}</div>
+      <p style="margin-top:10px"><button type="button" class="primary sm" onclick="muatStatus2faV279()">Sudah Saya Simpan</button></p>`;
+    toast('Verifikasi 2 langkah aktif.');
+  } catch (e) {
+    if (msg) msg.innerHTML = '<div class="alert">' + esc(e.message) + '</div>';
+  }
+}
+async function matikan2faV279() {
+  const msg = document.getElementById('profil2faMsg');
+  if (!confirm('Matikan verifikasi 2 langkah? Login Anda sesudah ini cukup dengan password saja.')) return;
+  try {
+    await api('/api/profil/verifikasi-2-langkah/matikan',
+      { method: 'POST', body: JSON.stringify({ password: $('#m2faPw').value, kode: $('#m2faKode').value.trim() }) });
+    toast('Verifikasi 2 langkah dimatikan.');
+    muatStatus2faV279();
+  } catch (e) {
+    if (msg) msg.innerHTML = '<div class="alert">' + esc(e.message) + '</div>';
+  }
 }
 // v2.08 (+v2.18 anti-scroll sentuh) — canvas spesimen tanda tangan Profil Saya: transparan
 // (tanpa latar putih di hasil PNG), pointer jari+mouse, hasil
@@ -7905,12 +8081,13 @@ function renderUsersList() {
     <td>${u.jabatan ? esc(u.jabatan) : '<span class="muted">—</span>'}</td>
     <td>${u.bagian ? esc(u.bagian) : '<span class="muted">—</span>'}</td>
     <td>${peranBadge(u)}${tugasTambahanLabel(u) ? `<div class="meta" style="margin-top:4px">Tugas tambahan: ${esc(tugasTambahanLabel(u))}</div>` : ''}</td><td><div class="info-chips" style="margin-top:0">${(u.fungsi || []).map(fungsiChipHTML).join('') || '<span class="muted small">—</span>'}</div></td><td>${u.peran === 'PK' ? '<span class="muted">—</span>' : esc(seksiLabel(u.seksi))}</td>
-    <td>${u.aktif ? '<span class="badge"><span class="dot"></span>Aktif</span>' : '<span class="badge danger">Nonaktif</span>'} ${u.must_change_password ? '<span class="badge warn">Wajib ganti password</span>' : ''}</td>
+    <td>${u.aktif ? '<span class="badge"><span class="dot"></span>Aktif</span>' : '<span class="badge danger">Nonaktif</span>'} ${u.must_change_password ? '<span class="badge warn">Wajib ganti password</span>' : ''} ${u.dua_fa_aktif ? '<span class="badge info">2FA aktif</span>' : ''}</td>
     ${bisaUbah ? `<td style="white-space:nowrap">
       <button class="ghost sm" onclick="openUserEditor(${u.id})">Ubah</button>
       ${can(['ADMIN_TU']) ? `<button class="ghost sm" onclick="openAturFungsiModal(${u.id})">Atur Fungsi Tugas</button>` : ''}
       ${ME && ME.peran === 'ADMIN_TU' ? `<button class="ghost sm" onclick="openAturPeranTambahanModal(${u.id})">Atur Peran Tambahan</button>` : ''}
       <button class="ghost sm" onclick="openResetPwModal(${u.id},'${esc(u.username)}')">Reset password</button>
+      ${u.dua_fa_aktif ? `<button class="ghost sm" onclick="askReset2faV279(${u.id},'${esc(u.nama)}')">Reset 2FA</button>` : ''}
       ${u.id === saya ? '' : `<button class="${u.aktif ? 'danger' : 'primary'} sm" onclick="askToggleAktif(${u.id}, ${u.aktif ? 0 : 1}, '${esc(u.nama)}')">${u.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>`}
     </td>` : ''}</tr>`).join('')}
   </tbody></table></div>
@@ -8019,6 +8196,20 @@ function openResetPwModal(id, username) {
       <p class="hint">User diminta ganti password saat login pertama setelah reset.</p>
     </form>`,
     `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('resetPwForm').requestSubmit()">Reset Password</button>`);
+}
+// v2.79 — Admin TU mereset verifikasi 2 langkah pengguna yang
+// kehilangan HP authenticator; sesudah reset login password saja
+// dan pengguna bisa mengaktifkan ulang dari Profil Saya.
+function askReset2faV279(id, nama) {
+  confirmModal('Reset verifikasi 2 langkah?',
+    'Reset verifikasi 2 langkah akun ' + nama + '? Sesudah direset, akun itu login cukup dengan password dan bisa mengaktifkan ulang dari Profil Saya. Lakukan hanya bila pemilik akun memang kehilangan akses authenticator-nya.',
+    'Reset 2FA', async () => {
+      try {
+        await api('/api/users/' + id + '/reset-2fa', { method: 'POST' });
+        toast('Verifikasi 2 langkah direset.');
+        show('users');
+      } catch (e) { toast(e.message, 'err'); }
+    });
 }
 async function submitResetPw(id) {
   const pw = $('#mResetPw').value, pw2 = $('#mResetPw2').value;
