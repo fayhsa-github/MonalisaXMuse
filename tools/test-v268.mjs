@@ -19,7 +19,7 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 const blok = css.slice(css.indexOf('v2.68 — Sorotan garis cahaya wilayah'));
 
-cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.86';"));
+cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.88';"));
 cek('definisi v2.68 di arsip sesudah v2.67 + aturan hidup sorotan/tempo',
   arsip.indexOf('## Definisi v2.68') > arsip.indexOf('## Definisi v2.67')
   && agents.includes('Sorotan garis cahaya\n  wilayah + tempo santai (v2.68'));

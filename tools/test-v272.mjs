@@ -30,7 +30,7 @@ const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js + lib PDF',
   nodeCheck('server.js') && nodeCheck('public/app.js') && nodeCheck('lib/pdf-asesmen-v272.js'));
-cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.86';"));
+cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.88';"));
 cek('definisi v2.72 di arsip sesudah v2.71 + aturan hidup PDF sesaat',
   arsip.indexOf('## Definisi v2.72') > arsip.indexOf('## Definisi v2.71')
   && agents.includes('Dokumen asesmen PDF sesaat + cetak langsung (v2.72'));

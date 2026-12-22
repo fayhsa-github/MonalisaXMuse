@@ -122,7 +122,7 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.86';"));
+cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.88';"));
 cek('definisi v2.62 di arsip sesudah v2.61',
   arsip.indexOf('## Definisi v2.62') > arsip.indexOf('## Definisi v2.61'));
 cek('aturan hidup ruang chat v2.63', agents.includes('ruang chat'));

@@ -18,7 +18,7 @@ const srv = readFileSync('server.js', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('APP_VERSION v2.86', app.includes("const APP_VERSION = 'v2.86';"));
+cek('APP_VERSION v2.86', app.includes("const APP_VERSION = 'v2.88';"));
 cek('definisi v2.86 sesudah v2.85 + aturan hidup',
   arsip.indexOf('## Definisi v2.86') > arsip.indexOf('## Definisi v2.85')
   && agents.includes('Susunan halaman Kriminogenik (v2.86'));
