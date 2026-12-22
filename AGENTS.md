@@ -670,10 +670,10 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tombol Hapus dan Ganti Foto hanya sesudah foto diklik)**:
   menggantikan bingkai oval + tombol permanen v2.91. Foto
   klien bulat besar 168px desktop di kanan dalam cincin tebal
-  gradasi navy-emas (.p360-foto-bingkai) dengan lengkung
-  gradasi menyapu dari atas ala ID card (warna Monalisa, bukan
-  oranye), bayangan halus kanan bawah, bersih tanpa dekorasi
-  lain; fallback inisial dalam bingkai sama, crop geser-zoom
+  gradasi navy-emas (.p360-foto-bingkai), bayangan halus
+  kanan bawah, bersih tanpa dekorasi lain (lengkung oval
+  gradasi menyapu dari atas ala ID card yang semula ada
+  DIHAPUS v2.95 — lihat di bawah); fallback inisial dalam bingkai sama, crop geser-zoom
   existing tetap. Kepala profil tanpa tombol foto permanen:
   klik foto membuka tampilan foto (pratinjau existing
   diperluas; belum ada foto = inisial + keterangan jujur) dan
@@ -683,8 +683,8 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   desktop: foto kanan sejajar identitas (kembali/nama/status
   di kiri, foto diperkecil bertahap 104px/88px), grid
   keterangan + tombol aksi melebar di bawahnya. Gelap/terang
-  sama bagusnya, cetak terang berbingkai emas tanpa bayangan/
-  lengkung. Data/API/hak akses/login tidak berubah.
+  sama bagusnya, cetak terang berbingkai emas tanpa bayangan.
+  Data/API/hak akses/login tidak berubah.
 - **Background foto klien otomatis gradasi Monalisa (v2.93,
   Fayhsa 22 Des 2026: "gradasi warna sesuai monalisa aja")**:
   sesudah crop geser-zoom, background foto klien dihilangkan
@@ -724,6 +724,62 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   foto kanan, grid keterangan, aksi sebaris, mobile sama
   desktop), bingkai ID card v2.92, dan gradasi background
   foto v2.93 tetap. Data/API/hak akses tidak berubah.
+- **Lengkung oval di atas foto dihapus (v2.95, Fayhsa
+  22 Des 2026 21:15 WIB: "Tuh diatas fotonya masih ada
+  ovalnya sih" + screenshot HP)**: koreksi v2.94 — oval yang
+  dimaksud Fayhsa sejak "gradasi bentuk oval dihilangin aja"
+  adalah lengkung/sapu gradasi oval navy-emas di atas foto
+  klien (pseudo-element ::before bingkai ID card v2.92),
+  bukan blok oval v2.91 yang sudah tidak dipakai markup.
+  Lengkung itu dihapus seluruhnya (kepala Profil 360 desktop
+  + HP, modal inisial/pratinjau foto, gelap/terang, cetak)
+  dan ruang padding pembungkus foto yang semula menampung
+  lengkung dirampingkan; yang tinggal bersih hanya bingkai
+  cincin tebal navy-emas mengelilingi foto bulat + foto,
+  tanpa embel-embel. Foto kanan sejajar identitas di HP,
+  klik foto tombol Ganti/Hapus di pratinjau, background foto
+  gradasi v2.93, login ringan v2.94, info sekali v2.90
+  tetap. Data/API/hak akses tidak berubah.
+- **Hapus background foto diperbaiki di Windows (v2.96,
+  Fayhsa 22 Des 2026 21:21 WIB: "Background gagal
+  dihilangkan. Foto asli tetap bisa disimpan.")**:
+  penyebab terbukti reproduksi di PC — ort.env.wasm.wasmPaths
+  diisi path Windows mentah (D:\\...) ditafsir loader ESM
+  Node sebagai URL berprotokol 'd:' sehingga backend WASM
+  gagal dimuat (ERR_UNSUPPORTED_ESM_URL_SCHEME) saat
+  InferenceSession.create; di Linux path mentah kebetulan
+  jalan sehingga uji lokal lolos. Perbaikan: wasmPaths
+  bentuk URL file:// (pathToFileURL), model dibaca sebagai
+  Buffer bukan path string, kegagalan dicatat stack penuh
+  di log server. Model/paket di PC sudah lengkap (modnet
+  25.888.640 byte, onnxruntime-web 1.31.1, Node v24.6.0);
+  log NSSM kedua service belum menulis stdout/stderr ke
+  berkas (tanpa AppStdout/AppStderr) — error console hilang,
+  perlu dikonfigurasi terpisah atas kata Fayhsa. Alur
+  banding/pilihan simpan v2.93 dan pesan jujur
+  belum-aktif/tidak-terdeteksi/gagal tidak berubah.
+- **Stamp logo Monalisa transparan di hasil proses foto
+  (v2.97, Fayhsa 22 Des 2026 21:38 WIB: "setelah foto di
+  proses kasi stamp gitu atau bayangan logo monalisa yang
+  transparant tapi foto masih tampak jelas ya")**: foto klien
+  hasil hapus background bergradasi navy-emas (v2.93) diberi
+  bayangan logo Monalisa asli (public/logo-mark-putih.svg,
+  aset asli tidak digambar ulang) besar di tengah DI BELAKANG
+  orang di atas gradasi — lebar 72% sisi terpendek foto,
+  kepekatan alpha 16%, agak ke atas di belakang kepala/bahu —
+  jadi wajah dan foto tidak tertutup sama sekali dan tetap
+  tampak jelas, bayangan logo terbaca di latar sekeliling
+  orang (termasuk ukuran kecil Profil 360 dan cetak dokumen
+  asesmen/kartu/orientasi, satu sumber foto yang sama).
+  Berlaku semua pintu hasil proses yang sama (Profil 360,
+  tab Asesmen, Asesmen Manual — satu helper pratinjau server);
+  pratinjau banding menampilkan hasil akhir ber-stamp persis
+  yang tersimpan dan labelnya menyebut stamp. Foto asli
+  pilihan petugas tetap tanpa stamp, foto lama tidak diubah
+  massal, foto profil pegawai tidak disentuh. Logo gagal
+  dibaca = hasil gradasi tanpa stamp tetap dikembalikan +
+  dicatat log, proses tidak gagal karenanya. Lokal penuh,
+  pesan jujur v2.93/v2.96 dan kompresi v2.59 tetap.
 - **Foto klien ikut dicetak (v2.24)**: dokumen cetak laporan
   klien (Cetak Laporan Klien Profil 360, Kartu Pembimbingan,
   Dokumen Orientasi, Catatan Hasil Bimbingan, Laporan Hasil

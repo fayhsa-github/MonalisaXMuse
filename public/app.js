@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.94';
+const APP_VERSION = 'v2.97';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -2243,7 +2243,7 @@ function tampilBandingBackgroundV293(blobAsli, hasilDataUrl, pesan) {
     + '</p><div class="bg-banding">'
     + '<figure><img src="' + CROP_FOTO.urlAsliBanding + '" alt="Foto asli"><figcaption>Foto asli</figcaption></figure>'
     + (hasilDataUrl
-      ? '<figure><img src="' + hasilDataUrl + '" alt="Foto background gradasi Monalisa"><figcaption>Background gradasi Monalisa</figcaption></figure>'
+      ? '<figure><img src="' + hasilDataUrl + '" alt="Foto background gradasi dan stamp logo Monalisa"><figcaption>Background gradasi + stamp logo Monalisa</figcaption></figure>'
       : '')
     + '</div><div id="bgBandingMsg"></div>';
   foot.innerHTML =
@@ -2264,7 +2264,7 @@ async function pilihFotoBackgroundV293(pilihan) {
       : CROP_FOTO.pendingAsliBlob;
     await unggahBlobFotoKlienV293(blob, CROP_FOTO.target.kid);
     await selesaiFotoKlienV293(pilihan === 'hasil'
-      ? 'Foto klien tersimpan dengan background gradasi Monalisa.'
+      ? 'Foto klien tersimpan dengan background gradasi dan stamp logo Monalisa.'
       : 'Foto klien tersimpan.');
   } catch (e) {
     if (CROP_FOTO) CROP_FOTO.menyimpan = false;
@@ -15745,7 +15745,7 @@ async function asesmenManualHapusBackground(btn) {
       panel.innerHTML = '<p class="hint">Background sudah dihilangkan dan diganti gradasi Monalisa. Pilih yang mau dipakai.</p>'
         + '<div class="bg-banding">'
         + '<figure><img src="' + asliDataUrl + '" alt="Foto asli"><figcaption>Foto asli</figcaption></figure>'
-        + '<figure><img src="' + d.hasil_data_url + '" alt="Foto background gradasi Monalisa"><figcaption>Background gradasi Monalisa</figcaption></figure>'
+        + '<figure><img src="' + d.hasil_data_url + '" alt="Foto background gradasi dan stamp logo Monalisa"><figcaption>Background gradasi + stamp logo Monalisa</figcaption></figure>'
         + '</div><div class="bg-banding-aksi">'
         + '<button type="button" class="ghost sm" onclick="asesmenManualPilihBackground(\'asli\')">Pakai foto asli</button>'
         + '<button type="button" class="primary sm" onclick="asesmenManualPilihBackground(\'hasil\')">Pakai hasil ini</button></div>';

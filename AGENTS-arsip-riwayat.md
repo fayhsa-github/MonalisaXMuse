@@ -9118,3 +9118,106 @@ gap bertingkat), bingkai cincin + lengkung ID card v2.92
 dan gradasi background foto hasil v2.93 tetap, info sekali
 v2.90 tetap. Data/API/aturan bisnis/hak akses tidak
 berubah. Uji test-v294.
+
+## Definisi v2.95
+
+Lengkung oval gradasi di atas foto Profil Klien 360
+dihapus (Fayhsa 22 Des 2026 21:15 WIB: "Tuh diatas
+fotonya masih ada ovalnya sih" + screenshot HP).
+Koreksi atas v2.94: oval yang dimaksud Fayhsa sejak
+"gradasi bentuk oval dihilangin aja" (20:24 WIB) adalah
+bentuk oval gradasi navy-emas besar menyapu dari atas
+foto klien di screenshot — lengkung pseudo-element
+::before bingkai ID card v2.92 (inset -30% -16% auto
+-38%, tinggi 82%, gradasi 138deg navy-emas) — sedangkan
+v2.94 hanya menghapus blok .p360-foto-oval v2.91 yang
+sudah tidak dipakai markup sejak v2.92 (kode mati,
+tampilan tidak berubah), sehingga oval terlihat itu
+masih ada di v2.94 live. Perbaikan v2.95: aturan
+.p360-foto-bingkai::before dihapus seluruhnya (utama,
+varian gelap, dan penonaktif cetaknya), komentar blok
+v2.92 diperbarui, padding pembungkus foto yang semula
+menampung lengkung dirampingkan (desktop/tablet/HP/
+cetak). Yang tinggal bersih hanya bingkai cincin tebal
+gradasi navy-emas mengelilingi foto bulat + foto (fallback
+inisial dalam bingkai sama), sesuai kata Fayhsa "tanpa
+embel2 hanya bingkai dan foto". Tidak berubah: foto kanan
+sejajar identitas di HP seperti screenshot, nama/badge/
+grid keterangan/tombol Cetak, klik foto tombol
+Ganti/Hapus di pratinjau, background foto gradasi v2.93,
+login ringan v2.94, info sekali v2.90, data/API/aturan
+bisnis/hak akses. Uji test-v295.
+
+## Definisi v2.96
+
+Hapus background foto klien diperbaiki di Windows
+(Fayhsa 22 Des 2026 21:21 WIB melaporkan pesan persis
+"Background gagal dihilangkan. Foto asli tetap bisa
+disimpan. Pilih foto asli untuk disimpan, atau kembali
+mengatur posisi foto." — cabang kode 'gagal' v2.93).
+Log service tidak bisa dibaca: NSSM kedua instance
+(Monalisa + MonalisaMigrasi) tidak punya AppStdout/
+AppStderr sehingga output console Node hilang, tidak ada
+berkas .log di folder instance. Error direproduksi
+manual via SSH di PC dengan foto samaran 512x512:
+gagal 89 ms sebelum inferensi, console.warn persis
+"v2.93: hapus background gagal: no available backend
+found. ERR: [wasm] Error [ERR_UNSUPPORTED_ESM_URL_SCHEME]:
+Only URLs with a scheme in: file, data, and node are
+supported by the default ESM loader. On Windows, absolute
+paths must be valid file:// URLs. Received protocol 'd:'".
+Penyebab: lib/hapus-background-v293.js mengisi
+ort.env.wasm.wasmPaths dengan path Windows mentah
+D:\Muse\Monalisa\node_modules\onnxruntime-web\dist\;
+loader ESM Node menafsirkannya URL berprotokol 'd:' dan
+backend WASM gagal dimuat saat InferenceSession.create.
+Di Linux uji lokal path mentah jalan, jadi cacat khusus
+Windows ini lolos uji v2.93. Model dan paket di PC
+terbukti lengkap kedua instance (model/modnet.onnx
+25.888.640 byte, onnxruntime-web 1.31.1, Node v24.6.0);
+sharp SVG gradasi + composite di PC terbukti jalan.
+Perbaikan v2.96: wasmPaths = pathToFileURL(dist +
+path.sep).href, model dibaca fs.readFileSync sebagai
+Buffer (bukan path string), kegagalan dicatat stack
+penuh. Alur crop -> banding asli vs gradasi -> pilihan
+simpan, pesan jujur belum-aktif/tidak-terdeteksi/gagal,
+foto asli selalu bisa disimpan: tidak berubah. Uji
+test-v296 (inferensi nyata foto samaran + kasus
+wasmPaths file://).
+
+## Definisi v2.97
+
+Stamp logo Monalisa transparan pada foto klien hasil proses
+background (Fayhsa 22 Des 2026 21:38 WIB: "Bukan maksudnya
+setelah foto di proses kasi stamp gitu atau bayangan logo
+monalisa yang transparant tapi foto masih tampak jelas ya"
+— menjawab pertanyaan branding logo Monalisa; yang dimaksud
+stamp pada foto hasil proses, bukan kop dokumen resmi).
+Keputusan penempatan: bayangan logo besar di BELAKANG orang,
+bukan stamp kecil di pojok menimpa foto — logo putih asli
+public/logo-mark-putih.svg (aset asli v1.60, tidak digambar
+ulang) dirender selebar 72% sisi terpendek foto, alpha 16%,
+tengah agak ke atas di belakang kepala/bahu, urutan lapisan
+gradasi navy-emas -> stamp -> orang di
+lib/hapus-background-v293.js (lapisanStampV297). Wajah dan
+foto tidak tertutup sama sekali sehingga tetap tampak jelas
+di bingkai cincin Profil 360 ukuran kecil maupun cetak
+dokumen asesmen/kartu/orientasi (satu sumber foto sama);
+bayangan segi enam M terbaca di latar sekeliling orang.
+Semua pintu hasil proses tersapu karena satu helper
+jawabPratinjauBackgroundV293: Profil 360 klik foto
+Ganti/Unggah, tab Asesmen Ganti Foto Klien, Asesmen Manual
+Hapus Background; pratinjau banding asli vs hasil
+menampilkan hasil akhir ber-stamp persis yang tersimpan,
+label kedua pintu "Background gradasi + stamp logo
+Monalisa", pesan simpan hasil menyebut stamp. Foto asli
+pilihan petugas tetap tanpa stamp (blob asli existing),
+foto lama tidak diubah massal, foto profil pegawai tidak
+disentuh. Logo gagal dibaca tidak menggagalkan proses:
+hasil gradasi tanpa stamp dikembalikan + console.warn log.
+Lokal penuh, gagal proses jujur v2.96, kompresi v2.59,
+data/API/hak akses/login tidak berubah. Uji test-v297
+(stamp terukur alpha/ukuran/posisi, inferensi nyata foto
+samaran: bayangan logo lebih terang dari gradasi polos di
+latar atas kepala, wajah tengah tetap utuh, sandbox
+v2.97 + kedua endpoint pratinjau 401 tanpa login).

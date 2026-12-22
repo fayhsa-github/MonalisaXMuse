@@ -3218,9 +3218,12 @@ html[data-tema="gelap"] .p360-isi tbody tr:hover{background:rgba(201,162,39,.12)
    kanan sejajar identitas seperti desktop (bukan di bawah
    tombol cetak); tombol Hapus dan Ganti Foto hanya sesudah
    foto diklik. Foto bulat besar dalam cincin tebal gradasi
-   navy-emas + lengkung gradasi menyapu dari atas ala ID card,
-   bayangan halus kanan bawah. Hanya kepala Profil 360. */
-.p360-foto-wrap{order:2;margin-left:auto;flex:none;padding:14px 8px 8px 18px}
+   navy-emas, bayangan halus kanan bawah. Lengkung oval
+   gradasi menyapu dari atas yang semula ada DIHAPUS v2.95
+   (Fayhsa 22 Des 2026 21:15 WIB: "Tuh diatas fotonya masih
+   ada ovalnya sih") — tinggal bingkai cincin + foto, tanpa
+   embel-embel. Hanya kepala Profil 360. */
+.p360-foto-wrap{order:2;margin-left:auto;flex:none;padding:2px 2px 4px 6px}
 .p360-foto-klik{display:block;background:none;border:0;padding:0;margin:0;
   cursor:pointer;border-radius:50%;line-height:0;
   transition:transform .18s ease}
@@ -3232,10 +3235,6 @@ html[data-tema="gelap"] .p360-isi tbody tr:hover{background:rgba(201,162,39,.12)
   box-shadow:12px 16px 30px rgba(11,31,58,.34),
     inset -10px -12px 22px rgba(2,10,24,.34),
     inset 8px 10px 20px rgba(255,255,255,.16)}
-.p360-foto-bingkai::before{content:"";position:absolute;z-index:-1;
-  inset:-30% -16% auto -38%;height:82%;border-radius:50%;
-  background:linear-gradient(138deg,var(--navy) 6%,var(--navy-4) 58%,var(--gold) 124%);
-  box-shadow:10px 14px 26px rgba(11,31,58,.26)}
 .p360-kepala .avatar.lg{width:168px;height:168px;border-radius:50%;font-size:54px;
   border:4px solid var(--card);
   box-shadow:8px 12px 22px rgba(2,10,24,.34)}
@@ -3249,9 +3248,6 @@ html[data-tema="gelap"] .p360-foto-bingkai{
   box-shadow:12px 16px 32px rgba(0,0,0,.55),
     inset -10px -12px 22px rgba(0,0,0,.45),
     inset 8px 10px 20px rgba(255,255,255,.12)}
-html[data-tema="gelap"] .p360-foto-bingkai::before{
-  background:linear-gradient(138deg,#0A1B33 6%,#1E4A75 58%,var(--gold) 128%);
-  box-shadow:10px 14px 28px rgba(0,0,0,.5)}
 html[data-tema="gelap"] .p360-kepala .avatar.lg,
 html[data-tema="gelap"] .p360-foto-bingkai-modal .avatar.lg{
   border-color:#10233F;box-shadow:8px 12px 24px rgba(0,0,0,.55)}
@@ -3262,7 +3258,7 @@ html[data-tema="gelap"] .p360-foto-bingkai-modal .avatar.lg{
 @media(max-width:860px){
   .p360-kepala .avatar.lg{width:120px;height:120px;font-size:40px}
   .p360-foto-bingkai{padding:10px}
-  .p360-foto-wrap{padding:12px 4px 6px 14px}
+  .p360-foto-wrap{padding:4px 2px 4px 8px}
 }
 @media(max-width:640px){
   /* Mobile sama seperti desktop: foto kanan sejajar identitas
@@ -3279,7 +3275,7 @@ html[data-tema="gelap"] .p360-foto-bingkai-modal .avatar.lg{
   .p360-keterangan{grid-area:keterangan;margin-top:14px}
   .p360-aksi-utama{grid-area:aksi}
   .p360-foto-wrap{grid-area:foto;order:0;margin-left:0;
-    padding:16px 2px 4px 12px}
+    padding:4px 2px 4px 8px}
   .p360-kepala .avatar.lg{width:104px;height:104px;font-size:34px;
     border-width:3px}
   .p360-foto-bingkai{padding:9px;
@@ -3293,14 +3289,13 @@ html[data-tema="gelap"] .p360-foto-bingkai-modal .avatar.lg{
   .p360-nama{font-size:21px}
   .p360-kepala .avatar.lg{width:88px;height:88px;font-size:29px}
   .p360-foto-bingkai{padding:8px}
-  .p360-foto-wrap{padding:14px 0 2px 10px}
+  .p360-foto-wrap{padding:4px 0 2px 6px}
 }
 @media print{
   .p360-kepala{display:flex;flex-direction:row;flex-wrap:nowrap}
-  .p360-foto-wrap{padding:8px 4px 4px 12px}
+  .p360-foto-wrap{padding:4px}
   .p360-foto-bingkai{background:#F6F9FC;border:2px solid var(--gold);
     box-shadow:none;padding:10px}
-  .p360-foto-bingkai::before{display:none}
   .p360-kepala .avatar.lg{width:104px;height:104px;box-shadow:none;
     border-color:#fff}
 }
