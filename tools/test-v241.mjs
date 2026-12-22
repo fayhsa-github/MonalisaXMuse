@@ -103,9 +103,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION = v2.41 tepat satu',
+cek('APP_VERSION = v2.80 tepat satu',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.63';"));
+  && app.includes("const APP_VERSION = 'v2.82';"));
 cek('definisi v2.41 di arsip sesudah v2.40, sebelum Sebelum push',
   arsip.indexOf('## Definisi v2.41') > arsip.indexOf('## Definisi v2.40')
   && arsip.indexOf('## Definisi v2.41') < arsip.indexOf('## Sebelum push'));
@@ -242,7 +242,7 @@ try {
     const rApp = await fetch(`${sv.base}/app.js?v=${capApp[1]}`);
     const teksApp = await rApp.text();
     cek('app.js ber-cap tersaji v2.41 + form surat perintah baru',
-      teksApp.includes("const APP_VERSION = 'v2.63';")
+      teksApp.includes("const APP_VERSION = 'v2.82';")
       && teksApp.includes('spJenisHint')
       && teksApp.includes('Tidak ada tugas Penelitian Kemasyarakatan yang berjalan'));
     cek('app.js no-store', /no-store/.test(rApp.headers.get('cache-control') || ''));

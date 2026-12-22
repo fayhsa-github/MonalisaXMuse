@@ -23,7 +23,7 @@ const html = readFileSync('public/index.html', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('versi v2.48', app.includes("const APP_VERSION = 'v2.63';"));
+cek('versi v2.48', app.includes("const APP_VERSION = 'v2.82';"));
 cek('definisi v2.45 di arsip + aturan hidup AGENTS',
   /Definisi v2\.45/.test(arsip) && agents.includes('Transisi masuk tanpa kedip (v2.45'));
 

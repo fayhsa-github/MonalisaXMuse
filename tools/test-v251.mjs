@@ -17,7 +17,7 @@ const app = readFileSync('public/app.js', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('versi v2.55', app.includes("const APP_VERSION = 'v2.63';"));
+cek('versi v2.55', app.includes("const APP_VERSION = 'v2.82';"));
 cek('definisi v2.53 di arsip + aturan hidup AGENTS',
   /Definisi v2\.51/.test(arsip) && agents.includes('centroid luas'));
 cek('pin kecamatan + kelurahan dari centroid poligon, bukan getCenter kotak pembatas',

@@ -28,9 +28,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION = v2.41 tepat satu',
+cek('APP_VERSION = v2.80 tepat satu',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.63';"));
+  && app.includes("const APP_VERSION = 'v2.82';"));
 cek('definisi v2.37 di arsip sesudah v2.36',
   arsip.indexOf('## Definisi v2.37') > arsip.indexOf('## Definisi v2.36'));
 cek('aturan hidup Operator Persuratan v2.37',

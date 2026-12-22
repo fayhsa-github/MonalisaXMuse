@@ -25,7 +25,7 @@ const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server/app', nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION v2.78', app.includes("const APP_VERSION = 'v2.78';"));
+cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.82';"));
 cek('definisi v2.78 di arsip sesudah v2.77 + aturan hidup menu manual',
   arsip.indexOf('## Definisi v2.78') > arsip.indexOf('## Definisi v2.77')
   && agents.includes('Menu Asesmen Manual (v2.78'));

@@ -122,9 +122,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION = v2.59 tepat satu',
+cek('APP_VERSION = v2.80 tepat satu',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.63';"));
+  && app.includes("const APP_VERSION = 'v2.82';"));
 cek('definisi v2.59 di arsip sesudah v2.58',
   arsip.indexOf('## Definisi v2.59') > arsip.indexOf('## Definisi v2.58'));
 cek('aturan hidup kompresi gambar v2.59',

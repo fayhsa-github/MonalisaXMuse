@@ -19,7 +19,7 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 const blok = css.slice(css.indexOf('v2.61 — Transisi'));
 
-cek('versi v2.61', app.includes("const APP_VERSION = 'v2.63';"));
+cek('versi v2.61', app.includes("const APP_VERSION = 'v2.82';"));
 cek('definisi v2.61 di arsip + aturan hidup AGENTS',
   /Definisi v2\.61/.test(arsip) && agents.includes('Transisi login/loading/dashboard halus (v2.61'));
 cek('satu kurva easing seluruh rangkaian',

@@ -18,7 +18,7 @@ const css = readFileSync('public/style.css', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('versi v2.55', app.includes("const APP_VERSION = 'v2.63';"));
+cek('versi v2.55', app.includes("const APP_VERSION = 'v2.82';"));
 cek('definisi v2.54 di arsip + aturan hidup AGENTS',
   /Definisi v2\.54/.test(arsip) && agents.includes('Pin dan\n  tooltip ringkas (v2.54'));
 cek('kepala pin dikecilkan 24-34px (bukan 34-52)',
