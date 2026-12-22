@@ -644,6 +644,23 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   Konteks antar-tab (kepala tetap saat pindah tab, PK/periode
   per episode/tugas/asesmen) bukan dobel dan tetap. Tidak ada
   info yang hilang; data/API/hak akses/login tidak berubah.
+- **Foto klien kanan beroval gradasi di Profil 360 (v2.91,
+  Fayhsa 22 Des 2026 19:36 WIB: foto sebelah kanan saja, ruang
+  kosong untuk foto lebih besar, gradasi setengah lingkaran
+  berbentuk oval berisi foto, bayangan menggelap kanan bawah
+  lingkaran)**: kepala Profil 360 identitas kiri (nama, badge,
+  grid keterangan kunci 2x2, aksi utama sebaris di bawahnya),
+  foto klien besar 152x184px desktop di kanan di dalam oval
+  gradasi navy-emas (.p360-foto-oval) berbingkai emas mengikuti
+  bentuk oval, bayangan lembut + penggelapan kanan bawah oval;
+  tombol Ganti/Hapus Foto di bawah oval. Crop geser-zoom,
+  pratinjau klik, fallback inisial, badge/grid/aksi/panel alur/
+  tujuh tab dan aturan info sekali v2.90 utuh. Tablet/HP foto
+  mengecil bertahap, HP foto tetap kanan menumpuk rapi di bawah
+  identitas, tombol mudah diketuk, gelap/terang sama bagusnya,
+  cetak terang tanpa bayangan. CSS saja di akhir style.css,
+  tanpa library/efek berat; data/API/hak akses/login tidak
+  berubah.
 - **Foto klien ikut dicetak (v2.24)**: dokumen cetak laporan
   klien (Cetak Laporan Klien Profil 360, Kartu Pembimbingan,
   Dokumen Orientasi, Catatan Hasil Bimbingan, Laporan Hasil

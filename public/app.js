@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.90';
+const APP_VERSION = 'v2.91';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -5134,6 +5134,9 @@ function renderProfile() {
   const k = CUR_KLIEN, v = $('#appView'); if (!k) return;
   const ks = (k.kerja_sosial || [])[0];
   const ksPct = ks && ks.total_jam ? Math.round(ks.jam_selesai / ks.total_jam * 100) : 0;
+  // v2.91 — foto klien di kanan kepala profil, lebih besar,
+  // di dalam gradasi oval setengah lingkaran navy-emas dengan
+  // bayangan menggelap kanan bawah (Fayhsa 22 Des 2026 19:36).
   // v2.89 — Profil Klien 360 dirapikan (Fayhsa 22 Des 2026):
   // kepala profil menonjol (foto besar, nama jelas, keterangan
   // kunci tertata), tab berikon + hitungan, seluruh permukaan
@@ -5162,19 +5165,21 @@ function renderProfile() {
   v.innerHTML = `
   <div class="card anim-in-1 p360-kartu-kepala">
     <div class="profile-head p360-kepala">
-      <div class="p360-foto-wrap">${k.foto_url ? `<span class="p360-foto-klik" data-preview-url="/api/klien/${k.id}/foto" data-preview-judul="Foto Klien — ${esc(k.nama || '')}" data-preview-nama="Foto Klien.jpg" title="Klik untuk pratinjau">${avatarKlienHTML(k, 'lg')}</span>` : avatarKlienHTML(k, 'lg')}
-      ${k.boleh_upload_foto ? `<div class="btn-row noprint p360-foto-aksi"><label class="ghost sm" style="cursor:pointer">${k.foto_url ? 'Ganti Foto' : 'Unggah Foto'}<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="unggahFotoKlien(${k.id}, this)"></label>${k.foto_url ? `<button class="ghost sm" onclick="hapusFotoKlien(${k.id})">Hapus Foto</button>` : ''}</div>` : ''}</div>
       <div class="grow p360-identitas">
         <button class="ghost sm noprint p360-kembali" onclick="show('klien', undefined, {kembali:true})">← Kembali</button>
         <h2 class="p360-nama"><span>${esc(k.nama)}</span><span class="p360-nama-badge">${residivisBadge(k)} ${residivisGandaBadge(k)} ${isContoh(k) ? '<span class="badge violet">CONTOH</span>' : ''}</span></h2>
         <div class="info-chips p360-status">${keaktifanBadge(k)} ${risikoBadge(k.asesmen_risiko)}${k.keaktifan === 'aktif' ? `<span class="chip">${ico('cal', 14)} Periode ${fmtTgl(k.tgl_mulai)} – ${fmtTgl(k.tgl_akhir)}</span>` : ''}${(k.tidak_lapor_berturut || 0) >= 3 ? '<span class="badge danger">Tidak wajib lapor 3x berturut-turut — dapat diusulkan pencabutan</span>' : ''}</div>
         <dl class="p360-keterangan">${keteranganKunci.map(([label, nilai]) => `<div><dt>${label}</dt><dd>${nilai}</dd></div>`).join('')}</dl>
+        <div class="btn-row noprint p360-aksi-utama">
+          ${k.boleh_alih_pk ? `<button class="gold" onclick="openAlihPkKlienModal()">⇄ ${k.pk_pembimbingan && k.pk_pembimbingan.nama ? 'Alihkan ke PK Lain' : 'Tunjuk PK Pembimbingan'}</button>` : ''}
+          <button class="primary" onclick="cetakLaporanKlien()">🖨 Cetak Laporan Klien Ini</button>
+          ${bisaArsip() && !k.arsip_pada ? `<button class="ghost" onclick="openArsipModal('klien', ${k.id}, '${esc(k.nama)}', 'profil')">Arsipkan Klien</button>` : ''}
+          ${bisaArsip() && k.arsip_pada ? `<button class="primary" onclick="pulihkanArsip('klien', ${k.id}, '${esc(k.nama)}', 'profil')">Pulihkan dari Arsip</button>` : ''}
+        </div>
       </div>
-      <div class="btn-row noprint p360-aksi-utama">
-        ${k.boleh_alih_pk ? `<button class="gold" onclick="openAlihPkKlienModal()">⇄ ${k.pk_pembimbingan && k.pk_pembimbingan.nama ? 'Alihkan ke PK Lain' : 'Tunjuk PK Pembimbingan'}</button>` : ''}
-        <button class="primary" onclick="cetakLaporanKlien()">🖨 Cetak Laporan Klien Ini</button>
-        ${bisaArsip() && !k.arsip_pada ? `<button class="ghost" onclick="openArsipModal('klien', ${k.id}, '${esc(k.nama)}', 'profil')">Arsipkan Klien</button>` : ''}
-        ${bisaArsip() && k.arsip_pada ? `<button class="primary" onclick="pulihkanArsip('klien', ${k.id}, '${esc(k.nama)}', 'profil')">Pulihkan dari Arsip</button>` : ''}
+      <div class="p360-foto-wrap">
+        <div class="p360-foto-oval">${k.foto_url ? `<span class="p360-foto-klik" data-preview-url="/api/klien/${k.id}/foto" data-preview-judul="Foto Klien — ${esc(k.nama || '')}" data-preview-nama="Foto Klien.jpg" title="Klik untuk pratinjau">${avatarKlienHTML(k, 'lg')}</span>` : avatarKlienHTML(k, 'lg')}</div>
+        ${k.boleh_upload_foto ? `<div class="btn-row noprint p360-foto-aksi"><label class="ghost sm" style="cursor:pointer">${k.foto_url ? 'Ganti Foto' : 'Unggah Foto'}<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="unggahFotoKlien(${k.id}, this)"></label>${k.foto_url ? `<button class="ghost sm" onclick="hapusFotoKlien(${k.id})">Hapus Foto</button>` : ''}</div>` : ''}
       </div>
     </div>
     ${!k.arsip_pada && klienArsipBerakhirUI(k) ? `<p class="notice p360-notice">Riwayat tetap utuh; label arsip hilang otomatis bila ada episode baru lewat Registrasi.</p>` : ''}

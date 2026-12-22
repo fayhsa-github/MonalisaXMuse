@@ -8980,3 +8980,28 @@ dobel keadaan kosong. Label kategori tindak pidana
 diperjelas. Tidak ada info hilang, data/API/aturan bisnis/
 hak akses/login tidak berubah, tampilan v2.89 tetap.
 Uji test-v290.
+
+## Definisi v2.91
+
+Foto klien di sebelah kanan kepala Profil Klien 360, lebih
+besar, dalam gradasi setengah lingkaran oval berbayangan
+menggelap kanan bawah (Fayhsa 22 Des 2026 19:36 WIB: "Foto
+klien sebelah kanan aja tuh, banyak space jadi bisa dibuat
+lebih besar fotonya dan gunakan gradasi setengah lingkaran
+berbentuk oval yang didalamnya terdapat foto klien dan
+berikan bayangan menggelap di kanan bawah pada lingkaran").
+Identitas mengisi sisi kiri: nama + badge status/risiko/
+periode, grid keterangan kunci 2x2 (4 kolom layar sangat
+lebar), aksi Alih PK/Cetak/Arsip sebaris di bawah keterangan.
+Foto 152x184px desktop (dari 116px) berbentuk oval di dalam
+oval gradasi navy-emas .p360-foto-oval, bingkai emas mengikuti
+oval, bayangan jatuh kanan bawah + gradasi penggelap kanan
+bawah oval; tombol Ganti/Hapus Foto di bawah oval. Crop
+geser-zoom, pratinjau klik, fallback inisial, panel alur,
+tujuh tab, dan info sekali v2.90 utuh. Responsif: 132x160px
+tablet, 112x136px <=860px, HP foto 104x126px tetap di kanan
+menumpuk di bawah identitas dengan tombol foto di sampingnya,
+92x112px HP sempit; mode gelap gradasi/bayangan disesuaikan,
+cetak terang oval berbingkai emas tanpa bayangan. CSS saja,
+tanpa library baru; data/API/aturan bisnis/hak akses/login
+tidak berubah. Uji test-v291.
