@@ -8821,3 +8821,36 @@ register Litmas, Nomor/Tanggal surat permintaan, dan
 Nomor/Tanggal surat pelimpahan di Assign Layanan terisi
 otomatis dari Litmas terakhir klien (Fayhsa 22 Des 2026).
 Uji test-v282.
+
+## Definisi v2.83
+
+Login muat satu layar tanpa scrollbar (screenshot Fayhsa
+22 Des 2026: kartu login ada scroll, tombol Masuk di tepi
+bawah, kaki versi tidak terlihat). Akar: kartu dibatasi
+max-height calc(100dvh - 196px) + overflow-y:auto padahal
+isi kartu +-570px, di laptop 720px jatahnya cuma 524px.
+Padding panggung dan jarak kartu dipadatkan bertingkat
+mengikuti tinggi layar (<=760/600/480px desktop, HP
+<=860px + <=700/600px), jatah kartu diperbesar, semua
+elemen wajib tetap tampil (logo, field, tombol 50px,
+catatan, kaki versi), scroll hanya jaring pengaman layar
+sangat pendek tanpa scrollbar terlihat. Paten login utuh:
+form sekali <1,2 dtk, gedung pan, tombol diam, field diam
+saat klik v2.63, transisi halus v2.61, tanpa blink.
+Uji test-v283.
+
+## Definisi v2.84
+
+Perbaikan dokumen hasil asesmen RRI (Fayhsa 22 Des 2026,
+contoh asesmen-rri-1.pdf): logo Kemenimipas dinaikkan
+sedikit; catatan PENTING di tengah; indentasi blok
+identitas dimajukan supaya label dan titik dua sejajar;
+akar tabel B/C/D keluar margin kanan adalah lebar sel span
+dihitung dari indeks sel, diganti posisi kolom kumulatif
+(garis tabel persis dalam margin); halaman isi RRI font
+lebih kecil + margin atas/bawah hasil instrumen 34pt +
+blok tanda tangan dipadatkan, total 3 halaman dan tanda
+tangan petugas + klien tidak terpisah di halaman 4.
+Instrumen lain tidak diubah ukurannya. Uji test-v284
+(render PDF RRI sungguhan: 3 halaman, kanan maks tabel
+dalam margin).

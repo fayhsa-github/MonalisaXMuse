@@ -890,6 +890,25 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   diklik, animasi masuk + transisi field dimatikan
   (.masuk-diklik-v263) dan field terkunci terlihat penuh diam
   sampai loading sesudah login mengambil alih.
+- **Login muat satu layar tanpa scrollbar (v2.83, screenshot
+  Fayhsa 22 Des 2026: kartu login ada scroll, kaki versi
+  terpotong)**: padding panggung + jarak kartu dipadatkan
+  bertingkat mengikuti tinggi layar (laptop umum + HP),
+  jatah tinggi kartu diperbesar dari calc(100dvh - 196px);
+  logo, field, tombol 50px, catatan, dan kaki versi selalu
+  tampil utuh tanpa scroll halaman/kartu. Scroll kartu hanya
+  jaring pengaman layar sangat pendek, tanpa scrollbar
+  terlihat; kutipan PASTI hanya disembunyikan di layar
+  sangat pendek (<=480px desktop / <=600px HP).
+- **Dokumen RRI rapat (v2.84, Fayhsa 22 Des 2026 dari contoh
+  PDF RRI)**: logo Kemenimipas dinaikkan sedikit, catatan
+  PENTING di tengah, indentasi blok identitas dimajukan
+  (titik dua sejajar), lebar sel span tabel dari posisi kolom
+  kumulatif (baris Jumlah B/C/D tidak keluar margin kanan),
+  halaman isi RRI font lebih kecil + margin atas/bawah 34pt
+  supaya tanda tangan petugas + klien satu halaman dengan
+  akhir instrumen (total 3 halaman). Instrumen lain tetap
+  ukuran semula; pratinjau HTML mengikuti (body.rapat-rri).
 - **Efek tampilan preview (v2.64, Fayhsa menyetujui preview
   efek dari video Mado Labs: "Oke boleh pasang")**: enam efek
   ringan di dalam aplikasi saja, login/loading tidak disentuh

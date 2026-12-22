@@ -15128,7 +15128,7 @@ app.get('/api/sidang/:id/rekap-absensi-pk', requireAuth, (req, res) => {
   .ttd{max-width:180px;max-height:80px}.muted{color:#555}
   @page{size:A4 landscape;margin:14mm 12mm}
   tr{break-inside:avoid}thead{display:table-header-group}
-  @media print{body{margin:0;max-width:none;padding:0}.noprint{display:none!important}}</style></head><body>
+  @media print{body{margin:0;max-width:none;padding:0}.noprint{display:none!important}}</style></head><body${model.rapatV284 ? ' class="rapat-rri"' : ''}>
   <h1>${escHtml(INSTANSI.nama_panjang.toUpperCase())}</h1>
   <p class="sub">${escHtml(INSTANSI.alamat_kop || INSTANSI.alamat_surat_tugas || '')}${INSTANSI.telepon ? ' • Telepon ' + escHtml(INSTANSI.telepon) : ''}</p><hr>
   <h2>REKAP ABSENSI PESERTA SIDANG TPP</h2>
@@ -15636,7 +15636,7 @@ app.get('/api/sidang/:id/laporan', requireAuth, (req, res) => {
   .ttd{display:flex;justify-content:flex-end;margin-top:48px;text-align:center;font-size:14px}
   .muted{color:#555;font-size:12px}@page{size:A4;margin:14mm 12mm}
   tr{break-inside:avoid}thead{display:table-header-group}
-  @media print{body{margin:0;max-width:none;padding:0}.noprint{display:none!important}}</style></head><body>
+  @media print{body{margin:0;max-width:none;padding:0}.noprint{display:none!important}}</style></head><body${model.rapatV284 ? ' class="rapat-rri"' : ''}>
   <h1>${escHtml(INSTANSI.nama_panjang.toUpperCase())}</h1>
   <p class="sub">${escHtml(INSTANSI.alamat_kop || INSTANSI.alamat_surat_tugas || '')}${INSTANSI.telepon ? ' • Telepon ' + escHtml(INSTANSI.telepon) : ''}</p><hr>
   <h2>${judul}</h2>
@@ -21329,7 +21329,7 @@ table.spd th,table.spd td{border:1px solid #111;padding:8px;vertical-align:top;t
 .noprint{text-align:center;margin:18px}
 @page{size:A4;margin:14mm 12mm}
 @media print{body{background:#fff}.halaman{box-shadow:none;margin:0;padding:0;max-width:none;page-break-after:always}.halaman:last-of-type{page-break-after:auto}.noprint{display:none!important}}
-</style></head><body>
+</style></head><body${model.rapatV284 ? ' class="rapat-rri"' : ''}>
 <p class="noprint"><button onclick="window.print()" style="padding:10px 22px;font-size:15px;cursor:pointer">🖨 Cetak Sprint</button></p>
 ${halaman(untukWbp)}
 ${halaman(untukPenjamin)}
@@ -24456,7 +24456,7 @@ app.get('/api/surat-tugas/:id/cetak', requireAuth, (req, res) => {
   const lit = a.litmas_id ? db.prepare('SELECT * FROM litmas WHERE id=?').get(a.litmas_id) : null;
   const tglTerbit = new Date((st.tgl_terbit || hariIniLocal()) + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
   res.type('html').send(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Surat Tugas ${escHtml(st.nomor)}</title>
-  <style>body{font-family:Georgia,serif;max-width:720px;margin:32px auto;padding:0 24px;color:#111}h1{font-size:15px;text-align:center;margin:0}h2{font-size:17px;text-align:center;margin:6px 0 2px}.sub{text-align:center;font-size:13px}.draft{display:inline-block;border:2px solid #b00;color:#b00;padding:2px 10px;font-weight:bold;letter-spacing:2px;margin:10px auto}table{width:100%;border-collapse:collapse;margin:16px 0}td{padding:6px 8px;vertical-align:top;font-size:14px}td:first-child{width:170px}.ttd{display:flex;justify-content:space-between;margin-top:56px;text-align:center;font-size:14px}.muted{color:#555;font-size:12px}@page{size:A4;margin:14mm 12mm}h1{color:#0B1F3A}hr{border:0;border-top:2px solid #C9A227}table{font-variant-numeric:tabular-nums}tr{break-inside:avoid}@media print{body{margin:0;max-width:none;padding:0}.noprint{display:none!important}}</style></head><body>
+  <style>body{font-family:Georgia,serif;max-width:720px;margin:32px auto;padding:0 24px;color:#111}h1{font-size:15px;text-align:center;margin:0}h2{font-size:17px;text-align:center;margin:6px 0 2px}.sub{text-align:center;font-size:13px}.draft{display:inline-block;border:2px solid #b00;color:#b00;padding:2px 10px;font-weight:bold;letter-spacing:2px;margin:10px auto}table{width:100%;border-collapse:collapse;margin:16px 0}td{padding:6px 8px;vertical-align:top;font-size:14px}td:first-child{width:170px}.ttd{display:flex;justify-content:space-between;margin-top:56px;text-align:center;font-size:14px}.muted{color:#555;font-size:12px}@page{size:A4;margin:14mm 12mm}h1{color:#0B1F3A}hr{border:0;border-top:2px solid #C9A227}table{font-variant-numeric:tabular-nums}tr{break-inside:avoid}@media print{body{margin:0;max-width:none;padding:0}.noprint{display:none!important}}</style></head><body${model.rapatV284 ? ' class="rapat-rri"' : ''}>
   <h1>${escHtml(INSTANSI.nama_panjang.toUpperCase())}</h1>
   <p class="sub">${escHtml(INSTANSI.alamat_surat_tugas)} • Direktorat Jenderal Pemasyarakatan</p><hr>
   <div style="text-align:center"><span class="draft">DRAFT — TEMPLATE RESMI MENYUSUL</span></div>
@@ -26088,7 +26088,7 @@ app.get('/api/klien/:id/dokumen-pembimbingan', requireAuth, (req, res) => {
   p{font-size:13px}.muted{color:#555;font-size:12px}
   @page{size:A4;margin:14mm 12mm}
   tr{break-inside:avoid}thead{display:table-header-group}
-  @media print{body{margin:0;max-width:none;padding:0}.noprint{display:none!important}}</style></head><body>
+  @media print{body{margin:0;max-width:none;padding:0}.noprint{display:none!important}}</style></head><body${model.rapatV284 ? ' class="rapat-rri"' : ''}>
   <h1>${escHtml(INSTANSI.nama_panjang.toUpperCase())}</h1>
   <p class="sub">${escHtml(INSTANSI.alamat_kop || INSTANSI.alamat_surat_tugas || '')}${INSTANSI.telepon ? ' • Telepon ' + escHtml(INSTANSI.telepon) : ''}</p><hr>
   <h2>${judul}</h2>
@@ -26838,6 +26838,7 @@ function asesmenModelDokumenV272(r, k, instrumen, opsi) {
       + ' — ' + (k.nama || ''),
     kop: { logo: asesmenLogoBufferV272() },
     halamanIdentitas,
+    rapatV284: instrumen === 'rri', // v2.84 dokumen RRI rapat
     identitas: halamanIdentitas ? { foto, rows: [
       ['Nama Lengkap Narapidana/Klien Pemasyarakatan', k.nama || ''],
       ['Nomor Register', noRegTampilServer(k) || ''],
@@ -26887,7 +26888,7 @@ function asesmenDokumenHTMLV269(r, k, instrumen, opsi) {
       ? `<img src="data:${foto.mime};base64,${foto.buffer.toString('base64')}" alt="Foto klien pemasyarakatan">`
       : '<div class="foto-kosong">foto klien<br>pemasyarakatan</div>'}</div>
     ${kvHTML(model.identitas.rows)}
-    <p><b>PENTING:</b> ${escHtml(model.penting)}</p></div>` : '';
+    <p class="penting"><b>PENTING:</b> ${escHtml(model.penting)}</p></div>` : '';
   const blokHTML = (blok) => {
     if (blok.t === 'h2') return `<h2>${escHtml(blok.teks)}</h2>`;
     if (blok.t === 'h3') return `<h3>${escHtml(blok.teks)}</h3>`;
@@ -26917,10 +26918,10 @@ function asesmenDokumenHTMLV269(r, k, instrumen, opsi) {
   return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">
 <title>${escHtml(model.judul)}</title>
 <style>
-@page{size:A4 portrait;margin:16mm}
+@page{size:A4 portrait;margin:${model.rapatV284 ? '12mm 16mm' : '16mm'}}
 body{font-family:Arial,Helvetica,sans-serif;color:#111;font-size:11pt;line-height:1.45;margin:0}
-.kop{display:flex;gap:14px;align-items:center;border-bottom:3px double #0B1F3A;padding-bottom:8px}
-.kop-logo{width:104px;height:104px;object-fit:contain;flex:none}
+.kop{display:flex;gap:14px;align-items:flex-start;border-bottom:3px double #0B1F3A;padding-bottom:8px}
+.kop-logo{width:104px;height:104px;object-fit:contain;flex:none;margin-top:-8px}
 .kop-teks{text-align:center;flex:1;font-size:11pt}
 .kop-bapas{font-weight:bold;font-size:13pt}
 .kop-alamat{font-size:9.5pt}
@@ -26937,6 +26938,16 @@ table.acuan th,table.acuan td{text-align:center}
 table.kv{border-collapse:collapse}
 table.kv td{padding:2px 8px 2px 0;vertical-align:top}
 .halaman-identitas{page-break-after:always;break-after:page}
+.penting{text-align:center}
+.halaman-identitas table.kv{margin-left:36px;width:calc(100% - 72px);table-layout:fixed}
+.halaman-identitas table.kv td:first-child{width:52%}
+body.rapat-rri{font-size:10pt;line-height:1.3}
+body.rapat-rri h2{font-size:11pt;padding:4px 8px;margin:10px 0 7px}
+body.rapat-rri h3{font-size:10pt;margin:9px 0 4px}
+body.rapat-rri table.asesmen{margin:4px 0 7px}
+body.rapat-rri table.asesmen th,body.rapat-rri table.asesmen td{font-size:9pt;padding:3px 5px}
+body.rapat-rri .ttd-wrap{margin-top:14px}
+body.rapat-rri .ttd-ruang{min-height:62px}
 .foto-tengah{margin:30px auto 26px}
 .foto-kotak{width:30mm;height:40mm;border:1px solid #555;flex:none;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .foto-kotak img{width:100%;height:100%;object-fit:cover}
@@ -26946,7 +26957,7 @@ table.kv td{padding:2px 8px 2px 0;vertical-align:top}
 .ttd-ruang{min-height:76px}
 .ttd-nama{font-weight:bold;text-decoration:underline}
 @media print{body{margin:0}}
-</style></head><body>
+</style></head><body${model.rapatV284 ? ' class="rapat-rri"' : ''}>
 ${kop}
 ${identitas}
 ${model.bagian.map(blokHTML).join('\n')}
