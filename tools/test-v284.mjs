@@ -19,7 +19,7 @@ const lib = readFileSync('lib/pdf-asesmen-v272.js', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('APP_VERSION v2.84', app.includes("const APP_VERSION = 'v2.85';"));
+cek('APP_VERSION v2.84', app.includes("const APP_VERSION = 'v2.86';"));
 cek('definisi v2.84 sesudah v2.83 + aturan hidup',
   arsip.indexOf('## Definisi v2.84') > arsip.indexOf('## Definisi v2.83')
   && agents.includes('Dokumen RRI rapat (v2.84'));

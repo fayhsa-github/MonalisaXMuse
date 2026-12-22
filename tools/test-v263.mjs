@@ -14,7 +14,7 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 const blok = css.slice(css.indexOf('v2.63 — Field login diam'));
 
-cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.85';"));
+cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.86';"));
 cek('definisi v2.63 di arsip sesudah v2.62 + aturan hidup',
   arsip.indexOf('## Definisi v2.63') > arsip.indexOf('## Definisi v2.62')
   && agents.includes('Field login diam saat klik Masuk (v2.63'));

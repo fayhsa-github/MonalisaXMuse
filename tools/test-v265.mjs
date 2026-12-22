@@ -20,7 +20,7 @@ const blok = css.slice(css.indexOf('v2.65 — Tooltip Peta Sebaran'));
 const ttFn = app.slice(app.indexOf('function petaTooltipHTML'),
   app.indexOf('function petaPin'));
 
-cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.85';"));
+cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.86';"));
 cek('definisi v2.65 di arsip sesudah v2.64 + aturan hidup',
   arsip.indexOf('## Definisi v2.65') > arsip.indexOf('## Definisi v2.64')
   && agents.includes('Tooltip\n  samping + garis penghubung (v2.65'));

@@ -1,4 +1,4 @@
-// Uji v2.85 — dokumen RRI: Bagian B/C/D + tanda tangan di
+// Uji v2.86 — dokumen RRI: Bagian B/C/D + tanda tangan di
 // halaman 3 saja (Fayhsa 22 Des 2026). Halaman 1 identitas,
 // halaman 2 Bagian A + hasil, halaman 3 B/C/D + tanda tangan.
 // Jalankan: node tools/test-v285.mjs
@@ -18,7 +18,7 @@ const lib = readFileSync('lib/pdf-asesmen-v272.js', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('APP_VERSION v2.85', app.includes("const APP_VERSION = 'v2.85';"));
+cek('APP_VERSION v2.86', app.includes("const APP_VERSION = 'v2.86';"));
 cek('definisi v2.85 sesudah v2.84 + aturan hidup',
   arsip.indexOf('## Definisi v2.85') > arsip.indexOf('## Definisi v2.84')
   && agents.includes('Susunan halaman RRI (v2.85'));
@@ -111,5 +111,5 @@ cek('halaman 3 Bagian B+C+D + tanda tangan petugas & klien',
   && !h3.includes('Bagian A:'));
 cek('PDF valid', buf.subarray(0, 4).toString() === '%PDF' && buf.length > 20000);
 
-console.log(`\nHasil v2.85: ${lulus} lulus, ${gagal} gagal`);
+console.log(`\nHasil v2.86: ${lulus} lulus, ${gagal} gagal`);
 process.exit(gagal ? 1 : 0);

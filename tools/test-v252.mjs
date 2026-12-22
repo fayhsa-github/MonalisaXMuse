@@ -19,7 +19,7 @@ const css = readFileSync('public/style.css', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 
-cek('versi v2.55', app.includes("const APP_VERSION = 'v2.85';"));
+cek('versi v2.55', app.includes("const APP_VERSION = 'v2.86';"));
 cek('definisi v2.53 di arsip + aturan hidup AGENTS',
   /Definisi v2\.52/.test(arsip) && agents.includes('tooltip bergantian'));
 cek('skala warna hidup krem-emas-perunggu-navy 6 tingkat',

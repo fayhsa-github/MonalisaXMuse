@@ -35,7 +35,7 @@ for (const f of ['public/app.js', 'server.js', 'lib/asesmen-v269.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.85';"));
+cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.86';"));
 cek('definisi v2.69 di arsip sesudah v2.68 + aturan hidup asesmen',
   arsip.indexOf('## Definisi v2.69') > arsip.indexOf('## Definisi v2.68')
   && agents.includes('Asesmen PK (v2.69'));

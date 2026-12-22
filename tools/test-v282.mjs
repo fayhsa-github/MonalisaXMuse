@@ -3,7 +3,7 @@ const app=fs.readFileSync('public/app.js','utf8'), srv=fs.readFileSync('server.j
 const agents=fs.readFileSync('AGENTS.md','utf8'), arsip=fs.readFileSync('AGENTS-arsip-riwayat.md','utf8');
 const cfg=fs.readFileSync('lib/config-instansi.js','utf8'), ref=fs.readFileSync('db/ref-penerbit-dasar-hukum.json','utf8');
 let lulus=0,gagal=0; const cek=(n,c)=>{c?lulus++:gagal++; console.log((c?'✓ ':'✗ ')+n);};
-cek('APP_VERSION v2.82', app.includes("const APP_VERSION = 'v2.85';"));
+cek('APP_VERSION v2.82', app.includes("const APP_VERSION = 'v2.86';"));
 cek('pilihan dasar hukum satu Reintegrasi', app.includes("DASAR_HUKUM_JENIS = ['SK_PB',") && !app.includes("DASAR_HUKUM_JENIS = ['SK_REINTEGRASI'"));
 cek('nilai lama SK_REINTEGRASI tetap terbaca', app.includes("SK_REINTEGRASI: 'Reintegrasi'") && srv.includes("'SK_REINTEGRASI'"));
 cek('penerbit baru di config+ref', cfg.includes('Kementerian Imigrasi dan Pemasyarakatan') && ref.includes('Kementerian Imigrasi dan Pemasyarakatan') && !ref.includes('"Kementerian Hukum"'));

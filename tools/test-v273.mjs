@@ -29,7 +29,7 @@ const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js',
   nodeCheck('server.js') && nodeCheck('public/app.js'));
-cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.85';"));
+cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v2.86';"));
 cek('definisi v2.73 di arsip sesudah v2.72 + aturan hidup ttd sebelum simpan',
   arsip.indexOf('## Definisi v2.73') > arsip.indexOf('## Definisi v2.72')
   && agents.includes('Tanda tangan klien asesmen sebelum simpan (v2.73'));
