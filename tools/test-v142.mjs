@@ -52,7 +52,7 @@ cek('node --check public/app.js', nodeCheck('public/app.js'));
 cek('node --check lib/sprint-apps-script.js', nodeCheck('lib/sprint-apps-script.js'));
 cek('APP_VERSION tepat satu definisi = v1.49 (naik dari v1.48)',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.82';"));
+  && app.includes("const APP_VERSION = 'v2.84';"));
 
 console.log('== Unit: kode + format nomor Litmas standar (fungsi asli diekstrak) ==');
 {

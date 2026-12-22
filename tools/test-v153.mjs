@@ -35,7 +35,7 @@ cek('node --check server.js + app.js + sprint lib',
   nodeCheck('server.js') && nodeCheck('public/app.js') && nodeCheck('lib/sprint-apps-script.js'));
 cek('APP_VERSION tepat satu definisi = v1.53',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.82';"));
+  && app.includes("const APP_VERSION = 'v2.84';"));
 cek('definisi v1.53 ada di AGENTS.md + token Fonnte hanya Monalisa',
   agents.includes('## Definisi v1.53') && agents.includes('Token Fonnte hanya ada di Monalisa')
   && agents.includes('kirim_wa:false'));

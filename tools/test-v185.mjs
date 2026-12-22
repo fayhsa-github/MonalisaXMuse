@@ -33,7 +33,7 @@ for (const f of ['public/app.js', 'server.js', 'lib/config-instansi.js', 'lib/sp
 }
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.82';"));
+  && app.includes("const APP_VERSION = 'v2.84';"));
 cek('definisi v1.85 di AGENTS.md sesudah v1.84, sebelum Sebelum push, dua arahan Fayhsa tercatat',
   agents.indexOf('## Definisi v1.85') > agents.indexOf('## Definisi v1.84')
   && agents.indexOf('## Definisi v1.85') < agents.indexOf('## Sebelum push')
