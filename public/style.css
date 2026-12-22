@@ -887,6 +887,17 @@ html[data-tema="terang"] .auth-v8 .kartu:hover{box-shadow:0 24px 60px rgba(8,20,
 .side-user .meta{min-width:0}
 .side-user .meta b{display:block;color:#fff;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .side-user .meta span{font-size:12px;color:#94A3B8}
+/* v3.00 versi aplikasi sesudah login (Fayhsa 22 Des 2026):
+   kaki sidebar di bawah tombol Keluar (desktop + drawer HP)
+   dan kaki halaman .app-foot, kecil halus satu sumber
+   APP_VERSION. Sidebar navy sama gelap/terang; kaki halaman
+   token tema. Cetak: sidebar + kaki halaman sudah disembunyikan
+   aturan print existing. */
+.side-versi{margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.09);text-align:center;font-size:11px;font-weight:600;letter-spacing:.14em;color:#8CA3C0}
+.side-versi [data-app-version]{color:var(--gold-2);font-weight:700;letter-spacing:.06em}
+.side-versi [data-app-version]:empty{display:none}
+.app-foot .foot-versi{font-weight:700;letter-spacing:.04em;color:var(--ink-2)}
+.app-foot .foot-versi:empty{display:none}
 .side-user .logout{width:100%;margin-top:12px}
 .app-main{min-width:0;display:flex;flex-direction:column;min-height:100vh}
 /* v1.21 — topbar lebih tegas: judul lebih besar & tebal, bayangan halus pemisah. */

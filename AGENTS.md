@@ -71,7 +71,8 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
    terlihat pengguna tidak menyebut stack, versi library/server,
    path, error teknis mentah, atau info infrastruktur. Error ke
    pengguna umum + ramah; detail hanya log server. Satu-satunya
-   pengecualian: nomor versi aplikasi di login/overlay.
+   pengecualian: nomor versi aplikasi di login/overlay dan
+   sesudah login (kaki sidebar + kaki halaman, v3.00).
 8. **Data Perlu Perbaikan mengikuti akun login.** PK hanya baris
    caseload-nya (satu predikat `perbaikanScopeWhere`); baris
    klien Berakhir terarsip otomatis turunan (keluar antrean +
@@ -813,6 +814,37 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   config-instansi.json tetap bisa menimpa per-field — bila di
   PC memuat email lama, nilai itu yang tampil sampai diubah
   atas kata Fayhsa.
+- **Versi tampil sesudah login + Pendampingan anak dan dewasa
+  (v3.00, Fayhsa 22 Des 2026 22:44 WIB: "versi aplikasinya
+  juga di munculin setlah login ya"; 22:43 WIB pendampingan
+  "bukan hanya untuk anak ya nantinya untuk dewasa juga",
+  dibangun sekarang)**: nomor versi satu sumber APP_VERSION
+  tampil permanen sesudah login di kaki sidebar di bawah
+  tombol Keluar (desktop + drawer HP, "MONALISA vX.XX" kecil
+  halus navy-emas) dan kaki halaman .app-foot; kaki kartu
+  login/ganti password + overlay loading tetap. Hanya nomor
+  versi, tanpa detail internal. Pendampingan untuk Anak DAN
+  Dewasa: label menu/judul/halaman/modul matriks
+  "Pendampingan" (bukan Pendampingan Anak), deskripsi
+  mencakup anak dan dewasa, placeholder cari nama klien,
+  kolom tabel Nama Klien + badge Kategori, filter kategori
+  Anak/Dewasa di menu Pendampingan (server menyaring
+  k.kategori). Assign Layanan pendampingan (Kepolisian/
+  Kejaksaan/Pengadilan + Diversi) memang tidak terkunci
+  kategori — klien dewasa bisa didaftarkan sama seperti
+  anak, catatan menu Pendampingan lahir sama, hak
+  akses/peran tidak berubah (buat hanya Registrasi/Admin
+  TU, PK caseload sendiri, semua PK anak/dewasa). Seed
+  jenis_litmas PENDAMPINGAN nama "Pendampingan" kategori
+  Umum; migrasi label idempoten untuk DB lama (nama lama
+  persis saja, nama_litmas referensi kelompok
+  PENDAMPINGAN_ANAK berakhiran "(Pendampingan Anak)" ->
+  "(Pendampingan)", kode kelompok lama tetap terbaca).
+  Data pendampingan anak existing tidak berubah. Statistik
+  publik harian: pendampingan_anak kini hanya anak,
+  pendampingan_dewasa bentuk sama untuk dewasa (infografis
+  sudah per kategori). Diversi tetap urusan anak secara
+  substansi — pilihan layanannya tidak dikunci sistem.
 - **Foto klien ikut dicetak (v2.24)**: dokumen cetak laporan
   klien (Cetak Laporan Klien Profil 360, Kartu Pembimbingan,
   Dokumen Orientasi, Catatan Hasil Bimbingan, Laporan Hasil

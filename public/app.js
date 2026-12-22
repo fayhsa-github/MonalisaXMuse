@@ -2,7 +2,11 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.99';
+// v3.00 — versi juga tampil sesudah login (Fayhsa 22 Des 2026:
+// "versi aplikasinya juga di munculin setlah login ya"): kaki
+// sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
+// halaman (.app-foot), semua [data-app-version] dari sumber ini.
+const APP_VERSION = 'v3.00';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -2648,7 +2652,7 @@ function navItems() {
     ['perbaikan', 'Data Perlu Perbaikan', 'alert', 'Menu Utama'],
     ['litmas', 'Litmas', 'doc', 'Litmas & Sidang'],
     ['asesmen-manual', 'Asesmen Manual', 'clipboard', 'Litmas & Sidang'], // v2.78 asesmen manual tanpa klien terdaftar
-    ['pendampingan', 'Pendampingan Anak', 'users', 'Litmas & Sidang'],
+    ['pendampingan', 'Pendampingan', 'users', 'Litmas & Sidang'],
     ['anev', 'Anev — Pemeriksaan Litmas', 'check', 'Litmas & Sidang'],
     ['sidang', 'Sidang TPP', 'gavel', 'Litmas & Sidang'], // v1.79 satu menu bertab Antrean | Jadwal & Hasil
     ['monitoring', 'Monitoring', 'chart', 'Laporan & Agenda'],
@@ -3906,7 +3910,7 @@ async function showIsi(view, arg, opts) {
   if (view === 'profil') { await profil(arg); return; }
   if (view === 'asesmen-manual') { setPage('Asesmen Manual', 'Asesmen RRI, Kebutuhan Kriminogenik, dan ISPN isian manual tanpa klien terdaftar'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderAsesmenManual(v); return; }
   if (view === 'litmas') { setPage('Litmas', 'Daftar Litmas'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderLitmas(v); return; }
-  if (view === 'pendampingan') { setPage('Pendampingan Anak', 'Pendampingan anak di Kepolisian, Kejaksaan, dan Pengadilan'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderPendampingan(v); return; }
+  if (view === 'pendampingan') { setPage('Pendampingan', 'Pendampingan anak dan dewasa di Kepolisian, Kejaksaan, dan Pengadilan'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderPendampingan(v); return; }
   if (view === 'anev') { setPage('Anev — Pemeriksaan Litmas', 'Pemeriksaan Litmas oleh pemeriksa sebelum Sidang TPP'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderAnev(v); return; }
   if (view === 'sidang') {
     if (arg !== undefined && arg !== null && arg !== '' && arg !== 'antrean' && arg !== 'jadwal') { setPage('Sidang TPP', 'Peserta, keputusan & berita acara'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderSidangDetail(v, arg); return; }
@@ -5259,7 +5263,7 @@ function renderProfile() {
   // profil satu bahasa visual navy-emas. Hanya presentasi:
   // data, label status turunan, hak akses, dan alur sama persis.
   const tabs = [['ringkasan', 'Ringkasan', 'user'], ['litmas', 'Litmas', 'doc'],
-    ['pendampingan', 'Pendampingan Anak', 'users'], ['jadwal', 'Jadwal & Bimbingan', 'cal'],
+    ['pendampingan', 'Pendampingan', 'users'], ['jadwal', 'Jadwal & Bimbingan', 'cal'],
     ['asesmen', 'Asesmen', 'chart'], ['dokumen', 'Dokumen', 'briefcase'], ['timeline', 'Timeline', 'clock']];
   const hitungTab = { litmas: (k.litmas || []).length, pendampingan: (k.pendampingan || []).length,
     jadwal: (k.jadwal || []).length, dokumen: (k.dokumen || []).length };
@@ -6546,10 +6550,10 @@ const REF_BARU_CFG = {
   'jenis-litmas': { label: 'Kode Litmas Lama', plural: 'kode', bacaSaja: true,
     cols: [['kelompok', 'Kelompok'], ['jenis', 'Jenis'], ['kode', 'Kode'], ['nama_litmas', 'Nama Litmas']],
     fields: [
-      { k: 'kelompok', l: 'Kelompok', type: 'select', opts: [['DEWASA', 'Litmas Dewasa'], ['ANAK', 'Litmas Anak'], ['PENDAMPINGAN_ANAK', 'Pendampingan Anak'], ['UMUM', 'Kode Umum']] },
+      { k: 'kelompok', l: 'Kelompok', type: 'select', opts: [['DEWASA', 'Litmas Dewasa'], ['ANAK', 'Litmas Anak'], ['PENDAMPINGAN_ANAK', 'Pendampingan'], ['UMUM', 'Kode Umum']] },
       { k: 'jenis', l: 'Jenis (cth: Pembebasan Bersyarat)' }, { k: 'kode', l: 'Kode (cth: PB.D — kosongkan bila belum ada kodenya)' },
       { k: 'nama_litmas', l: 'Nama Litmas (cth: Litmas Pembebasan Bersyarat)' }],
-    filter: { label: 'Kelompok', opts: [['', 'Semua kelompok'], ['DEWASA', 'Dewasa'], ['ANAK', 'Anak'], ['PENDAMPINGAN_ANAK', 'Pendampingan Anak'], ['UMUM', 'Umum']] } },
+    filter: { label: 'Kelompok', opts: [['', 'Semua kelompok'], ['DEWASA', 'Dewasa'], ['ANAK', 'Anak'], ['PENDAMPINGAN_ANAK', 'Pendampingan'], ['UMUM', 'Umum']] } },
   // v1.22 — penerbit dasar hukum (Q4): dipakai dropdown Penerbit di form
   // registrasi klien aktif; dikelola ADMIN_TU lewat tab ini.
   'penerbit-dasar-hukum': { label: 'Penerbit Dasar Hukum', plural: 'penerbit',
@@ -8939,7 +8943,8 @@ async function openLitmasDetail(id) {
   } catch (e) { toast(e.message, 'err'); }
 }
 /* ---------- Pendampingan v1.29 ---------- */
-// Layanan tersendiri pendampingan anak (Kepolisian/Kejaksaan/
+// Layanan tersendiri pendampingan anak dan dewasa (v3.00,
+      // Fayhsa 22 Des 2026; Kepolisian/Kejaksaan/
 // Pengadilan + Diversi). Daftar disaring server per peran (PK:
 // caseload-nya); tambah manual hanya Registrasi.
 const JENIS_PENDAMPINGAN_LABEL = {
@@ -8950,17 +8955,18 @@ const JENIS_PENDAMPINGAN_LABEL = {
   'Div.Kjk': 'Pendampingan Diversi di Kejaksaan',
   'Div.PN': 'Pendampingan Diversi di Pengadilan',
 };
-const PENDAMPINGAN = { page: 1, limit: 20, q: '', jenis: '', tahun: 'semua', status: '' };
+const PENDAMPINGAN = { page: 1, limit: 20, q: '', jenis: '', tahun: 'semua', status: '', kategori: '' }; // v3.00 kategori Anak/Dewasa
 async function renderPendampingan(v) {
   v.innerHTML = `
   <div class="card anim-in-1">
-    <div class="card-head"><div><h2>Pendampingan Anak</h2><p class="muted" style="margin:0">Kepolisian, Kejaksaan, Pengadilan, dan Diversi. Klik nomor registrasi untuk detail.</p></div>
+    <div class="card-head"><div><h2>Pendampingan</h2><p class="muted" style="margin:0">Pendampingan anak dan dewasa di Kepolisian, Kejaksaan, Pengadilan, dan Diversi. Klik nomor registrasi untuk detail.</p></div>
     <div class="btn-row">${bisaBagianRegistrasi() ? '<button class="gold" onclick="show(\'registrasi-wizard\', {fresh:true})" title="Wizard Registrasi: data klien, penjamin, assign layanan, penunjukan PK">+ Registrasi Baru</button>' : ''}</div></div>
     <p class="muted small">Pendampingan lahir dari Assign Layanan wizard Registrasi. Menu ini untuk melihat, memantau, dan mencatat hasil pelaksanaan.</p>
     <div class="toolbar">
-      <div class="search"><input id="pendQ" placeholder="Cari nama anak / no register…" value="${esc(PENDAMPINGAN.q)}" oninput="PENDAMPINGAN.q=this.value; debounced('pendampingan', ()=>{PENDAMPINGAN.page=1; loadPendampinganList();})"></div>
+      <div class="search"><input id="pendQ" placeholder="Cari nama klien / no register…" value="${esc(PENDAMPINGAN.q)}" oninput="PENDAMPINGAN.q=this.value; debounced('pendampingan', ()=>{PENDAMPINGAN.page=1; loadPendampinganList();})"></div>
       <select onchange="PENDAMPINGAN.jenis=this.value; PENDAMPINGAN.page=1; loadPendampinganList()"><option value="">Semua jenis</option>${Object.entries(JENIS_PENDAMPINGAN_LABEL).map(([kode, label]) => `<option value="${esc(kode)}" ${PENDAMPINGAN.jenis === kode ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select>
       <select id="pendTahun" onchange="PENDAMPINGAN.tahun=this.value; PENDAMPINGAN.page=1; loadPendampinganList()"><option value="semua" ${PENDAMPINGAN.tahun === 'semua' ? 'selected' : ''}>Semua tahun</option></select>
+      <select onchange="PENDAMPINGAN.kategori=this.value; PENDAMPINGAN.page=1; loadPendampinganList()"><option value="">Semua kategori</option>${['Anak', 'Dewasa'].map(kat => `<option ${PENDAMPINGAN.kategori === kat ? 'selected' : ''}>${kat}</option>`).join('')}</select>
       <select onchange="PENDAMPINGAN.status=this.value; PENDAMPINGAN.page=1; loadPendampinganList()"><option value="">Semua status</option>${['Berjalan', 'Selesai'].map(st => `<option ${PENDAMPINGAN.status === st ? 'selected' : ''}>${st}</option>`).join('')}</select>
     </div>
     <div id="pendampinganList">${skeletonSection('tabel')}</div>
@@ -8984,16 +8990,18 @@ async function loadPendampinganList() {
   if (PENDAMPINGAN.q) qs.set('q', PENDAMPINGAN.q);
   if (PENDAMPINGAN.jenis) qs.set('jenis', PENDAMPINGAN.jenis);
   if (PENDAMPINGAN.status) qs.set('status', PENDAMPINGAN.status);
+  if (PENDAMPINGAN.kategori) qs.set('kategori', PENDAMPINGAN.kategori); // v3.00
   if (PENDAMPINGAN.tahun && PENDAMPINGAN.tahun !== 'semua') qs.set('tahun', PENDAMPINGAN.tahun);
   try {
     const d = await api('/api/pendampingan?' + qs.toString());
     const pg = pagedRows(d);
     PENDAMPINGAN.page = pg.page;
-    if (!pg.rows.length) { el.innerHTML = emptyState('🤝', 'Tidak ada pendampingan yang cocok', 'Coba ubah filter jenis, tahun, atau status.'); return; }
-    el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>No Register</th><th>Nama Anak</th><th>Jenis</th><th>Tgl Pendampingan</th><th>PK</th><th>Status</th></tr></thead><tbody>
+    if (!pg.rows.length) { el.innerHTML = emptyState('🤝', 'Tidak ada pendampingan yang cocok', 'Coba ubah filter jenis, kategori, tahun, atau status.'); return; }
+    el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>No Register</th><th>Nama Klien</th><th>Kategori</th><th>Jenis</th><th>Tgl Pendampingan</th><th>PK</th><th>Status</th></tr></thead><tbody>
     ${pg.rows.map(r => `<tr>
       <td><button class="linklike" onclick="openPendampinganDetail(${r.id})">${esc(r.no_register || '-')}</button></td>
       <td><button class="linklike" onclick="show('profil',${r.klien_id})">${esc(r.klien_nama || '-')}</button><br><span class="muted small">${esc(noRegTampil(r))}</span></td>
+      <td><span class="badge ${r.klien_kategori === 'Anak' ? 'gold' : 'slate'}">${esc(r.klien_kategori || '-')}</span></td>
       <td>${esc(r.jenis_label || JENIS_PENDAMPINGAN_LABEL[r.jenis] || r.jenis)}</td>
       <td>${fmtTgl(r.tgl_pendampingan || r.tgl_registrasi)}</td>
       <td>${esc(r.pk_nama || 'PK belum tertaut')}</td>

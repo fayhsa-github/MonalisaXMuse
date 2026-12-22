@@ -9308,3 +9308,55 @@ Uji test-v299 (config bawaan + gabung config lokal,
 sapuan nol gmail lama, laman tetap, sandbox pratinjau
 Laporan Klien + config publik ber-pos-el baru, login
 tidak disentuh).
+
+## Definisi v3.00
+
+Dua permintaan Fayhsa 22 Des 2026 malam digabung satu paket.
+(1) 22:44 WIB: "versi aplikasinya juga di munculin setlah
+login ya" — nomor versi satu sumber APP_VERSION (public/
+app.js, kini v3.00) tampil permanen sesudah login: kaki
+sidebar di bawah tombol Keluar (.side-versi, desktop +
+drawer HP sama) dan kaki halaman .app-foot (.foot-versi),
+kecil halus bahasa desain Monalisa (sidebar navy-emas sama
+gelap/terang, kaki halaman token tema, cetak tersembunyi
+aturan print existing). Semua permukaan [data-app-version]
+diisi satu tempat di app.js; kaki kartu login/ganti
+password + overlay loading sesudah login tetap persis.
+Hanya nomor versi, tanpa detail internal (pengecualian
+sadar Fayhsa sejak login, kini diperluas sesudah login).
+(2) 22:43 WIB: "ohya pendampingan itu bukan hanya untuk
+anak ya nantinya untuk dewasa juga", 22:44 WIB "bangun
+sekarang aja deh" — Pendampingan untuk Anak dan Dewasa.
+Pemeriksaan: assign layanan pendampingan (Pendampingan
+Kepolisian/Kejaksaan/Pengadilan + Diversi, wizard
+Registrasi) dan daftar/detail menu Pendampingan memang
+tidak pernah terkunci kategori klien di server/UI; yang
+anak-saja adalah label dan statistik. Yang diubah: label
+menu sidebar + judul halaman + kartu menu + tab Profil 360
++ modul matriks Hak Akses jadi "Pendampingan", deskripsi
+"Pendampingan anak dan dewasa di Kepolisian, Kejaksaan,
+Pengadilan, dan Diversi", placeholder cari "nama klien",
+kolom tabel Nama Klien + badge Kategori Anak/Dewasa,
+filter kategori Anak/Dewasa di toolbar menu (server
+GET /api/pendampingan?kategori= menyaring k.kategori,
+nilai lain diabaikan), label kelompok referensi
+PENDAMPINGAN_ANAK tampil "Pendampingan" (kode lama tetap).
+Seed jenis_litmas PENDAMPINGAN nama "Pendampingan"
+kategori Umum; migrateV300 label idempoten DB lama (nama
+'Pendampingan Anak' persis -> 'Pendampingan' + kategori
+Umum; nama_litmas referensi berakhiran
+'(Pendampingan Anak)' -> '(Pendampingan)'). Statistik
+publik laporan harian: pendampingan_anak kini benar-benar
+hanya klien Anak, field baru pendampingan_dewasa bentuk
+sama (per_tahap + berhasil_diversi + total) untuk Dewasa;
+infografis pendampingan sudah per kategori sejak v2.28.
+Hak akses/peran sama (buat pendampingan hanya Registrasi/
+Admin TU lewat Assign Layanan, PK hanya caseload sendiri,
+semua PK anak/dewasa), data pendampingan anak existing
+tidak berubah, alur anak utuh. Diversi secara substansi
+tetap anak; sistem tidak mengunci pilihan layanannya.
+Uji test-v300 (versi sesudah login desktop+HP satu sumber,
+login/loading utuh, label Pendampingan nol anak-saja di
+permukaan, sandbox assign pendampingan klien Dewasa +
+Anak existing utuh + filter kategori + statistik per
+kategori).

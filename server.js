@@ -933,11 +933,11 @@ function migrateV15() {
   seedJson('ref_hubungan', 'ref-hubungan.json', ['nama', 'urutan']);
   seedJson('ref_jenis_litmas', 'ref-jenis-litmas.json', ['kelompok', 'jenis', 'kode', 'nama_litmas']);
   // (i) jenis Litmas baru dari tabel kode: CMK (Cuti Mengunjungi Keluarga)
-  // dan PENDAMPINGAN (pendampingan anak pra-ajudikasi). Keduanya tidak
+  // dan PENDAMPINGAN (pendampingan pra-ajudikasi anak + dewasa v3.00). Keduanya tidak
   // muncul di file data, tapi valid dan harus didukung.
   const insJenis2 = db.prepare('INSERT OR IGNORE INTO jenis_litmas (kode,nama,hari_kerja,tahap,kategori) VALUES (?,?,?,?,?)');
   insJenis2.run('CMK', 'Cuti Mengunjungi Keluarga', 7, 'PASCA_AJUDIKASI', 'Umum');
-  insJenis2.run('PENDAMPINGAN', 'Pendampingan Anak', 3, 'PRA_AJUDIKASI', 'Anak');
+  insJenis2.run('PENDAMPINGAN', 'Pendampingan', 3, 'PRA_AJUDIKASI', 'Umum'); // v3.00 anak + dewasa
 }
 migrateV15();
 
@@ -1058,7 +1058,7 @@ const MODUL_HAK_AKSES = [
   { kode: 'klien', label: 'Daftar Klien', deskripsi: 'Daftar klien, Profil Klien 360, kedudukan hukum, pelimpahan & pengakhiran', menu: 'klien', cakupan: 'Buat: klien baru, pelimpahan & pengakhiran. Pengakhiran satu pintu: pejabat existing/Kasubsi Registrasi Anak/Dewasa/Admin TU atau PK penanggung jawab klien caseload sendiri (aturan khusus server, bukan matriks). Kedudukan hukum & status/tahapan tetap memakai aturan lama.' },
   { kode: 'perbaikan', label: 'Data Perlu Perbaikan', deskripsi: 'Baris impor yang perlu diverifikasi manual (klien, Litmas, Sidang TPP) — dibenahi lalu diterapkan ke data', menu: 'perbaikan', cakupan: 'Lihat: tampil di menu & ringkasan. Buat: menerapkan perbaikan ke data (tulis klien/Litmas/sidang). Ubah: mengedit data baris & menolak. Hapus: tidak dipakai — baris yang ditolak tetap tersimpan sebagai riwayat.' },
   { kode: 'litmas', label: 'Litmas', deskripsi: 'Penelitian kemasyarakatan, tenggat & anev', menu: 'litmas', cakupan: 'Lihat: tampil di menu (menu Litmas hanya tampil, tanpa tombol tambah). Buat: hanya Bagian Registrasi dan Admin TU (Kasubsi Registrasi Anak/Dewasa / Operator Registrasi) dan Admin TU lewat wizard registrasi; PK tidak membuat Litmas — ditunjuk lewat pk_id dan Litmas muncul otomatis di akunnya. Ubah: PK penulis mencatat pelaksanaan Litmas-nya (bukti surat tugas bertanda tangan + foto); ubah data Litmas hanya jalur revisi Registrasi/Admin TU. Gerbang Anev aturan khusus v1.31: pemeriksa Pembimbing Kemasyarakatan Ahli Muda/Ahli Madya dipilih penulis lalu mengklaim/menerima; hasil mutlak pemeriksa; penulis tidak boleh memeriksa sendiri; pejabat hanya memantau progres.' },
-  { kode: 'pendampingan', label: 'Pendampingan Anak', deskripsi: 'Pendampingan anak di Kepolisian, Kejaksaan & Pengadilan (termasuk Diversi)', menu: 'pendampingan', cakupan: 'Lihat: tampil di menu; PK hanya pendampingan yang PK-nya dia atau kliennya beban kasus dia. Buat: hanya Registrasi (fungsi OPERATOR_REGISTRASI + peran pengelola registrasi); impor massal hanya lewat skrip impor.' },
+  { kode: 'pendampingan', label: 'Pendampingan', deskripsi: 'Pendampingan anak dan dewasa di Kepolisian, Kejaksaan & Pengadilan (termasuk Diversi)', menu: 'pendampingan', cakupan: 'Lihat: tampil di menu; PK hanya pendampingan yang PK-nya dia atau kliennya beban kasus dia. Buat: hanya Registrasi (fungsi OPERATOR_REGISTRASI + peran pengelola registrasi); impor massal hanya lewat skrip impor.' },
   { kode: 'anev', label: 'Anev — Pemeriksaan Litmas', deskripsi: 'Persetujuan laporan Litmas sebelum Sidang TPP oleh Pembimbing Kemasyarakatan Ahli Muda/Ahli Madya', menu: 'anev', cakupan: 'Lihat: antrean anev sesuai peran (pemeriksa, penulis, atau monitoring pejabat/Admin TU). Putusan hanya pemeriksa Pembimbing Kemasyarakatan Ahli Muda/Ahli Madya yang ditugaskan dan sudah mengklaim/menerima — aturan khusus, bukan matriks; hasil mutlak pemeriksa.' },
   { kode: 'sidang', label: 'Sidang TPP', deskripsi: 'Sidang TPP — tab Antrean (Layak anev belum terdaftar) & Jadwal & Hasil (jadwal, peserta, keputusan)', menu: 'sidang', cakupan: 'Lihat: menu Sidang TPP bertab Antrean | Jadwal & Hasil — tab Jadwal & Hasil mengikuti lihat modul ini, tab Antrean semua peran seperti menu Antrean lama (v1.79, satu menu). Buat: membuat jadwal sidang. Keputusan peserta di-submit Operator TPP/Admin TU sesuai hasil sidang manusia — PK penulis tidak bisa memutuskan kliennya sendiri, Kepala baca-saja; Pengiriman Srikandi hanya action Tugas Saya PK pemilik.' },
   { kode: 'pembimbingan', label: 'Pembimbingan', deskripsi: 'Jadwal, catatan bimbingan & evaluasi berkala', menu: 'pembimbingan', cakupan: 'Lihat: tampil di menu. Jadwal & evaluasi tetap terbuka.' },
@@ -1838,7 +1838,7 @@ migrateV114();
 // lagi cocok; restart aman.
 function migrateV115() {
   try {
-    const r1 = db.prepare(`UPDATE ref_jenis_litmas SET nama_litmas = jenis || ' (' || CASE kelompok WHEN 'DEWASA' THEN 'Dewasa' WHEN 'ANAK' THEN 'Anak' WHEN 'PENDAMPINGAN_ANAK' THEN 'Pendampingan Anak' ELSE kelompok END || ')' WHERE nama_litmas IS NULL OR TRIM(nama_litmas) = ''`).run();
+    const r1 = db.prepare(`UPDATE ref_jenis_litmas SET nama_litmas = jenis || ' (' || CASE kelompok WHEN 'DEWASA' THEN 'Dewasa' WHEN 'ANAK' THEN 'Anak' WHEN 'PENDAMPINGAN_ANAK' THEN 'Pendampingan' ELSE kelompok END || ')' WHERE nama_litmas IS NULL OR TRIM(nama_litmas) = ''`).run();
     if (r1.changes) console.log(`Migrasi v1.15: ref_jenis_litmas nama_litmas diisi ${r1.changes} baris`);
   } catch (e) { console.log('Migrasi v1.15 (nama_litmas) dilewati:', e.message); }
   try {
@@ -9397,26 +9397,34 @@ function laporanHarianPublikV228(barisPartisi, hariIni, tahun) {
     WHERE j.jenis = 'Wajib Lapor' AND j.status = 'Hadir'
       AND substr(j.tanggal, 1, 10) = ? AND k.arsip_pada IS NULL
     GROUP BY k.kategori`, [hariIni]);
-  const pendampinganRows = aman(() => db.prepare(`SELECT pd.jenis, pd.hasil
+  // v3.00 — pendampingan anak DAN dewasa (Fayhsa 22 Des 2026):
+  // hitungan harian per kategori klien; field lama
+  // pendampingan_anak kini benar-benar hanya anak (dulu semua
+  // pendampingan masuk situ karena memang anak semua), dewasa
+  // di pendampingan_dewasa dengan bentuk yang sama.
+  const pendampinganRows = aman(() => db.prepare(`SELECT pd.jenis, pd.hasil, k.kategori
     FROM pendampingan pd JOIN klien k ON k.id = pd.klien_id
     WHERE pd.arsip_pada IS NULL AND k.arsip_pada IS NULL
       AND substr(COALESCE(NULLIF(TRIM(pd.tgl_pendampingan), ''),
         pd.tgl_registrasi), 1, 10) = ?`).all(hariIni));
-  const pendampinganAnak = {
+  const wadahPendampinganV300 = () => ({
     per_tahap: { kepolisian: 0, kejaksaan: 0, pengadilan: 0, lainnya: 0 },
     berhasil_diversi: { kepolisian: 0, kejaksaan: 0, pengadilan: 0, total: 0 },
     total: 0,
-  };
+  });
+  const pendampinganAnak = wadahPendampinganV300();
+  const pendampinganDewasa = wadahPendampinganV300();
   for (const r of pendampinganRows) {
     const j = String(r.jenis || '').toLowerCase();
     const tahap = /pol/.test(j) ? 'kepolisian'
       : /kjk|kejaksaan|jaksa/.test(j) ? 'kejaksaan'
       : /pn|pengadilan|hakim/.test(j) ? 'pengadilan' : 'lainnya';
-    pendampinganAnak.per_tahap[tahap]++; pendampinganAnak.total++;
+    const wadah = r.kategori === 'Anak' ? pendampinganAnak : pendampinganDewasa;
+    wadah.per_tahap[tahap]++; wadah.total++;
     if (/div/.test(j) && /berhasil/i.test(String(r.hasil || ''))
         && tahap !== 'lainnya') {
-      pendampinganAnak.berhasil_diversi[tahap]++;
-      pendampinganAnak.berhasil_diversi.total++;
+      wadah.berhasil_diversi[tahap]++;
+      wadah.berhasil_diversi.total++;
     }
   }
   const pengakhiran = hitungDA(`SELECT kategori, COUNT(*) c FROM klien
@@ -9573,6 +9581,7 @@ function laporanHarianPublikV228(barisPartisi, hariIni, tahun) {
     harian: {
       wajib_lapor: wajibLapor,
       pendampingan_anak: pendampinganAnak,
+      pendampingan_dewasa: pendampinganDewasa, // v3.00
       pengakhiran,
       penerimaan,
       pengawasan,
@@ -14496,6 +14505,7 @@ app.get('/api/pendampingan', requireAuth, requireMatrix('pendampingan', 'lihat',
   let where = sc.where; const params = [...sc.params];
   if (req.query.jenis) { where += ' AND pd.jenis = ?'; params.push(req.query.jenis); }
   if (req.query.status) { where += ' AND pd.status = ?'; params.push(req.query.status); }
+  if (['Anak', 'Dewasa'].includes(req.query.kategori)) { where += ' AND k.kategori = ?'; params.push(req.query.kategori); } // v3.00 filter kategori pendampingan
   if (req.query.pk_id) { where += ' AND pd.pk_id = ?'; params.push(String(req.query.pk_id)); }
   if (req.query.pk_kosong === '1') where += ' AND pd.pk_id IS NULL';
   if (req.query.tahun && req.query.tahun !== 'semua' && /^\d{4}$/.test(req.query.tahun)) {
@@ -22846,7 +22856,7 @@ try {
 } catch (e) { console.log('v2.62 tabel balasan kritik dilewati:', e.message); }
 const KRITIK_KATEGORI_V231 = ['Tampilan', 'Kecepatan', 'Fitur', 'Data', 'Lainnya'];
 const KRITIK_MENU_V231 = ['Beranda', 'Tugas Saya', 'Registrasi', 'Daftar Klien',
-  'Data Perlu Perbaikan', 'Litmas', 'Pendampingan Anak', 'Anev — Pemeriksaan Litmas',
+  'Data Perlu Perbaikan', 'Litmas', 'Pendampingan', 'Anev — Pemeriksaan Litmas',
   'Sidang TPP', 'Monitoring', 'Pembimbingan', 'Izin Luar Kota/Negeri', 'Pengawasan',
   'Bimbingan Kerja', 'Pelanggaran & Pencabutan', 'Laporan & Statistik',
   'Agenda & Pengingat', 'Profil Saya', 'Umum / Lainnya'];
@@ -27880,6 +27890,30 @@ function peringatanPullTidakUtuhV216() {
   } catch (e) { /* peringatan saja, server tetap jalan */ }
 }
 peringatanPullTidakUtuhV216();
+// ---------- Migrasi v3.00 — Pendampingan anak + dewasa ----------
+// Fayhsa 22 Des 2026 22:43 WIB: "pendampingan itu bukan hanya
+// untuk anak ya nantinya untuk dewasa juga", dibangun sekarang
+// (22:44 WIB). Assign layanan pendampingan memang tidak pernah
+// terkunci kategori; yang anak-saja adalah label + seed jenis.
+// Migrasi label saja, idempoten, data pendampingan/klien lama
+// tidak disentuh: jenis_litmas PENDAMPINGAN nama
+// 'Pendampingan Anak' -> 'Pendampingan' + kategori 'Umum'
+// (hanya bila masih persis nilai lama), nama_litmas referensi
+// kelompok PENDAMPINGAN_ANAK yang masih berakhiran
+// '(Pendampingan Anak)' -> '(Pendampingan)' (kode kelompok lama
+// tetap, terbaca sama). Label menu/modul di kode.
+function migrateV300() {
+  try {
+    const r1 = db.prepare(`UPDATE jenis_litmas SET nama='Pendampingan', kategori='Umum'
+      WHERE kode='PENDAMPINGAN' AND nama='Pendampingan Anak'`).run();
+    const r2 = db.prepare(`UPDATE ref_jenis_litmas
+      SET nama_litmas = substr(nama_litmas, 1, length(nama_litmas) - length('(Pendampingan Anak)')) || '(Pendampingan)'
+      WHERE kelompok='PENDAMPINGAN_ANAK' AND nama_litmas LIKE '%(Pendampingan Anak)'`).run();
+    if (r1.changes || r2.changes)
+      console.log(`Migrasi v3.00: label pendampingan anak+dewasa (${r1.changes} jenis, ${r2.changes} referensi)`);
+  } catch (e) { console.log('Migrasi v3.00 dilewati:', e.message); }
+}
+migrateV300();
 const serverHttpV211 = app.listen(PORT, () => {
   console.log(`MONALISA ${versiAplikasiDiDiskV211() || ''} berjalan di http://localhost:${PORT} — login awal: admin / admin123 (wajib ganti password)`);
   if (MODE_SIMULASI) console.log(LABEL_MODE_SIMULASI + ' (MONALISA_MODE_SIMULASI=1)');
