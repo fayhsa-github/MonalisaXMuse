@@ -44,7 +44,7 @@ console.log('== Sintaks + versi + definisi ==');
 cek('node --check server.js + app.js', nodeCheck('server.js') && nodeCheck('public/app.js'));
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.84';"));
+  && app.includes("const APP_VERSION = 'v2.85';"));
 cek('definisi v1.99 di AGENTS.md sesudah v1.98, sebelum Sebelum push, memuat keputusan modal',
   agents.indexOf('## Definisi v1.99') > agents.indexOf('## Definisi v1.98')
   && agents.indexOf('## Definisi v1.99') < agents.indexOf('## Sebelum push')
@@ -165,7 +165,7 @@ async function mulaiServer(dir) {
       halaman.includes('id="sideScrim"') && halaman.includes('class="hamburger"')
       && halaman.includes('id="sidebar"'));
     const appSaji = await (await fetch(sv.base + '/app.js')).text();
-    cek('app.js tersaji APP_VERSION v1.99', appSaji.includes("const APP_VERSION = 'v2.84';"));
+    cek('app.js tersaji APP_VERSION v1.99', appSaji.includes("const APP_VERSION = 'v2.85';"));
   } finally {
     await sv.berhenti();
   }
