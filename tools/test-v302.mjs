@@ -41,8 +41,8 @@ const seg = (dari, sampai) => {
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check app/server', nodeCheck('public/app.js') && nodeCheck('server.js'));
-cek('APP_VERSION v3.02 satu sumber',
-  app.includes("const APP_VERSION = 'v3.02';")
+cek('APP_VERSION v3.04 satu sumber (kunci ulang v3.03)',
+  app.includes("const APP_VERSION = 'v3.04';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.02 sesudah v3.01 + aturan hidup',
   arsip.indexOf('## Definisi v3.02') > arsip.indexOf('## Definisi v3.01')
@@ -211,8 +211,8 @@ try {
   const appJs = await (await fetch(sv.base + '/app.js')).text();
   const indexHtml = await (await fetch(sv.base + '/')).text();
   const styleCss = await (await fetch(sv.base + '/style.css')).text();
-  cek('app.js/index/style terlayani v3.02 + lupa di bawah password',
-    appJs.includes("const APP_VERSION = 'v3.02';")
+  cek('app.js/index/style terlayani v3.03 (kunci ulang) + lupa di bawah password',
+    appJs.includes("const APP_VERSION = 'v3.04';")
     && indexHtml.indexOf('id="lgPass"') < indexHtml.indexOf('class="lupa"')
     && indexHtml.indexOf('class="lupa"') < indexHtml.indexOf('id="loginBtn"')
     && styleCss.includes('.modal.modal-asesmen-lebar{max-width:min(1120px'));

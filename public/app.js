@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.02';
+const APP_VERSION = 'v3.04';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -765,9 +765,29 @@ function tombolPreviewHTML(url, label, judul, cls, namaCadangan, opsi) {
 // bisa diubah), di modalnya ada Cetak langsung + Unduh PDF.
 // PDF dibuat server saat itu juga dan tidak disimpan di server,
 // jadi tidak memakan tempat penyimpanan PC.
+// v3.04 Fayhsa 23:52 WIB: tombol kolom Dokumen tabel asesmen
+// (Profil 360 + Asesmen Manual) diberi ikon dokumen + warna
+// aksen per instrumen biar rapi, label tetap terbaca, gaya
+// sama persis di kedua tabel, fungsi tidak berubah.
+// v3.04 kolom Layanan asesmen cukup nama layanan, tanpa
+// tempelan tanggal mulai/sejak (isian lama dibersihkan tampil).
+function layananTanpaMulaiV304(label) {
+  return String(label || '')
+    .replace(/\s*[•\-–]\s*(mulai|sejak)\s+\d{4}-\d{2}-\d{2}.*$/i, '')
+    .replace(/\s*\((mulai|sejak)\s+[^)]*\)\s*$/i, '')
+    .trim();
+}
+const IKON_DOKUMEN_V304 = '<svg class="ikon-dokumen-v304" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h6"/></svg>';
+function labelTombolDokumenV304(label) {
+  return IKON_DOKUMEN_V304 + '<span>' + esc(label) + '</span>';
+}
+function kelasTombolDokumenV304(instrumen) {
+  return 'btn-dokumen-asesmen-v304 dok-' + instrumen;
+}
 function tombolDokumenAsesmenV272(id, instrumen, label) {
   const url = '/api/asesmen/' + id + '/dokumen?instrumen=' + instrumen;
-  return tombolPreviewHTML(url, label, 'Dokumen Asesmen — ' + label, 'ghost sm',
+  return tombolPreviewHTML(url, labelTombolDokumenV304(label),
+    'Dokumen Asesmen — ' + label, kelasTombolDokumenV304(instrumen),
     'asesmen-' + instrumen + '-' + id + '.pdf',
     { unduhUrl: url + '&format=pdf', cetak: true });
 }
@@ -787,8 +807,9 @@ function tombolDokumenAsesmenManualV278(id) {
     ['ispn', 'ISPN'], ['persetujuan', 'Lembar Persetujuan']]
     .map(([ins, lab]) => {
       const url = '/api/asesmen-manual/' + id + '/dokumen?instrumen=' + ins;
-      return tombolPreviewHTML(url, lab, 'Dokumen Asesmen Manual — ' + lab,
-        'ghost sm', 'asesmen-manual-' + ins + '-' + id + '.pdf',
+      return tombolPreviewHTML(url, labelTombolDokumenV304(lab),
+        'Dokumen Asesmen Manual — ' + lab, kelasTombolDokumenV304(ins),
+        'asesmen-manual-' + ins + '-' + id + '.pdf',
         { unduhUrl: url + '&format=pdf', cetak: true });
     }).join('');
 }
@@ -10335,7 +10356,7 @@ function freshRegW() {
     finalisasiId: null,
     jenisPenyerahan: 'LITMAS', lokasiSerah: 'Bapas Induk',
     penjamin: [], penjaminSkipped: false, penjaminSkippedAlasan: '',
-    layanan: [], layananTerakhir: null, dokumenUsulanId: null, dokumenUsulanFile: null,
+    layanan: [], layananTerakhir: null, dokumenUsulanId: null, dokumenUsulanFile: null, bacaSurat: null, // v3.03 clue pembaca surat usulan/SK
     layananForm: { tahap: '', jenis: '', program: '', jenisLitmas: '', tglMulai: todayISO(0), noPermintaan: '', pemohon: '', jam: '' },
     pkId: '', jenisTugas: '', deskripsiTugas: '', deadlineTugas: '',
     // v1.59 — satu sesi wizard satu kunci: kiriman ulang memakai
@@ -10725,7 +10746,7 @@ async function renderRegWizard(v, arg) {
     </div>
   </div>`;
   if (REGW._pulihkanDraft) { REGW._pulihkanDraft = false; regWizPulihkanDraft(); }
-  if (REGW.step === 2) regWizPenyerahanInfo();
+  if (REGW.step === 2) { regWizPenyerahanInfo(); pasangClueSuratV303(); } // v3.03 chip clue di samping field
 }
 function refreshRegWizard() { const v = $('#appView'); if (v && REGW) renderRegWizard(v, { id: REGW.regId, step: REGW.step }); }
 function regWizStepHTML(step) {
@@ -11372,16 +11393,122 @@ function regWizStep3HTML() {
   </div>
   <div class="section-label">4. Dokumen Usulan</div>
   <div class="form-grid"><div class="full"><label>Dokumen usulan <span class="req">*</span> <span class="muted">(PDF/JPG/PNG, maks 10 MB)</span></label>
-  <input id="wDokumenUsulan" type="file" accept=".pdf,.jpg,.jpeg,.png" onchange="REGW.dokumenUsulanFile=this.files[0]||null; REGW.dokumenUsulanId=null">
-  <p class="hint" style="margin:4px 0 0">${REGW.dokumenUsulanId ? 'Sudah terlampir (tab Dokumen Profil 360).' : 'Wajib saat Assign Layanan; tersimpan di tab Dokumen Profil 360 dan tertaut episode layanan ini.'}</p></div></div>
+  <input id="wDokumenUsulan" type="file" accept=".pdf,.jpg,.jpeg,.png" onchange="regWizDokumenUsulanDipilih(this)">
+  <p class="hint" style="margin:4px 0 0">${REGW.dokumenUsulanId ? 'Sudah terlampir (tab Dokumen Profil 360).' : 'Wajib saat Assign Layanan; tersimpan di tab Dokumen Profil 360 dan tertaut episode layanan ini.'} Dokumen dibaca lokal untuk clue isian — clue tidak mengisi sendiri, klik Pakai di samping field untuk memakai.</p>
+  <div id="wBacaSuratPanel">${bacaSuratPanelHTMLV303()}</div></div></div>
   <div class="section-label">5. Penunjukan PK</div>
   ${regWizPenunjukanHTML(jenis)}
   ${regWizTundaSimpan() ? '<p class="hint">Klien lama + penjamin lama: registrasi baru tertulis sekali jalan saat Assign Layanan + Penunjukan PK selesai. Layanan berikutnya didaftarkan lewat Registrasi Baru sesudah ini selesai.</p>' : ''}
   <p><button class="primary" ${litmasTerhalang ? 'disabled title="Selesaikan Litmas berjalan dulu"' : ''} onclick="regWizAssignLayanan(true)">✓ Assign Layanan + Penunjukan PK &amp; Selesaikan</button>
   ${regWizTundaSimpan() ? '' : `<button class="ghost" ${litmasTerhalang ? 'disabled title="Selesaikan Litmas berjalan dulu"' : ''} onclick="regWizAssignLayanan(false)">Assign saja (tambah layanan lain)</button>`}</p>`;
 }
+
+// ---------- v3.03 — pembaca surat usulan/SK (clue klik-pakai) ----------
+// Dokumen usulan yang dipilih dibaca lokal di server; hasilnya
+// clue di samping field Assign Layanan + panel ringkas. Clue
+// TIDAK mengisi sendiri dan tidak menimpa isian petugas:
+// hanya klik Pakai yang mengisi field itu.
+function bacaSuratPanelHTMLV303() {
+  const b = REGW && REGW.bacaSurat;
+  if (!b) return '';
+  if (b.status === 'membaca') return '<p class="hint baca-surat-status-v303">Membaca dokumen secara lokal…</p>';
+  const clue = b.clue || [];
+  const info = clue.filter(c => c.info);
+  const berField = clue.filter(c => !c.info);
+  return `<div class="baca-surat-panel-v303">
+    <p class="hint" style="margin:0">${esc(b.pesan || '')}${b.jenis_dokumen ? ' <b>(' + esc(b.jenis_dokumen) + ')</b>' : ''}</p>
+    ${berField.length ? `<p class="hint" style="margin:6px 0 0">${berField.length} clue field tersedia di samping field-nya — periksa, lalu klik <b>Pakai</b> untuk mengisi. Isian yang sudah ada tidak ditimpa tanpa klik.</p>` : ''}
+    ${info.length ? `<div class="baca-surat-info-v303">${info.map(c => `<span class="baca-surat-info-item-v303"><b>${esc(c.label)}:</b> ${esc(c.tampil)}${c.yakin !== 'tinggi' ? ' <span class="muted">(periksa lagi)</span>' : ''}</span>`).join('')}</div>` : ''}
+  </div>`;
+}
+function segarkanPanelBacaSuratV303() {
+  const panel = document.getElementById('wBacaSuratPanel');
+  if (panel) panel.innerHTML = bacaSuratPanelHTMLV303();
+  pasangClueSuratV303();
+}
+function pasangClueSuratV303() {
+  document.querySelectorAll('.clue-surat-v303').forEach(el => el.remove());
+  const b = REGW && REGW.bacaSurat;
+  if (!b || b.status !== 'selesai') return;
+  for (const c of (b.clue || [])) {
+    if (c.info || !c.target) continue;
+    const input = document.getElementById(c.target);
+    if (!input || !input.parentElement) continue;
+    const chip = document.createElement('div');
+    chip.className = 'clue-surat-v303';
+    chip.dataset.field = c.field;
+    chip.innerHTML = `<span class="clue-surat-teks-v303">Dari surat: <b>${esc(c.tampil)}</b>${c.yakin !== 'tinggi' ? ' <span class="muted">(periksa lagi)</span>' : ''}${c.catatan ? ' <span class="muted">— ' + esc(c.catatan) + '</span>' : ''}</span>`
+      + (c.dipakai
+        ? '<span class="clue-surat-terpakai-v303">Terpakai ✓</span>'
+        : `<button type="button" class="ghost sm" onclick="pakaiClueSuratV303('${c.field}')">Pakai</button>`);
+    input.parentElement.appendChild(chip);
+  }
+}
+function pakaiClueSuratV303(field) {
+  const b = REGW && REGW.bacaSurat;
+  const c = b && (b.clue || []).find(x => x.field === field);
+  if (!c || c.info || !c.target) return;
+  const input = document.getElementById(c.target);
+  if (!input) { toast('Field tujuan clue tidak tampil di langkah ini.', 'err'); return; }
+  input.value = c.nilai;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  // Cermin keadaan wizard supaya render ulang tidak mengembalikan
+  // nilai lama (draft tab juga menangkap nilai input ini).
+  const f = REGW.layananForm;
+  f.perkara = f.perkara || {};
+  const petaPerkara = { asal: 'asal', pasal: 'pasal', lama_pidana: 'lama_pidana', vonis: 'vonis',
+    no_putusan: 'no_putusan', tgl_putusan: 'tgl_putusan', no_register_lapas_rutan: 'no_register_lapas_rutan',
+    denda: 'denda', subsider_pidana: 'subsider_pidana', uang_pengganti: 'uang_pengganti',
+    subsider_uang_pengganti: 'subsider_uang_pengganti' };
+  if (petaPerkara[field]) f.perkara[petaPerkara[field]] = c.nilai;
+  else if (field === 'dasar_hukum_nomor') REGW.dasarHukum.nomor = c.nilai;
+  else if (field === 'dasar_hukum_tanggal') REGW.dasarHukum.tanggal = c.nilai;
+  else if (field === 'pemohon') REGW.pemohon = c.nilai;
+  else if (field === 'no_surat_permintaan') f.noSuratPermintaan = c.nilai;
+  else if (field === 'tgl_surat_permintaan') f.tglSuratPermintaan = c.nilai;
+  else if (field === 'tgl_mulai_ditahan') f.tglDitahan = c.nilai;
+  else if (field === 'tgl_duapertiga') f.tglDuapertiga = c.nilai;
+  else if (field === 'tgl_ekspirasi') f.tglEkspirasi = c.nilai;
+  else if (field === 'tgl_mulai_layanan') f.tglMulai = c.nilai;
+  c.dipakai = true;
+  pasangClueSuratV303();
+  toast(c.label + ' terisi dari surat — periksa lagi sebelum Assign.');
+}
+async function regWizDokumenUsulanDipilih(input) {
+  const berkas = (input.files && input.files[0]) || null;
+  REGW.dokumenUsulanFile = berkas;
+  REGW.dokumenUsulanId = null;
+  if (!berkas) { REGW.bacaSurat = null; segarkanPanelBacaSuratV303(); return; }
+  if (!/\.(pdf|jpe?g|png)$/i.test(berkas.name)) {
+    REGW.bacaSurat = { status: 'selesai', clue: [], pesan: 'Dokumen usulan harus PDF/JPG/PNG.' };
+    segarkanPanelBacaSuratV303(); return;
+  }
+  if (berkas.size > 10 * 1024 * 1024) {
+    REGW.bacaSurat = { status: 'selesai', clue: [], pesan: 'Dokumen usulan maks 10 MB.' };
+    segarkanPanelBacaSuratV303(); return;
+  }
+  const token = (REGW._bacaSuratToken = (REGW._bacaSuratToken || 0) + 1);
+  REGW.bacaSurat = { status: 'membaca', clue: [] };
+  segarkanPanelBacaSuratV303();
+  try {
+    const fd = new FormData(); fd.append('file', berkas);
+    const r = await fetch('/api/registrasi/baca-dokumen-usulan',
+      { method: 'POST', body: fd, credentials: 'same-origin' });
+    const j = await r.json().catch(() => ({}));
+    if (!REGW || REGW._bacaSuratToken !== token) return; // berkas sudah berganti
+    if (!r.ok) throw new Error(j.error || 'Dokumen gagal dibaca.');
+    REGW.bacaSurat = { status: 'selesai', clue: j.clue || [], pesan: j.pesan || '',
+      jenis_dokumen: j.jenis_dokumen || '', jalur: j.jalur || '' };
+  } catch (e) {
+    if (!REGW || REGW._bacaSuratToken !== token) return;
+    REGW.bacaSurat = { status: 'selesai', clue: [],
+      pesan: 'Dokumen gagal dibaca otomatis — isi manual seperti biasa, dokumen tetap bisa dilampirkan.' };
+  }
+  segarkanPanelBacaSuratV303();
+}
 function regWizResetLayananForm() {
-  REGW.dokumenUsulanId = null; REGW.dokumenUsulanFile = null; // assign baru = dokumen usulan baru
+  REGW.dokumenUsulanId = null; REGW.dokumenUsulanFile = null; REGW.bacaSurat = null; // assign baru = dokumen usulan baru + clue baru
   REGW.layananForm = { tahap: REGW.layananForm.tahap || regWizDefaultTahap(), jenis: '', program: '', jenisLitmas: '', tglMulai: todayISO(0), noPermintaan: '', jam: '' }; // perkara prefill ulang dari klien (data tersimpan)
   refreshRegWizard();
 }
@@ -15668,7 +15795,7 @@ async function loadAsesmenSection(kid) {
         <td data-label="TTD Klien">${a.ada_ttd_klien
           ? '<span class="badge">Sudah ✓</span>' : '<span class="badge slate">Belum</span>'}</td>
         <td data-label="Dokumen"><div class="btn-row asesmen-dokumen-btn">
-          <button class="ghost sm" onclick="openAsesmenModal(${kid}, ${a.id})">${d.boleh_isi ? 'Buka / Ubah' : 'Lihat'}</button>
+          <button class="btn-aksi-asesmen-v304" onclick="openAsesmenModal(${kid}, ${a.id})">${d.boleh_isi ? '✎ Buka / Ubah' : '👁 Lihat'}</button>
           ${tombolDokumenAsesmenTerpisahV274(a.id)}
         </div></td></tr>`;
     }).join('');
@@ -15736,7 +15863,7 @@ async function renderAsesmenManual(v) {
         <td data-label="Tanggal"><b>${fmtTgl(a.tgl_pelaksanaan || a.created_at)}</b></td>
         <td data-label="Nama"><b>${esc(idn.nama || '-')}</b>
           <div class="meta">${esc(idn.no_registrasi || 'Tanpa nomor register')}${idn.umur !== null && idn.umur !== undefined ? ' • ' + idn.umur + ' tahun' : ''}</div></td>
-        <td data-label="Layanan">${esc(idn.layanan || 'Asesmen Manual')}</td>
+        <td data-label="Layanan">${esc(layananTanpaMulaiV304(idn.layanan) || 'Asesmen Manual')}</td>
         <td data-label="RRI">${asesmenSelHasilV277(
           rri.total === undefined ? '—' : String(rri.total) + (rri.lengkap ? '' : ' (' + (rri.terjawab || 0) + '/10)'),
           rri.kategori)}</td>
@@ -15753,10 +15880,10 @@ async function renderAsesmenManual(v) {
         <td data-label="TTD Klien">${a.ada_ttd_klien
           ? '<span class="badge">Sudah ✓</span>' : '<span class="badge slate">Belum</span>'}</td>
         <td data-label="Dokumen"><div class="btn-row asesmen-dokumen-btn">
-          <button class="ghost sm" onclick="openAsesmenManualModal(${a.id})">${d.boleh_isi && String(a.petugas_id) === String(ME && ME.id) ? 'Buka / Ubah' : 'Lihat'}</button>
+          <button class="btn-aksi-asesmen-v304" onclick="openAsesmenManualModal(${a.id})">${d.boleh_isi && String(a.petugas_id) === String(ME && ME.id) ? '✎ Buka / Ubah' : '👁 Lihat'}</button>
           ${tombolDokumenAsesmenManualV278(a.id)}
           ${d.boleh_isi && String(a.petugas_id) === String(ME && ME.id)
-            ? `<button class="ghost sm" onclick="hapusAsesmenManualV278(${a.id})">Hapus</button>` : ''}
+            ? `<button class="btn-aksi-asesmen-v304 hapus" onclick="hapusAsesmenManualV278(${a.id})">🗑 Hapus</button>` : ''}
         </div></td></tr>`;
     }).join('');
     v.innerHTML = `<div class="card">

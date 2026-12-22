@@ -2900,6 +2900,24 @@ html[data-tema="gelap"] .peta-sorot-cahaya-v268{filter:drop-shadow(0 0 6px rgba(
 .asesmen-tabel th,.asesmen-tabel td{vertical-align:top}
 .asesmen-tabel td .badge{margin-top:3px}
 .asesmen-dokumen-btn{flex-wrap:wrap;gap:6px}
+/* v3.04 tombol kolom Dokumen asesmen berikon + berwarna per
+   instrumen (Profil 360 + Asesmen Manual sama persis). */
+.btn-dokumen-asesmen-v304,.btn-aksi-asesmen-v304{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:5px 11px;border-radius:999px;border:1px solid;font-size:12.5px;font-weight:600;line-height:1.2;cursor:pointer;background:var(--card);white-space:nowrap;transition:filter .15s ease,transform .15s ease}
+.btn-dokumen-asesmen-v304:hover,.btn-aksi-asesmen-v304:hover{filter:brightness(.96)}
+.btn-dokumen-asesmen-v304:active,.btn-aksi-asesmen-v304:active{transform:translateY(1px)}
+.ikon-dokumen-v304{width:14px;height:14px;flex:none}
+.btn-dokumen-asesmen-v304.dok-rri{color:#133C7E;border-color:#B9CBE4;background:#EAF0F8}
+.btn-dokumen-asesmen-v304.dok-kriminogenik{color:#1B7A43;border-color:#A9D8BC;background:#E2F2E7}
+.btn-dokumen-asesmen-v304.dok-ispn{color:#8A6100;border-color:#E7CE6B;background:#FBF0D2}
+.btn-dokumen-asesmen-v304.dok-persetujuan{color:#5B4A8A;border-color:#CFC4EA;background:#EFEAFB}
+.btn-aksi-asesmen-v304{color:var(--navy-2);border-color:var(--hairline);background:var(--canvas-soft)}
+.btn-aksi-asesmen-v304.hapus{color:#B42318;border-color:#F2B8B2;background:#FDECEA}
+html[data-tema="gelap"] .btn-dokumen-asesmen-v304.dok-rri{color:#A9C6EE;border-color:#2C4A73;background:#12263F}
+html[data-tema="gelap"] .btn-dokumen-asesmen-v304.dok-kriminogenik{color:#8FD8AC;border-color:#245C3A;background:#0F2B1B}
+html[data-tema="gelap"] .btn-dokumen-asesmen-v304.dok-ispn{color:#E7CE6B;border-color:#6B5510;background:#2E2608}
+html[data-tema="gelap"] .btn-dokumen-asesmen-v304.dok-persetujuan{color:#CFC4EA;border-color:#4A3D73;background:#211A38}
+html[data-tema="gelap"] .btn-aksi-asesmen-v304.hapus{color:#F2A49D;border-color:#6E2A24;background:#331512}
+@media (max-width:640px){.asesmen-dokumen-btn{gap:5px}.btn-dokumen-asesmen-v304,.btn-aksi-asesmen-v304{min-height:36px;padding:6px 10px}}
 @media (max-width:640px){.asesmen-tabel{min-width:760px}}
 @media print{.asesmen-tabel{min-width:0}.asesmen-dokumen-btn{display:none}}
 
@@ -3372,3 +3390,21 @@ html[data-tema="gelap"] .bg-banding img{box-shadow:8px 12px 26px rgba(0,0,0,.55)
    (tabindex -1 di markup); klik tetap toast Admin TU. */
 .auth-v8 .lupa-row{display:flex;justify-content:flex-end;margin-top:7px;line-height:1}
 .auth-v8 .lupa-row + .primary{margin-top:8px}
+
+/* v3.03 — clue pembaca surat usulan/SK di Assign Layanan:
+   chip kecil di samping field + panel ringkas hasil baca.
+   Klik Pakai yang mengisi; clue tidak mengisi sendiri. */
+.baca-surat-panel-v303{margin-top:10px;padding:10px 12px;border:1px solid var(--border,#d8dee9);border-left:3px solid #C9A227;border-radius:10px;background:var(--surface-muted,rgba(201,162,39,.07))}
+.baca-surat-info-v303{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:.86em}
+.clue-surat-v303{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;padding:6px 9px;border:1px dashed rgba(201,162,39,.65);border-radius:9px;background:rgba(201,162,39,.08);font-size:.86em;line-height:1.35}
+.clue-surat-teks-v303{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.clue-surat-v303 .ghost.sm{flex:0 0 auto;min-height:32px}
+.clue-surat-terpakai-v303{flex:0 0 auto;font-weight:600;color:#1c7c4d}
+.baca-surat-status-v303{margin-top:8px}
+@media(max-width:640px){
+  .clue-surat-v303{align-items:flex-start}
+  .clue-surat-v303 .ghost.sm{min-height:38px;padding-inline:14px}
+}
+@media print{
+  .clue-surat-v303,.baca-surat-panel-v303{display:none}
+}

@@ -61,6 +61,11 @@ const totpV279 = require('./lib/totp-v279');
 // paket belum terpasang = jujur belum-aktif, unggah foto asli
 // tetap jalan.
 const hapusBackgroundV293 = require('./lib/hapus-background-v293');
+// v3.03 — pembaca surat usulan/SK Assign Layanan: PDF berteks
+// dibaca langsung, font terkunci/scan/foto lewat OCR lokal
+// (paket + model opsional di PC). Hasilnya clue klik-pakai di
+// samping field; tidak disimpan, tidak ke layanan luar.
+const bacaSuratUsulanV303 = require('./lib/baca-surat-usulan-v303');
 // v2.25 — nomor HP paste WhatsApp dll disimpan kanonis
 // 62xxxxxxxxxx (satu helper normalisasiNoTelp lib/fonnte.js,
 // cermin persis di public/app.js). Nomor yang tidak valid
@@ -366,6 +371,7 @@ app.use((req, res, next) => {
     || !String(req.path || '').startsWith('/api/')
     || req.path === '/api/login' || req.path === '/api/logout'
     || req.path === '/api/login/2fa' || req.path === '/api/login/2fa/batal'
+    || req.path === '/api/registrasi/baca-dokumen-usulan' // v3.03 bacaan surat tidak masuk audit (nilai klien)
     || /^\/api\/users\/\d+\/reset-2fa$/.test(req.path || '')) return next(); // v2.79 langkah kode + v3.01 reset 2FA diaudit eksplisit di handler (tidak dobel)
   let badanRespons = null;
   const jsonAsli = res.json.bind(res);
@@ -20896,6 +20902,32 @@ function assignLayananInternal(klienId, payload, user) {
   return { ok: true, kedudukan_id: kedudukanId, kedudukan_baru: kedudukanBaru, litmas_id: litmasId, dokumen_usulan_id: dokUsulanId, penjamin_id: pjEpisode ? pjEpisode.id : null, jadwal_id: jadwalId, ...catatanKerja, jenis_layanan: jenisLayanan, program, tahap, deadline: deadlineLitmas, registrasi_id: regB1 ? regB1.id : null, registrasi_wakil_id: registrasiWakilId };
   });
 }
+
+// v3.03 — baca dokumen usulan/SK untuk clue Assign Layanan.
+// Hak sama Assign Layanan (Bagian Registrasi/Admin TU). Berkas
+// hanya dibaca sesaat di server lokal lalu berkas sementaranya
+// dihapus; hasil bacaan tidak disimpan di database/audit dan
+// tidak dikirim ke layanan luar. Gagal/belum-aktif dijawab
+// jujur dan alur assign manual tetap jalan.
+app.post('/api/registrasi/baca-dokumen-usulan', requireAuth, requireRegistrasi('registrasi', 'buat'), upload.single('file'), async (req, res) => {
+  const bersihkan = () => { if (req.file) { try { fs.unlinkSync(req.file.path); } catch (e) { /* abaikan */ } } };
+  try {
+    if (!req.file) return res.status(400).json({ error: 'Pilih dokumen usulan dulu (PDF/JPG/PNG, maks 10 MB).' });
+    if (!/\.(pdf|jpe?g|png)$/i.test(req.file.originalname || '')) {
+      bersihkan();
+      return res.status(400).json({ error: 'Dokumen usulan harus PDF/JPG/PNG.' });
+    }
+    const buffer = fs.readFileSync(req.file.path);
+    const hasil = await bacaSuratUsulanV303.bacaDokumenUsulanV303(buffer, req.file.originalname);
+    bersihkan();
+    res.json({ ok: true, ...hasil });
+  } catch (e) {
+    bersihkan();
+    console.warn('v3.03: baca dokumen usulan gagal:', e.message);
+    res.json({ ok: true, terbaca: false, jalur: 'gagal', jenis_dokumen: 'Dokumen usulan', clue: [],
+      pesan: 'Dokumen gagal dibaca otomatis — isi manual seperti biasa, dokumen tetap bisa dilampirkan.' });
+  }
+});
 // v1.68 — unggah Dokumen Usulan untuk Assign Layanan baru (wajib).
 // Satu pintu dokumen: jenis khusus lahir dari jalur ini, tersimpan
 // di dokumen klien, lalu assign menautkannya ke episode
@@ -26840,8 +26872,12 @@ function asesmenLabelLayananV271(k, kh, semuaKedudukan) {
   const jenis = String(kh.jenis || '').trim();
   const prog = String(kh.program || '').trim().toUpperCase();
   const progTampil = { DIVERSI: 'Diversi' }[prog] || prog;
-  const mulai = kh.tgl_mulai ? ' • mulai ' + kh.tgl_mulai : '';
-  if (jenis.startsWith('Litmas')) return jenis + mulai;
+  // v3.04 Fayhsa 23:53 WIB: label layanan asesmen cukup nama
+  // layanannya, tanpa tempelan tanggal mulai — di dokumen,
+  // tabel Profil 360, tabel Asesmen Manual, dan picker.
+  // Tanggal mulai tetap tersimpan di kedudukan dan tampil di
+  // permukaan periode, hanya tidak menempel di label ini.
+  if (jenis.startsWith('Litmas')) return jenis;
   if (PROGRAM_PEMBIMBINGAN_SET.has(prog)) {
     let semua = semuaKedudukan;
     if (!semua && k) {
@@ -26854,15 +26890,15 @@ function asesmenLabelLayananV271(k, kh, semuaKedudukan) {
     const aktif = !!k && kedudukanAktifBaru(kh, k.status,
       terdaftarPembimbingan(k),
       kedudukanTahapAkhirTurunan(kh, k, semua || [kh]));
-    if (aktif) return progTampil + ' Aktif' + mulai;
+    if (aktif) return progTampil + ' Aktif';
     if (kh.status === 'Aktif') {
       return 'Litmas ' + progTampil
-        + (episodeDitolakV219(kh) ? ' • Tidak Aktif' : '') + mulai;
+        + (episodeDitolakV219(kh) ? ' • Tidak Aktif' : '');
     }
-    return progTampil + (kh.status ? ' • ' + kh.status : '') + mulai;
+    return progTampil + (kh.status ? ' • ' + kh.status : '');
   }
   return [jenis || progTampil || 'Layanan', kh.status || '']
-    .filter(Boolean).join(' • ') + mulai;
+    .filter(Boolean).join(' • ');
 }
 function asesmenLayananOptionsV269(k) {
   try {
@@ -27128,6 +27164,71 @@ function asesmenLogoBufferV272() {
     return buf;
   } catch (e) { return null; }
 }
+// v3.04 — warna kategori hasil RRI/Kriminogenik (Fayhsa 22 Des
+// 2026 23:48 WIB): Rendah/Sedang/Tinggi/Sangat Tinggi masing-
+// masing warna sendiri yang jelas beda dan tetap profesional
+// tercetak — hijau, kuning tua, oranye tua, merah tua. Header
+// tabel acuan memakai warna kuat + teks putih; sel acuan dan
+// baris total/kategori memakai latar lembut kategori itu.
+const WARNA_KATEGORI_V304 = {
+  RENDAH: { kuat: '#1B7A43', lembut: '#E2F2E7' },
+  SEDANG: { kuat: '#9A6B00', lembut: '#FBF0D2' },
+  TINGGI: { kuat: '#C2510A', lembut: '#FDE8D7' },
+  'SANGAT TINGGI': { kuat: '#B42318', lembut: '#FDE3E0' },
+};
+function warnaKategoriV304(kategori) {
+  return WARNA_KATEGORI_V304[String(kategori || '').trim().toUpperCase()] || null;
+}
+// v3.04 — tindak pidana ditulis lengkap (pasal + nama tindak
+// pidana), tidak pernah angka nilai ISPN (Fayhsa: "Tindak
+// Pidana: 40" — itu pasal atau umur?). Angka murni dari
+// demografi/pasal (nilai tindak pidana ISPN yang nyasar)
+// dibuang; pasal angka saja ditulis "Pasal N"; nama dari
+// referensi/perkara utama/demografi berhuruf; kosong jujur
+// strip, bukan angka karangan.
+function tindakPidanaLengkapV304(k, demografi) {
+  const bersih = (v) => (v === null || v === undefined ? '' : String(v).trim());
+  const angkaMurni = (v) => /^\d+([.,]\d+)?$/.test(bersih(v));
+  const berhuruf = (v) => /[A-Za-z]/.test(bersih(v)) && !angkaMurni(v);
+  let ref = null;
+  try {
+    if (k && k.ref_tindak_pidana_id) {
+      ref = db.prepare('SELECT * FROM ref_tindak_pidana WHERE id=?')
+        .get(k.ref_tindak_pidana_id) || null;
+    }
+  } catch (e) { ref = null; }
+  const demo = bersih(demografi && demografi.tindak_pidana);
+  const pasalMentah = bersih(k && k.pasal);
+  const nama = [ref && (ref.nama_baku || ref.tindak_pidana || ref.perkara),
+    k && k.perkara_utama].map(bersih).find(berhuruf) || '';
+  let pasal = '';
+  const sumberPasal = [pasalMentah, demo].find((v) => /pasal\s*\d/i.test(v)) || '';
+  if (sumberPasal) {
+    const m = sumberPasal.match(/pasal\s*[\d]+(?:\s*ayat\s*\(?\d+\)?)?(?:\s*(?:jo\.?|juncto)\s*pasal\s*\d+)?/i);
+    pasal = m ? m[0].replace(/\s+/g, ' ').replace(/^pasal/i, 'Pasal') : '';
+  } else if (/^\d+[A-Za-z]?$/.test(pasalMentah)) {
+    pasal = 'Pasal ' + pasalMentah;
+  }
+  const uu = [k && k.uu, ref && ref.undang_undang].map(bersih).find(berhuruf) || '';
+  const bagian = [];
+  if (nama) bagian.push(nama);
+  if (pasal && !nama.toLowerCase().includes(pasal.toLowerCase())) bagian.push(pasal);
+  let hasil = bagian.join(' — ');
+  if (uu && !hasil.toLowerCase().includes(uu.toLowerCase())) {
+    hasil = hasil ? hasil + ' (' + uu + ')' : uu;
+  }
+  if (!hasil && berhuruf(demo)) hasil = demo;
+  if (!hasil && berhuruf(pasalMentah)) hasil = pasalMentah;
+  return hasil || '—';
+}
+// v3.04 — label layanan manual yang terlanjur bertempelan
+// tanggal mulai/sejak dibersihkan saat ditampilkan.
+function layananTanpaMulaiV304(label) {
+  return String(label || '')
+    .replace(/\s*[•\-–]\s*(mulai|sejak)\s+\d{4}-\d{2}-\d{2}.*$/i, '')
+    .replace(/\s*\((mulai|sejak)\s+[^)]*\)\s*$/i, '')
+    .trim();
+}
 function asesmenModelDokumenV272(r, k, instrumen, opsi) {
   opsi = opsi || {}; // v2.78 opsi manual: foto/layanan/jabatan petugas
   const parse = (x) => { try { return JSON.parse(x || '{}'); } catch (e) { return {}; } };
@@ -27161,7 +27262,19 @@ function asesmenModelDokumenV272(r, k, instrumen, opsi) {
     const buf = Buffer.from(m[1], 'base64');
     return buf.length > 8 && buf[0] === 0x89 && buf[1] === 0x50 ? buf : null;
   })();
-  const sel = (teks, span) => ({ teks: teks === null || teks === undefined ? '' : String(teks), ...(span ? { span } : {}) });
+  const sel = (teks, span, warna) => ({ teks: teks === null || teks === undefined ? '' : String(teks),
+    ...(span ? { span } : {}),
+    ...(warna ? { warnaLatar: warna.latar, warnaTeks: warna.teks || '#111111' } : {}) });
+  // v3.04 sel/header kategori: header kuat teks putih, isi lembut.
+  const selKategoriKuatV304 = (teks, kategori) => {
+    const w = warnaKategoriV304(kategori);
+    return w ? { teks, warnaLatar: w.kuat, warnaTeks: '#ffffff' } : { teks };
+  };
+  const selKategoriLembutV304 = (teks, kategori, span) => {
+    const w = warnaKategoriV304(kategori);
+    return sel(teks, span, w ? { latar: w.lembut } : null);
+  };
+  const KATEGORI_URUT_V304 = ['RENDAH', 'SEDANG', 'TINGGI', 'SANGAT TINGGI'];
   const tabelSkor = (judul, items, idxArr) => [
     { t: 'h3', teks: judul },
     { t: 'tabel', header: ['No', 'Pertanyaan', 'Jawaban', 'Skor', 'Nilai'],
@@ -27193,16 +27306,21 @@ function asesmenModelDokumenV272(r, k, instrumen, opsi) {
     bagian.push({ t: 'h2', teks: 'INSTRUMEN PENILAIAN RISIKO RESIDIVISME INDONESIA (RRI)' },
       ...tabelSkor('Risiko Residivisme Indonesia — Bagian A: Faktor Risiko Utama',
         asesmenV269.RRI_A, hasil.rri.bagianA.jawaban),
+      // v3.04 total + kategori mengikuti warna kategori hasil.
       { t: 'tabel', lebar: [7.2, 0.8], rows: [
-        { kelas: 'total', cells: [sel('NILAI TOTAL'), sel(hasil.rri.bagianA.total)] },
+        { kelas: 'total', cells: [selKategoriLembutV304('NILAI TOTAL', hasil.rri.bagianA.kategori),
+          selKategoriLembutV304(hasil.rri.bagianA.total, hasil.rri.bagianA.kategori)] },
       ] },
       { t: 'tabel', lebar: [2, 6], rows: [
-        { kelas: 'kategori', cells: [sel('KATEGORI'),
-          sel('TINGKAT RISIKO RESIDIVIS ' + (hasil.rri.bagianA.kategori || 'BELUM LENGKAP'))] },
+        { kelas: 'kategori', cells: [selKategoriLembutV304('KATEGORI', hasil.rri.bagianA.kategori),
+          selKategoriLembutV304('TINGKAT RISIKO RESIDIVIS ' + (hasil.rri.bagianA.kategori || 'BELUM LENGKAP'),
+            hasil.rri.bagianA.kategori)] },
       ] },
       { t: 'h3', teks: 'Tabel Acuan Nilai Kategori Tingkat Risiko Residivisme Indonesia' },
-      { t: 'tabel', acuan: true, header: ['RENDAH', 'SEDANG', 'TINGGI', 'SANGAT TINGGI'],
-        rows: [{ cells: [sel('0–6'), sel('7–11'), sel('12–15'), sel('16–17')] }] },
+      { t: 'tabel', acuan: true,
+        header: KATEGORI_URUT_V304.map((kat) => selKategoriKuatV304(kat, kat)),
+        rows: [{ cells: ['0–6', '7–11', '12–15', '16–17'].map((v, i) =>
+          selKategoriLembutV304(v, KATEGORI_URUT_V304[i])) }] },
       // v2.85 Fayhsa: Bagian B/C/D + tanda tangan di halaman 3
       // saja (halaman 1 identitas, halaman 2 Bagian A + hasil).
       { t: 'halaman-baru' },
@@ -27224,28 +27342,36 @@ function asesmenModelDokumenV272(r, k, instrumen, opsi) {
       // B.2 + tanda tangan. Hal 1 identitas, hal 2 grup 0-1.
       if (gi === 2 || gi === 4) bagian.push({ t: 'halaman-baru' });
       bagian.push(...tabelSkor(g.title, g.qs, hasil.krim.perFaktor[gi].jawaban),
+        // v3.04 total per faktor mengikuti warna kategorinya.
         { t: 'tabel', lebar: [6.2, 1.8], rows: [
-          { kelas: 'total', cells: [sel('Total ' + g.title),
-            sel(hasil.krim.perFaktor[gi].total + ' — '
-              + (hasil.krim.perFaktor[gi].kategori || 'BELUM LENGKAP'))] },
+          { kelas: 'total', cells: [
+            selKategoriLembutV304('Total ' + g.title, hasil.krim.perFaktor[gi].kategori),
+            selKategoriLembutV304(hasil.krim.perFaktor[gi].total + ' — '
+              + (hasil.krim.perFaktor[gi].kategori || 'BELUM LENGKAP'),
+              hasil.krim.perFaktor[gi].kategori)] },
         ] });
     });
     bagian.push(
+      // v3.04 total keseluruhan + kategori mengikuti warna hasil.
       { t: 'tabel', lebar: [7.2, 0.8], rows: [
-        { kelas: 'total', cells: [sel('TOTAL NILAI KESELURUHAN'), sel(hasil.krim.total)] },
+        { kelas: 'total', cells: [selKategoriLembutV304('TOTAL NILAI KESELURUHAN', hasil.krim.kategori),
+          selKategoriLembutV304(hasil.krim.total, hasil.krim.kategori)] },
       ] },
       { t: 'tabel', lebar: [2, 6], rows: [
-        { kelas: 'kategori', cells: [sel('KATEGORI'),
-          sel(hasil.krim.kategori || 'BELUM LENGKAP')] },
+        { kelas: 'kategori', cells: [selKategoriLembutV304('KATEGORI', hasil.krim.kategori),
+          selKategoriLembutV304(hasil.krim.kategori || 'BELUM LENGKAP', hasil.krim.kategori)] },
       ] },
       { t: 'halaman-baru' },
       { t: 'h3', teks: 'Tabel Acuan Nilai Kategori Tingkat Kebutuhan Kriminogenik' },
       { t: 'tabel', acuan: true, lebar: [3, 1, 1, 1, 1],
-        header: ['Total Nilai Tiap Faktor', 'RENDAH', 'SEDANG', 'TINGGI', 'SANGAT TINGGI'],
+        header: [{ teks: 'Total Nilai Tiap Faktor' },
+          ...KATEGORI_URUT_V304.map((kat) => selKategoriKuatV304(kat, kat))],
         rows: [...asesmenV269.KRIM_GROUPS.map(g => ({
-          cells: [sel(g.title), ...g.acuan.map(a => sel(a))] })),
+          cells: [sel(g.title), ...g.acuan.map((a, i) =>
+            selKategoriLembutV304(a, KATEGORI_URUT_V304[i]))] })),
           { kelas: 'total', cells: [sel('TOTAL NILAI KESELURUHAN'),
-            sel('0–10'), sel('11–22'), sel('23–29'), sel('>30')] }] },
+            ...['0–10', '11–22', '23–29', '>30'].map((v, i) =>
+              selKategoriLembutV304(v, KATEGORI_URUT_V304[i]))] }] },
       { t: 'halaman-baru' },
       ...tabelCeklis('Bagian B.1: Pertimbangan Tindak Pidana Tertentu',
         asesmenV269.KRIM_B1, hasil.krim.bagianB1.jawaban),
@@ -27284,7 +27410,7 @@ function asesmenModelDokumenV272(r, k, instrumen, opsi) {
         ['Nama Narapidana', k.nama], ['Jenis Kelamin', jk === '—' ? '' : jk],
         ['Tempat Lahir', k.tempat_lahir], ['Tanggal Lahir', fmtTgl(k.tgl_lahir)],
         ['Pendidikan Terakhir', k.pendidikan_terakhir], ['Pekerjaan Terakhir', k.pekerjaan],
-        ['Tindak Pidana', demografi.tindak_pidana || k.pasal],
+        ['Tindak Pidana', tindakPidanaLengkapV304(k, demografi)], // v3.04 lengkap, bukan angka ISPN
         ['Lama Pidana (bulan)', hasil.ispn.lamaPidanaBulan],
         ['Sisa Pidana (bulan)', hasil.ispn.sisaPidanaBulan],
         ['Domisili Keluarga', demografi.domisili_keluarga],
@@ -27387,10 +27513,10 @@ function asesmenModelDokumenV272(r, k, instrumen, opsi) {
       ['Nomor Register', noRegTampilServer(k) || ''],
       ['Tanggal Lahir', fmtTgl(k.tgl_lahir)],
       ['Jenis Kelamin', jk],
-      ['Tindak Pidana', demografi.tindak_pidana || k.pasal || '—'],
+      ['Tindak Pidana', tindakPidanaLengkapV304(k, demografi)], // v3.04
       ['Lokasi Pidana', demografi.lokasi_pidana || k.asal || '—'],
-      ['Layanan', opsi.layananLabel || asesmenLabelLayananV271(k,
-        r.kedudukan_id ? db.prepare('SELECT * FROM kedudukan_hukum WHERE id=?').get(r.kedudukan_id) : null)],
+      ['Layanan', layananTanpaMulaiV304(opsi.layananLabel || asesmenLabelLayananV271(k,
+        r.kedudukan_id ? db.prepare('SELECT * FROM kedudukan_hukum WHERE id=?').get(r.kedudukan_id) : null))], // v3.04 tanpa tanggal mulai
       ['Tujuan Asesmen', r.tujuan || '—'],
       ['Tanggal Pelaksanaan Asesmen', fmtTgl(r.tgl_pelaksanaan)],
       ['Nama Petugas Asesmen', petugas.nama || ''],
@@ -27442,9 +27568,14 @@ function asesmenDokumenHTMLV269(r, k, instrumen, opsi) {
     if (blok.t === 'ol') return `<ol>${blok.items.map(i => `<li>${escHtml(i)}</li>`).join('')}</ol>`;
     if (blok.t === 'kv') return kvHTML(blok.rows);
     if (blok.t === 'tabel') {
-      const selHTML = (c) => `<td${c.span ? ` colspan="${c.span}"` : ''}>${escHtml(c.teks).replace(/\n/g, '<br>')}</td>`;
+      const gayaSel = (c) => (c && c.warnaLatar
+        ? ` style="background:${c.warnaLatar};color:${c.warnaTeks || '#111'}"` : '');
+      const selHTML = (c) => `<td${c.span ? ` colspan="${c.span}"` : ''}${gayaSel(c)}>${escHtml(c.teks).replace(/\n/g, '<br>')}</td>`;
       return `<table class="asesmen${blok.acuan ? ' acuan' : ''}">`
-        + (blok.header ? `<thead><tr>${blok.header.map(h => `<th>${escHtml(h)}</th>`).join('')}</tr></thead>` : '')
+        + (blok.header ? `<thead><tr>${blok.header.map(h => {
+            const hh = typeof h === 'string' ? { teks: h } : h; // v3.04 header bisa berwarna
+            return `<th${gayaSel(hh)}>${escHtml(hh.teks)}</th>`;
+          }).join('')}</tr></thead>` : '')
         + `<tbody>${blok.rows.map(row =>
           `<tr${row.kelas ? ` class="${row.kelas}"` : ''}>${row.cells.map(selHTML).join('')}</tr>`).join('')}</tbody></table>`;
     }
@@ -27486,7 +27617,8 @@ table.kv{border-collapse:collapse}
 table.kv td{padding:2px 8px 2px 0;vertical-align:top}
 .halaman-identitas{page-break-after:always;break-after:page}
 .halaman-baru{page-break-before:always;break-before:page} /* v2.85 B/C/D+ttd halaman 3 */
-.penting{text-align:center}
+.penting{text-align:center;margin-top:auto;padding-top:16px} /* v3.04 bawah halaman 1, tetap center */
+.halaman-identitas{display:flex;flex-direction:column;min-height:198mm}
 .halaman-identitas table.kv{margin-left:36px;width:calc(100% - 72px);table-layout:fixed}
 .halaman-identitas table.kv td:first-child{width:52%}
 body.rapat-rri{font-size:10pt;line-height:1.3}

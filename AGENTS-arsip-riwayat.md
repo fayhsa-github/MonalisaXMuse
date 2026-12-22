@@ -9512,3 +9512,109 @@ tab Lupa password, sandbox: app.js/index/style terlayani
 v3.02, login PK, pratinjau background manual gerbang PK,
 simpan asesmen manual berfoto + hapus foto tersimpan,
 pejabat lihat saja).
+
+## Definisi v3.03
+
+Pembaca surat usulan/SK clue klik-pakai (Fayhsa 22 Des
+2026 23:44 WIB: "ini kita coba bangun ya", mengutip
+rencana yang ia tunda malam yang sama dengan "Nanti
+aja... Kamu ingetin aja yah"). Model yang diterima:
+dokumen usulan/SK yang diunggah di Assign Layanan
+dibaca lokal di PC, hasil bacaan jadi clue di samping
+field berkaitan, petugas klik untuk memakai, tidak
+langsung mengisi dan tidak menimpa isian yang sudah
+ada — bacaan bisa salah, mata petugas tetap
+memutuskan. Contoh format dari Fayhsa: SK PB berteks
+(lampiran berisi hampir semua field Assign Layanan)
+dan surat permintaan Litmas Lapas font terkunci
+(ekstraksi teks rusak, harus dibaca sebagai gambar
+lewat OCR lokal). Dua jalur di
+lib/baca-surat-usulan-v303.js: (1) PDF berteks —
+ekstraksi pdf-parse existing, kualitas teks dinilai,
+pemetaan label lampiran SK (blok label a..m + blok
+nilai a..m, nomor/tanggal SK, tanggal pelaksanaan,
+masa percobaan, asal Lapas, Bapas tujuan) dan label
+surat permintaan (nomor/tanggal surat, kop pengirim
+jadi asal+pemohon, nama, no register, tempat/tanggal
+lahir, agama, alamat, ditahan sejak, perkara/pasal,
+putusan, pidana+denda/subider, ekspirasi setelah
+remisi, 2/3 masa pidana); tanggal Indonesia
+diparse jujur (tidak yakin = tidak ada clue), denda/
+uang pengganti dipisah dari subsidernya, pasal
+dibersihkan jadi "Tindak — Pasal N (UU x/y)". (2)
+Font terkunci/scan/foto — halaman dirender lokal
+pdfjs-dist + @napi-rs/canvas (maks 4 halaman, skala
+2,5) lalu OCR tesseract.js Bahasa Indonesia model
+model/ocr/ind.traineddata.gz (sekitar 0,6 MB, di
+luar GitHub pola model/modnet.onnx v2.93; langPath
+lokal + cacheMethod none, tidak ada unduhan saat
+jalan). Paket OCR optionalDependencies
+(tesseract.js, pdfjs-dist, @napi-rs/canvas, total
+node_modules sekitar 98 MB di PC); paket/model belum
+terpasang = jalur OCR jujur belum-aktif, gagal baca
+jujur, alur assign manual tetap jalan dan dokumen
+tetap bisa dilampirkan. Proses berantre satu per
+satu hanya saat dokumen dipilih. Endpoint POST
+/api/registrasi/baca-dokumen-usulan gerbang sama
+Assign Layanan (Bagian Registrasi/Admin TU);
+berkas sementara dihapus sesudah dibaca, hasil
+bacaan tidak disimpan di database/audit (endpoint
+dikecualikan audit generik) dan tidak masuk
+WA/email/publik. UI langkah Assign Layanan: memilih
+dokumen langsung membaca, panel ringkas hasil +
+clue info (nama/program/agama/umur/tempat-tanggal
+lahir/alamat/remisi/bebas awal/masa percobaan/Bapas
+tujuan) dan chip "Dari surat: ... [Pakai]" di
+samping tiap field tujuan (dasar hukum nomor/
+tanggal, pemohon, nomor/tanggal surat permintaan,
+asal, pasal, lama pidana, vonis, nomor/tanggal
+putusan, no register, denda/subider, uang
+pengganti/subidernya, mulai ditahan, 2/3,
+ekspirasi, tanggal mulai layanan); klik Pakai
+mengisi field + cermin keadaan wizard, chip berubah
+Terpakai, clue kurang yakin (jalur OCR/pisahan)
+ditandai "periksa lagi". Assign baru membersihkan
+clue. Login tidak disentuh.
+Uji test-v303 (statik endpoint/gerbang/audit/UI
+clue klik-pakai/CSS, unit parser SK + surat
+permintaan samaran + tanggal + kualitas teks,
+sandbox: login Admin/PK, PDF berteks samaran
+terbaca clue terpetakan, PK ditolak 403, tanpa login
+401, PDF font terkunci samaran + foto dijawab jujur
+belum-aktif/gagal tanpa clue karangan, audit tanpa
+nilai bacaan).
+
+## Definisi v3.04
+
+Dokumen + tabel asesmen dirapikan (Fayhsa 22 Des 2026
+23:48–23:53 WIB). (1) Warna kategori RRI/Kriminogenik
+dibedakan: Rendah hijau, Sedang kuning tua, Tinggi
+oranye tua, Sangat Tinggi merah tua — header tabel
+acuan warna kuat teks putih, sel acuan latar lembut,
+total per faktor Kriminogenik mengikuti kategorinya,
+total keseluruhan + baris kategori mengikuti warna
+kategori hasil klien itu; berlaku pratinjau HTML dan
+PDF dari model yang sama (sel membawa warnaLatar/
+warnaTeks), susunan/jumlah halaman paten v2.84–v2.88
+tidak berubah (RRI 3, Kriminogenik 7, ISPN 4).
+(2) Tindak Pidana di blok identitas RRI/Kriminogenik
+dan demografi ISPN ditulis lengkap pasal + nama tindak
+pidana (referensi/perkara utama/demografi berhuruf);
+angka nilai tindak pidana ISPN tidak pernah tampil
+sebagai tindak pidana (keluhan "Tindak Pidana: 40"),
+pasal angka saja ditulis "Pasal N", kosong strip.
+(3) Label layanan asesmen cukup nama layanannya tanpa
+tempelan tanggal mulai/sejak di semua permukaan
+asesmen: blok identitas dokumen, kolom Layanan tabel
+tab Asesmen Profil 360, tabel Asesmen Manual, picker
+layanan; tanggal mulai tetap tersimpan dan tampil di
+permukaan periode. (4) Tulisan PENTING persis pedoman
+versi 02 Tahun 2021 di bagian bawah halaman pertama
+RRI/Kriminogenik, rata tengah, bukan footer berulang;
+ISPN + Lembar Persetujuan tetap bersih. (5) Tombol
+kolom Dokumen tabel asesmen Profil 360 + Asesmen
+Manual berikon dokumen SVG + warna aksen per
+instrumen (RRI navy, Kriminogenik hijau, ISPN emas,
+Lembar Persetujuan ungu), Buka/Ubah/Lihat/Hapus ikut
+berikon, label terbaca, gelap/terang, HP membungkus
+rapi; fungsi tombol tidak berubah.

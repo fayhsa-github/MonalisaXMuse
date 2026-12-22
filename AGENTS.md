@@ -1516,6 +1516,48 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   sebelum tombol Masuk, tabindex -1: Tab mengalir
   Username/NIP -> Password -> Masuk tanpa tersangkut;
   klik tetap toast hubungi Admin TU, paten login lain utuh.
+- **Pembaca surat usulan/SK clue klik-pakai (v3.03, Fayhsa
+  22 Des 2026 23:44 WIB: "ini kita coba bangun ya")**:
+  dokumen usulan yang wajib diunggah di Assign Layanan
+  dibaca LOKAL di server (data klien tidak ke layanan
+  luar) dan hasil bacaan menjadi clue kecil di samping
+  field yang berkaitan + panel ringkas; petugas mengklik
+  Pakai untuk mengisi, bacaan tidak pernah langsung
+  mengisi dan tidak menimpa isian petugas tanpa klik
+  (bacaan mesin bisa salah, mata petugas memutuskan;
+  clue kurang yakin ditandai "periksa lagi"). Dua jalur:
+  PDF berteks dibaca langsung (pdf-parse existing,
+  pemetaan label SK lampiran + surat permintaan Litmas di
+  lib/baca-surat-usulan-v303.js); PDF font terkunci/scan/
+  foto dirender lokal (pdfjs-dist + @napi-rs/canvas) lalu
+  OCR Bahasa Indonesia lokal (tesseract.js, model
+  model/ocr/ind.traineddata.gz di PC di luar GitHub,
+  pola model background v2.93). Paket OCR
+  optionalDependencies; paket/model belum terpasang =
+  jujur belum-aktif dan assign manual tetap jalan.
+  Proses berantre satu per satu, hanya saat dokumen
+  dipilih. Hak sama Assign Layanan (Bagian Registrasi/
+  Admin TU, endpoint POST /api/registrasi/
+  baca-dokumen-usulan); hasil bacaan tidak disimpan di
+  database/audit dan tidak masuk WA/email/publik.
+- **Dokumen + tabel asesmen rapi (v3.04, Fayhsa 22 Des 2026
+  23:48–23:53 WIB)**: warna kategori RRI/Kriminogenik
+  dibedakan (Rendah hijau, Sedang kuning tua, Tinggi oranye
+  tua, Sangat Tinggi merah tua) di header + sel tabel acuan,
+  total per faktor, total keseluruhan, dan baris kategori
+  mengikuti warna kategori hasil; pratinjau HTML + PDF satu
+  model, jumlah halaman paten tidak berubah. Tindak Pidana
+  blok identitas/demografi ditulis lengkap pasal + nama,
+  angka nilai ISPN tidak pernah tampil di situ, kosong
+  strip. Label layanan asesmen cukup nama layanan tanpa
+  tanggal mulai/sejak di dokumen, kolom Layanan tabel
+  Profil 360 + Asesmen Manual, dan picker (tanggal mulai
+  tetap di permukaan periode). PENTING pedoman versi 02
+  Tahun 2021 di bawah halaman pertama RRI/Kriminogenik
+  rata tengah, bukan footer; ISPN/Persetujuan bersih.
+  Tombol kolom Dokumen kedua tabel asesmen berikon dokumen
+  + warna aksen per instrumen, Buka/Ubah/Lihat/Hapus
+  berikon, gelap/terang + HP rapi, fungsi tidak berubah.
 - **Skeleton tidak abadi (v2.48, Fayhsa: skeleton Data
   Perbaikan di atas "Baris impor manual" jalan terus saat
   pertama dimuat)**: skeleton hanya untuk data yang benar-benar
