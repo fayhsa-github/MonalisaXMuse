@@ -27298,7 +27298,12 @@ function asesmenModelDokumenV272(r, k, instrumen, opsi) {
       + ({ rri: 'RRI', kriminogenik: 'Kebutuhan Kriminogenik',
         ispn: 'ISPN', persetujuan: 'Lembar Persetujuan' }[instrumen] || '')
       + ' — ' + (k.nama || ''),
-    kop: { logo: asesmenLogoBufferV272() },
+    // v2.99 — laman + pos-el kop asesmen dari config instansi
+    // satu sumber (pos-el bapas.jakbar@kemenimipas.go.id),
+    // bukan teks tertanam; pratinjau HTML + PDF membaca ini.
+    kop: { logo: asesmenLogoBufferV272(),
+      laman: INSTANSI.website ? String(INSTANSI.website).replace(/^https?:\/\//, '') : null,
+      posel: INSTANSI.email || null },
     halamanIdentitas,
     rapatV284: instrumen === 'rri' || instrumen === 'kriminogenik' || instrumen === 'ispn', // v2.84 RRI, v2.86 Kriminogenik, v2.87 ISPN rapat
     tanpaRahasia: instrumen === 'ispn' || instrumen === 'persetujuan', // v2.87 ISPN, v2.88 Persetujuan: kotak RAHASIA dihapus
@@ -27338,7 +27343,9 @@ function asesmenDokumenHTMLV269(r, k, instrumen, opsi) {
       <div class="kop-bapas">BALAI PEMASYARAKATAN KELAS I JAKARTA BARAT</div>
       <div class="kop-alamat">Jalan Palmerah Barat V No. 12 Palmerah, Jakarta Barat, 11480<br>
       Telepon: 021-5483734, Faksimile: 021-5483734<br>
-      Laman: bapasjakbar.kemenkumham.go.id, Pos-el: bapasbarat.dki@gmail.com</div>
+      ${[model.kop.laman ? 'Laman: ' + escHtml(model.kop.laman) : '',
+        model.kop.posel ? 'Pos-el: ' + escHtml(model.kop.posel) : '']
+        .filter(Boolean).join(', ')}</div>
     </div></div>${model.tanpaRahasia ? '' : `
     <div class="rahasia">R A H A S I A</div>`}`;
   const kvHTML = (rows) => `<table class="kv"><tbody>${rows.map(([l, v]) =>

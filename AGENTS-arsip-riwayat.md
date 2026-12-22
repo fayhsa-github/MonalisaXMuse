@@ -9279,3 +9279,32 @@ PDF sungguhan pola v2.72). Uji test-v298 (model/PDF data
 samaran: kop logo, kepala, label konsisten, judul tidak
 yatim, catatan sekali, tanpa URL, sandbox hak akses
 Admin/PK caseload/PK lain 403/tanpa login 401).
+
+## Definisi v2.99
+
+Pos-el kop surat diganti jadi bapas.jakbar@kemenimipas.go.id
+(Fayhsa 22 Des 2026 22:26 WIB: "pos elnya aja yang di ganti
+ya" — hanya pos-el, laman bapasjakbar.kemenkumham.go.id
+tetap). Sebelumnya kop memakai bapasbarat.dki@gmail.com:
+bawaan lib/config-instansi.js plus teks tertanam di kop
+asesmen pratinjau HTML (server.js asesmenDokumenHTMLV269)
+dan PDF asesmen (lib/pdf-asesmen-v272.js). Sekarang satu
+sumber config instansi: bawaan email =
+bapas.jakbar@kemenimipas.go.id; Laporan Klien v2.98 dan
+sprint/surat tugas sudah membaca INSTANSI.email; kop
+asesmen membawa laman (INSTANSI.website tanpa skema) +
+posel (INSTANSI.email) lewat model.kop
+asesmenModelDokumenV272, dirender pratinjau HTML dan PDF
+dari model yang sama (baris kosong bila config
+mengosongkannya). Nol sisa bapasbarat.dki@gmail.com di
+permukaan kop mana pun (cetakan generik app.js tidak
+memuat pos-el). Email otomatis Resend
+monalisa@elbar.my.id dan email pegawai/PK tidak diubah.
+Catatan: config-instansi.json lokal di PC bisa menimpa
+bawaan per-field; bila berkas itu di PC memuat email lama,
+kop tetap menampilkan nilai lokal sampai diubah lewat SSH
+atas kata Fayhsa — paket ini tidak mengubah berkas PC.
+Uji test-v299 (config bawaan + gabung config lokal,
+sapuan nol gmail lama, laman tetap, sandbox pratinjau
+Laporan Klien + config publik ber-pos-el baru, login
+tidak disentuh).

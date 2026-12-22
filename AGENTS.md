@@ -797,6 +797,22 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   cetakDokumenHTML tidak dobel; unduhan Laporan/Rekap
   Sidang TPP + Orientasi/Kartu masih HTML (temuan v2.98,
   belum PDF sungguhan).
+- **Pos-el kop surat bapas.jakbar@kemenimipas.go.id (v2.99,
+  Fayhsa 22 Des 2026 22:26 WIB: "pos elnya aja yang di ganti
+  ya")**: pos-el kop instansi satu sumber config instansi
+  (lib/config-instansi.js bawaan
+  bapas.jakbar@kemenimipas.go.id, menggantikan
+  bapasbarat.dki@gmail.com; laman
+  bapasjakbar.kemenkumham.go.id TETAP). Semua permukaan kop
+  membaca config yang sama: Laporan Klien v2.98, sprint/surat
+  tugas, dan kop asesmen (pratinjau HTML + PDF — laman/pos-el
+  tertanam lama di server.js + lib/pdf-asesmen-v272.js diganti
+  model.kop dari config). Nol sisa gmail lama di kop mana pun.
+  Email otomatis Resend monalisa@elbar.my.id dan email
+  pegawai/PK tidak berubah. Config lokal PC
+  config-instansi.json tetap bisa menimpa per-field — bila di
+  PC memuat email lama, nilai itu yang tampil sampai diubah
+  atas kata Fayhsa.
 - **Foto klien ikut dicetak (v2.24)**: dokumen cetak laporan
   klien (Cetak Laporan Klien Profil 360, Kartu Pembimbingan,
   Dokumen Orientasi, Catatan Hasil Bimbingan, Laporan Hasil
