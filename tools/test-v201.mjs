@@ -32,14 +32,14 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.03',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.14';"));
+  && app.includes("const APP_VERSION = 'v2.82';"));
 cek('definisi v2.01 di AGENTS.md sesudah v2.00, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.01') > agents.indexOf('## Definisi v2.00')
   && agents.indexOf('## Definisi v2.01') < agents.indexOf('## Sebelum push')
   && agents.includes('IntersectionObserver')
   && agents.includes('prefers-reduced-motion'));
-cek('tanpa dependensi baru (package.json tetap 9 dependensi existing)',
-  Object.keys(pkg.dependencies).length === 9
+cek('dependensi 10 termasuk sharp v2.59',
+  Object.keys(pkg.dependencies).length === 10 && !!pkg.dependencies.sharp
   && !JSON.stringify(pkg).match(/gsap|aos|scrollreveal|framer|motion/i));
 
 console.log('== Statis: mekanisme + cakupan + pengaman ==');
@@ -257,7 +257,7 @@ const sv = await jalankanServer(dir);
 try {
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v2.03 + mekanisme gulir',
-    appSaji.includes("const APP_VERSION = 'v2.14';")
+    appSaji.includes("const APP_VERSION = 'v2.82';")
     && appSaji.includes('siapkanAnimasiGulirV201')
     && appSaji.includes('IntersectionObserver'));
   const cssSaji = await (await fetch(sv.base + '/style.css')).text();

@@ -42,14 +42,14 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.04',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.14';"));
+  && app.includes("const APP_VERSION = 'v2.82';"));
 cek('definisi v2.04 di AGENTS.md sesudah v2.03, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.04') > agents.indexOf('## Definisi v2.03')
   && agents.indexOf('## Definisi v2.04') < agents.indexOf('## Sebelum push')
   && agents.includes('anim-masuk-jalan')
   && agents.includes('putarAnimasiMasukAuthV204'));
-cek('tanpa dependensi baru (package.json tetap 9 dependensi existing)',
-  Object.keys(pkg.dependencies).length === 9
+cek('dependensi 10 termasuk sharp v2.59',
+  Object.keys(pkg.dependencies).length === 10 && !!pkg.dependencies.sharp
   && !JSON.stringify(pkg).match(/gsap|aos|scrollreveal|framer|motion/i));
 cek('kurung CSS seimbang', (css.match(/{/g) || []).length === (css.match(/}/g) || []).length);
 
@@ -432,7 +432,7 @@ try {
     && !halaman.includes('Selamat datang di MONALISA'));
   const appSaji = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js tersaji v2.06 + pemicu putar login langsung (tanpa loading awal)',
-    appSaji.includes("const APP_VERSION = 'v2.14';")
+    appSaji.includes("const APP_VERSION = 'v2.82';")
     && appSaji.includes('function tampilkanLoadingSetelahLoginV206()')
     && !appSaji.includes('putarAnimasiMasukAuthTerlihatV204'));
   const cssSaji = await (await fetch(sv.base + '/style.css')).text();

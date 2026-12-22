@@ -35,14 +35,14 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.10',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.14';"));
+  && app.includes("const APP_VERSION = 'v2.82';"));
 cek('definisi v2.08 di AGENTS.md sesudah v2.07, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.08') > agents.indexOf('## Definisi v2.07')
   && agents.indexOf('## Definisi v2.08') < agents.indexOf('## Sebelum push')
   && agents.includes('spesimenTtdPngBufferV208')
   && agents.includes('boot sesi masih'));
-cek('tanpa dependensi baru (package.json tetap 9 dependensi existing)',
-  Object.keys(pkg.dependencies).length === 9);
+cek('dependensi 10 termasuk sharp v2.59',
+  Object.keys(pkg.dependencies).length === 10 && !!pkg.dependencies.sharp);
 cek('kurung CSS seimbang', (css.match(/{/g) || []).length === (css.match(/}/g) || []).length);
 
 console.log('== Statis: spesimen Profil Saya ==');

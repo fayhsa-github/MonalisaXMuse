@@ -26,9 +26,9 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek(`node --check ${f}`, true); }
   catch (e) { cek(`node --check ${f}`, false, e.message); }
 }
-cek('APP_VERSION = v2.33 tepat satu',
+cek('APP_VERSION = v2.80 tepat satu',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.63';"));
+  && app.includes("const APP_VERSION = 'v2.82';"));
 cek('definisi v2.33 di arsip sesudah v2.32',
   arsip.indexOf('## Definisi v2.33') > arsip.indexOf('## Definisi v2.32'));
 cek('aturan hidup: semua PK sama + struktur Kasi BKD/BKA',

@@ -31,13 +31,13 @@ for (const f of ['public/app.js', 'server.js']) {
 }
 cek('APP_VERSION tepat satu definisi = v2.10',
   (app.match(/const APP_VERSION = 'v\d+\.\d+(?:\.\d+)?';/g) || []).length === 1
-  && app.includes("const APP_VERSION = 'v2.14';"));
+  && app.includes("const APP_VERSION = 'v2.82';"));
 cek('definisi v2.09 di AGENTS.md sesudah v2.08, sebelum Sebelum push',
   agents.indexOf('## Definisi v2.09') > agents.indexOf('## Definisi v2.08')
   && agents.indexOf('## Definisi v2.09') < agents.indexOf('## Sebelum push')
   && agents.includes('data-sengaja'));
-cek('tanpa dependensi baru (9 dependensi existing)',
-  Object.keys(pkg.dependencies).length === 9);
+cek('dependensi 10 termasuk sharp v2.59',
+  Object.keys(pkg.dependencies).length === 10 && !!pkg.dependencies.sharp);
 cek('kurung CSS seimbang',
   (css.match(/{/g) || []).length === (css.match(/}/g) || []).length);
 
@@ -247,7 +247,7 @@ try {
     String(rHal.headers.get('cache-control') || '').includes('no-store'));
   const rApp = await fetch(sv.base + '/app.js?v=123');
   cek('app.js tersaji v2.10 + no-store',
-    (await rApp.text()).includes("const APP_VERSION = 'v2.14';")
+    (await rApp.text()).includes("const APP_VERSION = 'v2.82';")
     && String(rApp.headers.get('cache-control') || '').includes('no-store'));
   const rCss = await fetch(sv.base + '/style.css?v=123');
   cek('style.css no-store + tanpa gerbang form (v2.10)',
