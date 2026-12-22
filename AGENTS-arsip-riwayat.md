@@ -8917,3 +8917,66 @@ lembar persetujuan saja; RRI/Kriminogenik tetap ber-RAHASIA
 dengan judul berblok gelap seperti sekarang. Uji test-v288
 (render PDF persetujuan sungguhan: tanpa RAHASIA, judul ada,
 tanpa isian navy blok judul).
+
+## Definisi v2.89
+
+Profil Klien 360 dirapikan jadi user friendly, professional,
+dan tertata (Fayhsa 22 Des 2026 18:38 WIB: "profil klien 360
+di rapihin lagi dong dibuat bagus ya, jadi keliatan user
+friendly professional dan tertata rapi dengan layout foto nama
+dan keterangan lain terlihat menarik dan menonjol, garis antar
+bagian tabel tab tombol, warna font dan ikon, dan responsives
+pastinya"). Kepala profil: kartu beraksen garis navy-emas,
+foto klien besar 116px berbingkai emas (crop + pratinjau +
+fallback inisial existing), eyebrow Profil Klien 360, nama
+31px jelas + badge residivis/contoh, badge Aktif/Belum Aktif
+Bimbingan + risiko + periode, grid keterangan kunci No
+Registrasi/Kategori/PK Penanggung Jawab (+jabatan)/Layanan
+Berjalan, aksi utama (Alih PK/Cetak/Arsip) sejajar min 44px,
+panel Alur proses berbingkai. Tab Ringkasan/Litmas/
+Pendampingan Anak/Jadwal & Bimbingan/Asesmen/Dokumen/Timeline
+berwadah pill berikon SVG seragam + lencana hitungan, tab aktif
+navy beraksen emas, role tab + aria-selected. Seluruh isi tab
+disapu satu bahasa visual: judul berpisah garis, divider
+beraksen emas, baris daftar berhover lembut, kartu Ringkasan
+Identitas/Penjamin/Perkara/PK Penanggung Jawab/Program/
+Tahapan label-nilai bergaris putus halus, tabel penjamin +
+hasil asesmen header canvas-soft menempel, garis konsisten,
+baris selang-seling + hover emas lembut, gulir mendatar di HP,
+keadaan kosong berbingkai putus, timeline dan form dokumen
+seirama. Gaya dilingkupi kelas .p360-* di akhir style.css
+(layar lain tidak berubah), navy-emas + token tema existing,
+mode gelap/terang, cetak terang, responsif desktop/tablet/HP
+(keterangan 4/2/1 kolom, foto+nama tetap menonjol, tombol HP
+besar), tanpa library/efek berat baru. Hanya presentasi:
+data/API, label status turunan, hak akses, alur, dan
+login/loading tidak disentuh. Uji test-v289.
+
+## Definisi v2.90
+
+Audit dan hilangkan info dobel di Profil Klien 360 (Fayhsa
+22 Des 2026 18:50 WIB: "Jangan ada info yang double ya"),
+menyusul perapihan v2.89 yang grid keterangan kuncinya
+mengulang info kartu Ringkasan. Prinsip: tiap info tampil
+sekali per tampilan di tempat paling tepat — kepala profil
+untuk identitas + status ringkas, kartu/tab untuk rincian;
+konteks antar-tab dan rincian per episode/tugas/asesmen
+bukan dobel. Dibuang: eyebrow Profil Klien 360 (dobel judul
+halaman), baris Residivis kartu Identitas (badge kepala),
+kartu PK Penanggung Jawab Ringkasan (grid kepala, kosong =
+"Belum ada PK tercatat"), kartu Penjamin ringkas grid
+Ringkasan (satu pintu section Penjamin; pernyataan diterima
+pindah ke tabel, data sebagian Litmas tampil di section
+bila belum ada baris penjamin), program/periode/PK/risiko
+kartu Program & Pembimbingan (tinggal masa pengawasan),
+tahapan pidana + tahap bimbingan kartu Tahapan Pidana
+(tinggal Catatan; tahapan per episode di Riwayat Kedudukan,
+tahap di section Tahap Bimbingan), periode + risiko section
+Tahap Bimbingan, badge Aktif + Aktif Bimbingan ganda, no. SK
+lama berulang tiap baris kedudukan (sekali di kartu Perkara),
+notice residivis ganda, label Berakhir — Arsip berulang di
+notice, "Langkah saat ini" stepper, tombol + Tambah Jadwal
+dobel keadaan kosong. Label kategori tindak pidana
+diperjelas. Tidak ada info hilang, data/API/aturan bisnis/
+hak akses/login tidak berubah, tampilan v2.89 tetap.
+Uji test-v290.

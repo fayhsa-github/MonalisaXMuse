@@ -568,8 +568,9 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   (tidak pura-pura terkirim); tercatat di log pengingat +
   aktivitas + audit tanpa nomor HP (nomor klien/penjamin tidak
   disimpan di log, kirim ulang dari Profil 360).
-- **Nomor HP penjamin aktif kelihatan di Profil 360 (v2.24)**:
-  ringkasan, seksi Penjamin, dan cetak laporan membaca satu
+- **Nomor HP penjamin aktif kelihatan di Profil 360 (v2.24,
+  satu pintu seksi Penjamin sejak v2.90)**:
+  seksi Penjamin dan cetak laporan membaca satu
   sumber penjamin aktif (tertaut Litmas lama tidak menutupi
   yang aktif; data sebagian Litmas hanya cadangan bila belum
   ada penjamin aktif). Nomor kosong tampil jujur "Belum ada
@@ -578,26 +579,71 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   Registrasi. Hak baca mengikuti saringan profil server
   existing (PK caseload sendiri + pejabat berwenang; PK lain
   tetap tidak bisa membuka profil), tidak dilonggarkan.
-- **PK Penanggung Jawab di Ringkasan Profil 360 (v2.55,
-  Fayhsa: nama PK tidak tampil, kartu Identitas/Perkara/
-  Penjamin dirapikan)**: kartu PK Penanggung Jawab selalu
-  tampil di tab Ringkasan (bukan hanya kepala profil / kartu
-  Program klien Aktif) berisi nama PK efektif (klien/tugas/
-  Litmas/alur/kedudukan, definisi existing) + jenjang lengkap
-  satu sumber labelJabatanPK; belum ada PK = keterangan jujur.
-  Kartu Identitas/Perkara/Penjamin/PK sejajar satu ritme,
+- **PK Penanggung Jawab selalu tampil di Profil 360 (v2.55;
+  sejak v2.89 di grid keterangan kunci kepala profil, kartu
+  dobel Ringkasan dibuang v2.90)**: nama PK efektif (klien/
+  tugas/Litmas/alur/kedudukan, definisi existing) + jenjang
+  lengkap satu sumber labelJabatanPK tampil sekali di kepala
+  profil; belum ada PK = "Belum ada PK tercatat", tidak
+  dikarang. Kartu Identitas/Perkara sejajar satu ritme,
   label-nilai konsisten, teks panjang membungkus wajar tanpa
   patah di tengah nomor/alamat, HP sempit satu kolom,
   gelap/terang token tema. Hak akses profil tidak berubah.
 - **Ringkasan Profil 360 rapih user friendly (v2.24)**:
-  section kartu sejajar (Identitas, Penjamin, Perkara,
-  Program & Pembimbingan, Tahapan Pidana) dengan ikon inline
+  section kartu sejajar (Identitas, Perkara, Program &
+  Pembimbingan berisi masa pengawasan saja sejak v2.90,
+  Catatan) dengan ikon inline
   SVG + aksen warna secukupnya per section, spacing satu
   ritme, HP satu kolom, gelap/terang sama rapihnya, brand
   navy + emas. Hanya presentasi: data/API, label status
   turunan, dan hak akses tidak berubah; Program/Periode hanya
   Aktif Bimbingan dan section tahap yang tidak berlaku tidak
   dirender. Tanpa library/CDN baru.
+- **Profil Klien 360 user friendly & professional (v2.89,
+  Fayhsa 22 Des 2026: dirapikan lagi dibuat bagus, layout foto/
+  nama/keterangan menarik dan menonjol, garis antar bagian/
+  tabel/tab/tombol, warna/font/ikon konsisten, responsif)**:
+  kepala profil beraksen navy-emas dengan foto besar berbingkai
+  emas (crop + fallback inisial existing), nama besar jelas,
+  badge status/risiko/periode, dan grid keterangan kunci (No
+  Registrasi, Kategori, PK Penanggung Jawab + jabatan, Layanan
+  Berjalan dari kedudukan aktif/program existing); aksi utama
+  sejajar mudah diketuk; alur proses dalam panel berbingkai.
+  Tab semua permukaan profil (Ringkasan/Litmas/Pendampingan/
+  Jadwal/Asesmen/Dokumen/Timeline) berwadah pill berikon seragam
+  + hitungan, tab aktif navy beraksen emas. Isi tab satu ritme:
+  judul berpisah garis, baris daftar berhover lembut, kartu
+  Ringkasan label-nilai bergaris halus, tabel (termasuk hasil
+  asesmen + penjamin) header jelas menempel, garis konsisten,
+  baris selang-seling lembut, gulir mendatar di HP. Seluruh gaya
+  dilingkupi kelas .p360-* di akhir style.css supaya layar lain
+  tidak berubah; navy-emas + token tema, gelap/terang per
+  perangkat, cetak terang, HP satu kolom tombol besar, tablet/
+  desktop kartu sejajar. Hanya presentasi: data/API, label
+  status turunan, hak akses, alur, dan login/loading sama persis;
+  tanpa library/efek berat baru.
+- **Tanpa info dobel di Profil Klien 360 (v2.90, Fayhsa:
+  "Jangan ada info yang double ya")**: tiap info tampil sekali
+  per tampilan di tempat paling tepat — kepala profil untuk
+  identitas + status ringkas (nama, badge residivis/status/
+  risiko/periode, grid No Registrasi/Kategori/PK Penanggung
+  Jawab/Layanan Berjalan), kartu/tab untuk rincian. Yang
+  dibuang: eyebrow dobel judul halaman, baris Residivis kartu
+  Identitas (badge kepala), kartu PK Penanggung Jawab +
+  kartu Penjamin ringkas di grid Ringkasan (penjamin satu
+  pintu section Penjamin, termasuk data sebagian Litmas +
+  pernyataan diterima), isi kartu Program yang mengulang
+  program/periode/PK/risiko kepala (tinggal masa pengawasan),
+  tahapan pidana + tahap bimbingan kartu Tahapan (ada di
+  Riwayat Kedudukan per episode + section Tahap Bimbingan;
+  kartu tinggal Catatan), periode + risiko section Tahap
+  Bimbingan, badge ganda + no. SK berulang + notice residivis
+  ganda di Riwayat Kedudukan, label Berakhir-Arsip berulang
+  di notice, "Langkah saat ini" dobel langkah aktif stepper,
+  tombol + Tambah Jadwal dobel di keadaan kosong tab Jadwal.
+  Konteks antar-tab (kepala tetap saat pindah tab, PK/periode
+  per episode/tugas/asesmen) bukan dobel dan tetap. Tidak ada
+  info yang hilang; data/API/hak akses/login tidak berubah.
 - **Foto klien ikut dicetak (v2.24)**: dokumen cetak laporan
   klien (Cetak Laporan Klien Profil 360, Kartu Pembimbingan,
   Dokumen Orientasi, Catatan Hasil Bimbingan, Laporan Hasil

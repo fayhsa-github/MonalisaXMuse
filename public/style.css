@@ -2997,3 +2997,193 @@ html[data-tema="gelap"] .peta-sorot-cahaya-v268{filter:drop-shadow(0 0 6px rgba(
   .auth-v8 .kiri{display:none}
   .auth-v8 .kartu{max-height:calc(100dvh - 74px);overflow-y:auto}
 }
+
+/* ---------- v2.89 — Profil Klien 360 user friendly & professional ----------
+   Fayhsa 22 Des 2026: profil dirapikan lagi, layout foto/nama/
+   keterangan menarik dan menonjol, garis antar bagian/tabel/tab/
+   tombol, warna/font/ikon konsisten, responsif. Seluruh gaya
+   dilingkupi kelas .p360-* supaya layar lain tidak ikut berubah.
+   Hanya presentasi: data, status turunan, hak akses, alur, dan
+   login/loading tidak disentuh. Navy-emas + token tema existing,
+   gelap/terang per perangkat, cetak selalu terang, tanpa library
+   baru dan tanpa efek berat (hover feedback v2.64 saja). */
+.p360-kartu-kepala{position:relative;overflow:hidden;border-radius:16px;
+  background:linear-gradient(135deg,var(--canvas-soft) 0%,var(--card) 58%)}
+.p360-kartu-kepala::before{content:"";position:absolute;inset:0 0 auto 0;height:5px;
+  background:linear-gradient(90deg,var(--navy) 0%,var(--navy-4) 55%,var(--gold) 100%)}
+.p360-kartu-isi{border-radius:16px}
+.p360-kepala{gap:22px;padding-top:6px}
+.p360-foto-wrap{flex:none;display:flex;flex-direction:column;align-items:center;gap:10px}
+.p360-foto-klik{cursor:pointer;display:inline-block;border-radius:26px}
+.p360-kepala .avatar.lg{width:116px;height:116px;border-radius:26px;font-size:38px;
+  border:3px solid var(--gold);box-shadow:0 10px 24px rgba(11,31,58,.20),0 0 0 5px var(--gold-soft)}
+.p360-foto-aksi{justify-content:center}
+.p360-foto-aksi .ghost,.p360-foto-aksi label.ghost{min-height:38px;margin:0;display:inline-flex;align-items:center;justify-content:center}
+.p360-identitas{min-width:min(320px,100%)}
+.p360-kembali{min-height:36px}
+.p360-eyebrow{margin-top:12px;font-size:11.5px;font-weight:800;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--gold-deep)}
+.p360-nama{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 10px;
+  font-size:31px;line-height:1.15;font-weight:750;color:var(--ink);overflow-wrap:anywhere}
+.p360-nama-badge{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center}
+.p360-status{margin-top:0}
+.p360-status .badge,.p360-status .chip{padding:6px 13px;font-size:13px}
+.p360-status .chip svg{flex:none;color:var(--gold-deep)}
+.p360-keterangan{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0 0}
+.p360-keterangan>div{background:var(--card);border:1px solid var(--hairline);
+  border-radius:12px;padding:10px 13px;min-width:0;box-shadow:var(--shadow-sm)}
+.p360-keterangan dt{font-size:11px;font-weight:800;letter-spacing:.09em;
+  text-transform:uppercase;color:var(--muted);margin-bottom:3px}
+.p360-keterangan dd{margin:0;font-size:14.5px;font-weight:650;color:var(--ink);
+  line-height:1.4;overflow-wrap:anywhere}
+.p360-keterangan dd small{display:block;font-size:12.5px;font-weight:550;color:var(--muted)}
+.p360-aksi-utama{flex-direction:column;align-items:stretch;min-width:210px}
+.p360-aksi-utama button{min-height:44px;justify-content:center}
+.p360-notice{margin-top:16px;border-radius:12px}
+.p360-alur{margin-top:20px;padding-top:16px;border-top:1px solid var(--hairline)}
+.p360-alur .section-label{margin:0 0 12px}
+.p360-alur .pipeline{background:var(--card);border:1px solid var(--hairline);
+  border-radius:14px;padding:16px 14px 10px}
+.p360-alur .pipe-desc{margin-top:10px;color:var(--muted);font-size:13.5px}
+.p360-alur .pipe-desc b{color:var(--ink)}
+
+/* Tab Profil 360: wadah pill, tab aktif navy beraksen emas,
+   ikon seragam, hitungan sebagai lencana kecil. */
+.p360-tabs{gap:6px;border:1px solid var(--hairline);border-radius:14px;
+  background:var(--canvas-soft);padding:6px;margin-bottom:20px;
+  overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
+.p360-tabs button{display:inline-flex;align-items:center;gap:8px;flex:none;
+  min-height:44px;padding:9px 15px;border:1px solid transparent;border-bottom:1px solid transparent;
+  border-radius:10px;margin:0;font-size:14px;font-weight:650;color:var(--muted)}
+.p360-tabs button:hover{color:var(--navy-2);background:var(--card)}
+.p360-tabs button.active{color:#fff;background:var(--navy);border-color:var(--navy);
+  box-shadow:inset 0 -3px 0 var(--gold),var(--shadow-sm)}
+.p360-tab-ikon{display:inline-flex;flex:none;color:var(--gold-deep)}
+.p360-tabs button.active .p360-tab-ikon{color:var(--gold-2)}
+.p360-tab-hitung{display:inline-flex;align-items:center;justify-content:center;
+  min-width:22px;height:22px;padding:0 6px;border-radius:999px;
+  background:var(--gold-soft);color:#713F12;font-size:11.5px;font-weight:800}
+.p360-tabs button.active .p360-tab-hitung{background:var(--gold);color:var(--navy)}
+
+/* Isi semua tab: satu ritme judul, garis, baris, dan tombol. */
+.p360-isi{min-width:0}
+.p360-isi>.card-head,.p360-isi .card-head{margin-bottom:12px;padding-bottom:10px;
+  border-bottom:1px solid var(--line-2)}
+.p360-isi .card-head h3{font-size:16.5px;font-weight:700;color:var(--ink)}
+.p360-isi>h3,.p360-isi .divider+h3{font-size:16.5px;font-weight:700;margin-bottom:12px}
+.p360-isi .divider{height:1px;margin:22px 0 16px;
+  background:linear-gradient(90deg,var(--gold) 0,var(--hairline) 72px,var(--line-2) 100%)}
+.p360-isi .section-label{color:var(--navy-2)}
+.p360-isi .list-row{padding:14px 12px;border-bottom:1px solid var(--line-2);border-radius:10px}
+.p360-isi .list-row:hover{background:var(--canvas-soft)}
+.p360-isi .list-row b{font-size:15px;color:var(--ink)}
+.p360-isi .list-row .meta{line-height:1.55;margin-top:2px;overflow-wrap:anywhere}
+.p360-isi .btn-row{gap:8px}
+.p360-isi button.sm,.p360-isi label.ghost.sm{min-height:38px}
+.p360-isi .empty{border:1.5px dashed var(--hairline);border-radius:14px;
+  background:var(--canvas-soft);padding:30px 18px}
+.p360-isi .hint{line-height:1.6}
+.p360-isi .notice,.p360-isi .alert,.p360-isi .ok{border-radius:12px;line-height:1.55}
+.p360-isi .timeline li{padding-bottom:16px;line-height:1.55}
+.p360-isi .timeline li::before{border-color:var(--card)}
+.p360-isi input,.p360-isi select,.p360-isi textarea{border-radius:10px}
+.p360-isi .form-grid{gap:4px 16px}
+
+/* Kartu Ringkasan: sudut lebih halus, kepala berikon tegas,
+   label-nilai berbaris garis halus supaya mudah dipindai. */
+.p360-isi .ringkas-seksi{border-radius:16px;padding:18px}
+.p360-isi .ringkas-ikon{width:36px;height:36px;border-radius:11px}
+.p360-isi .ringkas-kepala h3{font-size:13.5px}
+.p360-isi .ringkas-seksi .kv{gap:0 14px}
+.p360-isi .ringkas-seksi .kv dt,.p360-isi .ringkas-seksi .kv dd{
+  padding:7px 0;border-bottom:1px dashed var(--line-2)}
+.p360-isi .ringkas-seksi .kv dt:last-of-type,
+.p360-isi .ringkas-seksi .kv dd:last-of-type{border-bottom:0}
+.p360-isi .ringkas-seksi .kv dt{font-size:11.5px;font-weight:750;letter-spacing:.05em;
+  text-transform:uppercase;padding-top:9px}
+.p360-isi .ringkas-seksi .kv dd{font-weight:550;color:var(--ink)}
+
+/* Tabel di dalam profil (penjamin, asesmen, dan tabel lain):
+   header jelas menempel, garis halus konsisten, baris selang-
+   seling lembut, gulir mendatar tetap di dalam wadahnya. */
+.p360-isi .table-wrap{border-radius:14px;box-shadow:var(--shadow-sm);
+  overflow-x:auto;-webkit-overflow-scrolling:touch}
+.p360-isi table{background:var(--card)}
+.p360-isi th{background:var(--canvas-soft);color:var(--navy-2);
+  font-size:12px;font-weight:750;letter-spacing:.06em;
+  padding:12px 14px;border-bottom:2px solid var(--hairline)}
+.p360-isi td{padding:12px 14px;border-bottom:1px solid var(--line-2);line-height:1.5}
+.p360-isi tbody tr:nth-child(even){background:rgba(11,31,58,.025)}
+.p360-isi tbody tr:hover{background:rgba(201,162,39,.08)}
+.p360-isi tbody tr:last-child td{border-bottom:0}
+.p360-isi .asesmen-tabel td .badge{white-space:nowrap}
+.p360-isi .asesmen-dokumen-btn button{min-height:38px}
+
+/* Tema gelap: token existing tetap memimpin; aksen disesuaikan
+   supaya kepala, tab aktif, dan tabel tetap terbaca. */
+html[data-tema="gelap"] .p360-kartu-kepala{
+  background:linear-gradient(135deg,#10233F 0%,var(--card) 58%)}
+html[data-tema="gelap"] .p360-kepala .avatar.lg{
+  box-shadow:0 10px 24px rgba(0,0,0,.45),0 0 0 5px rgba(201,162,39,.18)}
+html[data-tema="gelap"] .p360-eyebrow{color:var(--gold-2)}
+html[data-tema="gelap"] .p360-status .chip svg{color:var(--gold-2)}
+html[data-tema="gelap"] .p360-tabs button:hover{color:var(--gold-2)}
+html[data-tema="gelap"] .p360-tabs button.active{background:#1E4A75;border-color:#1E4A75}
+html[data-tema="gelap"] .p360-tab-ikon{color:var(--gold-2)}
+html[data-tema="gelap"] .p360-tab-hitung{background:#332B12;color:var(--gold-2)}
+html[data-tema="gelap"] .p360-tabs button.active .p360-tab-hitung{background:var(--gold);color:var(--navy)}
+html[data-tema="gelap"] .p360-isi .section-label{color:#A9C6EA}
+html[data-tema="gelap"] .p360-isi th{color:#A9C6EA}
+html[data-tema="gelap"] .p360-isi tbody tr:nth-child(even){background:rgba(255,255,255,.03)}
+html[data-tema="gelap"] .p360-isi tbody tr:hover{background:rgba(201,162,39,.12)}
+
+/* Responsif: tablet keterangan 2 kolom + aksi melebar; HP satu
+   kolom, foto+nama tetap menonjol, tombol besar mudah diketuk. */
+@media(max-width:1100px){
+  .p360-keterangan{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .p360-aksi-utama{flex-direction:row;flex-wrap:wrap;min-width:0;width:100%}
+  .p360-aksi-utama button{flex:1 1 200px}
+}
+@media(max-width:860px){
+  .p360-kepala{gap:16px}
+  .p360-kepala .avatar.lg{width:96px;height:96px;border-radius:22px;font-size:32px}
+  .p360-nama{font-size:26px}
+}
+@media(max-width:640px){
+  .p360-kartu-kepala,.p360-kartu-isi{border-radius:14px}
+  .p360-kepala{flex-direction:column;align-items:stretch}
+  .p360-foto-wrap{flex-direction:row;justify-content:flex-start;align-items:center}
+  .p360-kepala .avatar.lg{width:88px;height:88px}
+  .p360-foto-aksi{flex-direction:column;align-items:stretch}
+  .p360-foto-aksi .ghost,.p360-foto-aksi label.ghost{justify-content:center;min-height:42px}
+  .p360-nama{font-size:24px}
+  .p360-keterangan{gap:8px}
+  .p360-keterangan>div{padding:9px 11px}
+  .p360-aksi-utama button{flex:1 1 100%;min-height:46px}
+  .p360-tabs{margin-left:-4px;margin-right:-4px}
+  .p360-tabs button{min-height:46px;padding:9px 13px}
+  .p360-isi .list-row{padding:13px 8px;flex-wrap:wrap}
+  .p360-isi .list-row .btn-row{width:100%}
+  .p360-isi .list-row .btn-row button{flex:1 1 auto;min-height:42px}
+  .p360-isi th,.p360-isi td{padding:10px 11px}
+  .p360-isi .ringkas-seksi{padding:15px}
+  .p360-alur .pipeline{padding:14px 10px 8px}
+}
+@media(max-width:420px){
+  .p360-keterangan{grid-template-columns:minmax(0,1fr)}
+  .p360-foto-wrap{gap:12px}
+  .p360-kepala .avatar.lg{width:80px;height:80px;border-radius:20px}
+  .p360-isi .ringkas-seksi .kv dt{padding-bottom:0;border-bottom:0}
+  .p360-isi .ringkas-seksi .kv dd{padding-top:1px}
+}
+@media print{
+  .p360-kartu-kepala{background:#fff!important;box-shadow:none}
+  .p360-kartu-kepala::before{display:none}
+  .p360-kepala .avatar.lg{width:88px;height:88px;box-shadow:none}
+  .p360-nama{font-size:24px;color:#0F172A}
+  .p360-keterangan>div{box-shadow:none;background:#fff}
+  .p360-alur .pipeline{border-color:#CBD5E1}
+  .p360-isi .table-wrap{box-shadow:none;overflow:visible}
+  .p360-isi th{background:#F6F9FC;color:#0F2A4A}
+  .p360-isi tbody tr:nth-child(even){background:#F8FAFC}
+}
