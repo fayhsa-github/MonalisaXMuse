@@ -780,6 +780,23 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   dibaca = hasil gradasi tanpa stamp tetap dikembalikan +
   dicatat log, proses tidak gagal karenanya. Lokal penuh,
   pesan jujur v2.93/v2.96 dan kompresi v2.59 tetap.
+- **Cetak Laporan Klien rapi A4 + PDF sungguhan (v2.98,
+  Fayhsa 22 Des 2026 21:55 WIB: "Kita rapihin ini yuk")**:
+  tombol Cetak Laporan Klien Ini Profil 360 membuka
+  pratinjau HTML A4 berkop logo Kemenimipas asli + garis
+  kop, kepala foto/nama/badge status-risiko/grid keterangan
+  kunci seperti Profil 360 (info tidak dobel dengan isi),
+  bagian Identitas/Program/Perkara/Penjamin label satu
+  lebar konsisten, tabel Litmas/Jadwal kolom lega,
+  keterangan turunan diringkas sekali, judul bagian tidak
+  yatim, catatan kaki satu saja, "Pasal No." tidak
+  menggantung; Unduh PDF sungguhan sesaat di memori pola
+  v2.72 (tidak disimpan, tanpa kepala/kaki/URL peramban,
+  nomor halaman + tanggal cetak buatan aplikasi). Hak
+  akses sama membuka Profil 360. Catatan kaki generik
+  cetakDokumenHTML tidak dobel; unduhan Laporan/Rekap
+  Sidang TPP + Orientasi/Kartu masih HTML (temuan v2.98,
+  belum PDF sungguhan).
 - **Foto klien ikut dicetak (v2.24)**: dokumen cetak laporan
   klien (Cetak Laporan Klien Profil 360, Kartu Pembimbingan,
   Dokumen Orientasi, Catatan Hasil Bimbingan, Laporan Hasil

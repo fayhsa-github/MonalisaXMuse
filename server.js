@@ -48,6 +48,10 @@ const emailResend = require('./lib/email-resend');
 const asesmenV269 = require('./lib/asesmen-v269');
 // v2.72 — PDF sungguhan dokumen asesmen, dibuat lokal (PDFKit).
 const pdfAsesmenV272 = require('./lib/pdf-asesmen-v272');
+// v2.98 — PDF sungguhan Laporan Klien Profil 360, pola v2.72:
+// pratinjau HTML A4 + unduh PDF sesaat di memori, kop logo
+// Kemenimipas asli, tanpa kepala/kaki/URL peramban.
+const pdfLaporanKlienV298 = require('./lib/pdf-laporan-klien-v298');
 // v2.79 — verifikasi 2 langkah (TOTP) lokal, pilihan di Profil
 // Saya; rahasia/kode tidak pernah ke layanan luar.
 const totpV279 = require('./lib/totp-v279');
@@ -11409,6 +11413,395 @@ app.get('/api/klien/:id', requireAuth, (req, res) => {
   res.json(klienDetail(k, req.user));
 });
 
+// ---------- v2.98 — Laporan Klien Profil 360 rapi A4 ----------
+// Fayhsa 22 Des 2026 21:55 WIB: "Kita rapihin ini yuk" + PDF
+// cetakan tombol Cetak Laporan Klien Ini. Cetakan lama dialog
+// peramban membawa kepala/kaki bawaan peramban (judul + URL
+// profil aplikasi, "1 of 2", tanggal/jam), kop tanpa logo,
+// label tabel tidak konsisten, tabel Litmas/Jadwal sempit
+// patah-patah, judul Litmas tertinggal di kaki halaman,
+// keterangan jadwal turunan berulang tiap baris, catatan kaki
+// dobel, "Pasal No." menggantung. Sekarang pola dokumen
+// asesmen v2.72: SATU model dokumen (laporanKlienModelV298)
+// untuk pratinjau HTML A4 DAN unduhan PDF sungguhan sesaat di
+// memori (lib/pdf-laporan-klien-v298.js, tidak disimpan, data
+// klien tidak ke layanan luar). Hak akses sama persis membuka
+// Profil Klien 360 (getKlienFor): PK hanya caseload-nya.
+const PROGRAM_LABEL_V298 = { PB: 'PB — Pembebasan Bersyarat', CB: 'CB — Cuti Bersyarat', CMB: 'CMB — Cuti Menjelang Bebas', ASIMILASI: 'Asimilasi', CMK: 'CMK — Cuti Mengunjungi Keluarga', MUTASI: 'Mutasi/Pindah', PEMBINAAN_AWAL: 'Pembinaan Awal', GRASI: 'Grasi', PERUBAHAN_PIDANA: 'Perubahan Pidana', PERAWATAN_LPAS: 'Perawatan di LPAS', PEMBINAAN_LPKA: 'Pembinaan di LPKA', DIVERSI: 'Diversi Anak', PENGAWASAN: 'Pidana Pengawasan', KERJA_SOSIAL: 'Pidana Kerja Sosial', AFTER_CARE: 'After Care' };
+function laporanKlienModelV298(k, user) {
+  const d = klienDetail(k, user);
+  const bersih = (v) => {
+    const s = String(v === null || v === undefined ? '' : v).trim();
+    return (!s || s === '-') ? null : s;
+  };
+  const tgl = (iso) => (iso && String(iso).slice(0, 10) !== '-')
+    ? fmtTglID(String(iso).slice(0, 10)) : null;
+  const baris = (rows) => rows.filter(([, v]) => bersih(v));
+  const inisial = String(d.nama || '?').trim().split(/\s+/)
+    .slice(0, 2).map((w) => w[0] || '').join('').toUpperCase() || '?';
+  const foto = (() => {
+    const f = fotoKlienViewV159(k);
+    const dok = f ? db.prepare('SELECT nama_file, mime FROM dokumen WHERE id=?').get(f.dokumen_id) : null;
+    const berkas = dok ? pathUploadsAmanV177(dok.nama_file) : null;
+    const mime = String((dok && dok.mime) || '').toLowerCase();
+    if (berkas && ['image/jpeg', 'image/png', 'image/webp'].includes(mime) && fs.existsSync(berkas)) {
+      const buf = fs.readFileSync(berkas);
+      if (buf.length && buf.length <= 10 * 1024 * 1024) return { buffer: buf, mime };
+    }
+    return null;
+  })();
+  const programLabel = (kode) => PROGRAM_LABEL_V298[String(kode || '').toUpperCase()]
+    || bersih(kode) || null;
+  const layananBerjalan = (() => {
+    const aktif = (d.kedudukan || []).filter((x) => x.is_aktif_baru);
+    const label = aktif.map((x) => bersih(x.jenis) && !String(x.jenis).startsWith('Litmas')
+      ? x.jenis : programLabel(x.program)).filter(Boolean);
+    return [...new Set(label)].join(' • ') || programLabel(d.jenis_program)
+      || 'Belum tercatat';
+  })();
+  const pk = d.pk_penanggung_jawab || (d.pk_nama ? { nama: d.pk_nama, jabatan: null } : null);
+  const risiko = bersih(d.asesmen_risiko);
+  const kepala = {
+    foto, inisial,
+    nama: d.nama || '',
+    badge: [d.keaktifan_label || keaktifanLabelV152(d.keaktifan),
+      risiko ? 'Risiko ' + risiko : 'Risiko belum dinilai'],
+    keterangan: [
+      ['No Registrasi', noRegTampilServer(d) || 'Belum tercatat'],
+      ['Kategori', bersih(d.kategori) || 'Belum tercatat'],
+      ['PK Penanggung Jawab', pk
+        ? pk.nama + (pk.jabatan ? '\n' + pk.jabatan : '') : 'Belum ada PK tercatat'],
+      ['Layanan Berjalan', layananBerjalan],
+    ],
+  };
+  // Identitas tanpa Nama (sudah menonjol di kepala — info
+  // tidak dobel, aturan v2.90).
+  const identitas = baris([
+    ['NIK', bersih(d.nik)],
+    ['Tempat / Tanggal Lahir', [bersih(d.tempat_lahir), tgl(d.tgl_lahir)]
+      .filter(Boolean).join(' / ') || null],
+    ['Jenis Kelamin', d.jenis_kelamin === 'P' ? 'Perempuan'
+      : d.jenis_kelamin === 'L' ? 'Laki-laki' : null],
+    ['Agama', bersih(d.agama)],
+    ['Pekerjaan', bersih(d.pekerjaan)],
+    ['Pendidikan Terakhir', bersih(d.pendidikan_terakhir)],
+    ['Alamat', bersih(d.alamat)],
+    ['No. Telepon', bersih(d.no_hp)],
+  ]);
+  // Program/PK/risiko sudah di kepala; bagian ini hanya
+  // periode pembimbingan supaya tidak dobel.
+  const program = baris([
+    ['Periode Pembimbingan', (tgl(d.tgl_mulai) || tgl(d.tgl_akhir))
+      ? `${tgl(d.tgl_mulai) || '—'} s.d. ${tgl(d.tgl_akhir) || '—'}` : null],
+  ]);
+  // "Pasal No." menggantung dibersihkan: nomor pasal kosong/
+  // "No." tidak ditempel ekor kosong, tampil apa adanya.
+  const pasalBersih = (() => {
+    let p = bersih(d.pasal);
+    if (!p) return null;
+    p = p.replace(/^pasal\s*/i, '').trim();
+    if (!p || /^(no\.?|nomor|-)$/i.test(p)) return null;
+    return 'Pasal ' + p;
+  })();
+  const perkaraTambahan = (n) => {
+    const g = (f) => bersih(d[f + '_tambahan_' + n]);
+    const isi = [g('perkara'),
+      g('no_putusan') ? 'putusan ' + g('no_putusan') : null,
+      tgl(d['tgl_putusan_tambahan_' + n]),
+      g('vonis') ? 'vonis ' + g('vonis') : null,
+      g('denda') ? 'denda ' + g('denda') : null,
+      g('subsider') ? 'subsider ' + g('subsider') : null,
+      g('uang_pengganti') ? 'uang pengganti ' + g('uang_pengganti') : null,
+      g('subsider_uang_pengganti') ? 'subsider UP ' + g('subsider_uang_pengganti') : null,
+    ].filter(Boolean).join(' • ');
+    return isi || null;
+  };
+  const perkara = baris([
+    ['Pasal & Tindak Pidana',
+      [bersih(d.tindak_nama), pasalBersih, bersih(d.uu)].filter(Boolean).join(' — ') || null],
+    ['Lama Pidana', bersih(d.lama_pidana)],
+    ['Instansi Penahan', bersih(d.instansi_penahan)],
+    ['No Register Lapas/Rutan', bersih(d.no_register_lapas_rutan)],
+    ['Perkara Utama', bersih(d.perkara_utama)],
+    ['Vonis Pidana', bersih(d.vonis)],
+    ['Denda', bersih(d.denda)
+      ? d.denda + (bersih(d.subsider_pidana) ? ' • subsider ' + d.subsider_pidana : '')
+      : (bersih(d.subsider_pidana) ? 'Subsider ' + d.subsider_pidana : null)],
+    ['Uang Pengganti', bersih(d.uang_pengganti)
+      ? d.uang_pengganti + (bersih(d.subsider_uang_pengganti)
+        ? ' • subsider ' + d.subsider_uang_pengganti : '')
+      : (bersih(d.subsider_uang_pengganti)
+        ? 'Subsider ' + d.subsider_uang_pengganti : null)],
+    ['Status Perkara Tambahan', bersih(d.status_perkara_tambahan)],
+    ['Perkara Tambahan 1', perkaraTambahan(1)],
+    ['Perkara Tambahan 2', perkaraTambahan(2)],
+  ]);
+  // Penjamin satu sumber Profil 360 (penjamin aktif; data
+  // sebagian tahap Litmas hanya cadangan, pola v2.24/v2.90).
+  const penjamin = (() => {
+    const aktif = d.penjamin_aktif
+      || (d.penjamin || []).find((x) => (x.status || 'Aktif') === 'Aktif') || null;
+    const dariAktif = aktif ? {
+      nama: aktif.nama, hubungan: aktif.hubungan, ktp: aktif.no_ktp,
+      kk: aktif.no_kk, alamat: aktif.alamat,
+      kelurahan: aktif.kelurahan, kecamatan: aktif.kecamatan,
+      tempatTgl: [bersih(aktif.tempat_lahir), tgl(aktif.tgl_lahir)]
+        .filter(Boolean).join(', ') || null,
+      telp: aktif.no_telp, pernyataan: aktif.surat_pernyataan_kesanggupan,
+    } : null;
+    const litTertaut = (d.litmas || []).find((l) => l.penjamin_tertaut);
+    const dariLitmas = litTertaut ? {
+      nama: litTertaut.penjamin_tertaut.nama,
+      hubungan: litTertaut.penjamin_tertaut.hubungan,
+      ktp: litTertaut.penjamin_tertaut.no_ktp,
+      kk: litTertaut.penjamin_tertaut.no_kk,
+      alamat: litTertaut.penjamin_tertaut.alamat,
+      kelurahan: litTertaut.penjamin_tertaut.kelurahan,
+      kecamatan: litTertaut.penjamin_tertaut.kecamatan,
+      tempatTgl: [bersih(litTertaut.penjamin_tertaut.tempat_lahir),
+        tgl(litTertaut.penjamin_tertaut.tgl_lahir)].filter(Boolean).join(', ') || null,
+      telp: litTertaut.penjamin_tertaut.no_telp,
+      pernyataan: litTertaut.penjamin_tertaut.surat_pernyataan_kesanggupan,
+    } : (() => {
+      const l = (d.litmas || []).find((x) => ['penjamin_nama', 'penjamin_hubungan',
+        'penjamin_ktp', 'penjamin_kk', 'penjamin_alamat',
+        'penjamin_tempat_tgl_lahir', 'penjamin_telp']
+        .some((f) => bersih(x[f])) || x.penjamin_pernyataan);
+      return l ? {
+        nama: l.penjamin_nama, hubungan: l.penjamin_hubungan,
+        ktp: l.penjamin_ktp, kk: l.penjamin_kk, alamat: l.penjamin_alamat,
+        kelurahan: null, kecamatan: null,
+        tempatTgl: bersih(l.penjamin_tempat_tgl_lahir),
+        telp: l.penjamin_telp, pernyataan: l.penjamin_pernyataan,
+      } : null;
+    })();
+    const pen = dariAktif || dariLitmas;
+    if (!pen) return null;
+    const alamatUtuh = [bersih(pen.alamat),
+      bersih(pen.kelurahan) ? 'Kelurahan ' + pen.kelurahan : null,
+      bersih(pen.kecamatan) ? 'Kecamatan ' + pen.kecamatan : null,
+    ].filter(Boolean).join(', ') || null;
+    const rows = baris([
+      ['Nama', bersih(pen.nama)],
+      ['Hubungan', bersih(pen.hubungan)],
+      ['No KTP', bersih(pen.ktp)],
+      ['No KK', bersih(pen.kk)],
+      ['Alamat', alamatUtuh],
+      ['Tempat, Tanggal Lahir', bersih(pen.tempatTgl)],
+      ['No HP Penjamin', bersih(pen.telp) || 'Belum ada nomor'],
+      ['Pernyataan Penjamin', pen.pernyataan ? 'Sudah diterima' : null],
+    ]);
+    return rows.length ? rows : null;
+  })();
+  const namaJenisLitmas = (kode) => {
+    if (!kode) return '—';
+    try {
+      const r = db.prepare('SELECT nama FROM jenis_litmas WHERE kode=?').get(String(kode));
+      if (r && r.nama) return r.nama;
+    } catch (e) { /* tabel referensi lama */ }
+    return String(kode);
+  };
+  const litmasRows = (d.litmas || []).map((l) => [
+    (bersih(l.no_permintaan) || '—')
+      + (bersih(l.no_registrasi_litmas) ? '\nNo. Reg Litmas: ' + l.no_registrasi_litmas : ''),
+    namaJenisLitmas(l.jenis_litmas),
+    bersih(l.pemohon) || '—',
+    tgl(l.tgl_permintaan) || '—',
+    tgl(l.deadline) || '—',
+    bersih(l.status_tampilan || l.status) || '—',
+    bersih(l.rekomendasi) || '—',
+  ]);
+  // Keterangan jadwal turunan yang berulang panjang diringkas
+  // SEKALI sebagai catatan awal bagian; per baris tinggal
+  // keterangan khususnya (geseran hari libur dsb.).
+  let catatanJadwal = null;
+  const jadwalRows = (d.jadwal || []).map((j) => {
+    let ket = bersih(j.keterangan);
+    const m = ket && ket.match(/^Jadwal turunan — ([^;]+?)(?:;\s*(.*))?$/);
+    if (m) {
+      if (!catatanJadwal) {
+        catatanJadwal = 'Jadwal turunan wajib lapor bulanan '
+          + m[1].replace(/^berjangkar /, 'berjangkar ') + '.';
+      }
+      ket = m[2] ? m[2].charAt(0).toUpperCase() + m[2].slice(1) : 'Turunan';
+    }
+    return [
+      j.jenis === 'Home Visit' ? 'Kunjungan Rumah' : (bersih(j.jenis) || '—'),
+      tgl(j.tanggal) || '—',
+      bersih(j.status) || '—',
+      ket || '—',
+    ];
+  });
+  const dicetak = fmtTglID(hariIniLocal());
+  return {
+    judul: 'Laporan Klien — ' + (d.nama || ''),
+    kop: {
+      logo: asesmenLogoBufferV272(),
+      baris: [
+        { teks: 'KEMENTERIAN IMIGRASI DAN PEMASYARAKATAN REPUBLIK INDONESIA', bold: true, ukuran: 10.5 },
+        { teks: 'DIREKTORAT JENDERAL PEMASYARAKATAN', bold: false, ukuran: 10.5 },
+        { teks: String(INSTANSI.kanwil || 'Kantor Wilayah Daerah Khusus Jakarta').toUpperCase(), bold: false, ukuran: 10.5 },
+        { teks: String(INSTANSI.nama_panjang || INSTANSI.nama).toUpperCase(), bold: true, ukuran: 12.5 },
+        { teks: INSTANSI.alamat_kop || INSTANSI.alamat || '', bold: false, ukuran: 9 },
+        { teks: 'Telepon: ' + (INSTANSI.telepon || '-')
+          + (INSTANSI.email ? ', Pos-el: ' + INSTANSI.email : ''), bold: false, ukuran: 9 },
+      ].filter((b) => bersih(b.teks)),
+    },
+    kepala,
+    bagian: [
+      { judul: 'Identitas', jenis: 'kv', rows: identitas },
+      { judul: 'Program & Pembimbingan', jenis: 'kv', rows: program },
+      { judul: 'Perkara', jenis: 'kv', rows: perkara },
+      penjamin
+        ? { judul: 'Penjamin', jenis: 'kv', rows: penjamin }
+        : { judul: 'Penjamin', jenis: 'tabel', header: [], lebar: [],
+            rows: [], kosong: 'Belum ada data penjamin tercatat.' },
+      { judul: `Litmas — Penelitian Kemasyarakatan (${litmasRows.length})`,
+        jenis: 'tabel',
+        header: ['No. Permintaan', 'Jenis', 'Pemohon', 'Permintaan', 'Tenggat', 'Status', 'Rekomendasi'],
+        lebar: [1.45, 1.55, 1.5, 1.15, 1.15, 1.0, 1.3],
+        rows: litmasRows, kosong: 'Belum ada Litmas.' },
+      { judul: `Jadwal — Wajib Lapor / Kunjungan Rumah / Konseling (${jadwalRows.length})`,
+        jenis: 'tabel',
+        header: ['Jenis', 'Tanggal', 'Status', 'Keterangan'],
+        lebar: [1.35, 1.25, 1.05, 3.4],
+        rows: jadwalRows, catatanAwal: catatanJadwal,
+        kosong: 'Belum ada jadwal.' },
+    ],
+    catatanKaki: 'Dokumen ini rekap administratif dari MONALISA (Monitoring '
+      + 'Evaluasi Kinerja Pelayanan Publik ' + INSTANSI.nama_singkat + '); '
+      + 'penilaian Litmas dibuat Pembimbing Kemasyarakatan dan keputusan '
+      + 'hukum tetap diputuskan pejabat berwenang.',
+    kaki: { kiri: 'Dicetak dari MONALISA • ' + dicetak },
+  };
+}
+// Pratinjau HTML A4 dari model yang sama (tombol Cetak membuka
+// dialog cetak peramban dari dokumen bersih ini, @page A4
+// tanpa kepala/kaki bawaan peramban sebisa peramban).
+function laporanKlienHTMLV298(model) {
+  const logo = asesmenLogoDataUrlV269();
+  const kop = `<div class="kop">${logo ? `<img class="kop-logo" src="${logo}" alt="Logo Kementerian Imigrasi dan Pemasyarakatan">` : ''}
+    <div class="kop-teks">${model.kop.baris.map((b) =>
+      `<div${b.bold ? ' class="kop-tebal"' : ''} style="font-size:${b.ukuran}pt">${escHtml(b.teks)}</div>`).join('')}
+    </div></div>`;
+  const kepala = model.kepala;
+  const fotoHTML = kepala.foto
+    ? `<img src="data:${kepala.foto.mime};base64,${kepala.foto.buffer.toString('base64')}" alt="Foto klien">`
+    : `<div class="foto-kosong"><span>${escHtml(kepala.inisial)}</span><small>Belum ada foto</small></div>`;
+  const kepalaHTML = `<div class="kepala">
+    <div class="foto">${fotoHTML}</div>
+    <div class="kepala-isi">
+      <div class="nama">${escHtml(kepala.nama)}</div>
+      <div class="badge-baris">${kepala.badge.map((b) =>
+        `<span class="badge">${escHtml(b)}</span>`).join('')}</div>
+      <div class="keterangan">${kepala.keterangan.map(([label, nilai]) =>
+        `<div><div class="ket-label">${escHtml(label)}</div>`
+        + `<div class="ket-nilai">${escHtml(nilai).replace(/\n/g, '<br>')}</div></div>`).join('')}
+      </div>
+    </div></div>`;
+  const bagianHTML = (b) => {
+    if (b.jenis === 'kv') {
+      if (!b.rows.length) return '';
+      return `<section><h3>${escHtml(b.judul)}</h3>`
+        + `<table class="kv"><tbody>${b.rows.map(([label, nilai]) =>
+          `<tr><td class="label">${escHtml(label)}</td><td>${escHtml(nilai)}</td></tr>`).join('')}`
+        + '</tbody></table></section>';
+    }
+    if (!b.rows.length) {
+      return `<section><h3>${escHtml(b.judul)}</h3>`
+        + `<p class="kosong">${escHtml(b.kosong || 'Belum ada data.')}</p></section>`;
+    }
+    const total = b.lebar.reduce((s, v) => s + v, 0);
+    const colgroup = '<colgroup>' + b.lebar.map((r) =>
+      `<col style="width:${(r / total * 100).toFixed(1)}%">`).join('') + '</colgroup>';
+    return `<section><h3>${escHtml(b.judul)}</h3>`
+      + (b.catatanAwal ? `<p class="catatan-awal">${escHtml(b.catatanAwal)}</p>` : '')
+      + `<table class="data">${colgroup}<thead><tr>${b.header.map((h) =>
+        `<th>${escHtml(h)}</th>`).join('')}</tr></thead><tbody>`
+      + b.rows.map((row) => `<tr>${row.map((c) =>
+        `<td>${escHtml(c).replace(/\n/g, '<br>')}</td>`).join('')}</tr>`).join('')
+      + '</tbody></table></section>';
+  };
+  return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">
+<title>${escHtml(model.judul)}</title>
+<style>
+@page{size:A4 portrait;margin:14mm 15mm}
+body{font-family:Arial,Helvetica,sans-serif;color:#16283C;font-size:10.5pt;line-height:1.45;margin:0}
+.kop{display:flex;gap:14px;align-items:center;border-bottom:3px double #0B1F3A;padding-bottom:8px}
+.kop-logo{width:88px;height:88px;object-fit:contain;flex:none}
+.kop-teks{text-align:center;flex:1;color:#0B1F3A}
+.kop-tebal{font-weight:bold}
+h2.judul{text-align:center;color:#0B1F3A;font-size:15pt;letter-spacing:.04em;margin:14px 0 12px}
+.kepala{display:flex;gap:18px;background:#F6F9FC;border:1px solid #D9E1EA;border-left:4px solid #C9A227;border-radius:8px;padding:14px;break-inside:avoid}
+.foto{flex:none;width:92px;height:115px;border:2px solid #C9A227;border-radius:6px;overflow:hidden;background:#EAF0F7}
+.foto img{width:100%;height:100%;object-fit:cover;display:block}
+.foto-kosong{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#0B1F3A}
+.foto-kosong span{font-size:30px;font-weight:bold}
+.foto-kosong small{color:#5B6B7E}
+.kepala-isi{flex:1;min-width:0}
+.nama{font-size:15pt;font-weight:bold;color:#0B1F3A;line-height:1.25}
+.badge-baris{margin:6px 0 10px}
+.badge{display:inline-block;background:#0B1F3A;color:#fff;border-radius:999px;padding:2px 10px;font-size:8.5pt;font-weight:bold;margin-right:6px}
+.keterangan{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px}
+.ket-label{font-size:7.5pt;font-weight:bold;letter-spacing:.06em;text-transform:uppercase;color:#5B6B7E}
+.ket-nilai{font-size:10pt}
+section{margin-top:16px}
+h3{color:#0B1F3A;font-size:11.5pt;margin:0 0 8px;padding-left:10px;border-left:4px solid #C9A227;break-after:avoid}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+table.kv td{border:1px solid #D9E1EA;padding:5px 9px;vertical-align:top}
+table.kv td.label{width:168px;color:#5B6B7E;background:#fff}
+table.kv tbody tr:nth-child(even) td{background:#F6F9FC}
+table.kv tbody tr:nth-child(even) td.label{background:#F6F9FC}
+table.data th{background:#0B1F3A;color:#fff;border:1px solid #0B1F3A;padding:5px 7px;text-align:left;font-size:9.5pt}
+table.data td{border:1px solid #D9E1EA;padding:5px 7px;vertical-align:top;font-size:9.5pt;overflow-wrap:break-word}
+table.data tbody tr:nth-child(even) td{background:#F6F9FC}
+thead{display:table-header-group}
+tr{break-inside:avoid}
+.catatan-awal{color:#5B6B7E;font-size:9.5pt;margin:0 0 6px}
+.kosong{color:#5B6B7E;margin:0}
+.catatan-kaki{border-top:1.5px solid #C9A227;margin-top:18px;padding-top:8px;color:#5B6B7E;font-size:9pt}
+.kaki{display:flex;justify-content:space-between;border-top:1px solid #D9E1EA;margin-top:14px;padding-top:6px;color:#5B6B7E;font-size:8.5pt}
+@media print{body{margin:0}.kepala,.badge,table.data th{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style></head><body>
+${kop}
+<h2 class="judul">LAPORAN KLIEN</h2>
+${kepalaHTML}
+${model.bagian.map(bagianHTML).join('\n')}
+<p class="catatan-kaki">${escHtml(model.catatanKaki)}</p>
+<div class="kaki"><span>${escHtml(model.kaki.kiri)}</span></div>
+</body></html>`;
+}
+app.get('/api/klien/:id/laporan-klien', requireAuth, async (req, res) => {
+  const k = getKlienFor(req.user, req.params.id);
+  if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
+  if (k === 'forbidden') return res.status(403).json({ error: 'Klien ini bukan beban kasus Anda / bukan seksi Anda' });
+  res.set('Cache-Control', 'no-store');
+  const model = laporanKlienModelV298(k, req.user);
+  if (req.query.unduh || String(req.query.format || '') === 'pdf') {
+    try {
+      if (model.kepala.foto) {
+        model.kepala.foto = await asesmenFotoPdfV272(model.kepala.foto);
+      }
+      const pdf = await pdfLaporanKlienV298.buatPdfLaporanKlienV298(model);
+      res.type('application/pdf')
+        .set('Content-Disposition',
+          `attachment; filename="laporan-klien-${String(noRegTampilServer(k) || k.id).replace(/[^A-Za-z0-9._-]+/g, '-')}.pdf"`)
+        .set('Content-Length', String(pdf.length));
+      return res.send(pdf);
+    } catch (e) {
+      if (e && e.kode === 'PDF_TIDAK_TERSEDIA') {
+        return res.status(503).json({ error: 'Unduhan PDF belum tersedia di perangkat ini. '
+          + 'Gunakan tombol Cetak, lalu pilih Simpan sebagai PDF.' });
+      }
+      console.error('PDF laporan klien gagal:', e && e.message);
+      return res.status(500).json({ error: 'Dokumen PDF gagal dibuat. '
+        + 'Gunakan tombol Cetak, lalu pilih Simpan sebagai PDF.' });
+    }
+  }
+  res.type('html');
+  return res.send(laporanKlienHTMLV298(model));
+});
+
 // ---------- v1.59 — Foto Klien + Riwayat Nomor HP (endpoint) ----------
 const uploadFotoKlien = multer({
   storage: multer.diskStorage({
@@ -15180,7 +15573,7 @@ app.get('/api/sidang/:id/rekap-absensi-pk', requireAuth, (req, res) => {
   .ttd{max-width:180px;max-height:80px}.muted{color:#555}
   @page{size:A4 landscape;margin:14mm 12mm}
   tr{break-inside:avoid}thead{display:table-header-group}
-  @media print{body{margin:0;max-width:none;padding:0}.noprint{display:none!important}}</style></head><body${model.rapatV284 ? ' class="rapat-rri"' : ''}>
+  @media print{body{margin:0;max-width:none;padding:0}.noprint{display:none!important}}</style></head><body>
   <h1>${escHtml(INSTANSI.nama_panjang.toUpperCase())}</h1>
   <p class="sub">${escHtml(INSTANSI.alamat_kop || INSTANSI.alamat_surat_tugas || '')}${INSTANSI.telepon ? ' • Telepon ' + escHtml(INSTANSI.telepon) : ''}</p><hr>
   <h2>REKAP ABSENSI PESERTA SIDANG TPP</h2>
@@ -15688,7 +16081,7 @@ app.get('/api/sidang/:id/laporan', requireAuth, (req, res) => {
   .ttd{display:flex;justify-content:flex-end;margin-top:48px;text-align:center;font-size:14px}
   .muted{color:#555;font-size:12px}@page{size:A4;margin:14mm 12mm}
   tr{break-inside:avoid}thead{display:table-header-group}
-  @media print{body{margin:0;max-width:none;padding:0}.noprint{display:none!important}}</style></head><body${model.rapatV284 ? ' class="rapat-rri"' : ''}>
+  @media print{body{margin:0;max-width:none;padding:0}.noprint{display:none!important}}</style></head><body>
   <h1>${escHtml(INSTANSI.nama_panjang.toUpperCase())}</h1>
   <p class="sub">${escHtml(INSTANSI.alamat_kop || INSTANSI.alamat_surat_tugas || '')}${INSTANSI.telepon ? ' • Telepon ' + escHtml(INSTANSI.telepon) : ''}</p><hr>
   <h2>${judul}</h2>
@@ -21381,7 +21774,7 @@ table.spd th,table.spd td{border:1px solid #111;padding:8px;vertical-align:top;t
 .noprint{text-align:center;margin:18px}
 @page{size:A4;margin:14mm 12mm}
 @media print{body{background:#fff}.halaman{box-shadow:none;margin:0;padding:0;max-width:none;page-break-after:always}.halaman:last-of-type{page-break-after:auto}.noprint{display:none!important}}
-</style></head><body${model.rapatV284 ? ' class="rapat-rri"' : ''}>
+</style></head><body>
 <p class="noprint"><button onclick="window.print()" style="padding:10px 22px;font-size:15px;cursor:pointer">🖨 Cetak Sprint</button></p>
 ${halaman(untukWbp)}
 ${halaman(untukPenjamin)}
@@ -24508,7 +24901,7 @@ app.get('/api/surat-tugas/:id/cetak', requireAuth, (req, res) => {
   const lit = a.litmas_id ? db.prepare('SELECT * FROM litmas WHERE id=?').get(a.litmas_id) : null;
   const tglTerbit = new Date((st.tgl_terbit || hariIniLocal()) + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
   res.type('html').send(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Surat Tugas ${escHtml(st.nomor)}</title>
-  <style>body{font-family:Georgia,serif;max-width:720px;margin:32px auto;padding:0 24px;color:#111}h1{font-size:15px;text-align:center;margin:0}h2{font-size:17px;text-align:center;margin:6px 0 2px}.sub{text-align:center;font-size:13px}.draft{display:inline-block;border:2px solid #b00;color:#b00;padding:2px 10px;font-weight:bold;letter-spacing:2px;margin:10px auto}table{width:100%;border-collapse:collapse;margin:16px 0}td{padding:6px 8px;vertical-align:top;font-size:14px}td:first-child{width:170px}.ttd{display:flex;justify-content:space-between;margin-top:56px;text-align:center;font-size:14px}.muted{color:#555;font-size:12px}@page{size:A4;margin:14mm 12mm}h1{color:#0B1F3A}hr{border:0;border-top:2px solid #C9A227}table{font-variant-numeric:tabular-nums}tr{break-inside:avoid}@media print{body{margin:0;max-width:none;padding:0}.noprint{display:none!important}}</style></head><body${model.rapatV284 ? ' class="rapat-rri"' : ''}>
+  <style>body{font-family:Georgia,serif;max-width:720px;margin:32px auto;padding:0 24px;color:#111}h1{font-size:15px;text-align:center;margin:0}h2{font-size:17px;text-align:center;margin:6px 0 2px}.sub{text-align:center;font-size:13px}.draft{display:inline-block;border:2px solid #b00;color:#b00;padding:2px 10px;font-weight:bold;letter-spacing:2px;margin:10px auto}table{width:100%;border-collapse:collapse;margin:16px 0}td{padding:6px 8px;vertical-align:top;font-size:14px}td:first-child{width:170px}.ttd{display:flex;justify-content:space-between;margin-top:56px;text-align:center;font-size:14px}.muted{color:#555;font-size:12px}@page{size:A4;margin:14mm 12mm}h1{color:#0B1F3A}hr{border:0;border-top:2px solid #C9A227}table{font-variant-numeric:tabular-nums}tr{break-inside:avoid}@media print{body{margin:0;max-width:none;padding:0}.noprint{display:none!important}}</style></head><body>
   <h1>${escHtml(INSTANSI.nama_panjang.toUpperCase())}</h1>
   <p class="sub">${escHtml(INSTANSI.alamat_surat_tugas)} • Direktorat Jenderal Pemasyarakatan</p><hr>
   <div style="text-align:center"><span class="draft">DRAFT — TEMPLATE RESMI MENYUSUL</span></div>
@@ -26140,7 +26533,7 @@ app.get('/api/klien/:id/dokumen-pembimbingan', requireAuth, (req, res) => {
   p{font-size:13px}.muted{color:#555;font-size:12px}
   @page{size:A4;margin:14mm 12mm}
   tr{break-inside:avoid}thead{display:table-header-group}
-  @media print{body{margin:0;max-width:none;padding:0}.noprint{display:none!important}}</style></head><body${model.rapatV284 ? ' class="rapat-rri"' : ''}>
+  @media print{body{margin:0;max-width:none;padding:0}.noprint{display:none!important}}</style></head><body>
   <h1>${escHtml(INSTANSI.nama_panjang.toUpperCase())}</h1>
   <p class="sub">${escHtml(INSTANSI.alamat_kop || INSTANSI.alamat_surat_tugas || '')}${INSTANSI.telepon ? ' • Telepon ' + escHtml(INSTANSI.telepon) : ''}</p><hr>
   <h2>${judul}</h2>

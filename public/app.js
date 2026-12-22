@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.97';
+const APP_VERSION = 'v2.98';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -825,7 +825,7 @@ async function bukaPreviewFile(url, judul, namaCadangan, opsi) {
       body.innerHTML = meta + `<iframe class="preview-file-frame" id="previewFileFrame" src="${sesi.blobUrl}" title="Pratinjau ${esc(judul || 'file')}"></iframe>`;
     } else if (jenis === 'html') {
       body.innerHTML = meta + (opsi.unduhUrl
-        ? '<p class="muted small" style="margin:0 0 10px">Pratinjau dokumen A4 — isinya mengikuti asesmen terakhir dan masih bisa diubah. PDF dibuat saat itu juga saat diunduh dan tidak disimpan di server.</p>' : '')
+        ? '<p class="muted small" style="margin:0 0 10px">Pratinjau dokumen A4 — isinya mengikuti data terakhir. PDF dibuat saat itu juga saat diunduh dan tidak disimpan di server.</p>' : '')
         + `<iframe class="preview-file-frame" id="previewFileFrame" sandbox="allow-scripts allow-modals" src="${sesi.blobUrl}" title="Pratinjau ${esc(judul || 'file')}"></iframe>`;
     } else {
       body.innerHTML = meta + `<div class="preview-file-keterangan"><p><b>Pratinjau tidak tersedia untuk format ${esc(labelFormatV184(r.headers.get('content-type') || blob.type, nama))}.</b></p><p class="muted">File tetap bisa diunduh — klik tombol <b>Download</b> di bawah ini.</p></div>`;
@@ -6130,7 +6130,10 @@ function cetakDokumenHTML(html, judul) {
   // v1.57 (verifier) — kepanjangan resmi MONALISA di semua cetak:
   // satu baris kaki generik di sini (semua jalur cetak lewat fungsi
   // ini), bukan hanya dokumen cetakV16.
-  root.innerHTML = `<div class="print-doc">${html}<p class="muted small">Dicetak dari MONALISA (Monitoring Evaluasi Kinerja Pelayanan Publik ${esc(INST.nama_singkat)}) • ${new Date().toLocaleDateString('id-ID')} — dokumen ini rekap administratif; keputusan hukum tetap diputuskan pejabat berwenang.</p></div>`;
+  // v2.98 — catatan kaki generik hanya bila dokumennya belum
+  // punya catatan seisi (dulu dobel dua paragraf sama).
+  const sudahAdaCatatan = /rekap administratif|Dicetak dari MONALISA/.test(String(html));
+  root.innerHTML = `<div class="print-doc">${html}${sudahAdaCatatan ? '' : `<p class="muted small">Dicetak dari MONALISA (Monitoring Evaluasi Kinerja Pelayanan Publik ${esc(INST.nama_singkat)}) • ${new Date().toLocaleDateString('id-ID')} — dokumen ini rekap administratif; keputusan hukum tetap diputuskan pejabat berwenang.</p>`}</div>`;
   document.body.classList.add('print-doc-mode');
   if (judul) { CETAK_JUDUL_ASLI = document.title; document.title = judul; }
   let timerBersih = null;
@@ -6200,80 +6203,19 @@ async function simpanUbahPerkara(kid) {
   } catch (e) { toast(e.message, 'err'); }
 }
 
+// v2.98 — Cetak Laporan Klien rapi A4 (Fayhsa 22 Des 2026
+// 21:55 WIB: "Kita rapihin ini yuk"): tidak lagi dialog cetak
+// peramban yang membawa kepala/kaki bawaan (judul + URL
+// profil, "1 of 2", tanggal/jam). Pratinjau HTML A4 berkop
+// logo Kemenimipas asli dari server dulu, tombol Cetak +
+// Unduh PDF sungguhan sesaat di memori (pola asesmen v2.72),
+// satu model dokumen di server.
 function cetakLaporanKlien() {
   const k = CUR_KLIEN; if (!k) return;
-  const penLitmas = penjaminProfilDari(k);
-  const pen = penLitmas || k;
-  // v1.42 — kelurahan/kecamatan dari penjamin aktif (tabel penjamin);
-  // alamat utuh tahap Litmas di bawah tetap tampil apa adanya.
-  const penAktif = penjaminAktifProfil(k);
-  const keaktifan = k.keaktifan === 'aktif' ? 'Aktif Bimbingan' : k.keaktifan === 'belum_aktif' ? 'Belum Aktif Bimbingan' : k.keaktifan === 'litmas_saja' ? 'Litmas Saja' : 'Berakhir — Arsip';
-  const baris = (label, nilai) => (nilai === null || nilai === undefined || String(nilai).replace(/<[^>]+>/g, '').trim() === '' || String(nilai).trim() === '-')
-    ? '' : `<tr><td>${label}</td><td>${nilai}</td></tr>`; // v1.96 cetak clean: baris kosong tidak dicetak
-  const litmasRows = (k.litmas || []).map(l => { const jl = jenisLitmasByKode(l.jenis_litmas); return `<tr><td>${esc(l.no_permintaan || '-')}${l.no_registrasi_litmas ? `<br>No. Reg Litmas: ${esc(l.no_registrasi_litmas)}` : ''}</td><td>${esc(jl ? jl.nama : (l.jenis_litmas || '-'))}</td><td>${esc(l.pemohon || '-')}</td><td>${fmtTgl(l.tgl_permintaan)}</td><td>${fmtTgl(l.deadline)}</td><td>${esc(l.status_tampilan || l.status || '-')}</td><td>${esc(l.rekomendasi || '—')}</td></tr>`; }).join('');
-  const jadwalRows = (k.jadwal || []).map(j => `<tr><td>${esc(jenisJadwalLabel(j.jenis))}</td><td>${fmtTgl(j.tanggal)}</td><td>${esc(j.status || '-')}</td><td>${esc(j.keterangan || '-')}</td></tr>`).join('');
-  cetakDokumenHTML(`
-  <p class="print-kop"><b>${esc(INST.nama_panjang.toUpperCase())}</b></p>
-  <div class="print-klien-kepala">${fotoKlienCetakHTML(k)}<div class="print-klien-judul">
-  <h2>Laporan Klien — ${esc(k.nama)}</h2>
-  <p class="muted">Nomor Registrasi <b>${esc(noRegTampil(k))}</b> • ${esc(keaktifan)} • Dicetak ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
-  </div></div>
-  <h3>Identitas</h3>
-  <table class="print-table"><tbody>
-    ${baris('Nama', `<b>${esc(k.nama)}</b>`)}
-    ${baris('NIK', esc(k.nik || '-'))}
-    ${baris('Tempat / Tanggal Lahir', `${esc(k.tempat_lahir || '-')} / ${fmtTgl(k.tgl_lahir)}`)}
-    ${baris('Jenis Kelamin', k.jenis_kelamin === 'P' ? 'Perempuan' : 'Laki-laki')}
-    ${baris('Agama', esc(k.agama || '-'))}
-    ${baris('Pekerjaan', esc(k.pekerjaan || '-'))}
-    ${baris('Pendidikan Terakhir', esc(k.pendidikan_terakhir || '-'))}
-    ${baris('Alamat', esc(k.alamat || '-'))}
-    ${baris('No. Telepon', esc(k.no_hp || '-'))}
-  </tbody></table>
-  ${k.keaktifan === 'aktif' ? `<h3>Program &amp; Pembimbingan</h3>
-  <table class="print-table"><tbody>
-    ${baris('Program', esc(programLabel(k.jenis_program)))}
-    ${baris('Periode Pembimbingan', `${fmtTgl(k.tgl_mulai)} s.d. ${fmtTgl(k.tgl_akhir)}`)}
-    ${baris('Pembimbing Kemasyarakatan', esc(k.pk_nama || '-'))}
-    ${baris('Risiko', esc(k.asesmen_risiko || 'Belum dinilai'))}
-  </tbody></table>` : `<h3>Pembimbing Kemasyarakatan</h3>
-  <table class="print-table"><tbody>
-    ${baris('Pembimbing Kemasyarakatan', esc(k.pk_nama || '-'))}
-    ${baris('Risiko', esc(k.asesmen_risiko || 'Belum dinilai'))}
-  </tbody></table>`}
-  <h3>Perkara</h3>
-  <table class="print-table"><tbody>
-    ${baris('Pasal & Tindak Pidana', esc([k.tindak_nama, k.pasal ? 'Pasal ' + k.pasal : '', k.uu].filter(Boolean).join(' — ') || '-'))}
-    ${baris('Lama Pidana', esc(k.lama_pidana || '-'))}
-    ${baris('Instansi Penahan', esc(k.instansi_penahan || '-'))}
-    ${k.no_register_lapas_rutan ? baris('No Register Lapas/Rutan', esc(k.no_register_lapas_rutan)) : ''}
-    ${k.perkara_utama ? baris('Perkara Utama', esc(k.perkara_utama)) : ''}
-    ${k.vonis ? baris('Vonis Pidana', esc(k.vonis)) : ''}
-    ${k.denda ? baris('Denda', esc(k.denda) + (k.subsider_pidana ? ' • subsider ' + esc(k.subsider_pidana) : '')) : (k.subsider_pidana ? baris('Subsider Pidana', esc(k.subsider_pidana)) : '')}
-    ${k.uang_pengganti ? baris('Uang Pengganti', esc(k.uang_pengganti) + (k.subsider_uang_pengganti ? ' • subsider ' + esc(k.subsider_uang_pengganti) : '')) : (k.subsider_uang_pengganti ? baris('Subsider Uang Pengganti', esc(k.subsider_uang_pengganti)) : '')}
-    ${k.status_perkara_tambahan ? baris('Status Perkara Tambahan', esc(k.status_perkara_tambahan)) : ''}
-    ${(k.perkara_tambahan_1 || k.no_putusan_tambahan_1 || k.tgl_putusan_tambahan_1 || k.vonis_tambahan_1 || k.denda_tambahan_1 || k.subsider_tambahan_1 || k.uang_pengganti_tambahan_1 || k.subsider_uang_pengganti_tambahan_1) ? baris('Perkara Tambahan 1', esc([k.perkara_tambahan_1, k.no_putusan_tambahan_1 ? 'putusan ' + k.no_putusan_tambahan_1 : '', k.tgl_putusan_tambahan_1 ? fmtTgl(k.tgl_putusan_tambahan_1) : '', k.vonis_tambahan_1 ? 'vonis ' + k.vonis_tambahan_1 : '', k.denda_tambahan_1 ? 'denda ' + k.denda_tambahan_1 : '', k.subsider_tambahan_1 ? 'subsider ' + k.subsider_tambahan_1 : '', k.uang_pengganti_tambahan_1 ? 'uang pengganti ' + k.uang_pengganti_tambahan_1 : '', k.subsider_uang_pengganti_tambahan_1 ? 'subsider UP ' + k.subsider_uang_pengganti_tambahan_1 : ''].filter(Boolean).join(' • '))) : ''}
-    ${(k.perkara_tambahan_2 || k.no_putusan_tambahan_2 || k.tgl_putusan_tambahan_2 || k.vonis_tambahan_2 || k.denda_tambahan_2 || k.subsider_tambahan_2 || k.uang_pengganti_tambahan_2 || k.subsider_uang_pengganti_tambahan_2) ? baris('Perkara Tambahan 2', esc([k.perkara_tambahan_2, k.no_putusan_tambahan_2 ? 'putusan ' + k.no_putusan_tambahan_2 : '', k.tgl_putusan_tambahan_2 ? fmtTgl(k.tgl_putusan_tambahan_2) : '', k.vonis_tambahan_2 ? 'vonis ' + k.vonis_tambahan_2 : '', k.denda_tambahan_2 ? 'denda ' + k.denda_tambahan_2 : '', k.subsider_tambahan_2 ? 'subsider ' + k.subsider_tambahan_2 : '', k.uang_pengganti_tambahan_2 ? 'uang pengganti ' + k.uang_pengganti_tambahan_2 : '', k.subsider_uang_pengganti_tambahan_2 ? 'subsider UP ' + k.subsider_uang_pengganti_tambahan_2 : ''].filter(Boolean).join(' • '))) : ''}
-  </tbody></table>
-  <h3>Penjamin</h3>
-  ${penjaminLitmasKosong(pen) && !(penAktif && (penAktif.kelurahan || penAktif.kecamatan)) ? '<p class="muted">Belum ada data penjamin tercatat.</p>' : `<table class="print-table"><tbody>
-    ${baris('Nama', esc(pen.penjamin_nama || '-'))}
-    ${pen.penjamin_hubungan ? baris('Hubungan', esc(pen.penjamin_hubungan)) : ''}
-    ${baris('No KTP', esc(pen.penjamin_ktp || '-'))}
-    ${baris('No KK', esc(pen.penjamin_kk || '-'))}
-    ${baris('Alamat', esc(pen.penjamin_alamat || '-'))}
-    ${penAktif && penAktif.kelurahan ? baris('Kelurahan', esc(penAktif.kelurahan)) : ''}
-    ${penAktif && penAktif.kecamatan ? baris('Kecamatan', esc(penAktif.kecamatan)) : ''}
-    ${pen.penjamin_tempat_tgl_lahir ? baris('Tempat, Tanggal Lahir', esc(pen.penjamin_tempat_tgl_lahir)) : ''}
-    ${baris('No HP Penjamin', esc(pen.penjamin_telp || pen.penjamin_hp || 'Belum ada nomor'))}
-    ${pen.penjamin_pernyataan ? baris('Pernyataan Penjamin', 'Sudah diterima') : ''}
-  </tbody></table>`}
-  <h3>Litmas — Penelitian Kemasyarakatan (${(k.litmas || []).length})</h3>
-  ${litmasRows ? `<table class="print-table"><thead><tr><th>No. Permintaan</th><th>Jenis</th><th>Pemohon</th><th>Permintaan</th><th>Tenggat</th><th>Status</th><th>Rekomendasi</th></tr></thead><tbody>${litmasRows}</tbody></table>` : '<p class="muted">Belum ada Litmas.</p>'}
-  <h3>Jadwal — Wajib Lapor / Kunjungan Rumah / Konseling (${(k.jadwal || []).length})</h3>
-  ${jadwalRows ? `<table class="print-table"><thead><tr><th>Jenis</th><th>Tanggal</th><th>Status</th><th>Keterangan</th></tr></thead><tbody>${jadwalRows}</tbody></table>` : '<p class="muted">Belum ada jadwal.</p>'}
-  <p class="muted small">Dokumen ini rekap administratif; penilaian Litmas dibuat Pembimbing Kemasyarakatan dan keputusan hukum tetap diputuskan pejabat berwenang.</p>`,
-  'Laporan Klien — ' + k.nama);
+  const url = '/api/klien/' + k.id + '/laporan-klien';
+  bukaPreviewFile(url, 'Laporan Klien — ' + (k.nama || ''),
+    'laporan-klien-' + String(noRegTampil(k) || k.id).replace(/[^A-Za-z0-9._-]+/g, '-') + '.pdf',
+    { unduhUrl: url + '?format=pdf', cetak: true });
 }
 
 // v1.24 — changeStatus() DIHAPUS bersama dropdown "Ubah status klien":

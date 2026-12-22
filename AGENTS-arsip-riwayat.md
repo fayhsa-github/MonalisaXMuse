@@ -9221,3 +9221,61 @@ data/API/hak akses/login tidak berubah. Uji test-v297
 samaran: bayangan logo lebih terang dari gradasi polos di
 latar atas kepala, wajah tengah tetap utuh, sandbox
 v2.97 + kedua endpoint pratinjau 401 tanpa login).
+
+## Definisi v2.98
+
+Cetak Laporan Klien Profil 360 dirapikan jadi dokumen A4
+professional (Fayhsa 22 Des 2026 21:55 WIB: "Kita rapihin
+ini yuk" + PDF hasil cetak tombol Cetak Laporan Klien Ini;
+screenshot/PDF-nya ground truth). Cacat cetakan lama dialog
+peramban: kepala/kaki bawaan peramban ikut tercetak (judul
++ URL profil aplikasi di atas, "1 of 2" + tanggal/jam di
+bawah — alamat aplikasi tersebar di cetakan), kop hanya
+teks tanpa logo Kemenimipas asli/garis kop, foto kecil
+berlabel, lebar kolom label tabel tidak konsisten antar
+bagian, judul Litmas tertinggal di kaki halaman 1 sedang
+tabelnya di halaman 2, tabel Litmas/Jadwal sempit
+patah-patah, keterangan jadwal turunan berulang panjang
+tiap baris, catatan kaki dobel dua paragraf seisi, "Pasal
+No." menggantung bila nomor pasal kosong. Sekarang pola
+dokumen asesmen v2.72: tombol Cetak Laporan Klien Ini
+membuka pratinjau HTML A4 dari SATU model dokumen server
+(laporanKlienModelV298) berkop resmi logo Kemenimipas asli
++ garis kop navy-emas, kepala foto klien menonjol (hasil
+background gradasi + stamp bila ada; belum ada foto =
+placeholder inisial) + nama + badge status/risiko + grid
+keterangan kunci No Registrasi/Kategori/PK Penanggung
+Jawab/Layanan Berjalan seperti kepala Profil 360, info
+tidak dobel dengan isi (Identitas tanpa Nama, Program
+hanya periode); bagian Identitas/Program & Pembimbingan/
+Perkara/Penjamin judul beraksen emas, tabel label-nilai
+satu lebar label konsisten 168px/pt, baris kosong tidak
+dicetak, "Pasal No." dibersihkan tampil apa adanya;
+tabel Litmas/Jadwal kolom lega berasio tetap, keterangan
+turunan diringkas sekali sebagai catatan awal bagian
+(per baris tinggal keterangan khususnya, mis. geseran hari
+libur), judul bagian tidak yatim (pindah bersama isi
+pertamanya), catatan kaki SATU saja, kaki halaman buatan
+aplikasi (Dicetak dari MONALISA + tanggal, Halaman X dari
+Y) tanpa URL/kepala peramban. Unduh PDF = PDF sungguhan
+dibuat lokal sesaat di memori (lib/pdf-laporan-klien-
+v298.js PDFKit pola v2.72, tidak disimpan, data klien
+tidak ke layanan luar); pdfkit belum terpasang = 503 jujur
++ arahkan Cetak. Hak akses sama persis membuka Profil 360
+(getKlienFor, PK hanya caseload-nya), data/API/aturan
+bisnis tidak berubah, dokumen asesmen paten tidak
+disentuh. Sapuan cetak sejenis: catatan kaki generik
+cetakDokumenHTML tidak lagi dobel bila dokumennya sudah
+punya catatan seisi, CSS print label dua kolom konsisten
++ judul tidak yatim; sisa interpolasi model.rapatV284 yang
+nyasar di lima template cetak server non-asesmen (Rekap
+Absensi + Laporan Sidang TPP, sprint, surat tugas, dokumen
+pembimbingan orientasi/kartu — endpoint-nya ReferenceError)
+dihapus, yang sah hanya dokumen asesmen. Temuan belum
+diubah: unduhan Laporan/Rekap Sidang TPP dan Dokumen
+Orientasi/Kartu Pembimbingan masih berkas HTML (pratinjau +
+cetak peramban jalan lagi sesudah perbaikan di atas, belum
+PDF sungguhan pola v2.72). Uji test-v298 (model/PDF data
+samaran: kop logo, kepala, label konsisten, judul tidak
+yatim, catatan sekali, tanpa URL, sandbox hak akses
+Admin/PK caseload/PK lain 403/tanpa login 401).
