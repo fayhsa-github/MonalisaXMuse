@@ -9360,3 +9360,94 @@ login/loading utuh, label Pendampingan nol anak-saja di
 permukaan, sandbox assign pendampingan klien Dewasa +
 Anak existing utuh + filter kategori + statistik per
 kategori).
+
+## Definisi v3.01
+
+Keputusan Fayhsa 22 Des 2026 malam (23:16 WIB, "kepala aja
+deh"): Kepala Bapas bisa mereset verifikasi 2 langkah akun
+Admin TU yang terkunci (HP authenticator rusak + kode
+cadangan habis), supaya Admin TU tidak terkunci permanen
+karena tidak ada Admin lain yang bisa meresetnya. Cakupan
+dipilih paling sempit yang menyelesaikan masalah: Kepala
+HANYA akun Admin TU (user lain tetap direset Admin TU
+seperti v2.79), tombol Reset 2FA di Manajemen User Kepala
+hanya muncul di baris Admin TU ber-2FA aktif, dan Kepala
+tidak ikut bisa tambah/ubah user, reset password, peran
+tambahan, atau hak akses (gerbang requireAdminTuSaja tetap,
+matriks users ubah tetap Admin TU; pengecualian lantai hanya
+endpoint POST /api/users/:id/reset-2fa). Reset diri sendiri
+lewat jalur ini ditolak untuk semua peran — sesi yang dicuri
+tidak boleh mematikan 2FA pemiliknya; matikan sendiri tetap
+Profil Saya wajib password + kode, Admin TU terkunci
+direset Kepala, Kepala terkunci direset Admin TU. Audit
+tercatat pelaku + target tanpa rahasia/kode. Profil Saya
+Admin TU yang kode cadangannya habis kini diarahkan minta
+Kepala Bapas. Uji test-v301 bagian (f): Kepala reset Admin
+TU berhasil + login password saja, Kepala reset PK/diri
+sendiri 403 baris utuh, PK 403, kelola user lain oleh Kepala
+semua 403, Admin TU reset user lain tetap jalan, Admin TU
+reset diri sendiri 403, audit pelaku Kepala + Admin tanpa
+rahasia.
+
+Keputusan Fayhsa 22 Des 2026 malam (23:00 WIB): registrasi
+klien LAMA dengan penjamin LAMA yang belum di-assign layanan
+dan belum ditunjuk PK-nya "mending gak usah disimpan" —
+kecuali klien BARU dan penjamin BARU. Janji asisten yang
+dibangun persis: wizard klien lama + penjamin lama baru
+menulis registrasi saat Assign Layanan + Penunjukan PK
+selesai; wizard klien baru/penjamin baru tetap menyimpan per
+tab seperti sebelumnya (data baru jangan hilang, antrean bisa
+dilanjutkan). Sebelumnya memilih klien lama di tab Data
+Klien langsung melahirkan baris registrasi/antrean dan
+memilih penjamin lama langsung mengaktifkannya di server,
+jadi wizard yang ditinggal meninggalkan antrean hantu dan
+mengubah penjamin aktif klien lama. Sekarang (public/app.js):
+keadaan tunda-simpan regWizTundaSimpan (wizard baru, klien
+existing dipilih, belum ada baris registrasi, bukan mode
+Ubah/lanjutkan) — memilih klien lama (termasuk beralih dari
+NIK duplikat), memilih penjamin lama ("Pakai penjamin ini"),
+dan melewati penjamin beralasan hanya dicatat lokal di REGW;
+judul wizard "(belum tersimpan)", pemberitahuan di tab Data
+Klien/Penjamin/Assign, tombol "Assign saja" disembunyikan di
+jalur ini (layanan berikutnya lewat Registrasi Baru sesudah
+selesai). Penulisan sekali jalan atomik saat tombol Assign
+Layanan + Penunjukan PK & Selesaikan: validasi penyerahan
+lokal, unggah dokumen usulan wajib (satu pintu existing),
+lalu POST /api/registrasi/wizard-atomik satu transaksi
+(registrasi + ikatan klien lama + penjamin lama terpilih
+diaktifkan / alasan lewati + Assign Layanan + Penunjukan PK
++ SELESAI, kunci idempoten sesi wizard); gagal di tengah
+rollback penuh. Server (server.js): gerbang wizard-atomik
+menolak kiriman klien lama + penjamin lama yang tidak
+lengkap (tanpa layanan + penunjukan) dengan arahan, dan
+penyerahan berkas (jenis_penyerahan/lokasi_serah_terima)
+ikut tertulis dalam transaksi yang sama dengan validasi +
+tempat simpan sama seperti PUT registrasi (field klien +
+wajib sidik jari turunan), karena jalur tunda tidak melewati
+PUT itu. Pengecualian data baru: klien baru tetap tersimpan
+per tab (urutan dibalik — klien lahir dulu, baru baris
+registrasi antrean terikat padanya — supaya NIK duplikat 409
+tidak meninggalkan baris registrasi kosong; klik ganda
+dijaga, antrean yang belum lahir karena koneksi putus
+dilengkapi saat lanjut); penjamin baru untuk klien lama
+ditulis dulu lalu baris registrasi menyusul, jadi penjamin
+yang ditolak validasi tidak meninggalkan antrean kosong dan
+penjamin yang tersimpan langsung masuk antrean yang bisa
+dilanjutkan. Validasi existing tetap ditegakkan server
+(dokumen usulan wajib, dasar hukum, Litmas berjalan, satu
+penjamin aktif); peran tetap hanya Bagian Registrasi/Kasubsi
+Registrasi + Admin TU yang input (requireRegistrasi di semua
+pintu, PK ditolak server). Registrasi/antrean lama yang
+sudah ada di database tidak dihapus/diubah massal; antrean
+Registrasi, pencarian Daftar Klien (v2.80), Monitoring, dan
+hitungan Beranda membaca baris yang sama seperti sebelumnya
+— tidak ada antrean hantu baru dari wizard yang ditinggal
+dan tidak ada pintu simpan kedua (registrasi B1 dari
+Pengiriman Srikandi adalah registrasi klien aktif yang
+disengaja, bukan wizard, tidak disentuh).
+Uji test-v301 (statik jalur tunda tanpa penulisan di tab
+Data Klien/Penjamin, sandbox: wizard lama+lama parsial
+ditolak server nol baris + data lama utuh, penyelesaian
+atomik sekali jalan + idempoten + dokumen usulan wajib
+rollback, klien baru dan penjamin baru tetap tersimpan/
+antrean, PK ditolak 403).

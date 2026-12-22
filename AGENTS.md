@@ -66,7 +66,9 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
 6. **PK hanya melihat caseload miliknya** (saring di server,
    bukan cuma layar). Hanya ADMIN_TU mengubah matriks Hak Akses.
    Kepala baca-saja (termasuk kelola user), kecuali hak
-   pengakhiran lama yang dipertahankan apa adanya.
+   pengakhiran lama yang dipertahankan apa adanya dan
+   mereset verifikasi 2 langkah akun Admin TU yang terkunci
+   (v3.01, hanya itu).
 7. **Jangan bocorkan detail internal lewat tampilan.** Teks
    terlihat pengguna tidak menyebut stack, versi library/server,
    path, error teknis mentah, atau info infrastruktur. Error ke
@@ -174,6 +176,20 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
 - Registrasi hanya lewat Wizard Registrasi (Data Klien →
   Penjamin → Assign Layanan berisi field perkara/program +
   dokumen usulan + Penunjukan PK dalam langkah yang sama).
+  Klien lama + penjamin lama yang belum di-assign layanan dan
+  belum ditunjuk PK tidak disimpan (v3.01, Fayhsa 22 Des 2026
+  malam: "mending gak usah disimpan"): memilih klien lama,
+  memilih penjamin lama, dan melewati penjamin hanya dicatat
+  lokal di wizard; registrasi baru tertulis sekali jalan
+  atomik (wizard-atomik, gerbang server menolak kiriman
+  lama+lama parsial) saat Assign Layanan + Penunjukan PK
+  selesai, tanpa tombol Assign saja di jalur itu.
+  Meninggalkan wizard sebelum itu tidak meninggalkan antrean
+  dan tidak menyentuh data klien/penjamin lama. Klien baru /
+  penjamin baru tetap tersimpan per tab (antrean bisa
+  dilanjutkan); begitu data baru dibuat penundaan berakhir.
+  Registrasi/antrean lama yang sudah ada tidak dihapus/diubah
+  massal; mode Ubah/lanjutkan antrean existing seperti biasa.
   Menu Klien daftar biasa; menu Litmas hanya tampil. Penambahan
   Litmas hanya Registrasi (gerbang server); PK ditunjuk lalu
   Litmas muncul sebagai tugas di akunnya. PK tidak bisa menolak
@@ -502,9 +518,16 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   pun, 5 menit) lalu kode 6 digit/kode cadangan di kartu login
   yang sama; kode tidak bisa dipakai ulang (counter terakhir),
   5 kode salah = kunci 5 menit. Admin TU bisa reset 2FA
-  pengguna (Manajemen User, audit tanpa rahasia) — sesudahnya
-  login password saja + aktivasi ulang sendiri. Idle timeout
-  30 menit tetap.
+  pengguna lain (Manajemen User, audit tanpa rahasia) —
+  sesudahnya login password saja + aktivasi ulang sendiri.
+  Kepala Bapas bisa mereset 2FA KHUSUS akun Admin TU yang
+  terkunci (v3.01, Fayhsa: "kepala aja deh"; tombol hanya di
+  baris Admin TU ber-2FA aktif) tanpa ikut bisa mengelola
+  user/hak akses lain; user lain tetap direset Admin TU.
+  Reset 2FA diri sendiri lewat Manajemen User ditolak untuk
+  semua peran (matikan sendiri lewat Profil Saya wajib
+  password + kode; Admin TU terkunci direset Kepala, Kepala
+  terkunci direset Admin TU). Idle timeout 30 menit tetap.
 - Navigasi Back/Forward + alamat per menu, peran ditegakkan
   server, sesi idle 30 menit berakhir memaksa login ulang,
   cache tidak menyimpan data sensitif sesudah logout. Klik menu

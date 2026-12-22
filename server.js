@@ -365,7 +365,8 @@ app.use((req, res, next) => {
   if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)
     || !String(req.path || '').startsWith('/api/')
     || req.path === '/api/login' || req.path === '/api/logout'
-    || req.path === '/api/login/2fa' || req.path === '/api/login/2fa/batal') return next(); // v2.79 langkah kode diaudit eksplisit di handler
+    || req.path === '/api/login/2fa' || req.path === '/api/login/2fa/batal'
+    || /^\/api\/users\/\d+\/reset-2fa$/.test(req.path || '')) return next(); // v2.79 langkah kode + v3.01 reset 2FA diaudit eksplisit di handler (tidak dobel)
   let badanRespons = null;
   const jsonAsli = res.json.bind(res);
   res.json = (obj) => { badanRespons = obj; return jsonAsli(obj); };
@@ -1075,7 +1076,7 @@ const MODUL_HAK_AKSES = [
   { kode: 'alur', label: 'Alur Kasus', deskripsi: 'Alur otomatis satu usulan/layanan: registrasi → surat tugas → pelaksanaan → anev → sidang TPP → finalisasi → selesai', menu: null, cakupan: 'Lihat: daftar & detail alur + timeline. Buat/Ubah: bukti pelaksanaan & penjadwalan sidang — PK hanya untuk caseload-nya sendiri. Hapus: tidak dipakai.' },
   { kode: 'monitoring', label: 'Monitoring', deskripsi: 'Monitoring real-time pekerjaan PK: pipeline per tahap, beban per PK & alur yang butuh perhatian', menu: 'monitoring', cakupan: 'Lihat: tampil di menu. PK hanya melihat ringkasan caseload-nya sendiri. Tidak ada aksi tulis.' },
   { kode: 'referensi', label: 'Referensi', deskripsi: 'Master data dropdown: pasal, UPT/APH, pendidikan, pekerjaan, hubungan, kode Litmas', menu: 'referensi', cakupan: 'Lihat: pejabat dan Registrasi (baca-saja); PK tidak melihat menu ini — pilihan form tetap tersedia untuk semua user. Buat/Ubah/Hapus: hanya Admin TU.' }, // v1.63
-  { kode: 'users', label: 'Manajemen User', deskripsi: 'Akun pengguna, peran, seksi & status aktif', menu: 'users', cakupan: 'Lihat: Kepala dan Admin TU melihat daftar. Buat/Ubah/Hapus (tambah, ubah peran/seksi, reset password, aktif/nonaktif): hanya Admin TU — Kepala hanya melihat.' },
+  { kode: 'users', label: 'Manajemen User', deskripsi: 'Akun pengguna, peran, seksi & status aktif', menu: 'users', cakupan: 'Lihat: Kepala dan Admin TU melihat daftar. Buat/Ubah/Hapus (tambah, ubah peran/seksi, reset password, aktif/nonaktif): hanya Admin TU — Kepala hanya melihat, kecuali mereset verifikasi 2 langkah akun Admin TU yang terkunci (v3.01).' },
   { kode: 'hak-akses', label: 'Hak Akses', deskripsi: 'Matriks hak akses modul × peran (hanya Admin TU)', menu: 'hak-akses', cakupan: 'Lihat/Ubah: matriks ini. Terkunci untuk Admin TU — tidak bisa diberikan ke peran lain.' },
   { kode: 'impor', label: 'Impor Data', deskripsi: 'Impor CSV klien, Litmas & Sidang TPP (tanpa menu)', menu: null, cakupan: 'Lihat: tampil di menu. Impor tetap aturan lama per jenis file.' },
   // v2.36 — sinkronisasi: menu yang selama ini hanya bergerbang peran
@@ -6686,7 +6687,7 @@ function catatAuditMutasiV187(req, res, respons) {
       : klas.segmen.includes('matikan') ? 'Verifikasi 2 langkah dimatikan (kode tidak dicatat)'
       : 'Pengaturan verifikasi 2 langkah dimulai (rahasia tidak dicatat)';
   } else if (sumber === 'users' && klas.segmen.includes('reset-2fa')) {
-    detail = 'Verifikasi 2 langkah user direset Admin TU (rahasia dan kode tidak dicatat)';
+    detail = 'Verifikasi 2 langkah user direset (rahasia dan kode tidak dicatat)';
   } else if (sumber === 'profil' && req.method === 'PUT') {
     const field = Object.keys(req.body || {}).filter(f => f !== 'id');
     detail = field.length
@@ -8814,14 +8815,41 @@ app.post('/api/profil/verifikasi-2-langkah/matikan', requireAuth, (req, res) => 
   db.prepare('DELETE FROM user_2fa WHERE user_id=?').run(req.user.id);
   res.json({ ok: true, aktif: false });
 });
-// Reset oleh Admin TU (pengguna kehilangan HP): lewat Manajemen
-// User, tercatat audit tanpa nilai rahasia. Pengguna sesudahnya
-// login password saja dan bisa mengaktifkan ulang dari profil.
-app.post('/api/users/:id/reset-2fa', requireAuth, requireAdminTuSaja('ubah'), (req, res) => {
-  const target = db.prepare('SELECT id, nama FROM users WHERE id=?').get(req.params.id);
+// Reset verifikasi 2 langkah (pengguna kehilangan HP): lewat
+// Manajemen User, tercatat audit tanpa nilai rahasia. Pengguna
+// sesudahnya login password saja dan bisa mengaktifkan ulang
+// dari profil. v3.01 (Fayhsa 22 Des 2026 malam: "kepala aja
+// deh") — Kepala Bapas juga bisa mereset, KHUSUS akun Admin TU
+// yang terkunci (Admin TU tidak bisa mereset dirinya sendiri
+// dan tidak ada Admin lain yang menolong); user lain tetap
+// urusan Admin TU. Kepala tidak ikut bisa mengelola user/hak
+// akses lain — pengecualian lantai ini hanya endpoint ini,
+// matriks users ubah tetap Admin TU saja. Reset diri sendiri
+// ditolak untuk semua peran lewat jalur ini (sesi yang dicuri
+// tidak boleh mematikan 2FA pemiliknya; matikan sendiri lewat
+// Profil Saya wajib password + kode, atau minta Admin TU —
+// khusus Admin TU minta Kepala).
+app.post('/api/users/:id/reset-2fa', requireAuth, (req, res) => {
+  if (!['ADMIN_TU', 'KEPALA'].includes(req.user.peran)) {
+    return res.status(403).json({ error: 'Hanya Admin TU yang boleh mereset verifikasi 2 langkah user — Kepala Bapas khusus akun Admin TU yang terkunci' });
+  }
+  const target = db.prepare('SELECT id, nama, peran FROM users WHERE id=?').get(req.params.id);
   if (!target) return res.status(404).json({ error: 'User tidak ditemukan' });
+  if (Number(target.id) === Number(req.user.id)) {
+    return res.status(403).json({ error: 'Verifikasi 2 langkah akun sendiri tidak bisa direset lewat Manajemen User — matikan lewat Profil Saya dengan password + kode, atau minta direset Admin TU (khusus Admin TU: Kepala Bapas)' });
+  }
+  if (req.user.peran === 'KEPALA' && target.peran !== 'ADMIN_TU') {
+    return res.status(403).json({ error: 'Kepala Bapas hanya bisa mereset verifikasi 2 langkah akun Admin TU yang terkunci — user lain direset Admin TU lewat Manajemen User' });
+  }
   const ada = duaFaBarisV279(target.id);
   db.prepare('DELETE FROM user_2fa WHERE user_id=?').run(target.id);
+  // v3.01 — audit eksplisit sinkron (pelaku Kepala/Admin TU +
+  // target, tanpa rahasia/kode); middleware generik melewati
+  // jalur ini supaya tidak tercatat dobel.
+  catatAuditV187({ user: req.user, aksi: 'Reset 2FA', modul: 'User',
+    entitasId: target.id, entitasLabel: target.nama,
+    detail: 'Verifikasi 2 langkah user direset (rahasia dan kode tidak dicatat)',
+    req, statusHttp: 200 });
   res.json({ ok: true, sebelumnya_aktif: !!(ada && ada.aktif) });
 });
 
@@ -19662,6 +19690,16 @@ function hasilWizardDariRegistrasi(regId) {
 }
 app.post('/api/registrasi/wizard-atomik', requireAuth, requireRegistrasi('registrasi', 'buat'), (req, res) => {
   const b = req.body || {};
+  // v3.01 — keputusan Fayhsa 22 Des 2026 malam ditegakkan
+  // server: klien LAMA (klien_id existing) dengan penjamin LAMA
+  // (tanpa payload penjamin baru) yang belum di-assign layanan
+  // dan belum ditunjuk PK tidak disimpan sebagai registrasi/
+  // antrean baru. Penulisan lama+lama hanya sekali jalan
+  // lengkap (layanan + penunjukan dalam kiriman yang sama).
+  // Klien baru / penjamin baru tetap boleh tersimpan per tab.
+  if (b.klien_id && !b.penjamin && !(b.layanan && b.penunjukan)) {
+    return res.status(400).json({ error: 'Klien lama dengan penjamin lama baru disimpan saat Assign Layanan + Penunjukan PK selesai — lengkapi layanan dan penunjukan PK dalam wizard yang sama, atau daftarkan penjamin baru bila memang ada.' });
+  }
   try {
     const hasil = jalankanTransaksi(() => {
       const kunci = b.kunci_idempoten ? String(b.kunci_idempoten).slice(0, 128) : null;
@@ -19689,6 +19727,32 @@ app.post('/api/registrasi/wizard-atomik', requireAuth, requireRegistrasi('regist
         klienId = buatKlienInternal(b.klien, req.user, { registrasiId: regId }).id;
       } else {
         throw { status: 400, error: 'Data klien wajib diisi (klien baru atau klien_id yang sudah ada)' };
+      }
+      // v3.01 — penyerahan berkas wizard (jenis penyerahan +
+      // lokasi serah terima) ikut tertulis dalam transaksi yang
+      // sama, validasi + tempat simpan sama seperti PUT
+      // registrasi (field klien + wajib sidik jari turunan).
+      // Jalur tunda-simpan klien lama + penjamin lama tidak
+      // melewati PUT registrasi, jadi tanpa ini penyerahannya
+      // hilang. Kiriman lama tanpa field ini tidak berubah.
+      const regSerah = b.registrasi || {};
+      if (regSerah.jenis_penyerahan !== undefined && regSerah.jenis_penyerahan !== null && regSerah.jenis_penyerahan !== ''
+          && !['LITMAS', 'PENDAMPINGAN', 'PUTUSAN_HAKIM', 'SK_PB', 'PELIMPAHAN'].includes(regSerah.jenis_penyerahan))
+        throw { status: 400, error: 'jenis_penyerahan tidak dikenal' };
+      if (regSerah.lokasi_serah_terima !== undefined && regSerah.lokasi_serah_terima !== null && regSerah.lokasi_serah_terima !== ''
+          && !['Bapas Induk', 'Pos Bapas'].includes(regSerah.lokasi_serah_terima))
+        throw { status: 400, error: 'lokasi_serah_terima harus Bapas Induk atau Pos Bapas' };
+      if (regSerah.jenis_penyerahan) {
+        const kurangSerah = wajibKurang(
+          { pemohon: regPayload.pemohon, tgl_diterima: regPayload.tgl_diterima || hariIniLocal() },
+          [['pemohon', 'Pemohon'], ['tgl_diterima', 'Tanggal diterima']]);
+        if (kurangSerah.length) lemparWajib(kurangSerah);
+      }
+      if (regSerah.jenis_penyerahan !== undefined || regSerah.lokasi_serah_terima !== undefined) {
+        const setsSerah = [], valsSerah = [];
+        if (regSerah.jenis_penyerahan !== undefined) { setsSerah.push('jenis_penyerahan=?', 'wajib_sidik_jari=?'); valsSerah.push(regSerah.jenis_penyerahan || null, wajibSidikJariDariPenyerahan(regSerah.jenis_penyerahan)); }
+        if (regSerah.lokasi_serah_terima !== undefined) { setsSerah.push('lokasi_serah_terima=?'); valsSerah.push(regSerah.lokasi_serah_terima || null); }
+        if (setsSerah.length) db.prepare(`UPDATE klien SET ${setsSerah.join(', ')}, updated_at=datetime('now','localtime') WHERE id=?`).run(...valsSerah, klienId);
       }
       let penjaminId = null;
       if (b.penjamin_id) {
