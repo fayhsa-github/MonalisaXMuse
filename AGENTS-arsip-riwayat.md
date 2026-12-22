@@ -9039,3 +9039,82 @@ bayangan disesuaikan, cetak terang berbingkai emas tanpa
 bayangan/lengkung. Info sekali v2.90, panel alur, tujuh tab
 utuh; data/API/aturan bisnis/hak akses/login tidak berubah,
 tanpa library baru. Uji test-v292.
+
+## Definisi v2.93
+
+Penghilang background foto klien otomatis bergradasi Monalisa
+(Fayhsa 22 Des 2026 20:21 WIB: "Yaah mungkin gradasi warna
+sesuai monalisa aja", menjawab tawaran background foto klien
+otomatis dihilangkan saat unggah diganti gradasi warna sesuai
+Monalisa dengan pratinjau hasil sebelum disimpan dan pilihan
+pakai foto asli bila hasil jelek, diproses lokal di server PC
+tanpa mengirim foto klien ke layanan luar mana pun). Model
+segmentasi orang MODNet (Apache-2.0, berkas model.onnx penuh
+25,9 MB — varian quantized 6,6 MB terbukti rusak di uji,
+tidak dipakai) jalan offline di server lewat onnxruntime-web
+1.31.1 (WASM satu utas, optionalDependencies; inferensi
+sekitar 3 detik di uji, sesi dimuat sekali lalu di-cache,
+antrean satu per satu). Model biner tidak ikut push teks:
+ditaruh sekali di folder model/modnet.onnx di PC (diabaikan
+git) atau path env MONALISA_MODEL_BACKGROUND; selama model/
+paket belum terpasang endpoint menjawab jujur belum-aktif dan
+unggah foto asli tetap jalan persis seperti sebelumnya.
+Alur: sesudah crop geser-zoom existing, hasil crop dikirim ke
+POST /api/klien/:id/foto/pratinjau-background (gerbang hak
+sama unggah foto klien, tidak menyimpan apa pun), server
+menghilangkan background dan menempel orang di atas gradasi
+navy-emas Monalisa (lib/hapus-background-v293.js, satu
+sumber); pratinjau banding asli vs hasil di modal yang sama,
+pemakai memilih "Pakai hasil ini" atau "Pakai foto asli"
+atau Kembali mengatur crop, yang dipilih diunggah lewat
+endpoint foto existing (satu sumber Profil 360/asesmen/kartu,
+kompresi v2.59 tetap berlaku). Semua pintu foto klien lewat
+editor crop yang sama (Profil 360 klik foto, tab Asesmen)
+otomatis tersapu; Asesmen Manual tombol Hapus Background +
+panel banding inline di form (modal tunggal, isian tidak
+hilang) lewat POST /api/asesmen-manual/foto/pratinjau-background
+hanya PK. Foto profil pegawai TIDAK diubah (target profil
+editor yang sama tetap foto asli — yang diminta Fayhsa foto
+klien). Orang tidak terdeteksi jelas (rata matte di luar
+0,03-0,97) / gagal proses dijawab jujur, foto asli tetap bisa
+disimpan, tidak ada unggahan hilang. Foto lama tidak diubah
+massal. Uji test-v293.
+
+## Definisi v2.94
+
+Login ringan + gradasi oval dihapus (Fayhsa 22 Des 2026
+20:24 WIB: "Di versi 292 loginnya berat benr deh terus
+gradasi bentuk oval dihilangin aja"). Diagnosis terukur:
+layar login memuat index +-88 KB + style.css +-238 KB
+(render-blocking) + app.js +-1,19 MB (gzip +-310 KB) +
+vendor, tiga preload logo (logo-mark + logo-mark-light
+masing-masing 88 KB mentah/+-65 KB gzip berisi PNG tertanam
+787x927 padahal tampil maks 56px, logo putih 22 KB),
+favicon 88 KB PNG yang sama, foto gedung 164 KB; semua
+no-store sehingga terunduh ulang tiap buka; pan gedung
+digambar tiap frame 60fps untuk dua layar auth sekaligus.
+Perbaikan: PNG tertanam logo-mark/logo-mark-light/favicon/
+logo diperkecil ke lebar 256 palet (88 KB -> +-5 KB per
+berkas, logo asli sama), preload hanya logo putih layar
+login, script vendor/config-instansi/hari-libur/app.js
+defer berurutan tetap, foto gedung decoding async +
+fetchpriority high, pan gedung maks +-30fps (paten v2.49)
+dan hanya img layar auth yang terlihat. Muatan login
++-819 KB -> +-627 KB gzip (-23%); sisa terbesar app.js
+utuh (tidak dipecah — risiko alur login/sesi). Paten login
+utuh: kutipan PASTI, form sekali penuh <1,2 dtk, tombol
+Masuk diam, gedung pan berhenti sesaat saat mengetik
+(damping v2.61), transisi form-loading-Beranda satu kurva,
+loading hanya sesudah login, sesi idle 30 menit, 2FA
+v2.79, login Username/NIP. Gradasi oval v2.91: blok CSS
+.p360-foto-oval dihapus bersih seluruhnya (termasuk gelap/
+mobile/cetak) + komentar sisa app.js; kelas itu sudah
+tidak dipakai markup sejak bingkai ID card v2.92, jadi
+yang berubah kode mati hilang, bukan tampilan — aturan
+layout kepala Profil 360 yang masih dipakai dipertahankan
+ramping (identitas kiri, foto kanan sejajar, grid
+keterangan 2 kolom/4 kolom layar lebar, aksi sebaris,
+gap bertingkat), bingkai cincin + lengkung ID card v2.92
+dan gradasi background foto hasil v2.93 tetap, info sekali
+v2.90 tetap. Data/API/aturan bisnis/hak akses tidak
+berubah. Uji test-v294.

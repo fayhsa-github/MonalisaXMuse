@@ -51,6 +51,12 @@ const pdfAsesmenV272 = require('./lib/pdf-asesmen-v272');
 // v2.79 — verifikasi 2 langkah (TOTP) lokal, pilihan di Profil
 // Saya; rahasia/kode tidak pernah ke layanan luar.
 const totpV279 = require('./lib/totp-v279');
+// v2.93 — penghilang background foto klien otomatis bergradasi
+// Monalisa, lokal penuh di server (model MODNet offline di
+// folder model/, foto tidak pernah ke layanan luar). Model/
+// paket belum terpasang = jujur belum-aktif, unggah foto asli
+// tetap jalan.
+const hapusBackgroundV293 = require('./lib/hapus-background-v293');
 // v2.25 — nomor HP paste WhatsApp dll disimpan kanonis
 // 62xxxxxxxxxx (satu helper normalisasiNoTelp lib/fonnte.js,
 // cermin persis di public/app.js). Nomor yang tidak valid
@@ -11480,6 +11486,52 @@ app.post('/api/klien/:id/foto', requireAuth, (req, res, next) => {
     console.error('POST foto klien gagal:', e);
     res.status(400).json({ error: 'Foto gagal disimpan. Coba lagi atau hubungi Admin TU.' });
   }
+});
+// v2.93 — pratinjau hasil hapus background foto klien: hasil
+// crop dikirim ke sini dulu, server menghilangkan background
+// secara lokal dan mengembalikan pratinjau bergradasi Monalisa;
+// TIDAK ada yang disimpan di endpoint ini. Pemakai memilih
+// hasil ini atau foto asli, yang dipilih diunggah lewat
+// endpoint foto existing di atas (satu sumber, kompresi v2.59
+// tetap berlaku). Gerbang hak sama persis unggah foto klien.
+const uploadPratinjauBackgroundV293 = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const ok = ['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype);
+    cb(ok ? null : new Error('jenis file tidak didukung'), ok);
+  },
+});
+function gambarBufferSahV293(file) {
+  const buf = file && file.buffer;
+  if (!buf || buf.length < 12) return false;
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return file.mimetype === 'image/jpeg';
+  if (buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return file.mimetype === 'image/png';
+  if (buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') return file.mimetype === 'image/webp';
+  return false;
+}
+async function jawabPratinjauBackgroundV293(req, res) {
+  if (!req.file) return res.status(400).json({ error: 'Pilih berkas foto dulu (JPG/PNG/WebP, maks 5 MB)' });
+  if (!gambarBufferSahV293(req.file)) {
+    return res.status(400).json({ error: 'Berkas itu bukan gambar JPG/PNG/WebP yang sah' });
+  }
+  const hasil = await hapusBackgroundV293.buatFotoGradasiV293(req.file.buffer);
+  if (!hasil.ok) return res.json({ ok: false, kode: hasil.kode, pesan: hasil.pesan });
+  return res.json({ ok: true,
+    hasil_data_url: 'data:image/jpeg;base64,' + hasil.jpeg.toString('base64') });
+}
+app.post('/api/klien/:id/foto/pratinjau-background', requireAuth, (req, res, next) => {
+  uploadPratinjauBackgroundV293.single('file')(req, res, (err) => {
+    if (err) return res.status(400).json({ error: 'Foto tidak bisa diproses — pastikan gambar JPG/PNG/WebP dan ukurannya tidak lebih dari 5 MB' });
+    next();
+  });
+}, async (req, res) => {
+  const k = klienUntukFotoHpV159(req);
+  if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
+  if (k === 'forbidden' || !bolehKelolaFotoKlienV159(req.user, k)) {
+    return res.status(403).json({ error: 'Foto klien hanya diunggah PK yang ditugaskan pada Litmas, Pendampingan, atau Pembimbingan klien ini, atau Bagian Registrasi/Admin TU — Kepala hanya melihat' });
+  }
+  return jawabPratinjauBackgroundV293(req, res);
 });
 app.get('/api/klien/:id/foto', requireAuth, (req, res) => {
   const k = klienUntukFotoHpV159(req);
@@ -27275,6 +27327,20 @@ function asesmenManualSimpanV278(req, res, existing) {
   });
   res.json({ ok: true, asesmen: asesmenManualViewV278(asesmenManualAmbilV278(id), true) });
 }
+// v2.93 — pratinjau hapus background foto Asesmen Manual: sama
+// seperti foto klien, lokal di server, tidak menyimpan apa pun;
+// hanya PK yang boleh membuat/mengubah asesmen manual.
+app.post('/api/asesmen-manual/foto/pratinjau-background', requireAuth, (req, res, next) => {
+  uploadPratinjauBackgroundV293.single('file')(req, res, (err) => {
+    if (err) return res.status(400).json({ error: 'Foto tidak bisa diproses — pastikan gambar JPG/PNG/WebP dan ukurannya tidak lebih dari 5 MB' });
+    next();
+  });
+}, async (req, res) => {
+  if (req.user.peran !== 'PK' || bolehAkses(req.user, 'asesmen-manual', 'buat') === false) {
+    return res.status(403).json({ error: 'Asesmen Manual hanya diisi PK pemiliknya' });
+  }
+  return jawabPratinjauBackgroundV293(req, res);
+});
 app.post('/api/asesmen-manual', requireAuth, (req, res) => asesmenManualSimpanV278(req, res, null));
 app.put('/api/asesmen-manual/:id', requireAuth, (req, res) => {
   const r = asesmenManualAmbilV278(req.params.id);

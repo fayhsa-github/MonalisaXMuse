@@ -3,9 +3,10 @@
 <title>MONALISA — {{INSTANSI_NAMA}}</title>
 <meta name="theme-color" content="#0B1F3A">
 <!-- v2.45 logo overlay loading sesudah login dimuat lebih dulu selagi form login tampil, supaya overlay tidak pernah tampil tanpa logo (kedip logo muncul belakangan) -->
+<!-- v2.94 login ringan: hanya logo putih layar login yang di-preload;
+     logo sidebar/overlay dimuat sesudahnya, tidak lagi berebut
+     bandwidth dengan form login (Fayhsa: loginnya berat). -->
 <link rel="preload" as="image" href="logo-mark-putih.svg">
-<link rel="preload" as="image" href="logo-mark.svg">
-<link rel="preload" as="image" href="logo-mark-light.svg"><!-- v2.53 logo sidebar siap sebelum Beranda terbuka, tidak berkedip muncul belakangan -->
 <script>/* v1.88 — tema awal sebelum CSS dimuat (tanpa kedip salah tema):
    pilihan tersimpan menang; belum pernah memilih = ikut sistem. */
 (function(){var t=null;try{t=localStorage.getItem('monalisa-tema');}catch(e){}
@@ -106,7 +107,7 @@ bersihkan();
      gelap/terang v1.88; form NIP/password asli) ============ -->
 <section id="loginView" class="auth-v8 anim-masuk-jalan">
   <div class="panggung" aria-hidden="true">
-    <img class="gedung" alt="" src="gedung-login.jpg" onerror="this.style.display='none'">
+    <img class="gedung" alt="" src="gedung-login.jpg" decoding="async" fetchpriority="high" onerror="this.style.display='none'">
     <div class="fx grade-siang"></div><div class="fx matahari"></div><div class="fx leak"></div>
     <div class="fx malam"></div><div class="fx lampu"></div>
     <div class="aurora aurora-a" aria-hidden="true"></div><div class="aurora aurora-b" aria-hidden="true"></div><div class="sapu" aria-hidden="true"></div>
@@ -167,7 +168,7 @@ bersihkan();
 <!-- ============ GANTI PASSWORD (shell v8 yang sama) ============ -->
 <section id="changePwView" class="auth-v8 hidden">
   <div class="panggung" aria-hidden="true">
-    <img class="gedung" alt="" src="gedung-login.jpg" onerror="this.style.display='none'">
+    <img class="gedung" alt="" src="gedung-login.jpg" decoding="async" fetchpriority="high" onerror="this.style.display='none'">
     <div class="fx grade-siang"></div><div class="fx matahari"></div><div class="fx leak"></div>
     <div class="fx malam"></div><div class="fx lampu"></div>
     <div class="aurora aurora-a" aria-hidden="true"></div><div class="aurora aurora-b" aria-hidden="true"></div><div class="sapu" aria-hidden="true"></div>
@@ -339,10 +340,10 @@ tampilkanLogin(true);
      build UMD, jadi dimuat sebagai modul ES dan dipasang ke window.Fuse
      untuk saran pencarian toleran typo di browser. -->
 <!-- v1.89 — library grafik dimuat malas saat menu Monitoring dibuka (muatChart189 di app.js), tidak di halaman awal. -->
-<script src="vendor/dayjs.min.js"></script>
-<script src="vendor/papaparse.min.js"></script>
+<script defer src="vendor/dayjs.min.js"></script>
+<script defer src="vendor/papaparse.min.js"></script>
 <script type="module">import Fuse from './vendor/fuse.min.mjs'; window.Fuse = Fuse;</script>
-<script src="config-instansi.js"></script>
-<script src="hari-libur-skb.js"></script>
-<script src="app.js"></script>
+<script defer src="config-instansi.js"></script>
+<script defer src="hari-libur-skb.js"></script>
+<script defer src="app.js"></script>
 </body></html>

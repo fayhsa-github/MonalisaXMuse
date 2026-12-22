@@ -2,7 +2,7 @@
 // v1.38 — SATU sumber nomor versi aplikasi, ditampilkan di halaman
 // login (keputusan Fayhsa 13 Des 2026). Naikkan HANYA di sini tiap
 // rilis; teks lain di halaman login tidak memuat detail internal.
-const APP_VERSION = 'v2.92';
+const APP_VERSION = 'v2.94';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -1954,6 +1954,7 @@ let CROP_FOTO = null;
 function bersihkanCropFoto() {
   if (!CROP_FOTO) return;
   if (CROP_FOTO.url) URL.revokeObjectURL(CROP_FOTO.url);
+  if (CROP_FOTO.urlAsliBanding) URL.revokeObjectURL(CROP_FOTO.urlAsliBanding); // v2.93
   if (CROP_FOTO.bitmap && CROP_FOTO.bitmap.close) { try { CROP_FOTO.bitmap.close(); } catch (e) { /* abaikan */ } }
   CROP_FOTO = null;
 }
@@ -2001,8 +2002,14 @@ async function bukaEditorCropFoto(input, target) {
   const untukKlien = target && target.jenis === 'klien';
   CROP_FOTO = { sumber, bitmap, url, w, h, zoom: 1, x: 0, y: 0, seret: null, menyimpan: false, skala: 1, sisi: 280,
     target: untukKlien ? { jenis: 'klien', kid: target.kid } : { jenis: 'profil' } };
+  tampilEditorCropFoto();
+}
+function tampilEditorCropFoto() {
+  if (!CROP_FOTO) return;
+  const untukKlien = CROP_FOTO.target && CROP_FOTO.target.jenis === 'klien';
+  CROP_FOTO.menyimpan = false;
   openModal(untukKlien ? 'Atur Foto Klien' : 'Atur Foto Profil',
-    `<p class="muted small" style="margin-top:0">Geser gambar untuk mengatur posisi di tengah lingkaran, atur zoom bila gambar terlalu besar atau lebar. Hasil yang disimpan persegi.</p>
+    `<p class="muted small" style="margin-top:0">Geser gambar untuk mengatur posisi di tengah lingkaran, atur zoom bila gambar terlalu besar atau lebar. Hasil yang disimpan persegi.${untukKlien ? ' Sesudah ini background foto dihilangkan otomatis dan diganti gradasi Monalisa; hasilnya ditampilkan dulu untuk dipilih.' : ''}</p>
     <div class="crop-wrap">
       <div class="crop-lingkaran" id="cropLingkaran" style="touch-action:none;overscroll-behavior:none" tabindex="0" role="img" aria-label="Pratinjau ${untukKlien ? 'foto klien' : 'foto profil'} berbentuk lingkaran. Seret untuk menggeser gambar, atau pakai tombol panah.">
         <img id="cropGambar" alt="Pratinjau ${untukKlien ? 'foto klien' : 'foto profil'}" draggable="false">
@@ -2010,7 +2017,7 @@ async function bukaEditorCropFoto(input, target) {
     </div>
     <div class="crop-zoom">
       <label for="cropZoom">Zoom</label>
-      <input id="cropZoom" type="range" min="100" max="300" step="1" value="100" oninput="aturZoomCropFoto(this.value)">
+      <input id="cropZoom" type="range" min="100" max="300" step="1" value="${Math.round((CROP_FOTO.zoom || 1) * 100)}" oninput="aturZoomCropFoto(this.value)">
       <button type="button" class="ghost sm" onclick="tengahCropFoto()">Tengah</button>
     </div>
     <div id="cropFotoMsg"></div>`,
@@ -2140,14 +2147,17 @@ async function simpanCropFoto() {
     if (!blob) throw new Error('Hasil crop gagal dibuat. Coba lagi.');
     if (blob.size > FOTO_PROFIL_MAKS_HASIL) throw new Error('Hasil crop terlalu besar (maks 5 MB). Kecilkan zoom lalu coba lagi.');
     const target = CROP_FOTO.target || { jenis: 'profil' };
+    if (target.jenis === 'klien') {
+      // v2.93 — foto klien: background dihilangkan otomatis di
+      // server (lokal, tanpa layanan luar) dan hasilnya
+      // ditampilkan berdampingan foto asli untuk dipilih;
+      // yang dipilih yang diunggah ke endpoint foto existing.
+      await mulaiPratinjauBackgroundV293(blob, btn, msg);
+      return;
+    }
     const fd = new FormData();
     let r;
-    if (target.jenis === 'klien') {
-      // Nama berkas generik — nama file mentah tidak tampil;
-      // server menyimpan terklasifikasi uploads/klien/<id>/.
-      fd.append('file', blob, 'foto-klien.jpg');
-      r = await fetch('/api/klien/' + target.kid + '/foto', { method: 'POST', body: fd });
-    } else {
+    {
       fd.append('file', blob, 'foto-profil.jpg');
       r = await fetch('/api/profil/foto', { method: 'POST', body: fd });
     }
@@ -2155,18 +2165,110 @@ async function simpanCropFoto() {
     if (!r.ok) throw new Error(t.error || 'Foto gagal diunggah');
     if (t.user) ME = { ...ME, ...t.user };
     bersihkanCropFoto();
-    if (target.jenis === 'klien') {
-      closeModal();
-      toast('Foto klien tersimpan.');
-      await profil(target.kid); // avatar Profil 360/daftar segar
-    } else {
-      pasangAvatarSaya();
-      renderProfilModal();
-      toast('Foto profil tersimpan.');
-    }
+    pasangAvatarSaya();
+    renderProfilModal();
+    toast('Foto profil tersimpan.');
   } catch (e) {
     if (CROP_FOTO) CROP_FOTO.menyimpan = false;
     if (btn) { btn.disabled = false; btn.textContent = 'Simpan Foto'; }
+    if (msg) msg.innerHTML = '<div class="alert">' + esc(e.message) + '</div>';
+    else toast(e.message, 'err');
+  }
+}
+// v2.93 — pratinjau banding background foto klien: asli vs
+// hasil gradasi Monalisa, pemakai yang memilih. Model belum
+// terpasang di server = foto asli langsung disimpan + catatan
+// jujur; gagal/tidak terdeteksi = pesan jujur + foto asli
+// tetap bisa disimpan. Tidak ada unggahan yang hilang.
+async function unggahBlobFotoKlienV293(blob, kid) {
+  const fd = new FormData();
+  // Nama berkas generik — nama file mentah tidak tampil;
+  // server menyimpan terklasifikasi uploads/klien/<id>/.
+  fd.append('file', blob, 'foto-klien.jpg');
+  const r = await fetch('/api/klien/' + kid + '/foto', { method: 'POST', body: fd });
+  const t = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(t.error || 'Foto gagal diunggah');
+  return t;
+}
+async function selesaiFotoKlienV293(catatan) {
+  const kid = CROP_FOTO.target.kid;
+  bersihkanCropFoto();
+  closeModal();
+  toast(catatan || 'Foto klien tersimpan.');
+  await profil(kid); // avatar Profil 360/asesmen/daftar segar, satu sumber
+}
+async function mulaiPratinjauBackgroundV293(blobAsli, btn, msg) {
+  if (btn) btn.textContent = 'Menghilangkan background…';
+  let d = null;
+  try {
+    const fd = new FormData();
+    fd.append('file', blobAsli, 'foto-klien.jpg');
+    const r = await fetch('/api/klien/' + CROP_FOTO.target.kid + '/foto/pratinjau-background',
+      { method: 'POST', body: fd });
+    d = await r.json().catch(() => null);
+    if (!r.ok) throw new Error((d && d.error) || 'Pratinjau background gagal');
+  } catch (e) {
+    tampilBandingBackgroundV293(blobAsli, null,
+      'Background gagal dihilangkan. Foto asli tetap bisa disimpan.');
+    return;
+  }
+  if (d && d.ok && d.hasil_data_url) {
+    tampilBandingBackgroundV293(blobAsli, d.hasil_data_url, null);
+  } else if (d && d.kode === 'belum-aktif') {
+    await unggahBlobFotoKlienV293(blobAsli, CROP_FOTO.target.kid);
+    await selesaiFotoKlienV293('Foto klien tersimpan. Background otomatis belum aktif di server, jadi foto asli yang dipakai.');
+  } else {
+    tampilBandingBackgroundV293(blobAsli, null,
+      (d && d.pesan) || 'Background gagal dihilangkan. Foto asli tetap bisa disimpan.');
+  }
+}
+function tampilBandingBackgroundV293(blobAsli, hasilDataUrl, pesan) {
+  if (!CROP_FOTO) return;
+  CROP_FOTO.menyimpan = false;
+  CROP_FOTO.pendingAsliBlob = blobAsli;
+  CROP_FOTO.pendingHasilDataUrl = hasilDataUrl || null;
+  if (CROP_FOTO.urlAsliBanding) URL.revokeObjectURL(CROP_FOTO.urlAsliBanding);
+  CROP_FOTO.urlAsliBanding = URL.createObjectURL(blobAsli);
+  const judul = document.getElementById('modalTitle');
+  if (judul) judul.textContent = 'Background Foto Klien';
+  const body = document.getElementById('modalBody');
+  const foot = document.getElementById('modalFoot');
+  if (!body || !foot) return;
+  body.innerHTML =
+    (pesan ? '<div class="alert">' + esc(pesan) + '</div>' : '')
+    + '<p class="muted small" style="margin-top:0">'
+    + (hasilDataUrl
+      ? 'Background sudah dihilangkan dan diganti gradasi Monalisa. Pilih yang mau disimpan.'
+      : 'Pilih foto asli untuk disimpan, atau kembali mengatur posisi foto.')
+    + '</p><div class="bg-banding">'
+    + '<figure><img src="' + CROP_FOTO.urlAsliBanding + '" alt="Foto asli"><figcaption>Foto asli</figcaption></figure>'
+    + (hasilDataUrl
+      ? '<figure><img src="' + hasilDataUrl + '" alt="Foto background gradasi Monalisa"><figcaption>Background gradasi Monalisa</figcaption></figure>'
+      : '')
+    + '</div><div id="bgBandingMsg"></div>';
+  foot.innerHTML =
+    '<button class="ghost" onclick="tampilEditorCropFoto()">Kembali</button>'
+    + '<button class="ghost" onclick="pilihFotoBackgroundV293(\'asli\')">Pakai foto asli</button>'
+    + (hasilDataUrl
+      ? '<button class="primary" onclick="pilihFotoBackgroundV293(\'hasil\')">Pakai hasil ini</button>'
+      : '');
+}
+async function pilihFotoBackgroundV293(pilihan) {
+  if (!CROP_FOTO || CROP_FOTO.menyimpan) return;
+  CROP_FOTO.menyimpan = true;
+  const msg = document.getElementById('bgBandingMsg');
+  document.querySelectorAll('#modalFoot button').forEach(b => { b.disabled = true; });
+  try {
+    const blob = pilihan === 'hasil' && CROP_FOTO.pendingHasilDataUrl
+      ? await (await fetch(CROP_FOTO.pendingHasilDataUrl)).blob()
+      : CROP_FOTO.pendingAsliBlob;
+    await unggahBlobFotoKlienV293(blob, CROP_FOTO.target.kid);
+    await selesaiFotoKlienV293(pilihan === 'hasil'
+      ? 'Foto klien tersimpan dengan background gradasi Monalisa.'
+      : 'Foto klien tersimpan.');
+  } catch (e) {
+    if (CROP_FOTO) CROP_FOTO.menyimpan = false;
+    document.querySelectorAll('#modalFoot button').forEach(b => { b.disabled = false; });
     if (msg) msg.innerHTML = '<div class="alert">' + esc(e.message) + '</div>';
     else toast(e.message, 'err');
   }
@@ -5148,9 +5250,9 @@ function renderProfile() {
   // tombol cetak); tombol Ganti/Hapus Foto hanya ada sesudah
   // foto diklik (di dalam pratinjau foto), tidak permanen di
   // kepala profil.
-  // v2.91 — foto klien di kanan kepala profil, lebih besar,
-  // di dalam gradasi oval setengah lingkaran navy-emas dengan
-  // bayangan menggelap kanan bawah (Fayhsa 22 Des 2026 19:36).
+  // v2.94 — gradasi oval v2.91 dihapus bersih (Fayhsa 22 Des
+  // 2026 20:24: login berat + oval dihilangkan); bingkai ID
+  // card v2.92 + background gradasi v2.93 tetap.
   // v2.89 — Profil Klien 360 dirapikan (Fayhsa 22 Des 2026):
   // kepala profil menonjol (foto besar, nama jelas, keterangan
   // kunci tertata), tab berikon + hitungan, seluruh permukaan
@@ -12512,7 +12614,12 @@ function mulaiPanGedungLoginV190() {
     const y = jepit(yTengah + Math.sin(p * Math.PI * 2) * ayun, -limpahY, 0);
     const s = 1 + 0.02 * Math.sin(p * Math.PI); // v2.17 napas zoom persis preview
     const tr = 'translate3d(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px,0) scale(' + s.toFixed(4) + ')';
-    imgs.forEach(img => { img.style.transform = tr; });
+    // v2.94 — hanya gedung layar auth yang terlihat yang
+    // digerakkan (login ATAU ganti password), bukan keduanya.
+    imgs.forEach(img => {
+      const layar = img.closest('.auth-v8');
+      if (layar && !layar.classList.contains('hidden')) img.style.transform = tr;
+    });
   }
   function authTerlihat() {
     return [...document.querySelectorAll('.auth-v8')]
@@ -12544,22 +12651,28 @@ function mulaiPanGedungLoginV190() {
     }
     const dt = langkahTerakhirV261 ? Math.min(100, now - langkahTerakhirV261) : 16.7;
     langkahTerakhirV261 = now;
+    // v2.94 — Fayhsa: login berat. Pan gedung digambar maks
+    // ~30fps (paten v2.49), bukan tiap frame 60fps; gerak pan
+    // lambat tetap halus, repaint layar penuh separuhnya.
+    // Waktu fase tetap maju menurut dt nyata di bawah.
+    const gambarSekarangV294 = now - (langkah.gambarTerakhirV294 || 0) >= 33;
+    if (gambarSekarangV294) langkah.gambarTerakhirV294 = now;
     const targetKecepatan = (now - ketikTerakhirV249 < 700) ? 0 : 1;
     kecepatanPanV261 += (targetKecepatan - kecepatanPanV261) * Math.min(1, dt / 90);
     if (Math.abs(targetKecepatan - kecepatanPanV261) < 0.01) kecepatanPanV261 = targetKecepatan;
     waktuFaseV261 += dt * kecepatanPanV261;
     const t = waktuFaseV261;
     if (fase === 'maju') {
-      const p = Math.min(1, t / durasi); gambar(p);
+      const p = Math.min(1, t / durasi); if (gambarSekarangV294) gambar(p);
       if (p >= 1) { fase = 'tahanKanan'; waktuFaseV261 = 0; }
     } else if (fase === 'tahanKanan') {
-      gambar(1);
+      if (gambarSekarangV294) gambar(1);
       if (t >= TAHAN) { fase = 'mundur'; waktuFaseV261 = 0; }
     } else if (fase === 'mundur') {
-      const q = Math.min(1, t / durasi); gambar(1 - q);
+      const q = Math.min(1, t / durasi); if (gambarSekarangV294) gambar(1 - q);
       if (q >= 1) { fase = 'tahanKiri'; waktuFaseV261 = 0; }
     } else {
-      gambar(0);
+      if (gambarSekarangV294) gambar(0);
       if (t >= TAHAN) { fase = 'maju'; waktuFaseV261 = 0; }
     }
     requestAnimationFrame(langkah);
@@ -15607,6 +15720,58 @@ async function asesmenManualFotoCrop() {
   ctx.drawImage(img, sx, sy, sw, sh, 0, 0, 600, 800);
   return kanvas.toDataURL('image/jpeg', 0.88);
 }
+// v2.93 — hapus background foto Asesmen Manual: pratinjau
+// banding inline di form (modal tunggal, isian tidak hilang),
+// proses lokal di server sama seperti foto klien.
+async function asesmenManualHapusBackground(btn) {
+  if (!ASESMEN_FORM) return;
+  if (!(ASESMEN_FORM.fotoManualSumber || ASESMEN_FORM.fotoManualDataUrl)) {
+    toast('Unggah foto dulu, baru background bisa dihilangkan.', 'err'); return;
+  }
+  const panel = document.getElementById('asManBgPanel');
+  const teksAwal = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Menghilangkan background…'; }
+  try {
+    const asliDataUrl = await asesmenManualFotoCrop();
+    const blob = await (await fetch(asliDataUrl)).blob();
+    const fd = new FormData();
+    fd.append('file', blob, 'foto-manual.jpg');
+    const r = await fetch('/api/asesmen-manual/foto/pratinjau-background', { method: 'POST', body: fd });
+    const d = await r.json().catch(() => null);
+    if (!r.ok) throw new Error((d && d.error) || 'Pratinjau background gagal');
+    if (!panel) return;
+    if (d && d.ok && d.hasil_data_url) {
+      ASESMEN_FORM.bgHasilDataUrl = d.hasil_data_url;
+      panel.innerHTML = '<p class="hint">Background sudah dihilangkan dan diganti gradasi Monalisa. Pilih yang mau dipakai.</p>'
+        + '<div class="bg-banding">'
+        + '<figure><img src="' + asliDataUrl + '" alt="Foto asli"><figcaption>Foto asli</figcaption></figure>'
+        + '<figure><img src="' + d.hasil_data_url + '" alt="Foto background gradasi Monalisa"><figcaption>Background gradasi Monalisa</figcaption></figure>'
+        + '</div><div class="bg-banding-aksi">'
+        + '<button type="button" class="ghost sm" onclick="asesmenManualPilihBackground(\'asli\')">Pakai foto asli</button>'
+        + '<button type="button" class="primary sm" onclick="asesmenManualPilihBackground(\'hasil\')">Pakai hasil ini</button></div>';
+    } else {
+      panel.innerHTML = '<div class="alert">' + esc((d && d.pesan)
+        || 'Background gagal dihilangkan. Foto asli tetap bisa dipakai.') + '</div>';
+    }
+  } catch (e) {
+    if (panel) panel.innerHTML = '<div class="alert">Background gagal dihilangkan. Foto asli tetap bisa dipakai.</div>';
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = teksAwal; }
+  }
+}
+function asesmenManualPilihBackground(pilihan) {
+  const panel = document.getElementById('asManBgPanel');
+  if (pilihan === 'hasil' && ASESMEN_FORM && ASESMEN_FORM.bgHasilDataUrl) {
+    ASESMEN_FORM.fotoManualDataUrl = ASESMEN_FORM.bgHasilDataUrl;
+    ASESMEN_FORM.fotoManualSumber = null;
+    ASESMEN_FORM.fotoManualX = 0; ASESMEN_FORM.fotoManualY = 0;
+    ASESMEN_FORM.fotoManualZoom = 1;
+    asesmenManualFotoRender();
+    toast('Foto background gradasi Monalisa dipakai. Simpan asesmen untuk menyimpannya.');
+  }
+  if (ASESMEN_FORM) ASESMEN_FORM.bgHasilDataUrl = null;
+  if (panel) panel.innerHTML = '';
+}
 async function openAsesmenManualModal(asesmenId) {
   try {
     const [def, d] = await Promise.all([asesmenDefinisiV269(),
@@ -15659,7 +15824,9 @@ async function openAsesmenManualModal(asesmenId) {
             <div class="crop-zoom"><label for="asManFotoZoom">Zoom</label>
               <input id="asManFotoZoom" type="range" min="100" max="300" step="1" value="100"
                 oninput="ASESMEN_FORM.fotoManualZoom=Number(this.value)/100;asesmenManualFotoRender()">
-              <button type="button" class="ghost sm" onclick="ASESMEN_FORM.fotoManualX=0;ASESMEN_FORM.fotoManualY=0;asesmenManualFotoRender()">Tengah</button></div>` : ''}
+              <button type="button" class="ghost sm" onclick="ASESMEN_FORM.fotoManualX=0;ASESMEN_FORM.fotoManualY=0;asesmenManualFotoRender()">Tengah</button></div>
+            <button type="button" class="ghost sm" style="margin-top:8px" onclick="asesmenManualHapusBackground(this)">Hapus Background</button>
+            <div id="asManBgPanel"></div>` : ''}
           </div>
           <dl class="kv">
             <dt>Petugas asesmen (otomatis)</dt><dd><b>${esc(petugas.nama || (lama && lama.petugas_nama) || '')}</b></dd>

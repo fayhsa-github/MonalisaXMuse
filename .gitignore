@@ -10,3 +10,6 @@ uploads/*
 
 # v1.46 — config instansi lokal per Bapas (jangan di-push)
 config-instansi.json
+
+# v2.93 — model penghilang background lokal (biner, dipasang sekali di PC, jangan di-push)
+model/

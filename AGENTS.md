@@ -645,6 +645,7 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   per episode/tugas/asesmen) bukan dobel dan tetap. Tidak ada
   info yang hilang; data/API/hak akses/login tidak berubah.
 - **Foto klien kanan beroval gradasi di Profil 360 (v2.91,
+  gradasi ovalnya DIHAPUS v2.94 — lihat di bawah;
   Fayhsa 22 Des 2026 19:36 WIB: foto sebelah kanan saja, ruang
   kosong untuk foto lebih besar, gradasi setengah lingkaran
   berbentuk oval berisi foto, bayangan menggelap kanan bawah
@@ -684,6 +685,45 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   keterangan + tombol aksi melebar di bawahnya. Gelap/terang
   sama bagusnya, cetak terang berbingkai emas tanpa bayangan/
   lengkung. Data/API/hak akses/login tidak berubah.
+- **Background foto klien otomatis gradasi Monalisa (v2.93,
+  Fayhsa 22 Des 2026: "gradasi warna sesuai monalisa aja")**:
+  sesudah crop geser-zoom, background foto klien dihilangkan
+  otomatis LOKAL di server (model MODNet offline folder
+  model/modnet.onnx + onnxruntime-web optionalDependencies;
+  foto tidak pernah ke layanan luar) diganti gradasi
+  navy-emas Monalisa, pratinjau banding asli vs hasil dipilih
+  pemakai ("Pakai hasil ini"/"Pakai foto asli"/Kembali),
+  yang dipilih tersimpan satu sumber lewat endpoint foto
+  existing (kompresi v2.59 tetap). Semua pintu foto klien
+  (Profil 360, tab Asesmen) + Asesmen Manual (panel inline,
+  hanya PK) tersapu; foto profil pegawai tetap asli. Model/
+  paket belum terpasang di PC = jujur belum-aktif, foto asli
+  langsung tersimpan; gagal/tidak terdeteksi jujur tampil,
+  foto asli tetap bisa disimpan. Foto lama tidak diubah
+  massal.
+- **Login ringan + gradasi oval dihapus (v2.94, Fayhsa
+  22 Des 2026 20:24 WIB: "Di versi 292 loginnya berat benr
+  deh terus gradasi bentuk oval dihilangin aja")**: beban
+  layar login diringankan terukur tanpa mengubah paten
+  login/loading — PNG tertanam logo-mark/logo-mark-light/
+  favicon/logo diperkecil 787x927 -> lebar 256 (88 KB ->
+  +-5 KB per berkas, gambar logo asli sama, tampil maks
+  56px), preload hanya logo putih layar login (logo
+  sidebar/overlay tidak lagi berebut bandwidth form),
+  script vendor/config/hari-libur/app.js defer (urutan
+  tetap, form cat pertama tidak menunggu parse 1,2 MB
+  app.js), foto gedung decoding async, pan gedung digambar
+  maks +-30fps (paten v2.49) dan hanya layar auth yang
+  terlihat. Total muatan login +-819 KB -> +-627 KB gzip.
+  Kutipan PASTI, form sekali <1,2 dtk, tombol Masuk diam,
+  gedung pan + berhenti sesaat saat mengetik, transisi satu
+  kurva, sesi/2FA/login Username-NIP tidak berubah. Blok
+  gradasi oval v2.91 dihapus bersih dari style.css +
+  komentar sisa app.js (kelasnya sudah tidak dipakai markup
+  sejak v2.92); layout kepala Profil 360 (identitas kiri,
+  foto kanan, grid keterangan, aksi sebaris, mobile sama
+  desktop), bingkai ID card v2.92, dan gradasi background
+  foto v2.93 tetap. Data/API/hak akses tidak berubah.
 - **Foto klien ikut dicetak (v2.24)**: dokumen cetak laporan
   klien (Cetak Laporan Klien Profil 360, Kartu Pembimbingan,
   Dokumen Orientasi, Catatan Hasil Bimbingan, Laporan Hasil
