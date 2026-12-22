@@ -719,8 +719,8 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   pemakai ("Pakai hasil ini"/"Pakai foto asli"/Kembali),
   yang dipilih tersimpan satu sumber lewat endpoint foto
   existing (kompresi v2.59 tetap). Semua pintu foto klien
-  (Profil 360, tab Asesmen) + Asesmen Manual (panel inline,
-  hanya PK) tersapu; foto profil pegawai tetap asli. Model/
+  (Profil 360, tab Asesmen) + Asesmen Manual (sejak v3.02
+  klik kotak foto seperti Profil Klien, hanya PK) tersapu; foto profil pegawai tetap asli. Model/
   paket belum terpasang di PC = jujur belum-aktif, foto asli
   langsung tersimpan; gagal/tidak terdeteksi jujur tampil,
   foto asli tetap bisa disimpan. Foto lama tidak diubah
@@ -1484,7 +1484,8 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   jenjang lengkap, spesimen tanda tangan tertempel dokumen),
   umur otomatis dari tanggal lahir, skor/kategori RRI +
   Kriminogenik + penormaan ISPN otomatis server. Foto manual
-  unggah + geser/zoom untuk dokumen RRI/Kriminogenik. Tanda
+  untuk dokumen RRI/Kriminogenik seperti foto Profil Klien
+  (v3.02 di bawah). Tanda
   tangan klien lewat consent dulu (v2.75), bisa sebelum simpan
   ikut sekali simpan (v2.73). Tersimpan di tabel tersendiri
   asesmen_manual: tidak menempel klien/layanan, tidak
@@ -1494,6 +1495,27 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   hanya PK pemilik). Daftar riwayat bisa dicari; dokumen
   terpisah per instrumen berkop + Cetak/Unduh PDF sesaat pola
   v2.72/v2.74/v2.76. Audit tanpa identitas/jawaban/foto/ttd.
+- **Foto Asesmen Manual seperti Profil Klien + form asesmen
+  lebar + Lupa password di bawah Password (v3.02, Fayhsa
+  22 Des 2026 23:26/23:28/23:30 WIB)**: kotak foto Asesmen
+  Manual bersih tanpa tombol terpisah di bawahnya; klik
+  kotak membuka pratinjau berisi Unggah Foto (belum ada) /
+  Ganti Foto + Hapus Foto (sudah ada) hanya yang berhak
+  mengisi, yang hanya melihat pratinjau + Download. Crop
+  geser-zoom rasio 3:4 + banding Foto asli vs Background
+  gradasi + stamp logo Monalisa memakai editor/helper foto
+  klien yang sama (endpoint pratinjau manual existing,
+  hanya PK), Kembali mengatur crop tanpa kehilangan
+  zoom/geser, foto asli pilihan petugas bersih tanpa
+  stamp; pilihan/hapus masuk form dan tersimpan saat
+  Simpan Asesmen Manual, isian form tidak hilang selama
+  pratinjau/crop/banding (X/Escape kembali ke form).
+  Modal form asesmen manual DAN terdaftar dilebarkan
+  desktop (1120px), HP menyesuaikan layar tanpa overflow
+  horizontal. Lupa password login di bawah field Password
+  sebelum tombol Masuk, tabindex -1: Tab mengalir
+  Username/NIP -> Password -> Masuk tanpa tersangkut;
+  klik tetap toast hubungi Admin TU, paten login lain utuh.
 - **Skeleton tidak abadi (v2.48, Fayhsa: skeleton Data
   Perbaikan di atas "Baris impor manual" jalan terus saat
   pertama dimuat)**: skeleton hanya untuk data yang benar-benar

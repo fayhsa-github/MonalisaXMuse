@@ -9451,3 +9451,64 @@ ditolak server nol baris + data lama utuh, penyelesaian
 atomik sekali jalan + idempoten + dokumen usulan wajib
 rollback, klien baru dan penjamin baru tetap tersimpan/
 antrean, PK ditolak 403).
+
+## Definisi v3.02
+
+Foto Asesmen Manual seperti foto Profil Klien + form
+asesmen desktop lebih lebar + Lupa password di bawah
+Password (Fayhsa 22 Des 2026 malam: 23:26 WIB "untuk
+asesmen manual terkait foto fiturnya seperti foto pada
+profil klien ya klik di kotak fotonya untuk ganti foto
+upload foto dan lainnya ya"; 23:28 WIB "oke untuk lebar
+form asesmen manual di lebarin lagi ya untuk ukuran
+desktop pkurang lebar, tapi tetap responsif untuk ukuran
+hp disesuaikan"; 23:30 WIB "lupa password di form login
+letaknya di bawah password dong, kalo di tab indexnya ke
+lupa password mulu soalnya kalo pas lagi isi user dan
+password"). Sebelumnya kotak foto manual punya tombol
+terpisah di bawahnya (Unggah Foto, slider Zoom + Tengah,
+Hapus Background + panel banding inline v2.93) dan modal
+form asesmen selebar modal biasa 600px; Lupa password di
+baris label Password sehingga Tab dari Username/NIP
+lompat ke Lupa password sebelum field Password.
+Sekarang (public/app.js + public/style.css +
+public/index.html): kotak foto manual bersih tanpa
+embel-embel, klik membuka pratinjau (form asesmen
+disimpan utuh node DOM-nya, isian tidak hilang) berisi
+Unggah Foto bila belum ada / Ganti Foto + Hapus Foto +
+Download bila sudah ada, tombol foto hanya yang berhak
+mengisi (boleh_isi server), yang hanya melihat pratinjau
++ Download. Unggah/ganti memakai editor crop bersama
+bukaEditorCropFoto target manual rasio 3:4 (600x800,
+geser + zoom + Tengah + tombol panah, anti-scroll HP
+sama), sesudah crop banding Foto asli vs Background
+gradasi + stamp logo Monalisa lewat endpoint pratinjau
+manual existing (hanya PK, proses lokal server v2.93/
+v2.96/v2.97 sama): Pakai hasil ini / Pakai foto asli
+(bersih tanpa stamp) / Kembali mengatur crop tanpa
+kehilangan zoom/geser; model belum aktif/gagal jujur
+seperti foto klien. Pilihan/hapus foto masuk form dan
+tersimpan ke tabel asesmen_manual saat Simpan Asesmen
+Manual — tidak terhubung klien terdaftar, tidak mengubah
+risiko siapa pun; X/Escape/backdrop saat pratinjau/crop/
+banding kembali ke form utuh. Fungsi/panel foto manual
+lama dihapus, tidak ada editor kedua. Modal form
+asesmen manual dan terdaftar (satu kelas .asesmen-form,
+openModal opsi lebarAsesmen) max-width 1120px desktop,
+HP max-width layar tanpa overflow horizontal; kelas
+lebar dilepas di modal lain/pratinjau dokumen dan pulih
+bersama form. Lupa password pindah ke bawah kotak
+field Password sebelum tombol Masuk, rata kanan,
+tabindex -1: Tab mengalir Username/NIP -> Password ->
+Masuk tanpa tersangkut Lupa password; klik tetap toast
+hubungi Admin TU, kunci kecil + garis emas hover tetap,
+paten login utuh (kutipan PASTI, form sekali <1,2 dtk,
+tombol Masuk diam, gedung pan, transisi satu kurva,
+loading hanya sesudah login, sesi idle 30 menit, 2FA,
+Username/NIP). Data/API/hak akses tidak berubah.
+Uji test-v302 (statik klik kotak/pratinjau/crop/banding/
+tombol lama hilang, lebar desktop + HP, urutan markup +
+tab Lupa password, sandbox: app.js/index/style terlayani
+v3.02, login PK, pratinjau background manual gerbang PK,
+simpan asesmen manual berfoto + hapus foto tersimpan,
+pejabat lihat saja).

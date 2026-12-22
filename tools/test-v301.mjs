@@ -43,8 +43,8 @@ const seg = (dari, sampai) => {
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check app/server', nodeCheck('public/app.js') && nodeCheck('server.js'));
-cek('APP_VERSION v3.01 satu sumber',
-  app.includes("const APP_VERSION = 'v3.01';")
+cek('APP_VERSION v3.02 satu sumber',
+  app.includes("const APP_VERSION = 'v3.02';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.01 sesudah v3.00 + aturan hidup',
   arsip.indexOf('## Definisi v3.01') > arsip.indexOf('## Definisi v3.00')
@@ -192,7 +192,7 @@ const dir = buatSandbox();
 const sv = await jalankanServer(dir);
 try {
   const appJs = await (await fetch(sv.base + '/app.js')).text();
-  cek('app.js terlayani v3.01', appJs.includes("const APP_VERSION = 'v3.01';"));
+  cek('app.js terlayani v3.02', appJs.includes("const APP_VERSION = 'v3.02';"));
   const reg = await login(sv.base, 'kasubsi_reg', 'reg123');
   const pk = await login(sv.base, 'fayhsa', 'fayhsa123');
   cek('login Kasubsi Registrasi + PK sandbox', reg.ok && pk.ok && reg.id && pk.id);
