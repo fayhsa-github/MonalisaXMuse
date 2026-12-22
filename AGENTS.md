@@ -923,6 +923,17 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   Tingkat Kebutuhan Kriminogenik, halaman 6 Bagian B.1,
   halaman 7 Bagian B.2 + tanda tangan petugas dan klien
   (pemisah halaman tegas + ukuran rapat seperti RRI).
+  Lembar Persetujuan (v2.88, Fayhsa): kotak RAHASIA
+  dihilangkan dan tulisan LEMBAR PERSETUJUAN (INFORMED
+  CONSENT) warna hitam tanpa blok warna gelap, di PDF dan
+  pratinjau HTML; RRI/Kriminogenik tetap seperti sekarang.
+  Susunan halaman ISPN (v2.87, Fayhsa): kotak RAHASIA dihapus
+  dari dokumen ISPN (RRI/Kriminogenik tetap);
+  halaman 1 kop + data demografi bersih, halaman 2 Variabel
+  I. Dimensi Risiko Keamanan (security) + Keselamatan
+  (safety), halaman 3 Stabilitas (stability) + Kemasyarakatan
+  (society), halaman 4 Pembobotan Dimensi Risiko sampai
+  tanda tangan (pemisah halaman tegas + ukuran rapat).
 - **Efek tampilan preview (v2.64, Fayhsa menyetujui preview
   efek dari video Mado Labs: "Oke boleh pasang")**: enam efek
   ringan di dalam aplikasi saja, login/loading tidak disentuh
@@ -1184,7 +1195,7 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   (pratinjau HTML, cetak, dan PDF sama). Foto klien di tengah
   di bawah kotak RAHASIA dengan jarak, tidak mepet. Dokumen
   ISPN dan Lembar Persetujuan tidak memakai blok identitas
-  pembuka dan tidak memakai foto (kop + RAHASIA tetap; data
+  pembuka dan tidak memakai foto (kop tetap, RAHASIA dihapus ISPN v2.87 + Persetujuan v2.88; data
   demografi ISPN dan identitas di dalam consent tetap ada).
 - **Tabel hasil asesmen Profil 360 (v2.77, Fayhsa: tabel hasil
   asesmen di profil dirapikan biar enak dilihat)**: riwayat

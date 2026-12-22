@@ -8887,3 +8887,33 @@ HTML; Kriminogenik memakai ukuran rapat seperti RRI v2.84
 supaya tiap kelompok muat halamannya. RRI/ISPN tidak
 berubah. Uji test-v286 (render PDF Kriminogenik sungguhan:
 7 halaman, isi per halaman 3-7 sesuai susunan).
+
+## Definisi v2.87
+
+Dokumen ISPN (Fayhsa 22 Des 2026): kotak RAHASIA dihapus dari
+dokumen ISPN saja (model tanpaRahasia, PDF + pratinjau HTML;
+RRI/Kriminogenik/Persetujuan tetap ber-RAHASIA). Susunan 4
+halaman: halaman 1 kop + data demografi bersih existing,
+halaman 2 Variabel I. Dimensi Risiko — Dimensi Risiko
+Keamanan (security) + Dimensi Risiko Keselamatan (safety),
+halaman 3 Dimensi Risiko Stabilitas (stability) + Dimensi
+Risiko Kemasyarakatan (society), halaman 4 Pembobotan
+Dimensi Risiko sampai tanda tangan petugas dan klien
+(termasuk Variabel II-IV, Penormaan Akhir, Rekomendasi,
+Kesimpulan). Pemisah halaman tegas (blok halaman-baru) di
+model dokumen; ISPN memakai ukuran rapat seperti RRI supaya
+tiap kelompok muat halamannya. Uji test-v287 (render PDF
+ISPN sungguhan: 4 halaman, isi per halaman, tanpa RAHASIA).
+
+## Definisi v2.88
+
+Dokumen Lembar Persetujuan (Informed Consent) asesmen
+(Fayhsa 22 Des 2026): kotak RAHASIA dihilangkan dari lembar
+persetujuan (model tanpaRahasia kini ISPN + Persetujuan),
+dan tulisan "LEMBAR PERSETUJUAN (INFORMED CONSENT)" warna
+hitam tanpa blok warna gelap di belakangnya (model
+judulPolosV288, dirender PDF dan pratinjau HTML). Berlaku
+lembar persetujuan saja; RRI/Kriminogenik tetap ber-RAHASIA
+dengan judul berblok gelap seperti sekarang. Uji test-v288
+(render PDF persetujuan sungguhan: tanpa RAHASIA, judul ada,
+tanpa isian navy blok judul).

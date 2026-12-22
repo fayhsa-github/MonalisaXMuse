@@ -26780,8 +26780,12 @@ function asesmenModelDokumenV272(r, k, instrumen, opsi) {
         ['Keahlian/Keterampilan (Bakat)', demografi.keahlian],
         ['Penyakit/Perawatan Kesehatan yang Dibutuhkan', demografi.penyakit],
       ].map(([l, v]) => [l, v === null || v === undefined || v === '' ? '—' : String(v)]) },
+      // v2.87 Fayhsa: ISPN hal 2 Variabel I Keamanan+Keselamatan,
+      // hal 3 Stabilitas+Kemasyarakatan, hal 4 Pembobotan s.d. ttd.
+      { t: 'halaman-baru' },
       { t: 'h3', teks: 'Variabel I. Dimensi Risiko' });
     hasil.ispn.dimensi.forEach((dm, di) => {
+      if (di === 2) bagian.push({ t: 'halaman-baru' });
       bagian.push({ t: 'h3', teks: dm.judul },
         { t: 'tabel', header: ['No', 'Indikator', 'Jawaban (Ya=1, Tidak=0)', 'Nilai'],
           lebar: [0.6, 5.6, 2.2, 0.8],
@@ -26793,6 +26797,7 @@ function asesmenModelDokumenV272(r, k, instrumen, opsi) {
         { t: 'p', teks: 'Catatan PK: ' + ((demografi.catatan_dimensi || [])[di] || '') });
     });
     bagian.push(
+      { t: 'halaman-baru' },
       { t: 'h3', teks: 'Pembobotan Dimensi Risiko' },
       { t: 'tabel', header: ['No', 'Dimensi Risiko', 'Nilai', 'Penormaan'],
         lebar: [0.6, 4, 1.4, 1.6],
@@ -26850,7 +26855,9 @@ function asesmenModelDokumenV272(r, k, instrumen, opsi) {
       + ' — ' + (k.nama || ''),
     kop: { logo: asesmenLogoBufferV272() },
     halamanIdentitas,
-    rapatV284: instrumen === 'rri' || instrumen === 'kriminogenik', // v2.84 RRI rapat, v2.86 Kriminogenik rapat
+    rapatV284: instrumen === 'rri' || instrumen === 'kriminogenik' || instrumen === 'ispn', // v2.84 RRI, v2.86 Kriminogenik, v2.87 ISPN rapat
+    tanpaRahasia: instrumen === 'ispn' || instrumen === 'persetujuan', // v2.87 ISPN, v2.88 Persetujuan: kotak RAHASIA dihapus
+    judulPolosV288: instrumen === 'persetujuan', // v2.88 judul hitam tanpa blok gelap
     identitas: halamanIdentitas ? { foto, rows: [
       ['Nama Lengkap Narapidana/Klien Pemasyarakatan', k.nama || ''],
       ['Nomor Register', noRegTampilServer(k) || ''],
@@ -26887,8 +26894,8 @@ function asesmenDokumenHTMLV269(r, k, instrumen, opsi) {
       <div class="kop-alamat">Jalan Palmerah Barat V No. 12 Palmerah, Jakarta Barat, 11480<br>
       Telepon: 021-5483734, Faksimile: 021-5483734<br>
       Laman: bapasjakbar.kemenkumham.go.id, Pos-el: bapasbarat.dki@gmail.com</div>
-    </div></div>
-    <div class="rahasia">R A H A S I A</div>`;
+    </div></div>${model.tanpaRahasia ? '' : `
+    <div class="rahasia">R A H A S I A</div>`}`;
   const kvHTML = (rows) => `<table class="kv"><tbody>${rows.map(([l, v]) =>
     `<tr><td>${escHtml(l)}</td><td>: ${escHtml(v)}</td></tr>`).join('')}</tbody></table>`;
   const foto = model.identitas ? model.identitas.foto : null;
@@ -26903,7 +26910,7 @@ function asesmenDokumenHTMLV269(r, k, instrumen, opsi) {
     <p class="penting"><b>PENTING:</b> ${escHtml(model.penting)}</p></div>` : '';
   const blokHTML = (blok) => {
     if (blok.t === 'halaman-baru') return '<div class="halaman-baru"></div>'; // v2.85
-    if (blok.t === 'h2') return `<h2>${escHtml(blok.teks)}</h2>`;
+    if (blok.t === 'h2') return `<h2${model.judulPolosV288 ? ' class="judul-polos-v288"' : ''}>${escHtml(blok.teks)}</h2>`;
     if (blok.t === 'h3') return `<h3>${escHtml(blok.teks)}</h3>`;
     if (blok.t === 'p') return `<p${blok.kanan ? ' style="text-align:right"' : ''}>${escHtml(blok.teks)}</p>`;
     if (blok.t === 'ol') return `<ol>${blok.items.map(i => `<li>${escHtml(i)}</li>`).join('')}</ol>`;
@@ -26940,6 +26947,7 @@ body{font-family:Arial,Helvetica,sans-serif;color:#111;font-size:11pt;line-heigh
 .kop-alamat{font-size:9.5pt}
 .rahasia{text-align:center;font-weight:bold;border:1.5px solid #111;display:table;margin:10px auto;padding:2px 18px;letter-spacing:2px}
 h2{background:#0B1F3A;color:#fff;text-align:center;font-size:12pt;padding:6px 8px;margin:18px 0 10px}
+h2.judul-polos-v288{background:none;color:#000}
 h3{font-size:11pt;margin:14px 0 6px;color:#0B1F3A}
 table.asesmen{width:100%;border-collapse:collapse;margin:6px 0 10px}
 table.asesmen th{background:#1B7A43;color:#fff;border:1px solid #555;padding:5px 6px;text-align:left;font-size:10pt}
