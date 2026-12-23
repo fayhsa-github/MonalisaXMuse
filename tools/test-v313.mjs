@@ -26,7 +26,7 @@ console.log('== Sintaks + versi + definisi ==');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' }); cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
 cek('APP_VERSION v3.13 satu sumber',
-  app.includes("const APP_VERSION = 'v3.32';")
+  app.includes("const APP_VERSION = 'v3.33';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.13 sesudah v3.12 + aturan hidup section Admin',
   arsip.indexOf('## Definisi v3.13') > arsip.indexOf('## Definisi v3.12')
@@ -43,7 +43,7 @@ cek('submenu AI/Tampilan Login hanya Admin TU (kelola), Kepala tidak melihatnya'
 cek('semua kartu settingan lama tetap ada',
   ['Status Pengingat WhatsApp', 'Token Perangkat WhatsApp', 'Kirim Pesan Uji WhatsApp',
    'Konsep Surat Perintah Google Docs', 'Riwayat Konsep Surat Perintah',
-   'Email Otomatis', 'AI — Sempurnakan Kalimat PK',
+   'Email Otomatis', 'Penyedia AI', 'Sempurnakan Kalimat PK', 'Chatbot Mona', 'Aktivitas AI',
    'Log Pengiriman WhatsApp', 'Riwayat Perubahan Token']
     .every(s => app.includes(s)));
 cek('semua isian/tombol lama tetap ada (id + aksi)',
@@ -170,7 +170,7 @@ try {
   const rApp = await fetch(sv.base + '/app.js', { headers: H(admin) });
   const teksApp = await rApp.text();
   cek('app.js terlayani v3.13 + section Admin',
-    teksApp.includes("const APP_VERSION = 'v3.32';")
+    teksApp.includes("const APP_VERSION = 'v3.33';")
     && teksApp.includes('gantiSubmenuAdmin') && teksApp.includes('admin-panel'));
 } finally {
   await sv.berhenti();

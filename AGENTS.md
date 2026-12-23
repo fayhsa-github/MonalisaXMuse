@@ -1802,6 +1802,21 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   dan status kode akses membungkus overflow-wrap
   anywhere, input selebar kartu; disapu token WA dan
   API key Google/Resend).
+- **Kartu section AI + Tampilan Login Admin API (v3.33,
+  Fayhsa 24 Des 2026 01:44 WIB)**: submenu AI dan
+  Tampilan Login tidak lagi satu kartu besar — dipecah
+  kartu-kartu section terpisah satu gaya admin-kartu
+  seperti Komunikasi, satu kolom ke bawah. AI: Penyedia
+  AI (status + pilihan lokal/Google + kotak Google),
+  Sempurnakan Kalimat PK (saklar/batas/simpan, tetap
+  menyimpan pilihan penyedia), Chatbot Mona (AI Lokal,
+  saklar mengikuti saklar fitur AI tanpa kontrol dobel),
+  Aktivitas AI (catatan pemakaian tanpa isi teks).
+  Tampilan Login: Urutan & Status Carousel Login,
+  Tambah Slide Instagram, Daftar Slide, Preview &
+  Caption. Dokumen/Catatan & Riwayat sudah terpisah
+  konsisten. Ringkasan status, draft antar-submenu,
+  overflow, dan hak Admin TU/Kepala tidak berubah.
 - **Efek tampilan preview (v2.64, Fayhsa menyetujui preview
   efek dari video Mado Labs: "Oke boleh pasang")**: enam efek
   ringan di dalam aplikasi saja, login/loading tidak disentuh

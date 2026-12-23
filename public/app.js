@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.32';
+const APP_VERSION = 'v3.33';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -8092,11 +8092,10 @@ async function renderAdminFonnte(v) {
       kelompokAdmin('Konsep Surat Perintah & riwayatnya', kartuSprint))
     + (kelola ? panelAdmin('ai', 'afRingkasAi',
       afChipRingkas('Penyedia AI', 'memuat status…', false),
-      kelompokAdmin('Pengaturan AI — satu kelompok', kartuAi)) : '')
+      kelompokAdmin('Penyedia AI, Sempurnakan Kalimat PK, Chatbot Mona & aktivitas AI', kartuAi)) : '')
     + (kelola ? panelAdmin('tampilan-login', 'afRingkasLogin',
       afChipRingkas('Slide login', 'memuat status…', false),
-      kelompokAdmin('Slide Instagram & carousel berita login',
-        `<p class="muted admin-ket-carousel">Urutan carousel halaman login: kutipan PASTI, lalu slide Instagram aktif di bawah ini, lalu berita pemasyarakatan. Slide nonaktif tidak tampil.</p>` + kartuSlideLogin)) : '')
+      kelompokAdmin('Urutan carousel, slide Instagram & daftar slide', kartuSlideLogin)) : '')
     + panelAdmin('catatan-riwayat', 'afRingkasCatatan',
       afChipRingkas('Perubahan token', (d.audit || []).length ? (d.audit || []).length + ' tercatat' : 'belum ada tercatat', !!(d.audit || []).length),
       kelompokAdmin('Riwayat perubahan pengaturan', `<div class="admin-grid">${kartuRiwayatToken}</div>`)) + `</div></div>`;
@@ -8155,10 +8154,22 @@ async function afMuatSlideLogin() {
         <button class="ghost sm" onclick="afHapusSlideLogin(${s.id})">Hapus</button>
       </div>
     </div>`).join('');
-  el.innerHTML = `<div class="card admin-kartu anim-in-3"><div class="card-head"><div><h3>Slide Login — Instagram Bapas</h3>
-    <p class="muted" style="margin:0">Tempel tautan postingan Instagram Bapas Jakarta Barat; slide aktif bergantian di halaman login sesudah kutipan PASTI, sebelum berita pemasyarakatan. Di halaman login slide tampil sebagai preview gambar bergradasi transparan; klik preview-nya membuka postingan di tab baru. Gambar preview diambil otomatis dari link postingannya; unggah gambar manual hanya cadangan terakhir bila pengambilan otomatis belum berhasil.</p></div>
+  // v3.33 — Tampilan Login dipecah kartu section seperti
+  // Komunikasi: urutan/status carousel, tambah slide, daftar.
+  el.innerHTML = `<div class="admin-grid">
+  <div class="card admin-kartu anim-in-1"><div class="card-head"><div><h3>Urutan &amp; Status Carousel Login</h3>
+    <p class="muted" style="margin:0">Urutan carousel halaman login: kutipan PASTI, lalu slide Instagram aktif, lalu berita pemasyarakatan. Slide nonaktif tidak tampil.</p></div>
     <div class="btn-row"><span class="badge">${daftar.filter(s => s.aktif).length} slide aktif</span></div></div>
-    <div class="admin-grup-label">Tambah slide</div>
+    <div class="admin-grup-label">Status</div>
+    <dl class="kv">
+      <dt>Urutan tampil</dt><dd>Kutipan PASTI → slide Instagram aktif → berita pemasyarakatan</dd>
+      <dt>Slide Instagram</dt><dd>${daftar.filter(s => s.aktif).length} aktif dari ${daftar.length} slide</dd>
+      <dt>Preview gambar</dt><dd>Diambil otomatis dari link postingannya; unggah gambar manual hanya cadangan terakhir. Klik preview di halaman login membuka postingan di tab baru.</dd>
+    </dl>
+  </div>
+  <div class="card admin-kartu anim-in-2"><div class="card-head"><div><h3>Tambah Slide Instagram</h3>
+    <p class="muted" style="margin:0">Tempel tautan postingan Instagram Bapas Jakarta Barat; slide aktif bergantian di halaman login sesudah kutipan PASTI, sebelum berita pemasyarakatan.</p></div></div>
+    <div class="admin-grup-label">Isian &amp; tambah</div>
     <label>Tautan postingan Instagram</label>
     <input id="afSlideTautan" placeholder="https://www.instagram.com/p/… atau /reel/…">
     <label>Judul singkat (maksimal 160 karakter)</label>
@@ -8167,9 +8178,12 @@ async function afMuatSlideLogin() {
     <input id="afSlideTanggal" type="date">
     <p class="hint">Tanggal kosong memakai tanggal hari ini. Urutan tampil mengikuti daftar di bawah; slide nonaktif tidak tampil di halaman login.</p>
     <div class="btn-row"><button class="primary" onclick="afTambahSlideLogin()">Tambah Slide</button></div>
+  </div>
+  <div class="card admin-kartu card-lebar anim-in-3"><div class="card-head"><div><h3>Daftar Slide, Preview &amp; Caption</h3>
+    <p class="muted" style="margin:0">Urutan tampil mengikuti daftar ini. Per slide: status preview gambar, caption cuplikan, ambil ulang preview, gambar manual cadangan, naik/turun, aktif/nonaktif, dan hapus.</p></div></div>
     <div class="admin-grup-label">Daftar slide (urutan tampil)</div>
     ${daftar.length ? baris : '<p class="muted">Belum ada slide Instagram. Halaman login menampilkan kutipan PASTI dan berita pemasyarakatan seperti biasa.</p>'}
-  </div>`;
+  </div></div>`;
 }
 async function afTambahSlideLogin() {
   const tautan = ((document.getElementById('afSlideTautan') || {}).value || '').trim();
@@ -8285,16 +8299,17 @@ async function afMuatAi() {
     afChipRingkas('Penyedia terpilih', penyediaLabel, true)
     + afChipRingkas('Fitur AI', a.aktif ? 'aktif' : 'belum aktif', !!a.aktif)
     + afChipRingkas('Chatbot Mona', 'AI Lokal', true));
-  el.innerHTML = `<div class="card admin-kartu anim-in-3"><div class="card-head"><div><h3>AI — Sempurnakan Kalimat PK</h3>
-    <p class="muted" style="margin:0">Khusus Pembimbing Kemasyarakatan. Bawaan AI Lokal: model berjalan di komputer ini dan teks draft PK tidak dikirim ke layanan luar. Google API hanya bila dipilih dan dikonfirmasi di bawah.</p></div>
+  // v3.33 — AI dipecah kartu section seperti Komunikasi:
+  // penyedia, Sempurnakan Kalimat PK, Chatbot Mona, aktivitas.
+  el.innerHTML = `<div class="admin-grid">
+  <div class="card admin-kartu anim-in-1"><div class="card-head"><div><h3>Penyedia AI</h3>
+    <p class="muted" style="margin:0">Bawaan AI Lokal: model berjalan di komputer ini dan teks draft PK tidak dikirim ke layanan luar. Google API hanya bila dipilih dan dikonfirmasi di kartu ini, lalu disimpan di kartu Sempurnakan Kalimat PK.</p></div>
     <div class="btn-row">${a.aktif ? `<span class="badge">${esc(penyediaLabel)} aktif</span>` : '<span class="badge warn">AI belum aktif</span>'}</div></div>
     <div class="admin-grup-label">Status</div>
     <dl class="kv">
       <dt>Penyedia terpilih</dt><dd>${esc(penyediaLabel)}</dd>
       <dt>AI Lokal</dt><dd>${esc(keadaanLabel)}${lokal.antrean ? ' • antrean ' + esc(String(lokal.antrean)) : ''}</dd>
       <dt>Google API</dt><dd class="admin-nilai-panjang">${gkey.terpasang ? `API key terpasang <b>${esc(gkey.tersamar || '••••')}</b>` : 'API key belum diisi'} • model ${esc(google.model || 'gemini-helium')}</dd>
-      <dt>Saklar fitur</dt><dd>${a.saklar_aktif ? 'Hidup' : 'Mati'}</dd>
-      <dt>Batas panjang isian</dt><dd>${esc(String(a.batas_karakter || ''))} karakter</dd>
     </dl>
     <div class="admin-grup-label">Penyedia</div>
     <label>Penyedia AI</label>
@@ -8311,17 +8326,39 @@ async function afMuatAi() {
       <label><input type="checkbox" id="afAiKonfirmasiGoogle"> Saya sadar kalimat draft PK akan dikirim ke server Google dan setuju mengaktifkan Google API.</label>
       ${gkey.terpasang ? '<div class="btn-row"><button class="ghost" onclick="afHapusGoogleKey()">Hapus API key Google</button></div>' : ''}
     </div>
+  </div>
+  <div class="card admin-kartu anim-in-2"><div class="card-head"><div><h3>Sempurnakan Kalimat PK</h3>
+    <p class="muted" style="margin:0">Khusus Pembimbing Kemasyarakatan: saklar fitur, batas panjang isian, dan simpan pengaturan AI termasuk pilihan penyedia di kartu sebelumnya.</p></div>
+    <div class="btn-row">${a.saklar_aktif ? '<span class="badge">Saklar hidup</span>' : '<span class="badge warn">Saklar mati</span>'}</div></div>
+    <div class="admin-grup-label">Status</div>
+    <dl class="kv">
+      <dt>Saklar fitur</dt><dd>${a.saklar_aktif ? 'Hidup' : 'Mati'}</dd>
+      <dt>Batas panjang isian</dt><dd>${esc(String(a.batas_karakter || ''))} karakter</dd>
+    </dl>
     <div class="admin-grup-label">Saklar, batas &amp; simpan</div>
     <label><input type="checkbox" id="afAiAktif" ${a.saklar_aktif ? 'checked' : ''}> Fitur Sempurnakan dengan AI dihidupkan</label>
     <p class="hint">Saklar yang sama juga mengatur chatbot Mona. Mona selalu memakai AI Lokal di komputer ini (tidak pernah Google API) dan hanya menjawab dari data sesuai hak akses pengguna yang login.</p>
     <label>Batas panjang isian (karakter, 200–8000)</label>
     <input id="afAiBatas" type="number" min="200" max="8000" step="100" value="${esc(String(a.batas_karakter || 2000))}">
     <div class="btn-row"><button class="primary" onclick="afSimpanAi()">Simpan Pengaturan AI</button></div>
+  </div>
+  <div class="card admin-kartu anim-in-3"><div class="card-head"><div><h3>Chatbot Mona</h3>
+    <p class="muted" style="margin:0">Mona selalu memakai AI Lokal di komputer ini, tidak pernah Google API, dan hanya menjawab dari data sesuai hak akses pengguna yang login.</p></div>
+    <div class="btn-row"><span class="badge">AI Lokal</span></div></div>
+    <div class="admin-grup-label">Status</div>
+    <dl class="kv">
+      <dt>Penyedia Mona</dt><dd>AI Lokal — ${esc(keadaanLabel)}</dd>
+      <dt>Saklar Mona</dt><dd>${a.saklar_aktif ? 'Hidup' : 'Mati'} — mengikuti saklar fitur AI di kartu Sempurnakan Kalimat PK</dd>
+      <dt>Sumber jawaban</dt><dd>Data Monalisa sesuai hak akses pengguna; pertanyaan data dan panduan dijawab langsung tanpa menunggu model.</dd>
+    </dl>
+  </div>
+  <div class="card admin-kartu card-lebar anim-in-3"><div class="card-head"><div><h3>Aktivitas AI</h3>
+    <p class="muted" style="margin:0">Catatan pemakaian terakhir Sempurnakan Kalimat dan Mona, tanpa isi teks.</p></div></div>
     <div class="admin-grup-label">Catatan pemakaian terakhir (tanpa isi teks)</div>
     ${(d.log || []).length ? (d.log || []).map(x => `<div class="list-row"><div class="grow"><b>${esc(x.user_nama || '—')}</b> — ${esc(x.permukaan || 'Sempurnakan kalimat')}
       <div class="meta">${esc(x.penyedia === 'google' ? 'Google API' : 'AI Lokal')}${x.model ? ' • ' + esc(x.model) : ''} • ${esc(x.status || '')}${x.tanda_count ? ' • ' + esc(String(x.tanda_count)) + ' tanda periksa lagi' : ''} • ${fmtTgl(x.created_at)}${x.created_at ? ' ' + esc(String(x.created_at).slice(11, 16)) : ''}</div></div></div>`).join('')
       : '<p class="muted">Belum ada pemakaian tercatat.</p>'}
-  </div>`;
+  </div></div>`;
 }
 function afAiPenyediaBerubah() {
   const pilih = document.querySelector('input[name="afAiPenyedia"]:checked');

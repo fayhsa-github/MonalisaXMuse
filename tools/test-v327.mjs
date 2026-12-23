@@ -22,7 +22,7 @@ for (const p of ['public/app.js', 'server.js']) {
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.29 satu sumber',
-  app.includes("const APP_VERSION = 'v3.32';")
+  app.includes("const APP_VERSION = 'v3.33';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.27 sesudah v3.26 + aturan hidup menu Admin satu kolom',
   arsip.indexOf('## Definisi v3.27') > arsip.indexOf('## Definisi v3.26')
@@ -57,8 +57,8 @@ cek('klik submenu hanya panel itu (gantiSubmenuAdmin panel-saja)',
 cek('rangkaian terkait tetap satu submenu',
   app.includes("kelompokAdmin('WhatsApp — status pengingat, token, pesan uji & log pengiriman'")
   && app.includes("kelompokAdmin('Konsep Surat Perintah & riwayatnya', kartuSprint)")
-  && app.includes("kelompokAdmin('Pengaturan AI — satu kelompok', kartuAi)")
-  && app.includes("kelompokAdmin('Slide Instagram & carousel berita login'"));
+  && app.includes("kelompokAdmin('Penyedia AI, Sempurnakan Kalimat PK, Chatbot Mona & aktivitas AI', kartuAi)")
+  && app.includes("kelompokAdmin('Urutan carousel, slide Instagram & daftar slide'"));
 
 console.log('== Kartu satu kolom ke bawah ==');
 const blok = css.slice(css.indexOf('v3.27 — menu Admin'), css.indexOf('/* v3.28'));

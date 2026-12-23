@@ -29,7 +29,7 @@ for (const p of ['public/app.js', 'server.js', 'lib/preview-slide-login-v324.js'
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.29 satu sumber',
-  app.includes("const APP_VERSION = 'v3.32';")
+  app.includes("const APP_VERSION = 'v3.33';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.28 sesudah v3.25 + aturan hidup preview sesuai link',
   arsip.indexOf('## Definisi v3.28') > arsip.indexOf('## Definisi v3.25')

@@ -14,7 +14,7 @@ const tidur=ms=>new Promise(r=>setTimeout(r,ms));
 const akar=process.cwd();
 const srv=readFileSync('server.js','utf8'), app=readFileSync('public/app.js','utf8');
 const agents=readFileSync('AGENTS.md','utf8'), arsip=readFileSync('AGENTS-arsip-riwayat.md','utf8');
-cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v3.32';"));
+cek('APP_VERSION v2.80', app.includes("const APP_VERSION = 'v3.33';"));
 cek('predikat antrean memeriksa dibatalkan_pada', srv.includes("AND r.dibatalkan_pada IS NULL"));
 cek('pencarian melewati penyembunyian antrean', srv.includes('// v2.80 — pencarian nama/nomor tetap menemukan'));
 cek('definisi v2.80 di arsip sesudah v2.79 + aturan hidup', arsip.indexOf('## Definisi v2.80')>arsip.indexOf('## Definisi v2.79') && agents.includes('v2.80'));

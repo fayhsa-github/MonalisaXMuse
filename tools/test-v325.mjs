@@ -27,7 +27,7 @@ console.log('== Sintaks + versi + definisi ==');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' }); cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
 cek('APP_VERSION v3.25 satu sumber',
-  app.includes("const APP_VERSION = 'v3.32';")
+  app.includes("const APP_VERSION = 'v3.33';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.25 sesudah v3.24 + aturan hidup submenu Admin',
   arsip.indexOf('## Definisi v3.25') > arsip.indexOf('## Definisi v3.24')
@@ -85,20 +85,20 @@ cek('Komunikasi: status + token + uji + log WhatsApp satu rangkaian, email kelom
   rakit.includes("kelompokAdmin('WhatsApp — status pengingat, token, pesan uji & log pengiriman'")
   && rakit.includes('kartuWaStatus + kartuTokenWa + kartuUjiWa + kartuLogWa')
   && rakit.includes("kelompokAdmin('Email otomatis'"));
-cek('Dokumen: konsep Surat Perintah + riwayatnya; AI satu kelompok',
+cek('Dokumen: konsep Surat Perintah + riwayatnya; AI section terpisah v3.33',
   rakit.includes("kelompokAdmin('Konsep Surat Perintah & riwayatnya', kartuSprint)")
-  && rakit.includes("kelompokAdmin('Pengaturan AI — satu kelompok', kartuAi)")
+  && rakit.includes("kelompokAdmin('Penyedia AI, Sempurnakan Kalimat PK, Chatbot Mona & aktivitas AI', kartuAi)")
   && app.includes('Riwayat Konsep Surat Perintah')
   && app.includes('Catatan pemakaian terakhir (tanpa isi teks)'));
 cek('Tampilan Login: slide + keterangan carousel berita; Catatan: riwayat token',
-  rakit.includes("kelompokAdmin('Slide Instagram & carousel berita login'")
-  && rakit.includes('kutipan PASTI, lalu slide Instagram aktif')
+  rakit.includes("kelompokAdmin('Urutan carousel, slide Instagram & daftar slide'")
+  && app.includes('kutipan PASTI, lalu slide Instagram aktif')
   && rakit.includes("kelompokAdmin('Riwayat perubahan pengaturan'")
   && rakit.includes('kartuRiwayatToken'));
 cek('semua kartu/aksi lama tetap ada, tidak ada fungsi hilang',
   ['Status Pengingat WhatsApp', 'Token Perangkat WhatsApp', 'Kirim Pesan Uji WhatsApp',
    'Log Pengiriman WhatsApp', 'Email Otomatis', 'Konsep Surat Perintah Google Docs',
-   'AI — Sempurnakan Kalimat PK', 'Slide Login — Instagram Bapas',
+   'Penyedia AI', 'Sempurnakan Kalimat PK', 'Chatbot Mona', 'Aktivitas AI', 'Urutan &amp; Status Carousel Login', 'Tambah Slide Instagram', 'Daftar Slide, Preview &amp; Caption',
    'Riwayat Perubahan Token', 'afSimpanToken()', 'afKirimUji()', 'afSimpanSprint()',
    'afSimpanEmail()', 'afSimpanAi()', 'afTambahSlideLogin()']
     .every(x => app.includes(x))
@@ -226,7 +226,7 @@ try {
   const rApp = await fetch(sv.base + '/app.js', { headers: H(admin) });
   const teksApp = await rApp.text();
   cek('app.js terlayani v3.25 + submenu Admin lima panel',
-    teksApp.includes("const APP_VERSION = 'v3.32';")
+    teksApp.includes("const APP_VERSION = 'v3.33';")
     && teksApp.includes('ADMIN_SUBMENU_DEF')
     && teksApp.includes('gantiSubmenuAdmin')
     && teksApp.includes('afRingkasKomunikasi'));

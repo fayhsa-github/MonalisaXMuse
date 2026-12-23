@@ -10670,3 +10670,41 @@ Admin API (token WhatsApp, API key Google/Resend +
 baris statusnya). Nilai asli tidak ditulis di
 test/log/laporan. Test
 tools/test-v332.mjs. APP_VERSION v3.32.
+
+## Definisi v3.33
+
+Submenu AI dan Tampilan Login Admin API dipecah kartu
+section terpisah seperti Komunikasi (Fayhsa 24 Des 2026
+01:44 WIB: "sub menu ai dan tampilan login kartunya belum
+di pisah seperti di submenu komunikasi nih, gak rapi
+jadinya, dibuat section gitu kartunya gak cuma satu").
+AI yang semula satu kartu menjadi empat kartu admin-kartu
+satu kolom ke bawah: Penyedia AI (status penyedia/AI
+Lokal/Google API, pilihan radio lokal/Google, kotak
+Google berisi peringatan + API key tersamar + model +
+konfirmasi + hapus key), Sempurnakan Kalimat PK (status
+saklar/batas, saklar fitur, batas panjang isian, tombol
+Simpan Pengaturan AI yang tetap menyimpan pilihan
+penyedia kartu sebelumnya — id field tidak berubah),
+Chatbot Mona (status AI Lokal, saklar mengikuti saklar
+fitur AI tanpa kontrol dobel, sumber jawaban data hak
+akses), dan Aktivitas AI (catatan pemakaian terakhir
+tanpa isi teks). Tampilan Login yang semula satu kartu
+menjadi tiga kartu: Urutan & Status Carousel Login
+(urutan kutipan PASTI → slide Instagram aktif → berita,
+hitungan slide aktif, keterangan preview otomatis/manual
+cadangan), Tambah Slide Instagram (tautan/judul/tanggal
++ tombol Tambah), dan Daftar Slide, Preview & Caption
+(daftar urutan tampil, status preview per slide, caption,
+ambil ulang, gambar manual, naik/turun, aktif/nonaktif,
+hapus); keterangan urutan carousel lama di panel pindah
+ke kartu status, tidak dobel. Label kelompok submenu
+menyebut section-nya. Dokumen (konsep Surat Perintah +
+riwayat + riwayat pengaturan) dan Catatan & Riwayat
+(riwayat token) dicek sudah terpisah/konsisten seperti
+Komunikasi, tidak diubah. Ringkasan status submenu,
+draft tidak hilang pindah submenu (panel tetap di DOM),
+overflow v3.31/v3.32, desktop + HP terang + gelap, dan
+hak Admin TU/Kepala (AI + Tampilan Login khusus Admin
+TU) tidak berubah; tidak ada fungsi hilang/dobel.
+Test tools/test-v333.mjs. APP_VERSION v3.33.
