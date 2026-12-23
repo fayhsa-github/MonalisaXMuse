@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.09';
+const APP_VERSION = 'v3.10';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -7980,6 +7980,7 @@ async function renderAdminFonnte(v) {
   </div>` : ''}
   <div id="afSprint">${skeletonSection('panel')}</div>
   ${kelola ? `<div id="afEmail">${skeletonSection('panel')}</div>` : ''}
+  ${kelola ? `<div id="afAi">${skeletonSection('panel')}</div>` : ''}
   <div class="card anim-in-3"><div class="card-head"><div><h3>Log Pengiriman</h3>
     <p class="muted" style="margin:0">Semua pengingat yang tercatat, terbaru dulu.</p></div></div>
     <div class="toolbar">
@@ -8005,8 +8006,51 @@ async function renderAdminFonnte(v) {
   afMuatStatus(false);
   afMuatLog();
   afMuatSprint();
-  if (kelola) afMuatEmail();
+  if (kelola) { afMuatEmail(); afMuatAi(); }
 }
+
+/* ---------- AI Lokal v3.10 (kartu di halaman Admin) ---------- */
+// Saklar + batas panjang + status model + catatan pemakaian
+// tanpa isi teks. Prompt terkunci di server, tidak diatur di sini.
+async function afMuatAi() {
+  const el = document.getElementById('afAi');
+  if (!el) return;
+  let d;
+  try { d = await api('/api/admin-ai'); }
+  catch (e) { el.innerHTML = `<div class="card"><div class="alert">${esc(e.message)}</div></div>`; return; }
+  const a = d.ai || {};
+  const keadaanLabel = { 'belum-terpasang': 'Model belum terpasang', mati: 'Model belum dimuat', memuat: 'Model sedang dimuat', siap: 'Model siap', sibuk: 'Model sedang bekerja' }[a.keadaan] || a.keadaan || '-';
+  el.innerHTML = `<div class="card anim-in-3"><div class="card-head"><div><h3>AI Lokal — Sempurnakan Kalimat PK</h3>
+    <p class="muted" style="margin:0">Model bahasa berjalan lokal di komputer ini; teks draft PK tidak dikirim ke layanan luar. Khusus Pembimbing Kemasyarakatan.</p></div>
+    <div class="btn-row">${a.aktif ? '<span class="badge">AI lokal aktif</span>' : '<span class="badge warn">AI lokal belum aktif</span>'}</div></div>
+    <dl class="kv">
+      <dt>Keadaan model</dt><dd>${esc(keadaanLabel)}${a.antrean ? ' • antrean ' + esc(String(a.antrean)) : ''}</dd>
+      <dt>Saklar fitur</dt><dd>${a.saklar_aktif ? 'Hidup' : 'Mati'}</dd>
+      <dt>Batas panjang isian</dt><dd>${esc(String(a.batas_karakter || ''))} karakter</dd>
+    </dl>
+    <label><input type="checkbox" id="afAiAktif" ${a.saklar_aktif ? 'checked' : ''}> Fitur AI lokal dihidupkan</label>
+    <label>Batas panjang isian (karakter, 200–8000)</label>
+    <input id="afAiBatas" type="number" min="200" max="8000" step="100" value="${esc(String(a.batas_karakter || 2000))}">
+    <div class="btn-row"><button class="primary" onclick="afSimpanAi()">Simpan Pengaturan AI Lokal</button></div>
+    <div class="section-label">Catatan pemakaian terakhir (tanpa isi teks)</div>
+    ${(d.log || []).length ? (d.log || []).map(x => `<div class="list-row"><div class="grow"><b>${esc(x.user_nama || '—')}</b> — ${esc(x.permukaan || 'Sempurnakan kalimat')}
+      <div class="meta">${esc(x.status || '')}${x.tanda_count ? ' • ' + esc(String(x.tanda_count)) + ' tanda periksa lagi' : ''} • ${fmtTgl(x.created_at)}${x.created_at ? ' ' + esc(String(x.created_at).slice(11, 16)) : ''}</div></div></div>`).join('')
+      : '<p class="muted">Belum ada pemakaian tercatat.</p>'}
+  </div>`;
+}
+async function afSimpanAi() {
+  const aktif = document.getElementById('afAiAktif');
+  const batas = document.getElementById('afAiBatas');
+  try {
+    await api('/api/admin-ai/pengaturan', {
+      method: 'PUT',
+      body: JSON.stringify({ aktif: !!(aktif && aktif.checked), batas_karakter: batas ? Number(batas.value) : undefined }),
+    });
+    toast('Pengaturan AI lokal tersimpan.');
+    afMuatAi();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
 /* ---------- Draft Sprint Google Docs v1.37 (kartu di Admin Fonnte) ---------- */
 // Saat PK ditunjuk, draft sprint dibuat dari template dokumen dan
 // dibagikan ke email Google PK; tautannya dikirim ke WhatsApp PK.
@@ -9272,7 +9316,7 @@ async function openPendampinganDetail(id) {
         ${baris('PK', r.pk_nama || 'PK belum tertaut')}
       </dl>
       ${(ME && (ME.peran === 'PK' || bisaBagianRegistrasi())) ? `<div class="divider"></div><h3>Catat Pelaksanaan</h3>
-      <label>Hasil pendampingan (wajib bila menyatakan Selesai)</label><textarea id="pendHasil" rows="2" placeholder="Isi hasil untuk menyatakan Selesai; kosongkan bila masih Berjalan">${esc(r.hasil || '')}</textarea>
+      <label>Hasil pendampingan (wajib bila menyatakan Selesai)</label><textarea id="pendHasil" rows="2" placeholder="Isi hasil untuk menyatakan Selesai; kosongkan bila masih Berjalan">${esc(r.hasil || '')}</textarea>${aiTombolHTML('pendHasil', 'Hasil pendampingan')}
       <label>Tanggal pendampingan (wajib bila hasil diisi)</label><input id="pendTglHasil" type="date" value="${esc(r.tgl_pendampingan || '')}">
       <p><button class="primary sm" onclick="submitPendampinganHasil(${r.id})">Simpan Pelaksanaan</button></p>` : ''}`,
       `<button class="ghost" onclick="closeModal()">Tutup</button>${bisaArsip() ? `<button class="ghost" onclick="closeModal(); openArsipModal('pendampingan', ${r.id}, '${esc(r.no_register || 'Pendampingan')}', 'pendampingan')">Arsipkan</button>` : ''}<button class="primary" onclick="closeModal(); show('profil',${r.klien_id})">Profil Klien 360 →</button>`);
@@ -9597,7 +9641,7 @@ async function openAjukanKlienModal(sidangId) {
       <label>Jenis usulan <span class="muted small">(otomatis dari registrasi)</span></label><input id="ajkJenisUsulan" readonly>
       <label>Asal permohonan <span class="muted small">(otomatis dari registrasi)</span></label><input id="ajkAsal" readonly>
       <label>Rekomendasi PK</label><textarea id="ajkRekomendasi" rows="2"></textarea>
-      <label>Deskripsi usulan</label><textarea id="ajkDeskripsi" rows="2" placeholder="Ringkasan usulan untuk sidang…"></textarea>
+      <label>Deskripsi usulan</label><textarea id="ajkDeskripsi" rows="2" placeholder="Ringkasan usulan untuk sidang…"></textarea>${aiTombolHTML('ajkDeskripsi', 'Deskripsi usulan Sidang TPP')}
       <label>Kelengkapan berkas</label><select id="ajkKelengkapan"><option value="">— Pilih —</option><option>Lengkap</option><option>Belum Lengkap</option></select>
       <label>Tingkat risiko</label><select id="ajkRisiko"><option value="">— Pilih —</option><option>Rendah</option><option>Sedang</option><option>Tinggi</option></select>
       <p class="hint">Belum ada di antrean? Selesaikan Litmas berbukti lalu lolos anev dulu — kasusnya masuk antrean otomatis.</p>
@@ -9959,7 +10003,7 @@ function openCatatanModal(jadwalId, klienId) {
   openModal('Catatan Bimbingan — ' + klienNama,
     `<form id="catForm" onsubmit="event.preventDefault(); submitCatatan(${jadwalId}, ${klienId})">
       <label>Tanggal <span class="req">*</span></label><input id="mCatTgl" type="date" value="${todayISO(0)}" required>
-      <label>Catatan bimbingan <span class="req">*</span></label><textarea id="mCatIsi" rows="4" placeholder="Hasil pertemuan: kehadiran, perkembangan, kendala, rencana tindak lanjut…" required></textarea>
+      <label>Catatan bimbingan <span class="req">*</span></label><textarea id="mCatIsi" rows="4" placeholder="Hasil pertemuan: kehadiran, perkembangan, kendala, rencana tindak lanjut…" required></textarea>${aiTombolHTML('mCatIsi', 'Catatan bimbingan')}
       <p class="hint">Catatan tampil di bawah jadwal terkait dan di timeline klien.</p>
     </form>`,
     `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('catForm').requestSubmit()">Simpan Catatan</button>`);
@@ -12119,7 +12163,7 @@ async function openLangkahTugasModal(id) {
       ${slotFotoKoordinatV270(t, 'foto_rt_rw', 'Foto RT/RW atau perwakilan wilayah', pel.foto_rt_rw, false)}
       <label>Surat tugas dari Srikandi (PDF, maks 10MB)${pel.surat_srikandi ? ` — sudah ada ✓ ${tombolPreviewHTML(pel.surat_srikandi.download_url, '⬇ Unduh', 'Surat Tugas', 'linklike')}` : ''}</label>
       <input id="mLangkahSurat" type="file" accept=".pdf,application/pdf">
-      <label>Catatan pelaksanaan (opsional)</label><textarea id="mLangkahCatatan" rows="2" placeholder="cth: Wawancara penjamin & kunjungan rumah selesai"></textarea>
+      <label>Catatan pelaksanaan (opsional)</label><textarea id="mLangkahCatatan" rows="2" placeholder="cth: Wawancara penjamin & kunjungan rumah selesai"></textarea>${aiTombolHTML('mLangkahCatatan', 'Catatan pelaksanaan tugas')}
       <p class="hint">Label surat (nomor/barcode) dibaca dari PDF bila terbaca; tidak terbaca pun unggahan diterima.</p>
       <div class="modal-actions">${tombolAsesmenTugasV271(t, 'ghost')}<button class="primary" onclick="submitBuktiLangkah(${t.id}, ${t.litmas_id})">Unggah Bukti</button></div>
       </div>
@@ -12163,6 +12207,77 @@ async function openLangkahTugasModal(id) {
     }
   }
 }
+
+// v3.10 — tombol "Sempurnakan dengan AI" khusus PK (AI lokal
+// di PC, teks tidak keluar). Hasil tampil berdampingan dengan
+// tulisan asli; PK memilih pakai/ubah/buang, tulisan asli
+// tidak pernah ditimpa otomatis, penilaian tetap PK.
+function aiTombolHTML(idTextarea, permukaan) {
+  if (!ME || ME.peran !== 'PK') return '';
+  return `<div class="ai-lokal" data-ai-untuk="${idTextarea}">
+    <button type="button" class="ghost sm ai-lokal-tombol" onclick="aiSempurnakan('${idTextarea}', '${permukaan}')">✨ Sempurnakan dengan AI</button>
+    <div class="ai-lokal-panel hidden" id="aiPanel-${idTextarea}"></div>
+  </div>`;
+}
+async function aiSempurnakan(idTextarea, permukaan) {
+  const ta = document.getElementById(idTextarea);
+  const panel = document.getElementById('aiPanel-' + idTextarea);
+  if (!ta || !panel) return;
+  const teks = ta.value.trim();
+  if (!teks) { toast('Isi dulu kalimat draft-nya, baru disempurnakan.', 'err'); ta.focus(); return; }
+  const tombol = panel.parentElement.querySelector('.ai-lokal-tombol');
+  if (tombol) tombol.disabled = true;
+  panel.classList.remove('hidden');
+  const mulai = Date.now();
+  const gambarProgres = () => {
+    const detik = Math.round((Date.now() - mulai) / 1000);
+    panel.innerHTML = `<div class="ai-lokal-progres" role="status">Menyempurnakan, ±50 detik… (${detik} detik) Tulisan asli Anda tidak berubah.</div>`;
+  };
+  gambarProgres();
+  const timer = setInterval(gambarProgres, 1000);
+  try {
+    const d = await api('/api/ai/sempurnakan', {
+      method: 'POST',
+      body: JSON.stringify({ teks, permukaan }),
+    });
+    clearInterval(timer);
+    const tanda = (d.tanda || []).length
+      ? `<div class="ai-lokal-tanda"><b>Periksa lagi:</b><ul>${d.tanda.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`
+      : '<div class="ai-lokal-bersih">Tidak ada frasa rawan terdeteksi — tetap baca sekali lagi sebelum dipakai.</div>';
+    panel.innerHTML = `
+      <div class="ai-lokal-banding">
+        <div><div class="section-label">Tulisan asli Anda</div>
+          <div class="ai-lokal-asli">${esc(teks)}</div></div>
+        <div><div class="section-label">Hasil AI (boleh diubah)</div>
+          <textarea id="aiHasil-${idTextarea}" rows="4">${esc(d.hasil || '')}</textarea></div>
+      </div>
+      ${tanda}
+      <div class="btn-row">
+        <button type="button" class="primary sm" onclick="aiPakaiHasil('${idTextarea}')">Pakai hasil ini</button>
+        <button type="button" class="ghost sm" onclick="aiBuangHasil('${idTextarea}')">Buang</button>
+      </div>`;
+  } catch (e) {
+    clearInterval(timer);
+    panel.innerHTML = `<div class="ai-lokal-gagal">${esc(e.message || 'AI lokal gagal menyempurnakan. Tulisan Anda tetap utuh.')}</div>`;
+  } finally {
+    if (tombol) tombol.disabled = false;
+  }
+}
+function aiPakaiHasil(idTextarea) {
+  const ta = document.getElementById(idTextarea);
+  const hasil = document.getElementById('aiHasil-' + idTextarea);
+  if (!ta || !hasil) return;
+  ta.value = hasil.value;
+  ta.dispatchEvent(new Event('input', { bubbles: true }));
+  aiBuangHasil(idTextarea);
+  toast('Hasil AI dipakai. Periksa sekali lagi, lalu simpan seperti biasa.');
+  ta.focus();
+}
+function aiBuangHasil(idTextarea) {
+  const panel = document.getElementById('aiPanel-' + idTextarea);
+  if (panel) { panel.innerHTML = ''; panel.classList.add('hidden'); }
+}
+
 // v1.92 — Hasil/Penggalian Litmas satu pintu di Langkah Tugas PK
 // penulis, TIDAK mandatory (Fayhsa 17 Des 2026): boleh kosong,
 // boleh diisi sebagian, boleh dilewati — tidak menghalangi bukti,
@@ -12171,12 +12286,12 @@ async function openLangkahTugasModal(id) {
 // permukaan lain hanya menampilkan baca-saja.
 function hasilPenggalianFormHTML(t) {
   const h = t.hasil_penggalian || {};
-  const area = (id, label, nilai, contoh) => `<label>${label} <span class="muted">(opsional)</span></label><textarea id="${id}" rows="3" placeholder="${esc(contoh)}">${esc(nilai || '')}</textarea>`;
+  const area = (id, label, nilai, contoh) => `<label>${label} <span class="muted">(opsional)</span></label><textarea id="${id}" rows="3" placeholder="${esc(contoh)}">${esc(nilai || '')}</textarea>${aiTombolHTML(id, 'Hasil/Penggalian Litmas')}`;
   return `<div class="section-label">Hasil / Penggalian Litmas (tidak wajib)</div>
       <p class="hint">Boleh kosong atau diisi sebagian — tidak menghalangi langkah berikutnya. Isi seperlunya saja, simpan kapan pun.</p>
       <label>Kelengkapan berkas <span class="muted">(opsional)</span></label>
       <select id="mHasilKelengkapan"><option value="">— Belum dicatat —</option>${['Lengkap', 'Belum Lengkap'].map(x => `<option ${h.kelengkapan === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
-      ${area('mHasilRekomendasi', 'Rekomendasi PK', h.rekomendasi, 'Rekomendasi hasil Litmas…')}
+      <label>Rekomendasi PK <span class="muted">(opsional)</span></label><textarea id="mHasilRekomendasi" rows="3" placeholder="Rekomendasi hasil Litmas…">${esc(h.rekomendasi || '')}</textarea>
       <label>Pasal 54 <span class="muted">(opsional)</span></label><input id="mHasilPasal54" value="${esc(h.pasal54 || '')}" placeholder="Catatan Pasal 54 bila ada">
       ${area('mHasilPenggalianPenjamin', 'Wawancara penjamin', h.penggalian_penjamin, 'Hasil wawancara penjamin…')}
       ${area('mHasilPenggalianMasyarakat', 'Wawancara masyarakat', h.penggalian_masyarakat, 'Hasil wawancara masyarakat/lingkungan…')}
@@ -14327,7 +14442,7 @@ async function renderIzinDetail(v, id) {
       <div><label>Tiket berangkat</label><input id="izTiketBr" value="${esc(iz.tiket_berangkat || '')}" placeholder="cth: GA-123, 10 Des 2026"></div>
       <div><label>Tiket pulang</label><input id="izTiketPl" value="${esc(iz.tiket_pulang || '')}" placeholder="cth: GA-124, 12 Des 2026"></div>
     </div>
-    <label class="noprint">Laporan pelaksanaan izin</label><textarea id="izLapPel" rows="3" class="noprint" placeholder="Hasil pengawasan: kepatuhan, keberangkatan/kepulangan, temuan…">${esc(iz.laporan_pelaksanaan || '')}</textarea>
+    <label class="noprint">Laporan pelaksanaan izin</label><textarea id="izLapPel" rows="3" class="noprint" placeholder="Hasil pengawasan: kepatuhan, keberangkatan/kepulangan, temuan…">${esc(iz.laporan_pelaksanaan || '')}</textarea>${aiTombolHTML('izLapPel', 'Laporan pelaksanaan izin')}
     <p class="noprint"><button class="primary sm" onclick="simpanPengawasanIzin(${iz.id})">Simpan Pengawasan Pelaksanaan</button> <button class="ghost sm" onclick="cetakLaporanPengawasanILN(${iz.id})">🖨 Cetak Laporan Pengawasan ILN</button></p>
   </div>`;
 }
@@ -14447,7 +14562,7 @@ function openPengawasanModal() {
         <div><label>Tanggal akhir pengawasan <span class="req">*</span></label><input id="mPngAkhir" type="date"></div>
       </div>
       <label>Judul pengawasan</label><input id="mPngJudul" placeholder="Kosongkan — terisi otomatis dari jenis + program">
-      <label>Hasil pengawasan</label><textarea id="mPngHasil" rows="3" placeholder="Hasil pengawasan awal (bisa dilengkapi sesudah pelaksanaan)"></textarea>
+      <label>Hasil pengawasan</label><textarea id="mPngHasil" rows="3" placeholder="Hasil pengawasan awal (bisa dilengkapi sesudah pelaksanaan)"></textarea>${aiTombolHTML('mPngHasil', 'Hasil pengawasan')}
       <p class="hint">Risiko pengawasan mengikuti isian daftar Sidang TPP terakhir klien. Pengawasan terpantau di Monitoring; status berubah otomatis mengikuti 5 langkah pelaksanaan.</p>
     </form>`,
     `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('pengawasanForm').requestSubmit()">Simpan Pengawasan</button>`);

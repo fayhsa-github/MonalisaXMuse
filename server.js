@@ -66,6 +66,13 @@ const hapusBackgroundV293 = require('./lib/hapus-background-v293');
 // (paket + model opsional di PC). Hasilnya clue klik-pakai di
 // samping field; tidak disimpan, tidak ke layanan luar.
 const bacaSuratUsulanV303 = require('./lib/baca-surat-usulan-v303');
+// v3.10 — AI lokal "Sempurnakan dengan AI" khusus PK: model
+// bahasa jalan lokal di PC (127.0.0.1 saja), teks draft PK
+// tidak pernah ke layanan luar; prompt terkunci di lib,
+// pengaturan saklar/batas di Admin TU, catatan pemakaian
+// tanpa isi teks. Model/runtime belum terpasang = jujur
+// belum-aktif.
+const aiLokalV310 = require('./lib/ai-lokal-v310');
 // v2.25 — nomor HP paste WhatsApp dll disimpan kanonis
 // 62xxxxxxxxxx (satu helper normalisasiNoTelp lib/fonnte.js,
 // cermin persis di public/app.js). Nomor yang tidak valid
@@ -6683,6 +6690,13 @@ function catatAuditMutasiV187(req, res, respons) {
     if (b.klasifikasi) bagian.push('Klasifikasi: ' + potongAuditV187(b.klasifikasi, 30));
     if (b.status) bagian.push('Status: ' + potongAuditV187(b.status, 30));
     detail = bagian.join('; ');
+  } else if (sumber === 'ai' || sumber === 'admin-ai') {
+    // v3.10 — audit AI lokal tanpa isi teks draft/hasil; cukup
+    // permukaan pemakaian atau pengaturan yang diubah.
+    const b = req.body || {};
+    detail = sumber === 'ai'
+      ? 'Sempurnakan kalimat AI lokal' + (b.permukaan ? ' (' + potongAuditV187(b.permukaan, 60) + ')' : '') + ' (isi teks tidak dicatat)'
+      : 'Pengaturan AI lokal diperbarui (nilai tidak dicatat)';
   } else if (sumber === 'asesmen-manual') {
     // v2.78 — audit asesmen manual tanpa nilai sensitif:
     // identitas/jawaban/foto/tanda tangan tidak masuk audit.
@@ -22836,6 +22850,142 @@ app.get('/api/admin-email/log', requireAuth, (req, res) => {
     FROM email_log e LEFT JOIN users u ON u.id=e.pk_id
     ORDER BY e.id DESC LIMIT ? OFFSET ?`).all(limit, offset);
   res.json({ rows, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) });
+});
+
+// ============ v3.10 — AI lokal Sempurnakan Kalimat khusus PK ============
+// Fayhsa 23 Des 2026: AI lokal saja (bukan Google API — data
+// caseload tidak keluar PC), model di lokal, fitur khusus PK,
+// pengaturan di Admin TU. PK mengisi draft hasil pekerjaan
+// seadanya, AI menyempurnakan kalimatnya gaya laporan PK
+// Bapas; hasil tampil berdampingan, PK memilih pakai/ubah/
+// buang, tulisan asli tidak pernah ditimpa, penilaian tetap
+// PK. Teks tidak disimpan di database/audit — ai_log hanya
+// siapa-kapan-permukaan-status tanpa isi. Chatbot Mona
+// menyusul paket berikutnya.
+try {
+  db.exec(`CREATE TABLE IF NOT EXISTS ai_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER,
+    permukaan TEXT,
+    status TEXT NOT NULL,
+    tanda_count INTEGER DEFAULT 0,
+    durasi_ms INTEGER,
+    created_at TEXT DEFAULT (datetime('now','localtime'))
+  )`);
+} catch (e) { console.log('v3.10 tabel ai_log dilewati:', e.message); }
+const AI_BATAS_BAWAAN_V310 = 2000;
+function konfigurasiAiV310() {
+  const saklarAktif = pengaturanNilai('ai_aktif') !== '0';
+  let batas = parseInt(pengaturanNilai('ai_batas_karakter') || '', 10);
+  if (!Number.isFinite(batas) || batas < 200 || batas > 8000) batas = AI_BATAS_BAWAAN_V310;
+  return { saklarAktif, batasKarakter: batas };
+}
+function ringkasanAiV310() {
+  const k = konfigurasiAiV310();
+  const s = aiLokalV310.statusAiV310();
+  return {
+    saklar_aktif: k.saklarAktif,
+    batas_karakter: k.batasKarakter,
+    terpasang: s.terpasang,
+    keadaan: s.keadaan,
+    antrean: s.antrean,
+    aktif: !!(k.saklarAktif && s.terpasang),
+  };
+}
+app.get('/api/ai/status', requireAuth, (req, res) => {
+  if (!['PK', 'ADMIN_TU'].includes(req.user.peran)) {
+    return res.status(403).json({ error: 'AI lokal khusus Pembimbing Kemasyarakatan' });
+  }
+  res.json(ringkasanAiV310());
+});
+app.post('/api/ai/sempurnakan', requireAuth, async (req, res) => {
+  if (req.user.peran !== 'PK') {
+    return res.status(403).json({ error: 'Sempurnakan dengan AI khusus Pembimbing Kemasyarakatan' });
+  }
+  const k = konfigurasiAiV310();
+  const b = req.body && typeof req.body === 'object' ? req.body : {};
+  const teks = typeof b.teks === 'string' ? b.teks.trim() : '';
+  const permukaan = typeof b.permukaan === 'string'
+    ? b.permukaan.replace(/[^\w\s/-]/g, '').trim().slice(0, 60) : '';
+  const catatAi = (status, tandaCount, durasiMs) => {
+    try {
+      db.prepare('INSERT INTO ai_log (user_id, permukaan, status, tanda_count, durasi_ms) VALUES (?,?,?,?,?)')
+        .run(sid(req.user.id), permukaan || null, status, tandaCount || 0, durasiMs || null);
+    } catch (e) { /* catatan tidak menggagalkan pekerjaan */ }
+  };
+  if (!k.saklarAktif) {
+    catatAi('DILEWATI', 0, null);
+    return res.status(409).json({ error: 'Fitur AI lokal sedang dimatikan Admin TU.', kode: 'nonaktif' });
+  }
+  if (!teks) return res.status(400).json({ error: 'Isi dulu kalimat draft-nya, baru disempurnakan.' });
+  if (teks.length > k.batasKarakter) {
+    return res.status(400).json({ error: 'Kalimat draft terlalu panjang (maks ' + k.batasKarakter + ' karakter). Pecah jadi beberapa bagian ya.' });
+  }
+  const mulai = Date.now();
+  try {
+    const hasil = await aiLokalV310.sempurnakanAiV310(teks, { batasMs: 300000 });
+    catatAi('BERHASIL', hasil.tanda.length, hasil.durasi_ms);
+    res.json({ ok: true, hasil: hasil.hasil, tanda: hasil.tanda, durasi_ms: hasil.durasi_ms });
+  } catch (e) {
+    catatAi(e && e.kode === 'belum-aktif' ? 'BELUM_AKTIF' : 'GAGAL', 0, Date.now() - mulai);
+    if (e && e.kode === 'belum-aktif') {
+      return res.status(503).json({
+        error: 'AI lokal belum aktif di komputer ini. Tulisan Anda tetap utuh — lanjutkan seperti biasa.',
+        kode: 'belum-aktif',
+      });
+    }
+    console.log('v3.10 AI lokal gagal:', e && e.message);
+    return res.status(502).json({
+      error: 'AI lokal gagal menyempurnakan kali ini. Tulisan Anda tetap utuh — coba lagi sebentar lagi.',
+      kode: 'gagal',
+    });
+  }
+});
+function gerbangAdminAiV310(req, res) {
+  if (req.user.peran !== 'ADMIN_TU') {
+    res.status(403).json({ error: 'Pengaturan AI lokal hanya untuk Admin TU' });
+    return false;
+  }
+  return true;
+}
+app.get('/api/admin-ai', requireAuth, (req, res) => {
+  if (!gerbangAdminAiV310(req, res)) return;
+  let log = [];
+  try {
+    log = db.prepare(`SELECT a.permukaan, a.status, a.tanda_count, a.durasi_ms, a.created_at,
+        u.nama AS user_nama
+      FROM ai_log a LEFT JOIN users u ON u.id=a.user_id
+      ORDER BY a.id DESC LIMIT 20`).all();
+  } catch (e) { log = []; }
+  res.json({ ai: ringkasanAiV310(), log });
+});
+app.put('/api/admin-ai/pengaturan', requireAuth, (req, res) => {
+  if (!gerbangAdminAiV310(req, res)) return;
+  const b = req.body && typeof req.body === 'object' ? req.body : {};
+  const ada = ['aktif', 'batas_karakter'].filter(f => b[f] !== undefined);
+  if (!ada.length) return res.status(400).json({ error: 'Tidak ada pengaturan AI lokal yang diubah.' });
+  const simpan = db.prepare(`INSERT INTO pengaturan (kunci, nilai, diubah_oleh, diubah_pada)
+    VALUES (?, ?, ?, datetime('now','localtime'))
+    ON CONFLICT(kunci) DO UPDATE SET nilai=excluded.nilai, diubah_oleh=excluded.diubah_oleh, diubah_pada=excluded.diubah_pada`);
+  const diubah = [];
+  if (b.aktif !== undefined) {
+    if (![true, false, 1, 0, '1', '0'].includes(b.aktif)) {
+      return res.status(400).json({ error: 'Saklar AI lokal tidak valid.' });
+    }
+    simpan.run('ai_aktif', (b.aktif === true || b.aktif === 1 || b.aktif === '1') ? '1' : '0', sid(req.user.id));
+    diubah.push('saklar aktif');
+  }
+  if (b.batas_karakter !== undefined) {
+    const batas = parseInt(b.batas_karakter, 10);
+    if (!Number.isFinite(batas) || batas < 200 || batas > 8000) {
+      return res.status(400).json({ error: 'Batas panjang isian harus 200–8000 karakter.' });
+    }
+    simpan.run('ai_batas_karakter', String(batas), sid(req.user.id));
+    diubah.push('batas panjang isian');
+  }
+  logAkt(null, req.user.id, 'Pengaturan AI lokal disimpan',
+    'Pengaturan AI lokal diperbarui oleh Admin TU (' + diubah.join(' + ') + ').');
+  res.json({ ok: true, ai: ringkasanAiV310() });
 });
 
 // ============ v2.31 — Kritik & Saran dari para user ============

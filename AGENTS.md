@@ -1280,6 +1280,35 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   (filter jenis). Endpoint generik lama lapas/rutan
   ditutup berarahan ke UPT & APH. Tabel lama lapas/rutan
   tidak dihapus massal, hanya tidak ditampilkan/dipakai.
+- **AI lokal Sempurnakan Kalimat khusus PK (v3.10, Fayhsa
+  23 Des 2026: AI lokal saja bukan Google API, model di
+  lokal, buat PK saja, ada pengaturan di Admin TU)**:
+  tombol "Sempurnakan dengan AI" hanya akun PK (server
+  menolak peran lain) di field draft hasil pekerjaan PK
+  (Hasil/Penggalian Litmas, catatan pelaksanaan tugas,
+  hasil pendampingan, deskripsi usulan Sidang TPP, catatan
+  bimbingan, hasil pengawasan, laporan pelaksanaan izin;
+  field Rekomendasi tidak diberi tombol). Model bahasa
+  Qwen3-8B jalan lokal di PC lewat llama.cpp hanya
+  127.0.0.1 (lib/ai-lokal-v310.js, cache RAM mati, konteks
+  2048, satu slot antrean, pemanasan saat dimuat, dilepas
+  sesudah 20 menit tidak dipakai); teks draft tidak keluar
+  PC, tidak masuk WA/email/publik, tidak disimpan di
+  database/audit — ai_log hanya siapa-kapan-permukaan-
+  status tanpa isi. Prompt v3 uji tiga putaran DIKUNCI di
+  kode (istilah layanan tidak tertukar, dilarang menambah
+  fakta/frasa, subjek/angka persis, tanpa kesimpulan
+  hukum/rekomendasi), tidak bisa diubah Admin/user.
+  Pemeriksa frasa terlarang menandai hasil "periksa lagi"
+  (termasuk konversi jam dikenali, pola dikelola/kesanggupan),
+  bukan menolak; hasil tampil berdampingan dengan tulisan
+  asli, PK memilih pakai/ubah/buang, tulisan asli tidak
+  pernah ditimpa, penilaian tetap PK. Admin TU pegang
+  saklar hidup/mati + batas panjang isian + status model +
+  catatan pemakaian (kartu di halaman Admin). Runtime +
+  model biner di folder model/ di luar GitHub; belum
+  terpasang = tombol jujur belum aktif, pekerjaan PK tetap
+  jalan. Chatbot Mona belum dibangun, menyusul.
 - **Efek tampilan preview (v2.64, Fayhsa menyetujui preview
   efek dari video Mado Labs: "Oke boleh pasang")**: enam efek
   ringan di dalam aplikasi saja, login/loading tidak disentuh

@@ -9779,3 +9779,45 @@ massal — dibiarkan utuh di database, hanya tidak
 ditampilkan/dipakai lagi; seed contoh lama tetap di
 db/seed.sql untuk riwayat. Hak akses Referensi dan
 isi tab lain tidak berubah.
+
+## Definisi v3.10
+
+AI lokal "Sempurnakan dengan AI" khusus PK (Fayhsa 23 Des
+2026 sore: pelaksanaan pekerjaan PK diisi di field sebagai
+draft hasil pekerjaan lalu disempurnakan AI kalimatnya yang
+professional sesuai laporan PK Bapas; "mesti ada settingan
+di admin gak untuk AI?"; "AI Lokal ya"; "pake model di
+lokal"; "buat pk aja"; Google API AI Studio ditolak untuk
+data caseload — "Lokal aja deh"; uji tiga putaran Qwen3-8B
+di PC disetujui "Ok"). Tombol khusus akun PK (gerbang
+server) di field Hasil/Penggalian Litmas Langkah Tugas,
+catatan pelaksanaan tugas, hasil pendampingan, deskripsi
+usulan Sidang TPP, catatan bimbingan, hasil pengawasan,
+dan laporan pelaksanaan izin; field Rekomendasi sengaja
+tanpa tombol. Satu perilaku: hasil tampil berdampingan
+dengan tulisan asli, PK pakai/ubah/buang, tulisan asli
+tidak ditimpa, penilaian tetap PK, indikator progres jujur
+±50 detik. Server AI lokal lib/ai-lokal-v310.js: llama.cpp
+hanya 127.0.0.1, cache RAM mati, konteks 2048, satu slot
+antrean satu permintaan, batas panjang isian (bawaan 2000
+karakter) + batas waktu, gagal jujur tulisan utuh, model
+dimuat + dipanaskan saat dibutuhkan dan dilepas sesudah
+20 menit tidak dipakai. Prompt v3 uji putaran ketiga
+dikunci di kode (few-shot frasa rawan "selama di lapas",
+aturan padat, suhu 0,1, mode berpikir mati), tidak diatur
+Admin/user. Pemeriksa frasa terlarang menandai "periksa
+lagi" (frasa tambahan, mengakui dari bilang, WIB, istilah
+layanan tertukar, pendampingan hilang, angka tidak
+terbawa dengan konversi jam dikenali, hari ini hilang,
+dikelola dari punya, kesanggupan dari janji), bukan
+penolakan. Pengaturan Admin TU (kartu halaman Admin):
+saklar hidup/mati, status model terpasang/siap/sibuk,
+batas panjang isian, catatan pemakaian ai_log siapa-kapan
+tanpa isi teks; teks draft tidak keluar PC, tidak masuk
+WA/email/publik/audit. Runtime + model biner folder model/
+di luar GitHub (model/llama/llama-server(.exe) +
+model/qwen3-8b-q4_k_m.gguf, atau env MONALISA_AI_EXE/
+MONALISA_AI_MODEL); belum terpasang = jujur belum aktif.
+Chatbot Mona (pojok kanan bawah, balon chat, ramah sopan)
+belum dibangun di paket ini, menyusul. Login, sidebar,
+tab pastel v3.08, alur tugas tidak berubah.
