@@ -32,7 +32,7 @@ for (const p of ['public/app.js', 'server.js', 'lib/ai-google-v312.js']) {
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.12 satu sumber',
-  app.includes("const APP_VERSION = 'v3.14';")
+  app.includes("const APP_VERSION = 'v3.15';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.12 sesudah v3.11 + aturan hidup pilihan penyedia',
   arsip.indexOf('## Definisi v3.12') > arsip.indexOf('## Definisi v3.11')
@@ -60,7 +60,7 @@ cek('key lewat header, bukan URL; alamat luar selain Google resmi ditolak',
   && libG.includes('generativelanguage.googleapis.com')
   && !libG.includes('key='));
 cek('model bawaan Flash + progres menyesuaikan penyedia',
-  libG.includes("MODEL_BAWAAN_GOOGLE_V312 = 'gemini-3.8-flash'")
+  libG.includes("MODEL_BAWAAN_GOOGLE_V312 = 'gemini-4-hydrogen'")
   && app.includes("perkiraan = 'beberapa detik'")
   && app.includes("let perkiraan = '±50 detik'"));
 cek('ai_log mencatat penyedia + audit tanpa API key',
@@ -73,13 +73,12 @@ const stub = createServer((req, res) => {
   let badan = '';
   req.on('data', d => { badan += d; });
   req.on('end', () => {
-    const m = req.url.match(/^\/models\/([^:]+):generateContent$/);
-    if (!m) { res.writeHead(404); res.end('{}'); return; }
-    stubModel = decodeURIComponent(m[1]);
+    if (req.url !== '/interactions') { res.writeHead(404); res.end('{}'); return; }
     stubKeyDiterima = req.headers['x-goog-api-key'] || null;
     const j = JSON.parse(badan || '{}');
-    stubSistem = ((j.systemInstruction || {}).parts || []).map(p => p.text).join(' ');
-    const isiUser = (j.contents || []).flatMap(c => (c.parts || []).map(p => p.text)).join(' ');
+    stubModel = j.model || null;
+    stubSistem = String(j.system_instruction || '');
+    const isiUser = String(j.input || '');
     if (isiUser.includes('uji-kuota')) {
       res.writeHead(429, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: { message: 'quota ' + KEY_UJI } })); return;
@@ -89,8 +88,8 @@ const stub = createServer((req, res) => {
       res.end(JSON.stringify({ error: { message: 'API key not valid ' + KEY_UJI } })); return;
     }
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ candidates: [{ content: { role: 'model', parts: [{ text:
-      'Klien menyampaikan bahwa selama di Lapas ia mengikuti pembinaan agama serta kerja bakti dan menyatakan kesiapannya untuk melaksanakan wajib lapor setiap bulan.' }] } }] }));
+    res.end(JSON.stringify({ output_text:
+      'Klien menyampaikan bahwa selama di Lapas ia mengikuti pembinaan agama serta kerja bakti dan menyatakan kesiapannya untuk melaksanakan wajib lapor setiap bulan.' }));
   });
 });
 await new Promise(r => stub.listen(0, '127.0.0.1', r));
@@ -185,7 +184,7 @@ try {
   cek('bawaan penyedia AI Lokal + Google key belum terisi',
     x.r.ok && x.body.ai.penyedia === 'lokal'
     && x.body.ai.google.api_key.terpasang === false
-    && x.body.ai.google.model === 'gemini-3.8-flash', x.teks.slice(0, 300));
+    && x.body.ai.google.model === 'gemini-4-hydrogen', x.teks.slice(0, 300));
   x = await panggil('/api/ai/status', { headers: Hpk });
   cek('status PK menyebut penyedia lokal', x.r.ok && x.body.penyedia === 'lokal');
 
@@ -227,7 +226,7 @@ try {
     x.r.ok && /selama di Lapas/.test(x.body.hasil || '') && x.body.penyedia === 'google'
     && Array.isArray(x.body.tanda), x.teks.slice(0, 300));
   cek('key sampai ke Google tiruan lewat header + model bawaan Flash',
-    stubKeyDiterima === KEY_UJI && stubModel === 'gemini-3.8-flash',
+    stubKeyDiterima === KEY_UJI && stubModel === 'gemini-4-hydrogen',
     stubModel);
   cek('prompt sistem terkunci yang sama terkirim ke Google',
     /penyunting bahasa Pembimbing Kemasyarakatan/.test(stubSistem)

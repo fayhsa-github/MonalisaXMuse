@@ -30,7 +30,7 @@ console.log('== Sintaks + versi + definisi ==');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' }); cek('node --check app.js', true); }
 catch { cek('node --check app.js', false); }
 cek('APP_VERSION v3.06 satu sumber',
-  app.includes("const APP_VERSION = 'v3.14';")
+  app.includes("const APP_VERSION = 'v3.15';")
   && hitung(app, /const APP_VERSION =/g) === 1);
 cek('definisi v3.06 sesudah v3.05 + aturan hidup',
   arsip.indexOf('## Definisi v3.06') > arsip.indexOf('## Definisi v3.05')

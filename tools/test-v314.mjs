@@ -34,16 +34,16 @@ for (const p of ['public/app.js', 'server.js', 'lib/ai-google-v312.js']) {
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.14 satu sumber',
-  app.includes("const APP_VERSION = 'v3.14';")
+  app.includes("const APP_VERSION = 'v3.15';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.14 sesudah v3.13 + aturan hidup model bawaan',
   arsip.indexOf('## Definisi v3.14') > arsip.indexOf('## Definisi v3.13')
-  && agents.includes('Model Gemini bawaan gemini-3.8-flash'));
+  && agents.includes('Model Gemini bawaan gemini-4-hydrogen'));
 
 console.log('== Model bawaan + normalisasi pensiun + kelas gagal (statis) ==');
-cek('model bawaan gemini-3.8-flash, bukan 2.5 yang pensiun',
-  libG.includes("MODEL_BAWAAN_GOOGLE_V312 = 'gemini-3.8-flash'")
-  && app.includes("placeholder=\"gemini-3.8-flash\"")
+cek('model bawaan gemini-4-hydrogen (kunci ulang v3.15), bukan 2.5 yang pensiun',
+  libG.includes("MODEL_BAWAAN_GOOGLE_V312 = 'gemini-4-hydrogen'")
+  && app.includes("placeholder=\"gemini-4-hydrogen\"")
   && !app.includes('gemini-2.5-flash\"'));
 cek('nama model pensiun tersimpan dinormalkan otomatis',
   libG.includes('normalkanModelGoogleV314')
@@ -63,12 +63,11 @@ const stub = createServer((req, res) => {
   let badan = '';
   req.on('data', d => { badan += d; });
   req.on('end', () => {
-    const m = req.url.match(/^\/models\/([^:]+):generateContent$/);
-    if (!m) { res.writeHead(404); res.end('{}'); return; }
-    stubModel = decodeURIComponent(m[1]);
+    if (req.url !== '/interactions') { res.writeHead(404); res.end('{}'); return; }
     stubKey = req.headers['x-goog-api-key'] || null;
     const j = JSON.parse(badan || '{}');
-    const isiUser = (j.contents || []).flatMap(c => (c.parts || []).map(p => p.text)).join(' ');
+    stubModel = j.model || null;
+    const isiUser = String(j.input || '');
     const balas = (status, obj) => {
       res.writeHead(status, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(obj));
@@ -87,8 +86,8 @@ const stub = createServer((req, res) => {
       code: 429, status: 'RESOURCE_EXHAUSTED', message: 'quota ' + KEY_UJI } });
     if (isiUser.includes('uji-permintaan')) return balas(400, { error: {
       code: 400, status: 'INVALID_ARGUMENT', message: 'bad request ' + KEY_UJI } });
-    return balas(200, { candidates: [{ content: { role: 'model', parts: [{ text:
-      'Klien menyampaikan bahwa selama di Lapas ia mengikuti pembinaan agama serta kerja bakti dan menyatakan kesiapannya untuk melaksanakan wajib lapor setiap bulan.' }] } }] });
+    return balas(200, { output_text:
+      'Klien menyampaikan bahwa selama di Lapas ia mengikuti pembinaan agama serta kerja bakti dan menyatakan kesiapannya untuk melaksanakan wajib lapor setiap bulan.' });
   });
 });
 await new Promise(r => stub.listen(0, '127.0.0.1', r));
@@ -176,9 +175,9 @@ try {
   const teksBiasa = 'klien bilang selama di lapas ikut pembinaan agama dan kerja bakti, siap wajib lapor tiap bulan';
 
   let x = await panggil('/api/admin-ai', { headers: Hadmin });
-  cek('bawaan penyedia lokal + model efektif gemini-3.8-flash',
+  cek('bawaan penyedia lokal + model efektif gemini-4-hydrogen (v3.15)',
     x.r.ok && x.body.ai.penyedia === 'lokal'
-    && x.body.ai.google.model === 'gemini-3.8-flash', x.teks.slice(0, 300));
+    && x.body.ai.google.model === 'gemini-4-hydrogen', x.teks.slice(0, 300));
 
   // Keadaan live Fayhsa: Admin menyimpan model lama pensiun.
   x = await panggil('/api/admin-ai/pengaturan', { method: 'PUT', headers: Hadmin,
@@ -186,14 +185,14 @@ try {
       google_model: 'gemini-2.5-flash', konfirmasi_google: true }) });
   cek('model pensiun tersimpan dinormalkan di respons Admin',
     x.r.ok && x.body.ai.penyedia === 'google'
-    && x.body.ai.google.model === 'gemini-3.8-flash'
+    && x.body.ai.google.model === 'gemini-4-hydrogen'
     && !x.teks.includes(KEY_UJI), x.teks.slice(0, 300));
 
   x = await panggil('/api/ai/sempurnakan', { method: 'POST', headers: Hpk,
     body: JSON.stringify({ teks: teksBiasa, permukaan: 'Uji' }) });
   cek('PK berhasil; yang dipanggil model pengganti, bukan pensiun',
     x.r.ok && /selama di Lapas/.test(x.body.hasil || '')
-    && stubModel === 'gemini-3.8-flash' && stubKey === KEY_UJI, stubModel);
+    && stubModel === 'gemini-4-hydrogen' && stubKey === KEY_UJI, stubModel);
 
   const kasus = [
     ['uji-model-pensiun', 'google-model', /tidak tersedia untuk akun Google/],

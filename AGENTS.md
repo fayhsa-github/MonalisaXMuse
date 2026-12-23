@@ -1316,15 +1316,24 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   untuk data klien asli; berbayar tidak dipakai pengembangan
   tetapi data tetap keluar kantor); tanpa key pilihan Google
   ditolak jujur, key dihapus saat Google = kembali lokal.
-  Model Gemini bawaan gemini-3.8-flash bisa diganti Admin
+  Model Gemini bawaan gemini-4-hydrogen bisa diganti Admin
   (v3.14, laporan Fayhsa 23 Des 2026 19:32 WIB "HTTP 502
   pilihan ai google": bawaan lama gemini-2.5-flash pensiun
-  1 Des 2026, proyek/key baru ditolak 404; nama model
-  pensiun yang tersimpan dinormalkan otomatis ke
-  penggantinya). Gagal Google dibedakan kelasnya
-  (kuota/model tidak tersedia/key ditolak/belum diizinkan/
-  permintaan ditolak) di pesan pengguna + ai_log
-  (GAGAL_GOOGLE_*), tanpa membocorkan key/isi respons.
+  1 Des 2026, proyek/key baru ditolak 404; v3.15, laporan
+  Fayhsa 23 Des 2026 21:58 WIB masih HTTP 502 sesudah
+  v3.14 — ai_log lima kegagalan 21:50-21:58 WIB berstatus
+  GAGAL polos kelas google-gagal, bukan kuota/model/key/
+  izin/permintaan — jalur Google pindah ke Interactions API
+  store=false tanpa tools pencarian, tanpa thinking tinggi,
+  tanpa temperature/giliran model contoh, thinking low,
+  kegagalan sementara jaringan/5xx dicoba ulang sekali;
+  nama model lama tersimpan gemini-2.5-flash/pro DAN
+  gemini-3.8-flash dinormalkan otomatis ke bawaan).
+  Gagal Google dibedakan kelasnya (kuota/model tidak
+  tersedia/key ditolak/belum diizinkan/permintaan ditolak/
+  server sibuk/jaringan/hasil kosong) di pesan pengguna +
+  ai_log (GAGAL_GOOGLE_*), tanpa membocorkan key/isi
+  respons.
   Prompt terkunci + pemeriksa frasa + hasil berdampingan
   sama untuk kedua penyedia; ai_log mencatat penyedia tanpa
   isi; gagal kuota/key/jaringan dijawab jujur tanpa key.

@@ -9939,3 +9939,39 @@ hanya kelas+status+alasan+model tanpa key/isi respons.
 Prompt terkunci, pemeriksa frasa, hasil berdampingan,
 khusus PK, bawaan tetap AI Lokal, chatbot Mona tetap lokal
 dan belum dibangun.
+
+## Definisi v3.15
+
+Perbaikan lanjutan kegagalan pilihan AI Google atas laporan
+Fayhsa 23 Des 2026 21:58 WIB ("Soalnya yang sekarang masih
+HTTP 502") sesudah v3.14 live, disertai contoh kode Google
+AI Studio memakai interactions.create + model
+gemini-4-hydrogen. Diagnosis baca-saja PC: pengaturan
+Google tersimpan di instance migrasi 3002 (penyedia google,
+model gemini-3.8-flash, API key 53 karakter tersamar),
+ai_log lima kegagalan Google 21:50-21:58 WIB permukaan
+Catatan bimbingan berstatus GAGAL polos berdurasi 453 ms-
+73 detik — kelas google-gagal (jaringan/5xx/hasil kosong),
+BUKAN kuota/model/key/izin/permintaan yang sudah dibedakan
+v3.14, dan v3.14 terbukti yang berjalan di kedua instance.
+Jalur lama generateContent masih mengirim temperature
+(parameter sampling yang dihapus Gemini 3+) dan giliran
+model contoh (prefilled model turns yang dilarang migrasi
+Gemini 3+). Perbaikan: jalur Google pindah ke Interactions
+API POST /v1beta/interactions dengan store=false (permintaan
+tidak disimpan server Google), model bawaan
+gemini-4-hydrogen, nama lama tersimpan
+gemini-2.5-flash/pro dan gemini-3.8-flash dinormalkan
+otomatis ke bawaan (bentuk models/... dari contoh AI Studio
+diterima), system_instruction dari prompt v3 terkunci,
+contoh few-shot dilebur satu masukan teks, TANPA tools
+pencarian dan TANPA thinking tinggi (thinking_level low),
+hasil dibaca dari output_text/langkah model_output,
+kegagalan sementara jaringan/5xx dicoba ulang sekali, kelas
+gagal sisa dibedakan google-sibuk/jaringan/kosong dengan
+status ai_log GAGAL_GOOGLE_SIBUK/JARINGAN/KOSONG + pesan
+jujur per kelas tanpa membocorkan key/isi respons. Prompt
+terkunci, pemeriksa frasa, hasil berdampingan, khusus PK,
+bawaan tetap AI Lokal, chatbot Mona tetap lokal dan belum
+dibangun. Uji server Google tiruan lokal, tanpa API key
+asli.

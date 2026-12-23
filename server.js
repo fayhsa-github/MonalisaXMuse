@@ -22993,10 +22993,13 @@ app.post('/api/ai/sempurnakan', requireAuth, async (req, res) => {
       'google-key': 'GAGAL_GOOGLE_KEY',
       'google-izin': 'GAGAL_GOOGLE_IZIN',
       'google-permintaan': 'GAGAL_GOOGLE_PERMINTAAN',
+      'google-sibuk': 'GAGAL_GOOGLE_SIBUK',
+      'google-jaringan': 'GAGAL_GOOGLE_JARINGAN',
+      'google-kosong': 'GAGAL_GOOGLE_KOSONG',
     }[e && e.kode] || 'GAGAL';
     catatAi(statusGagal, 0, Date.now() - mulai);
     if (k.penyedia === 'google' && e && e.kode !== 'belum-aktif') {
-      console.log('v3.14 Google API gagal:', e.kode,
+      console.log('v3.15 Google API gagal:', e.kode,
         'http=' + (e.httpStatus || '-'), 'alasan=' + (e.alasan || '-'),
         'model=' + k.googleModel);
     }
@@ -23038,6 +23041,26 @@ app.post('/api/ai/sempurnakan', requireAuth, async (req, res) => {
       return res.status(502).json({
         error: 'Google API menolak permintaan penyempurnaan ini. Tulisan Anda tetap utuh — coba lagi, atau minta Admin TU memeriksa model yang diatur.',
         kode: 'google-permintaan',
+      });
+    }
+    // v3.15 — kelas sisa Google (sibuk/jaringan/kosong) yang
+    // dulu tenggelam jadi GAGAL polos kini berpesan sendiri.
+    if (e && e.kode === 'google-sibuk') {
+      return res.status(502).json({
+        error: 'Server Google API sedang sibuk/gangguan sesaat (sudah dicoba ulang sekali). Tulisan Anda tetap utuh — coba lagi sebentar lagi, atau minta Admin TU kembali ke AI Lokal.',
+        kode: 'google-sibuk',
+      });
+    }
+    if (e && e.kode === 'google-jaringan') {
+      return res.status(502).json({
+        error: 'Komputer server tidak bisa menjangkau Google API (jaringan/timeout). Tulisan Anda tetap utuh — periksa internet komputer server, atau minta Admin TU kembali ke AI Lokal.',
+        kode: 'google-jaringan',
+      });
+    }
+    if (e && e.kode === 'google-kosong') {
+      return res.status(502).json({
+        error: 'Google API menjawab tanpa hasil kalimat. Tulisan Anda tetap utuh — coba lagi, atau minta Admin TU memeriksa model yang diatur.',
+        kode: 'google-kosong',
       });
     }
     console.log('v3.10 AI gagal (' + k.penyedia + '):', e && e.message);

@@ -1,0 +1,269 @@
+// Uji v3.15 — perbaikan lanjutan HTTP 502 AI Google (laporan
+// Fayhsa 23 Des 2026 21:58 WIB sesudah v3.14 live): ai_log
+// lima kegagalan GAGAL polos kelas google-gagal. Jalur pindah
+// Interactions API store=false, model bawaan
+// gemini-4-hydrogen, tanpa tools/thinking tinggi/temperature/
+// giliran model contoh, retry sekali kegagalan sementara,
+// kelas sibuk/jaringan/kosong dibedakan di pesan + ai_log.
+// Sandbox database kosong + server Google tiruan lokal,
+// TANPA API key asli, tanpa Playwright.
+// Jalankan: node tools/test-v314.mjs
+import { readFileSync, mkdtempSync, cpSync, mkdirSync, symlinkSync, existsSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+let lulus = 0, gagal = 0;
+function cek(nama, kond, info = '') {
+  if (kond) { lulus++; console.log(`  PASS ${nama}`); }
+  else { gagal++; console.log(`  FAIL ${nama} ${String(info).slice(0, 400)}`); }
+}
+const tidur = (ms) => new Promise(r => setTimeout(r, ms));
+const akar = process.cwd();
+const app = readFileSync('public/app.js', 'utf8');
+const srv = readFileSync('server.js', 'utf8');
+const libG = readFileSync('lib/ai-google-v312.js', 'utf8');
+const agents = readFileSync('AGENTS.md', 'utf8');
+const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
+const KEY_UJI = 'AQ.uji-v315-samaran-bukan-key-asli-1234567890';
+
+console.log('== Sintaks + versi + definisi ==');
+for (const p of ['public/app.js', 'server.js', 'lib/ai-google-v312.js']) {
+  try { execFileSync('node', ['--check', p], { stdio: 'pipe' }); cek('node --check ' + p, true); }
+  catch { cek('node --check ' + p, false); }
+}
+cek('APP_VERSION v3.15 satu sumber',
+  app.includes("const APP_VERSION = 'v3.15';")
+  && (app.match(/const APP_VERSION =/g) || []).length === 1);
+cek('definisi v3.15 sesudah v3.14 + aturan hidup model bawaan',
+  arsip.indexOf('## Definisi v3.15') > arsip.indexOf('## Definisi v3.14')
+  && agents.includes('Model Gemini bawaan gemini-4-hydrogen'));
+
+console.log('== Interactions API + model hydrogen + kelas gagal (statis) ==');
+cek('model bawaan gemini-4-hydrogen (kunci ulang v3.15), bukan 2.5 yang pensiun',
+  libG.includes("MODEL_BAWAAN_GOOGLE_V312 = 'gemini-4-hydrogen'")
+  && app.includes("placeholder=\"gemini-4-hydrogen\"")
+  && !app.includes('gemini-2.5-flash\"'));
+cek('nama model pensiun tersimpan dinormalkan otomatis',
+  libG.includes('normalkanModelGoogleV314')
+  && libG.includes("'gemini-2.5-flash': MODEL_BAWAAN_GOOGLE_V312")
+  && srv.includes('normalkanModelGoogleV314('));
+cek('kelas gagal dibedakan + tercatat ai_log GAGAL_GOOGLE_*',
+  ['google-kuota', 'google-model', 'google-key', 'google-izin', 'google-permintaan']
+    .every(k => libG.includes("'" + k + "'") && srv.includes("kode: '" + k + "'"))
+  && srv.includes('GAGAL_GOOGLE_MODEL') && srv.includes('GAGAL_GOOGLE_IZIN'));
+cek('alasan Google whitelist saja, isi respons tidak diteruskan',
+  libG.includes('/^[A-Z][A-Z_]{2,60}$/')
+  && !srv.includes('e.alasan +'));
+
+cek('Interactions store=false, thinking low, tanpa tools/temperature/giliran model',
+  libG.includes("'/interactions'") && libG.includes('store: false')
+  && libG.includes("thinking_level: 'low'")
+  && !libG.includes('google_search') && !libG.includes('temperature:')
+  && !libG.includes(':generateContent') && !libG.includes('contents:'));
+cek('kelas sisa sibuk/jaringan/kosong + retry sekali',
+  ['google-sibuk', 'google-jaringan', 'google-kosong']
+    .every(k => libG.includes("'" + k + "'") && srv.includes("kode: '" + k + "'"))
+  && srv.includes('GAGAL_GOOGLE_SIBUK') && srv.includes('GAGAL_GOOGLE_JARINGAN')
+  && srv.includes('GAGAL_GOOGLE_KOSONG') && libG.includes('percobaan <= 2'));
+cek('normalisasi 3.8-flash + bentuk models/ diterima',
+  libG.includes("'gemini-3.8-flash': MODEL_BAWAAN_GOOGLE_V312")
+  && libG.includes('replace(/^models\\//i'));
+
+// ---------- server Google tiruan lokal ----------
+let stubModel = null, stubKey = null, stubBadan = null, hitungSibukSekali = 0;
+const stub = createServer((req, res) => {
+  let badan = '';
+  req.on('data', d => { badan += d; });
+  req.on('end', () => {
+    if (req.url !== '/interactions') { res.writeHead(404); res.end('{}'); return; }
+    stubKey = req.headers['x-goog-api-key'] || null;
+    const j = JSON.parse(badan || '{}');
+    stubModel = j.model || null; stubBadan = j;
+    const isiUser = String(j.input || '');
+    const balas = (status, obj) => {
+      res.writeHead(status, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(obj));
+    };
+    // Stub menyisipkan key di pesan error: tidak boleh bocor.
+    if (isiUser.includes('uji-sibuk-sekali')) {
+      hitungSibukSekali++;
+      if (hitungSibukSekali === 1) return balas(503, { error: {
+        code: 503, status: 'UNAVAILABLE', message: 'sibuk ' + KEY_UJI } });
+      return balas(200, { steps: [{ type: 'thought', content: [{ text: 'pikir' }] },
+        { type: 'model_output', content: [{ text:
+        'Klien menyampaikan bahwa selama di Lapas ia mengikuti pembinaan agama serta kerja bakti dan menyatakan kesiapannya untuk melaksanakan wajib lapor setiap bulan.' }] }] });
+    }
+    if (isiUser.includes('uji-sibuk-terus')) return balas(503, { error: {
+      code: 503, status: 'UNAVAILABLE', message: 'sibuk ' + KEY_UJI } });
+    if (isiUser.includes('uji-hasil-kosong')) return balas(200, { output_text: '' });
+    if (isiUser.includes('uji-jaringan')) { req.socket.destroy(); return; }
+    if (isiUser.includes('uji-model-pensiun')) return balas(404, { error: {
+      code: 404, status: 'NOT_FOUND',
+      message: 'This model is no longer available to new users. ' + KEY_UJI } });
+    if (isiUser.includes('uji-key-ditolak')) return balas(401, { error: {
+      code: 401, status: 'UNAUTHENTICATED',
+      message: 'API key not valid. ' + KEY_UJI,
+      details: [{ reason: 'ACCESS_TOKEN_TYPE_UNSUPPORTED' }] } });
+    if (isiUser.includes('uji-izin')) return balas(403, { error: {
+      code: 403, status: 'PERMISSION_DENIED', message: 'denied ' + KEY_UJI } });
+    if (isiUser.includes('uji-kuota')) return balas(429, { error: {
+      code: 429, status: 'RESOURCE_EXHAUSTED', message: 'quota ' + KEY_UJI } });
+    if (isiUser.includes('uji-permintaan')) return balas(400, { error: {
+      code: 400, status: 'INVALID_ARGUMENT', message: 'bad request ' + KEY_UJI } });
+    return balas(200, { output_text:
+      'Klien menyampaikan bahwa selama di Lapas ia mengikuti pembinaan agama serta kerja bakti dan menyatakan kesiapannya untuk melaksanakan wajib lapor setiap bulan.' });
+  });
+});
+await new Promise(r => stub.listen(0, '127.0.0.1', r));
+const stubPort = stub.address().port;
+
+function buatSandbox() {
+  const dir = mkdtempSync(path.join(tmpdir(), 'monalisa-v315-'));
+  for (const f of ['server.js', 'hari-libur-skb-2026-2027.json'])
+    cpSync(path.join(akar, f), path.join(dir, f));
+  for (const d of ['lib', 'db', 'public'])
+    cpSync(path.join(akar, d), path.join(dir, d), { recursive: true });
+  mkdirSync(path.join(dir, 'tools'), { recursive: true });
+  if (existsSync(path.join(akar, 'tools', 'seed-ref-tindak-pidana.json')))
+    cpSync(path.join(akar, 'tools', 'seed-ref-tindak-pidana.json'),
+      path.join(dir, 'tools', 'seed-ref-tindak-pidana.json'));
+  mkdirSync(path.join(dir, 'data'), { recursive: true });
+  mkdirSync(path.join(dir, 'uploads'), { recursive: true });
+  symlinkSync(path.join(akar, 'node_modules'), path.join(dir, 'node_modules'));
+  return dir;
+}
+async function jalankanServer(dir) {
+  const port = 36450 + Math.floor(Math.random() * 200);
+  const env = { ...process.env, PORT: String(port),
+    SESSION_SECRET: 'uji-v311-rahasia-sandbox',
+    MONALISA_AI_GOOGLE_URL: 'http://127.0.0.1:' + stubPort };
+  delete env.MONALISA_MODE_SIMULASI; delete env.MONALISA_CONFIG_INSTANSI;
+  const anak = spawn('node', ['server.js'], { cwd: dir, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let keluaran = '';
+  anak.stdout.on('data', d => { keluaran += d; });
+  anak.stderr.on('data', d => { keluaran += d; });
+  const base = `http://localhost:${port}`;
+  const batas = Date.now() + 240000;
+  while (Date.now() < batas) {
+    if (anak.exitCode !== null) throw new Error('server uji mati:\n' + keluaran.slice(-2000));
+    try { const r = await fetch(base + '/'); if (r.ok) break; } catch (e) { /* belum siap */ }
+    await tidur(500);
+  }
+  await tidur(300);
+  return { base, keluaran: () => keluaran, async berhenti() {
+    anak.kill('SIGTERM');
+    const b = Date.now() + 10000;
+    while (anak.exitCode === null && Date.now() < b) await tidur(200);
+    if (anak.exitCode === null) anak.kill('SIGKILL');
+  } };
+}
+async function login(base, username, password) {
+  const mentah = async (pw) => {
+    const r = await fetch(base + '/api/login', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password: pw }) });
+    return { ok: r.ok, status: r.status,
+      cookie: (r.headers.getSetCookie ? r.headers.getSetCookie() : [])
+        .map(c => String(c).split(';')[0]).join('; '),
+      body: await r.json().catch(() => ({})) };
+  };
+  let h = await mentah(password);
+  if (!h.ok) h = await mentah(password + 'X1');
+  if (h.ok && h.body.user && h.body.user.must_change_password) {
+    const lama = (await mentah(password)).ok ? password : password + 'X1';
+    await fetch(base + '/api/change-password', { method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: h.cookie },
+      body: JSON.stringify({ lama, baru: password + 'X1' }) });
+    h = await mentah(password + 'X1');
+  }
+  return h;
+}
+
+console.log('== Sandbox v3.15: Interactions + hydrogen + kelas sisa ==');
+const dir = buatSandbox();
+const sv = await jalankanServer(dir);
+const semuaRespons = [];
+async function panggil(url, opsi) {
+  const r = await fetch(sv.base + url, opsi);
+  const teks = await r.text();
+  semuaRespons.push(teks);
+  let body = {}; try { body = JSON.parse(teks); } catch (e) { /* abaikan */ }
+  return { r, body, teks };
+}
+try {
+  const admin = await login(sv.base, 'admin', 'admin123');
+  const pk = await login(sv.base, 'pk_contoh', 'pk123');
+  cek('login Admin TU + PK sandbox', admin.ok && pk.ok);
+  const Hadmin = { Cookie: admin.cookie, 'Content-Type': 'application/json' };
+  const Hpk = { Cookie: pk.cookie, 'Content-Type': 'application/json' };
+  const teksBiasa = 'klien bilang selama di lapas ikut pembinaan agama dan kerja bakti, siap wajib lapor tiap bulan';
+
+  let x = await panggil('/api/admin-ai', { headers: Hadmin });
+  cek('bawaan penyedia lokal + model efektif gemini-4-hydrogen (v3.15)',
+    x.r.ok && x.body.ai.penyedia === 'lokal'
+    && x.body.ai.google.model === 'gemini-4-hydrogen', x.teks.slice(0, 300));
+
+  // Keadaan live Fayhsa: model tersimpan gemini-3.8-flash.
+  x = await panggil('/api/admin-ai/pengaturan', { method: 'PUT', headers: Hadmin,
+    body: JSON.stringify({ penyedia: 'google', google_api_key: KEY_UJI,
+      google_model: 'gemini-3.8-flash', konfirmasi_google: true }) });
+  cek('model 3.8-flash tersimpan dinormalkan ke hydrogen di respons Admin',
+    x.r.ok && x.body.ai.penyedia === 'google'
+    && x.body.ai.google.model === 'gemini-4-hydrogen'
+    && !x.teks.includes(KEY_UJI), x.teks.slice(0, 300));
+
+  x = await panggil('/api/ai/sempurnakan', { method: 'POST', headers: Hpk,
+    body: JSON.stringify({ teks: teksBiasa, permukaan: 'Uji' }) });
+  cek('PK berhasil; yang dipanggil hydrogen lewat Interactions store=false',
+    x.r.ok && /selama di Lapas/.test(x.body.hasil || '')
+    && stubModel === 'gemini-4-hydrogen' && stubKey === KEY_UJI
+    && stubBadan.store === false && !('tools' in stubBadan)
+    && stubBadan.generation_config.thinking_level === 'low'
+    && !('temperature' in stubBadan.generation_config)
+    && typeof stubBadan.system_instruction === 'string'
+    && stubBadan.input.includes('Contoh catatan:')
+    && stubBadan.input.includes('kerja bakti'), JSON.stringify(stubBadan).slice(0, 300));
+
+  x = await panggil('/api/ai/sempurnakan', { method: 'POST', headers: Hpk,
+    body: JSON.stringify({ teks: 'uji-sibuk-sekali ' + teksBiasa, permukaan: 'Uji' }) });
+  cek('503 sekali dicoba ulang lalu berhasil dari langkah model_output',
+    x.r.ok && /selama di Lapas/.test(x.body.hasil || '')
+    && hitungSibukSekali === 2, x.teks.slice(0, 250));
+
+  const kasus = [
+    ['uji-model-pensiun', 'google-model', /tidak tersedia untuk akun Google/],
+    ['uji-key-ditolak', 'google-key', /menolak API key/],
+    ['uji-izin', 'google-izin', /belum diizinkan memakai Gemini API/],
+    ['uji-kuota', 'google-kuota', /Kuota Google API/],
+    ['uji-permintaan', 'google-permintaan', /menolak permintaan/],
+    ['uji-sibuk-terus', 'google-sibuk', /sedang sibuk/],
+    ['uji-hasil-kosong', 'google-kosong', /tanpa hasil kalimat/],
+    ['uji-jaringan', 'google-jaringan', /tidak bisa menjangkau/],
+  ];
+  for (const [penanda, kode, pola] of kasus) {
+    x = await panggil('/api/ai/sempurnakan', { method: 'POST', headers: Hpk,
+      body: JSON.stringify({ teks: penanda + ' ' + teksBiasa, permukaan: 'Uji' }) });
+    cek('gagal ' + kode + ' dijawab jujur per kelas tanpa key',
+      x.r.status === 502 && x.body.kode === kode
+      && pola.test(x.body.error || '') && !x.teks.includes(KEY_UJI),
+      x.teks.slice(0, 250));
+  }
+
+  x = await panggil('/api/admin-ai', { headers: Hadmin });
+  const statusLog = (x.body.log || []).map(l => l.status);
+  cek('ai_log mencatat kelas gagal GAGAL_GOOGLE_* tanpa isi/key',
+    ['GAGAL_GOOGLE_MODEL', 'GAGAL_GOOGLE_KEY', 'GAGAL_GOOGLE_IZIN',
+     'GAGAL_GOOGLE_KUOTA', 'GAGAL_GOOGLE_PERMINTAAN', 'GAGAL_GOOGLE_SIBUK',
+     'GAGAL_GOOGLE_KOSONG', 'GAGAL_GOOGLE_JARINGAN', 'BERHASIL']
+      .every(s => statusLog.includes(s))
+    && !x.teks.includes(KEY_UJI) && !x.teks.includes('kerja bakti'),
+    JSON.stringify(statusLog));
+  cek('key tidak bocor ke respons/log server mana pun',
+    !semuaRespons.join('\n').includes(KEY_UJI)
+    && !sv.keluaran().includes(KEY_UJI));
+} finally { await sv.berhenti(); stub.close(); }
+
+console.log(`\nHasil: ${lulus} lulus, ${gagal} gagal`);
+process.exit(gagal ? 1 : 0);
