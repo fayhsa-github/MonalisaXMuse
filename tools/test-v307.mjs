@@ -24,18 +24,18 @@ console.log('== Sintaks + versi + definisi ==');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' }); cek('node --check app.js', true); }
 catch { cek('node --check app.js', false); }
 cek('APP_VERSION v3.07 satu sumber',
-  app.includes("const APP_VERSION = 'v3.07';")
+  app.includes("const APP_VERSION = 'v3.08';")
   && hitung(app, /const APP_VERSION =/g) === 1);
 cek('definisi v3.07 sesudah v3.06 + aturan hidup',
   arsip.indexOf('## Definisi v3.07') > arsip.indexOf('## Definisi v3.06')
-  && agents.includes('Tab menu adaptif konsisten (v3.07'));
+  && agents.includes('Tab menu adaptif konsisten penuh + pastel + ikon'));
 
 console.log('== Semua permukaan bertab tersapu komponen sama ==');
 cek('enam wadah tab-adaptif (Profil/Referensi/Sidang/Anev/Fungsi/modal)',
   hitung(app, /tab-adaptif/g) === 6, hitung(app, /tab-adaptif/g));
 cek('Profil 360 tujuh tab berikon + label span + aria/title',
   app.includes('p360-tabs tab-adaptif')
-  && app.includes('<span class="p360-tab-label">${l}</span>')
+  && app.includes('<span class="tab-label p360-tab-label">${l}</span>')
   && app.includes('aria-label="${l}" title="${l}"')
   && app.includes("['ringkasan', 'Ringkasan', 'user']"));
 cek('Referensi + Sidang + Anev + Fungsi label span satu gaya',

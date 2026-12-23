@@ -9728,3 +9728,35 @@ tema, cetak tanpa wadah tab, klik tab tetap hanya
 mengganti panel (v3.06) dan jarak field rata tetap.
 Fungsi, hak akses, isi tiap tab, sidebar, dan login
 tidak berubah.
+
+## Definisi v3.08
+
+Tab adaptif konsisten penuh + transisi lebih halus +
+warna pastel + ikon semua tab (Fayhsa 23 Des 2026
+12:47 WIB: "tab yang lain kok gak konsisten seperti
+yang di profil klien ya? ada efek transisi gitu, terus
+buat lebih halus lagi ya, warnanya pilih yang pastel ya
+sesuaikan", lalu "tambah ikonnya"). Semua permukaan
+bertab berperilaku persis Profil Klien 360 v3.07:
+Profil Klien 360, Referensi (ikon per kelompok data),
+Sidang TPP, Anev, Fungsi Tugas (ikon per fungsi),
+modal-tab Langkah Tugas/Asesmen/detail Litmas/
+Penjamin/Identitas-Alamat (ikon per tab dari pemanggil
+modalTabsHTML), langkah Wizard Registrasi (ikon di
+titik langkah). Ikon garis tipis satu gaya
+(tabIkonHTML, ikon baru camera/history/pin), label
+tetap terbaca desktop + aria-label/title; HP semua tab
+menyusut jadi ikon, hanya label + hitungan tab aktif
+terbaca dan melebar, tab aktif digulir terlihat halus
+(tabAdaptifKeAktif, hormati reduced-motion). Warna
+pastel turunan navy-emas: wadah #EDF2F9, hover
+#DFEAF7, aktif gradasi #E4EDF9→#CFE1F5 berteks navy +
+garis emas + bayangan lembut, hitungan pastel emas
+#F7EFD2/emas saat aktif; gelap pastel navy dalam
+(#12263F/#2A4E7E) berteks terang. Transisi aktif/
+label/hitungan/ikon satu kurva cubic-bezier(.22,1,.36,1)
+.38s, panel masuk .3s kurva sama; klik tab tetap hanya
+mengganti panel (v3.06), jarak field rata tetap.
+Fungsi, hak akses, isi tiap tab, sidebar, login, kop
+dokumen, warna kategori asesmen tidak berubah;
+prefers-reduced-motion mematikan, cetak tanpa wadah tab.

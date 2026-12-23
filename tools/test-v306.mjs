@@ -30,7 +30,7 @@ console.log('== Sintaks + versi + definisi ==');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' }); cek('node --check app.js', true); }
 catch { cek('node --check app.js', false); }
 cek('APP_VERSION v3.06 satu sumber',
-  app.includes("const APP_VERSION = 'v3.07';")
+  app.includes("const APP_VERSION = 'v3.08';")
   && hitung(app, /const APP_VERSION =/g) === 1);
 cek('definisi v3.06 sesudah v3.05 + aturan hidup',
   arsip.indexOf('## Definisi v3.06') > arsip.indexOf('## Definisi v3.05')
@@ -164,7 +164,7 @@ function buatDunia() {
   els.anevList = new El('anevList');
   ['a', 'b'].forEach(t => { const b = new El(); b.dataset.tab = t; tombolTab.push(b); });
   let dimuat = 0;
-  const ctx = vm.createContext({ document, ANEV: { tab: 'a' }, loadAnevList: () => { dimuat++; } });
+  const ctx = vm.createContext({ document, ANEV: { tab: 'a' }, loadAnevList: () => { dimuat++; }, tabAdaptifKeAktif: () => {} });
   vm.runInContext(seg('function gantiTabAnev(tab)', 'function loadAnevList()'), ctx);
   vm.runInContext("gantiTabAnev('b')", ctx);
   cek('Anev: tab aktif pindah + daftar dimuat panel saja',
@@ -185,7 +185,7 @@ function buatDunia() {
     FUNGSI_ALL: { fungsi: [{ kode: 'f1' }, { kode: 'f2' }] },
     kumpulFungsiHak: () => [{ modul: 'litmas', lihat: 0, submit: 1, edit: 0, hapus: 0 }],
     fungsiPanelHTML: () => '<div>panel f2</div>',
-    show: () => { throw new Error('show() tidak boleh dipanggil'); },
+    show: () => { throw new Error('show() tidak boleh dipanggil'); }, tabAdaptifKeAktif: () => {},
   });
   // querySelector panel checkbox: sesuaikan stub
   document.querySelector = sel => sel.includes('#fungsiPanel') ? els._checkbox[0] : null;
@@ -210,7 +210,7 @@ function buatDunia() {
     pasangDokFormProfil360: () => {},
     muatSectionProfil360V206: () => { section++; },
     loadAsesmenSection: () => {},
-    renderProfile: () => { throw new Error('renderProfile tidak boleh dipanggil'); },
+    renderProfile: () => { throw new Error('renderProfile tidak boleh dipanggil'); }, tabAdaptifKeAktif: () => {},
   });
   vm.runInContext(seg('function setProfileTab(tab)', 'function pasangDokFormProfil360'), ctx);
   vm.runInContext("setProfileTab('litmas')", ctx);

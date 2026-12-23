@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.07';
+const APP_VERSION = 'v3.08';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -939,10 +939,11 @@ function modalTab(btn, id) {
       if (tampil) { p.classList.remove('tab-panel-masuk'); void p.offsetWidth; p.classList.add('tab-panel-masuk'); }
     }
   });
+  tabAdaptifKeAktif(btn);
 }
 function modalTabsHTML(tabs, aktif) {
-  return `<div class="modal-tabs tab-adaptif" role="tablist">${tabs.map(([id, label]) =>
-    `<button type="button" role="tab" aria-selected="${id === aktif}" aria-label="${label}" title="${label}" class="${id === aktif ? 'active' : ''}" onclick="modalTab(this,'${id}')"><span class="tab-label">${label}</span></button>`).join('')}</div>`;
+  return `<div class="modal-tabs tab-adaptif" role="tablist">${tabs.map(([id, label, ikon]) =>
+    `<button type="button" role="tab" aria-selected="${id === aktif}" aria-label="${label}" title="${label}" class="${id === aktif ? 'active' : ''}" onclick="modalTab(this,'${id}')">${tabIkonHTML(ikon)}<span class="tab-label">${label}</span></button>`).join('')}</div>`;
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 function confirmModal(title, text, okLabel, onOk) {
@@ -970,8 +971,19 @@ const IC = {
   phone: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h4l1.5 5L8 10a13 13 0 0 0 6 6l2-2.5 5 1.5v4a2 2 0 0 1-2.2 2A18 18 0 0 1 3 5.2 2 2 0 0 1 5 3z"/></svg>',
   chat: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.6A8.5 8.5 0 1 1 21 11.5z"/></svg>',
   map: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>',
+  camera: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="14" r="3.5"/></svg>',
+  history: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3.5 2"/></svg>',
+  pin: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.8"/></svg>',
 };
 const ico = (name, size) => (IC[name] || '').replace('width="18" height="18"', `width="${size || 18}" height="${size || 18}"`);
+// v3.08 — ikon tab satu gaya di semua permukaan bertab +
+// tab aktif digulir terlihat halus di wadahnya (HP).
+const tabIkonHTML = ikon => `<span class="tab-ikon" aria-hidden="true">${ico(ikon || 'doc', 16)}</span>`;
+function tabAdaptifKeAktif(btn) {
+  if (!btn || !btn.scrollIntoView) return;
+  const tenang = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  btn.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: tenang ? 'auto' : 'smooth' });
+}
 
 /* ---------- Pipeline alur bisnis ---------- */
 const STAGES = [
@@ -5366,6 +5378,7 @@ function setProfileTab(tab) {
       const aktif = b.dataset.tab === tab;
       b.classList.toggle('active', aktif);
       b.setAttribute('aria-selected', aktif);
+      if (aktif) tabAdaptifKeAktif(b);
     });
     const ks = (k.kerja_sosial || [])[0];
     const ksPct = ks && ks.total_jam ? Math.round(ks.jam_selesai / ks.total_jam * 100) : 0;
@@ -5454,7 +5467,7 @@ function renderProfile() {
     </div>
   </div>
   <div class="card anim-in-2 p360-kartu-isi">
-    <div class="tabs noprint p360-tabs tab-adaptif" role="tablist" aria-label="Profil Klien 360">${tabs.map(([t, l, ikon]) => `<button type="button" role="tab" aria-selected="${CUR_TAB === t}" aria-label="${l}" title="${l}" class="${CUR_TAB === t ? 'active' : ''}" data-tab="${t}" onclick="setProfileTab('${t}')"><span class="p360-tab-ikon" aria-hidden="true">${ico(ikon, 16)}</span><span class="p360-tab-label">${l}</span>${hitungTab[t] !== undefined ? `<span class="p360-tab-hitung">${hitungTab[t]}</span>` : ''}</button>`).join('')}</div>
+    <div class="tabs noprint p360-tabs tab-adaptif" role="tablist" aria-label="Profil Klien 360">${tabs.map(([t, l, ikon]) => `<button type="button" role="tab" aria-selected="${CUR_TAB === t}" aria-label="${l}" title="${l}" class="${CUR_TAB === t ? 'active' : ''}" data-tab="${t}" onclick="setProfileTab('${t}')"><span class="tab-ikon p360-tab-ikon" aria-hidden="true">${ico(ikon, 16)}</span><span class="tab-label p360-tab-label">${l}</span>${hitungTab[t] !== undefined ? `<span class="tab-count p360-tab-hitung">${hitungTab[t]}</span>` : ''}</button>`).join('')}</div>
     <div id="tabBody" class="p360-isi">${tabBodyHTML(k, ks, ksPct)}</div>
   </div>
 `;
@@ -6792,7 +6805,8 @@ function refPanelHTML(key) {
   <div id="refBaruList-${key}">${skeletonSection('daftar')}</div></div>`;
 }
 function refBaruSectionsHTML() {
-  const tabBtn = key => `<button type="button" role="tab" aria-selected="${key === REF_TAB_AKTIF}" id="refTabBtn-${key}" class="${key === REF_TAB_AKTIF ? 'active' : ''}" onclick="showRefTab('${key}')"><span class="tab-label">${REF_BARU_CFG[key].label}</span> <span class="tab-count" id="refTabCount-${key}"></span></button>`;
+  const REF_IKON = { 'tindak-pidana': 'gavel', 'upt-aph': 'shield', pendidikan: 'book', pekerjaan: 'briefcase', hubungan: 'users', 'jenis-litmas': 'doc', 'penerbit-dasar-hukum': 'shield', provinsi: 'map', kota: 'home', kecamatan: 'map', kelurahan: 'pin', lapas: 'shield', rutan: 'shield', jenis_litmas: 'doc', jenis_program: 'clipboard', mitra: 'users' };
+  const tabBtn = key => `<button type="button" role="tab" aria-selected="${key === REF_TAB_AKTIF}" aria-label="${REF_BARU_CFG[key].label}" title="${REF_BARU_CFG[key].label}" id="refTabBtn-${key}" class="${key === REF_TAB_AKTIF ? 'active' : ''}" onclick="showRefTab('${key}')">${tabIkonHTML(REF_IKON[key])}<span class="tab-label">${REF_BARU_CFG[key].label}</span><span class="tab-count" id="refTabCount-${key}"></span></button>`;
   const tabs = REF_GROUPS.map(g => `<div class="section-label ref-group-label">${g.label}</div><div class="tabs tabs-wrap ref-tabs tab-adaptif" role="tablist" aria-label="${g.label}">${g.keys.map(tabBtn).join('')}</div>`).join('');
   return tabs + `<div id="refPanelWrap">${refPanelHTML(REF_TAB_AKTIF)}</div>`;
 }
@@ -8627,7 +8641,7 @@ async function renderFungsi(v) {
     <p class="muted" style="margin:0">Satu pegawai boleh memegang <b>lebih dari satu fungsi</b> — haknya digabung (union) dengan hak peran. Fungsi hanya <b>menambah</b> izin, tidak pernah mencabut. Perubahan berlaku <b>segera</b>.</p></div>
     <div class="btn-row"><button class="ghost" onclick="resetFungsiHak()">Kembalikan ke bawaan</button><button class="primary" onclick="simpanFungsiHak()">Simpan Perubahan</button></div></div>
   <p class="hint">Legenda: <b class="cb-lihat-txt">L</b> = Lihat • <b class="cb-buat-txt">S</b> = Submit • <b class="cb-ubah-txt">E</b> = Edit • <b class="cb-hapus-txt">H</b> = Hapus — <b>terkunci</b>: hapus hanya Kepala/Kasi/Admin TU (atur di matriks Hak Akses). Modul Manajemen User &amp; Hak Akses tidak bisa diberikan lewat fungsi.</p>
-  <div class="tabs tab-adaptif" role="tablist" aria-label="Fungsi Tugas">${d.fungsi.map(f => `<button type="button" role="tab" data-tab="${f.kode}" aria-selected="${f.kode === FUNGSI_PILIH}" class="${f.kode === FUNGSI_PILIH ? 'active' : ''}" onclick="pilihFungsi('${f.kode}')"><span class="tab-label">${esc(f.nama)}</span> ${f.otomatis ? '<span class="tab-count">• Otomatis</span>' : ''}</button>`).join('')}</div>
+  <div class="tabs tab-adaptif" role="tablist" aria-label="Fungsi Tugas">${d.fungsi.map(f => `<button type="button" role="tab" data-tab="${f.kode}" aria-selected="${f.kode === FUNGSI_PILIH}" aria-label="${esc(f.nama)}" title="${esc(f.nama)}" class="${f.kode === FUNGSI_PILIH ? 'active' : ''}" onclick="pilihFungsi('${f.kode}')">${tabIkonHTML(/TPP/.test(f.kode) ? 'gavel' : /PERSURATAN/.test(f.kode) ? 'doc' : /REGISTRASI/.test(f.kode) ? 'clipboard' : /BIMKER/.test(f.kode) ? 'briefcase' : /BIMKEMAS/.test(f.kode) ? 'users' : 'shield')}<span class="tab-label">${esc(f.nama)}</span>${f.otomatis ? '<span class="tab-count">Otomatis</span>' : ''}</button>`).join('')}</div>
   <div id="fungsiPanel">${fungsiPanelHTML()}</div></div>`;
 }
 // v3.06 — panel matriks fungsi terpisah dari shell halaman:
@@ -8666,6 +8680,7 @@ function pilihFungsi(kode) {
     const aktif = b.dataset.tab === kode;
     b.classList.toggle('active', aktif);
     b.setAttribute('aria-selected', aktif);
+    if (aktif) tabAdaptifKeAktif(b);
   });
   panel.innerHTML = fungsiPanelHTML();
   panel.classList.remove('tab-panel-masuk'); void panel.offsetWidth;
@@ -9111,7 +9126,7 @@ async function openLitmasDetail(id) {
     const anevPerlu = l.anev_status === 'Perlu Perbaikan';
     openModal('Litmas ' + (l.no_permintaan || '#' + l.id),
       `<div class="modal-tabs-wrap">
-      ${modalTabsHTML([['tabLitRingkas', 'Ringkasan'], ['tabLitAnev', 'Anev & Diskusi'], ['tabLitRiwayat', 'Penggalian & Riwayat']], 'tabLitRingkas')}
+      ${modalTabsHTML([['tabLitRingkas', 'Ringkasan', 'clipboard'], ['tabLitAnev', 'Anev & Diskusi', 'chat'], ['tabLitRiwayat', 'Penggalian & Riwayat', 'history']], 'tabLitRingkas')}
       <div class="modal-tab-panel" id="tabLitRingkas">
       <div class="section-label" style="margin-top:0">Alur Litmas</div>${litmasMiniStepper(l)}
       <dl class="kv" style="margin-top:14px">
@@ -9338,7 +9353,7 @@ async function renderSidang(v, tabDiminta, panelSaja) {
       ? 'Jadwal oleh Operator TPP; PK mendaftar Litmas lulus anev. Keputusan dicatat Operator per peserta.'
       : 'Kasus yang sudah <b>Layak Sidang</b> dan belum didaftarkan ke jadwal. Jadwal dibuat <b>Operator Sidang TPP</b>; PK mendaftarkan Litmas lulus anev caseload-nya ke jadwal pilihan.'}</p></div>
     ${adalahOperatorTppUI() ? '<button class="gold" onclick="openSidangModal()">+ Buat Jadwal Sidang TPP</button>' : ''}</div>
-    <div class="tabs noprint tab-adaptif" role="tablist" aria-label="Sidang TPP" style="margin-top:12px">${bolehAntrean ? `<button type="button" role="tab" data-tab="antrean" aria-selected="${tab === 'antrean'}" class="${tab === 'antrean' ? 'active' : ''}" onclick="gantiTabSidang('antrean')"><span class="tab-label">Antrean</span></button>` : ''}${bolehJadwal ? `<button type="button" role="tab" data-tab="jadwal" aria-selected="${tab === 'jadwal'}" class="${tab === 'jadwal' ? 'active' : ''}" onclick="gantiTabSidang('jadwal')"><span class="tab-label">Jadwal &amp; Hasil</span></button>` : ''}</div>
+    <div class="tabs noprint tab-adaptif" role="tablist" aria-label="Sidang TPP" style="margin-top:12px">${bolehAntrean ? `<button type="button" role="tab" data-tab="antrean" aria-selected="${tab === 'antrean'}" aria-label="Antrean" title="Antrean" class="${tab === 'antrean' ? 'active' : ''}" onclick="gantiTabSidang('antrean')">${tabIkonHTML('users')}<span class="tab-label">Antrean</span></button>` : ''}${bolehJadwal ? `<button type="button" role="tab" data-tab="jadwal" aria-selected="${tab === 'jadwal'}" aria-label="Jadwal &amp; Hasil" title="Jadwal &amp; Hasil" class="${tab === 'jadwal' ? 'active' : ''}" onclick="gantiTabSidang('jadwal')">${tabIkonHTML('cal')}<span class="tab-label">Jadwal &amp; Hasil</span></button>` : ''}</div>
     <div id="sidangTabIsi">${skeletonSection('tabel')}</div>
   </div>`;
   const isi = (v.querySelector && v.querySelector('#sidangTabIsi')) || document.getElementById('sidangTabIsi');
@@ -10893,7 +10908,8 @@ async function renderRegWizard(v, arg) {
   if (REGW.step === 2) { regWizPenyerahanInfo(); pasangClueSuratV303(); } // v3.03 chip clue di samping field
 }
 function regWizStepsHTML() {
-  return REG_WIZ_STEPS.map((s, i) => `<div class="wz-step ${i < REGW.step ? 'done' : i === REGW.step ? 'current' : ''}"><div class="wz-dot" onclick="regWizGo(${i})">${i < REGW.step ? '✓' : i + 1}</div><div class="wz-label">${s}</div></div>`).join('');
+  const ikon = ['user', 'users', 'clipboard'];
+  return REG_WIZ_STEPS.map((s, i) => `<div class="wz-step ${i < REGW.step ? 'done' : i === REGW.step ? 'current' : ''}"><div class="wz-dot" role="button" aria-label="Langkah ${i + 1}: ${s}" title="${s}" onclick="regWizGo(${i})">${i < REGW.step ? '✓' : ico(ikon[i], 15)}</div><div class="wz-label">${s}</div></div>`).join('');
 }
 function regWizFootHTML() {
   return `<button class="ghost" ${REGW.step === 0 ? 'disabled style="visibility:hidden"' : ''} onclick="regWizGo(${REGW.step - 1})">← Kembali</button>
@@ -11335,7 +11351,7 @@ function regWizStep2HTML() {
   ${regWizTundaSimpan() ? `<div class="notice"><b>Belum tersimpan.</b> Klien lama + penjamin lama baru tercatat saat Assign Layanan + Penunjukan PK selesai — meninggalkan wizard sekarang tidak meninggalkan antrean. Mendaftar penjamin baru langsung tersimpan dan masuk antrean.</div>` : ''}
   ${perlu ? `<div class="notice"><b>Program integrasi wajib 1 penjamin aktif.</b></div>` : `<p class="hint">Tidak ada penjamin? Pakai tombol Lewati + alasan.</p>`}
   <div class="modal-tabs-wrap">
-  ${modalTabsHTML([['tabPjAda', 'Penjamin Ada (' + list.length + ')'], ['tabPjBaru', 'Penjamin Baru']], list.length ? 'tabPjAda' : 'tabPjBaru')}
+  ${modalTabsHTML([['tabPjAda', 'Penjamin Ada (' + list.length + ')', 'users'], ['tabPjBaru', 'Penjamin Baru', 'user']], list.length ? 'tabPjAda' : 'tabPjBaru')}
   <div class="modal-tab-panel${list.length ? '' : ' hidden'}" id="tabPjAda">
   ${list.length ? `${list.map(p => `<div class="list-row"><div class="grow"><b>${esc(p.nama || '-')}</b> <span class="badge ${p.status === 'Aktif' ? '' : 'slate'}">${p.status === 'Aktif' ? 'Aktif' : 'Tidak Aktif (riwayat)'}</span>
     <div class="meta">Hubungan: ${esc(p.hubungan || '-')} • No HP: ${esc(p.no_telp || '-')}</div>
@@ -12098,7 +12114,7 @@ async function openLangkahTugasModal(id) {
       ${checklistTugasHTML(t)}
       ${alurBaruModal ? '' : `<p class="hint">Unggah foto + surat Srikandi di sini.</p>`}
       <div class="modal-tabs-wrap">
-      ${modalTabsHTML(alurBaruModal ? [['tabLangkahBukti', '1. Bukti'], ['tabLangkahDraft', '2. Draft & Anev'], ['tabLangkahHasil', '3. Hasil/Penggalian (opsional)'], ['tabLangkahAsesmen', '4. Asesmen']] : [['tabLangkahBukti', '1. Bukti'], ['tabLangkahHasil', '2. Hasil/Penggalian (opsional)'], ['tabLangkahAsesmen', '3. Asesmen']], (alurBaruModal && pel.foto && pel.surat_srikandi && !pel.laporan_draft) ? 'tabLangkahDraft' : 'tabLangkahBukti')}
+      ${modalTabsHTML(alurBaruModal ? [['tabLangkahBukti', '1. Bukti', 'camera'], ['tabLangkahDraft', '2. Draft & Anev', 'doc'], ['tabLangkahHasil', '3. Hasil/Penggalian (opsional)', 'book'], ['tabLangkahAsesmen', '4. Asesmen', 'chart']] : [['tabLangkahBukti', '1. Bukti', 'camera'], ['tabLangkahHasil', '2. Hasil/Penggalian (opsional)', 'book'], ['tabLangkahAsesmen', '3. Asesmen', 'chart']], (alurBaruModal && pel.foto && pel.surat_srikandi && !pel.laporan_draft) ? 'tabLangkahDraft' : 'tabLangkahBukti')}
       <div class="modal-tab-panel${alurBaruModal && pel.foto && pel.surat_srikandi && !pel.laporan_draft ? ' hidden' : ''}" id="tabLangkahBukti">
       <div class="section-label">Foto pelaksanaan berkoordinat + surat tugas Srikandi</div>
       <p class="hint">Foto wawancara klien wajib untuk lanjut tahap. Foto penjamin dan foto RT/RW/perwakilan wilayah diminta — tidak menghalangi draft bila belum ditemui. Ambil koordinat GPS di lokasi foto, atau kosongkan bila tidak tersedia (tercatat jujur, unggahan tetap diterima).</p>
@@ -12573,7 +12589,7 @@ function penjaminFormHTML(p, pj) {
   // v1.73 — form penjamin satu tugas sekali tampil: tab Identitas /
   // Alamat & Kontak (field tetap di DOM, ID tidak berubah).
   return `<div class="modal-tabs-wrap">
-  ${modalTabsHTML([[p + 'TabIdentitas', 'Identitas'], [p + 'TabAlamat', 'Alamat & Kontak']], p + 'TabIdentitas')}
+  ${modalTabsHTML([[p + 'TabIdentitas', 'Identitas', 'user'], [p + 'TabAlamat', 'Alamat & Kontak', 'pin']], p + 'TabIdentitas')}
   <div class="modal-tab-panel" id="${p}TabIdentitas"><div class="form-grid">
     <div><label>Nama penjamin <span class="req">*</span></label><input id="${p}Nama" placeholder="Nama lengkap penjamin" value="${esc(v.nama || '')}"></div>
     <div><label>Hubungan dengan klien <span class="req">*</span></label><input id="${p}Hubungan" placeholder="Pilih / ketik hubungan" list="dl-hubungan" value="${esc(v.hubungan || '')}"></div>
@@ -13577,7 +13593,7 @@ async function renderAnev(v) {
     <div class="card-head"><div><h2>Anev — Pemeriksaan Litmas</h2>
     <p class="muted" style="margin:0">${pool ? 'Anda pemeriksa anev — putusan mutlak pemeriksa.' : ME.peran === 'PK' ? 'Pilih pemeriksa Ahli Muda/Madya; revisi ke pemeriksa yang sama.' : 'Pantau progres anev (baca saja).'} ${modeSimulasi() ? 'Mode Simulasi: semua tahun.' : 'Episode tugas aktif semua tahun wajib anev; historis pasif dianggap lulus.'}</p></div>
     <div class="btn-row"><button class="ghost" onclick="cetakDariElemen('anevPrint', 'Antrean Anev')">🖨 Cetak</button><button class="ghost" onclick="show('anev')">↻ Muat ulang</button></div></div>
-    <div class="tabs noprint tab-adaptif" role="tablist" aria-label="Anev" style="margin-top:12px">${tabs.map(([t, l]) => `<button type="button" role="tab" class="${ANEV.tab === t ? 'active' : ''}" data-tab="${t}" aria-selected="${ANEV.tab === t}" onclick="gantiTabAnev('${t}')"><span class="tab-label">${l}</span> <span class="tab-count">(${t === 'riwayat' ? (d.riwayat || []).length : (d.hitungan || {})[t] || 0})</span></button>`).join('')}</div>
+    <div class="tabs noprint tab-adaptif" role="tablist" aria-label="Anev" style="margin-top:12px">${tabs.map(([t, l]) => `<button type="button" role="tab" class="${ANEV.tab === t ? 'active' : ''}" data-tab="${t}" aria-selected="${ANEV.tab === t}" aria-label="${l}" title="${l}" onclick="gantiTabAnev('${t}')">${tabIkonHTML({ ditugaskanSaya: 'clipboard', menungguPemeriksa: 'clock', litmasSaya: 'doc', semua: 'users', riwayat: 'history' }[t])}<span class="tab-label">${l}</span><span class="tab-count">${t === 'riwayat' ? (d.riwayat || []).length : (d.hitungan || {})[t] || 0}</span></button>`).join('')}</div>
     <div class="toolbar">
       <div class="search"><input id="anevQ" placeholder="Cari nama klien / no registrasi / no permintaan / penulis…" value="${esc(ANEV.q)}" oninput="ANEV.q=this.value; debounced('anev', loadAnevList)"></div>
       <select onchange="ANEV.status=this.value; loadAnevList()"><option value="">Semua status anev</option>${[['MENUNGGU_PEMERIKSA', 'Menunggu pemeriksa'], ['MENUNGGU_DITERIMA', 'Menunggu diterima'], ['DIPERIKSA', 'Diperiksa'], ['PERLU_PERBAIKAN', 'Perlu Perbaikan Litmas'], ['LOLOS', 'Layak Sidang']].map(([val, lab]) => `<option value="${val}" ${ANEV.status === val ? 'selected' : ''}>${lab}</option>`).join('')}</select>
@@ -13598,6 +13614,7 @@ function gantiTabAnev(tab) {
     const aktif = b.dataset.tab === tab;
     b.classList.toggle('active', aktif);
     b.setAttribute('aria-selected', aktif);
+    if (aktif) tabAdaptifKeAktif(b);
   });
   const el = document.getElementById('anevList');
   if (el) { el.classList.remove('tab-panel-masuk'); void el.offsetWidth; el.classList.add('tab-panel-masuk'); }
@@ -16383,7 +16400,7 @@ function asesmenTabsHTMLV278(def, demo, fieldDemo, k) {
            <textarea id="asCatatanDim${di}" rows="2">${esc(((demo.catatan_dimensi || [])[di]) || '')}</textarea>`;
     }).join('');
   return `        <div class="modal-tabs-wrap">
-        ${modalTabsHTML([['tabAsRri', 'RRI'], ['tabAsKrim', 'Kriminogenik'], ['tabAsIspn', 'ISPN']], 'tabAsRri')}
+        ${modalTabsHTML([['tabAsRri', 'RRI', 'shield'], ['tabAsKrim', 'Kriminogenik', 'chart'], ['tabAsIspn', 'ISPN', 'clipboard']], 'tabAsRri')}
         <div class="modal-tab-panel" id="tabAsRri">
           <p class="hint">Pedoman Penggunaan dan Penilaian Instrumen Asesmen Risiko Residivisme Indonesia dan Instrumen Asesmen Kebutuhan Kriminogenik versi 02 Tahun 2021.</p>
           <div class="section-label">Bagian A — Faktor Risiko Utama</div>

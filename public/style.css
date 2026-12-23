@@ -3604,3 +3604,81 @@ html[data-tema="gelap"] .tab-adaptif button.active .tab-count{background:var(--g
 @media print{
   .tab-adaptif{display:none!important}
 }
+
+/* ============================================================
+   v3.08 — tab adaptif konsisten penuh + pastel + ikon
+   (Fayhsa 23 Des 2026 12:47 WIB: "tab yang lain kok gak
+   konsisten seperti yang di profil klien ya? ada efek
+   transisi gitu, terus buat lebih halus lagi ya, warnanya
+   pilih yang pastel ya sesuaikan" + "tambah ikonnya").
+   Semua permukaan bertab kini berperilaku PERSIS Profil
+   Klien 360: berikon garis tipis, desktop label penuh,
+   HP menyusut jadi ikon dan hanya label + hitungan tab
+   aktif terbaca melebar. Warna pastel turunan identitas
+   navy-emas (lembut, tetap resmi; tab aktif pastel biru
+   berteks navy kontras jelas + garis emas), transisi
+   satu kurva lembut lebih halus. Sidebar, login, kop
+   dokumen, warna kategori asesmen tidak berubah; label
+   tetap di DOM + aria-label/title. */
+.tab-adaptif{--tab-pastel-bg:#EDF2F9;--tab-pastel-line:#D9E4F1;
+  --tab-pastel-hover:#DFEAF7;--tab-pastel-aktif:#CFE1F5;
+  --tab-pastel-aktif-2:#E4EDF9;--tab-pastel-teks:#3D5578;
+  background:var(--tab-pastel-bg);border-color:var(--tab-pastel-line)}
+.tab-adaptif button{color:var(--tab-pastel-teks);gap:7px;
+  transition:background .38s cubic-bezier(.22,1,.36,1),
+    color .38s cubic-bezier(.22,1,.36,1),
+    box-shadow .38s cubic-bezier(.22,1,.36,1),
+    padding .38s cubic-bezier(.22,1,.36,1),
+    gap .38s cubic-bezier(.22,1,.36,1)}
+.tab-adaptif button:hover{color:var(--navy-2);background:var(--tab-pastel-hover)}
+.tab-adaptif button.active{color:var(--navy);
+  background:linear-gradient(180deg,var(--tab-pastel-aktif-2),var(--tab-pastel-aktif));
+  border-color:#B9CFEA;
+  box-shadow:inset 0 -3px 0 var(--gold),0 4px 14px rgba(11,31,58,.10)}
+.tabs.ref-tabs.tab-adaptif button:hover{background:var(--tab-pastel-hover);color:var(--navy-2)}
+.tabs.ref-tabs.tab-adaptif button.active{color:var(--navy);
+  background:linear-gradient(180deg,var(--tab-pastel-aktif-2),var(--tab-pastel-aktif));
+  border-color:#B9CFEA}
+.tab-adaptif .tab-ikon{display:inline-flex;flex:none;color:inherit;
+  transition:transform .38s cubic-bezier(.22,1,.36,1),color .38s ease}
+.tab-adaptif button.active .tab-ikon{color:var(--navy-3);transform:scale(1.1)}
+.tab-adaptif .tab-label{display:inline-block;overflow:hidden;
+  white-space:nowrap;max-width:280px;opacity:1;
+  transition:max-width .38s cubic-bezier(.22,1,.36,1),opacity .28s ease}
+.tab-adaptif .tab-count{overflow:hidden;white-space:nowrap;
+  background:#F7EFD2;color:#713F12;
+  transition:max-width .38s cubic-bezier(.22,1,.36,1),opacity .28s ease,
+    padding .38s cubic-bezier(.22,1,.36,1),background .38s ease,color .38s ease}
+.tab-adaptif button.active .tab-count{background:var(--gold);color:var(--navy)}
+.tab-panel-masuk{animation:fadeIn .3s cubic-bezier(.22,1,.36,1)}
+.wizard-steps .wz-dot svg{display:block}
+html[data-tema="gelap"] .tab-adaptif{--tab-pastel-bg:#12263F;
+  --tab-pastel-line:#243A5C;--tab-pastel-hover:#1B3557;
+  --tab-pastel-aktif:#2A4E7E;--tab-pastel-aktif-2:#33598C;
+  --tab-pastel-teks:#A9BED6}
+html[data-tema="gelap"] .tab-adaptif button:hover{color:var(--gold-2)}
+html[data-tema="gelap"] .tab-adaptif button.active{color:#F2F7FF;
+  background:linear-gradient(180deg,var(--tab-pastel-aktif-2),var(--tab-pastel-aktif));
+  border-color:#3D6396}
+html[data-tema="gelap"] .tabs.ref-tabs.tab-adaptif button.active{color:#F2F7FF;
+  background:linear-gradient(180deg,var(--tab-pastel-aktif-2),var(--tab-pastel-aktif));
+  border-color:#3D6396}
+html[data-tema="gelap"] .tab-adaptif button.active .tab-ikon{color:var(--gold-2)}
+/* HP: SEMUA tab menyusut seperti Profil Klien — ikon saja,
+   label + hitungan tab aktif saja terbaca dan melebar
+   halus saat aktif berpindah; wadah gulir snap. */
+@media(max-width:640px){
+  .tab-adaptif button{gap:0;padding:9px 12px;min-width:46px}
+  .tab-adaptif button.active{gap:7px;padding:9px 14px}
+  .tab-adaptif button:not(.active) .tab-label{max-width:0;opacity:0}
+  .tab-adaptif button:not(.active) .tab-count{
+    max-width:0;min-width:0;padding:0;opacity:0}
+  .modal-tabs.tab-adaptif button{flex:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .tab-adaptif button,.tab-adaptif .tab-label,.tab-adaptif .tab-count,
+  .tab-adaptif .tab-ikon,.tab-panel-masuk{transition:none;animation:none}
+}
+@media print{
+  .tab-adaptif{display:none!important}
+}

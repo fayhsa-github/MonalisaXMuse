@@ -1242,28 +1242,35 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   (active + aria-selected). Render ulang satu page hanya
   untuk pindah menu/muat awal/sesudah mutasi yang memang
   mengubah shell. Aturan bisnis/role/alur/data tidak berubah.
-- **Tab menu adaptif konsisten (v3.07, Fayhsa 23 Des 2026
-  12:15 WIB, pola video "The menu that adapts")**: satu
-  komponen tab pill navy-emas (.tab-adaptif di akhir
-  style.css) untuk semua permukaan bertab di dalam halaman
-  — Profil Klien 360 (tujuh tab berikon + hitungan),
-  Referensi, Sidang TPP (Antrean | Jadwal & Hasil), Anev,
-  Fungsi Tugas, modal-tab (Langkah Tugas, Asesmen
+- **Tab menu adaptif konsisten penuh + pastel + ikon
+  (v3.07–v3.08, Fayhsa 23 Des 2026, pola video "The menu
+  that adapts"; v3.08: "tab yang lain kok gak konsisten
+  seperti yang di profil klien ya? ada efek transisi
+  gitu, terus buat lebih halus lagi ya, warnanya pilih
+  yang pastel ya sesuaikan" + "tambah ikonnya")**: satu
+  komponen tab (.tab-adaptif di akhir style.css) untuk
+  semua permukaan bertab di dalam halaman — Profil Klien
+  360, Referensi, Sidang TPP (Antrean | Jadwal & Hasil),
+  Anev, Fungsi Tugas, modal-tab (Langkah Tugas, Asesmen
   RRI/Kriminogenik/ISPN, detail Litmas, Penjamin,
-  Identitas/Alamat) — BUKAN mengganti sidebar utama dan
-  BUKAN tema warna-warni; identitas navy-emas + gelap/
-  terang per perangkat tetap, login tidak disentuh.
-  Desktop tab penuh berlabel; HP wadah gulir mendatar snap
-  tanpa sempit/tumpang tindih, Profil 360 menyusut jadi
-  ikon dan hanya label + hitungan tab aktif terbaca
-  (melebar halus saat aktif berpindah, label tetap di DOM
-  + aria-label/title), langkah Wizard Registrasi label
-  langkah aktif saja di HP. Transisi antar tab mengalir
-  halus, klik tab tetap hanya mengganti panel tanpa
-  refresh halaman (v3.06), jarak field rata tetap.
-  Fungsi/hak akses/isi tiap tab tidak berubah;
-  prefers-reduced-motion mematikan transisi, cetak tanpa
-  wadah tab.
+  Identitas/Alamat), langkah Wizard Registrasi berikon —
+  BUKAN mengganti sidebar utama dan BUKAN tema
+  warna-warni; login tidak disentuh. SEMUA tab berperilaku
+  persis Profil Klien: ikon garis tipis sesuai isi
+  (tabIkonHTML satu gaya), desktop label penuh, HP
+  menyusut jadi ikon dan hanya label + hitungan tab aktif
+  terbaca melebar (wadah gulir mendatar snap, tab aktif
+  digulir terlihat halus, label tetap di DOM +
+  aria-label/title). Warna pastel turunan navy-emas
+  (wadah biru sangat muda, tab aktif pastel biru berteks
+  navy + garis emas, hitungan pastel emas; gelap pastel
+  navy lebih dalam berteks terang), transisi perpindahan
+  aktif/label/warna satu kurva lembut lebih halus, klik
+  tab tetap hanya mengganti panel tanpa refresh halaman
+  (v3.06), jarak field rata tetap. Fungsi/hak akses/isi
+  tiap tab, sidebar, kop dokumen, warna kategori
+  asesmen tidak berubah; prefers-reduced-motion
+  mematikan transisi, cetak tanpa wadah tab.
 - **Efek tampilan preview (v2.64, Fayhsa menyetujui preview
   efek dari video Mado Labs: "Oke boleh pasang")**: enam efek
   ringan di dalam aplikasi saja, login/loading tidak disentuh
