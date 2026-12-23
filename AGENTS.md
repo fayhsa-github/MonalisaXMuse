@@ -1499,6 +1499,40 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   login tidak pernah kosong/rusak/terlambat gara-gara berita.
   Ketersediaan berita positif Detik/Kompas tidak dijamin tiap
   hari; carousel terisi dari sumber yang lolos saringan.
+- **Slide login manual Instagram Bapas (v3.22, Fayhsa 23 Des
+  2026 23:50 WIB berita dari IG Bapas Jakarta Barat bisa?,
+  23:52 WIB "bangung yang manual dulu, yang resmi nanti")**:
+  kartu Admin TU "Slide Login — Instagram Bapas" di section
+  baru **Tampilan Login** halaman Admin (satu pintu, hanya
+  Admin TU; Kepala/PK/peran lain ditolak server 403): Admin
+  menempel tautan postingan/reel Instagram + judul singkat
+  (wajib, maks 160 karakter, kepanjangan ditolak) + tanggal
+  postingan (boleh kosong = tanggal input, masa depan
+  ditolak), daftar slide bisa naik/turun urutan,
+  nonaktifkan/aktifkan tanpa hapus, dan hapus. Validasi
+  server ketat di lib/slide-login-v322.js: hanya
+  https://www.instagram.com|instagram.com /p/|/reel/|/reels/|
+  /tv/<kode> (boleh berawalan nama akun), domain lain/http/
+  javascript:/data:/tautan profil ditolak, tautan
+  dinormalkan kanonis tanpa query pelacak. Urutan slide
+  carousel login + ganti password: kutipan PASTI pertama
+  (selalu), slide manual aktif sesuai urutan Admin, lalu
+  berita RSS v3.20; total maks 12 slide termasuk kutipan,
+  slide manual publik maks 8, berita mengisi sisa tempat.
+  Slide tampil judul teks + label "Instagram Bapas Jakarta
+  Barat" + tanggal, klik membuka postingan tab baru
+  noopener, tanpa gambar Instagram, judul di-escape.
+  Penyimpanan tabel kecil slide_login_manual (bukan data
+  klien); audit/aktivitas mencatat siapa
+  menambah/mengurutkan/mengaktifkan/menghapus tanpa
+  judul/tautan. Endpoint publik berita-login diperluas:
+  slide_manual aktif + berita, hanya judul/label/tanggal/
+  tautan, tanpa data Monalisa; slide nonaktif/terhapus tidak
+  tampil publik. Tidak ada slide manual = carousel persis
+  v3.20; berita kosong + ada slide manual = kutipan + slide
+  manual; keduanya kosong = kutipan saja; login tidak
+  pernah rusak/terlambat. Jalur otomatis API resmi
+  Instagram + scraping TIDAK dibangun (menyusul nanti).
 - **Halaman Admin per section (v3.13, Fayhsa 23 Des 2026
   19:10 WIB: "Menu admin kartu admin tu di rapihin ya jadi
   panjang gitu dan kasih section yang jelas untuk tiap
@@ -1506,9 +1540,10 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   section berjudul + penjelasan satu baris — Komunikasi
   (Status/Token/Pesan Uji WhatsApp + Email Otomatis),
   Dokumen (Konsep Surat Perintah + riwayatnya), AI
-  (Sempurnakan Kalimat, hanya Admin TU), Catatan &
-  Riwayat (Log Pengiriman WhatsApp + Riwayat Perubahan
-  Token). Kartu sekeluarga berdampingan grid dua kolom
+  (Sempurnakan Kalimat, hanya Admin TU), Tampilan Login
+  (Slide Login Instagram Bapas, hanya Admin TU, v3.22),
+  Catatan & Riwayat (Log Pengiriman WhatsApp + Riwayat
+  Perubahan Token). Kartu sekeluarga berdampingan grid dua kolom
   desktop, HP bertumpuk satu kolom; di dalam kartu
   settingan dikelompokkan berlabel (Status/Isian/Saklar/
   Catatan). Hanya penataan tampilan: fungsi, hak akses

@@ -88,6 +88,12 @@ const chatbotMonaV319 = require('./lib/chatbot-mona-v319');
 // publik hanya judul/media/tanggal/tautan berita, tanpa data
 // Monalisa apa pun. Gagal/kosong = kutipan saja seperti lama.
 const beritaLoginV320 = require('./lib/berita-login-v320');
+// v3.22 — slide login manual Instagram Bapas: Admin TU menempel
+// tautan postingan + judul singkat; slide aktif ikut carousel
+// login sesudah kutipan PASTI, sebelum berita RSS. Manual dulu
+// atas kata Fayhsa; API resmi Instagram menyusul nanti, tanpa
+// scraping. Lib ini hanya validasi tautan/judul/tanggal.
+const slideLoginV322 = require('./lib/slide-login-v322');
 // v2.25 — nomor HP paste WhatsApp dll disimpan kanonis
 // 62xxxxxxxxxx (satu helper normalisasiNoTelp lib/fonnte.js,
 // cermin persis di public/app.js). Nomor yang tidak valid
@@ -6622,6 +6628,10 @@ function labelEntitasAuditV187(req, respons, klas) {
       || (klas.entitasId ? namaUserAuditV187(klas.entitasId) : null);
     if (nama) return potongAuditV187(nama, 160);
   }
+  if (sumber === 'admin-slide-login') {
+    // v3.22 — label audit slide login tanpa judul postingan.
+    return 'Slide login Instagram' + (klas.entitasId ? ' #' + klas.entitasId : '');
+  }
   const kandidat = r.klien_nama || r.nama || (r.user && r.user.nama)
     || b.klien_nama || b.nama || r.judul || b.judul || r.nomor || b.nomor
     || r.no_registrasi_tampil || r.no_permintaan || b.no_permintaan || null;
@@ -6705,6 +6715,10 @@ function catatAuditMutasiV187(req, res, respons) {
     if (b.klasifikasi) bagian.push('Klasifikasi: ' + potongAuditV187(b.klasifikasi, 30));
     if (b.status) bagian.push('Status: ' + potongAuditV187(b.status, 30));
     detail = bagian.join('; ');
+  } else if (sumber === 'admin-slide-login') {
+    // v3.22 — audit slide login Instagram: cukup aksi + id
+    // slide; judul/tautan postingan tidak masuk audit.
+    detail = 'Slide login Instagram dikelola Admin TU (judul/tautan tidak dicatat)';
   } else if (sumber === 'chatbot-mona') {
     // v3.19 — isi chat Mona tidak pernah masuk audit, sama
     // seperti teks draft AI; cukup penanda permukaannya.
@@ -9670,11 +9684,139 @@ function laporanHarianPublikV228(barisPartisi, hariIni, tahun) {
 // sadar karena isinya memang publik (API sensitif lain tetap
 // no-store). Cache kosong/gagal = daftar kosong yang aman,
 // halaman login menampilkan kutipan saja seperti sebelum v3.20.
+//
+// v3.22 — slide manual Instagram Bapas yang dikelola Admin TU
+// ikut carousel: urutan slide = kutipan PASTI (markup), lalu
+// slide manual aktif sesuai urutan Admin, lalu berita RSS.
+// Total slide maks 12 termasuk kutipan; slide manual publik
+// maks 8, berita mengisi sisa tempatnya. Tabel kecil
+// slide_login_manual (bukan data klien); hanya ADMIN_TU yang
+// mengelola, peran lain ditolak server.
+let tabelSlideLoginSiapV322 = false;
+function pastikanTabelSlideLoginV322() {
+  if (tabelSlideLoginSiapV322) return;
+  db.exec(`CREATE TABLE IF NOT EXISTS slide_login_manual (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    judul TEXT NOT NULL,
+    tautan TEXT NOT NULL,
+    tanggal TEXT NOT NULL,
+    aktif INTEGER NOT NULL DEFAULT 1,
+    urutan INTEGER NOT NULL DEFAULT 0,
+    dibuat_oleh INTEGER,
+    dibuat_pada TEXT DEFAULT (datetime('now','localtime')),
+    diubah_pada TEXT
+  )`);
+  tabelSlideLoginSiapV322 = true;
+}
+function daftarSlideLoginV322() {
+  pastikanTabelSlideLoginV322();
+  return db.prepare(`SELECT s.id, s.judul, s.tautan, s.tanggal,
+      s.aktif, s.urutan, s.dibuat_pada, u.nama AS dibuat_oleh_nama
+    FROM slide_login_manual s LEFT JOIN users u ON u.id = s.dibuat_oleh
+    ORDER BY s.urutan ASC, s.id ASC`).all()
+    .map(s => ({ ...s, aktif: s.aktif ? 1 : 0 }));
+}
+function slideManualPublikV322() {
+  try {
+    return daftarSlideLoginV322()
+      .filter(s => s.aktif)
+      .map(s => slideLoginV322.slidePublikV322(s))
+      .filter(Boolean)
+      .slice(0, slideLoginV322.MAKS_SLIDE_MANUAL_PUBLIK_V322);
+  } catch (e) { return []; }
+}
+function gerbangSlideLoginAdminTuV322(req, res) {
+  if (req.user.peran !== 'ADMIN_TU') {
+    res.status(403).json({
+      error: 'Slide Login Instagram hanya bisa dikelola Admin TU.',
+    });
+    return false;
+  }
+  return true;
+}
+app.get('/api/admin-slide-login', requireAuth, (req, res) => {
+  if (!gerbangSlideLoginAdminTuV322(req, res)) return;
+  res.json({ slide: daftarSlideLoginV322() });
+});
+app.post('/api/admin-slide-login', requireAuth, (req, res) => {
+  if (!gerbangSlideLoginAdminTuV322(req, res)) return;
+  const hasil = slideLoginV322.validasiSlideLoginV322(req.body || {}, hariIniLocal());
+  if (!hasil.ok) return res.status(400).json({ error: hasil.error });
+  pastikanTabelSlideLoginV322();
+  const maks = db.prepare(
+    'SELECT COALESCE(MAX(urutan), 0) m FROM slide_login_manual').get().m;
+  const info = db.prepare(`INSERT INTO slide_login_manual
+    (judul, tautan, tanggal, aktif, urutan, dibuat_oleh)
+    VALUES (?, ?, ?, 1, ?, ?)`)
+    .run(hasil.slide.judul, hasil.slide.tautan, hasil.slide.tanggal,
+      Number(maks) + 1, sid(req.user.id));
+  const id = Number(info.lastInsertRowid);
+  logAkt(null, req.user.id, 'Slide login Instagram ditambah',
+    'Slide login Instagram #' + id + ' ditambah oleh Admin TU (judul/tautan tidak dicatat di audit).');
+  res.json({ ok: true, id, slide: daftarSlideLoginV322() });
+});
+app.put('/api/admin-slide-login/:id', requireAuth, (req, res) => {
+  if (!gerbangSlideLoginAdminTuV322(req, res)) return;
+  pastikanTabelSlideLoginV322();
+  const baris = db.prepare('SELECT * FROM slide_login_manual WHERE id = ?')
+    .get(req.params.id);
+  if (!baris) return res.status(404).json({ error: 'Slide tidak ditemukan.' });
+  const aktif = (req.body && req.body.aktif) ? 1 : 0;
+  db.prepare(`UPDATE slide_login_manual
+    SET aktif = ?, diubah_pada = datetime('now','localtime') WHERE id = ?`)
+    .run(aktif, baris.id);
+  logAkt(null, req.user.id,
+    aktif ? 'Slide login Instagram diaktifkan' : 'Slide login Instagram dinonaktifkan',
+    'Slide login Instagram #' + baris.id + (aktif ? ' diaktifkan' : ' dinonaktifkan')
+    + ' oleh Admin TU (judul/tautan tidak dicatat di audit).');
+  res.json({ ok: true, id: baris.id, aktif, slide: daftarSlideLoginV322() });
+});
+app.post('/api/admin-slide-login/:id/geser', requireAuth, (req, res) => {
+  if (!gerbangSlideLoginAdminTuV322(req, res)) return;
+  const arah = req.body && req.body.arah;
+  if (arah !== 'naik' && arah !== 'turun') {
+    return res.status(400).json({ error: 'Arah urutan tidak sah.' });
+  }
+  const daftar = daftarSlideLoginV322();
+  const i = daftar.findIndex(s => String(s.id) === String(req.params.id));
+  if (i < 0) return res.status(404).json({ error: 'Slide tidak ditemukan.' });
+  const j = arah === 'naik' ? i - 1 : i + 1;
+  if (j < 0 || j >= daftar.length) {
+    return res.json({ ok: true, id: daftar[i].id, slide: daftar });
+  }
+  // Urutan ditulis ulang 1..n supaya selalu rapat dan stabil.
+  const tertukar = daftar.slice();
+  [tertukar[i], tertukar[j]] = [tertukar[j], tertukar[i]];
+  const tulis = db.prepare(
+    "UPDATE slide_login_manual SET urutan = ?, diubah_pada = datetime('now','localtime') WHERE id = ?");
+  tertukar.forEach((s, k) => tulis.run(k + 1, s.id));
+  logAkt(null, req.user.id, 'Slide login Instagram diurutkan',
+    'Urutan slide login Instagram diubah oleh Admin TU (slide #'
+    + daftar[i].id + ' digeser ' + arah + '; judul/tautan tidak dicatat di audit).');
+  res.json({ ok: true, id: daftar[i].id, slide: daftarSlideLoginV322() });
+});
+app.delete('/api/admin-slide-login/:id', requireAuth, (req, res) => {
+  if (!gerbangSlideLoginAdminTuV322(req, res)) return;
+  pastikanTabelSlideLoginV322();
+  const info = db.prepare('DELETE FROM slide_login_manual WHERE id = ?')
+    .run(req.params.id);
+  if (!Number(info.changes)) {
+    return res.status(404).json({ error: 'Slide tidak ditemukan.' });
+  }
+  logAkt(null, req.user.id, 'Slide login Instagram dihapus',
+    'Slide login Instagram #' + req.params.id
+    + ' dihapus oleh Admin TU (judul/tautan tidak dicatat di audit).');
+  res.json({ ok: true, id: Number(req.params.id), slide: daftarSlideLoginV322() });
+});
 app.get('/api/publik/berita-login', (req, res) => {
   res.set('Cache-Control', 'public, max-age=300');
   const cache = beritaLoginV320.bacaCacheBeritaV320(__dirname);
+  const slideManual = slideManualPublikV322();
+  const sisaTempat = Math.max(0,
+    slideLoginV322.MAKS_SLIDE_TOTAL_V322 - 1 - slideManual.length);
   res.json({
-    berita: cache.berita.map(b => ({
+    slide_manual: slideManual,
+    berita: cache.berita.slice(0, sisaTempat).map(b => ({
       judul: b.judul, media: b.media, tanggal: b.tanggal, tautan: b.tautan,
     })),
     diperbarui_pada: cache.diperbarui_pada,

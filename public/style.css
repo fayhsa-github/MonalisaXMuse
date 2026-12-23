@@ -3869,3 +3869,12 @@ html[data-tema="gelap"] .mona-coba-lagi{background:#1C3050;color:#F2F7FF}
   .mona-v319{display:none!important}
 }
 
+/* v3.22 — daftar slide login Instagram di kartu Admin TU:
+   baris judul + aksi urut/aktif/hapus, HP membungkus rapi. */
+.slide-login-baris{flex-wrap:wrap}
+.slide-login-baris .meta{overflow-wrap:anywhere}
+.slide-login-aksi{flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:640px){
+  .slide-login-aksi{width:100%;justify-content:flex-start}
+  .slide-login-aksi button{flex:1 1 auto;min-height:40px}
+}

@@ -10258,3 +10258,35 @@ hanya di browser perangkat itu (sessionStorage berkunci
 per user login, maks 60 pesan), refresh tidak
 menghilangkan, tidak masuk database/audit/server, hilang
 saat logout/sesi berakhir. APP_VERSION v3.21.
+
+## Definisi v3.22
+
+Slide login manual Instagram Bapas (Fayhsa 23 Des 2026
+23:50-23:52 WIB: berita dari IG Bapas Jakarta Barat;
+manual dulu, jalur otomatis API resmi nanti). Kartu Admin
+TU "Slide Login — Instagram Bapas" di section baru
+Tampilan Login halaman Admin: tempel tautan postingan/
+reel Instagram + judul singkat wajib maks 160 karakter
+(kepanjangan ditolak) + tanggal postingan boleh kosong
+(= tanggal input, masa depan ditolak); daftar bisa
+naik/turun urutan, nonaktifkan/aktifkan, hapus. Hanya
+ADMIN_TU mengelola, Kepala/PK/peran lain 403 server.
+Validasi lib/slide-login-v322.js: hanya https
+instagram.com/www.instagram.com /p/|/reel/|/reels/|/tv/
+<kode> (boleh berawalan akun), domain lain/http/
+javascript:/data:/profil ditolak, tautan dinormalkan
+kanonis tanpa query pelacak. Urutan carousel login +
+ganti password: kutipan PASTI pertama selalu, slide
+manual aktif urutan Admin, lalu berita RSS v3.20; total
+maks 12 slide termasuk kutipan, manual publik maks 8,
+berita mengisi sisa. Tampil judul teks + label Instagram
+Bapas Jakarta Barat + tanggal, klik tab baru noopener,
+tanpa gambar Instagram, judul di-escape. Simpan tabel
+kecil slide_login_manual (bukan data klien); audit/
+aktivitas siapa menambah/mengurutkan/mengaktifkan/
+menghapus tanpa judul/tautan. Endpoint publik
+berita-login: slide_manual aktif + berita, hanya
+judul/label/tanggal/tautan, tanpa data Monalisa;
+nonaktif/terhapus tidak tampil. Kosong = persis v3.20/
+kutipan saja, login tidak rusak. API otomatis Instagram
+dan scraping tidak dibangun. APP_VERSION v3.22.

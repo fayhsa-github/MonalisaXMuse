@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.21';
+const APP_VERSION = 'v3.22';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -7997,6 +7997,7 @@ async function renderAdminFonnte(v) {
   const kartuEmail = kelola ? `<div id="afEmail" class="admin-sel">${skeletonSection('panel')}</div>` : '';
   const kartuSprint = `<div id="afSprint" class="admin-sel-lebar">${skeletonSection('panel')}</div>`;
   const kartuAi = kelola ? `<div id="afAi" class="admin-sel-lebar">${skeletonSection('panel')}</div>` : '';
+  const kartuSlideLogin = kelola ? `<div id="afSlideLogin" class="admin-sel-lebar">${skeletonSection('panel')}</div>` : '';
   const kartuLogWa = `
   <div class="card card-lebar anim-in-3"><div class="card-head"><div><h3>Log Pengiriman WhatsApp</h3>
     <p class="muted" style="margin:0">Semua pengingat yang tercatat, terbaru dulu.</p></div></div>
@@ -8028,12 +8029,101 @@ async function renderAdminFonnte(v) {
       kartuSprint)
     + (kelola ? seksiAdmin('AI', 'Sempurnakan Kalimat khusus Pembimbing Kemasyarakatan — AI Lokal bawaan, Google API pilihan Admin TU.',
       kartuAi) : '')
+    + (kelola ? seksiAdmin('Tampilan Login', 'Slide yang bergantian di halaman login sesudah kutipan PASTI, sebelum berita pemasyarakatan.',
+      kartuSlideLogin) : '')
     + seksiAdmin('Catatan &amp; Riwayat', 'Log pengiriman dan riwayat perubahan pengaturan, tanpa nilai token.',
       kartuLogWa + kartuRiwayatToken);
   afMuatStatus(false);
   afMuatLog();
   afMuatSprint();
-  if (kelola) { afMuatEmail(); afMuatAi(); }
+  if (kelola) { afMuatEmail(); afMuatAi(); afMuatSlideLogin(); }
+}
+
+/* ---------- Slide Login Instagram v3.22 (kartu Admin TU) ---------- */
+// Admin TU menempel tautan postingan Instagram Bapas + judul
+// singkat + tanggal postingan; slide aktif tampil di carousel
+// login sesudah kutipan PASTI, sebelum berita pemasyarakatan.
+// Manual dulu atas kata Fayhsa; pengambilan otomatis dari
+// Instagram menyusul nanti. Hanya Admin TU (server menolak
+// peran lain); judul/tautan di-escape saat tampil.
+async function afMuatSlideLogin() {
+  const el = document.getElementById('afSlideLogin');
+  if (!el) return;
+  let d;
+  try { d = await api('/api/admin-slide-login'); }
+  catch (e) { el.innerHTML = `<div class="card"><div class="alert">${esc(e.message)}</div></div>`; return; }
+  const daftar = d.slide || [];
+  const baris = daftar.map((s, i) => `
+    <div class="list-row slide-login-baris">
+      <div class="grow"><b>${esc(s.judul)}</b>
+        <div class="meta">Instagram Bapas Jakarta Barat • ${fmtTgl(s.tanggal)}
+          • ${s.aktif ? '<span class="badge">Aktif</span>' : '<span class="badge warn">Nonaktif</span>'}
+          ${s.dibuat_oleh_nama ? ' • ditambah ' + esc(s.dibuat_oleh_nama) : ''}
+          • <a href="${esc(s.tautan)}" target="_blank" rel="noopener noreferrer">Lihat postingan</a></div></div>
+      <div class="btn-row slide-login-aksi">
+        <button class="ghost sm" ${i === 0 ? 'disabled' : ''} onclick="afGeserSlideLogin(${s.id},'naik')" aria-label="Naikkan urutan">Naik</button>
+        <button class="ghost sm" ${i === daftar.length - 1 ? 'disabled' : ''} onclick="afGeserSlideLogin(${s.id},'turun')" aria-label="Turunkan urutan">Turun</button>
+        <button class="ghost sm" onclick="afToggleSlideLogin(${s.id},${s.aktif ? 0 : 1})">${s.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>
+        <button class="ghost sm" onclick="afHapusSlideLogin(${s.id})">Hapus</button>
+      </div>
+    </div>`).join('');
+  el.innerHTML = `<div class="card anim-in-3"><div class="card-head"><div><h3>Slide Login — Instagram Bapas</h3>
+    <p class="muted" style="margin:0">Tempel tautan postingan Instagram Bapas Jakarta Barat; slide aktif bergantian di halaman login sesudah kutipan PASTI, sebelum berita pemasyarakatan. Klik judulnya di halaman login membuka postingan di tab baru.</p></div>
+    <div class="btn-row"><span class="badge">${daftar.filter(s => s.aktif).length} slide aktif</span></div></div>
+    <div class="admin-grup-label">Tambah slide</div>
+    <label>Tautan postingan Instagram</label>
+    <input id="afSlideTautan" placeholder="https://www.instagram.com/p/… atau /reel/…">
+    <label>Judul singkat (maksimal 160 karakter)</label>
+    <input id="afSlideJudul" maxlength="160" placeholder="Mis. Panen hasil pembimbingan kemandirian klien">
+    <label>Tanggal postingan (boleh kosong)</label>
+    <input id="afSlideTanggal" type="date">
+    <p class="hint">Tanggal kosong memakai tanggal hari ini. Urutan tampil mengikuti daftar di bawah; slide nonaktif tidak tampil di halaman login.</p>
+    <div class="btn-row"><button class="primary" onclick="afTambahSlideLogin()">Tambah Slide</button></div>
+    <div class="admin-grup-label">Daftar slide (urutan tampil)</div>
+    ${daftar.length ? baris : '<p class="muted">Belum ada slide Instagram. Halaman login menampilkan kutipan PASTI dan berita pemasyarakatan seperti biasa.</p>'}
+  </div>`;
+}
+async function afTambahSlideLogin() {
+  const tautan = ((document.getElementById('afSlideTautan') || {}).value || '').trim();
+  const judul = ((document.getElementById('afSlideJudul') || {}).value || '').trim();
+  const tanggal = ((document.getElementById('afSlideTanggal') || {}).value || '').trim();
+  if (!tautan || !judul) { toast('Isi tautan postingan Instagram dan judul singkatnya dulu.', 'err'); return; }
+  try {
+    await api('/api/admin-slide-login', {
+      method: 'POST',
+      body: JSON.stringify({ tautan, judul, tanggal: tanggal || undefined }),
+    });
+    toast('Slide Instagram ditambah dan aktif di halaman login.');
+    afMuatSlideLogin();
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function afGeserSlideLogin(id, arah) {
+  try {
+    await api('/api/admin-slide-login/' + id + '/geser', {
+      method: 'POST', body: JSON.stringify({ arah }),
+    });
+    afMuatSlideLogin();
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function afToggleSlideLogin(id, aktif) {
+  try {
+    await api('/api/admin-slide-login/' + id, {
+      method: 'PUT', body: JSON.stringify({ aktif: !!aktif }),
+    });
+    toast(aktif ? 'Slide diaktifkan di halaman login.' : 'Slide dinonaktifkan dari halaman login.');
+    afMuatSlideLogin();
+  } catch (e) { toast(e.message, 'err'); }
+}
+function afHapusSlideLogin(id) {
+  confirmModal('Hapus slide Instagram ini?',
+    'Slide akan hilang dari halaman login. Postingan Instagram-nya sendiri tidak terpengaruh.',
+    'Hapus Slide', async () => {
+      try {
+        await api('/api/admin-slide-login/' + id, { method: 'DELETE' });
+        toast('Slide Instagram dihapus.');
+        afMuatSlideLogin();
+      } catch (e) { toast(e.message, 'err'); }
+    });
 }
 
 /* ---------- AI Sempurnakan Kalimat v3.10 + pilihan penyedia v3.12 ---------- */
@@ -13434,7 +13524,9 @@ try { mulaiPanGedungLoginV190(); } catch (e) { /* v2.09 pan gedung gagal tidak m
    lanjut lagi sesudahnya. Judul/media dari luar selalu
    di-escape, tautan hanya http/https tab baru noopener,
    tanpa gambar/pelacak pihak ketiga. Layar login + ganti
-   password berperilaku sama (shell .auth-v8 yang sama). */
+   password berperilaku sama (shell .auth-v8 yang sama).
+   v3.22 — slide manual Instagram Bapas (dikelola Admin TU)
+   tampil sesudah kutipan, sebelum berita RSS. */
 function mulaiCarouselLoginV320() {
   const wadahSemua = document.querySelectorAll('[data-carousel-login]');
   if (!wadahSemua.length || typeof fetch !== 'function') return;
@@ -13468,7 +13560,10 @@ function mulaiCarouselLoginV320() {
       if (!tautan || !b.judul) return;
       const slide = document.createElement('div');
       slide.className = 'carousel-slide-v320';
-      slide.setAttribute('data-slide-berita', '');
+      // v3.22 — slide manual Instagram Bapas dibedakan dari
+      // berita RSS untuk label aksesibilitas; bentuk tampil sama.
+      slide.setAttribute(String(b.media || '').startsWith('Instagram')
+        ? 'data-slide-instagram' : 'data-slide-berita', '');
       const meta = formatTanggalV320(b.tanggal);
       slide.innerHTML = '<a class="carousel-judul-v320" target="_blank" '
         + 'rel="noopener noreferrer"></a>'
@@ -13488,7 +13583,10 @@ function mulaiCarouselLoginV320() {
       const titik = document.createElement('button');
       titik.type = 'button';
       titik.setAttribute('aria-label', i === 0
-        ? 'Kutipan PASTI' : 'Berita pemasyarakatan ' + i);
+        ? 'Kutipan PASTI'
+        : (slide.hasAttribute('data-slide-instagram')
+          ? 'Instagram Bapas Jakarta Barat ' + i
+          : 'Berita pemasyarakatan ' + i));
       if (i === 0) titik.className = 'aktif';
       titik.addEventListener('click', () => { tampilSlideV320(i); mulaiUlangJedaV320(); });
       titikWadah.appendChild(titik);
@@ -13540,7 +13638,12 @@ function mulaiCarouselLoginV320() {
     .then(r => (r && r.ok ? r.json() : null))
     .then(d => {
       if (jamBatas) clearTimeout(jamBatas);
-      const berita = d && Array.isArray(d.berita) ? d.berita : [];
+      // v3.22 — urutan slide: kutipan PASTI (markup), slide
+      // manual Instagram aktif urutan Admin, lalu berita RSS.
+      const berita = [
+        ...(d && Array.isArray(d.slide_manual) ? d.slide_manual : []),
+        ...(d && Array.isArray(d.berita) ? d.berita : []),
+      ];
       if (!berita.length) return;
       wadahSemua.forEach(wadah => {
         try { bangunCarouselV320(wadah, berita); } catch (e) { /* kutipan saja */ }
