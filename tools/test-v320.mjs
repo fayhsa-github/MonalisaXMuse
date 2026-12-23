@@ -35,7 +35,7 @@ for (const p of ['public/app.js', 'server.js', 'lib/berita-login-v320.js']) {
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.20 satu sumber',
-  app.includes("const APP_VERSION = 'v3.23';")
+  app.includes("const APP_VERSION = 'v3.24';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.20 sesudah v3.19 + aturan hidup carousel login',
   arsip.indexOf('## Definisi v3.20') > arsip.indexOf('## Definisi v3.19')
@@ -61,7 +61,7 @@ cek('carousel berganti 6 detik + jeda hover/sentuh/mengetik + titik',
   && app.includes("fetch('/api/publik/berita-login'")
   && idx.includes('data-carousel-titik'));
 cek('judul di-escape (textContent) + tautan tab baru noopener + hanya http/https',
-  app.includes('a.textContent = String(b.judul)')
+  app.includes("slide.querySelector('.carousel-judul-v320').textContent = String(b.judul)")
   && app.includes('rel="noopener noreferrer"')
   && app.includes('target="_blank"')
   && app.includes("u.protocol === 'http:' || u.protocol === 'https:'")
@@ -253,7 +253,7 @@ try {
   cek('halaman login terlayani: carousel + kutipan + form utuh',
     html.includes('data-carousel-login')
     && html.includes('Transformasi digital layanan pemasyarakatan')
-    && html.includes('id="formLogin"') && html.includes('v3.23'));
+    && html.includes('id="formLogin"') && html.includes('v3.24'));
 } finally { await sv.berhenti(); }
 
 // Fase B: sumber RSS tiruan -> cache terisi tersaring.

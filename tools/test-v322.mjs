@@ -33,7 +33,7 @@ for (const p of ['public/app.js', 'server.js', 'lib/slide-login-v322.js']) {
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.22 satu sumber',
-  app.includes("const APP_VERSION = 'v3.23';")
+  app.includes("const APP_VERSION = 'v3.24';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.22 sesudah v3.21 + aturan hidup slide manual',
   arsip.indexOf('## Definisi v3.22') > arsip.indexOf('## Definisi v3.21')
@@ -107,7 +107,7 @@ cek('carousel: slide manual sesudah kutipan sebelum berita, label Instagram',
   && app.indexOf('d.slide_manual') < app.indexOf('d.berita) ? d.berita')
   && app.includes("'data-slide-instagram' : 'data-slide-berita'")
   && app.includes("'Instagram Bapas Jakarta Barat ' + i")
-  && app.includes('a.textContent = String(b.judul)')
+  && app.includes("slide.querySelector('.carousel-judul-v320').textContent = String(b.judul)")
   && idx.includes('data-slide-kutipan'));
 cek('CSS daftar slide HP membungkus + server gerbang Admin TU + tabel',
   css.includes('.slide-login-baris{flex-wrap:wrap}')
@@ -250,12 +250,13 @@ try {
     JSON.stringify(x.body).slice(0, 350));
 
   x = await publik();
-  cek('publik memuat slide manual aktif urut Admin, hanya 4 field, tanpa data Monalisa',
+  cek('publik memuat slide manual aktif urut Admin, hanya field publik + gambar lokal v3.24, tanpa data Monalisa',
     x.body.slide_manual.length === 2
     && x.body.slide_manual[0].judul.includes(penanda)
     && x.body.slide_manual[1].judul.includes('Reel pembimbingan')
     && x.body.slide_manual.every(s => Object.keys(s).sort().join(',')
-      === 'judul,media,tanggal,tautan'
+      === 'gambar,judul,media,tanggal,tautan'
+      && (s.gambar === null || /^\/api\/publik\/slide-login\/\d+\/gambar$/.test(s.gambar))
       && s.media === 'Instagram Bapas Jakarta Barat')
     && !JSON.stringify(x.body).match(/klien_id|no_registrasi|password|"nik"|dibuat_oleh/i),
     JSON.stringify(x.body).slice(0, 400));
@@ -297,7 +298,7 @@ try {
   cek('halaman login terlayani v3.22 + carousel + kutipan + form utuh',
     html.includes('data-carousel-login')
     && html.includes('Transformasi digital layanan pemasyarakatan')
-    && html.includes('id="formLogin"') && html.includes('v3.23'));
+    && html.includes('id="formLogin"') && html.includes('v3.24'));
 
   const db = new DatabaseSync(path.join(dir, 'data', 'monalisa.db'), { readOnly: true });
   const aktivitas = db.prepare(

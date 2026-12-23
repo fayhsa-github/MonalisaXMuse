@@ -4121,3 +4121,32 @@ html[data-tema="gelap"] .p360-tabs button.active{background:var(--pastel-2);colo
 html[data-tema="gelap"] .p360-isi th{color:#b9cdea;background:var(--pastel)}
 .mona-tabel th{background:linear-gradient(135deg,var(--navy-soft),var(--navy-deep))}
 .mona-kirim-baris button{background:linear-gradient(135deg,var(--navy-soft),var(--navy-deep))}
+
+/* ---------- v3.24 — preview gambar slide Instagram login ----------
+   Fayhsa 24 Des 2026 00:36 WIB: link Instagram di login bisa
+   di-preview, kelihatan gambarnya, dibuat gradasi transparan.
+   Slide Instagram jadi kartu preview: gambar lokal kecil
+   (diunduh server sekali, bukan hotlink CDN) memenuhi kartu,
+   lapisan gradasi navy transparan memudar kiri->kanan +
+   bawah->atas menyatu tema v3.23, judul/meta di atas gradasi
+   tetap terbaca. Seluruh kartu klik membuka postingan.
+   Slide kutipan/berita persis semula; tinggi area carousel
+   mengikuti kartu preview supaya tidak bergeser saat berganti. */
+.auth-v8 .carousel-preview-v324{position:relative;display:flex;align-items:flex-end;min-height:150px;border-radius:18px;overflow:hidden;text-decoration:none;box-shadow:0 18px 44px rgba(15,35,71,.38);border:1px solid rgba(255,255,255,.28);background:linear-gradient(135deg,var(--navy-soft,#24457c),var(--navy-deep,#0f2347))}
+.auth-v8 .carousel-gambar-v324{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
+.auth-v8 .carousel-gradasi-v324{position:absolute;inset:0;background:linear-gradient(90deg,rgba(15,35,71,.94) 0%,rgba(22,48,92,.78) 46%,rgba(22,48,92,.34) 76%,rgba(22,48,92,.12) 100%),linear-gradient(0deg,rgba(15,35,71,.72) 0%,rgba(15,35,71,0) 58%)}
+.auth-v8 .carousel-teks-v324{position:relative;display:block;padding:18px 20px 16px;max-width:88%}
+.auth-v8 .carousel-preview-v324 .carousel-judul-v320{font-size:clamp(17px,1.8vw,21px);line-height:1.38}
+.auth-v8 .carousel-preview-v324:hover .carousel-judul-v320,.auth-v8 .carousel-preview-v324:focus-visible .carousel-judul-v320{text-decoration:underline;text-decoration-color:var(--gold);text-underline-offset:5px}
+.auth-v8 .carousel-preview-v324:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.auth-v8 .carousel-preview-v324 .carousel-meta-v320{display:block}
+.slide-login-thumb-v324{width:72px;height:54px;object-fit:cover;border-radius:12px;border:1px solid var(--line);flex:0 0 auto}
+@media(max-width:860px){
+  .auth-v8 .carousel-preview-v324{min-height:132px;border-radius:16px}
+  .auth-v8 .carousel-teks-v324{padding:14px 16px 13px;max-width:94%}
+  .auth-v8 .carousel-preview-v324 .carousel-judul-v320{font-size:16px}
+  .auth-v8 .carousel-gradasi-v324{background:linear-gradient(90deg,rgba(15,35,71,.95) 0%,rgba(22,48,92,.82) 58%,rgba(22,48,92,.42) 100%),linear-gradient(0deg,rgba(15,35,71,.74) 0%,rgba(15,35,71,0) 60%)}
+}
+@media print{
+  .auth-v8 .carousel-preview-v324{box-shadow:none}
+}

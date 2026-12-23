@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.23';
+const APP_VERSION = 'v3.24';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -8055,6 +8055,7 @@ async function afMuatSlideLogin() {
   const daftar = d.slide || [];
   const baris = daftar.map((s, i) => `
     <div class="list-row slide-login-baris">
+      ${s.gambar_ada ? `<img class="slide-login-thumb-v324" src="/api/admin-slide-login/${s.id}/gambar" alt="" loading="lazy" decoding="async">` : ''}
       <div class="grow"><b>${esc(s.judul)}</b>
         <div class="meta">Instagram Bapas Jakarta Barat • ${fmtTgl(s.tanggal)}
           • ${s.aktif ? '<span class="badge">Aktif</span>' : '<span class="badge warn">Nonaktif</span>'}
@@ -8068,7 +8069,7 @@ async function afMuatSlideLogin() {
       </div>
     </div>`).join('');
   el.innerHTML = `<div class="card anim-in-3"><div class="card-head"><div><h3>Slide Login — Instagram Bapas</h3>
-    <p class="muted" style="margin:0">Tempel tautan postingan Instagram Bapas Jakarta Barat; slide aktif bergantian di halaman login sesudah kutipan PASTI, sebelum berita pemasyarakatan. Klik judulnya di halaman login membuka postingan di tab baru.</p></div>
+    <p class="muted" style="margin:0">Tempel tautan postingan Instagram Bapas Jakarta Barat; slide aktif bergantian di halaman login sesudah kutipan PASTI, sebelum berita pemasyarakatan. Di halaman login slide tampil sebagai preview gambar bergradasi transparan; klik preview-nya membuka postingan di tab baru.</p></div>
     <div class="btn-row"><span class="badge">${daftar.filter(s => s.aktif).length} slide aktif</span></div></div>
     <div class="admin-grup-label">Tambah slide</div>
     <label>Tautan postingan Instagram</label>
@@ -8093,7 +8094,7 @@ async function afTambahSlideLogin() {
       method: 'POST',
       body: JSON.stringify({ tautan, judul, tanggal: tanggal || undefined }),
     });
-    toast('Slide Instagram ditambah dan aktif di halaman login.');
+    toast('Slide Instagram ditambah dan aktif di halaman login. Preview gambarnya diambil otomatis; bila belum terbaca, slide tampil dengan gambar cadangan.');
     afMuatSlideLogin();
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -13565,12 +13566,41 @@ function mulaiCarouselLoginV320() {
       slide.setAttribute(String(b.media || '').startsWith('Instagram')
         ? 'data-slide-instagram' : 'data-slide-berita', '');
       const meta = formatTanggalV320(b.tanggal);
-      slide.innerHTML = '<a class="carousel-judul-v320" target="_blank" '
-        + 'rel="noopener noreferrer"></a>'
-        + '<div class="carousel-meta-v320"></div>';
+      const instagram = slide.hasAttribute('data-slide-instagram');
+      if (instagram) {
+        // v3.24 — preview gambar Instagram bergradasi
+        // transparan navy: gambar lokal Monalisa (bukan
+        // hotlink CDN), cadangan foto gedung yang sudah
+        // termuat di login bila preview belum terbaca.
+        // Seluruh kartu klik membuka postingan seperti semula.
+        slide.classList.add('carousel-slide-ig-v324');
+        const gambar = (typeof b.gambar === 'string'
+          && /^\/api\/publik\/slide-login\/\d+\/gambar$/.test(b.gambar))
+          ? b.gambar : 'gedung-login.jpg';
+        slide.innerHTML = '<a class="carousel-preview-v324" target="_blank" '
+          + 'rel="noopener noreferrer">'
+          + '<img class="carousel-gambar-v324" alt="" loading="lazy" decoding="async">'
+          + '<span class="carousel-gradasi-v324" aria-hidden="true"></span>'
+          + '<span class="carousel-teks-v324">'
+          + '<span class="carousel-judul-v320"></span>'
+          + '<span class="carousel-meta-v320"></span>'
+          + '</span></a>';
+        const img = slide.querySelector('img');
+        img.src = gambar;
+        img.addEventListener('error', () => {
+          if (!img.dataset.cadangan) {
+            img.dataset.cadangan = '1'; img.src = 'gedung-login.jpg';
+          } else img.remove();
+        });
+      } else {
+        slide.innerHTML = '<a class="carousel-judul-v320" target="_blank" '
+          + 'rel="noopener noreferrer"></a>'
+          + '<div class="carousel-meta-v320"></div>';
+      }
       const a = slide.querySelector('a');
       a.href = tautan;
-      a.textContent = String(b.judul);
+      a.setAttribute('aria-label', String(b.judul));
+      slide.querySelector('.carousel-judul-v320').textContent = String(b.judul);
       const metaEl = slide.querySelector('.carousel-meta-v320');
       metaEl.innerHTML = esc(String(b.media || 'Berita'))
         + (meta ? ' <span>&bull; ' + esc(meta) + '</span>' : '');

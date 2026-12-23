@@ -1519,9 +1519,9 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   (selalu), slide manual aktif sesuai urutan Admin, lalu
   berita RSS v3.20; total maks 12 slide termasuk kutipan,
   slide manual publik maks 8, berita mengisi sisa tempat.
-  Slide tampil judul teks + label "Instagram Bapas Jakarta
+  Slide tampil judul + label "Instagram Bapas Jakarta
   Barat" + tanggal, klik membuka postingan tab baru
-  noopener, tanpa gambar Instagram, judul di-escape.
+  noopener, judul di-escape; preview gambarnya v3.24.
   Penyimpanan tabel kecil slide_login_manual (bukan data
   klien); audit/aktivitas mencatat siapa
   menambah/mengurutkan/mengaktifkan/menghapus tanpa
@@ -1532,7 +1532,7 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   v3.20; berita kosong + ada slide manual = kutipan + slide
   manual; keduanya kosong = kutipan saja; login tidak
   pernah rusak/terlambat. Jalur otomatis API resmi
-  Instagram + scraping TIDAK dibangun (menyusul nanti).
+  API otomatis Instagram TIDAK dibangun (menyusul nanti).
 - **Tema warna Preview Chatbot Mona di seluruh Monalisa
   (v3.23, Fayhsa 24 Des 2026 00:30 WIB: "color themenya
   bagus nih, bisa diterapkan di monalisa juga dong?")**:
@@ -1570,6 +1570,34 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   PC sesudah pull; sebelum berkas ada di PC tampilan
   memakai fallback system-ui, jangan klaim font live.
   Hanya presentasi: aturan bisnis/role/data tidak berubah.
+- **Preview gambar slide Instagram login (v3.24, Fayhsa
+  24 Des 2026 00:36 WIB: "link instagram yang di login page
+  bisa di preview gitu gak? jadi keliatan gambarnya, tapi
+  dibuat gradasi transparan gitu ya")**: slide Instagram di
+  carousel login + ganti password jadi kartu preview —
+  gambar postingan memenuhi kartu, lapisan gradasi navy
+  transparan memudar (kiri pekat ke kanan bening + bawah
+  menggelap) menyatu tema v3.23, judul/label/tanggal di atas
+  gradasi tetap terbaca, seluruh kartu klik membuka
+  postingan tab baru noopener seperti semula. Gambar diambil
+  server SEKALI saat Admin menambah slide (slide lama
+  menyusul di latar, coba lagi paling cepat sejam): meta
+  og:image publik postingan yang ditautkan Admin, diunduh
+  dengan validasi host ketat (halaman instagram.com, gambar
+  *.cdninstagram.com/*.fbcdn.net, redirect divalidasi, batas
+  ukuran/waktu), dikecilkan maks 720px JPEG, disimpan lokal
+  data/cache-slide-login/slide-<id>.jpg (di luar GitHub,
+  terhapus saat slide dihapus). Browser login hanya memuat
+  gambar lokal kecil itu lazy — TANPA hotlink CDN Instagram
+  (kedaluwarsa) dan tanpa pelacak pihak ketiga; endpoint
+  publik gambar hanya slide aktif, Admin TU bisa melihat
+  preview semua slide di kartu Admin (thumbnail daftar).
+  Gagal ambil (Instagram menolak/internet mati) = slide
+  tetap tampil preview cadangan foto gedung login yang
+  sudah termuat + gradasi sama; kutipan PASTI/berita RSS,
+  form sekali <1,2 dtk, gedung pan, dan login ringan utuh.
+  Tidak ada gambar baru yang perlu ditempatkan terpisah:
+  preview lahir di PC dari tautan Admin sendiri.
 - **Halaman Admin per section (v3.13, Fayhsa 23 Des 2026
   19:10 WIB: "Menu admin kartu admin tu di rapihin ya jadi
   panjang gitu dan kasih section yang jelas untuk tiap

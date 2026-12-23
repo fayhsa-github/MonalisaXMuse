@@ -10316,3 +10316,26 @@ resmi tetap --font sistem. Berkas biner font tidak ikut
 push snapshot teks (UTF-8 saja) — penempatan terpisah ke
 kedua folder PC sesudah pull, fallback system-ui sampai
 berkas ada di PC. APP_VERSION v3.23.
+
+## Definisi v3.24
+
+Preview gambar slide login Instagram bergradasi transparan
+(Fayhsa 24 Des 2026 00:36 WIB). Slide Instagram carousel
+login/ganti password jadi kartu preview: gambar postingan
+memenuhi kartu radius 18, gradasi navy transparan memudar
+kiri->kanan + bawah->atas tema v3.23, judul/label/tanggal
+terbaca di atasnya, seluruh kartu klik membuka postingan
+tab baru noopener. Server mengunduh og:image publik
+postingan sekali saat Admin menambah slide (slide lama
+latar belakang, jeda coba lagi sejam), validasi host ketat
+anti-SSRF (instagram.com; gambar *.cdninstagram.com/
+*.fbcdn.net; redirect + ukuran + waktu dibatasi),
+dikecilkan maks 720px JPEG sharp, simpan lokal
+data/cache-slide-login/slide-<id>.jpg di luar GitHub,
+hapus slide menghapus berkas. Login hanya memuat gambar
+lokal kecil lazy, tanpa hotlink CDN/pelacak; endpoint
+publik gambar hanya slide aktif, thumbnail Admin semua
+slide. Gagal ambil = preview cadangan gedung-login.jpg +
+gradasi sama, login tidak rusak/terlambat, kutipan/berita
+utuh. Lib lib/preview-slide-login-v324.js, test
+tools/test-v324.mjs. APP_VERSION v3.24.

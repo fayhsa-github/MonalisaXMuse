@@ -20,8 +20,8 @@ const hitung = (s, re) => (s.match(re) || []).length;
 console.log('== Sintaks + versi + definisi ==');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' }); cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v3.23 satu sumber',
-  app.includes("const APP_VERSION = 'v3.23';") && hitung(app, /const APP_VERSION =/g) === 1);
+cek('APP_VERSION v3.24 satu sumber',
+  app.includes("const APP_VERSION = 'v3.24';") && hitung(app, /const APP_VERSION =/g) === 1);
 cek('definisi v3.23 sesudah v3.22 + aturan hidup tema Mona',
   arsip.indexOf('## Definisi v3.23') > arsip.indexOf('## Definisi v3.22')
   && agents.includes('Tema warna Preview Chatbot Mona di seluruh Monalisa')

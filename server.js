@@ -94,6 +94,11 @@ const beritaLoginV320 = require('./lib/berita-login-v320');
 // atas kata Fayhsa; API resmi Instagram menyusul nanti, tanpa
 // scraping. Lib ini hanya validasi tautan/judul/tanggal.
 const slideLoginV322 = require('./lib/slide-login-v322');
+// v3.24 — preview gambar slide Instagram: og:image publik
+// postingan diunduh sekali server, dikecilkan, disimpan lokal
+// data/cache-slide-login/; login hanya memuat gambar lokal
+// kecil bergradasi transparan, tanpa hotlink CDN Instagram.
+const previewSlideV324 = require('./lib/preview-slide-login-v324');
 // v2.25 — nomor HP paste WhatsApp dll disimpan kanonis
 // 62xxxxxxxxxx (satu helper normalisasiNoTelp lib/fonnte.js,
 // cermin persis di public/app.js). Nomor yang tidak valid
@@ -9714,13 +9719,36 @@ function daftarSlideLoginV322() {
       s.aktif, s.urutan, s.dibuat_pada, u.nama AS dibuat_oleh_nama
     FROM slide_login_manual s LEFT JOIN users u ON u.id = s.dibuat_oleh
     ORDER BY s.urutan ASC, s.id ASC`).all()
-    .map(s => ({ ...s, aktif: s.aktif ? 1 : 0 }));
+    .map(s => ({ ...s, aktif: s.aktif ? 1 : 0,
+      // v3.24 — preview gambar lokal sudah tersimpan atau belum
+      gambar_ada: previewSlideV324.previewAdaV324(__dirname, s.id) ? 1 : 0 }));
+}
+// v3.24 — unduh preview slide lama yang belum punya gambar,
+// sekali jalan di latar (tidak menahan respons/login); gagal
+// dicoba lagi paling cepat sejam kemudian per slide.
+const percobaanPreviewV324 = new Map();
+function jadwalkanPreviewSlideV324(daftar) {
+  for (const s of daftar || []) {
+    if (!s || previewSlideV324.previewAdaV324(__dirname, s.id)) continue;
+    const terakhir = percobaanPreviewV324.get(s.id) || 0;
+    if (Date.now() - terakhir < 60 * 60 * 1000) continue;
+    percobaanPreviewV324.set(s.id, Date.now());
+    previewSlideV324.unduhPreviewSlideV324(__dirname, s).catch(() => {});
+  }
 }
 function slideManualPublikV322() {
   try {
-    return daftarSlideLoginV322()
-      .filter(s => s.aktif)
-      .map(s => slideLoginV322.slidePublikV322(s))
+    const aktif = daftarSlideLoginV322().filter(s => s.aktif);
+    jadwalkanPreviewSlideV324(aktif);
+    return aktif
+      .map(s => {
+        const publik = slideLoginV322.slidePublikV322(s);
+        // v3.24 — hanya jalur gambar lokal Monalisa sendiri;
+        // belum ada berkas = null, tampilan memakai cadangan.
+        if (publik) publik.gambar = s.gambar_ada
+          ? '/api/publik/slide-login/' + s.id + '/gambar' : null;
+        return publik;
+      })
       .filter(Boolean)
       .slice(0, slideLoginV322.MAKS_SLIDE_MANUAL_PUBLIK_V322);
   } catch (e) { return []; }
@@ -9736,9 +9764,35 @@ function gerbangSlideLoginAdminTuV322(req, res) {
 }
 app.get('/api/admin-slide-login', requireAuth, (req, res) => {
   if (!gerbangSlideLoginAdminTuV322(req, res)) return;
-  res.json({ slide: daftarSlideLoginV322() });
+  const daftar = daftarSlideLoginV322();
+  jadwalkanPreviewSlideV324(daftar);
+  res.json({ slide: daftar });
 });
-app.post('/api/admin-slide-login', requireAuth, (req, res) => {
+// v3.24 — berkas preview lokal: publik hanya slide aktif,
+// Admin TU boleh melihat semua slide (termasuk nonaktif).
+function kirimPreviewSlideV324(req, res, hanyaAktif) {
+  pastikanTabelSlideLoginV322();
+  const baris = db.prepare(
+    'SELECT id, aktif FROM slide_login_manual WHERE id = ?').get(req.params.id);
+  if (!baris || (hanyaAktif && !baris.aktif)) {
+    return res.status(404).json({ error: 'Gambar tidak ditemukan.' });
+  }
+  const berkas = previewSlideV324.berkasPreviewV324(__dirname, baris.id);
+  if (!berkas || !previewSlideV324.previewAdaV324(__dirname, baris.id)) {
+    return res.status(404).json({ error: 'Gambar tidak ditemukan.' });
+  }
+  res.set('Cache-Control', 'public, max-age=86400');
+  res.type('jpg');
+  return res.sendFile(berkas);
+}
+app.get('/api/publik/slide-login/:id/gambar', (req, res) => {
+  kirimPreviewSlideV324(req, res, true);
+});
+app.get('/api/admin-slide-login/:id/gambar', requireAuth, (req, res) => {
+  if (!gerbangSlideLoginAdminTuV322(req, res)) return;
+  kirimPreviewSlideV324(req, res, false);
+});
+app.post('/api/admin-slide-login', requireAuth, async (req, res) => {
   if (!gerbangSlideLoginAdminTuV322(req, res)) return;
   const hasil = slideLoginV322.validasiSlideLoginV322(req.body || {}, hariIniLocal());
   if (!hasil.ok) return res.status(400).json({ error: hasil.error });
@@ -9751,6 +9805,10 @@ app.post('/api/admin-slide-login', requireAuth, (req, res) => {
     .run(hasil.slide.judul, hasil.slide.tautan, hasil.slide.tanggal,
       Number(maks) + 1, sid(req.user.id));
   const id = Number(info.lastInsertRowid);
+  // v3.24 — ambil preview gambarnya sekalian (batas waktu di
+  // lib); gagal tidak menggagalkan slide, cadangan lokal tampil.
+  await previewSlideV324.unduhPreviewSlideV324(__dirname,
+    { id, tautan: hasil.slide.tautan }).catch(() => false);
   logAkt(null, req.user.id, 'Slide login Instagram ditambah',
     'Slide login Instagram #' + id + ' ditambah oleh Admin TU (judul/tautan tidak dicatat di audit).');
   res.json({ ok: true, id, slide: daftarSlideLoginV322() });
@@ -9803,6 +9861,7 @@ app.delete('/api/admin-slide-login/:id', requireAuth, (req, res) => {
   if (!Number(info.changes)) {
     return res.status(404).json({ error: 'Slide tidak ditemukan.' });
   }
+  previewSlideV324.hapusPreviewV324(__dirname, req.params.id);
   logAkt(null, req.user.id, 'Slide login Instagram dihapus',
     'Slide login Instagram #' + req.params.id
     + ' dihapus oleh Admin TU (judul/tautan tidak dicatat di audit).');
