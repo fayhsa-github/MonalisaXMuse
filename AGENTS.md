@@ -1840,6 +1840,37 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   dipanaskan saat server start, watchdog berkala +
   proses mati dinyalakan lagi otomatis, satu proses per
   instance port masing-masing (RAM menetap di PC).
+- **Mona nama klien disebut langsung dijawab (v3.42,
+  Fayhsa 24 Des 2026 02:54 WIB)**: pertanyaan menyebut
+  nama klien (termasuk bin/binti, "si X", "kamu tau X
+  gak", "cek klien X dong", "X itu siapa") langsung
+  dijawab data klien itu sesuai hak akses ringkas detail
+  (nama, status, kedudukan/program, PK, tanggal berakhir,
+  wajib lapor berikutnya, Litmas berjalan bila ada),
+  bukan ayun generik/tanya balik menu. Pencocokan nama
+  longgar cerdas (urutan kata bebas, bin/binti opsional,
+  singkatan/awalan) di dalam scope hak akses saja;
+  ambigu nama mirip diminta memilih nama-namanya, tidak
+  ditemukan jujur menyebut nama dicari + saran ejaan.
+  Tanya balik menu hanya bila benar-benar tidak ada
+  nama/rentang/topik.
+  Pertanyaan data boleh lama asal akhirnya ada jawaban
+  detail (Fayhsa 02:55 WIB): penenang sopan agak gaul
+  akrab berganti-ganti selama menunggu, batas tunggu
+  diperpanjang wajar (browser 6 menit), gagal pun jujur
+  + Coba lagi mengulang pertanyaan sama. Mona pakai
+  aku/kamu: sapaan Bapak/Ibu/nama di awal boleh tetap,
+  sesudahnya kamu/aku, sapu saya/Bapak/Ibu berulang di
+  jawaban/penenang/panduan (nama menu Tugas Saya dsb
+  utuh).
+  Sapaan/obrolan ringan tidak memunculkan penenang cek
+  data (penenang hanya pertanyaan data), nama/jabatan
+  pengguna tidak diulang tiap kalimat. Bekal contoh
+  percakapan + panduan tanya-jawab Monalisa (few-shot
+  sapaan, cek klien bernama, rentang berakhir, wajib
+  lapor, tenggat, luar topik diayun, sanjungan, batasan;
+  contoh nama karangan, tanpa data klien asli) masuk
+  arahan Mona — bekal contoh, bukan latih ulang model.
 - **Notifikasi + bunyi Mona (v3.41, Fayhsa 24 Des 2026
   02:47 WIB)**: jawaban Mona masuk = badge angka di
   launcher/minibar bila panel tertutup/minimize, balon

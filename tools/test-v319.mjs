@@ -42,7 +42,7 @@ for (const p of ['public/app.js', 'server.js', 'lib/chatbot-mona-v319.js', 'lib/
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.19 satu sumber',
-  app.includes("const APP_VERSION = 'v3.41';")
+  app.includes("const APP_VERSION = 'v3.42';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.19 sesudah v3.18 + aturan hidup Mona lokal',
   arsip.indexOf('## Definisi v3.19') > arsip.indexOf('## Definisi v3.18')
@@ -70,26 +70,26 @@ cek('balon saya kanan, Mona kiri avatar mini, sapaan ramah',
   css.includes('.mona-saya{align-self:flex-end')
   && css.includes('.mona-mona{align-self:flex-start')
   && app.includes('mona-ava-mini')
-  && app.includes('Saya Mona, asisten di MONALISA'));
+  && app.includes('Aku Mona, asistenmu di MONALISA'));
 cek('z-index Mona 90 di bawah modal 100 + HP menyesuaikan + cetak sembunyi',
   css.includes('.mona-v319{position:fixed;right:18px')
   && css.includes('z-index:90}')
   && css.includes('.modal-root{position:fixed;inset:0;z-index:100')
   && css.includes('width:calc(100vw - 24px)')
   && css.includes('.mona-v319{display:none!important}'));
-cek('batas tunggu browser Mona 90 detik v3.30 (data server seketika)',
-  app.includes("api('/api/chatbot-mona'") && app.includes('timeoutMs: 90000'));
+cek('batas tunggu browser Mona 6 menit v3.42 (data boleh lama asal ada jawaban)',
+  app.includes("api('/api/chatbot-mona'") && app.includes('timeoutMs: 360000'));
 cek('balon penenang bervariasi + penenang menyusul jujur',
   app.includes('MONA_PENENANG_V319')
-  && app.includes('Sedang saya cekkan datanya ya, mohon ditunggu sebentar')
+  && app.includes('lagi aku cek datanya')
   && app.includes('MONA_PENENANG_LAMA_V319')
-  && app.includes('Masih saya susunkan jawabannya ya, Bapak/Ibu'));
+  && app.includes('Masih aku susun jawabannya ya'));
 cek('indikator titik mengetik beranimasi halus',
   app.includes('mona-titik') && app.includes('Mona sedang mengetik…')
   && css.includes('@keyframes monaMengetikV319')
   && css.includes('.mona-titik i{'));
-cek('jalur server-langsung (cepat) tanpa penenang, bebas berpenenang sesudah jeda',
-  app.includes('if (!cepat) {')
+cek('jalur server-langsung (cepat) tanpa penenang, data bebas berpenenang sesudah jeda v3.42',
+  app.includes('if (!cepat && pertanyaanDataMona) {')
   && app.includes('}, 1200));')
   && app.includes('pertanyaan cepat dijawab'));
 cek('minimize saat menunggu + tanda halus jawaban baru + coba lagi',
@@ -98,7 +98,7 @@ cek('minimize saat menunggu + tanda halus jawaban baru + coba lagi',
   && app.includes('monaNotifikasiJawabanV341(barisJawaban)')
   && css.includes('.mona-tanda-baru{position:absolute')
   && app.includes("coba.textContent = 'Coba lagi'")
-  && app.includes('jawaban saya terlalu lama datang'));
+  && app.includes('jawabanku terlalu lama datang'));
 
 console.log('== Prompt terkunci + lingkup + verifikasi akurasi (unit) ==');
 const requireCjs = createRequire(import.meta.url);
@@ -372,7 +372,7 @@ try {
     && !(x.body.jawaban || '').includes('Budi Samaran319'),
     JSON.stringify(x.body).slice(0, 300));
 
-  x = await tanya(pk, { pesan: 'andi samaran319 wajib lapor kapan?' });
+  x = await tanya(pk, { pesan: 'andi wajib lapor kapan?' });
   cek('nama ambigu: pilihan server disebut, diminta memilih, tidak menebak',
     x.body.ambigu === true
     && /nama mirip/.test(x.body.jawaban || '')

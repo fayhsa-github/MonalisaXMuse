@@ -34,7 +34,7 @@ for (const p of ['public/app.js', 'server.js', 'lib/chatbot-mona-v319.js', 'lib/
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.30 satu sumber',
-  app.includes("const APP_VERSION = 'v3.41';")
+  app.includes("const APP_VERSION = 'v3.42';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.30 sesudah v3.29 + aturan hidup',
   arsip.indexOf('## Definisi v3.30') > arsip.indexOf('## Definisi v3.29')
@@ -73,20 +73,20 @@ cek('semua panduan punya jawaban ramah + menu terkait',
     }));
 
 console.log('== Jalur model hangat + pemanasan + frontend (statis) ==');
-cek('model hanya bila siap + antrean kosong, batas 45 detik, selain itu jawaban server + panaskan',
+cek('model hanya bila siap + antrean kosong, batas 120 detik v3.42, selain itu jawaban server + panaskan',
   srv.includes("statusModel.keadaan !== 'siap' || statusModel.antrean > 0")
   && srv.includes('panaskanAiLokalV330()')
-  && srv.includes('{ batasMs: 45000, signal: pengendaliBatal.signal }')
+  && srv.includes('{ batasMs: 120000, signal: pengendaliBatal.signal }')
   && !srv.includes('tanyaPesanAiLokalV319(\n      chatbotMonaV319.bangunPesanMonaV319(pesan, hasilFakta.fakta, sapaan),\n      { batasMs: 300000'));
 cek('pemanasan latar: fungsi lib + endpoint auth + server start + panel dibuka',
   libLokal.includes('function panaskanAiLokalV330()')
   && srv.includes("app.post('/api/chatbot-mona/panaskan', requireAuth")
   && srv.includes('aiLokalV310.panaskanAiLokalV330()')
   && app.includes("api('/api/chatbot-mona/panaskan'"));
-cek('frontend batas 90 detik + sebab dibedakan + coba lagi persis tanpa duplikat',
-  app.includes('timeoutMs: 90000,')
-  && app.includes('jawaban saya terlalu lama datang')
-  && app.includes('sesi Bapak/Ibu berakhir')
+cek('frontend batas 6 menit v3.42 + sebab dibedakan + coba lagi persis tanpa duplikat',
+  app.includes('timeoutMs: 360000,')
+  && app.includes('jawabanku terlalu lama datang')
+  && app.includes('sesimu berakhir')
   && app.includes('sambungan ke server terputus')
   && app.includes('MONA_V319.terakhir = { cepat:')
   && app.includes('kirimMonaV319(t.cepat, t.labelCepat, { pesan: t.pesan })')
@@ -231,7 +231,7 @@ try {
   cek('klien PK lain tidak bocor (jujur tidak ditemukan untuk hak akses ini)',
     x.body.lingkup === 'klien-spesifik'
     && !(x.body.jawaban || '').includes('PK Kedua Samaran330')
-    && (x.body.jawaban || '').includes('tidak saya temukan'),
+    && (x.body.jawaban || '').includes('tidak aku temukan'),
     JSON.stringify(x.body).slice(0, 350));
   x = await tanya('wajib lapor hari ini mona');
   cek('pertanyaan persis Fayhsa "wajib lapor hari ini mona": daftar hari ini caseload sendiri + status, tanpa model',

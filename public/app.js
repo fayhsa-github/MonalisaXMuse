@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.41';
+const APP_VERSION = 'v3.42';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -17799,15 +17799,22 @@ function monaHapusPercakapanV321() {
   MONA_V319.pesan = [];
   MONA_V319.mulai = false;
 }
+// v3.42 — penenang sopan agak gaul akrab berganti-ganti
+// (Fayhsa 24 Des 2026 02:55 WIB: terkait data boleh lama
+// asal akhirnya ada jawaban; selama menunggu ada penenang).
 const MONA_PENENANG_V319 = [
-  'Baik, Bapak/Ibu, terima kasih pertanyaannya. Sedang saya cekkan datanya ya, mohon ditunggu sebentar.',
-  'Siap, Bapak/Ibu. Saya periksa dulu datanya untuk Bapak/Ibu, sebentar ya.',
-  'Baik, Bapak/Ibu, pertanyaannya sudah saya terima. Sedang saya siapkan jawabannya, mohon bersabar sebentar ya.',
-  'Terima kasih, Bapak/Ibu. Saya cekkan sekarang, ditunggu sebentar ya.',
+  'Sebentar ya, Bapak/Ibu, lagi aku cek datanya…',
+  'Ditunggu bentar ya, lagi aku tarik datanya buat kamu.',
+  'Siap, lagi aku periksa dulu ya, jangan ke mana-mana dulu.',
+  'Oke, pertanyaanmu sudah aku terima, lagi aku siapkan jawabannya ya.',
 ];
 const MONA_PENENANG_LAMA_V319 = [
-  'Masih saya susunkan jawabannya ya, Bapak/Ibu. Terima kasih sudah berkenan menunggu.',
-  'Sebentar lagi ya, Bapak/Ibu, jawabannya sedang saya rapikan.',
+  'Masih aku susun jawabannya ya, ditunggu bentar lagi.',
+  'Sebentar lagi ya, datanya lagi aku rapikan biar enak dibaca.',
+  'Tenang, masih aku kerjakan kok, yang penting jawabannya nanti lengkap buat kamu.',
+  'Dikit lagi ya, aku pastikan dulu datanya biar nggak salah sampaikan.',
+  'Masih proses ya, terima kasih sudah sabar nungguin aku.',
+  'Hampir jadi nih, ditunggu sebentar lagi ya.',
 ];
 function monaTabelV321(tabel) {
   // v3.21 — tabel manis dari data server: isi sel persis data
@@ -18019,16 +18026,32 @@ function monaSapaanPenggunaV335() {
   return ME && ME.nama ? ME.nama : 'Bapak/Ibu';
 }
 function monaTeksSapaanV335(teks) {
-  return String(teks || '').split('Bapak/Ibu').join(monaSapaanPenggunaV335());
+  // v3.42 — Mona pakai aku/kamu: sapaan Bapak/Ibu/nama di
+  // awal tetap, sesudahnya kamu; Mona menyebut dirinya aku.
+  // Nama menu Tugas Saya/Profil Saya tidak diubah.
+  let hasil = String(teks || '')
+    .split('Tugas Saya').join('\u0001TUGAS\u0001')
+    .split('Profil Saya').join('\u0001PROFIL\u0001')
+    .split('Masukan Saya').join('\u0001MASUKAN\u0001');
+  let pertama = true;
+  hasil = hasil.replace(/Bapak\/Ibu/g, () => {
+    if (pertama) { pertama = false; return monaSapaanPenggunaV335(); }
+    return 'kamu';
+  });
+  hasil = hasil.replace(/\bSaya\b/g, 'Aku').replace(/\bsaya\b/g, 'aku');
+  return hasil
+    .split('\u0001TUGAS\u0001').join('Tugas Saya')
+    .split('\u0001PROFIL\u0001').join('Profil Saya')
+    .split('\u0001MASUKAN\u0001').join('Masukan Saya');
 }
 function monaSapaanV319() {
   const nama = ' ' + monaSapaanPenggunaV335();
-  return 'Halo' + nama + ', selamat datang. Saya Mona, asisten di MONALISA. '
-    + 'Saya bisa membantu memeriksa Litmas yang mendekati tenggat, daftar '
+  return 'Halo' + nama + ', selamat datang. Aku Mona, asistenmu di MONALISA. '
+    + 'Aku bisa bantu memeriksa Litmas yang mendekati tenggat, daftar '
     + 'klien berjalan, Litmas berjalan, klien anak dan dewasa, klien wajib '
     + 'lapor hari ini, besok, dan minggu ini, ringkasan beban, dan pengakhiran bimbingan '
     + 'terdekat. Silakan pilih pertanyaan cepat di bawah ini atau ketik '
-    + 'pertanyaan ' + monaSapaanPenggunaV335() + ' ya.';
+    + 'pertanyaanmu ya.';
 }
 // v3.29 — tiga keadaan persis preview: tertutup (launcher
 // "Tanya Mona"), terbuka (panel), minimize (minibar putih
@@ -18142,7 +18165,11 @@ async function kirimMonaV319(cepat, labelCepat, opsiUlang) {
   // Selama menunggu user tetap bisa minimize/pindah menu.
   let mengetik = monaMengetikV319();
   const timer = [];
-  if (!cepat) {
+  // v3.42 — penenang cek data hanya untuk pertanyaan data;
+  // sapaan/obrolan ringan dijawab langsung tanpa penenang.
+  const pertanyaanDataMona = cepat
+    || /(klien|litmas|wajib lapor|wajlap|tenggat|deadline|berakhir|pengakhiran|cek|data|jadwal|tugas|status|siapa|kapan|berapa|caseload|sidang|program|kedudukan|layanan)/i.test(pesan);
+  if (!cepat && pertanyaanDataMona) {
     timer.push(setTimeout(() => {
       const kalimat = MONA_PENENANG_V319[MONA_V319.penenangKe % MONA_PENENANG_V319.length];
       MONA_V319.penenangKe++;
@@ -18150,12 +18177,14 @@ async function kirimMonaV319(cepat, labelCepat, opsiUlang) {
       monaBalonV319('mona', monaTeksSapaanV335(kalimat));
       mengetik = monaMengetikV319();
     }, 1200));
+    // v3.42 — penenang berganti berkala selama menunggu,
+    // pertanyaan data ditunggu sampai ada jawaban detail.
     MONA_PENENANG_LAMA_V319.forEach((kalimat, i) => {
       timer.push(setTimeout(() => {
         if (mengetik) mengetik.remove();
         monaBalonV319('mona', monaTeksSapaanV335(kalimat));
         mengetik = monaMengetikV319();
-      }, 20000 + i * 25000));
+      }, 15000 + i * 20000));
     });
   }
   const selesaiMenunggu = () => {
@@ -18164,7 +18193,7 @@ async function kirimMonaV319(cepat, labelCepat, opsiUlang) {
   };
   try {
     const d = await api('/api/chatbot-mona', {
-      method: 'POST', timeoutMs: 90000,
+      method: 'POST', timeoutMs: 360000,
       body: JSON.stringify(cepat ? { cepat, pesan, riwayat: riwayatMona }
         : { pesan, riwayat: riwayatMona }),
     });
@@ -18174,7 +18203,7 @@ async function kirimMonaV319(cepat, labelCepat, opsiUlang) {
     // kalimat biasa.
     const teksTampil = d.tabel
       ? (d.pengantar || d.jawaban || '')
-      : (d.jawaban || monaTeksSapaanV335('Mohon maaf, Bapak/Ibu, saya belum bisa menjawab saat ini.'));
+      : (d.jawaban || monaTeksSapaanV335('Mohon maaf, Bapak/Ibu, aku belum bisa menjawab saat ini.'));
     const barisJawaban = monaBalonV319('mona', teksTampil,
       { tabel: d.tabel || null, penutup: d.tabel ? (d.penutup || null) : null, notifikasi: true });
     MONA_V319.pesan.push({ dari: 'mona', teks: teksTampil,
@@ -18188,11 +18217,11 @@ async function kirimMonaV319(cepat, labelCepat, opsiUlang) {
       // berakhir, atau sambungan terputus; bukan satu kalimat
       // generik untuk semua kegagalan.
       const sebab = e && e.timeout
-        ? 'Mohon maaf, Bapak/Ibu, jawaban saya terlalu lama datang. '
+        ? 'Mohon maaf, Bapak/Ibu, jawabanku terlalu lama datang. '
           + 'Silakan tekan Coba lagi ya, pertanyaannya saya ulang persis.'
         : e && e.status === 401
-          ? 'Mohon maaf, Bapak/Ibu, sesi Bapak/Ibu berakhir. Silakan login '
-            + 'ulang dulu ya, lalu tanyakan lagi ke saya.'
+          ? 'Mohon maaf, Bapak/Ibu, sesimu berakhir. Silakan login '
+            + 'ulang dulu ya, lalu tanyakan lagi ke aku.'
           : 'Mohon maaf, Bapak/Ibu, sambungan ke server terputus. '
             + 'Silakan tekan Coba lagi ya, atau periksa langsung lewat menu terkait.';
       const baris = monaBalonV319('mona', monaTeksSapaanV335(sebab), { notifikasi: true });

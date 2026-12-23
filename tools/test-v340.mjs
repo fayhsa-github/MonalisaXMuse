@@ -24,7 +24,7 @@ for (const p of ['public/app.js', 'server.js', 'lib/chatbot-mona-v319.js']) {
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.40 satu sumber',
-  app.includes("const APP_VERSION = 'v3.41';")
+  app.includes("const APP_VERSION = 'v3.42';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.40 sesudah v3.39 + aturan hidup',
   arsip.indexOf('## Definisi v3.40') > arsip.indexOf('## Definisi v3.39')
@@ -247,11 +247,11 @@ try {
     'klien Budi Samaran340 kapan berakhirnya ?']) {
     x = await tanya(q);
     const j = x.body.jawaban || '';
-    // Nama yang juga awalan nama mirip lain = ambigu,
-    // diminta memilih, bukan generik 30 hari.
-    cek(`"${q}" ambigu diminta memilih, bukan generik 30 hari`,
-      x.body.lingkup === 'klien-spesifik' && x.body.ambigu === true
-      && !j.includes('30 hari') && j.includes('Budi Samaran340 Wijaya'),
+    // v3.42 — nama persis utuh menang atas nama mirip yang
+    // lebih panjang: dijawab langsung, bukan generik 30 hari.
+    cek(`"${q}" nama persis dijawab langsung, bukan generik 30 hari`,
+      x.body.lingkup === 'klien-spesifik' && !x.body.ambigu
+      && !j.includes('30 hari') && j.includes('17 April ' + thnDepan),
       JSON.stringify(x.body).slice(0, 400));
   }
   x = await tanya('klien Budi Samaran340 Wijaya kapan berakhirnya ?');
@@ -271,13 +271,13 @@ try {
   cek('tidak ditemukan: jujur menyebut nama dicari, bukan generik',
     x.body.lingkup === 'klien-spesifik'
     && (x.body.jawaban || '').includes('"Tidakada Samaran340"')
-    && (x.body.jawaban || '').includes('tidak saya temukan')
+    && (x.body.jawaban || '').includes('tidak aku temukan')
     && !(x.body.jawaban || '').includes('30 hari'),
     JSON.stringify(x.body).slice(0, 400));
   x = await tanya('klien MilikLain Samaran340 kapan berakhirnya ?');
   cek('klien PK lain tidak bocor: tidak ditemukan di hak akses',
     x.body.lingkup === 'klien-spesifik'
-    && (x.body.jawaban || '').includes('tidak saya temukan')
+    && (x.body.jawaban || '').includes('tidak aku temukan')
     && !(x.body.jawaban || '').includes('5 Mei'),
     JSON.stringify(x.body).slice(0, 400));
   x = await tanya('cuaca besok bagaimana?');

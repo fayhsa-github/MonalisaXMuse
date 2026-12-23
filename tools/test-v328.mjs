@@ -21,7 +21,7 @@ console.log('== Sintaks + versi + definisi ==');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' }); cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
 cek('APP_VERSION v3.29 satu sumber',
-  app.includes("const APP_VERSION = 'v3.41';")
+  app.includes("const APP_VERSION = 'v3.42';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.28 sesudah v3.27 + aturan hidup menu cepat Mona',
   arsip.indexOf('## Definisi v3.28') > arsip.indexOf('## Definisi v3.27')

@@ -10935,3 +10935,59 @@ tidak untuk sapaan awal/teaser/penenang/mengetik.
 Reduced-motion: tanpa animasi tanda, gulir langsung.
 Desktop/HP/tablet terang/gelap token tema.
 Test tools/test-v341.mjs. APP_VERSION v3.41.
+
+## Definisi v3.42 — Mona nama klien disebut langsung dijawab
+
+Fayhsa 24 Des 2026 02:54 WIB menilai percakapan Mona:
+"kamu tau <nama> bin <nama> gak ?" dijawab ayun generik
+luar Monalisa; "cek klien <nama> bin <nama> dong" dijawab
+tanya balik menu 1-7. Sebab: pola nama v3.40 mensyaratkan
+kata berakhir/status/PK dan batas akhir nama tidak memuat
+partikel dong/gak, jadi nama ber-bin tanpa kata data lolos
+ke ayun/data-ambigu. Perbaikan: menyebut nama klien saja
+sudah spesifik (bin/binti, si X, kamu tau/kenal X gak, cek/
+lihat/info klien X dong, X itu siapa, klien X), klasifikasi
+spesifik sebelum panduan/bantuan/data-ambigu/ayun, dijawab
+data klien itu sesuai hak akses ringkas detail (nama,
+status Aktif/Belum Aktif/Berakhir, kedudukan/program, PK
+penanggung jawab, tanggal berakhir persis, wajib lapor
+berikutnya, Litmas berjalan bila ada). Pencocokan nama
+server longgar cerdas di dalam scope hak akses (PK caseload
+sendiri): urutan kata bebas, bin/binti opsional di
+pertanyaan maupun data, singkatan/awalan kata dan inisial
+dikenali, semua kata yang disebut harus cocok, skor
+terbaik saja — ambigu nama mirip diminta memilih
+nama-namanya, tidak ditemukan jujur menyebut nama dicari
++ saran periksa ejaan, tidak bocor caseload lain. Tanya
+balik menu hanya bila benar-benar tidak ada nama/rentang/
+topik; penilaian/keputusan hukum tetap bukan urusan Mona.
+Tambahan Fayhsa 02:55 WIB: terkait data boleh lama asal
+akhirnya ada jawaban detail, jangan menyerah/timeout
+generik — penenang sopan agak gaul akrab berganti-ganti
+("Sebentar ya, lagi aku cek datanya…", "Ditunggu bentar,
+lagi aku tarik datanya") berkala selama menunggu, batas
+tunggu browser diperpanjang 90 detik menjadi 6 menit
+(batas model menyusun kalimat 45 menjadi 120 detik),
+gagal pun dijawab jujur sebabnya + tombol Coba lagi
+mengulang pertanyaan yang sama persis. Mona pakai
+kamu/aku: kata ganti Mona aku, pengguna kamu, tetap
+sopan akrab agak gaul; sapaan Bapak/Ibu/nama di awal
+boleh tetap, sesudahnya kamu/aku, saya/Bapak/Ibu
+berulang disapu dari jawaban/penenang/panduan/sapaan
+awal/prompt (satu transformasi terapkanSapaan, nama menu
+Tugas Saya/Profil Saya/Masukan Saya utuh).
+Contoh Fayhsa 02:58 WIB: "halo mona sayang" memunculkan
+penenang cek data lalu sapaan mengulang nama/jabatan tiap
+kalimat — diperbaiki: sapaan/obrolan ringan tidak
+memunculkan penenang (penenang hanya pertanyaan data),
+aku/kamu konsisten tanpa saya, sapaan cukup sekali hangat
+akrab. Kata Fayhsa 03:00 WIB "masukkan data biar Mona
+terlatih": bekal contoh percakapan + panduan tanya-jawab
+Monalisa (few-shot sapaan, cek klien bernama, rentang
+berakhir, wajib lapor, tenggat, di luar topik diayun,
+sanjungan, batasan) ditambah ke arahan/prompt Mona,
+contoh nama karangan tanpa data klien asli. Ini bekal
+contoh di arahan, BUKAN latih ulang model — model lokal
+tetap Qwen3-8B yang sama, fakta tetap dari server.
+Test tools/test-v342.mjs (nama karangan ber-bin/binti).
+APP_VERSION v3.42.

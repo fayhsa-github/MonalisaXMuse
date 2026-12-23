@@ -24149,21 +24149,57 @@ function faktaMonaV319(user, lingkup, opsiFakta) {
   return { fakta: jawaban, jawaban };
 }
 function kandidatNamaMonaV319(user, pesan) {
-  const kataPesan = new Set(String(pesan || '').toLowerCase().match(/[a-z0-9]+/g) || []);
-  if (!kataPesan.size) return [];
+  // v3.42 — pencocokan nama longgar cerdas, tetap hanya di
+  // dalam scope hak akses pengguna (PK caseload sendiri):
+  // urutan kata bebas, bin/binti opsional di pertanyaan
+  // maupun data, singkatan/awalan kata ("muh" -> Muhammad)
+  // dan inisial satu huruf dikenali. Semua kata nama yang
+  // disebut harus cocok; skor terbaik saja yang dikembalikan
+  // (lebih dari satu = ambigu diminta memilih, tidak ditebak).
+  const tanpaBin = (kata) => kata.filter(k => k !== 'bin' && k !== 'binti' && k !== 'bt');
+  const namaDicari = chatbotMonaV319.namaDicariMonaV340(pesan);
+  const kataCari = tanpaBin(String(namaDicari || pesan || '').toLowerCase()
+    .match(/[a-z0-9]+/g) || []);
+  if (!kataCari.length) return [];
+  const cocokKata = (cari, nama) => {
+    if (cari === nama) return 3;
+    if (cari.length === 1 && nama.startsWith(cari)) return 1;
+    if (cari.length >= 2 && nama.startsWith(cari)) return 2;
+    if (nama.length >= 2 && cari.startsWith(nama)) return 2;
+    return 0;
+  };
   const s = klienAksesScope(user);
   const rows = db.prepare(`SELECT k.id, k.nama, k.no_registrasi, k.kategori, k.tgl_akhir, k.pk_id
     FROM klien k WHERE ${s.where}`).all(...s.params);
   const dinilai = [];
   for (const r of rows) {
-    const kataNama = String(r.nama || '').toLowerCase().match(/[a-z0-9]+/g) || [];
-    const cocok = kataNama.filter(k => kataPesan.has(k));
-    // v3.30 — satu kata bersama (termasuk kata berangka) tidak
-    // cukup bila nama punya kata lain yang tidak disebut:
-    // mencegah klien caseload sendiri menjawab pertanyaan
-    // tentang klien PK lain yang namanya mirip sebagian.
-    if (cocok.length >= 2 || (cocok.length >= 1 && cocok.length === kataNama.length)) {
-      dinilai.push({ ...r, skor: cocok.length });
+    const kataNama = tanpaBin(String(r.nama || '').toLowerCase()
+      .match(/[a-z0-9]+/g) || []);
+    if (!kataNama.length) continue;
+    if (namaDicari) {
+      let skor = 0;
+      let semuaCocok = true;
+      for (const cari of kataCari) {
+        const terbaik = Math.max(0, ...kataNama.map(n => cocokKata(cari, n)));
+        if (!terbaik) { semuaCocok = false; break; }
+        skor += terbaik;
+      }
+      if (!semuaCocok) continue;
+      // Nama data yang seluruh katanya disebut menang atas
+      // nama yang hanya sebagian katanya disebut.
+      const tercakup = kataNama.filter(n =>
+        kataCari.some(c => cocokKata(c, n) > 0)).length;
+      if (tercakup === kataNama.length) skor += 2;
+      dinilai.push({ ...r, skor });
+    } else {
+      const kataPesan = new Set(kataCari);
+      const cocok = kataNama.filter(k => kataPesan.has(k));
+      // v3.30 — satu kata bersama tidak cukup bila nama punya
+      // kata lain yang tidak disebut: mencegah klien caseload
+      // sendiri menjawab pertanyaan klien PK lain mirip.
+      if (cocok.length >= 2 || (cocok.length >= 1 && cocok.length === kataNama.length)) {
+        dinilai.push({ ...r, skor: cocok.length * 3 });
+      }
     }
   }
   if (!dinilai.length) return [];
@@ -24366,10 +24402,11 @@ app.post('/api/chatbot-mona', requireAuth, async (req, res) => {
       ok: true, tersedia: true, lingkup,
       jawaban: 'Mohon maaf, Bapak/Ibu, klien bernama '
         + (namaDicari ? '"' + namaDicari + '" ' : 'itu ')
-        + 'tidak saya temukan untuk hak akses Bapak/Ibu, jadi tanggal '
-        + 'berakhirnya belum bisa saya sampaikan. Silakan sebutkan nama '
-        + 'lengkap kliennya persis seperti di menu Daftar Klien ya, atau '
-        + 'periksa langsung lewat pencarian di menu Daftar Klien.',
+        + 'tidak saya temukan untuk hak akses Bapak/Ibu, jadi '
+        + 'datanya belum bisa saya sampaikan. Coba periksa lagi ejaan '
+        + 'namanya ya, Bapak/Ibu, atau sebutkan nama lengkap kliennya '
+        + 'persis seperti di menu Daftar Klien, atau periksa langsung '
+        + 'lewat pencarian di menu Daftar Klien.',
     });
   }
   const k = konfigurasiAiV310();
@@ -24469,7 +24506,7 @@ app.post('/api/chatbot-mona', requireAuth, async (req, res) => {
     const sapaan = chatbotMonaV319.sapaanMonaV335(req.user);
     const hasil = await aiLokalV310.tanyaPesanAiLokalV319(
       chatbotMonaV319.bangunPesanMonaV319(pesan, hasilFakta.fakta, sapaan),
-      { batasMs: 45000, signal: pengendaliBatal.signal });
+      { batasMs: 120000, signal: pengendaliBatal.signal });
     if (chatbotMonaV319.hasilMonaSahV319(hasil.hasil, hasilFakta.fakta, pesan)) {
       catatMona('BERHASIL', hasil.durasi_ms);
       if (!res.writableEnded && !res.destroyed) {
