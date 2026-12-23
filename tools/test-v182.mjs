@@ -217,9 +217,13 @@ try {
     && det.no_registrasi === '0182/DW/XII/2026' && !det.no_register_lama
     && det.status === 'Litmas' && det.jenis_program === 'PB' && !det.pk_id,
     JSON.stringify({ n: det.nama, r: det.no_registrasi, s: det.status, p: det.jenis_program, pk: det.pk_id }));
+  // Nomor HP dikanoniskan server ke 62xxxxxxxxxx saat simpan (aturan format
+  // nomor sesudah v1.82): nomor baru aktif bentuk kanonis, nomor lama masuk
+  // riwayat tidak aktif apa adanya dari data awal.
   cek('nomor HP lama masuk riwayat, nomor baru aktif',
-    (det.riwayat_no_hp || []).some(x => x.no_hp === '08120000182')
-    && det.no_hp === '08129999182', JSON.stringify(det.riwayat_no_hp));
+    (det.riwayat_no_hp || []).some(x => x.no_hp === '08120000182' && !x.aktif)
+    && (det.riwayat_no_hp || []).some(x => x.no_hp === '628129999182' && x.aktif)
+    && det.no_hp === '628129999182', JSON.stringify(det.riwayat_no_hp));
 
   // --- Gerbang peran: Kepala/Kasi/Kasubsi lain/PK biasa 403 ---
   for (const [nama, u] of [['Kepala', kepala], ['Kasi', kasi], ['Kasubsi Bimkemas', kasubsiBim], ['PK biasa', fay]]) {
