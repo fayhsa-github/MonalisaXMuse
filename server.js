@@ -9711,29 +9711,73 @@ function pastikanTabelSlideLoginV322() {
     dibuat_pada TEXT DEFAULT (datetime('now','localtime')),
     diubah_pada TEXT
   )`);
+  // v3.26 — status pengambilan preview dicatat jujur di kartu
+  // Admin (alasan gagal singkat + kapan terakhir dicoba).
+  const kolomSlide = db.prepare(
+    'PRAGMA table_info(slide_login_manual)').all().map(k => k.name);
+  if (!kolomSlide.includes('preview_alasan'))
+    db.exec('ALTER TABLE slide_login_manual ADD COLUMN preview_alasan TEXT');
+  if (!kolomSlide.includes('preview_dicoba_pada'))
+    db.exec('ALTER TABLE slide_login_manual ADD COLUMN preview_dicoba_pada TEXT');
   tabelSlideLoginSiapV322 = true;
 }
 function daftarSlideLoginV322() {
   pastikanTabelSlideLoginV322();
   return db.prepare(`SELECT s.id, s.judul, s.tautan, s.tanggal,
-      s.aktif, s.urutan, s.dibuat_pada, u.nama AS dibuat_oleh_nama
+      s.aktif, s.urutan, s.dibuat_pada, s.preview_alasan,
+      s.preview_dicoba_pada, u.nama AS dibuat_oleh_nama
     FROM slide_login_manual s LEFT JOIN users u ON u.id = s.dibuat_oleh
     ORDER BY s.urutan ASC, s.id ASC`).all()
-    .map(s => ({ ...s, aktif: s.aktif ? 1 : 0,
-      // v3.24 — preview gambar lokal sudah tersimpan atau belum
-      gambar_ada: previewSlideV324.previewAdaV324(__dirname, s.id) ? 1 : 0 }));
+    .map(s => {
+      // v3.26 — status preview jujur: ada/belum, sumbernya
+      // (manual mengalahkan unduhan mengalahkan berkas lama),
+      // alasan gagal terakhir bila belum ada.
+      const st = previewSlideV324.statusPreviewV326(__dirname, s.id);
+      return { ...s, aktif: s.aktif ? 1 : 0,
+        gambar_ada: st.ada ? 1 : 0,
+        preview_sumber: st.sumber,
+        preview_ada_manual: st.ada_manual ? 1 : 0,
+        preview_versi: st.versi };
+    });
 }
-// v3.24 — unduh preview slide lama yang belum punya gambar,
-// sekali jalan di latar (tidak menahan respons/login); gagal
-// dicoba lagi paling cepat sejam kemudian per slide.
+// v3.26 — slide tanpa berkas unduhan dicoba SEGERA (server
+// start, halaman Admin dibuka, carousel login dimuat), bukan
+// menunggu sejam seperti v3.24. Yang berjalan tidak didobel;
+// jeda antar percobaan latar hanya 30 detik supaya muat ulang
+// beruntun tidak menghajar Instagram. Tombol "Ambil ulang
+// preview" Admin memaksa tanpa jeda. Hasil dicatat jujur:
+// berhasil = alasan dibersihkan, gagal = alasan singkat +
+// waktu coba tampil di kartu Admin. Berkas manual/lama yang
+// sudah ada tidak pernah ditimpa unduhan.
 const percobaanPreviewV324 = new Map();
+const previewBerjalanV326 = new Set();
+async function cobaPreviewSlideV326(slide, paksa) {
+  if (!slide || previewBerjalanV326.has(slide.id))
+    return { ok: false, alasan: 'pengambilan preview sedang berjalan' };
+  previewBerjalanV326.add(slide.id);
+  percobaanPreviewV324.set(slide.id, Date.now());
+  try {
+    const hasil = await previewSlideV324.unduhPreviewSlideV326(
+      __dirname, slide, { paksa: !!paksa });
+    pastikanTabelSlideLoginV322();
+    db.prepare(`UPDATE slide_login_manual
+      SET preview_alasan = ?, preview_dicoba_pada = datetime('now','localtime')
+      WHERE id = ?`).run(hasil.ok ? null : hasil.alasan, slide.id);
+    return hasil;
+  } catch (e) {
+    return { ok: false, alasan: 'preview belum berhasil diambil' };
+  } finally {
+    previewBerjalanV326.delete(slide.id);
+  }
+}
 function jadwalkanPreviewSlideV324(daftar) {
   for (const s of daftar || []) {
-    if (!s || previewSlideV324.previewAdaV324(__dirname, s.id)) continue;
+    if (!s) continue;
+    const st = previewSlideV324.statusPreviewV326(__dirname, s.id);
+    if (st.ada_unduhan) continue;
     const terakhir = percobaanPreviewV324.get(s.id) || 0;
-    if (Date.now() - terakhir < 60 * 60 * 1000) continue;
-    percobaanPreviewV324.set(s.id, Date.now());
-    previewSlideV324.unduhPreviewSlideV324(__dirname, s).catch(() => {});
+    if (Date.now() - terakhir < 30 * 1000) continue;
+    cobaPreviewSlideV326(s, false).catch(() => {});
   }
 }
 function slideManualPublikV322() {
@@ -9777,11 +9821,13 @@ function kirimPreviewSlideV324(req, res, hanyaAktif) {
   if (!baris || (hanyaAktif && !baris.aktif)) {
     return res.status(404).json({ error: 'Gambar tidak ditemukan.' });
   }
-  const berkas = previewSlideV324.berkasPreviewV324(__dirname, baris.id);
-  if (!berkas || !previewSlideV324.previewAdaV324(__dirname, baris.id)) {
+  // v3.26 — berkas efektif: manual > unduhan > berkas lama.
+  const st = previewSlideV324.statusPreviewV326(__dirname, baris.id);
+  if (!st.ada || !st.berkas) {
     return res.status(404).json({ error: 'Gambar tidak ditemukan.' });
   }
-  res.set('Cache-Control', 'public, max-age=86400');
+  const berkas = st.berkas;
+  res.set('Cache-Control', 'public, max-age=60');
   res.type('jpg');
   return res.sendFile(berkas);
 }
@@ -9805,10 +9851,11 @@ app.post('/api/admin-slide-login', requireAuth, async (req, res) => {
     .run(hasil.slide.judul, hasil.slide.tautan, hasil.slide.tanggal,
       Number(maks) + 1, sid(req.user.id));
   const id = Number(info.lastInsertRowid);
-  // v3.24 — ambil preview gambarnya sekalian (batas waktu di
-  // lib); gagal tidak menggagalkan slide, cadangan lokal tampil.
-  await previewSlideV324.unduhPreviewSlideV324(__dirname,
-    { id, tautan: hasil.slide.tautan }).catch(() => false);
+  // v3.24/v3.26 — ambil preview gambarnya sekalian (halaman
+  // utama lalu embed publik); gagal tidak menggagalkan slide,
+  // alasannya tercatat di kartu Admin + tombol ambil ulang /
+  // unggah manual tersedia.
+  await cobaPreviewSlideV326({ id, tautan: hasil.slide.tautan }, true);
   logAkt(null, req.user.id, 'Slide login Instagram ditambah',
     'Slide login Instagram #' + id + ' ditambah oleh Admin TU (judul/tautan tidak dicatat di audit).');
   res.json({ ok: true, id, slide: daftarSlideLoginV322() });
@@ -9853,6 +9900,76 @@ app.post('/api/admin-slide-login/:id/geser', requireAuth, (req, res) => {
     + daftar[i].id + ' digeser ' + arah + '; judul/tautan tidak dicatat di audit).');
   res.json({ ok: true, id: daftar[i].id, slide: daftarSlideLoginV322() });
 });
+// v3.26 — tombol "Ambil ulang preview" khusus Admin TU:
+// memaksa unduh og:image sekarang (tanpa jeda latar), hasil
+// + alasan jujur kembali ke kartu Admin. Unggahan manual yang
+// ada tetap yang tampil (mengalahkan unduhan).
+app.post('/api/admin-slide-login/:id/ambil-preview', requireAuth, async (req, res) => {
+  if (!gerbangSlideLoginAdminTuV322(req, res)) return;
+  pastikanTabelSlideLoginV322();
+  const baris = db.prepare('SELECT id, tautan FROM slide_login_manual WHERE id = ?')
+    .get(req.params.id);
+  if (!baris) return res.status(404).json({ error: 'Slide tidak ditemukan.' });
+  const hasil = await cobaPreviewSlideV326(baris, true);
+  logAkt(null, req.user.id, 'Preview slide login diambil ulang',
+    'Preview slide login Instagram #' + baris.id + ' diambil ulang oleh Admin TU: '
+    + (hasil.ok ? 'berhasil' : 'belum berhasil') + ' (tautan tidak dicatat di audit).');
+  res.json({ ok: true, berhasil: !!hasil.ok,
+    alasan: hasil.ok ? null : hasil.alasan, slide: daftarSlideLoginV322() });
+});
+// v3.26 — pintu cadangan pasti: unggah gambar preview manual
+// per slide (JPG/PNG/WebP maks 5 MB, dikecilkan maks 720px
+// JPEG lokal), mengalahkan hasil unduhan; bisa diganti/dihapus.
+const uploadPreviewManualV326 = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const ok = ['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype);
+    cb(ok ? null : new Error('jenis file tidak didukung'), ok);
+  },
+});
+app.post('/api/admin-slide-login/:id/gambar-manual', requireAuth, (req, res) => {
+  if (!gerbangSlideLoginAdminTuV322(req, res)) return;
+  uploadPreviewManualV326.single('file')(req, res, async (err) => {
+    if (err || !req.file) {
+      return res.status(400).json({
+        error: 'Pilih berkas gambar JPG/PNG/WebP (maks 5 MB) untuk preview manual.' });
+    }
+    if (!gambarBufferSahV293(req.file)) {
+      return res.status(400).json({
+        error: 'Berkas itu bukan gambar JPG/PNG/WebP yang sah.' });
+    }
+    pastikanTabelSlideLoginV322();
+    const baris = db.prepare('SELECT id FROM slide_login_manual WHERE id = ?')
+      .get(req.params.id);
+    if (!baris) return res.status(404).json({ error: 'Slide tidak ditemukan.' });
+    try {
+      await previewSlideV324.simpanPreviewManualV326(
+        __dirname, baris.id, req.file.buffer);
+    } catch (e) {
+      return res.status(400).json({
+        error: 'Gambar preview manual tidak bisa diproses.' });
+    }
+    db.prepare(`UPDATE slide_login_manual SET preview_alasan = NULL,
+      diubah_pada = datetime('now','localtime') WHERE id = ?`).run(baris.id);
+    logAkt(null, req.user.id, 'Preview manual slide login diunggah',
+      'Gambar preview manual slide login Instagram #' + baris.id
+      + ' diunggah Admin TU (nama berkas tidak dicatat di audit).');
+    res.json({ ok: true, id: baris.id, slide: daftarSlideLoginV322() });
+  });
+});
+app.delete('/api/admin-slide-login/:id/gambar-manual', requireAuth, (req, res) => {
+  if (!gerbangSlideLoginAdminTuV322(req, res)) return;
+  pastikanTabelSlideLoginV322();
+  const baris = db.prepare('SELECT id FROM slide_login_manual WHERE id = ?')
+    .get(req.params.id);
+  if (!baris) return res.status(404).json({ error: 'Slide tidak ditemukan.' });
+  previewSlideV324.hapusPreviewManualV326(__dirname, baris.id);
+  logAkt(null, req.user.id, 'Preview manual slide login dihapus',
+    'Gambar preview manual slide login Instagram #' + baris.id
+    + ' dihapus Admin TU; preview kembali ke hasil unduhan bila ada.');
+  res.json({ ok: true, id: baris.id, slide: daftarSlideLoginV322() });
+});
 app.delete('/api/admin-slide-login/:id', requireAuth, (req, res) => {
   if (!gerbangSlideLoginAdminTuV322(req, res)) return;
   pastikanTabelSlideLoginV322();
@@ -9861,7 +9978,7 @@ app.delete('/api/admin-slide-login/:id', requireAuth, (req, res) => {
   if (!Number(info.changes)) {
     return res.status(404).json({ error: 'Slide tidak ditemukan.' });
   }
-  previewSlideV324.hapusPreviewV324(__dirname, req.params.id);
+  previewSlideV324.hapusSemuaPreviewV326(__dirname, req.params.id);
   logAkt(null, req.user.id, 'Slide login Instagram dihapus',
     'Slide login Instagram #' + req.params.id
     + ' dihapus oleh Admin TU (judul/tautan tidak dicatat di audit).');
@@ -29294,6 +29411,10 @@ try {
     (pesan) => console.log(pesan));
 } catch (e) { console.log('Berita login v3.20: penjadwal dilewati.'); }
 const serverHttpV211 = app.listen(PORT, () => {
+  // v3.26 — slide login lama tanpa berkas unduhan dicoba
+  // segera saat server start di latar (tidak menahan login).
+  try { jadwalkanPreviewSlideV324(daftarSlideLoginV322()); }
+  catch (e) { console.log('Preview slide login v3.26: penjadwalan start dilewati.'); }
   console.log(`MONALISA ${versiAplikasiDiDiskV211() || ''} berjalan di http://localhost:${PORT} — login awal: admin / admin123 (wajib ganti password)`);
   if (MODE_SIMULASI) console.log(LABEL_MODE_SIMULASI + ' (MONALISA_MODE_SIMULASI=1)');
   // Khusus uji otomatis (NODE_ENV=test): jalankan sapu deadline sekali

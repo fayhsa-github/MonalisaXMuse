@@ -31,7 +31,7 @@ for (const p of ['public/app.js', 'server.js', 'lib/preview-slide-login-v324.js'
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.24 satu sumber',
-  app.includes("const APP_VERSION = 'v3.25';")
+  app.includes("const APP_VERSION = 'v3.26';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.24 sesudah v3.23 + aturan hidup preview',
   arsip.indexOf('## Definisi v3.24') > arsip.indexOf('## Definisi v3.23')
@@ -75,7 +75,7 @@ const dirUnit = mkdtempSync(path.join(tmpdir(), 'monalisa-v324-unit-'));
   const ok = await prev.unduhPreviewSlideV324(dirUnit,
     { id: 7, tautan: 'https://www.instagram.com/p/ABC123xyz/' },
     { fetchImpl: fetchSamaran });
-  const berkas = prev.berkasPreviewV324(dirUnit, 7);
+  const berkas = prev.statusPreviewV326(dirUnit, 7).berkas; // v3.26 berkas unduhan terpisah
   const meta = ok && existsSync(berkas)
     ? await sharp(readFileSync(berkas)).metadata() : null;
   cek('unduh og:image -> JPEG lokal kecil maks 720px',
@@ -86,9 +86,9 @@ const dirUnit = mkdtempSync(path.join(tmpdir(), 'monalisa-v324-unit-'));
     { id: 8, tautan: 'https://www.instagram.com/p/XYZ789abc/' },
     { fetchImpl: async () => new Response('login dulu', { status: 200 }) });
   cek('tanpa og:image = false jujur, tidak ada berkas karangan',
-    gagalAmbil === false && !prev.previewAdaV324(dirUnit, 8));
-  prev.hapusPreviewV324(dirUnit, 7);
-  cek('hapus preview membersihkan berkas', !prev.previewAdaV324(dirUnit, 7));
+    gagalAmbil === false && !prev.statusPreviewV326(dirUnit, 8).ada);
+  prev.hapusSemuaPreviewV326(dirUnit, 7);
+  cek('hapus preview membersihkan berkas', !prev.statusPreviewV326(dirUnit, 7).ada);
 }
 
 console.log('== UI carousel + Admin (statis) ==');
@@ -107,11 +107,11 @@ cek('CSS gradasi transparan navy + kartu membulat + HP',
   && css.includes('.auth-v8 .carousel-preview-v324{min-height:132px')
   && css.includes('.slide-login-thumb-v324'));
 cek('server: unduh saat tambah + latar slide lama + endpoint gambar',
-  srv.includes('unduhPreviewSlideV324(__dirname,')
+  srv.includes('cobaPreviewSlideV326({ id, tautan: hasil.slide.tautan }, true)')
   && srv.includes('jadwalkanPreviewSlideV324(aktif)')
   && srv.includes("app.get('/api/publik/slide-login/:id/gambar'")
   && srv.includes("app.get('/api/admin-slide-login/:id/gambar'")
-  && srv.includes('hapusPreviewV324(__dirname, req.params.id)')
+  && srv.includes('hapusSemuaPreviewV326(__dirname, req.params.id)')
   && srv.includes("publik.gambar = s.gambar_ada"));
 
 // ---------- sandbox server ----------

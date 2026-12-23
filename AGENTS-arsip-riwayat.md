@@ -10371,3 +10371,31 @@ Kepala tetap melihat status/log (submenu AI/Tampilan
 Login tidak tampil), Mona/AI Sempurnakan/slide v3.24/
 tema-font v3.23 utuh. Test tools/test-v325.mjs.
 APP_VERSION v3.25.
+
+## Definisi v3.26
+
+Preview slide Instagram login sesuai link + cadangan manual
+(Fayhsa 24 Des 2026 00:58 WIB, screenshot postingan "Tolak
+Gratifikasi" bapasjakbar: preview sesuai link). Slide id1
+dibuat sebelum v3.24 live sehingga cache preview kosong di
+kedua PC dan jeda coba-lagi sejam v3.24 menahan pemulihan;
+crop poster dari screenshot Fayhsa ditaruh parent ke
+data/cache-slide-login/slide-1.jpg PC migrasi sebagai
+pemulihan segera (mekanisme berkas lama dihormati, tidak
+ditimpa). v3.26: slide tanpa berkas unduhan dicoba segera
+saat server start/Admin dibuka/carousel dimuat (jeda latar
+30 detik, anti-dobel), header peramban wajar, fallback
+halaman embed publik /p/<kode>/embed/ bila halaman utama
+menolak/tanpa og:image, host ketat anti-SSRF + batas
+ukuran/waktu v3.24 tetap. Kegagalan dicatat jujur
+(preview_alasan/preview_dicoba_pada) dan tampil di kartu
+Admin (status ada/belum + sumber + alasan singkat) dengan
+tombol "Ambil ulang preview" khusus Admin TU memaksa
+sekarang. Pengambilan otomatis dari link jalan utama; pintu cadangan terakhir: unggah gambar preview
+manual per slide JPG/PNG/WebP maks 5 MB dikecilkan maks
+720px JPEG lokal, ganti/hapus, mengalahkan unduhan.
+Berkas cache: slide-<id>-manual.jpg > slide-<id>-unduhan.jpg
+> slide-<id>.jpg lama/efektif; hapus slide membersihkan
+ketiganya. Login ringan, gradasi transparan v3.24, fungsi
+lain tidak berubah. Lib lib/preview-slide-login-v324.js
+diperluas, test tools/test-v326.mjs. APP_VERSION v3.26.

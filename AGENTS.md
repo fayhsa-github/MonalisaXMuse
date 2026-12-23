@@ -1598,6 +1598,33 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   form sekali <1,2 dtk, gedung pan, dan login ringan utuh.
   Tidak ada gambar baru yang perlu ditempatkan terpisah:
   preview lahir di PC dari tautan Admin sendiri.
+- **Preview slide Instagram sesuai link + cadangan manual
+  (v3.26, Fayhsa 24 Des 2026 00:58 WIB menunjukkan
+  postingan "Tolak Gratifikasi" — preview harus sesuai
+  link itu)**: slide lama tanpa berkas unduhan dicoba
+  SEGERA saat server start, halaman Admin dibuka, dan
+  carousel login dimuat (jeda latar hanya 30 detik, tidak
+  didobel), bukan menunggu sejam. Pengambilan diperkuat:
+  header peramban wajar tanpa cookie/login, halaman utama
+  gagal/tanpa og:image = halaman embed publik postingan
+  yang sama (/p/<kode>/embed/, og:image lalu img CDN),
+  host ketat anti-SSRF + batas ukuran/waktu v3.24 tetap.
+  Hasil dicatat jujur (preview_alasan/preview_dicoba_pada):
+  kartu Admin menampilkan status preview ada/belum +
+  sumbernya + alasan gagal singkat, dengan tombol "Ambil
+  ulang preview" khusus Admin TU yang memaksa sekarang.
+  Pengambilan otomatis dari link adalah jalan utama; pintu cadangan terakhir: Admin TU unggah gambar preview
+  manual per slide (JPG/PNG/WebP maks 5 MB, dikecilkan
+  maks 720px JPEG lokal), bisa diganti/dihapus, dan
+  MENGALAHKAN hasil unduhan. Berkas cache tiga varian:
+  slide-<id>-manual.jpg > slide-<id>-unduhan.jpg >
+  slide-<id>.jpg berkas lama/efektif warisan v3.24
+  (termasuk pemulihan yang ditaruh langsung di PC — tidak
+  pernah ditimpa unduhan); hapus slide membersihkan
+  ketiganya, hapus manual kembali ke unduhan/lama.
+  Endpoint publik tetap hanya slide aktif + gambar lokal
+  lazy, gradasi transparan + login ringan v3.24 utuh,
+  kelola khusus Admin TU server-side.
 - **Submenu Admin lima panel (v3.25, Fayhsa 24 Des 2026
   00:44 WIB; menggantikan section bertumpuk v3.13)**:
   halaman Admin (admin-fonnte) ber-submenu persis desktop +

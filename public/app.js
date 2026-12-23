@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.25';
+const APP_VERSION = 'v3.26';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -8120,15 +8120,26 @@ async function afMuatSlideLogin() {
   afTulisRingkas('afRingkasLogin',
     afChipRingkas('Slide login', daftar.filter(x => x.aktif).length + ' slide aktif dari ' + daftar.length, daftar.some(x => x.aktif))
     + afChipRingkas('Carousel', 'kutipan PASTI → slide Instagram → berita', true));
+  // v3.26 — status preview jujur per slide + pintu cadangan:
+  // ambil ulang dari Instagram, atau unggah gambar manual
+  // (mengalahkan unduhan, bisa diganti/dihapus).
+  const labelSumberPreview = { manual: 'unggahan manual', unduhan: 'diambil dari postingan', lokal: 'tersimpan lokal' };
   const baris = daftar.map((s, i) => `
     <div class="list-row slide-login-baris">
-      ${s.gambar_ada ? `<img class="slide-login-thumb-v324" src="/api/admin-slide-login/${s.id}/gambar" alt="" loading="lazy" decoding="async">` : ''}
+      ${s.gambar_ada ? `<img class="slide-login-thumb-v324" src="/api/admin-slide-login/${s.id}/gambar?v=${s.preview_versi || 0}" alt="" loading="lazy" decoding="async">` : ''}
       <div class="grow"><b>${esc(s.judul)}</b>
         <div class="meta">Instagram Bapas Jakarta Barat • ${fmtTgl(s.tanggal)}
           • ${s.aktif ? '<span class="badge">Aktif</span>' : '<span class="badge warn">Nonaktif</span>'}
           ${s.dibuat_oleh_nama ? ' • ditambah ' + esc(s.dibuat_oleh_nama) : ''}
-          • <a href="${esc(s.tautan)}" target="_blank" rel="noopener noreferrer">Lihat postingan</a></div></div>
+          • <a href="${esc(s.tautan)}" target="_blank" rel="noopener noreferrer">Lihat postingan</a></div>
+        <div class="meta">${s.gambar_ada
+          ? 'Preview gambar: <b>ada</b> (' + esc(labelSumberPreview[s.preview_sumber] || 'tersimpan lokal') + ')'
+          : 'Preview gambar: <b>belum ada</b>' + (s.preview_alasan ? ' — ' + esc(s.preview_alasan) : ' — sedang dicoba diambil dari postingan')
+            + '; sementara tampil gambar cadangan di halaman login'}</div></div>
       <div class="btn-row slide-login-aksi">
+        <button class="ghost sm" onclick="afAmbilUlangPreviewSlideLogin(${s.id}, this)">Ambil ulang preview</button>
+        <label class="ghost sm btnlike" style="cursor:pointer">${s.preview_ada_manual ? 'Ganti gambar manual' : 'Unggah gambar manual'}<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="afUnggahPreviewManualSlideLogin(${s.id}, this)"></label>
+        ${s.preview_ada_manual ? `<button class="ghost sm" onclick="afHapusPreviewManualSlideLogin(${s.id})">Hapus gambar manual</button>` : ''}
         <button class="ghost sm" ${i === 0 ? 'disabled' : ''} onclick="afGeserSlideLogin(${s.id},'naik')" aria-label="Naikkan urutan">Naik</button>
         <button class="ghost sm" ${i === daftar.length - 1 ? 'disabled' : ''} onclick="afGeserSlideLogin(${s.id},'turun')" aria-label="Turunkan urutan">Turun</button>
         <button class="ghost sm" onclick="afToggleSlideLogin(${s.id},${s.aktif ? 0 : 1})">${s.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>
@@ -8136,7 +8147,7 @@ async function afMuatSlideLogin() {
       </div>
     </div>`).join('');
   el.innerHTML = `<div class="card anim-in-3"><div class="card-head"><div><h3>Slide Login — Instagram Bapas</h3>
-    <p class="muted" style="margin:0">Tempel tautan postingan Instagram Bapas Jakarta Barat; slide aktif bergantian di halaman login sesudah kutipan PASTI, sebelum berita pemasyarakatan. Di halaman login slide tampil sebagai preview gambar bergradasi transparan; klik preview-nya membuka postingan di tab baru.</p></div>
+    <p class="muted" style="margin:0">Tempel tautan postingan Instagram Bapas Jakarta Barat; slide aktif bergantian di halaman login sesudah kutipan PASTI, sebelum berita pemasyarakatan. Di halaman login slide tampil sebagai preview gambar bergradasi transparan; klik preview-nya membuka postingan di tab baru. Gambar preview diambil otomatis dari link postingannya; unggah gambar manual hanya cadangan terakhir bila pengambilan otomatis belum berhasil.</p></div>
     <div class="btn-row"><span class="badge">${daftar.filter(s => s.aktif).length} slide aktif</span></div></div>
     <div class="admin-grup-label">Tambah slide</div>
     <label>Tautan postingan Instagram</label>
@@ -8181,6 +8192,44 @@ async function afToggleSlideLogin(id, aktif) {
     toast(aktif ? 'Slide diaktifkan di halaman login.' : 'Slide dinonaktifkan dari halaman login.');
     afMuatSlideLogin();
   } catch (e) { toast(e.message, 'err'); }
+}
+async function afAmbilUlangPreviewSlideLogin(id, tombol) {
+  if (tombol) tombol.disabled = true;
+  try {
+    const d = await api('/api/admin-slide-login/' + id + '/ambil-preview', {
+      method: 'POST', body: JSON.stringify({}), timeoutMs: 60000,
+    });
+    toast(d.berhasil
+      ? 'Preview gambar berhasil diambil dari postingan Instagram.'
+      : 'Preview belum berhasil diambil' + (d.alasan ? ' — ' + d.alasan : '')
+        + '. Bisa coba lagi atau unggah gambar manual.', d.berhasil ? undefined : 'err');
+    afMuatSlideLogin();
+  } catch (e) { toast(e.message, 'err'); if (tombol) tombol.disabled = false; }
+}
+async function afUnggahPreviewManualSlideLogin(id, input) {
+  const f = input && input.files && input.files[0];
+  if (!f) return;
+  const fd = new FormData(); fd.append('file', f);
+  try {
+    const r = await fetch('/api/admin-slide-login/' + id + '/gambar-manual',
+      { method: 'POST', body: fd });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Gagal mengunggah gambar preview manual.');
+    toast('Gambar preview manual tersimpan dan tampil di halaman login.');
+    afMuatSlideLogin();
+  } catch (e) { toast(e.message, 'err'); }
+  if (input) input.value = '';
+}
+function afHapusPreviewManualSlideLogin(id) {
+  confirmModal('Hapus gambar preview manual ini?',
+    'Preview slide kembali ke gambar hasil pengambilan dari postingan Instagram bila ada; bila belum ada, halaman login menampilkan gambar cadangan.',
+    'Hapus Gambar Manual', async () => {
+      try {
+        await api('/api/admin-slide-login/' + id + '/gambar-manual', { method: 'DELETE' });
+        toast('Gambar preview manual dihapus.');
+        afMuatSlideLogin();
+      } catch (e) { toast(e.message, 'err'); }
+    });
 }
 function afHapusSlideLogin(id) {
   confirmModal('Hapus slide Instagram ini?',
