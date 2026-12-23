@@ -1316,7 +1316,15 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   untuk data klien asli; berbayar tidak dipakai pengembangan
   tetapi data tetap keluar kantor); tanpa key pilihan Google
   ditolak jujur, key dihapus saat Google = kembali lokal.
-  Model Gemini bawaan gemini-2.5-flash bisa diganti Admin.
+  Model Gemini bawaan gemini-3.8-flash bisa diganti Admin
+  (v3.14, laporan Fayhsa 23 Des 2026 19:32 WIB "HTTP 502
+  pilihan ai google": bawaan lama gemini-2.5-flash pensiun
+  1 Des 2026, proyek/key baru ditolak 404; nama model
+  pensiun yang tersimpan dinormalkan otomatis ke
+  penggantinya). Gagal Google dibedakan kelasnya
+  (kuota/model tidak tersedia/key ditolak/belum diizinkan/
+  permintaan ditolak) di pesan pengguna + ai_log
+  (GAGAL_GOOGLE_*), tanpa membocorkan key/isi respons.
   Prompt terkunci + pemeriksa frasa + hasil berdampingan
   sama untuk kedua penyedia; ai_log mencatat penyedia tanpa
   isi; gagal kuota/key/jaringan dijawab jujur tanpa key.

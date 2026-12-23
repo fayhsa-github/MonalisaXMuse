@@ -9908,3 +9908,34 @@ tampilan: fungsi, hak akses (Kepala melihat status/log,
 kelola hanya Admin TU), endpoint, token/API key tetap
 tersamar, peringatan + konfirmasi Google API v3.12 utuh,
 menu lain/sidebar/login tidak berubah.
+
+## Definisi v3.14
+
+Perbaikan kegagalan pilihan AI Google atas laporan Fayhsa
+23 Des 2026 19:32 WIB ("HTTP 502 pilihan ai google").
+Diagnosis baca-saja di PC: pengaturan Google tersimpan
+(penyedia google, model gemini-2.5-flash, API key format
+baru AQ. 53 karakter tersamar) dan ai_log mencatat empat
+kegagalan Google 19:31-19:32 WIB berdurasi 82-183 ms
+(penolakan cepat dari Google, bukan jaringan — PC terbukti
+tembus ke generativelanguage.googleapis.com). Akar masalah:
+model bawaan v3.12 gemini-2.5-flash sudah pensiun
+1 Des 2026; proyek/key baru ditolak 404 "no longer
+available to new users", dan kode lama menggabungkan
+400/401/403/404 jadi satu pesan "API key/model ditolak"
+serta ai_log hanya mencatat GAGAL sehingga kelasnya tidak
+terbaca. Perbaikan: model bawaan gemini-3.8-flash (kelas
+Flash yang masih hidup, ada tingkat gratisnya), nama model
+pensiun tersimpan (gemini-2.5-flash/pro) dinormalkan
+otomatis ke penggantinya di konfigurasi efektif + tampilan
+Admin sehingga database live sembuh tanpa Admin mengubah
+apa pun, batas keluaran dilegakan (token berpikir Gemini
+3.x ikut terhitung), kelas gagal Google dibedakan dari
+status HTTP + kode alasan whitelist (kuota 429, model 404,
+key 401/API_KEY_INVALID, izin 403, permintaan 400) dengan
+pesan jujur per kelas untuk PK dan status ai_log
+GAGAL_GOOGLE_KUOTA/MODEL/KEY/IZIN/PERMINTAAN, log server
+hanya kelas+status+alasan+model tanpa key/isi respons.
+Prompt terkunci, pemeriksa frasa, hasil berdampingan,
+khusus PK, bawaan tetap AI Lokal, chatbot Mona tetap lokal
+dan belum dibangun.

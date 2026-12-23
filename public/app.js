@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.13';
+const APP_VERSION = 'v3.14';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -8061,7 +8061,7 @@ async function afMuatAi() {
     <dl class="kv">
       <dt>Penyedia terpilih</dt><dd>${esc(penyediaLabel)}</dd>
       <dt>AI Lokal</dt><dd>${esc(keadaanLabel)}${lokal.antrean ? ' • antrean ' + esc(String(lokal.antrean)) : ''}</dd>
-      <dt>Google API</dt><dd>${gkey.terpasang ? `API key terpasang <b>${esc(gkey.tersamar || '••••')}</b>` : 'API key belum diisi'} • model ${esc(google.model || 'gemini-2.5-flash')}</dd>
+      <dt>Google API</dt><dd>${gkey.terpasang ? `API key terpasang <b>${esc(gkey.tersamar || '••••')}</b>` : 'API key belum diisi'} • model ${esc(google.model || 'gemini-3.8-flash')}</dd>
       <dt>Saklar fitur</dt><dd>${a.saklar_aktif ? 'Hidup' : 'Mati'}</dd>
       <dt>Batas panjang isian</dt><dd>${esc(String(a.batas_karakter || ''))} karakter</dd>
     </dl>
@@ -8075,7 +8075,8 @@ async function afMuatAi() {
       <input id="afAiGoogleKey" type="password" autocomplete="off" placeholder="${gkey.terpasang ? 'Kosongkan bila tidak diganti' : 'Tempelkan API key dari Google AI Studio di sini'}">
       <p class="hint">API key dimasukkan Admin TU sendiri, tersimpan di server, dan tidak ditampilkan utuh lagi. Jaga cadangan data sebagaimana menjaga kata sandi.</p>
       <label>Model Gemini</label>
-      <input id="afAiGoogleModel" value="${esc(google.model || 'gemini-2.5-flash')}" placeholder="gemini-2.5-flash">
+      <input id="afAiGoogleModel" value="${esc(google.model || 'gemini-3.8-flash')}" placeholder="gemini-3.8-flash">
+      <p class="hint">Bawaan gemini-3.8-flash. Model lama gemini-2.5-flash sudah pensiun dan ditolak Google untuk akun baru — nama lama yang tersimpan otomatis diganti bawaan ini.</p>
       <label><input type="checkbox" id="afAiKonfirmasiGoogle"> Saya sadar kalimat draft PK akan dikirim ke server Google dan setuju mengaktifkan Google API.</label>
       ${gkey.terpasang ? '<div class="btn-row"><button class="ghost" onclick="afHapusGoogleKey()">Hapus API key Google</button></div>' : ''}
     </div>

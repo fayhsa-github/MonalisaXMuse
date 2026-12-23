@@ -22901,8 +22901,11 @@ function konfigurasiAiV310() {
   // v3.12 — bawaan lokal; nilai lain/tidak dikenal = lokal.
   const penyedia = pengaturanNilai('ai_penyedia') === 'google' ? 'google' : 'lokal';
   const googleApiKey = pengaturanNilai('ai_google_api_key') || '';
-  const googleModel = (pengaturanNilai('ai_google_model') || '').trim()
-    || aiGoogleV312.MODEL_BAWAAN_GOOGLE_V312;
+  // v3.14 — nama model pensiun tersimpan (gemini-2.5-flash)
+  // dinormalkan ke penggantinya; yang tampil di Admin dan
+  // yang dipakai selalu model efektif.
+  const googleModel = aiGoogleV312.normalkanModelGoogleV314(
+    pengaturanNilai('ai_google_model'));
   return { saklarAktif, batasKarakter: batas, penyedia, googleApiKey, googleModel };
 }
 function ringkasanAiV310() {
@@ -22981,7 +22984,22 @@ app.post('/api/ai/sempurnakan', requireAuth, async (req, res) => {
       catatAi('DIBATALKAN', 0, Date.now() - mulai);
       return; // pemanggil sudah pergi, tidak ada yang dijawab
     }
-    catatAi(e && e.kode === 'belum-aktif' ? 'BELUM_AKTIF' : 'GAGAL', 0, Date.now() - mulai);
+    // v3.14 — kelas gagal Google tercatat di ai_log supaya
+    // diagnosis berikutnya tidak menebak dari "GAGAL" saja.
+    const statusGagal = {
+      'belum-aktif': 'BELUM_AKTIF',
+      'google-kuota': 'GAGAL_GOOGLE_KUOTA',
+      'google-model': 'GAGAL_GOOGLE_MODEL',
+      'google-key': 'GAGAL_GOOGLE_KEY',
+      'google-izin': 'GAGAL_GOOGLE_IZIN',
+      'google-permintaan': 'GAGAL_GOOGLE_PERMINTAAN',
+    }[e && e.kode] || 'GAGAL';
+    catatAi(statusGagal, 0, Date.now() - mulai);
+    if (k.penyedia === 'google' && e && e.kode !== 'belum-aktif') {
+      console.log('v3.14 Google API gagal:', e.kode,
+        'http=' + (e.httpStatus || '-'), 'alasan=' + (e.alasan || '-'),
+        'model=' + k.googleModel);
+    }
     if (e && e.kode === 'belum-aktif') {
       return res.status(503).json({
         error: k.penyedia === 'google'
@@ -22998,10 +23016,28 @@ app.post('/api/ai/sempurnakan', requireAuth, async (req, res) => {
         kode: 'google-kuota',
       });
     }
+    if (e && e.kode === 'google-model') {
+      return res.status(502).json({
+        error: 'Model Gemini yang diatur Admin TU tidak tersedia untuk akun Google ini. Tulisan Anda tetap utuh — minta Admin TU mengganti modelnya di pengaturan AI (bawaan sekarang ' + aiGoogleV312.MODEL_BAWAAN_GOOGLE_V312 + '), atau kembali ke AI Lokal.',
+        kode: 'google-model',
+      });
+    }
     if (e && e.kode === 'google-key') {
       return res.status(502).json({
-        error: 'Google API menolak API key/model yang diatur Admin TU. Tulisan Anda tetap utuh — minta Admin TU memeriksanya.',
+        error: 'Google API menolak API key yang diatur Admin TU. Tulisan Anda tetap utuh — minta Admin TU memeriksa API key-nya utuh dari Google AI Studio, atau membuat API key baru di sana.',
         kode: 'google-key',
+      });
+    }
+    if (e && e.kode === 'google-izin') {
+      return res.status(502).json({
+        error: 'Akun/proyek Google belum diizinkan memakai Gemini API. Tulisan Anda tetap utuh — minta Admin TU memeriksa API key dan proyeknya di Google AI Studio, atau kembali ke AI Lokal.',
+        kode: 'google-izin',
+      });
+    }
+    if (e && e.kode === 'google-permintaan') {
+      return res.status(502).json({
+        error: 'Google API menolak permintaan penyempurnaan ini. Tulisan Anda tetap utuh — coba lagi, atau minta Admin TU memeriksa model yang diatur.',
+        kode: 'google-permintaan',
       });
     }
     console.log('v3.10 AI gagal (' + k.penyedia + '):', e && e.message);
