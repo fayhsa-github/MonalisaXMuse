@@ -2,7 +2,7 @@
 // Fayhsa 23 Des 2026 21:58 WIB sesudah v3.14 live): ai_log
 // lima kegagalan GAGAL polos kelas google-gagal. Jalur pindah
 // Interactions API store=false, model bawaan
-// gemini-4-hydrogen, tanpa tools/thinking tinggi/temperature/
+// gemini-4-carbon, tanpa tools/thinking tinggi/temperature/
 // giliran model contoh, retry sekali kegagalan sementara,
 // kelas sibuk/jaringan/kosong dibedakan di pesan + ai_log.
 // Sandbox database kosong + server Google tiruan lokal,
@@ -34,16 +34,16 @@ for (const p of ['public/app.js', 'server.js', 'lib/ai-google-v312.js']) {
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.15 satu sumber',
-  app.includes("const APP_VERSION = 'v3.15';")
+  app.includes("const APP_VERSION = 'v3.17';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.15 sesudah v3.14 + aturan hidup model bawaan',
   arsip.indexOf('## Definisi v3.15') > arsip.indexOf('## Definisi v3.14')
-  && agents.includes('Model Gemini bawaan gemini-4-hydrogen'));
+  && agents.includes('Model Gemini bawaan gemini-4-carbon'));
 
-console.log('== Interactions API + model hydrogen + kelas gagal (statis) ==');
-cek('model bawaan gemini-4-hydrogen (kunci ulang v3.15), bukan 2.5 yang pensiun',
-  libG.includes("MODEL_BAWAAN_GOOGLE_V312 = 'gemini-4-hydrogen'")
-  && app.includes("placeholder=\"gemini-4-hydrogen\"")
+console.log('== Interactions API + model carbon + kelas gagal (statis) ==');
+cek('model bawaan gemini-4-carbon (kunci ulang v3.17), bukan 2.5 yang pensiun',
+  libG.includes("MODEL_BAWAAN_GOOGLE_V312 = 'gemini-4-carbon'")
+  && app.includes("placeholder=\"gemini-4-carbon\"")
   && !app.includes('gemini-2.5-flash\"'));
 cek('nama model pensiun tersimpan dinormalkan otomatis',
   libG.includes('normalkanModelGoogleV314')
@@ -201,24 +201,24 @@ try {
   const teksBiasa = 'klien bilang selama di lapas ikut pembinaan agama dan kerja bakti, siap wajib lapor tiap bulan';
 
   let x = await panggil('/api/admin-ai', { headers: Hadmin });
-  cek('bawaan penyedia lokal + model efektif gemini-4-hydrogen (v3.15)',
+  cek('bawaan penyedia lokal + model efektif gemini-4-carbon (v3.15)',
     x.r.ok && x.body.ai.penyedia === 'lokal'
-    && x.body.ai.google.model === 'gemini-4-hydrogen', x.teks.slice(0, 300));
+    && x.body.ai.google.model === 'gemini-4-carbon', x.teks.slice(0, 300));
 
   // Keadaan live Fayhsa: model tersimpan gemini-3.8-flash.
   x = await panggil('/api/admin-ai/pengaturan', { method: 'PUT', headers: Hadmin,
     body: JSON.stringify({ penyedia: 'google', google_api_key: KEY_UJI,
       google_model: 'gemini-3.8-flash', konfirmasi_google: true }) });
-  cek('model 3.8-flash tersimpan dinormalkan ke hydrogen di respons Admin',
+  cek('model 3.8-flash tersimpan dinormalkan ke carbon di respons Admin',
     x.r.ok && x.body.ai.penyedia === 'google'
-    && x.body.ai.google.model === 'gemini-4-hydrogen'
+    && x.body.ai.google.model === 'gemini-4-carbon'
     && !x.teks.includes(KEY_UJI), x.teks.slice(0, 300));
 
   x = await panggil('/api/ai/sempurnakan', { method: 'POST', headers: Hpk,
     body: JSON.stringify({ teks: teksBiasa, permukaan: 'Uji' }) });
-  cek('PK berhasil; yang dipanggil hydrogen lewat Interactions store=false',
+  cek('PK berhasil; yang dipanggil carbon lewat Interactions store=false',
     x.r.ok && /selama di Lapas/.test(x.body.hasil || '')
-    && stubModel === 'gemini-4-hydrogen' && stubKey === KEY_UJI
+    && stubModel === 'gemini-4-carbon' && stubKey === KEY_UJI
     && stubBadan.store === false && !('tools' in stubBadan)
     && stubBadan.generation_config.thinking_level === 'low'
     && !('temperature' in stubBadan.generation_config)

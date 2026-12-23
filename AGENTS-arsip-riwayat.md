@@ -9975,3 +9975,71 @@ terkunci, pemeriksa frasa, hasil berdampingan, khusus PK,
 bawaan tetap AI Lokal, chatbot Mona tetap lokal dan belum
 dibangun. Uji server Google tiruan lokal, tanpa API key
 asli.
+
+## Definisi v3.16
+
+Model cadangan Google saat model utama sibuk, atas laporan
+Fayhsa 23 Des 2026 22:15 WIB ("Masih sama") sesudah v3.15
+live. Diagnosis baca-saja PC instance migrasi 3002:
+pengaturan Google penyedia google, model tersimpan sudah
+gemini-4-hydrogen (diubah Fayhsa 22:11 WIB), API key 53
+karakter tersamar; ai_log lima kegagalan sesudah v3.15 live
+22:09-22:15 WIB permukaan Catatan bimbingan berstatus
+GAGAL_GOOGLE_SIBUK berdurasi ±1,8 detik termasuk retry
+sekali — HTTP 5xx cepat berulang, BUKAN kuota/model/key/
+izin/permintaan. Bentuk permintaan Interactions sudah sesuai
+dokumentasi (model polos, system_instruction, input teks,
+store=false, thinking_level low didukung hydrogen) dan auth
+key lolos: permintaan tanpa key dari PC yang sama dijawab
+403 dan key samaran 401 sebagaimana mestinya. Yang terbukti
+dari laporan pemakai lain (Nov dan 22 Des 2026): model
+gemini-4-hydrogen tingkat gratis berulang kena 503 "high
+demand" sedangkan key berbayar langsung jalan — kapasitas
+tingkat gratis Google, bukan bentuk permintaan kita, dan
+bukan key/proyek/kuota Fayhsa. Perbaikan: model utama sibuk
+(5xx) sesudah retry sekali -> coba model cadangan Google
+gemini-3.8-flash lalu gemini-3.5-flash-lite (tingkat gratis
+yang sama, prompt v3 terkunci + pemeriksa frasa sama, tanpa
+tools pencarian); kelas lain (kuota/key/izin/model/
+permintaan/jaringan/kosong) tidak diganti model dan dijawab
+jujur seperti sebelumnya. Model yang benar-benar dipakai
+tercatat di ai_log kolom model baru (database lama
+dimigrasi), tampil di catatan pemakaian Admin, dan PK diberi
+catatan jujur bila model cadangan yang menjawab; pesan sibuk
+menyebut model cadangan juga sibuk. Bawaan tetap AI Lokal,
+chatbot Mona tetap lokal dan belum dibangun. Uji server
+Google tiruan lokal, tanpa API key asli; ketersediaan
+cadangan untuk proyek Fayhsa belum terbukti sampai dicoba
+sendiri dengan kalimat samaran sesudah live.
+
+## Definisi v3.17
+
+Model utama Google jadi gemini-4-carbon langsung, atas
+kata Fayhsa 23 Des 2026 22:25 WIB "Carbon aja langsung"
+sesudah membagikan contoh resmi Google AI Studio
+(Python/Java/JavaScript) yang memakai gemini-4-carbon lewat
+Interactions API. Menumpuk di atas v3.16 (model cadangan
+saat utama sibuk) yang belum di-push saat keputusan ini
+diambil; v3.15 live dengan utama gemini-4-hydrogen yang
+terbukti sibuk tingkat gratis (lima GAGAL_GOOGLE_SIBUK
+22:09-22:15 WIB). Perubahan: model bawaan Google
+gemini-4-carbon; normalisasi nama tersimpan diperluas —
+gemini-4-hydrogen, gemini-3.8-flash, dan
+gemini-2.5-flash/pro yang tersimpan dinormalkan otomatis
+ke carbon (bentuk models/gemini-4-carbon dari contoh AI
+Studio diterima), database live sembuh tanpa Admin
+mengubah apa pun sesudah live. Model cadangan saat carbon
+sibuk tetap urutan v3.16 kelas Flash ringan
+gemini-3.8-flash lalu gemini-3.5-flash-lite; hydrogen
+sengaja tidak jadi cadangan karena kapasitas tingkat
+gratisnya yang terbukti penuh. Kelas gagal lain tidak
+diganti model dan dijawab jujur seperti sebelumnya; model
+yang dipakai tercatat ai_log + tampil Admin + catatan
+jujur panel PK bila cadangan yang menjawab. Hint model
+kartu Admin menyebut carbon. Prompt v3 terkunci +
+pemeriksa frasa + hasil berdampingan + khusus PK +
+store=false + tanpa tools pencarian tidak berubah;
+bawaan penyedia tetap AI Lokal, chatbot Mona tetap lokal
+dan belum dibangun. Uji server Google tiruan lokal, tanpa
+API key asli; ketersediaan carbon untuk proyek Fayhsa
+dibuktikan sendiri dengan kalimat samaran sesudah live.

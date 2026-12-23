@@ -1316,7 +1316,11 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   untuk data klien asli; berbayar tidak dipakai pengembangan
   tetapi data tetap keluar kantor); tanpa key pilihan Google
   ditolak jujur, key dihapus saat Google = kembali lokal.
-  Model Gemini bawaan gemini-4-hydrogen bisa diganti Admin
+  Model Gemini bawaan gemini-4-carbon bisa diganti Admin
+  (v3.17, Fayhsa 23 Des 2026 22:25 WIB "Carbon aja
+  langsung" sesudah contoh resmi Google AI Studio memakai
+  gemini-4-carbon; nama lama tersimpan gemini-4-hydrogen
+  ikut dinormalkan ke carbon)
   (v3.14, laporan Fayhsa 23 Des 2026 19:32 WIB "HTTP 502
   pilihan ai google": bawaan lama gemini-2.5-flash pensiun
   1 Des 2026, proyek/key baru ditolak 404; v3.15, laporan
@@ -1327,8 +1331,17 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   store=false tanpa tools pencarian, tanpa thinking tinggi,
   tanpa temperature/giliran model contoh, thinking low,
   kegagalan sementara jaringan/5xx dicoba ulang sekali;
-  nama model lama tersimpan gemini-2.5-flash/pro DAN
-  gemini-3.8-flash dinormalkan otomatis ke bawaan).
+  nama model lama tersimpan gemini-2.5-flash/pro,
+  gemini-3.8-flash, DAN gemini-4-hydrogen dinormalkan
+  otomatis ke bawaan;
+  v3.16, laporan Fayhsa 23 Des 2026 22:15 WIB "Masih sama"
+  sesudah v3.15 — ai_log lima GAGAL_GOOGLE_SIBUK 5xx cepat
+  berulang, kapasitas tingkat gratis hydrogen, bukan bentuk
+  permintaan/key/kuota — model utama sibuk sesudah retry
+  sekali dicoba model cadangan Google gemini-3.8-flash lalu
+  gemini-3.5-flash-lite, kelas lain tidak diganti model,
+  model yang dipakai tercatat ai_log + tampil Admin + PK
+  diberi catatan jujur bila cadangan yang menjawab).
   Gagal Google dibedakan kelasnya (kuota/model tidak
   tersedia/key ditolak/belum diizinkan/permintaan ditolak/
   server sibuk/jaringan/hasil kosong) di pesan pengguna +

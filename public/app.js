@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.15';
+const APP_VERSION = 'v3.17';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -8061,7 +8061,7 @@ async function afMuatAi() {
     <dl class="kv">
       <dt>Penyedia terpilih</dt><dd>${esc(penyediaLabel)}</dd>
       <dt>AI Lokal</dt><dd>${esc(keadaanLabel)}${lokal.antrean ? ' • antrean ' + esc(String(lokal.antrean)) : ''}</dd>
-      <dt>Google API</dt><dd>${gkey.terpasang ? `API key terpasang <b>${esc(gkey.tersamar || '••••')}</b>` : 'API key belum diisi'} • model ${esc(google.model || 'gemini-4-hydrogen')}</dd>
+      <dt>Google API</dt><dd>${gkey.terpasang ? `API key terpasang <b>${esc(gkey.tersamar || '••••')}</b>` : 'API key belum diisi'} • model ${esc(google.model || 'gemini-4-carbon')}</dd>
       <dt>Saklar fitur</dt><dd>${a.saklar_aktif ? 'Hidup' : 'Mati'}</dd>
       <dt>Batas panjang isian</dt><dd>${esc(String(a.batas_karakter || ''))} karakter</dd>
     </dl>
@@ -8075,8 +8075,8 @@ async function afMuatAi() {
       <input id="afAiGoogleKey" type="password" autocomplete="off" placeholder="${gkey.terpasang ? 'Kosongkan bila tidak diganti' : 'Tempelkan API key dari Google AI Studio di sini'}">
       <p class="hint">API key dimasukkan Admin TU sendiri, tersimpan di server, dan tidak ditampilkan utuh lagi. Jaga cadangan data sebagaimana menjaga kata sandi.</p>
       <label>Model Gemini</label>
-      <input id="afAiGoogleModel" value="${esc(google.model || 'gemini-4-hydrogen')}" placeholder="gemini-4-hydrogen">
-      <p class="hint">Bawaan gemini-4-hydrogen (Interactions API). Model lama gemini-2.5-flash sudah pensiun dan gemini-3.8-flash gagal berulang lewat jalur lama — nama lama yang tersimpan otomatis diganti bawaan ini.</p>
+      <input id="afAiGoogleModel" value="${esc(google.model || 'gemini-4-carbon')}" placeholder="gemini-4-carbon">
+      <p class="hint">Bawaan gemini-4-carbon (Interactions API). Bila model utama sedang sibuk di server Google, sistem otomatis mencoba model cadangan Google (gemini-3.8-flash, lalu gemini-3.5-flash-lite) dan mencatat model yang dipakai di catatan pemakaian. Nama model lama yang tersimpan (gemini-4-hydrogen, gemini-3.8-flash, gemini-2.5-flash) otomatis diganti bawaan ini.</p>
       <label><input type="checkbox" id="afAiKonfirmasiGoogle"> Saya sadar kalimat draft PK akan dikirim ke server Google dan setuju mengaktifkan Google API.</label>
       ${gkey.terpasang ? '<div class="btn-row"><button class="ghost" onclick="afHapusGoogleKey()">Hapus API key Google</button></div>' : ''}
     </div>
@@ -8087,7 +8087,7 @@ async function afMuatAi() {
     <div class="btn-row"><button class="primary" onclick="afSimpanAi()">Simpan Pengaturan AI</button></div>
     <div class="admin-grup-label">Catatan pemakaian terakhir (tanpa isi teks)</div>
     ${(d.log || []).length ? (d.log || []).map(x => `<div class="list-row"><div class="grow"><b>${esc(x.user_nama || '—')}</b> — ${esc(x.permukaan || 'Sempurnakan kalimat')}
-      <div class="meta">${esc(x.penyedia === 'google' ? 'Google API' : 'AI Lokal')} • ${esc(x.status || '')}${x.tanda_count ? ' • ' + esc(String(x.tanda_count)) + ' tanda periksa lagi' : ''} • ${fmtTgl(x.created_at)}${x.created_at ? ' ' + esc(String(x.created_at).slice(11, 16)) : ''}</div></div></div>`).join('')
+      <div class="meta">${esc(x.penyedia === 'google' ? 'Google API' : 'AI Lokal')}${x.model ? ' • ' + esc(x.model) : ''} • ${esc(x.status || '')}${x.tanda_count ? ' • ' + esc(String(x.tanda_count)) + ' tanda periksa lagi' : ''} • ${fmtTgl(x.created_at)}${x.created_at ? ' ' + esc(String(x.created_at).slice(11, 16)) : ''}</div></div></div>`).join('')
       : '<p class="muted">Belum ada pemakaian tercatat.</p>'}
   </div>`;
 }
@@ -12337,6 +12337,11 @@ async function aiSempurnakan(idTextarea, permukaan) {
       body: JSON.stringify({ teks, permukaan }),
     });
     clearInterval(timer);
+    // v3.16 — jujur bila model cadangan Google yang menjawab
+    // karena model utama sibuk di server Google.
+    const catatanCadangan = d.cadangan
+      ? `<div class="ai-lokal-tanda">Model Google utama sedang sibuk, hasil ini dari model cadangan ${esc(d.model_dipakai || 'Google')}.</div>`
+      : '';
     const tanda = (d.tanda || []).length
       ? `<div class="ai-lokal-tanda"><b>Periksa lagi:</b><ul>${d.tanda.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`
       : '<div class="ai-lokal-bersih">Tidak ada frasa rawan terdeteksi — tetap baca sekali lagi sebelum dipakai.</div>';
@@ -12347,6 +12352,7 @@ async function aiSempurnakan(idTextarea, permukaan) {
         <div><div class="section-label">Hasil AI (boleh diubah)</div>
           <textarea id="aiHasil-${idTextarea}" rows="4">${esc(d.hasil || '')}</textarea></div>
       </div>
+      ${catatanCadangan}
       ${tanda}
       <div class="btn-row">
         <button type="button" class="primary sm" onclick="aiPakaiHasil('${idTextarea}')">Pakai hasil ini</button>

@@ -22892,6 +22892,9 @@ try {
   // v3.12 — kolom penyedia untuk database lama (lokal/google).
   const kolomAiLog = db.prepare('PRAGMA table_info(ai_log)').all().map(r => r.name);
   if (!kolomAiLog.includes('penyedia')) db.exec('ALTER TABLE ai_log ADD COLUMN penyedia TEXT');
+  // v3.16 — model Google yang benar-benar dipakai (utama atau
+  // cadangan saat utama sibuk) tercatat, tanpa isi teks.
+  if (!kolomAiLog.includes('model')) db.exec('ALTER TABLE ai_log ADD COLUMN model TEXT');
 } catch (e) { console.log('v3.10 tabel ai_log dilewati:', e.message); }
 const AI_BATAS_BAWAAN_V310 = 2000;
 function konfigurasiAiV310() {
@@ -22948,10 +22951,11 @@ app.post('/api/ai/sempurnakan', requireAuth, async (req, res) => {
   const teks = typeof b.teks === 'string' ? b.teks.trim() : '';
   const permukaan = typeof b.permukaan === 'string'
     ? b.permukaan.replace(/[^\w\s/-]/g, '').trim().slice(0, 60) : '';
-  const catatAi = (status, tandaCount, durasiMs) => {
+  const catatAi = (status, tandaCount, durasiMs, modelDipakai) => {
     try {
-      db.prepare('INSERT INTO ai_log (user_id, permukaan, status, tanda_count, durasi_ms, penyedia) VALUES (?,?,?,?,?,?)')
-        .run(sid(req.user.id), permukaan || null, status, tandaCount || 0, durasiMs || null, k.penyedia);
+      db.prepare('INSERT INTO ai_log (user_id, permukaan, status, tanda_count, durasi_ms, penyedia, model) VALUES (?,?,?,?,?,?,?)')
+        .run(sid(req.user.id), permukaan || null, status, tandaCount || 0, durasiMs || null, k.penyedia,
+          modelDipakai || (k.penyedia === 'google' ? k.googleModel : null));
     } catch (e) { /* catatan tidak menggagalkan pekerjaan */ }
   };
   if (!k.saklarAktif) {
@@ -22975,9 +22979,10 @@ app.post('/api/ai/sempurnakan', requireAuth, async (req, res) => {
       })
       : await aiLokalV310.sempurnakanAiV310(teks,
         { batasMs: 300000, signal: pengendaliBatal.signal });
-    catatAi('BERHASIL', hasil.tanda.length, hasil.durasi_ms);
+    catatAi('BERHASIL', hasil.tanda.length, hasil.durasi_ms, hasil.model_dipakai);
     if (!res.writableEnded && !res.destroyed) {
-      res.json({ ok: true, hasil: hasil.hasil, tanda: hasil.tanda, durasi_ms: hasil.durasi_ms, penyedia: k.penyedia });
+      res.json({ ok: true, hasil: hasil.hasil, tanda: hasil.tanda, durasi_ms: hasil.durasi_ms, penyedia: k.penyedia,
+        model_dipakai: hasil.model_dipakai || null, cadangan: !!hasil.cadangan });
     }
   } catch (e) {
     if (e && e.kode === 'dibatalkan') {
@@ -22997,11 +23002,11 @@ app.post('/api/ai/sempurnakan', requireAuth, async (req, res) => {
       'google-jaringan': 'GAGAL_GOOGLE_JARINGAN',
       'google-kosong': 'GAGAL_GOOGLE_KOSONG',
     }[e && e.kode] || 'GAGAL';
-    catatAi(statusGagal, 0, Date.now() - mulai);
+    catatAi(statusGagal, 0, Date.now() - mulai, e && e.model);
     if (k.penyedia === 'google' && e && e.kode !== 'belum-aktif') {
       console.log('v3.15 Google API gagal:', e.kode,
         'http=' + (e.httpStatus || '-'), 'alasan=' + (e.alasan || '-'),
-        'model=' + k.googleModel);
+        'model=' + ((e && e.model) || k.googleModel));
     }
     if (e && e.kode === 'belum-aktif') {
       return res.status(503).json({
@@ -23047,7 +23052,7 @@ app.post('/api/ai/sempurnakan', requireAuth, async (req, res) => {
     // dulu tenggelam jadi GAGAL polos kini berpesan sendiri.
     if (e && e.kode === 'google-sibuk') {
       return res.status(502).json({
-        error: 'Server Google API sedang sibuk/gangguan sesaat (sudah dicoba ulang sekali). Tulisan Anda tetap utuh — coba lagi sebentar lagi, atau minta Admin TU kembali ke AI Lokal.',
+        error: 'Server Google API sedang sibuk/gangguan sesaat (sudah dicoba ulang dan model cadangan Google juga sibuk). Tulisan Anda tetap utuh — coba lagi sebentar lagi, atau minta Admin TU kembali ke AI Lokal.',
         kode: 'google-sibuk',
       });
     }
@@ -23082,7 +23087,7 @@ app.get('/api/admin-ai', requireAuth, (req, res) => {
   if (!gerbangAdminAiV310(req, res)) return;
   let log = [];
   try {
-    log = db.prepare(`SELECT a.permukaan, a.status, a.tanda_count, a.durasi_ms, a.penyedia, a.created_at,
+    log = db.prepare(`SELECT a.permukaan, a.status, a.tanda_count, a.durasi_ms, a.penyedia, a.model, a.created_at,
         u.nama AS user_nama
       FROM ai_log a LEFT JOIN users u ON u.id=a.user_id
       ORDER BY a.id DESC LIMIT 20`).all();
@@ -23115,7 +23120,9 @@ app.put('/api/admin-ai/pengaturan', requireAuth, (req, res) => {
   }
   let modelBaru = null;
   if (b.google_model !== undefined && String(b.google_model).trim() !== '') {
-    const model = String(b.google_model).trim();
+    // Bentuk contoh Google AI Studio "models/gemini-4-carbon"
+    // diterima (v3.17) — awalan models/ dibuang, tersimpan polos.
+    const model = String(b.google_model).trim().replace(/^models\//i, '');
     if (!/^[A-Za-z0-9._-]{3,80}$/.test(model)) {
       return res.status(400).json({ error: 'Nama model Google tidak valid — isi nama model Gemini apa adanya, contoh ' + aiGoogleV312.MODEL_BAWAAN_GOOGLE_V312 + '.' });
     }
