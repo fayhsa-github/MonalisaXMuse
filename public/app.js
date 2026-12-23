@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.43';
+const APP_VERSION = 'v3.44';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -17821,14 +17821,27 @@ function monaTabelV321(tabel) {
   // pernah jadi markup); model tidak menulis isi tabel.
   if (!tabel || !Array.isArray(tabel.kolom) || !Array.isArray(tabel.baris)
     || !tabel.baris.length) return null;
+  // v3.44 — tabel daftar di balon Mona (Fayhsa 24 Des 2026
+  // 03:17 WIB): rapi tema Mona, kepala jelas, jumlah total
+  // disebut, gulir samping di HP; jawaban tunggal/ngobrol
+  // tetap teks biasa (tanpa tabel).
   const bungkus = document.createElement('div');
   bungkus.className = 'mona-tabel-bungkus';
+  bungkus.setAttribute('tabindex', '0');
+  bungkus.setAttribute('aria-label', 'Tabel daftar, geser samping untuk melihat semua kolom');
+  const total = Number(tabel.total) || tabel.baris.length;
+  const keterangan = document.createElement('div');
+  keterangan.className = 'mona-tabel-total';
+  keterangan.textContent = 'Total ' + total + ' data'
+    + (total > tabel.baris.length ? ' — tampil ' + tabel.baris.length + ' teratas' : '');
+  bungkus.appendChild(keterangan);
   const tbl = document.createElement('table');
   tbl.className = 'mona-tabel';
   const thead = document.createElement('thead');
   const trKepala = document.createElement('tr');
   tabel.kolom.forEach(k => {
     const th = document.createElement('th');
+    th.scope = 'col';
     th.textContent = String(k === null || k === undefined ? '' : k);
     trKepala.appendChild(th);
   });

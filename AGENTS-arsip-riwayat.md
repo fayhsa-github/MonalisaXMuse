@@ -11019,3 +11019,29 @@ AI/Tampilan Login, reduced-motion tanpa transisi,
 cetak submenu sembunyi. Sapu pola sama: chip info tab
 hanya ada di Admin API.
 Test tools/test-v343.mjs. APP_VERSION v3.43.
+
+## Definisi v3.44 — Mona H-7 daftar + PK, ambigu tanpa nomor register
+
+Fayhsa 24 Des 2026 03:17 WIB: "wow yang h-7 siapa aja
+pknya ?" dijawab Mona ambigu nama mirip ber-"H." lengkap
+nomor register mentah. Sebab: token "h" dari H-7 cocok
+dua kali ke nama ber-bin dan lingkup generik dibajak
+pencocokan nama. Perbaikan: H-7/H-3/H-1/H+7 dan
+"h minus 7" = klien berakhir dalam rentang hari itu,
+dijawab daftar nama + tanggal berakhir + PK-nya siapa
+(tabel berkolom PK); sweep seminggu lagi, 7 hari ke
+depan, bulan ini/depan, tahun ini/depan; wow/sanjungan
+pembuka tidak mengalihkan intent data; lingkup generik
+tidak dibajak nama kecuali nama disebut; token satu
+huruf/angka bukan nama dan kata nama sama dihitung
+sekali. Nama ambigu cukup nama + pembeda wajar
+(kategori/program/PK), nomor register mentah tidak
+ditampilkan. Konteks tenggat Litmas H-3 tetap tenggat.
+Pertanyaan data daftar dibuat tabel di balon Mona
+(Fayhsa 03:17 WIB): tabel rapi tema Mona, kolom
+menyesuaikan intent (berakhir: nama/tanggal berakhir/PK;
+wajib lapor: nama/tanggal/status; tenggat: nama/
+tenggat/keterangan), kepala jelas menempel, jumlah
+total disebut (tampil teratas bila dibatasi), gulir
+samping di HP; jawaban tunggal/ngobrol tetap teks biasa.
+Test tools/test-v344.mjs (nama karangan). APP_VERSION v3.44.

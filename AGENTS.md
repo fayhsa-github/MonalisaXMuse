@@ -1873,6 +1873,22 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   sesudahnya kamu/aku, sapu saya/Bapak/Ibu berulang di
   jawaban/penenang/panduan (nama menu Tugas Saya dsb
   utuh).
+- **Mona H-7 dijawab daftar + PK (v3.44, Fayhsa
+  24 Des 2026 03:17 WIB)**: H-7/H-3/H-1/H+7 dan
+  "h minus 7" = klien berakhir dalam rentang hari itu,
+  dijawab daftar nama + tanggal berakhir + PK-nya siapa
+  (seminggu lagi/7 hari ke depan/bulan ini-depan/tahun
+  ini-depan sama); kata wow/sanjungan pembuka tidak
+  mengalihkan intent data, lingkup generik tidak dibajak
+  pencocokan nama kecuali nama disebut, token satu
+  huruf/angka bukan nama. Nama ambigu cukup nama +
+  pembeda wajar (kategori/program/PK), nomor register
+  mentah tidak ditampilkan.
+  Pertanyaan data daftar (H-7, wajib lapor, tenggat,
+  berakhir) dijawab tabel rapi tema Mona di balon —
+  kolom menyesuaikan intent, kepala jelas, jumlah total
+  disebut, gulir samping di HP; jawaban tunggal/ngobrol
+  tetap teks biasa.
   Sapaan/obrolan ringan tidak memunculkan penenang cek
   data (penenang hanya pertanyaan data), nama/jabatan
   pengguna tidak diulang tiap kalimat. Bekal contoh

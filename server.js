@@ -23693,7 +23693,7 @@ function faktaMonaV319(user, lingkup, opsiFakta) {
       : 'Baik, Bapak/Ibu. Untuk hak akses Bapak/Ibu, di ' + cakupan
         + ' tidak ada data Litmas yang mendekati atau melewati tenggat dalam 7 hari ke depan per hari ini ('
         + fmtTglID(hariIni) + '). Terima kasih sudah memeriksa.';
-    const tabel = rows.length ? { kolom: ['Klien', 'Tenggat', 'Keterangan'],
+    const tabel = rows.length ? { total: rows.length, kolom: ['Klien', 'Tenggat', 'Keterangan'],
       baris: rows.slice(0, 15).map(r => {
         const sisa = sisaHariKerja(r.deadline);
         const tglDl = String(r.deadline).slice(0, 10);
@@ -23765,7 +23765,7 @@ function faktaMonaV319(user, lingkup, opsiFakta) {
             : ' tidak ada data klien wajib lapor hari ini ('
               + fmtTglID(hariIni) + ') maupun besok (' + fmtTglID(besok) + ').');
     const tampilWajlap = bagian.flatMap(b => b.rows);
-    const tabel = tampilWajlap.length ? { kolom: ['Klien', 'Tanggal wajib lapor', 'Status'],
+    const tabel = tampilWajlap.length ? { total: tampilWajlap.length, kolom: ['Klien', 'Tanggal wajib lapor', 'Status'],
       baris: tampilWajlap.slice(0, 15).map(r => [r.klien_nama,
         (String(r.tanggal).slice(0, 10) === hariIni ? 'Hari ini, ' : 'Besok, ')
         + fmtTglID(r.tanggal), r.status === 'Hadir' ? 'Sudah hadir' : 'Terjadwal']) } : null;
@@ -23796,8 +23796,17 @@ function faktaMonaV319(user, lingkup, opsiFakta) {
       const t = tanggalPengingatH7(r.tgl_akhir);
       return t !== null && t <= hariIni;
     }).length;
+    // v3.44 — pertanyaan "siapa aja pknya" dijawab: tiap
+    // klien daftar pengakhiran menyebut PK penanggung
+    // jawabnya (kosong = jujur belum tercatat).
+    const namaPkV344 = new Map(db.prepare(
+      'SELECT id, nama FROM users WHERE nama IS NOT NULL').all()
+      .map(u => [String(u.id), u.nama]));
+    const pkKlienV344 = (r) => namaPkV344.get(String(r.pk_id))
+      || 'belum tercatat';
     const daftar = kandidat.slice(0, 15).map(r =>
       '- ' + r.nama + ' — berakhir ' + fmtTglID(r.tgl_akhir)
+      + ', PK-nya ' + pkKlienV344(r)
       + ', pemberitahuan H-7 pada ' + fmtTglID(tanggalPengingatH7(r.tgl_akhir)));
     const fakta = 'Pengakhiran bimbingan di ' + cakupan + ': '
       + kandidat.length + ' klien Aktif Bimbingan berakhir ' + rentang.label
@@ -23817,9 +23826,9 @@ function faktaMonaV319(user, lingkup, opsiFakta) {
       : 'Baik, Bapak/Ibu. Untuk hak akses Bapak/Ibu, di ' + cakupan
         + ' tidak ada klien Aktif Bimbingan yang berakhir ' + rentang.label
         + ' per hari ini (' + fmtTglID(hariIni) + ').';
-    const tabel = kandidat.length ? { kolom: ['Klien', 'Berakhir', 'Pemberitahuan H-7'],
+    const tabel = kandidat.length ? { total: kandidat.length, kolom: ['Klien', 'Berakhir', 'PK', 'Pemberitahuan H-7'],
       baris: kandidat.slice(0, 15).map(r => [r.nama, fmtTglID(r.tgl_akhir),
-        fmtTglID(tanggalPengingatH7(r.tgl_akhir))]) } : null;
+        pkKlienV344(r), fmtTglID(tanggalPengingatH7(r.tgl_akhir))]) } : null;
     const pengantar = kandidat.length
       ? 'Baik, Bapak/Ibu. Di ' + cakupan + ' ada ' + kandidat.length
         + ' klien Aktif Bimbingan yang masa bimbingannya berakhir ' + rentang.label
@@ -23898,8 +23907,8 @@ function faktaMonaV319(user, lingkup, opsiFakta) {
       : 'Baik, Bapak/Ibu. Untuk hak akses Bapak/Ibu, di ' + cakupan
         + ' tidak ada data klien Aktif Bimbingan per hari ini ('
         + fmtTglID(hariIni) + ').';
-    const tabel = urut.length ? { kolom: ['Nama klien', 'No. Registrasi', 'Kategori', 'Program'],
-      baris: tampil.map(r => [r.nama, r.no_registrasi || '-', r.kategori || '-',
+    const tabel = urut.length ? { total: urut.length, kolom: ['Nama klien', 'Kategori', 'Program'],
+      baris: tampil.map(r => [r.nama, r.kategori || '-',
         r.jenis_program || '-']) } : null;
     return { fakta, jawaban, tabel, pengantar: pengantar || jawaban, penutup };
   }
@@ -23934,7 +23943,7 @@ function faktaMonaV319(user, lingkup, opsiFakta) {
         + '\n' + penutup
       : 'Baik, Bapak/Ibu. Untuk hak akses Bapak/Ibu, di ' + cakupan
         + ' tidak ada data Litmas berjalan per hari ini (' + fmtTglID(hariIni) + ').';
-    const tabel = rows.length ? { kolom: ['Klien', 'Jenis Litmas', 'Tenggat'],
+    const tabel = rows.length ? { total: rows.length, kolom: ['Klien', 'Jenis Litmas', 'Tenggat'],
       baris: tampil.map(r => [r.klien_nama, r.jenis_litmas || '-',
         r.deadline ? fmtTglID(r.deadline) : 'Belum tercatat']) } : null;
     return { fakta, jawaban, tabel, pengantar: pengantar || jawaban, penutup };
@@ -24008,7 +24017,7 @@ function faktaMonaV319(user, lingkup, opsiFakta) {
       : 'Baik, Bapak/Ibu. Untuk hak akses Bapak/Ibu, di ' + cakupan
         + ' tidak ada data klien wajib lapor minggu ini (' + fmtTglID(hariIni)
         + ' sampai ' + fmtTglID(batas7) + ').';
-    const tabel = semua.length ? { kolom: ['Klien', 'Tanggal wajib lapor'],
+    const tabel = semua.length ? { total: semua.length, kolom: ['Klien', 'Tanggal wajib lapor'],
       baris: tampil.map(r => [r.klien_nama, fmtTglID(r.tanggal)]) } : null;
     return { fakta, jawaban, tabel, pengantar: pengantar || jawaban, penutup };
   }
@@ -24052,7 +24061,7 @@ function faktaMonaV319(user, lingkup, opsiFakta) {
       : 'Baik, Bapak/Ibu. Untuk hak akses Bapak/Ibu, di ' + cakupan
         + ' tidak ada klien yang sudah berakhir' + labelRentang
         + ' per hari ini (' + fmtTglID(hariIni) + ').';
-    const tabel = rows.length ? { kolom: ['Klien', 'Kategori', 'Berakhir', 'Alasan'],
+    const tabel = rows.length ? { total: rows.length, kolom: ['Klien', 'Kategori', 'Berakhir', 'Alasan'],
       baris: tampil.map(r => [r.nama, r.kategori || '-',
         r.tgl ? fmtTglID(r.tgl) : 'Belum tercatat', r.alasan_pengakhiran || '-']) } : null;
     return { fakta: jawaban, jawaban, tabel, pengantar: pengantar || jawaban, penutup };
@@ -24092,7 +24101,7 @@ function faktaMonaV319(user, lingkup, opsiFakta) {
       : 'Baik, Bapak/Ibu. Untuk hak akses Bapak/Ibu, di ' + cakupan
         + ' tidak ada jadwal Sidang TPP mendatang mulai hari ini ('
         + fmtTglID(hariIni) + ').';
-    const tabel = rows.length ? { kolom: ['Tanggal', 'Klien', 'Usulan', 'Status'],
+    const tabel = rows.length ? { total: rows.length, kolom: ['Tanggal', 'Klien', 'Usulan', 'Status'],
       baris: tampil.map(r => [fmtTglID(r.tanggal) + (r.waktu ? ' ' + r.waktu : ''),
         r.klien_nama, r.jenis_usulan || '-', r.sidang_status + ' / ' + (r.keputusan || 'Diajukan')]) } : null;
     return { fakta: jawaban, jawaban, tabel, pengantar: pengantar || jawaban, penutup };
@@ -24129,7 +24138,7 @@ function faktaMonaV319(user, lingkup, opsiFakta) {
         + '\n' + penutup
       : 'Baik, Bapak/Ibu. Untuk hak akses Bapak/Ibu, di ' + cakupan
         + ' tidak ada tugas berjalan per hari ini (' + fmtTglID(hariIni) + ').';
-    const tabel = rows.length ? { kolom: ['Tugas', 'Klien', 'Status', 'Tenggat'],
+    const tabel = rows.length ? { total: rows.length, kolom: ['Tugas', 'Klien', 'Status', 'Tenggat'],
       baris: tampil.map(r => [r.jenis_tugas, r.klien_nama, r.status,
         r.deadline ? fmtTglID(r.deadline) : 'Belum tercatat']) } : null;
     return { fakta: jawaban, jawaban, tabel, pengantar: pengantar || jawaban, penutup };
@@ -24169,8 +24178,10 @@ function kandidatNamaMonaV319(user, pesan) {
     return 0;
   };
   const s = klienAksesScope(user);
-  const rows = db.prepare(`SELECT k.id, k.nama, k.no_registrasi, k.kategori, k.tgl_akhir, k.pk_id
-    FROM klien k WHERE ${s.where}`).all(...s.params);
+  const rows = db.prepare(`SELECT k.id, k.nama, k.no_registrasi, k.kategori,
+      k.jenis_program, k.tgl_akhir, k.pk_id, u.nama AS pk_nama
+    FROM klien k LEFT JOIN users u ON u.id = k.pk_id
+    WHERE ${s.where}`).all(...s.params);
   const dinilai = [];
   for (const r of rows) {
     const kataNama = tanpaBin(String(r.nama || '').toLowerCase()
@@ -24192,12 +24203,19 @@ function kandidatNamaMonaV319(user, pesan) {
       if (tercakup === kataNama.length) skor += 2;
       dinilai.push({ ...r, skor });
     } else {
-      const kataPesan = new Set(kataCari);
-      const cocok = kataNama.filter(k => kataPesan.has(k));
+      // v3.44 — token satu huruf/angka bukan nama: "h-7"
+      // tidak boleh cocok ke semua nama ber-"H." (kata "h"
+      // muncul dua kali di nama ber-bin), dan kata nama
+      // yang sama dihitung sekali.
+      const kataPesan = new Set(kataCari.filter(k =>
+        k.length > 1 && !/^\d+$/.test(k)));
+      const cocok = [...new Set(kataNama)].filter(k =>
+        k.length > 1 && kataPesan.has(k));
       // v3.30 — satu kata bersama tidak cukup bila nama punya
       // kata lain yang tidak disebut: mencegah klien caseload
       // sendiri menjawab pertanyaan klien PK lain mirip.
-      if (cocok.length >= 2 || (cocok.length >= 1 && cocok.length === kataNama.length)) {
+      if (cocok.length >= 2 || (cocok.length >= 1
+        && cocok.length === new Set(kataNama.filter(k => k.length > 1)).size)) {
         dinilai.push({ ...r, skor: cocok.length * 3 });
       }
     }
@@ -24206,6 +24224,20 @@ function kandidatNamaMonaV319(user, pesan) {
   const skorTerbaik = Math.max(...dinilai.map(r => r.skor));
   return dinilai.filter(r => r.skor === skorTerbaik)
     .sort((a, b) => String(a.nama).localeCompare(String(b.nama)));
+}
+function teksAmbiguMonaV344(kandidat) {
+  // v3.44 — nama ambigu: cukup nama + pembeda wajar
+  // (kategori/program/PK), nomor register mentah tidak
+  // ditampilkan ke pengguna.
+  return 'Mohon maaf, Bapak/Ibu, saya menemukan ' + kandidat.length
+    + ' klien dengan nama mirip untuk hak akses Bapak/Ibu:\n'
+    + kandidat.slice(0, 8).map((r, i) => {
+      const pembeda = [r.kategori, r.jenis_program,
+        r.pk_nama ? 'PK ' + r.pk_nama : null].filter(Boolean).join(', ');
+      return (i + 1) + '. ' + r.nama + (pembeda ? ' (' + pembeda + ')' : '');
+    }).join('\n')
+    + '\nBapak/Ibu maksud yang mana? Silakan sebutkan nama lengkapnya ya, '
+    + 'supaya saya tidak salah menyampaikan data.';
 }
 function jawabanKlienSpesifikMonaV319(user, klien) {
   const hariIni = hariIniLocal();
@@ -24383,12 +24415,7 @@ app.post('/api/chatbot-mona', requireAuth, async (req, res) => {
       catatMona('AMBIGU', null);
       return res.json({
         ok: true, tersedia: true, lingkup, ambigu: true,
-        jawaban: 'Mohon maaf, Bapak/Ibu, saya menemukan ' + kandidat.length
-          + ' klien dengan nama mirip untuk hak akses Bapak/Ibu:\n'
-          + kandidat.slice(0, 8).map((r, i) => (i + 1) + '. ' + r.nama
-            + (r.no_registrasi ? ' (' + r.no_registrasi + ')' : '')).join('\n')
-          + '\nBapak/Ibu maksud yang mana? Silakan sebutkan nama lengkapnya ya, '
-          + 'supaya saya tidak salah menyampaikan data.',
+        jawaban: teksAmbiguMonaV344(kandidat),
       });
     }
     if (kandidat.length === 1) {
@@ -24437,7 +24464,10 @@ app.post('/api/chatbot-mona', requireAuth, async (req, res) => {
         + 'Litmas, dan Agenda ya. Terima kasih atas pengertiannya.',
     });
   }
-  if (!cepat && ['tenggat', 'wajlap', 'wajlap-minggu', 'beban', 'pengakhiran',
+  // v3.44 — lingkup generik (termasuk H-7) tidak dibajak
+  // pencocokan nama kecuali nama klien memang disebut.
+  if (!cepat && chatbotMonaV319.namaDicariMonaV340(pesan)
+    && ['tenggat', 'wajlap', 'wajlap-minggu', 'beban', 'pengakhiran',
       'klien-berakhir', 'anak-dewasa'].includes(lingkup)) {
     let kandidat = [];
     try { kandidat = kandidatNamaMonaV319(req.user, pesan); } catch (e) { kandidat = []; }
@@ -24445,12 +24475,7 @@ app.post('/api/chatbot-mona', requireAuth, async (req, res) => {
       catatMona('AMBIGU', null);
       return res.json({
         ok: true, tersedia: true, lingkup, ambigu: true,
-        jawaban: 'Mohon maaf, Bapak/Ibu, saya menemukan ' + kandidat.length
-          + ' klien dengan nama mirip untuk hak akses Bapak/Ibu:\n'
-          + kandidat.slice(0, 8).map((r, i) => (i + 1) + '. ' + r.nama
-            + (r.no_registrasi ? ' (' + r.no_registrasi + ')' : '')).join('\n')
-          + '\nBapak/Ibu maksud yang mana? Silakan sebutkan nama lengkapnya ya, '
-          + 'supaya saya tidak salah menyampaikan data.',
+        jawaban: teksAmbiguMonaV344(kandidat),
       });
     }
     if (kandidat.length === 1) {

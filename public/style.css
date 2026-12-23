@@ -4712,3 +4712,14 @@ html[data-tema="gelap"] .mona-ke-jawaban-baru{color:var(--gold-cerah)}
 @media print{
   .admin-submenu-daftar{display:none!important}
 }
+
+/* v3.44 — tabel daftar balon Mona: tema Mona, kepala jelas
+   menempel, total disebut, gulir samping di HP tanpa
+   memeras kolom. */
+.mona-tabel-bungkus{overflow:auto;max-height:320px;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.mona-tabel-total{position:sticky;left:0;padding:7px 10px;font-size:11.5px;font-weight:700;color:var(--navy-deep);background:var(--pastel);border-bottom:1px solid var(--line)}
+html[data-tema="gelap"] .mona-tabel-total{color:var(--ink)}
+.mona-tabel{min-width:340px}
+.mona-tabel th{position:sticky;top:0;z-index:1}
+.mona-tabel td:first-child{font-weight:600;overflow-wrap:anywhere}
+.mona-tabel td:not(:first-child){white-space:nowrap}
