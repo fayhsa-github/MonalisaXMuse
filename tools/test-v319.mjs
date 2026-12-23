@@ -42,7 +42,7 @@ for (const p of ['public/app.js', 'server.js', 'lib/chatbot-mona-v319.js', 'lib/
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.19 satu sumber',
-  app.includes("const APP_VERSION = 'v3.39';")
+  app.includes("const APP_VERSION = 'v3.40';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.19 sesudah v3.18 + aturan hidup Mona lokal',
   arsip.indexOf('## Definisi v3.19') > arsip.indexOf('## Definisi v3.18')
@@ -114,9 +114,9 @@ cek('klasifikasi lingkup + nasihat hukum di luar lingkup',
   && mona.klasifikasikanMonaV319('siapa wajib lapor besok?') === 'wajlap'
   && mona.klasifikasikanMonaV319('berapa klien aktif saya?') === 'beban'
   && mona.klasifikasikanMonaV319('pengakhiran terdekat siapa?') === 'pengakhiran'
-  && mona.klasifikasikanMonaV319('halo mona') === 'bantuan'
+  && mona.klasifikasikanMonaV319('halo mona') === 'sapaan'
   && mona.klasifikasikanMonaV319('apakah klien ini layak PB menurut pasal?') === null
-  && mona.klasifikasikanMonaV319('cuaca besok bagaimana?') === null);
+  && mona.klasifikasikanMonaV319('cuaca besok bagaimana?') === 'luar-monalisa');
 cek('verifikasi: angka/nama/status karangan ditolak, fakta persis diterima',
   mona.hasilMonaSahV319('Ada 999 Litmas, Bapak/Ibu.', 'Litmas: 1', 'tenggat?') === false
   && mona.hasilMonaSahV319('Klien Zulkifli Karangan wajib lapor besok.',
@@ -384,7 +384,7 @@ try {
   x = await tanya(pk, { pesan: 'andi samaran319 putra wajib lapor kapan?' });
   cek('satu nama jelas dijawab khusus dari fakta server',
     (x.body.jawaban || '').includes('Untuk klien Andi Samaran319 Putra')
-    && /belum Aktif Bimbingan/.test(x.body.jawaban || ''),
+    && /Belum Aktif Bimbingan/.test(x.body.jawaban || ''),
     JSON.stringify(x.body).slice(0, 350));
 
   const pkKosong = await login(sv.base, 'pk_kosong319', 'pk123');
@@ -397,14 +397,14 @@ try {
 
   x = await tanya(pk, { pesan: 'apakah klien ini layak PB menurut pasal?' });
   cek('nasihat hukum ditolak sopan tanpa fakta karangan',
-    /di luar cakupan/.test(x.body.jawaban || '')
+    /tidak berani ikut menilai/.test(x.body.jawaban || '')
     && /pejabat berwenang/.test(x.body.jawaban || '')
     && !(x.body.jawaban || '').includes('Samaran319'),
     JSON.stringify(x.body).slice(0, 300));
 
   x = await tanya(pk, { pesan: 'halo mona' });
-  cek('sapaan dijawab ramah + lingkup bantuan',
-    /Saya Mona/.test(x.body.jawaban || '')
+  cek('sapaan dijawab ramah + lingkup sapaan',
+    x.body.lingkup === 'sapaan' && /Halo juga/.test(x.body.jawaban || '')
     && /wajib lapor/.test(x.body.jawaban || ''),
     JSON.stringify(x.body).slice(0, 250));
 

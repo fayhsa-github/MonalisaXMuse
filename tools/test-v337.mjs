@@ -17,7 +17,7 @@ const cek = (nama, ok) => {
 };
 
 console.log('== Versi + definisi ==');
-cek('APP_VERSION v3.38', app.includes("const APP_VERSION = 'v3.39';"));
+cek('APP_VERSION v3.38', app.includes("const APP_VERSION = 'v3.40';"));
 cek('AGENTS + arsip memuat v3.38',
   agents.includes('v3.38') && arsip.includes('## Definisi v3.38'));
 
@@ -32,8 +32,9 @@ cek('Mona tetap batas pendek 45 detik (hanya model hangat)',
 console.log('== Model nyala sendiri + dipanaskan ==');
 cek('status fitur memanaskan model lokal pilihan Admin',
   srv.includes("k.penyedia === 'lokal') aiLokalV310.panaskanAiLokalV330()"));
-cek('pemanasan saat server start tetap',
-  srv.includes('konfigurasiAiV310().saklarAktif) aiLokalV310.panaskanAiLokalV330()'));
+cek('siaga dipanaskan saat server start (v3.40)',
+  srv.includes('mulaiSiagaAiLokalV340(')
+  && srv.includes('konfigurasiAiV310().saklarAktif'));
 cek('proses belum sehat ditunggu + spawn ulang sekali',
   lib.includes('let sudahJalan = false;')
   && lib.includes('for (let percobaan = 0; percobaan < 2'));

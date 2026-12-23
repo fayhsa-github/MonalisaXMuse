@@ -24,7 +24,7 @@ for (const p of ['public/app.js', 'server.js', 'lib/chatbot-mona-v319.js']) {
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.38 satu sumber',
-  app.includes("const APP_VERSION = 'v3.39';")
+  app.includes("const APP_VERSION = 'v3.40';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.35 sesudah v3.34 + aturan hidup',
   arsip.indexOf('## Definisi v3.35') > arsip.indexOf('## Definisi v3.34')
@@ -59,8 +59,8 @@ cek('koreksi persis + riwayat = pengakhiran',
     ['kamu bisa cek juga gak klien aku yang berakhir tahun besok ?']) === 'pengakhiran');
 cek('tahun 2027 + klien tanpa riwayat = pengakhiran',
   mona.klasifikasikanMonaV319('klien tahun 2027 siapa saja') === 'pengakhiran');
-cek('koreksi tanpa riwayat pengakhiran tetap di luar cakupan',
-  mona.lingkupDenganKonteksMonaV335('bukan tahun 2027 maksudnya', ['halo mona']) === null);
+cek('koreksi tanpa riwayat pengakhiran diayun luar Monalisa',
+  mona.lingkupDenganKonteksMonaV335('bukan tahun 2027 maksudnya', ['halo mona']) === 'luar-monalisa');
 for (const q of ['kamu pinter deh', 'makasih mona', 'bagus banget', 'hebat', 'cantik', 'keren', 'terima kasih banyak']) {
   const j = mona.jawabanSanjunganMonaV335(q);
   cek(`sanjungan "${q}"`, mona.klasifikasikanMonaV319(q) === 'sanjungan'

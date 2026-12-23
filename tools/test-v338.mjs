@@ -1,7 +1,7 @@
 import fs from 'node:fs'; import assert from 'node:assert';
 const app=fs.readFileSync('public/app.js','utf8'), css=fs.readFileSync('public/style.css','utf8');
 let n=0; const t=(c,m)=>{assert(c,m);n++};
-t(app.includes("APP_VERSION = 'v3.39'"),'versi');
+t(app.includes("APP_VERSION = 'v3.40'"),'versi');
 t(app.includes('function infografisBebanPKHTML'),'helper');
 t((app.match(/infografisBebanPKHTML\(/g)||[]).length>=3,'dua permukaan');
 t(!app.includes("join(', ')} — peringatan, bukan pembatas keras"),'tembok nama hilang');

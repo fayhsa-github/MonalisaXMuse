@@ -1814,6 +1814,32 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tercatat (Admin TU isi di Manajemen User), tidak
   menebak; wawasan Bapas/pemasyarakatan/PK luas panduan
   terkunci + prompt, tanpa karang pasal/keputusan.
+- **Mona klien spesifik bernama + sapaan (v3.40, Fayhsa
+  24 Des 2026 02:34 WIB)**: pertanyaan menyebut nama klien
+  (kapan berakhir, status, PK-nya siapa, wajib lapor kapan,
+  program/kedudukan) dijawab data klien itu sesuai hak akses
+  — nama, tanggal berakhir persis (belum tercatat dijawab
+  jujur), status Aktif/Belum Aktif/Berakhir, PK penanggung
+  jawab; kata berakhir + nama = spesifik, bukan rentang
+  generik 30 hari (rentang tahun/bulan tetap generik).
+  Nama mirip ambigu diminta memilih; tidak ditemukan di hak
+  akses dijawab jujur menyebut nama yang dicari. Sapaan
+  halo/hai/selamat pagi dijawab sapaan balik ramah + tawaran
+  bantuan, bukan terima kasih; panggilan "sayang" dijawab
+  batasan wajar sopan hangat tidak genit. Sapaan pengguna
+  Bapak/Ibu/nama sesuai jenis kelamin tercatat (v3.35).
+  Dua kategori (Fayhsa 02:37 WIB): terkait Monalisa
+  (data klien/Litmas/layanan/menu/cara pakai/Bapas)
+  dijawab detail akurat jangan nyerah, intent diantisipasi
+  seluasnya; di luar itu diayun mengikuti alur sebentar
+  ramah agak gaul dikit sopan kantor lalu diarahkan
+  kembali ke Monalisa, jangan kaku menolak di luar
+  cakupan. Sensitif/hukum/keputusan batasan wajar tetap.
+  Model AI lokal siaga terus dipanaskan (Fayhsa 02:42
+  WIB): tidak dilepas idle selama saklar AI aktif,
+  dipanaskan saat server start, watchdog berkala +
+  proses mati dinyalakan lagi otomatis, satu proses per
+  instance port masing-masing (RAM menetap di PC).
 - **Admin API submenu beneran + kartu konsisten + anti
   overflow (v3.31, Fayhsa 24 Des 2026 01:32 WIB: submenu
   kok pakai tab, kartu tiap menu tidak konsisten tidak

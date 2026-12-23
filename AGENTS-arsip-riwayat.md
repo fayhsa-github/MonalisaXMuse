@@ -10876,3 +10876,39 @@ prefers-reduced-motion/tanpa JS langsung nilai akhir,
 desktop/HP/tablet terang/gelap, aria-label tetap.
 Test tools/test-v339.mjs (data karangan).
 APP_VERSION v3.39.
+
+## Definisi v3.40 — Mona klien spesifik bernama + sapaan
+
+Fayhsa 24 Des 2026 02:34 WIB contoh Mona: "halo mona
+sayang" dijawab terima kasih sanjungan; pertanyaan klien
+bernama kapan berakhirnya dijawab generik tidak ada yang
+berakhir 30 hari. Perbaikan: nama klien disebut +
+berakhir/status/PK/wajib lapor/program/kedudukan =
+lingkup klien-spesifik dijawab data klien itu sesuai hak
+akses (nama, tanggal berakhir persis atau jujur belum
+tercatat, status Aktif/Belum Aktif/Berakhir, PK penanggung
+jawab, wajib lapor berikutnya, layanan/kedudukan);
+ambigu nama mirip diminta memilih, tidak ditemukan
+dijawab jujur menyebut nama yang dicari, bukan generik
+rentang. Rentang pengakhiran tahun/bulan/hari tanpa nama
+tetap generik v3.35. Sapaan halo/hai/selamat pagi/siang/
+sore/malam/assalamualaikum dijawab sapaan balik ramah +
+tawaran bantuan; "sayang" batasan wajar sopan hangat
+tidak genit. Sapaan Bapak/Ibu/nama v3.35 tetap.
+Dua kategori (Fayhsa 02:37 WIB): terkait Monalisa
+dijawab detail jangan nyerah (intent data/menu/cara
+pakai diantisipasi seluasnya, termasuk penjamin, izin,
+arsip/laporan, akun/password/hak akses); di luar itu
+diayun mengikuti alur sebentar ramah agak gaul dikit
+sopan kantor (cuaca/makanan/hobi/curhat ringan/
+bercanda) lalu diarahkan kembali ke Monalisa, tidak
+kaku menolak di luar cakupan dan tidak mengaku tahu
+data langsung. Sensitif/hukum/keputusan batasan
+wajar tetap, bahasa keseluruhan tidak kaku.
+Model AI lokal siaga terus dipanaskan (Fayhsa 02:42
+WIB): llama-server tidak dilepas idle selama saklar AI
+aktif, dipanaskan saat server start, watchdog 60 detik
++ proses mati dinyalakan lagi otomatis sesudah jeda,
+satu proses per instance port masing-masing.
+Test tools/test-v340.mjs (nama karangan).
+APP_VERSION v3.40.

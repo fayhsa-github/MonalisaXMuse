@@ -34,7 +34,7 @@ for (const p of ['public/app.js', 'server.js', 'lib/chatbot-mona-v319.js', 'lib/
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.30 satu sumber',
-  app.includes("const APP_VERSION = 'v3.39';")
+  app.includes("const APP_VERSION = 'v3.40';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.30 sesudah v3.29 + aturan hidup',
   arsip.indexOf('## Definisi v3.30') > arsip.indexOf('## Definisi v3.29')
@@ -56,7 +56,7 @@ const kasus = [
   ['Sidang TPP bagaimana alurnya?', 'panduan-sidang-tpp'],
   ['anev itu apa dan bagaimana?', 'panduan-anev'],
   ['cara kirim kritik dan saran', 'panduan-kritik'],
-  ['halo Mona', 'bantuan'],
+  ['halo Mona', 'sapaan'],
   ['klien wajib lapor besok siapa saja?', 'wajlap'],
   ['apakah klien ini layak PB menurut pasal?', null],
 ];
@@ -212,7 +212,7 @@ try {
     ['Sidang TPP bagaimana alurnya?', 'panduan-sidang-tpp', 'Operator TPP'],
     ['anev itu apa dan bagaimana?', 'panduan-anev', 'Layak'],
     ['cara kirim kritik dan saran', 'panduan-kritik', 'Kritik & Saran'],
-    ['halo Mona', 'bantuan', 'Mona'],
+    ['halo Mona', 'sapaan', 'Mona'],
     ['berapa jumlah klien aktif saya?', 'beban', 'Aktif Bimbingan'],
   ]) {
     const x = await tanya(q);
