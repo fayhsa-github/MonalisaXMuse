@@ -9821,3 +9821,32 @@ MONALISA_AI_MODEL); belum terpasang = jujur belum aktif.
 Chatbot Mona (pojok kanan bawah, balon chat, ramah sopan)
 belum dibangun di paket ini, menyusul. Login, sidebar,
 tab pastel v3.08, alur tugas tidak berubah.
+
+## Definisi v3.11
+
+Perbaikan timeout "Sempurnakan dengan AI" (laporan Fayhsa
+23 Des 2026 18:37 WIB dari perangkatnya: "Koneksi ke server
+terlalu lama — coba lagi."). Akar masalah: helper api()
+public/app.js berbatas bawaan 30 detik dan panggilan
+/api/ai/sempurnakan tidak memberi timeoutMs khusus, padahal
+proses AI lokal ±50 detik per paragraf (pemakaian pertama
+±2,5 menit dengan muat + pemanasan) dan batas proses server
+5 menit — browser membatalkan di 30 detik. Perbaikan:
+panggilan sempurnakan memakai timeoutMs 360000 (6 menit, di
+atas batas server 300000); indikator progres jujur tetap,
+pesan gagal lain tetap jujur, tulisan asli PK tetap utuh.
+Sapuan proses lama lain: pembaca surat OCR dan hapus
+background foto memakai fetch langsung tanpa batas api()
+30 detik, jadi tidak ikut terdampak dan tidak diubah.
+Permintaan yang dibatalkan browser dulu meninggalkan proses
+AI berjalan terus di server sampai selesai dan menahan
+antrean satu permintaan; sekarang pembatalan menjalar —
+res close di endpoint membatalkan pekerjaan (batal saat
+antre dilewati tanpa menyentuh model, panggilan model ikut
+terputus, pemanasan yang batal tidak menduplikat proses
+llama-server), tercatat ai_log DIBATALKAN tanpa isi, dan
+permintaan berikutnya langsung jalan (teruji sandbox server
+AI tiruan lambat 6 detik: batal di tengah, berikutnya
+selesai jauh di bawah sisa lambatnya, antrean kembali
+kosong). Hak akses PK saja, prompt terkunci, pemeriksa
+frasa, pengaturan Admin TU, login/sidebar/tab tidak berubah.

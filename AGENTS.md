@@ -1308,7 +1308,14 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   catatan pemakaian (kartu di halaman Admin). Runtime +
   model biner di folder model/ di luar GitHub; belum
   terpasang = tombol jujur belum aktif, pekerjaan PK tetap
-  jalan. Chatbot Mona belum dibangun, menyusul.
+  jalan. Chatbot Mona belum dibangun, menyusul. Batas waktu browser panggilan sempurnakan:
+  batas browser 6 menit, di atas batas proses
+  server 5 menit (v3.11, laporan Fayhsa 23 Des 2026 18:37 WIB
+  "Koneksi ke server terlalu lama" — bawaan api() 30 detik
+  membatalkan proses ±50 detik/pertama ±2,5 menit); browser
+  putus/menutup di tengah membatalkan pekerjaan AI di server
+  (antre dilewati, panggilan model terputus) supaya antrean
+  satu permintaan tidak tertahan sisa yang batal.
 - **Efek tampilan preview (v2.64, Fayhsa menyetujui preview
   efek dari video Mado Labs: "Oke boleh pasang")**: enam efek
   ringan di dalam aplikasi saja, login/loading tidak disentuh

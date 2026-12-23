@@ -22922,11 +22922,24 @@ app.post('/api/ai/sempurnakan', requireAuth, async (req, res) => {
     return res.status(400).json({ error: 'Kalimat draft terlalu panjang (maks ' + k.batasKarakter + ' karakter). Pecah jadi beberapa bagian ya.' });
   }
   const mulai = Date.now();
+  // v3.11 — browser putus/menutup di tengah proses: batalkan
+  // pekerjaan AI-nya supaya antrean satu permintaan tidak
+  // tertahan sisa yang batal (dulu proses jalan terus sampai
+  // selesai walau pemanggil sudah pergi).
+  const pengendaliBatal = new AbortController();
+  res.on('close', () => { if (!res.writableEnded) pengendaliBatal.abort(); });
   try {
-    const hasil = await aiLokalV310.sempurnakanAiV310(teks, { batasMs: 300000 });
+    const hasil = await aiLokalV310.sempurnakanAiV310(teks,
+      { batasMs: 300000, signal: pengendaliBatal.signal });
     catatAi('BERHASIL', hasil.tanda.length, hasil.durasi_ms);
-    res.json({ ok: true, hasil: hasil.hasil, tanda: hasil.tanda, durasi_ms: hasil.durasi_ms });
+    if (!res.writableEnded && !res.destroyed) {
+      res.json({ ok: true, hasil: hasil.hasil, tanda: hasil.tanda, durasi_ms: hasil.durasi_ms });
+    }
   } catch (e) {
+    if (e && e.kode === 'dibatalkan') {
+      catatAi('DIBATALKAN', 0, Date.now() - mulai);
+      return; // pemanggil sudah pergi, tidak ada yang dijawab
+    }
     catatAi(e && e.kode === 'belum-aktif' ? 'BELUM_AKTIF' : 'GAGAL', 0, Date.now() - mulai);
     if (e && e.kode === 'belum-aktif') {
       return res.status(503).json({

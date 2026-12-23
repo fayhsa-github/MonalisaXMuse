@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.10';
+const APP_VERSION = 'v3.11';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -12238,6 +12238,11 @@ async function aiSempurnakan(idTextarea, permukaan) {
   try {
     const d = await api('/api/ai/sempurnakan', {
       method: 'POST',
+      // v3.11 — proses AI ±50 detik (pertama ±2,5 menit muat +
+      // pemanasan), batas server 5 menit; batas browser harus di
+      // atasnya, bukan bawaan api() 30 detik yang membatalkan di
+      // tengah jalan ("Koneksi ke server terlalu lama").
+      timeoutMs: 360000,
       body: JSON.stringify({ teks, permukaan }),
     });
     clearInterval(timer);
