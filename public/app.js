@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.40';
+const APP_VERSION = 'v3.41';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -17755,7 +17755,7 @@ async function simpanTtdKlienAsesmen() {
    selagi menunggu 22:57 WIB). State percakapan hanya di
    memori halaman ini — tidak disimpan ke database/audit.
    Jendela z-index di bawah modal (style.css). */
-const MONA_V319 = { terbuka: false, mulai: false, sibuk: false, pesan: [], penenangKe: 0, timerTutup: null };
+const MONA_V319 = { terbuka: false, mulai: false, sibuk: false, pesan: [], penenangKe: 0, timerTutup: null, belumDibaca: 0, konteksAudio: null, interaksi: false };
 // v3.21 — percakapan tersimpan sementara di browser perangkat
 // ini saja (keputusan Fayhsa 23 Des 2026 23:45 WIB): refresh
 // tidak menghilangkan percakapan; sessionStorage berkunci per
@@ -17845,6 +17845,9 @@ function monaTabelV321(tabel) {
 function monaBalonV319(dari, teks, opsi) {
   const isi = document.getElementById('monaIsi');
   if (!isi) return null;
+  // v3.41 — jawaban baru saat pengguna gulir ke atas tidak
+  // menarik paksa ke bawah; ditandai + tombol jawaban baru.
+  const dekatBawah = isi.scrollHeight - isi.scrollTop - isi.clientHeight < 120;
   const baris = document.createElement('div');
   baris.className = 'mona-baris ' + (dari === 'saya' ? 'mona-saya' : 'mona-mona');
   if (dari !== 'saya') {
@@ -17883,7 +17886,7 @@ function monaBalonV319(dari, teks, opsi) {
   }
   baris.appendChild(balon);
   isi.appendChild(baris);
-  isi.scrollTop = isi.scrollHeight;
+  if (!(opsi && opsi.notifikasi && !dekatBawah)) isi.scrollTop = isi.scrollHeight;
   return baris;
 }
 function monaMengetikV319() {
@@ -17898,8 +17901,117 @@ function monaMengetikV319() {
   return baris;
 }
 function monaTandaBaruV319(ada) {
-  const tanda = document.getElementById('monaTandaBaru');
-  if (tanda) tanda.classList.toggle('hidden', !ada);
+  if (!ada) MONA_V319.belumDibaca = 0;
+  monaBadgeSegarkanV341();
+}
+// v3.41 — notifikasi jawaban Mona (Fayhsa 24 Des 2026
+// 02:47 WIB): badge angka launcher/minibar bila panel
+// tertutup/minimize, tanda balon + tombol jawaban baru bila
+// panel terbuka tapi pengguna gulir ke atas, bunyi halus
+// Web Audio tanpa berkas eksternal. Bunyi kirim pengguna
+// nada pendek berbeda; satu saklar bisu mengendalikan
+// keduanya, diingat per perangkat. Bunyi hanya sesudah
+// interaksi pengguna (kebijakan autoplay), tidak untuk
+// sapaan awal/teaser/penenang.
+const MONA_BISU_KUNCI_V341 = 'monalisa-mona-bisu';
+function monaBisuV341() {
+  try { return localStorage.getItem(MONA_BISU_KUNCI_V341) === '1'; }
+  catch (e) { return false; }
+}
+function monaBisuTerapkanV341(bisu, simpan) {
+  const tombol = document.getElementById('monaBisu');
+  if (tombol) {
+    tombol.classList.toggle('mona-bisu-aktif', !!bisu);
+    tombol.setAttribute('aria-pressed', bisu ? 'true' : 'false');
+    tombol.setAttribute('aria-label', bisu ? 'Nyalakan bunyi Mona' : 'Bisukan bunyi Mona');
+    tombol.title = bisu ? 'Nyalakan bunyi' : 'Bisukan bunyi';
+  }
+  if (simpan) {
+    try { localStorage.setItem(MONA_BISU_KUNCI_V341, bisu ? '1' : '0'); }
+    catch (e) { /* penyimpanan ditolak: pilihan sesi ini */ }
+  }
+}
+function monaInteraksiPenggunaV341() {
+  MONA_V319.interaksi = true;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!MONA_V319.konteksAudio) MONA_V319.konteksAudio = new AC();
+    if (MONA_V319.konteksAudio.state === 'suspended') MONA_V319.konteksAudio.resume();
+  } catch (e) { /* audio tidak tersedia: notifikasi visual tetap */ }
+}
+function monaNadaV341(frekuensi, mulai, durasi, puncak) {
+  const ctx = MONA_V319.konteksAudio;
+  const osilator = ctx.createOscillator();
+  const penguat = ctx.createGain();
+  osilator.type = 'sine';
+  osilator.frequency.value = frekuensi;
+  penguat.gain.setValueAtTime(0.0001, mulai);
+  penguat.gain.exponentialRampToValueAtTime(puncak, mulai + 0.02);
+  penguat.gain.exponentialRampToValueAtTime(0.0001, mulai + durasi);
+  osilator.connect(penguat); penguat.connect(ctx.destination);
+  osilator.start(mulai); osilator.stop(mulai + durasi + 0.05);
+}
+function monaBunyiV341(jenis) {
+  if (monaBisuV341() || !MONA_V319.interaksi) return;
+  try {
+    monaInteraksiPenggunaV341();
+    const ctx = MONA_V319.konteksAudio;
+    if (!ctx) return;
+    const t = ctx.currentTime + 0.01;
+    if (jenis === 'kirim') {
+      // Bunyi kirim: satu nada pendek lebih rendah.
+      monaNadaV341(660, t, 0.14, 0.06);
+    } else {
+      // Bunyi jawaban Mona: dua nada lembut naik khas Mona.
+      monaNadaV341(880, t, 0.22, 0.07);
+      monaNadaV341(1174.66, t + 0.12, 0.3, 0.07);
+    }
+  } catch (e) { /* bunyi gagal: visual tetap */ }
+}
+function monaBadgeSegarkanV341() {
+  const jumlah = MONA_V319.belumDibaca || 0;
+  ['monaTandaBaru', 'monaTandaMinibar'].forEach(id => {
+    const tanda = document.getElementById(id);
+    if (!tanda) return;
+    tanda.textContent = jumlah > 9 ? '9+' : String(jumlah || 1);
+    tanda.classList.toggle('hidden', jumlah < 1);
+    tanda.setAttribute('aria-label', jumlah + ' jawaban baru dari Mona');
+  });
+  const tombol = document.getElementById('monaTombol');
+  if (tombol) tombol.setAttribute('aria-label',
+    jumlah > 0 ? 'Buka obrolan dengan Mona, ' + jumlah + ' jawaban baru'
+      : 'Buka obrolan dengan Mona');
+  const minibar = document.getElementById('monaMinibar');
+  if (minibar) minibar.setAttribute('aria-label',
+    jumlah > 0 ? 'Munculkan lagi obrolan dengan Mona, ' + jumlah + ' jawaban baru'
+      : 'Munculkan lagi obrolan dengan Mona');
+}
+function monaKeBawahV341() {
+  const isi = document.getElementById('monaIsi');
+  if (!isi) return;
+  const kurangiGerak = window.matchMedia
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  isi.scrollTo({ top: isi.scrollHeight, behavior: kurangiGerak ? 'auto' : 'smooth' });
+  const tombol = document.getElementById('monaKeJawabanBaru');
+  if (tombol) tombol.classList.add('hidden');
+  isi.querySelectorAll('.mona-balon-baru').forEach(el => el.classList.remove('mona-balon-baru'));
+}
+function monaNotifikasiJawabanV341(baris) {
+  monaBunyiV341('jawaban');
+  if (!MONA_V319.terbuka) {
+    MONA_V319.belumDibaca = (MONA_V319.belumDibaca || 0) + 1;
+    monaBadgeSegarkanV341();
+    return;
+  }
+  const isi = document.getElementById('monaIsi');
+  if (!isi || !baris) return;
+  const dekatBawah = isi.scrollHeight - isi.scrollTop - isi.clientHeight < 160;
+  if (!dekatBawah) {
+    baris.classList.add('mona-balon-baru');
+    const tombol = document.getElementById('monaKeJawabanBaru');
+    if (tombol) tombol.classList.remove('hidden');
+  }
 }
 function monaSapaanPenggunaV335() {
   if (ME && ME.jenis_kelamin === 'L') return 'Bapak';
@@ -18001,6 +18113,7 @@ function tutupMonaV329(keMinibar) {
 function minimizeMonaV319() { tutupMonaV329(true); }
 async function kirimMonaV319(cepat, labelCepat, opsiUlang) {
   if (MONA_V319.sibuk) return;
+  monaInteraksiPenggunaV341();
   const input = document.getElementById('monaInput');
   const pesan = opsiUlang && opsiUlang.pesan ? opsiUlang.pesan
     : cepat ? (labelCepat || '') : (input ? input.value.trim() : '');
@@ -18014,6 +18127,7 @@ async function kirimMonaV319(cepat, labelCepat, opsiUlang) {
   // v3.30 — Coba lagi mengulang pertanyaan terakhir persis,
   // tanpa menduplikat balon pengguna di percakapan.
   if (!opsiUlang) {
+    monaBunyiV341('kirim');
     monaBalonV319('saya', pesan);
     MONA_V319.pesan.push({ dari: 'saya', teks: pesan });
     monaSimpanPercakapanV321();
@@ -18061,12 +18175,12 @@ async function kirimMonaV319(cepat, labelCepat, opsiUlang) {
     const teksTampil = d.tabel
       ? (d.pengantar || d.jawaban || '')
       : (d.jawaban || monaTeksSapaanV335('Mohon maaf, Bapak/Ibu, saya belum bisa menjawab saat ini.'));
-    monaBalonV319('mona', teksTampil,
-      { tabel: d.tabel || null, penutup: d.tabel ? (d.penutup || null) : null });
+    const barisJawaban = monaBalonV319('mona', teksTampil,
+      { tabel: d.tabel || null, penutup: d.tabel ? (d.penutup || null) : null, notifikasi: true });
     MONA_V319.pesan.push({ dari: 'mona', teks: teksTampil,
       tabel: d.tabel || null, penutup: d.tabel ? (d.penutup || null) : null });
     monaSimpanPercakapanV321();
-    if (!MONA_V319.terbuka) monaTandaBaruV319(true);
+    monaNotifikasiJawabanV341(barisJawaban);
   } catch (e) {
     selesaiMenunggu();
     if (ME) {
@@ -18081,7 +18195,7 @@ async function kirimMonaV319(cepat, labelCepat, opsiUlang) {
             + 'ulang dulu ya, lalu tanyakan lagi ke saya.'
           : 'Mohon maaf, Bapak/Ibu, sambungan ke server terputus. '
             + 'Silakan tekan Coba lagi ya, atau periksa langsung lewat menu terkait.';
-      const baris = monaBalonV319('mona', monaTeksSapaanV335(sebab));
+      const baris = monaBalonV319('mona', monaTeksSapaanV335(sebab), { notifikasi: true });
       if (baris) {
         const balon = baris.querySelector('.mona-balon');
         if (balon) {
@@ -18097,7 +18211,7 @@ async function kirimMonaV319(cepat, labelCepat, opsiUlang) {
           balon.appendChild(coba);
         }
       }
-      if (!MONA_V319.terbuka) monaTandaBaruV319(true);
+      monaNotifikasiJawabanV341(baris);
     }
   } finally {
     MONA_V319.sibuk = false;
@@ -18184,6 +18298,24 @@ function pasangMonaV319() {
   if (cepatToggle) cepatToggle.addEventListener('click', () =>
     monaCepatTerapkanV328(
       document.getElementById('monaCepat').classList.contains('mona-cepat-sembunyi'), true));
+  monaBisuTerapkanV341(monaBisuV341(), false);
+  const bisu = document.getElementById('monaBisu');
+  if (bisu) bisu.addEventListener('click', () => {
+    monaInteraksiPenggunaV341();
+    monaBisuTerapkanV341(!monaBisuV341(), true);
+  });
+  const keBaru = document.getElementById('monaKeJawabanBaru');
+  if (keBaru) keBaru.addEventListener('click', monaKeBawahV341);
+  const isiMona = document.getElementById('monaIsi');
+  if (isiMona) isiMona.addEventListener('scroll', () => {
+    if (isiMona.scrollHeight - isiMona.scrollTop - isiMona.clientHeight < 80) {
+      if (keBaru) keBaru.classList.add('hidden');
+      isiMona.querySelectorAll('.mona-balon-baru')
+        .forEach(el => el.classList.remove('mona-balon-baru'));
+    }
+  }, { passive: true });
+  document.addEventListener('pointerdown', monaInteraksiPenggunaV341, { once: true });
+  document.addEventListener('keydown', monaInteraksiPenggunaV341, { once: true });
   document.querySelectorAll('[data-mona-cepat]').forEach(btn => {
     btn.addEventListener('click', () =>
       kirimMonaV319(btn.dataset.monaCepat, btn.textContent.trim()));

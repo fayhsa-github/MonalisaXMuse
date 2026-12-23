@@ -13,7 +13,7 @@ const cek = (nama, ok) => {
 const blok = css.slice(css.indexOf('/* ---------- v3.36'));
 
 console.log('== Versi + definisi ==');
-cek('APP_VERSION v3.38', app.includes("const APP_VERSION = 'v3.40';"));
+cek('APP_VERSION v3.38', app.includes("const APP_VERSION = 'v3.41';"));
 cek('AGENTS + arsip memuat v3.38',
   agents.includes('v3.38') && arsip.includes('## Definisi v3.38'));
 

@@ -1840,6 +1840,19 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   dipanaskan saat server start, watchdog berkala +
   proses mati dinyalakan lagi otomatis, satu proses per
   instance port masing-masing (RAM menetap di PC).
+- **Notifikasi + bunyi Mona (v3.41, Fayhsa 24 Des 2026
+  02:47 WIB)**: jawaban Mona masuk = badge angka di
+  launcher/minibar bila panel tertutup/minimize, balon
+  baru ditandai halus + tombol "Jawaban baru" gulir ke
+  bawah bila panel terbuka tapi pengguna gulir ke atas
+  (tidak menarik paksa), bunyi halus sekali Web Audio
+  tanpa berkas eksternal; bunyi kirim pesan pengguna nada
+  pendek berbeda, satu saklar bisu di header panel
+  mengendalikan keduanya diingat per perangkat
+  (localStorage monalisa-mona-bisu). Bunyi hanya sesudah
+  interaksi pengguna, tidak untuk sapaan awal/teaser/
+  penenang; reduced-motion dihormati, desktop/HP/tablet
+  terang/gelap.
 - **Admin API submenu beneran + kartu konsisten + anti
   overflow (v3.31, Fayhsa 24 Des 2026 01:32 WIB: submenu
   kok pakai tab, kartu tiap menu tidak konsisten tidak

@@ -306,10 +306,12 @@ bersihkan();
       <header class="mona-kepala">
         <span class="mona-ava-bungkus"><span class="mona-ava-cadangan" aria-hidden="true">M</span><img src="mona.webp" alt="Foto profil Mona" onerror="this.remove()"><span class="mona-online" aria-hidden="true"></span></span>
         <span class="mona-judul"><b>Mona</b><small><i aria-hidden="true"></i>Online — siap membantu</small></span>
+        <button type="button" id="monaBisu" class="mona-kepala-tombol" aria-label="Bisukan bunyi Mona" aria-pressed="false" title="Bisukan bunyi"><svg class="mona-ikon-suara" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.2 6a8.5 8.5 0 0 1 0 12"/></svg><svg class="mona-ikon-bisu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path d="m16 9 5 6M21 9l-5 6"/></svg></button>
         <button type="button" id="monaMinimize" class="mona-kepala-tombol" aria-label="Minimize obrolan Mona" title="Minimize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
         <button type="button" id="monaTutup" class="mona-kepala-tombol" aria-label="Tutup obrolan Mona" title="Tutup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </header>
       <div id="monaIsi" class="mona-isi" aria-live="polite"></div>
+      <button type="button" id="monaKeJawabanBaru" class="mona-ke-jawaban-baru hidden">↓ Jawaban baru</button>
       <div class="mona-cepat-baris">
         <button type="button" id="monaCepatToggle" class="mona-cepat-toggle" aria-expanded="true" aria-controls="monaCepat" title="Sembunyikan menu cepat"><span>Menu cepat</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
       </div>
@@ -330,6 +332,7 @@ bersihkan();
     <button type="button" id="monaMinibar" class="mona-minibar hidden" aria-label="Munculkan lagi obrolan dengan Mona">
       <span class="mona-ava-bungkus"><span class="mona-ava-cadangan" aria-hidden="true">M</span><img src="mona.webp" alt="" onerror="this.remove()"></span>
       <span class="mona-lbl"><b>Mona</b><small>Ketuk untuk melanjutkan obrolan</small></span>
+      <span id="monaTandaMinibar" class="mona-tanda-baru mona-tanda-minibar hidden" aria-label="Ada jawaban baru dari Mona">1</span>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>
     </button>
     <button type="button" id="monaTombol" class="mona-tombol" aria-label="Buka obrolan dengan Mona" aria-expanded="false" aria-controls="monaJendela" title="Tanya Mona">

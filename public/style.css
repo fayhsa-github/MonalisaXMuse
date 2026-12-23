@@ -4665,3 +4665,21 @@ html[data-theme="dark"] .beban-lencana-standar b{color:#e7c65a}
   .beban-siap-animasi:not(.beban-animasi) .beban-grafik .beban-garis-standar{opacity:1;transform:none}
   .beban-baris,.beban-baris::after,.beban-lengkap li::after{transition:none!important}
 }
+
+/* v3.41 — notifikasi jawaban Mona (Fayhsa 24 Des 2026
+   02:47 WIB): badge angka launcher/minibar, balon baru
+   ditandai halus + tombol jawaban baru, saklar bisu header.
+   Bunyi Web Audio di app.js, tanpa berkas eksternal. */
+.mona-minibar{position:relative}
+.mona-tanda-minibar{position:absolute;top:-6px;right:-4px}
+.mona-bisu-aktif .mona-ikon-suara{display:none}
+.mona-ikon-bisu{display:none}
+.mona-bisu-aktif .mona-ikon-bisu{display:block}
+.mona-balon-baru .mona-balon{outline:2px solid var(--gold);outline-offset:2px;animation:monaBalonBaruV341 1.2s ease-in-out 2}
+@keyframes monaBalonBaruV341{0%,100%{box-shadow:0 3px 10px -4px rgba(15,35,71,.18)}50%{box-shadow:0 0 0 5px rgba(201,162,39,.28)}}
+.mona-ke-jawaban-baru{align-self:center;flex:0 0 auto;margin:2px auto 0;padding:7px 16px;border:1.5px solid var(--gold);border-radius:999px;background:var(--surface);color:var(--navy-soft);font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;box-shadow:var(--shadow-mona-md);animation:monaTeaserMasukV329 .25s ease both}
+html[data-tema="gelap"] .mona-ke-jawaban-baru{color:var(--gold-cerah)}
+.mona-ke-jawaban-baru:hover{background:var(--pastel)}
+@media(prefers-reduced-motion:reduce){
+  .mona-balon-baru .mona-balon,.mona-ke-jawaban-baru{animation:none}
+}

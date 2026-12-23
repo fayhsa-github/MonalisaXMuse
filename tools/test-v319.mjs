@@ -42,7 +42,7 @@ for (const p of ['public/app.js', 'server.js', 'lib/chatbot-mona-v319.js', 'lib/
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.19 satu sumber',
-  app.includes("const APP_VERSION = 'v3.40';")
+  app.includes("const APP_VERSION = 'v3.41';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.19 sesudah v3.18 + aturan hidup Mona lokal',
   arsip.indexOf('## Definisi v3.19') > arsip.indexOf('## Definisi v3.18')
@@ -95,7 +95,7 @@ cek('jalur server-langsung (cepat) tanpa penenang, bebas berpenenang sesudah jed
 cek('minimize saat menunggu + tanda halus jawaban baru + coba lagi',
   idx.includes('id="monaTandaBaru"')
   && app.includes('function monaTandaBaruV319(ada)')
-  && app.includes('if (!MONA_V319.terbuka) monaTandaBaruV319(true)')
+  && app.includes('monaNotifikasiJawabanV341(barisJawaban)')
   && css.includes('.mona-tanda-baru{position:absolute')
   && app.includes("coba.textContent = 'Coba lagi'")
   && app.includes('jawaban saya terlalu lama datang'));

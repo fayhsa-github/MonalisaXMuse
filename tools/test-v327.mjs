@@ -22,7 +22,7 @@ for (const p of ['public/app.js', 'server.js']) {
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.29 satu sumber',
-  app.includes("const APP_VERSION = 'v3.40';")
+  app.includes("const APP_VERSION = 'v3.41';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.27 sesudah v3.26 + aturan hidup menu Admin satu kolom',
   arsip.indexOf('## Definisi v3.27') > arsip.indexOf('## Definisi v3.26')

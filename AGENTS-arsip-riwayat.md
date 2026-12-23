@@ -10912,3 +10912,26 @@ aktif, dipanaskan saat server start, watchdog 60 detik
 satu proses per instance port masing-masing.
 Test tools/test-v340.mjs (nama karangan).
 APP_VERSION v3.40.
+
+## Definisi v3.41 — Notifikasi + bunyi jawaban Mona
+
+Fayhsa 24 Des 2026 02:47 WIB: "di chatbot kalo ada
+jawaban dari mona dibuat notifnya di chatbotnya dong,
+terus ada suaranya ya"; tambahan: dari pengguna kirim
+pesan juga ada suaranya, bunyi kirim pendek berbeda nada
+dari bunyi jawaban Mona, saklar bisu yang sama
+mengendalikan keduanya. Jawaban Mona masuk: badge angka
+launcher/minibar bila panel tertutup/minimize (dibersihkan
+saat panel dibuka), balon baru ditandai outline emas
+halus + tombol "↓ Jawaban baru" gulir ke bawah bila panel
+terbuka tapi pengguna sedang gulir ke atas (jawaban tidak
+menarik paksa; gulir sendiri ke bawah menghilangkan
+tanda), bunyi dua nada lembut naik sekali Web Audio
+tanpa berkas eksternal. Bunyi kirim satu nada pendek
+lebih rendah. Saklar bisu header panel (aria-pressed)
+diingat per perangkat localStorage monalisa-mona-bisu.
+Bunyi hanya sesudah interaksi pengguna (autoplay),
+tidak untuk sapaan awal/teaser/penenang/mengetik.
+Reduced-motion: tanpa animasi tanda, gulir langsung.
+Desktop/HP/tablet terang/gelap token tema.
+Test tools/test-v341.mjs. APP_VERSION v3.41.
