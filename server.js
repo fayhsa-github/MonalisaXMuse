@@ -9904,8 +9904,8 @@ const REF_TABLES = {
   kota: { table: 'kota', cols: ['nama', 'provinsi_id'] },
   kecamatan: { table: 'kecamatan', cols: ['nama', 'kota_id'] },
   kelurahan: { table: 'kelurahan', cols: ['nama', 'kecamatan_id'] },
-  lapas: { table: 'lapas', cols: ['nama', 'kota'] },
-  rutan: { table: 'rutan', cols: ['nama', 'kota'] },
+  // v3.09 — lapas/rutan dicabut dari referensi (satu pintu UPT & APH,
+  // Fayhsa 23 Des 2026); tabel lama dibiarkan utuh, tidak dihapus.
   // v1.53 — tindak_pidana (tabel nama lama) bukan referensi resmi
   // lagi; satu-satunya referensi tindak pidana = ref_tindak_pidana
   // lewat /api/ref/tindak-pidana. Tabel lama dibekukan baca-saja
@@ -10181,6 +10181,7 @@ app.get('/api/ref/jenis-litmas/meta', requireAuth, requireLihatReferensi, (req, 
 });
 const bacaRefLama = (req, res) => {
   if (req.params.type === 'tindak_pidana') return res.status(400).json({ error: 'Referensi tindak pidana satu pintu: gunakan tab Tindak Pidana (Pasal).' });
+  if (req.params.type === 'lapas' || req.params.type === 'rutan') return res.status(400).json({ error: 'Referensi Lapas/Rutan satu pintu: gunakan tab UPT & APH.' });
   const r = REF_TABLES[req.params.type];
   if (!r) return res.status(404).json({ error: 'Referensi tidak dikenal' });
   const rows = db.prepare(`SELECT * FROM ${r.table} ORDER BY id`).all();
@@ -10190,6 +10191,7 @@ app.get('/api/ref/:type', requireAuth, requireLihatReferensi, bacaRefLama);
 app.get('/api/ref-form/:type', requireAuth, bacaRefLama);
 app.post('/api/ref/:type', requireAuth, requireKelolaReferensi('buat'), (req, res) => {
   if (req.params.type === 'tindak_pidana') return res.status(400).json({ error: 'Referensi tindak pidana satu pintu: gunakan tab Tindak Pidana (Pasal).' });
+  if (req.params.type === 'lapas' || req.params.type === 'rutan') return res.status(400).json({ error: 'Referensi Lapas/Rutan satu pintu: gunakan tab UPT & APH.' });
   const r = REF_TABLES[req.params.type];
   if (!r) return res.status(404).json({ error: 'Referensi tidak dikenal' });
   const vals = r.cols.map(c => req.body[c] ?? null);
@@ -10202,6 +10204,7 @@ app.post('/api/ref/:type', requireAuth, requireKelolaReferensi('buat'), (req, re
 // Sebelum v1.15 jenis lama hanya bisa tambah + hapus; ubah tidak ada.
 app.put('/api/ref/:type/:id', requireAuth, requireKelolaReferensi('ubah'), (req, res) => {
   if (req.params.type === 'tindak_pidana') return res.status(400).json({ error: 'Referensi tindak pidana satu pintu: gunakan tab Tindak Pidana (Pasal).' });
+  if (req.params.type === 'lapas' || req.params.type === 'rutan') return res.status(400).json({ error: 'Referensi Lapas/Rutan satu pintu: gunakan tab UPT & APH.' });
   const r = REF_TABLES[req.params.type];
   if (!r) return res.status(404).json({ error: 'Referensi tidak dikenal' });
   const lama = db.prepare(`SELECT * FROM ${r.table} WHERE id=?`).get(req.params.id);
@@ -10213,6 +10216,7 @@ app.put('/api/ref/:type/:id', requireAuth, requireKelolaReferensi('ubah'), (req,
 });
 app.delete('/api/ref/:type/:id', requireAuth, requireKelolaReferensi('hapus'), (req, res) => {
   if (req.params.type === 'tindak_pidana') return res.status(400).json({ error: 'Referensi tindak pidana satu pintu: gunakan tab Tindak Pidana (Pasal).' });
+  if (req.params.type === 'lapas' || req.params.type === 'rutan') return res.status(400).json({ error: 'Referensi Lapas/Rutan satu pintu: gunakan tab UPT & APH.' });
   const r = REF_TABLES[req.params.type];
   if (!r) return res.status(404).json({ error: 'Referensi tidak dikenal' });
   try { db.prepare(`DELETE FROM ${r.table} WHERE id=?`).run(req.params.id); res.json({ ok: true }); }

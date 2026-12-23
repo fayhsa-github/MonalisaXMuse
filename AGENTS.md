@@ -1271,6 +1271,15 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tiap tab, sidebar, kop dokumen, warna kategori
   asesmen tidak berubah; prefers-reduced-motion
   mematikan transisi, cetak tanpa wadah tab.
+- **Referensi Lapas/Rutan satu pintu UPT & APH (v3.09,
+  Fayhsa 23 Des 2026: "Referensi lapas dan rutan gak usah
+  lagi dong, kan ada di upt aph")**: tidak ada tab/kelompok
+  Referensi Lapas dan Rutan tersendiri; daftar Lapas,
+  Rutan, LPKA, Bapas, dan APH hanya di tab UPT & APH,
+  dropdown Asal Lapas/Rutan + pemohon mengambil dari situ
+  (filter jenis). Endpoint generik lama lapas/rutan
+  ditutup berarahan ke UPT & APH. Tabel lama lapas/rutan
+  tidak dihapus massal, hanya tidak ditampilkan/dipakai.
 - **Efek tampilan preview (v2.64, Fayhsa menyetujui preview
   efek dari video Mado Labs: "Oke boleh pasang")**: enam efek
   ringan di dalam aplikasi saja, login/loading tidak disentuh

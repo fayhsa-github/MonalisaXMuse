@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.08';
+const APP_VERSION = 'v3.09';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -3021,7 +3021,9 @@ async function start(dariLogin) {
 // dimuat dicoba lagi pada panggilan berikutnya, bukan kosong selamanya.
 let _refFormJanji = null;
 let _refFormGagal = new Set();
-const REF_FORM_LAMA = ['provinsi', 'kota', 'kecamatan', 'kelurahan', 'lapas', 'rutan', 'jenis_program', 'mitra'];
+// v3.09 — Lapas/Rutan tidak lagi referensi tersendiri (Fayhsa
+// 23 Des 2026: "kan ada di upt aph"); satu pintu UPT & APH.
+const REF_FORM_LAMA = ['provinsi', 'kota', 'kecamatan', 'kelurahan', 'jenis_program', 'mitra'];
 const REF_FORM_BARU = [['tindak-pidana', 'ref_tp'], ['upt-aph', 'upt_aph'], ['pendidikan', 'pendidikan'], ['pekerjaan', 'pekerjaan'], ['hubungan', 'hubungan'], ['jenis-litmas', 'ref_jenis_litmas'], ['penerbit-dasar-hukum', 'penerbit_dasar_hukum']];
 async function muatRefFormSekali() {
   const gagal = new Set();
@@ -6732,12 +6734,6 @@ const REF_BARU_CFG = {
     fields: [{ k: 'nama', l: 'Nama (cth: Kemanggisan)' }, { k: 'kecamatan_id', l: 'Kecamatan', type: 'select', opts: () => [['', '— pilih kecamatan —'], ...(REFS.kecamatan || []).map(x => [String(x.id), x.nama])] }],
     filter: { label: 'Kecamatan', filterCol: 'kecamatan_id', opts: () => [['', 'Semua kecamatan'], ...(REFS.kecamatan || []).map(x => [String(x.id), x.nama])] },
     lookup: { kecamatan_id: () => REFS.kecamatan } },
-  'lapas': { label: 'Lapas', plural: 'lapas', lama: true,
-    cols: [['nama', 'Nama'], ['kota', 'Kota']],
-    fields: [{ k: 'nama', l: 'Nama (cth: Lapas Kelas I Cipinang)' }, { k: 'kota', l: 'Kota (cth: Jakarta Timur)' }] },
-  'rutan': { label: 'Rutan', plural: 'rutan', lama: true,
-    cols: [['nama', 'Nama'], ['kota', 'Kota']],
-    fields: [{ k: 'nama', l: 'Nama (cth: Rutan Kelas I Jakarta Pusat)' }, { k: 'kota', l: 'Kota (cth: Jakarta Pusat)' }] },
   // v1.53 — jenis Litmas SATU tabel referensi resmi (jenis_litmas):
   // kode/nama/hari kerja/tahap/kategori dipakai deadline, tahap alur,
   // label, dan daftar layanan Litmas wizard. Endpoint lama generik.
@@ -6752,10 +6748,10 @@ const REF_BARU_CFG = {
     fields: [{ k: 'nama', l: 'Nama (cth: Balai Latihan Kerja ' + INST.kota + ')' }, { k: 'jenis', l: 'Jenis (cth: Pelatihan Kerja)' }, { k: 'alamat', l: 'Alamat' }, { k: 'kecamatan_id', l: 'Kecamatan', type: 'select', opts: () => [['', '— tidak ada —'], ...(REFS.kecamatan || []).map(x => [String(x.id), x.nama])] }],
     lookup: { kecamatan_id: () => REFS.kecamatan } },
 };
-// v1.15 — 15 tab referensi dikelompokkan jadi 2 baris berlabel supaya tidak
+// v1.15 — tab referensi (v3.09 tanpa Lapas/Rutan, satu pintu UPT & APH) dikelompokkan jadi 2 baris berlabel supaya tidak
 // menumpuk dalam satu baris panjang.
 const REF_GROUPS = [
-  { id: 'wilayah', label: 'Wilayah & Umum', keys: ['provinsi', 'kota', 'kecamatan', 'kelurahan', 'lapas', 'rutan', 'upt-aph', 'mitra', 'jenis_program', 'pendidikan', 'pekerjaan', 'hubungan'] },
+  { id: 'wilayah', label: 'Wilayah & Umum', keys: ['provinsi', 'kota', 'kecamatan', 'kelurahan', 'upt-aph', 'mitra', 'jenis_program', 'pendidikan', 'pekerjaan', 'hubungan'] },
   { id: 'pidana', label: 'Pidana & Litmas', keys: ['tindak-pidana', 'jenis_litmas', 'jenis-litmas', 'penerbit-dasar-hukum'] },
 ];
 // v1.15 — helper: opsi select/filter boleh berupa array atau fungsi
@@ -6805,7 +6801,7 @@ function refPanelHTML(key) {
   <div id="refBaruList-${key}">${skeletonSection('daftar')}</div></div>`;
 }
 function refBaruSectionsHTML() {
-  const REF_IKON = { 'tindak-pidana': 'gavel', 'upt-aph': 'shield', pendidikan: 'book', pekerjaan: 'briefcase', hubungan: 'users', 'jenis-litmas': 'doc', 'penerbit-dasar-hukum': 'shield', provinsi: 'map', kota: 'home', kecamatan: 'map', kelurahan: 'pin', lapas: 'shield', rutan: 'shield', jenis_litmas: 'doc', jenis_program: 'clipboard', mitra: 'users' };
+  const REF_IKON = { 'tindak-pidana': 'gavel', 'upt-aph': 'shield', pendidikan: 'book', pekerjaan: 'briefcase', hubungan: 'users', 'jenis-litmas': 'doc', 'penerbit-dasar-hukum': 'shield', provinsi: 'map', kota: 'home', kecamatan: 'map', kelurahan: 'pin', jenis_litmas: 'doc', jenis_program: 'clipboard', mitra: 'users' };
   const tabBtn = key => `<button type="button" role="tab" aria-selected="${key === REF_TAB_AKTIF}" aria-label="${REF_BARU_CFG[key].label}" title="${REF_BARU_CFG[key].label}" id="refTabBtn-${key}" class="${key === REF_TAB_AKTIF ? 'active' : ''}" onclick="showRefTab('${key}')">${tabIkonHTML(REF_IKON[key])}<span class="tab-label">${REF_BARU_CFG[key].label}</span><span class="tab-count" id="refTabCount-${key}"></span></button>`;
   const tabs = REF_GROUPS.map(g => `<div class="section-label ref-group-label">${g.label}</div><div class="tabs tabs-wrap ref-tabs tab-adaptif" role="tablist" aria-label="${g.label}">${g.keys.map(tabBtn).join('')}</div>`).join('');
   return tabs + `<div id="refPanelWrap">${refPanelHTML(REF_TAB_AKTIF)}</div>`;

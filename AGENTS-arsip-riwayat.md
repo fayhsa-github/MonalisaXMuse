@@ -9760,3 +9760,22 @@ mengganti panel (v3.06), jarak field rata tetap.
 Fungsi, hak akses, isi tiap tab, sidebar, login, kop
 dokumen, warna kategori asesmen tidak berubah;
 prefers-reduced-motion mematikan, cetak tanpa wadah tab.
+
+## Definisi v3.09
+
+Referensi Lapas dan Rutan dihapus, satu pintu UPT & APH
+(Fayhsa 23 Des 2026 13:10 WIB: "Referensi lapas dan
+rutan gak usah lagi dong, kan ada di upt aph"). Tab
+Lapas/Rutan hilang dari menu Referensi (REF_BARU_CFG,
+grup Wilayah & Umum, REF_IKON), form tidak lagi memuat
+referensi lama lapas/rutan (REF_FORM_LAMA), dan endpoint
+generik /api/ref/lapas|rutan + /api/ref-form/lapas|rutan
+ditutup berarahan 400 ke tab UPT & APH (pola tindak
+pidana v1.53). Dropdown Asal Lapas/Rutan dan pemohon
+tetap dari ref_upt_aph (filter jenis LAPAS/RUTAN/LPKA,
+seed 649 baris: 333 Lapas, 164 Rutan, 33 LPKA).
+Tabel lama lapas/rutan beserta isinya TIDAK dihapus
+massal — dibiarkan utuh di database, hanya tidak
+ditampilkan/dipakai lagi; seed contoh lama tetap di
+db/seed.sql untuk riwayat. Hak akses Referensi dan
+isi tab lain tidak berubah.
