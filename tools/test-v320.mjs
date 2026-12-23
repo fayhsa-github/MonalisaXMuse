@@ -35,7 +35,7 @@ for (const p of ['public/app.js', 'server.js', 'lib/berita-login-v320.js']) {
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.20 satu sumber',
-  app.includes("const APP_VERSION = 'v3.27';")
+  app.includes("const APP_VERSION = 'v3.28';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.20 sesudah v3.19 + aturan hidup carousel login',
   arsip.indexOf('## Definisi v3.20') > arsip.indexOf('## Definisi v3.19')

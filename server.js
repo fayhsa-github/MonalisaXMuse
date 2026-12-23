@@ -1124,7 +1124,7 @@ const MODUL_HAK_AKSES = [
   // matriks/fungsi/peran tambahan).
   { kode: 'peta', label: 'Peta Sebaran Klien', deskripsi: 'Peta sebaran klien per wilayah', menu: 'peta', cakupan: 'Lihat: tampil di menu; isi mengikuti scope klien akun login (PK hanya caseload-nya). Tidak ada aksi tulis.' },
   { kode: 'fungsi', label: 'Fungsi Tugas', deskripsi: 'Hak per fungsi tugas (Operator TPP/Registrasi/Bimkemas/Bimker, Pejabat, Tugas PK)', menu: 'fungsi', cakupan: 'Lihat/Ubah: hanya Admin TU — terkunci, tidak bisa diberikan ke peran lain, lewat fungsi, atau peran tambahan.' },
-  { kode: 'admin-fonnte', label: 'Admin', deskripsi: 'Pengaturan Admin TU: Komunikasi, Dokumen, AI, Tampilan Login, Catatan & Riwayat', menu: 'admin-fonnte', cakupan: 'Lihat: Kepala dan Admin TU (status/log). Buat/Ubah/Hapus (token, pengaturan, uji, kirim ulang): hanya Admin TU.' },
+  { kode: 'admin-fonnte', label: 'Admin API', deskripsi: 'Pengaturan Admin TU: Komunikasi, Dokumen, AI, Tampilan Login, Catatan & Riwayat', menu: 'admin-fonnte', cakupan: 'Lihat: Kepala dan Admin TU (status/log). Buat/Ubah/Hapus (token, pengaturan, uji, kirim ulang): hanya Admin TU.' },
   { kode: 'arsip', label: 'Arsip Data', deskripsi: 'Arsip data salah input + pemulihan', menu: 'arsip', cakupan: 'Lihat/Buat/Ubah: hanya Admin TU — terkunci, tidak bisa diberikan ke peran lain, lewat fungsi, atau peran tambahan.' },
   { kode: 'audit-log', label: 'Audit Log', deskripsi: 'Jejak siapa mengubah apa + ekspor', menu: 'audit-log', cakupan: 'Lihat: hanya Admin TU — terkunci, tidak bisa diberikan ke peran lain, lewat fungsi, atau peran tambahan. Tidak ada aksi tulis.' },
   { kode: 'kritik-saran', label: 'Kritik & Saran', deskripsi: 'Kirim masukan + lampiran screenshot, lihat status & tanggapan (Masukan Saya)', menu: 'kritik-saran', cakupan: 'Lihat/Buat: semua peran SELAIN Admin TU — Admin hanya mengelola, tidak bisa kirim masukan (lantai server). Ubah/Hapus: tidak dipakai, masukan tidak bisa diedit/dihapus pengirim.' },
@@ -22383,7 +22383,7 @@ app.post('/api/pengingat/:id/kirim-ulang', requireAuth, async (req, res) => {
   if (!log) return res.status(404).json({ error: 'Pengingat tidak ditemukan' });
   if (log.litmas_id) { const litLog = db.prepare('SELECT * FROM litmas WHERE id=?').get(log.litmas_id); if (litLog && litmasAtauKlienTerarsip(litLog)) return res.status(404).json({ error: 'Pengingat tidak ditemukan' }); }
   if (log.status === 'TERKIRIM') return res.status(400).json({ error: 'Pengingat ini sudah terkirim' });
-  if (log.jenis === 'UJI') return res.status(400).json({ error: 'Pesan uji hanya bisa dikirim ulang dari menu Admin' });
+  if (log.jenis === 'UJI') return res.status(400).json({ error: 'Pesan uji hanya bisa dikirim ulang dari menu Admin API' });
   const hasil = await kirimUlangPengingat(log);
   if (hasil.error) return res.status(hasil.kode || 400).json({ error: hasil.error });
   res.json({ ok: true, id: hasil.id || log.id, kirim_ulang_dari_id: log.id, status: hasil.status, alasan: hasil.alasan });
@@ -22400,7 +22400,7 @@ app.post('/api/pengingat/:id/kirim-ulang', requireAuth, async (req, res) => {
 const ADMIN_FONNTE_LIHAT = ['ADMIN_TU', 'KEPALA'];
 function gerbangAdminFonnteLihat(req, res, pesan) {
   if (!ADMIN_FONNTE_LIHAT.includes(req.user.peran)) {
-    res.status(403).json({ error: pesan || 'Menu Admin hanya untuk Admin TU dan Kepala Bapas' });
+    res.status(403).json({ error: pesan || 'Menu Admin API hanya untuk Admin TU dan Kepala Bapas' });
     return false;
   }
   return true;

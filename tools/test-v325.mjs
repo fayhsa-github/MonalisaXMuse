@@ -27,7 +27,7 @@ console.log('== Sintaks + versi + definisi ==');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' }); cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
 cek('APP_VERSION v3.25 satu sumber',
-  app.includes("const APP_VERSION = 'v3.27';")
+  app.includes("const APP_VERSION = 'v3.28';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.25 sesudah v3.24 + aturan hidup submenu Admin',
   arsip.indexOf('## Definisi v3.25') > arsip.indexOf('## Definisi v3.24')
@@ -45,7 +45,7 @@ cek('lima submenu urut Komunikasi/Dokumen/AI/Tampilan Login/Catatan & Riwayat be
   && ['chat', 'doc', 'spark', 'camera', 'history'].every(x => def.includes(`'${x}'`))
   && app.includes("spark: '<svg"));
 cek('tab adaptif v3.08 satu komponen (desktop label penuh, HP ikon + label aktif)',
-  app.includes('class="tabs tab-adaptif admin-submenu" role="tablist" aria-label="Submenu Admin"')
+  app.includes('class="tabs tab-adaptif admin-submenu" role="tablist" aria-label="Submenu Admin API"')
   && app.includes('data-admin-submenu="${id}"')
   && app.includes('tabIkonHTML(ikon)')
   && css.includes('.admin-submenu{margin:0 0 18px}')
@@ -225,7 +225,7 @@ try {
   const rApp = await fetch(sv.base + '/app.js', { headers: H(admin) });
   const teksApp = await rApp.text();
   cek('app.js terlayani v3.25 + submenu Admin lima panel',
-    teksApp.includes("const APP_VERSION = 'v3.27';")
+    teksApp.includes("const APP_VERSION = 'v3.28';")
     && teksApp.includes('ADMIN_SUBMENU_DEF')
     && teksApp.includes('gantiSubmenuAdmin')
     && teksApp.includes('afRingkasKomunikasi'));

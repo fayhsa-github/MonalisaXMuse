@@ -21,8 +21,8 @@ for (const p of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', p], { stdio: 'pipe' }); cek('node --check ' + p, true); }
   catch { cek('node --check ' + p, false); }
 }
-cek('APP_VERSION v3.27 satu sumber',
-  app.includes("const APP_VERSION = 'v3.27';")
+cek('APP_VERSION v3.28 satu sumber',
+  app.includes("const APP_VERSION = 'v3.28';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.27 sesudah v3.26 + aturan hidup menu Admin satu kolom',
   arsip.indexOf('## Definisi v3.27') > arsip.indexOf('## Definisi v3.26')
@@ -35,13 +35,13 @@ cek('label lama nol di app.js + server.js',
   && !app.includes('Fonnte dan Konsep Surat Perintah')
   && !srv.includes('Fonnte dan Konsep Surat Perintah'));
 cek('sidebar menu Admin, id/route admin-fonnte tetap',
-  app.includes("['admin-fonnte', 'Admin', 'shield', 'Administrasi', ['KEPALA', 'ADMIN_TU']]"));
+  app.includes("['admin-fonnte', 'Admin API', 'shield', 'Administrasi', ['KEPALA', 'ADMIN_TU']]"));
 cek('judul halaman Admin + subjudul lima submenu',
-  app.includes("setPage('Admin', 'Komunikasi, Dokumen, AI, Tampilan Login, Catatan & Riwayat')"));
+  app.includes("setPage('Admin API', 'Komunikasi, Dokumen, AI, Tampilan Login, Catatan & Riwayat')"));
 cek('label modul Hak Akses Admin sinkron label menu + deskripsi isi',
-  srv.includes("{ kode: 'admin-fonnte', label: 'Admin', deskripsi: 'Pengaturan Admin TU: Komunikasi, Dokumen, AI, Tampilan Login, Catatan & Riwayat'"));
+  srv.includes("{ kode: 'admin-fonnte', label: 'Admin API', deskripsi: 'Pengaturan Admin TU: Komunikasi, Dokumen, AI, Tampilan Login, Catatan & Riwayat'"));
 cek('pesan error menu Admin (bukan label lama)',
-  srv.includes("'Menu Admin hanya untuk Admin TU dan Kepala Bapas'")
+  srv.includes("'Menu Admin API hanya untuk Admin TU dan Kepala Bapas'")
   && srv.includes('hanya bisa dikirim ulang dari menu Admin'));
 
 console.log('== Lima submenu sesuai isi, panel saja ==');
@@ -61,7 +61,7 @@ cek('rangkaian terkait tetap satu submenu',
   && app.includes("kelompokAdmin('Slide Instagram & carousel berita login'"));
 
 console.log('== Kartu satu kolom ke bawah ==');
-const blok = css.slice(css.indexOf('v3.27 — menu Admin'));
+const blok = css.slice(css.indexOf('v3.27 — menu Admin'), css.indexOf('/* v3.28'));
 cek('blok v3.27 ada di akhir style.css', blok.length > 200);
 cek('admin-grid di panel Admin satu kolom (termasuk grid bersarang sprint)',
   blok.includes('.admin-panel .admin-grid,')

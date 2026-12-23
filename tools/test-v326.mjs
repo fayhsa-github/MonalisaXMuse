@@ -1,4 +1,4 @@
-// Uji v3.27 — preview slide Instagram sesuai link: ambil
+// Uji v3.28 — preview slide Instagram sesuai link: ambil
 // otomatis jalan utama (segera, embed publik cadangan,
 // alasan jujur + ambil ulang Admin), unggah manual hanya
 // cadangan terakhir yang mengalahkan unduhan. Sandbox
@@ -28,11 +28,11 @@ for (const p of ['public/app.js', 'server.js', 'lib/preview-slide-login-v324.js'
   try { execFileSync('node', ['--check', p], { stdio: 'pipe' }); cek('node --check ' + p, true); }
   catch { cek('node --check ' + p, false); }
 }
-cek('APP_VERSION v3.27 satu sumber',
-  app.includes("const APP_VERSION = 'v3.27';")
+cek('APP_VERSION v3.28 satu sumber',
+  app.includes("const APP_VERSION = 'v3.28';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
-cek('definisi v3.27 sesudah v3.25 + aturan hidup preview sesuai link',
-  arsip.indexOf('## Definisi v3.27') > arsip.indexOf('## Definisi v3.25')
+cek('definisi v3.28 sesudah v3.25 + aturan hidup preview sesuai link',
+  arsip.indexOf('## Definisi v3.28') > arsip.indexOf('## Definisi v3.25')
   && agents.includes('Preview slide Instagram sesuai link + cadangan manual')
   && agents.includes('Pengambilan otomatis dari link adalah jalan utama'));
 

@@ -1672,6 +1672,23 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tab submenu supaya tidak melar. Hanya halaman Admin;
   halaman lain, fungsi, endpoint, hak Admin TU/Kepala
   tidak berubah.
+- **Menu cepat Mona bisa disembunyikan (v3.28, Fayhsa
+  24 Des 2026 01:10 WIB: "menu cepat di chat bot bisa di
+  sembunyikan dan di munculkan ya biar kolom chatnya gak
+  kekecilan keliatannya")**: tombol toggle kecil "Menu
+  cepat" ber-chevron (aria-expanded/aria-controls) di atas
+  chip pertanyaan cepat panel Mona; disembunyikan = area
+  pesan membesar memakai ruangnya tanpa celah kosong,
+  dimunculkan kembali seperti semula, transisi halus
+  ringan hormati prefers-reduced-motion, pilihan diingat
+  per perangkat (localStorage monalisa-mona-menu-cepat).
+  Nama menu Admin (v3.27) menjadi "Admin API" di semua
+  permukaan (sidebar, judul halaman, label modul Hak
+  Akses, pesan error, aria submenu); id/route/hak tidak
+  berubah
+  tidak reset tiap buka panel/pindah halaman. Desktop +
+  HP, terang + gelap, tidak menutupi kolom ketik/kirim,
+  minimize + fungsi chat/AI lokal tidak berubah.
 - **Efek tampilan preview (v2.64, Fayhsa menyetujui preview
   efek dari video Mado Labs: "Oke boleh pasang")**: enam efek
   ringan di dalam aplikasi saja, login/loading tidak disentuh

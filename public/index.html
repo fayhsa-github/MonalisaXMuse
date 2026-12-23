@@ -302,7 +302,10 @@ bersihkan();
         <button type="button" id="monaMinimize" class="mona-minimize" aria-label="Minimize chat Mona" title="Minimize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
       </header>
       <div id="monaIsi" class="mona-isi" aria-live="polite"></div>
-      <div class="mona-cepat" aria-label="Pertanyaan cepat">
+      <div class="mona-cepat-baris">
+        <button type="button" id="monaCepatToggle" class="mona-cepat-toggle" aria-expanded="true" aria-controls="monaCepat" title="Sembunyikan menu cepat"><span>Menu cepat</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      </div>
+      <div id="monaCepat" class="mona-cepat" aria-label="Pertanyaan cepat">
         <button type="button" data-mona-cepat="tenggat">Litmas mendekati tenggat</button>
         <button type="button" data-mona-cepat="wajlap">Wajib lapor hari ini &amp; besok</button>
         <button type="button" data-mona-cepat="beban">Ringkasan beban saya</button>

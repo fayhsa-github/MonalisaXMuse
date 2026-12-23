@@ -10420,3 +10420,29 @@ v3.13 khusus .admin-panel, termasuk grid bersarang konsep
 Surat Perintah), jarak ritme v3.06, lebar maks 920px.
 Hanya halaman Admin. Test tools/test-v327.mjs.
 APP_VERSION v3.27.
+
+## Definisi v3.28
+
+Menu cepat chatbot Mona bisa disembunyikan dan dimunculkan
+(Fayhsa 24 Des 2026 01:10 WIB: "menu cepat di chat bot
+bisa di sembunyikan dan di munculkan ya biar kolom
+chatnya gak kekecilan keliatannya"). Tombol toggle kecil
+"Menu cepat" ber-chevron (aria-expanded, aria-controls
+monaCepat) di atas chip pertanyaan cepat; disembunyikan =
+chip runtuh (max-height/opacity, tabIndex -1, aria-hidden)
+dan area pesan flex:1 membesar memakai ruangnya tanpa
+celah kosong, dimunculkan kembali seperti semula.
+Transisi halus ringan, prefers-reduced-motion tanpa
+transisi. Pilihan diingat per perangkat localStorage
+monalisa-mona-menu-cepat ('1'/'0'), diterapkan saat panel
+dipasang, tidak reset tiap buka/minimize/pindah halaman.
+Desktop + HP, terang + gelap token tema, kolom ketik +
+tombol kirim tetap di bawah tidak tertutup, minimize dan
+fungsi chat/AI lokal tidak berubah. Markup
+public/index.html, logika public/app.js, gaya blok v3.28
+akhir public/style.css. Test tools/test-v328.mjs.
+APP_VERSION v3.28. Tambahan paket yang sama: nama menu
+Admin (v3.27) menjadi "Admin API" di semua permukaan
+(sidebar, judul halaman, label modul Hak Akses, pesan
+error menu Admin API, aria-label Submenu Admin API);
+id/route admin-fonnte dan hak akses tidak berubah.

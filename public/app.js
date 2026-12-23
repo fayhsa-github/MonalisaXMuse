@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.27';
+const APP_VERSION = 'v3.28';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -2799,7 +2799,7 @@ function navItems() {
     // v1.32 — Ruang Admin: kelola hanya ADMIN_TU; KEPALA lihat
     // status/log saja. Baris matriks v2.36 + lantai gerbang peran di
     // sini + API (peran lain menu tersembunyi, API 403).
-    ['admin-fonnte', 'Admin', 'shield', 'Administrasi', ['KEPALA', 'ADMIN_TU']],
+    ['admin-fonnte', 'Admin API', 'shield', 'Administrasi', ['KEPALA', 'ADMIN_TU']],
     // v1.34 — Arsip data salah input: hanya Admin TU (baris
     // matriks v2.36 + lantai gerbang peran di sini + API).
     ['arsip', 'Arsip Data', 'doc', 'Administrasi', ['ADMIN_TU']],
@@ -4061,7 +4061,7 @@ async function showIsi(view, arg, opts) {
   if (view === 'users') { setPage('Manajemen User', 'Akun, peran, seksi lengkap & jabatan struktural'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderUsers(v); return; }
   if (view === 'hak-akses') { setPage('Hak Akses', 'Matriks Hak Akses menu × peran — beda dari Fungsi Tugas per user'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderHakAkses(v); return; }
   if (view === 'fungsi') { setPage('Fungsi Tugas', 'Fungsi tugas tambahan per user — beda dari Hak Akses menu per peran'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderFungsi(v); return; }
-  if (view === 'admin-fonnte') { setPage('Admin', 'Komunikasi, Dokumen, AI, Tampilan Login, Catatan & Riwayat'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderAdminFonnte(v); return; }
+  if (view === 'admin-fonnte') { setPage('Admin API', 'Komunikasi, Dokumen, AI, Tampilan Login, Catatan & Riwayat'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderAdminFonnte(v); return; }
   if (view === 'arsip') { setPage('Arsip Data', 'Data salah input yang diarsipkan'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderArsip(v); return; }
   if (view === 'audit-log') { setPage('Audit Log', 'Tracing perubahan semua user'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderAuditLog(v); return; }
   if (view === 'kritik-saran') { setPage('Kritik & Saran', 'Masukan Anda untuk perbaikan Monalisa'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderKritikSaran(v); return; }
@@ -8077,7 +8077,7 @@ async function renderAdminFonnte(v) {
       <div class="meta">${esc(a.user_nama || '—')} • ${fmtTgl(a.created_at)}${a.created_at ? ' ' + esc(String(a.created_at).slice(11, 16)) : ''}</div></div></div>`).join('')
       : '<p class="muted">Belum ada perubahan token tercatat.</p>'}
   </div>`;
-  const tabSubmenu = `<div class="tabs tab-adaptif admin-submenu" role="tablist" aria-label="Submenu Admin">${submenuTampil.map(([id, label, ikon]) => `<button type="button" role="tab" data-admin-submenu="${id}" aria-selected="${ADMIN_SUBMENU === id}" aria-label="${label}" title="${label}" class="${ADMIN_SUBMENU === id ? 'active' : ''}" onclick="gantiSubmenuAdmin('${id}', this)">${tabIkonHTML(ikon)}<span class="tab-label">${label}</span></button>`).join('')}</div>`;
+  const tabSubmenu = `<div class="tabs tab-adaptif admin-submenu" role="tablist" aria-label="Submenu Admin API">${submenuTampil.map(([id, label, ikon]) => `<button type="button" role="tab" data-admin-submenu="${id}" aria-selected="${ADMIN_SUBMENU === id}" aria-label="${label}" title="${label}" class="${ADMIN_SUBMENU === id ? 'active' : ''}" onclick="gantiSubmenuAdmin('${id}', this)">${tabIkonHTML(ikon)}<span class="tab-label">${label}</span></button>`).join('')}</div>`;
   v.innerHTML = tabSubmenu
     + panelAdmin('komunikasi', 'afRingkasKomunikasi',
       AF_RINGKAS_WA + (kelola ? afChipRingkas('Email', 'memuat status…', false) : ''),
@@ -17819,6 +17819,30 @@ async function kirimMonaV319(cepat, labelCepat) {
     MONA_V319.sibuk = false;
   }
 }
+// v3.28 — menu cepat Mona bisa disembunyikan/dimunculkan
+// (Fayhsa 24 Des 2026 01:10 WIB) supaya kolom chat tidak
+// kekecilan; pilihan diingat per perangkat (localStorage),
+// area pesan membesar memakai ruangnya (flex), minimize dan
+// fungsi chat tidak berubah.
+const MONA_CEPAT_KUNCI_V328 = 'monalisa-mona-menu-cepat';
+function monaCepatTampilV328() {
+  try { return localStorage.getItem(MONA_CEPAT_KUNCI_V328) !== '0'; }
+  catch (e) { return true; }
+}
+function monaCepatTerapkanV328(tampil, simpan) {
+  const cepat = document.getElementById('monaCepat');
+  const toggle = document.getElementById('monaCepatToggle');
+  if (!cepat || !toggle) return;
+  cepat.classList.toggle('mona-cepat-sembunyi', !tampil);
+  cepat.setAttribute('aria-hidden', tampil ? 'false' : 'true');
+  cepat.querySelectorAll('button').forEach(b => { b.tabIndex = tampil ? 0 : -1; });
+  toggle.setAttribute('aria-expanded', tampil ? 'true' : 'false');
+  toggle.title = tampil ? 'Sembunyikan menu cepat' : 'Tampilkan menu cepat';
+  if (simpan) {
+    try { localStorage.setItem(MONA_CEPAT_KUNCI_V328, tampil ? '1' : '0'); }
+    catch (e) { /* penyimpanan ditolak: pilihan berlaku sesi ini */ }
+  }
+}
 function pasangMonaV319() {
   const tombol = document.getElementById('monaTombol');
   if (!tombol || tombol.dataset.terpasang) return;
@@ -17832,6 +17856,11 @@ function pasangMonaV319() {
   if (input) input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); kirimMonaV319(null, null); }
   });
+  monaCepatTerapkanV328(monaCepatTampilV328(), false);
+  const cepatToggle = document.getElementById('monaCepatToggle');
+  if (cepatToggle) cepatToggle.addEventListener('click', () =>
+    monaCepatTerapkanV328(
+      document.getElementById('monaCepat').classList.contains('mona-cepat-sembunyi'), true));
   document.querySelectorAll('[data-mona-cepat]').forEach(btn => {
     btn.addEventListener('click', () =>
       kirimMonaV319(btn.dataset.monaCepat, btn.textContent.trim()));
