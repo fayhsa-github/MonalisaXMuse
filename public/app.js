@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.11';
+const APP_VERSION = 'v3.13';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -7947,20 +7947,33 @@ async function renderAdminFonnte(v) {
   const sumberTeks = t.sumber === 'admin' ? 'Diisi Admin TU di halaman ini'
     : t.sumber === 'env' ? 'Dari pengaturan server'
     : 'Belum diisi';
-  v.innerHTML = `
-  <div class="card anim-in-1"><div class="card-head"><div><h2>Status Pengingat WhatsApp</h2>
+  // v3.13 — halaman Admin dibagi section jelas per kelompok
+  // settingan (Komunikasi/Dokumen/AI/Catatan & Riwayat), kartu
+  // sekeluarga berdampingan di desktop, bertumpuk di HP. Hanya
+  // penataan tampilan: fungsi/hak akses/endpoint tidak berubah.
+  const seksiAdmin = (judul, ket, isi) => `
+  <section class="admin-seksi">
+    <div class="admin-seksi-head"><h2>${judul}</h2><p class="muted">${ket}</p></div>
+    <div class="admin-grid">${isi}</div>
+  </section>`;
+  const kartuWaStatus = `
+  <div class="card anim-in-1"><div class="card-head"><div><h3>Status Pengingat WhatsApp</h3>
     <p class="muted" style="margin:0">Perangkat pengirim, kuota pesan, dan masa berlaku paket.</p></div>
     <div class="btn-row">${d.fonnte_aktif ? '<span class="badge">Pengingat aktif</span>' : fonnteNonaktifBadge(0)}
     <button class="ghost sm" onclick="afMuatStatus(true)">Muat ulang status</button></div></div>
+    <div class="admin-grup-label">Status</div>
     <div id="afStatus">${skeletonSection('panel')}</div>
-  </div>
-  <div class="card anim-in-2"><div class="card-head"><div><h3>Token Perangkat</h3>
+  </div>`;
+  const kartuTokenWa = `
+  <div class="card anim-in-2"><div class="card-head"><div><h3>Token Perangkat WhatsApp</h3>
     <p class="muted" style="margin:0">Token menghubungkan Monalisa ke nomor WhatsApp pengirim. Nilai token tidak pernah ditampilkan utuh.</p></div></div>
+    <div class="admin-grup-label">Status</div>
     <dl class="kv">
       <dt>Keadaan</dt><dd>${t.terpasang ? `Terpasang <b>${esc(t.tersamar || '••••')}</b>` : 'Belum ada token'}</dd>
       <dt>Sumber</dt><dd>${esc(sumberTeks)}${t.sumber === 'admin' && t.diubah_oleh ? ` — terakhir diubah ${esc(t.diubah_oleh)}${t.diubah_pada ? ', ' + fmtTgl(t.diubah_pada) : ''}` : ''}</dd>
     </dl>
     ${kelola ? `
+    <div class="admin-grup-label">Isian &amp; simpan</div>
     <label>${t.sumber === 'admin' ? 'Ganti token' : 'Isi token perangkat'}</label>
     <input id="afToken" type="password" autocomplete="off" placeholder="Tempel token perangkat di sini">
     <p class="hint">Token di sini yang dipakai. Jaga cadangan data seperti kata sandi.</p>
@@ -7969,19 +7982,22 @@ async function renderAdminFonnte(v) {
       ${t.sumber === 'admin' ? '<button class="ghost" onclick="afHapusToken()">Hapus Token</button>' : ''}
     </div>` : '<p class="muted small">Anda hanya bisa melihat status dan log. Pengisian token dilakukan Admin TU.</p>'}
   </div>
-  ${kelola ? `
-  <div class="card anim-in-3"><div class="card-head"><div><h3>Kirim Pesan Uji</h3>
+  `;
+  const kartuUjiWa = kelola ? `
+  <div class="card anim-in-3"><div class="card-head"><div><h3>Kirim Pesan Uji WhatsApp</h3>
     <p class="muted" style="margin:0">Satu pesan ke nomor pilihan untuk memastikan pengiriman berjalan. Tercatat di log sebagai Pesan uji.</p></div></div>
+    <div class="admin-grup-label">Isian &amp; kirim</div>
     <label>Nomor HP tujuan</label>
     <input id="afUjiNomor" type="tel" inputmode="tel" data-no-hp placeholder="0812xxxxxxxx">
     <label>Isi pesan</label>
     <textarea id="afUjiPesan" rows="3" maxlength="1000">Pesan uji dari Monalisa — pengingat WhatsApp ${esc(INST.nama)} sudah aktif. Mohon tidak membalas pesan ini.</textarea>
     <div class="btn-row"><button class="primary" onclick="afKirimUji()">Kirim Pesan Uji</button></div>
-  </div>` : ''}
-  <div id="afSprint">${skeletonSection('panel')}</div>
-  ${kelola ? `<div id="afEmail">${skeletonSection('panel')}</div>` : ''}
-  ${kelola ? `<div id="afAi">${skeletonSection('panel')}</div>` : ''}
-  <div class="card anim-in-3"><div class="card-head"><div><h3>Log Pengiriman</h3>
+  </div>` : '';
+  const kartuEmail = kelola ? `<div id="afEmail" class="admin-sel">${skeletonSection('panel')}</div>` : '';
+  const kartuSprint = `<div id="afSprint" class="admin-sel-lebar">${skeletonSection('panel')}</div>`;
+  const kartuAi = kelola ? `<div id="afAi" class="admin-sel-lebar">${skeletonSection('panel')}</div>` : '';
+  const kartuLogWa = `
+  <div class="card card-lebar anim-in-3"><div class="card-head"><div><h3>Log Pengiriman WhatsApp</h3>
     <p class="muted" style="margin:0">Semua pengingat yang tercatat, terbaru dulu.</p></div></div>
     <div class="toolbar">
       <select id="afFilterStatus" onchange="AF_LOG.status = this.value; AF_LOG.page = 1; afMuatLog()">
@@ -7996,22 +8012,35 @@ async function renderAdminFonnte(v) {
       </select>
     </div>
     <div id="afLog">${skeletonSection('tabel')}</div>
-  </div>
+  </div>`;
+  const kartuRiwayatToken = `
   <div class="card anim-in-3"><div class="card-head"><div><h3>Riwayat Perubahan Token</h3>
     <p class="muted" style="margin:0">Siapa mengubah atau menghapus token dan kapan. Nilai token tidak dicatat.</p></div></div>
     ${(d.audit || []).length ? (d.audit || []).map(a => `<div class="list-row"><div class="grow"><b>${esc(a.aksi)}</b>
       <div class="meta">${esc(a.user_nama || '—')} • ${fmtTgl(a.created_at)}${a.created_at ? ' ' + esc(String(a.created_at).slice(11, 16)) : ''}</div></div></div>`).join('')
       : '<p class="muted">Belum ada perubahan token tercatat.</p>'}
   </div>`;
+  v.innerHTML =
+    seksiAdmin('Komunikasi', 'Pengingat WhatsApp dan email otomatis untuk penunjukan Pembimbing Kemasyarakatan.',
+      kartuWaStatus + kartuTokenWa + kartuUjiWa + kartuEmail)
+    + seksiAdmin('Dokumen', 'Konsep Surat Perintah Google Docs yang dibagikan ke Pembimbing Kemasyarakatan.',
+      kartuSprint)
+    + (kelola ? seksiAdmin('AI', 'Sempurnakan Kalimat khusus Pembimbing Kemasyarakatan — AI Lokal bawaan, Google API pilihan Admin TU.',
+      kartuAi) : '')
+    + seksiAdmin('Catatan &amp; Riwayat', 'Log pengiriman dan riwayat perubahan pengaturan, tanpa nilai token.',
+      kartuLogWa + kartuRiwayatToken);
   afMuatStatus(false);
   afMuatLog();
   afMuatSprint();
   if (kelola) { afMuatEmail(); afMuatAi(); }
 }
 
-/* ---------- AI Lokal v3.10 (kartu di halaman Admin) ---------- */
-// Saklar + batas panjang + status model + catatan pemakaian
-// tanpa isi teks. Prompt terkunci di server, tidak diatur di sini.
+/* ---------- AI Sempurnakan Kalimat v3.10 + pilihan penyedia v3.12 ---------- */
+// Kartu Admin TU: pilihan penyedia AI Lokal (bawaan, teks tidak
+// keluar komputer) atau Google API Gemini (kalimat draft PK
+// dikirim ke server Google — peringatan + konfirmasi wajib
+// sebelum tersimpan, API key dimasukkan Admin TU sendiri dan
+// hanya tampil tersamar). Prompt terkunci di server.
 async function afMuatAi() {
   const el = document.getElementById('afAi');
   if (!el) return;
@@ -8019,34 +8048,82 @@ async function afMuatAi() {
   try { d = await api('/api/admin-ai'); }
   catch (e) { el.innerHTML = `<div class="card"><div class="alert">${esc(e.message)}</div></div>`; return; }
   const a = d.ai || {};
-  const keadaanLabel = { 'belum-terpasang': 'Model belum terpasang', mati: 'Model belum dimuat', memuat: 'Model sedang dimuat', siap: 'Model siap', sibuk: 'Model sedang bekerja' }[a.keadaan] || a.keadaan || '-';
-  el.innerHTML = `<div class="card anim-in-3"><div class="card-head"><div><h3>AI Lokal — Sempurnakan Kalimat PK</h3>
-    <p class="muted" style="margin:0">Model bahasa berjalan lokal di komputer ini; teks draft PK tidak dikirim ke layanan luar. Khusus Pembimbing Kemasyarakatan.</p></div>
-    <div class="btn-row">${a.aktif ? '<span class="badge">AI lokal aktif</span>' : '<span class="badge warn">AI lokal belum aktif</span>'}</div></div>
+  const lokal = a.lokal || a;
+  const google = a.google || {};
+  const gkey = google.api_key || {};
+  const penyedia = a.penyedia === 'google' ? 'google' : 'lokal';
+  const keadaanLabel = { 'belum-terpasang': 'Model lokal belum terpasang', mati: 'Model lokal belum dimuat', memuat: 'Model lokal sedang dimuat', siap: 'Model lokal siap', sibuk: 'Model lokal sedang bekerja' }[lokal.keadaan] || lokal.keadaan || '-';
+  const penyediaLabel = penyedia === 'google' ? 'Google API' : 'AI Lokal';
+  el.innerHTML = `<div class="card anim-in-3"><div class="card-head"><div><h3>AI — Sempurnakan Kalimat PK</h3>
+    <p class="muted" style="margin:0">Khusus Pembimbing Kemasyarakatan. Bawaan AI Lokal: model berjalan di komputer ini dan teks draft PK tidak dikirim ke layanan luar. Google API hanya bila dipilih dan dikonfirmasi di bawah.</p></div>
+    <div class="btn-row">${a.aktif ? `<span class="badge">${esc(penyediaLabel)} aktif</span>` : '<span class="badge warn">AI belum aktif</span>'}</div></div>
+    <div class="admin-grup-label">Status</div>
     <dl class="kv">
-      <dt>Keadaan model</dt><dd>${esc(keadaanLabel)}${a.antrean ? ' • antrean ' + esc(String(a.antrean)) : ''}</dd>
+      <dt>Penyedia terpilih</dt><dd>${esc(penyediaLabel)}</dd>
+      <dt>AI Lokal</dt><dd>${esc(keadaanLabel)}${lokal.antrean ? ' • antrean ' + esc(String(lokal.antrean)) : ''}</dd>
+      <dt>Google API</dt><dd>${gkey.terpasang ? `API key terpasang <b>${esc(gkey.tersamar || '••••')}</b>` : 'API key belum diisi'} • model ${esc(google.model || 'gemini-2.5-flash')}</dd>
       <dt>Saklar fitur</dt><dd>${a.saklar_aktif ? 'Hidup' : 'Mati'}</dd>
       <dt>Batas panjang isian</dt><dd>${esc(String(a.batas_karakter || ''))} karakter</dd>
     </dl>
-    <label><input type="checkbox" id="afAiAktif" ${a.saklar_aktif ? 'checked' : ''}> Fitur AI lokal dihidupkan</label>
+    <div class="admin-grup-label">Penyedia</div>
+    <label>Penyedia AI</label>
+    <label><input type="radio" name="afAiPenyedia" value="lokal" ${penyedia === 'lokal' ? 'checked' : ''} onchange="afAiPenyediaBerubah()"> AI Lokal (bawaan — teks tidak keluar komputer ini)</label>
+    <label><input type="radio" name="afAiPenyedia" value="google" ${penyedia === 'google' ? 'checked' : ''} onchange="afAiPenyediaBerubah()"> Google API — Gemini dari Google AI Studio</label>
+    <div id="afAiGoogleBox" class="${penyedia === 'google' ? '' : 'hidden'}">
+      <div class="alert"><b>Peringatan sebelum memakai Google API:</b> kalimat draft PK akan dikirim ke server Google untuk disempurnakan. Tingkat gratis Google memakai kiriman untuk pengembangan dan boleh ditinjau manusia, sehingga <b>tidak untuk data klien asli</b>. Tingkat berbayar tidak dipakai pengembangan, tetapi data tetap keluar kantor. Pastikan pemakaiannya sesuai izin pimpinan/IT.</div>
+      <label>API key Google AI Studio</label>
+      <input id="afAiGoogleKey" type="password" autocomplete="off" placeholder="${gkey.terpasang ? 'Kosongkan bila tidak diganti' : 'Tempelkan API key dari Google AI Studio di sini'}">
+      <p class="hint">API key dimasukkan Admin TU sendiri, tersimpan di server, dan tidak ditampilkan utuh lagi. Jaga cadangan data sebagaimana menjaga kata sandi.</p>
+      <label>Model Gemini</label>
+      <input id="afAiGoogleModel" value="${esc(google.model || 'gemini-2.5-flash')}" placeholder="gemini-2.5-flash">
+      <label><input type="checkbox" id="afAiKonfirmasiGoogle"> Saya sadar kalimat draft PK akan dikirim ke server Google dan setuju mengaktifkan Google API.</label>
+      ${gkey.terpasang ? '<div class="btn-row"><button class="ghost" onclick="afHapusGoogleKey()">Hapus API key Google</button></div>' : ''}
+    </div>
+    <div class="admin-grup-label">Saklar, batas &amp; simpan</div>
+    <label><input type="checkbox" id="afAiAktif" ${a.saklar_aktif ? 'checked' : ''}> Fitur Sempurnakan dengan AI dihidupkan</label>
     <label>Batas panjang isian (karakter, 200–8000)</label>
     <input id="afAiBatas" type="number" min="200" max="8000" step="100" value="${esc(String(a.batas_karakter || 2000))}">
-    <div class="btn-row"><button class="primary" onclick="afSimpanAi()">Simpan Pengaturan AI Lokal</button></div>
-    <div class="section-label">Catatan pemakaian terakhir (tanpa isi teks)</div>
+    <div class="btn-row"><button class="primary" onclick="afSimpanAi()">Simpan Pengaturan AI</button></div>
+    <div class="admin-grup-label">Catatan pemakaian terakhir (tanpa isi teks)</div>
     ${(d.log || []).length ? (d.log || []).map(x => `<div class="list-row"><div class="grow"><b>${esc(x.user_nama || '—')}</b> — ${esc(x.permukaan || 'Sempurnakan kalimat')}
-      <div class="meta">${esc(x.status || '')}${x.tanda_count ? ' • ' + esc(String(x.tanda_count)) + ' tanda periksa lagi' : ''} • ${fmtTgl(x.created_at)}${x.created_at ? ' ' + esc(String(x.created_at).slice(11, 16)) : ''}</div></div></div>`).join('')
+      <div class="meta">${esc(x.penyedia === 'google' ? 'Google API' : 'AI Lokal')} • ${esc(x.status || '')}${x.tanda_count ? ' • ' + esc(String(x.tanda_count)) + ' tanda periksa lagi' : ''} • ${fmtTgl(x.created_at)}${x.created_at ? ' ' + esc(String(x.created_at).slice(11, 16)) : ''}</div></div></div>`).join('')
       : '<p class="muted">Belum ada pemakaian tercatat.</p>'}
   </div>`;
+}
+function afAiPenyediaBerubah() {
+  const pilih = document.querySelector('input[name="afAiPenyedia"]:checked');
+  const box = document.getElementById('afAiGoogleBox');
+  if (box) box.classList.toggle('hidden', !(pilih && pilih.value === 'google'));
 }
 async function afSimpanAi() {
   const aktif = document.getElementById('afAiAktif');
   const batas = document.getElementById('afAiBatas');
+  const pilih = document.querySelector('input[name="afAiPenyedia"]:checked');
+  const penyedia = pilih ? pilih.value : 'lokal';
+  const kunci = document.getElementById('afAiGoogleKey');
+  const model = document.getElementById('afAiGoogleModel');
+  const konfirmasi = document.getElementById('afAiKonfirmasiGoogle');
+  const badan = {
+    aktif: !!(aktif && aktif.checked),
+    batas_karakter: batas ? Number(batas.value) : undefined,
+    penyedia,
+  };
+  if (penyedia === 'google') {
+    if (kunci && kunci.value.trim()) badan.google_api_key = kunci.value.trim();
+    if (model && model.value.trim()) badan.google_model = model.value.trim();
+    badan.konfirmasi_google = !!(konfirmasi && konfirmasi.checked);
+  }
   try {
-    await api('/api/admin-ai/pengaturan', {
-      method: 'PUT',
-      body: JSON.stringify({ aktif: !!(aktif && aktif.checked), batas_karakter: batas ? Number(batas.value) : undefined }),
-    });
-    toast('Pengaturan AI lokal tersimpan.');
+    await api('/api/admin-ai/pengaturan', { method: 'PUT', body: JSON.stringify(badan) });
+    toast('Pengaturan AI tersimpan.');
+    afMuatAi();
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function afHapusGoogleKey() {
+  if (!confirm('Hapus API key Google? Bila penyedia sedang Google API, pilihan kembali ke AI Lokal.')) return;
+  try {
+    const d = await api('/api/admin-ai/google-api-key', { method: 'DELETE' });
+    toast(d.kembali_lokal ? 'API key Google dihapus, penyedia kembali ke AI Lokal.' : 'API key Google dihapus.');
     afMuatAi();
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -8073,15 +8150,17 @@ async function afMuatSprint() {
   const kelola = !!d.boleh_kelola;
   const sp = d.sprint || {};
   const tk = sp.token || {};
-  el.innerHTML = `
+  el.innerHTML = `<div class="admin-grid">
   <div class="card anim-in-3"><div class="card-head"><div><h3>Konsep Surat Perintah Google Docs</h3>
     <p class="muted" style="margin:0">Setelah Pembimbing Kemasyarakatan ditunjuk, konsep Surat Perintah Google Docs dibagikan ke alamat emailnya dan tautannya disampaikan melalui WhatsApp. Apabila belum diatur, konsep Surat Perintah lokal tetap dibuat.</p></div>
     <div class="btn-row">${sp.terkonfigurasi ? '<span class="badge">Pembuatan konsep Surat Perintah otomatis aktif</span>' : '<span class="badge warn">Belum diatur</span>'}</div></div>
+    <div class="admin-grup-label">Status</div>
     <dl class="kv">
       <dt>Alamat layanan</dt><dd>${sp.url ? esc(sp.url) : 'Belum diisi'}</dd>
       <dt>Kode Akses Rahasia</dt><dd>${tk.terpasang ? `Terpasang <b>${esc(tk.tersamar || '••••')}</b>` : 'Belum diisi'}${sp.diubah_oleh ? ` — terakhir diubah ${esc(sp.diubah_oleh)}${sp.diubah_pada ? ', ' + fmtTgl(sp.diubah_pada) : ''}` : ''}</dd>
     </dl>
     ${kelola ? `
+    <div class="admin-grup-label">Isian &amp; simpan</div>
     <label>Alamat layanan konsep Surat Perintah (URL Web App)</label>
     <input id="afSprintUrl" placeholder="Tempelkan alamat layanan di sini" value="${esc(sp.url || '')}">
     <label>Kode Akses Rahasia</label>
@@ -8092,7 +8171,7 @@ async function afMuatSprint() {
       ${sp.terkonfigurasi || sp.url || tk.terpasang ? '<button class="ghost" onclick="afHapusSprint()">Hapus Pengaturan</button>' : ''}
     </div>` : '<p class="muted small">Anda hanya bisa melihat status dan log. Pengaturan dilakukan Admin TU.</p>'}
   </div>
-  <div class="card anim-in-3"><div class="card-head"><div><h3>Riwayat Konsep Surat Perintah</h3>
+  <div class="card card-lebar anim-in-3"><div class="card-head"><div><h3>Riwayat Konsep Surat Perintah</h3>
     <p class="muted" style="margin:0">Hasil pembuatan konsep Surat Perintah pada setiap penunjukan Pembimbing Kemasyarakatan, diurutkan dari yang terbaru.</p></div></div>
     <div class="toolbar">
       <select id="afSprintFilterStatus" onchange="AF_SPRINT_LOG.status = this.value; AF_SPRINT_LOG.page = 1; afMuatSprintLog()">
@@ -8108,7 +8187,7 @@ async function afMuatSprint() {
     <p class="muted" style="margin:0">Catatan mengenai petugas yang mengubah pengaturan konsep Surat Perintah dan waktu perubahannya. Nilai kode akses tidak dicatat.</p></div></div>
     ${(d.audit || []).map(a => `<div class="list-row"><div class="grow"><b>${esc(a.aksi)}</b>
       <div class="meta">${esc(a.user_nama || '—')} • ${fmtTgl(a.created_at)}${a.created_at ? ' ' + esc(String(a.created_at).slice(11, 16)) : ''}</div></div></div>`).join('')}
-  </div>` : ''}`;
+  </div>` : ''}</div>`;
   afMuatSprintLog();
 }
 async function afSimpanSprint() {
@@ -8183,10 +8262,12 @@ async function afMuatEmail() {
   <div class="card anim-in-3"><div class="card-head"><div><h3>Email Otomatis</h3>
     <p class="muted" style="margin:0">PK ditunjuk → email penunjukan dari alamat domain sendiri, mendampingi WhatsApp. Belum diatur: penunjukan tetap berjalan seperti biasa.</p></div>
     <div class="btn-row">${em.aktif ? '<span class="badge">Email aktif</span>' : '<span class="badge warn">Belum aktif</span>'}</div></div>
+    <div class="admin-grup-label">Status</div>
     <dl class="kv">
       <dt>API key</dt><dd>${tk.terpasang ? `Terpasang <b>${esc(tk.tersamar || '••••')}</b>` : 'Belum diisi'}${em.diubah_oleh ? ` — terakhir diubah ${esc(em.diubah_oleh)}${em.diubah_pada ? ', ' + fmtTgl(em.diubah_pada) : ''}` : ''}</dd>
       <dt>Pengirim</dt><dd>${esc(em.nama_pengirim || '')} &lt;${esc(em.pengirim || '')}&gt;</dd>
     </dl>
+    <div class="admin-grup-label">Isian, saklar &amp; simpan</div>
     <label>API key Resend</label>
     <input id="afEmailKey" type="password" autocomplete="off" placeholder="${tk.terpasang ? 'Kosongkan bila tidak diganti' : 'Tempel API key Resend di sini'}">
     <label>Alamat pengirim</label>
@@ -8199,6 +8280,7 @@ async function afMuatEmail() {
       <button class="primary" onclick="afSimpanEmail()">Simpan Pengaturan Email</button>
       ${tk.terpasang ? '<button class="ghost" onclick="afHapusEmailKey()">Hapus API Key</button>' : ''}
     </div>
+    <div class="admin-grup-label">Kirim uji &amp; catatan</div>
     <label>Alamat email tujuan uji</label>
     <input id="afEmailUji" type="email" placeholder="nama@contoh.com">
     <div class="btn-row"><button class="primary" onclick="afKirimEmailUji()">Kirim Email Uji</button></div>
@@ -12229,9 +12311,17 @@ async function aiSempurnakan(idTextarea, permukaan) {
   if (tombol) tombol.disabled = true;
   panel.classList.remove('hidden');
   const mulai = Date.now();
+  // v3.12 — perkiraan waktu mengikuti penyedia pilihan Admin TU
+  // (lokal ±50 detik, Google hitungan detik); gagal cek status
+  // tidak menghalangi, teks lokal yang dipakai.
+  let perkiraan = '±50 detik';
+  try {
+    const st = await api('/api/ai/status');
+    if (st && st.penyedia === 'google') perkiraan = 'beberapa detik';
+  } catch (e) { /* abaikan */ }
   const gambarProgres = () => {
     const detik = Math.round((Date.now() - mulai) / 1000);
-    panel.innerHTML = `<div class="ai-lokal-progres" role="status">Menyempurnakan, ±50 detik… (${detik} detik) Tulisan asli Anda tidak berubah.</div>`;
+    panel.innerHTML = `<div class="ai-lokal-progres" role="status">Menyempurnakan, ${perkiraan}… (${detik} detik) Tulisan asli Anda tidak berubah.</div>`;
   };
   gambarProgres();
   const timer = setInterval(gambarProgres, 1000);
@@ -12263,7 +12353,7 @@ async function aiSempurnakan(idTextarea, permukaan) {
       </div>`;
   } catch (e) {
     clearInterval(timer);
-    panel.innerHTML = `<div class="ai-lokal-gagal">${esc(e.message || 'AI lokal gagal menyempurnakan. Tulisan Anda tetap utuh.')}</div>`;
+    panel.innerHTML = `<div class="ai-lokal-gagal">${esc(e.message || 'AI gagal menyempurnakan. Tulisan Anda tetap utuh.')}</div>`;
   } finally {
     if (tombol) tombol.disabled = false;
   }

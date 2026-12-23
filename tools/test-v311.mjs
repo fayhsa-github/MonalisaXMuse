@@ -32,7 +32,7 @@ for (const p of ['public/app.js', 'server.js', 'lib/ai-lokal-v310.js']) {
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.11 satu sumber',
-  app.includes("const APP_VERSION = 'v3.11';")
+  app.includes("const APP_VERSION = 'v3.13';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.11 sesudah v3.10 + aturan hidup',
   arsip.indexOf('## Definisi v3.11') > arsip.indexOf('## Definisi v3.10')
@@ -50,7 +50,7 @@ cek('batas browser di atas batas proses server 5 menit',
   batasServer === 300000 && batasBrowser > batasServer,
   batasBrowser + ' vs ' + batasServer);
 cek('indikator progres jujur + tulisan asli utuh tetap',
-  app.includes('Menyempurnakan, ±50 detik')
+  app.includes("let perkiraan = '±50 detik'") && app.includes('Menyempurnakan, ${perkiraan}')
   && app.includes('Tulisan asli Anda tidak berubah'));
 cek('proses lama lain (OCR/background) fetch langsung tanpa batas 30 dtk',
   app.includes("fetch('/api/registrasi/baca-dokumen-usulan'")

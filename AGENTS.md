@@ -1280,9 +1280,9 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   (filter jenis). Endpoint generik lama lapas/rutan
   ditutup berarahan ke UPT & APH. Tabel lama lapas/rutan
   tidak dihapus massal, hanya tidak ditampilkan/dipakai.
-- **AI lokal Sempurnakan Kalimat khusus PK (v3.10, Fayhsa
-  23 Des 2026: AI lokal saja bukan Google API, model di
-  lokal, buat PK saja, ada pengaturan di Admin TU)**:
+- **AI Sempurnakan Kalimat khusus PK (v3.10, Fayhsa
+  23 Des 2026: model di lokal, buat PK saja, ada pengaturan
+  di Admin TU; pilihan penyedia Google API v3.12)**:
   tombol "Sempurnakan dengan AI" hanya akun PK (server
   menolak peran lain) di field draft hasil pekerjaan PK
   (Hasil/Penggalian Litmas, catatan pelaksanaan tugas,
@@ -1305,7 +1305,22 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   asli, PK memilih pakai/ubah/buang, tulisan asli tidak
   pernah ditimpa, penilaian tetap PK. Admin TU pegang
   saklar hidup/mati + batas panjang isian + status model +
-  catatan pemakaian (kartu di halaman Admin). Runtime +
+  catatan pemakaian (kartu di halaman Admin). **Pilihan
+  penyedia (v3.12, Fayhsa 23 Des 2026 19:05 WIB)**: AI Lokal
+  BAWAAN (teks tidak keluar PC) atau Google API Gemini dari
+  Google AI Studio — hanya aktif bila Admin TU memasukkan
+  API key sendiri (server-side, tampil tersamar, tidak masuk
+  GitHub/audit/log/chat) DAN mengonfirmasi peringatan bahwa
+  kalimat draft PK dikirim ke server Google (tingkat gratis
+  dipakai pengembangan + boleh ditinjau manusia, tidak
+  untuk data klien asli; berbayar tidak dipakai pengembangan
+  tetapi data tetap keluar kantor); tanpa key pilihan Google
+  ditolak jujur, key dihapus saat Google = kembali lokal.
+  Model Gemini bawaan gemini-2.5-flash bisa diganti Admin.
+  Prompt terkunci + pemeriksa frasa + hasil berdampingan
+  sama untuk kedua penyedia; ai_log mencatat penyedia tanpa
+  isi; gagal kuota/key/jaringan dijawab jujur tanpa key.
+  Runtime +
   model biner di folder model/ di luar GitHub; belum
   terpasang = tombol jujur belum aktif, pekerjaan PK tetap
   jalan. Chatbot Mona belum dibangun, menyusul. Batas waktu browser panggilan sempurnakan:
@@ -1316,6 +1331,22 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   putus/menutup di tengah membatalkan pekerjaan AI di server
   (antre dilewati, panggilan model terputus) supaya antrean
   satu permintaan tidak tertahan sisa yang batal.
+- **Halaman Admin per section (v3.13, Fayhsa 23 Des 2026
+  19:10 WIB: "Menu admin kartu admin tu di rapihin ya jadi
+  panjang gitu dan kasih section yang jelas untuk tiap
+  settingan")**: halaman Admin (admin-fonnte) dibagi
+  section berjudul + penjelasan satu baris — Komunikasi
+  (Status/Token/Pesan Uji WhatsApp + Email Otomatis),
+  Dokumen (Konsep Surat Perintah + riwayatnya), AI
+  (Sempurnakan Kalimat, hanya Admin TU), Catatan &
+  Riwayat (Log Pengiriman WhatsApp + Riwayat Perubahan
+  Token). Kartu sekeluarga berdampingan grid dua kolom
+  desktop, HP bertumpuk satu kolom; di dalam kartu
+  settingan dikelompokkan berlabel (Status/Isian/Saklar/
+  Catatan). Hanya penataan tampilan: fungsi, hak akses
+  (Kepala lihat status/log, kelola hanya Admin TU),
+  endpoint, token/API key tersamar, dan peringatan +
+  konfirmasi Google tidak berubah.
 - **Efek tampilan preview (v2.64, Fayhsa menyetujui preview
   efek dari video Mado Labs: "Oke boleh pasang")**: enam efek
   ringan di dalam aplikasi saja, login/loading tidak disentuh

@@ -33,11 +33,11 @@ for (const p of ['public/app.js', 'server.js', 'lib/ai-lokal-v310.js']) {
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.10 satu sumber',
-  app.includes("const APP_VERSION = 'v3.11';")
+  app.includes("const APP_VERSION = 'v3.13';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.10 sesudah v3.09 + aturan hidup',
   arsip.indexOf('## Definisi v3.10') > arsip.indexOf('## Definisi v3.09')
-  && agents.includes('AI lokal Sempurnakan Kalimat khusus PK (v3.10'));
+  && agents.includes('AI Sempurnakan Kalimat khusus PK (v3.10'));
 
 console.log('== Prompt terkunci + server lokal saja ==');
 cek('prompt v3 frasa rawan + istilah layanan + tanpa rekomendasi',
@@ -106,7 +106,7 @@ cek('Hasil/Penggalian ber-tombol, Rekomendasi tanpa tombol',
 cek('tombol hanya peran PK + berdampingan pakai/buang + progres jujur',
   app.includes("if (!ME || ME.peran !== 'PK') return '';")
   && app.includes('Tulisan asli Anda') && app.includes('Pakai hasil ini')
-  && app.includes('Menyempurnakan, ±50 detik'));
+  && app.includes("let perkiraan = '±50 detik'"));
 cek('server gerbang PK saja + Admin TU pengaturan + ai_log tanpa isi',
   srv.includes("req.user.peran !== 'PK'")
   && srv.includes("'/api/admin-ai/pengaturan'")

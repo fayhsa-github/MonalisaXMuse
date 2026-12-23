@@ -9850,3 +9850,61 @@ AI tiruan lambat 6 detik: batal di tengah, berikutnya
 selesai jauh di bawah sisa lambatnya, antrean kembali
 kosong). Hak akses PK saja, prompt terkunci, pemeriksa
 frasa, pengaturan Admin TU, login/sidebar/tab tidak berubah.
+
+## Definisi v3.12
+
+Pilihan penyedia AI di Admin TU untuk Sempurnakan Kalimat
+(Fayhsa 23 Des 2026 19:05 WIB: "Kasih pilihan juga deh
+untuk gunakan google api untuk ai dari google ai studio,
+untuk digunakan sempurnakan kalimat, jadi di admin kasih
+pilihan untuk ai lokal atau google api ya"). Bawaan tetap
+AI Lokal (Qwen3-8B di PC, teks tidak keluar); pilihan
+Google API Gemini (lib/ai-google-v312.js, model bawaan
+gemini-2.5-flash kelas Flash, Admin bisa mengganti nama
+model) hanya aktif bila Admin TU memasukkan API key sendiri
+di kartu Admin (server-side tabel pengaturan, tampil
+tersamar, tidak pernah utuh lagi, tidak masuk
+GitHub/audit/log/chat — sekeluarga token Fonnte) dan
+mengonfirmasi sadar peringatan yang tampil saat memilih
+Google: kalimat draft PK dikirim ke server Google, tingkat
+gratis dipakai Google untuk pengembangan dan boleh
+ditinjau manusia sehingga tidak untuk data klien asli,
+tingkat berbayar tidak dipakai pengembangan tetapi data
+tetap keluar kantor. Tanpa API key pilihan Google ditolak
+jujur; beralih ke Google tanpa konfirmasi ditolak server;
+API key dihapus saat penyedia Google = penyedia kembali
+AI Lokal. Perilaku tombol PK tidak berubah: khusus PK
+(server), prompt v3 terkunci yang sama untuk kedua
+penyedia, pemeriksa frasa terlarang menandai hasil, hasil
+berdampingan pakai/ubah/buang, tulisan asli tidak ditimpa,
+batas tunggu browser 6 menit cukup untuk keduanya,
+indikator progres menyesuaikan penyedia (lokal ±50 detik,
+Google beberapa detik), gagal kuota/key salah/jaringan
+dijawab jujur per kelasnya tanpa membocorkan key. ai_log
+mencatat penyedia (lokal/google) tanpa isi teks; audit
+tanpa nilai sensitif/API key. Saklar hidup/mati + batas
+panjang isian tetap di Admin TU. Chatbot Mona belum
+dibangun; pilihan penyedia ini hanya Sempurnakan Kalimat.
+
+## Definisi v3.13
+
+Halaman Admin dirapikan per section atas kata Fayhsa
+23 Des 2026 19:10 WIB ("Menu admin kartu admin tu di
+rapihin ya jadi panjang gitu dan kasih section yang jelas
+untuk tiap settingan"), menumpuk di atas v3.12 yang belum
+di-push. Kartu pengaturan Admin TU yang semula satu kolom
+panjang (Status/Token/Pesan Uji WhatsApp, Konsep Surat
+Perintah + riwayatnya, Email Otomatis, AI Sempurnakan
+Kalimat, Log Pengiriman, Riwayat Perubahan Token) kini
+dikelompokkan dalam section berjudul + penjelasan satu
+baris: Komunikasi, Dokumen, AI (hanya tampil untuk Admin
+TU), Catatan & Riwayat. Kartu sekeluarga berdampingan
+grid dua kolom di desktop dan bertumpuk rapi di HP;
+di dalam tiap kartu settingan dikelompokkan berlabel
+Status/Isian/Saklar & simpan/Catatan. Aksen pastel
+turunan navy-emas sekeluarga tab v3.08, gelap/terang
+token tema, cetak tanpa hiasan section. Hanya penataan
+tampilan: fungsi, hak akses (Kepala melihat status/log,
+kelola hanya Admin TU), endpoint, token/API key tetap
+tersamar, peringatan + konfirmasi Google API v3.12 utuh,
+menu lain/sidebar/login tidak berubah.

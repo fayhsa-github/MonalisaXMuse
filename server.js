@@ -73,6 +73,10 @@ const bacaSuratUsulanV303 = require('./lib/baca-surat-usulan-v303');
 // tanpa isi teks. Model/runtime belum terpasang = jujur
 // belum-aktif.
 const aiLokalV310 = require('./lib/ai-lokal-v310');
+// v3.12 — pilihan penyedia Google API (Gemini AI Studio) untuk
+// Sempurnakan Kalimat, hanya bila Admin TU memilihnya sesudah
+// konfirmasi peringatan; bawaan tetap AI lokal di atas.
+const aiGoogleV312 = require('./lib/ai-google-v312');
 // v2.25 — nomor HP paste WhatsApp dll disimpan kanonis
 // 62xxxxxxxxxx (satu helper normalisasiNoTelp lib/fonnte.js,
 // cermin persis di public/app.js). Nomor yang tidak valid
@@ -6691,12 +6695,13 @@ function catatAuditMutasiV187(req, res, respons) {
     if (b.status) bagian.push('Status: ' + potongAuditV187(b.status, 30));
     detail = bagian.join('; ');
   } else if (sumber === 'ai' || sumber === 'admin-ai') {
-    // v3.10 — audit AI lokal tanpa isi teks draft/hasil; cukup
-    // permukaan pemakaian atau pengaturan yang diubah.
+    // v3.10 — audit AI tanpa isi teks draft/hasil dan tanpa
+    // API key (v3.12); cukup permukaan pemakaian atau
+    // pengaturan yang diubah.
     const b = req.body || {};
     detail = sumber === 'ai'
-      ? 'Sempurnakan kalimat AI lokal' + (b.permukaan ? ' (' + potongAuditV187(b.permukaan, 60) + ')' : '') + ' (isi teks tidak dicatat)'
-      : 'Pengaturan AI lokal diperbarui (nilai tidak dicatat)';
+      ? 'Sempurnakan kalimat AI' + (b.permukaan ? ' (' + potongAuditV187(b.permukaan, 60) + ')' : '') + ' (isi teks tidak dicatat)'
+      : 'Pengaturan AI diperbarui (nilai/API key tidak dicatat)';
   } else if (sumber === 'asesmen-manual') {
     // v2.78 — audit asesmen manual tanpa nilai sensitif:
     // identitas/jawaban/foto/tanda tangan tidak masuk audit.
@@ -22852,16 +22857,27 @@ app.get('/api/admin-email/log', requireAuth, (req, res) => {
   res.json({ rows, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) });
 });
 
-// ============ v3.10 — AI lokal Sempurnakan Kalimat khusus PK ============
-// Fayhsa 23 Des 2026: AI lokal saja (bukan Google API — data
-// caseload tidak keluar PC), model di lokal, fitur khusus PK,
-// pengaturan di Admin TU. PK mengisi draft hasil pekerjaan
-// seadanya, AI menyempurnakan kalimatnya gaya laporan PK
-// Bapas; hasil tampil berdampingan, PK memilih pakai/ubah/
-// buang, tulisan asli tidak pernah ditimpa, penilaian tetap
-// PK. Teks tidak disimpan di database/audit — ai_log hanya
-// siapa-kapan-permukaan-status tanpa isi. Chatbot Mona
-// menyusul paket berikutnya.
+// ============ v3.10 — AI Sempurnakan Kalimat khusus PK ============
+// Fayhsa 23 Des 2026: fitur khusus PK, pengaturan di Admin TU.
+// PK mengisi draft hasil pekerjaan seadanya, AI menyempurnakan
+// kalimatnya gaya laporan PK Bapas; hasil tampil berdampingan,
+// PK memilih pakai/ubah/buang, tulisan asli tidak pernah
+// ditimpa, penilaian tetap PK. Teks tidak disimpan di
+// database/audit — ai_log hanya siapa-kapan-permukaan-status-
+// penyedia tanpa isi. Chatbot Mona menyusul paket berikutnya.
+//
+// v3.12 — pilihan penyedia di Admin TU (Fayhsa 23 Des 2026
+// 19:05 WIB): AI Lokal (BAWAAN, teks tidak keluar PC) atau
+// Google API Gemini dari Google AI Studio. Google hanya aktif
+// bila Admin TU memasukkan API key sendiri DAN mengonfirmasi
+// peringatan bahwa kalimat draft PK dikirim ke server Google
+// (tingkat gratis dipakai Google untuk pengembangan + boleh
+// ditinjau manusia sehingga tidak untuk data klien asli;
+// tingkat berbayar tidak dipakai pengembangan tetapi data
+// tetap keluar kantor). API key server-side di tabel
+// pengaturan, tampil tersamar, tidak masuk GitHub/audit/log/
+// chat. Prompt v3 terkunci + pemeriksa frasa sama untuk kedua
+// penyedia.
 try {
   db.exec(`CREATE TABLE IF NOT EXISTS ai_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -22870,31 +22886,53 @@ try {
     status TEXT NOT NULL,
     tanda_count INTEGER DEFAULT 0,
     durasi_ms INTEGER,
+    penyedia TEXT,
     created_at TEXT DEFAULT (datetime('now','localtime'))
   )`);
+  // v3.12 — kolom penyedia untuk database lama (lokal/google).
+  const kolomAiLog = db.prepare('PRAGMA table_info(ai_log)').all().map(r => r.name);
+  if (!kolomAiLog.includes('penyedia')) db.exec('ALTER TABLE ai_log ADD COLUMN penyedia TEXT');
 } catch (e) { console.log('v3.10 tabel ai_log dilewati:', e.message); }
 const AI_BATAS_BAWAAN_V310 = 2000;
 function konfigurasiAiV310() {
   const saklarAktif = pengaturanNilai('ai_aktif') !== '0';
   let batas = parseInt(pengaturanNilai('ai_batas_karakter') || '', 10);
   if (!Number.isFinite(batas) || batas < 200 || batas > 8000) batas = AI_BATAS_BAWAAN_V310;
-  return { saklarAktif, batasKarakter: batas };
+  // v3.12 — bawaan lokal; nilai lain/tidak dikenal = lokal.
+  const penyedia = pengaturanNilai('ai_penyedia') === 'google' ? 'google' : 'lokal';
+  const googleApiKey = pengaturanNilai('ai_google_api_key') || '';
+  const googleModel = (pengaturanNilai('ai_google_model') || '').trim()
+    || aiGoogleV312.MODEL_BAWAAN_GOOGLE_V312;
+  return { saklarAktif, batasKarakter: batas, penyedia, googleApiKey, googleModel };
 }
 function ringkasanAiV310() {
   const k = konfigurasiAiV310();
   const s = aiLokalV310.statusAiV310();
+  const googleSiap = !!k.googleApiKey;
+  const penyediaSiap = k.penyedia === 'google' ? googleSiap : s.terpasang;
   return {
     saklar_aktif: k.saklarAktif,
     batas_karakter: k.batasKarakter,
+    penyedia: k.penyedia,
+    // Status lokal (nama lama dipertahankan untuk permukaan PK).
     terpasang: s.terpasang,
     keadaan: s.keadaan,
     antrean: s.antrean,
-    aktif: !!(k.saklarAktif && s.terpasang),
+    lokal: { terpasang: s.terpasang, keadaan: s.keadaan, antrean: s.antrean },
+    google: {
+      api_key: {
+        terpasang: googleSiap,
+        tersamar: aiGoogleV312.samarkanApiKeyGoogleV312(k.googleApiKey),
+      },
+      model: k.googleModel,
+      siap: googleSiap,
+    },
+    aktif: !!(k.saklarAktif && penyediaSiap),
   };
 }
 app.get('/api/ai/status', requireAuth, (req, res) => {
   if (!['PK', 'ADMIN_TU'].includes(req.user.peran)) {
-    return res.status(403).json({ error: 'AI lokal khusus Pembimbing Kemasyarakatan' });
+    return res.status(403).json({ error: 'Sempurnakan dengan AI khusus Pembimbing Kemasyarakatan' });
   }
   res.json(ringkasanAiV310());
 });
@@ -22909,13 +22947,13 @@ app.post('/api/ai/sempurnakan', requireAuth, async (req, res) => {
     ? b.permukaan.replace(/[^\w\s/-]/g, '').trim().slice(0, 60) : '';
   const catatAi = (status, tandaCount, durasiMs) => {
     try {
-      db.prepare('INSERT INTO ai_log (user_id, permukaan, status, tanda_count, durasi_ms) VALUES (?,?,?,?,?)')
-        .run(sid(req.user.id), permukaan || null, status, tandaCount || 0, durasiMs || null);
+      db.prepare('INSERT INTO ai_log (user_id, permukaan, status, tanda_count, durasi_ms, penyedia) VALUES (?,?,?,?,?,?)')
+        .run(sid(req.user.id), permukaan || null, status, tandaCount || 0, durasiMs || null, k.penyedia);
     } catch (e) { /* catatan tidak menggagalkan pekerjaan */ }
   };
   if (!k.saklarAktif) {
     catatAi('DILEWATI', 0, null);
-    return res.status(409).json({ error: 'Fitur AI lokal sedang dimatikan Admin TU.', kode: 'nonaktif' });
+    return res.status(409).json({ error: 'Fitur Sempurnakan dengan AI sedang dimatikan Admin TU.', kode: 'nonaktif' });
   }
   if (!teks) return res.status(400).json({ error: 'Isi dulu kalimat draft-nya, baru disempurnakan.' });
   if (teks.length > k.batasKarakter) {
@@ -22923,17 +22961,20 @@ app.post('/api/ai/sempurnakan', requireAuth, async (req, res) => {
   }
   const mulai = Date.now();
   // v3.11 — browser putus/menutup di tengah proses: batalkan
-  // pekerjaan AI-nya supaya antrean satu permintaan tidak
-  // tertahan sisa yang batal (dulu proses jalan terus sampai
-  // selesai walau pemanggil sudah pergi).
+  // pekerjaan AI-nya supaya antrean tidak tertahan sisa batal.
   const pengendaliBatal = new AbortController();
   res.on('close', () => { if (!res.writableEnded) pengendaliBatal.abort(); });
   try {
-    const hasil = await aiLokalV310.sempurnakanAiV310(teks,
-      { batasMs: 300000, signal: pengendaliBatal.signal });
+    const hasil = k.penyedia === 'google'
+      ? await aiGoogleV312.sempurnakanGoogleV312(teks, {
+        apiKey: k.googleApiKey, model: k.googleModel,
+        batasMs: 120000, signal: pengendaliBatal.signal,
+      })
+      : await aiLokalV310.sempurnakanAiV310(teks,
+        { batasMs: 300000, signal: pengendaliBatal.signal });
     catatAi('BERHASIL', hasil.tanda.length, hasil.durasi_ms);
     if (!res.writableEnded && !res.destroyed) {
-      res.json({ ok: true, hasil: hasil.hasil, tanda: hasil.tanda, durasi_ms: hasil.durasi_ms });
+      res.json({ ok: true, hasil: hasil.hasil, tanda: hasil.tanda, durasi_ms: hasil.durasi_ms, penyedia: k.penyedia });
     }
   } catch (e) {
     if (e && e.kode === 'dibatalkan') {
@@ -22943,20 +22984,37 @@ app.post('/api/ai/sempurnakan', requireAuth, async (req, res) => {
     catatAi(e && e.kode === 'belum-aktif' ? 'BELUM_AKTIF' : 'GAGAL', 0, Date.now() - mulai);
     if (e && e.kode === 'belum-aktif') {
       return res.status(503).json({
-        error: 'AI lokal belum aktif di komputer ini. Tulisan Anda tetap utuh — lanjutkan seperti biasa.',
+        error: k.penyedia === 'google'
+          ? 'Google API belum aktif — API key belum diisi Admin TU. Tulisan Anda tetap utuh — lanjutkan seperti biasa.'
+          : 'AI lokal belum aktif di komputer ini. Tulisan Anda tetap utuh — lanjutkan seperti biasa.',
         kode: 'belum-aktif',
       });
     }
-    console.log('v3.10 AI lokal gagal:', e && e.message);
+    // v3.12 — gagal Google dijawab jujur per kelasnya, tanpa
+    // membocorkan API key/detail respons Google.
+    if (e && e.kode === 'google-kuota') {
+      return res.status(502).json({
+        error: 'Kuota Google API sedang habis/terbatas. Tulisan Anda tetap utuh — coba lagi nanti atau minta Admin TU memeriksa kuotanya.',
+        kode: 'google-kuota',
+      });
+    }
+    if (e && e.kode === 'google-key') {
+      return res.status(502).json({
+        error: 'Google API menolak API key/model yang diatur Admin TU. Tulisan Anda tetap utuh — minta Admin TU memeriksanya.',
+        kode: 'google-key',
+      });
+    }
+    console.log('v3.10 AI gagal (' + k.penyedia + '):', e && e.message);
     return res.status(502).json({
-      error: 'AI lokal gagal menyempurnakan kali ini. Tulisan Anda tetap utuh — coba lagi sebentar lagi.',
+      error: (k.penyedia === 'google' ? 'Google API' : 'AI lokal')
+        + ' gagal menyempurnakan kali ini. Tulisan Anda tetap utuh — coba lagi sebentar lagi.',
       kode: 'gagal',
     });
   }
 });
 function gerbangAdminAiV310(req, res) {
   if (req.user.peran !== 'ADMIN_TU') {
-    res.status(403).json({ error: 'Pengaturan AI lokal hanya untuk Admin TU' });
+    res.status(403).json({ error: 'Pengaturan AI hanya untuk Admin TU' });
     return false;
   }
   return true;
@@ -22965,7 +23023,7 @@ app.get('/api/admin-ai', requireAuth, (req, res) => {
   if (!gerbangAdminAiV310(req, res)) return;
   let log = [];
   try {
-    log = db.prepare(`SELECT a.permukaan, a.status, a.tanda_count, a.durasi_ms, a.created_at,
+    log = db.prepare(`SELECT a.permukaan, a.status, a.tanda_count, a.durasi_ms, a.penyedia, a.created_at,
         u.nama AS user_nama
       FROM ai_log a LEFT JOIN users u ON u.id=a.user_id
       ORDER BY a.id DESC LIMIT 20`).all();
@@ -22975,30 +23033,112 @@ app.get('/api/admin-ai', requireAuth, (req, res) => {
 app.put('/api/admin-ai/pengaturan', requireAuth, (req, res) => {
   if (!gerbangAdminAiV310(req, res)) return;
   const b = req.body && typeof req.body === 'object' ? req.body : {};
-  const ada = ['aktif', 'batas_karakter'].filter(f => b[f] !== undefined);
-  if (!ada.length) return res.status(400).json({ error: 'Tidak ada pengaturan AI lokal yang diubah.' });
+  const ada = ['aktif', 'batas_karakter', 'penyedia', 'google_api_key', 'google_model', 'konfirmasi_google']
+    .filter(f => b[f] !== undefined);
+  if (!ada.length) return res.status(400).json({ error: 'Tidak ada pengaturan AI yang diubah.' });
+  const sekarang = konfigurasiAiV310();
+  // Validasi dulu semuanya; tidak ada yang tersimpan bila satu
+  // pun tidak valid (termasuk konfirmasi peringatan Google).
+  let penyediaBaru = sekarang.penyedia;
+  if (b.penyedia !== undefined) {
+    if (!['lokal', 'google'].includes(b.penyedia)) {
+      return res.status(400).json({ error: 'Pilihan penyedia AI tidak valid — pilih AI Lokal atau Google API.' });
+    }
+    penyediaBaru = b.penyedia;
+  }
+  let apiKeyBaru = null;
+  if (b.google_api_key !== undefined && String(b.google_api_key).trim() !== '') {
+    const kunci = String(b.google_api_key).trim();
+    if (kunci.length < 8 || kunci.length > 255 || /\s/.test(kunci)) {
+      return res.status(400).json({ error: 'API key Google tidak valid — tempel API key dari Google AI Studio apa adanya, tanpa spasi.' });
+    }
+    apiKeyBaru = kunci;
+  }
+  let modelBaru = null;
+  if (b.google_model !== undefined && String(b.google_model).trim() !== '') {
+    const model = String(b.google_model).trim();
+    if (!/^[A-Za-z0-9._-]{3,80}$/.test(model)) {
+      return res.status(400).json({ error: 'Nama model Google tidak valid — isi nama model Gemini apa adanya, contoh ' + aiGoogleV312.MODEL_BAWAAN_GOOGLE_V312 + '.' });
+    }
+    modelBaru = model;
+  }
+  if (b.aktif !== undefined && ![true, false, 1, 0, '1', '0'].includes(b.aktif)) {
+    return res.status(400).json({ error: 'Saklar AI tidak valid.' });
+  }
+  let batasBaru = null;
+  if (b.batas_karakter !== undefined) {
+    batasBaru = parseInt(b.batas_karakter, 10);
+    if (!Number.isFinite(batasBaru) || batasBaru < 200 || batasBaru > 8000) {
+      return res.status(400).json({ error: 'Batas panjang isian harus 200–8000 karakter.' });
+    }
+  }
+  if (penyediaBaru === 'google') {
+    if (!apiKeyBaru && !sekarang.googleApiKey) {
+      return res.status(400).json({
+        error: 'Google API belum bisa diaktifkan — API key Google belum diisi. Isi API key dari Google AI Studio dulu, atau tetap pakai AI Lokal.',
+        kode: 'google-tanpa-key',
+      });
+    }
+    // Beralih ke Google wajib konfirmasi sadar peringatan;
+    // sudah Google dan hanya mengubah hal lain tidak diulang.
+    const beralihKeGoogle = sekarang.penyedia !== 'google';
+    if (beralihKeGoogle && b.konfirmasi_google !== true) {
+      return res.status(400).json({
+        error: 'Peringatan belum dikonfirmasi: kalimat draft PK akan dikirim ke server Google. Tingkat gratis Google dipakai untuk pengembangan dan boleh ditinjau manusia sehingga tidak untuk data klien asli; tingkat berbayar tidak dipakai pengembangan tetapi data tetap keluar kantor. Centang konfirmasi bila sadar dan setuju, atau tetap pakai AI Lokal.',
+        kode: 'konfirmasi-google',
+      });
+    }
+  }
   const simpan = db.prepare(`INSERT INTO pengaturan (kunci, nilai, diubah_oleh, diubah_pada)
     VALUES (?, ?, ?, datetime('now','localtime'))
     ON CONFLICT(kunci) DO UPDATE SET nilai=excluded.nilai, diubah_oleh=excluded.diubah_oleh, diubah_pada=excluded.diubah_pada`);
   const diubah = [];
   if (b.aktif !== undefined) {
-    if (![true, false, 1, 0, '1', '0'].includes(b.aktif)) {
-      return res.status(400).json({ error: 'Saklar AI lokal tidak valid.' });
-    }
     simpan.run('ai_aktif', (b.aktif === true || b.aktif === 1 || b.aktif === '1') ? '1' : '0', sid(req.user.id));
     diubah.push('saklar aktif');
   }
-  if (b.batas_karakter !== undefined) {
-    const batas = parseInt(b.batas_karakter, 10);
-    if (!Number.isFinite(batas) || batas < 200 || batas > 8000) {
-      return res.status(400).json({ error: 'Batas panjang isian harus 200–8000 karakter.' });
-    }
-    simpan.run('ai_batas_karakter', String(batas), sid(req.user.id));
+  if (batasBaru !== null) {
+    simpan.run('ai_batas_karakter', String(batasBaru), sid(req.user.id));
     diubah.push('batas panjang isian');
   }
-  logAkt(null, req.user.id, 'Pengaturan AI lokal disimpan',
-    'Pengaturan AI lokal diperbarui oleh Admin TU (' + diubah.join(' + ') + ').');
+  if (apiKeyBaru) {
+    simpan.run('ai_google_api_key', apiKeyBaru, sid(req.user.id));
+    diubah.push('API key Google');
+  }
+  if (modelBaru) {
+    simpan.run('ai_google_model', modelBaru, sid(req.user.id));
+    diubah.push('model Google');
+  }
+  if (b.penyedia !== undefined && penyediaBaru !== sekarang.penyedia) {
+    simpan.run('ai_penyedia', penyediaBaru, sid(req.user.id));
+    diubah.push('penyedia ' + (penyediaBaru === 'google' ? 'Google API' : 'AI Lokal'));
+  }
+  logAkt(null, req.user.id, 'Pengaturan AI disimpan',
+    'Pengaturan AI Sempurnakan Kalimat diperbarui oleh Admin TU (' + (diubah.join(' + ') || 'tanpa perubahan')
+    + '; nilai API key tidak dicatat).');
   res.json({ ok: true, ai: ringkasanAiV310() });
+});
+app.delete('/api/admin-ai/google-api-key', requireAuth, (req, res) => {
+  if (!gerbangAdminAiV310(req, res)) return;
+  const sebelum = konfigurasiAiV310();
+  const info = db.prepare("DELETE FROM pengaturan WHERE kunci='ai_google_api_key'").run();
+  const terhapus = Number(info.changes) > 0;
+  // Key hilang saat penyedia Google: kembali ke AI Lokal supaya
+  // tombol PK tidak menggantung pada penyedia tanpa key.
+  let kembaliLokal = false;
+  if (terhapus && sebelum.penyedia === 'google') {
+    db.prepare(`INSERT INTO pengaturan (kunci, nilai, diubah_oleh, diubah_pada)
+      VALUES ('ai_penyedia', 'lokal', ?, datetime('now','localtime'))
+      ON CONFLICT(kunci) DO UPDATE SET nilai='lokal', diubah_oleh=excluded.diubah_oleh, diubah_pada=excluded.diubah_pada`)
+      .run(sid(req.user.id));
+    kembaliLokal = true;
+  }
+  if (terhapus) {
+    logAkt(null, req.user.id, 'API key Google dihapus',
+      'API key Google API dihapus oleh Admin TU (nilai tidak dicatat)'
+      + (kembaliLokal ? '; penyedia kembali ke AI Lokal.' : '.'));
+  }
+  res.json({ ok: true, terhapus, kembali_lokal: kembaliLokal, ai: ringkasanAiV310() });
 });
 
 // ============ v2.31 — Kritik & Saran dari para user ============
