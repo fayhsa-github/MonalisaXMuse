@@ -11045,3 +11045,34 @@ tenggat/keterangan), kepala jelas menempel, jumlah
 total disebut (tampil teratas bila dibatasi), gulir
 samping di HP; jawaban tunggal/ngobrol tetap teks biasa.
 Test tools/test-v344.mjs (nama karangan). APP_VERSION v3.44.
+
+## Definisi v3.45 — Ingatan Mona per pengguna + konteks lanjutan
+
+Fayhsa 24 Des 2026 03:19-03:20 WIB: memori chat Mona
+kurang, "yah di atur lah biar lebih jago si mona ini".
+Riwayat panel tersimpan per pengguna di perangkat itu
+saja: localStorage berkunci id/username pengguna, maks
+30 pesan, teks dipotong 600, tabel daftar tidak ikut
+disimpan supaya data sensitif tidak berlebih, migrasi
+sekali dari sessionStorage v3.21 pengguna itu, tombol
+hapus obrolan (konfirmasi) di kepala panel mengosongkan
+riwayat + konteks. Akun lain di perangkat sama tidak
+membaca riwayat pengguna ini; riwayat tidak masuk
+database/audit dan tidak dikirim ke Google (Mona tetap
+AI lokal). Konteks intent terakhir (rentang, nama
+klien, daftar terakhir, kategori Anak/Dewasa) dipakai
+pertanyaan lanjutan pendek — "pknya siapa?" (daftar sama
++ kolom PK), "yang tahun depan?" (intent sama rentang
+baru), "terus yang anak?" (daftar sama disaring
+kategori), "dia kapan wajib lapornya?" (klien bernama
+terakhir) — dan koreksi pengguna dipahami ("bukan tahun
+2027 maksudnya tahun 2028" = tahun terakhir yang
+dimaksud, koreksi kategori). Pertanyaan data utuh yang
+menyebut kategori juga disaring kategorinya. Server
+hanya menerima konteks perlu (12 pesan terakhir dua
+sisi, teks dipotong, tanpa tabel) dan tidak
+menyimpannya; hak akses data tetap disaring server
+seperti biasa. Sapaan bila riwayat ada melanjutkan
+obrolan, tidak mengulang perkenalan dari nol; panel
+dibuka dengan riwayat langsung menampilkan riwayatnya.
+Test tools/test-v345.mjs (nama karangan). APP_VERSION v3.45.

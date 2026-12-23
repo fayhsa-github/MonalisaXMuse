@@ -18,7 +18,7 @@ const slide = app.slice(app.indexOf('async function afMuatSlideLogin()'),
   app.indexOf('async function afTambahSlideLogin()'));
 
 console.log('== Versi + definisi ==');
-cek('APP_VERSION v3.33', app.includes("const APP_VERSION = 'v3.44';"));
+cek('APP_VERSION v3.33', app.includes("const APP_VERSION = 'v3.45';"));
 cek('AGENTS + arsip memuat v3.33',
   agents.includes('v3.33') && arsip.includes('## Definisi v3.33'));
 

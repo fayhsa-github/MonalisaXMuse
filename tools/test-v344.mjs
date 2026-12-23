@@ -26,7 +26,7 @@ for (const p of ['public/app.js', 'server.js', 'lib/chatbot-mona-v319.js']) {
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.44 satu sumber',
-  app.includes("const APP_VERSION = 'v3.44';")
+  app.includes("const APP_VERSION = 'v3.45';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.44 sesudah v3.43 + aturan hidup',
   arsip.indexOf('## Definisi v3.44') > arsip.indexOf('## Definisi v3.43')
@@ -74,8 +74,8 @@ cek('CSS tabel tema Mona gulir samping HP kepala menempel',
   && blokCss.includes('.mona-tabel th{position:sticky'));
 cek('kolom tabel menyesuaikan intent + total server',
   server.includes("total: kandidat.length, kolom: ['Klien', 'Berakhir', 'PK', 'Pemberitahuan H-7']")
-  && server.includes("kolom: ['Klien', 'Tanggal wajib lapor', 'Status']")
-  && server.includes("kolom: ['Klien', 'Tenggat', 'Keterangan']"));
+  && server.includes(": ['Klien', 'Tanggal wajib lapor', 'Status']")
+  && server.includes(": ['Klien', 'Tenggat', 'Keterangan']"));
 cek('ambigu tanpa nomor register mentah, pembeda wajar',
   server.includes('teksAmbiguMonaV344')
   && !server.includes("r.no_registrasi ? ' (' + r.no_registrasi + ')' : '')).join"));

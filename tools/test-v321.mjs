@@ -42,12 +42,12 @@ for (const p of ['public/app.js', 'server.js', 'lib/chatbot-mona-v319.js']) {
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.21 satu sumber',
-  app.includes("const APP_VERSION = 'v3.44';")
+  app.includes("const APP_VERSION = 'v3.45';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.21 sesudah v3.20 + aturan hidup perluasan Mona',
   arsip.indexOf('## Definisi v3.21') > arsip.indexOf('## Definisi v3.20')
   && agents.includes('Perluasan + perapihan Mona (v3.21')
-  && agents.includes('sessionStorage berkunci per user login'));
+  && agents.includes('localStorage berkunci per pengguna (v3.45)'));
 
 console.log('== Klasifikasi lingkup baru (unit) ==');
 const requireCjs = createRequire(import.meta.url);
@@ -90,14 +90,13 @@ cek('panel/balon radius preview v3.29',
 cek('balon pengguna tanpa avatar mengikuti preview v3.29',
   !app.includes('mona-avatar mona-avatar-saya')
   && css.includes('.mona-saya .mona-balon{background:var(--bubble-user)'));
-cek('percakapan sessionStorage per user, maks 60, hilang saat logout',
-  app.includes("const MONA_SIMPAN_AWALAN_V321 = 'mona-v321-';")
-  && app.includes('sessionStorage.setItem(kunci')
-  && app.includes('sessionStorage.getItem(kunci)')
-  && app.includes('MONA_SIMPAN_MAKS_V321 = 60')
-  && app.includes('function monaHapusPercakapanV321()')
-  && app.includes('monaHapusPercakapanV321(); } catch (e) { /* v3.21 */ }')
-  && !/mona-v321[\s\S]{0,200}localStorage/.test(app));
+cek('percakapan localStorage per pengguna maks 30 + tombol hapus (v3.45)',
+  app.includes("const MONA_SIMPAN_AWALAN_V345 = 'monalisa-mona-riwayat-v345-';")
+  && app.includes('localStorage.setItem(kunci')
+  && app.includes('localStorage.getItem(kunci)')
+  && app.includes('MONA_SIMPAN_MAKS_V345 = 30')
+  && app.includes('function monaHapusObrolanV345()')
+  && idx.includes('id="monaHapusObrolan"'));
 cek('tombol cepat baru klien berjalan + wajlap minggu di markup',
   idx.includes('data-mona-cepat="klien-berjalan"')
   && idx.includes('data-mona-cepat="wajlap-minggu"'));

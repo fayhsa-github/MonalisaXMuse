@@ -11,7 +11,7 @@ const agents=readFileSync('AGENTS.md','utf8');
 const arsip=readFileSync('AGENTS-arsip-riwayat.md','utf8');
 const blok=css.slice(css.indexOf('v3.43 — submenu Admin API'));
 try{execFileSync('node',['--check','public/app.js'],{stdio:'pipe'});cek('node --check app.js',true)}catch{cek('node --check app.js',false)}
-cek('APP_VERSION v3.43 satu sumber',app.includes("const APP_VERSION = 'v3.44';")&&(app.match(/const APP_VERSION =/g)||[]).length===1);
+cek('APP_VERSION v3.43 satu sumber',app.includes("const APP_VERSION = 'v3.45';")&&(app.match(/const APP_VERSION =/g)||[]).length===1);
 cek('definisi v3.43 sesudah v3.42 + aturan hidup',arsip.indexOf('## Definisi v3.43')>arsip.indexOf('## Definisi v3.42')&&agents.includes('Admin API submenu judul + ikon saja (v3.43'));
 cek('tab hanya ikon + label, tanpa chip/ringkasan info',
   app.includes('admin-submenu-ikon')&&app.includes('admin-submenu-label')

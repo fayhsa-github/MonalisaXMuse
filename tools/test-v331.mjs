@@ -9,7 +9,7 @@ const arsip = fs.readFileSync(new URL('../AGENTS-arsip-riwayat.md', import.meta.
 let lulus = 0, gagal = 0;
 const cek = (nama, ok) => { ok ? lulus++ : gagal++; console.log((ok ? '  OK  ' : 'GAGAL ') + nama); };
 
-cek('APP_VERSION v3.31', app.includes("const APP_VERSION = 'v3.44';"));
+cek('APP_VERSION v3.31', app.includes("const APP_VERSION = 'v3.45';"));
 cek('definisi v3.31 sesudah v3.30 + aturan hidup',
   arsip.indexOf('## Definisi v3.31') > arsip.indexOf('## Definisi v3.30')
   && agents.includes('v3.31'));

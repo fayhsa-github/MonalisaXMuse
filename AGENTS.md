@@ -1481,7 +1481,7 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   jendela/balon/kolom ketik/tombol cepat/tabel lebih
   membulat lembut selaras, tetap rapi profesional.
   Percakapan tersimpan sementara HANYA di browser perangkat
-  itu (sessionStorage berkunci per user login, maks 60
+  itu (localStorage berkunci per pengguna (v3.45), maks 60
   pesan): refresh tidak menghilangkan, akun lain di
   perangkat sama tidak membaca percakapan sebelumnya, tidak
   masuk database/audit/WA/email/publik/server, hilang saat
@@ -1897,6 +1897,21 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   lapor, tenggat, luar topik diayun, sanjungan, batasan;
   contoh nama karangan, tanpa data klien asli) masuk
   arahan Mona — bekal contoh, bukan latih ulang model.
+- **Ingatan Mona (v3.45, Fayhsa 24 Des 2026
+  03:19-03:20 WIB)**: riwayat panel tersimpan per pengguna
+  di perangkat itu saja (localStorage berkunci pengguna,
+  maks 30 pesan, teks dipotong, tabel daftar tidak ikut
+  disimpan, tombol hapus obrolan di kepala panel; akun
+  lain di perangkat sama tidak membacanya, tidak masuk
+  database/audit, tidak ke Google). Konteks intent
+  terakhir (rentang, nama klien, daftar terakhir,
+  kategori) dipakai pertanyaan lanjutan pendek
+  ("pknya siapa?", "yang tahun depan?", "terus yang
+  anak?", "dia kapan wajib lapornya?") dan koreksi
+  pengguna dipahami; server hanya menerima konteks perlu
+  (12 pesan terakhir) tanpa menyimpannya, hak akses data
+  tetap disaring server. Sapaan dengan riwayat ada
+  melanjutkan obrolan, tidak mengulang dari nol.
 - **Notifikasi + bunyi Mona (v3.41, Fayhsa 24 Des 2026
   02:47 WIB)**: jawaban Mona masuk = badge angka di
   launcher/minibar bila panel tertutup/minimize, balon

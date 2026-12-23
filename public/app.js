@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.44';
+const APP_VERSION = 'v3.45';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -1694,7 +1694,8 @@ async function changePw() {
   finally { bersihkanRippleAuthV217(btn); if (btn) { btn.disabled = false; btn.classList.remove('memuat'); const t = btn.querySelector('.teks-masuk'); if (t) t.textContent = 'Simpan Password Baru'; } fields.forEach(f => { if (f) f.classList.remove('mengunci'); }); }
 }
 async function logout() {
-  try { monaHapusPercakapanV321(); } catch (e) { /* v3.21 */ }
+  // v3.45 — riwayat Mona per pengguna tetap di perangkat ini;
+  // akun lain berkunci beda, hapus lewat tombol hapus obrolan.
   AUTH_SEQ_V207++; // v2.07
   tandaiMasukEksplisitV211(false); // v2.11
   tandaiSesiMungkinAktifV210(false); // v2.10 sesudah reload form login tampil langsung
@@ -17755,48 +17756,85 @@ async function simpanTtdKlienAsesmen() {
    memori halaman ini — tidak disimpan ke database/audit.
    Jendela z-index di bawah modal (style.css). */
 const MONA_V319 = { terbuka: false, mulai: false, sibuk: false, pesan: [], penenangKe: 0, timerTutup: null, belumDibaca: 0, konteksAudio: null, interaksi: false };
-// v3.21 — percakapan tersimpan sementara di browser perangkat
-// ini saja (keputusan Fayhsa 23 Des 2026 23:45 WIB): refresh
-// tidak menghilangkan percakapan; sessionStorage berkunci per
-// user login (akun lain di perangkat sama tidak membaca
-// percakapan sebelumnya), TIDAK masuk database/audit/server,
-// hilang saat logout/sesi berakhir, maks 60 pesan tersimpan.
-const MONA_SIMPAN_AWALAN_V321 = 'mona-v321-';
-const MONA_SIMPAN_MAKS_V321 = 60;
-function monaKunciSimpanV321() {
+// v3.45 — ingatan Mona (Fayhsa 24 Des 2026 03:19-03:20
+// WIB): riwayat panel tersimpan per pengguna di perangkat
+// ini saja (localStorage berkunci id/username pengguna,
+// maks 30 pesan, teks dipotong, tabel daftar tidak ikut
+// disimpan supaya data sensitif tidak berlebih), tombol
+// hapus obrolan di kepala panel. Akun lain di perangkat
+// sama tidak membaca riwayat pengguna ini; riwayat tidak
+// masuk database/audit dan tidak dikirim ke Google —
+// server hanya menerima konteks perlu (12 pesan terakhir)
+// untuk pertanyaan lanjutan, tanpa menyimpannya.
+const MONA_SIMPAN_AWALAN_V345 = 'monalisa-mona-riwayat-v345-';
+const MONA_SIMPAN_MAKS_V345 = 30;
+function monaKunciSimpanV345() {
   if (!ME || (ME.id === undefined && !ME.username)) return null;
-  return MONA_SIMPAN_AWALAN_V321 + String(ME.id !== undefined ? ME.id : ME.username);
+  return MONA_SIMPAN_AWALAN_V345
+    + String(ME.id !== undefined ? ME.id : ME.username);
 }
-function monaSimpanPercakapanV321() {
-  const kunci = monaKunciSimpanV321();
+function monaBersihkanPesanSimpanV345(daftar) {
+  if (!Array.isArray(daftar)) return [];
+  return daftar.filter(m => m && (m.dari === 'saya' || m.dari === 'mona')
+    && typeof m.teks === 'string' && m.teks.trim())
+    .slice(-MONA_SIMPAN_MAKS_V345)
+    .map(m => ({ dari: m.dari, teks: m.teks.slice(0, 600),
+      penutup: typeof m.penutup === 'string'
+        ? m.penutup.slice(0, 300) : null }));
+}
+function monaSimpanPercakapanV345() {
+  const kunci = monaKunciSimpanV345();
   if (!kunci) return;
   try {
-    sessionStorage.setItem(kunci,
-      JSON.stringify(MONA_V319.pesan.slice(-MONA_SIMPAN_MAKS_V321)));
+    localStorage.setItem(kunci, JSON.stringify({
+      v: 1, pesan: monaBersihkanPesanSimpanV345(MONA_V319.pesan),
+    }));
   } catch (e) { /* penyimpanan penuh/ditolak: percakapan tetap di memori */ }
 }
-function monaMuatPercakapanV321() {
-  const kunci = monaKunciSimpanV321();
+function monaMuatPercakapanV345() {
+  const kunci = monaKunciSimpanV345();
   if (!kunci) return [];
   try {
-    const mentah = sessionStorage.getItem(kunci);
-    const daftar = mentah ? JSON.parse(mentah) : [];
-    if (!Array.isArray(daftar)) return [];
-    return daftar.filter(m => m && (m.dari === 'saya' || m.dari === 'mona')
-      && typeof m.teks === 'string').slice(-MONA_SIMPAN_MAKS_V321);
+    const mentah = localStorage.getItem(kunci);
+    if (mentah) {
+      const isi = JSON.parse(mentah);
+      return monaBersihkanPesanSimpanV345(
+        Array.isArray(isi) ? isi : isi && isi.pesan);
+    }
+    // Migrasi sekali dari sessionStorage v3.21 pengguna ini.
+    const kunciLama = 'mona-v321-'
+      + String(ME.id !== undefined ? ME.id : ME.username);
+    const lama = sessionStorage.getItem(kunciLama);
+    if (lama) {
+      const daftar = monaBersihkanPesanSimpanV345(JSON.parse(lama));
+      sessionStorage.removeItem(kunciLama);
+      if (daftar.length) {
+        localStorage.setItem(kunci,
+          JSON.stringify({ v: 1, pesan: daftar }));
+      }
+      return daftar;
+    }
+    return [];
   } catch (e) { return []; }
 }
-function monaHapusPercakapanV321() {
+function monaHapusObrolanV345() {
+  const kunci = monaKunciSimpanV345();
+  try { if (kunci) localStorage.removeItem(kunci); } catch (e) { /* abaikan */ }
   try {
-    const hapus = [];
-    for (let i = 0; i < sessionStorage.length; i++) {
-      const kunci = sessionStorage.key(i);
-      if (kunci && kunci.startsWith(MONA_SIMPAN_AWALAN_V321)) hapus.push(kunci);
-    }
-    hapus.forEach(kunci => sessionStorage.removeItem(kunci));
+    if (ME) sessionStorage.removeItem('mona-v321-'
+      + String(ME.id !== undefined ? ME.id : ME.username));
   } catch (e) { /* abaikan */ }
   MONA_V319.pesan = [];
-  MONA_V319.mulai = false;
+  MONA_V319.belumDibaca = 0;
+  monaBadgeSegarkanV341();
+  const isi = document.getElementById('monaIsi');
+  if (isi) {
+    isi.innerHTML = '';
+    monaBalonV319('mona', monaSapaanV319());
+    isi.scrollTop = isi.scrollHeight;
+  }
+  const input = document.getElementById('monaInput');
+  if (input) input.focus();
 }
 // v3.42 — penenang sopan agak gaul akrab berganti-ganti
 // (Fayhsa 24 Des 2026 02:55 WIB: terkait data boleh lama
@@ -18101,11 +18139,11 @@ function bukaMonaV319() {
   monaTandaBaruV319(false);
   if (!MONA_V319.mulai) {
     MONA_V319.mulai = true;
-    const tersimpan = monaMuatPercakapanV321();
+    const tersimpan = monaMuatPercakapanV345();
     if (tersimpan.length) {
       MONA_V319.pesan = tersimpan;
       tersimpan.forEach(m => monaBalonV319(m.dari, m.teks,
-        { tabel: m.tabel || null, penutup: m.penutup || null }));
+        { penutup: m.penutup || null }));
     } else {
       monaBalonV319('mona', monaSapaanV319());
     }
@@ -18153,11 +18191,13 @@ async function kirimMonaV319(cepat, labelCepat, opsiUlang) {
   const pesan = opsiUlang && opsiUlang.pesan ? opsiUlang.pesan
     : cepat ? (labelCepat || '') : (input ? input.value.trim() : '');
   if (!cepat && !pesan) return;
-  // v3.35 — riwayat pertanyaan sesi panel ini dikirim supaya
-  // koreksi lanjutan ("bukan tahun 2027 maksudnya") dipahami
-  // server; teks pertanyaan saja, tidak disimpan server.
-  const riwayatMona = (MONA_V319.pesan || [])
-    .filter(m => m.dari === 'saya').map(m => m.teks).slice(-6);
+  // v3.45 — konteks perlu saja: 12 pesan terakhir dua sisi
+  // (teks dipotong, tanpa tabel) supaya lanjutan pendek
+  // ("pknya siapa?", "yang tahun depan?", "terus yang
+  // anak?", "dia kapan wajib lapornya?") dan koreksi
+  // dipahami server; tidak disimpan server/Google.
+  const riwayatMona = (MONA_V319.pesan || []).slice(-12)
+    .map(m => ({ dari: m.dari, teks: String(m.teks || '').slice(0, 500) }));
   if (input && !cepat && !opsiUlang) { input.value = ''; monaKirimSegarkanV329(); }
   // v3.30 — Coba lagi mengulang pertanyaan terakhir persis,
   // tanpa menduplikat balon pengguna di percakapan.
@@ -18165,7 +18205,7 @@ async function kirimMonaV319(cepat, labelCepat, opsiUlang) {
     monaBunyiV341('kirim');
     monaBalonV319('saya', pesan);
     MONA_V319.pesan.push({ dari: 'saya', teks: pesan });
-    monaSimpanPercakapanV321();
+    monaSimpanPercakapanV345();
   }
   MONA_V319.terakhir = { cepat: cepat || null, labelCepat: labelCepat || null, pesan };
   MONA_V319.sibuk = true;
@@ -18220,7 +18260,7 @@ async function kirimMonaV319(cepat, labelCepat, opsiUlang) {
       { tabel: d.tabel || null, penutup: d.tabel ? (d.penutup || null) : null, notifikasi: true });
     MONA_V319.pesan.push({ dari: 'mona', teks: teksTampil,
       tabel: d.tabel || null, penutup: d.tabel ? (d.penutup || null) : null });
-    monaSimpanPercakapanV321();
+    monaSimpanPercakapanV345();
     monaNotifikasiJawabanV341(barisJawaban);
   } catch (e) {
     selesaiMenunggu();
@@ -18340,6 +18380,12 @@ function pasangMonaV319() {
     monaCepatTerapkanV328(
       document.getElementById('monaCepat').classList.contains('mona-cepat-sembunyi'), true));
   monaBisuTerapkanV341(monaBisuV341(), false);
+  const hapusObrolan = document.getElementById('monaHapusObrolan');
+  if (hapusObrolan) hapusObrolan.addEventListener('click', () => {
+    if (window.confirm('Hapus riwayat obrolan Mona di perangkat ini?')) {
+      monaHapusObrolanV345();
+    }
+  });
   const bisu = document.getElementById('monaBisu');
   if (bisu) bisu.addEventListener('click', () => {
     monaInteraksiPenggunaV341();
