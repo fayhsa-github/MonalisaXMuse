@@ -4412,3 +4412,67 @@ html[data-tema="gelap"] .mona-coba-lagi{background:var(--surface);color:var(--go
    mengikuti lebar alaminya, tetap penuh tidak terpotong
    (max-width kartu), teks kiri di atas gradasi. */
 .auth-v8 .carousel-gambar-v324{left:auto;right:0;top:0;bottom:0;width:auto;height:100%;max-width:100%;object-fit:contain;object-position:right center}
+
+/* ---------- v3.31 — Admin API submenu beneran, kartu konsisten,
+   overflow dibereskan (Fayhsa 24 Des 2026 01:32 WIB) ----------
+   Submenu bukan tab: daftar vertikal kiri desktop, baris rapi
+   di atas isi pada HP. Kartu semua submenu satu gaya seperti
+   Komunikasi, satu kolom ke bawah. Isi panjang (URL layanan
+   Google, model, API key tersamar, status) membungkus di
+   dalam kartunya; tabel/pre/log gulir mendatar sendiri. */
+.admin-api-layout{display:grid;grid-template-columns:248px minmax(0,1fr);gap:20px;align-items:start;max-width:1180px;margin:0 auto}
+.admin-api-isi{min-width:0}
+.admin-submenu-daftar{position:sticky;top:16px;display:flex;flex-direction:column;gap:6px;padding:10px;background:var(--surface,#fff);border:1px solid var(--line,#dde6f2);border-radius:20px;box-shadow:var(--shadow-sm)}
+.admin-submenu-item{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;padding:11px 12px;border:1px solid transparent;border-radius:14px;background:transparent;color:var(--ink,#1b2a44);cursor:pointer;font:inherit}
+.admin-submenu-item:hover{background:var(--pastel,#e9f1fc)}
+.admin-submenu-item.active{background:var(--pastel,#e9f1fc);border-color:var(--pastel-2,#d7e6f9);box-shadow:inset 3px 0 0 var(--gold,#c9a227)}
+.admin-submenu-item:focus-visible{outline:2px solid var(--gold,#c9a227);outline-offset:2px}
+.admin-submenu-ikon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:11px;background:var(--pastel,#e9f1fc);color:var(--navy,#16305c)}
+.admin-submenu-item.active .admin-submenu-ikon{background:var(--surface,#fff);color:var(--navy,#16305c)}
+.admin-submenu-teks{display:flex;flex-direction:column;gap:3px;min-width:0}
+.admin-submenu-label{font-weight:750;font-size:14.5px;line-height:1.3}
+.admin-submenu-ringkas{display:flex;flex-wrap:wrap;gap:4px;font-size:11.5px;line-height:1.35;color:var(--muted,#5d6f8a);overflow-wrap:anywhere}
+.admin-submenu-ringkas .admin-ringkas-chip{padding:2px 8px;font-size:11px}
+.admin-panel-masuk{animation:adminPanelMasukV331 .22s ease both}
+@keyframes adminPanelMasukV331{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+/* Satu gaya kartu Admin API seperti Komunikasi, semua submenu */
+.admin-panel{max-width:none;margin:0}
+.admin-panel .admin-kartu{width:100%;min-width:0;box-sizing:border-box;padding:22px 24px;border-radius:20px;margin-bottom:var(--jarak-field,14px);overflow:hidden}
+.admin-panel .admin-kartu:last-child{margin-bottom:0}
+.admin-panel .admin-kartu .card-head{margin-bottom:10px}
+.admin-panel .admin-kartu .card-head>div{min-width:0}
+.admin-panel .admin-kartu h3{font-size:16px;font-weight:750;color:var(--navy,#16305c)}
+html[data-tema="gelap"] .admin-panel .admin-kartu h3{color:var(--ink)}
+.admin-panel .admin-grid{grid-template-columns:1fr;gap:var(--jarak-field,14px)}
+/* Overflow: tidak ada isi melebihi kotak kartu */
+.admin-panel .admin-kartu,.admin-panel .admin-kartu *{min-width:0}
+.admin-panel .admin-kartu p,.admin-panel .admin-kartu label,.admin-panel .admin-kartu .hint,
+.admin-panel .admin-kartu .meta,.admin-panel .admin-kartu .alert,.admin-panel .admin-kartu dd,
+.admin-panel .admin-kartu td,.admin-panel .admin-kartu a,.admin-nilai-panjang{overflow-wrap:anywhere;word-break:break-word}
+.admin-panel .kv{grid-template-columns:170px minmax(0,1fr)}
+.admin-panel .kv dd{min-width:0}
+.admin-google-box{max-width:100%;box-sizing:border-box}
+.admin-panel input,.admin-panel textarea,.admin-panel select{max-width:100%;box-sizing:border-box}
+.admin-panel .btn-row{flex-wrap:wrap;max-width:100%}
+.admin-panel .btn-row button,.admin-panel .btn-row .btnlike{max-width:100%;white-space:normal;text-align:center}
+.admin-panel .table-wrap,.admin-panel pre,.admin-panel .admin-log{max-width:100%;overflow-x:auto}
+.admin-panel .toolbar{flex-wrap:wrap;max-width:100%}
+.admin-panel .list-row{flex-wrap:wrap}
+.admin-panel .list-row .grow{min-width:0;flex:1 1 220px}
+@media(max-width:860px){
+  .admin-api-layout{grid-template-columns:1fr;gap:14px}
+  .admin-submenu-daftar{position:static;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;padding:8px;scrollbar-width:none}
+  .admin-submenu-daftar::-webkit-scrollbar{display:none}
+  .admin-submenu-item{flex:0 0 auto;width:auto;align-items:center;padding:9px 12px}
+  .admin-submenu-ikon{width:30px;height:30px}
+  .admin-submenu-ringkas{display:none}
+  .admin-panel .admin-kartu{padding:18px 16px}
+  .admin-panel .kv{grid-template-columns:1fr;gap:2px}
+  .admin-panel .kv dd{margin-bottom:8px}
+}
+@media(prefers-reduced-motion:reduce){.admin-panel-masuk{animation:none}}
+@media print{
+  .admin-submenu-daftar{display:none!important}
+  .admin-api-layout{display:block;max-width:none}
+  .admin-panel[hidden]{display:block!important}
+}

@@ -23363,7 +23363,7 @@ app.post('/api/ai/sempurnakan', requireAuth, async (req, res) => {
         batasMs: 120000, signal: pengendaliBatal.signal,
       })
       : await aiLokalV310.sempurnakanAiV310(teks,
-        { batasMs: 300000, signal: pengendaliBatal.signal });
+        { batasMs: 45000, signal: pengendaliBatal.signal });
     catatAi('BERHASIL', hasil.tanda.length, hasil.durasi_ms, hasil.model_dipakai);
     if (!res.writableEnded && !res.destroyed) {
       res.json({ ok: true, hasil: hasil.hasil, tanda: hasil.tanda, durasi_ms: hasil.durasi_ms, penyedia: k.penyedia,
@@ -23617,7 +23617,7 @@ function labelCakupanMonaV319(user) {
   if (user.peran === 'KASI' || user.peran.startsWith('KASUBSI')) return 'wilayah seksi Bapak/Ibu';
   return 'Bapas';
 }
-function faktaMonaV319(user, lingkup) {
+function faktaMonaV319(user, lingkup, opsiFakta) {
   const s = klienScope(user);
   const cakupan = labelCakupanMonaV319(user);
   const hariIni = hariIniLocal();
@@ -23692,14 +23692,14 @@ function faktaMonaV319(user, lingkup) {
     return { fakta, jawaban, tabel, pengantar, penutup };
   }
   if (lingkup === 'wajlap') {
-    const manual = db.prepare(`SELECT j.tanggal, k.nama AS klien_nama, k.id AS klien_id
+    const manual = db.prepare(`SELECT j.tanggal, j.status, k.nama AS klien_nama, k.id AS klien_id
       FROM jadwal j JOIN klien k ON k.id=j.klien_id
-      WHERE j.jenis='Wajib Lapor' AND j.status='Terjadwal'
+      WHERE j.jenis='Wajib Lapor' AND j.status IN ('Terjadwal','Hadir')
         AND j.tanggal IN (?, ?) AND ${s.where}${tanpaBerakhir}
       ORDER BY j.tanggal ASC, k.nama ASC`)
       .all(hariIni, besok, ...s.params, ...idBerakhir);
     const turunan = wajlapTurunanDalamRentang(s, hariIni, besok, barisAktif)
-      .map(r => ({ tanggal: String(r.tanggal).slice(0, 10), klien_nama: r.klien_nama, klien_id: r.klien_id }));
+      .map(r => ({ tanggal: String(r.tanggal).slice(0, 10), status: 'Terjadwal', klien_nama: r.klien_nama, klien_id: r.klien_id }));
     const terlihat = new Set();
     const semua = [...manual, ...turunan].filter(r => {
       const kunci = idKan(r.klien_id) + '|' + String(r.tanggal).slice(0, 10);
@@ -23708,37 +23708,48 @@ function faktaMonaV319(user, lingkup) {
       return true;
     }).sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal))
       || String(a.klien_nama).localeCompare(String(b.klien_nama)));
+    // v3.30 — fokus sesuai pertanyaan persis ("wajib lapor
+    // hari ini mona" hanya hari ini; "wajib lapor besok"
+    // hanya besok; tanpa fokus keduanya).
+    const fokus = opsiFakta && opsiFakta.fokusWajlap;
     const bagian = [
       { label: 'Hari ini', tgl: hariIni, rows: semua.filter(r => String(r.tanggal).slice(0, 10) === hariIni) },
       { label: 'Besok', tgl: besok, rows: semua.filter(r => String(r.tanggal).slice(0, 10) === besok) },
-    ];
+    ].filter(b => !fokus || b.label.toLowerCase() === fokus);
     const fakta = 'Klien wajib lapor di ' + cakupan + ': '
       + bagian.map(b => b.label.toLowerCase() + ' (' + fmtTglID(b.tgl) + ') '
         + b.rows.length + ' klien').join(', ') + '.'
       + bagian.filter(b => b.rows.length).map(b => '\n' + b.label + ': '
         + b.rows.slice(0, 8).map(r => r.klien_nama).join(', ')
         + (b.rows.length > 8 ? ', dan ' + (b.rows.length - 8) + ' klien lainnya' : '')).join('');
-    const jawaban = semua.length
+    const tampilAwalWajlap = bagian.flatMap(b => b.rows);
+    const jawaban = tampilAwalWajlap.length
       ? 'Baik, Bapak/Ibu. Klien wajib lapor di ' + cakupan + ':\n'
         + bagian.map(b => '- ' + b.label + ' (' + fmtTglID(b.tgl) + '): '
           + b.rows.length + ' klien'
-          + (b.rows.length ? ' — ' + b.rows.slice(0, 8).map(r => r.klien_nama).join(', ')
+          + (b.rows.length ? ' — ' + b.rows.slice(0, 8).map(r => r.klien_nama
+            + (r.status === 'Hadir' ? ' (sudah hadir)' : '')).join(', ')
             + (b.rows.length > 8 ? ', dan ' + (b.rows.length - 8) + ' klien lainnya' : '') : '')).join('\n')
         + '\nDasarnya dari jadwal wajib lapor di ' + cakupan + ' per hari ini ('
         + fmtTglID(hariIni) + '); jadwal lengkapnya di menu Agenda dan Pembimbingan.'
       : 'Baik, Bapak/Ibu. Untuk hak akses Bapak/Ibu, di ' + cakupan
-        + ' tidak ada data klien wajib lapor hari ini ('
-        + fmtTglID(hariIni) + ') maupun besok (' + fmtTglID(besok) + ').';
-    const tabel = semua.length ? { kolom: ['Klien', 'Tanggal wajib lapor'],
-      baris: semua.slice(0, 15).map(r => [r.klien_nama,
+        + (fokus === 'hari ini'
+          ? ' tidak ada klien wajib lapor hari ini (' + fmtTglID(hariIni) + ').'
+          : fokus === 'besok'
+            ? ' tidak ada klien wajib lapor besok (' + fmtTglID(besok) + ').'
+            : ' tidak ada data klien wajib lapor hari ini ('
+              + fmtTglID(hariIni) + ') maupun besok (' + fmtTglID(besok) + ').');
+    const tampilWajlap = bagian.flatMap(b => b.rows);
+    const tabel = tampilWajlap.length ? { kolom: ['Klien', 'Tanggal wajib lapor', 'Status'],
+      baris: tampilWajlap.slice(0, 15).map(r => [r.klien_nama,
         (String(r.tanggal).slice(0, 10) === hariIni ? 'Hari ini, ' : 'Besok, ')
-        + fmtTglID(r.tanggal)]) } : null;
-    const pengantar = semua.length
+        + fmtTglID(r.tanggal), r.status === 'Hadir' ? 'Sudah hadir' : 'Terjadwal']) } : null;
+    const pengantar = tampilWajlap.length
       ? 'Baik, Bapak/Ibu. Klien wajib lapor di ' + cakupan + ': '
         + bagian.map(b => b.label.toLowerCase() + ' ' + b.rows.length + ' klien').join(', ') + '.'
       : jawaban;
-    const penutup = semua.length
-      ? (semua.length > 15 ? 'Dan ' + (semua.length - 15) + ' klien lainnya. ' : '')
+    const penutup = tampilWajlap.length
+      ? (tampilWajlap.length > 15 ? 'Dan ' + (tampilWajlap.length - 15) + ' klien lainnya. ' : '')
         + 'Dasarnya dari jadwal wajib lapor di ' + cakupan + ' per hari ini ('
         + fmtTglID(hariIni) + '); jadwal lengkapnya di menu Agenda dan Pembimbingan.'
       : null;
@@ -23974,7 +23985,10 @@ function faktaMonaV319(user, lingkup) {
     + 'daftar klien berjalan, Litmas berjalan, klien anak dan dewasa, '
     + 'klien wajib lapor hari ini, besok, dan minggu ini, ringkasan beban '
     + (user.peran === 'PK' ? 'caseload Bapak/Ibu' : 'di wilayah Bapak/Ibu')
-    + ', dan pengakhiran bimbingan terdekat. Silakan pilih pertanyaan '
+    + ', dan pengakhiran bimbingan terdekat. Saya juga bisa menjelaskan '
+    + 'cara registrasi klien, membuat Litmas, mengambil nomor sprint, '
+    + 'asesmen RRI, alur anev dan Sidang TPP, wajib lapor, menu Admin API, '
+    + 'dan mengirim kritik saran. Silakan pilih pertanyaan '
     + 'cepat di bawah ini atau ketik pertanyaan Bapak/Ibu. Untuk '
     + 'penilaian Litmas dan keputusan PB/CB/CMB, tetap petugas dan '
     + 'pejabat berwenang yang menilai dan memutuskan ya, Bapak/Ibu.';
@@ -23984,13 +23998,17 @@ function kandidatNamaMonaV319(user, pesan) {
   const kataPesan = new Set(String(pesan || '').toLowerCase().match(/[a-z0-9]+/g) || []);
   if (!kataPesan.size) return [];
   const s = klienAksesScope(user);
-  const rows = db.prepare(`SELECT k.id, k.nama, k.no_registrasi, k.kategori, k.tgl_akhir
+  const rows = db.prepare(`SELECT k.id, k.nama, k.no_registrasi, k.kategori, k.tgl_akhir, k.pk_id
     FROM klien k WHERE ${s.where}`).all(...s.params);
   const dinilai = [];
   for (const r of rows) {
     const kataNama = String(r.nama || '').toLowerCase().match(/[a-z0-9]+/g) || [];
     const cocok = kataNama.filter(k => kataPesan.has(k));
-    if (cocok.length >= 2 || (cocok.length === 1 && /\d/.test(cocok[0]))) {
+    // v3.30 — satu kata bersama (termasuk kata berangka) tidak
+    // cukup bila nama punya kata lain yang tidak disebut:
+    // mencegah klien caseload sendiri menjawab pertanyaan
+    // tentang klien PK lain yang namanya mirip sebagian.
+    if (cocok.length >= 2 || (cocok.length >= 1 && cocok.length === kataNama.length)) {
       dinilai.push({ ...r, skor: cocok.length });
     }
   }
@@ -24013,8 +24031,22 @@ function jawabanKlienSpesifikMonaV319(user, klien) {
     const berikut = wajibLaporBerikutnya(klien.id);
     if (berikut && berikut.tanggal) wajlapTeks = 'wajib lapor berikutnya ' + fmtTglID(berikut.tanggal);
   } catch (e) { /* tetap jujur belum tercatat */ }
+  // v3.30 — PK penanggung jawab dari data server (klien, lalu
+  // Litmas/tugas berjalan), tidak dikarang; kosong = jujur.
+  let pkNama = null;
+  try {
+    const barisPk = db.prepare(`SELECT u.nama FROM users u WHERE u.id IN (
+      SELECT pk_id FROM klien WHERE id IN (?, ?||'.0')
+      UNION SELECT pk_id FROM litmas WHERE klien_id IN (?, ?||'.0')
+        AND status IN ('Masuk','Diproses') AND arsip_pada IS NULL
+      UNION SELECT pk_id FROM tugas_pk WHERE klien_id IN (?, ?||'.0')
+        AND status IN ('BARU','DIPROSES')) AND u.nama IS NOT NULL LIMIT 1`)
+      .get(sid(klien.id), sid(klien.id), sid(klien.id), sid(klien.id), sid(klien.id), sid(klien.id));
+    if (barisPk && barisPk.nama) pkNama = barisPk.nama;
+  } catch (e) { pkNama = null; }
   const jawaban = 'Baik, Bapak/Ibu. Untuk klien ' + klien.nama
     + ' (' + klien.kategori + '), per hari ini (' + fmtTglID(hariIni) + '): '
+    + (pkNama ? 'PK penanggung jawabnya ' + pkNama + ', ' : 'PK penanggung jawabnya belum tercatat, ')
     + (aktif ? 'statusnya Aktif Bimbingan' : 'statusnya belum Aktif Bimbingan')
     + ', ' + wajlapTeks
     + (litmas ? ', Litmas berjalan berstatus ' + litmas.status
@@ -24023,6 +24055,15 @@ function jawabanKlienSpesifikMonaV319(user, klien) {
     + '. Rinciannya bisa Bapak/Ibu lihat di Profil Klien.';
   return { fakta: jawaban, jawaban };
 }
+// v3.30 — pemanasan model Mona di latar saat panel dibuka:
+// tidak memblokir, tidak mengembalikan data apa pun.
+app.post('/api/chatbot-mona/panaskan', requireAuth, (req, res) => {
+  try {
+    const k = konfigurasiAiV310();
+    if (k.saklarAktif) aiLokalV310.panaskanAiLokalV330();
+  } catch (e) { /* latar */ }
+  res.json({ ok: true });
+});
 app.post('/api/chatbot-mona', requireAuth, async (req, res) => {
   const b = req.body && typeof req.body === 'object' ? req.body : {};
   const pesan = typeof b.pesan === 'string' ? b.pesan.trim().slice(0, 500) : '';
@@ -24056,20 +24097,61 @@ app.post('/api/chatbot-mona', requireAuth, async (req, res) => {
     catatMona('DILUAR_LINGKUP', null);
     return res.json({
       ok: true, tersedia: true, lingkup: null,
-      jawaban: 'Mohon maaf, Bapak/Ibu, pertanyaan itu di luar yang bisa saya bantu. '
-        + 'Saya bisa membantu memeriksa Litmas mendekati tenggat, daftar klien '
-        + 'berjalan, Litmas berjalan, klien anak dan dewasa, klien wajib lapor '
-        + 'hari ini, besok, dan minggu ini, ringkasan beban, dan pengakhiran '
-        + 'bimbingan terdekat. Untuk hal lain, silakan buka menu terkait di '
-        + 'MONALISA ya, Bapak/Ibu. Penilaian dan keputusan tetap pada petugas '
-        + 'dan pejabat berwenang.',
+      jawaban: 'Mohon maaf, Bapak/Ibu, pertanyaan itu di luar cakupan yang '
+        + 'bisa saya jawab dengan pasti. Saya bisa membantu memeriksa data '
+        + '(tenggat Litmas, klien berjalan, wajib lapor, ringkasan beban, '
+        + 'pengakhiran terdekat, PK klien tertentu) dan menjelaskan cara pakai '
+        + '(registrasi, Litmas, nomor sprint, asesmen RRI, anev, Sidang TPP, '
+        + 'Admin API, kritik saran). Coba sebutkan nama menu atau nama kliennya '
+        + 'ya, Bapak/Ibu, supaya saya bisa mencarikan yang tepat. Penilaian dan '
+        + 'keputusan tetap pada petugas dan pejabat berwenang.',
+    });
+  }
+  // v3.30 — panduan cara pakai + klien spesifik dijawab server
+  // langsung seketika (tidak menunggu model lokal sama sekali),
+  // jadi tetap terjawab walau model dingin/saklar AI mati.
+  const jawabanPanduan = chatbotMonaV319.jawabanPanduanMonaV330(lingkup);
+  if (jawabanPanduan) {
+    catatMona('BERHASIL_SERVER', null);
+    return res.json({ ok: true, tersedia: true, lingkup, jawaban: jawabanPanduan });
+  }
+  if (lingkup === 'klien-spesifik') {
+    let kandidat = [];
+    try { kandidat = kandidatNamaMonaV319(req.user, pesan); } catch (e) { kandidat = []; }
+    if (kandidat.length > 1) {
+      catatMona('AMBIGU', null);
+      return res.json({
+        ok: true, tersedia: true, lingkup, ambigu: true,
+        jawaban: 'Mohon maaf, Bapak/Ibu, saya menemukan ' + kandidat.length
+          + ' klien dengan nama mirip untuk hak akses Bapak/Ibu:\n'
+          + kandidat.slice(0, 8).map((r, i) => (i + 1) + '. ' + r.nama
+            + (r.no_registrasi ? ' (' + r.no_registrasi + ')' : '')).join('\n')
+          + '\nBapak/Ibu maksud yang mana? Silakan sebutkan nama lengkapnya ya, '
+          + 'supaya saya tidak salah menyampaikan data.',
+      });
+    }
+    if (kandidat.length === 1) {
+      catatMona('BERHASIL_SERVER', null);
+      const khusus = jawabanKlienSpesifikMonaV319(req.user, kandidat[0]);
+      return res.json({ ok: true, tersedia: true, lingkup, jawaban: khusus.jawaban });
+    }
+    catatMona('BERHASIL_SERVER', null);
+    return res.json({
+      ok: true, tersedia: true, lingkup,
+      jawaban: 'Mohon maaf, Bapak/Ibu, klien dengan nama itu tidak saya temukan '
+        + 'untuk hak akses Bapak/Ibu. Silakan sebutkan nama lengkap kliennya '
+        + 'persis seperti di menu Daftar Klien ya, atau periksa langsung lewat '
+        + 'pencarian di menu Daftar Klien.',
     });
   }
   const k = konfigurasiAiV310();
   const modelSiap = k.saklarAktif && aiLokalV310.statusAiV310().terpasang;
   if (!modelSiap && lingkup !== 'bantuan') {
     let hasilFakta = null;
-    try { hasilFakta = faktaMonaV319(req.user, lingkup); } catch (e) { hasilFakta = null; }
+    try { hasilFakta = faktaMonaV319(req.user, lingkup, {
+      fokusWajlap: /besok/.test(pesan.toLowerCase()) && !/hari ini/.test(pesan.toLowerCase())
+        ? 'besok' : /hari ini/.test(pesan.toLowerCase()) ? 'hari ini' : null,
+    }); } catch (e) { hasilFakta = null; }
     catatMona(k.saklarAktif ? 'BELUM_AKTIF' : 'DILEWATI', null);
     if (hasilFakta) {
       const catatan = 'Mohon maaf, Bapak/Ibu, saya sedang tidak tersedia '
@@ -24111,7 +24193,10 @@ app.post('/api/chatbot-mona', requireAuth, async (req, res) => {
   }
   let hasilFakta;
   try {
-    hasilFakta = faktaMonaV319(req.user, lingkup);
+    hasilFakta = faktaMonaV319(req.user, lingkup, {
+      fokusWajlap: /besok/.test(pesan.toLowerCase()) && !/hari ini/.test(pesan.toLowerCase())
+        ? 'besok' : /hari ini/.test(pesan.toLowerCase()) ? 'hari ini' : null,
+    });
   } catch (e) {
     console.log('v3.19 Mona fakta gagal:', e && e.message);
     catatMona('GAGAL', null);
@@ -24121,7 +24206,25 @@ app.post('/api/chatbot-mona', requireAuth, async (req, res) => {
         + 'Silakan coba lagi sebentar lagi atau periksa lewat menu Beranda ya.',
     });
   }
-  if (cepat || lingkup === 'bantuan') {
+  // v3.30 — lingkup data (termasuk "wajib lapor hari ini
+  // mona") dijawab fakta server seketika, tidak pernah
+  // menunggu model lokal; model hangat hanya menyusun
+  // kalimat daftar klien/Litmas berjalan.
+  if (cepat || lingkup === 'bantuan'
+    || ['tenggat', 'wajlap', 'wajlap-minggu', 'beban', 'pengakhiran', 'anak-dewasa'].includes(lingkup)) {
+    catatMona('BERHASIL_SERVER', null);
+    return kirimFakta(hasilFakta, hasilFakta.jawaban);
+  }
+  // v3.30 — data dijawab seketika dari fakta server; model
+  // lokal hanya menyusun kalimat bila SUDAH hangat dan antrean
+  // kosong, dengan batas pendek. Model dingin/sibuk = jawaban
+  // server langsung + pemanasan di latar untuk pertanyaan
+  // berikutnya. Dulu pertanyaan pertama menunggu muat model +
+  // pemanasan + jawaban sekaligus sampai melewati batas
+  // browser 6 menit, lalu jatuh ke kalimat cadangan frontend.
+  const statusModel = aiLokalV310.statusAiV310();
+  if (statusModel.keadaan !== 'siap' || statusModel.antrean > 0) {
+    try { aiLokalV310.panaskanAiLokalV330(); } catch (e) { /* latar */ }
     catatMona('BERHASIL_SERVER', null);
     return kirimFakta(hasilFakta, hasilFakta.jawaban);
   }
@@ -24132,7 +24235,7 @@ app.post('/api/chatbot-mona', requireAuth, async (req, res) => {
     const sapaan = req.user.nama ? 'Bapak/Ibu ' + req.user.nama : 'Bapak/Ibu';
     const hasil = await aiLokalV310.tanyaPesanAiLokalV319(
       chatbotMonaV319.bangunPesanMonaV319(pesan, hasilFakta.fakta, sapaan),
-      { batasMs: 300000, signal: pengendaliBatal.signal });
+      { batasMs: 45000, signal: pengendaliBatal.signal });
     if (chatbotMonaV319.hasilMonaSahV319(hasil.hasil, hasilFakta.fakta, pesan)) {
       catatMona('BERHASIL', hasil.durasi_ms);
       if (!res.writableEnded && !res.destroyed) {
@@ -29447,6 +29550,12 @@ const serverHttpV211 = app.listen(PORT, () => {
   // segera saat server start di latar (tidak menahan login).
   try { jadwalkanPreviewSlideV324(daftarSlideLoginV322()); }
   catch (e) { console.log('Preview slide login v3.26: penjadwalan start dilewati.'); }
+  // v3.30 — model AI lokal dipanaskan di latar sesudah start
+  // (bila saklar AI aktif + terpasang) supaya pertanyaan Mona
+  // pertama tidak membayar muat model; gagal diam-diam.
+  try {
+    if (konfigurasiAiV310().saklarAktif) aiLokalV310.panaskanAiLokalV330();
+  } catch (e) { /* pemanasan latar saja */ }
   console.log(`MONALISA ${versiAplikasiDiDiskV211() || ''} berjalan di http://localhost:${PORT} — login awal: admin / admin123 (wajib ganti password)`);
   if (MODE_SIMULASI) console.log(LABEL_MODE_SIMULASI + ' (MONALISA_MODE_SIMULASI=1)');
   // Khusus uji otomatis (NODE_ENV=test): jalankan sapu deadline sekali

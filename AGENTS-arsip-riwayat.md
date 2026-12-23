@@ -10542,3 +10542,84 @@ kartu; potret sempit di kanan, lanskap melebar lebih
 ke kiri mengikuti lebar alaminya (height 100%, width
 auto, max-width kartu, contain penuh tidak terpotong),
 teks judul/caption kiri di atas gradasi menyesuaikan.
+
+## Definisi v3.30
+
+Mona maksimal (Fayhsa 24 Des 2026 01:30 WIB: "chtbotnya
+belum maksimal nih" + kalimat cadangan frontend persis).
+Diagnosis: kalimat cadangan itu hanya dari catch frontend
+kirimMonaV319 saat api() melempar (timeout browser 6 menit/
+sambungan/HTTP gagal) — endpoint server selalu menjawab
+JSON untuk di-luar-lingkup/model gagal. Penyebab paling
+mungkin: model lokal dingin pada pertanyaan bebas pertama
+— antrean menunggu pastikanSiap (muat llama-server maks
+180 detik + pemanasan maks 300 detik) lalu jawaban maks
+300 detik, tanpa batas keseluruhan, sehingga melewati
+batas browser 360 detik dan frontend membatalkan; antrean
+Sempurnakan Kalimat di depan juga menunggu tanpa batas.
+Selain itu lingkup lama tidak mengenali pertanyaan cara
+pakai (registrasi/Litmas/sprint/asesmen/Admin API/Sidang
+TPP/anev/kritik = di luar lingkup) dan "siapa PK klien X"
+jatuh ke daftar klien berjalan.
+Perbaikan: (1) panduan cara pakai 9 topik terkunci di
+lib/chatbot-mona-v319.js (panduan-registrasi/litmas/
+sprint/asesmen/admin-api/wajlap/sidang-tpp/anev/kritik)
++ klien-spesifik dijawab server langsung seketika tanpa
+model, tetap terjawab saat saklar AI mati/model belum
+terpasang; jawaban klien spesifik menyebut nama PK
+penanggung jawab dari data server ber-hak-akses (kosong =
+jujur belum tercatat, ambigu diminta memilih, tidak
+ditemukan untuk hak akses itu dijawab jujur). (2) Data
+dijawab fakta server seketika; model lokal hanya
+menyusun kalimat bila keadaan siap + antrean kosong,
+batas 45 detik, verifikasi karangan tetap, gagal =
+jawaban server. (3) Pemanasan latar: server start (saklar
+aktif) + panel Mona dibuka (POST /api/chatbot-mona/
+panaskan, auth, tanpa data). (4) Frontend batas 90 detik,
+sebab gagal dibedakan (terlalu lama/sesi berakhir/
+sambungan terputus), Coba lagi mengulang pertanyaan
+terakhir persis tanpa duplikat balon pengguna, penenang
+menyesuaikan. Mona tetap AI lokal saja (tidak Google),
+PK hanya caseload, tidak mengarang data. Test
+tools/test-v330.mjs. APP_VERSION v3.30.
+Pertanyaan persis Fayhsa "wajib lapor hari ini mona"
+terklasifikasi wajlap fokus hari ini dan wajib lolos
+uji: daftar klien wajib lapor hari ini sesuai hak akses
++ status Terjadwal/Sudah hadir (jam tidak tercatat di
+jadwal), jujur bila tidak ada, tanpa menunggu model;
+varian siapa wajib lapor hari ini/besok/minggu ini sama.
+
+
+## Definisi v3.31
+
+Admin API submenu beneran, kartu konsisten, overflow
+dibereskan (Fayhsa 24 Des 2026 01:32 WIB: "terus kok menu
+admin api submenu pake tab ya ? udah gitu kartu tiap menu
+gak konsisten gak sama kayak di menu komunikasi, terus
+halaman layanan google api backend melebihi kotak
+kartunya"). Submenu Admin API tidak lagi tab adaptif
+v3.25: daftar submenu vertikal di kiri panel desktop
+(Komunikasi/Dokumen/AI/Tampilan Login/Catatan & Riwayat,
+ikon + label + ringkasan status singkat dari pemuat yang
+sama lewat afTulisRingkas/AF_NAV_RINGKAS), klik hanya isi
+submenu itu tampil di kanan, panel lain tetap di DOM
+tersembunyi sehingga draft tidak hilang, pilihan terakhir
+diingat per perangkat (localStorage
+monalisa-admin-submenu, aria-current page); HP daftar
+submenu jadi baris gulir rapi di atas isi, tetap satu isi
+tampil. Kartu tiap submenu disapu satu gaya seperti
+Komunikasi (kelas admin-kartu pada 11 kartu: WhatsApp
+status/token/uji/log, email, konsep Surat Perintah +
+riwayat + riwayat pengaturan, AI, slide login, riwayat
+token — kepala judul + penjelasan singkat, isi, tombol
+aksi, padding 22/24 radius 20, jarak ritme field), susun
+satu-satu ke bawah satu kolom (v3.27 tetap). Overflow:
+kotak Google API (admin-google-box) dan nilai panjang
+(URL layanan konsep Surat Perintah, model/API key
+tersamar Google, status) membungkus overflow-wrap
+anywhere di dalam kartu, kv 170px minmax(0,1fr) (HP satu
+kolom), input/textarea/select dan tombol maks selebar
+kartu, tabel/pre/log overflow-x auto sendiri, list-row
+membungkus; desktop + HP terang + gelap. Fungsi/
+endpoint/hak Admin TU + Kepala lihat status tidak
+berubah. Test tools/test-v331.mjs. APP_VERSION v3.31.

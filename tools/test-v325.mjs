@@ -27,13 +27,13 @@ console.log('== Sintaks + versi + definisi ==');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' }); cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
 cek('APP_VERSION v3.25 satu sumber',
-  app.includes("const APP_VERSION = 'v3.29';")
+  app.includes("const APP_VERSION = 'v3.31';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.25 sesudah v3.24 + aturan hidup submenu Admin',
   arsip.indexOf('## Definisi v3.25') > arsip.indexOf('## Definisi v3.24')
   && agents.includes('Submenu Admin lima panel (v3.25'));
 
-console.log('== Lima submenu persis + tab adaptif desktop/HP ==');
+console.log('== Lima submenu persis + daftar submenu v3.31 ==');
 const defAwal = app.indexOf('const ADMIN_SUBMENU_DEF');
 const defAkhir = app.indexOf('function afChipRingkas', defAwal);
 const def = app.slice(defAwal, defAkhir);
@@ -44,11 +44,12 @@ cek('lima submenu urut Komunikasi/Dokumen/AI/Tampilan Login/Catatan & Riwayat be
     .every(x => def.includes(`'${x}'`))
   && ['chat', 'doc', 'spark', 'camera', 'history'].every(x => def.includes(`'${x}'`))
   && app.includes("spark: '<svg"));
-cek('tab adaptif v3.08 satu komponen (desktop label penuh, HP ikon + label aktif)',
-  app.includes('class="tabs tab-adaptif admin-submenu" role="tablist" aria-label="Submenu Admin API"')
+cek('submenu beneran v3.31 bukan tab (daftar vertikal + ringkasan)',
+  app.includes('class="admin-submenu-daftar" aria-label="Submenu Admin API"')
   && app.includes('data-admin-submenu="${id}"')
-  && app.includes('tabIkonHTML(ikon)')
-  && css.includes('.admin-submenu{margin:0 0 18px}')
+  && app.includes('admin-submenu-ringkas')
+  && !app.includes('tab-adaptif admin-submenu')
+  && css.includes('.admin-submenu-daftar{position:sticky')
   && css.includes('.admin-panel[hidden]{display:none!important}'));
 cek('klik submenu panel-saja: tanpa show()/refresh, panel lain hidden tetap di DOM',
   app.includes('function gantiSubmenuAdmin(id, btn)')
@@ -57,7 +58,7 @@ cek('klik submenu panel-saja: tanpa show()/refresh, panel lain hidden tetap di D
   && app.includes("pnl.hidden = !tampil")
   && app.includes('data-admin-panel="${id}"${ADMIN_SUBMENU === id ? \'\' : \' hidden\'}'));
 cek('submenu terpilih bertahan + Kepala tanpa AI/Tampilan Login',
-  app.includes("let ADMIN_SUBMENU = 'komunikasi';")
+  app.includes("monalisa-admin-submenu")
   && app.includes("kelola || !['ai', 'tampilan-login'].includes(id)")
   && app.includes("if (!submenuTampil.some(([id]) => id === ADMIN_SUBMENU)) ADMIN_SUBMENU = 'komunikasi';"));
 
@@ -78,7 +79,7 @@ cek('Dokumen/AI/Login/Catatan: ringkasan dari pemuat/data masing-masing',
   && app.includes("afChipRingkas('Perubahan token'"));
 
 console.log('== Rangkaian terkait tetap satu submenu + layout berkelompok ==');
-const rakitAwal = app.indexOf('const tabSubmenu');
+const rakitAwal = app.indexOf('const daftarSubmenu');
 const rakit = app.slice(rakitAwal, app.indexOf('afMuatStatus(false);', rakitAwal));
 cek('Komunikasi: status + token + uji + log WhatsApp satu rangkaian, email kelompok sendiri',
   rakit.includes("kelompokAdmin('WhatsApp — status pengingat, token, pesan uji & log pengiriman'")
@@ -112,21 +113,21 @@ console.log('== Handler ganti submenu melawan DOM samaran ==');
     classList: { _s: new Set(), toggle(c, on) { on ? this._s.add(c) : this._s.delete(c); },
       add(c) { this._s.add(c); }, remove(c) { this._s.delete(c); }, contains(c) { return this._s.has(c); } },
     getAttribute(k) { return this.attrs[k]; },
-    setAttribute(k, v) { this.attrs[k] = v; },
+    setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; },
   });
   const ids = ['komunikasi', 'dokumen', 'ai', 'tampilan-login', 'catatan-riwayat'];
   const tombol = ids.map(id => buatEl('data-admin-submenu', id));
   const panel = ids.map(id => { const e = buatEl('data-admin-panel', id); e.hidden = id !== 'komunikasi'; return e; });
   const document = { querySelectorAll: (sel) => sel.includes('submenu') ? tombol : panel };
   let ADMIN_SUBMENU = 'komunikasi';
-  const tabAdaptifKeAktif = () => {};
+  const localStorage = { setItem() {} };
   eval(fn + '\ngantiSubmenuAdmin("ai", tombol[2]);');
-  cek('klik AI: hanya panel AI tampil, tab AI aktif + aria-selected',
+  cek('klik AI: hanya panel AI tampil, submenu AI aktif + aria-current',
     panel.filter(p => !p.hidden).length === 1
     && panel[2].hidden === false
     && tombol[2].classList.contains('active')
-    && tombol[2].attrs['aria-selected'] === 'true'
-    && tombol[0].attrs['aria-selected'] === 'false'
+    && tombol[2].attrs['aria-current'] === 'page'
+    && tombol[0].attrs['aria-current'] === undefined
     && ADMIN_SUBMENU === 'ai');
   eval(fn + '\ngantiSubmenuAdmin("catatan-riwayat", tombol[4]);');
   cek('klik Catatan: panel berpindah, yang lain tersembunyi (isian tetap di DOM)',
@@ -225,7 +226,7 @@ try {
   const rApp = await fetch(sv.base + '/app.js', { headers: H(admin) });
   const teksApp = await rApp.text();
   cek('app.js terlayani v3.25 + submenu Admin lima panel',
-    teksApp.includes("const APP_VERSION = 'v3.29';")
+    teksApp.includes("const APP_VERSION = 'v3.31';")
     && teksApp.includes('ADMIN_SUBMENU_DEF')
     && teksApp.includes('gantiSubmenuAdmin')
     && teksApp.includes('afRingkasKomunikasi'));

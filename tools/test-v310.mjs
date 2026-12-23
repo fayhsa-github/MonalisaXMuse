@@ -33,7 +33,7 @@ for (const p of ['public/app.js', 'server.js', 'lib/ai-lokal-v310.js']) {
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.10 satu sumber',
-  app.includes("const APP_VERSION = 'v3.29';")
+  app.includes("const APP_VERSION = 'v3.31';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.10 sesudah v3.09 + aturan hidup',
   arsip.indexOf('## Definisi v3.10') > arsip.indexOf('## Definisi v3.09')

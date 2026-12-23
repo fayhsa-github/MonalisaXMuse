@@ -1727,6 +1727,56 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   dilengkapi saat ambil ulang/Admin dibuka; Admin bisa
   lihat/edit caption di kartu Tampilan Login, edit tidak
   tertimpa latar; tanpa caption tampil seperti semula).
+- **Mona maksimal, tidak jatuh ke cadangan generik (v3.30,
+  Fayhsa 24 Des 2026 01:30 WIB: chatbot belum maksimal,
+  menjawab kalimat cadangan frontend)**: diagnosis —
+  kalimat itu hanya keluar dari catch frontend saat
+  permintaan gagal/timeout; pertanyaan pertama saat model
+  dingin menunggu muat model + pemanasan + jawaban
+  sekaligus (batas model 5 menit di atas antrean tanpa
+  batas keseluruhan) sampai melewati batas browser
+  6 menit, dan pertanyaan cara pakai (registrasi, Litmas,
+  sprint, asesmen, Admin API, Sidang TPP, anev, kritik)
+  belum dikenali lingkup. Perbaikan: panduan cara pakai
+  9 topik + klien spesifik ("siapa PK klien X", termasuk
+  nama PK dari data server) dijawab server langsung
+  seketika tanpa model; data dijawab fakta server
+  seketika, model lokal hanya menyusun kalimat bila
+  sudah hangat + antrean kosong dengan batas 45 detik,
+  gagal/timeout/karangan = jawaban server; model
+  dipanaskan di latar saat server start + panel Mona
+  dibuka (POST /api/chatbot-mona/panaskan); batas browser
+  Mona 90 detik, sebab gagal dibedakan jujur (terlalu
+  lama/sesi berakhir/sambungan terputus), Coba lagi
+  mengulang pertanyaan terakhir persis tanpa duplikat
+  balon pengguna. Mona tetap AI lokal saja, data sesuai
+  hak akses (PK caseload sendiri), tidak mengarang.
+  balon pengguna. Pertanyaan persis Fayhsa "wajib lapor
+  hari ini mona" (+ varian besok/minggu ini) dijawab
+  daftar hari itu dari data hak akses + status
+  Terjadwal/Sudah hadir, fokus hari sesuai pertanyaan.
+- **Admin API submenu beneran + kartu konsisten + anti
+  overflow (v3.31, Fayhsa 24 Des 2026 01:32 WIB: submenu
+  kok pakai tab, kartu tiap menu tidak konsisten tidak
+  sama kayak Komunikasi, layanan Google API melebihi
+  kotak kartunya)**: submenu Admin API bukan tab — daftar
+  submenu vertikal di kiri (desktop, ikon + label +
+  ringkasan status singkat per submenu dari pemuat yang
+  sama), klik hanya isi submenu itu di kanan, panel lain
+  tetap di DOM (draft tidak hilang), pilihan terakhir
+  diingat per perangkat (localStorage
+  monalisa-admin-submenu); HP daftar jadi baris rapi di
+  atas isi, tetap satu isi tampil. Semua kartu Admin API
+  satu gaya seperti Komunikasi (kelas admin-kartu: kepala
+  judul + penjelasan, isi, tombol aksi; padding/radius/
+  bayangan/jarak sama) disusun satu-satu ke bawah satu
+  kolom di semua submenu. Isi panjang tidak melebihi
+  kotak kartu: URL layanan Google/model/API key tersamar/
+  status membungkus (overflow-wrap anywhere, kv
+  minmax(0,1fr)), tabel/pre/log gulir mendatar sendiri
+  di dalam kartu, input/tombol maks selebar kartu,
+  desktop + HP terang + gelap. Fungsi/endpoint/hak
+  Admin TU + Kepala lihat status tidak berubah.
 - **Efek tampilan preview (v2.64, Fayhsa menyetujui preview
   efek dari video Mado Labs: "Oke boleh pasang")**: enam efek
   ringan di dalam aplikasi saja, login/loading tidak disentuh

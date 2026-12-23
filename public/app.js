@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.29';
+const APP_VERSION = 'v3.31';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -7956,7 +7956,7 @@ function afStatusBadge(status) {
 // Tampilan Login. Fungsi/endpoint/hak akses tidak berubah:
 // kelola tetap Admin TU, Kepala melihat status/log seperti
 // sebelumnya (submenu AI/Tampilan Login tidak tampil baginya).
-let ADMIN_SUBMENU = 'komunikasi';
+let ADMIN_SUBMENU = (() => { try { return localStorage.getItem('monalisa-admin-submenu') || 'komunikasi'; } catch (e) { return 'komunikasi'; } })();
 let AF_RINGKAS_WA = '';
 const ADMIN_SUBMENU_DEF = [
   ['komunikasi', 'Komunikasi', 'chat', 'Pengingat WhatsApp dan email otomatis untuk penunjukan Pembimbing Kemasyarakatan.'],
@@ -7968,23 +7968,26 @@ const ADMIN_SUBMENU_DEF = [
 function afChipRingkas(label, nilai, aktif) {
   return `<span class="admin-ringkas-chip${aktif ? ' aktif' : ''}"><b>${esc(label)}</b> ${esc(nilai)}</span>`;
 }
+const AF_NAV_RINGKAS = { afRingkasKomunikasi: 'komunikasi', afRingkasDokumen: 'dokumen', afRingkasAi: 'ai', afRingkasLogin: 'tampilan-login', afRingkasCatatan: 'catatan-riwayat' };
 function afTulisRingkas(id, isi) {
   const el = document.getElementById(id);
   if (el) el.innerHTML = isi;
+  const nav = document.getElementById('afNavRingkas-' + (AF_NAV_RINGKAS[id] || ''));
+  if (nav) nav.innerHTML = isi;
 }
 function gantiSubmenuAdmin(id, btn) {
   ADMIN_SUBMENU = id;
+  try { localStorage.setItem('monalisa-admin-submenu', id); } catch (e) {}
   document.querySelectorAll('[data-admin-submenu]').forEach(b => {
     const aktif = b.getAttribute('data-admin-submenu') === id;
     b.classList.toggle('active', aktif);
-    b.setAttribute('aria-selected', String(aktif));
+    if (aktif) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
   document.querySelectorAll('[data-admin-panel]').forEach(pnl => {
     const tampil = pnl.getAttribute('data-admin-panel') === id;
     pnl.hidden = !tampil;
-    if (tampil) { pnl.classList.remove('tab-panel-masuk'); void pnl.offsetWidth; pnl.classList.add('tab-panel-masuk'); }
+    if (tampil) { pnl.classList.remove('admin-panel-masuk'); void pnl.offsetWidth; pnl.classList.add('admin-panel-masuk'); }
   });
-  if (btn) tabAdaptifKeAktif(btn);
 }
 async function renderAdminFonnte(v) {
   let d;
@@ -8013,7 +8016,7 @@ async function renderAdminFonnte(v) {
   };
   const kelompokAdmin = (judul, isi) => `<div class="admin-kelompok"><div class="admin-kelompok-label">${judul}</div>${isi}</div>`;
   const kartuWaStatus = `
-  <div class="card anim-in-1"><div class="card-head"><div><h3>Status Pengingat WhatsApp</h3>
+  <div class="card admin-kartu anim-in-1"><div class="card-head"><div><h3>Status Pengingat WhatsApp</h3>
     <p class="muted" style="margin:0">Perangkat pengirim, kuota pesan, dan masa berlaku paket.</p></div>
     <div class="btn-row">${d.fonnte_aktif ? '<span class="badge">Pengingat aktif</span>' : fonnteNonaktifBadge(0)}
     <button class="ghost sm" onclick="afMuatStatus(true)">Muat ulang status</button></div></div>
@@ -8021,7 +8024,7 @@ async function renderAdminFonnte(v) {
     <div id="afStatus">${skeletonSection('panel')}</div>
   </div>`;
   const kartuTokenWa = `
-  <div class="card anim-in-2"><div class="card-head"><div><h3>Token Perangkat WhatsApp</h3>
+  <div class="card admin-kartu anim-in-2"><div class="card-head"><div><h3>Token Perangkat WhatsApp</h3>
     <p class="muted" style="margin:0">Token menghubungkan Monalisa ke nomor WhatsApp pengirim. Nilai token tidak pernah ditampilkan utuh.</p></div></div>
     <div class="admin-grup-label">Status</div>
     <dl class="kv">
@@ -8040,7 +8043,7 @@ async function renderAdminFonnte(v) {
   </div>
   `;
   const kartuUjiWa = kelola ? `
-  <div class="card anim-in-3"><div class="card-head"><div><h3>Kirim Pesan Uji WhatsApp</h3>
+  <div class="card admin-kartu anim-in-3"><div class="card-head"><div><h3>Kirim Pesan Uji WhatsApp</h3>
     <p class="muted" style="margin:0">Satu pesan ke nomor pilihan untuk memastikan pengiriman berjalan. Tercatat di log sebagai Pesan uji.</p></div></div>
     <div class="admin-grup-label">Isian &amp; kirim</div>
     <label>Nomor HP tujuan</label>
@@ -8054,7 +8057,7 @@ async function renderAdminFonnte(v) {
   const kartuAi = kelola ? `<div id="afAi" class="admin-sel-lebar">${skeletonSection('panel')}</div>` : '';
   const kartuSlideLogin = kelola ? `<div id="afSlideLogin" class="admin-sel-lebar">${skeletonSection('panel')}</div>` : '';
   const kartuLogWa = `
-  <div class="card card-lebar anim-in-3"><div class="card-head"><div><h3>Log Pengiriman WhatsApp</h3>
+  <div class="card admin-kartu card-lebar anim-in-3"><div class="card-head"><div><h3>Log Pengiriman WhatsApp</h3>
     <p class="muted" style="margin:0">Semua pengingat yang tercatat, terbaru dulu.</p></div></div>
     <div class="toolbar">
       <select id="afFilterStatus" onchange="AF_LOG.status = this.value; AF_LOG.page = 1; afMuatLog()">
@@ -8071,14 +8074,14 @@ async function renderAdminFonnte(v) {
     <div id="afLog">${skeletonSection('tabel')}</div>
   </div>`;
   const kartuRiwayatToken = `
-  <div class="card anim-in-3"><div class="card-head"><div><h3>Riwayat Perubahan Token</h3>
+  <div class="card admin-kartu anim-in-3"><div class="card-head"><div><h3>Riwayat Perubahan Token</h3>
     <p class="muted" style="margin:0">Siapa mengubah atau menghapus token dan kapan. Nilai token tidak dicatat.</p></div></div>
     ${(d.audit || []).length ? (d.audit || []).map(a => `<div class="list-row"><div class="grow"><b>${esc(a.aksi)}</b>
       <div class="meta">${esc(a.user_nama || '—')} • ${fmtTgl(a.created_at)}${a.created_at ? ' ' + esc(String(a.created_at).slice(11, 16)) : ''}</div></div></div>`).join('')
       : '<p class="muted">Belum ada perubahan token tercatat.</p>'}
   </div>`;
-  const tabSubmenu = `<div class="tabs tab-adaptif admin-submenu" role="tablist" aria-label="Submenu Admin API">${submenuTampil.map(([id, label, ikon]) => `<button type="button" role="tab" data-admin-submenu="${id}" aria-selected="${ADMIN_SUBMENU === id}" aria-label="${label}" title="${label}" class="${ADMIN_SUBMENU === id ? 'active' : ''}" onclick="gantiSubmenuAdmin('${id}', this)">${tabIkonHTML(ikon)}<span class="tab-label">${label}</span></button>`).join('')}</div>`;
-  v.innerHTML = tabSubmenu
+  const daftarSubmenu = `<nav class="admin-submenu-daftar" aria-label="Submenu Admin API">${submenuTampil.map(([id, label, ikon]) => `<button type="button" data-admin-submenu="${id}"${ADMIN_SUBMENU === id ? ' aria-current="page"' : ''} aria-label="${label}" title="${label}" class="admin-submenu-item${ADMIN_SUBMENU === id ? ' active' : ''}" onclick="gantiSubmenuAdmin('${id}', this)"><span class="admin-submenu-ikon" aria-hidden="true">${ico(ikon, 18)}</span><span class="admin-submenu-teks"><span class="admin-submenu-label">${label}</span><span class="admin-submenu-ringkas" id="afNavRingkas-${id}"></span></span></button>`).join('')}</nav>`;
+  v.innerHTML = `<div class="admin-api-layout">${daftarSubmenu}<div class="admin-api-isi">`
     + panelAdmin('komunikasi', 'afRingkasKomunikasi',
       AF_RINGKAS_WA + (kelola ? afChipRingkas('Email', 'memuat status…', false) : ''),
       kelompokAdmin('WhatsApp — status pengingat, token, pesan uji & log pengiriman',
@@ -8096,7 +8099,9 @@ async function renderAdminFonnte(v) {
         `<p class="muted admin-ket-carousel">Urutan carousel halaman login: kutipan PASTI, lalu slide Instagram aktif di bawah ini, lalu berita pemasyarakatan. Slide nonaktif tidak tampil.</p>` + kartuSlideLogin)) : '')
     + panelAdmin('catatan-riwayat', 'afRingkasCatatan',
       afChipRingkas('Perubahan token', (d.audit || []).length ? (d.audit || []).length + ' tercatat' : 'belum ada tercatat', !!(d.audit || []).length),
-      kelompokAdmin('Riwayat perubahan pengaturan', `<div class="admin-grid">${kartuRiwayatToken}</div>`));
+      kelompokAdmin('Riwayat perubahan pengaturan', `<div class="admin-grid">${kartuRiwayatToken}</div>`)) + `</div></div>`;
+  afTulisRingkas('afRingkasKomunikasi', AF_RINGKAS_WA + (kelola ? afChipRingkas('Email', 'memuat status…', false) : ''));
+  afTulisRingkas('afRingkasCatatan', afChipRingkas('Perubahan token', (d.audit || []).length ? (d.audit || []).length + ' tercatat' : 'belum ada tercatat', !!(d.audit || []).length));
   afMuatStatus(false);
   afMuatLog();
   afMuatSprint();
@@ -8150,7 +8155,7 @@ async function afMuatSlideLogin() {
         <button class="ghost sm" onclick="afHapusSlideLogin(${s.id})">Hapus</button>
       </div>
     </div>`).join('');
-  el.innerHTML = `<div class="card anim-in-3"><div class="card-head"><div><h3>Slide Login — Instagram Bapas</h3>
+  el.innerHTML = `<div class="card admin-kartu anim-in-3"><div class="card-head"><div><h3>Slide Login — Instagram Bapas</h3>
     <p class="muted" style="margin:0">Tempel tautan postingan Instagram Bapas Jakarta Barat; slide aktif bergantian di halaman login sesudah kutipan PASTI, sebelum berita pemasyarakatan. Di halaman login slide tampil sebagai preview gambar bergradasi transparan; klik preview-nya membuka postingan di tab baru. Gambar preview diambil otomatis dari link postingannya; unggah gambar manual hanya cadangan terakhir bila pengambilan otomatis belum berhasil.</p></div>
     <div class="btn-row"><span class="badge">${daftar.filter(s => s.aktif).length} slide aktif</span></div></div>
     <div class="admin-grup-label">Tambah slide</div>
@@ -8280,14 +8285,14 @@ async function afMuatAi() {
     afChipRingkas('Penyedia terpilih', penyediaLabel, true)
     + afChipRingkas('Fitur AI', a.aktif ? 'aktif' : 'belum aktif', !!a.aktif)
     + afChipRingkas('Chatbot Mona', 'AI Lokal', true));
-  el.innerHTML = `<div class="card anim-in-3"><div class="card-head"><div><h3>AI — Sempurnakan Kalimat PK</h3>
+  el.innerHTML = `<div class="card admin-kartu anim-in-3"><div class="card-head"><div><h3>AI — Sempurnakan Kalimat PK</h3>
     <p class="muted" style="margin:0">Khusus Pembimbing Kemasyarakatan. Bawaan AI Lokal: model berjalan di komputer ini dan teks draft PK tidak dikirim ke layanan luar. Google API hanya bila dipilih dan dikonfirmasi di bawah.</p></div>
     <div class="btn-row">${a.aktif ? `<span class="badge">${esc(penyediaLabel)} aktif</span>` : '<span class="badge warn">AI belum aktif</span>'}</div></div>
     <div class="admin-grup-label">Status</div>
     <dl class="kv">
       <dt>Penyedia terpilih</dt><dd>${esc(penyediaLabel)}</dd>
       <dt>AI Lokal</dt><dd>${esc(keadaanLabel)}${lokal.antrean ? ' • antrean ' + esc(String(lokal.antrean)) : ''}</dd>
-      <dt>Google API</dt><dd>${gkey.terpasang ? `API key terpasang <b>${esc(gkey.tersamar || '••••')}</b>` : 'API key belum diisi'} • model ${esc(google.model || 'gemini-helium')}</dd>
+      <dt>Google API</dt><dd class="admin-nilai-panjang">${gkey.terpasang ? `API key terpasang <b>${esc(gkey.tersamar || '••••')}</b>` : 'API key belum diisi'} • model ${esc(google.model || 'gemini-helium')}</dd>
       <dt>Saklar fitur</dt><dd>${a.saklar_aktif ? 'Hidup' : 'Mati'}</dd>
       <dt>Batas panjang isian</dt><dd>${esc(String(a.batas_karakter || ''))} karakter</dd>
     </dl>
@@ -8295,7 +8300,7 @@ async function afMuatAi() {
     <label>Penyedia AI</label>
     <label><input type="radio" name="afAiPenyedia" value="lokal" ${penyedia === 'lokal' ? 'checked' : ''} onchange="afAiPenyediaBerubah()"> AI Lokal (bawaan — teks tidak keluar komputer ini)</label>
     <label><input type="radio" name="afAiPenyedia" value="google" ${penyedia === 'google' ? 'checked' : ''} onchange="afAiPenyediaBerubah()"> Google API — Gemini dari Google AI Studio</label>
-    <div id="afAiGoogleBox" class="${penyedia === 'google' ? '' : 'hidden'}">
+    <div id="afAiGoogleBox" class="admin-google-box ${penyedia === 'google' ? '' : 'hidden'}">
       <div class="alert"><b>Peringatan sebelum memakai Google API:</b> kalimat draft PK akan dikirim ke server Google untuk disempurnakan. Tingkat gratis Google memakai kiriman untuk pengembangan dan boleh ditinjau manusia, sehingga <b>tidak untuk data klien asli</b>. Tingkat berbayar tidak dipakai pengembangan, tetapi data tetap keluar kantor. Pastikan pemakaiannya sesuai izin pimpinan/IT.</div>
       <label>API key Google AI Studio</label>
       <input id="afAiGoogleKey" type="password" autocomplete="off" placeholder="${gkey.terpasang ? 'Kosongkan bila tidak diganti' : 'Tempelkan API key dari Google AI Studio di sini'}">
@@ -8382,12 +8387,12 @@ async function afMuatSprint() {
     + afChipRingkas('Riwayat', 'bersama pengaturannya di submenu ini', true));
   const tk = sp.token || {};
   el.innerHTML = `<div class="admin-grid">
-  <div class="card anim-in-3"><div class="card-head"><div><h3>Konsep Surat Perintah Google Docs</h3>
+  <div class="card admin-kartu anim-in-3"><div class="card-head"><div><h3>Konsep Surat Perintah Google Docs</h3>
     <p class="muted" style="margin:0">Setelah Pembimbing Kemasyarakatan ditunjuk, konsep Surat Perintah Google Docs dibagikan ke alamat emailnya dan tautannya disampaikan melalui WhatsApp. Apabila belum diatur, konsep Surat Perintah lokal tetap dibuat.</p></div>
     <div class="btn-row">${sp.terkonfigurasi ? '<span class="badge">Pembuatan konsep Surat Perintah otomatis aktif</span>' : '<span class="badge warn">Belum diatur</span>'}</div></div>
     <div class="admin-grup-label">Status</div>
     <dl class="kv">
-      <dt>Alamat layanan</dt><dd>${sp.url ? esc(sp.url) : 'Belum diisi'}</dd>
+      <dt>Alamat layanan</dt><dd class="admin-nilai-panjang">${sp.url ? esc(sp.url) : 'Belum diisi'}</dd>
       <dt>Kode Akses Rahasia</dt><dd>${tk.terpasang ? `Terpasang <b>${esc(tk.tersamar || '••••')}</b>` : 'Belum diisi'}${sp.diubah_oleh ? ` — terakhir diubah ${esc(sp.diubah_oleh)}${sp.diubah_pada ? ', ' + fmtTgl(sp.diubah_pada) : ''}` : ''}</dd>
     </dl>
     ${kelola ? `
@@ -8402,7 +8407,7 @@ async function afMuatSprint() {
       ${sp.terkonfigurasi || sp.url || tk.terpasang ? '<button class="ghost" onclick="afHapusSprint()">Hapus Pengaturan</button>' : ''}
     </div>` : '<p class="muted small">Anda hanya bisa melihat status dan log. Pengaturan dilakukan Admin TU.</p>'}
   </div>
-  <div class="card card-lebar anim-in-3"><div class="card-head"><div><h3>Riwayat Konsep Surat Perintah</h3>
+  <div class="card admin-kartu card-lebar anim-in-3"><div class="card-head"><div><h3>Riwayat Konsep Surat Perintah</h3>
     <p class="muted" style="margin:0">Hasil pembuatan konsep Surat Perintah pada setiap penunjukan Pembimbing Kemasyarakatan, diurutkan dari yang terbaru.</p></div></div>
     <div class="toolbar">
       <select id="afSprintFilterStatus" onchange="AF_SPRINT_LOG.status = this.value; AF_SPRINT_LOG.page = 1; afMuatSprintLog()">
@@ -8414,7 +8419,7 @@ async function afMuatSprint() {
     </div>
     <div id="afSprintLog">${skeletonSection('tabel')}</div>
   </div>
-  ${(d.audit || []).length ? `<div class="card anim-in-3"><div class="card-head"><div><h3>Riwayat Pengaturan Konsep Surat Perintah</h3>
+  ${(d.audit || []).length ? `<div class="card admin-kartu anim-in-3"><div class="card-head"><div><h3>Riwayat Pengaturan Konsep Surat Perintah</h3>
     <p class="muted" style="margin:0">Catatan mengenai petugas yang mengubah pengaturan konsep Surat Perintah dan waktu perubahannya. Nilai kode akses tidak dicatat.</p></div></div>
     ${(d.audit || []).map(a => `<div class="list-row"><div class="grow"><b>${esc(a.aksi)}</b>
       <div class="meta">${esc(a.user_nama || '—')} • ${fmtTgl(a.created_at)}${a.created_at ? ' ' + esc(String(a.created_at).slice(11, 16)) : ''}</div></div></div>`).join('')}
@@ -8492,7 +8497,7 @@ async function afMuatEmail() {
     + afChipRingkas('Email', em.aktif ? 'aktif' : 'belum aktif', !!em.aktif));
   const tk = em.api_key || {};
   el.innerHTML = `
-  <div class="card anim-in-3"><div class="card-head"><div><h3>Email Otomatis</h3>
+  <div class="card admin-kartu anim-in-3"><div class="card-head"><div><h3>Email Otomatis</h3>
     <p class="muted" style="margin:0">PK ditunjuk → email penunjukan dari alamat domain sendiri, mendampingi WhatsApp. Belum diatur: penunjukan tetap berjalan seperti biasa.</p></div>
     <div class="btn-row">${em.aktif ? '<span class="badge">Email aktif</span>' : '<span class="badge warn">Belum aktif</span>'}</div></div>
     <div class="admin-grup-label">Status</div>
@@ -12565,7 +12570,7 @@ async function aiSempurnakan(idTextarea, permukaan) {
       // pemanasan), batas server 5 menit; batas browser harus di
       // atasnya, bukan bawaan api() 30 detik yang membatalkan di
       // tengah jalan ("Koneksi ke server terlalu lama").
-      timeoutMs: 360000,
+      timeoutMs: 90000,
       body: JSON.stringify({ teks, permukaan }),
     });
     clearInterval(timer);
@@ -17748,6 +17753,9 @@ function bukaMonaV319() {
   if (isi) isi.scrollTop = isi.scrollHeight;
   const input = document.getElementById('monaInput');
   if (input) input.focus();
+  // v3.30 — panaskan model lokal di latar begitu panel dibuka,
+  // supaya pertanyaan bebas berikutnya tidak menunggu muat model.
+  try { api('/api/chatbot-mona/panaskan', { method: 'POST', timeoutMs: 10000, body: '{}' }).catch(() => {}); } catch (e) { /* latar */ }
 }
 function tutupMonaV329(keMinibar) {
   const jendela = document.getElementById('monaJendela');
@@ -17777,15 +17785,21 @@ function tutupMonaV329(keMinibar) {
   }, 280);
 }
 function minimizeMonaV319() { tutupMonaV329(true); }
-async function kirimMonaV319(cepat, labelCepat) {
+async function kirimMonaV319(cepat, labelCepat, opsiUlang) {
   if (MONA_V319.sibuk) return;
   const input = document.getElementById('monaInput');
-  const pesan = cepat ? (labelCepat || '') : (input ? input.value.trim() : '');
+  const pesan = opsiUlang && opsiUlang.pesan ? opsiUlang.pesan
+    : cepat ? (labelCepat || '') : (input ? input.value.trim() : '');
   if (!cepat && !pesan) return;
-  if (input && !cepat) { input.value = ''; monaKirimSegarkanV329(); }
-  monaBalonV319('saya', pesan);
-  MONA_V319.pesan.push({ dari: 'saya', teks: pesan });
-  monaSimpanPercakapanV321();
+  if (input && !cepat && !opsiUlang) { input.value = ''; monaKirimSegarkanV329(); }
+  // v3.30 — Coba lagi mengulang pertanyaan terakhir persis,
+  // tanpa menduplikat balon pengguna di percakapan.
+  if (!opsiUlang) {
+    monaBalonV319('saya', pesan);
+    MONA_V319.pesan.push({ dari: 'saya', teks: pesan });
+    monaSimpanPercakapanV321();
+  }
+  MONA_V319.terakhir = { cepat: cepat || null, labelCepat: labelCepat || null, pesan };
   MONA_V319.sibuk = true;
   // Indikator mengetik langsung hidup. Balon penenang hanya
   // untuk jalur yang memang lama: pertanyaan cepat dijawab
@@ -17808,7 +17822,7 @@ async function kirimMonaV319(cepat, labelCepat) {
         if (mengetik) mengetik.remove();
         monaBalonV319('mona', kalimat);
         mengetik = monaMengetikV319();
-      }, 30000 + i * 45000));
+      }, 20000 + i * 25000));
     });
   }
   const selesaiMenunggu = () => {
@@ -17817,7 +17831,7 @@ async function kirimMonaV319(cepat, labelCepat) {
   };
   try {
     const d = await api('/api/chatbot-mona', {
-      method: 'POST', timeoutMs: 360000,
+      method: 'POST', timeoutMs: 90000,
       body: JSON.stringify(cepat ? { cepat, pesan } : { pesan }),
     });
     selesaiMenunggu();
@@ -17836,9 +17850,18 @@ async function kirimMonaV319(cepat, labelCepat) {
   } catch (e) {
     selesaiMenunggu();
     if (ME) {
-      const baris = monaBalonV319('mona',
-        'Mohon maaf, Bapak/Ibu, saya belum bisa menjawab pertanyaan itu saat ini. '
-        + 'Silakan coba lagi ya, atau periksa langsung lewat menu terkait.');
+      // v3.30 — sebab dibedakan jujur: terlalu lama, sesi
+      // berakhir, atau sambungan terputus; bukan satu kalimat
+      // generik untuk semua kegagalan.
+      const sebab = e && e.timeout
+        ? 'Mohon maaf, Bapak/Ibu, jawaban saya terlalu lama datang. '
+          + 'Silakan tekan Coba lagi ya, pertanyaannya saya ulang persis.'
+        : e && e.status === 401
+          ? 'Mohon maaf, Bapak/Ibu, sesi Bapak/Ibu berakhir. Silakan login '
+            + 'ulang dulu ya, lalu tanyakan lagi ke saya.'
+          : 'Mohon maaf, Bapak/Ibu, sambungan ke server terputus. '
+            + 'Silakan tekan Coba lagi ya, atau periksa langsung lewat menu terkait.';
+      const baris = monaBalonV319('mona', sebab);
       if (baris) {
         const balon = baris.querySelector('.mona-balon');
         if (balon) {
@@ -17848,12 +17871,8 @@ async function kirimMonaV319(cepat, labelCepat) {
           coba.textContent = 'Coba lagi';
           coba.addEventListener('click', () => {
             coba.remove();
-            if (cepat) kirimMonaV319(cepat, labelCepat);
-            else {
-              const inp = document.getElementById('monaInput');
-              if (inp) inp.value = pesan;
-              kirimMonaV319(null, null);
-            }
+            const t = MONA_V319.terakhir || { cepat, labelCepat, pesan };
+            kirimMonaV319(t.cepat, t.labelCepat, { pesan: t.pesan });
           });
           balon.appendChild(coba);
         }

@@ -42,7 +42,7 @@ for (const p of ['public/app.js', 'server.js', 'lib/chatbot-mona-v319.js', 'lib/
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.19 satu sumber',
-  app.includes("const APP_VERSION = 'v3.29';")
+  app.includes("const APP_VERSION = 'v3.31';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.19 sesudah v3.18 + aturan hidup Mona lokal',
   arsip.indexOf('## Definisi v3.19') > arsip.indexOf('## Definisi v3.18')
@@ -77,8 +77,8 @@ cek('z-index Mona 90 di bawah modal 100 + HP menyesuaikan + cetak sembunyi',
   && css.includes('.modal-root{position:fixed;inset:0;z-index:100')
   && css.includes('width:calc(100vw - 24px)')
   && css.includes('.mona-v319{display:none!important}'));
-cek('batas tunggu browser Mona 6 menit pola v3.11',
-  app.includes("api('/api/chatbot-mona'") && app.includes('timeoutMs: 360000'));
+cek('batas tunggu browser Mona 90 detik v3.30 (data server seketika)',
+  app.includes("api('/api/chatbot-mona'") && app.includes('timeoutMs: 90000'));
 cek('balon penenang bervariasi + penenang menyusul jujur',
   app.includes('MONA_PENENANG_V319')
   && app.includes('Sedang saya cekkan datanya ya, mohon ditunggu sebentar')
@@ -98,7 +98,7 @@ cek('minimize saat menunggu + tanda halus jawaban baru + coba lagi',
   && app.includes('if (!MONA_V319.terbuka) monaTandaBaruV319(true)')
   && css.includes('.mona-tanda-baru{position:absolute')
   && app.includes("coba.textContent = 'Coba lagi'")
-  && app.includes('Mohon maaf, Bapak/Ibu, saya belum bisa menjawab pertanyaan itu'));
+  && app.includes('jawaban saya terlalu lama datang'));
 
 console.log('== Prompt terkunci + lingkup + verifikasi akurasi (unit) ==');
 const requireCjs = createRequire(import.meta.url);
@@ -347,9 +347,9 @@ try {
     JSON.stringify(x.body).slice(0, 350));
 
   permintaanLokal = [];
-  x = await tanya(pk, { pesan: 'litmas saya yang mendekati tenggat apa saja?' });
+  x = await tanya(pk, { pesan: 'klien berjalan seluruhnya siapa aja?' });
   const keModel = permintaanLokal.join('\n');
-  cek('bebas dalam lingkup dijawab model lokal dari fakta server',
+  cek('bebas daftar klien dijawab model lokal hangat dari fakta server (v3.30)',
     x.r.ok && /terima kasih sudah bertanya/.test(x.body.jawaban || '')
     && keModel.includes('FAKTA DARI SISTEM')
     && keModel.includes('Andi Samaran319')
@@ -358,14 +358,14 @@ try {
   cek('fakta ke model lokal TIDAK memuat caseload PK B',
     !keModel.includes('Budi Samaran319'));
 
-  x = await tanya(pk, { pesan: 'litmas saya mendekati tenggat uji-karang319' });
+  x = await tanya(pk, { pesan: 'klien berjalan siapa saja uji-karang319' });
   cek('angka karangan model dibuang, jawaban server persis tampil',
     !(x.body.jawaban || '').includes('999')
-    && /ada 1 Litmas/.test(x.body.jawaban || '')
+    && /Klien Aktif Bimbingan/.test(x.body.jawaban || '')
     && (x.body.jawaban || '').includes('Andi Samaran319'),
     JSON.stringify(x.body).slice(0, 300));
 
-  x = await tanya(pk, { pesan: 'siapa wajib lapor besok uji-nama-karangan319?' });
+  x = await tanya(pk, { pesan: 'klien berjalan siapa saja uji-nama-karangan319' });
   cek('nama karangan model dibuang, jawaban server tampil',
     !(x.body.jawaban || '').includes('Zulkifli')
     && (x.body.jawaban || '').includes('Andi Samaran319')
@@ -397,7 +397,7 @@ try {
 
   x = await tanya(pk, { pesan: 'apakah klien ini layak PB menurut pasal?' });
   cek('nasihat hukum ditolak sopan tanpa fakta karangan',
-    /di luar yang bisa saya bantu/.test(x.body.jawaban || '')
+    /di luar cakupan/.test(x.body.jawaban || '')
     && /pejabat berwenang/.test(x.body.jawaban || '')
     && !(x.body.jawaban || '').includes('Samaran319'),
     JSON.stringify(x.body).slice(0, 300));
