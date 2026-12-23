@@ -30,7 +30,7 @@ for (const p of ['public/app.js', 'server.js']) {
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.09 satu sumber',
-  app.includes("const APP_VERSION = 'v3.26';")
+  app.includes("const APP_VERSION = 'v3.27';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.09 sesudah v3.08 + aturan hidup',
   arsip.indexOf('## Definisi v3.09') > arsip.indexOf('## Definisi v3.08')
@@ -122,7 +122,7 @@ const sv = await jalankanServer(dir);
 try {
   const appJs = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js terlayani v3.09 tanpa tab Lapas/Rutan',
-    appJs.includes("const APP_VERSION = 'v3.26';")
+    appJs.includes("const APP_VERSION = 'v3.27';")
     && !appJs.includes("'lapas': { label: 'Lapas'"));
   const admin = await login(sv.base, 'admin', 'admin123');
   cek('login Admin TU sandbox', admin.ok);

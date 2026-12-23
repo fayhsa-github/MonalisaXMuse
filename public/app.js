@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.26';
+const APP_VERSION = 'v3.27';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -360,7 +360,7 @@ function normalisasiNoTelpV225(input) {
 }
 // v2.25 — SATU handler delegasi global untuk semua isian
 // bertanda data-no-hp (Profil Saya, Perbarui Nomor HP klien,
-// pengingat wajib lapor, Admin Fonnte, Manajemen User, Wizard
+// pengingat wajib lapor, Admin, Manajemen User, Wizard
 // Registrasi, form penjamin, Data Perlu Perbaikan, kontak
 // anggota kelompok): paste/input/blur langsung merapikan ke
 // kanonis bila utuh nomor valid; selain itu dibiarkan.
@@ -2796,10 +2796,10 @@ function navItems() {
     ['users', 'Manajemen User', 'shield', 'Data Master', ['KEPALA', 'ADMIN_TU']],
     ['hak-akses', 'Hak Akses', 'shield', 'Data Master', ['ADMIN_TU']],
     ['fungsi', 'Fungsi Tugas', 'shield', 'Data Master', ['ADMIN_TU']],
-    // v1.32 — Ruang Admin Fonnte: kelola hanya ADMIN_TU; KEPALA lihat
+    // v1.32 — Ruang Admin: kelola hanya ADMIN_TU; KEPALA lihat
     // status/log saja. Baris matriks v2.36 + lantai gerbang peran di
     // sini + API (peran lain menu tersembunyi, API 403).
-    ['admin-fonnte', 'Admin Fonnte dan Konsep Surat Perintah', 'shield', 'Administrasi', ['KEPALA', 'ADMIN_TU']],
+    ['admin-fonnte', 'Admin', 'shield', 'Administrasi', ['KEPALA', 'ADMIN_TU']],
     // v1.34 — Arsip data salah input: hanya Admin TU (baris
     // matriks v2.36 + lantai gerbang peran di sini + API).
     ['arsip', 'Arsip Data', 'doc', 'Administrasi', ['ADMIN_TU']],
@@ -3510,7 +3510,7 @@ function skeleton(n = 3, kartuOverlay = false, jenis = 'umum') {
 }
 // v2.05 — skeleton per section untuk section yang datanya tiba
 // bertahap sesudah kerangka halaman tampil (Profil 360, Laporan,
-// Monitoring, Peta, Admin Fonnte, tab Bimker/Pembimbingan/
+// Monitoring, Peta, Admin, tab Bimker/Pembimbingan/
 // Pengawasan, daftar tabel, dsb.). Satu aturan: skeleton section
 // hanya tampil sebelum data section itu tampil; loader section
 // mengganti isi wadahnya (innerHTML) begitu data tiba, jadi
@@ -3748,7 +3748,7 @@ function hentikanPantauKontenV205() {
 // (kerangka + data section pertama sudah render — mis. Peta:
 // panel + tabel kecamatan tampil selagi Leaflet/GeoJSON masih
 // dimuat, Monitoring: pipeline/tabel tampil selagi library
-// grafik + daftar alur dimuat, Profil/Laporan/Admin Fonnte:
+// grafik + daftar alur dimuat, Profil/Laporan/Admin:
 // kerangka tampil selagi section-nya memuat), overlay hilang
 // seketika di frame yang sama, tidak menunggu render async
 // sisanya selesai dan tidak ditahan durasi minimum. Konten
@@ -4061,7 +4061,7 @@ async function showIsi(view, arg, opts) {
   if (view === 'users') { setPage('Manajemen User', 'Akun, peran, seksi lengkap & jabatan struktural'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderUsers(v); return; }
   if (view === 'hak-akses') { setPage('Hak Akses', 'Matriks Hak Akses menu × peran — beda dari Fungsi Tugas per user'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderHakAkses(v); return; }
   if (view === 'fungsi') { setPage('Fungsi Tugas', 'Fungsi tugas tambahan per user — beda dari Hak Akses menu per peran'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderFungsi(v); return; }
-  if (view === 'admin-fonnte') { setPage('Admin Fonnte dan Konsep Surat Perintah', 'Pengingat WhatsApp dan Konsep Surat Perintah'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderAdminFonnte(v); return; }
+  if (view === 'admin-fonnte') { setPage('Admin', 'Komunikasi, Dokumen, AI, Tampilan Login, Catatan & Riwayat'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderAdminFonnte(v); return; }
   if (view === 'arsip') { setPage('Arsip Data', 'Data salah input yang diarsipkan'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderArsip(v); return; }
   if (view === 'audit-log') { setPage('Audit Log', 'Tracing perubahan semua user'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderAuditLog(v); return; }
   if (view === 'kritik-saran') { setPage('Kritik & Saran', 'Masukan Anda untuk perbaikan Monalisa'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderKritikSaran(v); return; }
@@ -7927,7 +7927,7 @@ async function loadKelolaKritikList(awal) {
       </span>`;
   if (awal) animateCounters(document.getElementById('appView'));
 }
-/* ---------- Admin Fonnte v1.32 ---------- */
+/* ---------- Admin v1.32 ---------- */
 // Ruang pengelolaan pengingat WhatsApp: status perangkat/kuota, token
 // (tersamar — nilai utuh tidak pernah sampai ke browser), pesan uji,
 // log pengiriman + kirim ulang, riwayat perubahan token. Kelola hanya
@@ -8342,7 +8342,7 @@ async function afHapusGoogleKey() {
   } catch (e) { toast(e.message, 'err'); }
 }
 
-/* ---------- Draft Sprint Google Docs v1.37 (kartu di Admin Fonnte) ---------- */
+/* ---------- Draft Sprint Google Docs v1.37 (kartu di Admin) ---------- */
 // Saat PK ditunjuk, draft sprint dibuat dari template dokumen dan
 // dibagikan ke email Google PK; tautannya dikirim ke WhatsApp PK.
 // Alamat layanan + token rahasia diisi Admin TU di sini (token tidak

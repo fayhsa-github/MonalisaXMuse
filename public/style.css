@@ -4194,3 +4194,27 @@ html[data-tema="gelap"] .admin-kelompok-label{color:var(--ink);
   .admin-submenu,.admin-ringkas{display:none!important}
   .admin-panel[hidden]{display:block!important}
 }
+
+/* ---------- v3.27 — menu Admin + kartu satu kolom ----------
+   Fayhsa 24 Des 2026 01:08 WIB: nama menu Admin Fonnte dan
+   Surat Perintah diubah jadi "Admin" sesuai isinya, submenu
+   sesuai isinya, layout kartu jangan berantakan — disusun
+   satu-satu ke bawah, tidak dua kolom. Berlaku halaman
+   Admin saja (semua submenu, desktop + HP); halaman lain
+   tidak diubah. Lebar baca dibatasi supaya kartu satu
+   kolom tidak melar berlebihan di layar lebar. */
+.admin-submenu,.admin-panel{max-width:920px;margin-left:auto;margin-right:auto}
+.admin-panel .admin-grid,
+.admin-panel .admin-sel-lebar>.admin-grid{
+  grid-template-columns:1fr;
+  gap:var(--jarak-field,14px)}
+.admin-panel .admin-grid>.card,
+.admin-panel .admin-grid>.admin-sel,
+.admin-panel .admin-grid>.admin-sel-lebar,
+.admin-panel .admin-sel-lebar,
+.admin-panel .admin-kelompok>.card{width:100%;min-width:0}
+.admin-panel .admin-kelompok>.card{margin-bottom:var(--jarak-field,14px)}
+.admin-panel .admin-kelompok>.card:last-child{margin-bottom:0}
+@media print{
+  .admin-submenu,.admin-panel{max-width:none}
+}

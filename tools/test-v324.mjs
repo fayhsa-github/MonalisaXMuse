@@ -31,7 +31,7 @@ for (const p of ['public/app.js', 'server.js', 'lib/preview-slide-login-v324.js'
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.24 satu sumber',
-  app.includes("const APP_VERSION = 'v3.26';")
+  app.includes("const APP_VERSION = 'v3.27';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.24 sesudah v3.23 + aturan hidup preview',
   arsip.indexOf('## Definisi v3.24') > arsip.indexOf('## Definisi v3.23')
@@ -75,7 +75,7 @@ const dirUnit = mkdtempSync(path.join(tmpdir(), 'monalisa-v324-unit-'));
   const ok = await prev.unduhPreviewSlideV324(dirUnit,
     { id: 7, tautan: 'https://www.instagram.com/p/ABC123xyz/' },
     { fetchImpl: fetchSamaran });
-  const berkas = prev.statusPreviewV326(dirUnit, 7).berkas; // v3.26 berkas unduhan terpisah
+  const berkas = prev.statusPreviewV326(dirUnit, 7).berkas; // v3.27 berkas unduhan terpisah
   const meta = ok && existsSync(berkas)
     ? await sharp(readFileSync(berkas)).metadata() : null;
   cek('unduh og:image -> JPEG lokal kecil maks 720px',

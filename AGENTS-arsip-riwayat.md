@@ -10399,3 +10399,24 @@ Berkas cache: slide-<id>-manual.jpg > slide-<id>-unduhan.jpg
 ketiganya. Login ringan, gradasi transparan v3.24, fungsi
 lain tidak berubah. Lib lib/preview-slide-login-v324.js
 diperluas, test tools/test-v326.mjs. APP_VERSION v3.26.
+
+## Definisi v3.27
+
+Menu Admin + kartu satu kolom (Fayhsa 24 Des 2026 01:08 WIB:
+"menu admin fonnte dan surat perinta diubah lah namanya,
+terus buatkan sub menu sesuai isinya, terus layout kartunya
+jangan berantakan gitu disusun satusatu aja ke bawah gak
+usah dibuat ada dua kolom gitu ya"). Nama menu sidebar,
+judul halaman (subjudul lima submenu), label modul Hak
+Akses, dan pesan error menjadi "Admin" saja; id/route
+admin-fonnte, endpoint, dan hak akses (kelola Admin TU,
+Kepala lihat status/log) tidak berubah, label lama nol
+sisa di public/app.js + server.js. Lima submenu v3.25
+sesuai isinya tetap persis desktop + HP, klik hanya panel
+itu, rangkaian terkait satu submenu. Layout kartu semua
+submenu Admin satu-satu ke bawah satu kolom penuh (blok
+v3.27 di akhir public/style.css menimpa grid dua kolom
+v3.13 khusus .admin-panel, termasuk grid bersarang konsep
+Surat Perintah), jarak ritme v3.06, lebar maks 920px.
+Hanya halaman Admin. Test tools/test-v327.mjs.
+APP_VERSION v3.27.

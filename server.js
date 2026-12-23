@@ -35,7 +35,7 @@ const Fuse = require('fuse.js');
 const Papa = require('papaparse');
 // v1.30 — pengingat WhatsApp (Fonnte) + sprint: template & pengiriman di
 // modul terpisah supaya bisa diuji tanpa server.
-// v1.32 — Ruang Admin Fonnte: Admin TU mengisi token di aplikasi (tabel
+// v1.32 — Ruang Admin: Admin TU mengisi token di aplikasi (tabel
 // pengaturan DB, server-side saja); token admin mengalahkan .env
 // (FONNTE_TOKEN tetap cadangan). Tanpa token fitur nonaktif dan tidak
 // ada panggilan keluar. Token tidak pernah dikirim utuh ke browser/log.
@@ -1124,7 +1124,7 @@ const MODUL_HAK_AKSES = [
   // matriks/fungsi/peran tambahan).
   { kode: 'peta', label: 'Peta Sebaran Klien', deskripsi: 'Peta sebaran klien per wilayah', menu: 'peta', cakupan: 'Lihat: tampil di menu; isi mengikuti scope klien akun login (PK hanya caseload-nya). Tidak ada aksi tulis.' },
   { kode: 'fungsi', label: 'Fungsi Tugas', deskripsi: 'Hak per fungsi tugas (Operator TPP/Registrasi/Bimkemas/Bimker, Pejabat, Tugas PK)', menu: 'fungsi', cakupan: 'Lihat/Ubah: hanya Admin TU — terkunci, tidak bisa diberikan ke peran lain, lewat fungsi, atau peran tambahan.' },
-  { kode: 'admin-fonnte', label: 'Admin Fonnte dan Konsep Surat Perintah', deskripsi: 'Token WhatsApp Fonnte, surat elektronik otomatis, konsep Surat Perintah, dan riwayat pengingat', menu: 'admin-fonnte', cakupan: 'Lihat: Kepala dan Admin TU (status/log). Buat/Ubah/Hapus (token, pengaturan, uji, kirim ulang): hanya Admin TU.' },
+  { kode: 'admin-fonnte', label: 'Admin', deskripsi: 'Pengaturan Admin TU: Komunikasi, Dokumen, AI, Tampilan Login, Catatan & Riwayat', menu: 'admin-fonnte', cakupan: 'Lihat: Kepala dan Admin TU (status/log). Buat/Ubah/Hapus (token, pengaturan, uji, kirim ulang): hanya Admin TU.' },
   { kode: 'arsip', label: 'Arsip Data', deskripsi: 'Arsip data salah input + pemulihan', menu: 'arsip', cakupan: 'Lihat/Buat/Ubah: hanya Admin TU — terkunci, tidak bisa diberikan ke peran lain, lewat fungsi, atau peran tambahan.' },
   { kode: 'audit-log', label: 'Audit Log', deskripsi: 'Jejak siapa mengubah apa + ekspor', menu: 'audit-log', cakupan: 'Lihat: hanya Admin TU — terkunci, tidak bisa diberikan ke peran lain, lewat fungsi, atau peran tambahan. Tidak ada aksi tulis.' },
   { kode: 'kritik-saran', label: 'Kritik & Saran', deskripsi: 'Kirim masukan + lampiran screenshot, lihat status & tanggapan (Masukan Saya)', menu: 'kritik-saran', cakupan: 'Lihat/Buat: semua peran SELAIN Admin TU — Admin hanya mengelola, tidak bisa kirim masukan (lantai server). Ubah/Hapus: tidak dipakai, masukan tidak bisa diedit/dihapus pengirim.' },
@@ -2033,8 +2033,8 @@ function migrateV130() {
 }
 migrateV130();
 
-// ---------- v1.32 — Ruang Admin Fonnte: sumber token ----------
-// Token admin (diisi Admin TU di menu Admin Fonnte) tersimpan server-side
+// ---------- v1.32 — Ruang Admin: sumber token ----------
+// Token admin (diisi Admin TU di menu Admin) tersimpan server-side
 // di tabel pengaturan dan MENGALAHKAN FONNTE_TOKEN .env; .env jadi
 // cadangan bila token admin kosong/dihapus. Nilai token TIDAK PERNAH
 // dikirim ke browser (hanya bentuk tersamar), tidak masuk log/chat/git.
@@ -2062,7 +2062,7 @@ function fonnteAktif() {
   return !!tokenFonnteEfektif();
 }
 
-// ---------- Migrasi v1.32 — Ruang Admin Fonnte ----------
+// ---------- Migrasi v1.32 — Ruang Admin ----------
 // (1) Tabel pengaturan (kunci/nilai) untuk token admin.
 // (2) pengingat_log: jenis baru 'UJI' (pesan uji Admin TU) + kolom pesan
 //     (teks pesan uji, supaya bisa dikirim ulang; pesan penunjukan/
@@ -22374,7 +22374,7 @@ async function kirimUlangPengingat(log) {
   return { status: baris.status, alasan: baris.alasan || null, id: baris.id };
 }
 // Kirim ulang dari Monitoring (Registrasi saja, gerbang v1.30 TIDAK
-// dilonggarkan). Pesan uji bukan urusan Registrasi — hanya Admin Fonnte.
+// dilonggarkan). Pesan uji bukan urusan Registrasi — hanya Admin.
 app.post('/api/pengingat/:id/kirim-ulang', requireAuth, async (req, res) => {
   if (!adalahRegistrasi(req.user)) {
     return res.status(403).json({ error: 'Hanya Registrasi yang bisa mengirim ulang pengingat' });
@@ -22383,13 +22383,13 @@ app.post('/api/pengingat/:id/kirim-ulang', requireAuth, async (req, res) => {
   if (!log) return res.status(404).json({ error: 'Pengingat tidak ditemukan' });
   if (log.litmas_id) { const litLog = db.prepare('SELECT * FROM litmas WHERE id=?').get(log.litmas_id); if (litLog && litmasAtauKlienTerarsip(litLog)) return res.status(404).json({ error: 'Pengingat tidak ditemukan' }); }
   if (log.status === 'TERKIRIM') return res.status(400).json({ error: 'Pengingat ini sudah terkirim' });
-  if (log.jenis === 'UJI') return res.status(400).json({ error: 'Pesan uji hanya bisa dikirim ulang dari menu Admin Fonnte' });
+  if (log.jenis === 'UJI') return res.status(400).json({ error: 'Pesan uji hanya bisa dikirim ulang dari menu Admin' });
   const hasil = await kirimUlangPengingat(log);
   if (hasil.error) return res.status(hasil.kode || 400).json({ error: hasil.error });
   res.json({ ok: true, id: hasil.id || log.id, kirim_ulang_dari_id: log.id, status: hasil.status, alasan: hasil.alasan });
 });
 
-// ============ v1.32 — Ruang Admin Fonnte ============
+// ============ v1.32 — Ruang Admin ============
 // Kelola (token, pesan uji, kirim ulang) HANYA ADMIN_TU. KEPALA boleh
 // melihat status + log + riwayat perubahan token (read-only, tanpa
 // mutasi/kirim). Peran lain: menu tersembunyi + semua API 403.
@@ -22400,7 +22400,7 @@ app.post('/api/pengingat/:id/kirim-ulang', requireAuth, async (req, res) => {
 const ADMIN_FONNTE_LIHAT = ['ADMIN_TU', 'KEPALA'];
 function gerbangAdminFonnteLihat(req, res, pesan) {
   if (!ADMIN_FONNTE_LIHAT.includes(req.user.peran)) {
-    res.status(403).json({ error: pesan || 'Menu Admin Fonnte hanya untuk Admin TU dan Kepala Bapas' });
+    res.status(403).json({ error: pesan || 'Menu Admin hanya untuk Admin TU dan Kepala Bapas' });
     return false;
   }
   return true;
@@ -22560,7 +22560,7 @@ app.post('/api/admin-fonnte/log/:id/kirim-ulang', requireAuth, async (req, res) 
 // yang sama (Monalisa lokal tidak bisa dijangkau callback cloud —
 // endpoint callback di bawah disediakan untuk kelengkapan rancangan
 // bila Monalisa kelak terjangkau, ber-token rahasia yang sama).
-// Pengaturan (URL + token) dikelola Admin TU di kartu Admin Fonnte;
+// Pengaturan (URL + token) dikelola Admin TU di kartu Admin;
 // Kepala hanya melihat status/log; peran lain 403. Token tidak pernah
 // tampil utuh di browser/log/error. Kegagalan/timeout/belum diatur/
 // email PK kosong TIDAK menggagalkan penunjukan: tercatat di

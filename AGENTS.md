@@ -295,11 +295,11 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   lagi oleh seed.
 - **Sinkronisasi Manajemen User × Hak Akses × fungsi (v2.36)**:
   setiap menu adalah baris matriks Hak Akses (termasuk Peta,
-  Fungsi Tugas, Admin Fonnte, Arsip Data, Audit Log, Kritik &
+  Fungsi Tugas, Admin, Arsip Data, Audit Log, Kritik &
   Saran, Kelola Kritik & Saran) dengan label modul = label
   menu dan label peran UI = label generik server; lantai
   aturan inti = gerbang endpoint (Fungsi/Arsip/Audit/Kelola
-  Kritik hanya Admin TU utama, Admin Fonnte lihat
+  Kritik hanya Admin TU utama, Admin lihat
   Kepala/Admin + kelola Admin, Kritik & Saran semua peran
   selain Admin) tidak bisa dibuka matriks/fungsi/peran
   tambahan. Hak efektif gabungan peran utama + tambahan +
@@ -897,7 +897,7 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   `normalisasiNoTelp` server + cermin persis browser.
   Paste/ketik/blur di isian bertanda `data-no-hp` (Profil
   Saya, Perbarui Nomor HP klien, pengingat wajib lapor,
-  Admin Fonnte, Manajemen User, Wizard Registrasi, form
+  Admin, Manajemen User, Wizard Registrasi, form
   penjamin, Data Perlu Perbaikan `pf_no_hp`, kontak anggota
   kelompok) langsung merapikan +62 berformat, 08..., dan
   tautan `wa.me/...` (termasuk https + query) ke kanonis.
@@ -1653,6 +1653,25 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   submenu AI/Tampilan Login tidak tampil baginya), token/
   API key tersamar, peringatan + konfirmasi Google, Mona,
   AI Sempurnakan, slide login v3.24, tema/font v3.23 utuh.
+- **Menu Admin + kartu satu kolom (v3.27, Fayhsa 24 Des 2026
+  01:08 WIB: "menu admin fonnte dan surat perinta diubah lah
+  namanya, terus buatkan sub menu sesuai isinya, terus layout
+  kartunya jangan berantakan gitu disusun satusatu aja ke
+  bawah gak usah dibuat ada dua kolom gitu ya")**: nama menu
+  sidebar, judul halaman, dan label modul Hak Akses menjadi
+  "Admin" saja (id/route admin-fonnte dan hak akses tidak
+  berubah; label lama Admin dan Konsep Surat Perintah
+  nol sisa di permukaan). Lima submenu v3.25 sesuai isinya
+  tetap (Komunikasi/Dokumen/AI/Tampilan Login/Catatan &
+  Riwayat, klik hanya panel itu, rangkaian terkait tidak
+  dipecah). Kartu di semua submenu Admin disusun satu-satu
+  ke bawah SATU kolom penuh desktop + HP (grid dua kolom
+  v3.13 ditimpa blok v3.27 khusus .admin-panel, termasuk
+  grid bersarang konsep Surat Perintah), jarak antar kartu
+  ritme jarak field v3.06, lebar baca maks 920px sejajar
+  tab submenu supaya tidak melar. Hanya halaman Admin;
+  halaman lain, fungsi, endpoint, hak Admin TU/Kepala
+  tidak berubah.
 - **Efek tampilan preview (v2.64, Fayhsa menyetujui preview
   efek dari video Mado Labs: "Oke boleh pasang")**: enam efek
   ringan di dalam aplikasi saja, login/loading tidak disentuh
