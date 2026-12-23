@@ -10290,3 +10290,29 @@ judul/label/tanggal/tautan, tanpa data Monalisa;
 nonaktif/terhapus tidak tampil. Kosong = persis v3.20/
 kutipan saja, login tidak rusak. API otomatis Instagram
 dan scraping tidak dibangun. APP_VERSION v3.22.
+
+## Definisi v3.23
+
+Tema warna Preview Chatbot Mona diterapkan menyeluruh ke
+Monalisa (Fayhsa 24 Des 2026 00:30 WIB). Token persis
+preview menjadi variabel pusat public/style.css terang +
+gelap, alias variabel lama menunjuk token baru; sidebar
+gradasi navy item aktif inset emas, kartu radius 18-20,
+ikon pastel radius 13, pill pastel, tombol primer gradasi
+135deg, bayangan navy lembut, emas aksen saja. Sapuan:
+sidebar/header/kartu statistik/tab adaptif v3.08/tabel/
+form-dropdown/tombol/badge-tag/modal/toast/login selaras.
+Mode gelap/terang per perangkat tetap pengendali, semantik
+status + kategori asesmen terpisah, cetak/PDF resmi + logo
+asli tidak ditema ulang, jarak v3.06 + tab tanpa refresh +
+login ringan utuh. Font preview sekalian dipasang lokal
+(Fayhsa 24 Des 2026 00:33 WIB, dilipat ke v3.23 sebelum
+push): Plus Jakarta Sans variable wght 200-800 subset
+latin woff2 52.456 byte dari repo resmi google/fonts
+ofl/plusjakartasans (OFL 1.1, public/fonts/OFL.txt),
+@font-face lokal font-display:swap tanpa preload,
+--font utama + login, tanpa Google Fonts/CDN, cetak/PDF
+resmi tetap --font sistem. Berkas biner font tidak ikut
+push snapshot teks (UTF-8 saja) — penempatan terpisah ke
+kedua folder PC sesudah pull, fallback system-ui sampai
+berkas ada di PC. APP_VERSION v3.23.

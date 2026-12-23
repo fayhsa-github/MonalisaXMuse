@@ -36,7 +36,7 @@ const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check app/server', nodeCheck('public/app.js') && nodeCheck('server.js'));
 cek('APP_VERSION v3.01 (kunci ulang v3.03)',
-  app.includes("const APP_VERSION = 'v3.22';")
+  app.includes("const APP_VERSION = 'v3.23';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.00 sesudah v2.99 + aturan hidup',
   arsip.indexOf('## Definisi v3.00') > arsip.indexOf('## Definisi v2.99')
@@ -166,7 +166,7 @@ const dir = buatSandbox();
 const sv = await jalankanServer(dir);
 try {
   const appJs = await (await fetch(sv.base + '/app.js')).text();
-  cek('app.js terlayani v3.01 (kunci ulang v3.03)', appJs.includes("const APP_VERSION = 'v3.22';"));
+  cek('app.js terlayani v3.01 (kunci ulang v3.03)', appJs.includes("const APP_VERSION = 'v3.23';"));
   const html = await (await fetch(sv.base + '/')).text();
   cek('index terlayani: versi kaki sidebar + kaki halaman + kaki login',
     html.includes('class="side-versi"') && html.includes('class="foot-versi" data-app-version')

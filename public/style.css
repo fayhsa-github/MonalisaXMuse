@@ -3878,3 +3878,246 @@ html[data-tema="gelap"] .mona-coba-lagi{background:#1C3050;color:#F2F7FF}
   .slide-login-aksi{width:100%;justify-content:flex-start}
   .slide-login-aksi button{flex:1 1 auto;min-height:40px}
 }
+
+/* ============================================================
+   v3.23 — tema warna Preview Chatbot Mona diterapkan ke
+   seluruh Monalisa (Fayhsa 24 Des 2026 00:30 WIB: "color
+   themenya bagus nih, bisa diterapkan di monalisa juga
+   dong?"). Token persis preview jadi variabel pusat; alias
+   variabel lama menunjuk token baru supaya semua permukaan
+   existing ikut tanpa ubah markup/logika. Catatan alias:
+   --gold-soft preview (#e7c65a, emas cerah) dipetakan ke
+   --gold-2 existing karena --gold-soft lama berarti latar
+   emas sangat muda (badge/tab) — nilai persisnya tetap
+   hidup sebagai --gold-2/--gold-cerah. Emas hanya aksen;
+   teks emas kecil di atas putih memakai --gold-deep yang
+   digelapkan demi kontras. Warna semantik berhasil/
+   peringatan/bahaya tetap terpisah. Dokumen cetak/PDF resmi
+   + logo asli tidak ditema ulang (blok print di bawah
+   mengembalikan token terang resmi). Ritme jarak v3.06 dan
+   tab tanpa refresh v3.06-v3.08 tidak disentuh.
+   Font preview sekalian dipasang lokal (Fayhsa 24 Des 2026
+   00:33 WIB): Plus Jakarta Sans variable (wght 200-800,
+   subset latin, woff2 52 KB) dari repo resmi google/fonts
+   (ofl/plusjakartasans, lisensi OFL 1.1 di fonts/OFL.txt),
+   di-host sendiri di public/fonts/ — TANPA Google Fonts/
+   CDN eksternal. font-display:swap + tanpa preload supaya
+   form login tetap cat pertama dengan fallback system-ui
+   lalu bertukar halus, tidak terblokir unduhan font.
+   Berkas font biner tidak ikut push snapshot teks: ditempatkan
+   terpisah ke kedua folder PC; sebelum berkas ada di PC,
+   tampilan jujur memakai fallback system-ui existing.
+   Cetak/PDF resmi mengembalikan --font sistem (blok print). */
+@font-face{
+  font-family:'Plus Jakarta Sans';
+  src:url('fonts/PlusJakartaSans-latin-wght.woff2') format('woff2');
+  font-weight:200 800;
+  font-style:normal;
+  font-display:swap;
+  unicode-range:U+0000-00FF,U+0100-024F,U+0300-036F,U+1E00-1EFF,U+2000-206F,U+2070-209F,U+20A0-20BF,U+2113,U+2116,U+2122,U+2126,U+212E,U+2190-2199,U+21A9-21AA,U+2212,U+25A0-25A1,U+25B2-25B3,U+25B6-25B7,U+25BC-25BD,U+25C0-25C1,U+25C6-25C7,U+25CA-25CB,U+25CF,U+2605-2606,U+FB01-FB02;
+}
+:root{
+  --font:'Plus Jakarta Sans',system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --navy:#16305c; --navy-deep:#0f2347; --navy-soft:#24457c;
+  --gold:#c9a227; --gold-cerah:#e7c65a; --gold-2:#e7c65a;
+  --gold-deep:#8a6d10; --gold-soft:#f7efd2;
+  --pastel:#e9f1fc; --pastel-2:#d7e6f9;
+  --bg:#f2f5fa; --surface:#ffffff; --surface-2:#f7fafd;
+  --ink:#1b2a44; --muted:#5d6f8a; --line:#dde6f2;
+  /* alias variabel lama -> token preview */
+  --navy-900:var(--navy-deep); --navy-2:var(--navy-soft);
+  --navy-3:var(--navy-soft); --navy-4:#2f5490;
+  --ink-2:#2c4062; --faint:#8598b3;
+  --canvas:var(--surface); --canvas-soft:var(--surface-2);
+  --card:var(--surface); --hairline:var(--line);
+  --line-2:#e8eff8; --slate-soft:var(--pastel-2);
+  --shadow-sm:rgba(22,48,92,.07) 0 1px 3px;
+  --shadow:rgba(22,48,92,.10) 0 10px 28px,rgba(22,48,92,.05) 0 2px 6px;
+  --shadow-lg:rgba(15,35,71,.16) 0 22px 48px,rgba(15,35,71,.07) 0 4px 10px;
+  --r:18px; --r-sm:10px;
+  --dd-garis:#c9d9ee; --dd-bg:var(--surface);
+  --dd-panah:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2316305c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --dd-fokus-garis:var(--navy-soft);
+  --dd-fokus-ring:0 0 0 3px rgba(36,69,124,.16);
+  --dd-list-radius:16px; --dd-list-garis:var(--line);
+  --dd-list-bg:var(--surface);
+  --dd-list-shadow:rgba(15,35,71,.18) 0 14px 34px;
+  --dd-item-radius:10px; --dd-item-teks:var(--ink);
+  --dd-item-hover:var(--pastel);
+}
+html[data-tema="gelap"]{
+  --bg:#0b1526; --surface:#13223c; --surface-2:#16283f;
+  --ink:#eaf0fa; --muted:#a3b4cd; --line:#24365a;
+  --pastel:#1a2c4e; --pastel-2:#223863;
+  --ink-2:#c9d6e8; --faint:#7e93af;
+  --canvas:var(--surface); --canvas-soft:var(--surface-2);
+  --card:var(--surface); --hairline:var(--line);
+  --line-2:#1c2f4f; --slate-soft:#334155;
+  --gold-soft:#332b12;
+  --shadow-sm:rgba(0,0,0,.35) 0 1px 3px;
+  --shadow:rgba(0,0,0,.42) 0 10px 28px,rgba(0,0,0,.25) 0 2px 6px;
+  --shadow-lg:rgba(0,0,0,.52) 0 22px 48px,rgba(0,0,0,.32) 0 4px 10px;
+  --dd-garis:#33507c; --dd-bg:var(--surface-2);
+  --dd-fokus-garis:var(--gold-cerah);
+  --dd-fokus-ring:0 0 0 3px rgba(231,198,90,.20);
+  --dd-list-bg:#16283f; --dd-item-teks:var(--ink);
+  --dd-item-hover:var(--pastel-2);
+}
+/* Sidebar: gradasi vertikal navy -> navy-deep, item aktif
+   putih 12% + garis inset emas 3px (persis preview). */
+.sidebar{background:linear-gradient(180deg,var(--navy),var(--navy-deep))}
+html[data-tema="gelap"] .sidebar{background:linear-gradient(180deg,#12264a,#0a1830)}
+.side-nav button{border-radius:12px;border-left-color:transparent}
+.side-nav button:hover{background:rgba(255,255,255,.08)}
+.side-nav button.active{background:rgba(255,255,255,.12);
+  border-left-color:transparent;box-shadow:inset 3px 0 0 var(--gold)}
+.side-user{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14);border-radius:16px}
+.side-nav .nav-label{color:#9db4d4}
+/* Header/topbar + chip tanggal/user: permukaan + pill pastel. */
+.topbar{background:var(--surface);border-bottom-color:var(--line)}
+html[data-tema="gelap"] .topbar{background:var(--surface)}
+.date-chip{background:var(--pastel);border-color:var(--pastel-2);color:var(--navy)}
+html[data-tema="gelap"] .date-chip{color:var(--ink)}
+.user-chip:hover{background:var(--pastel)}
+.user-dropdown{background:var(--surface);border-color:var(--line);border-radius:16px;box-shadow:var(--shadow-lg)}
+/* Kartu + statistik: putih radius 18-20, border line,
+   bayangan navy lembut; ikon kotak pastel radius 13. */
+.card,.stat,.charts-grid .chart-box,.ringkas-seksi,.role-card{
+  background:var(--surface);border-color:var(--line);
+  border-radius:20px;box-shadow:var(--shadow-sm)}
+.stat{border-radius:18px}
+.stat:hover,.card.hoverable:hover{border-color:var(--pastel-2);box-shadow:var(--shadow)}
+.stat .stat-icon{border-radius:13px;background:var(--accent-soft,var(--pastel));color:var(--accent,var(--navy))}
+html[data-tema="gelap"] .stat,html[data-tema="gelap"] .card,
+html[data-tema="gelap"] .charts-grid .chart-box,
+html[data-tema="gelap"] .ringkas-seksi,
+html[data-tema="gelap"] .role-card{background:var(--surface)}
+.dash-hero{border-top-color:var(--gold)}
+/* Tombol: primer gradasi 135deg navy-soft -> navy-deep;
+   emas tetap aksen; ghost permukaan pastel saat hover;
+   danger semantik tidak berubah. */
+button.primary{background:linear-gradient(135deg,var(--navy-soft),var(--navy-deep));color:#fff;box-shadow:rgba(22,48,92,.22) 0 6px 16px}
+button.primary:hover{background:linear-gradient(135deg,#2c5296,var(--navy));color:#fff}
+button.gold{background:linear-gradient(135deg,var(--gold-cerah),var(--gold));color:var(--navy-deep)}
+button.gold:hover{background:linear-gradient(135deg,var(--gold),var(--gold-deep));color:#fff}
+button.ghost{background:var(--surface);border-color:var(--line);color:var(--ink-2)}
+button.ghost:hover{background:var(--pastel);border-color:var(--pastel-2)}
+html[data-tema="gelap"] button.ghost{background:var(--surface);color:var(--ink-2)}
+html[data-tema="gelap"] button.ghost:hover{background:var(--pastel)}
+a{color:var(--navy-soft)}
+html[data-tema="gelap"] a{color:#8fb8ec}
+.gold-text{color:var(--gold-deep)}
+html[data-tema="gelap"] .gold-text{color:var(--gold-cerah)}
+:focus-visible{outline-color:var(--gold)}
+/* Form input/dropdown: permukaan, garis pastel-2, fokus
+   navy-soft; daftar opsi radius 16, hover pastel. */
+input,select,textarea{background:var(--dd-bg);border-color:var(--dd-garis);border-radius:12px}
+input:focus,select:focus,textarea:focus{border-color:var(--dd-fokus-garis);box-shadow:var(--dd-fokus-ring)}
+.chk{background:var(--dd-bg);border-color:var(--dd-garis);border-radius:12px}
+.chk:hover{border-color:var(--navy-soft);background:var(--pastel)}
+.chk:has(input:checked){border-color:var(--gold);background:var(--gold-soft)}
+html[data-tema="gelap"] .chk:hover{background:var(--pastel)}
+.ss-list,.klien-saran,.dd-list{background:var(--dd-list-bg);border-color:var(--line);border-radius:16px;box-shadow:var(--dd-list-shadow)}
+.ss-item:hover,.ss-item.aktif,.klien-saran-item:hover,.dd-item:hover{background:var(--pastel)}
+.ss-item.terpilih,.dd-item.terpilih{color:var(--navy);box-shadow:inset 3px 0 0 var(--gold)}
+html[data-tema="gelap"] .ss-item:hover,html[data-tema="gelap"] .dd-item:hover{background:var(--pastel-2)}
+html[data-tema="gelap"] .ss-item.terpilih,html[data-tema="gelap"] .dd-item.terpilih{color:var(--gold-cerah)}
+/* Tabel: kepala pastel berteks navy, zebra surface-2,
+   hover pastel, wadah radius 18. */
+.table-wrap{border-color:var(--line);border-radius:18px;scrollbar-color:var(--pastel-2) transparent}
+table{background:var(--surface)}
+th{background:var(--pastel);color:var(--navy);border-bottom-color:var(--line)}
+td{border-bottom-color:var(--line-2)}
+tbody tr:nth-child(even){background:var(--surface-2)}
+tbody tr:hover,#appView tbody tr:hover{background:var(--pastel)}
+html[data-tema="gelap"] table,html[data-tema="gelap"] th{background:var(--surface)}
+html[data-tema="gelap"] th{color:#b9cdea;background:var(--pastel)}
+html[data-tema="gelap"] tbody tr:nth-child(even){background:var(--surface-2)}
+html[data-tema="gelap"] tbody tr:hover,html[data-tema="gelap"] #appView tbody tr:hover{background:var(--pastel)}
+.pager{background:var(--surface-2);border-color:var(--line);border-radius:16px}
+/* Tab adaptif v3.08: pastel preview persis, aktif pastel-2
+   berteks navy + garis emas; perilaku/transisi utuh. */
+.tab-adaptif{--tab-pastel-bg:var(--pastel);--tab-pastel-line:var(--pastel-2);
+  --tab-pastel-hover:var(--pastel-2);--tab-pastel-aktif:var(--pastel-2);
+  --tab-pastel-aktif-2:var(--pastel);--tab-pastel-teks:var(--muted)}
+.tab-adaptif button:hover{color:var(--navy);background:var(--pastel-2)}
+.tab-adaptif button.active{color:var(--navy);border-color:var(--pastel-2);
+  box-shadow:inset 0 -3px 0 var(--gold),0 4px 14px rgba(22,48,92,.12)}
+.tabs.ref-tabs.tab-adaptif button.active{color:var(--navy);border-color:var(--pastel-2)}
+.tab-adaptif .tab-count{background:var(--gold-soft);color:#713f12}
+.tab-adaptif button.active .tab-count{background:var(--gold);color:var(--navy-deep)}
+html[data-tema="gelap"] .tab-adaptif{--tab-pastel-bg:var(--pastel);
+  --tab-pastel-line:var(--line);--tab-pastel-hover:var(--pastel-2);
+  --tab-pastel-aktif:var(--pastel-2);--tab-pastel-aktif-2:var(--pastel-2);
+  --tab-pastel-teks:var(--muted)}
+html[data-tema="gelap"] .tab-adaptif button.active,
+html[data-tema="gelap"] .tabs.ref-tabs.tab-adaptif button.active{color:var(--ink);border-color:#33507c}
+.modal-tabs{background:var(--pastel);border-color:var(--pastel-2)}
+.modal-tabs button.active{background:linear-gradient(135deg,var(--navy-soft),var(--navy-deep));color:#fff}
+html[data-tema="gelap"] .modal-tabs{background:var(--pastel);border-color:var(--line)}
+/* Badge/tag/chip: pill pastel untuk netral; semantik tetap. */
+.chip{background:var(--pastel);border-color:var(--pastel-2);color:var(--navy)}
+.chip.gold{border-color:var(--gold);background:var(--gold-soft);color:#713f12}
+.badge.slate{background:var(--pastel);color:var(--navy);box-shadow:inset 0 0 0 1px var(--pastel-2)}
+.badge.gold{background:var(--gold-soft);color:#713f12}
+html[data-tema="gelap"] .chip{background:var(--pastel);color:var(--ink)}
+html[data-tema="gelap"] .badge.slate{background:var(--pastel);color:var(--ink)}
+html[data-tema="gelap"] .badge.gold{color:var(--gold-cerah)}
+.nav-badge{background:var(--gold);color:var(--navy-deep)}
+/* Modal + toast: radius 20, permukaan token, toast navy
+   gradasi beraksen emas (semantik ok/danger tetap). */
+.modal{background:var(--surface);border-radius:20px;box-shadow:var(--shadow-lg)}
+.modal-head,.modal-foot{background:var(--surface);border-color:var(--line)}
+.modal-backdrop{background:rgba(15,35,71,.55)}
+html[data-tema="gelap"] .modal,html[data-tema="gelap"] .modal-head,
+html[data-tema="gelap"] .modal-foot{background:var(--surface)}
+.toast{background:linear-gradient(135deg,var(--navy),var(--navy-deep));border-left-color:var(--gold);border-radius:16px;box-shadow:var(--shadow-lg)}
+html[data-tema="gelap"] .toast{background:linear-gradient(135deg,var(--pastel-2),var(--surface));border:1px solid var(--line);border-left:4px solid var(--gold)}
+.skeleton{background:linear-gradient(90deg,var(--pastel) 25%,var(--pastel-2) 50%,var(--pastel) 75%);background-size:200% 100%}
+html[data-tema="gelap"] .skeleton{background:linear-gradient(90deg,var(--pastel) 25%,var(--pastel-2) 50%,var(--pastel) 75%);background-size:200% 100%}
+/* Login: tema selaras token preview saja — animasi, form
+   sekali, pan gedung, dan ringannya tidak disentuh. */
+.auth-v8{background:var(--navy-deep);font-family:var(--font)}
+.auth-v8 .panggung{background:var(--navy-deep)}
+.auth-v8 .kartu{border-radius:20px}
+html[data-tema="terang"] .auth-v8 .field input{border-color:var(--pastel-2)}
+#loadingOverlay{background:radial-gradient(ellipse at 50% 38%,var(--navy-soft) 0%,var(--navy) 55%,var(--navy-deep) 100%)}
+/* Cetak/PDF resmi: token terang resmi dikembalikan, tema
+   layar tidak mengubah dokumen. */
+@media print{
+  :root,html[data-tema="gelap"]{
+    --navy:#0B1F3A; --ink:#0F172A; --ink-2:#273951; --muted:#64748D;
+    --bg:#FFFFFF; --surface:#FFFFFF; --surface-2:#F6F9FC;
+    --pastel:#F6F9FC; --pastel-2:#E3E8EE; --line:#E3E8EE;
+    --card:#FFFFFF; --canvas:#FFFFFF; --canvas-soft:#F6F9FC;
+    --hairline:#E3E8EE; --gold-soft:#F7EFD2;
+    --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  }
+  .card,.stat,table,th,.modal{background:#fff!important;box-shadow:none!important}
+  th{background:#fff!important;color:#64748D}
+  tbody tr:nth-child(even),tbody tr:hover{background:#fff!important}
+  button.primary{background:#fff!important;color:#0F172A;box-shadow:none}
+}
+/* v3.23 lanjutan sapuan permukaan khusus: Profil 360, Admin,
+   timeline/chat/wizard/pipeline/grafik mengikuti token sama;
+   warna kategori asesmen + semantik status tidak diubah. */
+.section-label{color:var(--navy-soft)}
+html[data-tema="gelap"] .section-label{color:#b9cdea}
+.timeline li{border-left-color:var(--navy-soft)}
+.chat-wrap{background:var(--surface-2);border-color:var(--line);border-radius:18px}
+.chat-bubble{background:var(--surface);border-color:var(--line);border-radius:16px}
+.chat-bubble.chat-me{background:linear-gradient(135deg,var(--navy-soft),var(--navy-deep));border-color:var(--navy)}
+.wz-dot,.pipe-dot,.mini-dot{background:var(--surface);border-color:var(--pastel-2)}
+.wizard-foot{background:var(--surface)}
+html[data-tema="gelap"] .wizard-foot{background:var(--surface)}
+.bar-fill{background:linear-gradient(90deg,var(--navy-soft),var(--navy))}
+.legend .sw-berakhir{background:var(--navy)}
+.admin-seksi-head{border-bottom-color:var(--pastel-2)}
+.admin-seksi-head h2{color:var(--navy)}
+html[data-tema="gelap"] .admin-seksi-head h2{color:var(--ink)}
+.p360-tabs button.active{background:var(--pastel-2);color:var(--navy);box-shadow:inset 0 -3px 0 var(--gold)}
+html[data-tema="gelap"] .p360-tabs button.active{background:var(--pastel-2);color:var(--ink)}
+.p360-isi th{color:var(--navy)}
+html[data-tema="gelap"] .p360-isi th{color:#b9cdea;background:var(--pastel)}
+.mona-tabel th{background:linear-gradient(135deg,var(--navy-soft),var(--navy-deep))}
+.mona-kirim-baris button{background:linear-gradient(135deg,var(--navy-soft),var(--navy-deep))}

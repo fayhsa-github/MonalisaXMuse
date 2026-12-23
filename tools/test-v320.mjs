@@ -35,7 +35,7 @@ for (const p of ['public/app.js', 'server.js', 'lib/berita-login-v320.js']) {
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.20 satu sumber',
-  app.includes("const APP_VERSION = 'v3.22';")
+  app.includes("const APP_VERSION = 'v3.23';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.20 sesudah v3.19 + aturan hidup carousel login',
   arsip.indexOf('## Definisi v3.20') > arsip.indexOf('## Definisi v3.19')
@@ -253,7 +253,7 @@ try {
   cek('halaman login terlayani: carousel + kutipan + form utuh',
     html.includes('data-carousel-login')
     && html.includes('Transformasi digital layanan pemasyarakatan')
-    && html.includes('id="formLogin"') && html.includes('v3.22'));
+    && html.includes('id="formLogin"') && html.includes('v3.23'));
 } finally { await sv.berhenti(); }
 
 // Fase B: sumber RSS tiruan -> cache terisi tersaring.

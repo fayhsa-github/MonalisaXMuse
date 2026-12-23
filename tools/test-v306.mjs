@@ -30,7 +30,7 @@ console.log('== Sintaks + versi + definisi ==');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' }); cek('node --check app.js', true); }
 catch { cek('node --check app.js', false); }
 cek('APP_VERSION v3.06 satu sumber',
-  app.includes("const APP_VERSION = 'v3.22';")
+  app.includes("const APP_VERSION = 'v3.23';")
   && hitung(app, /const APP_VERSION =/g) === 1);
 cek('definisi v3.06 sesudah v3.05 + aturan hidup',
   arsip.indexOf('## Definisi v3.06') > arsip.indexOf('## Definisi v3.05')
@@ -50,7 +50,8 @@ cek('field terinventaris (label/input/select/textarea ratusan)',
 cek('form-grid + toolbar tersapu aturan bersama', nFormGrid >= 50 && nToolbar >= 25);
 
 console.log('== Token jarak bersama ==');
-const blok = css.slice(css.indexOf('v3.06 — konsistensi UI/UX'));
+const blok = css.slice(css.indexOf('v3.06 — konsistensi UI/UX'),
+  css.indexOf('v3.23 — tema warna') > 0 ? css.indexOf('v3.23 — tema warna') : undefined); // v3.23 tema menyeluruh sesudahnya
 cek('blok v3.06 ada di akhir style.css', blok.length > 2000);
 cek('token jarak lengkap',
   ['--jarak-label:6px', '--jarak-field:14px', '--jarak-kolom:16px',

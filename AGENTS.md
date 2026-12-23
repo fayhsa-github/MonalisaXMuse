@@ -1533,6 +1533,43 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   manual; keduanya kosong = kutipan saja; login tidak
   pernah rusak/terlambat. Jalur otomatis API resmi
   Instagram + scraping TIDAK dibangun (menyusul nanti).
+- **Tema warna Preview Chatbot Mona di seluruh Monalisa
+  (v3.23, Fayhsa 24 Des 2026 00:30 WIB: "color themenya
+  bagus nih, bisa diterapkan di monalisa juga dong?")**:
+  token persis preview jadi variabel pusat style.css
+  (terang navy #16305c/deep #0f2347/soft #24457c, emas
+  #c9a227/cerah #e7c65a, pastel #e9f1fc/#d7e6f9, bg
+  #f2f5fa, surface #ffffff/#f7fafd, ink #1b2a44, muted
+  #5d6f8a, line #dde6f2; gelap bg #0b1526, surface
+  #13223c/#16283f, ink #eaf0fa, muted #a3b4cd, line
+  #24365a, pastel #1a2c4e/#223863) + alias variabel lama
+  (--gold-soft preview dipetakan --gold-2 karena nama lama
+  berarti latar emas muda). Karakter preview menyeluruh:
+  sidebar gradasi vertikal navy, item aktif putih 12% +
+  inset emas 3px, kartu radius 18-20 border line, ikon
+  kotak pastel radius 13, tag pill pastel, tombol primer
+  gradasi 135deg navy-soft->deep, bayangan navy lembut,
+  emas hanya aksen (teks emas kecil digelapkan demi
+  kontras). Mode gelap/terang per perangkat tetap
+  pengendali; warna semantik status + kategori asesmen
+  tetap terpisah; dokumen cetak/PDF resmi + logo asli
+  tidak ditema ulang (print mengembalikan token terang);
+  ritme jarak v3.06, tab tanpa refresh, login ringan/
+  animasi/form sekali utuh. Font preview sekalian lokal
+  (Fayhsa 24 Des 2026 00:33 WIB): Plus Jakarta Sans
+  variable wght 200-800 subset latin woff2 52 KB dari
+  repo resmi google/fonts (OFL 1.1, lisensi
+  public/fonts/OFL.txt) di-host sendiri
+  public/fonts/PlusJakartaSans-latin-wght.woff2,
+  @font-face font-display:swap tanpa preload (form login
+  cat pertama fallback system-ui, tidak terblokir),
+  --font utama + login memakainya, TANPA Google Fonts/CDN
+  eksternal; cetak/PDF resmi mengembalikan --font sistem.
+  Berkas font biner TIDAK ikut push snapshot teks (rute
+  itu UTF-8 saja): ditempatkan terpisah ke kedua folder
+  PC sesudah pull; sebelum berkas ada di PC tampilan
+  memakai fallback system-ui, jangan klaim font live.
+  Hanya presentasi: aturan bisnis/role/data tidak berubah.
 - **Halaman Admin per section (v3.13, Fayhsa 23 Des 2026
   19:10 WIB: "Menu admin kartu admin tu di rapihin ya jadi
   panjang gitu dan kasih section yang jelas untuk tiap

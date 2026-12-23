@@ -18,13 +18,14 @@ const css = readFileSync('public/style.css', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 const hitung = (s, re) => (s.match(re) || []).length;
-const blok = css.slice(css.indexOf('v3.08 — tab adaptif konsisten penuh'));
+const blok = css.slice(css.indexOf('v3.08 — tab adaptif konsisten penuh'),
+  css.indexOf('v3.23 — tema warna') > 0 ? css.indexOf('v3.23 — tema warna') : undefined); // v3.23 tema menyeluruh sesudahnya
 
 console.log('== Sintaks + versi + definisi ==');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' }); cek('node --check app.js', true); }
 catch { cek('node --check app.js', false); }
 cek('APP_VERSION v3.08 satu sumber',
-  app.includes("const APP_VERSION = 'v3.22';")
+  app.includes("const APP_VERSION = 'v3.23';")
   && hitung(app, /const APP_VERSION =/g) === 1);
 cek('definisi v3.08 sesudah v3.07 + aturan hidup',
   arsip.indexOf('## Definisi v3.08') > arsip.indexOf('## Definisi v3.07')

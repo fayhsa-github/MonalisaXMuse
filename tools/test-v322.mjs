@@ -33,7 +33,7 @@ for (const p of ['public/app.js', 'server.js', 'lib/slide-login-v322.js']) {
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.22 satu sumber',
-  app.includes("const APP_VERSION = 'v3.22';")
+  app.includes("const APP_VERSION = 'v3.23';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.22 sesudah v3.21 + aturan hidup slide manual',
   arsip.indexOf('## Definisi v3.22') > arsip.indexOf('## Definisi v3.21')
@@ -297,7 +297,7 @@ try {
   cek('halaman login terlayani v3.22 + carousel + kutipan + form utuh',
     html.includes('data-carousel-login')
     && html.includes('Transformasi digital layanan pemasyarakatan')
-    && html.includes('id="formLogin"') && html.includes('v3.22'));
+    && html.includes('id="formLogin"') && html.includes('v3.23'));
 
   const db = new DatabaseSync(path.join(dir, 'data', 'monalisa.db'), { readOnly: true });
   const aktivitas = db.prepare(
