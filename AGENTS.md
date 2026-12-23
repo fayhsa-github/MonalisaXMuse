@@ -1777,6 +1777,31 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   di dalam kartu, input/tombol maks selebar kartu,
   desktop + HP terang + gelap. Fungsi/endpoint/hak
   Admin TU + Kepala lihat status tidak berubah.
+- **Preview Instagram full di belakang teks (v3.32,
+  Fayhsa 24 Des 2026 01:39 WIB)**: gambar slide Instagram
+  login/ganti password tampil FULL utuh tidak terpotong
+  (contain memenuhi kartu) di belakang teks, potret maupun
+  lanskap, gradasi transparan navy di atas gambar (kiri
+  pekat untuk judul/caption/label, memudar ke kanan
+  memperlihatkan gambar, penggelapan bawah). Orientasi
+  dideteksi dari rasio gambar asli (data-orientasi
+  potret/kotak/lanskap); layout/ukuran kartu menyesuaikan
+  — potret lebih tinggi gambar mentok kanan teks kiri,
+  lanskap selebar kartu teks kiri — tinggi dibatasi wajar
+  (maks 312 desktop/264 HP) dan tinggi area carousel
+  mengikuti slide aktif dengan transisi halus, tidak
+  melompat kasar. Teks selalu lapisan teratas terbaca,
+  dot carousel di bawah area tidak tertutup gambar;
+  latar buram hanya pengisi ruang kosong lebih redup.
+  Klik tetap membuka Instagram, caption cuplikan maks
+  2 baris tetap, desktop + HP, reduced-motion dihormati.
+  Alamat layanan + baris Kode Akses Rahasia kartu konsep
+  Surat Perintah tidak melewati kotak kartu (aturan
+  khusus admin-kartu-sprint/admin-kv-panjang/
+  admin-nilai-panjang/admin-input-panjang: URL panjang
+  dan status kode akses membungkus overflow-wrap
+  anywhere, input selebar kartu; disapu token WA dan
+  API key Google/Resend).
 - **Efek tampilan preview (v2.64, Fayhsa menyetujui preview
   efek dari video Mado Labs: "Oke boleh pasang")**: enam efek
   ringan di dalam aplikasi saja, login/loading tidak disentuh

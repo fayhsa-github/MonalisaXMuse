@@ -10623,3 +10623,50 @@ kartu, tabel/pre/log overflow-x auto sendiri, list-row
 membungkus; desktop + HP terang + gelap. Fungsi/
 endpoint/hak Admin TU + Kepala lihat status tidak
 berubah. Test tools/test-v331.mjs. APP_VERSION v3.31.
+
+## Definisi v3.32
+
+Preview Instagram full di belakang teks bergradasi
+transparan, layout menyesuaikan orientasi (Fayhsa
+24 Des 2026 01:39 WIB: "untuk preview gambar di belakang
+teks dengan gradasi transparan bisa full gambarnya mau
+portrait atau landscape. jadi full gambarnya tapi tetap
+menyesuaikan layout dan ukuran ya jangan menutupi").
+Slide Instagram login + ganti password: gambar preview
+tampil FULL utuh tidak terpotong (object-fit contain
+memenuhi kartu) di belakang teks, potret maupun lanskap;
+gradasi transparan navy di atas gambar — kiri pekat
+(.96) untuk judul/caption/label, memudar ke kanan
+(.06) memperlihatkan gambar, ditambah penggelapan
+bawah; lanskap gradasi kiri .94 memudar lebih cepat.
+Orientasi dideteksi JS dari rasio natural gambar
+(potret <0,92, kotak, lanskap >1,08; data-orientasi +
+--rasio-gambar + --lebar-gambar), termasuk gambar cache
+dan cadangan gedung. Layout/ukuran menyesuaikan: tinggi
+kartu dihitung dari lebar kartu dibagi rasio dibatasi
+wajar (potret min 248 maks 312 desktop, 224-264 HP;
+lanskap min 184 maks 260, HP 168-228), potret gambar
+mentok kanan setinggi kartu teks kiri maks 58% (HP 66%),
+lanskap gambar selebar kartu teks maks 74% (HP 88%).
+Lapisan tegas latar buram (z0, opacity .5, hanya pengisi
+ruang kosong) < gambar (z1) < gradasi (z2) < teks (z3,
+bayangan teks) < dot carousel (z4 di bawah area, tidak
+tertutup). Tinggi area carousel mengikuti slide aktif
+dengan transisi height .65s (kutipan/Instagram/berita
+tidak melompat kasar), resize menyesuaikan lagi,
+prefers-reduced-motion tanpa transisi. Klik tetap
+membuka Instagram tab baru noopener, caption cuplikan
+maks 2 baris tetap, desktop + HP. Tambahan Fayhsa
+01:41 WIB: alamat layanan URL Apps Script panjang dan
+baris Kode Akses Rahasia kartu konsep Surat Perintah
+masih melewati kotak kartu di perangkatnya walau v3.31
+— diperbaiki khusus (kelas admin-kartu-sprint overflow
+hidden, admin-kv-panjang minmax(120px,170px)
+minmax(0,1fr) HP satu kolom, dd alamat + kode akses
+admin-nilai-panjang overflow-wrap anywhere, input
+alamat/kode admin-input-panjang selebar kartu
+box-sizing min-width 0), disapu field panjang lain
+Admin API (token WhatsApp, API key Google/Resend +
+baris statusnya). Nilai asli tidak ditulis di
+test/log/laporan. Test
+tools/test-v332.mjs. APP_VERSION v3.32.

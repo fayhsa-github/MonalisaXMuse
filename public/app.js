@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.31';
+const APP_VERSION = 'v3.32';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -8028,13 +8028,13 @@ async function renderAdminFonnte(v) {
     <p class="muted" style="margin:0">Token menghubungkan Monalisa ke nomor WhatsApp pengirim. Nilai token tidak pernah ditampilkan utuh.</p></div></div>
     <div class="admin-grup-label">Status</div>
     <dl class="kv">
-      <dt>Keadaan</dt><dd>${t.terpasang ? `Terpasang <b>${esc(t.tersamar || '••••')}</b>` : 'Belum ada token'}</dd>
+      <dt>Keadaan</dt><dd class="admin-nilai-panjang">${t.terpasang ? `Terpasang <b>${esc(t.tersamar || '••••')}</b>` : 'Belum ada token'}</dd>
       <dt>Sumber</dt><dd>${esc(sumberTeks)}${t.sumber === 'admin' && t.diubah_oleh ? ` — terakhir diubah ${esc(t.diubah_oleh)}${t.diubah_pada ? ', ' + fmtTgl(t.diubah_pada) : ''}` : ''}</dd>
     </dl>
     ${kelola ? `
     <div class="admin-grup-label">Isian &amp; simpan</div>
     <label>${t.sumber === 'admin' ? 'Ganti token' : 'Isi token perangkat'}</label>
-    <input id="afToken" type="password" autocomplete="off" placeholder="Tempel token perangkat di sini">
+    <input class="admin-input-panjang" id="afToken" type="password" autocomplete="off" placeholder="Tempel token perangkat di sini">
     <p class="hint">Token di sini yang dipakai. Jaga cadangan data seperti kata sandi.</p>
     <div class="btn-row">
       <button class="primary" onclick="afSimpanToken()">Simpan Token</button>
@@ -8303,7 +8303,7 @@ async function afMuatAi() {
     <div id="afAiGoogleBox" class="admin-google-box ${penyedia === 'google' ? '' : 'hidden'}">
       <div class="alert"><b>Peringatan sebelum memakai Google API:</b> kalimat draft PK akan dikirim ke server Google untuk disempurnakan. Tingkat gratis Google memakai kiriman untuk pengembangan dan boleh ditinjau manusia, sehingga <b>tidak untuk data klien asli</b>. Tingkat berbayar tidak dipakai pengembangan, tetapi data tetap keluar kantor. Pastikan pemakaiannya sesuai izin pimpinan/IT.</div>
       <label>API key Google AI Studio</label>
-      <input id="afAiGoogleKey" type="password" autocomplete="off" placeholder="${gkey.terpasang ? 'Kosongkan bila tidak diganti' : 'Tempelkan API key dari Google AI Studio di sini'}">
+      <input class="admin-input-panjang" id="afAiGoogleKey" type="password" autocomplete="off" placeholder="${gkey.terpasang ? 'Kosongkan bila tidak diganti' : 'Tempelkan API key dari Google AI Studio di sini'}">
       <p class="hint">API key dimasukkan Admin TU sendiri, tersimpan di server, dan tidak ditampilkan utuh lagi. Jaga cadangan data sebagaimana menjaga kata sandi.</p>
       <label>Model Gemini</label>
       <input id="afAiGoogleModel" value="${esc(google.model || 'gemini-helium')}" placeholder="gemini-helium">
@@ -8387,20 +8387,20 @@ async function afMuatSprint() {
     + afChipRingkas('Riwayat', 'bersama pengaturannya di submenu ini', true));
   const tk = sp.token || {};
   el.innerHTML = `<div class="admin-grid">
-  <div class="card admin-kartu anim-in-3"><div class="card-head"><div><h3>Konsep Surat Perintah Google Docs</h3>
+  <div class="card admin-kartu admin-kartu-sprint anim-in-3"><div class="card-head"><div><h3>Konsep Surat Perintah Google Docs</h3>
     <p class="muted" style="margin:0">Setelah Pembimbing Kemasyarakatan ditunjuk, konsep Surat Perintah Google Docs dibagikan ke alamat emailnya dan tautannya disampaikan melalui WhatsApp. Apabila belum diatur, konsep Surat Perintah lokal tetap dibuat.</p></div>
     <div class="btn-row">${sp.terkonfigurasi ? '<span class="badge">Pembuatan konsep Surat Perintah otomatis aktif</span>' : '<span class="badge warn">Belum diatur</span>'}</div></div>
     <div class="admin-grup-label">Status</div>
-    <dl class="kv">
+    <dl class="kv admin-kv-panjang">
       <dt>Alamat layanan</dt><dd class="admin-nilai-panjang">${sp.url ? esc(sp.url) : 'Belum diisi'}</dd>
-      <dt>Kode Akses Rahasia</dt><dd>${tk.terpasang ? `Terpasang <b>${esc(tk.tersamar || '••••')}</b>` : 'Belum diisi'}${sp.diubah_oleh ? ` — terakhir diubah ${esc(sp.diubah_oleh)}${sp.diubah_pada ? ', ' + fmtTgl(sp.diubah_pada) : ''}` : ''}</dd>
+      <dt>Kode Akses Rahasia</dt><dd class="admin-nilai-panjang">${tk.terpasang ? `Terpasang <b>${esc(tk.tersamar || '••••')}</b>` : 'Belum diisi'}${sp.diubah_oleh ? ` — terakhir diubah ${esc(sp.diubah_oleh)}${sp.diubah_pada ? ', ' + fmtTgl(sp.diubah_pada) : ''}` : ''}</dd>
     </dl>
     ${kelola ? `
     <div class="admin-grup-label">Isian &amp; simpan</div>
     <label>Alamat layanan konsep Surat Perintah (URL Web App)</label>
-    <input id="afSprintUrl" placeholder="Tempelkan alamat layanan di sini" value="${esc(sp.url || '')}">
+    <input class="admin-input-panjang" id="afSprintUrl" placeholder="Tempelkan alamat layanan di sini" value="${esc(sp.url || '')}">
     <label>Kode Akses Rahasia</label>
-    <input id="afSprintToken" type="password" autocomplete="off" placeholder="${tk.terpasang ? 'Kosongkan bila tidak diganti' : 'Tempelkan kode akses rahasia di sini'}">
+    <input class="admin-input-panjang" id="afSprintToken" type="password" autocomplete="off" placeholder="${tk.terpasang ? 'Kosongkan bila tidak diganti' : 'Tempelkan kode akses rahasia di sini'}">
     <p class="hint">Kode akses harus sama dengan layanan pendukung dan tidak ditampilkan secara utuh. Jaga cadangan data sebagaimana menjaga kata sandi.</p>
     <div class="btn-row">
       <button class="primary" onclick="afSimpanSprint()">Simpan Pengaturan Konsep Surat Perintah</button>
@@ -8502,12 +8502,12 @@ async function afMuatEmail() {
     <div class="btn-row">${em.aktif ? '<span class="badge">Email aktif</span>' : '<span class="badge warn">Belum aktif</span>'}</div></div>
     <div class="admin-grup-label">Status</div>
     <dl class="kv">
-      <dt>API key</dt><dd>${tk.terpasang ? `Terpasang <b>${esc(tk.tersamar || '••••')}</b>` : 'Belum diisi'}${em.diubah_oleh ? ` — terakhir diubah ${esc(em.diubah_oleh)}${em.diubah_pada ? ', ' + fmtTgl(em.diubah_pada) : ''}` : ''}</dd>
+      <dt>API key</dt><dd class="admin-nilai-panjang">${tk.terpasang ? `Terpasang <b>${esc(tk.tersamar || '••••')}</b>` : 'Belum diisi'}${em.diubah_oleh ? ` — terakhir diubah ${esc(em.diubah_oleh)}${em.diubah_pada ? ', ' + fmtTgl(em.diubah_pada) : ''}` : ''}</dd>
       <dt>Pengirim</dt><dd>${esc(em.nama_pengirim || '')} &lt;${esc(em.pengirim || '')}&gt;</dd>
     </dl>
     <div class="admin-grup-label">Isian, saklar &amp; simpan</div>
     <label>API key Resend</label>
-    <input id="afEmailKey" type="password" autocomplete="off" placeholder="${tk.terpasang ? 'Kosongkan bila tidak diganti' : 'Tempel API key Resend di sini'}">
+    <input class="admin-input-panjang" id="afEmailKey" type="password" autocomplete="off" placeholder="${tk.terpasang ? 'Kosongkan bila tidak diganti' : 'Tempel API key Resend di sini'}">
     <label>Alamat pengirim</label>
     <input id="afEmailPengirim" type="email" placeholder="monalisa@elbar.my.id" value="${esc(em.pengirim || '')}">
     <label>Nama pengirim</label>
@@ -13696,6 +13696,42 @@ function mulaiCarouselLoginV320() {
       return (u.protocol === 'http:' || u.protocol === 'https:') ? u.href : null;
     } catch (e) { return null; }
   };
+  // v3.32 — preview Instagram FULL di belakang teks
+  // (Fayhsa 24 Des 2026 01:39 WIB): gambar utuh tidak
+  // terpotong potret maupun lanskap, gradasi transparan
+  // navy di atasnya, layout/ukuran kartu menyesuaikan
+  // orientasi gambar dan teks selalu lapisan teratas.
+  const aturOrientasiPreviewV332 = (slide, img) => {
+    try {
+      const w = img.naturalWidth || 0, h = img.naturalHeight || 0;
+      if (!w || !h) return;
+      const rasio = w / h;
+      const orientasi = rasio < 0.92 ? 'potret'
+        : (rasio > 1.08 ? 'lanskap' : 'kotak');
+      const kartu = slide.querySelector('.carousel-preview-v324');
+      if (!kartu) return;
+      kartu.dataset.orientasi = orientasi;
+      slide.dataset.orientasi = orientasi;
+      kartu.style.setProperty('--rasio-gambar', rasio.toFixed(4));
+      // Tinggi kartu menyesuaikan rasio: lanskap melebar
+      // selebar kartu, potret lebih tinggi gambar utuh
+      // mentok kanan; dibatasi wajar supaya login tidak
+      // memanjang dan teks/dot tidak tertutup.
+      const lebar = kartu.clientWidth
+        || (kartu.parentElement && kartu.parentElement.clientWidth) || 0;
+      if (lebar > 0) {
+        const hp = lebar <= 560;
+        const maks = hp ? 264 : 312;
+        const min = orientasi === 'potret' ? (hp ? 224 : 248)
+          : (hp ? 168 : 184);
+        const ideal = lebar / rasio;
+        const tinggi = Math.round(Math.max(min, Math.min(maks, ideal)));
+        kartu.style.height = tinggi + 'px';
+        kartu.style.setProperty('--lebar-gambar',
+          Math.round(Math.min(lebar, tinggi * rasio)) + 'px');
+      }
+    } catch (e) { /* ukuran bawaan CSS tetap berlaku */ }
+  };
   function bangunCarouselV320(wadah, berita) {
     const isi = wadah.querySelector('.carousel-isi-v320');
     const titikWadah = wadah.querySelector('[data-carousel-titik]');
@@ -13737,8 +13773,15 @@ function mulaiCarouselLoginV320() {
           + '</span></a>';
         const img = slide.querySelector('.carousel-gambar-v324');
         const latar = slide.querySelector('.carousel-latar-v329');
+        img.addEventListener('load', () => {
+          aturOrientasiPreviewV332(slide, img);
+          try { sesuaikanTinggiCarouselV332(); } catch (e) {}
+        });
         img.src = gambar;
         if (latar) latar.src = gambar;
+        if (img.complete && img.naturalWidth) {
+          aturOrientasiPreviewV332(slide, img);
+        }
         img.addEventListener('error', () => {
           if (!img.dataset.cadangan) {
             img.dataset.cadangan = '1'; img.src = 'gedung-login.jpg';
@@ -13785,12 +13828,30 @@ function mulaiCarouselLoginV320() {
     titikWadah.hidden = false;
     const titikSemua = [...titikWadah.querySelectorAll('button')];
     let indeks = 0;
+    // v3.32 — tinggi area carousel mengikuti slide aktif
+    // dengan transisi halus (CSS), tidak melompat kasar
+    // antara kutipan, slide Instagram potret/lanskap, dan
+    // berita; dot selalu di bawah area, tidak tertutup.
+    function sesuaikanTinggiCarouselV332() {
+      const aktifSlide = slides[indeks];
+      if (!aktifSlide) return;
+      const img = aktifSlide.querySelector('.carousel-gambar-v324');
+      if (img && img.naturalWidth) aturOrientasiPreviewV332(aktifSlide, img);
+      const tinggi = aktifSlide.offsetHeight;
+      if (tinggi > 0) isi.style.height = tinggi + 'px';
+    }
+    let ubahUkuranTimerV332 = null;
+    window.addEventListener('resize', () => {
+      if (ubahUkuranTimerV332) clearTimeout(ubahUkuranTimerV332);
+      ubahUkuranTimerV332 = setTimeout(sesuaikanTinggiCarouselV332, 120);
+    });
     let jedaTimer = null;
     let kursorDiAtas = false;
     function tampilSlideV320(i) {
       indeks = ((i % slides.length) + slides.length) % slides.length;
       slides.forEach((s, j) => s.classList.toggle('aktif', j === indeks));
       titikSemua.forEach((t, j) => t.classList.toggle('aktif', j === indeks));
+      sesuaikanTinggiCarouselV332();
     }
     function bolehBergantiV320() {
       const layar = wadah.closest('.auth-v8');
@@ -13819,6 +13880,7 @@ function mulaiCarouselLoginV320() {
     }, { passive: true });
     wadah.addEventListener('focusin', () => { kursorDiAtas = true; });
     wadah.addEventListener('focusout', () => { kursorDiAtas = false; });
+    sesuaikanTinggiCarouselV332();
     mulaiUlangJedaV320();
   }
   // Ambil daftar berita sesudah halaman tampil; kegagalan apa

@@ -32,7 +32,7 @@ for (const p of ['public/app.js', 'server.js', 'lib/ai-google-v312.js']) {
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.12 satu sumber',
-  app.includes("const APP_VERSION = 'v3.31';")
+  app.includes("const APP_VERSION = 'v3.32';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.12 sesudah v3.11 + aturan hidup pilihan penyedia',
   arsip.indexOf('## Definisi v3.12') > arsip.indexOf('## Definisi v3.11')

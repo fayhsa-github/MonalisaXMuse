@@ -4476,3 +4476,66 @@ html[data-tema="gelap"] .admin-panel .admin-kartu h3{color:var(--ink)}
   .admin-api-layout{display:block;max-width:none}
   .admin-panel[hidden]{display:block!important}
 }
+
+/* ---------- v3.32 — preview Instagram FULL di belakang teks
+   (Fayhsa 24 Des 2026 01:39 WIB: "preview gambar di belakang
+   teks dengan gradasi transparan bisa full gambarnya mau
+   portrait atau landscape. jadi full gambarnya tapi tetap
+   menyesuaikan layout dan ukuran ya jangan menutupi").
+   Gambar utuh tidak terpotong (contain) memenuhi kartu di
+   belakang teks; gradasi transparan navy di atas gambar,
+   kiri pekat untuk teks judul/caption/label memudar ke
+   kanan memperlihatkan gambar; teks lapisan teratas selalu
+   terbaca, dot carousel di bawah area tidak tertutup.
+   Orientasi dideteksi JS (data-orientasi + --rasio-gambar +
+   tinggi kartu menyesuaikan rasio, dibatasi wajar); CSS di
+   bawah adalah ukuran bawaan sebelum gambar termuat.
+   Latar buram hanya pengisi ruang kosong, lebih redup dari
+   gambar utama. Login + ganti password, desktop + HP. */
+.auth-v8 .carousel-isi-v320{transition:height .65s ease}
+.auth-v8 .carousel-slide-v320{align-self:start;width:100%}
+.auth-v8 .carousel-titik-v320{position:relative;z-index:4}
+.auth-v8 .carousel-preview-v324{isolation:isolate;width:100%;height:clamp(184px,32vw,240px);min-height:0}
+.auth-v8 .carousel-preview-v324[data-orientasi="potret"]{height:clamp(248px,44vw,312px)}
+.auth-v8 .carousel-preview-v324[data-orientasi="kotak"]{height:clamp(216px,38vw,272px)}
+.auth-v8 .carousel-preview-v324[data-orientasi="lanskap"]{height:clamp(184px,32vw,260px)}
+.auth-v8 .carousel-latar-v329{z-index:0;opacity:.5}
+.auth-v8 .carousel-gambar-v324{inset:0;left:0;right:0;top:0;bottom:0;width:100%;height:100%;max-width:100%;object-fit:contain;object-position:center;z-index:1}
+.auth-v8 .carousel-preview-v324[data-orientasi="potret"] .carousel-gambar-v324{object-position:right center}
+.auth-v8 .carousel-preview-v324[data-orientasi="lanskap"] .carousel-gambar-v324{object-position:center}
+.auth-v8 .carousel-preview-v324[data-orientasi="kotak"] .carousel-gambar-v324{object-position:right center}
+.auth-v8 .carousel-gradasi-v324{z-index:2;background:linear-gradient(90deg,rgba(15,35,71,.96) 0%,rgba(22,48,92,.84) 42%,rgba(22,48,92,.38) 70%,rgba(22,48,92,.06) 100%),linear-gradient(0deg,rgba(15,35,71,.72) 0%,rgba(15,35,71,0) 58%)}
+.auth-v8 .carousel-preview-v324[data-orientasi="lanskap"] .carousel-gradasi-v324{background:linear-gradient(90deg,rgba(15,35,71,.94) 0%,rgba(22,48,92,.74) 48%,rgba(22,48,92,.22) 78%,rgba(22,48,92,.04) 100%),linear-gradient(0deg,rgba(15,35,71,.8) 0%,rgba(15,35,71,0) 62%)}
+.auth-v8 .carousel-teks-v324{z-index:3;max-width:min(64%,560px);text-shadow:0 2px 14px rgba(4,10,24,.9)}
+.auth-v8 .carousel-preview-v324[data-orientasi="potret"] .carousel-teks-v324{max-width:min(58%,520px)}
+.auth-v8 .carousel-preview-v324[data-orientasi="lanskap"] .carousel-teks-v324{max-width:min(74%,600px)}
+@media(max-width:860px){
+  .auth-v8 .carousel-preview-v324{height:clamp(168px,52vw,216px)}
+  .auth-v8 .carousel-preview-v324[data-orientasi="potret"]{height:clamp(224px,72vw,264px)}
+  .auth-v8 .carousel-preview-v324[data-orientasi="kotak"]{height:clamp(196px,62vw,240px)}
+  .auth-v8 .carousel-preview-v324[data-orientasi="lanskap"]{height:clamp(168px,52vw,228px)}
+  .auth-v8 .carousel-teks-v324{max-width:78%}
+  .auth-v8 .carousel-preview-v324[data-orientasi="potret"] .carousel-teks-v324{max-width:66%}
+  .auth-v8 .carousel-preview-v324[data-orientasi="lanskap"] .carousel-teks-v324{max-width:88%}
+  .auth-v8 .carousel-gradasi-v324{background:linear-gradient(90deg,rgba(15,35,71,.96) 0%,rgba(22,48,92,.86) 52%,rgba(22,48,92,.4) 82%,rgba(22,48,92,.1) 100%),linear-gradient(0deg,rgba(15,35,71,.76) 0%,rgba(15,35,71,0) 60%)}
+}
+@media(prefers-reduced-motion:reduce){
+  .auth-v8 .carousel-isi-v320{transition:none}
+}
+
+/* v3.32 tambahan — alamat layanan + kode akses rahasia kartu
+   konsep Surat Perintah tidak melewati kotak kartu (Fayhsa
+   24 Des 2026 01:41 WIB, masih meluber di perangkatnya walau
+   v3.31): aturan khusus ber-spesifisitas tinggi di akhir,
+   nilai URL panjang dan baris status kode akses membungkus
+   di dalam kartu, input panjang selebar kartu. Disapu ke
+   field URL/kode/API key panjang lain di Admin API. */
+.admin-panel .admin-kartu-sprint{overflow:hidden;max-width:100%}
+.admin-panel .admin-kv-panjang{display:grid;grid-template-columns:minmax(120px,170px) minmax(0,1fr);width:100%;max-width:100%;box-sizing:border-box}
+.admin-panel .admin-kv-panjang dt,.admin-panel .admin-kv-panjang dd{min-width:0;max-width:100%}
+.admin-panel .admin-nilai-panjang{overflow-wrap:anywhere!important;word-break:break-word;white-space:normal}
+.admin-panel .admin-input-panjang{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;text-overflow:ellipsis}
+.admin-panel .admin-kartu .kv dd{overflow-wrap:anywhere;word-break:break-word}
+@media(max-width:860px){
+  .admin-panel .admin-kv-panjang{grid-template-columns:minmax(0,1fr)}
+}
