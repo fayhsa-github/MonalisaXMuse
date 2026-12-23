@@ -3519,3 +3519,88 @@ html[data-tema="gelap"] .bg-banding img{box-shadow:8px 12px 26px rgba(0,0,0,.55)
 @media print{
   .tab-panel-masuk{animation:none}
 }
+
+/* ============================================================
+   v3.07 — tab menu adaptif konsisten (Fayhsa 23 Des 2026
+   12:15 WIB, pola video "The menu that adapts": menu berubah
+   bentuk mengikuti ruang, rapi dan konsisten). Satu komponen
+   tab pill navy-emas untuk semua permukaan bertab di dalam
+   halaman — Profil Klien 360, Referensi, Sidang TPP, Anev,
+   Fungsi Tugas, dan modal-tab (Langkah Tugas, Asesmen,
+   detail Litmas, Penjamin, Identitas/Alamat) — BUKAN
+   mengganti sidebar utama, BUKAN tema warna-warni; identitas
+   navy-emas + gelap/terang per perangkat tetap, login tidak
+   disentuh. Desktop: tab penuh berlabel. HP: wadah gulir
+   mendatar snap tanpa tumpang tindih; Profil 360 menyusut
+   jadi ikon dan hanya label (+hitungan) tab aktif yang
+   terbaca, melebar halus saat aktif berpindah. Klik tab
+   tetap hanya mengganti panel (v3.06). Label tetap ada di
+   DOM + aria-label/title, jadi tanpa CSS pun isi tab tidak
+   hilang. */
+.tab-adaptif{display:flex;gap:6px;padding:6px;
+  background:var(--canvas-soft);border:1px solid var(--hairline);
+  border-radius:14px;overflow-x:auto;overflow-y:hidden;
+  -webkit-overflow-scrolling:touch;scrollbar-width:none;
+  scroll-snap-type:x proximity}
+.tab-adaptif::-webkit-scrollbar{display:none}
+.tabs.tab-adaptif{border-bottom:1px solid var(--hairline)}
+.tabs.tab-adaptif.tabs-wrap{flex-wrap:wrap;overflow-x:visible}
+.modal-tabs.tab-adaptif{flex-wrap:nowrap;border-radius:14px}
+.tab-adaptif button{flex:none;display:inline-flex;align-items:center;
+  justify-content:center;gap:8px;min-height:44px;padding:9px 15px;
+  margin:0;border:1px solid transparent;border-bottom:1px solid transparent;
+  border-radius:10px;background:transparent;color:var(--muted);
+  font-size:14px;font-weight:650;white-space:nowrap;cursor:pointer;
+  scroll-snap-align:start;
+  transition:background .22s ease,color .22s ease,box-shadow .22s ease,padding .22s ease}
+.modal-tabs.tab-adaptif button{flex:1 1 auto}
+.tab-adaptif button:hover{color:var(--navy-2);background:var(--card)}
+.tab-adaptif button.active{color:#fff;background:var(--navy);
+  border-color:var(--navy);box-shadow:inset 0 -3px 0 var(--gold),var(--shadow-sm)}
+.tab-adaptif button:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+.tab-adaptif .tab-label{display:inline-block}
+.tab-adaptif .tab-count{display:inline-flex;align-items:center;justify-content:center;
+  min-width:22px;height:22px;padding:0 6px;border-radius:999px;
+  background:var(--gold-soft);color:#713F12;font-size:11.5px;font-weight:800;opacity:1}
+.tab-adaptif button.active .tab-count{background:var(--gold);color:var(--navy)}
+/* Referensi: kelompok tab membungkus rapi di desktop, satu
+   gaya pill yang sama (bukan pill putih terpisah lagi). */
+.tabs.ref-tabs.tab-adaptif{gap:6px;padding:6px;margin-bottom:10px}
+.tabs.ref-tabs.tab-adaptif button{background:transparent;border-color:transparent;
+  color:var(--muted);border-radius:10px;padding:9px 13px;font-size:13.5px}
+.tabs.ref-tabs.tab-adaptif button:hover{background:var(--card);color:var(--navy-2)}
+.tabs.ref-tabs.tab-adaptif button.active{background:var(--navy);
+  border-color:var(--navy);color:#fff}
+/* Profil 360: label + hitungan bisa menyusut/melebar halus. */
+.p360-tab-label{display:inline-block;overflow:hidden;white-space:nowrap;
+  max-width:160px;opacity:1;
+  transition:max-width .25s ease,opacity .2s ease}
+.p360-tab-hitung{overflow:hidden;white-space:nowrap;
+  transition:max-width .25s ease,opacity .2s ease,padding .25s ease}
+html[data-tema="gelap"] .tab-adaptif button:hover{color:var(--gold-2)}
+html[data-tema="gelap"] .tab-adaptif button.active{background:#1E4A75;border-color:#1E4A75}
+html[data-tema="gelap"] .tab-adaptif .tab-count{background:#332B12;color:var(--gold-2)}
+html[data-tema="gelap"] .tab-adaptif button.active .tab-count{background:var(--gold);color:var(--navy)}
+/* HP: semua tab satu baris gulir snap, tombol mudah diketuk,
+   tidak sempit/tumpang tindih. Profil 360 ikon saja kecuali
+   tab aktif berlabel; langkah wizard label aktif saja. */
+@media(max-width:640px){
+  .tab-adaptif{padding:5px;border-radius:12px}
+  .tab-adaptif button{min-height:46px;padding:9px 13px;font-size:13.5px}
+  .modal-tabs.tab-adaptif button{flex:none}
+  .tabs.ref-tabs.tab-adaptif{flex-wrap:nowrap;overflow-x:auto}
+  .p360-tabs.tab-adaptif button{gap:0;padding:9px 12px;min-width:46px}
+  .p360-tabs.tab-adaptif button.active{gap:8px;padding:9px 14px}
+  .p360-tabs.tab-adaptif button:not(.active) .p360-tab-label{max-width:0;opacity:0}
+  .p360-tabs.tab-adaptif button:not(.active) .p360-tab-hitung{
+    max-width:0;min-width:0;padding:0;opacity:0}
+  .wizard-steps .wz-step:not(.current) .wz-label{display:none}
+  .wizard-steps .wz-step.current .wz-label{font-size:12.5px}
+  .wizard-steps .wz-dot{width:34px;height:34px}
+}
+@media(prefers-reduced-motion:reduce){
+  .tab-adaptif button,.p360-tab-label,.p360-tab-hitung{transition:none}
+}
+@media print{
+  .tab-adaptif{display:none!important}
+}

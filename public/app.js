@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.06';
+const APP_VERSION = 'v3.07';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -941,8 +941,8 @@ function modalTab(btn, id) {
   });
 }
 function modalTabsHTML(tabs, aktif) {
-  return `<div class="modal-tabs" role="tablist">${tabs.map(([id, label]) =>
-    `<button type="button" role="tab" aria-selected="${id === aktif}" class="${id === aktif ? 'active' : ''}" onclick="modalTab(this,'${id}')">${label}</button>`).join('')}</div>`;
+  return `<div class="modal-tabs tab-adaptif" role="tablist">${tabs.map(([id, label]) =>
+    `<button type="button" role="tab" aria-selected="${id === aktif}" aria-label="${label}" title="${label}" class="${id === aktif ? 'active' : ''}" onclick="modalTab(this,'${id}')"><span class="tab-label">${label}</span></button>`).join('')}</div>`;
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 function confirmModal(title, text, okLabel, onOk) {
@@ -5454,7 +5454,7 @@ function renderProfile() {
     </div>
   </div>
   <div class="card anim-in-2 p360-kartu-isi">
-    <div class="tabs noprint p360-tabs" role="tablist" aria-label="Profil Klien 360">${tabs.map(([t, l, ikon]) => `<button type="button" role="tab" aria-selected="${CUR_TAB === t}" class="${CUR_TAB === t ? 'active' : ''}" data-tab="${t}" onclick="setProfileTab('${t}')"><span class="p360-tab-ikon" aria-hidden="true">${ico(ikon, 16)}</span>${l}${hitungTab[t] !== undefined ? `<span class="p360-tab-hitung">${hitungTab[t]}</span>` : ''}</button>`).join('')}</div>
+    <div class="tabs noprint p360-tabs tab-adaptif" role="tablist" aria-label="Profil Klien 360">${tabs.map(([t, l, ikon]) => `<button type="button" role="tab" aria-selected="${CUR_TAB === t}" aria-label="${l}" title="${l}" class="${CUR_TAB === t ? 'active' : ''}" data-tab="${t}" onclick="setProfileTab('${t}')"><span class="p360-tab-ikon" aria-hidden="true">${ico(ikon, 16)}</span><span class="p360-tab-label">${l}</span>${hitungTab[t] !== undefined ? `<span class="p360-tab-hitung">${hitungTab[t]}</span>` : ''}</button>`).join('')}</div>
     <div id="tabBody" class="p360-isi">${tabBodyHTML(k, ks, ksPct)}</div>
   </div>
 `;
@@ -6792,8 +6792,8 @@ function refPanelHTML(key) {
   <div id="refBaruList-${key}">${skeletonSection('daftar')}</div></div>`;
 }
 function refBaruSectionsHTML() {
-  const tabBtn = key => `<button type="button" role="tab" aria-selected="${key === REF_TAB_AKTIF}" id="refTabBtn-${key}" class="${key === REF_TAB_AKTIF ? 'active' : ''}" onclick="showRefTab('${key}')">${REF_BARU_CFG[key].label} <span class="tab-count" id="refTabCount-${key}"></span></button>`;
-  const tabs = REF_GROUPS.map(g => `<div class="section-label ref-group-label">${g.label}</div><div class="tabs tabs-wrap ref-tabs" role="tablist" aria-label="${g.label}">${g.keys.map(tabBtn).join('')}</div>`).join('');
+  const tabBtn = key => `<button type="button" role="tab" aria-selected="${key === REF_TAB_AKTIF}" id="refTabBtn-${key}" class="${key === REF_TAB_AKTIF ? 'active' : ''}" onclick="showRefTab('${key}')"><span class="tab-label">${REF_BARU_CFG[key].label}</span> <span class="tab-count" id="refTabCount-${key}"></span></button>`;
+  const tabs = REF_GROUPS.map(g => `<div class="section-label ref-group-label">${g.label}</div><div class="tabs tabs-wrap ref-tabs tab-adaptif" role="tablist" aria-label="${g.label}">${g.keys.map(tabBtn).join('')}</div>`).join('');
   return tabs + `<div id="refPanelWrap">${refPanelHTML(REF_TAB_AKTIF)}</div>`;
 }
 async function cariRefBaru(key) {
@@ -8627,7 +8627,7 @@ async function renderFungsi(v) {
     <p class="muted" style="margin:0">Satu pegawai boleh memegang <b>lebih dari satu fungsi</b> — haknya digabung (union) dengan hak peran. Fungsi hanya <b>menambah</b> izin, tidak pernah mencabut. Perubahan berlaku <b>segera</b>.</p></div>
     <div class="btn-row"><button class="ghost" onclick="resetFungsiHak()">Kembalikan ke bawaan</button><button class="primary" onclick="simpanFungsiHak()">Simpan Perubahan</button></div></div>
   <p class="hint">Legenda: <b class="cb-lihat-txt">L</b> = Lihat • <b class="cb-buat-txt">S</b> = Submit • <b class="cb-ubah-txt">E</b> = Edit • <b class="cb-hapus-txt">H</b> = Hapus — <b>terkunci</b>: hapus hanya Kepala/Kasi/Admin TU (atur di matriks Hak Akses). Modul Manajemen User &amp; Hak Akses tidak bisa diberikan lewat fungsi.</p>
-  <div class="tabs" role="tablist">${d.fungsi.map(f => `<button type="button" role="tab" data-tab="${f.kode}" aria-selected="${f.kode === FUNGSI_PILIH}" class="${f.kode === FUNGSI_PILIH ? 'active' : ''}" onclick="pilihFungsi('${f.kode}')">${esc(f.nama)} ${f.otomatis ? '<span class="tab-count">• Otomatis</span>' : ''}</button>`).join('')}</div>
+  <div class="tabs tab-adaptif" role="tablist" aria-label="Fungsi Tugas">${d.fungsi.map(f => `<button type="button" role="tab" data-tab="${f.kode}" aria-selected="${f.kode === FUNGSI_PILIH}" class="${f.kode === FUNGSI_PILIH ? 'active' : ''}" onclick="pilihFungsi('${f.kode}')"><span class="tab-label">${esc(f.nama)}</span> ${f.otomatis ? '<span class="tab-count">• Otomatis</span>' : ''}</button>`).join('')}</div>
   <div id="fungsiPanel">${fungsiPanelHTML()}</div></div>`;
 }
 // v3.06 — panel matriks fungsi terpisah dari shell halaman:
@@ -9338,7 +9338,7 @@ async function renderSidang(v, tabDiminta, panelSaja) {
       ? 'Jadwal oleh Operator TPP; PK mendaftar Litmas lulus anev. Keputusan dicatat Operator per peserta.'
       : 'Kasus yang sudah <b>Layak Sidang</b> dan belum didaftarkan ke jadwal. Jadwal dibuat <b>Operator Sidang TPP</b>; PK mendaftarkan Litmas lulus anev caseload-nya ke jadwal pilihan.'}</p></div>
     ${adalahOperatorTppUI() ? '<button class="gold" onclick="openSidangModal()">+ Buat Jadwal Sidang TPP</button>' : ''}</div>
-    <div class="tabs noprint" role="tablist" aria-label="Sidang TPP" style="margin-top:12px">${bolehAntrean ? `<button type="button" role="tab" data-tab="antrean" aria-selected="${tab === 'antrean'}" class="${tab === 'antrean' ? 'active' : ''}" onclick="gantiTabSidang('antrean')">Antrean</button>` : ''}${bolehJadwal ? `<button type="button" role="tab" data-tab="jadwal" aria-selected="${tab === 'jadwal'}" class="${tab === 'jadwal' ? 'active' : ''}" onclick="gantiTabSidang('jadwal')">Jadwal &amp; Hasil</button>` : ''}</div>
+    <div class="tabs noprint tab-adaptif" role="tablist" aria-label="Sidang TPP" style="margin-top:12px">${bolehAntrean ? `<button type="button" role="tab" data-tab="antrean" aria-selected="${tab === 'antrean'}" class="${tab === 'antrean' ? 'active' : ''}" onclick="gantiTabSidang('antrean')"><span class="tab-label">Antrean</span></button>` : ''}${bolehJadwal ? `<button type="button" role="tab" data-tab="jadwal" aria-selected="${tab === 'jadwal'}" class="${tab === 'jadwal' ? 'active' : ''}" onclick="gantiTabSidang('jadwal')"><span class="tab-label">Jadwal &amp; Hasil</span></button>` : ''}</div>
     <div id="sidangTabIsi">${skeletonSection('tabel')}</div>
   </div>`;
   const isi = (v.querySelector && v.querySelector('#sidangTabIsi')) || document.getElementById('sidangTabIsi');
@@ -13577,7 +13577,7 @@ async function renderAnev(v) {
     <div class="card-head"><div><h2>Anev — Pemeriksaan Litmas</h2>
     <p class="muted" style="margin:0">${pool ? 'Anda pemeriksa anev — putusan mutlak pemeriksa.' : ME.peran === 'PK' ? 'Pilih pemeriksa Ahli Muda/Madya; revisi ke pemeriksa yang sama.' : 'Pantau progres anev (baca saja).'} ${modeSimulasi() ? 'Mode Simulasi: semua tahun.' : 'Episode tugas aktif semua tahun wajib anev; historis pasif dianggap lulus.'}</p></div>
     <div class="btn-row"><button class="ghost" onclick="cetakDariElemen('anevPrint', 'Antrean Anev')">🖨 Cetak</button><button class="ghost" onclick="show('anev')">↻ Muat ulang</button></div></div>
-    <div class="tabs noprint" role="tablist" style="margin-top:12px">${tabs.map(([t, l]) => `<button type="button" role="tab" class="${ANEV.tab === t ? 'active' : ''}" data-tab="${t}" aria-selected="${ANEV.tab === t}" onclick="gantiTabAnev('${t}')">${l} <span class="tab-count">(${t === 'riwayat' ? (d.riwayat || []).length : (d.hitungan || {})[t] || 0})</span></button>`).join('')}</div>
+    <div class="tabs noprint tab-adaptif" role="tablist" aria-label="Anev" style="margin-top:12px">${tabs.map(([t, l]) => `<button type="button" role="tab" class="${ANEV.tab === t ? 'active' : ''}" data-tab="${t}" aria-selected="${ANEV.tab === t}" onclick="gantiTabAnev('${t}')"><span class="tab-label">${l}</span> <span class="tab-count">(${t === 'riwayat' ? (d.riwayat || []).length : (d.hitungan || {})[t] || 0})</span></button>`).join('')}</div>
     <div class="toolbar">
       <div class="search"><input id="anevQ" placeholder="Cari nama klien / no registrasi / no permintaan / penulis…" value="${esc(ANEV.q)}" oninput="ANEV.q=this.value; debounced('anev', loadAnevList)"></div>
       <select onchange="ANEV.status=this.value; loadAnevList()"><option value="">Semua status anev</option>${[['MENUNGGU_PEMERIKSA', 'Menunggu pemeriksa'], ['MENUNGGU_DITERIMA', 'Menunggu diterima'], ['DIPERIKSA', 'Diperiksa'], ['PERLU_PERBAIKAN', 'Perlu Perbaikan Litmas'], ['LOLOS', 'Layak Sidang']].map(([val, lab]) => `<option value="${val}" ${ANEV.status === val ? 'selected' : ''}>${lab}</option>`).join('')}</select>

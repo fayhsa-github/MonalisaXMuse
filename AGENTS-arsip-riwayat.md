@@ -9698,3 +9698,33 @@ Referensi/modal-tab/kartu tahap Registrasi yang sudah
 panel-saja dipertahankan + aria-selected tab aktif jelas.
 Skeleton hanya di panel yang berubah. Tanpa perubahan
 aturan bisnis/role/alur/data.
+
+## Definisi v3.07
+
+Tab menu adaptif konsisten (Fayhsa 23 Des 2026 12:13 WIB
+"Dipake buat tab menu aja bisa diprofil klien atau
+referensi ya atau yang lain yang bisa di gunakan adaptif
+menunya rapi dan konsisten", disetujui "Oke" 12:15 WIB,
+dari video Spencer "The menu that adapts" — menu
+navigasi berubah bentuk sidebar penuh/rel ikon/dock +
+10 tema batu permata; yang diambil hanya pola adaptif
+dan kerapian/konsistensinya, bukan tema warna dan bukan
+mengganti sidebar utama). Satu komponen .tab-adaptif
+pill navy-emas di akhir style.css menyapu semua
+permukaan bertab: Profil Klien 360 (tujuh tab berikon +
+hitungan; desktop penuh berlabel, HP ikon saja dan
+hanya label + hitungan tab aktif terbaca melebar halus),
+Referensi (tab kelompok data satu gaya sama, membungkus
+desktop/gulir HP), Sidang TPP Antrean | Jadwal & Hasil,
+Anev, Fungsi Tugas, modal-tab Langkah Tugas/Asesmen/
+detail Litmas/Penjamin/Identitas-Alamat (HP gulir snap,
+tombol tidak sempit/tumpang tindih), langkah Wizard
+Registrasi label aktif saja di HP. Label tab dibungkus
+span .tab-label/.p360-tab-label + aria-label/title,
+tetap di DOM sehingga tanpa CSS isi tidak hilang.
+Transisi background/warna/padding/label halus,
+prefers-reduced-motion mematikan, gelap/terang token
+tema, cetak tanpa wadah tab, klik tab tetap hanya
+mengganti panel (v3.06) dan jarak field rata tetap.
+Fungsi, hak akses, isi tiap tab, sidebar, dan login
+tidak berubah.
