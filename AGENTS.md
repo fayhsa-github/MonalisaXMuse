@@ -1840,6 +1840,16 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   dipanaskan saat server start, watchdog berkala +
   proses mati dinyalakan lagi otomatis, satu proses per
   instance port masing-masing (RAM menetap di PC).
+- **Admin API submenu judul + ikon saja (v3.43, Fayhsa
+  24 Des 2026 03:14 WIB screenshot desktop chip info tab
+  berantakan terpotong kanan)**: tab submenu Admin API
+  desktop + HP hanya judul + ikon, tanpa chip/info
+  tambahan di tab (ringkasan status tetap di panel isi
+  bawah); transisi tab adaptif seperti HP — aktif
+  melebar halus pastel navy-emas ikon+label, tidak aktif
+  ringkas (HP ikon saja), semua submenu muat tanpa
+  terpotong, klik hanya panel berganti tanpa refresh,
+  pilihan diingat, isi kartu section tidak berubah.
 - **Mona nama klien disebut langsung dijawab (v3.42,
   Fayhsa 24 Des 2026 02:54 WIB)**: pertanyaan menyebut
   nama klien (termasuk bin/binti, "si X", "kamu tau X

@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.42';
+const APP_VERSION = 'v3.43';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -8057,12 +8057,11 @@ const ADMIN_SUBMENU_DEF = [
 function afChipRingkas(label, nilai, aktif) {
   return `<span class="admin-ringkas-chip${aktif ? ' aktif' : ''}"><b>${esc(label)}</b> ${esc(nilai)}</span>`;
 }
-const AF_NAV_RINGKAS = { afRingkasKomunikasi: 'komunikasi', afRingkasDokumen: 'dokumen', afRingkasAi: 'ai', afRingkasLogin: 'tampilan-login', afRingkasCatatan: 'catatan-riwayat' };
+// v3.43 — ringkasan status hanya di panel isi, tidak di tab
+// submenu (Fayhsa: judul + ikon saja di tab).
 function afTulisRingkas(id, isi) {
   const el = document.getElementById(id);
   if (el) el.innerHTML = isi;
-  const nav = document.getElementById('afNavRingkas-' + (AF_NAV_RINGKAS[id] || ''));
-  if (nav) nav.innerHTML = isi;
 }
 function gantiSubmenuAdmin(id, btn) {
   ADMIN_SUBMENU = id;
@@ -8169,7 +8168,7 @@ async function renderAdminFonnte(v) {
       <div class="meta">${esc(a.user_nama || '—')} • ${fmtTgl(a.created_at)}${a.created_at ? ' ' + esc(String(a.created_at).slice(11, 16)) : ''}</div></div></div>`).join('')
       : '<p class="muted">Belum ada perubahan token tercatat.</p>'}
   </div>`;
-  const daftarSubmenu = `<nav class="admin-submenu-daftar" aria-label="Submenu Admin API">${submenuTampil.map(([id, label, ikon]) => `<button type="button" data-admin-submenu="${id}"${ADMIN_SUBMENU === id ? ' aria-current="page"' : ''} aria-label="${label}" title="${label}" class="admin-submenu-item${ADMIN_SUBMENU === id ? ' active' : ''}" onclick="gantiSubmenuAdmin('${id}', this)"><span class="admin-submenu-ikon" aria-hidden="true">${ico(ikon, 18)}</span><span class="admin-submenu-teks"><span class="admin-submenu-label">${label}</span><span class="admin-submenu-ringkas" id="afNavRingkas-${id}"></span></span></button>`).join('')}</nav>`;
+  const daftarSubmenu = `<nav class="admin-submenu-daftar" aria-label="Submenu Admin API">${submenuTampil.map(([id, label, ikon]) => `<button type="button" data-admin-submenu="${id}"${ADMIN_SUBMENU === id ? ' aria-current="page"' : ''} aria-label="${label}" title="${label}" class="admin-submenu-item${ADMIN_SUBMENU === id ? ' active' : ''}" onclick="gantiSubmenuAdmin('${id}', this)"><span class="admin-submenu-ikon" aria-hidden="true">${ico(ikon, 18)}</span><span class="admin-submenu-label">${label}</span></button>`).join('')}</nav>`;
   v.innerHTML = `<div class="admin-api-layout">${daftarSubmenu}<div class="admin-api-isi">`
     + panelAdmin('komunikasi', 'afRingkasKomunikasi',
       AF_RINGKAS_WA + (kelola ? afChipRingkas('Email', 'memuat status…', false) : ''),

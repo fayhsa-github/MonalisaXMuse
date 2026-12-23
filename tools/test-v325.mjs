@@ -27,7 +27,7 @@ console.log('== Sintaks + versi + definisi ==');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' }); cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
 cek('APP_VERSION v3.25 satu sumber',
-  app.includes("const APP_VERSION = 'v3.42';")
+  app.includes("const APP_VERSION = 'v3.43';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.25 sesudah v3.24 + aturan hidup submenu Admin',
   arsip.indexOf('## Definisi v3.25') > arsip.indexOf('## Definisi v3.24')
@@ -47,7 +47,7 @@ cek('lima submenu urut Komunikasi/Dokumen/AI/Tampilan Login/Catatan & Riwayat be
 cek('submenu beneran v3.31 bukan tab (daftar vertikal + ringkasan)',
   app.includes('class="admin-submenu-daftar" aria-label="Submenu Admin API"')
   && app.includes('data-admin-submenu="${id}"')
-  && app.includes('admin-submenu-ringkas')
+  && !app.includes('admin-submenu-ringkas')
   && !app.includes('tab-adaptif admin-submenu')
   && css.includes('.admin-submenu-daftar{position:sticky')
   && css.includes('.admin-panel[hidden]{display:none!important}'));
@@ -226,7 +226,7 @@ try {
   const rApp = await fetch(sv.base + '/app.js', { headers: H(admin) });
   const teksApp = await rApp.text();
   cek('app.js terlayani v3.25 + submenu Admin lima panel',
-    teksApp.includes("const APP_VERSION = 'v3.42';")
+    teksApp.includes("const APP_VERSION = 'v3.43';")
     && teksApp.includes('ADMIN_SUBMENU_DEF')
     && teksApp.includes('gantiSubmenuAdmin')
     && teksApp.includes('afRingkasKomunikasi'));

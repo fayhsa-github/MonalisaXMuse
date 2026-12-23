@@ -4683,3 +4683,32 @@ html[data-tema="gelap"] .mona-ke-jawaban-baru{color:var(--gold-cerah)}
 @media(prefers-reduced-motion:reduce){
   .mona-balon-baru .mona-balon,.mona-ke-jawaban-baru{animation:none}
 }
+
+/* ---------- v3.43 — submenu Admin API judul + ikon saja
+   (Fayhsa 24 Des 2026 03:14 WIB screenshot desktop chip
+   info tab berantakan terpotong kanan: "gak usah ada
+   tambahan info di tab, judulnya aja ama ikon dan
+   transisi yang seperti di hp"). Tab adaptif pastel
+   navy-emas seperti HP: aktif melebar halus ikon+label,
+   tidak aktif ringkas; semua submenu muat tanpa
+   terpotong. Isi kartu section di bawah tidak berubah. */
+.admin-submenu-daftar{flex-wrap:nowrap;overflow:hidden;gap:6px;padding:6px;border-radius:16px;background:var(--pastel,#e9f1fc);border:1px solid var(--pastel-2,#d7e6f9)}
+.admin-submenu-item{flex:1 1 0;min-width:0;align-items:center;justify-content:center;gap:8px;padding:9px 12px;border-radius:12px;color:var(--muted,#5d6f8a);white-space:nowrap;transition:flex-grow .38s cubic-bezier(.22,1,.36,1),background .38s cubic-bezier(.22,1,.36,1),color .38s cubic-bezier(.22,1,.36,1),box-shadow .38s cubic-bezier(.22,1,.36,1),padding .38s cubic-bezier(.22,1,.36,1),gap .38s cubic-bezier(.22,1,.36,1)}
+.admin-submenu-item:hover{background:var(--surface,#fff);color:var(--navy,#16305c)}
+.admin-submenu-item.active{flex-grow:1.35;background:linear-gradient(180deg,var(--surface,#fff),var(--pastel-2,#d7e6f9));color:var(--navy,#16305c);border-color:var(--pastel-2,#d7e6f9);box-shadow:inset 0 -3px 0 var(--gold,#c9a227),0 4px 14px rgba(15,35,71,.10)}
+.admin-submenu-ikon{width:auto;height:auto;background:transparent;border-radius:0;transition:transform .38s cubic-bezier(.22,1,.36,1),color .38s ease}
+.admin-submenu-item.active .admin-submenu-ikon{background:transparent;color:var(--navy,#16305c);transform:scale(1.12)}
+.admin-submenu-label{display:inline-block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:220px;opacity:1;font-weight:700;font-size:14px;transition:max-width .38s cubic-bezier(.22,1,.36,1),opacity .3s ease}
+@media(max-width:860px){
+  .admin-submenu-daftar{overflow:hidden}
+  .admin-submenu-item{flex:1 1 0;gap:0;padding:10px 8px;min-height:46px}
+  .admin-submenu-item.active{flex-grow:2.2;gap:8px;padding:10px 14px}
+  .admin-submenu-item:not(.active) .admin-submenu-label{max-width:0;opacity:0}
+  .admin-submenu-item.active .admin-submenu-label{max-width:180px;opacity:1}
+}
+@media(prefers-reduced-motion:reduce){
+  .admin-submenu-item,.admin-submenu-label,.admin-submenu-ikon{transition:none}
+}
+@media print{
+  .admin-submenu-daftar{display:none!important}
+}

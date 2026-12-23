@@ -10991,3 +10991,31 @@ contoh di arahan, BUKAN latih ulang model — model lokal
 tetap Qwen3-8B yang sama, fakta tetap dari server.
 Test tools/test-v342.mjs (nama karangan ber-bin/binti).
 APP_VERSION v3.42.
+
+## Definisi v3.43 — submenu Admin API judul + ikon saja
+
+Fayhsa 24 Des 2026 03:14 WIB screenshot Admin API
+desktop: kartu submenu Komunikasi/Dokumen/AI/Tampilan
+Login/Catatan berisi chip info berantakan terpotong
+kanan. Kata Fayhsa: "jelek bener nih menunya gak usah
+ada tambahan info di tab, judulnya aja ama ikon dan
+transisi yang seperti di hp".
+
+Submenu Admin API desktop + HP hanya judul + ikon,
+tanpa chip/ringkasan info di tab (markup
+admin-submenu-ringkas/afNavRingkas dibuang;
+afTulisRingkas hanya mengisi ringkasan status di panel
+isi bawah, isi kartu section tidak berubah). Transisi
+tab adaptif seperti HP pastel navy-emas: aktif melebar
+halus (flex-grow + label max-width/opacity, ikon
+membesar, garis emas bawah), tidak aktif ringkas —
+desktop semua ikon+label muat satu baris tanpa
+terpotong (item fleksibel min-width 0, label elipsis
+bila sempit), HP/tablet sempit tidak aktif ikon saja
+dan label aktif melebar. Klik hanya panel berganti
+tanpa refresh, panel lain tetap di DOM, pilihan
+diingat localStorage, Kepala tetap tanpa
+AI/Tampilan Login, reduced-motion tanpa transisi,
+cetak submenu sembunyi. Sapu pola sama: chip info tab
+hanya ada di Admin API.
+Test tools/test-v343.mjs. APP_VERSION v3.43.

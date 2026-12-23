@@ -33,7 +33,7 @@ for (const p of ['public/app.js', 'server.js', 'lib/slide-login-v322.js']) {
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.22 satu sumber',
-  app.includes("const APP_VERSION = 'v3.42';")
+  app.includes("const APP_VERSION = 'v3.43';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.22 sesudah v3.21 + aturan hidup slide manual',
   arsip.indexOf('## Definisi v3.22') > arsip.indexOf('## Definisi v3.21')

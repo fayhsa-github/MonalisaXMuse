@@ -16,7 +16,7 @@ const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' }); cek('node --check app.js', true); }
 catch { cek('node --check app.js', false); }
 cek('APP_VERSION v3.41 satu sumber',
-  app.includes("const APP_VERSION = 'v3.42';")
+  app.includes("const APP_VERSION = 'v3.43';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.41 sesudah v3.40 + aturan hidup',
   arsip.indexOf('## Definisi v3.41') > arsip.indexOf('## Definisi v3.40')

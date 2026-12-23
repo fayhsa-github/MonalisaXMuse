@@ -9,7 +9,7 @@ const arsip = fs.readFileSync(new URL('../AGENTS-arsip-riwayat.md', import.meta.
 let lulus = 0, gagal = 0;
 const cek = (nama, ok) => { ok ? lulus++ : gagal++; console.log((ok ? '  OK  ' : 'GAGAL ') + nama); };
 
-cek('APP_VERSION v3.31', app.includes("const APP_VERSION = 'v3.42';"));
+cek('APP_VERSION v3.31', app.includes("const APP_VERSION = 'v3.43';"));
 cek('definisi v3.31 sesudah v3.30 + aturan hidup',
   arsip.indexOf('## Definisi v3.31') > arsip.indexOf('## Definisi v3.30')
   && agents.includes('v3.31'));
@@ -18,8 +18,8 @@ console.log('== Submenu beneran, bukan tab ==');
 cek('daftar submenu vertikal berikon+ringkasan, tanpa tab adaptif/role tab',
   app.includes('class="admin-submenu-daftar" aria-label="Submenu Admin API"')
   && app.includes('class="admin-submenu-item')
-  && app.includes('admin-submenu-ikon') && app.includes('admin-submenu-ringkas')
-  && app.includes('id="afNavRingkas-${id}"')
+  && app.includes('admin-submenu-ikon') && app.includes('admin-submenu-label')
+  && !app.includes('afNavRingkas')
   && !app.includes('tab-adaptif admin-submenu')
   && !/data-admin-submenu[\s\S]{0,200}role="tab"/.test(app));
 cek('layout kiri-kanan desktop, baris atas HP',
@@ -32,7 +32,7 @@ cek('klik hanya isi itu, draft tetap di DOM, pilihan diingat',
   && app.includes('pnl.hidden = !tampil')
   && app.includes("b.setAttribute('aria-current', 'page')"));
 cek('ringkasan nav diisi pemuat yang sama',
-  app.includes('AF_NAV_RINGKAS') && app.includes("document.getElementById('afNavRingkas-'"));
+  !app.includes('AF_NAV_RINGKAS') && app.includes('function afTulisRingkas'));
 cek('Kepala tetap tanpa AI/Tampilan Login',
   app.includes("kelola || !['ai', 'tampilan-login'].includes(id)"));
 

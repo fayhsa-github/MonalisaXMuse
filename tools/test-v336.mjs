@@ -13,7 +13,7 @@ const cek = (nama, ok) => {
 const blok = css.slice(css.indexOf('/* ---------- v3.36'));
 
 console.log('== Versi + definisi ==');
-cek('APP_VERSION v3.38', app.includes("const APP_VERSION = 'v3.42';"));
+cek('APP_VERSION v3.38', app.includes("const APP_VERSION = 'v3.43';"));
 cek('AGENTS + arsip memuat v3.38',
   agents.includes('v3.38') && arsip.includes('## Definisi v3.38'));
 
@@ -50,7 +50,7 @@ console.log('== HP tidak diubah ==');
 cek('HP baris gulir + ringkasan tersembunyi seperti semula',
   blok.includes('@media(max-width:860px)')
   && blok.includes('.admin-submenu-daftar{flex-wrap:nowrap;overflow-x:auto}')
-  && blok.includes('.admin-submenu-ringkas{display:none}'));
+  && css.includes('.admin-submenu-item:not(.active) .admin-submenu-label{max-width:0;opacity:0}'));
 
 console.log('== Pilihan/draft/hak tetap ==');
 cek('pilihan submenu diingat + panel tetap di DOM',
