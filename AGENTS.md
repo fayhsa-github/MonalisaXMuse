@@ -1912,6 +1912,38 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   (12 pesan terakhir) tanpa menyimpannya, hak akses data
   tetap disaring server. Sapaan dengan riwayat ada
   melanjutkan obrolan, tidak mengulang dari nol.
+- **Mona hari libur + penjamin klien (v3.46, Fayhsa
+  24 Des 2026 03:34 WIB lingkup libur, 03:35-03:36 WIB
+  penjamin "Pake dong")**: Mona menjawab hari ini/besok/
+  tanggal disebut libur atau hari kerja (jenis + keterangan
+  persis kalender), libur/cuti bersama terdekat berikutnya,
+  daftar libur/cuti bersama bulan/tahun disebut (tabel
+  Tanggal/Hari/Jenis/Keterangan), dan hari kerja berikutnya
+  — dari kalender SKB 2026-2027 satu sumber existing yang
+  sama dengan hitungan tenggat/wajib lapor/H-7 (Sabtu/
+  Minggu + libur nasional + cuti bersama = non-kerja,
+  tanpa tabel kedua). Tahun di luar tabel dijawab jujur
+  belum tercatat (Sabtu/Minggu tetap dijawab), tanggal
+  Idul Fitri/Idul Adha/awal Ramadan ber-catatan bisa
+  bergeser sidang isbat. Tombol cepat "Libur terdekat"
+  format data server; pertanyaan bebas AI lokal + penenang
+  + verifikasi anti-karangan; lanjutan konteks ("yang
+  Januari?") nyambung. "Cuti bersyarat" klien bukan cuti
+  bersama, "wajib lapor besok siapa" tetap wajib lapor.
+  Penjamin klien disebut namanya ("penjamin si X siapa",
+  alamat/nomor HP penjamin X, lanjutan "penjaminnya
+  siapa?"/"alamatnya?") dijawab penjamin AKTIF klien itu
+  (nama + hubungan + alamat tercatat + nomor HP, tabel
+  detail server) hanya dalam hak akses penanya yang sama
+  dengan klien spesifik (PK caseload sendiri); ambigu =
+  pilihan + nomor registrasi tanpa alamat/nomor, di luar
+  hak akses jujur tidak ditemukan tanpa membocorkan,
+  penjamin kosong/field kosong jujur belum tercatat +
+  arahan Profil Klien/Wizard Registrasi. Panduan umum
+  penjamin tetap pertanyaan cara tanpa nama. Jawaban
+  penjamin beralamat/nomor HP TIDAK disimpan riwayat
+  browser (placeholder saja), tidak masuk database/audit/
+  ai_log isi chat, tidak ke Google (Mona tetap lokal).
 - **Notifikasi + bunyi Mona (v3.41, Fayhsa 24 Des 2026
   02:47 WIB)**: jawaban Mona masuk = badge angka di
   launcher/minibar bila panel tertutup/minimize, balon

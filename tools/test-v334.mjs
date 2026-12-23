@@ -15,7 +15,7 @@ const blok = css.slice(css.indexOf('/* ---------- v3.34'));
 const hitung = (s, re) => (s.match(re) || []).length;
 
 console.log('== Versi + definisi ==');
-cek('APP_VERSION v3.38', app.includes("const APP_VERSION = 'v3.45';"));
+cek('APP_VERSION v3.38', app.includes("const APP_VERSION = 'v3.46';"));
 cek('AGENTS + arsip memuat v3.34',
   agents.includes('v3.34') && arsip.includes('## Definisi v3.34'));
 

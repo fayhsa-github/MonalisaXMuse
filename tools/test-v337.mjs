@@ -17,7 +17,7 @@ const cek = (nama, ok) => {
 };
 
 console.log('== Versi + definisi ==');
-cek('APP_VERSION v3.38', app.includes("const APP_VERSION = 'v3.45';"));
+cek('APP_VERSION v3.38', app.includes("const APP_VERSION = 'v3.46';"));
 cek('AGENTS + arsip memuat v3.38',
   agents.includes('v3.38') && arsip.includes('## Definisi v3.38'));
 

@@ -26,7 +26,7 @@ console.log('== Sintaks + versi + definisi ==');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' }); cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
 cek('APP_VERSION v3.13 satu sumber',
-  app.includes("const APP_VERSION = 'v3.45';")
+  app.includes("const APP_VERSION = 'v3.46';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.13 sesudah v3.12 + aturan hidup section Admin',
   arsip.indexOf('## Definisi v3.13') > arsip.indexOf('## Definisi v3.12')
@@ -170,7 +170,7 @@ try {
   const rApp = await fetch(sv.base + '/app.js', { headers: H(admin) });
   const teksApp = await rApp.text();
   cek('app.js terlayani v3.13 + section Admin',
-    teksApp.includes("const APP_VERSION = 'v3.45';")
+    teksApp.includes("const APP_VERSION = 'v3.46';")
     && teksApp.includes('gantiSubmenuAdmin') && teksApp.includes('admin-panel'));
 } finally {
   await sv.berhenti();

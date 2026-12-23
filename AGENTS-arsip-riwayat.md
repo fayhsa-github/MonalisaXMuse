@@ -11076,3 +11076,57 @@ seperti biasa. Sapaan bila riwayat ada melanjutkan
 obrolan, tidak mengulang perkenalan dari nol; panel
 dibuka dengan riwayat langsung menampilkan riwayatnya.
 Test tools/test-v345.mjs (nama karangan). APP_VERSION v3.45.
+
+## Definisi v3.46 — Mona hari libur + penjamin klien bernama
+
+Fayhsa 24 Des 2026 03:34 WIB menyetujui lingkup hari
+libur Mona sesudah penjelasan hitungan Mona sudah memakai
+kalender kerja Monalisa tetapi pertanyaan libur langsung
+belum dijawab; 03:35-03:36 WIB "Pake dong" untuk penjamin
+klien disebut namanya termasuk alamat (nama penjamin
+aktif + hubungan + alamat + nomor HP). Lingkup hari-libur
+menjawab hari ini/besok/lusa/tanggal disebut libur atau
+hari kerja (jenis Sabtu/Minggu/libur nasional/cuti
+bersama + keterangan persis JSON), libur/cuti bersama
+terdekat berikutnya sesudah hari ini + berapa hari lagi,
+daftar libur/cuti bersama bulan ini/bulan disebut/tahun
+disebut sebagai tabel manis Tanggal/Hari/Jenis/Keterangan,
+cuti bersama berikutnya/daftarnya, dan hari kerja
+berikutnya ("masuk lagi kapan") — semua dari
+hari-libur-skb-2026-2027.json satu sumber existing
+(SKB 2026 + SKB 2027, cuti bersama = non-kerja), rincian
+dibaca server dari JSON yang sama tanpa tabel kedua.
+Tahun di luar 2026-2027 dijawab jujur belum tercatat
+(Sabtu/Minggu tetap dijawab, libur nasional/cuti bersama
+tidak dikarang); jawaban menyentuh Idul Fitri/Idul
+Adha/awal Ramadan ber-catatan singkat bisa bergeser
+sidang isbat; nomor SKB/detail internal tidak disebut.
+Pertanyaan bebas AI lokal dari fakta server + penenang +
+verifikasi anti-karangan (tanggal/keterangan karangan
+dibuang, jawaban+tabel server tampil), tombol cepat
+"Libur terdekat" format data server langsung tanpa model,
+saklar mati/model tidak tersedia jujur + data cadangan,
+lanjutan konteks v3.45 ("yang Januari?" sesudah daftar
+Desember) nyambung, sapaan/bantuan menyebut kemampuan
+libur. Tabrakan dijaga: "cuti bersyarat" bukan cuti
+bersama, "wajib lapor besok siapa" tetap wajib lapor.
+Lingkup penjamin-klien menjawab penjamin AKTIF klien
+bernama (nama + hubungan + alamat jalan/kelurahan/
+kecamatan tercatat + nomor HP, tabel detail Keterangan/
+Isi persis data server) dengan penyaring hak akses yang
+sama persis klien spesifik (PK caseload sendiri, peran
+lain sesuai hak existing); ambigu = pilihan + nomor
+registrasi tanpa alamat/nomor sebelum jelas, di luar hak
+akses jujur tidak ditemukan tanpa membocorkan keberadaan,
+penjamin/field kosong jujur belum tercatat + arahan
+Profil Klien/Wizard Registrasi. Klasifikasi penjamin +
+nama = data (AI lokal + penenang + verifikasi; alamat/
+nomor karangan dibuang), panduan umum penjamin tetap
+pertanyaan cara tanpa nama, lanjutan "penjaminnya
+siapa?"/"alamatnya?" nyambung konteks. Jawaban penjamin
+beralamat/nomor HP ditandai sensitif: tidak disimpan
+riwayat browser v3.45 (placeholder saja, tabel tidak ikut
+disimpan), tidak masuk database/audit/ai_log isi chat,
+tidak dikirim Google. Test tools/test-v346.mjs (nama/
+alamat/nomor samaran, kebocoran antar-PK dua arah).
+APP_VERSION v3.46.

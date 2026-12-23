@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.45';
+const APP_VERSION = 'v3.46';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -17778,9 +17778,15 @@ function monaBersihkanPesanSimpanV345(daftar) {
   return daftar.filter(m => m && (m.dari === 'saya' || m.dari === 'mona')
     && typeof m.teks === 'string' && m.teks.trim())
     .slice(-MONA_SIMPAN_MAKS_V345)
-    .map(m => ({ dari: m.dari, teks: m.teks.slice(0, 600),
-      penutup: typeof m.penutup === 'string'
-        ? m.penutup.slice(0, 300) : null }));
+    .map(m => m.sensitif
+      // v3.46 — jawaban penjamin beralamat/nomor HP tidak
+      // ikut tersimpan di riwayat browser perangkat.
+      ? { dari: m.dari,
+          teks: '[Jawaban penjamin tidak disimpan di riwayat perangkat]',
+          penutup: null }
+      : { dari: m.dari, teks: m.teks.slice(0, 600),
+          penutup: typeof m.penutup === 'string'
+            ? m.penutup.slice(0, 300) : null });
 }
 function monaSimpanPercakapanV345() {
   const kunci = monaKunciSimpanV345();
@@ -18099,8 +18105,9 @@ function monaSapaanV319() {
   return 'Halo' + nama + ', selamat datang. Aku Mona, asistenmu di MONALISA. '
     + 'Aku bisa bantu memeriksa Litmas yang mendekati tenggat, daftar '
     + 'klien berjalan, Litmas berjalan, klien anak dan dewasa, klien wajib '
-    + 'lapor hari ini, besok, dan minggu ini, ringkasan beban, dan pengakhiran bimbingan '
-    + 'terdekat. Silakan pilih pertanyaan cepat di bawah ini atau ketik '
+    + 'lapor hari ini, besok, dan minggu ini, ringkasan beban, pengakhiran bimbingan '
+    + 'terdekat, libur dan cuti bersama terdekat, dan penjamin aktif klien '
+    + 'tertentu. Silakan pilih pertanyaan cepat di bawah ini atau ketik '
     + 'pertanyaanmu ya.';
 }
 // v3.29 — tiga keadaan persis preview: tertutup (launcher
@@ -18220,7 +18227,7 @@ async function kirimMonaV319(cepat, labelCepat, opsiUlang) {
   // v3.42 — penenang cek data hanya untuk pertanyaan data;
   // sapaan/obrolan ringan dijawab langsung tanpa penenang.
   const pertanyaanDataMona = cepat
-    || /(klien|litmas|wajib lapor|wajlap|tenggat|deadline|berakhir|pengakhiran|cek|data|jadwal|tugas|status|siapa|kapan|berapa|caseload|sidang|program|kedudukan|layanan)/i.test(pesan);
+    || /(klien|litmas|wajib lapor|wajlap|tenggat|deadline|berakhir|pengakhiran|cek|data|jadwal|tugas|status|siapa|kapan|berapa|caseload|sidang|program|kedudukan|layanan|libur|cuti bersama|tanggal merah|penjamin|alamat)/i.test(pesan);
   if (!cepat && pertanyaanDataMona) {
     timer.push(setTimeout(() => {
       const kalimat = MONA_PENENANG_V319[MONA_V319.penenangKe % MONA_PENENANG_V319.length];
@@ -18259,7 +18266,8 @@ async function kirimMonaV319(cepat, labelCepat, opsiUlang) {
     const barisJawaban = monaBalonV319('mona', teksTampil,
       { tabel: d.tabel || null, penutup: d.tabel ? (d.penutup || null) : null, notifikasi: true });
     MONA_V319.pesan.push({ dari: 'mona', teks: teksTampil,
-      tabel: d.tabel || null, penutup: d.tabel ? (d.penutup || null) : null });
+      tabel: d.tabel || null, penutup: d.tabel ? (d.penutup || null) : null,
+      sensitif: d.sensitif ? true : undefined });
     monaSimpanPercakapanV345();
     monaNotifikasiJawabanV341(barisJawaban);
   } catch (e) {

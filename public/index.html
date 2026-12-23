@@ -306,6 +306,7 @@ bersihkan();
       <header class="mona-kepala">
         <span class="mona-ava-bungkus"><span class="mona-ava-cadangan" aria-hidden="true">M</span><img src="mona.webp" alt="Foto profil Mona" onerror="this.remove()"><span class="mona-online" aria-hidden="true"></span></span>
         <span class="mona-judul"><b>Mona</b><small><i aria-hidden="true"></i>Online — siap membantu</small></span>
+        <button type="button" id="monaHapusObrolan" class="mona-kepala-tombol" aria-label="Hapus riwayat obrolan Mona" title="Hapus obrolan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/></svg></button>
         <button type="button" id="monaBisu" class="mona-kepala-tombol" aria-label="Bisukan bunyi Mona" aria-pressed="false" title="Bisukan bunyi"><svg class="mona-ikon-suara" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.2 6a8.5 8.5 0 0 1 0 12"/></svg><svg class="mona-ikon-bisu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path d="m16 9 5 6M21 9l-5 6"/></svg></button>
         <button type="button" id="monaMinimize" class="mona-kepala-tombol" aria-label="Minimize obrolan Mona" title="Minimize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
         <button type="button" id="monaTutup" class="mona-kepala-tombol" aria-label="Tutup obrolan Mona" title="Tutup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
@@ -322,6 +323,7 @@ bersihkan();
         <button type="button" data-mona-cepat="pengakhiran">Pengakhiran terdekat</button>
         <button type="button" data-mona-cepat="klien-berjalan">Klien berjalan saya</button>
         <button type="button" data-mona-cepat="wajlap-minggu">Wajib lapor minggu ini</button>
+        <button type="button" data-mona-cepat="hari-libur">Libur terdekat</button>
       </div>
       <div class="mona-kirim-baris">
         <input id="monaInput" type="text" maxlength="500" placeholder="Ketik pertanyaan di sini…" aria-label="Ketik pertanyaan untuk Mona" autocomplete="off">

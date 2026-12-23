@@ -26,7 +26,7 @@ for (const p of ['public/app.js', 'server.js', 'lib/chatbot-mona-v319.js']) {
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.44 satu sumber',
-  app.includes("const APP_VERSION = 'v3.45';")
+  app.includes("const APP_VERSION = 'v3.46';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.44 sesudah v3.43 + aturan hidup',
   arsip.indexOf('## Definisi v3.44') > arsip.indexOf('## Definisi v3.43')

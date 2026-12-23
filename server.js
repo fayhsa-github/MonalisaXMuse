@@ -146,23 +146,31 @@ const crypto = require('crypto');
 // luar tabel berperilaku seperti sebelumnya (Sabtu/Minggu saja). Bila
 // file tidak terbaca, server tetap jalan dengan Sabtu/Minggu saja dan
 // peringatan hanya masuk log server.
-const HARI_LIBUR_SKB = (() => {
+// v3.46 — rincian kalender yang sama (tanggal/jenis/
+// keterangan) untuk lingkup hari libur Mona, dibaca dari
+// JSON satu sumber yang sama, tanpa tabel kedua.
+const HARI_LIBUR_SKB_RINCI = (() => {
   try {
     const data = JSON.parse(fs.readFileSync(path.join(__dirname, 'hari-libur-skb-2026-2027.json'), 'utf8'));
-    const tanggal = [];
+    const rincian = [];
     for (const [tahun, daftar] of Object.entries(data)) {
       if (!/^\d{4}$/.test(tahun) || !Array.isArray(daftar)) continue;
       for (const item of daftar) {
         const t = item && String(item.tanggal || '').slice(0, 10);
-        if (/^\d{4}-\d{2}-\d{2}$/.test(t) && dayjs(t).isValid() && dayjs(t).format('YYYY-MM-DD') === t) tanggal.push(t);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(t) && dayjs(t).isValid() && dayjs(t).format('YYYY-MM-DD') === t) {
+          rincian.push({ tanggal: t,
+            jenis: item.jenis === 'cuti_bersama' ? 'cuti_bersama' : 'libur_nasional',
+            keterangan: String(item.keterangan || '').trim() });
+        }
       }
     }
-    return [...new Set(tanggal)].sort();
+    return rincian.sort((a, b) => a.tanggal.localeCompare(b.tanggal));
   } catch (e) {
     console.log('v1.16 tabel hari libur tidak terbaca; hari kerja hanya melewati Sabtu/Minggu:', e.message);
     return [];
   }
 })();
+const HARI_LIBUR_SKB = [...new Set(HARI_LIBUR_SKB_RINCI.map(x => x.tanggal))];
 const HARI_LIBUR_SKB_SET = new Set(HARI_LIBUR_SKB);
 function adalahHariKerja(d) {
   const hari = d.day(); // 0=Minggu, 6=Sabtu
@@ -23643,6 +23651,14 @@ function labelCakupanMonaV319(user) {
   return 'Bapas';
 }
 function faktaMonaV319(user, lingkup, opsiFakta) {
+  // v3.46 — hari libur bukan data klien: fakta kalender SKB
+  // existing yang sama untuk semua peran yang bisa membuka
+  // Mona, tanpa menyentuh scope klien.
+  if (lingkup === 'hari-libur') {
+    return chatbotMonaV319.jawabanHariLiburMonaV346(
+      (opsiFakta && opsiFakta.pesanMona) || '', hariIniLocal(),
+      HARI_LIBUR_SKB_RINCI);
+  }
   const s = klienScope(user);
   // v3.45 — konteks lanjutan: saringan kategori + minta PK
   // dari intent terakhir, data tetap scope hak akses sama.
@@ -24195,7 +24211,8 @@ function faktaMonaV319(user, lingkup, opsiFakta) {
     + 'daftar klien berjalan, Litmas berjalan, klien anak dan dewasa, '
     + 'klien wajib lapor hari ini, besok, dan minggu ini, ringkasan beban '
     + (user.peran === 'PK' ? 'caseload Bapak/Ibu' : 'di wilayah Bapak/Ibu')
-    + ', dan pengakhiran bimbingan terdekat. Saya juga bisa menjelaskan '
+    + ', pengakhiran bimbingan terdekat, hari libur dan cuti bersama '
+    + 'terdekat, dan penjamin aktif klien tertentu. Saya juga bisa menjelaskan '
     + 'cara registrasi klien, membuat Litmas, mengambil nomor sprint, '
     + 'asesmen RRI, alur anev dan Sidang TPP, wajib lapor, menu Admin API, '
     + 'dan mengirim kritik saran. Silakan pilih pertanyaan '
@@ -24353,6 +24370,71 @@ function jawabanKlienSpesifikMonaV319(user, klien) {
     + '.' + layananTeks + ' Rinciannya bisa Bapak/Ibu lihat di Profil Klien.';
   return { fakta: jawaban, jawaban };
 }
+// v3.46 — penjamin aktif klien bernama (Fayhsa 24 Des 2026
+// 03:35-03:36 WIB "Pake dong"): nama + hubungan + alamat +
+// nomor HP dari penjamin Aktif satu sumber existing
+// (penjaminAktifKlien, sama dengan Profil Klien). Kliennya
+// sudah disaring kandidatNamaMonaV319 ber-hak-akses yang
+// sama dengan klien spesifik; di luar hak akses tidak
+// pernah sampai sini. Alamat/nomor hanya di tabel detail
+// server + jawaban cadangan; pengantar/penutup bersih
+// supaya riwayat browser tidak menyimpannya (sensitif).
+function jawabanPenjaminMonaV346(klien) {
+  const pj = penjaminAktifKlien(klien.id);
+  if (!pj) {
+    const jawaban = 'Baik, Bapak/Ibu. Untuk klien ' + klien.nama
+      + ' belum ada penjamin aktif yang tercatat di Monalisa, jadi '
+      + 'nama, alamat, dan nomor HP penjaminnya belum bisa saya '
+      + 'sampaikan. Penjamin dicatat lewat Wizard Registrasi dan '
+      + 'terlihat di Profil Klien bagian Penjamin ya, Bapak/Ibu.';
+    return { fakta: jawaban, jawaban, tabel: null,
+      pengantar: jawaban, penutup: null, sensitif: true };
+  }
+  const hubungan = String(pj.hubungan || '').trim() || 'belum tercatat';
+  const alamatBagian = [pj.alamat, pj.kelurahan
+      ? 'Kelurahan ' + pj.kelurahan : null,
+    pj.kecamatan ? 'Kecamatan ' + pj.kecamatan : null]
+    .map(x => String(x || '').trim()).filter(Boolean);
+  const alamat = alamatBagian.length
+    ? alamatBagian.join(', ') : 'belum tercatat';
+  const nomor = String(pj.no_telp || '').trim() || 'belum tercatat';
+  const pengantar = 'Baik, Bapak/Ibu. Penjamin aktif klien '
+    + klien.nama + ' adalah ' + pj.nama
+    + (hubungan !== 'belum tercatat'
+      ? ' (' + hubungan + ' klien)' : '') + '. Ini rinciannya:';
+  const penutup = 'Rinciannya juga terlihat di Profil Klien '
+    + 'bagian Penjamin ya, Bapak/Ibu.';
+  const jawaban = pengantar + '\n'
+    + '- Nama penjamin: ' + pj.nama + '\n'
+    + '- Hubungan dengan klien: ' + hubungan + '\n'
+    + '- Alamat: ' + alamat + '\n'
+    + '- Nomor HP: ' + nomor + '\n' + penutup;
+  return { fakta: jawaban, jawaban,
+    tabel: { total: 4, kolom: ['Keterangan', 'Isi'], baris: [
+      ['Nama penjamin', pj.nama],
+      ['Hubungan dengan klien', hubungan],
+      ['Alamat', alamat],
+      ['Nomor HP', nomor],
+    ] },
+    pengantar, penutup, sensitif: true };
+}
+function teksAmbiguPenjaminMonaV346(kandidat) {
+  // Ambigu: pilihan + nomor registrasi saja, alamat/nomor
+  // HP penjamin TIDAK ditampilkan sebelum kliennya jelas.
+  return 'Mohon maaf, Bapak/Ibu, saya menemukan ' + kandidat.length
+    + ' klien dengan nama mirip untuk hak akses Bapak/Ibu:\n'
+    + kandidat.slice(0, 8).map((r, i) => {
+      const pembeda = [r.no_registrasi
+          ? 'No. registrasi ' + r.no_registrasi : null,
+        r.kategori, r.jenis_program,
+        r.pk_nama ? 'PK ' + r.pk_nama : null].filter(Boolean).join(', ');
+      return (i + 1) + '. ' + r.nama
+        + (pembeda ? ' (' + pembeda + ')' : '');
+    }).join('\n')
+    + '\nBapak/Ibu maksud yang mana? Silakan sebutkan nama '
+    + 'lengkapnya ya, supaya saya tidak salah menyampaikan '
+    + 'data penjaminnya.';
+}
 // v3.30 — pemanasan model Mona di latar saat panel dibuka:
 // tidak memblokir, tidak mengembalikan data apa pun.
 app.post('/api/chatbot-mona/panaskan', requireAuth, (req, res) => {
@@ -24416,7 +24498,10 @@ app.post('/api/chatbot-mona', requireAuth, async (req, res) => {
     ok: true, tersedia: true, lingkup, jawaban: jawabanTeks,
     pengantar: hasilFakta.pengantar || jawabanTeks,
     tabel: hasilFakta.tabel || null,
-    penutup: hasilFakta.penutup || null, ...ekstra,
+    penutup: hasilFakta.penutup || null,
+    // v3.46 — jawaban penjamin beralamat/nomor HP tidak
+    // disimpan riwayat browser perangkat.
+    sensitif: hasilFakta.sensitif ? true : undefined, ...ekstra,
   });
   if (!lingkup) {
     catatMona('DILUAR_LINGKUP', null);
@@ -24494,11 +24579,49 @@ app.post('/api/chatbot-mona', requireAuth, async (req, res) => {
         + 'lewat pencarian di menu Daftar Klien.',
     });
   }
+  // v3.46 — penjamin aktif klien bernama: klien disaring
+  // hak akses yang sama persis dengan klien spesifik
+  // (kandidatNamaMonaV319); ambigu/tidak ditemukan dijawab
+  // tanpa alamat/nomor. Satu klien jelas lanjut jalur AI
+  // lokal dari fakta server di bawah (penenang + verifikasi
+  // anti-karangan; tabel detail persis data server).
+  let hasilFaktaPenjamin = null;
+  if (lingkup === 'penjamin-klien') {
+    let kandidat = [];
+    const pesanNamaPenjamin = konteksMonaV345 && konteksMonaV345.namaKlien
+      ? 'cek klien ' + konteksMonaV345.namaKlien + ' dong' : pesan;
+    try { kandidat = kandidatNamaMonaV319(req.user, pesanNamaPenjamin); }
+    catch (e) { kandidat = []; }
+    if (kandidat.length > 1) {
+      catatMona('AMBIGU', null);
+      return res.json({
+        ok: true, tersedia: true, lingkup, ambigu: true, sensitif: true,
+        jawaban: teksAmbiguPenjaminMonaV346(kandidat),
+      });
+    }
+    if (!kandidat.length) {
+      catatMona('BERHASIL_SERVER', null);
+      const namaDicari = (konteksMonaV345 && konteksMonaV345.namaKlien)
+        || chatbotMonaV319.namaDicariMonaV340(pesan);
+      return res.json({
+        ok: true, tersedia: true, lingkup,
+        jawaban: 'Mohon maaf, Bapak/Ibu, klien bernama '
+          + (namaDicari ? '"' + namaDicari + '" ' : 'itu ')
+          + 'tidak saya temukan dalam data yang bisa Bapak/Ibu '
+          + 'akses, jadi data penjaminnya belum bisa saya sampaikan. '
+          + 'Coba periksa lagi ejaan namanya ya, Bapak/Ibu, atau '
+          + 'sebutkan nama lengkap kliennya persis seperti di menu '
+          + 'Daftar Klien.',
+      });
+    }
+    hasilFaktaPenjamin = jawabanPenjaminMonaV346(kandidat[0]);
+  }
   const k = konfigurasiAiV310();
   const modelSiap = k.saklarAktif && aiLokalV310.statusAiV310().terpasang;
   if (!modelSiap && lingkup !== 'bantuan') {
     let hasilFakta = null;
-    try { hasilFakta = faktaMonaV319(req.user, lingkup, {
+    try { hasilFakta = hasilFaktaPenjamin || faktaMonaV319(req.user, lingkup, {
+      pesanMona: pesanRentangMonaV345,
       fokusWajlap: /besok/.test(pesan.toLowerCase()) && !/hari ini/.test(pesan.toLowerCase())
         ? 'besok' : /hari ini/.test(pesan.toLowerCase()) ? 'hari ini' : null,
       rentangPengakhiran: chatbotMonaV319.rentangPengakhiranMonaV335(
@@ -24545,7 +24668,8 @@ app.post('/api/chatbot-mona', requireAuth, async (req, res) => {
   }
   let hasilFakta;
   try {
-    hasilFakta = faktaMonaV319(req.user, lingkup, {
+    hasilFakta = hasilFaktaPenjamin || faktaMonaV319(req.user, lingkup, {
+      pesanMona: pesanRentangMonaV345,
       fokusWajlap: /besok/.test(pesan.toLowerCase()) && !/hari ini/.test(pesan.toLowerCase())
         ? 'besok' : /hari ini/.test(pesan.toLowerCase()) ? 'hari ini' : null,
       rentangPengakhiran: chatbotMonaV319.rentangPengakhiranMonaV335(
@@ -24592,7 +24716,9 @@ app.post('/api/chatbot-mona', requireAuth, async (req, res) => {
     const hasil = await aiLokalV310.tanyaPesanAiLokalV319(
       chatbotMonaV319.bangunPesanMonaV319(pesan, hasilFakta.fakta, sapaan),
       { batasMs: 120000, signal: pengendaliBatal.signal });
-    if (chatbotMonaV319.hasilMonaSahV319(hasil.hasil, hasilFakta.fakta, pesan)) {
+    if (chatbotMonaV319.hasilMonaSahV319(hasil.hasil, hasilFakta.fakta, pesan)
+      && (!['hari-libur', 'penjamin-klien'].includes(lingkup)
+        || chatbotMonaV319.hasilMonaMemuatFaktaV346(hasil.hasil, hasilFakta.fakta))) {
       catatMona('BERHASIL', hasil.durasi_ms);
       if (!res.writableEnded && !res.destroyed) {
         return kirimFakta(hasilFakta, hasil.hasil.trim(),
