@@ -1,4 +1,4 @@
-// Uji v3.37 — Mona paham rentang pengakhiran + sanjungan
+// Uji v3.38 — Mona paham rentang pengakhiran + sanjungan
 // (Fayhsa 24 Des 2026 02:08-02:09 WIB). Sandbox database
 // samaran, model tidak terpasang, tanpa Playwright.
 // Jalankan: node tools/test-v335.mjs
@@ -23,8 +23,8 @@ for (const p of ['public/app.js', 'server.js', 'lib/chatbot-mona-v319.js']) {
   try { execFileSync('node', ['--check', p], { stdio: 'pipe' }); cek('node --check ' + p, true); }
   catch { cek('node --check ' + p, false); }
 }
-cek('APP_VERSION v3.37 satu sumber',
-  app.includes("const APP_VERSION = 'v3.37';")
+cek('APP_VERSION v3.38 satu sumber',
+  app.includes("const APP_VERSION = 'v3.39';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.35 sesudah v3.34 + aturan hidup',
   arsip.indexOf('## Definisi v3.35') > arsip.indexOf('## Definisi v3.34')
@@ -334,5 +334,5 @@ try {
 } finally {
   await sv.berhenti();
 }
-console.log(`\nv3.37: ${lulus} lulus, ${gagal} gagal`);
+console.log(`\nv3.38: ${lulus} lulus, ${gagal} gagal`);
 process.exit(gagal ? 1 : 0);

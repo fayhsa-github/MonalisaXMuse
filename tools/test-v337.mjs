@@ -1,4 +1,4 @@
-// v3.37 — Sempurnakan Kalimat AI lokal tidak 502 lagi
+// v3.38 — Sempurnakan Kalimat AI lokal tidak 502 lagi
 // (Fayhsa 24 Des 2026 02:19 WIB). Mock server model lokal,
 // sandbox tanpa Playwright, tanpa data asli.
 import fs from 'node:fs';
@@ -17,9 +17,9 @@ const cek = (nama, ok) => {
 };
 
 console.log('== Versi + definisi ==');
-cek('APP_VERSION v3.37', app.includes("const APP_VERSION = 'v3.37';"));
-cek('AGENTS + arsip memuat v3.37',
-  agents.includes('v3.37') && arsip.includes('## Definisi v3.37'));
+cek('APP_VERSION v3.38', app.includes("const APP_VERSION = 'v3.39';"));
+cek('AGENTS + arsip memuat v3.38',
+  agents.includes('v3.38') && arsip.includes('## Definisi v3.38'));
 
 console.log('== Batas waktu tidak membatalkan hasil hampir jadi ==');
 cek('batas model lokal 150 detik di server',

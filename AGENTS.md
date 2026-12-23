@@ -1384,6 +1384,24 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   (model sedang disiapkan/antrean penuh/hasil kosong),
   bukan 502 mentah, dan pilihan lokal Admin tidak pernah
   diam-diam dialihkan ke Google. Mona tetap lokal.
+  **Infografis rasio beban khas Monalisa (v3.38, Fayhsa
+  24 Des 2026 02:28 WIB)**: peringatan rasio 1:10 bukan
+  tembok nama — lencana angka besar (jumlah PK melebihi
+  rasio/terberat/rata-rata/standar 10), batang gradasi
+  navy-emas membulat 10 terberat + garis emas putus-putus
+  penanda standar 10, bagian bisa-dibuka menampilkan
+  SEMUA PK melebihi rasio urut terberat berbatang mini,
+  catatan peringatan bukan pembatas keras tetap.
+  **Infografis beban beranimasi (v3.39, Fayhsa 24 Des 2026
+  02:30 WIB)**: batang tumbuh dari garis standar 10 ke nilai
+  asli berurutan saat terlihat, angka lencana menghitung naik
+  ke nilai persis sumber (rata-rata satu desimal, tidak
+  dibulatkan menyesatkan), garis emas standar muncul
+  berlabel, hover/ketuk/fokus batang menonjol + tooltip
+  nama/jumlah/selisih dari standar, peringkat teratas
+  beraksen bintang emas, batang mini semua PK beranimasi
+  saat dibuka; ringan tanpa library, reduced-motion/tanpa
+  JS langsung nilai akhir, aria tetap.
 - **Chatbot Mona AI lokal saja (v3.19, Fayhsa 23 Des 2026
   rancangan 18:01 WIB, penegasan 19:06 WIB "chatbotnya
   tetep pake ai lokal", perintah bangun 22:54 WIB, penenang

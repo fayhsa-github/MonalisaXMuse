@@ -37,7 +37,7 @@ for (const p of ['public/app.js', 'server.js', 'lib/ai-google-v312.js']) {
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.18 satu sumber',
-  app.includes("const APP_VERSION = 'v3.37';")
+  app.includes("const APP_VERSION = 'v3.39';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.18 sesudah v3.17 + aturan hidup helium',
   arsip.indexOf('## Definisi v3.18') > arsip.indexOf('## Definisi v3.17')

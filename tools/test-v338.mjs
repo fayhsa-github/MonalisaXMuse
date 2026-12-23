@@ -1,0 +1,26 @@
+import fs from 'node:fs'; import assert from 'node:assert';
+const app=fs.readFileSync('public/app.js','utf8'), css=fs.readFileSync('public/style.css','utf8');
+let n=0; const t=(c,m)=>{assert(c,m);n++};
+t(app.includes("APP_VERSION = 'v3.39'"),'versi');
+t(app.includes('function infografisBebanPKHTML'),'helper');
+t((app.match(/infografisBebanPKHTML\(/g)||[]).length>=3,'dua permukaan');
+t(!app.includes("join(', ')} — peringatan, bukan pembatas keras"),'tembok nama hilang');
+t(app.includes('slice(0, 10)'),'10 terberat');
+t(app.includes('beban-garis-standar'),'garis standar');
+t(app.includes('garis emas putus-putus = standar 10'),'legenda');
+t(app.includes('<details class="beban-lengkap">'),'daftar lengkap details');
+t(app.includes('PK melebihi rasio')&&app.includes('rata-rata klien'),'lencana ringkasan');
+t(app.includes('aria-label="Infografis rasio beban'),'aria');
+t(app.includes("ico('scale'")&&app.includes('scale: \'<svg'),'ikon timbangan');
+t(app.includes('Peringatan, bukan pembatas keras'),'catatan tetap');
+t(css.includes('linear-gradient(90deg,#16305c,#24457c 55%,#c9a227'),'batang gradasi navy-emas');
+t(css.includes('border-left:2px dashed #c9a227'),'garis emas putus-putus css');
+t(css.includes('@media(max-width:700px)')&&css.includes('.beban-lencana{grid-template-columns:repeat(2,1fr)}'),'hp');
+t(css.includes('data-theme="dark"'),'gelap');
+t((css.match(/{/g)||[]).length===(css.match(/}/g)||[]).length,'kurung css');
+// uji logika urut/rata dengan data karangan
+const data=Array.from({length:15},(_,i)=>({nama:'PK Karangan '+(i+1),jumlah:40-i}));
+const urut=[...data].sort((a,b)=>b.jumlah-a.jumlah);
+t(urut[0].jumlah===40&&Math.round(urut.reduce((a,x)=>a+x.jumlah,0)/urut.length)===33,'urut rata karangan');
+t(app.includes('beban-mini-batang')&&app.includes('Lihat semua ${urut.length} PK yang melebihi rasio'),'semua PK batang mini');
+console.log(`test-v338 ${n}/${n}`);

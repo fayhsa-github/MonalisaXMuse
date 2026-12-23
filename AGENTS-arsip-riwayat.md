@@ -10835,3 +10835,44 @@ pengguna bukan 502, pilihan lokal dihormati persis tidak
 dialihkan Google, Mona tetap lokal. Test
 tools/test-v337.mjs (mock spawn/fetch lokal).
 APP_VERSION v3.37.
+
+## Definisi v3.38 — Infografis rasio beban khas Monalisa
+
+Fayhsa 24 Des 2026 02:26 WIB peringatan rasio beban
+kasus PK 1:10 daftar 52 PK tembok nama, 02:28
+"enaknya dibuat tampilan info grafis gitu ya" +
+"tampilannya yang unik" + "semua pk ?". Peringatan di
+Beranda dan Laporan diganti infografis khas Monalisa:
+ikon timbangan, lencana angka besar (jumlah PK
+melebihi rasio, terberat, rata-rata, standar 10),
+grafik batang horizontal gradasi navy-emas membulat
+10 PK terberat klien Aktif Bimbingan dengan garis
+emas putus-putus berlabel standar 10, bagian
+bisa-dibuka menampilkan SEMUA PK melebihi rasio urut
+terberat berbatang mini (jumlah total disebut jelas),
+catatan peringatan bukan pembatas keras tetap. Data
+sumber + hak akses sama, ringan tanpa library grafik,
+aria ringkasan, desktop/HP/tablet terang/gelap.
+Test tools/test-v338.mjs (data karangan).
+APP_VERSION v3.38.
+
+## Definisi v3.39 — Infografis rasio beban beranimasi unik
+
+Fayhsa 24 Des 2026 02:30 WIB: "ada grafik yang lebih
+menarik gak dengan animasi dan data yang akurat dan
+tampilannya unik dengan animasi". Infografis v3.38
+ditingkatkan di atasnya, data persis sumber yang sama:
+batang gradasi navy-emas tumbuh dari garis standar 10 ke
+nilai asli berurutan halus saat tampil/terlihat
+(IntersectionObserver sekali), angka lencana menghitung
+naik ke nilai persis (rata-rata satu desimal, tidak
+dibulatkan menyesatkan), garis emas putus-putus standar
+muncul berlabel legenda, hover/ketuk/fokus batang
+menonjol + tooltip nama/jumlah/selisih dari standar,
+peringkat teratas beraksen bintang emas, bagian semua PK
+batang mini ikut beranimasi saat dibuka. Ringan tanpa
+library berat, tidak menghalangi baca,
+prefers-reduced-motion/tanpa JS langsung nilai akhir,
+desktop/HP/tablet terang/gelap, aria-label tetap.
+Test tools/test-v339.mjs (data karangan).
+APP_VERSION v3.39.

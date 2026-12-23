@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.37';
+const APP_VERSION = 'v3.39';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -964,6 +964,7 @@ const IC = {
   check: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5 10-11"/></svg>',
   chart: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
   gavel: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 13-7.5 7.5a2.12 2.12 0 1 1-3-3L11 10"/><path d="m16 16 6-6"/><path d="m8 8 6-6"/><path d="m9 7 8 8"/><path d="m21 11-8-8"/></svg>',
+  scale: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M5 21h14"/><path d="M12 6H5m7 0h7"/><path d="m5 6-2.5 6a3.5 3.5 0 0 0 5 0L5 6Zm14 0-2.5 6a3.5 3.5 0 0 0 5 0L19 6Z"/></svg>',
   briefcase: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>',
   clipboard: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h4"/></svg>',
   alert: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>',
@@ -1083,6 +1084,94 @@ function donutSVG(parts, total, centerLabel) {
     <text x="64" y="80" text-anchor="middle" font-size="11" fill="#64748B" style="fill:var(--muted);font-variant-numeric:tabular-nums">${esc(String(centerLabel).toUpperCase())}</text></svg>
     <ul class="legend">${parts.map((p, i) => `<li><span class="sw${p.label === 'Berakhir' ? ' sw-berakhir' : ''}" style="background:${KEAKTIFAN_WARNA[p.label] || colors[i % colors.length]}"></span>${esc(p.label)}<b>${p.value}</b></li>`).join('')}</ul></div>`;
 }
+
+/* v3.38 — infografis rasio beban khas Monalisa (Fayhsa 24 Des 2026
+   02:28 WIB "enaknya dibuat tampilan info grafis" + "tampilannya
+   yang unik"): lencana angka besar, batang gradasi navy-emas
+   membulat 10 PK terberat, garis emas putus-putus penanda standar
+   10, daftar lengkap bisa dibuka. Ringan, tanpa library grafik.
+   v3.39 (02:30 WIB grafik lebih menarik beranimasi, data akurat):
+   batang tumbuh dari garis standar ke nilai asli berurutan saat
+   terlihat, angka lencana menghitung naik ke nilai persis sumber,
+   garis standar muncul berlabel, hover/ketuk/fokus batang
+   menonjol + tooltip nama/jumlah/selisih, peringkat teratas
+   beraksen bintang emas, batang mini semua PK beranimasi saat
+   dibuka. Tanpa JS / reduced-motion = nilai akhir langsung. */
+function infografisBebanPKHTML(daftar, catatan) {
+  const urut = [...(daftar || [])].filter(x => x && x.jumlah > 10)
+    .sort((a, b) => b.jumlah - a.jumlah);
+  if (!urut.length) return '';
+  const maks = Math.max(...urut.map(x => x.jumlah), 10);
+  const rataNilai = urut.reduce((a, x) => a + x.jumlah, 0) / urut.length;
+  const rata = rataNilai.toLocaleString('id-ID', { maximumFractionDigits: 1 });
+  const garisKiri = Math.round(10 / maks * 1000) / 10;
+  const lebarDari = jumlah => Math.max(4, Math.round(jumlah / maks * 1000) / 10);
+  const tooltipDari = x => `${x.nama}: ${x.jumlah} klien Aktif Bimbingan, +${x.jumlah - 10} dari standar 10`;
+  const batang = urut.slice(0, 10).map((x, i) => {
+    const lebar = lebarDari(x.jumlah);
+    const bintang = i === 0 ? '<span class="beban-bintang" aria-hidden="true">★</span>' : '';
+    return `<div class="beban-baris" tabindex="0" data-beban-tooltip="${esc(tooltipDari(x))}" title="${esc(tooltipDari(x))}"><span class="beban-nama"><i>${i + 1}</i>${bintang}${esc(x.nama)}</span><span class="beban-rel" style="--lebar-beban:${lebar}%;--garis-standar:${garisKiri}%;--tunda-beban:${i * 70}ms"><span class="beban-batang" style="width:${lebar}%"></span><span class="beban-garis-standar" style="left:${garisKiri}%"></span></span><b class="beban-angka">${x.jumlah}</b></div>`;
+  }).join('');
+  const lengkap = urut.map((x, i) => `<li tabindex="0" data-beban-tooltip="${esc(tooltipDari(x))}" title="${esc(tooltipDari(x))}"><span class="beban-lengkap-nama">${i + 1}. ${i === 0 ? '<span class="beban-bintang" aria-hidden="true">★</span> ' : ''}${esc(x.nama)}</span><span class="beban-mini-rel" style="--lebar-beban:${lebarDari(x.jumlah)}%;--garis-standar:${garisKiri}%;--tunda-beban:${Math.min(i, 20) * 35}ms"><span class="beban-mini-batang" style="width:${lebarDari(x.jumlah)}%"></span><span class="beban-garis-standar" style="left:${garisKiri}%"></span></span><b>${x.jumlah}</b></li>`).join('');
+  return `<section class="beban-infografis" data-beban-infografis role="img" aria-label="Infografis rasio beban kasus PK: ${urut.length} PK melebihi standar 1 banding 10, terberat ${esc(urut[0].nama)} ${urut[0].jumlah} klien Aktif Bimbingan, rata-rata ${rata} klien.">
+    <div class="beban-kepala"><span class="beban-ikon" aria-hidden="true">${ico('scale', 22)}</span><div><h4>Rasio Beban Kasus PK 1:10</h4><p>Standar Bimbingan 2016 — klien Aktif Bimbingan per PK</p></div></div>
+    <div class="beban-lencana"><div><b data-beban-hitung="${urut.length}">${urut.length}</b><span>PK melebihi rasio</span></div><div><b data-beban-hitung="${urut[0].jumlah}">${urut[0].jumlah}</b><span>terberat: ${esc(urut[0].nama)}</span></div><div><b data-beban-hitung="${rataNilai}">${rata}</b><span>rata-rata klien</span></div><div class="beban-lencana-standar"><b data-beban-hitung="10">10</b><span>standar per PK</span></div></div>
+    <div class="beban-grafik">${batang}<div class="beban-legenda"><span class="beban-legenda-garis"></span> garis emas putus-putus = standar 10 klien</div></div>
+    <details class="beban-lengkap"><summary>Lihat semua ${urut.length} PK yang melebihi rasio, urut terberat</summary><ol>${lengkap}</ol></details>
+    <p class="beban-catatan">⚠ Peringatan, bukan pembatas keras${catatan ? '; ' + catatan : ''}.</p>
+  </section>`;
+}
+
+/* v3.39 — pemicu animasi infografis beban: sekali saat terlihat.
+   Angka akhir sudah tertulis di HTML, jadi tanpa JS/reduced-motion
+   data akurat tetap tampil; animasi hanya menghitung naik menuju
+   nilai persis itu dan menambah kelas tumbuh batang berurutan. */
+let BEBAN_OBSERVER_V339 = null;
+function jalankanAnimasiBebanV339(akar) {
+  if (!akar || akar.dataset.bebanAnimasi) return;
+  akar.dataset.bebanAnimasi = '1';
+  akar.classList.add('beban-animasi');
+  akar.querySelectorAll('[data-beban-hitung]').forEach(el => {
+    const target = Number(el.dataset.bebanHitung);
+    if (!Number.isFinite(target)) return;
+    const desimal = Number.isInteger(target) ? 0 : 1;
+    const fmt = v => v.toLocaleString('id-ID', { minimumFractionDigits: desimal, maximumFractionDigits: desimal });
+    const mulai = performance.now(), durasi = 900;
+    const langkah = sekarang => {
+      const p = Math.min((sekarang - mulai) / durasi, 1);
+      el.textContent = fmt(target * (1 - Math.pow(1 - p, 3)));
+      if (p < 1) requestAnimationFrame(langkah);
+      else el.textContent = fmt(target);
+    };
+    requestAnimationFrame(langkah);
+  });
+}
+function siapkanAnimasiBebanV339() {
+  try {
+    const kurangGerak = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.querySelectorAll('[data-beban-infografis]:not([data-beban-siap])').forEach(akar => {
+      akar.dataset.bebanSiap = '1';
+      akar.classList.add('beban-siap-animasi');
+      if (kurangGerak || typeof IntersectionObserver === 'undefined') {
+        akar.dataset.bebanAnimasi = '1';
+        akar.classList.add('beban-animasi', 'beban-tanpa-animasi');
+        return;
+      }
+      if (!BEBAN_OBSERVER_V339) {
+        BEBAN_OBSERVER_V339 = new IntersectionObserver(entri => {
+          for (const e of entri) {
+            if (e.isIntersecting || (e.boundingClientRect && e.boundingClientRect.bottom < 0)) {
+              BEBAN_OBSERVER_V339.unobserve(e.target);
+              jalankanAnimasiBebanV339(e.target);
+            }
+          }
+        }, { threshold: 0.2 });
+      }
+      BEBAN_OBSERVER_V339.observe(akar);
+    });
+  } catch (e) { /* animasi gagal: nilai akhir HTML tetap tampil */ }
+}
+
 function barsHTML(parts, max) {
   const colors = ['', 'gold', 'green'];
   return parts.map((p, i) => `<div class="bar-row"><span>${esc(p.label)}</span><div class="bar-track"><div class="bar-fill ${colors[i % 3]}" style="width:${max ? Math.round(p.value / max * 100) : 0}%"></div></div><b>${p.value}</b></div>`).join('');
@@ -10833,7 +10922,7 @@ async function loadLaporan() {
       <div class="stat accent-amber"><div class="stat-icon">${ico('alert', 20)}</div><b>${d.dpoJumlah ?? 0}</b><span>Klien berstatus DPO</span><div class="stat-sub">${d.afterCareAktif ?? 0} After Care aktif • ${d.kelompokJumlah ?? 0} Kelompok Layanan</div></div>
       <div class="stat accent-red"><div class="stat-icon">${ico('gavel', 20)}</div><b>${(d.usulanPerJenjang || []).reduce((a, x) => a + x.jumlah, 0)}</b><span>Usulan pencabutan (semua jenjang)</span><div class="stat-sub">${(d.usulanPerJenjang || []).map(x => esc(x.jenjang) + ': ' + x.jumlah).join(' • ') || 'Belum ada usulan'}</div></div>
     </div>
-    ${(!isPK && (d.perPK || []).some(p => p.beban_lebih)) ? `<div class="notice" style="margin-top:14px"><b>⚠ Peringatan rasio beban kasus PK 1:10 (Standar Bimbingan 2016):</b> ${(d.perPK || []).filter(p => p.beban_lebih).map(p => esc(p.nama) + ' (' + p.jumlah + ' klien Aktif Bimbingan)').join(', ')} — peringatan, bukan pembatas keras; PK tetap bisa ditugaskan dengan alasan.</div>` : ''}`;
+    ${isPK ? '' : infografisBebanPKHTML((d.perPK || []).filter(p => p.beban_lebih), 'PK tetap bisa ditugaskan dengan alasan')}`;
     animateCounters(el);
     const pr = $('#lapPrint');
     if (pr) pr.innerHTML = `<p class="muted" style="margin:0">${esc(INST.nama_panjang)}</p><h2>${isPK ? 'Laporan Beban Kasus PK' : 'Laporan Bulanan'} — ${esc(d.bulan)}</h2><p class="muted">${isPK ? 'Beban Kasus: ' + esc((ME && ME.nama) || '') + ' • ' : ''}Dicetak ${new Date().toLocaleDateString('id-ID')}</p>
@@ -14104,7 +14193,7 @@ function dashboardV16HTML(d, opts) {
     <div class="stat accent-amber"><div class="stat-icon">${ico('doc', 20)}</div><b data-count="${d.litmasMenungguAnev || 0}">0</b><span>Litmas menunggu Anev</span><div class="stat-sub">Periksa dulu sebelum Sidang TPP • <button class="linklike" onclick="show('anev')">Buka Anev →</button></div></div>
     <div class="stat accent-red"><div class="stat-icon">${ico('gavel', 20)}</div><b data-count="${d.sidangMenungguFinalisasi || 0}">0</b><span>Laporan menunggu pengiriman Srikandi</span><div class="stat-sub">Menunggu unggah laporan bertandatangan di Tugas Saya PK • <button class="linklike" onclick="show('sidang', 'jadwal')">Buka Sidang →</button></div></div>
   </div>
-  ${beban.length ? `<div class="notice" style="margin-top:12px"><b>⚠ Rasio beban kasus PK 1:10 (Standar Bimbingan 2016):</b> ${beban.map(p => esc(p.nama) + ' (' + p.jumlah + ' klien Aktif Bimbingan)').join(', ')} — peringatan, bukan pembatas keras.</div>` : ''}</div>`;
+  ${infografisBebanPKHTML(beban)}</div>`;
 }
 
 /* ---------- v1.11: Alur Otomatis + Monitoring ---------- */
@@ -16691,6 +16780,7 @@ function rapikanUI(akarList) {
     tandaiWajib(a === document ? null : a);
   }
   siapkanAnimasiGulirV201(document.getElementById('appView')); // v2.01
+  siapkanAnimasiBebanV339(); // v3.39 infografis beban saat terlihat
   pasangEfekV264(); // v2.64 sekali saja (penjaga id di dalamnya)
   perbaruiKeAtasV264(); // v2.64 modal/sidebar/login berubah tanpa scroll
 }

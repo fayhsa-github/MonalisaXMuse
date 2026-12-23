@@ -4594,3 +4594,74 @@ html[data-tema="gelap"] .admin-panel .admin-kartu h3{color:var(--ink)}
   .admin-submenu-daftar{display:none!important}
   .admin-api-layout{display:block;max-width:none}
 }
+
+/* v3.38 infografis rasio beban khas Monalisa */
+.beban-infografis{margin-top:14px;padding:18px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(150deg,var(--pastel) 0,var(--surface,#fff) 55%);box-shadow:0 14px 34px -22px rgba(15,35,71,.45)}
+.beban-kepala{display:flex;gap:12px;align-items:center}
+.beban-ikon{display:grid;place-items:center;width:46px;height:46px;flex:0 0 46px;border-radius:15px;color:#e7c65a;background:linear-gradient(135deg,#24457c,#0f2347);box-shadow:inset 0 -3px 0 #c9a227}
+.beban-kepala h4{margin:0;color:var(--navy);font-size:17px}
+.beban-kepala p{margin:2px 0 0;color:var(--muted);font-size:12.5px}
+.beban-lencana{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+.beban-lencana>div{padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--surface,#fff);text-align:center}
+.beban-lencana b{display:block;color:var(--navy);font-size:30px;line-height:1;font-variant-numeric:tabular-nums}
+.beban-lencana span{display:block;margin-top:5px;color:var(--muted);font-size:11.5px;line-height:1.35}
+.beban-lencana-standar{border-style:dashed!important;border-color:#c9a227!important}
+.beban-lencana-standar b{color:#8a6d10}
+.beban-grafik{display:grid;gap:8px}
+.beban-baris{display:grid;grid-template-columns:minmax(120px,210px) 1fr 40px;gap:10px;align-items:center;font-size:13px}
+.beban-nama{display:flex;gap:7px;align-items:center;min-width:0;color:var(--ink);font-weight:600}
+.beban-nama i{display:grid;place-items:center;width:22px;height:22px;flex:0 0 22px;border-radius:50%;background:var(--pastel-2);color:var(--navy);font-size:11px;font-style:normal}
+.beban-rel{position:relative;height:18px;border-radius:999px;background:var(--line-2,var(--line));overflow:visible}
+.beban-batang{position:absolute;inset:0 auto 0 0;border-radius:999px;background:linear-gradient(90deg,#16305c,#24457c 55%,#c9a227 130%);box-shadow:inset 0 2px 0 rgba(255,255,255,.25)}
+.beban-garis-standar{position:absolute;top:-4px;bottom:-4px;width:0;border-left:2px dashed #c9a227}
+.beban-angka{color:var(--navy);font-variant-numeric:tabular-nums;text-align:right}
+.beban-legenda{display:flex;gap:8px;align-items:center;justify-content:flex-end;color:var(--muted);font-size:11.5px}
+.beban-legenda-garis{width:26px;border-top:2px dashed #c9a227}
+.beban-lengkap{margin-top:12px}
+.beban-lengkap summary{cursor:pointer;color:var(--navy);font-weight:700;font-size:13px}
+.beban-lengkap ol{margin:10px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 18px;font-size:12.5px}
+.beban-lengkap li{display:flex;justify-content:space-between;gap:10px;padding:6px 9px;border-radius:10px;background:var(--surface,#fff);border:1px solid var(--line)}
+.beban-catatan{margin:12px 0 0;color:var(--muted);font-size:12.5px}
+html[data-theme="dark"] .beban-lencana-standar b{color:#e7c65a}
+@media(max-width:700px){.beban-lencana{grid-template-columns:repeat(2,1fr)}.beban-baris{grid-template-columns:minmax(84px,120px) 1fr 34px;gap:7px;font-size:12px}.beban-infografis{padding:14px}}
+.beban-lengkap li{display:grid;grid-template-columns:minmax(0,1fr) 90px 30px;align-items:center}
+.beban-lengkap-nama{min-width:0;overflow-wrap:anywhere}
+.beban-mini-rel{position:relative;height:10px;border-radius:999px;background:var(--line-2,var(--line))}
+.beban-mini-batang{position:absolute;inset:0 auto 0 0;border-radius:999px;background:linear-gradient(90deg,#16305c,#24457c 55%,#c9a227 130%)}
+
+/* v3.39 infografis beban beranimasi unik: batang tumbuh dari
+   garis standar 10 ke nilai asli berurutan, lencana menghitung
+   naik (JS), garis standar muncul, tooltip hover/ketuk/fokus.
+   Tanpa JS nilai akhir HTML tampil; reduced-motion langsung akhir. */
+.beban-infografis{overflow:visible}
+.beban-bintang{color:#c9a227;text-shadow:0 1px 0 rgba(138,109,16,.35);flex:0 0 auto}
+.beban-baris,.beban-lengkap li{position:relative;outline:none}
+.beban-baris{border-radius:12px;padding:2px 4px;margin:0 -4px;transition:background .18s ease,transform .18s ease}
+.beban-baris:hover,.beban-baris:focus-visible,.beban-lengkap li:hover,.beban-lengkap li:focus-visible{background:var(--pastel);z-index:3}
+.beban-baris:hover .beban-batang,.beban-baris:focus-visible .beban-batang,.beban-lengkap li:hover .beban-mini-batang,.beban-lengkap li:focus-visible .beban-mini-batang{filter:brightness(1.18) saturate(1.12);box-shadow:0 5px 14px -6px rgba(201,162,39,.85),inset 0 2px 0 rgba(255,255,255,.35)}
+.beban-baris:focus-visible,.beban-lengkap li:focus-visible{box-shadow:0 0 0 2px #c9a227}
+.beban-baris::after,.beban-lengkap li::after{content:attr(data-beban-tooltip);position:absolute;left:50%;bottom:calc(100% + 7px);transform:translate(-50%,4px);z-index:5;max-width:min(320px,86vw);padding:7px 10px;border-radius:10px;background:linear-gradient(135deg,#24457c,#0f2347);color:#fff;font-size:12px;font-weight:600;line-height:1.35;text-align:center;white-space:normal;pointer-events:none;opacity:0;transition:opacity .16s ease,transform .16s ease;box-shadow:0 12px 26px -12px rgba(15,35,71,.65)}
+.beban-baris:hover::after,.beban-baris:focus-visible::after,.beban-lengkap li:hover::after,.beban-lengkap li:focus-visible::after{opacity:1;transform:translate(-50%,0)}
+.beban-siap-animasi:not(.beban-animasi) .beban-batang{width:var(--garis-standar)!important}
+.beban-siap-animasi:not(.beban-animasi) .beban-grafik .beban-garis-standar{opacity:0;transform:scaleY(.35)}
+.beban-animasi:not(.beban-tanpa-animasi) .beban-batang{animation:beban-tumbuh-v339 .9s cubic-bezier(.22,.8,.24,1) both;animation-delay:var(--tunda-beban,0ms)}
+.beban-animasi:not(.beban-tanpa-animasi) .beban-grafik .beban-garis-standar{animation:beban-garis-v339 .55s ease-out both;transform-origin:center}
+.beban-animasi:not(.beban-tanpa-animasi) .beban-lencana>div{animation:beban-lencana-v339 .55s ease-out both}
+.beban-animasi:not(.beban-tanpa-animasi) .beban-lencana>div:nth-child(2){animation-delay:70ms}
+.beban-animasi:not(.beban-tanpa-animasi) .beban-lencana>div:nth-child(3){animation-delay:140ms}
+.beban-animasi:not(.beban-tanpa-animasi) .beban-lencana>div:nth-child(4){animation-delay:210ms}
+.beban-animasi:not(.beban-tanpa-animasi) .beban-legenda{animation:beban-muncul-v339 .6s ease-out .45s both}
+.beban-animasi:not(.beban-tanpa-animasi) .beban-bintang{animation:beban-bintang-v339 1.1s ease-in-out .65s both}
+.beban-lengkap[open] .beban-mini-batang{animation:beban-tumbuh-v339 .7s cubic-bezier(.22,.8,.24,1) both;animation-delay:var(--tunda-beban,0ms)}
+.beban-lengkap[open] .beban-garis-standar{animation:beban-garis-v339 .45s ease-out both;transform-origin:center}
+@keyframes beban-tumbuh-v339{from{width:var(--garis-standar)}to{width:var(--lebar-beban)}}
+@keyframes beban-garis-v339{from{opacity:0;transform:scaleY(.35)}to{opacity:1;transform:scaleY(1)}}
+@keyframes beban-lencana-v339{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes beban-muncul-v339{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes beban-bintang-v339{0%{transform:scale(.6) rotate(-18deg);opacity:.35}55%{transform:scale(1.35) rotate(10deg);opacity:1}100%{transform:scale(1) rotate(0);opacity:1}}
+@media(prefers-reduced-motion:reduce){
+  .beban-infografis .beban-batang,.beban-infografis .beban-mini-batang,.beban-infografis .beban-garis-standar,.beban-infografis .beban-lencana>div,.beban-infografis .beban-legenda,.beban-infografis .beban-bintang{animation:none!important;transition:none!important}
+  .beban-siap-animasi:not(.beban-animasi) .beban-batang{width:var(--lebar-beban)!important}
+  .beban-siap-animasi:not(.beban-animasi) .beban-grafik .beban-garis-standar{opacity:1;transform:none}
+  .beban-baris,.beban-baris::after,.beban-lengkap li::after{transition:none!important}
+}

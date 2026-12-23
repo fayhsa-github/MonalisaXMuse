@@ -13,9 +13,9 @@ const cek = (nama, ok) => {
 const blok = css.slice(css.indexOf('/* ---------- v3.36'));
 
 console.log('== Versi + definisi ==');
-cek('APP_VERSION v3.37', app.includes("const APP_VERSION = 'v3.37';"));
-cek('AGENTS + arsip memuat v3.37',
-  agents.includes('v3.37') && arsip.includes('## Definisi v3.37'));
+cek('APP_VERSION v3.38', app.includes("const APP_VERSION = 'v3.39';"));
+cek('AGENTS + arsip memuat v3.38',
+  agents.includes('v3.38') && arsip.includes('## Definisi v3.38'));
 
 console.log('== Submenu di atas isi, bukan vertikal kiri ==');
 cek('layout flex column (submenu atas, isi bawah)',
