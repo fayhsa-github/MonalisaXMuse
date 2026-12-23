@@ -1316,11 +1316,18 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   untuk data klien asli; berbayar tidak dipakai pengembangan
   tetapi data tetap keluar kantor); tanpa key pilihan Google
   ditolak jujur, key dihapus saat Google = kembali lokal.
-  Model Gemini bawaan gemini-4-carbon bisa diganti Admin
-  (v3.17, Fayhsa 23 Des 2026 22:25 WIB "Carbon aja
-  langsung" sesudah contoh resmi Google AI Studio memakai
-  gemini-4-carbon; nama lama tersimpan gemini-4-hydrogen
-  ikut dinormalkan ke carbon)
+  Model Gemini bawaan gemini-helium bisa diganti Admin
+  (v3.18, Fayhsa 23 Des 2026 22:43 WIB "Helium dan flash
+  3.8" sesudah temuan resmi Google malam itu: carbon dan
+  neon hanya berbayar, tidak ada tingkat gratisnya, helium
+  dan 3.8-flash ada tingkat gratisnya; utama helium,
+  cadangan saat sibuk gemini-3.8-flash lalu
+  gemini-3.5-flash-lite; nama warisan tersimpan
+  gemini-4-hydrogen/3.8-flash/2.5-flash/pro dinormalkan ke
+  helium, sedangkan carbon tersimpan diperlakukan pilihan
+  sadar Admin untuk akun berbayar dan dihormati. Sebelumnya
+  v3.17 Fayhsa 22:25 WIB "Carbon aja langsung" menjadikan
+  carbon utama)
   (v3.14, laporan Fayhsa 23 Des 2026 19:32 WIB "HTTP 502
   pilihan ai google": bawaan lama gemini-2.5-flash pensiun
   1 Des 2026, proyek/key baru ditolak 404; v3.15, laporan

@@ -34,16 +34,16 @@ for (const p of ['public/app.js', 'server.js', 'lib/ai-google-v312.js']) {
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.14 satu sumber',
-  app.includes("const APP_VERSION = 'v3.17';")
+  app.includes("const APP_VERSION = 'v3.18';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.14 sesudah v3.13 + aturan hidup model bawaan',
   arsip.indexOf('## Definisi v3.14') > arsip.indexOf('## Definisi v3.13')
-  && agents.includes('Model Gemini bawaan gemini-4-carbon'));
+  && agents.includes('Model Gemini bawaan gemini-helium'));
 
 console.log('== Model bawaan + normalisasi pensiun + kelas gagal (statis) ==');
-cek('model bawaan gemini-4-carbon (kunci ulang v3.17), bukan 2.5 yang pensiun',
-  libG.includes("MODEL_BAWAAN_GOOGLE_V312 = 'gemini-4-carbon'")
-  && app.includes("placeholder=\"gemini-4-carbon\"")
+cek('model bawaan gemini-helium (kunci ulang v3.18), bukan 2.5 yang pensiun',
+  libG.includes("MODEL_BAWAAN_GOOGLE_V312 = 'gemini-helium'")
+  && app.includes("placeholder=\"gemini-helium\"")
   && !app.includes('gemini-2.5-flash\"'));
 cek('nama model pensiun tersimpan dinormalkan otomatis',
   libG.includes('normalkanModelGoogleV314')
@@ -175,9 +175,9 @@ try {
   const teksBiasa = 'klien bilang selama di lapas ikut pembinaan agama dan kerja bakti, siap wajib lapor tiap bulan';
 
   let x = await panggil('/api/admin-ai', { headers: Hadmin });
-  cek('bawaan penyedia lokal + model efektif gemini-4-carbon (v3.15)',
+  cek('bawaan penyedia lokal + model efektif gemini-helium (v3.15)',
     x.r.ok && x.body.ai.penyedia === 'lokal'
-    && x.body.ai.google.model === 'gemini-4-carbon', x.teks.slice(0, 300));
+    && x.body.ai.google.model === 'gemini-helium', x.teks.slice(0, 300));
 
   // Keadaan live Fayhsa: Admin menyimpan model lama pensiun.
   x = await panggil('/api/admin-ai/pengaturan', { method: 'PUT', headers: Hadmin,
@@ -185,14 +185,14 @@ try {
       google_model: 'gemini-2.5-flash', konfirmasi_google: true }) });
   cek('model pensiun tersimpan dinormalkan di respons Admin',
     x.r.ok && x.body.ai.penyedia === 'google'
-    && x.body.ai.google.model === 'gemini-4-carbon'
+    && x.body.ai.google.model === 'gemini-helium'
     && !x.teks.includes(KEY_UJI), x.teks.slice(0, 300));
 
   x = await panggil('/api/ai/sempurnakan', { method: 'POST', headers: Hpk,
     body: JSON.stringify({ teks: teksBiasa, permukaan: 'Uji' }) });
   cek('PK berhasil; yang dipanggil model pengganti, bukan pensiun',
     x.r.ok && /selama di Lapas/.test(x.body.hasil || '')
-    && stubModel === 'gemini-4-carbon' && stubKey === KEY_UJI, stubModel);
+    && stubModel === 'gemini-helium' && stubKey === KEY_UJI, stubModel);
 
   const kasus = [
     ['uji-model-pensiun', 'google-model', /tidak tersedia untuk akun Google/],

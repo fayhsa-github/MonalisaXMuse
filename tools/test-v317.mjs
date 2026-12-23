@@ -36,17 +36,17 @@ for (const p of ['public/app.js', 'server.js', 'lib/ai-google-v312.js']) {
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.17 satu sumber',
-  app.includes("const APP_VERSION = 'v3.17';")
+  app.includes("const APP_VERSION = 'v3.18';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
-cek('definisi v3.17 sesudah v3.16 + aturan hidup carbon',
+cek('definisi v3.17 sesudah v3.16 + aturan hidup helium (kunci ulang v3.18)',
   arsip.indexOf('## Definisi v3.17') > arsip.indexOf('## Definisi v3.16')
-  && agents.includes('Model Gemini bawaan gemini-4-carbon')
+  && agents.includes('Model Gemini bawaan gemini-helium')
   && agents.includes('model cadangan Google'));
 
 console.log('== Carbon utama + cadangan saat sibuk (statis) ==');
-cek('model bawaan gemini-4-carbon (kunci ulang v3.17), bukan 2.5 yang pensiun',
-  libG.includes("MODEL_BAWAAN_GOOGLE_V312 = 'gemini-4-carbon'")
-  && app.includes("placeholder=\"gemini-4-carbon\"")
+cek('model bawaan gemini-helium (kunci ulang v3.18), bukan 2.5 yang pensiun',
+  libG.includes("MODEL_BAWAAN_GOOGLE_V312 = 'gemini-helium'")
+  && app.includes("placeholder=\"gemini-helium\"")
   && !app.includes('gemini-2.5-flash\"'));
 cek('nama model pensiun tersimpan dinormalkan otomatis',
   libG.includes('normalkanModelGoogleV314')
@@ -113,7 +113,7 @@ const stub = createServer((req, res) => {
     }
     // Carbon sibuk terus,
     // cadangan 3.8-flash menjawab.
-    if (isiUser.includes('uji-utama-sibuk') && j.model === 'gemini-4-carbon')
+    if (isiUser.includes('uji-utama-sibuk') && j.model === 'gemini-helium')
       return balas(503, { error: { code: 503, status: 'UNAVAILABLE',
         message: 'high demand ' + KEY_UJI } });
     if (isiUser.includes('uji-sibuk-terus')) return balas(503, { error: {
@@ -202,7 +202,7 @@ async function login(base, username, password) {
   return h;
 }
 
-console.log('== Sandbox v3.17: carbon utama, sibuk -> cadangan menjawab ==');
+console.log('== Sandbox v3.17: helium utama (kunci ulang v3.18), sibuk -> cadangan menjawab ==');
 const dir = buatSandbox();
 const sv = await jalankanServer(dir);
 const semuaRespons = [];
@@ -222,32 +222,35 @@ try {
   const teksBiasa = 'klien bilang selama di lapas ikut pembinaan agama dan kerja bakti, siap wajib lapor tiap bulan';
 
   let x = await panggil('/api/admin-ai', { headers: Hadmin });
-  cek('bawaan penyedia lokal + model efektif gemini-4-carbon (v3.17)',
+  cek('bawaan penyedia lokal + model efektif gemini-helium (v3.18)',
     x.r.ok && x.body.ai.penyedia === 'lokal'
-    && x.body.ai.google.model === 'gemini-4-carbon', x.teks.slice(0, 300));
+    && x.body.ai.google.model === 'gemini-helium', x.teks.slice(0, 300));
 
   // Keadaan live Fayhsa: model tersimpan gemini-4-hydrogen.
   x = await panggil('/api/admin-ai/pengaturan', { method: 'PUT', headers: Hadmin,
     body: JSON.stringify({ penyedia: 'google', google_api_key: KEY_UJI,
       google_model: 'gemini-4-hydrogen', konfirmasi_google: true }) });
-  cek('model hydrogen tersimpan dinormalkan ke carbon di respons Admin',
+  cek('model hydrogen tersimpan dinormalkan ke helium di respons Admin',
     x.r.ok && x.body.ai.penyedia === 'google'
-    && x.body.ai.google.model === 'gemini-4-carbon'
+    && x.body.ai.google.model === 'gemini-helium'
     && !x.teks.includes(KEY_UJI), x.teks.slice(0, 300));
 
   // Bentuk contoh AI Studio models/gemini-4-carbon diterima.
   x = await panggil('/api/admin-ai/pengaturan', { method: 'PUT', headers: Hadmin,
     body: JSON.stringify({ penyedia: 'google',
       google_model: 'models/gemini-4-carbon', konfirmasi_google: true }) });
-  cek('bentuk models/gemini-4-carbon diterima jadi carbon polos',
+  cek('bentuk models/gemini-4-carbon diterima, carbon pilihan sadar dihormati (v3.18)',
     x.r.ok && x.body.ai.google.model === 'gemini-4-carbon',
     x.teks.slice(0, 300));
+  x = await panggil('/api/admin-ai/pengaturan', { method: 'PUT', headers: Hadmin,
+    body: JSON.stringify({ penyedia: 'google',
+      google_model: 'gemini-helium', konfirmasi_google: true }) });
 
   x = await panggil('/api/ai/sempurnakan', { method: 'POST', headers: Hpk,
     body: JSON.stringify({ teks: teksBiasa, permukaan: 'Uji' }) });
-  cek('PK berhasil; yang dipanggil carbon lewat Interactions store=false',
+  cek('PK berhasil; yang dipanggil helium lewat Interactions store=false',
     x.r.ok && /selama di Lapas/.test(x.body.hasil || '')
-    && stubModel === 'gemini-4-carbon' && stubKey === KEY_UJI
+    && stubModel === 'gemini-helium' && stubKey === KEY_UJI
     && stubBadan.store === false && !('tools' in stubBadan)
     && stubBadan.generation_config.thinking_level === 'low'
     && !('temperature' in stubBadan.generation_config)
@@ -255,8 +258,8 @@ try {
     && stubBadan.input.includes('Contoh catatan:')
     && stubBadan.input.includes('kerja bakti'), JSON.stringify(stubBadan).slice(0, 300));
 
-  cek('berhasil utama: model_dipakai carbon, bukan cadangan',
-    x.body.model_dipakai === 'gemini-4-carbon' && x.body.cadangan === false,
+  cek('berhasil utama: model_dipakai helium, bukan cadangan',
+    x.body.model_dipakai === 'gemini-helium' && x.body.cadangan === false,
     x.teks.slice(0, 250));
 
   urutanModelStub = [];
@@ -266,7 +269,7 @@ try {
     x.r.ok && /selama di Lapas/.test(x.body.hasil || '')
     && x.body.cadangan === true
     && x.body.model_dipakai === 'gemini-3.8-flash'
-    && urutanModelStub.join(',') === 'gemini-4-carbon,gemini-4-carbon,gemini-3.8-flash'
+    && urutanModelStub.join(',') === 'gemini-helium,gemini-helium,gemini-3.8-flash'
     && !x.teks.includes(KEY_UJI),
     urutanModelStub.join(',') + ' ' + x.teks.slice(0, 250));
 
@@ -295,10 +298,10 @@ try {
       && pola.test(x.body.error || '') && !x.teks.includes(KEY_UJI),
       x.teks.slice(0, 250));
     if (kode === 'google-kuota') cek('kuota TIDAK diganti model cadangan',
-      urutanModelStub.join(',') === 'gemini-4-carbon',
+      urutanModelStub.join(',') === 'gemini-helium',
       urutanModelStub.join(','));
     if (kode === 'google-sibuk') cek('semua sibuk: utama + dua cadangan dicoba',
-      urutanModelStub.join(',') === 'gemini-4-carbon,gemini-4-carbon,gemini-3.8-flash,gemini-3.8-flash,gemini-3.5-flash-lite,gemini-3.5-flash-lite'
+      urutanModelStub.join(',') === 'gemini-helium,gemini-helium,gemini-3.8-flash,gemini-3.8-flash,gemini-3.5-flash-lite,gemini-3.5-flash-lite'
       && /model cadangan Google juga sibuk/.test(x.body.error || ''),
       urutanModelStub.join(','));
   }
@@ -314,7 +317,7 @@ try {
     JSON.stringify(statusLog));
   cek('ai_log mencatat model yang dipakai (utama + cadangan)',
     (x.body.log || []).some(l => l.status === 'BERHASIL' && l.model === 'gemini-3.8-flash')
-    && (x.body.log || []).some(l => l.status === 'BERHASIL' && l.model === 'gemini-4-carbon'),
+    && (x.body.log || []).some(l => l.status === 'BERHASIL' && l.model === 'gemini-helium'),
     JSON.stringify((x.body.log || []).map(l => l.status + '/' + l.model)));
   cek('key tidak bocor ke respons/log server mana pun',
     !semuaRespons.join('\n').includes(KEY_UJI)

@@ -32,7 +32,7 @@ for (const p of ['public/app.js', 'server.js', 'lib/ai-google-v312.js']) {
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.12 satu sumber',
-  app.includes("const APP_VERSION = 'v3.17';")
+  app.includes("const APP_VERSION = 'v3.18';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.12 sesudah v3.11 + aturan hidup pilihan penyedia',
   arsip.indexOf('## Definisi v3.12') > arsip.indexOf('## Definisi v3.11')
@@ -60,7 +60,7 @@ cek('key lewat header, bukan URL; alamat luar selain Google resmi ditolak',
   && libG.includes('generativelanguage.googleapis.com')
   && !libG.includes('key='));
 cek('model bawaan Flash + progres menyesuaikan penyedia',
-  libG.includes("MODEL_BAWAAN_GOOGLE_V312 = 'gemini-4-carbon'")
+  libG.includes("MODEL_BAWAAN_GOOGLE_V312 = 'gemini-helium'")
   && app.includes("perkiraan = 'beberapa detik'")
   && app.includes("let perkiraan = '±50 detik'"));
 cek('ai_log mencatat penyedia + audit tanpa API key',
@@ -184,7 +184,7 @@ try {
   cek('bawaan penyedia AI Lokal + Google key belum terisi',
     x.r.ok && x.body.ai.penyedia === 'lokal'
     && x.body.ai.google.api_key.terpasang === false
-    && x.body.ai.google.model === 'gemini-4-carbon', x.teks.slice(0, 300));
+    && x.body.ai.google.model === 'gemini-helium', x.teks.slice(0, 300));
   x = await panggil('/api/ai/status', { headers: Hpk });
   cek('status PK menyebut penyedia lokal', x.r.ok && x.body.penyedia === 'lokal');
 
@@ -226,7 +226,7 @@ try {
     x.r.ok && /selama di Lapas/.test(x.body.hasil || '') && x.body.penyedia === 'google'
     && Array.isArray(x.body.tanda), x.teks.slice(0, 300));
   cek('key sampai ke Google tiruan lewat header + model bawaan Flash',
-    stubKeyDiterima === KEY_UJI && stubModel === 'gemini-4-carbon',
+    stubKeyDiterima === KEY_UJI && stubModel === 'gemini-helium',
     stubModel);
   cek('prompt sistem terkunci yang sama terkirim ke Google',
     /penyunting bahasa Pembimbing Kemasyarakatan/.test(stubSistem)

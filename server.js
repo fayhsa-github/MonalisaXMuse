@@ -23120,7 +23120,7 @@ app.put('/api/admin-ai/pengaturan', requireAuth, (req, res) => {
   }
   let modelBaru = null;
   if (b.google_model !== undefined && String(b.google_model).trim() !== '') {
-    // Bentuk contoh Google AI Studio "models/gemini-4-carbon"
+    // Bentuk contoh Google AI Studio "models/gemini-helium"
     // diterima (v3.17) — awalan models/ dibuang, tersimpan polos.
     const model = String(b.google_model).trim().replace(/^models\//i, '');
     if (!/^[A-Za-z0-9._-]{3,80}$/.test(model)) {

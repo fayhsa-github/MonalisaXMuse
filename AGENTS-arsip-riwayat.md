@@ -10043,3 +10043,36 @@ bawaan penyedia tetap AI Lokal, chatbot Mona tetap lokal
 dan belum dibangun. Uji server Google tiruan lokal, tanpa
 API key asli; ketersediaan carbon untuk proyek Fayhsa
 dibuktikan sendiri dengan kalimat samaran sesudah live.
+
+## Definisi v3.18
+
+Model utama Google jadi gemini-helium, atas keputusan
+Fayhsa 23 Des 2026 22:43 WIB ("Helium dan flash 3.8")
+sesudah temuan resmi Google (pricing docs dicek malam itu):
+gemini-4-carbon dan gemini-4-neon tidak tersedia di tingkat
+gratis (berbayar saja), sedangkan gemini-helium,
+gemini-4-hydrogen, dan kelas Flash/Flash-Lite ada tingkat
+gratisnya; hydrogen kapasitas gratisnya terbukti penuh
+(lima GAGAL_GOOGLE_SIBUK 22:09-22:15 WIB). Perubahan: model
+bawaan Google gemini-helium; cadangan saat helium sibuk
+(5xx sesudah retry sekali) gemini-3.8-flash lalu
+gemini-3.5-flash-lite sebagai jaring terakhir, semua ada
+tingkat gratisnya, hydrogen tetap tidak jadi cadangan;
+kelas gagal lain tidak diganti model dan dijawab jujur
+seperti sebelumnya; model yang dipakai tercatat ai_log +
+tampil Admin + catatan jujur panel PK bila cadangan yang
+menjawab. Normalisasi nama warisan tersimpan
+gemini-4-hydrogen/3.8-flash/2.5-flash/pro kini ke helium
+(database live tersimpan hydrogen sembuh tanpa Admin
+mengubah apa pun); nama gemini-4-carbon tersimpan tidak
+dinormalkan karena kolom model Admin bisa diketik bebas —
+carbon tersimpan diperlakukan pilihan sadar Admin untuk
+akun berbayar dan dihormati apa adanya. Hint model kartu
+Admin menyebut helium bawaan tingkat gratis dan satu
+kalimat jujur carbon/neon hanya berbayar. Prompt v3
+terkunci + pemeriksa frasa + hasil berdampingan + khusus
+PK + store=false + tanpa tools pencarian tidak berubah;
+bawaan penyedia tetap AI Lokal, chatbot Mona tetap lokal
+dan belum dibangun. Uji server Google tiruan lokal, tanpa
+API key asli; ketersediaan helium untuk proyek Fayhsa
+dibuktikan sendiri dengan kalimat samaran sesudah live.
