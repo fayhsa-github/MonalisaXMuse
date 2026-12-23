@@ -42,7 +42,7 @@ for (const p of ['public/app.js', 'server.js', 'lib/chatbot-mona-v319.js', 'lib/
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.19 satu sumber',
-  app.includes("const APP_VERSION = 'v3.34';")
+  app.includes("const APP_VERSION = 'v3.37';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.19 sesudah v3.18 + aturan hidup Mona lokal',
   arsip.indexOf('## Definisi v3.19') > arsip.indexOf('## Definisi v3.18')
@@ -377,7 +377,7 @@ try {
     x.body.ambigu === true
     && /nama mirip/.test(x.body.jawaban || '')
     && (x.body.jawaban || '').includes('Andi Samaran319 Putra')
-    && /Bapak\/Ibu maksud yang mana/.test(x.body.jawaban || '')
+    && /maksud yang mana/.test(x.body.jawaban || '') && !(x.body.jawaban || '').includes('Bapak/Ibu')
     && !(x.body.jawaban || '').includes('Budi Samaran319'),
     JSON.stringify(x.body).slice(0, 400));
 
@@ -391,7 +391,7 @@ try {
   x = await tanya(pkKosong, { cepat: 'tenggat', pesan: 'Litmas mendekati tenggat' });
   cek('data kosong dijawab jujur tidak ada data, bukan error/tebakan',
     x.r.ok && /tidak ada data Litmas/.test(x.body.jawaban || '')
-    && /hak akses Bapak\/Ibu/.test(x.body.jawaban || '')
+    && /hak akses/.test(x.body.jawaban || '') && !(x.body.jawaban || '').includes('Bapak/Ibu')
     && !(x.body.jawaban || '').includes('Samaran319'),
     JSON.stringify(x.body).slice(0, 350));
 

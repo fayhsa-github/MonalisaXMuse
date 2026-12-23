@@ -16,11 +16,14 @@ CREATE TABLE IF NOT EXISTS users (
   pangkat_golongan TEXT,
   jabatan TEXT,
   bagian TEXT,
+  jenis_kelamin TEXT CHECK (jenis_kelamin IN ('L','P')),
   email TEXT,
   alamat TEXT,
   foto_path TEXT,
   foto_mime TEXT,
   foto_diubah_pada TEXT,
+  spesimen_ttd_path TEXT,
+  spesimen_ttd_diubah_pada TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 

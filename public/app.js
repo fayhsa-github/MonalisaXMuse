@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.34';
+const APP_VERSION = 'v3.37';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -8807,6 +8807,7 @@ function userFormModalHTML(u) {
       <div><label>Pangkat/Golongan</label><input id="uPangkat" list="dl-pangkat" value="${esc(u ? (u.pangkat_golongan || '') : '')}" placeholder="Pilih atau ketik — cth: Penata (III/c)"></div>
       <div><label>Jabatan Struktural</label><input id="uJabatanTxt" list="dl-jabatan-pegawai" value="${esc(u ? (u.jabatan || '') : '')}" placeholder="Pilih atau ketik jabatan struktural"></div>
       <div><label>Unit Kerja</label><input id="uBagian" list="dl-bagian" value="${esc(u ? (u.bagian || '') : '')}" placeholder="Pilih atau ketik unit kerja"></div>
+      <div><label>Jenis Kelamin (sapaan Mona)</label><select id="uJenisKelamin"><option value="" ${!u || !u.jenis_kelamin ? 'selected' : ''}>Belum tercatat</option><option value="L" ${u && u.jenis_kelamin === 'L' ? 'selected' : ''}>Laki-laki</option><option value="P" ${u && u.jenis_kelamin === 'P' ? 'selected' : ''}>Perempuan</option></select></div>
       <div><label>No. HP (WhatsApp)</label><input id="uNoTelp" type="tel" inputmode="tel" data-no-hp value="${esc(u ? (u.no_telp || '') : '')}" placeholder="cth: 0812xxxxxxxx"></div>
       <div><label>Email Google</label><input id="uEmailGoogle" value="${esc(u ? (u.email_google || '') : '')}" placeholder="Contoh: nama@gmail.com"></div>
       <div><label>Seksi (pejabat; PK tidak dibedakan Anak/Dewasa)</label><select id="uSeksi">${['UMUM', 'BKD', 'BKA'].map(x => `<option value="${x}" ${(u ? u.seksi : 'UMUM') === x ? 'selected' : ''}>${SEKSI_LABEL[x]}</option>`).join('')}</select></div>
@@ -8841,6 +8842,7 @@ async function simpanUserForm(id) {
   const bagian = $('#uBagian').value.trim() || null;
   const no_telp = $('#uNoTelp').value.trim() || null;
   const email_google = $('#uEmailGoogle').value.trim() || null;
+  const jenis_kelamin = $('#uJenisKelamin').value || null;
   if (!nama) { toast('Nama wajib diisi.', 'err'); return; }
   if (!peran) { toast('Pilih peran user.', 'err'); return; }
   // v2.36 — Kasi/Kasubsi wajib seksi Anak/Dewasa (sama server).
@@ -8854,11 +8856,11 @@ async function simpanUserForm(id) {
       if (!username || !pass) { toast('Username dan password awal wajib diisi.', 'err'); return; }
       if (!nip) { toast('NIP wajib diisi untuk user baru (login memakai NIP).', 'err'); return; }
       if (pass.length < 6) { toast('Password awal minimal 6 karakter.', 'err'); return; }
-      await api('/api/users', { method: 'POST', body: JSON.stringify({ username, nip, nama, password: pass, peran, seksi, jabatan_fungsional: jabatan, pangkat_golongan, jabatan: jabatanTxt, bagian, no_telp, email_google }) });
+      await api('/api/users', { method: 'POST', body: JSON.stringify({ username, nip, nama, password: pass, peran, seksi, jabatan_fungsional: jabatan, pangkat_golongan, jabatan: jabatanTxt, bagian, no_telp, email_google, jenis_kelamin }) });
       toast('User dibuat. Minta user ganti password saat login pertama.');
     } else {
       const aktif = $('#uAktif').value === '1' ? 1 : 0;
-      await api('/api/users/' + id, { method: 'PUT', body: JSON.stringify({ nama, nip, peran, seksi, aktif, jabatan_fungsional: jabatan, pangkat_golongan, jabatan: jabatanTxt, bagian, no_telp, email_google }) });
+      await api('/api/users/' + id, { method: 'PUT', body: JSON.stringify({ nama, nip, peran, seksi, aktif, jabatan_fungsional: jabatan, pangkat_golongan, jabatan: jabatanTxt, bagian, no_telp, email_google, jenis_kelamin }) });
       toast('User diperbarui.');
     }
     closeModal(); show('users');
@@ -12607,7 +12609,10 @@ async function aiSempurnakan(idTextarea, permukaan) {
       // pemanasan), batas server 5 menit; batas browser harus di
       // atasnya, bukan bawaan api() 30 detik yang membatalkan di
       // tengah jalan ("Koneksi ke server terlalu lama").
-      timeoutMs: 90000,
+      // v3.37 — model dingin (muat + pemanasan + jawab) bisa
+      // melewati 90 detik; browser menunggu 6 menit, progres
+      // tetap tampil per detik.
+      timeoutMs: 360000,
       body: JSON.stringify({ teks, permukaan }),
     });
     clearInterval(timer);
@@ -17806,14 +17811,22 @@ function monaTandaBaruV319(ada) {
   const tanda = document.getElementById('monaTandaBaru');
   if (tanda) tanda.classList.toggle('hidden', !ada);
 }
+function monaSapaanPenggunaV335() {
+  if (ME && ME.jenis_kelamin === 'L') return 'Bapak';
+  if (ME && ME.jenis_kelamin === 'P') return 'Ibu';
+  return ME && ME.nama ? ME.nama : 'Bapak/Ibu';
+}
+function monaTeksSapaanV335(teks) {
+  return String(teks || '').split('Bapak/Ibu').join(monaSapaanPenggunaV335());
+}
 function monaSapaanV319() {
-  const nama = ME && ME.nama ? ' Bapak/Ibu ' + ME.nama : ' Bapak/Ibu';
+  const nama = ' ' + monaSapaanPenggunaV335();
   return 'Halo' + nama + ', selamat datang. Saya Mona, asisten di MONALISA. '
     + 'Saya bisa membantu memeriksa Litmas yang mendekati tenggat, daftar '
     + 'klien berjalan, Litmas berjalan, klien anak dan dewasa, klien wajib '
     + 'lapor hari ini, besok, dan minggu ini, ringkasan beban, dan pengakhiran bimbingan '
     + 'terdekat. Silakan pilih pertanyaan cepat di bawah ini atau ketik '
-    + 'pertanyaan Bapak/Ibu ya.';
+    + 'pertanyaan ' + monaSapaanPenggunaV335() + ' ya.';
 }
 // v3.29 — tiga keadaan persis preview: tertutup (launcher
 // "Tanya Mona"), terbuka (panel), minimize (minibar putih
@@ -17902,6 +17915,11 @@ async function kirimMonaV319(cepat, labelCepat, opsiUlang) {
   const pesan = opsiUlang && opsiUlang.pesan ? opsiUlang.pesan
     : cepat ? (labelCepat || '') : (input ? input.value.trim() : '');
   if (!cepat && !pesan) return;
+  // v3.35 — riwayat pertanyaan sesi panel ini dikirim supaya
+  // koreksi lanjutan ("bukan tahun 2027 maksudnya") dipahami
+  // server; teks pertanyaan saja, tidak disimpan server.
+  const riwayatMona = (MONA_V319.pesan || [])
+    .filter(m => m.dari === 'saya').map(m => m.teks).slice(-6);
   if (input && !cepat && !opsiUlang) { input.value = ''; monaKirimSegarkanV329(); }
   // v3.30 — Coba lagi mengulang pertanyaan terakhir persis,
   // tanpa menduplikat balon pengguna di percakapan.
@@ -17925,13 +17943,13 @@ async function kirimMonaV319(cepat, labelCepat, opsiUlang) {
       const kalimat = MONA_PENENANG_V319[MONA_V319.penenangKe % MONA_PENENANG_V319.length];
       MONA_V319.penenangKe++;
       if (mengetik) mengetik.remove();
-      monaBalonV319('mona', kalimat);
+      monaBalonV319('mona', monaTeksSapaanV335(kalimat));
       mengetik = monaMengetikV319();
     }, 1200));
     MONA_PENENANG_LAMA_V319.forEach((kalimat, i) => {
       timer.push(setTimeout(() => {
         if (mengetik) mengetik.remove();
-        monaBalonV319('mona', kalimat);
+        monaBalonV319('mona', monaTeksSapaanV335(kalimat));
         mengetik = monaMengetikV319();
       }, 20000 + i * 25000));
     });
@@ -17943,7 +17961,8 @@ async function kirimMonaV319(cepat, labelCepat, opsiUlang) {
   try {
     const d = await api('/api/chatbot-mona', {
       method: 'POST', timeoutMs: 90000,
-      body: JSON.stringify(cepat ? { cepat, pesan } : { pesan }),
+      body: JSON.stringify(cepat ? { cepat, pesan, riwayat: riwayatMona }
+        : { pesan, riwayat: riwayatMona }),
     });
     selesaiMenunggu();
     // v3.21 — jawaban daftar: pengantar kalimat Mona + tabel
@@ -17951,7 +17970,7 @@ async function kirimMonaV319(cepat, labelCepat, opsiUlang) {
     // kalimat biasa.
     const teksTampil = d.tabel
       ? (d.pengantar || d.jawaban || '')
-      : (d.jawaban || 'Mohon maaf, Bapak/Ibu, saya belum bisa menjawab saat ini.');
+      : (d.jawaban || monaTeksSapaanV335('Mohon maaf, Bapak/Ibu, saya belum bisa menjawab saat ini.'));
     monaBalonV319('mona', teksTampil,
       { tabel: d.tabel || null, penutup: d.tabel ? (d.penutup || null) : null });
     MONA_V319.pesan.push({ dari: 'mona', teks: teksTampil,
@@ -17972,7 +17991,7 @@ async function kirimMonaV319(cepat, labelCepat, opsiUlang) {
             + 'ulang dulu ya, lalu tanyakan lagi ke saya.'
           : 'Mohon maaf, Bapak/Ibu, sambungan ke server terputus. '
             + 'Silakan tekan Coba lagi ya, atau periksa langsung lewat menu terkait.';
-      const baris = monaBalonV319('mona', sebab);
+      const baris = monaBalonV319('mona', monaTeksSapaanV335(sebab));
       if (baris) {
         const balon = baris.querySelector('.mona-balon');
         if (balon) {
@@ -18024,6 +18043,29 @@ function monaKirimSegarkanV329() {
   if (input && kirim) kirim.disabled = input.value.trim().length === 0;
 }
 function pasangMonaV319() {
+  // v3.35 — header/launcher/kaki/placeholder/teaser dinamis
+  // mengikuti sapaan pengguna login.
+  try {
+    const sapaan = monaSapaanPenggunaV335();
+    document.querySelectorAll('#monaV319 .mona-judul small').forEach(el => {
+      el.innerHTML = '<i aria-hidden="true"></i>Online — siap membantu ' + esc(sapaan);
+    });
+    document.querySelectorAll('#monaTombol .mona-lbl small').forEach(el => {
+      el.textContent = 'Siap membantu ' + sapaan;
+    });
+    const kaki = document.querySelector('#monaV319 .mona-kaki');
+    if (kaki) kaki.textContent = 'Mona membantu seputar penggunaan Monalisa ya, ' + sapaan + '.';
+    const inp = document.getElementById('monaInput');
+    if (inp) inp.placeholder = 'Ketik pertanyaan ' + sapaan + ' di sini…';
+    const teaser = document.getElementById('monaTeaser');
+    if (teaser && teaser.childNodes.length) {
+      teaser.childNodes.forEach(n => {
+        if (n.nodeType === 3 && n.textContent.includes('Halo')) {
+          n.textContent = ' Halo, ' + sapaan + '… perkenalkan, saya ';
+        }
+      });
+    }
+  } catch (e) { /* sapaan statis netral tetap terbaca */ }
   const tombol = document.getElementById('monaTombol');
   if (!tombol || tombol.dataset.terpasang) return;
   tombol.dataset.terpasang = '1';

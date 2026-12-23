@@ -23,7 +23,7 @@ console.log('== Sintaks + versi + definisi ==');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' }); cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
 cek('APP_VERSION v3.29 satu sumber',
-  app.includes("const APP_VERSION = 'v3.34';")
+  app.includes("const APP_VERSION = 'v3.37';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.29 sesudah v3.28 + aturan hidup',
   arsip.indexOf('## Definisi v3.29') > arsip.indexOf('## Definisi v3.28')

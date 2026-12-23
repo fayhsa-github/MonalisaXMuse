@@ -10731,3 +10731,107 @@ gelap, prefers-reduced-motion tanpa transisi dot. Sapuan
 indikator carousel lain: hanya carousel login ini yang
 memakai dot indikator. Test tools/test-v334.mjs.
 APP_VERSION v3.34.
+
+## Definisi v3.35 — Mona paham rentang pengakhiran + sanjungan
+
+Fayhsa 24 Des 2026 02:08 WIB bertanya ke Mona "kamu bisa
+cek juga gak klien aku yang berakhir tahun besok ?" tetapi
+Mona hanya menjawab rentang 30 hari, lalu koreksi "bukan
+tahun 2027 maksudnya" dijawab di luar cakupan. Intent
+pengakhiran Mona diperbaiki: paham "berakhir tahun
+besok/tahun depan", "berakhir tahun 2027" (tahun tertentu),
+"berakhir tahun ini", bulan tertentu (nama bulan dengan/
+tanpa tahun, bulan ini/depan), rentang 30/90 hari (dan
+n bulan), tanpa rentang = pengakhiran terdekat 30 hari
+seperti sebelumnya. Jawaban dari data server sesuai hak
+akses (PK caseload sendiri): jumlah + daftar nama +
+tanggal berakhir dalam rentang itu urut tanggal, tampil
+maks 15 + sisa disebut, jujur bila tidak ada, pemberitahuan
+H-7 tetap disebut bila sudah jatuh tempo. Koreksi lanjutan
+dalam sesi panel yang sama ("bukan tahun 2027 maksudnya")
+dipahami sebagai koreksi rentang pertanyaan pengakhiran
+sebelumnya — riwayat pertanyaan pengguna sesi panel (teks
+saja maks 6, tidak disimpan server) dikirim frontend;
+tanpa riwayat pun "tahun 2027" + berakhir/klien cukup
+dikenali. Tambahan Fayhsa 02:09 WIB "kalimat sanjungan
+dari user juga gak di respon ama mona": sanjungan/pujian/
+terima kasih/sapaan hangat ("kamu pinter deh", "makasih
+mona", "bagus banget", "hebat", "cantik", "keren")
+dijawab ramah sopan seperti perempuan dengan variasi wajar
+tidak berlebihan lalu menawarkan bantuan berikutnya, tidak
+jatuh ke di luar cakupan. Mona tetap AI lokal/data server
+v3.30, tidak mengarang. Test tools/test-v335.mjs.
+Batasan wajar (Fayhsa 02:10 WIB "kasih batasan yang
+wajar lah"): sanjungan sopan hangat secukupnya, tidak
+genit/berlebihan/romantis, tidak mengaku manusia/
+perasaan, tetap asisten kerja Bapas; pertanyaan pribadi/
+romantis/rayuan diarahkan halus kembali ke bantuan
+Monalisa; data hanya sesuai hak akses, nasihat/keputusan
+hukum tetap petugas/pejabat, tidak mengarang — tertulis
+di prompt terkunci + jawaban server. Setiap pertanyaan data pengguna dijawab detail dari
+data server sesuai hak akses, jangan menyerah: klien
+berjalan/aktif/berakhir rentang apa pun, wajib lapor,
+tenggat Litmas, beban, anak/dewasa, PK klien, status
+layanan, jadwal Sidang TPP pengguna, tugas pengguna —
+rincian nama/tanggal/status/jumlah; ambigu ditanya balik
+spesifik nama/rentang, bukan ditolak; tidak ada dijawab
+jujur + rentang yang dicek. Sapaan menyesuaikan pengguna login (Fayhsa 02:11 WIB):
+laki-laki "Bapak", perempuan "Ibu" dari jenis kelamin
+pegawai tercatat (kolom users.jenis_kelamin, diisi Admin
+TU di Manajemen User); tidak tercatat sapa nama saja,
+tidak menebak — sapu sapaan/header/launcher/kaki panel/
+jawaban server/panduan/batasan, nol "Bapak/Ibu" generik
+untuk yang diketahui. Wawasan Mona diperluas (Fayhsa
+02:12 WIB "dilatih ainya biar luas ya wawasannya"):
+pengetahuan umum Bapas/pemasyarakatan/PK (Litmas,
+pendampingan, pembimbingan, pengawasan, reintegrasi
+PB/CB/CMB/asimilasi, Sidang TPP, anev, asesmen
+RRI/kriminogenik/ISPN, wajib lapor, registrasi,
+persuratan/sprint, KUHP/KUHAP baru garis besar) panduan
+server terkunci + prompt model lokal, sinonim/singkatan
+dikenali luas; tidak mengarang pasal/keputusan, hukum
+spesifik diarahkan petugas/pejabat + sumber resmi.
+APP_VERSION v3.35.
+
+## Definisi v3.36 — Admin API desktop sama seperti HP, submenu di atas
+
+Fayhsa 24 Des 2026 02:15 WIB screenshot desktop Admin API:
+chip ringkasan submenu vertikal kiri patah kata
+(WhatsAp/p, Riw/aya/t, Car/ous/el) dan panel kanan
+kepotong; "kok gini sih yang di desktop, samain ama yang
+di hp aja deh" + "di hp posisinya di atas". Admin API
+desktop disamakan HP: daftar submenu di ATAS isi sebagai
+baris rapi (bukan vertikal kiri), isi submenu di bawahnya
+selebar panel tidak kepotong, chip ringkasan status
+membungkus kata utuh tidak patah tengah kata
+(overflow-wrap/word-break normal pada label + chip),
+kartu section satu kolom konsisten, overflow URL/kode
+v3.32 tetap. HP tidak diubah tampilannya (baris gulir,
+ringkasan tersembunyi seperti sebelumnya). Pilihan submenu
+diingat per perangkat, draft antar-submenu tetap, hak
+Admin TU/Kepala tetap. Test tools/test-v336.mjs.
+APP_VERSION v3.36.
+
+## Definisi v3.37 — Sempurnakan Kalimat AI lokal tidak 502 lagi
+
+Fayhsa 24 Des 2026 02:19 WIB: fitur rapikan teks AI lokal
+status 502 padahal sudah dipilih AI lokal di Admin. Parent
+cek PC: model qwen3-8b-q4_k_m.gguf + folder llama ada di
+kedua instance, proses llama tidak jalan saat dicek.
+Penyebab paling mungkin bertumpuk: batas panggilan model
+server 45 detik di bawah waktu model hangat ±50 detik;
+browser menyerah 90 detik saat model dingin (muat +
+pemanasan + jawab) lalu pemanasan yang dibatalkan membuat
+percobaan berikutnya menembak server belum sehat; dua
+instance berebut port AI 18081 yang sama; spawn gagal
+stderr ditelan stdio ignore. Perbaikan: batas model 150
+detik + browser 6 menit, pemanasan saat server start dan
+status fitur dicek, proses belum sehat ditunggu, gagal
+start spawn ulang sekali + stderr ke log server,
+sambungan putus coba ulang sekali, antrean maks 5 jujur
+bila penuh, port AI mengikuti port aplikasi
+(3001->18081, 3002->18082), gagal lokal pesan bahasa
+pengguna bukan 502, pilihan lokal dihormati persis tidak
+dialihkan Google, Mona tetap lokal. Test
+tools/test-v337.mjs (mock spawn/fetch lokal).
+APP_VERSION v3.37.

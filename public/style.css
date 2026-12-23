@@ -4563,3 +4563,34 @@ html[data-tema="gelap"] .admin-panel .admin-kartu h3{color:var(--ink)}
   .auth-v8 .carousel-titik-v320 button.carousel-dot-v334{transition:none}
 }
 }
+
+/* ---------- v3.36 — Admin API desktop sama seperti HP
+   (Fayhsa 24 Des 2026 02:15 WIB screenshot desktop: chip
+   ringkasan submenu kiri patah kata WhatsAp/p, Riw/aya/t,
+   Car/ous/el dan panel kanan kepotong; "samain ama yang
+   di hp aja deh", "di hp posisinya di atas").
+   Daftar submenu di ATAS isi sebagai baris rapi seperti
+   HP di semua lebar, isi di bawahnya selebar panel tidak
+   kepotong, chip ringkasan membungkus kata utuh (tidak
+   patah tengah kata). HP tidak diubah tampilannya. */
+.admin-api-layout{display:flex;flex-direction:column;gap:14px;max-width:1180px;margin:0 auto;min-width:0}
+.admin-submenu-daftar{position:static;display:flex;flex-direction:row;flex-wrap:wrap;gap:6px;width:100%;box-sizing:border-box;padding:8px}
+.admin-submenu-item{flex:1 1 180px;width:auto;min-width:0;align-items:flex-start;padding:9px 12px;box-sizing:border-box}
+.admin-submenu-item.active{box-shadow:inset 0 -3px 0 var(--gold,#c9a227)}
+.admin-submenu-ikon{width:30px;height:30px}
+.admin-submenu-teks{min-width:0}
+.admin-submenu-label{overflow-wrap:normal;word-break:normal}
+.admin-submenu-ringkas{display:flex;flex-wrap:wrap;gap:4px;overflow-wrap:normal;word-break:normal}
+.admin-submenu-ringkas .admin-ringkas-chip{display:inline-flex;flex-wrap:wrap;max-width:100%;box-sizing:border-box;overflow-wrap:normal;word-break:normal;white-space:normal}
+.admin-submenu-ringkas .admin-ringkas-chip b{overflow-wrap:normal;word-break:normal}
+.admin-api-isi{width:100%;min-width:0;box-sizing:border-box}
+.admin-panel{width:100%;max-width:none;min-width:0;box-sizing:border-box}
+@media(max-width:860px){
+  .admin-submenu-daftar{flex-wrap:nowrap;overflow-x:auto}
+  .admin-submenu-item{flex:0 0 auto}
+  .admin-submenu-ringkas{display:none}
+}
+@media print{
+  .admin-submenu-daftar{display:none!important}
+  .admin-api-layout{display:block;max-width:none}
+}

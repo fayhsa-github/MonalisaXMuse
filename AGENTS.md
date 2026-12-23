@@ -1369,6 +1369,21 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   putus/menutup di tengah membatalkan pekerjaan AI di server
   (antre dilewati, panggilan model terputus) supaya antrean
   satu permintaan tidak tertahan sisa yang batal.
+  **AI lokal nyala sendiri + error jujur (v3.37, Fayhsa
+  24 Des 2026 02:19 WIB status 502 padahal AI lokal dipilih
+  di Admin)**: batas panggilan model 150 detik (model hangat
+  ±50 detik, batas lama 45 detik membatalkan hasil hampir
+  jadi), browser menunggu 6 menit; model dipanaskan saat
+  server start + status fitur dicek/dibuka; proses ada tapi
+  belum sehat ditunggu sehatnya, gagal start di-spawn ulang
+  sekali + stderr dicatat log server, sambungan putus
+  dicoba ulang sekali sesudah menyalakan lagi; antrean
+  maks 5, penuh dijawab jujur; port AI mengikuti port
+  aplikasi (3001->18081, 3002->18082) supaya dua instance
+  tidak berebut; gagal lokal = pesan bahasa pengguna
+  (model sedang disiapkan/antrean penuh/hasil kosong),
+  bukan 502 mentah, dan pilihan lokal Admin tidak pernah
+  diam-diam dialihkan ke Google. Mona tetap lokal.
 - **Chatbot Mona AI lokal saja (v3.19, Fayhsa 23 Des 2026
   rancangan 18:01 WIB, penegasan 19:06 WIB "chatbotnya
   tetep pake ai lokal", perintah bangun 22:54 WIB, penenang
@@ -1755,18 +1770,46 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   hari ini mona" (+ varian besok/minggu ini) dijawab
   daftar hari itu dari data hak akses + status
   Terjadwal/Sudah hadir, fokus hari sesuai pertanyaan.
+- **Mona paham rentang pengakhiran + sanjungan (v3.35,
+  Fayhsa 24 Des 2026 02:08-02:09 WIB)**: intent
+  pengakhiran paham tahun besok/depan, tahun tertentu
+  (2027), tahun ini, bulan tertentu, 30/90 hari; tanpa
+  rentang = terdekat 30 hari. Jawab jumlah + daftar nama
+  + tanggal berakhir urut tanggal sesuai hak akses (PK
+  caseload sendiri), maks 15 + sisa disebut, jujur kosong.
+  Koreksi lanjutan sesi panel yang sama ("bukan tahun
+  2027 maksudnya") dipahami dari riwayat pertanyaan sesi
+  itu (teks saja, tidak disimpan); tanpa riwayat pun
+  tahun + berakhir/klien dikenali. Sanjungan/pujian/
+  terima kasih dijawab ramah sopan bervariasi wajar +
+  tawaran bantuan berikutnya, tidak di luar cakupan.
+  Batasan wajar: sopan hangat secukupnya, tidak genit/
+  berlebihan/romantis, tidak mengaku manusia/perasaan,
+  tetap asisten kerja Bapas; pribadi/romantis/rayuan
+  diarahkan halus ke bantuan Monalisa; data hanya hak
+  akses, keputusan hukum petugas/pejabat, tidak mengarang.
+  Data pengguna dijawab detail jangan menyerah (klien
+  berjalan/aktif/berakhir, wajib lapor, tenggat, beban,
+  anak/dewasa, PK/status layanan klien, Sidang TPP,
+  tugas pengguna); ambigu tanya balik nama/rentang.
+  Sapaan Bapak/Ibu/nama sesuai jenis kelamin pegawai
+  tercatat (Admin TU isi di Manajemen User), tidak
+  menebak; wawasan Bapas/pemasyarakatan/PK luas panduan
+  terkunci + prompt, tanpa karang pasal/keputusan.
 - **Admin API submenu beneran + kartu konsisten + anti
   overflow (v3.31, Fayhsa 24 Des 2026 01:32 WIB: submenu
   kok pakai tab, kartu tiap menu tidak konsisten tidak
   sama kayak Komunikasi, layanan Google API melebihi
   kotak kartunya)**: submenu Admin API bukan tab — daftar
-  submenu vertikal di kiri (desktop, ikon + label +
-  ringkasan status singkat per submenu dari pemuat yang
-  sama), klik hanya isi submenu itu di kanan, panel lain
-  tetap di DOM (draft tidak hilang), pilihan terakhir
-  diingat per perangkat (localStorage
-  monalisa-admin-submenu); HP daftar jadi baris rapi di
-  atas isi, tetap satu isi tampil. Semua kartu Admin API
+  submenu baris rapi di ATAS isi desktop + HP (v3.36,
+  Fayhsa 24 Des 2026 02:15 WIB desktop disamakan HP;
+  sebelumnya vertikal kiri desktop chip patah kata +
+  panel kanan kepotong), ikon + label + chip ringkasan
+  membungkus kata utuh, isi di bawahnya selebar panel,
+  klik hanya isi submenu itu, panel lain tetap di DOM
+  (draft tidak hilang), pilihan terakhir diingat per
+  perangkat (localStorage monalisa-admin-submenu), tetap
+  satu isi tampil. Semua kartu Admin API
   satu gaya seperti Komunikasi (kelas admin-kartu: kepala
   judul + penjelasan, isi, tombol aksi; padding/radius/
   bayangan/jarak sama) disusun satu-satu ke bawah satu
