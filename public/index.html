@@ -270,6 +270,31 @@ bersihkan();
     <main><div id="appView"></div></main>
     <footer class="app-foot"><b>MONALISA</b> <span class="foot-sep">•</span> Monitoring Evaluasi Kinerja Pelayanan Publik {{INSTANSI_NAMA_SINGKAT}} <span class="foot-sep">•</span> <span class="foot-versi" data-app-version aria-label="Versi aplikasi"></span></footer>
   </div>
+  <!-- v3.19 chatbot Mona: tombol bulat pojok kanan bawah mengikuti
+       halaman (di dalam appShell, hanya tampil sesudah login),
+       jendela bisa di-minimize tanpa kehilangan percakapan.
+       Avatar memakai logo Monalisa asli existing. -->
+  <div id="monaV319" class="mona-v319">
+    <section id="monaJendela" class="mona-jendela hidden" aria-label="Chat dengan Mona">
+      <header class="mona-kepala">
+        <span class="mona-avatar"><img src="logo-mark.svg" alt=""></span>
+        <span class="mona-judul"><b>Mona</b><small>Asisten MONALISA</small></span>
+        <button type="button" id="monaMinimize" class="mona-minimize" aria-label="Minimize chat Mona" title="Minimize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+      </header>
+      <div id="monaIsi" class="mona-isi" aria-live="polite"></div>
+      <div class="mona-cepat" aria-label="Pertanyaan cepat">
+        <button type="button" data-mona-cepat="tenggat">Litmas mendekati tenggat</button>
+        <button type="button" data-mona-cepat="wajlap">Wajib lapor hari ini &amp; besok</button>
+        <button type="button" data-mona-cepat="beban">Ringkasan beban saya</button>
+        <button type="button" data-mona-cepat="pengakhiran">Pengakhiran terdekat</button>
+      </div>
+      <div class="mona-kirim-baris">
+        <input id="monaInput" type="text" maxlength="500" placeholder="Tulis pertanyaan Bapak/Ibu…" aria-label="Pertanyaan untuk Mona" autocomplete="off">
+        <button type="button" id="monaKirim" aria-label="Kirim pertanyaan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg></button>
+      </div>
+    </section>
+    <button type="button" id="monaTombol" class="mona-tombol" aria-label="Chat dengan Mona" aria-expanded="false" title="Chat dengan Mona"><img src="logo-mark.svg" alt=""><span>Mona</span><span id="monaTandaBaru" class="mona-tanda-baru hidden" aria-label="Ada jawaban baru dari Mona"></span></button>
+  </div>
 </div>
 
 <!-- v2.12 — halaman dipulihkan dari bfcache (Back/Forward):

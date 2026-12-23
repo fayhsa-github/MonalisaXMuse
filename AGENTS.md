@@ -1360,7 +1360,7 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   Runtime +
   model biner di folder model/ di luar GitHub; belum
   terpasang = tombol jujur belum aktif, pekerjaan PK tetap
-  jalan. Chatbot Mona belum dibangun, menyusul. Batas waktu browser panggilan sempurnakan:
+  jalan. Batas waktu browser panggilan sempurnakan:
   batas browser 6 menit, di atas batas proses
   server 5 menit (v3.11, laporan Fayhsa 23 Des 2026 18:37 WIB
   "Koneksi ke server terlalu lama" — bawaan api() 30 detik
@@ -1368,6 +1368,50 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   putus/menutup di tengah membatalkan pekerjaan AI di server
   (antre dilewati, panggilan model terputus) supaya antrean
   satu permintaan tidak tertahan sisa yang batal.
+- **Chatbot Mona AI lokal saja (v3.19, Fayhsa 23 Des 2026
+  rancangan 18:01 WIB, penegasan 19:06 WIB "chatbotnya
+  tetep pake ai lokal", perintah bangun 22:54 WIB, penenang
+  22:57 WIB, akurasi 22:58 WIB)**: tombol bulat pojok kanan
+  bawah mengikuti halaman (hanya sesudah login), jendela
+  chat bisa di-minimize tanpa kehilangan percakapan (state
+  memori halaman saja, isi chat tidak disimpan database/
+  audit/WA/email/publik), balon user kanan + Mona kiri
+  beravatar logo asli + nama Mona, bahasa sangat ramah
+  sopan seperti perempuan, sapaan + pertanyaan cepat, HP
+  responsif, z-index di bawah modal. Mona HANYA AI lokal
+  yang sama + antrean yang sama dengan Sempurnakan Kalimat;
+  pilihan Google tidak pernah menyentuh Mona; saklar AI
+  Admin TU mati/model belum terpasang = Mona jujur tidak
+  tersedia. AI tidak membaca database bebas: server
+  mengambilkan fakta dengan penyaring menu existing (PK
+  caseload sendiri + seksi peran tambahan, Kasi/Kasubsi
+  kategorinya, Kepala/Admin TU semua; Litmas PK termasuk
+  yang ditunjuk ke dia), angka hitungan server, prompt
+  terkunci (lib/chatbot-mona-v319.js: hanya fakta server
+  persis, dilarang menambah/membulatkan/menyimpulkan nama/
+  angka/tanggal/status, dilarang nasihat hukum/keputusan
+  PB-CB-CMB), keluaran model diverifikasi server (angka/
+  nama/frasa status di luar fakta = jawaban susunan server
+  dipakai, user tidak menerima karangan). Data kosong
+  jujur tidak ada data untuk hak akses itu; nama ambigu
+  diminta memilih dari pilihan server, satu nama jelas
+  dijawab khusus dari fakta server; tanggal bisnis
+  Monalisa + tenggat hari kerja/cuti existing; jawaban
+  menyebut dasar ringkas per hari ini. Lingkup: tenggat
+  Litmas, wajib lapor hari ini+besok, ringkasan beban,
+  pengakhiran/H-7, bantuan; cepat/bantuan/di-luar-lingkup
+  dijawab server langsung, bebas dalam lingkup disusun
+  model lokal dari fakta server. Karena model lokal lama
+  (±50 detik, pertama ±2,5 menit), pertanyaan bebas yang
+  belum terjawab sesudah jeda singkat dibalas balon
+  penenang bervariasi + indikator titik mengetik, penenang
+  menyusul jujur bila menunggu lama (tanpa hitung mundur
+  palsu); pertanyaan cepat server-langsung tanpa penenang;
+  selama menunggu boleh minimize/pindah menu, jawaban
+  masuk percakapan + tanda halus jawaban baru di tombol
+  Mona; gagal = minta maaf + tombol Coba lagi. ai_log
+  permukaan 'chatbot-mona' tanpa isi; audit mutasi
+  chatbot-mona tanpa isi chat.
 - **Halaman Admin per section (v3.13, Fayhsa 23 Des 2026
   19:10 WIB: "Menu admin kartu admin tu di rapihin ya jadi
   panjang gitu dan kasih section yang jelas untuk tiap

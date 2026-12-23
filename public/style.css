@@ -3741,3 +3741,72 @@ html[data-tema="gelap"] .admin-grup-label{color:#A9BED6;
   .admin-grid{display:block}
   .admin-grid>.card{margin-bottom:12px}
 }
+
+/* v3.19 — chatbot Mona: tombol bulat pojok kanan bawah mengikuti
+   halaman, jendela chat balon + pertanyaan cepat, minimize tanpa
+   kehilangan percakapan. z-index 90 = di bawah modal (100) dan
+   toast (200): modal lain selalu di atas Mona. Pastel navy-emas,
+   gelap/terang ikut token tema, HP menyesuaikan layar. */
+.mona-v319{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:90}
+.mona-tombol{position:relative;display:flex;align-items:center;gap:8px;height:54px;padding:0 18px 0 10px;border-radius:999px;border:1px solid rgba(201,162,39,.65);background:linear-gradient(145deg,var(--navy-3),var(--navy));color:#F4EFE0;font-size:15px;font-weight:700;cursor:pointer;box-shadow:var(--shadow-lg)}
+.mona-tombol img{width:34px;height:34px;display:block}
+.mona-tombol:hover{transform:translateY(-1px)}
+.mona-jendela{display:flex;flex-direction:column;width:min(370px,calc(100vw - 24px));height:min(560px,calc(100dvh - 110px));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow-lg);overflow:hidden;animation:popIn .25s cubic-bezier(.2,.7,.3,1) both}
+.mona-kepala{display:flex;align-items:center;gap:10px;padding:12px 14px;background:linear-gradient(145deg,var(--navy-3),var(--navy));color:#F4EFE0}
+.mona-avatar{flex:0 0 auto;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.12);border:1px solid rgba(201,162,39,.65);display:grid;place-items:center}
+.mona-avatar img{width:24px;height:24px;display:block}
+.mona-judul{display:flex;flex-direction:column;line-height:1.15;margin-right:auto}
+.mona-judul b{font-size:16px}
+.mona-judul small{color:#C9D6EA;font-size:12px}
+.mona-minimize{width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:transparent;color:#F4EFE0;display:grid;place-items:center;cursor:pointer}
+.mona-minimize svg{width:18px;height:18px}
+.mona-isi{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:var(--bg)}
+.mona-baris{display:flex;gap:8px;align-items:flex-end;max-width:92%}
+.mona-baris .mona-avatar{width:28px;height:28px}
+.mona-baris .mona-avatar img{width:18px;height:18px}
+.mona-mona{align-self:flex-start}
+.mona-saya{align-self:flex-end;flex-direction:row-reverse}
+.mona-balon{padding:9px 12px;border-radius:16px;font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:var(--shadow-sm)}
+.mona-balon p{margin:0}
+.mona-mona .mona-balon{background:var(--card);border:1px solid var(--line);border-bottom-left-radius:6px}
+.mona-saya .mona-balon{background:linear-gradient(145deg,var(--navy-3),var(--navy));color:#F4EFE0;border-bottom-right-radius:6px}
+.mona-nama{display:block;font-size:11.5px;letter-spacing:.04em;color:var(--gold-deep);margin-bottom:2px}
+html[data-tema="gelap"] .mona-nama{color:var(--gold-2)}
+.mona-mengetik .mona-balon{color:var(--muted);font-style:italic}
+.mona-cepat{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px 4px;background:var(--card)}
+.mona-cepat button{border:1px solid rgba(201,162,39,.65);background:var(--gold-soft);color:var(--navy);border-radius:999px;padding:6px 11px;font-size:12.5px;font-weight:600;cursor:pointer}
+html[data-tema="gelap"] .mona-cepat button{background:#1C3050;color:#F2F7FF}
+.mona-cepat button:hover{filter:brightness(1.04)}
+.mona-kirim-baris{display:flex;gap:8px;padding:10px 12px 12px;background:var(--card)}
+.mona-kirim-baris input{flex:1;min-width:0;height:42px;border:1px solid var(--line);border-radius:999px;padding:0 14px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px}
+.mona-kirim-baris button{flex:0 0 auto;width:42px;height:42px;border-radius:50%;border:1px solid rgba(201,162,39,.65);background:linear-gradient(145deg,var(--navy-3),var(--navy));color:var(--gold-2);display:grid;place-items:center;cursor:pointer}
+.mona-kirim-baris button svg{width:18px;height:18px}
+.tombol-ke-atas-v264{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+body:has(.mona-jendela:not(.hidden)) .tombol-ke-atas-v264{display:none!important}
+/* v3.19 — penenang + indikator mengetik + tanda jawaban baru:
+   jawaban model lokal lama (±50 detik, pertama ±2,5 menit),
+   user tidak menatap layar kosong; tanpa hitung mundur palsu. */
+.mona-tanda-baru{position:absolute;top:2px;right:2px;width:13px;height:13px;border-radius:50%;background:var(--gold);border:2px solid var(--navy);animation:monaDenyutV319 1.6s ease-in-out infinite}
+@keyframes monaDenyutV319{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.25);opacity:.75}}
+.mona-titik{display:inline-flex;gap:4px;align-items:center;padding:4px 2px}
+.mona-titik i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:monaMengetikV319 1.2s ease-in-out infinite}
+.mona-titik i:nth-child(2){animation-delay:.15s}
+.mona-titik i:nth-child(3){animation-delay:.3s}
+@keyframes monaMengetikV319{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-4px);opacity:1}}
+.mona-sembunyi-visual{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.mona-coba-lagi{display:inline-block;margin-top:8px;border:1px solid rgba(201,162,39,.65);background:var(--gold-soft);color:var(--navy);border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:700;cursor:pointer}
+html[data-tema="gelap"] .mona-coba-lagi{background:#1C3050;color:#F2F7FF}
+@media(max-width:640px){
+  .mona-v319{right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+  .mona-jendela{width:calc(100vw - 24px);height:min(560px,calc(100dvh - 96px))}
+  .mona-tombol{height:50px}
+  .tombol-ke-atas-v264{bottom:calc(74px + env(safe-area-inset-bottom,0px))}
+}
+@media(prefers-reduced-motion:reduce){
+  .mona-jendela{animation:none}
+  .mona-tombol:hover{transform:none}
+  .mona-tanda-baru,.mona-titik i{animation:none}
+}
+@media print{
+  .mona-v319{display:none!important}
+}

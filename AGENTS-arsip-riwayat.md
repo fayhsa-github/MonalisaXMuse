@@ -10076,3 +10076,76 @@ bawaan penyedia tetap AI Lokal, chatbot Mona tetap lokal
 dan belum dibangun. Uji server Google tiruan lokal, tanpa
 API key asli; ketersediaan helium untuk proyek Fayhsa
 dibuktikan sendiri dengan kalimat samaran sesudah live.
+
+## Definisi v3.19
+
+Chatbot Mona dibangun, atas perintah Fayhsa 23 Des 2026
+22:54 WIB ("Malam ini aja") mengikuti rancangan bentuknya
+18:01 WIB, penegasan 19:06 WIB "Untuk chatbotnya tetep
+pake ai lokal yah", arahan penenang 22:57 WIB, dan arahan
+akurasi 22:58 WIB ("pastikan jawabannya akurat"): tombol
+bulat pojok kanan bawah mengikuti halaman (di dalam
+appShell, hanya sesudah login), klik membuka jendela
+chat, minimize jadi tombol lagi dan dimunculkan kembali
+tanpa kehilangan percakapan (state hanya di memori
+halaman, isi chat tidak disimpan database/audit/WA/email/
+publik — audit mutasi chatbot-mona pun tanpa isi), balon
+chat pertanyaan user di kanan dan jawaban Mona di kiri
+beravatar logo Monalisa asli + nama Mona, bahasa sangat
+ramah dan sopan seperti perempuan, sapaan pembuka +
+tombol pertanyaan cepat, HP menyesuaikan layar, z-index
+90 di bawah modal (100), gelap/terang ikut token tema,
+ikon SVG. Mona HANYA AI lokal Qwen3-8B/llama.cpp
+127.0.0.1 yang sama dan antrean satu permintaan yang sama
+dengan Sempurnakan Kalimat (tidak ada llama-server
+kedua); pilihan Google API v3.12 tidak pernah menyentuh
+Mona. Saklar AI Admin TU yang sama mengatur Mona: saklar
+mati/model belum terpasang = Mona menjawab jujur sedang
+tidak tersedia. Keamanan data + akurasi: AI tidak membaca
+database bebas — server mengambilkan fakta dengan
+penyaring yang sama dengan menu existing (klienScope: PK
+caseload sendiri + seksi peran tambahan yang dibantu,
+Kasi/Kasubsi kategorinya, Kepala/Admin TU semua; Litmas
+PK ditambah yang ditunjuk ke dia seperti Tugas
+Saya/Profil 360), angka wajib hitungan server, prompt
+Mona terkunci di lib/chatbot-mona-v319.js (hanya fakta
+server giliran itu persis apa adanya, dilarang menambah/
+membulatkan/mengubah/menyimpulkan nama/angka/tanggal/
+status, dilarang nasihat hukum/keputusan PB-CB-CMB,
+gaya sabar-menunggu tanpa menyebut lama waktu), keluaran
+model diverifikasi server sebelum tampil (angka/nama
+berhuruf kapital/frasa status di luar fakta = dibuang,
+jawaban susunan server yang pasti benar yang tampil;
+user tidak pernah menerima karangan). Data kosong
+dijawab jujur tidak ada data untuk hak akses user itu;
+nama klien ambigu dalam hak akses = Mona menyebutkan
+pilihan yang ditemukan server dan meminta memilih, satu
+nama jelas dijawab khusus klien itu dari fakta server;
+tanggal bisnis Monalisa (PC Asia/Jakarta) dan tenggat
+aturan hari kerja/cuti bersama existing, bukan hitungan
+model; jawaban menyebut dasar ringkas per hari ini.
+Lingkup awal: Litmas mendekati/melewati tenggat, klien
+wajib lapor hari ini + besok (manual + turunan existing),
+ringkasan beban (Aktif Bimbingan, Litmas berjalan, tugas
+berikutnya PK), pengakhiran terdekat/H-7, sapaan/bantuan;
+pertanyaan cepat + bantuan + penolakan di luar lingkup
+dijawab server langsung, pertanyaan bebas dalam lingkup
+disusun model lokal dari fakta server. Karena jawaban
+model lokal lama (±50 detik, pemakaian pertama ±2,5
+menit): pertanyaan bebas yang belum terjawab sesudah
+jeda singkat dibalas balon penenang ramah bervariasi +
+indikator titik mengetik beranimasi halus, penenang
+menyusul jujur bila menunggu lama tanpa progres palsu/
+hitung mundur; pertanyaan cepat server-langsung tanpa
+penenang; selama menunggu user bisa minimize dan pindah
+menu, jawaban tetap masuk percakapan dan tombol Mona
+memberi tanda halus jawaban baru (tanpa bunyi/pop-up,
+layar tidak dikunci); gagal/timeout Mona minta maaf
+sopan + tombol Coba lagi. Batas tunggu browser 6 menit
+pola v3.11, pembatalan browser menjalar. Endpoint
+POST /api/chatbot-mona wajib login; ai_log permukaan
+'chatbot-mona' penyedia lokal tanpa isi chat. Uji server
+AI lokal tiruan + database samaran dua PK (kebocoran
+antar-PK, karangan angka/nama model, data kosong, nama
+ambigu), tanpa API key asli dan tanpa panggilan keluar
+selain 127.0.0.1 tiruan.

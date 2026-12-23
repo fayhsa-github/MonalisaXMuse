@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.18';
+const APP_VERSION = 'v3.19';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -8082,6 +8082,7 @@ async function afMuatAi() {
     </div>
     <div class="admin-grup-label">Saklar, batas &amp; simpan</div>
     <label><input type="checkbox" id="afAiAktif" ${a.saklar_aktif ? 'checked' : ''}> Fitur Sempurnakan dengan AI dihidupkan</label>
+    <p class="hint">Saklar yang sama juga mengatur chatbot Mona. Mona selalu memakai AI Lokal di komputer ini (tidak pernah Google API) dan hanya menjawab dari data sesuai hak akses pengguna yang login.</p>
     <label>Batas panjang isian (karakter, 200–8000)</label>
     <input id="afAiBatas" type="number" min="200" max="8000" step="100" value="${esc(String(a.batas_karakter || 2000))}">
     <div class="btn-row"><button class="primary" onclick="afSimpanAi()">Simpan Pengaturan AI</button></div>
@@ -17116,3 +17117,200 @@ async function simpanTtdKlienAsesmen() {
   } catch (e) { toast(e.message, 'err'); }
 }
 
+
+/* v3.19 — Chatbot Mona (Fayhsa 23 Des 2026: tombol bulat pojok
+   kanan bawah mengikuti halaman, minimize tanpa kehilangan
+   percakapan, balon chat, nama Mona, bahasa sangat ramah dan
+   sopan seperti perempuan; chatbot tetap AI lokal; penenang
+   selagi menunggu 22:57 WIB). State percakapan hanya di
+   memori halaman ini — tidak disimpan ke database/audit.
+   Jendela z-index di bawah modal (style.css). */
+const MONA_V319 = { terbuka: false, mulai: false, sibuk: false, pesan: [], penenangKe: 0 };
+const MONA_PENENANG_V319 = [
+  'Baik, Bapak/Ibu, terima kasih pertanyaannya. Sedang saya cekkan datanya ya, mohon ditunggu sebentar.',
+  'Siap, Bapak/Ibu. Saya periksa dulu datanya untuk Bapak/Ibu, sebentar ya.',
+  'Baik, Bapak/Ibu, pertanyaannya sudah saya terima. Sedang saya siapkan jawabannya, mohon bersabar sebentar ya.',
+  'Terima kasih, Bapak/Ibu. Saya cekkan sekarang, ditunggu sebentar ya.',
+];
+const MONA_PENENANG_LAMA_V319 = [
+  'Masih saya susunkan jawabannya ya, Bapak/Ibu. Terima kasih sudah berkenan menunggu.',
+  'Sebentar lagi ya, Bapak/Ibu, jawabannya sedang saya rapikan.',
+];
+function monaBalonV319(dari, teks) {
+  const isi = document.getElementById('monaIsi');
+  if (!isi) return null;
+  const baris = document.createElement('div');
+  baris.className = 'mona-baris ' + (dari === 'saya' ? 'mona-saya' : 'mona-mona');
+  if (dari !== 'saya') {
+    const av = document.createElement('span');
+    av.className = 'mona-avatar';
+    av.innerHTML = '<img src="logo-mark.svg" alt="">';
+    baris.appendChild(av);
+  }
+  const balon = document.createElement('div');
+  balon.className = 'mona-balon';
+  if (dari !== 'saya') {
+    const nama = document.createElement('b');
+    nama.className = 'mona-nama';
+    nama.textContent = 'Mona';
+    balon.appendChild(nama);
+  }
+  const p = document.createElement('p');
+  p.textContent = teks;
+  balon.appendChild(p);
+  baris.appendChild(balon);
+  isi.appendChild(baris);
+  isi.scrollTop = isi.scrollHeight;
+  return baris;
+}
+function monaMengetikV319() {
+  const baris = monaBalonV319('mona', '');
+  if (!baris) return null;
+  baris.classList.add('mona-mengetik');
+  const p = baris.querySelector('p');
+  if (p) {
+    p.innerHTML = '<span class="mona-sembunyi-visual">Mona sedang mengetik…</span>'
+      + '<span class="mona-titik" aria-hidden="true"><i></i><i></i><i></i></span>';
+  }
+  return baris;
+}
+function monaTandaBaruV319(ada) {
+  const tanda = document.getElementById('monaTandaBaru');
+  if (tanda) tanda.classList.toggle('hidden', !ada);
+}
+function monaSapaanV319() {
+  const nama = ME && ME.nama ? ' Bapak/Ibu ' + ME.nama : ' Bapak/Ibu';
+  return 'Halo' + nama + ', selamat datang. Saya Mona, asisten di MONALISA. '
+    + 'Saya bisa membantu memeriksa Litmas yang mendekati tenggat, klien wajib '
+    + 'lapor hari ini dan besok, ringkasan beban, dan pengakhiran bimbingan '
+    + 'terdekat. Silakan pilih pertanyaan cepat di bawah ini atau ketik '
+    + 'pertanyaan Bapak/Ibu ya.';
+}
+function bukaMonaV319() {
+  const jendela = document.getElementById('monaJendela');
+  const tombol = document.getElementById('monaTombol');
+  if (!jendela || !tombol) return;
+  MONA_V319.terbuka = true;
+  jendela.classList.remove('hidden');
+  tombol.classList.add('hidden');
+  tombol.setAttribute('aria-expanded', 'true');
+  monaTandaBaruV319(false);
+  if (!MONA_V319.mulai) {
+    MONA_V319.mulai = true;
+    monaBalonV319('mona', monaSapaanV319());
+  }
+  const isi = document.getElementById('monaIsi');
+  if (isi) isi.scrollTop = isi.scrollHeight;
+  const input = document.getElementById('monaInput');
+  if (input) input.focus();
+}
+function minimizeMonaV319() {
+  const jendela = document.getElementById('monaJendela');
+  const tombol = document.getElementById('monaTombol');
+  if (!jendela || !tombol) return;
+  MONA_V319.terbuka = false;
+  jendela.classList.add('hidden');
+  tombol.classList.remove('hidden');
+  tombol.setAttribute('aria-expanded', 'false');
+  tombol.focus();
+}
+async function kirimMonaV319(cepat, labelCepat) {
+  if (MONA_V319.sibuk) return;
+  const input = document.getElementById('monaInput');
+  const pesan = cepat ? (labelCepat || '') : (input ? input.value.trim() : '');
+  if (!cepat && !pesan) return;
+  if (input && !cepat) input.value = '';
+  monaBalonV319('saya', pesan);
+  MONA_V319.pesan.push({ dari: 'saya', teks: pesan });
+  MONA_V319.sibuk = true;
+  // Indikator mengetik langsung hidup. Balon penenang hanya
+  // untuk jalur yang memang lama: pertanyaan cepat dijawab
+  // server langsung tanpa penenang; pertanyaan bebas diberi
+  // penenang bila jawaban belum datang sesudah jeda singkat,
+  // lalu penenang menyusul yang jujur bila menunggu lama.
+  // Selama menunggu user tetap bisa minimize/pindah menu.
+  let mengetik = monaMengetikV319();
+  const timer = [];
+  if (!cepat) {
+    timer.push(setTimeout(() => {
+      const kalimat = MONA_PENENANG_V319[MONA_V319.penenangKe % MONA_PENENANG_V319.length];
+      MONA_V319.penenangKe++;
+      if (mengetik) mengetik.remove();
+      monaBalonV319('mona', kalimat);
+      mengetik = monaMengetikV319();
+    }, 1200));
+    MONA_PENENANG_LAMA_V319.forEach((kalimat, i) => {
+      timer.push(setTimeout(() => {
+        if (mengetik) mengetik.remove();
+        monaBalonV319('mona', kalimat);
+        mengetik = monaMengetikV319();
+      }, 30000 + i * 45000));
+    });
+  }
+  const selesaiMenunggu = () => {
+    timer.forEach(t => clearTimeout(t));
+    if (mengetik) mengetik.remove();
+  };
+  try {
+    const d = await api('/api/chatbot-mona', {
+      method: 'POST', timeoutMs: 360000,
+      body: JSON.stringify(cepat ? { cepat, pesan } : { pesan }),
+    });
+    selesaiMenunggu();
+    monaBalonV319('mona', d.jawaban || 'Mohon maaf, Bapak/Ibu, saya belum bisa menjawab saat ini.');
+    MONA_V319.pesan.push({ dari: 'mona', teks: d.jawaban || '' });
+    if (!MONA_V319.terbuka) monaTandaBaruV319(true);
+  } catch (e) {
+    selesaiMenunggu();
+    if (ME) {
+      const baris = monaBalonV319('mona',
+        'Mohon maaf, Bapak/Ibu, saya belum bisa menjawab pertanyaan itu saat ini. '
+        + 'Silakan coba lagi ya, atau periksa langsung lewat menu terkait.');
+      if (baris) {
+        const balon = baris.querySelector('.mona-balon');
+        if (balon) {
+          const coba = document.createElement('button');
+          coba.type = 'button';
+          coba.className = 'mona-coba-lagi';
+          coba.textContent = 'Coba lagi';
+          coba.addEventListener('click', () => {
+            coba.remove();
+            if (cepat) kirimMonaV319(cepat, labelCepat);
+            else {
+              const inp = document.getElementById('monaInput');
+              if (inp) inp.value = pesan;
+              kirimMonaV319(null, null);
+            }
+          });
+          balon.appendChild(coba);
+        }
+      }
+      if (!MONA_V319.terbuka) monaTandaBaruV319(true);
+    }
+  } finally {
+    MONA_V319.sibuk = false;
+  }
+}
+function pasangMonaV319() {
+  const tombol = document.getElementById('monaTombol');
+  if (!tombol || tombol.dataset.terpasang) return;
+  tombol.dataset.terpasang = '1';
+  tombol.addEventListener('click', bukaMonaV319);
+  const min = document.getElementById('monaMinimize');
+  if (min) min.addEventListener('click', minimizeMonaV319);
+  const kirim = document.getElementById('monaKirim');
+  if (kirim) kirim.addEventListener('click', () => kirimMonaV319(null, null));
+  const input = document.getElementById('monaInput');
+  if (input) input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); kirimMonaV319(null, null); }
+  });
+  document.querySelectorAll('[data-mona-cepat]').forEach(btn => {
+    btn.addEventListener('click', () =>
+      kirimMonaV319(btn.dataset.monaCepat, btn.textContent.trim()));
+  });
+}
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', pasangMonaV319);
+  } else pasangMonaV319();
+}
