@@ -42,7 +42,7 @@ for (const p of ['public/app.js', 'server.js', 'lib/chatbot-mona-v319.js', 'lib/
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.19 satu sumber',
-  app.includes("const APP_VERSION = 'v3.20';")
+  app.includes("const APP_VERSION = 'v3.21';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.19 sesudah v3.18 + aturan hidup Mona lokal',
   arsip.indexOf('## Definisi v3.19') > arsip.indexOf('## Definisi v3.18')
@@ -419,10 +419,11 @@ try {
   await fetch(sv.base + '/api/admin-ai/pengaturan', { method: 'PUT', headers: H(admin),
     body: JSON.stringify({ aktif: false }) });
   x = await tanya(pk, { cepat: 'tenggat', pesan: 'Litmas mendekati tenggat' });
-  cek('saklar AI mati: Mona jujur sedang tidak tersedia',
+  cek('saklar AI mati: Mona jujur tidak tersedia + format data cadangan (v3.21)',
     x.r.ok && x.body.tersedia === false
     && /sedang tidak tersedia/.test(x.body.jawaban || '')
-    && !(x.body.jawaban || '').includes('Samaran319'),
+    && (x.body.jawaban || '').includes('Andi Samaran319')
+    && !(x.body.jawaban || '').includes('Budi Samaran319'),
     JSON.stringify(x.body).slice(0, 300));
   await fetch(sv.base + '/api/admin-ai/pengaturan', { method: 'PUT', headers: H(admin),
     body: JSON.stringify({ aktif: true }) });

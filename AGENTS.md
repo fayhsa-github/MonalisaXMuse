@@ -1413,6 +1413,50 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   Mona; gagal = minta maaf + tombol Coba lagi. ai_log
   permukaan 'chatbot-mona' tanpa isi; audit mutasi
   chatbot-mona tanpa isi chat.
+- **Perluasan + perapihan Mona (v3.21, Fayhsa 23 Des 2026
+  23:34 WIB "klien berjalan seluruhnya siapa aja" harus
+  dijawab Mona, 23:38 WIB logo terlalu gelap + transisi
+  minimize tidak halus + chatbox jangan terlalu kotak,
+  23:43 WIB default jawaban by AI + tombol cepat by format
+  data + tabel manis, 23:45 WIB percakapan tersimpan
+  sementara di browser)**: lingkup Mona bertambah daftar
+  klien berjalan/Aktif Bimbingan (nama + no. registrasi +
+  kategori/program, total disebut, tampil maks 15 nama,
+  sisanya diarahkan Daftar Klien), Litmas berjalan (nama +
+  jenis + tenggat), klien anak vs dewasa (angka), wajib
+  lapor minggu ini (nama + tanggal, geser libur existing);
+  fakta server ber-hak-akses yang sama (PK caseload sendiri,
+  Kasi/Kasubsi seksinya, Kepala/Admin agregat), kebocoran
+  antar-PK teruji dua arah termasuk lingkup baru. Default:
+  pertanyaan bebas diketik user dijawab AI lokal (penenang +
+  verifikasi anti-karangan v3.19 penuh), tombol pertanyaan
+  cepat dijawab format data server langsung tanpa model/
+  penenang, sapaan + penolakan luar lingkup server langsung;
+  model tidak tersedia/saklar mati untuk lingkup data =
+  jujur sedang tidak tersedia + format data server cadangan
+  supaya user tetap dapat jawaban. Jawaban daftar dirender
+  tabel manis di balon Mona (kepala navy-emas pastel, sudut
+  membulat selaras chatbox, baris selang-seling lembut, HP
+  tidak melebar keluar jendela, gelap/terang jelas) untuk
+  tombol cepat DAN jawaban AI bebas; isi sel persis data
+  server ter-escape (textContent), model hanya pengantar/
+  penutup, tidak menulis isi tabel. Logo tombol + avatar
+  lebih terang (logo asli di atas lingkaran krem emas pucat,
+  tidak digambar ulang); minimize/memunculkan transisi
+  halus menyusut/membesar lembut dari arah tombol
+  opacity+transform ±300ms, hormati prefers-reduced-motion;
+  jendela/balon/kolom ketik/tombol cepat/tabel lebih
+  membulat lembut selaras, tetap rapi profesional.
+  Percakapan tersimpan sementara HANYA di browser perangkat
+  itu (sessionStorage berkunci per user login, maks 60
+  pesan): refresh tidak menghilangkan, akun lain di
+  perangkat sama tidak membaca percakapan sebelumnya, tidak
+  masuk database/audit/WA/email/publik/server, hilang saat
+  logout/sesi berakhir. Avatar balon pertanyaan user =
+  foto profil user login dari jalur Profil Saya existing
+  (tanpa jalur publik baru), belum ada/gagal dimuat =
+  inisial nama lingkaran pastel navy-emas; avatar Mona
+  tetap logo lebih terang.
 - **Carousel berita positif login (v3.20, Fayhsa 23 Des 2026
   23:27 WIB kutipan diganti tautan berita positif
   pemasyarakatan dari Google/Detik/Kompas/KompasTV/DetikNews

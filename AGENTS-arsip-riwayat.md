@@ -10222,3 +10222,39 @@ sumber RSS tiruan lokal + sandbox server (saringan
 positif/kasus/non-pemasyarakatan, dedupe/umur/jumlah,
 endpoint tanpa login hanya empat field, cache kosong aman),
 tanpa internet asli.
+
+## Definisi v3.21
+
+Perluasan + perapihan chatbot Mona (Fayhsa 23 Des 2026
+23:34-23:45 WIB). Lingkup baru: daftar klien
+berjalan/Aktif Bimbingan user (nama + nomor registrasi +
+kategori/program ringkas, total disebut, tampil maks 15
+nama, sisanya diarahkan ke Daftar Klien), Litmas berjalan
+user (nama + jenis + tenggat), klien anak vs dewasa user
+(angka + rincian ringkas), wajib lapor minggu ini (nama +
+tanggal, aturan geser libur existing); semua fakta server
+sesuai hak akses existing, uji kebocoran antar-PK dua arah
+termasuk lingkup baru. Default jawaban: pertanyaan bebas
+diketik user dijawab AI lokal (penenang + verifikasi
+anti-karangan v3.19 penuh), tombol pertanyaan cepat
+dijawab format data server langsung tanpa model/penenang,
+sapaan/penolakan luar lingkup server langsung; model tidak
+tersedia/saklar mati untuk lingkup data = jujur sedang
+tidak tersedia + format data server cadangan. Jawaban
+daftar (klien berjalan, Litmas berjalan/tenggat, wajib
+lapor, pengakhiran, anak-dewasa) dirender tabel manis di
+balon Mona (kepala navy-emas pastel, sudut membulat
+selaras chatbox, baris selang-seling lembut, HP tidak
+melebar keluar jendela, gelap/terang jelas) untuk tombol
+cepat dan jawaban AI bebas; isi sel persis data server
+ter-escape, model hanya pengantar/penutup. Logo tombol +
+avatar lebih terang di atas lingkaran krem emas pucat
+(logo asli, tidak digambar ulang); transisi
+minimize/memunculkan halus menyusut/membesar dari arah
+tombol ±300ms opacity+transform, prefers-reduced-motion
+dihormati; chatbox/balon/kolom ketik/tombol cepat/tabel
+lebih membulat lembut. Percakapan tersimpan sementara
+hanya di browser perangkat itu (sessionStorage berkunci
+per user login, maks 60 pesan), refresh tidak
+menghilangkan, tidak masuk database/audit/server, hilang
+saat logout/sesi berakhir. APP_VERSION v3.21.

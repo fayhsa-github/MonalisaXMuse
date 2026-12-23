@@ -23318,7 +23318,28 @@ function faktaMonaV319(user, lingkup) {
       : 'Baik, Bapak/Ibu. Untuk hak akses Bapak/Ibu, di ' + cakupan
         + ' tidak ada data Litmas yang mendekati atau melewati tenggat dalam 7 hari ke depan per hari ini ('
         + fmtTglID(hariIni) + '). Terima kasih sudah memeriksa.';
-    return { fakta, jawaban };
+    const tabel = rows.length ? { kolom: ['Klien', 'Tenggat', 'Keterangan'],
+      baris: rows.slice(0, 15).map(r => {
+        const sisa = sisaHariKerja(r.deadline);
+        const tglDl = String(r.deadline).slice(0, 10);
+        return [r.klien_nama, fmtTglID(r.deadline),
+          tglDl < hariIni ? 'Sudah lewat' + (sisa !== null && sisa < 0 ? ' ' + Math.abs(sisa) + ' hari kerja' : '')
+            : tglDl === hariIni ? 'Hari ini'
+            : sisa !== null && sisa > 0 ? 'Sisa ' + sisa + ' hari kerja' : 'Segera'];
+      }) } : null;
+    const pengantar = rows.length
+      ? 'Baik, Bapak/Ibu. Di ' + cakupan + ' ada ' + rows.length
+        + ' Litmas yang mendekati atau melewati tenggat'
+        + (lewat ? ', ' + lewat + ' di antaranya sudah melewati tenggat' : '')
+        + (hariIniJml ? ' dan ' + hariIniJml + ' jatuh tempo hari ini' : '') + ':'
+      : jawaban;
+    const penutup = rows.length
+      ? (rows.length > 15 ? 'Dan ' + (rows.length - 15) + ' Litmas lainnya. ' : '')
+        + 'Dasarnya dari Litmas berjalan di ' + cakupan + ' per hari ini ('
+        + fmtTglID(hariIni) + '); rinciannya di menu '
+        + (user.peran === 'PK' ? 'Tugas Saya dan Litmas' : 'Litmas dan Beranda') + '.'
+      : null;
+    return { fakta, jawaban, tabel, pengantar, penutup };
   }
   if (lingkup === 'wajlap') {
     const manual = db.prepare(`SELECT j.tanggal, k.nama AS klien_nama, k.id AS klien_id
@@ -23358,7 +23379,20 @@ function faktaMonaV319(user, lingkup) {
       : 'Baik, Bapak/Ibu. Untuk hak akses Bapak/Ibu, di ' + cakupan
         + ' tidak ada data klien wajib lapor hari ini ('
         + fmtTglID(hariIni) + ') maupun besok (' + fmtTglID(besok) + ').';
-    return { fakta, jawaban };
+    const tabel = semua.length ? { kolom: ['Klien', 'Tanggal wajib lapor'],
+      baris: semua.slice(0, 15).map(r => [r.klien_nama,
+        (String(r.tanggal).slice(0, 10) === hariIni ? 'Hari ini, ' : 'Besok, ')
+        + fmtTglID(r.tanggal)]) } : null;
+    const pengantar = semua.length
+      ? 'Baik, Bapak/Ibu. Klien wajib lapor di ' + cakupan + ': '
+        + bagian.map(b => b.label.toLowerCase() + ' ' + b.rows.length + ' klien').join(', ') + '.'
+      : jawaban;
+    const penutup = semua.length
+      ? (semua.length > 15 ? 'Dan ' + (semua.length - 15) + ' klien lainnya. ' : '')
+        + 'Dasarnya dari jadwal wajib lapor di ' + cakupan + ' per hari ini ('
+        + fmtTglID(hariIni) + '); jadwal lengkapnya di menu Agenda dan Pembimbingan.'
+      : null;
+    return { fakta, jawaban, tabel, pengantar, penutup };
   }
   if (lingkup === 'pengakhiran') {
     const batas30 = db.prepare("SELECT date('now','localtime','+30 days') d").get().d;
@@ -23390,7 +23424,20 @@ function faktaMonaV319(user, lingkup) {
       : 'Baik, Bapak/Ibu. Untuk hak akses Bapak/Ibu, di ' + cakupan
         + ' tidak ada data klien Aktif Bimbingan yang berakhir dalam 30 hari ke depan per hari ini ('
         + fmtTglID(hariIni) + ').';
-    return { fakta, jawaban };
+    const tabel = kandidat.length ? { kolom: ['Klien', 'Berakhir', 'Pemberitahuan H-7'],
+      baris: kandidat.slice(0, 15).map(r => [r.nama, fmtTglID(r.tgl_akhir),
+        fmtTglID(tanggalPengingatH7(r.tgl_akhir))]) } : null;
+    const pengantar = kandidat.length
+      ? 'Baik, Bapak/Ibu. Di ' + cakupan + ' ada ' + kandidat.length
+        + ' klien yang masa bimbingannya berakhir dalam 30 hari ke depan'
+        + (h7JatuhTempo ? ', dan ' + h7JatuhTempo + ' pemberitahuan H-7-nya sudah jatuh tempo' : '') + ':'
+      : jawaban;
+    const penutup = kandidat.length
+      ? (kandidat.length > 15 ? 'Dan ' + (kandidat.length - 15) + ' klien lainnya. ' : '')
+        + 'Dasarnya dari klien Aktif Bimbingan di ' + cakupan + ' per hari ini ('
+        + fmtTglID(hariIni) + '); rinciannya di menu Pembimbingan dan Beranda.'
+      : null;
+    return { fakta, jawaban, tabel, pengantar, penutup };
   }
   if (lingkup === 'beban') {
     const ringkas = ringkasPartisi(baris);
@@ -23423,9 +23470,159 @@ function faktaMonaV319(user, lingkup) {
       + '); angka lengkapnya selalu bisa Bapak/Ibu lihat di Beranda.';
     return { fakta, jawaban };
   }
+
+  // v3.21 — perluasan lingkup (Fayhsa 23 Des 2026 23:34 WIB
+  // "klien berjalan seluruhnya siapa aja" harus dijawab Mona):
+  // daftar dari fakta server ber-hak-akses yang sama, tampil
+  // dibatasi 15 nama + arahan menu, tabel dari data server.
+  if (lingkup === 'klien-berjalan') {
+    const ringkas = ringkasPartisi(baris);
+    const urut = [...barisAktif].sort((a, b) => String(a.nama).localeCompare(String(b.nama)));
+    const tampil = urut.slice(0, 15);
+    const daftar = tampil.map(r => '- ' + r.nama
+      + (r.no_registrasi ? ' (' + r.no_registrasi + ')' : '')
+      + ' — ' + (r.kategori || '-') + (r.jenis_program ? ', ' + r.jenis_program : ''));
+    const fakta = 'Klien Aktif Bimbingan (berjalan) di ' + cakupan + ': '
+      + urut.length + ' klien, dari ' + ringkas.berjalan
+      + ' klien berjalan seluruhnya per hari ini (' + fmtTglID(hariIni) + ').'
+      + (daftar.length ? '\n' + daftar.join('\n') : '')
+      + (urut.length > tampil.length ? '\n- dan ' + (urut.length - tampil.length) + ' klien lainnya.' : '');
+    const pengantar = urut.length
+      ? 'Baik, Bapak/Ibu. Klien Aktif Bimbingan di ' + cakupan + ' ada '
+        + urut.length + ' klien, dari ' + ringkas.berjalan
+        + ' klien berjalan seluruhnya. Berikut daftarnya:'
+      : null;
+    const penutup = urut.length
+      ? (urut.length > tampil.length
+          ? 'Ditampilkan ' + tampil.length + ' nama pertama dari ' + urut.length
+            + ' klien; daftar lengkapnya di menu Daftar Klien dan Pembimbingan ya, Bapak/Ibu.'
+          : 'Daftar lengkapnya juga bisa Bapak/Ibu lihat di menu Daftar Klien dan Pembimbingan.')
+      : null;
+    const jawaban = urut.length
+      ? pengantar + '\n' + daftar.join('\n')
+        + (urut.length > tampil.length ? '\n- dan ' + (urut.length - tampil.length) + ' klien lainnya.' : '')
+        + '\n' + penutup
+      : 'Baik, Bapak/Ibu. Untuk hak akses Bapak/Ibu, di ' + cakupan
+        + ' tidak ada data klien Aktif Bimbingan per hari ini ('
+        + fmtTglID(hariIni) + ').';
+    const tabel = urut.length ? { kolom: ['Nama klien', 'No. Registrasi', 'Kategori', 'Program'],
+      baris: tampil.map(r => [r.nama, r.no_registrasi || '-', r.kategori || '-',
+        r.jenis_program || '-']) } : null;
+    return { fakta, jawaban, tabel, pengantar: pengantar || jawaban, penutup };
+  }
+  if (lingkup === 'litmas-berjalan') {
+    const rows = db.prepare(`SELECT l.deadline, l.jenis_litmas, l.status, k.nama AS klien_nama
+      FROM litmas l JOIN klien k ON k.id=l.klien_id
+      WHERE l.status IN ('Masuk','Diproses') AND l.arsip_pada IS NULL AND ${litWhere}
+      ORDER BY (l.deadline IS NULL), l.deadline ASC, k.nama ASC`).all(...litParams);
+    const tampil = rows.slice(0, 15);
+    const daftar = tampil.map(r => '- ' + r.klien_nama
+      + (r.jenis_litmas ? ' — Litmas ' + r.jenis_litmas : ' — Litmas')
+      + (r.deadline ? ', tenggat ' + fmtTglID(r.deadline) : ', tenggat belum tercatat'));
+    const fakta = 'Litmas berjalan di ' + cakupan + ': ' + rows.length
+      + ' Litmas per hari ini (' + fmtTglID(hariIni) + ').'
+      + (daftar.length ? '\n' + daftar.join('\n') : '')
+      + (rows.length > tampil.length ? '\n- dan ' + (rows.length - tampil.length) + ' Litmas lainnya.' : '');
+    const pengantar = rows.length
+      ? 'Baik, Bapak/Ibu. Litmas berjalan di ' + cakupan + ' ada '
+        + rows.length + ' Litmas. Berikut daftarnya:'
+      : null;
+    const penutup = rows.length
+      ? (rows.length > tampil.length
+          ? 'Ditampilkan ' + tampil.length + ' Litmas pertama dari ' + rows.length
+            + '; daftar lengkapnya di menu Litmas'
+            + (user.peran === 'PK' ? ' dan Tugas Saya' : '') + ' ya, Bapak/Ibu.'
+          : 'Rinciannya juga bisa Bapak/Ibu lihat di menu Litmas'
+            + (user.peran === 'PK' ? ' dan Tugas Saya' : '') + '.')
+      : null;
+    const jawaban = rows.length
+      ? pengantar + '\n' + daftar.join('\n')
+        + (rows.length > tampil.length ? '\n- dan ' + (rows.length - tampil.length) + ' Litmas lainnya.' : '')
+        + '\n' + penutup
+      : 'Baik, Bapak/Ibu. Untuk hak akses Bapak/Ibu, di ' + cakupan
+        + ' tidak ada data Litmas berjalan per hari ini (' + fmtTglID(hariIni) + ').';
+    const tabel = rows.length ? { kolom: ['Klien', 'Jenis Litmas', 'Tenggat'],
+      baris: tampil.map(r => [r.klien_nama, r.jenis_litmas || '-',
+        r.deadline ? fmtTglID(r.deadline) : 'Belum tercatat']) } : null;
+    return { fakta, jawaban, tabel, pengantar: pengantar || jawaban, penutup };
+  }
+  if (lingkup === 'anak-dewasa') {
+    const hitungKat = (kat) => ({
+      aktif: barisAktif.filter(r => r.kategori === kat).length,
+      berjalan: baris.filter(r => !r.berakhir && r.kategori === kat).length,
+    });
+    const anak = hitungKat('Anak');
+    const dewasa = hitungKat('Dewasa');
+    const fakta = 'Klien anak dan dewasa di ' + cakupan + ' per hari ini ('
+      + fmtTglID(hariIni) + '): Anak Aktif Bimbingan ' + anak.aktif
+      + ' dari ' + anak.berjalan + ' klien anak berjalan; Dewasa Aktif Bimbingan '
+      + dewasa.aktif + ' dari ' + dewasa.berjalan + ' klien dewasa berjalan.';
+    const jawaban = 'Baik, Bapak/Ibu. Di ' + cakupan + ' per hari ini ('
+      + fmtTglID(hariIni) + '):\n'
+      + '- Klien Anak: ' + anak.aktif + ' Aktif Bimbingan, dari '
+      + anak.berjalan + ' klien anak berjalan\n'
+      + '- Klien Dewasa: ' + dewasa.aktif + ' Aktif Bimbingan, dari '
+      + dewasa.berjalan + ' klien dewasa berjalan'
+      + '\nAngka lengkapnya selalu bisa Bapak/Ibu lihat di Beranda dan Daftar Klien.';
+    const tabel = { kolom: ['Kategori', 'Aktif Bimbingan', 'Berjalan seluruhnya'],
+      baris: [['Anak', String(anak.aktif), String(anak.berjalan)],
+        ['Dewasa', String(dewasa.aktif), String(dewasa.berjalan)]] };
+    const pengantar = 'Baik, Bapak/Ibu. Berikut klien anak dan dewasa di '
+      + cakupan + ' per hari ini (' + fmtTglID(hariIni) + '):';
+    const penutup = 'Angka lengkapnya selalu bisa Bapak/Ibu lihat di Beranda dan Daftar Klien.';
+    return { fakta, jawaban, tabel, pengantar, penutup };
+  }
+  if (lingkup === 'wajlap-minggu') {
+    const batas7 = db.prepare("SELECT date('now','localtime','+6 days') d").get().d;
+    const manual = db.prepare(`SELECT j.tanggal, k.nama AS klien_nama, k.id AS klien_id
+      FROM jadwal j JOIN klien k ON k.id=j.klien_id
+      WHERE j.jenis='Wajib Lapor' AND j.status='Terjadwal'
+        AND j.tanggal BETWEEN ? AND ? AND ${s.where}${tanpaBerakhir}
+      ORDER BY j.tanggal ASC, k.nama ASC`)
+      .all(hariIni, batas7, ...s.params, ...idBerakhir);
+    const turunan = wajlapTurunanDalamRentang(s, hariIni, batas7, barisAktif)
+      .map(r => ({ tanggal: String(r.tanggal).slice(0, 10), klien_nama: r.klien_nama, klien_id: r.klien_id }));
+    const terlihat = new Set();
+    const semua = [...manual, ...turunan].filter(r => {
+      const kunci = idKan(r.klien_id) + '|' + String(r.tanggal).slice(0, 10);
+      if (terlihat.has(kunci)) return false;
+      terlihat.add(kunci);
+      return true;
+    }).sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal))
+      || String(a.klien_nama).localeCompare(String(b.klien_nama)));
+    const tampil = semua.slice(0, 15);
+    const daftar = tampil.map(r => '- ' + r.klien_nama + ' — ' + fmtTglID(r.tanggal));
+    const fakta = 'Klien wajib lapor minggu ini di ' + cakupan + ' ('
+      + fmtTglID(hariIni) + ' sampai ' + fmtTglID(batas7) + '): '
+      + semua.length + ' klien.'
+      + (daftar.length ? '\n' + daftar.join('\n') : '')
+      + (semua.length > tampil.length ? '\n- dan ' + (semua.length - tampil.length) + ' klien lainnya.' : '');
+    const pengantar = semua.length
+      ? 'Baik, Bapak/Ibu. Klien wajib lapor minggu ini di ' + cakupan
+        + ' (' + fmtTglID(hariIni) + ' sampai ' + fmtTglID(batas7) + ') ada '
+        + semua.length + ' klien:'
+      : null;
+    const penutup = semua.length
+      ? (semua.length > tampil.length
+          ? 'Ditampilkan ' + tampil.length + ' nama pertama dari ' + semua.length
+            + ' klien; jadwal lengkapnya di menu Agenda dan Pembimbingan ya, Bapak/Ibu.'
+          : 'Jadwal lengkapnya juga bisa Bapak/Ibu lihat di menu Agenda dan Pembimbingan.')
+      : null;
+    const jawaban = semua.length
+      ? pengantar + '\n' + daftar.join('\n')
+        + (semua.length > tampil.length ? '\n- dan ' + (semua.length - tampil.length) + ' klien lainnya.' : '')
+        + '\n' + penutup
+      : 'Baik, Bapak/Ibu. Untuk hak akses Bapak/Ibu, di ' + cakupan
+        + ' tidak ada data klien wajib lapor minggu ini (' + fmtTglID(hariIni)
+        + ' sampai ' + fmtTglID(batas7) + ').';
+    const tabel = semua.length ? { kolom: ['Klien', 'Tanggal wajib lapor'],
+      baris: tampil.map(r => [r.klien_nama, fmtTglID(r.tanggal)]) } : null;
+    return { fakta, jawaban, tabel, pengantar: pengantar || jawaban, penutup };
+  }
   const jawaban = 'Halo, Bapak/Ibu. Saya Mona, asisten di MONALISA. '
     + 'Saya bisa membantu memeriksa Litmas yang mendekati tenggat, '
-    + 'klien wajib lapor hari ini dan besok, ringkasan beban '
+    + 'daftar klien berjalan, Litmas berjalan, klien anak dan dewasa, '
+    + 'klien wajib lapor hari ini, besok, dan minggu ini, ringkasan beban '
     + (user.peran === 'PK' ? 'caseload Bapak/Ibu' : 'di wilayah Bapak/Ibu')
     + ', dan pengakhiran bimbingan terdekat. Silakan pilih pertanyaan '
     + 'cepat di bawah ini atau ketik pertanyaan Bapak/Ibu. Untuk '
@@ -23490,30 +23687,58 @@ app.post('/api/chatbot-mona', requireAuth, async (req, res) => {
   if (!pesan && !cepat) {
     return res.status(400).json({ error: 'Silakan ketik pertanyaan Bapak/Ibu dulu ya.' });
   }
-  const k = konfigurasiAiV310();
-  if (!k.saklarAktif || !aiLokalV310.statusAiV310().terpasang) {
-    catatMona(k.saklarAktif ? 'BELUM_AKTIF' : 'DILEWATI', null);
+  // v3.21 — default jawaban (Fayhsa 23 Des 2026 23:43 WIB):
+  // pertanyaan bebas diketik user dijawab AI lokal (penenang +
+  // verifikasi v3.19 tetap); tombol cepat = format data server
+  // langsung. Model tidak tersedia/saklar mati untuk lingkup
+  // data: jujur + format data server sebagai cadangan supaya
+  // user tetap dapat jawabannya. Tabel daftar selalu dari data
+  // server (pengantar/penutup kalimat Mona), model tidak
+  // menulis isi tabel.
+  const lingkup = cepat || chatbotMonaV319.klasifikasikanMonaV319(pesan);
+  const kirimFakta = (hasilFakta, jawabanTeks, ekstra = {}) => res.json({
+    ok: true, tersedia: true, lingkup, jawaban: jawabanTeks,
+    pengantar: hasilFakta.pengantar || jawabanTeks,
+    tabel: hasilFakta.tabel || null,
+    penutup: hasilFakta.penutup || null, ...ekstra,
+  });
+  if (!lingkup) {
+    catatMona('DILUAR_LINGKUP', null);
     return res.json({
-      ok: true, tersedia: false,
+      ok: true, tersedia: true, lingkup: null,
+      jawaban: 'Mohon maaf, Bapak/Ibu, pertanyaan itu di luar yang bisa saya bantu. '
+        + 'Saya bisa membantu memeriksa Litmas mendekati tenggat, daftar klien '
+        + 'berjalan, Litmas berjalan, klien anak dan dewasa, klien wajib lapor '
+        + 'hari ini, besok, dan minggu ini, ringkasan beban, dan pengakhiran '
+        + 'bimbingan terdekat. Untuk hal lain, silakan buka menu terkait di '
+        + 'MONALISA ya, Bapak/Ibu. Penilaian dan keputusan tetap pada petugas '
+        + 'dan pejabat berwenang.',
+    });
+  }
+  const k = konfigurasiAiV310();
+  const modelSiap = k.saklarAktif && aiLokalV310.statusAiV310().terpasang;
+  if (!modelSiap && lingkup !== 'bantuan') {
+    let hasilFakta = null;
+    try { hasilFakta = faktaMonaV319(req.user, lingkup); } catch (e) { hasilFakta = null; }
+    catatMona(k.saklarAktif ? 'BELUM_AKTIF' : 'DILEWATI', null);
+    if (hasilFakta) {
+      const catatan = 'Mohon maaf, Bapak/Ibu, saya sedang tidak tersedia '
+        + 'untuk menyusun jawaban saat ini, tetapi datanya saya sampaikan '
+        + 'apa adanya ya. ';
+      return kirimFakta(hasilFakta, catatan + hasilFakta.jawaban, {
+        tersedia: false,
+        pengantar: catatan + (hasilFakta.pengantar || hasilFakta.jawaban),
+      });
+    }
+    return res.json({
+      ok: true, tersedia: false, lingkup,
       jawaban: 'Mohon maaf, Bapak/Ibu, saya sedang tidak tersedia saat ini. '
         + 'Silakan periksa langsung lewat menu Beranda, '
         + (req.user.peran === 'PK' ? 'Tugas Saya, ' : '')
         + 'Litmas, dan Agenda ya. Terima kasih atas pengertiannya.',
     });
   }
-  const lingkup = cepat || chatbotMonaV319.klasifikasikanMonaV319(pesan);
-  if (!lingkup) {
-    catatMona('DILUAR_LINGKUP', null);
-    return res.json({
-      ok: true, tersedia: true, lingkup: null,
-      jawaban: 'Mohon maaf, Bapak/Ibu, pertanyaan itu di luar yang bisa saya bantu. '
-        + 'Saya bisa membantu memeriksa Litmas mendekati tenggat, klien wajib lapor '
-        + 'hari ini dan besok, ringkasan beban, dan pengakhiran bimbingan terdekat. '
-        + 'Untuk hal lain, silakan buka menu terkait di MONALISA ya, Bapak/Ibu. '
-        + 'Penilaian dan keputusan tetap pada petugas dan pejabat berwenang.',
-    });
-  }
-  if (!cepat && lingkup !== 'bantuan') {
+  if (!cepat && ['tenggat', 'wajlap', 'pengakhiran', 'beban'].includes(lingkup)) {
     let kandidat = [];
     try { kandidat = kandidatNamaMonaV319(req.user, pesan); } catch (e) { kandidat = []; }
     if (kandidat.length > 1) {
@@ -23548,7 +23773,7 @@ app.post('/api/chatbot-mona', requireAuth, async (req, res) => {
   }
   if (cepat || lingkup === 'bantuan') {
     catatMona('BERHASIL_SERVER', null);
-    return res.json({ ok: true, tersedia: true, lingkup, jawaban: hasilFakta.jawaban });
+    return kirimFakta(hasilFakta, hasilFakta.jawaban);
   }
   const mulai = Date.now();
   const pengendaliBatal = new AbortController();
@@ -23561,13 +23786,14 @@ app.post('/api/chatbot-mona', requireAuth, async (req, res) => {
     if (chatbotMonaV319.hasilMonaSahV319(hasil.hasil, hasilFakta.fakta, pesan)) {
       catatMona('BERHASIL', hasil.durasi_ms);
       if (!res.writableEnded && !res.destroyed) {
-        return res.json({ ok: true, tersedia: true, lingkup, jawaban: hasil.hasil.trim() });
+        return kirimFakta(hasilFakta, hasil.hasil.trim(),
+          { pengantar: hasil.hasil.trim() });
       }
       return;
     }
     catatMona('BERHASIL_SERVER', Date.now() - mulai);
     if (!res.writableEnded && !res.destroyed) {
-      return res.json({ ok: true, tersedia: true, lingkup, jawaban: hasilFakta.jawaban });
+      return kirimFakta(hasilFakta, hasilFakta.jawaban);
     }
   } catch (e) {
     if (e && e.kode === 'dibatalkan') {
@@ -23576,7 +23802,7 @@ app.post('/api/chatbot-mona', requireAuth, async (req, res) => {
     }
     catatMona('BERHASIL_SERVER', Date.now() - mulai);
     if (!res.writableEnded && !res.destroyed) {
-      return res.json({ ok: true, tersedia: true, lingkup, jawaban: hasilFakta.jawaban });
+      return kirimFakta(hasilFakta, hasilFakta.jawaban);
     }
   }
 });

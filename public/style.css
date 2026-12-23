@@ -3783,27 +3783,32 @@ html[data-tema="gelap"] .admin-grup-label{color:#A9BED6;
    gelap/terang ikut token tema, HP menyesuaikan layar. */
 .mona-v319{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:90}
 .mona-tombol{position:relative;display:flex;align-items:center;gap:8px;height:54px;padding:0 18px 0 10px;border-radius:999px;border:1px solid rgba(201,162,39,.65);background:linear-gradient(145deg,var(--navy-3),var(--navy));color:#F4EFE0;font-size:15px;font-weight:700;cursor:pointer;box-shadow:var(--shadow-lg)}
-.mona-tombol img{width:34px;height:34px;display:block}
+.mona-tombol img{width:36px;height:36px;display:block;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFF9E8,#F6E7BC 70%,#EDD48F);padding:4px;box-sizing:border-box;box-shadow:0 0 0 1px rgba(201,162,39,.8),0 2px 8px rgba(0,0,0,.35)}
 .mona-tombol:hover{transform:translateY(-1px)}
-.mona-jendela{display:flex;flex-direction:column;width:min(370px,calc(100vw - 24px));height:min(560px,calc(100dvh - 110px));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow-lg);overflow:hidden;animation:popIn .25s cubic-bezier(.2,.7,.3,1) both}
+.mona-jendela{display:flex;flex-direction:column;width:min(380px,calc(100vw - 24px));height:min(560px,calc(100dvh - 110px));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:28px;box-shadow:var(--shadow-lg);overflow:hidden;transform-origin:bottom right;opacity:0;transform:translateY(14px) scale(.92);transition:opacity .3s cubic-bezier(.2,.7,.3,1),transform .3s cubic-bezier(.2,.7,.3,1)}
+.mona-jendela.mona-terbuka{opacity:1;transform:translateY(0) scale(1)}
+.mona-jendela.mona-menutup{opacity:0;transform:translateY(14px) scale(.92)}
+.mona-tombol{transition:opacity .3s cubic-bezier(.2,.7,.3,1),transform .3s cubic-bezier(.2,.7,.3,1)}
+.mona-tombol-muncul{animation:monaTombolMunculV321 .3s cubic-bezier(.2,.7,.3,1) both}
+@keyframes monaTombolMunculV321{from{opacity:0;transform:translateY(8px) scale(.9)}to{opacity:1;transform:translateY(0) scale(1)}}
 .mona-kepala{display:flex;align-items:center;gap:10px;padding:12px 14px;background:linear-gradient(145deg,var(--navy-3),var(--navy));color:#F4EFE0}
-.mona-avatar{flex:0 0 auto;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.12);border:1px solid rgba(201,162,39,.65);display:grid;place-items:center}
-.mona-avatar img{width:24px;height:24px;display:block}
+.mona-avatar{flex:0 0 auto;width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFF9E8,#F6E7BC 70%,#EDD48F);border:1px solid rgba(201,162,39,.85);display:grid;place-items:center;box-shadow:0 1px 6px rgba(0,0,0,.25)}
+.mona-avatar img{width:25px;height:25px;display:block}
 .mona-judul{display:flex;flex-direction:column;line-height:1.15;margin-right:auto}
 .mona-judul b{font-size:16px}
 .mona-judul small{color:#C9D6EA;font-size:12px}
 .mona-minimize{width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:transparent;color:#F4EFE0;display:grid;place-items:center;cursor:pointer}
 .mona-minimize svg{width:18px;height:18px}
 .mona-isi{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:var(--bg)}
-.mona-baris{display:flex;gap:8px;align-items:flex-end;max-width:92%}
-.mona-baris .mona-avatar{width:28px;height:28px}
-.mona-baris .mona-avatar img{width:18px;height:18px}
+.mona-baris{display:flex;gap:8px;align-items:flex-end;max-width:96%}
+.mona-baris .mona-avatar{width:30px;height:30px}
+.mona-baris .mona-avatar img{width:19px;height:19px}
 .mona-mona{align-self:flex-start}
 .mona-saya{align-self:flex-end;flex-direction:row-reverse}
-.mona-balon{padding:9px 12px;border-radius:16px;font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:var(--shadow-sm)}
+.mona-balon{padding:10px 14px;border-radius:22px;font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:var(--shadow-sm)}
 .mona-balon p{margin:0}
-.mona-mona .mona-balon{background:var(--card);border:1px solid var(--line);border-bottom-left-radius:6px}
-.mona-saya .mona-balon{background:linear-gradient(145deg,var(--navy-3),var(--navy));color:#F4EFE0;border-bottom-right-radius:6px}
+.mona-mona .mona-balon{background:var(--card);border:1px solid var(--line);border-bottom-left-radius:8px;max-width:100%}
+.mona-saya .mona-balon{background:linear-gradient(145deg,var(--navy-3),var(--navy));color:#F4EFE0;border-bottom-right-radius:8px}
 .mona-nama{display:block;font-size:11.5px;letter-spacing:.04em;color:var(--gold-deep);margin-bottom:2px}
 html[data-tema="gelap"] .mona-nama{color:var(--gold-2)}
 .mona-mengetik .mona-balon{color:var(--muted);font-style:italic}
@@ -3815,6 +3820,24 @@ html[data-tema="gelap"] .mona-cepat button{background:#1C3050;color:#F2F7FF}
 .mona-kirim-baris input{flex:1;min-width:0;height:42px;border:1px solid var(--line);border-radius:999px;padding:0 14px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px}
 .mona-kirim-baris button{flex:0 0 auto;width:42px;height:42px;border-radius:50%;border:1px solid rgba(201,162,39,.65);background:linear-gradient(145deg,var(--navy-3),var(--navy));color:var(--gold-2);display:grid;place-items:center;cursor:pointer}
 .mona-kirim-baris button svg{width:18px;height:18px}
+/* v3.21 — tabel manis jawaban daftar Mona: kepala navy-emas
+   pastel, sudut membulat selaras chatbox, baris selang-seling
+   lembut, HP tidak melebar keluar jendela. */
+.mona-tabel-bungkus{margin-top:8px;border-radius:16px;overflow-x:auto;overflow-y:hidden;border:1px solid rgba(201,162,39,.45);box-shadow:var(--shadow-sm);max-width:100%}
+.mona-tabel{border-collapse:separate;border-spacing:0;width:100%;font-size:12.5px;line-height:1.4;background:var(--card)}
+.mona-tabel th{background:linear-gradient(145deg,var(--navy-3),var(--navy));color:#F6E7BC;font-weight:700;text-align:left;padding:7px 10px;white-space:nowrap}
+.mona-tabel th:first-child{border-top-left-radius:15px}
+.mona-tabel th:last-child{border-top-right-radius:15px}
+.mona-tabel td{padding:6px 10px;color:var(--ink);border-top:1px solid var(--line);vertical-align:top}
+.mona-tabel tbody tr:nth-child(even) td{background:var(--gold-soft)}
+html[data-tema="gelap"] .mona-tabel tbody tr:nth-child(even) td{background:#1C3050}
+.mona-tabel tbody tr:last-child td:first-child{border-bottom-left-radius:15px}
+.mona-tabel tbody tr:last-child td:last-child{border-bottom-right-radius:15px}
+.mona-penutup{margin-top:8px!important}
+/* v3.21 — avatar user balon pertanyaan: foto profil existing
+   membulat kecil, fallback inisial pastel navy-emas. */
+.mona-avatar-saya{background:linear-gradient(145deg,#2A4A7F,var(--navy));color:#F6E7BC;font-size:11px;font-weight:800;letter-spacing:.03em;overflow:hidden}
+.mona-avatar-saya img{width:100%;height:100%;object-fit:cover;border-radius:50%}
 .tombol-ke-atas-v264{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 body:has(.mona-jendela:not(.hidden)) .tombol-ke-atas-v264{display:none!important}
 /* v3.19 — penenang + indikator mengetik + tanda jawaban baru:
@@ -3837,7 +3860,8 @@ html[data-tema="gelap"] .mona-coba-lagi{background:#1C3050;color:#F2F7FF}
   .tombol-ke-atas-v264{bottom:calc(74px + env(safe-area-inset-bottom,0px))}
 }
 @media(prefers-reduced-motion:reduce){
-  .mona-jendela{animation:none}
+  .mona-jendela{animation:none;transition:none;opacity:1;transform:none}
+  .mona-tombol,.mona-tombol-muncul{transition:none;animation:none}
   .mona-tombol:hover{transform:none}
   .mona-tanda-baru,.mona-titik i{animation:none}
 }
