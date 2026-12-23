@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.24';
+const APP_VERSION = 'v3.25';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -973,6 +973,7 @@ const IC = {
   map: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>',
   camera: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="14" r="3.5"/></svg>',
   history: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3.5 2"/></svg>',
+  spark: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z"/><path d="M19 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg>',
   pin: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.8"/></svg>',
 };
 const ico = (name, size) => (IC[name] || '').replace('width="18" height="18"', `width="${size || 18}" height="${size || 18}"`);
@@ -7939,6 +7940,52 @@ function afStatusBadge(status) {
   if (status === 'GAGAL') return '<span class="badge danger">Gagal</span>';
   return '<span class="badge warn">Dilewati</span>';
 }
+
+/* ---------- Submenu Admin v3.25 ---------- */
+// Fayhsa 24 Des 2026 00:44 WIB: menu/submenu Admin disamakan
+// persis desktop + HP — Komunikasi, Dokumen, AI, Tampilan
+// Login, Catatan & Riwayat. Klik satu submenu hanya panel itu
+// yang tampil (tab adaptif v3.08, panel-saja v3.06, tanpa
+// refresh/gulir halaman panjang). Panel lain tetap di DOM
+// tersembunyi, jadi isian/draft tidak hilang saat berpindah
+// dan pemuat kartu existing tetap mengisi kartunya. Rangkaian
+// terkait tetap satu submenu: token WhatsApp + status
+// pengingat + pesan uji + log pengiriman di Komunikasi;
+// konsep Surat Perintah + riwayatnya di Dokumen; AI satu
+// kelompok; slide login + keterangan carousel berita di
+// Tampilan Login. Fungsi/endpoint/hak akses tidak berubah:
+// kelola tetap Admin TU, Kepala melihat status/log seperti
+// sebelumnya (submenu AI/Tampilan Login tidak tampil baginya).
+let ADMIN_SUBMENU = 'komunikasi';
+let AF_RINGKAS_WA = '';
+const ADMIN_SUBMENU_DEF = [
+  ['komunikasi', 'Komunikasi', 'chat', 'Pengingat WhatsApp dan email otomatis untuk penunjukan Pembimbing Kemasyarakatan.'],
+  ['dokumen', 'Dokumen', 'doc', 'Konsep Surat Perintah Google Docs yang dibagikan ke Pembimbing Kemasyarakatan, bersama riwayatnya.'],
+  ['ai', 'AI', 'spark', 'Sempurnakan Kalimat khusus Pembimbing Kemasyarakatan — AI Lokal bawaan, Google API pilihan Admin TU.'],
+  ['tampilan-login', 'Tampilan Login', 'camera', 'Slide Instagram yang bergantian di halaman login sesudah kutipan PASTI, sebelum berita pemasyarakatan.'],
+  ['catatan-riwayat', 'Catatan & Riwayat', 'history', 'Riwayat perubahan pengaturan, tanpa nilai token.'],
+];
+function afChipRingkas(label, nilai, aktif) {
+  return `<span class="admin-ringkas-chip${aktif ? ' aktif' : ''}"><b>${esc(label)}</b> ${esc(nilai)}</span>`;
+}
+function afTulisRingkas(id, isi) {
+  const el = document.getElementById(id);
+  if (el) el.innerHTML = isi;
+}
+function gantiSubmenuAdmin(id, btn) {
+  ADMIN_SUBMENU = id;
+  document.querySelectorAll('[data-admin-submenu]').forEach(b => {
+    const aktif = b.getAttribute('data-admin-submenu') === id;
+    b.classList.toggle('active', aktif);
+    b.setAttribute('aria-selected', String(aktif));
+  });
+  document.querySelectorAll('[data-admin-panel]').forEach(pnl => {
+    const tampil = pnl.getAttribute('data-admin-panel') === id;
+    pnl.hidden = !tampil;
+    if (tampil) { pnl.classList.remove('tab-panel-masuk'); void pnl.offsetWidth; pnl.classList.add('tab-panel-masuk'); }
+  });
+  if (btn) tabAdaptifKeAktif(btn);
+}
 async function renderAdminFonnte(v) {
   let d;
   try { d = await api('/api/admin-fonnte'); }
@@ -7948,15 +7995,23 @@ async function renderAdminFonnte(v) {
   const sumberTeks = t.sumber === 'admin' ? 'Diisi Admin TU di halaman ini'
     : t.sumber === 'env' ? 'Dari pengaturan server'
     : 'Belum diisi';
-  // v3.13 — halaman Admin dibagi section jelas per kelompok
-  // settingan (Komunikasi/Dokumen/AI/Catatan & Riwayat), kartu
-  // sekeluarga berdampingan di desktop, bertumpuk di HP. Hanya
-  // penataan tampilan: fungsi/hak akses/endpoint tidak berubah.
-  const seksiAdmin = (judul, ket, isi) => `
-  <section class="admin-seksi">
-    <div class="admin-seksi-head"><h2>${judul}</h2><p class="muted">${ket}</p></div>
-    <div class="admin-grid">${isi}</div>
+  // v3.25 — lima submenu Admin persis desktop + HP; hanya
+  // panel submenu terpilih yang tampil, ringkasan status
+  // singkat di atas tiap panel dari data yang sudah ada.
+  const submenuTampil = ADMIN_SUBMENU_DEF.filter(([id]) => kelola || !['ai', 'tampilan-login'].includes(id));
+  if (!submenuTampil.some(([id]) => id === ADMIN_SUBMENU)) ADMIN_SUBMENU = 'komunikasi';
+  AF_RINGKAS_WA = afChipRingkas('WhatsApp', d.fonnte_aktif ? 'pengingat aktif' : 'belum aktif', !!d.fonnte_aktif)
+    + afChipRingkas('Token', t.terpasang ? 'terpasang' : 'belum diisi', !!t.terpasang);
+  const panelAdmin = (id, ringkasId, ringkasAwal, isi) => {
+    const def = ADMIN_SUBMENU_DEF.find(x => x[0] === id);
+    return `
+  <section class="admin-seksi admin-panel" data-admin-panel="${id}"${ADMIN_SUBMENU === id ? '' : ' hidden'}>
+    <div class="admin-seksi-head"><h2>${def[1]}</h2><p class="muted">${def[3]}</p></div>
+    <div class="admin-ringkas" id="${ringkasId}" aria-label="Ringkasan status ${def[1]}">${ringkasAwal}</div>
+    ${isi}
   </section>`;
+  };
+  const kelompokAdmin = (judul, isi) => `<div class="admin-kelompok"><div class="admin-kelompok-label">${judul}</div>${isi}</div>`;
   const kartuWaStatus = `
   <div class="card anim-in-1"><div class="card-head"><div><h3>Status Pengingat WhatsApp</h3>
     <p class="muted" style="margin:0">Perangkat pengirim, kuota pesan, dan masa berlaku paket.</p></div>
@@ -8022,17 +8077,26 @@ async function renderAdminFonnte(v) {
       <div class="meta">${esc(a.user_nama || '—')} • ${fmtTgl(a.created_at)}${a.created_at ? ' ' + esc(String(a.created_at).slice(11, 16)) : ''}</div></div></div>`).join('')
       : '<p class="muted">Belum ada perubahan token tercatat.</p>'}
   </div>`;
-  v.innerHTML =
-    seksiAdmin('Komunikasi', 'Pengingat WhatsApp dan email otomatis untuk penunjukan Pembimbing Kemasyarakatan.',
-      kartuWaStatus + kartuTokenWa + kartuUjiWa + kartuEmail)
-    + seksiAdmin('Dokumen', 'Konsep Surat Perintah Google Docs yang dibagikan ke Pembimbing Kemasyarakatan.',
-      kartuSprint)
-    + (kelola ? seksiAdmin('AI', 'Sempurnakan Kalimat khusus Pembimbing Kemasyarakatan — AI Lokal bawaan, Google API pilihan Admin TU.',
-      kartuAi) : '')
-    + (kelola ? seksiAdmin('Tampilan Login', 'Slide yang bergantian di halaman login sesudah kutipan PASTI, sebelum berita pemasyarakatan.',
-      kartuSlideLogin) : '')
-    + seksiAdmin('Catatan &amp; Riwayat', 'Log pengiriman dan riwayat perubahan pengaturan, tanpa nilai token.',
-      kartuLogWa + kartuRiwayatToken);
+  const tabSubmenu = `<div class="tabs tab-adaptif admin-submenu" role="tablist" aria-label="Submenu Admin">${submenuTampil.map(([id, label, ikon]) => `<button type="button" role="tab" data-admin-submenu="${id}" aria-selected="${ADMIN_SUBMENU === id}" aria-label="${label}" title="${label}" class="${ADMIN_SUBMENU === id ? 'active' : ''}" onclick="gantiSubmenuAdmin('${id}', this)">${tabIkonHTML(ikon)}<span class="tab-label">${label}</span></button>`).join('')}</div>`;
+  v.innerHTML = tabSubmenu
+    + panelAdmin('komunikasi', 'afRingkasKomunikasi',
+      AF_RINGKAS_WA + (kelola ? afChipRingkas('Email', 'memuat status…', false) : ''),
+      kelompokAdmin('WhatsApp — status pengingat, token, pesan uji & log pengiriman',
+        `<div class="admin-grid">${kartuWaStatus + kartuTokenWa + kartuUjiWa + kartuLogWa}</div>`)
+      + (kelola ? kelompokAdmin('Email otomatis', `<div class="admin-grid">${kartuEmail}</div>`) : ''))
+    + panelAdmin('dokumen', 'afRingkasDokumen',
+      afChipRingkas('Konsep Surat Perintah', 'memuat status…', false),
+      kelompokAdmin('Konsep Surat Perintah & riwayatnya', kartuSprint))
+    + (kelola ? panelAdmin('ai', 'afRingkasAi',
+      afChipRingkas('Penyedia AI', 'memuat status…', false),
+      kelompokAdmin('Pengaturan AI — satu kelompok', kartuAi)) : '')
+    + (kelola ? panelAdmin('tampilan-login', 'afRingkasLogin',
+      afChipRingkas('Slide login', 'memuat status…', false),
+      kelompokAdmin('Slide Instagram & carousel berita login',
+        `<p class="muted admin-ket-carousel">Urutan carousel halaman login: kutipan PASTI, lalu slide Instagram aktif di bawah ini, lalu berita pemasyarakatan. Slide nonaktif tidak tampil.</p>` + kartuSlideLogin)) : '')
+    + panelAdmin('catatan-riwayat', 'afRingkasCatatan',
+      afChipRingkas('Perubahan token', (d.audit || []).length ? (d.audit || []).length + ' tercatat' : 'belum ada tercatat', !!(d.audit || []).length),
+      kelompokAdmin('Riwayat perubahan pengaturan', `<div class="admin-grid">${kartuRiwayatToken}</div>`));
   afMuatStatus(false);
   afMuatLog();
   afMuatSprint();
@@ -8053,6 +8117,9 @@ async function afMuatSlideLogin() {
   try { d = await api('/api/admin-slide-login'); }
   catch (e) { el.innerHTML = `<div class="card"><div class="alert">${esc(e.message)}</div></div>`; return; }
   const daftar = d.slide || [];
+  afTulisRingkas('afRingkasLogin',
+    afChipRingkas('Slide login', daftar.filter(x => x.aktif).length + ' slide aktif dari ' + daftar.length, daftar.some(x => x.aktif))
+    + afChipRingkas('Carousel', 'kutipan PASTI → slide Instagram → berita', true));
   const baris = daftar.map((s, i) => `
     <div class="list-row slide-login-baris">
       ${s.gambar_ada ? `<img class="slide-login-thumb-v324" src="/api/admin-slide-login/${s.id}/gambar" alt="" loading="lazy" decoding="async">` : ''}
@@ -8146,6 +8213,10 @@ async function afMuatAi() {
   const penyedia = a.penyedia === 'google' ? 'google' : 'lokal';
   const keadaanLabel = { 'belum-terpasang': 'Model lokal belum terpasang', mati: 'Model lokal belum dimuat', memuat: 'Model lokal sedang dimuat', siap: 'Model lokal siap', sibuk: 'Model lokal sedang bekerja' }[lokal.keadaan] || lokal.keadaan || '-';
   const penyediaLabel = penyedia === 'google' ? 'Google API' : 'AI Lokal';
+  afTulisRingkas('afRingkasAi',
+    afChipRingkas('Penyedia terpilih', penyediaLabel, true)
+    + afChipRingkas('Fitur AI', a.aktif ? 'aktif' : 'belum aktif', !!a.aktif)
+    + afChipRingkas('Chatbot Mona', 'AI Lokal', true));
   el.innerHTML = `<div class="card anim-in-3"><div class="card-head"><div><h3>AI — Sempurnakan Kalimat PK</h3>
     <p class="muted" style="margin:0">Khusus Pembimbing Kemasyarakatan. Bawaan AI Lokal: model berjalan di komputer ini dan teks draft PK tidak dikirim ke layanan luar. Google API hanya bila dipilih dan dikonfirmasi di bawah.</p></div>
     <div class="btn-row">${a.aktif ? `<span class="badge">${esc(penyediaLabel)} aktif</span>` : '<span class="badge warn">AI belum aktif</span>'}</div></div>
@@ -8243,6 +8314,9 @@ async function afMuatSprint() {
   catch (e) { el.innerHTML = ''; return; }
   const kelola = !!d.boleh_kelola;
   const sp = d.sprint || {};
+  afTulisRingkas('afRingkasDokumen',
+    afChipRingkas('Konsep Surat Perintah', sp.terkonfigurasi ? 'otomatis aktif' : 'belum diatur', !!sp.terkonfigurasi)
+    + afChipRingkas('Riwayat', 'bersama pengaturannya di submenu ini', true));
   const tk = sp.token || {};
   el.innerHTML = `<div class="admin-grid">
   <div class="card anim-in-3"><div class="card-head"><div><h3>Konsep Surat Perintah Google Docs</h3>
@@ -8351,6 +8425,8 @@ async function afMuatEmail() {
   try { d = await api('/api/admin-email'); }
   catch (e) { el.innerHTML = ''; return; }
   const em = d.email || {};
+  afTulisRingkas('afRingkasKomunikasi', AF_RINGKAS_WA
+    + afChipRingkas('Email', em.aktif ? 'aktif' : 'belum aktif', !!em.aktif));
   const tk = em.api_key || {};
   el.innerHTML = `
   <div class="card anim-in-3"><div class="card-head"><div><h3>Email Otomatis</h3>

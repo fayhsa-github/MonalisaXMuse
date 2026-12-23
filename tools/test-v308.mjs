@@ -25,7 +25,7 @@ console.log('== Sintaks + versi + definisi ==');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' }); cek('node --check app.js', true); }
 catch { cek('node --check app.js', false); }
 cek('APP_VERSION v3.08 satu sumber',
-  app.includes("const APP_VERSION = 'v3.24';")
+  app.includes("const APP_VERSION = 'v3.25';")
   && hitung(app, /const APP_VERSION =/g) === 1);
 cek('definisi v3.08 sesudah v3.07 + aturan hidup',
   arsip.indexOf('## Definisi v3.08') > arsip.indexOf('## Definisi v3.07')
@@ -57,8 +57,8 @@ cek('Sidang TPP + Anev + Fungsi berikon + aria/title',
 cek('Wizard Registrasi ikon langkah di titik langkah',
   app.includes("const ikon = ['user', 'users', 'clipboard']")
   && app.includes('ico(ikon[i], 15)'));
-cek('enam wadah tab-adaptif tetap (tidak ada permukaan tertinggal)',
-  hitung(app, /tab-adaptif/g) === 6, hitung(app, /tab-adaptif/g));
+cek('tujuh wadah tab-adaptif (enam lama + submenu Admin v3.25)',
+  hitung(app, /tab-adaptif/g) === 7, hitung(app, /tab-adaptif/g));
 cek('handler tab asli tidak berubah (panel saja v3.06)',
   app.includes("onclick=\"setProfileTab('${t}')\"")
   && app.includes('onclick="modalTab(this,\'${id}\')"')

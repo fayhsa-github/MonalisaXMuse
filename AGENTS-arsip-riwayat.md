@@ -10339,3 +10339,35 @@ slide. Gagal ambil = preview cadangan gedung-login.jpg +
 gradasi sama, login tidak rusak/terlambat, kutipan/berita
 utuh. Lib lib/preview-slide-login-v324.js, test
 tools/test-v324.mjs. APP_VERSION v3.24.
+
+## Definisi v3.25
+
+Submenu Admin lima panel (Fayhsa 24 Des 2026 00:44 WIB:
+"Menu dan submenu Admin disamakan persis di desktop dan
+HP: Komunikasi, Dokumen, AI, Tampilan Login, Catatan &
+Riwayat. Klik satu submenu, yang tampil hanya settingan
+itu, tidak gulir halaman panjang lagi..."). Halaman Admin
+admin-fonnte yang sejak v3.13 section-nya bertumpuk satu
+halaman panjang kini tab adaptif v3.08 berikon (desktop
+label penuh, HP ikon + label aktif melebar, tema v3.23)
+dengan lima panel; klik submenu hanya mengganti panel
+(gantiSubmenuAdmin, panel lain hidden tetap di DOM, isian/
+draft utuh, tanpa show()/refresh page, submenu terpilih
+bertahan sesudah simpan). Tiap panel ringkasan status
+singkat chip di atasnya dari data existing yang dimuat
+kartu-kartunya (WhatsApp/token/email aktif-tidak, konsep
+Surat Perintah aktif/belum, penyedia AI terpilih + fitur,
+slide aktif dari total + urutan carousel, perubahan token
+tercatat), jujur memuat/kosong. Isi berkelompok visual
+(.admin-kelompok) supaya kartu Fonnte dan konsep Surat
+Perintah tidak menumpuk, tanpa memecah rangkaian terkait:
+token WhatsApp + status pengingat + kirim pesan uji + log
+pengiriman tetap satu rangkaian Komunikasi, konsep Surat
+Perintah bersama riwayatnya di Dokumen, AI satu kelompok,
+slide login bersama keterangan carousel berita, riwayat
+perubahan token di Catatan & Riwayat. Fungsi/endpoint/hak
+akses tidak berubah: kelola khusus Admin TU server-side,
+Kepala tetap melihat status/log (submenu AI/Tampilan
+Login tidak tampil), Mona/AI Sempurnakan/slide v3.24/
+tema-font v3.23 utuh. Test tools/test-v325.mjs.
+APP_VERSION v3.25.

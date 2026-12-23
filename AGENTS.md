@@ -1598,23 +1598,34 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   form sekali <1,2 dtk, gedung pan, dan login ringan utuh.
   Tidak ada gambar baru yang perlu ditempatkan terpisah:
   preview lahir di PC dari tautan Admin sendiri.
-- **Halaman Admin per section (v3.13, Fayhsa 23 Des 2026
-  19:10 WIB: "Menu admin kartu admin tu di rapihin ya jadi
-  panjang gitu dan kasih section yang jelas untuk tiap
-  settingan")**: halaman Admin (admin-fonnte) dibagi
-  section berjudul + penjelasan satu baris — Komunikasi
-  (Status/Token/Pesan Uji WhatsApp + Email Otomatis),
-  Dokumen (Konsep Surat Perintah + riwayatnya), AI
-  (Sempurnakan Kalimat, hanya Admin TU), Tampilan Login
-  (Slide Login Instagram Bapas, hanya Admin TU, v3.22),
-  Catatan & Riwayat (Log Pengiriman WhatsApp + Riwayat
-  Perubahan Token). Kartu sekeluarga berdampingan grid dua kolom
-  desktop, HP bertumpuk satu kolom; di dalam kartu
-  settingan dikelompokkan berlabel (Status/Isian/Saklar/
-  Catatan). Hanya penataan tampilan: fungsi, hak akses
-  (Kepala lihat status/log, kelola hanya Admin TU),
-  endpoint, token/API key tersamar, dan peringatan +
-  konfirmasi Google tidak berubah.
+- **Submenu Admin lima panel (v3.25, Fayhsa 24 Des 2026
+  00:44 WIB; menggantikan section bertumpuk v3.13)**:
+  halaman Admin (admin-fonnte) ber-submenu persis desktop +
+  HP — Komunikasi, Dokumen, AI, Tampilan Login, Catatan &
+  Riwayat — tab adaptif v3.08 berikon, klik satu submenu
+  hanya panel settingan itu yang tampil (panel-saja v3.06,
+  tanpa refresh/gulir halaman panjang; panel lain tetap di
+  DOM tersembunyi, isian tidak hilang, submenu terpilih
+  bertahan sesudah simpan yang me-render ulang halaman).
+  Tiap panel ber-ringkas status singkat di atasnya dari data
+  existing (Komunikasi: WhatsApp/token/email aktif-tidak;
+  Dokumen: konsep Surat Perintah aktif/belum diatur; AI:
+  penyedia terpilih + fitur aktif; Tampilan Login: jumlah
+  slide aktif + urutan carousel; Catatan: perubahan token
+  tercatat — jujur kosong/memuat). Layout dalam berkelompok
+  visual (kartu Fonnte + konsep Surat Perintah tidak
+  menumpuk) TAPI rangkaian terkait tidak dipecah ke submenu
+  lain: token WhatsApp + status pengingat + pesan uji + log
+  pengiriman satu rangkaian di Komunikasi (log pindah dari
+  Catatan v3.13), konsep Surat Perintah + riwayatnya di
+  Dokumen, settingan AI satu kelompok, slide login +
+  keterangan carousel berita di Tampilan Login, riwayat
+  perubahan token di Catatan & Riwayat. Hanya penataan:
+  fungsi, endpoint, hak akses (kelola hanya Admin TU;
+  Kepala melihat status/log Komunikasi/Dokumen/Catatan,
+  submenu AI/Tampilan Login tidak tampil baginya), token/
+  API key tersamar, peringatan + konfirmasi Google, Mona,
+  AI Sempurnakan, slide login v3.24, tema/font v3.23 utuh.
 - **Efek tampilan preview (v2.64, Fayhsa menyetujui preview
   efek dari video Mado Labs: "Oke boleh pasang")**: enam efek
   ringan di dalam aplikasi saja, login/loading tidak disentuh

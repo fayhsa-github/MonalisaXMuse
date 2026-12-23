@@ -26,19 +26,20 @@ console.log('== Sintaks + versi + definisi ==');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' }); cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
 cek('APP_VERSION v3.13 satu sumber',
-  app.includes("const APP_VERSION = 'v3.24';")
+  app.includes("const APP_VERSION = 'v3.25';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.13 sesudah v3.12 + aturan hidup section Admin',
   arsip.indexOf('## Definisi v3.13') > arsip.indexOf('## Definisi v3.12')
-  && agents.includes('Halaman Admin per section (v3.13'));
+  && agents.includes('Submenu Admin lima panel (v3.25'));
 
 console.log('== Section Admin tampil + kartu lama utuh (statis) ==');
-cek('empat section berjudul + penjelasan satu baris',
-  app.includes("seksiAdmin('Komunikasi'") && app.includes("seksiAdmin('Dokumen'")
-  && app.includes("seksiAdmin('AI'") && app.includes("seksiAdmin('Catatan &amp; Riwayat'")
-  && app.includes('admin-seksi-head'));
-cek('section AI hanya untuk Admin TU (kelola), Kepala tidak melihatnya',
-  app.includes("(kelola ? seksiAdmin('AI'") && app.includes("kartuEmail = kelola ?"));
+cek('lima submenu Admin berjudul + penjelasan satu baris (v3.25)',
+  ['Komunikasi', 'Dokumen', 'AI', 'Tampilan Login', 'Catatan & Riwayat']
+    .every(x => app.includes(`'${x}'`))
+  && app.includes('admin-seksi-head') && app.includes('data-admin-panel'));
+cek('submenu AI/Tampilan Login hanya Admin TU (kelola), Kepala tidak melihatnya',
+  app.includes("kelola || !['ai', 'tampilan-login'].includes(id)")
+  && app.includes("kartuEmail = kelola ?"));
 cek('semua kartu settingan lama tetap ada',
   ['Status Pengingat WhatsApp', 'Token Perangkat WhatsApp', 'Kirim Pesan Uji WhatsApp',
    'Konsep Surat Perintah Google Docs', 'Riwayat Konsep Surat Perintah',
@@ -169,8 +170,8 @@ try {
   const rApp = await fetch(sv.base + '/app.js', { headers: H(admin) });
   const teksApp = await rApp.text();
   cek('app.js terlayani v3.13 + section Admin',
-    teksApp.includes("const APP_VERSION = 'v3.24';")
-    && teksApp.includes("seksiAdmin('Komunikasi'") && teksApp.includes('admin-seksi'));
+    teksApp.includes("const APP_VERSION = 'v3.25';")
+    && teksApp.includes('gantiSubmenuAdmin') && teksApp.includes('admin-panel'));
 } finally {
   await sv.berhenti();
 }

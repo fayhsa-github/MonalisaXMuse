@@ -4150,3 +4150,47 @@ html[data-tema="gelap"] .p360-isi th{color:#b9cdea;background:var(--pastel)}
 @media print{
   .auth-v8 .carousel-preview-v324{box-shadow:none}
 }
+
+/* ---------- v3.25 — submenu Admin persis desktop + HP ----------
+   Fayhsa 24 Des 2026 00:44 WIB: Komunikasi, Dokumen, AI,
+   Tampilan Login, Catatan & Riwayat; klik satu submenu hanya
+   settingan itu yang tampil, tidak gulir halaman panjang.
+   Tab adaptif v3.08 (desktop label penuh, HP ikon + label
+   aktif) + panel-saja v3.06, tema pastel navy-emas v3.23.
+   Ringkasan status singkat di atas tiap panel; kelompok
+   visual di dalam panel supaya kartu Fonnte/konsep Surat
+   Perintah tidak menumpuk. */
+.admin-submenu{margin:0 0 18px}
+.admin-panel[hidden]{display:none!important}
+.admin-panel{margin-bottom:8px}
+.admin-ringkas{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.admin-ringkas-chip{display:inline-flex;align-items:center;gap:6px;
+  padding:6px 12px;border-radius:999px;font-size:13px;
+  background:var(--pastel,#e9f1fc);border:1px solid var(--pastel-2,#d7e6f9);
+  color:var(--muted,#5d6f8a)}
+.admin-ringkas-chip b{color:var(--navy,#16305c);font-weight:750}
+.admin-ringkas-chip.aktif{background:var(--surface,#fff);
+  border-color:var(--gold,#c9a227);color:var(--ink,#1b2a44)}
+.admin-kelompok{margin:0 0 22px}
+.admin-kelompok-label{font-size:12px;letter-spacing:.08em;
+  text-transform:uppercase;font-weight:800;color:var(--navy,#16305c);
+  margin:0 0 10px;padding:0 2px 8px;
+  border-bottom:1px solid var(--pastel-2,#d7e6f9)}
+.admin-ket-carousel{margin:0 0 12px;font-size:13.5px}
+html[data-tema="gelap"] .admin-ringkas-chip{background:var(--pastel);
+  border-color:var(--pastel-2);color:var(--muted)}
+html[data-tema="gelap"] .admin-ringkas-chip b{color:var(--ink)}
+html[data-tema="gelap"] .admin-ringkas-chip.aktif{background:var(--surface);
+  color:var(--ink)}
+html[data-tema="gelap"] .admin-kelompok-label{color:var(--ink);
+  border-bottom-color:var(--pastel-2)}
+@media(max-width:640px){
+  .admin-submenu{margin-bottom:14px}
+  .admin-ringkas{gap:6px;margin-bottom:12px}
+  .admin-ringkas-chip{font-size:12.5px;padding:5px 10px}
+  .admin-kelompok{margin-bottom:16px}
+}
+@media print{
+  .admin-submenu,.admin-ringkas{display:none!important}
+  .admin-panel[hidden]{display:block!important}
+}
