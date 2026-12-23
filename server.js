@@ -82,6 +82,12 @@ const aiGoogleV312 = require('./lib/ai-google-v312');
 // Fakta diambil server sesuai hak akses; lib ini hanya logika
 // bahasa (lingkup, prompt terkunci, validasi anti-karang).
 const chatbotMonaV319 = require('./lib/chatbot-mona-v319');
+// v3.20 — carousel berita positif pemasyarakatan di halaman
+// login (kutipan PASTI tetap slide pertama): server mengambil
+// RSS publik berkala + menyaring ketat + cache berkas; endpoint
+// publik hanya judul/media/tanggal/tautan berita, tanpa data
+// Monalisa apa pun. Gagal/kosong = kutipan saja seperti lama.
+const beritaLoginV320 = require('./lib/berita-login-v320');
 // v2.25 — nomor HP paste WhatsApp dll disimpan kanonis
 // 62xxxxxxxxxx (satu helper normalisasiNoTelp lib/fonnte.js,
 // cermin persis di public/app.js). Nomor yang tidak valid
@@ -9654,6 +9660,26 @@ function laporanHarianPublikV228(barisPartisi, hariIni, tahun) {
     infografis,
   };
 }
+// ---------- Berita positif login publik (v3.20) ----------
+// Carousel halaman login/ganti password: kutipan PASTI slide
+// pertama (markup), slide berikutnya berita dari cache ini.
+// Endpoint tanpa login HANYA mengembalikan judul/media/
+// tanggal/tautan berita publik yang sudah tersaring ketat di
+// lib/berita-login-v320.js — tanpa data Monalisa, tanpa detail
+// internal. Cache-Control publik singkat adalah pengecualian
+// sadar karena isinya memang publik (API sensitif lain tetap
+// no-store). Cache kosong/gagal = daftar kosong yang aman,
+// halaman login menampilkan kutipan saja seperti sebelum v3.20.
+app.get('/api/publik/berita-login', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=300');
+  const cache = beritaLoginV320.bacaCacheBeritaV320(__dirname);
+  res.json({
+    berita: cache.berita.map(b => ({
+      judul: b.judul, media: b.media, tanggal: b.tanggal, tautan: b.tautan,
+    })),
+    diperbarui_pada: cache.diperbarui_pada,
+  });
+});
 app.options('/api/publik/statistik', (req, res) => {
   corsPublikV227(req, res);
   res.set('Access-Control-Allow-Methods', 'GET, OPTIONS');
@@ -28831,6 +28857,15 @@ function migrateV300() {
   } catch (e) { console.log('Migrasi v3.00 dilewati:', e.message); }
 }
 migrateV300();
+// v3.20 — penjadwal ambil berita login di latar (saat start
+// dijeda 30 detik + tiap 6 jam): tidak memblokir start server
+// atau request login, gagal diam-diam tercatat log sebaris,
+// carousel memakai cache lama/kutipan saja. Di uji otomatis
+// tidak jalan kecuali MONALISA_BERITA_URL_UJI diisi (tiruan).
+try {
+  beritaLoginV320.mulaiPenjadwalBeritaV320(__dirname,
+    (pesan) => console.log(pesan));
+} catch (e) { console.log('Berita login v3.20: penjadwal dilewati.'); }
 const serverHttpV211 = app.listen(PORT, () => {
   console.log(`MONALISA ${versiAplikasiDiDiskV211() || ''} berjalan di http://localhost:${PORT} — login awal: admin / admin123 (wajib ganti password)`);
   if (MODE_SIMULASI) console.log(LABEL_MODE_SIMULASI + ' (MONALISA_MODE_SIMULASI=1)');

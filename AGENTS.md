@@ -1031,7 +1031,8 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
 - Login: gedung cinematic full layar (pan MIGRASI tetap cepat
   14-32 dtk satu arah, kecepatan v2.02 — jangan kembalikan ke
   26-60 dtk preview), kutipan
-  PASTI utuh, logo asli tanpa chip/cincin/bentuk tambahan
+  PASTI utuh sebagai slide pertama carousel berita v3.20,
+  logo asli tanpa chip/cincin/bentuk tambahan
   melayang loop, kilau tombol Masuk loop siklus 2,2 dtk,
   animasi variatif v2.15 (gembok password hidup, kunci emas
   tombol + kunci kecil Lupa password, mata berkedip/pupil
@@ -1412,6 +1413,48 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   Mona; gagal = minta maaf + tombol Coba lagi. ai_log
   permukaan 'chatbot-mona' tanpa isi; audit mutasi
   chatbot-mona tanpa isi chat.
+- **Carousel berita positif login (v3.20, Fayhsa 23 Des 2026
+  23:27 WIB kutipan diganti tautan berita positif
+  pemasyarakatan dari Google/Detik/Kompas/KompasTV/DetikNews
+  bergantian seperti slide, 23:29 WIB
+  kutipan PASTI tetap slide pertama)**: slide pertama SELALU
+  kutipan PASTI persis
+  apa adanya; slide berikutnya berita positif pemasyarakatan
+  (judul teks saja + nama media + tanggal, tautan tab baru
+  noopener, tanpa gambar/pelacak pihak ketiga), berganti
+  ±6 detik transisi opacity/transform halus, indikator titik
+  bisa diklik, berhenti berganti saat kursor/sentuh/fokus di
+  carousel atau user mengetik di form auth, lanjut sesudahnya;
+  tinggi area stabil (slide bertumpuk satu sel grid, judul
+  maks 3 baris), form login tidak bergeser/berkedip, HP +
+  gelap/terang terbaca di atas gedung, cetak sembunyi,
+  reduced-motion slide diam. Login + ganti password sama.
+  Berita diambil SERVER berkala (start dijeda 30 detik + tiap
+  6 jam, latar, timeout pendek, gagal diam-diam log sebaris)
+  dari RSS publik penerbit (DetikNews/Detik, Kompas
+  nasional/regional/megapolitan, Antara) + Google News RSS
+  kata kunci pemasyarakatan (media lokal/situs Bapas ikut
+  terangkat, nama media dari <source>); bukan scraping, tanpa
+  paywall/login, satu ambil berkala bukan per pengunjung.
+  Saringan KETAT di lib/berita-login-v320.js: wajib kata
+  pemasyarakatan + kata positif/kegiatan, daftar kata tolak
+  eksplisit (kabur/pungli/korupsi/kekerasan/tewas/cabul/
+  razia/kerusuhan/tersangka/vonis dll. ditolak apa pun kata
+  positifnya; narkoba hanya lolos konteks rehabilitasi
+  positif jelas), dedupe judul mirip (tautan penerbit menang
+  atas agregator), urut terbaru, maks 8, buang >30 hari.
+  Cache berkas data/cache-berita-login-v320.json di luar
+  GitHub (bukan data klien); hasil kosong tidak menimpa cache
+  lama. Endpoint publik GET /api/publik/berita-login tanpa
+  login hanya judul/media/tanggal/tautan + diperbarui_pada,
+  tanpa data Monalisa/detail internal, Cache-Control publik
+  300 detik pengecualian sadar (API sensitif tetap no-store).
+  Judul/media luar di-escape saat render, tautan hanya
+  http/https. Gagal ambil/internet mati/daftar kosong =
+  carousel hanya kutipan, tampilan persis sebelum v3.20,
+  login tidak pernah kosong/rusak/terlambat gara-gara berita.
+  Ketersediaan berita positif Detik/Kompas tidak dijamin tiap
+  hari; carousel terisi dari sumber yang lolos saringan.
 - **Halaman Admin per section (v3.13, Fayhsa 23 Des 2026
   19:10 WIB: "Menu admin kartu admin tu di rapihin ya jadi
   panjang gitu dan kasih section yang jelas untuk tiap

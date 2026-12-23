@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.19';
+const APP_VERSION = 'v3.20';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -13419,6 +13419,135 @@ function mulaiPanGedungLoginV190() {
   requestAnimationFrame(langkah);
 }
 try { mulaiPanGedungLoginV190(); } catch (e) { /* v2.09 pan gedung gagal tidak menahan boot/login */ }
+
+/* ---------- v3.20 — carousel berita positif login ----------
+   Fayhsa 23 Des 2026 23:27 WIB: kutipan login diganti tautan
+   berita positif pemasyarakatan bergantian seperti slide;
+   23:29 WIB kutipan PASTI tetap slide pertama. Berita diambil
+   server berkala + disaring ketat (lib/berita-login-v320.js);
+   browser hanya membaca daftar publik judul/media/tanggal/
+   tautan sesudah halaman tampil — tidak menahan form, tidak
+   ada loading. Kosong/gagal = hanya slide kutipan persis
+   seperti sebelum v3.20. Berganti ±6 detik, berhenti saat
+   kursor/sentuh di carousel atau user mengetik di form auth,
+   lanjut lagi sesudahnya. Judul/media dari luar selalu
+   di-escape, tautan hanya http/https tab baru noopener,
+   tanpa gambar/pelacak pihak ketiga. Layar login + ganti
+   password berperilaku sama (shell .auth-v8 yang sama). */
+function mulaiCarouselLoginV320() {
+  const wadahSemua = document.querySelectorAll('[data-carousel-login]');
+  if (!wadahSemua.length || typeof fetch !== 'function') return;
+  const JEDA_SLIDE_V320 = 6000;
+  const diam = window.matchMedia
+    && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let ketikTerakhirV320 = 0;
+  document.querySelectorAll('.auth-v8 input').forEach(inp => {
+    inp.addEventListener('input', () => { ketikTerakhirV320 = Date.now(); });
+  });
+  const formatTanggalV320 = (iso) => {
+    try {
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return '';
+      return d.toLocaleDateString('id-ID',
+        { day: 'numeric', month: 'short', year: 'numeric' });
+    } catch (e) { return ''; }
+  };
+  const tautanAmanV320 = (nilai) => {
+    try {
+      const u = new URL(String(nilai || ''));
+      return (u.protocol === 'http:' || u.protocol === 'https:') ? u.href : null;
+    } catch (e) { return null; }
+  };
+  function bangunCarouselV320(wadah, berita) {
+    const isi = wadah.querySelector('.carousel-isi-v320');
+    const titikWadah = wadah.querySelector('[data-carousel-titik]');
+    if (!isi || !titikWadah || !berita.length) return;
+    berita.forEach(b => {
+      const tautan = tautanAmanV320(b && b.tautan);
+      if (!tautan || !b.judul) return;
+      const slide = document.createElement('div');
+      slide.className = 'carousel-slide-v320';
+      slide.setAttribute('data-slide-berita', '');
+      const meta = formatTanggalV320(b.tanggal);
+      slide.innerHTML = '<a class="carousel-judul-v320" target="_blank" '
+        + 'rel="noopener noreferrer"></a>'
+        + '<div class="carousel-meta-v320"></div>';
+      const a = slide.querySelector('a');
+      a.href = tautan;
+      a.textContent = String(b.judul);
+      const metaEl = slide.querySelector('.carousel-meta-v320');
+      metaEl.innerHTML = esc(String(b.media || 'Berita'))
+        + (meta ? ' <span>&bull; ' + esc(meta) + '</span>' : '');
+      isi.appendChild(slide);
+    });
+    const slides = [...isi.querySelectorAll('.carousel-slide-v320')];
+    if (slides.length < 2) return;
+    titikWadah.innerHTML = '';
+    slides.forEach((slide, i) => {
+      const titik = document.createElement('button');
+      titik.type = 'button';
+      titik.setAttribute('aria-label', i === 0
+        ? 'Kutipan PASTI' : 'Berita pemasyarakatan ' + i);
+      if (i === 0) titik.className = 'aktif';
+      titik.addEventListener('click', () => { tampilSlideV320(i); mulaiUlangJedaV320(); });
+      titikWadah.appendChild(titik);
+    });
+    titikWadah.hidden = false;
+    const titikSemua = [...titikWadah.querySelectorAll('button')];
+    let indeks = 0;
+    let jedaTimer = null;
+    let kursorDiAtas = false;
+    function tampilSlideV320(i) {
+      indeks = ((i % slides.length) + slides.length) % slides.length;
+      slides.forEach((s, j) => s.classList.toggle('aktif', j === indeks));
+      titikSemua.forEach((t, j) => t.classList.toggle('aktif', j === indeks));
+    }
+    function bolehBergantiV320() {
+      const layar = wadah.closest('.auth-v8');
+      if (layar && layar.classList.contains('hidden')) return false;
+      if (document.hidden || kursorDiAtas) return false;
+      // Sedang mengetik di form login/ganti password: jangan
+      // ganggu, jeda berganti sampai ketikan berhenti.
+      if (Date.now() - ketikTerakhirV320 < 4000) return false;
+      const aktif = document.activeElement;
+      if (aktif && aktif.tagName === 'INPUT'
+        && aktif.closest && aktif.closest('.auth-v8')) return false;
+      return true;
+    }
+    function mulaiUlangJedaV320() {
+      if (jedaTimer) clearInterval(jedaTimer);
+      if (diam) return; // reduced-motion: slide diam, titik tetap bisa diklik
+      jedaTimer = setInterval(() => {
+        if (bolehBergantiV320()) tampilSlideV320(indeks + 1);
+      }, JEDA_SLIDE_V320);
+    }
+    wadah.addEventListener('mouseenter', () => { kursorDiAtas = true; });
+    wadah.addEventListener('mouseleave', () => { kursorDiAtas = false; });
+    wadah.addEventListener('touchstart', () => { kursorDiAtas = true; }, { passive: true });
+    wadah.addEventListener('touchend', () => {
+      setTimeout(() => { kursorDiAtas = false; }, 4000);
+    }, { passive: true });
+    wadah.addEventListener('focusin', () => { kursorDiAtas = true; });
+    wadah.addEventListener('focusout', () => { kursorDiAtas = false; });
+    mulaiUlangJedaV320();
+  }
+  // Ambil daftar berita sesudah halaman tampil; kegagalan apa
+  // pun diam-diam meninggalkan slide kutipan saja.
+  const kontrol = typeof AbortController === 'function' ? new AbortController() : null;
+  const jamBatas = kontrol ? setTimeout(() => kontrol.abort(), 8000) : null;
+  fetch('/api/publik/berita-login', kontrol ? { signal: kontrol.signal } : {})
+    .then(r => (r && r.ok ? r.json() : null))
+    .then(d => {
+      if (jamBatas) clearTimeout(jamBatas);
+      const berita = d && Array.isArray(d.berita) ? d.berita : [];
+      if (!berita.length) return;
+      wadahSemua.forEach(wadah => {
+        try { bangunCarouselV320(wadah, berita); } catch (e) { /* kutipan saja */ }
+      });
+    })
+    .catch(() => { if (jamBatas) clearTimeout(jamBatas); });
+}
+try { mulaiCarouselLoginV320(); } catch (e) { /* v3.20 carousel gagal tidak menahan boot/login */ }
 
 /* ---------- Init: cek sesi ---------- */
 /* v2.06+v2.08 — tidak ada loading awal saat buka page: belum

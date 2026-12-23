@@ -10149,3 +10149,76 @@ AI lokal tiruan + database samaran dua PK (kebocoran
 antar-PK, karangan angka/nama model, data kosong, nama
 ambigu), tanpa API key asli dan tanpa panggilan keluar
 selain 127.0.0.1 tiruan.
+
+## Definisi v3.20
+
+Carousel berita positif pemasyarakatan di halaman login
+(Fayhsa 23 Des 2026 23:27 WIB: quotes login diganti link
+positif terkait pemasyarakatan dari berita Google/Detik/
+Kompas/KompasTV/DetikNews bergantian kayak slide/carousel;
+23:29 WIB: kutipan PASTI ikut sebagai slide pertama, bangun
+malam ini juga). Slide pertama SELALU kutipan PASTI existing
+persis apa adanya di login + ganti password; slide berikutnya
+berita positif pemasyarakatan judul teks saja + nama media +
+tanggal, tautan membuka berita di tab baru rel noopener,
+bergantian halus ±6 detik transisi opacity/transform saja,
+indikator titik kecil bisa diklik, berhenti berganti saat
+kursor/sentuh/fokus di carousel atau user mengetik di form
+auth lalu lanjut lagi, tinggi area carousel stabil (slide
+bertumpuk satu sel grid, judul panjang dipotong rapi 3
+baris) sehingga form login tidak bergeser/berkedip, HP
+menyesuaikan tanpa menutupi form, gelap/terang terbaca di
+atas foto gedung dengan bayangan teks existing, cetak tidak
+menampilkan carousel, prefers-reduced-motion slide diam
+(titik tetap bisa diklik). Berita diambil server Monalisa
+berkala di latar (saat start dijeda 30 detik + tiap 6 jam,
+timeout 12 detik per sumber, User-Agent jujur, satu ambil
+berkala bukan per pengunjung, tidak memblokir start/request
+login) dari RSS publik penerbit: DetikNews
+(news.detik.com/rss), Detik (rss.detik.com/index.php/
+detikcom), Kompas (kompas.com/getrss/nasional + regional +
+megapolitan), Antara (antaranews.com/rss/terkini.xml), dan
+Google News RSS pencarian kata kunci balai pemasyarakatan/
+griya abhipraya/klien pemasyarakatan/pembimbing
+kemasyarakatan (media lokal + situs Bapas ikut terangkat,
+nama media dari elemen source, ekor judul " - Media"
+dibuang); bukan scraping halaman, tanpa paywall/login,
+tanpa dependensi npm baru (fetch bawaan Node + parsing RSS
+ringan lib/berita-login-v320.js, tanpa gambar media, tanpa
+HTML mentah sumber, tanpa pelacak pihak ketiga). Saringan
+positif ketat eksplisit di kode: judul/ringkasan wajib kata
+pemasyarakatan (pemasyarakatan/Bapas/balai pemasyarakatan/
+pembimbing kemasyarakatan/griya abhipraya/klien
+pemasyarakatan/reintegrasi; warga binaan hanya berbarengan
+pembinaan/pembimbingan) DAN kata positif/kegiatan
+(pembimbingan/pendampingan/pelatihan/keterampilan/
+kewirausahaan/panen/bakti sosial/bersih-bersih/prestasi/
+penghargaan/kesempatan kedua/kemandirian/dll.); daftar kata
+tolak eksplisit (kabur/melarikan diri/pungli/gratifikasi/
+korupsi/kekerasan/tewas/bunuh/cabul/pelecehan/razia/sidak/
+barang terlarang/kerusuhan/bentrok/protes/demo/ditangkap/
+tersangka/terdakwa/vonis/hukuman mati/dll.) menolak apa pun
+kata positifnya; narkoba/sabu/ganja dll. ditolak kecuali
+konteks rehabilitasi positif jelas (rehabilitasi +
+pendampingan/pemulihan). Dedupe judul mirip (kemunculan
+pertama menang, tautan langsung penerbit di atas agregator),
+urut terbaru, maks tampil 8, buang lebih tua dari 30 hari
+dan tanpa tanggal sah. Cache daftar berita berkas
+data/cache-berita-login-v320.json di luar GitHub (bukan data
+klien, disaring ulang saat dibaca); hasil ambil kosong tidak
+menimpa cache lama. Endpoint publik GET
+/api/publik/berita-login tanpa login hanya mengembalikan
+judul/media/tanggal/tautan + diperbarui_pada, tanpa data
+Monalisa apa pun dan tanpa detail internal, Cache-Control
+public max-age=300 pengecualian sadar isi publik (halaman/API
+sensitif tetap no-store). Judul/media dari luar di-escape
+saat render (textContent/esc), tautan hanya http/https.
+Gagal ambil/internet mati/daftar kosong = carousel hanya
+slide kutipan PASTI, tampilan persis sebelum v3.20, login
+tidak pernah kosong/rusak/terlambat gara-gara berita.
+Ketersediaan berita positif Detik/Kompas tidak dijamin tiap
+hari; carousel terisi dari sumber yang lolos saringan. Uji
+sumber RSS tiruan lokal + sandbox server (saringan
+positif/kasus/non-pemasyarakatan, dedupe/umur/jumlah,
+endpoint tanpa login hanya empat field, cache kosong aman),
+tanpa internet asli.

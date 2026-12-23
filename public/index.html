@@ -125,8 +125,18 @@ bersihkan();
   <main class="isi">
     <div class="kiri">
       <p class="eyebrow"><span class="titik" aria-hidden="true"></span>PELAYANAN PUBLIK PASTI<svg class="bintang" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2Z"/></svg></p>
-      <div class="auth-quote">
-        <p>&ldquo;Transformasi digital layanan pemasyarakatan untuk mewujudkan pelayanan publik yang PASTI (Profesional, Akuntabel, Sinergi, Transparan, dan Inovatif).&rdquo;</p>
+      <!-- v3.20 carousel login: slide pertama SELALU kutipan PASTI
+           persis seperti semula; slide berikutnya berita positif
+           pemasyarakatan dari server (app.js mengisi sesudah halaman
+           tampil, tanpa menahan form). Berita kosong/gagal = hanya
+           kutipan ini, tampilan persis seperti sebelum v3.20. -->
+      <div class="auth-quote carousel-login-v320" data-carousel-login>
+        <div class="carousel-isi-v320">
+          <div class="carousel-slide-v320 aktif" data-slide-kutipan>
+            <p>&ldquo;Transformasi digital layanan pemasyarakatan untuk mewujudkan pelayanan publik yang PASTI (Profesional, Akuntabel, Sinergi, Transparan, dan Inovatif).&rdquo;</p>
+          </div>
+        </div>
+        <div class="carousel-titik-v320" data-carousel-titik hidden></div>
       </div>
     </div>
     <section class="kartu" aria-label="Form login">
@@ -189,8 +199,18 @@ bersihkan();
   <main class="isi">
     <div class="kiri">
       <p class="eyebrow"><span class="titik" aria-hidden="true"></span>PELAYANAN PUBLIK PASTI<svg class="bintang" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2Z"/></svg></p>
-      <div class="auth-quote">
-        <p>&ldquo;Transformasi digital layanan pemasyarakatan untuk mewujudkan pelayanan publik yang PASTI (Profesional, Akuntabel, Sinergi, Transparan, dan Inovatif).&rdquo;</p>
+      <!-- v3.20 carousel login: slide pertama SELALU kutipan PASTI
+           persis seperti semula; slide berikutnya berita positif
+           pemasyarakatan dari server (app.js mengisi sesudah halaman
+           tampil, tanpa menahan form). Berita kosong/gagal = hanya
+           kutipan ini, tampilan persis seperti sebelum v3.20. -->
+      <div class="auth-quote carousel-login-v320" data-carousel-login>
+        <div class="carousel-isi-v320">
+          <div class="carousel-slide-v320 aktif" data-slide-kutipan>
+            <p>&ldquo;Transformasi digital layanan pemasyarakatan untuk mewujudkan pelayanan publik yang PASTI (Profesional, Akuntabel, Sinergi, Transparan, dan Inovatif).&rdquo;</p>
+          </div>
+        </div>
+        <div class="carousel-titik-v320" data-carousel-titik hidden></div>
       </div>
     </div>
     <section class="kartu" aria-label="Form ganti password">
