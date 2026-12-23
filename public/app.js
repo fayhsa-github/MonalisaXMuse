@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.28';
+const APP_VERSION = 'v3.29';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -81,7 +81,7 @@ function sinkronTombolTema() {
     btn.title = gelap ? 'Mode terang' : 'Mode gelap';
   });
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', gelap ? '#0A1424' : '#0B1F3A');
+  if (meta) meta.setAttribute('content', gelap ? '#0b1526' : '#16305c');
 }
 function terapkanTema(tema, simpan, diam) {
   const t = tema === 'gelap' ? 'gelap' : 'terang';
@@ -129,7 +129,7 @@ function perbaruiWarnaGrafikTema() {
       const legenda = ch.options && ch.options.plugins && ch.options.plugins.legend;
       if (legenda && legenda.labels) legenda.labels.color = gelap ? '#C9D6E8' : '#64748D';
       const ds = ch.data && ch.data.datasets && ch.data.datasets[0];
-      if (ds && ch.canvas && ch.canvas.id === 'chPK') ds.backgroundColor = gelap ? '#7FA8D9' : '#0B1F3A';
+      if (ds && ch.canvas && ch.canvas.id === 'chPK') ds.backgroundColor = gelap ? '#7FA8D9' : '#16305c';
       if (ds && ch.canvas && ch.canvas.id === 'chDonat') ds.borderColor = gelap ? '#12233C' : '#fff';
       ch.update('none');
     } catch (e) { /* grafik lama sudah dibuang */ }
@@ -1066,7 +1066,7 @@ function emptyState(icon, title, text, cta) {
 function donutSVG(parts, total, centerLabel) {
   // v1.27 — pemetaan warna keaktifan eksplisit label->warna (jangan andalkan
   // urutan Object.entries); label lain memakai palet lama (navy dulu).
-  const KEAKTIFAN_WARNA = { 'Aktif Bimbingan': '#C9A227', 'Berakhir': '#0B1F3A', 'Belum Aktif Bimbingan': '#C7D2DE' };
+  const KEAKTIFAN_WARNA = { 'Aktif Bimbingan': '#C9A227', 'Berakhir': '#16305c', 'Belum Aktif Bimbingan': '#C7D2DE' };
   const C = 2 * Math.PI * 54, colors = ['#0F2A4A', '#C9A227', '#0E9F6E', '#0284C7', '#7C3AED', '#D97706', '#DC2626'];
   let off = 0;
   const segs = parts.map((p, i) => {
@@ -1079,7 +1079,7 @@ function donutSVG(parts, total, centerLabel) {
   return `<div class="chart-wrap"><svg class="donut" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Grafik donut">
     <circle cx="64" cy="64" r="54" fill="none" stroke="#EDF1F6" style="stroke:var(--line-2)" stroke-width="13" />
     ${total ? segs : ''}
-    <text x="64" y="60" text-anchor="middle" font-size="22" font-weight="300" fill="#0B1F3A" style="fill:var(--ink);font-variant-numeric:tabular-nums">${total}</text>
+    <text x="64" y="60" text-anchor="middle" font-size="22" font-weight="300" fill="#16305c" style="fill:var(--ink);font-variant-numeric:tabular-nums">${total}</text>
     <text x="64" y="80" text-anchor="middle" font-size="11" fill="#64748B" style="fill:var(--muted);font-variant-numeric:tabular-nums">${esc(String(centerLabel).toUpperCase())}</text></svg>
     <ul class="legend">${parts.map((p, i) => `<li><span class="sw${p.label === 'Berakhir' ? ' sw-berakhir' : ''}" style="background:${KEAKTIFAN_WARNA[p.label] || colors[i % colors.length]}"></span>${esc(p.label)}<b>${p.value}</b></li>`).join('')}</ul></div>`;
 }
@@ -1155,7 +1155,7 @@ const CSS_KRITIS_LOGIN_V216 = [
   '@media(max-width:860px){.auth-v8 .logo-asli{width:48px;height:57px}}',
   /* v2.17 — layout tombol + ripple di CSS kritis: campuran
      CSS lama tidak lagi bisa membuat tombol memanjang. */
-  '.auth-v8 .primary{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:9px;width:100%;height:50px;min-height:50px;max-height:50px;flex:none;margin-top:20px;padding:13px;border:0;border-radius:12px;background:linear-gradient(160deg,#1B4A80,#0B1F3A);color:#fff;font-size:15px;font-weight:700;line-height:1.2;cursor:pointer}',
+  '.auth-v8 .primary{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:9px;width:100%;height:50px;min-height:50px;max-height:50px;flex:none;margin-top:20px;padding:13px;border:0;border-radius:12px;background:linear-gradient(135deg,#24457c,#0f2347);color:#fff;font-size:15px;font-weight:700;line-height:1.2;cursor:pointer}',
   '.auth-v8 .primary>*{flex:none}',
   '.auth-v8 .primary .teks-masuk{white-space:nowrap}',
   '.auth-v8 .primary .ripple{position:absolute;top:0;left:0;flex:none;border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(255,255,255,.55),rgba(255,255,255,0) 70%);transform:translate(-50%,-50%) scale(0);opacity:.9}',
@@ -1168,7 +1168,7 @@ const CSS_KRITIS_LOGIN_V216 = [
   '.auth-v8 .field.salah input{border-color:#E0655A;box-shadow:0 0 0 3px rgba(224,101,90,.3)}',
   '.auth-v8 .eye-btn{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;background:transparent;color:inherit;display:grid;place-items:center;padding:0;cursor:pointer}',
   '.auth-v8 .eye-btn svg{width:19px;height:19px}',
-  '.auth-v8 .primary .ikon-kunci{width:19px;height:19px;flex:none;color:#E7CE6B;transform-origin:27% 50%}',
+  '.auth-v8 .primary .ikon-kunci{width:19px;height:19px;flex:none;color:#e7c65a;transform-origin:27% 50%}',
   '.auth-v8 .primary .panah-masuk{width:17px;height:17px;flex:none}',
   '.auth-v8 .lupa .ikon-kunci-kecil{width:13px;height:13px;vertical-align:-2px;margin-right:4px;color:#C9A227}',
   '.auth-v8 .field>svg.cek-nip{left:auto;right:13px;top:50%;width:20px;height:20px;color:#C9A227;opacity:0;transform:translateY(-50%) scale(.4) rotate(-18deg);transition:opacity .3s ease,transform .45s cubic-bezier(.22,.9,.3,1.5)}',
@@ -1177,8 +1177,8 @@ const CSS_KRITIS_LOGIN_V216 = [
   '.auth-v8 #fieldUser.terisi .cek-nip path{stroke-dashoffset:0}',
   '.auth-v8 .ikon-perisai{width:15px;height:15px;vertical-align:-3px;margin-right:5px;color:#C9A227}',
   '.auth-v8 .bintang{width:13px;height:13px;vertical-align:-1px;color:#E7CE6B}',
-  '.auth-v8 .field input:-webkit-autofill,.auth-v8 .field input:-webkit-autofill:hover,.auth-v8 .field input:-webkit-autofill:focus{-webkit-text-fill-color:#fff;caret-color:#E7CE6B;box-shadow:inset 0 0 0 1000px #22385C;transition:background-color 9999s ease-in-out 0s}',
-  'html[data-tema="terang"] .auth-v8 .field input:-webkit-autofill,html[data-tema="terang"] .auth-v8 .field input:-webkit-autofill:hover,html[data-tema="terang"] .auth-v8 .field input:-webkit-autofill:focus{-webkit-text-fill-color:#0B1F3A;caret-color:#C9A227;box-shadow:inset 0 0 0 1000px #F2F7FC}',
+  '.auth-v8 .field input:-webkit-autofill,.auth-v8 .field input:-webkit-autofill:hover,.auth-v8 .field input:-webkit-autofill:focus{-webkit-text-fill-color:#fff;caret-color:#e7c65a;box-shadow:inset 0 0 0 1000px #24457c;transition:background-color 9999s ease-in-out 0s}',
+  'html[data-tema="terang"] .auth-v8 .field input:-webkit-autofill,html[data-tema="terang"] .auth-v8 .field input:-webkit-autofill:hover,html[data-tema="terang"] .auth-v8 .field input:-webkit-autofill:focus{-webkit-text-fill-color:#16305c;caret-color:#c9a227;box-shadow:inset 0 0 0 1000px #e9f1fc}',
   '@keyframes kunciGoyangV216{0%,72%,100%{transform:rotate(0)}80%{transform:rotate(-16deg)}88%{transform:rotate(11deg)}94%{transform:rotate(-5deg)}}',
   '@keyframes logoMelayangV216{0%,100%{transform:translateY(0) rotate(0) scale(1)}50%{transform:translateY(-5px) rotate(1.6deg) scale(1.03)}}',
   '@keyframes gembokIntipV216{0%,86%,100%{transform:rotate(0)}91%{transform:rotate(-11deg)}95%{transform:rotate(3deg)}}',
@@ -3619,7 +3619,7 @@ function efekParticleLogo(wadah) {
         const ctx = canvas.getContext('2d');
         if (!ctx) { berhenti(); return; }
         ctx.scale(dpr, dpr);
-        const warna = ['#0B1F3A', '#133C7E', '#C9A227'];
+        const warna = ['#16305c', '#24457c', '#c9a227'];
         const skala = rect.width / S;
         const partikel = terpilih.map(([x, y], i) => {
           const sudut = Math.random() * Math.PI * 2;
@@ -4309,7 +4309,7 @@ async function muatGeoJSON() {
 // terang -> emas -> perunggu -> biru baja -> navy): makin gelap/pekat
 // = makin banyak klien. Akar kuadrat supaya wilayah kecil tetap
 // terbaca bedanya. Kontras angka pin dijaga di petaPin.
-const PETA_WARNA = ['#FBEFC7', '#F2D06B', '#E3A72F', '#B96A1B', '#274E7D', '#0B1F3A'];
+const PETA_WARNA = ['#FBEFC7', '#e7c65a', '#E3A72F', '#B96A1B', '#24457c', '#16305c'];
 function petaWarna(total, maks) {
   const t = Math.sqrt(Math.max(total, 0) / Math.max(maks, 1));
   return PETA_WARNA[Math.min(PETA_WARNA.length - 1, Math.floor(t * PETA_WARNA.length))];
@@ -4729,7 +4729,7 @@ function petaPin(wil, latlng, maks, tingkat, idx) {
   const t = Math.sqrt(Math.max(wil.aktif, 0) / Math.max(maks, 1));
   const d = Math.round(24 + 10 * t); // v2.54 diameter kepala pin 24-34px (sebelumnya 34-52, kegedean menutupi peta)
   const bg = petaWarna(wil.aktif, maks);
-  const fg = (bg === '#FBEFC7' || bg === '#F2D06B' || bg === '#E3A72F') ? '#0B1F3A' : '#FFFFFF';
+  const fg = (bg === '#FBEFC7' || bg === '#e7c65a' || bg === '#E3A72F') ? '#16305c' : '#FFFFFF';
   // v2.51 — ujung pin tepat di titik tengah wilayah: kepala pin
   // kotak d×d diputar -45°, ujung tetesnya di tengah bawah sejauh
   // d/2 + d/√2 dari atas; tinggi ikon + jangkar persis sejauh itu
@@ -7570,7 +7570,7 @@ function ksChatHTML(m, untukAdmin) {
         : 'Anda');
     return `<div style="display:flex;justify-content:${saya ? 'flex-end' : 'flex-start'};margin:6px 0">
       <div style="max-width:82%;padding:8px 12px;border-radius:14px;${saya
-        ? 'background:var(--navy,#0B1F3A);color:#fff;border-bottom-right-radius:4px'
+        ? 'background:var(--navy,#16305c);color:#fff;border-bottom-right-radius:4px'
         : 'background:var(--surface-2,#eef1f6);border-bottom-left-radius:4px'}">
         <div class="small" style="font-weight:700;opacity:.85">${esc(label)} · ${esc(String(b.created_at || '').slice(0, 16))}</div>
         <div style="white-space:pre-wrap">${esc(b.isi)}</div>
@@ -8135,7 +8135,11 @@ async function afMuatSlideLogin() {
         <div class="meta">${s.gambar_ada
           ? 'Preview gambar: <b>ada</b> (' + esc(labelSumberPreview[s.preview_sumber] || 'tersimpan lokal') + ')'
           : 'Preview gambar: <b>belum ada</b>' + (s.preview_alasan ? ' — ' + esc(s.preview_alasan) : ' — sedang dicoba diambil dari postingan')
-            + '; sementara tampil gambar cadangan di halaman login'}</div></div>
+            + '; sementara tampil gambar cadangan di halaman login'}</div>
+        <div class="meta">Caption: ${s.caption ? esc(s.caption) : '<i>belum ada — diambil dari postingan saat ambil ulang preview, atau isi sendiri di bawah</i>'}</div>
+        <label>Caption slide (cuplikan tampil di login, maks 600 karakter)</label>
+        <textarea id="afSlideCaption-${s.id}" rows="2" maxlength="600" placeholder="Caption postingan Instagram…">${esc(s.caption || '')}</textarea>
+        <div class="btn-row"><button class="ghost sm" onclick="afSimpanCaptionSlideLogin(${s.id})">Simpan caption</button></div></div>
       <div class="btn-row slide-login-aksi">
         <button class="ghost sm" onclick="afAmbilUlangPreviewSlideLogin(${s.id}, this)">Ambil ulang preview</button>
         <label class="ghost sm btnlike" style="cursor:pointer">${s.preview_ada_manual ? 'Ganti gambar manual' : 'Unggah gambar manual'}<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="afUnggahPreviewManualSlideLogin(${s.id}, this)"></label>
@@ -8173,6 +8177,16 @@ async function afTambahSlideLogin() {
       body: JSON.stringify({ tautan, judul, tanggal: tanggal || undefined }),
     });
     toast('Slide Instagram ditambah dan aktif di halaman login. Preview gambarnya diambil otomatis; bila belum terbaca, slide tampil dengan gambar cadangan.');
+    afMuatSlideLogin();
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function afSimpanCaptionSlideLogin(id) {
+  const el = document.getElementById('afSlideCaption-' + id);
+  try {
+    await api('/api/admin-slide-login/' + id, {
+      method: 'PUT', body: JSON.stringify({ caption: el ? el.value : '' }),
+    });
+    toast('Caption slide tersimpan dan tampil sebagai cuplikan di halaman login.');
     afMuatSlideLogin();
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -13702,20 +13716,29 @@ function mulaiCarouselLoginV320() {
         const gambar = (typeof b.gambar === 'string'
           && /^\/api\/publik\/slide-login\/\d+\/gambar$/.test(b.gambar))
           ? b.gambar : 'gedung-login.jpg';
+        // v3.29 — gambar tampil PENUH tidak terpotong
+        // (Fayhsa 24 Des 2026 01:19 WIB: "gambar di preview
+        // instagram gak penuh nih"): poster potret contain,
+        // ruang kosong diisi latar buram gambar yang sama.
         slide.innerHTML = '<a class="carousel-preview-v324" target="_blank" '
           + 'rel="noopener noreferrer">'
+          + '<img class="carousel-latar-v329" alt="" aria-hidden="true" loading="lazy" decoding="async">'
           + '<img class="carousel-gambar-v324" alt="" loading="lazy" decoding="async">'
           + '<span class="carousel-gradasi-v324" aria-hidden="true"></span>'
           + '<span class="carousel-teks-v324">'
           + '<span class="carousel-judul-v320"></span>'
+          + '<span class="carousel-caption-v329"></span>'
           + '<span class="carousel-meta-v320"></span>'
           + '</span></a>';
-        const img = slide.querySelector('img');
+        const img = slide.querySelector('.carousel-gambar-v324');
+        const latar = slide.querySelector('.carousel-latar-v329');
         img.src = gambar;
+        if (latar) latar.src = gambar;
         img.addEventListener('error', () => {
           if (!img.dataset.cadangan) {
             img.dataset.cadangan = '1'; img.src = 'gedung-login.jpg';
-          } else img.remove();
+            if (latar) latar.src = 'gedung-login.jpg';
+          } else { img.remove(); if (latar) latar.remove(); }
         });
       } else {
         slide.innerHTML = '<a class="carousel-judul-v320" target="_blank" '
@@ -13726,6 +13749,14 @@ function mulaiCarouselLoginV320() {
       a.href = tautan;
       a.setAttribute('aria-label', String(b.judul));
       slide.querySelector('.carousel-judul-v320').textContent = String(b.judul);
+      // v3.29 — cuplikan caption postingan maks 2 baris di
+      // bawah judul; tanpa caption elemen dibuang, tampil
+      // seperti semula.
+      const captionEl = slide.querySelector('.carousel-caption-v329');
+      if (captionEl) {
+        if (b.caption) captionEl.textContent = String(b.caption);
+        else captionEl.remove();
+      }
       const metaEl = slide.querySelector('.carousel-meta-v320');
       metaEl.innerHTML = esc(String(b.media || 'Berita'))
         + (meta ? ' <span>&bull; ' + esc(meta) + '</span>' : '');
@@ -13984,7 +14015,7 @@ function alurEventIcon(jenis) {
 // Instance lama selalu dihancurkan dulu supaya "Muat ulang" tidak
 // menumpuk instance / bocor memori.
 let MON_CHARTS = [];
-const MON_PALETTE = ['#0B1F3A', '#C9A227', '#0E9F6E', '#0284C7', '#7C3AED', '#D97706', '#DC2626', '#64748B'];
+const MON_PALETTE = ['#16305c', '#c9a227', '#0E9F6E', '#0284C7', '#7C3AED', '#D97706', '#DC2626', '#64748B'];
 function hancurkanGrafikMonitoring() { MON_CHARTS.forEach(c => { try { c.destroy(); } catch (e) {} }); MON_CHARTS = []; }
 function tampilkanGrafikKosong(canvasId, emptyId, kosong) {
   const cv = document.getElementById(canvasId), em = document.getElementById(emptyId);
@@ -14060,7 +14091,7 @@ function renderMonitoringChartsIsi189(m, pipeline) {
     try {
       MON_CHARTS.push(new Chart(document.getElementById('chPK'), {
         type: 'bar',
-        data: { labels: perPK.map(p => p.nama), datasets: [{ data: perPK.map(p => p.aktif), backgroundColor: temaAktif() === 'gelap' ? '#7FA8D9' : '#0B1F3A', borderColor: '#C9A227', borderWidth: 1, borderRadius: 6 }] },
+        data: { labels: perPK.map(p => p.nama), datasets: [{ data: perPK.map(p => p.aktif), backgroundColor: temaAktif() === 'gelap' ? '#7FA8D9' : '#16305c', borderColor: '#c9a227', borderWidth: 1, borderRadius: 6 }] },
         options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' ' + c.parsed.x + ' alur aktif' } } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: gridTema } }, y: { grid: { color: gridTema } } } }
       }));
     } catch (e) { tampilkanGrafikKosong('chPK', 'chPKEmpty', true); document.getElementById('chPKEmpty').textContent = 'Grafik beban per PK gagal dimuat — tabel beban per PK di bawah tetap bisa dipakai.'; }
@@ -17606,37 +17637,26 @@ function monaBalonV319(dari, teks, opsi) {
   const baris = document.createElement('div');
   baris.className = 'mona-baris ' + (dari === 'saya' ? 'mona-saya' : 'mona-mona');
   if (dari !== 'saya') {
+    // v3.29 — avatar mini foto Mona persis preview (30px);
+    // mona.webp belum ditempatkan di PC = inisial M lingkaran
+    // navy, bukan gambar rusak. Balon pengguna tanpa avatar
+    // mengikuti preview (avatar pengguna v3.21 dihapus).
     const av = document.createElement('span');
-    av.className = 'mona-avatar';
-    av.innerHTML = '<img src="logo-mark.svg" alt="">';
-    baris.appendChild(av);
-  } else {
-    // v3.21 — avatar user di balon pertanyaan: foto profil
-    // user login dari jalur Profil Saya existing (ME.foto_url,
-    // ber-hak-akses, tanpa jalur publik baru); belum ada foto
-    // atau foto gagal dimuat = inisial nama lingkaran pastel
-    // navy-emas, bukan ikon kosong rusak.
-    const av = document.createElement('span');
-    av.className = 'mona-avatar mona-avatar-saya';
+    av.className = 'mona-ava-bungkus mona-ava-mini';
     av.setAttribute('aria-hidden', 'true');
-    const inisialSaya = () => { av.textContent = initials(ME && ME.nama); };
-    if (ME && ME.foto_url) {
-      const img = document.createElement('img');
-      img.alt = '';
-      img.addEventListener('error', () => { img.remove(); inisialSaya(); });
-      img.src = ME.foto_url;
-      av.appendChild(img);
-    } else inisialSaya();
+    const cadangan = document.createElement('span');
+    cadangan.className = 'mona-ava-cadangan';
+    cadangan.textContent = 'M';
+    av.appendChild(cadangan);
+    const img = document.createElement('img');
+    img.alt = '';
+    img.addEventListener('error', () => img.remove());
+    img.src = 'mona.webp';
+    av.appendChild(img);
     baris.appendChild(av);
   }
   const balon = document.createElement('div');
   balon.className = 'mona-balon';
-  if (dari !== 'saya') {
-    const nama = document.createElement('b');
-    nama.className = 'mona-nama';
-    nama.textContent = 'Mona';
-    balon.appendChild(nama);
-  }
   const p = document.createElement('p');
   p.textContent = teks;
   balon.appendChild(p);
@@ -17679,19 +17699,38 @@ function monaSapaanV319() {
     + 'terdekat. Silakan pilih pertanyaan cepat di bawah ini atau ketik '
     + 'pertanyaan Bapak/Ibu ya.';
 }
+// v3.29 — tiga keadaan persis preview: tertutup (launcher
+// "Tanya Mona"), terbuka (panel), minimize (minibar putih
+// "Ketuk untuk melanjutkan obrolan"); tombol tutup x kembali
+// ke launcher. Teaser sapaan sekali tampil per perangkat,
+// ditutup = tidak muncul lagi (localStorage).
+const MONA_TEASER_KUNCI_V329 = 'monalisa-mona-teaser-ditutup';
+function monaTeaserDitutupV329() {
+  try { return localStorage.getItem(MONA_TEASER_KUNCI_V329) === '1'; }
+  catch (e) { return true; }
+}
+function monaTeaserSembunyiV329(simpan) {
+  const teaser = document.getElementById('monaTeaser');
+  if (teaser) teaser.classList.add('hidden');
+  if (simpan) {
+    try { localStorage.setItem(MONA_TEASER_KUNCI_V329, '1'); }
+    catch (e) { /* penyimpanan ditolak: teaser sesi ini saja */ }
+  }
+}
 function bukaMonaV319() {
   const jendela = document.getElementById('monaJendela');
   const tombol = document.getElementById('monaTombol');
   if (!jendela || !tombol) return;
   if (MONA_V319.timerTutup) { clearTimeout(MONA_V319.timerTutup); MONA_V319.timerTutup = null; }
   MONA_V319.terbuka = true;
+  monaTeaserSembunyiV329(true);
   jendela.classList.remove('hidden', 'mona-menutup');
-  // v3.21 — transisi halus membesar lembut dari arah tombol
-  // (opacity+transform ±300ms), tidak muncul mendadak.
   jendela.classList.remove('mona-terbuka');
   void jendela.offsetWidth;
   jendela.classList.add('mona-terbuka');
   tombol.classList.add('hidden');
+  const minibar = document.getElementById('monaMinibar');
+  if (minibar) minibar.classList.add('hidden');
   tombol.setAttribute('aria-expanded', 'true');
   monaTandaBaruV319(false);
   if (!MONA_V319.mulai) {
@@ -17710,13 +17749,12 @@ function bukaMonaV319() {
   const input = document.getElementById('monaInput');
   if (input) input.focus();
 }
-function minimizeMonaV319() {
+function tutupMonaV329(keMinibar) {
   const jendela = document.getElementById('monaJendela');
   const tombol = document.getElementById('monaTombol');
   if (!jendela || !tombol) return;
   MONA_V319.terbuka = false;
   tombol.setAttribute('aria-expanded', 'false');
-  // v3.21 — menyusut lembut ke arah tombol dulu, baru sembunyi.
   jendela.classList.remove('mona-terbuka');
   jendela.classList.add('mona-menutup');
   if (MONA_V319.timerTutup) clearTimeout(MONA_V319.timerTutup);
@@ -17725,19 +17763,26 @@ function minimizeMonaV319() {
     if (!MONA_V319.terbuka) {
       jendela.classList.add('hidden');
       jendela.classList.remove('mona-menutup');
-      tombol.classList.remove('hidden');
-      tombol.classList.add('mona-tombol-muncul');
-      setTimeout(() => tombol.classList.remove('mona-tombol-muncul'), 320);
+      const minibar = document.getElementById('monaMinibar');
+      if (keMinibar && minibar) {
+        minibar.classList.remove('hidden');
+        minibar.focus();
+      } else {
+        tombol.classList.remove('hidden');
+        tombol.classList.add('mona-tombol-muncul');
+        setTimeout(() => tombol.classList.remove('mona-tombol-muncul'), 320);
+        tombol.focus();
+      }
     }
-  }, 300);
-  tombol.focus();
+  }, 280);
 }
+function minimizeMonaV319() { tutupMonaV329(true); }
 async function kirimMonaV319(cepat, labelCepat) {
   if (MONA_V319.sibuk) return;
   const input = document.getElementById('monaInput');
   const pesan = cepat ? (labelCepat || '') : (input ? input.value.trim() : '');
   if (!cepat && !pesan) return;
-  if (input && !cepat) input.value = '';
+  if (input && !cepat) { input.value = ''; monaKirimSegarkanV329(); }
   monaBalonV319('saya', pesan);
   MONA_V319.pesan.push({ dari: 'saya', teks: pesan });
   monaSimpanPercakapanV321();
@@ -17843,19 +17888,35 @@ function monaCepatTerapkanV328(tampil, simpan) {
     catch (e) { /* penyimpanan ditolak: pilihan berlaku sesi ini */ }
   }
 }
+function monaKirimSegarkanV329() {
+  const input = document.getElementById('monaInput');
+  const kirim = document.getElementById('monaKirim');
+  if (input && kirim) kirim.disabled = input.value.trim().length === 0;
+}
 function pasangMonaV319() {
   const tombol = document.getElementById('monaTombol');
   if (!tombol || tombol.dataset.terpasang) return;
   tombol.dataset.terpasang = '1';
   tombol.addEventListener('click', bukaMonaV319);
+  const minibar = document.getElementById('monaMinibar');
+  if (minibar) minibar.addEventListener('click', bukaMonaV319);
   const min = document.getElementById('monaMinimize');
   if (min) min.addEventListener('click', minimizeMonaV319);
+  const tutup = document.getElementById('monaTutup');
+  if (tutup) tutup.addEventListener('click', () => tutupMonaV329(false));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && MONA_V319.terbuka) minimizeMonaV319();
+  });
   const kirim = document.getElementById('monaKirim');
   if (kirim) kirim.addEventListener('click', () => kirimMonaV319(null, null));
   const input = document.getElementById('monaInput');
-  if (input) input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { e.preventDefault(); kirimMonaV319(null, null); }
-  });
+  if (input) {
+    input.addEventListener('input', monaKirimSegarkanV329);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); kirimMonaV319(null, null); }
+    });
+  }
+  monaKirimSegarkanV329();
   monaCepatTerapkanV328(monaCepatTampilV328(), false);
   const cepatToggle = document.getElementById('monaCepatToggle');
   if (cepatToggle) cepatToggle.addEventListener('click', () =>
@@ -17865,6 +17926,30 @@ function pasangMonaV319() {
     btn.addEventListener('click', () =>
       kirimMonaV319(btn.dataset.monaCepat, btn.textContent.trim()));
   });
+  // Teaser sapaan sekali tampil (preview): muncul sesaat,
+  // hilang sendiri, ditutup/dibuka = tidak tampil lagi di
+  // perangkat ini. Hanya di dalam appShell sesudah login.
+  const teaser = document.getElementById('monaTeaser');
+  const teaserTutup = document.getElementById('monaTeaserTutup');
+  if (teaser && !monaTeaserDitutupV329()) {
+    teaser.addEventListener('click', (e) => {
+      if (e.target === teaserTutup) return;
+      bukaMonaV319();
+    });
+    teaser.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); bukaMonaV319(); }
+    });
+    if (teaserTutup) teaserTutup.addEventListener('click', (e) => {
+      e.stopPropagation();
+      monaTeaserSembunyiV329(true);
+    });
+    setTimeout(() => {
+      if (!MONA_V319.terbuka && !monaTeaserDitutupV329()) {
+        teaser.classList.remove('hidden');
+        setTimeout(() => teaser.classList.add('hidden'), 14000);
+      }
+    }, 1100);
+  }
 }
 if (typeof document !== 'undefined') {
   if (document.readyState === 'loading') {

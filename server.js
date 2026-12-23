@@ -9719,12 +9719,15 @@ function pastikanTabelSlideLoginV322() {
     db.exec('ALTER TABLE slide_login_manual ADD COLUMN preview_alasan TEXT');
   if (!kolomSlide.includes('preview_dicoba_pada'))
     db.exec('ALTER TABLE slide_login_manual ADD COLUMN preview_dicoba_pada TEXT');
+  // v3.29 — caption postingan Instagram dari og:description.
+  if (!kolomSlide.includes('caption'))
+    db.exec('ALTER TABLE slide_login_manual ADD COLUMN caption TEXT');
   tabelSlideLoginSiapV322 = true;
 }
 function daftarSlideLoginV322() {
   pastikanTabelSlideLoginV322();
   return db.prepare(`SELECT s.id, s.judul, s.tautan, s.tanggal,
-      s.aktif, s.urutan, s.dibuat_pada, s.preview_alasan,
+      s.aktif, s.urutan, s.dibuat_pada, s.caption, s.preview_alasan,
       s.preview_dicoba_pada, u.nama AS dibuat_oleh_nama
     FROM slide_login_manual s LEFT JOIN users u ON u.id = s.dibuat_oleh
     ORDER BY s.urutan ASC, s.id ASC`).all()
@@ -9752,14 +9755,28 @@ function daftarSlideLoginV322() {
 const percobaanPreviewV324 = new Map();
 const previewBerjalanV326 = new Set();
 async function cobaPreviewSlideV326(slide, paksa) {
-  if (!slide || previewBerjalanV326.has(slide.id))
+  if (!slide) return { ok: false, alasan: 'tautan postingan tidak sah' };
+  // v3.29 — ambil ulang paksa menunggu pengambilan latar
+  // (mis. melengkapi caption) selesai, tidak ditolak balapan.
+  if (paksa) {
+    for (let i = 0; i < 100 && previewBerjalanV326.has(slide.id); i++)
+      await new Promise(r => setTimeout(r, 200));
+  }
+  if (previewBerjalanV326.has(slide.id))
     return { ok: false, alasan: 'pengambilan preview sedang berjalan' };
   previewBerjalanV326.add(slide.id);
   percobaanPreviewV324.set(slide.id, Date.now());
   try {
     const hasil = await previewSlideV324.unduhPreviewSlideV326(
-      __dirname, slide, { paksa: !!paksa });
+      __dirname, slide, { paksa: !!paksa, butuhCaption: !slide.caption });
     pastikanTabelSlideLoginV322();
+    // Caption hasil ambil disimpan: ambil ulang (paksa)
+    // memperbaruinya, latar hanya mengisi yang masih kosong
+    // supaya edit Admin tidak tertimpa diam-diam.
+    if (hasil.caption && (paksa || !slide.caption)) {
+      db.prepare(`UPDATE slide_login_manual SET caption = ?
+        WHERE id = ?`).run(String(hasil.caption).slice(0, 600), slide.id);
+    }
     db.prepare(`UPDATE slide_login_manual
       SET preview_alasan = ?, preview_dicoba_pada = datetime('now','localtime')
       WHERE id = ?`).run(hasil.ok ? null : hasil.alasan, slide.id);
@@ -9774,7 +9791,7 @@ function jadwalkanPreviewSlideV324(daftar) {
   for (const s of daftar || []) {
     if (!s) continue;
     const st = previewSlideV324.statusPreviewV326(__dirname, s.id);
-    if (st.ada_unduhan) continue;
+    if (st.ada_unduhan && s.caption) continue; // v3.29 caption lama dilengkapi
     const terakhir = percobaanPreviewV324.get(s.id) || 0;
     if (Date.now() - terakhir < 30 * 1000) continue;
     cobaPreviewSlideV326(s, false).catch(() => {});
@@ -9866,7 +9883,22 @@ app.put('/api/admin-slide-login/:id', requireAuth, (req, res) => {
   const baris = db.prepare('SELECT * FROM slide_login_manual WHERE id = ?')
     .get(req.params.id);
   if (!baris) return res.status(404).json({ error: 'Slide tidak ditemukan.' });
-  const aktif = (req.body && req.body.aktif) ? 1 : 0;
+  const aktif = (req.body && req.body.aktif !== undefined)
+    ? (req.body.aktif ? 1 : 0) : baris.aktif;
+  // v3.29 — Admin TU bisa lihat/edit caption di kartu
+  // Tampilan Login; kosong = caption dihapus, tampil semula.
+  if (req.body && req.body.caption !== undefined) {
+    const caption = String(req.body.caption || '')
+      .replace(/\s+/g, ' ').trim().slice(0, 600) || null;
+    db.prepare(`UPDATE slide_login_manual
+      SET caption = ?, diubah_pada = datetime('now','localtime') WHERE id = ?`)
+      .run(caption, baris.id);
+    logAkt(null, req.user.id, 'Caption slide login diubah',
+      'Caption slide login Instagram #' + baris.id
+      + ' diubah oleh Admin TU (isi caption tidak dicatat di audit).');
+    return res.json({ ok: true, id: baris.id, caption,
+      slide: daftarSlideLoginV322() });
+  }
   db.prepare(`UPDATE slide_login_manual
     SET aktif = ?, diubah_pada = datetime('now','localtime') WHERE id = ?`)
     .run(aktif, baris.id);
@@ -9907,7 +9939,7 @@ app.post('/api/admin-slide-login/:id/geser', requireAuth, (req, res) => {
 app.post('/api/admin-slide-login/:id/ambil-preview', requireAuth, async (req, res) => {
   if (!gerbangSlideLoginAdminTuV322(req, res)) return;
   pastikanTabelSlideLoginV322();
-  const baris = db.prepare('SELECT id, tautan FROM slide_login_manual WHERE id = ?')
+  const baris = db.prepare('SELECT id, tautan, caption FROM slide_login_manual WHERE id = ?')
     .get(req.params.id);
   if (!baris) return res.status(404).json({ error: 'Slide tidak ditemukan.' });
   const hasil = await cobaPreviewSlideV326(baris, true);

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MONALISA — {{INSTANSI_NAMA}}</title>
-<meta name="theme-color" content="#0B1F3A">
+<meta name="theme-color" content="#16305c">
 <!-- v2.45 logo overlay loading sesudah login dimuat lebih dulu selagi form login tampil, supaya overlay tidak pernah tampil tanpa logo (kedip logo muncul belakangan) -->
 <!-- v2.94 login ringan: hanya logo putih layar login yang di-preload;
      logo sidebar/overlay dimuat sesudahnya, tidak lagi berebut
@@ -290,16 +290,24 @@ bersihkan();
     <main><div id="appView"></div></main>
     <footer class="app-foot"><b>MONALISA</b> <span class="foot-sep">•</span> Monitoring Evaluasi Kinerja Pelayanan Publik {{INSTANSI_NAMA_SINGKAT}} <span class="foot-sep">•</span> <span class="foot-versi" data-app-version aria-label="Versi aplikasi"></span></footer>
   </div>
-  <!-- v3.19 chatbot Mona: tombol bulat pojok kanan bawah mengikuti
-       halaman (di dalam appShell, hanya tampil sesudah login),
-       jendela bisa di-minimize tanpa kehilangan percakapan.
-       Avatar memakai logo Monalisa asli existing. -->
+  <!-- v3.19 chatbot Mona, desain persis preview-chatbot-mona
+       sejak v3.29 (Fayhsa 24 Des 2026): launcher "Tanya Mona",
+       teaser sapaan sekali tampil, panel 392px, minimize jadi
+       minibar, tutup kembali ke launcher. Di dalam appShell,
+       hanya tampil sesudah login. Avatar foto Mona preview
+       (mona.webp biner ditempatkan terpisah ke PC); berkas
+       belum ada = inisial M lingkaran navy, bukan gambar rusak. -->
   <div id="monaV319" class="mona-v319">
-    <section id="monaJendela" class="mona-jendela hidden" aria-label="Chat dengan Mona">
+    <div id="monaTeaser" class="mona-teaser hidden" role="button" tabindex="0" aria-label="Sapaan Mona — ketuk untuk membuka obrolan">
+      <button type="button" id="monaTeaserTutup" class="mona-teaser-tutup" aria-label="Tutup sapaan Mona">×</button>
+      Halo, Bapak/Ibu… perkenalkan, saya <b>Mona</b>. Ada yang bisa Mona bantu hari ini?
+    </div>
+    <section id="monaJendela" class="mona-jendela hidden" role="dialog" aria-label="Obrolan dengan Mona">
       <header class="mona-kepala">
-        <span class="mona-avatar"><img src="logo-mark.svg" alt=""></span>
-        <span class="mona-judul"><b>Mona</b><small>Asisten MONALISA</small></span>
-        <button type="button" id="monaMinimize" class="mona-minimize" aria-label="Minimize chat Mona" title="Minimize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <span class="mona-ava-bungkus"><span class="mona-ava-cadangan" aria-hidden="true">M</span><img src="mona.webp" alt="Foto profil Mona" onerror="this.remove()"><span class="mona-online" aria-hidden="true"></span></span>
+        <span class="mona-judul"><b>Mona</b><small><i aria-hidden="true"></i>Online — siap membantu Bapak/Ibu</small></span>
+        <button type="button" id="monaMinimize" class="mona-kepala-tombol" aria-label="Minimize obrolan Mona" title="Minimize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <button type="button" id="monaTutup" class="mona-kepala-tombol" aria-label="Tutup obrolan Mona" title="Tutup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </header>
       <div id="monaIsi" class="mona-isi" aria-live="polite"></div>
       <div class="mona-cepat-baris">
@@ -314,11 +322,21 @@ bersihkan();
         <button type="button" data-mona-cepat="wajlap-minggu">Wajib lapor minggu ini</button>
       </div>
       <div class="mona-kirim-baris">
-        <input id="monaInput" type="text" maxlength="500" placeholder="Tulis pertanyaan Bapak/Ibu…" aria-label="Pertanyaan untuk Mona" autocomplete="off">
-        <button type="button" id="monaKirim" aria-label="Kirim pertanyaan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg></button>
+        <input id="monaInput" type="text" maxlength="500" placeholder="Ketik pertanyaan Bapak/Ibu di sini…" aria-label="Ketik pertanyaan untuk Mona" autocomplete="off">
+        <button type="button" id="monaKirim" aria-label="Kirim pesan" disabled><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21.8 12 3.4 3.6l-.01 6.53L14 12 3.39 13.87z"/></svg></button>
       </div>
+      <div class="mona-kaki">Mona membantu seputar penggunaan Monalisa ya, Bapak/Ibu.</div>
     </section>
-    <button type="button" id="monaTombol" class="mona-tombol" aria-label="Chat dengan Mona" aria-expanded="false" title="Chat dengan Mona"><img src="logo-mark.svg" alt=""><span>Mona</span><span id="monaTandaBaru" class="mona-tanda-baru hidden" aria-label="Ada jawaban baru dari Mona"></span></button>
+    <button type="button" id="monaMinibar" class="mona-minibar hidden" aria-label="Munculkan lagi obrolan dengan Mona">
+      <span class="mona-ava-bungkus"><span class="mona-ava-cadangan" aria-hidden="true">M</span><img src="mona.webp" alt="" onerror="this.remove()"></span>
+      <span class="mona-lbl"><b>Mona</b><small>Ketuk untuk melanjutkan obrolan</small></span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>
+    </button>
+    <button type="button" id="monaTombol" class="mona-tombol" aria-label="Buka obrolan dengan Mona" aria-expanded="false" aria-controls="monaJendela" title="Tanya Mona">
+      <span class="mona-ava-bungkus"><span class="mona-ava-cadangan" aria-hidden="true">M</span><img src="mona.webp" alt="" onerror="this.remove()"><span class="mona-online" aria-hidden="true"></span></span>
+      <span class="mona-lbl"><b>Tanya Mona</b><small>Siap membantu Bapak/Ibu</small></span>
+      <span id="monaTandaBaru" class="mona-tanda-baru hidden" aria-label="Ada jawaban baru dari Mona">1</span>
+    </button>
   </div>
 </div>
 

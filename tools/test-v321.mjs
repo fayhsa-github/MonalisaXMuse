@@ -42,7 +42,7 @@ for (const p of ['public/app.js', 'server.js', 'lib/chatbot-mona-v319.js']) {
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.21 satu sumber',
-  app.includes("const APP_VERSION = 'v3.28';")
+  app.includes("const APP_VERSION = 'v3.29';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.21 sesudah v3.20 + aturan hidup perluasan Mona',
   arsip.indexOf('## Definisi v3.21') > arsip.indexOf('## Definisi v3.20')
@@ -74,10 +74,9 @@ cek('tabel manis: render textContent ter-escape, kepala navy-emas, membulat, HP 
   && css.includes('.mona-tabel-bungkus{margin-top:8px;border-radius:16px;overflow-x:auto')
   && css.includes('.mona-tabel tbody tr:nth-child(even) td')
   && css.includes('html[data-tema="gelap"] .mona-tabel'));
-cek('logo Mona lebih terang di lingkaran krem emas, logo asli',
-  css.includes('.mona-tombol img{width:36px')
-  && css.includes('radial-gradient(circle at 35% 30%,#FFF9E8,#F6E7BC')
-  && idx.includes('class="mona-avatar"><img src="logo-mark.svg"'));
+cek('avatar foto Mona preview v3.29 launcher 48px',
+  css.includes('.mona-tombol .mona-ava-bungkus{width:48px;height:48px}')
+  && idx.includes('<img src="mona.webp"'));
 cek('transisi minimize/memunculkan halus ±300ms + reduced-motion',
   app.includes("jendela.classList.add('mona-terbuka')")
   && app.includes("jendela.classList.add('mona-menutup')")
@@ -85,16 +84,12 @@ cek('transisi minimize/memunculkan halus ±300ms + reduced-motion',
   && css.includes('transition:opacity .3s cubic-bezier(.2,.7,.3,1),transform .3s')
   && css.includes('transform-origin:bottom right')
   && css.includes('@media(prefers-reduced-motion:reduce)'));
-cek('chatbox/balon lebih membulat lembut',
-  css.includes('border-radius:28px')
-  && css.includes('.mona-balon{padding:10px 14px;border-radius:22px'));
-cek('avatar user foto profil existing + fallback inisial pastel',
-  app.includes('mona-avatar mona-avatar-saya')
-  && app.includes('ME.foto_url')
-  && app.includes("img.addEventListener('error'")
-  && app.includes('initials(ME && ME.nama)')
-  && css.includes('.mona-avatar-saya{background:linear-gradient(145deg,#2A4A7F,var(--navy))')
-  && css.includes('.mona-avatar-saya img{width:100%;height:100%;object-fit:cover'));
+cek('panel/balon radius preview v3.29',
+  css.includes('border-radius:24px')
+  && css.includes('.mona-balon{max-width:78%;padding:11px 15px;border-radius:18px'));
+cek('balon pengguna tanpa avatar mengikuti preview v3.29',
+  !app.includes('mona-avatar mona-avatar-saya')
+  && css.includes('.mona-saya .mona-balon{background:var(--bubble-user)'));
 cek('percakapan sessionStorage per user, maks 60, hilang saat logout',
   app.includes("const MONA_SIMPAN_AWALAN_V321 = 'mona-v321-';")
   && app.includes('sessionStorage.setItem(kunci')

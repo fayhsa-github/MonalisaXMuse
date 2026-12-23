@@ -10446,3 +10446,99 @@ Admin (v3.27) menjadi "Admin API" di semua permukaan
 (sidebar, judul halaman, label modul Hak Akses, pesan
 error menu Admin API, aria-label Submenu Admin API);
 id/route admin-fonnte dan hak akses tidak berubah.
+
+## Definisi v3.29
+
+Sapuan tema audit + chatbot Mona persis preview (Fayhsa
+24 Des 2026 01:17 WIB: "Bereskan semua sayang, tema +
+Mona persis preview", sesudah audit baca-saja tema/font/
+tab seluruh halaman + desain chatbot lawan
+preview-chatbot-mona; 01:17 WIB dokumen PDF siap cetak
+tidak usah, sudah sesuai — print/PDF resmi + logo asli
+tidak disentuh). A. Tema: consent asesmen layar aplikasi
+mode gelap .consent-isi var(--surface)+color var(--ink),
+.consent-kv-baris span var(--muted) (tidak lagi putih di
+atas putih); navy grafik/peta/theme-color lama
+#0B1F3A/#12315E menjadi token preview #16305c/#0f2347,
+tooltip peta gradasi token, #FFD75E menjadi emas cerah
+#e7c65a; kartu perhatian Beranda, chip filter aktif, dan
+role-card terpilih dari kuning pucat lama menjadi
+gold-soft + border gold (gelap sehat); radius alert/ok/
+notice 14px, kepala Profil 360 20px, keterangan/pipeline
+16px; CSS kritis login app.js nilai token preview
+(tombol Masuk gradasi 135deg navy-soft ke navy-deep,
+autofill, ikon emas cerah); --border didefinisikan alias
+var(--line). Status semantik tetap terpisah. B. Mona
+persis preview-chatbot-mona/index.html, fungsi AI lokal/
+data asli/toggle menu cepat v3.28 tetap: avatar foto
+assets/mona.webp disalin public/mona.webp (22.046 byte,
+biner tidak ikut push teks, parent menempatkan ke kedua
+PC; belum ada = inisial M lingkaran navy jujur, bukan
+gambar rusak) launcher 48px/header 52px/mini balon 30px
+border emas cerah; launcher pill gradasi 135deg label
+"Tanya Mona / Siap membantu Bapak/Ibu", titik online
+hijau #2fa866, badge merah hanya jawaban baru; teaser
+sapaan sekali tampil, ditutup/dibuka tidak tampil lagi
+per perangkat (localStorage
+monalisa-mona-teaser-ditutup), hilang sendiri 14 detik;
+panel 392px maks 620px radius 24 (HP 22), latar chat-bg
+#eef3fa gelap #0e1c33 pola titik pastel-2 22px, header
+gradasi 135deg status "Online — siap membantu
+Bapak/Ibu" + minimize dan tutup x 38px; balon radius 18
+sudut 5 padding 11/15 lh 1,62 maks 78%, Mona putih gelap
+#1a2c4e, pengguna solid #1d3d70 gelap #2a4d8f teks putih
+tanpa avatar pengguna (v3.21 dihapus mengikuti preview),
+animasi fade-up; chip putih border pastel-2 1,5px teks
+navy-soft gelap emas cerah padding 8/14, toggle menu
+cepat v3.28 diselaraskan; input/kirim 48px, placeholder
+"Ketik pertanyaan Bapak/Ibu di sini…", kirim ikon pesawat
+terisi putih nonaktif saat kosong, kaki panel "Mona
+membantu seputar penggunaan Monalisa ya, Bapak/Ibu.";
+minimize minibar putih avatar 40 + "Mona / Ketuk untuk
+melanjutkan obrolan" + chevron, tutup x kembali launcher,
+Escape minimize. Desktop + HP terang + gelap,
+prefers-reduced-motion dihormati. Test
+tools/test-v329.mjs. APP_VERSION v3.29. Tambahan paket
+yang sama (Fayhsa 24 Des 2026 01:19 WIB + screenshot:
+"gambar di preview instagram gak penuh nih"): gambar
+preview Instagram kartu slide login + ganti password
+tampil PENUH tidak terpotong/ter-zoom — poster potret
+object-fit contain di sisi kanan kartu lanskap, ruang
+kosong diisi latar buram dari gambar yang sama (cover +
+blur + gelap navy, diskalakan supaya tepi buram tidak
+bocor) sehingga kartu tetap penuh rapi; gradasi
+transparan + judul/label/tanggal tetap terbaca di kiri,
+seluruh kartu klik tetap membuka Instagram, cadangan
+foto gedung bila preview gagal. Desktop + HP.
+Caption postingan ikut tampil (Fayhsa 24 Des 2026
+01:21 WIB: "Munculkan caption-nya sekalian sayang"):
+saat preview diambil dari link, caption diambil dari
+og:description halaman/embed publik yang sama, awalan
+jumlah like/komentar + nama akun + tanggal dibersihkan,
+disimpan kolom caption slide_login_manual maks 600
+karakter, tampil cuplikan maks 2 baris terpotong rapi
+di bawah judul di atas gradasi (desktop + HP); slide
+lama tanpa caption dicoba lengkapi saat ambil ulang
+preview/Admin dibuka/carousel dimuat; Admin TU bisa
+lihat/edit caption per slide di kartu Tampilan Login
+(PUT caption, kosong = dihapus), edit Admin tidak
+tertulis ulang pengambilan latar (ambil ulang paksa
+memperbarui); tanpa caption jujur tampil seperti
+sebelumnya. Contoh caption Tolak Gratifikasi berawalan
+"Bapas Kelas I Jakarta Barat berkomitmen mewujudkan
+pelayanan publik yang bersih, transparan, dan
+berintegritas."
+Penyesuaian Fayhsa 24 Des 2026 01:22 WIB: "di
+sesuaikan aja gambarnya kalo portrait posisikan di
+seblah kanan" — gambar potret rata kanan kartu
+(object-position right center, contain penuh), teks
+judul+caption+label di kiri di atas gradasi navy
+memudar ke kanan; gambar lanskap tetap penuh; latar
+buram pengisi tetap bila perlu.
+Penyesuaian Fayhsa 24 Des 2026 01:23 WIB: "kalo
+landscpe bisa lebih lebar ke kiri kan tetep mentok di
+kanan" — gambar selalu mentok rata kanan setinggi
+kartu; potret sempit di kanan, lanskap melebar lebih
+ke kiri mengikuti lebar alaminya (height 100%, width
+auto, max-width kartu, contain penuh tidak terpotong),
+teks judul/caption kiri di atas gradasi menyesuaikan.

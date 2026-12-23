@@ -14,14 +14,14 @@ const app = readFileSync('public/app.js', 'utf8');
 const css = readFileSync('public/style.css', 'utf8');
 const agents = readFileSync('AGENTS.md', 'utf8');
 const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
-const blok = css.slice(css.indexOf('v3.23 — tema warna'));
+const blok = css.slice(css.indexOf('v3.23 — tema warna'), css.indexOf('v3.24 — preview gambar')); // v3.29 blok tema saja, keyframes Mona v3.29 di luar
 const hitung = (s, re) => (s.match(re) || []).length;
 
 console.log('== Sintaks + versi + definisi ==');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' }); cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
 cek('APP_VERSION v3.24 satu sumber',
-  app.includes("const APP_VERSION = 'v3.28';") && hitung(app, /const APP_VERSION =/g) === 1);
+  app.includes("const APP_VERSION = 'v3.29';") && hitung(app, /const APP_VERSION =/g) === 1);
 cek('definisi v3.23 sesudah v3.22 + aturan hidup tema Mona',
   arsip.indexOf('## Definisi v3.23') > arsip.indexOf('## Definisi v3.22')
   && agents.includes('Tema warna Preview Chatbot Mona di seluruh Monalisa')

@@ -4236,3 +4236,179 @@ html[data-tema="gelap"] .admin-kelompok-label{color:var(--ink);
 @media (prefers-reduced-motion:reduce){
   .mona-cepat,.mona-cepat-toggle svg{transition:none}
 }
+
+/* ============================================================
+   v3.29 — sapuan tema audit + chatbot Mona persis preview
+   (Fayhsa 24 Des 2026 01:17 WIB: "Bereskan semua sayang,
+   tema + Mona persis preview"; dokumen PDF siap cetak tidak
+   disentuh, sudah sesuai). Blok penimpa di akhir: token
+   preview v3.23 tetap pusat, sisa hardcode lama permukaan
+   khusus disamakan, Mona mengikuti preview-chatbot-mona
+   elemen per elemen. Fungsi AI lokal/data asli/toggle menu
+   cepat v3.28 tidak berubah. */
+:root{
+  --border:var(--line);
+  --chat-bg:#eef3fa; --bubble-mona:#ffffff; --bubble-user:#1d3d70;
+  --online:#2fa866;
+  --shadow-mona-lg:0 24px 60px -18px rgba(15,35,71,.45);
+  --shadow-mona-md:0 14px 34px -12px rgba(15,35,71,.4);
+}
+html[data-tema="gelap"]{
+  --chat-bg:#0e1c33; --bubble-mona:#1a2c4e; --bubble-user:#2a4d8f;
+  --shadow-mona-lg:0 24px 60px -18px rgba(0,0,0,.7);
+  --shadow-mona-md:0 14px 34px -12px rgba(0,0,0,.65);
+}
+/* A1 consent asesmen layar aplikasi: gelap tidak lagi putih
+   di atas putih. */
+.consent-isi{background:var(--surface);color:var(--ink)}
+.consent-kv-baris span{color:var(--muted)}
+/* A2 grafik/peta/tooltip navy token preview, emas cerah. */
+.legend .sw-berakhir{background:var(--navy)}
+.donut-seg-berakhir{stroke:var(--navy)}
+.leaflet-tooltip.peta-tooltip-v250{background:radial-gradient(120% 90% at 85% 0%,rgba(231,198,90,.34),transparent 55%),linear-gradient(160deg,var(--navy-soft),var(--navy-deep) 72%);border-color:var(--gold-cerah)}
+.leaflet-tooltip.peta-tooltip-v250::before{border-color:var(--navy-deep);background:var(--gold-cerah)}
+.leaflet-tooltip.peta-tooltip-v250.leaflet-tooltip-right::after{background:linear-gradient(90deg,rgba(231,198,90,.25),var(--gold-cerah))}
+.leaflet-tooltip.peta-tooltip-v250.leaflet-tooltip-left::after{background:linear-gradient(270deg,rgba(231,198,90,.25),var(--gold-cerah))}
+.peta-tt-eyebrow,.peta-tt-tingkat{color:var(--gold-cerah)}
+.peta-pin-aktif .peta-pin-kepala{box-shadow:0 12px 28px rgba(15,35,71,.55),0 0 0 3px var(--gold-cerah),0 0 22px 4px rgba(231,198,90,.75),inset 0 0 0 2px rgba(255,247,224,.7)}
+/* A3 kuning pucat lama -> gold-soft + border gold token. */
+.card.attention-card{border:1.5px solid var(--gold);background:linear-gradient(180deg,var(--gold-soft) 0%,var(--surface) 130px)}
+html[data-tema="gelap"] .card.attention-card{background:linear-gradient(180deg,var(--gold-soft) 0%,var(--surface) 130px);border-color:var(--gold)}
+.tb-chip{background:var(--gold-soft);color:#713f12;border:1px solid var(--gold)}
+.tb-chip:hover{background:var(--pastel-2)}
+html[data-tema="gelap"] .tb-chip{background:var(--gold-soft);color:var(--gold-cerah);border-color:var(--gold)}
+html[data-tema="gelap"] .tb-chip:hover{background:var(--pastel-2)}
+.role-card:has(input:checked){border-color:var(--gold);box-shadow:0 0 0 3px var(--gold-soft);background:var(--gold-soft)}
+html[data-tema="gelap"] .role-card:has(input:checked){background:var(--gold-soft)}
+/* A4 radius seragam permukaan khusus. */
+.alert,.ok,.notice{border-radius:14px}
+.p360-kartu-kepala{border-radius:20px}
+.p360-kartu-isi,.ringkas-seksi{border-radius:16px}
+.p360-alur .pipeline,.pipe-desc{border-radius:16px}
+.p360-isi .notice,.p360-isi .alert,.p360-isi .ok{border-radius:14px}
+
+/* B Mona persis preview. Wadah tetap pojok kanan bawah
+   z-index 90 di bawah modal; launcher/minibar/teaser/panel
+   menumpuk di titik yang sama seperti preview. */
+.mona-v319{right:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+.mona-ava-bungkus{position:relative;flex:0 0 auto;display:block;border-radius:50%}
+.mona-ava-bungkus img{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;border:2px solid var(--gold-cerah);background:var(--pastel-2);box-sizing:border-box}
+.mona-ava-cadangan{position:absolute;inset:0;display:grid;place-items:center;border-radius:50%;background:linear-gradient(135deg,var(--navy-soft),var(--navy-deep));color:#fff;font-weight:800;border:2px solid var(--gold-cerah);box-sizing:border-box}
+.mona-online{position:absolute;right:1px;bottom:1px;width:13px;height:13px;border-radius:50%;background:var(--online);border:2.5px solid #fff;z-index:1;box-sizing:border-box}
+.mona-lbl{text-align:left;line-height:1.25}
+.mona-lbl b{display:block}
+.mona-lbl small{display:block}
+/* Launcher pill preview */
+.mona-tombol{height:auto;gap:12px;padding:8px 20px 8px 8px;border:0;background:linear-gradient(135deg,var(--navy-soft),var(--navy-deep));color:#fff;box-shadow:var(--shadow-mona-md);transition:transform .2s ease,opacity .2s ease}
+.mona-tombol:hover{transform:translateY(-2px)}
+.mona-tombol .mona-ava-bungkus{width:48px;height:48px}
+.mona-tombol .mona-ava-cadangan{font-size:19px}
+.mona-tombol .mona-lbl b{font-size:15px}
+.mona-tombol .mona-lbl small{font-size:11.5px;color:#c3d4ef}
+.mona-tanda-baru{top:-5px;right:-3px;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:#d94f4f;color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid var(--bg);animation:none;box-sizing:border-box}
+/* Teaser sapaan preview */
+.mona-teaser{position:absolute;right:0;bottom:82px;width:min(290px,calc(100vw - 40px));background:var(--bubble-mona);color:var(--ink);border:1px solid var(--line);border-radius:18px 18px 6px 18px;padding:15px 38px 15px 17px;box-shadow:var(--shadow-mona-md);font-size:14px;line-height:1.6;text-align:left;cursor:pointer;animation:monaTeaserMasukV329 .3s ease both}
+@keyframes monaTeaserMasukV329{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+.mona-teaser b{color:var(--navy-soft)}
+html[data-tema="gelap"] .mona-teaser b{color:var(--gold-cerah)}
+.mona-teaser-tutup{position:absolute;top:6px;right:6px;width:30px;height:30px;min-height:30px;border:0;border-radius:50%;background:transparent;color:var(--muted);font-size:16px;line-height:1;cursor:pointer}
+/* Minibar putih preview */
+.mona-minibar{display:flex;align-items:center;gap:11px;padding:7px 16px 7px 7px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);box-shadow:var(--shadow-mona-md);cursor:pointer;font:inherit;transition:transform .2s ease}
+.mona-minibar:hover{transform:translateY(-2px)}
+.mona-minibar .mona-ava-bungkus{width:40px;height:40px}
+.mona-minibar .mona-ava-cadangan{font-size:16px}
+.mona-minibar .mona-lbl b{font-size:14px}
+.mona-minibar .mona-lbl small{font-size:11.5px;color:var(--muted)}
+.mona-minibar svg{width:18px;height:18px;color:var(--muted)}
+/* Panel preview 392x620 radius 24 */
+.mona-jendela{width:min(392px,calc(100vw - 24px));height:min(620px,calc(100dvh - 44px - env(safe-area-inset-bottom,0px)));background:var(--chat-bg);border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow-mona-lg);transform:translateY(22px) scale(.94);transition:opacity .28s cubic-bezier(.32,.72,.24,1),transform .28s cubic-bezier(.32,.72,.24,1)}
+.mona-jendela.mona-menutup{transform:translateY(22px) scale(.94)}
+.mona-kepala{gap:13px;padding:16px 14px 16px 18px;background:linear-gradient(135deg,var(--navy-soft),var(--navy-deep));color:#fff}
+.mona-kepala .mona-ava-bungkus{width:52px;height:52px}
+.mona-kepala .mona-ava-cadangan{font-size:20px}
+.mona-judul{line-height:1.3}
+.mona-judul b{font-size:18px}
+.mona-judul small{font-size:12.5px;color:#c3d4ef;display:flex;align-items:center;gap:6px}
+.mona-judul small i{width:8px;height:8px;border-radius:50%;background:var(--online);display:inline-block;flex:0 0 auto}
+.mona-kepala-tombol{width:38px;height:38px;min-height:38px;flex:0 0 38px;border:0;border-radius:50%;background:rgba(255,255,255,.13);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background .15s ease}
+.mona-kepala-tombol:hover{background:rgba(255,255,255,.26)}
+.mona-kepala-tombol svg{width:18px;height:18px}
+/* Area pesan pola titik preview */
+.mona-isi{padding:20px 16px 10px;gap:14px;background:transparent;background-image:radial-gradient(var(--pastel-2) 1.1px,transparent 1.1px);background-size:22px 22px;scrollbar-width:thin}
+.mona-baris{gap:8px;max-width:100%;animation:monaBalonMasukV329 .32s ease both}
+@keyframes monaBalonMasukV329{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.mona-ava-mini{width:30px;height:30px}
+.mona-ava-mini img,.mona-ava-mini .mona-ava-cadangan{border-width:1.5px}
+.mona-ava-mini .mona-ava-cadangan{font-size:12px}
+.mona-balon{max-width:78%;padding:11px 15px;border-radius:18px;font-size:14px;line-height:1.62;overflow-wrap:anywhere;white-space:pre-wrap}
+.mona-mona .mona-balon{background:var(--bubble-mona);color:var(--ink);border:1px solid var(--line);border-radius:18px 18px 18px 5px;box-shadow:0 3px 10px -4px rgba(15,35,71,.18);max-width:78%}
+.mona-saya .mona-balon{background:var(--bubble-user);color:#fff;border-radius:18px 18px 5px 18px;box-shadow:0 3px 10px -4px rgba(15,35,71,.35)}
+/* Chip putih pastel-2 preview; toggle v3.28 selaras */
+.mona-cepat-baris{background:transparent;padding:8px 16px 0}
+.mona-cepat-toggle{border-color:var(--pastel-2);background:var(--surface);color:var(--navy-soft)}
+html[data-tema="gelap"] .mona-cepat-toggle{color:var(--gold-cerah)}
+.mona-cepat{gap:8px;padding:10px 16px 4px;background:transparent}
+.mona-cepat button{border:1.5px solid var(--pastel-2);background:var(--surface);color:var(--navy-soft);padding:8px 14px;font-size:12.5px;font-weight:700;transition:border-color .15s ease,background .15s ease}
+html[data-tema="gelap"] .mona-cepat button{background:var(--surface);color:var(--gold-cerah)}
+.mona-cepat button:hover{border-color:var(--gold);background:var(--pastel);filter:none}
+/* Kolom ketik + kirim 48px preview + kaki panel */
+.mona-kirim-baris{align-items:center;gap:10px;padding:12px 14px 8px;background:transparent}
+.mona-kirim-baris input{height:48px;padding:0 18px;border:1.5px solid var(--line);background:var(--surface);outline:none;transition:border-color .15s ease}
+.mona-kirim-baris input:focus{border-color:var(--gold)}
+.mona-kirim-baris input::placeholder{color:var(--muted)}
+.mona-kirim-baris button{width:48px;height:48px;min-height:48px;flex:0 0 48px;border:0;background:linear-gradient(135deg,var(--navy-soft),var(--navy-deep));color:#fff;box-shadow:0 8px 18px -8px rgba(15,35,71,.55);transition:transform .15s ease,opacity .15s ease}
+.mona-kirim-baris button:hover{transform:scale(1.06)}
+.mona-kirim-baris button:disabled{opacity:.45;transform:none;cursor:default}
+.mona-kirim-baris button svg{width:20px;height:20px;margin-left:2px}
+.mona-kaki{flex:0 0 auto;text-align:center;padding:0 16px 13px;font-size:11px;color:var(--muted);background:transparent}
+.mona-tabel th{background:linear-gradient(135deg,var(--navy-soft),var(--navy-deep));color:#fff}
+.mona-coba-lagi{border:1.5px solid var(--pastel-2);background:var(--surface);color:var(--navy-soft)}
+html[data-tema="gelap"] .mona-coba-lagi{background:var(--surface);color:var(--gold-cerah)}
+@media(max-width:640px){
+  .mona-v319{right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+  .mona-jendela{width:calc(100vw - 24px);height:min(620px,calc(100dvh - 36px - env(safe-area-inset-bottom,0px)));border-radius:22px}
+  .mona-teaser{bottom:80px}
+}
+@media(prefers-reduced-motion:reduce){
+  .mona-jendela,.mona-tombol,.mona-minibar,.mona-teaser{transition:none;animation:none}
+  .mona-baris,.mona-titik i{animation:none}
+  .mona-tombol:hover,.mona-minibar:hover,.mona-kirim-baris button:hover{transform:none}
+}
+@media print{
+  .mona-v319{display:none!important}
+}
+
+/* v3.29 tambahan — preview Instagram tampil penuh (Fayhsa
+   24 Des 2026 01:19 WIB): poster potret contain tidak
+   terpotong, ruang kosong latar buram gambar yang sama. */
+.auth-v8 .carousel-latar-v329{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;filter:blur(18px) brightness(.55) saturate(1.1);transform:scale(1.15)}
+.auth-v8 .carousel-gambar-v324{object-fit:contain;object-position:right center}
+@media(max-width:860px){
+  .auth-v8 .carousel-gambar-v324{object-position:right center}
+}
+
+/* v3.29 caption Instagram: cuplikan maks 2 baris di bawah
+   judul di atas gradasi, terbaca desktop + HP. */
+.auth-v8 .carousel-caption-v329{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:6px;font-size:13px;line-height:1.5;color:rgba(255,255,255,.92);max-width:56ch}
+@media(max-width:860px){
+  .auth-v8 .carousel-caption-v329{font-size:12.5px}
+}
+
+/* v3.29 potret rata kanan (Fayhsa 01:22 WIB): gambar
+   portrait di sebelah kanan kartu penuh tidak terpotong,
+   teks kiri di atas gradasi navy memudar ke kanan;
+   lanskap tetap penuh (contain memenuhi kartu). */
+.auth-v8 .carousel-gambar-v324{object-position:right center}
+.auth-v8 .carousel-teks-v324{max-width:min(62%,560px)}
+.auth-v8 .carousel-gradasi-v329,.auth-v8 .carousel-preview-v324 .carousel-gradasi-v324{background:linear-gradient(90deg,rgba(15,35,71,.95) 0%,rgba(22,48,92,.82) 42%,rgba(22,48,92,.38) 68%,rgba(22,48,92,.05) 100%),linear-gradient(0deg,rgba(15,35,71,.65) 0%,rgba(15,35,71,0) 55%)}
+@media(max-width:860px){
+  .auth-v8 .carousel-teks-v324{max-width:72%}
+  .auth-v8 .carousel-gambar-v324{object-position:right center}
+}
+
+/* v3.29 lanskap mentok kanan melebar ke kiri (Fayhsa
+   01:23 WIB): gambar selalu rata kanan setinggi kartu;
+   potret sempit di kanan, lanskap melebar lebih ke kiri
+   mengikuti lebar alaminya, tetap penuh tidak terpotong
+   (max-width kartu), teks kiri di atas gradasi. */
+.auth-v8 .carousel-gambar-v324{left:auto;right:0;top:0;bottom:0;width:auto;height:100%;max-width:100%;object-fit:contain;object-position:right center}

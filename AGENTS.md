@@ -1689,6 +1689,44 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tidak reset tiap buka panel/pindah halaman. Desktop +
   HP, terang + gelap, tidak menutupi kolom ketik/kirim,
   minimize + fungsi chat/AI lokal tidak berubah.
+- **Sapuan tema + Mona persis preview (v3.29, Fayhsa
+  24 Des 2026 01:17 WIB: "Bereskan semua sayang, tema +
+  Mona persis preview"; dokumen PDF siap cetak tidak
+  disentuh, sudah sesuai)**: sisa hardcode lama disamakan
+  token preview v3.23 — consent asesmen layar aplikasi
+  mode gelap terbaca (surface/ink/muted), navy grafik/
+  peta/theme-color #16305c/#0f2347 + emas cerah #e7c65a,
+  kartu perhatian/chip filter/role-card terpilih
+  gold-soft + border gold, radius alert 14/kepala Profil
+  360 20/keterangan-pipeline 16, CSS kritis login token
+  preview, --border alias --line. Chatbot Mona desain
+  persis preview-chatbot-mona: avatar foto Mona
+  (public/mona.webp biner ditempatkan terpisah ke PC,
+  belum ada = inisial M lingkaran navy), launcher "Tanya
+  Mona / Siap membantu Bapak/Ibu" titik online hijau +
+  badge merah jawaban baru, teaser sapaan sekali tampil
+  tutup permanen per perangkat (localStorage
+  monalisa-mona-teaser-ditutup), panel 392 maks 620
+  radius 24 (HP 22) chat-bg berpola titik, header status
+  Online + minimize dan tutup x, balon radius 18 sudut
+  5 padding 11/15 lh 1,62 maks 78% pengguna solid
+  #1d3d70 tanpa avatar pengguna, chip putih pastel-2
+  (toggle menu cepat v3.28 tetap), input/kirim 48px
+  placeholder + kaki panel preview, minimize minibar
+  putih "Ketuk untuk melanjutkan obrolan", tutup kembali
+  launcher, Escape minimize. Fungsi AI lokal/data asli/
+  hak akses tidak berubah; print/PDF + logo asli
+  dikecualikan, status semantik terpisah. Preview
+  Instagram slide login/ganti password tampil penuh
+  tidak terpotong (object-fit contain, latar buram
+  gambar yang sama + gradasi transparan, judul terbaca,
+  klik tetap ke Instagram). Caption postingan ikut
+  tampil cuplikan maks 2 baris di bawah judul (dari
+  og:description halaman/embed yang sama, awalan
+  like/akun dibersihkan, simpan maks 600; slide lama
+  dilengkapi saat ambil ulang/Admin dibuka; Admin bisa
+  lihat/edit caption di kartu Tampilan Login, edit tidak
+  tertimpa latar; tanpa caption tampil seperti semula).
 - **Efek tampilan preview (v2.64, Fayhsa menyetujui preview
   efek dari video Mado Labs: "Oke boleh pasang")**: enam efek
   ringan di dalam aplikasi saja, login/loading tidak disentuh

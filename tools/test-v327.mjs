@@ -21,8 +21,8 @@ for (const p of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', p], { stdio: 'pipe' }); cek('node --check ' + p, true); }
   catch { cek('node --check ' + p, false); }
 }
-cek('APP_VERSION v3.28 satu sumber',
-  app.includes("const APP_VERSION = 'v3.28';")
+cek('APP_VERSION v3.29 satu sumber',
+  app.includes("const APP_VERSION = 'v3.29';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.27 sesudah v3.26 + aturan hidup menu Admin satu kolom',
   arsip.indexOf('## Definisi v3.27') > arsip.indexOf('## Definisi v3.26')

@@ -42,7 +42,7 @@ for (const p of ['public/app.js', 'server.js', 'lib/chatbot-mona-v319.js', 'lib/
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.19 satu sumber',
-  app.includes("const APP_VERSION = 'v3.28';")
+  app.includes("const APP_VERSION = 'v3.29';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.19 sesudah v3.18 + aturan hidup Mona lokal',
   arsip.indexOf('## Definisi v3.19') > arsip.indexOf('## Definisi v3.18')
@@ -56,19 +56,20 @@ cek('tombol + jendela + minimize + balon + pertanyaan cepat di markup',
   && idx.includes('id="monaInput"') && idx.includes('id="monaKirim"')
   && ['tenggat', 'wajlap', 'beban', 'pengakhiran']
     .every(k => idx.includes('data-mona-cepat="' + k + '"')));
-cek('avatar logo Monalisa asli existing, bukan gambar ulang/emoji',
-  idx.includes('class="mona-avatar"><img src="logo-mark.svg"')
-  && app.includes("'<img src=\"logo-mark.svg\" alt=\"\">'"));
+cek('avatar foto Mona preview v3.29 + cadangan inisial M',
+  idx.includes('<img src="mona.webp"')
+  && idx.includes('mona-ava-cadangan')
+  && app.includes("img.src = 'mona.webp';"));
 cek('Mona di dalam appShell (hanya sesudah login) + state memori halaman',
   idx.indexOf('id="monaV319"') > idx.indexOf('id="appShell"')
   && idx.indexOf('id="monaV319"') < idx.indexOf('<!-- v2.12')
   && app.includes('const MONA_V319 = { terbuka: false')
   && app.includes('function minimizeMonaV319()')
   && app.includes('function bukaMonaV319()'));
-cek('balon saya kanan, Mona kiri ber-nama, sapaan ramah',
+cek('balon saya kanan, Mona kiri avatar mini, sapaan ramah',
   css.includes('.mona-saya{align-self:flex-end')
   && css.includes('.mona-mona{align-self:flex-start')
-  && app.includes("nama.textContent = 'Mona'")
+  && app.includes('mona-ava-mini')
   && app.includes('Saya Mona, asisten di MONALISA'));
 cek('z-index Mona 90 di bawah modal 100 + HP menyesuaikan + cetak sembunyi',
   css.includes('.mona-v319{position:fixed;right:18px')
