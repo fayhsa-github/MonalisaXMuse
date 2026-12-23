@@ -3408,3 +3408,114 @@ html[data-tema="gelap"] .bg-banding img{box-shadow:8px 12px 26px rgba(0,0,0,.55)
 @media print{
   .clue-surat-v303,.baca-surat-panel-v303{display:none}
 }
+
+/* ---------- v3.06 — konsistensi UI/UX seluruh halaman ----------
+   Fayhsa 23 Des 2026 08:27 WIB: jarak antar field masih ada
+   yang terlalu mepet (atas/bawah/kanan/kiri) dan klik tab
+   terasa me-refresh satu page. Audit seluruh permukaan:
+   jarak field sebelumnya digerakkan satu margin label global
+   (10/5px), form-grid row-gap 0, token --sp-* praktis mati,
+   .modal-actions/.form/.row dipakai tanpa aturan CSS, label
+   .chk/.hak-cb/.role-card ikut margin label sehingga tidak
+   sejajar field sebelahnya, hint mewarisi margin p. Kini satu
+   ritme token jarak untuk semua form/menu/modal (login
+   .auth-v8 TIDAK disentuh — paten login/loading utuh):
+   label->field 6px, antar field 14px vertikal + 16px kolom,
+   field->hint/error 6px, antar seksi 22px, field terakhir
+   -> baris aksi 16px, antar tombol 10px. Klik tab hanya
+   mengganti panelnya (app.js): kepala/sidebar/judul diam,
+   skeleton hanya di panel yang berubah. */
+:root{
+  --sp-0:4px;
+  --jarak-label:6px;      /* label -> kontrol */
+  --jarak-field:14px;     /* antar field vertikal */
+  --jarak-kolom:16px;     /* antar kolom form-grid */
+  --jarak-hint:6px;       /* kontrol -> hint/error */
+  --jarak-seksi:22px;     /* sebelum section-label */
+  --jarak-aksi:16px;      /* field terakhir -> baris tombol */
+  --jarak-tombol:10px;    /* antar tombol */
+  --pad-modal-x:20px; --pad-modal-x-hp:16px;
+}
+/* Label satu ritme; field pertama tidak lagi berjarak ganda
+   (padding wadah + margin label). */
+#appView label,.modal label{margin:var(--jarak-field) 0 var(--jarak-label)}
+#appView label:first-child,.modal label:first-child,
+#appView .form-grid label,.modal .form-grid label,
+#appView .tb-grid label,.modal .tb-grid label{margin-top:0}
+/* Label yang adalah kontrol itu sendiri (chip checkbox, hak
+   akses, kartu peran, tombol label) tidak ikut margin label:
+   sejajar persis dengan field di sebelahnya. */
+#appView label.chk,#appView label.hak-cb,#appView label.role-card,
+#appView label.ghost,#appView label.btnlike,#appView label.asesmen-opt,
+.modal label.chk,.modal label.hak-cb,.modal label.role-card,
+.modal label.ghost,.modal label.btnlike,.modal label.asesmen-opt{margin:0}
+.chk,.asesmen-opt{gap:8px}
+/* Grid form: jarak vertikal dari gap wadah, bukan margin
+   label; kolom tidak mepet, sel tidak meluber. */
+.form-grid{gap:var(--jarak-field) var(--jarak-kolom)}
+.form-grid>*{min-width:0}
+.p360-isi .form-grid{gap:var(--jarak-field) var(--jarak-kolom)}
+.skel-form{gap:var(--jarak-field) var(--jarak-kolom)}
+.grid-2,.grid-3{gap:var(--jarak-field) var(--jarak-kolom)}
+.grid-2>*,.grid-3>*{min-width:0}
+/* Hint/error menempel wajar ke fieldnya, tidak mewarisi
+   margin p dan tidak mendorong field berikutnya sendiri. */
+#appView .hint,.modal .hint{margin:var(--jarak-hint) 0 0}
+#appView .field-err,.modal .field-err{margin:var(--jarak-hint) 0 0}
+#appView .wajib-legenda,.modal .wajib-legenda{margin:0 0 var(--sp-2)}
+/* Seksi & pemisah satu ritme; seksi pertama rapat ke atas. */
+#appView .section-label,.modal .section-label{margin:var(--jarak-seksi) 0 var(--sp-2)}
+#appView .section-label:first-child,.modal .section-label:first-child{margin-top:0}
+#appView .divider,.modal .divider{margin:18px 0}
+/* Baris tombol & aksi modal (sebelumnya .modal-actions dan
+   .form/.row generik tanpa aturan: tombol mepet field dan
+   antar-tombol gap 0). */
+.btn-row{gap:var(--jarak-tombol)}
+.modal-actions{display:flex;gap:var(--jarak-tombol);flex-wrap:wrap;
+  align-items:center;justify-content:flex-end;margin-top:var(--jarak-aksi)}
+.form{display:block}
+.row{display:flex;gap:var(--jarak-tombol);flex-wrap:wrap;align-items:center}
+.modal-tabs-wrap{display:block}
+.chat-input-row{gap:var(--jarak-tombol);margin-top:var(--sp-2)}
+.picker{gap:var(--jarak-tombol)}
+/* Toolbar/filter: gap satu nilai, kontrol sejajar setinggi
+   field (42px), label filter tidak menggeser baris. */
+.toolbar{gap:var(--jarak-tombol);margin-bottom:var(--jarak-aksi)}
+.toolbar .chk{margin:0}
+.tb-grid{gap:var(--jarak-tombol)}
+/* Kartu & modal: padding satu sumber, kepala-isi-kaki modal
+   sejajar kiri-kanan yang sama. */
+.card{padding:20px 22px;margin-bottom:var(--jarak-field)}
+.card-head{gap:var(--sp-2);margin-bottom:var(--sp-2)}
+.modal-head{padding:18px var(--pad-modal-x) 12px}
+.modal-body{padding:16px var(--pad-modal-x) 20px}
+.modal-foot{gap:var(--jarak-tombol);padding:14px var(--pad-modal-x) 18px}
+.modal-tabs{gap:6px;margin:0 0 var(--jarak-aksi)}
+.wizard-steps{margin:2px 0 var(--jarak-aksi)}
+.wizard-foot{gap:var(--jarak-tombol);margin-top:var(--jarak-seksi);padding-top:var(--jarak-aksi)}
+/* Tab halaman: jarak antar tab + ke panel satu ritme, tab
+   aktif jelas; panel berganti dengan fade singkat saja
+   (kepala halaman tidak ikut bergerak). */
+.tabs{gap:6px;margin-bottom:var(--jarak-aksi)}
+.tab-panel-masuk{animation:fadeIn .18s ease both}
+@media(prefers-reduced-motion:reduce){.tab-panel-masuk{animation:none}}
+/* HP: grid form runtuh satu kolom dengan jarak vertikal yang
+   sama, padding wadah mengecil, tombol aksi mudah diketuk
+   dan tidak sempit/overlap. */
+@media(max-width:700px){
+  .form-grid{grid-template-columns:1fr;gap:var(--jarak-field) 0}
+  .p360-isi .form-grid{gap:var(--jarak-field) 0}
+}
+@media(max-width:640px){
+  .card{padding:16px 14px}
+  .modal-head{padding:14px var(--pad-modal-x-hp) 10px}
+  .modal-body{padding:14px var(--pad-modal-x-hp) 16px}
+  .modal-foot{padding:12px var(--pad-modal-x-hp) 14px}
+  .modal-actions button{flex:1 1 auto;min-height:42px}
+  .toolbar{gap:8px}
+  .toolbar select{flex:1 1 140px;min-width:0}
+  .btn-row{gap:8px}
+}
+@media print{
+  .tab-panel-masuk{animation:none}
+}

@@ -190,6 +190,19 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   dilanjutkan); begitu data baru dibuat penundaan berakhir.
   Registrasi/antrean lama yang sudah ada tidak dihapus/diubah
   massal; mode Ubah/lanjutkan antrean existing seperti biasa.
+  Memilih klien lama satu pintu (v3.05, laporan Fayhsa
+  23 Des 2026 00:24 WIB): picker Klien sudah ada, beralih dari
+  NIK duplikat, dan tombol "Pakai klien lama ini" di saran
+  nama sama-sama mengeset state wizard + memuat penjamin lama
+  (regWizPilihKlienLama, hanya membaca) — sekali klik klien
+  terpilih sungguhan, tab Penjamin langsung menampilkan
+  penjamin aktif lamanya tinggal periksa (tidak ada penjamin
+  aktif = jujur kosong/siap isi baru), tanpa mencari dua kali
+  dan tanpa menulis registrasi/antrean; isian wizard lain
+  tidak hilang, ganti pilihan ke klien lama lain memperbarui
+  penjamin yang terbawa. Di modal Ganti Klien tombol yang
+  sama mengisi picker + mempertahankan alasan, tinggal klik
+  Ganti Klien untuk konfirmasi tercatat.
   Menu Klien daftar biasa; menu Litmas hanya tampil. Penambahan
   Litmas hanya Registrasi (gerbang server); PK ditunjuk lalu
   Litmas muncul sebagai tugas di akunnya. PK tidak bisa menolak
@@ -1204,6 +1217,31 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   (safety), halaman 3 Stabilitas (stability) + Kemasyarakatan
   (society), halaman 4 Pembobotan Dimensi Risiko sampai
   tanda tangan (pemisah halaman tegas + ukuran rapat).
+- **Konsistensi UI/UX seluruh halaman (v3.06, Fayhsa
+  23 Des 2026 08:27 WIB: jarak antar field masih ada yang
+  terlalu mepet atas/bawah/kanan/kiri dan klik tab terasa
+  me-refresh satu page)**: satu ritme token jarak untuk
+  semua form/menu/modal (blok v3.06 di akhir style.css;
+  login .auth-v8 tidak disentuh) — label->field 6px, antar
+  field 14px vertikal + 16px kolom form-grid (row-gap bukan
+  0 lagi), field->hint/error 6px, antar seksi 22px, field
+  terakhir->baris aksi 16px, antar tombol 10px; label yang
+  adalah kontrol (chk/hak-cb/role-card/ghost/asesmen-opt)
+  tanpa margin label supaya sejajar field sebelahnya;
+  .modal-actions/.form/.row punya aturan; HP form-grid satu
+  kolom jarak sama, padding kartu/modal mengecil. Klik tab
+  HANYA mengganti isi panel tab itu di semua permukaan
+  (Profil 360, Sidang TPP, Anev, Fungsi Tugas, Referensi,
+  modal-tab, langkah + toggle mode Wizard Registrasi,
+  chip Arsip, filter/pager Audit Log + Kelola Kritik,
+  toggle Ganti Klien): kepala/sidebar/judul halaman diam,
+  skeleton/loading hanya di panel yang berubah dan hilang
+  saat data tampil, scroll + fokus + isian/draft (termasuk
+  centang Fungsi belum tersimpan per fungsi dan alasan
+  Ganti Klien) dipertahankan, tab aktif jelas
+  (active + aria-selected). Render ulang satu page hanya
+  untuk pindah menu/muat awal/sesudah mutasi yang memang
+  mengubah shell. Aturan bisnis/role/alur/data tidak berubah.
 - **Efek tampilan preview (v2.64, Fayhsa menyetujui preview
   efek dari video Mado Labs: "Oke boleh pasang")**: enam efek
   ringan di dalam aplikasi saja, login/loading tidak disentuh

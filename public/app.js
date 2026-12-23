@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.04';
+const APP_VERSION = 'v3.06';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -927,15 +927,22 @@ function modalTab(btn, id) {
   const wrap = btn.closest('.modal-tabs-wrap'); if (!wrap) return;
   // hanya tab/panel milik wrap ini (tab bersarang tidak ikut berubah)
   wrap.querySelectorAll('.modal-tabs button').forEach(b => {
-    if (b.closest('.modal-tabs-wrap') === wrap) b.classList.toggle('active', b === btn);
+    if (b.closest('.modal-tabs-wrap') === wrap) {
+      b.classList.toggle('active', b === btn);
+      b.setAttribute('aria-selected', b === btn); // v3.06 tab aktif jelas
+    }
   });
   wrap.querySelectorAll('.modal-tab-panel').forEach(p => {
-    if (p.closest('.modal-tabs-wrap') === wrap) p.classList.toggle('hidden', p.id !== id);
+    if (p.closest('.modal-tabs-wrap') === wrap) {
+      const tampil = p.id === id;
+      p.classList.toggle('hidden', !tampil);
+      if (tampil) { p.classList.remove('tab-panel-masuk'); void p.offsetWidth; p.classList.add('tab-panel-masuk'); }
+    }
   });
 }
 function modalTabsHTML(tabs, aktif) {
   return `<div class="modal-tabs" role="tablist">${tabs.map(([id, label]) =>
-    `<button type="button" class="${id === aktif ? 'active' : ''}" onclick="modalTab(this,'${id}')">${label}</button>`).join('')}</div>`;
+    `<button type="button" role="tab" aria-selected="${id === aktif}" class="${id === aktif ? 'active' : ''}" onclick="modalTab(this,'${id}')">${label}</button>`).join('')}</div>`;
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 function confirmModal(title, text, okLabel, onOk) {
@@ -2456,7 +2463,7 @@ async function gantiTabSidang(tab) {
     }
   } catch (e) { /* history tidak tersedia: tab tetap berganti */ }
   const v = document.getElementById('appView');
-  if (v) await renderSidang(v, tab);
+  if (v) await renderSidang(v, tab, true); // v3.06 panel saja, shell diam
 }
 
 /* ---------- Fungsi Tugas v1.10 ---------- */
@@ -5345,7 +5352,41 @@ function muatSectionProfil360V206(id) {
   loadTahapSection(id);
   loadAlurTimelineSection(id);
 }
-function setProfileTab(tab) { CUR_TAB = tab; renderProfile(); if (tab === 'ringkasan' && CUR_KLIEN) muatSectionProfil360V206(CUR_KLIEN.id); if (tab === 'asesmen' && CUR_KLIEN) loadAsesmenSection(CUR_KLIEN.id); }
+// v3.06 — klik tab Profil 360 hanya mengganti isi panel
+// (#tabBody): kepala profil (foto/nama/keterangan/alur) dan
+// tab bar tidak dibangun ulang, tidak ada animasi/loading
+// satu page; skeleton section tetap di dalam panelnya.
+function setProfileTab(tab) {
+  CUR_TAB = tab;
+  const k = CUR_KLIEN; if (!k) return;
+  const body = document.getElementById('tabBody');
+  if (!body) { renderProfile(); }
+  else {
+    document.querySelectorAll('.p360-tabs button[data-tab]').forEach(b => {
+      const aktif = b.dataset.tab === tab;
+      b.classList.toggle('active', aktif);
+      b.setAttribute('aria-selected', aktif);
+    });
+    const ks = (k.kerja_sosial || [])[0];
+    const ksPct = ks && ks.total_jam ? Math.round(ks.jam_selesai / ks.total_jam * 100) : 0;
+    body.innerHTML = tabBodyHTML(k, ks, ksPct);
+    body.classList.remove('tab-panel-masuk'); void body.offsetWidth;
+    body.classList.add('tab-panel-masuk');
+    pasangDokFormProfil360(k);
+  }
+  if (tab === 'ringkasan') muatSectionProfil360V206(k.id);
+  if (tab === 'asesmen') loadAsesmenSection(k.id);
+}
+function pasangDokFormProfil360(k) {
+  const f = $('#dokForm');
+  if (f) f.onsubmit = async e => {
+    e.preventDefault();
+    const fd = new FormData(f);
+    const r = await fetch('/api/klien/' + k.id + '/dokumen', { method: 'POST', body: fd });
+    if (!r.ok) { const t = await r.json().catch(() => ({})); toast(t.error || 'Upload gagal', 'err'); }
+    else { toast('Dokumen berhasil diunggah.'); if (CUR_VIEW !== 'profil') return; await profil(k.id); }
+  };
+}
 function renderProfile() {
   const k = CUR_KLIEN, v = $('#appView'); if (!k) return;
   const ks = (k.kerja_sosial || [])[0];
@@ -5413,18 +5454,11 @@ function renderProfile() {
     </div>
   </div>
   <div class="card anim-in-2 p360-kartu-isi">
-    <div class="tabs noprint p360-tabs" role="tablist" aria-label="Profil Klien 360">${tabs.map(([t, l, ikon]) => `<button type="button" role="tab" aria-selected="${CUR_TAB === t}" class="${CUR_TAB === t ? 'active' : ''}" onclick="setProfileTab('${t}')"><span class="p360-tab-ikon" aria-hidden="true">${ico(ikon, 16)}</span>${l}${hitungTab[t] !== undefined ? `<span class="p360-tab-hitung">${hitungTab[t]}</span>` : ''}</button>`).join('')}</div>
+    <div class="tabs noprint p360-tabs" role="tablist" aria-label="Profil Klien 360">${tabs.map(([t, l, ikon]) => `<button type="button" role="tab" aria-selected="${CUR_TAB === t}" class="${CUR_TAB === t ? 'active' : ''}" data-tab="${t}" onclick="setProfileTab('${t}')"><span class="p360-tab-ikon" aria-hidden="true">${ico(ikon, 16)}</span>${l}${hitungTab[t] !== undefined ? `<span class="p360-tab-hitung">${hitungTab[t]}</span>` : ''}</button>`).join('')}</div>
     <div id="tabBody" class="p360-isi">${tabBodyHTML(k, ks, ksPct)}</div>
   </div>
 `;
-  const f = $('#dokForm');
-  if (f) f.onsubmit = async e => {
-    e.preventDefault();
-    const fd = new FormData(f);
-    const r = await fetch('/api/klien/' + k.id + '/dokumen', { method: 'POST', body: fd });
-    if (!r.ok) { const t = await r.json().catch(() => ({})); toast(t.error || 'Upload gagal', 'err'); }
-    else { toast('Dokumen berhasil diunggah.'); if (CUR_VIEW !== 'profil') return; await profil(k.id); }
-  };
+  pasangDokFormProfil360(k);
 }
 // v1.38 — data penjamin tahap Litmas kosong sama sekali (semua field
 // kosong): tampilkan keadaan kosong yang jelas, bukan deretan '-'.
@@ -6905,7 +6939,7 @@ async function submitArsip() {
     closeModal();
     toast('Data diarsipkan. Lihat atau pulihkan dari menu Arsip Data.');
     ARSIP_CTX = null;
-    if (after === 'arsip') { await renderArsip($('#appView')); return; }
+    if (after === 'arsip') { if (document.getElementById('arsipList')) await loadArsipList(); else await renderArsip($('#appView')); return; }
     if (after === 'pendampingan' && CUR_VIEW === 'pendampingan') { loadPendampinganList(); return; }
     if (jenis === 'klien') { show('klien'); return; }
     if (CUR_VIEW === 'profil' && CUR_KLIEN) await profil(CUR_KLIEN.id);
@@ -6917,37 +6951,48 @@ function pulihkanArsip(jenis, id, label, after) {
     try {
       await api('/api/arsip/' + jenis + '/' + id + '/pulihkan', { method: 'POST', body: JSON.stringify({}) });
       toast('Data dipulihkan dari arsip.');
-      if (after === 'arsip') { await renderArsip($('#appView')); return; }
+      if (after === 'arsip') { if (document.getElementById('arsipList')) await loadArsipList(); else await renderArsip($('#appView')); return; }
       if (CUR_VIEW === 'profil' && CUR_KLIEN) await profil(CUR_KLIEN.id);
     } catch (e) { toast(e.message, 'err'); }
   });
 }
 async function renderArsip(v) {
   if (!bisaArsip()) { v.innerHTML = '<div class="alert">Menu Arsip Data hanya untuk Admin TU.</div>'; return; }
+  v.innerHTML = `<div class="card anim-in-1">
+    <div class="card-head"><div><h2>Arsip Data</h2><p class="muted small">Tidak tampil &amp; tidak terhitung; riwayat utuh, bisa dipulihkan.</p></div></div>
+    <div class="btn-row tb-jenis" id="arsipChip" style="margin-bottom:10px"></div>
+    <div class="toolbar">
+      <div class="search"><input id="arsipQ" placeholder="Cari nama / nomor…" value="${esc(ARSIP_FILTER.q)}" onkeydown="if(event.key==='Enter'){ARSIP_FILTER.q=this.value; loadArsipList()}"></div>
+      <button class="ghost sm" onclick="ARSIP_FILTER.q=document.querySelector('#arsipQ').value; loadArsipList()">Cari</button>
+    </div>
+    <div id="arsipList">${skeletonSection('tabel')}</div>
+  </div>`;
+  await loadArsipList();
+}
+// v3.06 — chip jenis/cari Arsip hanya mengganti panel daftar
+// (+ chip aktif): kepala kartu dan toolbar diam, skeleton
+// hanya di panel, fokus pencarian tidak hilang.
+async function loadArsipList() {
+  const el = document.getElementById('arsipList');
+  if (!el) return;
+  el.innerHTML = skeletonSection('tabel');
   let d;
   try {
     const qs = new URLSearchParams();
     if (ARSIP_FILTER.jenis) qs.set('jenis', ARSIP_FILTER.jenis);
     if (ARSIP_FILTER.q) qs.set('q', ARSIP_FILTER.q);
     d = await api('/api/arsip' + (qs.toString() ? '?' + qs.toString() : ''));
-  } catch (e) { v.innerHTML = `<div class="alert">Gagal memuat arsip: ${esc(e.message)}</div>`; return; }
+  } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat arsip: ${esc(e.message)}</div>`; return; }
   const r = d.ringkasan || {};
   const total = Object.values(r).reduce((a, b) => a + b, 0);
-  v.innerHTML = `<div class="card anim-in-1">
-    <div class="card-head"><div><h2>Arsip Data</h2><p class="muted small">Tidak tampil &amp; tidak terhitung; riwayat utuh, bisa dipulihkan.</p></div></div>
-    <div class="btn-row tb-jenis" style="margin-bottom:10px">
-      <button class="${!ARSIP_FILTER.jenis ? 'primary' : 'ghost'} sm" onclick="ARSIP_FILTER.jenis=''; renderArsip(document.querySelector('#appView'))">Semua (${total})</button>
-      ${Object.keys(ARSIP_JENIS_LABEL).map(j => `<button class="${ARSIP_FILTER.jenis === j ? 'primary' : 'ghost'} sm" onclick="ARSIP_FILTER.jenis='${j}'; renderArsip(document.querySelector('#appView'))">${ARSIP_JENIS_LABEL[j]} (${r[j] || 0})</button>`).join('')}
-    </div>
-    <div class="toolbar">
-      <div class="search"><input id="arsipQ" placeholder="Cari nama / nomor…" value="${esc(ARSIP_FILTER.q)}" onkeydown="if(event.key==='Enter'){ARSIP_FILTER.q=this.value; renderArsip(document.querySelector('#appView'))}"></div>
-      <button class="ghost sm" onclick="ARSIP_FILTER.q=document.querySelector('#arsipQ').value; renderArsip(document.querySelector('#appView'))">Cari</button>
-    </div>
-    ${d.rows.length ? `<div class="table-wrap"><table><thead><tr><th>Jenis</th><th>Data</th><th>Klien</th><th>Diarsipkan</th><th>Oleh</th><th>Alasan</th><th></th></tr></thead><tbody>
+  const chip = document.getElementById('arsipChip');
+  if (chip) chip.innerHTML = `
+      <button class="${!ARSIP_FILTER.jenis ? 'primary' : 'ghost'} sm" onclick="ARSIP_FILTER.jenis=''; loadArsipList()">Semua (${total})</button>
+      ${Object.keys(ARSIP_JENIS_LABEL).map(j => `<button class="${ARSIP_FILTER.jenis === j ? 'primary' : 'ghost'} sm" onclick="ARSIP_FILTER.jenis='${j}'; loadArsipList()">${ARSIP_JENIS_LABEL[j]} (${r[j] || 0})</button>`).join('')}`;
+  el.innerHTML = d.rows.length ? `<div class="table-wrap"><table><thead><tr><th>Jenis</th><th>Data</th><th>Klien</th><th>Diarsipkan</th><th>Oleh</th><th>Alasan</th><th></th></tr></thead><tbody>
       ${d.rows.map(x => `<tr><td><span class="badge slate">${esc(x.jenis_label)}</span></td><td><b>${esc(x.label)}</b></td><td>${esc(x.klien_nama || '-')}</td><td>${esc(String(x.arsip_pada || '').slice(0, 16))}</td><td>${esc(x.arsip_oleh_nama || '-')}</td><td>${esc(x.arsip_alasan || '-')}</td>
       <td><button class="primary sm" onclick="pulihkanArsip('${x.jenis}', ${x.id}, '${esc(x.label)}', 'arsip')">Pulihkan</button></td></tr>`).join('')}
-    </tbody></table></div>` : emptyState('🗄', 'Belum ada data terarsip', 'Klien, penjamin, Litmas, atau assign layanan yang salah input bisa diarsipkan dari Profil Klien 360 klien.')}
-  </div>`;
+    </tbody></table></div>` : emptyState('🗄', 'Belum ada data terarsip', 'Klien, penjamin, Litmas, atau assign layanan yang salah input bisa diarsipkan dari Profil Klien 360 klien.');
 }
 
 
@@ -6992,54 +7037,76 @@ function auditDetail(id) {
 }
 async function renderAuditLog(v) {
   if (!bisaAuditLog()) { v.innerHTML = '<div class="alert">Menu Audit Log hanya untuk Admin TU.</div>'; return; }
+  // v3.06 — shell sekali render; filter/cari/pager hanya
+  // mengganti panel tabel (+ angka ringkasan/tautan ekspor),
+  // fokus pencarian tidak hilang, tanpa loading satu page.
+  v.innerHTML = `
+  <div class="grid anim-in-1" style="margin-bottom:14px">
+    <div class="stat"><span>Hari Ini</span><b id="auditStatHari" data-count="0">0</b><div class="stat-sub">catatan perubahan</div></div>
+    <div class="stat"><span>7 Hari Terakhir</span><b id="auditStat7" data-count="0">0</b><div class="stat-sub">catatan perubahan</div></div>
+    <div class="stat"><span>User Aktif</span><b id="auditStatUser" data-count="0">0</b><div class="stat-sub">dalam 7 hari terakhir</div></div>
+    <div class="stat"><span>Total Catatan</span><b id="auditStatTotal" data-count="0">0</b><div class="stat-sub">sejak audit log aktif</div></div>
+  </div>
+  <div class="card anim-in-2">
+    <div class="card-head"><div><h2>Audit Log</h2>
+      <p class="muted small" style="margin:0">Perubahan semua user, terbaru dulu. Nilai sensitif tidak dicatat.</p></div>
+      <div class="btn-row noprint">
+        <span id="auditEkspor"></span>
+        <button class="ghost sm" onclick="cetakDariElemen('auditTabel', 'Audit Log')">Cetak</button>
+      </div></div>
+    <div class="toolbar noprint" id="auditToolbar">${skeletonSection('panel')}</div>
+    <div id="auditTabel">${skeletonSection('tabel')}</div>
+    <div class="btn-row noprint" id="auditPager" style="margin-top:12px;justify-content:space-between"></div>
+  </div>`;
+  await loadAuditList(true);
+}
+async function loadAuditList(awal) {
+  const el = document.getElementById('auditTabel');
+  if (!el) return;
+  if (!awal) el.innerHTML = skeletonSection('tabel');
   let d;
   try {
     const qs = auditQs(); qs.set('page', AUDIT_FILTER.page); qs.set('limit', 50);
     d = await api('/api/audit-log?' + qs.toString());
-  } catch (e) { v.innerHTML = `<div class="alert">Gagal memuat audit log: ${esc(e.message)}</div>`; return; }
+  } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat audit log: ${esc(e.message)}</div>`; return; }
   AUDIT_ROWS = d.rows || [];
   const r = d.ringkasan || {};
   const opsi = d.opsi || { users: [], modul: [], aksi: [] };
   const qsEkspor = auditQs().toString();
   const urlEkspor = '/api/audit-log/ekspor' + (qsEkspor ? '?' + qsEkspor : '');
   const adaFilter = ['q', 'user_id', 'modul', 'aksi', 'dari', 'sampai'].some(k => AUDIT_FILTER[k]);
-  v.innerHTML = `
-  <div class="grid anim-in-1" style="margin-bottom:14px">
-    <div class="stat"><span>Hari Ini</span><b data-count="${r.hari_ini || 0}">0</b><div class="stat-sub">catatan perubahan</div></div>
-    <div class="stat"><span>7 Hari Terakhir</span><b data-count="${r.tujuh_hari || 0}">0</b><div class="stat-sub">catatan perubahan</div></div>
-    <div class="stat"><span>User Aktif</span><b data-count="${r.user_aktif_7hari || 0}">0</b><div class="stat-sub">dalam 7 hari terakhir</div></div>
-    <div class="stat"><span>Total Catatan</span><b data-count="${r.total_semua || 0}">0</b><div class="stat-sub">sejak audit log aktif</div></div>
-  </div>
-  <div class="card anim-in-2">
-    <div class="card-head"><div><h2>Audit Log</h2>
-      <p class="muted small" style="margin:0">Perubahan semua user, terbaru dulu. Nilai sensitif tidak dicatat.</p></div>
-      <div class="btn-row noprint">
-        ${tombolPreviewHTML(urlEkspor, 'Ekspor CSV', 'Audit Log (CSV)', 'ghost sm')}
-        <button class="ghost sm" onclick="cetakDariElemen('auditTabel', 'Audit Log')">Cetak</button>
-      </div></div>
-    <div class="toolbar noprint">
+  const setStat = (id, nilai) => { const x = document.getElementById(id); if (x) { x.dataset.count = nilai || 0; x.textContent = nilai || 0; } };
+  setStat('auditStatHari', r.hari_ini); setStat('auditStat7', r.tujuh_hari);
+  setStat('auditStatUser', r.user_aktif_7hari); setStat('auditStatTotal', r.total_semua);
+  const ekspor = document.getElementById('auditEkspor');
+  if (ekspor) ekspor.innerHTML = tombolPreviewHTML(urlEkspor, 'Ekspor CSV', 'Audit Log (CSV)', 'ghost sm');
+  const toolbar = document.getElementById('auditToolbar');
+  if (toolbar && awal) {
+    toolbar.innerHTML = `
       <div class="search"><input id="auditQ" placeholder="Cari user / entitas / detail…" value="${esc(AUDIT_FILTER.q)}"
-        oninput="AUDIT_FILTER.q=this.value; AUDIT_FILTER.page=1; debounced('audit', () => renderAuditLog(document.querySelector('#appView')))"></div>
-      <select onchange="AUDIT_FILTER.user_id=this.value; AUDIT_FILTER.page=1; renderAuditLog(document.querySelector('#appView'))">
+        oninput="AUDIT_FILTER.q=this.value; AUDIT_FILTER.page=1; debounced('audit', () => loadAuditList())"></div>
+      <select onchange="AUDIT_FILTER.user_id=this.value; AUDIT_FILTER.page=1; loadAuditList()">
         <option value="">Semua user</option>
         ${opsi.users.map(u => `<option value="${esc(u.id)}" ${String(AUDIT_FILTER.user_id) === String(u.id) ? 'selected' : ''}>${esc(u.nama)} (${esc(u.peran_label)})</option>`).join('')}
       </select>
-      <select onchange="AUDIT_FILTER.modul=this.value; AUDIT_FILTER.page=1; renderAuditLog(document.querySelector('#appView'))">
+      <select onchange="AUDIT_FILTER.modul=this.value; AUDIT_FILTER.page=1; loadAuditList()">
         <option value="">Semua modul</option>
         ${opsi.modul.map(m => `<option value="${esc(m)}" ${AUDIT_FILTER.modul === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}
       </select>
-      <select onchange="AUDIT_FILTER.aksi=this.value; AUDIT_FILTER.page=1; renderAuditLog(document.querySelector('#appView'))">
+      <select onchange="AUDIT_FILTER.aksi=this.value; AUDIT_FILTER.page=1; loadAuditList()">
         <option value="">Semua aksi</option>
         ${opsi.aksi.map(a => `<option value="${esc(a)}" ${AUDIT_FILTER.aksi === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
       </select>
       <input type="date" value="${esc(AUDIT_FILTER.dari)}" title="Dari tanggal"
-        onchange="AUDIT_FILTER.dari=this.value; AUDIT_FILTER.page=1; renderAuditLog(document.querySelector('#appView'))">
+        onchange="AUDIT_FILTER.dari=this.value; AUDIT_FILTER.page=1; loadAuditList()">
       <input type="date" value="${esc(AUDIT_FILTER.sampai)}" title="Sampai tanggal"
-        onchange="AUDIT_FILTER.sampai=this.value; AUDIT_FILTER.page=1; renderAuditLog(document.querySelector('#appView'))">
-      ${adaFilter ? `<button class="ghost sm" onclick="AUDIT_FILTER={q:'',user_id:'',modul:'',aksi:'',dari:'',sampai:'',page:1}; renderAuditLog(document.querySelector('#appView'))">Reset filter</button>` : ''}
-    </div>
-    <div id="auditTabel">
-    ${AUDIT_ROWS.length ? `<div class="table-wrap"><table><thead><tr>
+        onchange="AUDIT_FILTER.sampai=this.value; AUDIT_FILTER.page=1; loadAuditList()">
+      <button class="ghost sm ${adaFilter ? '' : 'hidden'}" id="auditReset" onclick="AUDIT_FILTER={q:'',user_id:'',modul:'',aksi:'',dari:'',sampai:'',page:1}; renderAuditLog(document.querySelector('#appView'))">Reset filter</button>`;
+  } else {
+    const reset = document.getElementById('auditReset');
+    if (reset) reset.classList.toggle('hidden', !adaFilter);
+  }
+  el.innerHTML = AUDIT_ROWS.length ? `<div class="table-wrap"><table><thead><tr>
       <th>Waktu</th><th>User</th><th>Aksi</th><th>Modul</th><th>Entitas</th><th>Detail</th></tr></thead><tbody>
       ${AUDIT_ROWS.map(x => `<tr class="clickable" onclick="auditDetail(${x.id})">
         <td style="white-space:nowrap">${auditWaktu(x.created_at)}</td>
@@ -7051,18 +7118,17 @@ async function renderAuditLog(v) {
       </tbody></table></div>`
       : emptyState('🧾', 'Belum ada catatan', adaFilter
         ? 'Tidak ada catatan yang cocok dengan filter. Coba ubah atau reset filter.'
-        : 'Perubahan user akan tercatat di sini mulai sekarang.')}
-    </div>
-    <div class="btn-row noprint" style="margin-top:12px;justify-content:space-between">
+        : 'Perubahan user akan tercatat di sini mulai sekarang.');
+  const pager = document.getElementById('auditPager');
+  if (pager) pager.innerHTML = `
       <span class="muted small">Halaman ${d.page} dari ${d.totalPages} • ${d.total} catatan</span>
       <span class="btn-row">
-        <button class="ghost sm" ${d.page <= 1 ? 'disabled' : ''} onclick="AUDIT_FILTER.page=${d.page - 1}; renderAuditLog(document.querySelector('#appView'))">← Sebelumnya</button>
-        <button class="ghost sm" ${d.page >= d.totalPages ? 'disabled' : ''} onclick="AUDIT_FILTER.page=${d.page + 1}; renderAuditLog(document.querySelector('#appView'))">Berikutnya →</button>
-      </span>
-    </div>
-  </div>`;
-  animateCounters(v);
+        <button class="ghost sm" ${d.page <= 1 ? 'disabled' : ''} onclick="AUDIT_FILTER.page=${d.page - 1}; loadAuditList()">← Sebelumnya</button>
+        <button class="ghost sm" ${d.page >= d.totalPages ? 'disabled' : ''} onclick="AUDIT_FILTER.page=${d.page + 1}; loadAuditList()">Berikutnya →</button>
+      </span>`;
+  if (awal) animateCounters(document.getElementById('appView'));
 }
+
 
 /* ---------- Operator Persuratan v2.37 ---------- */
 // Dua buku nomor: Buku Register Surat Keluar (operator saja dulu + antrean
@@ -7569,7 +7635,7 @@ async function ksKirimChat(id, untukAdmin) {
     toast('Balasan terkirim.');
     if (untukAdmin) {
       refreshKritikBadge();
-      await renderKelolaKritik(document.querySelector('#appView'));
+      await refreshKelolaKritikPanel();
     } else {
       await renderKritikSaran(document.querySelector('#appView'));
     }
@@ -7585,9 +7651,9 @@ async function ksToggleChat(id, untukAdmin) {
       await api('/api/kritik-saran/admin/' + id + '/buka', { method: 'POST' });
       refreshKritikBadge();
     } catch (e) { /* tetap tampilkan chat */ }
-    await renderKelolaKritik(document.querySelector('#appView'));
+    await refreshKelolaKritikPanel();
   } else if (untukAdmin) {
-    await renderKelolaKritik(document.querySelector('#appView'));
+    await refreshKelolaKritikPanel();
   } else {
     await renderKritikSaran(document.querySelector('#appView'));
   }
@@ -7597,7 +7663,7 @@ async function ksBukaMasukan(id) {
     await api('/api/kritik-saran/admin/' + id + '/buka', { method: 'POST' });
     KS_CHAT_TERBUKA[id] = true;
     refreshKritikBadge();
-    await renderKelolaKritik(document.querySelector('#appView'));
+    await refreshKelolaKritikPanel();
   } catch (e) { toast(e.message, 'err'); }
 }
 async function ksKonfirmasiSelesai(id) {
@@ -7777,11 +7843,39 @@ async function ksKirimMasukan() {
     tombol.disabled = false;
   }
 }
+// v3.06 — sesudah aksi chat/buka masukan cukup panel daftar
+// yang dimuat ulang bila shell Kelola Kritik masih tampil.
+async function refreshKelolaKritikPanel() {
+  if (document.getElementById('ksAdminList')) await loadKelolaKritikList();
+  else await renderKelolaKritik(document.querySelector('#appView'));
+}
 async function renderKelolaKritik(v) {
   if (!ME || ME.peran !== 'ADMIN_TU') {
     v.innerHTML = '<div class="alert">Menu Kelola Kritik &amp; Saran hanya untuk Admin TU.</div>';
     return;
   }
+  // v3.06 — shell sekali render; filter/pager hanya panel
+  // daftar (+ angka ringkasan), tanpa loading satu page.
+  v.innerHTML = `
+  <div class="grid anim-in-1" style="margin-bottom:14px">
+    <div class="stat"><span>Masukan Bulan Ini</span><b id="ksStatBulan" data-count="0">0</b><div class="stat-sub">masukan masuk</div></div>
+    <div class="stat"><span>Belum Dibaca</span><b id="ksStatBaru" data-count="0">0</b><div class="stat-sub">status Baru</div></div>
+    <div class="stat"><span>Kategori Terbanyak</span><b id="ksStatKat" style="font-size:22px">—</b><div class="stat-sub" id="ksStatKatSub">belum ada masukan</div></div>
+    <div class="stat"><span>Total Masukan</span><b id="ksStatTotal" data-count="0">0</b><div class="stat-sub">sejak fitur aktif</div></div>
+  </div>
+  <div class="card anim-in-2">
+    <div class="card-head"><div><h2>Semua Masukan</h2>
+      <p class="muted small" style="margin:0">Pengirim anonim tidak ditampilkan namanya. Status mengikuti alur otomatis: buka masukan (Dibaca), balas di ruang chat (Ditindaklanjuti), pengirim konfirmasi (Selesai). Selama belum Selesai kedua pihak bisa membalas terus di ruang chat.</p></div></div>
+    <div class="toolbar" id="ksAdminToolbar">${skeletonSection('panel')}</div>
+    <div id="ksAdminList">${skeletonSection('daftar')}</div>
+    <div class="btn-row" id="ksAdminPager" style="margin-top:12px;justify-content:space-between"></div>
+  </div>`;
+  await loadKelolaKritikList(true);
+}
+async function loadKelolaKritikList(awal) {
+  const el = document.getElementById('ksAdminList');
+  if (!el) return;
+  if (!awal) el.innerHTML = skeletonSection('daftar');
   const f = KS_ADMIN_FILTER;
   const qs = new URLSearchParams({ page: f.page, limit: 20 });
   if (f.kategori) qs.set('kategori', f.kategori);
@@ -7789,42 +7883,37 @@ async function renderKelolaKritik(v) {
   if (f.status) qs.set('status', f.status);
   let d;
   try { d = await api('/api/kritik-saran/admin?' + qs.toString()); }
-  catch (e) { v.innerHTML = `<div class="alert">Gagal memuat masukan: ${esc(e.message)}</div>`; return; }
+  catch (e) { el.innerHTML = `<div class="alert">Gagal memuat masukan: ${esc(e.message)}</div>`; return; }
   const r = d.ringkasan || {};
   const opsi = (daftar, terpilih, label) =>
     `<option value="">${label}</option>` + daftar.map(x =>
       `<option value="${esc(x)}" ${terpilih === x ? 'selected' : ''}>${esc(x)}</option>`).join('');
-  v.innerHTML = `
-  <div class="grid anim-in-1" style="margin-bottom:14px">
-    <div class="stat"><span>Masukan Bulan Ini</span><b data-count="${r.bulan_ini || 0}">0</b><div class="stat-sub">masukan masuk</div></div>
-    <div class="stat"><span>Belum Dibaca</span><b data-count="${r.belum_dibaca || 0}">0</b><div class="stat-sub">status Baru</div></div>
-    <div class="stat"><span>Kategori Terbanyak</span><b style="font-size:22px">${esc(r.kategori_terbanyak ? r.kategori_terbanyak.kategori : '—')}</b><div class="stat-sub">${r.kategori_terbanyak ? r.kategori_terbanyak.jumlah + ' masukan' : 'belum ada masukan'}</div></div>
-    <div class="stat"><span>Total Masukan</span><b data-count="${r.total_semua || 0}">0</b><div class="stat-sub">sejak fitur aktif</div></div>
-  </div>
-  <div class="card anim-in-2">
-    <div class="card-head"><div><h2>Semua Masukan</h2>
-      <p class="muted small" style="margin:0">Pengirim anonim tidak ditampilkan namanya. Status mengikuti alur otomatis: buka masukan (Dibaca), balas di ruang chat (Ditindaklanjuti), pengirim konfirmasi (Selesai). Selama belum Selesai kedua pihak bisa membalas terus di ruang chat.</p></div></div>
-    <div class="toolbar">
-      <select onchange="KS_ADMIN_FILTER.kategori=this.value; KS_ADMIN_FILTER.page=1; renderKelolaKritik(document.querySelector('#appView'))">${opsi(d.kategori || [], f.kategori, 'Semua kategori')}</select>
-      <select onchange="KS_ADMIN_FILTER.menu=this.value; KS_ADMIN_FILTER.page=1; renderKelolaKritik(document.querySelector('#appView'))">${opsi(d.menu || [], f.menu, 'Semua menu')}</select>
-      <select onchange="KS_ADMIN_FILTER.status=this.value; KS_ADMIN_FILTER.page=1; renderKelolaKritik(document.querySelector('#appView'))">
+  const setStat = (id, nilai) => { const x = document.getElementById(id); if (x) { x.dataset.count = nilai || 0; x.textContent = nilai || 0; } };
+  setStat('ksStatBulan', r.bulan_ini); setStat('ksStatBaru', r.belum_dibaca); setStat('ksStatTotal', r.total_semua);
+  const kat = document.getElementById('ksStatKat');
+  if (kat) kat.textContent = r.kategori_terbanyak ? r.kategori_terbanyak.kategori : '—';
+  const katSub = document.getElementById('ksStatKatSub');
+  if (katSub) katSub.textContent = r.kategori_terbanyak ? r.kategori_terbanyak.jumlah + ' masukan' : 'belum ada masukan';
+  const toolbar = document.getElementById('ksAdminToolbar');
+  if (toolbar && awal) toolbar.innerHTML = `
+      <select onchange="KS_ADMIN_FILTER.kategori=this.value; KS_ADMIN_FILTER.page=1; loadKelolaKritikList()">${opsi(d.kategori || [], f.kategori, 'Semua kategori')}</select>
+      <select onchange="KS_ADMIN_FILTER.menu=this.value; KS_ADMIN_FILTER.page=1; loadKelolaKritikList()">${opsi(d.menu || [], f.menu, 'Semua menu')}</select>
+      <select onchange="KS_ADMIN_FILTER.status=this.value; KS_ADMIN_FILTER.page=1; loadKelolaKritikList()">
         <option value="">Semua status</option>
         ${Object.entries(d.status || {}).map(([k, label]) =>
           `<option value="${k}" ${f.status === k ? 'selected' : ''}>${esc(label)}</option>`).join('')}
-      </select>
-    </div>
-    ${d.rows && d.rows.length
+      </select>`;
+  el.innerHTML = d.rows && d.rows.length
       ? d.rows.map(m => ksKartuHTML(m, true)).join('')
-      : emptyState('💬', 'Belum ada masukan', 'Tidak ada masukan yang cocok dengan saringan ini.')}
-    <div class="btn-row" style="margin-top:12px;justify-content:space-between">
+      : emptyState('💬', 'Belum ada masukan', 'Tidak ada masukan yang cocok dengan saringan ini.');
+  const pager = document.getElementById('ksAdminPager');
+  if (pager) pager.innerHTML = `
       <span class="muted small">Halaman ${d.page} dari ${d.totalPages} • ${d.total} masukan</span>
       <span class="btn-row">
-        <button class="ghost sm" ${d.page <= 1 ? 'disabled' : ''} onclick="KS_ADMIN_FILTER.page=${d.page - 1}; renderKelolaKritik(document.querySelector('#appView'))">← Sebelumnya</button>
-        <button class="ghost sm" ${d.page >= d.totalPages ? 'disabled' : ''} onclick="KS_ADMIN_FILTER.page=${d.page + 1}; renderKelolaKritik(document.querySelector('#appView'))">Berikutnya →</button>
-      </span>
-    </div>
-  </div>`;
-  animateCounters(v);
+        <button class="ghost sm" ${d.page <= 1 ? 'disabled' : ''} onclick="KS_ADMIN_FILTER.page=${d.page - 1}; loadKelolaKritikList()">← Sebelumnya</button>
+        <button class="ghost sm" ${d.page >= d.totalPages ? 'disabled' : ''} onclick="KS_ADMIN_FILTER.page=${d.page + 1}; loadKelolaKritikList()">Berikutnya →</button>
+      </span>`;
+  if (awal) animateCounters(document.getElementById('appView'));
 }
 /* ---------- Admin Fonnte v1.32 ---------- */
 // Ruang pengelolaan pengingat WhatsApp: status perangkat/kuota, token
@@ -8528,33 +8617,60 @@ function resetHakAkses() {
 const FUNGSI_AKSI = [['lihat', 'Lihat', 'L'], ['submit', 'Submit', 'S'], ['edit', 'Edit', 'E'], ['hapus', 'Hapus', 'H']];
 const FUNGSI_MODUL_TERKUNCI = ['users', 'hak-akses', 'fungsi', 'admin-fonnte', 'arsip', 'audit-log', 'kelola-kritik']; // v2.36
 let FUNGSI_ALL = null, FUNGSI_PILIH = null;
+let FUNGSI_DRAFT = {}; // v3.06 centang belum tersimpan per fungsi, tidak hilang saat ganti tab
 async function renderFungsi(v) {
   let d;
   try { d = await api('/api/fungsi'); } catch (e) { v.innerHTML = `<div class="alert">Gagal memuat fungsi tugas: ${esc(e.message)}</div>`; return; }
   FUNGSI_ALL = d;
   if (!FUNGSI_PILIH || !d.fungsi.some(f => f.kode === FUNGSI_PILIH)) FUNGSI_PILIH = d.fungsi[0] ? d.fungsi[0].kode : null;
+  v.innerHTML = `<div class="card anim-in-1"><div class="card-head"><div><h2>Fungsi Tugas</h2>
+    <p class="muted" style="margin:0">Satu pegawai boleh memegang <b>lebih dari satu fungsi</b> — haknya digabung (union) dengan hak peran. Fungsi hanya <b>menambah</b> izin, tidak pernah mencabut. Perubahan berlaku <b>segera</b>.</p></div>
+    <div class="btn-row"><button class="ghost" onclick="resetFungsiHak()">Kembalikan ke bawaan</button><button class="primary" onclick="simpanFungsiHak()">Simpan Perubahan</button></div></div>
+  <p class="hint">Legenda: <b class="cb-lihat-txt">L</b> = Lihat • <b class="cb-buat-txt">S</b> = Submit • <b class="cb-ubah-txt">E</b> = Edit • <b class="cb-hapus-txt">H</b> = Hapus — <b>terkunci</b>: hapus hanya Kepala/Kasi/Admin TU (atur di matriks Hak Akses). Modul Manajemen User &amp; Hak Akses tidak bisa diberikan lewat fungsi.</p>
+  <div class="tabs" role="tablist">${d.fungsi.map(f => `<button type="button" role="tab" data-tab="${f.kode}" aria-selected="${f.kode === FUNGSI_PILIH}" class="${f.kode === FUNGSI_PILIH ? 'active' : ''}" onclick="pilihFungsi('${f.kode}')">${esc(f.nama)} ${f.otomatis ? '<span class="tab-count">• Otomatis</span>' : ''}</button>`).join('')}</div>
+  <div id="fungsiPanel">${fungsiPanelHTML()}</div></div>`;
+}
+// v3.06 — panel matriks fungsi terpisah dari shell halaman:
+// klik tab hanya mengganti panel ini dari data yang sudah
+// termuat (FUNGSI_ALL), tanpa show()/skeleton satu page.
+function fungsiPanelHTML() {
+  const d = FUNGSI_ALL; if (!d) return '';
   const pilih = d.fungsi.find(f => f.kode === FUNGSI_PILIH);
+  if (!pilih) return '<p class="muted">Belum ada fungsi.</p>';
   const modulTampil = (d.modul || []).filter(m => !FUNGSI_MODUL_TERKUNCI.includes(m.kode));
   const cellHTML = (m) => {
-    const awal = (pilih.hak && pilih.hak[m.kode]) || { lihat: false, submit: false, edit: false, hapus: false };
+    const awal = (FUNGSI_DRAFT[pilih.kode] && FUNGSI_DRAFT[pilih.kode][m.kode]) || (pilih.hak && pilih.hak[m.kode]) || { lihat: false, submit: false, edit: false, hapus: false };
     return FUNGSI_AKSI.map(([aksi, label, huruf]) => {
       const on = awal[aksi] ? ' checked' : '';
       const dis = aksi === 'hapus' ? ' disabled' : '';
       return `<label class="hak-cb cb-${aksi === 'submit' ? 'buat' : aksi === 'edit' ? 'ubah' : aksi}" title="${label}${aksi === 'hapus' ? ' — tidak bisa lewat fungsi' : ''}"><input type="checkbox" data-modul="${m.kode}" data-aksi="${aksi}"${on}${dis}>${huruf}</label>`;
     }).join('');
   };
-  v.innerHTML = `<div class="card anim-in-1"><div class="card-head"><div><h2>Fungsi Tugas</h2>
-    <p class="muted" style="margin:0">Satu pegawai boleh memegang <b>lebih dari satu fungsi</b> — haknya digabung (union) dengan hak peran. Fungsi hanya <b>menambah</b> izin, tidak pernah mencabut. Perubahan berlaku <b>segera</b>.</p></div>
-    <div class="btn-row"><button class="ghost" onclick="resetFungsiHak()">Kembalikan ke bawaan</button><button class="primary" onclick="simpanFungsiHak()">Simpan Perubahan</button></div></div>
-  <p class="hint">Legenda: <b class="cb-lihat-txt">L</b> = Lihat • <b class="cb-buat-txt">S</b> = Submit • <b class="cb-ubah-txt">E</b> = Edit • <b class="cb-hapus-txt">H</b> = Hapus — <b>terkunci</b>: hapus hanya Kepala/Kasi/Admin TU (atur di matriks Hak Akses). Modul Manajemen User &amp; Hak Akses tidak bisa diberikan lewat fungsi.</p>
-  <div class="tabs" role="tablist">${d.fungsi.map(f => `<button type="button" role="tab" aria-selected="${f.kode === FUNGSI_PILIH}" class="${f.kode === FUNGSI_PILIH ? 'active' : ''}" onclick="pilihFungsi('${f.kode}')">${esc(f.nama)} ${f.otomatis ? '<span class="tab-count">• Otomatis</span>' : ''}</button>`).join('')}</div>
-  ${pilih ? `<div class="card anim-in-2"><div class="card-head"><div><h3>${esc(pilih.nama)} ${pilih.otomatis ? '<span class="badge gold">Otomatis dari jabatan</span>' : '<span class="badge">Di-assign manual</span>'}</h3>
+  return `<div class="card"><div class="card-head"><div><h3>${esc(pilih.nama)} ${pilih.otomatis ? '<span class="badge gold">Otomatis dari jabatan</span>' : '<span class="badge">Di-assign manual</span>'}</h3>
     <p class="muted" style="margin:0">${esc(pilih.deskripsi || '')}${pilih.otomatis ? ' — tidak bisa di-assign/cabut manual; dipegang otomatis sesuai jabatan pegawai.' : ' — di-assign ke pegawai lewat Manajemen User → Atur Fungsi.'}</p></div></div>
   <div class="table-wrap"><table class="hak-table"><thead><tr><th>Modul</th><th>Hak fungsi ini</th></tr></thead><tbody>
   ${modulTampil.map(m => `<tr><td><b>${esc(m.label)}</b><div class="muted small">${esc(m.deskripsi)}</div></td><td><div class="hak-cell">${cellHTML(m)}</div></td></tr>`).join('')}
-  </tbody></table></div></div>` : '<p class="muted">Belum ada fungsi.</p>'}</div>`;
+  </tbody></table></div></div>`;
 }
-function pilihFungsi(kode) { FUNGSI_PILIH = kode; show('fungsi'); }
+function pilihFungsi(kode) {
+  // simpan centang belum tersimpan fungsi kini sebelum pindah
+  if (FUNGSI_PILIH && document.querySelector('#fungsiPanel input[data-modul]')) {
+    const draft = {};
+    kumpulFungsiHak().forEach(m => { draft[m.modul] = { lihat: !!m.lihat, submit: !!m.submit, edit: !!m.edit, hapus: !!m.hapus }; });
+    FUNGSI_DRAFT[FUNGSI_PILIH] = draft;
+  }
+  FUNGSI_PILIH = kode;
+  const panel = document.getElementById('fungsiPanel');
+  if (!panel || !FUNGSI_ALL) { show('fungsi'); return; }
+  document.querySelectorAll('#appView .tabs button[data-tab]').forEach(b => {
+    const aktif = b.dataset.tab === kode;
+    b.classList.toggle('active', aktif);
+    b.setAttribute('aria-selected', aktif);
+  });
+  panel.innerHTML = fungsiPanelHTML();
+  panel.classList.remove('tab-panel-masuk'); void panel.offsetWidth;
+  panel.classList.add('tab-panel-masuk');
+}
 function kumpulFungsiHak() {
   const out = [];
   document.querySelectorAll('#appView input[type="checkbox"][data-modul]').forEach(el => {
@@ -8571,6 +8687,7 @@ async function simpanFungsiHak() {
   if (!hak.length) { toast('Tidak ada perubahan.', 'err'); return; }
   try {
     await api('/api/fungsi/' + pilih.id + '/hak', { method: 'PUT', body: JSON.stringify({ hak }) });
+    delete FUNGSI_DRAFT[pilih.kode];
     toast('Hak fungsi ' + pilih.nama + ' diperbarui — berlaku segera.');
     await loadHakAksesSaya(); await loadFungsiSaya(); bangunNav(); show('fungsi');
   } catch (e) { toast(e.message, 'err'); }
@@ -8579,7 +8696,7 @@ function resetFungsiHak() {
   const pilih = (FUNGSI_ALL && FUNGSI_ALL.fungsi || []).find(f => f.kode === FUNGSI_PILIH);
   if (!pilih) { toast('Pilih fungsi dulu.', 'err'); return; }
   confirmModal('Kembalikan hak fungsi ke bawaan?', 'Hak fungsi ' + pilih.nama + ' dikembalikan ke aturan bawaan (§5 rancangan v1.10). Lanjutkan?', 'Ya, kembalikan', async () => {
-    try { await api('/api/fungsi/' + pilih.id + '/reset', { method: 'POST' }); toast('Hak fungsi ' + pilih.nama + ' dikembalikan ke bawaan.'); await loadHakAksesSaya(); await loadFungsiSaya(); show('fungsi'); }
+    try { await api('/api/fungsi/' + pilih.id + '/reset', { method: 'POST' }); delete FUNGSI_DRAFT[pilih.kode]; toast('Hak fungsi ' + pilih.nama + ' dikembalikan ke bawaan.'); await loadHakAksesSaya(); await loadFungsiSaya(); show('fungsi'); }
     catch (e) { toast(e.message, 'err'); }
   });
 }
@@ -9185,7 +9302,7 @@ function finalisasiBadge(status) {
 // v1.79 — satu menu Sidang TPP bertab Antrean | Jadwal & Hasil.
 // Tab yang tidak boleh dilihat peran ini tidak dirender; tab yang
 // diminta tetapi tidak boleh dilihat jatuh ke tab lain yang boleh.
-async function renderSidang(v, tabDiminta) {
+async function renderSidang(v, tabDiminta, panelSaja) {
   SIDANG_DETAIL_ID = null;
   const bolehAntrean = bisaLihatTabAntreanSidang();
   const bolehJadwal = bisaLihatTabJadwalSidang();
@@ -9194,17 +9311,41 @@ async function renderSidang(v, tabDiminta) {
   if (tab === 'jadwal' && !bolehJadwal && bolehAntrean) tab = 'antrean';
   SIDANG_TAB = tab;
   setPage('Sidang TPP', tab === 'jadwal' ? 'Jadwal & Hasil — jadwal, peserta & keputusan' : 'Antrean — Layak anev, belum terdaftar ke jadwal');
+  // v3.06 — ganti tab: shell (judul/tombol/tab bar) dipertahankan,
+  // hanya deskripsi tab, tab aktif, dan isi panel yang berganti;
+  // skeleton hanya di dalam panel.
+  const shellAda = panelSaja && v.querySelector && v.querySelector('#sidangTabIsi');
+  if (shellAda) {
+    const desk = v.querySelector('#sidangTabDeskripsi');
+    if (desk) desk.innerHTML = tab === 'jadwal'
+      ? 'Jadwal oleh Operator TPP; PK mendaftar Litmas lulus anev. Keputusan dicatat Operator per peserta.'
+      : 'Kasus yang sudah <b>Layak Sidang</b> dan belum didaftarkan ke jadwal. Jadwal dibuat <b>Operator Sidang TPP</b>; PK mendaftarkan Litmas lulus anev caseload-nya ke jadwal pilihan.';
+    v.querySelectorAll('.tabs button[data-tab]').forEach(b => {
+      const aktif = b.dataset.tab === tab;
+      b.classList.toggle('active', aktif);
+      b.setAttribute('aria-selected', aktif);
+    });
+    const isiPanel = v.querySelector('#sidangTabIsi');
+    isiPanel.innerHTML = skeletonSection('tabel');
+    isiPanel.classList.remove('tab-panel-masuk'); void isiPanel.offsetWidth;
+    isiPanel.classList.add('tab-panel-masuk');
+    await muatIsiTabSidang(tab, isiPanel, bolehAntrean, bolehJadwal);
+    return;
+  }
   v.innerHTML = `
   <div class="card anim-in-1">
-    <div class="card-head"><div><h2>Sidang TPP</h2><p class="muted" style="margin:0">${tab === 'jadwal'
+    <div class="card-head"><div><h2>Sidang TPP</h2><p class="muted" id="sidangTabDeskripsi" style="margin:0">${tab === 'jadwal'
       ? 'Jadwal oleh Operator TPP; PK mendaftar Litmas lulus anev. Keputusan dicatat Operator per peserta.'
       : 'Kasus yang sudah <b>Layak Sidang</b> dan belum didaftarkan ke jadwal. Jadwal dibuat <b>Operator Sidang TPP</b>; PK mendaftarkan Litmas lulus anev caseload-nya ke jadwal pilihan.'}</p></div>
     ${adalahOperatorTppUI() ? '<button class="gold" onclick="openSidangModal()">+ Buat Jadwal Sidang TPP</button>' : ''}</div>
-    <div class="tabs noprint" role="tablist" aria-label="Sidang TPP" style="margin-top:12px">${bolehAntrean ? `<button type="button" role="tab" aria-selected="${tab === 'antrean'}" class="${tab === 'antrean' ? 'active' : ''}" onclick="gantiTabSidang('antrean')">Antrean</button>` : ''}${bolehJadwal ? `<button type="button" role="tab" aria-selected="${tab === 'jadwal'}" class="${tab === 'jadwal' ? 'active' : ''}" onclick="gantiTabSidang('jadwal')">Jadwal &amp; Hasil</button>` : ''}</div>
+    <div class="tabs noprint" role="tablist" aria-label="Sidang TPP" style="margin-top:12px">${bolehAntrean ? `<button type="button" role="tab" data-tab="antrean" aria-selected="${tab === 'antrean'}" class="${tab === 'antrean' ? 'active' : ''}" onclick="gantiTabSidang('antrean')">Antrean</button>` : ''}${bolehJadwal ? `<button type="button" role="tab" data-tab="jadwal" aria-selected="${tab === 'jadwal'}" class="${tab === 'jadwal' ? 'active' : ''}" onclick="gantiTabSidang('jadwal')">Jadwal &amp; Hasil</button>` : ''}</div>
     <div id="sidangTabIsi">${skeletonSection('tabel')}</div>
   </div>`;
   const isi = (v.querySelector && v.querySelector('#sidangTabIsi')) || document.getElementById('sidangTabIsi');
   if (!isi) return;
+  await muatIsiTabSidang(tab, isi, bolehAntrean, bolehJadwal);
+}
+async function muatIsiTabSidang(tab, isi, bolehAntrean, bolehJadwal) {
   if (!bolehAntrean && !bolehJadwal) { isi.innerHTML = '<div class="alert">Menu Sidang TPP di luar hak akses peran Anda.</div>'; return; }
   if (tab === 'antrean') { await renderAntrianTPP(isi); return; }
   isi.innerHTML = `
@@ -10568,8 +10709,8 @@ function openGantiKlienModal(id, asal) {
   const badan = () => `
     <p>Registrasi #${id} saat ini terikat ke <b>${esc(namaLama)}</b>. Ganti ke klien yang benar — data penyerahan dan penjamin episode ini mengikuti registrasi, klien salah pilih tidak dihapus.</p>
     <div class="btn-row" role="group" aria-label="Pilihan klien pengganti" style="margin-bottom:12px">
-      <button type="button" class="${_gkMode === 'ada' ? 'primary' : 'ghost'}" onclick="_gkMode='ada'; openGantiKlienModalIsi(${id}, '${asal}')">Klien sudah ada</button>
-      <button type="button" class="${_gkMode === 'baru' ? 'primary' : 'ghost'}" onclick="_gkMode='baru'; openGantiKlienModalIsi(${id}, '${asal}')">Klien baru</button>
+      <button type="button" data-gk-mode="ada" class="${_gkMode === 'ada' ? 'primary' : 'ghost'}" onclick="gantiModeGantiKlien('ada')">Klien sudah ada</button>
+      <button type="button" data-gk-mode="baru" class="${_gkMode === 'baru' ? 'primary' : 'ghost'}" onclick="gantiModeGantiKlien('baru')">Klien baru</button>
     </div>
     <div id="gkIsi">${_gkMode === 'ada'
       ? klienPickerHTML('gkKlien', 'Klien yang benar <span class="req">*</span>')
@@ -10585,6 +10726,18 @@ function openGantiKlienModalIsi(id, asal) {
   if (!modalBody || !window._gkBadan) { openGantiKlienModal(id, asal); return; }
   // Render ulang badan modal supaya tombol mode + isian berganti.
   modalBody.innerHTML = window._gkBadan();
+}
+// v3.06 — toggle mode Ganti Klien hanya mengganti panel isian
+// (#gkIsi): alasan yang sudah diketik tidak hilang.
+function gantiModeGantiKlien(mode) {
+  _gkMode = mode;
+  document.querySelectorAll('[data-gk-mode]').forEach(b => {
+    b.className = b.dataset.gkMode === mode ? 'primary' : 'ghost';
+  });
+  const isi = document.getElementById('gkIsi');
+  if (isi) isi.innerHTML = mode === 'ada'
+    ? klienPickerHTML('gkKlien', 'Klien yang benar <span class="req">*</span>')
+    : regWizKlienFormHTML(null);
 }
 async function submitGantiKlien(id, asal) {
   const alasan = (document.getElementById('gkAlasan') || {}).value || '';
@@ -10732,21 +10885,48 @@ async function renderRegWizard(v, arg) {
     <div class="card-head"><div><h2>${REGW.modeUbah ? 'Ubah Data Registrasi' : 'Wizard Registrasi'} ${REGW.regId ? '— #' + REGW.regId : (regWizTundaSimpan() ? '(belum tersimpan)' : '(Baru)')}</h2>
     <p class="muted" style="margin:0">${REGW.modeUbah && REGW.klien ? esc(REGW.klien.nama) + ' (' + esc(noRegTampil(REGW.klien) || '-') + ') — tab bebas diklik; simpan per tab, nomor registrasi tidak berubah.' : 'Tab bebas diklik; isian tidak hilang.'}</p></div>
     <button class="ghost" onclick="show('registrasi', undefined, {kembali:true})">← Kembali ke Antrean</button></div>
-    <div class="wizard-steps">${REG_WIZ_STEPS.map((s, i) => `<div class="wz-step ${i < REGW.step ? 'done' : i === REGW.step ? 'current' : ''}"><div class="wz-dot" onclick="regWizGo(${i})">${i < REGW.step ? '✓' : i + 1}</div><div class="wz-label">${s}</div></div>`).join('')}</div>
+    <div class="wizard-steps">${regWizStepsHTML()}</div>
     <div class="wizard-body">${regWizStepHTML(REGW.step)}</div>
-    <div class="wizard-foot">
-      <button class="ghost" ${REGW.step === 0 ? 'disabled style="visibility:hidden"' : ''} onclick="regWizGo(${REGW.step - 1})">← Kembali</button>
+    <div class="wizard-foot">${regWizFootHTML()}</div>
+  </div>`;
+  if (REGW._pulihkanDraft) { REGW._pulihkanDraft = false; regWizPulihkanDraft(); }
+  if (REGW.step === 2) { regWizPenyerahanInfo(); pasangClueSuratV303(); } // v3.03 chip clue di samping field
+}
+function regWizStepsHTML() {
+  return REG_WIZ_STEPS.map((s, i) => `<div class="wz-step ${i < REGW.step ? 'done' : i === REGW.step ? 'current' : ''}"><div class="wz-dot" onclick="regWizGo(${i})">${i < REGW.step ? '✓' : i + 1}</div><div class="wz-label">${s}</div></div>`).join('');
+}
+function regWizFootHTML() {
+  return `<button class="ghost" ${REGW.step === 0 ? 'disabled style="visibility:hidden"' : ''} onclick="regWizGo(${REGW.step - 1})">← Kembali</button>
       ${REGW.modeUbah
         ? (REGW.step === 0 ? `<button class="primary" onclick="regWizNext1()">Simpan Data Klien &amp; Lanjut: Penjamin →</button>`
           : REGW.step === 1 ? `<button class="primary" onclick="regWizNext2()">Lanjut: Assign Layanan →</button>`
           : `<span class="btn-row"><button class="ghost" onclick="regWizSelesaiUbah()">Selesai — Kembali ke Antrean</button><button class="gold" onclick="regWizSimpanUbahPenyerahan()">✓ Simpan Penyerahan Berkas</button></span>`)
         : (REGW.step === 0 ? `<button class="primary" onclick="regWizNext1()">Lanjut: Penjamin →</button>`
           : REGW.step === 1 ? `<button class="primary" onclick="regWizNext2()">Lanjut: Assign Layanan + Penunjukan PK →</button>`
-          : `<button class="gold" onclick="regWizFinish()">✓ Penunjukan PK &amp; Selesaikan Registrasi</button>`)}
-    </div>
-  </div>`;
+          : `<button class="gold" onclick="regWizFinish()">✓ Penunjukan PK &amp; Selesaikan Registrasi</button>`)}`;
+}
+// v3.06 — ganti langkah/mode wizard hanya mengganti badan
+// wizard (+ stepper/kaki): kepala kartu diam, tanpa render
+// ulang satu page; draft isian tetap dipulihkan.
+function regWizGantiPanel() {
+  const body = document.querySelector('.wizard-body');
+  if (!body) { refreshRegWizard(); return; }
+  const steps = document.querySelector('.wizard-steps');
+  if (steps) steps.innerHTML = regWizStepsHTML();
+  body.innerHTML = regWizStepHTML(REGW.step);
+  body.classList.remove('tab-panel-masuk'); void body.offsetWidth;
+  body.classList.add('tab-panel-masuk');
+  const foot = document.querySelector('.wizard-foot');
+  if (foot) foot.innerHTML = regWizFootHTML();
   if (REGW._pulihkanDraft) { REGW._pulihkanDraft = false; regWizPulihkanDraft(); }
-  if (REGW.step === 2) { regWizPenyerahanInfo(); pasangClueSuratV303(); } // v3.03 chip clue di samping field
+  if (REGW.step === 2) { regWizPenyerahanInfo(); pasangClueSuratV303(); }
+}
+function regWizGantiModeKlien(mode) {
+  if (!REGW || REGW.modeKlien === mode) return;
+  regWizSimpanDraft();
+  REGW.modeKlien = mode;
+  REGW._pulihkanDraft = true;
+  regWizGantiPanel();
 }
 function refreshRegWizard() { const v = $('#appView'); if (v && REGW) renderRegWizard(v, { id: REGW.regId, step: REGW.step }); }
 function regWizStepHTML(step) {
@@ -10792,7 +10972,7 @@ function regWizGo(i) {
   regWizSimpanDraft();
   REGW.step = i;
   REGW._pulihkanDraft = true;
-  refreshRegWizard();
+  regWizGantiPanel(); // v3.06 panel saja
 }
 /* --- Penyerahan berkas (bagian langkah Assign Layanan, v1.51) --- */
 function regWizPenerimaanHTML() {
@@ -10916,8 +11096,8 @@ async function regWizSimpanPenerimaan() {
 function regWizModeKlienHTML() {
   const mode = REGW.modeKlien || 'baru';
   return `<div class="btn-row" role="group" aria-label="Pilihan klien" style="margin-bottom:14px">
-    <button type="button" class="${mode === 'baru' ? 'primary' : 'ghost'}" onclick="REGW.modeKlien='baru'; refreshRegWizard()">Klien baru</button>
-    <button type="button" class="${mode === 'ada' ? 'primary' : 'ghost'}" onclick="REGW.modeKlien='ada'; refreshRegWizard()">Klien sudah ada</button>
+    <button type="button" class="${mode === 'baru' ? 'primary' : 'ghost'}" onclick="regWizGantiModeKlien('baru')">Klien baru</button>
+    <button type="button" class="${mode === 'ada' ? 'primary' : 'ghost'}" onclick="regWizGantiModeKlien('ada')">Klien sudah ada</button>
   </div>`;
 }
 // v1.82 — form Data Klien satu sumber: klien baru (kosong) dan
@@ -11017,6 +11197,41 @@ async function regWizSimpanUbahKlien(lanjut) {
     refreshRegWizard();
   } catch (e) { toast(e.message, 'err'); }
 }
+// v3.05 — satu pintu memilih klien lama di wizard (Fayhsa
+// 23 Des 2026 00:24 WIB: klik nama klien lama yang sudah ada
+// lanjut ke Penjamin kliennya belum terpilih, harus cari lagi).
+// Dipakai picker Klien sudah ada, beralih dari NIK duplikat,
+// dan tombol "Pakai klien lama ini" di saran nama: klien
+// terpilih sungguhan di state wizard (klienId + data klien +
+// mode ada + klienLama) dan penjamin + kedudukan lamanya
+// dimuat, jadi tab Penjamin langsung menampilkan penjamin
+// aktif lamanya tinggal periksa — tanpa mencari dua kali.
+// Hanya membaca (GET): klik memilih tidak menulis registrasi/
+// antrean apa pun, aturan tunda-simpan v3.01 utuh. Isian
+// wizard lain (draft per tab, pemohon, form layanan) tidak
+// disentuh; pilihan penjamin/lewati milik klien sebelumnya
+// dibuang supaya tidak menempel ke klien baru ini. Klik
+// beruntun ke klien lain: pilihan terakhir yang menang,
+// hasil muatan klien sebelumnya tidak menimpa.
+async function regWizPilihKlienLama(id) {
+  const seq = (REGW._pilihKlienSeq = (REGW._pilihKlienSeq || 0) + 1);
+  const k = await api('/api/klien/' + id);
+  if (seq !== REGW._pilihKlienSeq) return null; // ada pilihan lebih baru
+  const gantiKlien = REGW.klienId && Number(REGW.klienId) !== Number(k.id);
+  REGW.klien = k;
+  REGW.klienId = k.id;
+  REGW.modeKlien = 'ada';
+  REGW.klienLama = true;
+  REGW.penjaminDipilihId = null;
+  REGW.penjaminSkipped = false; REGW.penjaminSkippedAlasan = '';
+  if (gantiKlien) REGW.layananTerakhir = null;
+  REGW.jenisPenyerahan = k.jenis_penyerahan || REGW.jenisPenyerahan;
+  REGW.lokasiSerah = k.lokasi_serah_terima || REGW.lokasiSerah;
+  await regWizLoadPenjamin();
+  if (seq !== REGW._pilihKlienSeq) return null;
+  await regWizLoadKedudukan();
+  return seq === REGW._pilihKlienSeq ? REGW.klien : null;
+}
 async function regWizNext1() {
   if (REGW.modeUbah) { await regWizSimpanUbahKlien(true); return; }
   if (REGW.klienId) {
@@ -11038,13 +11253,7 @@ async function regWizNext1() {
       // disimpan (keputusan Fayhsa). Penulisan sekali jalan
       // atomik di Assign Layanan + Penunjukan PK, kecuali
       // penjamin baru dibuat (data baru tersimpan per tab).
-      REGW.klien = await api('/api/klien/' + kid);
-      REGW.klienId = REGW.klien.id;
-      REGW.klienLama = true;
-      REGW.jenisPenyerahan = REGW.klien.jenis_penyerahan || REGW.jenisPenyerahan;
-      REGW.lokasiSerah = REGW.klien.lokasi_serah_terima || REGW.lokasiSerah;
-      await regWizLoadPenjamin();
-      await regWizLoadKedudukan();
+      if (!await regWizPilihKlienLama(kid)) return; // v3.05 satu pintu pilih klien lama
       toast('Klien lama dipakai: ' + REGW.klien.nama + ' (' + (noRegTampil(REGW.klien) || '-') + '). Belum tersimpan — lanjut ke Penjamin.');
       REGW.step = 1; refreshRegWizard();
     } catch (e) { toast(e.message, 'err'); }
@@ -11091,10 +11300,7 @@ async function regWizUseDupKlien() {
     // jalur tunda-simpan yang sama: belum ada baris registrasi
     // yang lahir (klien baru belum tersimpan), dan memilih
     // klien lama tidak menulis apa pun sampai assign + penunjukan.
-    const k = await api('/api/klien/' + dup.id);
-    REGW.klienId = dup.id; REGW.klien = k; REGW.modeKlien = 'ada'; REGW.klienLama = true;
-    await regWizLoadPenjamin();
-    await regWizLoadKedudukan();
+    if (!await regWizPilihKlienLama(dup.id)) return; // v3.05 satu pintu pilih klien lama
     REGW.step = 1;
     toast('Klien lama dipakai: ' + dup.nama + '. Belum tersimpan — lanjut ke Penjamin.');
     refreshRegWizard();
@@ -11111,8 +11317,9 @@ function regWizPerluPenjamin() {
 }
 async function regWizLoadPenjamin() {
   if (!REGW.klienId) { REGW.penjamin = []; return; }
-  try { const d = await api('/api/klien/' + REGW.klienId + '/penjamin'); REGW.penjamin = Array.isArray(d) ? d : []; }
-  catch (e) { REGW.penjamin = []; }
+  const kid = REGW.klienId; // v3.05 hasil muatan klien sebelumnya tidak menimpa pilihan baru
+  try { const d = await api('/api/klien/' + kid + '/penjamin'); if (Number(REGW.klienId) === Number(kid)) REGW.penjamin = Array.isArray(d) ? d : []; }
+  catch (e) { if (Number(REGW.klienId) === Number(kid)) REGW.penjamin = []; }
 }
 function regWizStep2HTML() {
   const k = REGW.klien;
@@ -11285,7 +11492,8 @@ function regWizProgramFieldHTML(jenis) {
 }
 async function regWizLoadKedudukan() {
   if (!REGW.klienId) return [];
-  try { const k = await api('/api/klien/' + REGW.klienId); REGW.klien = k; REGW.layanan = k.kedudukan || []; return REGW.layanan; }
+  const kid = REGW.klienId; // v3.05 hasil muatan klien sebelumnya tidak menimpa pilihan baru
+  try { const k = await api('/api/klien/' + kid); if (Number(REGW.klienId) === Number(kid)) { REGW.klien = k; REGW.layanan = k.kedudukan || []; } return REGW.layanan; }
   catch (e) { return REGW.layanan || []; }
 }
 // v1.59 — Litmas berjalan klien ini (cermin gerbang server):
@@ -13369,7 +13577,7 @@ async function renderAnev(v) {
     <div class="card-head"><div><h2>Anev — Pemeriksaan Litmas</h2>
     <p class="muted" style="margin:0">${pool ? 'Anda pemeriksa anev — putusan mutlak pemeriksa.' : ME.peran === 'PK' ? 'Pilih pemeriksa Ahli Muda/Madya; revisi ke pemeriksa yang sama.' : 'Pantau progres anev (baca saja).'} ${modeSimulasi() ? 'Mode Simulasi: semua tahun.' : 'Episode tugas aktif semua tahun wajib anev; historis pasif dianggap lulus.'}</p></div>
     <div class="btn-row"><button class="ghost" onclick="cetakDariElemen('anevPrint', 'Antrean Anev')">🖨 Cetak</button><button class="ghost" onclick="show('anev')">↻ Muat ulang</button></div></div>
-    <div class="tabs noprint" role="tablist" style="margin-top:12px">${tabs.map(([t, l]) => `<button type="button" role="tab" class="${ANEV.tab === t ? 'active' : ''}" onclick="ANEV.tab='${t}'; renderAnev(document.getElementById('appView'))">${l} <span class="tab-count">(${t === 'riwayat' ? (d.riwayat || []).length : (d.hitungan || {})[t] || 0})</span></button>`).join('')}</div>
+    <div class="tabs noprint" role="tablist" style="margin-top:12px">${tabs.map(([t, l]) => `<button type="button" role="tab" class="${ANEV.tab === t ? 'active' : ''}" data-tab="${t}" aria-selected="${ANEV.tab === t}" onclick="gantiTabAnev('${t}')">${l} <span class="tab-count">(${t === 'riwayat' ? (d.riwayat || []).length : (d.hitungan || {})[t] || 0})</span></button>`).join('')}</div>
     <div class="toolbar">
       <div class="search"><input id="anevQ" placeholder="Cari nama klien / no registrasi / no permintaan / penulis…" value="${esc(ANEV.q)}" oninput="ANEV.q=this.value; debounced('anev', loadAnevList)"></div>
       <select onchange="ANEV.status=this.value; loadAnevList()"><option value="">Semua status anev</option>${[['MENUNGGU_PEMERIKSA', 'Menunggu pemeriksa'], ['MENUNGGU_DITERIMA', 'Menunggu diterima'], ['DIPERIKSA', 'Diperiksa'], ['PERLU_PERBAIKAN', 'Perlu Perbaikan Litmas'], ['LOLOS', 'Layak Sidang']].map(([val, lab]) => `<option value="${val}" ${ANEV.status === val ? 'selected' : ''}>${lab}</option>`).join('')}</select>
@@ -13380,6 +13588,20 @@ async function renderAnev(v) {
   <div class="print-only" id="anevPrint"></div>`;
   loadAnevList();
   refreshAnevBadge();
+}
+// v3.06 — klik tab Anev hanya mengganti daftar panel:
+// data semua tab sudah termuat (ANEV.data), tanpa refetch,
+// tanpa membangun ulang kartu/toolbar, fokus cari utuh.
+function gantiTabAnev(tab) {
+  ANEV.tab = tab;
+  document.querySelectorAll('#appView .tabs button[data-tab]').forEach(b => {
+    const aktif = b.dataset.tab === tab;
+    b.classList.toggle('active', aktif);
+    b.setAttribute('aria-selected', aktif);
+  });
+  const el = document.getElementById('anevList');
+  if (el) { el.classList.remove('tab-panel-masuk'); void el.offsetWidth; el.classList.add('tab-panel-masuk'); }
+  loadAnevList();
 }
 function loadAnevList() {
   const el = document.getElementById('anevList');
@@ -15371,25 +15593,40 @@ async function saranNamaWizard(inputId, boxId) {
     </div>`;
   } catch (e) { box.innerHTML = ''; }
 }
-function pakaiKlienLamaWizard(id, nama) {
-  // Keputusan Registrasi (bukan gabung otomatis): beralih ke
-  // mode Klien sudah ada dengan klien lama itu terpilih.
+async function pakaiKlienLamaWizard(id, nama) {
+  // Keputusan Registrasi (bukan gabung otomatis). v3.05 —
+  // sekali klik klien lama itu terpilih sungguhan, tidak
+  // disuruh mencari lagi: di wizard lewat satu pintu
+  // regWizPilihKlienLama (state + penjamin lama terbawa,
+  // langsung lanjut tab Penjamin tinggal periksa); di modal
+  // Ganti Klien pilihan picker terisi lewat helper picker
+  // yang sama dan tinggal klik Ganti Klien untuk konfirmasi
+  // (penggantian tercatat, tidak jalan sendiri), alasan yang
+  // sudah diketik tidak hilang.
   if (document.getElementById('gkIsi')) {
+    const alasan = (document.getElementById('gkAlasan') || {}).value || '';
     _gkMode = 'ada';
     openGantiKlienModalIsi(window._gkRegId, window._gkAsal);
-    const sel = document.getElementById('gkKlienSel'), qEl = document.getElementById('gkKlienQ');
-    if (sel) { sel.innerHTML = `<option value="${id}" selected>${esc(nama)}</option>`; sel.value = String(id); }
-    if (qEl) { qEl.value = nama; qEl.dataset.pilihan = nama; }
+    pilihKlienSaran('gkKlien', id, nama);
+    const alasanEl = document.getElementById('gkAlasan');
+    if (alasanEl && alasan) alasanEl.value = alasan;
     toast('Klien lama dipilih: ' + nama + ' — klik Ganti Klien untuk memakai.');
     return;
   }
   if (!REGW) REGW = freshRegW();
-  REGW.modeKlien = 'ada';
-  refreshRegWizard();
-  const sel = document.getElementById('wKlienAdaSel'), qEl = document.getElementById('wKlienAdaQ');
-  if (sel) { sel.innerHTML = `<option value="${id}" selected>${esc(nama)}</option>`; sel.value = String(id); }
-  if (qEl) { qEl.value = nama; qEl.dataset.pilihan = nama; }
-  toast('Klien lama dipilih: ' + nama + ' — lanjutkan, perkara baru di bawah klien yang sama.');
+  regWizSimpanDraft(); // isian wizard yang sudah diketik tidak hilang
+  try {
+    const k = await regWizPilihKlienLama(id);
+    if (!k) return; // ada klik pilihan klien lama yang lebih baru
+    REGW.step = 1;
+    REGW._pulihkanDraft = true; // draft isian Penjamin yang disiapkan tetap tampil
+    const adaPenjaminAktif = (REGW.penjamin || []).some(p => (p.status || 'Aktif') === 'Aktif');
+    toast('Klien lama dipakai: ' + k.nama + ' (' + (noRegTampil(k) || '-') + ').'
+      + (regWizTundaSimpan() ? ' Belum tersimpan —' : '')
+      + (adaPenjaminAktif ? ' Penjamin lamanya sudah terbawa, tinggal periksa.'
+        : ' Belum ada penjamin aktif — isi penjamin baru di tab Penjamin.'));
+    refreshRegWizard();
+  } catch (e) { toast(e.message, 'err'); }
 }
 let _rapikanTimer = null;
 /* ---------- v1.55 Mandatory seragam ----------

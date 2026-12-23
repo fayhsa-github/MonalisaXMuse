@@ -43,8 +43,8 @@ const seg = (dari, sampai) => {
 
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check app/server', nodeCheck('public/app.js') && nodeCheck('server.js'));
-cek('APP_VERSION v3.04 satu sumber (kunci ulang v3.03)',
-  app.includes("const APP_VERSION = 'v3.04';")
+cek('APP_VERSION v3.05 satu sumber (kunci ulang v3.05)',
+  app.includes("const APP_VERSION = 'v3.06';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.01 sesudah v3.00 + aturan hidup',
   arsip.indexOf('## Definisi v3.01') > arsip.indexOf('## Definisi v3.00')
@@ -57,7 +57,7 @@ cek('keadaan tunda-simpan satu definisi',
 const segNext1 = seg('async function regWizNext1()', 'async function regWizUseDupKlien()');
 const segAda = segNext1.slice(segNext1.indexOf("=== 'ada'"), segNext1.indexOf('const b = regWizKlienPayload()'));
 cek('pilih klien lama tanpa menulis baris registrasi',
-  segAda.includes('REGW.klienLama = true')
+  segAda.includes('regWizPilihKlienLama(kid)') // v3.05 satu pintu pilih klien lama
   && !segAda.includes('regWizPastikanRegistrasi')
   && !segAda.includes("method: 'PUT'"));
 cek('klien baru: klien lahir dulu, antrean menyusul (NIK duplikat tanpa baris kosong)',
@@ -65,7 +65,7 @@ cek('klien baru: klien lahir dulu, antrean menyusul (NIK duplikat tanpa baris ko
     < segNext1.indexOf('await regWizPastikanRegistrasi();\n    await regWizLoadPenjamin();'));
 const segDup = seg('async function regWizUseDupKlien()', 'function regWizPerluPenjamin()');
 cek('beralih dari NIK duplikat ke klien lama tanpa menulis',
-  segDup.includes('REGW.klienLama = true')
+  segDup.includes('regWizPilihKlienLama(dup.id)') // v3.05 satu pintu pilih klien lama
   && !segDup.includes('regWizPastikanRegistrasi'));
 const segPakai = seg('async function regWizPakaiPenjamin(pid)', 'function openRegWizSkipPenjaminModal()');
 cek('pilih penjamin lama hanya lokal saat tunda (server tidak disentuh)',
@@ -192,7 +192,7 @@ const dir = buatSandbox();
 const sv = await jalankanServer(dir);
 try {
   const appJs = await (await fetch(sv.base + '/app.js')).text();
-  cek('app.js terlayani v3.04 (kunci ulang)', appJs.includes("const APP_VERSION = 'v3.04';"));
+  cek('app.js terlayani v3.05 (kunci ulang)', appJs.includes("const APP_VERSION = 'v3.06';"));
   const reg = await login(sv.base, 'kasubsi_reg', 'reg123');
   const pk = await login(sv.base, 'fayhsa', 'fayhsa123');
   cek('login Kasubsi Registrasi + PK sandbox', reg.ok && pk.ok && reg.id && pk.id);

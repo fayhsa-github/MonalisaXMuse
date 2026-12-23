@@ -35,8 +35,8 @@ const arsip = readFileSync('AGENTS-arsip-riwayat.md', 'utf8');
 console.log('== Sintaks + versi + definisi ==');
 cek('node --check app/server/pdf-lib',
   nodeCheck('public/app.js') && nodeCheck('server.js') && nodeCheck('lib/pdf-asesmen-v272.js'));
-cek('APP_VERSION v3.04 satu sumber',
-  app.includes("const APP_VERSION = 'v3.04';")
+cek('APP_VERSION v3.05 satu sumber',
+  app.includes("const APP_VERSION = 'v3.06';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.04 sesudah v3.03 + aturan hidup',
   arsip.indexOf('## Definisi v3.04') > arsip.indexOf('## Definisi v3.03')
@@ -165,8 +165,8 @@ const dir = buatSandbox();
 const sv = await jalankanServer(dir);
 try {
   const appJs = await (await fetch(sv.base + '/app.js')).text();
-  cek('app.js terlayani v3.04 + tombol dokumen berikon',
-    appJs.includes("const APP_VERSION = 'v3.04';")
+  cek('app.js terlayani v3.05 + tombol dokumen berikon',
+    appJs.includes("const APP_VERSION = 'v3.06';")
     && appJs.includes('btn-dokumen-asesmen-v304'));
   const pk = await login(sv.base, 'fayhsa', 'fayhsa123');
   const admin = await login(sv.base, 'admin', 'admin123');

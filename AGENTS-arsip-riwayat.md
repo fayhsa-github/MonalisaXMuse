@@ -9618,3 +9618,83 @@ instrumen (RRI navy, Kriminogenik hijau, ISPN emas,
 Lembar Persetujuan ungu), Buka/Ubah/Lihat/Hapus ikut
 berikon, label terbaca, gelap/terang, HP membungkus
 rapi; fungsi tombol tidak berubah.
+
+## Definisi v3.05
+
+Pakai klien lama di wizard registrasi langsung terpilih
+(Fayhsa 23 Des 2026 00:24 WIB: "nama klien lama ketika di
+klik nama yang sudah ada lanjut ke penjamin kliennya belum
+terpilih, jadi harus cari lagi deh di klien yang sudah ada,
+agak repot"). Penyebab: pakaiKlienLamaWizard hanya beralih
+mode lalu mengisi picker #wKlienAdaSel/#wKlienAdaQ sesudah
+refreshRegWizard() yang async — elemen picker belum
+ter-render saat diisi, state wizard (klienId/klien/penjamin)
+tidak pernah terisi, tab Penjamin tidak membawa apa-apa.
+Perbaikan satu pintu: regWizPilihKlienLama(id) dipakai
+picker Klien sudah ada (regWizNext1), beralih dari NIK
+duplikat (regWizUseDupKlien), dan tombol "Pakai klien lama
+ini" di saran nama — memuat data klien, mengeset
+klienId/klien/mode ada/klienLama, memuat penjamin +
+kedudukan lama, membuang pilihan penjamin/lewati milik
+klien sebelumnya, klik beruntun pilihan terakhir menang
+(muatan basi tidak menimpa). Sekali klik "Pakai klien lama
+ini" langsung lanjut tab Penjamin: penjamin aktif lama
+tampil terpilih/terdaftar tinggal periksa; klien lama
+tanpa penjamin aktif tampil jujur kosong/siap isi penjamin
+baru, toast menyebutnya. Hanya membaca (GET): aturan
+tunda-simpan v3.01 utuh — berlabel "(belum tersimpan)",
+keluar sebelum Assign Layanan + Penunjukan PK tidak
+meninggalkan antrean dan penjamin aktif lama tidak
+berubah, klien baru/penjamin baru tetap tersimpan per tab.
+Isian wizard lain yang sudah diketik (draft per tab,
+pemohon, form layanan) tidak hilang; ganti pilihan ke
+klien lama lain memperbarui penjamin yang terbawa. Modal
+Ganti Klien disapu: tombol yang sama mengisi picker lewat
+pilihKlienSaran (helper picker existing) + alasan yang
+sudah diketik dipertahankan, tinggal klik Ganti Klien
+untuk konfirmasi tercatat (tidak jalan sendiri). Aturan
+registrasi lain, login, dan modal umum tidak disentuh.
+
+## Definisi v3.06
+
+Konsistensi UI/UX seluruh halaman (Fayhsa 23 Des 2026
+08:27 WIB: "di form atau di konten tiap menu ada field
+textbox atau dropdown atau lainnya, masih banyak yang aku
+lihat itu jarak antar field itu masih ada yang terlalu
+mepet entah di bawah atas kanan kiri dan ada beberapa tab
+yang ketika di klik itu perubahannya menyeluruh loadingnya
+satu page konten itu, jadi ketika di klik tab satu semua
+pagenya ikut kayak refresh loading gitu, coba cek
+konsistensi ui dan uxnya dong yang rapih dan professional
+ya di seluruh halaman"). Audit seluruh permukaan: 15
+permukaan bertab/pseudo-tab (5 .tabs halaman, 5 definisi
+modal-tab, wizard 3 langkah, chip Arsip, kartu tahap
+Registrasi, 2 toggle mode), 6 di antaranya me-render ulang
+seluruh page saat ganti tab (Fungsi Tugas sampai skeleton
+satu page, Anev/Arsip refetch sebelum umpan balik, Profil
+360/Sidang/Wizard membangun ulang shell + animasi masuk);
+jarak field digerakkan satu margin label global 10/5px,
+form-grid row-gap 0, token --sp-* praktis mati (hanya
+--sp-3 hidup), .modal-actions/.form/.row dipakai tanpa
+aturan CSS, label .chk/.hak-cb/.role-card ikut margin label
+sehingga tidak sejajar, hint mewarisi margin p, field
+pertama modal berjarak ganda. Perbaikan: (1) sistem token
+jarak bersama di akhir style.css (label->field 6px, antar
+field 14px + kolom 16px, hint/error 6px, seksi 22px, aksi
+16px, tombol 10px; login .auth-v8 tidak disentuh, paten
+login/loading/enam efek/peta/foto Profil 360/dokumen
+asesmen/pembaca surat utuh), form-grid/grid-2/grid-3/
+toolbar/btn-row/modal/kartu/tabs satu ritme, HP satu kolom
+jarak sama; (2) klik tab hanya mengganti panel di Profil
+360 (#tabBody), Sidang TPP (#sidangTabIsi), Anev
+(#anevList dari data termuat, nol refetch), Fungsi Tugas
+(#fungsiPanel dari FUNGSI_ALL + draft centang belum
+tersimpan per fungsi), Wizard Registrasi (badan + stepper
++ kaki, toggle mode klien sama), chip/cari Arsip
+(#arsipList), filter/cari/pager Audit Log (#auditTabel,
+fokus cari utuh) + Kelola Kritik (#ksAdminList, aksi chat
+panel saja), toggle Ganti Klien (#gkIsi, alasan utuh);
+Referensi/modal-tab/kartu tahap Registrasi yang sudah
+panel-saja dipertahankan + aria-selected tab aktif jelas.
+Skeleton hanya di panel yang berubah. Tanpa perubahan
+aturan bisnis/role/alur/data.
