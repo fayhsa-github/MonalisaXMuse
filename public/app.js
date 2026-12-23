@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.33';
+const APP_VERSION = 'v3.34';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -13858,7 +13858,8 @@ function mulaiCarouselLoginV320() {
         : (slide.hasAttribute('data-slide-instagram')
           ? 'Instagram Bapas Jakarta Barat ' + i
           : 'Berita pemasyarakatan ' + i));
-      if (i === 0) titik.className = 'aktif';
+      titik.className = 'carousel-dot-v334' + (i === 0 ? ' aktif' : '');
+      if (i === 0) titik.setAttribute('aria-current', 'true');
       titik.addEventListener('click', () => { tampilSlideV320(i); mulaiUlangJedaV320(); });
       titikWadah.appendChild(titik);
     });
@@ -13874,7 +13875,8 @@ function mulaiCarouselLoginV320() {
       if (!aktifSlide) return;
       const img = aktifSlide.querySelector('.carousel-gambar-v324');
       if (img && img.naturalWidth) aturOrientasiPreviewV332(aktifSlide, img);
-      const tinggi = aktifSlide.offsetHeight;
+      const tinggi = Math.max(aktifSlide.offsetHeight || 0,
+        aktifSlide.scrollHeight || 0);
       if (tinggi > 0) isi.style.height = tinggi + 'px';
     }
     let ubahUkuranTimerV332 = null;
@@ -13887,8 +13889,18 @@ function mulaiCarouselLoginV320() {
     function tampilSlideV320(i) {
       indeks = ((i % slides.length) + slides.length) % slides.length;
       slides.forEach((s, j) => s.classList.toggle('aktif', j === indeks));
-      titikSemua.forEach((t, j) => t.classList.toggle('aktif', j === indeks));
+      titikSemua.forEach((t, j) => {
+        t.classList.toggle('aktif', j === indeks);
+        if (j === indeks) t.setAttribute('aria-current', 'true');
+        else t.removeAttribute('aria-current');
+      });
       sesuaikanTinggiCarouselV332();
+    // v3.34 — font selesai dimuat bisa mengubah tinggi teks
+    // slide; ukur ulang supaya dot di bawah tidak menimpa teks.
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => sesuaikanTinggiCarouselV332())
+        .catch(() => {});
+    }
     }
     function bolehBergantiV320() {
       const layar = wadah.closest('.auth-v8');

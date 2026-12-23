@@ -38,7 +38,7 @@ cek('node --check app/server/lib',
   nodeCheck('public/app.js') && nodeCheck('server.js')
   && nodeCheck('lib/baca-surat-usulan-v303.js'));
 cek('APP_VERSION v3.05 satu sumber',
-  app.includes("const APP_VERSION = 'v3.33';")
+  app.includes("const APP_VERSION = 'v3.34';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.03 sesudah v3.02 + aturan hidup',
   arsip.indexOf('## Definisi v3.03') > arsip.indexOf('## Definisi v3.02')
@@ -305,7 +305,7 @@ const sv = await jalankanServer(dir);
 try {
   const appJs = await (await fetch(sv.base + '/app.js')).text();
   cek('app.js terlayani v3.05 + clue klik-pakai',
-    appJs.includes("const APP_VERSION = 'v3.33';")
+    appJs.includes("const APP_VERSION = 'v3.34';")
     && appJs.includes('pakaiClueSuratV303'));
   const admin = await login(sv.base, 'admin', 'admin123');
   const pk = await login(sv.base, 'fayhsa', 'fayhsa123');

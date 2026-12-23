@@ -14,7 +14,7 @@ const cek = (nama, ok) => {
 const blok = css.slice(css.indexOf('/* ---------- v3.32'));
 
 console.log('== Versi + definisi ==');
-cek('APP_VERSION v3.32', app.includes("const APP_VERSION = 'v3.33';"));
+cek('APP_VERSION v3.32', app.includes("const APP_VERSION = 'v3.34';"));
 cek('AGENTS + arsip memuat v3.32',
   agents.includes('v3.32') && arsip.includes('## Definisi v3.32'));
 
@@ -67,7 +67,7 @@ cek('tinggi area mengikuti slide aktif transisi halus',
   blok.includes('.carousel-isi-v320{transition:height .65s ease}')
   && app.includes('function sesuaikanTinggiCarouselV332()')
   && app.includes("isi.style.height = tinggi + 'px'")
-  && app.includes('sesuaikanTinggiCarouselV332();\n    }'));
+  && app.includes('sesuaikanTinggiCarouselV332();'));
 cek('resize menyesuaikan lagi, reduced-motion tanpa transisi',
   app.includes("window.addEventListener('resize'")
   && blok.includes('@media(prefers-reduced-motion:reduce)')

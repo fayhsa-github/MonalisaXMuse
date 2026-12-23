@@ -1817,6 +1817,18 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   Caption. Dokumen/Catatan & Riwayat sudah terpisah
   konsisten. Ringkasan status, draft antar-submenu,
   overflow, dan hak Admin TU/Kepala tidak berubah.
+- **Titik carousel login rapi di bawah slide (v3.34,
+  Fayhsa 24 Des 2026 01:48 WIB: "titik carousel atau
+  slidenya kok gini deh")**: indikator carousel login +
+  ganti password satu baris bersih di bawah area slide
+  dalam aliran normal, tidak menimpa teks/gambar/gradasi;
+  dot di-reset dari gaya tombol umum, ukuran seragam 8px,
+  aktif pill emas 24px, tidak aktif titik pastel/abu,
+  jarak rata, bisa diklik pindah slide + aria-label/
+  aria-current, tinggi carousel v3.32 menyesuaikan tanpa
+  lompat (ukur ulang sesudah font termuat), fokus desktop
+  (di HP sudah benar, tidak diubah), terang + gelap,
+  reduced-motion dihormati.
 - **Efek tampilan preview (v2.64, Fayhsa menyetujui preview
   efek dari video Mado Labs: "Oke boleh pasang")**: enam efek
   ringan di dalam aplikasi saja, login/loading tidak disentuh

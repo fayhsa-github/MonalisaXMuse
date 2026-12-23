@@ -4539,3 +4539,27 @@ html[data-tema="gelap"] .admin-panel .admin-kartu h3{color:var(--ink)}
 @media(max-width:860px){
   .admin-panel .admin-kv-panjang{grid-template-columns:minmax(0,1fr)}
 }
+
+/* ---------- v3.34 — titik carousel login rapi di bawah slide
+   (Fayhsa 24 Des 2026 01:48 WIB: "titik carousel atau
+   slidenya kok gini deh" — dot tumpang tindih teks slide,
+   pill kuning + lingkaran berantakan di atas teks).
+   Indikator satu baris bersih DI BAWAH area slide dalam
+   aliran normal (bukan absolut/menimpa), tombol dot
+   di-reset dari gaya tombol umum, ukuran seragam, aktif
+   pill emas, tidak aktif titik pastel/abu, bisa diklik.
+   Login + ganti password; fokus DESKTOP (Fayhsa: di HP
+   tidak apa-apa), tampilan HP tidak diubah. */
+@media(min-width:861px){
+.auth-v8 .carousel-login-v320{display:flex;flex-direction:column}
+.auth-v8 .carousel-isi-v320{flex:none;width:100%}
+.auth-v8 .carousel-titik-v320{position:static;z-index:auto;display:flex;flex:none;flex-wrap:nowrap;gap:8px;align-items:center;justify-content:flex-start;width:100%;min-height:24px;margin:14px 0 0;padding:2px 0;clear:both}
+.auth-v8 .carousel-titik-v320[hidden]{display:none}
+.auth-v8 .carousel-titik-v320 button.carousel-dot-v334{appearance:none;-webkit-appearance:none;flex:0 0 auto;box-sizing:border-box;width:8px;min-width:8px;height:8px;min-height:8px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(215,230,249,.55);box-shadow:none;font-size:0;line-height:0;cursor:pointer;transition:width .35s ease,background .35s ease}
+.auth-v8 .carousel-titik-v320 button.carousel-dot-v334:hover{background:rgba(215,230,249,.85)}
+.auth-v8 .carousel-titik-v320 button.carousel-dot-v334.aktif{width:24px;min-width:24px;background:var(--gold,#c9a227)}
+.auth-v8 .carousel-titik-v320 button.carousel-dot-v334:focus-visible{outline:2px solid var(--gold,#c9a227);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){
+  .auth-v8 .carousel-titik-v320 button.carousel-dot-v334{transition:none}
+}
+}

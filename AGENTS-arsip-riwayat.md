@@ -10708,3 +10708,26 @@ overflow v3.31/v3.32, desktop + HP terang + gelap, dan
 hak Admin TU/Kepala (AI + Tampilan Login khusus Admin
 TU) tidak berubah; tidak ada fungsi hilang/dobel.
 Test tools/test-v333.mjs. APP_VERSION v3.33.
+
+## Definisi v3.34 — titik carousel login rapi di bawah slide
+
+Fayhsa 24 Des 2026 01:48 WIB mengirim screenshot titik
+carousel login tumpang tindih teks slide (judul berita/
+tanggal), bentuk pill kuning dan lingkaran berantakan di
+atas teks: "titik carousel atau slidenya kok gini deh".
+Indikator carousel login + ganti password diperbaiki
+menjadi satu baris bersih di bawah area slide dalam
+aliran normal (flex column, posisi statis, bukan absolut/
+menimpa teks/gambar/gradasi), tombol dot di-reset dari
+gaya tombol umum (appearance/padding/min-height/font
+nol), ukuran seragam 8px, aktif pill emas 24px, tidak
+aktif titik pastel/abu, jarak rata 8px, bisa diklik
+pindah slide dengan aria-label + aria-current. Tinggi
+area carousel v3.32 tetap menyesuaikan slide aktif tanpa
+lompat dan diukur ulang sesudah font termuat supaya teks
+yang membesar tidak tertimpa dot. Fokus desktop (di HP sudah
+benar kata Fayhsa, tampilan HP tidak diubah), terang +
+gelap, prefers-reduced-motion tanpa transisi dot. Sapuan
+indikator carousel lain: hanya carousel login ini yang
+memakai dot indikator. Test tools/test-v334.mjs.
+APP_VERSION v3.34.

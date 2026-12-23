@@ -25,7 +25,7 @@ console.log('== Sintaks + versi + definisi ==');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' }); cek('node --check app.js', true); }
 catch { cek('node --check app.js', false); }
 cek('APP_VERSION v3.08 satu sumber',
-  app.includes("const APP_VERSION = 'v3.33';")
+  app.includes("const APP_VERSION = 'v3.34';")
   && hitung(app, /const APP_VERSION =/g) === 1);
 cek('definisi v3.08 sesudah v3.07 + aturan hidup',
   arsip.indexOf('## Definisi v3.08') > arsip.indexOf('## Definisi v3.07')
