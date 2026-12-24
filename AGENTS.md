@@ -2141,6 +2141,36 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tanpa nama/logo Monalisa (alamat tautan itu sendiri
   pilihan Fayhsa) dan tanpa Siap Kerja. Rute /login
   existing tidak dihapus.
+- **Landing peta bebas kotak bergradasi + ikon ELBAR
+  (v3.53, Fayhsa 24 Des 2026 11:27-11:28 WIB)**:
+  catatan peta "Angka pada pin: ... Batas wilayah:
+  Badan Informasi Geospasial (BIG), indikatif."
+  dihapus dari tampilan landing (atribusi BIG tetap di
+  berkas GeoJSON); peta GeoJSON landing tanpa
+  kotak/kartu berbingkai, melebar memenuhi lebar
+  bagian halaman, kecamatan gradasi warna navy-emas
+  gaya baru, label + pin angka saklar statistik +
+  ketuk kecamatan tetap. Ikon/logo ELBAR resmi
+  (maskot elang berseragam PASTI BISA, asli dari file
+  kiriman Fayhsa, tidak digambar ulang) tampil di
+  menu + hero landing; berkas public/logo-elbar.webp
+  biner dipasang terpisah ke PC seperti foto pejabat
+  v3.50. Landing tetap tanpa Monalisa/Siap Kerja,
+  menu Login Petugas ke https://monalisa.elbar.my.id/.
+- **Logo ELBAR landing bergradasi (v3.54, Fayhsa
+  24 Des 2026 11:28 WIB: "pake gradasi gitu ya logo
+  elbarnya")**: logo ELBAR resmi di menu + hero
+  landing diberi bingkai/cincin gradasi conic
+  navy-emas gaya baru + cahaya lembut di belakangnya
+  (hero berputar sangat pelan, reduced-motion
+  dihormati); gambar logo aslinya utuh persis, tidak
+  diubah/dipotong/digambar ulang. Menyerap v3.53
+  yang belum push. Berkas biner
+  public/logo-elbar.webp tetap dipasang terpisah ke
+  kedua instance PC sesudah push. Sisanya tidak
+  berubah: peta gradasi tanpa kotak, tanpa catatan
+  peta, menu Login Petugas, bersih Monalisa/Siap
+  Kerja.
 - **Notifikasi + bunyi Mona (v3.41, Fayhsa 24 Des 2026
   02:47 WIB)**: jawaban Mona masuk = badge angka di
   launcher/minibar bila panel tertutup/minimize, balon

@@ -17,7 +17,10 @@
    (Fayhsa 24 Des 2026 10:55 WIB), tanpa nama aplikasi
    internal dan tanpa tombol login di badan halaman.
    v3.52 — tautan menu itu ke alamat aplikasi petugas
-   pilihan Fayhsa (24 Des 2026 11:14 WIB). */
+   pilihan Fayhsa (24 Des 2026 11:14 WIB).
+   v3.54 — logo ELBAR menu + hero berbingkai gradasi
+   navy-emas (Fayhsa 24 Des 2026 11:28 WIB), logo
+   aslinya utuh tidak diubah/digambar ulang. */
 @font-face{font-family:'Plus Jakarta Sans';src:url('fonts/PlusJakartaSans-latin-wght.woff2') format('woff2-variations');font-weight:200 800;font-display:swap}
 :root{
   --navy:#16305c;--navy-deep:#0f2347;--navy-soft:#24457c;
@@ -50,7 +53,27 @@ nav.menu-publik{position:sticky;top:0;z-index:50;
 .menu-dalam{display:flex;align-items:center;gap:14px;min-height:58px}
 .menu-merek{display:flex;align-items:center;gap:10px;color:#fff;
   text-decoration:none;font-weight:800;letter-spacing:.02em;white-space:nowrap}
-.menu-merek img{width:34px;height:34px;object-fit:contain}
+/* v3.54 — bingkai gradasi navy-emas di belakang logo
+   ELBAR asli (menu + hero); gambar logonya sendiri
+   tidak diubah, dipotong, atau digambar ulang. */
+.logo-elbar-gradasi{position:relative;display:inline-flex;align-items:center;
+  justify-content:center;border-radius:50%;flex:none;isolation:isolate}
+.logo-elbar-gradasi::before{content:'';position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(from 210deg,var(--navy-soft),var(--emas-cerah),
+    var(--emas),var(--navy),var(--emas-cerah),var(--navy-soft));
+  box-shadow:0 0 0 1px rgba(231,198,90,.4),0 6px 18px rgba(201,162,39,.4);z-index:-2}
+.logo-elbar-gradasi::after{content:'';position:absolute;inset:3px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,var(--navy-soft),var(--navy-deep) 75%);
+  z-index:-1}
+.logo-elbar-gradasi img{object-fit:contain;display:block;position:relative}
+.logo-elbar-gradasi-menu{width:46px;height:46px;padding:3px}
+.logo-elbar-gradasi-menu img{width:40px;height:40px}
+.logo-elbar-gradasi-hero{width:112px;height:112px;padding:8px;margin-bottom:14px}
+.logo-elbar-gradasi-hero::before{animation:putar-gradasi-elbar 24s linear infinite}
+.logo-elbar-gradasi-hero::after{inset:5px}
+.logo-elbar-hero{width:96px;height:96px;
+  filter:drop-shadow(0 6px 14px rgba(0,0,0,.35))}
+@keyframes putar-gradasi-elbar{to{transform:rotate(360deg)}}
 .menu-merek small{display:block;font-weight:600;font-size:.68rem;color:var(--emas-cerah);letter-spacing:.08em}
 .menu-daftar{display:flex;gap:2px;margin-left:auto;align-items:center}
 .menu-daftar a{color:#eaf0fa;text-decoration:none;font-size:.9rem;font-weight:600;
@@ -81,7 +104,7 @@ header.hero{background:linear-gradient(140deg,var(--navy-deep) 0%,var(--navy) 55
   color:#fff;padding:56px 0 64px;position:relative;overflow:hidden}
 header.hero::after{content:'';position:absolute;right:-120px;top:-120px;width:420px;height:420px;
   border-radius:50%;background:radial-gradient(circle,rgba(231,198,90,.35),transparent 65%)}
-.hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:36px;align-items:center;position:relative;z-index:1}
+.hero-grid{display:grid;grid-template-columns:1fr;gap:28px;position:relative;z-index:1}
 @media(max-width:860px){.hero-grid{grid-template-columns:1fr}}
 .hero .label-atas{color:var(--emas-cerah);font-weight:800;letter-spacing:.14em;font-size:.78rem;text-transform:uppercase}
 .hero h1{font-size:clamp(1.9rem,4.6vw,3rem);line-height:1.15;margin:.35em 0 .4em}
@@ -93,18 +116,17 @@ header.hero::after{content:'';position:absolute;right:-120px;top:-120px;width:42
 .tombol-emas{background:linear-gradient(135deg,var(--emas-cerah),var(--emas));color:var(--navy-deep);
   box-shadow:0 8px 22px rgba(201,162,39,.4)}
 .tombol-garis{border-color:rgba(255,255,255,.55);color:#fff;background:rgba(255,255,255,.06)}
-.peta-kartu{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18);
-  border-radius:22px;padding:18px;backdrop-filter:blur(4px)}
-.peta-kartu h2{font-size:.95rem;margin:0 0 10px;color:var(--emas-cerah);letter-spacing:.04em}
+.peta-bebas{background:none;border:none;border-radius:0;padding:0;width:100%}
+.peta-bebas h2{font-size:.95rem;margin:0 0 10px;color:var(--emas-cerah);letter-spacing:.04em}
 .peta-svg{width:100%;height:auto;display:block}
-.peta-svg .kec{fill:rgba(215,230,249,.16);stroke:rgba(231,198,90,.55);stroke-width:1.4;
+.peta-svg .kec{stroke:rgba(231,198,90,.65);stroke-width:1.4;
   transition:fill .5s}
-.peta-svg .kec.menyala{fill:rgba(231,198,90,.75)}
+.peta-svg .kec.menyala{fill:rgba(231,198,90,.85)!important}
 .peta-svg .kec{cursor:pointer}
-.peta-svg .kec.terpilih{fill:rgba(231,198,90,.9);stroke:#fff;stroke-width:2}
+.peta-svg .kec.terpilih{fill:rgba(231,198,90,.95)!important;stroke:#fff;stroke-width:2}
 .peta-svg text{fill:#eaf0fa;font-size:10.5px;font-weight:700;text-anchor:middle;
   pointer-events:none}
-.peta-kartu .catatan{color:#b9cbe6;font-size:.82rem;margin:10px 0 0}
+.peta-bebas .catatan{color:#b9cbe6;font-size:.82rem;margin:10px 0 0}
 .peta-svg .pin{fill:var(--navy);stroke:var(--emas-cerah);stroke-width:1.6;
   opacity:0;transition:opacity .5s}
 .peta-svg .angka-pin{fill:var(--emas-cerah);font-size:10px;font-weight:800;
@@ -241,6 +263,7 @@ footer b{color:#fff}
 <nav class="menu-publik" aria-label="Menu halaman publik">
   <div class="bungkus menu-dalam">
     <a class="menu-merek" href="#beranda">
+      <span class="logo-elbar-gradasi logo-elbar-gradasi-menu"><img src="logo-elbar.webp" alt="Logo resmi ELBAR — maskot elang berseragam PASTI BISA"></span>
       <span>Bapas Jakarta Barat<small>ELBAR • Elang Barat</small></span>
     </a>
     <button class="tombol-menu" id="tombolMenu" aria-expanded="false" aria-controls="daftarMenu">Menu</button>
@@ -261,6 +284,7 @@ footer b{color:#fff}
 <header class="hero" id="beranda">
   <div class="bungkus hero-grid">
     <div>
+      <span class="logo-elbar-gradasi logo-elbar-gradasi-hero"><img class="logo-elbar-hero" src="logo-elbar.webp" alt="Logo resmi ELBAR — maskot elang berseragam PASTI BISA"></span>
       <div class="label-atas">Balai Pemasyarakatan Kelas I Jakarta Barat</div>
       <h1>Mendampingi klien kembali ke masyarakat, dengan pelayanan yang terbuka.</h1>
       <p>Halaman pelayanan publik Balai Pemasyarakatan Kelas I Jakarta Barat.
@@ -271,12 +295,11 @@ footer b{color:#fff}
         <a class="tombol tombol-garis" href="#hubungi">Hubungi Kami</a>
       </div>
     </div>
-    <div class="peta-kartu" aria-label="Wilayah kerja delapan kecamatan">
+    <div class="peta-bebas" aria-label="Wilayah kerja delapan kecamatan">
       <h2>WILAYAH KERJA — 8 KECAMATAN JAKARTA BARAT</h2>
-      <svg class="peta-svg" id="petaKecamatan" viewBox="0 0 360 250" role="img"
+      <svg class="peta-svg" id="petaKecamatan" viewBox="0 0 720 360" role="img"
         aria-label="Peta batas delapan kecamatan wilayah kerja"></svg>
       <p class="catatan" id="catatanPeta">Ketuk kecamatan untuk melihat namanya.</p>
-      <p class="catatan">Batas wilayah: Badan Informasi Geospasial (BIG), indikatif.</p>
     </div>
   </div>
 </header>
@@ -490,10 +513,6 @@ footer b{color:#fff}
         + sel.jumlah.toLocaleString('id-ID')
         + ' klien Aktif Bimbingan';
     });
-    if (dataPetaPublik.keterangan) {
-      document.getElementById('catatanPeta').textContent =
-        dataPetaPublik.keterangan;
-    }
   }
   function gambarPetaPublik(peta) {
     dataPetaPublik = peta;
@@ -520,7 +539,7 @@ footer b{color:#fff}
       if (t[1] < minY) minY = t[1];
       if (t[1] > maxY) maxY = t[1];
     });
-    var W = 360, H = 250, pad = 8;
+    var W = 720, H = 360, pad = 10;
     var skala = Math.min((W - pad * 2) / (maxX - minX),
       (H - pad * 2) / (maxY - minY));
     var geserX = (W - (maxX - minX) * skala) / 2;
@@ -529,7 +548,27 @@ footer b{color:#fff}
       return [geserX + (t[0] - minX) * skala,
         geserY + (maxY - t[1]) * skala];
     }
-    fitur.forEach(function (f) {
+    var defs = document.createElementNS(NS, 'defs');
+    var gradasiKec = [['#16305c', '#2e5aa8'], ['#1d4076', '#c9a227'],
+      ['#24457c', '#4a7fc9'], ['#2e5aa8', '#e7c65a'],
+      ['#16305c', '#7fa6d9'], ['#1d4076', '#a8c3e8'],
+      ['#24457c', '#c9a227'], ['#0f2347', '#2e5aa8']];
+    gradasiKec.forEach(function (warna, i) {
+      var lg = document.createElementNS(NS, 'linearGradient');
+      lg.setAttribute('id', 'gradKec' + i);
+      lg.setAttribute('x1', '0'); lg.setAttribute('y1', '0');
+      lg.setAttribute('x2', '1'); lg.setAttribute('y2', '1');
+      [0, 1].forEach(function (j) {
+        var stop = document.createElementNS(NS, 'stop');
+        stop.setAttribute('offset', j ? '100%' : '0%');
+        stop.setAttribute('stop-color', warna[j]);
+        stop.setAttribute('stop-opacity', '.82');
+        lg.appendChild(stop);
+      });
+      defs.appendChild(lg);
+    });
+    svgPeta.appendChild(defs);
+    fitur.forEach(function (f, idxKec) {
       var nama = (f.properties && f.properties.nama) || '';
       var g = f.geometry || {};
       var polys = g.type === 'MultiPolygon'
@@ -555,6 +594,7 @@ footer b{color:#fff}
       path.setAttribute('d', d);
       path.setAttribute('class', 'kec');
       path.setAttribute('data-kecamatan', nama);
+      path.style.fill = 'url(#gradKec' + (idxKec % 8) + ')';
       grup.appendChild(path);
       var cx = n ? sx / n : W / 2, cy = n ? sy / n : H / 2;
       nama.split(' ').forEach(function (w, i, kata) {
