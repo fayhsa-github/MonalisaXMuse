@@ -2399,6 +2399,56 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   reduced-motion tetap. Isi/CMS/API/menu Login
   Petugas/bersih Monalisa-Siap Kerja tidak berubah,
   /login Host publik diarahkan v3.56.
+- **Monalisa Mobile tahap 2 server (v3.64, Fayhsa
+  24 Des 2026 21:12 WIB "Oke lengkapi sekarang
+  aplikasinya ya")**: di atas token PK v3.63, endpoint
+  /api/mobile/v1/: detail tugas caseload
+  sendiri (langkah checklist satu sumber Langkah Tugas
+  web + bukti tercatat + aksi berikutnya, antar-PK 404),
+  unggah bukti foto lapangan satu pintu Langkah Tugas
+  (jenis foto existing v2.70, koordinat GPS/EXIF/jujur
+  tidak tercatat, kompresi v2.59, folder terklasifikasi,
+  client_upload_id idempoten antre offline tidak dobel,
+  tugas BARU ikut dimulai DIPROSES, Litmas hanya PK
+  penulis), daftar klien caseload berjalan + cari nama/
+  nomor (tambahan 21:21 WIB: Aktif Bimbingan dulu lalu
+  Belum Aktif/Litmas Saja, Berakhir — Arsip tidak tampil,
+  maks 100, tanpa alamat/NIK/HP, kata cari tidak diaudit),
+  profil klien ringkas caseload + penjamin
+  aktif (tanpa alamat lengkap/NIK, antar-PK 404),
+  persuratan/wajib lapor/H-7 (tambahan 21:22 WIB: sprint
+  di detail tugas + Ambil Nomor Sprint atomik klik ulang
+  nomor sama, Buku Surat Perintah milik sendiri daftar +
+  ambil sendiri persis web — klik ulang jalur umum
+  menerbitkan nomor baru, aplikasi nonaktifkan tombol;
+  wajib lapor turunan geser libur + pengakhiran H-7
+  caseload), Anev/chat/Sidang TPP sampai Layak Sidang
+  (tambahan 21:23 WIB membalik batas web: pool pemeriksa
+  PK Muda+Madya jenjang minimal sederajat tidak memeriksa
+  sendiri, kirim draft PDF/DOC/DOCX gerbang bukti persis
+  web, revisi Perlu Perbaikan ke pemeriksa sama, chat
+  penulis-pemeriksa permanen read-only sesudah
+  Layak/sidang, PK ketiga 404; jadwal + daftar Sidang
+  TPP hanya Litmas Layak caseload, jenis/asal otomatis,
+  dobel/tertutup ditolak), finalisasi Litmas (tambahan
+  21:24 WIB: upload laporan final Srikandi sesudah
+  peserta diputuskan -> tugas Selesai turunan, update
+  nomor registrasi Litmas ber-tahun sesudah final,
+  format/bentrok persis web), catat laporan wajib lapor
+  dari HP (tambahan 21:25 WIB: klien Aktif Bimbingan
+  caseload, jadwal Hadir tertaut turunan + catatan
+  bimbingan pola web, dobel bulan/tanggal memperbarui
+  baris hasil bukan dobel, foto opsional bukti
+  pelaksanaan, jadwal berikut turunan geser libur,
+  sudah_dicatat di daftar wajib lapor). Klaim/putusan
+  Anev, keputusan Sidang TPP, registrasi/admin tetap
+  manusia/web. Mona
+  mobile satu mesin handler web (hak akses caseload,
+  AI lokal antrean sama, anti-karangan, isi chat tidak
+  disimpan, tabel dinormalkan, rate + batas panjang).
+  Audit eksplisit tanpa token/isi chat/koordinat/
+  catatan; Host publik tetap 404. Android dulu, PK
+  dulu, tanpa Cloudflare Access tetap.
 - **Monalisa Mobile fondasi tahap 1 (v3.63, Fayhsa
   24 Des 2026 20:36 WIB "Oke mulain aja")**: project
   terpisah React Native + Expo (iOS+Android, tanpa
