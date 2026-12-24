@@ -11184,3 +11184,86 @@ rentang baru. Hak akses data existing (PK caseload
 sendiri), tabel manis existing, Mona tetap AI lokal.
 Test tools/test-v347.mjs (kasus persis Fayhsa + sapuan
 frasa + sandbox dua PK). APP_VERSION v3.47.
+
+## Definisi v3.48 — CMS landing page publik + API publik + menu publik
+
+Fayhsa 24 Des 2026 09:32 WIB: isi landing page diatur di
+user Admin (berita, pejabat foto+nama, kegiatan Bimker
+dan lain-lain yang bukan data klien, "kayak cms lah"),
+Hubungi Kami (lokasi kantor, nomor layanan, media sosial,
+dan lainnya), halaman lebih kaya informasi dan menarik,
+html sekaligus API-nya; 09:33 WIB: kalau landing page
+terlalu panjang buatkan menu. Preview gabungan landing
+ELBAR lama + fitur publik (Space
+preview-landing-page-publik-bapas-jakarta-barat) jadi arah
+tampilannya; kode akses pantau Litmas lewat WhatsApp
+penjamin tetap paket tersendiri belum dibangun.
+
+CMS submenu keenam Landing Page di Admin API (ikon globe
++ judul saja v3.43, desktop + HP sama, kartu satu kolom
+admin-kartu): kelola hanya ADMIN_TU ditegakkan server,
+Kepala hanya ringkasan status (berita/pejabat aktif +
+pengunjung) seperti pola Admin API existing, peran lain
+403. Berita/kegiatan: judul maks 180, isi ringkas maks
+2000, kategori Kegiatan Bimker/Kegiatan Bimkemas/
+Pengumuman/Berita, tanggal tidak masa depan (kosong =
+hari ini), tautan opsional http/https utuh saja, foto
+unggahan JPG/PNG/WebP maks 5 MB magic bytes + dikecilkan
+lokal maks 1280px JPEG data/landing-foto/ (tanpa sharp
+berkas asli), aktif/nonaktif, naik/turun urut, ubah,
+hapus (foto ikut terhapus). Pejabat: nama maks 120,
+jabatan maks 160, foto maks 720px, urut/aktif/ubah/hapus
+sama. Hubungi Kami: alamat, telepon layanan, WhatsApp
+layanan, pos-el (format divalidasi), jam layanan, tautan
+peta, Instagram/Facebook/YouTube/TikTok/X — semua tautan
+http/https atau kosong, javascript:/data:/relatif
+ditolak; bawaan alamat/telepon/pos-el/jam dari config
+instansi, WhatsApp + media sosial kosong sampai Admin TU
+mengisi. Sambutan judul maks 180 + isi maks 2000 bawaan
+profil singkat instansi. Saklar statistik agregat
+bawaan MATI. Penyimpanan tabel landing_berita,
+landing_pejabat, landing_kunjungan + pengaturan
+landing_kontak/landing_sambutan/landing_statistik_tampil
+(bukan data klien); audit/aktivitas id saja tanpa
+judul/nama/isi. Validasi murni lib/landing-v348.js.
+
+API publik GET /api/publik/landing tanpa login, cache
+publik 60 detik: instansi + 8 kecamatan, sambutan,
+kontak, berita aktif maks 24, pejabat aktif maks 30,
+slide Instagram aktif v3.22, berita pemasyarakatan
+tersaring v3.20 maks 8, kunjungan agregat, pantau_litmas
+tersedia:false + keterangan segera hadir jujur.
+Statistik agregat hanya bila saklar Admin TU menyala
+(bawaan mati karena definisi angka Monalisa belum
+disamakan laporan WA resmi; jangan tampil sebagai resmi
+sebelum itu) dan itu pun total Aktif Bimbingan + Litmas
+selesai tahun berjalan definisi sama /api/publik/statistik
+v2.27, tanpa nama/data pribadi. Foto publik
+/api/publik/landing/<berita|pejabat>/<id>/foto hanya
+yang aktif; Admin TU melihat semua lewat
+/api/admin-landing/.../foto.
+
+Halaman publik GET /landing menyajikan public/landing.html
+dari Monalisa sendiri + menghitung satu kunjungan
+agregat hari itu (landing_kunjungan per hari saja, tanpa
+IP/identitas/pelacak pihak ketiga; aplikasi internal
+tidak terhitung). Model menu pilihan: satu halaman
+ber-menu tempel (sticky) Beranda/Profil/Layanan/Berita &
+Kegiatan/Pejabat/Statistik/Hubungi Kami/Login Monalisa
+menggulir halus ke bagiannya, bagian aktif ditandai
+IntersectionObserver, HP tombol Menu membuka daftar —
+ringan dan tidak membingungkan keluarga dibanding bagian
+bergantian yang menyembunyikan isi. Tema navy-emas gaya
+baru v3.23, font Plus Jakarta Sans lokal, peta SVG
+8 kecamatan menyala bergantian, garis alur Litmas
+menggambar saat digulir, enam kartu layanan tilt 3D
+ringan mengikuti kursor desktop, carousel berita CMS +
+slide Instagram + berita pemasyarakatan berhenti saat
+disentuh/fokus, saringan kategori berita, pejabat CMS
+(foto atau inisial), statistik pengunjung angka berjalan
++ agregat bila dinyalakan, Hubungi Kami lengkap +
+tombol peta/WhatsApp/media sosial, pantau Litmas segera
+hadir tanpa isian kode palsu, gelap/terang per perangkat,
+prefers-reduced-motion dihormati, HP tanpa overflow,
+render textContent. Tombol Login Monalisa ke / existing.
+Test tools/test-v348.mjs. APP_VERSION v3.48.
