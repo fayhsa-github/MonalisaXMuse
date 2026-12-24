@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.50';
+const APP_VERSION = 'v3.51';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -18536,7 +18536,7 @@ async function kirimMonaV319(cepat, labelCepat, opsiUlang) {
   // v3.42 — penenang cek data hanya untuk pertanyaan data;
   // sapaan/obrolan ringan dijawab langsung tanpa penenang.
   const pertanyaanDataMona = cepat
-    || /(klien|litmas|wajib lapor|wajlap|tenggat|deadline|berakhir|pengakhiran|cek|data|jadwal|tugas|status|siapa|kapan|berapa|caseload|sidang|program|kedudukan|layanan|libur|cuti bersama|tanggal merah|penjamin|alamat)/i.test(pesan);
+    || /(klien|litmas|wajib lapor|wajlap|tenggat|deadline|berakhir|pengakhiran|cek|data|identitas|profil|jadwal|tugas|status|siapa|kapan|berapa|caseload|sidang|program|kedudukan|layanan|libur|cuti bersama|tanggal merah|penjamin|alamat)/i.test(pesan);
   if (!cepat && pertanyaanDataMona) {
     timer.push(setTimeout(() => {
       const kalimat = MONA_PENENANG_V319[MONA_V319.penenangKe % MONA_PENENANG_V319.length];
