@@ -2088,6 +2088,48 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tidak ditimpa/dihidupkan lagi). Landing tetap khusus
   pelayanan publik tanpa Monalisa, tanpa Siap Kerja,
   tanpa login.
+- **Menu Login Petugas landing + Mona identitas/nama
+  pendek/nama mirip (v3.51, Fayhsa 24 Des 2026 10:55 WIB
+  butir menu "Login Petugas" di ujung menu oke; laporan
+  10:51 WIB "coba kasi tau aku identitas yasin hambali"
+  dan "rafa putra" saja dijawab mengambang; nama hampir
+  mirip dideteksi di data caseload user)**: landing
+  publik elbar.my.id tetap khusus pelayanan publik tanpa
+  nama/logo Monalisa dan tanpa Siap Kerja, satu-satunya
+  pengecualian butir menu **Login Petugas** di ujung menu
+  navigasi publik (desktop + menu HP) menaut /login
+  existing — tidak ada tombol login di badan halaman/
+  hero. Mona: frasa identitas/profil/data klien/info +
+  nama orang = klien-spesifik bernama lingkup existing
+  (nama, kategori, PK, status, wajib lapor, berakhir,
+  layanan; tanpa NIK/alamat/nomor di luar lingkup itu,
+  penjamin tetap lingkup penjamin v3.46); pesan nama
+  pendek polos 2-4 kata inti (bin/binti boleh) dicoba
+  klien-spesifik dalam hak akses, sapaan/panduan/layanan/
+  sanjungan tidak ditelan. Nama hampir mirip dideteksi
+  hanya di caseload/hak akses penanya persis menu:
+  ejaan beda satu huruf/sisipan ("putera" -> "putra"),
+  nama sebagian/depan saja, nama tengah hilang, urutan
+  kata bebas, bin/binti tidak disebut; ambang ketat
+  (kata minimal 4 huruf, jarak edit maks 1, kata mirip
+  wajib jangkar persis/awalan kecuali pencarian satu
+  kata panjang, skor mirip di bawah persis/awalan).
+  Satu yang mirip dijawab kliennya + catatan jujur ejaan
+  beda dan nama mirip yang ditemukan; beberapa yang
+  mirip = pilihan nama + nomor registrasi + pembeda
+  wajar (mengoreksi v3.44 khusus ambigu nama mirip);
+  tidak ketemu jujur + saran ejaan/nama lengkap. Nama
+  mirip caseload PK lain tidak pernah tampil/bocor.
+  Sapaan gender + aku-kamu, konteks lanjutan, penenang
+  data tetap. Jawaban pengalihan obrolan bebas nyambung
+  konteks terakhir (koreksi Fayhsa 24 Des 2026 10:57
+  WIB kalimat lama kaku tidak mengikuti percakapan):
+  template lama dihapus semua jalur, topik/nama yang
+  baru dibahas disebut, alur dilanjutkan sebentar
+  aku-kamu akrab natural, nama penanya tidak diulang,
+  tanpa klaim sombong/kaku, baru diarahkan halus balik
+  ke data/menu; lanjutan ambigu sesudah klien tertentu
+  ("terus gimana?") ditafsirkan ke klien itu dulu.
 - **Notifikasi + bunyi Mona (v3.41, Fayhsa 24 Des 2026
   02:47 WIB)**: jawaban Mona masuk = badge angka di
   launcher/minibar bila panel tertutup/minimize, balon

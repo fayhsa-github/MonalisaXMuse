@@ -12,7 +12,10 @@
    font lokal Plus Jakarta Sans, SVG + animasi + 3D ringan,
    cepat di HP, hormati prefers-reduced-motion. Isi dari
    API publik /api/publik/landing (CMS Admin TU), dirender
-   textContent — tidak ada data klien di halaman ini. */
+   textContent — tidak ada data klien di halaman ini.
+   v3.51 — butir menu "Login Petugas" di ujung menu saja
+   (Fayhsa 24 Des 2026 10:55 WIB), tanpa nama aplikasi
+   internal dan tanpa tombol login di badan halaman. */
 @font-face{font-family:'Plus Jakarta Sans';src:url('fonts/PlusJakartaSans-latin-wght.woff2') format('woff2-variations');font-weight:200 800;font-display:swap}
 :root{
   --navy:#16305c;--navy-deep:#0f2347;--navy-soft:#24457c;
@@ -52,6 +55,9 @@ nav.menu-publik{position:sticky;top:0;z-index:50;
   padding:8px 11px;border-radius:999px;white-space:nowrap;transition:background .2s,color .2s}
 .menu-daftar a:hover{background:rgba(255,255,255,.12)}
 .menu-daftar a.aktif{background:var(--emas);color:var(--navy-deep)}
+.menu-daftar a.menu-login{background:linear-gradient(135deg,var(--emas-cerah),var(--emas));
+  color:var(--navy-deep);font-weight:800;margin-left:6px}
+.menu-daftar a.menu-login:hover{background:var(--emas-cerah)}
 .menu-tema{background:transparent;border:1px solid rgba(255,255,255,.4);color:#fff;
   border-radius:999px;padding:7px 12px;cursor:pointer;font:inherit;font-size:.85rem}
 .tombol-menu{display:none;margin-left:auto;background:transparent;
@@ -66,6 +72,7 @@ nav.menu-publik{position:sticky;top:0;z-index:50;
     box-shadow:0 18px 30px rgba(15,35,71,.35)}
   .menu-daftar.buka{display:flex}
   .menu-daftar a{padding:12px 14px;font-size:1rem}
+  .menu-daftar a.menu-login{margin:6px 0 0;text-align:center}
 }
 /* Hero */
 header.hero{background:linear-gradient(140deg,var(--navy-deep) 0%,var(--navy) 55%,var(--navy-soft) 100%);
@@ -242,6 +249,7 @@ footer b{color:#fff}
       <a href="#statistik" data-menu="statistik">Statistik</a>
       <a href="#hubungi" data-menu="hubungi">Hubungi Kami</a>
       <button class="menu-tema" id="tombolTema" type="button" aria-label="Ganti tema gelap/terang">Tema</button>
+      <a class="menu-login" href="/login">Login Petugas</a>
     </div>
   </div>
 </nav>
