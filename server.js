@@ -110,6 +110,10 @@ const landingV349 = require('./lib/landing-v349');
 // foto pejabat seed dari file landing kiriman Fayhsa
 // (berkas biner dipasang terpisah di PC, tidak ikut push).
 const landingV350 = require('./lib/landing-v350');
+// v3.55 — foto enam kegiatan Bimker seed v3.49 dari file
+// landing kiriman Fayhsa (berkas biner dipasang terpisah
+// di PC, tidak ikut push; gradasi kotaknya di landing).
+const landingV355 = require('./lib/landing-v355');
 // v2.25 — nomor HP paste WhatsApp dll disimpan kanonis
 // 62xxxxxxxxxx (satu helper normalisasiNoTelp lib/fonnte.js,
 // cermin persis di public/app.js). Nomor yang tidak valid
@@ -10194,6 +10198,11 @@ function pastikanTabelLandingV348() {
   // sudah dipasang terpisah di data/landing-foto/seed-v350/.
   try { seedFotoPejabatLandingV350(); }
   catch (e) { console.log('Seed foto pejabat v3.50 dilewati:', e.message); }
+  // v3.55 — foto kegiatan Bimker seed dihubungkan bila
+  // berkasnya sudah dipasang terpisah di
+  // data/landing-foto/seed-v355/.
+  try { seedFotoBeritaLandingV355(); }
+  catch (e) { console.log('Seed foto berita v3.55 dilewati:', e.message); }
 }
 // v3.49 — seed awal CMS landing dari siapkerjabapas.id
 // (dikunci Fayhsa 24 Des 2026: pejabat nama+jabatan saja
@@ -10296,6 +10305,55 @@ function seedFotoPejabatLandingV350() {
     db.prepare(`UPDATE landing_pejabat
       SET foto_ext = ?, diubah_pada = datetime('now','localtime')
       WHERE id = ?`).run(ext, pejabat.id);
+    tandai();
+  }
+}
+// v3.55 — seed foto enam kegiatan Bimker sekali +
+// idempoten per berita (Fayhsa 24 Des 2026 11:34 WIB:
+// "ini pakein foto dengan gradasi ya di kotaknya").
+// Pola persis seed foto pejabat v3.50: berkas biner
+// dipasang terpisah ke data/landing-foto/seed-v355/ di
+// PC, seed menghubungkan ke berita seed berjudul persis
+// yang belum berfoto. Penanda per berita (pengaturan
+// landing_foto_v355_*) hanya terpasang sesudah foto
+// terhubung ATAU beritanya sudah berfoto unggahan Admin
+// TU — berkas belum dipasang tidak mengunci seed, dan
+// foto yang diganti/dihapus Admin TU tidak pernah
+// ditimpa/dihidupkan lagi.
+function seedFotoBeritaLandingV355() {
+  const folderSeed = path.join(folderFotoLandingV348(), 'seed-v355');
+  const mimeDariExt = { jpg: 'image/jpeg', png: 'image/png',
+    webp: 'image/webp' };
+  for (const f of landingV355.FOTO_BERITA_SEED_V355) {
+    const kunci = 'landing_foto_v355_'
+      + f.berkas.replace(/\.[a-z]+$/, '');
+    const penanda = db.prepare(
+      'SELECT nilai FROM pengaturan WHERE kunci = ?').get(kunci);
+    if (penanda) continue;
+    const berita = db.prepare(
+      'SELECT id, foto_ext FROM landing_berita WHERE judul = ?')
+      .get(f.judul);
+    if (!berita) continue;
+    const tandai = () => db.prepare(`INSERT INTO pengaturan
+      (kunci, nilai, diubah_pada)
+      VALUES (?, '1', datetime('now','localtime'))
+      ON CONFLICT(kunci) DO NOTHING`).run(kunci);
+    if (berita.foto_ext) { tandai(); continue; }
+    const ext = f.berkas.split('.').pop();
+    if (!mimeDariExt[ext]) continue;
+    const sumber = path.join(folderSeed, f.berkas);
+    if (!fs.existsSync(sumber)) continue;
+    const isi = fs.readFileSync(sumber);
+    if (isi.length > 5 * 1024 * 1024
+      || !gambarBufferSahV293({ buffer: isi, mimetype: mimeDariExt[ext] })) {
+      continue;
+    }
+    const tujuan = berkasFotoLandingV348('berita', berita.id, ext);
+    if (!tujuan) continue;
+    fs.writeFileSync(tujuan, isi);
+    db.prepare(`UPDATE landing_berita
+      SET foto_ext = ?, diubah_pada = datetime('now','localtime')
+      WHERE id = ?`).run(ext, berita.id);
     tandai();
   }
 }
