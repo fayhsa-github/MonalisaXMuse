@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bapas Kelas I Jakarta Barat — ELBAR</title>
-<meta name="description" content="Halaman publik Balai Pemasyarakatan Kelas I Jakarta Barat: profil, layanan, berita dan kegiatan, pejabat, statistik pengunjung, dan hubungi kami.">
+<meta name="description" content="Halaman pelayanan publik Balai Pemasyarakatan Kelas I Jakarta Barat: profil, unit kerja, layanan, pelatihan dan kegiatan, mitra, statistik, dan hubungi kami.">
 <style>
 /* v3.48 — halaman publik landing page Bapas (Fayhsa 24 Des
    2026: kaya informasi, menarik, menu jelas jangan guliran
@@ -51,7 +51,20 @@
    berlogo gradasi besar + chip emas, bento satu
    kolom beraksen gradasi tidak datar, marquee +
    wordmark footer menonjol, kartu pejabat pertama
-   navy juga di HP. */
+   navy juga di HP.
+   v3.60 — bagian Pejabat model Unit Kerja
+   desain versi ELBAR (Fayhsa
+   24 Des 2026 16:47 WIB): berjenjang Kepala Bapas
+   menonjol, Kepala Seksi + Kepala Sub Bagian, lalu
+   Kepala Subseksi + Kepala Urusan; semua 13 pejabat
+   berfoto, hanya nama + jabatan + foto.
+   v3.61 — model desain situs resmi Bapas, objek
+   pelayanan publik saja (Fayhsa 24 Des 2026
+   16:54-16:58 WIB): menu Beranda/Profil/Unit Kerja/
+   Layanan/Pelatihan & Kegiatan/Mitra/Statistik/
+   Hubungi Kami, pengumuman menonjol, statistik
+   keberhasilan + sektor agregat, mitra CMS. Nama
+   program sumbernya tidak dibawa. */
 @font-face{font-family:'Plus Jakarta Sans';src:url('fonts/PlusJakartaSans-latin-wght.woff2') format('woff2-variations');font-weight:200 800;font-display:swap}
 :root{
   /* Palet logo Elang Barat (v3.57, sampel logo asli):
@@ -590,6 +603,72 @@ header.hero .hero-cahaya{position:absolute;inset:0;pointer-events:none;z-index:0
   .bungkus{padding:0 22px}
   header.hero{padding:54px 0 62px}
 }
+
+/* v3.61 objek pelayanan publik model desain
+   situs resmi Bapas versi ELBAR: pengumuman, mitra,
+   keberhasilan + sektor. Palet logo, responsive. */
+.menu-daftar a{font-size:.84rem;padding:9px 8px}
+@media(max-width:1120px){
+  .menu-merek small{display:none}
+  .menu-daftar a{font-size:.8rem;padding:9px 6px}
+}
+.pengumuman-elbar{margin-top:34px;border-radius:24px;color:#fff;
+  padding:28px;position:relative;overflow:hidden;
+  background:linear-gradient(125deg,var(--elbar-navy-deep),
+    var(--elbar-navy) 55%,var(--elbar-merah-tua) 135%);
+  box-shadow:var(--bayang)}
+.pengumuman-elbar::after{content:'';position:absolute;inset:0;
+  background:radial-gradient(circle at 88% 12%,
+    rgba(232,184,96,.4),transparent 42%);pointer-events:none}
+.pengumuman-elbar>*{position:relative;z-index:1}
+.pengumuman-elbar .lencana-pengumuman{display:inline-block;
+  background:linear-gradient(135deg,var(--elbar-emas-cerah),
+    var(--elbar-emas));color:var(--elbar-navy-deep);
+  font-weight:800;border-radius:999px;padding:5px 14px;
+  font-size:.8rem;letter-spacing:.06em;text-transform:uppercase}
+.pengumuman-elbar h2{margin:14px 0 6px;
+  font-size:clamp(1.5rem,3.4vw,2.2rem);line-height:1.2}
+.pengumuman-elbar p{margin:0;max-width:70ch;color:#dbe7f6}
+.pengumuman-elbar .tombol{margin-top:18px}
+.grid-mitra{display:grid;gap:16px;
+  grid-template-columns:repeat(3,minmax(0,1fr))}
+.kartu-mitra{background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--radius);padding:20px;box-shadow:var(--bayang);
+  border-top:4px solid transparent;
+  background:linear-gradient(var(--surface),var(--surface)) padding-box,
+    linear-gradient(90deg,var(--elbar-navy),var(--elbar-emas),
+      var(--elbar-merah)) border-box}
+.kartu-mitra h3{margin:0 0 6px;color:var(--navy)}
+html[data-tema="gelap"] .kartu-mitra h3{color:var(--ink)}
+.kartu-mitra p{margin:0;color:var(--muted)}
+.kartu-mitra a{display:inline-block;margin-top:10px;font-weight:700}
+.grid-keberhasilan{display:grid;gap:16px;
+  grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:18px}
+.sektor-wadah{background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--radius);padding:22px;box-shadow:var(--bayang)}
+.sektor-wadah h3{margin:0 0 4px;color:var(--navy)}
+html[data-tema="gelap"] .sektor-wadah h3{color:var(--ink)}
+.sektor-catatan{margin:0 0 16px;color:var(--muted);font-size:.92rem}
+.baris-sektor{display:grid;grid-template-columns:minmax(0,1fr) auto;
+  gap:4px 14px;align-items:center;margin:10px 0}
+.baris-sektor .nama-sektor{font-weight:600;font-size:.94rem;
+  overflow-wrap:anywhere}
+.baris-sektor .jumlah-sektor{font-weight:800;color:var(--navy)}
+html[data-tema="gelap"] .baris-sektor .jumlah-sektor{color:var(--elbar-emas-cerah)}
+.jalur-sektor{grid-column:1/-1;height:12px;border-radius:999px;
+  background:var(--pastel);overflow:hidden}
+.isi-sektor{height:100%;border-radius:999px;min-width:6px;
+  background:linear-gradient(90deg,var(--elbar-navy),
+    var(--elbar-biru) 55%,var(--elbar-emas));
+  transition:width 1s ease}
+@media(max-width:900px){
+  .grid-mitra{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:640px){
+  .pengumuman-elbar{padding:22px 18px;margin-top:24px}
+  .grid-mitra,.grid-keberhasilan{grid-template-columns:minmax(0,1fr)}
+  .sektor-wadah{padding:18px 14px}
+}
 @media(prefers-reduced-motion:reduce){
   .marquee-jalur{animation:none;width:auto;flex-wrap:wrap}
   .marquee-grup{flex-wrap:wrap}
@@ -709,6 +788,119 @@ html[data-tema="gelap"] .kontak-baris a{color:var(--muted)}
     color:var(--elbar-navy-deep)}
 }
 
+
+/* ===== v3.60 Pejabat model Unit Kerja =====
+   Berjenjang seperti halaman Unit Kerja: Kepala
+   Bapas menonjol di atas, baris Kepala Seksi +
+   Kepala Sub Bagian, lalu Kepala Subseksi + Kepala
+   Urusan; desain palet logo Elang Barat + gradasi +
+   spotlight rasa v3.57-v3.59. Jenjang diturunkan
+   dari jabatan CMS (cermin lib/landing-v360.js). */
+.jenjang-pejabat{position:relative;margin-top:8px}
+.jenjang-pejabat + .jenjang-pejabat{margin-top:34px}
+.jenjang-pejabat + .jenjang-pejabat::before{content:'';
+  position:absolute;left:50%;top:-34px;width:3px;height:34px;
+  transform:translateX(-50%);border-radius:3px;
+  background:linear-gradient(180deg,var(--elbar-emas),
+    var(--elbar-merah))}
+.label-jenjang{display:flex;align-items:center;gap:16px;
+  justify-content:center;text-align:center;margin:0 0 20px;
+  font-size:.82rem;font-weight:800;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--elbar-navy)}
+html[data-tema="gelap"] .label-jenjang{color:var(--elbar-emas-cerah)}
+.label-jenjang::before,.label-jenjang::after{content:'';
+  height:2px;flex:1 1 40px;max-width:180px;border-radius:2px;
+  background:linear-gradient(90deg,transparent,var(--elbar-emas))}
+.label-jenjang::after{
+  background:linear-gradient(90deg,var(--elbar-emas),transparent)}
+.baris-jenjang{display:grid;gap:18px;justify-content:center}
+.baris-jenjang-1{grid-template-columns:minmax(0,640px)}
+.baris-jenjang-2{grid-template-columns:repeat(3,minmax(0,1fr))}
+.baris-jenjang-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* Netralkan aturan kartu-pertama lama v3.57/v3.59:
+   yang menonjol kini jenjang Kepala Bapas, bukan
+   kartu pertama tiap baris. */
+.jenjang-pejabat .kartu-pejabat:first-child{grid-column:auto;
+  background:var(--surface);color:inherit}
+.jenjang-pejabat .kartu-pejabat:first-child p{color:var(--muted);
+  font-weight:400}
+.jenjang-pejabat .kartu-pejabat{padding:24px 18px 20px}
+.jenjang-pejabat .kartu-pejabat .foto{width:min(168px,72%);
+  height:auto;aspect-ratio:3/4;border-radius:18px;
+  object-fit:cover;object-position:top center;
+  border:3px solid var(--pastel-2);
+  outline:2px solid var(--elbar-emas);outline-offset:2px;
+  box-shadow:0 12px 26px rgba(0,26,54,.22)}
+.jenjang-pejabat .kartu-pejabat div.foto{width:min(168px,72%);
+  margin-left:auto;margin-right:auto}
+.jenjang-pejabat .kartu-pejabat h3{font-size:1rem;line-height:1.35}
+.jenjang-pejabat .kartu-pejabat p{font-size:.88rem;line-height:1.45}
+.jenjang-pejabat .kartu-pejabat.kartu-spotlight{background:
+  radial-gradient(280px circle at var(--sx) var(--sy),
+    rgba(232,184,96,.24),transparent 65%),
+  linear-gradient(165deg,var(--surface),var(--surface-2))}
+/* Jenjang 1: Kepala Bapas menonjol navy gradasi */
+.jenjang-1 .kartu-pejabat{display:flex;gap:26px;align-items:center;
+  text-align:left;padding:28px 30px;color:#fff;
+  background:radial-gradient(340px circle at var(--sx,85%) var(--sy,0%),
+      rgba(246,207,125,.34),transparent 62%),
+    linear-gradient(150deg,var(--elbar-navy-deep),
+      var(--elbar-navy) 62%,var(--elbar-navy-soft));
+  border:1.5px solid rgba(246,207,125,.55);
+  box-shadow:0 22px 46px rgba(0,26,54,.34)}
+.jenjang-1 .kartu-pejabat .foto{width:190px;flex:none;margin:0}
+.jenjang-1 .kartu-pejabat div.foto{margin:0}
+.jenjang-1 .kartu-pejabat h3{font-size:clamp(1.2rem,2.6vw,1.55rem);
+  line-height:1.3}
+.jenjang-1 .kartu-pejabat p{color:var(--elbar-emas-cerah);
+  font-weight:800;font-size:1rem}
+.jenjang-1 .lencana-jenjang{display:inline-block;margin-bottom:10px;
+  padding:5px 14px;border-radius:999px;font-size:.76rem;
+  font-weight:800;letter-spacing:.1em;text-transform:uppercase;
+  background:linear-gradient(120deg,var(--elbar-emas-cerah),
+    var(--elbar-emas));color:var(--elbar-navy-deep)}
+/* Jenjang 2 sedikit lebih besar dari jenjang 3 */
+.jenjang-2 .kartu-pejabat .foto{width:min(188px,76%)}
+.jenjang-2 .kartu-pejabat h3{font-size:1.05rem}
+@media(hover:none),(pointer:coarse){
+  .jenjang-pejabat .kartu-pejabat.kartu-spotlight{
+    background:radial-gradient(240px circle at 100% 0%,
+        rgba(232,184,96,.28),transparent 62%),
+      linear-gradient(165deg,var(--surface),var(--surface-2))}
+  .jenjang-1 .kartu-pejabat{background:
+    radial-gradient(320px circle at 100% 0%,
+      rgba(246,207,125,.36),transparent 62%),
+    linear-gradient(150deg,var(--elbar-navy-deep),
+      var(--elbar-navy) 62%,var(--elbar-navy-soft))}
+}
+/* Responsive jenjang pejabat */
+@media(max-width:900px){
+  .baris-jenjang-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .baris-jenjang-3{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:640px){
+  .jenjang-pejabat + .jenjang-pejabat{margin-top:28px}
+  .jenjang-pejabat + .jenjang-pejabat::before{top:-28px;height:28px}
+  .label-jenjang{font-size:.74rem;gap:10px}
+  .baris-jenjang{gap:14px}
+  .baris-jenjang-1{grid-template-columns:minmax(0,1fr)}
+  .jenjang-1 .kartu-pejabat{flex-direction:column;text-align:center;
+    padding:26px 20px 22px;gap:16px}
+  .jenjang-1 .kartu-pejabat .foto{width:min(200px,68%)}
+  .jenjang-1 .kartu-pejabat div.foto{margin-left:auto;margin-right:auto}
+  .baris-jenjang-2{grid-template-columns:minmax(0,1fr)}
+  .baris-jenjang-3{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .jenjang-pejabat .kartu-pejabat{padding:18px 12px 16px}
+  .jenjang-pejabat .kartu-pejabat .foto{width:min(150px,86%)}
+  .jenjang-2 .kartu-pejabat .foto{width:min(180px,72%)}
+  .jenjang-pejabat .kartu-pejabat h3{font-size:.94rem}
+  .jenjang-pejabat .kartu-pejabat p{font-size:.82rem}
+}
+@media(max-width:380px){
+  .baris-jenjang-3{grid-template-columns:minmax(0,1fr)}
+  .jenjang-pejabat .kartu-pejabat .foto{width:min(168px,72%)}
+}
+
 @media(prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   *,*::before,*::after{transition:none!important;animation:none!important}
@@ -733,9 +925,10 @@ html[data-tema="gelap"] .kontak-baris a{color:var(--muted)}
     <div class="menu-daftar" id="daftarMenu">
       <a href="#beranda" data-menu="beranda">Beranda</a>
       <a href="#profil" data-menu="profil">Profil</a>
+      <a href="#pejabat" data-menu="pejabat">Unit Kerja</a>
       <a href="#layanan" data-menu="layanan">Layanan</a>
-      <a href="#berita" data-menu="berita">Berita &amp; Kegiatan</a>
-      <a href="#pejabat" data-menu="pejabat">Pejabat</a>
+      <a href="#pelatihan" data-menu="pelatihan">Pelatihan &amp; Kegiatan</a>
+      <a href="#mitra" data-menu="mitra">Mitra</a>
       <a href="#statistik" data-menu="statistik">Statistik</a>
       <a href="#hubungi" data-menu="hubungi">Hubungi Kami</a>
       <button class="menu-tema" id="tombolTema" type="button" aria-label="Ganti tema gelap/terang">Tema</button>
@@ -778,6 +971,12 @@ html[data-tema="gelap"] .kontak-baris a{color:var(--muted)}
 </div>
 
 <main class="bungkus">
+  <section class="pengumuman-elbar reveal" id="pengumuman" hidden>
+    <span class="lencana-pengumuman">Pengumuman</span>
+    <h2 id="pengumumanJudul"></h2>
+    <p id="pengumumanIsi"></p>
+    <span id="pengumumanTombol"></span>
+  </section>
   <section class="bagian reveal" id="profil">
     <p class="kicker">Mengenal Kami</p>
     <h2 class="judul-bagian">Profil</h2>
@@ -818,6 +1017,13 @@ html[data-tema="gelap"] .kontak-baris a{color:var(--muted)}
     </div>
   </section>
 
+<section class="bagian reveal" id="pejabat">
+    <p class="kicker">Unit Kerja</p>
+    <h2 class="judul-bagian">Unit Kerja &amp; Pejabat</h2>
+    <p class="pengantar">Pimpinan dan pejabat struktural Bapas Kelas I Jakarta Barat.</p>
+    <div class="wadah-pejabat" id="gridPejabat"></div>
+  </section>
+
   <section class="bagian reveal" id="layanan">
     <p class="kicker">Pelayanan Publik</p>
     <h2 class="judul-bagian">Layanan</h2>
@@ -826,28 +1032,35 @@ html[data-tema="gelap"] .kontak-baris a{color:var(--muted)}
     <div class="grid-layanan" id="gridLayanan"></div>
   </section>
 
-  <section class="bagian reveal" id="berita">
-    <p class="kicker">Kabar Terbaru</p>
-    <h2 class="judul-bagian">Berita &amp; Kegiatan</h2>
-    <p class="pengantar">Kegiatan bimbingan kerja, bimbingan kemasyarakatan,
-      pengumuman, dan berita dari Bapas Jakarta Barat.</p>
+  <section class="bagian reveal" id="pelatihan">
+    <p class="kicker">Kemandirian &amp; Kabar Terbaru</p>
+    <h2 class="judul-bagian">Pelatihan &amp; Kegiatan</h2>
+    <p class="pengantar">Pelatihan kerja, kegiatan bimbingan kerja dan
+      bimbingan kemasyarakatan, pengumuman, dan berita dari
+      Bapas Jakarta Barat.</p>
     <div id="carouselBerita"></div>
     <div class="saringan" id="saringanBerita" style="margin-top:26px"></div>
     <div class="grid-berita" id="gridBerita"></div>
   </section>
 
-  <section class="bagian reveal" id="pejabat">
-    <p class="kicker">Pimpinan Kami</p>
-    <h2 class="judul-bagian">Pejabat</h2>
-    <p class="pengantar">Pimpinan dan pejabat struktural Bapas Kelas I Jakarta Barat.</p>
-    <div class="grid-pejabat" id="gridPejabat"></div>
+
+  <section class="bagian reveal" id="mitra">
+    <p class="kicker">Bersama Masyarakat</p>
+    <h2 class="judul-bagian">Mitra</h2>
+    <p class="pengantar">Mitra pelayanan publik dan pembinaan kemandirian
+      yang bekerja sama dengan Bapas Jakarta Barat.</p>
+    <div class="grid-mitra" id="gridMitra"></div>
   </section>
 
   <section class="bagian reveal" id="statistik">
     <p class="kicker">Data Terbuka</p>
     <h2 class="judul-bagian">Statistik</h2>
-    <p class="pengantar">Statistik pengunjung halaman publik ini, dihitung di
-      server kami sendiri tanpa pelacak pihak ketiga.</p>
+    <p class="pengantar">Keberhasilan reintegrasi dan sektor pekerjaan
+      klien dalam angka agregat tanpa nama, serta statistik pengunjung
+      halaman publik ini tanpa pelacak pihak ketiga.</p>
+    <div id="statistikKeberhasilan"></div>
+    <div id="statistikSektor"></div>
+    <h3 class="sambutan-judul" style="margin-top:26px">Pengunjung halaman publik</h3>
     <div class="grid-stat" id="gridKunjungan"></div>
     <div id="statistikAgregat" style="margin-top:18px"></div>
   </section>
@@ -888,9 +1101,10 @@ html[data-tema="gelap"] .kontak-baris a{color:var(--muted)}
         <h3>Jelajahi</h3>
         <ul class="footer-tautan">
           <li><a href="#profil">Profil</a></li>
+          <li><a href="#pejabat">Unit Kerja</a></li>
           <li><a href="#layanan">Layanan</a></li>
-          <li><a href="#berita">Berita &amp; Kegiatan</a></li>
-          <li><a href="#pejabat">Pejabat</a></li>
+          <li><a href="#pelatihan">Pelatihan &amp; Kegiatan</a></li>
+          <li><a href="#mitra">Mitra</a></li>
           <li><a href="#statistik">Statistik</a></li>
           <li><a href="#hubungi">Hubungi Kami</a></li>
         </ul>
@@ -973,7 +1187,7 @@ html[data-tema="gelap"] .kontak-baris a{color:var(--muted)}
         if (e.isIntersecting) tandaiMenuAktif(e.target.id);
       });
     }, { rootMargin: '-35% 0px -55% 0px' });
-    ['beranda', 'profil', 'layanan', 'berita', 'pejabat', 'statistik', 'hubungi']
+    ['beranda', 'profil', 'pejabat', 'layanan', 'pelatihan', 'mitra', 'statistik', 'hubungi']
       .forEach(function (id) {
         var s = document.getElementById(id);
         if (s) pengamatBagian.observe(s);
@@ -1347,6 +1561,100 @@ html[data-tema="gelap"] .kontak-baris a{color:var(--muted)}
         document.getElementById('pantauKeterangan').textContent =
           d.pantau_litmas.keterangan;
       gambarPetaPublik(d.peta);
+      /* v3.61 objek pelayanan publik: pengumuman
+         menonjol, mitra, keberhasilan + sektor agregat
+         (CMS Admin TU, tanpa nama klien). */
+      var objek = d.objek || {};
+      if (objek.pengumuman) {
+        var wadahPengumuman = document.getElementById('pengumuman');
+        wadahPengumuman.hidden = false;
+        wadahPengumuman.classList.add('tampil');
+        document.getElementById('pengumumanJudul').textContent =
+          objek.pengumuman.judul || 'Pengumuman';
+        document.getElementById('pengumumanIsi').textContent =
+          objek.pengumuman.isi || '';
+        var tautanPengumuman = tautanAman(objek.pengumuman.tautan);
+        if (tautanPengumuman) {
+          var aPengumuman = el('a', 'tombol tombol-emas',
+            objek.pengumuman.teks_tombol || 'Selengkapnya');
+          aPengumuman.href = tautanPengumuman;
+          aPengumuman.target = '_blank';
+          aPengumuman.rel = 'noopener noreferrer';
+          document.getElementById('pengumumanTombol')
+            .appendChild(aPengumuman);
+        }
+      }
+      var gridMitra = document.getElementById('gridMitra');
+      if ((objek.mitra || []).length) {
+        objek.mitra.forEach(function (m) {
+          var kartuMitra = el('article', 'kartu-mitra kartu-spotlight');
+          kartuMitra.appendChild(el('h3', null, m.nama));
+          if (m.keterangan)
+            kartuMitra.appendChild(el('p', null, m.keterangan));
+          var tautanMitra = tautanAman(m.tautan);
+          if (tautanMitra) {
+            var aMitra = el('a', null, 'Kunjungi mitra →');
+            aMitra.href = tautanMitra;
+            aMitra.target = '_blank';
+            aMitra.rel = 'noopener noreferrer';
+            kartuMitra.appendChild(aMitra);
+          }
+          gridMitra.appendChild(kartuMitra);
+        });
+      } else {
+        gridMitra.appendChild(el('div', 'kosong',
+          'Daftar mitra pelayanan publik sedang diperbarui. '
+          + 'Untuk kerja sama pembinaan kemandirian, silakan '
+          + 'hubungi kami lewat Hubungi Kami di halaman ini.'));
+      }
+      if (objek.keberhasilan) {
+        var wadahBerhasil =
+          document.getElementById('statistikKeberhasilan');
+        var gridBerhasil = el('div', 'grid-keberhasilan');
+        [[objek.keberhasilan.bekerja, 'Klien sudah bekerja'],
+         [objek.keberhasilan.wirausaha, 'Klien berwirausaha']]
+          .forEach(function (pasang) {
+            var kartu = el('div', 'kartu-stat');
+            var angka = el('div', 'angka', '0');
+            kartu.appendChild(angka);
+            kartu.appendChild(el('div', 'label', pasang[1]));
+            gridBerhasil.appendChild(kartu);
+            angkaBerjalan(angka, pasang[0]);
+          });
+        wadahBerhasil.appendChild(gridBerhasil);
+        if (objek.keberhasilan.keterangan) {
+          wadahBerhasil.appendChild(el('p', 'sektor-catatan',
+            objek.keberhasilan.keterangan));
+        }
+      }
+      if ((objek.sektor || []).length) {
+        var wadahSektor = document.getElementById('statistikSektor');
+        var kotakSektor = el('div', 'sektor-wadah');
+        kotakSektor.appendChild(el('h3', null,
+          'Sektor pekerjaan klien'));
+        kotakSektor.appendChild(el('p', 'sektor-catatan',
+          'Sepuluh sektor terbanyak dalam angka agregat, '
+          + 'tanpa nama klien.'));
+        var sektorTampil = objek.sektor.slice(0, 10);
+        var maksSektor = Math.max.apply(null,
+          sektorTampil.map(function (x) { return Number(x.jumlah) || 0; })
+            .concat([1]));
+        sektorTampil.forEach(function (x) {
+          var baris = el('div', 'baris-sektor');
+          baris.appendChild(el('span', 'nama-sektor', x.nama));
+          baris.appendChild(el('span', 'jumlah-sektor',
+            (Number(x.jumlah) || 0).toLocaleString('id-ID')));
+          var jalur = el('div', 'jalur-sektor');
+          var isi = el('div', 'isi-sektor');
+          isi.style.width = Math.max(3,
+            (Number(x.jumlah) || 0) / maksSektor * 100) + '%';
+          jalur.appendChild(isi);
+          baris.appendChild(jalur);
+          kotakSektor.appendChild(baris);
+        });
+        wadahSektor.appendChild(kotakSektor);
+      }
+
 
       /* Carousel: berita CMS berfoto + slide Instagram */
       var slideData = [];
@@ -1476,23 +1784,60 @@ html[data-tema="gelap"] .kontak-baris a{color:var(--muted)}
       });
       gambarBerita('Semua');
 
-      /* Pejabat */
+      /* Pejabat berjenjang model Unit Kerja (v3.60):
+         Kepala Bapas menonjol, Kepala Seksi + Kepala
+         Sub Bagian, lalu Kepala Subseksi + Kepala
+         Urusan. Jenjang diturunkan dari jabatan CMS
+         (cermin lib/landing-v360.js); urutan CMS di
+         dalam jenjang tetap. Hanya nama + jabatan +
+         foto saja. */
       var gridPejabat = document.getElementById('gridPejabat');
+      function jenjangPejabat(jabatan) {
+        var j = String(jabatan || '').trim().toLowerCase();
+        if (/^kepala\s+bapas\b/.test(j)) return 1;
+        if (/^kepala\s+(seksi|sub\s*bagian)\b/.test(j)) return 2;
+        return 3;
+      }
+      var LABEL_JENJANG = {
+        1: 'Kepala Bapas',
+        2: 'Kepala Seksi & Kepala Sub Bagian',
+        3: 'Kepala Subseksi & Kepala Urusan'
+      };
       if ((d.pejabat || []).length) {
-        d.pejabat.forEach(function (p) {
-          var kartu = el('article', 'kartu-pejabat');
-          if (p.foto) {
-            var img = el('img', 'foto');
-            img.src = p.foto; img.alt = 'Foto ' + p.nama; img.loading = 'lazy';
-            kartu.appendChild(img);
-          } else {
-            var inisial = String(p.nama || '?').trim().split(/\s+/)
-              .slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase();
-            kartu.appendChild(el('div', 'foto', inisial));
-          }
-          kartu.appendChild(el('h3', null, p.nama));
-          kartu.appendChild(el('p', null, p.jabatan));
-          gridPejabat.appendChild(kartu);
+        [1, 2, 3].forEach(function (jenjang) {
+          var daftar = d.pejabat.filter(function (p) {
+            return jenjangPejabat(p.jabatan) === jenjang;
+          });
+          if (!daftar.length) return;
+          var wadah = el('div', 'jenjang-pejabat jenjang-' + jenjang);
+          wadah.appendChild(el('h3', 'label-jenjang',
+            LABEL_JENJANG[jenjang]));
+          var baris = el('div', 'baris-jenjang baris-jenjang-' + jenjang);
+          daftar.forEach(function (p) {
+            var kartu = el('article', 'kartu-pejabat kartu-spotlight');
+            if (p.foto) {
+              var img = el('img', 'foto');
+              img.src = p.foto; img.alt = 'Foto ' + p.nama;
+              img.loading = 'lazy';
+              kartu.appendChild(img);
+            } else {
+              var inisial = String(p.nama || '?').trim().split(/\s+/)
+                .slice(0, 2).map(function (w) { return w[0]; })
+                .join('').toUpperCase();
+              kartu.appendChild(el('div', 'foto', inisial));
+            }
+            var teks = el('div', 'teks-pejabat');
+            if (jenjang === 1) {
+              teks.appendChild(el('span', 'lencana-jenjang',
+                'Kepala Bapas'));
+            }
+            teks.appendChild(el('h3', null, p.nama));
+            teks.appendChild(el('p', null, p.jabatan));
+            kartu.appendChild(teks);
+            baris.appendChild(kartu);
+          });
+          wadah.appendChild(baris);
+          gridPejabat.appendChild(wadah);
         });
       } else {
         gridPejabat.appendChild(el('div', 'kosong',

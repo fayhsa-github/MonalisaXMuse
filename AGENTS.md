@@ -2300,6 +2300,81 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   kartu pejabat pertama navy juga di HP, angka
   statistik + wordmark footer ELBAR menonjol;
   tetap responsive ringan + reduced-motion.
+- **Pejabat landing model Unit Kerja, semua foto
+  muncul (v3.60, Fayhsa 24 Des 2026 16:47 WIB:
+  halaman Unit Kerja siapkerjabapas.id "buat juga
+  kek gini modelnya designnya versi monalisa, itu
+  semua foto muncul deh")**: bagian Pejabat landing
+  berjenjang seperti model Unit Kerja — Kepala
+  Bapas menonjol di atas (kartu navy gradasi +
+  lencana), baris Kepala Seksi + Kepala Sub Bagian
+  Tata Usaha, lalu Kepala Subseksi + Kepala Urusan,
+  berlabel jenjang + garis penghubung gradasi;
+  jenjang diturunkan dari jabatan CMS existing
+  (lib/landing-v360.js jenjangPejabatV360, cermin di
+  landing.html; jabatan di luar pola masuk jenjang
+  terakhir), CMS Admin TU tetap mengatur
+  nama/jabatan/foto/urutan. Desain palet logo
+  Elang Barat + gradasi + spotlight v3.57-v3.59,
+  foto potret berbingkai emas, responsive
+  HP/tablet/desktop, gelap/terang, reduced-motion.
+  Semua 13 pejabat seed berfoto dari halaman Unit
+  Kerja (termasuk tiga Kepala Urusan Fabry/Aep/
+  Yekti yang sejak v3.50 inisial): berkas biner
+  dipasang terpisah ke data/landing-foto/seed-v360/
+  kedua instance PC, seed server menghubungkan per
+  pejabat sekali + idempoten (penanda
+  landing_foto_v360_*; foto seed lama v3.50 boleh
+  diganti foto Unit Kerja bila isi berkasnya persis
+  seed lama, foto yang diganti/dihapus Admin TU
+  tidak ditimpa/dihidupkan lagi, berkas belum
+  dipasang tidak mengunci). Publik hanya nama +
+  jabatan + foto — NIP/pangkat sumber Unit Kerja
+  sengaja tidak diambil/ditampilkan. Sisanya tidak
+  berubah: hero/peta/bento/marquee/angka/footer
+  wordmark, tombol emas kontras, menu Login
+  Petugas, bersih Monalisa/Siap Kerja, /login Host
+  publik diarahkan.
+- **Landing model desain siapkerjabapas.id, objek
+  pelayanan publik saja (v3.61, Fayhsa 24 Des 2026
+  16:54-16:58 WIB: "Dibuat aja kayak
+  siapkerjabapas.id ya" lalu "desain dan yang perlu
+  aja objeknya kan pelayanan publik, siap kerjanya
+  gak usah dibawa")**: menyerap v3.60 yang belum push.
+  Model + objek perlu situs resmi diambil, nama/
+  program Siap Kerja TIDAK dibawa (keputusan lama
+  tetap; gambar pengumuman sumber berlogo program itu
+  sengaja tidak dipakai). Menu landing Beranda/Profil/
+  Unit Kerja/Layanan/Pelatihan & Kegiatan/Mitra/
+  Statistik/Hubungi Kami + Login Petugas ujung;
+  bagian Pejabat berjenjang v3.60 jadi Unit Kerja,
+  berita/kegiatan jadi Pelatihan & Kegiatan.
+  Pengumuman menonjol sesudah hero, statistik
+  keberhasilan reintegrasi agregat (awal klien
+  bekerja 583 + berwirausaha 100 dari situs resmi)
+  angka menghitung naik + sektor pekerjaan agregat
+  grafik batang gradasi (10 terbanyak), pelatihan
+  kerja 2026 berfoto gradasi (11 pelatihan seed
+  berita Kegiatan Bimker, foto berkas biner dipasang
+  terpisah ke data/landing-foto/seed-v361/ kedua
+  instance PC, seed idempoten pola v3.55), mitra
+  kosong jujur sampai Admin TU mengisi (nama mitra
+  tidak dikarang). Objek baru diatur CMS Admin TU
+  kartu Pengumuman, Keberhasilan, Sektor & Mitra
+  (PUT /api/admin-landing/objek, pengaturan
+  landing_objek_v361, seed sekali penanda
+  landing_seed_v361 tidak menimpa ubahan Admin TU);
+  angka keberhasilan/sektor TERPISAH dari saklar
+  agregat Monalisa v3.48 (bawaan mati tetap, definisi
+  belum disamakan laporan resmi) dan bisa
+  diubah/dimatikan Admin TU. Hanya agregat — nama
+  klien/peserta/nomor registrasi/PK sumber tidak
+  pernah diambil, NIP/pangkat tetap tidak tampil.
+  Palet logo Elang Barat + pola interaktif v3.58 +
+  kontras tombol v3.59 + responsive wajib
+  HP/tablet/desktop, gelap/terang, reduced-motion.
+  Landing bersih Monalisa/Siap Kerja, /login Host
+  publik diarahkan v3.56.
 - **Notifikasi + bunyi Mona (v3.41, Fayhsa 24 Des 2026
   02:47 WIB)**: jawaban Mona masuk = badge angka di
   launcher/minibar bila panel tertutup/minimize, balon
