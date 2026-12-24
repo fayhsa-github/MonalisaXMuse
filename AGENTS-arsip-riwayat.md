@@ -11497,3 +11497,38 @@ membahas klien tertentu ("terus gimana?", "dia
 gimana?", "lanjutannya?") ditafsirkan ke klien/topik
 itu dulu sebelum pengalihan umum. Test
 tools/test-v351.mjs. APP_VERSION v3.51.
+
+## Definisi v3.52 — Tautan Login Petugas landing ke monalisa.elbar.my.id
+
+Arahan Fayhsa 24 Des 2026 11:14 WIB: menu Login
+Petugas landing publik elbar.my.id jangan ke /login
+alamat sama, ke https://monalisa.elbar.my.id/.
+Butir menu Login Petugas di ujung menu navigasi publik
+(desktop + menu HP) menaut persis alamat itu, tepat
+satu tautan, hanya di menu — tidak ada tombol login
+di badan halaman/hero. Landing tetap khusus pelayanan
+publik tanpa nama/logo Monalisa di badan halaman
+(alamat tautan itu sendiri pilihan Fayhsa) dan tanpa
+Siap Kerja. Rute /login existing tidak dihapus.
+
+Arahan susulan Fayhsa 24 Des 2026 11:14 WIB: "Peta
+sebaran klien pake json map dong di landing". Peta
+landing digambar dari GeoJSON lokal
+public/geojson/jakarta-barat-kecamatan-landing.geojson:
+batas sungguhan 8 kecamatan Jakarta Barat (Palmerah,
+Kebon Jeruk, Tambora, Kembangan, Grogol Petamburan,
+Cengkareng, Taman Sari, Kalideres), geometri Badan
+Informasi Geospasial (BIG) BATASWILAYAH edisi
+2026-06-12 melalui wilayah-id (dhanyyudi/wilayah-id,
+MIT), disederhanakan Douglas-Peucker + 5 desimal
+menjadi berkas ringan, atribusi BIG di berkas dan
+catatan peta, batas indikatif bukan dasar hukum, nama
+Palmerah disesuaikan penyebutan Monalisa (sumber Pal
+Merah). Digambar SVG lokal tanpa CDN/peta pihak
+ketiga/pelacak saat runtime; pin/angka agregat Aktif
+Bimbingan per kecamatan dari API v3.50, saklar
+statistik Admin TU tetap berlaku (mati = wilayah tanpa
+angka, hitungan tidak dilakukan), ketuk kecamatan
+menampilkan nama + agregat bila saklar nyala. Hanya
+agregat, tanpa nama/alamat klien.
+Test tools/test-v352.mjs. APP_VERSION v3.52.
