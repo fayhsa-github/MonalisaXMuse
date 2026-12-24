@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.59';
+const APP_VERSION = 'v3.61';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -8054,7 +8054,7 @@ const ADMIN_SUBMENU_DEF = [
   ['dokumen', 'Dokumen', 'doc', 'Konsep Surat Perintah Google Docs yang dibagikan ke Pembimbing Kemasyarakatan, bersama riwayatnya.'],
   ['ai', 'AI', 'spark', 'Sempurnakan Kalimat khusus Pembimbing Kemasyarakatan — AI Lokal bawaan, Google API pilihan Admin TU.'],
   ['tampilan-login', 'Tampilan Login', 'camera', 'Slide Instagram yang bergantian di halaman login sesudah kutipan PASTI, sebelum berita pemasyarakatan.'],
-  ['landing-page', 'Landing Page', 'globe', 'Isi halaman publik Bapas: berita dan kegiatan, pejabat, Hubungi Kami, sambutan, dan statistik pengunjung.'],
+  ['landing-page', 'Landing Page', 'globe', 'Isi halaman publik Bapas: pengumuman, pelatihan dan kegiatan, pejabat, mitra, statistik, Hubungi Kami, dan sambutan.'],
   ['catatan-riwayat', 'Catatan & Riwayat', 'history', 'Riwayat perubahan pengaturan, tanpa nilai token.'],
 ];
 function afChipRingkas(label, nilai, aktif) {
@@ -8407,6 +8407,14 @@ async function afMuatLanding() {
   const pejabat = d.pejabat || [];
   const kontak = d.kontak || {};
   const sambutan = d.sambutan || {};
+  const objek = d.objek || {};
+  const pengumuman = objek.pengumuman || {};
+  const keberhasilan = objek.keberhasilan || {};
+  const teksSektor = (objek.sektor || [])
+    .map(x => x.nama + ' | ' + x.jumlah).join('\n');
+  const teksMitra = (objek.mitra || [])
+    .map(m => [m.nama, m.keterangan || '', m.tautan || '']
+      .join(' | ').replace(/( \| )+$/, '')).join('\n');
   const kategori = d.kategori || [];
   const barisBerita = berita.map((b, i) => `
     <div class="list-row slide-login-baris">
@@ -8457,7 +8465,7 @@ async function afMuatLanding() {
     </div>`).join('');
   el.innerHTML = `<div class="admin-grid">
   <div class="card admin-kartu anim-in-1"><div class="card-head"><div><h3>Halaman Publik &amp; Statistik Pengunjung</h3>
-    <p class="muted" style="margin:0">Landing page publik tampil di alamat /landing dengan menu Beranda, Profil, Layanan, Berita &amp; Kegiatan, Pejabat, Statistik, dan Hubungi Kami. Pengunjung dihitung agregat per hari di server sendiri, tanpa data pribadi.</p></div>
+    <p class="muted" style="margin:0">Landing page publik tampil di alamat /landing dengan menu Beranda, Profil, Unit Kerja, Layanan, Pelatihan &amp; Kegiatan, Mitra, Statistik, dan Hubungi Kami. Pengunjung dihitung agregat per hari di server sendiri, tanpa data pribadi.</p></div>
     <div class="btn-row"><a class="ghost sm btnlike" href="/landing" target="_blank" rel="noopener noreferrer">Lihat halaman publik</a></div></div>
     <div class="admin-grup-label">Status</div>
     <dl class="kv">
@@ -8501,6 +8509,37 @@ async function afMuatLanding() {
     <p class="muted" style="margin:0">Ubah nama/jabatan, unggah atau ganti foto, naik/turun urutan, aktif/nonaktif, dan hapus.</p></div></div>
     <div class="admin-grup-label">Daftar pejabat (urutan tampil)</div>
     ${pejabat.length ? barisPejabat : '<p class="muted">Belum ada pejabat. Bagian Pejabat halaman publik menampilkan keterangan sedang diperbarui.</p>'}
+  </div>
+
+  <div class="card admin-kartu anim-in-3"><div class="card-head"><div><h3>Pengumuman, Keberhasilan, Sektor &amp; Mitra</h3>
+    <p class="muted" style="margin:0">Objek pelayanan publik di halaman depan: pengumuman menonjol, angka agregat klien bekerja/berwirausaha, sektor pekerjaan agregat, dan daftar mitra. Tanpa nama klien. Angka keberhasilan ini terpisah dari saklar statistik agregat di bawah.</p></div></div>
+    <div class="admin-grup-label">Pengumuman</div>
+    <label style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="afLandingPengumumanAktif" ${pengumuman.aktif ? 'checked' : ''} style="margin-top:4px">
+      <span>Tampilkan pengumuman di halaman publik.</span></label>
+    <label>Judul pengumuman</label>
+    <input id="afLandingPengumumanJudul" maxlength="180" value="${esc(pengumuman.judul || '')}">
+    <label>Isi pengumuman (maksimal 2000 karakter)</label>
+    <textarea id="afLandingPengumumanIsi" rows="3" maxlength="2000">${esc(pengumuman.isi || '')}</textarea>
+    <label>Tautan tombol (boleh kosong, http/https)</label>
+    <input id="afLandingPengumumanTautan" value="${esc(pengumuman.tautan || '')}" placeholder="https://…">
+    <label>Teks tombol (boleh kosong)</label>
+    <input id="afLandingPengumumanTombol" maxlength="60" value="${esc(pengumuman.teks_tombol || '')}" placeholder="Selengkapnya">
+    <div class="admin-grup-label">Statistik keberhasilan reintegrasi (agregat)</div>
+    <label style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="afLandingKeberhasilanTampil" ${keberhasilan.tampil ? 'checked' : ''} style="margin-top:4px">
+      <span>Tampilkan angka keberhasilan dan sektor pekerjaan di halaman publik.</span></label>
+    <label>Klien sudah bekerja</label>
+    <input id="afLandingBekerja" type="number" min="0" max="9999999" value="${esc(keberhasilan.bekerja ?? 0)}">
+    <label>Klien berwirausaha</label>
+    <input id="afLandingWirausaha" type="number" min="0" max="9999999" value="${esc(keberhasilan.wirausaha ?? 0)}">
+    <label>Keterangan angka</label>
+    <textarea id="afLandingKeberhasilanKeterangan" rows="2" maxlength="500">${esc(keberhasilan.keterangan || '')}</textarea>
+    <label>Sektor pekerjaan — satu baris per sektor: Nama sektor | jumlah</label>
+    <textarea id="afLandingSektor" rows="8" placeholder="Buruh Harian Lepas | 209">${esc(teksSektor)}</textarea>
+    <div class="admin-grup-label">Mitra</div>
+    <label>Mitra — satu baris per mitra: Nama | keterangan | tautan (keterangan/tautan boleh kosong)</label>
+    <textarea id="afLandingMitra" rows="5" placeholder="Nama mitra | Keterangan singkat | https://…">${esc(teksMitra)}</textarea>
+    <p class="hint">Kosongkan daftar mitra bila belum ada — halaman publik menampilkan keterangan sedang diperbarui, tidak mengarang nama mitra.</p>
+    <div class="btn-row"><button class="primary" onclick="afSimpanObjekLanding()">Simpan Pengumuman, Keberhasilan &amp; Mitra</button></div>
   </div>
   <div class="card admin-kartu anim-in-3"><div class="card-head"><div><h3>Hubungi Kami, Sambutan &amp; Statistik</h3>
     <p class="muted" style="margin:0">Alamat kantor, nomor layanan, WhatsApp, pos-el, jam layanan, tautan peta, dan media sosial resmi tampil di bagian Hubungi Kami.</p></div></div>
@@ -8645,6 +8684,37 @@ function afHapusLanding(jenis, id) {
         afMuatLanding();
       } catch (e) { toast(e.message, 'err'); }
     });
+}
+
+async function afSimpanObjekLanding() {
+  const uraiBaris = (id) => afNilaiLanding(id).split('\n')
+    .map(x => x.trim()).filter(Boolean)
+    .map(x => x.split('|').map(y => y.trim()));
+  try {
+    await api('/api/admin-landing/objek', { method: 'PUT',
+      body: JSON.stringify({
+        pengumuman: {
+          aktif: !!(document.getElementById('afLandingPengumumanAktif') || {}).checked,
+          judul: afNilaiLanding('afLandingPengumumanJudul'),
+          isi: afNilaiLanding('afLandingPengumumanIsi'),
+          tautan: afNilaiLanding('afLandingPengumumanTautan'),
+          teks_tombol: afNilaiLanding('afLandingPengumumanTombol'),
+        },
+        keberhasilan: {
+          tampil: !!(document.getElementById('afLandingKeberhasilanTampil') || {}).checked,
+          bekerja: Number(afNilaiLanding('afLandingBekerja') || 0),
+          wirausaha: Number(afNilaiLanding('afLandingWirausaha') || 0),
+          keterangan: afNilaiLanding('afLandingKeberhasilanKeterangan'),
+        },
+        sektor: uraiBaris('afLandingSektor')
+          .map(x => ({ nama: x[0] || '', jumlah: Number(x[1] || 0) })),
+        mitra: uraiBaris('afLandingMitra')
+          .map(x => ({ nama: x[0] || '', keterangan: x[1] || '',
+            tautan: x[2] || '', aktif: 1 })),
+      }) });
+    toast('Pengumuman, keberhasilan, sektor, dan mitra tersimpan untuk halaman publik.');
+    afMuatLanding();
+  } catch (e) { toast(e.message, 'err'); }
 }
 async function afSimpanPengaturanLanding() {
   try {
