@@ -218,6 +218,43 @@ app.use((err, req, res, next) => {
   return next(err);
 });
 app.use(express.urlencoded({ extended: true }));
+// v3.56 — alamat login publik ditutup (Fayhsa 24 Des 2026
+// 15:20 WIB: "https://elbar.my.id/login alamatnya jangan
+// pake ini lagi ya... Tadi saya buka masih bisa nih").
+// Host publik elbar.my.id/www khusus pelayanan publik:
+// yang boleh lewat hanya landing + asetnya sendiri + API
+// publik (/api/publik/*, agregat/isi CMS aktif). Jalur
+// petugas lain yang sebelumnya ikut terbuka dari root
+// publik — /login, /index.html, aset aplikasi statis
+// (app.js/style.css/vendor/config-instansi.js/
+// hari-libur-skb.js), alamat tak dikenal yang jatuh ke
+// fallback index (termasuk halaman ganti password di
+// dalam aplikasi), dan API petugas (login/2FA/logout/
+// ganti password/dll) — ditutup: halaman GET/HEAD
+// diarahkan ke alamat aplikasi petugas
+// https://monalisa.elbar.my.id/ (petugas yang telanjur
+// membuka alamat lama langsung sampai login yang benar,
+// sama seperti menu Login Petugas v3.52), API petugas
+// dijawab 404 umum. Host aplikasi internal
+// (monalisa/dev/localhost) tidak berubah sama sekali.
+const JALUR_PUBLIK_LANDING_V356 = new Set([
+  '/', '/landing', '/landing.html', '/logo-elbar.webp',
+  '/favicon.svg',
+  '/geojson/jakarta-barat-kecamatan-landing.geojson',
+  '/fonts/PlusJakartaSans-latin-wght.woff2',
+]);
+app.use((req, res, next) => {
+  if (!landingV349.hostPublikLandingV349(req.headers.host)) return next();
+  const jalur = req.path || '/';
+  const bacaSaja = ['GET', 'HEAD', 'OPTIONS'].includes(req.method);
+  if (bacaSaja && (JALUR_PUBLIK_LANDING_V356.has(jalur)
+    || jalur.startsWith('/api/publik/'))) return next();
+  if (jalur.startsWith('/api/'))
+    return res.status(404).json({ error: 'Tidak ditemukan' });
+  if (['GET', 'HEAD'].includes(req.method))
+    return res.redirect(302, 'https://monalisa.elbar.my.id/');
+  return res.status(404).send('Tidak ditemukan');
+});
 app.get('/hari-libur-skb.js', (req, res) => {
   res.type('application/javascript; charset=utf-8');
   res.set('Cache-Control', 'no-store');
@@ -387,23 +424,16 @@ function kirimIndexInstansi(req, res, next) {
 // v3.49 — root jadi landing (Fayhsa 24 Des 2026 pagi:
 // route Published application elbar.my.id + www sudah
 // ditambahkan ke tunnel, mau melihat landing langsung di
-// elbar.my.id). Pola Host persis: hanya Host publik
-// elbar.my.id/www yang belum login melihat landing di /;
-// petugas yang sudah login (sesi masih aktif) tetap masuk
-// aplikasi seperti sekarang, dan Host lain (subdomain
-// aplikasi dev/monalisa, localhost) tidak berubah sama
-// sekali — yang belum login tetap halaman login. Tombol
-// Login Monalisa di landing menunjuk /login (halaman login
-// aplikasi existing, carousel/ganti password/sesi utuh).
-function sesiPetugasAktifV349(req) {
-  const uid = req.session && req.session.userId;
-  const terakhir = Number(req.session && req.session.terakhirAktif || 0);
-  return !!uid && terakhir > 0
-    && (Date.now() - terakhir) <= SESSION_IDLE_MS;
-}
+// elbar.my.id). Pola Host persis: Host publik
+// elbar.my.id/www melihat landing di /; Host lain
+// (subdomain aplikasi dev/monalisa, localhost) tidak
+// berubah sama sekali — yang belum login tetap halaman
+// login. Sejak v3.56 root Host publik selalu landing
+// walau sesi petugas masih aktif (alamat publik khusus
+// pelayanan publik, login petugas hanya di alamat
+// aplikasi internal lewat menu Login Petugas v3.52).
 app.get('/', (req, res, next) => {
-  if (!sesiPetugasAktifV349(req)
-    && landingV349.hostPublikLandingV349(req.headers.host)) {
+  if (landingV349.hostPublikLandingV349(req.headers.host)) {
     return kirimLandingPublikV349(req, res);
   }
   return kirimIndexInstansi(req, res, next);
