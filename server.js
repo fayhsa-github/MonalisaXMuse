@@ -64,6 +64,8 @@ const mobileV364 = require('./lib/mobile-v364');
 // v3.66 — profil mobile foto + seksi pengguna sendiri.
 const mobileV366 = require('./lib/mobile-v366');
 const mobileV367 = require('./lib/mobile-v367');
+// v3.68 — password di worker thread, proses utama tidak terblokir.
+const passwordV368 = require('./lib/password-v368');
 // v2.93 — penghilang background foto klien otomatis bergradasi
 // Monalisa, lokal penuh di server (model MODNet offline di
 // folder model/, foto tidak pernah ke layanan luar). Model/
@@ -8967,11 +8969,15 @@ app.post('/api/profil/verifikasi-2-langkah/aktifkan', requireAuth, (req, res) =>
 });
 // Matikan: wajib password + kode saat ini (authenticator atau
 // kode cadangan). Baris dihapus seluruhnya.
-app.post('/api/profil/verifikasi-2-langkah/matikan', requireAuth, (req, res) => {
+app.post('/api/profil/verifikasi-2-langkah/matikan', requireAuth, async (req, res) => {
   const r = duaFaBarisV279(req.user.id);
   if (!r || !r.aktif) return res.status(400).json({ error: 'Verifikasi 2 langkah belum aktif.' });
   const { password, kode } = req.body || {};
-  if (!bcrypt.compareSync(password || '', req.user.password_hash)) {
+  let passwordBenar = false;
+  try { passwordBenar = await passwordV368.periksaPasswordV368(
+    password, req.user.password_hash); }
+  catch (e) { return res.status(503).json({ error: e.message }); }
+  if (!passwordBenar) {
     return res.status(400).json({ error: 'Password salah.' });
   }
   const hasil = duaFaPeriksaKodeV279(r, kode);
@@ -9018,7 +9024,7 @@ app.post('/api/users/:id/reset-2fa', requireAuth, (req, res) => {
 });
 
 // ---------- Auth ----------
-app.post('/api/login', (req, res) => {
+app.post('/api/login', async (req, res) => {
   // v2.47 — login Username ATAU NIP untuk semua akun (Fayhsa 20 Des 2026:
   // "jangan dikunci pake nomor aja, kan bisa aja admin yang mau logon").
   // Cari berdasarkan NIP dulu bila terisi, lalu Username; Admin TU tanpa
@@ -9028,7 +9034,11 @@ app.post('/api/login', (req, res) => {
   const namaPengguna = String(username || '').trim();
   let u = kunci ? db.prepare('SELECT * FROM users WHERE nip=?').get(kunci) : null;
   if (!u && namaPengguna) u = db.prepare('SELECT * FROM users WHERE username=?').get(namaPengguna);
-  if (!u || !u.aktif || !bcrypt.compareSync(password || '', u.password_hash)) {
+  let passwordBenar = false;
+  try { passwordBenar = await passwordV368.periksaPasswordV368(
+    password, u && u.aktif ? u.password_hash : null); }
+  catch (e) { return res.status(503).json({ error: e.message }); }
+  if (!u || !u.aktif || !passwordBenar) {
     // v1.87 — login gagal tercatat di Audit Log tanpa password dan
     // tanpa identitas yang diketik (bisa berupa NIP); akun yang
     // dikenal dicatat sebagai user-nya supaya bisa ditelusuri.
@@ -9211,7 +9221,7 @@ function tolakMobileNonPkV363(u, res) {
   res.status(403).json({ error: 'Monalisa Mobile tahap ini khusus Pembimbing Kemasyarakatan (PK) — peran lain tetap memakai Monalisa web.' });
   return true;
 }
-app.post('/api/mobile/v1/login', (req, res) => {
+app.post('/api/mobile/v1/login', async (req, res) => {
   const b = req.body || {};
   const identitas = mobileV363.bersihTeksV363(b.username || b.nip, 80);
   const batas = mobileRateLimitV363(req, identitas);
@@ -9220,7 +9230,11 @@ app.post('/api/mobile/v1/login', (req, res) => {
   }
   let u = identitas ? db.prepare('SELECT * FROM users WHERE nip=?').get(identitas) : null;
   if (!u && identitas) u = db.prepare('SELECT * FROM users WHERE username=?').get(identitas);
-  if (!u || !u.aktif || !bcrypt.compareSync(b.password || '', u.password_hash)) {
+  let passwordBenar = false;
+  try { passwordBenar = await passwordV368.periksaPasswordV368(
+    b.password, u && u.aktif ? u.password_hash : null); }
+  catch (e) { return res.status(503).json({ error: e.message }); }
+  if (!u || !u.aktif || !passwordBenar) {
     mobileCatatGagalV363(batas.kunci);
     catatAuditV187({ user: u || null, aksi: 'Login Gagal', modul: 'Mobile',
       entitasId: u ? u.id : null, entitasLabel: u ? u.nama : null,
@@ -10819,11 +10833,18 @@ app.post('/api/mobile/v1/mona', requireMobilePkV363, async (req, res) => {
     tabel: mobileV364.tabelMonaMobileV364(hasil.tabel),
     sensitif: !!hasil.sensitif });
 });
-app.post('/api/change-password', requireAuth, (req, res) => {
+app.post('/api/change-password', requireAuth, async (req, res) => {
   const { lama, baru } = req.body || {};
   if (!baru || baru.length < 6) return res.status(400).json({ error: 'Password baru minimal 6 karakter' });
-  if (!bcrypt.compareSync(lama || '', req.user.password_hash)) return res.status(400).json({ error: 'Password lama salah' });
-  db.prepare('UPDATE users SET password_hash=?, must_change_password=0 WHERE id=?').run(bcrypt.hashSync(baru, 10), req.user.id);
+  let lamaBenar = false;
+  try { lamaBenar = await passwordV368.periksaPasswordV368(
+    lama, req.user.password_hash); }
+  catch (e) { return res.status(503).json({ error: e.message }); }
+  if (!lamaBenar) return res.status(400).json({ error: 'Password lama salah' });
+  let hashBaru;
+  try { hashBaru = await passwordV368.hashPasswordV368(baru); }
+  catch (e) { return res.status(503).json({ error: e.message }); }
+  db.prepare('UPDATE users SET password_hash=?, must_change_password=0 WHERE id=?').run(hashBaru, req.user.id);
   res.json({ ok: true });
 });
 
@@ -13406,7 +13427,7 @@ app.get('/api/users', requireAuth, requireMatrix('users', 'lihat', 'KEPALA', 'AD
       dua_fa_aktif: duaFaAktifV279(u.id) }; // v2.79 status saja, rahasia tidak pernah keluar
   }));
 });
-app.post('/api/users', requireAuth, requireAdminTuSaja('buat'), (req, res) => { // v1.47 Kepala hanya melihat
+app.post('/api/users', requireAuth, requireAdminTuSaja('buat'), async (req, res) => { // v1.47 Kepala hanya melihat
   const { username, password, nama, peran, seksi, jabatan_fungsional, nip, pangkat_golongan, jabatan, bagian, no_telp, email_google, jenis_kelamin } = req.body || {};
   if (!username || !password || !nama || !peran) return res.status(400).json({ error: 'Username, password, nama, dan peran wajib diisi' });
   // v1.13 — NIP wajib untuk user baru (login pakai NIP); harus unik.
@@ -13453,8 +13474,11 @@ app.post('/api/users', requireAuth, requireAdminTuSaja('buat'), (req, res) => { 
   }
   const jkBaru = ['L', 'P'].includes(String(jenis_kelamin || '').toUpperCase())
     ? String(jenis_kelamin).toUpperCase() : null;
+  let hashAwal;
+  try { hashAwal = await passwordV368.hashPasswordV368(password); }
+  catch (e) { return res.status(503).json({ error: e.message }); }
   try {
-    const info = db.prepare('INSERT INTO users (username,nip,password_hash,nama,peran,seksi,jabatan_fungsional,pangkat_golongan,jabatan,bagian,no_telp,email_google,jenis_kelamin,must_change_password) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1)').run(username.trim(), nipBaru, bcrypt.hashSync(password, 10), nama.trim(), peran, ['KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'].includes(peran) ? seksi : 'UMUM', jab, pgBaru, jbBaru, bgBaru, noTelpBaru, emailGoogleBaru, jkBaru);
+    const info = db.prepare('INSERT INTO users (username,nip,password_hash,nama,peran,seksi,jabatan_fungsional,pangkat_golongan,jabatan,bagian,no_telp,email_google,jenis_kelamin,must_change_password) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1)').run(username.trim(), nipBaru, hashAwal, nama.trim(), peran, ['KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'].includes(peran) ? seksi : 'UMUM', jab, pgBaru, jbBaru, bgBaru, noTelpBaru, emailGoogleBaru, jkBaru);
     res.json({ ok: true, id: info.lastInsertRowid });
   } catch (e) { res.status(400).json({ error: 'Username sudah dipakai' }); }
 });
@@ -13542,12 +13566,15 @@ app.put('/api/users/:id', requireAuth, requireAdminTuSaja('ubah'), (req, res) =>
   db.prepare('UPDATE users SET nama=?, peran=?, seksi=?, aktif=?, jabatan_fungsional=?, nip=?, pangkat_golongan=?, jabatan=?, bagian=?, no_telp=?, email_google=?, jenis_kelamin=? WHERE id=?').run(namaBaru, peranBaru, seksiBaru, aktifBaru, jabBaru, nipBaru, pgBaru, jbBaru, bgBaru, noTelpBaru, emailGoogleBaru, jkUbah, req.params.id);
   res.json({ ok: true });
 });
-app.post('/api/users/:id/reset-password', requireAuth, requireAdminTuSaja('ubah'), (req, res) => { // v1.47
+app.post('/api/users/:id/reset-password', requireAuth, requireAdminTuSaja('ubah'), async (req, res) => { // v1.47
   const target = db.prepare('SELECT * FROM users WHERE id=?').get(req.params.id);
   if (!target) return res.status(404).json({ error: 'User tidak ditemukan' });
   const { password } = req.body || {};
   if (!password || password.length < 6) return res.status(400).json({ error: 'Password baru minimal 6 karakter' });
-  db.prepare('UPDATE users SET password_hash=?, must_change_password=1 WHERE id=?').run(bcrypt.hashSync(password, 10), req.params.id);
+  let hashReset;
+  try { hashReset = await passwordV368.hashPasswordV368(password); }
+  catch (e) { return res.status(503).json({ error: e.message }); }
+  db.prepare('UPDATE users SET password_hash=?, must_change_password=1 WHERE id=?').run(hashReset, req.params.id);
   res.json({ ok: true });
 });
 app.get('/api/pk-list', requireAuth, (req, res) => {
