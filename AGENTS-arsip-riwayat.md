@@ -11359,3 +11359,66 @@ pencabutan gimana" tetap panduan-pencabutan server
 langsung. Status baru tidak dikarang dan keputusan
 pencabutan/pengakhiran tetap pejabat berwenang.
 Test tools/test-v349.mjs. APP_VERSION v3.49.
+
+## Definisi v3.50 — Peta landing data API + foto pejabat
+
+Arahan Fayhsa 24 Des 2026 10:26-10:27 WIB: "Itu
+mapnya nanti di sesuain datanya pake api monalisa",
+"Foto pejabat semua ditampilkan", "Iya dari mana aja
+lah ambil dari siapkerja juga boleh". Konteks: landing
+elbar.my.id khusus pelayanan publik Bapas Kelas I
+Jakarta Barat/ELBAR tanpa Monalisa, tanpa Siap Kerja
+Bapas, tanpa login (v3.49); CMS Admin TU submenu
+Landing Page (v3.48); seed 13 pejabat + Hubungi Kami +
+6 kegiatan Bimker live (v3.49).
+
+Peta landing memakai data API: GET /api/publik/landing
+memuat peta {tampil_angka, keterangan, kecamatan:
+[{nama, aktif_bimbingan}]} — agregat Aktif Bimbingan
+per 8 kecamatan wilayah kerja (Palmerah, Kebon Jeruk,
+Tambora, Kembangan, Grogol Petamburan, Cengkareng,
+Taman Sari, Kalideres) dari baris partisi scope global
+yang sama dengan peta sebaran internal (flag aktif =
+Aktif Bimbingan turunan, lib/landing-v350.js
+agregatPetaPublikV350). HANYA angka agregat: tanpa
+nama, alamat, nomor, atau data pribadi klien; klien
+aktif tanpa kecamatan tidak dikarang wilayahnya.
+Keputusan saklar: peta mengikuti saklar statistik
+agregat Admin TU v3.48 yang bawaannya MATI — saklar
+mati peta tampil wilayah tanpa angka (aktif_bimbingan
+null, hitungan tidak dilakukan sama sekali) karena
+definisi angka belum disamakan laporan resmi; Admin TU
+menyalakan saklar, pin angka navy-emas + tooltip
+agregat "Kecamatan X — N klien Aktif Bimbingan" tampil
+di peta SVG landing dan catatan peta menjelaskan
+agregatnya. Bukan angka contoh.
+
+Foto pejabat: diekstrak dari file landing kiriman
+Fayhsa (index__15.html, foto resmi tertanam ber-alt
+nama pejabat) — 10 dari 13 pejabat seed v3.49 ketemu
+(Kepala Bapas, 2 Kasi, Kasubbag TU, 6 Kasubsi);
+3 Kepala Urusan (Fabry Farisi Punandio, Aep Suargana,
+Yekti Galih Selowati) tidak ada fotonya di file itu
+maupun halaman publik siapkerjabapas.id/profil pejabat
+yang bisa dibaca, tampil inisial seperti sebelumnya
+sampai Admin TU mengunggah lewat CMS. Berkas foto
+biner TIDAK ikut push teks (pola aset biner existing
+gedung-login/logo/font): hasil ekstrak dipasang
+terpisah ke data/landing-foto/seed-v350/ di kedua
+instance PC sesudah push atas kata Fayhsa, nama berkas
+01-...jpg sampai 10-...jpg persis daftar
+FOTO_PEJABAT_SEED_V350. Seed server
+(seedFotoPejabatLandingV350) menghubungkan foto ke
+baris pejabat seed bernama persis yang belum berfoto,
+cek magic bytes + maks 5 MB, tersimpan pola CMS
+existing data/landing-foto/pejabat-<id>.jpg dan tampil
+di bagian Pejabat landing + API publik. Idempoten per
+pejabat: penanda pengaturan landing_foto_v350_* hanya
+terpasang sesudah foto terhubung atau pejabat sudah
+berfoto unggahan Admin TU, jadi berkas yang belum
+dipasang tidak mengunci seed (pasang + restart =
+terhubung) dan foto yang diganti/dihapus Admin TU
+sesudahnya tidak pernah ditimpa atau dihidupkan lagi.
+Landing tetap bersih tanpa Monalisa, tanpa Siap Kerja,
+tanpa login. Test tools/test-v350.mjs. APP_VERSION
+v3.50.
