@@ -38,7 +38,20 @@
    kursor + partikel halus, kartu spotlight, bento
    layanan, angka menghitung naik saat terlihat,
    marquee nilai + kecamatan, footer wordmark ELBAR.
-   Tanpa React/Tailwind/CDN/dependensi baru. */
+   Tanpa React/Tailwind/CDN/dependensi baru.
+   v3.59 — kontras tombol kuning/emas diperbaiki
+   (Fayhsa 24 Des 2026 16:28 WIB: "tombol kuning
+   tulisannya ga keliatan"): di tema gelap aturan
+   tautan umum berwarna emas menimpa tulisan tombol
+   emas (emas di atas emas). Semua tombol emas kini
+   bertulisan navy gelap palet logo di terang+gelap,
+   hover/fokus tetap terbaca, fokus terlihat.
+   Sekalian tampilan HP diperkuat (Fayhsa 24 Des
+   2026 16:29 WIB: di HP masih sama saja): hero
+   berlogo gradasi besar + chip emas, bento satu
+   kolom beraksen gradasi tidak datar, marquee +
+   wordmark footer menonjol, kartu pejabat pertama
+   navy juga di HP. */
 @font-face{font-family:'Plus Jakarta Sans';src:url('fonts/PlusJakartaSans-latin-wght.woff2') format('woff2-variations');font-weight:200 800;font-display:swap}
 :root{
   /* Palet logo Elang Barat (v3.57, sampel logo asli):
@@ -584,6 +597,116 @@ header.hero .hero-cahaya{position:absolute;inset:0;pointer-events:none;z-index:0
   .marquee-grup span{white-space:normal}
   .partikel-hero{display:none}
   header.hero .hero-cahaya{transition:none}
+}
+
+
+/* ===== v3.59 kontras tombol kuning/emas =====
+   Akar masalah: html[data-tema="gelap"] a berwarna
+   emas-cerah mengalahkan .tombol-emas/.lewati,
+   sehingga tulisan emas di atas latar emas
+   (kontras ±1,2:1, tidak kelihatan). Sapuan semua
+   tombol/tautan beraksen emas landing: tulisan di
+   atas emas selalu navy gelap palet logo
+   (kontras ±9,5:1), tombol navy bertulisan
+   putih/emas-cerah, hover + fokus tetap terbaca. */
+a.tombol-emas,html[data-tema="gelap"] a.tombol-emas,
+.menu-daftar a.menu-login,
+html[data-tema="gelap"] .menu-daftar a.menu-login,
+a.lewati,html[data-tema="gelap"] a.lewati{
+  color:var(--elbar-navy-deep)}
+a.tombol-emas:hover,html[data-tema="gelap"] a.tombol-emas:hover,
+.menu-daftar a.menu-login:hover,
+html[data-tema="gelap"] .menu-daftar a.menu-login:hover{
+  background:linear-gradient(135deg,#ffe1a1,var(--elbar-emas-cerah));
+  color:var(--elbar-navy-deep)}
+a.tombol-emas:focus-visible,
+.menu-daftar a.menu-login:focus-visible,
+a.lewati:focus-visible{
+  outline:3px solid var(--elbar-navy-deep);
+  box-shadow:0 0 0 6px var(--elbar-emas-cerah)}
+.pantau .lencana{color:var(--elbar-navy-deep)}
+a.tombol-garis,html[data-tema="gelap"] a.tombol-garis{color:#fff}
+a.tombol-garis:hover,html[data-tema="gelap"] a.tombol-garis:hover{
+  background:rgba(255,255,255,.16);color:#fff}
+html[data-tema="gelap"] a.menu-merek{color:#fff}
+html[data-tema="gelap"] .menu-daftar a{color:#eaf0fa}
+html[data-tema="gelap"] .menu-daftar a.aktif{color:#fff}
+html[data-tema="gelap"] .menu-daftar a.menu-login,
+html[data-tema="gelap"] .menu-daftar a.menu-login:hover{
+  color:var(--elbar-navy-deep)}
+.sosmed a,html[data-tema="gelap"] .sosmed a{color:#fff}
+.sosmed a:hover,html[data-tema="gelap"] .sosmed a:hover{
+  background:var(--elbar-merah);color:#fff}
+.slide a,html[data-tema="gelap"] .slide a{color:#fff}
+html[data-tema="gelap"] .footer-tautan a{color:#c8d8ec}
+html[data-tema="gelap"] .footer-tautan a:hover{
+  color:var(--elbar-emas-cerah)}
+html[data-tema="gelap"] .kontak-baris a{color:var(--muted)}
+.tag{color:var(--elbar-navy-deep)}
+.saringan button.aktif{color:#fff}
+.titik-carousel button.aktif{background:var(--elbar-emas)}
+.ke-atas:hover{background:var(--elbar-emas);
+  color:var(--elbar-navy-deep)}
+
+
+/* ===== v3.59 tampilan HP diperkuat =====
+   Laporan Fayhsa: di HP landing masih sama saja.
+   Pola v3.58 di HP memang banyak yang mati/datar
+   (spotlight + partikel mati di sentuh, bento
+   runtuh satu kolom polos, kartu pejabat pertama
+   hanya menonjol di desktop). Di HP kini: hero
+   berlogo gradasi besar di tengah + chip emas
+   menyala, bento satu kolom beraksen gradasi
+   statis pengganti spotlight (kartu pertama navy
+   penuh), marquee lebih besar, wordmark footer
+   + statistik menonjol. Tetap responsive ringan,
+   reduced-motion dihormati blok sesudah ini. */
+@media(max-width:640px){
+  header.hero{padding:38px 0 46px;text-align:left}
+  .logo-elbar-gradasi-hero{width:128px;height:128px;
+    margin:0 auto 16px;display:flex}
+  .logo-elbar-hero{width:110px;height:110px}
+  .hero .label-atas{justify-content:center;width:100%}
+  .hero h1{text-align:center;margin-left:auto;margin-right:auto}
+  .hero p{text-align:center;margin-left:auto;margin-right:auto}
+  .hero-chip{justify-content:center}
+  .hero-chip span{background:rgba(232,184,96,.20);
+    border-color:var(--elbar-emas);color:#ffe9bd;
+    box-shadow:0 4px 14px rgba(232,184,96,.25)}
+  .peta-bebas h2{text-align:center}
+  .marquee-grup span{font-size:.95rem;padding:13px 18px}
+  .marquee-elbar{border-top:3px solid var(--elbar-emas)}
+  .grid-layanan{gap:14px}
+  .kartu-layanan{padding:22px 20px 20px 24px;
+    box-shadow:inset 6px 0 0 var(--elbar-emas),var(--bayang);
+    background:radial-gradient(240px circle at 100% 0%,
+      rgba(232,184,96,.30),transparent 62%),
+      linear-gradient(160deg,var(--surface),var(--surface-2))}
+  .kartu-layanan:nth-child(even){
+    box-shadow:inset 6px 0 0 var(--elbar-merah),var(--bayang)}
+  .kartu-layanan::before{color:rgba(169,122,36,.38);
+    font-size:3.1rem}
+  .kartu-layanan:first-child{
+    background:radial-gradient(280px circle at 100% 0%,
+      rgba(246,207,125,.38),transparent 62%),
+      linear-gradient(150deg,var(--elbar-navy-deep),
+        var(--elbar-navy) 65%,var(--elbar-navy-soft));
+    color:#fff;box-shadow:inset 6px 0 0 var(--elbar-emas),
+      0 16px 34px rgba(0,26,54,.35)}
+  .kartu-layanan:first-child p{color:#d7e6f9}
+  .kartu-layanan:first-child::before{color:rgba(246,207,125,.45)}
+  .kartu-berita{box-shadow:inset 0 5px 0 var(--elbar-emas),
+    var(--bayang)}
+  .kartu-pejabat:first-child{
+    background:linear-gradient(150deg,var(--elbar-navy-deep),
+      var(--elbar-navy));color:#fff}
+  .kartu-pejabat:first-child p{color:var(--elbar-emas-cerah);
+    font-weight:700}
+  .kartu-stat .angka{font-size:2.9rem}
+  .footer-wordmark{font-size:clamp(4.4rem,22vw,7rem);
+    margin-bottom:18px}
+  .menu-daftar a.menu-login{text-align:center;
+    color:var(--elbar-navy-deep)}
 }
 
 @media(prefers-reduced-motion:reduce){

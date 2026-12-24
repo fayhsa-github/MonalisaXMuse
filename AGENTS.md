@@ -2271,6 +2271,35 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   cepat di HP. Isi/CMS/API/saklar statistik/pantau
   segera hadir/menu Login Petugas/bersih
   Monalisa-Siap Kerja tidak berubah perilaku.
+- **Kontras tombol kuning/emas landing (v3.59,
+  Fayhsa 24 Des 2026 16:28 WIB: "Warnanya gak
+  dirubah itu tombol kuning tulisannya ga
+  keliatan")**: akar masalah aturan tautan tema
+  gelap berwarna emas-cerah menimpa tulisan tombol
+  emas (emas di atas emas, kontras ±1,2:1). Aturan
+  hidup: tulisan di atas emas/kuning landing selalu
+  navy gelap palet logo Elang Barat (kontras
+  ±9,5:1) di tema terang DAN gelap — tombol hero
+  Lihat Layanan, Buka di Peta, menu Login Petugas,
+  tautan lewati ke isi, lencana pantau Segera
+  Hadir; tombol navy bertulisan putih (Hubungi
+  Kami garis, media sosial, carousel, saringan
+  aktif), hover/fokus tetap terbaca dan cincin
+  fokus tombol emas navy terlihat. Sapuan seluruh
+  permukaan landing, bukan satu tombol. Palet
+  logo, pola interaktif + responsive v3.58,
+  isi/CMS/API/menu Login Petugas/bersih
+  Monalisa-Siap Kerja tidak berubah. Tampilan HP
+  landing diperkuat sekalian (Fayhsa 24 Des 2026
+  16:29 WIB di HP masih sama saja): hero HP logo
+  gradasi besar di tengah + chip emas menyala,
+  bento satu kolom beraksen gradasi statis
+  pengganti spotlight sentuh (kartu layanan
+  pertama navy penuh, aksen kiri emas/merah
+  bergantian, nomor besar), marquee lebih besar,
+  kartu pejabat pertama navy juga di HP, angka
+  statistik + wordmark footer ELBAR menonjol;
+  tetap responsive ringan + reduced-motion.
 - **Notifikasi + bunyi Mona (v3.41, Fayhsa 24 Des 2026
   02:47 WIB)**: jawaban Mona masuk = badge angka di
   launcher/minibar bila panel tertutup/minimize, balon
