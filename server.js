@@ -114,6 +114,15 @@ const landingV350 = require('./lib/landing-v350');
 // landing kiriman Fayhsa (berkas biner dipasang terpisah
 // di PC, tidak ikut push; gradasi kotaknya di landing).
 const landingV355 = require('./lib/landing-v355');
+// v3.60 — pejabat landing model Unit Kerja: foto semua
+// 13 pejabat seed (termasuk tiga Kepala Urusan yang
+// sejak v3.50 inisial) + penurunan jenjang dari jabatan.
+const landingV360 = require('./lib/landing-v360');
+// v3.61 — landing model desain siapkerjabapas.id, objek
+// pelayanan publik saja: pengumuman, statistik
+// keberhasilan + sektor agregat, pelatihan berfoto,
+// mitra (CMS Admin TU; nama programnya tidak dibawa).
+const landingV361 = require('./lib/landing-v361');
 // v2.25 — nomor HP paste WhatsApp dll disimpan kanonis
 // 62xxxxxxxxxx (satu helper normalisasiNoTelp lib/fonnte.js,
 // cermin persis di public/app.js). Nomor yang tidak valid
@@ -10233,6 +10242,19 @@ function pastikanTabelLandingV348() {
   // data/landing-foto/seed-v355/.
   try { seedFotoBeritaLandingV355(); }
   catch (e) { console.log('Seed foto berita v3.55 dilewati:', e.message); }
+  // v3.60 — foto pejabat Unit Kerja seed dihubungkan bila
+  // berkasnya sudah dipasang terpisah di
+  // data/landing-foto/seed-v360/.
+  try { seedFotoPejabatLandingV360(); }
+  catch (e) { console.log('Seed foto pejabat v3.60 dilewati:', e.message); }
+  // v3.61 — objek pelayanan publik model
+  // siapkerjabapas.id (pengumuman/keberhasilan/sektor/
+  // mitra + pelatihan) seed sekali + foto pelatihannya
+  // bila berkas seed-v361 sudah dipasang terpisah.
+  try { seedObjekLandingV361(); }
+  catch (e) { console.log('Seed objek landing v3.61 dilewati:', e.message); }
+  try { seedFotoPelatihanLandingV361(); }
+  catch (e) { console.log('Seed foto pelatihan v3.61 dilewati:', e.message); }
 }
 // v3.49 — seed awal CMS landing dari siapkerjabapas.id
 // (dikunci Fayhsa 24 Des 2026: pejabat nama+jabatan saja
@@ -10387,6 +10409,190 @@ function seedFotoBeritaLandingV355() {
     tandai();
   }
 }
+// v3.60 — seed foto pejabat Unit Kerja sekali +
+// idempoten per pejabat (Fayhsa 24 Des 2026 16:47 WIB:
+// model Unit Kerja siapkerjabapas.id, semua foto
+// muncul). Pola seed foto pejabat v3.50: berkas biner
+// dipasang terpisah ke data/landing-foto/seed-v360/ di
+// PC, seed menghubungkan ke pejabat seed bernama persis.
+// Beda dari v3.50: foto seed lama v3.50 boleh diganti
+// foto Unit Kerja yang lebih baru, dan tiga Kepala
+// Urusan yang belum berfoto wajib jadi berfoto.
+// Pembeda foto Admin TU vs seed lama: penanda
+// landing_foto_v350_* + isi berkas — foto_ext terisi
+// TANPA penanda v3.50 = unggahan Admin TU, tidak
+// pernah ditimpa; foto_ext terisi DENGAN penanda
+// v3.50 hanya diganti bila isi berkasnya persis sama
+// dengan berkas seed-v350 sumbernya (masih seed lama;
+// bila beda = sudah diganti Admin TU, dipertahankan);
+// foto_ext kosong DENGAN penanda v3.50 = foto seed
+// lama dihapus Admin TU, tidak dihidupkan lagi.
+// Penanda per pejabat (pengaturan landing_foto_v360_*)
+// hanya terpasang sesudah foto terhubung ATAU keadaan
+// Admin TU di atas — berkas belum dipasang tidak
+// mengunci seed (pasang berkas + restart = terhubung).
+// Publik hanya nama + jabatan + foto; NIP/pangkat
+// sumber Unit Kerja tidak diambil.
+function seedFotoPejabatLandingV360() {
+  const folderSeed = path.join(folderFotoLandingV348(), 'seed-v360');
+  const mimeDariExt = { jpg: 'image/jpeg', png: 'image/png',
+    webp: 'image/webp' };
+  const adaPenanda = (kunci) => !!db.prepare(
+    'SELECT nilai FROM pengaturan WHERE kunci = ?').get(kunci);
+  for (const f of landingV360.FOTO_PEJABAT_SEED_V360) {
+    const kunci = 'landing_foto_v360_'
+      + f.berkas.replace(/\.[a-z]+$/, '');
+    if (adaPenanda(kunci)) continue;
+    const pejabat = db.prepare(
+      'SELECT id, foto_ext FROM landing_pejabat WHERE nama = ?')
+      .get(f.nama);
+    if (!pejabat) continue;
+    const tandai = () => db.prepare(`INSERT INTO pengaturan
+      (kunci, nilai, diubah_pada)
+      VALUES (?, '1', datetime('now','localtime'))
+      ON CONFLICT(kunci) DO NOTHING`).run(kunci);
+    const seedLama = landingV350.FOTO_PEJABAT_SEED_V350
+      .find(x => x.nama === f.nama);
+    const penandaLama = seedLama && adaPenanda('landing_foto_v350_'
+      + seedLama.berkas.replace(/\.[a-z]+$/, ''));
+    if (pejabat.foto_ext && !penandaLama) { tandai(); continue; }
+    if (!pejabat.foto_ext && penandaLama) { tandai(); continue; }
+    if (pejabat.foto_ext && penandaLama) {
+      const kini = berkasFotoLandingV348(
+        'pejabat', pejabat.id, pejabat.foto_ext);
+      const lama = path.join(folderFotoLandingV348(),
+        'seed-v350', seedLama.berkas);
+      const masihSeedLama = kini && fs.existsSync(kini)
+        && fs.existsSync(lama)
+        && fs.readFileSync(kini).equals(fs.readFileSync(lama));
+      if (!masihSeedLama) { tandai(); continue; }
+    }
+    const ext = f.berkas.split('.').pop();
+    if (!mimeDariExt[ext]) continue;
+    const sumber = path.join(folderSeed, f.berkas);
+    if (!fs.existsSync(sumber)) continue;
+    const isi = fs.readFileSync(sumber);
+    if (isi.length > 5 * 1024 * 1024
+      || !gambarBufferSahV293({ buffer: isi, mimetype: mimeDariExt[ext] })) {
+      continue;
+    }
+    const tujuan = berkasFotoLandingV348('pejabat', pejabat.id, ext);
+    if (!tujuan) continue;
+    fs.writeFileSync(tujuan, isi);
+    for (const e of ['jpg', 'png', 'webp']) {
+      if (e !== ext) hapusFotoLandingV348('pejabat', pejabat.id, e);
+    }
+    db.prepare(`UPDATE landing_pejabat
+      SET foto_ext = ?, diubah_pada = datetime('now','localtime')
+      WHERE id = ?`).run(ext, pejabat.id);
+    tandai();
+  }
+}
+
+// v3.61 — seed objek pelayanan publik model desain
+// siapkerjabapas.id (Fayhsa 24 Des 2026 16:54-16:58
+// WIB: modelnya saja + objek yang perlu, nama
+// programnya tidak dibawa). Sekali + idempoten:
+// penanda landing_seed_v361, objek hanya bila belum
+// pernah diatur, pelatihan hanya judul yang belum ada
+// — ubahan/hapusan Admin TU tidak pernah ditimpa atau
+// dihidupkan lagi. Angka keberhasilan/sektor awal dari
+// situs resmi Bapas sendiri, diatur CMS Admin TU dan
+// terpisah dari saklar agregat Monalisa v3.48. Hanya
+// agregat; nama peserta/klien tidak pernah di-seed.
+function seedObjekLandingV361() {
+  const penanda = db.prepare(
+    "SELECT nilai FROM pengaturan WHERE kunci = 'landing_seed_v361'")
+    .get();
+  if (penanda) return;
+  const objekAda = db.prepare(
+    "SELECT nilai FROM pengaturan WHERE kunci = 'landing_objek_v361'")
+    .get();
+  if (!objekAda) {
+    const v = landingV361.validasiObjekLandingV361(
+      landingV361.SEED_OBJEK_V361);
+    if (v.ok) {
+      db.prepare(`INSERT INTO pengaturan (kunci, nilai, diubah_pada)
+        VALUES ('landing_objek_v361', ?, datetime('now','localtime'))`)
+        .run(JSON.stringify(v.objek));
+    }
+  }
+  const maks = db.prepare(
+    'SELECT COALESCE(MAX(urutan), 0) m FROM landing_berita').get().m;
+  let urutan = Number(maks) + 1;
+  const ins = db.prepare(`INSERT INTO landing_berita
+    (judul, isi, kategori, tanggal, tautan, aktif, urutan)
+    VALUES (?, ?, 'Kegiatan Bimker', ?, NULL, 1, ?)`);
+  for (const t of landingV361.SEED_PELATIHAN_V361) {
+    const ada = db.prepare(
+      'SELECT id FROM landing_berita WHERE judul = ?').get(t.judul);
+    if (ada) continue;
+    const v = landingV348.validasiBeritaLandingV348(
+      { judul: t.judul, isi: t.isi, kategori: 'Kegiatan Bimker',
+        tanggal: t.tanggal }, hariIniLocal());
+    if (!v.ok) continue;
+    ins.run(v.berita.judul, v.berita.isi, v.berita.tanggal, urutan++);
+  }
+  db.prepare(`INSERT INTO pengaturan (kunci, nilai, diubah_pada)
+    VALUES ('landing_seed_v361', '1', datetime('now','localtime'))
+    ON CONFLICT(kunci) DO NOTHING`).run();
+}
+// v3.61 — seed foto pelatihan kerja pola v3.55: berkas
+// biner dipasang terpisah ke data/landing-foto/
+// seed-v361/ di PC, seed menghubungkan ke berita
+// pelatihan berjudul persis yang belum berfoto.
+// Penanda per pelatihan hanya sesudah terhubung atau
+// sudah berfoto Admin TU; berkas belum dipasang tidak
+// mengunci, ubahan/hapusan Admin TU tidak ditimpa.
+function seedFotoPelatihanLandingV361() {
+  const folderSeed = path.join(folderFotoLandingV348(), 'seed-v361');
+  const mimeDariExt = { jpg: 'image/jpeg', png: 'image/png',
+    webp: 'image/webp' };
+  for (const f of landingV361.SEED_PELATIHAN_V361) {
+    const kunci = 'landing_foto_v361_'
+      + f.berkas.replace(/\.[a-z]+$/, '');
+    const penanda = db.prepare(
+      'SELECT nilai FROM pengaturan WHERE kunci = ?').get(kunci);
+    if (penanda) continue;
+    const berita = db.prepare(
+      'SELECT id, foto_ext FROM landing_berita WHERE judul = ?')
+      .get(f.judul);
+    if (!berita) continue;
+    const tandai = () => db.prepare(`INSERT INTO pengaturan
+      (kunci, nilai, diubah_pada)
+      VALUES (?, '1', datetime('now','localtime'))
+      ON CONFLICT(kunci) DO NOTHING`).run(kunci);
+    if (berita.foto_ext) { tandai(); continue; }
+    const ext = f.berkas.split('.').pop();
+    if (!mimeDariExt[ext]) continue;
+    const sumber = path.join(folderSeed, f.berkas);
+    if (!fs.existsSync(sumber)) continue;
+    const isi = fs.readFileSync(sumber);
+    if (isi.length > 5 * 1024 * 1024
+      || !gambarBufferSahV293({ buffer: isi, mimetype: mimeDariExt[ext] })) {
+      continue;
+    }
+    const tujuan = berkasFotoLandingV348('berita', berita.id, ext);
+    if (!tujuan) continue;
+    fs.writeFileSync(tujuan, isi);
+    db.prepare(`UPDATE landing_berita
+      SET foto_ext = ?, diubah_pada = datetime('now','localtime')
+      WHERE id = ?`).run(ext, berita.id);
+    tandai();
+  }
+}
+function objekLandingV361() {
+  pastikanTabelLandingV348();
+  const r = db.prepare(
+    "SELECT nilai FROM pengaturan WHERE kunci = 'landing_objek_v361'")
+    .get();
+  let mentah = null;
+  try { mentah = JSON.parse((r && r.nilai) || 'null'); }
+  catch (e) { mentah = null; }
+  const v = landingV361.validasiObjekLandingV361(
+    mentah || landingV361.SEED_OBJEK_V361);
+  return v.ok ? v.objek : landingV361.SEED_OBJEK_V361;
+}
 function folderFotoLandingV348() {
   const f = path.join(__dirname, 'data', 'landing-foto');
   fs.mkdirSync(f, { recursive: true });
@@ -10501,6 +10707,7 @@ app.get('/api/admin-landing', requireAuth, (req, res) => {
     kontak: p.kontak,
     sambutan: p.sambutan,
     statistik_tampil: p.statistik_tampil,
+    objek: objekLandingV361(),
     ringkas: ringkasLandingV348(),
   });
 });
@@ -10776,6 +10983,25 @@ app.get('/api/admin-landing/:jenis(berita|pejabat)/:id/foto',
     if (!gerbangLandingAdminTuV348(req, res)) return;
     kirimFotoLandingV348(req, res, false);
   });
+
+// --- Objek pelayanan publik v3.61 (pengumuman,
+// keberhasilan, sektor, mitra; CMS Admin TU) ---
+app.put('/api/admin-landing/objek', requireAuth, (req, res) => {
+  if (!gerbangLandingAdminTuV348(req, res)) return;
+  const hasil = landingV361.validasiObjekLandingV361(req.body || {});
+  if (!hasil.ok) return res.status(400).json({ error: hasil.error });
+  pastikanTabelLandingV348();
+  db.prepare(`INSERT INTO pengaturan
+    (kunci, nilai, diubah_oleh, diubah_pada)
+    VALUES ('landing_objek_v361', ?, ?, datetime('now','localtime'))
+    ON CONFLICT(kunci) DO UPDATE SET nilai = excluded.nilai,
+      diubah_oleh = excluded.diubah_oleh,
+      diubah_pada = excluded.diubah_pada`)
+    .run(JSON.stringify(hasil.objek), sid(req.user.id));
+  logAkt(null, req.user.id, 'Objek landing diubah',
+    'Pengumuman, statistik keberhasilan, sektor, dan mitra landing page diubah oleh Admin TU (isi tidak dicatat di audit).');
+  res.json({ ok: true, objek: objekLandingV361() });
+});
 // --- Hubungi Kami + sambutan + saklar statistik ---
 app.put('/api/admin-landing/pengaturan', requireAuth, (req, res) => {
   if (!gerbangLandingAdminTuV348(req, res)) return;
@@ -10868,6 +11094,7 @@ app.get('/api/publik/landing', (req, res) => {
       .map(b => ({ judul: b.judul, media: b.media,
         tanggal: b.tanggal, tautan: b.tautan })),
     statistik,
+    objek: landingV361.objekPublikV361(objekLandingV361()),
     peta: petaPublikLandingV350(p.statistik_tampil),
     kunjungan: kunjunganLandingV348(),
     pantau_litmas: {
