@@ -2,7 +2,7 @@ import fs from 'node:fs'; import assert from 'node:assert';
 const app=fs.readFileSync('public/app.js','utf8'), css=fs.readFileSync('public/style.css','utf8');
 const agents=fs.readFileSync('AGENTS.md','utf8'), arsip=fs.readFileSync('AGENTS-arsip-riwayat.md','utf8');
 let n=0; const t=(c,m)=>{assert(c,m);n++};
-t(app.includes("const APP_VERSION = 'v3.46';"),'versi v3.39');
+t(app.includes("const APP_VERSION = 'v3.47';"),'versi v3.39');
 t(app.includes('data-beban-infografis')&&app.includes('siapkanAnimasiBebanV339'),'pemicu animasi');
 t(app.includes('new IntersectionObserver')&&app.includes('threshold: 0.2'),'saat terlihat');
 t(app.includes('data-beban-hitung="${urut.length}"')&&app.includes('data-beban-hitung="${urut[0].jumlah}"'),'angka lencana dari sumber');

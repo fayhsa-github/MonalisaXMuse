@@ -1944,6 +1944,33 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   penjamin beralamat/nomor HP TIDAK disimpan riwayat
   browser (placeholder saja), tidak masuk database/audit/
   ai_log isi chat, tidak ke Google (Mona tetap lokal).
+- **Mona pertanyaan data tidak tertelan panduan (v3.47,
+  laporan Fayhsa 24 Des 2026 09:10 WIB: "klien aktif
+  bimbingan yang berakhir tahun depan siapa aja?" dijawab
+  panduan pembimbingan)**: akar masalah kata pemicu
+  panduan "apa" tanpa batas kata ikut menangkap "siapa"
+  dan aturan panduan berjalan sebelum lingkup data.
+  Perbaikan menyeluruh: pemicu "apa" panduan/bantuan
+  wajib berbatas kata (\bapa\b) di semua aturan panduan
+  (kuhp/reintegrasi/pengawasan/pendampingan/pembimbingan/
+  persuratan/asesmen/penjamin/izin/arsip/bantuan),
+  pertanyaan berpenanda data (siapa/daftar/berapa/
+  berakhir/pengakhiran/tahun/berjalan/belum/jadwal;
+  "kapan" bukan penanda, "KUHP baru berlaku kapan"
+  tetap panduan) +
+  topik layanan masuk lingkup datanya (pengakhiran
+  rentang tahun depan/tertentu/bulan depan,
+  klien-berjalan, data-ambigu untuk layanan tanpa
+  lingkup daftar khusus), kata layanan bukan nama klien
+  ("klien pembimbingan berakhir 2028 siapa" = daftar
+  pengakhiran, bukan spesifik). Panduan murni ("pembimbingan
+  itu apa", "apa itu klien aktif bimbingan", "jelaskan
+  pembimbingan", "beda pendampingan dan pembimbingan
+  apa") tetap panduan server langsung. Sapaan panduan
+  konsisten gender tercatat + aku-kamu, penutup
+  "... ya, Bapak/Ibu." menjadi "ya." (tidak lagi
+  "ya, kamu"). Konteks lanjutan v3.45 utuh ("yang tahun
+  2028?" sesudah daftar pengakhiran 2027).
 - **Notifikasi + bunyi Mona (v3.41, Fayhsa 24 Des 2026
   02:47 WIB)**: jawaban Mona masuk = badge angka di
   launcher/minibar bila panel tertutup/minimize, balon

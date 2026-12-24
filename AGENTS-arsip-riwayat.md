@@ -11130,3 +11130,57 @@ disimpan), tidak masuk database/audit/ai_log isi chat,
 tidak dikirim Google. Test tools/test-v346.mjs (nama/
 alamat/nomor samaran, kebocoran antar-PK dua arah).
 APP_VERSION v3.46.
+
+## Definisi v3.47 — Mona pertanyaan data tidak tertelan panduan
+
+Laporan Fayhsa 24 Des 2026 09:10 WIB (screenshot akun
+Ahmad Saipulloh): "klien aktif bimbingan yang berakhir
+tahun depan siapa aja?" dijawab Mona panduan umum
+pembimbingan, padahal harusnya daftar klien Aktif
+Bimbingan berakhir tahun depan (2027) caseload penanya.
+Akar masalah terverifikasi di v3.46:
+klasifikasikanMonaV319 frasa itu = panduan-pembimbingan
+(sama varian tahun 2027), sebab aturan panduan-
+pembimbingan memicu pada frasa "klien aktif bimbingan"
++ pola /(apa|arti|jelaskan|beda|perbedaan)/ tanpa batas
+kata sehingga "siapa" ikut memicu, dan aturan panduan
+berjalan sebelum aturan pengakhiran. Perbaikan sapu
+menyeluruh, bukan satu frasa: (1) pemicu "apa" wajib
+berbatas kata (\bapa\b) di semua aturan panduan/bantuan
+yang memakai pola itu (kuhp, reintegrasi, pengawasan,
+pendampingan, pembimbingan, persuratan, asesmen,
+penjamin, izin, arsip, bantuan) — "siapa" tidak lagi
+memicu panduan mana pun; (2) penjaga negatif penanda
+data (siapa/daftar/berapa/berakhir/pengakhiran/
+tahun/berjalan/belum/jadwal; "kapan" bukan penanda
+supaya "KUHP baru berlaku kapan" tetap panduan) pada aturan panduan luas
+pola panduan-wajlap existing, sehingga pertanyaan data
+jatuh ke lingkup datanya: pengakhiran (berakhir tahun
+depan/2027/2028/bulan depan, rentang
+rentangPengakhiranMonaV335 existing memahami tahun
+depan/ini/lalu), klien-berjalan ("klien aktif bimbingan
+siapa aja"), data-ambigu tanya balik spesifik untuk
+layanan tanpa lingkup daftar khusus (pendampingan/
+pengawasan/asesmen/penjamin siapa saja, asesmen klien
+siapa saja yang belum — bukan daftar klien berjalan
+yang tidak ditanyakan); (3) kata layanan (pembimbingan/
+bimbingan/pengawasan/pendampingan/asesmen/persuratan/
+reintegrasi/diversi/anev) bukan nama klien, sehingga
+"klien pembimbingan berakhir 2028 siapa" daftar
+pengakhiran bukan klien-spesifik. Panduan murni tetap
+panduan server langsung tanpa model: "pembimbingan itu
+apa", "apa itu klien aktif bimbingan", "jelaskan
+pembimbingan", "beda pendampingan dan pembimbingan
+apa", "pengawasan itu apa", "penjamin itu apa", "cuti
+bersyarat itu apa" panduan-reintegrasi. Sapaan panduan
+diperiksa konsisten gender tercatat + aku-kamu v3.42
+(Bapak/Ibu sesuai jenis kelamin tercatat, belum tercatat
+nama saja, tidak "Bapak/Ibu"); penutup panduan
+"... ya, Bapak/Ibu." yang sesudah sapaan awal terbaca
+"ya, kamu" di screenshot menjadi "ya.", isi panduan
+tidak berubah. Konteks lanjutan v3.45 utuh: sesudah
+daftar pengakhiran 2027, "yang tahun 2028?" pengakhiran
+rentang baru. Hak akses data existing (PK caseload
+sendiri), tabel manis existing, Mona tetap AI lokal.
+Test tools/test-v347.mjs (kasus persis Fayhsa + sapuan
+frasa + sandbox dua PK). APP_VERSION v3.47.
