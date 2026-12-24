@@ -2408,6 +2408,26 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   reduced-motion tetap. Isi/CMS/API/menu Login
   Petugas/bersih Monalisa-Siap Kerja tidak berubah,
   /login Host publik diarahkan v3.56.
+- **Penenang Mona dari AI lokal (v3.69, Fayhsa 25 Des 2026
+  01:40 WIB "penenangnya dari ai lokal ya bukan jawaban
+  kaku")**: selama Mona menyusun jawaban pertanyaan bebas,
+  kalimat penenang pertama dihasilkan AI lokal yang sama
+  (antrean existing, prompt terkunci
+  lib/penenang-mona-v369.js, suhu bervariasi, token sedikit,
+  batas pendek 8 detik), nyambung pertanyaan/topik
+  terakhir, sopan gaul akrab aku-kamu + sapaan tercatat,
+  pemeriksa menolak angka/nama/janji hasil/kepanjangan.
+  Klien web + mobile meminta penenang sebelum jawaban utama
+  (endpoint /api/chatbot-mona/penenang +
+  /api/mobile/v1/mona/penenang, satu handler) supaya tidak
+  antre di belakang jawaban itu sendiri; hanya lingkup
+  yang disusun model (klien/litmas berjalan, hari libur,
+  penjamin) yang ditahan sebentar, lingkup server-seketika
+  langsung lewat tanpa penenang. Model sibuk/dingin/saklar
+  mati/gagal/ditolak pemeriksa = cadangan kalimat
+  bervariasi jujur; penenang menyusul menunggu lama tetap
+  cadangan berganti-ganti. Isi chat tidak disimpan, ai_log
+  permukaan 'chatbot-mona-penenang' tanpa isi.
 - **Login tidak memblokir (v3.68, Fayhsa 25 Des 2026
   00:52 WIB login mobile 30 detik, aplikasi menyerah
   batas 20 detik)**: pemeriksaan + hash password
