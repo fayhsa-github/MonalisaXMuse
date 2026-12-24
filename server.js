@@ -61,6 +61,8 @@ const mobileV363 = require('./lib/mobile-v363');
 // berkoordinat + antre offline idempoten, profil klien ringkas,
 // Mona mobile) di atas fondasi v3.63.
 const mobileV364 = require('./lib/mobile-v364');
+// v3.66 — profil mobile foto + seksi pengguna sendiri.
+const mobileV366 = require('./lib/mobile-v366');
 // v2.93 — penghilang background foto klien otomatis bergradasi
 // Monalisa, lokal penuh di server (model MODNet offline di
 // folder model/, foto tidak pernah ke layanan luar). Model/
@@ -9171,10 +9173,20 @@ function mobileCatatGagalV363(kunci) {
 }
 function profilMobileV363(u) {
   const p = pub(u);
+  // v3.66 — seksi dari data existing (users.seksi BKA/BKD,
+  // cadangan peran tambahan Kasubsi); tanpa catatan seksi
+  // null jujur. Foto hanya penanda + jalur mobile
+  // terautentikasi, bukan nama berkas mentah.
+  const seksi = mobileV366.kodeSeksiV366(u, peranTambahanUser(u.id));
+  const adaFoto = !!(u && u.foto_path);
   return { id: p.id, nama: p.nama, username: p.username,
     peran: p.peran, peran_label: p.peran_label,
     jabatan: p.jabatan, jabatan_fungsional_label: p.jabatan_fungsional_label,
-    jenis_kelamin: p.jenis_kelamin };
+    jenis_kelamin: p.jenis_kelamin,
+    seksi, seksi_label: mobileV366.labelSeksiV366(seksi),
+    ada_foto: adaFoto,
+    foto_url: adaFoto ? '/api/mobile/v1/profil/foto?v='
+      + String(u.foto_diubah_pada || '').replace(/[^0-9A-Za-z]/g, '') : null };
 }
 function buatSesiMobileV363(u, perangkatNama, platform) {
   const sekarang = Date.now();
@@ -9325,6 +9337,20 @@ app.get('/api/mobile/v1/profil', requireMobilePkV363, (req, res) => {
   res.json({ ok: true, user: profilMobileV363(req.user),
     perangkat: { nama: req.mobileSesi.perangkat_nama,
       platform: req.mobileSesi.platform || null } });
+});
+// v3.66 — foto profil pengguna sendiri lewat token mobile:
+// hanya foto pemilik token, bukan publik, tanpa nama berkas
+// mentah, cache no-store (pola /api/profil/foto web v1.64).
+app.get('/api/mobile/v1/profil/foto', requireMobilePkV363, (req, res) => {
+  if (!req.user.foto_path) return res.status(404).json({ error: 'Foto profil belum ada' });
+  const berkas = pathUploadsAmanV177(req.user.foto_path);
+  if (!berkas || !fs.existsSync(berkas)) {
+    return res.status(404).json({ error: 'Foto profil belum ada' });
+  }
+  res.type(['image/jpeg', 'image/png', 'image/webp'].includes(req.user.foto_mime)
+    ? req.user.foto_mime : 'image/jpeg');
+  res.set('Cache-Control', 'no-store');
+  res.sendFile(berkas);
 });
 function tugasMobilePkV363(user) {
   // Persis penyaring Tugas Saya web untuk PK biasa: hanya tugas
