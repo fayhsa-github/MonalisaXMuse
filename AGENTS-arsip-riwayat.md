@@ -12280,3 +12280,28 @@ AI tinggal satu, RAM bebas diukur ulang di PC.
 Test tools/test-v365.mjs (llama tiruan dua instance:
 satu spawn, saklar mati tidak mengganggu, respawn
 tepat satu). APP_VERSION v3.65.
+
+## Definisi v3.66
+
+Profil mobile foto + seksi (Fayhsa 24 Des 2026
+22:21 WIB "Iya", sesudah laporan tab Profil mobile
+foto/seksi belum dikirim API). profilMobile
+menambah seksi + seksi_label dari data existing:
+users.seksi BKA/BKD, cadangan seksi peran tambahan
+Kasubsi; label Seksi Bimbingan Klien Anak (BKA) /
+Seksi Bimbingan Klien Dewasa (BKD); tanpa catatan
+seksi null jujur, PK tidak dikarang seksinya.
+ada_foto + foto_url jalur mobile terautentikasi.
+GET /api/mobile/v1/profil/foto di belakang token PK
+v3.63 menyajikan hanya foto profil pemilik token
+(users.foto_path existing, pathUploadsAmanV177,
+mime jpeg/png/webp whitelist, Cache-Control
+no-store, 404 jujur belum ada foto), bukan publik,
+tanpa nama berkas mentah, tanpa NIP/kontak/alamat.
+Helper lib/mobile-v366.js. Aplikasi Monalisa Mobile
+tab Profil + kepala aplikasi menampilkan foto asli
+bila ada, inisial bila belum; foto dimuat dengan
+header Authorization token akses, tidak disimpan
+permanen di HP. Test tools/test-v366.mjs (foto/
+seksi milik sendiri, tanpa token 401, antar-pengguna
+tidak bocor). APP_VERSION v3.66.
