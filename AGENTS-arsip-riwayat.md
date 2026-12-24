@@ -11581,3 +11581,45 @@ lalu restart. Sisanya tidak berubah: menu Login
 Petugas ke https://monalisa.elbar.my.id/, landing
 bersih Monalisa/Siap Kerja.
 Test tools/test-v354.mjs. APP_VERSION v3.54.
+
+## Definisi v3.55 — Foto kegiatan Bimker landing bergradasi di kotaknya
+
+Arahan Fayhsa 24 Des 2026 11:34 WIB mengutip enam
+kartu Kegiatan Bimker seed v3.49 (Penutupan/
+Pembukaan Pelatihan Tata Boga Angkatan II 18/15 Des
+2026, Barbershop Angkatan III 11/8 Des 2026, Satpam
+Angkatan IV 4/1 Des 2026): "ini pakein foto dengan
+gradasi ya di kotaknya". Foto diambil dari file
+landing kiriman Fayhsa index__15.html (foto kegiatan
+resmi tertanam di sana). Tidak ada foto persis acara
+pembukaan/penutupan angkatan itu di sumber yang bisa
+dibaca, jadi yang dipakai foto kegiatan sejenis dari
+file yang sama: peserta tata boga menyiapkan adonan
+soft cookies untuk dua kartu Tata Boga, peserta
+barber praktik pangkas rambut untuk dua kartu
+Barbershop, foto gedung resmi kementerian untuk dua
+kartu Satpam (foto pelatihan satpam tidak ada di
+file kiriman maupun halaman publik siapkerjabapas.id
+yang bisa dibaca); potongan kiri/kanan dibedakan
+supaya pembukaan dan penutupan tidak identik. Enam
+berkas hasil ekstrak di
+~/workspace/foto-bimker-landing-v355/ (01-06 jpg,
+total 572 KB) dipasang terpisah ke
+data/landing-foto/seed-v355/ kedua instance PC
+sesudah push, lalu restart; seed server
+(lib/landing-v355.js + seedFotoBeritaLandingV355)
+menghubungkan per berita berjudul persis sekali +
+idempoten pola foto pejabat v3.50, ubahan/hapusan
+Admin TU tidak ditimpa/dihidupkan lagi. Kartu Berita
+& Kegiatan landing bertepi gradasi navy-emas gaya
+baru, foto berlapisan gradasi transparan + garis
+gradasi emas di bawah foto, label kategori
+bergradasi, kartu tanpa foto tampil blok gradasi,
+carousel berita gradasi diperkaya + garis bawah
+gradasi; teks terbaca gelap/terang, HP tidak
+overflow, reduced-motion dihormati. Sisanya tidak
+berubah: peta gradasi tanpa kotak, logo ELBAR
+bergradasi, menu Login Petugas ke
+https://monalisa.elbar.my.id/, landing bersih
+Monalisa/Siap Kerja.
+Test tools/test-v355.mjs. APP_VERSION v3.55.
