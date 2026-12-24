@@ -11532,3 +11532,52 @@ angka, hitungan tidak dilakukan), ketuk kecamatan
 menampilkan nama + agregat bila saklar nyala. Hanya
 agregat, tanpa nama/alamat klien.
 Test tools/test-v352.mjs. APP_VERSION v3.52.
+
+## Definisi v3.53 — Landing peta bebas kotak bergradasi + ikon ELBAR
+
+Arahan Fayhsa 24 Des 2026 11:27-11:28 WIB: tulisan
+catatan peta "Angka pada pin: klien Aktif Bimbingan
+per kecamatan (agregat saja, tanpa nama dan alamat
+klien). Batas wilayah: Badan Informasi Geospasial
+(BIG), indikatif." dihilangkan dari landing publik
+(atribusi BIG tetap di berkas GeoJSON, lisensi);
+"petanya gak usah pake kotak gitu" — peta GeoJSON
+tanpa kotak/kartu berbingkai, menyatu latar halaman;
+"dibuat melebar aja dengan gradasi warna" — peta
+melebar memenuhi lebar bagian halamannya,
+kecamatan gradasi warna navy-emas gaya baru, label +
+pin angka saklar statistik tetap terbaca, ketuk
+kecamatan tetap, HP tidak overflow; "terus ikon
+elbar di munculin ya" — logo ELBAR resmi asli
+(maskot elang berseragam PASTI BISA, diekstrak dari
+file kiriman Fayhsa index__15.html, tidak digambar
+ulang) tampil di menu + hero landing sebagai
+public/logo-elbar.webp, biner dipasang terpisah ke
+kedua instance PC seperti foto pejabat v3.50.
+Landing tetap tanpa Monalisa/Siap Kerja, menu Login
+Petugas ke https://monalisa.elbar.my.id/.
+Test tools/test-v353.mjs. APP_VERSION v3.53.
+
+## Definisi v3.54 — Logo ELBAR landing bergradasi
+
+Arahan Fayhsa 24 Des 2026 11:28 WIB: "pake gradasi
+gitu ya logo elbarnya". Logo ELBAR resmi di menu +
+hero landing publik diberi bingkai/cincin gradasi
+conic navy-emas gaya baru dengan cahaya lembut di
+belakangnya; cincin hero berputar sangat pelan dan
+prefers-reduced-motion dihormati. Gambar logo
+aslinya (maskot elang berseragam PASTI BISA) utuh
+persis — tidak diubah, dipotong, atau digambar
+ulang; gradasi hanya perlakuan bingkai/latar di
+sekelilingnya, menu + hero konsisten, gelap/terang
+terbaca, HP tidak overflow. Paket ini menyerap
+v3.53 yang belum push (peta melebar gradasi tanpa
+kotak, catatan peta hilang, ikon ELBAR tampil);
+definisi v3.53 tetap tercatat di atas. Berkas biner
+public/logo-elbar.webp (sumber
+~/workspace/logo-elbar-v353.webp) tetap dipasang
+terpisah ke public/ kedua instance PC sesudah push,
+lalu restart. Sisanya tidak berubah: menu Login
+Petugas ke https://monalisa.elbar.my.id/, landing
+bersih Monalisa/Siap Kerja.
+Test tools/test-v354.mjs. APP_VERSION v3.54.
