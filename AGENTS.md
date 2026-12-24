@@ -2399,6 +2399,27 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   reduced-motion tetap. Isi/CMS/API/menu Login
   Petugas/bersih Monalisa-Siap Kerja tidak berubah,
   /login Host publik diarahkan v3.56.
+- **Monalisa Mobile fondasi tahap 1 (v3.63, Fayhsa
+  24 Des 2026 20:36 WIB "Oke mulain aja")**: project
+  terpisah React Native + Expo (iOS+Android, tanpa
+  Play Store dulu, pengguna PK dulu, simulasi Expo Go
+  di HP Fayhsa); server menambah API /api/mobile/v1/
+  (login Username/NIP+password bcrypt existing,
+  verifikasi 2 langkah existing dihormati lewat token
+  pending 5 menit, token akses 15 menit + refresh
+  berputar 30 hari tersimpan hash per perangkat di
+  mobile_sesi, logout mencabut sesi perangkat,
+  rate limit login mobile, audit tanpa token/kode).
+  Endpoint baca PK: profil ringkas, Tugas Saya
+  (penyaring pk_id sendiri + status turunan
+  tampilanTugasV183 persis web), ringkasan
+  beban/deadline; peran non-PK ditolak jujur tahap
+  ini, wajib ganti password tetap lewat web.
+  Keamanan alternatif nomor 1 Fayhsa: login Monalisa
+  sendiri diperkuat, TANPA Cloudflare Access, tanpa
+  Tailscale di HP PK; token di HP hanya secure store
+  + kunci biometrik aplikasi. Mobile klien ke
+  server+database yang sama, bukan database kedua.
 - **Notifikasi + bunyi Mona (v3.41, Fayhsa 24 Des 2026
   02:47 WIB)**: jawaban Mona masuk = badge angka di
   launcher/minibar bila panel tertutup/minimize, balon
