@@ -11744,3 +11744,70 @@ besar. Gelap/terang terbaca, prefers-reduced-motion
 dihormati (marquee/partikel/angka berhenti), cepat
 di HP jaringan pas-pasan.
 Test tools/test-v358.mjs. APP_VERSION v3.58.
+
+## Definisi v3.59
+
+Kontras tombol kuning/emas landing diperbaiki
+(Fayhsa 24 Des 2026 16:28 WIB: "Warnanya gak
+dirubah itu tombol kuning tulisannya ga
+keliatan"). Akar masalah ditemukan di
+public/landing.html: aturan umum tema gelap
+`html[data-tema="gelap"] a{color:var(--emas-cerah)}`
+lebih spesifik daripada `.tombol-emas` dan
+`.lewati`, sehingga di tema gelap (termasuk
+mengikuti perangkat) tulisan tombol emas menjadi
+emas-cerah di atas gradasi emas — kontras
+±1,2:1, praktis tidak kelihatan. Tombol yang
+kena: hero "Lihat Layanan" dan "Buka di Peta"
+(keduanya .tombol-emas), tautan lewati ke isi;
+menu Login Petugas selamat karena selektornya
+lebih spesifik, tetapi ikut dikunci eksplisit.
+
+Sapuan seluruh permukaan landing dalam blok CSS
+v3.59 di akhir landing.html: semua tombol emas
+(tombol-emas, menu-login, lewati, lencana pantau
+Segera Hadir) bertulisan navy gelap palet logo
+--elbar-navy-deep di tema terang dan gelap
+(kontras ±9,5:1 terhadap emas #e8b860), hover
+lebih cerah tetap navy, cincin fokus tombol emas
+navy dengan halo emas-cerah supaya terlihat di
+atas emas. Tombol navy/garis bertulisan putih di
+kedua tema (Hubungi Kami .tombol-garis, media
+sosial, tautan carousel, saringan kategori
+aktif), merek + menu + tautan footer + kontak
+di tema gelap dikembalikan ke warna rancangannya
+(putih/terang di atas navy, bukan emas umum),
+label kategori bertulisan navy gelap, titik
+carousel aktif memakai emas logo asli, tombol
+kembali ke atas hover emas bertulisan navy.
+
+Palet logo Elang Barat v3.57, pola interaktif +
+responsive v3.58, isi/CMS/API/saklar
+statistik/pantau segera hadir/menu Login
+Petugas ke https://monalisa.elbar.my.id/ dan
+bersih Monalisa-Siap Kerja tidak berubah; /login
+Host publik tetap diarahkan v3.56. Tanpa
+dependensi baru, server.js tidak disentuh.
+Sekalian tampilan HP diperkuat atas laporan
+Fayhsa 24 Des 2026 16:29 WIB ("Di hp keliatan
+masih sama aja keknya"): pola v3.58 di HP memang
+banyak yang mati/datar (spotlight + partikel mati
+di sentuh, bento runtuh satu kolom polos, kartu
+pejabat pertama hanya menonjol di desktop,
+wordmark kecil). Blok @media(max-width:640px)
+v3.59: hero logo ELBAR gradasi lebih besar di
+tengah, judul/paragraf rata tengah, chip emas
+menyala, marquee huruf + bantalan lebih besar
+bertepi emas atas-bawah, bento satu kolom
+beraksen gradasi statis (radial emas sudut kartu
++ aksen kiri emas/merah bergantian + nomor
+besar; kartu layanan pertama navy penuh
+bertulisan putih), kartu berita beraksen atas
+emas, kartu pejabat pertama navy juga di HP,
+angka statistik lebih besar, wordmark footer
+ELBAR clamp 22vw menonjol, menu Login Petugas HP
+rata tengah bertulisan navy. Tetap responsive,
+ringan, tanpa dependensi, reduced-motion
+dihormati. Kemungkinan cache HP lama tetap perlu
+hard refresh sesudah push.
+Test tools/test-v359.mjs. APP_VERSION v3.59.
