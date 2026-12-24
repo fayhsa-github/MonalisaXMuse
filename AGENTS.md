@@ -2408,6 +2408,24 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   reduced-motion tetap. Isi/CMS/API/menu Login
   Petugas/bersih Monalisa-Siap Kerja tidak berubah,
   /login Host publik diarahkan v3.56.
+- **API mobile ringan (v3.67, Fayhsa 24 Des 2026
+  23:08-23:11 WIB menu Klien berat, Tailscale mati tetap
+  gagal)**: daftar klien mobile berpaginasi limit/offset
+  (bawaan 30, maks 100) + total + ada_berikutnya, urutan
+  existing, caseload sendiri; kedudukan terbaru sehalaman
+  satu query. GET /api/mobile/v1/awal = profil ringkas +
+  ringkasan satu panggilan. Kompresi gzip existing v1.89
+  berlaku JSON API mobile >=1 KB bila klien menerima gzip.
+  Indeks ekspresi CAST caseload mobile (klien/tugas/litmas/
+  kedudukan/pendampingan) idempoten tanpa mengubah data.
+  Aplikasi: FlatList berjendela + gulir paginasi, cache hasil terakhir siap tampil, pencarian di server
+  (semua proses di server, HP hanya JSON ringkas),
+  batas daftar 45 detik
+  pesan batas waktu vs jaringan dibedakan; foto profil
+  diunduh blob terautentikasi (header Image Expo Go
+  Android tidak selalu jalan); riwayat chat Mona tersimpan
+  per pengguna maks 30, sensitif/tabel tidak disimpan,
+  hapus saat Keluar.
 - **Profil mobile foto + seksi (v3.66, Fayhsa 24 Des
   2026 22:21 WIB "Iya")**: profilMobile menambah seksi +
   seksi_label (Seksi Bimbingan Klien Anak (BKA)/Dewasa
