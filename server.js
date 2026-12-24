@@ -57,6 +57,10 @@ const pdfLaporanKlienV298 = require('./lib/pdf-laporan-klien-v298');
 const totpV279 = require('./lib/totp-v279');
 // v3.63 — fondasi Monalisa Mobile tahap 1 (token sesi per perangkat).
 const mobileV363 = require('./lib/mobile-v363');
+// v3.64 — Monalisa Mobile tahap 2 (detail tugas, bukti lapangan
+// berkoordinat + antre offline idempoten, profil klien ringkas,
+// Mona mobile) di atas fondasi v3.63.
+const mobileV364 = require('./lib/mobile-v364');
 // v2.93 — penghilang background foto klien otomatis bergradasi
 // Monalisa, lokal penuh di server (model MODNet offline di
 // folder model/, foto tidak pernah ke layanan luar). Model/
@@ -9379,6 +9383,1344 @@ app.get('/api/mobile/v1/ringkasan', requireMobilePkV363, (req, res) => {
       jenis_tugas: t.jenis_tugas, deadline: t.deadline,
       klien_nama: t.klien.nama, status_label: t.status_label })),
   } });
+});
+// ---------- v3.64 — API Monalisa Mobile tahap 2 (PK dulu) ----------
+// Fayhsa 24 Des 2026 21:12 WIB "Oke lengkapi sekarang aplikasinya
+// ya": detail tugas + langkah, unggah bukti foto lapangan
+// berkoordinat (antre offline idempoten client_upload_id), profil
+// klien ringkas + penjamin aktif, dan Mona mobile — semua di
+// belakang token v3.63, caseload PK sendiri ditegakkan server,
+// satu pintu Langkah Tugas yang sama dengan web (dokumen satu
+// pintu simpanDokumenSatuPintu, jenis foto existing v2.70,
+// kompresi v2.59, folder uploads terklasifikasi v1.77, koordinat
+// GPS/EXIF/jujur tidak tercatat pola v2.70). Unggah bukti mobile
+// adalah Langkah Tugas di HP: tugas BARU ikut dimulai
+// (BARU -> DIPROSES) karena aplikasi tahap ini belum punya pintu
+// Mulai tersendiri; gerbang web tidak dilonggarkan. Audit
+// eksplisit modul Mobile tanpa token/isi chat/nilai koordinat/
+// catatan pelaksanaan. Tambahan Fayhsa 24 Des 2026 21:21 WIB
+// dalam paket v3.64 yang sama: daftar klien caseload berjalan
+// (GET /api/mobile/v1/klien?cari=) — kata pencarian tidak masuk
+// audit. Tambahan Fayhsa 24 Des 2026 21:22 WIB "Surat perintah
+// dan lainnya?" dalam paket yang sama: sprint di detail tugas +
+// Ambil Nomor Sprint Tugas Saya, Buku Surat Perintah milik
+// sendiri (daftar + ambil sendiri persis web), wajib lapor
+// turunan, pengakhiran H-7. Tambahan Fayhsa 24 Des 2026
+// 21:23-21:25 WIB dalam paket yang sama: Anev (pool pemeriksa,
+// kirim draft, chat penulis-pemeriksa) sampai Layak Sidang,
+// daftar Sidang TPP, finalisasi Litmas (upload laporan final
+// Srikandi + update nomor registrasi Litmas), catat laporan
+// wajib lapor dari HP — klaim/putusan Anev, keputusan Sidang
+// TPP, registrasi/admin tetap manusia/web. Host publik tetap
+// 404 (penjaga v3.56).
+function migrateV364() {
+  db.exec(`CREATE TABLE IF NOT EXISTS mobile_upload_bukti (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    tugas_id INTEGER NOT NULL REFERENCES tugas_pk(id),
+    dokumen_id INTEGER NOT NULL REFERENCES dokumen(id),
+    client_upload_id TEXT NOT NULL,
+    catatan TEXT,
+    diambil_pada TEXT,
+    dibuat_pada TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    UNIQUE (user_id, client_upload_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_mobile_upload_bukti_tugas
+    ON mobile_upload_bukti(tugas_id)`);
+}
+try { migrateV364(); } catch (e) { console.log('Migrasi v3.64 dilewati:', e.message); }
+const JENIS_BUKTI_MOBILE_V364 = ['Foto Wawancara Klien', 'Foto Penjamin',
+  'Foto RT/RW Perwakilan Wilayah', 'Foto Bukti Pelaksanaan', 'Bukti Pelaksanaan'];
+function tugasMentahMobileV364(user, tugasId) {
+  // Persis penyaring daftar v3.63: hanya tugas pk_id sendiri,
+  // klien/Litmas/kedudukan terarsip tidak ditemukan (404).
+  return db.prepare(`SELECT t.* FROM tugas_pk t JOIN klien k ON k.id=t.klien_id
+    WHERE t.id=? AND t.pk_id=? AND k.arsip_pada IS NULL
+      AND (t.litmas_id IS NULL OR NOT EXISTS (SELECT 1 FROM litmas la
+        WHERE la.id=CAST(t.litmas_id AS INTEGER) AND la.arsip_pada IS NOT NULL))
+      AND (t.kedudukan_id IS NULL OR NOT EXISTS (SELECT 1 FROM kedudukan_hukum kha
+        WHERE kha.id=CAST(t.kedudukan_id AS INTEGER) AND kha.arsip_pada IS NOT NULL))`)
+    .get(tugasId, user.id) || null;
+}
+function buktiViewMobileV364(d) {
+  const koord = koordinatViewV270(d);
+  return { id: d.id, jenis_label: d.jenis,
+    catatan: d.catatan_mobile || d.catatan_bukti || null,
+    latitude: koord ? koord.lat : null,
+    longitude: koord ? koord.lng : null,
+    akurasi: koord ? koord.akurasi : null,
+    sumber_koordinat: koord ? koord.sumber : null,
+    diambil_pada: (koord && koord.waktu) || d.diambil_pada_mobile || null,
+    dibuat_pada: d.created_at || null };
+}
+function daftarBuktiTugasMobileV364(t, lit) {
+  const rows = db.prepare(`SELECT d.*,
+      (SELECT m.catatan FROM mobile_upload_bukti m
+        WHERE m.dokumen_id=d.id ORDER BY m.id DESC LIMIT 1) AS catatan_mobile,
+      (SELECT m.diambil_pada FROM mobile_upload_bukti m
+        WHERE m.dokumen_id=d.id ORDER BY m.id DESC LIMIT 1) AS diambil_pada_mobile,
+      (SELECT b.catatan FROM bukti_pelaksanaan b
+        WHERE b.dokumen_id=d.id ORDER BY b.id DESC LIMIT 1) AS catatan_bukti
+    FROM dokumen d
+    WHERE d.jenis IN (${JENIS_BUKTI_MOBILE_V364.map(() => '?').join(',')})
+      AND ((? IS NOT NULL AND d.litmas_id IN (?, ?||'.0'))
+        OR d.id IN (SELECT dokumen_id FROM mobile_upload_bukti WHERE tugas_id=?)
+        OR d.id IN (SELECT dokumen_id FROM bukti_pelaksanaan
+          WHERE tugas_id=? AND dokumen_id IS NOT NULL))
+    ORDER BY d.id DESC`)
+    .all(...JENIS_BUKTI_MOBILE_V364,
+      lit ? sid(lit.id) : null, lit ? sid(lit.id) : null,
+      lit ? sid(lit.id) : null, t.id, t.id);
+  return rows.map(buktiViewMobileV364);
+}
+// Sprint (Surat Perintah) tugas Litmas untuk aplikasi: satu
+// sumber sprintView web (nomor draft + tautan draft Google Docs
+// hasil integrasi resmi). Nomor yang masih kosong (…..) tampil
+// null supaya aplikasi menawarkan Ambil Nomor Sprint; tautan
+// draft yang belum ada tampil null — tidak pernah dikarang
+// (draft lahir saat PK ditunjuk, sprint lokal cadangan web).
+function sprintMobileV364(lit) {
+  if (!lit) return null;
+  const view = sprintView(lit);
+  if (!view) return null;
+  const nomor = view.nomor && !String(view.nomor).includes('…..')
+    ? view.nomor : null;
+  return { nomor, tautan_draft: view.url || null };
+}
+function detailTugasMobileV364(user, tugasId) {
+  const t = tugasMentahMobileV364(user, tugasId);
+  if (!t) return null;
+  const dasar = tugasMobilePkV363(user).find(x => Number(x.id) === Number(t.id));
+  if (!dasar) return null;
+  const lit = litmasUntukTugasV183(t);
+  const bukti = daftarBuktiTugasMobileV364(t, lit);
+  let langkah, berikutnya;
+  if (lit) {
+    // Checklist + aksi berikutnya satu sumber statusPelaksanaanLitmas
+    // yang sama dengan Langkah Tugas web.
+    const pel = statusPelaksanaanLitmas(lit);
+    langkah = pel.checklist.map(c => ({ kunci: c.kode, label: c.label,
+      status_label: c.selesai ? 'Selesai' : 'Belum',
+      selesai: !!c.selesai, keterangan: c.keterangan || null }));
+    berikutnya = pel.aksi_berikutnya ? { kunci: pel.aksi_berikutnya.kode,
+      label: pel.aksi_berikutnya.label,
+      penjelasan: pel.aksi_berikutnya.penjelasan || null } : null;
+  } else {
+    const mulai = dasar.status !== 'BARU';
+    const selesai = dasar.status === 'SELESAI';
+    langkah = [
+      { kunci: 'MULAI', label: 'Mulai tugas', selesai: mulai,
+        status_label: mulai ? 'Selesai' : 'Belum', keterangan: null },
+      { kunci: 'BUKTI', label: 'Unggah bukti pelaksanaan',
+        selesai: bukti.length > 0,
+        status_label: bukti.length ? 'Selesai' : 'Belum', keterangan: null },
+      { kunci: 'SELESAI', label: 'Tugas selesai', selesai,
+        status_label: selesai ? 'Selesai' : 'Belum', keterangan: null },
+    ];
+    const belum = langkah.find(l => !l.selesai);
+    berikutnya = belum ? { kunci: belum.kunci === 'MULAI' ? 'UNGGAH_BUKTI' : belum.kunci,
+      label: belum.kunci === 'SELESAI' ? 'Selesaikan tugas di Monalisa web'
+        : 'Unggah bukti pelaksanaan',
+      penjelasan: belum.kunci === 'SELESAI'
+        ? 'Bukti sudah tercatat — penyelesaian tugas mengikuti alur layanan di Monalisa web.'
+        : 'Foto bukti pelaksanaan berkoordinat dari lapangan.' }
+      : { kunci: 'SELESAI', label: 'Selesai', penjelasan: 'Tugas sudah selesai.' };
+  }
+  return { ...dasar, langkah, bukti, berikutnya,
+    sprint: sprintMobileV364(lit),
+    anev: anevMobileV364(user, lit),
+    finalisasi: finalisasiMobileV364(lit) };
+}
+app.get('/api/mobile/v1/tugas/:id', requireMobilePkV363, (req, res) => {
+  const tugas = detailTugasMobileV364(req.user, req.params.id);
+  if (!tugas) return res.status(404).json({ error: 'Tugas tidak ditemukan' });
+  res.json({ ok: true, tugas });
+});
+app.post('/api/mobile/v1/tugas/:id/bukti', requireMobilePkV363, (req, res, next) => {
+  // Multer bukti Litmas existing (folder sementara + batas 10 MB +
+  // PDF/JPG/PNG); validasi foto sungguhan di handler di bawah.
+  uploadBuktiLitmas.single('foto')(req, res, (err) => {
+    if (err) {
+      console.error('Upload bukti mobile ditolak:', err.message);
+      return res.status(400).json({ error: 'Foto tidak bisa diunggah — pastikan JPG/PNG dan ukurannya tidak lebih dari 10MB' });
+    }
+    next();
+  });
+}, async (req, res) => {
+  const bersihkan = () => { if (req.file) { try { fs.unlinkSync(req.file.path); } catch (e) { /* abaikan */ } } };
+  const t = tugasMentahMobileV364(req.user, req.params.id);
+  if (!t) { bersihkan(); return res.status(404).json({ error: 'Tugas tidak ditemukan' }); }
+  const b = req.body || {};
+  const clientUploadId = mobileV364.bersihClientUploadIdV364(b.client_upload_id);
+  if (clientUploadId === 'INVALID') {
+    bersihkan();
+    return res.status(400).json({ error: 'client_upload_id tidak valid — gunakan teks pendek huruf/angka/titik/strip/garis bawah.' });
+  }
+  // Idempotensi antre offline: kirim ulang id yang sama mengembalikan
+  // bukti yang sudah tercatat, tidak membuat dobel.
+  if (clientUploadId) {
+    const sudah = db.prepare('SELECT * FROM mobile_upload_bukti WHERE user_id=? AND client_upload_id=?')
+      .get(req.user.id, clientUploadId);
+    if (sudah) {
+      bersihkan();
+      if (Number(sudah.tugas_id) !== Number(t.id)) {
+        return res.status(409).json({ error: 'client_upload_id ini sudah dipakai untuk tugas lain — buat id baru untuk unggahan ini.' });
+      }
+      const dok = db.prepare(`SELECT d.*,
+          (SELECT m.catatan FROM mobile_upload_bukti m WHERE m.id=?) AS catatan_mobile,
+          (SELECT m.diambil_pada FROM mobile_upload_bukti m WHERE m.id=?) AS diambil_pada_mobile,
+          NULL AS catatan_bukti FROM dokumen d WHERE d.id=?`)
+        .get(sudah.id, sudah.id, sudah.dokumen_id);
+      return res.json({ ok: true, sudah_ada: true,
+        bukti: dok ? buktiViewMobileV364(dok) : null,
+        tugas: detailTugasMobileV364(req.user, t.id) });
+    }
+  }
+  if (!req.file) {
+    return res.status(400).json({ error: 'Unggah foto bukti pelaksanaan pada field foto.' });
+  }
+  const lit = litmasUntukTugasV183(t);
+  const jenis = mobileV364.jenisBuktiMobileV364(b.jenis_bukti, !!lit);
+  if (!jenis) {
+    bersihkan();
+    return res.status(400).json({ error: 'jenis_bukti tidak dikenal — pilihan: Foto Wawancara Klien, Foto Penjamin, Foto RT/RW Perwakilan Wilayah, Foto Bukti Pelaksanaan, atau Bukti Pelaksanaan.' });
+  }
+  // Satu pintu Langkah Tugas: bukti Litmas hanya PK penulisnya,
+  // persis gerbang web /api/litmas/:id/bukti-pelaksanaan.
+  if (lit && !(lit.pk_id != null && String(lit.pk_id) === String(req.user.id))) {
+    bersihkan();
+    return res.status(403).json({ error: 'Bukti pelaksanaan hanya diunggah PK penulis Litmas lewat Langkah Tugas.' });
+  }
+  const magic = magicFormatFile(req.file.path);
+  const dariMime = formatDariMimeNama(req.file.mimetype, req.file.originalname);
+  if (!['jpg', 'png'].includes(magic) || magic !== dariMime) {
+    bersihkan();
+    return res.status(400).json({ error: 'Foto bukti wajib gambar JPG/PNG sungguhan — file yang diunggah bukan gambar JPG/PNG.' });
+  }
+  let diambilPada = null;
+  if (b.diambil_pada !== undefined && String(b.diambil_pada).trim() !== '') {
+    const d = new Date(String(b.diambil_pada).trim());
+    if (!Number.isFinite(d.getTime())) {
+      bersihkan();
+      return res.status(400).json({ error: 'diambil_pada tidak valid — gunakan format ISO, misalnya 2026-12-24T10:30:00+07:00.' });
+    }
+    diambilPada = d.toISOString();
+  }
+  // Koordinat pola v2.70: GPS kiriman aplikasi divalidasi rentang,
+  // kosong = coba EXIF foto, tetap kosong = diterima jujur tanpa
+  // koordinat (tidak pernah dikarang). EXIF sebelum kompresi v2.59.
+  const koord = validasiKoordinatV270({
+    foto_lat: b.latitude, foto_lng: b.longitude,
+    foto_sumber: 'GPS', foto_waktu: diambilPada || '',
+    foto_akurasi: b.akurasi,
+  }, 'foto');
+  if (koord === 'INVALID') {
+    bersihkan();
+    return res.status(400).json({ error: 'Koordinat foto tidak valid — isi latitude (-90 s.d. 90) dan longitude (-180 s.d. 180) keduanya, atau kosongkan keduanya.' });
+  }
+  const koordinat = koord || bacaExifGpsV270(req.file.path);
+  if (!diambilPada && koordinat && koordinat.waktu) diambilPada = koordinat.waktu;
+  const catatan = String(b.catatan_pelaksanaan || b.catatan || '').trim().slice(0, 1000) || null;
+  await kompresBerkasGambarV259(req.file, 1920); // v2.59 foto bukti dikompres
+  let dokumenId;
+  try {
+    dokumenId = simpanDokumenSatuPintu({ klienId: t.klien_id,
+      litmasId: lit ? lit.id : null, kedudukanId: t.kedudukan_id || null,
+      jenis, namaAsli: req.file.originalname, namaFile: req.file.filename,
+      berkasSementara: req.file.path, fileObj: req.file,
+      ukuran: req.file.size, mime: req.file.mimetype,
+      uploadedBy: req.user.id, koordinat: koordinat || null });
+  } catch (e) {
+    bersihkan();
+    console.error('Upload bukti mobile gagal disimpan:', e.message);
+    return res.status(500).json({ error: 'Foto bukti belum bisa disimpan — coba lagi sebentar lagi.' });
+  }
+  const alur = lit ? cariAlurTerbuka(lit.klien_id, lit.id) : null;
+  if (alur) {
+    db.prepare('INSERT INTO bukti_pelaksanaan (alur_id,tugas_id,jenis,judul,catatan,dokumen_id,created_by) VALUES (?,?,?,?,?,?,?)')
+      .run(sid(alur.id), sid(t.id), 'LITMAS', jenis, catatan,
+        sid(dokumenId), sid(req.user.id));
+  }
+  db.prepare(`INSERT INTO mobile_upload_bukti
+    (user_id,tugas_id,dokumen_id,client_upload_id,catatan,diambil_pada)
+    VALUES (?,?,?,?,?,?)`).run(req.user.id, t.id, Number(dokumenId),
+    clientUploadId || ('server-' + dokumenId), catatan, diambilPada);
+  // Unggah bukti = pelaksanaan dimulai (pola status turunan web:
+  // bukti lengkap bukan selesai manual; alur baru tugas SELESAI
+  // terlanjur kembali DIPROSES sampai draft/anev berjalan v1.74).
+  if (t.status === 'BARU') {
+    db.prepare("UPDATE tugas_pk SET status='DIPROSES' WHERE id=? AND status='BARU'").run(t.id);
+  }
+  if (lit && alurBaruLitmas(lit)) {
+    db.prepare(`UPDATE tugas_pk SET status='DIPROSES', tgl_selesai=NULL
+      WHERE litmas_id IN (?, ?||'.0') AND status='SELESAI'
+        AND jenis_tugas<>'Perbaiki Litmas (Anev)'`).run(sid(lit.id), sid(lit.id));
+  }
+  if (lit && !alurBaruLitmas(lit) && lit.status === 'Masuk') {
+    db.prepare("UPDATE litmas SET status='Diproses' WHERE id=?").run(lit.id);
+  }
+  logAkt(t.klien_id, req.user.id, 'Bukti pelaksanaan diunggah (mobile)',
+    (lit ? `Litmas ${lit.no_permintaan || lit.id}: ` : `Tugas ${t.jenis_tugas}: `)
+    + jenis + (koordinat ? ' (berkoordinat)' : ' (koordinat tidak tercatat)'));
+  catatAuditV187({ user: req.user, aksi: 'Upload Bukti Mobile', modul: 'Mobile',
+    entitasId: t.id, entitasLabel: t.jenis_tugas,
+    detail: 'Bukti foto ' + jenis + ' diunggah dari aplikasi mobile'
+      + ' (nilai koordinat dan catatan tidak dicatat)',
+    req, statusHttp: 200 });
+  const dokBaru = db.prepare(`SELECT d.*, ? AS catatan_mobile,
+      ? AS diambil_pada_mobile, NULL AS catatan_bukti
+    FROM dokumen d WHERE d.id=?`).get(catatan, diambilPada, Number(dokumenId));
+  res.json({ ok: true, bukti: buktiViewMobileV364(dokBaru),
+    tugas: detailTugasMobileV364(req.user, t.id) });
+});
+// Caseload PK mobile satu predikat untuk daftar + profil klien:
+// klien ditunjuk ke PK ini (klien/tugas/Litmas/kedudukan/
+// pendampingan) — pola getKlienFor web ditambah tugas/layanan
+// yang ditunjuk. Lima parameter ? semuanya id PK penanya;
+// antar-PK tertutup di server.
+function caseloadKlienMobileV364SQL() {
+  return `(CAST(k.pk_id AS INTEGER)=?
+      OR EXISTS (SELECT 1 FROM tugas_pk t WHERE t.klien_id=k.id AND t.pk_id=?)
+      OR EXISTS (SELECT 1 FROM litmas l WHERE CAST(l.klien_id AS INTEGER)=k.id
+        AND CAST(l.pk_id AS INTEGER)=? AND l.arsip_pada IS NULL)
+      OR EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE kh.klien_id=k.id
+        AND CAST(kh.pk_id AS INTEGER)=? AND kh.arsip_pada IS NULL)
+      OR EXISTS (SELECT 1 FROM pendampingan pd
+        WHERE CAST(pd.klien_id AS INTEGER)=k.id
+        AND CAST(pd.pk_id AS INTEGER)=? AND pd.arsip_pada IS NULL))`;
+}
+app.get('/api/mobile/v1/klien', requireMobilePkV363, (req, res) => {
+  // Daftar Klien mobile (tambahan v3.64, Fayhsa 24 Des 2026
+  // 21:21 WIB): hanya caseload PK penanya yang masih berjalan —
+  // Aktif Bimbingan + Belum Aktif Bimbingan/Litmas Saja turunan
+  // existing, Berakhir — Arsip (termasuk Bebas Murni) dan klien
+  // terarsip salah input tidak tampil, persis daftar kerja web.
+  // ?cari= menyaring nama/nomor registrasi tidak peka huruf
+  // (pola LIKE di-escape, kata cari tidak dicatat audit).
+  // Ringkas saja: tanpa alamat/NIK/HP klien/penjamin.
+  const cari = typeof req.query.cari === 'string'
+    ? req.query.cari.trim().slice(0, 80) : '';
+  const pola = cari
+    ? '%' + cari.replace(/[\\%_]/g, '\\$&') + '%' : null;
+  const rows = db.prepare(`SELECT k.id, k.nama, k.no_registrasi,
+      k.no_register_lama, k.kategori, k.jenis_program, k.tgl_akhir,
+      CASE WHEN ${klienAktifSQL('k')} THEN 'aktif'
+        WHEN ${klienBelumAktifJalurSQL('k')} THEN 'belum_aktif'
+        ELSE 'litmas_saja' END AS keaktifan
+    FROM klien k
+    WHERE k.arsip_pada IS NULL
+      AND ${caseloadKlienMobileV364SQL()}
+      AND NOT ${klienBerakhirSQL('k')}
+      ${pola ? `AND (k.nama LIKE ? ESCAPE '\\'
+        OR k.no_registrasi LIKE ? ESCAPE '\\'
+        OR k.no_register_lama LIKE ? ESCAPE '\\')` : ''}
+    ORDER BY (CASE keaktifan WHEN 'aktif' THEN 0
+        WHEN 'belum_aktif' THEN 1 ELSE 2 END),
+      k.nama COLLATE NOCASE ASC, k.id ASC
+    LIMIT 100`)
+    .all(req.user.id, req.user.id, req.user.id, req.user.id,
+      req.user.id, ...(pola ? [pola, pola, pola] : []));
+  const klien = rows.map(k => {
+    const ked = db.prepare(`SELECT program, tgl_akhir FROM kedudukan_hukum
+      WHERE klien_id=? AND arsip_pada IS NULL
+      ORDER BY (status='Aktif') DESC, id DESC LIMIT 1`).get(k.id);
+    return { id: k.id, nama: k.nama,
+      no_registrasi: noRegTampilServer(k) || k.no_registrasi || null,
+      kategori: k.kategori || null,
+      status_label: keaktifanLabelV152(k.keaktifan),
+      program: (ked && ked.program) || k.jenis_program || null,
+      wajib_lapor_berikut: k.keaktifan === 'aktif'
+        ? wajibLaporBerikutnya(k.id).tanggal : null,
+      tgl_akhir: (ked && ked.tgl_akhir) || k.tgl_akhir || null };
+  });
+  catatAuditV187({ user: req.user, aksi: 'Daftar Klien Mobile',
+    modul: 'Mobile', entitasId: req.user.id,
+    entitasLabel: req.user.nama,
+    detail: 'Daftar klien mobile dibuka (' + klien.length
+      + ' klien tampil; kata pencarian tidak dicatat)',
+    req, statusHttp: 200 });
+  res.json({ ok: true, klien });
+});
+app.get('/api/mobile/v1/klien/:id', requireMobilePkV363, (req, res) => {
+  // Profil klien ringkas caseload (predikat sama daftar di atas);
+  // klien PK lain 404. Tanpa alamat lengkap/NIK/data berlebih.
+  const k = db.prepare(`SELECT k.* FROM klien k
+    WHERE k.id=? AND k.arsip_pada IS NULL
+      AND ${caseloadKlienMobileV364SQL()}`)
+    .get(req.params.id, req.user.id, req.user.id, req.user.id,
+      req.user.id, req.user.id);
+  if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
+  const ked = db.prepare(`SELECT program, tgl_akhir FROM kedudukan_hukum
+    WHERE klien_id=? AND arsip_pada IS NULL
+    ORDER BY (status='Aktif') DESC, id DESC LIMIT 1`).get(k.id);
+  const keaktifan = klienKeaktifan(k.id);
+  const pj = penjaminAktifKlien(k.id);
+  res.json({ ok: true,
+    klien: { id: k.id, nama: k.nama,
+      no_registrasi: noRegTampilServer(k) || k.no_registrasi || null,
+      kategori: k.kategori || null,
+      status_label: keaktifanLabelV152(keaktifan),
+      program: (ked && ked.program) || k.jenis_program || null,
+      wajib_lapor_berikut: keaktifan === 'aktif'
+        ? wajibLaporBerikutnya(k.id).tanggal : null,
+      tgl_akhir: (ked && ked.tgl_akhir) || k.tgl_akhir || null },
+    penjamin: pj ? { nama: pj.nama, hubungan: pj.hubungan || null,
+      no_hp: pj.no_telp || null } : null });
+});
+// --- Persuratan + wajib lapor + H-7 mobile (tambahan v3.64,
+// Fayhsa 24 Des 2026 21:22 WIB "Surat perintah dan lainnya?") ---
+function scopeCaseloadMobileV364(user) {
+  return { where: 'k.arsip_pada IS NULL AND '
+      + caseloadKlienMobileV364SQL(),
+    params: [user.id, user.id, user.id, user.id, user.id] };
+}
+function programKlienMobileV364(klienId, cadangan) {
+  const ked = db.prepare(`SELECT program FROM kedudukan_hukum
+    WHERE klien_id=? AND arsip_pada IS NULL
+    ORDER BY (status='Aktif') DESC, id DESC LIMIT 1`).get(klienId);
+  return (ked && ked.program) || cadangan || null;
+}
+app.post('/api/mobile/v1/tugas/:id/ambil-nomor-sprint',
+  requireMobilePkV363, (req, res) => {
+    // Persis tombol Ambil Nomor Surat Perintah Tugas Saya web:
+    // Buku Surat Perintah PK.07.01 tertaut Litmas tugas ini,
+    // atomik + klik ulang mengembalikan nomor yang sama
+    // (ambilNomorBukuPerintahV237 satu pintu dengan web).
+    // Hanya PK pemilik tugas; tugas PK lain 404.
+    const t = tugasMentahMobileV364(req.user, req.params.id);
+    if (!t) return res.status(404).json({ error: 'Tugas tidak ditemukan' });
+    const lit = litmasUntukTugasV183(t);
+    if (!lit) {
+      return res.status(400).json({ error: 'Tugas ini bukan tugas Penelitian Kemasyarakatan — nomor Surat Perintah (Sprint) hanya untuk tugas Litmas. Nomor Surat Perintah umum diambil lewat menu Surat Perintah.' });
+    }
+    if (!pkPunyaTugasLitmasV241(req.user, lit.id)) {
+      return res.status(404).json({ error: 'Tugas tidak ditemukan' });
+    }
+    if (bolehAkses(req.user, 'surat-perintah', 'buat') === false) {
+      return res.status(403).json({ error: 'Peran Anda tidak berhak mengambil nomor Surat Perintah' });
+    }
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    const klien = db.prepare('SELECT nama FROM klien WHERE id=?')
+      .get(t.klien_id);
+    const perihal = String(b.perihal || '').trim().slice(0, 300)
+      || 'Surat Perintah Pelaksanaan Penelitian Kemasyarakatan'
+        + (klien && klien.nama ? ' — ' + klien.nama : '');
+    const jenis = jenisSuratTerpilihV237('PERINTAH', null);
+    if (!jenis) {
+      return res.status(400).json({ error: 'Klasifikasi surat tidak dikenal atau tidak aktif' });
+    }
+    const tanggalSurat = tanggalPersuratanSah(b.tanggal_surat)
+      || hariIniLocal();
+    const hasil = ambilNomorBukuPerintahV237(req.user, jenis,
+      tanggalSurat, perihal, Number(lit.id));
+    const sprint = sprintMobileV364(lit);
+    const tautanDraft = sprint ? sprint.tautan_draft : null;
+    catatAuditV187({ user: req.user, aksi: 'Ambil Nomor Sprint Mobile',
+      modul: 'Mobile', entitasId: t.id, entitasLabel: t.jenis_tugas,
+      detail: 'Nomor Surat Perintah ' + hasil.catatan.nomor
+        + (hasil.sudahAda ? ' sudah ada (klik ulang, nomor sama)'
+          : ' diambil dari aplikasi mobile')
+        + ' (perihal tidak dicatat)',
+      req, statusHttp: 200 });
+    res.json({ ok: true, nomor: hasil.catatan.nomor,
+      tautan_draft: tautanDraft, sudah_ada: hasil.sudahAda,
+      ...(tautanDraft ? {} : { pesan_draft: 'Nomor sudah tercatat di Buku Surat Perintah, tetapi tautan draft Google Docs belum tersedia — draft dibuat saat PK ditunjuk; bila belum ada, konsep Surat Perintah dibuka dari Tugas Saya di Monalisa web.' }) });
+  });
+function suratPerintahMobileV364(r) {
+  let tautanDraft = null;
+  if (r.litmas_id) {
+    const lit = db.prepare('SELECT * FROM litmas WHERE id=?')
+      .get(r.litmas_id);
+    const sprint = sprintMobileV364(lit);
+    tautanDraft = sprint ? sprint.tautan_draft : null;
+  }
+  return { id: r.id, nomor: r.nomor, perihal: r.perihal,
+    tanggal: r.tanggal_surat,
+    status_label: r.status === 'BATAL' ? 'Batal' : 'Tercatat',
+    tautan_draft: tautanDraft };
+}
+app.get('/api/mobile/v1/surat-perintah', requireMobilePkV363, (req, res) => {
+  // Buku Surat Perintah existing: hanya nomor atas nama PK
+  // penanya sendiri (pic_id), tahun berjalan bawaan web
+  // (?tahun= boleh), terbaru dulu maks 100.
+  if (bolehAkses(req.user, 'surat-perintah', 'lihat') === false) {
+    return res.status(403).json({ error: 'Peran Anda tidak berhak membuka Buku Register Surat Perintah' });
+  }
+  const tahun = Number(req.query.tahun)
+    || Number(hariIniLocal().slice(0, 4));
+  const rows = db.prepare(`SELECT * FROM buku_surat_perintah
+    WHERE tahun=? AND pic_id IN (?, ?||'.0')
+    ORDER BY urut DESC LIMIT 100`)
+    .all(tahun, sid(req.user.id), sid(req.user.id));
+  res.json({ ok: true, bisa_ambil:
+    bolehAkses(req.user, 'surat-perintah', 'buat') !== false,
+    surat: rows.map(suratPerintahMobileV364) });
+});
+app.post('/api/mobile/v1/surat-perintah/ambil',
+  requireMobilePkV363, (req, res) => {
+    // Aturan web mengizinkan semua user mengambil nomor Surat
+    // Perintah sendiri dari Buku Surat Perintah (matriks
+    // surat-perintah buat, pic = penanya) — jalur mobile ini
+    // persis itu, tidak dilonggarkan: perihal wajib, klasifikasi
+    // bawaan PK.07.01 (jenis_id boleh dipilih seperti form web),
+    // tanpa tautan Litmas (itu pintu ambil-nomor-sprint tugas).
+    // Klik ulang menerbitkan nomor baru persis buku manual web —
+    // aplikasi wajib menonaktifkan tombol selama proses.
+    if (bolehAkses(req.user, 'surat-perintah', 'buat') === false) {
+      return res.status(403).json({ error: 'Peran Anda tidak berhak mengambil nomor Surat Perintah' });
+    }
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    const perihal = String(b.perihal || '').trim().slice(0, 300);
+    if (!perihal) {
+      return res.status(400).json({ error: 'Perihal wajib diisi' });
+    }
+    const jenis = jenisSuratTerpilihV237('PERINTAH', b.jenis_id);
+    if (!jenis) {
+      return res.status(400).json({ error: 'Klasifikasi surat tidak dikenal atau tidak aktif' });
+    }
+    const tanggalSurat = tanggalPersuratanSah(b.tanggal_surat)
+      || hariIniLocal();
+    const hasil = ambilNomorBukuPerintahV237(req.user, jenis,
+      tanggalSurat, perihal, null);
+    catatAuditV187({ user: req.user,
+      aksi: 'Ambil Nomor Surat Perintah Mobile', modul: 'Mobile',
+      entitasId: hasil.catatan.id,
+      entitasLabel: hasil.catatan.nomor,
+      detail: 'Nomor Surat Perintah ' + hasil.catatan.nomor
+        + ' diambil sendiri dari aplikasi mobile (perihal tidak dicatat)',
+      req, statusHttp: 200 });
+    res.json({ ok: true, nomor: hasil.catatan.nomor,
+      sudah_ada: false,
+      surat: suratPerintahMobileV364(hasil.catatan) });
+  });
+app.get('/api/mobile/v1/wajib-lapor', requireMobilePkV363, (req, res) => {
+  // Wajib lapor caseload sendiri: jadwal manual Terjadwal +
+  // turunan rantai existing (wajlapTurunanDalamRentang, geser
+  // libur v2.23, dedupe manual/catatan) — pola Agenda/Mona.
+  // rentang=hari-ini (bawaan) | minggu-ini (hari ini s.d. +6).
+  const rentang = String(req.query.rentang || 'hari-ini');
+  if (!['hari-ini', 'minggu-ini'].includes(rentang)) {
+    return res.status(400).json({ error: 'rentang tidak dikenal — pilihan: hari-ini atau minggu-ini.' });
+  }
+  const hariIni = hariIniLocal();
+  const sampai = rentang === 'minggu-ini'
+    ? db.prepare("SELECT date('now','localtime','+6 days') d").get().d
+    : hariIni;
+  const scope = scopeCaseloadMobileV364(req.user);
+  const baris = barisPartisiKlien(scope);
+  const barisAktif = baris.filter(r => r.aktif);
+  const idBerakhir = baris.filter(r => r.berakhir).map(r => r.id);
+  const tanpaBerakhir = idBerakhir.length
+    ? ` AND k.id NOT IN (${idBerakhir.map(() => '?').join(',')})` : '';
+  const manual = db.prepare(`SELECT j.tanggal, k.id AS klien_id,
+      k.nama AS klien_nama, k.jenis_program
+    FROM jadwal j JOIN klien k ON k.id=j.klien_id
+    WHERE j.jenis='Wajib Lapor' AND j.status='Terjadwal'
+      AND j.tanggal BETWEEN ? AND ? AND ${scope.where}${tanpaBerakhir}
+    ORDER BY j.tanggal ASC, k.nama ASC`)
+    .all(hariIni, sampai, ...scope.params, ...idBerakhir);
+  const programAktif = new Map(barisAktif.map(r => [idKan(r.id),
+    r.jenis_program]));
+  const turunan = wajlapTurunanDalamRentang(scope, hariIni, sampai,
+    barisAktif).map(r => ({ tanggal: String(r.tanggal).slice(0, 10),
+      klien_id: r.klien_id, klien_nama: r.klien_nama,
+      jenis_program: programAktif.get(idKan(r.klien_id)) || null }));
+  const terlihat = new Set();
+  const wajibLapor = [...manual, ...turunan].filter(r => {
+    const kunci = idKan(r.klien_id) + '|'
+      + String(r.tanggal).slice(0, 10);
+    if (terlihat.has(kunci)) return false;
+    terlihat.add(kunci);
+    return true;
+  }).sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal))
+    || String(a.klien_nama).localeCompare(String(b.klien_nama)))
+    .slice(0, 200)
+    .map(r => ({ klien_id: r.klien_id, klien_nama: r.klien_nama,
+      tanggal: String(r.tanggal).slice(0, 10),
+      program: programKlienMobileV364(r.klien_id, r.jenis_program),
+      sudah_dicatat: !!db.prepare(`SELECT 1 AS ada FROM jadwal
+        WHERE klien_id IN (?, ?||'.0') AND jenis='Wajib Lapor'
+          AND status='Hadir' AND tanggal=? LIMIT 1`)
+        .get(sid(r.klien_id), sid(r.klien_id),
+          String(r.tanggal).slice(0, 10)) }));
+  res.json({ ok: true, wajib_lapor: wajibLapor });
+});
+app.get('/api/mobile/v1/pengakhiran-h7', requireMobilePkV363, (req, res) => {
+  // Pengakhiran H-7 caseload sendiri, aturan Beranda existing:
+  // klien Aktif Bimbingan, tgl_akhir belum lewat, tanggal
+  // pengingat H-7 hari kerja (tanggalPengingatH7, dimajukan bila
+  // jatuh libur) sudah jatuh tempo.
+  const hariIni = hariIniLocal();
+  const scope = scopeCaseloadMobileV364(req.user);
+  const pengakhiran = barisPartisiKlien(scope)
+    .filter(r => r.aktif && r.tgl_akhir
+      && String(r.tgl_akhir).slice(0, 10) >= hariIni)
+    .map(r => ({ ...r,
+      tgl_pengingat_h7: tanggalPengingatH7(r.tgl_akhir) }))
+    .filter(r => r.tgl_pengingat_h7 && r.tgl_pengingat_h7 <= hariIni)
+    .sort((a, b) => String(a.tgl_akhir).localeCompare(String(b.tgl_akhir))
+      || String(a.nama).localeCompare(String(b.nama)))
+    .slice(0, 200)
+    .map(r => ({ klien_id: r.id, klien_nama: r.nama,
+      tgl_akhir: String(r.tgl_akhir).slice(0, 10),
+      program: programKlienMobileV364(r.id, r.jenis_program),
+      tgl_pengingat_h7: r.tgl_pengingat_h7 }));
+  res.json({ ok: true, pengakhiran });
+});
+// --- Anev + chat + Sidang TPP + finalisasi + catat wajib lapor
+// mobile (tambahan v3.64, Fayhsa 24 Des 2026 21:23-21:25 WIB) ---
+// Satu sumber aturan web: pool calonAnevUntukLitmas, gerbang
+// kekuranganPelaksanaanV166, bolehDiskusiAnev, dalamAntreanSidang,
+// formPesertaSidangV177, bolehFinalisasi, laporanFinalTeruploadV177.
+// Klaim/putusan Anev dan keputusan Sidang TPP tetap manusia di web
+// (tidak dibangun di mobile); registrasi/admin tetap web.
+function anevMobileV364(user, lit) {
+  if (!lit) return null;
+  const penugasan = anevPenugasanAktif(lit.id);
+  const terakhir = anevTerakhir(lit.id);
+  const draft = dokumenLitmasTerbaru(lit.id, JENIS_DRAFT_LITMAS_V166);
+  const dianggapLulus = anevDianggapLulus(lit);
+  const layak = dianggapLulus
+    || !!(terakhir && terakhir.hasil === 'LAYAK_SIDANG');
+  const sudahSidang = litmasSudahSidang(lit.id);
+  const perluPerbaikan = !!(terakhir
+    && terakhir.hasil === 'PERLU_PERBAIKAN' && draft
+    && (draft.versi || 1) <= (terakhir.versi_diperiksa || draft.versi || 1));
+  const penulis = lit.pk_id
+    && Number(lit.pk_id) === Number(user.id);
+  const bolehChat = bolehDiskusiAnev(user, lit, true);
+  let statusLabel;
+  if (sudahSidang) statusLabel = 'Sudah diajukan ke Sidang TPP';
+  else if (layak) statusLabel = 'Layak Sidang';
+  else if (perluPerbaikan) statusLabel = 'Perlu Perbaikan — unggah revisi';
+  else if (draft && penugasan) {
+    statusLabel = penugasan.diterima_pada
+      ? 'Laporan sedang diperiksa Anev'
+      : 'Menunggu pemeriksa Anev menerima';
+  } else if (draft) statusLabel = 'Draft ter-upload — pilih pemeriksa Anev';
+  else statusLabel = 'Belum kirim draft ke Anev';
+  const pemeriksaNama = (penugasan && penugasan.pemeriksa_nama)
+    || (terakhir && terakhir.pemeriksa_nama) || null;
+  return { status_label: statusLabel,
+    pemeriksa_nama: pemeriksaNama,
+    hasil_label: dianggapLulus ? 'Layak Sidang'
+      : (terakhir ? (ANEV_HASIL_LABEL[terakhir.hasil] || terakhir.hasil)
+        : null),
+    boleh_pilih_pemeriksa: !!(penulis && !penugasan && !layak
+      && !sudahSidang),
+    boleh_kirim_draft: !!(penulis && !layak && !sudahSidang
+      && kekuranganPelaksanaanV166(lit, false).length === 0
+      && (!draft || perluPerbaikan)),
+    boleh_chat: !!bolehChat,
+    chat_readonly: !bolehChat };
+}
+function finalisasiMobileV364(lit) {
+  if (!lit) return null;
+  const pel = statusPelaksanaanLitmas(lit);
+  const kirim = pel.pengiriman_srikandi;
+  const terupload = laporanFinalTeruploadV177(lit.id);
+  const nomor = lit.no_registrasi_litmas || null;
+  if (terupload) {
+    return { boleh_upload_srikandi: false,
+      status_label: 'Selesai — laporan final Srikandi ter-upload',
+      nomor_registrasi_litmas: nomor, boleh_update_nomor: true };
+  }
+  if (!kirim) {
+    return { boleh_upload_srikandi: false,
+      status_label: 'Belum terdaftar Sidang TPP',
+      nomor_registrasi_litmas: nomor, boleh_update_nomor: false };
+  }
+  if (!kirim.diputuskan) {
+    return { boleh_upload_srikandi: false,
+      status_label: 'Sidang TPP — menunggu keputusan',
+      nomor_registrasi_litmas: nomor, boleh_update_nomor: false };
+  }
+  if (kirim.status === 'SELESAI' || kirim.status_surat === 'SELESAI') {
+    return { boleh_upload_srikandi: false,
+      status_label: 'Pengiriman Srikandi selesai',
+      nomor_registrasi_litmas: nomor, boleh_update_nomor: false };
+  }
+  return { boleh_upload_srikandi: true,
+    status_label: kirim.terkirim
+      ? 'Terkirim Srikandi — upload laporan final dari Srikandi'
+      : 'Sidang diputuskan — kirim via Srikandi lalu upload laporan final',
+    nomor_registrasi_litmas: nomor, boleh_update_nomor: false };
+}
+function tugasLitmasMobileV364(user, tugasId) {
+  const t = tugasMentahMobileV364(user, tugasId);
+  if (!t) return { t: null, lit: null };
+  return { t, lit: litmasUntukTugasV183(t) };
+}
+app.get('/api/mobile/v1/anev/pemeriksa', requireMobilePkV363,
+  (req, res) => {
+    const { t, lit } = tugasLitmasMobileV364(req.user,
+      req.query.tugas_id);
+    if (!t) return res.status(404).json({ error: 'Tugas tidak ditemukan' });
+    if (!lit) {
+      return res.status(400).json({ error: 'Tugas ini bukan tugas Penelitian Kemasyarakatan — pemeriksa Anev hanya untuk tugas Litmas.' });
+    }
+    const penugasan = anevPenugasanAktif(lit.id);
+    res.json({ ok: true,
+      pemeriksa: calonAnevUntukLitmas(lit).map(u => ({
+        id: u.id, nama: u.nama, jenjang_label: u.jabatan_label })),
+      terpilih_id: penugasan ? penugasan.pemeriksa_id : null });
+  });
+app.post('/api/mobile/v1/tugas/:id/anev/kirim-draft',
+  requireMobilePkV363, (req, res, next) => {
+    uploadDraftLitmas.single('draft')(req, res, (err) => {
+      if (err) {
+        return res.status(400).json({ error: 'File laporan tidak bisa diunggah — pastikan PDF/DOC/DOCX dan ukurannya tidak lebih dari 10MB' });
+      }
+      next();
+    });
+  }, (req, res) => {
+    const bersihkan = () => {
+      if (req.file) { try { fs.unlinkSync(req.file.path); } catch (e) {} }
+    };
+    const { t, lit } = tugasLitmasMobileV364(req.user, req.params.id);
+    if (!t) { bersihkan(); return res.status(404).json({ error: 'Tugas tidak ditemukan' }); }
+    if (!lit) {
+      bersihkan();
+      return res.status(400).json({ error: 'Tugas ini bukan tugas Penelitian Kemasyarakatan — draft Anev hanya untuk tugas Litmas.' });
+    }
+    if (!(lit.pk_id && Number(lit.pk_id) === Number(req.user.id))) {
+      bersihkan();
+      return res.status(403).json({ error: 'Laporan Litmas draft hanya diunggah PK penulisnya — pemeriksa Anev dipilih penulis saat unggah' });
+    }
+    if (anevDianggapLulus(lit)) {
+      bersihkan();
+      return res.status(400).json({ error: 'Litmas historis tanpa episode tugas aktif dianggap sudah lulus anev — dokumennya cukup diunggah sebagai dokumen klien' });
+    }
+    if (!req.file) {
+      return res.status(400).json({ error: 'File laporan Litmas draft wajib diunggah (PDF/DOC/DOCX, maks 10MB)' });
+    }
+    const formatDraft = formatDariMimeNama(req.file.mimetype,
+      req.file.originalname)
+      || formatDariMimeNama(null, req.file.originalname);
+    const extDraft = (String(req.file.originalname || '')
+      .match(/\.(pdf|docx?)$/i) || [])[1];
+    const formatWajibDraft = extDraft
+      ? extDraft.toLowerCase() : formatDraft;
+    if (!['pdf', 'doc', 'docx'].includes(formatWajibDraft)
+        || magicFormatFile(req.file.path) !== formatWajibDraft) {
+      bersihkan();
+      return res.status(400).json({ error: 'File laporan Litmas draft wajib PDF/DOC/DOCX sungguhan sesuai format filenya — file yang diunggah tidak sesuai' });
+    }
+    const kurang = kekuranganPelaksanaanV166(lit, false);
+    if (kurang.length) {
+      bersihkan();
+      return res.status(400).json({ error: 'Laporan draft belum bisa diunggah — lengkapi dulu: ' + kurang.join(' + ') + '.' });
+    }
+    const terakhir = anevTerakhir(lit.id);
+    if (terakhir && terakhir.hasil === 'LAYAK_SIDANG') {
+      bersihkan();
+      return res.status(400).json({ error: 'Litmas sudah Layak Sidang — laporan tidak bisa diganti lagi, daftarkan ke Sidang TPP' });
+    }
+    if (litmasSudahSidang(lit.id)) {
+      bersihkan();
+      return res.status(400).json({ error: 'Litmas sudah diajukan ke Sidang TPP — laporan tidak bisa diganti lagi' });
+    }
+    const penugasanLama = anevPenugasanAktif(lit.id);
+    const draftAktif = dokumenLitmasTerbaru(lit.id,
+      JENIS_DRAFT_LITMAS_V166);
+    if (draftAktif
+        && !(terakhir && terakhir.hasil === 'PERLU_PERBAIKAN'
+          && (draftAktif.versi || 1)
+            <= (terakhir.versi_diperiksa || draftAktif.versi || 1))) {
+      bersihkan();
+      return res.status(400).json({ error: 'Laporan draft sedang diperiksa Anev — revisi hanya bisa diunggah sesudah putusan Perlu Perbaikan dari pemeriksa' });
+    }
+    const pemeriksaDiminta = Number((req.body || {}).pemeriksa_id)
+      || null;
+    let pemeriksa = null;
+    if (penugasanLama) {
+      if (pemeriksaDiminta
+          && pemeriksaDiminta !== Number(penugasanLama.pemeriksa_id)) {
+        bersihkan();
+        return res.status(400).json({ error: terakhir && terakhir.hasil === 'PERLU_PERBAIKAN'
+          ? 'Revisi kembali ke pemeriksa Anev yang sama — pemeriksa tidak bisa diganti sesudah putusan Perlu Perbaikan'
+          : 'Pemeriksa Anev sudah dipilih — revisi kembali ke pemeriksa yang sama' });
+      }
+      pemeriksa = { id: penugasanLama.pemeriksa_id,
+        nama: penugasanLama.pemeriksa_nama };
+    } else {
+      if (!pemeriksaDiminta) {
+        bersihkan();
+        return res.status(400).json({ error: 'Pemeriksa Anev wajib dipilih saat mengunggah laporan draft.' });
+      }
+      pemeriksa = calonAnevUntukLitmas(lit)
+        .find(x => x.id === pemeriksaDiminta) || null;
+      if (!pemeriksa) {
+        bersihkan();
+        return res.status(400).json({ error: 'Pemeriksa tidak memenuhi syarat anev untuk Litmas ini — pilih Pembimbing Kemasyarakatan Ahli Muda/Ahli Madya setingkat atau di atas penulis dari daftar calon' });
+      }
+    }
+    let versiTerakhir = draftAktif ? (draftAktif.versi || 1) : 0;
+    try {
+      for (const m of db.prepare(`SELECT pesan FROM diskusi_anev
+        WHERE litmas_id IN (?, ?||'.0') AND sistem=1`)
+        .all(sid(lit.id), sid(lit.id))) {
+        const cocok = String(m.pesan || '')
+          .match(/laporan Litmas draft versi (\d+)/i);
+        if (cocok) versiTerakhir = Math.max(versiTerakhir,
+          Number(cocok[1]));
+      }
+    } catch (e) { /* abaikan */ }
+    const versi = versiTerakhir + 1;
+    let dokumenIdBaru = null;
+    jalankanTransaksi(() => {
+      dokumenIdBaru = simpanDokumenSatuPintu({
+        klienId: lit.klien_id, litmasId: lit.id,
+        jenis: JENIS_DRAFT_LITMAS_V166,
+        namaAsli: req.file.originalname,
+        namaFile: req.file.filename,
+        berkasSementara: req.file.path, fileObj: req.file,
+        ukuran: req.file.size, mime: req.file.mimetype,
+        uploadedBy: req.user.id, versi });
+      const lamaRows = db.prepare(`SELECT * FROM dokumen
+        WHERE litmas_id IN (?, ?||'.0') AND jenis=? AND id<>?`)
+        .all(sid(lit.id), sid(lit.id), JENIS_DRAFT_LITMAS_V166,
+          dokumenIdBaru);
+      for (const dLama of lamaRows) {
+        try {
+          db.prepare('UPDATE bukti_pelaksanaan SET dokumen_id=? WHERE dokumen_id=?')
+            .run(sid(dokumenIdBaru), dLama.id);
+        } catch (e) { /* abaikan */ }
+        db.prepare('DELETE FROM dokumen WHERE id=?').run(dLama.id);
+        hapusBerkasUploadsV177(dLama.nama_file);
+      }
+      if (!penugasanLama) {
+        db.prepare('INSERT INTO anev_penugasan (litmas_id,pemeriksa_id,ditugaskan_oleh) VALUES (?,?,?)')
+          .run(sid(lit.id), sid(pemeriksa.id), sid(req.user.id));
+      }
+      db.prepare("UPDATE litmas SET status='Selesai', siap_review=1 WHERE id=?")
+        .run(lit.id);
+      db.prepare(`UPDATE tugas_pk SET status='DIPROSES', tgl_selesai=NULL
+        WHERE litmas_id IN (?, ?||'.0') AND status IN ('BARU','SELESAI')
+          AND jenis_tugas<>'Perbaiki Litmas (Anev)'`)
+        .run(sid(lit.id), sid(lit.id));
+    });
+    const alur = cariAlurTerbuka(lit.klien_id, lit.id);
+    if (alur) {
+      db.prepare('INSERT INTO bukti_pelaksanaan (alur_id,jenis,judul,catatan,dokumen_id,created_by) VALUES (?,?,?,?,?,?)')
+        .run(sid(alur.id), 'LITMAS',
+          JENIS_DRAFT_LITMAS_V166 + ' versi ' + versi,
+          'Diunggah ' + req.user.nama
+            + ' — pemeriksa Anev: ' + pemeriksa.nama,
+          sid(dokumenIdBaru), sid(req.user.id));
+      setTahapAlur(alur.id, 'ANEV', { eventJenis: 'LITMAS_DIKIRIM',
+        judul: 'Laporan Litmas draft versi ' + versi
+          + ' — diperiksa Anev',
+        catatan: 'Pemeriksa: ' + pemeriksa.nama
+          + ' (dipilih penulis saat unggah draft)',
+        actorId: req.user.id, refTabel: 'dokumen',
+        refId: dokumenIdBaru });
+    }
+    tambahPesanSistemAnev(lit, (versi > 1
+      ? `Revisi laporan Litmas draft versi ${versi} diunggah oleh ${req.user.nama} — menggantikan draft sebelumnya, kembali ke pemeriksa yang sama: ${pemeriksa.nama}.`
+      : `Laporan Litmas draft versi ${versi} diunggah oleh ${req.user.nama} — pemeriksa Anev dipilih penulis: ${pemeriksa.nama}, menunggu pemeriksa mengklaim/menerima.`));
+    logAkt(lit.klien_id, req.user.id,
+      'Laporan Litmas draft diunggah',
+      `Litmas ${lit.no_permintaan || lit.id} versi ${versi} — pemeriksa Anev: ${pemeriksa.nama}`);
+    catatAuditV187({ user: req.user, aksi: 'Kirim Draft Anev Mobile',
+      modul: 'Mobile', entitasId: t.id, entitasLabel: t.jenis_tugas,
+      detail: 'Draft Litmas versi ' + versi
+        + ' dikirim ke pemeriksa Anev dari aplikasi mobile'
+        + ' (nama file tidak dicatat)', req, statusHttp: 200 });
+    const litBaru = db.prepare('SELECT * FROM litmas WHERE id=?')
+      .get(lit.id);
+    res.json({ ok: true, anev: anevMobileV364(req.user, litBaru),
+      tugas: detailTugasMobileV364(req.user, t.id) });
+  });
+function tugasChatAnevMobileV364(user, tugasId) {
+  // Chat bisa dibuka penulis dan pemeriksa lewat tugas penulis;
+  // PK ketiga tidak menemukan tugasnya (404).
+  const t = db.prepare(`SELECT t.* FROM tugas_pk t
+    JOIN klien k ON k.id=t.klien_id
+    WHERE t.id=? AND k.arsip_pada IS NULL`).get(tugasId) || null;
+  if (!t) return { t: null, lit: null };
+  const lit = litmasUntukTugasV183(t);
+  if (!lit) return { t: null, lit: null };
+  const penulis = lit.pk_id && Number(lit.pk_id) === Number(user.id);
+  if (!penulis && !adalahPemeriksaLitmasIni(user, lit, false)) {
+    return { t: null, lit: null };
+  }
+  return { t, lit };
+}
+function pesanChatAnevMobileV364(user, r) {
+  return { id: r.id,
+    pengirim_nama: r.sistem ? 'Sistem' : (r.pengirim_nama || '—'),
+    teks: r.pesan, dibuat_pada: r.created_at,
+    milik_saya: !r.sistem && Number(r.pengirim_id) === Number(user.id) };
+}
+app.get('/api/mobile/v1/tugas/:id/anev/chat', requireMobilePkV363,
+  (req, res) => {
+    const { t, lit } = tugasChatAnevMobileV364(req.user, req.params.id);
+    if (!t) return res.status(404).json({ error: 'Tugas tidak ditemukan' });
+    const rows = db.prepare(`SELECT d.*, u.nama AS pengirim_nama
+      FROM diskusi_anev d LEFT JOIN users u ON u.id=d.pengirim_id
+      WHERE d.litmas_id=? ORDER BY d.id ASC`).all(lit.id);
+    res.json({ ok: true,
+      pesan: rows.map(r => pesanChatAnevMobileV364(req.user, r)),
+      readonly: !bolehDiskusiAnev(req.user, lit, true) });
+  });
+app.post('/api/mobile/v1/tugas/:id/anev/chat', requireMobilePkV363,
+  (req, res) => {
+    const { t, lit } = tugasChatAnevMobileV364(req.user, req.params.id);
+    if (!t) return res.status(404).json({ error: 'Tugas tidak ditemukan' });
+    if (!bolehDiskusiAnev(req.user, lit, true)) {
+      return res.status(409).json({ error: pemeriksaanAnevSelesai(lit)
+        ? 'Pemeriksaan Anev sudah selesai — riwayat chat hanya bisa dibaca.'
+        : 'Chat Anev dibuka sesudah draft Litmas ter-upload dan pemeriksaan dimulai.' });
+    }
+    const teks = String((req.body || {}).teks || '').trim();
+    if (!teks) return res.status(400).json({ error: 'Pesan tidak boleh kosong' });
+    if (teks.length > 2000) {
+      return res.status(400).json({ error: 'Pesan maksimal 2000 karakter' });
+    }
+    const alur = cariAlurTerbuka(lit.klien_id, lit.id);
+    const info = db.prepare(`INSERT INTO diskusi_anev
+      (litmas_id,alur_id,pengirim_id,pesan,sistem) VALUES (?,?,?,?,0)`)
+      .run(sid(lit.id), sid(alur ? alur.id : null),
+        sid(req.user.id), teks);
+    const row = db.prepare(`SELECT d.*, u.nama AS pengirim_nama
+      FROM diskusi_anev d LEFT JOIN users u ON u.id=d.pengirim_id
+      WHERE d.id=?`).get(info.lastInsertRowid);
+    catatAuditV187({ user: req.user, aksi: 'Chat Anev Mobile',
+      modul: 'Mobile', entitasId: t.id, entitasLabel: t.jenis_tugas,
+      detail: 'Pesan chat Anev dikirim dari aplikasi mobile'
+        + ' (isi chat tidak dicatat)', req, statusHttp: 200 });
+    res.json({ ok: true,
+      pesan: pesanChatAnevMobileV364(req.user, row) });
+  });
+function pendaftaranSidangMobileV364(user, sk) {
+  const diputuskan = KEPUTUSAN_DIPUTUSKAN.includes(sk.keputusan);
+  return { id: sk.id, jadwal_id: sk.sidang_id,
+    tanggal: String(sk.tanggal_sidang || '').slice(0, 10),
+    klien_id: sk.klien_id, klien_nama: sk.klien_nama,
+    litmas_id: sk.litmas_id,
+    status_label: diputuskan ? 'Sudah diputuskan'
+      : 'Terdaftar — menunggu sidang',
+    keputusan_label: (diputuskan || sk.keputusan === 'Ditunda')
+      ? sk.keputusan : 'Belum diputuskan',
+    jenis_usulan: sk.jenis_usulan || null,
+    asal_permohonan: sk.asal_permohonan || null };
+}
+app.get('/api/mobile/v1/sidang-tpp', requireMobilePkV363, (req, res) => {
+  const dari = db.prepare(
+    "SELECT date('now','localtime','-7 days') d").get().d;
+  const jadwal = db.prepare(`SELECT * FROM sidang_tpp
+    WHERE tanggal >= ? ORDER BY tanggal ASC,
+      COALESCE(waktu,'') ASC, id ASC LIMIT 50`).all(dari)
+    .map(s => ({ id: s.id,
+      tanggal: String(s.tanggal || '').slice(0, 10),
+      judul: jenisSidangLabelV152(s.jenis_sidang)
+        + (s.no_sidang ? ' ' + s.no_sidang : ''),
+      status_label: statusSidangTurunan(s),
+      pendaftaran_terbuka: pendaftaranSidang(s).terbuka }));
+  const semua = db.prepare(`SELECT sk.*, s.tanggal AS tanggal_sidang,
+      k.nama AS klien_nama, k.pk_id AS klien_pk_id,
+      l.pk_id AS litmas_pk_id
+    FROM sidang_klien sk
+    JOIN sidang_tpp s ON CAST(s.id AS INTEGER)=CAST(sk.sidang_id AS INTEGER)
+    JOIN klien k ON CAST(k.id AS INTEGER)=CAST(sk.klien_id AS INTEGER)
+    LEFT JOIN litmas l ON CAST(l.id AS INTEGER)=CAST(sk.litmas_id AS INTEGER)
+    WHERE k.arsip_pada IS NULL
+    ORDER BY s.tanggal DESC, sk.id DESC LIMIT 200`).all();
+  const pendaftaranSaya = semua
+    .filter(sk => pesertaSidangMilikPk(sk, req.user.id))
+    .slice(0, 100)
+    .map(sk => pendaftaranSidangMobileV364(req.user, sk));
+  res.json({ ok: true, jadwal, pendaftaran_saya: pendaftaranSaya });
+});
+app.post('/api/mobile/v1/sidang-tpp/:jadwal_id/daftar',
+  requireMobilePkV363, (req, res) => {
+    const s = db.prepare('SELECT * FROM sidang_tpp WHERE id=?')
+      .get(req.params.jadwal_id);
+    if (!s) return res.status(404).json({ error: 'Jadwal sidang tidak ditemukan' });
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    const { t, lit } = tugasLitmasMobileV364(req.user, b.tugas_id);
+    if (!t) return res.status(404).json({ error: 'Tugas tidak ditemukan' });
+    if (!lit) {
+      return res.status(400).json({ error: 'Tugas ini bukan tugas Penelitian Kemasyarakatan — peserta Sidang TPP hanya dari Litmas.' });
+    }
+    const pendaftaran = pendaftaranSidang(s);
+    if (!pendaftaran.terbuka) {
+      return res.status(400).json({ error: pendaftaran.label
+        + ' — pilih jadwal sidang lain atau hubungi Operator Sidang TPP untuk membuka lagi pendaftaran.' });
+    }
+    const antrean = dalamAntreanSidang(lit);
+    if (!antrean.ok) {
+      return res.status(400).json({ error: antrean.alasan });
+    }
+    const form = formPesertaSidangV177({
+      deskripsi_usulan: b.deskripsi, rekomendasi: b.rekomendasi,
+      kelengkapan: b.kelengkapan, risiko: b.risiko }, lit);
+    if (form.tingkat_risiko_tidak_sah) {
+      return res.status(400).json({ error: 'Tingkat risiko harus Rendah, Sedang, atau Tinggi.' });
+    }
+    let info;
+    try {
+      info = db.prepare(`INSERT INTO sidang_klien
+        (sidang_id,litmas_id,klien_id,jenis_usulan,asal_permohonan,rekomendasi,deskripsi_usulan,kelengkapan,tingkat_risiko,didaftarkan_oleh,didaftarkan_pada)
+        VALUES (?,?,?,?,?,?,?,?,?,?,datetime('now','localtime'))`)
+        .run(sid(s.id), sid(lit.id), sid(lit.klien_id),
+          form.jenis_usulan, form.asal_permohonan, form.rekomendasi,
+          form.deskripsi_usulan, form.kelengkapan,
+          form.tingkat_risiko, sid(req.user.id));
+    } catch (e) {
+      info = db.prepare('INSERT INTO sidang_klien (sidang_id,litmas_id,klien_id) VALUES (?,?,?)')
+        .run(sid(s.id), sid(lit.id), sid(lit.klien_id));
+      if (form.tingkat_risiko) {
+        try {
+          db.prepare('UPDATE sidang_klien SET tingkat_risiko=? WHERE id=?')
+            .run(form.tingkat_risiko, info.lastInsertRowid);
+        } catch (e2) { /* kolom lama */ }
+      }
+    }
+    simpanRisikoPesertaSidangV180(lit, form);
+    if (antrean.alur) {
+      setTahapAlur(antrean.alur.id, 'SIDANG_TPP', {
+        eventJenis: 'SIDANG_DIJADWALKAN',
+        judul: `Terdaftar Sidang TPP: ${s.tanggal}${s.waktu ? ' ' + s.waktu : ''}`,
+        catatan: `Sidang ${s.no_sidang || s.id}${s.tempat ? ' — ' + s.tempat : ''} — didaftarkan oleh ${req.user.nama}`,
+        actorId: req.user.id, refTabel: 'sidang_tpp', refId: s.id });
+    }
+    logAkt(lit.klien_id, req.user.id, 'Didaftarkan ke Sidang TPP',
+      `Litmas ${lit.no_permintaan || lit.id} lulus anev didaftarkan ke jadwal sidang ${s.no_sidang || s.id} (${s.tanggal}${s.waktu ? ' ' + s.waktu : ''}${s.tempat ? ', ' + s.tempat : ''}) oleh ${req.user.nama} — usulan ${form.jenis_usulan || '-'}, asal ${form.asal_permohonan || '-'}`);
+    catatAuditV187({ user: req.user, aksi: 'Daftar Sidang TPP Mobile',
+      modul: 'Mobile', entitasId: t.id, entitasLabel: t.jenis_tugas,
+      detail: 'Litmas didaftarkan ke Sidang TPP dari aplikasi mobile'
+        + ' (deskripsi/rekomendasi/kelengkapan tidak dicatat)',
+      req, statusHttp: 200 });
+    const sk = db.prepare(`SELECT sk.*, s.tanggal AS tanggal_sidang,
+        k.nama AS klien_nama, k.pk_id AS klien_pk_id,
+        l.pk_id AS litmas_pk_id
+      FROM sidang_klien sk
+      JOIN sidang_tpp s ON CAST(s.id AS INTEGER)=CAST(sk.sidang_id AS INTEGER)
+      JOIN klien k ON CAST(k.id AS INTEGER)=CAST(sk.klien_id AS INTEGER)
+      LEFT JOIN litmas l ON CAST(l.id AS INTEGER)=CAST(sk.litmas_id AS INTEGER)
+      WHERE sk.id=?`).get(info.lastInsertRowid);
+    res.json({ ok: true,
+      pendaftaran: pendaftaranSidangMobileV364(req.user, sk) });
+  });
+app.post('/api/mobile/v1/tugas/:id/srikandi', requireMobilePkV363,
+  (req, res, next) => {
+    uploadFinalisasi.single('laporan_final')(req, res, (err) => {
+      if (err) {
+        return res.status(400).json({ error: 'File tidak bisa diunggah — pastikan PDF dan ukurannya tidak lebih dari 10MB' });
+      }
+      next();
+    });
+  }, async (req, res) => {
+    const bersihkan = () => {
+      if (req.file) { try { fs.unlinkSync(req.file.path); } catch (e) {} }
+    };
+    try {
+      const { t, lit } = tugasLitmasMobileV364(req.user, req.params.id);
+      if (!t) { bersihkan(); return res.status(404).json({ error: 'Tugas tidak ditemukan' }); }
+      if (!lit) {
+        bersihkan();
+        return res.status(400).json({ error: 'Tugas ini bukan tugas Penelitian Kemasyarakatan — laporan final Srikandi hanya untuk tugas Litmas.' });
+      }
+      if (!req.file) {
+        return res.status(400).json({ error: 'File PDF wajib diunggah (maks 10MB)' });
+      }
+      const sk = db.prepare(`SELECT * FROM sidang_klien
+        WHERE litmas_id IN (?, ?||'.0') ORDER BY id DESC LIMIT 1`)
+        .get(sid(lit.id), sid(lit.id));
+      if (!sk || !KEPUTUSAN_DIPUTUSKAN.includes(sk.keputusan)) {
+        bersihkan();
+        return res.status(409).json({ error: 'Laporan final Srikandi di-upload sesudah Sidang TPP diputuskan — peserta Litmas ini belum diputuskan.' });
+      }
+      if (laporanFinalTeruploadV177(lit.id)) {
+        bersihkan();
+        return res.status(409).json({ error: 'Laporan final Srikandi Litmas ini sudah ter-upload — tugas sudah Selesai.' });
+      }
+      const s = db.prepare('SELECT * FROM sidang_tpp WHERE id=?')
+        .get(sk.sidang_id);
+      if (!s) { bersihkan(); return res.status(404).json({ error: 'Sidang tidak ditemukan' }); }
+      if (!bolehFinalisasi(req.user, s.id)) {
+        bersihkan();
+        return res.status(403).json({ error: 'Hanya PK pemilik kasus, Kasubsi, Kasi, atau Kepala yang boleh mengunggah laporan bertandatangan' });
+      }
+      const dokumenId = simpanDokumenSatuPintu({
+        klienId: lit.klien_id, litmasId: lit.id,
+        jenis: 'Laporan Hasil Sidang TPP (Srikandi)',
+        namaAsli: req.file.originalname,
+        namaFile: req.file.filename,
+        berkasSementara: req.file.path, fileObj: req.file,
+        ukuran: req.file.size, mime: req.file.mimetype,
+        uploadedBy: req.user.id });
+      const hasilBaca = await bacaPdfSurat(req.file.path);
+      let f = db.prepare(
+        'SELECT * FROM finalisasi_laporan WHERE sidang_id=?').get(s.id);
+      if (!f) {
+        const ins = db.prepare('INSERT INTO finalisasi_laporan (sidang_id,litmas_id,status) VALUES (?,?,?)')
+          .run(sid(s.id), sid(lit.id), 'DRAFT_FINALISASI');
+        f = db.prepare('SELECT * FROM finalisasi_laporan WHERE id=?')
+          .get(ins.lastInsertRowid);
+      }
+      const nomor = f.nomor_surat_keluar
+        || hasilBaca.nomor_surat_keluar || null;
+      const perihal = f.perihal || hasilBaca.perihal || null;
+      let statusBaru = f.status;
+      if (f.status === 'DIKIRIM_SRIKANDI') statusBaru = 'MENUNGGU_TTD';
+      db.prepare(`UPDATE finalisasi_laporan SET dokumen_id=?,
+          tgl_upload=?, diupload_oleh=?, nomor_surat_keluar=?,
+          perihal=?, status=?, updated_at=datetime('now','localtime')
+        WHERE id=?`)
+        .run(sid(dokumenId), hariIniLocal(), sid(req.user.id),
+          nomor, perihal, statusBaru, f.id);
+      const fpAda = db.prepare(
+        'SELECT * FROM finalisasi_peserta WHERE finalisasi_id=? AND sidang_klien_id=?')
+        .get(f.id, sk.id);
+      const statusPeserta = fpAda && fpAda.status === 'DIKIRIM_SRIKANDI'
+        ? 'MENUNGGU_TTD' : (fpAda ? fpAda.status : statusBaru);
+      catatPesertaFinalisasi(f, [sk], statusPeserta, null, null);
+      db.prepare("UPDATE litmas SET status='Selesai', siap_review=1 WHERE id=?")
+        .run(lit.id);
+      db.prepare(`UPDATE tugas_pk SET status='SELESAI',
+          tgl_selesai=COALESCE(tgl_selesai,?)
+        WHERE litmas_id IN (?, ?||'.0') AND status IN ('BARU','DIPROSES')`)
+        .run(hariIniLocal(), sid(lit.id), sid(lit.id));
+      const alurS = db.prepare(
+        'SELECT * FROM alur_kasus WHERE litmas_id=? ORDER BY id DESC LIMIT 1')
+        .get(lit.id);
+      if (alurS) {
+        setTahapAlur(alurS.id, 'SELESAI', { eventJenis: 'SELESAI',
+          judul: 'Selesai — laporan final Srikandi ter-upload',
+          catatan: 'PDF laporan final dari Srikandi sudah di-upload PK dari Tugas Saya.',
+          actorId: req.user.id, refTabel: 'finalisasi_laporan',
+          refId: f.id });
+      }
+      logAkt(lit.klien_id, req.user.id,
+        'Laporan bertandatangan diunggah',
+        `Sidang ${s.no_sidang || s.id}: laporan final Srikandi di-upload dari aplikasi mobile`);
+      catatAuditV187({ user: req.user,
+        aksi: 'Upload Laporan Final Srikandi Mobile', modul: 'Mobile',
+        entitasId: t.id, entitasLabel: t.jenis_tugas,
+        detail: 'Laporan final Srikandi di-upload dari aplikasi mobile'
+          + ' (nama file tidak dicatat)', req, statusHttp: 200 });
+      res.json({ ok: true,
+        tugas: detailTugasMobileV364(req.user, t.id) });
+    } catch (e) {
+      bersihkan();
+      console.error('POST mobile srikandi gagal:', e);
+      res.status(500).json({ error: 'Gagal mengunggah laporan. Coba lagi atau hubungi Admin TU.' });
+    }
+  });
+app.post('/api/mobile/v1/tugas/:id/nomor-registrasi-litmas',
+  requireMobilePkV363, (req, res) => {
+    const { t, lit } = tugasLitmasMobileV364(req.user, req.params.id);
+    if (!t) return res.status(404).json({ error: 'Tugas tidak ditemukan' });
+    if (!lit) {
+      return res.status(400).json({ error: 'Tugas ini tidak tertaut Litmas.' });
+    }
+    if (!laporanFinalTeruploadV177(lit.id)) {
+      return res.status(409).json({ error: 'Nomor reg Litmas diisi setelah laporan final Srikandi ter-upload.' });
+    }
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    const tahun = tahunRegLitmasV185(lit.id);
+    const contoh = INSTANSI.kode_surat + '/PK.07.01/123/' + tahun;
+    let nomor = null;
+    if (b.nomor !== undefined && b.nomor !== null
+        && String(b.nomor).trim() !== '') {
+      nomor = configInstansi.nomorRegLitmasSah(b.nomor,
+        INSTANSI.kode_surat);
+    } else if (b.urutan !== undefined && b.urutan !== null
+        && String(b.urutan).trim() !== '') {
+      nomor = configInstansi.nomorRegLitmasDariUrutan(b.urutan,
+        tahun, INSTANSI.kode_surat);
+    }
+    if (!nomor) {
+      return res.status(400).json({ error: 'Format nomor reg Litmas salah — pakai ' + contoh + ' (urutan angka + tahun).' });
+    }
+    const bentrok = db.prepare(`SELECT id FROM litmas
+      WHERE CAST(id AS INTEGER) <> CAST(? AS INTEGER)
+        AND (no_registrasi_litmas=? OR no_permintaan=?) LIMIT 1`)
+      .get(sid(lit.id), nomor, nomor);
+    if (bentrok) {
+      return res.status(409).json({ error: 'Nomor reg Litmas ' + nomor + ' sudah dipakai Litmas lain.' });
+    }
+    const lama = lit.no_registrasi_litmas || null;
+    db.prepare('UPDATE litmas SET no_registrasi_litmas=? WHERE id=?')
+      .run(nomor, lit.id);
+    logAkt(lit.klien_id, req.user.id, 'Nomor reg Litmas',
+      'Nomor registrasi Litmas ' + (lama ? lama + ' → ' : '') + nomor
+        + ' (sesudah laporan final Srikandi)');
+    try {
+      const alur = cariAlurEpisode({ litmas_id: lit.id });
+      if (alur) {
+        catatAlur(alur.id, { jenis: 'NOMOR_REG_LITMAS',
+          judul: 'Nomor reg Litmas: ' + nomor,
+          catatan: 'Di-update PK sesudah laporan final Srikandi ter-upload.',
+          actorId: req.user.id, refTabel: 'litmas', refId: lit.id });
+      }
+    } catch (e) { /* event tidak menggagalkan update nomor */ }
+    catatAuditV187({ user: req.user,
+      aksi: 'Update Nomor Registrasi Litmas Mobile', modul: 'Mobile',
+      entitasId: t.id, entitasLabel: t.jenis_tugas,
+      detail: 'Nomor registrasi Litmas ' + nomor
+        + ' di-update dari aplikasi mobile', req, statusHttp: 200 });
+    res.json({ ok: true, nomor_registrasi_litmas: nomor,
+      tugas: detailTugasMobileV364(req.user, t.id) });
+  });
+app.post('/api/mobile/v1/klien/:id/wajib-lapor', requireMobilePkV363,
+  (req, res, next) => {
+    uploadBuktiLitmas.single('foto')(req, res, (err) => {
+      if (err) {
+        return res.status(400).json({ error: 'Foto tidak bisa diunggah — pastikan JPG/PNG dan ukurannya tidak lebih dari 10MB' });
+      }
+      next();
+    });
+  }, (req, res) => {
+    // Catat laporan wajib lapor dari HP (Fayhsa 21:25 WIB): pola
+    // web persis — jadwal Wajib Lapor status Hadir tertaut tanggal
+    // turunan (POST /api/jadwal) + catatan bimbingan tertaut jadwal
+    // itu. Dobel bulan/tanggal yang sama memperbarui baris hasil
+    // yang ada (pola web), bukan baris dobel. Foto opsional pola
+    // bukti pelaksanaan existing (web tidak punya foto wajib lapor
+    // tersendiri) disimpan dokumen Bukti Pelaksanaan klien ini.
+    const bersihkan = () => {
+      if (req.file) { try { fs.unlinkSync(req.file.path); } catch (e) {} }
+    };
+    const k = db.prepare(`SELECT k.* FROM klien k
+      WHERE k.id=? AND k.arsip_pada IS NULL
+        AND ${caseloadKlienMobileV364SQL()}`)
+      .get(req.params.id, req.user.id, req.user.id, req.user.id,
+        req.user.id, req.user.id);
+    if (!k) { bersihkan(); return res.status(404).json({ error: 'Klien tidak ditemukan' }); }
+    if (klienKeaktifan(k.id) !== 'aktif') {
+      bersihkan();
+      return res.status(409).json({ error: 'Laporan wajib lapor hanya dicatat untuk klien Aktif Bimbingan.' });
+    }
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    const tanggal = tanggalWajlapValid(b.tanggal) || hariIniLocal();
+    if (b.tanggal && !tanggalWajlapValid(b.tanggal)) {
+      bersihkan();
+      return res.status(400).json({ error: 'Tanggal wajib lapor tidak valid — pakai format YYYY-MM-DD.' });
+    }
+    const catatan = String(b.catatan || '').trim().slice(0, 2000)
+      || 'Wajib lapor dicatat dari aplikasi mobile';
+    const kejadian = kejadianWajlapUntukTanggal(k, tanggal);
+    const tautAsli = kejadian ? kejadian.tanggal_asli : tanggal;
+    let jadwalId = null;
+    let sudahAda = false;
+    jalankanTransaksi(() => {
+      const ada = db.prepare(`SELECT * FROM jadwal
+        WHERE klien_id IN (?, ?||'.0') AND jenis='Wajib Lapor'
+          AND (strftime('%Y-%m', COALESCE(tanggal_wajib_lapor_turunan, tanggal)) = strftime('%Y-%m', ?)
+            OR tanggal_wajib_lapor_turunan IN (?, ?)
+            OR tanggal = ?)
+          AND status<>'Dibatalkan'
+        ORDER BY id DESC LIMIT 1`)
+        .get(sid(k.id), sid(k.id), tautAsli, tanggal, tautAsli,
+          tanggal);
+      if (ada) {
+        sudahAda = true;
+        jadwalId = ada.id;
+        db.prepare(`UPDATE jadwal SET status='Hadir', tanggal=?,
+            tanggal_wajib_lapor_turunan=?,
+            keterangan=COALESCE(?,keterangan) WHERE id=?`)
+          .run(tanggal, tautAsli, catatan, ada.id);
+      } else {
+        const info = db.prepare(`INSERT INTO jadwal
+          (klien_id,jenis,tanggal,keterangan,status,tanggal_wajib_lapor_turunan,created_by)
+          VALUES (?,'Wajib Lapor',?,?,'Hadir',?,?)`)
+          .run(sid(k.id), tanggal, catatan, tautAsli,
+            sid(req.user.id));
+        jadwalId = info.lastInsertRowid;
+      }
+      const catatanAda = db.prepare(`SELECT id FROM catatan_bimbingan
+        WHERE jadwal_id IN (?, ?||'.0') AND klien_id IN (?, ?||'.0')
+        ORDER BY id DESC LIMIT 1`)
+        .get(sid(jadwalId), sid(jadwalId), sid(k.id), sid(k.id));
+      if (catatanAda) {
+        db.prepare('UPDATE catatan_bimbingan SET tanggal=?, catatan=? WHERE id=?')
+          .run(tanggal, catatan, catatanAda.id);
+      } else {
+        db.prepare(`INSERT INTO catatan_bimbingan
+          (jadwal_id,klien_id,tanggal,catatan,created_by)
+          VALUES (?,?,?,?,?)`)
+          .run(sid(jadwalId), sid(k.id), tanggal, catatan,
+            sid(req.user.id));
+      }
+    });
+    let fotoDokumenId = null;
+    if (req.file) {
+      fotoDokumenId = simpanDokumenSatuPintu({ klienId: k.id,
+        jenis: 'Foto Bukti Pelaksanaan',
+        namaAsli: req.file.originalname,
+        namaFile: req.file.filename,
+        berkasSementara: req.file.path, fileObj: req.file,
+        ukuran: req.file.size, mime: req.file.mimetype,
+        uploadedBy: req.user.id });
+    }
+    logAkt(k.id, req.user.id, 'Hasil wajib lapor dicatat',
+      `Wajib lapor ${tanggal} — Hadir (dicatat dari aplikasi mobile)`);
+    catatAuditV187({ user: req.user,
+      aksi: 'Catat Wajib Lapor Mobile', modul: 'Mobile',
+      entitasId: k.id, entitasLabel: k.nama,
+      detail: 'Laporan wajib lapor ' + tanggal
+        + ' dicatat dari aplikasi mobile'
+        + (sudahAda ? ' (memperbarui catatan tanggal/bulan yang sama)' : '')
+        + ' (isi catatan tidak dicatat)', req, statusHttp: 200 });
+    const catatanRow = db.prepare(`SELECT id, tanggal, catatan
+      FROM catatan_bimbingan
+      WHERE jadwal_id IN (?, ?||'.0') ORDER BY id DESC LIMIT 1`)
+      .get(sid(jadwalId), sid(jadwalId));
+    res.json({ ok: true,
+      wajib_lapor_berikut: wajibLaporBerikutnya(k.id).tanggal,
+      sudah_dicatat_sebelumnya: sudahAda,
+      foto_dokumen_id: fotoDokumenId,
+      catatan: catatanRow
+        ? { id: catatanRow.id, tanggal: catatanRow.tanggal,
+            catatan: catatanRow.catatan }
+        : { id: null, tanggal, catatan } });
+  });
+const monaMobileRiwayatPanggilV364 = new Map();
+app.post('/api/mobile/v1/mona', requireMobilePkV363, async (req, res) => {
+  const b = req.body && typeof req.body === 'object' ? req.body : {};
+  const pertanyaan = typeof b.pertanyaan === 'string' ? b.pertanyaan.trim() : '';
+  if (!pertanyaan) {
+    return res.status(400).json({ error: 'Silakan ketik pertanyaan Bapak/Ibu dulu ya.' });
+  }
+  if (pertanyaan.length > 1000) {
+    return res.status(400).json({ error: 'Pertanyaan terlalu panjang — ringkas maksimal 1000 karakter ya.' });
+  }
+  const sekarang = Date.now();
+  const daftar = (monaMobileRiwayatPanggilV364.get(req.user.id) || [])
+    .filter(w => sekarang - w < 5 * 60 * 1000);
+  if (daftar.length >= 30) {
+    return res.status(429).json({ error: 'Terlalu banyak pertanyaan dalam waktu singkat — coba lagi dalam beberapa menit ya.' });
+  }
+  daftar.push(sekarang);
+  monaMobileRiwayatPanggilV364.set(req.user.id, daftar);
+  // Mesin Mona existing persis (hak akses penanya, AI lokal antrean
+  // sama, anti-karangan, isi chat tidak disimpan): handler web
+  // dijalankan dengan req/res penampung, hasilnya dinormalkan ke
+  // kontrak aplikasi.
+  let hasil = null;
+  const reqMona = { user: req.user, ip: req.ip,
+    body: { pesan: pertanyaan.slice(0, 500),
+      riwayat: mobileV364.riwayatMonaMobileV364(b.riwayat) } };
+  const resMona = { writableEnded: false, destroyed: false,
+    on: () => {}, json: (obj) => { hasil = obj; return resMona; } };
+  await prosesChatbotMonaV319(reqMona, resMona);
+  catatAuditV187({ user: req.user, aksi: 'Chat Mona Mobile', modul: 'Mobile',
+    entitasId: req.user.id, entitasLabel: req.user.nama,
+    detail: 'Chatbot Mona dari aplikasi mobile (isi chat tidak dicatat)',
+    req, statusHttp: 200 });
+  if (!hasil || typeof hasil !== 'object') {
+    return res.json({ ok: true,
+      jawaban: 'Mohon maaf, Bapak/Ibu, saya belum bisa memeriksa data itu saat ini. Silakan coba lagi sebentar lagi ya.',
+      tabel: null, sensitif: false });
+  }
+  res.json({ ok: true,
+    jawaban: String(hasil.jawaban || hasil.pengantar || hasil.error || ''),
+    tabel: mobileV364.tabelMonaMobileV364(hasil.tabel),
+    sensitif: !!hasil.sensitif });
 });
 app.post('/api/change-password', requireAuth, (req, res) => {
   const { lama, baru } = req.body || {};
@@ -25914,7 +27256,10 @@ app.post('/api/chatbot-mona/panaskan', requireAuth, (req, res) => {
   } catch (e) { /* latar */ }
   res.json({ ok: true });
 });
-app.post('/api/chatbot-mona', requireAuth, async (req, res) => {
+// v3.64 — handler Mona satu mesin untuk web + mobile: mobile
+// memanggil fungsi ini dengan req/res penampung lalu menormalkan
+// hasilnya; perilaku web tidak berubah.
+async function prosesChatbotMonaV319(req, res) {
   // v3.35 — sapaan menyesuaikan pengguna: Bapak/Ibu/nama saja.
   const jsonAsliMona = res.json.bind(res);
   res.json = (obj) => {
@@ -26210,7 +27555,8 @@ app.post('/api/chatbot-mona', requireAuth, async (req, res) => {
       return kirimFakta(hasilFakta, hasilFakta.jawaban);
     }
   }
-});
+}
+app.post('/api/chatbot-mona', requireAuth, prosesChatbotMonaV319);
 
 // ============ v2.31 — Kritik & Saran dari para user ============
 // Fayhsa 20 Des 2026: menu Kritik & Saran semua peran (kategori,
@@ -27485,25 +28831,16 @@ app.get('/api/surat-perintah', requireAuth, (req, res) => {
     tugas_litmas: tugasLitmasPkV241(req.user),
     rows: rows.map(barisBukuPerintahV237) });
 });
-app.post('/api/surat-perintah', requireAuth, (req, res) => {
-  if (bolehAkses(req.user, 'surat-perintah', 'buat') === false) {
-    return res.status(403).json({ error: 'Peran Anda tidak berhak mengambil nomor Surat Perintah' });
-  }
-  const b = req.body || {};
-  const jenis = jenisSuratTerpilihV237('PERINTAH', b.jenis_id);
-  const tanggalSurat = tanggalPersuratanSah(b.tanggal_surat) || hariIniLocal();
-  const perihal = String(b.perihal || '').trim();
-  if (!jenis) return res.status(400).json({ error: 'Klasifikasi surat tidak dikenal atau tidak aktif' });
-  if (!perihal) return res.status(400).json({ error: 'Perihal wajib diisi' });
-  const litmasId = Number(b.litmas_id) || null;
-  if (litmasId && !pkPunyaTugasLitmasV241(req.user, litmasId)) {
-    return res.status(403).json({ error: 'Penelitian Kemasyarakatan tersebut bukan tugas Anda' });
-  }
-  const tahun = Number(tanggalSurat.slice(0, 4));
-  const hasilAmbil = jalankanTransaksi(() => {
-    // v2.40: satu tugas Litmas satu nomor sprint PK.07.01 dari buku
-    // — ambil ulang (tombol Tugas Saya / buku manual) mengembalikan
-    // nomor yang sudah ada, tidak membakar nomor baru.
+// Satu pintu ambil nomor Buku Surat Perintah (web Tugas Saya/
+// buku manual + mobile v3.64): transaksi atomik urut berikutnya,
+// satu Litmas satu nomor sprint PK.07.01 — ambil ulang
+// mengembalikan nomor existing, tidak membakar nomor baru;
+// nomor mengisi draft sprint yang masih kosong (…..).
+// Tanpa litmasId setiap ambil menerbitkan nomor baru (persis
+// buku manual web; tidak ada kunci idempoten di jalur umum).
+function ambilNomorBukuPerintahV237(user, jenis, tanggalSurat, perihal, litmasId) {
+  const tahun = Number(String(tanggalSurat).slice(0, 4));
+  return jalankanTransaksi(() => {
     if (litmasId && jenis.kode === 'PK.07.01') {
       const sudahAda = db.prepare(`SELECT * FROM buku_surat_perintah
         WHERE litmas_id IN (?, ?||'.0') AND klasifikasi='PK.07.01'
@@ -27525,11 +28862,7 @@ app.post('/api/surat-perintah', requireAuth, (req, res) => {
        pic_id, pic_nama, litmas_id)
       VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
       .run(tahun, urut, nomor, jenis.id, jenis.nama, jenis.kode, tanggalSurat, perihal,
-        sid(req.user.id), req.user.nama, litmasId);
-    // Nomor sprint draft Litmas terisi dari buku ini bila nomornya
-    // masih kosong (…..) — sprint existing tidak dirusak. Draft
-    // sprint Litmas tetap memakai PK.07.01 (v2.39): nomor klasifikasi
-    // lain yang tertaut Litmas tidak mengisi draft-nya.
+        sid(user.id), user.nama, litmasId);
     if (litmasId && jenis.kode === 'PK.07.01') {
       try {
         db.prepare(`UPDATE surat_perintah SET nomor=?
@@ -27540,6 +28873,23 @@ app.post('/api/surat-perintah', requireAuth, (req, res) => {
     return { catatan: db.prepare('SELECT * FROM buku_surat_perintah WHERE id=?')
       .get(info.lastInsertRowid), sudahAda: false };
   });
+}
+app.post('/api/surat-perintah', requireAuth, (req, res) => {
+  if (bolehAkses(req.user, 'surat-perintah', 'buat') === false) {
+    return res.status(403).json({ error: 'Peran Anda tidak berhak mengambil nomor Surat Perintah' });
+  }
+  const b = req.body || {};
+  const jenis = jenisSuratTerpilihV237('PERINTAH', b.jenis_id);
+  const tanggalSurat = tanggalPersuratanSah(b.tanggal_surat) || hariIniLocal();
+  const perihal = String(b.perihal || '').trim();
+  if (!jenis) return res.status(400).json({ error: 'Klasifikasi surat tidak dikenal atau tidak aktif' });
+  if (!perihal) return res.status(400).json({ error: 'Perihal wajib diisi' });
+  const litmasId = Number(b.litmas_id) || null;
+  if (litmasId && !pkPunyaTugasLitmasV241(req.user, litmasId)) {
+    return res.status(403).json({ error: 'Penelitian Kemasyarakatan tersebut bukan tugas Anda' });
+  }
+  const hasilAmbil = ambilNomorBukuPerintahV237(req.user, jenis,
+    tanggalSurat, perihal, litmasId);
   res.json({ ok: true, nomor: hasilAmbil.catatan.nomor,
     sudah_ada: hasilAmbil.sudahAda,
     catatan: barisBukuPerintahV237(hasilAmbil.catatan) });
