@@ -11623,3 +11623,88 @@ bergradasi, menu Login Petugas ke
 https://monalisa.elbar.my.id/, landing bersih
 Monalisa/Siap Kerja.
 Test tools/test-v355.mjs. APP_VERSION v3.55.
+
+## Definisi v3.56 — Alamat login publik elbar.my.id/login ditutup
+
+Arahan Fayhsa 24 Des 2026 15:20 WIB:
+"https://elbar.my.id/login alamatnya jangan pake ini
+lagi ya... Tadi saya buka masih bisa nih". Host
+publik elbar.my.id/www khusus pelayanan publik:
+penjaga allowlist di server.js
+(JALUR_PUBLIK_LANDING_V356) hanya melewatkan landing
+(/, /landing, /landing.html) + aset landing sendiri
+(logo-elbar.webp, favicon.svg, GeoJSON peta, font
+Plus Jakarta Sans) + API publik /api/publik/*
+(landing CMS aktif, foto publik, slide/berita login,
+statistik agregat). Jalur petugas lain yang
+sebelumnya ikut terbuka dari root publik ditutup:
+GET/HEAD /login, /index.html, aset aplikasi statis
+(app.js, style.css, vendor, config-instansi.js,
+hari-libur-skb.js) dan alamat tak dikenal yang jatuh
+ke fallback index (termasuk halaman ganti password
+di dalam aplikasi) diarahkan 302 ke
+https://monalisa.elbar.my.id/ — dipilih redirect ke
+alamat aplikasi petugas, bukan root landing, supaya
+petugas yang telanjur membuka alamat lama langsung
+sampai login yang benar seperti menu Login Petugas
+v3.52; API petugas di Host publik (POST /api/login,
+2FA, logout, ganti password, dan /api/* non-publik
+lainnya) dijawab 404 umum "Tidak ditemukan". Root
+Host publik selalu landing walau sesi petugas masih
+aktif (mengoreksi v3.49). Host aplikasi internal
+(monalisa.elbar.my.id, dev, localhost) tidak berubah
+sama sekali: /login tetap halaman login,
+carousel/ganti password/sesi utuh. Landing + menu
+Login Petugas utuh, bersih Monalisa/Siap Kerja.
+Test tools/test-v356.mjs. APP_VERSION v3.56.
+## Definisi v3.57 — Refaktor UI/UX landing publik palet logo Elang Barat
+
+Arahan Fayhsa 24 Des 2026 15:50 WIB: "Coba landing
+pagenya di refaktor ui dan uxnya lebih professional
+lagi ya warnanya ambil dari logo elang barat itu,
+fitur dan tampilannya dibuat lebih unik dan menarik
+ya dari mulai header konten sampai footer". Paket ini
+menyerap v3.56 yang belum push (definisi v3.56 tetap
+di atas). Refaktor tampilan saja: isi, fitur, CMS
+Admin TU, dan API publik tidak berubah perilakunya.
+
+Palet diambil dari sampel piksel logo ELBAR asli
+(public/logo-elbar.webp): navy cincin #002050
+(dipakai #00264d/#001a36/#0d4076), emas "BISA"
+#e8b860 (cerah #f6cf7d, tua #a97a24), merah perisai
+WBK #701010 (aksen #8f1620, dipakai hemat), abu
+seragam #5b6572. Variabel --elbar-* di
+public/landing.html; variabel lama --navy/--emas
+menunjuk palet itu supaya seluruh permukaan konsisten
+(header, hero, tombol, gradasi logo, peta GeoJSON,
+kartu berita/pejabat/statistik, footer). Logo asli
+utuh, tidak diubah warnanya, tidak digambar ulang.
+
+Header profesional: pita atas resmi (ELBAR + nilai
+BerAkhlak/Inovatif/Semangat/Andal), menu tempel
+bertepi emas dengan penanda bagian aktif garis bawah
+dan bayangan saat menggulir, menu HP ringkas, butir
+Login Petugas tetap di ujung menu menaut
+https://monalisa.elbar.my.id/, tautan lewati ke isi
+dan fokus terlihat untuk aksesibilitas. Hero motif
+sinar matahari di belakang elang pada logo jadi
+tekstur, judul dengan sorot emas, chip ringkasan
+(8 kecamatan, 6 layanan, PASTI BISA), peta GeoJSON
+gradasi palet logo melebar tanpa kotak tetap, pin
+angka mengikuti saklar statistik. Konten: kicker
+tiap bagian, kartu layanan bernomor 01-06 dengan
+ikon navy-emas dan garis gradasi saat hover, pantau
+Litmas segera hadir jujur tetap, kartu berita hover
+angkat + foto zoom, pejabat pertama (Kepala Bapas)
+kartu menonjol navy di desktop, statistik bertepi
+gradasi merah-emas, hubungi kami + media sosial
+hover merah perisai. Footer profesional tiga kolom
+(merek ELBAR + jelajahi + hubungi kami), hak cipta
+instansi tahun berjalan, tombol kembali ke atas.
+Gelap/terang terbaca, kontras teks dijaga, HP tidak
+overflow, animasi ringan, prefers-reduced-motion
+dihormati, tanpa dependensi/CDN baru, font lokal
+existing. Landing tetap khusus pelayanan publik
+tanpa Monalisa, tanpa Siap Kerja; /login Host publik
+tetap diarahkan ke alamat petugas (v3.56).
+Test tools/test-v357.mjs. APP_VERSION v3.57.
