@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.68';
+const APP_VERSION = 'v3.69';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -18608,13 +18608,14 @@ async function kirimMonaV319(cepat, labelCepat, opsiUlang) {
   const pertanyaanDataMona = cepat
     || /(klien|litmas|wajib lapor|wajlap|tenggat|deadline|berakhir|pengakhiran|cek|data|identitas|profil|jadwal|tugas|status|siapa|kapan|berapa|caseload|sidang|program|kedudukan|layanan|libur|cuti bersama|tanggal merah|penjamin|alamat)/i.test(pesan);
   if (!cepat && pertanyaanDataMona) {
-    timer.push(setTimeout(() => {
-      const kalimat = MONA_PENENANG_V319[MONA_V319.penenangKe % MONA_PENENANG_V319.length];
-      MONA_V319.penenangKe++;
-      if (mengetik) mengetik.remove();
-      monaBalonV319('mona', monaTeksSapaanV335(kalimat));
-      mengetik = monaMengetikV319();
-    }, 1200));
+    // v3.69 — penenang pertama dari AI lokal (Fayhsa 25 Des
+    // 2026 01:40 WIB "penenangnya dari ai lokal ya bukan
+    // jawaban kaku"): diminta ke server sebelum jawaban
+    // utama di bawah, nyambung pertanyaan/topik terakhir
+    // dan bervariasi. Lingkup server-seketika dilewati
+    // server (penenang null); model sibuk/gagal = cadangan
+    // kalimat bervariasi dari server, sambungan gagal =
+    // cadangan template berganti-ganti di sini.
     // v3.42 — penenang berganti berkala selama menunggu,
     // pertanyaan data ditunggu sampai ada jawaban detail.
     MONA_PENENANG_LAMA_V319.forEach((kalimat, i) => {
@@ -18630,6 +18631,27 @@ async function kirimMonaV319(cepat, labelCepat, opsiUlang) {
     if (mengetik) mengetik.remove();
   };
   try {
+    if (!cepat && pertanyaanDataMona) {
+      let kalimatPenenang = null;
+      try {
+        const p = await api('/api/chatbot-mona/penenang', {
+          method: 'POST', timeoutMs: 10000,
+          body: JSON.stringify({ pesan, riwayat: riwayatMona }),
+        });
+        if (p && typeof p.penenang === 'string' && p.penenang) {
+          kalimatPenenang = p.penenang;
+        }
+      } catch (e) {
+        kalimatPenenang = monaTeksSapaanV335(
+          MONA_PENENANG_V319[MONA_V319.penenangKe % MONA_PENENANG_V319.length]);
+        MONA_V319.penenangKe++;
+      }
+      if (kalimatPenenang) {
+        if (mengetik) mengetik.remove();
+        monaBalonV319('mona', kalimatPenenang);
+        mengetik = monaMengetikV319();
+      }
+    }
     const d = await api('/api/chatbot-mona', {
       method: 'POST', timeoutMs: 360000,
       body: JSON.stringify(cepat ? { cepat, pesan, riwayat: riwayatMona }
