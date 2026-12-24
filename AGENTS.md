@@ -2408,6 +2408,18 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   reduced-motion tetap. Isi/CMS/API/menu Login
   Petugas/bersih Monalisa-Siap Kerja tidak berubah,
   /login Host publik diarahkan v3.56.
+- **Profil mobile foto + seksi (v3.66, Fayhsa 24 Des
+  2026 22:21 WIB "Iya")**: profilMobile menambah seksi +
+  seksi_label (Seksi Bimbingan Klien Anak (BKA)/Dewasa
+  (BKD) dari users.seksi existing, cadangan peran
+  tambahan Kasubsi; tanpa catatan seksi null jujur, PK
+  tidak dikarang seksinya) + ada_foto/foto_url jalur
+  mobile; GET /api/mobile/v1/profil/foto token PK
+  menyajikan hanya foto profil pemilik token
+  (pathUploadsAmanV177, mime whitelist, no-store, bukan
+  publik, tanpa nama berkas mentah, tanpa
+  NIP/kontak/alamat). Aplikasi tab Profil + kepala
+  menampilkan foto asli bila ada, inisial bila belum.
 - **Monalisa Mobile tahap 2 server (v3.64, Fayhsa
   24 Des 2026 21:12 WIB "Oke lengkapi sekarang
   aplikasinya ya")**: di atas token PK v3.63, endpoint
