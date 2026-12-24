@@ -12387,3 +12387,33 @@ kedipan logo sekali terakhir, Beranda termuat di
 belakang tidak ditahan, ketuk melewati,
 reduced-motion langsung masuk tanpa animasi.
 Test tools/test-v368.mjs. APP_VERSION v3.68.
+
+## Definisi v3.69
+
+Penenang Mona dari AI lokal (Fayhsa 25 Des 2026 01:40 WIB:
+"Penenangnya dari ai lokal ya bukan jawaban kaku").
+Selama Mona menyusun jawaban pertanyaan bebas, kalimat
+penenang sopan gaul akrab dihasilkan AI lokal yang sama
+(antrean existing, prompt terkunci
+lib/penenang-mona-v369.js, suhu 0,85 seed berganti, maks
+48 token, batas 8 detik, tanpa coba ulang), nyambung
+pertanyaan/topik terakhir, bervariasi; pemeriksa menolak
+angka/tanggal, nama diri selain istilah, janji hasil,
+tautan, dan kalimat kepanjangan. Endpoint
+POST /api/chatbot-mona/penenang (web, requireAuth) dan
+POST /api/mobile/v1/mona/penenang (mobile PK) satu handler
+prosesPenenangMonaV369; klien meminta penenang sebelum
+jawaban utama supaya tidak antre di belakang jawaban itu
+sendiri. Hanya lingkup yang disusun model (klien-berjalan,
+litmas-berjalan, hari-libur, penjamin-klien) yang ditahan
+sebentar; lingkup server-seketika dilewati (penenang null)
+supaya jawaban instan tidak melambat. Model sibuk/dingin/
+saklar mati/gagal/ditolak pemeriksa/batas panggilan =
+cadangan kalimat bervariasi jujur dari server; sambungan
+gagal di web = cadangan template berganti-ganti existing;
+penenang menyusul menunggu lama tetap cadangan
+berganti-ganti. Mobile: balon menunggu menampilkan
+penenang AI menggantikan kalimat kaku yang sama. Isi chat
+tidak disimpan; ai_log permukaan 'chatbot-mona-penenang'
+status BERHASIL/CADANGAN_* tanpa isi. Test
+tools/test-v369.mjs. APP_VERSION v3.69.
