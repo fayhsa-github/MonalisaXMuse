@@ -12352,3 +12352,38 @@ ringkas, jawaban sensitif penjamin dan tabel tidak
 disimpan, tombol Hapus obrolan, terhapus saat Keluar.
 Test tools/test-v367.mjs (paginasi/total/caseload,
 awal gabungan, gzip, indeks). APP_VERSION v3.67.
+
+## Definisi v3.68
+
+Login tidak memblokir + animasi login mobile (Fayhsa
+25 Des 2026 00:52 WIB login mobile tidak konek
+terukur 30 detik dari luar, aplikasi menyerah batas
+20 detik "Tidak bisa menjangkau server" walau alamat
+benar https://monalisa.elbar.my.id dan web 1,6
+detik; 01:01 WIB gelombang bawah form login ada
+warna tiba-tiba berubah minta looping dihaluskan,
+sesudah login logo bouncing membesar lalu bergerak
+mengecil menuju logo aplikasi + kedipan terakhir).
+Sebab: bcrypt.compareSync memblokir proses utama,
+satu login lambat menahan semua permintaan lain.
+Pemeriksaan + hash password login web/mobile,
+matikan verifikasi 2 langkah, ganti password, buat
+user, reset password Admin TU jalan di pool worker
+thread lib/password-v368.js + password-worker-v368.js
+(2 worker, antre maks 20, penuh tolak cepat 503
+jujur), cost bcrypt tetap 10 tidak dilemahkan; akun
+tidak dikenal/nonaktif diperiksa ke hash dummy cost
+sama supaya waktu jawab tidak membocorkan akun ada.
+bcrypt sinkron hanya di worker + seed awal. Rate
+limit login existing tetap. Aplikasi Monalisa
+Mobile: batas waktu login 45 detik + penenang;
+gelombang SVG bawah form login gradasi/opacity
+berputar mulus sambungan loop tidak terlihat tanpa
+pergantian warna mendadak, terang+gelap,
+reduced-motion diam; sesudah login berhasil logo
+Monalisa bouncing membesar lalu bergerak mengecil
+menuju lokasi logo kepala Beranda seolah mendarat,
+kedipan logo sekali terakhir, Beranda termuat di
+belakang tidak ditahan, ketuk melewati,
+reduced-motion langsung masuk tanpa animasi.
+Test tools/test-v368.mjs. APP_VERSION v3.68.
