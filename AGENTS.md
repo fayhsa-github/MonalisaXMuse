@@ -2064,6 +2064,30 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   antar-PK tertutup; panduan murni "pencabutan itu apa"
   tetap panduan-pencabutan. Keputusan pencabutan tetap
   pejabat berwenang.
+- **Peta landing data API + foto pejabat (v3.50, Fayhsa
+  24 Des 2026 10:26-10:27 WIB: map disesuaikan datanya
+  pakai API, foto pejabat semua ditampilkan, ambil dari
+  mana saja/siapkerja boleh)**: API publik landing
+  memuat peta agregat Aktif Bimbingan per 8 kecamatan
+  dari partisi scope global yang sama dengan peta
+  sebaran internal (lib/landing-v350.js), HANYA angka
+  agregat tanpa nama/alamat/nomor klien; mengikuti
+  saklar statistik Admin TU v3.48 bawaan MATI — mati =
+  peta wilayah tanpa angka dan hitungan tidak dilakukan,
+  menyala = pin angka + tooltip agregat di landing.
+  Foto pejabat seed dari file landing kiriman Fayhsa
+  (10 dari 13; tiga Kepala Urusan Fabry/Aep/Yekti tidak
+  ada fotonya di sumber yang bisa dibaca, tampil
+  inisial sampai Admin TU unggah lewat CMS): berkas
+  biner tidak ikut push, dipasang terpisah ke
+  data/landing-foto/seed-v350/ kedua instance PC,
+  seed server menghubungkan per pejabat sekali +
+  idempoten (penanda per pejabat hanya sesudah
+  terhubung/sudah berfoto Admin TU; berkas belum
+  dipasang tidak mengunci, ubahan/hapusan Admin TU
+  tidak ditimpa/dihidupkan lagi). Landing tetap khusus
+  pelayanan publik tanpa Monalisa, tanpa Siap Kerja,
+  tanpa login.
 - **Notifikasi + bunyi Mona (v3.41, Fayhsa 24 Des 2026
   02:47 WIB)**: jawaban Mona masuk = badge angka di
   launcher/minibar bila panel tertutup/minimize, balon

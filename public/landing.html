@@ -94,6 +94,11 @@ header.hero::after{content:'';position:absolute;right:-120px;top:-120px;width:42
 .peta-svg text{fill:#eaf0fa;font-size:10.5px;font-weight:700;text-anchor:middle;
   pointer-events:none}
 .peta-kartu .catatan{color:#b9cbe6;font-size:.82rem;margin:10px 0 0}
+.peta-svg .pin{fill:var(--navy);stroke:var(--emas-cerah);stroke-width:1.6;
+  opacity:0;transition:opacity .5s}
+.peta-svg .angka-pin{fill:var(--emas-cerah);font-size:10px;font-weight:800;
+  opacity:0;transition:opacity .5s}
+.peta-svg .pin.tampil,.peta-svg .angka-pin.tampil{opacity:1}
 /* Bagian */
 section.bagian{padding:58px 0 10px;scroll-margin-top:72px}
 .judul-bagian{font-size:clamp(1.45rem,3vw,2rem);margin:0 0 6px;color:var(--navy)}
@@ -258,7 +263,7 @@ footer b{color:#fff}
       <h2>WILAYAH KERJA — 8 KECAMATAN JAKARTA BARAT</h2>
       <svg class="peta-svg" id="petaKecamatan" viewBox="0 0 360 250" role="img"
         aria-label="Peta skematis delapan kecamatan wilayah kerja"></svg>
-      <p class="catatan">Palmerah, Kebon Jeruk, Tambora, Kembangan, Grogol Petamburan,
+      <p class="catatan" id="catatanPeta">Palmerah, Kebon Jeruk, Tambora, Kembangan, Grogol Petamburan,
         Cengkareng, Taman Sari, dan Kalideres.</p>
     </div>
   </div>
@@ -452,22 +457,63 @@ footer b{color:#fff}
   ];
   var svgPeta = document.getElementById('petaKecamatan');
   var NS = 'http://www.w3.org/2000/svg';
+  /* Pin angka agregat per kecamatan dari API publik;
+     tampil hanya bila saklar statistik Admin TU menyala
+     (API mengirim tampil_angka), selain itu peta wilayah
+     saja tanpa angka. Tooltip agregat, tanpa nama/alamat. */
+  var pinKec = {};
   var bentukKec = KECAMATAN.map(function (k) {
+    var grup = document.createElementNS(NS, 'g');
+    var judul = document.createElementNS(NS, 'title');
+    judul.textContent = 'Kecamatan ' + k[0];
+    grup.appendChild(judul);
     var r = document.createElementNS(NS, 'rect');
     r.setAttribute('x', k[1]); r.setAttribute('y', k[2]);
     r.setAttribute('width', k[3]); r.setAttribute('height', k[4]);
     r.setAttribute('rx', 14); r.setAttribute('class', 'kec');
-    svgPeta.appendChild(r);
+    grup.appendChild(r);
     var kata = k[0].split(' ');
     kata.forEach(function (w, i) {
       var t = document.createElementNS(NS, 'text');
       t.setAttribute('x', k[1] + k[3] / 2);
       t.setAttribute('y', k[2] + k[4] / 2 + (i - (kata.length - 1) / 2) * 14 + 4);
       t.textContent = w;
-      svgPeta.appendChild(t);
+      grup.appendChild(t);
     });
+    var pin = document.createElementNS(NS, 'circle');
+    pin.setAttribute('cx', k[1] + k[3] - 17);
+    pin.setAttribute('cy', k[2] + 17);
+    pin.setAttribute('r', 13);
+    pin.setAttribute('class', 'pin');
+    grup.appendChild(pin);
+    var angkaPin = document.createElementNS(NS, 'text');
+    angkaPin.setAttribute('x', k[1] + k[3] - 17);
+    angkaPin.setAttribute('y', k[2] + 21);
+    angkaPin.setAttribute('class', 'angka-pin');
+    grup.appendChild(angkaPin);
+    svgPeta.appendChild(grup);
+    pinKec[k[0]] = { pin: pin, angka: angkaPin, judul: judul };
     return r;
   });
+  function gambarPetaPublik(peta) {
+    if (!peta || !peta.tampil_angka) return;
+    (peta.kecamatan || []).forEach(function (k) {
+      var sel = pinKec[k.nama];
+      if (!sel || k.aktif_bimbingan === null
+        || k.aktif_bimbingan === undefined) return;
+      sel.angka.textContent =
+        Number(k.aktif_bimbingan).toLocaleString('id-ID');
+      sel.pin.classList.add('tampil');
+      sel.angka.classList.add('tampil');
+      sel.judul.textContent = 'Kecamatan ' + k.nama + ' — '
+        + Number(k.aktif_bimbingan).toLocaleString('id-ID')
+        + ' klien Aktif Bimbingan';
+    });
+    if (peta.keterangan) {
+      document.getElementById('catatanPeta').textContent =
+        peta.keterangan;
+    }
+  }
   if (!kurangiGerak && bentukKec.length) {
     var idxNyala = 0;
     bentukKec[0].classList.add('menyala');
@@ -587,6 +633,7 @@ footer b{color:#fff}
       if (d.pantau_litmas && d.pantau_litmas.keterangan)
         document.getElementById('pantauKeterangan').textContent =
           d.pantau_litmas.keterangan;
+      gambarPetaPublik(d.peta);
 
       /* Carousel: berita CMS berfoto + slide Instagram */
       var slideData = [];
