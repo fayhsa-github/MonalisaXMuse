@@ -11811,3 +11811,158 @@ ringan, tanpa dependensi, reduced-motion
 dihormati. Kemungkinan cache HP lama tetap perlu
 hard refresh sesudah push.
 Test tools/test-v359.mjs. APP_VERSION v3.59.
+
+## Definisi v3.60
+
+Bagian Pejabat landing model Unit Kerja
+siapkerjabapas.id, desain versi Monalisa/ELBAR,
+semua foto muncul (Fayhsa 24 Des 2026 16:47 WIB:
+"https://www.siapkerjabapas.id/profil/unit-kerja
+buat juga kek gini modelnya designnya versi
+monalisa, itu semua foto muncul deh"). Halaman
+sumber itu Google Sites ber-embed spreadsheet
+pejabat: 13 pejabat berlevel Kepala Bapas/Kepala
+Seksi/Kepala Sub Bagian/Kepala Subseksi/Kepala
+Urusan, foto semua ada. NIP/pangkat di sumber
+sengaja tidak diambil/ditampilkan — publik hanya
+nama + jabatan + foto (aturan lama sejak seed
+v3.49).
+
+Model berjenjang di public/landing.html: jenjang 1
+Kepala Bapas menonjol di atas (kartu navy gradasi
+palet logo Elang Barat, foto potret besar,
+lencana emas "Kepala Bapas", jabatan emas-cerah),
+jenjang 2 baris Kepala Seksi + Kepala Sub Bagian
+Tata Usaha (3 kartu), jenjang 3 Kepala Subseksi +
+Kepala Urusan (9 kartu), tiap jenjang berlabel
+kicker berhuruf kapital bergaris gradasi emas di
+kiri-kanan dan garis penghubung gradasi
+emas-merah antar jenjang rasa bagan organisasi.
+Jenjang diturunkan dari jabatan CMS existing
+(lib/landing-v360.js jenjangPejabatV360 dicerminkan
+persis di landing.html: ^kepala bapas = 1,
+^kepala seksi/sub bagian = 2, selain itu 3 supaya
+jabatan CMS di luar pola tetap tampil); urutan CMS
+di dalam jenjang tetap, CMS Admin TU tetap
+mengatur nama/jabatan/foto/urutan/aktif. Kartu
+ber-spotlight mengikuti kursor (sentuh: aksen
+gradasi statis), foto potret 3/4 berbingkai emas,
+aturan kartu-pertama lama v3.57/v3.59 dinetralkan
+di dalam jenjang (yang menonjol jenjang Kepala
+Bapas, bukan kartu pertama tiap baris). Responsive
+HP/tablet/desktop (jenjang 2 runtuh 2 lalu 1
+kolom, jenjang 3 runtuh 2 kolom dan 1 kolom di HP
+sangat kecil, kartu Kepala Bapas bertumpuk rata
+tengah di HP), gelap/terang terbaca,
+prefers-reduced-motion dihormati, tanpa
+dependensi/CDN baru.
+
+Semua foto muncul: 13 foto Unit Kerja
+(lib/landing-v360.js FOTO_PEJABAT_SEED_V360, nama
+persis seed v3.49) termasuk tiga Kepala Urusan
+Fabry Farisi Punandio, Aep Suargana, Yekti Galih
+Selowati yang sejak v3.50 tampil inisial. Berkas
+biner tidak ikut push teks: dipasang terpisah ke
+data/landing-foto/seed-v360/ kedua instance PC
+sesudah push atas kata Fayhsa, seed server
+seedFotoPejabatLandingV360 menghubungkan per
+pejabat sekali + idempoten (penanda pengaturan
+landing_foto_v360_* hanya sesudah terhubung atau
+keadaan Admin TU; berkas belum dipasang tidak
+mengunci seed). Pejabat belum berfoto dihubungkan;
+foto seed lama v3.50 diganti foto Unit Kerja hanya
+bila isi berkas kini persis sama dengan berkas
+seed-v350 sumbernya (masih seed lama); foto yang
+diganti Admin TU (isi beda, atau berfoto tanpa
+penanda v3.50) tidak ditimpa, foto seed lama yang
+dihapus Admin TU tidak dihidupkan lagi. Validasi
+magic bytes + maks 5 MB pola seed existing, berkas
+tujuan pola CMS data/landing-foto/pejabat-<id>.jpg.
+
+Sisanya tidak berubah: hero gradasi kursor +
+partikel, peta GeoJSON gradasi tanpa kotak, bento
+layanan, marquee, angka menghitung naik, footer
+wordmark ELBAR, tombol emas bertulisan navy
+kontras v3.59, menu Login Petugas ke
+https://monalisa.elbar.my.id/, landing bersih
+Monalisa/Siap Kerja, /login Host publik diarahkan
+v3.56, isi/CMS/API/saklar statistik/pantau segera
+hadir tidak berubah perilaku.
+Test tools/test-v360.mjs. APP_VERSION v3.60.
+
+## Definisi v3.61
+
+Landing ELBAR model desain siapkerjabapas.id, objek
+pelayanan publik saja (Fayhsa 24 Des 2026 16:54 WIB
+"Dibuat aja kayak siapkerjabapas.id ya", 16:58 WIB
+"Gak usah, desain dan yang perlu aja objeknya kan
+pelayanan publik, siap kerjanya gak usah dibawa").
+Menyerap v3.60 yang belum push (Pejabat berjenjang
+Unit Kerja, 13 foto); definisi v3.60 tetap di atas.
+
+Model sumber: Google Sites ber-menu Beranda/Profil/
+Unit Kerja/Siap Kerja Bapas/Mitra Bapas/Pelatihan
+Kerja/Lowongan Kerja/Pemberi Kerja/Bursa Kerja
+Bapas/Pojok Wirausaha/Hubungi Kami, beranda
+ber-embed spreadsheet pengumuman bergambar, statistik
+klien bekerja 583 + berwirausaha 100, sektor
+pekerjaan klien, pelatihan kerja berfoto. Yang
+diambil model desain + objek perlu pelayanan publik;
+nama/program Siap Kerja tidak dibawa, termasuk
+gambar pengumuman sumber yang berlogo program itu
+sengaja tidak dipakai (pengumuman seed teks netral
+tanpa foto). Lowongan/pemberi/bursa kerja tidak
+dibawa sebagai menu tersendiri — objeknya pelayanan
+publik Bapas, bukan portal lowongan.
+
+Struktur landing: menu Beranda/Profil/Unit Kerja/
+Layanan/Pelatihan & Kegiatan/Mitra/Statistik/
+Hubungi Kami + Login Petugas ujung ke
+https://monalisa.elbar.my.id/; pengumuman menonjol
+sesudah hero/marquee, profil, Unit Kerja berjenjang
+v3.60, bento layanan, Pelatihan & Kegiatan
+(carousel + kartu berfoto gradasi + saringan
+kategori existing), mitra, statistik, hubungi kami,
+footer wordmark. Statistik keberhasilan reintegrasi
+agregat angka menghitung naik (awal bekerja 583,
+berwirausaha 100 dari situs resmi Bapas sendiri)
++ sektor pekerjaan agregat 42 sektor grafik batang
+gradasi 10 terbanyak. Angka itu diatur CMS Admin TU
+dan terpisah dari saklar agregat Monalisa v3.48
+yang bawaannya tetap mati sampai definisi disamakan
+laporan resmi; Admin TU bisa mengubah/mematikan
+angka keberhasilan + sektor kapan saja.
+
+CMS: kartu Admin TU Pengumuman, Keberhasilan,
+Sektor & Mitra (lib/landing-v361.js validasi murni,
+PUT /api/admin-landing/objek hanya ADMIN_TU, audit
+tanpa isi, pengaturan landing_objek_v361). Seed
+sekali + idempoten penanda landing_seed_v361:
+objek hanya bila belum diatur, 11 pelatihan kerja
+2026 (judul/tanggal/tempat/penyelenggara dari situs
+resmi) jadi berita Kegiatan Bimker hanya judul yang
+belum ada; ubahan/hapusan Admin TU tidak ditimpa/
+dihidupkan lagi. Foto 11 pelatihan berkas biner
+tidak ikut push teks: dipasang terpisah ke
+data/landing-foto/seed-v361/ kedua instance PC
+sesudah push atas kata Fayhsa, seed foto idempoten
+pola v3.55 (penanda landing_foto_v361_*; berkas
+belum dipasang tidak mengunci; foto Admin TU tidak
+ditimpa). Mitra seed kosong jujur — nama mitra
+tidak dikarang, Admin TU mengisi lewat CMS, halaman
+publik menampilkan keterangan sedang diperbarui.
+
+Hanya agregat publik: nama klien/peserta/nomor
+registrasi/PK dari spreadsheet sumber mana pun tidak
+diambil, NIP/pangkat pejabat tetap tidak tampil.
+Desain palet logo Elang Barat v3.57 + pola
+interaktif v3.58 + kontras tombol emas v3.59,
+responsive wajib HP/tablet/desktop (menu menyusut
+di layar sedang, pengumuman/mitra/keberhasilan
+runtuh satu kolom di HP, sektor tidak overflow),
+gelap/terang terbaca, prefers-reduced-motion
+dihormati, tanpa dependensi/CDN baru. Landing
+bersih nama Monalisa dan Siap Kerja di badan
+halaman, /login Host publik tetap diarahkan v3.56,
+pantau Litmas segera hadir jujur tetap.
+Test tools/test-v361.mjs. APP_VERSION v3.61.
