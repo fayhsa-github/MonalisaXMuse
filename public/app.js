@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.47';
+const APP_VERSION = 'v3.48';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -975,6 +975,7 @@ const IC = {
   camera: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="14" r="3.5"/></svg>',
   history: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3.5 2"/></svg>',
   spark: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z"/><path d="M19 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg>',
+  globe: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
   pin: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.8"/></svg>',
 };
 const ico = (name, size) => (IC[name] || '').replace('width="18" height="18"', `width="${size || 18}" height="${size || 18}"`);
@@ -4151,7 +4152,7 @@ async function showIsi(view, arg, opts) {
   if (view === 'users') { setPage('Manajemen User', 'Akun, peran, seksi lengkap & jabatan struktural'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderUsers(v); return; }
   if (view === 'hak-akses') { setPage('Hak Akses', 'Matriks Hak Akses menu × peran — beda dari Fungsi Tugas per user'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderHakAkses(v); return; }
   if (view === 'fungsi') { setPage('Fungsi Tugas', 'Fungsi tugas tambahan per user — beda dari Hak Akses menu per peran'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderFungsi(v); return; }
-  if (view === 'admin-fonnte') { setPage('Admin API', 'Komunikasi, Dokumen, AI, Tampilan Login, Catatan & Riwayat'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderAdminFonnte(v); return; }
+  if (view === 'admin-fonnte') { setPage('Admin API', 'Komunikasi, Dokumen, AI, Tampilan Login, Landing Page, Catatan & Riwayat'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderAdminFonnte(v); return; }
   if (view === 'arsip') { setPage('Arsip Data', 'Data salah input yang diarsipkan'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderArsip(v); return; }
   if (view === 'audit-log') { setPage('Audit Log', 'Tracing perubahan semua user'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderAuditLog(v); return; }
   if (view === 'kritik-saran') { setPage('Kritik & Saran', 'Masukan Anda untuk perbaikan Monalisa'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderKritikSaran(v); return; }
@@ -8053,6 +8054,7 @@ const ADMIN_SUBMENU_DEF = [
   ['dokumen', 'Dokumen', 'doc', 'Konsep Surat Perintah Google Docs yang dibagikan ke Pembimbing Kemasyarakatan, bersama riwayatnya.'],
   ['ai', 'AI', 'spark', 'Sempurnakan Kalimat khusus Pembimbing Kemasyarakatan — AI Lokal bawaan, Google API pilihan Admin TU.'],
   ['tampilan-login', 'Tampilan Login', 'camera', 'Slide Instagram yang bergantian di halaman login sesudah kutipan PASTI, sebelum berita pemasyarakatan.'],
+  ['landing-page', 'Landing Page', 'globe', 'Isi halaman publik Bapas: berita dan kegiatan, pejabat, Hubungi Kami, sambutan, dan statistik pengunjung.'],
   ['catatan-riwayat', 'Catatan & Riwayat', 'history', 'Riwayat perubahan pengaturan, tanpa nilai token.'],
 ];
 function afChipRingkas(label, nilai, aktif) {
@@ -8145,6 +8147,7 @@ async function renderAdminFonnte(v) {
   const kartuSprint = `<div id="afSprint" class="admin-sel-lebar">${skeletonSection('panel')}</div>`;
   const kartuAi = kelola ? `<div id="afAi" class="admin-sel-lebar">${skeletonSection('panel')}</div>` : '';
   const kartuSlideLogin = kelola ? `<div id="afSlideLogin" class="admin-sel-lebar">${skeletonSection('panel')}</div>` : '';
+  const kartuLanding = `<div id="afLanding" class="admin-sel-lebar">${skeletonSection('panel')}</div>`;
   const kartuLogWa = `
   <div class="card admin-kartu card-lebar anim-in-3"><div class="card-head"><div><h3>Log Pengiriman WhatsApp</h3>
     <p class="muted" style="margin:0">Semua pengingat yang tercatat, terbaru dulu.</p></div></div>
@@ -8185,6 +8188,9 @@ async function renderAdminFonnte(v) {
     + (kelola ? panelAdmin('tampilan-login', 'afRingkasLogin',
       afChipRingkas('Slide login', 'memuat status…', false),
       kelompokAdmin('Urutan carousel, slide Instagram & daftar slide', kartuSlideLogin)) : '')
+    + panelAdmin('landing-page', 'afRingkasLanding',
+      afChipRingkas('Landing Page', 'memuat status…', false),
+      kelompokAdmin('Berita & kegiatan, pejabat, Hubungi Kami, sambutan & pengunjung', kartuLanding))
     + panelAdmin('catatan-riwayat', 'afRingkasCatatan',
       afChipRingkas('Perubahan token', (d.audit || []).length ? (d.audit || []).length + ' tercatat' : 'belum ada tercatat', !!(d.audit || []).length),
       kelompokAdmin('Riwayat perubahan pengaturan', `<div class="admin-grid">${kartuRiwayatToken}</div>`)) + `</div></div>`;
@@ -8193,6 +8199,7 @@ async function renderAdminFonnte(v) {
   afMuatStatus(false);
   afMuatLog();
   afMuatSprint();
+  afMuatLanding();
   if (kelola) { afMuatEmail(); afMuatAi(); afMuatSlideLogin(); }
 }
 
@@ -8363,6 +8370,308 @@ function afHapusSlideLogin(id) {
         afMuatSlideLogin();
       } catch (e) { toast(e.message, 'err'); }
     });
+}
+
+/* ---------- CMS Landing Page v3.48 (kartu Admin TU) ---------- */
+// Fayhsa 24 Des 2026: isi landing page publik diatur Admin
+// TU — berita/kegiatan (termasuk kegiatan Bimker), pejabat
+// foto+nama, Hubungi Kami, sambutan; bukan data klien.
+// Kepala hanya ringkasan status (pola Admin API existing).
+async function afMuatLanding() {
+  const el = document.getElementById('afLanding');
+  if (!el) return;
+  let d;
+  try { d = await api('/api/admin-landing'); }
+  catch (e) { el.innerHTML = `<div class="card"><div class="alert">${esc(e.message)}</div></div>`; return; }
+  const r = d.ringkas || {};
+  const kunj = r.kunjungan || {};
+  afTulisRingkas('afRingkasLanding',
+    afChipRingkas('Berita', (r.berita_aktif || 0) + ' aktif dari ' + (r.berita_total || 0), !!r.berita_aktif)
+    + afChipRingkas('Pejabat', (r.pejabat_aktif || 0) + ' aktif dari ' + (r.pejabat_total || 0), !!r.pejabat_aktif)
+    + afChipRingkas('Pengunjung', (kunj.hari_ini || 0) + ' hari ini • ' + (kunj.total || 0) + ' total', !!kunj.total));
+  if (!d.boleh_kelola) {
+    el.innerHTML = `<div class="admin-grid">
+    <div class="card admin-kartu anim-in-1"><div class="card-head"><div><h3>Status Landing Page</h3>
+      <p class="muted" style="margin:0">Halaman publik Bapas di alamat /landing. Isinya dikelola Admin TU; Anda hanya melihat ringkasannya.</p></div></div>
+      <div class="admin-grup-label">Status</div>
+      <dl class="kv">
+        <dt>Berita &amp; kegiatan</dt><dd>${r.berita_aktif || 0} aktif dari ${r.berita_total || 0}</dd>
+        <dt>Pejabat</dt><dd>${r.pejabat_aktif || 0} aktif dari ${r.pejabat_total || 0}</dd>
+        <dt>Pengunjung</dt><dd>${kunj.hari_ini || 0} hari ini • ${kunj.bulan_ini || 0} bulan ini • ${kunj.total || 0} total</dd>
+      </dl>
+      <div class="btn-row"><a class="ghost sm btnlike" href="/landing" target="_blank" rel="noopener noreferrer">Lihat halaman publik</a></div>
+    </div></div>`;
+    return;
+  }
+  const berita = d.berita || [];
+  const pejabat = d.pejabat || [];
+  const kontak = d.kontak || {};
+  const sambutan = d.sambutan || {};
+  const kategori = d.kategori || [];
+  const barisBerita = berita.map((b, i) => `
+    <div class="list-row slide-login-baris">
+      ${b.foto ? `<img class="slide-login-thumb-v324" src="${esc(b.foto)}" alt="" loading="lazy" decoding="async">` : ''}
+      <div class="grow"><b>${esc(b.judul)}</b>
+        <div class="meta">${esc(b.kategori)} • ${fmtTgl(b.tanggal)}
+          • ${b.aktif ? '<span class="badge">Aktif</span>' : '<span class="badge warn">Nonaktif</span>'}</div>
+        ${b.isi ? `<div class="meta">${esc(b.isi)}</div>` : ''}
+        <label>Judul</label>
+        <input id="afLandingBeritaJudul-${b.id}" maxlength="180" value="${esc(b.judul)}">
+        <label>Isi ringkas (maksimal 2000 karakter)</label>
+        <textarea id="afLandingBeritaIsi-${b.id}" rows="3" maxlength="2000">${esc(b.isi || '')}</textarea>
+        <label>Kategori</label>
+        <select id="afLandingBeritaKategori-${b.id}">${kategori.map(k => `<option value="${esc(k)}" ${k === b.kategori ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>
+        <label>Tanggal</label>
+        <input id="afLandingBeritaTanggal-${b.id}" type="date" value="${esc(String(b.tanggal || '').slice(0, 10))}">
+        <label>Tautan (boleh kosong, http/https)</label>
+        <input id="afLandingBeritaTautan-${b.id}" value="${esc(b.tautan || '')}" placeholder="https://…">
+        <div class="btn-row"><button class="ghost sm" onclick="afSimpanBeritaLanding(${b.id})">Simpan perubahan</button></div></div>
+      <div class="btn-row slide-login-aksi">
+        <label class="ghost sm btnlike" style="cursor:pointer">${b.foto ? 'Ganti foto' : 'Unggah foto'}<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="afUnggahFotoLanding('berita',${b.id},this)"></label>
+        ${b.foto ? `<button class="ghost sm" onclick="afHapusFotoLanding('berita',${b.id})">Hapus foto</button>` : ''}
+        <button class="ghost sm" ${i === 0 ? 'disabled' : ''} onclick="afGeserLanding('berita',${b.id},'naik')" aria-label="Naikkan urutan">Naik</button>
+        <button class="ghost sm" ${i === berita.length - 1 ? 'disabled' : ''} onclick="afGeserLanding('berita',${b.id},'turun')" aria-label="Turunkan urutan">Turun</button>
+        <button class="ghost sm" onclick="afToggleLanding('berita',${b.id},${b.aktif ? 0 : 1})">${b.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>
+        <button class="ghost sm" onclick="afHapusLanding('berita',${b.id})">Hapus</button>
+      </div>
+    </div>`).join('');
+  const barisPejabat = pejabat.map((p, i) => `
+    <div class="list-row slide-login-baris">
+      ${p.foto ? `<img class="slide-login-thumb-v324" src="${esc(p.foto)}" alt="" loading="lazy" decoding="async">` : ''}
+      <div class="grow"><b>${esc(p.nama)}</b>
+        <div class="meta">${esc(p.jabatan)}
+          • ${p.aktif ? '<span class="badge">Aktif</span>' : '<span class="badge warn">Nonaktif</span>'}</div>
+        <label>Nama pejabat</label>
+        <input id="afLandingPejabatNama-${p.id}" maxlength="120" value="${esc(p.nama)}">
+        <label>Jabatan</label>
+        <input id="afLandingPejabatJabatan-${p.id}" maxlength="160" value="${esc(p.jabatan)}">
+        <div class="btn-row"><button class="ghost sm" onclick="afSimpanPejabatLanding(${p.id})">Simpan perubahan</button></div></div>
+      <div class="btn-row slide-login-aksi">
+        <label class="ghost sm btnlike" style="cursor:pointer">${p.foto ? 'Ganti foto' : 'Unggah foto'}<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="afUnggahFotoLanding('pejabat',${p.id},this)"></label>
+        ${p.foto ? `<button class="ghost sm" onclick="afHapusFotoLanding('pejabat',${p.id})">Hapus foto</button>` : ''}
+        <button class="ghost sm" ${i === 0 ? 'disabled' : ''} onclick="afGeserLanding('pejabat',${p.id},'naik')" aria-label="Naikkan urutan">Naik</button>
+        <button class="ghost sm" ${i === pejabat.length - 1 ? 'disabled' : ''} onclick="afGeserLanding('pejabat',${p.id},'turun')" aria-label="Turunkan urutan">Turun</button>
+        <button class="ghost sm" onclick="afToggleLanding('pejabat',${p.id},${p.aktif ? 0 : 1})">${p.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>
+        <button class="ghost sm" onclick="afHapusLanding('pejabat',${p.id})">Hapus</button>
+      </div>
+    </div>`).join('');
+  el.innerHTML = `<div class="admin-grid">
+  <div class="card admin-kartu anim-in-1"><div class="card-head"><div><h3>Halaman Publik &amp; Statistik Pengunjung</h3>
+    <p class="muted" style="margin:0">Landing page publik tampil di alamat /landing dengan menu Beranda, Profil, Layanan, Berita &amp; Kegiatan, Pejabat, Statistik, dan Hubungi Kami. Pengunjung dihitung agregat per hari di server sendiri, tanpa data pribadi.</p></div>
+    <div class="btn-row"><a class="ghost sm btnlike" href="/landing" target="_blank" rel="noopener noreferrer">Lihat halaman publik</a></div></div>
+    <div class="admin-grup-label">Status</div>
+    <dl class="kv">
+      <dt>Pengunjung hari ini</dt><dd>${kunj.hari_ini || 0}</dd>
+      <dt>Pengunjung bulan ini</dt><dd>${kunj.bulan_ini || 0}</dd>
+      <dt>Total pengunjung</dt><dd>${kunj.total || 0}</dd>
+      <dt>Pantau Litmas keluarga</dt><dd>Segera hadir — kode akses lewat WhatsApp penjamin menyusul; halaman publik menyebutnya apa adanya.</dd>
+    </dl>
+  </div>
+  <div class="card admin-kartu anim-in-2"><div class="card-head"><div><h3>Tambah Berita &amp; Kegiatan</h3>
+    <p class="muted" style="margin:0">Kegiatan Bimker, Bimkemas, pengumuman, dan berita tampil di bagian Berita &amp; Kegiatan halaman publik. Jangan memuat data klien.</p></div></div>
+    <div class="admin-grup-label">Isian &amp; tambah</div>
+    <label>Judul (maksimal 180 karakter)</label>
+    <input id="afLandingBeritaJudul" maxlength="180" placeholder="Mis. Panen hasil bimbingan kerja klien">
+    <label>Isi ringkas (maksimal 2000 karakter)</label>
+    <textarea id="afLandingBeritaIsi" rows="3" maxlength="2000" placeholder="Ringkasan kegiatan untuk masyarakat…"></textarea>
+    <label>Kategori</label>
+    <select id="afLandingBeritaKategori">${kategori.map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join('')}</select>
+    <label>Tanggal (boleh kosong = hari ini)</label>
+    <input id="afLandingBeritaTanggal" type="date">
+    <label>Tautan (boleh kosong, http/https)</label>
+    <input id="afLandingBeritaTautan" placeholder="https://…">
+    <p class="hint">Foto ditambah sesudah berita tersimpan, lewat tombol Unggah foto di daftar bawah. Urutan tampil mengikuti daftar; yang nonaktif tidak tampil publik.</p>
+    <div class="btn-row"><button class="primary" onclick="afTambahBeritaLanding()">Tambah Berita</button></div>
+  </div>
+  <div class="card admin-kartu card-lebar anim-in-3"><div class="card-head"><div><h3>Daftar Berita &amp; Kegiatan</h3>
+    <p class="muted" style="margin:0">Ubah judul/isi/kategori/tanggal/tautan, unggah atau ganti foto, naik/turun urutan, aktif/nonaktif, dan hapus.</p></div></div>
+    <div class="admin-grup-label">Daftar berita (urutan tampil)</div>
+    ${berita.length ? barisBerita : '<p class="muted">Belum ada berita atau kegiatan. Bagian Berita &amp; Kegiatan halaman publik menampilkan carousel Instagram dan berita pemasyarakatan.</p>'}
+  </div>
+  <div class="card admin-kartu anim-in-2"><div class="card-head"><div><h3>Tambah Pejabat</h3>
+    <p class="muted" style="margin:0">Nama dan jabatan pejabat tampil di bagian Pejabat halaman publik; foto ditambah sesudah tersimpan.</p></div></div>
+    <div class="admin-grup-label">Isian &amp; tambah</div>
+    <label>Nama pejabat</label>
+    <input id="afLandingPejabatNama" maxlength="120" placeholder="Nama lengkap beserta gelar">
+    <label>Jabatan</label>
+    <input id="afLandingPejabatJabatan" maxlength="160" placeholder="Mis. Kepala Bapas Kelas I Jakarta Barat">
+    <div class="btn-row"><button class="primary" onclick="afTambahPejabatLanding()">Tambah Pejabat</button></div>
+  </div>
+  <div class="card admin-kartu card-lebar anim-in-3"><div class="card-head"><div><h3>Daftar Pejabat</h3>
+    <p class="muted" style="margin:0">Ubah nama/jabatan, unggah atau ganti foto, naik/turun urutan, aktif/nonaktif, dan hapus.</p></div></div>
+    <div class="admin-grup-label">Daftar pejabat (urutan tampil)</div>
+    ${pejabat.length ? barisPejabat : '<p class="muted">Belum ada pejabat. Bagian Pejabat halaman publik menampilkan keterangan sedang diperbarui.</p>'}
+  </div>
+  <div class="card admin-kartu anim-in-3"><div class="card-head"><div><h3>Hubungi Kami, Sambutan &amp; Statistik</h3>
+    <p class="muted" style="margin:0">Alamat kantor, nomor layanan, WhatsApp, pos-el, jam layanan, tautan peta, dan media sosial resmi tampil di bagian Hubungi Kami.</p></div></div>
+    <div class="admin-grup-label">Hubungi Kami</div>
+    <label>Alamat / lokasi kantor</label>
+    <input id="afLandingAlamat" maxlength="300" value="${esc(kontak.alamat || '')}">
+    <label>Nomor layanan / telepon</label>
+    <input id="afLandingTelepon" maxlength="40" value="${esc(kontak.telepon || '')}" placeholder="021-…">
+    <label>WhatsApp layanan</label>
+    <input id="afLandingWhatsapp" maxlength="40" value="${esc(kontak.whatsapp || '')}" placeholder="08…">
+    <label>Pos-el</label>
+    <input id="afLandingEmail" maxlength="120" value="${esc(kontak.email || '')}">
+    <label>Jam layanan</label>
+    <input id="afLandingJam" maxlength="160" value="${esc(kontak.jam_layanan || '')}" placeholder="Senin–Jumat, 08.00–15.30 WIB">
+    <label>Tautan peta (boleh kosong, http/https)</label>
+    <input id="afLandingPeta" value="${esc(kontak.tautan_peta || '')}" placeholder="https://maps.…">
+    <div class="admin-grup-label">Media sosial resmi (boleh kosong, http/https)</div>
+    <label>Instagram</label>
+    <input id="afLandingInstagram" value="${esc(kontak.instagram || '')}" placeholder="https://www.instagram.com/…">
+    <label>Facebook</label>
+    <input id="afLandingFacebook" value="${esc(kontak.facebook || '')}" placeholder="https://www.facebook.com/…">
+    <label>YouTube</label>
+    <input id="afLandingYoutube" value="${esc(kontak.youtube || '')}" placeholder="https://www.youtube.com/…">
+    <label>TikTok</label>
+    <input id="afLandingTiktok" value="${esc(kontak.tiktok || '')}" placeholder="https://www.tiktok.com/…">
+    <label>X</label>
+    <input id="afLandingX" value="${esc(kontak.x || '')}" placeholder="https://x.com/…">
+    <div class="admin-grup-label">Sambutan / profil singkat</div>
+    <label>Judul sambutan</label>
+    <input id="afLandingSambutanJudul" maxlength="180" value="${esc(sambutan.judul || '')}">
+    <label>Isi sambutan (maksimal 2000 karakter)</label>
+    <textarea id="afLandingSambutanIsi" rows="4" maxlength="2000">${esc(sambutan.isi || '')}</textarea>
+    <div class="admin-grup-label">Statistik agregat publik</div>
+    <label style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="afLandingStatistik" ${d.statistik_tampil ? 'checked' : ''} style="margin-top:4px">
+      <span>Tampilkan statistik agregat (klien Aktif Bimbingan + Litmas selesai tahun ini) di halaman publik.
+      <span class="hint" style="display:block">Bawaan mati: nyalakan hanya sesudah definisi angkanya disamakan dengan laporan resmi.</span></span></label>
+    <div class="btn-row"><button class="primary" onclick="afSimpanPengaturanLanding()">Simpan Hubungi Kami &amp; Sambutan</button></div>
+  </div></div>`;
+}
+function afNilaiLanding(id) {
+  const el = document.getElementById(id);
+  return el ? el.value.trim() : '';
+}
+async function afTambahBeritaLanding() {
+  const judul = afNilaiLanding('afLandingBeritaJudul');
+  if (!judul) { toast('Isi judul berita/kegiatannya dulu.', 'err'); return; }
+  try {
+    await api('/api/admin-landing/berita', { method: 'POST',
+      body: JSON.stringify({ judul,
+        isi: afNilaiLanding('afLandingBeritaIsi'),
+        kategori: afNilaiLanding('afLandingBeritaKategori'),
+        tanggal: afNilaiLanding('afLandingBeritaTanggal') || undefined,
+        tautan: afNilaiLanding('afLandingBeritaTautan') || undefined }) });
+    toast('Berita/kegiatan ditambah dan aktif di halaman publik. Foto bisa diunggah dari daftar berita.');
+    afMuatLanding();
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function afSimpanBeritaLanding(id) {
+  try {
+    await api('/api/admin-landing/berita/' + id, { method: 'PUT',
+      body: JSON.stringify({
+        judul: afNilaiLanding('afLandingBeritaJudul-' + id),
+        isi: afNilaiLanding('afLandingBeritaIsi-' + id),
+        kategori: afNilaiLanding('afLandingBeritaKategori-' + id),
+        tanggal: afNilaiLanding('afLandingBeritaTanggal-' + id) || undefined,
+        tautan: afNilaiLanding('afLandingBeritaTautan-' + id) || undefined }) });
+    toast('Berita/kegiatan tersimpan.');
+    afMuatLanding();
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function afTambahPejabatLanding() {
+  const nama = afNilaiLanding('afLandingPejabatNama');
+  const jabatan = afNilaiLanding('afLandingPejabatJabatan');
+  if (!nama || !jabatan) { toast('Isi nama dan jabatan pejabat dulu.', 'err'); return; }
+  try {
+    await api('/api/admin-landing/pejabat', { method: 'POST',
+      body: JSON.stringify({ nama, jabatan }) });
+    toast('Pejabat ditambah dan aktif di halaman publik. Foto bisa diunggah dari daftar pejabat.');
+    afMuatLanding();
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function afSimpanPejabatLanding(id) {
+  try {
+    await api('/api/admin-landing/pejabat/' + id, { method: 'PUT',
+      body: JSON.stringify({
+        nama: afNilaiLanding('afLandingPejabatNama-' + id),
+        jabatan: afNilaiLanding('afLandingPejabatJabatan-' + id) }) });
+    toast('Pejabat tersimpan.');
+    afMuatLanding();
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function afGeserLanding(jenis, id, arah) {
+  try {
+    await api('/api/admin-landing/' + jenis + '/' + id + '/geser',
+      { method: 'POST', body: JSON.stringify({ arah }) });
+    afMuatLanding();
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function afToggleLanding(jenis, id, aktif) {
+  try {
+    await api('/api/admin-landing/' + jenis + '/' + id,
+      { method: 'PUT', body: JSON.stringify({ aktif: !!aktif }) });
+    toast(aktif ? 'Diaktifkan di halaman publik.' : 'Dinonaktifkan dari halaman publik.');
+    afMuatLanding();
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function afUnggahFotoLanding(jenis, id, input) {
+  const f = input && input.files && input.files[0];
+  if (!f) return;
+  const fd = new FormData(); fd.append('file', f);
+  try {
+    const r = await fetch('/api/admin-landing/' + jenis + '/' + id + '/foto',
+      { method: 'POST', body: fd });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Gagal mengunggah foto.');
+    toast('Foto tersimpan dan tampil di halaman publik.');
+    afMuatLanding();
+  } catch (e) { toast(e.message, 'err'); }
+  if (input) input.value = '';
+}
+function afHapusFotoLanding(jenis, id) {
+  confirmModal('Hapus foto ini?',
+    'Foto akan hilang dari halaman publik; data ' + jenis + 'nya tetap ada.',
+    'Hapus Foto', async () => {
+      try {
+        await api('/api/admin-landing/' + jenis + '/' + id + '/foto',
+          { method: 'DELETE' });
+        toast('Foto dihapus.');
+        afMuatLanding();
+      } catch (e) { toast(e.message, 'err'); }
+    });
+}
+function afHapusLanding(jenis, id) {
+  confirmModal('Hapus ' + jenis + ' ini?',
+    (jenis === 'berita' ? 'Berita/kegiatan' : 'Pejabat')
+      + ' akan hilang dari halaman publik beserta fotonya.',
+    'Hapus', async () => {
+      try {
+        await api('/api/admin-landing/' + jenis + '/' + id,
+          { method: 'DELETE' });
+        toast('Dihapus dari halaman publik.');
+        afMuatLanding();
+      } catch (e) { toast(e.message, 'err'); }
+    });
+}
+async function afSimpanPengaturanLanding() {
+  try {
+    await api('/api/admin-landing/pengaturan', { method: 'PUT',
+      body: JSON.stringify({
+        kontak: {
+          alamat: afNilaiLanding('afLandingAlamat'),
+          telepon: afNilaiLanding('afLandingTelepon'),
+          whatsapp: afNilaiLanding('afLandingWhatsapp'),
+          email: afNilaiLanding('afLandingEmail'),
+          jam_layanan: afNilaiLanding('afLandingJam'),
+          tautan_peta: afNilaiLanding('afLandingPeta'),
+          instagram: afNilaiLanding('afLandingInstagram'),
+          facebook: afNilaiLanding('afLandingFacebook'),
+          youtube: afNilaiLanding('afLandingYoutube'),
+          tiktok: afNilaiLanding('afLandingTiktok'),
+          x: afNilaiLanding('afLandingX'),
+        },
+        sambutan: {
+          judul: afNilaiLanding('afLandingSambutanJudul'),
+          isi: afNilaiLanding('afLandingSambutanIsi'),
+        },
+        statistik_tampil: !!(document.getElementById('afLandingStatistik') || {}).checked,
+      }) });
+    toast('Hubungi Kami, sambutan, dan saklar statistik tersimpan untuk halaman publik.');
+    afMuatLanding();
+  } catch (e) { toast(e.message, 'err'); }
 }
 
 /* ---------- AI Sempurnakan Kalimat v3.10 + pilihan penyedia v3.12 ---------- */
