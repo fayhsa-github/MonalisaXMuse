@@ -11422,3 +11422,78 @@ sesudahnya tidak pernah ditimpa atau dihidupkan lagi.
 Landing tetap bersih tanpa Monalisa, tanpa Siap Kerja,
 tanpa login. Test tools/test-v350.mjs. APP_VERSION
 v3.50.
+
+## Definisi v3.51 — Menu Login Petugas landing + Mona identitas/nama pendek/nama mirip
+
+Arahan Fayhsa 24 Des 2026 10:55 WIB: butir menu
+"Login Petugas" di ujung menu, oke. Laporan screenshot
+10:51 WIB (akun Ahmad Saipulloh): "coba kasi tau aku
+identitas yasin hambali" dijawab obrolan mengambang
+padahal "klien yasin hambali" sesudahnya benar
+klien-spesifik; "rafa putra" saja mengambang, "rafa
+putera" tidak ditemukan, "coba cek klien rafa putra
+aditya" benar. Koreksi Fayhsa: chatbot mendeteksi nama
+yang hampir mirip di data caseload user.
+
+Landing publik: butir menu Login Petugas di ujung menu
+navigasi publik (desktop + menu HP) menaut halaman
+login petugas existing /login, hanya di menu — tidak
+ada tombol login di badan halaman/hero. Landing tetap
+tanpa nama/logo Monalisa, tanpa Siap Kerja, khusus
+pelayanan publik selain butir menu itu (mengoreksi
+"tanpa tautan login sama sekali" v3.49/v3.50).
+
+Mona identitas/nama pendek: frasa identitas/profil/
+data klien/info + nama orang dan pembuka "kasi/kasih/
+beri tau/tahu aku" = klien-spesifik bernama lingkup
+existing (nama, kategori, PK, status, wajib lapor
+berikutnya, tanggal berakhir, layanan/kedudukan;
+tanpa NIK/alamat/nomor yang tidak termasuk lingkup
+itu, penjamin tetap lingkup penjamin v3.46). Pesan
+nama pendek polos 2-4 kata inti (bin/binti + nama
+sesudahnya boleh, total maks 6 kata) dicoba
+klien-spesifik dalam hak akses; sapaan, pertanyaan
+panduan, kata layanan, dan sanjungan tidak ditelan
+(daftar kata bukan-nama diperluas v3.51). Konteks
+lanjutan sesudah nama pendek/identitas nyambung
+("pknya siapa?", "penjaminnya siapa?").
+
+Nama hampir mirip hanya di caseload/hak akses penanya
+persis menu (penyaringan kandidatNamaMonaV319 tidak
+berubah): ejaan beda satu huruf/satu sisipan
+("putera" menemukan Rafa Putra Aditya), nama
+sebagian/nama depan saja, nama tengah hilang, urutan
+kata bebas, bin/binti tidak disebut. Ambang ketat:
+kedua kata minimal 4 huruf, jarak edit maksimal 1,
+skor kata mirip di bawah persis/awalan sehingga nama
+persis selalu menang, dan kata mirip wajib didampingi
+kata jangkar persis/awalan kecuali pencarian satu
+kata panjang — nama lain tidak ikut tertarik. Satu
+kandidat mirip dijawab kliennya dengan catatan jujur
+ejaan yang disebut sedikit beda dan nama mirip yang
+ditemukan di caseload penanya (termasuk jalur
+penjamin); beberapa kandidat mirip tampil pilihan
+nama mirip + nomor registrasi + kategori/program/PK
+untuk dipilih (mengoreksi v3.44 khusus ambigu nama
+mirip); tidak ketemu dijawab jujur tidak ditemukan
+untuk hak akses itu + saran periksa ejaan/sebut nama
+lengkap. Nama mirip caseload PK lain tidak pernah
+tampil atau bocor, teruji dua arah. Sapaan gender
+tercatat + aku-kamu konsisten, penenang data tetap
+(identitas/profil ikut penenang frontend).
+
+Koreksi pengalihan Fayhsa 24 Des 2026 10:57 WIB:
+kalimat template lama ("Hehe, siap, ... aku ikuti
+dulu obrolannya. Aku memang paling jago ...") kaku dan
+tidak mengikuti percakapan sebelumnya — dihapus dari
+semua jalur. Jawaban obrolan bebas sekarang nyambung
+konteks obrolan terakhir dari ingatan v3.45: topik
+atau nama klien yang baru dibahas disebut, alurnya
+dilanjutkan sebentar dengan bahasa aku-kamu akrab
+natural, nama penanya tidak diulang di tiap jawaban,
+tanpa klaim sombong/kaku, baru diarahkan balik ke
+data/menu secara halus. Lanjutan ambigu sesudah
+membahas klien tertentu ("terus gimana?", "dia
+gimana?", "lanjutannya?") ditafsirkan ke klien/topik
+itu dulu sebelum pengalihan umum. Test
+tools/test-v351.mjs. APP_VERSION v3.51.
