@@ -11267,3 +11267,95 @@ hadir tanpa isian kode palsu, gelap/terang per perangkat,
 prefers-reduced-motion dihormati, HP tanpa overflow,
 render textContent. Tombol Login Monalisa ke / existing.
 Test tools/test-v348.mjs. APP_VERSION v3.48.
+
+## Definisi v3.49 — Root elbar.my.id jadi landing + seed CMS siapkerjabapas.id + Mona pencabutan
+
+Arahan Fayhsa 24 Des 2026 pagi: route Published
+application elbar.my.id dan www.elbar.my.id sudah
+ditambahkan ke tunnel (HTTP localhost:3001), landing
+mau dilihat langsung di elbar.my.id; isi awal CMS
+diambil dari siapkerjabapas.id (alamat No.12 dikunci
+Fayhsa, pos-el sesuai dokumen PDF/kop resmi); laporan
+09:39 WIB akun Ahmad Saipulloh "ada yang pencabutan
+belum klien saya?" dijawab ringkasan caseload, bukan
+pencabutan.
+
+Root jadi landing pola Host persis (lib/landing-v349.js
+hostPublikLandingV349): GET / untuk Host elbar.my.id/
+www yang belum login menyajikan public/landing.html
+v3.48 + menghitung satu kunjungan publik; sesi petugas
+masih aktif tetap masuk aplikasi; Host lain (subdomain
+aplikasi dev/monalisa, localhost, IP) perilakunya tidak
+berubah sama sekali (belum login = halaman login).
+Dipilih membedakan Host persis daftar root/www karena
+route itu memang baru ditambahkan untuk landing,
+sedangkan alamat internal petugas tidak boleh berubah.
+Landing khusus pelayanan publik (penegasan Fayhsa
+24 Des 2026 10:15-10:16 WIB: "loginnya jangan di page
+ya di menu aja", "landing page khusus untuk pelayanan
+publik aja", koreksi "gak usah bawa monalisa"): tidak
+ada nama, kepanjangan, logo/monogram Monalisa, butir
+menu Login, tombol login, atau ajakan petugas di
+halaman landing; identitas murni Bapas Kelas I Jakarta
+Barat/ELBAR Elang Barat (profil, layanan, berita &
+kegiatan, pejabat, statistik, hubungi kami, pantau
+Litmas segera hadir tanpa menyebut Monalisa). Petugas
+masuk aplikasi lewat alamat internalnya sendiri
+seperti sekarang, bukan dari landing; rute /login
+tetap ada sebagai halaman login existing tetapi tidak
+ditautkan dari landing. Statistik pengunjung hanya
+kunjungan landing publik (/landing + root Host
+publik); login dan aplikasi internal tidak terhitung.
+Cache/no-store pola existing dijaga; landing/API
+publik tetap tanpa data klien.
+
+Seed awal CMS sekali + idempoten saat server start
+(seedAwalLandingV349, penanda pengaturan
+landing_seed_v349): tiap bagian hanya diisi bila tabel
+masih kosong/kontak belum pernah diatur, sesudah
+penanda terpasang seed tidak pernah jalan lagi, jadi
+ubahan Admin TU (termasuk mengosongkan lagi) tidak
+pernah ditimpa. Isi dari siapkerjabapas.id yang sudah
+dibaca dan dikunci Fayhsa: 13 pejabat nama+jabatan
+saja TANPA NIP/pangkat (Kepala Bapas Raden Mas Kristyo
+Nugroho sampai Kepala Urusan Keuangan Yekti Galih
+Selowati, urut Kepala/Kasi/Kasubbag TU/Kasubsi/Kepala
+Urusan); Hubungi Kami Jalan Palmerah Barat V No.12,
+Palmerah, Jakarta Barat 11480, telepon (021) 5483734,
+WhatsApp 0851-8334-3040, pos-el
+bapas.jakbar@kemenimipas.go.id, jam Senin-Kamis
+08.00-16.00 dan Jumat 08.00-16.30 WIB, tautan peta,
+Instagram/Facebook/TikTok/Twitter Bapas Jakarta Barat
+(YouTube di situs tautannya placeholder rusak, sengaja
+tidak di-seed); 6 berita Kegiatan Bimker pelatihan
+terbaru (Tata Boga II, Barbershop III, Satpam IV,
+pembukaan+penutupan 1-18 Des 2026) judul+tanggal
+persis, isi ringkas netral tanpa mengarang detail.
+Seed melewati validasi CMS v3.48 yang sama; Admin TU
+tetap bisa mengubah/menghapus semuanya sesudahnya.
+Seed berjalan di kedua instance saat start bila kosong.
+
+Mona lingkup pencabutan (lib/chatbot-mona-v319.js +
+faktaMonaV319): "ada yang pencabutan belum klien
+saya?", "klien saya yang dicabut siapa aja",
+"pencabutan tahun ini siapa saja", "yang belum
+dicabut siapa", "klien berakhir tapi belum diakhiri
+siapa aja" dijawab daftar tabel Klien/Berakhir/PK/
+Status sesuai hak akses penanya persis menu (PK
+caseload sendiri, Kasi/Kasubsi seksinya, Kepala/Admin
+TU semua): kelompok Dicabut dari pengakhiran satu
+pintu alasan Cabut existing (klien.alasan_pengakhiran,
+saring tahun pengakhiran bila tahun disebut),
+kelompok Lewat masa bimbingan, belum diakhiri dari
+klien pernah pembimbingan (turunan partisi existing)
+yang tgl_akhir-nya sudah lewat hari ini dan
+pengakhiran satu pintunya belum tercatat (alasan/
+tanggal pengakhiran kosong, status belum Selesai),
+urut paling baru lewat dulu. Kosong dijawab jujur; sapaan gender +
+aku-kamu konsisten; konteks lanjutan daftar dijaga;
+kebocoran antar-PK tertutup dua arah termasuk fakta
+model. Panduan murni "pencabutan itu apa"/"cara
+pencabutan gimana" tetap panduan-pencabutan server
+langsung. Status baru tidak dikarang dan keputusan
+pencabutan/pengakhiran tetap pejabat berwenang.
+Test tools/test-v349.mjs. APP_VERSION v3.49.
