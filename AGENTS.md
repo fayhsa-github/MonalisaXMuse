@@ -2097,8 +2097,10 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   publik elbar.my.id tetap khusus pelayanan publik tanpa
   nama/logo Monalisa dan tanpa Siap Kerja, satu-satunya
   pengecualian butir menu **Login Petugas** di ujung menu
-  navigasi publik (desktop + menu HP) menaut /login
-  existing — tidak ada tombol login di badan halaman/
+  navigasi publik (desktop + menu HP) menaut
+  https://monalisa.elbar.my.id/ (v3.52, Fayhsa 24 Des
+  2026 11:14 WIB; sebelumnya /login alamat sama) —
+  tidak ada tombol login di badan halaman/
   hero. Mona: frasa identitas/profil/data klien/info +
   nama orang = klien-spesifik bernama lingkup existing
   (nama, kategori, PK, status, wajib lapor, berakhir,
@@ -2130,6 +2132,15 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tanpa klaim sombong/kaku, baru diarahkan halus balik
   ke data/menu; lanjutan ambigu sesudah klien tertentu
   ("terus gimana?") ditafsirkan ke klien itu dulu.
+- **Tautan Login Petugas landing ke alamat aplikasi
+  petugas (v3.52, Fayhsa 24 Des 2026 11:14 WIB)**:
+  butir menu Login Petugas di ujung menu landing publik
+  elbar.my.id (desktop + menu HP) menaut persis
+  https://monalisa.elbar.my.id/, bukan /login alamat
+  sama. Tetap hanya di menu; badan halaman landing
+  tanpa nama/logo Monalisa (alamat tautan itu sendiri
+  pilihan Fayhsa) dan tanpa Siap Kerja. Rute /login
+  existing tidak dihapus.
 - **Notifikasi + bunyi Mona (v3.41, Fayhsa 24 Des 2026
   02:47 WIB)**: jawaban Mona masuk = badge angka di
   launcher/minibar bila panel tertutup/minimize, balon

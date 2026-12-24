@@ -15,7 +15,9 @@
    textContent — tidak ada data klien di halaman ini.
    v3.51 — butir menu "Login Petugas" di ujung menu saja
    (Fayhsa 24 Des 2026 10:55 WIB), tanpa nama aplikasi
-   internal dan tanpa tombol login di badan halaman. */
+   internal dan tanpa tombol login di badan halaman.
+   v3.52 — tautan menu itu ke alamat aplikasi petugas
+   pilihan Fayhsa (24 Des 2026 11:14 WIB). */
 @font-face{font-family:'Plus Jakarta Sans';src:url('fonts/PlusJakartaSans-latin-wght.woff2') format('woff2-variations');font-weight:200 800;font-display:swap}
 :root{
   --navy:#16305c;--navy-deep:#0f2347;--navy-soft:#24457c;
@@ -98,6 +100,8 @@ header.hero::after{content:'';position:absolute;right:-120px;top:-120px;width:42
 .peta-svg .kec{fill:rgba(215,230,249,.16);stroke:rgba(231,198,90,.55);stroke-width:1.4;
   transition:fill .5s}
 .peta-svg .kec.menyala{fill:rgba(231,198,90,.75)}
+.peta-svg .kec{cursor:pointer}
+.peta-svg .kec.terpilih{fill:rgba(231,198,90,.9);stroke:#fff;stroke-width:2}
 .peta-svg text{fill:#eaf0fa;font-size:10.5px;font-weight:700;text-anchor:middle;
   pointer-events:none}
 .peta-kartu .catatan{color:#b9cbe6;font-size:.82rem;margin:10px 0 0}
@@ -249,7 +253,7 @@ footer b{color:#fff}
       <a href="#statistik" data-menu="statistik">Statistik</a>
       <a href="#hubungi" data-menu="hubungi">Hubungi Kami</a>
       <button class="menu-tema" id="tombolTema" type="button" aria-label="Ganti tema gelap/terang">Tema</button>
-      <a class="menu-login" href="/login">Login Petugas</a>
+      <a class="menu-login" href="https://monalisa.elbar.my.id/">Login Petugas</a>
     </div>
   </div>
 </nav>
@@ -270,9 +274,9 @@ footer b{color:#fff}
     <div class="peta-kartu" aria-label="Wilayah kerja delapan kecamatan">
       <h2>WILAYAH KERJA — 8 KECAMATAN JAKARTA BARAT</h2>
       <svg class="peta-svg" id="petaKecamatan" viewBox="0 0 360 250" role="img"
-        aria-label="Peta skematis delapan kecamatan wilayah kerja"></svg>
-      <p class="catatan" id="catatanPeta">Palmerah, Kebon Jeruk, Tambora, Kembangan, Grogol Petamburan,
-        Cengkareng, Taman Sari, dan Kalideres.</p>
+        aria-label="Peta batas delapan kecamatan wilayah kerja"></svg>
+      <p class="catatan" id="catatanPeta">Ketuk kecamatan untuk melihat namanya.</p>
+      <p class="catatan">Batas wilayah: Badan Informasi Geospasial (BIG), indikatif.</p>
     </div>
   </div>
 </header>
@@ -456,81 +460,155 @@ footer b{color:#fff}
     });
   }
 
-  /* Peta SVG 8 kecamatan menyala bergantian */
-  var KECAMATAN = [
-    ['Kalideres', 8, 8, 104, 62], ['Cengkareng', 120, 8, 104, 62],
-    ['Tambora', 232, 8, 120, 62], ['Kembangan', 8, 78, 104, 72],
-    ['Kebon Jeruk', 120, 78, 104, 72], ['Grogol Petamburan', 232, 78, 120, 72],
-    ['Palmerah', 64, 158, 120, 78], ['Taman Sari', 192, 158, 120, 78],
-  ];
+  /* Peta sebaran dari GeoJSON lokal batas kecamatan
+     Jakarta Barat (v3.52, Fayhsa 24 Des 2026: "Peta
+     sebaran klien pake json map dong di landing").
+     Berkas geojson/jakarta-barat-kecamatan-landing.geojson
+     (geometri BIG disederhanakan, atribusi di berkas +
+     catatan peta), digambar SVG lokal tanpa CDN/pelacak.
+     Pin angka agregat per kecamatan dari API publik;
+     tampil hanya bila saklar statistik Admin TU menyala
+     (API mengirim tampil_angka), selain itu wilayah saja
+     tanpa angka. Ketuk kecamatan: nama + agregat bila
+     saklar nyala. Tanpa nama/alamat klien. */
   var svgPeta = document.getElementById('petaKecamatan');
   var NS = 'http://www.w3.org/2000/svg';
-  /* Pin angka agregat per kecamatan dari API publik;
-     tampil hanya bila saklar statistik Admin TU menyala
-     (API mengirim tampil_angka), selain itu peta wilayah
-     saja tanpa angka. Tooltip agregat, tanpa nama/alamat. */
   var pinKec = {};
-  var bentukKec = KECAMATAN.map(function (k) {
-    var grup = document.createElementNS(NS, 'g');
-    var judul = document.createElementNS(NS, 'title');
-    judul.textContent = 'Kecamatan ' + k[0];
-    grup.appendChild(judul);
-    var r = document.createElementNS(NS, 'rect');
-    r.setAttribute('x', k[1]); r.setAttribute('y', k[2]);
-    r.setAttribute('width', k[3]); r.setAttribute('height', k[4]);
-    r.setAttribute('rx', 14); r.setAttribute('class', 'kec');
-    grup.appendChild(r);
-    var kata = k[0].split(' ');
-    kata.forEach(function (w, i) {
-      var t = document.createElementNS(NS, 'text');
-      t.setAttribute('x', k[1] + k[3] / 2);
-      t.setAttribute('y', k[2] + k[4] / 2 + (i - (kata.length - 1) / 2) * 14 + 4);
-      t.textContent = w;
-      grup.appendChild(t);
-    });
-    var pin = document.createElementNS(NS, 'circle');
-    pin.setAttribute('cx', k[1] + k[3] - 17);
-    pin.setAttribute('cy', k[2] + 17);
-    pin.setAttribute('r', 13);
-    pin.setAttribute('class', 'pin');
-    grup.appendChild(pin);
-    var angkaPin = document.createElementNS(NS, 'text');
-    angkaPin.setAttribute('x', k[1] + k[3] - 17);
-    angkaPin.setAttribute('y', k[2] + 21);
-    angkaPin.setAttribute('class', 'angka-pin');
-    grup.appendChild(angkaPin);
-    svgPeta.appendChild(grup);
-    pinKec[k[0]] = { pin: pin, angka: angkaPin, judul: judul };
-    return r;
-  });
-  function gambarPetaPublik(peta) {
-    if (!peta || !peta.tampil_angka) return;
-    (peta.kecamatan || []).forEach(function (k) {
+  var bentukKec = [];
+  var dataPetaPublik = null;
+  function terapkanAngkaPeta() {
+    if (!dataPetaPublik || !dataPetaPublik.tampil_angka) return;
+    (dataPetaPublik.kecamatan || []).forEach(function (k) {
       var sel = pinKec[k.nama];
       if (!sel || k.aktif_bimbingan === null
         || k.aktif_bimbingan === undefined) return;
-      sel.angka.textContent =
-        Number(k.aktif_bimbingan).toLocaleString('id-ID');
+      sel.jumlah = Number(k.aktif_bimbingan);
+      sel.angka.textContent = sel.jumlah.toLocaleString('id-ID');
       sel.pin.classList.add('tampil');
       sel.angka.classList.add('tampil');
       sel.judul.textContent = 'Kecamatan ' + k.nama + ' — '
-        + Number(k.aktif_bimbingan).toLocaleString('id-ID')
+        + sel.jumlah.toLocaleString('id-ID')
         + ' klien Aktif Bimbingan';
     });
-    if (peta.keterangan) {
+    if (dataPetaPublik.keterangan) {
       document.getElementById('catatanPeta').textContent =
-        peta.keterangan;
+        dataPetaPublik.keterangan;
     }
   }
-  if (!kurangiGerak && bentukKec.length) {
-    var idxNyala = 0;
-    bentukKec[0].classList.add('menyala');
-    setInterval(function () {
-      bentukKec[idxNyala].classList.remove('menyala');
-      idxNyala = (idxNyala + 1) % bentukKec.length;
-      bentukKec[idxNyala].classList.add('menyala');
-    }, 1400);
+  function gambarPetaPublik(peta) {
+    dataPetaPublik = peta;
+    terapkanAngkaPeta();
   }
+  function gambarGeojsonPeta(geo) {
+    var fitur = (geo && geo.features) || [];
+    var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+    function tiapTitik(fn) {
+      fitur.forEach(function (f) {
+        var g = f.geometry || {};
+        var polys = g.type === 'MultiPolygon'
+          ? g.coordinates : [g.coordinates];
+        (polys || []).forEach(function (poly) {
+          (poly || []).forEach(function (ring) {
+            (ring || []).forEach(fn);
+          });
+        });
+      });
+    }
+    tiapTitik(function (t) {
+      if (t[0] < minX) minX = t[0];
+      if (t[0] > maxX) maxX = t[0];
+      if (t[1] < minY) minY = t[1];
+      if (t[1] > maxY) maxY = t[1];
+    });
+    var W = 360, H = 250, pad = 8;
+    var skala = Math.min((W - pad * 2) / (maxX - minX),
+      (H - pad * 2) / (maxY - minY));
+    var geserX = (W - (maxX - minX) * skala) / 2;
+    var geserY = (H - (maxY - minY) * skala) / 2;
+    function proyeksi(t) {
+      return [geserX + (t[0] - minX) * skala,
+        geserY + (maxY - t[1]) * skala];
+    }
+    fitur.forEach(function (f) {
+      var nama = (f.properties && f.properties.nama) || '';
+      var g = f.geometry || {};
+      var polys = g.type === 'MultiPolygon'
+        ? g.coordinates : [g.coordinates];
+      var grup = document.createElementNS(NS, 'g');
+      var judul = document.createElementNS(NS, 'title');
+      judul.textContent = 'Kecamatan ' + nama;
+      grup.appendChild(judul);
+      var d = '';
+      var sx = 0, sy = 0, n = 0;
+      (polys || []).forEach(function (poly) {
+        (poly || []).forEach(function (ring) {
+          (ring || []).forEach(function (t, i) {
+            var xy = proyeksi(t);
+            d += (i === 0 ? 'M' : 'L') + xy[0].toFixed(1)
+              + ' ' + xy[1].toFixed(1);
+            if (ring === poly[0]) { sx += xy[0]; sy += xy[1]; n++; }
+          });
+          d += 'Z';
+        });
+      });
+      var path = document.createElementNS(NS, 'path');
+      path.setAttribute('d', d);
+      path.setAttribute('class', 'kec');
+      path.setAttribute('data-kecamatan', nama);
+      grup.appendChild(path);
+      var cx = n ? sx / n : W / 2, cy = n ? sy / n : H / 2;
+      nama.split(' ').forEach(function (w, i, kata) {
+        var t = document.createElementNS(NS, 'text');
+        t.setAttribute('x', cx);
+        t.setAttribute('y', cy + (i - (kata.length - 1) / 2) * 12 - 6);
+        t.textContent = w;
+        grup.appendChild(t);
+      });
+      var pin = document.createElementNS(NS, 'circle');
+      pin.setAttribute('cx', cx); pin.setAttribute('cy', cy + 14);
+      pin.setAttribute('r', 12); pin.setAttribute('class', 'pin');
+      grup.appendChild(pin);
+      var angkaPin = document.createElementNS(NS, 'text');
+      angkaPin.setAttribute('x', cx); angkaPin.setAttribute('y', cy + 18);
+      angkaPin.setAttribute('class', 'angka-pin');
+      grup.appendChild(angkaPin);
+      svgPeta.appendChild(grup);
+      pinKec[nama] = { pin: pin, angka: angkaPin, judul: judul,
+        jumlah: null };
+      bentukKec.push(path);
+      path.addEventListener('click', function () {
+        bentukKec.forEach(function (b) {
+          b.classList.remove('terpilih');
+        });
+        path.classList.add('terpilih');
+        var sel = pinKec[nama];
+        document.getElementById('catatanPeta').textContent =
+          'Kecamatan ' + nama + (sel && sel.jumlah !== null
+            ? ' — ' + sel.jumlah.toLocaleString('id-ID')
+              + ' klien Aktif Bimbingan'
+            : '');
+      });
+    });
+    terapkanAngkaPeta();
+    if (!kurangiGerak && bentukKec.length) {
+      var idxNyala = 0;
+      bentukKec[0].classList.add('menyala');
+      setInterval(function () {
+        bentukKec[idxNyala].classList.remove('menyala');
+        idxNyala = (idxNyala + 1) % bentukKec.length;
+        bentukKec[idxNyala].classList.add('menyala');
+      }, 1400);
+    }
+  }
+  fetch('geojson/jakarta-barat-kecamatan-landing.geojson')
+    .then(function (r) { return r.json(); })
+    .then(gambarGeojsonPeta)
+    .catch(function () {
+      document.getElementById('catatanPeta').textContent =
+        'Palmerah, Kebon Jeruk, Tambora, Kembangan, '
+        + 'Grogol Petamburan, Cengkareng, Taman Sari, '
+        + 'dan Kalideres.';
+    });
 
   /* Garis alur Litmas menggambar saat terlihat */
   var TAHAP = ['Usulan diterima', 'PK ditunjuk', 'Penggalian data',
