@@ -2024,6 +2024,46 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   publik menyebut segera hadir apa adanya, tanpa isian
   kode yang menjanjikan palsu. Tanpa data klien di
   halaman/API publik, tanpa dependensi baru.
+- **Root elbar.my.id jadi landing + seed CMS + Mona
+  pencabutan (v3.49, Fayhsa 24 Des 2026 pagi: route
+  Published application elbar.my.id + www ditambahkan ke
+  tunnel, landing dilihat langsung di elbar.my.id; isi
+  awal dari siapkerjabapas.id; laporan 09:39 WIB "ada yang
+  pencabutan belum klien saya?" dijawab ringkasan
+  caseload)**: GET / hanya untuk Host publik persis
+  elbar.my.id/www yang BELUM login menampilkan landing
+  publik (lib/landing-v349.js hostPublikLandingV349);
+  petugas sudah login (sesi aktif) tetap masuk aplikasi,
+  Host lain (subdomain dev/monalisa, localhost) tidak
+  berubah — belum login tetap halaman login. Landing
+  khusus pelayanan publik (Fayhsa 24 Des 2026 10:15-10:16
+  WIB: login jangan di page, landing khusus pelayanan
+  publik, "gak usah bawa monalisa"): tanpa nama/logo/
+  kepanjangan Monalisa dan tanpa tautan login sama
+  sekali, identitas Bapas Jakarta Barat/ELBAR saja;
+  petugas masuk lewat alamat internalnya sendiri. Statistik pengunjung
+  hanya kunjungan landing (/landing + root Host publik),
+  login/aplikasi internal tidak terhitung. Seed awal CMS
+  sekali + idempoten saat server start (penanda
+  pengaturan landing_seed_v349, tiap bagian hanya bila
+  kosong/belum diatur, ubahan Admin TU tidak pernah
+  ditimpa): 13 pejabat siapkerjabapas.id nama+jabatan saja
+  tanpa NIP/pangkat, Hubungi Kami alamat Jalan Palmerah
+  Barat V No.12 (dikunci Fayhsa) + telepon (021) 5483734 +
+  WhatsApp 0851-8334-3040 + pos-el kop resmi
+  bapas.jakbar@kemenimipas.go.id (bukan Gmail situs) + jam
+  layanan + peta + Instagram/Facebook/TikTok/Twitter
+  (YouTube situs placeholder rusak, tidak di-seed), 6
+  kegiatan Bimker pelatihan terbaru judul+tanggal persis.
+  Mona lingkup **pencabutan**: klien scope penanya yang
+  pembimbingannya dicabut (pengakhiran satu pintu alasan
+  Cabut existing, saring tahun bila disebut) + klien
+  pernah pembimbingan lewat tanggal berakhir yang
+  pengakhirannya belum tercatat, tabel
+  Klien/Berakhir/PK/Status, kosong jujur, kebocoran
+  antar-PK tertutup; panduan murni "pencabutan itu apa"
+  tetap panduan-pencabutan. Keputusan pencabutan tetap
+  pejabat berwenang.
 - **Notifikasi + bunyi Mona (v3.41, Fayhsa 24 Des 2026
   02:47 WIB)**: jawaban Mona masuk = badge angka di
   launcher/minibar bila panel tertutup/minimize, balon

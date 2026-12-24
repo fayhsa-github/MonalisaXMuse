@@ -3,9 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bapas Kelas I Jakarta Barat — MONALISA</title>
+<title>Bapas Kelas I Jakarta Barat — ELBAR</title>
 <meta name="description" content="Halaman publik Balai Pemasyarakatan Kelas I Jakarta Barat: profil, layanan, berita dan kegiatan, pejabat, statistik pengunjung, dan hubungi kami.">
-<link rel="icon" href="favicon.svg">
 <style>
 /* v3.48 — halaman publik landing page Bapas (Fayhsa 24 Des
    2026: kaya informasi, menarik, menu jelas jangan guliran
@@ -53,7 +52,6 @@ nav.menu-publik{position:sticky;top:0;z-index:50;
   padding:8px 11px;border-radius:999px;white-space:nowrap;transition:background .2s,color .2s}
 .menu-daftar a:hover{background:rgba(255,255,255,.12)}
 .menu-daftar a.aktif{background:var(--emas);color:var(--navy-deep)}
-.menu-daftar a.login{background:rgba(255,255,255,.14);border:1px solid var(--emas-cerah);color:#fff}
 .menu-tema{background:transparent;border:1px solid rgba(255,255,255,.4);color:#fff;
   border-radius:999px;padding:7px 12px;cursor:pointer;font:inherit;font-size:.85rem}
 .tombol-menu{display:none;margin-left:auto;background:transparent;
@@ -227,8 +225,7 @@ footer b{color:#fff}
 <nav class="menu-publik" aria-label="Menu halaman publik">
   <div class="bungkus menu-dalam">
     <a class="menu-merek" href="#beranda">
-      <img src="logo-mark-putih.svg" alt="">
-      <span>Bapas Jakarta Barat<small>ELBAR • MONALISA</small></span>
+      <span>Bapas Jakarta Barat<small>ELBAR • Elang Barat</small></span>
     </a>
     <button class="tombol-menu" id="tombolMenu" aria-expanded="false" aria-controls="daftarMenu">Menu</button>
     <div class="menu-daftar" id="daftarMenu">
@@ -239,7 +236,6 @@ footer b{color:#fff}
       <a href="#pejabat" data-menu="pejabat">Pejabat</a>
       <a href="#statistik" data-menu="statistik">Statistik</a>
       <a href="#hubungi" data-menu="hubungi">Hubungi Kami</a>
-      <a href="/" class="login">Login Monalisa</a>
       <button class="menu-tema" id="tombolTema" type="button" aria-label="Ganti tema gelap/terang">Tema</button>
     </div>
   </div>
@@ -250,7 +246,7 @@ footer b{color:#fff}
     <div>
       <div class="label-atas">Balai Pemasyarakatan Kelas I Jakarta Barat</div>
       <h1>Mendampingi klien kembali ke masyarakat, dengan pelayanan yang terbuka.</h1>
-      <p>MONALISA — Monitoring Evaluasi Kinerja Pelayanan Publik Bapas Jakarta Barat.
+      <p>Halaman pelayanan publik Balai Pemasyarakatan Kelas I Jakarta Barat.
         Di halaman ini keluarga dan masyarakat bisa mengenal layanan kami, membaca
         berita dan kegiatan, melihat pejabat, dan menghubungi kami.</p>
       <div class="hero-aksi">
@@ -295,7 +291,7 @@ footer b{color:#fff}
     <div class="kartu" style="margin-top:20px">
       <h3 class="sambutan-judul">Alur Penelitian Kemasyarakatan (Litmas)</h3>
       <p style="color:var(--muted);margin:0">Dari usulan masuk sampai laporan
-        diteruskan — setiap tahap tercatat di MONALISA.</p>
+        diteruskan — setiap tahap tercatat rapi.</p>
       <svg class="alur-svg" id="alurLitmas" viewBox="0 0 960 130" role="img"
         aria-label="Alur Litmas: usulan diterima, PK ditunjuk, penggalian data, sidang TPP, selesai diteruskan"></svg>
     </div>
@@ -349,10 +345,6 @@ footer b{color:#fff}
         <p style="color:var(--muted);margin:0">Ikuti kegiatan Bapas Jakarta Barat
           di media sosial resmi kami.</p>
         <div class="sosmed" id="daftarSosmed"></div>
-        <h3 class="sambutan-judul" style="margin-top:26px">Petugas Bapas?</h3>
-        <p style="color:var(--muted);margin:0 0 16px">Masuk ke MONALISA untuk
-          bekerja — registrasi, Litmas, pembimbingan, dan pengawasan.</p>
-        <a class="tombol tombol-emas" href="/">Login Monalisa</a>
       </div>
     </div>
   </section>
@@ -360,8 +352,8 @@ footer b{color:#fff}
 
 <footer>
   <div class="bungkus">
-    <div><b id="kakiNama">Bapas Kelas I Jakarta Barat</b> — ELBAR (Elang Barat) •
-      MONALISA, Monitoring Evaluasi Kinerja Pelayanan Publik.</div>
+    <div><b id="kakiNama">Bapas Kelas I Jakarta Barat</b> — ELBAR (Elang Barat),
+      halaman pelayanan publik.</div>
     <div id="kakiKontak"></div>
     <div>Halaman publik ini hanya memuat informasi umum. Data klien tidak
       ditampilkan di sini.</div>
@@ -391,7 +383,7 @@ footer b{color:#fff}
 
   /* Tema gelap/terang per perangkat */
   try {
-    var temaTersimpan = localStorage.getItem('monalisa-landing-tema');
+    var temaTersimpan = localStorage.getItem('elbar-landing-tema');
     if (temaTersimpan) document.documentElement.dataset.tema = temaTersimpan;
     else if (window.matchMedia('(prefers-color-scheme: dark)').matches)
       document.documentElement.dataset.tema = 'gelap';
@@ -399,7 +391,7 @@ footer b{color:#fff}
   document.getElementById('tombolTema').addEventListener('click', function () {
     var gelap = document.documentElement.dataset.tema === 'gelap';
     document.documentElement.dataset.tema = gelap ? 'terang' : 'gelap';
-    try { localStorage.setItem('monalisa-landing-tema',
+    try { localStorage.setItem('elbar-landing-tema',
       document.documentElement.dataset.tema); } catch (e) { /* abaikan */ }
   });
 
