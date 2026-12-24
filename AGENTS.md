@@ -1971,6 +1971,59 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   "... ya, Bapak/Ibu." menjadi "ya." (tidak lagi
   "ya, kamu"). Konteks lanjutan v3.45 utuh ("yang tahun
   2028?" sesudah daftar pengakhiran 2027).
+- **CMS landing page publik + API publik + menu publik
+  (v3.48, Fayhsa 24 Des 2026 09:32 WIB isi landing diatur
+  Admin "kayak cms lah" + Hubungi Kami + html dan API-nya;
+  09:33 WIB landing jangan terlalu panjang, buatkan menu)**:
+  submenu keenam **Landing Page** di Admin API (tab ikon +
+  judul saja v3.43, desktop + HP sama) — kelola hanya
+  ADMIN_TU server-side, Kepala hanya ringkasan status
+  (pola Admin API existing), peran lain ditolak. Isi CMS
+  bukan data klien: berita/kegiatan (judul, isi ringkas,
+  kategori Kegiatan Bimker/Kegiatan Bimkemas/Pengumuman/
+  Berita, tanggal, foto unggahan terkompresi, tautan
+  opsional, aktif/nonaktif, urut), pejabat (nama, jabatan,
+  foto, urut, aktif/nonaktif), Hubungi Kami (alamat/lokasi
+  kantor, nomor layanan, WhatsApp layanan, pos-el, jam
+  layanan, tautan peta, Instagram/Facebook/YouTube/TikTok/X),
+  sambutan/profil singkat. Validasi server lib/landing-v348.js:
+  teks dibatasi, tautan hanya http/https utuh
+  (javascript:/data:/relatif ditolak), tanggal tidak masa
+  depan, unggahan JPG/PNG/WebP maks 5 MB dicek magic bytes
+  + dikecilkan lokal (berita 1280px, pejabat 720px, JPEG;
+  berkas data/landing-foto/ di luar GitHub), audit id saja
+  tanpa judul/nama/isi. Bawaan Hubungi Kami dari config
+  instansi (alamat/telepon/pos-el resmi), media sosial
+  kosong sampai Admin TU mengisi (tidak dikarang).
+  **API publik** GET /api/publik/landing tanpa login hanya
+  isi CMS aktif + slide Instagram aktif v3.22 + berita
+  pemasyarakatan tersaring v3.20 + hitungan pengunjung
+  agregat, cache publik 60 detik; foto publik hanya yang
+  aktif. Statistik agregat klien (Aktif Bimbingan + Litmas
+  selesai tahun ini, definisi sama endpoint statistik
+  v2.27) **bawaan MATI**, saklar Admin TU — dinyalakan
+  hanya sesudah definisi angka disamakan laporan resmi.
+  **Halaman publik** GET /landing (public/landing.html,
+  disajikan Monalisa sendiri) ber-menu tempel Beranda/
+  Profil/Layanan/Berita & Kegiatan/Pejabat/Statistik/
+  Hubungi Kami/Login Monalisa yang menggulir ke bagiannya
+  (satu halaman ber-menu, bukan guliran tanpa arah; HP
+  tombol Menu membuka daftar, bagian aktif ditandai),
+  tema navy-emas gaya baru v3.23 + font lokal, peta SVG
+  8 kecamatan menyala bergantian, garis alur Litmas
+  menggambar saat digulir, enam kartu layanan tilt 3D
+  ringan, carousel berita CMS + Instagram, pejabat CMS,
+  Hubungi Kami lengkap, gelap/terang per perangkat,
+  reduced-motion dihormati, render textContent (isi CMS
+  di-escape). Statistik pengunjung hari ini/bulan ini/
+  total dihitung server sendiri agregat per hari halaman
+  publik saja (tabel landing_kunjungan, tanpa IP/
+  identitas, kunjungan aplikasi internal tidak terhitung).
+  Pantau Litmas berkode akses BELUM dibangun (paket
+  tersendiri, kode lewat WhatsApp penjamin): halaman
+  publik menyebut segera hadir apa adanya, tanpa isian
+  kode yang menjanjikan palsu. Tanpa data klien di
+  halaman/API publik, tanpa dependensi baru.
 - **Notifikasi + bunyi Mona (v3.41, Fayhsa 24 Des 2026
   02:47 WIB)**: jawaban Mona masuk = badge angka di
   launcher/minibar bila panel tertutup/minimize, balon

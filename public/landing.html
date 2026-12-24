@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bapas Kelas I Jakarta Barat — MONALISA</title>
+<meta name="description" content="Halaman publik Balai Pemasyarakatan Kelas I Jakarta Barat: profil, layanan, berita dan kegiatan, pejabat, statistik pengunjung, dan hubungi kami.">
+<link rel="icon" href="favicon.svg">
+<style>
+/* v3.48 — halaman publik landing page Bapas (Fayhsa 24 Des
+   2026: kaya informasi, menarik, menu jelas jangan guliran
+   panjang tanpa arah). Tema navy-emas gaya baru v3.23,
+   font lokal Plus Jakarta Sans, SVG + animasi + 3D ringan,
+   cepat di HP, hormati prefers-reduced-motion. Isi dari
+   API publik /api/publik/landing (CMS Admin TU), dirender
+   textContent — tidak ada data klien di halaman ini. */
+@font-face{font-family:'Plus Jakarta Sans';src:url('fonts/PlusJakartaSans-latin-wght.woff2') format('woff2-variations');font-weight:200 800;font-display:swap}
+:root{
+  --navy:#16305c;--navy-deep:#0f2347;--navy-soft:#24457c;
+  --emas:#c9a227;--emas-cerah:#e7c65a;
+  --bg:#f2f5fa;--surface:#ffffff;--surface-2:#f7fafd;
+  --ink:#1b2a44;--muted:#5d6f8a;--line:#dde6f2;
+  --pastel:#e9f1fc;--pastel-2:#d7e6f9;
+  --bayang:0 10px 30px rgba(15,35,71,.12);
+  --radius:18px;
+}
+html[data-tema="gelap"]{
+  --bg:#0b1526;--surface:#13223c;--surface-2:#16283f;
+  --ink:#eaf0fa;--muted:#a3b4cd;--line:#24365a;
+  --pastel:#1a2c4e;--pastel-2:#223863;
+  --bayang:0 10px 30px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  line-height:1.6;overflow-x:hidden}
+img{max-width:100%}
+a{color:var(--navy-soft)}
+html[data-tema="gelap"] a{color:var(--emas-cerah)}
+.bungkus{max-width:1120px;margin:0 auto;padding:0 18px}
+/* Menu publik tempel */
+nav.menu-publik{position:sticky;top:0;z-index:50;
+  background:linear-gradient(135deg,var(--navy-deep),var(--navy));
+  box-shadow:0 4px 18px rgba(15,35,71,.25)}
+.menu-dalam{display:flex;align-items:center;gap:14px;min-height:58px}
+.menu-merek{display:flex;align-items:center;gap:10px;color:#fff;
+  text-decoration:none;font-weight:800;letter-spacing:.02em;white-space:nowrap}
+.menu-merek img{width:34px;height:34px;object-fit:contain}
+.menu-merek small{display:block;font-weight:600;font-size:.68rem;color:var(--emas-cerah);letter-spacing:.08em}
+.menu-daftar{display:flex;gap:2px;margin-left:auto;align-items:center}
+.menu-daftar a{color:#eaf0fa;text-decoration:none;font-size:.9rem;font-weight:600;
+  padding:8px 11px;border-radius:999px;white-space:nowrap;transition:background .2s,color .2s}
+.menu-daftar a:hover{background:rgba(255,255,255,.12)}
+.menu-daftar a.aktif{background:var(--emas);color:var(--navy-deep)}
+.menu-daftar a.login{background:rgba(255,255,255,.14);border:1px solid var(--emas-cerah);color:#fff}
+.menu-tema{background:transparent;border:1px solid rgba(255,255,255,.4);color:#fff;
+  border-radius:999px;padding:7px 12px;cursor:pointer;font:inherit;font-size:.85rem}
+.tombol-menu{display:none;margin-left:auto;background:transparent;
+  border:1px solid rgba(255,255,255,.45);color:#fff;border-radius:10px;
+  padding:8px 14px;cursor:pointer;font:inherit;font-weight:700}
+@media(max-width:900px){
+  .tombol-menu{display:block}
+  .menu-tema{display:none}
+  .menu-daftar{display:none;position:absolute;top:58px;left:0;right:0;
+    flex-direction:column;align-items:stretch;gap:4px;padding:12px 16px 16px;
+    background:linear-gradient(180deg,var(--navy),var(--navy-deep));
+    box-shadow:0 18px 30px rgba(15,35,71,.35)}
+  .menu-daftar.buka{display:flex}
+  .menu-daftar a{padding:12px 14px;font-size:1rem}
+}
+/* Hero */
+header.hero{background:linear-gradient(140deg,var(--navy-deep) 0%,var(--navy) 55%,var(--navy-soft) 100%);
+  color:#fff;padding:56px 0 64px;position:relative;overflow:hidden}
+header.hero::after{content:'';position:absolute;right:-120px;top:-120px;width:420px;height:420px;
+  border-radius:50%;background:radial-gradient(circle,rgba(231,198,90,.35),transparent 65%)}
+.hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:36px;align-items:center;position:relative;z-index:1}
+@media(max-width:860px){.hero-grid{grid-template-columns:1fr}}
+.hero .label-atas{color:var(--emas-cerah);font-weight:800;letter-spacing:.14em;font-size:.78rem;text-transform:uppercase}
+.hero h1{font-size:clamp(1.9rem,4.6vw,3rem);line-height:1.15;margin:.35em 0 .4em}
+.hero p{color:#d7e6f9;max-width:34em}
+.hero-aksi{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px}
+.tombol{display:inline-block;padding:12px 22px;border-radius:999px;font-weight:800;
+  text-decoration:none;border:1px solid transparent;transition:transform .18s,box-shadow .18s}
+.tombol:hover{transform:translateY(-2px)}
+.tombol-emas{background:linear-gradient(135deg,var(--emas-cerah),var(--emas));color:var(--navy-deep);
+  box-shadow:0 8px 22px rgba(201,162,39,.4)}
+.tombol-garis{border-color:rgba(255,255,255,.55);color:#fff;background:rgba(255,255,255,.06)}
+.peta-kartu{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18);
+  border-radius:22px;padding:18px;backdrop-filter:blur(4px)}
+.peta-kartu h2{font-size:.95rem;margin:0 0 10px;color:var(--emas-cerah);letter-spacing:.04em}
+.peta-svg{width:100%;height:auto;display:block}
+.peta-svg .kec{fill:rgba(215,230,249,.16);stroke:rgba(231,198,90,.55);stroke-width:1.4;
+  transition:fill .5s}
+.peta-svg .kec.menyala{fill:rgba(231,198,90,.75)}
+.peta-svg text{fill:#eaf0fa;font-size:10.5px;font-weight:700;text-anchor:middle;
+  pointer-events:none}
+.peta-kartu .catatan{color:#b9cbe6;font-size:.82rem;margin:10px 0 0}
+/* Bagian */
+section.bagian{padding:58px 0 10px;scroll-margin-top:72px}
+.judul-bagian{font-size:clamp(1.45rem,3vw,2rem);margin:0 0 6px;color:var(--navy)}
+html[data-tema="gelap"] .judul-bagian{color:var(--ink)}
+.judul-bagian::after{content:'';display:block;width:64px;height:4px;border-radius:2px;
+  background:linear-gradient(90deg,var(--emas),var(--emas-cerah));margin-top:10px}
+.pengantar{color:var(--muted);max-width:46em;margin:12px 0 26px}
+.kartu{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--bayang);padding:24px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:820px){.grid-2{grid-template-columns:1fr}}
+/* Profil + alur */
+.sambutan-judul{font-size:1.25rem;margin:0 0 10px}
+.struktur{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.struktur li{background:var(--pastel);border-radius:12px;padding:12px 16px}
+.struktur b{color:var(--navy)}
+html[data-tema="gelap"] .struktur b{color:var(--emas-cerah)}
+.alur-svg{width:100%;height:auto;display:block;margin-top:8px}
+.alur-svg .garis{stroke:var(--emas);stroke-width:3;fill:none;stroke-linecap:round;
+  stroke-dasharray:1200;stroke-dashoffset:1200;transition:stroke-dashoffset 2.2s ease}
+.alur-svg.tergambar .garis{stroke-dashoffset:0}
+.alur-svg .titik{fill:var(--navy);stroke:var(--emas-cerah);stroke-width:2.5}
+html[data-tema="gelap"] .alur-svg .titik{fill:var(--pastel-2)}
+.alur-svg text{fill:var(--ink);font-size:11px;font-weight:700;text-anchor:middle}
+/* Layanan 3D */
+.grid-layanan{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;perspective:900px}
+@media(max-width:900px){.grid-layanan{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.grid-layanan{grid-template-columns:1fr}}
+.kartu-layanan{background:linear-gradient(160deg,var(--surface),var(--surface-2));
+  border:1px solid var(--line);border-radius:var(--radius);padding:24px;
+  box-shadow:var(--bayang);transform-style:preserve-3d;will-change:transform;
+  transition:box-shadow .25s}
+.kartu-layanan:hover{box-shadow:0 18px 40px rgba(15,35,71,.2)}
+.kartu-layanan .ikon{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;
+  background:var(--pastel);color:var(--navy);margin-bottom:14px;transform:translateZ(28px)}
+html[data-tema="gelap"] .kartu-layanan .ikon{color:var(--emas-cerah)}
+.kartu-layanan h3{margin:0 0 8px;transform:translateZ(18px)}
+.kartu-layanan p{margin:0;color:var(--muted);font-size:.94rem;transform:translateZ(10px)}
+/* Pantau Litmas */
+.pantau{background:linear-gradient(135deg,var(--navy),var(--navy-soft));color:#fff;
+  border-radius:22px;padding:30px;display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:center}
+@media(max-width:640px){.pantau{grid-template-columns:1fr}}
+.pantau .lencana{background:var(--emas);color:var(--navy-deep);font-weight:800;
+  border-radius:999px;padding:6px 16px;display:inline-block;font-size:.85rem}
+.pantau h3{margin:10px 0 6px;font-size:1.35rem}
+.pantau p{margin:0;color:#d7e6f9;max-width:44em}
+/* Berita */
+.saringan{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
+.saringan button{border:1px solid var(--line);background:var(--surface);color:var(--ink);
+  border-radius:999px;padding:8px 16px;cursor:pointer;font:inherit;font-weight:700;font-size:.88rem}
+.saringan button.aktif{background:var(--navy);color:#fff;border-color:var(--navy)}
+.grid-berita{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+@media(max-width:900px){.grid-berita{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.grid-berita{grid-template-columns:1fr}}
+.kartu-berita{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  overflow:hidden;box-shadow:var(--bayang);display:flex;flex-direction:column}
+.kartu-berita img{width:100%;height:170px;object-fit:cover;display:block}
+.kartu-berita .isi-kartu{padding:18px;display:flex;flex-direction:column;gap:8px;flex:1}
+.tag{display:inline-block;background:var(--pastel);color:var(--navy);border-radius:999px;
+  padding:2px 12px;font-size:.76rem;font-weight:800;align-self:flex-start}
+html[data-tema="gelap"] .tag{color:var(--emas-cerah)}
+.kartu-berita h3{margin:0;font-size:1.05rem;line-height:1.4}
+.kartu-berita .tanggal{color:var(--muted);font-size:.83rem}
+.kartu-berita p{margin:0;color:var(--muted);font-size:.92rem;flex:1}
+.kosong{color:var(--muted);background:var(--surface);border:1px dashed var(--line);
+  border-radius:var(--radius);padding:26px;text-align:center}
+/* Carousel */
+.carousel{position:relative;border-radius:22px;overflow:hidden;background:var(--navy-deep);
+  color:#fff;min-height:230px;box-shadow:var(--bayang)}
+.slide{position:absolute;inset:0;padding:34px;display:flex;flex-direction:column;justify-content:flex-end;
+  gap:8px;opacity:0;pointer-events:none;transition:opacity .6s ease,transform .6s ease;transform:translateY(8px)}
+.slide.aktif{opacity:1;pointer-events:auto;transform:none;position:relative}
+.slide img.latar{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.45}
+.slide .gradasi{position:absolute;inset:0;background:linear-gradient(90deg,rgba(15,35,71,.92),rgba(15,35,71,.35))}
+.slide>*{position:relative;z-index:1}
+.slide h3{margin:0;font-size:clamp(1.15rem,2.6vw,1.6rem);max-width:26em;line-height:1.35}
+.slide .meta{color:var(--emas-cerah);font-weight:700;font-size:.88rem}
+.slide a{color:#fff;font-weight:800}
+.titik-carousel{display:flex;gap:7px;justify-content:center;padding:14px 0 4px}
+.titik-carousel button{width:9px;height:9px;border-radius:999px;border:0;padding:0;
+  background:var(--pastel-2);cursor:pointer;transition:all .3s}
+.titik-carousel button.aktif{width:26px;background:var(--emas)}
+/* Pejabat */
+.grid-pejabat{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+@media(max-width:900px){.grid-pejabat{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:460px){.grid-pejabat{grid-template-columns:1fr}}
+.kartu-pejabat{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  padding:22px 18px;text-align:center;box-shadow:var(--bayang)}
+.kartu-pejabat .foto{width:112px;height:112px;border-radius:50%;margin:0 auto 14px;
+  object-fit:cover;border:4px solid var(--pastel-2);outline:2px solid var(--emas);
+  display:grid;place-items:center;background:var(--pastel);color:var(--navy);
+  font-size:2rem;font-weight:800}
+html[data-tema="gelap"] .kartu-pejabat .foto{color:var(--emas-cerah)}
+.kartu-pejabat h3{margin:0 0 4px;font-size:1rem}
+.kartu-pejabat p{margin:0;color:var(--muted);font-size:.88rem}
+/* Statistik */
+.grid-stat{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+@media(max-width:760px){.grid-stat{grid-template-columns:1fr}}
+.kartu-stat{background:linear-gradient(160deg,var(--navy),var(--navy-soft));color:#fff;
+  border-radius:var(--radius);padding:26px;text-align:center;box-shadow:var(--bayang)}
+.kartu-stat .angka{font-size:2.4rem;font-weight:800;color:var(--emas-cerah);line-height:1.1}
+.kartu-stat .label{color:#d7e6f9;font-weight:700;font-size:.92rem}
+/* Hubungi kami */
+.kontak-baris{display:flex;gap:14px;padding:13px 0;border-bottom:1px solid var(--line);align-items:flex-start}
+.kontak-baris:last-child{border-bottom:0}
+.kontak-baris .ikon{flex:0 0 40px;width:40px;height:40px;border-radius:12px;background:var(--pastel);
+  display:grid;place-items:center;color:var(--navy)}
+html[data-tema="gelap"] .kontak-baris .ikon{color:var(--emas-cerah)}
+.kontak-baris b{display:block}
+.kontak-baris span,.kontak-baris a{color:var(--muted)}
+.sosmed{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.sosmed a{background:var(--navy);color:#fff;text-decoration:none;font-weight:800;
+  border-radius:999px;padding:10px 18px;font-size:.9rem}
+.sosmed a:hover{background:var(--navy-soft)}
+footer{background:var(--navy-deep);color:#b9cbe6;margin-top:70px;padding:36px 0 30px;font-size:.92rem}
+footer .bungkus{display:grid;gap:8px}
+footer b{color:#fff}
+.reveal{opacity:0;transform:translateY(22px);transition:opacity .7s ease,transform .7s ease}
+.reveal.tampil{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{transition:none!important;animation:none!important}
+  .reveal{opacity:1;transform:none}
+  .alur-svg .garis{stroke-dashoffset:0}
+}
+</style>
+</head>
+<body>
+<nav class="menu-publik" aria-label="Menu halaman publik">
+  <div class="bungkus menu-dalam">
+    <a class="menu-merek" href="#beranda">
+      <img src="logo-mark-putih.svg" alt="">
+      <span>Bapas Jakarta Barat<small>ELBAR • MONALISA</small></span>
+    </a>
+    <button class="tombol-menu" id="tombolMenu" aria-expanded="false" aria-controls="daftarMenu">Menu</button>
+    <div class="menu-daftar" id="daftarMenu">
+      <a href="#beranda" data-menu="beranda">Beranda</a>
+      <a href="#profil" data-menu="profil">Profil</a>
+      <a href="#layanan" data-menu="layanan">Layanan</a>
+      <a href="#berita" data-menu="berita">Berita &amp; Kegiatan</a>
+      <a href="#pejabat" data-menu="pejabat">Pejabat</a>
+      <a href="#statistik" data-menu="statistik">Statistik</a>
+      <a href="#hubungi" data-menu="hubungi">Hubungi Kami</a>
+      <a href="/" class="login">Login Monalisa</a>
+      <button class="menu-tema" id="tombolTema" type="button" aria-label="Ganti tema gelap/terang">Tema</button>
+    </div>
+  </div>
+</nav>
+
+<header class="hero" id="beranda">
+  <div class="bungkus hero-grid">
+    <div>
+      <div class="label-atas">Balai Pemasyarakatan Kelas I Jakarta Barat</div>
+      <h1>Mendampingi klien kembali ke masyarakat, dengan pelayanan yang terbuka.</h1>
+      <p>MONALISA — Monitoring Evaluasi Kinerja Pelayanan Publik Bapas Jakarta Barat.
+        Di halaman ini keluarga dan masyarakat bisa mengenal layanan kami, membaca
+        berita dan kegiatan, melihat pejabat, dan menghubungi kami.</p>
+      <div class="hero-aksi">
+        <a class="tombol tombol-emas" href="#layanan">Lihat Layanan</a>
+        <a class="tombol tombol-garis" href="#hubungi">Hubungi Kami</a>
+      </div>
+    </div>
+    <div class="peta-kartu" aria-label="Wilayah kerja delapan kecamatan">
+      <h2>WILAYAH KERJA — 8 KECAMATAN JAKARTA BARAT</h2>
+      <svg class="peta-svg" id="petaKecamatan" viewBox="0 0 360 250" role="img"
+        aria-label="Peta skematis delapan kecamatan wilayah kerja"></svg>
+      <p class="catatan">Palmerah, Kebon Jeruk, Tambora, Kembangan, Grogol Petamburan,
+        Cengkareng, Taman Sari, dan Kalideres.</p>
+    </div>
+  </div>
+</header>
+
+<main class="bungkus">
+  <section class="bagian reveal" id="profil">
+    <h2 class="judul-bagian">Profil</h2>
+    <p class="pengantar">Balai Pemasyarakatan (Bapas) adalah unit pelaksana teknis
+      pemasyarakatan yang melaksanakan penelitian kemasyarakatan, pendampingan,
+      pembimbingan, dan pengawasan klien pemasyarakatan.</p>
+    <div class="grid-2">
+      <div class="kartu">
+        <h3 class="sambutan-judul" id="sambutanJudul">Selamat datang</h3>
+        <p id="sambutanIsi" style="color:var(--muted);margin:0"></p>
+      </div>
+      <div class="kartu">
+        <h3 class="sambutan-judul">Struktur layanan kami</h3>
+        <ul class="struktur">
+          <li><b>Seksi Bimbingan Klien Dewasa</b> — registrasi, bimbingan
+            kemasyarakatan, dan bimbingan kerja klien dewasa.</li>
+          <li><b>Seksi Bimbingan Klien Anak</b> — registrasi, bimbingan
+            kemasyarakatan, dan bimbingan kerja klien anak.</li>
+          <li><b>Subbagian Tata Usaha</b> — administrasi dan layanan umum kantor.</li>
+          <li><b>Pembimbing Kemasyarakatan (PK)</b> — petugas fungsional yang
+            mendampingi dan membimbing klien secara langsung.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="kartu" style="margin-top:20px">
+      <h3 class="sambutan-judul">Alur Penelitian Kemasyarakatan (Litmas)</h3>
+      <p style="color:var(--muted);margin:0">Dari usulan masuk sampai laporan
+        diteruskan — setiap tahap tercatat di MONALISA.</p>
+      <svg class="alur-svg" id="alurLitmas" viewBox="0 0 960 130" role="img"
+        aria-label="Alur Litmas: usulan diterima, PK ditunjuk, penggalian data, sidang TPP, selesai diteruskan"></svg>
+    </div>
+    <div class="pantau" style="margin-top:20px" id="pantauLitmas">
+      <div><span class="lencana">Segera Hadir</span></div>
+      <div>
+        <h3>Pantau Litmas untuk Keluarga</h3>
+        <p id="pantauKeterangan">Pantau Litmas untuk keluarga segera hadir.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="bagian reveal" id="layanan">
+    <h2 class="judul-bagian">Layanan</h2>
+    <p class="pengantar">Enam layanan utama Bapas Jakarta Barat untuk klien
+      pemasyarakatan dan keluarganya.</p>
+    <div class="grid-layanan" id="gridLayanan"></div>
+  </section>
+
+  <section class="bagian reveal" id="berita">
+    <h2 class="judul-bagian">Berita &amp; Kegiatan</h2>
+    <p class="pengantar">Kegiatan bimbingan kerja, bimbingan kemasyarakatan,
+      pengumuman, dan berita dari Bapas Jakarta Barat.</p>
+    <div id="carouselBerita"></div>
+    <div class="saringan" id="saringanBerita" style="margin-top:26px"></div>
+    <div class="grid-berita" id="gridBerita"></div>
+  </section>
+
+  <section class="bagian reveal" id="pejabat">
+    <h2 class="judul-bagian">Pejabat</h2>
+    <p class="pengantar">Pimpinan dan pejabat struktural Bapas Kelas I Jakarta Barat.</p>
+    <div class="grid-pejabat" id="gridPejabat"></div>
+  </section>
+
+  <section class="bagian reveal" id="statistik">
+    <h2 class="judul-bagian">Statistik</h2>
+    <p class="pengantar">Statistik pengunjung halaman publik ini, dihitung di
+      server kami sendiri tanpa pelacak pihak ketiga.</p>
+    <div class="grid-stat" id="gridKunjungan"></div>
+    <div id="statistikAgregat" style="margin-top:18px"></div>
+  </section>
+
+  <section class="bagian reveal" id="hubungi">
+    <h2 class="judul-bagian">Hubungi Kami</h2>
+    <p class="pengantar">Kunjungi kantor kami atau hubungi lewat nomor layanan,
+      WhatsApp, pos-el, dan media sosial resmi.</p>
+    <div class="grid-2">
+      <div class="kartu" id="kartuKontak"></div>
+      <div class="kartu">
+        <h3 class="sambutan-judul">Media sosial resmi</h3>
+        <p style="color:var(--muted);margin:0">Ikuti kegiatan Bapas Jakarta Barat
+          di media sosial resmi kami.</p>
+        <div class="sosmed" id="daftarSosmed"></div>
+        <h3 class="sambutan-judul" style="margin-top:26px">Petugas Bapas?</h3>
+        <p style="color:var(--muted);margin:0 0 16px">Masuk ke MONALISA untuk
+          bekerja — registrasi, Litmas, pembimbingan, dan pengawasan.</p>
+        <a class="tombol tombol-emas" href="/">Login Monalisa</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="bungkus">
+    <div><b id="kakiNama">Bapas Kelas I Jakarta Barat</b> — ELBAR (Elang Barat) •
+      MONALISA, Monitoring Evaluasi Kinerja Pelayanan Publik.</div>
+    <div id="kakiKontak"></div>
+    <div>Halaman publik ini hanya memuat informasi umum. Data klien tidak
+      ditampilkan di sini.</div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+  var kurangiGerak = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function el(tag, kelas, teks) {
+    var e = document.createElement(tag);
+    if (kelas) e.className = kelas;
+    if (teks != null) e.textContent = teks;
+    return e;
+  }
+  function tautanAman(u) {
+    return typeof u === 'string' && /^https?:\/\//i.test(u) ? u : null;
+  }
+  function fmtTanggal(iso) {
+    if (!iso) return '';
+    var d = new Date(String(iso).slice(0, 10) + 'T12:00:00');
+    if (isNaN(d.getTime())) return String(iso).slice(0, 10);
+    return d.toLocaleDateString('id-ID',
+      { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+
+  /* Tema gelap/terang per perangkat */
+  try {
+    var temaTersimpan = localStorage.getItem('monalisa-landing-tema');
+    if (temaTersimpan) document.documentElement.dataset.tema = temaTersimpan;
+    else if (window.matchMedia('(prefers-color-scheme: dark)').matches)
+      document.documentElement.dataset.tema = 'gelap';
+  } catch (e) { /* abaikan */ }
+  document.getElementById('tombolTema').addEventListener('click', function () {
+    var gelap = document.documentElement.dataset.tema === 'gelap';
+    document.documentElement.dataset.tema = gelap ? 'terang' : 'gelap';
+    try { localStorage.setItem('monalisa-landing-tema',
+      document.documentElement.dataset.tema); } catch (e) { /* abaikan */ }
+  });
+
+  /* Menu HP + bagian aktif */
+  var tombolMenu = document.getElementById('tombolMenu');
+  var daftarMenu = document.getElementById('daftarMenu');
+  tombolMenu.addEventListener('click', function () {
+    var buka = daftarMenu.classList.toggle('buka');
+    tombolMenu.setAttribute('aria-expanded', buka ? 'true' : 'false');
+  });
+  daftarMenu.addEventListener('click', function (ev) {
+    if (ev.target.closest('a')) {
+      daftarMenu.classList.remove('buka');
+      tombolMenu.setAttribute('aria-expanded', 'false');
+    }
+  });
+  var tautanMenu = Array.prototype.slice.call(
+    daftarMenu.querySelectorAll('a[data-menu]'));
+  function tandaiMenuAktif(id) {
+    tautanMenu.forEach(function (a) {
+      a.classList.toggle('aktif', a.dataset.menu === id);
+    });
+  }
+  if ('IntersectionObserver' in window) {
+    var pengamatBagian = new IntersectionObserver(function (entri) {
+      entri.forEach(function (e) {
+        if (e.isIntersecting) tandaiMenuAktif(e.target.id);
+      });
+    }, { rootMargin: '-35% 0px -55% 0px' });
+    ['beranda', 'profil', 'layanan', 'berita', 'pejabat', 'statistik', 'hubungi']
+      .forEach(function (id) {
+        var s = document.getElementById(id);
+        if (s) pengamatBagian.observe(s);
+      });
+    var pengamatReveal = new IntersectionObserver(function (entri) {
+      entri.forEach(function (e) {
+        if (e.isIntersecting) {
+          e.target.classList.add('tampil');
+          pengamatReveal.unobserve(e.target);
+        }
+      });
+    }, { threshold: 0.08 });
+    document.querySelectorAll('.reveal').forEach(function (s) {
+      pengamatReveal.observe(s);
+    });
+  } else {
+    document.querySelectorAll('.reveal').forEach(function (s) {
+      s.classList.add('tampil');
+    });
+  }
+
+  /* Peta SVG 8 kecamatan menyala bergantian */
+  var KECAMATAN = [
+    ['Kalideres', 8, 8, 104, 62], ['Cengkareng', 120, 8, 104, 62],
+    ['Tambora', 232, 8, 120, 62], ['Kembangan', 8, 78, 104, 72],
+    ['Kebon Jeruk', 120, 78, 104, 72], ['Grogol Petamburan', 232, 78, 120, 72],
+    ['Palmerah', 64, 158, 120, 78], ['Taman Sari', 192, 158, 120, 78],
+  ];
+  var svgPeta = document.getElementById('petaKecamatan');
+  var NS = 'http://www.w3.org/2000/svg';
+  var bentukKec = KECAMATAN.map(function (k) {
+    var r = document.createElementNS(NS, 'rect');
+    r.setAttribute('x', k[1]); r.setAttribute('y', k[2]);
+    r.setAttribute('width', k[3]); r.setAttribute('height', k[4]);
+    r.setAttribute('rx', 14); r.setAttribute('class', 'kec');
+    svgPeta.appendChild(r);
+    var kata = k[0].split(' ');
+    kata.forEach(function (w, i) {
+      var t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', k[1] + k[3] / 2);
+      t.setAttribute('y', k[2] + k[4] / 2 + (i - (kata.length - 1) / 2) * 14 + 4);
+      t.textContent = w;
+      svgPeta.appendChild(t);
+    });
+    return r;
+  });
+  if (!kurangiGerak && bentukKec.length) {
+    var idxNyala = 0;
+    bentukKec[0].classList.add('menyala');
+    setInterval(function () {
+      bentukKec[idxNyala].classList.remove('menyala');
+      idxNyala = (idxNyala + 1) % bentukKec.length;
+      bentukKec[idxNyala].classList.add('menyala');
+    }, 1400);
+  }
+
+  /* Garis alur Litmas menggambar saat terlihat */
+  var TAHAP = ['Usulan diterima', 'PK ditunjuk', 'Penggalian data',
+    'Sidang TPP', 'Selesai — diteruskan'];
+  var svgAlur = document.getElementById('alurLitmas');
+  var garis = document.createElementNS(NS, 'path');
+  garis.setAttribute('d', 'M70 52 C 260 18, 420 86, 480 52 S 760 18, 890 52');
+  garis.setAttribute('class', 'garis');
+  svgAlur.appendChild(garis);
+  TAHAP.forEach(function (nama, i) {
+    var x = 70 + i * 205;
+    var c = document.createElementNS(NS, 'circle');
+    c.setAttribute('cx', x); c.setAttribute('cy', 52); c.setAttribute('r', 11);
+    c.setAttribute('class', 'titik');
+    svgAlur.appendChild(c);
+    var t = document.createElementNS(NS, 'text');
+    t.setAttribute('x', x); t.setAttribute('y', 92);
+    t.textContent = nama;
+    svgAlur.appendChild(t);
+  });
+  if ('IntersectionObserver' in window && !kurangiGerak) {
+    new IntersectionObserver(function (entri, obs) {
+      entri.forEach(function (e) {
+        if (e.isIntersecting) {
+          svgAlur.classList.add('tergambar');
+          obs.disconnect();
+        }
+      });
+    }, { threshold: 0.35 }).observe(svgAlur);
+  } else svgAlur.classList.add('tergambar');
+
+  /* Enam layanan, kartu tilt 3D ringan */
+  var IKON = {
+    litmas: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M8 11h6M11 8v6"/>',
+    damping: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20c-.5-2.4-1.9-4-4-4.7"/>',
+    bimbing: '<path d="M12 21s-7-4.6-9.3-9A5.4 5.4 0 0 1 12 6.2 5.4 5.4 0 0 1 21.3 12C19 16.4 12 21 12 21z"/>',
+    kerja: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2M2 13h20"/>',
+    after: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3.5 2"/>',
+    awas: '<path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  };
+  var LAYANAN = [
+    ['litmas', 'Penelitian Kemasyarakatan (Litmas)',
+      'Penggalian data dan rekomendasi PK untuk usulan reintegrasi, diversi, dan keperluan peradilan.'],
+    ['damping', 'Pendampingan',
+      'Pendampingan anak dan dewasa pada proses hukum, termasuk diversi bagi anak.'],
+    ['bimbing', 'Pembimbingan',
+      'Pembimbingan klien yang menjalani pembebasan bersyarat, cuti bersyarat, dan cuti menjelang bebas.'],
+    ['kerja', 'Kerja Sosial & Bimbingan Kerja',
+      'Pembinaan kemandirian dan keterampilan kerja supaya klien siap mandiri.'],
+    ['after', 'After Care',
+      'Pendampingan lanjutan sesudah masa bimbingan, supaya klien tetap terarah.'],
+    ['awas', 'Pengawasan',
+      'Pengawasan klien pemasyarakatan sesuai ketentuan, berkala dan berbasis risiko.'],
+  ];
+  var gridLayanan = document.getElementById('gridLayanan');
+  LAYANAN.forEach(function (l) {
+    var kartu = el('article', 'kartu-layanan');
+    var ikon = el('div', 'ikon');
+    ikon.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" '
+      + 'stroke="currentColor" stroke-width="1.9" stroke-linecap="round" '
+      + 'stroke-linejoin="round" aria-hidden="true">' + IKON[l[0]] + '</svg>';
+    kartu.appendChild(ikon);
+    kartu.appendChild(el('h3', null, l[1]));
+    kartu.appendChild(el('p', null, l[2]));
+    gridLayanan.appendChild(kartu);
+    if (!kurangiGerak && window.matchMedia('(hover: hover)').matches) {
+      kartu.addEventListener('pointermove', function (ev) {
+        var r = kartu.getBoundingClientRect();
+        var px = (ev.clientX - r.left) / r.width - 0.5;
+        var py = (ev.clientY - r.top) / r.height - 0.5;
+        kartu.style.transform = 'rotateY(' + (px * 9) + 'deg) rotateX('
+          + (-py * 9) + 'deg) translateY(-3px)';
+      });
+      kartu.addEventListener('pointerleave', function () {
+        kartu.style.transform = '';
+      });
+    }
+  });
+
+  function angkaBerjalan(elm, tujuan) {
+    tujuan = Number(tujuan) || 0;
+    if (kurangiGerak || tujuan <= 0) {
+      elm.textContent = tujuan.toLocaleString('id-ID');
+      return;
+    }
+    var mulai = null;
+    function langkah(waktu) {
+      if (!mulai) mulai = waktu;
+      var p = Math.min(1, (waktu - mulai) / 1200);
+      elm.textContent = Math.round(tujuan * p).toLocaleString('id-ID');
+      if (p < 1) requestAnimationFrame(langkah);
+    }
+    requestAnimationFrame(langkah);
+  }
+
+  /* Isi dari API publik */
+  fetch('/api/publik/landing')
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      var kontak = d.kontak || {};
+      if (d.instansi && d.instansi.nama)
+        document.getElementById('kakiNama').textContent = d.instansi.nama;
+      if (d.sambutan) {
+        document.getElementById('sambutanJudul').textContent =
+          d.sambutan.judul || 'Selamat datang';
+        document.getElementById('sambutanIsi').textContent = d.sambutan.isi || '';
+      }
+      if (d.pantau_litmas && d.pantau_litmas.keterangan)
+        document.getElementById('pantauKeterangan').textContent =
+          d.pantau_litmas.keterangan;
+
+      /* Carousel: berita CMS berfoto + slide Instagram */
+      var slideData = [];
+      (d.berita || []).slice(0, 5).forEach(function (b) {
+        slideData.push({ judul: b.judul, meta: b.kategori + ' • '
+          + fmtTanggal(b.tanggal), foto: b.foto, tautan: tautanAman(b.tautan) });
+      });
+      (d.slide_instagram || []).forEach(function (s) {
+        slideData.push({ judul: s.judul, meta: (s.media || 'Instagram')
+          + ' • ' + fmtTanggal(s.tanggal), foto: s.gambar,
+          tautan: tautanAman(s.tautan) });
+      });
+      (d.berita_pemasyarakatan || []).slice(0, 3).forEach(function (b) {
+        slideData.push({ judul: b.judul, meta: (b.media || 'Berita')
+          + ' • ' + fmtTanggal(b.tanggal), foto: null,
+          tautan: tautanAman(b.tautan) });
+      });
+      var wadahCarousel = document.getElementById('carouselBerita');
+      if (slideData.length) {
+        var carousel = el('div', 'carousel');
+        var titikWadah = el('div', 'titik-carousel');
+        var slides = slideData.slice(0, 8).map(function (s, i) {
+          var slide = el('div', 'slide' + (i === 0 ? ' aktif' : ''));
+          if (s.foto) {
+            var img = el('img', 'latar');
+            img.src = s.foto; img.alt = ''; img.loading = 'lazy';
+            slide.appendChild(img);
+          }
+          slide.appendChild(el('div', 'gradasi'));
+          slide.appendChild(el('div', 'meta', s.meta));
+          slide.appendChild(el('h3', null, s.judul));
+          if (s.tautan) {
+            var a = el('a', null, 'Baca selengkapnya →');
+            a.href = s.tautan; a.target = '_blank'; a.rel = 'noopener noreferrer';
+            slide.appendChild(a);
+          }
+          carousel.appendChild(slide);
+          var titik = el('button', i === 0 ? 'aktif' : '');
+          titik.type = 'button';
+          titik.setAttribute('aria-label', 'Slide ' + (i + 1));
+          titik.addEventListener('click', function () { tampilSlide(i); });
+          titikWadah.appendChild(titik);
+          return slide;
+        });
+        wadahCarousel.appendChild(carousel);
+        wadahCarousel.appendChild(titikWadah);
+        var idxSlide = 0, jedaCarousel = false;
+        function tampilSlide(i) {
+          idxSlide = i;
+          slides.forEach(function (s, k) {
+            s.classList.toggle('aktif', k === i);
+          });
+          Array.prototype.forEach.call(titikWadah.children, function (t, k) {
+            t.classList.toggle('aktif', k === i);
+          });
+        }
+        ['mouseenter', 'focusin', 'touchstart'].forEach(function (ev) {
+          carousel.addEventListener(ev, function () { jedaCarousel = true; });
+        });
+        ['mouseleave', 'focusout'].forEach(function (ev) {
+          carousel.addEventListener(ev, function () { jedaCarousel = false; });
+        });
+        if (!kurangiGerak && slides.length > 1) {
+          setInterval(function () {
+            if (!jedaCarousel && !document.hidden)
+              tampilSlide((idxSlide + 1) % slides.length);
+          }, 6000);
+        }
+      }
+
+      /* Grid berita + saringan kategori */
+      var gridBerita = document.getElementById('gridBerita');
+      var saringan = document.getElementById('saringanBerita');
+      var semuaBerita = d.berita || [];
+      function gambarBerita(kategori) {
+        gridBerita.replaceChildren();
+        var daftar = kategori === 'Semua' ? semuaBerita
+          : semuaBerita.filter(function (b) { return b.kategori === kategori; });
+        if (!daftar.length) {
+          gridBerita.appendChild(el('div', 'kosong',
+            'Belum ada berita atau kegiatan pada kategori ini. '
+            + 'Kegiatan terbaru kami juga tampil di media sosial resmi.'));
+          return;
+        }
+        daftar.forEach(function (b) {
+          var kartu = el('article', 'kartu-berita');
+          if (b.foto) {
+            var img = el('img');
+            img.src = b.foto; img.alt = ''; img.loading = 'lazy';
+            kartu.appendChild(img);
+          }
+          var isi = el('div', 'isi-kartu');
+          isi.appendChild(el('span', 'tag', b.kategori));
+          isi.appendChild(el('h3', null, b.judul));
+          isi.appendChild(el('div', 'tanggal', fmtTanggal(b.tanggal)));
+          if (b.isi) isi.appendChild(el('p', null, b.isi));
+          var t = tautanAman(b.tautan);
+          if (t) {
+            var a = el('a', null, 'Baca selengkapnya →');
+            a.href = t; a.target = '_blank'; a.rel = 'noopener noreferrer';
+            isi.appendChild(a);
+          }
+          kartu.appendChild(isi);
+          gridBerita.appendChild(kartu);
+        });
+      }
+      var kategoriAda = ['Semua'];
+      semuaBerita.forEach(function (b) {
+        if (kategoriAda.indexOf(b.kategori) < 0) kategoriAda.push(b.kategori);
+      });
+      kategoriAda.forEach(function (k, i) {
+        var btn = el('button', i === 0 ? 'aktif' : '', k);
+        btn.type = 'button';
+        btn.addEventListener('click', function () {
+          Array.prototype.forEach.call(saringan.children, function (x) {
+            x.classList.toggle('aktif', x === btn);
+          });
+          gambarBerita(k);
+        });
+        saringan.appendChild(btn);
+      });
+      gambarBerita('Semua');
+
+      /* Pejabat */
+      var gridPejabat = document.getElementById('gridPejabat');
+      if ((d.pejabat || []).length) {
+        d.pejabat.forEach(function (p) {
+          var kartu = el('article', 'kartu-pejabat');
+          if (p.foto) {
+            var img = el('img', 'foto');
+            img.src = p.foto; img.alt = 'Foto ' + p.nama; img.loading = 'lazy';
+            kartu.appendChild(img);
+          } else {
+            var inisial = String(p.nama || '?').trim().split(/\s+/)
+              .slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase();
+            kartu.appendChild(el('div', 'foto', inisial));
+          }
+          kartu.appendChild(el('h3', null, p.nama));
+          kartu.appendChild(el('p', null, p.jabatan));
+          gridPejabat.appendChild(kartu);
+        });
+      } else {
+        gridPejabat.appendChild(el('div', 'kosong',
+          'Daftar pejabat sedang diperbarui.'));
+      }
+
+      /* Statistik pengunjung + agregat (bila dinyalakan Admin) */
+      var gridKunjungan = document.getElementById('gridKunjungan');
+      var kunj = d.kunjungan || {};
+      [['hari_ini', 'Pengunjung hari ini'],
+       ['bulan_ini', 'Pengunjung bulan ini'],
+       ['total', 'Total pengunjung']].forEach(function (pasang) {
+        var kartu = el('div', 'kartu-stat');
+        var angka = el('div', 'angka', '0');
+        kartu.appendChild(angka);
+        kartu.appendChild(el('div', 'label', pasang[1]));
+        gridKunjungan.appendChild(kartu);
+        angkaBerjalan(angka, kunj[pasang[0]]);
+      });
+      if (d.statistik) {
+        var wadah = document.getElementById('statistikAgregat');
+        var grid = el('div', 'grid-stat');
+        [[d.statistik.aktif_bimbingan, 'Klien Aktif Bimbingan'],
+         [d.statistik.litmas_selesai_tahun_ini,
+          'Litmas selesai tahun ' + d.statistik.tahun]].forEach(function (pasang) {
+          var kartu = el('div', 'kartu-stat');
+          var angka = el('div', 'angka', '0');
+          kartu.appendChild(angka);
+          kartu.appendChild(el('div', 'label', pasang[1]));
+          grid.appendChild(kartu);
+          angkaBerjalan(angka, pasang[0]);
+        });
+        wadah.appendChild(grid);
+      }
+
+      /* Hubungi Kami */
+      var kartuKontak = document.getElementById('kartuKontak');
+      function barisKontak(ikonPath, judul, isi, href) {
+        if (!isi) return;
+        var baris = el('div', 'kontak-baris');
+        var ikon = el('div', 'ikon');
+        ikon.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" '
+          + 'stroke="currentColor" stroke-width="1.9" stroke-linecap="round" '
+          + 'stroke-linejoin="round" aria-hidden="true">' + ikonPath + '</svg>';
+        baris.appendChild(ikon);
+        var teks = el('div');
+        teks.appendChild(el('b', null, judul));
+        if (href) {
+          var a = el('a', null, isi);
+          a.href = href;
+          if (/^https?:/i.test(href)) {
+            a.target = '_blank'; a.rel = 'noopener noreferrer';
+          }
+          teks.appendChild(a);
+        } else teks.appendChild(el('span', null, isi));
+        baris.appendChild(teks);
+        kartuKontak.appendChild(baris);
+      }
+      barisKontak('<path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.8"/>',
+        'Alamat kantor', kontak.alamat, tautanAman(kontak.tautan_peta));
+      barisKontak('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+        'Jam layanan', kontak.jam_layanan, null);
+      barisKontak('<path d="M5 3h4l1.5 5L8 10a13 13 0 0 0 6 6l2-2.5 5 1.5v4a2 2 0 0 1-2.2 2A18 18 0 0 1 3 5.2 2 2 0 0 1 5 3z"/>',
+        'Nomor layanan', kontak.telepon,
+        kontak.telepon ? 'tel:' + String(kontak.telepon).replace(/[^\d+]/g, '') : null);
+      var waDigit = String(kontak.whatsapp || '').replace(/\D/g, '');
+      barisKontak('<path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.6A8.5 8.5 0 1 1 21 11.5z"/>',
+        'WhatsApp layanan', kontak.whatsapp,
+        waDigit ? 'https://wa.me/' + waDigit : null);
+      barisKontak('<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>',
+        'Pos-el', kontak.email, kontak.email ? 'mailto:' + kontak.email : null);
+      if (tautanAman(kontak.tautan_peta)) {
+        var aPeta = el('a', 'tombol tombol-emas', 'Buka di Peta');
+        aPeta.href = kontak.tautan_peta;
+        aPeta.target = '_blank'; aPeta.rel = 'noopener noreferrer';
+        aPeta.style.marginTop = '16px';
+        kartuKontak.appendChild(aPeta);
+      }
+      var sosmed = document.getElementById('daftarSosmed');
+      [['instagram', 'Instagram'], ['facebook', 'Facebook'],
+       ['youtube', 'YouTube'], ['tiktok', 'TikTok'], ['x', 'X']]
+        .forEach(function (pasang) {
+          var t = tautanAman(kontak[pasang[0]]);
+          if (!t) return;
+          var a = el('a', null, pasang[1]);
+          a.href = t; a.target = '_blank'; a.rel = 'noopener noreferrer';
+          sosmed.appendChild(a);
+        });
+      if (!sosmed.children.length)
+        sosmed.appendChild(el('span', null,
+          'Tautan media sosial resmi sedang diperbarui.'));
+      document.getElementById('kakiKontak').textContent =
+        [kontak.alamat, kontak.telepon, kontak.email]
+          .filter(Boolean).join(' • ');
+    })
+    .catch(function () {
+      document.getElementById('gridBerita').appendChild(el('div', 'kosong',
+        'Isi halaman sedang tidak bisa dimuat. Silakan muat ulang sebentar lagi.'));
+    });
+})();
+</script>
+</body>
+</html>
