@@ -11966,3 +11966,57 @@ bersih nama Monalisa dan Siap Kerja di badan
 halaman, /login Host publik tetap diarahkan v3.56,
 pantau Litmas segera hadir jujur tetap.
 Test tools/test-v361.mjs. APP_VERSION v3.61.
+
+## Definisi v3.62
+
+Landing ELBAR terang, light and clear (Fayhsa
+24 Des 2026 18:08 WIB: "Webnya bikin yang terang
+gitu light and clear"). Tampilan saja; isi, CMS,
+API, dan perilaku landing v3.61 tidak berubah.
+
+Bawaan terang untuk semua pengunjung: markup
+data-tema="terang", meta theme-color putih, script
+awal di kepala halaman hanya menerapkan pilihan
+gelap yang tersimpan di kunci baru
+elbar-landing-tema-v362; tema gelap perangkat
+(prefers-color-scheme) tidak lagi diikuti dan
+pilihan gelap lama sebelum v3.62 (kunci
+elbar-landing-tema) tidak terbawa, jadi kesan
+pertama semua pengunjung terang. Saklar Tema tetap
+ada: yang memilih gelap sendiri sesudah v3.62
+mendapat tema gelap seperti sebelumnya dan
+pilihannya tersimpan di kunci baru.
+
+Blok CSS v3.62 di akhir gaya landing, hanya tema
+terang (html[data-tema="terang"]): variabel latar
+#f5f8fc, permukaan putih, teks navy #12263f,
+muted #46586e; pita atas + menu putih jernih
+bertulisan navy (Login Petugas tetap emas
+bertulisan navy v3.59), hero terang putih-biru
+muda bermotif sinar logo + partikel emas, chip
+putih bertepi emas, tombol garis navy di putih,
+marquee emas muda, pengumuman + pantau putih
+beraksen emas/merah, carousel foto memudar di
+balik lapisan putih bertulisan navy, statistik
+putih berangka navy, kartu Kepala Bapas putih
+berbingkai emas berjabatan merah, kartu layanan
+pertama HP ikut terang, sosmed putih, footer
+putih-biru muda + wordmark gradasi logo. Aksen
+emas + merah perisai hemat, logo asli utuh.
+
+Peta GeoJSON gradasi per tema: pastel biru-emas
+berlabel navy berhalo putih di terang
+(PALET_PETA_TERANG_V362, opacity .92), navy-emas
+pekat existing di gelap; warnaiPetaPublik
+mewarnai ulang stop gradasi saat saklar Tema
+diklik, pin navy berangka putih di terang.
+Kontras teks terang terhitung aman (navy di latar
+terang belasan banding satu, muted di putih
+7,3:1, emas-tua gelap sorot di hero 5,1:1, merah
+perisai di putih 9,1:1, navy di emas 9,5:1
+v3.59). Pola interaktif v3.58, responsive wajib
+HP/tablet/desktop, prefers-reduced-motion,
+tanpa dependensi/CDN baru. Landing bersih nama
+Monalisa dan Siap Kerja, menu Login Petugas
+tetap, /login Host publik tetap diarahkan v3.56.
+Test tools/test-v362.mjs. APP_VERSION v3.62.
