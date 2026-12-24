@@ -2375,6 +2375,30 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   HP/tablet/desktop, gelap/terang, reduced-motion.
   Landing bersih Monalisa/Siap Kerja, /login Host
   publik diarahkan v3.56.
+- **Landing terang, light and clear (v3.62, Fayhsa
+  24 Des 2026 18:08 WIB: "Webnya bikin yang terang
+  gitu light and clear")**: bawaan terang untuk
+  semua pengunjung — landing tidak mengikuti tema
+  gelap perangkat dan pilihan gelap lama sebelum
+  v3.62 tidak terbawa (kunci simpan tema baru
+  elbar-landing-tema-v362, data-tema="terang" di
+  markup + script awal anti-kedip gelap); saklar
+  Tema tetap ada untuk yang memilih gelap sendiri
+  sesudah v3.62 dan pilihan itu tersimpan. Blok CSS
+  v3.62 hanya tema terang: permukaan besar navy
+  (pita atas, menu, hero motif sinar logo, marquee,
+  pengumuman, pantau, carousel, statistik, kartu
+  Kepala Bapas, kartu layanan pertama HP, footer)
+  diterangkan putih/biru sangat muda, teks navy
+  gelap terbaca, kartu putih bertepi lembut, aksen
+  emas + merah perisai hemat; peta GeoJSON gradasi
+  pastel berlabel navy di terang, palet navy-emas
+  pekat di gelap (warnaiPetaPublik mengikuti
+  saklar). Kontras tombol emas v3.59, pola
+  interaktif v3.58, responsive HP/tablet/desktop,
+  reduced-motion tetap. Isi/CMS/API/menu Login
+  Petugas/bersih Monalisa-Siap Kerja tidak berubah,
+  /login Host publik diarahkan v3.56.
 - **Notifikasi + bunyi Mona (v3.41, Fayhsa 24 Des 2026
   02:47 WIB)**: jawaban Mona masuk = badge angka di
   launcher/minibar bila panel tertutup/minimize, balon

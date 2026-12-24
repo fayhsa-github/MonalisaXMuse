@@ -1,8 +1,13 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-tema="terang">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<script>/* v3.62 bawaan terang light and clear: hanya pilihan
+   gelap yang dipilih sendiri sesudah v3.62 yang dipakai,
+   tema gelap perangkat tidak diikuti. */
+try{if(localStorage.getItem('elbar-landing-tema-v362')==='gelap')document.documentElement.dataset.tema='gelap';}catch(e){}</script>
 <title>Bapas Kelas I Jakarta Barat — ELBAR</title>
 <meta name="description" content="Halaman pelayanan publik Balai Pemasyarakatan Kelas I Jakarta Barat: profil, unit kerja, layanan, pelatihan dan kegiatan, mitra, statistik, dan hubungi kami.">
 <style>
@@ -64,7 +69,16 @@
    Layanan/Pelatihan & Kegiatan/Mitra/Statistik/
    Hubungi Kami, pengumuman menonjol, statistik
    keberhasilan + sektor agregat, mitra CMS. Nama
-   program sumbernya tidak dibawa. */
+   program sumbernya tidak dibawa.
+   v3.62 — landing terang, light and clear (Fayhsa
+   24 Des 2026 18:08 WIB: "Webnya bikin yang terang
+   gitu light and clear"): bawaan terang untuk semua
+   pengunjung, tidak mengikuti tema gelap perangkat,
+   pilihan gelap lama tidak terbawa (kunci simpan
+   baru); saklar Tema tetap untuk yang memilih gelap
+   sendiri. Permukaan besar navy diterangkan putih/
+   biru sangat muda, teks navy gelap, aksen emas +
+   merah perisai hemat. Isi/CMS/API tidak berubah. */
 @font-face{font-family:'Plus Jakarta Sans';src:url('fonts/PlusJakartaSans-latin-wght.woff2') format('woff2-variations');font-weight:200 800;font-display:swap}
 :root{
   /* Palet logo Elang Barat (v3.57, sampel logo asli):
@@ -901,6 +915,203 @@ html[data-tema="gelap"] .label-jenjang{color:var(--elbar-emas-cerah)}
   .jenjang-pejabat .kartu-pejabat .foto{width:min(168px,72%)}
 }
 
+
+/* ===== v3.62 landing terang, light and clear =====
+   Fayhsa 24 Des 2026 18:08 WIB: "Webnya bikin yang
+   terang gitu light and clear". Bawaan terang untuk
+   semua pengunjung (tidak mengikuti tema gelap
+   perangkat, pilihan gelap lama sebelum v3.62 tidak
+   terbawa); saklar Tema tetap ada untuk yang memilih
+   gelap sendiri sesudah ini. Permukaan besar yang
+   kemarin navy gelap (pita atas, menu, hero, marquee,
+   pengumuman, pantau, carousel, statistik, Kepala
+   Bapas, footer) diterangkan: latar putih/biru sangat
+   muda, teks navy gelap terbaca, kartu putih bertepi
+   lembut, aksen emas + merah perisai hemat. Blok ini
+   hanya tema terang; tema gelap pilihan pengguna
+   utuh seperti sebelumnya. */
+html[data-tema="terang"]{
+  --bg:#f5f8fc;--surface:#ffffff;--surface-2:#fbfcfe;
+  --ink:#12263f;--muted:#46586e;--line:#dbe6f2;
+  --pastel:#eaf2fb;--pastel-2:#d3e4f6;
+  --bayang:0 10px 28px rgba(0,38,77,.10);
+}
+html[data-tema="terang"] body{background:
+  radial-gradient(1100px 520px at 85% -120px,
+    rgba(232,184,96,.20),transparent 60%),
+  linear-gradient(180deg,#fdfefe,var(--bg) 420px)}
+/* Pita atas + menu putih jernih */
+html[data-tema="terang"] .pita-atas{background:#ffffff;
+  color:var(--muted)}
+html[data-tema="terang"] .pita-atas b{color:var(--elbar-navy)}
+html[data-tema="terang"] .pita-atas .pita-kanan{color:var(--muted)}
+html[data-tema="terang"] nav.menu-publik{background:
+  linear-gradient(120deg,#ffffff,#f2f7fc);
+  box-shadow:0 4px 18px rgba(0,38,77,.10)}
+html[data-tema="terang"] nav.menu-publik.menggulir{
+  box-shadow:0 10px 28px rgba(0,38,77,.16)}
+html[data-tema="terang"] a.menu-merek{color:var(--elbar-navy-deep)}
+html[data-tema="terang"] .menu-merek small{color:#8a5f0d}
+html[data-tema="terang"] .logo-elbar-gradasi::after{background:
+  radial-gradient(circle at 35% 30%,#ffffff,#eaf2fb 78%)}
+html[data-tema="terang"] .menu-daftar a{color:#1d3d5f}
+html[data-tema="terang"] .menu-daftar a:hover{
+  background:var(--pastel);color:var(--elbar-navy-deep)}
+html[data-tema="terang"] .menu-daftar a.aktif{
+  background:rgba(232,184,96,.38);color:var(--elbar-navy-deep)}
+html[data-tema="terang"] .menu-daftar a.menu-login,
+html[data-tema="terang"] .menu-daftar a.menu-login:hover{
+  color:var(--elbar-navy-deep)}
+html[data-tema="terang"] .menu-tema,
+html[data-tema="terang"] .tombol-menu{background:#ffffff;
+  border-color:#c9d9ec;color:var(--elbar-navy)}
+@media(max-width:900px){
+  html[data-tema="terang"] .menu-daftar{background:
+    linear-gradient(180deg,#ffffff,#f2f7fc);
+    box-shadow:0 18px 30px rgba(0,38,77,.18)}
+}
+/* Hero terang bermotif sinar logo */
+html[data-tema="terang"] header.hero{color:var(--ink);
+  background:
+  radial-gradient(900px 480px at 85% -10%,
+    rgba(232,184,96,.34),transparent 60%),
+  linear-gradient(140deg,#ffffff 0%,#eef5fc 55%,#e0ecf8 100%);
+  border-bottom:4px solid var(--elbar-emas)}
+html[data-tema="terang"] header.hero::before{background:
+  repeating-conic-gradient(from -90deg at 78% 38%,
+    rgba(232,184,96,.20) 0deg 6deg,transparent 6deg 12deg)}
+html[data-tema="terang"] header.hero::after{background:
+  radial-gradient(circle,rgba(232,184,96,.34),transparent 65%)}
+html[data-tema="terang"] header.hero .hero-cahaya{background:
+  radial-gradient(520px circle at var(--mx) var(--my),
+    rgba(232,184,96,.38),rgba(232,184,96,.12) 42%,transparent 68%)}
+html[data-tema="terang"] .partikel-hero span{background:
+  radial-gradient(circle,rgba(201,162,39,.85),
+    rgba(232,184,96,0) 70%)}
+html[data-tema="terang"] .hero .label-atas{color:var(--elbar-merah)}
+html[data-tema="terang"] .hero h1{color:var(--elbar-navy-deep)}
+html[data-tema="terang"] .hero h1 .sorot{color:#8a5f0d}
+html[data-tema="terang"] .hero p{color:#3d546f}
+html[data-tema="terang"] .hero-chip span{background:#ffffff;
+  border-color:var(--elbar-emas);color:var(--elbar-navy);
+  box-shadow:0 4px 14px rgba(0,38,77,.08)}
+html[data-tema="terang"] a.tombol-garis{
+  border-color:var(--elbar-navy-soft);color:var(--elbar-navy);
+  background:rgba(255,255,255,.75)}
+html[data-tema="terang"] a.tombol-garis:hover{
+  background:var(--pastel);color:var(--elbar-navy-deep)}
+/* Peta gradasi pastel jelas di latar terang */
+html[data-tema="terang"] .peta-bebas h2{color:var(--elbar-navy)}
+html[data-tema="terang"] .peta-svg .kec{
+  stroke:rgba(255,255,255,.95);stroke-width:1.6}
+html[data-tema="terang"] .peta-svg .kec.menyala{
+  fill:rgba(232,184,96,.92)!important}
+html[data-tema="terang"] .peta-svg .kec.terpilih{
+  fill:rgba(246,207,125,.97)!important;
+  stroke:var(--elbar-navy);stroke-width:2}
+html[data-tema="terang"] .peta-svg text{fill:var(--elbar-navy-deep);
+  stroke:rgba(255,255,255,.85);stroke-width:3px;
+  paint-order:stroke;stroke-linejoin:round}
+html[data-tema="terang"] .peta-svg .pin{fill:var(--elbar-navy);
+  stroke:#ffffff}
+html[data-tema="terang"] .peta-svg .angka-pin{fill:#ffffff;
+  stroke:none}
+/* Marquee emas muda */
+html[data-tema="terang"] .marquee-elbar{background:
+  linear-gradient(90deg,#fff7e6,#fdf0d3 55%,#fdecec);
+  color:var(--elbar-navy)}
+html[data-tema="terang"] .marquee-grup i{color:var(--elbar-merah)}
+/* Pengumuman + pantau terang beraksen emas/merah */
+html[data-tema="terang"] .pengumuman-elbar{color:var(--ink);
+  background:linear-gradient(125deg,#ffffff,#fff8ea 60%,#fdeeee);
+  border:1.5px solid rgba(232,184,96,.65)}
+html[data-tema="terang"] .pengumuman-elbar h2{
+  color:var(--elbar-navy-deep)}
+html[data-tema="terang"] .pengumuman-elbar p{color:#3d546f}
+html[data-tema="terang"] .pantau{color:var(--ink);
+  background:linear-gradient(125deg,#ffffff,#eef5fc 65%,#fdf3e0);
+  border:1.5px solid rgba(232,184,96,.65);
+  box-shadow:var(--bayang)}
+html[data-tema="terang"] .pantau h3{color:var(--elbar-navy-deep)}
+html[data-tema="terang"] .pantau p{color:#3d546f}
+/* Carousel terang: foto memudar di balik putih */
+html[data-tema="terang"] .carousel{background:#eef4fa;
+  color:var(--ink);border-color:rgba(232,184,96,.65)}
+html[data-tema="terang"] .slide img.latar{opacity:.42}
+html[data-tema="terang"] .slide .gradasi{background:
+  linear-gradient(90deg,rgba(255,255,255,.95),
+    rgba(255,255,255,.55) 62%,rgba(255,255,255,.18)),
+  linear-gradient(0deg,rgba(255,255,255,.72),
+    rgba(255,255,255,0) 55%)}
+html[data-tema="terang"] .slide h3{color:var(--elbar-navy-deep)}
+html[data-tema="terang"] .slide .meta{color:#8a5f0d}
+html[data-tema="terang"] .slide a{color:var(--elbar-navy)}
+/* Statistik putih, angka navy */
+html[data-tema="terang"] .kartu-stat{color:var(--ink);
+  background:linear-gradient(160deg,#ffffff,#f2f7fc);
+  border:1px solid var(--line)}
+html[data-tema="terang"] .kartu-stat .angka{
+  color:var(--elbar-navy-deep)}
+html[data-tema="terang"] .kartu-stat .label{color:var(--muted)}
+/* Kepala Bapas terang menonjol berbingkai emas */
+html[data-tema="terang"] .jenjang-1 .kartu-pejabat{
+  color:var(--ink);
+  background:radial-gradient(340px circle at var(--sx,85%) var(--sy,0%),
+      rgba(232,184,96,.36),transparent 62%),
+    linear-gradient(150deg,#ffffff,#eef5fc 68%,#fdf3e0);
+  border:1.5px solid rgba(232,184,96,.75);
+  box-shadow:0 20px 42px rgba(0,38,77,.14)}
+html[data-tema="terang"] .jenjang-1 .kartu-pejabat h3{
+  color:var(--elbar-navy-deep)}
+html[data-tema="terang"] .jenjang-1 .kartu-pejabat p{
+  color:var(--elbar-merah)}
+@media(hover:none),(pointer:coarse){
+  html[data-tema="terang"] .jenjang-1 .kartu-pejabat{background:
+    radial-gradient(320px circle at 100% 0%,
+      rgba(232,184,96,.38),transparent 62%),
+    linear-gradient(150deg,#ffffff,#eef5fc 68%,#fdf3e0)}
+}
+/* Hubungi kami + sosmed terang */
+html[data-tema="terang"] .sosmed a{background:#ffffff;
+  color:var(--elbar-navy);border:1px solid var(--line)}
+html[data-tema="terang"] .sosmed a:hover{
+  background:var(--elbar-emas);color:var(--elbar-navy-deep)}
+/* Footer terang + wordmark tetap gradasi logo */
+html[data-tema="terang"] footer{color:var(--muted);
+  background:linear-gradient(180deg,#ffffff,#eef4fa)}
+html[data-tema="terang"] footer b{color:var(--elbar-navy-deep)}
+html[data-tema="terang"] footer h3{color:var(--elbar-navy)}
+html[data-tema="terang"] .footer-merek span{color:#8a5f0d}
+html[data-tema="terang"] .footer-tautan a{color:#33506f}
+html[data-tema="terang"] .footer-tautan a:hover{
+  color:var(--elbar-merah)}
+html[data-tema="terang"] .footer-bawah{
+  border-top:1px solid var(--line);color:var(--muted)}
+html[data-tema="terang"] .footer-wordmark{background:
+  linear-gradient(100deg,var(--elbar-navy) 0%,
+    var(--elbar-biru) 34%,var(--elbar-emas-tua) 62%,
+    var(--elbar-merah) 95%);
+  -webkit-background-clip:text;background-clip:text}
+html[data-tema="terang"] .ke-atas{background:#ffffff;
+  color:var(--elbar-navy);box-shadow:0 12px 26px rgba(0,38,77,.18)}
+html[data-tema="terang"] .ke-atas:hover{
+  background:var(--elbar-emas);color:var(--elbar-navy-deep)}
+/* HP: kartu layanan pertama ikut terang */
+@media(max-width:640px){
+  html[data-tema="terang"] .hero-chip span{background:#ffffff;
+    color:var(--elbar-navy)}
+  html[data-tema="terang"] .kartu-layanan:first-child{
+    color:var(--ink);
+    background:radial-gradient(280px circle at 100% 0%,
+      rgba(232,184,96,.40),transparent 62%),
+      linear-gradient(150deg,#ffffff,#eef5fc 70%,#fdf3e0);
+    box-shadow:inset 6px 0 0 var(--elbar-emas),var(--bayang)}
+  html[data-tema="terang"] .kartu-layanan:first-child p{
+    color:var(--muted)}
+  html[data-tema="terang"] .kartu-layanan:first-child::before{
+    color:rgba(169,122,36,.38)}
+}
+
 @media(prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   *,*::before,*::after{transition:none!important;animation:none!important}
@@ -1147,18 +1358,22 @@ html[data-tema="gelap"] .label-jenjang{color:var(--elbar-emas-cerah)}
       { day: 'numeric', month: 'long', year: 'numeric' });
   }
 
-  /* Tema gelap/terang per perangkat */
+  /* Tema landing v3.62: bawaan terang light and clear
+     untuk semua pengunjung — tidak mengikuti tema
+     gelap perangkat. Saklar Tema tetap: pilihan gelap
+     yang dipilih sendiri sesudah v3.62 tersimpan
+     (kunci baru, pilihan lama tidak terbawa). */
   try {
-    var temaTersimpan = localStorage.getItem('elbar-landing-tema');
-    if (temaTersimpan) document.documentElement.dataset.tema = temaTersimpan;
-    else if (window.matchMedia('(prefers-color-scheme: dark)').matches)
+    if (localStorage.getItem('elbar-landing-tema-v362') === 'gelap')
       document.documentElement.dataset.tema = 'gelap';
-  } catch (e) { /* abaikan */ }
+    else document.documentElement.dataset.tema = 'terang';
+  } catch (e) { document.documentElement.dataset.tema = 'terang'; }
   document.getElementById('tombolTema').addEventListener('click', function () {
     var gelap = document.documentElement.dataset.tema === 'gelap';
     document.documentElement.dataset.tema = gelap ? 'terang' : 'gelap';
-    try { localStorage.setItem('elbar-landing-tema',
+    try { localStorage.setItem('elbar-landing-tema-v362',
       document.documentElement.dataset.tema); } catch (e) { /* abaikan */ }
+    if (typeof warnaiPetaPublik === 'function') warnaiPetaPublik();
   });
 
   /* Menu HP + bagian aktif */
@@ -1221,6 +1436,28 @@ html[data-tema="gelap"] .label-jenjang{color:var(--elbar-emas-cerah)}
      tanpa angka. Ketuk kecamatan: nama + agregat bila
      saklar nyala. Tanpa nama/alamat klien. */
   var svgPeta = document.getElementById('petaKecamatan');
+  /* v3.62: gradasi kecamatan pastel jelas di hero
+     terang, navy-emas pekat di tema gelap pilihan. */
+  var PALET_PETA_TERANG_V362 = [['#bcd6f2', '#7fb0dd'],
+    ['#cfe3f5', '#e8b860'], ['#a9c8ea', '#5b93c9'],
+    ['#d7e7f7', '#f0cd85'], ['#bcd6f2', '#8fb8e0'],
+    ['#e6eef8', '#a8c6e4'], ['#c3d9f0', '#e0a3a3'],
+    ['#dbe9f7', '#7fb0dd']];
+  var PALET_PETA_GELAP_V362 = [['#00264d', '#1c5d9e'],
+    ['#0d4076', '#a97a24'], ['#002050', '#2e74b8'],
+    ['#1c5d9e', '#e8b860'], ['#00264d', '#6f9ccb'],
+    ['#0d4076', '#a8c6e4'], ['#002050', '#8f1620'],
+    ['#001a36', '#1c5d9e']];
+  var stopPetaPublik = [];
+  function warnaiPetaPublik() {
+    var terang = document.documentElement.dataset.tema !== 'gelap';
+    var palet = terang ? PALET_PETA_TERANG_V362
+      : PALET_PETA_GELAP_V362;
+    stopPetaPublik.forEach(function (s) {
+      s.stop.setAttribute('stop-color', palet[s.i][s.j]);
+      s.stop.setAttribute('stop-opacity', terang ? '.92' : '.82');
+    });
+  }
   var NS = 'http://www.w3.org/2000/svg';
   var pinKec = {};
   var bentukKec = [];
@@ -1275,10 +1512,9 @@ html[data-tema="gelap"] .label-jenjang{color:var(--elbar-emas-cerah)}
         geserY + (maxY - t[1]) * skala];
     }
     var defs = document.createElementNS(NS, 'defs');
-    var gradasiKec = [['#00264d', '#1c5d9e'], ['#0d4076', '#a97a24'],
-      ['#002050', '#2e74b8'], ['#1c5d9e', '#e8b860'],
-      ['#00264d', '#6f9ccb'], ['#0d4076', '#a8c6e4'],
-      ['#002050', '#8f1620'], ['#001a36', '#1c5d9e']];
+    var gradasiKec = document.documentElement.dataset.tema === 'gelap'
+      ? PALET_PETA_GELAP_V362 : PALET_PETA_TERANG_V362;
+    stopPetaPublik = [];
     gradasiKec.forEach(function (warna, i) {
       var lg = document.createElementNS(NS, 'linearGradient');
       lg.setAttribute('id', 'gradKec' + i);
@@ -1288,7 +1524,10 @@ html[data-tema="gelap"] .label-jenjang{color:var(--elbar-emas-cerah)}
         var stop = document.createElementNS(NS, 'stop');
         stop.setAttribute('offset', j ? '100%' : '0%');
         stop.setAttribute('stop-color', warna[j]);
-        stop.setAttribute('stop-opacity', '.82');
+        stop.setAttribute('stop-opacity',
+          document.documentElement.dataset.tema === 'gelap'
+            ? '.82' : '.92');
+        stopPetaPublik.push({ stop: stop, i: i, j: j });
         lg.appendChild(stop);
       });
       defs.appendChild(lg);
