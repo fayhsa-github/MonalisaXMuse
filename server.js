@@ -63,6 +63,7 @@ const mobileV363 = require('./lib/mobile-v363');
 const mobileV364 = require('./lib/mobile-v364');
 // v3.66 — profil mobile foto + seksi pengguna sendiri.
 const mobileV366 = require('./lib/mobile-v366');
+const mobileV367 = require('./lib/mobile-v367');
 // v2.93 — penghilang background foto klien otomatis bergradasi
 // Monalisa, lokal penuh di server (model MODNet offline di
 // folder model/, foto tidak pernah ke layanan luar). Model/
@@ -9389,8 +9390,8 @@ app.get('/api/mobile/v1/tugas', requireMobilePkV363, (req, res) => {
   const tugas = tugasMobilePkV363(req.user);
   res.json({ ok: true, total: tugas.length, tugas });
 });
-app.get('/api/mobile/v1/ringkasan', requireMobilePkV363, (req, res) => {
-  const tugas = tugasMobilePkV363(req.user);
+function ringkasanMobileV363(user) {
+  const tugas = tugasMobilePkV363(user);
   const berjalan = tugas.filter(t => t.status !== 'SELESAI');
   const hariIni = new Date(); hariIni.setHours(0, 0, 0, 0);
   const batas7 = new Date(hariIni); batas7.setDate(batas7.getDate() + 7);
@@ -9399,7 +9400,7 @@ app.get('/api/mobile/v1/ringkasan', requireMobilePkV363, (req, res) => {
   const tujuhHari = berjalan.filter(t => tgl(t) && tgl(t) >= hariIni && tgl(t) < batas7);
   const terdekat = berjalan.filter(t => tgl(t))
     .sort((a, b) => tgl(a) - tgl(b)).slice(0, 5);
-  res.json({ ok: true, ringkasan: {
+  return {
     tugas_berjalan: berjalan.length,
     tugas_baru: berjalan.filter(t => t.status === 'BARU').length,
     tugas_diproses: berjalan.filter(t => t.status === 'DIPROSES').length,
@@ -9408,7 +9409,19 @@ app.get('/api/mobile/v1/ringkasan', requireMobilePkV363, (req, res) => {
     deadline_terdekat: terdekat.map(t => ({ id: t.id,
       jenis_tugas: t.jenis_tugas, deadline: t.deadline,
       klien_nama: t.klien.nama, status_label: t.status_label })),
-  } });
+  };
+}
+app.get('/api/mobile/v1/ringkasan', requireMobilePkV363, (req, res) => {
+  res.json({ ok: true, ringkasan: ringkasanMobileV363(req.user) });
+});
+// v3.67 — panggilan awal gabungan: profil ringkas +
+// ringkasan Beranda satu perjalanan (sebelumnya dua
+// panggilan terpisah). Field ringkas saja, caseload sendiri.
+app.get('/api/mobile/v1/awal', requireMobilePkV363, (req, res) => {
+  res.json({ ok: true, user: profilMobileV363(req.user),
+    perangkat: { nama: req.mobileSesi.perangkat_nama,
+      platform: req.mobileSesi.platform || null },
+    ringkasan: ringkasanMobileV363(req.user) });
 });
 // ---------- v3.64 — API Monalisa Mobile tahap 2 (PK dulu) ----------
 // Fayhsa 24 Des 2026 21:12 WIB "Oke lengkapi sekarang aplikasinya
@@ -9715,6 +9728,33 @@ function caseloadKlienMobileV364SQL() {
         WHERE CAST(pd.klien_id AS INTEGER)=k.id
         AND CAST(pd.pk_id AS INTEGER)=? AND pd.arsip_pada IS NULL))`;
 }
+// v3.67 — indeks caseload mobile: predikat caseload memakai
+// CAST(klien_id/pk_id AS INTEGER) (kolom TEXT warisan impor)
+// sehingga indeks kolom biasa tidak terpakai dan EXISTS per
+// klien memindai tabel anak. Indeks ekspresi persis bentuk
+// CAST itu, idempoten berpenjaga kolom, tanpa mengubah data.
+function migrateV367() {
+  const cols = (t) => { try { return db.prepare(`PRAGMA table_info(${t})`).all().map(c => c.name); } catch (e) { return []; } };
+  const indeks = [
+    ['klien', ['pk_id', 'arsip_pada'], 'idx_klien_pk_cast_v367',
+      'klien(CAST(pk_id AS INTEGER), arsip_pada)'],
+    ['tugas_pk', ['klien_id', 'pk_id'], 'idx_tugas_klien_pk_v367',
+      'tugas_pk(klien_id, pk_id)'],
+    ['litmas', ['klien_id', 'pk_id', 'arsip_pada'], 'idx_litmas_klien_pk_cast_v367',
+      'litmas(CAST(klien_id AS INTEGER), CAST(pk_id AS INTEGER), arsip_pada)'],
+    ['kedudukan_hukum', ['klien_id', 'pk_id', 'arsip_pada'], 'idx_kedudukan_klien_pk_cast_v367',
+      'kedudukan_hukum(klien_id, CAST(pk_id AS INTEGER), arsip_pada)'],
+    ['pendampingan', ['klien_id', 'pk_id', 'arsip_pada'], 'idx_pendampingan_klien_pk_cast_v367',
+      'pendampingan(CAST(klien_id AS INTEGER), CAST(pk_id AS INTEGER), arsip_pada)'],
+  ];
+  for (const [tabel, kolom, nama, definisi] of indeks) {
+    const ada = cols(tabel);
+    if (!ada.length || !kolom.every(c => ada.includes(c))) continue;
+    try { db.exec(`CREATE INDEX IF NOT EXISTS ${nama} ON ${definisi}`); }
+    catch (e) { console.log(`Migrasi v3.67 dilewati (${nama}):`, e.message); }
+  }
+}
+try { migrateV367(); } catch (e) { console.log('Migrasi v3.67 dilewati:', e.message); }
 app.get('/api/mobile/v1/klien', requireMobilePkV363, (req, res) => {
   // Daftar Klien mobile (tambahan v3.64, Fayhsa 24 Des 2026
   // 21:21 WIB): hanya caseload PK penanya yang masih berjalan —
@@ -9728,6 +9768,26 @@ app.get('/api/mobile/v1/klien', requireMobilePkV363, (req, res) => {
     ? req.query.cari.trim().slice(0, 80) : '';
   const pola = cari
     ? '%' + cari.replace(/[\\%_]/g, '\\$&') + '%' : null;
+  // Model Fayhsa 23:15 WIB: semua proses di server —
+  // menyaring caseload, menghitung status turunan, mencari,
+  // memaginasi; HP hanya menerima JSON ringkas siap tampil
+  // (field tampil saja), cache HP hanya hasil terakhir.
+  // Berlaku endpoint berat mobile: klien, tugas, ringkasan,
+  // wajib lapor — hitungan/status/pencarian tidak di HP.
+  // v3.67 paginasi: bawaan 30/halaman (sebelumnya 100
+  // sekaligus + status turunan/wajib lapor per baris,
+  // melewati batas waktu aplikasi di caseload besar).
+  const { limit, offset } = mobileV367.paginasiV367(req.query);
+  const paramsCaseload = [req.user.id, req.user.id, req.user.id,
+    req.user.id, req.user.id, ...(pola ? [pola, pola, pola] : [])];
+  const total = db.prepare(`SELECT COUNT(*) c FROM klien k
+    WHERE k.arsip_pada IS NULL
+      AND ${caseloadKlienMobileV364SQL()}
+      AND NOT ${klienBerakhirSQL('k')}
+      ${pola ? `AND (k.nama LIKE ? ESCAPE '\\'
+        OR k.no_registrasi LIKE ? ESCAPE '\\'
+        OR k.no_register_lama LIKE ? ESCAPE '\\')` : ''}`)
+    .get(...paramsCaseload).c;
   const rows = db.prepare(`SELECT k.id, k.nama, k.no_registrasi,
       k.no_register_lama, k.kategori, k.jenis_program, k.tgl_akhir,
       CASE WHEN ${klienAktifSQL('k')} THEN 'aktif'
@@ -9743,13 +9803,23 @@ app.get('/api/mobile/v1/klien', requireMobilePkV363, (req, res) => {
     ORDER BY (CASE keaktifan WHEN 'aktif' THEN 0
         WHEN 'belum_aktif' THEN 1 ELSE 2 END),
       k.nama COLLATE NOCASE ASC, k.id ASC
-    LIMIT 100`)
-    .all(req.user.id, req.user.id, req.user.id, req.user.id,
-      req.user.id, ...(pola ? [pola, pola, pola] : []));
+    LIMIT ? OFFSET ?`)
+    .all(...paramsCaseload, limit, offset);
+  // Kedudukan terbaru sehalaman dalam satu query (sebelumnya
+  // satu query per klien).
+  const kedPerKlien = new Map();
+  if (rows.length) {
+    const tanda = rows.map(() => '?').join(',');
+    for (const ked of db.prepare(`SELECT klien_id, program, tgl_akhir, status, id
+      FROM kedudukan_hukum
+      WHERE klien_id IN (${tanda}) AND arsip_pada IS NULL
+      ORDER BY (status='Aktif') DESC, id DESC`)
+      .all(...rows.map(k => k.id))) {
+      if (!kedPerKlien.has(ked.klien_id)) kedPerKlien.set(ked.klien_id, ked);
+    }
+  }
   const klien = rows.map(k => {
-    const ked = db.prepare(`SELECT program, tgl_akhir FROM kedudukan_hukum
-      WHERE klien_id=? AND arsip_pada IS NULL
-      ORDER BY (status='Aktif') DESC, id DESC LIMIT 1`).get(k.id);
+    const ked = kedPerKlien.get(k.id) || null;
     return { id: k.id, nama: k.nama,
       no_registrasi: noRegTampilServer(k) || k.no_registrasi || null,
       kategori: k.kategori || null,
@@ -9763,9 +9833,10 @@ app.get('/api/mobile/v1/klien', requireMobilePkV363, (req, res) => {
     modul: 'Mobile', entitasId: req.user.id,
     entitasLabel: req.user.nama,
     detail: 'Daftar klien mobile dibuka (' + klien.length
-      + ' klien tampil; kata pencarian tidak dicatat)',
+      + ' dari ' + total + ' klien tampil; kata pencarian tidak dicatat)',
     req, statusHttp: 200 });
-  res.json({ ok: true, klien });
+  res.json({ ok: true, klien, total, limit, offset,
+    ada_berikutnya: offset + klien.length < total });
 });
 app.get('/api/mobile/v1/klien/:id', requireMobilePkV363, (req, res) => {
   // Profil klien ringkas caseload (predikat sama daftar di atas);
