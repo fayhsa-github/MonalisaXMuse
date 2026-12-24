@@ -102,6 +102,9 @@ const previewSlideV324 = require('./lib/preview-slide-login-v324');
 // v3.48 — CMS landing page publik: validasi berita/pejabat/
 // hubungi kami/sambutan + bentuk publiknya (bukan data klien).
 const landingV348 = require('./lib/landing-v348');
+// v3.49 — root elbar.my.id jadi landing + seed awal CMS
+// dari siapkerjabapas.id (host publik + data seed murni).
+const landingV349 = require('./lib/landing-v349');
 // v2.25 — nomor HP paste WhatsApp dll disimpan kanonis
 // 62xxxxxxxxxx (satu helper normalisasiNoTelp lib/fonnte.js,
 // cermin persis di public/app.js). Nomor yang tidak valid
@@ -372,7 +375,31 @@ function kirimIndexInstansi(req, res, next) {
       .set('Pragma', 'no-cache').set('Expires', '0').send(html);
   } catch (e) { next(e); }
 }
-app.get(['/', '/index.html'], kirimIndexInstansi);
+// v3.49 — root jadi landing (Fayhsa 24 Des 2026 pagi:
+// route Published application elbar.my.id + www sudah
+// ditambahkan ke tunnel, mau melihat landing langsung di
+// elbar.my.id). Pola Host persis: hanya Host publik
+// elbar.my.id/www yang belum login melihat landing di /;
+// petugas yang sudah login (sesi masih aktif) tetap masuk
+// aplikasi seperti sekarang, dan Host lain (subdomain
+// aplikasi dev/monalisa, localhost) tidak berubah sama
+// sekali — yang belum login tetap halaman login. Tombol
+// Login Monalisa di landing menunjuk /login (halaman login
+// aplikasi existing, carousel/ganti password/sesi utuh).
+function sesiPetugasAktifV349(req) {
+  const uid = req.session && req.session.userId;
+  const terakhir = Number(req.session && req.session.terakhirAktif || 0);
+  return !!uid && terakhir > 0
+    && (Date.now() - terakhir) <= SESSION_IDLE_MS;
+}
+app.get('/', (req, res, next) => {
+  if (!sesiPetugasAktifV349(req)
+    && landingV349.hostPublikLandingV349(req.headers.host)) {
+    return kirimLandingPublikV349(req, res);
+  }
+  return kirimIndexInstansi(req, res, next);
+});
+app.get(['/index.html', '/login'], kirimIndexInstansi);
 app.use(express.static(path.join(__dirname, 'public'), {
   // v2.09 — kode halaman (html/js/css) tidak disimpan cache
   // sama sekali; gambar/aset lain cukup revalidasi. Campuran
@@ -10154,6 +10181,61 @@ function pastikanTabelLandingV348() {
     diubah_pada TEXT
   )`);
   tabelLandingSiapV348 = true;
+  // v3.49 — isi awal CMS dari siapkerjabapas.id, sekali
+  // saja saat tabel siap (termasuk server start di bawah).
+  try { seedAwalLandingV349(); }
+  catch (e) { console.log('Seed landing v3.49 dilewati:', e.message); }
+}
+// v3.49 — seed awal CMS landing dari siapkerjabapas.id
+// (dikunci Fayhsa 24 Des 2026: pejabat nama+jabatan saja
+// tanpa NIP, alamat No.12, pos-el kop resmi, kegiatan
+// Bimker terbaru, YouTube placeholder tidak di-seed).
+// Sekali + idempoten: penanda pengaturan landing_seed_v349
+// membuat seed tidak pernah jalan lagi sesudah pertama,
+// dan tiap bagian hanya diisi bila masih kosong/belum
+// pernah diatur — isi yang sudah diubah Admin TU tidak
+// pernah ditimpa, termasuk bila Admin mengosongkannya lagi
+// sesudah seed. Admin TU tetap bisa mengubah/menghapus
+// semuanya dari submenu Landing Page.
+function seedAwalLandingV349() {
+  const penanda = db.prepare(
+    "SELECT nilai FROM pengaturan WHERE kunci = 'landing_seed_v349'")
+    .get();
+  if (penanda) return;
+  const hitung = (tabel) => Number(db.prepare(
+    'SELECT COUNT(*) c FROM ' + tabel).get().c || 0);
+  if (hitung('landing_pejabat') === 0) {
+    const ins = db.prepare(`INSERT INTO landing_pejabat
+      (nama, jabatan, aktif, urutan) VALUES (?, ?, 1, ?)`);
+    landingV349.SEED_PEJABAT_V349.forEach((p, i) => {
+      const v = landingV348.validasiPejabatLandingV348(p);
+      if (v.ok) ins.run(v.pejabat.nama, v.pejabat.jabatan, i + 1);
+    });
+  }
+  if (hitung('landing_berita') === 0) {
+    const ins = db.prepare(`INSERT INTO landing_berita
+      (judul, isi, kategori, tanggal, tautan, aktif, urutan)
+      VALUES (?, ?, ?, ?, ?, 1, ?)`);
+    landingV349.SEED_BERITA_V349.forEach((b, i) => {
+      const v = landingV348.validasiBeritaLandingV348(b, hariIniLocal());
+      if (v.ok) ins.run(v.berita.judul, v.berita.isi, v.berita.kategori,
+        v.berita.tanggal, v.berita.tautan, i + 1);
+    });
+  }
+  const kontakAda = db.prepare(
+    "SELECT nilai FROM pengaturan WHERE kunci = 'landing_kontak'").get();
+  if (!kontakAda) {
+    const v = landingV348.validasiPengaturanLandingV348(
+      { kontak: landingV349.SEED_KONTAK_V349 });
+    if (v.ok) {
+      db.prepare(`INSERT INTO pengaturan (kunci, nilai, diubah_pada)
+        VALUES ('landing_kontak', ?, datetime('now','localtime'))`)
+        .run(JSON.stringify(v.kontak));
+    }
+  }
+  db.prepare(`INSERT INTO pengaturan (kunci, nilai, diubah_pada)
+    VALUES ('landing_seed_v349', '1', datetime('now','localtime'))
+    ON CONFLICT(kunci) DO NOTHING`).run();
 }
 function folderFotoLandingV348() {
   const f = path.join(__dirname, 'data', 'landing-foto');
@@ -10625,10 +10707,11 @@ app.get('/api/publik/landing', (req, res) => {
     diperbarui_pada: new Date().toISOString(),
   });
 });
-// Halaman publik landing: rute /landing menghitung satu
-// kunjungan agregat hari ini lalu menyajikan HTML-nya.
-// Aplikasi internal (/) tidak ikut terhitung.
-app.get('/landing', (req, res) => {
+// Halaman publik landing: rute /landing dan root Host
+// publik elbar.my.id/www (v3.49) menghitung satu kunjungan
+// agregat hari ini lalu menyajikan HTML-nya. Aplikasi
+// internal dan halaman login tidak ikut terhitung.
+function kirimLandingPublikV349(req, res) {
   try {
     pastikanTabelLandingV348();
     db.prepare(`INSERT INTO landing_kunjungan (tanggal, jumlah)
@@ -10637,7 +10720,8 @@ app.get('/landing', (req, res) => {
   } catch (e) { /* hitungan gagal tidak menggagalkan halaman */ }
   res.type('html').set('Cache-Control', 'no-cache')
     .sendFile(path.join(__dirname, 'public', 'landing.html'));
-});
+}
+app.get('/landing', kirimLandingPublikV349);
 
 // ---------- Dashboard ----------
 app.get('/api/dashboard', requireAuth, (req, res) => {
@@ -24444,6 +24528,105 @@ function faktaMonaV319(user, lingkup, opsiFakta) {
       : null;
     return { fakta, jawaban, tabel, pengantar, penutup };
   }
+  if (lingkup === 'pencabutan') {
+    // v3.49 — pencabutan (laporan Fayhsa 24 Des 2026 09:39
+    // WIB: "ada yang pencabutan belum klien saya?" dijawab
+    // ringkasan caseload). Dua kelompok dari model data
+    // existing, scope hak akses yang sama persis menu:
+    // (1) pembimbingan dicabut = pengakhiran satu pintu
+    // alasan Cabut (klien.alasan_pengakhiran), (2) klien
+    // Aktif Bimbingan yang masa bimbingannya sudah lewat
+    // tanggal berakhir tapi belum diakhiri (calon
+    // pencabutan/pengakhiran). Status baru tidak dikarang;
+    // keputusan pencabutan tetap pejabat berwenang.
+    const pesanPencabutan = String(
+      (opsiFakta && opsiFakta.pesanMona) || '').toLowerCase();
+    const mTahunCabut = pesanPencabutan.match(/\btahun\s+((?:19|20)\d\d)\b/)
+      || pesanPencabutan.match(/\b((?:19|20)\d\d)\b/);
+    const tahunCabut = /tahun ini/.test(pesanPencabutan)
+      ? Number(hariIni.slice(0, 4))
+      : (mTahunCabut ? Number(mTahunCabut[1]) : null);
+    const namaPkCabut = new Map(db.prepare(
+      'SELECT id, nama FROM users WHERE nama IS NOT NULL').all()
+      .map(u => [String(u.id), u.nama]));
+    const pkCabut = (id) => namaPkCabut.get(String(id))
+      || 'belum tercatat';
+    const dicabut = db.prepare(`SELECT k.id, k.nama, k.kategori,
+        k.pk_id, k.tgl_akhir, k.tgl_pengakhiran
+      FROM klien k WHERE ${s.where}
+        AND k.alasan_pengakhiran = 'Cabut'`).all(...s.params)
+      .filter(r => !kategoriMonaV345 || r.kategori === kategoriMonaV345)
+      .map(r => ({ ...r,
+        tgl: String(r.tgl_pengakhiran || r.tgl_akhir || '').slice(0, 10) }))
+      .filter(r => !tahunCabut
+        || (r.tgl && Number(r.tgl.slice(0, 4)) === tahunCabut))
+      .sort((a, b) => String(b.tgl).localeCompare(String(a.tgl))
+        || String(a.nama).localeCompare(String(b.nama)));
+    // Lewat masa bimbingan tapi belum diakhiri: pernah
+    // pembimbingan (turunan partisi existing; tgl_akhir
+    // lewat membuat episode tidak Aktif lagi), tanggal
+    // berakhir klien sudah lewat, dan pengakhiran satu
+    // pintu belum tercatat (alasan/tanggal pengakhiran
+    // kosong, status belum Selesai). Urut paling baru
+    // lewat dulu supaya yang relevan tampil pertama.
+    const idPernahCabut = new Set(baris.filter(r => r.pernah)
+      .map(r => idKan(r.id)));
+    const lewatBelumDiakhiri = db.prepare(`SELECT k.id, k.nama,
+        k.kategori, k.pk_id, k.tgl_akhir
+      FROM klien k WHERE ${s.where}
+        AND k.tgl_akhir IS NOT NULL
+        AND substr(k.tgl_akhir, 1, 10) < ?
+        AND k.alasan_pengakhiran IS NULL
+        AND k.tgl_pengakhiran IS NULL
+        AND k.status <> 'Selesai'`).all(...s.params, hariIni)
+      .filter(r => idPernahCabut.has(idKan(r.id)))
+      .filter(r => !kategoriMonaV345 || r.kategori === kategoriMonaV345)
+      .sort((a, b) => String(b.tgl_akhir).localeCompare(String(a.tgl_akhir))
+        || String(a.nama).localeCompare(String(b.nama)));
+    const labelTahunCabut = tahunCabut
+      ? ' pada tahun ' + tahunCabut : '';
+    const barisTabelCabut = [
+      ...dicabut.map(r => [r.nama,
+        r.tgl ? fmtTglID(r.tgl) : 'Belum tercatat',
+        pkCabut(r.pk_id), 'Dicabut']),
+      ...lewatBelumDiakhiri.map(r => [r.nama,
+        fmtTglID(r.tgl_akhir), pkCabut(r.pk_id),
+        'Lewat masa bimbingan, belum diakhiri']),
+    ];
+    const totalCabut = barisTabelCabut.length;
+    const daftarCabut = barisTabelCabut.slice(0, 15)
+      .map(b => '- ' + b[0] + ' — berakhir ' + b[1]
+        + ', PK-nya ' + b[2] + ', status ' + b[3]);
+    const pengantar = totalCabut
+      ? 'Baik, Bapak/Ibu. Di ' + cakupan + ' ada ' + dicabut.length
+        + ' klien yang pembimbingannya dicabut' + labelTahunCabut
+        + ' dan ' + lewatBelumDiakhiri.length + ' klien '
+        + 'yang masa bimbingannya sudah lewat tapi belum diakhiri:'
+      : null;
+    const penutup = totalCabut
+      ? (totalCabut > 15
+          ? 'Ditampilkan 15 nama pertama dari ' + totalCabut + ' klien. ' : '')
+        + 'Dasarnya dari data ' + cakupan + ' per hari ini ('
+        + fmtTglID(hariIni) + '); rinciannya di menu Pembimbingan dan '
+        + 'Profil Klien. Keputusan pencabutan/pengakhiran tetap '
+        + 'pejabat berwenang ya, Bapak/Ibu.'
+      : null;
+    const jawaban = totalCabut
+      ? pengantar + '\n' + daftarCabut.join('\n')
+        + (totalCabut > daftarCabut.length
+          ? '\n- dan ' + (totalCabut - daftarCabut.length) + ' klien lainnya.' : '')
+        + '\n' + penutup
+      : 'Baik, Bapak/Ibu. Untuk hak akses Bapak/Ibu, di ' + cakupan
+        + ' tidak ada klien yang pembimbingannya dicabut' + labelTahunCabut
+        + ' dan tidak ada klien yang masa bimbingannya '
+        + 'sudah lewat tapi belum diakhiri, per hari ini ('
+        + fmtTglID(hariIni) + ').';
+    const tabel = totalCabut ? { total: totalCabut,
+      kolom: ['Klien', 'Berakhir', 'PK', 'Status'],
+      baris: barisTabelCabut.slice(0, 15) } : null;
+    return { fakta: jawaban, jawaban, tabel,
+      pengantar: pengantar || jawaban, penutup };
+  }
   if (lingkup === 'beban') {
     const ringkas = ringkasPartisi(baris);
     const litmasJalan = db.prepare(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id
@@ -25248,7 +25431,7 @@ app.post('/api/chatbot-mona', requireAuth, async (req, res) => {
   // kalimat daftar klien/Litmas berjalan.
   if (cepat || lingkup === 'bantuan'
     || ['tenggat', 'wajlap', 'wajlap-minggu', 'beban', 'pengakhiran', 'anak-dewasa',
-      'klien-berakhir', 'sidang-saya', 'tugas-saya'].includes(lingkup)) {
+      'klien-berakhir', 'sidang-saya', 'tugas-saya', 'pencabutan'].includes(lingkup)) {
     catatMona('BERHASIL_SERVER', null);
     return kirimFakta(hasilFakta, hasilFakta.jawaban);
   }
@@ -30584,6 +30767,12 @@ try {
   beritaLoginV320.mulaiPenjadwalBeritaV320(__dirname,
     (pesan) => console.log(pesan));
 } catch (e) { console.log('Berita login v3.20: penjadwal dilewati.'); }
+// v3.49 — tabel CMS landing + seed awal siapkerjabapas.id
+// disiapkan saat server start (sekali, idempoten, tidak
+// menimpa ubahan Admin TU) supaya root elbar.my.id langsung
+// tampil terisi begitu versi ini live.
+try { pastikanTabelLandingV348(); }
+catch (e) { console.log('Landing v3.49 start dilewati:', e.message); }
 const serverHttpV211 = app.listen(PORT, () => {
   // v3.26 — slide login lama tanpa berkas unduhan dicoba
   // segera saat server start di latar (tidak menahan login).
