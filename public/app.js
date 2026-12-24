@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.69';
+const APP_VERSION = 'v3.70';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -18259,7 +18259,11 @@ function monaTabelV321(tabel) {
     + (total > tabel.baris.length ? ' — tampil ' + tabel.baris.length + ' teratas' : '');
   bungkus.appendChild(keterangan);
   const tbl = document.createElement('table');
-  tbl.className = 'mona-tabel';
+  // v3.70 — tabel dua kolom (Fayhsa 25 Des 2026 02:17 WIB):
+  // header + sel kolom 1 rata kiri, kolom 2 rata kanan;
+  // tabel >2 kolom tetap rata kiri + gulir samping HP.
+  tbl.className = 'mona-tabel'
+    + (tabel.kolom.length === 2 ? ' mona-tabel-dua' : '');
   const thead = document.createElement('thead');
   const trKepala = document.createElement('tr');
   tabel.kolom.forEach(k => {
@@ -18481,13 +18485,19 @@ function monaTeksSapaanV335(teks) {
 }
 function monaSapaanV319() {
   const nama = ' ' + monaSapaanPenggunaV335();
-  return 'Halo' + nama + ', selamat datang. Aku Mona, asistenmu di MONALISA. '
-    + 'Aku bisa bantu memeriksa Litmas yang mendekati tenggat, daftar '
-    + 'klien berjalan, Litmas berjalan, klien anak dan dewasa, klien wajib '
-    + 'lapor hari ini, besok, dan minggu ini, ringkasan beban, pengakhiran bimbingan '
-    + 'terdekat, libur dan cuti bersama terdekat, dan penjamin aktif klien '
-    + 'tertentu. Silakan pilih pertanyaan cepat di bawah ini atau ketik '
-    + 'pertanyaanmu ya.';
+  // v3.70 — sapaan awal natural (Fayhsa 25 Des 2026 02:14
+  // WIB balasan Mona masih baku), contoh sesuai peran:
+  // PK caseload sendiri tanpa contoh "pknya siapa?".
+  const contoh = ME && ME.peran === 'PK'
+    ? '"deadline Litmas terdekatku kapan?", "siapa yang wajib lapor '
+      + 'minggu ini?", atau "klienku yang berakhir tahun depan siapa saja?"'
+    : '"klien yang berakhir tahun depan siapa saja, pknya siapa?", '
+      + '"siapa yang wajib lapor minggu ini?", atau "Litmas yang lagi '
+      + 'berjalan apa saja?"';
+  return 'Halo' + nama + '! Aku Mona, teman kerjamu di sini 😊 Semangat ya hari ini! '
+    + 'Mau aku bantu cek apa hari ini? Coba tanya ' + contoh
+    + ' — atau sebut nama klien yang mau kamu periksa, langsung aku '
+    + 'cekkan sesuai hak aksesmu ya.';
 }
 // v3.29 — tiga keadaan persis preview: tertutup (launcher
 // "Tanya Mona"), terbuka (panel), minimize (minibar putih

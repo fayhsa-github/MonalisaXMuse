@@ -3833,6 +3833,9 @@ html[data-tema="gelap"] .mona-cepat button{background:#1C3050;color:#F2F7FF}
 html[data-tema="gelap"] .mona-tabel tbody tr:nth-child(even) td{background:#1C3050}
 .mona-tabel tbody tr:last-child td:first-child{border-bottom-left-radius:15px}
 .mona-tabel tbody tr:last-child td:last-child{border-bottom-right-radius:15px}
+/* v3.70 tabel Mona dua kolom: kolom 1 rata kiri, kolom 2 rata kanan (header + sel) */
+.mona-tabel-dua th:first-child,.mona-tabel-dua td:first-child{text-align:left}
+.mona-tabel-dua th:last-child,.mona-tabel-dua td:last-child{text-align:right}
 .mona-penutup{margin-top:8px!important}
 /* v3.21 — avatar user balon pertanyaan: foto profil existing
    membulat kecil, fallback inisial pastel navy-emas. */
