@@ -24,22 +24,37 @@
    v3.55 — foto kegiatan Bimker dengan gradasi di
    kotaknya (Fayhsa 24 Des 2026 11:34 WIB): kartu
    berita & kegiatan bertepi gradasi navy-emas, foto
-   berlapisan gradasi transparan, carousel konsisten. */
+   berlapisan gradasi transparan, carousel konsisten.
+   v3.57 — refaktor UI/UX lebih profesional (Fayhsa
+   24 Des 2026 15:50 WIB): palet diambil dari logo
+   Elang Barat asli (sampel piksel logo-elbar.webp:
+   navy cincin #002050, emas "BISA" #e8b860, merah
+   perisai WBK #701010, abu seragam), header/konten/
+   footer dirapikan, sinar matahari logo jadi motif
+   hero. Logo asli utuh, isi/CMS/API tidak berubah. */
 @font-face{font-family:'Plus Jakarta Sans';src:url('fonts/PlusJakartaSans-latin-wght.woff2') format('woff2-variations');font-weight:200 800;font-display:swap}
 :root{
-  --navy:#16305c;--navy-deep:#0f2347;--navy-soft:#24457c;
-  --emas:#c9a227;--emas-cerah:#e7c65a;
-  --bg:#f2f5fa;--surface:#ffffff;--surface-2:#f7fafd;
-  --ink:#1b2a44;--muted:#5d6f8a;--line:#dde6f2;
-  --pastel:#e9f1fc;--pastel-2:#d7e6f9;
-  --bayang:0 10px 30px rgba(15,35,71,.12);
+  /* Palet logo Elang Barat (v3.57, sampel logo asli):
+     navy cincin, emas BISA, merah perisai, abu seragam */
+  --elbar-navy:#00264d;--elbar-navy-deep:#001a36;
+  --elbar-navy-soft:#0d4076;--elbar-biru:#1c5d9e;
+  --elbar-emas:#e8b860;--elbar-emas-cerah:#f6cf7d;
+  --elbar-emas-tua:#a97a24;--elbar-merah:#8f1620;
+  --elbar-merah-tua:#701010;--elbar-abu:#5b6572;
+  --navy:var(--elbar-navy);--navy-deep:var(--elbar-navy-deep);
+  --navy-soft:var(--elbar-navy-soft);
+  --emas:var(--elbar-emas-tua);--emas-cerah:var(--elbar-emas);
+  --bg:#eef2f7;--surface:#ffffff;--surface-2:#f6f8fb;
+  --ink:#14263e;--muted:#55677d;--line:#d9e2ee;
+  --pastel:#e6eef8;--pastel-2:#cfdff2;
+  --bayang:0 10px 30px rgba(0,26,54,.13);
   --radius:18px;
 }
 html[data-tema="gelap"]{
-  --bg:#0b1526;--surface:#13223c;--surface-2:#16283f;
-  --ink:#eaf0fa;--muted:#a3b4cd;--line:#24365a;
-  --pastel:#1a2c4e;--pastel-2:#223863;
-  --bayang:0 10px 30px rgba(0,0,0,.35);
+  --bg:#06121f;--surface:#0d2038;--surface-2:#112845;
+  --ink:#edf3fb;--muted:#a7b9cf;--line:#1e3a5c;
+  --pastel:#14304f;--pastel-2:#1c4066;
+  --bayang:0 10px 30px rgba(0,0,0,.4);
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
@@ -277,6 +292,170 @@ footer .bungkus{display:grid;gap:8px}
 footer b{color:#fff}
 .reveal{opacity:0;transform:translateY(22px);transition:opacity .7s ease,transform .7s ease}
 .reveal.tampil{opacity:1;transform:none}
+
+/* ===== v3.57 refaktor UI/UX profesional =====
+   Palet logo Elang Barat; motif sinar matahari di
+   belakang elang jadi tekstur hero; aksen merah
+   perisai dipakai hemat (garis, lencana, penanda). */
+::selection{background:var(--elbar-emas);color:var(--elbar-navy-deep)}
+:focus-visible{outline:3px solid var(--elbar-emas);outline-offset:2px;border-radius:6px}
+.lewati{position:absolute;left:-999px;top:0;background:var(--elbar-emas);
+  color:var(--elbar-navy-deep);font-weight:800;padding:10px 18px;z-index:99;
+  border-radius:0 0 12px 0}
+.lewati:focus{left:0}
+/* Pita atas resmi */
+.pita-atas{background:var(--elbar-navy-deep);color:#c8d8ec;font-size:.8rem;
+  border-bottom:2px solid var(--elbar-merah)}
+.pita-atas .bungkus{display:flex;gap:14px;align-items:center;min-height:34px;
+  flex-wrap:wrap;padding-top:4px;padding-bottom:4px}
+.pita-atas b{color:var(--elbar-emas-cerah);letter-spacing:.06em}
+.pita-atas .pita-kanan{margin-left:auto;color:#9fb6d2}
+@media(max-width:640px){.pita-atas .pita-kanan{display:none}}
+/* Header */
+nav.menu-publik{background:linear-gradient(120deg,var(--elbar-navy-deep),
+  var(--elbar-navy) 55%,var(--elbar-navy-soft));
+  border-bottom:3px solid var(--elbar-emas);
+  transition:box-shadow .25s}
+nav.menu-publik.menggulir{box-shadow:0 10px 28px rgba(0,26,54,.4)}
+.menu-dalam{min-height:66px}
+.menu-merek{font-size:1.02rem;line-height:1.15}
+.menu-merek small{color:var(--elbar-emas-cerah)}
+.menu-daftar a{position:relative}
+.menu-daftar a::after{content:'';position:absolute;left:12px;right:12px;bottom:4px;
+  height:3px;border-radius:2px;background:var(--elbar-emas);
+  transform:scaleX(0);transform-origin:left;transition:transform .25s}
+.menu-daftar a:hover::after,.menu-daftar a.aktif::after{transform:scaleX(1)}
+.menu-daftar a.aktif{background:rgba(232,184,96,.18);color:#fff}
+.menu-daftar a.menu-login{background:linear-gradient(135deg,var(--elbar-emas-cerah),
+  var(--elbar-emas));color:var(--elbar-navy-deep);
+  box-shadow:0 6px 16px rgba(232,184,96,.35)}
+.menu-daftar a.menu-login::after{display:none}
+.menu-daftar a.menu-login:hover{background:var(--elbar-emas-cerah)}
+@media(max-width:900px){.menu-daftar{top:66px}}
+/* Hero: sinar logo + gradasi navy logo */
+header.hero{background:
+  radial-gradient(900px 480px at 85% -10%,rgba(232,184,96,.28),transparent 60%),
+  linear-gradient(140deg,var(--elbar-navy-deep) 0%,var(--elbar-navy) 55%,
+    var(--elbar-navy-soft) 100%);
+  padding:64px 0 72px;border-bottom:4px solid var(--elbar-merah)}
+header.hero::before{content:'';position:absolute;inset:0;pointer-events:none;
+  background:repeating-conic-gradient(from -90deg at 78% 38%,
+    rgba(255,255,255,.055) 0deg 6deg,transparent 6deg 12deg);
+  -webkit-mask-image:radial-gradient(720px 520px at 78% 38%,#000 0%,transparent 72%);
+  mask-image:radial-gradient(720px 520px at 78% 38%,#000 0%,transparent 72%)}
+.hero h1{letter-spacing:-.01em;max-width:15em}
+.hero h1 .sorot{color:var(--elbar-emas-cerah)}
+.hero p{color:#cfdff2;font-size:1.04rem}
+.label-atas{display:inline-flex;align-items:center;gap:10px}
+.label-atas::before{content:'';width:34px;height:3px;border-radius:2px;
+  background:linear-gradient(90deg,var(--elbar-merah),var(--elbar-emas))}
+.hero-chip{display:flex;gap:9px;flex-wrap:wrap;margin-top:26px}
+.hero-chip span{border:1px solid rgba(246,207,125,.55);color:#ffe9bd;
+  background:rgba(0,26,54,.35);border-radius:999px;padding:6px 14px;
+  font-size:.83rem;font-weight:700}
+.tombol-emas{background:linear-gradient(135deg,var(--elbar-emas-cerah),
+  var(--elbar-emas));color:var(--elbar-navy-deep);
+  box-shadow:0 10px 24px rgba(232,184,96,.35)}
+.tombol-garis:hover{background:rgba(255,255,255,.14)}
+.peta-bebas h2{color:var(--elbar-emas-cerah)}
+.peta-svg .kec{stroke:rgba(246,207,125,.7)}
+.peta-svg .kec.menyala{fill:rgba(232,184,96,.88)!important}
+.peta-svg .kec.terpilih{fill:rgba(246,207,125,.96)!important}
+.peta-svg .kec.terpilih+text,.peta-svg text{text-shadow:none}
+/* Bagian + judul berkicker */
+section.bagian{padding:66px 0 14px}
+.kicker{color:var(--elbar-merah);font-weight:800;letter-spacing:.16em;
+  font-size:.74rem;text-transform:uppercase;margin:0 0 8px;
+  display:flex;align-items:center;gap:10px}
+html[data-tema="gelap"] .kicker{color:var(--elbar-emas-cerah)}
+.kicker::after{content:'';flex:0 0 44px;height:2px;
+  background:linear-gradient(90deg,var(--elbar-merah),var(--elbar-emas))}
+.judul-bagian{letter-spacing:-.01em}
+.judul-bagian::after{background:linear-gradient(90deg,var(--elbar-merah),
+  var(--elbar-emas) 60%,var(--elbar-emas-cerah));width:84px;height:5px}
+.kartu{border-top:3px solid var(--elbar-emas)}
+.struktur li{border-left:4px solid var(--elbar-emas)}
+.struktur li:nth-child(2){border-left-color:var(--elbar-merah)}
+/* Layanan bernomor */
+.grid-layanan{counter-reset:layanan}
+.kartu-layanan{counter-increment:layanan;position:relative;overflow:hidden}
+.kartu-layanan::before{content:counter(layanan,decimal-leading-zero);
+  position:absolute;right:14px;top:8px;font-size:2.6rem;font-weight:800;
+  color:var(--pastel-2);line-height:1;pointer-events:none}
+.kartu-layanan .ikon{background:linear-gradient(140deg,var(--elbar-navy),
+  var(--elbar-navy-soft));color:var(--elbar-emas-cerah);
+  box-shadow:0 8px 18px rgba(0,38,77,.3)}
+.kartu-layanan::after{content:'';position:absolute;left:0;right:0;bottom:0;height:4px;
+  background:linear-gradient(90deg,var(--elbar-merah),var(--elbar-emas),
+    var(--elbar-emas-cerah));opacity:0;transition:opacity .25s}
+.kartu-layanan:hover::after{opacity:1}
+/* Pantau */
+.pantau{background:linear-gradient(125deg,var(--elbar-navy-deep),
+  var(--elbar-navy) 60%,var(--elbar-merah-tua) 135%);
+  border:1.5px solid rgba(246,207,125,.5);
+  box-shadow:0 18px 40px rgba(0,26,54,.28)}
+.pantau .lencana{background:linear-gradient(120deg,var(--elbar-emas-cerah),
+  var(--elbar-emas));color:var(--elbar-navy-deep)}
+/* Berita hover */
+.kartu-berita{transition:transform .25s,box-shadow .25s}
+.kartu-berita:hover{transform:translateY(-5px);
+  box-shadow:0 20px 42px rgba(0,26,54,.22)}
+.kartu-berita .bingkai-foto img{transition:transform .5s ease}
+.kartu-berita:hover .bingkai-foto img{transform:scale(1.06)}
+.saringan button.aktif{background:var(--elbar-navy);border-color:var(--elbar-emas)}
+.tag{border-color:rgba(169,122,36,.55)}
+/* Pejabat: kepala menonjol */
+.kartu-pejabat{transition:transform .25s,box-shadow .25s;position:relative;overflow:hidden}
+.kartu-pejabat::before{content:'';position:absolute;inset:0 0 auto 0;height:5px;
+  background:linear-gradient(90deg,var(--elbar-navy),var(--elbar-emas),
+    var(--elbar-merah))}
+.kartu-pejabat:hover{transform:translateY(-5px);
+  box-shadow:0 20px 42px rgba(0,26,54,.2)}
+.kartu-pejabat .foto{border-color:var(--pastel-2);outline-color:var(--elbar-emas)}
+@media(min-width:901px){
+  .kartu-pejabat:first-child{grid-column:span 2;
+    background:linear-gradient(150deg,var(--elbar-navy-deep),var(--elbar-navy));
+    color:#fff}
+  .kartu-pejabat:first-child p{color:var(--elbar-emas-cerah);font-weight:700}
+  .kartu-pejabat:first-child .foto{width:132px;height:132px}
+}
+/* Statistik */
+.kartu-stat{background:linear-gradient(155deg,var(--elbar-navy-deep),
+  var(--elbar-navy) 60%,var(--elbar-navy-soft));position:relative;overflow:hidden}
+.kartu-stat::before{content:'';position:absolute;inset:0 0 auto 0;height:4px;
+  background:linear-gradient(90deg,var(--elbar-merah),var(--elbar-emas),
+    var(--elbar-emas-cerah))}
+.kartu-stat .angka{color:var(--elbar-emas-cerah)}
+/* Hubungi + sosmed */
+.kontak-baris .ikon{background:linear-gradient(140deg,var(--pastel),var(--pastel-2))}
+.sosmed a{background:var(--elbar-navy);border:1px solid rgba(246,207,125,.4)}
+.sosmed a:hover{background:var(--elbar-merah)}
+/* Footer profesional */
+footer{background:linear-gradient(180deg,var(--elbar-navy-deep),#000f20);
+  border-top:4px solid var(--elbar-emas);padding:52px 0 0;margin-top:80px}
+.footer-grid{display:grid;grid-template-columns:1.5fr 1fr 1.2fr;gap:34px;
+  padding-bottom:36px}
+@media(max-width:820px){.footer-grid{grid-template-columns:1fr}}
+.footer-merek{display:flex;gap:14px;align-items:flex-start}
+.footer-merek img{width:64px;height:64px;object-fit:contain;flex:none}
+.footer-merek b{font-size:1.08rem;display:block}
+.footer-merek span{color:var(--elbar-emas-cerah);font-weight:700;font-size:.85rem}
+footer h3{color:#fff;font-size:.92rem;letter-spacing:.1em;text-transform:uppercase;
+  margin:4px 0 14px}
+.footer-tautan{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+.footer-tautan a{color:#c8d8ec;text-decoration:none;font-weight:600}
+.footer-tautan a:hover{color:var(--elbar-emas-cerah)}
+.footer-bawah{border-top:1px solid rgba(200,216,236,.18);padding:18px 0 22px;
+  display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;
+  color:#8fa8c4;font-size:.86rem}
+.ke-atas{position:fixed;right:18px;bottom:18px;z-index:60;width:48px;height:48px;
+  border-radius:50%;border:2px solid var(--elbar-emas);cursor:pointer;
+  background:var(--elbar-navy);color:var(--elbar-emas-cerah);font-size:1.15rem;
+  font-weight:800;box-shadow:0 12px 26px rgba(0,26,54,.4);
+  opacity:0;pointer-events:none;transform:translateY(10px);
+  transition:opacity .25s,transform .25s}
+.ke-atas.tampil{opacity:1;pointer-events:auto;transform:none}
+
 @media(prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   *,*::before,*::after{transition:none!important;animation:none!important}
@@ -286,6 +465,11 @@ footer b{color:#fff}
 </style>
 </head>
 <body>
+<a class="lewati" href="#profil">Lewati ke isi halaman</a>
+<div class="pita-atas"><div class="bungkus">
+  <span><b>ELBAR</b> Elang Barat — BerAkhlak, Inovatif, Semangat, Andal</span>
+  <span class="pita-kanan">Halaman pelayanan publik resmi Bapas Kelas I Jakarta Barat</span>
+</div></div>
 <nav class="menu-publik" aria-label="Menu halaman publik">
   <div class="bungkus menu-dalam">
     <a class="menu-merek" href="#beranda">
@@ -312,10 +496,14 @@ footer b{color:#fff}
     <div>
       <span class="logo-elbar-gradasi logo-elbar-gradasi-hero"><img class="logo-elbar-hero" src="logo-elbar.webp" alt="Logo resmi ELBAR — maskot elang berseragam PASTI BISA"></span>
       <div class="label-atas">Balai Pemasyarakatan Kelas I Jakarta Barat</div>
-      <h1>Mendampingi klien kembali ke masyarakat, dengan pelayanan yang terbuka.</h1>
+      <h1>Mendampingi klien kembali ke masyarakat, dengan pelayanan yang <span class="sorot">terbuka</span>.</h1>
       <p>Halaman pelayanan publik Balai Pemasyarakatan Kelas I Jakarta Barat.
         Di halaman ini keluarga dan masyarakat bisa mengenal layanan kami, membaca
         berita dan kegiatan, melihat pejabat, dan menghubungi kami.</p>
+      <div class="hero-chip" aria-label="Ringkasan wilayah dan layanan">
+        <span>8 kecamatan wilayah kerja</span><span>6 layanan utama</span>
+        <span>PASTI BISA</span>
+      </div>
       <div class="hero-aksi">
         <a class="tombol tombol-emas" href="#layanan">Lihat Layanan</a>
         <a class="tombol tombol-garis" href="#hubungi">Hubungi Kami</a>
@@ -332,6 +520,7 @@ footer b{color:#fff}
 
 <main class="bungkus">
   <section class="bagian reveal" id="profil">
+    <p class="kicker">Mengenal Kami</p>
     <h2 class="judul-bagian">Profil</h2>
     <p class="pengantar">Balai Pemasyarakatan (Bapas) adalah unit pelaksana teknis
       pemasyarakatan yang melaksanakan penelitian kemasyarakatan, pendampingan,
@@ -371,6 +560,7 @@ footer b{color:#fff}
   </section>
 
   <section class="bagian reveal" id="layanan">
+    <p class="kicker">Pelayanan Publik</p>
     <h2 class="judul-bagian">Layanan</h2>
     <p class="pengantar">Enam layanan utama Bapas Jakarta Barat untuk klien
       pemasyarakatan dan keluarganya.</p>
@@ -378,6 +568,7 @@ footer b{color:#fff}
   </section>
 
   <section class="bagian reveal" id="berita">
+    <p class="kicker">Kabar Terbaru</p>
     <h2 class="judul-bagian">Berita &amp; Kegiatan</h2>
     <p class="pengantar">Kegiatan bimbingan kerja, bimbingan kemasyarakatan,
       pengumuman, dan berita dari Bapas Jakarta Barat.</p>
@@ -387,12 +578,14 @@ footer b{color:#fff}
   </section>
 
   <section class="bagian reveal" id="pejabat">
+    <p class="kicker">Pimpinan Kami</p>
     <h2 class="judul-bagian">Pejabat</h2>
     <p class="pengantar">Pimpinan dan pejabat struktural Bapas Kelas I Jakarta Barat.</p>
     <div class="grid-pejabat" id="gridPejabat"></div>
   </section>
 
   <section class="bagian reveal" id="statistik">
+    <p class="kicker">Data Terbuka</p>
     <h2 class="judul-bagian">Statistik</h2>
     <p class="pengantar">Statistik pengunjung halaman publik ini, dihitung di
       server kami sendiri tanpa pelacak pihak ketiga.</p>
@@ -401,6 +594,7 @@ footer b{color:#fff}
   </section>
 
   <section class="bagian reveal" id="hubungi">
+    <p class="kicker">Kami Siap Membantu</p>
     <h2 class="judul-bagian">Hubungi Kami</h2>
     <p class="pengantar">Kunjungi kantor kami atau hubungi lewat nomor layanan,
       WhatsApp, pos-el, dan media sosial resmi.</p>
@@ -418,13 +612,45 @@ footer b{color:#fff}
 
 <footer>
   <div class="bungkus">
-    <div><b id="kakiNama">Bapas Kelas I Jakarta Barat</b> — ELBAR (Elang Barat),
-      halaman pelayanan publik.</div>
-    <div id="kakiKontak"></div>
-    <div>Halaman publik ini hanya memuat informasi umum. Data klien tidak
-      ditampilkan di sini.</div>
+    <div class="footer-grid">
+      <div class="footer-merek">
+        <img src="logo-elbar.webp" alt="" aria-hidden="true">
+        <div>
+          <b id="kakiNama">Bapas Kelas I Jakarta Barat</b>
+          <span>ELBAR — Elang Barat</span>
+          <p style="margin:10px 0 0">Balai Pemasyarakatan Kelas I Jakarta Barat
+            melaksanakan penelitian kemasyarakatan, pendampingan, pembimbingan,
+            dan pengawasan klien pemasyarakatan di delapan kecamatan
+            Jakarta Barat.</p>
+        </div>
+      </div>
+      <nav aria-label="Tautan halaman publik">
+        <h3>Jelajahi</h3>
+        <ul class="footer-tautan">
+          <li><a href="#profil">Profil</a></li>
+          <li><a href="#layanan">Layanan</a></li>
+          <li><a href="#berita">Berita &amp; Kegiatan</a></li>
+          <li><a href="#pejabat">Pejabat</a></li>
+          <li><a href="#statistik">Statistik</a></li>
+          <li><a href="#hubungi">Hubungi Kami</a></li>
+        </ul>
+      </nav>
+      <div>
+        <h3>Hubungi Kami</h3>
+        <div id="kakiKontak"></div>
+        <p style="margin:12px 0 0">Halaman publik ini hanya memuat informasi
+          umum. Data klien tidak ditampilkan di sini.</p>
+      </div>
+    </div>
+    <div class="footer-bawah">
+      <span>© <span id="tahunKaki">2026</span> Balai Pemasyarakatan Kelas I
+        Jakarta Barat.</span>
+      <span>BerAkhlak • Inovatif • Semangat • Andal — PASTI BISA</span>
+    </div>
   </div>
 </footer>
+<button class="ke-atas" id="tombolKeAtas" type="button"
+  aria-label="Kembali ke atas">↑</button>
 
 <script>
 (function () {
@@ -575,10 +801,10 @@ footer b{color:#fff}
         geserY + (maxY - t[1]) * skala];
     }
     var defs = document.createElementNS(NS, 'defs');
-    var gradasiKec = [['#16305c', '#2e5aa8'], ['#1d4076', '#c9a227'],
-      ['#24457c', '#4a7fc9'], ['#2e5aa8', '#e7c65a'],
-      ['#16305c', '#7fa6d9'], ['#1d4076', '#a8c3e8'],
-      ['#24457c', '#c9a227'], ['#0f2347', '#2e5aa8']];
+    var gradasiKec = [['#00264d', '#1c5d9e'], ['#0d4076', '#a97a24'],
+      ['#002050', '#2e74b8'], ['#1c5d9e', '#e8b860'],
+      ['#00264d', '#6f9ccb'], ['#0d4076', '#a8c6e4'],
+      ['#002050', '#8f1620'], ['#001a36', '#1c5d9e']];
     gradasiKec.forEach(function (warna, i) {
       var lg = document.createElementNS(NS, 'linearGradient');
       lg.setAttribute('id', 'gradKec' + i);
@@ -769,6 +995,24 @@ footer b{color:#fff}
     }
     requestAnimationFrame(langkah);
   }
+
+  /* v3.57: bayangan header saat menggulir + tombol
+     kembali ke atas + tahun footer */
+  var navPublik = document.querySelector('nav.menu-publik');
+  var tombolKeAtas = document.getElementById('tombolKeAtas');
+  document.getElementById('tahunKaki').textContent =
+    String(new Date().getFullYear());
+  function saatGulir() {
+    var y = window.scrollY || 0;
+    navPublik.classList.toggle('menggulir', y > 8);
+    tombolKeAtas.classList.toggle('tampil', y > 600);
+  }
+  window.addEventListener('scroll', saatGulir, { passive: true });
+  saatGulir();
+  tombolKeAtas.addEventListener('click', function () {
+    window.scrollTo({ top: 0,
+      behavior: kurangiGerak ? 'auto' : 'smooth' });
+  });
 
   /* Isi dari API publik */
   fetch('/api/publik/landing')

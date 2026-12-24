@@ -2033,7 +2033,8 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   caseload)**: GET / hanya untuk Host publik persis
   elbar.my.id/www yang BELUM login menampilkan landing
   publik (lib/landing-v349.js hostPublikLandingV349);
-  petugas sudah login (sesi aktif) tetap masuk aplikasi,
+  petugas sudah login (sesi aktif) tetap masuk aplikasi
+  (sejak v3.56 root Host publik selalu landing),
   Host lain (subdomain dev/monalisa, localhost) tidak
   berubah — belum login tetap halaman login. Landing
   khusus pelayanan publik (Fayhsa 24 Des 2026 10:15-10:16
@@ -2140,7 +2141,8 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   sama. Tetap hanya di menu; badan halaman landing
   tanpa nama/logo Monalisa (alamat tautan itu sendiri
   pilihan Fayhsa) dan tanpa Siap Kerja. Rute /login
-  existing tidak dihapus.
+  existing tidak dihapus di Host aplikasi; di Host
+  publik ditutup sejak v3.56.
 - **Landing peta bebas kotak bergradasi + ikon ELBAR
   (v3.53, Fayhsa 24 Des 2026 11:27-11:28 WIB)**:
   catatan peta "Angka pada pin: ... Batas wilayah:
@@ -2193,6 +2195,56 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   berubah: peta gradasi tanpa kotak, logo ELBAR
   bergradasi, menu Login Petugas, bersih
   Monalisa/Siap Kerja.
+- **Alamat login publik ditutup (v3.56, Fayhsa 24 Des
+  2026 15:20 WIB: "https://elbar.my.id/login alamatnya
+  jangan pake ini lagi ya... Tadi saya buka masih bisa
+  nih")**: Host publik elbar.my.id/www khusus
+  pelayanan publik — yang lewat hanya landing + asetnya
+  sendiri (logo ELBAR, GeoJSON peta, font) + API publik
+  /api/publik/* (isi CMS aktif/agregat). /login,
+  /index.html, aset aplikasi statis, alamat tak dikenal
+  (fallback index, termasuk ganti password di dalam
+  aplikasi) di Host publik diarahkan 302 ke
+  https://monalisa.elbar.my.id/; API petugas (login/
+  2FA/logout/ganti password/dll) di Host publik dijawab
+  404 umum. Root Host publik selalu landing walau sesi
+  petugas aktif. Host aplikasi internal
+  (monalisa/dev/localhost) tidak berubah: /login tetap
+  halaman login, carousel/ganti password/sesi utuh.
+  Menu Login Petugas landing tetap satu-satunya pintu
+  petugas dari landing.
+- **Refaktor UI/UX landing publik palet logo Elang
+  Barat (v3.57, Fayhsa 24 Des 2026 15:50 WIB:
+  "landing pagenya di refaktor ui dan uxnya lebih
+  professional lagi ya warnanya ambil dari logo elang
+  barat itu, fitur dan tampilannya dibuat lebih unik
+  dan menarik ya dari mulai header konten sampai
+  footer")**: tampilan saja, isi/fitur/CMS/API tidak
+  berubah perilakunya, menyerap v3.56 yang belum push.
+  Palet landing dari sampel piksel logo ELBAR asli:
+  navy cincin #002050/#00264d, emas "BISA" #e8b860,
+  merah perisai WBK #701010/#8f1620 (aksen hemat),
+  abu seragam; variabel --elbar-* di landing.html,
+  variabel lama --navy/--emas menunjuk palet itu.
+  Header: pita atas resmi + menu tempel bertepi emas,
+  penanda aktif garis bawah, bayangan saat menggulir,
+  menu HP ringkas, Login Petugas tetap di ujung menu
+  ke https://monalisa.elbar.my.id/. Hero motif sinar
+  matahari logo + chip ringkasan, peta GeoJSON
+  gradasi palet logo melebar tanpa kotak tetap.
+  Konten: kicker tiap bagian, kartu layanan bernomor,
+  pejabat pertama (Kepala) menonjol, kartu berita
+  hover angkat + foto zoom, statistik bertepi
+  gradasi merah-emas, pantau Litmas segera hadir
+  jujur tetap, saklar statistik tetap. Footer
+  profesional tiga kolom (merek + jelajahi + hubungi
+  kami) + hak cipta + tombol kembali ke atas, tautan
+  lewati ke isi, fokus terlihat. Logo asli utuh tidak
+  diubah/digambar ulang, gelap/terang terbaca, HP
+  tidak overflow, reduced-motion dihormati, tanpa
+  dependensi/CDN baru. Landing tetap khusus pelayanan
+  publik tanpa Monalisa, tanpa Siap Kerja; /login
+  Host publik tetap diarahkan v3.56.
 - **Notifikasi + bunyi Mona (v3.41, Fayhsa 24 Des 2026
   02:47 WIB)**: jawaban Mona masuk = badge angka di
   launcher/minibar bila panel tertutup/minimize, balon
