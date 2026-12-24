@@ -2408,6 +2408,31 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   reduced-motion tetap. Isi/CMS/API/menu Login
   Petugas/bersih Monalisa-Siap Kerja tidak berubah,
   /login Host publik diarahkan v3.56.
+- **Mona natural (v3.70, Fayhsa 25 Des 2026 02:14 WIB
+  balasan sapaan masih baku + contoh "pknya siapa?" tidak
+  perlu untuk PK)**: sapaan/sanjungan/batasan/pengalihan
+  luar Monalisa dijawab AI lokal yang sama (prompt
+  terkunci lib/obrolan-mona-v370.js, suhu bervariasi,
+  batas pendek, pemeriksa menolak angka/nama karangan,
+  mekanisme internal, dan contoh tidak sesuai peran),
+  aku-kamu sopan gaul akrab bervariasi, sapaan Bapak/Ibu/
+  nama tercatat, tidak menyebut ingatan/perangkat.
+  Contoh lanjutan sesuai peran: PK deadline/wajib lapor/
+  klien berakhir caseload sendiri, pejabat/Admin boleh
+  "pknya siapa?". Model sibuk/dingin/saklar mati/gagal/
+  ditolak = cadangan kalimat bervariasi natural sesuai
+  peran. Isi panduan cara pakai tetap terkunci server,
+  pembukanya bervariasi; penolakan hukum tetap server
+  berbahasa natural bervariasi. Sapaan awal web + mobile
+  natural contoh sesuai peran. Emot hangat secukupnya + semangat buat petugas
+  (02:20-02:21 WIB): sapaan/obrolan/penenang/pengalihan
+  ber-emot sopan akrab hangat gaul tidak genit, data/
+  tabel rapi emot+semangat hanya pembuka/penutup.
+  Tabel Mona dua kolom
+  (02:17 WIB): header + sel kolom 1 rata kiri, kolom 2
+  rata kanan, web + mobile; >2 kolom gulir samping.
+  Aturan data/hak akses/
+  anti-karangan Mona tidak berubah.
 - **Penenang Mona dari AI lokal (v3.69, Fayhsa 25 Des 2026
   01:40 WIB "penenangnya dari ai lokal ya bukan jawaban
   kaku")**: selama Mona menyusun jawaban pertanyaan bebas,
