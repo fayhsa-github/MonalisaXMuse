@@ -12305,3 +12305,50 @@ header Authorization token akses, tidak disimpan
 permanen di HP. Test tools/test-v366.mjs (foto/
 seksi milik sendiri, tanpa token 401, antar-pengguna
 tidak bocor). APP_VERSION v3.66.
+
+## Definisi v3.67
+
+API mobile ringan (Fayhsa 24 Des 2026 23:03 WIB
+kecepatan mobile, 23:07 WIB menu Klien berat
+menampilkan data, 23:08 WIB API perlu perbaikan,
+23:09 WIB foto profil belum termuat, 23:11 WIB
+Tailscale mati tetap tidak bisa menjangkau server,
+23:12 WIB riwayat chat Mona hilang tiap login lagi).
+Sebab menu Klien: query daftar 100 baris status turunan
++ kedudukan/wajib lapor per baris melewati batas waktu
+aplikasi 20 detik di caseload besar, bukan Tailscale.
+Daftar klien mobile berpaginasi limit/offset bawaan 30
+maks 100 + total + ada_berikutnya, urutan existing
+(Aktif dulu, nama), caseload sendiri; kedudukan
+terbaru sehalaman satu query batch. GET
+/api/mobile/v1/awal menggabung profil ringkas +
+ringkasan Beranda satu panggilan (ringkasanMobile satu
+sumber endpoint ringkasan existing). Kompresi gzip
+existing v1.89 sudah mencakup JSON API mobile >=1 KB
+bila Accept-Encoding gzip, tanpa dependensi baru.
+Indeks ekspresi CAST(klien_id/pk_id AS INTEGER)
+caseload mobile idempoten berpenjaga kolom, tanpa
+mengubah data. Helper lib/mobile-v367.js.
+Aplikasi Monalisa Mobile: muat Beranda bertahap
+(cache ringkasan terakhir tampil duluan, tugas/wajib
+lapor/H-7 latar, GET/refresh tidak dobel), tab Klien
+FlatList berjendela render awal 8 kartu + gulir
+paginasi 30, cache hasil terakhir siap tampil duluan,
+pencarian di server (model Fayhsa 23:15 WIB: semua
+proses/hitungan/status turunan di server, HP hanya
+menerima JSON ringkas siap tampil; konsisten klien,
+tugas, ringkasan, wajib lapor), kartu ringan inisial
+tanpa foto
+massal, batas daftar 45 detik pesan batas waktu vs
+jaringan dibedakan; tombol utama oval selebar field
+teks; animasi SVG gelombang navy-emas login
+(react-native-svg, reduced-motion dihormati); foto
+profil diunduh blob terautentikasi jadi data URI
+(header Authorization Image tidak selalu jalan di
+Expo Go Android), inisial hanya bila belum ada foto
+atau gagal jujur; riwayat chat Mona AsyncStorage per
+pengguna maks 30 pesan + konteks intent terakhir
+ringkas, jawaban sensitif penjamin dan tabel tidak
+disimpan, tombol Hapus obrolan, terhapus saat Keluar.
+Test tools/test-v367.mjs (paginasi/total/caseload,
+awal gabungan, gzip, indeks). APP_VERSION v3.67.
