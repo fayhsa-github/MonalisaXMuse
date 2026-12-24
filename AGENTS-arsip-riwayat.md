@@ -12245,3 +12245,38 @@ daftar klien:
 
 Helper murni lib/mobile-v364.js, tanpa dependensi baru.
 Test tools/test-v364.mjs. APP_VERSION v3.64.
+
+## Definisi v3.65
+
+Satu proses AI lokal bersama dua instance (Fayhsa
+24 Des 2026 21:46 WIB memilih "Satu" dari tiga
+pilihan perbaikan RAM). Terukur malam itu: RAM PC
+20 GB bebas ±555 MB, dua llama-server 7.070 MB +
+4.951 MB (utama port AI 18081, migrasi 18082 sejak
+v3.37), login API mobile 16-60 detik.
+
+lib/ai-lokal-v310.js: port AI bawaan bersama 18081
+untuk semua instance (env MONALISA_AI_PORT tetap
+memindah port bersama itu); instance yang menemukan
+server bersama sudah sehat mengadopsinya tanpa spawn
+dan tanpa membayar pemanasan lagi; balapan start
+bersamaan: yang kalah berebut port menunggu sehatnya
+server bersama, bukan gagal; pemanasan hanya oleh
+pemilik proses. Watchdog siaga 60 detik existing:
+proses bersama mati dinyalakan lagi tepat satu oleh
+pemiliknya, pengadopsi memeriksa kesehatan sungguhan
+dan mengambil alih menyalakan bila pemilik berhenti.
+Saklar AI mati di satu instance hanya berhenti
+memanaskan/menyalakan dari instance itu, proses
+bersama tidak dimatikan dan instance lain tetap
+memakai model yang sama. Antrean maks 5 per instance
++ satu slot model existing, Mona + Sempurnakan
+Kalimat tetap AI lokal antrean yang sama, gagal
+lokal 503 jujur tidak dialihkan Google. Status AI
+melaporkan port_bersama + pemilik_proses.
+
+Sesudah push+pull+restart kedua instance: proses
+AI tinggal satu, RAM bebas diukur ulang di PC.
+Test tools/test-v365.mjs (llama tiruan dua instance:
+satu spawn, saklar mati tidak mengganggu, respawn
+tepat satu). APP_VERSION v3.65.
