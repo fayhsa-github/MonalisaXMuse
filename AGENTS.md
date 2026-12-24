@@ -2408,6 +2408,21 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   reduced-motion tetap. Isi/CMS/API/menu Login
   Petugas/bersih Monalisa-Siap Kerja tidak berubah,
   /login Host publik diarahkan v3.56.
+- **Login tidak memblokir (v3.68, Fayhsa 25 Des 2026
+  00:52 WIB login mobile 30 detik, aplikasi menyerah
+  batas 20 detik)**: pemeriksaan + hash password
+  (login web/mobile, matikan 2FA, ganti password, buat
+  user, reset password) jalan di pool worker thread
+  lib/password-v368.js (2 worker, antre maks 20 tolak
+  cepat 503 jujur), cost bcrypt tetap 10; akun tidak
+  dikenal/nonaktif diperiksa ke hash dummy cost sama.
+  bcrypt sinkron hanya di worker + seed awal. Rate
+  limit existing tetap. Aplikasi: batas login 45 detik
+  + penenang; gelombang SVG login looping mulus tanpa
+  pergantian warna mendadak; sesudah login logo
+  bouncing membesar lalu mengecil menuju logo kepala
+  Beranda + kedipan sekali, ketuk melewati,
+  reduced-motion langsung masuk.
 - **API mobile ringan (v3.67, Fayhsa 24 Des 2026
   23:08-23:11 WIB menu Klien berat, Tailscale mati tetap
   gagal)**: daftar klien mobile berpaginasi limit/offset
