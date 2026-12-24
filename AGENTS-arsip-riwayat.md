@@ -11708,3 +11708,39 @@ existing. Landing tetap khusus pelayanan publik
 tanpa Monalisa, tanpa Siap Kerja; /login Host publik
 tetap diarahkan ke alamat petugas (v3.56).
 Test tools/test-v357.mjs. APP_VERSION v3.57.
+
+## Definisi v3.58 — Pola interaktif 21st.dev landing ELBAR, responsive wajib
+
+Arahan Fayhsa 24 Des 2026 15:55-15:56 WIB: cari di
+21st.dev yang cocok buat landing page ELBAR,
+interaktif dan stylish professional, "Pastinya mesti
+responsive ya". Pola yang disampaikan ke Fayhsa
+diterapkan; komponen aslinya React/Tailwind tidak
+dipasang apa adanya — dibangun ulang ringan vanilla
+di public/landing.html, tanpa React/Tailwind/CDN/
+dependensi baru. Palet logo Elang Barat v3.57 tetap,
+isi/CMS/API/saklar statistik/pantau segera hadir/
+menu Login Petugas/bersih Monalisa-Siap Kerja tidak
+berubah perilaku; /login Host publik tetap diarahkan
+v3.56.
+
+Enam pola: (1) hero gradasi mengikuti kursor +
+partikel melayang halus, motif sinar logo + peta
+GeoJSON gradasi melebar tanpa kotak tetap; (2) kartu
+spotlight mengikuti kursor untuk layanan dan berita
+& kegiatan; (3) bento grid enam layanan petak tidak
+seragam; (4) angka statistik menghitung naik saat
+terlihat (pengunjung + agregat saklar); (5) marquee
+berjalan nilai PASTI BISA + delapan kecamatan;
+(6) footer wordmark ELBAR besar gradasi.
+
+Responsive wajib: HP kecil, HP besar, tablet, dan
+desktop tidak overflow mendatar; menu HP ringkas;
+bento runtuh rapi dua lalu satu kolom; marquee tidak
+memotong teks penting; partikel/spotlight mati atau
+sangat ringan di sentuh (hanya penunjuk halus
+ber-hover); tipografi cair; sasaran ketuk cukup
+besar. Gelap/terang terbaca, prefers-reduced-motion
+dihormati (marquee/partikel/angka berhenti), cepat
+di HP jaringan pas-pasan.
+Test tools/test-v358.mjs. APP_VERSION v3.58.
