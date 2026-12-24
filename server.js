@@ -105,6 +105,11 @@ const landingV348 = require('./lib/landing-v348');
 // v3.49 — root elbar.my.id jadi landing + seed awal CMS
 // dari siapkerjabapas.id (host publik + data seed murni).
 const landingV349 = require('./lib/landing-v349');
+// v3.50 — peta landing data API (agregat Aktif Bimbingan
+// per kecamatan mengikuti saklar statistik Admin TU) +
+// foto pejabat seed dari file landing kiriman Fayhsa
+// (berkas biner dipasang terpisah di PC, tidak ikut push).
+const landingV350 = require('./lib/landing-v350');
 // v2.25 — nomor HP paste WhatsApp dll disimpan kanonis
 // 62xxxxxxxxxx (satu helper normalisasiNoTelp lib/fonnte.js,
 // cermin persis di public/app.js). Nomor yang tidak valid
@@ -10185,6 +10190,10 @@ function pastikanTabelLandingV348() {
   // saja saat tabel siap (termasuk server start di bawah).
   try { seedAwalLandingV349(); }
   catch (e) { console.log('Seed landing v3.49 dilewati:', e.message); }
+  // v3.50 — foto pejabat seed dihubungkan bila berkasnya
+  // sudah dipasang terpisah di data/landing-foto/seed-v350/.
+  try { seedFotoPejabatLandingV350(); }
+  catch (e) { console.log('Seed foto pejabat v3.50 dilewati:', e.message); }
 }
 // v3.49 — seed awal CMS landing dari siapkerjabapas.id
 // (dikunci Fayhsa 24 Des 2026: pejabat nama+jabatan saja
@@ -10236,6 +10245,59 @@ function seedAwalLandingV349() {
   db.prepare(`INSERT INTO pengaturan (kunci, nilai, diubah_pada)
     VALUES ('landing_seed_v349', '1', datetime('now','localtime'))
     ON CONFLICT(kunci) DO NOTHING`).run();
+}
+// v3.50 — seed foto pejabat sekali + idempoten per
+// pejabat (Fayhsa 24 Des 2026: "Foto pejabat semua
+// ditampilkan", sumber file landing kirimannya). Berkas
+// foto biner tidak ikut push teks: dipasang terpisah ke
+// data/landing-foto/seed-v350/ di PC (pola aset biner
+// existing), lalu seed ini menghubungkannya ke baris
+// pejabat seed bernama persis yang belum berfoto.
+// Penanda per pejabat (pengaturan landing_foto_v350_*)
+// hanya terpasang sesudah foto terhubung ATAU pejabatnya
+// sudah berfoto unggahan Admin TU — jadi berkas yang
+// belum dipasang tidak mengunci seed (pasang berkas +
+// restart = terhubung), dan foto yang diganti/dihapus
+// Admin TU sesudahnya tidak pernah ditimpa/dihidupkan
+// lagi oleh seed. Pejabat tanpa berkas sumber (tiga
+// Kepala Urusan) tampil inisial sampai Admin TU
+// mengunggah fotonya lewat CMS.
+function seedFotoPejabatLandingV350() {
+  const folderSeed = path.join(folderFotoLandingV348(), 'seed-v350');
+  const mimeDariExt = { jpg: 'image/jpeg', png: 'image/png',
+    webp: 'image/webp' };
+  for (const f of landingV350.FOTO_PEJABAT_SEED_V350) {
+    const kunci = 'landing_foto_v350_'
+      + f.berkas.replace(/\.[a-z]+$/, '');
+    const penanda = db.prepare(
+      'SELECT nilai FROM pengaturan WHERE kunci = ?').get(kunci);
+    if (penanda) continue;
+    const pejabat = db.prepare(
+      'SELECT id, foto_ext FROM landing_pejabat WHERE nama = ?')
+      .get(f.nama);
+    if (!pejabat) continue;
+    const tandai = () => db.prepare(`INSERT INTO pengaturan
+      (kunci, nilai, diubah_pada)
+      VALUES (?, '1', datetime('now','localtime'))
+      ON CONFLICT(kunci) DO NOTHING`).run(kunci);
+    if (pejabat.foto_ext) { tandai(); continue; }
+    const ext = f.berkas.split('.').pop();
+    if (!mimeDariExt[ext]) continue;
+    const sumber = path.join(folderSeed, f.berkas);
+    if (!fs.existsSync(sumber)) continue;
+    const isi = fs.readFileSync(sumber);
+    if (isi.length > 5 * 1024 * 1024
+      || !gambarBufferSahV293({ buffer: isi, mimetype: mimeDariExt[ext] })) {
+      continue;
+    }
+    const tujuan = berkasFotoLandingV348('pejabat', pejabat.id, ext);
+    if (!tujuan) continue;
+    fs.writeFileSync(tujuan, isi);
+    db.prepare(`UPDATE landing_pejabat
+      SET foto_ext = ?, diubah_pada = datetime('now','localtime')
+      WHERE id = ?`).run(ext, pejabat.id);
+    tandai();
+  }
 }
 function folderFotoLandingV348() {
   const f = path.join(__dirname, 'data', 'landing-foto');
@@ -10652,6 +10714,28 @@ app.put('/api/admin-landing/pengaturan', requireAuth, (req, res) => {
 // pengunjung agregat. Statistik agregat klien hanya bila
 // Admin TU menyalakannya (bawaan mati, definisi belum
 // disamakan laporan resmi) dan itu pun angka total saja.
+// v3.50 — peta publik landing dari data yang sama dengan
+// peta sebaran internal (partisi scope global, flag aktif
+// = Aktif Bimbingan turunan), HANYA agregat per kecamatan
+// tanpa nama/alamat/nomor klien. Mengikuti saklar
+// statistik agregat Admin TU v3.48: mati = wilayah tanpa
+// angka dan hitungan tidak dilakukan sama sekali.
+function petaPublikLandingV350(statistikTampil) {
+  let daftar = [];
+  try {
+    daftar = db.prepare('SELECT id, nama FROM kecamatan ORDER BY id').all();
+  } catch (e) { daftar = []; }
+  if (!daftar.length) {
+    daftar = (INSTANSI.kecamatan || [])
+      .map((k, i) => ({ id: i + 1, nama: k.nama }));
+  }
+  if (!statistikTampil) {
+    return landingV350.agregatPetaPublikV350(daftar, [], false);
+  }
+  const scopeGlobal = { where: 'k.arsip_pada IS NULL', params: [] };
+  return landingV350.agregatPetaPublikV350(
+    daftar, barisPartisiKlien(scopeGlobal), true);
+}
 app.get('/api/publik/landing', (req, res) => {
   res.set('Cache-Control', 'public, max-age=60');
   const p = pengaturanLandingV348();
@@ -10696,6 +10780,7 @@ app.get('/api/publik/landing', (req, res) => {
       .map(b => ({ judul: b.judul, media: b.media,
         tanggal: b.tanggal, tautan: b.tautan })),
     statistik,
+    peta: petaPublikLandingV350(p.statistik_tampil),
     kunjungan: kunjunganLandingV348(),
     pantau_litmas: {
       tersedia: false,
