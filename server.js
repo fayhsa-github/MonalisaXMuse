@@ -55,6 +55,8 @@ const pdfLaporanKlienV298 = require('./lib/pdf-laporan-klien-v298');
 // v2.79 — verifikasi 2 langkah (TOTP) lokal, pilihan di Profil
 // Saya; rahasia/kode tidak pernah ke layanan luar.
 const totpV279 = require('./lib/totp-v279');
+// v3.63 — fondasi Monalisa Mobile tahap 1 (token sesi per perangkat).
+const mobileV363 = require('./lib/mobile-v363');
 // v2.93 — penghilang background foto klien otomatis bergradasi
 // Monalisa, lokal penuh di server (model MODNet offline di
 // folder model/, foto tidak pernah ke layanan luar). Model/
@@ -490,6 +492,7 @@ app.use((req, res, next) => {
     || !String(req.path || '').startsWith('/api/')
     || req.path === '/api/login' || req.path === '/api/logout'
     || req.path === '/api/login/2fa' || req.path === '/api/login/2fa/batal'
+    || req.path.startsWith('/api/mobile/v1/') // v3.63 mobile diaudit eksplisit tanpa token
     || req.path === '/api/registrasi/baca-dokumen-usulan' // v3.03 bacaan surat tidak masuk audit (nilai klien)
     || /^\/api\/users\/\d+\/reset-2fa$/.test(req.path || '')) return next(); // v2.79 langkah kode + v3.01 reset 2FA diaudit eksplisit di handler (tidak dobel)
   let badanRespons = null;
@@ -9112,6 +9115,271 @@ app.post('/api/logout', (req, res) => {
   else res.json({ ok: true });
 });
 app.get('/api/me', requireAuth, (req, res) => res.json({ user: pub(req.user), mode_simulasi: MODE_SIMULASI ? 1 : 0, mode_simulasi_label: MODE_SIMULASI ? LABEL_MODE_SIMULASI : null }));
+
+// ---------- v3.63 — API Monalisa Mobile tahap 1 (PK dulu) ----------
+// Fayhsa 24 Des 2026 20:36 WIB "Oke mulain aja": React Native +
+// Expo, iOS+Android, tanpa Play Store dulu, pengguna PK dulu,
+// keamanan alternatif nomor 1 — login Monalisa sendiri diperkuat
+// (token akses 15 menit + refresh berputar 30 hari tersimpan hash
+// per perangkat, verifikasi 2 langkah existing dihormati, sesi
+// bisa dicabut per perangkat), TANPA Cloudflare Access dan tanpa
+// Tailscale di HP. Mobile klien ke server+database yang sama,
+// bukan database kedua; penyaring caseload/status turunan persis
+// web (tugas pk_id sendiri + tampilanTugasV183), peran non-PK
+// ditolak jujur tahap ini. Audit eksplisit tanpa token/kode/isi.
+function migrateV363() {
+  db.exec(`CREATE TABLE IF NOT EXISTS mobile_sesi (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    perangkat_nama TEXT NOT NULL DEFAULT 'Perangkat mobile',
+    platform TEXT NOT NULL DEFAULT '',
+    akses_hash TEXT NOT NULL,
+    akses_sampai INTEGER NOT NULL,
+    refresh_hash TEXT NOT NULL UNIQUE,
+    refresh_sampai INTEGER NOT NULL,
+    dibuat_pada INTEGER NOT NULL,
+    terakhir_aktif INTEGER NOT NULL,
+    dicabut_pada INTEGER
+  );
+  CREATE INDEX IF NOT EXISTS idx_mobile_sesi_akses ON mobile_sesi(akses_hash);
+  CREATE TABLE IF NOT EXISTS mobile_pending_2fa (
+    token_hash TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    perangkat_nama TEXT NOT NULL DEFAULT 'Perangkat mobile',
+    platform TEXT NOT NULL DEFAULT '',
+    sampai INTEGER NOT NULL
+  )`);
+}
+try { migrateV363(); } catch (e) { console.log('Migrasi v3.63 dilewati:', e.message); }
+const mobileLoginGagalV363 = new Map();
+function mobileRateLimitV363(req, identitas) {
+  const kunci = String(req.ip || '') + '|' + String(identitas || '').toLowerCase();
+  const sekarang = Date.now();
+  const daftar = (mobileLoginGagalV363.get(kunci) || [])
+    .filter(t => sekarang - t < mobileV363.LOGIN_JENDELA_MS_V363);
+  mobileLoginGagalV363.set(kunci, daftar);
+  return { kunci, terkunci: daftar.length >= mobileV363.LOGIN_GAGAL_MAKS_V363 };
+}
+function mobileCatatGagalV363(kunci) {
+  const daftar = mobileLoginGagalV363.get(kunci) || [];
+  daftar.push(Date.now());
+  mobileLoginGagalV363.set(kunci, daftar);
+}
+function profilMobileV363(u) {
+  const p = pub(u);
+  return { id: p.id, nama: p.nama, username: p.username,
+    peran: p.peran, peran_label: p.peran_label,
+    jabatan: p.jabatan, jabatan_fungsional_label: p.jabatan_fungsional_label,
+    jenis_kelamin: p.jenis_kelamin };
+}
+function buatSesiMobileV363(u, perangkatNama, platform) {
+  const sekarang = Date.now();
+  const akses = mobileV363.buatTokenV363();
+  const refresh = mobileV363.buatTokenV363();
+  const info = db.prepare(`INSERT INTO mobile_sesi
+    (user_id, perangkat_nama, platform, akses_hash, akses_sampai,
+     refresh_hash, refresh_sampai, dibuat_pada, terakhir_aktif)
+    VALUES (?,?,?,?,?,?,?,?,?)`).run(u.id,
+    mobileV363.bersihTeksV363(perangkatNama, 80) || 'Perangkat mobile',
+    mobileV363.bersihTeksV363(platform, 30),
+    mobileV363.hashTokenV363(akses), sekarang + mobileV363.AKSES_MS_V363,
+    mobileV363.hashTokenV363(refresh), sekarang + mobileV363.REFRESH_MS_V363,
+    sekarang, sekarang);
+  return { sesi_id: Number(info.lastInsertRowid), akses_token: akses,
+    refresh_token: refresh, akses_berlaku_detik: mobileV363.AKSES_MS_V363 / 1000,
+    user: profilMobileV363(u) };
+}
+function tolakMobileNonPkV363(u, res) {
+  if (u.peran === 'PK') return false;
+  res.status(403).json({ error: 'Monalisa Mobile tahap ini khusus Pembimbing Kemasyarakatan (PK) — peran lain tetap memakai Monalisa web.' });
+  return true;
+}
+app.post('/api/mobile/v1/login', (req, res) => {
+  const b = req.body || {};
+  const identitas = mobileV363.bersihTeksV363(b.username || b.nip, 80);
+  const batas = mobileRateLimitV363(req, identitas);
+  if (batas.terkunci) {
+    return res.status(429).json({ error: 'Terlalu banyak percobaan masuk — coba lagi dalam beberapa menit.' });
+  }
+  let u = identitas ? db.prepare('SELECT * FROM users WHERE nip=?').get(identitas) : null;
+  if (!u && identitas) u = db.prepare('SELECT * FROM users WHERE username=?').get(identitas);
+  if (!u || !u.aktif || !bcrypt.compareSync(b.password || '', u.password_hash)) {
+    mobileCatatGagalV363(batas.kunci);
+    catatAuditV187({ user: u || null, aksi: 'Login Gagal', modul: 'Mobile',
+      entitasId: u ? u.id : null, entitasLabel: u ? u.nama : null,
+      detail: 'Login mobile gagal — kredensial salah atau akun nonaktif',
+      req, statusHttp: 401 });
+    return res.status(401).json({ error: 'Username/NIP atau password salah, atau akun nonaktif' });
+  }
+  mobileLoginGagalV363.delete(batas.kunci);
+  if (tolakMobileNonPkV363(u, res)) return;
+  if (u.must_change_password) {
+    return res.status(403).json({ error: 'Anda wajib mengganti password terlebih dahulu lewat Monalisa web sebelum memakai aplikasi mobile.', must_change_password: true });
+  }
+  if (duaFaAktifV279(u.id)) {
+    const token = mobileV363.buatTokenV363();
+    db.prepare('DELETE FROM mobile_pending_2fa WHERE sampai<?').run(Date.now());
+    db.prepare(`INSERT INTO mobile_pending_2fa
+      (token_hash, user_id, perangkat_nama, platform, sampai) VALUES (?,?,?,?,?)`)
+      .run(mobileV363.hashTokenV363(token), u.id,
+        mobileV363.bersihTeksV363(b.perangkat_nama, 80) || 'Perangkat mobile',
+        mobileV363.bersihTeksV363(b.platform, 30),
+        Date.now() + mobileV363.PENDING_2FA_MS_V363);
+    return res.json({ ok: true, perlu_2fa: true, token_2fa: token,
+      berlaku_detik: mobileV363.PENDING_2FA_MS_V363 / 1000 });
+  }
+  const sesi = buatSesiMobileV363(u, b.perangkat_nama, b.platform);
+  catatAuditV187({ user: u, aksi: 'Login', modul: 'Mobile',
+    entitasId: u.id, entitasLabel: u.nama,
+    detail: 'Login mobile (token tidak dicatat)', req, statusHttp: 200 });
+  res.json({ ok: true, ...sesi });
+});
+app.post('/api/mobile/v1/login/2fa', (req, res) => {
+  const b = req.body || {};
+  const hash = mobileV363.hashTokenV363(b.token_2fa);
+  const pending = db.prepare('SELECT * FROM mobile_pending_2fa WHERE token_hash=?').get(hash);
+  if (!pending || Date.now() > pending.sampai) {
+    if (pending) db.prepare('DELETE FROM mobile_pending_2fa WHERE token_hash=?').run(hash);
+    return res.status(401).json({ error: 'Sesi login berakhir — silakan masuk lagi dengan Username/NIP dan password.', sesi_2fa_habis: true });
+  }
+  const u = db.prepare('SELECT * FROM users WHERE id=? AND aktif=1').get(pending.user_id);
+  const r = u ? duaFaBarisV279(u.id) : null;
+  if (!u || !r || !r.aktif) {
+    db.prepare('DELETE FROM mobile_pending_2fa WHERE token_hash=?').run(hash);
+    return res.status(401).json({ error: 'Sesi login berakhir — silakan masuk lagi dengan Username/NIP dan password.', sesi_2fa_habis: true });
+  }
+  if (tolakMobileNonPkV363(u, res)) return;
+  const hasil = duaFaPeriksaKodeV279(r, b.kode);
+  if (!hasil.ok) {
+    catatAuditV187({ user: u, aksi: 'Login Gagal', modul: 'Mobile',
+      entitasId: u.id, entitasLabel: u.nama,
+      detail: 'Kode verifikasi 2 langkah mobile salah atau terkunci (kode tidak dicatat)',
+      req, statusHttp: 401 });
+    return res.status(401).json({ error: hasil.error, terkunci: !!hasil.terkunci });
+  }
+  db.prepare('DELETE FROM mobile_pending_2fa WHERE token_hash=?').run(hash);
+  const sesi = buatSesiMobileV363(u, pending.perangkat_nama, pending.platform);
+  catatAuditV187({ user: u, aksi: 'Login', modul: 'Mobile',
+    entitasId: u.id, entitasLabel: u.nama,
+    detail: 'Login mobile dengan verifikasi 2 langkah (token/kode tidak dicatat)',
+    req, statusHttp: 200 });
+  res.json({ ok: true, ...sesi,
+    ...(hasil.cara === 'cadangan' ? { sisa_kode_cadangan: hasil.sisa_cadangan } : {}) });
+});
+function requireMobilePkV363(req, res, next) {
+  const cocok = /^Bearer\s+(.+)$/i.exec(req.get('authorization') || '');
+  if (!cocok) return res.status(401).json({ error: 'Belum login', sesi_habis: true });
+  const sesi = db.prepare('SELECT * FROM mobile_sesi WHERE akses_hash=?')
+    .get(mobileV363.hashTokenV363(cocok[1].trim()));
+  if (!sesi || sesi.dicabut_pada || Date.now() > sesi.akses_sampai) {
+    return res.status(401).json({ error: 'Sesi berakhir — silakan masuk lagi', sesi_habis: true });
+  }
+  const u = db.prepare('SELECT * FROM users WHERE id=? AND aktif=1').get(sesi.user_id);
+  if (!u) return res.status(401).json({ error: 'Sesi tidak valid', sesi_habis: true });
+  if (tolakMobileNonPkV363(u, res)) return;
+  if (u.must_change_password) {
+    return res.status(403).json({ error: 'Anda wajib mengganti password terlebih dahulu lewat Monalisa web.', must_change_password: true });
+  }
+  db.prepare('UPDATE mobile_sesi SET terakhir_aktif=? WHERE id=?').run(Date.now(), sesi.id);
+  req.user = u;
+  req.mobileSesi = sesi;
+  next();
+}
+app.post('/api/mobile/v1/refresh', (req, res) => {
+  const b = req.body || {};
+  const sesi = db.prepare('SELECT * FROM mobile_sesi WHERE refresh_hash=?')
+    .get(mobileV363.hashTokenV363(b.refresh_token));
+  if (!sesi || sesi.dicabut_pada || Date.now() > sesi.refresh_sampai) {
+    return res.status(401).json({ error: 'Sesi berakhir — silakan masuk lagi', sesi_habis: true });
+  }
+  const u = db.prepare('SELECT * FROM users WHERE id=? AND aktif=1').get(sesi.user_id);
+  if (!u) return res.status(401).json({ error: 'Sesi tidak valid', sesi_habis: true });
+  if (tolakMobileNonPkV363(u, res)) return;
+  // Refresh berputar: token lama langsung mati, pasangan baru terbit.
+  const sekarang = Date.now();
+  const akses = mobileV363.buatTokenV363();
+  const refresh = mobileV363.buatTokenV363();
+  db.prepare(`UPDATE mobile_sesi SET akses_hash=?, akses_sampai=?,
+    refresh_hash=?, refresh_sampai=?, terakhir_aktif=? WHERE id=?`).run(
+    mobileV363.hashTokenV363(akses), sekarang + mobileV363.AKSES_MS_V363,
+    mobileV363.hashTokenV363(refresh), sekarang + mobileV363.REFRESH_MS_V363,
+    sekarang, sesi.id);
+  res.json({ ok: true, sesi_id: sesi.id, akses_token: akses,
+    refresh_token: refresh, akses_berlaku_detik: mobileV363.AKSES_MS_V363 / 1000,
+    user: profilMobileV363(u) });
+});
+app.post('/api/mobile/v1/logout', requireMobilePkV363, (req, res) => {
+  db.prepare('UPDATE mobile_sesi SET dicabut_pada=? WHERE id=?')
+    .run(Date.now(), req.mobileSesi.id);
+  catatAuditV187({ user: req.user, aksi: 'Logout', modul: 'Mobile',
+    entitasId: req.user.id, entitasLabel: req.user.nama,
+    detail: 'Logout mobile, sesi perangkat dicabut (token tidak dicatat)',
+    req, statusHttp: 200 });
+  res.json({ ok: true });
+});
+app.get('/api/mobile/v1/profil', requireMobilePkV363, (req, res) => {
+  res.json({ ok: true, user: profilMobileV363(req.user),
+    perangkat: { nama: req.mobileSesi.perangkat_nama,
+      platform: req.mobileSesi.platform || null } });
+});
+function tugasMobilePkV363(user) {
+  // Persis penyaring Tugas Saya web untuk PK biasa: hanya tugas
+  // pk_id sendiri, klien/Litmas/kedudukan terarsip tidak tampil,
+  // status turunan tampilanTugasV183 yang sama.
+  const rows = db.prepare(`SELECT t.id, t.jenis_tugas, t.deskripsi,
+      t.status, t.deadline, t.klien_id, t.litmas_id, t.kedudukan_id,
+      t.registrasi_id, k.nama AS klien_nama, k.kategori AS klien_kategori,
+      k.no_registrasi AS klien_no_registrasi,
+      k.no_register_lama AS klien_no_register_lama
+    FROM tugas_pk t JOIN klien k ON k.id=t.klien_id
+    WHERE t.pk_id=? AND k.arsip_pada IS NULL
+      AND (t.litmas_id IS NULL OR NOT EXISTS (SELECT 1 FROM litmas la
+        WHERE la.id=CAST(t.litmas_id AS INTEGER) AND la.arsip_pada IS NOT NULL))
+      AND (t.kedudukan_id IS NULL OR NOT EXISTS (SELECT 1 FROM kedudukan_hukum kha
+        WHERE kha.id=CAST(t.kedudukan_id AS INTEGER) AND kha.arsip_pada IS NOT NULL))
+    ORDER BY CASE t.status WHEN 'BARU' THEN 0 WHEN 'DIPROSES' THEN 1 ELSE 2 END,
+      (t.deadline IS NULL), t.deadline ASC, t.id DESC`).all(user.id);
+  return rows.map(t => {
+    const tampilan = tampilanTugasV183(t);
+    const lit = tampilan.litmas;
+    return { id: t.id, jenis_tugas: t.jenis_tugas,
+      deskripsi: t.deskripsi || null,
+      status: tampilan.status_turunan,
+      status_label: tampilan.progres_litmas_label || tampilan.status_turunan,
+      deadline: t.deadline || (lit ? lit.deadline : null) || null,
+      klien: { id: t.klien_id, nama: t.klien_nama,
+        kategori: t.klien_kategori || null,
+        no_registrasi: t.klien_no_registrasi || t.klien_no_register_lama || null },
+      litmas: lit ? { id: lit.id, jenis: lit.jenis_litmas || null,
+        no_tampil: nomorLitmasTampil(lit),
+        status: statusLitmasTurunanV177(lit) } : null };
+  });
+}
+app.get('/api/mobile/v1/tugas', requireMobilePkV363, (req, res) => {
+  const tugas = tugasMobilePkV363(req.user);
+  res.json({ ok: true, total: tugas.length, tugas });
+});
+app.get('/api/mobile/v1/ringkasan', requireMobilePkV363, (req, res) => {
+  const tugas = tugasMobilePkV363(req.user);
+  const berjalan = tugas.filter(t => t.status !== 'SELESAI');
+  const hariIni = new Date(); hariIni.setHours(0, 0, 0, 0);
+  const batas7 = new Date(hariIni); batas7.setDate(batas7.getDate() + 7);
+  const tgl = (t) => t.deadline ? new Date(String(t.deadline).slice(0, 10) + 'T00:00:00') : null;
+  const lewat = berjalan.filter(t => tgl(t) && tgl(t) < hariIni);
+  const tujuhHari = berjalan.filter(t => tgl(t) && tgl(t) >= hariIni && tgl(t) < batas7);
+  const terdekat = berjalan.filter(t => tgl(t))
+    .sort((a, b) => tgl(a) - tgl(b)).slice(0, 5);
+  res.json({ ok: true, ringkasan: {
+    tugas_berjalan: berjalan.length,
+    tugas_baru: berjalan.filter(t => t.status === 'BARU').length,
+    tugas_diproses: berjalan.filter(t => t.status === 'DIPROSES').length,
+    deadline_lewat: lewat.length,
+    deadline_7_hari: tujuhHari.length,
+    deadline_terdekat: terdekat.map(t => ({ id: t.id,
+      jenis_tugas: t.jenis_tugas, deadline: t.deadline,
+      klien_nama: t.klien.nama, status_label: t.status_label })),
+  } });
+});
 app.post('/api/change-password', requireAuth, (req, res) => {
   const { lama, baru } = req.body || {};
   if (!baru || baru.length < 6) return res.status(400).json({ error: 'Password baru minimal 6 karakter' });
