@@ -20,7 +20,11 @@
    pilihan Fayhsa (24 Des 2026 11:14 WIB).
    v3.54 — logo ELBAR menu + hero berbingkai gradasi
    navy-emas (Fayhsa 24 Des 2026 11:28 WIB), logo
-   aslinya utuh tidak diubah/digambar ulang. */
+   aslinya utuh tidak diubah/digambar ulang.
+   v3.55 — foto kegiatan Bimker dengan gradasi di
+   kotaknya (Fayhsa 24 Des 2026 11:34 WIB): kartu
+   berita & kegiatan bertepi gradasi navy-emas, foto
+   berlapisan gradasi transparan, carousel konsisten. */
 @font-face{font-family:'Plus Jakarta Sans';src:url('fonts/PlusJakartaSans-latin-wght.woff2') format('woff2-variations');font-weight:200 800;font-display:swap}
 :root{
   --navy:#16305c;--navy-deep:#0f2347;--navy-soft:#24457c;
@@ -178,7 +182,10 @@ html[data-tema="gelap"] .kartu-layanan .ikon{color:var(--emas-cerah)}
   border-radius:999px;padding:6px 16px;display:inline-block;font-size:.85rem}
 .pantau h3{margin:10px 0 6px;font-size:1.35rem}
 .pantau p{margin:0;color:#d7e6f9;max-width:44em}
-/* Berita */
+/* Berita — v3.55 gradasi di kotaknya: tepi kartu
+   gradasi navy-emas, foto berlapisan gradasi
+   transparan di bawahnya (pola preview slide v3.24),
+   kartu tanpa foto tetap bergradasi. */
 .saringan{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
 .saringan button{border:1px solid var(--line);background:var(--surface);color:var(--ink);
   border-radius:999px;padding:8px 16px;cursor:pointer;font:inherit;font-weight:700;font-size:.88rem}
@@ -186,11 +193,24 @@ html[data-tema="gelap"] .kartu-layanan .ikon{color:var(--emas-cerah)}
 .grid-berita{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
 @media(max-width:900px){.grid-berita{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:560px){.grid-berita{grid-template-columns:1fr}}
-.kartu-berita{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+.kartu-berita{border:1.5px solid transparent;border-radius:var(--radius);
+  background:linear-gradient(var(--surface),var(--surface)) padding-box,
+    linear-gradient(150deg,var(--emas-cerah),var(--emas) 30%,var(--navy-soft) 70%,var(--navy)) border-box;
   overflow:hidden;box-shadow:var(--bayang);display:flex;flex-direction:column}
-.kartu-berita img{width:100%;height:170px;object-fit:cover;display:block}
+.kartu-berita .bingkai-foto{position:relative;flex:none}
+.kartu-berita .bingkai-foto img{width:100%;height:170px;object-fit:cover;display:block}
+.kartu-berita .gradasi-foto{position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(15,35,71,0) 42%,rgba(15,35,71,.52) 100%),
+    linear-gradient(120deg,rgba(201,162,39,.20),rgba(15,35,71,0) 55%)}
+.kartu-berita .bingkai-foto::after{content:'';position:absolute;left:0;right:0;bottom:0;height:4px;
+  background:linear-gradient(90deg,var(--emas),var(--emas-cerah),var(--navy-soft))}
+.kartu-berita .foto-kosong-gradasi{height:170px;flex:none;
+  background:linear-gradient(140deg,var(--navy-deep),var(--navy) 55%,var(--navy-soft)),
+    linear-gradient(120deg,rgba(201,162,39,.45),transparent 60%);
+  background-blend-mode:screen}
 .kartu-berita .isi-kartu{padding:18px;display:flex;flex-direction:column;gap:8px;flex:1}
-.tag{display:inline-block;background:var(--pastel);color:var(--navy);border-radius:999px;
+.tag{display:inline-block;background:linear-gradient(120deg,var(--pastel),var(--pastel-2));
+  color:var(--navy);border:1px solid rgba(201,162,39,.45);border-radius:999px;
   padding:2px 12px;font-size:.76rem;font-weight:800;align-self:flex-start}
 html[data-tema="gelap"] .tag{color:var(--emas-cerah)}
 .kartu-berita h3{margin:0;font-size:1.05rem;line-height:1.4}
@@ -200,12 +220,18 @@ html[data-tema="gelap"] .tag{color:var(--emas-cerah)}
   border-radius:var(--radius);padding:26px;text-align:center}
 /* Carousel */
 .carousel{position:relative;border-radius:22px;overflow:hidden;background:var(--navy-deep);
-  color:#fff;min-height:230px;box-shadow:var(--bayang)}
+  color:#fff;min-height:230px;box-shadow:var(--bayang);
+  border:1.5px solid rgba(231,198,90,.55)}
 .slide{position:absolute;inset:0;padding:34px;display:flex;flex-direction:column;justify-content:flex-end;
   gap:8px;opacity:0;pointer-events:none;transition:opacity .6s ease,transform .6s ease;transform:translateY(8px)}
 .slide.aktif{opacity:1;pointer-events:auto;transform:none;position:relative}
 .slide img.latar{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.45}
-.slide .gradasi{position:absolute;inset:0;background:linear-gradient(90deg,rgba(15,35,71,.92),rgba(15,35,71,.35))}
+.slide .gradasi{position:absolute;inset:0;
+  background:linear-gradient(90deg,rgba(15,35,71,.94),rgba(36,69,124,.38)),
+    linear-gradient(0deg,rgba(15,35,71,.72),rgba(15,35,71,0) 55%),
+    linear-gradient(120deg,rgba(201,162,39,.28),rgba(15,35,71,0) 50%)}
+.slide::after{content:'';position:absolute;left:0;right:0;bottom:0;height:4px;z-index:2;
+  background:linear-gradient(90deg,var(--emas),var(--emas-cerah),var(--navy-soft))}
 .slide>*{position:relative;z-index:1}
 .slide h3{margin:0;font-size:clamp(1.15rem,2.6vw,1.6rem);max-width:26em;line-height:1.35}
 .slide .meta{color:var(--emas-cerah);font-weight:700;font-size:.88rem}
@@ -847,9 +873,15 @@ footer b{color:#fff}
         daftar.forEach(function (b) {
           var kartu = el('article', 'kartu-berita');
           if (b.foto) {
+            var bingkai = el('div', 'bingkai-foto');
             var img = el('img');
-            img.src = b.foto; img.alt = ''; img.loading = 'lazy';
-            kartu.appendChild(img);
+            img.src = b.foto; img.alt = 'Foto ' + b.judul;
+            img.loading = 'lazy';
+            bingkai.appendChild(img);
+            bingkai.appendChild(el('div', 'gradasi-foto'));
+            kartu.appendChild(bingkai);
+          } else {
+            kartu.appendChild(el('div', 'foto-kosong-gradasi'));
           }
           var isi = el('div', 'isi-kartu');
           isi.appendChild(el('span', 'tag', b.kategori));

@@ -2171,6 +2171,28 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   berubah: peta gradasi tanpa kotak, tanpa catatan
   peta, menu Login Petugas, bersih Monalisa/Siap
   Kerja.
+- **Foto kegiatan Bimker landing bergradasi di kotaknya
+  (v3.55, Fayhsa 24 Des 2026 11:34 WIB mengutip enam
+  kartu Kegiatan Bimker seed: "ini pakein foto dengan
+  gradasi ya di kotaknya")**: enam berita Bimker seed
+  v3.49 berfoto dari file landing kiriman Fayhsa
+  (foto kegiatan sejenis — tata boga, barber, gedung
+  resmi untuk Satpam yang fotonya tidak ada di sumber
+  yang bisa dibaca; bukan foto persis acaranya, Admin
+  TU bisa mengganti lewat CMS), berkas biner dipasang
+  terpisah ke data/landing-foto/seed-v355/ kedua
+  instance PC, seed server menghubungkan per berita
+  sekali + idempoten (penanda per berita hanya sesudah
+  terhubung/sudah berfoto Admin TU; ubahan/hapusan
+  Admin TU tidak ditimpa/dihidupkan lagi). Kartu
+  Berita & Kegiatan landing bertepi gradasi navy-emas,
+  foto berlapisan gradasi transparan + garis emas di
+  bawahnya, kartu tanpa foto bergradasi, carousel
+  konsisten; teks terbaca gelap/terang, HP tidak
+  overflow, reduced-motion dihormati. Sisanya tidak
+  berubah: peta gradasi tanpa kotak, logo ELBAR
+  bergradasi, menu Login Petugas, bersih
+  Monalisa/Siap Kerja.
 - **Notifikasi + bunyi Mona (v3.41, Fayhsa 24 Des 2026
   02:47 WIB)**: jawaban Mona masuk = badge angka di
   launcher/minibar bila panel tertutup/minimize, balon
