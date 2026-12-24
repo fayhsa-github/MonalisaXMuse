@@ -12020,3 +12020,60 @@ tanpa dependensi/CDN baru. Landing bersih nama
 Monalisa dan Siap Kerja, menu Login Petugas
 tetap, /login Host publik tetap diarahkan v3.56.
 Test tools/test-v362.mjs. APP_VERSION v3.62.
+
+## Definisi v3.63
+
+Fondasi Monalisa Mobile tahap 1 (Fayhsa 24 Des 2026
+20:36 WIB: "Oke mulain aja"; rencana
+rencana-monalisa-mobile-react-native-expo.md).
+Keputusan Fayhsa: React Native + Expo, iOS dan
+Android, tidak ke Play Store dulu, pengguna PK
+dulu, simulasi Expo Go di HP Fayhsa, keamanan
+alternatif nomor 1 — login Monalisa sendiri
+diperkuat, tanpa Cloudflare Access, tanpa
+Tailscale di HP PK.
+
+Server: API /api/mobile/v1/ di Monalisa existing
+(lib/mobile-v363.js helper token murni, tanpa
+dependensi baru). Login Username/NIP + password
+bcrypt existing; akun berverifikasi 2 langkah
+masuk sesi setengah lewat token pending 5 menit
+tersimpan hash (mobile_pending_2fa), kode diperiksa
+duaFaPeriksaKodeV279 yang sama dengan web
+(termasuk kode cadangan + kunci 5 gagal).
+Sesudah tuntas terbit token akses 15 menit +
+refresh token 30 hari berputar (refresh lama
+langsung mati), server hanya menyimpan hash
+SHA-256 per perangkat di mobile_sesi (nama
+perangkat, platform, terakhir aktif, dicabut_pada);
+logout mencabut sesi perangkat itu. Rate limit
+login mobile 10 gagal per IP+identitas per
+15 menit. Audit eksplisit modul Mobile tanpa
+token/kode/password; middleware audit generik
+melewati jalur mobile supaya tidak dobel dan
+token tidak pernah tercatat.
+
+Endpoint baca PK: GET profil ringkas (tanpa
+NIP/kontak/alamat), GET tugas (Tugas Saya:
+penyaring pk_id sendiri, klien/Litmas/kedudukan
+terarsip tidak tampil, status turunan
+tampilanTugasV183 persis web, field ringkas tanpa
+hasil penggalian/penjamin/alamat), GET ringkasan
+(tugas berjalan/baru/diproses, deadline lewat,
+deadline 7 hari, 5 deadline terdekat). Peran
+non-PK ditolak 403 jujur tahap ini (termasuk
+Admin TU/Kepala), wajib ganti password tetap
+lewat web, Host publik elbar.my.id tetap 404
+untuk API mobile (penjaga v3.56).
+
+Aplikasi Expo pertama di project terpisah
+monalisa-mobile (di luar repo server): layar
+Login Username/NIP+password+kode 2 langkah bila
+diminta, alamat server bisa diatur (bawaan alamat
+aplikasi petugas), token di secure store, kunci
+biometrik membuka aplikasi sesudah login pertama,
+Beranda PK ringkasan beban/deadline, Tugas Saya
+daftar dari API, desain navy-emas terang jernih,
+teks Indonesia. Notifikasi push belum tahap ini
+(tidak jalan di Expo Go). Test
+tools/test-v363.mjs. APP_VERSION v3.63.
