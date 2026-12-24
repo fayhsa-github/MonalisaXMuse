@@ -12417,3 +12417,44 @@ penenang AI menggantikan kalimat kaku yang sama. Isi chat
 tidak disimpan; ai_log permukaan 'chatbot-mona-penenang'
 status BERHASIL/CADANGAN_* tanpa isi. Test
 tools/test-v369.mjs. APP_VERSION v3.69.
+
+## Definisi v3.70
+
+Mona natural (Fayhsa 25 Des 2026 02:14 WIB + screenshot:
+balasan sapaan Mona masih baku tidak natural, contoh
+"pknya siapa?" tidak perlu kalau PK yang login karena
+caseload-nya sendiri). Sapaan, sanjungan, batasan, dan
+pengalihan luar Monalisa dijawab AI lokal yang sama lewat
+jawabanObrolanNaturalV370 (antrean existing, prompt
+terkunci lib/obrolan-mona-v370.js, suhu 0,9 seed berganti,
+maks 160 token, batas 20 detik, tanpa coba ulang),
+aku-kamu sopan gaul akrab bervariasi, sapaan Bapak/Ibu/
+nama tercatat, contoh lanjutan sesuai peran (PK:
+deadline/wajib lapor/klien berakhir caseload sendiri;
+pejabat/Admin TU boleh "pknya siapa?"), tidak menyebut
+ingatan/perangkat/mekanisme internal. Pemeriksa
+periksaObrolanV370 menolak angka, nama karangan, tautan,
+mekanisme internal, janji/keputusan, contoh tidak sesuai
+peran, dan kepanjangan. Model sibuk/dingin/saklar mati/
+gagal/ditolak = cadangan kalimat bervariasi natural
+sesuai peran (cadanganObrolanV370; jawabanSapaanMonaV340
+menjadi cadangan sapaan). Sapuan template baku: isi
+panduan cara pakai tetap terkunci server persis, pembuka
+"Baik, Bapak/Ibu." diganti pembuka natural bervariasi;
+penolakan hukum tetap server berbahasa natural
+bervariasi + contoh sesuai peran; sapaan awal web
+(monaSapaanV319) dan mobile (SAPAAN_MONA) natural contoh
+sesuai peran. Emot hangat secukupnya + semangat buat petugas
+(Fayhsa 02:20-02:21 WIB): prompt+cacadangan obrolan/
+penenang ber-emot sopan akrab hangat gaul tidak genit
+(pemeriksa menolak emot genit/berlebihan), jawaban
+data/tabel rapi profesional emot+semangat hanya di
+pembuka/penutup, tidak di isi tabel/angka. Tabel Mona
+dua kolom (Fayhsa 02:17 WIB):
+header + sel kolom 1 rata kiri, kolom 2 rata kanan di
+web (kelas mona-tabel-dua) dan mobile (TabelMona);
+tabel >2 kolom tetap rata kiri + gulir samping terbaca
+HP. Aturan data/hak akses/anti-karangan Mona
+tidak berubah; isi chat tidak disimpan, ai_log permukaan
+'chatbot-mona' tanpa isi. Test tools/test-v370.mjs.
+APP_VERSION v3.70.
