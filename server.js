@@ -97,6 +97,10 @@ const chatbotMonaV319 = require('./lib/chatbot-mona-v319');
 // 01:40 WIB): prompt terkunci + pemeriksa anti-karangan +
 // cadangan bervariasi di lib ini.
 const penenangMonaV369 = require('./lib/penenang-mona-v369');
+// v3.70 — Mona natural (Fayhsa 25 Des 2026 02:14 WIB):
+// sapaan/obrolan ringan dari AI lokal, contoh sesuai peran,
+// cadangan bervariasi + pembuka panduan natural di lib ini.
+const obrolanMonaV370 = require('./lib/obrolan-mona-v370');
 // v3.20 — carousel berita positif pemasyarakatan di halaman
 // login (kutipan PASTI tetap slide pertama): server mengambil
 // RSS publik berkala + menyaring ketat + cache berkas; endpoint
@@ -27477,6 +27481,86 @@ async function prosesPenenangMonaV369(req, res) {
   }
 }
 app.post('/api/chatbot-mona/penenang', requireAuth, prosesPenenangMonaV369);
+
+// v3.70 — obrolan ringan Mona natural (Fayhsa 25 Des 2026
+// 02:14 WIB: sapaan baku tidak natural + contoh "pknya
+// siapa?" tidak perlu untuk PK). Sapaan/sanjungan/batasan/
+// pengalihan dijawab AI lokal yang sama (prompt terkunci
+// lib/obrolan-mona-v370.js, suhu bervariasi, batas pendek,
+// pemeriksa anti-karangan + anti mekanisme internal +
+// contoh sesuai peran). Model sibuk/dingin/saklar mati/
+// gagal/ditolak = cadangan kalimat bervariasi natural
+// sesuai peran. Isi chat tidak disimpan; ai_log permukaan
+// 'chatbot-mona' tanpa isi.
+let obrolanKeV370 = 0;
+async function jawabanObrolanNaturalV370(req, res, jenis, pesan,
+    riwayatMona, catatMona) {
+  const sapaan = chatbotMonaV319.sapaanMonaV335(req.user);
+  const peran = req.user && req.user.peran;
+  const adaRiwayat = Array.isArray(riwayatMona) && riwayatMona.length > 0;
+  const cadangan = () => obrolanMonaV370.cadanganObrolanV370(jenis, {
+    sapaan, peran, adaRiwayat, pesan, indeks: obrolanKeV370++ });
+  // v3.70 — pengalihan tetap nyambung konteks terakhir
+  // (nama klien/topik yang baru dibahas disebut server,
+  // bukan karangan model).
+  const konteksAkhir = chatbotMonaV319.konteksTerakhirMonaV345(riwayatMona);
+  const jembatanKonteks = (teks) => {
+    if (jenis !== 'luar-monalisa' || !konteksAkhir) return teks;
+    if (konteksAkhir.namaKlien
+        && !teks.includes(konteksAkhir.namaKlien)) {
+      return teks + ' Ngomong-ngomong, tadi kita lagi bahas '
+        + konteksAkhir.namaKlien + ' — kalau mau lanjut cek dia, '
+        + 'tinggal bilang aja ya.';
+    }
+    return teks;
+  };
+  const kirim = (jawaban, status, durasiMs) => {
+    catatMona(status, durasiMs || null);
+    if (res.writableEnded || res.destroyed) return;
+    return res.json({ ok: true, tersedia: true, lingkup: jenis,
+      jawaban: chatbotMonaV319.terapkanSapaanMonaV335(jawaban, req.user) });
+  };
+  const k = konfigurasiAiV310();
+  const statusModel = aiLokalV310.statusAiV310();
+  if (!k.saklarAktif || !statusModel.terpasang
+      || statusModel.keadaan !== 'siap' || statusModel.antrean > 0) {
+    if (k.saklarAktif && statusModel.terpasang) {
+      try { aiLokalV310.panaskanAiLokalV330(); } catch (e) { /* latar */ }
+    }
+    return kirim(jembatanKonteks(cadangan()), 'BERHASIL_SERVER', null);
+  }
+  const topikTerakhir = [...(riwayatMona || [])].reverse()
+    .find(x => x.dari === 'saya' && x.teks.trim() !== pesan);
+  const pengendaliBatal = new AbortController();
+  if (res && typeof res.on === 'function') {
+    res.on('close', () => { if (!res.writableEnded) pengendaliBatal.abort(); });
+  }
+  const mulai = Date.now();
+  try {
+    const hasil = await aiLokalV310.obrolanMonaAiV370(
+      obrolanMonaV370.bangunPesanObrolanV370({
+        jenis, pesan, sapaan, peran,
+        topikTerakhir: topikTerakhir ? topikTerakhir.teks : '',
+      }),
+      { batasMs: 20000, signal: pengendaliBatal.signal,
+        seed: Math.floor(Math.random() * 1000000000) });
+    const bersih = obrolanMonaV370.periksaObrolanV370(hasil.hasil,
+      { sapaan, peran });
+    if (!bersih) return kirim(jembatanKonteks(cadangan()),
+      'BERHASIL_SERVER', Date.now() - mulai);
+    return kirim(jembatanKonteks(bersih), 'BERHASIL',
+      hasil.durasi_ms || (Date.now() - mulai));
+  } catch (e) {
+    if (e && e.kode === 'dibatalkan') {
+      catatMona('DIBATALKAN', Date.now() - mulai);
+      return;
+    }
+    if (res.writableEnded || res.destroyed) return;
+    return kirim(jembatanKonteks(cadangan()), 'BERHASIL_SERVER',
+      Date.now() - mulai);
+  }
+}
+
 // v3.64 — handler Mona satu mesin untuk web + mobile: mobile
 // memanggil fungsi ini dengan req/res penampung lalu menormalkan
 // hasilnya; perilaku web tidak berubah.
@@ -27530,25 +27614,37 @@ async function prosesChatbotMonaV319(req, res) {
     kategori: konteksMonaV345 && konteksMonaV345.kategori,
     mintaPk: !!(konteksMonaV345 && konteksMonaV345.mintaPk),
   };
+  // v3.70 — emot + semangat seperlunya (Fayhsa 02:20-02:21
+  // WIB): jawaban data/tabel tetap rapi profesional, emot
+  // hangat hanya di pembuka/penutup, tidak di isi tabel/
+  // angka; penutup diberi semangat buat petugas bergilir.
+  const emotPenutupV370 = (teks) => {
+    const t = String(teks || '');
+    if (!t || /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(t)) return t;
+    const semangat = ['Semangat ya! 💪', 'Semangat terus ya! ✨',
+      'Tetap semangat ya! 😊', 'Semangat, kamu bisa! 🌿'];
+    return t.replace(/\s+$/, '') + ' '
+      + semangat[Math.abs(obrolanKeV370++) % semangat.length];
+  };
   const kirimFakta = (hasilFakta, jawabanTeks, ekstra = {}) => res.json({
-    ok: true, tersedia: true, lingkup, jawaban: jawabanTeks,
+    ok: true, tersedia: true, lingkup,
+    jawaban: emotPenutupV370(jawabanTeks),
     pengantar: hasilFakta.pengantar || jawabanTeks,
     tabel: hasilFakta.tabel || null,
-    penutup: hasilFakta.penutup || null,
+    penutup: hasilFakta.penutup ? emotPenutupV370(hasilFakta.penutup) : null,
     // v3.46 — jawaban penjamin beralamat/nomor HP tidak
     // disimpan riwayat browser perangkat.
     sensitif: hasilFakta.sensitif ? true : undefined, ...ekstra,
   });
   if (!lingkup) {
+    // v3.70 — penolakan hukum tetap server (aman), bahasanya
+    // natural bervariasi + contoh sesuai peran.
     catatMona('DILUAR_LINGKUP', null);
     return res.json({
       ok: true, tersedia: true, lingkup: null,
-      jawaban: 'Untuk yang itu saya tidak berani ikut menilai ya, Bapak/Ibu — '
-        + 'penilaian dan keputusan hukum tetap petugas dan pejabat berwenang. '
-        + 'Tapi kalau Bapak/Ibu mau, saya siap bantu cek datanya di Monalisa '
-        + '(tenggat Litmas, klien berjalan, wajib lapor, beban, pengakhiran, '
-        + 'PK klien tertentu) atau jelaskan cara pakai menunya. Sebut saja '
-        + 'nama klien atau menunya ya, Bapak/Ibu.',
+      jawaban: obrolanMonaV370.cadanganObrolanV370('hukum', {
+        sapaan: chatbotMonaV319.sapaanMonaV335(req.user),
+        peran: req.user && req.user.peran, indeks: obrolanKeV370++ }),
     });
   }
   // v3.30 — panduan cara pakai + klien spesifik dijawab server
@@ -27560,29 +27656,30 @@ async function prosesChatbotMonaV319(req, res) {
       jawaban: chatbotMonaV319.jawabanDataAmbiguMonaV335() });
   }
   if (lingkup === 'batasan') {
-    catatMona('BERHASIL_SERVER', null);
-    return res.json({ ok: true, tersedia: true, lingkup,
-      jawaban: chatbotMonaV319.jawabanBatasanMonaV335(pesan) });
+    return jawabanObrolanNaturalV370(req, res, 'batasan', pesan,
+      riwayatMona, catatMona);
   }
   if (lingkup === 'luar-monalisa') {
-    catatMona('BERHASIL_SERVER', null);
-    return res.json({ ok: true, tersedia: true, lingkup,
-      jawaban: chatbotMonaV319.jawabanLuarMonaV340(pesan, riwayatMona) });
+    return jawabanObrolanNaturalV370(req, res, 'luar-monalisa', pesan,
+      riwayatMona, catatMona);
   }
   if (lingkup === 'sapaan') {
-    catatMona('BERHASIL_SERVER', null);
-    return res.json({ ok: true, tersedia: true, lingkup,
-      jawaban: chatbotMonaV319.jawabanSapaanMonaV340(pesan, riwayatMona.length > 0) });
+    return jawabanObrolanNaturalV370(req, res, 'sapaan', pesan,
+      riwayatMona, catatMona);
   }
   if (lingkup === 'sanjungan') {
-    catatMona('BERHASIL_SERVER', null);
-    return res.json({ ok: true, tersedia: true, lingkup,
-      jawaban: chatbotMonaV319.jawabanSanjunganMonaV335(pesan) });
+    return jawabanObrolanNaturalV370(req, res, 'sanjungan', pesan,
+      riwayatMona, catatMona);
   }
   const jawabanPanduan = chatbotMonaV319.jawabanPanduanMonaV330(lingkup);
   if (jawabanPanduan) {
+    // v3.70 — isi panduan terkunci tetap persis, pembukanya
+    // natural bervariasi (bukan "Baik, Bapak/Ibu." terus).
     catatMona('BERHASIL_SERVER', null);
-    return res.json({ ok: true, tersedia: true, lingkup, jawaban: jawabanPanduan });
+    return res.json({ ok: true, tersedia: true, lingkup,
+      jawaban: obrolanMonaV370.terapkanPembukaPanduanV370(jawabanPanduan, {
+        sapaan: chatbotMonaV319.sapaanMonaV335(req.user),
+        indeks: obrolanKeV370++ }) });
   }
   if (lingkup === 'klien-spesifik') {
     let kandidat = [];
