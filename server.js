@@ -93,6 +93,10 @@ const aiGoogleV312 = require('./lib/ai-google-v312');
 // Fakta diambil server sesuai hak akses; lib ini hanya logika
 // bahasa (lingkup, prompt terkunci, validasi anti-karang).
 const chatbotMonaV319 = require('./lib/chatbot-mona-v319');
+// v3.69 — penenang Mona dari AI lokal (Fayhsa 25 Des 2026
+// 01:40 WIB): prompt terkunci + pemeriksa anti-karangan +
+// cadangan bervariasi di lib ini.
+const penenangMonaV369 = require('./lib/penenang-mona-v369');
 // v3.20 — carousel berita positif pemasyarakatan di halaman
 // login (kutipan PASTI tetap slide pertama): server mengambil
 // RSS publik berkala + menyaring ketat + cache berkas; endpoint
@@ -10791,6 +10795,16 @@ app.post('/api/mobile/v1/klien/:id/wajib-lapor', requireMobilePkV363,
         : { id: null, tanggal, catatan } });
   });
 const monaMobileRiwayatPanggilV364 = new Map();
+app.post('/api/mobile/v1/mona/penenang', requireMobilePkV363, async (req, res) => {
+  // v3.69 — penenang Mona mobile satu mesin dengan web:
+  // handler yang sama, riwayat dinormalkan kontrak mobile.
+  const b = req.body && typeof req.body === 'object' ? req.body : {};
+  const pertanyaan = typeof b.pertanyaan === 'string' ? b.pertanyaan.trim() : '';
+  const reqPenenang = { user: req.user, ip: req.ip,
+    body: { pesan: pertanyaan.slice(0, 500),
+      riwayat: mobileV364.riwayatMonaMobileV364(b.riwayat) } };
+  await prosesPenenangMonaV369(reqPenenang, res);
+});
 app.post('/api/mobile/v1/mona', requireMobilePkV363, async (req, res) => {
   const b = req.body && typeof req.body === 'object' ? req.body : {};
   const pertanyaan = typeof b.pertanyaan === 'string' ? b.pertanyaan.trim() : '';
@@ -27380,6 +27394,89 @@ app.post('/api/chatbot-mona/panaskan', requireAuth, (req, res) => {
   } catch (e) { /* latar */ }
   res.json({ ok: true });
 });
+
+// v3.69 — penenang Mona dari AI lokal (Fayhsa 25 Des 2026
+// 01:40 WIB "penenangnya dari ai lokal ya bukan jawaban
+// kaku"). Klien meminta penenang SEBELUM jawaban utama
+// supaya tidak antre di belakang jawaban itu sendiri;
+// hanya lingkup yang disusun model yang ditahan sebentar,
+// lingkup server-seketika langsung lewat (penenang null).
+// Antrean/pemeriksa existing, batas pendek 8 detik, model
+// sibuk/dingin/saklar mati/gagal/hasil ditolak pemeriksa =
+// cadangan kalimat bervariasi jujur. Isi chat tidak
+// disimpan; ai_log permukaan 'chatbot-mona-penenang'
+// tanpa isi.
+let penenangKeV369 = 0;
+const penenangRiwayatPanggilV369 = new Map();
+async function prosesPenenangMonaV369(req, res) {
+  const b = req.body && typeof req.body === 'object' ? req.body : {};
+  const pesan = typeof b.pesan === 'string' ? b.pesan.trim().slice(0, 500) : '';
+  const sapaan = chatbotMonaV319.sapaanMonaV335(req.user);
+  const cadangan = () => penenangMonaV369.cadanganPenenangV369(
+    sapaan, penenangKeV369++);
+  const catatPenenang = (status, durasiMs) => {
+    try {
+      db.prepare('INSERT INTO ai_log (user_id, permukaan, status, tanda_count, durasi_ms, penyedia, model) VALUES (?,?,?,?,?,?,?)')
+        .run(sid(req.user.id), 'chatbot-mona-penenang', status, 0,
+          durasiMs || null, 'lokal', null);
+    } catch (e) { /* catatan tidak menggagalkan penenang */ }
+  };
+  const kirimCadangan = (status) => {
+    catatPenenang(status, null);
+    return res.json({ ok: true, penenang: cadangan(), sumber: 'cadangan' });
+  };
+  if (!pesan) return res.json({ ok: true, penenang: null, lewati: true });
+  const riwayatMona = chatbotMonaV319.normalisasiRiwayatMonaV345(b.riwayat);
+  const lingkup = chatbotMonaV319.lingkupDenganKonteksMonaV335(pesan, riwayatMona);
+  if (!lingkup || !penenangMonaV369.LINGKUP_MODEL_V369.includes(lingkup)) {
+    return res.json({ ok: true, penenang: null, lewati: true });
+  }
+  const sekarang = Date.now();
+  const daftar = (penenangRiwayatPanggilV369.get(req.user.id) || [])
+    .filter(w => sekarang - w < 5 * 60 * 1000);
+  if (daftar.length >= 30) return kirimCadangan('CADANGAN_BATAS');
+  daftar.push(sekarang);
+  penenangRiwayatPanggilV369.set(req.user.id, daftar);
+  const k = konfigurasiAiV310();
+  const statusModel = aiLokalV310.statusAiV310();
+  if (!k.saklarAktif || !statusModel.terpasang
+      || statusModel.keadaan !== 'siap' || statusModel.antrean > 0) {
+    if (k.saklarAktif && statusModel.terpasang) {
+      try { aiLokalV310.panaskanAiLokalV330(); } catch (e) { /* latar */ }
+    }
+    return kirimCadangan('CADANGAN_SIBUK');
+  }
+  const topikTerakhir = [...riwayatMona].reverse()
+    .find(x => x.dari === 'saya' && x.teks.trim() !== pesan);
+  const pengendaliBatal = new AbortController();
+  if (res && typeof res.on === 'function') {
+    res.on('close', () => { if (!res.writableEnded) pengendaliBatal.abort(); });
+  }
+  const mulai = Date.now();
+  try {
+    const hasil = await aiLokalV310.penenangMonaAiV369(
+      penenangMonaV369.bangunPesanPenenangV369({
+        sapaan, pesan,
+        topikTerakhir: topikTerakhir ? topikTerakhir.teks : '',
+      }),
+      { batasMs: 8000, signal: pengendaliBatal.signal,
+        seed: Math.floor(Math.random() * 1000000000) });
+    const bersih = penenangMonaV369.periksaPenenangV369(hasil.hasil, sapaan);
+    if (!bersih) return kirimCadangan('CADANGAN_DITOLAK');
+    catatPenenang('BERHASIL', hasil.durasi_ms || (Date.now() - mulai));
+    if (res.writableEnded || res.destroyed) return;
+    return res.json({ ok: true, sumber: 'ai-lokal',
+      penenang: chatbotMonaV319.terapkanSapaanMonaV335(bersih, req.user) });
+  } catch (e) {
+    if (e && e.kode === 'dibatalkan') {
+      catatPenenang('DIBATALKAN', Date.now() - mulai);
+      return;
+    }
+    if (res.writableEnded || res.destroyed) return;
+    return kirimCadangan('CADANGAN_GAGAL');
+  }
+}
+app.post('/api/chatbot-mona/penenang', requireAuth, prosesPenenangMonaV369);
 // v3.64 — handler Mona satu mesin untuk web + mobile: mobile
 // memanggil fungsi ini dengan req/res penampung lalu menormalkan
 // hasilnya; perilaku web tidak berubah.
