@@ -31,7 +31,14 @@
    navy cincin #002050, emas "BISA" #e8b860, merah
    perisai WBK #701010, abu seragam), header/konten/
    footer dirapikan, sinar matahari logo jadi motif
-   hero. Logo asli utuh, isi/CMS/API tidak berubah. */
+   hero. Logo asli utuh, isi/CMS/API tidak berubah.
+   v3.58 — pola interaktif 21st.dev dibangun ulang
+   ringan vanilla (Fayhsa 24 Des 2026 15:55-15:56
+   WIB, responsive wajib): hero gradasi mengikuti
+   kursor + partikel halus, kartu spotlight, bento
+   layanan, angka menghitung naik saat terlihat,
+   marquee nilai + kecamatan, footer wordmark ELBAR.
+   Tanpa React/Tailwind/CDN/dependensi baru. */
 @font-face{font-family:'Plus Jakarta Sans';src:url('fonts/PlusJakartaSans-latin-wght.woff2') format('woff2-variations');font-weight:200 800;font-display:swap}
 :root{
   /* Palet logo Elang Barat (v3.57, sampel logo asli):
@@ -456,6 +463,129 @@ footer h3{color:#fff;font-size:.92rem;letter-spacing:.1em;text-transform:upperca
   transition:opacity .25s,transform .25s}
 .ke-atas.tampil{opacity:1;pointer-events:auto;transform:none}
 
+/* ===== v3.58 pola interaktif 21st.dev, responsive =====
+   Dibangun ulang vanilla ringan; palet logo Elang
+   Barat v3.57 tetap. Sentuh: partikel/spotlight mati,
+   bento runtuh, marquee tidak memotong teks penting. */
+html,body{overflow-x:clip;max-width:100%}
+img,svg{max-width:100%}
+.bungkus{width:100%}
+.menu-daftar a,.tombol-menu,.menu-tema,.saringan button,.sosmed a{
+  min-height:44px;display:inline-flex;align-items:center}
+.footer-tautan a{display:inline-block;padding:6px 0;min-height:36px}
+/* 1) Hero gradasi mengikuti kursor + partikel */
+header.hero{--mx:78%;--my:38%}
+header.hero .hero-cahaya{position:absolute;inset:0;pointer-events:none;z-index:0;
+  background:radial-gradient(520px circle at var(--mx) var(--my),
+    rgba(246,207,125,.30),rgba(232,184,96,.10) 42%,transparent 68%);
+  transition:background .18s ease-out}
+.partikel-hero{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.partikel-hero span{position:absolute;border-radius:50%;
+  background:radial-gradient(circle,rgba(246,207,125,.95),rgba(232,184,96,0) 70%);
+  animation:melayang-partikel linear infinite;opacity:.55}
+@keyframes melayang-partikel{
+  0%{transform:translate3d(0,14px,0);opacity:0}
+  18%{opacity:.6}82%{opacity:.45}
+  100%{transform:translate3d(10px,-46px,0);opacity:0}}
+@media(hover:none),(pointer:coarse){
+  .partikel-hero{display:none}
+  header.hero .hero-cahaya{background:radial-gradient(520px circle at 78% 30%,
+    rgba(246,207,125,.22),transparent 68%)}
+}
+/* 5) Marquee nilai + kecamatan */
+.marquee-elbar{background:linear-gradient(90deg,var(--elbar-navy-deep),
+  var(--elbar-navy) 45%,var(--elbar-merah-tua) 130%);
+  border-bottom:3px solid var(--elbar-emas);overflow:hidden;color:#ffe9bd}
+.marquee-jalur{display:flex;width:max-content;max-width:none;
+  animation:jalan-marquee 42s linear infinite}
+.marquee-elbar:hover .marquee-jalur{animation-play-state:paused}
+.marquee-grup{display:flex;align-items:center;gap:0;flex:none}
+.marquee-grup span{white-space:nowrap;font-weight:800;letter-spacing:.08em;
+  font-size:clamp(.78rem,2.4vw,.92rem);padding:11px 18px;text-transform:uppercase}
+.marquee-grup i{color:var(--elbar-emas);font-style:normal}
+@keyframes jalan-marquee{to{transform:translateX(-50%)}}
+/* 3) Bento enam layanan petak tidak seragam */
+.grid-layanan{grid-template-columns:repeat(6,minmax(0,1fr))}
+.kartu-layanan{min-width:0}
+.kartu-layanan:nth-child(1){grid-column:span 4}
+.kartu-layanan:nth-child(2){grid-column:span 2}
+.kartu-layanan:nth-child(3),
+.kartu-layanan:nth-child(4),
+.kartu-layanan:nth-child(5){grid-column:span 2}
+.kartu-layanan:nth-child(6){grid-column:span 6}
+.kartu-layanan:nth-child(1) p{max-width:34em}
+.kartu-layanan:nth-child(6) p{max-width:52em}
+@media(max-width:900px){
+  .grid-layanan{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kartu-layanan:nth-child(n){grid-column:span 1}
+  .kartu-layanan:nth-child(1),
+  .kartu-layanan:nth-child(6){grid-column:span 2}
+}
+@media(max-width:560px){
+  .grid-layanan{grid-template-columns:minmax(0,1fr)}
+  .kartu-layanan:nth-child(n){grid-column:span 1}
+}
+/* 2) Kartu spotlight mengikuti kursor */
+.kartu-spotlight{--sx:50%;--sy:50%}
+.kartu-layanan.kartu-spotlight{background:
+  radial-gradient(260px circle at var(--sx) var(--sy),
+    rgba(232,184,96,.26),transparent 65%),
+  linear-gradient(160deg,var(--surface),var(--surface-2))}
+.kartu-berita.kartu-spotlight{background:
+  radial-gradient(300px circle at var(--sx) var(--sy),
+    rgba(232,184,96,.20),transparent 65%) padding-box,
+  linear-gradient(var(--surface),var(--surface)) padding-box,
+  linear-gradient(150deg,var(--emas-cerah),var(--emas) 30%,
+    var(--navy-soft) 70%,var(--navy)) border-box}
+@media(hover:none),(pointer:coarse){
+  .kartu-layanan.kartu-spotlight{
+    background:linear-gradient(160deg,var(--surface),var(--surface-2))}
+  .kartu-berita.kartu-spotlight{background:
+    linear-gradient(var(--surface),var(--surface)) padding-box,
+    linear-gradient(150deg,var(--emas-cerah),var(--emas) 30%,
+      var(--navy-soft) 70%,var(--navy)) border-box}
+}
+/* 6) Footer wordmark ELBAR besar gradasi */
+.footer-wordmark{font-size:clamp(4.2rem,15vw,10.5rem);line-height:.92;
+  font-weight:800;letter-spacing:.04em;text-align:center;margin:0 0 8px;
+  background:linear-gradient(100deg,var(--elbar-navy-soft) 0%,
+    var(--elbar-emas-cerah) 38%,var(--elbar-emas) 58%,
+    var(--elbar-merah) 92%);
+  -webkit-background-clip:text;background-clip:text;
+  color:transparent;-webkit-text-fill-color:transparent;
+  user-select:none;overflow:hidden;max-width:100%}
+/* Responsive: HP kecil s.d. desktop */
+@media(max-width:640px){
+  .bungkus{padding:0 14px}
+  header.hero{padding:42px 0 50px}
+  .hero h1{font-size:clamp(1.75rem,9vw,2.4rem)}
+  .hero p{font-size:1rem}
+  .hero-aksi .tombol{flex:1 1 150px;text-align:center;justify-content:center}
+  section.bagian{padding:48px 0 10px}
+  .kartu,.pantau{padding:20px}
+  .slide{padding:24px 20px}
+  .menu-merek{font-size:.94rem}
+  .menu-merek small{display:none}
+  .footer-wordmark{font-size:clamp(3.6rem,19vw,6rem)}
+}
+@media(max-width:380px){
+  .menu-merek>span:last-child{max-width:9.5em;white-space:normal}
+  .tombol-menu{padding:8px 11px}
+  .kartu-pejabat .foto{width:96px;height:96px}
+}
+@media(min-width:641px) and (max-width:1024px){
+  .bungkus{padding:0 22px}
+  header.hero{padding:54px 0 62px}
+}
+@media(prefers-reduced-motion:reduce){
+  .marquee-jalur{animation:none;width:auto;flex-wrap:wrap}
+  .marquee-grup{flex-wrap:wrap}
+  .marquee-grup[aria-hidden="true"]{display:none}
+  .marquee-grup span{white-space:normal}
+  .partikel-hero{display:none}
+  header.hero .hero-cahaya{transition:none}
+}
+
 @media(prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   *,*::before,*::after{transition:none!important;animation:none!important}
@@ -492,6 +622,8 @@ footer h3{color:#fff;font-size:.92rem;letter-spacing:.1em;text-transform:upperca
 </nav>
 
 <header class="hero" id="beranda">
+  <div class="hero-cahaya" aria-hidden="true"></div>
+  <div class="partikel-hero" id="partikelHero" aria-hidden="true"></div>
   <div class="bungkus hero-grid">
     <div>
       <span class="logo-elbar-gradasi logo-elbar-gradasi-hero"><img class="logo-elbar-hero" src="logo-elbar.webp" alt="Logo resmi ELBAR — maskot elang berseragam PASTI BISA"></span>
@@ -517,6 +649,10 @@ footer h3{color:#fff;font-size:.92rem;letter-spacing:.1em;text-transform:upperca
     </div>
   </div>
 </header>
+
+<div class="marquee-elbar" aria-label="Nilai PASTI BISA dan delapan kecamatan wilayah kerja">
+  <div class="marquee-jalur"><div class="marquee-grup"><span>PASTI BISA</span><i aria-hidden="true">✦</i><span>BerAkhlak</span><i aria-hidden="true">✦</i><span>Inovatif</span><i aria-hidden="true">✦</i><span>Semangat</span><i aria-hidden="true">✦</i><span>Andal</span><i aria-hidden="true">✦</i><span>Palmerah</span><i aria-hidden="true">✦</i><span>Kebon Jeruk</span><i aria-hidden="true">✦</i><span>Tambora</span><i aria-hidden="true">✦</i><span>Kembangan</span><i aria-hidden="true">✦</i><span>Grogol Petamburan</span><i aria-hidden="true">✦</i><span>Cengkareng</span><i aria-hidden="true">✦</i><span>Taman Sari</span><i aria-hidden="true">✦</i><span>Kalideres</span><i aria-hidden="true">✦</i></div><div class="marquee-grup" aria-hidden="true"><span>PASTI BISA</span><i aria-hidden="true">✦</i><span>BerAkhlak</span><i aria-hidden="true">✦</i><span>Inovatif</span><i aria-hidden="true">✦</i><span>Semangat</span><i aria-hidden="true">✦</i><span>Andal</span><i aria-hidden="true">✦</i><span>Palmerah</span><i aria-hidden="true">✦</i><span>Kebon Jeruk</span><i aria-hidden="true">✦</i><span>Tambora</span><i aria-hidden="true">✦</i><span>Kembangan</span><i aria-hidden="true">✦</i><span>Grogol Petamburan</span><i aria-hidden="true">✦</i><span>Cengkareng</span><i aria-hidden="true">✦</i><span>Taman Sari</span><i aria-hidden="true">✦</i><span>Kalideres</span><i aria-hidden="true">✦</i></div></div>
+</div>
 
 <main class="bungkus">
   <section class="bagian reveal" id="profil">
@@ -612,6 +748,7 @@ footer h3{color:#fff;font-size:.92rem;letter-spacing:.1em;text-transform:upperca
 
 <footer>
   <div class="bungkus">
+    <div class="footer-wordmark" aria-hidden="true">ELBAR</div>
     <div class="footer-grid">
       <div class="footer-merek">
         <img src="logo-elbar.webp" alt="" aria-hidden="true">
@@ -957,7 +1094,7 @@ footer h3{color:#fff;font-size:.92rem;letter-spacing:.1em;text-transform:upperca
   ];
   var gridLayanan = document.getElementById('gridLayanan');
   LAYANAN.forEach(function (l) {
-    var kartu = el('article', 'kartu-layanan');
+    var kartu = el('article', 'kartu-layanan kartu-spotlight');
     var ikon = el('div', 'ikon');
     ikon.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" '
       + 'stroke="currentColor" stroke-width="1.9" stroke-linecap="round" '
@@ -980,20 +1117,77 @@ footer h3{color:#fff;font-size:.92rem;letter-spacing:.1em;text-transform:upperca
     }
   });
 
+  /* v3.58 pola 21st.dev: angka menghitung naik saat
+     terlihat (pengunjung + agregat saklar); reduced-
+     motion langsung angka akhir. */
   function angkaBerjalan(elm, tujuan) {
     tujuan = Number(tujuan) || 0;
     if (kurangiGerak || tujuan <= 0) {
       elm.textContent = tujuan.toLocaleString('id-ID');
       return;
     }
-    var mulai = null;
-    function langkah(waktu) {
-      if (!mulai) mulai = waktu;
-      var p = Math.min(1, (waktu - mulai) / 1200);
-      elm.textContent = Math.round(tujuan * p).toLocaleString('id-ID');
-      if (p < 1) requestAnimationFrame(langkah);
+    elm.textContent = '0';
+    function jalankan() {
+      var mulai = null;
+      function langkah(waktu) {
+        if (!mulai) mulai = waktu;
+        var p = Math.min(1, (waktu - mulai) / 1400);
+        var halus = 1 - Math.pow(1 - p, 3);
+        elm.textContent = Math.round(tujuan * halus).toLocaleString('id-ID');
+        if (p < 1) requestAnimationFrame(langkah);
+      }
+      requestAnimationFrame(langkah);
     }
-    requestAnimationFrame(langkah);
+    if ('IntersectionObserver' in window) {
+      var pengamatAngka = new IntersectionObserver(function (entri) {
+        entri.forEach(function (e) {
+          if (e.isIntersecting) {
+            pengamatAngka.disconnect();
+            jalankan();
+          }
+        });
+      }, { threshold: 0.4 });
+      pengamatAngka.observe(elm);
+    } else jalankan();
+  }
+
+  /* v3.58 pola 21st.dev: hero gradasi mengikuti
+     kursor + partikel melayang halus, kartu spotlight
+     mengikuti kursor. Hanya penunjuk halus ber-hover
+     (desktop); sentuh/HP dan reduced-motion mati. */
+  var penunjukHalus = window.matchMedia(
+    '(hover: hover) and (pointer: fine)').matches;
+  if (!kurangiGerak && penunjukHalus) {
+    var heroEl = document.querySelector('header.hero');
+    heroEl.addEventListener('pointermove', function (ev) {
+      var r = heroEl.getBoundingClientRect();
+      heroEl.style.setProperty('--mx',
+        ((ev.clientX - r.left) / r.width * 100) + '%');
+      heroEl.style.setProperty('--my',
+        ((ev.clientY - r.top) / r.height * 100) + '%');
+    });
+    var wadahPartikel = document.getElementById('partikelHero');
+    for (var ip = 0; ip < 22; ip++) {
+      var partikel = document.createElement('span');
+      var ukuran = 4 + (ip % 5) * 3;
+      partikel.style.width = ukuran + 'px';
+      partikel.style.height = ukuran + 'px';
+      partikel.style.left = ((ip * 47) % 97) + '%';
+      partikel.style.top = (12 + (ip * 29) % 76) + '%';
+      partikel.style.animationDuration = (7 + (ip % 6) * 1.7) + 's';
+      partikel.style.animationDelay = (-ip * 0.9) + 's';
+      wadahPartikel.appendChild(partikel);
+    }
+    document.addEventListener('pointermove', function (ev) {
+      var kartu = ev.target.closest
+        ? ev.target.closest('.kartu-spotlight') : null;
+      if (!kartu) return;
+      var r = kartu.getBoundingClientRect();
+      kartu.style.setProperty('--sx',
+        ((ev.clientX - r.left) / r.width * 100) + '%');
+      kartu.style.setProperty('--sy',
+        ((ev.clientY - r.top) / r.height * 100) + '%');
+    }, { passive: true });
   }
 
   /* v3.57: bayangan header saat menggulir + tombol
@@ -1115,7 +1309,7 @@ footer h3{color:#fff;font-size:.92rem;letter-spacing:.1em;text-transform:upperca
           return;
         }
         daftar.forEach(function (b) {
-          var kartu = el('article', 'kartu-berita');
+          var kartu = el('article', 'kartu-berita kartu-spotlight');
           if (b.foto) {
             var bingkai = el('div', 'bingkai-foto');
             var img = el('img');

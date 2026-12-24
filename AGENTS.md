@@ -2245,6 +2245,32 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   dependensi/CDN baru. Landing tetap khusus pelayanan
   publik tanpa Monalisa, tanpa Siap Kerja; /login
   Host publik tetap diarahkan v3.56.
+- **Pola interaktif 21st.dev landing ELBAR, responsive
+  wajib (v3.58, Fayhsa 24 Des 2026 15:55-15:56 WIB:
+  cari di 21st.dev yang cocok buat landing ELBAR,
+  interaktif stylish professional, "Pastinya mesti
+  responsive ya")**: pola komponen 21st.dev (aslinya
+  React/Tailwind) dibangun ulang ringan vanilla di
+  public/landing.html, tanpa React/Tailwind/CDN/
+  dependensi baru, palet logo Elang Barat v3.57 tetap.
+  Enam pola: hero gradasi mengikuti kursor + partikel
+  melayang halus (motif sinar logo + peta GeoJSON
+  gradasi melebar tanpa kotak tetap), kartu spotlight
+  mengikuti kursor (layanan + berita & kegiatan),
+  bento grid enam layanan petak tidak seragam, angka
+  statistik menghitung naik saat terlihat (pengunjung
+  + agregat saklar), marquee nilai PASTI BISA +
+  delapan kecamatan, footer wordmark ELBAR besar
+  gradasi. Responsive wajib HP kecil/HP besar/tablet/
+  desktop: tidak overflow mendatar, menu HP ringkas,
+  bento runtuh dua lalu satu kolom, marquee tidak
+  memotong teks penting, partikel/spotlight mati di
+  sentuh, tipografi cair, sasaran ketuk cukup besar.
+  Gelap/terang terbaca, prefers-reduced-motion
+  dihormati (marquee/partikel/angka berhenti),
+  cepat di HP. Isi/CMS/API/saklar statistik/pantau
+  segera hadir/menu Login Petugas/bersih
+  Monalisa-Siap Kerja tidak berubah perilaku.
 - **Notifikasi + bunyi Mona (v3.41, Fayhsa 24 Des 2026
   02:47 WIB)**: jawaban Mona masuk = badge angka di
   launcher/minibar bila panel tertutup/minimize, balon
