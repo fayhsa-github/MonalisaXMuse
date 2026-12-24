@@ -25059,13 +25059,40 @@ function kandidatNamaMonaV319(user, pesan) {
   const kataCari = tanpaBin(String(namaDicari || pesan || '').toLowerCase()
     .match(/[a-z0-9]+/g) || []);
   if (!kataCari.length) return [];
-  const cocokKata = (cari, nama) => {
-    if (cari === nama) return 3;
-    if (cari.length === 1 && nama.startsWith(cari)) return 1;
-    if (cari.length >= 2 && nama.startsWith(cari)) return 2;
-    if (nama.length >= 2 && cari.startsWith(nama)) return 2;
-    return 0;
+  // v3.51 — nama hampir mirip di caseload/hak akses penanya
+  // (Fayhsa 24 Des 2026 10:55 WIB: "untuk chatbot mungkin
+  // bisa di deteksi nama yang hampir mirip itu di data
+  // caseload user"): ejaan beda satu huruf/satu sisipan
+  // ("putera" -> "putra") dikenali, skor di bawah persis/
+  // awalan supaya nama persis selalu menang. Ambang ketat:
+  // kedua kata minimal 4 huruf, jarak edit maksimal 1, dan
+  // kata mirip hanya menempel bila ada kata jangkar persis/
+  // awalan (atau pencarian satu kata panjang) — nama lain
+  // tidak ikut tertarik. Penyaringan hak akses di bawah
+  // tidak berubah: hanya baris scope penanya yang dinilai.
+  const jarakEditMonaV351 = (a, b) => {
+    if (Math.abs(a.length - b.length) > 1) return 2;
+    let i = 0, j = 0, beda = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) { i++; j++; continue; }
+      beda++;
+      if (beda > 1) return beda;
+      if (a.length > b.length) i++;
+      else if (b.length > a.length) j++;
+      else { i++; j++; }
+    }
+    return beda + (a.length - i) + (b.length - j);
   };
+  const cocokKataDetail = (cari, nama) => {
+    if (cari === nama) return { skor: 3, mirip: false };
+    if (cari.length === 1 && nama.startsWith(cari)) return { skor: 1, mirip: false };
+    if (cari.length >= 2 && nama.startsWith(cari)) return { skor: 2, mirip: false };
+    if (nama.length >= 2 && cari.startsWith(nama)) return { skor: 2, mirip: false };
+    if (cari.length >= 4 && nama.length >= 4
+      && jarakEditMonaV351(cari, nama) <= 1) return { skor: 1, mirip: true };
+    return { skor: 0, mirip: false };
+  };
+  const cocokKata = (cari, nama) => cocokKataDetail(cari, nama).skor;
   const s = klienAksesScope(user);
   const rows = db.prepare(`SELECT k.id, k.nama, k.no_registrasi, k.kategori,
       k.jenis_program, k.tgl_akhir, k.pk_id, u.nama AS pk_nama
@@ -25079,18 +25106,30 @@ function kandidatNamaMonaV319(user, pesan) {
     if (namaDicari) {
       let skor = 0;
       let semuaCocok = true;
+      let adaJangkar = false;
+      let miripEjaan = false;
       for (const cari of kataCari) {
-        const terbaik = Math.max(0, ...kataNama.map(n => cocokKata(cari, n)));
-        if (!terbaik) { semuaCocok = false; break; }
-        skor += terbaik;
+        let terbaik = { skor: 0, mirip: false };
+        for (const n of kataNama) {
+          const hasil = cocokKataDetail(cari, n);
+          if (hasil.skor > terbaik.skor) terbaik = hasil;
+        }
+        if (!terbaik.skor) { semuaCocok = false; break; }
+        if (terbaik.mirip) miripEjaan = true;
+        else if (terbaik.skor >= 2) adaJangkar = true;
+        skor += terbaik.skor;
       }
       if (!semuaCocok) continue;
+      // Kata mirip ejaan tanpa jangkar persis/awalan tidak
+      // cukup, kecuali pencarian satu kata panjang.
+      if (miripEjaan && !adaJangkar
+        && !(kataCari.length === 1 && kataCari[0].length >= 5)) continue;
       // Nama data yang seluruh katanya disebut menang atas
       // nama yang hanya sebagian katanya disebut.
       const tercakup = kataNama.filter(n =>
         kataCari.some(c => cocokKata(c, n) > 0)).length;
       if (tercakup === kataNama.length) skor += 2;
-      dinilai.push({ ...r, skor });
+      dinilai.push({ ...r, skor, mirip_ejaan: miripEjaan });
     } else {
       // v3.44 — token satu huruf/angka bukan nama: "h-7"
       // tidak boleh cocok ke semua nama ber-"H." (kata "h"
@@ -25115,13 +25154,16 @@ function kandidatNamaMonaV319(user, pesan) {
     .sort((a, b) => String(a.nama).localeCompare(String(b.nama)));
 }
 function teksAmbiguMonaV344(kandidat) {
-  // v3.44 — nama ambigu: cukup nama + pembeda wajar
-  // (kategori/program/PK), nomor register mentah tidak
-  // ditampilkan ke pengguna.
+  // v3.44 — nama ambigu: nama + pembeda wajar
+  // (kategori/program/PK). v3.51 — nomor registrasi ikut
+  // sebagai pembeda pilihan nama mirip (Fayhsa 24 Des 2026
+  // 10:55 WIB), tetap hanya klien hak akses penanya.
   return 'Mohon maaf, Bapak/Ibu, saya menemukan ' + kandidat.length
     + ' klien dengan nama mirip untuk hak akses Bapak/Ibu:\n'
     + kandidat.slice(0, 8).map((r, i) => {
-      const pembeda = [r.kategori, r.jenis_program,
+      const pembeda = [r.no_registrasi
+          ? 'No. registrasi ' + r.no_registrasi : null,
+        r.kategori, r.jenis_program,
         r.pk_nama ? 'PK ' + r.pk_nama : null].filter(Boolean).join(', ');
       return (i + 1) + '. ' + r.nama + (pembeda ? ' (' + pembeda + ')' : '');
     }).join('\n')
@@ -25181,7 +25223,14 @@ function jawabanKlienSpesifikMonaV319(user, klien) {
       if (akhir && akhir.t) tglAkhirKlien = akhir.t;
     } catch (e) { /* jujur belum tercatat */ }
   }
-  const jawaban = 'Baik, Bapak/Ibu. Untuk klien ' + klien.nama
+  // v3.51 — ejaan penanya beda dari data: sebut jujur nama
+  // mirip yang ditemukan di caseload/hak aksesnya.
+  const catatanMirip = klien.mirip_ejaan
+    ? 'Ejaan yang Bapak/Ibu sebut sedikit beda, nama mirip '
+      + 'yang saya temukan di caseload Bapak/Ibu adalah '
+      + klien.nama + '. '
+    : '';
+  const jawaban = 'Baik, Bapak/Ibu. ' + catatanMirip + 'Untuk klien ' + klien.nama
     + ' (' + klien.kategori + '), per hari ini (' + fmtTglID(hariIni) + '): '
     + (pkNama ? 'PK penanggung jawabnya ' + pkNama + ', ' : 'PK penanggung jawabnya belum tercatat, ')
     + (aktif ? 'statusnya Aktif Bimbingan'
@@ -25207,7 +25256,14 @@ function jawabanKlienSpesifikMonaV319(user, klien) {
 function jawabanPenjaminMonaV346(klien) {
   const pj = penjaminAktifKlien(klien.id);
   if (!pj) {
-    const jawaban = 'Baik, Bapak/Ibu. Untuk klien ' + klien.nama
+    // v3.51 — ejaan penanya beda dari data: sebut jujur nama
+  // mirip yang ditemukan di caseload/hak aksesnya.
+  const catatanMirip = klien.mirip_ejaan
+    ? 'Ejaan yang Bapak/Ibu sebut sedikit beda, nama mirip '
+      + 'yang saya temukan di caseload Bapak/Ibu adalah '
+      + klien.nama + '. '
+    : '';
+  const jawaban = 'Baik, Bapak/Ibu. ' + catatanMirip + 'Untuk klien ' + klien.nama
       + ' belum ada penjamin aktif yang tercatat di Monalisa, jadi '
       + 'nama, alamat, dan nomor HP penjaminnya belum bisa saya '
       + 'sampaikan. Penjamin dicatat lewat Wizard Registrasi dan '
@@ -25223,7 +25279,13 @@ function jawabanPenjaminMonaV346(klien) {
   const alamat = alamatBagian.length
     ? alamatBagian.join(', ') : 'belum tercatat';
   const nomor = String(pj.no_telp || '').trim() || 'belum tercatat';
-  const pengantar = 'Baik, Bapak/Ibu. Penjamin aktif klien '
+  const pengantar = 'Baik, Bapak/Ibu. '
+    + (klien.mirip_ejaan
+      ? 'Ejaan yang Bapak/Ibu sebut sedikit beda, nama mirip '
+        + 'yang saya temukan di caseload Bapak/Ibu adalah '
+        + klien.nama + '. '
+      : '')
+    + 'Penjamin aktif klien '
     + klien.nama + ' adalah ' + pj.nama
     + (hubungan !== 'belum tercatat'
       ? ' (' + hubungan + ' klien)' : '') + '. Ini rinciannya:';
@@ -25356,7 +25418,7 @@ app.post('/api/chatbot-mona', requireAuth, async (req, res) => {
   if (lingkup === 'luar-monalisa') {
     catatMona('BERHASIL_SERVER', null);
     return res.json({ ok: true, tersedia: true, lingkup,
-      jawaban: chatbotMonaV319.jawabanLuarMonaV340(pesan) });
+      jawaban: chatbotMonaV319.jawabanLuarMonaV340(pesan, riwayatMona) });
   }
   if (lingkup === 'sapaan') {
     catatMona('BERHASIL_SERVER', null);
