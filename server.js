@@ -99,6 +99,9 @@ const slideLoginV322 = require('./lib/slide-login-v322');
 // data/cache-slide-login/; login hanya memuat gambar lokal
 // kecil bergradasi transparan, tanpa hotlink CDN Instagram.
 const previewSlideV324 = require('./lib/preview-slide-login-v324');
+// v3.48 — CMS landing page publik: validasi berita/pejabat/
+// hubungi kami/sambutan + bentuk publiknya (bukan data klien).
+const landingV348 = require('./lib/landing-v348');
 // v2.25 — nomor HP paste WhatsApp dll disimpan kanonis
 // 62xxxxxxxxxx (satu helper normalisasiNoTelp lib/fonnte.js,
 // cermin persis di public/app.js). Nomor yang tidak valid
@@ -1132,7 +1135,7 @@ const MODUL_HAK_AKSES = [
   // matriks/fungsi/peran tambahan).
   { kode: 'peta', label: 'Peta Sebaran Klien', deskripsi: 'Peta sebaran klien per wilayah', menu: 'peta', cakupan: 'Lihat: tampil di menu; isi mengikuti scope klien akun login (PK hanya caseload-nya). Tidak ada aksi tulis.' },
   { kode: 'fungsi', label: 'Fungsi Tugas', deskripsi: 'Hak per fungsi tugas (Operator TPP/Registrasi/Bimkemas/Bimker, Pejabat, Tugas PK)', menu: 'fungsi', cakupan: 'Lihat/Ubah: hanya Admin TU — terkunci, tidak bisa diberikan ke peran lain, lewat fungsi, atau peran tambahan.' },
-  { kode: 'admin-fonnte', label: 'Admin API', deskripsi: 'Pengaturan Admin TU: Komunikasi, Dokumen, AI, Tampilan Login, Catatan & Riwayat', menu: 'admin-fonnte', cakupan: 'Lihat: Kepala dan Admin TU (status/log). Buat/Ubah/Hapus (token, pengaturan, uji, kirim ulang): hanya Admin TU.' },
+  { kode: 'admin-fonnte', label: 'Admin API', deskripsi: 'Pengaturan Admin TU: Komunikasi, Dokumen, AI, Tampilan Login, Landing Page, Catatan & Riwayat', menu: 'admin-fonnte', cakupan: 'Lihat: Kepala dan Admin TU (status/log). Buat/Ubah/Hapus (token, pengaturan, uji, kirim ulang): hanya Admin TU.' },
   { kode: 'arsip', label: 'Arsip Data', deskripsi: 'Arsip data salah input + pemulihan', menu: 'arsip', cakupan: 'Lihat/Buat/Ubah: hanya Admin TU — terkunci, tidak bisa diberikan ke peran lain, lewat fungsi, atau peran tambahan.' },
   { kode: 'audit-log', label: 'Audit Log', deskripsi: 'Jejak siapa mengubah apa + ekspor', menu: 'audit-log', cakupan: 'Lihat: hanya Admin TU — terkunci, tidak bisa diberikan ke peran lain, lewat fungsi, atau peran tambahan. Tidak ada aksi tulis.' },
   { kode: 'kritik-saran', label: 'Kritik & Saran', deskripsi: 'Kirim masukan + lampiran screenshot, lihat status & tanggapan (Masukan Saya)', menu: 'kritik-saran', cakupan: 'Lihat/Buat: semua peran SELAIN Admin TU — Admin hanya mengelola, tidak bisa kirim masukan (lantai server). Ubah/Hapus: tidak dipakai, masukan tidak bisa diedit/dihapus pengirim.' },
@@ -6646,6 +6649,10 @@ function labelEntitasAuditV187(req, respons, klas) {
     // v3.22 — label audit slide login tanpa judul postingan.
     return 'Slide login Instagram' + (klas.entitasId ? ' #' + klas.entitasId : '');
   }
+  if (sumber === 'admin-landing') {
+    // v3.48 — label audit CMS landing tanpa judul/nama pejabat.
+    return 'Landing Page' + (klas.entitasId ? ' #' + klas.entitasId : '');
+  }
   const kandidat = r.klien_nama || r.nama || (r.user && r.user.nama)
     || b.klien_nama || b.nama || r.judul || b.judul || r.nomor || b.nomor
     || r.no_registrasi_tampil || r.no_permintaan || b.no_permintaan || null;
@@ -6733,6 +6740,10 @@ function catatAuditMutasiV187(req, res, respons) {
     // v3.22 — audit slide login Instagram: cukup aksi + id
     // slide; judul/tautan postingan tidak masuk audit.
     detail = 'Slide login Instagram dikelola Admin TU (judul/tautan tidak dicatat)';
+  } else if (sumber === 'admin-landing') {
+    // v3.48 — audit CMS landing: cukup aksi + id; judul/isi
+    // berita, nama pejabat, dan isi Hubungi Kami tidak masuk audit.
+    detail = 'Landing Page dikelola Admin TU (isi tidak dicatat)';
   } else if (sumber === 'chatbot-mona') {
     // v3.19 — isi chat Mona tidak pernah masuk audit, sama
     // seperti teks draft AI; cukup penanda permukaannya.
@@ -10080,6 +10091,552 @@ app.get('/api/publik/statistik', (req, res) => {
     laporan_harian: laporanHarianPublikV228(
       barisPartisiPublik, hariIniLocal(), tahun),
   });
+});
+
+// ---------- CMS landing page publik + API publik (v3.48) ----------
+// Fayhsa 24 Des 2026 09:32 WIB: isi landing page diatur di
+// user Admin (berita, pejabat foto+nama, kegiatan Bimker dsb
+// yang bukan data klien — "kayak cms lah"), Hubungi Kami
+// (lokasi kantor, nomor layanan, media sosial), halaman
+// publik kaya informasi + API-nya; 09:33 WIB: landing
+// jangan terlalu panjang, buatkan menu. Isi CMS landing
+// BUKAN data klien dan tidak pernah memuat data klien:
+// berita/kegiatan, pejabat, hubungi kami, sambutan.
+// Kelola hanya ADMIN_TU (submenu Landing Page di Admin API);
+// Kepala hanya melihat ringkasan status seperti pola Admin
+// API existing. API publik baca-saja hanya isi aktif +
+// agregat aman; statistik agregat klien bawaan MATI sampai
+// Admin TU menyalakannya (definisi angka belum disamakan
+// laporan resmi — jangan tampil sebagai resmi sebelum itu).
+// Pantau Litmas berkode akses BELUM dibangun (paket
+// tersendiri: kode per perkara + WhatsApp penjamin);
+// halaman publik menyebutnya segera hadir, tanpa isian kode
+// yang menjanjikan palsu. Statistik pengunjung: hitungan
+// agregat per hari halaman publik saja, tanpa IP/identitas.
+let tabelLandingSiapV348 = false;
+function pastikanTabelLandingV348() {
+  if (tabelLandingSiapV348) return;
+  db.exec(`CREATE TABLE IF NOT EXISTS landing_berita (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    judul TEXT NOT NULL,
+    isi TEXT NOT NULL DEFAULT '',
+    kategori TEXT NOT NULL DEFAULT 'Berita',
+    tanggal TEXT NOT NULL,
+    tautan TEXT,
+    foto_ext TEXT,
+    aktif INTEGER NOT NULL DEFAULT 1,
+    urutan INTEGER NOT NULL DEFAULT 0,
+    dibuat_oleh INTEGER,
+    dibuat_pada TEXT DEFAULT (datetime('now','localtime')),
+    diubah_pada TEXT
+  )`);
+  db.exec(`CREATE TABLE IF NOT EXISTS landing_pejabat (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nama TEXT NOT NULL,
+    jabatan TEXT NOT NULL,
+    foto_ext TEXT,
+    aktif INTEGER NOT NULL DEFAULT 1,
+    urutan INTEGER NOT NULL DEFAULT 0,
+    dibuat_oleh INTEGER,
+    dibuat_pada TEXT DEFAULT (datetime('now','localtime')),
+    diubah_pada TEXT
+  )`);
+  // Hitungan kunjungan halaman publik: satu baris per hari,
+  // hanya jumlah — tanpa IP, tanpa identitas pengunjung.
+  db.exec(`CREATE TABLE IF NOT EXISTS landing_kunjungan (
+    tanggal TEXT PRIMARY KEY,
+    jumlah INTEGER NOT NULL DEFAULT 0
+  )`);
+  db.exec(`CREATE TABLE IF NOT EXISTS pengaturan (
+    kunci TEXT PRIMARY KEY,
+    nilai TEXT,
+    diubah_oleh INTEGER,
+    diubah_pada TEXT
+  )`);
+  tabelLandingSiapV348 = true;
+}
+function folderFotoLandingV348() {
+  const f = path.join(__dirname, 'data', 'landing-foto');
+  fs.mkdirSync(f, { recursive: true });
+  return f;
+}
+function berkasFotoLandingV348(jenis, id, ext) {
+  if (!['berita', 'pejabat'].includes(jenis)) return null;
+  if (!/^\d+$/.test(String(id))) return null;
+  if (!['jpg', 'png', 'webp'].includes(String(ext || ''))) return null;
+  return path.join(folderFotoLandingV348(), jenis + '-' + id + '.' + ext);
+}
+function hapusFotoLandingV348(jenis, id, ext) {
+  for (const e of ['jpg', 'png', 'webp']) {
+    if (ext && e !== ext) continue;
+    const f = berkasFotoLandingV348(jenis, id, e);
+    if (f) { try { fs.unlinkSync(f); } catch (err) { /* sudah tidak ada */ } }
+  }
+}
+function daftarBeritaLandingV348() {
+  pastikanTabelLandingV348();
+  return db.prepare(`SELECT id, judul, isi, kategori, tanggal, tautan,
+      foto_ext, aktif, urutan, dibuat_pada, diubah_pada
+    FROM landing_berita ORDER BY urutan ASC, tanggal DESC, id DESC`).all()
+    .map(b => ({ ...b, aktif: b.aktif ? 1 : 0,
+      foto_ada: b.foto_ext ? 1 : 0,
+      foto: b.foto_ext
+        ? '/api/admin-landing/berita/' + b.id + '/foto' : null }));
+}
+function daftarPejabatLandingV348() {
+  pastikanTabelLandingV348();
+  return db.prepare(`SELECT id, nama, jabatan, foto_ext, aktif, urutan,
+      dibuat_pada, diubah_pada
+    FROM landing_pejabat ORDER BY urutan ASC, id ASC`).all()
+    .map(p => ({ ...p, aktif: p.aktif ? 1 : 0,
+      foto_ada: p.foto_ext ? 1 : 0,
+      foto: p.foto_ext
+        ? '/api/admin-landing/pejabat/' + p.id + '/foto' : null }));
+}
+function pengaturanLandingV348() {
+  pastikanTabelLandingV348();
+  const ambil = (kunci) => {
+    const r = db.prepare('SELECT nilai FROM pengaturan WHERE kunci = ?')
+      .get(kunci);
+    return r ? r.nilai : null;
+  };
+  let kontak = landingV348.kontakBawaanV348(INSTANSI);
+  let sambutan = landingV348.sambutanBawaanV348(INSTANSI);
+  try {
+    const k = JSON.parse(ambil('landing_kontak') || 'null');
+    if (k && typeof k === 'object') kontak = { ...kontak, ...k };
+  } catch (e) { /* rusak = bawaan config instansi */ }
+  try {
+    const s = JSON.parse(ambil('landing_sambutan') || 'null');
+    if (s && typeof s === 'object') sambutan = { ...sambutan, ...s };
+  } catch (e) { /* rusak = bawaan */ }
+  return {
+    kontak: landingV348.kontakPublikV348(kontak),
+    sambutan: {
+      judul: String(sambutan.judul || '').slice(0, 180),
+      isi: String(sambutan.isi || '').slice(0, 2000),
+    },
+    // Bawaan MATI: angka agregat klien belum disamakan
+    // definisinya dengan laporan resmi.
+    statistik_tampil: ambil('landing_statistik_tampil') === '1' ? 1 : 0,
+  };
+}
+function kunjunganLandingV348() {
+  pastikanTabelLandingV348();
+  const hariIni = hariIniLocal();
+  const bulanIni = hariIni.slice(0, 7);
+  const q = (sql, p) => Number(db.prepare(sql).get(...(p || [])).c || 0);
+  return {
+    hari_ini: q('SELECT COALESCE(SUM(jumlah),0) c FROM landing_kunjungan WHERE tanggal = ?', [hariIni]),
+    bulan_ini: q("SELECT COALESCE(SUM(jumlah),0) c FROM landing_kunjungan WHERE substr(tanggal,1,7) = ?", [bulanIni]),
+    total: q('SELECT COALESCE(SUM(jumlah),0) c FROM landing_kunjungan'),
+  };
+}
+function ringkasLandingV348() {
+  pastikanTabelLandingV348();
+  const berita = daftarBeritaLandingV348();
+  const pejabat = daftarPejabatLandingV348();
+  return {
+    berita_aktif: berita.filter(b => b.aktif).length,
+    berita_total: berita.length,
+    pejabat_aktif: pejabat.filter(p => p.aktif).length,
+    pejabat_total: pejabat.length,
+    kunjungan: kunjunganLandingV348(),
+  };
+}
+function gerbangLandingAdminTuV348(req, res) {
+  if (req.user.peran !== 'ADMIN_TU') {
+    res.status(403).json({
+      error: 'Landing Page hanya bisa dikelola Admin TU.',
+    });
+    return false;
+  }
+  return true;
+}
+// Kepala hanya ringkasan status (pola Admin API existing);
+// Admin TU isi lengkap untuk dikelola. Peran lain ditolak.
+app.get('/api/admin-landing', requireAuth, (req, res) => {
+  if (req.user.peran === 'KEPALA') {
+    return res.json({ boleh_kelola: false, ringkas: ringkasLandingV348() });
+  }
+  if (!gerbangLandingAdminTuV348(req, res)) return;
+  const p = pengaturanLandingV348();
+  res.json({
+    boleh_kelola: true,
+    kategori: landingV348.KATEGORI_BERITA_V348,
+    berita: daftarBeritaLandingV348(),
+    pejabat: daftarPejabatLandingV348(),
+    kontak: p.kontak,
+    sambutan: p.sambutan,
+    statistik_tampil: p.statistik_tampil,
+    ringkas: ringkasLandingV348(),
+  });
+});
+function geserUrutanLandingV348(daftar, id, arah, tabel) {
+  const i = daftar.findIndex(x => String(x.id) === String(id));
+  if (i < 0) return false;
+  const j = arah === 'naik' ? i - 1 : i + 1;
+  if (j < 0 || j >= daftar.length) return true;
+  const tertukar = daftar.slice();
+  [tertukar[i], tertukar[j]] = [tertukar[j], tertukar[i]];
+  const tulis = db.prepare(
+    "UPDATE " + tabel + " SET urutan = ?, diubah_pada = datetime('now','localtime') WHERE id = ?");
+  tertukar.forEach((x, k) => tulis.run(k + 1, x.id));
+  return true;
+}
+// --- Berita & kegiatan ---
+app.post('/api/admin-landing/berita', requireAuth, (req, res) => {
+  if (!gerbangLandingAdminTuV348(req, res)) return;
+  const hasil = landingV348.validasiBeritaLandingV348(
+    req.body || {}, hariIniLocal());
+  if (!hasil.ok) return res.status(400).json({ error: hasil.error });
+  pastikanTabelLandingV348();
+  const maks = db.prepare(
+    'SELECT COALESCE(MAX(urutan), 0) m FROM landing_berita').get().m;
+  const b = hasil.berita;
+  const info = db.prepare(`INSERT INTO landing_berita
+    (judul, isi, kategori, tanggal, tautan, aktif, urutan, dibuat_oleh)
+    VALUES (?, ?, ?, ?, ?, 1, ?, ?)`)
+    .run(b.judul, b.isi, b.kategori, b.tanggal, b.tautan,
+      Number(maks) + 1, sid(req.user.id));
+  const id = Number(info.lastInsertRowid);
+  logAkt(null, req.user.id, 'Berita landing ditambah',
+    'Berita/kegiatan landing #' + id + ' ditambah oleh Admin TU (judul/isi tidak dicatat di audit).');
+  res.json({ ok: true, id, berita: daftarBeritaLandingV348() });
+});
+app.put('/api/admin-landing/berita/:id', requireAuth, (req, res) => {
+  if (!gerbangLandingAdminTuV348(req, res)) return;
+  pastikanTabelLandingV348();
+  const baris = db.prepare('SELECT * FROM landing_berita WHERE id = ?')
+    .get(req.params.id);
+  if (!baris) return res.status(404).json({ error: 'Berita tidak ditemukan.' });
+  const badan = req.body || {};
+  if (badan.aktif !== undefined && badan.judul === undefined) {
+    const aktif = badan.aktif ? 1 : 0;
+    db.prepare(`UPDATE landing_berita
+      SET aktif = ?, diubah_pada = datetime('now','localtime') WHERE id = ?`)
+      .run(aktif, baris.id);
+    logAkt(null, req.user.id,
+      aktif ? 'Berita landing diaktifkan' : 'Berita landing dinonaktifkan',
+      'Berita/kegiatan landing #' + baris.id + (aktif ? ' diaktifkan' : ' dinonaktifkan')
+      + ' oleh Admin TU (judul/isi tidak dicatat di audit).');
+    return res.json({ ok: true, id: baris.id, aktif,
+      berita: daftarBeritaLandingV348() });
+  }
+  const hasil = landingV348.validasiBeritaLandingV348(badan, hariIniLocal());
+  if (!hasil.ok) return res.status(400).json({ error: hasil.error });
+  const b = hasil.berita;
+  const aktif = badan.aktif !== undefined ? (badan.aktif ? 1 : 0) : baris.aktif;
+  db.prepare(`UPDATE landing_berita
+    SET judul = ?, isi = ?, kategori = ?, tanggal = ?, tautan = ?,
+      aktif = ?, diubah_pada = datetime('now','localtime') WHERE id = ?`)
+    .run(b.judul, b.isi, b.kategori, b.tanggal, b.tautan, aktif, baris.id);
+  logAkt(null, req.user.id, 'Berita landing diubah',
+    'Berita/kegiatan landing #' + baris.id + ' diubah oleh Admin TU (judul/isi tidak dicatat di audit).');
+  res.json({ ok: true, id: baris.id, berita: daftarBeritaLandingV348() });
+});
+app.post('/api/admin-landing/berita/:id/geser', requireAuth, (req, res) => {
+  if (!gerbangLandingAdminTuV348(req, res)) return;
+  const arah = req.body && req.body.arah;
+  if (arah !== 'naik' && arah !== 'turun') {
+    return res.status(400).json({ error: 'Arah urutan tidak sah.' });
+  }
+  if (!geserUrutanLandingV348(daftarBeritaLandingV348(),
+    req.params.id, arah, 'landing_berita')) {
+    return res.status(404).json({ error: 'Berita tidak ditemukan.' });
+  }
+  logAkt(null, req.user.id, 'Berita landing diurutkan',
+    'Urutan berita/kegiatan landing diubah oleh Admin TU (berita #'
+    + req.params.id + ' digeser ' + arah + ').');
+  res.json({ ok: true, berita: daftarBeritaLandingV348() });
+});
+app.delete('/api/admin-landing/berita/:id', requireAuth, (req, res) => {
+  if (!gerbangLandingAdminTuV348(req, res)) return;
+  pastikanTabelLandingV348();
+  const baris = db.prepare('SELECT id, foto_ext FROM landing_berita WHERE id = ?')
+    .get(req.params.id);
+  if (!baris) return res.status(404).json({ error: 'Berita tidak ditemukan.' });
+  db.prepare('DELETE FROM landing_berita WHERE id = ?').run(baris.id);
+  hapusFotoLandingV348('berita', baris.id, baris.foto_ext);
+  logAkt(null, req.user.id, 'Berita landing dihapus',
+    'Berita/kegiatan landing #' + baris.id + ' dihapus oleh Admin TU.');
+  res.json({ ok: true, id: baris.id, berita: daftarBeritaLandingV348() });
+});
+// --- Pejabat ---
+app.post('/api/admin-landing/pejabat', requireAuth, (req, res) => {
+  if (!gerbangLandingAdminTuV348(req, res)) return;
+  const hasil = landingV348.validasiPejabatLandingV348(req.body || {});
+  if (!hasil.ok) return res.status(400).json({ error: hasil.error });
+  pastikanTabelLandingV348();
+  const maks = db.prepare(
+    'SELECT COALESCE(MAX(urutan), 0) m FROM landing_pejabat').get().m;
+  const info = db.prepare(`INSERT INTO landing_pejabat
+    (nama, jabatan, aktif, urutan, dibuat_oleh) VALUES (?, ?, 1, ?, ?)`)
+    .run(hasil.pejabat.nama, hasil.pejabat.jabatan,
+      Number(maks) + 1, sid(req.user.id));
+  const id = Number(info.lastInsertRowid);
+  logAkt(null, req.user.id, 'Pejabat landing ditambah',
+    'Pejabat landing #' + id + ' ditambah oleh Admin TU (nama/jabatan tidak dicatat di audit).');
+  res.json({ ok: true, id, pejabat: daftarPejabatLandingV348() });
+});
+app.put('/api/admin-landing/pejabat/:id', requireAuth, (req, res) => {
+  if (!gerbangLandingAdminTuV348(req, res)) return;
+  pastikanTabelLandingV348();
+  const baris = db.prepare('SELECT * FROM landing_pejabat WHERE id = ?')
+    .get(req.params.id);
+  if (!baris) return res.status(404).json({ error: 'Pejabat tidak ditemukan.' });
+  const badan = req.body || {};
+  if (badan.aktif !== undefined && badan.nama === undefined) {
+    const aktif = badan.aktif ? 1 : 0;
+    db.prepare(`UPDATE landing_pejabat
+      SET aktif = ?, diubah_pada = datetime('now','localtime') WHERE id = ?`)
+      .run(aktif, baris.id);
+    logAkt(null, req.user.id,
+      aktif ? 'Pejabat landing diaktifkan' : 'Pejabat landing dinonaktifkan',
+      'Pejabat landing #' + baris.id + (aktif ? ' diaktifkan' : ' dinonaktifkan')
+      + ' oleh Admin TU (nama/jabatan tidak dicatat di audit).');
+    return res.json({ ok: true, id: baris.id, aktif,
+      pejabat: daftarPejabatLandingV348() });
+  }
+  const hasil = landingV348.validasiPejabatLandingV348(badan);
+  if (!hasil.ok) return res.status(400).json({ error: hasil.error });
+  const aktif = badan.aktif !== undefined ? (badan.aktif ? 1 : 0) : baris.aktif;
+  db.prepare(`UPDATE landing_pejabat
+    SET nama = ?, jabatan = ?, aktif = ?,
+      diubah_pada = datetime('now','localtime') WHERE id = ?`)
+    .run(hasil.pejabat.nama, hasil.pejabat.jabatan, aktif, baris.id);
+  logAkt(null, req.user.id, 'Pejabat landing diubah',
+    'Pejabat landing #' + baris.id + ' diubah oleh Admin TU (nama/jabatan tidak dicatat di audit).');
+  res.json({ ok: true, id: baris.id, pejabat: daftarPejabatLandingV348() });
+});
+app.post('/api/admin-landing/pejabat/:id/geser', requireAuth, (req, res) => {
+  if (!gerbangLandingAdminTuV348(req, res)) return;
+  const arah = req.body && req.body.arah;
+  if (arah !== 'naik' && arah !== 'turun') {
+    return res.status(400).json({ error: 'Arah urutan tidak sah.' });
+  }
+  if (!geserUrutanLandingV348(daftarPejabatLandingV348(),
+    req.params.id, arah, 'landing_pejabat')) {
+    return res.status(404).json({ error: 'Pejabat tidak ditemukan.' });
+  }
+  logAkt(null, req.user.id, 'Pejabat landing diurutkan',
+    'Urutan pejabat landing diubah oleh Admin TU (pejabat #'
+    + req.params.id + ' digeser ' + arah + ').');
+  res.json({ ok: true, pejabat: daftarPejabatLandingV348() });
+});
+app.delete('/api/admin-landing/pejabat/:id', requireAuth, (req, res) => {
+  if (!gerbangLandingAdminTuV348(req, res)) return;
+  pastikanTabelLandingV348();
+  const baris = db.prepare('SELECT id, foto_ext FROM landing_pejabat WHERE id = ?')
+    .get(req.params.id);
+  if (!baris) return res.status(404).json({ error: 'Pejabat tidak ditemukan.' });
+  db.prepare('DELETE FROM landing_pejabat WHERE id = ?').run(baris.id);
+  hapusFotoLandingV348('pejabat', baris.id, baris.foto_ext);
+  logAkt(null, req.user.id, 'Pejabat landing dihapus',
+    'Pejabat landing #' + baris.id + ' dihapus oleh Admin TU.');
+  res.json({ ok: true, id: baris.id, pejabat: daftarPejabatLandingV348() });
+});
+// --- Foto berita/pejabat (unggahan Admin TU, kompresi existing) ---
+const uploadFotoLandingV348 = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const ok = ['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype);
+    cb(ok ? null : new Error('jenis file tidak didukung'), ok);
+  },
+});
+function tabelLandingV348(jenis) {
+  return jenis === 'berita' ? 'landing_berita' : 'landing_pejabat';
+}
+app.post('/api/admin-landing/:jenis(berita|pejabat)/:id/foto',
+  requireAuth, (req, res) => {
+    if (!gerbangLandingAdminTuV348(req, res)) return;
+    uploadFotoLandingV348.single('file')(req, res, async (err) => {
+      if (err || !req.file) {
+        return res.status(400).json({
+          error: 'Pilih berkas foto JPG/PNG/WebP (maks 5 MB).' });
+      }
+      if (!gambarBufferSahV293(req.file)) {
+        return res.status(400).json({
+          error: 'Berkas itu bukan gambar JPG/PNG/WebP yang sah.' });
+      }
+      pastikanTabelLandingV348();
+      const tabel = tabelLandingV348(req.params.jenis);
+      const baris = db.prepare(
+        'SELECT id, foto_ext FROM ' + tabel + ' WHERE id = ?')
+        .get(req.params.id);
+      if (!baris) return res.status(404).json({ error: 'Data tidak ditemukan.' });
+      // Dikecilkan lokal (berita maks 1280px, pejabat maks
+      // 720px) jadi JPEG; tanpa sharp berkas asli tersimpan
+      // apa adanya dengan ekstensi sesuai jenisnya.
+      let ext = req.file.mimetype === 'image/png' ? 'png'
+        : req.file.mimetype === 'image/webp' ? 'webp' : 'jpg';
+      let isi = req.file.buffer;
+      if (sharpV259) {
+        try {
+          const batas = req.params.jenis === 'berita' ? 1280 : 720;
+          isi = await sharpV259(req.file.buffer).rotate()
+            .resize({ width: batas, height: batas, fit: 'inside',
+              withoutEnlargement: true })
+            .jpeg({ quality: 82, mozjpeg: true }).toBuffer();
+          ext = 'jpg';
+        } catch (e) {
+          return res.status(400).json({
+            error: 'Foto tidak bisa diproses — coba berkas JPG/PNG/WebP lain.' });
+        }
+      }
+      hapusFotoLandingV348(req.params.jenis, baris.id, null);
+      fs.writeFileSync(
+        berkasFotoLandingV348(req.params.jenis, baris.id, ext), isi);
+      db.prepare('UPDATE ' + tabel
+        + " SET foto_ext = ?, diubah_pada = datetime('now','localtime') WHERE id = ?")
+        .run(ext, baris.id);
+      logAkt(null, req.user.id, 'Foto landing diunggah',
+        'Foto ' + req.params.jenis + ' landing #' + baris.id
+        + ' diunggah Admin TU (nama berkas tidak dicatat di audit).');
+      res.json({ ok: true, id: baris.id,
+        berita: daftarBeritaLandingV348(),
+        pejabat: daftarPejabatLandingV348() });
+    });
+  });
+app.delete('/api/admin-landing/:jenis(berita|pejabat)/:id/foto',
+  requireAuth, (req, res) => {
+    if (!gerbangLandingAdminTuV348(req, res)) return;
+    pastikanTabelLandingV348();
+    const tabel = tabelLandingV348(req.params.jenis);
+    const baris = db.prepare(
+      'SELECT id, foto_ext FROM ' + tabel + ' WHERE id = ?')
+      .get(req.params.id);
+    if (!baris) return res.status(404).json({ error: 'Data tidak ditemukan.' });
+    hapusFotoLandingV348(req.params.jenis, baris.id, baris.foto_ext);
+    db.prepare('UPDATE ' + tabel
+      + " SET foto_ext = NULL, diubah_pada = datetime('now','localtime') WHERE id = ?")
+      .run(baris.id);
+    logAkt(null, req.user.id, 'Foto landing dihapus',
+      'Foto ' + req.params.jenis + ' landing #' + baris.id + ' dihapus Admin TU.');
+    res.json({ ok: true, id: baris.id,
+      berita: daftarBeritaLandingV348(),
+      pejabat: daftarPejabatLandingV348() });
+  });
+function kirimFotoLandingV348(req, res, hanyaAktif) {
+  pastikanTabelLandingV348();
+  const tabel = tabelLandingV348(req.params.jenis);
+  const baris = db.prepare(
+    'SELECT id, aktif, foto_ext FROM ' + tabel + ' WHERE id = ?')
+    .get(req.params.id);
+  if (!baris || !baris.foto_ext || (hanyaAktif && !baris.aktif)) {
+    return res.status(404).json({ error: 'Foto tidak ditemukan.' });
+  }
+  const berkas = berkasFotoLandingV348(
+    req.params.jenis, baris.id, baris.foto_ext);
+  if (!berkas || !fs.existsSync(berkas)) {
+    return res.status(404).json({ error: 'Foto tidak ditemukan.' });
+  }
+  res.set('Cache-Control', hanyaAktif ? 'public, max-age=300' : 'no-store');
+  res.type(baris.foto_ext === 'jpg' ? 'jpeg' : baris.foto_ext);
+  return res.sendFile(berkas);
+}
+app.get('/api/publik/landing/:jenis(berita|pejabat)/:id/foto', (req, res) => {
+  kirimFotoLandingV348(req, res, true);
+});
+app.get('/api/admin-landing/:jenis(berita|pejabat)/:id/foto',
+  requireAuth, (req, res) => {
+    if (!gerbangLandingAdminTuV348(req, res)) return;
+    kirimFotoLandingV348(req, res, false);
+  });
+// --- Hubungi Kami + sambutan + saklar statistik ---
+app.put('/api/admin-landing/pengaturan', requireAuth, (req, res) => {
+  if (!gerbangLandingAdminTuV348(req, res)) return;
+  const hasil = landingV348.validasiPengaturanLandingV348(req.body || {});
+  if (!hasil.ok) return res.status(400).json({ error: hasil.error });
+  pastikanTabelLandingV348();
+  const simpan = db.prepare(`INSERT INTO pengaturan
+    (kunci, nilai, diubah_oleh, diubah_pada) VALUES (?, ?, ?, datetime('now','localtime'))
+    ON CONFLICT(kunci) DO UPDATE SET nilai = excluded.nilai,
+      diubah_oleh = excluded.diubah_oleh, diubah_pada = excluded.diubah_pada`);
+  simpan.run('landing_kontak', JSON.stringify(hasil.kontak), sid(req.user.id));
+  simpan.run('landing_sambutan', JSON.stringify(hasil.sambutan), sid(req.user.id));
+  simpan.run('landing_statistik_tampil',
+    hasil.statistik_tampil ? '1' : '0', sid(req.user.id));
+  logAkt(null, req.user.id, 'Pengaturan landing diubah',
+    'Hubungi Kami, sambutan, dan saklar statistik landing page diubah oleh Admin TU (isi tidak dicatat di audit).');
+  const p = pengaturanLandingV348();
+  res.json({ ok: true, kontak: p.kontak, sambutan: p.sambutan,
+    statistik_tampil: p.statistik_tampil });
+});
+// --- API publik landing (baca-saja, tanpa login) ---
+// Hanya isi CMS aktif + slide Instagram aktif existing +
+// berita pemasyarakatan tersaring existing + hitungan
+// pengunjung agregat. Statistik agregat klien hanya bila
+// Admin TU menyalakannya (bawaan mati, definisi belum
+// disamakan laporan resmi) dan itu pun angka total saja.
+app.get('/api/publik/landing', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=60');
+  const p = pengaturanLandingV348();
+  let statistik = null;
+  if (p.statistik_tampil) {
+    try {
+      const scopeGlobal = { where: 'k.arsip_pada IS NULL', params: [] };
+      const ringkas = ringkasPartisi(barisPartisiKlien(scopeGlobal));
+      const tahun = Number(db.prepare(
+        "SELECT strftime('%Y','now','localtime') t").get().t);
+      const litmasTahunIni = db.prepare(`SELECT l.id, l.status FROM litmas l
+        JOIN klien k ON k.id = l.klien_id
+        WHERE l.arsip_pada IS NULL AND ${scopeGlobal.where}
+          AND ${tahunLitmasSQL('l')} = ?`).all(tahun);
+      statistik = {
+        aktif_bimbingan: ringkas.aktif,
+        litmas_selesai_tahun_ini: litmasTahunIni
+          .filter(l => statusLitmasTurunanV177(l) === 'Selesai').length,
+        tahun,
+      };
+    } catch (e) { statistik = null; }
+  }
+  const cacheBerita = beritaLoginV320.bacaCacheBeritaV320(__dirname);
+  res.json({
+    instansi: {
+      nama: INSTANSI.nama,
+      nama_panjang: INSTANSI.nama_panjang,
+      nama_singkat: INSTANSI.nama_singkat,
+      kota: INSTANSI.kota,
+      kecamatan: (INSTANSI.kecamatan || []).map(k => k.nama),
+    },
+    sambutan: p.sambutan,
+    kontak: p.kontak,
+    berita: daftarBeritaLandingV348().filter(b => b.aktif)
+      .map(b => landingV348.beritaPublikV348(b)).filter(Boolean)
+      .slice(0, landingV348.MAKS_BERITA_PUBLIK_V348),
+    pejabat: daftarPejabatLandingV348().filter(x => x.aktif)
+      .map(x => landingV348.pejabatPublikV348(x)).filter(Boolean)
+      .slice(0, landingV348.MAKS_PEJABAT_PUBLIK_V348),
+    slide_instagram: slideManualPublikV322(),
+    berita_pemasyarakatan: (cacheBerita.berita || []).slice(0, 8)
+      .map(b => ({ judul: b.judul, media: b.media,
+        tanggal: b.tanggal, tautan: b.tautan })),
+    statistik,
+    kunjungan: kunjunganLandingV348(),
+    pantau_litmas: {
+      tersedia: false,
+      keterangan: 'Pantau Litmas untuk keluarga segera hadir. '
+        + 'Nanti keluarga menerima kode akses lewat WhatsApp penjamin '
+        + 'untuk melihat tahap prosesnya. Sementara ini, silakan '
+        + 'hubungi kami lewat Hubungi Kami di halaman ini.',
+    },
+    diperbarui_pada: new Date().toISOString(),
+  });
+});
+// Halaman publik landing: rute /landing menghitung satu
+// kunjungan agregat hari ini lalu menyajikan HTML-nya.
+// Aplikasi internal (/) tidak ikut terhitung.
+app.get('/landing', (req, res) => {
+  try {
+    pastikanTabelLandingV348();
+    db.prepare(`INSERT INTO landing_kunjungan (tanggal, jumlah)
+      VALUES (?, 1) ON CONFLICT(tanggal)
+      DO UPDATE SET jumlah = jumlah + 1`).run(hariIniLocal());
+  } catch (e) { /* hitungan gagal tidak menggagalkan halaman */ }
+  res.type('html').set('Cache-Control', 'no-cache')
+    .sendFile(path.join(__dirname, 'public', 'landing.html'));
 });
 
 // ---------- Dashboard ----------
