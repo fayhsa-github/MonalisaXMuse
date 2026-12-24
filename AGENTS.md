@@ -1378,9 +1378,7 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   belum sehat ditunggu sehatnya, gagal start di-spawn ulang
   sekali + stderr dicatat log server, sambungan putus
   dicoba ulang sekali sesudah menyalakan lagi; antrean
-  maks 5, penuh dijawab jujur; port AI mengikuti port
-  aplikasi (3001->18081, 3002->18082) supaya dua instance
-  tidak berebut; gagal lokal = pesan bahasa pengguna
+  maks 5, penuh dijawab jujur; gagal lokal = pesan bahasa pengguna
   (model sedang disiapkan/antrean penuh/hasil kosong),
   bukan 502 mentah, dan pilihan lokal Admin tidak pernah
   diam-diam dialihkan ke Google. Mona tetap lokal.
@@ -1838,8 +1836,19 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   Model AI lokal siaga terus dipanaskan (Fayhsa 02:42
   WIB): tidak dilepas idle selama saklar AI aktif,
   dipanaskan saat server start, watchdog berkala +
-  proses mati dinyalakan lagi otomatis, satu proses per
-  instance port masing-masing (RAM menetap di PC).
+  proses mati dinyalakan lagi otomatis. **Satu proses
+  AI lokal bersama dua instance (v3.65, Fayhsa 24 Des
+  2026 21:46 WIB memilih "Satu")**: utama 3001 +
+  migrasi 3002 memakai satu llama-server di port
+  bersama 18081 (env MONALISA_AI_PORT memindah untuk
+  keduanya), bukan satu proses per instance v3.37 yang
+  memakan RAM model dua kali; instance yang menemukan
+  server bersama sehat mengadopsi tanpa spawn/pemanasan
+  ulang, pemilik proses yang memanaskan, proses bersama
+  mati dinyalakan lagi tepat satu (pengadopsi mengambil
+  alih bila pemilik berhenti), saklar AI mati di satu
+  instance tidak mematikan model instance lain, antrean
+  maks 5 per instance existing, satu slot model.
 - **Admin API submenu judul + ikon saja (v3.43, Fayhsa
   24 Des 2026 03:14 WIB screenshot desktop chip info tab
   berantakan terpotong kanan)**: tab submenu Admin API
