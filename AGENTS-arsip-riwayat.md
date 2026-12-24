@@ -12077,3 +12077,171 @@ daftar dari API, desain navy-emas terang jernih,
 teks Indonesia. Notifikasi push belum tahap ini
 (tidak jalan di Expo Go). Test
 tools/test-v363.mjs. APP_VERSION v3.63.
+
+## Definisi v3.64
+
+Monalisa Mobile tahap 2 bagian server (Fayhsa 24 Des 2026
+21:12 WIB: "Oke lengkapi sekarang aplikasinya ya"; Android
+dulu, PK dulu, login diperkuat tanpa Cloudflare Access —
+keputusan tahap 1 v3.63 tetap). Aplikasi Expo dibangun
+paralel persis kontrak API ini.
+
+Endpoint baru di belakang token PK v3.63
+(requireMobilePkV363), Host publik tetap 404 (penjaga
+v3.56), audit eksplisit modul Mobile tanpa token/isi
+chat/nilai koordinat/catatan pelaksanaan/kata pencarian
+daftar klien:
+
+1. GET /api/mobile/v1/tugas/:id — detail tugas caseload
+   sendiri (field daftar v3.63 + langkah checklist satu
+   sumber statusPelaksanaanLitmas untuk Litmas / langkah
+   turunan sederhana non-Litmas, daftar bukti foto tercatat,
+   berikutnya aksi Langkah Tugas). Tugas PK lain/terarsip
+   404.
+2. POST /api/mobile/v1/tugas/:id/bukti — unggah foto bukti
+   lapangan multipart field foto + jenis_bukti opsional
+   (jenis foto existing v2.70 saja: Foto Wawancara Klien
+   bawaan Litmas, Foto Penjamin, Foto RT/RW Perwakilan
+   Wilayah, Foto Bukti Pelaksanaan, Bukti Pelaksanaan
+   bawaan non-Litmas; tidak dikenal ditolak),
+   catatan_pelaksanaan, latitude/longitude/akurasi,
+   diambil_pada ISO, client_upload_id idempotensi antre
+   offline (tabel mobile_upload_bukti unik per user;
+   kirim ulang id sama = bukti existing dikembalikan
+   sudah_ada, tidak dobel; id sama tugas lain 409).
+   Satu pintu Langkah Tugas yang sama dengan web: hanya
+   PK pemilik tugas (Litmas hanya PK penulisnya, gerbang
+   web persis), dokumen satu pintu simpanDokumenSatuPintu,
+   folder uploads terklasifikasi, kompresi gambar v2.59,
+   foto JPG/PNG sungguhan (magic bytes), koordinat pola
+   v2.70 (GPS aplikasi divalidasi rentang, cadangan EXIF
+   foto, kosong diterima jujur koordinat tidak tercatat,
+   tidak dikarang; nilai koordinat tidak masuk audit/
+   aktivitas). Unggah bukti adalah Langkah Tugas di HP:
+   tugas BARU ikut dimulai (BARU -> DIPROSES) karena
+   aplikasi tahap ini belum punya pintu Mulai tersendiri;
+   gerbang web tidak dilonggarkan, bukti lengkap bukan
+   selesai manual (alur baru SELESAI terlanjur kembali
+   DIPROSES v1.74). Respons bukti + detail tugas terbaru.
+3. GET /api/mobile/v1/klien/:id — profil klien ringkas
+   caseload PK (ditunjuk lewat klien/tugas/Litmas/
+   kedudukan/pendampingan; selain itu 404): nama, nomor
+   registrasi tampil, kategori, status turunan
+   keaktifanLabelV152, program episode terakhir,
+   wajib lapor berikut turunan v2.24 khusus Aktif
+   Bimbingan, tanggal akhir, penjamin aktif
+   nama/hubungan/nomor HP. Tanpa alamat lengkap/NIK/
+   data berlebih.
+4. POST /api/mobile/v1/mona {pertanyaan, riwayat
+   [{peran,teks}]} — mesin Mona existing persis (handler
+   web prosesChatbotMonaV319 satu mesin, hak akses
+   penanya PK caseload, AI lokal antrean sama,
+   anti-karangan, isi chat tidak disimpan
+   database/audit; ai_log status saja pola existing),
+   dinormalkan {jawaban, tabel:{kolom,baris}|null,
+   sensitif}. Batas pertanyaan 1000 karakter, riwayat
+   maks 12, rate 30 pertanyaan per 5 menit per user.
+
+5. GET /api/mobile/v1/klien?cari=<nama> — Daftar Klien
+   mobile (tambahan Fayhsa 24 Des 2026 21:21 WIB, diserap
+   ke paket v3.64 yang sama, versi tidak naik): hanya
+   caseload PK penanya (predikat caseload yang sama dengan
+   profil klien butir 3: ditunjuk lewat klien/tugas/
+   Litmas/kedudukan/pendampingan; antar-PK tertutup) yang
+   masih berjalan — Aktif Bimbingan + Belum Aktif
+   Bimbingan/Litmas Saja turunan existing; Berakhir —
+   Arsip (termasuk Bebas Murni) dan klien terarsip salah
+   input tidak tampil. Respons {ok, klien:[{id, nama,
+   no_registrasi tampil, kategori, status_label turunan
+   keaktifanLabelV152, program episode terakhir, wajib
+   lapor berikut turunan v2.24 khusus Aktif Bimbingan,
+   tgl_akhir}]} tanpa alamat/NIK/HP klien/penjamin.
+   cari menyaring nama + nomor registrasi tidak peka
+   huruf (pola LIKE di-escape), urutan Aktif Bimbingan
+   dulu lalu Belum Aktif/Litmas Saja, nama A–Z, batas
+   100. Tanpa token 401, Host publik 404, audit jumlah
+   tampil saja (kata pencarian tidak dicatat).
+
+6. Persuratan/wajib lapor/H-7 (tambahan Fayhsa 24 Des
+   2026 21:22 WIB "Surat perintah dan lainnya?", paket
+   v3.64 sama): detail tugas tambah sprint:{nomor,
+   tautan_draft}|null satu sumber sprintView web (nomor
+   kosong tampil null, tautan draft Google Docs existing
+   saja tidak dikarang); POST tugas/:id/ambil-nomor-sprint
+   jalur Ambil Nomor Sprint Tugas Saya web persis (Buku
+   Surat Perintah PK.07.01 tertaut Litmas, atomik, klik
+   ulang nomor sama sudah_ada, hanya PK pemilik tugas,
+   antar-PK 404, draft belum ada tautan null + pesan
+   jujur); GET surat-perintah hanya pic_id penanya +
+   POST surat-perintah/ambil {perihal} karena web
+   mengizinkan semua user ambil sendiri (matriks
+   surat-perintah, klasifikasi bawaan PK.07.01, tanpa
+   tautan Litmas; klik ulang jalur umum menerbitkan
+   nomor baru persis buku manual web — batas jujur,
+   aplikasi nonaktifkan tombol selama proses); GET
+   wajib-lapor?rentang=hari-ini|minggu-ini caseload
+   sendiri manual Terjadwal + turunan existing geser
+   libur dedupe; GET pengakhiran-h7 caseload Aktif
+   Bimbingan aturan H-7 Beranda existing.
+7. Anev/chat/Sidang TPP (tambahan Fayhsa 24 Des 2026
+   21:23 WIB "Iya daftar sidang tpp anev chat sampai
+   layak sidang", membalik batas Anev/TPP tetap web;
+   registrasi/admin tetap web): detail tugas tambah
+   anev:{status_label,pemeriksa_nama,hasil_label,
+   boleh_pilih_pemeriksa,boleh_kirim_draft,boleh_chat,
+   chat_readonly}|null; GET anev/pemeriksa?tugas_id=
+   pool calonAnevUntukLitmas existing (PK Muda+Madya,
+   jenjang minimal sederajat penulis, tidak memeriksa
+   sendiri); POST tugas/:id/anev/kirim-draft multipart
+   pemeriksa_id + file draft (PDF/DOC/DOCX maks 10MB
+   magic bytes + gerbang foto wawancara/surat Srikandi
+   persis web, file wajib — draft existing tanpa file
+   ditolak 400 persis web, revisi Perlu Perbaikan ke
+   pemeriksa sama, pemeriksa beda/sendiri/jenjang bawah
+   ditolak) -> {ok,anev,tugas}; GET/POST
+   tugas/:id/anev/chat hanya penulis + pemeriksa tugas
+   itu (PK ketiga 404), pesan sistem tampil Sistem,
+   maks 2000, read-only sesudah Layak/sidang 409, isi
+   chat tidak diaudit; GET sidang-tpp jadwal mendatang
+   + pendaftaran_saya caseload (keputusan Operator
+   tampil, belum diputuskan jujur); POST
+   sidang-tpp/:jadwal_id/daftar {tugas_id,deskripsi,
+   rekomendasi,kelengkapan,risiko} hanya Litmas Layak
+   Anev caseload sendiri dalam antrean resmi, jenis/
+   asal otomatis registrasi (kiriman diabaikan), dobel/
+   pendaftaran tertutup/risiko tidak sah ditolak.
+   Klaim/putusan Anev + keputusan Sidang TPP tetap
+   manusia/web, tidak dibangun di mobile.
+8. Finalisasi Litmas (tambahan Fayhsa 24 Des 2026
+   21:24 WIB "Sampai finalisasi litmas ya"): detail
+   tugas tambah finalisasi:{boleh_upload_srikandi,
+   status_label,nomor_registrasi_litmas,
+   boleh_update_nomor}|null; POST tugas/:id/srikandi
+   multipart laporan_final PDF maks 10MB hanya PK
+   pemilik tugas caseload sesudah peserta Sidang TPP
+   diputuskan (sebelumnya 409, antar-PK 404, sudah
+   ter-upload 409), satu pintu dokumen Laporan Hasil
+   Sidang TPP (Srikandi) + finalisasi peserta eksplisit
+   + Litmas/tugas/alur Selesai turunan persis web ->
+   {ok,tugas}; POST tugas/:id/nomor-registrasi-litmas
+   {nomor} hanya sesudah final (sebelumnya 409),
+   validasi format + bentrok persis web -> {ok,tugas}.
+9. Catat laporan wajib lapor dari HP (tambahan Fayhsa
+   24 Des 2026 21:25 WIB "Nanti bisa buat laporan wajib
+   lapor juga ya di hp"): GET wajib-lapor item tambah
+   sudah_dicatat; POST klien/:id/wajib-lapor multipart
+   tanggal (bawaan hari ini) + catatan + foto opsional
+   -> {ok,wajib_lapor_berikut,catatan:{id,tanggal,
+   catatan}} hanya klien Aktif Bimbingan caseload PK
+   penanya (antar-PK 404, bukan Aktif 409). Pola web
+   persis: jadwal Wajib Lapor Hadir tertaut tanggal
+   turunan asli + catatan bimbingan tertaut jadwal itu;
+   dobel bulan/tanggal sama memperbarui baris hasil +
+   catatan yang ada, bukan baris dobel; jadwal berikut
+   turunan existing geser libur. Web tidak punya foto
+   wajib lapor tersendiri — foto opsional disimpan
+   dokumen Foto Bukti Pelaksanaan klien ini. Isi
+   catatan tidak diaudit.
+
+Helper murni lib/mobile-v364.js, tanpa dependensi baru.
+Test tools/test-v364.mjs. APP_VERSION v3.64.
