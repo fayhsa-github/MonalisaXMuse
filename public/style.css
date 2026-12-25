@@ -4730,6 +4730,19 @@ html[data-tema="gelap"] .admin-submenu-item:hover{background:var(--pastel-2);col
 html[data-tema="gelap"] .admin-submenu-item.active{background:linear-gradient(180deg,var(--pastel-2),var(--pastel));color:var(--ink);border-color:#33507c}
 html[data-tema="gelap"] .admin-submenu-item.active .admin-submenu-ikon{color:var(--gold-cerah)}
 html[data-tema="gelap"] .admin-submenu-item:focus-visible{outline-color:var(--gold-cerah)}
+/* v3.72 — ikon submenu Admin API mode gelap (Fayhsa
+   25 Des 2026 09:25 WIB: ikonnya tidak kelihatan di
+   dark mode). Sebab: .admin-submenu-ikon dasar berwarna
+   navy (v3.31) dan v3.71 hanya mengemas-cerahkan ikon
+   aktif, jadi ikon non-aktif navy tenggelam di pastel
+   gelap. Sekarang SEMUA ikon submenu gelap emas cerah
+   (non-aktif/hover/aktif/fokus). Sapuan tab sejenis:
+   ikon tab adaptif gelap eksplisit emas (sebelumnya
+   non-aktif mewarisi teks biru muda, aktif emas),
+   p360 sudah emas v2.89. Terang tidak berubah. */
+html[data-tema="gelap"] .admin-submenu-ikon{color:var(--gold-cerah)}
+html[data-tema="gelap"] .admin-submenu-item:hover .admin-submenu-ikon{color:var(--gold-cerah)}
+html[data-tema="gelap"] .tab-adaptif .tab-ikon{color:var(--gold-2)}
 
 /* v3.44 — tabel daftar balon Mona: tema Mona, kepala jelas
    menempel, total disebut, gulir samping di HP tanpa
