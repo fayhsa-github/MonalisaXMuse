@@ -12740,3 +12740,62 @@ jawabanKlienSpesifikMonaV319 server (wajib lapor
 berikutnya tanggal turunan existing) dalam hak akses
 penanya, ambigu/tidak ditemukan pola existing.
 Test tools/test-v377.mjs. APP_VERSION v3.77.
+
+## Definisi v3.78 — Surat Perintah PDF langsung generik
+
+Fayhsa 25 Des 2026 17:47-17:50 WIB: surat perintah di
+mobile konsepnya apa; kalau sudah bisa menentukan tanggal
+pelaksanaan tugas dan nomor surat perintahnya tidak perlu
+backend Google, hasilnya generate langsung PDF; surat
+perintah berbeda-beda (pendampingan, pengawasan, limpah
+litmas, lainnya) jadi Fayhsa hanya menentukan seperti apa
+sprint tersebut, tidak buat template satu-satu; juga
+klien anak (Litmas anak, pendampingan anak, diversi,
+sidang pengadilan anak, limpah anak). Dibangun satu mesin
+generik lib/pdf-surat-perintah-v378.js: definisi 10 jenis
+(LITMAS PK.07.01, PENDAMPINGAN PK.07.02, PENGAWASAN
+PK.07.04, LIMPAH_LITMAS PK.07.01, LITMAS_ANAK PK.07.01,
+PENDAMPINGAN_ANAK PK.07.02, DIVERSI PK.07.02,
+SIDANG_PENGADILAN_ANAK PK.07.02, LIMPAH_ANAK PK.07.01,
+LAINNYA klasifikasi pilihan form) ber-redaksi bawaan
+Menimbang/Dasar/Untuk (anak berdasar UU 11/2012 SPPA)
+yang terisi di form dan bisa diubah. Form Buku Surat
+Perintah web + Surat Perintah Saya mobile sama: jenis,
+tanggal pelaksanaan, tempat, menimbang, dasar, untuk,
+perihal; tersimpan kolom baru buku_surat_perintah
+(jenis_sprint, menimbang, dasar, untuk,
+tanggal_pelaksanaan, tempat; migrasi idempoten), nomor
+atomik existing ambilNomorBukuPerintahV237 per klasifikasi
+jenis. Dokumen: kop Monalisa logo Kemenimipas, SURAT
+PERINTAH + nomor, KEPALA instansi, Menimbang, Dasar,
+MEMERINTAHKAN Kepada PK (nama, NIP, pangkat/golongan,
+jabatan jenjang lengkap labelJabatanPK), Untuk + tanggal/
+tempat pelaksanaan + integritas + anti suap/gratifikasi +
+lapor Kepala, satu halaman A4 font isi menyesuaikan
+otomatis, logo tanda tangan elektronik Kepala persis
+gambar Fayhsa, placeholder ${ttd_pengirim} di tengah
+blok tanda tangan, nama Kepala sekarang
+(INSTANSI.nama_kepala), footer tidak dicetak. Endpoint
+GET /api/surat-perintah/:id/cetak (pratinjau HTML +
+?format=pdf) dan GET /api/mobile/v1/surat-perintah/:id/
+cetak?format=pdf, hanya nomor atas nama sendiri, batal
+tidak bisa dicetak, no-store. GET buku web/mobile
+mengirim daftar jenis_sprint ber-redaksi bawaan. Jalur
+draft Google Docs penunjukan existing tidak dihapus.
+Picker tugas (Fayhsa 17:52 WIB): sprint memilih tugas
+yang ditugaskan ke PK itu — tugasSprintPkV378 hanya tugas
+berjalan caseload sendiri, jenis sprint diturunkan dari
+layanan/kategori (anak: diversi/sidang/pendampingan/
+limpah/litmas anak), data form terisi dari tugas (perihal
++ nama klien, dasar surat permintaan Litmas, untuk +
+klien dimaksud, tempat pemohon), tugas pembimbingan
+klien (pembimbingan/program integrasi tanpa Litmas
+berjalan) dikecualikan dari picker dan ditolak server
+bila dikirim, tugas_id tersimpan di buku, litmas_id
+mengikuti tugas. Gerbang penugasan (Fayhsa 17:54 WIB):
+gerbangTugasSprintV378 menolak POST web+mobile tanpa
+tugas tertaut ditugaskan ke PK itu sebelum nomor diambil
+(nomor tidak terbakar), pesan jujur; pilihan tanpa
+tugas/nomor saja dihapus dari form web+mobile.
+Test tools/test-v378.mjs.
+APP_VERSION v3.78.
