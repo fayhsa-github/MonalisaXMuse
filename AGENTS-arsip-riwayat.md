@@ -12571,3 +12571,27 @@ kartu yang sedang tampil di jendela FlatList
 jadi data URI, cache per foto_url berversi
 dibatasi 80 entri, token berputar segarkan sekali.
 Test tools/test-v373.mjs. APP_VERSION v3.73.
+
+## Definisi v3.74
+
+Judul cetak menu Profil Klien diganti Profil Klien
+(Fayhsa 25 Des 2026 10:35 WIB: "Laporan Klien di
+cetak menu profil klien ganti judulnya jadi Profil
+Klien ya di PDFnya juga"). Sapuan semua permukaan
+cetakan Profil 360 v2.98: tombol Profil 360
+"Cetak Profil Klien Ini" (public/app.js), judul
+pratinjau bukaPreviewFile "Profil Klien — <nama>",
+nama berkas unduhan saran aplikasi
+profil-klien-<noreg>.pdf, judul model server
+laporanKlienModelV298 "Profil Klien — <nama>"
+(judul dokumen HTML <title>), judul besar
+pratinjau HTML "PROFIL KLIEN" (server.js
+laporanKlienHTMLV298), judul besar PDF
+"PROFIL KLIEN" + metadata Title cadangan
+"Profil Klien" (lib/pdf-laporan-klien-v298.js),
+Content-Disposition unduhan PDF server
+profil-klien-<noreg>.pdf. Isi dokumen, kop,
+bagian, catatan kaki, hak akses getKlienFor, dan
+endpoint internal /api/klien/:id/laporan-klien
+tidak berubah; nama fungsi/berkas kode internal
+tetap. Test tools/test-v374.mjs. APP_VERSION v3.74.
