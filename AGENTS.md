@@ -2408,6 +2408,26 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   reduced-motion tetap. Isi/CMS/API/menu Login
   Petugas/bersih Monalisa-Siap Kerja tidak berubah,
   /login Host publik diarahkan v3.56.
+- **Serapan tertunda Mona + daftar klien mobile
+  (v3.71, Fayhsa 25 Des 2026 04:30-09:17 WIB)**:
+  header tabel Mona dua kolom web eksplisit rata kanan
+  persis selnya (kolom 1 rata kiri 58%, kolom 2 rata
+  kanan 42%, selektor thead/tbody nth-child di
+  public/style.css). Jawaban daftar Mona mobile
+  meneruskan pengantar + tabel + penutup persis pola
+  web (endpoint /api/mobile/v1/mona), daftar teks tidak
+  dobel dengan tabel. Daftar Klien mobile hanya
+  caseload PK penanya yang Aktif Bimbingan
+  (klienAktifSQL, predikat sama hitungan klien aktif
+  Mona); Belum Aktif/Litmas Saja/Berakhir tidak tampil
+  tidak terhitung, pencarian hanya di dalam klien
+  aktif, total + total_aktif dari saringan yang sama,
+  paginasi 30/halaman tetap, proses di server JSON
+  ringkas. Submenu Admin API mode gelap (09:18 WIB
+  tulisan tidak kelihatan): item aktif teks ink di
+  pastel gelap, hover + ikon aktif emas cerah, pola
+  sama tab adaptif/p360 gelap; terang/desktop/HP
+  tidak berubah.
 - **Mona natural (v3.70, Fayhsa 25 Des 2026 02:14 WIB
   balasan sapaan masih baku + contoh "pknya siapa?" tidak
   perlu untuk PK)**: sapaan/sanjungan/batasan/pengalihan
