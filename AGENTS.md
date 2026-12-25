@@ -2408,6 +2408,27 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   reduced-motion tetap. Isi/CMS/API/menu Login
   Petugas/bersih Monalisa-Siap Kerja tidak berubah,
   /login Host publik diarahkan v3.56.
+- **Jadwal & Bimbingan Profil Klien mobile (v3.76,
+  Fayhsa 25 Des 2026 14:10 WIB screenshot profil
+  mobile, 17:04 WIB)**: Profil Klien Monalisa Mobile
+  di bawah Penjamin ada bagian Jadwal & Bimbingan:
+  tabel hasil wajib lapor/catatan bimbingan tercatat
+  klien itu (tanggal/jam/status, materi, saran,
+  tempat, PK, penanda foto dokumentasi), tombol
+  Catat Wajib Lapor membuka form wajib lapor baru
+  yang sama (hanya Aktif Bimbingan, kembali ke
+  Profil Klien tabel termuat ulang), tombol Cetak
+  per catatan mengunduh PDF Catatan Hasil Bimbingan
+  terautentikasi ke cache lalu membuka pratinjau
+  berkas perangkat. Server: detail klien mobile
+  mengirim jadwal_bimbingan 24 catatan terakhir +
+  jadwal_bimbingan_total + aktif_bimbingan (JSON
+  ringkas, caseload PK penanya), endpoint GET
+  /api/mobile/v1/catatan-bimbingan/:id/cetak PDF
+  sama persis dokumen web v3.75, token mobile,
+  catatan klien PK lain 404, no-store. Server lama
+  belum mengirim tabelnya = aplikasi jujur belum
+  bisa dimuat, tidak mengarang kosong.
 - **Catatan Hasil Bimbingan PDF (v3.75, Fayhsa 25
   Des 2026 13:36 contoh format, 13:38 kop + Kepala
   sesuaikan Monalisa sekarang)**: dokumen otomatis
