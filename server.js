@@ -55,6 +55,9 @@ const pdfLaporanKlienV298 = require('./lib/pdf-laporan-klien-v298');
 // v3.75 — PDF Catatan Hasil Bimbingan pola contoh Fayhsa.
 const pdfCatatanBimbinganV375 = require('./lib/pdf-catatan-bimbingan-v375');
 const logoTtdKepalaV375 = require('./lib/logo-ttd-elektronik-kepala-v375');
+// v3.78 — Surat Perintah PDF langsung tanpa Google, satu
+// mesin sprint generik semua jenis (termasuk anak).
+const pdfSuratPerintahV378 = require('./lib/pdf-surat-perintah-v378');
 // v2.79 — verifikasi 2 langkah (TOTP) lokal, pilihan di Profil
 // Saya; rahasia/kode tidak pernah ke layanan luar.
 const totpV279 = require('./lib/totp-v279');
@@ -9416,10 +9419,13 @@ function tugasMobilePkV363(user) {
         WHERE kha.id=CAST(t.kedudukan_id AS INTEGER) AND kha.arsip_pada IS NOT NULL))
     ORDER BY CASE t.status WHEN 'BARU' THEN 0 WHEN 'DIPROSES' THEN 1 ELSE 2 END,
       (t.deadline IS NULL), t.deadline ASC, t.id DESC`).all(user.id);
+  const sprintMap = new Map(tugasSprintPkV378(user)
+    .map(x => [Number(x.tugas_id), x]));
   return rows.map(t => {
     const tampilan = tampilanTugasV183(t);
     const lit = tampilan.litmas;
     return { id: t.id, jenis_tugas: t.jenis_tugas,
+      sprint_rencana: sprintMap.get(Number(t.id)) || null,
       deskripsi: t.deskripsi || null,
       status: tampilan.status_turunan,
       status_label: tampilan.progres_litmas_label || tampilan.status_turunan,
@@ -10115,6 +10121,12 @@ function suratPerintahMobileV364(r) {
   }
   return { id: r.id, nomor: r.nomor, perihal: r.perihal,
     tanggal: r.tanggal_surat,
+    jenis_sprint: r.jenis_sprint || null,
+    jenis_sprint_label: (pdfSuratPerintahV378
+      .definisiJenisSprintV378(r.jenis_sprint) || {}).label || null,
+    tanggal_pelaksanaan: r.tanggal_pelaksanaan || null,
+    tempat: r.tempat || null,
+    bisa_cetak: r.status !== 'BATAL' && r.cara !== 'NOMOR_SAJA',
     status_label: r.status === 'BATAL' ? 'Batal' : 'Tercatat',
     tautan_draft: tautanDraft };
 }
@@ -10133,6 +10145,8 @@ app.get('/api/mobile/v1/surat-perintah', requireMobilePkV363, (req, res) => {
     .all(tahun, sid(req.user.id), sid(req.user.id));
   res.json({ ok: true, bisa_ambil:
     bolehAkses(req.user, 'surat-perintah', 'buat') !== false,
+    jenis_sprint: pdfSuratPerintahV378.daftarJenisSprintV378(),
+    tugas_sprint: tugasSprintPkV378(req.user),
     surat: rows.map(suratPerintahMobileV364) });
 });
 app.post('/api/mobile/v1/surat-perintah/ambil',
@@ -10149,18 +10163,28 @@ app.post('/api/mobile/v1/surat-perintah/ambil',
       return res.status(403).json({ error: 'Peran Anda tidak berhak mengambil nomor Surat Perintah' });
     }
     const b = req.body && typeof req.body === 'object' ? req.body : {};
-    const perihal = String(b.perihal || '').trim().slice(0, 300);
+    const generik = sprintGenerikDariBodyV378(b);
+    if (generik.error) {
+      return res.status(400).json({ error: generik.error });
+    }
+    const perihal = String(b.perihal || '').trim().slice(0, 300)
+      || (generik.definisi ? generik.definisi.perihal : '');
     if (!perihal) {
       return res.status(400).json({ error: 'Perihal wajib diisi' });
     }
-    const jenis = jenisSuratTerpilihV237('PERINTAH', b.jenis_id);
+    const jenis = jenisKlasifikasiSprintV378(generik.definisi, b.jenis_id);
     if (!jenis) {
       return res.status(400).json({ error: 'Klasifikasi surat tidak dikenal atau tidak aktif' });
     }
     const tanggalSurat = tanggalPersuratanSah(b.tanggal_surat)
       || hariIniLocal();
+    const gerbangMobile = gerbangTugasSprintV378(req.user, b);
+    if (gerbangMobile.error) {
+      return res.status(400).json({ error: gerbangMobile.error });
+    }
+    const litmasIdMobile = gerbangMobile.tugas.litmas_id || null;
     const hasil = ambilNomorBukuPerintahV237(req.user, jenis,
-      tanggalSurat, perihal, null);
+      tanggalSurat, perihal, litmasIdMobile, generik.sprint);
     catatAuditV187({ user: req.user,
       aksi: 'Ambil Nomor Surat Perintah Mobile', modul: 'Mobile',
       entitasId: hasil.catatan.id,
@@ -10171,6 +10195,24 @@ app.post('/api/mobile/v1/surat-perintah/ambil',
     res.json({ ok: true, nomor: hasil.catatan.nomor,
       sudah_ada: false,
       surat: suratPerintahMobileV364(hasil.catatan) });
+  });
+app.get('/api/mobile/v1/surat-perintah/:id/cetak',
+  requireMobilePkV363, async (req, res) => {
+    // PDF Surat Perintah langsung tanpa Google (v3.78),
+    // hanya nomor atas nama PK penanya sendiri.
+    const r = db.prepare('SELECT * FROM buku_surat_perintah WHERE id=?')
+      .get(sid(req.params.id));
+    if (!r || (String(r.pic_id) !== String(req.user.id)
+      && String(r.pic_id) !== String(req.user.id) + '.0')) {
+      return res.status(404).json({ error: 'Surat Perintah tidak ditemukan' });
+    }
+    if (r.status === 'BATAL') {
+      return res.status(400).json({ error: 'Nomor Surat Perintah ini sudah dibatalkan dan tidak dapat dicetak' });
+    }
+    if (r.cara === 'NOMOR_SAJA') {
+      return res.status(400).json({ error: 'Nomor ini diambil tanpa dokumen Surat Perintah (ambil nomor saja) — tidak ada PDF untuk dicetak' });
+    }
+    return kirimPdfSuratPerintahV378(res, r);
   });
 app.get('/api/mobile/v1/wajib-lapor', requireMobilePkV363, (req, res) => {
   // Wajib lapor caseload sendiri: jadwal manual Terjadwal +
@@ -29303,6 +29345,23 @@ try {
   if (!colsKeluar.includes('tingkat_keamanan')) db.exec(`ALTER TABLE buku_surat_keluar ADD COLUMN tingkat_keamanan TEXT`);
 } catch (e) { console.log('v2.41 seed jenis surat dilewati:', e.message); }
 
+// v3.78 — kolom isi sprint generik di Buku Surat Perintah:
+// Fayhsa menentukan jenis/dasar/untuk/tanggal pelaksanaan/
+// tempat di form, dokumen PDF dibuat langsung dari baris ini
+// tanpa Google Docs. Idempoten, baris lama NULL (dokumen
+// memakai redaksi bawaan jenis/perihal, tidak dikarang).
+try {
+  const colsBukuPerintah = db.prepare(
+    'PRAGMA table_info(buku_surat_perintah)').all().map(c => c.name);
+  for (const col of ['jenis_sprint', 'menimbang', 'dasar', 'untuk', 'tugas_id',
+    'tanggal_pelaksanaan', 'tempat', 'deskripsi', 'unit_peminta', 'cara']) {
+    if (colsBukuPerintah.length && !colsBukuPerintah.includes(col)) {
+      db.exec(`ALTER TABLE buku_surat_perintah ADD COLUMN ${col} ${col === 'tugas_id' ? 'INTEGER' : 'TEXT'}`);
+      console.log(`Migrasi v3.78: buku_surat_perintah.${col} ditambahkan`);
+    }
+  }
+} catch (e) { console.log('v3.78 kolom sprint generik dilewati:', e.message); }
+
 function adalahOperatorPersuratan(user) {
   return !!user && (user.peran === 'ADMIN_TU' || punyaFungsi(user.id, 'OPERATOR_PERSURATAN'));
 }
@@ -29427,7 +29486,16 @@ function barisBukuPerintahV237(r) {
     jenis_id: r.jenis_id, jenis_nama: r.jenis_nama, klasifikasi: r.klasifikasi, tanggal_surat: r.tanggal_surat,
     tanggal_dibuat: r.tanggal_dibuat, perihal: r.perihal,
     pic_id: r.pic_id, pic_nama: r.pic_nama, status: r.status,
-    litmas_id: r.litmas_id, alasan_batal: r.alasan_batal };
+    litmas_id: r.litmas_id, alasan_batal: r.alasan_batal,
+    jenis_sprint: r.jenis_sprint || null,
+    jenis_sprint_label: (pdfSuratPerintahV378
+      .definisiJenisSprintV378(r.jenis_sprint) || {}).label || null,
+    tanggal_pelaksanaan: r.tanggal_pelaksanaan || null,
+    tempat: r.tempat || null,
+    deskripsi: r.deskripsi || null,
+    unit_peminta: r.unit_peminta || null,
+    cara: r.cara || null,
+    bisa_cetak: r.status !== 'BATAL' && r.cara !== 'NOMOR_SAJA' };
 }
 
 // --- Buku Surat Keluar: daftar + catat langsung + batal ---
@@ -29631,6 +29699,275 @@ function pkPunyaTugasLitmasV241(user, litmasId) {
       AND pk_id IN (?, ?||'.0') LIMIT 1`)
       .get(sid(litmasId), sid(litmasId), sid(user.id), sid(user.id));
 }
+// ---------- v3.78 — Sprint generik PDF langsung ----------
+// Fayhsa 25 Des 2026 17:49 WIB: tanggal pelaksanaan + nomor
+// sprint ditentukan di Monalisa, hasilnya generate langsung
+// PDF tanpa backend Google; jenis berbeda-beda (Litmas,
+// Pendampingan, Pengawasan, Limpah Litmas, lainnya) dan
+// 17:50 WIB klien anak (Litmas anak, pendampingan anak,
+// diversi, sidang pengadilan anak, limpah anak) — Fayhsa
+// menentukan seperti apa sprint tersebut di form, satu
+// mesin generik, tidak buat template satu-satu.
+// Picker tugas sprint (Fayhsa 25 Des 2026 17:52 WIB):
+// sprint memilih tugas yang ditugaskan ke PK itu, kecuali
+// tugas pembimbingan klien tidak pakai sprint ini. Hanya
+// tugas berjalan caseload sendiri (Litmas/Pendampingan/
+// Pengawasan/Limpah/Anak), data form terisi dari tugas.
+function tugasSprintPkV378(user) {
+  if (!user || user.peran !== 'PK') return [];
+  try {
+    const tugas = db.prepare(`SELECT t.* FROM tugas_pk t
+      JOIN klien k ON k.id=t.klien_id
+      WHERE t.pk_id IN (?, ?||'.0') AND k.arsip_pada IS NULL
+        AND t.status IN ('BARU','DIPROSES')
+      ORDER BY t.id DESC LIMIT 1000`).all(sid(user.id), sid(user.id));
+    const hasil = [];
+    for (const t of tugas) {
+      const tampilan = tampilanTugasV183(t);
+      if (tampilan.status_turunan === 'SELESAI') continue;
+      const lit = tampilan.litmas;
+      if (lit && lit.arsip_pada) continue;
+      const klien = db.prepare('SELECT * FROM klien WHERE id=?')
+        .get(t.klien_id) || {};
+      const ked = t.kedudukan_id
+        ? db.prepare('SELECT * FROM kedudukan_hukum WHERE id=?')
+          .get(t.kedudukan_id) : null;
+      const teks = [t.jenis_tugas, t.deskripsi, ked && ked.jenis,
+        ked && ked.program, lit && lit.jenis_litmas,
+        klien.jenis_program].filter(Boolean).join(' ').toLowerCase();
+      const anak = String(klien.kategori || '').toLowerCase() === 'anak';
+      const adaLitmas = !!lit || /litmas|penelitian kemasyarakatan/.test(teks);
+      // Pembimbingan klien dikecualikan: tugas pembimbingan/
+      // program integrasi tanpa episode Litmas berjalan.
+      const pembimbingan = !adaLitmas && (/pembimbingan/.test(teks)
+        || /^(pb|cb|cmb|asimilasi|kerja_sosial)$/
+          .test(String((ked && ked.program) || klien.jenis_program || '')
+            .toLowerCase()));
+      if (pembimbingan) continue;
+      let jenisSprint = 'LAINNYA';
+      if (/diversi/.test(teks)) jenisSprint = 'DIVERSI';
+      else if (/sidang.*(pengadilan|anak)|pengadilan anak/.test(teks)) {
+        jenisSprint = 'SIDANG_PENGADILAN_ANAK';
+      } else if (/limpah|pelimpahan|antar[- ]bapas/.test(teks)) {
+        jenisSprint = anak ? 'LIMPAH_ANAK' : 'LIMPAH_LITMAS';
+      } else if (/pendampingan/.test(teks)) {
+        jenisSprint = anak ? 'PENDAMPINGAN_ANAK' : 'PENDAMPINGAN';
+      } else if (/pengawasan/.test(teks)) jenisSprint = 'PENGAWASAN';
+      else if (adaLitmas) jenisSprint = anak ? 'LITMAS_ANAK' : 'LITMAS';
+      const definisi = pdfSuratPerintahV378
+        .definisiJenisSprintV378(jenisSprint);
+      const noreg = noRegTampilServer(klien);
+      const dasar = [...definisi.dasar];
+      if (lit && (lit.pemohon || lit.no_permintaan)) {
+        dasar[dasar.length - 1] = 'Surat dari '
+          + (lit.pemohon || 'instansi pemohon')
+          + (lit.no_permintaan ? ' Nomor: ' + lit.no_permintaan : '')
+          + (lit.tgl_permintaan
+            ? ' Tanggal ' + fmtTglID(lit.tgl_permintaan) : '')
+          + ' Perihal Permintaan ' + definisi.label
+          + (klien.nama ? ' untuk ' + (anak ? 'Anak' : 'Klien')
+            + ' a.n. ' + klien.nama : '') + '.';
+      }
+      hasil.push({
+        tugas_id: t.id, litmas_id: lit ? lit.id : null,
+        klien_id: t.klien_id, klien_nama: klien.nama || 'Klien',
+        kategori: klien.kategori || null,
+        jenis_tugas: t.jenis_tugas || null,
+        layanan_label: definisi.label,
+        jenis_sprint: jenisSprint,
+        perihal: definisi.perihal
+          + (klien.nama ? ' — ' + klien.nama : ''),
+        menimbang: definisi.menimbang.join('\n'),
+        dasar: dasar.join('\n'),
+        untuk: definisi.untuk + ' ' + (anak ? 'Anak' : 'Klien')
+          + ' yang dimaksud: ' + (klien.nama || '—')
+          + (noreg ? ' (' + noreg + ')' : '') + '.',
+        tempat: (lit && lit.pemohon) || null,
+        deadline: t.deadline || null,
+      });
+    }
+    return hasil;
+  } catch (e) { return []; }
+}
+// Gerbang penugasan (Fayhsa 25 Des 2026 17:54 WIB): belum
+// ada penugasan belum bisa buat Surat Perintah dan ambil
+// nomor Surat Perintah. Tanpa tugas tertaut yang
+// ditugaskan ke PK itu ditolak jujur sebelum nomor diambil,
+// nomor tidak terbakar.
+function gerbangTugasSprintV378(user, b) {
+  if (!b || !b.tugas_id) {
+    return { error: 'Belum ada penugasan yang dipilih — Surat Perintah hanya dibuat dari tugas yang ditugaskan kepada Anda. Pilih tugas dulu, nomor belum diambil.' };
+  }
+  const tugas = tugasSprintPkV378(user)
+    .find(t => Number(t.tugas_id) === Number(b.tugas_id));
+  if (!tugas) {
+    return { error: 'Tugas tersebut bukan tugas yang ditugaskan kepada Anda, atau tugas pembimbingan klien yang tidak memakai Surat Perintah ini. Nomor belum diambil.' };
+  }
+  return { tugas };
+}
+function sprintGenerikDariBodyV378(b) {
+  const jenisSprint = String(b.jenis_sprint || '').trim().toUpperCase();
+  if (!jenisSprint) return { sprint: null, definisi: null };
+  const definisi = pdfSuratPerintahV378.definisiJenisSprintV378(jenisSprint);
+  if (!definisi) return { error: 'Jenis Surat Perintah tidak dikenal' };
+  const teks = (v, maks) => String(v || '').trim().slice(0, maks) || null;
+  const tanggalPelaksanaan = b.tanggal_pelaksanaan
+    ? tanggalPersuratanSah(b.tanggal_pelaksanaan) : null;
+  if (b.tanggal_pelaksanaan && !tanggalPelaksanaan) {
+    return { error: 'Tanggal pelaksanaan tidak valid — pakai format YYYY-MM-DD' };
+  }
+  return { definisi, sprint: {
+    tugas_id: Number(b.tugas_id) || null,
+    jenis_sprint: jenisSprint,
+    menimbang: teks(b.menimbang, 4000),
+    dasar: teks(b.dasar, 4000),
+    untuk: teks(b.untuk, 4000),
+    tanggal_pelaksanaan: tanggalPelaksanaan,
+    tempat: teks(b.tempat, 500),
+  } };
+}
+function jenisKlasifikasiSprintV378(definisi, jenisIdPilihan) {
+  // Jenis sprint menentukan klasifikasi arsipnya; LAINNYA
+  // memakai klasifikasi pilihan form (bawaan PK.07.03).
+  if (!definisi) return jenisSuratTerpilihV237('PERINTAH', jenisIdPilihan);
+  if (definisi.label === 'Lainnya' && jenisIdPilihan) {
+    return jenisSuratTerpilihV237('PERINTAH', jenisIdPilihan);
+  }
+  return daftarJenisSuratV237('PERINTAH', true)
+    .find(j => j.kode === definisi.kode) || null;
+}
+function suratPerintahModelV378(r) {
+  const definisi = pdfSuratPerintahV378
+    .definisiJenisSprintV378(r.jenis_sprint)
+    || pdfSuratPerintahV378.definisiJenisSprintV378('LAINNYA');
+  const pk = r.pic_id
+    ? db.prepare('SELECT * FROM users WHERE CAST(id AS INTEGER)=CAST(? AS INTEGER)')
+      .get(sid(r.pic_id)) : null;
+  const jabatan = pk && pk.peran === 'PK' ? labelJabatanPK(pk)
+    : (pk && pk.jabatan) || 'Pembimbing Kemasyarakatan';
+  const pecah = (teks, bawaan) => {
+    const isi = String(teks || '').trim();
+    if (!isi) return bawaan;
+    return isi.split(/\n+/).map(x => x.trim()
+      .replace(/^\d+[.)]\s*/, '')).filter(Boolean);
+  };
+  const tglPelaksanaan = r.tanggal_pelaksanaan || r.tanggal_surat;
+  const untuk = pecah(r.untuk, [definisi.untuk]);
+  untuk.push('Pelaksanaan kegiatan dimulai pada tanggal '
+    + fmtTglID(tglPelaksanaan)
+    + (r.tempat ? ' di ' + r.tempat : '') + ';');
+  untuk.push('Melaksanakan surat perintah ini dengan profesional dan penuh integritas;');
+  untuk.push('Tidak menerima SUAP dan GRATIFIKASI dari pihak manapun;');
+  untuk.push(definisi.lapor);
+  return {
+    judul: 'Surat Perintah — ' + definisi.label,
+    kop: { logo: asesmenLogoBufferV272(), baris: [
+      { teks: 'KEMENTERIAN IMIGRASI DAN PEMASYARAKATAN REPUBLIK INDONESIA', bold: true, ukuran: 10.5 },
+      { teks: 'DIREKTORAT JENDERAL PEMASYARAKATAN', bold: false, ukuran: 10.5 },
+      { teks: String(INSTANSI.kanwil || 'Kantor Wilayah Daerah Khusus Jakarta').toUpperCase(), bold: false, ukuran: 10.5 },
+      { teks: String(INSTANSI.nama_panjang || INSTANSI.nama).toUpperCase(), bold: true, ukuran: 12.5 },
+      { teks: INSTANSI.alamat_kop || INSTANSI.alamat || '', bold: false, ukuran: 9 },
+      { teks: 'Telepon: ' + (INSTANSI.telepon || '-')
+        + (INSTANSI.email ? ', Pos-el: ' + INSTANSI.email : ''), bold: false, ukuran: 9 },
+    ].filter((b) => String(b.teks || '').trim()) },
+    nomor: r.nomor,
+    namaInstansiPanjang: INSTANSI.nama_panjang || INSTANSI.nama,
+    menimbang: pecah(r.menimbang, definisi.menimbang),
+    dasar: pecah(r.dasar, definisi.dasar),
+    kepada: [
+      ['Nama', (pk && pk.nama) || r.pic_nama || 'Belum tercatat'],
+      ['NIP', (pk && pk.nip) || 'Belum tercatat'],
+      ['Pangkat/Golongan', (pk && pk.pangkat_golongan) || 'Belum tercatat'],
+      ['Jabatan', jabatan],
+    ],
+    untuk,
+    kotaTanggal: (INSTANSI.kota_ttd || 'Jakarta') + ', '
+      + fmtTglID(r.tanggal_surat),
+    namaKepala: INSTANSI.nama_kepala || null,
+    ttdKepala: logoTtdKepalaV375.logoTtdElektronikKepalaBufferV375(),
+  };
+}
+function suratPerintahHTMLV378(model) {
+  const logo = asesmenLogoDataUrlV269();
+  const beban = [...model.menimbang, ...model.dasar, ...model.untuk]
+    .join(' ').length;
+  const fontIsi = beban <= 1600 ? 10.5 : beban <= 2200 ? 9.8
+    : beban <= 2900 ? 9.2 : beban <= 3700 ? 8.6
+    : beban <= 4600 ? 8 : 7.4;
+  const daftar = (label, butir) => `<tr><td class="label">${label}</td>
+    <td class="titik">:</td><td><ol>${butir.map(t =>
+      `<li>${escHtml(t)}</li>`).join('')}</ol></td></tr>`;
+  return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">
+<title>${escHtml(model.judul)}</title>
+<style>
+@page{size:A4 portrait;margin:10mm 12mm}
+body{font-family:Arial,Helvetica,sans-serif;color:#16283C;font-size:${fontIsi}pt;line-height:1.35;margin:0}
+.kop{display:flex;gap:10px;align-items:center;border-bottom:3px double #0B1F3A;padding-bottom:5px}
+.kop-logo{width:76px;height:76px;object-fit:contain;flex:none}
+.kop-teks{text-align:center;flex:1;color:#0B1F3A}
+.kop-tebal{font-weight:bold}
+h2.judul{text-align:center;color:#0B1F3A;font-size:14pt;letter-spacing:.04em;margin:10px 0 2px;text-decoration:underline}
+p.nomor{text-align:center;margin:0 0 8px}
+p.kepala{text-align:center;font-weight:bold;margin:0 0 10px}
+table{width:100%;border-collapse:collapse}
+table.isi td{vertical-align:top;padding:2px 0}
+td.label{width:92px}td.titik{width:14px}
+ol{margin:0;padding-left:18px;list-style-position:outside}li{text-align:justify;margin-bottom:2px;padding-left:2px}
+p.memerintahkan{text-align:center;font-weight:bold;color:#0B1F3A;margin:12px 0}
+table.kepada{border-collapse:collapse}
+table.kepada td{padding:1px 6px 1px 0;vertical-align:top}
+.ttd-wrap{margin-top:14px;break-inside:avoid}
+.ttd-grid{display:flex;gap:16px}
+.ttd-tengah{flex:1;text-align:center;align-self:center}
+.ttd-kol{flex:0 0 42%}
+.ttd-logo-kepala{width:165px;max-width:100%;max-height:40px;object-fit:contain;object-position:left;display:block;margin:4px 0}
+</style></head><body>
+<div class="kop">${logo ? `<img class="kop-logo" src="${logo}" alt="Logo Kementerian Imigrasi dan Pemasyarakatan">` : ''}
+<div class="kop-teks">${model.kop.baris.map((b) =>
+  `<div${b.bold ? ' class="kop-tebal"' : ''} style="font-size:${b.ukuran}pt">${escHtml(b.teks)}</div>`).join('')}
+</div></div>
+<h2 class="judul">SURAT PERINTAH</h2>
+<p class="nomor">NOMOR: ${escHtml(model.nomor || '—')}</p>
+<p class="kepala">KEPALA ${escHtml(String(model.namaInstansiPanjang || '').toUpperCase())}</p>
+<table class="isi"><tbody>
+${daftar('Menimbang', model.menimbang)}
+${daftar('Dasar', model.dasar)}
+</tbody></table>
+<p class="memerintahkan">MEMERINTAHKAN</p>
+<table class="isi"><tbody>
+<tr><td class="label">Kepada</td><td class="titik">:</td><td>
+<table class="kepada"><tbody>${model.kepada.map(([label, nilai]) =>
+  `<tr><td>${escHtml(label)}</td><td>:</td><td>${escHtml(nilai)}</td></tr>`).join('')}
+</tbody></table></td></tr>
+${daftar('Untuk', model.untuk)}
+</tbody></table>
+<div class="ttd-wrap"><div class="ttd-grid">
+<div class="ttd-tengah">\${ttd_pengirim}</div>
+<div class="ttd-kol"><div>${escHtml(model.kotaTanggal)}</div>
+<div><b>Kepala,</b></div>
+<img class="ttd-logo-kepala" src="${logoTtdKepalaV375.logoTtdElektronikKepalaDataUrlV375()}" alt="Ditandatangani secara elektronik oleh Kepala">
+<div><b>${escHtml(model.namaKepala || '(........................)')}</b></div></div>
+</div></div>
+</body></html>`;
+}
+async function kirimPdfSuratPerintahV378(res, r) {
+  const model = suratPerintahModelV378(r);
+  try {
+    const pdf = await pdfSuratPerintahV378.buatPdfSuratPerintahV378(model);
+    res.type('application/pdf')
+      .set('Cache-Control', 'no-store')
+      .set('Content-Disposition',
+        `attachment; filename="surat-perintah-${String(r.nomor || r.id).replace(/[^A-Za-z0-9._-]+/g, '-')}.pdf"`)
+      .set('Content-Length', String(pdf.length));
+    return res.send(pdf);
+  } catch (e) {
+    if (e && e.kode === 'PDF_TIDAK_TERSEDIA') {
+      return res.status(503).json({ error: 'Unduhan PDF belum tersedia di perangkat ini. Gunakan tombol Cetak, lalu pilih Simpan sebagai PDF.' });
+    }
+    console.error('PDF surat perintah gagal:', e && e.message);
+    return res.status(500).json({ error: 'Dokumen PDF gagal dibuat. Gunakan tombol Cetak, lalu pilih Simpan sebagai PDF.' });
+  }
+}
 app.get('/api/surat-perintah', requireAuth, (req, res) => {
   if (bolehAkses(req.user, 'surat-perintah', 'lihat') === false) {
     return res.status(403).json({ error: 'Peran Anda tidak berhak membuka Buku Register Surat Perintah' });
@@ -29640,6 +29977,9 @@ app.get('/api/surat-perintah', requireAuth, (req, res) => {
     WHERE tahun=? AND pic_id IN (?, ?||'.0') ORDER BY urut DESC LIMIT 500`)
     .all(tahun, sid(req.user.id), sid(req.user.id));
   res.json({ tahun, jenis: daftarJenisSuratV237('PERINTAH', true),
+    bisa_nomor_saja: req.user.peran !== 'PK',
+    jenis_sprint: pdfSuratPerintahV378.daftarJenisSprintV378(),
+    tugas_sprint: tugasSprintPkV378(req.user),
     tugas_litmas: tugasLitmasPkV241(req.user),
     rows: rows.map(barisBukuPerintahV237) });
 });
@@ -29650,7 +29990,7 @@ app.get('/api/surat-perintah', requireAuth, (req, res) => {
 // nomor mengisi draft sprint yang masih kosong (…..).
 // Tanpa litmasId setiap ambil menerbitkan nomor baru (persis
 // buku manual web; tidak ada kunci idempoten di jalur umum).
-function ambilNomorBukuPerintahV237(user, jenis, tanggalSurat, perihal, litmasId) {
+function ambilNomorBukuPerintahV237(user, jenis, tanggalSurat, perihal, litmasId, sprint) {
   const tahun = Number(String(tanggalSurat).slice(0, 4));
   return jalankanTransaksi(() => {
     if (litmasId && jenis.kode === 'PK.07.01') {
@@ -29659,6 +29999,25 @@ function ambilNomorBukuPerintahV237(user, jenis, tanggalSurat, perihal, litmasId
           AND status='TERCATAT' ORDER BY id ASC LIMIT 1`)
         .get(sid(litmasId), sid(litmasId));
       if (sudahAda) {
+        if (sprint) {
+          try {
+            db.prepare(`UPDATE buku_surat_perintah SET jenis_sprint=?,
+              menimbang=?, dasar=?, untuk=?, tanggal_pelaksanaan=?,
+              tempat=?, tugas_id=?, deskripsi=?, unit_peminta=?, cara=?
+              WHERE id=?`)
+              .run(sprint.jenis_sprint || sudahAda.jenis_sprint || null,
+                sprint.menimbang || sudahAda.menimbang || null,
+                sprint.dasar || sudahAda.dasar || null,
+                sprint.untuk || sudahAda.untuk || null,
+                sprint.tanggal_pelaksanaan
+                  || sudahAda.tanggal_pelaksanaan || null,
+                sprint.tempat || sudahAda.tempat || null,
+                sprint.tugas_id || sudahAda.tugas_id || null,
+                sprint.deskripsi || sudahAda.deskripsi || null,
+                sprint.unit_peminta || sudahAda.unit_peminta || null,
+                sprint.cara || sudahAda.cara || null, sudahAda.id);
+          } catch (e) { /* isi lama tetap */ }
+        }
         try {
           db.prepare(`UPDATE surat_perintah SET nomor=?
             WHERE litmas_id IN (?, ?||'.0') AND nomor LIKE '%…..%'`)
@@ -29669,12 +30028,18 @@ function ambilNomorBukuPerintahV237(user, jenis, tanggalSurat, perihal, litmasId
     }
     const urut = urutBerikutnyaV237('buku_surat_perintah', jenis, tahun);
     const nomor = nomorPersuratanV237(jenis, urut, tahun);
+    const sp = sprint || {};
     const info = db.prepare(`INSERT INTO buku_surat_perintah
       (tahun, urut, nomor, jenis_id, jenis_nama, klasifikasi, tanggal_surat, perihal,
-       pic_id, pic_nama, litmas_id)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
+       pic_id, pic_nama, litmas_id, jenis_sprint, menimbang, dasar, untuk,
+       tanggal_pelaksanaan, tempat, tugas_id, deskripsi, unit_peminta, cara)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .run(tahun, urut, nomor, jenis.id, jenis.nama, jenis.kode, tanggalSurat, perihal,
-        sid(user.id), user.nama, litmasId);
+        sid(user.id), user.nama, litmasId, sp.jenis_sprint || null,
+        sp.menimbang || null, sp.dasar || null, sp.untuk || null,
+        sp.tanggal_pelaksanaan || null, sp.tempat || null,
+        sp.tugas_id || null, sp.deskripsi || null,
+        sp.unit_peminta || null, sp.cara || null);
     if (litmasId && jenis.kode === 'PK.07.01') {
       try {
         db.prepare(`UPDATE surat_perintah SET nomor=?
@@ -29691,17 +30056,55 @@ app.post('/api/surat-perintah', requireAuth, (req, res) => {
     return res.status(403).json({ error: 'Peran Anda tidak berhak mengambil nomor Surat Perintah' });
   }
   const b = req.body || {};
-  const jenis = jenisSuratTerpilihV237('PERINTAH', b.jenis_id);
+  const generik = sprintGenerikDariBodyV378(b);
+  if (generik.error) return res.status(400).json({ error: generik.error });
+  const jenis = jenisKlasifikasiSprintV378(generik.definisi, b.jenis_id);
   const tanggalSurat = tanggalPersuratanSah(b.tanggal_surat) || hariIniLocal();
-  const perihal = String(b.perihal || '').trim();
+  const perihal = String(b.perihal || '').trim()
+    || (generik.definisi ? generik.definisi.perihal : '');
   if (!jenis) return res.status(400).json({ error: 'Klasifikasi surat tidak dikenal atau tidak aktif' });
   if (!perihal) return res.status(400).json({ error: 'Perihal wajib diisi' });
-  const litmasId = Number(b.litmas_id) || null;
+  // Ambil nomor saja selain PK (Fayhsa 25 Des 2026 18:02 WIB):
+  // pegawai selain PK mengambil nomor Surat Perintah tanpa
+  // generate PDF, tetapi pencatatan Buku Surat Perintah wajib
+  // lengkap — perihal, deskripsi, tanggal pelaksanaan, tempat
+  // diisi pengguna itu (atas nama/unit peminta boleh diisi).
+  // Urutan atomik sama, batal tetap tercatat tidak dipakai
+  // ulang, tanpa tautan tugas klien. PK tetap lewat gerbang
+  // penugasan di bawah.
+  if (req.user.peran !== 'PK') {
+    const deskripsi = String(b.deskripsi || '').trim().slice(0, 2000);
+    const tempatNomor = String(b.tempat || '').trim().slice(0, 500);
+    const tglPelaksanaan = b.tanggal_pelaksanaan
+      ? tanggalPersuratanSah(b.tanggal_pelaksanaan) : null;
+    if (!deskripsi) {
+      return res.status(400).json({ error: 'Deskripsi kegiatan wajib diisi untuk pengambilan nomor Surat Perintah' });
+    }
+    if (!tglPelaksanaan) {
+      return res.status(400).json({ error: 'Tanggal pelaksanaan wajib diisi (format YYYY-MM-DD)' });
+    }
+    if (!tempatNomor) {
+      return res.status(400).json({ error: 'Tempat pelaksanaan wajib diisi' });
+    }
+    const hasilNomor = ambilNomorBukuPerintahV237(req.user, jenis,
+      tanggalSurat, perihal, null, {
+        cara: 'NOMOR_SAJA', deskripsi,
+        tanggal_pelaksanaan: tglPelaksanaan, tempat: tempatNomor,
+        unit_peminta: String(b.unit_peminta || '').trim().slice(0, 300)
+          || null });
+    return res.json({ ok: true, nomor: hasilNomor.catatan.nomor,
+      sudah_ada: false, cara: 'NOMOR_SAJA',
+      catatan: barisBukuPerintahV237(hasilNomor.catatan) });
+  }
+  const gerbang = gerbangTugasSprintV378(req.user, b);
+  if (gerbang.error) return res.status(400).json({ error: gerbang.error });
+  let litmasId = Number(b.litmas_id) || gerbang.tugas.litmas_id || null;
   if (litmasId && !pkPunyaTugasLitmasV241(req.user, litmasId)) {
     return res.status(403).json({ error: 'Penelitian Kemasyarakatan tersebut bukan tugas Anda' });
   }
   const hasilAmbil = ambilNomorBukuPerintahV237(req.user, jenis,
-    tanggalSurat, perihal, litmasId);
+    tanggalSurat, perihal, litmasId,
+    { ...(generik.sprint || {}), cara: 'SPRINT' });
   res.json({ ok: true, nomor: hasilAmbil.catatan.nomor,
     sudah_ada: hasilAmbil.sudahAda,
     catatan: barisBukuPerintahV237(hasilAmbil.catatan) });
@@ -29718,6 +30121,30 @@ app.post('/api/surat-perintah/:id/batal', requireAuth, (req, res) => {
     .run(alasan, sid(r.id));
   const baru = db.prepare('SELECT * FROM buku_surat_perintah WHERE id=?').get(sid(r.id));
   res.json({ ok: true, nomor: baru.nomor, catatan: barisBukuPerintahV237(baru) });
+});
+
+// Cetak Surat Perintah PDF langsung (v3.78): pratinjau A4
+// berkop + Unduh PDF, hanya nomor atas nama sendiri (buku
+// register memang hanya melihat punya sendiri).
+app.get('/api/surat-perintah/:id/cetak', requireAuth, async (req, res) => {
+  const r = db.prepare('SELECT * FROM buku_surat_perintah WHERE id=?')
+    .get(sid(req.params.id));
+  if (!r || (String(r.pic_id) !== String(req.user.id)
+    && String(r.pic_id) !== String(req.user.id) + '.0')) {
+    return res.status(404).json({ error: 'Surat Perintah tidak ditemukan' });
+  }
+  if (r.status === 'BATAL') {
+    return res.status(400).json({ error: 'Nomor Surat Perintah ini sudah dibatalkan dan tidak dapat dicetak' });
+  }
+  if (r.cara === 'NOMOR_SAJA') {
+    return res.status(400).json({ error: 'Nomor ini diambil tanpa dokumen Surat Perintah (ambil nomor saja) — tidak ada PDF untuk dicetak, pencatatannya ada di Buku Surat Perintah' });
+  }
+  res.set('Cache-Control', 'no-store');
+  if (req.query.unduh || String(req.query.format || '') === 'pdf') {
+    return kirimPdfSuratPerintahV378(res, r);
+  }
+  res.type('html');
+  return res.send(suratPerintahHTMLV378(suratPerintahModelV378(r)));
 });
 
 // --- Jenis surat: fondasi perluasan (pengawasan/pendampingan/
@@ -29958,6 +30385,8 @@ app.get('/api/tugas', requireAuth, (req, res) => {
   else { const { limit, offset } = pageParams(req); rows = db.prepare(sql + ' LIMIT ? OFFSET ?').all(...params, limit, offset); }
   // v1.30 — status pengingat terakhir + sprint per tugas (aditif).
   const fonnteAktif189 = fonnteAktif() ? 1 : 0; // v1.89 — sekali, bukan query token per baris
+  const sprintRencanaMapV378 = new Map(tugasSprintPkV378(req.user)
+    .map(x => [Number(x.tugas_id), x]));
   rows = rows.map(t => {
     const litT = t.litmas_id ? db.prepare('SELECT id, sprint_url FROM litmas WHERE id=?').get(t.litmas_id) : null;
     const sifat = sifatTugasDari(t);
@@ -29969,6 +30398,7 @@ app.get('/api/tugas', requireAuth, (req, res) => {
     const litRow166 = tampilanTugas.litmas;
     const tugasStatusTurunan177 = tampilanTugas.status_turunan;
     return { ...t, status: tugasStatusTurunan177,
+      sprint_rencana: sprintRencanaMapV378.get(Number(t.id)) || null,
       status_tersimpan: t.status,
       status_turunan: tugasStatusTurunan177,
       progres_litmas_label: tampilanTugas.progres_litmas_label,
