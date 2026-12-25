@@ -12458,3 +12458,47 @@ HP. Aturan data/hak akses/anti-karangan Mona
 tidak berubah; isi chat tidak disimpan, ai_log permukaan
 'chatbot-mona' tanpa isi. Test tools/test-v370.mjs.
 APP_VERSION v3.70.
+
+## Definisi v3.71
+
+Serapan perubahan tertunda sesudah v3.70 live (Fayhsa
+25 Des 2026). Header tabel Mona dua kolom web
+(04:30 WIB screenshot: sel kolom 2 sudah rata kanan,
+headernya belum): aturan public/style.css diperkuat
+selektor table.mona-tabel.mona-tabel-dua thead
+th:nth-child(1)/tbody td:nth-child(1) rata kiri lebar
+58% dan nth-child(2) rata kanan lebar 42%, header +
+sel sama, konsisten mobile. Pengantar/penutup Mona
+mobile (07:02 WIB screenshot: daftar teks + tabel
+kosong di mobile): endpoint POST /api/mobile/v1/mona
+meneruskan pengantar + penutup persis pola web bila
+ada tabel (null bila tidak), jawaban penuh tetap ada,
+supaya aplikasi menampilkan pengantar + tabel +
+penutup tanpa daftar teks dobel. Daftar Klien mobile
+Aktif Bimbingan saja (09:05-09:17 WIB: Mona klien
+aktif 31, daftar termuat 30/60/119 membingungkan;
+Fayhsa: yang dimuat klien Aktif Bimbingan saja, cari
+cara request ringan): GET /api/mobile/v1/klien
+menyaring caseload PK penanya dan klienAktifSQL
+(predikat status turunan yang sama dengan hitungan
+klien aktif Mona), Belum Aktif/Litmas Saja/Berakhir —
+Arsip/terarsip tidak tampil tidak terhitung,
+pencarian nama/nomor hanya di dalam klien aktif,
+total dari query hitung saringan yang sama dan
+respons membawa total + total_aktif sama untuk label
+"menampilkan X dari total klien Aktif Bimbingan",
+paginasi 30/halaman + ada_berikutnya tetap, proses
+di server hasil JSON ringkas siap tampil, tanpa
+alamat/NIK/HP. Kontras submenu Admin API mode gelap (Fayhsa 09:18
+WIB tulisan submenu tidak kelihatan kalau dark mode):
+sebab --navy tidak berubah di gelap sehingga item
+aktif/hover berteks navy tenggelam di pastel gelap;
+blok gelap public/style.css: daftar pastel garis
+line, item ink-2, hover pastel-2 teks emas cerah,
+aktif gradasi pastel-2/pastel teks ink garis
+#33507c, ikon aktif + fokus emas cerah. Sapuan tab
+sejenis: tab adaptif, p360, modal-tabs, tabs/ref-tabs
+sudah beraturan gelap terbaca (aktif ink/putih,
+hover emas), tidak diubah. Terang tidak berubah,
+desktop + HP satu blok. Test tools/test-v371.mjs.
+APP_VERSION v3.71.
