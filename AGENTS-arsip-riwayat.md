@@ -12826,3 +12826,56 @@ ditolak. GET buku web+mobile bisa_nomor_saja untuk yang
 berhak buat; baris mobile membawa cara/deskripsi/
 unit_peminta. Test tools/test-v379.mjs.
 APP_VERSION v3.79.
+
+## Definisi v3.80 — Klien 360 3D interaktif mobile
+
+Fayhsa 25 Des 2026 19:30-20:35 WIB: preview 3D
+interaktif Klien 360 dibuat di mobile apps, sesuaikan
+gaya mobile, tema warna font sesuaikan gaya mobile.
+Profil Klien Monalisa Mobile: foto klien di tengah bola
+orbit navy-emas, enam simpul penting saja (Status &
+Proses, Penjamin, Perkara & Layanan, Wajib Lapor, PK,
+Dokumen), status + langkah berikutnya besar di atas,
+seret memutar 360 derajat dengan inersia, klik simpul
+berputar ke depan + panel detail ringkas, tema
+terang-gelap navy-emas font Plus Jakarta Sans mengikuti
+mobile existing, ringan canvas/View tanpa mesin 3D
+berat, reduced-motion dihormati. Server GET
+/api/mobile/v1/klien/:id menambah klien_360 JSON
+ringkas diproses server caseload PK penanya (klien PK
+lain tetap 404), tanpa alamat lengkap/NIK/isi dokumen.
+Test tools/test-v380.mjs.
+APP_VERSION v3.80.
+
+## Definisi v3.81 — Landing NET, coretan, Lottie
+
+Fayhsa 25 Des 2026 19:44 WIB meminta UI/UX landing
+ditingkatkan memakai Vanta.js NET hero warna brand,
+Rough Notation highlight kata penting judul, Lottie
+section fitur loop pelan, tips pilih satu buat hero
+jangan semua sekaligus (kebanyakan efek = AI slop
+baru); preview dibuat, lalu 20:37 WIB Fayhsa
+meminta diterapkan ke landing page disesuaikan
+temanya, mode gelap dan terang. Diterapkan ringan:
+hero satu efek NET titik-garis canvas lokal
+navy-emas menggantikan partikel + cahaya kursor
+v3.58 (Vanta asli butuh Three.js 608 KB, berat
+untuk hero publik HP; visual NET setara tanpa CDN),
+coretan tangan SVG lokal pada kata kembali +
+terbuka tergambar sekali, satu Lottie cincin emas
+berputar pelan + centang di kepala Layanan dengan
+player lokal public/vendor/lottie_light.min.js
+dimuat malas (IntersectionObserver rootMargin
+320px), pause di luar layar, warna centang dibuat
+ulang ikut tema. NET berhenti di luar layar/tab
+tersembunyi, jumlah titik mengikuti lebar (HP lebih
+sedikit), DPR maks 1.5, reduced-motion statis.
+Terang bawaan v3.62 + gelap pilihan tetap, warna
+NET/coretan ikut tema. Isi CMS, menu Login Petugas
+ke monalisa.elbar.my.id, statistik agregat mati,
+API publik tidak berubah; allowlist Host publik
+v3.56 menambah /vendor/lottie_light.min.js saja.
+Marquee nilai + kecamatan di bawah hero/peta
+dihilangkan atas arahan Fayhsa 25 Des 2026
+20:39 WIB. Test tools/test-v381.mjs.
+APP_VERSION v3.81.
