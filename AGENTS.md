@@ -2408,6 +2408,21 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   reduced-motion tetap. Isi/CMS/API/menu Login
   Petugas/bersih Monalisa-Siap Kerja tidak berubah,
   /login Host publik diarahkan v3.56.
+- **Foto klien mobile + ikon submenu gelap (v3.72,
+  Fayhsa 25 Des 2026 09:21 + 09:25 WIB)**: Profil
+  Klien Monalisa Mobile menampilkan foto klien satu
+  sumber Profil 360 web (klien.foto_dokumen_id):
+  detail mobile mengirim ada_foto + foto_url
+  berversi dokumen, endpoint GET
+  /api/mobile/v1/klien/:id/foto token mobile hanya
+  caseload PK penanya (PK lain 404), mime gambar
+  saja, no-store, tanpa nama berkas mentah; belum
+  ada foto 404 jujur, aplikasi menampilkan inisial.
+  Ikon submenu Admin API mode gelap semua emas
+  cerah (non-aktif/hover/aktif; v3.71 hanya ikon
+  aktif, non-aktif navy tenggelam di pastel gelap);
+  sapuan ikon tab adaptif gelap eksplisit emas,
+  p360 sudah emas. Terang tidak berubah.
 - **Serapan tertunda Mona + daftar klien mobile
   (v3.71, Fayhsa 25 Des 2026 04:30-09:17 WIB)**:
   header tabel Mona dua kolom web eksplisit rata kanan
