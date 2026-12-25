@@ -2408,6 +2408,55 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   reduced-motion tetap. Isi/CMS/API/menu Login
   Petugas/bersih Monalisa-Siap Kerja tidak berubah,
   /login Host publik diarahkan v3.56.
+- **Catatan Hasil Bimbingan PDF (v3.75, Fayhsa 25
+  Des 2026 13:36 contoh format, 13:38 kop + Kepala
+  sesuaikan Monalisa sekarang)**: dokumen otomatis
+  dari catatan bimbingan/wajib lapor tercatat, pola
+  contoh: kop Monalisa existing (asesmen/Profil
+  Klien, pos-el config instansi), judul CATATAN
+  HASIL BIMBINGAN, Status Klien di tengah tepat di
+  bawah judul (13:52), 10 baris (nama,
+  nomor registrasi, jenis kelamin, agama, jenis
+  bimbingan, bimbingan ke turunan urutan catatan,
+  PK pencatat, tanggal/jam, tempat Ruang Bimbingan,
+  alamat kantor), A Materi Bimbingan (keterangan
+  jadwal khusus; kosong Belum tercatat), B Saran
+  (isi catatan), C Dokumentasi (foto wajib lapor
+  tanggal sama bila ada; kosong jujur), Mengetahui
+  Kepala (INSTANSI.nama_kepala sekarang) bertanda
+  tangan logo elektronik KEMENIMIPAS persis gambar
+  Fayhsa 13:40 WIB, dikecilkan lagi 13:53 WIB
+  (165px/40px pratinjau, 165pt/40pt PDF) dan logo
+  Kemenimipas kop dibesarkan lagi 13:53 WIB
+  (76px pratinjau, 74pt PDF) (latar transparan, tertanam
+  lib/logo-ttd-elektronik-kepala-v375.js; dokumen
+  berkop pola Mengetahui Kepala cetakV16 sama),
+  placeholder ${ttd_pengirim} persis di tengah blok
+  tanda tangan untuk barcode Srikandi (13:41), PK
+  spesimen PK pencatat Profil Saya (kosong jujur
+  belum ada). Form wajib lapor web + mobile sama
+  persis field contoh (tanggal/jam, materi,
+  saran/catatan, tempat, alamat kegiatan, foto
+  dokumentasi tertaut foto_dokumen_id; kolom
+  catatan_bimbingan baru migrasi v3.75), dokumen
+  membaca field form itu. Dokumen SATU halaman A4
+  saja (13:46): tata letak PDF dihitung dulu, font
+  B. Saran turun bertahap 10,5-6,5pt sampai muat,
+  saran sangat panjang barulah foto/materi/tabel
+  ikut diringkas, isi tidak dipotong, pratinjau
+  cetak ringkas font saran bertingkat sama. Isian
+  Saran form wajib lapor web + mobile memakai
+  penyempurna kalimat AI LOKAL khusus PK (tombol
+  Sempurnakan dengan AI Lokal, hasil berdampingan
+  pakai/ubah/buang, asli tidak ditimpa, tidak
+  dialihkan ke Google; mobile POST
+  /api/mobile/v1/ai/sempurnakan). Label footer
+  tidak dicetak (13:55): pratinjau + PDF tanpa garis
+  kaki, label Dicetak dari MONALISA, dan nomor
+  halaman. Pratinjau A4
+  Cetak + PDF sungguhan, tombol per catatan di tab
+  Jadwal & Bimbingan Profil Klien, hak akses
+  caseload getKlienFor.
 - **Judul cetak Profil Klien (v3.74, Fayhsa 25 Des
   2026 10:35 WIB: "Laporan Klien di cetak menu
   profil klien ganti judulnya jadi Profil Klien ya
