@@ -48,7 +48,7 @@ const emailResend = require('./lib/email-resend');
 const asesmenV269 = require('./lib/asesmen-v269');
 // v2.72 — PDF sungguhan dokumen asesmen, dibuat lokal (PDFKit).
 const pdfAsesmenV272 = require('./lib/pdf-asesmen-v272');
-// v2.98 — PDF sungguhan Laporan Klien Profil 360, pola v2.72:
+// v2.98 — PDF sungguhan Cetak Profil Klien Profil 360, pola v2.72:
 // pratinjau HTML A4 + unduh PDF sesaat di memori, kop logo
 // Kemenimipas asli, tanpa kepala/kaki/URL peramban.
 const pdfLaporanKlienV298 = require('./lib/pdf-laporan-klien-v298');
@@ -14738,9 +14738,11 @@ app.get('/api/klien/:id', requireAuth, (req, res) => {
   res.json(klienDetail(k, req.user));
 });
 
-// ---------- v2.98 — Laporan Klien Profil 360 rapi A4 ----------
+// ---------- v2.98 — Cetak Profil Klien Profil 360 rapi A4 ----------
 // Fayhsa 22 Des 2026 21:55 WIB: "Kita rapihin ini yuk" + PDF
-// cetakan tombol Cetak Laporan Klien Ini. Cetakan lama dialog
+// cetakan tombol Cetak Profil Klien Ini (judul Profil
+// Klien sejak v3.74, Fayhsa 25 Des 2026 10:35 WIB;
+// sebelumnya Laporan Klien). Cetakan lama dialog
 // peramban membawa kepala/kaki bawaan peramban (judul + URL
 // profil aplikasi, "1 of 2", tanggal/jam), kop tanpa logo,
 // label tabel tidak konsisten, tabel Litmas/Jadwal sempit
@@ -14959,7 +14961,7 @@ function laporanKlienModelV298(k, user) {
   });
   const dicetak = fmtTglID(hariIniLocal());
   return {
-    judul: 'Laporan Klien — ' + (d.nama || ''),
+    judul: 'Profil Klien — ' + (d.nama || ''),
     kop: {
       logo: asesmenLogoBufferV272(),
       baris: [
@@ -15089,7 +15091,7 @@ tr{break-inside:avoid}
 @media print{body{margin:0}.kepala,.badge,table.data th{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style></head><body>
 ${kop}
-<h2 class="judul">LAPORAN KLIEN</h2>
+<h2 class="judul">PROFIL KLIEN</h2>
 ${kepalaHTML}
 ${model.bagian.map(bagianHTML).join('\n')}
 <p class="catatan-kaki">${escHtml(model.catatanKaki)}</p>
@@ -15110,7 +15112,7 @@ app.get('/api/klien/:id/laporan-klien', requireAuth, async (req, res) => {
       const pdf = await pdfLaporanKlienV298.buatPdfLaporanKlienV298(model);
       res.type('application/pdf')
         .set('Content-Disposition',
-          `attachment; filename="laporan-klien-${String(noRegTampilServer(k) || k.id).replace(/[^A-Za-z0-9._-]+/g, '-')}.pdf"`)
+          `attachment; filename="profil-klien-${String(noRegTampilServer(k) || k.id).replace(/[^A-Za-z0-9._-]+/g, '-')}.pdf"`)
         .set('Content-Length', String(pdf.length));
       return res.send(pdf);
     } catch (e) {
@@ -15118,7 +15120,7 @@ app.get('/api/klien/:id/laporan-klien', requireAuth, async (req, res) => {
         return res.status(503).json({ error: 'Unduhan PDF belum tersedia di perangkat ini. '
           + 'Gunakan tombol Cetak, lalu pilih Simpan sebagai PDF.' });
       }
-      console.error('PDF laporan klien gagal:', e && e.message);
+      console.error('PDF profil klien gagal:', e && e.message);
       return res.status(500).json({ error: 'Dokumen PDF gagal dibuat. '
         + 'Gunakan tombol Cetak, lalu pilih Simpan sebagai PDF.' });
     }
