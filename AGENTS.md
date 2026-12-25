@@ -817,9 +817,9 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   dibaca = hasil gradasi tanpa stamp tetap dikembalikan +
   dicatat log, proses tidak gagal karenanya. Lokal penuh,
   pesan jujur v2.93/v2.96 dan kompresi v2.59 tetap.
-- **Cetak Laporan Klien rapi A4 + PDF sungguhan (v2.98,
+- **Cetak Profil Klien rapi A4 + PDF sungguhan (v2.98,
   Fayhsa 22 Des 2026 21:55 WIB: "Kita rapihin ini yuk")**:
-  tombol Cetak Laporan Klien Ini Profil 360 membuka
+  tombol Cetak Profil Klien Ini Profil 360 membuka
   pratinjau HTML A4 berkop logo Kemenimipas asli + garis
   kop, kepala foto/nama/badge status-risiko/grid keterangan
   kunci seperti Profil 360 (info tidak dobel dengan isi),
@@ -841,7 +841,7 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   bapas.jakbar@kemenimipas.go.id, menggantikan
   bapasbarat.dki@gmail.com; laman
   bapasjakbar.kemenkumham.go.id TETAP). Semua permukaan kop
-  membaca config yang sama: Laporan Klien v2.98, sprint/surat
+  membaca config yang sama: Cetak Profil Klien v2.98, sprint/surat
   tugas, dan kop asesmen (pratinjau HTML + PDF — laman/pos-el
   tertanam lama di server.js + lib/pdf-asesmen-v272.js diganti
   model.kop dari config). Nol sisa gmail lama di kop mana pun.
@@ -882,7 +882,7 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   sudah per kategori). Diversi tetap urusan anak secara
   substansi — pilihan layanannya tidak dikunci sistem.
 - **Foto klien ikut dicetak (v2.24)**: dokumen cetak laporan
-  klien (Cetak Laporan Klien Profil 360, Kartu Pembimbingan,
+  klien (Cetak Profil Klien Profil 360, Kartu Pembimbingan,
   Dokumen Orientasi, Catatan Hasil Bimbingan, Laporan Hasil
   Kunjungan Rumah) menyertakan foto klien proporsional di
   kop/identitas; belum ada foto = placeholder inisial +
@@ -2408,6 +2408,18 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   reduced-motion tetap. Isi/CMS/API/menu Login
   Petugas/bersih Monalisa-Siap Kerja tidak berubah,
   /login Host publik diarahkan v3.56.
+- **Judul cetak Profil Klien (v3.74, Fayhsa 25 Des
+  2026 10:35 WIB: "Laporan Klien di cetak menu
+  profil klien ganti judulnya jadi Profil Klien ya
+  di PDFnya juga")**: cetakan Profil 360 yang
+  sebelumnya berjudul Laporan Klien kini Profil
+  Klien di semua permukaan — tombol Cetak Profil
+  Klien Ini, judul pratinjau "Profil Klien — <nama>",
+  judul dokumen pratinjau HTML + PDF "PROFIL KLIEN",
+  judul model/metadata PDF, nama berkas unduhan
+  profil-klien-<noreg>.pdf (saran aplikasi +
+  Content-Disposition server sama). Isi, kop, hak
+  akses, dan endpoint internal tidak berubah.
 - **Foto daftar klien mobile (v3.73, Fayhsa 25 Des
   2026 10:02 WIB)**: kartu Daftar Klien Monalisa
   Mobile (Aktif Bimbingan saja, paginasi 30) ikut
