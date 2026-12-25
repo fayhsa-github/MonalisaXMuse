@@ -602,6 +602,34 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tanpa PDF dan tanpa tautan tugas. Gerbang penugasan
   hanya untuk sprint ber-PDF; tanpa cara nomor saja dan
   tanpa tugas tetap ditolak, nomor tidak terbakar.
+- Klien 360 3D interaktif di Profil Klien Monalisa
+  Mobile (v3.80, Fayhsa 25 Des 2026 19:30-20:35 WIB):
+  foto klien di tengah bola orbit, enam simpul penting
+  saja (Status & Proses, Penjamin, Perkara & Layanan,
+  Wajib Lapor, PK, Dokumen), status + langkah berikutnya
+  besar langsung terbaca, seret memutar 360 derajat,
+  klik simpul detail ringkas, tema warna font mengikuti
+  gaya mobile navy-emas terang-gelap Plus Jakarta Sans.
+  Data JSON ringkas klien_360 dari server caseload PK
+  penanya, tanpa alamat lengkap/NIK/isi dokumen.
+- Landing ELBAR NET + coretan + Lottie (v3.81,
+  Fayhsa 25 Des 2026 20:37 WIB dari preview):
+  hero SATU efek saja NET titik-garis canvas lokal
+  navy-emas (pengganti partikel + cahaya kursor,
+  tanpa Three.js/Vanta berat, tanpa CDN, berhenti
+  di luar layar, titik lebih sedikit di HP),
+  coretan tangan kata penting judul (kembali,
+  terbuka) tergambar sekali saat muncul, satu
+  animasi Lottie cincin emas + centang loop pelan
+  di Layanan (player lokal vendor/lottie_light.min.js
+  dimuat malas saat Layanan mendekat, berhenti di
+  luar layar, ikut allowlist Host publik). Terang
+  bawaan + gelap pilihan, warna NET/coretan/centang
+  ikut tema, reduced-motion dihormati. Isi CMS,
+  menu Login Petugas, statistik agregat mati tidak
+  berubah. Marquee nilai + kecamatan di bawah
+  hero/peta dihilangkan (Fayhsa 25 Des 2026
+  20:39 WIB).
 - Penunjukan PK menerbitkan sprint (Surat Perintah) draft +
   tepat SATU WhatsApp berisi notif + link draft Google Docs
   (backend Apps Script Fayhsa; template 15 placeholder final,
