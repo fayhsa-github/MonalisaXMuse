@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.78';
+const APP_VERSION = 'v3.79';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -7578,13 +7578,13 @@ async function renderSuratPerintah(v) {
         <select id="spJenis" style="margin-top:6px">${persuratanJenisOptions(d.jenis)}</select>
         <p class="muted small" id="spJenisHint" style="margin:4px 0 0">${(d.jenis || []).filter(j => j.aktif).length ? (d.jenis || []).filter(j => j.aktif).length + ' klasifikasi tersedia; ketik untuk mencari.' : 'Klasifikasi belum tersedia; hubungi Admin TU.'}</p></div>
       <div><label>Tanggal Surat</label><input id="spTanggal" type="date" value="${hariIniLokalISO()}"></div>
-      ${ME && ME.peran === 'PK' ? `<div><label>Tugas yang Ditugaskan kepada Anda (selain pembimbingan klien)</label>
+      ${ME && ME.peran === 'PK' ? `<div id="spBlokTugas"><label>Tugas yang Ditugaskan kepada Anda (selain pembimbingan klien)</label>
         <select id="spTugas" onchange="persuratanTugasSprintBerubah()"><option value="">— Pilih tugas yang ditugaskan kepada Anda —</option>
         ${(d.tugas_sprint || []).length
           ? d.tugas_sprint.map(t => `<option value="${t.tugas_id}">${esc(t.layanan_label || t.jenis_tugas || 'Tugas')} • ${esc(t.klien_nama || 'Klien')}${t.kategori ? ' (' + esc(t.kategori) + ')' : ''}</option>`).join('')
           : '<option value="" disabled>Tidak ada tugas Litmas/Pendampingan/Pengawasan/Limpah/Anak yang berjalan</option>'}
         </select>
-        <p class="muted small" style="margin:4px 0 0">Belum ada penugasan yang dipilih, Surat Perintah belum bisa dibuat dan nomor belum bisa diambil. Memilih tugas mengisi jenis, perihal, menimbang, dasar, dan untuk dari tugas itu. Tugas pembimbingan klien tidak memakai Surat Perintah ini.</p>
+        <p class="muted small" style="margin:4px 0 0">Memilih tugas mengisi jenis, perihal, menimbang, dasar, dan untuk dari tugas itu, dokumen PDF-nya dibuat langsung. Tugas pembimbingan klien tidak memakai Surat Perintah ber-PDF ini. Tidak ada tugas? Pakai cara Ambil Nomor Saja di bawah — tercatat di buku tanpa PDF.</p>
         </div>` : ''}
     </div>
     <div style="margin-top:10px"><label>Perihal <span class="req">*</span></label>
@@ -7598,23 +7598,39 @@ async function renderSuratPerintah(v) {
       <div><label>Tempat Pelaksanaan <span class="req">*</span></label><input id="spTempat" placeholder="Contoh: Ruang rapat, instansi tujuan…"></div>
       <div><label>Atas Nama / Unit yang Meminta</label><input id="spUnitPeminta" placeholder="Contoh: Sub Bagian Tata Usaha"></div>
     </div>` : `
+    <div style="margin-top:10px"><label>Cara Pengambilan</label>
+      <select id="spCara" onchange="persuratanCaraBerubah()">
+        <option value="SPRINT">Dari tugas yang ditugaskan — Surat Perintah ber-PDF</option>
+        <option value="NOMOR_SAJA">Ambil Nomor Saja — tanpa tugas, tercatat di buku, tanpa PDF</option>
+      </select>
+      <p class="muted small" style="margin:4px 0 0">Tidak ada tugas yang ditugaskan? Ambil Nomor Saja tetap bisa: isi perihal, deskripsi, tanggal pelaksanaan, dan tempat — nomornya tercatat di Buku Register Surat Perintah.</p></div>
+    <div id="spBlokNomorSaja" style="display:none">
+      <div style="margin-top:10px"><label>Deskripsi Kegiatan <span class="req">*</span></label>
+        <textarea id="spDeskripsi" rows="3" placeholder="Contoh: Menghadiri rapat koordinasi… / melaksanakan tugas…"></textarea></div>
+      <div style="margin-top:10px"><label>Atas Nama / Unit yang Meminta</label>
+        <input id="spUnitPeminta" placeholder="Contoh: Seksi Bimbingan Klien Dewasa"></div>
+    </div>
+    <div id="spBlokSprint">
     <div class="form-grid" style="margin-top:10px">
       <div><label>Jenis Surat Perintah</label>
         <select id="spJenisSprint" onchange="persuratanJenisSprintBerubah()">
           ${(d.jenis_sprint || []).map(j => `<option value="${esc(j.kode_jenis)}">${esc(j.label)} (${esc(j.kode)})</option>`).join('')}
         </select>
         <p class="muted small" style="margin:4px 0 0">Pilih jenisnya, isi di bawah terisi bawaan jenis itu dan bisa diubah — dokumen PDF dibuat langsung, tanpa Google Docs.</p></div>
-      <div><label>Tanggal Pelaksanaan</label><input id="spTglPelaksanaan" type="date" value="${hariIniLokalISO()}"></div>
-      <div><label>Tempat Pelaksanaan</label><input id="spTempat" placeholder="Contoh: Lapas/Rutan, rumah penjamin, Pengadilan Negeri…"></div>
     </div>
     <div style="margin-top:10px"><label>Menimbang</label>
       <textarea id="spMenimbang" rows="3" placeholder="Satu butir per baris"></textarea></div>
     <div style="margin-top:10px"><label>Dasar</label>
       <textarea id="spDasar" rows="3" placeholder="Satu butir per baris"></textarea></div>
     <div style="margin-top:10px"><label>Untuk (memerintahkan Pembimbing Kemasyarakatan)</label>
-      <textarea id="spUntuk" rows="3"></textarea></div>`}
+      <textarea id="spUntuk" rows="3"></textarea></div>
+    </div>
+    <div class="form-grid" style="margin-top:10px">
+      <div><label>Tanggal Pelaksanaan</label><input id="spTglPelaksanaan" type="date" value="${hariIniLokalISO()}"></div>
+      <div><label>Tempat Pelaksanaan</label><input id="spTempat" placeholder="Contoh: Lapas/Rutan, rumah penjamin, Pengadilan Negeri…"></div>
+    </div>`}
     <div class="btn-row" style="margin-top:12px">
-      <button class="gold" onclick="persuratanAmbilPerintah()">${ME && ME.peran !== 'PK' ? 'Ambil Nomor Saja' : 'Ambil Nomor Surat Perintah'}</button>
+      <button class="gold" id="spTombolAmbil" onclick="persuratanAmbilPerintah()">${ME && ME.peran !== 'PK' ? 'Ambil Nomor Saja' : 'Ambil Nomor Surat Perintah'}</button>
     </div>
   </div>
   <div class="card anim-in-1" style="margin-top:14px">
@@ -7636,10 +7652,25 @@ async function renderSuratPerintah(v) {
       : emptyState('📗', 'Belum ada nomor', 'Nomor Surat Perintah yang Anda ambil akan tercatat di sini.')}
   </div>`;
 }
+function persuratanCaraBerubah() {
+  const cara = document.getElementById('spCara')?.value;
+  const nomorSaja = cara === 'NOMOR_SAJA';
+  const tampil = (id, ya) => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = ya ? '' : 'none';
+  };
+  tampil('spBlokTugas', !nomorSaja);
+  tampil('spBlokSprint', !nomorSaja);
+  tampil('spBlokNomorSaja', nomorSaja);
+  const tombol = document.getElementById('spTombolAmbil');
+  if (tombol) tombol.textContent = nomorSaja
+    ? 'Ambil Nomor Saja' : 'Ambil Nomor Surat Perintah';
+}
 async function persuratanAmbilPerintah() {
   const perihal = document.getElementById('spPerihal').value.trim();
   if (!perihal) { toast('Perihal wajib diisi.', 'err'); return; }
-  if (ME && ME.peran !== 'PK') {
+  if ((ME && ME.peran !== 'PK')
+    || document.getElementById('spCara')?.value === 'NOMOR_SAJA') {
     const deskripsi = document.getElementById('spDeskripsi').value.trim();
     const tglPelaksanaan = document.getElementById('spTglPelaksanaan').value;
     const tempat = document.getElementById('spTempat').value.trim();
@@ -7662,7 +7693,7 @@ async function persuratanAmbilPerintah() {
     return;
   }
   if (!document.getElementById('spTugas')?.value) {
-    toast('Belum ada penugasan yang dipilih — pilih tugas dulu, nomor belum diambil.', 'err');
+    toast('Belum ada penugasan yang dipilih — pilih tugas untuk Surat Perintah ber-PDF, atau ganti cara ke Ambil Nomor Saja. Nomor belum diambil.', 'err');
     return;
   }
   const selTugas = document.getElementById('spTugas');
