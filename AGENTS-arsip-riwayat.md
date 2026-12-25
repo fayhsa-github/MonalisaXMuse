@@ -12595,3 +12595,80 @@ bagian, catatan kaki, hak akses getKlienFor, dan
 endpoint internal /api/klien/:id/laporan-klien
 tidak berubah; nama fungsi/berkas kode internal
 tetap. Test tools/test-v374.mjs. APP_VERSION v3.74.
+
+## Definisi v3.75
+
+Catatan Hasil Bimbingan otomatis bentuk PDF
+(Fayhsa 25 Des 2026 13:36 WIB contoh format
+docx, 13:38 WIB kop sesuaikan kop Monalisa
+existing asesmen/Profil Klien pos-el
+bapas.jakbar@kemenimipas.go.id dan Kepala
+Kepala Bapas sekarang Raden Mas Kristyo
+Nugroho dari config instansi, bukan nama contoh
+lama). Model server catatanBimbinganModelV375 +
+pratinjau HTML A4 catatanBimbinganHTMLV375 +
+PDF lib/pdf-catatan-bimbingan-v375.js sesaat di
+memori, endpoint GET
+/api/catatan-bimbingan/:id/cetak (?format=pdf
+unduhan catatan-hasil-bimbingan-<noreg>-<tanggal>.pdf),
+hak akses caseload getKlienFor. Isi otomatis dari
+catatan_bimbingan tercatat: status/jenis bimbingan
+label program penuh, nomor registrasi, bimbingan
+ke turunan urutan catatan klien, PK pencatat
+created_by + spesimen, tanggal/jam created_at,
+tempat Ruang Bimbingan + alamat kantor config,
+A Materi keterangan jadwal khusus (kosong Belum
+tercatat), B Saran isi catatan, C Dokumentasi
+foto Foto Bukti Pelaksanaan tanggal sama bila ada
+(kosong jujur), Mengetahui Kepala nama_kepala +
+logo tanda tangan elektronik KEMENIMIPAS persis
+gambar Fayhsa 13:40 WIB (perisai gembok emas,
+latar hitam dibersihkan transparan, tertanam
+base64 lib/logo-ttd-elektronik-kepala-v375.js
+ikut paket teks; sapuan cetakV16 Mengetahui
+Kepala lewat /logo-ttd-elektronik-kepala.png
+login), placeholder ${ttd_pengirim} persis di
+tengah blok tanda tangan pratinjau+PDF untuk
+barcode Srikandi (13:41), PK spesimen PK
+pencatat created_by Profil Saya (13:42, kosong
+jujur belum ada). Form wajib lapor web
+(openWajibLaporModal + POST
+/api/klien/:id/wajib-lapor multipart) dan mobile
+(LayarCatatWajibLapor + antrean offline) sama
+persis field contoh: tanggal/jam pelaksanaan,
+materi bimbingan, saran/catatan, tempat, alamat
+kegiatan, foto dokumentasi; server simpan
+catatan_bimbingan kolom materi_bimbingan,
+jam_pelaksanaan, tempat_bimbingan,
+alamat_kegiatan, foto_dokumen_id (migrasi
+migrateV375 + schema, data lama utuh), dokumen
+membaca field form (fallback lama keterangan
+jadwal/created_at/tempat-alamat config/foto
+tanggal sama). Tombol Cetak
+Catatan Hasil Bimbingan per catatan tercatat di
+tab Jadwal & Bimbingan Profil Klien
+(klienDetail catatan_bimbingan). Fayhsa 13:46
+WIB: dokumen satu halaman A4 saja, ukuran font
+Saran disesuaikan otomatis supaya tidak lebih
+satu halaman — PDF merencanakan tata letak,
+font B. Saran 10,5 turun bertahap sampai 6,5pt,
+bila masih belum muat foto dokumentasi/materi/
+tabel/kop ikut diringkas bertahap, tanpa halaman
+kedua dan tanpa memotong isi; pratinjau HTML
+cetak A4 ringkas dengan font saran bertingkat
+menurut beban isian. Isian Saran form wajib
+lapor memakai penyempurna kalimat AI lokal:
+web aiTombolHTML hanyaLokal (server
+/api/ai/sempurnakan hanya_lokal memaksa lokal,
+tidak dialihkan Google), mobile tombol
+Sempurnakan dengan AI Lokal + hasil berdampingan
+pakai/ubah/buang lewat POST
+/api/mobile/v1/ai/sempurnakan khusus PK token
+mobile, ai_log permukaan Saran wajib lapor
+mobile penyedia lokal tanpa isi teks. Fayhsa
+13:55 WIB: label footer tidak dicetak —
+pratinjau + PDF tanpa garis kaki, label Dicetak
+dari MONALISA, dan nomor halaman. Contoh PDF
+data karangan satu halaman di
+your_files/contoh-catatan-hasil-bimbingan/.
+Test tools/test-v375.mjs. APP_VERSION v3.75.
