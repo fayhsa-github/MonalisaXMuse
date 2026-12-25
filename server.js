@@ -9779,13 +9779,15 @@ function migrateV367() {
 try { migrateV367(); } catch (e) { console.log('Migrasi v3.67 dilewati:', e.message); }
 app.get('/api/mobile/v1/klien', requireMobilePkV363, (req, res) => {
   // Daftar Klien mobile (tambahan v3.64, Fayhsa 24 Des 2026
-  // 21:21 WIB): hanya caseload PK penanya yang masih berjalan —
-  // Aktif Bimbingan + Belum Aktif Bimbingan/Litmas Saja turunan
-  // existing, Berakhir — Arsip (termasuk Bebas Murni) dan klien
-  // terarsip salah input tidak tampil, persis daftar kerja web.
-  // ?cari= menyaring nama/nomor registrasi tidak peka huruf
-  // (pola LIKE di-escape, kata cari tidak dicatat audit).
-  // Ringkas saja: tanpa alamat/NIK/HP klien/penjamin.
+  // 21:21 WIB; dipersempit Fayhsa 25 Des 2026 09:12 WIB):
+  // hanya caseload PK penanya yang Aktif Bimbingan menurut
+  // status turunan existing (klienAktifSQL, predikat yang
+  // sama dengan hitungan klien aktif Mona) — Belum Aktif,
+  // Litmas Saja, Berakhir — Arsip, dan klien terarsip salah
+  // input tidak tampil. ?cari= menyaring nama/nomor
+  // registrasi di dalam klien aktif itu saja, tidak peka
+  // huruf (pola LIKE di-escape, kata cari tidak dicatat
+  // audit). Ringkas saja: tanpa alamat/NIK/HP klien/penjamin.
   const cari = typeof req.query.cari === 'string'
     ? req.query.cari.trim().slice(0, 80) : '';
   const pola = cari
@@ -9802,29 +9804,24 @@ app.get('/api/mobile/v1/klien', requireMobilePkV363, (req, res) => {
   const { limit, offset } = mobileV367.paginasiV367(req.query);
   const paramsCaseload = [req.user.id, req.user.id, req.user.id,
     req.user.id, req.user.id, ...(pola ? [pola, pola, pola] : [])];
+  // Total dari query hitung yang sama saringannya dengan
+  // daftar (Fayhsa 25 Des 2026 09:10-09:12 WIB): label
+  // aplikasi "menampilkan X dari total klien Aktif
+  // Bimbingan", totalnya sama dengan klien aktif Mona,
+  // tanpa request tambahan dan tanpa unduh penuh.
+  const saringanAktif = `k.arsip_pada IS NULL
+      AND ${caseloadKlienMobileV364SQL()}
+      AND ${klienAktifSQL('k')}
+      ${pola ? `AND (k.nama LIKE ? ESCAPE '\\'
+        OR k.no_registrasi LIKE ? ESCAPE '\\'
+        OR k.no_register_lama LIKE ? ESCAPE '\\')` : ''}`;
   const total = db.prepare(`SELECT COUNT(*) c FROM klien k
-    WHERE k.arsip_pada IS NULL
-      AND ${caseloadKlienMobileV364SQL()}
-      AND NOT ${klienBerakhirSQL('k')}
-      ${pola ? `AND (k.nama LIKE ? ESCAPE '\\'
-        OR k.no_registrasi LIKE ? ESCAPE '\\'
-        OR k.no_register_lama LIKE ? ESCAPE '\\')` : ''}`)
-    .get(...paramsCaseload).c;
+    WHERE ${saringanAktif}`).get(...paramsCaseload).c;
   const rows = db.prepare(`SELECT k.id, k.nama, k.no_registrasi,
-      k.no_register_lama, k.kategori, k.jenis_program, k.tgl_akhir,
-      CASE WHEN ${klienAktifSQL('k')} THEN 'aktif'
-        WHEN ${klienBelumAktifJalurSQL('k')} THEN 'belum_aktif'
-        ELSE 'litmas_saja' END AS keaktifan
+      k.no_register_lama, k.kategori, k.jenis_program, k.tgl_akhir
     FROM klien k
-    WHERE k.arsip_pada IS NULL
-      AND ${caseloadKlienMobileV364SQL()}
-      AND NOT ${klienBerakhirSQL('k')}
-      ${pola ? `AND (k.nama LIKE ? ESCAPE '\\'
-        OR k.no_registrasi LIKE ? ESCAPE '\\'
-        OR k.no_register_lama LIKE ? ESCAPE '\\')` : ''}
-    ORDER BY (CASE keaktifan WHEN 'aktif' THEN 0
-        WHEN 'belum_aktif' THEN 1 ELSE 2 END),
-      k.nama COLLATE NOCASE ASC, k.id ASC
+    WHERE ${saringanAktif}
+    ORDER BY k.nama COLLATE NOCASE ASC, k.id ASC
     LIMIT ? OFFSET ?`)
     .all(...paramsCaseload, limit, offset);
   // Kedudukan terbaru sehalaman dalam satu query (sebelumnya
@@ -9845,19 +9842,20 @@ app.get('/api/mobile/v1/klien', requireMobilePkV363, (req, res) => {
     return { id: k.id, nama: k.nama,
       no_registrasi: noRegTampilServer(k) || k.no_registrasi || null,
       kategori: k.kategori || null,
-      status_label: keaktifanLabelV152(k.keaktifan),
+      status_label: keaktifanLabelV152('aktif'),
       program: (ked && ked.program) || k.jenis_program || null,
-      wajib_lapor_berikut: k.keaktifan === 'aktif'
-        ? wajibLaporBerikutnya(k.id).tanggal : null,
+      wajib_lapor_berikut: wajibLaporBerikutnya(k.id).tanggal,
       tgl_akhir: (ked && ked.tgl_akhir) || k.tgl_akhir || null };
   });
   catatAuditV187({ user: req.user, aksi: 'Daftar Klien Mobile',
     modul: 'Mobile', entitasId: req.user.id,
     entitasLabel: req.user.nama,
-    detail: 'Daftar klien mobile dibuka (' + klien.length
-      + ' dari ' + total + ' klien tampil; kata pencarian tidak dicatat)',
+    detail: 'Daftar klien Aktif Bimbingan mobile dibuka ('
+      + klien.length + ' dari ' + total
+      + ' klien tampil; kata pencarian tidak dicatat)',
     req, statusHttp: 200 });
-  res.json({ ok: true, klien, total, limit, offset,
+  res.json({ ok: true, klien, total, total_aktif: total,
+    limit, offset,
     ada_berikutnya: offset + klien.length < total });
 });
 app.get('/api/mobile/v1/klien/:id', requireMobilePkV363, (req, res) => {
@@ -9874,8 +9872,17 @@ app.get('/api/mobile/v1/klien/:id', requireMobilePkV363, (req, res) => {
     ORDER BY (status='Aktif') DESC, id DESC LIMIT 1`).get(k.id);
   const keaktifan = klienKeaktifan(k.id);
   const pj = penjaminAktifKlien(k.id);
+  // Foto klien satu sumber Profil 360 web (klien.foto_dokumen_id,
+  // Fayhsa 25 Des 2026 09:21 WIB): hanya penanda + jalur mobile
+  // terautentikasi di bawah, berkasnya tidak ikut JSON. Belum
+  // ada foto = ada_foto false, aplikasi menampilkan inisial.
+  const fotoKlien = fotoKlienViewV159(k);
   res.json({ ok: true,
     klien: { id: k.id, nama: k.nama,
+      ada_foto: !!fotoKlien,
+      foto_url: fotoKlien
+        ? `/api/mobile/v1/klien/${k.id}/foto?v=${fotoKlien.dokumen_id}`
+        : null,
       no_registrasi: noRegTampilServer(k) || k.no_registrasi || null,
       kategori: k.kategori || null,
       status_label: keaktifanLabelV152(keaktifan),
@@ -9885,6 +9892,31 @@ app.get('/api/mobile/v1/klien/:id', requireMobilePkV363, (req, res) => {
       tgl_akhir: (ked && ked.tgl_akhir) || k.tgl_akhir || null },
     penjamin: pj ? { nama: pj.nama, hubungan: pj.hubungan || null,
       no_hp: pj.no_telp || null } : null });
+});
+// Foto klien Profil Klien mobile (Fayhsa 25 Des 2026 09:21
+// WIB): berkas yang sama dengan Profil 360 web, hanya
+// caseload PK penanya (predikat sama detail di atas, klien
+// PK lain 404), token mobile, mime gambar saja, no-store,
+// tanpa nama berkas mentah. Belum ada foto = 404 jujur,
+// aplikasi menampilkan inisial.
+app.get('/api/mobile/v1/klien/:id/foto', requireMobilePkV363, (req, res) => {
+  const k = db.prepare(`SELECT k.* FROM klien k
+    WHERE k.id=? AND k.arsip_pada IS NULL
+      AND ${caseloadKlienMobileV364SQL()}`)
+    .get(req.params.id, req.user.id, req.user.id, req.user.id,
+      req.user.id, req.user.id);
+  if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
+  const foto = fotoKlienViewV159(k);
+  if (!foto) return res.status(404).json({ error: 'Foto klien belum ada' });
+  const d = db.prepare('SELECT * FROM dokumen WHERE id=?').get(foto.dokumen_id);
+  const berkas = d ? pathUploadsAmanV177(d.nama_file) : null;
+  if (!d || !berkas || !fs.existsSync(berkas)) {
+    return res.status(404).json({ error: 'Foto klien belum ada' });
+  }
+  res.type(['image/jpeg', 'image/png', 'image/webp'].includes(d.mime)
+    ? d.mime : 'image/jpeg');
+  res.set('Cache-Control', 'no-store');
+  res.sendFile(berkas);
 });
 // --- Persuratan + wajib lapor + H-7 mobile (tambahan v3.64,
 // Fayhsa 24 Des 2026 21:22 WIB "Surat perintah dan lainnya?") ---
@@ -10846,8 +10878,16 @@ app.post('/api/mobile/v1/mona', requireMobilePkV363, async (req, res) => {
       jawaban: 'Mohon maaf, Bapak/Ibu, saya belum bisa memeriksa data itu saat ini. Silakan coba lagi sebentar lagi ya.',
       tabel: null, sensitif: false });
   }
+  // Jawaban daftar mobile: pengantar + tabel + penutup
+  // diteruskan persis pola web, supaya daftar teks di
+  // jawaban tidak dobel dengan tabel (Fayhsa 25 Des 2026
+  // 07:02 WIB: daftar teks + tabel kosong di mobile).
   res.json({ ok: true,
     jawaban: String(hasil.jawaban || hasil.pengantar || hasil.error || ''),
+    pengantar: hasil.tabel && hasil.pengantar
+      ? String(hasil.pengantar) : null,
+    penutup: hasil.tabel && hasil.penutup
+      ? String(hasil.penutup) : null,
     tabel: mobileV364.tabelMonaMobileV364(hasil.tabel),
     sensitif: !!hasil.sensitif });
 });
