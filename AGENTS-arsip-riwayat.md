@@ -12719,3 +12719,24 @@ Server lama belum mengirim jadwal_bimbingan =
 aplikasi menampilkan belum bisa dimuat jujur,
 bukan kosong karangan. Test tools/test-v376.mjs.
 APP_VERSION v3.76.
+
+## Definisi v3.77 — Mona jadwal wajib lapor klien bernama
+
+Screenshot Fayhsa 25 Des 2026 17:32 WIB: "Kapan jadwal
+wajib lapor awal purwadi?" dijawab daftar wajib lapor
+hari ini dan lanjutan "Jadi jadwal wajib lapor
+berikutnya tanggal berapa?" mengulang daftar yang sama.
+Sebab: nama di akhir sesudah frasa jadwal wajib lapor
+tidak dikenali namaDicariMonaV340, jatuh lingkup wajlap
+generik, konteks nama terakhir kosong. Perbaikan
+lib/chatbot-mona-v319.js: pola nama sesudah
+(kapan) jadwal/wajib lapor (berikutnya) + kata
+jadwal/minggu bukan nama (hari/besok/minggu/
+berikutnya/tanggal menggugurkan daftar generik tetap
+wajlap/wajlap-minggu); konteksMonaV345 lanjutan
+wajib lapor berikutnya/tanggal berapa/kapan memakai
+nama klien terakhir = klien-spesifik, dijawab
+jawabanKlienSpesifikMonaV319 server (wajib lapor
+berikutnya tanggal turunan existing) dalam hak akses
+penanya, ambigu/tidak ditemukan pola existing.
+Test tools/test-v377.mjs. APP_VERSION v3.77.
