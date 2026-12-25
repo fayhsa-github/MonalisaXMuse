@@ -12799,3 +12799,30 @@ tugas tertaut ditugaskan ke PK itu sebelum nomor diambil
 tugas/nomor saja dihapus dari form web+mobile.
 Test tools/test-v378.mjs.
 APP_VERSION v3.78.
+
+## Definisi v3.79 — PK ambil nomor saja tanpa tugas
+
+Fayhsa 25 Des 2026 18:55 WIB: PK juga dibuka untuk yang
+tidak ada tugas. Menu Surat Perintah web + Surat Perintah
+Saya mobile PK sekarang dua cara: (1) dari tugas yang
+ditugaskan (picker existing, pembimbingan dikecualikan)
+menghasilkan Surat Perintah ber-PDF generik v3.78;
+(2) Ambil Nomor Saja seperti selain PK — form perihal,
+deskripsi kegiatan, tanggal pelaksanaan, tempat
+pelaksanaan, atas nama/unit peminta, tercatat di Buku
+Surat Perintah (cara NOMOR_SAJA, badge Nomor saja,
+bisa_cetak false, endpoint cetak web+mobile menolak
+jujur), tanpa tautan tugas dan tanpa PDF. Server:
+POST /api/surat-perintah menerima cara NOMOR_SAJA dari
+peran apa pun yang berhak buat (selain PK tetap jalur
+ini), POST /api/mobile/v1/surat-perintah/ambil menerima
+cara NOMOR_SAJA token PK; validasi isian wajib sebelum
+nomor diambil (kurang = ditolak, nomor tidak terbakar),
+urutan atomik per klasifikasi sama, batal tetap tercatat
+tidak dipakai ulang. Gerbang penugasan
+gerbangTugasSprintV378 hanya untuk sprint ber-PDF:
+tanpa cara nomor saja dan tanpa tugas tertaut tetap
+ditolak. GET buku web+mobile bisa_nomor_saja untuk yang
+berhak buat; baris mobile membawa cara/deskripsi/
+unit_peminta. Test tools/test-v379.mjs.
+APP_VERSION v3.79.
