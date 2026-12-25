@@ -10126,6 +10126,9 @@ function suratPerintahMobileV364(r) {
       .definisiJenisSprintV378(r.jenis_sprint) || {}).label || null,
     tanggal_pelaksanaan: r.tanggal_pelaksanaan || null,
     tempat: r.tempat || null,
+    cara: r.cara || null,
+    deskripsi: r.deskripsi || null,
+    unit_peminta: r.unit_peminta || null,
     bisa_cetak: r.status !== 'BATAL' && r.cara !== 'NOMOR_SAJA',
     status_label: r.status === 'BATAL' ? 'Batal' : 'Tercatat',
     tautan_draft: tautanDraft };
@@ -10144,6 +10147,8 @@ app.get('/api/mobile/v1/surat-perintah', requireMobilePkV363, (req, res) => {
     ORDER BY urut DESC LIMIT 100`)
     .all(tahun, sid(req.user.id), sid(req.user.id));
   res.json({ ok: true, bisa_ambil:
+    bolehAkses(req.user, 'surat-perintah', 'buat') !== false,
+    bisa_nomor_saja:
     bolehAkses(req.user, 'surat-perintah', 'buat') !== false,
     jenis_sprint: pdfSuratPerintahV378.daftarJenisSprintV378(),
     tugas_sprint: tugasSprintPkV378(req.user),
@@ -10178,6 +10183,43 @@ app.post('/api/mobile/v1/surat-perintah/ambil',
     }
     const tanggalSurat = tanggalPersuratanSah(b.tanggal_surat)
       || hariIniLocal();
+    // Ambil nomor saja PK (Fayhsa 25 Des 2026 18:55 WIB):
+    // PK juga dibuka tanpa tugas seperti selain PK — isi
+    // perihal, deskripsi, tanggal pelaksanaan, tempat,
+    // tercatat di Buku Surat Perintah tanpa PDF. Gerbang
+    // penugasan hanya untuk sprint ber-PDF dari tugas.
+    if (String(b.cara || '').toUpperCase() === 'NOMOR_SAJA') {
+      const deskripsi = String(b.deskripsi || '').trim().slice(0, 2000);
+      const tempatNomor = String(b.tempat || '').trim().slice(0, 500);
+      const tglPelaksanaan = b.tanggal_pelaksanaan
+        ? tanggalPersuratanSah(b.tanggal_pelaksanaan) : null;
+      if (!deskripsi) {
+        return res.status(400).json({ error: 'Deskripsi kegiatan wajib diisi untuk pengambilan nomor Surat Perintah' });
+      }
+      if (!tglPelaksanaan) {
+        return res.status(400).json({ error: 'Tanggal pelaksanaan wajib diisi (format YYYY-MM-DD)' });
+      }
+      if (!tempatNomor) {
+        return res.status(400).json({ error: 'Tempat pelaksanaan wajib diisi' });
+      }
+      const hasilNomor = ambilNomorBukuPerintahV237(req.user, jenis,
+        tanggalSurat, perihal, null, {
+          cara: 'NOMOR_SAJA', deskripsi,
+          tanggal_pelaksanaan: tglPelaksanaan, tempat: tempatNomor,
+          unit_peminta: String(b.unit_peminta || '').trim().slice(0, 300)
+            || null });
+      catatAuditV187({ user: req.user,
+        aksi: 'Ambil Nomor Saja Surat Perintah Mobile', modul: 'Mobile',
+        entitasId: hasilNomor.catatan.id,
+        entitasLabel: hasilNomor.catatan.nomor,
+        detail: 'Nomor Surat Perintah ' + hasilNomor.catatan.nomor
+          + ' diambil nomor saja tanpa tugas dari aplikasi mobile'
+          + ' (perihal tidak dicatat)',
+        req, statusHttp: 200 });
+      return res.json({ ok: true, nomor: hasilNomor.catatan.nomor,
+        sudah_ada: false, cara: 'NOMOR_SAJA',
+        surat: suratPerintahMobileV364(hasilNomor.catatan) });
+    }
     const gerbangMobile = gerbangTugasSprintV378(req.user, b);
     if (gerbangMobile.error) {
       return res.status(400).json({ error: gerbangMobile.error });
@@ -29789,11 +29831,12 @@ function tugasSprintPkV378(user) {
     return hasil;
   } catch (e) { return []; }
 }
-// Gerbang penugasan (Fayhsa 25 Des 2026 17:54 WIB): belum
-// ada penugasan belum bisa buat Surat Perintah dan ambil
-// nomor Surat Perintah. Tanpa tugas tertaut yang
-// ditugaskan ke PK itu ditolak jujur sebelum nomor diambil,
-// nomor tidak terbakar.
+// Gerbang penugasan sprint ber-PDF (Fayhsa 25 Des 2026
+// 17:54 WIB; dilonggarkan 18:55 WIB untuk ambil nomor
+// saja): Surat Perintah ber-PDF hanya dari tugas yang
+// ditugaskan ke PK itu. Tanpa tugas tertaut ditolak jujur
+// sebelum nomor diambil, nomor tidak terbakar; ambil
+// nomor saja tanpa tugas jalurnya sendiri di atas.
 function gerbangTugasSprintV378(user, b) {
   if (!b || !b.tugas_id) {
     return { error: 'Belum ada penugasan yang dipilih — Surat Perintah hanya dibuat dari tugas yang ditugaskan kepada Anda. Pilih tugas dulu, nomor belum diambil.' };
@@ -29977,7 +30020,7 @@ app.get('/api/surat-perintah', requireAuth, (req, res) => {
     WHERE tahun=? AND pic_id IN (?, ?||'.0') ORDER BY urut DESC LIMIT 500`)
     .all(tahun, sid(req.user.id), sid(req.user.id));
   res.json({ tahun, jenis: daftarJenisSuratV237('PERINTAH', true),
-    bisa_nomor_saja: req.user.peran !== 'PK',
+    bisa_nomor_saja: bolehAkses(req.user, 'surat-perintah', 'buat') !== false,
     jenis_sprint: pdfSuratPerintahV378.daftarJenisSprintV378(),
     tugas_sprint: tugasSprintPkV378(req.user),
     tugas_litmas: tugasLitmasPkV241(req.user),
@@ -30064,15 +30107,18 @@ app.post('/api/surat-perintah', requireAuth, (req, res) => {
     || (generik.definisi ? generik.definisi.perihal : '');
   if (!jenis) return res.status(400).json({ error: 'Klasifikasi surat tidak dikenal atau tidak aktif' });
   if (!perihal) return res.status(400).json({ error: 'Perihal wajib diisi' });
-  // Ambil nomor saja selain PK (Fayhsa 25 Des 2026 18:02 WIB):
-  // pegawai selain PK mengambil nomor Surat Perintah tanpa
-  // generate PDF, tetapi pencatatan Buku Surat Perintah wajib
+  // Ambil nomor saja (Fayhsa 25 Des 2026 18:02 WIB selain
+  // PK; 18:55 WIB PK juga dibuka untuk yang tidak ada
+  // tugas): mengambil nomor Surat Perintah tanpa generate
+  // PDF, tetapi pencatatan Buku Surat Perintah wajib
   // lengkap — perihal, deskripsi, tanggal pelaksanaan, tempat
   // diisi pengguna itu (atas nama/unit peminta boleh diisi).
   // Urutan atomik sama, batal tetap tercatat tidak dipakai
-  // ulang, tanpa tautan tugas klien. PK tetap lewat gerbang
-  // penugasan di bawah.
-  if (req.user.peran !== 'PK') {
+  // ulang, tanpa tautan tugas klien. PK memilih cara ini
+  // eksplisit (cara NOMOR_SAJA); sprint ber-PDF PK tetap
+  // lewat gerbang penugasan di bawah.
+  if (String(b.cara || '').toUpperCase() === 'NOMOR_SAJA'
+    || req.user.peran !== 'PK') {
     const deskripsi = String(b.deskripsi || '').trim().slice(0, 2000);
     const tempatNomor = String(b.tempat || '').trim().slice(0, 500);
     const tglPelaksanaan = b.tanggal_pelaksanaan
