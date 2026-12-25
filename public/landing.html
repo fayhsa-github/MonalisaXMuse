@@ -1118,6 +1118,38 @@ html[data-tema="terang"] .ke-atas:hover{
   .reveal{opacity:1;transform:none}
   .alur-svg .garis{stroke-dashoffset:0}
 }
+
+/* ===== v3.81 landing NET + Rough Notation + Lottie
+   (Fayhsa 25 Des 2026 20:37 WIB, dari preview):
+   hero SATU efek saja NET titik-garis canvas lokal
+   navy-emas (pengganti partikel + cahaya kursor,
+   tanpa Three.js/Vanta berat, tanpa CDN), coretan
+   tangan kata penting judul tergambar sekali saat
+   muncul, satu animasi Lottie loop pelan di
+   Layanan (player lokal dimuat malas saat bagian
+   mendekati layar). Terang bawaan + gelap pilihan,
+   warna ikut tema, reduced-motion dihormati,
+   isi CMS/menu Login Petugas/statistik tidak
+   berubah. */
+.net-hero{position:absolute;inset:0;width:100%;height:100%;
+  pointer-events:none;z-index:0}
+.hero h1 .corat{position:relative;white-space:nowrap}
+.hero h1 .corat svg{position:absolute;left:-2%;bottom:-.16em;
+  width:104%;height:.24em;overflow:visible;pointer-events:none}
+.hero h1 .corat path{fill:none;stroke:#a97a24;stroke-width:5;
+  stroke-linecap:round}
+html[data-tema="gelap"] .hero h1 .corat path{stroke:#f6cf7d}
+.layanan-kepala{display:flex;align-items:flex-end;
+  justify-content:space-between;gap:18px}
+.lottie-layanan{width:118px;height:118px;flex:none;
+  margin-bottom:6px}
+@media(max-width:640px){
+  .lottie-layanan{width:84px;height:84px}
+  .layanan-kepala{align-items:center}
+}
+@media(prefers-reduced-motion:reduce){
+  .hero h1 .corat path{stroke-dashoffset:0!important}
+}
 </style>
 </head>
 <body>
@@ -1149,13 +1181,12 @@ html[data-tema="terang"] .ke-atas:hover{
 </nav>
 
 <header class="hero" id="beranda">
-  <div class="hero-cahaya" aria-hidden="true"></div>
-  <div class="partikel-hero" id="partikelHero" aria-hidden="true"></div>
+  <canvas class="net-hero" id="netHero" aria-hidden="true"></canvas>
   <div class="bungkus hero-grid">
     <div>
       <span class="logo-elbar-gradasi logo-elbar-gradasi-hero"><img class="logo-elbar-hero" src="logo-elbar.webp" alt="Logo resmi ELBAR — maskot elang berseragam PASTI BISA"></span>
       <div class="label-atas">Balai Pemasyarakatan Kelas I Jakarta Barat</div>
-      <h1>Mendampingi klien kembali ke masyarakat, dengan pelayanan yang <span class="sorot">terbuka</span>.</h1>
+      <h1>Mendampingi klien <span class="corat">kembali</span> ke masyarakat, dengan pelayanan yang <span class="sorot corat">terbuka</span>.</h1>
       <p>Halaman pelayanan publik Balai Pemasyarakatan Kelas I Jakarta Barat.
         Di halaman ini keluarga dan masyarakat bisa mengenal layanan kami, membaca
         berita dan kegiatan, melihat pejabat, dan menghubungi kami.</p>
@@ -1177,9 +1208,6 @@ html[data-tema="terang"] .ke-atas:hover{
   </div>
 </header>
 
-<div class="marquee-elbar" aria-label="Nilai PASTI BISA dan delapan kecamatan wilayah kerja">
-  <div class="marquee-jalur"><div class="marquee-grup"><span>PASTI BISA</span><i aria-hidden="true">✦</i><span>BerAkhlak</span><i aria-hidden="true">✦</i><span>Inovatif</span><i aria-hidden="true">✦</i><span>Semangat</span><i aria-hidden="true">✦</i><span>Andal</span><i aria-hidden="true">✦</i><span>Palmerah</span><i aria-hidden="true">✦</i><span>Kebon Jeruk</span><i aria-hidden="true">✦</i><span>Tambora</span><i aria-hidden="true">✦</i><span>Kembangan</span><i aria-hidden="true">✦</i><span>Grogol Petamburan</span><i aria-hidden="true">✦</i><span>Cengkareng</span><i aria-hidden="true">✦</i><span>Taman Sari</span><i aria-hidden="true">✦</i><span>Kalideres</span><i aria-hidden="true">✦</i></div><div class="marquee-grup" aria-hidden="true"><span>PASTI BISA</span><i aria-hidden="true">✦</i><span>BerAkhlak</span><i aria-hidden="true">✦</i><span>Inovatif</span><i aria-hidden="true">✦</i><span>Semangat</span><i aria-hidden="true">✦</i><span>Andal</span><i aria-hidden="true">✦</i><span>Palmerah</span><i aria-hidden="true">✦</i><span>Kebon Jeruk</span><i aria-hidden="true">✦</i><span>Tambora</span><i aria-hidden="true">✦</i><span>Kembangan</span><i aria-hidden="true">✦</i><span>Grogol Petamburan</span><i aria-hidden="true">✦</i><span>Cengkareng</span><i aria-hidden="true">✦</i><span>Taman Sari</span><i aria-hidden="true">✦</i><span>Kalideres</span><i aria-hidden="true">✦</i></div></div>
-</div>
 
 <main class="bungkus">
   <section class="pengumuman-elbar reveal" id="pengumuman" hidden>
@@ -1236,10 +1264,15 @@ html[data-tema="terang"] .ke-atas:hover{
   </section>
 
   <section class="bagian reveal" id="layanan">
-    <p class="kicker">Pelayanan Publik</p>
-    <h2 class="judul-bagian">Layanan</h2>
-    <p class="pengantar">Enam layanan utama Bapas Jakarta Barat untuk klien
-      pemasyarakatan dan keluarganya.</p>
+    <div class="layanan-kepala">
+      <div>
+        <p class="kicker">Pelayanan Publik</p>
+        <h2 class="judul-bagian">Layanan</h2>
+        <p class="pengantar">Enam layanan utama Bapas Jakarta Barat untuk klien
+          pemasyarakatan dan keluarganya.</p>
+      </div>
+      <div class="lottie-layanan" id="lottieLayanan" aria-hidden="true"></div>
+    </div>
     <div class="grid-layanan" id="gridLayanan"></div>
   </section>
 
@@ -1374,6 +1407,8 @@ html[data-tema="terang"] .ke-atas:hover{
     try { localStorage.setItem('elbar-landing-tema-v362',
       document.documentElement.dataset.tema); } catch (e) { /* abaikan */ }
     if (typeof warnaiPetaPublik === 'function') warnaiPetaPublik();
+    if (typeof buatLottieV381 === 'function' && window.lottie)
+      buatLottieV381();
   });
 
   /* Menu HP + bagian aktif */
@@ -1693,67 +1728,12 @@ html[data-tema="terang"] .ke-atas:hover{
     }
   });
 
-  /* v3.58 pola 21st.dev: angka menghitung naik saat
-     terlihat (pengunjung + agregat saklar); reduced-
-     motion langsung angka akhir. */
-  function angkaBerjalan(elm, tujuan) {
-    tujuan = Number(tujuan) || 0;
-    if (kurangiGerak || tujuan <= 0) {
-      elm.textContent = tujuan.toLocaleString('id-ID');
-      return;
-    }
-    elm.textContent = '0';
-    function jalankan() {
-      var mulai = null;
-      function langkah(waktu) {
-        if (!mulai) mulai = waktu;
-        var p = Math.min(1, (waktu - mulai) / 1400);
-        var halus = 1 - Math.pow(1 - p, 3);
-        elm.textContent = Math.round(tujuan * halus).toLocaleString('id-ID');
-        if (p < 1) requestAnimationFrame(langkah);
-      }
-      requestAnimationFrame(langkah);
-    }
-    if ('IntersectionObserver' in window) {
-      var pengamatAngka = new IntersectionObserver(function (entri) {
-        entri.forEach(function (e) {
-          if (e.isIntersecting) {
-            pengamatAngka.disconnect();
-            jalankan();
-          }
-        });
-      }, { threshold: 0.4 });
-      pengamatAngka.observe(elm);
-    } else jalankan();
-  }
-
-  /* v3.58 pola 21st.dev: hero gradasi mengikuti
-     kursor + partikel melayang halus, kartu spotlight
-     mengikuti kursor. Hanya penunjuk halus ber-hover
-     (desktop); sentuh/HP dan reduced-motion mati. */
+  /* v3.81 hero satu efek NET canvas lokal +
+     coretan kata penting + Lottie Layanan.
+     Spotlight kartu existing tetap. */
   var penunjukHalus = window.matchMedia(
     '(hover: hover) and (pointer: fine)').matches;
   if (!kurangiGerak && penunjukHalus) {
-    var heroEl = document.querySelector('header.hero');
-    heroEl.addEventListener('pointermove', function (ev) {
-      var r = heroEl.getBoundingClientRect();
-      heroEl.style.setProperty('--mx',
-        ((ev.clientX - r.left) / r.width * 100) + '%');
-      heroEl.style.setProperty('--my',
-        ((ev.clientY - r.top) / r.height * 100) + '%');
-    });
-    var wadahPartikel = document.getElementById('partikelHero');
-    for (var ip = 0; ip < 22; ip++) {
-      var partikel = document.createElement('span');
-      var ukuran = 4 + (ip % 5) * 3;
-      partikel.style.width = ukuran + 'px';
-      partikel.style.height = ukuran + 'px';
-      partikel.style.left = ((ip * 47) % 97) + '%';
-      partikel.style.top = (12 + (ip * 29) % 76) + '%';
-      partikel.style.animationDuration = (7 + (ip % 6) * 1.7) + 's';
-      partikel.style.animationDelay = (-ip * 0.9) + 's';
-      wadahPartikel.appendChild(partikel);
-    }
     document.addEventListener('pointermove', function (ev) {
       var kartu = ev.target.closest
         ? ev.target.closest('.kartu-spotlight') : null;
@@ -1765,6 +1745,191 @@ html[data-tema="terang"] .ke-atas:hover{
         ((ev.clientY - r.top) / r.height * 100) + '%');
     }, { passive: true });
   }
+  /* NET titik-garis navy-emas, warna ikut tema,
+     berhenti di luar layar / tab tersembunyi,
+     titik lebih sedikit di HP, DPR dibatasi. */
+  (function netHeroV381() {
+    var kanvas = document.getElementById('netHero');
+    if (!kanvas || !kanvas.getContext) return;
+    var ctx = kanvas.getContext('2d');
+    var titik = [], lebar = 0, tinggi = 0, jalan = false,
+      terlihat = true, raf = 0;
+    function ukuran() {
+      var r = kanvas.parentElement.getBoundingClientRect();
+      var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      lebar = Math.max(1, r.width); tinggi = Math.max(1, r.height);
+      kanvas.width = Math.round(lebar * dpr);
+      kanvas.height = Math.round(tinggi * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var jumlah = Math.min(42, Math.max(16,
+        Math.round(lebar / 30)));
+      titik = [];
+      for (var i = 0; i < jumlah; i++) titik.push({
+        x: Math.random() * lebar, y: Math.random() * tinggi,
+        vx: (Math.random() - .5) * .28,
+        vy: (Math.random() - .5) * .28,
+        emas: i % 4 === 0 });
+    }
+    function gambar() {
+      var gelap = document.documentElement.dataset.tema === 'gelap';
+      ctx.clearRect(0, 0, lebar, tinggi);
+      for (var i = 0; i < titik.length; i++) {
+        for (var j = i + 1; j < titik.length; j++) {
+          var a = titik[i], b = titik[j];
+          var dx = a.x - b.x, dy = a.y - b.y;
+          var d2 = dx * dx + dy * dy;
+          if (d2 > 14400) continue;
+          ctx.strokeStyle = gelap
+            ? 'rgba(246,207,125,' + (0.20 * (1 - d2 / 14400)) + ')'
+            : 'rgba(13,64,118,' + (0.22 * (1 - d2 / 14400)) + ')';
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y); ctx.stroke();
+        }
+      }
+      titik.forEach(function (t) {
+        ctx.fillStyle = t.emas
+          ? (gelap ? 'rgba(246,207,125,.9)' : 'rgba(169,122,36,.75)')
+          : (gelap ? 'rgba(160,195,235,.75)' : 'rgba(13,64,118,.55)');
+        ctx.beginPath(); ctx.arc(t.x, t.y, t.emas ? 2.2 : 1.7,
+          0, Math.PI * 2); ctx.fill();
+      });
+    }
+    function langkah() {
+      if (!jalan) return;
+      titik.forEach(function (t) {
+        t.x += t.vx; t.y += t.vy;
+        if (t.x < 0 || t.x > lebar) t.vx *= -1;
+        if (t.y < 0 || t.y > tinggi) t.vy *= -1;
+        t.x = Math.max(0, Math.min(lebar, t.x));
+        t.y = Math.max(0, Math.min(tinggi, t.y));
+      });
+      gambar();
+      raf = requestAnimationFrame(langkah);
+    }
+    function aturJalan() {
+      var mau = terlihat && !document.hidden && !kurangiGerak;
+      if (mau && !jalan) { jalan = true; raf = requestAnimationFrame(langkah); }
+      if (!mau && jalan) { jalan = false; cancelAnimationFrame(raf); }
+    }
+    ukuran(); gambar();
+    window.addEventListener('resize', function () {
+      ukuran(); gambar();
+    }, { passive: true });
+    document.addEventListener('visibilitychange', aturJalan);
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (entri) {
+        terlihat = entri[0].isIntersecting; aturJalan();
+      }).observe(kanvas);
+    }
+    aturJalan();
+  })();
+  /* Coretan tangan kata penting judul: tergambar
+     sekali saat hero muncul. */
+  document.querySelectorAll('.hero h1 .corat')
+    .forEach(function (kata, idx) {
+      var svg = document.createElementNS(
+        'http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 100 14');
+      svg.setAttribute('preserveAspectRatio', 'none');
+      svg.setAttribute('aria-hidden', 'true');
+      var jalur = document.createElementNS(
+        'http://www.w3.org/2000/svg', 'path');
+      jalur.setAttribute('d',
+        'M2 10 C 26 4, 48 12, 72 7 S 94 6, 98 8');
+      svg.appendChild(jalur); kata.appendChild(svg);
+      var panjang = 120;
+      jalur.style.strokeDasharray = panjang;
+      jalur.style.strokeDashoffset = kurangiGerak ? 0 : panjang;
+      if (!kurangiGerak) {
+        jalur.style.transition = 'stroke-dashoffset .9s ease '
+          + (0.35 + idx * 0.45) + 's';
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () {
+            jalur.style.strokeDashoffset = 0;
+          });
+        });
+      }
+    });
+  /* Lottie Layanan loop pelan: player lokal dimuat
+     malas hanya saat bagian Layanan mendekat,
+     berhenti di luar layar, warna centang ikut tema. */
+  var animasiLottieV381 = null;
+  function dataLottieV381() {
+    var gelap = document.documentElement.dataset.tema === 'gelap';
+    var emas = [0.91, 0.72, 0.38, 1];
+    var centang = gelap ? [0.96, 0.81, 0.49, 1]
+      : [0.05, 0.25, 0.46, 1];
+    function lapisan(nama, bentuk, putar) {
+      return { ddd: 0, ind: 1, ty: 4, nm: nama, sr: 1,
+        ks: { o: { a: 0, k: 100 },
+          r: putar ? { a: 1, k: [
+            { i: { x: [0.833], y: [0.833] },
+              o: { x: [0.167], y: [0.167] }, t: 0, s: [0] },
+            { t: 240, s: [360] }] } : { a: 0, k: 0 },
+          p: { a: 0, k: [75, 75, 0] },
+          a: { a: 0, k: [0, 0, 0] },
+          s: { a: 0, k: [100, 100, 100] } },
+        ao: 0, shapes: bentuk, ip: 0, op: 240, st: 0, bm: 0 };
+    }
+    return { v: '5.7.4', fr: 30, ip: 0, op: 240, w: 150, h: 150,
+      nm: 'layanan-elbar', ddd: 0, assets: [], layers: [
+        lapisan('cincin', [{ ty: 'gr', nm: 'cincin', it: [
+          { ty: 'el', p: { a: 0, k: [0, 0] },
+            s: { a: 0, k: [112, 112] } },
+          { ty: 'st', c: { a: 0, k: emas }, o: { a: 0, k: 100 },
+            w: { a: 0, k: 6 }, lc: 2, lj: 2,
+            d: [{ n: 'd', nm: 'dash', v: { a: 0, k: 26 } },
+                { n: 'g', nm: 'gap', v: { a: 0, k: 14 } }] },
+          { ty: 'tr', p: { a: 0, k: [0, 0] },
+            a: { a: 0, k: [0, 0] }, s: { a: 0, k: [100, 100] },
+            r: { a: 0, k: 0 }, o: { a: 0, k: 100 } }] }], true),
+        lapisan('centang', [{ ty: 'gr', nm: 'centang', it: [
+          { ty: 'sh', ks: { a: 0, k: { i: [[0, 0], [0, 0], [0, 0]],
+            o: [[0, 0], [0, 0], [0, 0]],
+            v: [[-30, 2], [-8, 24], [34, -24]], c: false } } },
+          { ty: 'st', c: { a: 0, k: centang },
+            o: { a: 0, k: 100 }, w: { a: 0, k: 10 },
+            lc: 2, lj: 2 },
+          { ty: 'tr', p: { a: 0, k: [0, 0] },
+            a: { a: 0, k: [0, 0] }, s: { a: 0, k: [100, 100] },
+            r: { a: 0, k: 0 }, o: { a: 0, k: 100 } }] }], false)
+      ] };
+  }
+  function buatLottieV381() {
+    var wadah = document.getElementById('lottieLayanan');
+    if (!wadah || !window.lottie) return;
+    if (animasiLottieV381) animasiLottieV381.destroy();
+    animasiLottieV381 = window.lottie.loadAnimation({
+      container: wadah, renderer: 'svg', loop: true,
+      autoplay: !kurangiGerak, animationData: dataLottieV381() });
+    animasiLottieV381.setSpeed(0.55);
+  }
+  (function muatLottieV381() {
+    var wadah = document.getElementById('lottieLayanan');
+    if (!wadah) return;
+    var dimuat = false;
+    function muat() {
+      if (dimuat) return; dimuat = true;
+      var skrip = document.createElement('script');
+      skrip.src = 'vendor/lottie_light.min.js';
+      skrip.onload = buatLottieV381;
+      document.head.appendChild(skrip);
+    }
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (entri, obs) {
+        if (entri[0].isIntersecting) { muat(); obs.disconnect(); }
+      }, { rootMargin: '320px' }).observe(wadah);
+      new IntersectionObserver(function (entri) {
+        if (!animasiLottieV381 || kurangiGerak) return;
+        if (entri[0].isIntersecting) animasiLottieV381.play();
+        else animasiLottieLayananPause();
+      }).observe(wadah);
+    } else muat();
+    function animasiLottieLayananPause() {
+      if (animasiLottieV381) animasiLottieV381.pause();
+    }
+  })();
 
   /* v3.57: bayangan header saat menggulir + tombol
      kembali ke atas + tahun footer */
