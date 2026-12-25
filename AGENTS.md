@@ -630,6 +630,25 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   berubah. Marquee nilai + kecamatan di bawah
   hero/peta dihilangkan (Fayhsa 25 Des 2026
   20:39 WIB).
+- Landing ELBAR lengkap + peta berjalan (v3.82,
+  Fayhsa 25 Des 2026 20:46-20:48 WIB): foto
+  pejabat Unit Kerja, foto pelatihan/kegiatan,
+  infografis keberhasilan (donut bekerja vs
+  berwirausaha + total + sektor terbanyak),
+  statistik, feed Kabar Pemasyarakatan, mitra,
+  dan kontak semua tampil dari API publik;
+  render per bagian terisolasi (satu bagian gagal
+  tidak mengosongkan bagian lain), placeholder
+  memuat, foto gagal jatuh ke inisial/gradasi,
+  reveal tidak boleh menyembunyikan isi. Sebab
+  kosong v3.81: fungsi angkaBerjalan hilang
+  sehingga render berhenti sebelum berita/foto/
+  infografis/kontak. Peta 8 kecamatan berjalan
+  sendiri bergilir menyorot + panel info wilayah/
+  layanan/kontak, ketuk menjeda; angka agregat
+  hanya bila saklar statistik Admin TU menyala
+  (API tampil_angka), selain itu tanpa angka.
+  Terang bawaan + gelap pilihan, responsive ringan.
 - Penunjukan PK menerbitkan sprint (Surat Perintah) draft +
   tepat SATU WhatsApp berisi notif + link draft Google Docs
   (backend Apps Script Fayhsa; template 15 placeholder final,
