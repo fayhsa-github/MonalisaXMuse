@@ -276,6 +276,7 @@ const JALUR_PUBLIK_LANDING_V356 = new Set([
   '/favicon.svg',
   '/geojson/jakarta-barat-kecamatan-landing.geojson',
   '/fonts/PlusJakartaSans-latin-wght.woff2',
+  '/vendor/lottie_light.min.js',
 ]);
 app.use((req, res, next) => {
   if (!landingV349.hostPublikLandingV349(req.headers.host)) return next();
@@ -9967,7 +9968,72 @@ app.get('/api/mobile/v1/klien/:id', requireMobilePkV363, (req, res) => {
   const jadwalBimbinganTotal = db.prepare(`SELECT COUNT(*) n
     FROM catatan_bimbingan WHERE klien_id IN (?, ?||'.0')`)
     .get(idS, idS).n;
+  // Klien 360 3D interaktif Profil Klien mobile (Fayhsa
+  // 25 Des 2026 19:30-20:35 WIB): JSON ringkas enam
+  // simpul penting saja — Status & Proses, Penjamin,
+  // Perkara & Layanan, Wajib Lapor, PK, Dokumen —
+  // diproses di server caseload PK penanya (query klien
+  // di atas), HP menerima hasil siap tampil. Tanpa
+  // alamat lengkap/NIK/isi dokumen; hitungan saja.
+  const ked360 = db.prepare(`SELECT kh.program, kh.tgl_mulai,
+      kh.tgl_akhir, kh.status, u.nama AS pk_nama
+    FROM kedudukan_hukum kh LEFT JOIN users u ON u.id=kh.pk_id
+    WHERE kh.klien_id IN (?, ?||'.0') AND kh.arsip_pada IS NULL
+    ORDER BY (kh.status='Aktif') DESC, kh.id DESC LIMIT 1`)
+    .get(idS, idS);
+  const tugas360 = db.prepare(`SELECT jenis_tugas, status, deadline
+    FROM tugas_pk WHERE klien_id=? ORDER BY id DESC LIMIT 1`).get(k.id);
+  let dokumen360 = 0;
+  try { dokumen360 = db.prepare(`SELECT COUNT(*) n FROM dokumen
+    WHERE klien_id IN (?, ?||'.0')`).get(idS, idS).n; } catch (e) {}
+  const pk360 = (ked360 && ked360.pk_nama)
+    || (k.pk_id ? (db.prepare('SELECT nama FROM users WHERE id=?')
+      .get(k.pk_id) || {}).nama : null) || null;
+  const wajlap360 = keaktifan === 'aktif'
+    ? wajibLaporBerikutnya(k.id).tanggal : null;
+  const langkah360 = tugas360 && tugas360.status !== 'SELESAI'
+    ? tugas360.jenis_tugas
+    : (wajlap360 ? 'Wajib lapor berikutnya' : 'Pantau status klien');
+  const klien360 = {
+    status_label: keaktifanLabelV152(keaktifan),
+    langkah_berikutnya: langkah360,
+    simpul: [
+      { id: 'status', label: 'Status & Proses', ikon: 'pulse-outline',
+        ringkas: keaktifanLabelV152(keaktifan),
+        fakta: [keaktifanLabelV152(keaktifan),
+          tugas360 ? tugas360.jenis_tugas + ' — ' + tugas360.status
+            : 'Belum ada tugas tercatat',
+          'Berikutnya: ' + langkah360] },
+      { id: 'penjamin', label: 'Penjamin', ikon: 'people-outline',
+        ringkas: pj ? pj.nama : 'Belum tercatat',
+        fakta: pj ? [pj.nama,
+          (pj.hubungan || 'Hubungan belum tercatat') + ' klien',
+          pj.no_telp || 'Nomor HP belum tercatat']
+          : ['Penjamin aktif belum tercatat'] },
+      { id: 'perkara', label: 'Perkara & Layanan',
+        ikon: 'briefcase-outline',
+        ringkas: (ked360 && ked360.program) || k.jenis_program
+          || 'Belum tercatat',
+        fakta: [(ked360 && ked360.program) || k.jenis_program
+            || 'Program belum tercatat',
+          k.kategori || 'Kategori belum tercatat',
+          ked360 && ked360.tgl_akhir
+            ? 'Berakhir ' + ked360.tgl_akhir : 'Tanggal berakhir belum tercatat'] },
+      { id: 'wajlap', label: 'Wajib Lapor', ikon: 'calendar-outline',
+        ringkas: wajlap360 || 'Belum terjadwal',
+        fakta: [wajlap360 ? 'Berikutnya ' + wajlap360
+            : 'Belum terjadwal',
+          jadwalBimbinganTotal + ' catatan bimbingan tercatat'] },
+      { id: 'pk', label: 'PK', ikon: 'person-outline',
+        ringkas: pk360 || 'Belum tercatat',
+        fakta: [pk360 || 'PK penanggung jawab belum tercatat'] },
+      { id: 'dokumen', label: 'Dokumen', ikon: 'folder-outline',
+        ringkas: dokumen360 + ' dokumen',
+        fakta: [dokumen360 + ' dokumen tercatat',
+          jadwalBimbinganTotal + ' Catatan Hasil Bimbingan'] },
+    ] };
   res.json({ ok: true,
+    klien_360: klien360,
     klien: { id: k.id, nama: k.nama,
       aktif_bimbingan: keaktifan === 'aktif',
       ada_foto: !!fotoKlien,
