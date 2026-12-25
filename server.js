@@ -52,6 +52,9 @@ const pdfAsesmenV272 = require('./lib/pdf-asesmen-v272');
 // pratinjau HTML A4 + unduh PDF sesaat di memori, kop logo
 // Kemenimipas asli, tanpa kepala/kaki/URL peramban.
 const pdfLaporanKlienV298 = require('./lib/pdf-laporan-klien-v298');
+// v3.75 — PDF Catatan Hasil Bimbingan pola contoh Fayhsa.
+const pdfCatatanBimbinganV375 = require('./lib/pdf-catatan-bimbingan-v375');
+const logoTtdKepalaV375 = require('./lib/logo-ttd-elektronik-kepala-v375');
 // v2.79 — verifikasi 2 langkah (TOTP) lokal, pilihan di Profil
 // Saya; rahasia/kode tidak pernah ke layanan luar.
 const totpV279 = require('./lib/totp-v279');
@@ -762,6 +765,27 @@ function migrateV12() {
   addCol('program_kerja', 'penyelenggara', 'TEXT');
 }
 migrateV12();
+
+// v3.75 — field form wajib lapor sesuai Catatan Hasil
+// Bimbingan contoh Fayhsa (materi, jam, tempat, alamat
+// kegiatan, foto dokumentasi tertaut); saran memakai
+// catatan existing. Idempoten, data lama tidak diubah.
+function migrateV375() {
+  const cols = db.prepare('PRAGMA table_info(catatan_bimbingan)')
+    .all().map(c => c.name);
+  const addCol = (col, def) => {
+    if (!cols.includes(col)) {
+      db.exec(`ALTER TABLE catatan_bimbingan ADD COLUMN ${col} ${def}`);
+      console.log(`Migrasi v3.75: catatan_bimbingan.${col} ditambahkan`);
+    }
+  };
+  addCol('materi_bimbingan', 'TEXT');
+  addCol('jam_pelaksanaan', 'TEXT');
+  addCol('tempat_bimbingan', 'TEXT');
+  addCol('alamat_kegiatan', 'TEXT');
+  addCol('foto_dokumen_id', 'INTEGER');
+}
+migrateV375();
 
 // ---------- Migrasi ringan v1.3 (idempotent, pola migrateV12) ----------
 // seed.sql hanya jalan saat database baru dibuat; migrate ini memastikan
@@ -10743,6 +10767,54 @@ app.post('/api/mobile/v1/tugas/:id/nomor-registrasi-litmas',
     res.json({ ok: true, nomor_registrasi_litmas: nomor,
       tugas: detailTugasMobileV364(req.user, t.id) });
   });
+
+// v3.75 — field form wajib lapor Catatan Hasil Bimbingan
+// (Fayhsa 25 Des 2026 13:40 WIB): materi bimbingan,
+// saran/catatan (kolom catatan existing), tempat, alamat
+// kegiatan, foto dokumentasi, tanggal/jam — sama web +
+// mobile, dokumen membaca dari catatan_bimbingan ini.
+function fieldCatatanBimbinganV375(b) {
+  const teks = (v, maks) => {
+    const t = String(v === null || v === undefined ? '' : v)
+      .trim().slice(0, maks);
+    return t || null;
+  };
+  const jamMentah = teks(b && (b.jam_pelaksanaan || b.jam), 8);
+  const jam = jamMentah && /^([01]\d|2[0-3]):[0-5]\d$/.test(jamMentah)
+    ? jamMentah : null;
+  return {
+    materi_bimbingan: teks(b && b.materi_bimbingan, 2000),
+    jam_pelaksanaan: jam,
+    tempat_bimbingan: teks(b && b.tempat_bimbingan, 300),
+    alamat_kegiatan: teks(b && b.alamat_kegiatan, 500),
+  };
+}
+function simpanCatatanBimbinganV375({ jadwalId, klienId, tanggal,
+  catatan, field, createdBy, paksaBaru }) {
+  const ada = jadwalId && !paksaBaru ? db.prepare(`SELECT id FROM catatan_bimbingan
+    WHERE jadwal_id IN (?, ?||'.0') AND klien_id IN (?, ?||'.0')
+    ORDER BY id DESC LIMIT 1`)
+    .get(sid(jadwalId), sid(jadwalId), sid(klienId), sid(klienId)) : null;
+  if (ada) {
+    db.prepare(`UPDATE catatan_bimbingan SET tanggal=?, catatan=?,
+      materi_bimbingan=COALESCE(?,materi_bimbingan),
+      jam_pelaksanaan=COALESCE(?,jam_pelaksanaan),
+      tempat_bimbingan=COALESCE(?,tempat_bimbingan),
+      alamat_kegiatan=COALESCE(?,alamat_kegiatan) WHERE id=?`)
+      .run(tanggal, catatan, field.materi_bimbingan,
+        field.jam_pelaksanaan, field.tempat_bimbingan,
+        field.alamat_kegiatan, ada.id);
+    return ada.id;
+  }
+  return db.prepare(`INSERT INTO catatan_bimbingan
+    (jadwal_id,klien_id,tanggal,catatan,materi_bimbingan,
+     jam_pelaksanaan,tempat_bimbingan,alamat_kegiatan,created_by)
+    VALUES (?,?,?,?,?,?,?,?,?)`)
+    .run(sid(jadwalId), sid(klienId), tanggal, catatan,
+      field.materi_bimbingan, field.jam_pelaksanaan,
+      field.tempat_bimbingan, field.alamat_kegiatan,
+      sid(createdBy)).lastInsertRowid;
+}
 app.post('/api/mobile/v1/klien/:id/wajib-lapor', requireMobilePkV363,
   (req, res, next) => {
     uploadBuktiLitmas.single('foto')(req, res, (err) => {
@@ -10778,8 +10850,9 @@ app.post('/api/mobile/v1/klien/:id/wajib-lapor', requireMobilePkV363,
       bersihkan();
       return res.status(400).json({ error: 'Tanggal wajib lapor tidak valid — pakai format YYYY-MM-DD.' });
     }
-    const catatan = String(b.catatan || '').trim().slice(0, 2000)
+    const catatan = String(b.saran || b.catatan || '').trim().slice(0, 2000)
       || 'Wajib lapor dicatat dari aplikasi mobile';
+    const fieldCb = fieldCatatanBimbinganV375(b);
     const kejadian = kejadianWajlapUntukTanggal(k, tanggal);
     const tautAsli = kejadian ? kejadian.tanggal_asli : tanggal;
     let jadwalId = null;
@@ -10809,20 +10882,8 @@ app.post('/api/mobile/v1/klien/:id/wajib-lapor', requireMobilePkV363,
             sid(req.user.id));
         jadwalId = info.lastInsertRowid;
       }
-      const catatanAda = db.prepare(`SELECT id FROM catatan_bimbingan
-        WHERE jadwal_id IN (?, ?||'.0') AND klien_id IN (?, ?||'.0')
-        ORDER BY id DESC LIMIT 1`)
-        .get(sid(jadwalId), sid(jadwalId), sid(k.id), sid(k.id));
-      if (catatanAda) {
-        db.prepare('UPDATE catatan_bimbingan SET tanggal=?, catatan=? WHERE id=?')
-          .run(tanggal, catatan, catatanAda.id);
-      } else {
-        db.prepare(`INSERT INTO catatan_bimbingan
-          (jadwal_id,klien_id,tanggal,catatan,created_by)
-          VALUES (?,?,?,?,?)`)
-          .run(sid(jadwalId), sid(k.id), tanggal, catatan,
-            sid(req.user.id));
-      }
+      simpanCatatanBimbinganV375({ jadwalId, klienId: k.id,
+        tanggal, catatan, field: fieldCb, createdBy: req.user.id });
     });
     let fotoDokumenId = null;
     if (req.file) {
@@ -10833,6 +10894,10 @@ app.post('/api/mobile/v1/klien/:id/wajib-lapor', requireMobilePkV363,
         berkasSementara: req.file.path, fileObj: req.file,
         ukuran: req.file.size, mime: req.file.mimetype,
         uploadedBy: req.user.id });
+      db.prepare(`UPDATE catatan_bimbingan SET foto_dokumen_id=?
+        WHERE jadwal_id IN (?, ?||'.0') AND klien_id IN (?, ?||'.0')`)
+        .run(sid(fotoDokumenId), sid(jadwalId), sid(jadwalId),
+          sid(k.id), sid(k.id));
     }
     logAkt(k.id, req.user.id, 'Hasil wajib lapor dicatat',
       `Wajib lapor ${tanggal} — Hadir (dicatat dari aplikasi mobile)`);
@@ -10843,7 +10908,9 @@ app.post('/api/mobile/v1/klien/:id/wajib-lapor', requireMobilePkV363,
         + ' dicatat dari aplikasi mobile'
         + (sudahAda ? ' (memperbarui catatan tanggal/bulan yang sama)' : '')
         + ' (isi catatan tidak dicatat)', req, statusHttp: 200 });
-    const catatanRow = db.prepare(`SELECT id, tanggal, catatan
+    const catatanRow = db.prepare(`SELECT id, tanggal, catatan,
+        materi_bimbingan, jam_pelaksanaan, tempat_bimbingan,
+        alamat_kegiatan, foto_dokumen_id
       FROM catatan_bimbingan
       WHERE jadwal_id IN (?, ?||'.0') ORDER BY id DESC LIMIT 1`)
       .get(sid(jadwalId), sid(jadwalId));
@@ -10853,8 +10920,67 @@ app.post('/api/mobile/v1/klien/:id/wajib-lapor', requireMobilePkV363,
       foto_dokumen_id: fotoDokumenId,
       catatan: catatanRow
         ? { id: catatanRow.id, tanggal: catatanRow.tanggal,
-            catatan: catatanRow.catatan }
+            catatan: catatanRow.catatan,
+            materi_bimbingan: catatanRow.materi_bimbingan,
+            jam_pelaksanaan: catatanRow.jam_pelaksanaan,
+            tempat_bimbingan: catatanRow.tempat_bimbingan,
+            alamat_kegiatan: catatanRow.alamat_kegiatan,
+            foto_dokumen_id: catatanRow.foto_dokumen_id }
         : { id: null, tanggal, catatan } });
+  });
+// v3.75 — penyempurna kalimat AI LOKAL isian Saran wajib
+// lapor mobile (Fayhsa 25 Des 2026 13:46 WIB): selalu model
+// lokal di PC, tidak pernah dialihkan ke Google walau Admin
+// TU memilih Google untuk permukaan lain. Khusus PK
+// (requireMobilePkV363), hasil berdampingan pakai/ubah/buang
+// di aplikasi, tulisan asli tidak ditimpa, isi tidak dicatat.
+app.post('/api/mobile/v1/ai/sempurnakan', requireMobilePkV363,
+  async (req, res) => {
+    const k = konfigurasiAiV310();
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    const teks = typeof b.teks === 'string' ? b.teks.trim() : '';
+    const catatAi = (status, tandaCount, durasiMs) => {
+      try {
+        db.prepare('INSERT INTO ai_log (user_id, permukaan, status, tanda_count, durasi_ms, penyedia, model) VALUES (?,?,?,?,?,?,?)')
+          .run(sid(req.user.id), 'Saran wajib lapor mobile',
+            status, tandaCount || 0, durasiMs || null, 'lokal', null);
+      } catch (e) { /* catatan tidak menggagalkan pekerjaan */ }
+    };
+    if (!k.saklarAktif) {
+      catatAi('DILEWATI', 0, null);
+      return res.status(409).json({
+        error: 'Fitur Sempurnakan dengan AI sedang dimatikan Admin TU.',
+        kode: 'nonaktif' });
+    }
+    if (!teks) {
+      return res.status(400).json({
+        error: 'Isi dulu kalimat draft-nya, baru disempurnakan.' });
+    }
+    if (teks.length > k.batasKarakter) {
+      return res.status(400).json({
+        error: 'Kalimat draft terlalu panjang (maks '
+          + k.batasKarakter + ' karakter). Pecah jadi beberapa bagian ya.' });
+    }
+    const mulai = Date.now();
+    try {
+      const hasil = await aiLokalV310.sempurnakanAiV310(teks,
+        { batasMs: 150000 });
+      catatAi('BERHASIL', hasil.tanda.length, hasil.durasi_ms);
+      return res.json({ ok: true, hasil: hasil.hasil,
+        tanda: hasil.tanda, durasi_ms: hasil.durasi_ms,
+        penyedia: 'lokal' });
+    } catch (e) {
+      catatAi('GAGAL', 0, Date.now() - mulai);
+      const pesan = {
+        'model-disiapkan': 'Model AI lokal sedang disiapkan di komputer server. Tulisan Anda tetap utuh — coba lagi sebentar lagi ya.',
+        'antrean-penuh': 'AI lokal sedang dipakai beberapa petugas sekaligus. Tulisan Anda tetap utuh — coba lagi sebentar lagi ya.',
+        'model-kosong': 'AI lokal menjawab tanpa hasil kalimat. Tulisan Anda tetap utuh — coba lagi ya.',
+        'belum-aktif': 'AI lokal belum aktif di komputer ini. Tulisan Anda tetap utuh — lanjutkan seperti biasa.',
+      }[e && e.kode]
+        || 'AI lokal gagal menyempurnakan kali ini. Tulisan Anda tetap utuh — coba lagi sebentar lagi.';
+      return res.status(503).json({ error: pesan,
+        kode: (e && e.kode) || 'gagal' });
+    }
   });
 const monaMobileRiwayatPanggilV364 = new Map();
 app.post('/api/mobile/v1/mona/penenang', requireMobilePkV363, async (req, res) => {
@@ -14603,6 +14729,16 @@ function klienDetail(k, user) {
     aktivitas: db.prepare('SELECT a.*, u.nama AS user_nama FROM aktivitas a LEFT JOIN users u ON u.id=a.user_id WHERE klien_id=? ORDER BY id DESC LIMIT 100').all(id).map(a => a.aksi === 'Sprint terbit' ? { ...a, detail: configInstansi.teksNomorSprintTampil(a.detail) } : a), // v1.85
     penjamin: db.prepare("SELECT * FROM penjamin WHERE arsip_pada IS NULL AND klien_id IN (?, ?||\'.0\') ORDER BY (status <> 'Aktif'), id DESC").all(idS, idS),
     tugas: tugasDetail,
+    // v3.75 — catatan bimbingan tercatat untuk tombol cetak
+    // Catatan Hasil Bimbingan tab Jadwal & Bimbingan.
+    catatan_bimbingan: db.prepare(`SELECT cb.id, cb.jadwal_id,
+      cb.tanggal, cb.catatan, cb.materi_bimbingan,
+      cb.jam_pelaksanaan, cb.tempat_bimbingan,
+      cb.alamat_kegiatan, cb.foto_dokumen_id, u.nama AS pk_nama
+      FROM catatan_bimbingan cb
+      LEFT JOIN users u ON u.id=cb.created_by
+      WHERE cb.klien_id IN (?, ?||'.0')
+      ORDER BY cb.tanggal DESC, cb.id DESC`).all(idS, idS),
   };
 }
 // v1.23 — "Mungkin maksud Anda": pencarian nama toleran typo (Fuse).
@@ -15052,13 +15188,13 @@ function laporanKlienHTMLV298(model) {
   return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">
 <title>${escHtml(model.judul)}</title>
 <style>
-@page{size:A4 portrait;margin:14mm 15mm}
-body{font-family:Arial,Helvetica,sans-serif;color:#16283C;font-size:10.5pt;line-height:1.45;margin:0}
-.kop{display:flex;gap:14px;align-items:center;border-bottom:3px double #0B1F3A;padding-bottom:8px}
-.kop-logo{width:88px;height:88px;object-fit:contain;flex:none}
+@page{size:A4 portrait;margin:9mm 11mm}
+body{font-family:Arial,Helvetica,sans-serif;color:#16283C;font-size:9.5pt;line-height:1.32;margin:0}
+.kop{display:flex;gap:10px;align-items:center;border-bottom:3px double #0B1F3A;padding-bottom:5px}
+.kop-logo{width:58px;height:58px;object-fit:contain;flex:none}
 .kop-teks{text-align:center;flex:1;color:#0B1F3A}
 .kop-tebal{font-weight:bold}
-h2.judul{text-align:center;color:#0B1F3A;font-size:15pt;letter-spacing:.04em;margin:14px 0 12px}
+h2.judul{text-align:center;color:#0B1F3A;font-size:13.5pt;letter-spacing:.04em;margin:9px 0 7px}
 .kepala{display:flex;gap:18px;background:#F6F9FC;border:1px solid #D9E1EA;border-left:4px solid #C9A227;border-radius:8px;padding:14px;break-inside:avoid}
 .foto{flex:none;width:92px;height:115px;border:2px solid #C9A227;border-radius:6px;overflow:hidden;background:#EAF0F7}
 .foto img{width:100%;height:100%;object-fit:cover;display:block}
@@ -15075,7 +15211,7 @@ h2.judul{text-align:center;color:#0B1F3A;font-size:15pt;letter-spacing:.04em;mar
 section{margin-top:16px}
 h3{color:#0B1F3A;font-size:11.5pt;margin:0 0 8px;padding-left:10px;border-left:4px solid #C9A227;break-after:avoid}
 table{width:100%;border-collapse:collapse;table-layout:fixed}
-table.kv td{border:1px solid #D9E1EA;padding:5px 9px;vertical-align:top}
+table.kv td{border:1px solid #D9E1EA;padding:3px 8px;vertical-align:top;font-size:9pt}
 table.kv td.label{width:168px;color:#5B6B7E;background:#fff}
 table.kv tbody tr:nth-child(even) td{background:#F6F9FC}
 table.kv tbody tr:nth-child(even) td.label{background:#F6F9FC}
@@ -15127,6 +15263,210 @@ app.get('/api/klien/:id/laporan-klien', requireAuth, async (req, res) => {
   }
   res.type('html');
   return res.send(laporanKlienHTMLV298(model));
+});
+
+
+// v3.75 — logo tanda tangan elektronik Kepala (gambar asli
+// Fayhsa, latar transparan) untuk dokumen berkop pola
+// Mengetahui Kepala; hanya pengguna login.
+app.get('/logo-ttd-elektronik-kepala.png', requireAuth, (req, res) => {
+  res.type('image/png').set('Cache-Control', 'private, max-age=86400');
+  res.send(logoTtdKepalaV375.logoTtdElektronikKepalaBufferV375());
+});
+
+// ---------- v3.75 — Catatan Hasil Bimbingan otomatis PDF ----------
+// Fayhsa 25 Des 2026 13:36 WIB contoh format (kop, judul
+// CATATAN HASIL BIMBINGAN, status, 10 baris identitas,
+// A Materi, B Saran, C Dokumentasi foto, Mengetahui Kepala
+// + PK); 13:38 kop sesuaikan kop Monalisa existing
+// (asesmen/Profil Klien, pos-el config instansi) dan Kepala
+// Kepala Bapas sekarang (INSTANSI.nama_kepala), bukan nama
+// contoh lama. Dibuat otomatis dari catatan bimbingan/wajib
+// lapor tercatat; data kosong jujur Belum tercatat, tidak
+// dikarang; foto dokumentasi dari foto wajib lapor tercatat
+// tanggal yang sama bila ada. Hak akses caseload getKlienFor.
+function catatanBimbinganModelV375(cb, k, user) {
+  const bersih = (v) => { const s = String(v === null || v === undefined ? '' : v).trim();
+    return (!s || s === '-') ? null : s; };
+  const d = klienDetail(k, user);
+  const jadwal = cb.jadwal_id
+    ? db.prepare('SELECT * FROM jadwal WHERE id=?').get(cb.jadwal_id) : null;
+  const programPenuh = (kode) => {
+    const label = PROGRAM_LABEL_V298[String(kode || '').toUpperCase()];
+    return label ? label.replace(/^[A-Z]+ — /, '') : bersih(kode);
+  };
+  const statusKlien = programPenuh(d.jenis_program) || 'Belum tercatat';
+  const pkRow = cb.created_by
+    ? db.prepare('SELECT id, nama FROM users WHERE CAST(id AS INTEGER)=CAST(? AS INTEGER)').get(sid(cb.created_by)) : null;
+  const namaPk = (pkRow && pkRow.nama)
+    || (d.pk_penanggung_jawab && d.pk_penanggung_jawab.nama) || d.pk_nama || null;
+  const bimbinganKe = db.prepare(`SELECT COUNT(*) n FROM catatan_bimbingan
+    WHERE klien_id IN (?, ?||'.0') AND id<=?`).get(String(k.id), String(k.id), cb.id).n;
+  const jam = (() => { const j = bersih(cb.jam_pelaksanaan);
+    if (j) return ' / ' + j + ' WIB';
+    const m = String(cb.created_at || '').match(/(\d{2}:\d{2})/);
+    return m ? ' / ' + m[1] + ' WIB' : ''; })();
+  const keteranganJadwal = bersih(jadwal && jadwal.keterangan);
+  const keteranganKhusus = keteranganJadwal
+    && !/^Jadwal turunan/i.test(keteranganJadwal) ? keteranganJadwal : null;
+  const foto = (() => {
+    const dok = (cb.foto_dokumen_id
+      ? db.prepare(`SELECT nama_file, mime FROM dokumen
+          WHERE id=? AND klien_id=?`).get(cb.foto_dokumen_id, k.id)
+      : null) || db.prepare(`SELECT nama_file, mime FROM dokumen
+      WHERE klien_id=? AND jenis='Foto Bukti Pelaksanaan'
+        AND date(created_at)=date(?)
+      ORDER BY id DESC LIMIT 1`).get(k.id, cb.tanggal);
+    const berkas = dok ? pathUploadsAmanV177(dok.nama_file) : null;
+    const mime = String((dok && dok.mime) || '').toLowerCase();
+    if (berkas && ['image/jpeg', 'image/png', 'image/webp'].includes(mime)
+      && fs.existsSync(berkas)) {
+      const buf = fs.readFileSync(berkas);
+      if (buf.length && buf.length <= 10 * 1024 * 1024) return { buffer: buf, mime };
+    }
+    return null;
+  })();
+  return {
+    judul: 'Catatan Hasil Bimbingan — ' + (d.nama || ''),
+    kop: { logo: asesmenLogoBufferV272(), baris: [
+      { teks: 'KEMENTERIAN IMIGRASI DAN PEMASYARAKATAN REPUBLIK INDONESIA', bold: true, ukuran: 10.5 },
+      { teks: 'DIREKTORAT JENDERAL PEMASYARAKATAN', bold: false, ukuran: 10.5 },
+      { teks: String(INSTANSI.kanwil || 'Kantor Wilayah Daerah Khusus Jakarta').toUpperCase(), bold: false, ukuran: 10.5 },
+      { teks: String(INSTANSI.nama_panjang || INSTANSI.nama).toUpperCase(), bold: true, ukuran: 12.5 },
+      { teks: INSTANSI.alamat_kop || INSTANSI.alamat || '', bold: false, ukuran: 9 },
+      { teks: 'Telepon: ' + (INSTANSI.telepon || '-')
+        + (INSTANSI.email ? ', Pos-el: ' + INSTANSI.email : ''), bold: false, ukuran: 9 },
+    ].filter((b) => bersih(b.teks)) },
+    statusKlien,
+    baris: [
+      ['1. Nama', d.nama || 'Belum tercatat'],
+      ['2. Nomor', noRegTampilServer(d) || 'Belum tercatat'],
+      ['3. Jenis Kelamin', d.jenis_kelamin === 'P' ? 'Perempuan'
+        : d.jenis_kelamin === 'L' ? 'Laki-laki' : 'Belum tercatat'],
+      ['4. Agama', bersih(d.agama) || 'Belum tercatat'],
+      ['5. Jenis Bimbingan', statusKlien],
+      ['6. Bimbingan ke', String(bimbinganKe || 1)],
+      ['7. Pembimbing Kemasyarakatan', namaPk || 'Belum tercatat'],
+      ['8. Tanggal/ jam pelaksanaan', fmtTglID(cb.tanggal) + jam],
+      ['9. Tempat dilaksanakan Bimbingan',
+        bersih(cb.tempat_bimbingan)
+        || 'Ruang Bimbingan ' + (INSTANSI.nama_panjang || INSTANSI.nama)],
+      ['10. Alamat kegiatan Bimbingan',
+        bersih(cb.alamat_kegiatan)
+        || INSTANSI.alamat_kop || INSTANSI.alamat || 'Belum tercatat'],
+    ],
+    materi: bersih(cb.materi_bimbingan) || keteranganKhusus || 'Belum tercatat',
+    saran: bersih(cb.catatan) || 'Belum tercatat',
+    foto,
+    kotaTanggal: (INSTANSI.kota_ttd || 'Jakarta') + ', ' + fmtTglID(cb.tanggal),
+    namaKepala: INSTANSI.nama_kepala || null,
+    namaPk,
+    // Fayhsa 13:40 WIB: ttd Kepala memakai logo tanda tangan
+    // elektronik persis gambarnya (bukan spesimen canvas).
+    ttdKepala: logoTtdKepalaV375.logoTtdElektronikKepalaBufferV375(),
+    ttdPk: pkRow ? spesimenTtdPngBufferV208(pkRow.id) : null,
+    // Fayhsa 25 Des 2026 13:55 WIB: label footer tidak
+    // usah dicetak di pratinjau maupun PDF.
+  };
+}
+function catatanBimbinganHTMLV375(model) {
+  const logo = asesmenLogoDataUrlV269();
+  // Fayhsa 25 Des 2026 13:46 WIB: satu halaman A4 saja,
+  // font B. Saran menyesuaikan panjang isian (PDF menghitung
+  // persis; pratinjau/cetak memakai tingkatan yang sama).
+  const beban = String(model.saran || '').length
+    + String(model.materi || '').length * 0.7
+    + (model.foto ? 520 : 0);
+  const fontSaran = beban <= 700 ? 10.5 : beban <= 1000 ? 9.8
+    : beban <= 1350 ? 9.2 : beban <= 1750 ? 8.6
+    : beban <= 2200 ? 8 : beban <= 2800 ? 7.4 : 6.8;
+  const fotoHTML = model.foto
+    ? `<hr class="dok-garis"><img class="dok-foto" src="data:${model.foto.mime};base64,${model.foto.buffer.toString('base64')}" alt="Foto dokumentasi bimbingan"><hr class="dok-garis">`
+    : '<p class="kosong">Belum ada foto dokumentasi tercatat.</p>';
+  const ttd = (buf, label) => buf
+    ? `<img class="ttd-img" src="data:image/png;base64,${buf.toString('base64')}" alt="Tanda tangan ${escHtml(label)}">`
+    : '<div class="ttd-ruang"></div>';
+  return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">
+<title>${escHtml(model.judul)}</title>
+<style>
+@page{size:A4 portrait;margin:9mm 11mm}
+body{font-family:Arial,Helvetica,sans-serif;color:#16283C;font-size:9.5pt;line-height:1.32;margin:0}
+.kop{display:flex;gap:10px;align-items:center;border-bottom:3px double #0B1F3A;padding-bottom:5px}
+.kop-logo{width:76px;height:76px;object-fit:contain;flex:none}
+.kop-teks{text-align:center;flex:1;color:#0B1F3A}
+.kop-tebal{font-weight:bold}
+h2.judul{text-align:center;color:#0B1F3A;font-size:13.5pt;letter-spacing:.04em;margin:9px 0 2px}
+p.status-klien{text-align:center;margin:0 0 7px}
+table{width:100%;border-collapse:collapse}
+table.kv td{border:1px solid #D9E1EA;padding:3px 8px;vertical-align:top;font-size:9pt}
+table.kv td.label{width:210px;color:#5B6B7E}
+table.kv tbody tr:nth-child(even) td{background:#F6F9FC}
+h3{color:#0B1F3A;font-size:10.5pt;margin:9px 0 5px;padding-left:10px;border-left:4px solid #C9A227;break-after:avoid}
+p.isi{text-align:justify;margin:0 0 5px;white-space:pre-wrap}
+.kosong{color:#5B6B7E}
+.dok-foto{width:62mm;height:40mm;object-fit:contain;display:block;margin:5px auto}
+.dok-garis{border:none;border-top:1.5pt solid #A0A0A0;margin:0}
+.ttd-wrap{margin-top:10px;break-inside:avoid}
+.ttd-kota{margin-left:50%}
+.ttd-grid{display:flex;gap:16px;margin-top:8px}
+.ttd-kol{flex:1}
+.ttd-img{max-width:170px;max-height:50px;display:block;margin:4px 0}
+.ttd-logo-kepala{width:165px;max-width:100%;max-height:40px;object-fit:contain;object-position:left;display:block;margin:4px 0}
+.ttd-tengah{flex:0 0 130px;text-align:center;align-self:center;font-size:10pt}
+.ttd-ruang{height:50px}
+@media print{body{margin:0}table.kv tbody tr:nth-child(even) td{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style></head><body>
+<div class="kop">${logo ? `<img class="kop-logo" src="${logo}" alt="Logo Kementerian Imigrasi dan Pemasyarakatan">` : ''}
+<div class="kop-teks">${model.kop.baris.map((b) =>
+  `<div${b.bold ? ' class="kop-tebal"' : ''} style="font-size:${b.ukuran}pt">${escHtml(b.teks)}</div>`).join('')}
+</div></div>
+<h2 class="judul">CATATAN HASIL BIMBINGAN</h2>
+<p class="status-klien">Status Klien : ${escHtml(model.statusKlien)}</p>
+<table class="kv"><tbody>${model.baris.map(([label, nilai]) =>
+  `<tr><td class="label">${escHtml(label)}</td><td>${escHtml(nilai)}</td></tr>`).join('')}
+</tbody></table>
+<h3>A. Materi Bimbingan</h3><p class="isi">${escHtml(model.materi)}</p>
+<h3>B. Saran</h3><p class="isi" style="font-size:${fontSaran}pt">${escHtml(model.saran)}</p>
+<h3>C. Dokumentasi</h3>${fotoHTML}
+<div class="ttd-wrap"><div class="ttd-kota">${escHtml(model.kotaTanggal)}</div>
+<div class="ttd-grid">
+<div class="ttd-kol"><div>Mengetahui</div><div><b>Kepala</b></div>
+<img class="ttd-logo-kepala" src="${logoTtdKepalaV375.logoTtdElektronikKepalaDataUrlV375()}" alt="Ditandatangani secara elektronik oleh Kepala"><div><b>${escHtml(model.namaKepala || '(........................)')}</b></div></div>
+<div class="ttd-tengah">\${ttd_pengirim}</div>
+<div class="ttd-kol"><div>&nbsp;</div><div><b>Pembimbing Kemasyarakatan</b></div>
+${ttd(model.ttdPk, 'Pembimbing Kemasyarakatan')}<div><b>${escHtml(model.namaPk || '(........................)')}</b></div></div>
+</div></div>
+</body></html>`;
+}
+app.get('/api/catatan-bimbingan/:id/cetak', requireAuth, async (req, res) => {
+  const cb = db.prepare('SELECT * FROM catatan_bimbingan WHERE id=?')
+    .get(req.params.id);
+  if (!cb) return res.status(404).json({ error: 'Catatan bimbingan tidak ditemukan' });
+  const k = getKlienFor(req.user, cb.klien_id);
+  if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
+  if (k === 'forbidden') return res.status(403).json({ error: 'Klien ini bukan beban kasus Anda / bukan seksi Anda' });
+  res.set('Cache-Control', 'no-store');
+  const model = catatanBimbinganModelV375(cb, k, req.user);
+  if (req.query.unduh || String(req.query.format || '') === 'pdf') {
+    try {
+      const pdfModel = { ...model,
+        foto: model.foto ? await asesmenFotoPdfV272(model.foto) : null };
+      const pdf = await pdfCatatanBimbinganV375.buatPdfCatatanBimbinganV375(pdfModel);
+      res.type('application/pdf')
+        .set('Content-Disposition',
+          `attachment; filename="catatan-hasil-bimbingan-${String(noRegTampilServer(k) || k.id).replace(/[^A-Za-z0-9._-]+/g, '-')}-${cb.tanggal}.pdf"`)
+        .set('Content-Length', String(pdf.length));
+      return res.send(pdf);
+    } catch (e) {
+      if (e && e.kode === 'PDF_TIDAK_TERSEDIA') {
+        return res.status(503).json({ error: 'Unduhan PDF belum tersedia di perangkat ini. Gunakan tombol Cetak, lalu pilih Simpan sebagai PDF.' });
+      }
+      console.error('PDF catatan bimbingan gagal:', e && e.message);
+      return res.status(500).json({ error: 'Dokumen PDF gagal dibuat. Gunakan tombol Cetak, lalu pilih Simpan sebagai PDF.' });
+    }
+  }
+  res.type('html');
+  return res.send(catatanBimbinganHTMLV375(model));
 });
 
 // ---------- v1.59 — Foto Klien + Riwayat Nomor HP (endpoint) ----------
@@ -19595,8 +19935,12 @@ app.post('/api/catatan-bimbingan', requireAuth, (req, res) => {
   // Catatan untuk jadwal Pendampingan/Sidang bukan program
   // pembimbingan — tidak ikut gerbang v1.58.
   if (!['Pendampingan', 'Sidang'].includes(jadwalJenis) && tolakBelumTerdaftar(res, k.id, 'catatan bimbingan')) return;
-  const info = db.prepare('INSERT INTO catatan_bimbingan (jadwal_id,klien_id,tanggal,catatan,created_by) VALUES (?,?,?,?,?)')
-    .run(sid(b.jadwal_id), sid(b.klien_id), b.tanggal, b.catatan, sid(req.user.id));
+  const fieldCb = fieldCatatanBimbinganV375(b);
+  const info = { lastInsertRowid: simpanCatatanBimbinganV375({
+    jadwalId: b.jadwal_id ? sid(b.jadwal_id) : null,
+    klienId: b.klien_id, tanggal: b.tanggal,
+    catatan: String(b.saran || b.catatan).trim().slice(0, 2000),
+    field: fieldCb, createdBy: req.user.id, paksaBaru: true }) };
   logAkt(b.klien_id, req.user.id, 'Catatan bimbingan', `Catatan ${b.tanggal}`);
   res.json({ ok: true, id: info.lastInsertRowid });
 });
@@ -26218,11 +26562,15 @@ app.post('/api/ai/sempurnakan', requireAuth, async (req, res) => {
   const teks = typeof b.teks === 'string' ? b.teks.trim() : '';
   const permukaan = typeof b.permukaan === 'string'
     ? b.permukaan.replace(/[^\w\s/-]/g, '').trim().slice(0, 60) : '';
+  // Fayhsa 25 Des 2026 13:46 WIB: isian Saran wajib lapor
+  // memakai penyempurna AI LOKAL — hanya_lokal memaksa model
+  // lokal dan tidak pernah dialihkan ke Google.
+  const penyediaEfektif = b.hanya_lokal === true ? 'lokal' : k.penyedia;
   const catatAi = (status, tandaCount, durasiMs, modelDipakai) => {
     try {
       db.prepare('INSERT INTO ai_log (user_id, permukaan, status, tanda_count, durasi_ms, penyedia, model) VALUES (?,?,?,?,?,?,?)')
-        .run(sid(req.user.id), permukaan || null, status, tandaCount || 0, durasiMs || null, k.penyedia,
-          modelDipakai || (k.penyedia === 'google' ? k.googleModel : null));
+        .run(sid(req.user.id), permukaan || null, status, tandaCount || 0, durasiMs || null, penyediaEfektif,
+          modelDipakai || (penyediaEfektif === 'google' ? k.googleModel : null));
     } catch (e) { /* catatan tidak menggagalkan pekerjaan */ }
   };
   if (!k.saklarAktif) {
@@ -26239,7 +26587,7 @@ app.post('/api/ai/sempurnakan', requireAuth, async (req, res) => {
   const pengendaliBatal = new AbortController();
   res.on('close', () => { if (!res.writableEnded) pengendaliBatal.abort(); });
   try {
-    const hasil = k.penyedia === 'google'
+    const hasil = penyediaEfektif === 'google'
       ? await aiGoogleV312.sempurnakanGoogleV312(teks, {
         apiKey: k.googleApiKey, model: k.googleModel,
         batasMs: 120000, signal: pengendaliBatal.signal,
@@ -26251,7 +26599,7 @@ app.post('/api/ai/sempurnakan', requireAuth, async (req, res) => {
         { batasMs: 150000, signal: pengendaliBatal.signal });
     catatAi('BERHASIL', hasil.tanda.length, hasil.durasi_ms, hasil.model_dipakai);
     if (!res.writableEnded && !res.destroyed) {
-      res.json({ ok: true, hasil: hasil.hasil, tanda: hasil.tanda, durasi_ms: hasil.durasi_ms, penyedia: k.penyedia,
+      res.json({ ok: true, hasil: hasil.hasil, tanda: hasil.tanda, durasi_ms: hasil.durasi_ms, penyedia: penyediaEfektif,
         model_dipakai: hasil.model_dipakai || null, cadangan: !!hasil.cadangan });
     }
   } catch (e) {
@@ -26273,14 +26621,14 @@ app.post('/api/ai/sempurnakan', requireAuth, async (req, res) => {
       'google-kosong': 'GAGAL_GOOGLE_KOSONG',
     }[e && e.kode] || 'GAGAL';
     catatAi(statusGagal, 0, Date.now() - mulai, e && e.model);
-    if (k.penyedia === 'google' && e && e.kode !== 'belum-aktif') {
+    if (penyediaEfektif === 'google' && e && e.kode !== 'belum-aktif') {
       console.log('v3.15 Google API gagal:', e.kode,
         'http=' + (e.httpStatus || '-'), 'alasan=' + (e.alasan || '-'),
         'model=' + ((e && e.model) || k.googleModel));
     }
     if (e && e.kode === 'belum-aktif') {
       return res.status(503).json({
-        error: k.penyedia === 'google'
+        error: penyediaEfektif === 'google'
           ? 'Google API belum aktif — API key belum diisi Admin TU. Tulisan Anda tetap utuh — lanjutkan seperti biasa.'
           : 'AI lokal belum aktif di komputer ini. Tulisan Anda tetap utuh — lanjutkan seperti biasa.',
         kode: 'belum-aktif',
@@ -26338,10 +26686,10 @@ app.post('/api/ai/sempurnakan', requireAuth, async (req, res) => {
         kode: 'google-kosong',
       });
     }
-    console.log('v3.10 AI gagal (' + k.penyedia + '):', e && e.message);
+    console.log('v3.10 AI gagal (' + penyediaEfektif + '):', e && e.message);
     // v3.37 — gagal AI lokal dijawab jujur bahasa pengguna,
     // bukan 502 mentah; pilihan lokal tidak dialihkan ke Google.
-    if (k.penyedia === 'lokal') {
+    if (penyediaEfektif === 'lokal') {
       const pesanLokal = {
         'model-disiapkan': 'Model AI lokal sedang disiapkan di komputer server. Tulisan Anda tetap utuh — coba lagi sebentar lagi ya.',
         'antrean-penuh': 'AI lokal sedang dipakai beberapa petugas sekaligus. Tulisan Anda tetap utuh — coba lagi sebentar lagi ya.',
@@ -30638,6 +30986,104 @@ app.get('/api/klien/:id/wajib-lapor-berikutnya', requireAuth, (req, res) => {
   if (k === 'forbidden') return res.status(403).json({ error: 'Klien ini bukan beban kasus Anda / bukan seksi Anda' });
   res.json(wajibLaporBerikutnya(k.id));
 });
+
+// v3.75 — form Catat Wajib Lapor web sama persis mobile
+// (Fayhsa 25 Des 2026 13:40 WIB): tanggal/jam, materi
+// bimbingan, saran/catatan, tempat, alamat kegiatan, foto
+// dokumentasi — tersimpan catatan_bimbingan tertaut jadwal
+// Wajib Lapor Hadir, dokumen Catatan Hasil Bimbingan
+// membaca field yang sama. Satu definisi field + simpan
+// dengan mobile (fieldCatatanBimbinganV375).
+app.post('/api/klien/:id/wajib-lapor', requireAuth,
+  requireMatrixOrFungsi('pembimbingan', 'buat',
+    ['OPERATOR_BIMKEMAS'], 'KEPALA', 'KASI',
+    'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS',
+    'KASUBSI_BIMKER', 'PK', 'ADMIN_TU'),
+  (req, res, next) => {
+    uploadBuktiLitmas.single('foto')(req, res, (err) => {
+      if (err) return res.status(400).json({ error: 'Foto dokumentasi tidak bisa diunggah — pastikan JPG/PNG dan ukurannya tidak lebih dari 10MB' });
+      next();
+    });
+  }, (req, res) => {
+    const bersihkan = () => {
+      if (req.file) { try { fs.unlinkSync(req.file.path); } catch (e) {} }
+    };
+    const k = getKlienFor(req.user, req.params.id);
+    if (!k) { bersihkan(); return res.status(404).json({ error: 'Klien tidak ditemukan' }); }
+    if (k === 'forbidden') { bersihkan(); return res.status(403).json({ error: 'Klien ini bukan beban kasus Anda / bukan seksi Anda' }); }
+    if (klienKeaktifan(k.id) !== 'aktif') {
+      bersihkan();
+      return res.status(409).json({ error: 'Laporan wajib lapor hanya dicatat untuk klien Aktif Bimbingan.' });
+    }
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    const tanggal = tanggalWajlapValid(b.tanggal) || hariIniLocal();
+    if (b.tanggal && !tanggalWajlapValid(b.tanggal)) {
+      bersihkan();
+      return res.status(400).json({ error: 'Tanggal wajib lapor tidak valid.' });
+    }
+    const catatan = String(b.saran || b.catatan || '').trim().slice(0, 2000)
+      || 'Wajib lapor dicatat dari Monalisa web';
+    const fieldCb = fieldCatatanBimbinganV375(b);
+    const kejadian = kejadianWajlapUntukTanggal(k,
+      b.tanggal_turunan || tanggal);
+    const tautAsli = kejadian ? kejadian.tanggal_asli : tanggal;
+    let jadwalId = b.jadwal_id ? sid(b.jadwal_id) : null;
+    let catatanId = null;
+    jalankanTransaksi(() => {
+      if (jadwalId) {
+        const j = db.prepare(`SELECT * FROM jadwal WHERE id=?
+          AND klien_id IN (?, ?||'.0') AND jenis='Wajib Lapor'`)
+          .get(jadwalId, sid(k.id), sid(k.id));
+        if (!j) jadwalId = null;
+        else db.prepare(`UPDATE jadwal SET status='Hadir', tanggal=?,
+          keterangan=COALESCE(?,keterangan) WHERE id=?`)
+          .run(tanggal, catatan, jadwalId);
+      }
+      if (!jadwalId) {
+        const ada = db.prepare(`SELECT * FROM jadwal
+          WHERE klien_id IN (?, ?||'.0') AND jenis='Wajib Lapor'
+            AND (strftime('%Y-%m', COALESCE(tanggal_wajib_lapor_turunan, tanggal)) = strftime('%Y-%m', ?)
+              OR tanggal_wajib_lapor_turunan IN (?, ?)
+              OR tanggal = ?)
+            AND status<>'Dibatalkan'
+          ORDER BY id DESC LIMIT 1`)
+          .get(sid(k.id), sid(k.id), tautAsli, tanggal, tautAsli, tanggal);
+        if (ada) {
+          jadwalId = ada.id;
+          db.prepare(`UPDATE jadwal SET status='Hadir', tanggal=?,
+              tanggal_wajib_lapor_turunan=?,
+              keterangan=COALESCE(?,keterangan) WHERE id=?`)
+            .run(tanggal, tautAsli, catatan, ada.id);
+        } else {
+          jadwalId = db.prepare(`INSERT INTO jadwal
+            (klien_id,jenis,tanggal,keterangan,status,tanggal_wajib_lapor_turunan,created_by)
+            VALUES (?,'Wajib Lapor',?,?,'Hadir',?,?)`)
+            .run(sid(k.id), tanggal, catatan, tautAsli,
+              sid(req.user.id)).lastInsertRowid;
+        }
+      }
+      catatanId = simpanCatatanBimbinganV375({ jadwalId,
+        klienId: k.id, tanggal, catatan, field: fieldCb,
+        createdBy: req.user.id });
+    });
+    let fotoDokumenId = null;
+    if (req.file) {
+      fotoDokumenId = simpanDokumenSatuPintu({ klienId: k.id,
+        jenis: 'Foto Bukti Pelaksanaan',
+        namaAsli: req.file.originalname,
+        namaFile: req.file.filename,
+        berkasSementara: req.file.path, fileObj: req.file,
+        ukuran: req.file.size, mime: req.file.mimetype,
+        uploadedBy: req.user.id });
+      db.prepare('UPDATE catatan_bimbingan SET foto_dokumen_id=? WHERE id=?')
+        .run(sid(fotoDokumenId), sid(catatanId));
+    }
+    logAkt(k.id, req.user.id, 'Hasil wajib lapor dicatat',
+      `Wajib lapor ${tanggal} — Hadir (form Catatan Hasil Bimbingan)`);
+    res.json({ ok: true, jadwal_id: jadwalId,
+      catatan_id: catatanId, foto_dokumen_id: fotoDokumenId,
+      wajib_lapor_berikut: wajibLaporBerikutnya(k.id).tanggal });
+  });
 // v2.24 — kirim pengingat wajib lapor WhatsApp ke klien atau
 // penjamin aktif (Fayhsa 20 Des 2026). Satu pintu aksi di UI:
 // Profil 360 tab Jadwal & Bimbingan. Gerbang server sama persis
