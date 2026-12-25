@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.74';
+const APP_VERSION = 'v3.75';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -4202,7 +4202,7 @@ function dashJadwalHTML() {
   const p = dashPagerPotong(DASH_PAGER.jadwal);
   if (!p.total) return emptyState('🗓', 'Tidak ada jadwal hari ini', 'Tidak ada Wajib Lapor, Kunjungan Rumah, atau Konseling yang terjadwal hari ini.');
   return `<div class="table-wrap dash-tabel-wrap"><table class="dash-tabel"><thead><tr><th>Jadwal</th><th>Klien</th><th>Status</th></tr></thead><tbody>`
-    + p.rows.map(x => `<tr><td><b>${esc(jenisJadwalLabel(x.jenis))}</b><div class="meta muted small">${esc(x.keterangan || 'Tanpa keterangan')}</div></td><td>${esc(x.klien_nama)}</td><td><div class="dash-aksi">${x.turunan ? `<span class="badge gold" title="Jadwal turunan wajib lapor bulanan.">Turunan</span><button type="button" class="primary sm" onclick="catatHasilWajlap(${x.klien_id}, '${x.tanggal}', 'Hadir', 'dashboard')">✓ Hadir</button><button type="button" class="ghost sm" onclick="catatHasilWajlap(${x.klien_id}, '${x.tanggal}', 'Tidak Hadir', 'dashboard')">Tidak Hadir</button>` : ''}<span class="badge slate">${esc(x.status || 'Terjadwal')}</span></div></td></tr>`).join('')
+    + p.rows.map(x => `<tr><td><b>${esc(jenisJadwalLabel(x.jenis))}</b><div class="meta muted small">${esc(x.keterangan || 'Tanpa keterangan')}</div></td><td>${esc(x.klien_nama)}</td><td><div class="dash-aksi">${x.turunan ? `<span class="badge gold" title="Jadwal turunan wajib lapor bulanan.">Turunan</span><button type="button" class="primary sm" onclick="openWajibLaporModal(${x.klien_id}, '${x.tanggal}', 'dashboard')">✓ Hadir</button><button type="button" class="ghost sm" onclick="catatHasilWajlap(${x.klien_id}, '${x.tanggal}', 'Tidak Hadir', 'dashboard')">Tidak Hadir</button>` : ''}<span class="badge slate">${esc(x.status || 'Terjadwal')}</span></div></td></tr>`).join('')
     + `</tbody></table></div>` + dashPagerHTML('jadwal', p);
 }
 function dashGantiHalaman(jenis, page) {
@@ -5892,8 +5892,12 @@ function tabBodyHTML(k, ks, ksPct) {
     <div class="card-head"><h3>Jadwal Pembimbingan — Wajib Lapor / Kunjungan Rumah / Konseling</h3><div class="btn-row noprint">${k.boleh_kirim_pengingat_wajlap ? `<button class="gold sm" onclick="openPengingatWajlapModal(${k.id})">Kirim Pengingat Wajib Lapor</button>` : ''}<button class="primary sm" onclick="openJadwalModal(${k.id})">+ Tambah Jadwal</button></div></div>
     <p class="hint">Wajib Lapor bulanan terjadwal otomatis — berikutnya 1 bulan dari wajib lapor terakhir yang tercatat, atau berjangkar tanggal register/tanggal mulai bila belum ada yang tercatat; bila jatuh Sabtu, Minggu, libur nasional, atau cuti bersama, jadwal digeser ke hari kerja berikutnya. Catat hasilnya Hadir / Tidak Hadir pada tanggal jadwal itu, jangan membuat jadwal manual dobel.</p>
     ${(k.jadwal || []).length ? k.jadwal.map(j => `<div class="list-row"><div class="grow"><b>${esc(jenisJadwalLabel(j.jenis))}</b> — ${fmtTgl(j.tanggal)} ${j.turunan ? '<span class="badge gold">Turunan</span>' : ''}<div class="meta">${esc(j.keterangan || 'Tanpa keterangan')}</div></div>${j.status === 'Terjadwal' ? (j.turunan
-      ? `<button class="primary sm noprint" onclick="catatHasilWajlap(${k.id}, '${j.tanggal}', 'Hadir', 'profil')">✓ Hadir</button><button class="ghost sm noprint" onclick="catatHasilWajlap(${k.id}, '${j.tanggal}', 'Tidak Hadir', 'profil')">Tidak Hadir</button>`
-      : `<button class="primary sm noprint" onclick="setJadwal(${j.id},'Hadir')">✓ Hadir</button><button class="ghost sm noprint" onclick="setJadwal(${j.id},'Tidak Hadir')">Tidak Hadir</button>`) : `<span class="badge">${esc(j.status)}</span>`}</div>`).join('') : emptyState('🗓', 'Belum ada jadwal', 'Tambah jadwal Kunjungan Rumah, Konseling, Pendampingan, atau Sidang lewat tombol + Tambah Jadwal di atas. Wajib Lapor bulanan muncul otomatis dari wajib lapor terakhir / tanggal register / tanggal mulai.')}
+      ? `<button class="primary sm noprint" onclick="openWajibLaporModal(${k.id}, '${j.tanggal}', 'profil')">✓ Hadir</button><button class="ghost sm noprint" onclick="catatHasilWajlap(${k.id}, '${j.tanggal}', 'Tidak Hadir', 'profil')">Tidak Hadir</button>`
+      : (j.jenis === 'Wajib Lapor'
+        ? `<button class="primary sm noprint" onclick="openWajibLaporModal(${k.id}, '${j.tanggal}', 'profil', ${j.id})">✓ Hadir</button><button class="ghost sm noprint" onclick="setJadwal(${j.id},'Tidak Hadir')">Tidak Hadir</button>`
+        : `<button class="primary sm noprint" onclick="setJadwal(${j.id},'Hadir')">✓ Hadir</button><button class="ghost sm noprint" onclick="setJadwal(${j.id},'Tidak Hadir')">Tidak Hadir</button>`)) : `<span class="badge">${esc(j.status)}</span>`}</div>`).join('') : emptyState('🗓', 'Belum ada jadwal', 'Tambah jadwal Kunjungan Rumah, Konseling, Pendampingan, atau Sidang lewat tombol + Tambah Jadwal di atas. Wajib Lapor bulanan muncul otomatis dari wajib lapor terakhir / tanggal register / tanggal mulai.')}
+    <div class="divider"></div><h3>Catatan Bimbingan Tercatat</h3>
+    ${(k.catatan_bimbingan || []).length ? k.catatan_bimbingan.map(c => `<div class="list-row"><div class="grow"><b>${fmtTgl(c.tanggal)}</b>${c.pk_nama ? ' • PK: ' + esc(c.pk_nama) : ''}<div class="meta">${esc(c.catatan || '—')}</div></div><button class="primary sm noprint" onclick="cetakCatatanBimbingan(${c.id}, '${c.tanggal}')">🖨 Cetak Catatan Hasil Bimbingan</button></div>`).join('') : '<p class="muted small">Belum ada catatan bimbingan tercatat.</p>'}
     <div class="divider"></div><div class="card-head"><h3>Pelanggaran &amp; Pengawasan</h3>${klienSedangDibimbingUI(k) ? `<button class="ghost sm noprint" onclick="openPelanggaranModal(${k.id})">+ Catat Pelanggaran</button>` : ''}</div>
     ${klienSedangDibimbingUI(k) ? '' : `<p class="hint">${PESAN_BELUM_TERDAFTAR_UI} Pengawasan, pencabutan, Bimker, izin, dan program pembimbingan belum bisa dilakukan untuk klien ini.</p>`}
     ${(k.pelanggaran || []).length ? k.pelanggaran.map(p => `<div class="list-row"><div class="grow"><b>${esc(p.jenis)}</b> — ${fmtTgl(p.tanggal)}<div class="meta">${esc(p.keterangan || '')}</div><div class="meta">Tindak lanjut: ${esc(p.tindak_lanjut || '-')}</div></div></div>`).join('') : '<p class="muted small">Tidak ada pelanggaran tercatat.</p>'}
@@ -6470,6 +6474,17 @@ function cetakLaporanKlien() {
     'profil-klien-' + String(noRegTampil(k) || k.id).replace(/[^A-Za-z0-9._-]+/g, '-') + '.pdf',
     { unduhUrl: url + '?format=pdf', cetak: true });
 }
+// v3.75 — Catatan Hasil Bimbingan otomatis PDF pola contoh
+// Fayhsa 25 Des 2026: pratinjau A4 berkop Monalisa, Cetak +
+// Unduh PDF, dari catatan bimbingan tercatat.
+function cetakCatatanBimbingan(catatanId, tanggal) {
+  const k = CUR_KLIEN; if (!k) return;
+  const url = '/api/catatan-bimbingan/' + catatanId + '/cetak';
+  bukaPreviewFile(url, 'Catatan Hasil Bimbingan — ' + (k.nama || ''),
+    'catatan-hasil-bimbingan-' + String(noRegTampil(k) || k.id).replace(/[^A-Za-z0-9._-]+/g, '-')
+      + '-' + (tanggal || '') + '.pdf',
+    { unduhUrl: url + '?format=pdf', cetak: true });
+}
 
 // v1.24 — changeStatus() DIHAPUS bersama dropdown "Ubah status klien":
 // status berubah otomatis mengikuti pembimbingan (keputusan Fayhsa
@@ -6485,6 +6500,57 @@ async function setJadwal(id, st) {
 // v1.52 — hasil wajib lapor turunan dicatat tertaut tanggal
 // turunannya (bukan membuat jadwal manual dobel); sama di Beranda,
 // Profil, dan Pembimbingan.
+
+// v3.75 — form Catat Wajib Lapor web sama persis mobile
+// (Fayhsa 25 Des 2026 13:40 WIB): tanggal/jam, materi
+// bimbingan, saran/catatan, tempat, alamat kegiatan, foto
+// dokumentasi — Catatan Hasil Bimbingan otomatis terisi
+// dari form ini.
+function openWajibLaporModal(klienId, tanggalTurunan, kembali, jadwalId) {
+  const kini = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  const jamKini = pad(kini.getHours()) + ':' + pad(kini.getMinutes());
+  const tempatBawaan = 'Ruang Bimbingan ' + (INST.nama_panjang || INST.nama || '');
+  const alamatBawaan = INST.alamat_kop || INST.alamat_surat_tugas || INST.alamat || '';
+  openModal('Catat Wajib Lapor — Catatan Hasil Bimbingan',
+    `<form id="wajlapForm" enctype="multipart/form-data" onsubmit="event.preventDefault(); submitWajibLapor(${klienId}, '${tanggalTurunan || ''}', '${kembali || 'profil'}', ${jadwalId || 'null'})">
+      <div class="form-grid">
+        <div><label>Tanggal pelaksanaan <span class="req">*</span></label><input id="mWajTgl" type="date" value="${todayISO(0)}" required></div>
+        <div><label>Jam pelaksanaan</label><input id="mWajJam" type="time" value="${jamKini}"></div>
+      </div>
+      <label>Materi Bimbingan</label><textarea id="mWajMateri" rows="2" placeholder="cth: Kemandirian"></textarea>
+      <label>Saran / catatan bimbingan</label><textarea id="mWajSaran" rows="4" placeholder="Hasil pertemuan, perkembangan klien, saran PK…"></textarea>${typeof aiTombolHTML === 'function' ? aiTombolHTML('mWajSaran', 'Saran wajib lapor', true) : ''}
+      <label>Tempat dilaksanakan Bimbingan</label><input id="mWajTempat" value="${esc(tempatBawaan)}">
+      <label>Alamat kegiatan Bimbingan</label><input id="mWajAlamat" value="${esc(alamatBawaan)}">
+      <label>Foto dokumentasi (JPG/PNG, maks 10 MB)</label><input id="mWajFoto" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png">
+      <p class="hint">Isian ini langsung mengisi dokumen Catatan Hasil Bimbingan (materi, saran, tempat, alamat, tanggal/jam, foto dokumentasi).</p>
+    </form>`,
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('wajlapForm').requestSubmit()">Simpan Wajib Lapor</button>`);
+}
+async function submitWajibLapor(klienId, tanggalTurunan, kembali, jadwalId) {
+  const fd = new FormData();
+  fd.append('tanggal', $('#mWajTgl').value);
+  fd.append('jam_pelaksanaan', $('#mWajJam').value);
+  fd.append('materi_bimbingan', $('#mWajMateri').value.trim());
+  fd.append('saran', $('#mWajSaran').value.trim());
+  fd.append('tempat_bimbingan', $('#mWajTempat').value.trim());
+  fd.append('alamat_kegiatan', $('#mWajAlamat').value.trim());
+  if (tanggalTurunan) fd.append('tanggal_turunan', tanggalTurunan);
+  if (jadwalId) fd.append('jadwal_id', jadwalId);
+  const foto = $('#mWajFoto').files && $('#mWajFoto').files[0];
+  if (foto) fd.append('foto', foto);
+  try {
+    const r = await fetch('/api/klien/' + klienId + '/wajib-lapor',
+      { method: 'POST', body: fd });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Wajib lapor gagal dicatat');
+    closeModal(); toast('Wajib lapor dicatat: Hadir. Catatan Hasil Bimbingan siap dicetak di tab Jadwal & Bimbingan.');
+    if (kembali === 'profil') { CUR_TAB = 'jadwal'; await profil(klienId); }
+    else if (kembali === 'pembimbingan') loadPembimbinganList();
+    else show('dashboard');
+  } catch (e) { toast(e.message, 'err'); }
+}
+
 async function catatHasilWajlap(klienId, tanggalTurunan, st, kembali) {
   try {
     await api('/api/jadwal', { method: 'POST', body: JSON.stringify({ klien_id: klienId, jenis: 'Wajib Lapor', tanggal: tanggalTurunan, tanggal_turunan: tanggalTurunan, status: st }) });
@@ -10816,8 +10882,10 @@ async function loadPembimbinganList() {
       ${cat ? `<div class="meta">📝 Catatan terakhir (${fmtTgl(cat.tanggal)}): ${esc(cat.catatan)}</div>` : ''}</div>
       <div class="btn-row">${j.status === 'Terjadwal'
         ? (j.turunan
-          ? `<button class="primary sm" onclick="catatHasilWajlap(${j.klien_id}, '${j.tanggal}', 'Hadir', 'pembimbingan')">✓ Hadir</button><button class="ghost sm" onclick="catatHasilWajlap(${j.klien_id}, '${j.tanggal}', 'Tidak Hadir', 'pembimbingan')">Tidak Hadir</button>`
-          : `<button class="primary sm" onclick="setJadwalBimb(${j.id}, 'Hadir')">✓ Hadir</button><button class="ghost sm" onclick="setJadwalBimb(${j.id}, 'Tidak Hadir')">Tidak Hadir</button>`)
+          ? `<button class="primary sm" onclick="openWajibLaporModal(${j.klien_id}, '${j.tanggal}', 'pembimbingan')">✓ Hadir</button><button class="ghost sm" onclick="catatHasilWajlap(${j.klien_id}, '${j.tanggal}', 'Tidak Hadir', 'pembimbingan')">Tidak Hadir</button>`
+          : (j.jenis === 'Wajib Lapor'
+            ? `<button class="primary sm" onclick="openWajibLaporModal(${j.klien_id}, '${j.tanggal}', 'pembimbingan', ${j.id})">✓ Hadir</button><button class="ghost sm" onclick="setJadwalBimb(${j.id}, 'Tidak Hadir')">Tidak Hadir</button>`
+            : `<button class="primary sm" onclick="setJadwalBimb(${j.id}, 'Hadir')">✓ Hadir</button><button class="ghost sm" onclick="setJadwalBimb(${j.id}, 'Tidak Hadir')">Tidak Hadir</button>`))
         : `<span class="badge ${j.status === 'Hadir' ? '' : 'danger'}">${esc(j.status)}</span>`}
       ${j.id ? `<button class="ghost sm" onclick="openCatatanModal(${j.id}, ${j.klien_id})">Catatan</button>` : ''}</div></div>`;
     }).join('');
@@ -10832,14 +10900,22 @@ function openCatatanModal(jadwalId, klienId) {
   const klienNama = _jrow ? _jrow.klien_nama : '';
   openModal('Catatan Bimbingan — ' + klienNama,
     `<form id="catForm" onsubmit="event.preventDefault(); submitCatatan(${jadwalId}, ${klienId})">
-      <label>Tanggal <span class="req">*</span></label><input id="mCatTgl" type="date" value="${todayISO(0)}" required>
-      <label>Catatan bimbingan <span class="req">*</span></label><textarea id="mCatIsi" rows="4" placeholder="Hasil pertemuan: kehadiran, perkembangan, kendala, rencana tindak lanjut…" required></textarea>${aiTombolHTML('mCatIsi', 'Catatan bimbingan')}
+      <div class="form-grid"><div><label>Tanggal <span class="req">*</span></label><input id="mCatTgl" type="date" value="${todayISO(0)}" required></div>
+      <div><label>Jam pelaksanaan</label><input id="mCatJam" type="time"></div></div>
+      <label>Materi Bimbingan</label><textarea id="mCatMateri" rows="2" placeholder="cth: Kemandirian"></textarea>
+      <label>Saran / catatan bimbingan <span class="req">*</span></label><textarea id="mCatIsi" rows="4" placeholder="Hasil pertemuan: kehadiran, perkembangan, kendala, rencana tindak lanjut…" required></textarea>${aiTombolHTML('mCatIsi', 'Saran wajib lapor', true)}
+      <label>Tempat dilaksanakan Bimbingan</label><input id="mCatTempat" value="${esc('Ruang Bimbingan ' + (INST.nama_panjang || INST.nama || ''))}">
+      <label>Alamat kegiatan Bimbingan</label><input id="mCatAlamat" value="${esc(INST.alamat_kop || INST.alamat_surat_tugas || INST.alamat || '')}">
       <p class="hint">Catatan tampil di bawah jadwal terkait dan di timeline klien.</p>
     </form>`,
     `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('catForm').requestSubmit()">Simpan Catatan</button>`);
 }
 async function submitCatatan(jadwalId, klienId) {
-  const body = { jadwal_id: jadwalId, klien_id: klienId, tanggal: $('#mCatTgl').value, catatan: $('#mCatIsi').value.trim() };
+  const body = { jadwal_id: jadwalId, klien_id: klienId, tanggal: $('#mCatTgl').value,
+    jam_pelaksanaan: $('#mCatJam').value, materi_bimbingan: $('#mCatMateri').value.trim(),
+    saran: $('#mCatIsi').value.trim(), catatan: $('#mCatIsi').value.trim(),
+    tempat_bimbingan: $('#mCatTempat').value.trim(),
+    alamat_kegiatan: $('#mCatAlamat').value.trim() };
   if (!body.tanggal || !body.catatan) { toast('Tanggal dan catatan wajib diisi.', 'err'); return; }
   try { await api('/api/catatan-bimbingan', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('Catatan bimbingan tersimpan.'); loadPembimbinganList(); }
   catch (e) { toast(e.message, 'err'); }
@@ -13042,14 +13118,14 @@ async function openLangkahTugasModal(id) {
 // di PC, teks tidak keluar). Hasil tampil berdampingan dengan
 // tulisan asli; PK memilih pakai/ubah/buang, tulisan asli
 // tidak pernah ditimpa otomatis, penilaian tetap PK.
-function aiTombolHTML(idTextarea, permukaan) {
+function aiTombolHTML(idTextarea, permukaan, hanyaLokal) {
   if (!ME || ME.peran !== 'PK') return '';
   return `<div class="ai-lokal" data-ai-untuk="${idTextarea}">
-    <button type="button" class="ghost sm ai-lokal-tombol" onclick="aiSempurnakan('${idTextarea}', '${permukaan}')">✨ Sempurnakan dengan AI</button>
+    <button type="button" class="ghost sm ai-lokal-tombol" onclick="aiSempurnakan('${idTextarea}', '${permukaan}', ${hanyaLokal ? 'true' : 'false'})">✨ Sempurnakan dengan AI${hanyaLokal ? ' Lokal' : ''}</button>
     <div class="ai-lokal-panel hidden" id="aiPanel-${idTextarea}"></div>
   </div>`;
 }
-async function aiSempurnakan(idTextarea, permukaan) {
+async function aiSempurnakan(idTextarea, permukaan, hanyaLokal) {
   const ta = document.getElementById(idTextarea);
   const panel = document.getElementById('aiPanel-' + idTextarea);
   if (!ta || !panel) return;
@@ -13063,10 +13139,12 @@ async function aiSempurnakan(idTextarea, permukaan) {
   // (lokal ±50 detik, Google hitungan detik); gagal cek status
   // tidak menghalangi, teks lokal yang dipakai.
   let perkiraan = '±50 detik';
-  try {
-    const st = await api('/api/ai/status');
-    if (st && st.penyedia === 'google') perkiraan = 'beberapa detik';
-  } catch (e) { /* abaikan */ }
+  if (!hanyaLokal) {
+    try {
+      const st = await api('/api/ai/status');
+      if (st && st.penyedia === 'google') perkiraan = 'beberapa detik';
+    } catch (e) { /* abaikan */ }
+  }
   const gambarProgres = () => {
     const detik = Math.round((Date.now() - mulai) / 1000);
     panel.innerHTML = `<div class="ai-lokal-progres" role="status">Menyempurnakan, ${perkiraan}… (${detik} detik) Tulisan asli Anda tidak berubah.</div>`;
@@ -13084,7 +13162,7 @@ async function aiSempurnakan(idTextarea, permukaan) {
       // melewati 90 detik; browser menunggu 6 menit, progres
       // tetap tampil per detik.
       timeoutMs: 360000,
-      body: JSON.stringify({ teks, permukaan }),
+      body: JSON.stringify({ teks, permukaan, hanya_lokal: !!hanyaLokal }),
     });
     clearInterval(timer);
     // v3.16 — jujur bila model cadangan Google yang menjawab
@@ -14519,7 +14597,7 @@ function cetakV16(judul, subjudul, isiHTML) {
   <br><br>
   <table style="width:100%;text-align:center"><tr>
     <td>${esc(INST.kota)}, ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}<br><b>Pembimbing Kemasyarakatan</b>${ttdPkHTML}</td>
-    <td><br><b>Mengetahui,<br>Kepala ${esc(INST.nama)}</b><br><br><br><br>(........................)</td>
+    <td><br><b>Mengetahui,<br>Kepala ${esc(INST.nama)}</b><img src="/logo-ttd-elektronik-kepala.png" alt="Ditandatangani secara elektronik oleh Kepala" style="width:240px;max-width:100%;display:block;margin:6px auto"><b>${esc(INST.nama_kepala || '(........................)')}</b></td>
   </tr></table>
   `;
   cetakDokumenHTML(el.innerHTML, judul);
