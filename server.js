@@ -9818,7 +9818,8 @@ app.get('/api/mobile/v1/klien', requireMobilePkV363, (req, res) => {
   const total = db.prepare(`SELECT COUNT(*) c FROM klien k
     WHERE ${saringanAktif}`).get(...paramsCaseload).c;
   const rows = db.prepare(`SELECT k.id, k.nama, k.no_registrasi,
-      k.no_register_lama, k.kategori, k.jenis_program, k.tgl_akhir
+      k.no_register_lama, k.kategori, k.jenis_program, k.tgl_akhir,
+      k.foto_dokumen_id
     FROM klien k
     WHERE ${saringanAktif}
     ORDER BY k.nama COLLATE NOCASE ASC, k.id ASC
@@ -9837,9 +9838,34 @@ app.get('/api/mobile/v1/klien', requireMobilePkV363, (req, res) => {
       if (!kedPerKlien.has(ked.klien_id)) kedPerKlien.set(ked.klien_id, ked);
     }
   }
+  // Dokumen foto sehalaman satu query batch: penanda foto
+  // hanya bila baris dokumennya memang milik klien itu
+  // (satu sumber Profil 360, fotoKlienViewV159), supaya
+  // kartu tidak menjanjikan foto yang endpoint-nya 404.
+  const dokFotoSah = new Set();
+  const idDokFoto = rows.map(k => k.foto_dokumen_id).filter(Boolean);
+  if (idDokFoto.length) {
+    const tandaDok = idDokFoto.map(() => '?').join(',');
+    for (const d of db.prepare(`SELECT id, klien_id FROM dokumen
+      WHERE id IN (${tandaDok})`).all(...idDokFoto)) {
+      dokFotoSah.add(d.id + ':' + d.klien_id);
+    }
+  }
   const klien = rows.map(k => {
     const ked = kedPerKlien.get(k.id) || null;
+    const adaFoto = !!k.foto_dokumen_id
+      && (dokFotoSah.has(k.foto_dokumen_id + ':' + k.id)
+        || dokFotoSah.has(k.foto_dokumen_id + ':' + k.id + '.0'));
+    // Foto kartu daftar (Fayhsa 25 Des 2026 10:02 WIB):
+    // penanda + jalur terautentikasi berversi dokumen yang
+    // sama dengan Profil Klien mobile, berkasnya tidak ikut
+    // JSON daftar. Aplikasi hanya mengunduh foto kartu yang
+    // sedang tampil (FlatList berjendela), cache per foto_url.
     return { id: k.id, nama: k.nama,
+      ada_foto: adaFoto,
+      foto_url: adaFoto
+        ? `/api/mobile/v1/klien/${k.id}/foto?v=${k.foto_dokumen_id}`
+        : null,
       no_registrasi: noRegTampilServer(k) || k.no_registrasi || null,
       kategori: k.kategori || null,
       status_label: keaktifanLabelV152('aktif'),
