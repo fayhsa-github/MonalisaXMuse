@@ -12879,3 +12879,39 @@ Marquee nilai + kecamatan di bawah hero/peta
 dihilangkan atas arahan Fayhsa 25 Des 2026
 20:39 WIB. Test tools/test-v381.mjs.
 APP_VERSION v3.81.
+
+## Definisi v3.82 — Landing lengkap, peta berjalan
+
+Fayhsa 25 Des 2026 20:46 WIB melaporkan landing
+tidak lengkap: foto, infografis, foto kegiatan,
+feed berita, dan 20:47 foto pejabat tidak tampil;
+meminta landing yang lengkap dimaksimalkan sesuai
+kreativitas, lalu peta berjalan sendiri dengan info
+datanya. Diagnosis: API publik live sehat (berita
+17 berfoto, pejabat 13 berfoto, keberhasilan
+583+100, sektor 42, kabar pemasyarakatan 8, kontak
+lengkap; semua endpoint foto 200), tetapi fungsi
+angkaBerjalan hilang dari landing.html sehingga
+render berhenti di statistik keberhasilan sebelum
+carousel, grid berita/kegiatan, pejabat, statistik
+pengunjung, dan kontak digambar. Perbaikan:
+angkaBerjalan dipulihkan (menghitung naik saat
+terlihat, reduced-motion langsung), render per
+bagian terisolasi amanBagian, placeholder memuat,
+foto gagal jatuh ke inisial/gradasi, reveal
+fallback 3 detik, feed Kabar Pemasyarakatan 8
+berita, infografis donut keberhasilan + legenda
++ sektor terbanyak, peta bergilir menyorot 8
+kecamatan tiap 3,2 detik dengan panel info
+wilayah/layanan/kontak (ketuk/hover menjeda,
+reduced-motion diam); angka agregat peta dan
+statistik Monalisa hanya tampil bila saklar
+statistik Admin TU menyala lewat API, selain itu
+tanpa angka. Catatan diagnosis: API live saat
+dicek mengirim tampil_angka dan statistik,
+artinya saklar di live sedang menyala; paket ini
+tidak mengubah saklar/data. Terang bawaan +
+gelap pilihan, responsive ringan, isi CMS/menu
+Login Petugas tidak berubah. Test
+tools/test-v382.mjs (simulasi DOM render penuh +
+sandbox Host publik). APP_VERSION v3.82.
