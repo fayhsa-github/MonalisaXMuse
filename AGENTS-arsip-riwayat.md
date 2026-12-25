@@ -12539,3 +12539,35 @@ mewarisi teks biru muda), p360 sudah emas sejak
 v2.89, modal-tabs tanpa ikon. Terang tidak berubah,
 desktop + HP satu blok. Test tools/test-v372.mjs.
 APP_VERSION v3.72.
+
+## Definisi v3.73
+
+Foto kartu Daftar Klien Monalisa Mobile (Fayhsa
+25 Des 2026 10:02 WIB: di daftar klien fotonya
+juga muncul dong di mobile). Melanjutkan foto
+Profil Klien mobile v3.72 ke daftar: GET
+/api/mobile/v1/klien (Aktif Bimbingan saja
+caseload PK penanya, paginasi 30/halaman v3.67+
+v3.71) sekarang memilih k.foto_dokumen_id dan
+mengirim per kartu ada_foto + foto_url berversi
+dokumen (/api/mobile/v1/klien/:id/foto?v=<dokumen_id>),
+jalur terautentikasi token mobile yang sama dengan
+Profil Klien mobile; berkas foto tidak ikut JSON
+daftar, tanpa alamat/NIK/HP tambahan. Penanda
+hanya bila baris dokumen foto memang milik klien
+itu (satu sumber Profil 360 web
+klien.foto_dokumen_id, dicek satu query batch
+sehalaman dokFotoSah id:klien_id), supaya kartu
+tidak menjanjikan foto yang endpoint-nya 404;
+belum ada foto atau dokumen bukan miliknya =
+ada_foto false, foto_url null, aplikasi
+menampilkan inisial. Pencarian, total/total_aktif,
+dan saringan Aktif Bimbingan tidak berubah.
+Aplikasi mobile (sudah tersalin PC Expo Go, di
+luar paket server ini) menampilkan foto lingkaran
+cincin emas 44px di kartu, hanya mengunduh foto
+kartu yang sedang tampil di jendela FlatList
+(render awal 8, berjendela) terautentikasi blob
+jadi data URI, cache per foto_url berversi
+dibatasi 80 entri, token berputar segarkan sekali.
+Test tools/test-v373.mjs. APP_VERSION v3.73.
