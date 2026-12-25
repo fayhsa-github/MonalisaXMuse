@@ -2408,6 +2408,22 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   reduced-motion tetap. Isi/CMS/API/menu Login
   Petugas/bersih Monalisa-Siap Kerja tidak berubah,
   /login Host publik diarahkan v3.56.
+- **Foto daftar klien mobile (v3.73, Fayhsa 25 Des
+  2026 10:02 WIB)**: kartu Daftar Klien Monalisa
+  Mobile (Aktif Bimbingan saja, paginasi 30) ikut
+  menampilkan foto klien satu sumber Profil 360 web
+  (klien.foto_dokumen_id): GET /api/mobile/v1/klien
+  mengirim ada_foto + foto_url berversi dokumen per
+  kartu, jalur terautentikasi yang sama dengan Profil
+  Klien mobile (/api/mobile/v1/klien/:id/foto?v=…),
+  berkas foto tidak ikut JSON daftar. Penanda hanya
+  bila baris dokumen foto memang milik klien itu
+  (satu query batch sehalaman, kartu tidak
+  menjanjikan foto yang endpoint-nya 404); belum ada
+  foto ada_foto false + foto_url null, aplikasi
+  menampilkan inisial. Aplikasi hanya mengunduh foto
+  kartu yang sedang tampil (FlatList berjendela),
+  cache per foto_url berversi.
 - **Foto klien mobile + ikon submenu gelap (v3.72,
   Fayhsa 25 Des 2026 09:21 + 09:25 WIB)**: Profil
   Klien Monalisa Mobile menampilkan foto klien satu
