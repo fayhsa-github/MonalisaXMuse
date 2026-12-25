@@ -9927,8 +9927,43 @@ app.get('/api/mobile/v1/klien/:id', requireMobilePkV363, (req, res) => {
   // terautentikasi di bawah, berkasnya tidak ikut JSON. Belum
   // ada foto = ada_foto false, aplikasi menampilkan inisial.
   const fotoKlien = fotoKlienViewV159(k);
+  // Jadwal & Bimbingan Profil Klien mobile (Fayhsa 25 Des
+  // 2026 14:10 WIB screenshot profil mobile belum ada
+  // tabelnya, 17:04 WIB "Gimana?"): hasil wajib lapor /
+  // catatan bimbingan tercatat klien ini, pola tab Jadwal
+  // & Bimbingan Profil 360 web (klienDetail
+  // catatan_bimbingan), caseload PK penanya sudah
+  // ditegakkan query klien di atas. JSON ringkas siap
+  // tampil: 24 catatan terakhir + totalnya, berkas foto
+  // dokumentasi tidak ikut (hanya penanda ada/tidak).
+  const idS = String(k.id);
+  const jadwalBimbingan = db.prepare(`SELECT cb.id,
+      cb.tanggal, cb.jam_pelaksanaan, cb.materi_bimbingan,
+      cb.catatan, cb.tempat_bimbingan, cb.alamat_kegiatan,
+      cb.foto_dokumen_id, u.nama AS pk_nama,
+      j.jenis AS jadwal_jenis, j.status AS jadwal_status
+    FROM catatan_bimbingan cb
+    LEFT JOIN users u ON u.id=cb.created_by
+    LEFT JOIN jadwal j ON j.id=cb.jadwal_id
+    WHERE cb.klien_id IN (?, ?||'.0')
+    ORDER BY cb.tanggal DESC, cb.id DESC LIMIT 24`)
+    .all(idS, idS)
+    .map((cb) => ({ id: cb.id, tanggal: cb.tanggal,
+      jam_pelaksanaan: cb.jam_pelaksanaan || null,
+      materi_bimbingan: cb.materi_bimbingan || null,
+      saran: cb.catatan || null,
+      tempat_bimbingan: cb.tempat_bimbingan || null,
+      alamat_kegiatan: cb.alamat_kegiatan || null,
+      ada_foto_dokumentasi: !!cb.foto_dokumen_id,
+      pk_nama: cb.pk_nama || null,
+      jadwal_jenis: cb.jadwal_jenis || null,
+      jadwal_status: cb.jadwal_status || null }));
+  const jadwalBimbinganTotal = db.prepare(`SELECT COUNT(*) n
+    FROM catatan_bimbingan WHERE klien_id IN (?, ?||'.0')`)
+    .get(idS, idS).n;
   res.json({ ok: true,
     klien: { id: k.id, nama: k.nama,
+      aktif_bimbingan: keaktifan === 'aktif',
       ada_foto: !!fotoKlien,
       foto_url: fotoKlien
         ? `/api/mobile/v1/klien/${k.id}/foto?v=${fotoKlien.dokumen_id}`
@@ -9941,8 +9976,51 @@ app.get('/api/mobile/v1/klien/:id', requireMobilePkV363, (req, res) => {
         ? wajibLaporBerikutnya(k.id).tanggal : null,
       tgl_akhir: (ked && ked.tgl_akhir) || k.tgl_akhir || null },
     penjamin: pj ? { nama: pj.nama, hubungan: pj.hubungan || null,
-      no_hp: pj.no_telp || null } : null });
+      no_hp: pj.no_telp || null } : null,
+    jadwal_bimbingan: jadwalBimbingan,
+    jadwal_bimbingan_total: jadwalBimbinganTotal });
 });
+// Cetak Catatan Hasil Bimbingan dari Profil Klien mobile
+// (Fayhsa 25 Des 2026 14:10/17:04 WIB): PDF yang sama
+// persis dokumen web v3.75 (satu halaman A4, kop + logo
+// tanda tangan elektronik Kepala + placeholder Srikandi
+// + spesimen PK), token mobile, hanya caseload PK
+// penanya (predikat sama detail klien mobile; catatan
+// klien PK lain 404), no-store, nama berkas sama web.
+app.get('/api/mobile/v1/catatan-bimbingan/:id/cetak',
+  requireMobilePkV363, async (req, res) => {
+    const cb = db.prepare('SELECT * FROM catatan_bimbingan WHERE id=?')
+      .get(req.params.id);
+    if (!cb) {
+      return res.status(404)
+        .json({ error: 'Catatan bimbingan tidak ditemukan' });
+    }
+    const k = db.prepare(`SELECT k.* FROM klien k
+      WHERE k.id=? AND k.arsip_pada IS NULL
+        AND ${caseloadKlienMobileV364SQL()}`)
+      .get(cb.klien_id, req.user.id, req.user.id, req.user.id,
+        req.user.id, req.user.id);
+    if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
+    res.set('Cache-Control', 'no-store');
+    try {
+      const model = catatanBimbinganModelV375(cb, k, req.user);
+      const pdfModel = { ...model,
+        foto: model.foto ? await asesmenFotoPdfV272(model.foto) : null };
+      const pdf = await pdfCatatanBimbinganV375
+        .buatPdfCatatanBimbinganV375(pdfModel);
+      res.type('application/pdf')
+        .set('Content-Disposition',
+          `attachment; filename="catatan-hasil-bimbingan-${String(noRegTampilServer(k) || k.id).replace(/[^A-Za-z0-9._-]+/g, '-')}-${cb.tanggal}.pdf"`)
+        .set('Content-Length', String(pdf.length));
+      return res.send(pdf);
+    } catch (e) {
+      if (e && e.kode === 'PDF_TIDAK_TERSEDIA') {
+        return res.status(503).json({ error: 'Unduhan PDF belum tersedia di perangkat ini. Cetak dari Monalisa web tab Jadwal & Bimbingan.' });
+      }
+      console.error('PDF catatan bimbingan mobile gagal:', e && e.message);
+      return res.status(500).json({ error: 'Dokumen PDF gagal dibuat. Coba lagi ya.' });
+    }
+  });
 // Foto klien Profil Klien mobile (Fayhsa 25 Des 2026 09:21
 // WIB): berkas yang sama dengan Profil 360 web, hanya
 // caseload PK penanya (predikat sama detail di atas, klien
