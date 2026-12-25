@@ -548,6 +548,51 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
 
 ## Sprint, WhatsApp, dokumen
 
+- **Surat Perintah PDF langsung satu mesin generik (v3.78,
+  Fayhsa 25 Des 2026 17:49-17:50 WIB)**: tanggal pelaksanaan
+  + nomor sprint ditentukan di Monalisa, dokumen generate
+  langsung PDF berkop tanpa backend Google Docs. Jenis:
+  Litmas, Pendampingan, Pengawasan, Limpah Litmas, Lainnya,
+  dan klien anak (Litmas Anak, Pendampingan Anak, Diversi,
+  Sidang Pengadilan Anak, Limpah Anak) — satu definisi jenis
+  lib/pdf-surat-perintah-v378.js (klasifikasi arsip +
+  redaksi bawaan Menimbang/Dasar/Untuk), Fayhsa menentukan
+  isi sprint di form Buku Surat Perintah web/mobile
+  (jenis, menimbang, dasar, untuk, tanggal pelaksanaan,
+  tempat; tersimpan di buku_surat_perintah), nomor atomik
+  existing per klasifikasi, memerintahkan PK jenjang
+  lengkap, satu halaman A4 font menyesuaikan, logo tanda
+  tangan elektronik Kepala + placeholder ${ttd_pengirim}
+  di tengah, Kepala sekarang, footer tidak dicetak.
+  Sprint memilih tugas yang ditugaskan ke PK itu (picker
+  tugas caseload sendiri Litmas/Pendampingan/Pengawasan/
+  Limpah/Anak, data form terisi dari tugas, tugas_id
+  tersimpan, server menolak tugas PK lain); tugas
+  pembimbingan klien dikecualikan, tidak pakai sprint ini.
+  Belum ada penugasan belum bisa buat Surat Perintah dan
+  ambil nomornya: gerbang server web+mobile menolak tanpa
+  tugas tertaut ditugaskan ke PK itu, nomor tidak terbakar.
+  Ada penugasan, PK menentukan tanggal pelaksanaan di form
+  sprint untuk catatan pelaksanaan: tersimpan, tampil di
+  Buku Surat Perintah web+mobile, masuk PDF. Di menu
+  Tugas Saya ada tombol Perencanaan & Surat Perintah per
+  tugas web+mobile (form tanggal pelaksanaan + jenis +
+  isi, generate PDF langsung), tidak perlu Google backend
+  pelaksanaan.
+  Cetak hanya nomor atas nama sendiri (web pratinjau +
+  Unduh PDF, mobile unduh PDF token). Jalur draft Google
+  Docs penunjukan lama tidak dihapus. Isi Pendampingan/
+  Pengawasan disesuaikan jenisnya dan indentasi penomoran
+  Menimbang/Dasar/Untuk rapi hanging indent semua jenis
+  (Fayhsa 25 Des 2026 18:07 WIB). Ambil nomor saja selain
+  PK (Fayhsa 18:02 WIB): pegawai selain PK mengambil nomor
+  Surat Perintah tanpa generate PDF, pencatatan Buku Surat
+  Perintah wajib lengkap diisi pengguna itu (klasifikasi,
+  perihal, deskripsi kegiatan, tanggal pelaksanaan, tempat,
+  atas nama/unit peminta), urutan atomik sama, batal tetap
+  tercatat tidak dipakai ulang, tanpa tautan tugas klien,
+  tombol Cetak tidak tampil dan endpoint cetak menolak
+  jujur; PK tetap gerbang penugasan.
 - Penunjukan PK menerbitkan sprint (Surat Perintah) draft +
   tepat SATU WhatsApp berisi notif + link draft Google Docs
   (backend Apps Script Fayhsa; template 15 placeholder final,
