@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.73';
+const APP_VERSION = 'v3.74';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -5545,7 +5545,7 @@ function renderProfile() {
         <dl class="p360-keterangan">${keteranganKunci.map(([label, nilai]) => `<div><dt>${label}</dt><dd>${nilai}</dd></div>`).join('')}</dl>
         <div class="btn-row noprint p360-aksi-utama">
           ${k.boleh_alih_pk ? `<button class="gold" onclick="openAlihPkKlienModal()">⇄ ${k.pk_pembimbingan && k.pk_pembimbingan.nama ? 'Alihkan ke PK Lain' : 'Tunjuk PK Pembimbingan'}</button>` : ''}
-          <button class="primary" onclick="cetakLaporanKlien()">🖨 Cetak Laporan Klien Ini</button>
+          <button class="primary" onclick="cetakLaporanKlien()">🖨 Cetak Profil Klien Ini</button>
           ${bisaArsip() && !k.arsip_pada ? `<button class="ghost" onclick="openArsipModal('klien', ${k.id}, '${esc(k.nama)}', 'profil')">Arsipkan Klien</button>` : ''}
           ${bisaArsip() && k.arsip_pada ? `<button class="primary" onclick="pulihkanArsip('klien', ${k.id}, '${esc(k.nama)}', 'profil')">Pulihkan dari Arsip</button>` : ''}
         </div>
@@ -6402,7 +6402,7 @@ function cetakDariElemen(id, judul) {
   const el = document.getElementById(id);
   cetakDokumenHTML(el ? el.innerHTML : '', judul);
 }
-/* Profil Klien 360 "Cetak Laporan": generate dokumen laporan klien dari data
+/* Profil Klien 360 "Cetak Profil Klien": dokumen profil klien dari data
    yang sudah dimuat di layar (tanpa panggilan API baru). */
 // v1.57 — modal Ubah Data Perkara (Profil Klien 360, Bagian
 // Registrasi/Admin TU): register Lapas/Rutan, denda/subsider,
@@ -6453,18 +6453,21 @@ async function simpanUbahPerkara(kid) {
   } catch (e) { toast(e.message, 'err'); }
 }
 
-// v2.98 — Cetak Laporan Klien rapi A4 (Fayhsa 22 Des 2026
+// v2.98 — Cetak Profil Klien rapi A4 (Fayhsa 22 Des 2026
 // 21:55 WIB: "Kita rapihin ini yuk"): tidak lagi dialog cetak
 // peramban yang membawa kepala/kaki bawaan (judul + URL
 // profil, "1 of 2", tanggal/jam). Pratinjau HTML A4 berkop
 // logo Kemenimipas asli dari server dulu, tombol Cetak +
 // Unduh PDF sungguhan sesaat di memori (pola asesmen v2.72),
-// satu model dokumen di server.
+// satu model dokumen di server. v3.74 (Fayhsa 25 Des 2026
+// 10:35 WIB): judulnya Profil Klien — tombol, judul
+// pratinjau, judul dokumen HTML/PDF, metadata PDF, dan nama
+// berkas unduhan profil-klien-*.pdf; isi tidak berubah.
 function cetakLaporanKlien() {
   const k = CUR_KLIEN; if (!k) return;
   const url = '/api/klien/' + k.id + '/laporan-klien';
-  bukaPreviewFile(url, 'Laporan Klien — ' + (k.nama || ''),
-    'laporan-klien-' + String(noRegTampil(k) || k.id).replace(/[^A-Za-z0-9._-]+/g, '-') + '.pdf',
+  bukaPreviewFile(url, 'Profil Klien — ' + (k.nama || ''),
+    'profil-klien-' + String(noRegTampil(k) || k.id).replace(/[^A-Za-z0-9._-]+/g, '-') + '.pdf',
     { unduhUrl: url + '?format=pdf', cetak: true });
 }
 

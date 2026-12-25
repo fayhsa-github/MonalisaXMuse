@@ -3343,8 +3343,8 @@ html[data-tema="gelap"] .bg-banding img{box-shadow:8px 12px 26px rgba(0,0,0,.55)
   .bg-banding figcaption{font-size:12px}
 }
 
-/* ---------- v2.98 — Cetak Laporan Klien rapi + sapuan cetak ----------
-   Laporan Klien Profil 360 kini pratinjau HTML A4 + Unduh PDF
+/* ---------- v2.98 — Cetak Profil Klien rapi + sapuan cetak ----------
+   Cetak Profil Klien Profil 360 kini pratinjau HTML A4 + Unduh PDF
    sungguhan dari server (kop logo Kemenimipas asli, tanpa
    kepala/kaki/URL peramban). Cetakan klien lain yang masih
    lewat cetakDokumenHTML ikut dirapikan: tabel label-nilai
