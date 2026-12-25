@@ -12502,3 +12502,40 @@ sudah beraturan gelap terbaca (aktif ink/putih,
 hover emas), tidak diubah. Terang tidak berubah,
 desktop + HP satu blok. Test tools/test-v371.mjs.
 APP_VERSION v3.71.
+
+## Definisi v3.72
+
+Foto klien Profil Klien Monalisa Mobile + ikon
+submenu Admin API mode gelap (Fayhsa 25 Des 2026).
+Foto klien mobile (09:21 WIB: foto klien di profil
+klien mobile apps belum kelihatan): sebab endpoint
+detail klien mobile belum mengirim penanda foto dan
+belum ada jalur foto terautentikasi mobile (jalur
+web sesi cookie tidak bisa dipakai token mobile).
+GET /api/mobile/v1/klien/:id mengirim ada_foto +
+foto_url berversi dokumen dari sumber yang sama
+Profil 360 web (klien.foto_dokumen_id lewat
+fotoKlienViewV159); endpoint baru GET
+/api/mobile/v1/klien/:id/foto token mobile, hanya
+caseload PK penanya (predikat sama detail, klien PK
+lain 404), mime gambar saja (jpeg/png/webp, selain
+itu jpeg), Cache-Control no-store, tanpa nama
+berkas mentah, pathUploadsAmanV177; belum ada foto
+atau berkas hilang 404 jujur, aplikasi menampilkan
+inisial. Aplikasi mobile (sudah tersalin PC Expo
+Go, di luar paket server ini) mengunduh blob
+terautentikasi jadi data URI pola foto profil
+sendiri, cache per foto_url berversi. Ikon submenu
+Admin API mode gelap (09:25 WIB: ikonnya tidak
+kelihatan di dark mode, sesudah v3.71 tulisan
+terbaca): sebab .admin-submenu-ikon dasar berwarna
+navy (v3.31) dan blok gelap v3.71 hanya
+mengemas-cerahkan ikon aktif, ikon non-aktif navy
+tenggelam di pastel gelap. Blok v3.72
+public/style.css: semua ikon submenu gelap emas
+cerah (non-aktif/hover/aktif), sapuan ikon tab
+adaptif gelap eksplisit emas (sebelumnya non-aktif
+mewarisi teks biru muda), p360 sudah emas sejak
+v2.89, modal-tabs tanpa ikon. Terang tidak berubah,
+desktop + HP satu blok. Test tools/test-v372.mjs.
+APP_VERSION v3.72.
