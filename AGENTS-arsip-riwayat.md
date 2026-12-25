@@ -12672,3 +12672,50 @@ dari MONALISA, dan nomor halaman. Contoh PDF
 data karangan satu halaman di
 your_files/contoh-catatan-hasil-bimbingan/.
 Test tools/test-v375.mjs. APP_VERSION v3.75.
+
+## Definisi v3.76
+
+Jadwal & Bimbingan Profil Klien Monalisa Mobile
+(Fayhsa 25 Des 2026 14:10 WIB screenshot Profil
+Klien mobile baru ada Penjamin, 17:04 WIB
+"Gimana?"). Profil Klien mobile di bawah Penjamin
+ada bagian Jadwal & Bimbingan pola tab Jadwal &
+Bimbingan Profil 360 web: tabel hasil wajib lapor /
+catatan bimbingan tercatat klien itu (kepala
+Tanggal | Materi & Saran | Cetak; baris tanggal
+ringkas/jam/status jadwal, materi, saran maks 3
+baris, tempat, PK pencatat, penanda foto
+dokumentasi), tombol Catat Wajib Lapor (hanya
+Aktif Bimbingan) membuka LayarCatatWajibLapor form
+baru v3.75 yang sama dari profil (dari_profil,
+Kembali menutup form dan Profil Klien termuat
+ulang tabelnya segar; label tombol hasil/antre
+Kembali ke Profil Klien), tombol Cetak per
+catatan mengunduh PDF Catatan Hasil Bimbingan
+terautentikasi token mobile ke cache aplikasi
+(src/api.js unduhPdfCatatanBimbingan,
+File.downloadFileAsync berheader Authorization,
+401 segarkan sesi sekali) lalu membuka pratinjau
+berkas perangkat (File.preview application/pdf).
+Server: GET /api/mobile/v1/klien/:id menambah
+klien.aktif_bimbingan + jadwal_bimbingan (24
+catatan_bimbingan terakhir klien itu urut tanggal
+turun: id, tanggal, jam, materi, saran, tempat,
+alamat kegiatan, ada_foto_dokumentasi, pk_nama,
+jadwal_jenis/status; berkas foto tidak ikut JSON)
++ jadwal_bimbingan_total, caseload PK penanya
+predikat existing, label menampilkan sekian
+terakhir dari total bila lebih. Endpoint baru GET
+/api/mobile/v1/catatan-bimbingan/:id/cetak token
+mobile requireMobilePkV363: PDF sama persis
+dokumen web v3.75 (catatanBimbinganModelV375 +
+lib/pdf-catatan-bimbingan-v375, satu halaman A4,
+kop, logo tanda tangan elektronik Kepala,
+placeholder Srikandi, spesimen PK), hanya
+caseload PK penanya (catatan klien PK lain 404),
+no-store, nama berkas
+catatan-hasil-bimbingan-<noreg>-<tanggal>.pdf.
+Server lama belum mengirim jadwal_bimbingan =
+aplikasi menampilkan belum bisa dimuat jujur,
+bukan kosong karangan. Test tools/test-v376.mjs.
+APP_VERSION v3.76.
