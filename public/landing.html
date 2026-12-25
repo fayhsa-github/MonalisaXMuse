@@ -1150,6 +1150,51 @@ html[data-tema="gelap"] .hero h1 .corat path{stroke:#f6cf7d}
 @media(prefers-reduced-motion:reduce){
   .hero h1 .corat path{stroke-dashoffset:0!important}
 }
+/* ===== v3.82 landing lengkap: info peta berjalan,
+   feed kabar pemasyarakatan, infografis keberhasilan,
+   placeholder memuat. Terang + gelap ikut variabel. */
+.info-peta{margin-top:14px;background:rgba(255,255,255,.08);
+  border:1px solid rgba(231,198,90,.45);border-radius:16px;
+  padding:14px 16px;color:#eaf0fa;min-height:92px}
+html[data-tema="terang"] .info-peta{background:rgba(255,255,255,.72);
+  color:var(--ink);border-color:rgba(169,122,36,.5)}
+.info-peta b{color:var(--emas-cerah);font-size:1.02rem}
+html[data-tema="terang"] .info-peta b{color:var(--navy)}
+.info-peta p{margin:4px 0 0;color:inherit;opacity:.88;font-size:.9rem;max-width:none}
+.info-peta .info-peta-kontak{font-size:.84rem;font-weight:700;opacity:1}
+.kosong{color:var(--muted);background:var(--surface);
+  border:1px dashed var(--line);border-radius:var(--radius);
+  padding:20px;text-align:center}
+.memuat{animation:denyut-memuat 1.4s ease-in-out infinite}
+@keyframes denyut-memuat{50%{opacity:.45}}
+.feed-kabar{display:grid;gap:12px;margin-top:18px}
+.kartu-kabar{display:grid;grid-template-columns:auto 1fr auto;gap:14px;
+  align-items:center;background:var(--surface);border:1px solid var(--line);
+  border-left:5px solid var(--emas);border-radius:14px;padding:14px 16px;
+  box-shadow:var(--bayang)}
+.kartu-kabar .meta-kabar{color:var(--muted);font-size:.8rem;font-weight:700;
+  white-space:nowrap}
+.kartu-kabar h3{margin:0;font-size:.98rem;line-height:1.45}
+.kartu-kabar a{font-weight:800;white-space:nowrap;text-decoration:none}
+@media(max-width:640px){.kartu-kabar{grid-template-columns:1fr;gap:6px}}
+.infografis{display:grid;grid-template-columns:auto 1fr;gap:22px;
+  align-items:center;background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--radius);box-shadow:var(--bayang);
+  padding:22px;margin-bottom:18px}
+@media(max-width:640px){.infografis{grid-template-columns:1fr;justify-items:center;text-align:center}}
+.donut{width:168px;height:168px}
+.donut .jalur-donut{fill:none;stroke:var(--pastel-2);stroke-width:22}
+.donut .isi-bekerja{fill:none;stroke:var(--navy-soft);stroke-width:22;
+  stroke-linecap:round;transform:rotate(-90deg);transform-origin:center}
+html[data-tema="gelap"] .donut .isi-bekerja{stroke:var(--emas-cerah)}
+.donut .isi-wirausaha{fill:none;stroke:var(--emas);stroke-width:22;
+  stroke-linecap:round;transform-origin:center}
+.donut text{fill:var(--ink);font-weight:800;text-anchor:middle}
+.legenda-infografis{display:grid;gap:10px}
+.legenda-infografis div{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.titik-legenda{width:14px;height:14px;border-radius:4px;flex:none;align-self:center}
+.legenda-infografis b{font-size:1.25rem;color:var(--navy)}
+html[data-tema="gelap"] .legenda-infografis b{color:var(--emas-cerah)}
 </style>
 </head>
 <body>
@@ -1204,6 +1249,15 @@ html[data-tema="gelap"] .hero h1 .corat path{stroke:#f6cf7d}
       <svg class="peta-svg" id="petaKecamatan" viewBox="0 0 720 360" role="img"
         aria-label="Peta batas delapan kecamatan wilayah kerja"></svg>
       <p class="catatan" id="catatanPeta">Ketuk kecamatan untuk melihat namanya.</p>
+      <div class="info-peta" id="infoPeta" aria-live="polite">
+        <b id="infoPetaJudul">8 kecamatan wilayah kerja</b>
+        <p id="infoPetaIsi">Palmerah, Kebon Jeruk, Tambora, Kembangan,
+          Grogol Petamburan, Cengkareng, Taman Sari, dan Kalideres —
+          layanan Litmas, pendampingan, pembimbingan, bimbingan kerja,
+          after care, dan pengawasan.</p>
+        <p class="info-peta-kontak" id="infoPetaKontak">Hubungi kami lewat
+          menu Hubungi Kami di halaman ini.</p>
+      </div>
     </div>
   </div>
 </header>
@@ -1260,7 +1314,7 @@ html[data-tema="gelap"] .hero h1 .corat path{stroke:#f6cf7d}
     <p class="kicker">Unit Kerja</p>
     <h2 class="judul-bagian">Unit Kerja &amp; Pejabat</h2>
     <p class="pengantar">Pimpinan dan pejabat struktural Bapas Kelas I Jakarta Barat.</p>
-    <div class="wadah-pejabat" id="gridPejabat"></div>
+    <div class="wadah-pejabat" id="gridPejabat"><div class="kosong memuat">Memuat Unit Kerja &amp; pejabat…</div></div>
   </section>
 
   <section class="bagian reveal" id="layanan">
@@ -1282,9 +1336,13 @@ html[data-tema="gelap"] .hero h1 .corat path{stroke:#f6cf7d}
     <p class="pengantar">Pelatihan kerja, kegiatan bimbingan kerja dan
       bimbingan kemasyarakatan, pengumuman, dan berita dari
       Bapas Jakarta Barat.</p>
-    <div id="carouselBerita"></div>
+    <div id="carouselBerita"><div class="kosong memuat">Memuat kabar terbaru…</div></div>
     <div class="saringan" id="saringanBerita" style="margin-top:26px"></div>
-    <div class="grid-berita" id="gridBerita"></div>
+    <div class="grid-berita" id="gridBerita"><div class="kosong memuat">Memuat pelatihan &amp; kegiatan…</div></div>
+    <h3 class="sambutan-judul" style="margin-top:34px">Kabar Pemasyarakatan</h3>
+    <p class="pengantar" style="margin-bottom:4px">Berita pemasyarakatan
+      pilihan dari media, diperbarui berkala.</p>
+    <div class="feed-kabar" id="feedPemasyarakatan"><div class="kosong memuat">Memuat kabar pemasyarakatan…</div></div>
   </section>
 
 
@@ -1293,7 +1351,7 @@ html[data-tema="gelap"] .hero h1 .corat path{stroke:#f6cf7d}
     <h2 class="judul-bagian">Mitra</h2>
     <p class="pengantar">Mitra pelayanan publik dan pembinaan kemandirian
       yang bekerja sama dengan Bapas Jakarta Barat.</p>
-    <div class="grid-mitra" id="gridMitra"></div>
+    <div class="grid-mitra" id="gridMitra"><div class="kosong memuat">Memuat mitra…</div></div>
   </section>
 
   <section class="bagian reveal" id="statistik">
@@ -1302,6 +1360,7 @@ html[data-tema="gelap"] .hero h1 .corat path{stroke:#f6cf7d}
     <p class="pengantar">Keberhasilan reintegrasi dan sektor pekerjaan
       klien dalam angka agregat tanpa nama, serta statistik pengunjung
       halaman publik ini tanpa pelacak pihak ketiga.</p>
+    <div id="infografisKeberhasilan"></div>
     <div id="statistikKeberhasilan"></div>
     <div id="statistikSektor"></div>
     <h3 class="sambutan-judul" style="margin-top:26px">Pengunjung halaman publik</h3>
@@ -1391,6 +1450,38 @@ html[data-tema="gelap"] .hero h1 .corat path{stroke:#f6cf7d}
       { day: 'numeric', month: 'long', year: 'numeric' });
   }
 
+  /* v3.82: angka statistik menghitung naik saat
+     terlihat (definisi ini hilang di v3.81 sehingga
+     render API berhenti sebelum berita, foto pejabat,
+     infografis, dan kontak digambar). */
+  function angkaBerjalan(elemen, nilai) {
+    var target = Number(nilai) || 0;
+    function tulis(v) {
+      elemen.textContent = Math.round(v).toLocaleString('id-ID');
+    }
+    if (kurangiGerak || !('IntersectionObserver' in window)) {
+      tulis(target); return;
+    }
+    var sudah = false;
+    new IntersectionObserver(function (entri, obs) {
+      if (!entri[0].isIntersecting || sudah) return;
+      sudah = true; obs.disconnect();
+      var mulai = null;
+      function langkah(waktu) {
+        if (mulai === null) mulai = waktu;
+        var p = Math.min(1, (waktu - mulai) / 1100);
+        tulis(target * (1 - Math.pow(1 - p, 3)));
+        if (p < 1) requestAnimationFrame(langkah);
+        else tulis(target);
+      }
+      requestAnimationFrame(langkah);
+    }, { threshold: 0.2 }).observe(elemen);
+  }
+  /* Satu bagian gagal tidak mengosongkan bagian lain. */
+  function amanBagian(fn) {
+    try { fn(); } catch (e) { /* bagian lain tetap tampil */ }
+  }
+
   /* Tema landing v3.62: bawaan terang light and clear
      untuk semua pengunjung — tidak mengikuti tema
      gelap perangkat. Saklar Tema tetap: pilihan gelap
@@ -1449,7 +1540,7 @@ html[data-tema="gelap"] .hero h1 .corat path{stroke:#f6cf7d}
           pengamatReveal.unobserve(e.target);
         }
       });
-    }, { threshold: 0.08 });
+    }, { threshold: 0.01, rootMargin: '0px 0px -4% 0px' });
     document.querySelectorAll('.reveal').forEach(function (s) {
       pengamatReveal.observe(s);
     });
@@ -1458,6 +1549,13 @@ html[data-tema="gelap"] .hero h1 .corat path{stroke:#f6cf7d}
       s.classList.add('tampil');
     });
   }
+  /* v3.82: isi tidak boleh hilang hanya karena
+     pengamat reveal tidak terpicu di perangkat. */
+  setTimeout(function () {
+    document.querySelectorAll('.reveal').forEach(function (s) {
+      s.classList.add('tampil');
+    });
+  }, 3000);
 
   /* Peta sebaran dari GeoJSON lokal batas kecamatan
      Jakarta Barat (v3.52, Fayhsa 24 Des 2026: "Peta
@@ -1496,6 +1594,33 @@ html[data-tema="gelap"] .hero h1 .corat path{stroke:#f6cf7d}
   var NS = 'http://www.w3.org/2000/svg';
   var pinKec = {};
   var bentukKec = [];
+  var daftarKecTour = [];
+  var kontakPetaTeks = '';
+  var jedaTourPetaSampai = 0;
+  var namaSorotPeta = '';
+  function tampilInfoPeta(nama) {
+    var judul = document.getElementById('infoPetaJudul');
+    var isi = document.getElementById('infoPetaIsi');
+    var kontakEl = document.getElementById('infoPetaKontak');
+    if (!judul || !isi) return;
+    var sel = pinKec[nama];
+    namaSorotPeta = nama;
+    judul.textContent = 'Kecamatan ' + nama;
+    isi.textContent = (sel && sel.jumlah !== null
+      && sel.jumlah !== undefined
+      ? sel.jumlah.toLocaleString('id-ID')
+        + ' klien Aktif Bimbingan di wilayah ini. '
+      : 'Wilayah kerja Bapas Jakarta Barat. ')
+      + 'Layanan Litmas, pendampingan, pembimbingan, '
+      + 'bimbingan kerja, after care, dan pengawasan.';
+    if (kontakEl && kontakPetaTeks)
+      kontakEl.textContent = kontakPetaTeks;
+    var catatan = document.getElementById('catatanPeta');
+    if (catatan) catatan.textContent = 'Kecamatan ' + nama
+      + (sel && sel.jumlah !== null && sel.jumlah !== undefined
+        ? ' — ' + sel.jumlah.toLocaleString('id-ID')
+          + ' klien Aktif Bimbingan' : '');
+  }
   var dataPetaPublik = null;
   function terapkanAngkaPeta() {
     if (!dataPetaPublik || !dataPetaPublik.tampil_angka) return;
@@ -1515,6 +1640,7 @@ html[data-tema="gelap"] .hero h1 .corat path{stroke:#f6cf7d}
   function gambarPetaPublik(peta) {
     dataPetaPublik = peta;
     terapkanAngkaPeta();
+    if (namaSorotPeta) tampilInfoPeta(namaSorotPeta);
   }
   function gambarGeojsonPeta(geo) {
     var fitur = (geo && geo.features) || [];
@@ -1616,28 +1742,45 @@ html[data-tema="gelap"] .hero h1 .corat path{stroke:#f6cf7d}
       pinKec[nama] = { pin: pin, angka: angkaPin, judul: judul,
         jumlah: null };
       bentukKec.push(path);
+      daftarKecTour.push({ nama: nama, path: path });
       path.addEventListener('click', function () {
+        jedaTourPetaSampai = Date.now() + 14000;
         bentukKec.forEach(function (b) {
           b.classList.remove('terpilih');
+          b.classList.remove('menyala');
         });
         path.classList.add('terpilih');
-        var sel = pinKec[nama];
-        document.getElementById('catatanPeta').textContent =
-          'Kecamatan ' + nama + (sel && sel.jumlah !== null
-            ? ' — ' + sel.jumlah.toLocaleString('id-ID')
-              + ' klien Aktif Bimbingan'
-            : '');
+        tampilInfoPeta(nama);
       });
     });
     terapkanAngkaPeta();
-    if (!kurangiGerak && bentukKec.length) {
+    /* v3.82 peta berjalan sendiri: bergilir menyorot
+       8 kecamatan + panel info wilayah/layanan/kontak.
+       Angka agregat hanya bila API mengizinkan
+       (saklar statistik Admin TU); ketuk menjeda. */
+    if (daftarKecTour.length) {
       var idxNyala = 0;
-      bentukKec[0].classList.add('menyala');
-      setInterval(function () {
-        bentukKec[idxNyala].classList.remove('menyala');
-        idxNyala = (idxNyala + 1) % bentukKec.length;
-        bentukKec[idxNyala].classList.add('menyala');
-      }, 1400);
+      function sorotKec(i) {
+        daftarKecTour.forEach(function (k) {
+          k.path.classList.remove('menyala');
+        });
+        daftarKecTour[i].path.classList.add('menyala');
+        tampilInfoPeta(daftarKecTour[i].nama);
+      }
+      sorotKec(0);
+      if (!kurangiGerak) {
+        setInterval(function () {
+          if (document.hidden || Date.now() < jedaTourPetaSampai)
+            return;
+          idxNyala = (idxNyala + 1) % daftarKecTour.length;
+          sorotKec(idxNyala);
+        }, 3200);
+      }
+      ['pointerenter', 'focusin'].forEach(function (ev) {
+        svgPeta.addEventListener(ev, function () {
+          jedaTourPetaSampai = Date.now() + 8000;
+        });
+      });
     }
   }
   fetch('geojson/jakarta-barat-kecamatan-landing.geojson')
@@ -1965,6 +2108,13 @@ html[data-tema="gelap"] .hero h1 .corat path{stroke:#f6cf7d}
         document.getElementById('pantauKeterangan').textContent =
           d.pantau_litmas.keterangan;
       gambarPetaPublik(d.peta);
+      kontakPetaTeks = ['Hubungi kami', kontak.telepon,
+        kontak.whatsapp ? 'WhatsApp ' + kontak.whatsapp : '',
+        kontak.jam_layanan].filter(Boolean).join(' • ');
+      var kontakPetaEl = document.getElementById('infoPetaKontak');
+      if (kontakPetaEl && kontakPetaTeks)
+        kontakPetaEl.textContent = kontakPetaTeks;
+      amanBagian(function () {
       /* v3.61 objek pelayanan publik: pengumuman
          menonjol, mitra, keberhasilan + sektor agregat
          (CMS Admin TU, tanpa nama klien). */
@@ -1989,6 +2139,7 @@ html[data-tema="gelap"] .hero h1 .corat path{stroke:#f6cf7d}
         }
       }
       var gridMitra = document.getElementById('gridMitra');
+      gridMitra.replaceChildren();
       if ((objek.mitra || []).length) {
         objek.mitra.forEach(function (m) {
           var kartuMitra = el('article', 'kartu-mitra kartu-spotlight');
@@ -2060,6 +2211,95 @@ html[data-tema="gelap"] .hero h1 .corat path{stroke:#f6cf7d}
       }
 
 
+      /* Infografis keberhasilan: donut bekerja vs
+         berwirausaha + total + sektor terbanyak. */
+      if (objek.keberhasilan) {
+        var wadahInfo = document.getElementById(
+          'infografisKeberhasilan');
+        if (wadahInfo) {
+          wadahInfo.replaceChildren();
+          var bekerja = Number(objek.keberhasilan.bekerja) || 0;
+          var wirausaha = Number(objek.keberhasilan.wirausaha) || 0;
+          var totalBerhasil = bekerja + wirausaha;
+          var persenBekerja = totalBerhasil
+            ? bekerja / totalBerhasil : 0;
+          var keliling = 2 * Math.PI * 62;
+          var kotakInfo = el('div', 'infografis');
+          var donut = document.createElementNS(
+            'http://www.w3.org/2000/svg', 'svg');
+          donut.setAttribute('class', 'donut');
+          donut.setAttribute('viewBox', '0 0 168 168');
+          donut.setAttribute('role', 'img');
+          donut.setAttribute('aria-label',
+            'Infografis keberhasilan reintegrasi: '
+            + bekerja.toLocaleString('id-ID') + ' klien bekerja, '
+            + wirausaha.toLocaleString('id-ID')
+            + ' klien berwirausaha');
+          function lingkaranDonut(kelas, dash, offset) {
+            var c = document.createElementNS(
+              'http://www.w3.org/2000/svg', 'circle');
+            c.setAttribute('class', kelas);
+            c.setAttribute('cx', '84'); c.setAttribute('cy', '84');
+            c.setAttribute('r', '62');
+            if (dash !== null) {
+              c.setAttribute('stroke-dasharray',
+                dash + ' ' + keliling);
+              c.setAttribute('stroke-dashoffset', offset);
+            }
+            return c;
+          }
+          donut.appendChild(lingkaranDonut('jalur-donut', null, 0));
+          donut.appendChild(lingkaranDonut('isi-wirausaha',
+            keliling * (1 - persenBekerja),
+            -keliling * persenBekerja));
+          donut.appendChild(lingkaranDonut('isi-bekerja',
+            keliling * persenBekerja, 0));
+          var teksTotal = document.createElementNS(
+            'http://www.w3.org/2000/svg', 'text');
+          teksTotal.setAttribute('x', '84');
+          teksTotal.setAttribute('y', '82');
+          teksTotal.setAttribute('font-size', '30');
+          teksTotal.textContent =
+            totalBerhasil.toLocaleString('id-ID');
+          donut.appendChild(teksTotal);
+          var teksLabel = document.createElementNS(
+            'http://www.w3.org/2000/svg', 'text');
+          teksLabel.setAttribute('x', '84');
+          teksLabel.setAttribute('y', '104');
+          teksLabel.setAttribute('font-size', '12');
+          teksLabel.textContent = 'klien mandiri';
+          donut.appendChild(teksLabel);
+          kotakInfo.appendChild(donut);
+          var legenda = el('div', 'legenda-infografis');
+          legenda.appendChild(el('h3', 'sambutan-judul',
+            'Keberhasilan reintegrasi'));
+          [[bekerja, 'klien sudah bekerja', 'var(--navy-soft)'],
+           [wirausaha, 'klien berwirausaha', 'var(--emas)']]
+            .forEach(function (pasang) {
+              var barisLegenda = el('div');
+              var titikLegenda = el('span', 'titik-legenda');
+              titikLegenda.style.background = pasang[2];
+              barisLegenda.appendChild(titikLegenda);
+              var angkaLegenda = el('b', null, '0');
+              barisLegenda.appendChild(angkaLegenda);
+              barisLegenda.appendChild(el('span', null, pasang[1]));
+              legenda.appendChild(barisLegenda);
+              angkaBerjalan(angkaLegenda, pasang[0]);
+            });
+          if ((objek.sektor || []).length) {
+            var teratas = objek.sektor[0];
+            legenda.appendChild(el('p', 'sektor-catatan',
+              'Sektor terbanyak: ' + teratas.nama + ' ('
+              + (Number(teratas.jumlah) || 0)
+                .toLocaleString('id-ID') + ' klien). '
+              + 'Angka agregat tanpa nama klien.'));
+          }
+          kotakInfo.appendChild(legenda);
+          wadahInfo.appendChild(kotakInfo);
+        }
+      }
+      });
+      amanBagian(function () {
       /* Carousel: berita CMS berfoto + slide Instagram */
       var slideData = [];
       (d.berita || []).slice(0, 5).forEach(function (b) {
@@ -2077,6 +2317,7 @@ html[data-tema="gelap"] .hero h1 .corat path{stroke:#f6cf7d}
           tautan: tautanAman(b.tautan) });
       });
       var wadahCarousel = document.getElementById('carouselBerita');
+      wadahCarousel.replaceChildren();
       if (slideData.length) {
         var carousel = el('div', 'carousel');
         var titikWadah = el('div', 'titik-carousel');
@@ -2085,6 +2326,7 @@ html[data-tema="gelap"] .hero h1 .corat path{stroke:#f6cf7d}
           if (s.foto) {
             var img = el('img', 'latar');
             img.src = s.foto; img.alt = ''; img.loading = 'lazy';
+            img.onerror = function () { img.remove(); };
             slide.appendChild(img);
           }
           slide.appendChild(el('div', 'gradasi'));
@@ -2129,6 +2371,8 @@ html[data-tema="gelap"] .hero h1 .corat path{stroke:#f6cf7d}
         }
       }
 
+      });
+      amanBagian(function () {
       /* Grid berita + saringan kategori */
       var gridBerita = document.getElementById('gridBerita');
       var saringan = document.getElementById('saringanBerita');
@@ -2150,6 +2394,10 @@ html[data-tema="gelap"] .hero h1 .corat path{stroke:#f6cf7d}
             var img = el('img');
             img.src = b.foto; img.alt = 'Foto ' + b.judul;
             img.loading = 'lazy';
+            img.onerror = function () {
+              bingkai.replaceChildren(
+                el('div', 'foto-kosong-gradasi'));
+            };
             bingkai.appendChild(img);
             bingkai.appendChild(el('div', 'gradasi-foto'));
             kartu.appendChild(bingkai);
@@ -2187,7 +2435,33 @@ html[data-tema="gelap"] .hero h1 .corat path{stroke:#f6cf7d}
         saringan.appendChild(btn);
       });
       gambarBerita('Semua');
+      /* Feed kabar pemasyarakatan (berita_pemasyarakatan) */
+      var feed = document.getElementById('feedPemasyarakatan');
+      if (feed) {
+        feed.replaceChildren();
+        var kabar = (d.berita_pemasyarakatan || []).slice(0, 8);
+        if (!kabar.length) {
+          feed.appendChild(el('div', 'kosong',
+            'Kabar pemasyarakatan sedang diperbarui.'));
+        }
+        kabar.forEach(function (b) {
+          var kartuKabar = el('article', 'kartu-kabar');
+          kartuKabar.appendChild(el('span', 'meta-kabar',
+            (b.media || 'Berita') + ' • ' + fmtTanggal(b.tanggal)));
+          kartuKabar.appendChild(el('h3', null, b.judul));
+          var tKabar = tautanAman(b.tautan);
+          if (tKabar) {
+            var aKabar = el('a', null, 'Baca →');
+            aKabar.href = tKabar; aKabar.target = '_blank';
+            aKabar.rel = 'noopener noreferrer';
+            kartuKabar.appendChild(aKabar);
+          }
+          feed.appendChild(kartuKabar);
+        });
+      }
 
+      });
+      amanBagian(function () {
       /* Pejabat berjenjang model Unit Kerja (v3.60):
          Kepala Bapas menonjol, Kepala Seksi + Kepala
          Sub Bagian, lalu Kepala Subseksi + Kepala
@@ -2196,6 +2470,7 @@ html[data-tema="gelap"] .hero h1 .corat path{stroke:#f6cf7d}
          dalam jenjang tetap. Hanya nama + jabatan +
          foto saja. */
       var gridPejabat = document.getElementById('gridPejabat');
+      gridPejabat.replaceChildren();
       function jenjangPejabat(jabatan) {
         var j = String(jabatan || '').trim().toLowerCase();
         if (/^kepala\s+bapas\b/.test(j)) return 1;
@@ -2223,6 +2498,13 @@ html[data-tema="gelap"] .hero h1 .corat path{stroke:#f6cf7d}
               var img = el('img', 'foto');
               img.src = p.foto; img.alt = 'Foto ' + p.nama;
               img.loading = 'lazy';
+              img.onerror = function () {
+                var inisialGagal = String(p.nama || '?').trim()
+                  .split(/\s+/).slice(0, 2)
+                  .map(function (w) { return w[0]; })
+                  .join('').toUpperCase();
+                img.replaceWith(el('div', 'foto', inisialGagal));
+              };
               kartu.appendChild(img);
             } else {
               var inisial = String(p.nama || '?').trim().split(/\s+/)
@@ -2248,6 +2530,8 @@ html[data-tema="gelap"] .hero h1 .corat path{stroke:#f6cf7d}
           'Daftar pejabat sedang diperbarui.'));
       }
 
+      });
+      amanBagian(function () {
       /* Statistik pengunjung + agregat (bila dinyalakan Admin) */
       var gridKunjungan = document.getElementById('gridKunjungan');
       var kunj = d.kunjungan || {};
@@ -2277,6 +2561,8 @@ html[data-tema="gelap"] .hero h1 .corat path{stroke:#f6cf7d}
         wadah.appendChild(grid);
       }
 
+      });
+      amanBagian(function () {
       /* Hubungi Kami */
       var kartuKontak = document.getElementById('kartuKontak');
       function barisKontak(ikonPath, judul, isi, href) {
@@ -2336,10 +2622,17 @@ html[data-tema="gelap"] .hero h1 .corat path{stroke:#f6cf7d}
       document.getElementById('kakiKontak').textContent =
         [kontak.alamat, kontak.telepon, kontak.email]
           .filter(Boolean).join(' • ');
+      });
     })
     .catch(function () {
-      document.getElementById('gridBerita').appendChild(el('div', 'kosong',
-        'Isi halaman sedang tidak bisa dimuat. Silakan muat ulang sebentar lagi.'));
+      ['gridBerita', 'gridPejabat', 'feedPemasyarakatan',
+       'carouselBerita', 'gridMitra'].forEach(function (id) {
+        var wadahGagal = document.getElementById(id);
+        if (!wadahGagal) return;
+        wadahGagal.replaceChildren(el('div', 'kosong',
+          'Isi halaman sedang tidak bisa dimuat. '
+          + 'Silakan muat ulang sebentar lagi.'));
+      });
     });
 })();
 </script>
