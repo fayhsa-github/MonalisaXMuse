@@ -3833,9 +3833,10 @@ html[data-tema="gelap"] .mona-cepat button{background:#1C3050;color:#F2F7FF}
 html[data-tema="gelap"] .mona-tabel tbody tr:nth-child(even) td{background:#1C3050}
 .mona-tabel tbody tr:last-child td:first-child{border-bottom-left-radius:15px}
 .mona-tabel tbody tr:last-child td:last-child{border-bottom-right-radius:15px}
-/* v3.70 tabel Mona dua kolom: kolom 1 rata kiri, kolom 2 rata kanan (header + sel) */
-.mona-tabel-dua th:first-child,.mona-tabel-dua td:first-child{text-align:left}
-.mona-tabel-dua th:last-child,.mona-tabel-dua td:last-child{text-align:right}
+/* v3.70 tabel Mona dua kolom: kolom 1 rata kiri, kolom 2 rata kanan (header + sel).
+   Header kolom 2 eksplisit rata kanan persis selnya (Fayhsa 25 Des 2026 04:30 WIB). */
+table.mona-tabel.mona-tabel-dua thead th:nth-child(1),table.mona-tabel.mona-tabel-dua tbody td:nth-child(1){text-align:left;width:58%}
+table.mona-tabel.mona-tabel-dua thead th:nth-child(2),table.mona-tabel.mona-tabel-dua tbody td:nth-child(2){text-align:right;width:42%}
 .mona-penutup{margin-top:8px!important}
 /* v3.21 — avatar user balon pertanyaan: foto profil existing
    membulat kecil, fallback inisial pastel navy-emas. */
@@ -4715,6 +4716,20 @@ html[data-tema="gelap"] .mona-ke-jawaban-baru{color:var(--gold-cerah)}
 @media print{
   .admin-submenu-daftar{display:none!important}
 }
+
+/* v3.71 — kontras submenu Admin API mode gelap (Fayhsa
+   25 Des 2026 09:18 WIB: tulisan submenu tidak kelihatan
+   kalau dark mode). Sebab: --navy tidak berubah di gelap,
+   item aktif/hover berteks navy di atas pastel gelap.
+   Pola sama tab adaptif/p360 gelap: aktif teks ink,
+   hover emas cerah, ikon emas cerah. Terang tidak
+   berubah; desktop + HP sama (satu blok, tanpa media). */
+html[data-tema="gelap"] .admin-submenu-daftar{background:var(--pastel);border-color:var(--line)}
+html[data-tema="gelap"] .admin-submenu-item{color:var(--ink-2)}
+html[data-tema="gelap"] .admin-submenu-item:hover{background:var(--pastel-2);color:var(--gold-cerah)}
+html[data-tema="gelap"] .admin-submenu-item.active{background:linear-gradient(180deg,var(--pastel-2),var(--pastel));color:var(--ink);border-color:#33507c}
+html[data-tema="gelap"] .admin-submenu-item.active .admin-submenu-ikon{color:var(--gold-cerah)}
+html[data-tema="gelap"] .admin-submenu-item:focus-visible{outline-color:var(--gold-cerah)}
 
 /* v3.44 — tabel daftar balon Mona: tema Mona, kepala jelas
    menempel, total disebut, gulir samping di HP tanpa
