@@ -2541,6 +2541,17 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   pastel gelap, hover + ikon aktif emas cerah, pola
   sama tab adaptif/p360 gelap; terang/desktop/HP
   tidak berubah.
+- **Mona jadwal wajib lapor klien bernama (v3.77,
+  screenshot Fayhsa 25 Des 2026 17:32 WIB "Kapan jadwal
+  wajib lapor awal purwadi?" dijawab daftar hari ini,
+  lanjutan "Jadi jadwal wajib lapor berikutnya tanggal
+  berapa?" diulang daftarnya)**: nama sesudah frasa
+  jadwal/wajib lapor dikenali klien spesifik (kata
+  hari/besok/minggu/berikutnya/tanggal menggugurkan
+  daftar generik), lanjutan jadwal berikutnya memakai
+  nama klien terakhir dari konteks, dijawab tanggal
+  wajib lapor berikutnya klien itu dari server dalam
+  hak akses penanya, bukan daftar hari ini.
 - **Mona natural (v3.70, Fayhsa 25 Des 2026 02:14 WIB
   balasan sapaan masih baku + contoh "pknya siapa?" tidak
   perlu untuk PK)**: sapaan/sanjungan/batasan/pengalihan
