@@ -592,7 +592,16 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   atas nama/unit peminta), urutan atomik sama, batal tetap
   tercatat tidak dipakai ulang, tanpa tautan tugas klien,
   tombol Cetak tidak tampil dan endpoint cetak menolak
-  jujur; PK tetap gerbang penugasan.
+  jujur. PK juga dibuka ambil nomor saja untuk yang tidak
+  ada tugas (v3.79, Fayhsa 25 Des 2026 18:55 WIB): di menu
+  Surat Perintah web+mobile PK memilih cara — dari tugas
+  yang ditugaskan menghasilkan Surat Perintah ber-PDF,
+  atau Ambil Nomor Saja (cara NOMOR_SAJA eksplisit) mengisi
+  perihal, deskripsi, tanggal pelaksanaan, tempat, atas
+  nama/unit peminta, tercatat di Buku Surat Perintah
+  tanpa PDF dan tanpa tautan tugas. Gerbang penugasan
+  hanya untuk sprint ber-PDF; tanpa cara nomor saja dan
+  tanpa tugas tetap ditolak, nomor tidak terbakar.
 - Penunjukan PK menerbitkan sprint (Surat Perintah) draft +
   tepat SATU WhatsApp berisi notif + link draft Google Docs
   (backend Apps Script Fayhsa; template 15 placeholder final,
