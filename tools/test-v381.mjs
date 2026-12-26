@@ -30,7 +30,7 @@ for (const p of ['public/app.js', 'server.js']) {
   catch { cek('node --check ' + p, false); }
 }
 cek('APP_VERSION v3.81 satu sumber',
-  app.includes("const APP_VERSION = 'v3.81';")
+  app.includes("const APP_VERSION = 'v3.83';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.81 sesudah v3.80 + aturan hidup',
   arsip.indexOf('## Definisi v3.81') > arsip.indexOf('## Definisi v3.80')

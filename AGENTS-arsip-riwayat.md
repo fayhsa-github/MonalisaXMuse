@@ -12915,3 +12915,50 @@ gelap pilihan, responsive ringan, isi CMS/menu
 Login Petugas tidak berubah. Test
 tools/test-v382.mjs (simulasi DOM render penuh +
 sandbox Host publik). APP_VERSION v3.82.
+
+## Definisi v3.83 — Monitoring Progres Litmas
+
+Fayhsa 25 Des 2026 21:40 WIB meminta monitoring
+progres khusus Litmas dibuatkan, lalu menegaskan
+menu tersendiri tidak usah dikaitkan sama profil
+dulu; 21:41 Litmas 2026 belum selesai tetap masuk
+monitoring sampai selesai, bawaan berjalan semua
+tahun belum selesai, filter tahun tersedia.
+Dibangun menu Monitoring Progres Litmas web
+(grup Litmas & Sidang, modul matriks
+monitoring-litmas semua peran lihat) + pintu
+Beranda dan layar tersendiri mobile. Satu fungsi
+server monitoringProgresLitmasV383 dipakai web
+GET /api/monitoring-litmas dan mobile
+GET /api/mobile/v1/monitoring-litmas: pipeline
+9 tahap angka persis /api/monitoring Beranda
+(baris alur bertugas, pemetaan tahap, selesai
+bulan ini, scope peran sama), daftar per Litmas
+berjalan semua tahun + selesai bulan ini
+(selesai lama tampil bila filter tahun/tahap
+Selesai dipilih), PK efektif, tenggat + sisa
+hari, umur tahap, macet + alasan (ambang
+butuhPerhatianAlur + diam >7 hari), filter
+tahun/jenis/PK/tahap/macet/cari, paginasi.
+Scope: PK caseload sendiri, Kasi/Kasubsi
+seksinya, Kepala/Admin TU seluruh Bapas.
+Web tabel navy-emas terang/gelap responsive,
+pipeline ketuk menyaring; mobile pipeline +
+chip filter + kartu gaya aplikasi. Test
+tools/test-v383.mjs. APP_VERSION v3.83.
+Arahan 21:44 WIB: auto update dari interaksi
+action user terintegrasi prosesnya, status
+turunan aktivitas, segarkan berkala tanpa muat
+ulang — web interval 30 detik (filter + posisi
+gulir dipertahankan, berhenti saat menu
+ditinggalkan/tab disembunyikan), mobile interval
+30 detik diam-diam selama layar terbuka, cap
+diperbarui_pada dari server tampil.
+Arahan 21:45 WIB: peran selain PK jelas awal
+sampai akhir (Registrasi, Kasubsi, Kasi, Kepala,
+anev, Operator TPP) siapa bertanggung jawab
+tahap sekarang dan berikutnya per baris +
+rantai peran; surat keluar jangan lupa: tahap
+nomor surat keluar Operator Persuratan sesudah
+Sidang TPP sebelum Srikandi, status + nomor
+dari buku/permintaan tertaut Litmas.

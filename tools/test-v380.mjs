@@ -27,7 +27,7 @@ try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
 cek('APP_VERSION v3.80 satu sumber',
-  app.includes("const APP_VERSION = 'v3.81';")
+  app.includes("const APP_VERSION = 'v3.83';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.80 sesudah v3.79 + aturan hidup',
   arsip.indexOf('## Definisi v3.80') > arsip.indexOf('## Definisi v3.79')
