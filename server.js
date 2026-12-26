@@ -1248,6 +1248,7 @@ const MODUL_HAK_AKSES = [
   // v1.11 — Alur Otomatis + Monitoring Real-Time (Fayhsa 17:01 + 17:10 WIB).
   { kode: 'alur', label: 'Alur Kasus', deskripsi: 'Alur otomatis satu usulan/layanan: registrasi → surat tugas → pelaksanaan → anev → sidang TPP → finalisasi → selesai', menu: null, cakupan: 'Lihat: daftar & detail alur + timeline. Buat/Ubah: bukti pelaksanaan & penjadwalan sidang — PK hanya untuk caseload-nya sendiri. Hapus: tidak dipakai.' },
   { kode: 'monitoring', label: 'Monitoring', deskripsi: 'Monitoring real-time pekerjaan PK: pipeline per tahap, beban per PK & alur yang butuh perhatian', menu: 'monitoring', cakupan: 'Lihat: tampil di menu. PK hanya melihat ringkasan caseload-nya sendiri. Tidak ada aksi tulis.' },
+  { kode: 'monitoring-litmas', label: 'Monitoring Progres Litmas', deskripsi: 'Progres khusus Litmas per tahap: usulan, registrasi, pelaksanaan, draft, anev, Sidang TPP, Srikandi, selesai', menu: 'monitoring-litmas', cakupan: 'Lihat: menu tersendiri. PK hanya caseload-nya sendiri, Kasi/Kasubsi hanya seksinya (Anak/Dewasa), Kepala/Admin TU seluruh Bapas. Tidak ada aksi tulis dan tidak dikaitkan ke Profil Klien.' },
   { kode: 'referensi', label: 'Referensi', deskripsi: 'Master data dropdown: pasal, UPT/APH, pendidikan, pekerjaan, hubungan, kode Litmas', menu: 'referensi', cakupan: 'Lihat: pejabat dan Registrasi (baca-saja); PK tidak melihat menu ini — pilihan form tetap tersedia untuk semua user. Buat/Ubah/Hapus: hanya Admin TU.' }, // v1.63
   { kode: 'users', label: 'Manajemen User', deskripsi: 'Akun pengguna, peran, seksi & status aktif', menu: 'users', cakupan: 'Lihat: Kepala dan Admin TU melihat daftar. Buat/Ubah/Hapus (tambah, ubah peran/seksi, reset password, aktif/nonaktif): hanya Admin TU — Kepala hanya melihat, kecuali mereset verifikasi 2 langkah akun Admin TU yang terkunci (v3.01).' },
   { kode: 'hak-akses', label: 'Hak Akses', deskripsi: 'Matriks hak akses modul × peran (hanya Admin TU)', menu: 'hak-akses', cakupan: 'Lihat/Ubah: matriks ini. Terkunci untuk Admin TU — tidak bisa diberikan ke peran lain.' },
@@ -1307,6 +1308,7 @@ const HAK_AKSES_DEFAULT = {
   // Monitoring: semua peran lihat (PK hanya ringkasan caseload sendiri).
   'alur':        { 'KEPALA': [1, 1, 1, 1], 'KASI': [1, 1, 1, 1], 'KASUBSI_REGISTRASI': [1, 1, 1, 0], 'KASUBSI_BIMKEMAS': [1, 1, 1, 0], 'KASUBSI_BIMKER': [1, 1, 1, 0], 'PK': [1, 1, 1, 0], 'ADMIN_TU': [1, 1, 1, 1] },
   'monitoring':  { 'KEPALA': [1, 0, 0, 0], 'KASI': [1, 0, 0, 0], 'KASUBSI_REGISTRASI': [1, 0, 0, 0], 'KASUBSI_BIMKEMAS': [1, 0, 0, 0], 'KASUBSI_BIMKER': [1, 0, 0, 0], 'PK': [1, 0, 0, 0], 'ADMIN_TU': [1, 0, 0, 0] },
+  'monitoring-litmas': { 'KEPALA': [1, 0, 0, 0], 'KASI': [1, 0, 0, 0], 'KASUBSI_REGISTRASI': [1, 0, 0, 0], 'KASUBSI_BIMKEMAS': [1, 0, 0, 0], 'KASUBSI_BIMKER': [1, 0, 0, 0], 'PK': [1, 0, 0, 0], 'ADMIN_TU': [1, 0, 0, 0] },
   'referensi':   { 'KEPALA': [1, 0, 0, 0], 'KASI': [1, 0, 0, 0], 'KASUBSI_REGISTRASI': [1, 0, 0, 0], 'KASUBSI_BIMKEMAS': [1, 0, 0, 0], 'KASUBSI_BIMKER': [1, 0, 0, 0], 'PK': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 1] }, // v1.63: kelola hanya Admin TU; pejabat/Registrasi lihat saja; PK tanpa menu
   'users':       { 'KEPALA': [1, 0, 0, 0], 'KASI': [0, 0, 0, 0], 'KASUBSI_REGISTRASI': [0, 0, 0, 0], 'KASUBSI_BIMKEMAS': [0, 0, 0, 0], 'KASUBSI_BIMKER': [0, 0, 0, 0], 'PK': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 1] }, // v1.47: Kepala hanya melihat daftar user; kelola user hanya Admin TU
   'hak-akses':   { 'KEPALA': [0, 0, 0, 0], 'KASI': [0, 0, 0, 0], 'KASUBSI_REGISTRASI': [0, 0, 0, 0], 'KASUBSI_BIMKEMAS': [0, 0, 0, 0], 'KASUBSI_BIMKER': [0, 0, 0, 0], 'PK': [0, 0, 0, 0], 'ADMIN_TU': [1, 0, 1, 0] },
@@ -4914,7 +4916,7 @@ function barisAlurBertugasV189() {
   if (simpan && simpan.tanggal === tanggal && simpan.versi === versi && Date.now() - simpan.pada < TTL_CACHE_PARTISI_MS) return simpan.rows;
   const rows = db.prepare(`WITH bertugas189 AS MATERIALIZED (
       SELECT a.* FROM alur_kasus a WHERE ${alurBertugasTerdaftarSQL('a')})
-    SELECT a.id, a.klien_id, a.registrasi_id, a.kedudukan_id, a.litmas_id, a.pk_id,
+    SELECT a.id, a.klien_id, a.registrasi_id, a.kedudukan_id, a.litmas_id, a.pk_id, a.jenis_usulan,
       a.tahap AS tahap_tersimpan, a.status AS status_tersimpan, a.updated_at,
       ${tahapAlurTurunanSQL('a')} AS tahap_turunan,
       ${statusAlurTurunanSQL('a')} AS status_turunan,
@@ -10199,6 +10201,16 @@ function suratPerintahMobileV364(r) {
     status_label: r.status === 'BATAL' ? 'Batal' : 'Tercatat',
     tautan_draft: tautanDraft };
 }
+app.get('/api/mobile/v1/monitoring-litmas', requireMobilePkV363,
+  (req, res) => {
+    // v3.83 — menu tersendiri Monitoring Progres Litmas
+    // mobile: data + scope sama persis web (PK caseload
+    // sendiri), JSON ringkas siap tampil.
+    if (bolehAkses(req.user, 'monitoring-litmas', 'lihat') === false) {
+      return res.status(403).json({ error: 'Peran Anda tidak berhak membuka Monitoring Progres Litmas' });
+    }
+    res.json(monitoringProgresLitmasV383(req.user, req.query));
+  });
 app.get('/api/mobile/v1/surat-perintah', requireMobilePkV363, (req, res) => {
   // Buku Surat Perintah existing: hanya nomor atas nama PK
   // penanya sendiri (pic_id), tahun berjalan bawaan web
@@ -31480,6 +31492,331 @@ function layananTerpantauMonitoring(user) {
   }
   return { ringkasan, daftar: daftar.slice(0, 100) };
 }
+// v3.83 — Monitoring Progres Litmas menu tersendiri
+// (Fayhsa 25 Des 2026 21:40 WIB): khusus progres Litmas,
+// tidak dikaitkan ke Profil Klien. Angka pipeline SATU
+// SUMBER dengan pipeline Beranda/Monitoring (baris alur
+// bertugas + pemetaan 9 tahap + selesai bulan ini yang
+// sama persis, scope peran yang sama). Daftar per Litmas:
+// tahap, PK, tenggat + sisa hari, tahap macet + alasannya,
+// filter tahun/jenis/PK/tahap. Hak akses: PK caseload
+// sendiri, Kasi/Kasubsi seksinya (Anak/Dewasa), Kepala/
+// Admin TU seluruh Bapas — ditegakkan server di sini,
+// dipakai web + mobile (mobile pengguna PK dulu).
+function monitoringProgresLitmasV383(user, query = {}) {
+  const hariIni = hariIniLocal();
+  const bulanIni = hariIni.slice(0, 7);
+  const scoped = barisAlurBertugasV189()
+    .filter(r => alurDalamScopeV189(user, r));
+  // Pipeline persis /api/monitoring (Beranda satu sumber).
+  const perTahapRows = [];
+  for (const r of scoped) {
+    if (r.status_turunan !== 'BERJALAN') continue;
+    const ada = perTahapRows.find(x => x.tahap_turunan === r.tahap_turunan);
+    if (ada) ada.c += 1;
+    else perTahapRows.push({ tahap_turunan: r.tahap_turunan, c: 1 });
+  }
+  const selesaiBulanIni = scoped.filter(r => r.status_turunan === 'SELESAI'
+    && bulanSelesaiAlurV196(r) === bulanIni).length;
+  const perTahap = TAHAP_MONITORING_V161.map(({ tahap, label }) => ({
+    tahap, label,
+    jumlah: tahap === 'SELESAI' ? selesaiBulanIni
+      : perTahapRows.filter(r => tahapMonitoringDari(r.tahap_turunan) === tahap)
+        .reduce((total, r) => total + r.c, 0),
+  }));
+  // Litmas episode (langsung atau saudara episode sama) +
+  // nama PK efektif, dimuat sekali untuk baris scoped saja.
+  const litIds = [...new Set(scoped.map(r => r.litmas_id)
+    .filter(v => v !== null && v !== undefined).map(v => Number(v)))];
+  const petaLitmas = new Map();
+  if (litIds.length) {
+    for (const l of db.prepare(`SELECT id, jenis_litmas, deadline, status,
+        no_permintaan, no_registrasi_litmas, pk_id,
+        ${tahunLitmasSQL('litmas')} AS tahun_noreg
+        FROM litmas WHERE id IN (${litIds.map(() => '?').join(',')})`)
+      .all(...litIds)) petaLitmas.set(Number(l.id), l);
+  }
+  const petaNamaPk = new Map(db.prepare(
+    "SELECT id, nama FROM users WHERE peran='PK'").all()
+    .map(u => [Number(u.id), u.nama]));
+  // Peran selain PK jelas tiap tahap (Fayhsa 25 Des
+  // 2026 21:45 WIB): anev pemeriksa, surat keluar
+  // operator persuratan, pejabat seksi + Kepala.
+  const petaAnev = new Map();
+  const petaSuratKeluar = new Map();
+  const petaPermintaanNomor = new Map();
+  if (litIds.length) {
+    const tanda = litIds.map(() => '?').join(',');
+    try {
+      for (const a of db.prepare(`SELECT ap.litmas_id, u.nama
+          FROM anev_penugasan ap JOIN users u ON u.id=ap.pemeriksa_id
+          WHERE ap.litmas_id IN (${tanda}) AND ap.status='DITUGASKAN'
+          ORDER BY ap.id`).all(...litIds)) {
+        petaAnev.set(Number(a.litmas_id), a.nama);
+      }
+    } catch (e) { /* tabel anev belum ada di DB lama */ }
+    try {
+      for (const b of db.prepare(`SELECT litmas_id, nomor, dicatat_oleh
+          FROM buku_surat_keluar WHERE litmas_id IN (${tanda})
+          AND status='TERCATAT' ORDER BY id`).all(...litIds)) {
+        petaSuratKeluar.set(Number(b.litmas_id), b);
+      }
+      for (const q of db.prepare(`SELECT litmas_id, status, nomor
+          FROM permintaan_nomor_surat WHERE litmas_id IN (${tanda})
+          ORDER BY id`).all(...litIds)) {
+        petaPermintaanNomor.set(Number(q.litmas_id), q);
+      }
+    } catch (e) { /* buku surat keluar belum ada */ }
+  }
+  const pejabat = db.prepare(`SELECT nama, peran, seksi FROM users
+    WHERE aktif=1 AND peran IN ('KEPALA','KASI','KASUBSI_REGISTRASI',
+    'KASUBSI_BIMKEMAS','KASUBSI_BIMKER')`).all();
+  const namaPejabat = (peran, seksi) => {
+    const u = pejabat.find(x => x.peran === peran
+      && (!seksi || x.seksi === seksi));
+    return u ? u.nama : null;
+  };
+  const selisihHari = (dari, ke) => {
+    if (!dari || !ke) return null;
+    const a = Date.parse(String(dari).slice(0, 10) + 'T00:00:00Z');
+    const b = Date.parse(String(ke).slice(0, 10) + 'T00:00:00Z');
+    if (Number.isNaN(a) || Number.isNaN(b)) return null;
+    return Math.round((b - a) / 86400000);
+  };
+  const semua = [];
+  for (const r of scoped) {
+    if (r.status_turunan === 'DITOLAK') continue;
+    let lit = r.litmas_id !== null && r.litmas_id !== undefined
+      ? petaLitmas.get(Number(r.litmas_id)) : null;
+    if (!lit) {
+      const saudara = alurEpisodeSamaRows(r).find(x => x.litmas_id);
+      if (saudara) {
+        lit = db.prepare(`SELECT id, jenis_litmas, deadline, status,
+            no_permintaan, no_registrasi_litmas, pk_id,
+            ${tahunLitmasSQL('litmas')} AS tahun_noreg
+            FROM litmas WHERE id=?`).get(saudara.litmas_id) || null;
+        if (lit) petaLitmas.set(Number(lit.id), lit);
+      }
+    }
+    const tahap = r.status_turunan === 'SELESAI' ? 'SELESAI'
+      : tahapMonitoringDari(r.tahap_turunan);
+    if (!tahap) continue;
+    const pkDariSet = (set) => {
+      for (const v of (set || [])) {
+        const n = Number(String(v).replace(/\.0$/, ''));
+        if (n) return n;
+      }
+      return null;
+    };
+    const pkId = pkDariSet(r.pk_tugas_berjalan)
+      || pkDariSet(r.pk_tugas_semua)
+      || (r.pk_id !== null && r.pk_id !== undefined ? Number(r.pk_id) : null)
+      || (lit && lit.pk_id ? Number(lit.pk_id) : null)
+      || (r.klien_pk_id !== null && r.klien_pk_id !== undefined
+        ? Number(r.klien_pk_id) : null);
+    const deadline = (lit && lit.deadline) || r.litmas_deadline || null;
+    const sisaHari = r.status_turunan === 'SELESAI'
+      ? null : selisihHari(hariIni, deadline);
+    const sejakTahap = String(r.updated_at || '').slice(0, 10) || null;
+    const umurTahap = selisihHari(sejakTahap, hariIni);
+    // Macet: ambang yang sama dengan butuhPerhatianAlur,
+    // ditambah diam di tahap berjalan lebih dari 7 hari.
+    let alasanMacet = null;
+    if (r.status_turunan === 'BERJALAN') {
+      if (sisaHari !== null && sisaHari < 0
+          && (!lit || lit.status !== 'Selesai')) {
+        alasanMacet = 'Melewati tenggat Litmas';
+      } else if (['LITMAS_SELESAI', 'ANEV'].includes(r.tahap_turunan)
+          && r.anev_hasil !== 'LAYAK_SIDANG' && !r.anev_ditugaskan
+          && selisihHari(String(r.tgl_litmas_selesai || r.updated_at || '')
+            .slice(0, 10), hariIni) > 3) {
+        alasanMacet = 'Anev belum ditugaskan pemeriksa';
+      } else if (r.tahap_turunan === 'ANTRIAN_TPP'
+          && selisihHari(String(r.tgl_antrian || r.anev_tgl
+            || r.updated_at || '').slice(0, 10), hariIni) > 7) {
+        alasanMacet = 'Lolos anev, belum dijadwalkan Sidang TPP';
+      } else if (r.tahap_turunan === 'PELAKSANAAN'
+          && r.anev_hasil === 'PERLU_PERBAIKAN'
+          && selisihHari(String(r.anev_tgl || '').slice(0, 10),
+            hariIni) > 7) {
+        alasanMacet = 'Perlu perbaikan anev belum dikerjakan';
+      } else if (umurTahap !== null && umurTahap > 7) {
+        alasanMacet = 'Diam di tahap ini ' + umurTahap + ' hari';
+      }
+    }
+    // Siapa bertanggung jawab tahap sekarang +
+    // berikutnya, dari awal sampai Litmas selesai.
+    const seksiKlien = /anak/i.test(String(r.kategori || ''))
+      ? 'BKA' : 'BKD';
+    const labelSeksi = seksiKlien === 'BKA' ? 'Anak' : 'Dewasa';
+    const pkNamaBaris = pkId ? (petaNamaPk.get(pkId) || null) : null;
+    const anevNama = lit ? (petaAnev.get(Number(lit.id)) || null) : null;
+    const suratKeluar = lit
+      ? (petaSuratKeluar.get(Number(lit.id)) || null) : null;
+    const permintaanNomor = lit
+      ? (petaPermintaanNomor.get(Number(lit.id)) || null) : null;
+    const nomorSuratKeluar = (suratKeluar && suratKeluar.nomor)
+      || (permintaanNomor && permintaanNomor.nomor) || null;
+    const statusSuratKeluar = nomorSuratKeluar ? 'SUDAH_ADA'
+      : (permintaanNomor && permintaanNomor.status === 'MENUNGGU'
+        ? 'MENUNGGU_OPERATOR' : 'BELUM_DIMINTA');
+    const kasubsiReg = {
+      peran: 'Kasubsi Registrasi ' + labelSeksi,
+      nama: namaPejabat('KASUBSI_REGISTRASI', seksiKlien) };
+    const kasi = { peran: 'Kasi Bimbingan Klien ' + labelSeksi,
+      nama: namaPejabat('KASI', seksiKlien) };
+    const kepala = { peran: 'Kepala Bapas',
+      nama: namaPejabat('KEPALA', null) };
+    const pkPj = { peran: 'PK penanggung jawab', nama: pkNamaBaris };
+    const anevPj = { peran: 'Anev pemeriksa', nama: anevNama };
+    const operatorTpp = { peran: 'Operator TPP', nama: null };
+    const operatorPersuratan = { peran: 'Operator Persuratan',
+      nama: null };
+    const PETA_PJ = {
+      USULAN_MASUK: [
+        { ...kasubsiReg, aksi: 'Bagian Registrasi menerima usulan dan mendaftarkan klien' },
+        { ...kasubsiReg, aksi: 'Assign layanan dan penunjukan PK' }],
+      REGISTRASI: [
+        { ...kasubsiReg, aksi: 'Penjamin, assign layanan, dan penunjukan PK' },
+        { ...pkPj, aksi: 'Perencanaan dan pelaksanaan Litmas' }],
+      PELAKSANAAN: [
+        { ...pkPj, aksi: r.anev_hasil === 'PERLU_PERBAIKAN'
+          ? 'Revisi Litmas sesuai catatan anev'
+          : 'Pelaksanaan, bukti, dan draft Litmas' },
+        { ...anevPj, aksi: 'Pemeriksaan anev: Layak atau Perlu Perbaikan' }],
+      LITMAS_SELESAI: [
+        { ...pkPj, aksi: 'Memilih dan mengirim draft ke anev pemeriksa' },
+        { ...anevPj, aksi: 'Pemeriksaan anev: Layak atau Perlu Perbaikan' }],
+      ANEV: [
+        { ...anevPj, aksi: 'Pemeriksaan anev: Layak atau Perlu Perbaikan' },
+        { ...operatorTpp, aksi: 'Penjadwalan Sidang TPP, PK mendaftarkan peserta' }],
+      ANTRIAN_TPP: [
+        { ...operatorTpp, aksi: 'Menjadwalkan Sidang TPP; PK mendaftarkan peserta' },
+        { ...kepala, aksi: 'Sidang TPP dipimpin Kepala/Kasi, keputusan dicatat Operator TPP' }],
+      SIDANG_TPP: [
+        { ...operatorTpp, aksi: 'Mencatat keputusan Sidang TPP' },
+        { ...operatorPersuratan, aksi: 'Menerbitkan nomor surat keluar Litmas' }],
+      FINALISASI: statusSuratKeluar === 'SUDAH_ADA'
+        ? [{ ...pkPj, aksi: 'Upload laporan final ke Srikandi' },
+           { ...kepala, aksi: 'Litmas selesai, arsip dan tindak lanjut' }]
+        : [{ ...operatorPersuratan,
+             aksi: statusSuratKeluar === 'MENUNGGU_OPERATOR'
+               ? 'Permintaan nomor menunggu: terbitkan nomor surat keluar'
+               : 'Menerbitkan nomor surat keluar Litmas' },
+           { ...pkPj, aksi: 'Upload laporan final ke Srikandi' }],
+      SELESAI: [
+        { ...kepala, aksi: 'Litmas selesai terkirim Srikandi' },
+        { ...kasi, aksi: 'Tindak lanjut layanan klien' }],
+    };
+    const [penanggungJawab, berikutnya] = PETA_PJ[tahap]
+      || [{ ...pkPj, aksi: 'Melanjutkan proses Litmas' },
+          { ...kasi, aksi: 'Pengawasan proses' }];
+    semua.push({
+      alur_id: r.id,
+      klien_id: r.klien_id,
+      klien_nama: r.klien_nama || null,
+      no_registrasi: r.no_registrasi || null,
+      no_register_lama: r.no_register_lama || null,
+      kategori: r.kategori || null,
+      litmas_id: lit ? lit.id : null,
+      litmas_no: lit ? nomorLitmasTampil(lit) : (r.litmas_no || null),
+      jenis: (lit && lit.jenis_litmas) || r.jenis_usulan || 'Litmas',
+      tahun: (lit && lit.tahun_noreg) || r.litmas_tahun_noreg
+        || (deadline ? Number(String(deadline).slice(0, 4)) : null)
+        || (sejakTahap ? Number(sejakTahap.slice(0, 4)) : null),
+      tahap,
+      tahap_label: LABEL_TAHAP_MONITORING_V161[tahap] || tahap,
+      tahap_urutan: TAHAP_MONITORING_V161.findIndex(t => t.tahap === tahap) + 1,
+      status: r.status_turunan,
+      pk_id: pkId,
+      pk_nama: pkId ? (petaNamaPk.get(pkId) || null) : null,
+      deadline,
+      sisa_hari: sisaHari,
+      sejak_tahap: sejakTahap,
+      umur_tahap_hari: umurTahap,
+      macet: !!alasanMacet,
+      alasan_macet: alasanMacet,
+      anev_nama: anevNama,
+      nomor_surat_keluar: nomorSuratKeluar,
+      status_surat_keluar: statusSuratKeluar,
+      penanggung_jawab: penanggungJawab,
+      berikutnya,
+      pengawasan: [kasubsiReg, kasi, kepala],
+      bulan_selesai: r.status_turunan === 'SELESAI'
+        ? bulanSelesaiAlurV196(r) : null,
+    });
+  }
+  const pilihan = {
+    tahun: [...new Set(semua.map(x => x.tahun).filter(Boolean))]
+      .sort((a, b) => b - a),
+    jenis: [...new Set(semua.map(x => x.jenis).filter(Boolean))]
+      .sort((a, b) => String(a).localeCompare(String(b), 'id')),
+    pk: [...new Map(semua.filter(x => x.pk_id)
+      .map(x => [x.pk_id, { id: x.pk_id, nama: x.pk_nama || '-' }]))
+      .values()].sort((a, b) => String(a.nama)
+        .localeCompare(String(b.nama), 'id')),
+    tahap: TAHAP_MONITORING_V161,
+  };
+  const fTahun = Number(query.tahun) || null;
+  const fJenis = String(query.jenis || '').trim();
+  const fPk = Number(query.pk_id) || null;
+  const fTahapRaw = String(query.tahap || '').trim();
+  const fTahap = tahapMonitoringDari(fTahapRaw) || fTahapRaw || null;
+  const fMacet = String(query.macet || '') === '1';
+  const q = String(query.q || '').trim().toLowerCase();
+  let daftar = semua.filter(x => x.status === 'BERJALAN'
+    || x.bulan_selesai === bulanIni || fTahun || fTahap === 'SELESAI');
+  if (fTahun) daftar = daftar.filter(x => x.tahun === fTahun);
+  if (fJenis) daftar = daftar.filter(x => x.jenis === fJenis);
+  if (fPk) daftar = daftar.filter(x => x.pk_id === fPk);
+  if (fTahap) daftar = daftar.filter(x => x.tahap === fTahap);
+  if (fMacet) daftar = daftar.filter(x => x.macet);
+  if (q) daftar = daftar.filter(x => [x.klien_nama, x.no_registrasi,
+    x.no_register_lama, x.litmas_no, x.pk_nama, x.jenis]
+    .some(v => String(v || '').toLowerCase().includes(q)));
+  daftar.sort((a, b) => (Number(b.macet) - Number(a.macet))
+    || ((a.sisa_hari === null ? 9999 : a.sisa_hari)
+      - (b.sisa_hari === null ? 9999 : b.sisa_hari))
+    || String(a.sejak_tahap || '').localeCompare(String(b.sejak_tahap || ''))
+    || (a.alur_id - b.alur_id));
+  const limit = Math.min(100, Math.max(1, Number(query.limit) || 50));
+  const page = Math.max(1, Number(query.page) || 1);
+  const total = daftar.length;
+  const rows = daftar.slice((page - 1) * limit, page * limit);
+  const berjalan = semua.filter(x => x.status === 'BERJALAN');
+  return {
+    perTahap,
+    ringkasan: {
+      berjalan: berjalan.length,
+      selesai_bulan_ini: selesaiBulanIni,
+      macet: berjalan.filter(x => x.macet).length,
+      lewat_tenggat: berjalan.filter(x => x.sisa_hari !== null
+        && x.sisa_hari < 0).length,
+      tenggat_7_hari: berjalan.filter(x => x.sisa_hari !== null
+        && x.sisa_hari >= 0 && x.sisa_hari <= 7).length,
+    },
+    pilihan,
+    rows,
+    total,
+    page,
+    limit,
+    totalPages: Math.max(1, Math.ceil(total / limit)),
+    rantai_peran: ['Bagian Registrasi (Kasubsi Registrasi)',
+      'PK penanggung jawab', 'Anev pemeriksa', 'Operator TPP',
+      'Kepala/Kasi memimpin Sidang TPP',
+      'Operator Persuratan (nomor surat keluar)',
+      'PK upload Srikandi', 'Selesai'],
+    diperbarui_pada: new Date().toLocaleTimeString('id-ID',
+      { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+  };
+}
+app.get('/api/monitoring-litmas', requireAuth,
+  requireMatrix('monitoring-litmas', 'lihat', 'KEPALA', 'KASI',
+    'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER',
+    'PK', 'ADMIN_TU'),
+  (req, res) => {
+    res.json(monitoringProgresLitmasV383(req.user, req.query));
+  });
 app.get('/api/monitoring', requireAuth, requireMatrix('monitoring', 'lihat', 'KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU'), (req, res) => {
   const sc = alurScopeWhere(req.user, 'a');
   // v1.56 — pipeline hanya episode bertugas terdaftar (sinkron
