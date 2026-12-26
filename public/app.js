@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.82';
+const APP_VERSION = 'v3.83';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -2871,6 +2871,7 @@ function navItems() {
     ['pendampingan', 'Pendampingan', 'users', 'Litmas & Sidang'],
     ['anev', 'Anev — Pemeriksaan Litmas', 'check', 'Litmas & Sidang'],
     ['sidang', 'Sidang TPP', 'gavel', 'Litmas & Sidang'], // v1.79 satu menu bertab Antrean | Jadwal & Hasil
+    ['monitoring-litmas', 'Monitoring Progres Litmas', 'chart', 'Litmas & Sidang'], // v3.83 menu tersendiri progres Litmas
     ['monitoring', 'Monitoring', 'chart', 'Laporan & Agenda'],
     ['peta', 'Peta Sebaran Klien', 'map', 'Laporan & Agenda', ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU']],
     ['pembimbingan', 'Pembimbingan', 'clipboard', 'Pembimbingan'],
@@ -3078,7 +3079,7 @@ async function start(dariLogin) {
     // v1.59 — buka dari hash riwayat bila ada (mis. muat ulang di
     // halaman detail), selain itu Beranda seperti biasa.
     const mHash = /^#\/([a-z-]+)(?:\/(.+))?$/.exec(location.hash || '');
-    const viewHash = mHash && ['dashboard','klien','perbaikan','registrasi','tugas-saya','tugas-pk','profil','litmas','pendampingan','anev','sidang','antrian-tpp','alur','monitoring','peta','bimker','pembimbingan','izin','pengawasan','tahap','kelompok','pelanggaran','laporan','agenda','referensi','users','hak-akses','fungsi','admin-fonnte','arsip','audit-log','kritik-saran','kelola-kritik','surat-keluar','surat-perintah'].includes(mHash[1]) ? mHash[1] : null;
+    const viewHash = mHash && ['dashboard','klien','perbaikan','registrasi','tugas-saya','tugas-pk','profil','litmas','pendampingan','anev','sidang','antrian-tpp','alur','monitoring','monitoring-litmas','peta','bimker','pembimbingan','izin','pengawasan','tahap','kelompok','pelanggaran','laporan','agenda','referensi','users','hak-akses','fungsi','admin-fonnte','arsip','audit-log','kritik-saran','kelola-kritik','surat-keluar','surat-perintah'].includes(mHash[1]) ? mHash[1] : null;
     // v2.45 — transisi masuk tanpa kedip: tampilan awal DITUNGGU
     // selesai render di balik overlay (dulu show() tidak ditunggu,
     // finally langsung menjadwalkan overlay hilang sesudah minimum
@@ -3478,7 +3479,7 @@ const SKELETON_JENIS_MENU = {
   'registrasi-wizard': 'wizard', klien: 'tabel-stat',
   perbaikan: 'tabel-stat', profil: 'profil', litmas: 'tabel-stat',
   pendampingan: 'tabel', anev: 'tab-tabel', sidang: 'tab-tabel',
-  alur: 'grafik', monitoring: 'grafik', peta: 'peta',
+  alur: 'grafik', monitoring: 'grafik', 'monitoring-litmas': 'grafik', peta: 'peta',
   bimker: 'tab-tabel', pembimbingan: 'daftar', izin: 'tabel',
   pengawasan: 'daftar', tahap: 'tabel-stat', kelompok: 'tabel',
   pelanggaran: 'tabel', laporan: 'grafik', agenda: 'daftar',
@@ -4138,6 +4139,7 @@ async function showIsi(view, arg, opts) {
   }
   if (view === 'alur') { if (arg) { setPage('Alur Kasus', 'Linimasa otomatis usulan → registrasi → surat tugas → anev → sidang TPP → pengiriman Srikandi → selesai'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderAlurDetail(v, arg); return; } setPage('Monitoring', 'Alur layanan, beban kasus PK & butuh perhatian'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderMonitoring(v); return; }
   if (view === 'monitoring') { setPage('Monitoring', 'Alur layanan, beban kasus PK & butuh perhatian'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderMonitoring(v); return; }
+  if (view === 'monitoring-litmas') { setPage('Monitoring Progres Litmas', 'Progres khusus Litmas per tahap, tenggat & tahap macet'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderMonitoringLitmas(v); return; }
   if (view === 'peta') { setPage('Peta Sebaran Klien', 'Klien aktif per kecamatan & kelurahan'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderPeta(v); return; }
   if (view === 'bimker') { setPage('Bimbingan Kerja', 'Asesmen, program & mitra'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderBimker(v); return; }
   if (view === 'pembimbingan') { setPage('Pembimbingan', 'Jadwal Pembimbingan, catatan & evaluasi'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderPembimbingan(v); return; }
@@ -7155,6 +7157,10 @@ async function loadArsipList() {
     if (ARSIP_FILTER.q) qs.set('q', ARSIP_FILTER.q);
     d = await api('/api/arsip' + (qs.toString() ? '?' + qs.toString() : ''));
   } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat arsip: ${esc(e.message)}</div>`; return; }
+  const auto = document.getElementById('monlitAuto');
+  if (auto) auto.textContent = 'Terbaru per '
+    + (d.diperbarui_pada || '-') + ' · menyegarkan otomatis '
+    + 'tiap 30 detik dari aktivitas proses, tanpa muat ulang.';
   const r = d.ringkasan || {};
   const total = Object.values(r).reduce((a, b) => a + b, 0);
   const chip = document.getElementById('arsipChip');
@@ -9902,6 +9908,7 @@ function gotoPage(ns, p) {
   else if (ns === 'perbaikan') { PERB.page = p; loadPerbaikanList(); }
   else if (ns === 'perbaikan-kategori') { PERB_KAT.page = p; loadPerbaikanKategoriList(); }
   else if (ns === 'mon') { MON.page = p; loadMonitoringList(); }
+  else if (ns === 'monlit') { MONLIT.page = p; loadMonitoringLitmas(); }
 }
 const _debTimers = {};
 function debounced(key, fn, ms) { clearTimeout(_debTimers[key]); _debTimers[key] = setTimeout(fn, ms || 250); } // v2.42: 400->250ms, terasa responsif
@@ -15063,6 +15070,152 @@ async function loadMonitoringList() {
     ${pg.rows.map(a => `<tr class="clickable" onclick="show('alur',${a.id})"><td><b>${esc(a.klien_nama || '—')}</b><br><span class="muted small">${esc(noRegTampil(a))}</span></td><td>${esc(a.jenis_usulan || '')}${a.litmas_no ? `<br><span class="muted small">${esc(a.litmas_no)}</span>` : ''}</td><td>${alurTahapBadge(a.tahap_monitoring || a.tahap)}</td><td>${esc(a.pk_nama || '-')}</td><td>${a.surat_tugas ? esc(a.surat_tugas.nomor) : '—'}${a.litmas_id ? `<br>${sprintButtonsHTML(a.litmas_id, a.sprint, true)}` : ''}</td><td>${a.litmas_deadline ? fmtTgl(a.litmas_deadline) + ((a.tahap_monitoring || a.tahap) === 'SELESAI' ? '' : ' ' + urgencyBadge(a.litmas_deadline)) : '—'}</td></tr>`).join('')}
     </tbody></table></div>${pagerHTML(pg.total, pg.page, pg.totalPages, pg.limit, 'mon')}`;
   } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat alur: ${esc(e.message)}</div>`; }
+}
+/* ---------- v3.83 — Monitoring Progres Litmas ---------- */
+// Menu tersendiri (Fayhsa 25 Des 2026 21:40 WIB), tidak
+// dikaitkan ke Profil Klien: pipeline 9 tahap satu sumber
+// Beranda/Monitoring + tabel per Litmas (PK, tenggat, sisa
+// hari, tahap macet), filter tahun/jenis/PK/tahap.
+let MONLIT = { q: '', tahun: '', jenis: '', pk_id: '', tahap: '',
+  macet: false, page: 1 };
+function sisaHariBadgeV383(x) {
+  if (x.status === 'SELESAI') return '<span class="badge">Selesai ✓</span>';
+  if (x.sisa_hari === null || x.sisa_hari === undefined) {
+    return '<span class="badge slate">Tanpa tenggat</span>';
+  }
+  if (x.sisa_hari < 0) {
+    return `<span class="badge danger">Lewat ${-x.sisa_hari} hari</span>`;
+  }
+  if (x.sisa_hari === 0) return '<span class="badge danger">Tenggat hari ini</span>';
+  if (x.sisa_hari <= 2) {
+    return `<span class="badge danger">Mendesak • ${x.sisa_hari} hari lagi</span>`;
+  }
+  if (x.sisa_hari <= 7) {
+    return `<span class="badge warn">Segera • ${x.sisa_hari} hari lagi</span>`;
+  }
+  return `<span class="badge">${x.sisa_hari} hari lagi</span>`;
+}
+async function renderMonitoringLitmas(v) {
+  MONLIT = { q: '', tahun: '', jenis: '', pk_id: '', tahap: '',
+    macet: false, page: 1 };
+  v.innerHTML = `
+  <div class="card anim-in-1">
+    <div class="card-head"><div><h2>Monitoring Progres Litmas</h2>
+    <p class="muted" style="margin:0">Progres khusus Litmas per tahap — usulan sampai Srikandi.${ME.peran === 'PK' ? ' Caseload Anda sendiri.' : ''}<br>
+    Rantai tanggung jawab: Bagian Registrasi (Kasubsi Registrasi) → PK → Anev pemeriksa → Operator TPP → Kepala/Kasi memimpin Sidang TPP → Operator Persuratan menerbitkan nomor surat keluar → PK upload Srikandi → Selesai. Pengawasan Kasubsi, Kasi, dan Kepala Bapas.<br>
+    <span id="monlitAuto">Menyegarkan otomatis tiap 30 detik dari aktivitas proses, tanpa muat ulang.</span></p></div>
+    <div class="btn-row"><button class="ghost" onclick="show('monitoring-litmas')">↻ Muat ulang</button></div></div>
+    <div id="monlitRingkasan">${skeletonSection('statistik')}</div>
+  </div>
+  <div class="card anim-in-2"><h3>Pipeline Progres Litmas</h3>
+    <p class="muted small">Sembilan tahap yang sama dengan Beranda — ketuk tahap untuk menyaring tabel.</p>
+    <div id="monlitPipeline">${skeletonSection('daftar')}</div>
+  </div>
+  <div class="card anim-in-3"><div class="card-head"><div><h3>Progres per Litmas</h3></div></div>
+    <div class="toolbar monlit-toolbar">
+      <div class="search"><input id="monlitQ" placeholder="Cari nama klien / no registrasi / PK…" oninput="MONLIT.q=this.value; debounced('monlit', ()=>{MONLIT.page=1; loadMonitoringLitmas();})"></div>
+      <select id="monlitTahun" onchange="MONLIT.tahun=this.value; MONLIT.page=1; loadMonitoringLitmas()"><option value="">Semua tahun</option></select>
+      <select id="monlitJenis" onchange="MONLIT.jenis=this.value; MONLIT.page=1; loadMonitoringLitmas()"><option value="">Semua jenis</option></select>
+      <select id="monlitPk" onchange="MONLIT.pk_id=this.value; MONLIT.page=1; loadMonitoringLitmas()"><option value="">Semua PK</option></select>
+      <select id="monlitTahap" onchange="MONLIT.tahap=this.value; MONLIT.page=1; loadMonitoringLitmas()"><option value="">Semua tahap</option>${ALUR_TAHAP_LIST.map(t => `<option value="${t}">${ALUR_TAHAP_LABEL_FE[t]}</option>`).join('')}</select>
+      <label class="monlit-macet"><input type="checkbox" onchange="MONLIT.macet=this.checked; MONLIT.page=1; loadMonitoringLitmas()"> Hanya yang macet</label>
+    </div>
+    <div id="monlitList">${skeletonSection('tabel')}</div>
+  </div>`;
+  await loadMonitoringLitmas(true);
+  // Auto update berkala tanpa muat ulang (Fayhsa
+  // 25 Des 2026 21:44 WIB): status turunan aktivitas,
+  // filter + posisi gulir dipertahankan, berhenti
+  // saat menu ditinggalkan atau tab disembunyikan.
+  if (window.__monlitTimer) clearInterval(window.__monlitTimer);
+  window.__monlitTimer = setInterval(() => {
+    if (document.hidden) return;
+    if (!document.getElementById('monlitList')) {
+      clearInterval(window.__monlitTimer);
+      window.__monlitTimer = null;
+      return;
+    }
+    loadMonitoringLitmas(false, true);
+  }, 30000);
+}
+function saringTahapMonlit(tahap) {
+  MONLIT.tahap = MONLIT.tahap === tahap ? '' : tahap;
+  MONLIT.page = 1;
+  const sel = document.getElementById('monlitTahap');
+  if (sel) sel.value = MONLIT.tahap;
+  loadMonitoringLitmas();
+}
+async function loadMonitoringLitmas(awal, diam) {
+  const el = document.getElementById('monlitList');
+  if (!el) return;
+  if (!awal && !diam) el.innerHTML = skeletonSection('tabel');
+  const qs = new URLSearchParams({ page: String(MONLIT.page), limit: '50' });
+  if (MONLIT.q) qs.set('q', MONLIT.q);
+  if (MONLIT.tahun) qs.set('tahun', MONLIT.tahun);
+  if (MONLIT.jenis) qs.set('jenis', MONLIT.jenis);
+  if (MONLIT.pk_id) qs.set('pk_id', MONLIT.pk_id);
+  if (MONLIT.tahap) qs.set('tahap', MONLIT.tahap);
+  if (MONLIT.macet) qs.set('macet', '1');
+  let d;
+  try { d = await api('/api/monitoring-litmas?' + qs.toString()); }
+  catch (e) {
+    el.innerHTML = `<div class="alert">Gagal memuat Monitoring Progres Litmas: ${esc(e.message)}</div>`;
+    return;
+  }
+  const r = d.ringkasan || {};
+  const ring = document.getElementById('monlitRingkasan');
+  if (ring) {
+    ring.innerHTML = `<div class="grid" style="margin-top:12px">
+      <div class="stat accent-green"><div class="stat-icon">${ico('doc', 20)}</div><b>${r.berjalan || 0}</b><span>Litmas berjalan</span><div class="stat-sub">Selesai bulan ini ${r.selesai_bulan_ini || 0}</div></div>
+      <div class="stat ${r.macet ? 'accent-red' : 'accent-green'}"><div class="stat-icon">${ico('alert', 20)}</div><b>${r.macet || 0}</b><span>Tahap macet</span><div class="stat-sub">Lewat tenggat ${r.lewat_tenggat || 0} • tenggat ≤7 hari ${r.tenggat_7_hari || 0}</div></div>
+    </div>`;
+  }
+  const pipeline = d.perTahap || [];
+  const maxTahap = Math.max(1, ...pipeline.map(p => p.jumlah));
+  const pipe = document.getElementById('monlitPipeline');
+  if (pipe) {
+    pipe.innerHTML = pipeline.map(p => `<button type="button" class="monlit-tahap${MONLIT.tahap === p.tahap ? ' aktif' : ''}" onclick="saringTahapMonlit('${p.tahap}')" aria-pressed="${MONLIT.tahap === p.tahap}">
+      <span class="monlit-tahap-label">${esc(p.label)}</span>
+      <span class="progress monlit-tahap-bar"><i style="width:${Math.round(p.jumlah / maxTahap * 100)}%"></i></span>
+      <b>${p.jumlah}</b></button>`).join('');
+  }
+  const pilihan = d.pilihan || {};
+  const isiPilihan = (id, items, labelSemua, nilai) => {
+    const sel = document.getElementById(id);
+    if (!sel || sel.dataset.terisi) return;
+    sel.dataset.terisi = '1';
+    sel.innerHTML = `<option value="">${labelSemua}</option>`
+      + items.map(x => `<option value="${esc(String(x.nilai))}">${esc(String(x.label))}</option>`).join('');
+    sel.value = nilai || '';
+  };
+  isiPilihan('monlitTahun', (pilihan.tahun || [])
+    .map(t => ({ nilai: t, label: t })), 'Semua tahun', MONLIT.tahun);
+  isiPilihan('monlitJenis', (pilihan.jenis || [])
+    .map(j => ({ nilai: j, label: j })), 'Semua jenis', MONLIT.jenis);
+  isiPilihan('monlitPk', (pilihan.pk || [])
+    .map(p => ({ nilai: p.id, label: p.nama })), 'Semua PK', MONLIT.pk_id);
+  const rows = d.rows || [];
+  MONLIT.page = d.page || 1;
+  if (!rows.length) {
+    el.innerHTML = emptyState('📋', 'Tidak ada Litmas yang cocok',
+      'Coba ubah kata kunci atau hapus filter tahun, jenis, PK, dan tahap.');
+    return;
+  }
+  el.innerHTML = `<div class="table-wrap monlit-wrap"><table class="monlit-tabel"><thead><tr>
+    <th>Klien</th><th>Jenis Litmas</th><th>Tahap</th><th>PK</th>
+    <th>Tenggat</th><th>Penanggung jawab sekarang</th>
+    <th>Berikutnya</th><th>Keadaan</th></tr></thead><tbody>
+    ${rows.map(x => `<tr class="clickable" onclick="show('alur',${x.alur_id})">
+      <td><b>${esc(x.klien_nama || '—')}</b><br><span class="muted small">${esc(noRegTampil(x) || '')}${x.kategori ? ' • ' + esc(x.kategori) : ''}</span></td>
+      <td>${esc(x.jenis || 'Litmas')}${x.litmas_no ? `<br><span class="muted small">${esc(x.litmas_no)}</span>` : ''}</td>
+      <td>${alurTahapBadge(x.tahap)}<br><span class="muted small">Tahap ${x.tahap_urutan} dari 9${x.umur_tahap_hari !== null && x.umur_tahap_hari !== undefined && x.status !== 'SELESAI' ? ' • ' + x.umur_tahap_hari + ' hari di tahap ini' : ''}</span></td>
+      <td>${esc(x.pk_nama || 'Belum ada PK')}</td>
+      <td>${x.deadline ? fmtTgl(x.deadline) : '—'}<br>${sisaHariBadgeV383(x)}</td>
+      <td><b>${esc((x.penanggung_jawab || {}).peran || '—')}</b>${(x.penanggung_jawab || {}).nama ? `<br><span class="small">${esc(x.penanggung_jawab.nama)}</span>` : ''}<br><span class="muted small">${esc((x.penanggung_jawab || {}).aksi || '')}</span>${x.nomor_surat_keluar ? `<br><span class="small">Nomor surat keluar: ${esc(x.nomor_surat_keluar)}</span>` : (x.status_surat_keluar === 'MENUNGGU_OPERATOR' ? '<br><span class="small">Nomor surat keluar menunggu Operator Persuratan</span>' : '')}</td>
+      <td><b>${esc((x.berikutnya || {}).peran || '—')}</b>${(x.berikutnya || {}).nama ? `<br><span class="small">${esc(x.berikutnya.nama)}</span>` : ''}<br><span class="muted small">${esc((x.berikutnya || {}).aksi || '')}</span></td>
+      <td>${x.macet ? `<span class="badge danger">Macet</span><br><span class="small">${esc(x.alasan_macet || '')}</span>` : '<span class="badge">Berjalan</span>'}</td>
+    </tr>`).join('')}
+    </tbody></table></div>${pagerHTML(d.total, d.page, d.totalPages, d.limit, 'monlit')}`;
 }
 /* ---------- v1.31 — Menu Anev ---------- */
 let ANEV = { tab: '', q: '', status: '', kategori: '', data: null };

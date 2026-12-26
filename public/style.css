@@ -4754,3 +4754,19 @@ html[data-tema="gelap"] .mona-tabel-total{color:var(--ink)}
 .mona-tabel th{position:sticky;top:0;z-index:1}
 .mona-tabel td:first-child{font-weight:600;overflow-wrap:anywhere}
 .mona-tabel td:not(:first-child){white-space:nowrap}
+
+/* v3.83 — Monitoring Progres Litmas: tabel manis navy-emas,
+   terang/gelap token tema, HP gulir mendatar di wadahnya. */
+.monlit-toolbar{flex-wrap:wrap;gap:8px}
+.monlit-toolbar select{max-width:100%}
+.monlit-macet{display:inline-flex;align-items:center;gap:6px;font-size:14px;min-height:44px}
+.monlit-tahap{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:0;border-radius:10px;padding:7px 8px;margin:2px 0;cursor:pointer;color:inherit;font:inherit}
+.monlit-tahap:hover{background:var(--canvas-soft)}
+.monlit-tahap.aktif{box-shadow:inset 0 0 0 1.5px #c9a227;background:var(--gold-soft)}
+.monlit-tahap-label{width:210px;flex:none;font-size:13px}
+.monlit-tahap-bar{flex:1}
+.monlit-tahap b{width:44px;text-align:right}
+.monlit-wrap{max-height:none}
+.monlit-tabel thead th{background:#16305c;color:#f6e7b8}
+.monlit-tabel tbody tr:nth-child(even){background:var(--canvas-soft)}
+@media (max-width:640px){.monlit-tahap-label{width:132px}.monlit-tabel{min-width:720px}}
