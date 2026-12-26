@@ -649,6 +649,48 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   hanya bila saklar statistik Admin TU menyala
   (API tampil_angka), selain itu tanpa angka.
   Terang bawaan + gelap pilihan, responsive ringan.
+- Monitoring Progres Litmas menu tersendiri (v3.83,
+  Fayhsa 25 Des 2026 21:40-21:41 WIB): menu sendiri
+  web (Litmas & Sidang) + pintu Beranda mobile,
+  tidak dikaitkan ke Profil Klien. Pipeline 9 tahap
+  usulan, registrasi, pelaksanaan, draft, anev,
+  antrean/Sidang TPP, Srikandi, selesai — angka satu
+  sumber pipeline Beranda/Monitoring (baris alur
+  bertugas + pemetaan + selesai bulan ini sama).
+  Bawaan berjalan SEMUA tahun belum selesai: Litmas
+  2026 belum selesai tetap masuk monitoring sampai
+  selesai; filter tahun/jenis/PK/tahap (+ macet,
+  cari) tersedia. Per Litmas: PK, tenggat, sisa
+  hari, umur tahap, tahap macet + alasannya (lewat
+  tenggat, anev belum ditugaskan >3 hari, antrean
+  TPP >7 hari, perlu perbaikan >7 hari, diam di
+  tahap >7 hari). Hak akses server: PK caseload
+  sendiri, Kasi/Kasubsi seksinya Anak/Dewasa,
+  Kepala/Admin TU seluruh Bapas; modul matriks
+  monitoring-litmas semua peran lihat. Tabel manis
+  navy-emas terang/gelap responsive web, kartu
+  mobile gaya aplikasi. Auto update (21:44 WIB):
+  status turunan aktivitas terintegrasi proses —
+  action user (bukti/draft/anev/TPP/Srikandi)
+  langsung mengubah tahap turunan server; layar
+  web+mobile menyegarkan berkala 30 detik tanpa
+  muat ulang (filter/posisi gulir dipertahankan,
+  berhenti saat menu ditinggalkan/tab sembunyi),
+  cap waktu terbaru tampil. Peran selain PK jelas
+  dari awal sampai selesai (21:45 WIB): tiap baris
+  penanggung jawab tahap sekarang + berikutnya
+  (Registrasi/Kasubsi Registrasi seksi, PK, anev
+  pemeriksa bernama, Operator TPP, Kepala/Kasi
+  memimpin Sidang TPP, Operator Persuratan,
+  PK Srikandi) + rantai peran di layar; pengawasan
+  Kasubsi/Kasi/Kepala. Surat keluar di monitoring:
+  sesudah Sidang TPP sebelum Srikandi tahap nomor
+  surat keluar Operator Persuratan — status
+  BELUM_DIMINTA/MENUNGGU_OPERATOR/SUDAH_ADA +
+  nomornya dari buku_surat_keluar/
+  permintaan_nomor_surat tertaut Litmas; FINALISASI
+  tanpa nomor penanggungnya Operator Persuratan,
+  bernomor PK upload Srikandi.
 - Penunjukan PK menerbitkan sprint (Surat Perintah) draft +
   tepat SATU WhatsApp berisi notif + link draft Google Docs
   (backend Apps Script Fayhsa; template 15 placeholder final,
