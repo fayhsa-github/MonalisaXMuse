@@ -705,6 +705,22 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   lampiran yang kurang dan berhenti di Registrasi.
   Gerbang menu Pengawasan tersendiri paket berikut.
   Test tools/test-v386.mjs.
+- Landing panel kecamatan + toggle tema + dedupe
+  (v3.87, Fayhsa 27 Des 2026 17.43-17.44 WIB; rincian
+  kelurahan dibatalkan Fayhsa 18.06 WIB demi keamanan
+  angka kecil): panel peta hero hanya info klien Aktif
+  Bimbingan per kecamatan terpilih (agregat API publik
+  hanya bila saklar statistik Admin TU menyala; mati
+  tanpa angka; API tidak mengirim rincian kelurahan
+  sama sekali; tanpa identitas klien), daftar layanan
+  dan baris kontak di panel peta dihapus. Toggle tema di luar daftar
+  menu selalu terlihat desktop+HP (aria-pressed,
+  bawaan terang, pilihan tersimpan), Login Petugas
+  tetap butir ujung menu. Info landing tidak dobel
+  antar-bagian: layanan hanya bagian Layanan, kontak
+  hanya Hubungi Kami, wilayah/jumlah klien hanya
+  peta/statistik. CMS/SEO v3.84 tidak berubah.
+  Test tools/test-v387.mjs.
 - SEO landing ELBAR (v3.84, Fayhsa 27 Des 2026
   08:41 WIB "Naikkan ratingnya ya"): canonical
   https://elbar.my.id/, robots index-follow, Open

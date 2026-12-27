@@ -13040,3 +13040,34 @@ Gerbang menu Pengawasan tersendiri paket berikut.
 Spec/plan/review/closeout
 docs/paket/v3.86-assign-layanan-lampiran-pertama.md.
 Test tools/test-v386.mjs. APP_VERSION v3.86.
+
+## Definisi v3.87 — Landing panel kecamatan, toggle tema, dedupe
+
+Arahan Fayhsa 27 Des 2026 17.43-17.44 WIB: panel peta
+landing yang memuat daftar layanan dan baris kontak
+telepon/WhatsApp/jam layanan — baris kontak itu
+dihilangkan, panel hanya info klien per kecamatan dan
+rapi; tombol tema di luar menu menjadi toggle
+gelap/terang; info landing jangan dobel di tiap
+bagian. Rincian kelurahan yang semula diminta
+dibatalkan Fayhsa 27 Des 2026 18.06 WIB ("Batalkan
+rincian kelurahan, cukup kecamatan") demi keamanan
+angka kecil, jadi API publik tidak menambah agregat/
+rincian kelurahan sama sekali: peta.kecamatan[] hanya
+nama + aktif_bimbingan agregat Aktif Bimbingan
+(lib/landing-v350.js, partisi satu sumber) hanya bila
+saklar statistik Admin TU menyala; saklar mati angka
+tidak dihitung/dikirim. Tanpa nama/alamat/nomor klien.
+Panel peta tanpa daftar layanan/kontak, tour + jeda
+interaksi existing tetap. Toggle tema di luar daftar
+menu selalu terlihat desktop+HP, aria-pressed, bawaan
+terang light and clear, pilihan tersimpan per
+perangkat; Login Petugas tetap butir ujung menu.
+Sapuan dedupe: hero/profil/footer tidak mengulang
+layanan/kontak/wilayah/motto, kontak hanya Hubungi
+Kami, layanan hanya Layanan. CMS, pejabat, berita,
+mitra, statistik keberhasilan/sektor, Pantau Litmas
+segera hadir, SEO v3.84 tidak berubah.
+Spec/plan/review/closeout
+docs/paket/v3.87-landing-peta-kelurahan-tema.md.
+Test tools/test-v387.mjs. APP_VERSION v3.87.

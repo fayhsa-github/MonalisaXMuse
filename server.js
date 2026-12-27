@@ -13285,10 +13285,8 @@ app.get('/api/publik/landing', (req, res) => {
     kunjungan: kunjunganLandingV348(),
     pantau_litmas: {
       tersedia: false,
-      keterangan: 'Pantau Litmas untuk keluarga segera hadir. '
-        + 'Nanti keluarga menerima kode akses lewat WhatsApp penjamin '
-        + 'untuk melihat tahap prosesnya. Sementara ini, silakan '
-        + 'hubungi kami lewat Hubungi Kami di halaman ini.',
+      keterangan: 'Nanti keluarga menerima kode akses lewat '
+        + 'WhatsApp penjamin untuk melihat tahap prosesnya.',
     },
     diperbarui_pada: new Date().toISOString(),
   });

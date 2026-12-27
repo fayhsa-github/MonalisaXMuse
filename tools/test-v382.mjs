@@ -225,7 +225,7 @@ console.log('== Simulasi DOM: saklar statistik mati ==');
     info.textContent.includes('683')
     && info.textContent.includes('583')
     && info.textContent.includes('100')
-    && info.textContent.includes('Buruh Harian Lepas'),
+    && info.textContent.includes('klien mandiri'),
     info.textContent.slice(0, 200));
   cek('statistik keberhasilan + sektor 10 + pengunjung tampil',
     registry.get('statistikKeberhasilan').textContent.includes('583')
@@ -236,10 +236,13 @@ console.log('== Simulasi DOM: saklar statistik mati ==');
     registry.get('gridMitra').textContent.includes('sedang diperbarui')
     && registry.get('kartuKontak').children.length >= 5
     && registry.get('kartuKontak').textContent.includes('5483734'));
+  /* v3.87 panel peta tidak lagi memuat kontak; kontak
+     hanya di Hubungi Kami. */
   cek('info peta kecamatan pertama tanpa angka agregat (saklar mati)',
     registry.get('infoPetaJudul').textContent.includes('Palmerah')
     && !registry.get('infoPetaIsi').textContent.includes('Aktif Bimbingan di wilayah')
-    && registry.get('infoPetaKontak').textContent.includes('5483734'),
+    && !registry.get('infoPetaIsi').textContent.includes('5483734')
+    && !registry.get('infoPetaIsi').textContent.includes('kelurahan'),
     registry.get('infoPetaIsi').textContent);
   const sebelum = registry.get('infoPetaJudul').textContent;
   intervalCb.forEach(cb => { try { cb(); } catch { /* carousel */ } });
