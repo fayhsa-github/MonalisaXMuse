@@ -1,0 +1,275 @@
+# GLOSSARY.md — Istilah Monalisa
+
+Glosarium ringkas bahasa domain Monalisa (Bapas Kelas I Jakarta
+Barat). Tujuannya satu: istilah yang sama berarti sama di semua
+menu, hitungan, laporan, dan percakapan — tidak ditafsirkan
+beda-beda oleh orang atau agen berikutnya.
+
+- Sumber aturan lengkap: `AGENTS.md` (aturan hidup).
+- Alasan + riwayat keputusan: `docs/adr/` dan
+  `AGENTS-arsip-riwayat.md`.
+- Bila glosarium ini berbeda dari `AGENTS.md`, yang berlaku
+  `AGENTS.md`; glosariumnya yang diperbaiki.
+- Terakhir disusun: 27 Desember 2026, dari `AGENTS.md` v3.84.
+
+## Sistem & batasnya
+
+- **Monalisa** — Monitoring Evaluasi Kinerja Pelayanan Publik
+  Bapas Jakarta Barat. Sistem terpadu dua alur: (A) Litmas
+  sampai terkirim Srikandi, (B) klien aktif pembimbingan
+  sampai pengakhiran. Upload hasil Srikandi adalah jembatan
+  (A)→(B), bukan penutup Litmas.
+- **Batas Monalisa** — hanya menggantikan kerja
+  administratif/teknis Kasubsi: pencatatan, alur, pengingat,
+  template, tracking. Penilaian Litmas tetap PK manusia;
+  keputusan PB/CB/CMB dan Sidang TPP tetap pejabat berwenang
+  yang memutuskan dan menandatangani. Sistem tidak mengambil
+  keputusan hukum.
+- **ELBAR** — Elang Barat; nama publik landing pelayanan
+  Bapas di `elbar.my.id`. Landing khusus pelayanan publik:
+  tanpa nama/logo Monalisa di badan halaman, pintu petugas
+  hanya menu Login Petugas.
+- **Satu pekerjaan, satu pintu** — tiap pekerjaan hanya bisa
+  dilakukan dari satu tempat resmi (registrasi hanya Wizard
+  Registrasi, bukti hanya Tugas Saya, pengakhiran hanya
+  "Akhiri Pembimbingan"). Menu lain hanya menampilkan.
+- **Satu sumber** — angka/status yang sama dihitung sekali di
+  server dan dibaca semua permukaan (Beranda, daftar, Profil
+  360, laporan, Mona), supaya tidak ada dua angka berbeda
+  untuk hal yang sama.
+- **Status turunan** — status klien/episode dihitung murni
+  dari aktivitas dan tanggal bisnis; berubah otomatis, tidak
+  pernah diisi/diubah manual.
+- **Caseload** — daftar klien yang menjadi tanggung jawab
+  seorang PK. PK hanya melihat caseload miliknya, disaring di
+  server, bukan cuma disembunyikan di layar.
+- **Instance utama / migrasi** — dua salinan Monalisa berjalan
+  di PC Fayhsa (utama port 3001, migrasi port 3002). Satu
+  database utama adalah sumber kebenaran; jangan mengisi data
+  asli di dua tempat.
+- **Paket kecil yang bisa di-pull** — perubahan dikirim
+  sebagai versi kecil teruji yang mudah ditarik ke PC, bukan
+  bongkar besar sekaligus.
+
+## Klien, perkara, layanan
+
+- **Klien** — orang yang dilayani Bapas. Satu klien = satu
+  nomor register seumur hidup; usulan baru = alur/episode
+  baru di bawah klien yang sama, bukan klien baru.
+- **Nomor register (noreg)** — `NNNN/KODE/BULAN_ROMAWI/TAHUN`;
+  kode DW (Dewasa), AN (Anak), AB (hanya terbukti <12 tahun).
+  Urutan per tipe, mulai dari 1 tiap awal tahun registrasi.
+  Nomor tampil = nomor lama bila ada, selain itu nomor baru.
+- **Kedudukan** — kedudukan hukum klien pada satu perkara/
+  program (mis. PB, CB, CMB, Diversi). Satu klien bisa punya
+  beberapa kedudukan; nama+tanggal lahir sama dengan program/
+  tanggal beda = orang sama, perkara beda.
+- **Episode** — satu rangkaian layanan berjalan untuk satu
+  kedudukan. Satu episode = satu baris = satu beban kerja.
+- **Tahap kedudukan** — PRA / AJUDIKASI / PASCA, turunan
+  otomatis, tanpa input manual.
+- **Layanan** — enam jenis pekerjaan terdaftar: Litmas,
+  Pendampingan, Pembimbingan, Kerja Sosial, After Care,
+  Pengawasan. Tugas hanya lahir dari layanan terdaftar;
+  tidak ada tugas ad-hoc.
+- **Sidang TPP** — proses yang ditempelkan ke layanan/izin,
+  **bukan** layanan tersendiri. Operator TPP membuat jadwal,
+  PK mendaftar, keputusan per peserta dicatat Operator sesuai
+  sidang manusia; penulis Litmas tidak mencatat kliennya
+  sendiri.
+- **Penjamin** — pihak yang menjamin klien pada satu perkara.
+  Boleh berbeda tiap perkara; satu penjamin aktif per
+  kedudukan, penjamin lama disimpan sebagai riwayat
+  Tidak Aktif, tidak ditimpa.
+- **Residivis** — klien yang pernah berakhir lalu aktif lagi,
+  diturunkan dari riwayat kedudukan; ditampilkan sebagai
+  penanda lama + status ganda terpisah, bukan label manual.
+- **Profil 360** — halaman satu klien utuh (identitas,
+  penjamin, perkara & layanan, wajib lapor, PK, dokumen,
+  asesmen) dalam tab berikon; satu profil untuk semua
+  layanan klien itu.
+
+## Status klien
+
+- **Aktif Bimbingan** — terdaftar pembimbingan berdasarkan
+  SK reintegrasi/penetapan hakim **dan** masa bimbingan belum
+  berakhir, episode pembimbingan berjalan.
+- **Belum Aktif Bimbingan** — Litmas reintegrasi belum pernah
+  di-assign pembimbingan dan ekspirasi belum lewat. Litmas
+  yang sudah disetujui tetapi belum terdaftar ber-SK/
+  penetapan tetap Belum Aktif Bimbingan.
+- **Tidak Aktif** — badge episode yang usulannya Ditolak
+  Sidang TPP. Penolakan hanya menonaktifkan episode terkait,
+  bukan klien seumur hidup; persetujuan/registrasi sah
+  sesudahnya menghidupkan episode lagi.
+- **Berakhir — Arsip** — pernah pembimbingan lalu berakhir,
+  atau Bebas Murni. Daftar bawaan fokus yang berjalan;
+  arsip tetap ditemukan lewat pencarian + filter.
+- **Bebas Murni** — belum pernah dibimbing, Litmas Selesai,
+  ekspirasi lewat. Sub-hitungan di dalam Berakhir.
+- **Reintegrasi** — satu label jenis penyerahan/dasar hukum
+  untuk CB/PB/CMB/Asimilasi; penerbit Kementerian Imigrasi
+  dan Pemasyarakatan.
+
+## Alur Litmas
+
+- **Litmas** — Penelitian Kemasyarakatan oleh PK. Tenggat
+  7 hari kerja (dewasa) / 3 hari kerja (anak); cuti bersama
+  = hari non-kerja.
+- **Usulan Litmas** — permintaan Litmas masuk; dokumen
+  usulannya wajib diunggah di Assign Layanan.
+- **Wizard Registrasi** — satu-satunya pintu registrasi:
+  Data Klien → Penjamin → Assign Layanan (field perkara/
+  program + dokumen usulan + Penunjukan PK dalam langkah
+  yang sama). Hanya Bagian Registrasi yang menginput.
+- **Assign Layanan** — langkah menetapkan layanan, semua
+  field perkara/program (sekali, tidak dobel di Data Klien),
+  dokumen usulan, dan penunjukan PK mengikuti disposisi
+  hardcopy.
+- **Tugas Saya** — menu khusus PK berisi tugas dari layanan
+  terdaftar yang ditunjuk kepadanya. Pejabat melihatnya
+  sebagai Tugas PK.
+- **Langkah Tugas** — tahapan kerja PK di dalam satu tugas;
+  satu-satunya pintu upload bukti pelaksanaan (foto + PDF
+  surat tugas Srikandi wajib).
+- **Anev** — analisis dan evaluasi draft Litmas oleh PK
+  pemeriksa dari pool PK Muda/Madya, jenjang minimal
+  sederajat, tidak memeriksa sendiri. Penulis memilih
+  pemeriksa, anev mengklaim, keputusan LAYAK /
+  PERLU_PERBAIKAN mutlak milik anev, revisi kembali ke anev
+  yang sama. Chat room anev–PK permanen, PK lain tidak bisa
+  membaca.
+- **Layak** — keputusan anev bahwa draft siap diajukan ke
+  Sidang TPP.
+- **Srikandi** — sistem persuratan resmi tempat laporan final
+  Litmas di-upload; upload final Srikandi = Litmas Selesai.
+  Nomor registrasi Litmas di-update PK di Tugas Saya sesudah
+  upload itu.
+- **Historis pasif** — Litmas lama tanpa tugas tertaut atau
+  sudah terkirim Srikandi; dianggap selesai turunan, tanpa
+  anev/TPP mundur, tanpa ubah data massal.
+- **Monitoring Progres Litmas** — menu memantau pipeline
+  9 tahap Litmas berjalan beserta penanggung jawab tahap
+  sekarang dan berikutnya (termasuk selain PK).
+
+## Pembimbingan & proses di dalamnya
+
+- **Pembimbingan** — layanan membimbing klien Aktif
+  Bimbingan; hanya dari Litmas Diversi/PB/CB/CMB.
+- **Wajib lapor** — kewajiban klien melapor berkala (bawaan
+  bulanan); jatuh hari libur digeser ke hari kerja berikut.
+  Hasilnya dicatat sebagai Catatan Hasil Bimbingan.
+- **Catatan Hasil Bimbingan** — PDF satu halaman A4 otomatis
+  dari catatan wajib lapor (materi, saran, dokumentasi foto),
+  rumahnya di Profil Klien tab Jadwal & Bimbingan.
+- **Pengakhiran** — menutup pembimbingan lewat satu pintu
+  "Akhiri Pembimbingan" (alasan Selesai/Cabut/Meninggal/
+  Pindah + catatan), oleh pejabat berwenang dan PK
+  penanggung jawab caseload-nya. H-7 pengakhiran yang jatuh
+  libur dimajukan ke hari kerja sebelumnya.
+- **Alih PK** — memindahkan klien aktif ke PK lain dari
+  Profil 360 (Registrasi/Admin TU, alasan wajib, riwayat +
+  audit utuh).
+- **Pengawasan** — layanan mengawasi klien (jenis Berkala/
+  Insidentil/Berbasis Risiko/Terpadu); di-assign di Assign
+  Layanan, menu Pengawasan hanya menjalankan/memantau.
+- **Pendampingan** — layanan mendampingi klien (termasuk
+  anak/diversi/sidang pengadilan), menu tersendiri; klien
+  belum terdaftar pembimbingan hanya menerima Pendampingan
+  + Litmas.
+
+## Peran
+
+- **PK (Pembimbing Kemasyarakatan)** — petugas yang
+  mengerjakan Litmas/pembimbingan. Semua PK sama, tanpa
+  golongan PK Anak/PK Dewasa; yang membedakan hanya jenjang
+  (Pertama/Muda/Madya) + caseload.
+- **BKA / BKD** — Seksi Bimbingan Klien Anak / Dewasa.
+  Masing-masing membawahi Kasubsi Registrasi, Kasubsi
+  Bimbingan Kemasyarakatan, Kasubsi Bimbingan Kerja.
+  Label pejabat struktural selalu menyebut seksinya.
+- **Admin TU (ADMIN_TU)** — satu-satunya yang mengubah
+  matriks Hak Akses dan mengelola user. Kepala baca-saja,
+  kecuali reset verifikasi 2 langkah akun Admin TU.
+- **Peran Tambahan** — pegawai mana pun yang di-set Admin TU
+  membantu Kasubsi (Registrasi/Bimkemas/Bimker Anak/Dewasa)
+  atau menjadi Operator TPP; hak digabung server-side,
+  tampil "Tugas tambahan: …", dicabut langsung tertutup.
+  Tidak pernah Admin/Kepala/Kasi/PK.
+- **Operator TPP** — membuat jadwal Sidang TPP dan mencatat
+  keputusan peserta sesuai sidang manusia.
+- **Operator Persuratan** — mengambil nomor Buku Surat Keluar
+  dan tahap surat keluar sebelum Srikandi.
+- **Matriks Hak Akses** — tabel menu × peran yang menentukan
+  siapa boleh membuka apa; ditegakkan server-side, hanya
+  diubah Admin TU.
+
+## Persuratan
+
+- **Surat Perintah** — surat tugas PK; PDF langsung satu
+  halaman A4 dari satu mesin generik 10 jenis (Litmas,
+  Pendampingan, Pengawasan, Limpah, Lainnya + varian Anak/
+  Diversi/Sidang Pengadilan Anak). PK wajib memilih tugas
+  yang ditugaskan kepadanya; pembimbingan dikecualikan.
+- **Ambil Nomor Saja** — mengambil nomor Surat Perintah tanpa
+  PDF, untuk semua pegawai termasuk PK tanpa tugas; wajib
+  perihal/deskripsi/tanggal+tempat pelaksanaan dulu, tercatat
+  di Buku Surat Perintah ber-badge "Nomor saja", nomor batal
+  tidak dipakai ulang.
+- **Buku Surat Perintah / Buku Surat Keluar** — register
+  nomor surat yang sudah terbit. Surat keluar berformat
+  `WP.10.PAS.8/<SR|R|T|B>/<kode>/XXX/tahun`; huruf keamanan
+  dipilih operator, tidak memisahkan urutan.
+- **Klasifikasi** — kode arsip surat (mis. Litmas PK.07.01);
+  terpisah dari Jenis Surat. 387 kode Permen Imipas 8/2026
+  bisa dicari.
+- **Placeholder `${ttd_pengirim}`** — penanda persis di tengah
+  blok tanda tangan tempat barcode Srikandi ditempel.
+
+## Asesmen & AI
+
+- **RRI / Kebutuhan Kriminogenik / ISPN** — tiga instrumen
+  asesmen PK untuk layanan terdaftar; hasil menempel pada
+  layanan itu dan terintegrasi ke risiko klien. Skor
+  dihitung server, dokumen A4 persis blanko per instrumen.
+- **Risiko satu sumber** — tingkat risiko klien dibaca dari
+  satu tempat: utama RRI, cadangan ISPN, dipakai prefill
+  Sidang TPP.
+- **Asesmen Manual** — asesmen tanpa kaitan klien terdaftar;
+  tidak mengubah risiko klien, PK hanya melihat miliknya.
+- **Mona** — chatbot di dalam Monalisa. Data jawabannya selalu
+  dari server sesuai hak akses penanya persis menu; model AI
+  hanya menyusun obrolan. Pertanyaan hukum tidak dijawab.
+- **AI Sempurnakan Kalimat** — tombol khusus PK merapikan
+  kalimat field hasil/catatan; hasil berdampingan
+  pakai/ubah/buang, asli tidak ditimpa, penilaian tetap PK.
+- **AI Lokal** — model Qwen3-8B + llama.cpp di PC, hanya
+  127.0.0.1, siaga selama saklar aktif. Gagal harus jujur
+  (503), tidak dialihkan diam-diam ke Google. Google API
+  adalah pilihan Admin TU; tingkat gratisnya tidak untuk
+  data klien asli.
+
+## Data & cara kerja
+
+- **Dry-run** — menjalankan penyesuaian/impor data dalam mode
+  hitung-saja: angka dilaporkan, backup dibuat, apply hanya
+  sesudah Fayhsa menyetujui angka.
+- **Tanggal bisnis** — tanggal kejadian sebenarnya (registrasi,
+  pelaksanaan, keputusan), bukan tanggal impor/`created_at`.
+  Statistik periode memakai tanggal bisnis.
+- **Tanggal 2/3** — tanggal masa pidana dari surat Lapas;
+  selalu manual, dilarang dihitung otomatis.
+- **Kalender kerja** — satu sumber hari libur SKB 2026–2027:
+  Sabtu/Minggu, libur nasional, cuti bersama = non-kerja,
+  dipakai deadline, wajib lapor, dan pengakhiran.
+- **Data Perlu Perbaikan** — antrean baris data yang perlu
+  dibenahi, mengikuti akun login (PK hanya caseload-nya);
+  baris Berakhir terarsip otomatis turunan.
+- **Kritik & Saran** — kiriman semua peran ke Admin TU;
+  status turunan Baru → Dibaca → Ditindaklanjuti → Selesai
+  hanya saat pengirim konfirmasi, tidak bisa loncat.
+- **Audit log** — catatan siapa mengubah apa untuk Admin TU,
+  tanpa nilai sensitif.
+- **Push** — mengirim paket versi ke GitHub; hanya atas kata
+  eksplisit Fayhsa, lalu sekalian pull + restart kedua
+  instance + cek versi + kabari segera.

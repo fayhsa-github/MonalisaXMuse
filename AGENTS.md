@@ -8,6 +8,9 @@ Riwayat definisi tiap versi (alasan + rincian keputusan lama)
 ada di `AGENTS-arsip-riwayat.md` — buka bila butuh detail versi
 tertentu. Definisi versi baru ditambahkan ke arsip itu, dan
 aturan hidupnya diringkas ke sini bila mengubah aturan.
+Istilah domain ringkas ada di `GLOSSARY.md`; keputusan besar
+yang sudah final beserta alasannya ada di `docs/adr/`
+(baca keduanya sebelum mengusulkan perubahan aturan).
 
 ## Apa ini
 
