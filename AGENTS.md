@@ -649,6 +649,15 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   hanya bila saklar statistik Admin TU menyala
   (API tampil_angka), selain itu tanpa angka.
   Terang bawaan + gelap pilihan, responsive ringan.
+- SEO landing ELBAR (v3.84, Fayhsa 27 Des 2026
+  08:41 WIB "Naikkan ratingnya ya"): canonical
+  https://elbar.my.id/, robots index-follow, Open
+  Graph/Twitter berlogo ELBAR, favicon, data
+  terstruktur GovernmentOrganization, noscript
+  ringkasan+kontak; /robots.txt + /sitemap.xml host
+  publik terbaca mesin pencari (API dilarang), host
+  petugas Disallow semua + sitemap 404. Isi CMS/
+  tampilan/Login Petugas tidak berubah.
 - Monitoring Progres Litmas menu tersendiri (v3.83,
   Fayhsa 25 Des 2026 21:40-21:41 WIB): menu sendiri
   web (Litmas & Sidang) + pintu Beranda mobile,

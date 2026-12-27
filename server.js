@@ -274,6 +274,9 @@ app.use(express.urlencoded({ extended: true }));
 const JALUR_PUBLIK_LANDING_V356 = new Set([
   '/', '/landing', '/landing.html', '/logo-elbar.webp',
   '/favicon.svg',
+  // v3.84 SEO: robots + sitemap harus terbaca mesin pencari
+  // dari host publik (sebelumnya jatuh ke redirect petugas).
+  '/robots.txt', '/sitemap.xml',
   '/geojson/jakarta-barat-kecamatan-landing.geojson',
   '/fonts/PlusJakartaSans-latin-wght.woff2',
   '/vendor/lottie_light.min.js',
@@ -474,6 +477,29 @@ app.get('/', (req, res, next) => {
   return kirimIndexInstansi(req, res, next);
 });
 app.get(['/index.html', '/login'], kirimIndexInstansi);
+// v3.84 SEO landing ELBAR (Fayhsa 27 Des 2026 08:41 WIB):
+// host publik boleh diindeks + peta situs satu alamat resmi;
+// host aplikasi petugas tidak diindeks sama sekali.
+app.get('/robots.txt', (req, res) => {
+  res.type('text/plain').set('Cache-Control', 'public, max-age=86400');
+  if (landingV349.hostPublikLandingV349(req.headers.host)) {
+    return res.send('User-agent: *\nAllow: /\n'
+      + 'Disallow: /api/\n'
+      + 'Sitemap: https://elbar.my.id/sitemap.xml\n');
+  }
+  return res.send('User-agent: *\nDisallow: /\n');
+});
+app.get('/sitemap.xml', (req, res) => {
+  if (!landingV349.hostPublikLandingV349(req.headers.host)) {
+    return res.status(404).send('Tidak ditemukan');
+  }
+  res.type('application/xml').set('Cache-Control', 'public, max-age=86400');
+  return res.send('<?xml version="1.0" encoding="UTF-8"?>\n'
+    + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    + '<url><loc>https://elbar.my.id/</loc>'
+    + '<changefreq>weekly</changefreq><priority>1.0</priority></url>\n'
+    + '</urlset>\n');
+});
 app.use(express.static(path.join(__dirname, 'public'), {
   // v2.09 — kode halaman (html/js/css) tidak disimpan cache
   // sama sekali; gambar/aset lain cukup revalidasi. Campuran

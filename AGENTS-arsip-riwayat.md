@@ -12962,3 +12962,18 @@ rantai peran; surat keluar jangan lupa: tahap
 nomor surat keluar Operator Persuratan sesudah
 Sidang TPP sebelum Srikandi, status + nomor
 dari buku/permintaan tertaut Litmas.
+
+## Definisi v3.84
+SEO landing ELBAR naikkan rating (Fayhsa 27 Des 2026
+08:41 WIB): canonical https://elbar.my.id/, meta robots
+index-follow, Open Graph + Twitter card berlogo ELBAR,
+favicon tertaut, data terstruktur GovernmentOrganization
+(alamat/telepon/pos-el/jam layanan/8 kecamatan/sameAs
+sosial resmi), noscript berisi ringkasan + kontak untuk
+perayap tanpa JavaScript. Server: /robots.txt host publik
+Allow + Sitemap (API dilarang), host petugas Disallow
+semua; /sitemap.xml host publik satu URL resmi, host lain
+404; kedua jalur masuk allowlist Host publik v3.56
+(sebelumnya robots/sitemap jatuh ke redirect petugas).
+Isi CMS, tampilan, menu Login Petugas, statistik agregat
+tidak berubah. Test tools/test-v384.mjs. APP_VERSION v3.84.
