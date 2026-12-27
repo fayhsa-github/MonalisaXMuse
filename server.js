@@ -183,6 +183,10 @@ const configInstansi = require('./lib/config-instansi');
 // (berkas sama disajikan /hari-libur-skb.js), dan Mona.
 // Predikat SQL status tetap di server demi index DB.
 const statusKalender = require('./lib/status-kalender');
+// v3.86 — matriks lampiran wajib Assign Layanan per kelompok
+// (keputusan Fayhsa 27 Des 2026: tidak bisa simpan sampai
+// lengkap); server penentu gerbangnya.
+const lampiranAssignV386 = require('./lib/assign-layanan-lampiran');
 // v1.66 tambahan — baca barcode QR tertanam di PDF surat tugas
 // Srikandi (modul lokal murni Node + jsQR vendor Apache-2.0, tanpa
 // dependensi biner/jaringan). Bila modul tidak ada, unggahan tetap
@@ -24631,18 +24635,29 @@ function assignLayananInternal(klienId, payload, user) {
     });
     if (berjalan.length) throw { status: 409, error: pesanLitmasBerjalanV159(berjalan[0]) };
   }
-  // v1.68 — Assign Layanan BARU wajib dokumen usulan (Fayhsa).
-  // Assign lama/historis tidak dikunci mundur: ubah assign, impor,
-  // dan kedudukan lama tidak melewati gerbang ini. Dokumen harus
-  // milik klien ini, jenis Dokumen Usulan, dan belum tertaut
-  // episode lain (satu dokumen untuk satu episode).
+  // v1.68 + v3.86 — Assign Layanan BARU wajib lampiran dasar
+  // kelompok layanannya lengkap (Fayhsa 27 Des 2026: tidak
+  // bisa simpan sampai lengkap, tanpa antrean setengah jadi).
+  // Gerbang server sebelum episode/Litmas/tugas ditulis;
+  // wizard-atomik ikut rollback penuh. Dokumen harus milik
+  // klien ini, jenis Dokumen Usulan, belum tertaut episode
+  // lain, dan kelompok lampirannya sama dengan kelompok
+  // layanan ini — lampiran kelompok lain tidak menggantikan
+  // yang wajib. Dokumen generik pra-v3.86 yang belum tertaut
+  // (kelompok NULL) diterima sekali sebagai transisi;
+  // unggahan baru selalu ber-kelompok. Assign lama/historis
+  // tertaut tidak dikunci mundur.
+  const wajibLampiran = lampiranAssignV386.lampiranWajibLayanan(jenisLayanan, program);
   const dokUsulanId = b.dokumen_usulan_id ? Number(b.dokumen_usulan_id) : null;
-  if (!dokUsulanId) throw { status: 400, error: 'Dokumen usulan wajib dilampirkan saat Assign Layanan — lampirkan berkas usulan (PDF/JPG/PNG, maks 10 MB) dulu.' };
+  if (!dokUsulanId) throw { status: 400, error: lampiranAssignV386.pesanLampiranKurang(jenisLayanan, program) };
   const dokUsulan = db.prepare('SELECT * FROM dokumen WHERE id=?').get(dokUsulanId);
   if (!dokUsulan || Number(dokUsulan.klien_id) !== Number(k.id) || dokUsulan.jenis !== JENIS_DOKUMEN_USULAN_V168)
-    throw { status: 400, error: 'Dokumen usulan tidak ditemukan untuk klien ini — lampirkan berkas usulan lewat langkah Assign Layanan.' };
+    throw { status: 400, error: lampiranAssignV386.pesanLampiranKurang(jenisLayanan, program) };
   if (dokUsulan.kedudukan_id && (!kedAktifSama || Number(dokUsulan.kedudukan_id) !== Number(kedAktifSama.id)))
-    throw { status: 400, error: 'Dokumen usulan itu sudah tertaut episode layanan lain — lampirkan berkas usulan untuk assign ini.' };
+    throw { status: 400, error: 'Dokumen usulan itu sudah tertaut episode layanan lain — ' + lampiranAssignV386.pesanLampiranKurang(jenisLayanan, program) };
+  if (wajibLampiran && dokUsulan.kelompok_lampiran
+    && dokUsulan.kelompok_lampiran !== wajibLampiran.kelompok)
+    throw { status: 400, error: lampiranAssignV386.pesanLampiranKurang(jenisLayanan, program) };
   let kedudukanId, kedudukanBaru;
   if (kedAktifSama) {
     kedudukanId = kedAktifSama.id;
@@ -24750,7 +24765,7 @@ function assignLayananInternal(klienId, payload, user) {
   const pjEpisode = b.penjamin_id
     ? tautkanPenjaminEpisode({ klienId: k.id, penjaminId: b.penjamin_id, litmasId, kedudukanId })
     : (() => { const aktif = penjaminAktifKlien(k.id); return aktif ? tautkanPenjaminEpisode({ klienId: k.id, penjaminId: aktif.id, litmasId, kedudukanId, aktifkan: false }) : null; })();
-  try { db.prepare('UPDATE dokumen SET kedudukan_id=?, litmas_id=COALESCE(?, litmas_id) WHERE id=?').run(sid(kedudukanId), sid(litmasId), dokUsulanId); } catch (e) { /* kolom lama */ }
+  try { db.prepare('UPDATE dokumen SET kedudukan_id=?, litmas_id=COALESCE(?, litmas_id), kelompok_lampiran=COALESCE(kelompok_lampiran, ?) WHERE id=?').run(sid(kedudukanId), sid(litmasId), wajibLampiran ? wajibLampiran.kelompok : null, dokUsulanId); } catch (e) { /* kolom lama */ }
   logAkt(k.id, user.id, 'Layanan didaftarkan', `${jenisLayanan} (${program}, ${tahap})` + (kedudukanBaru ? '' : ' — kedudukan aktif yang sama dipakai ulang') + (litmasId ? ` — Litmas #${litmasId}, tenggat ${deadlineLitmas}` : ''));
   // v1.11 — layanan di-assign → alur ke LAYANAN (Litmas + kedudukan diikat).
   try {
@@ -24809,10 +24824,24 @@ app.post('/api/klien/:id/dokumen-usulan', requireAuth, requireRegistrasi('regist
   const k = getKlienUntukRegistrasi(req.user, req.params.id);
   if (!k || k === 'forbidden' || k.arsip_pada) { bersihkan(); return res.status(403).json({ error: 'Tidak berhak atas klien ini' }); }
   if (!req.file) return res.status(400).json({ error: 'Dokumen usulan wajib dilampirkan (PDF/JPG/PNG, maks 10 MB)' });
+  // v3.86 — unggahan baru wajib menyebut jenis layanan;
+  // kelompok lampiran diturunkan server dari matriks (bukan
+  // label kiriman) supaya lampiran kelompok lain tidak bisa
+  // menyamar sebagai lampiran wajib kelompok ini.
+  const wajibUnggah = lampiranAssignV386.lampiranWajibLayanan(
+    req.body && req.body.jenis_layanan, req.body && req.body.program);
+  if (!wajibUnggah) {
+    bersihkan();
+    return res.status(400).json({ error: 'Pilih jenis layanan dulu, lalu lampirkan lampiran dasar kelompok layanan itu.' });
+  }
   await kompresBerkasGambarV259(req.file, 1920); // v2.59 usulan gambar dikompres, PDF utuh
   const dokumenIdBaru = simpanDokumenSatuPintu({ klienId: k.id, litmasId: null, jenis: JENIS_DOKUMEN_USULAN_V168, namaAsli: req.file.originalname, namaFile: req.file.filename, berkasSementara: req.file.path, fileObj: req.file, ukuran: req.file.size, mime: req.file.mimeType || req.file.mimetype, uploadedBy: req.user.id });
+  try {
+    db.prepare('UPDATE dokumen SET kelompok_lampiran=? WHERE id=?')
+      .run(wajibUnggah.kelompok, dokumenIdBaru);
+  } catch (e) { /* kolom belum ada di DB sangat lama */ }
   logAkt(k.id, req.user.id, 'Dokumen usulan diunggah', req.file.originalname);
-  res.json({ ok: true, id: dokumenIdBaru, jenis: JENIS_DOKUMEN_USULAN_V168, nama_asli: req.file.originalname });
+  res.json({ ok: true, id: dokumenIdBaru, jenis: JENIS_DOKUMEN_USULAN_V168, nama_asli: req.file.originalname, kelompok_lampiran: wajibUnggah.kelompok, lampiran_wajib: wajibUnggah.lampiran });
 });
 app.post('/api/klien/:id/layanan', requireAuth, requireRegistrasi('registrasi', 'buat'), (req, res) => { // v1.47 assign layanan hanya Bagian Registrasi dan Admin TU/Admin TU
   try { res.json(assignLayananInternal(req.params.id, req.body || {}, req.user)); }
@@ -24934,6 +24963,43 @@ app.put('/api/klien/:id/layanan/:kedudukanId', requireAuth, requireRegistrasi('r
   const regTertaut = db.prepare('SELECT * FROM registrasi WHERE kedudukan_id=? ORDER BY id DESC LIMIT 1').get(ked.id) || null;
   if (regTertaut && (regTertaut.tahap === 'PK_DITUGASKAN' || regTertaut.tahap === 'SELESAI'))
     return tolak('Registrasi untuk assign ini sudah selesai / PK sudah ditugaskan sehingga jenis layanannya tidak bisa diubah.');
+  // v3.86 — ubah assign berpindah kelompok wajib lampiran
+  // kelompok baru lengkap sebelum disimpan. Dokumen tertaut
+  // episode ini ber-kelompok sama, atau generik lama
+  // (kelompok NULL), tetap sah; historis tidak dikunci.
+  const wajibUbah = lampiranAssignV386.lampiranWajibLayanan(jenisLayanan, program);
+  let dokUbahId = b.dokumen_usulan_id ? Number(b.dokumen_usulan_id) : null;
+  if (dokUbahId) {
+    const dokUbah = db.prepare('SELECT * FROM dokumen WHERE id=?').get(dokUbahId);
+    if (!dokUbah || Number(dokUbah.klien_id) !== Number(k.id)
+      || dokUbah.jenis !== JENIS_DOKUMEN_USULAN_V168
+      || (dokUbah.kedudukan_id && Number(dokUbah.kedudukan_id) !== Number(ked.id))
+      || (wajibUbah && dokUbah.kelompok_lampiran
+        && dokUbah.kelompok_lampiran !== wajibUbah.kelompok)) {
+      return res.status(400).json({ error: lampiranAssignV386.pesanLampiranKurang(jenisLayanan, program) });
+    }
+  } else if (wajibUbah) {
+    let dokTertaut = null;
+    try {
+      dokTertaut = db.prepare(`SELECT * FROM dokumen
+        WHERE kedudukan_id IN (?, ?||'.0') AND jenis=?
+        ORDER BY id DESC LIMIT 1`).get(sid(ked.id), sid(ked.id), JENIS_DOKUMEN_USULAN_V168);
+    } catch (e) { /* kolom lama */ }
+    const kelompokLama = lampiranAssignV386.kelompokLampiranLayanan(
+      labelAssignLama(ked, litmasLama), ked.program);
+    // Label lama tak terpetakan = fail-closed: dianggap
+    // pindah kelompok, wajib lampiran kelompok baru.
+    const pindahKelompok = !kelompokLama
+      || kelompokLama !== wajibUbah.kelompok;
+    if (dokTertaut && dokTertaut.kelompok_lampiran
+      && dokTertaut.kelompok_lampiran !== wajibUbah.kelompok) {
+      return res.status(400).json({ error: lampiranAssignV386.pesanLampiranKurang(jenisLayanan, program) });
+    }
+    if (pindahKelompok && !dokTertaut) {
+      return res.status(400).json({ error: lampiranAssignV386.pesanLampiranKurang(jenisLayanan, program) });
+    }
+    dokUbahId = dokTertaut ? dokTertaut.id : null;
+  }
   // v1.47 — mengubah assign menjadi pembimbingan wajib dasar hukum/SK
   // tertaut (registrasi kiriman, atau registrasi tertaut kedudukan ini
   // yang sudah berdasar hukum).
@@ -25021,6 +25087,9 @@ app.put('/api/klien/:id/layanan/:kedudukanId', requireAuth, requireRegistrasi('r
     const kedSegar = db.prepare('SELECT * FROM kedudukan_hukum WHERE id=?').get(ked.id);
     const tahapTurunan = tahapKedudukan(kedSegar);
     aktifkanKedudukan(k, { tahap: tahapTurunan, jenis: jenisKed, program }, req.user.id);
+    if (dokUbahId) {
+      try { db.prepare('UPDATE dokumen SET kedudukan_id=?, litmas_id=COALESCE(?, litmas_id), kelompok_lampiran=COALESCE(kelompok_lampiran, ?) WHERE id=?').run(sid(ked.id), sid(litmasId), wajibUbah ? wajibUbah.kelompok : null, dokUbahId); } catch (e) { /* kolom lama */ }
+    }
     // (e) Alur + audit: perubahan selalu tercatat.
     const alasan = b.alasan ? String(b.alasan).trim() : '';
     const catatan = `${labelLama} (${ked.program || '-'}) diubah menjadi ${jenisLayanan} (${program}, ${tahapTurunan})`
@@ -33376,6 +33445,18 @@ function migrateV270() {
   tambah('koordinat_akurasi', 'REAL');
 }
 try { migrateV270(); } catch (e) { console.log('Migrasi v2.70 dilewati:', e.message); }
+// v3.86 — kelompok lampiran dokumen usulan Assign Layanan
+// (litmas_anak/litmas_pasca/pembimbingan/pendampingan/
+// kerja_sosial/pengawasan/after_care). Kolom nullable
+// idempoten: dokumen lama NULL tetap terbaca dan tidak
+// dikunci mundur; unggahan baru selalu mencatat kelompoknya.
+function migrateV386() {
+  const cols = db.prepare('PRAGMA table_info(dokumen)').all().map(c => c.name);
+  if (cols.length && !cols.includes('kelompok_lampiran')) {
+    db.exec('ALTER TABLE dokumen ADD COLUMN kelompok_lampiran TEXT');
+  }
+}
+try { migrateV386(); } catch (e) { console.log('Migrasi v3.86 dilewati:', e.message); }
 // v2.71 — label layanan asesmen mengikuti tahap episode yang
 // sedang berjalan, BUKAN status tersimpan kedudukan (koreksi
 // Fayhsa 22 Des 2026: klien masih Litmas CB tampil "CB Aktif").

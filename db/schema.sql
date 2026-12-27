@@ -244,7 +244,8 @@ CREATE TABLE IF NOT EXISTS dokumen (
   uploaded_by INTEGER REFERENCES users(id),
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
   versi INTEGER,
-  keterangan_baca TEXT
+  keterangan_baca TEXT,
+  kelompok_lampiran TEXT
 );
 
 -- v1.59 — riwayat nomor HP klien: nomor aktif tetap di klien.no_hp,
@@ -389,6 +390,11 @@ CREATE TABLE IF NOT EXISTS catatan_bimbingan (
   klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
   tanggal TEXT NOT NULL,
   catatan TEXT NOT NULL,
+  materi_bimbingan TEXT,
+  jam_pelaksanaan TEXT,
+  tempat_bimbingan TEXT,
+  alamat_kegiatan TEXT,
+  foto_dokumen_id INTEGER REFERENCES dokumen(id),
   created_by INTEGER REFERENCES users(id),
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );

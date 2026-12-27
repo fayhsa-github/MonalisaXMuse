@@ -676,6 +676,35 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   ''), tenggat tersimpan tidak dihitung ulang.
   Tahap berikut hanya saat menyentuh alur terkait,
   bukan bongkar total. Test tools/test-v385.mjs.
+- Assign Layanan lampiran pertama tahap 1 (v3.86,
+  Fayhsa 27 Des 2026 17.37 WIB "Tidak bisa simpan
+  sampai lengkap"): assign tidak disimpan/ditugaskan
+  sampai lampiran wajib kelompok layanannya lengkap
+  (matriks `lib/assign-layanan-lampiran.js`: Litmas
+  Anak surat permintaan APH/pengadilan, Litmas Pasca
+  surat usulan Lapas/Rutan/LPKA, Pembimbingan SK
+  reintegrasi/penetapan, Pendampingan surat
+  permintaan, Kerja Sosial/Pengawasan putusan hakim,
+  After Care SK Kepala Bapas), tanpa antrean setengah
+  jadi dari Assign Layanan. Gerbang server assign +
+  wizard-atomik menolak lampiran kurang/kelompok lain
+  menyebut lampirannya sebelum episode/Litmas/tugas
+  ditulis; unggahan baru mencatat
+  `dokumen.kelompok_lampiran`, generik pra-v3.86 belum
+  tertaut diterima sekali, historis tidak dikunci.
+  Klien/penjamin baru tetap per tab, lama+lama atomik.
+  UI lampiran berlabel kelompok sesudah jenis layanan
+  sebelum perkara/program; field disaring per
+  kelompok, tersembunyi tidak dikirim, 2/3 manual.
+  Prinsip Fayhsa 27 Des 2026 17.40 WIB: "Kewajiban
+  kasubsie atau operator register harus tuntas
+  dikerjakan dan lengkap" — kelengkapan registrasi
+  kewajiban Kasubsi Registrasi/operator register
+  sampai tuntas, tidak dilempar setengah jadi ke
+  PK/menu berikutnya; pesan kekurangan menyebut
+  lampiran yang kurang dan berhenti di Registrasi.
+  Gerbang menu Pengawasan tersendiri paket berikut.
+  Test tools/test-v386.mjs.
 - SEO landing ELBAR (v3.84, Fayhsa 27 Des 2026
   08:41 WIB "Naikkan ratingnya ya"): canonical
   https://elbar.my.id/, robots index-follow, Open

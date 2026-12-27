@@ -13006,3 +13006,37 @@ Aturan status/deadline/data/skema/tampilan tidak
 berubah. Spec/plan/review/closeout
 docs/paket/v3.85-modul-status-kalender.md. Test
 tools/test-v385.mjs. APP_VERSION v3.85.
+
+## Definisi v3.86 — Assign Layanan lampiran pertama tahap 1
+
+Keputusan Fayhsa 27 Des 2026 17.37 WIB "Tidak bisa
+simpan sampai lengkap" atas konsep Assign Layanan
+lampiran pertama 26 Des 2026: Assign Layanan tidak
+dapat disimpan/ditugaskan sampai lampiran wajib
+kelompok layanannya lengkap, tanpa antrean registrasi
+setengah jadi dari Assign Layanan. Matriks murni
+`lib/assign-layanan-lampiran.js` (Litmas Anak surat
+permintaan APH/pengadilan; Litmas Pasca surat usulan
+Lapas/Rutan/LPKA; Pembimbingan SK reintegrasi/
+penetapan; Pendampingan surat permintaan; Kerja
+Sosial + Pengawasan putusan/penetapan hakim; After
+Care SK Kepala Bapas). Unggahan baru wajib jenis
+layanan, server mencatat `dokumen.kelompok_lampiran`
+(migrasi idempoten nullable); gerbang server assign +
+wizard-atomik menolak lampiran kurang/kelompok lain
+menyebut lampiran yang kurang sebelum episode/
+Litmas/tugas/antrean ditulis. Dokumen generik
+pra-v3.86 belum tertaut diterima sekali (transisi);
+historis tertaut tidak dikunci mundur. Ubah assign
+berpindah kelompok wajib lampiran kelompok baru.
+Klien/penjamin baru tetap tersimpan per tab (v3.01),
+lama+lama tetap atomik. UI wizard lampiran berlabel
+kelompok tepat sesudah jenis layanan sebelum field
+perkara/program; field surat/tahapan/perkara disaring
+per kelompok dan yang tersembunyi tidak dikirim;
+2/3 tetap manual surat Lapas; penjamin Pembimbingan
+mengikuti penjamin aktif Litmas; clue v3.03 utuh.
+Gerbang menu Pengawasan tersendiri paket berikut.
+Spec/plan/review/closeout
+docs/paket/v3.86-assign-layanan-lampiran-pertama.md.
+Test tools/test-v386.mjs. APP_VERSION v3.86.
