@@ -12977,3 +12977,32 @@ semua; /sitemap.xml host publik satu URL resmi, host lain
 (sebelumnya robots/sitemap jatuh ke redirect petugas).
 Isi CMS, tampilan, menu Login Petugas, statistik agregat
 tidak berubah. Test tools/test-v384.mjs. APP_VERSION v3.84.
+
+## Definisi v3.85 — Modul status + kalender satu sumber
+
+Matt Pocock nomor 2 tahap 1 bertahap (Fayhsa 27 Des
+2026 12:33 WIB "Kerjain aja", sesudah audit
+improve-codebase-architecture + disiplin Superpowers
+ringan ADR 0014): modul dalam murni
+`lib/status-kalender.js` tanpa dependensi menjadi satu
+sumber label/partisi keaktifan (aktif > pernah/bebas
+murni Berakhir > jalur Belum Aktif > Litmas Saja),
+daftar program pasca/ajudikasi/pembimbingan/jalur,
+kode noreg pembimbingan, episode pembimbingan murni
+(fakta B1 Diversi dari server), tahap dari program,
+dan kalender kerja (validasi ISO ketat, hari kerja,
+tambah/sisa hari kerja, geser wajib lapor maju,
+pengingat H-7 dimajukan, hari kerja berikutnya).
+Server require modul itu; browser menerima berkas
+yang sama lewat /hari-libur-skb.js bersama daftar
+libur SKB JSON (cap aset index dari isi modul + JSON,
+sebelumnya cap 0), pembungkus app.js mempertahankan
+'' untuk tanggal tidak sah; Mona memakai kalender
+modul dengan tahun tercatat wajib. Predikat SQL
+status tetap di server (index/DB) membaca konstanta
++ partisi modul di empat jalur (klienKeaktifan,
+lengkapiPartisi, tambahKeaktifan per baris + massal).
+Aturan status/deadline/data/skema/tampilan tidak
+berubah. Spec/plan/review/closeout
+docs/paket/v3.85-modul-status-kalender.md. Test
+tools/test-v385.mjs. APP_VERSION v3.85.

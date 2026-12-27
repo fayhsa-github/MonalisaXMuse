@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.84';
+const APP_VERSION = 'v3.85';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -561,63 +561,25 @@ async function api(path, opts = {}) {
   }
   return t;
 }
-/* v1.16: tambah N hari kerja ke tanggal — lewati Sabtu–Minggu, libur
-   nasional, dan cuti bersama. Daftar tanggal dimuat sinkron dari server
-   sebelum file ini (satu sumber tabel SKB 2026–2027), jadi hasil cermin
-   browser identik dengan server. Tahun di luar tabel hanya melewati
-   Sabtu–Minggu. */
-const HARI_LIBUR_SKB_SET = new Set(Array.isArray(window.HARI_LIBUR_SKB) ? window.HARI_LIBUR_SKB : []);
-function adalahHariKerjaISO(iso, dow) {
-  return dow !== 0 && dow !== 6 && !HARI_LIBUR_SKB_SET.has(iso);
-}
+/* v3.85: kalender kerja satu sumber — modul yang sama
+   persis dengan server dimuat sebelum file ini lewat
+   hari-libur-skb.js (window.StatusKalender + daftar libur
+   SKB). Pembungkus tipis di bawah hanya mempertahankan
+   perilaku lama browser: tanggal tidak sah -> ''.
+   Tahun di luar tabel hanya melewati Sabtu/Minggu. */
+const KALENDER_KERJA = window.StatusKalender
+  ? window.StatusKalender.buatKalenderKerja(
+      Array.isArray(window.HARI_LIBUR_SKB) ? window.HARI_LIBUR_SKB : [])
+  : null;
 function tambahHariKerja(tglISO, n) {
-  if (!tglISO) return '';
-  const awal = String(tglISO).slice(0, 10);
-  const jml = Number(n);
-  if (!Number.isFinite(jml)) return '';
-  if (window.dayjs) {
-    const d = window.dayjs(awal);
-    if (!d.isValid()) return '';
-    if (jml <= 0) return d.format('YYYY-MM-DD');
-    let sisa = Math.floor(jml), cur = d;
-    while (sisa > 0) {
-      cur = cur.add(1, 'day');
-      if (adalahHariKerjaISO(cur.format('YYYY-MM-DD'), cur.day())) sisa--;
-    }
-    return cur.format('YYYY-MM-DD');
-  }
-  const d = new Date(awal + 'T00:00:00'); if (isNaN(d)) return '';
-  const formatLokal = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
-  if (jml <= 0) return formatLokal(d);
-  let sisa = Math.floor(jml);
-  while (sisa > 0) {
-    d.setDate(d.getDate() + 1);
-    if (adalahHariKerjaISO(formatLokal(d), d.getDay())) sisa--;
-  }
-  return formatLokal(d);
+  return (KALENDER_KERJA
+    && KALENDER_KERJA.tambahHariKerja(tglISO, n)) || '';
 }
-/* v1.70: tanggal pengingat pengakhiran H-7 — cermin browser dari
-   tanggalPengingatH7 server. H-7 kalender dari tanggal akhir; bila
-   jatuh Sabtu/Minggu/libur nasional/cuti bersama (daftar SKB yang
-   sama dari server), dimajukan ke hari kerja sebelumnya. Tanggal
-   akhir/jatuh tempo tidak berubah. Tanggal tidak sah -> ''. */
+/* v1.70/v3.85: pengingat H-7 dari modul bersama yang sama
+   dengan server; tanggal tidak sah -> ''. */
 function tanggalPengingatH7(tglAkhirISO) {
-  if (!tglAkhirISO) return '';
-  const iso = String(tglAkhirISO).slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '';
-  if (window.dayjs) {
-    let cur = window.dayjs(iso);
-    if (!cur.isValid() || cur.format('YYYY-MM-DD') !== iso) return '';
-    cur = cur.subtract(7, 'day');
-    while (!adalahHariKerjaISO(cur.format('YYYY-MM-DD'), cur.day())) cur = cur.subtract(1, 'day');
-    return cur.format('YYYY-MM-DD');
-  }
-  const d = new Date(iso + 'T00:00:00'); if (isNaN(d)) return '';
-  if (`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` !== iso) return '';
-  const formatLokal = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
-  d.setDate(d.getDate() - 7);
-  while (!adalahHariKerjaISO(formatLokal(d), d.getDay())) d.setDate(d.getDate() - 1);
-  return formatLokal(d);
+  return (KALENDER_KERJA
+    && KALENDER_KERJA.tanggalPengingatH7(tglAkhirISO)) || '';
 }
 function jenisLitmasByKode(kode) { return (JENIS_LITMAS || []).find(j => j.kode === kode) || null; }
 function sisaHariKerjaText(n) {

@@ -656,6 +656,26 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   hanya bila saklar statistik Admin TU menyala
   (API tampil_angka), selain itu tanpa angka.
   Terang bawaan + gelap pilihan, responsive ringan.
+- Modul status + kalender kerja satu sumber (v3.85,
+  Matt Pocock nomor 2 tahap 1, Fayhsa 27 Des 2026
+  12:33 WIB "Kerjain aja"): `lib/status-kalender.js`
+  murni tanpa dependensi adalah pemilik label/partisi
+  keaktifan, daftar program pasca/ajudikasi/
+  pembimbingan/jalur + kode noreg, dan seluruh
+  hitungan hari kerja (tambah, sisa, geser wajib
+  lapor maju, H-7 dimajukan, hari kerja berikutnya).
+  Berkas yang sama dipakai server (require), browser
+  (disajikan server lewat /hari-libur-skb.js bersama
+  daftar libur SKB, cap aset dari isi modul + JSON),
+  dan Mona (tahun tercatat wajib: di luar tabel SKB
+  jujur belum bisa memastikan; deadline server tahun
+  luar tabel tetap Sabtu/Minggu saja). Predikat SQL
+  status tetap di server demi index DB, membaca
+  konstanta + partisi modul; aturan status/deadline
+  tidak berubah, tanggal tidak sah jujur null (browser
+  ''), tenggat tersimpan tidak dihitung ulang.
+  Tahap berikut hanya saat menyentuh alur terkait,
+  bukan bongkar total. Test tools/test-v385.mjs.
 - SEO landing ELBAR (v3.84, Fayhsa 27 Des 2026
   08:41 WIB "Naikkan ratingnya ya"): canonical
   https://elbar.my.id/, robots index-follow, Open

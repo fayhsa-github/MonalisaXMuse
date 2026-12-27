@@ -177,6 +177,12 @@ const refTp = require('./lib/ref-tindak-pidana');
 // Barat persis perilaku lama. Satu sumber untuk kop surat/sprint,
 // footer, nomor surat, template WhatsApp, wilayah, dan peta.
 const configInstansi = require('./lib/config-instansi');
+// v3.85 — modul dalam status + kalender kerja satu sumber
+// (Matt Pocock nomor 2 tahap 1): aturan murni label/partisi/
+// program + hitungan hari kerja dipakai server, browser
+// (berkas sama disajikan /hari-libur-skb.js), dan Mona.
+// Predikat SQL status tetap di server demi index DB.
+const statusKalender = require('./lib/status-kalender');
 // v1.66 tambahan — baca barcode QR tertanam di PDF surat tugas
 // Srikandi (modul lokal murni Node + jsQR vendor Apache-2.0, tanpa
 // dependensi biner/jaringan). Bila modul tidak ada, unggahan tetap
@@ -219,11 +225,11 @@ const HARI_LIBUR_SKB_RINCI = (() => {
     return [];
   }
 })();
-const HARI_LIBUR_SKB = [...new Set(HARI_LIBUR_SKB_RINCI.map(x => x.tanggal))];
-const HARI_LIBUR_SKB_SET = new Set(HARI_LIBUR_SKB);
+const KALENDER_KERJA = statusKalender.buatKalenderKerja(HARI_LIBUR_SKB_RINCI);
+const HARI_LIBUR_SKB = KALENDER_KERJA.daftarLibur;
 function adalahHariKerja(d) {
-  const hari = d.day(); // 0=Minggu, 6=Sabtu
-  return hari !== 0 && hari !== 6 && !HARI_LIBUR_SKB_SET.has(d.format('YYYY-MM-DD'));
+  return KALENDER_KERJA.adalahHariKerja(
+    d && typeof d.format === 'function' ? d.format('YYYY-MM-DD') : d);
 }
 
 const PORT = process.env.PORT || 3000;
@@ -296,7 +302,12 @@ app.use((req, res, next) => {
 app.get('/hari-libur-skb.js', (req, res) => {
   res.type('application/javascript; charset=utf-8');
   res.set('Cache-Control', 'no-store');
-  res.send(`window.HARI_LIBUR_SKB = ${JSON.stringify(HARI_LIBUR_SKB)};\n`);
+  // v3.85 — daftar libur + modul status-kalender yang sama
+  // persis dengan server, satu berkas sumber, tanpa salinan
+  // logika hari kerja di browser.
+  let modul = '';
+  try { modul = fs.readFileSync(path.join(__dirname, 'lib', 'status-kalender.js'), 'utf8'); } catch (e) { console.error('Modul status-kalender tidak terbaca untuk browser:', e.message); modul = ''; }
+  res.send(`window.HARI_LIBUR_SKB = ${JSON.stringify(HARI_LIBUR_SKB)};\n${modul}\n`);
 });
 // v1.59 — session aman: idle timeout 30 menit (aktivitas API
 // memperpanjang, rolling), cookie httpOnly + sameSite lax; Back
@@ -411,6 +422,15 @@ function kirimIndexInstansi(req, res, next) {
     // ringan), tanpa cache per mtime yang bisa basi.
     const capAset = (nama) => {
       try {
+        // v3.85 — hari-libur-skb.js disajikan server dari
+        // modul + JSON libur; cap dari kedua isi itu supaya
+        // browser tidak memasangkan modul lama dengan app baru.
+        if (nama === 'hari-libur-skb.js') {
+          return crypto.createHash('sha1')
+            .update(fs.readFileSync(path.join(__dirname, 'lib', 'status-kalender.js')))
+            .update(fs.readFileSync(path.join(__dirname, 'hari-libur-skb-2026-2027.json')))
+            .digest('hex').slice(0, 12);
+        }
         return crypto.createHash('sha1')
           .update(fs.readFileSync(path.join(__dirname, 'public', nama)))
           .digest('hex').slice(0, 12);
@@ -2766,14 +2786,9 @@ migrateV152();
 // pembimbingannya berakhir terarsip OTOMATIS (turunan keaktifan,
 // tanpa kolom/tombol manual), riwayat tetap utuh. Beda dari arsip
 // salah input v1.34 (arsip_pada, khusus ADMIN_TU, soft-delete).
-const LABEL_KEAKTIFAN_V152 = {
-  aktif: 'Aktif Bimbingan',
-  belum_aktif: 'Belum Aktif Bimbingan',
-  berakhir: 'Berakhir — Arsip',
-  litmas_saja: 'Litmas Saja',
-};
+const LABEL_KEAKTIFAN_V152 = statusKalender.LABEL_KEAKTIFAN;
 function keaktifanLabelV152(keaktifan) {
-  return LABEL_KEAKTIFAN_V152[keaktifan] || 'Berakhir — Arsip';
+  return statusKalender.labelKeaktifan(keaktifan);
 }
 // Status sidang TURUNAN keputusan peserta: semua peserta diputuskan
 // (Disetujui/Ditolak/Perlu Perbaikan) = Sidang Selesai; sebagian
@@ -5813,12 +5828,7 @@ function wajibLaporBerikutnya(klienId) {
 // aturan geser ke berikutnya). Tanggal tercatat/manual yang sudah
 // ada tidak pernah diubah helper ini.
 function geserWajlapKeHariKerjaBerikutnya(tglISO) {
-  const iso = String(tglISO || '').slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
-  let cur = dayjs(iso);
-  if (!cur.isValid() || cur.format('YYYY-MM-DD') !== iso) return null;
-  while (!adalahHariKerja(cur)) cur = cur.add(1, 'day');
-  return cur.format('YYYY-MM-DD');
+  return KALENDER_KERJA.geserKeHariKerjaBerikutnya(tglISO);
 }
 function tanggalWajlapValid(s) {
   const iso = String(s || '').trim().slice(0, 10);
@@ -7217,11 +7227,9 @@ function klienAksesScope(user) {
 // diterapkan: kedudukan_hukum tidak punya litmas_id, jadi tidak bisa
 // dinilai per-episode; menerapkannya per-klien akan menurunkan episode
 // pasca yang sah milik klien residivis yang kebetulan punya Litmas baru.
-const PROGRAM_PASCA_V122 = ['PB', 'CB', 'CMB', 'ASIMILASI', 'ASIMILASI_PIHAK3', 'ASIMILASI_NON_PIHAK3', 'CUTI_KELUARGA', 'CMK', 'PEMBINAAN_LPKA', 'PEMBINAAN_AWAL', 'MUTASI', 'PELAYANAN_RUTAN', 'SAKSI_KORBAN', 'ANTAR_BAPAS', 'ASESMEN', 'GRASI', 'PERUBAHAN_PIDANA', 'PENGAWASAN', 'KERJA_SOSIAL', 'AFTER_CARE'];
-const PROGRAM_AJUDIKASI_V122 = ['SIDANG', 'PERADILAN_DEWASA', 'DIVERSI_PENGADILAN'];
-const PROGRAM_PASCA_SET = new Set(PROGRAM_PASCA_V122);
-const PROGRAM_AJUDIKASI_SET = new Set(PROGRAM_AJUDIKASI_V122);
-const sqlInList = (arr) => arr.map(v => `'${v}'`).join(',');
+const PROGRAM_PASCA_V122 = statusKalender.PROGRAM_PASCA;
+const PROGRAM_AJUDIKASI_V122 = statusKalender.PROGRAM_AJUDIKASI;
+const sqlInList = statusKalender.sqlInList;
 // Tahap turunan SATU kedudukan (SQL CASE) — kh = alias tabel kedudukan_hukum.
 // Urutan §2.5: PASCA bila ada registrasi B1 SELESAI berdasar hukum tertaut
 // ke episode ini ATAU program pasca-putusan; AJUDIKASI bila ada keputusan
@@ -7236,7 +7244,7 @@ function pascaTurunanSQL(kh) {
 // 12 Des 2026 04:15 WIB): pembimbingan klien hanya dari Litmas Diversi,
 // PB, CB, CMB — SEMENTARA. Daftar ini SATU-SATUNYA tempat aturan hidup;
 // ubah di sini bila Fayhsa nanti menambah jenis (mis. Asimilasi).
-const PROGRAM_PEMBIMBINGAN_V128 = ['PB', 'CB', 'CMB', 'DIVERSI'];
+const PROGRAM_PEMBIMBINGAN_V128 = statusKalender.PROGRAM_PEMBIMBINGAN;
 const PROGRAM_PEMBIMBINGAN_SET = new Set(PROGRAM_PEMBIMBINGAN_V128);
 // v1.28 — episode pembimbingan: kedudukan berprogram PB/CB/CMB, ATAU
 // DIVERSI yang tertaut registrasi B1 SELESAI berdasar hukum (Bimbingan
@@ -7262,18 +7270,14 @@ function episodePembimbinganSQL(kh) {
 }
 // Cermin JS episodePembimbinganSQL (dipakai kedudukanAktifBaru).
 function episodePembimbingan(kh) {
-  if (!kh) return false;
-  if (kh.arsip_pada) return false; // v1.34: assign terarsip ≠ episode
-  if (String(kh.jenis || '').startsWith('Litmas')) return false; // v1.34: Litmas ≠ pembimbingan
-  const prog = String(kh.program || '').toUpperCase();
-  if (PROGRAM_PEMBIMBINGAN_SET.has(prog) && prog !== 'DIVERSI') return true;
-  if (prog === 'DIVERSI' && PROGRAM_PEMBIMBINGAN_SET.has('DIVERSI') && kh.id != null) {
+  const prog = String((kh && kh.program) || '').trim().toUpperCase();
+  let diversiBerB1 = false;
+  if (prog === 'DIVERSI' && kh && kh.id != null) {
     try {
-      const b1 = db.prepare(`SELECT 1 AS ada FROM registrasi WHERE kedudukan_id=? AND tahap='SELESAI' AND dasar_hukum_nomor IS NOT NULL AND TRIM(dasar_hukum_nomor)<>'' LIMIT 1`).get(kh.id);
-      return !!b1;
-    } catch (e) { return false; }
+      diversiBerB1 = !!db.prepare(`SELECT 1 AS ada FROM registrasi WHERE kedudukan_id=? AND tahap='SELESAI' AND dasar_hukum_nomor IS NOT NULL AND TRIM(dasar_hukum_nomor)<>'' LIMIT 1`).get(kh.id);
+    } catch (e) { diversiBerB1 = false; }
   }
-  return false;
+  return statusKalender.episodePembimbingan(kh, { diversiBerB1 });
 }
 // v2.19 — status turunan berlaku SEMUA klien/episode (baru +
 // historis/impor, semua program pembimbingan, Anak + Dewasa,
@@ -7437,7 +7441,7 @@ function tahapTurunanSQL(kh) {
 // (registrasi 2027 pertama); di data lama dampaknya nol (registrasi
 // 0 baris). Tanpa cabang ini klien 2027 pertama yang diregistrasi
 // lewat B1 (tanpa noreg lama impor) akan salah tampil "Belum aktif".
-const KODE_NOREG_PEMBIMBINGAN = ['PB', 'CB', 'CMB', 'ASS', 'PIB', 'PINDAH'];
+const KODE_NOREG_PEMBIMBINGAN = statusKalender.KODE_NOREG_PEMBIMBINGAN;
 function kodeNoregLamaSQL(k) {
   return `(CASE WHEN INSTR(TRIM(${k}.no_register_lama),'.')>0 THEN UPPER(TRIM(SUBSTR(TRIM(${k}.no_register_lama),1,INSTR(TRIM(${k}.no_register_lama),'.')-1))) ELSE UPPER(TRIM(COALESCE(${k}.no_register_lama,''))) END)`;
 }
@@ -7603,9 +7607,8 @@ function tahapKedudukan(kh) {
       if (b1) return 'PASCA_AJUDIKASI';
     } catch (e) { /* tabel/kolom belum ada di DB sangat lama — lanjut */ }
   }
-  const prog = String(kh.program || '').toUpperCase();
-  if (PROGRAM_PASCA_SET.has(prog)) return 'PASCA_AJUDIKASI';
-  if (PROGRAM_AJUDIKASI_SET.has(prog)) return 'AJUDIKASI';
+  const tahapProgram = statusKalender.tahapDariProgram(kh.program);
+  if (tahapProgram) return tahapProgram;
   try {
     const sd = db.prepare(`SELECT 1 AS ada FROM sidang_klien WHERE klien_id IN (CAST(? AS TEXT), CAST(? AS TEXT)||\'.0\') AND keputusan IN ('Disetujui','Ditolak','Perlu Perbaikan') LIMIT 1`).get(idKan(kh.klien_id), idKan(kh.klien_id));
     if (sd) return 'AJUDIKASI';
@@ -7665,7 +7668,7 @@ function klienPernahDibimbingSQL(k) {
 // varian pihak ketiga); DIVERSI ikut jalur karena Diversi adalah
 // layanan pembimbingan (aturan v1.28 Fayhsa sendiri). Klien yang
 // pernah dibimbing selalu jalur, apa pun jenis Litmas tercatatnya.
-const JENIS_LITMAS_JALUR_PEMBIMBINGAN = ['PB', 'CB', 'CMB', 'ASIMILASI', 'ASIMILASI_NON_PIHAK3', 'ASIMILASI_PIHAK3', 'DIVERSI'];
+const JENIS_LITMAS_JALUR_PEMBIMBINGAN = statusKalender.JENIS_LITMAS_JALUR_PEMBIMBINGAN;
 function klienJalurPembimbinganSQL(k) {
   return `(${klienPernahDibimbingSQL(k)} OR EXISTS (SELECT 1 FROM litmas l WHERE l.klien_id IN (CAST(${k}.id AS TEXT), CAST(${k}.id AS TEXT)||'.0') AND l.jenis_litmas IN (${sqlInList(JENIS_LITMAS_JALUR_PEMBIMBINGAN)}) AND l.arsip_pada IS NULL))`;
 }
@@ -7694,17 +7697,19 @@ function bebasMurniFlag(klienId) {
 }
 function klienKeaktifan(klienId) {
   try {
-    const row = db.prepare(`SELECT COUNT(*) c FROM klien k WHERE k.id=? AND ${klienAktifSQL('k')}`).get(klienId);
-    if (row && row.c > 0) return 'aktif';
-    const pernah = db.prepare(`SELECT COUNT(*) c FROM klien k WHERE k.id=? AND ${klienPernahDibimbingSQL('k')}`).get(klienId);
-    if (pernah && pernah.c > 0) return 'berakhir';
-    // v1.25 §8.5 — Bebas Murni DILIPAT ke Berakhir (bukan status keempat):
-    // klien yang sudah bebas murni tetap 'berakhir'.
-    const bebas = db.prepare(`SELECT COUNT(*) c FROM klien k WHERE k.id=? AND ${bebasMurniSQL('k')}`).get(klienId);
-    if (bebas && bebas.c > 0) return 'berakhir';
-    // PENAJAMAN v1.28 — non-reintegrasi: layanan Litmas/pengawasan saja.
-    const jalur = db.prepare(`SELECT COUNT(*) c FROM klien k WHERE k.id=? AND ${klienBelumAktifJalurSQL('k')}`).get(klienId);
-    return (jalur && jalur.c > 0) ? 'belum_aktif' : 'litmas_saja';
+    const ada = (predikat) => {
+      const r = db.prepare(`SELECT COUNT(*) c FROM klien k WHERE k.id=? AND ${predikat}`).get(klienId);
+      return !!(r && r.c > 0);
+    };
+    // Partisi urutannya milik modul satu sumber; server
+    // hanya membuktikan fakta boolean lewat predikat SQL.
+    // Bebas Murni dilipat ke Berakhir di dalam partisi itu.
+    return statusKalender.partisiKeaktifan({
+      aktif: ada(klienAktifSQL('k')),
+      pernahDibimbing: ada(klienPernahDibimbingSQL('k')),
+      bebasMurni: ada(bebasMurniSQL('k')),
+      jalurPembimbingan: ada(klienBelumAktifJalurSQL('k')),
+    });
   } catch (e) { return 'berakhir'; }
 }
 // v1.93 — arsip Berakhir murni turunan: predikat SQL yang sama
@@ -7715,7 +7720,7 @@ function klienKeaktifan(klienId) {
 function klienBerakhirSQL(k) {
   return `((${klienPernahDibimbingSQL(k)} AND NOT (${klienAktifSQL(k)})) OR ${bebasMurniSQL(k)})`;
 }
-function arsipBerakhirDariKeaktifan(keaktifan) { return keaktifan === 'berakhir' ? 1 : 0; }
+const arsipBerakhirDariKeaktifan = statusKalender.arsipBerakhirDariKeaktifan;
 // v1.58 — gerbang terdaftar pembimbingan aktif (aturan Fayhsa
 // 14 Des 2026): klien yang belum terdaftar layanan pembimbingan
 // BELUM BISA dilakukan pengawasan, pencabutan, Bimker, program
@@ -7972,12 +7977,17 @@ function sqlBarisPartisiKlien(where) {
 // agregat JS di bawah).
 function lengkapiPartisi(rows) {
   for (const r of rows) {
-    r.pembimbingan_berakhir = (r.pernah && !r.aktif) ? 1 : 0;
-    r.berakhir = (r.pembimbingan_berakhir || r.bebas_murni) ? 1 : 0;
-    r.belum_aktif = (r.belum_jalur && !r.pernah && !r.bebas_murni) ? 1 : 0;
-    r.litmas_saja = r.belum_jalur ? 0 : 1;
-    r.keaktifan = r.aktif ? 'aktif' : r.berakhir ? 'berakhir' : r.belum_aktif ? 'belum_aktif' : 'litmas_saja';
-    r.arsip_berakhir = r.berakhir ? 1 : 0; // v1.93 turunan, bukan kolom
+    r.keaktifan = statusKalender.partisiKeaktifan({
+      aktif: r.aktif, pernahDibimbing: r.pernah,
+      bebasMurni: r.bebas_murni, jalurPembimbingan: r.belum_jalur,
+    });
+    // Flag agregat diturunkan dari partisi modul yang sama,
+    // bukan rumus kedua yang bisa menyimpang diam-diam.
+    r.berakhir = r.keaktifan === 'berakhir' ? 1 : 0;
+    r.pembimbingan_berakhir = (r.berakhir && !r.bebas_murni) ? 1 : 0;
+    r.belum_aktif = r.keaktifan === 'belum_aktif' ? 1 : 0;
+    r.litmas_saja = r.keaktifan === 'litmas_saja' ? 1 : 0;
+    r.arsip_berakhir = statusKalender.arsipBerakhirDariKeaktifan(r.keaktifan); // v1.93 turunan, bukan kolom
   }
   return rows;
 }
@@ -8097,12 +8107,10 @@ function seedPerbaikanTahapAkhirV138() {
 // terdaftarPembimbingan: noreg dulu (tanpa query tambahan untuk 5.300
 // klien berkode pembimbingan); cabang B1 dicek hanya bila noreg gagal.
 function kodeNoregLama(k) {
-  const noreg = String((k && k.no_register_lama) || '').trim();
-  if (!noreg) return '';
-  return noreg.split('.')[0].trim().toUpperCase();
+  return statusKalender.kodeNoregLama(k && k.no_register_lama);
 }
 function terdaftarPembimbinganNoreg(k) {
-  return KODE_NOREG_PEMBIMBINGAN.includes(kodeNoregLama(k));
+  return statusKalender.terdaftarDariNoregLama(k && k.no_register_lama);
 }
 function terdaftarPembimbingan(k) {
   if (terdaftarPembimbinganNoreg(k)) return true;
@@ -8309,17 +8317,7 @@ function parseTglISO(s) {
 // Sabtu–Minggu. Tenggat yang sudah tersimpan TIDAK dihitung ulang
 // otomatis — fungsi ini hanya dipakai perhitungan baru/revisi eksplisit.
 function tambahHariKerja(tglISO, n) {
-  const d = dayjs(String(tglISO || '').slice(0, 10));
-  const jml = Number(n);
-  if (!d.isValid() || !Number.isFinite(jml)) return null;
-  if (jml <= 0) return d.format('YYYY-MM-DD');
-  let sisa = Math.floor(jml);
-  let cur = d;
-  while (sisa > 0) {
-    cur = cur.add(1, 'day');
-    if (adalahHariKerja(cur)) sisa--;
-  }
-  return cur.format('YYYY-MM-DD');
+  return KALENDER_KERJA.tambahHariKerja(tglISO, n);
 }
 // Sisa hari kerja dari hari ini (default) s.d. deadline, inklusif deadline bila
 // hari kerja; negatif bila deadline sudah lewat. Tenggat hari ini = 0.
@@ -8327,21 +8325,7 @@ function tambahHariKerja(tglISO, n) {
 // sapu pengingat deadline H-3/H-1/lewat yang memakai fungsi ini konsisten
 // dengan deadline baru. Tenggat lama yang tersimpan tidak diubah.
 function sisaHariKerja(deadlineISO, dariISO) {
-  const dl = dayjs(String(deadlineISO || '').slice(0, 10));
-  const dari = dayjs(String(dariISO || hariIniLocal() || '').slice(0, 10));
-  if (!dl.isValid() || !dari.isValid()) return null;
-  const a = dari.startOf('day');
-  const b = dl.startOf('day');
-  if (a.isSame(b)) return 0;
-  const maju = b.isAfter(a);
-  let hitung = 0;
-  let cur = a;
-  while (true) {
-    cur = cur.add(maju ? 1 : -1, 'day');
-    if (adalahHariKerja(cur)) hitung++;
-    if (cur.isSame(b)) break;
-  }
-  return maju ? hitung : -hitung;
+  return KALENDER_KERJA.sisaHariKerja(deadlineISO, dariISO || hariIniLocal());
 }
 // v1.70 — tanggal pengingat pengakhiran H-7 (keputusan Fayhsa
 // 16 Des 2026): H-7 kalender dari tgl_akhir; bila jatuh Sabtu/Minggu/
@@ -8353,13 +8337,7 @@ function sisaHariKerja(deadlineISO, dariISO) {
 // browser: tanggalPengingatH7 di public/app.js (daftar libur sama
 // lewat /hari-libur-skb.js). Tanggal tidak sah -> null.
 function tanggalPengingatH7(tglAkhirISO) {
-  const iso = String(tglAkhirISO || '').slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
-  let cur = dayjs(iso);
-  if (!cur.isValid() || cur.format('YYYY-MM-DD') !== iso) return null;
-  cur = cur.subtract(7, 'day');
-  while (!adalahHariKerja(cur)) cur = cur.subtract(1, 'day');
-  return cur.format('YYYY-MM-DD');
+  return KALENDER_KERJA.tanggalPengingatH7(tglAkhirISO);
 }
 const TAHAP_SET = ['PRA_AJUDIKASI', 'AJUDIKASI', 'PASCA_AJUDIKASI'];
 // Batas hari kerja per jenis Litmas Bapas Jakbar (SE PAS-1736.PK.07.01/2026:
@@ -14214,7 +14192,7 @@ app.get('/api/klien', requireAuth, (req, res) => {
       // bebas murni di atas tetap hanya dari jalur Litmas.
       if (!jalur && adaPendampingan(k)) jalur = true;
     } catch (e) { gagal = true; }
-    const keaktifan = gagal ? 'berakhir' : (kedAktif ? 'aktif' : ((pernah || bebas) ? 'berakhir' : (jalur ? 'belum_aktif' : 'litmas_saja')));
+    const keaktifan = gagal ? 'berakhir' : statusKalender.partisiKeaktifan({ aktif: !!kedAktif, pernahDibimbing: pernah, bebasMurni: bebas, jalurPembimbingan: jalur });
     return { ...k, keaktifan, keaktifan_label: keaktifanLabelV152(keaktifan), arsip_berakhir: arsipBerakhirDariKeaktifan(keaktifan), bebas_murni: bebas ? 1 : 0, kedudukan_aktif: kedAktif };
   });
   // v1.43 — tambahKeaktifan massal: hasil sama persis dengan
@@ -14301,7 +14279,7 @@ app.get('/api/klien', requireAuth, (req, res) => {
           const reg = regByKedudukan.get(idKan(cocok.id)) || null;
           kedAktif = { program: cocok.program, tahap_turunan: cocok.tahap_turunan, registrasi_id: reg ? reg.id : null, dasar_hukum_jenis: reg ? reg.dasar_hukum_jenis : null, dasar_hukum_nomor: reg ? reg.dasar_hukum_nomor : null, dasar_hukum_penerbit: reg ? reg.dasar_hukum_penerbit : null, dasar_hukum_tanggal: reg ? reg.dasar_hukum_tanggal : null };
         }
-        const keaktifan = kedAktif ? 'aktif' : ((pernah || bebas) ? 'berakhir' : (jalur ? 'belum_aktif' : 'litmas_saja'));
+        const keaktifan = statusKalender.partisiKeaktifan({ aktif: !!kedAktif, pernahDibimbing: pernah, bebasMurni: bebas, jalurPembimbingan: jalur });
         return { ...k, keaktifan, keaktifan_label: keaktifanLabelV152(keaktifan), arsip_berakhir: arsipBerakhirDariKeaktifan(keaktifan), bebas_murni: bebas ? 1 : 0, kedudukan_aktif: kedAktif };
       });
     } catch (e) {
@@ -15083,7 +15061,7 @@ app.get('/api/klien/cek-nama-lama', requireAuth, requireRegistrasi(), (req, res)
           .all(sid(k.id), sid(k.id));
       } catch (e) { /* abaikan */ }
       const pembimbingan = kedudukan.filter(x =>
-        ['PB', 'CB', 'CMB', 'DIVERSI'].includes(String(x.program || '').toUpperCase())
+        PROGRAM_PEMBIMBINGAN_SET.has(String(x.program || '').toUpperCase())
         && !String(x.jenis || '').startsWith('Litmas'));
       const terakhir = pembimbingan[0] || null;
       return {
@@ -15126,7 +15104,7 @@ app.get('/api/klien/cek-nama-lama', requireAuth, requireRegistrasi(), (req, res)
             kedudukanAktifBaru(terakhir, k.status, terdaftarPembimbingan(k), null) ? 1 : 0,
             terakhir.status === 'Aktif' && terakhir.tgl_akhir && terakhir.tgl_akhir < hariIniLocal()) || terakhir.status || null, // v2.19
           pk_nama: terakhir.pk_nama || null,
-        } : (k.tgl_mulai && ['PB', 'CB', 'CMB', 'DIVERSI'].includes(String(k.jenis_program || '').toUpperCase())
+        } : (k.tgl_mulai && PROGRAM_PEMBIMBINGAN_SET.has(String(k.jenis_program || '').toUpperCase())
           ? { program: k.jenis_program, jenis: null, tgl_mulai: k.tgl_mulai, tgl_akhir: k.tgl_akhir || null, status: k.status || null }
           : null),
       };
