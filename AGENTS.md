@@ -11,6 +11,10 @@ aturan hidupnya diringkas ke sini bila mengubah aturan.
 Istilah domain ringkas ada di `GLOSSARY.md`; keputusan besar
 yang sudah final beserta alasannya ada di `docs/adr/`
 (baca keduanya sebelum mengusulkan perubahan aturan).
+Disiplin per paket (spec/plan/closeout satu halaman,
+checklist bukti selesai, review dua tahap paket berisiko)
+ada di `docs/disiplin-paket/`; dokumen paket terisi
+disimpan di `docs/paket/` (ADR 0014).
 
 ## Apa ini
 
@@ -3350,6 +3354,17 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
 
 ## Pengujian & push
 
+- Disiplin paket Superpowers ringan (Fayhsa 27 Des 2026,
+  ADR 0014): satu berkas spec/plan/closeout per paket di
+  `docs/paket/` dari template `docs/disiplin-paket/`;
+  checklist bukti selesai sebelum bilang beres/live;
+  review dua tahap (kepatuhan spec, lalu kualitas &
+  keamanan) wajib untuk paket berisiko (hak akses, data/
+  migrasi, status turunan, angka, deadline/kalender,
+  nomor resmi, notifikasi keluar, AI data klien,
+  keamanan, push/deploy), paket ringan cukup spec ringkas
+  + review mandiri. Selesai lokal ≠ ter-push ≠ live ≠
+  terlihat di perangkat Fayhsa, selalu dibedakan.
 - Tanpa Playwright (dihentikan Fayhsa 16 Des 2026). Bukti =
   test otomatis `tools/test-vXXX.mjs` di salinan uji terpisah
   (bukan produksi) + cek cepat; cek perangkat Fayhsa yang

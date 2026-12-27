@@ -23,3 +23,4 @@ diam-diam.
 - [ADR 0011 — WhatsApp pengiriman tetap Fonnte; gateway sendiri cadangan](0011-whatsapp-fonnte-gateway-cadangan.md) — Berlaku (keputusan Fayhsa 25 Des 2026)
 - [ADR 0012 — Landing ELBAR publik tanpa nama Monalisa](0012-landing-publik-tanpa-monalisa.md) — Berlaku (live root elbar.my.id 24 Des 2026)
 - [ADR 0013 — Paket kecil, test otomatis + cek cepat, tanpa Playwright](0013-paket-kecil-test-tanpa-playwright.md) — Berlaku (Playwright dihentikan Fayhsa 16 Des 2026)
+- [ADR 0014 — Disiplin paket Superpowers ringan](0014-disiplin-paket-superpowers-ringan.md) — Berlaku (disetujui Fayhsa 27 Des 2026)
