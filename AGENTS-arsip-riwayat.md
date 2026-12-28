@@ -13165,7 +13165,7 @@ migrasi idempoten seed Data awal, aktif nilai sekarang,
 pencatat+waktu, sama tidak dobel, HP kanonis 62, hak PK
 penanggung jawab caseload + Bagian Registrasi scope
 kategori Aktif Bimbingan, Ubah Data ikut riwayat.
-Test v390 85/85 (termasuk review penutup: finalisasi campuran, perbaikan arah seksi lain, ganti klien dokumen dasar hukum, ikat finalisasi klien baru). Belum push.
+Test v390 86/86 (termasuk review penutup: finalisasi campuran, perbaikan arah seksi lain, ganti klien dokumen dasar hukum, ikat finalisasi klien baru). Belum push.
 
 ## Definisi v3.91 — pilihan penyedia WhatsApp + tab Admin API
 

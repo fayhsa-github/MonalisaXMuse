@@ -4770,3 +4770,25 @@ html[data-tema="gelap"] .mona-tabel-total{color:var(--ink)}
 .monlit-tabel thead th{background:#16305c;color:#f6e7b8}
 .monlit-tabel tbody tr:nth-child(even){background:var(--canvas-soft)}
 @media (max-width:640px){.monlit-tahap-label{width:132px}.monlit-tabel{min-width:720px}}
+
+/* v3.91 — tab submenu Admin API desktop tulisan terbaca jelas
+   (Fayhsa 28 Des 2026: tulisan tab tidak kelihatan). Warna teks
+   eksplisit dua tema, tab aktif navy teks putih, ikon kontras. */
+.admin-submenu-daftar{background:var(--surface);border-color:var(--line)}
+.admin-submenu-item{color:var(--ink);background:transparent}
+.admin-submenu-item .admin-submenu-label{color:var(--ink);font-size:15px;font-weight:750}
+.admin-submenu-item:hover{background:var(--pastel);color:var(--navy)}
+.admin-submenu-item:hover .admin-submenu-label{color:var(--navy)}
+.admin-submenu-item.active{background:var(--navy);border-color:var(--navy);box-shadow:inset 3px 0 0 var(--gold)}
+.admin-submenu-item.active .admin-submenu-label{color:#ffffff}
+.admin-submenu-ikon{background:var(--pastel);color:var(--navy)}
+.admin-submenu-item.active .admin-submenu-ikon{background:rgba(255,255,255,.16);color:var(--gold-cerah)}
+html[data-tema="gelap"] .admin-submenu-daftar{background:var(--surface);border-color:var(--line)}
+html[data-tema="gelap"] .admin-submenu-item{color:var(--ink)}
+html[data-tema="gelap"] .admin-submenu-item .admin-submenu-label{color:var(--ink)}
+html[data-tema="gelap"] .admin-submenu-item:hover{background:var(--pastel-2);color:var(--gold-cerah)}
+html[data-tema="gelap"] .admin-submenu-item:hover .admin-submenu-label{color:var(--gold-cerah)}
+html[data-tema="gelap"] .admin-submenu-item.active{background:var(--navy-soft);border-color:var(--gold)}
+html[data-tema="gelap"] .admin-submenu-item.active .admin-submenu-label{color:#ffffff}
+html[data-tema="gelap"] .admin-submenu-ikon{background:var(--pastel-2);color:var(--gold-cerah)}
+html[data-tema="gelap"] .admin-submenu-item.active .admin-submenu-ikon{background:rgba(255,255,255,.14);color:var(--gold-cerah)}
