@@ -150,7 +150,8 @@ beda-beda oleh orang atau agen berikutnya.
   satu sumber `kategoriScopeUser`: jalur tulis Ubah
   Data/registrasi + baca antrean/tugas hanya kategori
   seksinya termasuk peran tambahan; Admin TU + Operator
-  Registrasi fungsi semua kategori (v3.90).
+  Registrasi fungsi semua kategori (v3.90); lanjutan
+  alur/sidang/finalisasi/absensi/perbaikan/Mona (v3.92).
 - **Pekerjaan Terakhir** — pekerjaan klien sekarang
   (`klien.pekerjaan`); diperbarui tombol Perbarui di
   Profil, pekerjaan lama tersimpan riwayat berpencatat

@@ -3813,6 +3813,20 @@ function punyaPeran(user, ...roles) {
   if (roles.includes(user.peran)) return true;
   return peranTambahanUser(user.id).some(t => roles.includes(t.peran));
 }
+// v3.90 — kategori hanya dari peran tertentu (utama+tamabahan),
+// supaya seksi peran lain tidak membuka kewenangan peran ini.
+function kategoriPeran(user, ...roles) {
+  if (!user || user.peran === 'ADMIN_TU' || user.peran === 'KEPALA') return [];
+  const kat = [];
+  const dari = (seksi) => seksi === 'BKA' ? 'Anak'
+    : seksi === 'BKD' ? 'Dewasa' : '__TANPA_SEKSI__';
+  if (roles.includes(user.peran)) kat.push(dari(user.seksi));
+  for (const t of peranTambahanUser(user.id)) {
+    if (roles.includes(t.peran) && !kat.includes(dari(t.seksi)))
+      kat.push(dari(t.seksi));
+  }
+  return kat;
+}
 function bolehAkses(user, modul, aksi) {
   if (!HAK_AKSI_KOLOM[aksi]) return null;
   // v1.65 — lantai Tugas Saya khusus PK: baris matriks lama/salah
@@ -4219,6 +4233,29 @@ function pesertaFinalisasiBoleh(user, sk) {
   return true;
 }
 
+// v3.90 — tulis finalisasi: caseload PK ATAU pejabat finalisasi
+// kategori seksi (Kasubsi Registrasi tidak ikut menulis peserta
+// kategori seksinya hanya karena sidang campuran caseload-nya).
+function pesertaFinalisasiTulisBoleh(user, sk) {
+  if (punyaFungsi(user.id, 'OPERATOR_TPP')) return true;
+  if (user.peran === 'PK') {
+    const kPes = db.prepare('SELECT pk_id FROM klien WHERE id=?').get(sk.klien_id);
+    const lPes = sk.litmas_id
+      ? db.prepare('SELECT pk_id FROM litmas WHERE id=?').get(sk.litmas_id) : null;
+    const tugas = sk.litmas_id ? db.prepare(`SELECT 1 AS ada FROM tugas_pk
+      WHERE litmas_id IN (?, ?||'.0') AND pk_id IN (?, ?||'.0') LIMIT 1`)
+      .get(sid(sk.litmas_id), sid(sk.litmas_id), sid(user.id), sid(user.id)) : null;
+    if ((kPes && idKan(kPes.pk_id) === idKan(user.id))
+      || (lPes && idKan(lPes.pk_id) === idKan(user.id)) || tugas) return true;
+  }
+  if (!punyaPeran(user, 'KEPALA', 'KASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'))
+    return false;
+  const kat = kategoriPeran(user, 'KEPALA', 'KASI',
+    'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER');
+  if (!kat.length) return true;
+  const kPes = db.prepare('SELECT kategori FROM klien WHERE id=?').get(sk.klien_id);
+  return !!kPes && kat.includes(kPes.kategori);
+}
 // v1.31 — klien yang boleh diakses untuk Anev: cakupan getKlienFor
 // biasa (penulis via Litmas, caseload, pejabat se-seksi, Kepala/Admin
 // semua), DITAMBAH lintas caseload untuk pemeriksa pool yang
@@ -5305,11 +5342,14 @@ function barisAlurBertugasV189() {
 }
 // Cermin JS alurScopeWhere (arsip sudah disaring di query helper).
 function alurDalamScopeV189(user, r) {
-  if (user.peran === 'PK' && !punyaFungsi(user.id, 'OPERATOR_TPP')) {
+  if (punyaFungsi(user.id, 'OPERATOR_TPP')) return true;
+  if (user.peran === 'PK') {
     if (r.pk_id !== null && r.pk_id !== undefined && Number(r.pk_id) === Number(user.id)) return true;
-    return (r.pk_id === null || r.pk_id === undefined)
+    if ((r.pk_id === null || r.pk_id === undefined)
       && r.klien_pk_id !== null && r.klien_pk_id !== undefined
-      && String(r.klien_pk_id) === String(user.id);
+      && String(r.klien_pk_id) === String(user.id)) return true;
+    const katPkAlur = kategoriScopeUser(user);
+    return katPkAlur.length > 0 && katPkAlur.includes(r.kategori);
   }
   const katAlur = kategoriScopeUser(user);
   if (katAlur.length) return katAlur.includes(r.kategori);
@@ -5368,7 +5408,14 @@ function alurScopeWhere(user, alias = 'a') {
   // ditugaskan ke PK). Pemegang OPERATOR_TPP melihat semua alur —
   // mereka harus bisa melihat antrean sidang untuk dijadwalkan.
   const arsip = arsipAlurSQL(alias);
-  if (user.peran === 'PK' && !punyaFungsi(user.id, 'OPERATOR_TPP')) return { where: `((${alias}.pk_id = ? OR (${alias}.pk_id IS NULL AND EXISTS (SELECT 1 FROM klien k3 WHERE k3.id=${alias}.klien_id AND k3.pk_id = ?))) AND ${arsip})`, params: [String(user.id), String(user.id)] }; // v1.20.1: k3.pk_id TEXT di snapshot, string-kan (lihat klienScope)
+  if (punyaFungsi(user.id, 'OPERATOR_TPP')) return { where: arsip, params: [] };
+  if (user.peran === 'PK') {
+    const katPkWhere = kategoriScopeUser(user);
+    const katSql = katPkWhere.length
+      ? ` OR EXISTS (SELECT 1 FROM klien k4 WHERE k4.id=${alias}.klien_id AND k4.kategori IN (${katPkWhere.map(() => '?').join(',')}))` : '';
+    return { where: `((${alias}.pk_id = ? OR (${alias}.pk_id IS NULL AND EXISTS (SELECT 1 FROM klien k3 WHERE k3.id=${alias}.klien_id AND k3.pk_id = ?))${katSql}) AND ${arsip})`,
+      params: [String(user.id), String(user.id), ...katPkWhere] };
+  }
   const katAlurWhere = kategoriScopeUser(user);
   if (katAlurWhere.length) {
     return { where: `(EXISTS (SELECT 1 FROM klien k2 WHERE k2.id=${alias}.klien_id AND k2.kategori IN (${katAlurWhere.map(() => '?').join(',')})) AND ${arsip})`, params: katAlurWhere };
@@ -7487,7 +7534,13 @@ function finalisasiTerarsip(finalisasiId) {
 function klienAksesScope(user) {
   // v1.29 — klien yang PK-nya ditunjuk lewat Pendampingan ikut
   // cakupan akses PK itu (pola via Litmas).
-  if (user.peran === 'PK') return { where: `((k.pk_id = ? OR EXISTS (SELECT 1 FROM litmas l WHERE ${idMatchSQL('l.klien_id', 'k.id')} AND ${idMatchSQL('l.pk_id', '?')} AND l.arsip_pada IS NULL) OR EXISTS (SELECT 1 FROM pendampingan pd WHERE ${idMatchSQL('pd.klien_id', 'k.id')} AND ${idMatchSQL('pd.pk_id', '?')} AND pd.arsip_pada IS NULL)) AND k.arsip_pada IS NULL)`, params: [String(user.id), String(user.id), String(user.id), String(user.id), String(user.id)] };
+  if (user.peran === 'PK') {
+    const katAkses = kategoriScopeUser(user);
+    const katSqlAkses = katAkses.length
+      ? ` OR k.kategori IN (${katAkses.map(() => '?').join(',')})` : '';
+    return { where: `((k.pk_id = ? OR EXISTS (SELECT 1 FROM litmas l WHERE ${idMatchSQL('l.klien_id', 'k.id')} AND ${idMatchSQL('l.pk_id', '?')} AND l.arsip_pada IS NULL) OR EXISTS (SELECT 1 FROM pendampingan pd WHERE ${idMatchSQL('pd.klien_id', 'k.id')} AND ${idMatchSQL('pd.pk_id', '?')} AND pd.arsip_pada IS NULL)${katSqlAkses}) AND k.arsip_pada IS NULL)`,
+      params: [String(user.id), String(user.id), String(user.id), String(user.id), String(user.id), ...katAkses] };
+  }
   return klienScope(user);
 }
 // ---------- Helpers v1.22 — Dua Alur: Litmas vs Klien Aktif ----------
@@ -19543,10 +19596,12 @@ function menungguFinalisasiPesertaSQL(alias) {
 function scopeMenungguFinalisasiV219(user, pkFilter) {
   let where, params;
   if (user.peran === 'PK') {
-    where = `k.arsip_pada IS NULL AND EXISTS (SELECT 1 FROM tugas_pk t219
+    const katMenunggu = kategoriScopeUser(user);
+    where = `k.arsip_pada IS NULL AND (EXISTS (SELECT 1 FROM tugas_pk t219
       WHERE t219.litmas_id IN (CAST(sk.litmas_id AS TEXT), CAST(sk.litmas_id AS TEXT)||'.0')
-        AND CAST(t219.pk_id AS TEXT)=?)`;
-    params = [String(user.id)];
+        AND CAST(t219.pk_id AS TEXT)=?)${katMenunggu.length
+        ? ` OR k.kategori IN (${katMenunggu.map(() => '?').join(',')})` : ''})`;
+    params = [String(user.id), ...katMenunggu];
   } else {
     const s = klienScope(user);
     where = s.where; params = [...s.params];
@@ -19665,11 +19720,12 @@ function tanggapanPkUntukUser(user, sidangId) {
       WHERE CAST(t.sidang_id AS INTEGER)=CAST(? AS INTEGER)
       ORDER BY t.updated_at, t.id`).all(sid(sidangId));
   } catch (e) { return []; }
-  if (user.peran === 'PK' && !punyaFungsi(user.id, 'OPERATOR_TPP')) {
+  if (punyaFungsi(user.id, 'OPERATOR_TPP')) return rows;
+  // v3.90 — gabungan: tanggapan sendiri PK + PK peserta sekategori.
+  const katTg = kategoriScopeUser(user);
+  if (user.peran === 'PK' && !katTg.length) {
     return rows.filter(r => idKan(r.user_id) === idKan(user.id));
   }
-  // v3.90 — pejabat berseksi: hanya tanggapan PK peserta sekategori.
-  const katTg = kategoriScopeUser(user);
   if (katTg.length) {
     const pkSekategori = new Set();
     const tandaTg = katTg.map(() => '?').join(',');
@@ -19684,7 +19740,8 @@ function tanggapanPkUntukUser(user, sidangId) {
           WHERE litmas_id IN (?, ?||'.0')`).all(sid(r2.litmas_id), sid(r2.litmas_id)))
         pkSekategori.add(idKan(t.pk_id));
     }
-    return rows.filter(r => pkSekategori.has(idKan(r.user_id)));
+    return rows.filter(r => pkSekategori.has(idKan(r.user_id))
+      || idKan(r.user_id) === idKan(user.id));
   }
   return rows;
 }
@@ -19696,7 +19753,8 @@ function tanggapanPkUntukUser(user, sidangId) {
 // yang sudah menjawab. Scope sama tanggapanPkUntukUser: PK
 // non-Operator hanya barisnya sendiri.
 function rekapAbsensiPkSidang(user, sidangId) {
-  const katRekap = kategoriScopeUser(user);
+  const katRekap = punyaFungsi(user.id, 'OPERATOR_TPP')
+    ? [] : kategoriScopeUser(user);
   const peserta = db.prepare(`SELECT sk.litmas_id, k.pk_id AS klien_pk_id,
       l.pk_id AS litmas_pk_id, k.kategori AS klien_kategori
     FROM sidang_klien sk
@@ -19710,7 +19768,8 @@ function rekapAbsensiPkSidang(user, sidangId) {
     if (id && !pkIds.includes(id)) pkIds.push(id);
   };
   for (const it of peserta) {
-    if (katRekap.length && !katRekap.includes(it.klien_kategori)) continue;
+    if (katRekap.length && !katRekap.includes(it.klien_kategori)
+      && !(user.peran === 'PK' && pesertaSidangMilikPk(it, user.id))) continue;
     tambahPk(it.litmas_pk_id); tambahPk(it.klien_pk_id);
     if (it.litmas_id) {
       try {
@@ -19742,7 +19801,8 @@ function rekapAbsensiPkSidang(user, sidangId) {
       updated_at: t ? t.updated_at : null,
       status_absensi: t ? (t.kehadiran || 'Hadir') : 'Belum mengisi' };
   }).sort((a, b) => String(a.pk_nama).localeCompare(String(b.pk_nama), 'id'));
-  if (user.peran === 'PK' && !punyaFungsi(user.id, 'OPERATOR_TPP')) {
+  if (user.peran === 'PK' && !punyaFungsi(user.id, 'OPERATOR_TPP')
+      && !katRekap.length) {
     rows = rows.filter(r => idKan(r.user_id) === idKan(user.id));
   }
   return rows;
@@ -19857,9 +19917,12 @@ app.get('/api/sidang', requireAuth, (req, res) => {
           OR EXISTS (SELECT 1 FROM tugas_pk t2
             WHERE t2.litmas_id IN (CAST(CAST(sk2.litmas_id AS INTEGER) AS TEXT),
               CAST(CAST(sk2.litmas_id AS INTEGER) AS TEXT)||'.0')
-              AND t2.pk_id IN (?, ?||'.0'))))`;
+              AND t2.pk_id IN (?, ?||'.0'))
+          ${kategoriScopeUser(req.user).length
+            ? `OR k2.kategori IN (${kategoriScopeUser(req.user).map(() => '?').join(',')})` : ''}))`;
     params.push(sid(req.user.id), sid(req.user.id), sid(req.user.id),
-      sid(req.user.id), sid(req.user.id), sid(req.user.id));
+      sid(req.user.id), sid(req.user.id), sid(req.user.id),
+      ...kategoriScopeUser(req.user));
   }
   if (req.query.status) { where += ` AND ${statusSidangTurunanSQL('s')} = ?`; params.push(req.query.status); }
   if (req.query.q) { where += ' AND (s.no_sidang LIKE ? OR s.ketua LIKE ? OR s.tempat LIKE ?)'; params.push(`%${req.query.q}%`, `%${req.query.q}%`, `%${req.query.q}%`); }
@@ -20152,7 +20215,8 @@ app.get('/api/sidang/:id/rekap-absensi-pk', requireAuth, (req, res) => {
   const s = db.prepare('SELECT * FROM sidang_tpp WHERE id=?').get(req.params.id);
   if (!s) return res.status(404).send('Sidang tidak ditemukan');
   if (req.user.peran === 'PK' && !punyaFungsi(req.user.id, 'OPERATOR_TPP')
-      && !pkPesertaSidang(req.user.id, s.id)) {
+      && !pkPesertaSidang(req.user.id, s.id)
+      && !kategoriScopeUser(req.user).length) {
     return res.status(403).send('Tidak berhak atas rekap absensi sidang ini');
   }
   const rows = rekapAbsensiPkSidang(req.user, s.id);
@@ -20244,11 +20308,11 @@ app.put('/api/sidang/:id/finalisasi', requireAuth, (req, res) => {
   if (pilihan.tidakDikenal.length) return res.status(400).json({ error: 'Peserta pengiriman Srikandi yang dipilih bukan peserta sidang ini' });
   // v3.90 — pilihan eksplisit luar seksi/caseload ditolak; pilihan
   // bawaan (semua diputuskan) disaring ke peserta yang boleh.
-  if (pilihan.eksplisit && pilihan.peserta.some(sk => !pesertaFinalisasiBoleh(req.user, sk)))
+  if (pilihan.eksplisit && pilihan.peserta.some(sk => !pesertaFinalisasiTulisBoleh(req.user, sk)))
     return res.status(403).json({ error: 'Peserta pengiriman Srikandi ini bukan seksi / beban kasus Anda' });
   if (!pilihan.eksplisit)
-    pilihan.peserta = pilihan.peserta.filter(sk => pesertaFinalisasiBoleh(req.user, sk));
-  if (pilihan.eksplisit && !pilihan.peserta.length) return res.status(400).json({ error: 'Pilih minimal satu peserta sidang untuk pengiriman Srikandi surat ini' });
+    pilihan.peserta = pilihan.peserta.filter(sk => pesertaFinalisasiTulisBoleh(req.user, sk));
+  if (!pilihan.peserta.length) return res.status(400).json({ error: 'Pilih minimal satu peserta sidang yang boleh Anda kelola untuk pengiriman Srikandi surat ini' });
   if (statusBaru && statusBaru !== 'DRAFT_FINALISASI' && !pilihan.peserta.length) {
     return res.status(400).json({ error: 'Belum ada peserta sidang yang diputuskan untuk dicatat pengirimannya — catat keputusan peserta dulu' });
   }
@@ -20261,7 +20325,7 @@ app.put('/api/sidang/:id/finalisasi', requireAuth, (req, res) => {
   // (acuan lama); kebenaran per peserta di finalisasi_peserta.
   let f = db.prepare('SELECT * FROM finalisasi_laporan WHERE sidang_id=?').get(s.id);
   if (!f) {
-    const p0 = pilihan.peserta[0] || pesertaSidangRows(s.id)[0] || null;
+    const p0 = pilihan.peserta[0] || null;
     const info = db.prepare('INSERT INTO finalisasi_laporan (sidang_id,litmas_id,status) VALUES (?,?,?)').run(sid(s.id), sid(p0 ? p0.litmas_id : null), 'DRAFT_FINALISASI');
     f = db.prepare('SELECT * FROM finalisasi_laporan WHERE id=?').get(info.lastInsertRowid);
     if (p0) logAkt(p0.klien_id, req.user.id, 'Finalisasi laporan dimulai', `Sidang ${s.no_sidang || s.id} (${s.tanggal}) — finalisasi laporan dibuat`);
@@ -20381,12 +20445,12 @@ app.post('/api/sidang/:id/finalisasi/upload', requireAuth, (req, res, next) => {
     }
     const pilihanUploadAwal = pesertaFinalisasiTerpilih(s.id, bodyUploadAwal);
     if (pilihanUploadAwal.tidakDikenal.length) { fs.unlinkSync(req.file.path); return res.status(400).json({ error: 'Peserta pengiriman Srikandi yang dipilih bukan peserta sidang ini' }); }
-    if (pilihanUploadAwal.eksplisit && pilihanUploadAwal.peserta.some(sk => !pesertaFinalisasiBoleh(req.user, sk))) {
+    if (pilihanUploadAwal.eksplisit && pilihanUploadAwal.peserta.some(sk => !pesertaFinalisasiTulisBoleh(req.user, sk))) {
       fs.unlinkSync(req.file.path);
       return res.status(403).json({ error: 'Peserta pengiriman Srikandi ini bukan seksi / beban kasus Anda' });
     }
     if (!pilihanUploadAwal.eksplisit)
-      pilihanUploadAwal.peserta = pilihanUploadAwal.peserta.filter(sk => pesertaFinalisasiBoleh(req.user, sk));
+      pilihanUploadAwal.peserta = pilihanUploadAwal.peserta.filter(sk => pesertaFinalisasiTulisBoleh(req.user, sk));
     if (!pilihanUploadAwal.peserta.length) {
       fs.unlinkSync(req.file.path);
       return res.status(400).json({ error: 'Pilih minimal satu peserta sidang yang sudah diputuskan untuk pengiriman Srikandi surat ini' });
@@ -22844,7 +22908,10 @@ function perbaikanScopeWhere(user, alias = 'p') {
     // tautan nama/register harus sekategori DAN tidak ada tautan
     // sama ke klien seksi lain (nama sama lintas kategori tidak
     // membuka baris seksi lain).
-    return { where: `((COALESCE(json_extract(${a}.data_json,'$.kategori'),json_extract(${a}.data_json,'$.klien_kategori')) IS NOT NULL
+    return { where: `(NOT EXISTS (SELECT 1 FROM klien kt
+        WHERE CAST(kt.id AS INTEGER) = CAST(json_extract(${a}.data_json,'$.klien_id') AS INTEGER)
+          AND (kt.kategori IS NULL OR kt.kategori NOT IN (${tanda})))
+      AND ((COALESCE(json_extract(${a}.data_json,'$.kategori'),json_extract(${a}.data_json,'$.klien_kategori')) IS NOT NULL
         AND COALESCE(json_extract(${a}.data_json,'$.kategori'),json_extract(${a}.data_json,'$.klien_kategori')) IN (${tanda}))
       OR (COALESCE(json_extract(${a}.data_json,'$.kategori'),json_extract(${a}.data_json,'$.klien_kategori')) IS NULL
         AND EXISTS (SELECT 1 FROM klien k WHERE k.kategori IN (${tanda})
@@ -22852,8 +22919,8 @@ function perbaikanScopeWhere(user, alias = 'p') {
             OR (TRIM(COALESCE(${a}.no_register,''))<>'' AND (LOWER(TRIM(k.no_register_lama)) = LOWER(TRIM(${a}.no_register)) OR LOWER(TRIM(k.no_registrasi)) = LOWER(TRIM(${a}.no_register))))))
         AND NOT EXISTS (SELECT 1 FROM klien k2 WHERE (k2.kategori IS NULL OR k2.kategori NOT IN (${tanda}))
           AND ((TRIM(${a}.nama)<>'' AND LOWER(TRIM(k2.nama)) = LOWER(TRIM(${a}.nama)))
-            OR (TRIM(COALESCE(${a}.no_register,''))<>'' AND (LOWER(TRIM(k2.no_register_lama)) = LOWER(TRIM(${a}.no_register)) OR LOWER(TRIM(k2.no_registrasi)) = LOWER(TRIM(${a}.no_register))))))))`,
-      params: [...katPerb, ...katPerb, ...katPerb] };
+            OR (TRIM(COALESCE(${a}.no_register,''))<>'' AND (LOWER(TRIM(k2.no_register_lama)) = LOWER(TRIM(${a}.no_register)) OR LOWER(TRIM(k2.no_registrasi)) = LOWER(TRIM(${a}.no_register)))))))))`,
+      params: [...katPerb, ...katPerb, ...katPerb, ...katPerb] };
   }
   const a = alias;
   const where = `(
@@ -22863,11 +22930,15 @@ function perbaikanScopeWhere(user, alias = 'p') {
   )`;
   // Gabungan peran tambahan Kasubsi: baris kategori seksinya
   // ikut terlihat selain caseload sendiri.
-  const katPkTam = kategoriScopeUser(user);
+  const katPkTam = kategoriScopeUser(user)
+    .filter(k => k === 'Anak' || k === 'Dewasa');
   if (katPkTam.length) {
-    const tandaPk = katPkTam.map(() => '?').join(',');
-    return { where: `(${where} OR COALESCE(json_extract(${a}.data_json,'$.kategori'),json_extract(${a}.data_json,'$.klien_kategori')) IN (${tandaPk}))`,
-      params: [user.nama, String(user.id), String(user.id), ...katPkTam] };
+    const pejabat = perbaikanScopeWhere(
+      { ...user, peran: 'KASI',
+        seksi: katPkTam[0] === 'Anak' ? 'BKA' : 'BKD' }, alias);
+    return { where: `(${where} OR ${pejabat.where})`,
+      params: [user.nama, String(user.id), String(user.id),
+        ...pejabat.params] };
   }
   return { where, params: [user.nama, String(user.id), String(user.id)] };
 }
@@ -23646,9 +23717,13 @@ app.get('/api/perbaikan/:id', requireAuth, requireMatrix('perbaikan', 'lihat', .
 // v3.90 — target tulis perbaikan tidak boleh lintas kategori:
 // kategori hasil edit, klien/kedudukan/Litmas tujuan (id maupun
 // nomor/nama cocok) harus sekategori petugas berseksi.
-function perbaikanTargetGalat(user, row, d, body) {
-  const kat = kategoriScopeUser(user);
+function perbaikanTargetGalat(user, row, d, body, katKhusus) {
+  const kat = katKhusus !== undefined ? katKhusus : kategoriScopeUser(user);
   if (!kat.length) return null;
+  if (kat.includes('__TANPA_SEKSI__')
+      && !kat.some(k => k === 'Anak' || k === 'Dewasa')) {
+    return 'Seksi peran Anda tidak sah — hubungi Admin TU';
+  }
   // Gabungan: baris caseload PK sendiri boleh lintas kategori.
   if (user.peran === 'PK') {
     const namaBaris = String(d.klien_nama || d.nama || row.nama || '').trim();
@@ -23658,7 +23733,12 @@ function perbaikanTargetGalat(user, row, d, body) {
         OR (? <> '' AND (LOWER(TRIM(COALESCE(no_register_lama,''))) = LOWER(TRIM(?))
           OR LOWER(TRIM(COALESCE(no_registrasi,''))) = LOWER(TRIM(?))))) LIMIT 1`)
       .get(String(user.id), namaBaris, namaBaris, regBaris, regBaris, regBaris);
-    if (milik) return null;
+    if (milik) {
+      const targetId = d.klien_id || (body && body.klien_id);
+      if (!targetId) return null;
+      const kTarget = db.prepare('SELECT pk_id FROM klien WHERE id=?').get(targetId);
+      if (kTarget && String(kTarget.pk_id) === String(user.id)) return null;
+    }
   }
   const luar = 'Baris perbaikan ini mengarah ke data klien seksi lain — di luar cakupan Anda';
   for (const kunci of ['kategori', 'klien_kategori']) {
@@ -23755,7 +23835,9 @@ app.post('/api/perbaikan/:id/selesaikan', requireAuth, requireMatrix('perbaikan'
   if (arsipBerakhirPerbaikanV198(row)) return res.status(409).json({ error: PESAN_ARSIP_PERBAIKAN_V198 }); // v1.98
   const d = JSON.parse(row.data_json || '{}');
   const body = req.body || {};
-  { const galatTarget = perbaikanTargetGalat(req.user, row, d, body);
+  { const galatTarget = perbaikanTargetGalat(req.user, row, d, body,
+      req.user.peran === 'ADMIN_TU' ? []
+        : kategoriPeran(req.user, 'KASUBSI_REGISTRASI'));
     if (galatTarget) return res.status(403).json({ error: galatTarget }); }
   try {
     const hasil = jalankanTransaksi(() => {
@@ -23768,10 +23850,14 @@ app.post('/api/perbaikan/:id/selesaikan', requireAuth, requireMatrix('perbaikan'
       // v3.90 — hasil akhir terapkan (pencocokan nama/tanggal/
       // nomor ternormalisasi/kategori kosong) divalidasi scope
       // di dalam transaksi: lintas kategori = rollback penuh.
-      const katHasil = kategoriScopeUser(req.user);
+      const katHasil = req.user.peran === 'ADMIN_TU' ? []
+        : kategoriPeran(req.user, 'KASUBSI_REGISTRASI');
       if (katHasil.length && h && h.klien_id) {
-        const kHasil = db.prepare('SELECT kategori FROM klien WHERE id=?').get(h.klien_id);
-        if (!kHasil || !katHasil.includes(kHasil.kategori)) {
+        const kHasil = db.prepare('SELECT kategori, pk_id FROM klien WHERE id=?').get(h.klien_id);
+        const caseloadHasil = req.user.peran === 'PK' && kHasil
+          && String(kHasil.pk_id) === String(req.user.id);
+        if (!caseloadHasil
+            && (!kHasil || !katHasil.includes(kHasil.kategori))) {
           throw { status: 403, error: 'Baris perbaikan ini mengarah ke data klien seksi lain — di luar cakupan Anda' };
         }
       }
@@ -24342,8 +24428,9 @@ app.get('/api/registrasi', requireAuth, (req, res) => {
   // terlihat (belum terikat klien).
   // v1.10 — PK pemegang fungsi Operator Registrasi melihat antrean penuh
   // seperti staff (bukan hanya caseload-nya).
-  if (req.user.peran === 'PK' && !punyaFungsi(req.user.id, 'OPERATOR_REGISTRASI')) {
-    where += ' AND k.pk_id = ?'; params.push(String(req.user.id)); // v1.20.1: k.pk_id TEXT di snapshot
+  if (req.user.peran === 'PK' && !punyaFungsi(req.user.id, 'OPERATOR_REGISTRASI')
+      && !punyaPeran(req.user, 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER')) {
+    where += ' AND k.pk_id = ?'; params.push(String(req.user.id));
   } else {
     // v3.90 — baca antrean ikut scope kategori satu sumber
     // (kategoriScopeUser): Kasi/Kasubsi + peran tambahan Kasubsi
@@ -24352,8 +24439,8 @@ app.get('/api/registrasi', requireAuth, (req, res) => {
     // Kasubsi melihat semua kategori.
     const katScope = kategoriScopeUser(req.user);
     if (katScope.length) {
-      where += ` AND (r.klien_id IS NULL OR k.kategori IN (${katScope.map(() => '?').join(',')}))`;
-      params.push(...katScope);
+      where += ` AND (r.klien_id IS NULL OR k.kategori IN (${katScope.map(() => '?').join(',')}) OR k.pk_id = ?)`;
+      params.push(...katScope, String(req.user.id));
     }
   }
   // v1.52 — filter tahap memakai tahap turunan (disaring sesudah
@@ -31888,7 +31975,7 @@ app.get('/api/tugas', requireAuth, (req, res) => {
   // PK: HANYA tugas dengan pk_id = dia (?pk_id dari PK diabaikan) —
   // kecuali PK pemegang fungsi Operator Registrasi/Bimkemas (v1.10),
   // yang melihat semua tugas seperti staff.
-  if (req.user.peran === 'PK' && !punyaFungsi(req.user.id, 'OPERATOR_REGISTRASI') && !punyaFungsi(req.user.id, 'OPERATOR_BIMKEMAS')) {
+  if (req.user.peran === 'PK' && !punyaFungsi(req.user.id, 'OPERATOR_REGISTRASI') && !punyaFungsi(req.user.id, 'OPERATOR_BIMKEMAS') && !punyaPeran(req.user, 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER')) {
     where += ' AND t.pk_id = ?'; params.push(req.user.id);
   } else {
     // v3.90 — baca tugas ikut scope kategori satu sumber:
@@ -32090,7 +32177,8 @@ app.get('/api/tugas/:id', requireAuth, (req, res) => {
   }
   if (req.user.peran === 'PK' && t.pk_id !== req.user.id
       && !punyaFungsi(req.user.id, 'OPERATOR_REGISTRASI')
-      && !punyaFungsi(req.user.id, 'OPERATOR_BIMKEMAS')) {
+      && !punyaFungsi(req.user.id, 'OPERATOR_BIMKEMAS')
+      && !punyaPeran(req.user, 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER')) {
     return res.status(403).json({ error: 'Tugas ini bukan milik Anda' });
   }
   // v3.90 — detail tugas ikut scope kategori daftar tugas.
@@ -32405,12 +32493,13 @@ function alurUntukUser(user, alurId) {
   // bisa untuk audit/pulihkan.
   if (user.peran !== 'ADMIN_TU' && alurTerarsip(a)) return null;
   if (user.peran === 'PK' && a.pk_id !== user.id && !punyaFungsi(user.id, 'OPERATOR_TPP')) {
-    // Alur belum ditugaskan ke PK manapun tapi kliennya sudah caseload
-    // PK ini (usulan kedua klien lama) → tetap boleh dilihat.
-    const k = a.klien_id ? db.prepare('SELECT pk_id FROM klien WHERE id=?').get(a.klien_id) : null;
-    if (!k || String(k.pk_id) !== String(user.id)) return 'forbidden'; // v1.20.1: k.pk_id TEXT di snapshot
+    const k = a.klien_id ? db.prepare('SELECT pk_id, kategori FROM klien WHERE id=?').get(a.klien_id) : null;
+    const katAlurPk = kategoriScopeUser(user);
+    if (!k || (String(k.pk_id) !== String(user.id)
+        && !katAlurPk.includes(k.kategori))) return 'forbidden';
   }
-  const katAlurDetail = kategoriScopeUser(user);
+  const katAlurDetail = punyaFungsi(user.id, 'OPERATOR_TPP')
+    ? [] : kategoriScopeUser(user);
   const alurMilikPk = user.peran === 'PK' && (a.pk_id === user.id
     || (a.klien_id && (() => {
       const k = db.prepare('SELECT pk_id FROM klien WHERE id=?').get(a.klien_id);
@@ -32850,9 +32939,17 @@ function layananTerpantauMonitoring(user) {
       FROM pengawasan p JOIN klien k ON k.id = CAST(p.klien_id AS INTEGER)
       LEFT JOIN users u ON u.id = CAST(p.pk_id AS INTEGER)
       WHERE p.kedudukan_id IS NULL AND k.arsip_pada IS NULL
-      ${user.peran === 'PK' ? 'AND (p.pk_id IN (?, ?) OR k.pk_id = ?)' : ''}
+      ${user.peran === 'PK' ? 'AND (p.pk_id IN (?, ?) OR k.pk_id = ?'
+        + (kategoriScopeUser(user).length
+          ? ` OR k.kategori IN (${kategoriScopeUser(user).map(() => '?').join(',')})` : '')
+        + ')'
+        : (kategoriScopeUser(user).length
+          ? `AND k.kategori IN (${kategoriScopeUser(user).map(() => '?').join(',')})` : '')}
       ORDER BY p.id DESC LIMIT 500`).all(
-      ...(user.peran === 'PK' ? [sid(user.id), sid(user.id) + '.0', String(user.id)] : []));
+      ...(user.peran === 'PK'
+        ? [sid(user.id), sid(user.id) + '.0', String(user.id),
+          ...kategoriScopeUser(user)]
+        : kategoriScopeUser(user)));
     for (const p of pengMandiri) {
       const langkah = ['langkah_persiapan', 'langkah_lapangan', 'langkah_pencatatan',
         'langkah_pelaporan', 'langkah_monitoring'].filter(c => p[c] === 'Selesai').length;

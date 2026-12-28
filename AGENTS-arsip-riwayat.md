@@ -13165,7 +13165,7 @@ migrasi idempoten seed Data awal, aktif nilai sekarang,
 pencatat+waktu, sama tidak dobel, HP kanonis 62, hak PK
 penanggung jawab caseload + Bagian Registrasi scope
 kategori Aktif Bimbingan, Ubah Data ikut riwayat.
-Test v390 86/86 (termasuk review penutup: finalisasi campuran, perbaikan arah seksi lain, ganti klien dokumen dasar hukum, ikat finalisasi klien baru). Belum push.
+Test v390 88/88 (termasuk review penutup: finalisasi campuran, perbaikan arah seksi lain, ganti klien dokumen dasar hukum, ikat finalisasi klien baru). Belum push.
 
 ## Definisi v3.91 — pilihan penyedia WhatsApp + tab Admin API
 
@@ -13177,3 +13177,11 @@ aktif navy teks putih. Kunci gateway server-side tersamar,
 gagal jujur tanpa fallback diam-diam. Dokumen
 docs/paket/v3.91-penyedia-whatsapp-gateway.md, test
 tools/test-v391.mjs. Belum push (di atas v3.90).
+
+## Definisi v3.92 — scope kategori lanjutan
+
+Perbaikan review penutup sesudah v3.90+v3.91 live,
+dijadikan paket atas kata Fayhsa 28 Des 2026 22:01 WIB:
+scope kategori gabungan hak PK ber-peran tambahan,
+sidang/finalisasi/absensi/Data Perlu Perbaikan/Mona,
+fail-closed seksi tidak sah, Operator TPP semua alur.
