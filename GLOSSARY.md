@@ -316,3 +316,6 @@ beda-beda oleh orang atau agen berikutnya.
 - **Cadangan otomatis ke Gateway lokal** — saklar Admin TU: pilihan Fonnte terputus/gagal koneksi sebelum terkirim, kiriman pindah sekali ke Gateway Sendiri dan tercatat cadangan; Fonnte pulih kembali Fonnte (v3.91).
 
 - **Daftar pasal (jo.)** — daftar pasal satu episode Assign Layanan (v3.94): bisa lebih dari satu pasal beda UU/tindak pidana (mis. Narkotika jo. TPPU), urutan tampil jo.; **pasal utama** = pasal pertama, kategori turunan + teks pasal lama mengikutinya, pasal lain tampil dengan UU/kategorinya sendiri.
+
+- **Data Anak Belum Lengkap** — penanda turunan (v3.95) untuk klien Anak yang field wajib-lengkapnya (nama, tanggal lahir, jenis kelamin, alamat, kelurahan/kecamatan, pasal/dugaan; penjamin aktif: nama, hubungan, no HP, alamat) belum terisi dari pemohon kepolisian; registrasi/assign/penunjukan PK/pekerjaan PK tetap jalan, kelengkapannya pekerjaan **Bagian Registrasi** dari pemohon lewat Ubah Data, anev Layak + pendaftaran Sidang TPP menunggu lengkap; hilang otomatis saat lengkap, tanpa status manual.
+- **Daftar Kelengkapan Registrasi Anak** — panel Data Anak Belum Lengkap di menu Registrasi (v3.95): anak berjalan yang datanya belum lengkap + daftar kurangnya + pemohon sumber data, hanya seksi Anak/Kepala/Admin TU/Operator Registrasi.

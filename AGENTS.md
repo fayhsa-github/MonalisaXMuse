@@ -283,6 +283,32 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   Pendampingan, migrasi idempoten), data lama satu pasal
   terbaca utuh. Clue surat rantai jo. beda UU mengisi
   daftar tanpa menimpa isian petugas.
+- Registrasi anak data belum lengkap (v3.95, Fayhsa
+  29 Des 2026 00:53 WIB): anak dari kepolisian bisa
+  diregistrasi data minimal — nama anak + kategori Anak
+  + surat usulan wajib lampiran (gerbang v3.86 utuh) +
+  pemohon + pasal/dugaan (ditegakkan server khusus Anak
+  pada Assign; pasal klien lama sah). Field lain belum
+  ada tidak menghalangi simpan/assign/penunjukan PK/
+  pekerjaan PK; penanda "Data Belum Lengkap — dilengkapi
+  Bagian Registrasi dari pemohon (kepolisian)" turunan
+  murni dari kekosongan 10 field wajib-lengkap (klien:
+  nama, tgl lahir, jenis kelamin, alamat, kelurahan/
+  kecamatan, pasal/dugaan; penjamin aktif: nama,
+  hubungan, no HP, alamat; satu sumber
+  lib/data-anak-belum-lengkap-v395.js, tanpa kolom status
+  manual), hilang otomatis saat lengkap. Jenis kelamin
+  anak belum diketahui kosong jujur; penjamin anak boleh
+  dilewati beralasan program apa pun / disimpan nama
+  saja. Kekurangan = daftar kelengkapan Bagian
+  Registrasi (panel menu Registrasi, scope seksi Anak/
+  Kepala/Admin TU/Operator Registrasi, seksi Dewasa +
+  PK biasa 403) + badge Monitoring penanggung jawab
+  register bukan PK. Gerbang belakang server: anev
+  LAYAK + pendaftaran Sidang TPP (web+mobile) ditolak
+  menyebut kurangnya + arahan Ubah Data; PERLU_PERBAIKAN
+  tetap boleh; Dewasa tidak berubah sama sekali.
+  Melengkapi lewat Ubah Data v3.90 existing.
 - Field perkara/program hanya di Assign Layanan, sekali, tidak
   dobel di Data Klien. Penjamin identitas saja, boleh beda tiap
   perkara, riwayat disimpan (lama Tidak Aktif, tidak ditimpa);

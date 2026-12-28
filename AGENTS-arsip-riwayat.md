@@ -13230,3 +13230,31 @@ pendukung melengkapi daftar utama. Anti-dobel +
 gerbang lampiran v3.93 utuh. Lib murni
 lib/pasal-majemuk-v394.js. Test v3.94 35/35, dokumen
 docs/paket/v3.94-pasal-majemuk.md. Belum push.
+
+## v3.95 — registrasi anak data belum lengkap
+
+Fayhsa 29 Des 2026 00:53 WIB: usulan anak kepolisian
+data klien/penjamin belum lengkap menghambat registrasi,
+register minta data ke PK padahal harusnya ke kepolisian
+pemohon. Anak simpan data minimal (nama + kategori +
+surat usulan wajib lampiran gerbang v3.86 utuh + pemohon
++ pasal/dugaan ditegakkan server khusus Anak), field
+lain tidak menghalangi simpan/assign/penunjukan PK/
+pekerjaan PK, penanda "Data Belum Lengkap — dilengkapi
+Bagian Registrasi dari pemohon (kepolisian)" turunan
+murni 10 field wajib-lengkap (klien nama/tgl lahir/
+jenis kelamin/alamat/kelurahan-kecamatan/pasal-dugaan,
+penjamin aktif nama/hubungan/no HP/alamat; lib
+lib/data-anak-belum-lengkap-v395.js, tanpa kolom status
+manual), jenis kelamin anak belum diketahui kosong
+jujur, penjamin anak boleh dilewati/nama saja. Daftar
+kelengkapan panel menu Registrasi scope seksi Anak/
+Kepala/Admin TU/Operator Registrasi (Dewasa + PK biasa
+403) + badge Monitoring penanggung jawab Bagian
+Registrasi bukan PK. Gerbang belakang server anev
+LAYAK + daftar Sidang TPP web/mobile ditolak menyebut
+kurangnya + arahan Ubah Data, PERLU_PERBAIKAN tetap
+boleh, Dewasa tidak berubah. Melengkapi Ubah Data v3.90
+existing. Test v3.95 52/52, dokumen
+docs/paket/v3.95-registrasi-anak-belum-lengkap.md.
+Belum push.

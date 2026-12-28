@@ -88,6 +88,11 @@ const bacaSuratUsulanV303 = require('./lib/baca-surat-usulan-v303');
 // v3.94 — satu Assign Layanan bisa lebih dari satu pasal
 // (jo., beda UU/tindak pidana, mis. Narkotika + TPPU).
 const pasalMajemukV394 = require('./lib/pasal-majemuk-v394');
+// v3.95 — registrasi anak data belum lengkap: status
+// turunan dari kekosongan field wajib-lengkap (lib murni
+// satu sumber definisi), gerbang belakang anev Layak +
+// daftar Sidang TPP, daftar kelengkapan Bagian Registrasi.
+const dataAnakV395 = require('./lib/data-anak-belum-lengkap-v395');
 // v3.10 — AI lokal "Sempurnakan dengan AI" khusus PK: model
 // bahasa jalan lokal di PC (127.0.0.1 saja), teks draft PK
 // tidak pernah ke layanan luar; prompt terkunci di lib,
@@ -11321,6 +11326,16 @@ app.post('/api/mobile/v1/sidang-tpp/:jadwal_id/daftar',
     if (!antrean.ok) {
       return res.status(400).json({ error: antrean.alasan });
     }
+    // v3.95 — gerbang belakang anak belum lengkap yang
+    // sama persis jalur web (satu definisi server).
+    const gerbangAnakMobile =
+      gerbangDataAnakBelumLengkapV395(lit.klien_id);
+    if (gerbangAnakMobile) {
+      return res.status(400).json({
+        error: dataAnakV395.pesanGerbangDataAnakV395(
+          'Pendaftaran Sidang TPP', gerbangAnakMobile),
+        data_belum_lengkap: gerbangAnakMobile });
+    }
     const form = formPesertaSidangV177({
       deskripsi_usulan: b.deskripsi, rekomendasi: b.rekomendasi,
       kelengkapan: b.kelengkapan, risiko: b.risiko }, lit);
@@ -15162,7 +15177,8 @@ app.post('/api/klien', requireAuth, requireRegistrasi('klien', 'buat'), (req, re
   try {
     const b = req.body || {};
     const hasil = buatKlienInternal(b, req.user, { registrasiId: b.registrasi_id || null });
-    res.json(hasil);
+    res.json({ ...hasil,
+      data_belum_lengkap: statusDataAnakUntukKlienIdV395(hasil.id) });
   } catch (e) {
     if (e && e.status) return res.status(e.status).json({ error: e.error, ...(e.duplikat_klien ? { duplikat_klien: e.duplikat_klien } : {}), ...(e.wajib_kurang ? { wajib_kurang: e.wajib_kurang } : {}) });
     console.error('POST /api/klien gagal:', e);
@@ -15279,7 +15295,8 @@ app.put('/api/klien/:id', requireAuth, requireRegistrasi('klien', 'ubah'), (req,
   });
   logAkt(k.id, req.user.id, 'Data klien diperbarui', 'Field diubah: ' + diubah.join(', ') + ' (Ubah Data Registrasi, nomor registrasi tetap)');
   const segar = db.prepare('SELECT id, no_registrasi, no_register_lama FROM klien WHERE id=?').get(k.id);
-  res.json({ ok: true, id: segar.id, diubah, no_registrasi: segar.no_registrasi, no_register_lama: segar.no_register_lama });
+  res.json({ ok: true, id: segar.id, diubah, no_registrasi: segar.no_registrasi, no_register_lama: segar.no_register_lama,
+    data_belum_lengkap: statusDataAnakUntukKlienIdV395(segar.id) });
 });
 // v1.57 — Ubah Data Perkara klien yang sudah terdaftar (modal di
 // Profil Klien 360): hanya field perkara yang dipakai Bapas
@@ -15577,6 +15594,10 @@ function klienDetail(k, user) {
   // Riwayat klasifikasi tetap terbaca di menu Fase/Profil 360.
   return {
     ...k,
+    // v3.95 — Data Anak Belum Lengkap turunan (penjamin
+    // aktif yang sama dengan tampilan Profil); Dewasa
+    // berlaku=false, tidak ada penanda.
+    data_belum_lengkap: dataAnakV395.statusDataAnakV395(k, pjAktifDetail),
     // v1.59 — foto terbaru + riwayat nomor HP + hak aksi pemakai ini
     // (gerbang server tetap penentu; bendera hanya untuk tombol UI).
     foto: fotoKlien,
@@ -19486,6 +19507,19 @@ app.post('/api/litmas/:id/anev', requireAuth, requirePemeriksaAnev, (req, res) =
   if (!['LAYAK_SIDANG', 'PERLU_PERBAIKAN'].includes(hasil)) return res.status(400).json({ error: 'hasil harus LAYAK_SIDANG atau PERLU_PERBAIKAN' });
   const catatan = String((req.body || {}).catatan || '').trim();
   if (hasil === 'PERLU_PERBAIKAN' && !catatan) return tolakWajib(res, [{ field: 'catatan', label: 'Catatan perbaikan', pesan: 'Catatan perbaikan wajib diisi bila hasil Perlu Perbaikan.' }]);
+  // v3.95 — gerbang belakang anak belum lengkap: Layak
+  // ditolak menyebut kurangnya; Perlu Perbaikan tetap
+  // boleh (revisi draft PK tidak dihambat data register).
+  // Dewasa tidak kena gerbang ini sama sekali.
+  if (hasil === 'LAYAK_SIDANG') {
+    const gerbangAnak = gerbangDataAnakBelumLengkapV395(l.klien_id);
+    if (gerbangAnak) {
+      return res.status(400).json({
+        error: dataAnakV395.pesanGerbangDataAnakV395(
+          'Anev Layak', gerbangAnak),
+        data_belum_lengkap: gerbangAnak });
+    }
+  }
   let info;
   try {
     info = db.prepare('INSERT INTO anev_litmas (litmas_id,pemeriksa_id,hasil,catatan,tgl_periksa,versi_diperiksa) VALUES (?,?,?,?,?,?)')
@@ -20779,6 +20813,16 @@ app.post('/api/sidang/:id/klien', requireAuth, (req, res) => {
   }
   const antrean = dalamAntreanSidang(l);
   if (!antrean.ok) return res.status(400).json({ error: antrean.alasan });
+  // v3.95 — gerbang belakang yang sama di pendaftaran
+  // peserta Sidang TPP (mis. Layak sebelum v3.95): anak
+  // belum lengkap ditolak menyebut kurangnya.
+  const gerbangAnakSidang = gerbangDataAnakBelumLengkapV395(l.klien_id);
+  if (gerbangAnakSidang) {
+    return res.status(400).json({
+      error: dataAnakV395.pesanGerbangDataAnakV395(
+        'Pendaftaran Sidang TPP', gerbangAnakSidang),
+      data_belum_lengkap: gerbangAnakSidang });
+  }
   // v1.77: jenis usulan + asal permohonan dari registrasi (kiriman
   // form diabaikan); rekomendasi/deskripsi/kelengkapan dari PK.
   const form = formPesertaSidangV177(b, l);
@@ -24614,6 +24658,9 @@ app.get('/api/registrasi', requireAuth, (req, res) => {
   // penjamin / jenis layanan), definisi sama dengan kartu UI.
   semua = semua.map(r => ({ ...r,
     penjamin_status: r.penjamin_nama ? 'ADA' : (r.penjamin_dilewati ? 'DILEWATI' : 'BELUM'),
+    // v3.95 — penanda turunan per baris Anak (Dewasa null).
+    data_belum_lengkap: r.klien_kategori === 'Anak' && r.klien_id
+      ? statusDataAnakUntukKlienIdV395(r.klien_id) : null,
     layanan_jenis: r.layanan_jenis || 'Belum assign' }));
   if (req.query.kategori) {
     semua = semua.filter(r => req.query.kategori === 'TANPA'
@@ -24628,6 +24675,121 @@ app.get('/api/registrasi', requireAuth, (req, res) => {
     rows = semua.slice(offset, offset + limit);
   }
   res.json(pagedResult(req, rows, total));
+});
+// v3.95 — Data Anak Belum Lengkap (Fayhsa 29 Des 2026):
+// satu sumber status turunan untuk gerbang anev Layak,
+// daftar Sidang TPP, daftar kelengkapan Registrasi,
+// Monitoring, dan detail klien. Tanpa kolom status
+// manual: lengkap = field wajib-lengkap lib terisi,
+// penanda hilang otomatis. Dewasa tidak pernah kena.
+function statusDataAnakUntukKlienV395(klien) {
+  if (!klien || klien.kategori !== 'Anak') {
+    return dataAnakV395.statusDataAnakV395(klien, null);
+  }
+  return dataAnakV395.statusDataAnakV395(
+    klien, penjaminAktifKlien(klien.id));
+}
+function statusDataAnakUntukKlienIdV395(klienId) {
+  if (klienId === null || klienId === undefined || klienId === '') {
+    return dataAnakV395.statusDataAnakV395(null, null);
+  }
+  const k = db.prepare('SELECT * FROM klien WHERE id=?').get(klienId);
+  return statusDataAnakUntukKlienV395(k);
+}
+// Gerbang belakang server-side: mengembalikan status bila
+// anak belum lengkap (pemanggil menolak dengan pesan lib),
+// null bila boleh lanjut (termasuk semua Dewasa).
+function gerbangDataAnakBelumLengkapV395(klienId) {
+  const status = statusDataAnakUntukKlienIdV395(klienId);
+  return status.belum_lengkap ? status : null;
+}
+// Scope daftar kelengkapan: hanya seksi Anak, Kepala,
+// Admin TU, dan Operator Registrasi fungsi (Bagian
+// Registrasi tanpa seksi Kasubsi). Seksi Dewasa dan PK
+// biasa tidak melihat daftar ini — penanggung jawab
+// kelengkapan adalah Bagian Registrasi, bukan PK.
+function bolehDaftarAnakBelumLengkapV395(user) {
+  if (!user) return false;
+  if (user.peran === 'KEPALA' || user.peran === 'ADMIN_TU') return true;
+  const kat = kategoriScopeUser(user);
+  if (kat.includes('Anak')) return true;
+  return !kat.length && adalahBagianRegistrasi(user);
+}
+// Daftar kelengkapan Bagian Registrasi: anak belum
+// lengkap yang pekerjaannya berjalan (episode/layanan
+// aktif, Litmas/Pendampingan berjalan, atau antrean
+// registrasi belum selesai) — anak historis Berakhir
+// tanpa pekerjaan berjalan tidak mengotori daftar.
+// Sumber data = pemohon usulan terakhir (registrasi /
+// Litmas / Pendampingan), penanggung jawab Bagian
+// Registrasi. Melengkapi lewat Ubah Data v3.90.
+app.get('/api/registrasi/anak-belum-lengkap', requireAuth, (req, res) => {
+  if (!bolehDaftarAnakBelumLengkapV395(req.user)) {
+    return res.status(403).json({ error: 'Daftar Data Anak Belum Lengkap hanya untuk Seksi Bimbingan Klien Anak, Kepala Bapas, dan Admin TU — kelengkapannya pekerjaan Bagian Registrasi Anak dari pemohon (kepolisian).' });
+  }
+  const rows = db.prepare(`SELECT k.* FROM klien k
+    WHERE k.kategori='Anak' AND k.arsip_pada IS NULL
+      AND (EXISTS (SELECT 1 FROM kedudukan_hukum kh
+            WHERE kh.klien_id IN (CAST(k.id AS TEXT), CAST(k.id AS TEXT)||'.0')
+              AND kh.status='Aktif' AND kh.arsip_pada IS NULL)
+        OR EXISTS (SELECT 1 FROM litmas l
+            WHERE l.klien_id IN (CAST(k.id AS TEXT), CAST(k.id AS TEXT)||'.0')
+              AND l.status IN ('Masuk','Diproses') AND l.arsip_pada IS NULL)
+        OR EXISTS (SELECT 1 FROM pendampingan pd
+            WHERE pd.klien_id IN (CAST(k.id AS TEXT), CAST(k.id AS TEXT)||'.0')
+              AND pd.status='Berjalan' AND pd.arsip_pada IS NULL)
+        OR EXISTS (SELECT 1 FROM registrasi r
+            WHERE r.klien_id IN (CAST(k.id AS TEXT), CAST(k.id AS TEXT)||'.0')
+              AND r.tahap NOT IN ('SELESAI','DITOLAK')
+              AND r.dibatalkan_pada IS NULL))
+    ORDER BY k.nama COLLATE NOCASE, k.id DESC`).all();
+  const daftar = [];
+  for (const k of rows) {
+    const status = statusDataAnakUntukKlienV395(k);
+    if (!status.belum_lengkap) continue;
+    const reg = db.prepare(`SELECT id, pemohon, jenis_masuk, tgl_diterima
+      FROM registrasi WHERE klien_id IN (?, ?||'.0')
+        AND dibatalkan_pada IS NULL
+      ORDER BY id DESC LIMIT 1`).get(sid(k.id), sid(k.id));
+    const lit = db.prepare(`SELECT id, pemohon, jenis_litmas, status
+      FROM litmas WHERE klien_id IN (?, ?||'.0') AND arsip_pada IS NULL
+      ORDER BY id DESC LIMIT 1`).get(sid(k.id), sid(k.id));
+    const pd = db.prepare(`SELECT id, asal_permintaan, jenis, status
+      FROM pendampingan WHERE klien_id IN (?, ?||'.0')
+        AND arsip_pada IS NULL ORDER BY id DESC LIMIT 1`)
+      .get(sid(k.id), sid(k.id));
+    const ked = db.prepare(`SELECT id, jenis, program FROM kedudukan_hukum
+      WHERE klien_id IN (?, ?||'.0') AND status='Aktif'
+        AND arsip_pada IS NULL ORDER BY id DESC LIMIT 1`)
+      .get(sid(k.id), sid(k.id));
+    const pemohon = (reg && reg.pemohon) || (lit && lit.pemohon)
+      || (pd && pd.asal_permintaan) || null;
+    daftar.push({
+      klien_id: k.id, nama: k.nama,
+      no_registrasi: k.no_registrasi,
+      no_register_lama: k.no_register_lama || null,
+      kategori: k.kategori,
+      layanan: (ked && ked.jenis)
+        || (lit && lit.jenis_litmas)
+        || (pd && pd.jenis) || null,
+      program: (ked && ked.program) || null,
+      registrasi_id: reg ? reg.id : null,
+      litmas_id: lit ? lit.id : null,
+      pemohon,
+      sumber_pemohon: pemohon,
+      penanggung_jawab: dataAnakV395.PENANGGUNG_JAWAB_V395,
+      sumber_data: dataAnakV395.SUMBER_DATA_V395,
+      data_belum_lengkap: status,
+      kurang: status.kurang,
+      kurang_label: status.kurang_label,
+      label: status.label,
+    });
+  }
+  res.json({ rows: daftar, total: daftar.length,
+    label: dataAnakV395.LABEL_BELUM_LENGKAP_V395,
+    penanggung_jawab: dataAnakV395.PENANGGUNG_JAWAB_V395,
+    sumber_data: dataAnakV395.SUMBER_DATA_V395,
+    field_wajib_lengkap: dataAnakV395.FIELD_WAJIB_LENGKAP_ANAK_V395 });
 });
 // v3.90 — pintu Ubah Data semua klien (Fayhsa 28 Des 2026):
 // menu Registrasi hanya baris antrean wizard, klien lama impor
@@ -24667,7 +24829,9 @@ app.get('/api/registrasi/cari-klien-ubah', requireAuth,
       Math.max(1, parseInt(req.query.limit, 10) || 10));
     const offset = (page - 1) * limit;
     const rows = db.prepare(`SELECT k.id, k.nama, k.no_registrasi,
-        k.no_register_lama, k.kategori,
+        k.no_register_lama, k.kategori, k.tgl_lahir,
+        k.jenis_kelamin, k.alamat, k.kelurahan_id,
+        k.kecamatan_id, k.pasal, k.perkara_utama,
         EXISTS (SELECT 1 FROM registrasi r
           WHERE r.klien_id IN (CAST(k.id AS TEXT),
             CAST(k.id AS TEXT)||'.0')
@@ -24688,7 +24852,10 @@ app.get('/api/registrasi/cari-klien-ubah', requireAuth,
           kategori: k.kategori, keaktifan,
           keaktifan_label: statusKalender.labelKeaktifanProgram(
             keaktifan, k.program_aktif),
-          ada_registrasi: k.ada_registrasi ? 1 : 0 };
+          ada_registrasi: k.ada_registrasi ? 1 : 0,
+          // v3.95 — penanda turunan di pintu Ubah Data.
+          data_belum_lengkap: k.kategori === 'Anak'
+            ? statusDataAnakUntukKlienV395(k) : null };
       });
     res.json({ rows, total, page, limit,
       totalPages: Math.max(1, Math.ceil(total / limit)) });
@@ -24795,6 +24962,8 @@ function hasilWizardDariRegistrasi(regId) {
     || (r.kedudukan_id ? db.prepare('SELECT id FROM tugas_pk WHERE kedudukan_id IN (?, ?||\'.0\') ORDER BY id DESC LIMIT 1').get(sid(r.kedudukan_id), sid(r.kedudukan_id)) : null);
   const pj = r.klien_id ? penjaminAktifKlien(r.klien_id) : null;
   return { ok: true, registrasi_id: r.id, klien_id: r.klien_id || null,
+    data_belum_lengkap: r.klien_id
+      ? statusDataAnakUntukKlienIdV395(r.klien_id) : null,
     penjamin_id: pj ? pj.id : null, kedudukan_id: r.kedudukan_id || null,
     litmas_id: alur && alur.litmas_id ? Number(alur.litmas_id) : null,
     tugas_id: tugas ? tugas.id : null, tahap: tahapTurunanRegistrasi(r) };
@@ -24900,7 +25069,9 @@ app.post('/api/registrasi/wizard-atomik', requireAuth, requireRegistrasi('regist
           litmas_id: b.penunjukan.litmas_id || (layanan && layanan.litmas_id) || null }, req.user);
         db.prepare("UPDATE registrasi SET tahap='SELESAI' WHERE id=?").run(regId);
       }
-      return { ok: true, registrasi_id: regId, klien_id: klienId, penjamin_id: penjaminId,
+      return { ok: true, registrasi_id: regId, klien_id: klienId,
+        data_belum_lengkap: statusDataAnakUntukKlienIdV395(klienId),
+        penjamin_id: penjaminId,
         kedudukan_id: layanan ? layanan.kedudukan_id : null,
         litmas_id: layanan ? layanan.litmas_id : null,
         tugas_id: tugas ? tugas.id : null,
@@ -25394,7 +25565,16 @@ function tambahPenjaminInternalTx(klienId, payload, user) {
   lemparScopeKategoriKlien(user, k); // v3.90
   if (k.arsip_pada) throw { status: 409, error: 'Klien ini terarsip — pulihkan dulu dari menu Arsip sebelum menambah penjamin.' };
   const b = bersihkanPayloadPenjamin(payload);
-  const kurangPj = wajibKurang(b, [['nama', 'Nama penjamin'], ['hubungan', 'Hubungan dengan klien']]);
+  // v3.95 — penjamin anak yang baru diketahui namanya
+  // tetap bisa disimpan: hubungan yang belum ada dari
+  // pemohon tidak menghalangi registrasi anak (masuk
+  // daftar Data Belum Lengkap Bagian Registrasi).
+  // Nama penjamin tetap wajib bila penjamin dikirim;
+  // penjamin sama sekali belum ada dilewati beralasan
+  // seperti sebelumnya. Dewasa tidak berubah.
+  const kurangPj = wajibKurang(b, [['nama', 'Nama penjamin'],
+    ...(k.kategori === 'Anak'
+      ? [] : [['hubungan', 'Hubungan dengan klien']])]);
   if (kurangPj.length) lemparWajib(kurangPj);
   const galatNik = galatNikPenjamin(b.no_ktp);
   if (galatNik) throw { status: 400, error: galatNik };
@@ -25437,7 +25617,8 @@ function tambahPenjaminInternalTx(klienId, payload, user) {
     }
   } catch (e) { console.log('v1.11 alur (penjamin) dilewati:', e.message); }
   sinkronTahapRegistrasiKlien(k.id, user.id); // v1.48 penjamin -> PENJAMIN
-  return { ok: true, id: info.lastInsertRowid };
+  return { ok: true, id: info.lastInsertRowid,
+    data_belum_lengkap: statusDataAnakUntukKlienIdV395(k.id) };
 }
 app.post('/api/klien/:id/penjamin', requireAuth, requireRegistrasi('registrasi', 'buat'), (req, res) => { // v1.47 penjamin hanya Bagian Registrasi dan Admin TU/Admin TU
   try { res.json(tambahPenjaminInternal(req.params.id, req.body || {}, req.user)); }
@@ -25467,7 +25648,11 @@ app.put('/api/klien/:id/penjamin/:pid', requireAuth, requireRegistrasi('registra
   // tidak boleh mengosongkan nama/hubungan yang sudah tercatat.
   const kurangPjUbah = wajibKurang(
     { nama: b.nama !== undefined ? b.nama : p.nama, hubungan: b.hubungan !== undefined ? b.hubungan : p.hubungan },
-    [['nama', 'Nama penjamin'], ['hubungan', 'Hubungan dengan klien']]);
+    [['nama', 'Nama penjamin'],
+     // v3.95 — melengkapi penjamin anak bertahap lewat
+     // Ubah Data tidak dikunci hubungan yang belum ada.
+     ...(k.kategori === 'Anak'
+       ? [] : [['hubungan', 'Hubungan dengan klien']])]);
   if ((b.nama !== undefined || b.hubungan !== undefined) && kurangPjUbah.length) return tolakWajib(res, kurangPjUbah);
   const galatNikUbah = galatNikPenjamin(b.no_ktp, p.no_ktp);
   if (galatNikUbah) return res.status(400).json({ error: galatNikUbah });
@@ -25491,7 +25676,8 @@ app.put('/api/klien/:id/penjamin/:pid', requireAuth, requireRegistrasi('registra
   });
   logAkt(k.id, req.user.id, 'Penjamin diperbarui', `${b.nama ?? p.nama} — ${status}`);
   if (status === 'Aktif') sinkronTahapRegistrasiKlien(k.id, req.user.id); // v1.48 pilih penjamin existing -> PENJAMIN
-  res.json({ ok: true });
+  res.json({ ok: true,
+    data_belum_lengkap: statusDataAnakUntukKlienIdV395(k.id) });
 });
 
 // ---------- Layanan (assign layanan ke klien sesuai tahapannya) ----------
@@ -26041,6 +26227,24 @@ function assignLayananInternal(klienId, payload, user) {
      ...((adalahAssignPembimbingan(jenisLayanan) || program === 'PENGAWASAN')
        ? [['tgl_akhir_kunci', 'Tanggal akhir / ekspirasi']] : [])]);
   if (kurangAssign.length) lemparWajib(kurangAssign);
+  // v3.95 — data minimal registrasi Anak: nama + kategori
+  // (tab Data Klien) + surat usulan wajib lampiran (gerbang
+  // v3.86 di bawah) + pemohon/asal permintaan (wajib di
+  // atas) + pasal/dugaan perkara. Field klien/penjamin
+  // lain yang belum ada TIDAK menghalangi assign ini —
+  // kekurangannya pekerjaan Bagian Registrasi dari
+  // pemohon, ditandai turunan Data Belum Lengkap.
+  // Pasal yang sudah tercatat di klien lama tetap sah.
+  // Dewasa tidak berubah sama sekali.
+  if (k.kategori === 'Anak'
+      && !(b.__daftarPasalV394 && b.__daftarPasalV394.length)
+      && !String(b.pasal || '').trim()
+      && !String(b.perkara_utama || '').trim()
+      && !String(k.pasal || '').trim()
+      && !String(k.perkara_utama || '').trim()) {
+    throw { status: 400,
+      error: 'Pasal/dugaan perkara wajib diisi untuk registrasi Anak — isi dari surat usulan pemohon (kepolisian). Data klien/penjamin lain yang belum lengkap tidak menghalangi assign dan penunjukan PK.' };
+  }
   // Validasi di depan (sebelum ada baris yang ditulis): kebutuhan
   // catatan kerja layanan ini (jam kerja sosial / SK After Care).
   const errCatatan = validasiCatatanKerjaLayanan(jenisLayanan, program, b);
@@ -26261,7 +26465,8 @@ function assignLayananInternal(klienId, payload, user) {
       buatAlur({ klien_id: k.id, registrasi_id: regB1 ? regB1.id : null, kedudukan_id: kedudukanId, litmas_id: litmasId, jenis_usulan: program, tahap: 'LAYANAN', pk_id: null, actorId: user.id, eventJenis: 'LAYANAN', eventJudul: `Layanan di-assign: ${jenisLayanan}`, eventCatatan: `${jenisLayanan} (${program}, ${tahap})${litmasId ? ` — Litmas #${litmasId}, tenggat ${deadlineLitmas}` : ''}` });
     }
   } catch (e) { console.log('v1.11 alur (layanan) dilewati:', e.message); }
-  return { ok: true, kedudukan_id: kedudukanId, kedudukan_baru: kedudukanBaru, litmas_id: litmasId, daftar_pasal: b.__daftarPasalV394 || undefined, pasal_gabungan: b.__daftarPasalV394 ? pasalMajemukV394.gabunganPasalV394(b.__daftarPasalV394) : undefined, dokumen_usulan_id: dokUsulanId, dokumen_usulan_ids: dokUsulanIds, penjamin_id: pjEpisode ? pjEpisode.id : null, jadwal_id: jadwalId, ...catatanKerja, jenis_layanan: jenisLayanan, program, tahap, deadline: deadlineLitmas, registrasi_id: regB1 ? regB1.id : null, registrasi_wakil_id: registrasiWakilId, ...(latihan ? { latihan_kerja: latihan, tgl_selesai_latihan: latihan.tgl_selesai } : {}) };
+  return { ok: true, kedudukan_id: kedudukanId, kedudukan_baru: kedudukanBaru, litmas_id: litmasId,
+    data_belum_lengkap: statusDataAnakUntukKlienIdV395(k.id), daftar_pasal: b.__daftarPasalV394 || undefined, pasal_gabungan: b.__daftarPasalV394 ? pasalMajemukV394.gabunganPasalV394(b.__daftarPasalV394) : undefined, dokumen_usulan_id: dokUsulanId, dokumen_usulan_ids: dokUsulanIds, penjamin_id: pjEpisode ? pjEpisode.id : null, jadwal_id: jadwalId, ...catatanKerja, jenis_layanan: jenisLayanan, program, tahap, deadline: deadlineLitmas, registrasi_id: regB1 ? regB1.id : null, registrasi_wakil_id: registrasiWakilId, ...(latihan ? { latihan_kerja: latihan, tgl_selesai_latihan: latihan.tgl_selesai } : {}) };
   });
 }
 
@@ -33298,7 +33503,7 @@ function monitoringProgresLitmasV383(user, query = {}) {
   const petaLitmas = new Map();
   if (litIds.length) {
     for (const l of db.prepare(`SELECT id, jenis_litmas, deadline, status,
-        no_permintaan, no_registrasi_litmas, pk_id, pasal,
+        no_permintaan, no_registrasi_litmas, pk_id, pasal, pemohon,
         daftar_pasal_json, ref_tindak_pidana_id,
         ${tahunLitmasSQL('litmas')} AS tahun_noreg
         FROM litmas WHERE id IN (${litIds.map(() => '?').join(',')})`)
@@ -33307,6 +33512,18 @@ function monitoringProgresLitmasV383(user, query = {}) {
   const petaNamaPk = new Map(db.prepare(
     "SELECT id, nama FROM users WHERE peran='PK'").all()
     .map(u => [Number(u.id), u.nama]));
+  // v3.95 — status Data Anak Belum Lengkap per klien Anak
+  // dalam scope Monitoring ini saja (satu definisi lib,
+  // penanggung jawab Bagian Registrasi bukan PK).
+  const petaDataAnakV395 = new Map();
+  for (const r of scoped) {
+    if (r.kategori !== 'Anak' || !r.klien_id) continue;
+    const kid = Number(r.klien_id);
+    if (!petaDataAnakV395.has(kid)) {
+      petaDataAnakV395.set(kid,
+        statusDataAnakUntukKlienIdV395(kid));
+    }
+  }
   // Peran selain PK jelas tiap tahap (Fayhsa 25 Des
   // 2026 21:45 WIB): anev pemeriksa, surat keluar
   // operator persuratan, pejabat seksi + Kepala.
@@ -33360,7 +33577,7 @@ function monitoringProgresLitmasV383(user, query = {}) {
       const saudara = alurEpisodeSamaRows(r).find(x => x.litmas_id);
       if (saudara) {
         lit = db.prepare(`SELECT id, jenis_litmas, deadline, status,
-            no_permintaan, no_registrasi_litmas, pk_id, pasal,
+            no_permintaan, no_registrasi_litmas, pk_id, pasal, pemohon,
             daftar_pasal_json, ref_tindak_pidana_id,
             ${tahunLitmasSQL('litmas')} AS tahun_noreg
             FROM litmas WHERE id=?`).get(saudara.litmas_id) || null;
@@ -33516,6 +33733,21 @@ function monitoringProgresLitmasV383(user, query = {}) {
       status_surat_keluar: statusSuratKeluar,
       penanggung_jawab: penanggungJawab,
       berikutnya,
+      // v3.95 — badge + penanggung jawab kelengkapan
+      // terpisah dari penanggung jawab tahap: kekurangan
+      // data anak pekerjaan Bagian Registrasi dari
+      // pemohon, PK tetap bekerja pada tahapnya.
+      data_belum_lengkap: r.kategori === 'Anak'
+        ? (petaDataAnakV395.get(Number(r.klien_id)) || null)
+        : null,
+      penanggung_jawab_kelengkapan: r.kategori === 'Anak'
+        && petaDataAnakV395.get(Number(r.klien_id))
+        && petaDataAnakV395.get(Number(r.klien_id)).belum_lengkap
+        ? { peran: 'Bagian Registrasi (Kasubsi Registrasi Anak)',
+            nama: kasubsiReg.nama,
+            aksi: 'Melengkapi data anak dari pemohon (kepolisian) lewat Ubah Data',
+            pemohon: (lit && lit.pemohon) || null }
+        : null,
       pengawasan: [kasubsiReg, kasi, kepala],
       bulan_selesai: r.status_turunan === 'SELESAI'
         ? bulanSelesaiAlurV196(r) : null,
@@ -33569,6 +33801,12 @@ function monitoringProgresLitmasV383(user, query = {}) {
         && x.sisa_hari < 0).length,
       tenggat_7_hari: berjalan.filter(x => x.sisa_hari !== null
         && x.sisa_hari >= 0 && x.sisa_hari <= 7).length,
+      // v3.95 — jumlah klien Anak berjalan yang datanya
+      // belum lengkap (satu klien dihitung sekali).
+      data_anak_belum_lengkap: new Set(berjalan
+        .filter(x => x.data_belum_lengkap
+          && x.data_belum_lengkap.belum_lengkap)
+        .map(x => Number(x.klien_id))).size,
     },
     pilihan,
     rows,
