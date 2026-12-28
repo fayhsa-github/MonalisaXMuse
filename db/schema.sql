@@ -245,7 +245,8 @@ CREATE TABLE IF NOT EXISTS dokumen (
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
   versi INTEGER,
   keterangan_baca TEXT,
-  kelompok_lampiran TEXT
+  kelompok_lampiran TEXT,
+  peran_lampiran TEXT
 );
 
 -- v1.59 — riwayat nomor HP klien: nomor aktif tetap di klien.no_hp,

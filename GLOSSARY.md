@@ -156,10 +156,14 @@ beda-beda oleh orang atau agen berikutnya.
   (`klien.pekerjaan`); diperbarui tombol Perbarui di
   Profil, pekerjaan lama tersimpan riwayat berpencatat
   (v3.90). Nomor HP penjamin sama metodenya.
-- **Assign Layanan** — langkah menetapkan layanan, semua
-  field perkara/program (sekali, tidak dobel di Data Klien),
-  dokumen usulan, dan penunjukan PK mengikuti disposisi
-  hardcopy.
+- **Assign Layanan** — langkah menetapkan layanan: unggah
+  lampiran usulan dulu (boleh lebih dari satu: surat usulan
+  utama + lampiran pendukung terpisah, peran dipilih
+  petugas, maks 5 berkas), dibaca gabungan isinya, judul +
+  field mengikuti usulan terdeteksi (v3.93), gerbang wajib
+  surat utama kelompok benar, semua field perkara/program
+  sekali tanpa dobel isian, dan penunjukan PK mengikuti
+  disposisi hardcopy.
 - **Tugas Saya** — menu khusus PK berisi tugas dari layanan
   terdaftar yang ditunjuk kepadanya. Pejabat melihatnya
   sebagai Tugas PK.

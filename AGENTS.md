@@ -259,6 +259,16 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   per klien. Klien belum terdaftar pembimbingan hanya menerima
   Pendampingan + Litmas. Pendampingan menu tersendiri, jenis
   penyerahan LITMAS vs PENDAMPINGAN dibedakan.
+- Assign Layanan unggah lampiran dulu sebelum semua inputan
+  (v3.93, Fayhsa 28 Des 2026): lampiran dibaca lokal, kelompok
+  + jenis layanan terdeteksi dari isi surat, judul + field
+  mengikuti usulan, koreksi manual tetap bisa, deteksi tidak
+  yakin menampilkan pilihan (tidak dikarang). Tanpa dobel
+  isian: satu nomor/tanggal surat masuk untuk permintaan/
+  pelimpahan/dasar hukum/SK After Care, vonis satu field
+  (lama pidana mengikuti), jenis penyerahan turunan jenis
+  layanan (pelimpahan penanda khusus), identitas klien/
+  penjamin ringkasan baca-saja dari tabnya.
 - Field perkara/program hanya di Assign Layanan, sekali, tidak
   dobel di Data Klien. Penjamin identitas saja, boleh beda tiap
   perkara, riwayat disimpan (lama Tidak Aktif, tidak ditimpa);

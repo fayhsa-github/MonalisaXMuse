@@ -13185,3 +13185,29 @@ dijadikan paket atas kata Fayhsa 28 Des 2026 22:01 WIB:
 scope kategori gabungan hak PK ber-peran tambahan,
 sidang/finalisasi/absensi/Data Perlu Perbaikan/Mona,
 fail-closed seksi tidak sah, Operator TPP semua alur.
+
+
+## Definisi v3.93 — Assign Layanan unggah dulu tanpa dobel
+
+Fayhsa 28 Des 2026 22:45-22:49 WIB: judul Assign Layanan
+sesuai jenis layanan; sebelum semua inputan unggah lampiran
+dulu dibaca isinya, judul sesuai usulan, field mengikuti
+alur usulan; data klien/penjamin sudah diisi tidak diisi
+lagi; jangan ada dobel isian atau yang mirip. Deteksi
+kelompok/jenis dari isi surat aturan pola lokal, tidak yakin
+menampilkan pilihan, koreksi manual tetap bisa, gerbang
+lampiran v3.86 utuh. Audit field: lama pidana digabung
+vonis, satu nomor/tanggal surat masuk untuk permintaan/
+pelimpahan/dasar hukum/SK After Care, jenis penyerahan
+turunan jenis layanan, ringkasan klien/penjamin baca-saja.
+Tambahan 22:57 WIB: lampiran lebih dari satu, satu usulan
+dokumen terpisah surat usulan utama + lampiran pendukung
+(SK + daftar nama, surat permintaan + putusan), maks 5
+berkas tiap maks 10 MB, peran dipilih petugas, daftar
+berlabel peran + ukuran + hapus, bacaan gabungan utama
+dulu pendukung melengkapi clue, gerbang wajib surat utama
+kelompok benar pendukung tidak menggantikan, tertaut
+episode sama atomik, peran tersimpan
+dokumen.peran_lampiran. Test v3.93 59/59.
+Dokumen docs/paket/v3.93-judul-assign-layanan.md, test
+tools/test-v393.mjs 46/46. Belum push.
