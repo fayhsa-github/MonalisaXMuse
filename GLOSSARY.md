@@ -93,7 +93,26 @@ beda-beda oleh orang atau agen berikutnya.
 
 - **Aktif Bimbingan** — terdaftar pembimbingan berdasarkan
   SK reintegrasi/penetapan hakim **dan** masa bimbingan belum
-  berakhir, episode pembimbingan berjalan.
+  berakhir, episode pembimbingan berjalan. Termasuk anak
+  latihan kerja berdasar putusan pengadilan selama masa
+  latihannya belum berakhir (label "Aktif Bimbingan —
+  Latihan Kerja").
+- **Pembimbingan Latihan Kerja Anak** — layanan
+  pasca-ajudikasi program `LATIHAN_KERJA` untuk anak yang
+  wajib menjalani pelatihan kerja pengganti denda
+  (UU SPPA 71(1)c/71(3)/78, lama 3–12 bulan) sesudah
+  penjara LPKA selesai. Dasar hukumnya putusan
+  pengadilan (lampiran wajib kelompok
+  `latihan_kerja_anak`), bukan SK reintegrasi; lama
+  dihitung sejak diregistrasikan di Bapas (keputusan
+  Fayhsa), tanggal selesai turunan registrasi + lama.
+  Selama masa latihan belum berakhir statusnya Aktif
+  Bimbingan berlabel tampil "Aktif Bimbingan — Latihan
+  Kerja" (satu sumber `lib/status-kalender.js`), tidak
+  tertelan Bebas Murni. Sesi/absensi/progres/evaluasi
+  akhir dicatat di Profil tab Jadwal & Bimbingan;
+  tanpa Sidang TPP (eksekusi putusan, bukan usulan);
+  penutupan lewat Akhiri Pembimbingan.
 - **Belum Aktif Bimbingan** — Litmas reintegrasi belum pernah
   di-assign pembimbingan dan ekspirasi belum lewat. Litmas
   yang sudah disetujui tetapi belum terdaftar ber-SK/

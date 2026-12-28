@@ -394,6 +394,9 @@ CREATE TABLE IF NOT EXISTS catatan_bimbingan (
   jam_pelaksanaan TEXT,
   tempat_bimbingan TEXT,
   alamat_kegiatan TEXT,
+  jenis_catatan TEXT, -- v3.88 LATIHAN_KERJA_SESI / LATIHAN_KERJA_EVALUASI_AKHIR, NULL = catatan biasa
+  kehadiran TEXT, -- v3.88 Hadir / Tidak Hadir sesi latihan kerja
+  kedudukan_id INTEGER REFERENCES kedudukan_hukum(id),
   foto_dokumen_id INTEGER REFERENCES dokumen(id),
   created_by INTEGER REFERENCES users(id),
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
@@ -461,6 +464,10 @@ CREATE TABLE IF NOT EXISTS kedudukan_hukum (
   pk_id INTEGER REFERENCES users(id),
   penjamin_id INTEGER REFERENCES penjamin(id),
   status TEXT NOT NULL DEFAULT 'Aktif',
+  lama_latihan_bulan INTEGER, -- v3.88 latihan kerja anak 3-12 bulan
+  tempat_latihan_kerja TEXT,
+  bidang_keterampilan TEXT,
+  pengadilan_putusan TEXT,
   created_by INTEGER REFERENCES users(id),
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );

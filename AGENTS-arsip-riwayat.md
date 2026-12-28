@@ -13071,3 +13071,53 @@ segera hadir, SEO v3.84 tidak berubah.
 Spec/plan/review/closeout
 docs/paket/v3.87-landing-peta-kelurahan-tema.md.
 Test tools/test-v387.mjs. APP_VERSION v3.87.
+
+## Definisi v3.88 — Pembimbingan Latihan Kerja Anak
+
+Case Fayhsa 28 Des 2026: anak putusan PN penjara LPKA
+selesai bebas murni + pidana pengganti denda
+Pelatihan Kerja 4 bulan di Bapas Kelas I Jakarta
+Barat (UU SPPA 71(1)c/71(3)/78, 3 bulan–1 tahun);
+keputusan Fayhsa lama latihan dihitung sejak
+diregistrasikan di Bapas. Layanan Pasca-Ajudikasi
+"Pembimbingan Latihan Kerja Anak" program
+LATIHAN_KERJA khusus klien Anak (Dewasa ditolak
+server 400), kelompok lampiran wajib baru
+latihan_kerja_anak (putusan pengadilan pidana
+pelatihan kerja) di lib/assign-layanan-lampiran.js
+dengan gerbang v3.86 utuh (tanpa lampiran benar
+tidak bisa simpan, nol episode/tugas; Ubah Assign
+berpindah ke/dari kelompok ini ikut gerbang).
+Field assign wizard + validasi server: nomor/
+tanggal putusan, pengadilan, pasal, lama bulan
+bilangan 3–12, tempat pelaksanaan bawaan nama
+instansi config (bisa mitra/BLK), bidang
+keterampilan, tanggal registrasi/mulai bawaan hari
+assign bisa dikoreksi Registrasi, tanggal selesai
+turunan server mulai + lama bulan kalender tampil
+UI. Nomor/tanggal putusan + pasal kolom perkara
+existing, dasar hukum registrasi Putusan Hakim,
+lama/tempat/bidang/pengadilan kolom episode baru
+nullable idempoten; penjamin pola existing,
+penunjukan PK Assign Layanan, tugas PK lahir.
+Status turunan satu sumber lib/status-kalender.js
+(LATIHAN_KERJA program pasca + pembimbingan):
+selama masa latihan belum berakhir Aktif Bimbingan
+label "Aktif Bimbingan — Latihan Kerja" Profil/
+Daftar/Beranda/Mona, tidak tertelan Bebas Murni/
+Berakhir walau tanpa SK reintegrasi; H-7
+pengakhiran pola pembimbingan lain; sesudah
+tanggal selesai + pengakhiran satu pintu Berakhir
+— Arsip (terlambat tetap bisa dicatat). Sesi/
+absensi/progres/tidak hadir/evaluasi akhir catatan
+jenis baru minimal di catatan_bimbingan
+(jenis/kehadiran/kedudukan, migrasi idempoten),
+dicatat Profil tab Jadwal & Bimbingan terpisah
+rantai wajib lapor; tanpa menu baru, tanpa Sidang
+TPP. Tugas latihan bisa dipilih PK di picker Surat
+Perintah (jenis generik Lainnya PK.07.03). Mona
+hitungan/label partisi satu sumber, hak akses
+tidak berubah. Spec/plan/review/closeout
+docs/paket/v3.88-pembimbingan-latihan-kerja-anak.md.
+Test tools/test-v388.mjs. APP_VERSION v3.88.
+Belum push/live saat definisi ini ditulis.

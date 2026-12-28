@@ -2794,6 +2794,24 @@ const LABEL_KEAKTIFAN_V152 = statusKalender.LABEL_KEAKTIFAN;
 function keaktifanLabelV152(keaktifan) {
   return statusKalender.labelKeaktifan(keaktifan);
 }
+// v3.88 — label keaktifan satu klien: aktif berprogram
+// latihan kerja anak berlabel khusus modul satu sumber.
+function programAktifKlienId(klienId) {
+  try {
+    const r = db.prepare(`SELECT kh.program FROM kedudukan_hukum kh
+      WHERE kh.klien_id IN (?, ?||'.0') AND kh.status='Aktif'
+        AND (kh.tgl_akhir IS NULL OR kh.tgl_akhir >= date('now','localtime'))
+        AND kh.arsip_pada IS NULL
+        AND ${episodePembimbinganSahSQL('kh')}
+      ORDER BY kh.id DESC LIMIT 1`).get(sid(klienId), sid(klienId));
+    return r ? r.program : null;
+  } catch (e) { return null; }
+}
+function keaktifanLabelKlienId(klienId, keaktifan) {
+  const keak = keaktifan || klienKeaktifan(klienId);
+  return statusKalender.labelKeaktifanProgram(keak,
+    keak === 'aktif' ? programAktifKlienId(klienId) : null);
+}
 // Status sidang TURUNAN keputusan peserta: semua peserta diputuskan
 // (Disetujui/Ditolak/Perlu Perbaikan) = Sidang Selesai; sebagian
 // diputuskan / ada Ditunda sesudah keputusan = Berlangsung; semua
@@ -7966,6 +7984,11 @@ function sqlBarisPartisiKlien(where) {
           AND COALESCE(${kedudukanTahapAkhirTurunanSQL('kh', 'k')},0)=0) THEN 1 ELSE 0 END) AS episode_aktif,
         (CASE WHEN EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE ${klienMatchSQL('kh', 'k')}
           AND ${episodePembimbinganSahSQL('kh')}) THEN 1 ELSE 0 END) AS episode_pernah,
+        (CASE WHEN EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE ${klienMatchSQL('kh', 'k')}
+          AND kh.program='LATIHAN_KERJA' AND kh.status='Aktif'
+          AND k.status<>'Selesai'
+          AND (kh.tgl_akhir IS NULL OR kh.tgl_akhir >= date('now','localtime'))
+          AND ${episodePembimbinganSahSQL('kh')}) THEN 1 ELSE 0 END) AS latihan_aktif,
         (CASE WHEN EXISTS (SELECT 1 FROM litmas l WHERE ${litKlien}
           AND l.jenis_litmas IN (${sqlInList(JENIS_LITMAS_JALUR_PEMBIMBINGAN)})
           AND l.arsip_pada IS NULL) THEN 1 ELSE 0 END) AS litmas_reintegrasi,
@@ -7992,6 +8015,8 @@ function lengkapiPartisi(rows) {
     r.belum_aktif = r.keaktifan === 'belum_aktif' ? 1 : 0;
     r.litmas_saja = r.keaktifan === 'litmas_saja' ? 1 : 0;
     r.arsip_berakhir = statusKalender.arsipBerakhirDariKeaktifan(r.keaktifan); // v1.93 turunan, bukan kolom
+    r.keaktifan_label = statusKalender.labelKeaktifanProgram(
+      r.keaktifan, r.latihan_aktif ? 'LATIHAN_KERJA' : null); // v3.88
   }
   return rows;
 }
@@ -8044,7 +8069,7 @@ function keaktifanMassal(ids) {
     const potong = unik.slice(i, i + 500);
     const rows = lengkapiPartisi(db.prepare(
       sqlBarisPartisiKlien(`k.id IN (${potong.map(() => '?').join(',')})`)).all(...potong.map(Number)));
-    for (const r of rows) hasil.set(idKan(r.id), { keaktifan: r.keaktifan, bebas_murni: r.bebas_murni ? 1 : 0, arsip_berakhir: r.arsip_berakhir ? 1 : 0 });
+    for (const r of rows) hasil.set(idKan(r.id), { keaktifan: r.keaktifan, keaktifan_label: r.keaktifan_label, bebas_murni: r.bebas_murni ? 1 : 0, arsip_berakhir: r.arsip_berakhir ? 1 : 0 });
   }
   return hasil;
 }
@@ -14195,7 +14220,7 @@ app.get('/api/klien', requireAuth, (req, res) => {
       if (!jalur && adaPendampingan(k)) jalur = true;
     } catch (e) { gagal = true; }
     const keaktifan = gagal ? 'berakhir' : statusKalender.partisiKeaktifan({ aktif: !!kedAktif, pernahDibimbing: pernah, bebasMurni: bebas, jalurPembimbingan: jalur });
-    return { ...k, keaktifan, keaktifan_label: keaktifanLabelV152(keaktifan), arsip_berakhir: arsipBerakhirDariKeaktifan(keaktifan), bebas_murni: bebas ? 1 : 0, kedudukan_aktif: kedAktif };
+    return { ...k, keaktifan, keaktifan_label: statusKalender.labelKeaktifanProgram(keaktifan, kedAktif && kedAktif.program), arsip_berakhir: arsipBerakhirDariKeaktifan(keaktifan), bebas_murni: bebas ? 1 : 0, kedudukan_aktif: kedAktif };
   });
   // v1.43 — tambahKeaktifan massal: hasil sama persis dengan
   // per-baris di atas, tetapi kedudukan/Litmas/pendampingan/
@@ -14282,7 +14307,7 @@ app.get('/api/klien', requireAuth, (req, res) => {
           kedAktif = { program: cocok.program, tahap_turunan: cocok.tahap_turunan, registrasi_id: reg ? reg.id : null, dasar_hukum_jenis: reg ? reg.dasar_hukum_jenis : null, dasar_hukum_nomor: reg ? reg.dasar_hukum_nomor : null, dasar_hukum_penerbit: reg ? reg.dasar_hukum_penerbit : null, dasar_hukum_tanggal: reg ? reg.dasar_hukum_tanggal : null };
         }
         const keaktifan = statusKalender.partisiKeaktifan({ aktif: !!kedAktif, pernahDibimbing: pernah, bebasMurni: bebas, jalurPembimbingan: jalur });
-        return { ...k, keaktifan, keaktifan_label: keaktifanLabelV152(keaktifan), arsip_berakhir: arsipBerakhirDariKeaktifan(keaktifan), bebas_murni: bebas ? 1 : 0, kedudukan_aktif: kedAktif };
+        return { ...k, keaktifan, keaktifan_label: statusKalender.labelKeaktifanProgram(keaktifan, kedAktif && kedAktif.program), arsip_berakhir: arsipBerakhirDariKeaktifan(keaktifan), bebas_murni: bebas ? 1 : 0, kedudukan_aktif: kedAktif };
       });
     } catch (e) {
       return tambahKeaktifanPerBaris(rows);
@@ -14943,7 +14968,7 @@ function klienDetail(k, user) {
     // v1.93 — arsip_berakhir turunan keaktifan yang sama; riwayat
     // Profil 360 klien arsip tetap terbaca penuh.
     keaktifan: klienKeaktifan(k.id),
-    keaktifan_label: keaktifanLabelV152(klienKeaktifan(k.id)),
+    keaktifan_label: keaktifanLabelKlienId(k.id),
     arsip_berakhir: arsipBerakhirDariKeaktifan(klienKeaktifan(k.id)),
     bebas_murni: bebasMurniFlag(k.id),
     finalisasi_terkait: finalisasiTerkait,
@@ -14980,7 +15005,8 @@ function klienDetail(k, user) {
     catatan_bimbingan: db.prepare(`SELECT cb.id, cb.jadwal_id,
       cb.tanggal, cb.catatan, cb.materi_bimbingan,
       cb.jam_pelaksanaan, cb.tempat_bimbingan,
-      cb.alamat_kegiatan, cb.foto_dokumen_id, u.nama AS pk_nama
+      cb.alamat_kegiatan, cb.foto_dokumen_id, u.nama AS pk_nama,
+      cb.jenis_catatan, cb.kehadiran, cb.kedudukan_id
       FROM catatan_bimbingan cb
       LEFT JOIN users u ON u.id=cb.created_by
       WHERE cb.klien_id IN (?, ?||'.0')
@@ -15081,7 +15107,7 @@ app.get('/api/klien/cek-nama-lama', requireAuth, requireRegistrasi(), (req, res)
         // jenis bimbingan apa, sekalian di penanda nama lama.
         status_klien: k.status || null,
         keaktifan: klienKeaktifan(k.id),
-        keaktifan_label: keaktifanLabelV152(klienKeaktifan(k.id)),
+        keaktifan_label: keaktifanLabelKlienId(k.id),
         arsip_berakhir: arsipBerakhirDariKeaktifan(klienKeaktifan(k.id)), // v1.93 riwayat nama lama tetap ditemukan
         pk_nama: k.pk_nama_klien || (terakhir && terakhir.pk_nama) || (kedudukan.find(x => x.pk_nama) || {}).pk_nama || null,
         jenis_bimbingan: terakhir
@@ -15136,7 +15162,7 @@ app.get('/api/klien/:id', requireAuth, (req, res) => {
 // memori (lib/pdf-laporan-klien-v298.js, tidak disimpan, data
 // klien tidak ke layanan luar). Hak akses sama persis membuka
 // Profil Klien 360 (getKlienFor): PK hanya caseload-nya.
-const PROGRAM_LABEL_V298 = { PB: 'PB — Pembebasan Bersyarat', CB: 'CB — Cuti Bersyarat', CMB: 'CMB — Cuti Menjelang Bebas', ASIMILASI: 'Asimilasi', CMK: 'CMK — Cuti Mengunjungi Keluarga', MUTASI: 'Mutasi/Pindah', PEMBINAAN_AWAL: 'Pembinaan Awal', GRASI: 'Grasi', PERUBAHAN_PIDANA: 'Perubahan Pidana', PERAWATAN_LPAS: 'Perawatan di LPAS', PEMBINAAN_LPKA: 'Pembinaan di LPKA', DIVERSI: 'Diversi Anak', PENGAWASAN: 'Pidana Pengawasan', KERJA_SOSIAL: 'Pidana Kerja Sosial', AFTER_CARE: 'After Care' };
+const PROGRAM_LABEL_V298 = { PB: 'PB — Pembebasan Bersyarat', CB: 'CB — Cuti Bersyarat', CMB: 'CMB — Cuti Menjelang Bebas', ASIMILASI: 'Asimilasi', CMK: 'CMK — Cuti Mengunjungi Keluarga', MUTASI: 'Mutasi/Pindah', PEMBINAAN_AWAL: 'Pembinaan Awal', GRASI: 'Grasi', PERUBAHAN_PIDANA: 'Perubahan Pidana', PERAWATAN_LPAS: 'Perawatan di LPAS', PEMBINAAN_LPKA: 'Pembinaan di LPKA', DIVERSI: 'Diversi Anak', PENGAWASAN: 'Pidana Pengawasan', KERJA_SOSIAL: 'Pidana Kerja Sosial', AFTER_CARE: 'After Care', LATIHAN_KERJA: 'Pembimbingan Latihan Kerja Anak' };
 function laporanKlienModelV298(k, user) {
   const d = klienDetail(k, user);
   const bersih = (v) => {
@@ -16176,7 +16202,7 @@ function aktifkanKedudukan(klien, ked, userId) {
   // yang diselaraskan.
   db.prepare("UPDATE klien SET jenis_program=?, updated_at=datetime('now','localtime') WHERE id=?")
     .run(ked.program, klien.id);
-  return { keaktifan: klienKeaktifan(klien.id), keaktifan_label: keaktifanLabelV152(klienKeaktifan(klien.id)) };
+  return { keaktifan: klienKeaktifan(klien.id), keaktifan_label: statusKalender.labelKeaktifanProgram(klienKeaktifan(klien.id), ked && ked.program) };
 }
 app.post('/api/klien/:id/kedudukan', requireAuth, requireRegistrasi(), (req, res) => { // v1.47+v1.49 riwayat/koreksi hanya Bagian Registrasi dan Admin TU/Admin TU
   const k = getKlienUntukRegistrasi(req.user, req.params.id);
@@ -16462,7 +16488,12 @@ app.post('/api/klien/:id/pengakhiran', requireAuth, (req, res) => { // v1.97 ger
   // alasan apa pun (Selesai/Cabut/Meninggal/Pindah — gabungan alasan
   // pintu kedudukan lama Dicabut/Dipindah). Klien belum/berakhir
   // tidak bisa diakhiri lagi dari sini.
-  if (tolakBelumTerdaftar(res, k.id, 'pengakhiran pembimbingan')) return;
+  // v3.88 — episode latihan kerja yang tanggal selesainya
+  // sudah lewat tetapi belum ditutup tetap diakhiri lewat
+  // pintu yang sama (petugas terlambat tidak terkunci).
+  if (!klienSedangDibimbing(k.id)
+    && !(k.status !== 'Selesai' && episodeLatihanBelumDiakhiri(k.id))
+    && tolakBelumTerdaftar(res, k.id, 'pengakhiran pembimbingan')) return;
   const tgl = b.tgl_pengakhiran || hariIniLocal();
   if (!tglISOValid(String(tgl).slice(0, 10))) return res.status(400).json({ error: 'Tanggal pengakhiran tidak valid — pakai format tanggal yang benar.' });
   const catatanAkhir = String(b.catatan || '').trim() || null;
@@ -20178,6 +20209,51 @@ app.post('/api/catatan-bimbingan', requireAuth, (req, res) => {
     if (j.klien_id !== Number(b.klien_id)) return res.status(400).json({ error: 'Jadwal bukan milik klien ini' });
     jadwalJenis = j.jenis;
   }
+  // v3.88 — sesi/absensi + evaluasi akhir latihan kerja
+  // anak menempel catatan_bimbingan (jenis baru minimal),
+  // terpisah dari rantai wajib lapor; evaluasi akhir boleh
+  // dicatat sesudah tanggal selesai selama episode belum
+  // ditutup pengakhiran. Bukan Sidang TPP.
+  const jenisCatatan = String(b.jenis_catatan || '').trim();
+  if (jenisCatatan) {
+    if (!['LATIHAN_KERJA_SESI', 'LATIHAN_KERJA_EVALUASI_AKHIR']
+      .includes(jenisCatatan)) {
+      return res.status(400).json({ error: 'Jenis catatan tidak dikenal.' });
+    }
+    if (!tglISOValid(String(b.tanggal).slice(0, 10))) {
+      return res.status(400).json({ error: 'Tanggal catatan latihan kerja tidak valid.' });
+    }
+    const epLat = episodeLatihanBelumDiakhiri(k.id);
+    if (!epLat) {
+      return res.status(409).json({ error: 'Klien ini tidak punya episode Pembimbingan Latihan Kerja Anak yang belum diakhiri.' });
+    }
+    const kehadiran = jenisCatatan === 'LATIHAN_KERJA_SESI'
+      ? String(b.kehadiran || '').trim() : null;
+    if (jenisCatatan === 'LATIHAN_KERJA_SESI'
+      && !['Hadir', 'Tidak Hadir'].includes(kehadiran)) {
+      return res.status(400).json({ error: 'Sesi latihan kerja wajib kehadiran Hadir atau Tidak Hadir.' });
+    }
+    const fieldLat = fieldCatatanBimbinganV375(b);
+    const infoLat = db.prepare(`INSERT INTO catatan_bimbingan
+      (jadwal_id,klien_id,tanggal,catatan,materi_bimbingan,
+       jam_pelaksanaan,tempat_bimbingan,alamat_kegiatan,
+       jenis_catatan,kehadiran,kedudukan_id,created_by)
+      VALUES (NULL,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run(sid(b.klien_id), String(b.tanggal).slice(0, 10),
+        String(b.saran || b.catatan).trim().slice(0, 2000),
+        fieldLat.materi_bimbingan || epLat.bidang_keterampilan || null,
+        fieldLat.jam_pelaksanaan || null,
+        fieldLat.tempat_bimbingan || epLat.tempat_latihan_kerja || null,
+        fieldLat.alamat_kegiatan || null, jenisCatatan, kehadiran,
+        epLat.id, sid(req.user.id));
+    logAkt(b.klien_id, req.user.id,
+      jenisCatatan === 'LATIHAN_KERJA_SESI'
+        ? 'Sesi latihan kerja dicatat'
+        : 'Evaluasi akhir latihan kerja dicatat',
+      (kehadiran ? kehadiran + ' — ' : '') + String(b.tanggal).slice(0, 10));
+    return res.json({ ok: true, id: infoLat.lastInsertRowid,
+      jenis_catatan: jenisCatatan, kehadiran });
+  }
   // Catatan untuk jadwal Pendampingan/Sidang bukan program
   // pembimbingan — tidak ikut gerbang v1.58.
   if (!['Pendampingan', 'Sidang'].includes(jadwalJenis) && tolakBelumTerdaftar(res, k.id, 'catatan bimbingan')) return;
@@ -22937,7 +23013,7 @@ app.get('/api/buku-register', requireAuth, (req, res) => {
     return rows.map(r => {
       const k = peta.get(idKan(r.id));
       const keak = k ? k.keaktifan : klienKeaktifan(r.id);
-      return { ...r, keaktifan: keak, keaktifan_label: keaktifanLabelV152(keak), arsip_berakhir: arsipBerakhirDariKeaktifan(keak), bebas_murni: k ? k.bebas_murni : bebasMurniFlag(r.id) };
+      return { ...r, keaktifan: keak, keaktifan_label: (k && k.keaktifan_label) || keaktifanLabelV152(keak), arsip_berakhir: arsipBerakhirDariKeaktifan(keak), bebas_murni: k ? k.bebas_murni : bebasMurniFlag(r.id) };
     });
   };
   if (adaPeriode196) {
@@ -24247,7 +24323,7 @@ app.put('/api/klien/:id/penjamin/:pid', requireAuth, requireRegistrasi('registra
 const LAYANAN_PER_TAHAP = {
   PRA_AJUDIKASI: ['Litmas Diversi', 'Litmas Peradilan Anak', 'Litmas Anak <12 thn', 'Litmas Perawatan LPAS', 'Pendampingan Kepolisian', 'Pendampingan Kejaksaan', 'Pendampingan Pengadilan', 'Pendampingan Diversi Kepolisian', 'Pendampingan Diversi Kejaksaan', 'Pendampingan Diversi Pengadilan', 'Pra-Penuntutan'],
   AJUDIKASI: ['Litmas Sidang/Pengadilan', 'Diversi Pengadilan'],
-  PASCA_AJUDIKASI: ['Litmas PB', 'Litmas CB', 'Litmas CMB', 'Litmas Asimilasi', 'Litmas CMK', 'Litmas Mutasi', 'Litmas Pembinaan Awal', 'Litmas Grasi', 'Litmas Perubahan Pidana', 'Litmas Pembinaan LPKA', 'Pembimbingan PB', 'Pembimbingan CB', 'Pembimbingan CMB', 'Pembimbingan Asimilasi', 'Pidana Kerja Sosial', 'After Care'],
+  PASCA_AJUDIKASI: ['Litmas PB', 'Litmas CB', 'Litmas CMB', 'Litmas Asimilasi', 'Litmas CMK', 'Litmas Mutasi', 'Litmas Pembinaan Awal', 'Litmas Grasi', 'Litmas Perubahan Pidana', 'Litmas Pembinaan LPKA', 'Pembimbingan PB', 'Pembimbingan CB', 'Pembimbingan CMB', 'Pembimbingan Asimilasi', 'Pembimbingan Latihan Kerja Anak', 'Pidana Kerja Sosial', 'After Care'],
 };
 const LAYANAN_PROGRAM = {
   'Litmas Diversi': 'DIVERSI',
@@ -24276,6 +24352,7 @@ const LAYANAN_PROGRAM = {
   'Pembimbingan CB': 'CB',
   'Pembimbingan CMB': 'CMB',
   'Pembimbingan Asimilasi': 'ASIMILASI',
+  'Pembimbingan Latihan Kerja Anak': 'LATIHAN_KERJA',
   'Pidana Pengawasan': 'PENGAWASAN',
   'Pidana Kerja Sosial': 'KERJA_SOSIAL',
   'After Care': 'AFTER_CARE',
@@ -24287,7 +24364,7 @@ const LAYANAN_PROGRAM = {
 const LITMAS_SPESIFIK_V134 = new Set(['Litmas PB', 'Litmas CB', 'Litmas CMB', 'Litmas Asimilasi', 'Litmas CMK', 'Litmas Mutasi', 'Litmas Pembinaan Awal', 'Litmas Grasi', 'Litmas Perubahan Pidana', 'Litmas Pembinaan LPKA', 'Litmas Perawatan LPAS']);
 // 'Litmas Sidang/Pengadilan' dipetakan dari kategori klien (Anak -> SIDANG,
 // Dewasa -> PERADILAN_DEWASA); 'Pembimbingan' memakai body.program (wajib).
-const PROGRAM_DIKENAL = ['DIVERSI', 'SIDANG', 'DIVERSI_PENGADILAN', 'PERADILAN_ANAK', 'ANAK_DI_BAWAH_12', 'PERAWATAN_LPAS', 'PEMBINAAN_LPKA', 'SAKSI_KORBAN', 'ASIMILASI_PIHAK3', 'CUTI_KELUARGA', 'CMK', 'GRASI', 'PERUBAHAN_PIDANA', 'ASESMEN', 'ASIMILASI_NON_PIHAK3', 'ASIMILASI', 'PB', 'CB', 'CMB', 'MUTASI', 'PEMBIMBINGAN_AWAL', 'PERADILAN_DEWASA', 'PELAYANAN_RUTAN', 'PEMBINAAN_AWAL', 'PRA_PENUNTUTAN', 'PENDAMPINGAN', 'ANTAR_BAPAS', 'PENGAWASAN', 'KERJA_SOSIAL', 'AFTER_CARE'];
+const PROGRAM_DIKENAL = ['DIVERSI', 'SIDANG', 'DIVERSI_PENGADILAN', 'PERADILAN_ANAK', 'ANAK_DI_BAWAH_12', 'PERAWATAN_LPAS', 'PEMBINAAN_LPKA', 'SAKSI_KORBAN', 'ASIMILASI_PIHAK3', 'CUTI_KELUARGA', 'CMK', 'GRASI', 'PERUBAHAN_PIDANA', 'ASESMEN', 'ASIMILASI_NON_PIHAK3', 'ASIMILASI', 'PB', 'CB', 'CMB', 'MUTASI', 'PEMBIMBINGAN_AWAL', 'PERADILAN_DEWASA', 'PELAYANAN_RUTAN', 'PEMBINAAN_AWAL', 'PRA_PENUNTUTAN', 'PENDAMPINGAN', 'ANTAR_BAPAS', 'PENGAWASAN', 'KERJA_SOSIAL', 'AFTER_CARE', 'LATIHAN_KERJA'];
 // v1.34 — tafsir satu pilihan layanan wizard (dipakai bersama assign
 // POST /api/klien/:id/layanan dan ubah assign PUT .../layanan/:id
 // supaya keduanya tidak pernah berbeda aturan). Mengembalikan
@@ -24535,6 +24612,101 @@ function bersihkanCatatanKerjaLama(kedudukanId, programBaru) {
   } catch (e) { /* abaikan */ }
   return catatan;
 }
+
+// v3.88 — Pembimbingan Latihan Kerja Anak (pelatihan
+// kerja pengganti denda UU SPPA 71(1)c/71(3)/78): khusus
+// Anak, lama 3-12 bulan, dihitung sejak diregistrasikan
+// di Bapas (keputusan Fayhsa) — tanggal selesai turunan
+// server = tanggal registrasi/mulai + lama bulan
+// kalender, tidak diinput manual. Dasar hukumnya
+// putusan pengadilan (bukan SK reintegrasi); field
+// putusan/pasal memakai kolom perkara klien existing,
+// lama/tempat/bidang/pengadilan menempel episode.
+function validasiLatihanKerjaAnak(k, b, cadangan) {
+  const c = cadangan || {};
+  const teks = (v) => (v === null || v === undefined
+    ? '' : String(v).trim().slice(0, 300));
+  if (!k || k.kategori !== 'Anak') {
+    return { error: 'Pembimbingan Latihan Kerja Anak hanya untuk klien Anak — klien Dewasa tidak bisa di-assign layanan ini.' };
+  }
+  const noPutusan = teks(b.no_putusan) || teks(c.no_putusan);
+  const tglPutusan = tglISOValid(teks(b.tgl_putusan)
+    || teks(c.tgl_putusan));
+  const pengadilan = teks(b.pengadilan_putusan || b.pengadilan)
+    || teks(c.pengadilan_putusan);
+  const pasal = teks(b.pasal) || teks(c.pasal);
+  const lamaMentah = (b.lama_latihan_bulan !== undefined
+    && b.lama_latihan_bulan !== null && b.lama_latihan_bulan !== '')
+    ? b.lama_latihan_bulan : c.lama_latihan_bulan;
+  const lama = Number(lamaMentah);
+  const tempat = teks(b.tempat_latihan_kerja
+    || b.tempat_pelaksanaan) || teks(c.tempat_latihan_kerja)
+    || INSTANSI.nama;
+  const bidang = teks(b.bidang_keterampilan)
+    || teks(c.bidang_keterampilan);
+  if (teks(b.tgl_mulai) && !tglISOValid(teks(b.tgl_mulai))) {
+    return { error: 'Tanggal registrasi/mulai latihan kerja tidak valid — pakai format tanggal yang benar.' };
+  }
+  const tglMulai = tglISOValid(teks(b.tgl_mulai)
+    || teks(c.tgl_mulai)) || hariIniLocal();
+  if (!noPutusan) return { error: 'Pembimbingan Latihan Kerja Anak wajib nomor putusan pengadilan — lengkapi di Assign Layanan.' };
+  if (!tglPutusan) return { error: 'Pembimbingan Latihan Kerja Anak wajib tanggal putusan yang valid — lengkapi di Assign Layanan.' };
+  if (!pengadilan) return { error: 'Pembimbingan Latihan Kerja Anak wajib pengadilan yang memutus — lengkapi di Assign Layanan.' };
+  if (!pasal) return { error: 'Pembimbingan Latihan Kerja Anak wajib pasal — lengkapi di Assign Layanan.' };
+  if (!Number.isInteger(lama) || lama < 3 || lama > 12) {
+    return { error: 'Lama latihan kerja anak harus bilangan bulat 3–12 bulan (UU SPPA Pasal 78) — periksa putusannya.' };
+  }
+  if (!bidang) return { error: 'Pembimbingan Latihan Kerja Anak wajib bidang keterampilan — lengkapi di Assign Layanan.' };
+  const tglSelesai = tambahBulanKalender(tglMulai, lama);
+  if (!tglSelesai) return { error: 'Tanggal registrasi/mulai latihan kerja tidak valid — pakai format tanggal yang benar.' };
+  return { no_putusan: noPutusan, tgl_putusan: tglPutusan,
+    pengadilan_putusan: pengadilan, pasal,
+    lama_latihan_bulan: lama, tempat_latihan_kerja: tempat,
+    bidang_keterampilan: bidang, tgl_mulai: tglMulai,
+    tgl_selesai: tglSelesai };
+}
+// Dasar hukum registrasi episode latihan = Putusan
+// Hakim dari field assign (satu isian, tidak dobel
+// dengan bagian Penyerahan Berkas wizard).
+function sinkronDasarHukumLatihan(registrasiId, lat) {
+  if (!registrasiId || !lat) return;
+  try {
+    db.prepare(`UPDATE registrasi SET
+      dasar_hukum_jenis='PUTUSAN_HAKIM', dasar_hukum_nomor=?,
+      dasar_hukum_tanggal=?, dasar_hukum_penerbit=?
+      WHERE id=?`).run(lat.no_putusan, lat.tgl_putusan,
+      lat.pengadilan_putusan, registrasiId);
+  } catch (e) { /* kolom lama */ }
+}
+function simpanEpisodeLatihan(klienId, kedudukanId, lat) {
+  try {
+    db.prepare(`UPDATE kedudukan_hukum SET
+      lama_latihan_bulan=?, tempat_latihan_kerja=?,
+      bidang_keterampilan=?, pengadilan_putusan=?,
+      tgl_mulai=?, tgl_akhir=? WHERE id=?`)
+      .run(lat.lama_latihan_bulan, lat.tempat_latihan_kerja,
+        lat.bidang_keterampilan, lat.pengadilan_putusan,
+        lat.tgl_mulai, lat.tgl_selesai, kedudukanId);
+  } catch (e) { /* migrasi v3.88 belum jalan di DB lama */ }
+  // Selaraskan periode klien: H-7/Beranda/Agenda membaca
+  // klien.tgl_akhir pola pembimbingan existing.
+  try {
+    db.prepare(`UPDATE klien SET tgl_mulai=?, tgl_akhir=?,
+      updated_at=datetime('now','localtime') WHERE id=?`)
+      .run(lat.tgl_mulai, lat.tgl_selesai, klienId);
+  } catch (e) { /* abaikan */ }
+}
+// Episode latihan kerja yang belum ditutup pengakhiran
+// (status kedudukan Aktif walau tanggal selesai lewat).
+function episodeLatihanBelumDiakhiri(klienId) {
+  try {
+    return db.prepare(`SELECT * FROM kedudukan_hukum
+      WHERE klien_id IN (?, ?||'.0') AND program='LATIHAN_KERJA'
+        AND status='Aktif' AND arsip_pada IS NULL
+      ORDER BY id DESC LIMIT 1`)
+      .get(sid(klienId), sid(klienId)) || null;
+  } catch (e) { return null; }
+}
 // v1.54 — Assign Layanan sebagai fungsi internal transaksional:
 // dipakai endpoint assign + wizard atomik. Gagal di tengah =
 // rollback penuh (kedudukan/Litmas/catatan kerja/alur tidak
@@ -24553,6 +24725,20 @@ function assignLayananInternal(klienId, payload, user) {
   const tafsir = tafsirJenisLayanan(k, b);
   if (tafsir.error) throw { status: 400, error: tafsir.error, ...(tafsir.wajib_kurang ? { wajib_kurang: tafsir.wajib_kurang } : {}) };
   const { jenisLayanan, tahap, program, jenisLitmas, isLitmas } = tafsir;
+  // v3.88 — latihan kerja anak: validasi khusus di depan
+  // (Anak saja, putusan lengkap, lama 3-12) sebelum baris
+  // apa pun ditulis; tanggal selesai turunan server.
+  let latihan = null;
+  if (program === 'LATIHAN_KERJA') {
+    latihan = validasiLatihanKerjaAnak(k, b);
+    if (latihan.error) throw { status: 400, error: latihan.error };
+    b.tgl_mulai = latihan.tgl_mulai;
+    b.tgl_akhir = latihan.tgl_selesai;
+    b.tgl_ekspirasi = null;
+    b.no_putusan = latihan.no_putusan;
+    b.tgl_putusan = latihan.tgl_putusan;
+    b.pasal = latihan.pasal;
+  }
   // v1.55 — mandatory assign layanan (data baru): tahap/layanan +
   // tanggal mulai selalu; Litmas wajib pemohon; Pembimbingan dan
   // Pengawasan wajib tanggal akhir/ekspirasi (status Berakhir
@@ -24594,6 +24780,10 @@ function assignLayananInternal(klienId, payload, user) {
   // v1.47 — assign pembimbingan wajib registrasi berdasar hukum/SK
   // tertaut (wizard mengirim registrasi_id; server memvalidasinya).
   if (adalahAssignPembimbingan(jenisLayanan)) {
+    if (latihan && regB1) sinkronDasarHukumLatihan(regB1.id, latihan);
+    if (latihan && !b.registrasi_id) {
+      throw { status: 400, error: 'Pembimbingan Latihan Kerja Anak wajib lewat Wizard Registrasi (jenis penyerahan Putusan Hakim) supaya dasar hukum putusan tertaut episode latihannya.' };
+    }
     const cekDh = registrasiDasarHukum(k.id, b.registrasi_id);
     if (cekDh.error) throw { status: 400, error: cekDh.error };
     regB1 = cekDh.reg;
@@ -24685,6 +24875,7 @@ function assignLayananInternal(klienId, payload, user) {
       .run(b.tgl_mulai_ditahan || null, b.tgl_sepertiga || null, b.tgl_setengah || null,
         b.tgl_duapertiga || null, b.tgl_ekspirasi || null, b.tgl_ekspirasi || b.tgl_akhir || null, kedudukanId);
   } catch (e) { /* abaikan */ }
+  if (latihan) simpanEpisodeLatihan(k.id, kedudukanId, latihan);
   // v1.52 — cermin klien.status tidak lagi ditulis saat assign.
   // v1.22 — layanan dari registrasi B1: isi registrasi.kedudukan_id
   // (tautan episode untuk dasar hukum, §3.7) + ikat ke alur B-nya
@@ -24784,7 +24975,7 @@ function assignLayananInternal(klienId, payload, user) {
       buatAlur({ klien_id: k.id, registrasi_id: regB1 ? regB1.id : null, kedudukan_id: kedudukanId, litmas_id: litmasId, jenis_usulan: program, tahap: 'LAYANAN', pk_id: null, actorId: user.id, eventJenis: 'LAYANAN', eventJudul: `Layanan di-assign: ${jenisLayanan}`, eventCatatan: `${jenisLayanan} (${program}, ${tahap})${litmasId ? ` — Litmas #${litmasId}, tenggat ${deadlineLitmas}` : ''}` });
     }
   } catch (e) { console.log('v1.11 alur (layanan) dilewati:', e.message); }
-  return { ok: true, kedudukan_id: kedudukanId, kedudukan_baru: kedudukanBaru, litmas_id: litmasId, dokumen_usulan_id: dokUsulanId, penjamin_id: pjEpisode ? pjEpisode.id : null, jadwal_id: jadwalId, ...catatanKerja, jenis_layanan: jenisLayanan, program, tahap, deadline: deadlineLitmas, registrasi_id: regB1 ? regB1.id : null, registrasi_wakil_id: registrasiWakilId };
+  return { ok: true, kedudukan_id: kedudukanId, kedudukan_baru: kedudukanBaru, litmas_id: litmasId, dokumen_usulan_id: dokUsulanId, penjamin_id: pjEpisode ? pjEpisode.id : null, jadwal_id: jadwalId, ...catatanKerja, jenis_layanan: jenisLayanan, program, tahap, deadline: deadlineLitmas, registrasi_id: regB1 ? regB1.id : null, registrasi_wakil_id: registrasiWakilId, ...(latihan ? { latihan_kerja: latihan, tgl_selesai_latihan: latihan.tgl_selesai } : {}) };
   });
 }
 
@@ -24887,6 +25078,28 @@ app.put('/api/klien/:id/layanan/:kedudukanId', requireAuth, requireRegistrasi('r
   // ditolak di depan (bukan diam-diam diabaikan sesudah ubah assign).
   if (b.penjamin_id && !penjaminBaris(k.id, b.penjamin_id)) {
     return res.status(400).json({ error: 'Penjamin yang dipilih bukan penjamin klien ini — pilih penjamin aktif/riwayat klien ini di langkah Penjamin.' });
+  }
+  // v3.88 — ubah assign menjadi latihan kerja anak:
+  // validasi yang sama dengan assign baru (Anak saja,
+  // putusan lengkap, lama 3-12, selesai turunan); field
+  // kosong jatuh ke nilai episode/klien yang sudah ada.
+  let latihanUbah = null;
+  if (program === 'LATIHAN_KERJA') {
+    latihanUbah = validasiLatihanKerjaAnak(k, b, {
+      no_putusan: k.no_putusan, tgl_putusan: k.tgl_putusan,
+      pengadilan_putusan: ked.pengadilan_putusan,
+      pasal: k.pasal, lama_latihan_bulan: ked.lama_latihan_bulan,
+      tempat_latihan_kerja: ked.tempat_latihan_kerja,
+      bidang_keterampilan: ked.bidang_keterampilan,
+      tgl_mulai: ked.tgl_mulai,
+    });
+    if (latihanUbah.error) return res.status(400).json({ error: latihanUbah.error });
+    b.tgl_mulai = latihanUbah.tgl_mulai;
+    b.tgl_akhir = latihanUbah.tgl_selesai;
+    b.tgl_ekspirasi = null;
+    b.no_putusan = latihanUbah.no_putusan;
+    b.tgl_putusan = latihanUbah.tgl_putusan;
+    b.pasal = latihanUbah.pasal;
   }
   // v1.55 — ubah assign memakai mandatory yang sama, nilai lama
   // kedudukan menjadi fallback (baris lama tidak ditolak retroaktif
@@ -25002,6 +25215,11 @@ app.put('/api/klien/:id/layanan/:kedudukanId', requireAuth, requireRegistrasi('r
   // tertaut (registrasi kiriman, atau registrasi tertaut kedudukan ini
   // yang sudah berdasar hukum).
   if (adalahAssignPembimbingan(jenisLayanan)) {
+    if (latihanUbah) {
+      const regLat = b.registrasi_id || (regTertaut && regTertaut.id);
+      if (!regLat) return res.status(400).json({ error: 'Pembimbingan Latihan Kerja Anak wajib tertaut registrasi berdasar hukum putusan — daftarkan lewat Wizard Registrasi (jenis penyerahan Putusan Hakim).' });
+      sinkronDasarHukumLatihan(regLat, latihanUbah);
+    }
     const cekDh = registrasiDasarHukum(k.id, b.registrasi_id || (regTertaut && regTertaut.id));
     if (cekDh.error) return res.status(400).json({ error: cekDh.error });
     if (b.registrasi_id) {
@@ -25082,6 +25300,17 @@ app.put('/api/klien/:id/layanan/:kedudukanId', requireAuth, requireRegistrasi('r
         tahapanBaru.tgl_ekspirasi || tglAkhirBaru,
         tahapanBaru.tgl_mulai_ditahan, tahapanBaru.tgl_sepertiga, tahapanBaru.tgl_setengah,
         tahapanBaru.tgl_duapertiga, tahapanBaru.tgl_ekspirasi, ked.id);
+    if (latihanUbah) simpanEpisodeLatihan(k.id, ked.id, latihanUbah);
+    else if (ked.program === 'LATIHAN_KERJA') {
+      // Berpindah keluar latihan kerja: rincian episode
+      // lama dibersihkan supaya tidak menempel layanan lain.
+      try {
+        db.prepare(`UPDATE kedudukan_hukum SET
+          lama_latihan_bulan=NULL, tempat_latihan_kerja=NULL,
+          bidang_keterampilan=NULL, pengadilan_putusan=NULL
+          WHERE id=?`).run(ked.id);
+      } catch (e) { /* kolom lama */ }
+    }
     const kedSegar = db.prepare('SELECT * FROM kedudukan_hukum WHERE id=?').get(ked.id);
     const tahapTurunan = tahapKedudukan(kedSegar);
     aktifkanKedudukan(k, { tahap: tahapTurunan, jenis: jenisKed, program }, req.user.id);
@@ -28027,7 +28256,7 @@ function jawabanKlienSpesifikMonaV319(user, klien) {
   const jawaban = 'Baik, Bapak/Ibu. ' + catatanMirip + 'Untuk klien ' + klien.nama
     + ' (' + klien.kategori + '), per hari ini (' + fmtTglID(hariIni) + '): '
     + (pkNama ? 'PK penanggung jawabnya ' + pkNama + ', ' : 'PK penanggung jawabnya belum tercatat, ')
-    + (aktif ? 'statusnya Aktif Bimbingan'
+    + (aktif ? 'statusnya ' + ((baris && baris.keaktifan_label) || 'Aktif Bimbingan')
       : sudahBerakhir ? 'statusnya Berakhir'
       : 'statusnya Belum Aktif Bimbingan')
     + ', ' + wajlapTeks
@@ -29930,7 +30159,13 @@ function tugasSprintPkV378(user) {
       const adaLitmas = !!lit || /litmas|penelitian kemasyarakatan/.test(teks);
       // Pembimbingan klien dikecualikan: tugas pembimbingan/
       // program integrasi tanpa episode Litmas berjalan.
-      const pembimbingan = !adaLitmas && (/pembimbingan/.test(teks)
+      // v3.88 — tugas latihan kerja anak eksekusi putusan:
+      // PK boleh memilihnya untuk Surat Perintah (jenis
+      // generik Lainnya, isi disunting di form).
+      const latihanKerja = String((ked && ked.program) || '')
+        .toUpperCase() === 'LATIHAN_KERJA'
+        || /latihan kerja/.test(teks);
+      const pembimbingan = !latihanKerja && !adaLitmas && (/pembimbingan/.test(teks)
         || /^(pb|cb|cmb|asimilasi|kerja_sosial)$/
           .test(String((ked && ked.program) || klien.jenis_program || '')
             .toLowerCase()));
@@ -29964,13 +30199,18 @@ function tugasSprintPkV378(user) {
         klien_id: t.klien_id, klien_nama: klien.nama || 'Klien',
         kategori: klien.kategori || null,
         jenis_tugas: t.jenis_tugas || null,
-        layanan_label: definisi.label,
+        layanan_label: latihanKerja
+          ? 'Pembimbingan Latihan Kerja Anak' : definisi.label,
         jenis_sprint: jenisSprint,
-        perihal: definisi.perihal
+        perihal: (latihanKerja
+          ? 'Pembimbingan Latihan Kerja Anak' : definisi.perihal)
           + (klien.nama ? ' — ' + klien.nama : ''),
         menimbang: definisi.menimbang.join('\n'),
         dasar: dasar.join('\n'),
-        untuk: definisi.untuk + ' ' + (anak ? 'Anak' : 'Klien')
+        untuk: (latihanKerja
+          ? 'Melaksanakan pembimbingan latihan kerja anak'
+            + ' sesuai putusan pengadilan untuk'
+          : definisi.untuk) + ' ' + (anak ? 'Anak' : 'Klien')
           + ' yang dimaksud: ' + (klien.nama || '—')
           + (noreg ? ' (' + noreg + ')' : '') + '.',
         tempat: (lit && lit.pemohon) || null,
@@ -33060,7 +33300,7 @@ app.put('/api/orientasi/:id', requireAuth, (req, res) => {
 // nomor kartu/tanggal orientasi yang belum tercatat tampil
 // "belum tercatat", tidak dikarang. Catat Orientasi existing
 // (POST /api/klien/:id/orientasi) tidak berubah.
-const PROGRAM_LABEL_DOKUMEN_V192 = { PB: 'PB — Pembebasan Bersyarat', CB: 'CB — Cuti Bersyarat', CMB: 'CMB — Cuti Menjelang Bebas', ASIMILASI: 'Asimilasi', CMK: 'CMK — Cuti Mengunjungi Keluarga', MUTASI: 'Mutasi/Pindah', PEMBINAAN_AWAL: 'Pembinaan Awal', GRASI: 'Grasi', PERUBAHAN_PIDANA: 'Perubahan Pidana', PERAWATAN_LPAS: 'Perawatan di LPAS', PEMBINAAN_LPKA: 'Pembinaan di LPKA', DIVERSI: 'Diversi Anak', PENGAWASAN: 'Pidana Pengawasan', KERJA_SOSIAL: 'Pidana Kerja Sosial', AFTER_CARE: 'After Care' };
+const PROGRAM_LABEL_DOKUMEN_V192 = { PB: 'PB — Pembebasan Bersyarat', CB: 'CB — Cuti Bersyarat', CMB: 'CMB — Cuti Menjelang Bebas', ASIMILASI: 'Asimilasi', CMK: 'CMK — Cuti Mengunjungi Keluarga', MUTASI: 'Mutasi/Pindah', PEMBINAAN_AWAL: 'Pembinaan Awal', GRASI: 'Grasi', PERUBAHAN_PIDANA: 'Perubahan Pidana', PERAWATAN_LPAS: 'Perawatan di LPAS', PEMBINAAN_LPKA: 'Pembinaan di LPKA', DIVERSI: 'Diversi Anak', PENGAWASAN: 'Pidana Pengawasan', KERJA_SOSIAL: 'Pidana Kerja Sosial', AFTER_CARE: 'After Care', LATIHAN_KERJA: 'Pembimbingan Latihan Kerja Anak' };
 app.get('/api/klien/:id/dokumen-pembimbingan', requireAuth, (req, res) => {
   const jenis = String(req.query.jenis || 'orientasi').toLowerCase();
   if (!['orientasi', 'kartu'].includes(jenis)) {
@@ -33455,6 +33695,30 @@ function migrateV386() {
   }
 }
 try { migrateV386(); } catch (e) { console.log('Migrasi v3.86 dilewati:', e.message); }
+// v3.88 — Pembimbingan Latihan Kerja Anak: rincian
+// episode latihan menempel kedudukan (lama/tempat/
+// bidang/pengadilan), sesi/absensi/evaluasi akhir
+// menempel catatan_bimbingan existing (jenis/kehadiran/
+// kedudukan). Kolom nullable idempoten: baris lama NULL
+// tetap terbaca, tidak ada backfill/data diubah.
+function migrateV388() {
+  const tambah = (tabel, col, def) => {
+    const cols = db.prepare(`PRAGMA table_info(${tabel})`)
+      .all().map(c => c.name);
+    if (cols.length && !cols.includes(col)) {
+      db.exec(`ALTER TABLE ${tabel} ADD COLUMN ${col} ${def}`);
+    }
+  };
+  tambah('kedudukan_hukum', 'lama_latihan_bulan', 'INTEGER');
+  tambah('kedudukan_hukum', 'tempat_latihan_kerja', 'TEXT');
+  tambah('kedudukan_hukum', 'bidang_keterampilan', 'TEXT');
+  tambah('kedudukan_hukum', 'pengadilan_putusan', 'TEXT');
+  tambah('catatan_bimbingan', 'jenis_catatan', 'TEXT');
+  tambah('catatan_bimbingan', 'kehadiran', 'TEXT');
+  tambah('catatan_bimbingan', 'kedudukan_id',
+    'INTEGER REFERENCES kedudukan_hukum(id)');
+}
+try { migrateV388(); } catch (e) { console.log('Migrasi v3.88 dilewati:', e.message); }
 // v2.71 — label layanan asesmen mengikuti tahap episode yang
 // sedang berjalan, BUKAN status tersimpan kedudukan (koreksi
 // Fayhsa 22 Des 2026: klien masih Litmas CB tampil "CB Aktif").

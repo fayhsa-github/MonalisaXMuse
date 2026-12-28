@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.87';
+const APP_VERSION = 'v3.88';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -459,7 +459,7 @@ function riwayatNoHpHTML(k) {
   if (!lama.length) return '';
   return `<div class="meta" style="margin-top:4px">Riwayat nomor lama: ${lama.map(r => `${esc(r.no_hp)} <span class="badge slate">${esc(r.label || 'Nomor lama')}</span>${r.sumber ? ' <span class="muted">(' + esc(r.sumber) + ')</span>' : ''}`).join(' • ')}</div>`;
 }
-const PROGRAM_LABEL = { PB: 'PB — Pembebasan Bersyarat', CB: 'CB — Cuti Bersyarat', CMB: 'CMB — Cuti Menjelang Bebas', ASIMILASI: 'Asimilasi', CMK: 'CMK — Cuti Mengunjungi Keluarga', MUTASI: 'Mutasi/Pindah', PEMBINAAN_AWAL: 'Pembinaan Awal', GRASI: 'Grasi', PERUBAHAN_PIDANA: 'Perubahan Pidana', PERAWATAN_LPAS: 'Perawatan di LPAS', PEMBINAAN_LPKA: 'Pembinaan di LPKA', DIVERSI: 'Diversi Anak', PENGAWASAN: 'Pidana Pengawasan', KERJA_SOSIAL: 'Pidana Kerja Sosial', AFTER_CARE: 'After Care' };
+const PROGRAM_LABEL = { PB: 'PB — Pembebasan Bersyarat', CB: 'CB — Cuti Bersyarat', CMB: 'CMB — Cuti Menjelang Bebas', ASIMILASI: 'Asimilasi', CMK: 'CMK — Cuti Mengunjungi Keluarga', MUTASI: 'Mutasi/Pindah', PEMBINAAN_AWAL: 'Pembinaan Awal', GRASI: 'Grasi', PERUBAHAN_PIDANA: 'Perubahan Pidana', PERAWATAN_LPAS: 'Perawatan di LPAS', PEMBINAAN_LPKA: 'Pembinaan di LPKA', DIVERSI: 'Diversi Anak', PENGAWASAN: 'Pidana Pengawasan', KERJA_SOSIAL: 'Pidana Kerja Sosial', AFTER_CARE: 'After Care', LATIHAN_KERJA: 'Pembimbingan Latihan Kerja Anak' };
 const programLabel = k => PROGRAM_LABEL[k] || k || '-';
 // v1.68 — daftar langsung satu sumber (agama sama di wizard klien,
 // penjamin, dan ubah data); nilai lama di luar daftar tetap terpilih.
@@ -1001,7 +1001,7 @@ function statusBadge(st) {
 // Berakhir) mendapat lencana tambahan supaya tidak hilang di angka Berakhir.
 function keaktifanBadge(k) {
   if (!k) return '';
-  if (k.keaktifan === 'aktif') return '<span class="badge">Aktif Bimbingan</span>';
+  if (k.keaktifan === 'aktif') return '<span class="badge">' + esc(k.keaktifan_label || 'Aktif Bimbingan') + '</span>'; // v3.88 label server (latihan kerja)
   if (k.keaktifan === 'belum_aktif') return '<span class="badge slate">Belum Aktif Bimbingan</span>';
   if (k.keaktifan === 'litmas_saja') return '<span class="badge slate">Litmas Saja</span>';
   // v1.93 — Berakhir terarsip otomatis (turunan, riwayat tetap).
@@ -3269,6 +3269,7 @@ const LAMPIRAN_ASSIGN_V386 = {
   kerja_sosial: 'Putusan/penetapan hakim pidana kerja sosial',
   pengawasan: 'Putusan/penetapan hakim pidana pengawasan',
   after_care: 'SK Kepala Bapas (After Care)',
+  latihan_kerja_anak: 'Putusan pengadilan pidana pelatihan kerja anak',
 };
 function kelompokLampiranAssign(jenis) {
   const j = String(jenis || '');
@@ -3276,6 +3277,7 @@ function kelompokLampiranAssign(jenis) {
     'Litmas Perawatan LPAS', 'Litmas Sidang/Pengadilan',
     'Diversi Pengadilan'].includes(j)) return 'litmas_anak';
   if (j.startsWith('Litmas ')) return 'litmas_pasca';
+  if (j === 'Pembimbingan Latihan Kerja Anak') return 'latihan_kerja_anak'; // v3.88 sebelum awalan Pembimbingan
   if (j.startsWith('Pembimbingan') || j.startsWith('Program Integrasi')) return 'pembimbingan';
   if (j.startsWith('Pendampingan') || j === 'Pra-Penuntutan') return 'pendampingan';
   if (j === 'Pidana Kerja Sosial') return 'kerja_sosial';
@@ -3290,7 +3292,7 @@ function kelompokLampiranAssign(jenis) {
 function kunciPerkaraTampilV386(kelompok) {
   if (!kelompok || kelompok === 'litmas_pasca'
     || kelompok === 'pembimbingan' || kelompok === 'pengawasan') return null;
-  if (kelompok === 'kerja_sosial') return ['no_putusan', 'tgl_putusan'];
+  if (kelompok === 'kerja_sosial' || kelompok === 'latihan_kerja_anak') return ['no_putusan', 'tgl_putusan'];
   return [];
 }
 function perkaraLayananHTML(prefix, nilai, sumber, kelompok) {
@@ -5406,7 +5408,7 @@ function renderKlienTable(totalPages) {
   const bisaTetapkanPK = KLIEN_FILTER.pk_kosong && bisaBagianRegistrasi(); // v1.47 penunjukan PK hanya Bagian Registrasi
   el.innerHTML = `${KLIEN_PERKAT ? `<p class="hint" style="margin:0 0 8px"><span class="badge info">Dewasa ${KLIEN_PERKAT.Dewasa || 0}</span> <span class="badge violet">Anak ${KLIEN_PERKAT.Anak || 0}</span> <span class="muted">dari ${KLIEN_TOTAL} klien hasil filter saat ini</span></p>` : ''}<div class="table-wrap"><table><thead><tr><th>Klien</th><th>Kategori</th><th>Program</th><th>PK</th><th>Risiko</th><th>Keaktifan</th><th class="actions">Aksi</th></tr></thead><tbody>
   ${list.map(k => `<tr>
-    <td><div class="cell-name">${avatarKlienHTML(k, 'sm')}<div><b>${esc(k.nama)}</b> ${residivisBadge(k)} ${residivisGandaBadge(k)} ${k.keaktifan === 'aktif' ? '<span class="badge">Aktif Bimbingan</span>' : k.keaktifan === 'belum_aktif' ? '<span class="badge slate">Belum Aktif Bimbingan</span>' : ''} ${isContoh(k) ? '<span class="badge violet">CONTOH</span>' : ''}<span>${esc(noRegTampil(k))}${k.no_hp ? ' • HP ' + esc(k.no_hp) : ''}</span></div></div></td>
+    <td><div class="cell-name">${avatarKlienHTML(k, 'sm')}<div><b>${esc(k.nama)}</b> ${residivisBadge(k)} ${residivisGandaBadge(k)} ${k.keaktifan === 'aktif' ? '<span class="badge">' + esc(k.keaktifan_label || 'Aktif Bimbingan') + '</span>' : k.keaktifan === 'belum_aktif' ? '<span class="badge slate">Belum Aktif Bimbingan</span>' : ''} ${isContoh(k) ? '<span class="badge violet">CONTOH</span>' : ''}<span>${esc(noRegTampil(k))}${k.no_hp ? ' • HP ' + esc(k.no_hp) : ''}</span></div></div></td>
     <td>${kategoriBadge(k.kategori)}</td><td>${programLabel(k.jenis_program)}</td><td>${esc(k.pk_nama || '-')}</td>
     <td>${risikoBadge(k.asesmen_risiko)}</td><td>${keaktifanBadge(k)}</td>
     <td class="actions">${bisaTetapkanPK ? `<button class="gold sm" onclick="show('registrasi-wizard', {fresh:true})" title="Wizard Registrasi: data klien, penjamin, assign layanan, penunjukan PK">+ Registrasi Baru</button> ` : ''}<button class="ghost sm" onclick="show('profil',${k.id})">Profil Klien 360 →</button></td></tr>`).join('')}
@@ -5926,8 +5928,9 @@ function tabBodyHTML(k, ks, ksPct) {
       : (j.jenis === 'Wajib Lapor'
         ? `<button class="primary sm noprint" onclick="openWajibLaporModal(${k.id}, '${j.tanggal}', 'profil', ${j.id})">✓ Hadir</button><button class="ghost sm noprint" onclick="setJadwal(${j.id},'Tidak Hadir')">Tidak Hadir</button>`
         : `<button class="primary sm noprint" onclick="setJadwal(${j.id},'Hadir')">✓ Hadir</button><button class="ghost sm noprint" onclick="setJadwal(${j.id},'Tidak Hadir')">Tidak Hadir</button>`)) : `<span class="badge">${esc(j.status)}</span>`}</div>`).join('') : emptyState('🗓', 'Belum ada jadwal', 'Tambah jadwal Kunjungan Rumah, Konseling, Pendampingan, atau Sidang lewat tombol + Tambah Jadwal di atas. Wajib Lapor bulanan muncul otomatis dari wajib lapor terakhir / tanggal register / tanggal mulai.')}
+    ${latihanKerjaSectionHTML(k)}
     <div class="divider"></div><h3>Catatan Bimbingan Tercatat</h3>
-    ${(k.catatan_bimbingan || []).length ? k.catatan_bimbingan.map(c => `<div class="list-row"><div class="grow"><b>${fmtTgl(c.tanggal)}</b>${c.pk_nama ? ' • PK: ' + esc(c.pk_nama) : ''}<div class="meta">${esc(c.catatan || '—')}</div></div><button class="primary sm noprint" onclick="cetakCatatanBimbingan(${c.id}, '${c.tanggal}')">🖨 Cetak Catatan Hasil Bimbingan</button></div>`).join('') : '<p class="muted small">Belum ada catatan bimbingan tercatat.</p>'}
+    ${(k.catatan_bimbingan || []).filter(c => !String(c.jenis_catatan || '').startsWith('LATIHAN_KERJA')).length ? k.catatan_bimbingan.filter(c => !String(c.jenis_catatan || '').startsWith('LATIHAN_KERJA')).map(c => `<div class="list-row"><div class="grow"><b>${fmtTgl(c.tanggal)}</b>${c.pk_nama ? ' • PK: ' + esc(c.pk_nama) : ''}<div class="meta">${esc(c.catatan || '—')}</div></div><button class="primary sm noprint" onclick="cetakCatatanBimbingan(${c.id}, '${c.tanggal}')">🖨 Cetak Catatan Hasil Bimbingan</button></div>`).join('') : '<p class="muted small">Belum ada catatan bimbingan tercatat.</p>'}
     <div class="divider"></div><div class="card-head"><h3>Pelanggaran &amp; Pengawasan</h3>${klienSedangDibimbingUI(k) ? `<button class="ghost sm noprint" onclick="openPelanggaranModal(${k.id})">+ Catat Pelanggaran</button>` : ''}</div>
     ${klienSedangDibimbingUI(k) ? '' : `<p class="hint">${PESAN_BELUM_TERDAFTAR_UI} Pengawasan, pencabutan, Bimker, izin, dan program pembimbingan belum bisa dilakukan untuk klien ini.</p>`}
     ${(k.pelanggaran || []).length ? k.pelanggaran.map(p => `<div class="list-row"><div class="grow"><b>${esc(p.jenis)}</b> — ${fmtTgl(p.tanggal)}<div class="meta">${esc(p.keterangan || '')}</div><div class="meta">Tindak lanjut: ${esc(p.tindak_lanjut || '-')}</div></div></div>`).join('') : '<p class="muted small">Tidak ada pelanggaran tercatat.</p>'}
@@ -5948,6 +5951,51 @@ function tabBodyHTML(k, ks, ksPct) {
 // Litmas = progres Litmas, pembimbingan belum/tidak aktif =
 // Belum Aktif/Tidak Aktif dari server, Berjalan hanya layanan
 // non-pembimbingan yang memang berjalan.
+
+// v3.88 — Pembimbingan Latihan Kerja Anak di Profil tab
+// Jadwal & Bimbingan: ringkasan episode + catat sesi/
+// absensi/progres + evaluasi akhir (catatan jenis baru,
+// terpisah dari wajib lapor; tanpa menu baru/Sidang TPP).
+function episodeLatihanUI(k) {
+  return (k.kedudukan || []).find(x =>
+    x.program === 'LATIHAN_KERJA' && x.status === 'Aktif') || null;
+}
+function latihanKerjaSectionHTML(k) {
+  const ep = episodeLatihanUI(k);
+  if (!ep) return '';
+  const sesi = (k.catatan_bimbingan || []).filter(c =>
+    String(c.jenis_catatan || '').startsWith('LATIHAN_KERJA'));
+  return `<div class="divider"></div><div class="card-head"><h3>Pembimbingan Latihan Kerja Anak</h3><div class="btn-row noprint"><button class="primary sm" onclick="openCatatLatihanModal(${k.id},'LATIHAN_KERJA_SESI')">+ Catat Sesi / Absensi</button><button class="ghost sm" onclick="openCatatLatihanModal(${k.id},'LATIHAN_KERJA_EVALUASI_AKHIR')">Evaluasi Akhir</button></div></div>
+  <p class="hint">Putusan ${esc(k.no_putusan || '-')} ${k.tgl_putusan ? '(' + fmtTgl(k.tgl_putusan) + ')' : ''}${ep.pengadilan_putusan ? ' • ' + esc(ep.pengadilan_putusan) : ''} • lama ${esc(ep.lama_latihan_bulan || '-')} bulan sejak registrasi ${fmtTgl(ep.tgl_mulai)} s.d. <b>${fmtTgl(ep.tgl_akhir)}</b> • tempat: ${esc(ep.tempat_latihan_kerja || '-')} • bidang: ${esc(ep.bidang_keterampilan || '-')}.</p>
+  ${sesi.length ? sesi.map(c => `<div class="list-row"><div class="grow"><b>${c.jenis_catatan === 'LATIHAN_KERJA_EVALUASI_AKHIR' ? 'Evaluasi akhir latihan kerja' : 'Sesi latihan kerja'} — ${fmtTgl(c.tanggal)}</b>${c.kehadiran ? ' <span class="badge' + (c.kehadiran === 'Hadir' ? '' : ' danger') + '">' + esc(c.kehadiran) + '</span>' : ''}${c.pk_nama ? ' • PK: ' + esc(c.pk_nama) : ''}<div class="meta">${esc(c.catatan || '—')}${c.materi_bimbingan ? ' • Materi: ' + esc(c.materi_bimbingan) : ''}${c.tempat_bimbingan ? ' • ' + esc(c.tempat_bimbingan) : ''}</div></div></div>`).join('') : '<p class="muted small">Belum ada sesi latihan kerja tercatat.</p>'}`;
+}
+function openCatatLatihanModal(kid, jenisCatatan) {
+  const evaluasi = jenisCatatan === 'LATIHAN_KERJA_EVALUASI_AKHIR';
+  openModal(evaluasi ? 'Evaluasi Akhir Latihan Kerja' : 'Catat Sesi / Absensi Latihan Kerja',
+    `<div class="form-grid">
+      <div><label>Tanggal <span class="req">*</span></label><input id="latTgl" type="date" value="${todayISO(0)}"></div>
+      ${evaluasi ? '' : '<div><label>Kehadiran <span class="req">*</span></label><select id="latHadir"><option>Hadir</option><option>Tidak Hadir</option></select></div>'}
+      <div><label>${evaluasi ? 'Materi / bidang yang dinilai' : 'Materi sesi'}</label><input id="latMateri" placeholder="cth: praktik pertukangan kayu"></div>
+      <div><label>Tempat</label><input id="latTempat" placeholder="Kosongkan bila di tempat pelaksanaan tercatat"></div>
+      <div class="full"><label>${evaluasi ? 'Evaluasi akhir / laporan penyelesaian' : 'Catatan progres'} <span class="req">*</span></label><textarea id="latCatatan" rows="3" placeholder="${evaluasi ? 'Hasil akhir latihan, keterampilan yang dicapai, rekomendasi penyelesaian' : 'Progres sesi ini, atau alasan tidak hadir'}"></textarea></div>
+    </div>`,
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="submitCatatLatihan(${kid},'${jenisCatatan}')">Simpan</button>`);
+}
+async function submitCatatLatihan(kid, jenisCatatan) {
+  const v = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+  if (!v('latTgl') || !v('latCatatan')) { toast('Tanggal dan catatan wajib diisi.', 'err'); return; }
+  try {
+    await api('/api/catatan-bimbingan', { method: 'POST', body: JSON.stringify({
+      klien_id: kid, tanggal: v('latTgl'), catatan: v('latCatatan'),
+      jenis_catatan: jenisCatatan, kehadiran: v('latHadir') || null,
+      materi_bimbingan: v('latMateri') || null,
+      tempat_bimbingan: v('latTempat') || null }) });
+    closeModal();
+    toast(jenisCatatan === 'LATIHAN_KERJA_EVALUASI_AKHIR'
+      ? 'Evaluasi akhir latihan kerja tercatat.' : 'Sesi latihan kerja tercatat.');
+    if (CUR_VIEW === 'profil' && CUR_KLIEN && CUR_KLIEN.id === kid) await profil(kid);
+  } catch (e) { toast(e.message, 'err'); }
+}
 function labelStatusKedudukan(k, x) {
   const st = (x && (x.status_turunan || x.status)) || 'Aktif';
   // v1.80/v1.83 — episode Litmas (mis. Litmas PB): label progres
@@ -6035,7 +6083,8 @@ async function openUbahAssignModal(kid, kedId) {
   if (!klienPerkara) { try { klienPerkara = await api('/api/klien/' + kid); } catch (e) { klienPerkara = {}; } }
   const tahapAwal = LAYANAN_PER_TAHAP[ked.tahap_turunan || ked.tahap] ? (ked.tahap_turunan || ked.tahap) : 'PASCA_AJUDIKASI';
   let jenisAwal = (LAYANAN_PER_TAHAP[tahapAwal] || []).includes(ked.jenis) ? ked.jenis
-    : (ked.jenis === 'Pembimbingan' && ['PB', 'CB', 'CMB', 'ASIMILASI'].includes(ked.program) ? 'Pembimbingan ' + (ked.program === 'ASIMILASI' ? 'Asimilasi' : ked.program) : '');
+    : (ked.jenis === 'Pembimbingan' && ked.program === 'LATIHAN_KERJA' ? 'Pembimbingan Latihan Kerja Anak'
+      : ked.jenis === 'Pembimbingan' && ['PB', 'CB', 'CMB', 'ASIMILASI'].includes(ked.program) ? 'Pembimbingan ' + (ked.program === 'ASIMILASI' ? 'Asimilasi' : ked.program) : '');
   if (!jenisAwal) {
     for (const t of Object.keys(LAYANAN_PER_TAHAP)) if (LAYANAN_PER_TAHAP[t].includes(ked.jenis)) { jenisAwal = ked.jenis; break; }
   }
@@ -6048,7 +6097,7 @@ async function openUbahAssignModal(kid, kedId) {
       program: ked.program || '',
       jenisLitmas: '',
       tglMulai: ked.tgl_mulai || '',
-      noPermintaan: '', pemohon: '', perkara: perkaraDariKlien(klienPerkara), tglDitahan: ked.tgl_mulai_ditahan || '', tglSepertiga: ked.tgl_sepertiga || '', tglSetengah: ked.tgl_setengah || '', tglDuapertiga: ked.tgl_duapertiga || '', tglEkspirasi: ked.tgl_ekspirasi || '', sprintUrl: '', jam: '', alasan: '',
+      noPermintaan: '', pemohon: '', perkara: perkaraDariKlien(klienPerkara), tglDitahan: ked.tgl_mulai_ditahan || '', tglSepertiga: ked.tgl_sepertiga || '', tglSetengah: ked.tgl_setengah || '', tglDuapertiga: ked.tgl_duapertiga || '', tglEkspirasi: ked.tgl_ekspirasi || '', sprintUrl: '', jam: '', alasan: '', pengadilanLatihan: ked.pengadilan_putusan || '', lamaLatihan: ked.lama_latihan_bulan || '', tempatLatihan: ked.tempat_latihan_kerja || '', bidangLatihan: ked.bidang_keterampilan || '',
     },
   };
   ubahAssignRender();
@@ -6082,6 +6131,10 @@ function ubahAssignBacaForm() {
   if (v('uAssignSkAfterCare') !== undefined) f.skAfterCare = v('uAssignSkAfterCare');
   if (v('uAssignAkhirAfterCare') !== undefined) f.akhirAfterCare = v('uAssignAkhirAfterCare');
   if (v('uAssignAlasan') !== undefined) f.alasan = v('uAssignAlasan');
+  if (v('uLatihanPengadilan') !== undefined) f.pengadilanLatihan = v('uLatihanPengadilan');
+  if (v('uLatihanLama') !== undefined) f.lamaLatihan = v('uLatihanLama');
+  if (v('uLatihanTempat') !== undefined) f.tempatLatihan = v('uLatihanTempat');
+  if (v('uLatihanBidang') !== undefined) f.bidangLatihan = v('uLatihanBidang');
 }
 function ubahAssignProgramFieldHTML() {
   const f = UBAH_ASSIGN.form;
@@ -6121,6 +6174,7 @@ function ubahAssignRender() {
       <div><label>Ekspirasi (tanggal akhir)</label><input id="uAssignTglEkspirasi" type="date" value="${esc(f.tglEkspirasi || '')}"></div>` : ''}
       ${ubahAssignProgram() === 'KERJA_SOSIAL' ? `<div><label>Total jam kerja sosial (8–240) <span class="req">*</span></label><input id="uAssignJam" type="number" min="8" max="240" placeholder="cth: 120" value="${esc(f.jam || '')}"></div><div><label>Mitra kerja sosial</label><select id="uAssignMitra">${opt(REFS.mitra, f.mitraId || '')}</select></div>` : ''}
       ${ubahAssignProgram() === 'PENGAWASAN' ? `<div><label>Jenis pengawasan <span class="req">*</span></label><select id="uAssignJenisPengawasan">${['Berkala', 'Insidentil', 'Berbasis Risiko', 'Terpadu'].map(j => `<option ${f.jenisPengawasan === j ? 'selected' : ''}>${j}</option>`).join('')}</select></div>` : ''}
+      ${ubahAssignProgram() === 'LATIHAN_KERJA' ? `<div><label>Pengadilan yang memutus <span class="req">*</span></label><input id="uLatihanPengadilan" placeholder="cth: PN Jakarta Barat" value="${esc(f.pengadilanLatihan || '')}"></div><div><label>Lama latihan kerja (bulan, 3–12) <span class="req">*</span></label><input id="uLatihanLama" type="number" min="3" max="12" step="1" placeholder="cth: 4" value="${esc(f.lamaLatihan || '')}"></div><div><label>Tempat pelaksanaan <span class="req">*</span></label><input id="uLatihanTempat" placeholder="${esc(INST.nama)}" value="${esc(f.tempatLatihan || INST.nama)}"></div><div><label>Bidang keterampilan <span class="req">*</span></label><input id="uLatihanBidang" placeholder="cth: pertukangan kayu" value="${esc(f.bidangLatihan || '')}"></div><div class="full"><p class="hint" style="margin:0">Khusus klien Anak; lama dihitung sejak tanggal registrasi/mulai. Tanggal selesai turunan: <b>${esc(tglSelesaiLatihanUI(f.tglMulai, f.lamaLatihan) ? fmtTgl(tglSelesaiLatihanUI(f.tglMulai, f.lamaLatihan)) : 'isi tanggal mulai + lama latihan')}</b>.</p></div>` : ''}
       ${ubahAssignProgram() === 'AFTER_CARE' ? `<div><label>No. SK Kepala Bapas <span class="req">*</span></label><input id="uAssignSkAfterCare" placeholder="cth: SK-002/2027" value="${esc(f.skAfterCare || '')}"></div><div><label>Tanggal akhir After Care (maks 6 bulan) <span class="req">*</span></label><input id="uAssignAkhirAfterCare" type="date" value="${esc(f.akhirAfterCare || '')}"></div>` : ''}
     </div>
     <div class="section-label">3. Perkara &amp; Program</div>
@@ -6166,6 +6220,18 @@ async function submitUbahAssign() {
     body.total_jam_kerja_sosial = f.jam ? Number(f.jam) : undefined;
     if (!body.total_jam_kerja_sosial || body.total_jam_kerja_sosial < 8 || body.total_jam_kerja_sosial > 240) {
       toast('Pidana Kerja Sosial: total jam 8–240 jam.', 'err'); return;
+    }
+  }
+  if (program === 'LATIHAN_KERJA') {
+    body.pengadilan_putusan = f.pengadilanLatihan || null;
+    body.lama_latihan_bulan = f.lamaLatihan ? Number(f.lamaLatihan) : null;
+    body.tempat_latihan_kerja = f.tempatLatihan || null;
+    body.bidang_keterampilan = f.bidangLatihan || null;
+    body.tgl_ekspirasi = null;
+    if (!body.pengadilan_putusan || !body.bidang_keterampilan
+      || !Number.isInteger(body.lama_latihan_bulan)
+      || body.lama_latihan_bulan < 3 || body.lama_latihan_bulan > 12) {
+      toast('Latihan kerja anak wajib pengadilan, bidang keterampilan, dan lama bilangan bulat 3–12 bulan.', 'err'); return;
     }
   }
   if (program === 'PENGAWASAN') body.jenis_pengawasan = f.jenisPengawasan || 'Berkala';
@@ -12642,7 +12708,7 @@ async function regWizNext2() {
 const LAYANAN_PER_TAHAP = {
   PRA_AJUDIKASI: ['Litmas Diversi', 'Litmas Peradilan Anak', 'Litmas Anak <12 thn', 'Litmas Perawatan LPAS', 'Pendampingan Kepolisian', 'Pendampingan Kejaksaan', 'Pendampingan Pengadilan', 'Pendampingan Diversi Kepolisian', 'Pendampingan Diversi Kejaksaan', 'Pendampingan Diversi Pengadilan', 'Pra-Penuntutan'],
   AJUDIKASI: ['Litmas Sidang/Pengadilan', 'Diversi Pengadilan'],
-  PASCA_AJUDIKASI: ['Litmas PB', 'Litmas CB', 'Litmas CMB', 'Litmas Asimilasi', 'Litmas CMK', 'Litmas Mutasi', 'Litmas Pembinaan Awal', 'Litmas Grasi', 'Litmas Perubahan Pidana', 'Litmas Pembinaan LPKA', 'Pembimbingan PB', 'Pembimbingan CB', 'Pembimbingan CMB', 'Pembimbingan Asimilasi', 'Pidana Kerja Sosial', 'After Care'],
+  PASCA_AJUDIKASI: ['Litmas PB', 'Litmas CB', 'Litmas CMB', 'Litmas Asimilasi', 'Litmas CMK', 'Litmas Mutasi', 'Litmas Pembinaan Awal', 'Litmas Grasi', 'Litmas Perubahan Pidana', 'Litmas Pembinaan LPKA', 'Pembimbingan PB', 'Pembimbingan CB', 'Pembimbingan CMB', 'Pembimbingan Asimilasi', 'Pembimbingan Latihan Kerja Anak', 'Pidana Kerja Sosial', 'After Care'],
 };
 const LAYANAN_PROGRAM = {
   'Litmas Diversi': 'DIVERSI', 'Litmas Peradilan Anak': 'PERADILAN_ANAK', 'Litmas Anak <12 thn': 'ANAK_DI_BAWAH_12', 'Litmas Perawatan LPAS': 'PERAWATAN_LPAS',
@@ -12653,7 +12719,7 @@ const LAYANAN_PROGRAM = {
   'Litmas Mutasi': 'MUTASI', 'Litmas Pembinaan Awal': 'PEMBINAAN_AWAL', 'Litmas Grasi': 'GRASI',
   'Litmas Perubahan Pidana': 'PERUBAHAN_PIDANA', 'Litmas Pembinaan LPKA': 'PEMBINAAN_LPKA',
   'Pembimbingan PB': 'PB', 'Pembimbingan CB': 'CB', 'Pembimbingan CMB': 'CMB', 'Pembimbingan Asimilasi': 'ASIMILASI',
-  'Pidana Pengawasan': 'PENGAWASAN', 'Pidana Kerja Sosial': 'KERJA_SOSIAL', 'After Care': 'AFTER_CARE',
+  'Pidana Pengawasan': 'PENGAWASAN', 'Pidana Kerja Sosial': 'KERJA_SOSIAL', 'After Care': 'AFTER_CARE', 'Pembimbingan Latihan Kerja Anak': 'LATIHAN_KERJA',
 };
 // v1.34 — Litmas spesifik: jenis Litmasnya ditentukan nama layanan,
 // tidak perlu dipilih lagi (cermin LITMAS_SPESIFIK_V134 server.js).
@@ -12757,6 +12823,18 @@ function regWizLampiranPertamaHTML(jenis) {
   <p class="hint" style="margin:4px 0 0">${lengkap ? 'Sudah terlampir untuk kelompok layanan ini (tab Dokumen Profil 360).' : 'Assign Layanan tidak bisa disimpan sampai lampiran ini lengkap — tidak ada antrean setengah jadi.'} Dokumen dibaca lokal untuk clue isian — clue tidak mengisi sendiri, klik Pakai di samping field untuk memakai.${kelompok === 'pembimbingan' ? ' Penjamin mengikuti penjamin aktif Litmas (terbawa di langkah Penjamin); berubah berarti catat penjamin baru, lama jadi riwayat.' : ''}</p>
   <div id="wBacaSuratPanel">${bacaSuratPanelHTMLV303()}</div></div></div>`;
 }
+// v3.88 — tanggal selesai latihan kerja turunan tampilan:
+// registrasi/mulai + lama bulan kalender (server penentu).
+function tglSelesaiLatihanUI(mulai, lamaBulan) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(mulai || ''));
+  const lama = Number(lamaBulan);
+  if (!m || !Number.isInteger(lama)) return '';
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1 + lama, 1));
+  const akhirBulan = new Date(Date.UTC(
+    d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  d.setUTCDate(Math.min(+m[3], akhirBulan));
+  return d.toISOString().slice(0, 10);
+}
 function regWizStep3HTML() {
   if (REGW.modeUbah) return regWizStep3UbahHTML(); // v1.82
   const k = REGW.klien || { nama: '(klien belum dipilih)', kategori: 'Dewasa', litmas: [] };
@@ -12807,7 +12885,7 @@ function regWizStep3HTML() {
   <div id="wLayananProgramWrap">${regWizProgramFieldHTML(jenis)}</div>
   ${regWizLampiranPertamaHTML(jenis)}
   <div class="form-grid">
-    <div><label>Tanggal mulai layanan / pembimbingan <span class="req">*</span></label><input id="wLayananMulai" type="date" value="${esc(f.tglMulai || todayISO(0))}" onchange="REGW.layananForm.tglMulai=this.value"></div>
+    <div><label>${programJenis === 'LATIHAN_KERJA' ? 'Tanggal registrasi / mulai latihan kerja' : 'Tanggal mulai layanan / pembimbingan'} <span class="req">*</span></label><input id="wLayananMulai" type="date" value="${esc(f.tglMulai || todayISO(0))}" onchange="REGW.layananForm.tglMulai=this.value; refreshRegWizard()"></div>
     <div><p class="hint" style="margin:0">Penunjukan PK di bagian bawah langkah ini.</p></div>
     ${(jenis.startsWith('Litmas') || jenis.startsWith('Pendampingan') || jenis === 'Pra-Penuntutan') ? `${jenis.startsWith('Litmas') ? `<div><label>Nomor register Litmas <span class="muted">(otomatis)</span></label><input id="wLayananNoPermintaan" placeholder="Kosongkan — terisi otomatis" value="${esc(f.noPermintaan || '')}" oninput="REGW.layananForm.noPermintaan=this.value"></div>` : ''}
     <div><label>Nomor surat permintaan</label><input id="wLayananNoSuratPermintaan" placeholder="Nomor surat pemohon" value="${esc(f.noSuratPermintaan || '')}" oninput="REGW.layananForm.noSuratPermintaan=this.value"></div>
@@ -12816,6 +12894,7 @@ function regWizStep3HTML() {
     <div><label>Tanggal surat pelimpahan</label><input id="wLayananTglSuratPelimpahan" type="date" value="${esc(f.tglSuratPelimpahan || '')}" onchange="REGW.layananForm.tglSuratPelimpahan=this.value"></div>` : ''}
     ${programJenis === 'KERJA_SOSIAL' ? `<div><label>Total jam kerja sosial (8–240) <span class="req">*</span></label><input id="wLayananJam" type="number" min="8" max="240" placeholder="cth: 120" value="${esc(f.jam || '')}" oninput="REGW.layananForm.jam=this.value"></div><div><label>Mitra kerja sosial</label><select id="wLayananMitra" onchange="REGW.layananForm.mitraId=this.value">${opt(REFS.mitra, f.mitraId || '')}</select></div>` : ''}
     ${programJenis === 'PENGAWASAN' ? `<div><label>Jenis pengawasan <span class="req">*</span></label><select id="wLayananJenisPengawasan" onchange="REGW.layananForm.jenisPengawasan=this.value">${['Berkala', 'Insidentil', 'Berbasis Risiko', 'Terpadu'].map(j => `<option ${f.jenisPengawasan === j ? 'selected' : ''}>${j}</option>`).join('')}</select></div><div><label>Masa pengawasan (bulan, maks 36)</label><input id="wLayananMasaPengawasan" type="number" min="1" max="36" placeholder="cth: 24" value="${esc((f.perkara || {}).masa_pengawasan_bulan || '')}" oninput="REGW.layananForm.perkara=REGW.layananForm.perkara||{}; REGW.layananForm.perkara.masa_pengawasan_bulan=this.value"></div>` : ''}
+    ${programJenis === 'LATIHAN_KERJA' ? `<div><label>Pengadilan yang memutus <span class="req">*</span></label><input id="wLatihanPengadilan" placeholder="cth: PN Jakarta Barat" value="${esc(f.pengadilanLatihan || (REGW.dasarHukum || {}).penerbit || '')}" oninput="REGW.layananForm.pengadilanLatihan=this.value"></div><div><label>Lama latihan kerja (bulan, 3–12) <span class="req">*</span></label><input id="wLatihanLama" type="number" min="3" max="12" step="1" placeholder="cth: 4" value="${esc(f.lamaLatihan || '')}" oninput="REGW.layananForm.lamaLatihan=this.value; refreshRegWizard()"></div><div><label>Tempat pelaksanaan <span class="req">*</span></label><input id="wLatihanTempat" placeholder="${esc(INST.nama)}" value="${esc(f.tempatLatihan || INST.nama)}" oninput="REGW.layananForm.tempatLatihan=this.value"></div><div><label>Bidang keterampilan <span class="req">*</span></label><input id="wLatihanBidang" placeholder="cth: pertukangan kayu" value="${esc(f.bidangLatihan || '')}" oninput="REGW.layananForm.bidangLatihan=this.value"></div><div class="full"><p class="hint" style="margin:0">Khusus klien Anak. Lama latihan dihitung sejak diregistrasikan di Bapas; nomor/tanggal putusan + pasal diisi di Perkara &amp; Program di bawah. Tanggal selesai turunan: <b>${esc(tglSelesaiLatihanUI(f.tglMulai || todayISO(0), f.lamaLatihan) ? fmtTgl(tglSelesaiLatihanUI(f.tglMulai || todayISO(0), f.lamaLatihan)) : 'isi lama latihan dulu')}</b>.</p></div>` : ''}
     ${programJenis === 'AFTER_CARE' ? `<div><label>No. SK Kepala Bapas <span class="req">*</span></label><input id="wLayananSkAfterCare" placeholder="cth: SK-002/2027" value="${esc(f.skAfterCare || '')}" oninput="REGW.layananForm.skAfterCare=this.value"></div><div><label>Tanggal akhir After Care (maks 6 bulan) <span class="req">*</span></label><input id="wLayananAkhirAfterCare" type="date" value="${esc(f.akhirAfterCare || '')}" onchange="REGW.layananForm.akhirAfterCare=this.value"></div>` : ''}
   </div>
   ${layananAktif.length ? `<div class="section-label">Layanan yang Di-assign</div>${layananAktif.map(x => `<div class="list-row"><div class="grow"><b>${esc(x.jenis || '-')}</b> — ${esc(programLabel(x.program))}<div class="meta">${esc(TAHAP_LABEL[x.tahap] || x.tahap || '')} • ${fmtTgl(x.tgl_mulai)} s.d. ${fmtTgl(x.tgl_akhir)} • PK: ${esc(x.pk_nama || '-')}</div></div><span class="badge ${labelStatusKedudukan(k, x) === 'Aktif' ? '' : 'slate'}">${esc(labelStatusKedudukan(k, x))}</span>${bisaUbahAssignLayanan() && x.status === 'Aktif' && !x.legacy_json && !x.no_register_lama ? `<button class="ghost sm" onclick="openUbahAssignModal(${k.id}, ${x.id})">Ubah Assign Layanan</button>` : ''}</div>`).join('')}<p class="hint">Satu layanan aktif per tahap. Salah assign: Ubah Assign Layanan (sebelum PK ditunjuk).</p>` : ''}
@@ -12984,6 +13063,27 @@ async function regWizAssignLayanan(selesaikan) {
     body.no_sk_kepala = v('wLayananSkAfterCare') || f.skAfterCare || null;
     body.tgl_akhir_after_care = v('wLayananAkhirAfterCare') || f.akhirAfterCare || null;
     if (!body.no_sk_kepala || !body.tgl_akhir_after_care) { toast('After Care wajib No. SK Kepala Bapas dan tanggal akhir (maks 6 bulan).', 'err'); return; }
+  }
+  if (program === 'LATIHAN_KERJA') {
+    body.pengadilan_putusan = v('wLatihanPengadilan') || f.pengadilanLatihan || null;
+    body.lama_latihan_bulan = v('wLatihanLama') ? Number(v('wLatihanLama')) : null;
+    body.tempat_latihan_kerja = v('wLatihanTempat') || f.tempatLatihan || null;
+    body.bidang_keterampilan = v('wLatihanBidang') || f.bidangLatihan || null;
+    body.tgl_ekspirasi = null;
+    if (!REGW.klien || REGW.klien.kategori !== 'Anak') { toast('Pembimbingan Latihan Kerja Anak hanya untuk klien Anak.', 'err'); return; }
+    if (!body.pengadilan_putusan || !body.bidang_keterampilan || !body.no_putusan || !body.tgl_putusan || !body.pasal) { toast('Latihan kerja anak wajib pengadilan, bidang keterampilan, nomor/tanggal putusan, dan pasal.', 'err'); return; }
+    if (!Number.isInteger(body.lama_latihan_bulan) || body.lama_latihan_bulan < 3 || body.lama_latihan_bulan > 12) { toast('Lama latihan kerja anak harus bilangan bulat 3–12 bulan (UU SPPA Pasal 78).', 'err'); return; }
+    // v3.88 — dasar hukum Penyerahan Berkas mengikuti putusan
+    // latihan yang sama (satu isian): yang masih kosong diisi
+    // dari field latihan, isian petugas tidak ditimpa.
+    const isiDh = (id, nilai) => { const el = document.getElementById(id);
+      if (el && !el.value && nilai) el.value = nilai; };
+    isiDh('wDhJenis', 'PUTUSAN_HAKIM');
+    const dhJenisEl = document.getElementById('wDhJenis');
+    if (dhJenisEl && dhJenisEl.value === 'SK_PB') dhJenisEl.value = 'PUTUSAN_HAKIM';
+    isiDh('wDhNomor', body.no_putusan);
+    isiDh('wDhTanggal', body.tgl_putusan);
+    isiDh('wDhPenerbit', body.pengadilan_putusan);
   }
   if (program === 'KERJA_SOSIAL' && (!body.total_jam_kerja_sosial || body.total_jam_kerja_sosial < 8 || body.total_jam_kerja_sosial > 240)) { toast('Pidana Kerja Sosial: total jam 8–240 jam (KUHP Pasal 85).', 'err'); return; }
   const berkasUsulan = (document.getElementById('wDokumenUsulan') || {}).files?.[0] || REGW.dokumenUsulanFile || null;

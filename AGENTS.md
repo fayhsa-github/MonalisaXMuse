@@ -705,6 +705,36 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   lampiran yang kurang dan berhenti di Registrasi.
   Gerbang menu Pengawasan tersendiri paket berikut.
   Test tools/test-v386.mjs.
+- Pembimbingan Latihan Kerja Anak (v3.88, case
+  Fayhsa 28 Des 2026): layanan Pasca-Ajudikasi program
+  `LATIHAN_KERJA` khusus Anak (Dewasa ditolak server),
+  pelatihan kerja pengganti denda UU SPPA
+  71(1)c/71(3)/78 lama 3–12 bulan dihitung sejak
+  diregistrasikan di Bapas (keputusan Fayhsa; tanggal
+  selesai turunan server registrasi + lama, tampil UI,
+  tidak diinput manual). Lampiran wajib kelompok
+  `latihan_kerja_anak` (putusan pengadilan pidana
+  pelatihan kerja) gerbang v3.86 utuh termasuk Ubah
+  Assign berpindah kelompok; dasar hukum registrasi
+  Putusan Hakim dari field assign (nomor/tanggal/
+  pengadilan/pasal), bukan SK reintegrasi. Field:
+  pengadilan, lama, tempat pelaksanaan (bawaan nama
+  instansi config, bisa mitra/BLK), bidang
+  keterampilan, tanggal registrasi/mulai (bawaan hari
+  assign, bisa dikoreksi Registrasi). Status satu
+  sumber lib/status-kalender.js: episode latihan
+  terdaftar masa belum berakhir = Aktif Bimbingan
+  label "Aktif Bimbingan — Latihan Kerja" Profil/
+  Daftar/Beranda/Mona, tidak tertelan Bebas Murni
+  walau penjara selesai; H-7 dari tgl_akhir; sesudah
+  selesai + Akhiri Pembimbingan = Berakhir — Arsip
+  (pengakhiran terlambat tetap satu pintu). Sesi/
+  absensi/progres/tidak hadir/evaluasi akhir catatan
+  jenis baru di catatan_bimbingan, dicatat Profil tab
+  Jadwal & Bimbingan, terpisah rantai wajib lapor;
+  tanpa menu baru, tanpa Sidang TPP. Tugas PK lahir
+  penunjukan biasa dan bisa dipilih Surat Perintah
+  (jenis generik Lainnya). Test tools/test-v388.mjs.
 - Landing panel kecamatan + toggle tema + dedupe
   (v3.87, Fayhsa 27 Des 2026 17.43-17.44 WIB; rincian
   kelurahan dibatalkan Fayhsa 18.06 WIB demi keamanan
