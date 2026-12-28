@@ -13130,3 +13130,50 @@ memperpanjang, cookie mutlak tetap 12 jam, logout/cache/
 hak akses/mobile tidak berubah). Dokumen paket
 docs/paket/v3.89-sesi-idle-4-jam.md. Test
 tools/test-v389.mjs. APP_VERSION v3.89.
+
+## Definisi v3.90 — Pintu Ubah Data semua klien
+
+Kata Fayhsa 28 Des 2026 20:34 WIB. Menu Registrasi hanya
+baris antrean wizard; klien lama impor tanpa baris
+registrasi tidak muncul/dicari. Panel Ubah Data Klien di
+menu Registrasi mencari nama/no register/no register lama
+ke semua klien (lama/historis/Berakhir, kecuali arsip
+salah input) server-side berpaginasi
+(GET /api/registrasi/cari-klien-ubah), hanya Bagian
+Registrasi (requireRegistrasi; PK/Kepala/Kasi/Kasubsi lain
+ditolak), scope seksi Kasubsi mengikuti antrean existing.
+Klik hasil membuka wizard mode Ubah Data per klien tanpa
+membuat baris registrasi/episode/tugas; tanpa registrasi
+tab Assign tanpa penyerahan berkas, Ubah Assign existing
++ gerbang lampiran v3.86 utuh. Dokumen paket
+docs/paket/v3.90-ubah-data-semua-klien.md. Test
+tools/test-v390.mjs. APP_VERSION v3.90.
+
+Gabungan 28 Des 2026 20:51-20:53 WIB ("Beresin sekalian
+ya"): scope kategori satu sumber kategoriScopeUser
+ditegakkan semua jalur tulis Ubah Data/registrasi
+(identitas/perkara/penjamin/assign/ubah assign/dokumen
+usulan/penyerahan/lewati penjamin/selesaikan/batalkan/
+ganti klien/registrasi/klien baru/wizard atomik/Litmas/
+revisi/kedudukan/alih PK/pelimpahan) + baca antrean
+registrasi/daftar tugas; BKA Anak/BKD Dewasa termasuk
+peran tambahan, Admin TU + Operator fungsi semua
+kategori, luar seksi 403 data utuh. Pekerjaan terakhir
+klien + nomor HP penjamin metode Perbarui Nomor HP:
+riwayat_pekerjaan_klien + riwayat_no_hp_penjamin
+migrasi idempoten seed Data awal, aktif nilai sekarang,
+pencatat+waktu, sama tidak dobel, HP kanonis 62, hak PK
+penanggung jawab caseload + Bagian Registrasi scope
+kategori Aktif Bimbingan, Ubah Data ikut riwayat.
+Test v390 85/85 (termasuk review penutup: finalisasi campuran, perbaikan arah seksi lain, ganti klien dokumen dasar hukum, ikat finalisasi klien baru). Belum push.
+
+## Definisi v3.91 — pilihan penyedia WhatsApp + tab Admin API
+
+Fayhsa 28 Des 2026 21:34 WIB: Admin API Komunikasi pilihan
+Fonnte (bawaan) vs Gateway Sendiri, API gateway dibuat
+(POST /send existing + GET /api/status-koneksi kunci API),
+tab Admin API desktop tulisan dirapikan terbaca terang+gelap
+aktif navy teks putih. Kunci gateway server-side tersamar,
+gagal jujur tanpa fallback diam-diam. Dokumen
+docs/paket/v3.91-penyedia-whatsapp-gateway.md, test
+tools/test-v391.mjs. Belum push (di atas v3.90).

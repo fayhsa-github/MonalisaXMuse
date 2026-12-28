@@ -141,6 +141,20 @@ beda-beda oleh orang atau agen berikutnya.
   Data Klien → Penjamin → Assign Layanan (field perkara/
   program + dokumen usulan + Penunjukan PK dalam langkah
   yang sama). Hanya Bagian Registrasi yang menginput.
+- **Ubah Data Klien** — panel di menu Registrasi (v3.90)
+  mencari semua klien termasuk klien lama tanpa baris
+  registrasi, lalu membuka wizard mode Ubah Data per klien
+  tanpa membuat antrean/episode/tugas baru. Hanya Bagian
+  Registrasi.
+- **Scope kategori** — batas Anak (BKA) / Dewasa (BKD)
+  satu sumber `kategoriScopeUser`: jalur tulis Ubah
+  Data/registrasi + baca antrean/tugas hanya kategori
+  seksinya termasuk peran tambahan; Admin TU + Operator
+  Registrasi fungsi semua kategori (v3.90).
+- **Pekerjaan Terakhir** — pekerjaan klien sekarang
+  (`klien.pekerjaan`); diperbarui tombol Perbarui di
+  Profil, pekerjaan lama tersimpan riwayat berpencatat
+  (v3.90). Nomor HP penjamin sama metodenya.
 - **Assign Layanan** — langkah menetapkan layanan, semua
   field perkara/program (sekali, tidak dobel di Data Klien),
   dokumen usulan, dan penunjukan PK mengikuti disposisi
@@ -292,3 +306,6 @@ beda-beda oleh orang atau agen berikutnya.
 - **Push** — mengirim paket versi ke GitHub; hanya atas kata
   eksplisit Fayhsa, lalu sekalian pull + restart kedua
   instance + cek versi + kabari segera.
+
+- **Gateway Sendiri** — Gateway WhatsApp Bapas di PC (Baileys) sebagai penyedia pengiriman pilihan Admin TU di Admin API > Komunikasi, alternatif Fonnte (v3.91).
+- **Cadangan otomatis ke Gateway lokal** — saklar Admin TU: pilihan Fonnte terputus/gagal koneksi sebelum terkirim, kiriman pindah sekali ke Gateway Sendiri dan tercatat cadangan; Fonnte pulih kembali Fonnte (v3.91).

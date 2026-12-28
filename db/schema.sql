@@ -261,6 +261,30 @@ CREATE TABLE IF NOT EXISTS riwayat_no_hp_klien (
 );
 CREATE INDEX IF NOT EXISTS idx_riwayat_no_hp_klien ON riwayat_no_hp_klien(klien_id, id);
 
+-- v3.90 — riwayat pekerjaan terakhir klien + nomor HP penjamin
+CREATE TABLE IF NOT EXISTS riwayat_pekerjaan_klien (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
+  pekerjaan TEXT NOT NULL,
+  sumber TEXT,
+  aktif INTEGER NOT NULL DEFAULT 0,
+  dicatat_oleh INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_riwayat_pekerjaan_klien ON riwayat_pekerjaan_klien(klien_id, id);
+
+CREATE TABLE IF NOT EXISTS riwayat_no_hp_penjamin (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  penjamin_id INTEGER NOT NULL REFERENCES penjamin(id) ON DELETE CASCADE,
+  klien_id INTEGER REFERENCES klien(id) ON DELETE CASCADE,
+  no_hp TEXT NOT NULL,
+  sumber TEXT,
+  aktif INTEGER NOT NULL DEFAULT 0,
+  dicatat_oleh INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_riwayat_no_hp_penjamin ON riwayat_no_hp_penjamin(penjamin_id, id);
+
 CREATE TABLE IF NOT EXISTS aktivitas (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   klien_id INTEGER REFERENCES klien(id) ON DELETE CASCADE,

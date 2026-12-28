@@ -210,6 +210,37 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   penjamin yang terbawa. Di modal Ganti Klien tombol yang
   sama mengisi picker + mempertahankan alasan, tinggal klik
   Ganti Klien untuk konfirmasi tercatat.
+  Pintu Ubah Data semua klien (v3.90, Fayhsa 28 Des 2026):
+  panel Ubah Data Klien di menu Registrasi mencari nama/no
+  register/no register lama ke semua klien (lama/historis/
+  Berakhir, kecuali arsip salah input) server-side
+  berpaginasi, hanya Bagian Registrasi (gerbang
+  requireRegistrasi; PK/Kepala/Kasi/Kasubsi lain ditolak),
+  scope kategori satu sumber kategoriScopeUser (peran
+  utama + peran tambahan Kasubsi; BKA Anak, BKD Dewasa),
+  detail wizard lewat endpoint Bagian Registrasi yang
+  sama. Klik hasil membuka wizard mode Ubah Data
+  per klien (Data Klien/Penjamin/Assign Layanan) tanpa
+  membuat baris registrasi/episode/tugas; tanpa registrasi
+  tab Assign tanpa penyerahan berkas, Ubah Assign existing
+  + gerbang lampiran v3.86 utuh, tambah layanan baru tetap
+  Registrasi Baru/Lanjutkan.
+  Scope kategori Anak/Dewasa terpisah semua jalur tulis
+  Ubah Data/registrasi + baca antrean registrasi/daftar
+  tugas (v3.90 gabungan, Fayhsa 28 Des 2026 20:51-20:53
+  WIB): satu sumber kategoriScopeUser server-side, BKA
+  Anak/BKD Dewasa termasuk peran tambahan, Admin TU +
+  Operator Registrasi fungsi semua kategori, luar seksi
+  403 data utuh, kategori tidak bisa dipindah seksi oleh
+  petugas berseksi. Pekerjaan terakhir klien
+  (klien.pekerjaan, label Pekerjaan Terakhir) + nomor HP
+  penjamin diperbarui metode Perbarui Nomor HP: tombol di
+  Profil Klien, nilai lama riwayat tersimpan
+  (riwayat_pekerjaan_klien/riwayat_no_hp_penjamin),
+  aktif nilai sekarang, pencatat+waktu, sama tidak
+  dobel, kanonisasi HP 62; hak PK penanggung jawab
+  caseload + Bagian Registrasi scope kategori, Aktif
+  Bimbingan; Ubah Data existing ikut mencatat riwayat.
   Menu Klien daftar biasa; menu Litmas hanya tampil. Penambahan
   Litmas hanya Registrasi (gerbang server); PK ditunjuk lalu
   Litmas muncul sebagai tugas di akunnya. PK tidak bisa menolak
@@ -810,7 +841,17 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tidak saat assign layanan. Backend gagal/email kosong:
   WhatsApp tetap terkirim tanpa link, penunjukan tidak gagal.
   Token Fonnte server-side, tampil tersamar, hanya Admin TU
-  mengelola; Kepala melihat status/log.
+  mengelola; Kepala melihat status/log. Penyedia WhatsApp
+  pilihan Admin TU (v3.91, Fayhsa 28 Des 2026): Fonnte bawaan
+  atau Gateway Sendiri (alamat + kunci API server-side tampil
+  tersamar, Uji Koneksi + pesan uji mengikuti pilihan); gagal
+  gateway tercatat jujur, tidak berpindah sendiri ke Fonnte.
+  Cadangan otomatis ke Gateway lokal (saklar Admin TU, bawaan
+  menyala bila gateway terkonfigurasi): pilihan Fonnte terputus/
+  gagal koneksi sebelum terkirim pindah sekali ke Gateway,
+  log+audit penyedia aktual/alasan, kartu Admin badge sedang
+  cadangan, anti dobel (diterima Fonnte tidak dikirim ulang),
+  Fonnte pulih kembali Fonnte, saklar mati gagal jujur.
 - Pengingat H-7 pengakhiran yang jatuh akhir pekan/libur/cuti
   bersama dimajukan ke hari kerja sebelumnya, sama di Profil
   360/Agenda/Beranda.

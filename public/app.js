@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.89';
+const APP_VERSION = 'v3.91';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -458,6 +458,27 @@ function riwayatNoHpHTML(k) {
   const lama = rows.filter(r => !r.aktif);
   if (!lama.length) return '';
   return `<div class="meta" style="margin-top:4px">Riwayat nomor lama: ${lama.map(r => `${esc(r.no_hp)} <span class="badge slate">${esc(r.label || 'Nomor lama')}</span>${r.sumber ? ' <span class="muted">(' + esc(r.sumber) + ')</span>' : ''}`).join(' • ')}</div>`;
+}
+// v3.90 — riwayat pekerjaan terakhir + nomor HP penjamin:
+// nilai lama tampil dengan pencatat + tanggal catatnya.
+function riwayatCatatTeks(r) {
+  const bagian = [];
+  if (r.sumber) bagian.push(r.sumber);
+  if (r.dicatat_oleh_nama) bagian.push('dicatat ' + r.dicatat_oleh_nama);
+  if (r.created_at) bagian.push(fmtTgl(String(r.created_at).slice(0, 10)));
+  return bagian.length ? ` <span class="muted">(${esc(bagian.join(' • '))})</span>` : '';
+}
+function riwayatPekerjaanHTML(k) {
+  const rows = (k && k.riwayat_pekerjaan) || [];
+  const lama = rows.filter(r => !r.aktif);
+  if (!lama.length) return '';
+  return `<div class="meta" style="margin-top:4px">Riwayat pekerjaan lama: ${lama.map(r => `${esc(r.pekerjaan)} <span class="badge slate">${esc(r.label || 'Pekerjaan lama')}</span>${riwayatCatatTeks(r)}`).join(' • ')}</div>`;
+}
+function riwayatNoHpPenjaminHTML(pj) {
+  const rows = (pj && pj.riwayat_no_hp) || [];
+  const lama = rows.filter(r => !r.aktif);
+  if (!lama.length) return '';
+  return `<div class="meta" style="margin-top:4px">Riwayat nomor lama: ${lama.map(r => `${esc(r.no_hp)} <span class="badge slate">${esc(r.label || 'Nomor lama')}</span>${riwayatCatatTeks(r)}`).join(' • ')}</div>`;
 }
 const PROGRAM_LABEL = { PB: 'PB — Pembebasan Bersyarat', CB: 'CB — Cuti Bersyarat', CMB: 'CMB — Cuti Menjelang Bebas', ASIMILASI: 'Asimilasi', CMK: 'CMK — Cuti Mengunjungi Keluarga', MUTASI: 'Mutasi/Pindah', PEMBINAAN_AWAL: 'Pembinaan Awal', GRASI: 'Grasi', PERUBAHAN_PIDANA: 'Perubahan Pidana', PERAWATAN_LPAS: 'Perawatan di LPAS', PEMBINAAN_LPKA: 'Pembinaan di LPKA', DIVERSI: 'Diversi Anak', PENGAWASAN: 'Pidana Pengawasan', KERJA_SOSIAL: 'Pidana Kerja Sosial', AFTER_CARE: 'After Care', LATIHAN_KERJA: 'Pembimbingan Latihan Kerja Anak' };
 const programLabel = k => PROGRAM_LABEL[k] || k || '-';
@@ -5719,6 +5740,52 @@ async function simpanNoHpKlien(kid) {
     await profil(kid);
   } catch (e) { toast(e.message, 'err'); }
 }
+// v3.90 — Perbarui Pekerjaan Terakhir (metode sama nomor HP).
+function openUpdatePekerjaanModal(kid) {
+  const k = CUR_KLIEN;
+  if (!k || Number(k.id) !== Number(kid)) { toast('Buka Profil Klien 360 klien ini dulu.', 'err'); return; }
+  openModal('Perbarui Pekerjaan Terakhir — ' + k.nama,
+    `<p class="hint">Pekerjaan lama tidak dihapus — tersimpan sebagai riwayat pekerjaan lama. Pekerjaan baru menjadi pekerjaan terakhir yang aktif.</p>
+     <div class="form-grid"><div><label>Pekerjaan terakhir saat ini</label><input value="${esc(k.pekerjaan || '-')}" disabled></div>
+     <div><label>Pekerjaan terakhir baru</label><input id="pekerjaanBaruKlien" placeholder="cth: Wiraswasta" list="dl-pekerjaan"></div></div>
+     ${riwayatPekerjaanHTML(k)}`,
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="simpanPekerjaanKlien(${k.id})">Simpan Pekerjaan Terakhir</button>`);
+}
+async function simpanPekerjaanKlien(kid) {
+  const el = document.getElementById('pekerjaanBaruKlien');
+  const pekerjaan = el ? el.value.trim() : '';
+  if (!pekerjaan) { toast('Isi pekerjaan terakhir baru dulu.', 'err'); return; }
+  try {
+    await api('/api/klien/' + kid + '/pekerjaan', { method: 'PUT', body: JSON.stringify({ pekerjaan }) });
+    closeModal();
+    toast('Pekerjaan terakhir diperbarui — pekerjaan lama tersimpan sebagai riwayat.');
+    await profil(kid);
+  } catch (e) { toast(e.message, 'err'); }
+}
+// v3.90 — Perbarui Nomor HP penjamin (metode sama nomor HP klien).
+function openUpdateNoHpPenjaminModal(kid, pid) {
+  const k = CUR_KLIEN;
+  if (!k || Number(k.id) !== Number(kid)) { toast('Buka Profil Klien 360 klien ini dulu.', 'err'); return; }
+  const pj = (k.penjamin || []).find(x => Number(x.id) === Number(pid));
+  if (!pj) { toast('Penjamin tidak ditemukan di profil ini.', 'err'); return; }
+  openModal('Perbarui Nomor HP Penjamin — ' + (pj.nama || ''),
+    `<p class="hint">Nomor lama penjamin tidak dihapus — tersimpan sebagai riwayat nomor lama. Nomor baru menjadi nomor aktif penjamin.</p>
+     <div class="form-grid"><div><label>Nomor HP penjamin saat ini</label><input value="${esc(pj.no_telp || '-')}" disabled></div>
+     <div><label>Nomor HP penjamin baru</label><input id="hpBaruPenjamin" type="tel" inputmode="tel" data-no-hp placeholder="cth: 081234567890"></div></div>
+     ${riwayatNoHpPenjaminHTML(pj)}`,
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="simpanNoHpPenjamin(${k.id}, ${pj.id})">Simpan Nomor HP Penjamin</button>`);
+}
+async function simpanNoHpPenjamin(kid, pid) {
+  const el = document.getElementById('hpBaruPenjamin');
+  const no_hp = el ? el.value.trim() : '';
+  if (!no_hp) { toast('Isi nomor HP penjamin baru dulu.', 'err'); return; }
+  try {
+    await api('/api/klien/' + kid + '/penjamin/' + pid + '/no-hp', { method: 'PUT', body: JSON.stringify({ no_hp }) });
+    closeModal();
+    toast('Nomor HP penjamin diperbarui — nomor lama tersimpan sebagai riwayat.');
+    await profil(kid);
+  } catch (e) { toast(e.message, 'err'); }
+}
 // v2.24 — pengingat wajib lapor WhatsApp: SATU pintu aksi di
 // Profil 360 tab Jadwal & Bimbingan (tempat jadwal berikutnya
 // terlihat + nomor HP/penjamin klien ini ada di profil yang
@@ -5830,7 +5897,7 @@ function tabBodyHTML(k, ks, ksPct) {
       baris('Tempat, tgl lahir', esc(ttl) + (k.tgl_lahir ? ` <span class="muted">(${umurLabel(k.tgl_lahir)})</span>` : '')),
       baris('Jenis kelamin', k.jenis_kelamin === 'P' ? 'Perempuan' : k.jenis_kelamin === 'L' ? 'Laki-laki' : ''),
       baris('Agama', esc(k.agama || '')),
-      baris('Pekerjaan', esc(k.pekerjaan || '')),
+      ada(k.pekerjaan) || k.boleh_update_pekerjaan ? `<dt>Pekerjaan Terakhir</dt><dd>${esc(k.pekerjaan || '-')}${riwayatPekerjaanHTML(k)}${k.boleh_update_pekerjaan ? `<div class="btn-row noprint" style="margin-top:6px"><button class="ghost sm" onclick="openUpdatePekerjaanModal(${k.id})">Perbarui Pekerjaan Terakhir</button></div>` : ''}</dd>` : '',
       baris('Pendidikan', esc(k.pendidikan_terakhir || '')),
       baris('Minat dan bakat', esc(k.minat_bakat || '')),
       baris('Kewarganegaraan', esc(k.kewarganegaraan || '')),
@@ -8475,6 +8542,7 @@ async function renderAdminFonnte(v) {
   const submenuTampil = ADMIN_SUBMENU_DEF.filter(([id]) => kelola || !['ai', 'tampilan-login'].includes(id));
   if (!submenuTampil.some(([id]) => id === ADMIN_SUBMENU)) ADMIN_SUBMENU = 'komunikasi';
   AF_RINGKAS_WA = afChipRingkas('WhatsApp', d.fonnte_aktif ? 'pengingat aktif' : 'belum aktif', !!d.fonnte_aktif)
+    + afChipRingkas('Penyedia', d.penyedia_wa === 'gateway' ? 'Gateway Sendiri' : 'Fonnte', true)
     + afChipRingkas('Token', t.terpasang ? 'terpasang' : 'belum diisi', !!t.terpasang);
   const panelAdmin = (id, ringkasId, ringkasAwal, isi) => {
     const def = ADMIN_SUBMENU_DEF.find(x => x[0] === id);
@@ -8486,6 +8554,33 @@ async function renderAdminFonnte(v) {
   </section>`;
   };
   const kelompokAdmin = (judul, isi) => `<div class="admin-kelompok"><div class="admin-kelompok-label">${judul}</div>${isi}</div>`;
+  const gw = d.gateway_wa || {};
+  const kartuPenyediaWa = `
+  <div class="card admin-kartu anim-in-1"><div class="card-head"><div><h3>Penyedia Pengiriman WhatsApp</h3>
+    <p class="muted" style="margin:0">Pilih jalur pengiriman pengingat dan notifikasi. Fonnte bawaan; Gateway Sendiri memakai nomor WhatsApp Bapas di PC ini. Kegagalan gateway tercatat apa adanya, tidak berpindah sendiri ke Fonnte. Bila pilihan Fonnte dan koneksinya terputus, cadangan otomatis bisa memindahkan kiriman ke Gateway lokal.</p></div></div>
+    <div class="admin-grup-label">Pilihan penyedia</div>
+    <label style="display:flex;gap:8px;align-items:flex-start"><input type="radio" name="afPenyediaWa" value="fonnte" ${d.penyedia_wa !== 'gateway' ? 'checked' : ''} ${kelola ? '' : 'disabled'}><span><b>Fonnte</b> — layanan pengirim yang sudah berjalan, token perangkat di kartu bawah.</span></label>
+    <label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px"><input type="radio" name="afPenyediaWa" value="gateway" ${d.penyedia_wa === 'gateway' ? 'checked' : ''} ${kelola ? '' : 'disabled'}><span><b>Gateway Sendiri</b> — Gateway WhatsApp Bapas di PC, antrean anti-blokir gateway berlaku.</span></label>
+    <div class="admin-grup-label">Cadangan otomatis</div>
+    ${(() => { const c = d.cadangan_gateway || {}; return `
+    <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="afCadanganGateway" ${c.saklar !== false ? 'checked' : ''} ${kelola ? '' : 'disabled'}><span><b>Cadangan otomatis ke Gateway lokal</b> — bila pilihan Fonnte dan status koneksinya terputus atau gagal koneksi sebelum terkirim, pesan dikirim lewat Gateway lokal dan tercatat sebagai cadangan. Pesan yang sudah diterima Fonnte tidak dikirim ulang. Fonnte pulih, kiriman berikutnya kembali ke Fonnte.</span></label>
+    ${c.sedang_cadangan ? `<p><span class="badge warn">Sedang cadangan lewat Gateway lokal</span> <span class="muted small">${esc(c.alasan || '')}${c.sejak ? ' • sejak ' + esc(fmtTgl(c.sejak)) : ''}</span></p>` : ''}
+    ${!c.gateway_terkonfigurasi ? '<p class="hint">Cadangan baru bekerja sesudah alamat dan kunci API Gateway Sendiri diisi di bawah.</p>' : ''}`; })()}
+    <div class="admin-grup-label">Gateway Sendiri</div>
+    <dl class="kv"><dt>Kunci API</dt><dd>${gw.ada_kunci ? `Terpasang <b>${esc(gw.kunci_tersamar || '••••')}</b>` : 'Belum ada kunci'}</dd></dl>
+    ${kelola ? `
+    <label>Alamat gateway</label>
+    <input class="admin-input-panjang" id="afGatewayUrl" type="url" autocomplete="off" placeholder="http://127.0.0.1:3100" value="${esc(gw.alamat || '')}">
+    <p class="hint">Satu PC dengan Monalisa: http://127.0.0.1:3100. Kunci API dibuat di halaman Gateway (menu Kunci API), tampil sekali di sana.</p>
+    <label>Kunci API gateway ${gw.ada_kunci ? '(kosongkan bila tidak diganti)' : ''}</label>
+    <input class="admin-input-panjang" id="afGatewayKunci" type="password" autocomplete="off" placeholder="Tempel kunci API gateway di sini">
+    <div class="btn-row">
+      <button class="primary" onclick="afSimpanPenyediaWa()">Simpan Pilihan Penyedia</button>
+      <button class="ghost" onclick="afUjiKoneksiGateway()">Uji Koneksi Gateway</button>
+    </div>
+    <p class="hint" id="afGatewayHasil" aria-live="polite"></p>` : '<p class="muted small">Anda hanya bisa melihat pilihan penyedia. Pengaturannya dilakukan Admin TU.</p>'}
+  </div>
+  `;
   const kartuWaStatus = `
   <div class="card admin-kartu anim-in-1"><div class="card-head"><div><h3>Status Pengingat WhatsApp</h3>
     <p class="muted" style="margin:0">Perangkat pengirim, kuota pesan, dan masa berlaku paket.</p></div>
@@ -8557,7 +8652,7 @@ async function renderAdminFonnte(v) {
     + panelAdmin('komunikasi', 'afRingkasKomunikasi',
       AF_RINGKAS_WA + (kelola ? afChipRingkas('Email', 'memuat status…', false) : ''),
       kelompokAdmin('WhatsApp — status pengingat, token, pesan uji & log pengiriman',
-        `<div class="admin-grid">${kartuWaStatus + kartuTokenWa + kartuUjiWa + kartuLogWa}</div>`)
+        `<div class="admin-grid">${kartuPenyediaWa + kartuWaStatus + kartuTokenWa + kartuUjiWa + kartuLogWa}</div>`)
       + (kelola ? kelompokAdmin('Email otomatis', `<div class="admin-grid">${kartuEmail}</div>`) : ''))
     + panelAdmin('dokumen', 'afRingkasDokumen',
       afChipRingkas('Konsep Surat Perintah', 'memuat status…', false),
@@ -9487,6 +9582,33 @@ async function afMuatStatus(segar) {
   } catch (e) {
     el.innerHTML = `<p class="muted" style="margin:0">Status perangkat tidak bisa dibaca saat ini — coba lagi sebentar lagi.</p>`;
   }
+}
+async function afSimpanPenyediaWa() {
+  const dipilih = document.querySelector('input[name="afPenyediaWa"]:checked');
+  try {
+    const d = await api('/api/admin-fonnte/penyedia', { method: 'PUT', body: JSON.stringify({
+      penyedia: dipilih ? dipilih.value : 'fonnte',
+      gateway_url: ($('#afGatewayUrl') || {}).value || undefined,
+      gateway_kunci: ($('#afGatewayKunci') || {}).value || undefined,
+      cadangan_gateway: !!($('#afCadanganGateway') || {}).checked,
+    }) });
+    toast('Penyedia WhatsApp disimpan: ' + (d.penyedia_wa === 'gateway' ? 'Gateway Sendiri' : 'Fonnte') + '.');
+    show('admin-fonnte');
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function afUjiKoneksiGateway() {
+  const hasil = $('#afGatewayHasil');
+  if (hasil) hasil.textContent = 'Menghubungi gateway…';
+  try {
+    const d = await api('/api/admin-fonnte/gateway/uji-koneksi', { method: 'POST', body: JSON.stringify({
+      gateway_url: ($('#afGatewayUrl') || {}).value || undefined,
+      gateway_kunci: ($('#afGatewayKunci') || {}).value || undefined,
+      cadangan_gateway: !!($('#afCadanganGateway') || {}).checked,
+    }) });
+    if (hasil) hasil.textContent = d.terhubung
+      ? 'Gateway terhubung' + (d.perangkat ? ' — nomor ' + d.perangkat : '') + '.'
+      : (d.pesan || 'Gateway belum terhubung.');
+  } catch (e) { if (hasil) hasil.textContent = e.message; toast(e.message, 'err'); }
 }
 async function afSimpanToken() {
   const inp = document.getElementById('afToken');
@@ -11757,6 +11879,7 @@ const JENIS_MASUK_LIST = ['PERMINTAAN_LITMAS', 'PERMINTAAN_PENDAMPINGAN', 'PENYE
 const JENIS_MASUK_LABEL = { PERMINTAAN_LITMAS: 'Permintaan Litmas', PERMINTAAN_PENDAMPINGAN: 'Permintaan Pendampingan', PENYERAHAN_PUTUSAN: 'Penyerahan Putusan', SK_PB: 'Reintegrasi', PELIMPAHAN: 'Pelimpahan', POS_BAPAS: 'Pos Bapas' };
 const REG_KELOLA = ['KASUBSI_REGISTRASI', 'ADMIN_TU']; // v1.47 input registrasi hanya Bagian Registrasi/Admin TU (Operator Registrasi lewat bisaBagianRegistrasi)
 const REGF = { tahap: '', jenis_masuk: '', q: '', kategori: '', penjamin: '', layanan: '' }; // v1.83 filter kategori/penjamin/layanan
+const REG_UBAH = { q: '', rows: null, total: 0, page: 1, totalPages: 1 }; // v3.90 pintu Ubah Data semua klien
 let REG_ROWS = [], REG_CUR = null;
 const REG_WIZ_STEPS = ['Data Klien', 'Penjamin', 'Assign Layanan + Penunjukan PK']; // v1.68 — penunjukan PK di langkah Assign, tanpa langkah terpisah
 let REGW = null;
@@ -11886,6 +12009,12 @@ async function renderRegistrasi(v) {
       ${['DITERIMA', 'TERDAFTAR', 'PENJAMIN', 'LAYANAN', 'PK_DITUGASKAN'].map(t => `<div class="stat tahap-card ${REGF.tahap === t ? 'selected' : ''}" data-tahap="${t}" onclick="regFilterTahap('${t}')"><b data-count="${counts[t]}">0</b><span>${REG_TAHAP_LABEL[t]}</span><div class="stat-sub">${t === 'DITERIMA' ? 'berkas baru masuk' : t === 'TERDAFTAR' ? 'klien sudah terdaftar' : t === 'PENJAMIN' ? 'penjamin selesai' : t === 'LAYANAN' ? 'layanan ter-assign' : 'PK ditugaskan'}</div></div>`).join('')}
     </div>
     <p class="hint" style="margin-top:10px">${aktif} registrasi aktif • ${counts.SELESAI} selesai • ${counts.DITOLAK} ditolak${counts.DIBATALKAN ? ' • ' + counts.DIBATALKAN + ' dibatalkan' : ''}</p>
+    ${bisaBagianRegistrasi() ? `<div class="divider"></div>
+    <div class="section-label">Ubah Data Klien</div>
+    <p class="hint">Semua klien, termasuk klien lama yang tidak ada di antrean di atas. Cari nama atau nomor register, lalu klik Ubah Data — data klien, penjamin, dan assign layanan diubah di wizard yang sama tanpa membuat antrean baru.</p>
+    <div class="toolbar"><div class="search"><input id="regUbahCari" placeholder="Cari nama / no register / no register lama…" value="${esc(REG_UBAH.q)}" oninput="REG_UBAH.q=this.value; debounced('reg-ubah', () => cariKlienUbahV390(1))"></div></div>
+    <div id="regUbahHasil">${regUbahHasilHTML()}</div>
+    <div class="divider"></div>` : ''}
     <div class="toolbar">
       <div class="search"><input placeholder="Cari klien / no registrasi / penjamin / layanan…" value="${esc(REGF.q)}" oninput="REGF.q=this.value; debounced('reg', renderRegistrasiTable)"></div>
       <select id="regFilterTahap" onchange="REGF.tahap=this.value; syncRegTahapCards(); renderRegistrasiTable()"><option value="">Semua langkah</option>${REG_TAHAP.filter(t => t !== 'VERIFIKASI_DOKUMEN').map(t => `<option value="${t}" ${REGF.tahap === t ? 'selected' : ''}>${REG_TAHAP_LABEL[t]}</option>`).join('')}</select>
@@ -11951,6 +12080,40 @@ function regLanjutkan(id) {
 function regUbahData(id) {
   if (!bisaBagianRegistrasi()) { toast('Ubah Data hanya untuk Bagian Registrasi.', 'err'); return; }
   show('registrasi-wizard', { id, step: 0, ubah: true });
+}
+// v3.90 — pintu Ubah Data semua klien: pencarian server-side
+// (nama/no register/no register lama) menjangkau klien lama
+// tanpa baris registrasi; klik hasil membuka wizard mode ubah
+// per klien tanpa membuat antrean/episode/tugas baru.
+function regUbahHasilHTML() {
+  if (!REG_UBAH.rows) return '<p class="muted small">Ketik minimal 2 huruf untuk mencari klien.</p>';
+  if (!REG_UBAH.rows.length) return '<p class="muted small">Tidak ada klien yang cocok.</p>';
+  return `${REG_UBAH.rows.map(k => `<div class="list-row"><div class="grow"><b>${esc(k.nama || '-')}</b> ${kategoriBadge(k.kategori)} <span class="badge ${k.keaktifan === 'aktif' ? '' : 'slate'}">${esc(k.keaktifan_label || '-')}</span>${k.ada_registrasi ? '' : ' <span class="badge gold">Klien lama</span>'}<div class="meta">No register: ${esc(noRegTampil(k) || '-')}</div></div><button class="ghost sm" onclick="regUbahDataKlien(${k.id})">Ubah Data</button></div>`).join('')}
+  <p class="hint">${REG_UBAH.total} klien cocok${REG_UBAH.totalPages > 1 ? ` • halaman ${REG_UBAH.page} dari ${REG_UBAH.totalPages}` : ''}</p>
+  ${REG_UBAH.totalPages > 1 ? `<div class="btn-row"><button class="ghost sm" ${REG_UBAH.page <= 1 ? 'disabled' : ''} onclick="cariKlienUbahV390(${REG_UBAH.page - 1})">← Sebelumnya</button><button class="ghost sm" ${REG_UBAH.page >= REG_UBAH.totalPages ? 'disabled' : ''} onclick="cariKlienUbahV390(${REG_UBAH.page + 1})">Berikutnya →</button></div>` : ''}`;
+}
+async function cariKlienUbahV390(page) {
+  const el = document.getElementById('regUbahHasil');
+  const q = (REG_UBAH.q || '').trim();
+  if (q.length < 2) { REG_UBAH._seq = (REG_UBAH._seq || 0) + 1; REG_UBAH.rows = null; if (el) el.innerHTML = regUbahHasilHTML(); return; }
+  const seq = (REG_UBAH._seq = (REG_UBAH._seq || 0) + 1);
+  try {
+    const d = await api('/api/registrasi/cari-klien-ubah?q='
+      + encodeURIComponent(q) + '&page=' + (page || 1) + '&limit=10');
+    if (seq !== REG_UBAH._seq) return; // hasil pencarian lama tidak menimpa
+    REG_UBAH.rows = d.rows || []; REG_UBAH.total = d.total || 0;
+    REG_UBAH.page = d.page || 1; REG_UBAH.totalPages = d.totalPages || 1;
+  } catch (e) {
+    if (seq !== REG_UBAH._seq) return;
+    REG_UBAH.rows = [];
+    toast('Gagal mencari klien: ' + e.message, 'err');
+  }
+  const el2 = document.getElementById('regUbahHasil');
+  if (el2) el2.innerHTML = regUbahHasilHTML();
+}
+function regUbahDataKlien(klienId) {
+  if (!bisaBagianRegistrasi()) { toast('Ubah Data hanya untuk Bagian Registrasi.', 'err'); return; }
+  show('registrasi-wizard', { klienId, step: 0, ubah: true });
 }
 // v1.86 — salah pilih klien saat register layanan: dua jalan
 // keluar khusus Bagian Registrasi + Admin TU, hanya registrasi
@@ -12109,9 +12272,43 @@ async function renderRegWizard(v, arg) {
   const a = arg || {};
   if (a.fresh) REGW = freshRegW();
   else if (a.id && (!REGW || REGW.regId !== a.id)) { REGW = freshRegW(); REGW.regId = a.id; REGW.step = Math.min(a.step || 0, 2); }
+  else if (a.klienId && (!REGW || REGW.regId
+    || Number(REGW.klienId) !== Number(a.klienId) || !REGW.modeUbah)) {
+    // v3.90 — Ubah Data per klien (klien lama tanpa baris
+    // registrasi): wizard mode ubah terisi dari kliennya,
+    // tanpa membuat antrean/episode/tugas baru.
+    REGW = freshRegW(); REGW.klienId = a.klienId;
+    REGW.modeUbah = true; REGW.step = Math.min(a.step || 0, 2);
+  }
   else if (!REGW) { REGW = freshRegW(); }
   if (a.step !== undefined && !a.fresh) REGW.step = Math.min(a.step, 2); // v1.68 langkah lama Penunjukan PK = langkah Assign
   if (a.ubah !== undefined) REGW.modeUbah = !!a.ubah; // v1.82 refresh tanpa arg ubah mempertahankan mode
+  if (REGW.modeUbah && !REGW.regId && REGW.klienId && !REGW.loaded) {
+    const stateSaya = REGW, kidSaya = REGW.klienId;
+    try {
+      // Detail lewat gerbang Bagian Registrasi (Operator
+      // Registrasi ber-peran PK membuka klien luar caseload).
+      const k = await api('/api/registrasi/klien-ubah/' + kidSaya);
+      if (REGW !== stateSaya
+        || Number(REGW.klienId) !== Number(kidSaya)) return;
+      REGW.klien = k;
+      REGW.loaded = true;
+      REGW.modeKlien = 'ada';
+      REGW.jenisPenyerahan = k.jenis_penyerahan || REGW.jenisPenyerahan;
+      REGW.lokasiSerah = k.lokasi_serah_terima || REGW.lokasiSerah;
+      REGW.penjamin = k.penjamin || [];
+      REGW.layanan = k.kedudukan || [];
+    } catch (e) {
+      if (REGW !== stateSaya) return;
+      REGW._gagalMuat = e.message;
+    }
+  }
+  if (REGW.modeUbah && !REGW.regId && REGW.klienId && !REGW.loaded) {
+    // Gagal muat: jangan tampilkan form kosong yang bisa
+    // menimpa data klien membabi buta.
+    v.innerHTML = `<div class="card anim-in-1"><div class="alert">Gagal memuat data klien: ${esc(REGW._gagalMuat || 'tidak diketahui')}</div><p class="muted small">Data klien tidak diubah. Kembali ke menu Registrasi lalu coba lagi.</p><p><button class="ghost" onclick="show('registrasi', undefined, {kembali:true})">← Kembali ke Registrasi</button></p></div>`;
+    return;
+  }
   if (REGW.regId && !REGW.loaded) {
     try {
       const r = await api('/api/registrasi/' + REGW.regId);
@@ -12155,7 +12352,7 @@ async function renderRegWizard(v, arg) {
   }
   v.innerHTML = `
   <div class="card anim-in-1">
-    <div class="card-head"><div><h2>${REGW.modeUbah ? 'Ubah Data Registrasi' : 'Wizard Registrasi'} ${REGW.regId ? '— #' + REGW.regId : (regWizTundaSimpan() ? '(belum tersimpan)' : '(Baru)')}</h2>
+    <div class="card-head"><div><h2>${REGW.modeUbah ? (REGW.regId ? 'Ubah Data Registrasi' : 'Ubah Data Klien') : 'Wizard Registrasi'} ${REGW.regId ? '— #' + REGW.regId : (REGW.modeUbah ? '' : (regWizTundaSimpan() ? '(belum tersimpan)' : '(Baru)'))}</h2>
     <p class="muted" style="margin:0">${REGW.modeUbah && REGW.klien ? esc(REGW.klien.nama) + ' (' + esc(noRegTampil(REGW.klien) || '-') + ') — tab bebas diklik; simpan per tab, nomor registrasi tidak berubah.' : 'Tab bebas diklik; isian tidak hilang.'}</p></div>
     <button class="ghost" onclick="show('registrasi', undefined, {kembali:true})">← Kembali ke Antrean</button></div>
     <div class="wizard-steps">${regWizStepsHTML()}</div>
@@ -12174,7 +12371,7 @@ function regWizFootHTML() {
       ${REGW.modeUbah
         ? (REGW.step === 0 ? `<button class="primary" onclick="regWizNext1()">Simpan Data Klien &amp; Lanjut: Penjamin →</button>`
           : REGW.step === 1 ? `<button class="primary" onclick="regWizNext2()">Lanjut: Assign Layanan →</button>`
-          : `<span class="btn-row"><button class="ghost" onclick="regWizSelesaiUbah()">Selesai — Kembali ke Antrean</button><button class="gold" onclick="regWizSimpanUbahPenyerahan()">✓ Simpan Penyerahan Berkas</button></span>`)
+          : `<span class="btn-row"><button class="ghost" onclick="regWizSelesaiUbah()">Selesai — Kembali ke Antrean</button>${REGW.regId ? '<button class="gold" onclick="regWizSimpanUbahPenyerahan()">✓ Simpan Penyerahan Berkas</button>' : ''}</span>`)
         : (REGW.step === 0 ? `<button class="primary" onclick="regWizNext1()">Lanjut: Penjamin →</button>`
           : REGW.step === 1 ? `<button class="primary" onclick="regWizNext2()">Lanjut: Assign Layanan + Penunjukan PK →</button>`
           : `<button class="gold" onclick="regWizFinish()">✓ Penunjukan PK &amp; Selesaikan Registrasi</button>`)}`;
@@ -12390,7 +12587,7 @@ function regWizKlienFormHTML(k) {
     <div><label>Jenis kelamin</label><select id="wJk"><option value="L" ${v.jenis_kelamin === 'P' ? '' : 'selected'}>Laki-laki</option><option value="P" ${v.jenis_kelamin === 'P' ? 'selected' : ''}>Perempuan</option></select></div>
     <div><label>Kewarganegaraan</label><input id="wKewarganegaraan" placeholder="cth: Indonesia" value="${esc(v.kewarganegaraan || (k ? '' : 'Indonesia'))}"></div>
     <div><label>Agama</label><select id="wAgama">${agamaOptions(v.agama || '')}</select></div>
-    <div><label>Pekerjaan</label><input id="wPekerjaan" placeholder="Pilih / ketik pekerjaan" list="dl-pekerjaan" value="${esc(v.pekerjaan || '')}"></div>
+    <div><label>Pekerjaan Terakhir</label><input id="wPekerjaan" placeholder="Pilih / ketik pekerjaan" list="dl-pekerjaan" value="${esc(v.pekerjaan || '')}"></div>
     <div><label>Pendidikan terakhir</label><input id="wPendidikan" placeholder="Pilih / ketik pendidikan" list="dl-pendidikan" value="${esc(v.pendidikan_terakhir || '')}"></div>
     <div><label>Minat dan bakat</label><input id="wMinatBakat" placeholder="cth: Otomotif / Menjahit" value="${esc(v.minat_bakat || '')}"></div>
     <div><label>Kategori <span class="req">*</span></label><select id="wKategori"><option ${v.kategori === 'Anak' ? '' : 'selected'}>Dewasa</option><option ${v.kategori === 'Anak' ? 'selected' : ''}>Anak</option></select><p class="hint">Mengikuti umur otomatis bila tanggal lahir diisi.</p></div>
@@ -12451,6 +12648,15 @@ function regWizKlienPayload() {
     pk_id: null, asesmen_risiko: null, catatan: REGW.catatan || null, // v1.95 risiko hanya dari isian daftar Sidang TPP; klien baru Belum dinilai
   };
 }
+// v3.90 — muat detail klien wizard: mode Ubah Data tanpa
+// baris registrasi lewat endpoint Bagian Registrasi
+// (Operator Registrasi ber-PK di luar caseload-nya);
+// jalur lain tetap detail Profil existing.
+function regWizDetailKlienURL(kid) {
+  return (REGW && REGW.modeUbah && !REGW.regId)
+    ? '/api/registrasi/klien-ubah/' + kid
+    : '/api/klien/' + kid;
+}
 // v1.82 — simpan Data Klien mode Ubah Data: payload form wizard yang
 // sama, tanpa field yang bukan identitas (PK/risiko/catatan/
  // penyerahan tidak ikut menimpa); server hanya menerima whitelist
@@ -12463,7 +12669,7 @@ async function regWizSimpanUbahKlien(lanjut) {
   if (!b.nama) { toast('Nama lengkap wajib diisi.', 'err'); return; }
   try {
     const d = await api('/api/klien/' + REGW.klienId, { method: 'PUT', body: JSON.stringify(b) });
-    REGW.klien = await api('/api/klien/' + REGW.klienId);
+    REGW.klien = await api(regWizDetailKlienURL(REGW.klienId));
     REGW.penjamin = REGW.klien.penjamin || REGW.penjamin;
     REGW.layanan = REGW.klien.kedudukan || REGW.layanan;
     toast('Data klien diperbarui — nomor registrasi tetap ' + (noRegTampil(REGW.klien) || noRegTampil(d) || '-') + '.');
@@ -12592,7 +12798,14 @@ function regWizPerluPenjamin() {
 async function regWizLoadPenjamin() {
   if (!REGW.klienId) { REGW.penjamin = []; return; }
   const kid = REGW.klienId; // v3.05 hasil muatan klien sebelumnya tidak menimpa pilihan baru
-  try { const d = await api('/api/klien/' + kid + '/penjamin'); if (Number(REGW.klienId) === Number(kid)) REGW.penjamin = Array.isArray(d) ? d : []; }
+  try {
+    // v3.90 — mode ubah tanpa registrasi: penjamin dari
+    // detail Bagian Registrasi, bukan endpoint Profil.
+    const d = (REGW.modeUbah && !REGW.regId)
+      ? (await api(regWizDetailKlienURL(kid))).penjamin
+      : await api('/api/klien/' + kid + '/penjamin');
+    if (Number(REGW.klienId) === Number(kid)) REGW.penjamin = Array.isArray(d) ? d : [];
+  }
   catch (e) { if (Number(REGW.klienId) === Number(kid)) REGW.penjamin = []; }
 }
 function regWizStep2HTML() {
@@ -12669,11 +12882,12 @@ async function regWizPakaiPenjamin(pid) {
   } catch (e) { toast(e.message, 'err'); }
 }
 function openRegWizSkipPenjaminModal() {
+  const tanpaRegistrasi = REGW && REGW.modeUbah && !REGW.regId;
   openModal('Lewati Penjamin',
     `<form id="regSkipPjForm" onsubmit="event.preventDefault(); regWizSkipPenjamin()">
-      <label>Alasan tidak ada penjamin (tercatat) <span class="req">*</span></label>
+      <label>Alasan tidak ada penjamin${tanpaRegistrasi ? '' : ' (tercatat)'} <span class="req">*</span></label>
       <textarea id="mRegSkipPjAlasan" rows="3" placeholder="cth: Klien tidak memiliki keluarga/penjamin di ${esc(INST.kota)}…" required></textarea>
-      <p class="hint">Alasan ini tercatat di registrasi.</p>
+      <p class="hint">${tanpaRegistrasi ? 'Mode Ubah Data tanpa antrean: alasan ini hanya catatan sesi ini, tidak membuat registrasi baru.' : 'Alasan ini tercatat di registrasi.'}</p>
     </form>`,
     `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('regSkipPjForm').requestSubmit()">Lewati &amp; Lanjut</button>`);
 }
@@ -12683,14 +12897,20 @@ async function regWizSkipPenjamin() {
   try {
     // v3.01 — klien lama tanpa penjamin baru: alasan lewati
     // hanya dicatat lokal, tertulis bersama registrasi saat
-    // Assign Layanan + Penunjukan PK selesai.
-    if (!regWizTundaSimpan()) {
+    // Assign Layanan + Penunjukan PK selesai. v3.90 — mode
+    // Ubah Data TANPA baris registrasi juga tidak membuat
+    // antrean dari lewati ini; mode ubah ber-registrasi
+    // tetap mencatat ke registrasinya seperti semula.
+    const tanpaRegistrasi = REGW.modeUbah && !REGW.regId;
+    if (!regWizTundaSimpan() && !tanpaRegistrasi) {
       await regWizPastikanRegistrasi();
       await api('/api/registrasi/' + REGW.regId + '/tahap', { method: 'PUT', body: JSON.stringify({ tahap: 'PENJAMIN', penjamin_dilewati: 1, penjamin_dilewati_alasan: alasan }) });
     }
     REGW.penjaminDipilihId = null;
     REGW.penjaminSkipped = true; REGW.penjaminSkippedAlasan = alasan;
-    closeModal(); toast('Penjamin dilewati dengan alasan tercatat.');
+    closeModal(); toast(tanpaRegistrasi
+      ? 'Penjamin dilewati untuk sesi ubah ini.'
+      : 'Penjamin dilewati dengan alasan tercatat.');
     REGW.step = 2; refreshRegWizard();
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -12767,7 +12987,7 @@ function regWizProgramFieldHTML(jenis) {
 async function regWizLoadKedudukan() {
   if (!REGW.klienId) return [];
   const kid = REGW.klienId; // v3.05 hasil muatan klien sebelumnya tidak menimpa pilihan baru
-  try { const k = await api('/api/klien/' + kid); if (Number(REGW.klienId) === Number(kid)) { REGW.klien = k; REGW.layanan = k.kedudukan || []; } return REGW.layanan; }
+  try { const k = await api(regWizDetailKlienURL(kid)); if (Number(REGW.klienId) === Number(kid)) { REGW.klien = k; REGW.layanan = k.kedudukan || []; } return REGW.layanan; }
   catch (e) { return REGW.layanan || []; }
 }
 // v1.59 — Litmas berjalan klien ini (cermin gerbang server):
@@ -12785,13 +13005,17 @@ function litmasBerjalanKlienUI(k) {
 function regWizStep3UbahHTML() {
   const k = REGW.klien || { nama: '(klien belum dipilih)', kategori: 'Dewasa' };
   const layanan = REGW.layanan || [];
-  return `${regWizPenerimaanHTML()}
+  // v3.90 — tanpa baris registrasi (klien lama) tidak ada
+  // penyerahan berkas yang diubah; layanan ter-assign +
+  // Ubah Assign existing tetap tampil.
+  return `${REGW.regId ? `${regWizPenerimaanHTML()}
   <p><button class="primary" onclick="regWizSimpanUbahPenyerahan()">Simpan Penyerahan Berkas</button></p>
-  <div class="section-label">2. Layanan yang Di-assign</div>
+  <div class="section-label">2. Layanan yang Di-assign</div>`
+    : '<div class="section-label" style="margin-top:0">Layanan yang Di-assign</div>'}
   <p class="muted">Klien: <b>${esc(k.nama)}</b> (${esc(noRegTampil(k) || '-')}) • Kategori: <b>${esc(k.kategori || '-')}</b></p>
   ${layanan.length ? layanan.map(x => `<div class="list-row"><div class="grow"><b>${esc(x.jenis || '-')}</b> — ${esc(programLabel(x.program))}<div class="meta">${esc(TAHAP_LABEL[x.tahap] || x.tahap || '')} • ${fmtTgl(x.tgl_mulai)} s.d. ${fmtTgl(x.tgl_akhir)} • PK: ${esc(x.pk_nama || '-')}</div></div><span class="badge ${labelStatusKedudukan(k, x) === 'Aktif' ? '' : 'slate'}">${esc(labelStatusKedudukan(k, x))}</span>${bisaUbahAssignLayanan() && x.status === 'Aktif' && !x.legacy_json && !x.no_register_lama ? `<button class="ghost sm" onclick="openUbahAssignModal(${k.id}, ${x.id})">Ubah Assign Layanan</button>` : ''}</div>`).join('')
     : '<p class="muted small">Belum ada layanan yang di-assign pada klien ini.</p>'}
-  <p class="hint">Ubah Assign Layanan hanya selama alur belum berjalan (PK belum ditunjuk/surat belum terbit) — sesudah itu riwayat tidak diutak-atik. Tambah layanan baru lewat Lanjutkan pada list Registrasi, bukan dari Ubah Data.</p>`;
+  <p class="hint">Ubah Assign Layanan hanya selama alur belum berjalan (PK belum ditunjuk/surat belum terbit) — sesudah itu riwayat tidak diutak-atik. Tambah layanan baru lewat ${REGW.regId ? 'Lanjutkan pada list Registrasi' : 'Registrasi Baru'}, bukan dari Ubah Data.</p>`;
 }
 async function regWizSimpanUbahPenyerahan() {
   try {
@@ -14062,7 +14286,7 @@ function penjaminSectionHTML(k) {
   <div class="card-head"><h3>Penjamin</h3>${canReg ? `<button class="primary sm noprint" onclick="openPenjaminModal(${k.id})">+ Tambah Penjamin</button>` : ''}</div>
   ${list.length && !adaAktif ? penjaminKosongHTML('Tidak ada penjamin aktif', 'Penjamin yang tercatat di bawah ini semuanya tidak aktif.') : ''}
   ${list.length ? `<div class="table-wrap"><table><thead><tr><th>Nama</th><th>Hubungan</th><th>Wilayah</th><th>No HP Penjamin</th><th>Status</th><th></th></tr></thead><tbody>
-  ${list.map(p => `<tr><td><b>${esc(p.nama)}</b>${p.alamat ? `<br><span class="muted small">${esc(p.alamat)}</span>` : ''}${[p.agama, p.pendidikan_terakhir, p.pekerjaan].filter(Boolean).length ? `<br><span class="muted small">${[p.agama, p.pendidikan_terakhir, p.pekerjaan].filter(Boolean).map(esc).join(' • ')}</span>` : ''}${p.surat_pernyataan_kesanggupan ? '<br><span class="muted small">Pernyataan penjamin sudah diterima</span>' : ''}</td><td>${esc(p.hubungan || '-')}</td><td>${esc(penjaminKelKec(p) || '-')}</td><td>${p.no_telp ? esc(p.no_telp) : '<span class="ringkas-kosong">Belum ada nomor</span>' + ((p.status || 'Aktif') === 'Aktif' ? `<br><span class="muted small">${canReg ? 'Lengkapi lewat tombol Ubah.' : 'Minta Bagian Registrasi melengkapinya.'}</span>` : '')}${p.no_ktp ? `<br><span class="muted small">KTP ${esc(p.no_ktp)}</span>` : ''}</td>
+  ${list.map(p => `<tr><td><b>${esc(p.nama)}</b>${p.alamat ? `<br><span class="muted small">${esc(p.alamat)}</span>` : ''}${[p.agama, p.pendidikan_terakhir, p.pekerjaan].filter(Boolean).length ? `<br><span class="muted small">${[p.agama, p.pendidikan_terakhir, p.pekerjaan].filter(Boolean).map(esc).join(' • ')}</span>` : ''}${p.surat_pernyataan_kesanggupan ? '<br><span class="muted small">Pernyataan penjamin sudah diterima</span>' : ''}</td><td>${esc(p.hubungan || '-')}</td><td>${esc(penjaminKelKec(p) || '-')}</td><td>${p.no_telp ? esc(p.no_telp) : '<span class="ringkas-kosong">Belum ada nomor</span>' + ((p.status || 'Aktif') === 'Aktif' ? `<br><span class="muted small">${canReg ? 'Lengkapi lewat tombol Ubah.' : 'Minta Bagian Registrasi melengkapinya.'}</span>` : '')}${p.no_ktp ? `<br><span class="muted small">KTP ${esc(p.no_ktp)}</span>` : ''}${riwayatNoHpPenjaminHTML(p)}${p.boleh_update_no_hp_penjamin ? `<div class="btn-row noprint" style="margin-top:6px"><button class="ghost sm" onclick="openUpdateNoHpPenjaminModal(${k.id}, ${p.id})">Perbarui Nomor HP</button></div>` : ''}</td>
     <td><span class="badge ${p.status === 'Aktif' ? '' : 'slate'}">${p.status === 'Aktif' ? 'Aktif' : 'Tidak Aktif (riwayat)'}</span></td>
     <td>${canReg ? `<button class="ghost sm noprint" onclick="openUbahPenjaminModal(${k.id}, ${p.id})">Ubah</button> ` : ''}${canReg ? `<button class="ghost sm noprint" onclick="togglePenjaminStatus(${k.id}, ${p.id}, '${esc(p.status || 'Aktif')}')">${p.status === 'Aktif' ? 'Nonaktifkan' : 'Aktifkan'}</button>` : ''} ${bisaArsip() ? `<button class="ghost sm noprint" onclick="openArsipModal('penjamin', ${p.id}, '${esc(p.nama)}', 'profil')">Arsipkan</button>` : ''}</td></tr>`).join('')}
   </tbody></table></div>` : penjaminSebagianProfilHTML(k, canReg)}`;
@@ -15867,7 +16091,7 @@ const PERB_FIELDS = {
     ['tgl_mulai', 'Tgl mulai pembimbingan', 'date'], ['tgl_akhir', 'Ekspirasi (tgl akhir)', 'date'],
     ['no_register_lama', 'No register klien lama', 'text'], ['no_register_litmas_lama', 'No register Litmas lama', 'text'],
     ['penjamin_nama', 'Nama penjamin', 'text'], ['penjamin_hubungan', 'Hubungan penjamin', 'saran:dl-hubungan'],
-    ['alamat', 'Alamat', 'text'], ['no_hp', 'No HP', 'tel'], ['pendidikan_terakhir', 'Pendidikan', 'saran:dl-pendidikan'], ['pekerjaan', 'Pekerjaan', 'saran:dl-pekerjaan'], ['agama', 'Agama', 'select-agama'],
+    ['alamat', 'Alamat', 'text'], ['no_hp', 'No HP', 'tel'], ['pendidikan_terakhir', 'Pendidikan', 'saran:dl-pendidikan'], ['pekerjaan', 'Pekerjaan Terakhir', 'saran:dl-pekerjaan'], ['agama', 'Agama', 'select-agama'],
   ],
   LITMAS: [
     ['klien_nama', 'Nama klien', 'text', 1], ['klien_kategori', 'Kategori klien', 'select:Dewasa,Anak'],
