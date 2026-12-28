@@ -547,9 +547,9 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   Reset 2FA diri sendiri lewat Manajemen User ditolak untuk
   semua peran (matikan sendiri lewat Profil Saya wajib
   password + kode; Admin TU terkunci direset Kepala, Kepala
-  terkunci direset Admin TU). Idle timeout 30 menit tetap.
+  terkunci direset Admin TU). Idle timeout 4 jam (v3.89, keputusan Fayhsa 28 Des 2026).
 - Navigasi Back/Forward + alamat per menu, peran ditegakkan
-  server, sesi idle 30 menit berakhir memaksa login ulang,
+  server, sesi idle 4 jam berakhir memaksa login ulang (v3.89),
   cache tidak menyimpan data sensitif sesudah logout. Klik menu
   mulai dari atas; kembali dari detail memulihkan scroll daftar.
 

@@ -13121,3 +13121,12 @@ tidak berubah. Spec/plan/review/closeout
 docs/paket/v3.88-pembimbingan-latihan-kerja-anak.md.
 Test tools/test-v388.mjs. APP_VERSION v3.88.
 Belum push/live saat definisi ini ditulis.
+
+## Definisi v3.89 — Sesi idle web 4 jam
+
+Keputusan Fayhsa 28 Des 2026: sesi idle Monalisa web
+diperpanjang 30 menit menjadi 4 jam (aktivitas
+memperpanjang, cookie mutlak tetap 12 jam, logout/cache/
+hak akses/mobile tidak berubah). Dokumen paket
+docs/paket/v3.89-sesi-idle-4-jam.md. Test
+tools/test-v389.mjs. APP_VERSION v3.89.

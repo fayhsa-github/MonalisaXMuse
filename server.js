@@ -313,13 +313,13 @@ app.get('/hari-libur-skb.js', (req, res) => {
   try { modul = fs.readFileSync(path.join(__dirname, 'lib', 'status-kalender.js'), 'utf8'); } catch (e) { console.error('Modul status-kalender tidak terbaca untuk browser:', e.message); modul = ''; }
   res.send(`window.HARI_LIBUR_SKB = ${JSON.stringify(HARI_LIBUR_SKB)};\n${modul}\n`);
 });
-// v1.59 — session aman: idle timeout 30 menit (aktivitas API
+// v1.59 — session aman: idle timeout 4 jam (v3.89, keputusan Fayhsa 28 Des 2026; aktivitas API
 // memperpanjang, rolling), cookie httpOnly + sameSite lax; Back
 // browser selama session aktif tidak meminta login lagi, sesudah
 // idle habis wajib login ulang. Batas bisa diatur Admin lewat
 // MONALISA_SESSION_IDLE_MS (milidetik) bila kebijakan kantor beda.
 const SESSION_IDLE_MS = Number(process.env.MONALISA_SESSION_IDLE_MS) > 0
-  ? Number(process.env.MONALISA_SESSION_IDLE_MS) : 30 * 60 * 1000;
+  ? Number(process.env.MONALISA_SESSION_IDLE_MS) : 4 * 60 * 60 * 1000;
 app.use(session({
   secret: process.env.SESSION_SECRET || 'monalisa-dev-secret-ganti-di-env',
   resave: false, saveUninitialized: false,
@@ -9163,7 +9163,7 @@ app.post('/api/login/2fa', (req, res) => {
     return res.status(401).json({ error: hasil.error, terkunci: !!hasil.terkunci });
   }
   // Session baru lagi sesudah 2FA tuntas (anti fixation) + idle
-  // timeout 30 menit existing mulai dari sini.
+  // timeout 4 jam existing mulai dari sini.
   req.session.regenerate(() => {
     req.session.userId = u.id;
     req.session.terakhirAktif = Date.now();

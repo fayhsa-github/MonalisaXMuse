@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.88';
+const APP_VERSION = 'v3.89';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -476,10 +476,10 @@ const JENIS_JADWAL = ['Wajib Lapor', 'Home Visit', 'Konseling', 'Pendampingan', 
 const JENIS_JADWAL_LABEL = { 'Home Visit': 'Kunjungan Rumah' };
 function jenisJadwalLabel(j) { return JENIS_JADWAL_LABEL[j] || j || '-'; }
 
-// v1.59 — session idle 30 menit (cermin server): aktivitas
+// v1.59 — session idle 4 jam (v3.89, cermin server): aktivitas
 // memperpanjang; habis -> kembali ke login, data lama dibersihkan
 // dari layar supaya Back tidak menampilkannya lagi.
-const SESI_IDLE_MS = 30 * 60 * 1000;
+const SESI_IDLE_MS = 4 * 60 * 60 * 1000;
 let SESI_AKTIF_TERAKHIR = Date.now();
 ['click', 'keydown', 'touchstart'].forEach(ev =>
   window.addEventListener(ev, () => { SESI_AKTIF_TERAKHIR = Date.now(); }, { passive: true }));
