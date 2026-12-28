@@ -241,6 +241,12 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   dobel, kanonisasi HP 62; hak PK penanggung jawab
   caseload + Bagian Registrasi scope kategori, Aktif
   Bimbingan; Ubah Data existing ikut mencatat riwayat.
+  Scope kategori lanjutan (v3.92, Fayhsa 28 Des 2026):
+  gabungan hak PK ber-peran tambahan Kasubsi di alur/
+  registrasi/tugas/sidang/finalisasi/absensi/Data Perlu
+  Perbaikan/Mona tersaring kategori seksinya; finalisasi
+  per peran pejabatnya, seksi tambahan tidak sah
+  fail-closed, Operator TPP semua alur.
   Menu Klien daftar biasa; menu Litmas hanya tampil. Penambahan
   Litmas hanya Registrasi (gerbang server); PK ditunjuk lalu
   Litmas muncul sebagai tugas di akunnya. PK tidak bisa menolak
