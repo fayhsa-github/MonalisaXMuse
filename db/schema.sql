@@ -143,7 +143,8 @@ CREATE TABLE IF NOT EXISTS litmas (
   no_surat_pelimpahan TEXT,
   tgl_surat_pelimpahan TEXT,
   uu TEXT,
-  perkara_utama TEXT
+  perkara_utama TEXT,
+  daftar_pasal_json TEXT -- v3.94 daftar pasal majemuk episode (JSON)
 );
 
 -- v1.29 — Pendampingan anak (layanan tersendiri, rancangan impor
@@ -163,6 +164,7 @@ CREATE TABLE IF NOT EXISTS pendampingan (
   tgl_pendampingan TEXT,
   asal_permintaan TEXT,
   pasal TEXT,
+  daftar_pasal_json TEXT, -- v3.94 daftar pasal majemuk episode (JSON)
   uu_kuhp TEXT,
   perkara_utama TEXT,
   tindak_pidana TEXT,
@@ -489,6 +491,7 @@ CREATE TABLE IF NOT EXISTS kedudukan_hukum (
   pk_id INTEGER REFERENCES users(id),
   penjamin_id INTEGER REFERENCES penjamin(id),
   status TEXT NOT NULL DEFAULT 'Aktif',
+  daftar_pasal_json TEXT, -- v3.94 daftar pasal majemuk episode (JSON), pasal pertama utama
   lama_latihan_bulan INTEGER, -- v3.88 latihan kerja anak 3-12 bulan
   tempat_latihan_kerja TEXT,
   bidang_keterampilan TEXT,

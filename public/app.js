@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.93';
+const APP_VERSION = 'v3.94';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -3214,6 +3214,199 @@ function pasalRefHTML(ref, pasalTeks) {
 function pasalTindakFieldHTML(prefix, nilaiPasal, refId, catatanLama) {
   return `<div class="full"><label>Pasal &amp; tindak pidana</label><input id="${prefix}Pasal" value="${esc(nilaiPasal || '')}" placeholder="Ketik nomor pasal / nama tindak pidana, pilih dari referensi" onfocus="pasangAutocompletePasal('${prefix}Pasal','${prefix}PasalInfo',null,'${prefix}RefTpId')"><input type="hidden" id="${prefix}RefTpId" value="${esc(refId || '')}"><p class="hint" id="${prefix}PasalInfo">${catatanLama ? esc(catatanLama) : 'Tindak pidana, UU, dan kategori terisi otomatis dari pilihan referensi.'}</p></div>`;
 }
+// v3.94 — satu Assign Layanan bisa lebih dari satu pasal
+// (Fayhsa 28 Des 2026 23:05 WIB): daftar pasal jo., tiap
+// pasal autocomplete referensi sendiri (tindak pidana/UU/
+// kategori/padanan), tambah + hapus. Pasal PERTAMA adalah
+// pasal utama: kategori turunan + teks pasal lama mengikuti
+// pasal utama; pasal lain tetap tampil dengan UU/kategori
+// sendiri (mis. Narkotika jo. TPPU beda UU, dua kategori).
+const MAKS_PASAL_ASSIGN_V394 = 10;
+function pisahPasalJoUI(teksMentah) {
+  const teks = String(teksMentah || '').replace(/\s+/g, ' ').trim();
+  if (!teks) return [];
+  const uuM = teks.match(/\(?\b(?:UU|UNDANG-UNDANG)\s*(?:NO\.?|NOMOR)?\s*([0-9]+)\s*(?:TAHUN|\/)\s*([0-9]{4})\)?/i);
+  const uuTeks = uuM ? 'UU ' + uuM[1] + '/' + uuM[2] : '';
+  const tanpaTindak = teks.includes('—')
+    ? teks.slice(teks.indexOf('—') + 1).trim() : teks;
+  const tindak = teks.includes('—')
+    ? teks.slice(0, teks.indexOf('—')).trim() : '';
+  const items = [];
+  for (const segMentah of tanpaTindak.split(/\b(?:jo\.?|juncto)\b/i)) {
+    const uuSegM = segMentah.match(/\b(?:UU|UNDANG-UNDANG)\s*(?:NO\.?|NOMOR)?\s*([0-9]+)\s*(?:TAHUN|\/)\s*([0-9]{4})/i);
+    const uuSeg = uuSegM ? 'UU ' + uuSegM[1] + '/' + uuSegM[2] : uuTeks;
+    const bersih = segMentah.replace(/[()]/g, ' ')
+      .replace(/\b(?:UU|UNDANG-UNDANG)\s*(?:NO\.?|NOMOR)?\s*[0-9]+\s*(?:TAHUN|\/)\s*[0-9]{4}/i, '')
+      .replace(/\s+/g, ' ').trim();
+    if (!bersih) continue;
+    const m = bersih.match(/(?:pasal|psl\.?)?\s*([0-9]+[A-Za-z]?)(?:\s*ayat\s*\(?\s*([0-9]+[A-Za-z]?)\s*\)?)?/i);
+    if (!m || !/pasal|psl|^[0-9]/i.test(bersih)) {
+      if (!items.length) return [{ teks }];
+      continue;
+    }
+    const suffix = !uuSeg && /\b(KUHP|KUHAP|UU SPPA|SPPA)\b/i.test(bersih)
+      ? ' ' + bersih.match(/\b(KUHP|KUHAP|UU SPPA|SPPA)\b/i)[1].toUpperCase() : '';
+    items.push({ teks: 'Pasal ' + m[1]
+      + (m[2] ? ' ayat (' + m[2] + ')' : '')
+      + (uuSeg ? ' ' + uuSeg : suffix),
+      tindak_pidana: items.length === 0 && tindak
+        && !/pasal|psl/i.test(tindak) ? tindak : null,
+      uu: uuSeg || null });
+  }
+  return items.length ? items : [{ teks }];
+}
+function kunciPasalUI(item) {
+  if (!item) return '';
+  const ref = Number(item.ref_tindak_pidana_id || item.ref_id || 0);
+  if (ref) return 'ref:' + ref;
+  return 'teks:' + String(item.teks || item.pasal || '').toLowerCase()
+    .replace(/^pasal\s+/, '').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+function normalisasiDaftarPasalUI(input) {
+  const hasil = [], terlihat = new Set();
+  for (const x of (Array.isArray(input) ? input : [])) {
+    const o = typeof x === 'string' ? { teks: x } : (x || {});
+    const teks = String(o.teks || o.pasal || '').replace(/\s+/g, ' ').trim();
+    if (!teks) continue;
+    const item = { teks,
+      ref_tindak_pidana_id: Number(o.ref_tindak_pidana_id || o.ref_id || 0) || null,
+      tindak_pidana: o.tindak_pidana || null, uu: o.uu || o.undang_undang || null,
+      kategori: o.kategori || o.kategori_nama || null,
+      padanan_teks: o.padanan_teks || null };
+    const kunci = kunciPasalUI(item);
+    if (terlihat.has(kunci)) continue;
+    terlihat.add(kunci); hasil.push(item);
+    if (hasil.length >= MAKS_PASAL_ASSIGN_V394) break;
+  }
+  return hasil;
+}
+// Isian petugas tidak ditimpa clue: pasal clue yang belum
+// ada ditambahkan sesudah isian petugas.
+function gabungDaftarPasalUI(isianPetugas, tambahan) {
+  const hasil = normalisasiDaftarPasalUI(isianPetugas);
+  const terlihat = new Set(hasil.map(kunciPasalUI));
+  for (const item of normalisasiDaftarPasalUI(tambahan)) {
+    const kunci = kunciPasalUI(item);
+    if (terlihat.has(kunci)) continue;
+    terlihat.add(kunci); hasil.push(item);
+    if (hasil.length >= MAKS_PASAL_ASSIGN_V394) break;
+  }
+  return hasil;
+}
+function daftarPasalDariNilaiUI(v) {
+  const nilai = v || {};
+  let daftar = normalisasiDaftarPasalUI(nilai.daftar_pasal);
+  if (!daftar.length) daftar = pisahPasalJoUI(nilai.pasal || '');
+  // Baris kosong "+ Tambah pasal" yang belum diisi tetap tampil.
+  if (Array.isArray(nilai.daftar_pasal)
+      && nilai.daftar_pasal.length > daftar.length) {
+    daftar.push({ teks: '' });
+  }
+  if (daftar.length && nilai.ref_tindak_pidana_id
+      && !daftar[0].ref_tindak_pidana_id) {
+    daftar[0].ref_tindak_pidana_id =
+      Number(nilai.ref_tindak_pidana_id) || null;
+  }
+  return daftar;
+}
+function idBarisPasalUI(prefix, i, akhiran) {
+  return prefix + akhiran + (i === 0 ? '' : String(i + 1));
+}
+function daftarPasalFieldHTML(prefix, nilai, sumber) {
+  const v = nilai || {};
+  let daftar = daftarPasalDariNilaiUI(v);
+  if (!daftar.length) daftar = [{ teks: '' }];
+  const catatan = catatanPerkaraLama(v);
+  const baris = daftar.map((item, i) => {
+    const idPasal = idBarisPasalUI(prefix, i, 'Pasal');
+    const idRef = idBarisPasalUI(prefix, i, 'RefTpId');
+    const idInfo = idBarisPasalUI(prefix, i, 'PasalInfo');
+    const infoAwal = [item.tindak_pidana, item.uu,
+      item.kategori ? 'Kategori: ' + item.kategori : '',
+      item.padanan_teks ? 'Padanan berlaku: ' + item.padanan_teks : '']
+      .filter(Boolean).join(' • ');
+    return `<div style="display:flex;gap:8px;align-items:flex-start;margin-top:${i ? 8 : 0}px">
+      <div style="flex:1"><label>${i === 0 ? 'Pasal utama' : 'Pasal jo. ke-' + (i + 1)}</label>
+      <input id="${idPasal}" data-daftar-pasal="${prefix}" value="${esc(item.teks || '')}" placeholder="Ketik nomor pasal / nama tindak pidana, pilih dari referensi" onfocus="pasangAutocompletePasal('${idPasal}','${idInfo}',null,'${idRef}')">
+      <input type="hidden" id="${idRef}" value="${esc(item.ref_tindak_pidana_id || '')}">
+      <p class="hint" id="${idInfo}">${esc(infoAwal || 'Tindak pidana, UU, dan kategori terisi otomatis dari pilihan referensi.')}</p></div>
+      <button type="button" class="ghost sm" style="margin-top:22px" onclick="hapusPasalAssignUI('${prefix}','${sumber}',${i})" ${daftar.length <= 1 && !item.teks ? 'disabled' : ''}>Hapus</button>
+    </div>`;
+  }).join('');
+  const gabungan = normalisasiDaftarPasalUI(daftar)
+    .map(x => x.teks).join(' jo. ');
+  return `<div class="full"><label>Pasal &amp; tindak pidana</label>${baris}
+    <div style="margin-top:8px"><button type="button" class="ghost sm" onclick="tambahPasalAssignUI('${prefix}','${sumber}')" ${daftar.length >= MAKS_PASAL_ASSIGN_V394 ? 'disabled' : ''}>+ Tambah pasal</button></div>
+    <p class="hint">Satu layanan bisa lebih dari satu pasal (jo.), termasuk beda UU/tindak pidana — mis. Narkotika jo. Pencucian Uang (TPPU). <b>Pasal pertama adalah pasal utama</b>: kategori turunan mengikuti pasal utama, pasal lain tetap tampil dengan UU dan kategorinya sendiri. Urutan di sini adalah urutan tampil jo.${gabungan ? ' Tampil: <b>' + esc(gabungan) + '</b>.' : ''}${catatan ? ' ' + esc(catatan) : ''}</p></div>`;
+}
+function bacaDaftarPasalDOM(prefix) {
+  const inputs = [...document.querySelectorAll(
+    '[data-daftar-pasal="' + prefix + '"]')];
+  return normalisasiDaftarPasalUI(inputs.map((el, i) => ({
+    teks: el.value,
+    ref_tindak_pidana_id: (document.getElementById(
+      idBarisPasalUI(prefix, i, 'RefTpId')) || {}).value || null,
+  })));
+}
+function simpanDaftarPasalKeFormUI(prefix, sumber, daftar) {
+  if (sumber === 'ubah' && UBAH_ASSIGN) {
+    const f = UBAH_ASSIGN.form;
+    f.perkara = perkaraLayananBody(prefix, f.perkara || {},
+      kelompokLampiranAssign(f.jenis));
+    f.perkara.daftar_pasal = daftar;
+    f.perkara.pasal = daftar[0] ? daftar[0].teks : '';
+    f.perkara.ref_tindak_pidana_id =
+      daftar[0] ? (daftar[0].ref_tindak_pidana_id || '') : '';
+    ubahAssignRender();
+  } else if (REGW) {
+    const f = REGW.layananForm;
+    f.perkara = perkaraLayananBody(prefix, f.perkara || {},
+      kelompokLampiranAssign(f.jenis));
+    f.perkara.daftar_pasal = daftar;
+    f.perkara.pasal = daftar[0] ? daftar[0].teks : '';
+    f.perkara.ref_tindak_pidana_id =
+      daftar[0] ? (daftar[0].ref_tindak_pidana_id || '') : '';
+    refreshRegWizard();
+  }
+}
+function tambahPasalAssignUI(prefix, sumber) {
+  const daftar = bacaDaftarPasalDOM(prefix);
+  if (daftar.length >= MAKS_PASAL_ASSIGN_V394) {
+    toast('Pasal dalam satu Assign Layanan maks '
+      + MAKS_PASAL_ASSIGN_V394 + ' pasal.', 'err'); return;
+  }
+  daftar.push({ teks: '' });
+  // Baris kosong tampil untuk diisi; normalisasi body
+  // membuangnya bila petugas tidak jadi mengisi.
+  if (sumber === 'ubah' && UBAH_ASSIGN) {
+    const f = UBAH_ASSIGN.form;
+    f.perkara = perkaraLayananBody(prefix, f.perkara || {},
+      kelompokLampiranAssign(f.jenis));
+    f.perkara.daftar_pasal = daftar;
+    ubahAssignRender();
+  } else if (REGW) {
+    const f = REGW.layananForm;
+    f.perkara = perkaraLayananBody(prefix, f.perkara || {},
+      kelompokLampiranAssign(f.jenis));
+    f.perkara.daftar_pasal = daftar;
+    refreshRegWizard();
+  }
+}
+function hapusPasalAssignUI(prefix, sumber, i) {
+  const daftar = bacaDaftarPasalDOM(prefix);
+  daftar.splice(i, 1);
+  simpanDaftarPasalKeFormUI(prefix, sumber, daftar);
+}
+// Pakai clue pasal: mengisi daftar tanpa menimpa isian
+// petugas (pasal petugas tetap di urutan semula).
+function pakaiCluePasalAssignUI(prefix, sumber, clue) {
+  const dariSurat = normalisasiDaftarPasalUI(
+    (clue && clue.daftar_pasal) || pisahPasalJoUI(clue && clue.nilai));
+  if (!dariSurat.length) return false;
+  const daftar = gabungDaftarPasalUI(bacaDaftarPasalDOM(prefix), dariSurat);
+  simpanDaftarPasalKeFormUI(prefix, sumber, daftar);
+  return true;
+}
 // v1.68 — tanggal tahapan pidana satu set label di semua form:
 // Mulai Ditahan, 1/3, 1/2, 2/3 (MANUAL dari surat Lapas, tidak
 // pernah dihitung otomatis), Ekspirasi (tanggal akhir).
@@ -3338,7 +3531,7 @@ function perkaraLayananHTML(prefix, nilai, sumber, kelompok) {
     return '<p class="hint">Perkara dan dasar berakhirnya bimbingan sebelumnya terbawa dari data klien — tidak diinput ulang di After Care.</p>';
   }
   if (kunciTampil && !kunciTampil.length) {
-    return `<div class="form-grid">${pasalTindakFieldHTML(prefix, v.pasal || '', v.ref_tindak_pidana_id || '', catatanPerkaraLama(v))}</div>`;
+    return `<div class="form-grid">${daftarPasalFieldHTML(prefix, v, sumber)}</div>`;
   }
   const isian = ([kunci, akhiran, label, contoh, tipe]) =>
     `<div><label>${label}</label><input id="${prefix}${akhiran}" data-perkara="${kunci}" type="${tipe || 'text'}" placeholder="${esc(contoh)}" value="${esc(v[kunci] || '')}"${kunci === 'asal' ? ' list="dl-lapas-rutan"' : ''} oninput="simpanDraftPerkaraLayanan(this,'${sumber}')"></div>`;
@@ -3346,7 +3539,7 @@ function perkaraLayananHTML(prefix, nilai, sumber, kelompok) {
     || FIELD_PERKARA_TAMBAHAN_LAYANAN_V168.some(([kunci]) => String(v[kunci] || '').trim()));
   if (kunciTampil) {
     return `<div class="form-grid">
-    ${pasalTindakFieldHTML(prefix, v.pasal || '', v.ref_tindak_pidana_id || '', catatanPerkaraLama(v))}
+    ${daftarPasalFieldHTML(prefix, v, sumber)}
     ${FIELD_PERKARA_LAYANAN_V168.filter(([kunci]) => kunciTampil.includes(kunci)).map(isian).join('')}
   </div>`;
   }
@@ -3356,7 +3549,7 @@ function perkaraLayananHTML(prefix, nilai, sumber, kelompok) {
     <div id="${prefix}WrapPerkaraLain" class="${adaLain ? '' : 'hidden'} full"><label>Rincian perkara lain</label><input id="${prefix}PerkaraLainRincian" data-perkara="perkara_lain_rincian" placeholder="Uraian perkara lain yang sedang berjalan" value="${esc(v.perkara_lain_rincian || '')}" oninput="simpanDraftPerkaraLayanan(this,'${sumber}')">
       <div class="form-grid" style="margin-top:8px">${FIELD_PERKARA_TAMBAHAN_LAYANAN_V168.map(isian).join('')}</div>
       <p class="hint" style="margin-top:8px">Rincian perkara tambahan diisi bila perkara lebih dari satu.</p></div>
-    ${pasalTindakFieldHTML(prefix, v.pasal || '', v.ref_tindak_pidana_id || '', catatanPerkaraLama(v))}
+    ${daftarPasalFieldHTML(prefix, v, sumber)}
     ${FIELD_PERKARA_LAYANAN_V168.slice(1).map(isian).join('')}
   </div>`;
 }
@@ -3380,12 +3573,25 @@ function perkaraLayananBody(prefix, nilai, kelompok) {
     if (kelompok !== 'pengawasan') delete v.masa_pengawasan_bulan;
     if (kelompok === 'after_care') {
       delete v.pasal; delete v.ref_tindak_pidana_id;
+      delete v.daftar_pasal; // v3.94 After Care tanpa pasal baru
     }
   }
-  const elPasal = document.getElementById(prefix + 'Pasal');
-  const elRef = document.getElementById(prefix + 'RefTpId');
-  if (elPasal) v.pasal = elPasal.value.trim() || null;
-  if (elRef) v.ref_tindak_pidana_id = elRef.value || null;
+  // v3.94 — daftar pasal jo. dari baris-baris form; pasal
+  // utama (pertama) mengisi pasal/ref kompatibilitas lama.
+  const adaBarisPasal = document.querySelector(
+    '[data-daftar-pasal="' + prefix + '"]');
+  if (adaBarisPasal) {
+    v.daftar_pasal = bacaDaftarPasalDOM(prefix);
+    v.pasal = v.daftar_pasal[0] ? v.daftar_pasal[0].teks : null;
+    v.ref_tindak_pidana_id = v.daftar_pasal[0]
+      ? v.daftar_pasal[0].ref_tindak_pidana_id : null;
+  } else if (Array.isArray(v.daftar_pasal)) {
+    v.daftar_pasal = normalisasiDaftarPasalUI(v.daftar_pasal);
+    v.pasal = v.daftar_pasal[0] ? v.daftar_pasal[0].teks : (v.pasal || null);
+    if (v.daftar_pasal[0]) {
+      v.ref_tindak_pidana_id = v.daftar_pasal[0].ref_tindak_pidana_id;
+    }
+  }
   for (const [kunci, akhiran] of [...FIELD_PERKARA_LAYANAN_V168, ...FIELD_PERKARA_TAMBAHAN_LAYANAN_V168]) {
     const el = document.getElementById(prefix + akhiran);
     if (el) v[kunci] = el.value.trim() || null;
@@ -3407,6 +3613,7 @@ function perkaraDariKlien(k) {
   v.perkara_lain = Number(k.perkara_lain) ? 1 : 0;
   v.perkara_lain_rincian = k.perkara_lain_rincian || '';
   v.pasal = k.pasal || ''; v.ref_tindak_pidana_id = k.ref_tindak_pidana_id || '';
+  v.daftar_pasal = daftarPasalDariNilaiUI(k); // v3.94 prefill daftar jo.
   v.tindak_nama = k.tindak_nama || ''; v.perkara_utama = k.perkara_utama || ''; v.uu = k.uu || '';
   v.masa_pengawasan_bulan = k.masa_pengawasan_bulan || '';
   return v;
@@ -5931,11 +6138,18 @@ function tabBodyHTML(k, ks, ksPct) {
         g('subsider_uang_pengganti_tambahan') ? 'subsider UP ' + g('subsider_uang_pengganti_tambahan') : ''].filter(Boolean).join(' • ');
       return baris('Perkara tambahan ' + n, esc(rincian));
     };
-    const pasalTindak = [esc(k.tindak_nama || (k.ref_tindak_pidana && (k.ref_tindak_pidana.nama_baku || k.ref_tindak_pidana.perkara)) || ''),
-      pasalRefHTML(k.ref_tindak_pidana, k.pasal ? 'Pasal ' + k.pasal : null),
-      k.uu && !(k.pasal || '').includes(k.uu) ? esc(k.uu) : ''].filter(x => ada(String(x).replace(/<[^>]+>/g, ''))).join(' — ');
+    // v3.94 — tampil gabungan jo. semua pasal (beda UU/
+    // tindak pidana ikut), tanpa dobel pasal utama.
+    const tindakSemuaV394 = [...new Set((k.daftar_pasal || [])
+      .map(x => x.tindak_pidana).filter(Boolean))];
+    const pasalTindak = [esc(tindakSemuaV394.length
+        ? tindakSemuaV394.join(' + ')
+        : (k.tindak_nama || (k.ref_tindak_pidana && (k.ref_tindak_pidana.nama_baku || k.ref_tindak_pidana.perkara)) || '')),
+      k.pasal_gabungan ? esc(k.pasal_gabungan)
+        : pasalRefHTML(k.ref_tindak_pidana, k.pasal ? 'Pasal ' + k.pasal : null),
+      k.uu && !(k.pasal_gabungan || k.pasal || '').includes(k.uu) ? esc(k.uu) : ''].filter(x => ada(String(x).replace(/<[^>]+>/g, ''))).join(' — ');
     const perkara = [
-      baris('Pasal &amp; tindak pidana', pasalTindak + (k.kategori_tindak_pidana ? `<div class="meta">Kategori: ${esc(k.kategori_tindak_pidana)}</div>` : '')),
+      baris('Pasal &amp; tindak pidana', pasalTindak + (((k.daftar_pasal || []).some(x => x.kategori) || k.kategori_tindak_pidana) ? `<div class="meta">Kategori: ${esc((k.daftar_pasal || []).length > 1 ? k.daftar_pasal.map(x => (x.kategori || '-') + ' (' + x.teks + ')').join(' + ') : ((k.kategori_daftar_pasal || [])[0] || k.kategori_tindak_pidana))}${(k.daftar_pasal || []).length > 1 ? ' — pasal utama: ' + esc(k.pasal_utama || '') : ''}</div>` : '')),
       baris('Lama pidana / vonis', esc([k.lama_pidana, k.vonis].filter(ada).join(' • '))),
       baris('Asal UPT', esc(k.asal || '')),
       baris('No register Lapas/Rutan', esc(k.no_register_lapas_rutan || '')),
@@ -6000,7 +6214,7 @@ function tabBodyHTML(k, ks, ksPct) {
   }
   if (CUR_TAB === 'litmas') return `
     <div class="card-head"><h3>Litmas — Penelitian Kemasyarakatan</h3></div>
-    ${(k.litmas || []).length ? k.litmas.map(l => { const jl = jenisLitmasByKode(l.jenis_litmas); return `<div class="list-row litmas-row"><div class="grow litmas-isi"><div class="litmas-judul"><b>${esc(l.no_permintaan || 'Tanpa nomor')}</b> ${l.progres_litmas_label ? `<span class="badge ${l.progres_litmas_label === 'Alur Selesai' ? '' : 'info'}">${esc(l.progres_litmas_label)}</span>` : litmasStatusBadge(l.status_tampilan || l.status)} ${l.dianggap_selesai ? '<span class="badge slate" title="Litmas historis pasif dianggap sudah selesai — status di berkas tidak diubah">Litmas historis</span>' : ''} ${l.kelengkapan ? `<span class="badge ${l.kelengkapan === 'Lengkap' ? '' : 'danger'}">Kelengkapan: ${esc(l.kelengkapan)}</span>` : ''} ${l.sisa_hari_kerja !== undefined && l.sisa_hari_kerja !== null ? sisaHariKerjaBadge(l.sisa_hari_kerja) : ''}</div><div class="meta">${[l.jenis_litmas ? esc(jl ? jl.nama : l.jenis_litmas) : '', l.pemohon ? 'Pemohon: ' + esc(l.pemohon) : '', l.tgl_diterima ? 'Diterima ' + fmtTgl(l.tgl_diterima) : (l.tgl_permintaan ? 'Permintaan ' + fmtTgl(l.tgl_permintaan) : ''), l.deadline ? 'Tenggat ' + fmtTgl(l.deadline) + (l.progres_litmas_label === 'Alur Selesai' || l.dianggap_selesai ? '' : ' ' + urgencyBadge(l.deadline)) : ''].filter(Boolean).join(' • ')}</div>${l.pasal || l.ref_tindak_pidana ? `<div class="meta">Pasal: ${pasalRefHTML(l.ref_tindak_pidana, l.pasal ? 'Pasal ' + l.pasal : null)}${l.uu ? ' • ' + esc(l.uu) : ''}${l.perkara_utama ? ' • Perkara utama: ' + esc(l.perkara_utama) : ''}</div>` : ''}
+    ${(k.litmas || []).length ? k.litmas.map(l => { const jl = jenisLitmasByKode(l.jenis_litmas); return `<div class="list-row litmas-row"><div class="grow litmas-isi"><div class="litmas-judul"><b>${esc(l.no_permintaan || 'Tanpa nomor')}</b> ${l.progres_litmas_label ? `<span class="badge ${l.progres_litmas_label === 'Alur Selesai' ? '' : 'info'}">${esc(l.progres_litmas_label)}</span>` : litmasStatusBadge(l.status_tampilan || l.status)} ${l.dianggap_selesai ? '<span class="badge slate" title="Litmas historis pasif dianggap sudah selesai — status di berkas tidak diubah">Litmas historis</span>' : ''} ${l.kelengkapan ? `<span class="badge ${l.kelengkapan === 'Lengkap' ? '' : 'danger'}">Kelengkapan: ${esc(l.kelengkapan)}</span>` : ''} ${l.sisa_hari_kerja !== undefined && l.sisa_hari_kerja !== null ? sisaHariKerjaBadge(l.sisa_hari_kerja) : ''}</div><div class="meta">${[l.jenis_litmas ? esc(jl ? jl.nama : l.jenis_litmas) : '', l.pemohon ? 'Pemohon: ' + esc(l.pemohon) : '', l.tgl_diterima ? 'Diterima ' + fmtTgl(l.tgl_diterima) : (l.tgl_permintaan ? 'Permintaan ' + fmtTgl(l.tgl_permintaan) : ''), l.deadline ? 'Tenggat ' + fmtTgl(l.deadline) + (l.progres_litmas_label === 'Alur Selesai' || l.dianggap_selesai ? '' : ' ' + urgencyBadge(l.deadline)) : ''].filter(Boolean).join(' • ')}</div>${l.pasal_gabungan || l.pasal || l.ref_tindak_pidana ? `<div class="meta">Pasal: ${l.pasal_gabungan ? esc(l.pasal_gabungan) : pasalRefHTML(l.ref_tindak_pidana, l.pasal ? 'Pasal ' + l.pasal : null)}${l.uu && !(l.pasal_gabungan || '').includes(l.uu) ? ' • ' + esc(l.uu) : ''}${(l.kategori_daftar_pasal || []).length ? ' • Kategori: ' + esc(l.kategori_daftar_pasal.join(' + ')) : ''}${l.perkara_utama ? ' • Perkara utama: ' + esc(l.perkara_utama) : ''}</div>` : ''}
       ${(l.no_surat_masuk || l.no_surat_permintaan || l.no_surat_pelimpahan) ? `<div class="meta">${[l.no_surat_masuk ? 'Surat masuk: ' + esc(l.no_surat_masuk) : '', l.no_surat_permintaan ? 'Surat permintaan: ' + esc(l.no_surat_permintaan) : '', l.no_surat_pelimpahan ? 'Surat pelimpahan: ' + esc(l.no_surat_pelimpahan) + (l.tgl_surat_pelimpahan ? ' (' + fmtTgl(l.tgl_surat_pelimpahan) + ')' : '') : '', l.tgl_registrasi ? 'Registrasi Litmas: ' + fmtTgl(l.tgl_registrasi) : ''].filter(Boolean).join(' • ')}</div>` : ''}${(l.jalur_kuhap || l.pasal54) ? `<div class="meta">${[l.jalur_kuhap ? 'Jalur KUHAP: ' + esc(l.jalur_kuhap) : '', l.pasal54 ? 'Pasal 54: ' + esc(l.pasal54) : ''].filter(Boolean).join(' • ')}</div>` : ''}${(l.penjamin_tertaut || l.penjamin_nama) ? `<div class="meta">Penjamin: ${esc((l.penjamin_tertaut && l.penjamin_tertaut.nama) || l.penjamin_nama)}${(l.penjamin_tertaut ? l.penjamin_tertaut.surat_pernyataan_kesanggupan : l.penjamin_pernyataan) ? ' • pernyataan penjamin diterima' : ''}</div>` : ''}${l.penilaian_mutu ? `<div class="meta">Penilaian mutu: ${esc(l.penilaian_mutu)}</div>` : ''}${l.rekomendasi ? `<div class="meta"><b>Rekomendasi:</b> ${esc(l.rekomendasi)}</div>` : ''}${l.terkirim_srikandi ? `<div class="meta">Terkirim Srikandi${l.tgl_kirim_srikandi ? ' (' + fmtTgl(l.tgl_kirim_srikandi) + ')' : ''}${l.finalisasi_status ? ' ' + finalisasiBadge(l.finalisasi_status) : ''}</div>` : ''}${l.terkirim_srikandi && l.finalisasi_status === 'SELESAI' && !l.registrasi_b1_id ? `<div style="margin-top:6px"><button class="gold sm noprint" onclick="openRegistrasiB1Modal(${l.finalisasi_id}, ${k.id})">Tambah Registrasi Klien Aktif →</button></div>` : ''}${l.registrasi_b1_id ? `<div class="meta">Sudah diregistrasi sebagai klien aktif — <a href="#" onclick="event.preventDefault(); show('registrasi',${l.registrasi_b1_id})">Registrasi #${l.registrasi_b1_id}</a></div>` : ''}${l.pelaksanaan ? `<div class="meta">Bukti pelaksanaan: foto wawancara ${l.pelaksanaan.foto ? '✓' : 'belum ada'} • foto penjamin ${l.pelaksanaan.foto_penjamin ? '✓' : 'belum ada'} • foto RT/RW ${l.pelaksanaan.foto_rt_rw ? '✓' : 'belum ada'} • surat tugas ${l.pelaksanaan.surat_srikandi ? '✓' : 'belum ada'}${l.pelaksanaan.laporan_draft ? ' • laporan draft ✓' : ''}</div>` : ''}${l.no_registrasi_litmas ? `<div class="meta">No. Reg Litmas: <b>${esc(l.no_registrasi_litmas)}</b></div>` : ''}${l.pengingat_terakhir ? `<div class="meta">${pengingatBadge(l.pengingat_terakhir)}</div>` : ''}</div><div class="btn-row litmas-aksi">${sprintButtonsHTML(l.id, l.sprint)}${bisaBagianRegistrasi() ? `<button class="ghost sm noprint" onclick="openLitmasRevisiModal(${l.id})">Ubah Data Litmas</button>` : ''}${bisaArsip() ? `<button class="ghost sm noprint" onclick="openArsipModal('litmas', ${l.id}, '${esc(l.no_permintaan || 'Litmas')}', 'profil')">Arsipkan</button>` : ''}</div></div>`; }).join('') : emptyState('📄', 'Belum ada Litmas', 'Litmas masuk lewat Registrasi.', '')}`;
   if (CUR_TAB === 'pendampingan') return pendampinganSectionHTML(k);
   if (CUR_TAB === 'jadwal') return `
@@ -6126,7 +6340,7 @@ function kedudukanSectionHTML(k) {
   // (tgl_akhir turunan dari server), bukan status tersimpan 'Aktif'.
   const rowHTML = x => `<div class="list-row kedudukan-row"><div class="grow kedudukan-isi"><div class="kedudukan-judul"><b>${esc(x.jenis || '-')} — ${esc(programLabel(x.program))}</b>
     <span class="badge ${labelStatusKedudukan(k, x) === 'Aktif' ? '' : 'slate'}">${esc(x.is_aktif_baru ? 'Aktif Bimbingan' : labelStatusKedudukan(k, x))}</span></div>
-    <div class="meta">${fmtTgl(x.tgl_mulai)} s.d. ${fmtTgl(x.tgl_akhir_turunan || x.tgl_akhir)} • PK: ${esc(x.pk_nama || '-')}</div>${x.tgl_akhir_turunan ? `<div class="meta">Fase akhir selesai — ${fmtTgl(x.tgl_akhir_turunan)}</div>` : ''}${(x.tgl_mulai_ditahan || x.tgl_sepertiga || x.tgl_setengah || x.tgl_duapertiga || x.tgl_ekspirasi) ? `<div class="meta">Tahapan pidana: ${[['Mulai Ditahan', x.tgl_mulai_ditahan], ['1/3 Masa Pidana', x.tgl_sepertiga], ['1/2 Masa Pidana', x.tgl_setengah], ['2/3 Masa Pidana', x.tgl_duapertiga], ['Ekspirasi (tanggal akhir)', x.tgl_ekspirasi]].filter(([, t]) => t).map(([l, t]) => l + ' ' + fmtTgl(t)).join(' • ')}</div>` : ''}${dasarHukumHTML(x)}${(() => { const daftar = (k.dokumen_usulan_per_kedudukan || []).filter(d => String(d.kedudukan_id) === String(x.id)); return daftar.length ? `<div class="meta">Lampiran usulan: ${daftar.map((du, i) => tombolPreviewHTML('/api/dokumen/' + du.id + '/download', esc((du.peran_lampiran === 'PENDUKUNG' ? 'Lampiran Pendukung' : 'Surat Usulan') + (daftar.length > 1 ? ' ' + (i + 1) : '')), du.jenis || 'Dokumen Usulan', 'linklike')).join(' • ')}</div>` : ''; })()}</div>
+    <div class="meta">${fmtTgl(x.tgl_mulai)} s.d. ${fmtTgl(x.tgl_akhir_turunan || x.tgl_akhir)} • PK: ${esc(x.pk_nama || '-')}</div>${x.pasal_gabungan ? `<div class="meta">Pasal: ${esc(x.pasal_gabungan)}${(x.kategori_daftar_pasal || []).length ? ' • Kategori: ' + esc(x.kategori_daftar_pasal.join(' + ')) : ''}</div>` : ''}${x.tgl_akhir_turunan ? `<div class="meta">Fase akhir selesai — ${fmtTgl(x.tgl_akhir_turunan)}</div>` : ''}${(x.tgl_mulai_ditahan || x.tgl_sepertiga || x.tgl_setengah || x.tgl_duapertiga || x.tgl_ekspirasi) ? `<div class="meta">Tahapan pidana: ${[['Mulai Ditahan', x.tgl_mulai_ditahan], ['1/3 Masa Pidana', x.tgl_sepertiga], ['1/2 Masa Pidana', x.tgl_setengah], ['2/3 Masa Pidana', x.tgl_duapertiga], ['Ekspirasi (tanggal akhir)', x.tgl_ekspirasi]].filter(([, t]) => t).map(([l, t]) => l + ' ' + fmtTgl(t)).join(' • ')}</div>` : ''}${dasarHukumHTML(x)}${(() => { const daftar = (k.dokumen_usulan_per_kedudukan || []).filter(d => String(d.kedudukan_id) === String(x.id)); return daftar.length ? `<div class="meta">Lampiran usulan: ${daftar.map((du, i) => tombolPreviewHTML('/api/dokumen/' + du.id + '/download', esc((du.peran_lampiran === 'PENDUKUNG' ? 'Lampiran Pendukung' : 'Surat Usulan') + (daftar.length > 1 ? ' ' + (i + 1) : '')), du.jenis || 'Dokumen Usulan', 'linklike')).join(' • ')}</div>` : ''; })()}</div>
     <div class="btn-row kedudukan-aksi noprint">
     ${bisaUbahAssignLayanan() && x.status === 'Aktif' && !x.legacy_json && !x.no_register_lama ? `<button class="ghost sm" onclick="openUbahAssignModal(${k.id}, ${x.id})">Ubah Assign Layanan</button>` : ''}
     ${bisaArsip() ? `<button class="ghost sm" onclick="openArsipModal('layanan', ${x.id}, '${esc((x.jenis || 'Layanan') + ' (' + programLabel(x.program) + ')')}', 'profil')">Arsipkan</button>` : ''}</div></div>`;
@@ -6180,7 +6394,15 @@ async function openUbahAssignModal(kid, kedId) {
       program: ked.program || '',
       jenisLitmas: '',
       tglMulai: ked.tgl_mulai || '',
-      noPermintaan: '', pemohon: '', perkara: perkaraDariKlien(klienPerkara), tglDitahan: ked.tgl_mulai_ditahan || '', tglSepertiga: ked.tgl_sepertiga || '', tglSetengah: ked.tgl_setengah || '', tglDuapertiga: ked.tgl_duapertiga || '', tglEkspirasi: ked.tgl_ekspirasi || '', sprintUrl: '', jam: '', alasan: '', pengadilanLatihan: ked.pengadilan_putusan || '', lamaLatihan: ked.lama_latihan_bulan || '', tempatLatihan: ked.tempat_latihan_kerja || '', bidangLatihan: ked.bidang_keterampilan || '',
+      noPermintaan: '', pemohon: '', perkara: (() => { const pr = perkaraDariKlien(klienPerkara);
+        // v3.94 — daftar pasal episode ini menang atas prefill klien
+        if ((ked.daftar_pasal || []).length) {
+          pr.daftar_pasal = ked.daftar_pasal;
+          pr.pasal = ked.pasal_utama || pr.pasal;
+          pr.ref_tindak_pidana_id =
+            ked.daftar_pasal[0].ref_tindak_pidana_id || '';
+        }
+        return pr; })(), tglDitahan: ked.tgl_mulai_ditahan || '', tglSepertiga: ked.tgl_sepertiga || '', tglSetengah: ked.tgl_setengah || '', tglDuapertiga: ked.tgl_duapertiga || '', tglEkspirasi: ked.tgl_ekspirasi || '', sprintUrl: '', jam: '', alasan: '', pengadilanLatihan: ked.pengadilan_putusan || '', lamaLatihan: ked.lama_latihan_bulan || '', tempatLatihan: ked.tempat_latihan_kerja || '', bidangLatihan: ked.bidang_keterampilan || '',
     },
   };
   ubahAssignRender();
@@ -6251,6 +6473,13 @@ function pakaiClueUbahAssign(field) {
   const b = UBAH_ASSIGN && UBAH_ASSIGN.bacaSurat;
   const c = b && (b.clue || []).find(x => x.field === field);
   if (!c) return;
+  // v3.94 — clue pasal mengisi daftar jo. tanpa menimpa
+  // pasal yang sudah diisi petugas.
+  if (field === 'pasal' && pakaiCluePasalAssignUI('uAssign', 'ubah', c)) {
+    c.dipakai = true;
+    toast('Pasal dari surat masuk daftar pasal — periksa lagi sebelum simpan.');
+    return;
+  }
   const peta = { no_surat_permintaan: 'uAssignNoPermintaan',
     pemohon: 'uAssignPemohon', tgl_mulai_ditahan: 'uAssignTglDitahan',
     tgl_duapertiga: 'uAssignTglDuapertiga',
@@ -10991,7 +11220,7 @@ async function renderSidangDetail(v, id) {
     <p class="muted small">Hasil sidang tiap peserta tampil di kolom <b>Hasil Sidang</b>. Keputusan dicatat <b>Operator Sidang TPP/Admin TU</b> per peserta sesuai hasil sidang manusia (tombol Submit Keputusan) — penulis tidak mencatat keputusan kliennya sendiri.</p>
     ${(s.items || []).length ? `<div class="table-wrap"><table><thead><tr><th>Klien</th><th>No Permintaan Litmas</th><th>Hasil Sidang</th><th>Catatan Keputusan</th><th></th></tr></thead><tbody>
     ${s.items.map(it => { const diputuskan = ['Disetujui', 'Ditolak', 'Perlu Perbaikan'].includes(it.keputusan); return `<tr>
-      <td><button class="linklike" onclick="show('profil',${it.klien_id})">${esc(it.klien_nama)}</button>${it.jenis_usulan ? '<br><span class="muted small">Usulan ' + esc(it.jenis_usulan) + (it.asal_permohonan ? ' • asal ' + esc(it.asal_permohonan) : '') + '</span>' : ''}${it.tingkat_risiko ? '<br>' + risikoBadge(it.tingkat_risiko) : ''}</td>
+      <td><button class="linklike" onclick="show('profil',${it.klien_id})">${esc(it.klien_nama)}</button>${it.jenis_usulan ? '<br><span class="muted small">Usulan ' + esc(it.jenis_usulan) + (it.asal_permohonan ? ' • asal ' + esc(it.asal_permohonan) : '') + '</span>' : ''}${it.tingkat_risiko ? '<br>' + risikoBadge(it.tingkat_risiko) : ''}${it.pasal_gabungan ? '<br><span class="muted small">Pasal: ' + esc(it.pasal_gabungan) + ((it.kategori_daftar_pasal || []).length ? ' • ' + esc(it.kategori_daftar_pasal.join(' + ')) : '') + '</span>' : ''}</td>
       <td>${esc(it.litmas_no || it.no_permintaan || '-')}</td>
       <td>${diputuskan ? keputusanBadge(it.keputusan) : '<span class="badge warn">Belum diputus</span>'}${it.tanggal_keputusan ? '<br><span class="muted small">' + fmtTgl(it.tanggal_keputusan) + '</span>' : ''}${it.tindak_lanjut ? '<br><span class="muted small">Tindak lanjut: ' + esc(it.tindak_lanjut) + '</span>' : ''}</td>
       <td class="small">${it.catatan_keputusan ? esc(it.catatan_keputusan) : '<span class="muted">' + (diputuskan ? 'Tanpa catatan keputusan' : 'Belum ada catatan keputusan') + '</span>'}</td>
@@ -13254,7 +13483,23 @@ function gabungBacaSuratV393(items) {
       && (b.deteksi.jenis_layanan || b.deteksi.kelompok)) deteksi = b.deteksi;
     for (const c of (b.clue || [])) {
       const kunci = c.info ? 'info:' + c.label : 'field:' + c.field;
-      if (terlihat.has(kunci)) continue;
+      if (terlihat.has(kunci)) {
+        // v3.94 — clue pasal berkas pendukung melengkapi
+        // daftar pasal surat utama (pasal beda UU di
+        // putusan pendukung ikut terbaca), tanpa dobel.
+        if (c.field === 'pasal') {
+          const utama = clue.find(x => x.field === 'pasal');
+          if (utama) {
+            utama.daftar_pasal = gabungDaftarPasalUI(
+              utama.daftar_pasal || pisahPasalJoUI(utama.nilai),
+              c.daftar_pasal || pisahPasalJoUI(c.nilai));
+            utama.tampil = utama.daftar_pasal
+              .map(x => x.teks).join(' jo. ');
+            utama.nilai = utama.tampil;
+          }
+        }
+        continue;
+      }
       terlihat.add(kunci);
       clue.push(c);
     }
@@ -13467,6 +13712,15 @@ function pakaiClueSuratV303(field) {
   const b = REGW && REGW.bacaSurat;
   const c = b && (b.clue || []).find(x => x.field === field);
   if (!c || c.info || !c.target) return;
+  // v3.94 — clue pasal (termasuk dua pasal beda UU) mengisi
+  // daftar jo. tanpa menimpa isian petugas.
+  if (field === 'pasal'
+      && pakaiCluePasalAssignUI('wLayanan', 'wizard', c)) {
+    c.dipakai = true;
+    pasangClueSuratV303();
+    toast('Pasal dari surat masuk daftar pasal — periksa lagi sebelum Assign.');
+    return;
+  }
   const input = document.getElementById(c.target);
   if (!input) { toast('Field tujuan clue tidak tampil di langkah ini.', 'err'); return; }
   input.value = c.nilai;
@@ -15911,7 +16165,7 @@ async function loadMonitoringLitmas(awal, diam) {
     <th>Berikutnya</th><th>Keadaan</th></tr></thead><tbody>
     ${rows.map(x => `<tr class="clickable" onclick="show('alur',${x.alur_id})">
       <td><b>${esc(x.klien_nama || '—')}</b><br><span class="muted small">${esc(noRegTampil(x) || '')}${x.kategori ? ' • ' + esc(x.kategori) : ''}</span></td>
-      <td>${esc(x.jenis || 'Litmas')}${x.litmas_no ? `<br><span class="muted small">${esc(x.litmas_no)}</span>` : ''}</td>
+      <td>${esc(x.jenis || 'Litmas')}${x.litmas_no ? `<br><span class="muted small">${esc(x.litmas_no)}</span>` : ''}${x.pasal_gabungan ? `<br><span class="muted small">Pasal: ${esc(x.pasal_gabungan)}</span>` : ''}</td>
       <td>${alurTahapBadge(x.tahap)}<br><span class="muted small">Tahap ${x.tahap_urutan} dari 9${x.umur_tahap_hari !== null && x.umur_tahap_hari !== undefined && x.status !== 'SELESAI' ? ' • ' + x.umur_tahap_hari + ' hari di tahap ini' : ''}</span></td>
       <td>${esc(x.pk_nama || 'Belum ada PK')}</td>
       <td>${x.deadline ? fmtTgl(x.deadline) : '—'}<br>${sisaHariBadgeV383(x)}</td>

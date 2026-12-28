@@ -269,6 +269,20 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   (lama pidana mengikuti), jenis penyerahan turunan jenis
   layanan (pelimpahan penanda khusus), identitas klien/
   penjamin ringkasan baca-saja dari tabnya.
+- Satu Assign Layanan bisa lebih dari satu pasal
+  (v3.94, Fayhsa 28 Des 2026 23:05 WIB): daftar pasal
+  jo. Assign + Ubah Assign, tambah/hapus, tiap pasal
+  autocomplete referensi sendiri (beda UU/tindak pidana
+  sah, mis. Narkotika jo. TPPU satu Litmas), urutan
+  daftar = urutan tampil jo. Pasal pertama = pasal
+  utama (kategori turunan + teks pasal lama mengikuti
+  pasal utama, dinyatakan di hint UI); pasal lain tampil
+  gabungan jo. dengan UU/kategori sendiri di Profil/
+  Monitoring/Sidang TPP/asesmen tanpa dobel. Simpan JSON
+  daftar_pasal_json episode (+ cermin Litmas/
+  Pendampingan, migrasi idempoten), data lama satu pasal
+  terbaca utuh. Clue surat rantai jo. beda UU mengisi
+  daftar tanpa menimpa isian petugas.
 - Field perkara/program hanya di Assign Layanan, sekali, tidak
   dobel di Data Klien. Penjamin identitas saja, boleh beda tiap
   perkara, riwayat disimpan (lama Tidak Aktif, tidak ditimpa);

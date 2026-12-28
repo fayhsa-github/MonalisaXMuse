@@ -314,3 +314,5 @@ beda-beda oleh orang atau agen berikutnya.
 
 - **Gateway Sendiri** — Gateway WhatsApp Bapas di PC (Baileys) sebagai penyedia pengiriman pilihan Admin TU di Admin API > Komunikasi, alternatif Fonnte (v3.91).
 - **Cadangan otomatis ke Gateway lokal** — saklar Admin TU: pilihan Fonnte terputus/gagal koneksi sebelum terkirim, kiriman pindah sekali ke Gateway Sendiri dan tercatat cadangan; Fonnte pulih kembali Fonnte (v3.91).
+
+- **Daftar pasal (jo.)** — daftar pasal satu episode Assign Layanan (v3.94): bisa lebih dari satu pasal beda UU/tindak pidana (mis. Narkotika jo. TPPU), urutan tampil jo.; **pasal utama** = pasal pertama, kategori turunan + teks pasal lama mengikutinya, pasal lain tampil dengan UU/kategorinya sendiri.

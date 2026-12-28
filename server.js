@@ -85,6 +85,9 @@ const hapusBackgroundV293 = require('./lib/hapus-background-v293');
 // (paket + model opsional di PC). Hasilnya clue klik-pakai di
 // samping field; tidak disimpan, tidak ke layanan luar.
 const bacaSuratUsulanV303 = require('./lib/baca-surat-usulan-v303');
+// v3.94 — satu Assign Layanan bisa lebih dari satu pasal
+// (jo., beda UU/tindak pidana, mis. Narkotika + TPPU).
+const pasalMajemukV394 = require('./lib/pasal-majemuk-v394');
 // v3.10 — AI lokal "Sempurnakan dengan AI" khusus PK: model
 // bahasa jalan lokal di PC (127.0.0.1 saja), teks draft PK
 // tidak pernah ke layanan luar; prompt terkunci di lib,
@@ -15311,6 +15314,95 @@ function refTindakPidanaView(refId) {
     return { ...r, padanan: p || null };
   } catch (e) { return null; }
 }
+
+// v3.94 — daftar pasal majemuk satu episode Assign Layanan.
+// Pasal pertama = pasal utama (kategori turunan + kolom
+// teks pasal kompatibilitas lama); pasal berikutnya tampil
+// jo. dengan tindak pidana/UU/kategori/padanannya sendiri
+// (mis. Pasal 114 UU Narkotika jo. Pasal 3 UU TPPU — dua
+// kategori tampil, tidak ada yang tertelan pasal utama).
+function lengkapiItemPasalV394(item) {
+  if (!item || !item.ref_tindak_pidana_id) return item;
+  try {
+    const r = db.prepare('SELECT * FROM ref_tindak_pidana WHERE id=?')
+      .get(Number(item.ref_tindak_pidana_id));
+    if (!r) return item;
+    const pad = r.padanan_id ? db.prepare(
+      'SELECT pasal, ayat, undang_undang, nama_baku FROM ref_tindak_pidana WHERE id=?')
+      .get(Number(r.padanan_id)) : null;
+    return { ...item,
+      tindak_pidana: item.tindak_pidana
+        || r.nama_baku || r.tindak_pidana || r.perkara || null,
+      uu: item.uu || r.undang_undang || null,
+      kategori: item.kategori || r.kategori_nama || null,
+      padanan_teks: item.padanan_teks || (pad && pad.pasal
+        ? 'Pasal ' + pad.pasal + (pad.ayat ? ' ayat (' + pad.ayat + ')' : '')
+          + (pad.undang_undang ? ' ' + pad.undang_undang : '')
+          + (pad.nama_baku ? ' — ' + pad.nama_baku : '') : null) };
+  } catch (e) { return item; }
+}
+// Siapkan daftar pasal dari kiriman Assign/Ubah Assign:
+// daftar_pasal terstruktur menang; teks pasal rantai jo.
+// (klien lama/clue) dipecah; satu pasal lama utuh. Pasal
+// utama mengisi b.pasal + b.ref_tindak_pidana_id existing
+// supaya jalur lama (kategori turunan, Litmas, latihan
+// kerja) tidak berubah. Mengembalikan daftar / null bila
+// kiriman tidak menyentuh pasal sama sekali.
+function siapkanDaftarPasalAssignV394(b) {
+  let daftar = null;
+  if (Array.isArray(b.daftar_pasal)) {
+    if (b.daftar_pasal.length > pasalMajemukV394.MAKS_PASAL_ASSIGN_V394) {
+      throw { status: 400, error: 'Pasal dalam satu Assign Layanan maks '
+        + pasalMajemukV394.MAKS_PASAL_ASSIGN_V394
+        + ' pasal — hapus pasal yang tidak perlu dulu.' };
+    }
+    daftar = pasalMajemukV394.normalisasiDaftarPasalV394(b.daftar_pasal);
+  } else if (b.pasal !== undefined && b.pasal !== null
+      && String(b.pasal).trim()) {
+    daftar = pasalMajemukV394.pisahPasalJoV394(b.pasal);
+    if (daftar.length && b.ref_tindak_pidana_id) {
+      daftar[0].ref_tindak_pidana_id = Number(b.ref_tindak_pidana_id) || null;
+    }
+  } else if (b.pasal !== undefined) {
+    daftar = []; // petugas mengosongkan pasal
+  }
+  if (daftar === null) { b.__daftarPasalV394 = null; return null; }
+  daftar = daftar.map(lengkapiItemPasalV394);
+  const utama = daftar[0] || null;
+  b.pasal = utama ? utama.teks : null;
+  b.ref_tindak_pidana_id = utama ? utama.ref_tindak_pidana_id : null;
+  b.__daftarPasalV394 = daftar;
+  return daftar;
+}
+function simpanDaftarPasalEpisodeV394(kedudukanId, litmasId, daftar) {
+  if (!daftar) return;
+  const json = daftar.length ? JSON.stringify(daftar) : null;
+  const coba = (sql, ...args) => { try { db.prepare(sql).run(...args); }
+    catch (e) { /* kolom pra-v3.94: teks utama tetap tersimpan */ } };
+  if (kedudukanId) {
+    coba('UPDATE kedudukan_hukum SET daftar_pasal_json=? WHERE id=?',
+      json, kedudukanId);
+    coba('UPDATE pendampingan SET daftar_pasal_json=? WHERE kedudukan_id IN (?, ?||\'.0\')',
+      json, sid(kedudukanId), sid(kedudukanId));
+  }
+  if (litmasId) {
+    coba('UPDATE litmas SET daftar_pasal_json=?, pasal=COALESCE(?, pasal) WHERE id=?',
+      json, daftar[0] ? daftar[0].teks : null, litmasId);
+  }
+}
+// Tempel daftar + gabungan jo. + kategori semua pasal ke
+// baris tampilan (Profil/Monitoring/Sidang TPP/asesmen):
+// tanpa dobel, data lama satu pasal terbaca utuh.
+function tempelPasalGabunganV394(obj, jsonTeks, pasalTeks, refId) {
+  const daftar = pasalMajemukV394.daftarPasalDariBarisV394(
+    jsonTeks, pasalTeks, refId).map(lengkapiItemPasalV394);
+  obj.daftar_pasal = daftar;
+  obj.pasal_gabungan = pasalMajemukV394.gabunganPasalV394(daftar) || null;
+  obj.pasal_utama = daftar[0] ? daftar[0].teks : null;
+  obj.kategori_daftar_pasal = [...new Set(
+    daftar.map(x => x.kategori).filter(Boolean))];
+  return obj;
+}
 function klienDetail(k, user) {
   const id = k.id;
   // v1.20.5 — ketahanan tipe kolom (pola v1.20.1): tabel hasil ekspor
@@ -15375,6 +15467,10 @@ function klienDetail(k, user) {
       dasar_hukum_penerbit: reg ? reg.dasar_hukum_penerbit : null,
       dasar_hukum_dokumen_id: reg ? reg.dasar_hukum_dokumen_id : null,
       registrasi_terkait: reg ? { id: reg.id, jenis_masuk: reg.jenis_masuk, tahap: reg.tahap, finalisasi_id: reg.finalisasi_id || null, dasar_hukum_jenis: reg.dasar_hukum_jenis, dasar_hukum_nomor: reg.dasar_hukum_nomor, dasar_hukum_tanggal: reg.dasar_hukum_tanggal, dasar_hukum_penerbit: reg.dasar_hukum_penerbit, dasar_hukum_dokumen_id: reg.dasar_hukum_dokumen_id } : null,
+      // v3.94 — daftar pasal episode + gabungan jo.
+      ...(() => { const t = tempelPasalGabunganV394({}, x.daftar_pasal_json, null, null);
+        return { daftar_pasal: t.daftar_pasal, pasal_gabungan: t.pasal_gabungan,
+          pasal_utama: t.pasal_utama, kategori_daftar_pasal: t.kategori_daftar_pasal }; })(),
     };
   });
   // v1.22 — per Litmas: penanda turunan terkirim Srikandi (§2.3) +
@@ -15384,6 +15480,10 @@ function klienDetail(k, user) {
     return { ...l, penjamin_tertaut: penjaminTertautView(penjaminUntukLitmas(l)), ...finalisasiUntukLitmas(l.id), sprint: sprintView(l), pengingat_terakhir: pengingatTerakhirUntukLitmas(l.id),
       dianggap_selesai: litmasDianggapSelesai(l) ? 1 : 0, status_tampilan: statusLitmasTurunanV177(l), progres_litmas_label: labelProgresLitmasTampilV196(l),
       ref_tindak_pidana: refTindakPidanaView(l.ref_tindak_pidana_id),
+      // v3.94 — gabungan jo. semua pasal Litmas ini
+      ...(() => { const t = tempelPasalGabunganV394({}, l.daftar_pasal_json, l.pasal, l.ref_tindak_pidana_id);
+        return { daftar_pasal: t.daftar_pasal, pasal_gabungan: t.pasal_gabungan,
+          pasal_utama: t.pasal_utama, kategori_daftar_pasal: t.kategori_daftar_pasal }; })(),
       pelaksanaan: statusPelaksanaanLitmas(l) }; // v1.67 bukti baca-saja satu sumber
   });
   // v1.22 — finalisasi + registrasi terkait level klien (untuk Profil Klien 360).
@@ -15521,6 +15621,23 @@ function klienDetail(k, user) {
     risiko_detail_asesmen: asesmenRisikoDetailKlienV269(k.id), // v2.69 rincian RRI/ISPN terakhir
     tindak_nama: tpKlien ? tpKlien.nama : null,
     ref_tindak_pidana: refTindakPidanaView(k.ref_tindak_pidana_id),
+    // v3.94 — daftar pasal klien dari episode terakhir yang
+    // berdaftar pasal; belum ada = teks pasal lama utuh.
+    ...(() => {
+      const ep = [...kedudukanV122].reverse()
+        .find(x => (x.daftar_pasal || []).length);
+      const lit = litmasV122.find(x => (x.daftar_pasal || []).length);
+      const sumber = ep || lit;
+      if (sumber) return { daftar_pasal: sumber.daftar_pasal,
+        pasal_gabungan: sumber.pasal_gabungan,
+        pasal_utama: sumber.pasal_utama,
+        kategori_daftar_pasal: sumber.kategori_daftar_pasal };
+      const t = tempelPasalGabunganV394({}, null, k.pasal,
+        k.ref_tindak_pidana_id);
+      return { daftar_pasal: t.daftar_pasal,
+        pasal_gabungan: t.pasal_gabungan, pasal_utama: t.pasal_utama,
+        kategori_daftar_pasal: t.kategori_daftar_pasal };
+    })(),
     tidak_lapor_berturut: tidakLaporBerturut,
     residivis_data: (k.residivis === 1 || k.residivis === '1') ? 1 : 0,
     residivis_ganda: residivisGanda ? 1 : 0,
@@ -19509,11 +19626,16 @@ function bolehFinalisasi(user, sidangId) {
   return !!r;
 }
 function pesertaSidangRows(sidangId) {
-  return db.prepare(`SELECT sk.*, k.nama AS klien_nama, l.no_permintaan AS litmas_no
+  return db.prepare(`SELECT sk.*, k.nama AS klien_nama, l.no_permintaan AS litmas_no,
+      l.pasal AS litmas_pasal, l.daftar_pasal_json AS litmas_daftar_pasal_json,
+      l.ref_tindak_pidana_id AS litmas_ref_tindak_pidana_id
     FROM sidang_klien sk
     JOIN klien k ON CAST(k.id AS INTEGER)=CAST(sk.klien_id AS INTEGER)
     LEFT JOIN litmas l ON CAST(l.id AS INTEGER)=CAST(sk.litmas_id AS INTEGER)
-    WHERE sk.sidang_id IN (?, ?||'.0') ORDER BY sk.id`).all(sid(sidangId), sid(sidangId));
+    WHERE sk.sidang_id IN (?, ?||'.0') ORDER BY sk.id`).all(sid(sidangId), sid(sidangId))
+    // v3.94 — peserta Sidang TPP tampil gabungan jo. semua pasal
+    .map(sk => tempelPasalGabunganV394(sk, sk.litmas_daftar_pasal_json,
+      sk.litmas_pasal, sk.litmas_ref_tindak_pidana_id));
 }
 function finalisasiDenganDokumen(sidangId) {
   const f = db.prepare(`SELECT f.*, u1.nama AS dikirim_nama, u2.nama AS diupload_nama, d.nama_asli AS dokumen_nama FROM finalisasi_laporan f LEFT JOIN users u1 ON u1.id=f.dikirim_oleh LEFT JOIN users u2 ON u2.id=f.diupload_oleh LEFT JOIN dokumen d ON d.id=f.dokumen_id WHERE f.sidang_id=?`).get(sidangId) || null;
@@ -20024,7 +20146,7 @@ app.get('/api/sidang/:id', requireAuth, (req, res) => {
   // belum ada peserta caseload PK yang membuka (jadwal kosong /
   // peserta PK lain). Scope PK tetap: peserta, finalisasi, dan
   // berita acara hanya caseload-nya; peserta lain tidak ditampilkan.
-  let items = db.prepare(`SELECT sk.*, k.nama AS klien_nama, k.no_registrasi AS klien_no_registrasi, k.no_register_lama AS klien_no_register_lama, k.pk_id AS klien_pk_id, l.no_permintaan AS litmas_no, l.pk_id AS litmas_pk_id, u.nama AS keputusan_dicatat_nama
+  let items = db.prepare(`SELECT sk.*, k.nama AS klien_nama, k.no_registrasi AS klien_no_registrasi, k.no_register_lama AS klien_no_register_lama, k.pk_id AS klien_pk_id, l.no_permintaan AS litmas_no, l.pk_id AS litmas_pk_id, l.pasal AS litmas_pasal, l.daftar_pasal_json AS litmas_daftar_pasal_json, l.ref_tindak_pidana_id AS litmas_ref_tindak_pidana_id, u.nama AS keputusan_dicatat_nama
     FROM sidang_klien sk
     JOIN klien k ON CAST(k.id AS INTEGER)=CAST(sk.klien_id AS INTEGER)
     LEFT JOIN litmas l ON CAST(l.id AS INTEGER)=CAST(sk.litmas_id AS INTEGER)
@@ -20050,7 +20172,11 @@ app.get('/api/sidang/:id', requireAuth, (req, res) => {
   // server yang sama dengan PUT keputusan (satu definisi).
   items = items.map(it => {
     const gerbang = gerbangKeputusanSidang(req.user, it, s);
-    return { ...it, boleh_putuskan: gerbang ? 0 : 1,
+    // v3.94 — peserta tampil gabungan jo. semua pasal
+    return { ...tempelPasalGabunganV394({ ...it },
+        it.litmas_daftar_pasal_json, it.litmas_pasal,
+        it.litmas_ref_tindak_pidana_id),
+      boleh_putuskan: gerbang ? 0 : 1,
       keterangan_keputusan: gerbang ? gerbang.keterangan : null };
   });
   const statusTurunan = statusSidangTurunan(s);
@@ -25885,6 +26011,7 @@ function assignLayananInternal(klienId, payload, user) {
   const tafsir = tafsirJenisLayanan(k, b);
   if (tafsir.error) throw { status: 400, error: tafsir.error, ...(tafsir.wajib_kurang ? { wajib_kurang: tafsir.wajib_kurang } : {}) };
   const { jenisLayanan, tahap, program, jenisLitmas, isLitmas } = tafsir;
+  siapkanDaftarPasalAssignV394(b); // v3.94 pasal majemuk jo.
   // v3.88 — latihan kerja anak: validasi khusus di depan
   // (Anak saja, putusan lengkap, lama 3-12) sebelum baris
   // apa pun ditulis; tanggal selesai turunan server.
@@ -26113,6 +26240,7 @@ function assignLayananInternal(klienId, payload, user) {
     ? tautkanPenjaminEpisode({ klienId: k.id, penjaminId: b.penjamin_id, litmasId, kedudukanId })
     : (() => { const aktif = penjaminAktifKlien(k.id); return aktif ? tautkanPenjaminEpisode({ klienId: k.id, penjaminId: aktif.id, litmasId, kedudukanId, aktifkan: false }) : null; })();
   tautkanLampiranAssignV393(dokUsulanLampiran, kedudukanId, litmasId, wajibLampiran);
+  simpanDaftarPasalEpisodeV394(kedudukanId, litmasId, b.__daftarPasalV394); // v3.94
   logAkt(k.id, user.id, 'Layanan didaftarkan', `${jenisLayanan} (${program}, ${tahap})` + (kedudukanBaru ? '' : ' — kedudukan aktif yang sama dipakai ulang') + (litmasId ? ` — Litmas #${litmasId}, tenggat ${deadlineLitmas}` : ''));
   // v1.11 — layanan di-assign → alur ke LAYANAN (Litmas + kedudukan diikat).
   try {
@@ -26133,7 +26261,7 @@ function assignLayananInternal(klienId, payload, user) {
       buatAlur({ klien_id: k.id, registrasi_id: regB1 ? regB1.id : null, kedudukan_id: kedudukanId, litmas_id: litmasId, jenis_usulan: program, tahap: 'LAYANAN', pk_id: null, actorId: user.id, eventJenis: 'LAYANAN', eventJudul: `Layanan di-assign: ${jenisLayanan}`, eventCatatan: `${jenisLayanan} (${program}, ${tahap})${litmasId ? ` — Litmas #${litmasId}, tenggat ${deadlineLitmas}` : ''}` });
     }
   } catch (e) { console.log('v1.11 alur (layanan) dilewati:', e.message); }
-  return { ok: true, kedudukan_id: kedudukanId, kedudukan_baru: kedudukanBaru, litmas_id: litmasId, dokumen_usulan_id: dokUsulanId, dokumen_usulan_ids: dokUsulanIds, penjamin_id: pjEpisode ? pjEpisode.id : null, jadwal_id: jadwalId, ...catatanKerja, jenis_layanan: jenisLayanan, program, tahap, deadline: deadlineLitmas, registrasi_id: regB1 ? regB1.id : null, registrasi_wakil_id: registrasiWakilId, ...(latihan ? { latihan_kerja: latihan, tgl_selesai_latihan: latihan.tgl_selesai } : {}) };
+  return { ok: true, kedudukan_id: kedudukanId, kedudukan_baru: kedudukanBaru, litmas_id: litmasId, daftar_pasal: b.__daftarPasalV394 || undefined, pasal_gabungan: b.__daftarPasalV394 ? pasalMajemukV394.gabunganPasalV394(b.__daftarPasalV394) : undefined, dokumen_usulan_id: dokUsulanId, dokumen_usulan_ids: dokUsulanIds, penjamin_id: pjEpisode ? pjEpisode.id : null, jadwal_id: jadwalId, ...catatanKerja, jenis_layanan: jenisLayanan, program, tahap, deadline: deadlineLitmas, registrasi_id: regB1 ? regB1.id : null, registrasi_wakil_id: registrasiWakilId, ...(latihan ? { latihan_kerja: latihan, tgl_selesai_latihan: latihan.tgl_selesai } : {}) };
   });
 }
 
@@ -26242,6 +26370,8 @@ app.put('/api/klien/:id/layanan/:kedudukanId', requireAuth, requireRegistrasi('r
   const tafsir = tafsirJenisLayanan(k, b);
   if (tafsir.error) return res.status(400).json({ error: tafsir.error, ...(tafsir.wajib_kurang ? { wajib_kurang: tafsir.wajib_kurang } : {}) });
   const { jenisLayanan, tahap, program, jenisLitmas, isLitmas } = tafsir;
+  try { siapkanDaftarPasalAssignV394(b); } // v3.94 pasal majemuk jo.
+  catch (e) { return res.status(e.status || 400).json({ error: e.error }); }
   // v1.50 (verifier) — penjamin terpilih harus milik klien ini,
   // ditolak di depan (bukan diam-diam diabaikan sesudah ubah assign).
   if (b.penjamin_id && !penjaminBaris(k.id, b.penjamin_id)) {
@@ -26507,6 +26637,7 @@ app.put('/api/klien/:id/layanan/:kedudukanId', requireAuth, requireRegistrasi('r
     const tahapTurunan = tahapKedudukan(kedSegar);
     aktifkanKedudukan(k, { tahap: tahapTurunan, jenis: jenisKed, program }, req.user.id);
     tautkanLampiranAssignV393(dokUbahLampiran, ked.id, litmasId, wajibUbah);
+    simpanDaftarPasalEpisodeV394(ked.id, litmasId, b.__daftarPasalV394); // v3.94
     // (e) Alur + audit: perubahan selalu tercatat.
     const alasan = b.alasan ? String(b.alasan).trim() : '';
     const catatan = `${labelLama} (${ked.program || '-'}) diubah menjadi ${jenisLayanan} (${program}, ${tahapTurunan})`
@@ -26535,6 +26666,8 @@ app.put('/api/klien/:id/layanan/:kedudukanId', requireAuth, requireRegistrasi('r
   } catch (e) { /* abaikan */ }
   res.json({
     ok: true, kedudukan_id: ked.id, litmas_id: hasil.litmasId, jadwal_id: hasil.jadwalId, ...hasil.catatanKerja,
+    daftar_pasal: b.__daftarPasalV394 || undefined,
+    pasal_gabungan: b.__daftarPasalV394 ? pasalMajemukV394.gabunganPasalV394(b.__daftarPasalV394) : undefined,
     jenis_layanan: jenisLayanan, program, tahap: hasil.tahapTurunan, deadline: hasil.deadlineLitmas,
     dari: { jenis: ked.jenis, program: ked.program, label: labelLama },
     keaktifan: klienKeaktifan(k.id),
@@ -33165,7 +33298,8 @@ function monitoringProgresLitmasV383(user, query = {}) {
   const petaLitmas = new Map();
   if (litIds.length) {
     for (const l of db.prepare(`SELECT id, jenis_litmas, deadline, status,
-        no_permintaan, no_registrasi_litmas, pk_id,
+        no_permintaan, no_registrasi_litmas, pk_id, pasal,
+        daftar_pasal_json, ref_tindak_pidana_id,
         ${tahunLitmasSQL('litmas')} AS tahun_noreg
         FROM litmas WHERE id IN (${litIds.map(() => '?').join(',')})`)
       .all(...litIds)) petaLitmas.set(Number(l.id), l);
@@ -33226,7 +33360,8 @@ function monitoringProgresLitmasV383(user, query = {}) {
       const saudara = alurEpisodeSamaRows(r).find(x => x.litmas_id);
       if (saudara) {
         lit = db.prepare(`SELECT id, jenis_litmas, deadline, status,
-            no_permintaan, no_registrasi_litmas, pk_id,
+            no_permintaan, no_registrasi_litmas, pk_id, pasal,
+            daftar_pasal_json, ref_tindak_pidana_id,
             ${tahunLitmasSQL('litmas')} AS tahun_noreg
             FROM litmas WHERE id=?`).get(saudara.litmas_id) || null;
         if (lit) petaLitmas.set(Number(lit.id), lit);
@@ -33355,6 +33490,12 @@ function monitoringProgresLitmasV383(user, query = {}) {
       litmas_id: lit ? lit.id : null,
       litmas_no: lit ? nomorLitmasTampil(lit) : (r.litmas_no || null),
       jenis: (lit && lit.jenis_litmas) || r.jenis_usulan || 'Litmas',
+      // v3.94 — gabungan jo. semua pasal episode Litmas ini
+      ...(() => { const t = tempelPasalGabunganV394({}, lit && lit.daftar_pasal_json,
+        lit && lit.pasal, lit && lit.ref_tindak_pidana_id);
+        return { daftar_pasal: t.daftar_pasal,
+          pasal_gabungan: t.pasal_gabungan, pasal_utama: t.pasal_utama,
+          kategori_daftar_pasal: t.kategori_daftar_pasal }; })(),
       tahun: (lit && lit.tahun_noreg) || r.litmas_tahun_noreg
         || (deadline ? Number(String(deadline).slice(0, 4)) : null)
         || (sejakTahap ? Number(sejakTahap.slice(0, 4)) : null),
@@ -35046,6 +35187,26 @@ function migrateV388() {
     'INTEGER REFERENCES kedudukan_hukum(id)');
 }
 try { migrateV388(); } catch (e) { console.log('Migrasi v3.88 dilewati:', e.message); }
+// v3.94 — daftar pasal terstruktur episode (JSON) di
+// kedudukan_hukum + cermin Litmas/Pendampingan episode
+// yang sama. Kolom nullable idempoten; baris lama NULL =
+// satu pasal teks lama terbaca utuh, tanpa backfill.
+// Pasal pertama daftar = pasal utama: kategori turunan +
+// kolom teks pasal lama mengikuti pasal utama, pasal lain
+// tetap tampil gabungan jo. dengan UU/kategorinya sendiri.
+function migrateV394() {
+  const tambah = (tabel) => {
+    const cols = db.prepare(`PRAGMA table_info(${tabel})`)
+      .all().map(c => c.name);
+    if (cols.length && !cols.includes('daftar_pasal_json')) {
+      db.exec(`ALTER TABLE ${tabel} ADD COLUMN daftar_pasal_json TEXT`);
+    }
+  };
+  tambah('kedudukan_hukum');
+  tambah('litmas');
+  tambah('pendampingan');
+}
+try { migrateV394(); } catch (e) { console.log('Migrasi v3.94 dilewati:', e.message); }
 // v2.71 — label layanan asesmen mengikuti tahap episode yang
 // sedang berjalan, BUKAN status tersimpan kedudukan (koreksi
 // Fayhsa 22 Des 2026: klien masih Litmas CB tampil "CB Aktif").
@@ -35381,6 +35542,24 @@ function tindakPidanaLengkapV304(k, demografi) {
   const bersih = (v) => (v === null || v === undefined ? '' : String(v).trim());
   const angkaMurni = (v) => /^\d+([.,]\d+)?$/.test(bersih(v));
   const berhuruf = (v) => /[A-Za-z]/.test(bersih(v)) && !angkaMurni(v);
+  // v3.94 — episode berdaftar pasal majemuk: asesmen tampil
+  // semua tindak pidana + gabungan jo. (mis. Narkotika +
+  // TPPU), tanpa dobel; satu pasal lama jalur bawah utuh.
+  try {
+    const ep = k && k.id ? db.prepare(`SELECT daftar_pasal_json
+      FROM kedudukan_hukum WHERE klien_id IN (?, ?||'.0')
+        AND daftar_pasal_json IS NOT NULL AND arsip_pada IS NULL
+      ORDER BY id DESC LIMIT 1`).get(sid(k.id), sid(k.id)) : null;
+    const daftar = ep ? pasalMajemukV394.daftarPasalDariBarisV394(
+      ep.daftar_pasal_json, null, null).map(lengkapiItemPasalV394) : [];
+    if (daftar.length > 1) {
+      const namaSemua = [...new Set(daftar
+        .map(x => bersih(x.tindak_pidana)).filter(berhuruf))];
+      return [...namaSemua,
+        pasalMajemukV394.gabunganPasalV394(daftar)]
+        .filter(Boolean).join(' — ');
+    }
+  } catch (e) { /* kolom lama: jalur satu pasal */ }
   let ref = null;
   try {
     if (k && k.ref_tindak_pidana_id) {

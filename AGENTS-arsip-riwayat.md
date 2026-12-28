@@ -13211,3 +13211,22 @@ episode sama atomik, peran tersimpan
 dokumen.peran_lampiran. Test v3.93 59/59.
 Dokumen docs/paket/v3.93-judul-assign-layanan.md, test
 tools/test-v393.mjs 46/46. Belum push.
+
+## v3.94 — satu Assign Layanan bisa lebih dari satu pasal
+
+Fayhsa 28 Des 2026 23:05 WIB; contoh wajib 23:06 WIB
+narkotika + pencucian uang (TPPU) beda UU satu usulan
+Litmas. Daftar pasal jo. Assign + Ubah Assign
+(tambah/hapus maks 10, autocomplete referensi per
+pasal), pasal pertama utama untuk kategori turunan +
+teks kompatibilitas lama (dinyatakan hint UI), simpan
+JSON daftar_pasal_json episode + cermin Litmas/
+Pendampingan (migrasi idempoten + schema fresh), data
+lama satu pasal utuh, tampil gabungan jo. tanpa dobel
+Profil/Monitoring/Sidang TPP/asesmen, kategori tiap
+pasal tidak tertelan. Clue surat rantai jo. beda UU
+mengisi daftar tanpa menimpa isian petugas; clue
+pendukung melengkapi daftar utama. Anti-dobel +
+gerbang lampiran v3.93 utuh. Lib murni
+lib/pasal-majemuk-v394.js. Test v3.94 35/35, dokumen
+docs/paket/v3.94-pasal-majemuk.md. Belum push.
