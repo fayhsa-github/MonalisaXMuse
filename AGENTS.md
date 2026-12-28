@@ -309,6 +309,20 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   menyebut kurangnya + arahan Ubah Data; PERLU_PERBAIKAN
   tetap boleh; Dewasa tidak berubah sama sekali.
   Melengkapi lewat Ubah Data v3.90 existing.
+- Success screen pilihan Fayhsa (v3.96, 29 Des 2026
+  01:26 WIB dari preview video Choma Dhova Dev):
+  B ring burst kalem Litmas selesai finalisasi
+  Srikandi, C toast tenang wajib lapor tercatat,
+  D kartu tiket Surat Perintah terbit nomor + Unduh
+  PDF, E lembar aksi berikut sesudah upload
+  bukti/dokumen (bukan berbagi). A order tracker
+  TIDAK dipilih, tidak dipasang. Navy-emas logo asli,
+  ringan, bisa ditutup, toast tidak menghalangi,
+  gerak dikurangi dihormati, web + mobile momen yang
+  ada. Hanya sesudah server membuktikan berhasil;
+  gagal/antre offline tetap galat/kabar existing.
+  Ambil Nomor Saja tanpa PDF tetap toast. Test
+  tools/test-v396.mjs.
 - Field perkara/program hanya di Assign Layanan, sekali, tidak
   dobel di Data Klien. Penjamin identitas saja, boleh beda tiap
   perkara, riwayat disimpan (lama Tidak Aktif, tidak ditimpa);

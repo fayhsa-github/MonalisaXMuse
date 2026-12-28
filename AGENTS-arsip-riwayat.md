@@ -13258,3 +13258,19 @@ boleh, Dewasa tidak berubah. Melengkapi Ubah Data v3.90
 existing. Test v3.95 52/52, dokumen
 docs/paket/v3.95-registrasi-anak-belum-lengkap.md.
 Belum push.
+
+## v3.96 — success screen pilihan Fayhsa
+
+Fayhsa 29 Des 2026 01:26 WIB memilih B/C/D/E dari
+preview success screen video Choma Dhova Dev: B ring
+burst kalem Litmas selesai finalisasi Srikandi, C
+toast tenang wajib lapor tercatat, D kartu tiket
+Surat Perintah terbit nomor + Unduh PDF, E lembar
+aksi berikut sesudah upload bukti/dokumen. A order
+tracker tidak dipilih, tidak dipasang. Navy-emas logo
+asli, ringan, bisa ditutup, tidak menghalangi, gerak
+dikurangi dihormati, web + mobile. Hanya sesudah
+server membuktikan berhasil; gagal/antre offline
+tetap galat/kabar existing; Ambil Nomor Saja tetap
+toast tanpa PDF. Test v3.96 28/28, dokumen
+docs/paket/v3.96-success-screen.md. Belum push.

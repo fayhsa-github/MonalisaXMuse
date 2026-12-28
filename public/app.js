@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.95';
+const APP_VERSION = 'v3.96';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -632,6 +632,112 @@ function toast(msg, type = 'ok') {
   el.innerHTML = `<span class="t-ico">${type === 'err' ? '✕' : '✓'}</span><span>${esc(msg)}</span>`;
   $('#toastRoot').appendChild(el);
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 320); }, 4200);
+}
+/* ---------- v3.96 — Success screen pilihan Fayhsa
+   (29 Des 2026 01:26 WIB, dari video Choma Dhova Dev):
+   B ring burst kalem Litmas selesai finalisasi Srikandi,
+   C toast tenang wajib lapor tercatat, D kartu tiket
+   Surat Perintah terbit, E lembar aksi berikut sesudah
+   upload bukti/dokumen. A order tracker TIDAK dipilih,
+   tidak dipasang. Navy-emas + logo asli, ringan, bisa
+   ditutup (tombol/Escape/backdrop), tidak menghalangi
+   kerja sesudah ditutup, hormati gerak dikurangi.
+   Hanya tampil sesudah server membuktikan berhasil;
+   gagal tetap toast galat existing. */
+let SUKSES_V396_TIMER = null;
+function suksesTutupV396() {
+  if (SUKSES_V396_TIMER) { clearTimeout(SUKSES_V396_TIMER); SUKSES_V396_TIMER = null; }
+  const r = document.getElementById('suksesRootV396');
+  if (r) r.remove();
+  document.removeEventListener('keydown', suksesEscV396, true);
+}
+function suksesEscV396(e) { if (e.key === 'Escape') { e.stopPropagation(); suksesTutupV396(); } }
+function suksesOverlayV396(html, kelas) {
+  suksesTutupV396();
+  const r = document.createElement('div');
+  r.id = 'suksesRootV396';
+  r.className = 'sukses-root-v396 ' + (kelas || '');
+  r.innerHTML = html;
+  r.addEventListener('click', (e) => { if (e.target === r) suksesTutupV396(); });
+  document.body.appendChild(r);
+  document.addEventListener('keydown', suksesEscV396, true);
+  const f = r.querySelector('[data-sukses-fokus]');
+  if (f) f.focus();
+  return r;
+}
+function suksesLogoV396() {
+  return '<img class="sukses-logo-v396" src="logo-mark.svg" alt="" aria-hidden="true">';
+}
+// B — ring burst kalem: momen besar Litmas selesai.
+function suksesRingBurstV396(opsi) {
+  opsi = opsi || {};
+  const r = suksesOverlayV396(
+    '<div class="sukses-kartu-v396 sukses-ring-v396" role="dialog" aria-modal="true" aria-label="' + esc(opsi.judul || 'Berhasil') + '">'
+    + '<button type="button" class="icon-btn sukses-x-v396" aria-label="Tutup" data-sukses-tutup>×</button>'
+    + suksesLogoV396()
+    + '<div class="sukses-ring-burst-v396" aria-hidden="true"><span class="sukses-ring-v396-a"></span><span class="sukses-ring-v396-b"></span><span class="sukses-centang-v396">✓</span></div>'
+    + '<h3>' + esc(opsi.judul || 'Berhasil') + '</h3>'
+    + (opsi.pesan ? '<p>' + esc(opsi.pesan) + '</p>' : '')
+    + (opsi.detail ? '<p class="muted small">' + esc(opsi.detail) + '</p>' : '')
+    + '<div class="btn-row sukses-aksi-v396">'
+    + (opsi.aksiLabel ? '<button type="button" class="gold" data-sukses-aksi>' + esc(opsi.aksiLabel) + '</button>' : '')
+    + '<button type="button" class="primary" data-sukses-fokus data-sukses-tutup>Selesai</button></div></div>');
+  r.querySelectorAll('[data-sukses-tutup]').forEach(b => b.addEventListener('click', suksesTutupV396));
+  const a = r.querySelector('[data-sukses-aksi]');
+  if (a && opsi.onAksi) a.addEventListener('click', () => { suksesTutupV396(); opsi.onAksi(); });
+}
+// C — toast tenang: kecil di bawah, hilang sendiri, bisa ditutup.
+function suksesToastTenangV396(pesan) {
+  suksesTutupV396();
+  const r = document.createElement('div');
+  r.id = 'suksesRootV396';
+  r.className = 'sukses-toast-v396';
+  r.setAttribute('role', 'status');
+  r.innerHTML = '<span class="sukses-toast-centang-v396" aria-hidden="true">✓</span><span>' + esc(pesan) + '</span>'
+    + '<button type="button" class="icon-btn" aria-label="Tutup" data-sukses-tutup>×</button>';
+  document.body.appendChild(r);
+  r.querySelector('[data-sukses-tutup]').addEventListener('click', suksesTutupV396);
+  SUKSES_V396_TIMER = setTimeout(suksesTutupV396, 5200);
+}
+// D — kartu tiket Surat Perintah terbit: nomor + Unduh PDF.
+function suksesKartuTiketV396(opsi) {
+  opsi = opsi || {};
+  const r = suksesOverlayV396(
+    '<div class="sukses-kartu-v396 sukses-tiket-v396" role="dialog" aria-modal="true" aria-label="Surat Perintah terbit">'
+    + '<button type="button" class="icon-btn sukses-x-v396" aria-label="Tutup" data-sukses-tutup>×</button>'
+    + '<div class="sukses-tiket-kepala-v396">' + suksesLogoV396()
+    + '<div><p class="sukses-eyebrow-v396">SURAT PERINTAH TERBIT</p>'
+    + '<h3>' + esc(opsi.nomor || '') + '</h3></div></div>'
+    + (opsi.perihal ? '<p>' + esc(opsi.perihal) + '</p>' : '')
+    + (opsi.detail ? '<p class="muted small">' + esc(opsi.detail) + '</p>' : '')
+    + '<div class="sukses-tiket-garis-v396" aria-hidden="true"></div>'
+    + '<div class="btn-row sukses-aksi-v396">'
+    + (opsi.onUnduh ? '<button type="button" class="gold" data-sukses-unduh>⬇ Unduh PDF</button>' : '')
+    + '<button type="button" class="primary" data-sukses-fokus data-sukses-tutup>Selesai</button></div></div>');
+  r.querySelectorAll('[data-sukses-tutup]').forEach(b => b.addEventListener('click', suksesTutupV396));
+  const u = r.querySelector('[data-sukses-unduh]');
+  if (u && opsi.onUnduh) u.addEventListener('click', () => { suksesTutupV396(); opsi.onUnduh(); });
+}
+// E — lembar aksi berikut sesudah upload: lanjut tahap, bukan berbagi.
+function suksesLembarAksiV396(opsi) {
+  opsi = opsi || {};
+  const aksi = Array.isArray(opsi.aksi) ? opsi.aksi : [];
+  const r = suksesOverlayV396(
+    '<div class="sukses-lembar-v396" role="dialog" aria-modal="true" aria-label="' + esc(opsi.judul || 'Berhasil diunggah') + '">'
+    + '<button type="button" class="icon-btn sukses-x-v396" aria-label="Tutup" data-sukses-tutup>×</button>'
+    + '<div class="sukses-lembar-kepala-v396"><span class="sukses-toast-centang-v396" aria-hidden="true">✓</span>'
+    + '<div><h3>' + esc(opsi.judul || 'Berhasil diunggah') + '</h3>'
+    + (opsi.pesan ? '<p class="muted small">' + esc(opsi.pesan) + '</p>' : '') + '</div></div>'
+    + '<div class="sukses-lembar-aksi-v396">'
+    + aksi.map((a, i) => '<button type="button" class="' + (a.utama ? 'gold' : 'ghost') + '" data-sukses-aksi="' + i + '"' + (i === 0 ? ' data-sukses-fokus' : '') + '>' + esc(a.label) + '</button>').join('')
+    + '<button type="button" class="ghost" data-sukses-tutup>Tutup</button></div></div>',
+    'sukses-root-lembar-v396');
+  r.querySelectorAll('[data-sukses-tutup]').forEach(b => b.addEventListener('click', suksesTutupV396));
+  r.querySelectorAll('[data-sukses-aksi]').forEach(b => b.addEventListener('click', () => {
+    const a = aksi[Number(b.dataset.suksesAksi)];
+    suksesTutupV396();
+    if (a && a.fn) a.fn();
+  }));
 }
 function openModal(title, bodyHTML, footHTML = '', opsiModal) {
   if (typeof bersihkanPreviewFile === 'function') bersihkanPreviewFile(); // v1.84 modal baru menggantikan preview
@@ -7116,7 +7222,7 @@ async function submitWajibLapor(klienId, tanggalTurunan, kembali, jadwalId) {
       { method: 'POST', body: fd });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || 'Wajib lapor gagal dicatat');
-    closeModal(); toast('Wajib lapor dicatat: Hadir. Catatan Hasil Bimbingan siap dicetak di tab Jadwal & Bimbingan.');
+    closeModal(); suksesToastTenangV396('Wajib lapor tercatat: Hadir. Catatan Hasil Bimbingan siap dicetak di tab Jadwal & Bimbingan.');
     if (kembali === 'profil') { CUR_TAB = 'jadwal'; await profil(klienId); }
     else if (kembali === 'pembimbingan') loadPembimbinganList();
     else show('dashboard');
@@ -7126,7 +7232,7 @@ async function submitWajibLapor(klienId, tanggalTurunan, kembali, jadwalId) {
 async function catatHasilWajlap(klienId, tanggalTurunan, st, kembali) {
   try {
     await api('/api/jadwal', { method: 'POST', body: JSON.stringify({ klien_id: klienId, jenis: 'Wajib Lapor', tanggal: tanggalTurunan, tanggal_turunan: tanggalTurunan, status: st }) });
-    toast('Hasil wajib lapor dicatat: ' + st + '.');
+    suksesToastTenangV396('Wajib lapor tercatat: ' + st + '.');
     if (kembali === 'profil') await profil(klienId);
     else if (kembali === 'pembimbingan') loadPembimbinganList();
     else show('dashboard');
@@ -8289,8 +8395,11 @@ async function persuratanAmbilPerintah() {
       tanggal_pelaksanaan: document.getElementById('spTglPelaksanaan').value || null,
       tempat: document.getElementById('spTempat').value.trim() || null,
       perihal }) });
-    toast('Nomor Surat Perintah Anda: ' + r.nomor);
     await renderSuratPerintah(document.querySelector('#appView'));
+    suksesKartuTiketV396({ nomor: r.nomor, perihal,
+      detail: 'Tercatat di Buku Register Surat Perintah.',
+      onUnduh: r.catatan && r.catatan.id
+        ? () => cetakSuratPerintah(r.catatan.id, r.nomor) : null });
   } catch (e) { toast(e.message, 'err'); }
 }
 async function persuratanBatalPerintah(id) {
@@ -8400,11 +8509,12 @@ async function simpanRencanaSprint() {
         dasar: document.getElementById('rsDasar').value.trim() || null,
         untuk: document.getElementById('rsUntuk').value.trim() || null,
       }) });
-    toast('Nomor Surat Perintah: ' + r.nomor
-      + ' — tanggal pelaksanaan tercatat di Buku Surat Perintah.');
     closeModal();
-    if (r.catatan && r.catatan.id) cetakSuratPerintah(r.catatan.id, r.nomor);
     if (CUR_VIEW === 'tugas-saya') await renderTugasSaya($('#appView'));
+    suksesKartuTiketV396({ nomor: r.nomor, perihal,
+      detail: 'Tanggal pelaksanaan tercatat di Buku Surat Perintah.',
+      onUnduh: r.catatan && r.catatan.id
+        ? () => cetakSuratPerintah(r.catatan.id, r.nomor) : null });
   } catch (e) { toast(e.message, 'err'); }
 }
 function openAmbilNomorSprintModal(tugasId) {
@@ -8429,11 +8539,16 @@ async function ambilNomorSprint(tugasId, litmasId) {
   try {
     const r = await api('/api/surat-perintah', { method: 'POST', body: JSON.stringify({
       perihal, tanggal_surat: $('#mSprintTanggal').value, litmas_id: litmasId }) });
-    toast(r.sudah_ada
-      ? 'Tugas ini telah memiliki nomor Surat Perintah: ' + r.nomor
-      : 'Nomor Surat Perintah Anda: ' + r.nomor + '; nomor telah tercantum pada konsep Surat Perintah.');
     closeModal();
     if (CUR_VIEW === 'tugas-saya') await renderTugasSaya($('#appView'));
+    if (r.sudah_ada) {
+      toast('Tugas ini telah memiliki nomor Surat Perintah: ' + r.nomor);
+    } else {
+      suksesKartuTiketV396({ nomor: r.nomor, perihal,
+        detail: 'Nomor telah tercantum pada konsep Surat Perintah.',
+        onUnduh: r.catatan && r.catatan.id
+          ? () => cetakSuratPerintah(r.catatan.id, r.nomor) : null });
+    }
   } catch (e) { toast(e.message, 'err'); }
 }
 async function persuratanMintaNomor(tugasId, litmasId) {
@@ -14610,13 +14725,21 @@ async function submitBuktiLangkah(tugasId, litmasId) {
         : slot === 'foto_penjamin' ? pel.foto_penjamin : pel.foto_rt_rw;
       return label + ': ' + (dok && dok.koordinat_teks ? dok.koordinat_teks : 'koordinat tidak tercatat');
     }).join(' • ');
-    toast('Bukti tersimpan ✓ ' + (koordInfo ? koordInfo + '. ' : '') + (d.surat_terbaca
-      ? 'Bukti terunggah. ' + (d.surat_terbaca.label_surat ? 'Label surat: ' + d.surat_terbaca.label_surat + '. ' : '')
+    const pesanBukti = (koordInfo ? koordInfo + '. ' : '') + (d.surat_terbaca
+      ? (d.surat_terbaca.label_surat ? 'Label surat: ' + d.surat_terbaca.label_surat + '. ' : '')
         + (d.surat_terbaca.nomor_surat ? 'Nomor surat terbaca: ' + d.surat_terbaca.nomor_surat + '. ' : 'Nomor surat tidak terbaca. ')
         + (d.surat_terbaca.barcode_terbaca ? 'Barcode terbaca.' : 'Barcode tidak terbaca — unggahan tetap diterima.')
-      : '') + (d.litmas_status === 'Selesai' ? ' Litmas Selesai otomatis (bukti lengkap).' : ''));
-    if (d.litmas_status === 'Selesai') { closeModal(); if (CUR_VIEW === 'tugas-saya') show('tugas-saya'); }
-    else openLangkahTugasModal(tugasId);
+      : '');
+    if (d.litmas_status === 'Selesai') {
+      closeModal(); if (CUR_VIEW === 'tugas-saya') show('tugas-saya');
+      suksesRingBurstV396({ judul: 'Litmas Selesai',
+        pesan: 'Bukti lengkap tersimpan. Kerja bagus!', detail: pesanBukti });
+    } else {
+      openLangkahTugasModal(tugasId);
+      suksesLembarAksiV396({ judul: 'Bukti tersimpan', pesan: pesanBukti,
+        aksi: [{ label: 'Lanjut Langkah Tugas', utama: true,
+          fn: () => openLangkahTugasModal(tugasId) }] });
+    }
   } catch (e) { toast(e.message, 'err'); }
 }
 async function submitDraftLangkah(tugasId, litmasId) {
@@ -14633,8 +14756,12 @@ async function submitDraftLangkah(tugasId, litmasId) {
     const r = await fetch('/api/litmas/' + litmasId + '/laporan-draft', { method: 'POST', body: fd });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || 'Gagal mengunggah laporan draft');
-    toast('Laporan draft versi ' + d.versi + ' terunggah — sedang diperiksa Anev oleh ' + (d.pemeriksa ? d.pemeriksa.nama : '') + '.');
     openLangkahTugasModal(tugasId);
+    suksesLembarAksiV396({ judul: 'Laporan draft terunggah',
+      pesan: 'Versi ' + d.versi + ' — sedang diperiksa Anev oleh '
+        + (d.pemeriksa ? d.pemeriksa.nama : 'pemeriksa') + '.',
+      aksi: [{ label: 'Lanjut Langkah Tugas', utama: true,
+        fn: () => openLangkahTugasModal(tugasId) }] });
   } catch (e) { toast(e.message, 'err'); }
 }
 
@@ -14676,9 +14803,13 @@ async function updateFinalisasiTugas(tugasId, body) {
   try {
     await api('/api/sidang/' + ps.sidang_id + '/finalisasi', { method: 'PUT',
       body: JSON.stringify({ ...body, peserta_ids: [ps.sidang_klien_id] }) });
-    toast('Pengiriman Srikandi diperbarui.');
     closeModal();
     if (CUR_VIEW === 'tugas-saya') await renderTugasSaya($('#appView'));
+    if (body && body.status === 'SELESAI') {
+      suksesRingBurstV396({ judul: 'Litmas Selesai',
+        pesan: 'Pengiriman Srikandi selesai' + (t.klien_nama ? ' — ' + t.klien_nama : '') + '. Kerja bagus!',
+        detail: t.litmas_no_permintaan ? 'Litmas ' + t.litmas_no_permintaan : '' });
+    } else toast('Pengiriman Srikandi diperbarui.');
   } catch (e) { toast(e.message, 'err'); }
 }
 function kirimSrikandiTugas(tugasId) {
@@ -14699,9 +14830,14 @@ async function uploadFinalisasiTugas(tugasId) {
     const r = await fetch('/api/sidang/' + ps.sidang_id + '/finalisasi/upload', { method: 'POST', body: fd });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
-    toast('PDF bertandatangan terunggah' + (d.ekstraksi && d.ekstraksi.nomor_surat_keluar ? ' — nomor terbaca: ' + d.ekstraksi.nomor_surat_keluar : '') + '.');
     closeModal();
     if (CUR_VIEW === 'tugas-saya') await renderTugasSaya($('#appView'));
+    suksesLembarAksiV396({ judul: 'PDF bertandatangan terunggah',
+      pesan: d.ekstraksi && d.ekstraksi.nomor_surat_keluar
+        ? 'Nomor terbaca: ' + d.ekstraksi.nomor_surat_keluar + '.'
+        : 'Lanjutkan pencatatan pengiriman Srikandi dari Tugas Saya.',
+      aksi: [{ label: 'Kembali ke Tugas Saya', utama: true,
+        fn: () => { if (CUR_VIEW !== 'tugas-saya') show('tugas-saya'); } }] });
   } catch (e) { toast(e.message, 'err'); }
 }
 

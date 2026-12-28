@@ -4792,3 +4792,45 @@ html[data-tema="gelap"] .admin-submenu-item.active{background:var(--navy-soft);b
 html[data-tema="gelap"] .admin-submenu-item.active .admin-submenu-label{color:#ffffff}
 html[data-tema="gelap"] .admin-submenu-ikon{background:var(--pastel-2);color:var(--gold-cerah)}
 html[data-tema="gelap"] .admin-submenu-item.active .admin-submenu-ikon{background:rgba(255,255,255,.14);color:var(--gold-cerah)}
+
+/* ---------- v3.96 — Success screen pilihan Fayhsa ----------
+   B ring burst kalem, C toast tenang, D kartu tiket,
+   E lembar aksi berikut. Navy-emas, logo asli, ringan
+   (opacity/transform saja), bisa ditutup, gerak
+   dikurangi dihormati. A order tracker tidak dipasang. */
+.sukses-root-v396{position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(8,20,38,.45);animation:fadeIn .25s ease both}
+.sukses-root-lembar-v396{align-items:flex-end;padding:0;background:rgba(8,20,38,.35)}
+.sukses-kartu-v396{position:relative;width:min(420px,100%);background:var(--surface,#fff);color:var(--ink);border:1px solid var(--line,#e3e8ee);border-top:4px solid var(--gold);border-radius:18px;box-shadow:var(--shadow-lg);padding:26px 24px 22px;text-align:center;animation:popIn .35s cubic-bezier(.2,.7,.3,1) both}
+.sukses-x-v396{position:absolute;top:8px;right:10px}
+.sukses-logo-v396{width:44px;height:44px;object-fit:contain}
+.sukses-kartu-v396 h3{font-size:21px;margin:10px 0 6px;color:var(--navy)}
+html[data-tema="gelap"] .sukses-kartu-v396 h3{color:var(--ink)}
+.sukses-kartu-v396 p{margin:0 0 8px}
+.sukses-aksi-v396{justify-content:center;margin-top:16px}
+.sukses-ring-burst-v396{position:relative;width:104px;height:104px;margin:14px auto 4px}
+.sukses-ring-v396-a,.sukses-ring-v396-b{position:absolute;inset:0;border-radius:50%;border:3px solid var(--gold);opacity:0;animation:suksesRingV396 1.1s ease-out both}
+.sukses-ring-v396-b{animation-delay:.18s;border-color:var(--gold-2)}
+@keyframes suksesRingV396{0%{transform:scale(.55);opacity:.9}100%{transform:scale(1.25);opacity:0}}
+.sukses-centang-v396{position:absolute;inset:18px;border-radius:50%;background:linear-gradient(160deg,var(--navy-3),var(--navy));color:var(--gold-2);display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:800;box-shadow:inset 0 0 0 3px var(--gold);animation:popIn .4s cubic-bezier(.2,.7,.3,1) both}
+.sukses-toast-v396{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:1200;display:flex;align-items:center;gap:10px;max-width:min(520px,calc(100vw - 28px));background:var(--navy);color:#fff;border-left:4px solid var(--gold);border-radius:14px;box-shadow:var(--shadow-lg);padding:12px 14px;font-size:14px;font-weight:600;animation:suksesNaikV396 .3s cubic-bezier(.2,.7,.3,1) both}
+.sukses-toast-v396 .icon-btn{color:#fff}
+.sukses-toast-centang-v396{flex:none;width:26px;height:26px;border-radius:50%;background:var(--gold);color:var(--navy);display:inline-flex;align-items:center;justify-content:center;font-weight:800}
+@keyframes suksesNaikV396{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}
+.sukses-tiket-v396{text-align:left;animation:suksesTiketV396 .45s cubic-bezier(.2,.7,.3,1) both}
+@keyframes suksesTiketV396{from{opacity:0;transform:translateY(-26px) rotate(-1deg)}to{opacity:1;transform:none}}
+.sukses-tiket-kepala-v396{display:flex;gap:14px;align-items:center}
+.sukses-tiket-kepala-v396 h3{margin:2px 0 0;word-break:break-word}
+.sukses-eyebrow-v396{font-size:11px;font-weight:800;letter-spacing:.18em;color:var(--gold-deep);margin:0}
+.sukses-tiket-garis-v396{border-top:2px dashed var(--gold);margin:16px -24px 0;opacity:.7}
+.sukses-lembar-v396{position:relative;width:min(560px,100%);background:var(--surface,#fff);color:var(--ink);border-top:4px solid var(--gold);border-radius:18px 18px 0 0;box-shadow:var(--shadow-lg);padding:20px 22px calc(18px + env(safe-area-inset-bottom));animation:suksesLembarV396 .35s cubic-bezier(.2,.7,.3,1) both}
+@keyframes suksesLembarV396{from{opacity:0;transform:translateY(36px)}to{opacity:1;transform:none}}
+.sukses-lembar-kepala-v396{display:flex;gap:12px;align-items:flex-start;padding-right:34px}
+.sukses-lembar-kepala-v396 h3{margin:0 0 4px;color:var(--navy)}
+html[data-tema="gelap"] .sukses-lembar-kepala-v396 h3{color:var(--ink)}
+.sukses-lembar-aksi-v396{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+@media(prefers-reduced-motion:reduce){
+  .sukses-root-v396,.sukses-kartu-v396,.sukses-tiket-v396,.sukses-lembar-v396,
+  .sukses-toast-v396,.sukses-centang-v396{animation:none}
+  .sukses-ring-v396-a,.sukses-ring-v396-b{animation:none;opacity:0}
+}
+@media print{.sukses-root-v396,.sukses-toast-v396{display:none!important}}

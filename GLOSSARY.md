@@ -319,3 +319,5 @@ beda-beda oleh orang atau agen berikutnya.
 
 - **Data Anak Belum Lengkap** — penanda turunan (v3.95) untuk klien Anak yang field wajib-lengkapnya (nama, tanggal lahir, jenis kelamin, alamat, kelurahan/kecamatan, pasal/dugaan; penjamin aktif: nama, hubungan, no HP, alamat) belum terisi dari pemohon kepolisian; registrasi/assign/penunjukan PK/pekerjaan PK tetap jalan, kelengkapannya pekerjaan **Bagian Registrasi** dari pemohon lewat Ubah Data, anev Layak + pendaftaran Sidang TPP menunggu lengkap; hilang otomatis saat lengkap, tanpa status manual.
 - **Daftar Kelengkapan Registrasi Anak** — panel Data Anak Belum Lengkap di menu Registrasi (v3.95): anak berjalan yang datanya belum lengkap + daftar kurangnya + pemohon sumber data, hanya seksi Anak/Kepala/Admin TU/Operator Registrasi.
+
+- **Success screen** — layar/kartu berhasil pilihan Fayhsa (v3.96): ring burst kalem Litmas selesai Srikandi, toast tenang wajib lapor, kartu tiket Surat Perintah terbit, lembar aksi berikut sesudah upload; order tracker tidak dipilih. Hanya sesudah server membuktikan berhasil.
