@@ -11,7 +11,7 @@ for(const f of ['public/app.js','server.js']){
   try{execFileSync('node',['--check',f],{stdio:'pipe'});cek('node --check '+f,true);}
   catch{cek('node --check '+f,false);}
 }
-cek('APP_VERSION v4.43',app.includes("APP_VERSION = 'v4.43'"));
+cek('APP_VERSION v4.44',app.includes("APP_VERSION = 'v4.44'"));
 cek('thumbnail klik pratinjau',app.includes('bukti-thumb-v423')
   && app.includes('data-preview-url="${esc(c.unduh_url)}"')
   && app.includes('<img src="${esc(c.thumb_url)}"'));
