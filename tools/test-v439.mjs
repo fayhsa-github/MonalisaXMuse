@@ -15,7 +15,7 @@ for (const f of ['public/app.js', 'server.js', 'lib/registrasi-filter-v439.js'])
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' });
     cek('node --check ' + f, true); } catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.43', app.includes("APP_VERSION = 'v4.43'"));
+cek('APP_VERSION v4.44', app.includes("APP_VERSION = 'v4.44'"));
 const rows = [
   { id: 1, tahap: 'LAYANAN', klien_nama: 'Contoh Satu', klien_kategori: 'Dewasa',
     pk_id: 7, pk_nama: 'PK Contoh', tgl_diterima: '2026-01-05',
@@ -69,6 +69,6 @@ cek('filter berubah kembali halaman 1',
   app.includes('REGF[kunci] = nilai; REGF.page = 1'));
 cek('HP gaya desktop responsif',
   css.includes('.reg-filter-v439') && css.includes('.reg-pager-v439')
-  && app.includes('reg-table tabel-rapi-v407'));
+  && app.includes('reg-table reg-table-v444 tabel-rapi-v407'));
 console.log(`\n${lulus}/${lulus + gagal} lulus`);
 process.exit(gagal ? 1 : 0);
