@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.16';
+const APP_VERSION = 'v4.17';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -8484,9 +8484,9 @@ function sprintNomorTugasHTML(t) {
   const daftarKep414 = (t.sprint_rencana
     && t.sprint_rencana.keperluan_sprint) || [];
   if (daftarKep414.length) {
-    return daftarKep414.map(k => (k.terbit && k.terbit.nomor)
-      ? `<button class="ghost sm" onclick="cetakSuratPerintah(${k.terbit.id}, '${esc(k.terbit.nomor)}')">Lihat Surat Perintah ${esc(k.label)} ${esc(k.terbit.nomor)}</button>`
-      : `<button class="gold sm" onclick="openRencanaSprintModal(${t.id}, '${esc(k.kode)}')">Buat Surat Perintah ${esc(k.label)}</button>`).join(' ');
+    // v4.17 — satu tombol; keperluan di dalam modal.
+    const semuaTerbit = daftarKep414.every(k => k.terbit && k.terbit.nomor);
+    return `<button class="${semuaTerbit ? 'ghost' : 'gold'} sm" onclick="openRencanaSprintModal(${t.id})">${semuaTerbit ? 'Lihat' : 'Buat'} Surat Perintah</button>`;
   }
   const terbit406 = t.sprint_rencana
     ? ((t.sprint_rencana.sprint_terbit || [])[0] || null) : null;
@@ -8559,8 +8559,14 @@ async function openRencanaSprintModal(tugasId, kodePilihan) {
       ${terkunci
         ? `<p class="muted small">Nomor <b>${esc(terbit.nomor)}</b> sudah terbit — tidak dibuat lagi, hanya bisa dilihat.</p>`
         : `<p class="muted small">Pilih keperluan dan tanggal pelaksanaan saja; isi Surat Perintah otomatis mengikuti registrasi.</p>`}
-      ${(r.keperluan_sprint || []).length ? `<div class="muted small" style="margin-bottom:8px">${(r.keperluan_sprint || []).map(k =>
-        `<span class="detail-chip-v405">${esc(k.label)}: ${k.terbit && k.terbit.nomor ? '<b>' + esc(k.terbit.nomor) + '</b>' : 'belum dibuat'}</span>`).join(' ')}</div>
+      ${(r.keperluan_sprint || []).length ? `<div class="keperluan-grid-v417">${(r.keperluan_sprint || []).map(k =>
+        `<div class="keperluan-kartu-v417${kepPilih && k.kode === kepPilih.kode ? ' aktif' : ''}">
+          <b>${esc(k.label)}</b>
+          <span>${k.terbit && k.terbit.nomor ? '✓ ' + esc(k.terbit.nomor) : 'Belum dibuat'}</span>
+          ${k.terbit && k.terbit.nomor
+            ? `<span class="btn-row"><button type="button" class="ghost sm" onclick="cetakSuratPerintah(${k.terbit.id}, '${esc(k.terbit.nomor)}')">Lihat</button><button type="button" class="ghost sm" onclick="unduhPdfPreviewFileV272('/api/surat-perintah/${k.terbit.id}/cetak?format=pdf', 'surat-perintah-${esc(String(k.terbit.nomor).replace(/[^A-Za-z0-9._-]+/g, '-'))}.pdf')">⬇ Unduh</button></span>`
+            : `<button type="button" class="ghost sm" onclick="openRencanaSprintModal(${t.id}, '${esc(k.kode)}')">Pilih keperluan ini</button>`}
+        </div>`).join('')}</div>
       <label>Keperluan Surat Perintah</label>
       <select id="rsKeperluan" onchange="openRencanaSprintModal(${t.id}, this.value)">${(r.keperluan_sprint || []).map(k =>
         `<option value="${esc(k.kode)}" ${kepPilih && k.kode === kepPilih.kode ? 'selected' : ''}>${esc(k.label)}${k.terbit && k.terbit.nomor ? ' • sudah terbit ' + esc(k.terbit.nomor) : ' • belum dibuat'}</option>`).join('')}</select>
@@ -14494,6 +14500,10 @@ function checklistTugasHTML(t) {
       <span class="badge">${esc(statusRingkas)}</span>
       ${chipKepala.map(c => `<span class="detail-chip-v405">${esc(c)}</span>`).join('')}
     </div>
+    ${(pel.tahap_bukti || []).length ? `<div class="bukti-surat-v409">
+      <span class="bukti-surat-label-v409">Tahap bukti</span>
+      ${(pel.tahap_bukti || []).map(x => `<span class="bukti-chip-v409${x.selesai ? ' terbit' : ''}">${esc(x.label)}: <b>${x.selesai ? 'Selesai' : 'Belum'}</b>${x.kurang && x.kurang.length ? ' <span class="bukti-chip-bukti-v409">kurang ' + esc(x.kurang.join(' + ')) + '</span>' : ''}</span>`).join('')}
+    </div>` : ''}
     ${pel.aksi_berikutnya ? `<p class="bukti-berikut-v409"><b>Berikutnya:</b> ${esc(pel.aksi_berikutnya.label)}${pel.aksi_berikutnya.penjelasan ? ' — ' + esc(pel.aksi_berikutnya.penjelasan) : ''}</p>` : ''}
     ${keperluan.length ? `<div class="bukti-surat-v409">
       <span class="bukti-surat-label-v409">Surat tugas</span>
@@ -14826,20 +14836,20 @@ function aksiTugasHTML(t) {
     utama = { kunci: 'selesai', label: 'Selesai', ikon: '✓',
       onclick: `tugasSetStatus(${t.id}, 'SELESAI')` };
   // v4.13 — tanpa lingkaran Draft/KONSEP Surat Perintah Google.
-  // v4.14 — dua keperluan tampil masing-masing di kipas:
-  // yang bernomor Lihat, yang belum Buat (screenshot Fayhsa
-  // 29 Des 2026 10:11 WIB: satu terbit menyembunyikan
-  // keperluan kedua). Limpahan satu keperluan penjamin.
+  // v4.17 — kipas SATU tombol Surat Perintah saja (Fayhsa
+  // 29 Des 2026 10:36 WIB): dua keperluan bukan limpahan
+  // (satu limpahan) dipilih di dalam modal, bukan dua
+  // lingkaran terpisah.
   const sprint = t.sprint;
   const daftarKepV414 = (t.sprint_rencana
     && t.sprint_rencana.keperluan_sprint) || [];
   let rencanaItems;
   if (daftarKepV414.length) {
-    rencanaItems = daftarKepV414.map(k => (k.terbit && k.terbit.nomor)
-      ? { label: 'Lihat Surat Perintah ' + k.label, ikon: '👁',
-          onclick: `cetakSuratPerintah(${k.terbit.id}, '${esc(k.terbit.nomor)}')` }
-      : { label: 'Buat Surat Perintah ' + k.label, ikon: '🗓',
-          onclick: `openRencanaSprintModal(${t.id}, '${esc(k.kode)}')` });
+    const semuaTerbit = daftarKepV414.every(k => k.terbit && k.terbit.nomor);
+    rencanaItems = [{ label: semuaTerbit
+        ? 'Lihat Surat Perintah' : 'Buat Surat Perintah',
+      ikon: semuaTerbit ? '👁' : '🗓',
+      onclick: `openRencanaSprintModal(${t.id})` }];
   } else {
     const terbit = t.sprint_rencana
       ? ((t.sprint_rencana.sprint_terbit || [])[0] || null) : null;
@@ -15047,35 +15057,66 @@ async function openLangkahTugasModal(id) {
       <div class="modal-tabs-wrap">
       ${modalTabsHTML(alurBaruModal ? [['tabLangkahBukti', '1. Bukti', 'camera'], ['tabLangkahDraft', '2. Draft & Anev', 'doc'], ['tabLangkahHasil', '3. Hasil', 'book'], ['tabLangkahAsesmen', '4. Asesmen', 'chart']] : [['tabLangkahBukti', '1. Bukti', 'camera'], ['tabLangkahHasil', '2. Hasil', 'book'], ['tabLangkahAsesmen', '3. Asesmen', 'chart']], (alurBaruModal && pel.foto && pel.surat_srikandi_lengkap && !pel.laporan_draft) ? 'tabLangkahDraft' : 'tabLangkahBukti')}
       <div class="modal-tab-panel${alurBaruModal && pel.foto && pel.surat_srikandi_lengkap && !pel.laporan_draft ? ' hidden' : ''}" id="tabLangkahBukti">
-      <p class="hint">${pel.limpah ? 'Limpahan: foto penjamin wajib.' : 'Foto klien wajib; foto penjamin & RT/RW bila ada.'} GPS otomatis saat foto dipilih.</p>
-      <div class="bukti-grid-v401">
-      ${slotFotoKoordinatV270(t, 'foto_wawancara', 'Foto klien', pel.foto, !pel.limpah)}
-      ${slotFotoKoordinatV270(t, 'foto_penjamin', 'Foto penjamin', pel.foto_penjamin, !!pel.limpah)}
-      ${slotFotoKoordinatV270(t, 'foto_rt_rw', 'Foto RT/RW', pel.foto_rt_rw, false)}
+      <p class="hint">${pel.limpah ? 'Limpahan: satu tahap Kunjungan Penjamin.' : 'Dua tahap: Kunjungan Klien lalu Kunjungan Penjamin. Tiap tahap bisa diunggah sendiri.'} GPS otomatis saat foto dipilih.</p>
       ${(() => {
-        // v4.14 — dua field surat tugas Srikandi per
-        // keperluan (bukan limpahan), limpahan satu penjamin.
-        const daftar = (pel.keperluan_surat_tugas || []).length
+        // v4.18 — bukti dua tahap (Fayhsa 10:38 WIB):
+        // bukan limpahan Tahap Klien + Tahap Penjamin,
+        // limpahan satu Tahap Penjamin. Status per tahap
+        // dari server (tahap_bukti), unggah per tahap.
+        const daftarSurat = (pel.keperluan_surat_tugas || []).length
           ? pel.keperluan_surat_tugas
           : [{ kode: pel.limpah ? 'KUNJUNGAN_PENJAMIN' : 'KUNJUNGAN_KLIEN',
               label: pel.limpah ? 'Kunjungan Penjamin' : 'Kunjungan Klien' }];
         const idField = { KUNJUNGAN_KLIEN: 'mLangkahSuratKlien',
           KUNJUNGAN_PENJAMIN: 'mLangkahSuratPenjamin' };
-        return daftar.map(k => {
+        const suratField = (kode) => {
+          const k = daftarSurat.find(x => x.kode === kode);
+          if (!k) return '';
           const dok = (pel.surat_srikandi_per_keperluan || {})[k.kode] || null;
           return `<div class="bukti-field-v401">
-            <label>Surat tugas Srikandi — ${esc(k.label)}${dok ? ` ✓ ${tombolPreviewHTML(dok.download_url, '⬇ Unduh', 'Surat Tugas ' + k.label, 'linklike')}` : ''}</label>
-            <input id="${idField[k.kode]}" type="file" accept=".pdf,application/pdf">
-            <p class="hint">PDF, maks 10MB.</p>
+            <label data-label-wajib="Surat tugas Srikandi ${esc(k.label)}">Surat tugas Srikandi — ${esc(k.label)}</label>
+            ${dok ? `<p class="bukti-tersimpan-v417">✓ Tersimpan ${tombolPreviewHTML(dok.download_url, '⬇ Unduh', 'Surat Tugas ' + k.label, 'linklike')}</p>` : ''}
+            <input id="${idField[k.kode]}" type="file" accept=".pdf,application/pdf"${dok ? ' data-tersimpan="1"' : ''}>
+            <p class="hint">PDF, maks 10MB.${dok ? ' Pilih berkas hanya bila mengganti.' : ''}</p>
           </div>`;
-        }).join('');
+        };
+        const tahapStatus = (kode) => (pel.tahap_bukti || [])
+          .find(x => x.kode === kode) || null;
+        const kepalaTahap = (kode, judul) => {
+          const st = tahapStatus(kode);
+          const selesai = st ? !!st.selesai : false;
+          return `<div class="bukti-tahap-kepala-v418">
+            <b>${esc(judul)}</b>
+            <span class="badge${selesai ? '' : ' belum'}">${selesai ? 'Selesai' : 'Belum'}</span>
+            ${st && st.kurang && st.kurang.length
+              ? `<span class="muted small">Kurang: ${esc(st.kurang.join(' + '))}</span>` : ''}
+            ${st && st.diminta && st.diminta.length
+              ? `<span class="muted small">Diminta: ${esc(st.diminta.join(', '))} (tidak menghalangi draft)</span>` : ''}
+          </div>`;
+        };
+        const tahapKlien = pel.limpah ? '' : `<section class="bukti-tahap-v418" data-tahap-bukti="KLIEN">
+          ${kepalaTahap('KLIEN', 'Tahap 1 — Kunjungan Klien')}
+          <div class="bukti-grid-v401">
+          ${slotFotoKoordinatV270(t, 'foto_wawancara', 'Foto klien', pel.foto, true)}
+          ${suratField('KUNJUNGAN_KLIEN')}
+          </div>
+          <div class="modal-actions"><button class="primary" onclick="submitBuktiLangkah(${t.id}, ${t.litmas_id}, 'KLIEN')">Unggah Tahap Klien</button></div>
+        </section>`;
+        const tahapPenjamin = `<section class="bukti-tahap-v418" data-tahap-bukti="PENJAMIN">
+          ${kepalaTahap('PENJAMIN', pel.limpah ? 'Tahap Kunjungan Penjamin' : 'Tahap 2 — Kunjungan Penjamin')}
+          <div class="bukti-grid-v401">
+          ${slotFotoKoordinatV270(t, 'foto_penjamin', 'Foto penjamin', pel.foto_penjamin, !!pel.limpah)}
+          ${slotFotoKoordinatV270(t, 'foto_rt_rw', 'Foto RT/RW', pel.foto_rt_rw, false)}
+          ${suratField('KUNJUNGAN_PENJAMIN')}
+          <div class="bukti-field-v401">
+            <label>Catatan</label>
+            <textarea id="mLangkahCatatan" rows="2" placeholder="Opsional"></textarea>${aiTombolHTML('mLangkahCatatan', 'Catatan pelaksanaan tugas')}
+          </div>
+          </div>
+          <div class="modal-actions">${tombolAsesmenTugasV271(t, 'ghost')}<button class="primary" onclick="submitBuktiLangkah(${t.id}, ${t.litmas_id}, 'PENJAMIN')">Unggah Tahap Penjamin</button></div>
+        </section>`;
+        return tahapKlien + tahapPenjamin;
       })()}
-      <div class="bukti-field-v401 bukti-full-v401">
-        <label>Catatan</label>
-        <textarea id="mLangkahCatatan" rows="2" placeholder="Opsional"></textarea>${aiTombolHTML('mLangkahCatatan', 'Catatan pelaksanaan tugas')}
-      </div>
-      </div>
-      <div class="modal-actions">${tombolAsesmenTugasV271(t, 'ghost')}<button class="primary" onclick="submitBuktiLangkah(${t.id}, ${t.litmas_id})">Unggah Bukti</button></div>
       </div>
       ${alurBaruModal ? `<div class="modal-tab-panel${pel.foto && pel.surat_srikandi_lengkap && !pel.laporan_draft ? '' : ' hidden'}" id="tabLangkahDraft">
       ${pel.laporan_draft ? `<p class="muted small">Draft <b>versi ${esc(pel.versi_draft || 1)}</b> ${tombolPreviewHTML(pel.laporan_draft.download_url, '⬇ Unduh', 'Laporan Litmas Draft', 'linklike')}${pel.pemeriksa ? ' • Anev ' + esc(pel.pemeriksa.nama) : ''}</p>` : '<p class="hint">Unggah draft + pilih pemeriksa Anev.</p>'}
@@ -15263,10 +15304,13 @@ function koordinatFotoExtraV270(dok) {
 }
 function slotFotoKoordinatV270(t, slot, label, dok, wajib) {
   const k = dok && dok.koordinat;
+  // v4.17 — label pendek (pesan wajib tidak dobel isi
+  // label), status tersimpan baris sendiri, input
+  // berpenanda data-tersimpan untuk validasi.
   return `<div class="foto-koordinat-v270">
-    <label>${esc(label)}${wajib ? ' <span class="req">*</span>' : ''}${dok
-      ? ` ✓ ${tombolPreviewHTML(dok.download_url, '⬇ Unduh', label, 'linklike')}${koordinatFotoExtraV270(dok)}` : ''}</label>
-    <input id="mFoto_${slot}" type="file" accept=".jpg,.jpeg,.png" capture="environment"
+    <label data-label-wajib="${esc(label)}">${esc(label)}${wajib ? ' <span class="req">*</span>' : ''}</label>
+    ${dok ? `<p class="bukti-tersimpan-v417">✓ Tersimpan ${tombolPreviewHTML(dok.download_url, '⬇ Unduh', label, 'linklike')}${koordinatFotoExtraV270(dok)}</p>` : ''}
+    <input id="mFoto_${slot}" type="file" accept=".jpg,.jpeg,.png" capture="environment"${dok ? ' data-tersimpan="1"' : ''}
       onchange="fotoKoordinatPilihV270('${slot}')">
     <div class="btn-row bukti-gps-v401">
       <button type="button" class="ghost sm" onclick="ambilGpsFotoV270('${slot}')">📍 GPS</button>
@@ -15342,14 +15386,20 @@ async function submitKoordinatFotoV270(tugasId, litmasId, dokumenId, slot) {
     openLangkahTugasModal(tugasId);
   } catch (e) { toast(e.message, 'err'); }
 }
-async function submitBuktiLangkah(tugasId, litmasId) {
+async function submitBuktiLangkah(tugasId, litmasId, tahapBukti) {
   // v4.14 — dua field surat per keperluan.
   const suratKlien = document.getElementById('mLangkahSuratKlien');
   const suratPenjamin = document.getElementById('mLangkahSuratPenjamin');
   const fd = new FormData();
-  const slotFoto = [['foto_wawancara', 'Foto wawancara klien'],
+  // v4.18 — unggah per tahap: KLIEN hanya foto klien +
+  // surat klien; PENJAMIN foto penjamin/RT-RW + surat
+  // penjamin + catatan. Tanpa tahap = semua (kompatibel).
+  const semuaSlotFoto = [['foto_wawancara', 'Foto wawancara klien'],
     ['foto_penjamin', 'Foto penjamin'],
     ['foto_rt_rw', 'Foto RT/RW atau perwakilan wilayah']];
+  const slotFoto = tahapBukti === 'KLIEN' ? semuaSlotFoto.slice(0, 1)
+    : tahapBukti === 'PENJAMIN' ? semuaSlotFoto.slice(1)
+    : semuaSlotFoto;
   for (const [slot, label] of slotFoto) {
     const input = document.getElementById('mFoto_' + slot);
     if (!input || !input.files[0]) continue;
@@ -15369,12 +15419,25 @@ async function submitBuktiLangkah(tugasId, litmasId) {
       fd.append(slot + '_akurasi', document.getElementById('mKoord_' + slot + '_akurasi').value);
     }
   }
-  if (suratKlien && suratKlien.files[0]) fd.append('surat_srikandi_klien', suratKlien.files[0]);
-  if (suratPenjamin && suratPenjamin.files[0]) fd.append('surat_srikandi_penjamin', suratPenjamin.files[0]);
-  const catatanEl = document.getElementById('mLangkahCatatan');
+  if (tahapBukti !== 'PENJAMIN' && suratKlien && suratKlien.files[0]) fd.append('surat_srikandi_klien', suratKlien.files[0]);
+  if (tahapBukti !== 'KLIEN' && suratPenjamin && suratPenjamin.files[0]) fd.append('surat_srikandi_penjamin', suratPenjamin.files[0]);
+  const catatanEl = tahapBukti === 'KLIEN' ? null
+    : document.getElementById('mLangkahCatatan');
   if (catatanEl && catatanEl.value.trim()) fd.append('catatan', catatanEl.value.trim());
   if (!slotFoto.some(([slot]) => fd.has(slot)) && !fd.has('surat_srikandi_klien') && !fd.has('surat_srikandi_penjamin')) {
-    toast('Pilih foto wawancara/penjamin/RT-RW dan/atau surat tugas Srikandi dulu.', 'err'); return;
+    // v4.17 — bukti sudah tersimpan: simpan tanpa unggah
+    // ulang lolos (screenshot Fayhsa 10:36 WIB foto klien
+    // centang tetapi dituntut wajib lagi).
+    const adaTersimpan = document.querySelector(tahapBukti
+      ? '.bukti-tahap-v418[data-tahap-bukti="' + tahapBukti
+        + '"] input[type="file"][data-tersimpan="1"]'
+      : '.bukti-modal-v401 input[type="file"][data-tersimpan="1"]');
+    if (adaTersimpan) {
+      toast(tahapBukti ? 'Bukti tahap ini sudah tersimpan — tidak perlu unggah ulang.' : 'Bukti sudah tersimpan — tidak perlu unggah ulang.');
+      closeModal();
+      return;
+    }
+    toast('Pilih foto klien/penjamin/RT-RW dan/atau surat tugas Srikandi dulu.', 'err'); return;
   }
   try {
     const r = await fetch('/api/litmas/' + litmasId + '/bukti-pelaksanaan', { method: 'POST', body: fd });
@@ -19103,7 +19166,12 @@ let _rapikanTimer = null;
    Kewajiban kondisional "(wajib bila …)" tidak diberi bintang —
    ditegakkan handler/server sesuai kondisinya. */
 function labelWajibTeks(label) {
-  return String(label.textContent || '').replace(/\*/g, '').replace(/\s+/g, ' ').trim().replace(/:$/, '');
+  // v4.17 — label pendek eksplisit menang; status
+  // tersimpan/Unduh/koordinat tidak ikut pesan error.
+  if (label.dataset && label.dataset.labelWajib)
+    return label.dataset.labelWajib;
+  return String(label.textContent || '').split('✓')[0]
+    .replace(/\*/g, '').replace(/\s+/g, ' ').trim().replace(/:$/, '');
 }
 function kontrolDariLabel(label) {
   if (label.htmlFor) { const el = document.getElementById(label.htmlFor); if (el) return el; }
@@ -19147,6 +19215,11 @@ function nilaiKontrol(kontrol) {
   if (kontrol.type === 'checkbox') return kontrol.checked ? 'tercentang' : '';
   if (kontrol.type === 'file') {
     if (kontrol.files && kontrol.files.length) return 'berkas';
+    // v4.17 — berkas sudah tersimpan di server (foto/
+    // surat bukti pelaksanaan): input kosong bukan
+    // berarti wajib belum diisi.
+    if (kontrol.dataset && kontrol.dataset.tersimpan === '1')
+      return 'tersimpan';
     // v3.99 — lampiran Assign sudah terunggah ke daftar
     // REGW.lampiranUsulan lalu input file ter-render ulang
     // kosong ("No files selected"); validasi wajib harus
@@ -19227,12 +19300,16 @@ function validasiWajibUI(scope, batasAkhir, batasAwal) {
     tampil.classList.add('invalid');
     tampil.setAttribute('aria-invalid', 'true');
     const wadah = tampil.closest('.picker-wrap, .ss-wrap') || tampil.parentElement;
-    const induk = wadah && wadah.parentElement;
-    if (induk && !induk.querySelector(':scope > .field-err')) {
+    // v4.17 — pesan di dalam kartu field itu sendiri,
+    // bukan item grid sebelah kanan (screenshot modal
+    // Unggah Bukti: error tampil sebagai kolom dobel).
+    if (wadah && !wadah.querySelector(':scope > .field-err')) {
       const p = document.createElement('p');
       p.className = 'field-err';
       p.textContent = pesanWajibUI(f.label, f.kontrol);
-      induk.insertBefore(p, wadah.nextSibling);
+      if (tampil.parentElement === wadah)
+        wadah.insertBefore(p, tampil.nextSibling);
+      else wadah.appendChild(p);
     }
   });
   const pertama = kurang[0];
