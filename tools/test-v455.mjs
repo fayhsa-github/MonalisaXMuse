@@ -13,7 +13,7 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' });
     cek('node --check ' + f, true); } catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.55', app.includes("APP_VERSION = 'v4.59'"));
+cek('APP_VERSION v4.55', app.includes("APP_VERSION = 'v4.60'"));
 cek('server satu definisi PK peserta + jenjang',
   server.includes('function pkPesertaSidangV455')
   && server.includes('labelJabatanPK(u)')
@@ -40,18 +40,11 @@ cek('UI nama + jenjang + jumlah tampil',
   app.includes('function infoPkHTMLV455')
   && app.includes('pk_jabatan_label')
   && app.includes('function ringkasanPkHTMLV455'));
-cek('UI filter PK jadwal/antrean/peserta + reset',
-  app.includes('id="sdPkFilter"')
-  && app.includes('filterPkAntreanV455')
-  && app.includes('filterPkDetailV455')
-  && app.includes('Reset filter'));
-cek('UI chip jumlah peserta/antrean per PK',
-  app.includes('function chipPkV455')
-  && app.includes("'peserta', 'filterPkDetailV455'")
-  && app.includes("'antrean', 'filterPkAntreanV455'"));
-cek('CSS v4.55 chip + tabel + HP',
-  css.includes('/* v4.55')
-  && css.includes('.pk-chip-v455')
+cek('UI filter/chip PK dihapus v4.60, kolom tetap',
+  !app.includes('sdPkFilter') && !app.includes('chipPkV455')
+  && !app.includes('filterPkAntreanV455'));
+cek('CSS v4.55 tabel + HP tanpa chip v4.60',
+  css.includes('/* v4.55') && !css.includes('.pk-chip-v455')
   && css.includes('table.sidang-tabel-v455'));
 console.log(`\n${lulus}/${lulus + gagal} lulus`);
 process.exit(gagal ? 1 : 0);

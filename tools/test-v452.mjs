@@ -10,7 +10,7 @@ const css = readFileSync('public/style.css', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'],
   { stdio: 'pipe' }); cek('node --check app.js', true);
 } catch { cek('node --check app.js', false); }
-cek('APP_VERSION v4.52', app.includes("APP_VERSION = 'v4.59'"));
+cek('APP_VERSION v4.52', app.includes("APP_VERSION = 'v4.60'"));
 const blok = css.slice(css.indexOf('/* v4.52 Paket 4'), css.indexOf('/* v4.54'));
 cek('blok v4.52 ada di akhir CSS', blok.length > 600);
 cek('tanpa gradasi di blok v4.52', !blok.includes('gradient'));
