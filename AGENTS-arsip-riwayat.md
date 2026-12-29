@@ -13504,3 +13504,26 @@ kolom Keaktifan satu-satunya. Informasi tidak ada yang
 hilang; login + dokumen/cetak A4 tidak disentuh.
 Test tools/test-v449.mjs; kunci versi test lama naik
 ke v4.49. Lokal belum push.
+
+## v4.50 — Paket 3 audit UI/UX: sentuh HP >=42px (29 Des 2026)
+
+Audit keseluruhan unslop + UI/UX Pro Max v4.47 temuan 5:
+target sentuh web HP 32-46px belum seragam (tombol kecil
+32px, tombol utama/ghost 40px, tab/modal-tabs, pager,
+kipas aksi 36-38px, tombol ikon Mona/toast/tema 28-40px),
+standar >=42px. Fayhsa memilih Paket 3 sesudah Paket 2
+v4.49. Perbaikan satu blok CSS akhir public/style.css
+@media screen and (max-width:860px) scope
+#appView/.modal/#toastRoot: tombol umum + btnlike, tab
+semua varian + side-nav drawer, pager + filter toolbar,
+item dropdown ss/dd/saran klien, kipas aksi (tombol +
+lingkaran 42x42), lembar aksi, kaki modal, field
+input/select/textarea, pilihan asesmen, label
+centang/radio (kotak 22px), range, tombol ikon
+tema/Mona/tutup toast 42x42, titik wizard area sentuh
+diperluas ::after inset -8px, summary + role=button —
+semua min-height 42px. Desktop tidak berubah (tombol
+dasar tetap 40px, .sm 32px di luar media), login
+.auth-v8 + cetak A4 tidak disentuh. APP_VERSION v4.50,
+kunci versi test v4.00-v4.49 naik ke v4.50.
+Test tools/test-v450.mjs. Lokal belum push.
