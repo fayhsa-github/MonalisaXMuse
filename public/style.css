@@ -5426,3 +5426,23 @@ html[data-tema="gelap"] .sukses-toast-v396{background:linear-gradient(135deg,#14
     background:var(--surface-2)}
   table.reg-table td[data-label="Aksi"]::before{display:none}
 }
+
+/* v4.42 — Data Anak Belum Lengkap paling bawah Registrasi:
+   tabel rapi standar Monalisa, pencarian + paginasi,
+   HP kartu (tabel-rapi-v407), terang/gelap token tema. */
+.anak-filter-v442 .search{flex:2 1 280px}
+.anak-table-wrap-v442{margin-top:10px}
+table.anak-table-v442 th{white-space:nowrap}
+table.anak-table-v442 td{vertical-align:top}
+.anak-kurang-v442{display:inline-block;margin:0 4px 4px 0;white-space:normal}
+.anak-pager-v442{margin-top:10px}
+@media(max-width:640px){
+  .anak-filter-v442 .search{flex:1 1 100%}
+  table.anak-table-v442 td[data-label="Klien"],
+  table.anak-table-v442 td[data-label="Data Kurang"],
+  table.anak-table-v442 td[data-label="Aksi"]{grid-column:1/-1}
+  table.anak-table-v442 td[data-label="Aksi"]{order:99;margin:2px -16px -16px;
+    padding:10px 16px;border-top:1px solid var(--line);
+    border-radius:0 0 18px 18px;background:var(--surface-2)}
+  table.anak-table-v442 td[data-label="Aksi"]::before{display:none}
+}
