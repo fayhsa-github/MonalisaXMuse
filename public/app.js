@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.29';
+const APP_VERSION = 'v4.30';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -626,12 +626,48 @@ async function loadJenisLitmas() {
 }
 
 /* ---------- Toast & modal (pengganti alert/prompt/confirm) ---------- */
-function toast(msg, type = 'ok') {
+function toast(msg, type = 'ok', opsi = {}) {
+  const jenis = ['err', 'warn', 'info'].includes(type) ? type : 'ok';
+  const gagal = jenis === 'err';
+  const pesan = String(msg || (gagal ? 'Terjadi kesalahan — coba lagi.' : 'Berhasil.'));
+  const simpan = !!(opsi && opsi.simpan) || (!gagal
+    && /(tersimpan|disimpan|tercatat|diperbarui|berhasil|ditambahkan|dibuat|terdaftar|diubah|terunggah|terbit)/i.test(pesan));
+  const root = $('#toastRoot');
+  if (!root) return;
+  if (simpan || gagal) root.querySelectorAll('.toast-simpan-v430').forEach(x => x.remove());
   const el = document.createElement('div');
-  el.className = 'toast ' + (type === 'err' ? 'err' : 'ok');
-  el.innerHTML = `<span class="t-ico">${type === 'err' ? '✕' : '✓'}</span><span>${esc(msg)}</span>`;
-  $('#toastRoot').appendChild(el);
-  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 320); }, 4200);
+  el.className = 'toast toast-v430 ' + jenis
+    + (gagal ? ' toast-gagal-v430' : '')
+    + (simpan || gagal ? ' toast-simpan-v430' : '');
+  el.setAttribute('role', gagal || jenis === 'warn' ? 'alert' : 'status');
+  el.setAttribute('aria-live', gagal || jenis === 'warn' ? 'assertive' : 'polite');
+  const judul = gagal
+    ? ((opsi && opsi.simpan) ? 'Gagal menyimpan' : 'Belum berhasil')
+    : (simpan ? 'Tersimpan' : (jenis === 'warn' ? 'Perhatian' : (jenis === 'info' ? 'Informasi' : '')));
+  el.innerHTML = '<span class="t-ico" aria-hidden="true">'
+    + (gagal ? '✕' : (jenis === 'warn' ? '!' : (jenis === 'info' ? 'i' : '✓'))) + '</span>'
+    + '<span class="toast-isi-v430">'
+    + (judul ? '<b class="toast-judul-v430">' + esc(judul) + '</b>' : '')
+    + '<span class="toast-pesan-v430">' + esc(pesan) + '</span></span>'
+    + '<button type="button" class="toast-tutup-v430" aria-label="Tutup notifikasi">×</button>';
+  root.appendChild(el);
+  let timer = setTimeout(tutup, gagal || jenis === 'warn' ? 7000 : 4500);
+  function tutup() {
+    clearTimeout(timer);
+    el.classList.add('out');
+    setTimeout(() => el.remove(), 320);
+  }
+  el.querySelector('.toast-tutup-v430').addEventListener('click', tutup);
+}
+function toastTersimpan(pesan) {
+  toast(pesan || 'Perubahan tersimpan.', 'ok', { simpan: true });
+}
+function toastPeringatan(pesan) { toast(pesan, 'warn'); }
+function toastInfo(pesan) { toast(pesan, 'info'); }
+function toastGagalSimpan(galat) {
+  const alasan = typeof galat === 'string' ? galat
+    : ((galat && galat.message) || 'Terjadi kesalahan — coba lagi.');
+  toast(alasan, 'err', { simpan: true });
 }
 /* ---------- v3.96 — Success screen pilihan Fayhsa
    (29 Des 2026 01:26 WIB, dari video Choma Dhova Dev):
@@ -758,6 +794,7 @@ function openModal(title, bodyHTML, footHTML = '', opsiModal) {
   $('#modalBody').innerHTML = bodyHTML;
   $('#modalFoot').innerHTML = footHTML;
   $('#modalRoot').classList.remove('hidden');
+  document.body.classList.add('modal-terbuka-v430');
   const f = $('#modalBody input, #modalBody select, #modalBody textarea');
   if (f) f.focus();
 }
@@ -774,6 +811,7 @@ function closeModal() {
   const m = document.querySelector('.modal');
   if (m) m.classList.remove('modal-preview', 'modal-asesmen-lebar'); // v3.02
   $('#modalRoot').classList.add('hidden'); $('#modalBody').innerHTML = ''; $('#modalFoot').innerHTML = '';
+  document.body.classList.remove('modal-terbuka-v430');
 }
 /* ---------- v1.84 — Preview file dulu, baru Download ----------
    Aturan Fayhsa 17 Des 2026: SEMUA file yang bisa diunduh dibuka
@@ -804,6 +842,7 @@ function tutupPreviewFile() {
     const m0 = document.querySelector('.modal');
     if (m0) m0.classList.remove('modal-asesmen-lebar'); // v3.02
     $('#modalRoot').classList.add('hidden'); $('#modalBody').innerHTML = ''; $('#modalFoot').innerHTML = '';
+    document.body.classList.remove('modal-terbuka-v430');
     return;
   }
   // v3.02 — lebar form asesmen pulih bersama modal sebelumnya.
@@ -1811,7 +1850,7 @@ async function changePw() {
     await api('/api/change-password', { method: 'POST', timeoutMs: 15000, body: JSON.stringify({ lama: $('#pwLama').value, baru }) });
     AUTH_SEQ_V207++; // v2.07
     ME.must_change_password = false; $('#changePwView').classList.add('hidden'); start(true); // v2.08 masuk aplikasi sesudah ganti password = sesudah login
-    toast('Password berhasil diganti. Selamat datang, ' + ME.nama + '!');
+    toastTersimpan('Password berhasil diganti. Selamat datang, ' + ME.nama + '!');
   } catch (e) { tandaiMasukEksplisitV211(false); $('#pwMsg').innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; fields.forEach(f => { if (f) { f.classList.remove('salah'); void f.offsetWidth; f.classList.add('salah'); } }); goyangKartuAuthV217('#changePwView'); } // v2.11 + v2.17 gembok bergetar merah
   finally { bersihkanRippleAuthV217(btn); if (btn) { btn.disabled = false; btn.classList.remove('memuat'); const t = btn.querySelector('.teks-masuk'); if (t) t.textContent = 'Simpan Password Baru'; } fields.forEach(f => { if (f) f.classList.remove('mengunci'); }); }
 }
@@ -2186,7 +2225,7 @@ async function simpanSpesimenTtd() {
     renderProfilModal();
     const msg2 = $('#spesimenMsg');
     if (msg2) msg2.innerHTML = '<div class="ok">Spesimen tanda tangan tersimpan — mulai sekarang tertempel di dokumen Anda.</div>';
-    toast('Spesimen tanda tangan tersimpan.');
+    toastTersimpan('Spesimen tanda tangan tersimpan.');
   } catch (e) {
     if (btn) { btn.disabled = false; btn.textContent = 'Simpan Spesimen'; }
     if (msg) msg.innerHTML = '<div class="alert">' + esc(e.message) + '</div>';
@@ -2215,7 +2254,7 @@ async function submitProfilKontak() {
     renderProfilModal();
     const msg2 = $('#profilKontakMsg');
     if (msg2) msg2.innerHTML = '<div class="ok">Data kontak tersimpan.</div>';
-    toast('Data kontak tersimpan.');
+    toastTersimpan('Data kontak tersimpan.');
   } catch (e) { if (msg) msg.innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; }
 }
 // v1.65+v2.19 — SATU editor crop foto (Fayhsa 15 Des 2026 foto
@@ -2469,7 +2508,7 @@ async function simpanCropFoto() {
     bersihkanCropFoto();
     pasangAvatarSaya();
     renderProfilModal();
-    toast('Foto profil tersimpan.');
+    toastTersimpan('Foto profil tersimpan.');
   } catch (e) {
     if (CROP_FOTO) CROP_FOTO.menyimpan = false;
     if (btn) { btn.disabled = false; btn.textContent = 'Simpan Foto'; }
@@ -2638,8 +2677,9 @@ async function submitProfilPw() {
   try {
     await api('/api/change-password', { method: 'POST', body: JSON.stringify({ lama: $('#mProfilPwLama').value, baru }) });
     msg.innerHTML = '<div class="ok">Password berhasil diganti.</div>';
+    toastTersimpan('Password berhasil diganti.');
     $('#mProfilPwLama').value = ''; $('#mProfilPwBaru').value = ''; $('#mProfilPwBaru2').value = '';
-  } catch (e) { msg.innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; }
+  } catch (e) { msg.innerHTML = '<div class="alert">' + esc(e.message) + '</div>'; toastGagalSimpan(e); }
 }
 // v2.35 — peran tambahan (membantu tugas Kasubsi/Operator TPP)
 // ikut menentukan menu/tombol; gerbang server tetap penentu.
@@ -2858,7 +2898,7 @@ async function uploadTtdSprint(litmasId, sprintId, input) {
     const r = await fetch('/api/litmas/' + litmasId + '/sprint/' + sprintId + '/ttd', { method: 'POST', body: fd });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || 'Gagal mengunggah scan tanda tangan');
-    toast('Pindaian tanda tangan tersimpan — Surat Perintah telah terbit.');
+    toastTersimpan('Pindaian tanda tangan tersimpan — Surat Perintah telah terbit.');
     if (CUR_VIEW === 'profil' && CUR_KLIEN) await profil(CUR_KLIEN.id);
     else if (CUR_VIEW === 'litmas') loadLitmasList();
     else if (CUR_VIEW === 'monitoring') show('monitoring');
@@ -5918,7 +5958,7 @@ function pasangDokFormProfil360(k) {
     const fd = new FormData(f);
     const r = await fetch('/api/klien/' + k.id + '/dokumen', { method: 'POST', body: fd });
     if (!r.ok) { const t = await r.json().catch(() => ({})); toast(t.error || 'Upload gagal', 'err'); }
-    else { toast('Dokumen berhasil diunggah.'); if (CUR_VIEW !== 'profil') return; await profil(k.id); }
+    else { toastTersimpan('Dokumen berhasil diunggah.'); if (CUR_VIEW !== 'profil') return; await profil(k.id); }
   };
 }
 function renderProfile() {
@@ -6117,7 +6157,7 @@ async function simpanNoHpKlien(kid) {
   try {
     await api('/api/klien/' + kid + '/no-hp', { method: 'PUT', body: JSON.stringify({ no_hp }) });
     closeModal();
-    toast('Nomor HP klien diperbarui — nomor lama tersimpan sebagai riwayat.');
+    toastTersimpan('Nomor HP klien diperbarui — nomor lama tersimpan sebagai riwayat.');
     await profil(kid);
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -6139,7 +6179,7 @@ async function simpanPekerjaanKlien(kid) {
   try {
     await api('/api/klien/' + kid + '/pekerjaan', { method: 'PUT', body: JSON.stringify({ pekerjaan }) });
     closeModal();
-    toast('Pekerjaan terakhir diperbarui — pekerjaan lama tersimpan sebagai riwayat.');
+    toastTersimpan('Pekerjaan terakhir diperbarui — pekerjaan lama tersimpan sebagai riwayat.');
     await profil(kid);
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -6163,7 +6203,7 @@ async function simpanNoHpPenjamin(kid, pid) {
   try {
     await api('/api/klien/' + kid + '/penjamin/' + pid + '/no-hp', { method: 'PUT', body: JSON.stringify({ no_hp }) });
     closeModal();
-    toast('Nomor HP penjamin diperbarui — nomor lama tersimpan sebagai riwayat.');
+    toastTersimpan('Nomor HP penjamin diperbarui — nomor lama tersimpan sebagai riwayat.');
     await profil(kid);
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -6635,7 +6675,7 @@ function pakaiClueUbahAssign(field) {
   // pasal yang sudah diisi petugas.
   if (field === 'pasal' && pakaiCluePasalAssignUI('uAssign', 'ubah', c)) {
     c.dipakai = true;
-    toast('Pasal dari surat masuk daftar pasal — periksa lagi sebelum simpan.');
+    toastPeringatan('Pasal dari surat masuk daftar pasal — periksa lagi sebelum simpan.');
     return;
   }
   const peta = { no_surat_permintaan: 'uAssignNoPermintaan',
@@ -6854,7 +6894,7 @@ async function submitUbahAssign() {
     const d = await api('/api/klien/' + u.kid + '/layanan/' + u.kedId, { method: 'PUT', body: JSON.stringify(body) });
     closeModal();
     UBAH_ASSIGN = null;
-    toast('Assign layanan diubah menjadi ' + d.jenis_layanan + (d.deadline ? ' — tenggat Litmas ' + fmtTgl(d.deadline) : '') + '.');
+    toastTersimpan('Assign layanan diubah menjadi ' + d.jenis_layanan + (d.deadline ? ' — tenggat Litmas ' + fmtTgl(d.deadline) : '') + '.');
     if (CUR_VIEW === 'profil' && CUR_KLIEN && CUR_KLIEN.id === u.kid) await profil(u.kid);
     else if (CUR_VIEW === 'registrasi' && REG_CUR) await renderRegistrasiDetail($('#appView'), REG_CUR.id);
     else if (CUR_VIEW === 'registrasi-wizard' && REGW && REGW.klienId === u.kid) {
@@ -6890,7 +6930,7 @@ async function submitKedudukan(kid) {
   if (!body.tgl_mulai || !body.tgl_akhir || !body.alasan_riwayat) { toast('Tanggal mulai, tanggal akhir, dan alasan riwayat wajib diisi.', 'err'); return; }
   try {
     await api('/api/klien/' + kid + '/kedudukan', { method: 'POST', body: JSON.stringify(body) });
-    closeModal(); toast('Riwayat kedudukan tercatat.');
+    closeModal(); toastTersimpan('Riwayat kedudukan tercatat.');
     if (CUR_VIEW === 'profil' && CUR_KLIEN && CUR_KLIEN.id === kid) await profil(kid);
     else if (CUR_VIEW === 'klien') loadKlien();
   } catch (e) { toast(e.message, 'err'); }
@@ -7037,7 +7077,7 @@ async function submitPelimpahanStatus(kid, pelId) {
   if (status === 'Diterima') { body.tgl_konfirmasi = $('#mPelimpKonfirmasi').value || null; body.konfirmasi_diterima = 1; }
   try {
     await api('/api/pelimpahan/' + pelId, { method: 'PUT', body: JSON.stringify(body) });
-    closeModal(); toast('Status pelimpahan diperbarui.');
+    closeModal(); toastTersimpan('Status pelimpahan diperbarui.');
     if (CUR_VIEW !== 'profil') return; // v1.20.3
     await profil(kid);
   } catch (e) { toast(e.message, 'err'); }
@@ -7161,7 +7201,7 @@ async function simpanUbahPerkara(kid) {
   try {
     await api('/api/klien/' + kid + '/perkara', { method: 'PUT', body: JSON.stringify(body) });
     closeModal();
-    toast('Data perkara tersimpan.');
+    toastTersimpan('Data perkara tersimpan.');
     await profil(kid);
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -7199,7 +7239,7 @@ function cetakCatatanBimbingan(catatanId, tanggal) {
 // status berubah otomatis mengikuti pembimbingan (keputusan Fayhsa
 // 11 Des 2026 12:37 WIB); PUT /api/klien/:id/status kini menolak (410).
 async function updateKs(id) {
-  try { await api('/api/kerja-sosial/' + id + '/progres', { method: 'PUT', body: JSON.stringify({ jam_selesai: Number($('#ksJam').value) }) }); toast('Progres kerja sosial tersimpan.'); await profil(window._klienId); }
+  try { await api('/api/kerja-sosial/' + id + '/progres', { method: 'PUT', body: JSON.stringify({ jam_selesai: Number($('#ksJam').value) }) }); toastTersimpan('Progres kerja sosial tersimpan.'); await profil(window._klienId); }
   catch (e) { toast(e.message, 'err'); }
 }
 async function setJadwal(id, st) {
@@ -7471,7 +7511,7 @@ async function submitLitmasRevisi(id) {
   if (!body.deadline) { toast('Tenggat wajib diisi.', 'err'); return; }
   try {
     await api('/api/litmas/' + id + '/revisi', { method: 'PUT', body: JSON.stringify(body) });
-    closeModal(); toast('Data Litmas diubah.');
+    closeModal(); toastTersimpan('Data Litmas diubah.');
     if (CUR_VIEW === 'litmas') loadLitmasList();
     else if (CUR_KLIEN) await profil(CUR_KLIEN.id);
   } catch (e) { toast(e.message, 'err'); }
@@ -7511,7 +7551,7 @@ async function jadwalJenisChange(kid) {
 async function submitJadwal(kid) {
   const body = { klien_id: kid, jenis: $('#mJadJenis').value, tanggal: $('#mJadTgl').value, keterangan: $('#mJadKet').value.trim() };
   if (!body.tanggal) { toast('Tanggal jadwal wajib diisi.', 'err'); return; }
-  try { await api('/api/jadwal', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('Jadwal berhasil ditambahkan.'); if (CUR_VIEW !== 'profil') return; await profil(kid); }
+  try { await api('/api/jadwal', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toastTersimpan('Jadwal berhasil ditambahkan.'); if (CUR_VIEW !== 'profil') return; await profil(kid); }
   catch (e) { toast(e.message, 'err'); }
 }
 // v1.94 — satu modal Catat Pelanggaran untuk dua permukaan:
@@ -7540,7 +7580,7 @@ async function submitPelanggaran(kid, asal) {
   if (!body.jenis || !body.tanggal) { toast('Jenis dan tanggal pelanggaran wajib diisi.', 'err'); return; }
   try {
     await api('/api/pelanggaran', { method: 'POST', body: JSON.stringify(body) });
-    closeModal(); toast('Pelanggaran tercatat.');
+    closeModal(); toastTersimpan('Pelanggaran tercatat.');
     if (asal === 'menu') { PEL.page = 1; loadPelanggaranList(); loadPelanggaranRekap(); return; }
     CUR_TAB = 'jadwal'; if (CUR_VIEW !== 'profil') return; await profil(klienId);
   } catch (e) { toast(e.message, 'err'); }
@@ -7799,7 +7839,7 @@ async function simpanRefBaru(key, id) {
   try {
     if (id) await api('/api/ref/' + key + '/' + id, { method: 'PUT', body: JSON.stringify(body) });
     else await api('/api/ref/' + key, { method: 'POST', body: JSON.stringify(body) });
-    closeModal(); toast('Referensi tersimpan.');
+    closeModal(); toastTersimpan('Referensi tersimpan.');
     await loadRefs(); cariRefBaru(key);
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -8228,7 +8268,7 @@ async function persuratanCatatKeluar() {
       tanggal_surat: document.getElementById('skTanggal').value,
       tujuan: document.getElementById('skTujuan').value.trim(),
       perihal }) });
-    toast('Surat Keluar tercatat dengan Nomor ' + r.nomor + '.');
+    toastTersimpan('Surat Keluar tercatat dengan Nomor ' + r.nomor + '.');
     await renderSuratKeluar(document.querySelector('#appView'));
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -8238,7 +8278,7 @@ async function persuratanBatalKeluar(id) {
   try {
     await api('/api/surat-keluar/' + id + '/batal', {
       method: 'POST', body: JSON.stringify({ alasan }) });
-    toast('Nomor dinyatakan batal dan tetap tercatat dalam buku register.');
+    toastInfo('Nomor dinyatakan batal dan tetap tercatat dalam buku register.');
     await renderSuratKeluar(document.querySelector('#appView'));
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -8507,7 +8547,7 @@ async function persuratanBatalPerintah(id) {
   try {
     await api('/api/surat-perintah/' + id + '/batal', {
       method: 'POST', body: JSON.stringify({ alasan }) });
-    toast('Nomor dinyatakan batal dan tetap tercatat dalam buku register.');
+    toastInfo('Nomor dinyatakan batal dan tetap tercatat dalam buku register.');
     await renderSuratPerintah(document.querySelector('#appView'));
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -8938,7 +8978,7 @@ function ksTempelLampiran(event) {
   if (!gambar.length) return;
   event.preventDefault();
   ksTambahLampiran(gambar);
-  toast('Screenshot dari clipboard ditambahkan sebagai lampiran.');
+  toastInfo('Screenshot dari clipboard ditambahkan sebagai lampiran.');
 }
 function ksGambarPratinjauTanggapan(id) {
   const el = document.getElementById('ksPratinjauTanggapan-' + id);
@@ -8967,7 +9007,7 @@ function ksTempelLampiranTanggapan(event, id) {
     KS_TANGGAPAN_PILIHAN[id].push({ file: f, url: URL.createObjectURL(f) });
   }
   ksGambarPratinjauTanggapan(id);
-  toast('Screenshot dari clipboard ditambahkan sebagai lampiran tanggapan.');
+  toastInfo('Screenshot dari clipboard ditambahkan sebagai lampiran tanggapan.');
 }
 function ksHapusLampiranTanggapan(id, i) {
   const daftar = KS_TANGGAPAN_PILIHAN[id] || [];
@@ -9410,7 +9450,7 @@ async function afSimpanCaptionSlideLogin(id) {
     await api('/api/admin-slide-login/' + id, {
       method: 'PUT', body: JSON.stringify({ caption: el ? el.value : '' }),
     });
-    toast('Caption slide tersimpan dan tampil sebagai cuplikan di halaman login.');
+    toastTersimpan('Caption slide tersimpan dan tampil sebagai cuplikan di halaman login.');
     afMuatSlideLogin();
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -9453,7 +9493,7 @@ async function afUnggahPreviewManualSlideLogin(id, input) {
       { method: 'POST', body: fd });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || 'Gagal mengunggah gambar preview manual.');
-    toast('Gambar preview manual tersimpan dan tampil di halaman login.');
+    toastTersimpan('Gambar preview manual tersimpan dan tampil di halaman login.');
     afMuatSlideLogin();
   } catch (e) { toast(e.message, 'err'); }
   if (input) input.value = '';
@@ -9715,7 +9755,7 @@ async function afSimpanBeritaLanding(id) {
         kategori: afNilaiLanding('afLandingBeritaKategori-' + id),
         tanggal: afNilaiLanding('afLandingBeritaTanggal-' + id) || undefined,
         tautan: afNilaiLanding('afLandingBeritaTautan-' + id) || undefined }) });
-    toast('Berita/kegiatan tersimpan.');
+    toastTersimpan('Berita/kegiatan tersimpan.');
     afMuatLanding();
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -9736,7 +9776,7 @@ async function afSimpanPejabatLanding(id) {
       body: JSON.stringify({
         nama: afNilaiLanding('afLandingPejabatNama-' + id),
         jabatan: afNilaiLanding('afLandingPejabatJabatan-' + id) }) });
-    toast('Pejabat tersimpan.');
+    toastTersimpan('Pejabat tersimpan.');
     afMuatLanding();
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -9764,7 +9804,7 @@ async function afUnggahFotoLanding(jenis, id, input) {
       { method: 'POST', body: fd });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || 'Gagal mengunggah foto.');
-    toast('Foto tersimpan dan tampil di halaman publik.');
+    toastTersimpan('Foto tersimpan dan tampil di halaman publik.');
     afMuatLanding();
   } catch (e) { toast(e.message, 'err'); }
   if (input) input.value = '';
@@ -9821,7 +9861,7 @@ async function afSimpanObjekLanding() {
           .map(x => ({ nama: x[0] || '', keterangan: x[1] || '',
             tautan: x[2] || '', aktif: 1 })),
       }) });
-    toast('Pengumuman, keberhasilan, sektor, dan mitra tersimpan untuk halaman publik.');
+    toastTersimpan('Pengumuman, keberhasilan, sektor, dan mitra tersimpan untuk halaman publik.');
     afMuatLanding();
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -9848,7 +9888,7 @@ async function afSimpanPengaturanLanding() {
         },
         statistik_tampil: !!(document.getElementById('afLandingStatistik') || {}).checked,
       }) });
-    toast('Hubungi Kami, sambutan, dan saklar statistik tersimpan untuk halaman publik.');
+    toastTersimpan('Hubungi Kami, sambutan, dan saklar statistik tersimpan untuk halaman publik.');
     afMuatLanding();
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -9962,7 +10002,7 @@ async function afSimpanAi() {
   }
   try {
     await api('/api/admin-ai/pengaturan', { method: 'PUT', body: JSON.stringify(badan) });
-    toast('Pengaturan AI tersimpan.');
+    toastTersimpan('Pengaturan AI tersimpan.');
     afMuatAi();
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -10082,7 +10122,7 @@ async function afSimpanEmail() {
   if (key) body.api_key = key;
   try {
     await api('/api/admin-email/pengaturan', { method: 'PUT', body: JSON.stringify(body) });
-    toast('Pengaturan email tersimpan.');
+    toastTersimpan('Pengaturan email tersimpan.');
     show('admin-fonnte');
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -10158,7 +10198,7 @@ async function afSimpanPenyediaWa() {
       gateway_kunci: ($('#afGatewayKunci') || {}).value || undefined,
       cadangan_gateway: !!($('#afCadanganGateway') || {}).checked,
     }) });
-    toast('Penyedia WhatsApp disimpan: ' + (d.penyedia_wa === 'gateway' ? 'Gateway Sendiri' : 'Fonnte') + '.');
+    toastTersimpan('Penyedia WhatsApp disimpan: ' + (d.penyedia_wa === 'gateway' ? 'Gateway Sendiri' : 'Fonnte') + '.');
     show('admin-fonnte');
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -10183,7 +10223,7 @@ async function afSimpanToken() {
   try {
     await api('/api/admin-fonnte/token', { method: 'PUT', body: JSON.stringify({ token }) });
     if (inp) inp.value = '';
-    toast('Token tersimpan — pengingat WhatsApp aktif.');
+    toastTersimpan('Token tersimpan — pengingat WhatsApp aktif.');
     show('admin-fonnte');
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -10393,11 +10433,11 @@ async function simpanUserForm(id) {
       if (!nip) { toast('NIP wajib diisi untuk user baru (login memakai NIP).', 'err'); return; }
       if (pass.length < 6) { toast('Password awal minimal 6 karakter.', 'err'); return; }
       await api('/api/users', { method: 'POST', body: JSON.stringify({ username, nip, nama, password: pass, peran, seksi, jabatan_fungsional: jabatan, pangkat_golongan, jabatan: jabatanTxt, bagian, no_telp, email_google, jenis_kelamin }) });
-      toast('User dibuat. Minta user ganti password saat login pertama.');
+      toastTersimpan('User dibuat. Minta user ganti password saat login pertama.');
     } else {
       const aktif = $('#uAktif').value === '1' ? 1 : 0;
       await api('/api/users/' + id, { method: 'PUT', body: JSON.stringify({ nama, nip, peran, seksi, aktif, jabatan_fungsional: jabatan, pangkat_golongan, jabatan: jabatanTxt, bagian, no_telp, email_google, jenis_kelamin }) });
-      toast('User diperbarui.');
+      toastTersimpan('User diperbarui.');
     }
     closeModal(); show('users');
   } catch (e) { toast(e.message, 'err'); }
@@ -10439,7 +10479,7 @@ async function submitResetPw(id) {
   const pw = $('#mResetPw').value, pw2 = $('#mResetPw2').value;
   if (pw.length < 6) { toast('Password baru minimal 6 karakter.', 'err'); return; }
   if (pw !== pw2) { toast('Password baru dan ulangannya tidak sama.', 'err'); return; }
-  try { await api('/api/users/' + id + '/reset-password', { method: 'POST', body: JSON.stringify({ password: pw }) }); closeModal(); toast('Password berhasil direset.'); }
+  try { await api('/api/users/' + id + '/reset-password', { method: 'POST', body: JSON.stringify({ password: pw }) }); closeModal(); toastTersimpan('Password berhasil direset.'); }
   catch (e) { toast(e.message, 'err'); }
 }
 
@@ -10472,7 +10512,7 @@ async function simpanPeranTambahan(id) {
     .map(el => { const [peran, seksi] = el.dataset.peranTambahan.split('|'); return { peran, seksi }; });
   try {
     await api('/api/users/' + id + '/peran-tambahan', { method: 'PUT', body: JSON.stringify({ peran_tambahan: daftar }) });
-    toast('Peran tambahan diperbarui.');
+    toastTersimpan('Peran tambahan diperbarui.');
     closeModal(); show('users');
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -10675,7 +10715,7 @@ async function submitAturFungsi(userId) {
       if (el.checked && !dipegang.has(kode)) await api('/api/users/' + userId + '/fungsi', { method: 'POST', body: JSON.stringify({ fungsi_id: id }) });
       if (!el.checked && dipegang.has(kode)) await api('/api/users/' + userId + '/fungsi/' + id, { method: 'DELETE' });
     }
-    closeModal(); toast('Fungsi diperbarui.'); show('users');
+    closeModal(); toastTersimpan('Fungsi diperbarui.'); show('users');
   } catch (e) { toast(e.message, 'err'); }
 }
 
@@ -10887,7 +10927,7 @@ async function submitAnev(litmasId) {
   if (hasil === 'PERLU_PERBAIKAN' && !catatan) { toast('Catatan wajib diisi bila hasil Perlu Perbaikan Litmas — tulis apa yang harus diperbaiki PK.', 'err'); return; }
   try {
     const d = await api('/api/litmas/' + litmasId + '/anev', { method: 'POST', body: JSON.stringify({ hasil, catatan }) });
-    closeModal(); toast('Anev tersimpan: ' + (d.status || hasil) + (hasil === 'PERLU_PERBAIKAN' ? ' — Litmas kembali ke PK sebagai tugas perbaikan, revisi ke pemeriksa yang sama.' : ' — Litmas masuk antrean Sidang TPP.'));
+    closeModal(); toastTersimpan('Anev tersimpan: ' + (d.status || hasil) + (hasil === 'PERLU_PERBAIKAN' ? ' — Litmas kembali ke PK sebagai tugas perbaikan, revisi ke pemeriksa yang sama.' : ' — Litmas masuk antrean Sidang TPP.'));
     refreshAnevBadge();
     if (CUR_VIEW === 'anev') show('anev');
     else if (CUR_VIEW === 'litmas') loadLitmasList();
@@ -11243,7 +11283,7 @@ async function submitPendampinganHasil(id) {
   const tgl = document.getElementById('pendTglHasil').value || null;
   try {
     const d = await api('/api/pendampingan/' + id, { method: 'PUT', body: JSON.stringify({ hasil: hasil || null, tgl_pendampingan: tgl }) });
-    closeModal(); toast('Pelaksanaan pendampingan tercatat — status ' + d.status + '.');
+    closeModal(); toastTersimpan('Pelaksanaan pendampingan tercatat — status ' + d.status + '.');
     if (CUR_VIEW === 'pendampingan') loadPendampinganList();
     else if (CUR_VIEW === 'profil' && CUR_KLIEN) await profil(CUR_KLIEN.id);
   } catch (e) { toast(e.message, 'err'); }
@@ -11379,7 +11419,7 @@ async function submitSidang() {
   if (!body.tanggal || !body.waktu || !body.tempat) { toast('Tanggal, waktu, dan tempat/ruang sidang wajib diisi.', 'err'); return; }
   try {
     const d = await api('/api/sidang', { method: 'POST', body: JSON.stringify(body) });
-    closeModal(); toast('Jadwal Sidang TPP dibuat — pendaftaran terbuka.');
+    closeModal(); toastTersimpan('Jadwal Sidang TPP dibuat — pendaftaran terbuka.');
     show('sidang', d.id);
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -11526,7 +11566,7 @@ function gantiKehadiranPk() {
   if (dT) dT.style.display = hadir ? 'none' : '';
 }
 async function saveBeritaAcara(id) {
-  try { await api('/api/sidang/' + id, { method: 'PUT', body: JSON.stringify({ berita_acara: $('#sdBA').value }) }); toast('Berita acara tersimpan.'); }
+  try { await api('/api/sidang/' + id, { method: 'PUT', body: JSON.stringify({ berita_acara: $('#sdBA').value }) }); toastTersimpan('Berita acara tersimpan.'); }
   catch (e) { toast(e.message, 'err'); }
 }
 async function saveTanggapanPk(id) {
@@ -11544,7 +11584,7 @@ async function saveTanggapanPk(id) {
   try {
     await api('/api/sidang/' + id + '/tanggapan-pk',
       { method: 'PUT', body: JSON.stringify(body) });
-    toast('Absensi & tanggapan tersimpan.');
+    toastTersimpan('Absensi & tanggapan tersimpan.');
     if (CUR_VIEW === 'sidang' && SIDANG_DETAIL_ID) await renderSidangDetail($('#appView'), id);
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -11597,7 +11637,7 @@ async function submitAjukanKlien(sidangId) {
     tingkat_risiko: $('#ajkRisiko').value || null };
   try {
     await api('/api/sidang/' + sidangId + '/klien', { method: 'POST', body: JSON.stringify(body) });
-    closeModal(); toast('Peserta terdaftar pada jadwal Sidang TPP ini.');
+    closeModal(); toastTersimpan('Peserta terdaftar pada jadwal Sidang TPP ini.');
     if (CUR_VIEW !== 'sidang') return;
     await renderSidangDetail($('#appView'), sidangId);
   } catch (e) { toast(e.message, 'err'); }
@@ -11624,7 +11664,7 @@ async function submitKeputusan(sidangId, skId) {
   }
   try {
     await api('/api/sidang-klien/' + skId, { method: 'PUT', body: JSON.stringify(body) });
-    closeModal(); toast('Keputusan sidang tercatat.');
+    closeModal(); toastTersimpan('Keputusan sidang tercatat.');
     if (CUR_VIEW !== 'sidang') return;
     await renderSidangDetail($('#appView'), sidangId);
   } catch (e) { toast(e.message, 'err'); }
@@ -11709,7 +11749,7 @@ async function submitAsesmen(instrumen) {
   if (!kid) { toast('Pilih klien dulu (Cari → pilih dari daftar).', 'err'); return; }
   const body = { klien_id: Number(kid), tanggal: $('#mAsTgl').value, tingkat_kemandirian: $('#mAsTingkat').value, keterampilan: $('#mAsKet').value.trim(), minat: $('#mAsMinat').value.trim(), catatan: $('#mAsCatatan').value.trim() };
   if (!body.tanggal) { toast('Tanggal asesmen wajib diisi.', 'err'); return; }
-  try { await api('/api/asesmen-kerja', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('Asesmen kerja tersimpan.'); BIMKER.klienId = String(kid); loadBimkerAsesmen(); }
+  try { await api('/api/asesmen-kerja', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toastTersimpan('Asesmen kerja tersimpan.'); BIMKER.klienId = String(kid); loadBimkerAsesmen(); }
   catch (e) { toast(e.message, 'err'); }
 }
 async function loadBimkerProgram() {
@@ -11750,7 +11790,7 @@ async function submitProgramKerja() {
   if (!kid) { toast('Pilih klien dulu (Cari → pilih dari daftar).', 'err'); return; }
   const body = { klien_id: Number(kid), nama_program: $('#mPrNama').value.trim(), mitra_id: $('#mPrMitra').value || null, jenis: $('#mPrJenis').value.trim(), penyelenggara: $('#mPrPenyelenggara').value.trim(), tgl_mulai: $('#mPrMulai').value || null, tgl_selesai: $('#mPrSelesai').value || null };
   if (!body.nama_program) { toast('Nama program wajib diisi.', 'err'); return; }
-  try { await api('/api/program-kerja', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('Program kerja ditambahkan.'); loadBimkerProgram(); }
+  try { await api('/api/program-kerja', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toastTersimpan('Program kerja ditambahkan.'); loadBimkerProgram(); }
   catch (e) { toast(e.message, 'err'); }
 }
 function openProgramKerjaEditModal(id) {
@@ -11768,7 +11808,7 @@ function openProgramKerjaEditModal(id) {
 }
 async function submitProgramKerjaEdit(id) {
   const body = { status: $('#mPrEditStatus').value, tgl_mulai: $('#mPrEditMulai').value || null, tgl_selesai: $('#mPrEditSelesai').value || null, penyelenggara: $('#mPrEditPenyelenggara').value.trim() };
-  try { await api('/api/program-kerja/' + id, { method: 'PUT', body: JSON.stringify(body) }); closeModal(); toast('Program kerja diperbarui.'); loadBimkerProgram(); }
+  try { await api('/api/program-kerja/' + id, { method: 'PUT', body: JSON.stringify(body) }); closeModal(); toastTersimpan('Program kerja diperbarui.'); loadBimkerProgram(); }
   catch (e) { toast(e.message, 'err'); }
 }
 async function loadBimkerPenempatan() {
@@ -11807,7 +11847,7 @@ async function submitPenempatan() {
   if (!kid) { toast('Pilih klien dulu (Cari → pilih dari daftar).', 'err'); return; }
   const body = { klien_id: Number(kid), mitra_id: $('#mPnMitra').value || null, posisi: $('#mPnPosisi').value.trim(), jenis: $('#mPnJenis').value, tgl_mulai: $('#mPnMulai').value || null, catatan: $('#mPnCatatan').value.trim() };
   if (!body.posisi) { toast('Posisi / jenis usaha wajib diisi.', 'err'); return; }
-  try { await api('/api/penempatan', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('Penempatan ditambahkan.'); loadBimkerPenempatan(); }
+  try { await api('/api/penempatan', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toastTersimpan('Penempatan ditambahkan.'); loadBimkerPenempatan(); }
   catch (e) { toast(e.message, 'err'); }
 }
 function openPenempatanEditModal(id) {
@@ -11824,7 +11864,7 @@ function openPenempatanEditModal(id) {
 }
 async function submitPenempatanEdit(id) {
   const body = { status: $('#mPnEditStatus').value, tgl_selesai: $('#mPnEditSelesai').value || null, catatan: $('#mPnEditCatatan').value.trim() };
-  try { await api('/api/penempatan/' + id, { method: 'PUT', body: JSON.stringify(body) }); closeModal(); toast('Penempatan diperbarui.'); loadBimkerPenempatan(); }
+  try { await api('/api/penempatan/' + id, { method: 'PUT', body: JSON.stringify(body) }); closeModal(); toastTersimpan('Penempatan diperbarui.'); loadBimkerPenempatan(); }
   catch (e) { toast(e.message, 'err'); }
 }
 async function openMonitoringModal(penId) {
@@ -11847,7 +11887,7 @@ async function submitMonitoring(penId) {
   if (!body.tanggal || !body.catatan) { toast('Tanggal dan catatan monitoring wajib diisi.', 'err'); return; }
   try {
     await api('/api/penempatan/' + penId + '/monitoring', { method: 'POST', body: JSON.stringify(body) });
-    toast('Monitoring tersimpan.');
+    toastTersimpan('Monitoring tersimpan.');
     closeModal(); openMonitoringModal(penId);
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -11963,7 +12003,7 @@ async function submitCatatan(jadwalId, klienId) {
     tempat_bimbingan: $('#mCatTempat').value.trim(),
     alamat_kegiatan: $('#mCatAlamat').value.trim() };
   if (!body.tanggal || !body.catatan) { toast('Tanggal dan catatan wajib diisi.', 'err'); return; }
-  try { await api('/api/catatan-bimbingan', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('Catatan bimbingan tersimpan.'); loadPembimbinganList(); }
+  try { await api('/api/catatan-bimbingan', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toastTersimpan('Catatan bimbingan tersimpan.'); loadPembimbinganList(); }
   catch (e) { toast(e.message, 'err'); }
 }
 async function loadEvaluasiList() {
@@ -12007,7 +12047,7 @@ async function submitEvaluasi() {
   const indikator = {};
   document.querySelectorAll('.evInd').forEach(s => { if (s.value) indikator[s.dataset.ind] = s.value; });
   if (Object.keys(indikator).length) body.indikator = indikator;
-  try { await api('/api/evaluasi', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('Evaluasi tersimpan.'); loadEvaluasiList(); }
+  try { await api('/api/evaluasi', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toastTersimpan('Evaluasi tersimpan.'); loadEvaluasiList(); }
   catch (e) { toast(e.message, 'err'); }
 }
 
@@ -12086,7 +12126,7 @@ function openPelanggaranEditModal(id) {
 }
 async function submitPelanggaranEdit(id) {
   const body = { tingkat: $('#mPelEditTingkat').value, tindak_lanjut: $('#mPelEditTindak').value.trim(), keterangan: $('#mPelEditKet').value.trim() };
-  try { await api('/api/pelanggaran/' + id, { method: 'PUT', body: JSON.stringify(body) }); closeModal(); toast('Pelanggaran diperbarui.'); loadPelanggaranList(); }
+  try { await api('/api/pelanggaran/' + id, { method: 'PUT', body: JSON.stringify(body) }); closeModal(); toastTersimpan('Pelanggaran diperbarui.'); loadPelanggaranList(); }
   catch (e) { toast(e.message, 'err'); }
 }
 async function loadUsulanList() {
@@ -12178,7 +12218,7 @@ function openUsulanStatusModal(id) {
 }
 async function submitUsulanStatus(id) {
   const body = { status: $('#mUsStatus').value, catatan_keputusan: $('#mUsCatatan').value.trim() };
-  try { await api('/api/usulan-pencabutan/' + id, { method: 'PUT', body: JSON.stringify(body) }); closeModal(); toast('Status usulan diperbarui.'); loadUsulanList(); }
+  try { await api('/api/usulan-pencabutan/' + id, { method: 'PUT', body: JSON.stringify(body) }); closeModal(); toastTersimpan('Status usulan diperbarui.'); loadUsulanList(); }
   catch (e) { toast(e.message, 'err'); }
 }
 
@@ -13261,6 +13301,7 @@ async function regWizSimpanPenerimaan() {
     no_surat_masuk: REGW.noSuratMasuk || null, tgl_surat_masuk: REGW.tglSuratMasuk || null,
     ...dhBody,
   }) });
+  toastTersimpan('Penerimaan registrasi tersimpan.');
 }
 /* --- Langkah 1: Data Klien (baru / sudah ada, v1.48) --- */
 function regWizModeKlienHTML() {
@@ -13389,7 +13430,7 @@ async function regWizSimpanUbahKlien(lanjut) {
     REGW.klien = await api(regWizDetailKlienURL(REGW.klienId));
     REGW.penjamin = REGW.klien.penjamin || REGW.penjamin;
     REGW.layanan = REGW.klien.kedudukan || REGW.layanan;
-    toast('Data klien diperbarui — nomor registrasi tetap ' + (noRegTampil(REGW.klien) || noRegTampil(d) || '-') + '.');
+    toastTersimpan('Data klien diperbarui — nomor registrasi tetap ' + (noRegTampil(REGW.klien) || noRegTampil(d) || '-') + '.');
     if (REGW._kembaliKeAssign) { regWizKembaliKeAssign(); return; } // v3.98
     if (lanjut) REGW.step = 1;
     refreshRegWizard();
@@ -13477,7 +13518,7 @@ async function regWizNext1() {
     try { REGW.klien = await api('/api/klien/' + d.id); } catch (e) { REGW.klien = { id: d.id, nama: b.nama, kategori: b.kategori }; }
     await regWizPastikanRegistrasi();
     await regWizLoadPenjamin();
-    toast('Klien tersimpan dan terdaftar' + (noRegTampil(d) ? ' — Nomor Registrasi ' + noRegTampil(d) : '') + '.');
+    toastTersimpan('Klien tersimpan dan terdaftar' + (noRegTampil(d) ? ' — Nomor Registrasi ' + noRegTampil(d) : '') + '.');
     REGW.step = 1; refreshRegWizard();
   } catch (e) {
     const dup = e.data && e.data.duplikat_klien;
@@ -13597,7 +13638,7 @@ async function regWizPakaiPenjamin(pid) {
     REGW.penjaminDipilihId = pid;
     REGW.penjaminSkipped = false; REGW.penjaminSkippedAlasan = '';
     REGW.penjamin = (REGW.penjamin || []).map(p => ({ ...p, status: Number(p.id) === Number(pid) ? 'Aktif' : 'Tidak Aktif' }));
-    toast('Penjamin existing dipilih — tercatat saat Assign Layanan + Penunjukan PK selesai.');
+    toastInfo('Penjamin existing dipilih — tercatat saat Assign Layanan + Penunjukan PK selesai.');
     refreshRegWizard();
     return;
   }
@@ -13752,7 +13793,7 @@ function regWizStep3UbahHTML() {
 async function regWizSimpanUbahPenyerahan() {
   try {
     await regWizSimpanPenerimaan(); // jalur existing PUT registrasi
-    toast('Penyerahan berkas diperbarui.');
+    toastTersimpan('Penyerahan berkas diperbarui.');
     refreshRegWizard();
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -14218,7 +14259,7 @@ async function regWizAssignLayanan(selesaikan) {
   if (program === 'KERJA_SOSIAL' && (!body.total_jam_kerja_sosial || body.total_jam_kerja_sosial < 8 || body.total_jam_kerja_sosial > 240)) { toast('Pidana Kerja Sosial: total jam 8–240 jam (KUHP Pasal 85).', 'err'); return; }
   const lampiranItems = REGW.lampiranUsulan || [];
   const utamaItem = lampiranItems.find(x => x.peran === 'UTAMA');
-  if (!utamaItem) { toast('Assign Layanan tidak bisa disimpan sampai lampiran lengkap: pilih satu berkas sebagai Surat Usulan utama (' + (LAMPIRAN_ASSIGN_V386[kelompokLampiranAssign(jenis)] || 'dokumen usulan') + ') — lampiran pendukung tidak menggantikan surat usulan.', 'err'); return; }
+  if (!utamaItem) { toastGagalSimpan('Assign Layanan tidak bisa disimpan sampai lampiran lengkap: pilih satu berkas sebagai Surat Usulan utama (' + (LAMPIRAN_ASSIGN_V386[kelompokLampiranAssign(jenis)] || 'dokumen usulan') + ') — lampiran pendukung tidak menggantikan surat usulan.', 'err'); return; }
   if (utamaItem.id && utamaItem.kelompok
     && utamaItem.kelompok !== kelompokLampiranAssign(jenis)) {
     toast('Surat usulan "' + (utamaItem.file ? utamaItem.file.name : 'utama') + '" tidak cocok kelompok layanan ini — ganti surat usulannya atau kembalikan jenis layanannya. Berkas tidak dibuang.', 'err'); return;
@@ -14229,7 +14270,7 @@ async function regWizAssignLayanan(selesaikan) {
   const detUtama = utamaItem.baca && utamaItem.baca.deteksi;
   if (detUtama && detUtama.kelompok && detUtama.yakin !== 'rendah'
     && detUtama.kelompok !== kelompokLampiranAssign(jenis)) {
-    toast('Lampiran sudah terunggah, tapi surat utamanya terbaca ' + (LAMPIRAN_ASSIGN_V386[detUtama.kelompok] || detUtama.kelompok)
+    toastTersimpan('Lampiran sudah terunggah, tapi surat utamanya terbaca ' + (LAMPIRAN_ASSIGN_V386[detUtama.kelompok] || detUtama.kelompok)
       + ', sedangkan jenis layanan yang dipilih butuh ' + (LAMPIRAN_ASSIGN_V386[kelompokLampiranAssign(jenis)] || 'dokumen usulan')
       + '. Koreksi jenis layanannya atau ganti surat usulannya — berkas tidak dibuang.', 'err'); return;
   }
@@ -14301,7 +14342,7 @@ async function regWizAssignLayanan(selesaikan) {
           penunjukan: { pk_id: Number(pkId) },
         }) });
         REGW.regId = hasil.registrasi_id;
-        toast('Assign Layanan + Penunjukan PK tercatat. Registrasi selesai.');
+        toastTersimpan('Assign Layanan + Penunjukan PK tercatat. Registrasi selesai.');
         REGW = null;
         show('registrasi');
         return;
@@ -14312,7 +14353,7 @@ async function regWizAssignLayanan(selesaikan) {
       REGW.layananTerakhir = { jenis_layanan: jenis, program, tahap, kedudukan_id: d.kedudukan_id || null, litmas_id: d.litmas_id || null, jadwal_id: d.jadwal_id || null, deadline };
       await regWizLoadKedudukan();
       if (selesaikan) { await regWizFinish(); return; }
-      toast('Penerimaan tersimpan dan layanan berhasil di-assign.');
+      toastTersimpan('Penerimaan tersimpan dan layanan berhasil di-assign.');
       refreshRegWizard();
     } catch (e) { toast(e.message, 'err'); }
   };
@@ -14446,7 +14487,7 @@ async function regWizFinish() {
     // v1.54 — Penunjukan PK + Registrasi Selesai satu transaksi
     // idempoten di server.
     await api('/api/registrasi/' + REGW.regId + '/selesaikan-wizard', { method: 'POST', body: JSON.stringify({ penunjukan: body }) });
-    toast('Penunjukan PK tercatat. Registrasi selesai.');
+    toastTersimpan('Penunjukan PK tercatat. Registrasi selesai.');
     REGW = null;
     show('registrasi');
   } catch (e) { toast(e.message, 'err'); }
@@ -15067,7 +15108,7 @@ async function simpanCatatanPk(id) {
   try {
     await api('/api/tugas/' + id, { method: 'PUT',
       body: JSON.stringify({ catatan_pk: catatan }) });
-    toast('Catatan khusus tersimpan di Tugas Saya.');
+    toastTersimpan('Catatan khusus tersimpan di Tugas Saya.');
     closeModal();
     await renderTugasSaya($('#appView'));
   } catch (e) { toast(e.message, 'err'); }
@@ -15358,7 +15399,7 @@ async function submitHasilPenggalian(tugasId) {
     const d = await api('/api/tugas/' + tugasId + '/hasil-penggalian', { method: 'PUT', body: JSON.stringify(body) });
     const t = TGS_ROWS.find(x => x.id === tugasId);
     if (t) t.hasil_penggalian = d.hasil_penggalian;
-    toast('Hasil/Penggalian tersimpan. Boleh dilengkapi lagi kapan pun — langkah berikutnya tidak terhalang.');
+    toastTersimpan('Hasil/Penggalian tersimpan. Boleh dilengkapi lagi kapan pun — langkah berikutnya tidak terhalang.');
   } catch (e) { toast(e.message, 'err'); }
 }
 // v2.70 — tiga foto pelaksanaan berkoordinat (Fayhsa 22 Des 2026):
@@ -15453,7 +15494,7 @@ async function submitKoordinatFotoV270(tugasId, litmasId, dokumenId, slot) {
       method: 'PUT',
       body: JSON.stringify({ koordinat_lat: lat, koordinat_lng: lng }),
     });
-    toast('Koordinat tersimpan ✓');
+    toastTersimpan('Koordinat tersimpan ✓');
     openLangkahTugasModal(tugasId);
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -15617,7 +15658,7 @@ async function updateFinalisasiTugas(tugasId, body) {
       suksesRingBurstV396({ judul: 'Litmas Selesai',
         pesan: 'Pengiriman Srikandi selesai' + (t.klien_nama ? ' — ' + t.klien_nama : '') + '. Kerja bagus!',
         detail: t.litmas_no_permintaan ? 'Litmas ' + t.litmas_no_permintaan : '' });
-    } else toast('Pengiriman Srikandi diperbarui.');
+    } else toastTersimpan('Pengiriman Srikandi diperbarui.');
   } catch (e) { toast(e.message, 'err'); }
 }
 function kirimSrikandiTugas(tugasId) {
@@ -15859,7 +15900,7 @@ async function submitUbahPenjamin(kid, pid) {
   if (!body.nama) { toast('Nama penjamin wajib diisi.', 'err'); return; }
   try {
     await api('/api/klien/' + kid + '/penjamin/' + pid, { method: 'PUT', body: JSON.stringify(body) });
-    closeModal(); toast('Penjamin diperbarui.');
+    closeModal(); toastTersimpan('Penjamin diperbarui.');
     if (CUR_VIEW === 'registrasi-wizard' && REGW && Number(REGW.klienId) === Number(kid)) {
       await regWizLoadPenjamin();
       if (REGW._kembaliKeAssign) { regWizKembaliKeAssign(); return; } // v3.98
@@ -15875,7 +15916,7 @@ async function submitPenjamin(kid) {
   if (!body.nama) { toast('Nama penjamin wajib diisi.', 'err'); return; }
   try {
     await api('/api/klien/' + kid + '/penjamin', { method: 'POST', body: JSON.stringify(body) });
-    closeModal(); toast('Penjamin ditambahkan.');
+    closeModal(); toastTersimpan('Penjamin ditambahkan.');
     if (CUR_VIEW !== 'profil') return; // v1.20.3
     await profil(kid);
   } catch (e) { toast(e.message, 'err'); }
@@ -15884,7 +15925,7 @@ async function togglePenjaminStatus(kid, pid, curStatus) {
   const next = curStatus === 'Aktif' ? 'Tidak Aktif' : 'Aktif';
   try {
     await api('/api/klien/' + kid + '/penjamin/' + pid, { method: 'PUT', body: JSON.stringify({ status: next }) });
-    toast('Status penjamin diubah menjadi ' + next + '.');
+    toastTersimpan('Status penjamin diubah menjadi ' + next + '.');
     if (CUR_VIEW !== 'profil') return; // v1.20.3
     await profil(kid);
   } catch (e) { toast(e.message, 'err'); }
@@ -17713,7 +17754,7 @@ async function simpanPerbaikan(id) {
   const data = perbKumpulkanForm(r.jenis);
   try {
     await api('/api/perbaikan/' + id, { method: 'PUT', body: JSON.stringify({ data }) });
-    toast('Perubahan disimpan.');
+    toastTersimpan('Perubahan disimpan.');
     closeModal(); loadPerbaikanList(); loadPerbaikanRingkasan(); refreshPerbaikanBadge();
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -17923,7 +17964,7 @@ async function renderIzinDetail(v, id) {
 async function simpanIzinDokumen(izinId) {
   const boxes = document.querySelectorAll('#izinDokList input[type=checkbox]');
   const checklist = [...boxes].map(b => ({ dokumen: b.dataset.dok, ada: b.checked ? 1 : 0 }));
-  try { await api('/api/izin/' + izinId, { method: 'PUT', body: JSON.stringify({ dokumen_checklist: checklist }) }); toast('Checklist dokumen tersimpan.'); }
+  try { await api('/api/izin/' + izinId, { method: 'PUT', body: JSON.stringify({ dokumen_checklist: checklist }) }); toastTersimpan('Checklist dokumen tersimpan.'); }
   catch (e) { toast(e.message, 'err'); }
 }
 function openIzinLangkahModal(izinId, tahap) {
@@ -17952,7 +17993,7 @@ function batalkanIzin(izinId) {
 }
 async function simpanPengawasanIzin(izinId) {
   const body = { tiket_berangkat: $('#izTiketBr').value.trim(), tiket_pulang: $('#izTiketPl').value.trim(), laporan_pelaksanaan: $('#izLapPel').value.trim() };
-  try { await api('/api/izin/' + izinId + '/pengawasan', { method: 'POST', body: JSON.stringify(body) }); toast('Pengawasan pelaksanaan izin tersimpan.'); }
+  try { await api('/api/izin/' + izinId + '/pengawasan', { method: 'POST', body: JSON.stringify(body) }); toastTersimpan('Pengawasan pelaksanaan izin tersimpan.'); }
   catch (e) { toast(e.message, 'err'); }
 }
 async function cetakSuratPermohonanIzin(izinId) {
@@ -18053,7 +18094,7 @@ async function submitPengawasan() {
   };
   try {
     await api('/api/pengawasan', { method: 'POST', body: JSON.stringify(body) });
-    closeModal(); toast('Pengawasan dibuat.'); loadPengawasanList();
+    closeModal(); toastTersimpan('Pengawasan dibuat.'); loadPengawasanList();
   } catch (e) { toast(e.message, 'err'); }
 }
 async function loadPengawasanList() {
@@ -18096,7 +18137,7 @@ async function selesaikanLangkahPengawasan(id, langkah) {
 async function simpanDokPengawasan(id) {
   const body = {};
   for (const [f] of DOK_PENGAWASAN) { const el = document.getElementById('pngDok_' + f); if (el) body[f] = el.value.trim(); }
-  try { await api('/api/pengawasan/' + id, { method: 'PUT', body: JSON.stringify(body) }); toast('Dokumen output pengawasan tersimpan.'); }
+  try { await api('/api/pengawasan/' + id, { method: 'PUT', body: JSON.stringify(body) }); toastTersimpan('Dokumen output pengawasan tersimpan.'); }
   catch (e) { toast(e.message, 'err'); }
 }
 async function cetakLaporanPengawasan(id) {
@@ -18247,7 +18288,7 @@ async function submitLengkapiTransisi(transisiId) {
   const ting = $('#mTrLTingkat').value; if (ting) { body.tingkat = ting; body.catatan_klasifikasi = $('#mTrLCatatan').value.trim(); }
   const sid = $('#mTrLSidang').value; if (sid) body.sidang_tpp_id = Number(sid);
   if (!Object.keys(body).length) { toast('Isi minimal klasifikasi risiko atau sidang TPP.', 'err'); return; }
-  try { const d = await api('/api/transisi-tahap/' + transisiId, { method: 'PUT', body: JSON.stringify(body) }); closeModal(); toast('Transisi diperbarui — status: ' + d.status); loadTahapKlien(); }
+  try { const d = await api('/api/transisi-tahap/' + transisiId, { method: 'PUT', body: JSON.stringify(body) }); closeModal(); toastTersimpan('Transisi diperbarui — status: ' + d.status); loadTahapKlien(); }
   catch (e) { toast(e.message, 'err'); }
 }
 function openKlasifikasiModal(kid) {
@@ -18265,7 +18306,7 @@ function openKlasifikasiModal(kid) {
 }
 async function submitKlasifikasi(kid) {
   const body = { tahap: $('#mKlTahap').value, tingkat: $('#mKlTingkat').value, tgl_klasifikasi: $('#mKlTgl').value || null, catatan: $('#mKlCatatan').value.trim() };
-  try { await api('/api/klien/' + kid + '/klasifikasi', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('Klasifikasi risiko tercatat.'); loadTahapKlien(); }
+  try { await api('/api/klien/' + kid + '/klasifikasi', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toastTersimpan('Klasifikasi risiko tercatat.'); loadTahapKlien(); }
   catch (e) { toast(e.message, 'err'); }
 }
 function openMatriksModal(kid) {
@@ -18295,7 +18336,7 @@ function openMatriksKeputusanModal(matriksId) {
 }
 async function submitMatriksKeputusan(matriksId) {
   const body = { sidang_tpp_id: Number($('#mMxSidang').value), keputusan_tpp: $('#mMxKeputusan').value.trim(), status: $('#mMxStatus').value };
-  try { await api('/api/program-pengakhiran/' + matriksId, { method: 'PUT', body: JSON.stringify(body) }); closeModal(); toast('Keputusan program pengakhiran tersimpan.'); loadTahapKlien(); }
+  try { await api('/api/program-pengakhiran/' + matriksId, { method: 'PUT', body: JSON.stringify(body) }); closeModal(); toastTersimpan('Keputusan program pengakhiran tersimpan.'); loadTahapKlien(); }
   catch (e) { toast(e.message, 'err'); }
 }
 
@@ -18377,7 +18418,7 @@ function openAnggotaModal(kelId) {
 }
 async function submitAnggota(kelId) {
   const body = { unsur: $('#mAngUnsur').value.trim(), nama_anggota: $('#mAngNama').value.trim(), peran: $('#mAngPeran').value.trim(), kontak: $('#mAngKontak').value.trim() };
-  try { await api('/api/kelompok-layanan/' + kelId + '/anggota', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('Anggota ditambahkan.'); show('kelompok', kelId); }
+  try { await api('/api/kelompok-layanan/' + kelId + '/anggota', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toastTersimpan('Anggota ditambahkan.'); show('kelompok', kelId); }
   catch (e) { toast(e.message, 'err'); }
 }
 function openRapatModal(kelId) {
@@ -18391,7 +18432,7 @@ function openRapatModal(kelId) {
 }
 async function submitRapat(kelId) {
   const body = { tanggal: $('#mRapTgl').value, agenda: $('#mRapAgenda').value.trim(), hasil: $('#mRapHasil').value.trim() };
-  try { await api('/api/kelompok-layanan/' + kelId + '/rapat', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('Rapat tercatat.'); show('kelompok', kelId); }
+  try { await api('/api/kelompok-layanan/' + kelId + '/rapat', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toastTersimpan('Rapat tercatat.'); show('kelompok', kelId); }
   catch (e) { toast(e.message, 'err'); }
 }
 function openInfoKlienModal(kelId) {
@@ -18408,7 +18449,7 @@ async function submitInfoKlien(kelId) {
   const kid = pickedKlien('infoKlien');
   if (!kid) { toast('Pilih klien dulu (Cari → pilih dari daftar).', 'err'); return; }
   const body = { klien_id: Number(kid), tingkat_info: $('#mInfoTingkat').value, tgl_lapor: $('#mInfoTgl').value || null, keterangan: $('#mInfoKet').value.trim() };
-  try { await api('/api/kelompok-layanan/' + kelId + '/info-klien', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toast('Info keberadaan klien tercatat.'); show('kelompok', kelId); }
+  try { await api('/api/kelompok-layanan/' + kelId + '/info-klien', { method: 'POST', body: JSON.stringify(body) }); closeModal(); toastTersimpan('Info keberadaan klien tercatat.'); show('kelompok', kelId); }
   catch (e) { toast(e.message, 'err'); }
 }
 
@@ -18643,7 +18684,7 @@ async function openTimDetailModal(id) {
 async function simpanTimHasil(id) {
   const body = { hasil_investigasi: $('#mTimHasil').value.trim() };
   const sid = $('#mTimSidang').value; if (sid) body.sidang_tpp_id = Number(sid);
-  try { await api('/api/tim-pengawasan/' + id, { method: 'PUT', body: JSON.stringify(body) }); toast('Hasil investigasi tersimpan.'); closeModal(); loadTimPengawasanList(); }
+  try { await api('/api/tim-pengawasan/' + id, { method: 'PUT', body: JSON.stringify(body) }); toastTersimpan('Hasil investigasi tersimpan.'); closeModal(); loadTimPengawasanList(); }
   catch (e) { toast(e.message, 'err'); }
 }
 async function majuTimStatus(id, status) {
@@ -18655,7 +18696,7 @@ async function majuTimStatus(id, status) {
 }
 async function submitTimRekomendasi(id) {
   const body = { rekomendasi_jaksa: $('#mTimRek').value, rincian_rekomendasi: $('#mTimRincian').value.trim() };
-  try { await api('/api/tim-pengawasan/' + id + '/rekomendasi', { method: 'POST', body: JSON.stringify(body) }); toast('Rekomendasi ke Jaksa tercatat.'); closeModal(); loadTimPengawasanList(); }
+  try { await api('/api/tim-pengawasan/' + id + '/rekomendasi', { method: 'POST', body: JSON.stringify(body) }); toastTersimpan('Rekomendasi ke Jaksa tercatat.'); closeModal(); loadTimPengawasanList(); }
   catch (e) { toast(e.message, 'err'); }
 }
 async function loadAfterCareList() {
@@ -18745,7 +18786,7 @@ async function submitOrientasi(kid, orientasiId) {
   };
   try {
     if (orientasiId) await api('/api/orientasi/' + orientasiId, { method: 'PUT', body: JSON.stringify(body) });
-    else { const d = await api('/api/klien/' + kid + '/orientasi', { method: 'POST', body: JSON.stringify(body) }); toast('Orientasi tercatat — kartu pembimbingan ' + d.no_kartu_pembimbingan + '.'); }
+    else { const d = await api('/api/klien/' + kid + '/orientasi', { method: 'POST', body: JSON.stringify(body) }); toastTersimpan('Orientasi tercatat — kartu pembimbingan ' + d.no_kartu_pembimbingan + '.'); }
     closeModal(); if (CUR_VIEW !== 'profil') return; await profil(kid);
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -20245,7 +20286,7 @@ async function hapusTtdKlienAsesmenV273() {
     ASESMEN_FORM.ttdPending = null;
     ASESMEN_FORM.ttdJawabanBerubah = false;
     asesmenTtdSegarkanV273();
-    toast('Tanda tangan klien yang belum tersimpan dihapus.');
+    toastInfo('Tanda tangan klien yang belum tersimpan dihapus.');
     return;
   }
   if (!ASESMEN_FORM.id || !ASESMEN_FORM.adaTtd) return;
@@ -20325,7 +20366,7 @@ async function submitAsesmen() {
     const row = document.getElementById('asesmenDokumenRow');
     if (row) row.innerHTML = tombolDokumenAsesmenTerpisahV274(d.asesmen.id);
     asesmenSegarkanAksiInstrumenV427();
-    toast('Asesmen tersimpan.' + (ttdIkutSimpan && d.asesmen.ada_ttd_klien
+    toastTersimpan('Asesmen tersimpan.' + (ttdIkutSimpan && d.asesmen.ada_ttd_klien
       ? ' Tanda tangan klien ikut tersimpan ✓.' : '') + (d.asesmen.risiko_detail
       ? ' Risiko klien terintegrasi: ' + d.asesmen.risiko_detail + '.' : ' Belum lengkap, risiko klien belum berubah.'));
     if (CUR_VIEW === 'profil' && CUR_TAB === 'asesmen') loadAsesmenSection(ASESMEN_FORM.kid);
@@ -20381,7 +20422,7 @@ async function submitAsesmenManualV278() {
     asesmenManualFotoRender();
     const row = document.getElementById('asesmenDokumenRow');
     if (row) row.innerHTML = tombolDokumenAsesmenManualV278(d.asesmen.id);
-    toast('Asesmen manual tersimpan.' + (ttdIkutSimpan && d.asesmen.ada_ttd_klien
+    toastTersimpan('Asesmen manual tersimpan.' + (ttdIkutSimpan && d.asesmen.ada_ttd_klien
       ? ' Tanda tangan klien ikut tersimpan ✓.' : '')
       + (d.asesmen.risiko_detail ? ' Hasil: ' + d.asesmen.risiko_detail + '.' : ' Belum lengkap.'));
     if (CUR_VIEW === 'asesmen-manual') show('asesmen-manual');
@@ -20575,7 +20616,7 @@ async function simpanTtdKlienAsesmen() {
     ASESMEN_FORM.ttdJawabanBerubah = false;
     tutupTtdKlienAsesmen();
     asesmenTtdSegarkanV273();
-    toast('Tanda tangan klien sudah diambil ✓ — tersimpan bersamaan saat Simpan Asesmen ditekan.');
+    toastTersimpan('Tanda tangan klien sudah diambil ✓ — tersimpan bersamaan saat Simpan Asesmen ditekan.');
     return;
   }
   try {
@@ -20591,7 +20632,7 @@ async function simpanTtdKlienAsesmen() {
     tutupTtdKlienAsesmen();
     if (!ASESMEN_FORM.manual) asesmenSegarkanAksiInstrumenV427();
     asesmenTtdSegarkanV273();
-    toast('Tanda tangan klien tersimpan dan tertempel di dokumen asesmen.');
+    toastTersimpan('Tanda tangan klien tersimpan dan tertempel di dokumen asesmen.');
     if (CUR_VIEW === 'profil' && CUR_TAB === 'asesmen') loadAsesmenSection(ASESMEN_FORM.kid);
     if (ASESMEN_FORM.manual && CUR_VIEW === 'asesmen-manual') show('asesmen-manual');
   } catch (e) { toast(e.message, 'err'); }

@@ -5241,3 +5241,51 @@ html[data-tema="gelap"] .bukti-chip-v409.terbit{color:var(--gold-2)}
   .asesmen-tabs-v425 .tab-adaptif button:not(.active) .tab-label{max-width:none;opacity:1}
   .asesmen-tabs-v425 .tab-ikon{display:none}
 }
+
+/* v4.30 — notifikasi toast Monalisa (kata Fayhsa 29 Des
+   2026 12:05 WIB): simpan berhasil jelas "Tersimpan" di
+   pojok kanan bawah, gagal merah beralasan, semua jenis
+   sukses/gagal/peringatan/info warna teks kontras jelas
+   terang+gelap. Sukses hijau-navy-emas, gagal merah,
+   peringatan emas gelap, info navy. Toast tidak menutup
+   tombol: root + badan toast pointer-events none (hanya
+   tombol tutup yang bisa diklik), di HP saat modal terbuka
+   toast naik di atas kaki modal, hilang otomatis. */
+#toastRoot{right:20px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:1100;align-items:flex-end}
+.toast-v430{pointer-events:none;width:min(380px,calc(100vw - 32px));box-sizing:border-box;align-items:flex-start;gap:11px;padding:13px 14px;border:1px solid rgba(255,255,255,.28);border-left:5px solid var(--gold);color:#fff}
+.toast-v430.ok{background:linear-gradient(135deg,#123f35,#0f2f4f);border-left-color:#22c55e;color:#ffffff}
+.toast-v430.err{background:linear-gradient(135deg,#991b1b,#7f1d1d);border-left-color:#fca5a5;color:#ffffff}
+.toast-v430.warn{background:linear-gradient(135deg,#92400e,#78350f);border-left-color:#fbbf24;color:#ffffff}
+.toast-v430.info{background:linear-gradient(135deg,#16365e,#0f2347);border-left-color:#e7c65a;color:#ffffff}
+.toast-v430 .t-ico{flex:0 0 auto;width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:900;line-height:1;background:#e7c65a;color:#0f2347}
+.toast-v430.ok .t-ico{background:#22c55e;color:#ffffff}
+.toast-v430.err .t-ico{background:#ffffff;color:#991b1b}
+.toast-v430.warn .t-ico{background:#fbbf24;color:#451a03}
+.toast-v430.info .t-ico{background:#e7c65a;color:#0f2347;font-family:Georgia,serif;font-style:italic}
+.toast-isi-v430{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.toast-judul-v430{color:#ffffff;font-size:15px;font-weight:800;line-height:1.25}
+.toast-pesan-v430{color:#f8fafc;font-size:14px;font-weight:600;line-height:1.45;overflow-wrap:anywhere}
+.toast-v430.ok .toast-pesan-v430{color:#ecfdf5}
+.toast-v430.err .toast-pesan-v430{color:#fff1f2}
+.toast-v430.warn .toast-pesan-v430{color:#fffbeb}
+.toast-v430.info .toast-pesan-v430{color:#eff6ff}
+.toast-tutup-v430{pointer-events:auto;flex:0 0 auto;width:28px;height:28px;margin:-3px -3px 0 0;border:0;border-radius:50%;background:rgba(255,255,255,.16);color:#ffffff;font:inherit;font-size:18px;font-weight:800;line-height:1;cursor:pointer}
+.toast-tutup-v430:hover,.toast-tutup-v430:focus-visible{background:rgba(255,255,255,.30);outline:2px solid #ffffff;outline-offset:1px}
+html[data-tema="gelap"] .toast-v430{border-color:rgba(255,255,255,.38);box-shadow:0 18px 44px rgba(0,0,0,.52)}
+html[data-tema="gelap"] .toast-v430.ok{background:linear-gradient(135deg,#14532d,#12365e);color:#ffffff}
+html[data-tema="gelap"] .toast-v430.err{background:linear-gradient(135deg,#991b1b,#641414);color:#ffffff}
+html[data-tema="gelap"] .toast-v430.warn{background:linear-gradient(135deg,#92400e,#5b2c08);color:#ffffff}
+html[data-tema="gelap"] .toast-v430.info{background:linear-gradient(135deg,#1d4a7a,#102a4d);color:#ffffff}
+html[data-tema="gelap"] .toast-judul-v430{color:#ffffff}
+html[data-tema="gelap"] .toast-pesan-v430{color:#ffffff}
+@media(max-width:640px){
+  #toastRoot{right:12px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:calc(100vw - 24px)}
+  body.modal-terbuka-v430 #toastRoot{bottom:calc(86px + env(safe-area-inset-bottom))}
+  .toast-v430{width:min(340px,calc(100vw - 24px));padding:12px}
+}
+@media(prefers-reduced-motion:reduce){.toast-v430{animation:none;transition:none}}
+/* Toast sukses wajib lapor v3.96 ikut kanan bawah v4.30. */
+.sukses-toast-v396{left:auto;right:20px;bottom:calc(20px + env(safe-area-inset-bottom));transform:none;background:linear-gradient(135deg,#123f35,#0f2f4f);color:#ffffff;border:1px solid rgba(255,255,255,.28);border-left:5px solid #22c55e;animation:slideInRight .3s both}
+.sukses-toast-v396 .icon-btn{color:#ffffff}
+html[data-tema="gelap"] .sukses-toast-v396{background:linear-gradient(135deg,#14532d,#12365e);color:#ffffff}
+@media(max-width:640px){.sukses-toast-v396{right:12px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:calc(100vw - 24px)}}
