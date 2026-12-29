@@ -13427,3 +13427,7 @@ docs/paket/v4.14-dua-surat-srikandi.md. Lokal belum push.
 ## v4.42 — Kartu Registrasi + Data Anak bawah (29 Des 2026)
 
 Screenshot Fayhsa 20:13 WIB kartu tahap semua 0 (antrean cakupan hanya baris terminal) + Data Anak Belum Lengkap (200) tanpa paginasi/pencarian di atas. Diagnosis: kartu hanya registrasi aktif per tahap cakupan, VERIFIKASI lama belum masuk Diterima, angka awal placeholder 0. Perbaikan hitungan/keterangan, panel anak pindah paling bawah sesudah daftar registrasi, tabel + pencarian + paginasi server. Test v4.42 14/14. Lokal belum push.
+
+## v4.43 — Panel Data Anak tanpa paragraf penjelasan (29 Des 2026)
+
+Fayhsa 20:22 WIB: teks penjelasan "Data Belum Lengkap — dilengkapi Bagian Registrasi dari pemohon (kepolisian). Fokus registrasi 2027 ke depan; ... anev Layak + pendaftaran Sidang TPP registrasi 2027+ menunggu lengkap." dihilangkan saja. Paragraf itu dihapus dari panel Data Anak Belum Lengkap; tidak ada teks sama persis di tempat lain (label/badge/notice Ubah Data + wizard tetap, bukan teks yang sama). Panel tinggal judul + pencarian/paginasi/tabel v4.42 paling bawah sesudah daftar registrasi. Aturan di baliknya (kelengkapan, penanggung jawab Bagian Registrasi, fokus 2027, gerbang anev Layak + Sidang TPP) tidak diubah. Test tools/test-v443.mjs. Lokal belum push.
