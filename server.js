@@ -113,6 +113,7 @@ const dataAnakV395 = require('./lib/data-anak-belum-lengkap-v395');
 // fakta tanggalnya diambil server dari aktivitas
 // sebenarnya di bawah (petaCheckpointV402).
 const alurEpisode464 = require('./lib/alur-episode-v464');
+const paginasiRingkasV465 = require('./lib/paginasi-ringkas-v465'); // v4.65
 const checkpointV402 = alurEpisode464.checkpoint;
 // v4.38 — isian Sidang TPP + laporan bulanan Operator TPP.
 const sidangTppV438 = require('./lib/sidang-tpp-v438');
@@ -15520,8 +15521,10 @@ app.get('/api/klien', requireAuth, (req, res) => {
     (CASE WHEN CAST(k.residivis AS INTEGER)=1 THEN 1 ELSE 0 END) AS residivis_data,
     (CASE WHEN ${residivisGandaSQL()} THEN 1 ELSE 0 END) AS residivis_ganda
     FROM klien k LEFT JOIN users u ON u.id=k.pk_id LEFT JOIN tindak_pidana tp ON tp.id=k.tindak_pidana_id LEFT JOIN ref_tindak_pidana rtp ON rtp.id=k.ref_tindak_pidana_id WHERE ${where} ORDER BY k.id DESC`;
-  if (req.query.page == null && req.query.limit == null) return res.json(tambahKeaktifan(db.prepare(sql).all(...params)));
-  const { page, limit, offset } = pageParams(req);
+  const ringkas465 = paginasiRingkasV465.apakahRingkas(req.query);
+  if (!ringkas465 && req.query.page == null && req.query.limit == null) return res.json(tambahKeaktifan(db.prepare(sql).all(...params)));
+  const { page, limit, offset } = ringkas465
+    ? paginasiRingkasV465.parsePaginasi(req.query, 50) : pageParams(req);
   const total = db.prepare(`SELECT COUNT(*) c FROM klien k WHERE ${where}`).get(...params).c;
   const rows = db.prepare(sql + ' LIMIT ? OFFSET ?').all(...params, limit, offset);
   // v1.22 (09:16) — strip ringkasan di atas tabel: Dewasa vs Anak dari
@@ -15530,7 +15533,7 @@ app.get('/api/klien', requireAuth, (req, res) => {
   for (const r of db.prepare(`SELECT k.kategori AS kategori, COUNT(*) c FROM klien k WHERE ${where} GROUP BY k.kategori`).all(...params)) {
     if (r.kategori === 'Dewasa' || r.kategori === 'Anak') perKategori[r.kategori] = r.c;
   }
-  res.json({ rows: tambahKeaktifan(rows), total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)), perKategori });
+  res.json({ rows: ringkas465 ? paginasiRingkasV465.ringkasRows('klien', tambahKeaktifan(rows)) : tambahKeaktifan(rows), total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)), perKategori });
 });
 // v1.54 — SATU fungsi internal lahirnya klien. Dipakai wizard
 // Registrasi (ber-registrasiId: ikatan atomik + idempoten per
@@ -18120,8 +18123,10 @@ app.get('/api/litmas', requireAuth, (req, res) => {
     FROM litmas l JOIN klien k ON k.id=l.klien_id LEFT JOIN users u ON u.id=l.pk_id
     WHERE ${where} ORDER BY l.id DESC`;
   const denganAnev = (rows) => rows.map(r => ({ ...r, anev_status: anevStatusUntukLitmas(r, r.anev_terakhir), anev_dianggap_lulus: anevDianggapLulus(r) ? 1 : 0, tahun_noreg_litmas: tahunNoregLitmas(r), dianggap_selesai: litmasDianggapSelesai(r) ? 1 : 0, status_tampilan: statusLitmasTurunanV177(r), progres_litmas_label: labelProgresLitmasTampilV196(r) }));
-  if (req.query.page == null && req.query.limit == null) return res.json(denganAnev(db.prepare(sql).all(...params)));
-  const { page, limit, offset } = pageParams(req);
+  const ringkas465 = paginasiRingkasV465.apakahRingkas(req.query);
+  if (!ringkas465 && req.query.page == null && req.query.limit == null) return res.json(denganAnev(db.prepare(sql).all(...params)));
+  const { page, limit, offset } = ringkas465
+    ? paginasiRingkasV465.parsePaginasi(req.query, 20) : pageParams(req);
   const total = db.prepare(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE ${where}`).get(...params).c;
   const rows = db.prepare(sql + ' LIMIT ? OFFSET ?').all(...params, limit, offset);
   // v1.22 (09:16) — strip ringkasan di atas tabel: Dewasa vs Anak dari
@@ -18130,7 +18135,7 @@ app.get('/api/litmas', requireAuth, (req, res) => {
   for (const r of db.prepare(`SELECT k.kategori AS kategori, COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE ${where} GROUP BY k.kategori`).all(...params)) {
     if (r.kategori === 'Dewasa' || r.kategori === 'Anak') perKategori[r.kategori] = r.c;
   }
-  res.json({ rows: denganAnev(rows), total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)), perKategori });
+  res.json({ rows: ringkas465 ? paginasiRingkasV465.ringkasRows('litmas', denganAnev(rows)) : denganAnev(rows), total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)), perKategori });
 });
 // v1.20.5 tambahan — daftar tahun Litmas untuk filter tampilan (scope sama
 // seperti /api/litmas; v1.44 tahun = tahun noreg + fallback tanggal).
@@ -31483,19 +31488,9 @@ function faktaMonaV319(user, lingkup, opsiFakta) {
         r.jadwal_layanan.ringkas]) } : null;
     return { fakta: jawaban, jawaban, tabel, pengantar: pengantar || jawaban, penutup };
   }
-  const jawaban = 'Halo, Bapak/Ibu. Saya Mona, asisten di MONALISA. '
-    + 'Saya bisa membantu memeriksa Litmas yang mendekati tenggat, '
-    + 'daftar klien berjalan, Litmas berjalan, klien anak dan dewasa, '
-    + 'klien wajib lapor hari ini, besok, dan minggu ini, ringkasan beban '
-    + (user.peran === 'PK' ? 'caseload Bapak/Ibu' : 'di wilayah Bapak/Ibu')
-    + ', pengakhiran bimbingan terdekat, hari libur dan cuti bersama '
-    + 'terdekat, dan penjamin aktif klien tertentu. Saya juga bisa menjelaskan '
-    + 'cara registrasi klien, membuat Litmas, mengambil nomor sprint, '
-    + 'asesmen RRI, alur anev dan Sidang TPP, wajib lapor, menu Admin API, '
-    + 'dan mengirim kritik saran. Silakan pilih pertanyaan '
-    + 'cepat di bawah ini atau ketik pertanyaan Bapak/Ibu. Untuk '
-    + 'penilaian Litmas dan keputusan PB/CB/CMB, tetap petugas dan '
-    + 'pejabat berwenang yang menilai dan memutuskan ya, Bapak/Ibu.';
+  // v4.66 — bantuan/sapaan ringkas (Fayhsa 29 Des 2026
+  // 23:53 WIB): jangan daftar kemampuan panjang.
+  const jawaban = chatbotMonaV319.jawabanBantuanMonaV466(user);
   return { fakta: jawaban, jawaban };
 }
 function kandidatNamaMonaV319(user, pesan) {
@@ -33601,14 +33596,22 @@ function pkPunyaTugasLitmasV241(user, litmasId) {
 // tugas pembimbingan klien tidak pakai sprint ini. Hanya
 // tugas berjalan caseload sendiri (Litmas/Pendampingan/
 // Pengawasan/Limpah/Anak), data form terisi dari tugas.
-function tugasSprintPkV378(user) {
+function tugasSprintPkV378(user, hanyaTugasIds) {
   if (!user || user.peran !== 'PK') return [];
   try {
+    // v4.65 — daftar ringkas/detail hanya tugas halaman ini,
+    // bukan memindai 1.000 tugas PK tiap permintaan.
+    const saring465 = Array.isArray(hanyaTugasIds)
+      ? (hanyaTugasIds.length
+        ? ` AND t.id IN (${hanyaTugasIds.map(() => '?').join(',')})`
+        : ' AND 1=0') : '';
     const tugas = db.prepare(`SELECT t.* FROM tugas_pk t
       JOIN klien k ON k.id=t.klien_id
       WHERE t.pk_id IN (?, ?||'.0') AND k.arsip_pada IS NULL
-        AND t.status IN ('BARU','DIPROSES')
-      ORDER BY t.id DESC LIMIT 1000`).all(sid(user.id), sid(user.id));
+        AND t.status IN ('BARU','DIPROSES')${saring465}
+      ORDER BY t.id DESC LIMIT 1000`)
+      .all(sid(user.id), sid(user.id),
+        ...(Array.isArray(hanyaTugasIds) ? hanyaTugasIds : []));
     const hasil = [];
     for (const t of tugas) {
       const tampilan = tampilanTugasV183(t);
@@ -34694,18 +34697,56 @@ app.get('/api/tugas', requireAuth, (req, res) => {
       where += ' AND t.pk_id = ?'; params.push(req.query.pk_id);
     }
   }
+  // v4.65 — mode ringkas: lingkup Tugas Saya disaring di SQL
+  // SEBELUM paginasi + perkayaan baris (dulu semua tugas
+  // diperkaya dulu baru disaring). Cermin kelompokTugasV404;
+  // Pembimbingan hanya tampil bila wajib lapor jatuh tempo.
+  const ringkas465 = paginasiRingkasV465.apakahRingkas(req.query);
+  let hitungStatus465 = null;
+  if (ringkas465 && req.query.lingkup === 'tugas-saya') {
+    const prog465 = `(SELECT UPPER(COALESCE(kh465.program,'')) FROM kedudukan_hukum kh465 WHERE kh465.id=t.kedudukan_id)`;
+    const jenisKed465 = `(SELECT COALESCE(kh465.jenis,'') FROM kedudukan_hukum kh465 WHERE kh465.id=t.kedudukan_id)`;
+    const pembimbingan465 = `(t.litmas_id IS NULL
+      AND COALESCE(${prog465},'') <> 'LATIHAN_KERJA'
+      AND COALESCE(${jenisKed465},'') NOT LIKE '%Latihan Kerja%'
+      AND (COALESCE(${prog465},'') IN ('PB','CB','CMB','ASIMILASI','ASS')
+        OR COALESCE(${jenisKed465},'') LIKE 'Pembimbingan%'
+        OR t.jenis_tugas LIKE 'Pembimbingan%'
+        OR t.jenis_tugas LIKE 'Mulai Pembimbingan%'))`;
+    const klienPemb465 = db.prepare(`SELECT DISTINCT t.klien_id FROM tugas_pk t
+      JOIN klien k ON k.id=t.klien_id WHERE ${where} AND ${pembimbingan465}`)
+      .all(...params).map(r => r.klien_id)
+      .filter(id => wajibLaporJatuhTempoV404(id));
+    where += klienPemb465.length
+      ? ` AND (NOT ${pembimbingan465} OR t.klien_id IN (${klienPemb465.map(() => '?').join(',')}))`
+      : ` AND NOT ${pembimbingan465}`;
+    if (klienPemb465.length) params.push(...klienPemb465);
+  }
+  if (ringkas465) {
+    hitungStatus465 = { BARU: 0, DIPROSES: 0, SELESAI: 0 };
+    for (const r of db.prepare(`SELECT t.status AS status, COUNT(*) c
+      FROM tugas_pk t JOIN klien k ON k.id=t.klien_id
+      WHERE ${where} GROUP BY t.status`).all(...params)) {
+      if (hitungStatus465[r.status] !== undefined) hitungStatus465[r.status] = r.c;
+    }
+  }
   if (req.query.status) { where += ' AND t.status = ?'; params.push(req.query.status); }
   if (req.query.klien_id) { where += ' AND t.klien_id = ?'; params.push(req.query.klien_id); }
+  if (req.query.q) { where += ' AND (k.nama LIKE ? OR t.jenis_tugas LIKE ?)'; params.push(`%${req.query.q}%`, `%${req.query.q}%`); }
   const sql = `SELECT t.*, k.nama AS klien_nama, k.no_registrasi AS klien_no_registrasi, k.no_register_lama AS klien_no_register_lama, u.nama AS pk_nama
     FROM tugas_pk t JOIN klien k ON k.id=t.klien_id LEFT JOIN users u ON u.id=t.pk_id
     WHERE ${where} ORDER BY CASE t.status WHEN 'BARU' THEN 0 WHEN 'DIPROSES' THEN 1 ELSE 2 END, t.id DESC`;
   const total = db.prepare(`SELECT COUNT(*) c FROM tugas_pk t JOIN klien k ON k.id=t.klien_id WHERE ${where}`).get(...params).c;
-  let rows;
-  if (req.query.page == null && req.query.limit == null) rows = db.prepare(sql).all(...params);
+  let rows; let pag465 = null;
+  if (ringkas465) {
+    pag465 = paginasiRingkasV465.parsePaginasi(req.query, 20);
+    rows = db.prepare(sql + ' LIMIT ? OFFSET ?').all(...params, pag465.limit, pag465.offset);
+  } else if (req.query.page == null && req.query.limit == null) rows = db.prepare(sql).all(...params);
   else { const { limit, offset } = pageParams(req); rows = db.prepare(sql + ' LIMIT ? OFFSET ?').all(...params, limit, offset); }
   // v1.30 — status pengingat terakhir + sprint per tugas (aditif).
   const fonnteAktif189 = waAktif() ? 1 : 0; // v1.89 — sekali, bukan query token per baris
-  const sprintRencanaMapV378 = new Map(tugasSprintPkV378(req.user)
+  const sprintRencanaMapV378 = new Map(tugasSprintPkV378(req.user,
+    ringkas465 ? rows.map(r => r.id) : undefined)
     .map(x => [Number(x.tugas_id), x]));
   const petaCpTugasV402 = petaCheckpointV402(); // v4.02
   rows = rows.map(t => {
@@ -34751,6 +34792,12 @@ app.get('/api/tugas', requireAuth, (req, res) => {
         || (req.user.peran === 'PK' && Number(t.pk_id) === Number(req.user.id))))
         ? hasilPenggalianViewV192(litRow166) : null };
   });
+  if (ringkas465) {
+    return res.json({ rows: paginasiRingkasV465.ringkasRows('tugas', rows),
+      total, page: pag465.page, limit: pag465.limit,
+      totalPages: Math.max(1, Math.ceil(total / pag465.limit)),
+      hitung_status: hitungStatus465 });
+  }
   if (req.query.lingkup === 'tugas-saya') {
     rows = rows.filter(t => t.kelompok_tugas !== 'PEMBIMBINGAN'
       || t.wajib_lapor_jatuh_tempo);
@@ -34966,7 +35013,29 @@ app.get('/api/tugas/:id', requireAuth, (req, res) => {
   // v1.83 — label progres Litmas turunan yang sama dengan daftar.
   const tampilanTugas = tampilanTugasV183(t);
   const jadwalLayanan = jadwalLayananTugasV397(t);
+  // v4.65 — detail tugas dimuat saat dibuka: field rincian
+  // yang tidak lagi ikut daftar ringkas ada di sini.
+  const litDetail465 = tampilanTugas.litmas;
   res.json({ ...t, deadline: deadlineTugasResmiV397(t, jadwalLayanan),
+    pelaksanaan: litDetail465 ? statusPelaksanaanLitmas(litDetail465) : null,
+    sprint: sprintView(litDetail465),
+    sprint_rencana: (tugasSprintPkV378(req.user, [t.id])
+      .find(x => Number(x.tugas_id) === Number(t.id)) || null),
+    sifat_tugas: sifatTugasDari(t),
+    kelompok_tugas: kelompokTugasV404(t),
+    wajib_lapor_jatuh_tempo: kelompokTugasV404(t) === 'PEMBIMBINGAN'
+      ? wajibLaporJatuhTempoV404(t.klien_id) : null,
+    pengingat_terakhir: pengingatTerakhirUntukTugas(t.id),
+    fonnte_aktif: waAktif() ? 1 : 0,
+    litmas_no_permintaan: litDetail465 ? litDetail465.no_permintaan : null,
+    litmas_no_registrasi: litDetail465 ? (litDetail465.no_registrasi_litmas || null) : null,
+    litmas_no_tampil: litDetail465 ? nomorLitmasTampil(litDetail465) : null,
+    litmas_status: litDetail465 ? statusLitmasTurunanV177(litDetail465) : null,
+    ...checkpointEpisodeV402(petaCheckpointV402(),
+      { klien_id: t.klien_id, registrasi_id: t.registrasi_id,
+        kedudukan_id: t.kedudukan_id,
+        litmas_id: litDetail465 ? litDetail465.id : t.litmas_id,
+        alur_id: t.alur_id, layanan: litDetail465 ? 'LITMAS' : null }),
     jadwal_layanan: jadwalLayanan,
     status: tampilanTugas.status_turunan, status_tersimpan: t.status,
     status_turunan: tampilanTugas.status_turunan,
@@ -35354,11 +35423,13 @@ app.get('/api/alur', requireAuth, requireMatrix('alur', 'lihat', 'KEPALA', 'KASI
     if (denganEvents) v.events = alurEvents(r.id);
     return v;
   });
-  if (req.query.page == null && req.query.limit == null) return res.json(perkaya(db.prepare(sql).all(...params)));
-  const { page, limit, offset } = pageParams(req);
+  const ringkas465 = paginasiRingkasV465.apakahRingkas(req.query);
+  if (!ringkas465 && req.query.page == null && req.query.limit == null) return res.json(perkaya(db.prepare(sql).all(...params)));
+  const { page, limit, offset } = ringkas465
+    ? paginasiRingkasV465.parsePaginasi(req.query, 20) : pageParams(req);
   const total = db.prepare(`${cte189}SELECT COUNT(*) c FROM ${dariAlur189} LEFT JOIN klien k ON k.id=a.klien_id WHERE ${where}`).get(...params).c;
   const rows = db.prepare(sql + ' LIMIT ? OFFSET ?').all(...params, limit, offset);
-  res.json({ rows: perkaya(rows), total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) });
+  res.json({ rows: ringkas465 ? paginasiRingkasV465.ringkasRows('alur', perkaya(rows)) : perkaya(rows), total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) });
 });
 app.get('/api/alur/:id', requireAuth, requireMatrix('alur', 'lihat', 'KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU'), (req, res) => {
   const a = alurUntukUser(req.user, req.params.id);
