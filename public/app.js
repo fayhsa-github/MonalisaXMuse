@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.47';
+const APP_VERSION = 'v4.48';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -1411,8 +1411,8 @@ function donutSVG(parts, total, centerLabel) {
   return `<div class="chart-wrap"><svg class="donut" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Grafik donut">
     <circle cx="64" cy="64" r="54" fill="none" stroke="#EDF1F6" style="stroke:var(--line-2)" stroke-width="13" />
     ${total ? segs : ''}
-    <text x="64" y="60" text-anchor="middle" font-size="22" font-weight="300" fill="#16305c" style="fill:var(--ink);font-variant-numeric:tabular-nums">${total}</text>
-    <text x="64" y="80" text-anchor="middle" font-size="11" fill="#64748B" style="fill:var(--muted);font-variant-numeric:tabular-nums">${esc(String(centerLabel).toUpperCase())}</text></svg>
+    <text x="64" y="60" text-anchor="middle" font-size="20" font-weight="300" fill="#16305c" style="fill:var(--ink);font-variant-numeric:tabular-nums">${total}</text>
+    <text x="64" y="80" text-anchor="middle" font-size="12" fill="#64748B" style="fill:var(--muted);font-variant-numeric:tabular-nums">${esc(String(centerLabel).toUpperCase())}</text></svg>
     <ul class="legend">${parts.map((p, i) => `<li><span class="sw${p.label === 'Berakhir' ? ' sw-berakhir' : ''}" style="background:${KEAKTIFAN_WARNA[p.label] || colors[i % colors.length]}"></span>${esc(p.label)}<b>${p.value}</b></li>`).join('')}</ul></div>`;
 }
 
@@ -4991,16 +4991,16 @@ async function renderDashboard(v) {
 
   ${d.litmasRincian ? `<div class="card anim-in-2"><div class="card-head"><div><h3>Rincian Litmas Klien Berjalan</h3><p class="muted" style="margin:0">Tanpa arsip Berakhir — klik untuk melihat daftarnya. Rekap historis lengkap di Laporan.</p></div></div>
     <div class="grid-2">
-      <div class="clickable" role="button" tabindex="0" onclick="bukaLitmasTerdaftar('1')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();bukaLitmasTerdaftar('1')}" style="background:var(--canvas-soft);border-radius:12px;padding:12px 14px"><span class="badge info">Klien terdaftar pembimbingan</span> <b style="font-size:20px">${d.litmasRincian.terdaftar.baris}</b> <span class="muted small">baris / ${d.litmasRincian.terdaftar.klien} klien</span><div class="small" style="margin-top:6px">Masuk: <b>${d.litmasRincian.terdaftar.masuk}</b> • Selesai: <b>${d.litmasRincian.terdaftar.selesai}</b></div></div>
-      <div class="clickable" role="button" tabindex="0" onclick="bukaLitmasTerdaftar('0')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();bukaLitmasTerdaftar('0')}" style="background:var(--canvas-soft);border-radius:12px;padding:12px 14px"><span class="badge violet">Litmas-only</span> <b style="font-size:20px">${d.litmasRincian.litmas_only.baris}</b> <span class="muted small">baris / ${d.litmasRincian.litmas_only.klien} klien</span><div class="small" style="margin-top:6px">Masuk: <b>${d.litmasRincian.litmas_only.masuk}</b> • Selesai: <b>${d.litmasRincian.litmas_only.selesai}</b></div></div>
+      <div class="clickable" role="button" tabindex="0" onclick="bukaLitmasTerdaftar('1')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();bukaLitmasTerdaftar('1')}" style="background:var(--canvas-soft);border-radius:12px;padding:12px 14px"><span class="badge info">Klien terdaftar pembimbingan</span> <b style="font-size:var(--fs-20)">${d.litmasRincian.terdaftar.baris}</b> <span class="muted small">baris / ${d.litmasRincian.terdaftar.klien} klien</span><div class="small" style="margin-top:6px">Masuk: <b>${d.litmasRincian.terdaftar.masuk}</b> • Selesai: <b>${d.litmasRincian.terdaftar.selesai}</b></div></div>
+      <div class="clickable" role="button" tabindex="0" onclick="bukaLitmasTerdaftar('0')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();bukaLitmasTerdaftar('0')}" style="background:var(--canvas-soft);border-radius:12px;padding:12px 14px"><span class="badge violet">Litmas-only</span> <b style="font-size:var(--fs-20)">${d.litmasRincian.litmas_only.baris}</b> <span class="muted small">baris / ${d.litmasRincian.litmas_only.klien} klien</span><div class="small" style="margin-top:6px">Masuk: <b>${d.litmasRincian.litmas_only.masuk}</b> • Selesai: <b>${d.litmasRincian.litmas_only.selesai}</b></div></div>
     </div></div>` : ''}
 
   ${(d.wajlapTanpaTglMulai && d.wajlapTanpaTglMulai.jumlah > 0) ? `<div class="card anim-in-2"><div class="card-head"><div><h3>Lengkapi tanggal mulai pembimbingan</h3><p class="muted" style="margin:0"><b>${d.wajlapTanpaTglMulai.jumlah} klien Aktif Bimbingan</b> belum punya tanggal mulai — periode pembimbingannya belum lengkap (jadwal Wajib Lapor mengikuti wajib lapor terakhir / tanggal register bila ada).</p></div><button class="primary sm" onclick="bukaKlienTanpaTglMulai()">Lihat klien →</button></div></div>` : ''}
 
   ${d.perKategori ? `<div class="card anim-in-2"><div class="card-head"><div><h3>Dewasa vs Anak — Klien Berjalan</h3><p class="muted" style="margin:0">Angka besar tanpa arsip Berakhir; arsip ditampilkan kecil terpisah.</p></div></div>
     <div class="grid-2">
-      <div style="background:var(--canvas-soft);border-radius:12px;padding:12px 14px"><span class="badge info">Dewasa</span> <b style="font-size:20px">${d.perKategori.Dewasa.berjalan != null ? d.perKategori.Dewasa.berjalan : d.perKategori.Dewasa.total - d.perKategori.Dewasa.berakhir}</b> <span class="muted small">klien berjalan</span><div class="small" style="margin-top:6px">Aktif Bimbingan: <b>${d.perKategori.Dewasa.aktif}</b> • Belum Aktif Bimbingan: <b>${d.perKategori.Dewasa.belum_aktif || 0}</b> • Litmas Saja: <b>${d.perKategori.Dewasa.litmas_saja || 0}</b></div><div class="small muted">Arsip Berakhir: ${d.perKategori.Dewasa.berakhir} • Total termasuk arsip: ${d.perKategori.Dewasa.total}</div></div>
-      <div style="background:var(--canvas-soft);border-radius:12px;padding:12px 14px"><span class="badge violet">Anak</span> <b style="font-size:20px">${d.perKategori.Anak.berjalan != null ? d.perKategori.Anak.berjalan : d.perKategori.Anak.total - d.perKategori.Anak.berakhir}</b> <span class="muted small">klien berjalan</span><div class="small" style="margin-top:6px">Aktif Bimbingan: <b>${d.perKategori.Anak.aktif}</b> • Belum Aktif Bimbingan: <b>${d.perKategori.Anak.belum_aktif || 0}</b> • Litmas Saja: <b>${d.perKategori.Anak.litmas_saja || 0}</b></div><div class="small muted">Arsip Berakhir: ${d.perKategori.Anak.berakhir} • Total termasuk arsip: ${d.perKategori.Anak.total}</div></div>
+      <div style="background:var(--canvas-soft);border-radius:12px;padding:12px 14px"><span class="badge info">Dewasa</span> <b style="font-size:var(--fs-20)">${d.perKategori.Dewasa.berjalan != null ? d.perKategori.Dewasa.berjalan : d.perKategori.Dewasa.total - d.perKategori.Dewasa.berakhir}</b> <span class="muted small">klien berjalan</span><div class="small" style="margin-top:6px">Aktif Bimbingan: <b>${d.perKategori.Dewasa.aktif}</b> • Belum Aktif Bimbingan: <b>${d.perKategori.Dewasa.belum_aktif || 0}</b> • Litmas Saja: <b>${d.perKategori.Dewasa.litmas_saja || 0}</b></div><div class="small muted">Arsip Berakhir: ${d.perKategori.Dewasa.berakhir} • Total termasuk arsip: ${d.perKategori.Dewasa.total}</div></div>
+      <div style="background:var(--canvas-soft);border-radius:12px;padding:12px 14px"><span class="badge violet">Anak</span> <b style="font-size:var(--fs-20)">${d.perKategori.Anak.berjalan != null ? d.perKategori.Anak.berjalan : d.perKategori.Anak.total - d.perKategori.Anak.berakhir}</b> <span class="muted small">klien berjalan</span><div class="small" style="margin-top:6px">Aktif Bimbingan: <b>${d.perKategori.Anak.aktif}</b> • Belum Aktif Bimbingan: <b>${d.perKategori.Anak.belum_aktif || 0}</b> • Litmas Saja: <b>${d.perKategori.Anak.litmas_saja || 0}</b></div><div class="small muted">Arsip Berakhir: ${d.perKategori.Anak.berakhir} • Total termasuk arsip: ${d.perKategori.Anak.total}</div></div>
     </div></div>` : ''}
 
   ${dashboardPetaHTML()}
@@ -9318,7 +9318,7 @@ async function renderKelolaKritik(v) {
   <div class="grid anim-in-1" style="margin-bottom:14px">
     <div class="stat"><span>Masukan Bulan Ini</span><b id="ksStatBulan" data-count="0">0</b><div class="stat-sub">masukan masuk</div></div>
     <div class="stat"><span>Belum Dibaca</span><b id="ksStatBaru" data-count="0">0</b><div class="stat-sub">status Baru</div></div>
-    <div class="stat"><span>Kategori Terbanyak</span><b id="ksStatKat" style="font-size:22px">—</b><div class="stat-sub" id="ksStatKatSub">belum ada masukan</div></div>
+    <div class="stat"><span>Kategori Terbanyak</span><b id="ksStatKat" style="font-size:var(--fs-20)">—</b><div class="stat-sub" id="ksStatKatSub">belum ada masukan</div></div>
     <div class="stat"><span>Total Masukan</span><b id="ksStatTotal" data-count="0">0</b><div class="stat-sub">sejak fitur aktif</div></div>
   </div>
   <div class="card anim-in-2">
