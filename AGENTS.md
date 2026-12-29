@@ -310,6 +310,15 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   menyebut kurangnya + arahan Ubah Data; PERLU_PERBAIKAN
   tetap boleh; Dewasa tidak berubah sama sekali.
   Melengkapi lewat Ubah Data v3.90 existing.
+  Fokus 2027 (v4.40, Fayhsa 29 Des 2026 19:38 WIB):
+  penanda/panel/badge + gerbang anev Layak/Sidang TPP
+  hanya episode registrasi 2027 ke depan (tahun per
+  episode; panel/Profil tahun registrasi terbaru);
+  sebelum 2027 tidak difokuskan + tanpa gerbang, tetapi
+  kekurangan tetap terhitung dan dimunculkan bila
+  dicari di Registrasi → Ubah Data Klien, tetap bisa
+  diubah di sana. Satu sumber
+  lib/data-anak-fokus-2027-v440.js.
 - Success screen pilihan Fayhsa (v3.96, 29 Des 2026
   01:26 WIB dari preview video Choma Dhova Dev):
   B ring burst kalem Litmas selesai finalisasi
@@ -3769,3 +3778,5 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
 - **Lampiran usulan opsional** (v4.37, Fayhsa 29 Des 2026 17:36 WIB): upload dokumen usulan Assign Layanan tidak mandatory; tahapan input pilih tahap + jenis layanan/usulan dulu, isian berikutnya menyesuaikan jenis itu, lampiran opsional bisa menyusul (bila dilampirkan tetap divalidasi kepemilikan/kelompok). Field wajib per jenis dan gerbang anev/TPP kelengkapan tetap. Test tools/test-v437.mjs.
 - **Isian Sidang TPP + laporan bulanan** (v4.38, Fayhsa 29 Des 2026 18:53 WIB): 26 isian per usulan (definisi lib/sidang-tpp-v438.js) untuk laporan bulanan Operator TPP; otomatis dari registrasi/Litmas/penjamin episode/kedudukan/asesmen satu layanan tampil deskripsi baca-saja, yang kosong + rekomendasi/deskripsi diisi PK, snapshot sidang_klien.isian_json semua pintu daftar termasuk mobile, peserta lama dihitung ulang saat dibaca, tanggal 2/3 surat Lapas tidak dihitung otomatis. Tabel peserta kolom Rekomendasi + tombol Isian TPP + badge Isian kurang. Laporan bulanan tab Jadwal & Hasil pilih bulan cetak HTML + Ekspor CSV scope peran. Keputusan/isian sudah diputuskan bisa diubah per usulan hanya dengan konfirmasi Kasi sesuai kategori (Anak BKA, Dewasa BKD) tercatat nama + catatan, server menolak tanpa konfirmasi. Test tools/test-v438.mjs.
 - **Filter + paginasi Registrasi** (v4.39, Fayhsa 29 Des 2026 18:59 WIB): menu Registrasi filter pencarian/kategori/status turunan tahap/tahap/PK/tahun diterima/jenis masuk/penjamin/layanan + Reset, penyaringan + paginasi server-side satu sumber lib/registrasi-filter-v439.js sesudah scope peran/kategori, opsi PK/tahun/layanan + hitungan kartu dari meta dasar scope, per halaman 10/20/50/100 bawaan 20, Sebelumnya/Berikutnya + Menampilkan a–b dari total, ganti filter kembali halaman 1, kolom PK tampil. Web HP sama gaya desktop responsif (toolbar dua kolom, tabel kartu Aksi kaki, pager bertumpuk); mobile Expo tidak berubah. Test tools/test-v439.mjs.
+- **Data Registrasi tampil di tabel filter** (v4.41, Fayhsa 29 Des 2026 19:39 WIB): scope antrean Registrasi PK membaca PK episode (klien/kedudukan tertaut/alur episode/tugas registrasi), bukan hanya klien.pk_id yang bisa kosong/PK lain; scope kategori seksi tetap + registrasi PK sendiri lintas kategori + belum terikat klien. Masuk menu Registrasi dari navigasi filter bawaan semua (filter lama tidak nyangkut), kembali dari detail/Back mempertahankan filter. Keterangan scope tampil di bawah Filter Registrasi. Test tools/test-v441.mjs.
+- **Kartu Registrasi + Data Anak bawah** (v4.42, Fayhsa 29 Des 2026 20:13 WIB): kartu tahap menghitung registrasi aktif per tahap dalam cakupan akun (VERIFIKASI_DOKUMEN lama masuk Diterima), angka asli tampil langsung, keterangan menyebut yang dihitung + aktif/selesai/ditolak/dibatalkan/total cakupan; klien lama tanpa antrean lewat Ubah Data. Panel Data Anak Belum Lengkap paling bawah sesudah daftar registrasi, tabel standar (Klien/No Register/Layanan/Pemohon/Data Kurang badge/Aksi Ubah Data), pencarian server nama/no register/pemohon/layanan/kurang + paginasi 10/20/50/100, HP kartu Aksi kaki. Test tools/test-v442.mjs.
