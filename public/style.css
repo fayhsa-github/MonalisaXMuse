@@ -5052,3 +5052,29 @@ html[data-tema="gelap"] .bukti-chip-v409.terbit{color:var(--gold-2)}
   .bukti-kanan-v409{justify-content:flex-start;padding-left:0;width:100%}
   .bukti-aksi-v409{min-height:38px}
 }
+
+/* v4.10 — kartu HP Tugas Saya penuh + kontras gelap
+   (screenshot Fayhsa 29 Des 2026 09:35 WIB): lebar kolom
+   desktop tidak ikut ke kartu HP, nama klien token ink
+   (terang di gelap), grid label-nilai dua kolom kecil,
+   tombol Aksi pill utuh tidak wrap. Standar UI §6/§10. */
+.nama-klien-v407{color:var(--ink)}
+.fan-tombol-v408{white-space:nowrap;flex:0 0 auto}
+@media(max-width:640px){
+  .tabel-rapi-v407{overflow-x:hidden}
+  table.tugas-tabel,table.monlit-tabel,table.tabel-rapi-v407{display:block;width:100%;table-layout:auto}
+  .tugas-tabel colgroup,.monlit-tabel colgroup,.tabel-rapi-v407 colgroup{display:none}
+  .tugas-tabel tbody,.monlit-tabel tbody,.tabel-rapi-v407 tbody{display:block;width:100%}
+  .tugas-tabel tr,.monlit-tabel tr,.tabel-rapi-v407 tr{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;width:100%;box-sizing:border-box;padding:14px 16px;border:1px solid var(--hairline);border-radius:14px;background:var(--card);margin:0 0 12px}
+  .tugas-tabel td,.monlit-tabel td,.tabel-rapi-v407 td{display:block;width:auto;min-width:0;box-sizing:border-box;padding:0;border:0;font-size:13.5px;overflow-wrap:anywhere}
+  .tugas-tabel td::before,.monlit-tabel td::before,.tabel-rapi-v407 td::before{content:attr(data-label);display:block;font-size:11px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+  .tugas-tabel td:not([data-label])::before,.monlit-tabel td:not([data-label])::before,.tabel-rapi-v407 td:not([data-label])::before{content:none}
+  .tugas-tabel .col-klien,.tugas-tabel .col-litmas,.tugas-tabel .col-aksi{grid-column:1/-1;width:auto}
+  .tugas-tabel .col-tenggat,.tugas-tabel .col-status{width:auto}
+  .tugas-tabel td.col-klien::before{display:none}
+  .nama-klien-v407{font-size:16px;line-height:1.35;color:var(--ink);overflow-wrap:anywhere}
+  .tugas-tabel .col-aksi::before{display:none}
+  .fan-aksi-v408{display:inline-block;max-width:100%}
+  .fan-tombol-v408{white-space:nowrap;min-width:max-content}
+  .monlit-tabel td:first-child,.tabel-rapi-v407 td:first-child{grid-column:1/-1}
+}

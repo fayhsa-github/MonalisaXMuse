@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.09';
+const APP_VERSION = 'v4.10';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -14465,12 +14465,12 @@ async function renderKlienBimbinganV404(v) {
     ${rows.length ? `<div class="table-wrap tabel-rapi-v407"><table class="tabel-rapi-v407">
       <thead><tr><th>Klien</th><th>Program</th><th>Wajib Lapor Berikut</th><th>Akhir Bimbingan</th><th>Catatan Terakhir</th><th>Aksi</th></tr></thead>
       <tbody>${rows.map(k => `<tr>
-        <td><button class="linklike nama-klien-v407" onclick="show('profil',${k.id})"><b>${esc(k.nama)}</b></button>${k.no_registrasi ? `<br><span class="muted small">${esc(k.no_registrasi)}</span>` : ''}</td>
-        <td>${esc(k.jenis || k.program || '-')}</td>
-        <td>${k.wajib_lapor_berikut ? fmtTgl(k.wajib_lapor_berikut) : '—'}${k.wajib_lapor_jatuh_tempo ? ' <span class="badge warn">Jatuh tempo</span>' : ''}</td>
-        <td>${k.tgl_akhir ? fmtTgl(k.tgl_akhir) : '—'}${k.h7_pengakhiran ? ' <span class="badge danger">H-7 pengakhiran</span>' : ''}</td>
-        <td>${k.catatan_terakhir ? fmtTgl(k.catatan_terakhir) : 'Belum ada'}${k.jumlah_catatan ? `<br><span class="muted small">${k.jumlah_catatan} catatan</span>` : ''}</td>
-        <td>${aksiKlienBimbinganHTMLV408(k)}</td></tr>`).join('')}</tbody></table></div>`
+        <td data-label="Klien"><button class="linklike nama-klien-v407" onclick="show('profil',${k.id})"><b>${esc(k.nama)}</b></button>${k.no_registrasi ? `<br><span class="muted small">${esc(k.no_registrasi)}</span>` : ''}</td>
+        <td data-label="Program">${esc(k.jenis || k.program || '-')}</td>
+        <td data-label="Wajib Lapor Berikut">${k.wajib_lapor_berikut ? fmtTgl(k.wajib_lapor_berikut) : '—'}${k.wajib_lapor_jatuh_tempo ? ' <span class="badge warn">Jatuh tempo</span>' : ''}</td>
+        <td data-label="Akhir Bimbingan">${k.tgl_akhir ? fmtTgl(k.tgl_akhir) : '—'}${k.h7_pengakhiran ? ' <span class="badge danger">H-7 pengakhiran</span>' : ''}</td>
+        <td data-label="Catatan Terakhir">${k.catatan_terakhir ? fmtTgl(k.catatan_terakhir) : 'Belum ada'}${k.jumlah_catatan ? `<br><span class="muted small">${k.jumlah_catatan} catatan</span>` : ''}</td>
+        <td data-label="Aksi">${aksiKlienBimbinganHTMLV408(k)}</td></tr>`).join('')}</tbody></table></div>`
     : emptyState('👥', 'Belum ada klien bimbingan', 'Klien Aktif Bimbingan caseload Anda tampil di sini.')}
   </div>`;
 }

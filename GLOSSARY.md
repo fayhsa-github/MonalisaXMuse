@@ -336,3 +336,4 @@ beda-beda oleh orang atau agen berikutnya.
 - **Sudah bernomor** — keadaan keperluan/tugas yang Surat Perintahnya sudah terbit (v4.06): hanya Lihat + Unduh PDF, tidak dibuat lagi agar nomor tidak dobel.
 - **Menu titik tiga** — tempat aksi lain di baris tabel (v4.07): satu tombol utama + Detail tampil, sisanya di menu ⋯ agar kolom Aksi tidak bertumpuk.
 - **Tombol Aksi kipas** — satu tombol Aksi di kolom Aksi tabel (v4.08, gaya B pilihan Fayhsa): klik memecah lingkaran membuka kipas ke kiri berisi aksi baris itu, langkah berikutnya emas, label utuh di pill kiri lingkaran.
+- **Kartu HP** (v4.10): baris tabel di HP tampil kartu grid dua kolom penuh lebar berlabel data-label, nama token ink, tombol Aksi pill utuh.
