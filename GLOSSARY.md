@@ -253,7 +253,8 @@ beda-beda oleh orang atau agen berikutnya.
   konfirmasi Kasi sesuai kategori klien (BKA/BKD).
 - **Info PK Sidang TPP** — kolom Nama PK + jenjang lengkap +
   jumlah peserta/antrean per PK di tabel jadwal, antrean,
-  dan daftar peserta Sidang TPP (v4.55), lengkap filter PK;
+  dan daftar peserta Sidang TPP (v4.55); tampilan filter PK
+  (dropdown Semua PK + chip nama PK) dihapus v4.60, kolom tetap;
   PK peserta = penulis Litmas/PK tugas terakhir/PK klien.
 - **Filter Registrasi** — penyaringan menu Registrasi
   (v4.39): pencarian, kategori, status turunan tahap
