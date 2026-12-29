@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.02';
+const APP_VERSION = 'v4.03';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -8207,47 +8207,44 @@ function keperluanSprintHint(t) {
   if (t.limpah_ambigu) return 'Asal usulan belum jelas limpahan atau bukan — periksa surat usulannya, lalu pilih keperluan yang benar sebelum terbit.';
   return 'Litmas bukan limpahan: dua Surat Perintah terpisah, Kunjungan Klien dan Kunjungan Penjamin, masing-masing nomor dan tanggal pelaksanaan sendiri. Terbitkan satu per satu.';
 }
+// v4.03 — ringkasan otomatis registrasi (baca-saja).
+function persuratanRingkasanOtomatis(t, kep) {
+  const el = document.getElementById('spRingkasanOtomatis');
+  if (!el) return;
+  if (!t) { el.innerHTML = ''; return; }
+  const perihal = (t.perihal || '') + (kep ? ' — ' + kep.label : '');
+  const tempat = (kep && kep.tempat) || t.tempat || '—';
+  el.innerHTML = [
+    ['Layanan', t.layanan_label || t.jenis_tugas || 'Tugas'],
+    ['Klien', t.klien_nama || '—'],
+    ...(t.jenis_litmas ? [['Jenis Litmas', t.jenis_litmas]] : []),
+    ...(t.pemohon ? [['Pemohon', t.pemohon]] : []),
+    ['Perihal', perihal || '—'],
+    ['Tempat', tempat],
+  ].map(([k, v]) => `<div><b>${esc(k)}:</b> ${esc(v)}</div>`).join('')
+    + '<div style="margin-top:4px">Isi Surat Perintah otomatis mengikuti registrasi.</div>';
+}
 function persuratanKeperluanBerubah() {
   const selTugas = document.getElementById('spTugas');
   const t = selTugas ? SP_TUGAS_SPRINT.find(
     x => String(x.tugas_id) === String(selTugas.value)) : null;
   const kode = document.getElementById('spKeperluan')?.value;
   const k = t && (t.keperluan_sprint || []).find(x => x.kode === kode);
-  if (!k) return;
-  document.getElementById('spTempat').value = k.tempat || '';
-  const perihalEl = document.getElementById('spPerihal');
-  if (perihalEl && t.perihal) {
-    perihalEl.value = t.perihal + ' — ' + k.label;
-  }
+  persuratanRingkasanOtomatis(t, k || null);
 }
 function persuratanTugasSprintBerubah() {
   const id = document.getElementById('spTugas').value;
   const t = SP_TUGAS_SPRINT.find(x => String(x.tugas_id) === String(id));
   const blok = document.getElementById('spBlokKeperluan');
   if (blok) blok.style.display = t && (t.keperluan_sprint || []).length ? '' : 'none';
-  if (!t) return;
+  if (!t) { persuratanRingkasanOtomatis(null, null); return; }
   const selKep = document.getElementById('spKeperluan');
   if (selKep) {
     selKep.innerHTML = keperluanSprintOptionsHTML(t.keperluan_sprint);
     const hint = document.getElementById('spKeperluanHint');
     if (hint) hint.textContent = keperluanSprintHint(t);
   }
-  document.getElementById('spJenisSprint').value = t.jenis_sprint || '';
-  document.getElementById('spPerihal').value = t.perihal || '';
-  document.getElementById('spMenimbang').value = t.menimbang || '';
-  document.getElementById('spDasar').value = t.dasar || '';
-  document.getElementById('spUntuk').value = t.untuk || '';
-  if (t.tempat) document.getElementById('spTempat').value = t.tempat;
-  persuratanKeperluanBerubah(); // v4.00 tempat/perihal per keperluan
-}
-function persuratanJenisSprintBerubah() {
-  const kode = document.getElementById('spJenisSprint').value;
-  const j = SP_JENIS_SPRINT.find(x => x.kode_jenis === kode);
-  if (!j) return;
-  document.getElementById('spPerihal').value = j.perihal || '';
-  document.getElementById('spMenimbang').value = j.menimbang || '';
-  document.getElementById('spDasar').value = j.dasar || '';
-  document.getElementById('spUntuk').value = j.untuk || '';
+  persuratanKeperluanBerubah();
 }
 function cetakSuratPerintah(id, nomor) {
   const url = '/api/surat-perintah/' + id + '/cetak';
@@ -8261,31 +8258,6 @@ async function renderSuratPerintah(v) {
   catch (e) { v.innerHTML = `<div class="alert">Gagal memuat Buku Register Surat Perintah: ${esc(e.message)}</div>`; return; }
   SP_JENIS_SPRINT = d.jenis_sprint || [];
   SP_TUGAS_SPRINT = d.tugas_sprint || [];
-  // v2.41: pilihan Tugas Litmas khusus PK (keputusan Fayhsa) —
-  // daftarnya dari server (semua tugas Litmas berjalan milik PK,
-  // termasuk tautan episode); cadangan memuat SEMUA halaman
-  // /api/tugas bila server lama belum mengirimnya.
-  let tugasLitmas = Array.isArray(d.tugas_litmas) ? d.tugas_litmas : null;
-  if (ME && ME.peran === 'PK' && !tugasLitmas) {
-    tugasLitmas = [];
-    try {
-      let halaman = 1, totalHalaman = 1;
-      while (halaman <= totalHalaman && halaman <= 50) {
-        const hasil = pagedRows(await api(`/api/tugas?page=${halaman}&limit=200`));
-        totalHalaman = hasil.totalPages || 1;
-        for (const t of hasil.rows) {
-          const litId = t.litmas_episode_id || t.litmas_id;
-          if (litId && Number(t.pk_id) === Number(ME.id)
-            && t.status !== 'SELESAI'
-            && !tugasLitmas.some(x => Number(x.litmas_id) === Number(litId))) {
-            tugasLitmas.push({ litmas_id: litId, klien_nama: t.klien_nama,
-              litmas_no_permintaan: t.litmas_no_permintaan });
-          }
-        }
-        halaman++;
-      }
-    } catch (e) { /* pilihan Litmas opsional, pesan kosong di bawah */ }
-  }
   v.innerHTML = `
   <div class="card anim-in-1">
     <div class="card-head"><div><h2>Pengambilan Nomor Surat Perintah</h2>
@@ -8302,10 +8274,10 @@ async function renderSuratPerintah(v) {
           ? d.tugas_sprint.map(t => `<option value="${t.tugas_id}">${esc(t.layanan_label || t.jenis_tugas || 'Tugas')} • ${esc(t.klien_nama || 'Klien')}${t.kategori ? ' (' + esc(t.kategori) + ')' : ''}</option>`).join('')
           : '<option value="" disabled>Tidak ada tugas Litmas/Pendampingan/Pengawasan/Limpah/Anak yang berjalan</option>'}
         </select>
-        <p class="muted small" style="margin:4px 0 0">Memilih tugas mengisi jenis, perihal, menimbang, dasar, dan untuk dari tugas itu, dokumen PDF-nya dibuat langsung. Tugas pembimbingan klien tidak memakai Surat Perintah ber-PDF ini. Tidak ada tugas? Pakai cara Ambil Nomor Saja di bawah — tercatat di buku tanpa PDF.</p>
+        <p class="muted small" style="margin:4px 0 0">Memilih tugas mengisi isi Surat Perintah otomatis dari registrasi, dokumen PDF-nya dibuat langsung. Tugas pembimbingan klien tidak memakai Surat Perintah ber-PDF ini. Tidak ada tugas? Pakai cara Ambil Nomor Saja di bawah — tercatat di buku tanpa PDF.</p>
         </div>` : ''}
     </div>
-    <div style="margin-top:10px"><label>Perihal <span class="req">*</span></label>
+    <div id="spBlokPerihal" style="margin-top:10px${ME && ME.peran === 'PK' ? ';display:none' : ''}"><label>Perihal <span class="req">*</span></label>
       <input id="spPerihal" placeholder="Contoh: Surat Perintah Pelaksanaan Penelitian Kemasyarakatan"></div>
     ${ME && ME.peran !== 'PK' ? `
     <p class="muted small" style="margin:10px 0 0">Ambil nomor saja: nomor tercatat di Buku Register Surat Perintah tanpa dokumen PDF. Perihal, deskripsi, tanggal pelaksanaan, dan tempat wajib diisi; nomor berurutan tanpa terlewat dan nomor batal tetap tercatat tidak digunakan kembali.</p>
@@ -8329,26 +8301,15 @@ async function renderSuratPerintah(v) {
         <input id="spUnitPeminta" placeholder="Contoh: Seksi Bimbingan Klien Dewasa"></div>
     </div>
     <div id="spBlokSprint">
-    <div class="form-grid" style="margin-top:10px">
-      <div><label>Jenis Surat Perintah</label>
-        <select id="spJenisSprint" onchange="persuratanJenisSprintBerubah()">
-          ${(d.jenis_sprint || []).map(j => `<option value="${esc(j.kode_jenis)}">${esc(j.label)} (${esc(j.kode)})</option>`).join('')}
-        </select>
-        <p class="muted small" style="margin:4px 0 0">Pilih jenisnya, isi di bawah terisi bawaan jenis itu dan bisa diubah — dokumen PDF dibuat langsung, tanpa Google Docs.</p></div>
-      <div id="spBlokKeperluan" style="display:none"><label>Keperluan Surat Perintah</label>
+      <p class="muted small" style="margin:10px 0 0">Pilih keperluan dan tanggal pelaksanaan saja; isi Surat Perintah otomatis mengikuti registrasi.</p>
+      <div id="spBlokKeperluan" style="display:none;margin-top:10px"><label>Keperluan Surat Perintah</label>
         <select id="spKeperluan" onchange="persuratanKeperluanBerubah()"></select>
         <p class="muted small" id="spKeperluanHint" style="margin:4px 0 0"></p></div>
-    </div>
-    <div style="margin-top:10px"><label>Menimbang</label>
-      <textarea id="spMenimbang" rows="3" placeholder="Satu butir per baris"></textarea></div>
-    <div style="margin-top:10px"><label>Dasar</label>
-      <textarea id="spDasar" rows="3" placeholder="Satu butir per baris"></textarea></div>
-    <div style="margin-top:10px"><label>Untuk (memerintahkan Pembimbing Kemasyarakatan)</label>
-      <textarea id="spUntuk" rows="3"></textarea></div>
+      <div id="spRingkasanOtomatis" class="muted small" style="margin-top:10px"></div>
     </div>
     <div class="form-grid" style="margin-top:10px">
       <div><label>Tanggal Pelaksanaan</label><input id="spTglPelaksanaan" type="date" value="${hariIniLokalISO()}"></div>
-      <div><label>Tempat Pelaksanaan</label><input id="spTempat" placeholder="Contoh: Lapas/Rutan, rumah penjamin, Pengadilan Negeri…"></div>
+      <div id="spBlokTempat" style="display:none"><label>Tempat Pelaksanaan</label><input id="spTempat" placeholder="Contoh: Lapas/Rutan, rumah penjamin, Pengadilan Negeri…"></div>
     </div>`}
     <div class="btn-row" style="margin-top:12px">
       <button class="gold" id="spTombolAmbil" onclick="persuratanAmbilPerintah()">${ME && ME.peran !== 'PK' ? 'Ambil Nomor Saja' : 'Ambil Nomor Surat Perintah'}</button>
@@ -8383,15 +8344,17 @@ function persuratanCaraBerubah() {
   tampil('spBlokTugas', !nomorSaja);
   tampil('spBlokSprint', !nomorSaja);
   tampil('spBlokNomorSaja', nomorSaja);
+  tampil('spBlokPerihal', nomorSaja);
+  tampil('spBlokTempat', nomorSaja);
   const tombol = document.getElementById('spTombolAmbil');
   if (tombol) tombol.textContent = nomorSaja
     ? 'Ambil Nomor Saja' : 'Ambil Nomor Surat Perintah';
 }
 async function persuratanAmbilPerintah() {
   const perihal = document.getElementById('spPerihal').value.trim();
-  if (!perihal) { toast('Perihal wajib diisi.', 'err'); return; }
   if ((ME && ME.peran !== 'PK')
     || document.getElementById('spCara')?.value === 'NOMOR_SAJA') {
+    if (!perihal) { toast('Perihal wajib diisi.', 'err'); return; }
     const deskripsi = document.getElementById('spDeskripsi').value.trim();
     const tglPelaksanaan = document.getElementById('spTglPelaksanaan').value;
     const tempat = document.getElementById('spTempat').value.trim();
@@ -8421,22 +8384,20 @@ async function persuratanAmbilPerintah() {
   const tugasPilihan = selTugas && selTugas.value
     ? SP_TUGAS_SPRINT.find(t => String(t.tugas_id) === String(selTugas.value))
     : null;
+  const kodeKep = document.getElementById('spKeperluan')?.value || null;
+  const kepPilihan = tugasPilihan
+    && (tugasPilihan.keperluan_sprint || []).find(k => k.kode === kodeKep);
+  const perihalOtomatis = tugasPilihan
+    ? (tugasPilihan.perihal || '')
+      + (kepPilihan ? ' — ' + kepPilihan.label : '') : '';
   try {
     const r = await api('/api/surat-perintah', { method: 'POST', body: JSON.stringify({
-      jenis_id: Number(document.getElementById('spJenis').value) || null,
       tanggal_surat: document.getElementById('spTanggal').value,
       tugas_id: tugasPilihan ? tugasPilihan.tugas_id : null,
-      litmas_id: tugasPilihan ? tugasPilihan.litmas_id : null,
-      jenis_sprint: document.getElementById('spJenisSprint').value || null,
-      keperluan_sprint: document.getElementById('spKeperluan')?.value || null,
-      menimbang: document.getElementById('spMenimbang').value.trim() || null,
-      dasar: document.getElementById('spDasar').value.trim() || null,
-      untuk: document.getElementById('spUntuk').value.trim() || null,
-      tanggal_pelaksanaan: document.getElementById('spTglPelaksanaan').value || null,
-      tempat: document.getElementById('spTempat').value.trim() || null,
-      perihal }) });
+      keperluan_sprint: kodeKep,
+      tanggal_pelaksanaan: document.getElementById('spTglPelaksanaan').value || null }) });
     await renderSuratPerintah(document.querySelector('#appView'));
-    suksesKartuTiketV396({ nomor: r.nomor, perihal,
+    suksesKartuTiketV396({ nomor: r.nomor, perihal: perihalOtomatis,
       detail: 'Tercatat di Buku Register Surat Perintah.',
       onUnduh: r.catatan && r.catatan.id
         ? () => cetakSuratPerintah(r.catatan.id, r.nomor) : null });
@@ -8490,6 +8451,28 @@ function tombolRencanaSprintHTML(t) {
   return `<button class="gold sm" onclick="openRencanaSprintModal(${t.id})">🗓 Perencanaan &amp; Surat Perintah</button>`;
 }
 let RENCANA_SPRINT_TUGAS = null;
+// v4.03 — Perencanaan Litmas/non-Litmas: PK hanya memilih
+// Keperluan Surat Perintah + Tanggal Pelaksanaan; jenis,
+// perihal, tempat, menimbang, dasar, untuk otomatis dari
+// registrasi, tampil ringkas baca-saja.
+function ringkasanOtomatisRencanaHTML(t, r, kepPilih, terbit) {
+  const perihal = terbit ? terbit.perihal
+    : (r.perihal || '') + (kepPilih ? ' — ' + kepPilih.label : '');
+  const tempat = terbit ? terbit.tempat
+    : (kepPilih && kepPilih.tempat) || r.tempat || '—';
+  const baris = [
+    ['Layanan', r.layanan_label || t.jenis_tugas || 'Tugas'],
+    ['Klien', t.klien_nama || r.klien_nama || '—'],
+    ...(r.jenis_litmas ? [['Jenis Litmas', r.jenis_litmas]] : []),
+    ...(r.pemohon ? [['Pemohon', r.pemohon]] : []),
+    ['Perihal', perihal || '—'],
+    ['Tempat', tempat],
+  ];
+  return `<div class="muted small" style="margin-top:10px">`
+    + baris.map(([k, v]) =>
+      `<div><b>${esc(k)}:</b> ${esc(v)}</div>`).join('')
+    + `<div style="margin-top:4px">Isi Surat Perintah otomatis mengikuti registrasi.</div></div>`;
+}
 async function openRencanaSprintModal(tugasId, kodePilihan) {
   const t = TGS_ROWS.find(x => x.id === tugasId);
   if (!t || !t.sprint_rencana) {
@@ -8498,14 +8481,6 @@ async function openRencanaSprintModal(tugasId, kodePilihan) {
   }
   RENCANA_SPRINT_TUGAS = t;
   const r = t.sprint_rencana;
-  let jenisDaftar = SP_JENIS_SPRINT;
-  if (!jenisDaftar.length) {
-    try {
-      const d = await api('/api/surat-perintah');
-      jenisDaftar = d.jenis_sprint || [];
-      SP_JENIS_SPRINT = jenisDaftar;
-    } catch (e) { jenisDaftar = []; }
-  }
   // v4.01 — sudah diisi + nomor terbit = view saja.
   const kepPilih = (r.keperluan_sprint || [])
     .find(k => k.kode === kodePilihan)
@@ -8518,76 +8493,40 @@ async function openRencanaSprintModal(tugasId, kodePilihan) {
     && [terbit.jenis_sprint, terbit.menimbang, terbit.dasar,
       terbit.untuk, terbit.tanggal_pelaksanaan, terbit.tempat]
       .some(v => String(v || '').trim()));
-  const nilai = terkunci ? terbit : r;
-  const kunci = terkunci ? ' readonly' : '';
   openModal('Perencanaan & Surat Perintah — ' + (t.klien_nama || 'Tugas'),
     `<div class="form">
       ${terkunci
         ? `<p class="muted small">Nomor <b>${esc(terbit.nomor)}</b> sudah terbit — hanya bisa dilihat.</p>`
-        : `<p class="muted small">${esc(r.layanan_label || t.jenis_tugas || 'Tugas')} atas nama Anda. Tentukan tanggal pelaksanaan, jenis, dan isi Surat Perintah; nomor diambil dari Buku Surat Perintah dan PDF dibuat langsung, tanpa Google.</p>`}
-      <label>Jenis Surat Perintah</label>
-      <select id="rsJenis" ${terkunci ? 'disabled' : ''}>${jenisDaftar.map(j =>
-        `<option value="${esc(j.kode_jenis)}" ${j.kode_jenis === (nilai.jenis_sprint || r.jenis_sprint) ? 'selected' : ''}>${esc(j.label)}</option>`).join('')}</select>
-      ${(r.keperluan_sprint || []).length ? `<label style="margin-top:10px">Keperluan Surat Perintah</label>
+        : `<p class="muted small">Pilih keperluan dan tanggal pelaksanaan saja; isi Surat Perintah otomatis mengikuti registrasi.</p>`}
+      ${(r.keperluan_sprint || []).length ? `<label>Keperluan Surat Perintah</label>
       <select id="rsKeperluan" onchange="openRencanaSprintModal(${t.id}, this.value)">${(r.keperluan_sprint || []).map(k =>
         `<option value="${esc(k.kode)}" ${kepPilih && k.kode === kepPilih.kode ? 'selected' : ''}>${esc(k.label)}${k.nomor ? ' • ' + esc(k.nomor) : ''}</option>`).join('')}</select>
       <p class="muted small" style="margin:4px 0 0">${esc(keperluanSprintHint(r))}</p>` : ''}
-      <div class="form-grid" style="margin-top:10px">
-        <div><label>Tanggal Pelaksanaan</label>
-          <input id="rsTglPelaksanaan" type="date"${kunci} value="${esc(terkunci ? (terbit.tanggal_pelaksanaan || '') : hariIniLokalISO())}"></div>
-        <div><label>Tempat Pelaksanaan</label>
-          <input id="rsTempat"${kunci} value="${esc(nilai.tempat || '')}" placeholder="Contoh: Lapas/Rutan, rumah penjamin, Pengadilan Negeri…"></div>
-      </div>
-      <label style="margin-top:10px">Perihal</label>
-      <input id="rsPerihal"${kunci} value="${esc(nilai.perihal || '')}">
-      <label style="margin-top:10px">Menimbang</label>
-      <textarea id="rsMenimbang" rows="3"${kunci}>${esc(nilai.menimbang || '')}</textarea>
-      <label style="margin-top:10px">Dasar</label>
-      <textarea id="rsDasar" rows="3"${kunci}>${esc(nilai.dasar || '')}</textarea>
-      <label style="margin-top:10px">Untuk (memerintahkan Pembimbing Kemasyarakatan)</label>
-      <textarea id="rsUntuk" rows="3"${kunci}>${esc(nilai.untuk || '')}</textarea>
+      ${ringkasanOtomatisRencanaHTML(t, r, kepPilih, terkunci ? terbit : null)}
+      <div style="margin-top:10px"><label>Tanggal Pelaksanaan</label>
+        <input id="rsTglPelaksanaan" type="date"${terkunci ? ' readonly' : ''} value="${esc(terkunci ? (terbit.tanggal_pelaksanaan || '') : hariIniLokalISO())}"></div>
     </div>`,
     terkunci
       ? `<button class="ghost" onclick="closeModal()">Tutup</button>
          <button class="primary" onclick="cetakSuratPerintah(${terbit.id}, '${esc(terbit.nomor)}')">⬇ Unduh PDF</button>`
       : `<button class="ghost" onclick="closeModal()">Batal</button>
      <button class="primary" onclick="simpanRencanaSprint()">Ambil Nomor &amp; Buat PDF</button>`);
-  if (!terkunci && !kodePilihan) rencanaKeperluanBerubah();
-  else if (!terkunci && kepPilih) {
-    const elT = document.getElementById('rsTempat');
-    if (elT && kepPilih.tempat) elT.value = kepPilih.tempat;
-    const elP = document.getElementById('rsPerihal');
-    if (elP && r.perihal) elP.value = r.perihal + ' — ' + kepPilih.label;
-  }
-}
-function rencanaKeperluanBerubah() {
-  const t = RENCANA_SPRINT_TUGAS;
-  const r = t && t.sprint_rencana;
-  const kode = document.getElementById('rsKeperluan')?.value;
-  const k = r && (r.keperluan_sprint || []).find(x => x.kode === kode);
-  if (!k) return;
-  document.getElementById('rsTempat').value = k.tempat || '';
-  if (r.perihal) document.getElementById('rsPerihal').value = r.perihal + ' — ' + k.label;
 }
 async function simpanRencanaSprint() {
   const t = RENCANA_SPRINT_TUGAS;
   if (!t) return;
-  const perihal = document.getElementById('rsPerihal').value.trim();
-  if (!perihal) { toast('Perihal wajib diisi.', 'err'); return; }
+  const r0 = t.sprint_rencana || {};
+  const kode = document.getElementById('rsKeperluan')?.value || null;
+  const kep = (r0.keperluan_sprint || []).find(k => k.kode === kode);
+  const perihal = (r0.perihal || '') + (kep ? ' — ' + kep.label : '');
   try {
     const r = await api('/api/surat-perintah', { method: 'POST',
       body: JSON.stringify({
         tugas_id: t.id,
-        jenis_sprint: document.getElementById('rsJenis').value,
-        keperluan_sprint: document.getElementById('rsKeperluan')?.value || null,
-        perihal,
+        keperluan_sprint: kode,
         tanggal_surat: hariIniLokalISO(),
         tanggal_pelaksanaan:
           document.getElementById('rsTglPelaksanaan').value || null,
-        tempat: document.getElementById('rsTempat').value.trim() || null,
-        menimbang: document.getElementById('rsMenimbang').value.trim() || null,
-        dasar: document.getElementById('rsDasar').value.trim() || null,
-        untuk: document.getElementById('rsUntuk').value.trim() || null,
       }) });
     closeModal();
     if (CUR_VIEW === 'tugas-saya') await renderTugasSaya($('#appView'));

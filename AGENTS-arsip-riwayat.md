@@ -13349,3 +13349,18 @@ idempoten, keperluan belum bernomor tetap bisa.
 Test v4.01 22/22, dokumen
 docs/paket/v4.01-modal-bukti-perencanaan-view.md.
 Lokal belum push.
+
+## v4.03 — perencanaan otomatis registrasi + checkpoint per layanan
+
+Fayhsa 29 Des 2026 08:56 WIB. Perencanaan &
+Surat Perintah dari tugas hanya Keperluan +
+Tanggal Pelaksanaan; isi lain otomatis dari
+registrasi server-side, ringkasan baca-saja,
+field manual hilang web+mobile, Ambil Nomor
+Saja tetap manual, view-only bernomor tetap.
+Checkpoint per layanan: Litmas berhenti
+Terkirim Srikandi, Pembimbingan wajib lapor +
+pengakhiran, lain sesuai layanan. Test v4.03
+23/23, dokumen
+docs/paket/v4.03-perencanaan-otomatis-registrasi.md.
+Lokal belum push.

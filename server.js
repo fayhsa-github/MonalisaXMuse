@@ -10964,7 +10964,8 @@ app.post('/api/mobile/v1/surat-perintah/ambil',
     }
     const perihal = String(b.perihal || '').trim().slice(0, 300)
       || (generik.definisi ? generik.definisi.perihal : '');
-    if (!perihal) {
+    // v4.03 — dari tugas perihal otomatis registrasi.
+    if (!perihal && !b.tugas_id) {
       return res.status(400).json({ error: 'Perihal wajib diisi' });
     }
     const jenis = jenisKlasifikasiSprintV378(generik.definisi, b.jenis_id);
@@ -11021,10 +11022,16 @@ app.post('/api/mobile/v1/surat-perintah/ambil',
     if (cekKeperluanMobile.error) {
       return res.status(400).json({ error: cekKeperluanMobile.error });
     }
-    const hasil = ambilNomorBukuPerintahV237(req.user, jenis,
-      tanggalSurat, perihal, litmasIdMobile,
-      { ...(generik.sprint || {}),
-        keperluan_sprint: cekKeperluanMobile.keperluan });
+    // v4.03 — isi otomatis dari registrasi, sama dengan web.
+    const otomatisMobile = isiOtomatisRencanaV403(
+      gerbangMobile.tugas, cekKeperluanMobile.keperluan,
+      generik.sprint && generik.sprint.tanggal_pelaksanaan);
+    const jenisOtomatisMobile = jenisKlasifikasiSprintV378(
+      pdfSuratPerintahV378.definisiJenisSprintV378(
+        gerbangMobile.tugas.jenis_sprint), null) || jenis;
+    const hasil = ambilNomorBukuPerintahV237(req.user,
+      jenisOtomatisMobile, tanggalSurat, otomatisMobile.perihal,
+      litmasIdMobile, otomatisMobile.sprint);
     if (hasil.error) {
       return res.status(hasil.statusHttp || 409)
         .json({ error: hasil.error });
@@ -32130,6 +32137,12 @@ function tugasSprintPkV378(user) {
           + ' yang dimaksud: ' + (klien.nama || '—')
           + (noreg ? ' (' + noreg + ')' : '') + '.',
         tempat: (lit && lit.pemohon) || null,
+        // v4.03 — ringkasan otomatis dari registrasi untuk
+        // Perencanaan: PK hanya memilih keperluan + tanggal.
+        pemohon: (lit && lit.pemohon) || null,
+        jenis_litmas: (lit && lit.jenis_litmas)
+          || (ked && ked.jenis) || null,
+        penjamin_nama: penjaminSprint && penjaminSprint.nama || null,
         limpah: deteksiLimpah ? (deteksiLimpah.limpah ? 1 : 0) : null,
         limpah_ambigu: deteksiLimpah ? (deteksiLimpah.ambigu ? 1 : 0) : null,
         limpah_penanda: deteksiLimpah ? deteksiLimpah.penanda : [],
@@ -32179,11 +32192,41 @@ function validasiKeperluanTugasV400(tugas, keperluan) {
   const deteksi = { limpah: !!tugas.limpah, ambigu: !!tugas.limpah_ambigu };
   return suratTugasLitmasV400.validasiKeperluanV400(deteksi, keperluan);
 }
+// v4.03 — Perencanaan & Surat Perintah dari tugas: PK hanya
+// memilih Keperluan Surat Perintah + Tanggal Pelaksanaan.
+// Jenis, perihal, menimbang, dasar, untuk, dan tempat
+// otomatis mengikuti registrasi tugas itu (tugasSprintPkV378
+// satu sumber); kiriman manual klien diabaikan server.
+function isiOtomatisRencanaV403(tugas, keperluanKode,
+  tanggalPelaksanaan) {
+  const kep = (tugas.keperluan_sprint || [])
+    .find(k => k.kode === keperluanKode) || null;
+  return {
+    perihal: (tugas.perihal || '')
+      + (kep ? ' — ' + kep.label : ''),
+    sprint: {
+      tugas_id: tugas.tugas_id,
+      jenis_sprint: tugas.jenis_sprint,
+      menimbang: tugas.menimbang || null,
+      dasar: tugas.dasar || null,
+      untuk: tugas.untuk || null,
+      tanggal_pelaksanaan: tanggalPelaksanaan || null,
+      tempat: (kep && kep.tempat) || tugas.tempat || null,
+      keperluan_sprint: keperluanKode || null,
+      cara: 'SPRINT',
+    },
+  };
+}
 function sprintGenerikDariBodyV378(b) {
   const jenisSprint = String(b.jenis_sprint || '').trim().toUpperCase();
-  if (!jenisSprint) return { sprint: null, definisi: null };
-  const definisi = pdfSuratPerintahV378.definisiJenisSprintV378(jenisSprint);
-  if (!definisi) return { error: 'Jenis Surat Perintah tidak dikenal' };
+  // v4.03 — tanpa jenis pun tanggal + keperluan tetap dibaca
+  // (jenis otomatis dari registrasi tugas).
+  const definisi = jenisSprint
+    ? pdfSuratPerintahV378.definisiJenisSprintV378(jenisSprint)
+    : null;
+  if (jenisSprint && !definisi) {
+    return { error: 'Jenis Surat Perintah tidak dikenal' };
+  }
   const teks = (v, maks) => String(v || '').trim().slice(0, maks) || null;
   const tanggalPelaksanaan = b.tanggal_pelaksanaan
     ? tanggalPersuratanSah(b.tanggal_pelaksanaan) : null;
@@ -32525,7 +32568,11 @@ app.post('/api/surat-perintah', requireAuth, (req, res) => {
   const perihal = String(b.perihal || '').trim()
     || (generik.definisi ? generik.definisi.perihal : '');
   if (!jenis) return res.status(400).json({ error: 'Klasifikasi surat tidak dikenal atau tidak aktif' });
-  if (!perihal) return res.status(400).json({ error: 'Perihal wajib diisi' });
+  // v4.03 — dari tugas perihal otomatis registrasi, tidak
+  // wajib dikirim klien; nomor saja tetap wajib manual.
+  if (!perihal && !b.tugas_id) {
+    return res.status(400).json({ error: 'Perihal wajib diisi' });
+  }
   // Ambil nomor saja (Fayhsa 25 Des 2026 18:02 WIB selain
   // PK; 18:55 WIB PK juga dibuka untuk yang tidak ada
   // tugas): mengambil nomor Surat Perintah tanpa generate
@@ -32572,10 +32619,17 @@ app.post('/api/surat-perintah', requireAuth, (req, res) => {
   if (cekKeperluan.error) {
     return res.status(400).json({ error: cekKeperluan.error });
   }
-  const hasilAmbil = ambilNomorBukuPerintahV237(req.user, jenis,
-    tanggalSurat, perihal, litmasId,
-    { ...(generik.sprint || {}),
-      keperluan_sprint: cekKeperluan.keperluan, cara: 'SPRINT' });
+  // v4.03 — isi otomatis dari registrasi; hanya keperluan +
+  // tanggal pelaksanaan pilihan PK yang dipakai.
+  const otomatis = isiOtomatisRencanaV403(gerbang.tugas,
+    cekKeperluan.keperluan,
+    generik.sprint && generik.sprint.tanggal_pelaksanaan);
+  const jenisOtomatis = jenisKlasifikasiSprintV378(
+    pdfSuratPerintahV378.definisiJenisSprintV378(
+      gerbang.tugas.jenis_sprint), null) || jenis;
+  const hasilAmbil = ambilNomorBukuPerintahV237(req.user,
+    jenisOtomatis, tanggalSurat, otomatis.perihal, litmasId,
+    otomatis.sprint);
   if (hasilAmbil.error) {
     return res.status(hasilAmbil.statusHttp || 409)
       .json({ error: hasilAmbil.error });
@@ -33967,7 +34021,7 @@ function petaCheckpointV402() {
     draftLit: new Map(), anevLit: new Map(),
     layakLit: new Map(), tppLit: new Map(),
     srikandiLit: new Map(), wajlapKlien: new Map(),
-    akhirKlien: new Map(),
+    akhirKlien: new Map(), kedInfo: new Map(),
   };
   for (const r of aman(`SELECT id, kedudukan_id, tgl_diterima,
       created_at FROM registrasi`)) {
@@ -33975,8 +34029,12 @@ function petaCheckpointV402() {
     minKe(p.registrasiKed, r.kedudukan_id,
       r.tgl_diterima || r.created_at);
   }
-  for (const r of aman('SELECT id, created_at FROM kedudukan_hukum'))
+  for (const r of aman(`SELECT id, created_at, program, jenis
+      FROM kedudukan_hukum`)) {
     minKe(p.assignKed, r.id, r.created_at);
+    const kk = kunci(r.id);
+    if (kk) p.kedInfo.set(kk, r);
+  }
   for (const r of aman('SELECT id, created_at FROM litmas'))
     minKe(p.assignLit, r.id, r.created_at);
   for (const r of aman(`SELECT litmas_id, kedudukan_id,
@@ -34063,7 +34121,31 @@ function checkpointEpisodeV402(peta, o) {
     wajib_lapor: ambil(p.wajlapKlien, e.klien_id),
     pengakhiran: ambil(p.akhirKlien, e.klien_id),
   };
-  const daftar = checkpointV402.susunCheckpointV402(fakta);
+  // v4.03 — checkpoint per layanan: Litmas berhenti
+  // Terkirim Srikandi; Pembimbingan wajib lapor +
+  // pengakhiran; layanan lain sesuai layanannya.
+  const ked = (() => { const k = p.kunci(e.kedudukan_id);
+    return k ? p.kedInfo.get(k) : null; })();
+  const program = String((ked && ked.program) || '').toUpperCase();
+  const jenisKed = String((ked && ked.jenis) || '').toLowerCase();
+  let layananCp = 'LAINNYA';
+  if (/^(PB|CB|CMB|ASIMILASI|ASS|PIB|PINDAH)$/.test(program)
+      || /pembimbingan/.test(jenisKed)) layananCp = 'PEMBIMBINGAN';
+  else if (program === 'LATIHAN_KERJA'
+      || /latihan kerja/.test(jenisKed)) layananCp = 'LATIHAN_KERJA';
+  else if (program === 'KERJA_SOSIAL'
+      || /kerja sosial/.test(jenisKed)) layananCp = 'KERJA_SOSIAL';
+  else if (program === 'AFTER_CARE' || program === 'AFTERCARE'
+      || /after ?care/.test(jenisKed)) layananCp = 'AFTER_CARE';
+  else if (program === 'PENGAWASAN'
+      || /pengawasan/.test(jenisKed)) layananCp = 'PENGAWASAN';
+  else if (program === 'PENDAMPINGAN'
+      || /pendampingan/.test(jenisKed)) layananCp = 'PENDAMPINGAN';
+  else if (e.litmas_id || program === 'LITMAS'
+      || /litmas|penelitian kemasyarakatan/.test(jenisKed)) {
+    layananCp = 'LITMAS';
+  }
+  const daftar = checkpointV402.susunCheckpointV402(fakta, layananCp);
   return { checkpoint_tahap: daftar,
     checkpoint_terakhir: checkpointV402
       .checkpointTerakhirV402(daftar) };

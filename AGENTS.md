@@ -3683,3 +3683,20 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   pendek, HP satu kolom, tombol aksi sekali tidak
   dobel). Modal Unggah Bukti fokus unggah saja.
   Test tools/test-v402.mjs.
+- Perencanaan otomatis + checkpoint per layanan
+  (v4.03, Fayhsa 29 Des 2026 08:56 WIB):
+  Perencanaan & Surat Perintah dari tugas PK hanya
+  memilih Keperluan Surat Perintah + Tanggal
+  Pelaksanaan; jenis/perihal/tempat/menimbang/
+  dasar/untuk otomatis mengikuti registrasi
+  (server isiOtomatisRencanaV403, kiriman manual
+  diabaikan), tampil ringkasan baca-saja layanan/
+  klien/jenis Litmas/pemohon/perihal/tempat.
+  Non-Litmas hanya tanggal. Ambil Nomor Saja tanpa
+  tugas tetap manual. View-only bernomor v4.01
+  tetap. Checkpoint per layanan: Litmas berhenti
+  Terkirim Srikandi (tanpa Wajib Lapor Terakhir/
+  Pengakhiran), Pembimbingan wajib lapor +
+  pengakhiran, layanan lain sesuai layanannya;
+  Detail/Monitoring/Profil/mobile satu sumber.
+  Test tools/test-v403.mjs.
