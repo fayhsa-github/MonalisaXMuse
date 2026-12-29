@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.58';
+const APP_VERSION = 'v4.59';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -2087,7 +2087,7 @@ function renderProfilModal() {
     `<div class="profile-head" style="margin-bottom:12px">
       <div>${fotoBesar}</div>
       <div class="grow"><h2 style="margin:0">${esc(m.nama || '-')}</h2>
-        <div class="meta">${esc(m.peran_label || m.peran || '-')}${m.seksi && !['PK','KASI','KASUBSI_REGISTRASI','KASUBSI_BIMKEMAS','KASUBSI_BIMKER'].includes(m.peran) ? ' • ' + esc(seksiLabel(m.seksi)) : ''}</div>
+        <div class="meta">${esc(m.peran_label || m.peran || '-')}${m.seksi && !['PK','PEGAWAI','KASI','KASUBSI_REGISTRASI','KASUBSI_BIMKEMAS','KASUBSI_BIMKER'].includes(m.peran) ? ' • ' + esc(seksiLabel(m.seksi)) : ''}</div>
         <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
           <label class="ghost sm" style="cursor:pointer;display:inline-flex;align-items:center;padding:6px 12px;border:1px solid var(--line);border-radius:999px">${m.foto_url ? 'Ganti Foto' : 'Unggah Foto'}<input type="file" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="unggahFotoProfil(this)"></label>
           ${m.foto_url ? '<button type="button" class="ghost sm" onclick="hapusFotoProfil()">Hapus Foto</button>' : ''}
@@ -2099,6 +2099,7 @@ function renderProfilModal() {
       <dt>Nama</dt><dd><b>${esc(m.nama || '-')}</b></dd>
       <dt>NIP</dt><dd>${esc(m.nip || '-')}</dd>
       <dt>Peran</dt><dd>${esc(m.peran_label || m.peran || '-')}</dd>
+      ${m.atasan_label ? `<dt>Atasan langsung</dt><dd>${esc(m.atasan_label.replace(/^di bawah /, ''))}</dd>` : ''}
       ${tugasTambahanLabel(m) ? `<dt>Tugas tambahan</dt><dd>${esc(tugasTambahanLabel(m))}</dd>` : ''}
       ${m.peran === 'PK' ? '' : `<dt>Seksi</dt><dd>${esc(seksiLabel(m.seksi) || '-')}</dd>`}
       ${m.jabatan_fungsional_label && m.jabatan_fungsional_label !== m.jabatan ? `<dt>Jabatan fungsional</dt><dd>${esc(m.jabatan_fungsional_label)}</dd>` : ''}
@@ -3408,7 +3409,7 @@ async function start(dariLogin) {
   const bannerSim = document.getElementById('modeSimulasiBanner');
   if (bannerSim) bannerSim.classList.toggle('hidden', !modeSimulasi());
   $('#userInfo').textContent = ME.nama;
-  $('#userRole').textContent = (ME.peran === 'PK' ? (ME.jabatan_fungsional_label || ME.peran_label) : (['KASI','KASUBSI_REGISTRASI','KASUBSI_BIMKEMAS','KASUBSI_BIMKER'].includes(ME.peran) ? ME.peran_label : ME.peran_label + ' • ' + seksiLabel(ME.seksi)))
+  $('#userRole').textContent = (ME.peran === 'PK' ? (ME.jabatan_fungsional_label || ME.peran_label) : (['PEGAWAI','KASI','KASUBSI_REGISTRASI','KASUBSI_BIMKEMAS','KASUBSI_BIMKER'].includes(ME.peran) ? ME.peran_label : ME.peran_label + ' • ' + seksiLabel(ME.seksi)))
     + (tugasTambahanLabel(ME) ? ' • Tugas tambahan: ' + tugasTambahanLabel(ME) : '');
   $('#topUser').textContent = ME.nama; // v2.60 label nama badge kanan atas
   $('#topUser').title = ME.nama || '';
@@ -4988,7 +4989,7 @@ async function renderDashboard(v) {
   v.innerHTML = `
   <div class="card dash-hero anim-in-1">
     <div class="card-head"><div><h2>Selamat ${new Date().getHours() < 11 ? 'pagi' : new Date().getHours() < 15 ? 'siang' : new Date().getHours() < 19 ? 'sore' : 'malam'}, ${esc(ME.nama.split(' ')[0])} 👋</h2>
-    <p class="muted" style="margin:0">Anda masuk sebagai <b>${esc(ME.peran_label)}</b>${ME.peran === 'PK' || ['KASI','KASUBSI_REGISTRASI','KASUBSI_BIMKEMAS','KASUBSI_BIMKER'].includes(ME.peran) ? '' : ' • ' + esc(seksiLabel(ME.seksi))}. ${cakupanTeks}</p></div>
+    <p class="muted" style="margin:0">Anda masuk sebagai <b>${esc(ME.peran_label)}</b>${ME.peran === 'PK' || ['PEGAWAI','KASI','KASUBSI_REGISTRASI','KASUBSI_BIMKEMAS','KASUBSI_BIMKER'].includes(ME.peran) ? '' : ' • ' + esc(seksiLabel(ME.seksi))}. ${cakupanTeks}</p></div>
     ${bisaBagianRegistrasi() ? `<button class="gold" onclick="show('registrasi-wizard', {fresh:true})" title="Wizard Registrasi: data klien, penjamin, assign layanan, penunjukan PK">+ Registrasi Baru</button>` : ''}</div>
     <div class="grid" style="margin-top:14px">
       <div class="stat clickable" role="button" tabindex="0" onclick="bukaKlienKeaktifan('')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();bukaKlienKeaktifan('')}"><b data-count="${klienBerjalanDash}">0</b><span class="stat-label">${labelKlien}</span><div class="stat-sub">${(d.klienAktif != null && d.klienBelumAktif != null) ? `Aktif Bimbingan: ${d.klienAktif} • Belum Aktif Bimbingan: ${d.klienBelumAktif}${d.klienLitmasSaja != null ? ` • Litmas Saja: ${d.klienLitmasSaja}` : ''}` : 'Rincian di menu Klien'}</div><div class="stat-sub"><button class="linklike" onclick="event.stopPropagation();bukaKlienArsip()">Arsip Berakhir: ${klienArsipDash}${d.klienBebasMurni != null ? ` (termasuk Bebas Murni: ${d.klienBebasMurni})` : ''}</button> • Total termasuk arsip: ${d.totalKlien}</div>${(d.klienAktifTerverifikasi != null) ? `<div class="stat-sub">Aktif Bimbingan terverifikasi: ${d.klienAktifTerverifikasi}</div>` : ''}${(d.residivisData != null && d.residivisGanda != null) ? `<div class="stat-sub">Residivis (data): ${d.residivisData} • Berakhir lalu dibimbing lagi: ${d.residivisGanda}</div>` : ''}</div>
@@ -10535,7 +10536,7 @@ const PERAN_INFO = {
   KASUBSI_BIMKEMAS: { label: 'Kasubsi Bimbingan Kemasyarakatan Anak/Dewasa', desc: 'Pembimbingan, pengawasan, izin & kelompok layanan seksinya; Anak/Dewasa mengikuti Seksi yang dipilih.' },
   KASUBSI_BIMKER: { label: 'Kasubsi Bimbingan Kerja Anak/Dewasa', desc: 'Asesmen kerja, program & penempatan mitra kerja sosial seksinya; Anak/Dewasa mengikuti Seksi yang dipilih.' },
   PK: { label: 'Pembimbing Kemasyarakatan', desc: 'Membuat Litmas, mendampingi & membimbing klien Anak dan Dewasa — hanya melihat beban kasus sendiri.' },
-  PEGAWAI: { label: 'Fungsional Umum', desc: 'Bukan pejabat dan bukan PK — Tata Usaha, operator, arsip, umum. Bawaan hanya Beranda, Surat Perintah nomor sendiri & Kritik & Saran; hak kerja diberi lewat Atur Fungsi Tugas (Operator Registrasi/TPP/Persuratan/Bimkemas/Bimker) atau Atur Peran Tambahan pembantu Kasubsi.' },
+  PEGAWAI: { label: 'Fungsional Umum', desc: 'Bukan pejabat dan bukan PK — Tata Usaha, operator, arsip, umum; berada di bawah Kasubsi atasan langsung yang dipilih Admin TU, seksi dan scope datanya mengikuti atasan. Bawaan hanya Beranda, Surat Perintah nomor sendiri & Kritik & Saran; hak kerja diberi lewat Atur Fungsi Tugas (Operator Registrasi/TPP/Persuratan/Bimkemas/Bimker) atau Atur Peran Tambahan pembantu Kasubsi.' },
   ADMIN_TU: { label: 'Admin TU', desc: 'Mengelola user, data referensi & hak akses. Satu-satunya yang boleh mengubah hak akses.' },
 };
 const PERAN_BADGE = { KEPALA: 'gold', KASI: 'info', KASUBSI_REGISTRASI: 'violet', KASUBSI_BIMKEMAS: 'violet', KASUBSI_BIMKER: 'violet', PK: '', PEGAWAI: 'info', ADMIN_TU: 'danger' };
@@ -10573,7 +10574,7 @@ async function renderUsers(v) {
 function renderUsersList() {
   const box = $('#usersList'); if (!box) return;
   const q = (USERS_FILTER.q || '').trim().toLowerCase();
-  const rows = USERS_ALL.filter(u => (!q || u.nama.toLowerCase().includes(q) || u.username.toLowerCase().includes(q) || (u.nip || '').toLowerCase().includes(q) || ((u.jabatan || '') + ' ' + (u.jabatan_fungsional_label || '')).toLowerCase().includes(q) || (u.bagian || '').toLowerCase().includes(q) || (u.pangkat_golongan || '').toLowerCase().includes(q) || (u.email_google || '').toLowerCase().includes(q)) && (!USERS_FILTER.peran || u.peran === USERS_FILTER.peran) && (!USERS_FILTER.seksi || u.seksi === USERS_FILTER.seksi));
+  const rows = USERS_ALL.filter(u => (!q || u.nama.toLowerCase().includes(q) || u.username.toLowerCase().includes(q) || (u.nip || '').toLowerCase().includes(q) || ((u.jabatan || '') + ' ' + (u.jabatan_fungsional_label || '')).toLowerCase().includes(q) || (u.bagian || '').toLowerCase().includes(q) || (u.atasan_label || '').toLowerCase().includes(q) || (u.pangkat_golongan || '').toLowerCase().includes(q) || (u.email_google || '').toLowerCase().includes(q)) && (!USERS_FILTER.peran || u.peran === USERS_FILTER.peran) && (!USERS_FILTER.seksi || u.seksi === USERS_FILTER.seksi));
   const bisaUbah = userBisaUbah();
   const kepalaReset2fa = !!(ME && ME.peran === 'KEPALA'); // v3.01 Kepala hanya reset 2FA Admin TU terkunci
   const saya = ME ? ME.id : null;
@@ -10584,7 +10585,7 @@ function renderUsersList() {
     <td>${u.pangkat_golongan ? esc(u.pangkat_golongan) : '<span class="muted">—</span>'}</td>
     <td>${u.jabatan ? esc(u.jabatan) : '<span class="muted">—</span>'}</td>
     <td>${u.bagian ? esc(u.bagian) : '<span class="muted">—</span>'}</td>
-    <td>${peranBadge(u)}${tugasTambahanLabel(u) ? `<div class="meta" style="margin-top:4px">Tugas tambahan: ${esc(tugasTambahanLabel(u))}</div>` : ''}</td><td><div class="info-chips" style="margin-top:0">${(u.fungsi || []).map(fungsiChipHTML).join('') || '<span class="muted small">—</span>'}</div></td><td>${u.peran === 'PK' ? '<span class="muted">—</span>' : esc(seksiLabel(u.seksi))}</td>
+    <td>${peranBadge(u)}${u.atasan_label ? `<div class="meta" style="margin-top:4px">${esc(u.atasan_label)}</div>` : (u.peran === 'PEGAWAI' ? '<div class="meta" style="margin-top:4px">Atasan Kasubsi belum diatur</div>' : '')}${tugasTambahanLabel(u) ? `<div class="meta" style="margin-top:4px">Tugas tambahan: ${esc(tugasTambahanLabel(u))}</div>` : ''}</td><td><div class="info-chips" style="margin-top:0">${(u.fungsi || []).map(fungsiChipHTML).join('') || '<span class="muted small">—</span>'}</div></td><td>${u.peran === 'PK' ? '<span class="muted">—</span>' : esc(seksiLabel(u.seksi))}</td>
     <td>${u.aktif ? '<span class="badge"><span class="dot"></span>Aktif</span>' : '<span class="badge danger">Nonaktif</span>'} ${u.must_change_password ? '<span class="meta-penanda warn">Wajib ganti password</span>' : ''} ${u.dua_fa_aktif ? '<span class="meta-penanda info">2FA aktif</span>' : ''}</td>
     ${bisaUbah ? `<td style="white-space:nowrap">
       <button class="ghost sm" onclick="openUserEditor(${u.id})">Ubah</button>
@@ -10611,6 +10612,23 @@ function peranDipilih(name) {
 // per peran) beda dari Fungsi Tugas (tugas tambahan per user).
 const SEKSI_LABEL = { UMUM: 'Umum / Tata Usaha', BKD: 'Seksi Bimbingan Klien Dewasa', BKA: 'Seksi Bimbingan Klien Anak' };
 function seksiLabel(kode) { return SEKSI_LABEL[kode] || kode || '-'; }
+// v4.59 — Fungsional Umum di bawah Kasubsi: Admin TU memilih
+// Kasubsi atasan langsung (orangnya); seksi Anak/Dewasa dan
+// scope data mengikuti atasan itu.
+function atasanKasubsiOptionsHTML(u) {
+  const terpilih = u && u.atasan_kasubsi_id ? String(u.atasan_kasubsi_id) : '';
+  const daftar = USERS_ALL.filter(x => String(x.peran || '').startsWith('KASUBSI') && x.aktif && (!u || x.id !== u.id))
+    .sort((a, b) => (a.seksi + a.peran_label + a.nama).localeCompare(b.seksi + b.peran_label + b.nama));
+  const adaTerpilih = daftar.some(x => String(x.id) === terpilih);
+  return '<option value="">— Pilih Kasubsi atasan langsung —</option>'
+    + (terpilih && !adaTerpilih && u.atasan_label ? `<option value="${esc(terpilih)}" selected>${esc(u.atasan_label.replace(/^di bawah /, ''))} (periksa lagi)</option>` : '')
+    + daftar.map(x => `<option value="${x.id}" ${String(x.id) === terpilih ? 'selected' : ''}>${esc(x.peran_label)} — ${esc(x.nama)}</option>`).join('');
+}
+function segarkanAtasanUserForm() {
+  const wrap = document.getElementById('uAtasanWrap');
+  if (!wrap) return;
+  wrap.style.display = peranDipilih('uPeran') === 'PEGAWAI' ? '' : 'none';
+}
 function userFormModalHTML(u) {
   const baru = !u;
   const saya = u && ME && ME.id === u.id;
@@ -10631,12 +10649,13 @@ function userFormModalHTML(u) {
       <div><label>No. HP (WhatsApp)</label><input id="uNoTelp" type="tel" inputmode="tel" data-no-hp value="${esc(u ? (u.no_telp || '') : '')}" placeholder="cth: 0812xxxxxxxx"></div>
       <div><label>Email Google</label><input id="uEmailGoogle" value="${esc(u ? (u.email_google || '') : '')}" placeholder="Contoh: nama@gmail.com"></div>
       <div><label>Seksi (pejabat; PK tidak dibedakan Anak/Dewasa)</label><select id="uSeksi">${['UMUM', 'BKD', 'BKA'].map(x => `<option value="${x}" ${(u ? u.seksi : 'UMUM') === x ? 'selected' : ''}>${SEKSI_LABEL[x]}</option>`).join('')}</select></div>
+      <div id="uAtasanWrap" style="display:${peranAwal === 'PEGAWAI' ? '' : 'none'}"><label>Atasan langsung — Kasubsi (khusus Fungsional Umum) <span class="req">*</span></label><select id="uAtasanKasubsi">${atasanKasubsiOptionsHTML(u)}</select><p class="hint" style="margin:4px 0 0">Fungsional Umum berada di bawah Kasubsi ini; seksi Anak/Dewasa dan scope datanya mengikuti atasan.</p></div>
       <div><label>Jenjang PK (khusus PK)</label><select id="uJabatan"><option value="">— Pembimbing Kemasyarakatan Ahli Pertama (bawaan) —</option>${['PK_PERTAMA', 'PK_MUDA', 'PK_MADYA', 'PK_UTAMA'].map(j => `<option value="${j}" ${u && u.jabatan_fungsional === j ? 'selected' : ''}>${JABATAN_LABEL_FE[j]}</option>`).join('')}</select></div>
       ${baru ? '' : `<div><label>Status</label><select id="uAktif"><option value="1" ${u.aktif ? 'selected' : ''}>Aktif</option><option value="0" ${!u.aktif ? 'selected' : ''} ${kunciPeran ? 'disabled' : ''}>Nonaktif</option></select></div>`}
     </div>
     <p class="hint">Peran PK: jabatan otomatis mengikuti Jenjang PK dan semua PK bisa tugas Anak/Dewasa (seksi tidak dipakai untuk PK); nomor telepon genggam untuk WhatsApp dan alamat email Google bila ada.</p>
     <label style="margin-top:10px">Peran (Hak Akses menu) <span class="req">*</span></label>
-    <div class="role-grid">${Object.entries(PERAN_INFO).map(([k, x]) => `<label class="role-card${kunciPeran ? ' disabled' : ''}"><input type="radio" name="uPeran" value="${k}" ${peranAwal === k ? 'checked' : ''} ${kunciPeran ? 'disabled' : ''}><b>${x.label}</b><span>${x.desc}</span></label>`).join('')}</div>
+    <div class="role-grid">${Object.entries(PERAN_INFO).map(([k, x]) => `<label class="role-card${kunciPeran ? ' disabled' : ''}"><input type="radio" name="uPeran" value="${k}" ${peranAwal === k ? 'checked' : ''} ${kunciPeran ? 'disabled' : ''} onchange="segarkanAtasanUserForm()"><b>${x.label}</b><span>${x.desc}</span></label>`).join('')}</div>
     ${kunciPeran ? '<p class="hint">Peran dan status tidak bisa diubah di sini: ' + (saya ? 'ini akun Anda sendiri.' : 'ini satu-satunya Admin TU aktif — tambah Admin TU lain dulu.') + '</p>' : ''}
     <p class="hint">Peran menentukan Hak Akses menu; pegawai pembantu Kasubsi diberi Peran Tambahan lewat tombol Atur Peran Tambahan dan Fungsi Tugas diatur terpisah lewat tombol Atur Fungsi Tugas.</p>`;
 }
@@ -10663,8 +10682,10 @@ async function simpanUserForm(id) {
   const no_telp = $('#uNoTelp').value.trim() || null;
   const email_google = $('#uEmailGoogle').value.trim() || null;
   const jenis_kelamin = $('#uJenisKelamin').value || null;
+  const atasan_kasubsi_id = peran === 'PEGAWAI' ? (Number(($('#uAtasanKasubsi') || {}).value) || null) : null;
   if (!nama) { toast('Nama wajib diisi.', 'err'); return; }
   if (!peran) { toast('Pilih peran user.', 'err'); return; }
+  if (peran === 'PEGAWAI' && !atasan_kasubsi_id) { toast('Fungsional Umum wajib dipilihkan Kasubsi atasan langsung.', 'err'); return; }
   // v2.36 — Kasi/Kasubsi wajib seksi Anak/Dewasa (sama server).
   if (['KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'].includes(peran)
     && !['BKA', 'BKD'].includes(seksi)) {
@@ -10676,11 +10697,11 @@ async function simpanUserForm(id) {
       if (!username || !pass) { toast('Username dan password awal wajib diisi.', 'err'); return; }
       if (!nip) { toast('NIP wajib diisi untuk user baru (login memakai NIP).', 'err'); return; }
       if (pass.length < 6) { toast('Password awal minimal 6 karakter.', 'err'); return; }
-      await api('/api/users', { method: 'POST', body: JSON.stringify({ username, nip, nama, password: pass, peran, seksi, jabatan_fungsional: jabatan, pangkat_golongan, jabatan: jabatanTxt, bagian, no_telp, email_google, jenis_kelamin }) });
+      await api('/api/users', { method: 'POST', body: JSON.stringify({ username, nip, nama, password: pass, peran, seksi, atasan_kasubsi_id, jabatan_fungsional: jabatan, pangkat_golongan, jabatan: jabatanTxt, bagian, no_telp, email_google, jenis_kelamin }) });
       toastTersimpan('User dibuat. Minta user ganti password saat login pertama.');
     } else {
       const aktif = $('#uAktif').value === '1' ? 1 : 0;
-      await api('/api/users/' + id, { method: 'PUT', body: JSON.stringify({ nama, nip, peran, seksi, aktif, jabatan_fungsional: jabatan, pangkat_golongan, jabatan: jabatanTxt, bagian, no_telp, email_google, jenis_kelamin }) });
+      await api('/api/users/' + id, { method: 'PUT', body: JSON.stringify({ nama, nip, peran, seksi, atasan_kasubsi_id, aktif, jabatan_fungsional: jabatan, pangkat_golongan, jabatan: jabatanTxt, bagian, no_telp, email_google, jenis_kelamin }) });
       toastTersimpan('User diperbarui.');
     }
     closeModal(); show('users');
