@@ -115,6 +115,11 @@ const dataAnakV395 = require('./lib/data-anak-belum-lengkap-v395');
 const checkpointV402 = require('./lib/checkpoint-tahap-v402');
 // v4.38 — isian Sidang TPP + laporan bulanan Operator TPP.
 const sidangTppV438 = require('./lib/sidang-tpp-v438');
+// v4.62 — isian daftar Sidang TPP per jenis + proses selain
+// Litmas (izin keluar negeri/pencabutan/diversi/pengadilan
+// anak/lainnya) alur bukti-draft-anev-Layak-daftar-keputusan
+// yang sama dengan Litmas.
+const sidangTppV462 = require('./lib/sidang-tpp-jenis-v462');
 // v4.39 — filter + paginasi menu Registrasi.
 const registrasiFilterV439 = require('./lib/registrasi-filter-v439');
 // v4.40 — fokus Data Anak Belum Lengkap registrasi 2027+.
@@ -987,6 +992,12 @@ function migrateV13() {
     // v1.3 koreksi SE 208 — Litmas Antar-Bapas. hari_kerja di tabel satu angka
     // (7); pengecualian anak (3 hari) ditangani di kode hariKerjaJenis().
     ['ANTAR_BAPAS', 'Litmas Antar-Bapas', 7, 'PASCA_AJUDIKASI', 'Umum'],
+    // v4.62 — proses selain Litmas integrasi yang juga daftar
+    // Sidang TPP + anev seperti Litmas (Fayhsa 29 Des 2026
+    // 23:06-23:07 WIB): episode yang sama, jenis prosesnya ini.
+    ['IZIN_KELUAR_NEGERI', 'Izin Keluar Negeri', 7, 'PASCA_AJUDIKASI', 'Umum'],
+    ['PENCABUTAN', 'Pencabutan', 7, 'PASCA_AJUDIKASI', 'Umum'],
+    ['LAINNYA', 'Lainnya — Sidang TPP', 7, 'PASCA_AJUDIKASI', 'Umum'],
   ];
   const insJenis = db.prepare('INSERT OR IGNORE INTO jenis_litmas (kode,nama,hari_kerja,tahap,kategori) VALUES (?,?,?,?,?)');
   for (const row of jenisLitmasSeed) insJenis.run(...row);
@@ -11961,14 +11972,23 @@ app.get('/api/mobile/v1/sidang-tpp', requireMobilePkV363, (req, res) => {
   // v4.61 — form mobile menerima isian otomatis tugasnya:
   // yang otomatis terisi dihitung lengkap dan tidak diisi lagi,
   // PK hanya melengkapi field yang belum otomatis.
-  let isianOtomatis = null;
+  let isianOtomatis = null, jenisDaftarMobile = null;
   if (req.query.tugas_id) {
     const { lit } = tugasLitmasMobileV364(req.user, req.query.tugas_id);
-    if (lit) isianOtomatis = isianOtomatisTppV438(null, lit, null);
+    if (lit) {
+      isianOtomatis = isianOtomatisTppV438(null, lit, null);
+      jenisDaftarMobile = sidangTppV462.infoJenisDaftarTppV462(
+        sidangTppV462.tentukanJenisDaftarTppV462({
+          jenisUsulan: isianOtomatis.jenis_usulan,
+          jenisLitmas: lit.jenis_litmas,
+          kategori: isianOtomatis.kategori }));
+    }
   }
   res.json({ ok: true, jadwal, pendaftaran_saya: pendaftaranSaya,
-    field_isian: sidangTppV438.FIELD_ISIAN_TPP_V438
-      .map(([kunci, label]) => ({ kunci, label })),
+    jenis_daftar: jenisDaftarMobile,
+    field_isian: jenisDaftarMobile ? jenisDaftarMobile.field
+      : sidangTppV438.FIELD_ISIAN_TPP_V438
+        .map(([kunci, label]) => ({ kunci, label })),
     isian_otomatis: isianOtomatis });
 });
 app.post('/api/mobile/v1/sidang-tpp/:jadwal_id/daftar',
@@ -12004,14 +12024,16 @@ app.post('/api/mobile/v1/sidang-tpp/:jadwal_id/daftar',
     const form = formPesertaSidangV177({
       deskripsi_usulan: b.deskripsi, rekomendasi: b.rekomendasi,
       kelengkapan: b.kelengkapan, risiko: b.risiko,
+      jenis_daftar_tpp: b.jenis_daftar_tpp,
       isian: b.isian }, lit);
     if (form.tingkat_risiko_tidak_sah) {
       return res.status(400).json({ error: 'Tingkat risiko harus Rendah, Sedang, atau Tinggi.' });
     }
     const isianSalahform = validasiIsianManualV438(form.isian_manual || {});
     if (isianSalahform) return res.status(400).json({ error: isianSalahform });
-    const kurangMobile = isianDaftarSidangV461(s, lit, form).kurang;
-    if (kurangMobile.length) return tolakIsianDaftarKurangV461(res, kurangMobile);
+    const daftarMobile = isianDaftarSidangV461(s, lit, form);
+    const kurangMobile = daftarMobile.kurang;
+    if (kurangMobile.length) return tolakIsianDaftarKurangV461(res, kurangMobile, daftarMobile.jenis_daftar);
     const info = insertPesertaSidangV438(s, lit, form, req.user.id);
     simpanRisikoPesertaSidangV180(lit, form);
     if (antrean.alur) {
@@ -18223,6 +18245,8 @@ app.post('/api/litmas', requireAuth, requireRegistrasi('litmas', 'buat'), (req, 
     DIVERSI: 'Litmas Diversi', PERADILAN_ANAK: 'Litmas Peradilan Anak',
     ANAK_DI_BAWAH_12: 'Litmas Anak <12 thn', SIDANG: 'Litmas Sidang/Pengadilan',
     PERADILAN_DEWASA: 'Litmas Sidang/Pengadilan',
+    IZIN_KELUAR_NEGERI: 'Izin Keluar Negeri',
+    PENCABUTAN: 'Pencabutan', LAINNYA: 'Lainnya — Sidang TPP',
   }[kodeLitmasBaru] || (kodeLitmasBaru ? 'Litmas ' + kodeLitmasBaru : 'Litmas');
   const tahapLitmasBaru = tahapDariJenis(kodeLitmasBaru) || 'PRA_AJUDIKASI';
   // v1.50 — penjamin satu sumber: penjamin_id terpilih (aktif/
@@ -21296,7 +21320,7 @@ app.get('/api/sidang/laporan-bulanan', requireAuth, (req, res) => {
     return res.status(403).json({ error: 'Laporan bulanan Sidang TPP untuk Operator Sidang TPP dan pejabat berwenang.' });
   }
   let rows = db.prepare(`SELECT sk.*, s.tanggal AS tanggal_sidang_jadwal,
-      s.no_sidang, k.nama AS klien_nama, k.kategori AS klien_kategori,
+      s.no_sidang, s.jenis_sidang, k.nama AS klien_nama, k.kategori AS klien_kategori,
       k.pk_id AS klien_pk_id, l.pk_id AS litmas_pk_id
     FROM sidang_klien sk
     JOIN sidang_tpp s ON CAST(s.id AS INTEGER)=CAST(sk.sidang_id AS INTEGER)
@@ -21310,22 +21334,24 @@ app.get('/api/sidang/laporan-bulanan', requireAuth, (req, res) => {
         && pesertaSidangMilikPk(it, req.user.id)));
   }
   const data = rows.map(it => {
-    const s = { id: it.sidang_id, tanggal: it.tanggal_sidang_jadwal };
+    const s = { id: it.sidang_id, tanggal: it.tanggal_sidang_jadwal,
+      jenis_sidang: it.jenis_sidang };
     return { ...it, ...isianPesertaTppV438(s, it) };
   });
   if (String(req.query.format || '').toLowerCase() === 'csv') {
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition',
       `attachment; filename="laporan-bulanan-sidang-tpp-${bulan}.csv"`);
-    return res.send(sidangTppV438.laporanBulananCsvV438(data));
+    return res.send(sidangTppV462.laporanBulananCsvV462(data));
   }
   const namaBulan = new Date(bulan + '-01T00:00:00')
     .toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
-  const kepala = sidangTppV438.FIELD_ISIAN_TPP_V438
+  const kepala = sidangTppV462.FIELD_SEMUA_TPP_V462
     .map(([, label]) => `<th>${escHtml(label)}</th>`).join('');
   const isi = data.map((r, i) => '<tr><td>' + (i + 1) + '</td>'
-    + sidangTppV438.KUNCI_ISIAN_TPP_V438
-      .map(kunci => `<td>${escHtml(r.isian[kunci] || '-')}</td>`).join('')
+    + `<td>${escHtml((r.jenis_daftar && r.jenis_daftar.label) || 'Litmas')}</td>`
+    + sidangTppV462.FIELD_SEMUA_TPP_V462
+      .map(([kunci]) => `<td>${escHtml(r.isian[kunci] || '-')}</td>`).join('')
     + `<td><b>${escHtml(r.keputusan || 'Belum diputuskan')}</b></td>`
     + `<td>${escHtml(r.catatan_keputusan || '-')}</td></tr>`).join('');
   res.send(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">
@@ -21338,8 +21364,8 @@ th,td{border:1px solid #999;padding:4px;vertical-align:top;text-align:left}
 th{background:#0B1F3A;color:#fff}</style></head><body>
 <h1>LAPORAN BULANAN SIDANG TPP</h1>
 <div class="sub">Bapas Kelas I Jakarta Barat • ${escHtml(namaBulan)} • ${data.length} usulan</div>
-<table><thead><tr><th>No</th>${kepala}<th>Keputusan</th><th>Catatan Keputusan</th></tr></thead>
-<tbody>${isi || '<tr><td colspan="29">Tidak ada peserta Sidang TPP bulan ini.</td></tr>'}</tbody></table>
+<table><thead><tr><th>No</th><th>Jenis Daftar</th>${kepala}<th>Keputusan</th><th>Catatan Keputusan</th></tr></thead>
+<tbody>${isi || '<tr><td colspan="44">Tidak ada peserta Sidang TPP bulan ini.</td></tr>'}</tbody></table>
 </body></html>`);
 });
 app.get('/api/sidang/:id', requireAuth, (req, res) => {
@@ -21988,6 +22014,16 @@ function isianOtomatisTppV438(s, l, sk) {
   ], ' — ');
   const alamatPj = pj ? sidangTppV438.gabungV438(
     [pj.alamat, pj.kelurahan, pj.kecamatan], ', ') : null;
+  // v4.62 — isian khusus izin keluar negeri otomatis dari
+  // permohonan izin terakhir klien ini (bila ada).
+  let izinLn = null;
+  if (k) {
+    try {
+      izinLn = db.prepare(`SELECT * FROM izin
+        WHERE klien_id IN (?, ?||'.0') AND jenis='LUAR_NEGERI'
+        ORDER BY id DESC LIMIT 1`).get(sid(k.id), sid(k.id));
+    } catch (e) { izinLn = null; }
+  }
   return {
     no_register_litmas: (l && l.no_permintaan)
       || (sk && sk.no_register_litmas_lama)
@@ -22028,13 +22064,17 @@ function isianOtomatisTppV438(s, l, sk) {
     kategori: k ? k.kategori : null,
     kriminogenik: asesmen.kriminogenik
       || (sk && sk.faktor_kriminogenik) || null,
+    tujuan_negara: izinLn ? izinLn.tujuan : null,
+    alasan_izin_keluar_negeri: izinLn ? izinLn.alasan : null,
+    tanggal_berangkat: izinLn ? izinLn.tgl_berangkat : null,
+    tanggal_kembali: izinLn ? izinLn.tgl_pulang : null,
   };
 }
 function isianManualDariBodyV438(b) {
   const sumber = (b && typeof b.isian === 'object' && b.isian)
     ? b.isian : (b || {});
   const manual = {};
-  for (const kunci of sidangTppV438.KUNCI_ISIAN_TPP_V438) {
+  for (const [kunci] of sidangTppV462.FIELD_SEMUA_TPP_V462) {
     const v = sidangTppV438.bersihV438(sumber[kunci]);
     if (v) manual[kunci] = v.slice(0, 2000);
   }
@@ -22045,11 +22085,12 @@ function isianManualDariBodyV438(b) {
   return manual;
 }
 function validasiIsianManualV438(manual) {
-  for (const kunci of sidangTppV438.FIELD_TANGGAL_TPP_V438) {
+  for (const kunci of [...sidangTppV438.FIELD_TANGGAL_TPP_V438,
+    ...sidangTppV462.FIELD_TANGGAL_KHUSUS_V462]) {
     const v = manual[kunci];
     if (v && (!/^\d{4}-\d{2}-\d{2}$/.test(v)
         || dayjs(v).format('YYYY-MM-DD') !== v)) {
-      const label = sidangTppV438.FIELD_ISIAN_TPP_V438
+      const label = sidangTppV462.FIELD_SEMUA_TPP_V462
         .find(([k2]) => k2 === kunci)[1];
       return label + ' tidak valid — pilih tanggal yang benar.';
     }
@@ -22063,11 +22104,22 @@ function isianPesertaTppV438(s, sk) {
   let snapshot = {};
   try { snapshot = JSON.parse((sk && sk.isian_json) || '{}') || {}; }
   catch (e) { snapshot = {}; }
-  const isian = sidangTppV438.gabungIsianTppV438(otomatis, snapshot);
+  const isian = sidangTppV462.gabungIsianJenisTppV462(otomatis, snapshot);
   if (sk && sk.rekomendasi) isian.rekomendasi = sk.rekomendasi;
   if (sk && sk.deskripsi_usulan) isian.deskripsi_usulan = sk.deskripsi_usulan;
+  // v4.62 — jenis daftar peserta: snapshot pendaftaran, atau
+  // turunan jenis jadwal/usulan untuk peserta lama.
+  const jenisDaftar = sidangTppV462.infoJenisDaftarTppV462(
+    sidangTppV462.tentukanJenisDaftarTppV462({
+      eksplisit: snapshot.jenis_daftar_tpp,
+      jenisSidang: s && s.jenis_sidang,
+      jenisUsulan: (sk && sk.jenis_usulan) || otomatis.jenis_usulan,
+      jenisLitmas: l && l.jenis_litmas,
+      kategori: otomatis.kategori }));
   return { isian, isian_otomatis: otomatis,
-    isian_kurang: sidangTppV438.fieldKurangTppV438(isian) };
+    jenis_daftar: jenisDaftar,
+    isian_kurang: sidangTppV462.fieldKurangJenisTppV462(
+      jenisDaftar.kode, isian) };
 }
 // v4.61 — semua 26 isian wajib lengkap sebelum bisa didaftarkan
 // (Fayhsa 29 Des 2026 23:03 WIB). Satu hitungan untuk semua
@@ -22075,25 +22127,42 @@ function isianPesertaTppV438(s, sk) {
 // yang kurang, tidak ada peserta setengah terisi yang tertulis.
 function isianDaftarSidangV461(s, l, form) {
   const otomatis = isianOtomatisTppV438(s, l, null);
-  const isian = sidangTppV438.gabungIsianTppV438(otomatis, {
+  const isian = sidangTppV462.gabungIsianJenisTppV462(otomatis, {
     ...(form.isian_manual || {}),
     rekomendasi: form.rekomendasi,
     deskripsi_usulan: form.deskripsi_usulan,
   });
-  return { isian, kurang: sidangTppV438.fieldKurangTppV438(isian) };
+  // v4.62 — wajib lengkap mengikuti jenis daftarnya: Litmas
+  // 26 isian, izin keluar negeri/pencabutan/diversi/
+  // pengadilan anak/lainnya field jenis itu saja.
+  const jenisDaftar = sidangTppV462.infoJenisDaftarTppV462(
+    sidangTppV462.tentukanJenisDaftarTppV462({
+      eksplisit: form.jenis_daftar_tpp,
+      jenisSidang: s && s.jenis_sidang,
+      jenisUsulan: form.jenis_usulan || otomatis.jenis_usulan,
+      jenisLitmas: l && l.jenis_litmas,
+      kategori: otomatis.kategori }));
+  return { isian, jenis_daftar: jenisDaftar,
+    kurang: sidangTppV462.fieldKurangJenisTppV462(
+      jenisDaftar.kode, isian) };
 }
-function tolakIsianDaftarKurangV461(res, kurang) {
+function tolakIsianDaftarKurangV461(res, kurang, jenisDaftar) {
+  const labelJenis = jenisDaftar ? jenisDaftar.label : 'Litmas';
+  const jumlah = jenisDaftar ? jenisDaftar.field.length : 26;
   return res.status(400).json({
-    error: 'Isian daftar Sidang TPP belum lengkap — lengkapi dulu: '
+    error: 'Isian daftar Sidang TPP (' + labelJenis
+      + ') belum lengkap — lengkapi dulu: '
       + kurang.map(k => k.label).join(', ')
-      + '. Peserta belum bisa didaftarkan sebelum 26 isian lengkap.',
+      + '. Peserta belum bisa didaftarkan sebelum ' + jumlah
+      + ' isian ' + labelJenis + ' lengkap.',
+    jenis_daftar: jenisDaftar || null,
     isian_kurang: kurang,
     wajib_kurang: kurang.map(k => ({ field: k.kunci, label: k.label,
       pesan: k.label + ' wajib diisi.' })),
   });
 }
 function insertPesertaSidangV438(s, l, form, userId) {
-  const { isian, kurang } = isianDaftarSidangV461(s, l, form);
+  const { isian, kurang, jenis_daftar } = isianDaftarSidangV461(s, l, form);
   if (kurang.length) {
     throw { status: 400, isian_kurang: kurang,
       error: 'Isian daftar Sidang TPP belum lengkap — lengkapi dulu: '
@@ -22109,7 +22178,7 @@ function insertPesertaSidangV438(s, l, form, userId) {
     .run(sid(s.id), sid(l.id), sid(l.klien_id), form.jenis_usulan,
       form.asal_permohonan, form.rekomendasi, form.deskripsi_usulan,
       form.kelengkapan, form.tingkat_risiko, sid(userId),
-      JSON.stringify(isian), sid(userId));
+      JSON.stringify({ ...isian, jenis_daftar_tpp: jenis_daftar.kode }), sid(userId));
 }
 function kategoriPesertaTppV438(sk) {
   const k = sk ? db.prepare('SELECT kategori FROM klien WHERE id=?')
@@ -22184,6 +22253,7 @@ function formPesertaSidangV177(b, l) {
     kelengkapan: bersih(b && b.kelengkapan, l && l.kelengkapan),
     tingkat_risiko: risikoCocok,
     tingkat_risiko_tidak_sah: !!risikoTeks && !risikoCocok,
+    jenis_daftar_tpp: bersih(b && b.jenis_daftar_tpp, null),
     isian_manual: isianManualDariBodyV438(b),
   };
 }
@@ -22261,8 +22331,9 @@ app.post('/api/sidang/:id/klien', requireAuth, (req, res) => {
   }
   const isianSalah = validasiIsianManualV438(form.isian_manual || {});
   if (isianSalah) return res.status(400).json({ error: isianSalah });
-  const kurangDaftar = isianDaftarSidangV461(s, l, form).kurang;
-  if (kurangDaftar.length) return tolakIsianDaftarKurangV461(res, kurangDaftar);
+  const daftarDaftar = isianDaftarSidangV461(s, l, form);
+  const kurangDaftar = daftarDaftar.kurang;
+  if (kurangDaftar.length) return tolakIsianDaftarKurangV461(res, kurangDaftar, daftarDaftar.jenis_daftar);
   const info = insertPesertaSidangV438(s, l, form, req.user.id);
   simpanRisikoPesertaSidangV180(l, form);
   const alur = antrean.alur;
@@ -22404,7 +22475,11 @@ app.put('/api/sidang-klien/:id/isian', requireAuth, (req, res) => {
     }
   }
   const otomatis = isianOtomatisTppV438(s, l, sk);
-  const isian = sidangTppV438.gabungIsianTppV438(otomatis, manual);
+  const isian = sidangTppV462.gabungIsianJenisTppV462(otomatis, manual);
+  isian.jenis_daftar_tpp = sidangTppV462.tentukanJenisDaftarTppV462({
+    eksplisit: b.jenis_daftar_tpp, jenisSidang: s.jenis_sidang,
+    jenisUsulan: sk.jenis_usulan || otomatis.jenis_usulan,
+    jenisLitmas: l && l.jenis_litmas, kategori: otomatis.kategori });
   const rekomendasi = manual.rekomendasi || sk.rekomendasi || null;
   const deskripsi = manual.deskripsi_usulan || sk.deskripsi_usulan || null;
   const kelengkapan = sidangTppV438.bersihV438(b.kelengkapan)
@@ -35384,9 +35459,16 @@ app.get('/api/antrian-tpp', requireAuth, requireMatrixOrFungsi('sidang', 'lihat'
     const litBaris = litmasIdEpisode
       ? db.prepare('SELECT * FROM litmas WHERE id=?').get(litmasIdEpisode)
       : null;
+    const isianOtomatisAntrean = litBaris
+      ? isianOtomatisTppV438(null, litBaris, null) : {};
+    const jenisDaftarAntrean = sidangTppV462.infoJenisDaftarTppV462(
+      sidangTppV462.tentukanJenisDaftarTppV462({
+        jenisUsulan: r.jenis_usulan || isianOtomatisAntrean.jenis_usulan,
+        jenisLitmas: litBaris && litBaris.jenis_litmas,
+        kategori: isianOtomatisAntrean.kategori }));
     return { ...proyeksiAlur(r), litmas_id: litmasIdEpisode,
-      isian_otomatis: litBaris
-        ? isianOtomatisTppV438(null, litBaris, null) : {},
+      jenis_daftar: jenisDaftarAntrean,
+      isian_otomatis: isianOtomatisAntrean,
       pk_id_efektif: pkEfektif,
       ...infoPkV455(pkEfektif),
       pk_nama: namaPk(pkEfektif) || r.pk_nama || null,
@@ -35447,8 +35529,9 @@ app.post('/api/alur/:id/jadwal-sidang', requireAuth, (req, res) => {
     }
     const isianSalahform = validasiIsianManualV438(form.isian_manual || {});
     if (isianSalahform) return res.status(400).json({ error: isianSalahform });
-    const kurangAlur = isianDaftarSidangV461(s, l, form).kurang;
-    if (kurangAlur.length) return tolakIsianDaftarKurangV461(res, kurangAlur);
+    const daftarAlur = isianDaftarSidangV461(s, l, form);
+    const kurangAlur = daftarAlur.kurang;
+    if (kurangAlur.length) return tolakIsianDaftarKurangV461(res, kurangAlur, daftarAlur.jenis_daftar);
     const infoK = insertPesertaSidangV438(s, l, form, req.user.id);
     simpanRisikoPesertaSidangV180(l, form);
     setTahapAlur(a.id, 'SIDANG_TPP', { eventJenis: 'SIDANG_DIJADWALKAN',
@@ -35473,9 +35556,10 @@ app.post('/api/alur/:id/jadwal-sidang', requireAuth, (req, res) => {
   }
   const isianSalahBaru = validasiIsianManualV438(formBaru.isian_manual || {});
   if (isianSalahBaru) return res.status(400).json({ error: isianSalahBaru });
-  const kurangBaru = isianDaftarSidangV461(
-    { tanggal: b.tanggal }, l, formBaru).kurang;
-  if (kurangBaru.length) return tolakIsianDaftarKurangV461(res, kurangBaru);
+  const daftarBaru = isianDaftarSidangV461(
+    { tanggal: b.tanggal, jenis_sidang: b.jenis_sidang }, l, formBaru);
+  const kurangBaru = daftarBaru.kurang;
+  if (kurangBaru.length) return tolakIsianDaftarKurangV461(res, kurangBaru, daftarBaru.jenis_daftar);
   const no = b.no_sidang || ('TPP-' + String(b.tanggal).replace(/-/g, '') + '-' + String(Date.now()).slice(-4));
   let infoS;
   try {
@@ -35484,10 +35568,13 @@ app.post('/api/alur/:id/jadwal-sidang', requireAuth, (req, res) => {
       VALUES (?,?,?,?,?,?,?,?,?,?)`)
       .run(no, b.tanggal, waktu, b.tempat || null,
         b.keterangan ? String(b.keterangan).trim() : null,
-        b.ketua || null, b.peserta || null, 'Terjadwal', 'LITMAS', sid(req.user.id));
+        b.ketua || null, b.peserta || null, 'Terjadwal',
+        daftarBaru.jenis_daftar.kode === 'IZIN_KELUAR_NEGERI' ? 'IZIN'
+          : daftarBaru.jenis_daftar.kode === 'PENCABUTAN' ? 'PENCABUTAN' : 'LITMAS',
+        sid(req.user.id));
   } catch (e) {
     infoS = db.prepare('INSERT INTO sidang_tpp (no_sidang,tanggal,tempat,ketua,peserta,status,jenis_sidang,created_by) VALUES (?,?,?,?,?,?,?,?)')
-      .run(no, b.tanggal, b.tempat || null, b.ketua || null, b.peserta || null, 'Terjadwal', 'LITMAS', sid(req.user.id));
+      .run(no, b.tanggal, b.tempat || null, b.ketua || null, b.peserta || null, 'Terjadwal', daftarBaru.jenis_daftar.kode === 'IZIN_KELUAR_NEGERI' ? 'IZIN' : daftarBaru.jenis_daftar.kode === 'PENCABUTAN' ? 'PENCABUTAN' : 'LITMAS', sid(req.user.id));
   }
   const infoK = insertPesertaSidangV438(
     { id: infoS.lastInsertRowid, tanggal: b.tanggal }, l, formBaru,
