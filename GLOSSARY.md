@@ -371,3 +371,5 @@ beda-beda oleh orang atau agen berikutnya.
 - **Alur Proses Klien** (v4.28): penanda klien sudah aktif/belum di Bapas di Profil Klien — Registrasi → Program Aktif → Bimbingan → Pembimbingan turunan keaktifan satu sumber; Litmas/Rekomendasi/Sidang TPP hanya di Alur Litmas karena bisa lebih dari satu usulan.
 - **Toast Monalisa** (v4.30): notifikasi pojok kanan bawah satu pintu — **Tersimpan** hijau-navy-emas, **Gagal menyimpan/Belum berhasil** merah beralasan, **Perhatian** emas gelap, **Informasi** navy; teks putih kontras terang+gelap, tidak menutup tombol, hilang otomatis.
 - **Bukti Pelaksanaan Sprint** (v4.31): lampiran halaman kedua PDF Surat Perintah per keperluan, tabel satu kesatuan satu pelaksana satu baris (Hari/Tanggal/pengesah diisi saat pelaksanaan, cukup ruang TTD + stempel), cetak HTML sama.
+- **Kartu HP tabel** (v4.32): baris tabel di HP jadi kartu tanpa header tabel di atasnya, label per sel, Aksi di kaki kartu menyatu.
+- **Web HP** (v4.33): Monalisa di browser HP, tampilan sama desktop hanya responsif; beda dari Monalisa Mobile (aplikasi Expo).

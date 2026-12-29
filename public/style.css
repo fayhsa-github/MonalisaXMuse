@@ -5289,3 +5289,104 @@ html[data-tema="gelap"] .toast-pesan-v430{color:#ffffff}
 .sukses-toast-v396 .icon-btn{color:#ffffff}
 html[data-tema="gelap"] .sukses-toast-v396{background:linear-gradient(135deg,#14532d,#12365e);color:#ffffff}
 @media(max-width:640px){.sukses-toast-v396{right:12px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:calc(100vw - 24px)}}
+
+/* v4.32 — kartu HP Klien Bimbingan + tabel kartu lain
+   (screenshot Fayhsa 29 Des 2026 12:20 WIB): header tabel
+   tampil kotak Aksi/Klien/Program di atas kartu HP karena
+   aturan sembunyi thead HP hanya Tugas Saya/Monitoring.
+   HP header hilang kartu langsung, Aksi menyatu kaki kartu. */
+@media(max-width:640px){
+  table.tabel-rapi-v407 thead{display:none}
+  .bimbingan-tabel-v415 td.col-aksi-bimbingan-v415{grid-column:1/-1;order:99;width:auto;margin:2px -16px -14px;padding:10px 16px;border-top:1px solid var(--hairline);border-radius:0 0 14px 14px;background:var(--canvas-soft)}
+  .bimbingan-tabel-v415 td.col-aksi-bimbingan-v415::before{display:none}
+  .bimbingan-tabel-v415 .fan-aksi-v408{display:flex;justify-content:flex-start;width:100%}
+  table.tabel-rapi-v407:not(.bimbingan-tabel-v415):not(.tugas-tabel):not(.monlit-tabel) td:has(.fan-aksi-v408){grid-column:1/-1;margin:2px -16px -14px;padding:10px 16px;border-top:1px solid var(--hairline);border-radius:0 0 14px 14px;background:var(--canvas-soft)}
+  table.tabel-rapi-v407 td:has(.fan-aksi-v408)::before{display:none}
+}
+
+
+/* v4.33 — web HP sama bahasa visual desktop (kata Fayhsa
+   29 Des 2026 12:21 WIB): browser HP hanya responsif
+   (satu kolom, kartu baris, drawer, lembar aksi), bukan
+   gaya lain. Token, warna teks, radius, tombol, modal,
+   kartu, tabel, chip, tab persis desktop terang/gelap.
+   Mobile apps Expo memang beda, tidak diubah paket ini. */
+@media(max-width:900px){
+  .app-main main{padding:20px 16px 24px}
+  .topbar{background:var(--surface);border-bottom:1px solid var(--line);color:var(--ink)}
+  .sidebar{background:linear-gradient(180deg,var(--navy),var(--navy-deep));color:#e2e8f0}
+  html[data-tema="gelap"] .sidebar{background:linear-gradient(180deg,#12264a,#0a1830)}
+  .side-nav button{min-height:42px;font-size:14px;border-radius:12px;color:#cbd5e1}
+  .side-nav button.active{background:rgba(255,255,255,.12);color:#fff;box-shadow:inset 3px 0 0 var(--gold)}
+  .hamburger{background:var(--surface);border:1px solid var(--line);color:var(--ink);border-radius:12px;min-width:42px;min-height:42px}
+}
+@media(max-width:640px){
+  body{font-size:15px;color:var(--ink);background:var(--bg)}
+  h2{font-size:26px;color:var(--ink)}
+  .topbar{padding:12px 16px;gap:12px}
+  .topbar h1{font-size:20px;color:var(--ink)}
+  .topbar .sub{color:var(--muted)}
+  .card,.stat,.charts-grid .chart-box,.ringkas-seksi,.role-card{
+    background:var(--surface);border:1px solid var(--line);border-radius:20px;
+    box-shadow:var(--shadow-sm);color:var(--ink)}
+  .card{padding:18px 20px}
+  .stat{border-radius:18px}
+  .section-label{color:var(--navy-soft)}
+  html[data-tema="gelap"] .section-label{color:#b9cdea}
+  .muted,.small,.hint{color:var(--muted)}
+  button.primary,button.gold,button.ghost,button.danger{
+    min-height:42px;padding:8px 16px;border-radius:9999px;font-size:14px;font-family:var(--font)}
+  button.primary{background:linear-gradient(135deg,var(--navy-soft),var(--navy-deep));color:#fff}
+  button.gold{background:linear-gradient(135deg,var(--gold-cerah),var(--gold));color:var(--navy-deep)}
+  button.ghost{background:var(--surface);border:1px solid var(--line);color:var(--ink-2)}
+  label{font-size:13.5px;color:var(--ink-2)}
+  input,select,textarea{background:var(--dd-bg);border:1px solid var(--dd-garis);
+    border-radius:12px;color:var(--dd-teks);font-family:var(--font);font-size:16px}
+  .toolbar .chip,.toolbar .badge{flex:0 1 auto;width:auto;justify-self:start}
+  .chip{background:var(--pastel);border:1px solid var(--pastel-2);color:var(--navy);
+    border-radius:999px;padding:4px 11px;font-size:12.5px}
+  html[data-tema="gelap"] .chip{background:var(--pastel);color:var(--ink)}
+  .badge{border-radius:999px;padding:4px 11px;font-size:12px}
+  .table-wrap{border:1px solid var(--line);border-radius:18px;background:var(--surface)}
+  table{background:var(--surface);color:var(--ink);font-size:14px}
+  th{background:var(--pastel);color:var(--navy)}
+  html[data-tema="gelap"] th{background:var(--pastel);color:#b9cdea}
+  /* Tabel kartu: wadah tidak jadi kartu di dalam kartu,
+     baris = permukaan desktop radius sama table-wrap. */
+  .table-wrap.tabel-rapi-v407,.tabel-rapi-v407.table-wrap{
+    border:0;border-radius:0;background:transparent;overflow:visible;max-height:none}
+  .tugas-tabel tr,.monlit-tabel tr,.tabel-rapi-v407 tr{
+    background:var(--surface);border:1px solid var(--line);border-radius:18px;
+    box-shadow:var(--shadow-sm);color:var(--ink);padding:16px;margin-bottom:12px}
+  .tugas-tabel td,.monlit-tabel td,.tabel-rapi-v407 td{font-size:14px;color:var(--ink)}
+  .tugas-tabel td::before,.monlit-tabel td::before,.tabel-rapi-v407 td::before{
+    color:var(--navy-soft);font-size:11px}
+  html[data-tema="gelap"] .tugas-tabel td::before,
+  html[data-tema="gelap"] .monlit-tabel td::before,
+  html[data-tema="gelap"] .tabel-rapi-v407 td::before{color:#b9cdea}
+  .bimbingan-tabel-v415 td.col-aksi-bimbingan-v415,
+  table.tabel-rapi-v407:not(.bimbingan-tabel-v415):not(.tugas-tabel):not(.monlit-tabel) td:has(.fan-aksi-v408){
+    margin:2px -16px -16px;border-radius:0 0 18px 18px;background:var(--surface-2);
+    border-top:1px solid var(--line)}
+  .modal-root{padding:12px 8px}
+  .modal{background:var(--surface);border-radius:20px;box-shadow:var(--shadow-lg);color:var(--ink)}
+  .modal-head{background:var(--surface);border-bottom:1px solid var(--line);padding:18px 20px 12px}
+  .modal-head h3{font-size:18px;color:var(--ink)}
+  .modal-body{background:var(--surface);padding:16px 20px 20px;color:var(--ink)}
+  .modal-foot{background:var(--surface);border-top:1px solid var(--line);padding:14px 20px 18px}
+  .modal-foot button{flex:1 1 auto;min-height:42px}
+  .modal-tabs{background:var(--pastel);border:1px solid var(--pastel-2);border-radius:999px}
+  .modal-tabs button{font-size:13.5px;color:var(--muted)}
+  .modal-tabs button.active{background:linear-gradient(135deg,var(--navy-soft),var(--navy-deep));color:#fff}
+  .tab-adaptif{background:var(--pastel);border:1px solid var(--pastel-2);border-radius:16px}
+  .tab-adaptif button{font-size:13.5px;color:var(--muted)}
+  .tab-adaptif button.active{color:var(--navy);box-shadow:inset 0 -3px 0 var(--gold)}
+  html[data-tema="gelap"] .tab-adaptif button.active{color:var(--ink)}
+  .asesmen-tabs-v425 .modal-tabs.tab-adaptif button{font-size:13px}
+  .fan-lembar-v416{background:var(--surface);color:var(--ink);border-radius:20px 20px 0 0}
+  .fan-lembar-item-v416{color:var(--ink);border-radius:12px}
+  .fan-lembar-label-v416{font-size:14.5px;color:var(--ink)}
+  .p360-kartu-kepala,.p360-kartu-isi{background:var(--surface);border:1px solid var(--line);border-radius:20px}
+  .mona-jendela{background:var(--surface);color:var(--ink);border-radius:20px}
+  .pager{background:var(--surface-2);border:1px solid var(--line);border-radius:16px;color:var(--ink)}
+}
