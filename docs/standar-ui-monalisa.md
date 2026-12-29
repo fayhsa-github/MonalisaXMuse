@@ -191,8 +191,15 @@ tidak disalin.
   centang/radio, tombol ikon — tinggi sentuh minimal
   42px satu blok CSS akhir; desktop tidak membengkak,
   login + cetak A4 tidak disentuh.
+- **Tab aktif + kartu statistik (v4.54):** semua tab
+  adaptif/Admin/modal/Profil/ref lebar mengikuti isi;
+  label+ikon aktif putih di atas navy (gelap biru)
+  kontras AA terang+gelap, ikon emas. Kartu
+  statistik/ringkasan gradasi halus navy-emas per
+  tema; tabel/form tetap datar hairline.
 - **Permukaan kerja datar (v4.52):** gradasi/glow
-  hanya login, Beranda, dan success screen; tabel,
+  hanya login, Beranda, success screen, dan kartu
+  statistik/ringkasan (v4.54); tabel,
   form, Admin, dan menu kerja memakai warna solid
   navy-emas + garis hairline tanpa glow/backdrop
   blur. Kicker uppercase permukaan kerja menjadi
