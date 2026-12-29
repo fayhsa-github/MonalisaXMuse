@@ -35,7 +35,7 @@ cek('label lama terpotong di centang, tidak dobel',
   labelWajibTeks({ dataset: {},
     textContent: 'Foto klien * ✓ Unduh koordinat tercatat' }) === 'Foto klien');
 
-cek('APP_VERSION v4.43', app.includes("APP_VERSION = 'v4.43'"));
+cek('APP_VERSION v4.44', app.includes("APP_VERSION = 'v4.44'"));
 cek('slot foto penanda tersimpan + label pendek',
   app.includes('data-label-wajib="${esc(label)}"')
   && app.includes("capture=\"environment\"${dok ? ' data-tersimpan=\"1\"' : ''}"));
