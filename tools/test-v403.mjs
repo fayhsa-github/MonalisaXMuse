@@ -24,7 +24,7 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' });
     cek('node --check ' + f, true); } catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.50', app.includes("const APP_VERSION = 'v4.62';"));
+cek('APP_VERSION v4.50', app.includes("const APP_VERSION = 'v4.63';"));
 console.log('== Perencanaan otomatis (statis) ==');
 cek('web modal hanya keperluan + tanggal, tanpa field manual',
   app.includes('ringkasanOtomatisRencanaHTML')
