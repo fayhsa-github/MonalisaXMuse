@@ -4599,6 +4599,18 @@ function jenjangEfektifPK(userRow) {
     || 'PK_PERTAMA';
 }
 function labelJabatanPK(userRow) { return JABATAN_LABEL[jenjangEfektifPK(userRow)]; }
+// v4.56 — info PK penanggung jawab untuk semua jadwal/agenda:
+// nama + jenjang lengkap dari akun PK sumber penugasan yang sama.
+function pkInfoJadwalV456(pkId) {
+  if (pkId === null || pkId === undefined || pkId === '') return { pk_nama: null, pk_jabatan_label: null };
+  const u = db.prepare('SELECT nama, jabatan, jabatan_fungsional, pangkat_golongan, peran FROM users WHERE id=?').get(Math.trunc(Number(pkId)) || pkId);
+  if (!u) return { pk_nama: null, pk_jabatan_label: null };
+  return { pk_nama: u.nama, pk_jabatan_label: u.peran === 'PK' ? labelJabatanPK(u) : (u.jabatan || null) };
+}
+function pkInfoDariKlienV456(klienId) {
+  const k = db.prepare('SELECT pk_id FROM klien WHERE id=?').get(Math.trunc(Number(klienId)) || klienId);
+  return pkInfoJadwalV456(k && k.pk_id);
+}
 function peringkatJabatan(userRow) {
   if (!userRow) return 1;
   if (userRow.peran && userRow.peran !== 'PK') return JABATAN_PERINGKAT[userRow.jabatan_fungsional] || 1;
@@ -14407,12 +14419,13 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
     OR (l.status='Selesai' AND ${litmasPunyaTugasSQL('l.id')}
       AND NOT ${laporanFinalTeruploadSQL('l.id')})) AND NOT ${LITMAS_LALU_SQL} AND l.arsip_pada IS NULL AND ${s.where}`, s.params).c; // v1.77 belum upload final = berjalan
   const litmasTenggat = db.prepare(`SELECT l.*, k.nama AS klien_nama, k.kategori AS kategori FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE l.status IN ('Masuk','Diproses') AND l.deadline <= date('now','+7 days') AND l.arsip_pada IS NULL AND ${s.where} ORDER BY l.deadline`).all(...s.params) // v2.13: LIMIT 10 lama dilepas — Beranda memaginasi 10/halaman, badge = total sebenarnya; WHERE/urutan/scope peran tidak berubah
-    .map(l => ({ ...l, sisa_hari_kerja: sisaHariKerja(l.deadline) }));
+    .map(l => ({ ...l, sisa_hari_kerja: sisaHariKerja(l.deadline), ...pkInfoJadwalV456(l.pk_id || (db.prepare('SELECT pk_id FROM klien WHERE id=?').get(l.klien_id) || {}).pk_id) })); // v4.56 PK Litmas
   // v1.25 §3.4 — Jadwal hari ini = baris manual hari ini + baris turunan
   // Wajib Lapor jatuh tempo hari ini (fungsi yang sama §3.1, dedupe §3.2).
   const hariIniDash = db.prepare("SELECT date('now','localtime') d").get().d;
   // v1.93 — jadwal manual klien arsip Berakhir tidak memenuhi Beranda.
-  const jadwalHariIni = [...db.prepare(`SELECT j.*, k.nama AS klien_nama FROM jadwal j JOIN klien k ON k.id=j.klien_id WHERE j.tanggal = date('now','localtime') AND j.status='Terjadwal' AND ${s.where}${tanpaArsipBerakhirSQL} ORDER BY j.tanggal`).all(...s.params, ...idArsipBerakhir), ...wajlapTurunanDalamRentang(s, hariIniDash, hariIniDash, barisAktif)];
+  const jadwalHariIni = [...db.prepare(`SELECT j.*, k.nama AS klien_nama, k.pk_id AS pk_id FROM jadwal j JOIN klien k ON k.id=j.klien_id WHERE j.tanggal = date('now','localtime') AND j.status='Terjadwal' AND ${s.where}${tanpaArsipBerakhirSQL} ORDER BY j.tanggal`).all(...s.params, ...idArsipBerakhir), ...wajlapTurunanDalamRentang(s, hariIniDash, hariIniDash, barisAktif)];
+  for (const j of jadwalHariIni) Object.assign(j, pkInfoJadwalV456(j.pk_id)); // v4.56
   // Klien aktif TANPA tgl_mulai masuk daftar "lengkapi tanggal
   // mulai" (periode pembimbingan belum lengkap) walau jadwal
   // wajib lapornya kini bisa berdasar tercatat/register v2.24.
@@ -14432,7 +14445,7 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   const batasAkhir30 = db.prepare("SELECT date('now','+30 days') d").get().d;
   const kandidatAkhir = barisAktif.filter(r => r.tgl_akhir !== null && r.tgl_akhir !== undefined && String(r.tgl_akhir) <= batasAkhir30);
   const akhirBimbingan = (kandidatAkhir.length ? db.prepare(`SELECT * FROM klien k WHERE k.id IN (${kandidatAkhir.map(() => '?').join(',')}) ORDER BY k.tgl_akhir LIMIT 10`).all(...kandidatAkhir.map(r => r.id)) : [])
-    .map(x => ({ ...x, tgl_pengingat_h7: tanggalPengingatH7(x.tgl_akhir) })); // v1.70 tanggal pengingat H-7 hari kerja untuk Beranda
+    .map(x => ({ ...x, tgl_pengingat_h7: tanggalPengingatH7(x.tgl_akhir), ...pkInfoJadwalV456(x.pk_id) })); // v1.70 + v4.56 PK tanggal pengingat H-7 hari kerja untuk Beranda
   // v1.25 §2.4 — daftar di atas LIMIT 10, jadi panjangnya BUKAN hitungan
   // sejati; kartu memakai hitungan kandidat yang sama (tanpa LIMIT).
   const akhirBimbinganJumlah = kandidatAkhir.length;
@@ -20915,14 +20928,111 @@ function sidangViewV166(r, user) {
       .every(sk => pesertaFinalisasiBoleh(user, sk))) v.berita_acara = null;
   return v;
 }
+
+// v4.55 — info PK Sidang TPP (Fayhsa 29 Des 2026 22:36 WIB):
+// nama + jenjang lengkap PK tampil di tabel jadwal, antrean, dan
+// daftar peserta, beserta jumlah peserta/antrean per PK dan
+// filter PK. PK peserta = penulis Litmas, lalu PK tugas Litmas
+// terakhir, lalu PK klien (satu definisi semua permukaan).
+// Ringkasan mengikuti scope peserta yang boleh dilihat pengguna:
+// Operator/Admin TU semua; PK non-Operator caseload sendiri;
+// kategori seksi hanya peserta kategorinya (gabungan caseload).
+const cacheInfoPkV455 = new Map(); // nilai {waktu, info}, segar 60 detik
+function infoPkV455(id) {
+  const kunci = idKan(id);
+  if (!kunci) return { pk_id: null, pk_nama: null, pk_jenjang: null,
+    pk_jabatan_label: null };
+  const tersimpan = cacheInfoPkV455.get(kunci);
+  if (!tersimpan || Date.now() - tersimpan.waktu > 60000) {
+    let u = null;
+    try { u = db.prepare('SELECT * FROM users WHERE CAST(id AS INTEGER)=CAST(? AS INTEGER)').get(kunci); } catch (e) { u = null; }
+    cacheInfoPkV455.set(kunci, { waktu: Date.now(), info: u ? { pk_id: Number(kunci),
+      pk_nama: u.nama || null,
+      pk_jenjang: u.peran === 'PK' ? jenjangEfektifPK(u) : null,
+      pk_jabatan_label: u.peran === 'PK' ? labelJabatanPK(u)
+        : (u.jabatan || null) }
+      : { pk_id: Number(kunci), pk_nama: null, pk_jenjang: null,
+        pk_jabatan_label: null } });
+  }
+  return cacheInfoPkV455.get(kunci).info;
+}
+function pkPesertaSidangV455(it) {
+  if (!it) return infoPkV455(null);
+  let tugasPk = it.tugas_pk_id ?? null;
+  if ((it.litmas_pk_id === null || it.litmas_pk_id === undefined)
+      && tugasPk === null && it.litmas_id) {
+    try {
+      const t = db.prepare(`SELECT pk_id FROM tugas_pk
+        WHERE litmas_id IN (CAST(CAST(? AS INTEGER) AS TEXT),
+          CAST(CAST(? AS INTEGER) AS TEXT)||'.0')
+        ORDER BY id DESC LIMIT 1`).get(sid(it.litmas_id), sid(it.litmas_id));
+      tugasPk = t ? t.pk_id : null;
+    } catch (e) { tugasPk = null; }
+  }
+  return infoPkV455(it.litmas_pk_id ?? tugasPk ?? it.klien_pk_id ?? null);
+}
+function ringkasDaftarPkV455(rows) {
+  const peta = new Map();
+  for (const r of rows || []) {
+    const info = r.pk_nama !== undefined && r.pk_jabatan_label !== undefined
+      ? r : pkPesertaSidangV455(r);
+    const kunci = info.pk_id ? String(info.pk_id) : 'tanpa-pk';
+    if (!peta.has(kunci)) peta.set(kunci, { pk_id: info.pk_id || null,
+      pk_nama: info.pk_nama || 'Belum ada PK',
+      pk_jenjang: info.pk_jenjang || null,
+      pk_jabatan_label: info.pk_jabatan_label || null,
+      jumlah_peserta: 0 });
+    peta.get(kunci).jumlah_peserta++;
+  }
+  return [...peta.values()].sort((a, b) =>
+    b.jumlah_peserta - a.jumlah_peserta
+    || String(a.pk_nama).localeCompare(String(b.pk_nama), 'id'));
+}
+function ringkasanPkPerSidangV455(user, sidangIds) {
+  const hasil = new Map();
+  const ids = [...new Set((sidangIds || []).map(idKan).filter(Boolean))];
+  if (!ids.length) return hasil;
+  let rows = [];
+  try {
+    rows = db.prepare(`SELECT sk.sidang_id, sk.litmas_id,
+        k.kategori AS klien_kategori, k.pk_id AS klien_pk_id,
+        l.pk_id AS litmas_pk_id,
+        (SELECT tq.pk_id FROM tugas_pk tq
+          WHERE tq.litmas_id IN (CAST(sk.litmas_id AS TEXT),
+            CAST(sk.litmas_id AS TEXT)||'.0')
+          ORDER BY tq.id DESC LIMIT 1) AS tugas_pk_id
+      FROM sidang_klien sk
+      JOIN klien k ON CAST(k.id AS INTEGER)=CAST(sk.klien_id AS INTEGER)
+      LEFT JOIN litmas l ON CAST(l.id AS INTEGER)=CAST(sk.litmas_id AS INTEGER)
+      WHERE CAST(sk.sidang_id AS INTEGER) IN (${ids.map(() => '?').join(',')})
+      ORDER BY sk.id`).all(...ids.map(Number));
+  } catch (e) { return hasil; }
+  const operator = adalahOperatorTpp(user);
+  const kat = operator ? [] : kategoriScopeUser(user);
+  const pkTersaring = user.peran === 'PK' && !operator;
+  const perSidang = new Map();
+  for (const it of rows) {
+    if ((pkTersaring || kat.length)
+        && !((pkTersaring && pesertaSidangMilikPk(it, user.id))
+          || (kat.length && kat.includes(it.klien_kategori)))) continue;
+    const kunci = idKan(it.sidang_id);
+    if (!perSidang.has(kunci)) perSidang.set(kunci, []);
+    perSidang.get(kunci).push({ ...it, ...pkPesertaSidangV455(it) });
+  }
+  for (const [kunci, daftar] of perSidang)
+    hasil.set(kunci, ringkasDaftarPkV455(daftar));
+  return hasil;
+}
 app.get('/api/sidang/jadwal', requireAuth, (req, res) => {
   // Daftar jadwal untuk dipilih PK / dimonitor pejabat: tanpa nama
   // peserta, hanya jadwal + jumlah peserta + status pendaftaran.
   const rows = db.prepare(`SELECT s.*, COUNT(sk.id) AS jumlah_peserta
     FROM sidang_tpp s LEFT JOIN sidang_klien sk ON sk.sidang_id=s.id
     GROUP BY s.id ORDER BY s.tanggal DESC, COALESCE(s.waktu,'') DESC, s.id DESC LIMIT 200`).all();
+  const ringkasanPk = ringkasanPkPerSidangV455(req.user, rows.map(r => r.id));
   res.json(rows.map(r => ({ ...sidangViewV166(r, req.user),
     status_tersimpan: r.status, status: statusSidangTurunan(r),
+    ringkasan_pk: ringkasanPk.get(idKan(r.id)) || [],
     jenis_sidang_label: jenisSidangLabelV152(r.jenis_sidang) })));
 });
 app.get('/api/sidang', requireAuth, (req, res) => {
@@ -20947,8 +21057,26 @@ app.get('/api/sidang', requireAuth, (req, res) => {
   }
   if (req.query.status) { where += ` AND ${statusSidangTurunanSQL('s')} = ?`; params.push(req.query.status); }
   if (req.query.q) { where += ' AND (s.no_sidang LIKE ? OR s.ketua LIKE ? OR s.tempat LIKE ?)'; params.push(`%${req.query.q}%`, `%${req.query.q}%`, `%${req.query.q}%`); }
+  // v4.55 — filter PK jadwal: sidang yang punya peserta PK itu
+  // (penulis Litmas / PK tugas terakhir / PK klien).
+  if (req.query.pk_id) {
+    where += ` AND EXISTS (SELECT 1 FROM sidang_klien skp
+      LEFT JOIN klien kp ON CAST(kp.id AS INTEGER)=CAST(skp.klien_id AS INTEGER)
+      LEFT JOIN litmas lp ON CAST(lp.id AS INTEGER)=CAST(skp.litmas_id AS INTEGER)
+      WHERE CAST(skp.sidang_id AS INTEGER)=CAST(s.id AS INTEGER)
+        AND COALESCE(CAST(lp.pk_id AS INTEGER),
+          (SELECT CAST(tq.pk_id AS INTEGER) FROM tugas_pk tq
+            WHERE tq.litmas_id IN (CAST(skp.litmas_id AS TEXT),
+              CAST(skp.litmas_id AS TEXT)||'.0')
+            ORDER BY tq.id DESC LIMIT 1),
+          CAST(kp.pk_id AS INTEGER)) = CAST(? AS INTEGER))`;
+    params.push(req.query.pk_id);
+  }
   const sql = `SELECT s.*, ${statusSidangTurunanSQL('s')} AS status_turunan, COUNT(sk.id) AS jumlah_peserta, (SELECT status FROM finalisasi_laporan WHERE sidang_id=s.id) AS finalisasi_status, (SELECT COUNT(*) FROM sidang_klien WHERE sidang_id=s.id AND keputusan IN ('Disetujui','Ditolak','Perlu Perbaikan')) AS diputuskan FROM sidang_tpp s LEFT JOIN sidang_klien sk ON sk.sidang_id=s.id WHERE ${where} GROUP BY s.id ORDER BY s.tanggal DESC, s.id DESC`;
-  const tampil = (rows) => rows.map(r => ({ ...sidangViewV166(r, req.user), status_tersimpan: r.status, status: r.status_turunan, jenis_sidang_label: jenisSidangLabelV152(r.jenis_sidang) }));
+  const tampil = (rows) => { const ringkasanPk = ringkasanPkPerSidangV455(req.user, rows.map(r => r.id));
+    return rows.map(r => ({ ...sidangViewV166(r, req.user), status_tersimpan: r.status, status: r.status_turunan,
+      ringkasan_pk: ringkasanPk.get(idKan(r.id)) || [],
+      jenis_sidang_label: jenisSidangLabelV152(r.jenis_sidang) })); };
   if (req.query.page == null && req.query.limit == null) return res.json(tampil(db.prepare(sql).all(...params)));
   const { page, limit, offset } = pageParams(req);
   const total = db.prepare(`SELECT COUNT(*) c FROM sidang_tpp s WHERE ${where}`).get(...params).c;
@@ -21138,6 +21266,7 @@ app.get('/api/sidang/:id', requireAuth, (req, res) => {
     return { ...tempelPasalGabunganV394({ ...it },
         it.litmas_daftar_pasal_json, it.litmas_pasal,
         it.litmas_ref_tindak_pidana_id),
+      ...pkPesertaSidangV455(it),
       boleh_putuskan: gerbang ? 0 : 1,
       keterangan_keputusan: gerbang ? gerbang.keterangan : null,
       ...isianPesertaTppV438(s, it),
@@ -21168,6 +21297,7 @@ app.get('/api/sidang/:id', requireAuth, (req, res) => {
     status_turunan: statusTurunan,
     jenis_sidang_label: jenisSidangLabelV152(s.jenis_sidang),
     items, jumlah_peserta: jumlahPeserta,
+    ringkasan_pk: ringkasDaftarPkV455(items),
     peserta_tersaring: pkTersaring ? 1 : 0,
     berita_acara_tersembunyi: (pkTersaring && !items.length
       && s.berita_acara) ? 1 : 0,
@@ -22394,8 +22524,8 @@ app.get('/api/jadwal-semua', requireAuth, (req, res) => {
   if (req.query.sampai) { where += ' AND j.tanggal <= ?'; params.push(req.query.sampai); }
   if (req.query.pk_id) { where += ' AND k.pk_id = ?'; params.push(req.query.pk_id); }
   if (req.query.jenis) { where += ' AND j.jenis = ?'; params.push(req.query.jenis); }
-  const manual = db.prepare(`SELECT j.*, k.nama AS klien_nama, u.nama AS pk_nama FROM jadwal j JOIN klien k ON k.id=j.klien_id LEFT JOIN users u ON u.id=k.pk_id WHERE ${where} ORDER BY j.tanggal, j.id`).all(...params)
-    .map(j => ({ ...j, turunan: 0 }));
+  const manual = db.prepare(`SELECT j.*, k.nama AS klien_nama, k.pk_id AS pk_id FROM jadwal j JOIN klien k ON k.id=j.klien_id WHERE ${where} ORDER BY j.tanggal, j.id`).all(...params)
+    .map(j => ({ ...j, turunan: 0, ...pkInfoJadwalV456(j.pk_id) })); // v4.56
   if (req.query.jenis && req.query.jenis !== 'Wajib Lapor') return res.json(manual);
   const hariIni = hariIniLocal();
   const dari = req.query.dari || db.prepare("SELECT date('now','localtime','-45 days') d").get().d;
@@ -22403,7 +22533,7 @@ app.get('/api/jadwal-semua', requireAuth, (req, res) => {
   let turunan = wajlapTurunanDalamRentang(s, dari, sampai, null, true);
   if (req.query.pk_id) turunan = turunan.filter(t => String(t.pk_id) === String(req.query.pk_id));
   const pkNama = new Map(db.prepare('SELECT id, nama FROM users').all().map(u => [String(u.id), u.nama]));
-  turunan = turunan.map(t => ({ ...t, pk_nama: pkNama.get(String(t.pk_id)) || null }));
+  turunan = turunan.map(t => ({ ...t, ...pkInfoJadwalV456(t.pk_id) })); // v4.56
   res.json([...manual, ...turunan].sort((a, b) =>
     String(a.tanggal).localeCompare(String(b.tanggal)) || String(a.klien_nama || '').localeCompare(String(b.klien_nama || ''))));
 });
@@ -23012,6 +23142,39 @@ app.get('/api/agenda', requireAuth, (req, res) => {
   for (const p of perhatian) {
     const label = { ANEV_BELUM_DITUGASKAN: 'Anev Belum Ditugaskan (>3 hari)', ANTRIAN_TPP_LAMA: 'Menunggu Jadwal Sidang TPP (>7 hari)', PERLU_PERBAIKAN_LAMA: 'Perlu Perbaikan Belum Dikerjakan (>7 hari)', LITMAS_LEWAT_DEADLINE: 'Litmas Alur Melewati Tenggat' }[p.jenis] || 'Alur Butuh Perhatian';
     items.push({ jenis: label, tanggal: p.sejak || today, judul: p.pesan, klien_nama: p.klien_nama || null, urgensi: urgensi(p.sejak || today), ref_id: p.alur_id, ref_type: 'alur' });
+  }
+  // v4.56 — tiap baris agenda membawa PK penanggung jawabnya:
+  // Litmas dari PK Litmas/klien, jadwal/wajib lapor/akhir dari PK
+  // klien, Sidang TPP daftar PK peserta, alur dari PK episode.
+  for (const it of items) {
+    if (it.pk_nama) continue;
+    try {
+      if (it.ref_type === 'litmas') {
+        const l = db.prepare('SELECT l.pk_id, k.pk_id AS klien_pk_id FROM litmas l LEFT JOIN klien k ON k.id=l.klien_id WHERE l.id=?').get(it.ref_id);
+        Object.assign(it, pkInfoJadwalV456(l && (l.pk_id || l.klien_pk_id)));
+      } else if (it.ref_type === 'klien') Object.assign(it, pkInfoDariKlienV456(it.ref_id));
+      else if (it.ref_type === 'jadwal') {
+        const j = db.prepare('SELECT klien_id FROM jadwal WHERE id=?').get(it.ref_id);
+        Object.assign(it, j ? pkInfoDariKlienV456(j.klien_id) : { pk_nama: null, pk_jabatan_label: null });
+      } else if (it.ref_type === 'sidang' || it.ref_type === 'finalisasi-tugas') {
+        const rows = db.prepare(`SELECT DISTINCT u.nama, u.jabatan, u.jabatan_fungsional, u.pangkat_golongan, u.peran FROM sidang_klien sk
+          LEFT JOIN klien k ON CAST(k.id AS INTEGER)=CAST(sk.klien_id AS INTEGER)
+          LEFT JOIN litmas l ON CAST(l.id AS INTEGER)=CAST(sk.litmas_id AS INTEGER)
+          JOIN users u ON u.id=CAST(COALESCE(l.pk_id, k.pk_id) AS INTEGER)
+          WHERE sk.sidang_id IN (CAST(? AS TEXT), CAST(? AS TEXT)||'.0')`).all(it.ref_id, it.ref_id);
+        it.pk_nama = rows.length ? rows.map(u => u.nama).join(', ') : null;
+        it.pk_jabatan_label = rows.length === 1 && rows[0].peran === 'PK' ? labelJabatanPK(rows[0]) : null;
+      } else if (it.ref_type === 'usulan-pencabutan') {
+        const u2 = db.prepare('SELECT klien_id FROM usulan_pencabutan WHERE id=?').get(it.ref_id);
+        Object.assign(it, u2 ? pkInfoDariKlienV456(u2.klien_id) : { pk_nama: null, pk_jabatan_label: null });
+      } else if (it.ref_type === 'tim-pengawasan') {
+        const t2 = db.prepare('SELECT klien_id FROM tim_pengawasan WHERE id=?').get(it.ref_id);
+        Object.assign(it, t2 ? pkInfoDariKlienV456(t2.klien_id) : { pk_nama: null, pk_jabatan_label: null });
+      } else if (it.ref_type === 'alur') {
+        const a = db.prepare('SELECT klien_id FROM registrasi WHERE id=?').get(it.ref_id);
+        Object.assign(it, a && a.klien_id ? pkInfoDariKlienV456(a.klien_id) : { pk_nama: null, pk_jabatan_label: null });
+      }
+    } catch (e) { it.pk_nama = it.pk_nama || null; it.pk_jabatan_label = it.pk_jabatan_label || null; }
   }
   items.sort((a, b) => (a.tanggal < b.tanggal ? -1 : a.tanggal > b.tanggal ? 1 : 0));
   res.json(items);
@@ -35081,7 +35244,7 @@ app.get('/api/antrian-tpp', requireAuth, requireMatrixOrFungsi('sidang', 'lihat'
     }
     return namaPkCache.get(kunci);
   };
-  res.json(rows.map(r => {
+  const hasilAntreanV455 = rows.map(r => {
     const saudara = alurEpisodeSamaRows(r);
     const litmasIdEpisode = r.litmas_id || (saudara.find(x => x.litmas_id) || {}).litmas_id || null;
     // PK efektif kasus ini untuk tombol Daftarkan: penulis Litmas,
@@ -35095,12 +35258,21 @@ app.get('/api/antrian-tpp', requireAuth, requireMatrixOrFungsi('sidang', 'lihat'
       isian_otomatis: litBaris
         ? isianOtomatisTppV438(null, litBaris, null) : {},
       pk_id_efektif: pkEfektif,
+      ...infoPkV455(pkEfektif),
       pk_nama: namaPk(pkEfektif) || r.pk_nama || null,
       boleh_daftar: (adalahOperatorTpp(req.user)
         || (req.user.peran === 'PK' && pesertaSidangMilikPk(
           { litmas_id: litmasIdEpisode, litmas_pk_id: r.litmas_pk_id,
             klien_pk_id: r.klien_pk_id }, req.user.id))) ? 1 : 0 };
-  }));
+  });
+  const jumlahAntreanPkV455 = new Map();
+  for (const r of hasilAntreanV455) {
+    const kunci = r.pk_id_efektif ? String(idKan(r.pk_id_efektif)) : 'tanpa-pk';
+    jumlahAntreanPkV455.set(kunci, (jumlahAntreanPkV455.get(kunci) || 0) + 1);
+  }
+  res.json(hasilAntreanV455.map(r => ({ ...r,
+    pk_jumlah_antrean: jumlahAntreanPkV455.get(
+      r.pk_id_efektif ? String(idKan(r.pk_id_efektif)) : 'tanpa-pk') || 0 })));
 });
 // Jadwalkan sidang dari antrean TPP (Fayhsa 17:10 WIB: tanggal sidang
 // ditentukan PK pemilik kasus). Operator TPP / Kepala / Kasi / Kasubsi
