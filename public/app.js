@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.23';
+const APP_VERSION = 'v4.24';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -792,6 +792,7 @@ function closeModal() {
 let PREVIEW_FILE = null; // { blobUrl, sebelumnya: {judul, body, foot} | null }
 function bersihkanPreviewFile() {
   if (PREVIEW_FILE && PREVIEW_FILE.blobUrl) { try { URL.revokeObjectURL(PREVIEW_FILE.blobUrl); } catch (e) {} }
+  if (PREVIEW_FILE && PREVIEW_FILE.docxUrl) { try { URL.revokeObjectURL(PREVIEW_FILE.docxUrl); } catch (e) {} }
   PREVIEW_FILE = null;
   const m = document.querySelector('.modal'); if (m) m.classList.remove('modal-preview');
 }
@@ -829,7 +830,8 @@ function jenisPreviewV184(contentType, namaFile) {
   if (ct.includes('application/pdf') || e === '.pdf') return 'pdf';
   if (ct.startsWith('image/') || ['.jpg', '.jpeg', '.png', '.webp', '.gif'].includes(e)) return 'gambar';
   if (ct.includes('text/html') || e === '.html' || e === '.htm') return 'html';
-  return 'lain'; // DOC/DOCX/CSV/format lain: keterangan + Download
+  if (ct.includes('wordprocessingml') || e === '.docx') return 'docx'; // v4.24 pratinjau isi lokal server
+  return 'lain'; // DOC/CSV/format lain: keterangan + Download
 }
 function labelFormatV184(contentType, namaFile) {
   const ext = String(namaFile || '').toUpperCase().match(/\.([A-Z0-9]+)$/);
@@ -966,6 +968,22 @@ async function bukaPreviewFile(url, judul, namaCadangan, opsi) {
       body.innerHTML = meta + (opsi.unduhUrl
         ? '<p class="muted small" style="margin:0 0 10px">Pratinjau dokumen A4 — isinya mengikuti data terakhir. PDF dibuat saat itu juga saat diunduh dan tidak disimpan di server.</p>' : '')
         + `<iframe class="preview-file-frame" id="previewFileFrame" sandbox="allow-scripts allow-modals" src="${sesi.blobUrl}" title="Pratinjau ${esc(judul || 'file')}"></iframe>`;
+    } else if (jenis === 'docx') {
+      // v4.24 — isi DOCX (draft Litmas) dikonversi lokal di
+      // server Monalisa sesudah gerbang hak akses unduh yang
+      // sama; tidak dikirim keluar. Gagal konversi jujur
+      // keterangan + Download berkas asli tetap ada.
+      try {
+        const urlDocx = url + (url.includes('?') ? '&' : '?') + 'preview=docx';
+        const rd = await fetch(urlDocx, { credentials: 'same-origin' });
+        if (!rd.ok) throw new Error('konversi gagal');
+        const htmlDocx = await rd.blob();
+        if (PREVIEW_FILE !== sesi) return;
+        sesi.docxUrl = URL.createObjectURL(htmlDocx);
+        body.innerHTML = meta + `<iframe class="preview-file-frame" id="previewFileFrame" sandbox="" src="${sesi.docxUrl}" title="Pratinjau ${esc(judul || 'dokumen')}"></iframe>`;
+      } catch (eDocx) {
+        body.innerHTML = meta + `<div class="preview-file-keterangan"><p><b>Pratinjau isi DOCX belum bisa ditampilkan.</b></p><p class="muted">Berkas tetap bisa diunduh — klik tombol <b>Download</b> di bawah ini.</p></div>`;
+      }
     } else {
       body.innerHTML = meta + `<div class="preview-file-keterangan"><p><b>Pratinjau tidak tersedia untuk format ${esc(labelFormatV184(r.headers.get('content-type') || blob.type, nama))}.</b></p><p class="muted">File tetap bisa diunduh — klik tombol <b>Download</b> di bawah ini.</p></div>`;
     }
@@ -14482,30 +14500,11 @@ function checkpointTimelineHTMLV405(x) {
 function checklistTugasHTML(t) {
   const pel = t.pelaksanaan;
   if (!pel || !pel.alur_baru) return '';
-  const statusRingkas = String(pel.label || '').split(' — ')[0];
-  const chipKepala = [
-    pel.rencana_tanggal_pelaksanaan
-      ? 'Rencana ' + fmtTgl(pel.rencana_tanggal_pelaksanaan) : null,
-    pel.pemeriksa ? 'Anev ' + pel.pemeriksa.nama : null,
-  ].filter(Boolean);
-  // v4.23 — chip ringkas satu baris: tahap + surat tugas
-  // digabung, tanpa mengulang bukti/surat Srikandi yang
-  // sudah ada di checklist di bawahnya.
-  const chipRingkas = [
-    ...(pel.tahap_bukti || []).map(x =>
-      esc(x.label.replace(/^Tahap /, '')) + ': <b>'
-      + (x.selesai ? 'Selesai' : 'Belum') + '</b>'),
-    ...(pel.keperluan_surat_tugas || []).map(k =>
-      esc(k.label) + ': ' + (k.nomor
-        ? '<b>' + esc(k.nomor) + '</b>' : 'belum terbit')),
-  ];
-  return `<div class="bukti-v409 bukti-v423">
-    <div class="bukti-kepala-v409">
-      <span class="badge">${esc(statusRingkas)}</span>
-      ${chipKepala.map(c => `<span class="detail-chip-v405">${esc(c)}</span>`).join('')}
-    </div>
-    ${chipRingkas.length ? `<div class="bukti-chip-baris-v423">${chipRingkas.map(c => `<span class="bukti-chip-v409 bukti-chip-v423">${c}</span>`).join('')}${pel.limpah_ambigu ? '<span class="muted small">Asal usulan belum jelas — koreksi keperluan saat menerbitkan.</span>' : ''}</div>` : ''}
-    ${pel.aksi_berikutnya ? `<p class="bukti-berikut-v409"><b>Berikutnya:</b> ${esc(pel.aksi_berikutnya.label)}${pel.aksi_berikutnya.penjelasan ? ' — ' + esc(pel.aksi_berikutnya.penjelasan) : ''}</p>` : ''}
+  // v4.24 — kepala teks Bukti dihilangkan atas kata Fayhsa
+  // 29 Des 2026 11:28 WIB (status/rencana/pemeriksa/chip
+  // tahap-surat/Berikutnya dobel kepala Detail + checkpoint);
+  // bagian Bukti langsung checklist thumbnail.
+  return `<div class="bukti-v409 bukti-v423 bukti-v424">
     <ol class="bukti-list-v409">${(pel.checklist || []).map(c => `
       <li class="bukti-baris-v409 bukti-baris-v423${c.selesai ? ' selesai' : ''}">
         <span class="bukti-tanda-v409">${c.selesai ? '✓' : ''}</span>

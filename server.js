@@ -66,6 +66,8 @@ const suratTugasLitmasV400 = require('./lib/surat-tugas-litmas-v400');
 const statusKeperluanSprintV419 = require('./lib/status-keperluan-sprint-v419');
 // v4.18 — bukti dua tahap klien/penjamin, limpahan satu tahap.
 const buktiDuaTahapV418 = require('./lib/bukti-dua-tahap-v418');
+// v4.24 — pratinjau isi DOCX draft Litmas, konversi lokal server.
+const docxPreviewV424 = require('./lib/docx-preview-v424');
 // v2.79 — verifikasi 2 langkah (TOTP) lokal, pilihan di Profil
 // Saya; rahasia/kode tidak pernah ke layanan luar.
 const totpV279 = require('./lib/totp-v279');
@@ -25083,6 +25085,24 @@ app.get('/api/dokumen/:id/download', requireAuth, (req, res) => {
         .catch(() => res.sendFile(berkasUnduh));
     }
     return res.sendFile(berkasUnduh);
+  }
+  // v4.24 — pratinjau isi DOCX (draft Litmas di Detail/Bukti):
+  // gerbang hak akses persis unduh di atas, konversi lokal
+  // server menjadi HTML aman, tidak disimpan/dikirim keluar.
+  if (String(req.query.preview || '') === 'docx'
+      && (String(d.mime || '').includes('wordprocessingml')
+        || /\.docx$/i.test(String(d.nama_asli || d.nama_file || '')))) {
+    try {
+      const html = docxPreviewV424.docxKeHtml(
+        fs.readFileSync(berkasUnduh), 'Pratinjau ' + (d.jenis || 'Dokumen'));
+      res.set('Cache-Control', 'private, no-store');
+      res.set('X-Content-Type-Options', 'nosniff');
+      res.set('Content-Security-Policy',
+        "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox");
+      return res.type('text/html; charset=utf-8').send(html);
+    } catch (e) {
+      return res.status(422).json({ error: 'Pratinjau isi DOCX belum bisa ditampilkan' });
+    }
   }
   res.download(berkasUnduh, namaUnduhanDokumenV180(d)); // v1.80 nama rapi bukti pelaksanaan
 });

@@ -359,3 +359,4 @@ beda-beda oleh orang atau agen berikutnya.
 - **Episode Alur Kasus** (v4.22): satu usulan/layanan beserta registrasi, kedudukan, Litmas, tugas, dan PK-nya sebagai satu kesatuan baca; baris alur lama yang tautannya belum lengkap dijembatani resolver episodeAlurV422 dari fakta tertaut, tanpa menggabungkan episode berbeda dan tanpa mengubah data lama.
 
 - **Thumbnail bukti** (v4.23): gambar kecil foto pelaksanaan di checklist Detail Tugas; klik pratinjau besar + unduh, aksesnya gerbang dokumen yang sama.
+- **Pratinjau DOCX** (v4.24): isi draft Litmas DOCX ditampilkan di modal pratinjau hasil konversi lokal server, berkas asli tetap bisa diunduh; bagian Bukti Detail tanpa teks kepala, langsung checklist.
