@@ -159,6 +159,14 @@ tidak disalin.
   kaki; garis hairline + radius 12–14px; kartu di
   dalam kartu hanya untuk field unggah/kelompok
   yang memang terpisah.
+- **Kolom Aksi tabel (v4.08, gaya B pilihan Fayhsa):**
+  satu tombol **Aksi** ringkas; klik memecah lingkaran
+  **kipas ke kiri** (kolom Aksi di tepi kanan) berisi
+  aksi baris itu, lingkaran 40px/38px HP, label pill
+  utuh di kiri lingkaran, langkah berikutnya emas,
+  radius dibatasi layar. Klik luar/Esc menutup,
+  keyboard panah berpindah. Tabel tanpa kolom Aksi
+  (baris klik) tidak dipaksakan.
 
 ## 7. Checkpoint / timeline tahap
 
@@ -183,8 +191,15 @@ tidak disalin.
    (label ≤2 kata), hanya fakta penentu; deskripsi
    dan catatan bila ada.
 3. **Timeline checkpoint** vertikal bertanggal.
-4. **Bukti/isi:** checklist ringkas berstatus,
-   tombol Unduh berlabel, tanpa nama berkas mentah.
+4. **Bukti/isi (v4.09):** kepala status ringkas +
+   langkah berikutnya satu baris, chip per keperluan,
+   checklist timeline label pendek + tanggal Indonesia
+   + badge Selesai/Belum, Unduh/Peta tombol kecil,
+   tanpa nama berkas mentah, tanggal mentah, koordinat
+   mentah, atau perihal panjang di baris utama —
+   detail teknis terlipat. Berkas mirip berlabel beda
+   jelas (Surat Tugas Srikandi awal vs Laporan Final
+   Srikandi upload PK), info tidak dobel antarbaris.
 5. **Aksi tetap di kaki sticky:** satu utama +
    sekunder; tidak ada tombol aksi di badan.
 

@@ -13374,3 +13374,24 @@ v4.06 Surat Perintah yang sudah dibuat tidak dibuat lagi: bernomor = Lihat + Und
 ## v4.07 — Tabel Tugas Saya rapi (29 Des 2026)
 
 Screenshot Fayhsa 09:15 WIB. Detail: docs/paket/v4.07-tabel-tugas-saya-rapi.md. Test 15/15, lokal belum push antre sesudah v4.06.
+
+## v4.08 — Tombol Aksi kipas ke kiri (29 Des 2026)
+
+Preview tiga gaya, Fayhsa memilih B kipas ke kiri +
+ukuran menyesuaikan tabel. Detail:
+docs/paket/v4.08-tombol-aksi-kipas-kiri.md.
+Test 14/14, lokal belum push.
+
+## v4.09 — Bukti Detail Tugas rapi (29 Des 2026)
+
+Fayhsa 09:25 WIB: bagian Bukti Detail Tugas penuh kalimat
+panjang, tanggal mentah, koordinat mentah, perihal
+Srikandi dobel. Koreksi: baris Surat Srikandi maksudnya
+Laporan Final Srikandi di-upload PK — label itu, nomor
+terbaca + tanggal upload + Unduh, barcode catatan kecil,
+tidak tertukar Surat Tugas Srikandi awal. Kepala status
+ringkas, chip keperluan, checklist timeline label pendek
++ tanggal Indonesia + badge, detail teknis terlipat,
+server terstruktur tanggal/meta/detail. Detail:
+docs/paket/v4.09-bukti-detail-tugas-rapi.md.
+Test 17/17, lokal belum push.

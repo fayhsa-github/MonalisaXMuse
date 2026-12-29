@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.07';
+const APP_VERSION = 'v4.08';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -7381,14 +7381,28 @@ function buktiPelaksanaanBacaSajaHTML(l) {
   const baris = (label, dok, extra) => `<div class="meta">${dok ? '✓' : '○'} ${label}${dok
     ? ` ${tombolPreviewHTML(dok.download_url, 'Unduh', label, 'linklike')}${extra || ''}`
     : ' — belum ada'}</div>`;
-  const labelSurat = pel && pel.surat_terbaca && pel.surat_terbaca.label_surat
-    ? ` • Label surat: <b>${esc(pel.surat_terbaca.label_surat)}</b>` : '';
+  // v4.09 — Surat Tugas Srikandi (awal) dan Laporan Final
+  // Srikandi (upload PK sesudah sidang) baris terpisah,
+  // nomor + tanggal saja tanpa perihal panjang.
+  const st = pel && pel.surat_terbaca;
+  const labelSurat = st
+    ? ' • ' + (st.nomor_surat ? 'No. ' + esc(st.nomor_surat)
+      : 'nomor tidak terbaca')
+      + (st.tanggal_surat ? ' • ' + fmtTgl(st.tanggal_surat) : '') : '';
+  const fin = pel && pel.laporan_final_srikandi;
+  const cekFinal = (pel && pel.checklist || [])
+    .find(c => c.kode === 'KIRIM_SRIKANDI');
+  const labelFinal = fin
+    ? ' • ' + esc((cekFinal && cekFinal.meta) || 'ter-upload')
+      + (cekFinal && cekFinal.tanggal
+        ? ' • ' + fmtTgl(cekFinal.tanggal) : '') : '';
   return `<div class="section-label">Bukti Pelaksanaan</div>
-      ${pel ? baris('Foto wawancara klien', pel.foto, koordinatFotoExtraV270(pel.foto))
+      ${pel ? baris('Foto klien', pel.foto, koordinatFotoExtraV270(pel.foto))
         + baris('Foto penjamin', pel.foto_penjamin, koordinatFotoExtraV270(pel.foto_penjamin))
-        + baris('Foto RT/RW atau perwakilan wilayah', pel.foto_rt_rw, koordinatFotoExtraV270(pel.foto_rt_rw))
-        + baris('Surat tugas', pel.surat_srikandi, labelSurat)
-        + baris('Laporan Litmas draft', pel.laporan_draft, pel.versi_draft ? ' • versi ' + esc(pel.versi_draft) : '')
+        + baris('Foto RT/RW', pel.foto_rt_rw, koordinatFotoExtraV270(pel.foto_rt_rw))
+        + baris('Surat tugas Srikandi', pel.surat_srikandi, labelSurat)
+        + baris('Draft Litmas', pel.laporan_draft, pel.versi_draft ? ' • versi ' + esc(pel.versi_draft) : '')
+        + baris('Laporan final Srikandi', fin, labelFinal)
         : '<div class="meta">Belum ada bukti pelaksanaan.</div>'}`;
 }
 // Ubah Data Litmas — hanya Bagian Registrasi/Admin TU.
@@ -14456,10 +14470,7 @@ async function renderKlienBimbinganV404(v) {
         <td>${k.wajib_lapor_berikut ? fmtTgl(k.wajib_lapor_berikut) : '—'}${k.wajib_lapor_jatuh_tempo ? ' <span class="badge warn">Jatuh tempo</span>' : ''}</td>
         <td>${k.tgl_akhir ? fmtTgl(k.tgl_akhir) : '—'}${k.h7_pengakhiran ? ' <span class="badge danger">H-7 pengakhiran</span>' : ''}</td>
         <td>${k.catatan_terakhir ? fmtTgl(k.catatan_terakhir) : 'Belum ada'}${k.jumlah_catatan ? `<br><span class="muted small">${k.jumlah_catatan} catatan</span>` : ''}</td>
-        <td><div class="btn-row">
-          ${k.wajib_lapor_berikut ? `<button class="primary sm" onclick="openWajibLaporModal(${k.id}, '${k.wajib_lapor_berikut}', 'klien-bimbingan')">Catat Wajib Lapor</button>` : ''}
-          <button class="ghost sm" onclick="show('profil',${k.id})">Profil & Riwayat</button>
-        </div></td></tr>`).join('')}</tbody></table></div>`
+        <td>${aksiKlienBimbinganHTMLV408(k)}</td></tr>`).join('')}</tbody></table></div>`
     : emptyState('👥', 'Belum ada klien bimbingan', 'Klien Aktif Bimbingan caseload Anda tampil di sini.')}
   </div>`;
 }
@@ -14494,8 +14505,15 @@ async function renderTugasSaya(v) {
 function labelSuratDokumenHTML(d) {
   let baca = null;
   try { baca = typeof d.keterangan_baca === 'string' ? JSON.parse(d.keterangan_baca) : d.keterangan_baca; } catch (e) { baca = null; }
-  if (!baca || !baca.label_surat) return '';
-  return `<div class="meta">Label surat: <b>${esc(baca.label_surat)}</b>${baca.barcode_qr_terbaca ? ' • barcode QR terbaca' : ''}</div>`;
+  if (!baca || !(baca.nomor_surat || baca.label_surat)) return '';
+  // v4.09 satu baris ringkas nomor + tanggal; perihal
+  // panjang tidak ditampilkan (isi surat di pratinjau).
+  const bagian = [String(d.jenis || '').includes('Laporan')
+    ? 'Laporan final Srikandi' : 'Surat tugas Srikandi'];
+  if (baca.nomor_surat) bagian.push('No. ' + baca.nomor_surat);
+  if (baca.tanggal_surat) bagian.push(fmtTgl(baca.tanggal_surat));
+  if (!baca.nomor_surat) bagian.push('nomor tidak terbaca');
+  return `<div class="meta">${esc(bagian.join(' • '))}</div>`;
 }
 // v4.02 — checkpoint tanggal tiap tahap (server satu
 // sumber): daftar ringkas hanya checkpoint terakhir,
@@ -14530,18 +14548,51 @@ function checkpointTimelineHTMLV405(x) {
       <span class="timeline-tgl-v405">${c.tanggal_label
         ? esc(c.tanggal_label) : '—'}</span></li>`).join('')}</ol>`;
 }
-// v1.66 — checklist langkah alur tugas Litmas (turunan server).
+// v4.09 — bagian Bukti Detail Tugas rapi (standar UI §8,
+// teks Fayhsa 29 Des 2026 09:25 WIB): kepala status
+// ringkas + langkah berikutnya satu baris, surat tugas
+// chip per keperluan, checklist timeline label pendek +
+// tanggal Indonesia + badge, Unduh/Peta tombol kecil,
+// detail teknis terlipat. Surat Tugas Srikandi (awal)
+// beda baris dari Laporan Final Srikandi (upload PK
+// sesudah sidang) — tidak dobel perihal/nomor.
 function checklistTugasHTML(t) {
   const pel = t.pelaksanaan;
   if (!pel || !pel.alur_baru) return '';
-  return `<div class="langkah-tugas">
-    <div class="meta"><b>${esc(pel.label)}</b>${pel.rencana_tanggal_pelaksanaan ? ' • Rencana pelaksanaan ' + fmtTgl(pel.rencana_tanggal_pelaksanaan) : ''}${pel.pemeriksa ? ' • Pemeriksa Anev ' + esc(pel.pemeriksa.nama) : ''}</div>
-    ${pel.aksi_berikutnya ? `<div class="meta"><b>Langkah berikutnya:</b> ${esc(pel.aksi_berikutnya.label)} — ${esc(pel.aksi_berikutnya.penjelasan || '')}</div>` : ''}
-    ${(pel.keperluan_surat_tugas || []).length ? `<div class="meta">Surat tugas: ${(pel.keperluan_surat_tugas || []).map(k => `${esc(k.label)}${k.nomor ? ' <b>' + esc(k.nomor) + '</b>' : ' (belum terbit)'} • bukti ${k.bukti_ada ? '✓' : 'belum ada'}`).join(' &nbsp;|&nbsp; ')}${pel.limpah ? ' — Litmas limpahan, satu surat tugas' : pel.limpah_ambigu ? ' — asal usulan belum jelas, koreksi keperluan saat menerbitkan' : ' — dua surat tugas terpisah'}</div>` : ''}
-    <ol class="checklist-langkah">${(pel.checklist || []).map(c =>
-      `<li class="${c.selesai ? 'selesai' : ''}"><span class="checklist-tanda">${c.selesai ? '✓' : '○'}</span> ${esc(c.label)}${c.keterangan ? `<span class="muted small"> — ${esc(c.keterangan)}</span>` : ''}${c.unduh_url ? ` ${tombolPreviewHTML(c.unduh_url, '⬇ Unduh', c.label || 'Bukti Pelaksanaan', 'ghost sm')}` : ''}${c.peta_url ? ` <a class="ghost sm btn" href="${esc(c.peta_url)}" target="_blank" rel="noopener">📍 Peta</a>` : ''}</li>`).join('')}
+  const statusRingkas = String(pel.label || '').split(' — ')[0];
+  const chipKepala = [
+    pel.rencana_tanggal_pelaksanaan
+      ? 'Rencana: ' + fmtTgl(pel.rencana_tanggal_pelaksanaan) : null,
+    pel.pemeriksa ? 'Pemeriksa Anev: ' + pel.pemeriksa.nama : null,
+  ].filter(Boolean);
+  const keperluan = pel.keperluan_surat_tugas || [];
+  return `<div class="bukti-v409">
+    <div class="bukti-kepala-v409">
+      <span class="badge">${esc(statusRingkas)}</span>
+      ${chipKepala.map(c => `<span class="detail-chip-v405">${esc(c)}</span>`).join('')}
+    </div>
+    ${pel.aksi_berikutnya ? `<p class="bukti-berikut-v409"><b>Berikutnya:</b> ${esc(pel.aksi_berikutnya.label)}${pel.aksi_berikutnya.penjelasan ? ' — ' + esc(pel.aksi_berikutnya.penjelasan) : ''}</p>` : ''}
+    ${keperluan.length ? `<div class="bukti-surat-v409">
+      <span class="bukti-surat-label-v409">Surat tugas</span>
+      ${keperluan.map(k => `<span class="bukti-chip-v409${k.nomor ? ' terbit' : ''}">${esc(k.label)}: ${k.nomor ? '<b>' + esc(k.nomor) + '</b>' : 'belum terbit'} <span class="bukti-chip-bukti-v409">${k.bukti_ada ? '✓ bukti' : 'bukti belum'}</span></span>`).join('')}
+      ${pel.limpah_ambigu ? '<span class="muted small">Asal usulan belum jelas — koreksi keperluan saat menerbitkan.</span>' : ''}
+    </div>` : ''}
+    <ol class="bukti-list-v409">${(pel.checklist || []).map(c => `
+      <li class="bukti-baris-v409${c.selesai ? ' selesai' : ''}">
+        <span class="bukti-tanda-v409">${c.selesai ? '✓' : ''}</span>
+        <span class="bukti-isi-v409">
+          <span class="bukti-label-v409">${esc(c.label)}</span>
+          ${(c.meta || c.keterangan) ? `<span class="bukti-meta-v409">${esc(c.meta || c.keterangan)}</span>` : ''}
+          ${c.detail ? `<details class="bukti-detail-v409"><summary>Detail teknis</summary><span>${esc(c.detail)}</span></details>` : ''}
+        </span>
+        <span class="bukti-kanan-v409">
+          <span class="bukti-tgl-v409">${c.tanggal ? fmtTgl(c.tanggal) : '—'}</span>
+          <span class="badge bukti-badge-v409${c.selesai ? '' : ' belum'}">${c.selesai ? 'Selesai' : 'Belum'}</span>
+          ${c.unduh_url ? tombolPreviewHTML(c.unduh_url, '⬇ Unduh', c.label || 'Bukti', 'ghost sm bukti-aksi-v409') : ''}
+          ${c.peta_url ? `<a class="ghost sm btn bukti-aksi-v409" href="${esc(c.peta_url)}" target="_blank" rel="noopener">📍 Peta</a>` : ''}
+        </span>
+      </li>`).join('')}
     </ol>
-    ${pel.surat_terbaca ? `<div class="meta">Surat Srikandi: ${pel.surat_terbaca.label_surat ? '<b>' + esc(pel.surat_terbaca.label_surat) + '</b> • ' : ''}${pel.surat_terbaca.nomor_surat ? 'nomor terbaca <b>' + esc(pel.surat_terbaca.nomor_surat) + '</b>' : 'nomor tidak terbaca'} • barcode ${pel.surat_terbaca.barcode_terbaca ? 'terbaca' : 'tidak terbaca'}${pel.surat_terbaca.tanda_tangan_elektronik ? ' • tanda tangan elektronik terbaca' : ''}</div>` : ''}
   </div>`;
 }
 // v1.76 — Tugas Saya bentuk TABEL ringkas (Fayhsa 16 Des 2026
@@ -14587,56 +14638,236 @@ function tombolAsesmenTugasV271(t, kelas) {
   if (!t || !t.klien_id || t.status !== 'DIPROSES') return '';
   return `<button class="${kelas || 'ghost sm'}" onclick="openAsesmenModal(${t.klien_id}, null, {kedudukan_id: ${t.kedudukan_id || 'null'}, litmas_id: ${t.litmas_id || 'null'}, tugas_id: ${t.id}})">📋 Asesmen</button>`;
 }
-// v4.07 — kolom Aksi tabel Tugas Saya pola standar UI
-// v4.05 (screenshot Fayhsa 29 Des 2026 09:15 WIB: tombol
-// bertumpuk lebar, nomor Surat Perintah terpotong): satu
-// tombol utama sesuai tahap + Detail + menu titik tiga
-// untuk aksi lain (Perencanaan, Lihat Surat Perintah,
-// Asesmen, konsep, nomor surat keluar, no. reg Litmas).
-function toggleMenuAksiV407(btn) {
-  const menu = btn.parentElement.querySelector('.menu-aksi-isi-v407');
-  const buka = menu && !menu.classList.contains('buka');
-  document.querySelectorAll('.menu-aksi-isi-v407.buka')
-    .forEach(m => m.classList.remove('buka'));
-  if (menu && buka) {
-    menu.classList.add('buka');
-    const r = btn.getBoundingClientRect();
-    menu.style.position = 'fixed';
-    menu.style.top = Math.min(r.bottom + 6, window.innerHeight - 80) + 'px';
-    menu.style.left = Math.max(8, Math.min(r.right - 260, window.innerWidth - 268)) + 'px';
-    menu.style.right = 'auto';
+// v4.08 — tombol Aksi kipas ke kiri (pilihan Fayhsa
+// 29 Des 2026 09:24 WIB, preview gaya B): SATU tombol
+// Aksi di kolom Aksi tabel, klik memecah lingkaran
+// membuka kipas ke kiri (kolom Aksi di tepi kanan, HP
+// sempit). Ukuran menyesuaikan tabel: lingkaran 40px
+// desktop / 38px HP, label pill utuh di kiri lingkaran,
+// radius kipas dibatasi lebar layar. Langkah berikutnya
+// emas; Surat Perintah sudah bernomor = Lihat saja
+// (v4.06, nomor tidak dibuat dobel). Klik luar/Esc
+// menutup, panah atas/bawah berpindah, fokus kembali
+// ke tombol Aksi. Pola sama Klien Bimbingan; Monitoring
+// tanpa kolom Aksi (baris klik) tidak dipaksakan.
+const FAN_AKSI_V408 = {};
+function fanAksiHTMLV408(id, items, labelAria) {
+  FAN_AKSI_V408[id] = items;
+  return `<span class="fan-aksi-v408"><button type="button" class="fan-tombol-v408" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(labelAria || 'Aksi')}" onclick="toggleFanAksiV408(this,'${id}')">Aksi <span aria-hidden="true">‹</span></button></span>`;
+}
+function tutupFanAksiV408(kembaliFokus) {
+  const ov = document.querySelector('.fan-overlay-v408');
+  if (!ov) return;
+  const btn = ov._tombol;
+  ov.remove();
+  if (btn) {
+    btn.setAttribute('aria-expanded', 'false');
+    if (kembaliFokus) btn.focus();
   }
 }
-document.addEventListener('click', e => {
-  if (!e.target.closest('.menu-aksi-v407'))
-    document.querySelectorAll('.menu-aksi-isi-v407.buka')
-      .forEach(m => m.classList.remove('buka'));
-});
+function toggleFanAksiV408(btn, id) {
+  const sudah = document.querySelector('.fan-overlay-v408');
+  if (sudah && sudah._tombol === btn) { tutupFanAksiV408(true); return; }
+  tutupFanAksiV408(false);
+  const items = FAN_AKSI_V408[id] || [];
+  if (!items.length) return;
+  const ov = document.createElement('div');
+  ov.className = 'fan-overlay-v408';
+  ov._tombol = btn;
+  ov.setAttribute('role', 'presentation');
+  const menu = document.createElement('div');
+  menu.className = 'fan-menu-v408';
+  menu.setAttribute('role', 'menu');
+  menu.setAttribute('aria-label', btn.getAttribute('aria-label') || 'Aksi');
+  ov.appendChild(menu);
+  document.body.appendChild(ov);
+  btn.setAttribute('aria-expanded', 'true');
+  const r = btn.getBoundingClientRect();
+  const cx = r.left + r.width / 2, cy0 = r.top + r.height / 2;
+  const radius = Math.max(64, Math.min(96,
+    window.innerWidth * 0.26, window.innerHeight * 0.34));
+  const sebar = Math.min(152, Math.max(64, (items.length - 1) * 38));
+  const cy = Math.max(radius + 34, Math.min(cy0,
+    window.innerHeight - radius - 34));
+  const els = items.map((it, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'fan-item-v408' + (it.emas ? ' emas' : '')
+      + (it.nonaktif ? ' nonaktif' : '');
+    b.setAttribute('role', 'menuitem');
+    if (it.nonaktif) { b.disabled = true; b.title = it.alasan || ''; }
+    if (it.attrs) Object.entries(it.attrs)
+      .forEach(([k, v]) => b.setAttribute(k, v));
+    b.innerHTML = `<span class="fan-label-v408">${esc(it.label)}</span>`
+      + `<span class="fan-lingkaran-v408" aria-hidden="true">${it.ikon || '•'}</span>`;
+    b.setAttribute('aria-label', it.label
+      + (it.emas ? ' (langkah berikutnya)' : '')
+      + (it.nonaktif && it.alasan ? ' — ' + it.alasan : ''));
+    if (it.onclick) b.setAttribute('onclick', it.onclick);
+    b.addEventListener('click', () => tutupFanAksiV408(false));
+    const sudut = (180 - sebar / 2
+      + (items.length > 1 ? sebar * i / (items.length - 1) : 0))
+      * Math.PI / 180;
+    const x = Math.max(150, cx + Math.cos(sudut) * radius);
+    const y = Math.max(30, Math.min(window.innerHeight - 30,
+      cy + Math.sin(sudut) * radius));
+    b.style.left = cx + 'px'; b.style.top = cy0 + 'px';
+    b.style.transitionDelay = (i * 24) + 'ms';
+    menu.appendChild(b);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      b.classList.add('buka');
+      b.style.left = x + 'px'; b.style.top = y + 'px';
+    }));
+    return b;
+  });
+  ov.addEventListener('click', e => {
+    if (e.target === ov || e.target === menu) tutupFanAksiV408(true);
+  });
+  ov.addEventListener('keydown', e => {
+    const aktif = els.filter(b => !b.disabled);
+    const idx = aktif.indexOf(document.activeElement);
+    if (e.key === 'Escape') { e.preventDefault(); tutupFanAksiV408(true); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const d = e.key === 'ArrowDown' ? 1 : -1;
+      (aktif[(idx + d + aktif.length) % aktif.length] || aktif[0])?.focus();
+    } else if (e.key === 'Home') { e.preventDefault(); aktif[0]?.focus(); }
+    else if (e.key === 'End') {
+      e.preventDefault(); aktif[aktif.length - 1]?.focus();
+    }
+  });
+  const pertama = els.find((b, i) => items[i].emas && !b.disabled)
+    || els.find(b => !b.disabled);
+  setTimeout(() => pertama && pertama.focus(), 60);
+}
+window.addEventListener('resize', () => tutupFanAksiV408(false));
+window.addEventListener('scroll', () => tutupFanAksiV408(false), true);
+function aksiKlienBimbinganHTMLV408(k) {
+  return fanAksiHTMLV408('bimbingan-' + k.id, [
+    k.wajib_lapor_berikut
+      ? { label: 'Catat Wajib Lapor', ikon: '📎', emas: true,
+          onclick: `openWajibLaporModal(${k.id}, '${k.wajib_lapor_berikut}', 'klien-bimbingan')` }
+      : { label: 'Catat Wajib Lapor', ikon: '📎', nonaktif: true,
+          alasan: 'belum ada jadwal wajib lapor berikutnya' },
+    { label: 'Profil & Riwayat', ikon: 'ⓘ',
+      onclick: `show('profil',${k.id})` },
+  ], 'Aksi klien bimbingan ' + (k.nama || ''));
+}
 function aksiTugasHTML(t) {
   const pel = t.pelaksanaan; const alurBaru = !!(pel && pel.alur_baru);
-  let utama = '';
+  // Aksi utama sesuai tahap (langkah berikutnya, emas).
+  let utama = null;
   if (alurBaru && pel.tahap === 'ANTRIAN_TPP')
-    utama = `<button class="primary sm" onclick="show('sidang', 'antrean')">Daftar Sidang TPP</button>`;
+    utama = { kunci: 'tpp', label: 'Daftar Sidang TPP', ikon: '⚖',
+      onclick: `show('sidang', 'antrean')` };
   else if (pel && pel.pengiriman_srikandi && pel.pengiriman_srikandi.diputuskan && pel.pengiriman_srikandi.status !== 'SELESAI')
-    utama = `<button class="primary sm" onclick="openKirimSrikandiModal(${t.id})">Kirim Srikandi</button>`;
+    utama = { kunci: 'srikandi', label: 'Kirim Srikandi', ikon: '✉',
+      onclick: `openKirimSrikandiModal(${t.id})` };
   else if (t.status === 'BARU')
-    utama = `<button class="primary sm" onclick="${alurBaru ? `openMulaiTugasModal(${t.id})` : `tugasSetStatus(${t.id}, 'DIPROSES')`}">${alurBaru ? 'Mulai + Unggah Bukti' : 'Mulai'}</button>`;
+    utama = { kunci: 'unggah',
+      label: alurBaru ? 'Mulai + Unggah Bukti' : 'Mulai', ikon: '📎',
+      onclick: alurBaru ? `openMulaiTugasModal(${t.id})`
+        : `tugasSetStatus(${t.id}, 'DIPROSES')` };
   else if (t.litmas_id && (t.status !== 'SELESAI' || (alurBaru && pel && !pel.laporan_draft)))
-    utama = `<button class="primary sm" onclick="openLangkahTugasModal(${t.id})">${alurBaru && pel && pel.foto && pel.surat_srikandi && !pel.laporan_draft ? 'Unggah Draft' : 'Unggah Bukti'}</button>`;
+    utama = { kunci: 'unggah', ikon: '📎',
+      label: alurBaru && pel && pel.foto && pel.surat_srikandi && !pel.laporan_draft
+        ? 'Unggah Draft' : 'Unggah Bukti Pelaksanaan',
+      onclick: `openLangkahTugasModal(${t.id})` };
   else if (!t.litmas_id && t.status === 'DIPROSES')
-    utama = `<button class="primary sm" onclick="tugasSetStatus(${t.id}, 'SELESAI')">Selesai</button>`;
+    utama = { kunci: 'selesai', label: 'Selesai', ikon: '✓',
+      onclick: `tugasSetStatus(${t.id}, 'SELESAI')` };
   else if (pel && pel.tahap === 'SELESAI' && !t.litmas_no_registrasi)
-    utama = `<button class="primary sm" onclick="openNomorRegLitmasModal(${t.id})">Update No. Reg Litmas</button>`;
-  const menu = [
-    tombolRencanaSprintHTML(t),
-    sprintNomorTugasHTML(t),
-    t.litmas_id ? sprintButtonsHTML(t.litmas_id, t.sprint) : '',
-    tombolAsesmenTugasV271(t),
-    persuratanTugasHTML(t),
-    pel && pel.tahap === 'SELESAI' && t.litmas_no_registrasi
-      ? `<button class="ghost sm" onclick="openNomorRegLitmasModal(${t.id})">Ubah No. Reg Litmas</button>` : '',
-  ].filter(Boolean).join('');
-  return `<div class="aksi-rapi-v407">${utama}<button class="ghost sm" onclick="openDetailTugasModal(${t.id})">Detail</button>${menu ? `<span class="menu-aksi-v407"><button class="ghost sm menu-titik-v407" aria-label="Aksi lain" title="Aksi lain" onclick="toggleMenuAksiV407(this)">⋯</button><span class="menu-aksi-isi-v407">${menu}</span></span>` : ''}</div>`;
+    utama = { kunci: 'noreg', label: 'Update No. Reg Litmas', ikon: '№',
+      onclick: `openNomorRegLitmasModal(${t.id})` };
+  // 1) Surat Perintah KONSEP (draft sprint Litmas).
+  const sprint = t.sprint;
+  let konsep;
+  if (t.litmas_id && sprint && sprint.url)
+    konsep = { label: 'Surat Perintah ' + (sprint.status === 'DRAFT' ? 'KONSEP' : sprint.status),
+      ikon: '📄', onclick: `window.open('${esc(sprint.url)}','_blank','noopener')` };
+  else if (t.litmas_id && (sprint || bisaRegistrasi() || can(['ADMIN_TU', 'KEPALA', 'KASI'])))
+    konsep = { label: 'Surat Perintah ' + ((sprint && sprint.status) === 'TERBIT' ? 'TERBIT' : 'KONSEP'),
+      ikon: '📄', attrs: { 'data-preview-url': '/api/litmas/' + t.litmas_id + '/sprint',
+        'data-preview-judul': 'Surat Perintah',
+        'data-preview-nama': 'Surat Perintah.html' } };
+  else
+    konsep = { label: 'Surat Perintah KONSEP', ikon: '📄', nonaktif: true,
+      alasan: t.litmas_id ? 'konsep belum dibuat Bagian Registrasi'
+        : 'tugas ini bukan Litmas' };
+  // 2) Perencanaan & Surat Perintah; sudah bernomor = Lihat.
+  const terbit = t.sprint_rencana
+    ? ((t.sprint_rencana.keperluan_sprint || [])
+        .map(k => k.terbit).find(x => x && x.nomor)
+      || (t.sprint_rencana.sprint_terbit || [])[0] || null)
+    : null;
+  const nomorSprint = sprint ? String(sprint.nomor || '') : '';
+  let rencana;
+  if (terbit && terbit.nomor)
+    rencana = { label: 'Lihat Surat Perintah', ikon: '👁',
+      onclick: `cetakSuratPerintah(${terbit.id}, '${esc(terbit.nomor)}')` };
+  else if (nomorSprint && !nomorSprint.includes('…..'))
+    rencana = { label: 'Lihat Surat Perintah ' + nomorSprint, ikon: '👁',
+      attrs: { 'data-preview-url': '/api/litmas/' + t.litmas_id + '/sprint',
+        'data-preview-judul': 'Surat Perintah',
+        'data-preview-nama': 'Surat Perintah.html' } };
+  else if (t.sprint_rencana)
+    rencana = { label: 'Perencanaan & Surat Perintah', ikon: '🗓',
+      onclick: `openRencanaSprintModal(${t.id})` };
+  else
+    rencana = { label: 'Perencanaan & Surat Perintah', ikon: '🗓',
+      nonaktif: true, alasan: 'tugas ini tidak memakai Surat Perintah perencanaan' };
+  // 3) Unggah Bukti Pelaksanaan (utama bila tahapnya itu).
+  const unggah = utama && utama.kunci === 'unggah'
+    ? { label: utama.label, ikon: '📎', emas: true, onclick: utama.onclick }
+    : t.litmas_id && t.status !== 'SELESAI'
+      ? { label: 'Unggah Bukti Pelaksanaan', ikon: '📎',
+          onclick: `openLangkahTugasModal(${t.id})` }
+      : { label: 'Unggah Bukti Pelaksanaan', ikon: '📎', nonaktif: true,
+          alasan: t.litmas_id ? 'tugas sudah selesai' : 'tugas ini bukan Litmas' };
+  // 4) Asesmen (hanya tugas DIPROSES, v2.71).
+  const asesmen = t.klien_id && t.status === 'DIPROSES'
+    ? { label: 'Asesmen', ikon: '📋',
+        onclick: `openAsesmenModal(${t.klien_id}, null, {kedudukan_id: ${t.kedudukan_id || 'null'}, litmas_id: ${t.litmas_id || 'null'}, tugas_id: ${t.id}})` }
+    : { label: 'Asesmen', ikon: '📋', nonaktif: true,
+        alasan: 'asesmen saat tugas dilaksanakan' };
+  const items = [konsep, rencana, unggah, asesmen];
+  // Aksi tahap lain + permohonan nomor + no. reg: lingkaran
+  // tambahan sebelum Detail, tidak ada yang hilang.
+  if (utama && utama.kunci !== 'unggah')
+    items.push({ label: utama.label, ikon: utama.ikon, emas: true,
+      onclick: utama.onclick });
+  const ps = pel && pel.pengiriman_srikandi;
+  if (t.litmas_id && ps && ps.diputuskan && ps.status !== 'SELESAI') {
+    const pn = ps.permintaan_nomor;
+    if (pn && pn.status === 'SELESAI' && pn.nomor)
+      items.push({ label: 'Nomor Surat Keluar ' + pn.nomor, ikon: '✉',
+        nonaktif: true, alasan: 'nomor dari Operator Persuratan' });
+    else if (pn && pn.status === 'MENUNGGU')
+      items.push({ label: 'Menunggu Nomor Surat Keluar', ikon: '✉',
+        nonaktif: true, alasan: 'menunggu Operator Persuratan' });
+    else
+      items.push({ label: 'Permohonan Nomor Surat Keluar', ikon: '✉',
+        onclick: `persuratanMintaNomor(${t.id}, ${t.litmas_id})` });
+  }
+  if (pel && pel.tahap === 'SELESAI' && t.litmas_no_registrasi
+      && !(utama && utama.kunci === 'noreg'))
+    items.push({ label: 'Ubah No. Reg Litmas', ikon: '№',
+      onclick: `openNomorRegLitmasModal(${t.id})` });
+  if (!items.some(i => i.emas) && rencana.onclick
+      && rencana.label.startsWith('Perencanaan'))
+    rencana.emas = true;
+  // 5) Detail selalu terakhir.
+  items.push({ label: 'Detail', ikon: 'ⓘ',
+    onclick: `openDetailTugasModal(${t.id})` });
+  let ttd = '';
+  if (sprint && sprint.id && sprint.status === 'DRAFT'
+      && (bisaRegistrasi() || can(['ADMIN_TU']))) {
+    items.splice(1, 0, { label: 'Unggah Pindaian Tanda Tangan', ikon: '✍',
+      onclick: `document.getElementById('ttdSprintV408-${t.id}').click()` });
+    ttd = `<input id="ttdSprintV408-${t.id}" type="file" accept=".pdf,.jpg,.jpeg,.png" style="display:none" onchange="uploadTtdSprint(${t.litmas_id}, ${sprint.id}, this)">`;
+  }
+  return fanAksiHTMLV408('tugas-' + t.id, items,
+    'Aksi tugas ' + (t.klien_nama || '')) + ttd;
 }
 function renderTugasSayaTable() {
   const el = $('#tugasSayaList'); if (!el) return;
@@ -14978,8 +15209,9 @@ async function submitHasilPenggalian(tugasId) {
 function koordinatFotoExtraV270(dok) {
   if (!dok) return '';
   const k = dok.koordinat;
-  return ' • ' + esc(dok.koordinat_teks || 'koordinat tidak tercatat')
-    + (k && k.peta_url ? ` <a href="${esc(k.peta_url)}" target="_blank" rel="noopener">📍 Lihat peta</a>` : '');
+  // v4.09 ringkas: tercatat/tidak + peta, tanpa koordinat mentah.
+  return ' • ' + (k ? 'koordinat tercatat' : 'koordinat tidak tercatat')
+    + (k && k.peta_url ? ` <a href="${esc(k.peta_url)}" target="_blank" rel="noopener">📍 Peta</a>` : '');
 }
 function slotFotoKoordinatV270(t, slot, label, dok, wajib) {
   const k = dok && dok.koordinat;
@@ -15106,14 +15338,16 @@ async function submitBuktiLangkah(tugasId, litmasId) {
     if (!d.ok || !terbukti) {
       throw new Error('Bukti belum terbukti tersimpan di server — muat ulang Tugas Saya dan unggah lagi bila checklist belum tercentang');
     }
+    // v4.09 — kabar sukses ringkas: koordinat tercatat/tidak
+    // + nomor surat, tanpa koordinat mentah/perihal panjang.
     const koordInfo = slotFoto.filter(([slot]) => fd.has(slot)).map(([slot, label]) => {
       const dok = slot === 'foto_wawancara' ? pel.foto_wawancara
         : slot === 'foto_penjamin' ? pel.foto_penjamin : pel.foto_rt_rw;
-      return label + ': ' + (dok && dok.koordinat_teks ? dok.koordinat_teks : 'koordinat tidak tercatat');
+      return label + ': ' + (dok && dok.koordinat
+        ? 'koordinat tercatat' : 'koordinat tidak tercatat');
     }).join(' • ');
     const pesanBukti = (koordInfo ? koordInfo + '. ' : '') + (d.surat_terbaca
-      ? (d.surat_terbaca.label_surat ? 'Label surat: ' + d.surat_terbaca.label_surat + '. ' : '')
-        + (d.surat_terbaca.nomor_surat ? 'Nomor surat terbaca: ' + d.surat_terbaca.nomor_surat + '. ' : 'Nomor surat tidak terbaca. ')
+      ? (d.surat_terbaca.nomor_surat ? 'Surat Srikandi No. ' + d.surat_terbaca.nomor_surat + '. ' : 'Nomor surat tidak terbaca. ')
         + (d.surat_terbaca.barcode_terbaca ? 'Barcode terbaca.' : 'Barcode tidak terbaca — unggahan tetap diterima.')
       : '');
     if (d.litmas_status === 'Selesai') {

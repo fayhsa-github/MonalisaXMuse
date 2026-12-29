@@ -4974,3 +4974,81 @@ table.monlit-tabel{table-layout:fixed}
   .menu-aksi-isi-v407{right:auto;left:0}
   .monlit-tabel{min-width:0}
 }
+
+/* ---------- v4.08 — tombol Aksi kipas ke kiri ----------
+   Pilihan Fayhsa 29 Des 2026 09:24 WIB (preview gaya B):
+   satu tombol Aksi, klik memecah lingkaran kipas ke kiri.
+   Ukuran menyesuaikan tabel: tombol ringkas di kolom Aksi
+   yang menyempit, lingkaran 40px/38px HP, label pill utuh
+   di kiri lingkaran, langkah berikutnya emas. */
+.tugas-tabel .col-klien{width:24%}
+.tugas-tabel .col-litmas{width:22%}
+.tugas-tabel .col-tenggat{width:16%}
+.tugas-tabel .col-status{width:25%}
+.tugas-tabel .col-aksi{width:13%;text-align:right}
+.fan-aksi-v408{display:inline-block}
+.fan-tombol-v408{display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:7px 14px;border:0;border-radius:999px;background:var(--navy,#16305c);color:#fff;font:inherit;font-size:13.5px;font-weight:650;cursor:pointer;box-shadow:0 2px 8px rgba(11,31,58,.18)}
+.fan-tombol-v408:hover{filter:brightness(1.12)}
+.fan-tombol-v408[aria-expanded="true"]{background:var(--gold,#c9a227);color:#231a00}
+.fan-tombol-v408:focus-visible,.fan-item-v408:focus-visible{outline:3px solid var(--gold,#c9a227);outline-offset:2px}
+.fan-overlay-v408{position:fixed;inset:0;z-index:120;background:rgba(11,31,58,.14)}
+.fan-menu-v408{position:absolute;inset:0}
+.fan-item-v408{position:fixed;display:flex;align-items:center;gap:8px;padding:0;border:0;background:none;font:inherit;cursor:pointer;transform:translate(calc(-100% + 20px),-50%) scale(.45);opacity:0;transition:left .26s cubic-bezier(.2,.9,.3,1.2),top .26s cubic-bezier(.2,.9,.3,1.2),transform .26s cubic-bezier(.2,.9,.3,1.2),opacity .18s ease}
+.fan-item-v408.buka{transform:translate(calc(-100% + 20px),-50%) scale(1);opacity:1}
+.fan-label-v408{max-width:172px;padding:6px 10px;border:1px solid var(--hairline);border-radius:999px;background:var(--card,#fff);color:var(--ink);font-size:12.5px;font-weight:600;line-height:1.3;text-align:right;box-shadow:0 4px 14px rgba(11,31,58,.16);overflow-wrap:anywhere}
+.fan-lingkaran-v408{flex:0 0 auto;width:40px;height:40px;display:grid;place-items:center;border-radius:50%;background:var(--navy,#16305c);color:#fff;font-size:16px;box-shadow:0 4px 14px rgba(11,31,58,.28);border:2px solid var(--card,#fff)}
+.fan-item-v408:hover .fan-lingkaran-v408{filter:brightness(1.18)}
+.fan-item-v408.emas .fan-lingkaran-v408{background:var(--gold,#c9a227);color:#231a00}
+.fan-item-v408.emas .fan-label-v408{border-color:var(--gold,#c9a227)}
+.fan-item-v408.nonaktif{cursor:not-allowed}
+.fan-item-v408.nonaktif .fan-lingkaran-v408{background:#8a94a6}
+.fan-item-v408.nonaktif .fan-label-v408{color:var(--muted)}
+@media(max-width:640px){
+  .tugas-tabel .col-aksi{text-align:left}
+  .fan-tombol-v408{min-height:42px;padding:8px 16px}
+  .fan-label-v408{max-width:132px;font-size:11.5px;padding:5px 8px}
+  .fan-lingkaran-v408{width:38px;height:38px;font-size:15px}
+  .fan-item-v408{transform:translate(calc(-100% + 19px),-50%) scale(.45)}
+  .fan-item-v408.buka{transform:translate(calc(-100% + 19px),-50%) scale(1)}
+}
+@media(prefers-reduced-motion:reduce){
+  .fan-item-v408{transition:none}
+}
+
+/* v4.09 — bagian Bukti Detail Tugas rapi (standar UI §8):
+   kepala status ringkas, chip surat tugas per keperluan,
+   checklist timeline label pendek + tanggal + badge,
+   detail teknis terlipat, HP satu kolom. Token saja. */
+.bukti-kepala-v409{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.bukti-berikut-v409{margin:8px 0 0;font-size:13.5px;overflow-wrap:anywhere}
+.bukti-surat-v409{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+.bukti-surat-label-v409{font-size:13px;font-weight:700;color:var(--muted)}
+.bukti-chip-v409{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;border:1px solid var(--hairline);border-radius:9999px;padding:5px 12px;font-size:13px;background:var(--card);overflow-wrap:anywhere}
+.bukti-chip-v409.terbit{border-color:var(--gold);background:var(--gold-soft);color:var(--navy)}
+html[data-tema="gelap"] .bukti-chip-v409.terbit{color:var(--gold-2)}
+.bukti-chip-bukti-v409{font-size:12px;font-weight:600;color:var(--muted)}
+.bukti-list-v409{list-style:none;margin:12px 0 0;padding:0}
+.bukti-baris-v409{position:relative;display:flex;gap:12px;padding:8px 0 8px 34px;font-size:14px}
+.bukti-baris-v409::before{content:"";position:absolute;left:10px;top:30px;bottom:-10px;width:2px;background:var(--hairline)}
+.bukti-baris-v409:last-child::before{display:none}
+.bukti-baris-v409.selesai::before{background:var(--emerald)}
+.bukti-tanda-v409{position:absolute;left:0;top:6px;width:22px;height:22px;border-radius:50%;border:2px solid var(--hairline);background:var(--card);color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;z-index:1}
+.bukti-baris-v409.selesai .bukti-tanda-v409{background:var(--emerald);border-color:var(--emerald)}
+.bukti-isi-v409{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.bukti-label-v409{font-weight:600;overflow-wrap:anywhere}
+.bukti-baris-v409:not(.selesai) .bukti-label-v409{color:var(--muted);font-weight:500}
+.bukti-meta-v409{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+.bukti-detail-v409{font-size:12.5px;color:var(--muted)}
+.bukti-detail-v409 summary{cursor:pointer;font-weight:600}
+.bukti-detail-v409 span{display:block;margin-top:4px;overflow-wrap:anywhere}
+.bukti-kanan-v409{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;min-width:0}
+.bukti-tgl-v409{font-size:13px;font-weight:600;white-space:nowrap}
+.bukti-baris-v409:not(.selesai) .bukti-tgl-v409{color:var(--muted);font-weight:400}
+.bukti-badge-v409{padding:2px 9px;font-size:11.5px}
+.bukti-badge-v409.belum{background:var(--pastel);color:var(--muted);box-shadow:inset 0 0 0 1px var(--hairline)}
+.bukti-aksi-v409{min-height:32px;padding:4px 10px;font-size:12.5px}
+@media (max-width:640px){
+  .bukti-baris-v409{flex-wrap:wrap;gap:8px}
+  .bukti-kanan-v409{justify-content:flex-start;padding-left:0;width:100%}
+  .bukti-aksi-v409{min-height:38px}
+}
