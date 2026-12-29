@@ -85,6 +85,12 @@ tidak disalin.
 - HP: kolom penting digabung ke sel utama, tabel
   tidak melebar keluar layar, aksi tetap terjangkau
   jempol (≥42px), tidak ada gulir horizontal.
+- **Web HP = desktop responsif (v4.33):** browser HP
+  bahasa visual persis desktop (token, warna teks,
+  radius, tombol, modal, kartu, tabel, chip, tab
+  terang+gelap), hanya susunan satu kolom/kartu
+  baris/drawer/lembar aksi. Mobile apps Expo memang
+  beda, tidak disamakan ke web.
 - Keadaan kosong: ikon + satu kalimat + langkah
   berikutnya. Skeleton tidak menutupi data yang
   sudah tampil; loading hanya sesudah aksi dimulai.
