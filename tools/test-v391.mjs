@@ -39,7 +39,7 @@ cek('tab Admin API eksplisit terang+gelap, aktif navy teks putih',
   css.includes('.admin-submenu-item.active{background:var(--navy)')
   && css.includes('.admin-submenu-item.active .admin-submenu-label{color:#ffffff}')
   && css.includes('html[data-tema="gelap"] .admin-submenu-item .admin-submenu-label{color:var(--ink)}')
-  && css.includes('.admin-submenu-item .admin-submenu-label{color:var(--ink);font-size:15px'));
+  && css.includes('.admin-submenu-item .admin-submenu-label{color:var(--ink);font-size:var(--fs-15)'));
 cek('dokumen paket + glosarium + AGENTS v3.91',
   readFileSync('docs/paket/v3.91-penyedia-whatsapp-gateway.md', 'utf8').includes('Gateway Sendiri')
   && readFileSync('GLOSSARY.md', 'utf8').includes('Gateway Sendiri')

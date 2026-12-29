@@ -89,7 +89,7 @@ cek('canvas kosong tetap ditolak + catatan jawaban diubah sesudah ttd tetap ada'
   app.includes("toast('Klien belum tanda tangan")
   && app.includes('jawaban diubah sesudah klien tanda tangan'));
 cek('CSS consent terbaca HP: huruf besar, bisa digulir, langkah tersembunyi benar-benar hilang',
-  css.includes('.consent-isi{font-size:17px')
+  css.includes('.consent-isi{font-size:var(--fs-17)')
   && css.includes('overflow-y:auto')
   && css.includes('.ttd-klien-kartu [hidden]{display:none!important}'));
 cek('login tidak disentuh blok modal v2.75',

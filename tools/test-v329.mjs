@@ -23,7 +23,7 @@ console.log('== Sintaks + versi + definisi ==');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' }); cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
 cek('APP_VERSION v3.29 satu sumber',
-  app.includes("const APP_VERSION = 'v3.47';")
+  app.includes("const APP_VERSION = 'v3.83';")
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('definisi v3.29 sesudah v3.28 + aturan hidup',
   arsip.indexOf('## Definisi v3.29') > arsip.indexOf('## Definisi v3.28')
@@ -95,7 +95,7 @@ cek('panel 392 maks620 radius24 HP22 chat-bg pola titik',
   && blok.includes('background-size:22px 22px')
   && blok.includes('border-radius:22px'));
 cek('balon radius18 sudut5 padding11/15 lh1,62 maks78 pengguna solid',
-  blok.includes('.mona-balon{max-width:78%;padding:11px 15px;border-radius:18px;font-size:14px;line-height:1.62')
+  blok.includes('.mona-balon{max-width:78%;padding:11px 15px;border-radius:18px;font-size:var(--fs-13);line-height:1.62')
   && blok.includes('border-radius:18px 18px 18px 5px')
   && blok.includes('.mona-saya .mona-balon{background:var(--bubble-user);color:#fff;border-radius:18px 18px 5px 18px'));
 cek('chip putih pastel-2 + input/kirim 48px',

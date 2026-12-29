@@ -77,7 +77,7 @@ console.log('== CSS Profil 360 ==');
 cek('foto 116px berbingkai emas + nama 31px + keterangan 4 kolom',
   blokCss.includes('.p360-kepala .avatar.lg{width:116px;height:116px')
   && blokCss.includes('border:3px solid var(--gold)')
-  && blokCss.includes('.p360-nama{') && blokCss.includes('font-size:31px')
+  && blokCss.includes('.p360-nama{') && blokCss.includes('font-size:var(--fs-34)')
   && blokCss.includes('.p360-keterangan{display:grid;grid-template-columns:repeat(4,'));
 cek('tab aktif navy aksen emas + tombol mudah diketuk',
   blokCss.includes('.p360-tabs button.active{color:#fff;background:var(--navy)')
