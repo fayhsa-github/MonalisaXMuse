@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.54';
+const APP_VERSION = 'v4.56';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -4881,18 +4881,23 @@ function dashPagerHTML(jenis, p) {
     <span class="small">Hal ${p.page} / ${p.totalPages}</span>
     <button type="button" class="ghost sm" ${p.page >= p.totalPages ? 'disabled' : ''} onclick="dashGantiHalaman('${jenis}', ${p.page + 1})">Berikutnya →</button></div></div>`;
 }
+// v4.56 — info PK penanggung jawab satu pola semua jadwal/agenda.
+function pkJadwalHTML(x) {
+  if (!x || !x.pk_nama) return 'PK: belum ada PK';
+  return 'PK: ' + esc(x.pk_nama) + (x.pk_jabatan_label ? ' • ' + esc(x.pk_jabatan_label) : '');
+}
 function dashTenggatHTML() {
   const p = dashPagerPotong(DASH_PAGER.tenggat);
   if (!p.total) return emptyState('✅', 'Tidak ada Litmas mendesak', 'Semua Litmas masih jauh dari tenggat.');
   return `<div class="table-wrap dash-tabel-wrap"><table class="dash-tabel"><thead><tr><th>Klien</th><th>Jenis Litmas</th><th>Tenggat</th><th>Sisa</th></tr></thead><tbody>`
-    + p.rows.map(x => `<tr><td><b>${esc(x.klien_nama)}</b>${x.no_permintaan ? `<div class="meta muted small">${esc(x.no_permintaan)}</div>` : ''}${x.kategori ? `<span class="badge ${x.kategori === 'Anak' ? 'violet' : 'info'}">${esc(x.kategori)}</span>` : ''}</td><td>${esc(x.jenis_litmas || '')}<div class="meta muted small">${esc(x.status)} • ${esc(x.pemohon || '-')}</div></td><td>${fmtTgl(x.deadline)}</td><td>${x.sisa_hari_kerja !== undefined && x.sisa_hari_kerja !== null ? sisaHariKerjaBadge(x.sisa_hari_kerja) : urgencyBadge(x.deadline)}</td></tr>`).join('')
+    + p.rows.map(x => `<tr><td><b>${esc(x.klien_nama)}</b>${x.no_permintaan ? `<div class="meta muted small">${esc(x.no_permintaan)}</div>` : ''}${x.kategori ? `<span class="badge ${x.kategori === 'Anak' ? 'violet' : 'info'}">${esc(x.kategori)}</span>` : ''}<div class="meta muted small">${pkJadwalHTML(x)}</div></td><td>${esc(x.jenis_litmas || '')}<div class="meta muted small">${esc(x.status)} • ${esc(x.pemohon || '-')}</div></td><td>${fmtTgl(x.deadline)}</td><td>${x.sisa_hari_kerja !== undefined && x.sisa_hari_kerja !== null ? sisaHariKerjaBadge(x.sisa_hari_kerja) : urgencyBadge(x.deadline)}</td></tr>`).join('')
     + `</tbody></table></div>` + dashPagerHTML('tenggat', p);
 }
 function dashJadwalHTML() {
   const p = dashPagerPotong(DASH_PAGER.jadwal);
   if (!p.total) return emptyState('🗓', 'Tidak ada jadwal hari ini', 'Tidak ada Wajib Lapor, Kunjungan Rumah, atau Konseling yang terjadwal hari ini.');
   return `<div class="table-wrap dash-tabel-wrap"><table class="dash-tabel"><thead><tr><th>Jadwal</th><th>Klien</th><th>Status</th></tr></thead><tbody>`
-    + p.rows.map(x => `<tr><td><b>${esc(jenisJadwalLabel(x.jenis))}</b><div class="meta muted small">${esc(x.keterangan || 'Tanpa keterangan')}</div></td><td>${esc(x.klien_nama)}</td><td><div class="dash-aksi">${x.turunan ? `<span class="meta-penanda gold" title="Jadwal turunan wajib lapor bulanan.">Turunan</span><button type="button" class="primary sm" onclick="openWajibLaporModal(${x.klien_id}, '${x.tanggal}', 'dashboard')">✓ Hadir</button><button type="button" class="ghost sm" onclick="catatHasilWajlap(${x.klien_id}, '${x.tanggal}', 'Tidak Hadir', 'dashboard')">Tidak Hadir</button>` : ''}<span class="badge slate">${esc(x.status || 'Terjadwal')}</span></div></td></tr>`).join('')
+    + p.rows.map(x => `<tr><td><b>${esc(jenisJadwalLabel(x.jenis))}</b><div class="meta muted small">${esc(x.keterangan || 'Tanpa keterangan')}</div></td><td>${esc(x.klien_nama)}<div class="meta muted small">${pkJadwalHTML(x)}</div></td><td><div class="dash-aksi">${x.turunan ? `<span class="meta-penanda gold" title="Jadwal turunan wajib lapor bulanan.">Turunan</span><button type="button" class="primary sm" onclick="openWajibLaporModal(${x.klien_id}, '${x.tanggal}', 'dashboard')">✓ Hadir</button><button type="button" class="ghost sm" onclick="catatHasilWajlap(${x.klien_id}, '${x.tanggal}', 'Tidak Hadir', 'dashboard')">Tidak Hadir</button>` : ''}<span class="badge slate">${esc(x.status || 'Terjadwal')}</span></div></td></tr>`).join('')
     + `</tbody></table></div>` + dashPagerHTML('jadwal', p);
 }
 function dashGantiHalaman(jenis, page) {
@@ -5036,11 +5041,11 @@ async function renderDashboard(v) {
   </div>
 
   <div class="card anim-in-5"><div class="card-head"><h3>📅 Agenda minggu ini</h3><button class="ghost sm" onclick="show('agenda')">Lihat Agenda Lengkap →</button></div>
-    ${agendaItems.length ? agendaItems.slice(0, 5).map(a => `<div class="list-row clickable" onclick="agendaGo('${esc(a.ref_type)}', ${a.ref_id})"><div class="grow"><b>${esc(a.jenis)}</b> — ${esc(a.judul)}<div class="meta">${fmtTgl(a.tanggal)}${a.klien_nama ? ' • ' + esc(a.klien_nama) : ''}</div></div>${agendaUrgencyBadge(a.urgensi)}</div>`).join('') + (agendaItems.length > 5 ? `<p class="hint">+ ${agendaItems.length - 5} agenda lainnya minggu ini.</p>` : '') : emptyState('📅', 'Tidak ada agenda minggu ini', 'Tidak ada tenggat Litmas, jadwal, sidang TPP, atau akhir bimbingan dalam 7 hari ke depan.')}</div>
+    ${agendaItems.length ? agendaItems.slice(0, 5).map(a => `<div class="list-row clickable" onclick="agendaGo('${esc(a.ref_type)}', ${a.ref_id})"><div class="grow"><b>${esc(a.jenis)}</b> — ${esc(a.judul)}<div class="meta">${fmtTgl(a.tanggal)}${a.klien_nama ? ' • ' + esc(a.klien_nama) : ''} • ${pkJadwalHTML(a)}</div></div>${agendaUrgencyBadge(a.urgensi)}</div>`).join('') + (agendaItems.length > 5 ? `<p class="hint">+ ${agendaItems.length - 5} agenda lainnya minggu ini.</p>` : '') : emptyState('📅', 'Tidak ada agenda minggu ini', 'Tidak ada tenggat Litmas, jadwal, sidang TPP, atau akhir bimbingan dalam 7 hari ke depan.')}</div>
 
   <div class="card anim-in-5"><div class="card-head"><h3>Klien mendekati akhir bimbingan (30 hari)</h3><span class="badge warn">${d.akhirBimbingan.length}</span></div>
     ${d.pengakhiranH7 !== undefined && d.pengakhiranH7 !== null ? `<div class="notice"><b>${d.pengakhiranH7} pengingat pengakhiran H-7 sudah jatuh tempo</b> — surat pemberitahuan H-7 (SE 208) perlu dikirim sebelum jatuh tempo. Bila H-7 jatuh Sabtu, Minggu, libur nasional, atau cuti bersama, pengingat dimajukan ke hari kerja sebelumnya.</div>` : ''}
-    ${d.akhirBimbingan.length ? d.akhirBimbingan.map(x => `<div class="list-row"><div class="avatar sm ${avClass(x.nama)}">${initials(x.nama)}</div><div class="grow"><b>${esc(x.nama)}</b> <span class="muted">• ${esc(noRegTampil(x))}</span><div class="meta">${programLabel(x.jenis_program)} • Berakhir ${fmtTgl(x.tgl_akhir)} • Pengingat H-7 ${fmtTgl(x.tgl_pengingat_h7 || tanggalPengingatH7(x.tgl_akhir))}</div></div><button class="ghost sm" onclick="show('profil',${x.id})">Profil Klien 360 →</button></div>`).join('') : emptyState('🎉', 'Tidak ada klien yang hampir selesai', 'Tidak ada klien yang masa bimbingannya berakhir dalam 30 hari.')}</div>`;
+    ${d.akhirBimbingan.length ? d.akhirBimbingan.map(x => `<div class="list-row"><div class="avatar sm ${avClass(x.nama)}">${initials(x.nama)}</div><div class="grow"><b>${esc(x.nama)}</b> <span class="muted">• ${esc(noRegTampil(x))}</span><div class="meta">${programLabel(x.jenis_program)} • Berakhir ${fmtTgl(x.tgl_akhir)} • Pengingat H-7 ${fmtTgl(x.tgl_pengingat_h7 || tanggalPengingatH7(x.tgl_akhir))} • ${pkJadwalHTML(x)}</div></div><button class="ghost sm" onclick="show('profil',${x.id})">Profil Klien 360 →</button></div>`).join('') : emptyState('🎉', 'Tidak ada klien yang hampir selesai', 'Tidak ada klien yang masa bimbingannya berakhir dalam 30 hari.')}</div>`;
   animateCounters(v);
 }
 
@@ -6642,7 +6647,7 @@ function tabBodyHTML(k, ks, ksPct) {
   if (CUR_TAB === 'jadwal') return `
     <div class="card-head"><h3>Jadwal Pembimbingan — Wajib Lapor / Kunjungan Rumah / Konseling</h3><div class="btn-row noprint">${k.boleh_kirim_pengingat_wajlap ? `<button class="gold sm" onclick="openPengingatWajlapModal(${k.id})">Kirim Pengingat Wajib Lapor</button>` : ''}<button class="primary sm" onclick="openJadwalModal(${k.id})">+ Tambah Jadwal</button></div></div>
     <p class="hint">Wajib Lapor bulanan terjadwal otomatis (1 bulan dari wajib lapor terakhir, atau berjangkar tanggal register/mulai bila belum ada; jatuh hari libur/cuti bersama digeser ke hari kerja berikutnya) — catat Hadir/Tidak Hadir pada tanggal jadwal itu dan jangan membuat jadwal manual dobel.</p>
-    ${(k.jadwal || []).length ? k.jadwal.map(j => `<div class="list-row"><div class="grow"><b>${esc(jenisJadwalLabel(j.jenis))}</b> — ${fmtTgl(j.tanggal)} ${j.turunan ? '<span class="badge gold">Turunan</span>' : ''}<div class="meta">${esc(j.keterangan || 'Tanpa keterangan')}</div></div>${j.status === 'Terjadwal' ? (j.turunan
+    ${(k.jadwal || []).length ? k.jadwal.map(j => `<div class="list-row"><div class="grow"><b>${esc(jenisJadwalLabel(j.jenis))}</b> — ${fmtTgl(j.tanggal)} ${j.turunan ? '<span class="badge gold">Turunan</span>' : ''}<div class="meta">${esc(j.keterangan || 'Tanpa keterangan')} • PK: ${esc(k.pk_nama || 'belum ada PK')}</div></div>${j.status === 'Terjadwal' ? (j.turunan
       ? `<button class="primary sm noprint" onclick="openWajibLaporModal(${k.id}, '${j.tanggal}', 'profil')">✓ Hadir</button><button class="ghost sm noprint" onclick="catatHasilWajlap(${k.id}, '${j.tanggal}', 'Tidak Hadir', 'profil')">Tidak Hadir</button>`
       : (j.jenis === 'Wajib Lapor'
         ? `<button class="primary sm noprint" onclick="openWajibLaporModal(${k.id}, '${j.tanggal}', 'profil', ${j.id})">✓ Hadir</button><button class="ghost sm noprint" onclick="setJadwal(${j.id},'Tidak Hadir')">Tidak Hadir</button>`
@@ -11536,8 +11541,45 @@ function pendampinganSectionHTML(k) {
 }
 
 /* ---------- 2. Sidang TPP ---------- */
-const SIDANG = { page: 1, limit: 20, q: '', status: '' };
+const SIDANG = { page: 1, limit: 20, q: '', status: '', pk_id: '' };
 let SIDANG_ROWS = [], SIDANG_CUR = null;
+// v4.55 — info PK Sidang TPP: kolom Nama PK (nama + jenjang
+// lengkap) di tabel jadwal, antrean, dan daftar peserta desktop
+// + HP (data-label kartu), ringkasan jumlah per PK, filter PK.
+let SIDANG_DETAIL_PK_FILTER = '', ANTREAN_PK_FILTER = '';
+let ANTREAN_CONTAINER = null, SIDANG_PK_OPTIONS = null;
+function infoPkHTMLV455(x, jumlah, satuan) {
+  if (!x || (!x.pk_nama && !x.pk_id))
+    return '<span class="muted">Belum ada PK</span>';
+  return `<b>${esc(x.pk_nama || 'Belum ada PK')}</b>`
+    + (x.pk_jabatan_label
+      ? `<br><span class="muted small">${esc(x.pk_jabatan_label)}</span>` : '')
+    + (jumlah ? `<br><span class="badge info">${jumlah} ${esc(satuan || 'peserta')}</span>` : '');
+}
+function ringkasanPkHTMLV455(list) {
+  if (!(list || []).length)
+    return '<span class="muted small">Belum ada peserta</span>';
+  return `<div class="pk-ringkasan-v455">${list.map(x =>
+    `<div class="pk-ringkasan-baris-v455">${infoPkHTMLV455(x, x.jumlah_peserta, 'peserta')}</div>`).join('')}</div>`;
+}
+function opsiPkV455(list, terpilih, labelSemua) {
+  const unik = new Map();
+  for (const x of list || []) if (x && x.pk_id)
+    unik.set(String(x.pk_id), x);
+  return `<option value="">${esc(labelSemua || 'Semua PK')}</option>`
+    + [...unik.values()]
+      .sort((a, b) => String(a.pk_nama).localeCompare(String(b.pk_nama), 'id'))
+      .map(x => `<option value="${x.pk_id}" ${String(terpilih) === String(x.pk_id) ? 'selected' : ''}>${esc(x.pk_nama || 'PK')}${x.pk_jabatan_label ? ' — ' + esc(x.pk_jabatan_label) : ''}${x.jumlah_peserta ? ' (' + x.jumlah_peserta + ')' : ''}</option>`).join('');
+}
+function filterPkDetailV455(pkId) {
+  SIDANG_DETAIL_PK_FILTER = pkId || '';
+  if (SIDANG_DETAIL_ID) renderSidangDetail($('#appView'), SIDANG_DETAIL_ID);
+}
+function chipPkV455(list, satuan, onclickNama) {
+  if (!(list || []).length) return '';
+  return `<div class="pk-chip-baris-v455">${list.map(x =>
+    `<button type="button" class="pk-chip-v455" onclick="${onclickNama}('${x.pk_id || ''}')"><b>${esc(x.pk_nama || 'Belum ada PK')}</b>${x.pk_jabatan_label ? ' • ' + esc(x.pk_jabatan_label) : ''} • ${x.jumlah_peserta} ${esc(satuan)}</button>`).join('')}</div>`;
+}
 const SIDANG_STATUSES = ['Terjadwal', 'Berlangsung', 'Selesai', 'Ditunda'];
 // v1.52 — "Selesai" selalu berobjek; status sidang turunan keputusan peserta.
 function sidangStatusLabel(st) { return st === 'Selesai' ? 'Sidang Selesai' : (st || 'Terjadwal'); }
@@ -11603,6 +11645,7 @@ async function muatIsiTabSidang(tab, isi, bolehAntrean, bolehJadwal) {
     <div class="toolbar">
       <div class="search"><input id="sdQ" placeholder="Cari no sidang / ketua / tempat…" value="${esc(SIDANG.q)}" oninput="SIDANG.q=this.value; debounced('sidang', ()=>{SIDANG.page=1; loadSidangList();})"></div>
       <select onchange="SIDANG.status=this.value; SIDANG.page=1; loadSidangList()"><option value="">Semua status</option>${SIDANG_STATUSES.map(s => `<option value="${s}" ${SIDANG.status === s ? 'selected' : ''}>${sidangStatusLabel(s)}</option>`).join('')}</select>
+      <select id="sdPkFilter" aria-label="Filter PK" onchange="SIDANG.pk_id=this.value; SIDANG.page=1; loadSidangList()">${opsiPkV455(SIDANG_PK_OPTIONS || [], SIDANG.pk_id)}</select>
     </div>
     <div class="toolbar" style="margin-top:8px">
       <label style="margin:0">Laporan bulanan Operator TPP
@@ -11629,16 +11672,25 @@ async function loadSidangList() {
   const qs = new URLSearchParams({ page: String(SIDANG.page), limit: String(SIDANG.limit) });
   if (SIDANG.q) qs.set('q', SIDANG.q);
   if (SIDANG.status) qs.set('status', SIDANG.status);
+  if (SIDANG.pk_id) qs.set('pk_id', SIDANG.pk_id);
   try {
+    if (!SIDANG_PK_OPTIONS) {
+      try { const jadwalPk = await api('/api/sidang/jadwal');
+        SIDANG_PK_OPTIONS = jadwalPk.flatMap(j => j.ringkasan_pk || []);
+        const selPk = document.getElementById('sdPkFilter');
+        if (selPk) selPk.innerHTML = opsiPkV455(SIDANG_PK_OPTIONS, SIDANG.pk_id);
+      } catch (e) { SIDANG_PK_OPTIONS = []; }
+    }
     const d = await api('/api/sidang?' + qs.toString());
     const pg = pagedRows(d);
     SIDANG_ROWS = pg.rows; SIDANG.page = pg.page;
     if (!pg.rows.length) { el.innerHTML = emptyState('⚖️', 'Belum ada sidang', 'Sidang Litmas dijadwalkan dari Antrean Sidang TPP (Litmas lolos anev). Sidang manual hanya gabungan / izin / pencabutan.'); return; }
-    el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>No Sidang</th><th>Tanggal</th><th>Tempat</th><th>Ketua</th><th>Status</th><th>Peserta</th><th></th></tr></thead><tbody>
+    el.innerHTML = `<div class="table-wrap"><table class="tabel-rapi-v407 sidang-tabel-v455"><thead><tr><th>No Sidang</th><th>Tanggal</th><th>Tempat</th><th>Ketua</th><th>Status</th><th>Nama PK</th><th>Peserta</th><th></th></tr></thead><tbody>
     ${pg.rows.map(s => `<tr class="clickable" onclick="show('sidang', ${s.id})">
-      <td><b>${esc(s.no_sidang || '-')}</b></td><td>${fmtTgl(s.tanggal)}${s.waktu ? '<br><span class="muted small">' + esc(s.waktu) + ' WIB</span>' : ''}</td><td>${esc(s.tempat || '-')}${s.keterangan ? '<br><span class="muted small">' + esc(s.keterangan) + '</span>' : ''}</td><td>${esc(s.ketua || '-')}</td>
-      <td><span class="badge ${s.status === 'Selesai' ? '' : s.status === 'Berlangsung' ? 'info' : 'gold'}">${esc(sidangStatusLabel(s.status))}</span><div class="meta">${esc(s.jenis_sidang_label || 'Sidang Litmas (Antrean)')}</div><div class="meta">${esc(s.pendaftaran_label || '')}</div></td>
-      <td>${s.jumlah_peserta || 0} klien</td><td><button class="primary sm" onclick="event.stopPropagation(); show('sidang', ${s.id})">Lihat →</button></td></tr>`).join('')}
+      <td data-label="No Sidang"><b>${esc(s.no_sidang || '-')}</b></td><td data-label="Tanggal">${fmtTgl(s.tanggal)}${s.waktu ? '<br><span class="muted small">' + esc(s.waktu) + ' WIB</span>' : ''}</td><td data-label="Tempat">${esc(s.tempat || '-')}${s.keterangan ? '<br><span class="muted small">' + esc(s.keterangan) + '</span>' : ''}</td><td data-label="Ketua">${esc(s.ketua || '-')}</td>
+      <td data-label="Status"><span class="badge ${s.status === 'Selesai' ? '' : s.status === 'Berlangsung' ? 'info' : 'gold'}">${esc(sidangStatusLabel(s.status))}</span><div class="meta">${esc(s.jenis_sidang_label || 'Sidang Litmas (Antrean)')}</div><div class="meta">${esc(s.pendaftaran_label || '')}</div></td>
+      <td data-label="Nama PK">${ringkasanPkHTMLV455(s.ringkasan_pk)}</td>
+      <td data-label="Peserta">${s.jumlah_peserta || 0} klien</td><td data-label="Aksi"><button class="primary sm" onclick="event.stopPropagation(); show('sidang', ${s.id})">Lihat →</button></td></tr>`).join('')}
     </tbody></table></div>${pagerHTML(pg.total, pg.page, pg.totalPages, pg.limit, 'sidang')}`;
   } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat sidang: ${esc(e.message)}</div>`; }
 }
@@ -11678,6 +11730,7 @@ async function tutupBukaPendaftaran(sidangId, aksi) {
   } catch (e) { toast(e.message, 'err'); }
 }
 async function renderSidangDetail(v, id) {
+  if (String(SIDANG_DETAIL_ID) !== String(id)) SIDANG_DETAIL_PK_FILTER = '';
   SIDANG_DETAIL_ID = id;
   v.innerHTML = skeleton(3, false, 'detail');
   // v1.78 — segarkan fungsi tugas: Operator TPP yang baru diberi
@@ -11689,6 +11742,9 @@ async function renderSidangDetail(v, id) {
   try { s = await api('/api/sidang/' + id); SIDANG_CUR = s; }
   catch (e) { v.innerHTML = `<div class="alert">Gagal memuat sidang: ${esc(e.message)}</div><p><button class="ghost" onclick="show('sidang', 'jadwal', {kembali:true})">← Kembali ke Jadwal &amp; Hasil</button></p>`; return; }
   setPage('Sidang TPP — ' + (s.no_sidang || '#' + s.id), 'Peserta, keputusan & berita acara');
+  const pesertaTampilV455 = (s.items || []).filter(it =>
+    !SIDANG_DETAIL_PK_FILTER
+    || String(it.pk_id || '') === String(SIDANG_DETAIL_PK_FILTER));
   v.innerHTML = `
   <div class="card anim-in-1">
     <button class="ghost sm noprint" onclick="show('sidang', 'jadwal', {kembali:true})">← Kembali ke Jadwal &amp; Hasil</button>
@@ -11713,16 +11769,19 @@ async function renderSidangDetail(v, id) {
       ${tombolPreviewHTML('/api/sidang/' + s.id + '/laporan?unduh=1', '⬇ Unduh Laporan', 'Laporan Sidang TPP', 'ghost sm')}` : ''}
       ${s.pendaftaran_terbuka ? `<button class="primary sm" onclick="openAjukanKlienModal(${s.id})">+ Daftarkan dari Antrean</button>` : ''}
     </div></div>
+    <div class="toolbar" style="margin-top:8px"><select aria-label="Filter PK peserta" onchange="SIDANG_DETAIL_PK_FILTER=this.value; renderSidangDetail($('#appView'), ${s.id})">${opsiPkV455(s.ringkasan_pk || [], SIDANG_DETAIL_PK_FILTER)}</select>${SIDANG_DETAIL_PK_FILTER ? `<button type="button" class="ghost sm" onclick="SIDANG_DETAIL_PK_FILTER=''; renderSidangDetail($('#appView'), ${s.id})">Reset filter</button>` : ''}</div>
+    ${chipPkV455(s.ringkasan_pk || [], 'peserta', 'filterPkDetailV455')}
     <p class="muted small">Hasil sidang tiap peserta tampil di kolom <b>Hasil Sidang</b>. Keputusan dicatat <b>Operator Sidang TPP/Admin TU</b> per peserta sesuai hasil sidang manusia (tombol Submit Keputusan) — penulis tidak mencatat keputusan kliennya sendiri.</p>
-    ${(s.items || []).length ? `<div class="table-wrap"><table><thead><tr><th>Klien</th><th>Nomor Register Litmas</th><th>Rekomendasi</th><th>Hasil Sidang</th><th>Catatan Keputusan</th><th></th></tr></thead><tbody>
-    ${s.items.map(it => { const diputuskan = ['Disetujui', 'Ditolak', 'Perlu Perbaikan'].includes(it.keputusan); return `<tr>
-      <td><button class="linklike" onclick="show('profil',${it.klien_id})">${esc(it.klien_nama)}</button>${it.jenis_usulan ? '<br><span class="muted small">Usulan ' + esc(it.jenis_usulan) + (it.asal_permohonan ? ' • asal ' + esc(it.asal_permohonan) : '') + '</span>' : ''}${it.tingkat_risiko ? '<br>' + risikoBadge(it.tingkat_risiko) : ''}${it.pasal_gabungan ? '<br><span class="muted small">Pasal: ' + esc(it.pasal_gabungan) + ((it.kategori_daftar_pasal || []).length ? ' • ' + esc(it.kategori_daftar_pasal.join(' + ')) : '') + '</span>' : ''}</td>
-      <td>${esc(it.litmas_no || it.no_permintaan || '-')}</td>
-      <td class="small">${it.rekomendasi ? esc(it.rekomendasi) : '<span class="muted">Belum ada rekomendasi</span>'}${(it.isian_kurang || []).length ? '<br><span class="badge warn">Isian kurang ' + it.isian_kurang.length + '</span>' : ''}</td>
-      <td>${diputuskan ? keputusanBadge(it.keputusan) : '<span class="badge warn">Belum diputus</span>'}${it.tanggal_keputusan ? '<br><span class="muted small">' + fmtTgl(it.tanggal_keputusan) + '</span>' : ''}${it.tindak_lanjut ? '<br><span class="muted small">Tindak lanjut: ' + esc(it.tindak_lanjut) + '</span>' : ''}</td>
-      <td class="small">${it.catatan_keputusan ? esc(it.catatan_keputusan) : '<span class="muted">' + (diputuskan ? 'Tanpa catatan keputusan' : 'Belum ada catatan keputusan') + '</span>'}</td>
-      <td>${keteranganKeputusanPesertaHTML(it, s)}<div class="btn-row"><button class="ghost sm" onclick="openIsianTppModal(${s.id}, ${it.id})">Isian TPP</button>${bisaPutuskanSidangUI(it, s) ? `<button class="primary sm" onclick="openKeputusanModal(${s.id}, ${it.id})">${diputuskan ? 'Ubah Keputusan' : 'Submit Keputusan'}</button>` : ''}${tombolPreviewHTML('/api/sidang/' + s.id + '/laporan?sidang_klien_id=' + it.id, 'Laporan Peserta', 'Laporan Peserta Sidang TPP — ' + (it.klien_nama || ''), 'ghost sm', 'laporan-sidang-tpp-' + s.id + '-peserta-' + it.id + '.html')}</div></td></tr>`; }).join('')}
-    </tbody></table></div>` : (s.jumlah_peserta
+    ${(s.items || []).length ? (pesertaTampilV455.length ? `<div class="table-wrap"><table class="tabel-rapi-v407 sidang-tabel-v455"><thead><tr><th>Klien</th><th>Nama PK</th><th>Nomor Register Litmas</th><th>Rekomendasi</th><th>Hasil Sidang</th><th>Catatan Keputusan</th><th></th></tr></thead><tbody>
+    ${pesertaTampilV455.map(it => { const diputuskan = ['Disetujui', 'Ditolak', 'Perlu Perbaikan'].includes(it.keputusan); return `<tr>
+      <td data-label="Klien"><button class="linklike" onclick="show('profil',${it.klien_id})">${esc(it.klien_nama)}</button>${it.jenis_usulan ? '<br><span class="muted small">Usulan ' + esc(it.jenis_usulan) + (it.asal_permohonan ? ' • asal ' + esc(it.asal_permohonan) : '') + '</span>' : ''}${it.tingkat_risiko ? '<br>' + risikoBadge(it.tingkat_risiko) : ''}${it.pasal_gabungan ? '<br><span class="muted small">Pasal: ' + esc(it.pasal_gabungan) + ((it.kategori_daftar_pasal || []).length ? ' • ' + esc(it.kategori_daftar_pasal.join(' + ')) : '') + '</span>' : ''}</td>
+      <td data-label="Nama PK">${infoPkHTMLV455(it, (s.ringkasan_pk || []).find(x => String(x.pk_id || '') === String(it.pk_id || ''))?.jumlah_peserta, 'peserta')}</td>
+      <td data-label="Nomor Register Litmas">${esc(it.litmas_no || it.no_permintaan || '-')}</td>
+      <td data-label="Rekomendasi" class="small">${it.rekomendasi ? esc(it.rekomendasi) : '<span class="muted">Belum ada rekomendasi</span>'}${(it.isian_kurang || []).length ? '<br><span class="badge warn">Isian kurang ' + it.isian_kurang.length + '</span>' : ''}</td>
+      <td data-label="Hasil Sidang">${diputuskan ? keputusanBadge(it.keputusan) : '<span class="badge warn">Belum diputus</span>'}${it.tanggal_keputusan ? '<br><span class="muted small">' + fmtTgl(it.tanggal_keputusan) + '</span>' : ''}${it.tindak_lanjut ? '<br><span class="muted small">Tindak lanjut: ' + esc(it.tindak_lanjut) + '</span>' : ''}</td>
+      <td data-label="Catatan Keputusan" class="small">${it.catatan_keputusan ? esc(it.catatan_keputusan) : '<span class="muted">' + (diputuskan ? 'Tanpa catatan keputusan' : 'Belum ada catatan keputusan') + '</span>'}</td>
+      <td data-label="Aksi">${keteranganKeputusanPesertaHTML(it, s)}<div class="btn-row"><button class="ghost sm" onclick="openIsianTppModal(${s.id}, ${it.id})">Isian TPP</button>${bisaPutuskanSidangUI(it, s) ? `<button class="primary sm" onclick="openKeputusanModal(${s.id}, ${it.id})">${diputuskan ? 'Ubah Keputusan' : 'Submit Keputusan'}</button>` : ''}${tombolPreviewHTML('/api/sidang/' + s.id + '/laporan?sidang_klien_id=' + it.id, 'Laporan Peserta', 'Laporan Peserta Sidang TPP — ' + (it.klien_nama || ''), 'ghost sm', 'laporan-sidang-tpp-' + s.id + '-peserta-' + it.id + '.html')}</div></td></tr>`; }).join('')}
+    </tbody></table></div>` : emptyState('👥', 'Tidak ada peserta PK ini', 'Reset filter PK untuk melihat semua peserta terdaftar.')) : (s.jumlah_peserta
       ? emptyState('👥', 'Peserta caseload Anda belum terdaftar', 'Jadwal ini sudah berpeserta, tetapi belum ada peserta caseload Anda. Daftarkan Litmas lulus anev Anda dari Antrean Sidang TPP.')
       : emptyState('👥', 'Belum ada klien diajukan', 'Peserta Litmas hanya dari Antrean Sidang TPP (sudah Layak Sidang).'))}
   </div>
@@ -12340,7 +12399,7 @@ async function loadPembimbinganList() {
     if (!BIMB_ROWS.length) { el.innerHTML = emptyState('🗓', 'Tidak ada jadwal pada rentang ini', 'Ubah rentang tanggal atau filter PK / jenis, atau buat jadwal baru dari Profil Klien 360 klien.'); return; }
     el.innerHTML = BIMB_ROWS.map(j => {
       const cat = byJadwal[j.id] || byKlien[j.klien_id];
-      return `<div class="list-row"><div class="grow"><b>${esc(jenisJadwalLabel(j.jenis))}</b> — ${fmtTgl(j.tanggal)} ${j.turunan ? '<span class="badge gold">Turunan</span>' : ''} • <button class="linklike" onclick="show('profil',${j.klien_id})">${esc(j.klien_nama)}</button><span class="muted"> (PK: ${esc(j.pk_nama || '-')})</span>
+      return `<div class="list-row"><div class="grow"><b>${esc(jenisJadwalLabel(j.jenis))}</b> — ${fmtTgl(j.tanggal)} ${j.turunan ? '<span class="badge gold">Turunan</span>' : ''} • <button class="linklike" onclick="show('profil',${j.klien_id})">${esc(j.klien_nama)}</button><span class="muted"> (${pkJadwalHTML(j)})</span>
       <div class="meta">${esc(j.keterangan || 'Tanpa keterangan')}</div>
       ${cat ? `<div class="meta">📝 Catatan terakhir (${fmtTgl(cat.tanggal)}): ${esc(cat.catatan)}</div>` : ''}</div>
       <div class="btn-row">${j.status === 'Terjadwal'
@@ -12895,7 +12954,7 @@ async function loadAgendaList() {
     el.innerHTML = Object.keys(groups).sort().map(tgl => {
       const dayUrg = groups[tgl].some(a => a.urgensi === 'Lewat' || a.urgensi === 'Hari ini') ? 'danger' : groups[tgl].some(a => a.urgensi === 'Segera') ? 'warn' : '';
       return `<div class="agenda-date"><b>${new Date(tgl + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</b> <span class="badge ${dayUrg}">${groups[tgl].length} agenda</span></div>`
-        + groups[tgl].map(a => `<div class="list-row clickable" onclick="agendaGo('${esc(a.ref_type)}', ${a.ref_id})"><div class="grow"><b>${esc(a.jenis)}</b> — ${esc(a.judul)}${a.turunan ? ' <span class="meta-penanda gold" title="Jadwal turunan wajib lapor bulanan.">Turunan</span>' : ''}<div class="meta">${a.klien_nama ? esc(a.klien_nama) : 'Tanpa klien terkait'}</div></div>${agendaUrgencyBadge(a.urgensi)}</div>`).join('');
+        + groups[tgl].map(a => `<div class="list-row clickable" onclick="agendaGo('${esc(a.ref_type)}', ${a.ref_id})"><div class="grow"><b>${esc(a.jenis)}</b> — ${esc(a.judul)}${a.turunan ? ' <span class="meta-penanda gold" title="Jadwal turunan wajib lapor bulanan.">Turunan</span>' : ''}<div class="meta">${a.klien_nama ? esc(a.klien_nama) : 'Tanpa klien terkait'} • ${pkJadwalHTML(a)}</div></div>${agendaUrgencyBadge(a.urgensi)}</div>`).join('');
     }).join('');
   } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat agenda: ${esc(e.message)}</div>`; }
 }
@@ -17858,41 +17917,64 @@ function loadRiwayatAnevList(el) {
     </tbody></table>`;
 }
 let ANTREAN_ROWS = [], JADWAL_SIDANG_ROWS = [];
-async function renderAntrianTPP(v) {
-  let rows = [], jadwal = [];
-  try {
-    [rows, jadwal] = await Promise.all([api('/api/antrian-tpp'), api('/api/sidang/jadwal')]);
-  } catch (e) { v.innerHTML = `<div class="alert">Gagal memuat antrean: ${esc(e.message)}</div>`; return; }
-  ANTREAN_ROWS = rows; JADWAL_SIDANG_ROWS = jadwal;
+function filterPkAntreanV455(pkId) {
+  ANTREAN_PK_FILTER = pkId || '';
+  if (ANTREAN_CONTAINER) renderAntrianTPP(ANTREAN_CONTAINER, true);
+}
+async function renderAntrianTPP(v, dariCache) {
+  ANTREAN_CONTAINER = v;
+  let rows = ANTREAN_ROWS, jadwal = JADWAL_SIDANG_ROWS;
+  if (!dariCache || !rows.length && !jadwal.length) {
+    try {
+      [rows, jadwal] = await Promise.all([api('/api/antrian-tpp'), api('/api/sidang/jadwal')]);
+    } catch (e) { v.innerHTML = `<div class="alert">Gagal memuat antrean: ${esc(e.message)}</div>`; return; }
+    ANTREAN_ROWS = rows; JADWAL_SIDANG_ROWS = jadwal;
+  }
+  const ringkasanAntreanPkV455 = (() => { const m = new Map();
+    for (const a of rows) { const kunci = String(a.pk_id_efektif || a.pk_id || 'tanpa-pk');
+      if (!m.has(kunci)) m.set(kunci, { pk_id: a.pk_id_efektif || a.pk_id || null,
+        pk_nama: a.pk_nama || 'Belum ada PK', pk_jabatan_label: a.pk_jabatan_label || null,
+        jumlah_peserta: 0 });
+      m.get(kunci).jumlah_peserta++; }
+    return [...m.values()].sort((a, b) => b.jumlah_peserta - a.jumlah_peserta
+      || String(a.pk_nama).localeCompare(String(b.pk_nama), 'id')); })();
+  const opsiAntreanPkV455 = [...ringkasanAntreanPkV455,
+    ...jadwal.flatMap(j => j.ringkasan_pk || [])];
+  const jadwalTampilV455 = jadwal.filter(j => !ANTREAN_PK_FILTER
+    || (j.ringkasan_pk || []).some(x => String(x.pk_id || '') === String(ANTREAN_PK_FILTER)));
+  const rowsTampilV455 = rows.filter(a => !ANTREAN_PK_FILTER
+    || String(a.pk_id_efektif || a.pk_id || '') === String(ANTREAN_PK_FILTER));
   const operator = adalahOperatorTppUI();
   const jadwalTerbuka = jadwal.filter(j => j.pendaftaran_terbuka);
   // v1.79 — isi tab Antrean saja; judul menu, tab, dan tombol Buat
   // Jadwal ada di shell renderSidang. Pendaftaran tutup otomatis
   // saat waktu sidang tiba (aturan lama, tidak berubah).
   v.innerHTML = `
-    <div class="btn-row" style="justify-content:flex-end;margin-top:12px"><button class="ghost sm" onclick="gantiTabSidang('antrean')">↻ Muat ulang</button></div>
+    <div class="toolbar" style="margin-top:12px"><select aria-label="Filter PK antrean" onchange="filterPkAntreanV455(this.value)">${opsiPkV455(opsiAntreanPkV455, ANTREAN_PK_FILTER)}</select>${ANTREAN_PK_FILTER ? '<button type="button" class="ghost sm" onclick="filterPkAntreanV455(\'\')">Reset filter</button>' : ''}<button class="ghost sm" onclick="ANTREAN_PK_FILTER=''; gantiTabSidang('antrean')">↻ Muat ulang</button></div>
+    ${chipPkV455(ringkasanAntreanPkV455, 'antrean', 'filterPkAntreanV455')}
     <div class="section-label">Jadwal Sidang TPP</div>
-    ${jadwal.length ? `<div class="table-wrap"><table><thead><tr><th>No Sidang</th><th>Tanggal / Waktu</th><th>Tempat / Ruang</th><th>Peserta</th><th>Pendaftaran</th><th></th></tr></thead><tbody>
-    ${jadwal.slice(0, 20).map(j => `<tr>
-      <td><b>${esc(j.no_sidang || '-')}</b><br><span class="muted small">${esc(j.jenis_sidang_label || '')}</span></td>
-      <td>${fmtTgl(j.tanggal)}${j.waktu ? ' • ' + esc(j.waktu) + ' WIB' : ''}</td>
-      <td>${esc(j.tempat || '-')}${j.keterangan ? '<br><span class="muted small">' + esc(j.keterangan) + '</span>' : ''}</td>
-      <td>${j.jumlah_peserta || 0} peserta</td>
-      <td><span class="badge ${j.pendaftaran_terbuka ? '' : 'danger'}">${esc(j.pendaftaran_label || '-')}</span></td>
-      <td><div class="btn-row"><button class="ghost sm" onclick="show('sidang', ${j.id})">Detail</button>${operator && j.pendaftaran_terbuka ? `<button class="ghost sm" onclick="tutupBukaPendaftaran(${j.id}, 'tutup')">Tutup</button>` : ''}${operator && !j.pendaftaran_terbuka ? `<button class="ghost sm" onclick="tutupBukaPendaftaran(${j.id}, 'buka')">Buka Lagi</button>` : ''}</div></td></tr>`).join('')}
-    </tbody></table></div>` : '<p class="muted small">Belum ada jadwal sidang — Operator Sidang TPP membuat jadwalnya dulu.</p>'}
-    <div class="section-label">Kasus Layak Sidang (${rows.length})</div>
-    ${rows.length ? `<div class="table-wrap"><table><thead><tr><th>Klien</th><th>Usulan / Litmas</th><th>PK</th><th>Layak Sidang</th><th>Pilih Jadwal</th><th></th></tr></thead><tbody>
-    ${rows.map(a => { const boleh = operator || a.boleh_daftar === 1 || (ME.peran === 'PK' && Number(a.pk_id_efektif ?? a.pk_id) === Number(ME.id)); return `<tr>
-      <td><button class="linklike" onclick="show('profil',${a.klien_id})"><b>${esc(a.klien_nama || '—')}</b></button><br><span class="muted small">${esc(noRegTampil(a))} • ${esc(a.kategori || '')}</span></td>
-      <td>${esc(a.litmas_jenis || a.jenis_usulan || '')}<br><span class="muted small">${esc(a.litmas_no || '')} • ${a.anev_pemeriksa_nama ? 'Anev oleh ' + esc(a.anev_pemeriksa_nama) : 'Dianggap lulus anev (historis)'}</span></td>
-      <td>${esc(a.pk_nama || '-')}</td>
-      <td>${fmtTgl(a.tgl_lolos_anev)}</td>
-      <td><select id="jadwalPilih-${a.litmas_id}" ${boleh && jadwalTerbuka.length ? '' : 'disabled'}>
+    ${jadwalTampilV455.length ? `<div class="table-wrap"><table class="tabel-rapi-v407 sidang-tabel-v455"><thead><tr><th>No Sidang</th><th>Tanggal / Waktu</th><th>Tempat / Ruang</th><th>Nama PK</th><th>Peserta</th><th>Pendaftaran</th><th></th></tr></thead><tbody>
+    ${jadwalTampilV455.slice(0, 20).map(j => `<tr>
+      <td data-label="No Sidang"><b>${esc(j.no_sidang || '-')}</b><br><span class="muted small">${esc(j.jenis_sidang_label || '')}</span></td>
+      <td data-label="Tanggal / Waktu">${fmtTgl(j.tanggal)}${j.waktu ? ' • ' + esc(j.waktu) + ' WIB' : ''}</td>
+      <td data-label="Tempat / Ruang">${esc(j.tempat || '-')}${j.keterangan ? '<br><span class="muted small">' + esc(j.keterangan) + '</span>' : ''}</td>
+      <td data-label="Nama PK">${ringkasanPkHTMLV455(j.ringkasan_pk)}</td>
+      <td data-label="Peserta">${j.jumlah_peserta || 0} peserta</td>
+      <td data-label="Pendaftaran"><span class="badge ${j.pendaftaran_terbuka ? '' : 'danger'}">${esc(j.pendaftaran_label || '-')}</span></td>
+      <td data-label="Aksi"><div class="btn-row"><button class="ghost sm" onclick="show('sidang', ${j.id})">Detail</button>${operator && j.pendaftaran_terbuka ? `<button class="ghost sm" onclick="tutupBukaPendaftaran(${j.id}, 'tutup')">Tutup</button>` : ''}${operator && !j.pendaftaran_terbuka ? `<button class="ghost sm" onclick="tutupBukaPendaftaran(${j.id}, 'buka')">Buka Lagi</button>` : ''}</div></td></tr>`).join('')}
+    </tbody></table></div>` : `<p class="muted small">${ANTREAN_PK_FILTER ? 'Tidak ada jadwal berpeserta PK ini.' : 'Belum ada jadwal sidang — Operator Sidang TPP membuat jadwalnya dulu.'}</p>`}
+    <div class="section-label">Kasus Layak Sidang (${rowsTampilV455.length}${ANTREAN_PK_FILTER ? ' dari ' + rows.length : ''})</div>
+    ${rowsTampilV455.length ? `<div class="table-wrap"><table class="tabel-rapi-v407 sidang-tabel-v455"><thead><tr><th>Klien</th><th>Usulan / Litmas</th><th>Nama PK</th><th>Layak Sidang</th><th>Pilih Jadwal</th><th></th></tr></thead><tbody>
+    ${rowsTampilV455.map(a => { const boleh = operator || a.boleh_daftar === 1 || (ME.peran === 'PK' && Number(a.pk_id_efektif ?? a.pk_id) === Number(ME.id)); return `<tr>
+      <td data-label="Klien"><button class="linklike" onclick="show('profil',${a.klien_id})"><b>${esc(a.klien_nama || '—')}</b></button><br><span class="muted small">${esc(noRegTampil(a))} • ${esc(a.kategori || '')}</span></td>
+      <td data-label="Usulan / Litmas">${esc(a.litmas_jenis || a.jenis_usulan || '')}<br><span class="muted small">${esc(a.litmas_no || '')} • ${a.anev_pemeriksa_nama ? 'Anev oleh ' + esc(a.anev_pemeriksa_nama) : 'Dianggap lulus anev (historis)'}</span></td>
+      <td data-label="Nama PK">${infoPkHTMLV455(a, a.pk_jumlah_antrean, 'antrean')}</td>
+      <td data-label="Layak Sidang">${fmtTgl(a.tgl_lolos_anev)}</td>
+      <td data-label="Pilih Jadwal"><select id="jadwalPilih-${a.litmas_id}" ${boleh && jadwalTerbuka.length ? '' : 'disabled'}>
         ${jadwalTerbuka.length ? jadwalTerbuka.map(j => `<option value="${j.id}">${fmtTgl(j.tanggal)}${j.waktu ? ' ' + esc(j.waktu) : ''} — ${esc(j.tempat || j.no_sidang || '')}</option>`).join('') : (jadwal.length ? '<option value="">— Pendaftaran jadwal tutup —</option>' : '<option value="">— Belum ada jadwal terbuka —</option>')}
       </select></td>
-      <td><div class="btn-row"><button class="primary sm" ${boleh && jadwalTerbuka.length ? '' : 'disabled'} onclick="openDaftarSidangModal(${a.litmas_id})">Daftarkan</button><button class="ghost sm" onclick="show('alur',${a.id})">Alur →</button></div>${!boleh ? '<div class="muted small">Hanya PK pemilik kasus / Operator TPP yang mendaftarkan.</div>' : (!jadwalTerbuka.length ? `<div class="muted small">${jadwal.length ? 'Pendaftaran jadwal yang ada sudah tutup — Operator Sidang TPP bisa membuka lagi dari Detail jadwal.' : 'Belum ada jadwal terbuka — Operator Sidang TPP membuat jadwalnya dulu.'}</div>` : '')}</td></tr>`; }).join('')}
-    </tbody></table></div>` : emptyState('⚖️', 'Antrean kosong', 'Belum ada kasus yang lolos anev dan menunggu pendaftaran sidang.')}`;
+      <td data-label="Aksi"><div class="btn-row"><button class="primary sm" ${boleh && jadwalTerbuka.length ? '' : 'disabled'} onclick="openDaftarSidangModal(${a.litmas_id})">Daftarkan</button><button class="ghost sm" onclick="show('alur',${a.id})">Alur →</button></div>${!boleh ? '<div class="muted small">Hanya PK pemilik kasus / Operator TPP yang mendaftarkan.</div>' : (!jadwalTerbuka.length ? `<div class="muted small">${jadwal.length ? 'Pendaftaran jadwal yang ada sudah tutup — Operator Sidang TPP bisa membuka lagi dari Detail jadwal.' : 'Belum ada jadwal terbuka — Operator Sidang TPP membuat jadwalnya dulu.'}</div>` : '')}</td></tr>`; }).join('')}
+    </tbody></table></div>` : emptyState('⚖️', ANTREAN_PK_FILTER ? 'Tidak ada antrean PK ini' : 'Antrean kosong', ANTREAN_PK_FILTER ? 'Reset filter PK untuk melihat semua kasus Layak Sidang.' : 'Belum ada kasus yang lolos anev dan menunggu pendaftaran sidang.')}`;
 }
 function openDaftarSidangModal(litmasId) {
   const a = ANTREAN_ROWS.find(x => Number(x.litmas_id) === Number(litmasId));
