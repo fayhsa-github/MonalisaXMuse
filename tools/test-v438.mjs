@@ -17,7 +17,7 @@ for (const f of ['public/app.js', 'server.js', 'lib/sidang-tpp-v438.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' });
     cek('node --check ' + f, true); } catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.60'"));
+cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.61'"));
 cek('26 field isian TPP', lib.FIELD_ISIAN_TPP_V438.length === 26);
 cek('label field persis daftar Fayhsa',
   lib.FIELD_ISIAN_TPP_V438[0][1] === 'No Register Litmas'
@@ -61,7 +61,7 @@ cek('konfirmasi Kasi kategori server',
   && server.includes("kategori === 'Anak' ? 'BKA' : 'BKD'"));
 cek('UI deskripsi otomatis + kosong isi PK',
   app.includes('function isianTppFormHTML')
-  && app.includes('belum otomatis — isi PK'));
+  && app.includes('belum otomatis — wajib diisi PK'));
 cek('UI rekomendasi tampil tabel peserta',
   app.includes('<th>Rekomendasi</th>') && app.includes('Isian TPP'));
 cek('UI laporan bulanan + ekspor CSV',
