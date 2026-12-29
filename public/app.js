@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.27';
+const APP_VERSION = 'v4.28';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -1121,12 +1121,26 @@ function pipelineStage(k) {
   return 0;
 }
 function stepperHTML(k) {
-  const cur = pipelineStage(k);
-  const doneAll = cur >= 7;
-  return `<div class="pipeline">${STAGES.map((s, i) => {
-    const cls = doneAll || i < cur ? 'done' : (i === cur ? 'active' : '');
-    const mark = (doneAll || i < cur) ? '✓' : (i + 1);
-    return `<div class="pipe-step ${cls}"><div class="pipe-dot">${mark}</div><div class="pipe-label">${s.label}</div></div>`;
+  // v4.28 — Alur Proses Klien hanya penanda klien sudah
+  // aktif/belum di Bapas: Registrasi -> Program Aktif ->
+  // Bimbingan -> Pembimbingan, dari alur_proses server satu
+  // sumber keaktifan turunan. Litmas/Rekomendasi/Sidang TPP
+  // tidak di sini (bisa >1 usulan) — tiap Litmas hanya di
+  // Alur Litmas. Data lama tanpa alur_proses: turunkan dari
+  // keaktifan yang sama di klien ini.
+  const tahap = (k && k.alur_proses && k.alur_proses.tahap)
+    || [
+      { label: 'Registrasi', keadaan: 'selesai' },
+      { label: 'Program Aktif', keadaan: k && (k.keaktifan === 'aktif' || k.keaktifan === 'berakhir') ? 'selesai' : 'menunggu' },
+      { label: 'Bimbingan', keadaan: k && k.keaktifan === 'aktif' ? 'berjalan' : k && k.keaktifan === 'berakhir' ? 'selesai' : 'menunggu' },
+      { label: 'Pembimbingan', keadaan: k && k.keaktifan === 'aktif' ? 'berjalan' : k && k.keaktifan === 'berakhir' ? 'selesai' : 'menunggu',
+        keterangan: k && k.keaktifan === 'aktif' ? 'Aktif Bimbingan' : k && k.keaktifan === 'berakhir' ? 'Berakhir — Arsip' : 'Belum Aktif Bimbingan' },
+    ];
+  return `<div class="pipeline">${tahap.map((t, i) => {
+    const cls = t.keadaan === 'selesai' ? 'done' : t.keadaan === 'berjalan' ? 'active' : '';
+    const mark = t.keadaan === 'selesai' ? '✓' : (i + 1);
+    const ket = t.keterangan ? `<div class="pipe-ket">${esc(t.keterangan)}</div>` : '';
+    return `<div class="pipe-step ${cls}"><div class="pipe-dot">${mark}</div><div class="pipe-label">${esc(t.label)}</div>${ket}</div>`;
   }).join('')}</div>`;
 }
 function litmasStatusBadge(st) {

@@ -364,3 +364,4 @@ beda-beda oleh orang atau agen berikutnya.
 - **Layar netral cek sesi** (v4.26): logo+penanda memuat singkat saat refresh selagi sesi dicek; bukan halaman login, tanpa gedung.
 
 - **Asesmen satu layanan** (v4.27): satu episode layanan satu asesmen RRI/Kriminogenik/ISPN; simpan/final tiap instrumen sendiri-sendiri, final terkunci view saja; TTD klien sekali per layanan hanya di Lembar Persetujuan/consent, bukan dokumen instrumen.
+- **Alur Proses Klien** (v4.28): penanda klien sudah aktif/belum di Bapas di Profil Klien — Registrasi → Program Aktif → Bimbingan → Pembimbingan turunan keaktifan satu sumber; Litmas/Rekomendasi/Sidang TPP hanya di Alur Litmas karena bisa lebih dari satu usulan.

@@ -49,6 +49,7 @@ const emailResend = require('./lib/email-resend');
 // v2.69 — asesmen PK RRI/Kriminogenik/ISPN (definisi + hitung server).
 const asesmenV269 = require('./lib/asesmen-v269');
 const asesmenSatuLayananV427 = require('./lib/asesmen-satu-layanan-v427');
+const alurProsesKlienV428 = require('./lib/alur-proses-klien-v428'); // v4.28
 // v2.72 — PDF sungguhan dokumen asesmen, dibuat lokal (PDFKit).
 const pdfAsesmenV272 = require('./lib/pdf-asesmen-v272');
 // v2.98 — PDF sungguhan Cetak Profil Klien Profil 360, pola v2.72:
@@ -16130,6 +16131,13 @@ function klienDetail(k, user) {
     // Profil 360 klien arsip tetap terbaca penuh.
     keaktifan: klienKeaktifan(k.id),
     keaktifan_label: keaktifanLabelKlienId(k.id),
+    // v4.28 — Alur Proses Klien hanya penanda aktif/belum:
+    // Registrasi -> Program Aktif -> Bimbingan ->
+    // Pembimbingan dari keaktifan turunan yang sama.
+    // Litmas/Rekomendasi/Sidang TPP hanya di Alur Litmas.
+    alur_proses: alurProsesKlienV428.alurProsesKlienV428({
+      keaktifan: klienKeaktifan(k.id),
+    }),
     arsip_berakhir: arsipBerakhirDariKeaktifan(klienKeaktifan(k.id)),
     bebas_murni: bebasMurniFlag(k.id),
     finalisasi_terkait: finalisasiTerkait,
