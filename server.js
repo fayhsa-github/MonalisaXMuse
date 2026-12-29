@@ -16890,9 +16890,8 @@ ${model.buktiPelaksanaan ? `<div style="page-break-before:always">
 <h2 class="judul" style="text-decoration:none">BUKTI PELAKSANAAN PERJALANAN DINAS DALAM KOTA</h2>
 <p style="text-align:center;color:#5B6B7E">${escHtml(model.buktiPelaksanaan.keperluanLabel || '')}${model.buktiPelaksanaan.tempat ? ' — ' + escHtml(model.buktiPelaksanaan.tempat) : ''}</p>
 <p><b>Nomor</b> : ${escHtml(model.nomor || '—')}<br><b>Tanggal</b> : ${escHtml(model.buktiPelaksanaan.tanggal || '')}</p>
-<table border="1" cellspacing="0" cellpadding="6"><thead><tr><th>No</th><th>Pelaksana SPD</th><th>Hari</th><th>Tanggal</th><th>Pejabat / Petugas yang mengesahkan<br><small>Nama / Jabatan / Tanda Tangan dan Stempel</small></th></tr></thead>
-<tbody><tr style="height:86px"><td>1</td><td>${escHtml(model.buktiPelaksanaan.nama || '—')}${model.buktiPelaksanaan.nip ? '<br>NIP. ' + escHtml(model.buktiPelaksanaan.nip) : ''}${model.buktiPelaksanaan.jabatan ? '<br>' + escHtml(model.buktiPelaksanaan.jabatan) : ''}</td><td></td><td></td><td></td></tr>
-<tr style="height:54px"><td>2</td><td></td><td></td><td></td><td></td></tr></tbody></table></div>` : ''}
+<table border="1" cellspacing="0" cellpadding="6" style="width:100%;border-collapse:collapse;table-layout:fixed"><colgroup><col style="width:7%"><col style="width:37%"><col style="width:16%"><col style="width:16%"><col style="width:24%"></colgroup><thead><tr><th style="vertical-align:top;text-align:center">No</th><th style="vertical-align:top;text-align:left">Pelaksana SPD</th><th style="vertical-align:top;text-align:left">Hari</th><th style="vertical-align:top;text-align:left">Tanggal</th><th style="vertical-align:top;text-align:left">Pejabat / Petugas yang mengesahkan<br><small>Nama / Jabatan / Tanda Tangan dan Stempel</small></th></tr></thead>
+<tbody><tr style="height:118px"><td style="vertical-align:top;text-align:center">1</td><td style="vertical-align:top">${escHtml(model.buktiPelaksanaan.nama || '—')}${model.buktiPelaksanaan.nip ? '<br>NIP. ' + escHtml(model.buktiPelaksanaan.nip) : ''}${model.buktiPelaksanaan.jabatan ? '<br>' + escHtml(model.buktiPelaksanaan.jabatan) : ''}</td><td style="vertical-align:top"></td><td style="vertical-align:top"></td><td style="vertical-align:top"></td></tr></tbody></table></div>` : ''}
 </body></html>`;
 }
 app.get('/api/catatan-bimbingan/:id/cetak', requireAuth, async (req, res) => {
@@ -33008,9 +33007,8 @@ ${model.buktiPelaksanaan ? `<div style="page-break-before:always">
 <h2 class="judul" style="text-decoration:none">BUKTI PELAKSANAAN PERJALANAN DINAS DALAM KOTA</h2>
 <p style="text-align:center;color:#5B6B7E">${escHtml(model.buktiPelaksanaan.keperluanLabel || '')}${model.buktiPelaksanaan.tempat ? ' — ' + escHtml(model.buktiPelaksanaan.tempat) : ''}</p>
 <p><b>Nomor</b> : ${escHtml(model.nomor || '—')}<br><b>Tanggal</b> : ${escHtml(model.buktiPelaksanaan.tanggal || '')}</p>
-<table border="1" cellspacing="0" cellpadding="6"><thead><tr><th>No</th><th>Pelaksana SPD</th><th>Hari</th><th>Tanggal</th><th>Pejabat / Petugas yang mengesahkan<br><small>Nama / Jabatan / Tanda Tangan dan Stempel</small></th></tr></thead>
-<tbody><tr style="height:86px"><td>1</td><td>${escHtml(model.buktiPelaksanaan.nama || '—')}${model.buktiPelaksanaan.nip ? '<br>NIP. ' + escHtml(model.buktiPelaksanaan.nip) : ''}${model.buktiPelaksanaan.jabatan ? '<br>' + escHtml(model.buktiPelaksanaan.jabatan) : ''}</td><td></td><td></td><td></td></tr>
-<tr style="height:54px"><td>2</td><td></td><td></td><td></td><td></td></tr></tbody></table></div>` : ''}
+<table border="1" cellspacing="0" cellpadding="6" style="width:100%;border-collapse:collapse;table-layout:fixed"><colgroup><col style="width:7%"><col style="width:37%"><col style="width:16%"><col style="width:16%"><col style="width:24%"></colgroup><thead><tr><th style="vertical-align:top;text-align:center">No</th><th style="vertical-align:top;text-align:left">Pelaksana SPD</th><th style="vertical-align:top;text-align:left">Hari</th><th style="vertical-align:top;text-align:left">Tanggal</th><th style="vertical-align:top;text-align:left">Pejabat / Petugas yang mengesahkan<br><small>Nama / Jabatan / Tanda Tangan dan Stempel</small></th></tr></thead>
+<tbody><tr style="height:118px"><td style="vertical-align:top;text-align:center">1</td><td style="vertical-align:top">${escHtml(model.buktiPelaksanaan.nama || '—')}${model.buktiPelaksanaan.nip ? '<br>NIP. ' + escHtml(model.buktiPelaksanaan.nip) : ''}${model.buktiPelaksanaan.jabatan ? '<br>' + escHtml(model.buktiPelaksanaan.jabatan) : ''}</td><td style="vertical-align:top"></td><td style="vertical-align:top"></td><td style="vertical-align:top"></td></tr></tbody></table></div>` : ''}
 </body></html>`;
 }
 async function kirimPdfSuratPerintahV378(res, r) {
