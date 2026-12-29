@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.45';
+const APP_VERSION = 'v4.46';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -3881,6 +3881,52 @@ function kelompokLampiranAssign(jenis) {
   if (j === 'After Care') return 'after_care';
   return null;
 }
+// v4.46 — label dokumen Assign Layanan dinamis per jenis
+// (Fayhsa 29 Des 2026 20:41-20:44 WIB), cermin
+// lib/label-dokumen-assign-v446.js: Litmas = Surat Masuk,
+// Pembimbingan pasca-ajudikasi Dewasa = SK, bimbingan Anak
+// pasca-ajudikasi (termasuk Latihan Kerja Anak) = Putusan,
+// Pendampingan/Kerja Sosial/Pengawasan/After Care sesuai
+// dokumennya. Nilai tersimpan tidak berubah, hanya label.
+function labelDokumenAssignV446(jenis, kategori, jenisPenyerahan) {
+  const j = String(jenis || '').trim();
+  if (jenisPenyerahan === 'PELIMPAHAN') {
+    return { nomor: 'Nomor Surat Pelimpahan',
+      tanggal: 'Tanggal Surat Pelimpahan' };
+  }
+  if (j === 'Pembimbingan Latihan Kerja Anak'
+    || j === 'Pidana Kerja Sosial'
+    || j === 'Pidana Pengawasan' || j === 'Pengawasan') {
+    return { nomor: 'Nomor Putusan', tanggal: 'Tanggal Putusan' };
+  }
+  if (j === 'After Care') {
+    return { nomor: 'Nomor SK Kepala Bapas',
+      tanggal: 'Tanggal SK Kepala Bapas' };
+  }
+  if (j.startsWith('Pembimbingan') || j.startsWith('Program Integrasi')) {
+    return kategori === 'Anak'
+      ? { nomor: 'Nomor Putusan', tanggal: 'Tanggal Putusan' }
+      : { nomor: 'Nomor SK', tanggal: 'Tanggal SK' };
+  }
+  if (j.startsWith('Pendampingan') || j === 'Pra-Penuntutan') {
+    return { nomor: 'Nomor Surat Permintaan Pendampingan',
+      tanggal: 'Tanggal Surat Permintaan Pendampingan' };
+  }
+  return { nomor: 'Nomor Surat Masuk', tanggal: 'Tanggal Surat Masuk' };
+}
+// v4.46 — label chip pembaca dokumen mengikuti jenis
+// terpilih (field tujuan yang sama wNoSuratMasuk/
+// wTglSuratMasuk); tanggal mulai layanan = Tanggal
+// Registrasi. Clue tetap klik-Pakai, tidak menimpa isian.
+function labelClueSuratV446(c, jenis, kategori, jenisPenyerahan) {
+  const label = labelDokumenAssignV446(jenis, kategori, jenisPenyerahan);
+  if (c.field === 'dasar_hukum_nomor'
+    || c.field === 'no_surat_permintaan') return label.nomor;
+  if (c.field === 'dasar_hukum_tanggal'
+    || c.field === 'tgl_surat_permintaan') return label.tanggal;
+  if (c.field === 'tgl_mulai_layanan') return 'Tanggal Registrasi';
+  return c.label;
+}
 // Field perkara yang tampil per kelompok (anti-dobel/
 // karangan konsep lampiran pertama): Litmas Anak dan
 // Pendampingan cukup pasal/dugaan; Kerja Sosial pasal +
@@ -6843,7 +6889,7 @@ function ubahAssignBacaPanelHTML() {
   return `<p class="hint" style="margin:6px 0 0">${esc(b.pesan || '')}</p>
   ${d && d.jenis_layanan ? `<p class="hint" style="margin:6px 0 0">Usulan terdeteksi: <b>${esc(judulAssignLayanan(d.jenis_layanan, d.tahap, 'Ubah Assign Layanan'))}</b> — ${esc(d.alasan)} (keyakinan ${esc(d.yakin)}). Koreksi jenis manual bila keliru.</p>` : ''}
   ${d && !d.jenis_layanan ? `<p class="hint" style="margin:6px 0 0">Jenis usulan belum terbaca pasti — pilih jenis layanan manual, lampiran dinilai gerbang kelompoknya saat simpan.</p>` : ''}
-  ${clue.length ? `<div>${clue.map(c => `<span class="clue-surat-v303"><span class="clue-surat-teks-v303">${esc(c.label)}: <b>${esc(c.tampil)}</b></span>${c.dipakai ? '<span class="clue-surat-terpakai-v303">Terpakai ✓</span>' : `<button type="button" class="ghost sm" onclick="pakaiClueUbahAssign('${c.field}')">Pakai</button>`}</span>`).join(' ')}</div>` : ''}`;
+  ${clue.length ? `<div>${clue.map(c => `<span class="clue-surat-v303"><span class="clue-surat-teks-v303">${esc(labelClueSuratV446(c, UBAH_ASSIGN.form.jenis, (CUR_KLIEN && CUR_KLIEN.kategori) || (REGW && REGW.klien && REGW.klien.kategori), null))}: <b>${esc(c.tampil)}</b></span>${c.dipakai ? '<span class="clue-surat-terpakai-v303">Terpakai ✓</span>' : `<button type="button" class="ghost sm" onclick="pakaiClueUbahAssign('${c.field}')">Pakai</button>`}</span>`).join(' ')}</div>` : ''}`;
 }
 function pakaiClueUbahAssign(field) {
   const b = UBAH_ASSIGN && UBAH_ASSIGN.bacaSurat;
@@ -6970,7 +7016,7 @@ function ubahAssignRender() {
     </div>
     <div id="uAssignProgramWrap">${ubahAssignProgramFieldHTML()}</div>
     <div class="form-grid">
-      <div><label>Tanggal mulai <span class="req">*</span></label><input id="uAssignMulai" type="date" value="${esc(f.tglMulai || '')}"></div>
+      <div><label>Tanggal Registrasi <span class="req">*</span></label><input id="uAssignMulai" type="date" value="${esc(f.tglMulai || '')}"></div>
       <div><label>Nomor Register Litmas</label><input id="uAssignNoPermintaan" placeholder="cth: 426/Lit.PB/08/XII/2026" value="${esc(f.noPermintaan || '')}"></div>
       <div><label>Pemohon ${(f.jenis || '').startsWith('Litmas') ? '<span class="req">*</span>' : ''}</label><input id="uAssignPemohon" placeholder="cth: Lapas / Pengadilan pemohon" value="${esc(f.pemohon || '')}" list="dl-upt-aph"></div>
     ${['litmas_pasca', 'pembimbingan'].includes(kelompokLampiranAssign(f.jenis)) ? `<div><label>Mulai Ditahan</label><input id="uAssignTglDitahan" type="date" value="${esc(f.tglDitahan || '')}"></div>
@@ -6980,7 +7026,7 @@ function ubahAssignRender() {
       <div><label>Ekspirasi (tanggal akhir)</label><input id="uAssignTglEkspirasi" type="date" value="${esc(f.tglEkspirasi || '')}"></div>` : ''}
       ${ubahAssignProgram() === 'KERJA_SOSIAL' ? `<div><label>Total jam kerja sosial (8–240) <span class="req">*</span></label><input id="uAssignJam" type="number" min="8" max="240" placeholder="cth: 120" value="${esc(f.jam || '')}"></div><div><label>Mitra kerja sosial</label><select id="uAssignMitra">${opt(REFS.mitra, f.mitraId || '')}</select></div>` : ''}
       ${ubahAssignProgram() === 'PENGAWASAN' ? `<div><label>Jenis pengawasan <span class="req">*</span></label><select id="uAssignJenisPengawasan">${['Berkala', 'Insidentil', 'Berbasis Risiko', 'Terpadu'].map(j => `<option ${f.jenisPengawasan === j ? 'selected' : ''}>${j}</option>`).join('')}</select></div>` : ''}
-      ${ubahAssignProgram() === 'LATIHAN_KERJA' ? `<div><label>Pengadilan yang memutus <span class="req">*</span></label><input id="uLatihanPengadilan" placeholder="cth: PN Jakarta Barat" value="${esc(f.pengadilanLatihan || '')}"></div><div><label>Lama latihan kerja (bulan, 3–12) <span class="req">*</span></label><input id="uLatihanLama" type="number" min="3" max="12" step="1" placeholder="cth: 4" value="${esc(f.lamaLatihan || '')}"></div><div><label>Tempat pelaksanaan <span class="req">*</span></label><input id="uLatihanTempat" placeholder="${esc(INST.nama)}" value="${esc(f.tempatLatihan || INST.nama)}"></div><div><label>Bidang keterampilan <span class="req">*</span></label><input id="uLatihanBidang" placeholder="cth: pertukangan kayu" value="${esc(f.bidangLatihan || '')}"></div><div class="full"><p class="hint" style="margin:0">Khusus klien Anak; lama dihitung sejak tanggal registrasi/mulai. Tanggal selesai turunan: <b>${esc(tglSelesaiLatihanUI(f.tglMulai, f.lamaLatihan) ? fmtTgl(tglSelesaiLatihanUI(f.tglMulai, f.lamaLatihan)) : 'isi tanggal mulai + lama latihan')}</b>.</p></div>` : ''}
+      ${ubahAssignProgram() === 'LATIHAN_KERJA' ? `<div><label>Pengadilan yang memutus <span class="req">*</span></label><input id="uLatihanPengadilan" placeholder="cth: PN Jakarta Barat" value="${esc(f.pengadilanLatihan || '')}"></div><div><label>Lama latihan kerja (bulan, 3–12) <span class="req">*</span></label><input id="uLatihanLama" type="number" min="3" max="12" step="1" placeholder="cth: 4" value="${esc(f.lamaLatihan || '')}"></div><div><label>Tempat pelaksanaan <span class="req">*</span></label><input id="uLatihanTempat" placeholder="${esc(INST.nama)}" value="${esc(f.tempatLatihan || INST.nama)}"></div><div><label>Bidang keterampilan <span class="req">*</span></label><input id="uLatihanBidang" placeholder="cth: pertukangan kayu" value="${esc(f.bidangLatihan || '')}"></div><div class="full"><p class="hint" style="margin:0">Khusus klien Anak; lama dihitung sejak Tanggal Registrasi. Tanggal selesai turunan: <b>${esc(tglSelesaiLatihanUI(f.tglMulai, f.lamaLatihan) ? fmtTgl(tglSelesaiLatihanUI(f.tglMulai, f.lamaLatihan)) : 'isi Tanggal Registrasi + lama latihan')}</b>.</p></div>` : ''}
       ${ubahAssignProgram() === 'AFTER_CARE' ? `<div><label>No. SK Kepala Bapas <span class="req">*</span></label><input id="uAssignSkAfterCare" placeholder="cth: SK-002/2027" value="${esc(f.skAfterCare || '')}"></div><div><label>Tanggal akhir After Care (maks 6 bulan) <span class="req">*</span></label><input id="uAssignAkhirAfterCare" type="date" value="${esc(f.akhirAfterCare || '')}"></div>` : ''}
     </div>
     <div class="section-label">Perkara &amp; Program</div>
@@ -7114,6 +7160,20 @@ async function submitKedudukan(kid) {
 // Membuat registrasi B1 dengan finalisasi_id terisi otomatis; dasar hukum
 // diketuk manual dari Dokumen Penerimaan Klien (Q2 — tanpa ekstraksi PDF).
 // TANPA label/penghitung peralihan (Q1): ini tombol aksi, bukan label status.
+// v4.46 — label nomor/tanggal dasar hukum modal B1
+// mengikuti jenis dasar hukum terpilih, bukan gabungan.
+function perbaruiLabelDasarHukumB1V446(jenis) {
+  const peta = { SK_PB: ['Nomor SK', 'Tanggal SK'],
+    SK_REINTEGRASI: ['Nomor SK', 'Tanggal SK'],
+    PENETAPAN_HAKIM: ['Nomor Penetapan', 'Tanggal Penetapan'],
+    PUTUSAN_HAKIM: ['Nomor Putusan', 'Tanggal Putusan'],
+    LAINNYA: ['Nomor Dokumen Dasar Hukum', 'Tanggal Dokumen Dasar Hukum'] };
+  const [nomor, tanggal] = peta[jenis] || peta.SK_PB;
+  const elN = document.getElementById('mB1DhNomorLabel');
+  const elT = document.getElementById('mB1DhTanggalLabel');
+  if (elN) elN.textContent = nomor;
+  if (elT) elT.textContent = tanggal;
+}
 function openRegistrasiB1Modal(finalisasiId, klienId) {
   const penerbitOpts = opsiNamaRef(REFS.penerbit_dasar_hukum, '', '— pilih penerbit —'); // v1.68
   const docs = (CUR_KLIEN && CUR_KLIEN.dokumen) || [];
@@ -7127,9 +7187,9 @@ function openRegistrasiB1Modal(finalisasiId, klienId) {
       </div>
       <div class="section-label">Dasar hukum (wajib — disalin dari Dokumen Penerimaan Klien)</div>
       <div class="form-grid">
-        <div><label>Jenis dasar hukum <span class="req">*</span></label><select id="mB1DhJenis">${DASAR_HUKUM_JENIS.map(j => `<option value="${j}">${DASAR_HUKUM_JENIS_LABEL[j]}</option>`).join('')}</select></div>
-        <div><label>Nomor SK / penetapan / putusan <span class="req">*</span></label><input id="mB1DhNomor" placeholder="cth: PAS-1234.PK.05.09 Tahun 2026" required></div>
-        <div><label>Tanggal dokumen <span class="req">*</span></label><input id="mB1DhTanggal" type="date" required></div>
+        <div><label>Jenis dasar hukum <span class="req">*</span></label><select id="mB1DhJenis" onchange="perbaruiLabelDasarHukumB1V446(this.value)">${DASAR_HUKUM_JENIS.map(j => `<option value="${j}">${DASAR_HUKUM_JENIS_LABEL[j]}</option>`).join('')}</select></div>
+        <div><label><span id="mB1DhNomorLabel">Nomor SK</span> <span class="req">*</span></label><input id="mB1DhNomor" placeholder="cth: PAS-1234.PK.05.09 Tahun 2026" required></div>
+        <div><label><span id="mB1DhTanggalLabel">Tanggal SK</span> <span class="req">*</span></label><input id="mB1DhTanggal" type="date" required></div>
         <div><label>Penerbit <span class="req">*</span></label><select id="mB1DhPenerbit">${penerbitOpts}</select></div>
         <div class="full"><label>Dokumen Penerimaan Klien (opsional — upload dulu lewat tab Dokumen bila belum ada)</label><select id="mB1DhDokumen"><option value="">— hanya nomor yang dicatat —</option>${dokOpts}</select></div>
       </div>
@@ -12856,7 +12916,7 @@ function freshRegW() {
     // v1.22 — dasar hukum registrasi klien aktif (Q2/Q3/Q4) + jembatan finalisasi.
     dasarHukum: { jenis: 'SK_PB', nomor: '', tanggal: '', penerbit: '', dokumenId: '' },
     finalisasiId: null,
-    jenisPenyerahan: 'LITMAS', lokasiSerah: 'Bapas Induk',
+    jenisPenyerahan: 'LITMAS',
     penjamin: [], penjaminSkipped: false, penjaminSkippedAlasan: '',
     layanan: [], layananTerakhir: null, dokumenUsulanId: null, dokumenUsulanFile: null, lampiranUsulan: [], bacaSurat: null, // v3.03 clue pembaca surat usulan/SK
     layananForm: { tahap: '', jenis: '', program: '', jenisLitmas: '', tglMulai: todayISO(0), noPermintaan: '', pemohon: '', jam: '' },
@@ -13305,7 +13365,7 @@ async function submitGantiKlien(id, asal) {
   } else {
     const b = regWizKlienPayload();
     delete b.pk_id; delete b.asesmen_risiko; delete b.catatan;
-    delete b.jenis_penyerahan; delete b.lokasi_serah_terima;
+    delete b.jenis_penyerahan;
     if (!b.nama) { toast('Nama lengkap klien baru wajib diisi.', 'err'); return; }
     body = { klien: b, alasan: alasan.trim() || null };
   }
@@ -13415,7 +13475,6 @@ async function renderRegWizard(v, arg) {
       REGW.loaded = true;
       REGW.modeKlien = 'ada';
       REGW.jenisPenyerahan = k.jenis_penyerahan || REGW.jenisPenyerahan;
-      REGW.lokasiSerah = k.lokasi_serah_terima || REGW.lokasiSerah;
       REGW.penjamin = k.penjamin || [];
       REGW.layanan = k.kedudukan || [];
     } catch (e) {
@@ -13448,7 +13507,6 @@ async function renderRegWizard(v, arg) {
       REGW.penjaminSkippedAlasan = r.penjamin_dilewati_alasan || '';
       if (r.klien) {
         REGW.jenisPenyerahan = r.klien.jenis_penyerahan || REGW.jenisPenyerahan;
-        REGW.lokasiSerah = r.klien.lokasi_serah_terima || REGW.lokasiSerah;
       }
       REGW.penjamin = r.penjamin || (r.klien && r.klien.penjamin) || [];
       REGW.layanan = r.kedudukan || (r.klien && r.klien.kedudukan) || [];
@@ -13630,23 +13688,33 @@ function ringkasanKlienPenjaminAssignHTML(k, penjaminList) {
     + tombolUbah + '</div>';
 }
 function regWizPenerimaanHTML() {
-  // v1.51 — isian penyerahan di Assign Layanan hanya empat:
-  // jenis penyerahan, pemohon, tanggal diterima, lokasi serah terima.
-  // Jenis masuk diturunkan dari jenis penyerahan; dasar hukum hanya
-  // tampil untuk Reintegrasi / Penetapan-Putusan Hakim (gerbang pembimbingan).
+  // v1.51 — isian penyerahan di Assign Layanan: jenis
+  // penyerahan, pemohon, tanggal diterima, nomor/tanggal
+  // dokumen. Jenis masuk diturunkan dari jenis penyerahan;
+  // dasar hukum hanya tampil untuk Reintegrasi /
+  // Penetapan-Putusan Hakim (gerbang pembimbingan).
+  // v4.46 — label nomor/tanggal dokumen dinamis per jenis
+  // layanan terpilih (mode Ubah: layanan terakhir/jenis
+  // penyerahan tersimpan); Lokasi Serah Terima dihilangkan
+  // dari form (data lama di server tetap terbaca, kolom
+  // tidak dihapus, tidak ditimpa kiriman form ini).
   const w = REGW;
+  const jenisLabel = (w.layananForm && w.layananForm.jenis)
+    || (w.layananTerakhir && w.layananTerakhir.jenis_layanan)
+    || ({ LITMAS: 'Litmas PB', PENDAMPINGAN: 'Pendampingan Kepolisian',
+      PUTUSAN_HAKIM: 'Pidana Kerja Sosial', SK_PB: 'Pembimbingan PB' })[w.jenisPenyerahan]
+    || '';
+  const labelDok = labelDokumenAssignV446(jenisLabel,
+    w.klien && w.klien.kategori, w.jenisPenyerahan);
   return `<div class="section-label">Penyerahan Berkas</div>
   <p class="muted">Jenis penyerahan: <b>${esc(JENIS_PENYERAHAN_LABEL[w.jenisPenyerahan] || w.jenisPenyerahan || '-')}</b> <span class="muted">(turunan jenis layanan dari lampiran)</span>
   <label style="margin-left:12px"><input type="checkbox" id="wPelimpahan" ${w.jenisPenyerahan === 'PELIMPAHAN' ? 'checked' : ''} onchange="REGW.jenisPenyerahan=this.checked?'PELIMPAHAN':(jenisPenyerahanDariJenis(REGW.layananForm.jenis)||'LITMAS'); regWizPenyerahanInfo(); refreshRegWizard()"> Pelimpahan antar-Bapas</label></p>
   <div class="form-grid">
     <div><label>Pemohon <span class="req">*</span></label><input id="wPemohon" placeholder="cth: PN ${esc(INST.kota)} / Lapas …" value="${esc(w.pemohon)}" list="dl-upt-aph" oninput="REGW.pemohon=this.value"></div>
     <div><label>Tanggal diterima <span class="req">*</span></label><input id="wTglDiterima" type="date" value="${esc(w.tglDiterima)}" onchange="REGW.tglDiterima=this.value"></div>
-    <div><label>Nomor surat masuk / SK / putusan <span class="muted">(satu nomor untuk surat ini)</span></label><input id="wNoSuratMasuk" placeholder="Nomor pada lampiran usulan" value="${esc(w.noSuratMasuk || (w.dasarHukum || {}).nomor || '')}" oninput="REGW.noSuratMasuk=this.value"></div>
-    <div><label>Tanggal surat masuk / SK / putusan</label><input id="wTglSuratMasuk" type="date" value="${esc(w.tglSuratMasuk || (w.dasarHukum || {}).tanggal || '')}" onchange="REGW.tglSuratMasuk=this.value"></div>
-    <div><label>Lokasi serah terima</label><select id="wLokasiSerah" onchange="REGW.lokasiSerah=this.value; regWizPenyerahanInfo()"><option ${w.lokasiSerah === 'Bapas Induk' ? 'selected' : ''}>Bapas Induk</option><option ${w.lokasiSerah === 'Pos Bapas' ? 'selected' : ''}>Pos Bapas</option></select></div>
+    <div><label>${esc(labelDok.nomor)}</label><input id="wNoSuratMasuk" placeholder="${esc(labelDok.nomor)} pada dokumen usulan" value="${esc(w.noSuratMasuk || (w.dasarHukum || {}).nomor || '')}" oninput="REGW.noSuratMasuk=this.value"></div>
+    <div><label>${esc(labelDok.tanggal)}</label><input id="wTglSuratMasuk" type="date" value="${esc(w.tglSuratMasuk || (w.dasarHukum || {}).tanggal || '')}" onchange="REGW.tglSuratMasuk=this.value"></div>
   </div>
-  <p class="hint" id="wPenyerahanInfo"></p>
-  <div id="wWrapPosBapas" class="hidden"><div class="notice"><b>Pos Bapas:</b> BAST + dokumentasi; dokumen ke Bapas maks 10 hari kerja.</div></div>
   ${w.finalisasiId ? `<div class="notice" style="margin-top:10px">Dari Pengiriman Srikandi <b>#${w.finalisasiId}</b> — registrasi klien aktif ini tertaut ke Litmas + sidang + laporan asalnya.</div>` : ''}
   <div id="wWrapDasarHukum" class="${['SK_PB', 'PENYERAHAN_PUTUSAN'].includes(w.jenisMasuk) ? '' : 'hidden'}">
     <div class="section-label">Dasar hukum klien aktif (wajib untuk Reintegrasi / Penetapan-Putusan Hakim)</div>
@@ -13654,22 +13722,17 @@ function regWizPenerimaanHTML() {
       <div><label>Jenis dasar hukum <span class="req">*</span></label><select id="wDhJenis" onchange="REGW.dasarHukum.jenis=this.value">${DASAR_HUKUM_JENIS.map(j => `<option value="${j}" ${(w.dasarHukum || {}).jenis === j ? 'selected' : ''}>${DASAR_HUKUM_JENIS_LABEL[j]}</option>`).join('')}</select></div>
       <div><label>Penerbit <span class="req">*</span></label><select id="wDhPenerbit" onchange="REGW.dasarHukum.penerbit=this.value">${opsiNamaRef(REFS.penerbit_dasar_hukum, (w.dasarHukum || {}).penerbit, '— pilih penerbit —')}</select></div>
     </div>
-    <p class="hint">Nomor dan tanggal dasar hukum mengikuti nomor/tanggal surat masuk di atas — satu isian untuk dokumen yang sama.</p>
+    <p class="hint">Nomor dan tanggal dasar hukum mengikuti ${esc(labelDok.nomor)}/${esc(labelDok.tanggal)} di atas — satu isian untuk dokumen yang sama.</p>
   </div>`;
 }
 function regWizPenyerahanInfo() {
-  const lEl = document.getElementById('wLokasiSerah');
-  const info = document.getElementById('wPenyerahanInfo'), wrap = document.getElementById('wWrapPosBapas');
   if (!document.getElementById('wPemohon')) return;
-  const wajib = ['PUTUSAN_HAKIM', 'SK_PB', 'PELIMPAHAN'].includes(REGW.jenisPenyerahan);
   // v1.51 — jenis masuk diturunkan dari jenis penyerahan (bukan isian tersendiri).
+  // v4.46 — tulisan info sidik jari/foto dihilangkan dari
+  // form (Fayhsa 29 Des 2026); aturan turunan server tetap.
   REGW.jenisMasuk = { LITMAS: 'PERMINTAAN_LITMAS', PENDAMPINGAN: 'PERMINTAAN_PENDAMPINGAN', PUTUSAN_HAKIM: 'PENYERAHAN_PUTUSAN', SK_PB: 'SK_PB', PELIMPAHAN: 'PELIMPAHAN' }[REGW.jenisPenyerahan] || REGW.jenisMasuk;
   const dhWrap = document.getElementById('wWrapDasarHukum');
   if (dhWrap) dhWrap.classList.toggle('hidden', !['SK_PB', 'PENYERAHAN_PUTUSAN'].includes(REGW.jenisMasuk));
-  // v3.99 — info sidik jari/foto hanya tampil bila wajib;
-  // tidak wajib = kosong/tidak tampil (Fayhsa 29 Des 2026).
-  if (info) { info.textContent = wajib ? 'WAJIB sidik jari & foto.' : ''; info.classList.toggle('hidden', !wajib); }
-  if (wrap) wrap.classList.toggle('hidden', !lEl || lEl.value !== 'Pos Bapas');
 }
 function regWizReadStep0() {
   const v = id => { const el = document.getElementById(id); return el ? el.value : ''; };
@@ -13679,7 +13742,6 @@ function regWizReadStep0() {
   REGW.tglSuratMasuk = v('wTglSuratMasuk');
   if (REGW.jenisPenyerahan !== 'PELIMPAHAN') REGW.jenisPenyerahan = jenisPenyerahanDariJenis(REGW.layananForm.jenis) || REGW.jenisPenyerahan;
   REGW.jenisMasuk = { LITMAS: 'PERMINTAAN_LITMAS', PENDAMPINGAN: 'PERMINTAAN_PENDAMPINGAN', PUTUSAN_HAKIM: 'PENYERAHAN_PUTUSAN', SK_PB: 'SK_PB', PELIMPAHAN: 'PELIMPAHAN' }[REGW.jenisPenyerahan] || REGW.jenisMasuk;
-  REGW.lokasiSerah = v('wLokasiSerah') || REGW.lokasiSerah;
   // v1.22 — dasar hukum (bila bagiannya tampil).
   if (!REGW.dasarHukum) REGW.dasarHukum = { jenis: 'SK_PB', nomor: '', tanggal: '', penerbit: '', dokumenId: '' };
   REGW.dasarHukum.jenis = v('wDhJenis') || REGW.dasarHukum.jenis;
@@ -13742,7 +13804,7 @@ async function regWizSimpanPenerimaan() {
   await api('/api/registrasi/' + REGW.regId, { method: 'PUT', body: JSON.stringify({
     jenis_masuk: REGW.jenisMasuk, tgl_diterima: REGW.tglDiterima,
     pemohon: REGW.pemohon || '', petugas_penerima: REGW.petugas || '', catatan: REGW.catatan || '',
-    jenis_penyerahan: REGW.jenisPenyerahan, lokasi_serah_terima: REGW.lokasiSerah,
+    jenis_penyerahan: REGW.jenisPenyerahan,
     no_surat_masuk: REGW.noSuratMasuk || null, tgl_surat_masuk: REGW.tglSuratMasuk || null,
     ...dhBody,
   }) });
@@ -13848,7 +13910,7 @@ function regWizKlienPayload() {
     kecamatan_id: (wilayahDariKelurahan(v('wKel')) || {}).kecamatan_id || null,
     kelurahan_id: v('wKel') || null,
     alamat: v('wAlamat') || null, no_hp: v('wHp') || null,
-    jenis_penyerahan: REGW.jenisPenyerahan, lokasi_serah_terima: REGW.lokasiSerah,
+    jenis_penyerahan: REGW.jenisPenyerahan,
     pk_id: null, asesmen_risiko: null, catatan: REGW.catatan || null, // v1.95 risiko hanya dari isian daftar Sidang TPP; klien baru Belum dinilai
   };
 }
@@ -13897,7 +13959,7 @@ async function regWizSimpanUbahKlien(lanjut) {
   if (!REGW.klienId) { toast('Klien registrasi ini belum terikat.', 'err'); return; }
   const b = regWizKlienPayload();
   delete b.pk_id; delete b.asesmen_risiko; delete b.catatan;
-  delete b.jenis_penyerahan; delete b.lokasi_serah_terima;
+  delete b.jenis_penyerahan;
   if (!b.nama) { toast('Nama lengkap wajib diisi.', 'err'); return; }
   const kurangUbah445 = mandatoriDewasaKlienKurangUI(b);
   if (kurangUbah445.length) { toast('Mandatori Dewasa belum lengkap: ' + kurangUbah445.join(', ') + '.', 'err'); return; }
@@ -13941,7 +14003,6 @@ async function regWizPilihKlienLama(id) {
   REGW.penjaminSkipped = false; REGW.penjaminSkippedAlasan = '';
   if (gantiKlien) REGW.layananTerakhir = null;
   REGW.jenisPenyerahan = k.jenis_penyerahan || REGW.jenisPenyerahan;
-  REGW.lokasiSerah = k.lokasi_serah_terima || REGW.lokasiSerah;
   await regWizLoadPenjamin();
   if (seq !== REGW._pilihKlienSeq) return null;
   await regWizLoadKedudukan();
@@ -14406,7 +14467,7 @@ function regWizPilihJenisDeteksi(jenis) {
 function regWizLampiranPertamaHTML(jenis) {
   const kelompok = kelompokLampiranAssign(jenis);
   const label = kelompok ? LAMPIRAN_ASSIGN_V386[kelompok]
-    : 'Surat usulan / SK / putusan';
+    : 'Dokumen usulan';
   const items = REGW.lampiranUsulan || [];
   const utama = items.find(x => x.peran === 'UTAMA');
   const lengkap = utama && utama.id && utama.kelompok === kelompok;
@@ -14504,13 +14565,13 @@ function regWizStep3HTML() {
   ${adaJenis ? `
   <div class="section-label">2. Isian ${esc(jenis)}</div>
   <div class="form-grid">
-    <div><label>${programJenis === 'LATIHAN_KERJA' ? 'Tanggal registrasi / mulai latihan kerja' : 'Tanggal mulai layanan / pembimbingan'} <span class="req">*</span></label><input id="wLayananMulai" type="date" value="${esc(f.tglMulai || todayISO(0))}" onchange="REGW.layananForm.tglMulai=this.value; refreshRegWizard()"></div>
+    <div><label>Tanggal Registrasi <span class="req">*</span></label><input id="wLayananMulai" type="date" value="${esc(f.tglMulai || todayISO(0))}" onchange="REGW.layananForm.tglMulai=this.value; refreshRegWizard()"></div>
     <div><p class="hint" style="margin:0">Penunjukan PK di bagian bawah langkah ini.</p></div>
     ${jenis.startsWith('Litmas') ? `<div><label>Nomor register Litmas <span class="muted">(otomatis)</span></label><input id="wLayananNoPermintaan" placeholder="Kosongkan — terisi otomatis" value="${esc(f.noPermintaan || '')}" oninput="REGW.layananForm.noPermintaan=this.value"></div>` : ''}
     ${programJenis === 'KERJA_SOSIAL' ? `<div><label>Total jam kerja sosial (8–240) <span class="req">*</span></label><input id="wLayananJam" type="number" min="8" max="240" placeholder="cth: 120" value="${esc(f.jam || '')}" oninput="REGW.layananForm.jam=this.value; refreshRegWizard()"></div><div><label>Mitra kerja sosial</label><select id="wLayananMitra" onchange="REGW.layananForm.mitraId=this.value">${opt(REFS.mitra, f.mitraId || '')}</select></div>` : ''}
     ${programJenis === 'PENGAWASAN' ? `<div><label>Jenis pengawasan <span class="req">*</span></label><select id="wLayananJenisPengawasan" onchange="REGW.layananForm.jenisPengawasan=this.value; refreshRegWizard()">${['Berkala', 'Insidentil', 'Berbasis Risiko', 'Terpadu'].map(j => `<option ${f.jenisPengawasan === j ? 'selected' : ''}>${j}</option>`).join('')}</select></div><div><label>Masa pengawasan (bulan, maks 36)</label><input id="wLayananMasaPengawasan" type="number" min="1" max="36" placeholder="cth: 24" value="${esc((f.perkara || {}).masa_pengawasan_bulan || '')}" oninput="REGW.layananForm.perkara=REGW.layananForm.perkara||{}; REGW.layananForm.perkara.masa_pengawasan_bulan=this.value; refreshRegWizard()"></div>` : ''}
     ${programJenis === 'LATIHAN_KERJA' ? `<div><label>Pengadilan yang memutus <span class="req">*</span></label><input id="wLatihanPengadilan" placeholder="cth: PN Jakarta Barat" value="${esc(f.pengadilanLatihan || (REGW.dasarHukum || {}).penerbit || '')}" oninput="REGW.layananForm.pengadilanLatihan=this.value"></div><div><label>Lama latihan kerja (bulan, 3–12) <span class="req">*</span></label><input id="wLatihanLama" type="number" min="3" max="12" step="1" placeholder="cth: 4" value="${esc(f.lamaLatihan || '')}" oninput="REGW.layananForm.lamaLatihan=this.value; refreshRegWizard()"></div><div><label>Tempat pelaksanaan <span class="req">*</span></label><input id="wLatihanTempat" placeholder="${esc(INST.nama)}" value="${esc(f.tempatLatihan || INST.nama)}" oninput="REGW.layananForm.tempatLatihan=this.value"></div><div><label>Bidang keterampilan <span class="req">*</span></label><input id="wLatihanBidang" placeholder="cth: pertukangan kayu" value="${esc(f.bidangLatihan || '')}" oninput="REGW.layananForm.bidangLatihan=this.value"></div><div class="full"><p class="hint" style="margin:0">Khusus klien Anak. Lama latihan dihitung sejak diregistrasikan di Bapas; nomor/tanggal putusan + pasal diisi di Perkara &amp; Program di bawah. Tanggal selesai turunan: <b>${esc(tglSelesaiLatihanUI(f.tglMulai || todayISO(0), f.lamaLatihan) ? fmtTgl(tglSelesaiLatihanUI(f.tglMulai || todayISO(0), f.lamaLatihan)) : 'isi lama latihan dulu')}</b>.</p></div>` : ''}
-    ${programJenis === 'AFTER_CARE' ? `<div><label>Tanggal akhir After Care (maks 6 bulan) <span class="req">*</span></label><input id="wLayananAkhirAfterCare" type="date" value="${esc(f.akhirAfterCare || '')}" onchange="REGW.layananForm.akhirAfterCare=this.value; refreshRegWizard()"></div><div><p class="hint" style="margin:0">No. SK Kepala Bapas mengikuti nomor surat masuk di Penyerahan Berkas.</p></div>` : ''}
+    ${programJenis === 'AFTER_CARE' ? `<div><label>Tanggal akhir After Care (maks 6 bulan) <span class="req">*</span></label><input id="wLayananAkhirAfterCare" type="date" value="${esc(f.akhirAfterCare || '')}" onchange="REGW.layananForm.akhirAfterCare=this.value; refreshRegWizard()"></div><div><p class="hint" style="margin:0">Nomor + Tanggal SK Kepala Bapas diisi di Penyerahan Berkas di atas.</p></div>` : ''}
   </div>
   ${layananAktif.length ? `<div class="section-label">Layanan yang Di-assign</div>${layananAktif.map(x => `<div class="list-row"><div class="grow"><b>${esc(x.jenis || '-')}</b> — ${esc(programLabel(x.program))}<div class="meta">${esc(TAHAP_LABEL[x.tahap] || x.tahap || '')} • ${fmtTgl(x.tgl_mulai)} s.d. ${fmtTgl(x.tgl_akhir)} • PK: ${esc(x.pk_nama || '-')}</div></div><span class="badge ${labelStatusKedudukan(k, x) === 'Aktif' ? '' : 'slate'}">${esc(labelStatusKedudukan(k, x))}</span>${bisaUbahAssignLayanan() && x.status === 'Aktif' && !x.legacy_json && !x.no_register_lama ? `<button class="ghost sm" onclick="openUbahAssignModal(${k.id}, ${x.id})">Ubah Assign Layanan</button>` : ''}</div>`).join('')}<p class="hint">Satu layanan aktif per tahap. Salah assign: Ubah Assign Layanan (sebelum PK ditunjuk).</p>` : ''}
   ${litmasJalan.length ? `<p class="notice"><b>Litmas belum selesai:</b> ${esc(litmasJalan[0].no_permintaan || ('Litmas #' + litmasJalan[0].id))} masih berjalan — selesaikan Litmas berjalan itu dulu sebelum assign layanan Litmas baru untuk klien ini. Layanan lain seperti Pendampingan atau Pembimbingan tetap bisa di-assign.</p>` : ''}
@@ -14569,7 +14630,7 @@ function pasangClueSuratV303() {
     const chip = document.createElement('div');
     chip.className = 'clue-surat-v303';
     chip.dataset.field = c.field;
-    chip.innerHTML = `<span class="clue-surat-teks-v303">Dari surat: <b>${esc(c.tampil)}</b>${c.yakin !== 'tinggi' ? ' <span class="muted">(periksa lagi)</span>' : ''}${c.catatan ? ' <span class="muted">— ' + esc(c.catatan) + '</span>' : ''}</span>`
+    chip.innerHTML = `<span class="clue-surat-teks-v303">Dari surat — ${esc(labelClueSuratV446(c, REGW.layananForm && REGW.layananForm.jenis, REGW.klien && REGW.klien.kategori, REGW.jenisPenyerahan))}: <b>${esc(c.tampil)}</b>${c.yakin !== 'tinggi' ? ' <span class="muted">(periksa lagi)</span>' : ''}${c.catatan ? ' <span class="muted">— ' + esc(c.catatan) + '</span>' : ''}</span>`
       + (c.dipakai
         ? '<span class="clue-surat-terpakai-v303">Terpakai ✓</span>'
         : `<button type="button" class="ghost sm" onclick="pakaiClueSuratV303('${c.field}')">Pakai</button>`);
@@ -14614,7 +14675,7 @@ function pakaiClueSuratV303(field) {
   else if (field === 'tgl_mulai_layanan') f.tglMulai = c.nilai;
   c.dipakai = true;
   pasangClueSuratV303();
-  toast(c.label + ' terisi dari surat — periksa lagi sebelum Assign.');
+  toast(labelClueSuratV446(c, REGW.layananForm && REGW.layananForm.jenis, REGW.klien && REGW.klien.kategori, REGW.jenisPenyerahan) + ' terisi dari surat — periksa lagi sebelum Assign.');
 }
 async function regWizDokumenUsulanDipilih(input) {
   const berkasBaru = [...((input && input.files) || [])];
@@ -14810,7 +14871,7 @@ async function regWizAssignLayanan(selesaikan) {
             pemohon: REGW.pemohon || '', petugas_penerima: REGW.petugas || '',
             catatan: REGW.catatan || '', finalisasi_id: REGW.finalisasiId || null,
             no_surat_masuk: REGW.noSuratMasuk || null, tgl_surat_masuk: REGW.tglSuratMasuk || null,
-            jenis_penyerahan: REGW.jenisPenyerahan, lokasi_serah_terima: REGW.lokasiSerah,
+            jenis_penyerahan: REGW.jenisPenyerahan,
             ...dhBody,
           },
           klien_id: REGW.klienId,
