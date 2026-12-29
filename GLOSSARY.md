@@ -332,3 +332,5 @@ beda-beda oleh orang atau agen berikutnya.
 
 - **Klien Bimbingan** — menu caseload Pembimbingan PK sendiri (v4.04); Tugas Saya hanya tugas jangka pendek, wajib lapor jatuh tempo tetap muncul di Tugas Saya.
 - **Standar UI Monalisa** — aturan halaman/form/modal (v4.05): satu tombol utama, tanya sekali, label pendek, hint satu baris, HP satu kolom, token navy-emas; dokumen `docs/standar-ui-monalisa.md`. **Timeline checkpoint** — checkpoint tahap vertikal bertanggal di Detail, tahap berikutnya bertitik emas.
+- **Sudah bernomor** — keadaan keperluan/tugas yang Surat Perintahnya sudah terbit (v4.06): hanya Lihat + Unduh PDF, tidak dibuat lagi agar nomor tidak dobel.
+- **Menu titik tiga** — tempat aksi lain di baris tabel (v4.07): satu tombol utama + Detail tampil, sisanya di menu ⋯ agar kolom Aksi tidak bertumpuk.

@@ -13368,3 +13368,9 @@ Lokal belum push.
 v4.04 Tugas Saya jangka pendek + menu Klien Bimbingan caseload Pembimbingan, wajib lapor jatuh tempo tetap Tugas Saya. Test v4.04 15/15, dokumen docs/paket/v4.04-tugas-saya-jangka-pendek-klien-bimbingan.md. Lokal belum push.
 
 v4.05 standar UI Monalisa (skill monalisa_ui_standard + docs/standar-ui-monalisa.md, referensi GOV.UK/Carbon/Stripe diadaptasi) + Detail Tugas kepala ringkas, timeline checkpoint vertikal, aksi kaki sticky. Test v4.05 32/32, dokumen docs/paket/v4.05-standar-ui-detail-tugas.md. Lokal belum push.
+
+v4.06 Surat Perintah yang sudah dibuat tidak dibuat lagi: bernomor = Lihat + Unduh PDF view saja di Tugas Saya/Buku/mobile, server idempoten keras satu nomor per tugas+keperluan + indeks unik parsial. Test v4.06 18/18, dokumen docs/paket/v4.06-surat-perintah-tidak-dibuat-lagi.md. Lokal belum push.
+
+## v4.07 — Tabel Tugas Saya rapi (29 Des 2026)
+
+Screenshot Fayhsa 09:15 WIB. Detail: docs/paket/v4.07-tabel-tugas-saya-rapi.md. Test 15/15, lokal belum push antre sesudah v4.06.

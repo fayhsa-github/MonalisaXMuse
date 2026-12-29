@@ -4924,3 +4924,53 @@ html[data-tema="gelap"] .detail-chip-v405.berikut{color:var(--gold-2)}
   .detail-ringkas-v405 dt:first-child{margin-top:0}
   .timeline-baris-v405{gap:8px}
 }
+
+/* ---------- v4.07 — tabel rapi standar UI v4.05 ----------
+   Screenshot Fayhsa 29 Des 2026 09:15 WIB: header terpotong,
+   tombol Aksi bertumpuk, nomor Surat Perintah terpotong kanan,
+   scroll horizontal, nama klien tengah emas, info dobel.
+   Pola: tanpa scroll horizontal desktop, kolom proporsi tetap,
+   nama kiri navy, meta kecil, satu tombol utama + Detail +
+   menu titik tiga, chip nomor utuh wrap, HP kartu bertumpuk. */
+.tabel-rapi-v407{overflow-x:hidden}
+table.tabel-rapi-v407,table.tugas-tabel{table-layout:fixed;width:100%}
+.tugas-tabel .col-klien{width:23%}
+.tugas-tabel .col-litmas{width:21%}
+.tugas-tabel .col-tenggat{width:15%}
+.tugas-tabel .col-status{width:19%}
+.tugas-tabel .col-aksi{width:22%}
+.tugas-tabel th{white-space:normal}
+.nama-klien-v407{color:var(--navy,#0B1F3A);text-align:left;font-size:14.5px;line-height:1.35}
+.meta-v407{display:block;margin-top:2px;color:var(--muted);font-size:12.5px;line-height:1.4;overflow-wrap:anywhere}
+.aksi-rapi-v407{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.aksi-rapi-v407 .primary{white-space:normal;text-align:center}
+.menu-aksi-v407{position:relative;display:inline-block}
+.menu-titik-v407{min-width:38px;font-size:18px;line-height:1;padding:6px 10px}
+.menu-aksi-isi-v407{display:none;position:absolute;right:0;top:calc(100% + 6px);z-index:40;min-width:240px;max-width:min(300px,80vw);background:var(--card,#fff);border:1px solid var(--hairline);border-radius:12px;box-shadow:0 12px 32px rgba(11,31,58,.18);padding:6px}
+.menu-aksi-isi-v407.buka{display:block}
+.menu-aksi-isi-v407 button,.menu-aksi-isi-v407 a.btnlike{display:flex;width:100%;justify-content:flex-start;text-align:left;white-space:normal;border:0;background:none;border-radius:8px;padding:9px 10px;min-height:40px;color:var(--ink);font-size:13.5px}
+.menu-aksi-isi-v407 button:hover,.menu-aksi-isi-v407 a.btnlike:hover{background:var(--canvas-soft)}
+.menu-aksi-isi-v407 .badge{white-space:normal}
+.chip-sprint-v407{display:block;padding:8px 10px;border-radius:8px;background:var(--emerald-soft,#e7f6ee);color:var(--ink);font-size:12.5px;line-height:1.45;overflow-wrap:anywhere;word-break:break-word}
+table.monlit-tabel{table-layout:fixed}
+.monlit-tabel th{white-space:normal}
+.monlit-tabel td{overflow-wrap:anywhere;vertical-align:top}
+.monlit-tabel th:nth-child(1){width:17%}.monlit-tabel th:nth-child(2){width:14%}
+.monlit-tabel th:nth-child(3){width:13%}.monlit-tabel th:nth-child(4){width:11%}
+.monlit-tabel th:nth-child(5){width:10%}.monlit-tabel th:nth-child(6){width:16%}
+.monlit-tabel th:nth-child(7){width:12%}.monlit-tabel th:nth-child(8){width:7%}
+@media(max-width:640px){
+  /* HP: baris jadi kartu bertumpuk, tidak melebar keluar layar */
+  .tugas-tabel thead,.monlit-tabel thead{display:none}
+  .tugas-tabel,.tugas-tabel tbody,.tugas-tabel tr,.tugas-tabel td,
+  .monlit-tabel,.monlit-tabel tbody,.monlit-tabel tr,.monlit-tabel td{display:block;width:100%}
+  .tugas-tabel .col-litmas,.tugas-tabel .col-tenggat{display:block}
+  .tugas-tabel tr,.monlit-tabel tr{border-bottom:1px solid var(--hairline);padding:10px 12px}
+  .tugas-tabel td,.monlit-tabel td{border:0;padding:3px 0;font-size:13.5px}
+  .tugas-tabel td::before{content:attr(data-label);display:block;font-size:11px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:1px}
+  .tugas-tabel td.col-klien::before{display:none}
+  .aksi-rapi-v407{margin-top:6px}
+  .aksi-rapi-v407 .primary{flex:1 1 auto;min-height:42px}
+  .menu-aksi-isi-v407{right:auto;left:0}
+  .monlit-tabel{min-width:0}
+}
