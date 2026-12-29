@@ -174,6 +174,14 @@ tidak disalin.
   centang/radio, tombol ikon — tinggi sentuh minimal
   42px satu blok CSS akhir; desktop tidak membengkak,
   login + cetak A4 tidak disentuh.
+- **Permukaan kerja datar (v4.52):** gradasi/glow
+  hanya login, Beranda, dan success screen; tabel,
+  form, Admin, dan menu kerja memakai warna solid
+  navy-emas + garis hairline tanpa glow/backdrop
+  blur. Kicker uppercase permukaan kerja menjadi
+  label sentence case (section-label, label Admin,
+  kepala ringkasan, eyebrow Profil 360, kepala tabel,
+  label kartu HP); dokumen A4 tidak disentuh.
 - **Badge (v4.49):** satu badge status utama per
   baris/kartu; kategori, risiko, tahap, penanda, dan
   hitungan menjadi teks meta kecil `.meta-penanda`
