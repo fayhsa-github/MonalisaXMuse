@@ -13474,3 +13474,33 @@ Login dikembalikan token lama di scope .auth-v8 dan cetak di
 @media print supaya tidak berubah; logo v4.47 tetap.
 Test tools/test-v448.mjs 39/39 (termasuk hitung rasio);
 kunci versi test v4.00-v4.47 naik ke v4.48. Lokal belum push.
+
+## v4.49 — Paket 2 audit UI/UX: badge tunggal per baris (29 Des 2026)
+
+Audit keseluruhan unslop + UI/UX Pro Max v4.47 temuan 2:
+253 badge + 109 chip, baris memuat kategori + status +
+tahap + penanda sekaligus, terpadat Registrasi/Litmas/
+Tugas Saya. Fayhsa memilih Paket 2 sesudah Paket 1 v4.48.
+Perbaikan: badge pill hanya status utama baris/kartu
+(tahap registrasi, progres Litmas, status tugas, status
+anev di menu Anev, keaktifan klien) + peringatan tenggat
+lewat/hari ini/mendesak. Keterangan lain jadi teks meta
+kecil .meta-penanda (fs-12, semibold, warna token
+*-text AA v4.48 terang+gelap, tanpa latar pill):
+kategori Anak/Dewasa (kategoriBadge), risiko
+(risikoBadge), residivis R + Aktif lagi, Bebas Murni,
+Data Belum Lengkap, kelengkapan Litmas, Litmas historis,
+anev di daftar Litmas (anevMetaHTML; detail tetap badge),
+ad-hoc + label wajib lapor Tugas Saya, tenggat normal/
+tanpa tenggat, hitungan Dewasa/Anak per filter, data
+kurang anak (satu baris teks •), Klien lama, nama
+sama/mirip, jenis pengawasan, keperluan/Nomor saja
+persuratan, wajib ganti password/2FA, wajib/opsional
+izin, Turunan jadwal Beranda, chip hitungan kepala
+kartu/toolbar (Klien Bimbingan, Tugas Saya, Profil,
+Referensi, Monitoring) dan detail-chip Detail Tugas.
+Badge keaktifan dobel di sel nama Daftar Klien dihapus,
+kolom Keaktifan satu-satunya. Informasi tidak ada yang
+hilang; login + dokumen/cetak A4 tidak disentuh.
+Test tools/test-v449.mjs; kunci versi test lama naik
+ke v4.49. Lokal belum push.
