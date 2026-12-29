@@ -12,9 +12,9 @@ const css = readFileSync('public/style.css', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check app.js', true); }
 catch { cek('node --check app.js', false); }
-cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.53'"));
+cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.54'"));
 
-const blok = css.slice(css.indexOf('/* v4.50 — Paket 3 audit'));
+const blok = css.slice(css.indexOf('/* v4.50 — Paket 3 audit'), css.indexOf('/* v4.52 Paket 4'));
 cek('blok v4.50 ada di akhir CSS', blok.length > 800);
 cek('hanya layar sempit screen <=860px (desktop utuh)',
   blok.includes('@media screen and (max-width:860px)'));
