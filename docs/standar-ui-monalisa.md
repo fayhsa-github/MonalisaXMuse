@@ -167,10 +167,12 @@ tidak disalin.
   selalu konfirmasi menyebut akibatnya.
 - Label tombol tidak mirip satu sama lain dalam satu
   layar; bila dua aksi terasa sama, itu satu aksi.
-- **Badge:** satu badge status utama per baris/kartu;
-  tahap dan langkah berikutnya teks kecil; tenggat
-  lewat/hari ini badge peringatan terpisah boleh.
-  Warna badge dari token status + latar `-soft`.
+- **Badge (v4.49):** satu badge status utama per
+  baris/kartu; kategori, risiko, tahap, penanda, dan
+  hitungan menjadi teks meta kecil `.meta-penanda`
+  berwarna token `*-text` AA tanpa latar pill;
+  tenggat lewat/hari ini badge peringatan terpisah
+  boleh. Warna badge dari token status + latar `-soft`.
 - **Kartu:** satu topik, judul kecil, isi, aksi di
   kaki; garis hairline + radius 12–14px; kartu di
   dalam kartu hanya untuk field unggah/kelompok
