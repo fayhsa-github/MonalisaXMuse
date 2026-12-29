@@ -14,7 +14,7 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' });
     cek('node --check ' + f, true); } catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.46', app.includes("APP_VERSION = 'v4.46'"));
+cek('APP_VERSION v4.47', app.includes("APP_VERSION = 'v4.47'"));
 // Filter bawaan kosong tidak menyaring apa pun.
 const rows = [
   { id: 1, tahap: 'DITERIMA', klien_nama: 'Generik Satu', klien_kategori: 'Dewasa', tgl_diterima: '2026-12-20' },

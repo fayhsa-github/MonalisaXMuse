@@ -12,7 +12,7 @@ const server = readFileSync('server.js', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v4.46', app.includes("APP_VERSION = 'v4.46'"));
+cek('APP_VERSION v4.47', app.includes("APP_VERSION = 'v4.47'"));
 // Paragraf penjelasan panel hilang seluruhnya.
 for (const frag of [
   'Fokus registrasi <b>2027 ke depan</b>',
