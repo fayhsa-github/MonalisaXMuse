@@ -1309,7 +1309,7 @@ const PERAN_DESKRIPSI = {
   KASUBSI_BIMKEMAS: 'Kasubsi Bimbingan Kemasyarakatan Anak/Dewasa — pembimbingan, pengawasan & izin seksinya',
   KASUBSI_BIMKER: 'Kasubsi Bimbingan Kerja Anak/Dewasa — asesmen kerja & penempatan mitra seksinya',
   PK: 'Pembimbing Kemasyarakatan — Litmas, pendampingan & bimbingan klien Anak dan Dewasa; hanya melihat beban kasus sendiri',
-  PEGAWAI: 'Fungsional Umum — bukan pejabat dan bukan PK (Tata Usaha, operator, arsip, umum); haknya hanya dari Fungsi Tugas/Peran Tambahan yang diberikan Admin TU',
+  PEGAWAI: 'Fungsional Umum — bukan pejabat dan bukan PK (Tata Usaha, operator, arsip, umum), berada di bawah Kasubsi atasan yang dipilih Admin TU; seksi dan scope datanya mengikuti atasan, hak kerjanya dari Fungsi Tugas/Peran Tambahan yang diberikan Admin TU',
   ADMIN_TU: 'Admin TU — mengelola user, data referensi & hak akses sistem',
 };
 // Modul = satu baris matriks. `menu` = kunci menu di app.js (null = tanpa menu,
@@ -6405,6 +6405,15 @@ app.put('/api/users/:id/peran-tambahan', requireAuth, requireAdminTuSaja('ubah')
         return res.status(400).json({ error: 'Seksi peran tambahan ' + labelPeranSeksi(peran, null) + ' wajib dipilih: Anak (BKA) atau Dewasa (BKD)' });
       }
     }
+    // v4.59 — scope Fungsional Umum mengikuti Kasubsi atasannya:
+    // peran tambahan pembantu Kasubsi tidak boleh beda seksi
+    // (Anak/Dewasa) dari atasan langsungnya.
+    if (t.peran === 'PEGAWAI' && peran.startsWith('KASUBSI')) {
+      const atasanT = atasanKasubsiUser(t);
+      if (atasanT && seksi !== atasanT.seksi) {
+        return res.status(400).json({ error: 'Scope Fungsional Umum mengikuti Kasubsi atasannya (' + labelPeranSeksi(atasanT.peran, atasanT.seksi) + ') — peran tambahan pembantu Kasubsi harus seksi yang sama' });
+      }
+    }
     const kunci = peran + '|' + seksi;
     if (terlihat.has(kunci)) continue;
     terlihat.add(kunci);
@@ -7770,6 +7779,53 @@ function labelPeranSeksi(peran, seksi) {
   if (seksi === 'BKD') return dasar + (peran === 'KASI' ? ' Dewasa (BKD)' : ' Dewasa');
   return dasar + ' Anak/Dewasa';
 }
+// v4.59 — Fungsional Umum berada di bawah Kasubsi (Fayhsa 29 Des
+// 2026 22:46 WIB): Admin TU memilih Kasubsi atasan (orangnya),
+// seksi Anak/Dewasa + subseksi (Registrasi/Bimbingan
+// Kemasyarakatan/Bimbingan Kerja) mengikuti atasan itu, dan scope
+// data Fungsional Umum mengikuti seksi atasannya. Atasan yang
+// sudah bukan Kasubsi/nonaktif/tidak ada = belum diatur
+// (fail-closed, tidak pernah dianggap seluruh Bapas).
+function atasanKasubsiDariId(id) {
+  if (!id) return null;
+  try {
+    const a = db.prepare('SELECT id,nama,peran,seksi,aktif FROM users WHERE id=?').get(id);
+    if (!a || !a.aktif || !String(a.peran || '').startsWith('KASUBSI')
+      || !['BKA', 'BKD'].includes(a.seksi)) return null;
+    return a;
+  } catch (e) { return null; }
+}
+function atasanKasubsiUser(user) {
+  if (!user || user.peran !== 'PEGAWAI') return null;
+  return atasanKasubsiDariId(user.atasan_kasubsi_id);
+}
+function infoAtasanKasubsi(user) {
+  const a = atasanKasubsiUser(user);
+  if (!a) return null;
+  const jabatan = labelPeranSeksi(a.peran, a.seksi);
+  return { id: a.id, nama: a.nama, peran: a.peran, seksi: a.seksi,
+    jabatan, label: 'di bawah ' + jabatan + ' — ' + a.nama };
+}
+function labelPeranUser(u) {
+  const info = infoAtasanKasubsi(u);
+  if (u && u.peran === 'PEGAWAI' && info) return 'Fungsional Umum ' + 'di bawah ' + info.jabatan;
+  return labelPeranSeksi(u && u.peran, u && u.seksi);
+}
+// Validasi pilihan atasan dari Admin TU: wajib untuk Fungsional
+// Umum, harus akun Kasubsi aktif berseksi Anak/Dewasa, bukan diri
+// sendiri. Peran lain tidak punya atasan Kasubsi (null).
+function validasiAtasanKasubsi(peran, atasanIdRaw, selfId) {
+  if (peran !== 'PEGAWAI') return { id: null, atasan: null };
+  const id = atasanIdRaw === undefined || atasanIdRaw === null || atasanIdRaw === ''
+    ? null : Number(atasanIdRaw);
+  if (!id || !Number.isInteger(id)) {
+    return { error: 'Fungsional Umum wajib dipilihkan Kasubsi atasan langsung (di bawah Kasubsi Registrasi/Bimbingan Kemasyarakatan/Bimbingan Kerja Anak atau Dewasa)' };
+  }
+  if (selfId && id === Number(selfId)) return { error: 'Kasubsi atasan tidak boleh akun itu sendiri' };
+  const atasan = atasanKasubsiDariId(id);
+  if (!atasan) return { error: 'Kasubsi atasan harus akun Kasubsi aktif berseksi Anak (BKA) atau Dewasa (BKD)' };
+  return { id, atasan };
+}
 // v1.64 — foto profil sendiri disajikan hanya lewat /api/profil/foto
 // (akun login); foto_url membawa penanda versi supaya badge topbar/
 // sidebar langsung berganti sesudah unggah/ganti/hapus.
@@ -7824,7 +7880,7 @@ function pub(u) {
   // v1.71 — PK: jabatan + jabatan_fungsional_label satu label
   // jenjang lengkap yang sama (turunan helper efektif).
   const jenjang = u.peran === 'PK' ? jenjangEfektifPK(u) : (u.jabatan_fungsional || null);
-  return { id: u.id, username: u.username, nip: u.nip || null, nama: u.nama, peran: u.peran, peran_label: labelPeranSeksi(u.peran, u.seksi), seksi: u.peran === 'PK' ? null : u.seksi, jabatan_fungsional: jenjang, jabatan_fungsional_label: jenjang ? JABATAN_LABEL[jenjang] : null, pangkat_golongan: u.pangkat_golongan || null, jabatan: u.peran === 'PK' ? JABATAN_LABEL[jenjang] : (u.jabatan || null), bagian: u.bagian || null, jenis_kelamin: u.jenis_kelamin || null, no_telp: u.no_telp || null, email: u.email || null, email_google: u.email_google || null, alamat: u.alamat || null, foto_url: fotoProfilUrlV164(u), ada_spesimen_ttd: !!(u.spesimen_ttd_path), spesimen_ttd_url: spesimenTtdUrlV208(u), must_change_password: !!u.must_change_password, peran_tambahan: peranTambahanUser(u.id), mode_simulasi: MODE_SIMULASI ? 1 : 0 };
+  return { id: u.id, username: u.username, nip: u.nip || null, nama: u.nama, peran: u.peran, peran_label: labelPeranUser(u), atasan_kasubsi_id: u.atasan_kasubsi_id || null, atasan: infoAtasanKasubsi(u), atasan_label: (infoAtasanKasubsi(u) || {}).label || null, seksi: u.peran === 'PK' ? null : u.seksi, jabatan_fungsional: jenjang, jabatan_fungsional_label: jenjang ? JABATAN_LABEL[jenjang] : null, pangkat_golongan: u.pangkat_golongan || null, jabatan: u.peran === 'PK' ? JABATAN_LABEL[jenjang] : (u.jabatan || null), bagian: u.bagian || null, jenis_kelamin: u.jenis_kelamin || null, no_telp: u.no_telp || null, email: u.email || null, email_google: u.email_google || null, alamat: u.alamat || null, foto_url: fotoProfilUrlV164(u), ada_spesimen_ttd: !!(u.spesimen_ttd_path), spesimen_ttd_url: spesimenTtdUrlV208(u), must_change_password: !!u.must_change_password, peran_tambahan: peranTambahanUser(u.id), mode_simulasi: MODE_SIMULASI ? 1 : 0 };
 }
 function logAkt(klienId, userId, aksi, detail) {
   db.prepare('INSERT INTO aktivitas (klien_id,user_id,aksi,detail) VALUES (?,?,?,?)').run(sid(klienId), sid(userId), aksi, detail || '');
@@ -7895,11 +7951,23 @@ function kategoriScopeUser(user) {
   // tanpa peran tambahan Kasubsi, scope kliennya kosong — tidak
   // pernah seluruh Bapas hanya karena bukan PK. Operator
   // Persuratan saja tidak membuka data klien.
-  if (user.peran === 'PEGAWAI'
-    && !['OPERATOR_REGISTRASI', 'OPERATOR_TPP', 'OPERATOR_BIMKEMAS', 'OPERATOR_BIMKER']
-      .some(k => punyaFungsi(user.id, k))
-    && !peranTambahanUser(user.id).some(t => t.peran.startsWith('KASUBSI'))) {
-    kat.push('__TANPA_FUNGSI__');
+  // v4.59 — Fungsional Umum di bawah Kasubsi: bila hak kerjanya
+  // ada, scope kategori mengikuti seksi Kasubsi atasannya
+  // (Anak/Dewasa), bukan seluruh Bapas. Atasan saja tanpa
+  // fungsi/peran tambahan tidak membuka data klien.
+  if (user.peran === 'PEGAWAI') {
+    const adaFungsiKlien = ['OPERATOR_REGISTRASI', 'OPERATOR_TPP', 'OPERATOR_BIMKEMAS', 'OPERATOR_BIMKER']
+      .some(k => punyaFungsi(user.id, k));
+    const adaTambahanKasubsi = peranTambahanUser(user.id).some(t => t.peran.startsWith('KASUBSI'));
+    if (!adaFungsiKlien && !adaTambahanKasubsi) {
+      kat.push('__TANPA_FUNGSI__');
+    } else {
+      const atasan = atasanKasubsiUser(user);
+      if (atasan) {
+        const k = dariSeksi(atasan.seksi);
+        if (!kat.includes(k)) kat.push(k);
+      }
+    }
   }
   for (const t of peranTambahanUser(user.id)) {
     if (t.peran.startsWith('KASUBSI')) {
@@ -14969,16 +15037,16 @@ app.get('/api/users', requireAuth, requireMatrix('users', 'lihat', 'KEPALA', 'AD
   // v1.71 — PK: jabatan tampil label jenjang lengkap (kolom jabatan
   // daftar user + pencarian kena "Ahli Muda" dsb.), jabatan_fungsional
   // jenjang efektifnya.
-  res.json(db.prepare('SELECT id,username,nip,nama,peran,seksi,jabatan_fungsional,pangkat_golongan,jabatan,bagian,no_telp,email,email_google,alamat,aktif,must_change_password,created_at FROM users ORDER BY id').all().map(u => {
+  res.json(db.prepare('SELECT id,username,nip,nama,peran,seksi,atasan_kasubsi_id,jabatan_fungsional,pangkat_golongan,jabatan,bagian,no_telp,email,email_google,alamat,aktif,must_change_password,created_at FROM users ORDER BY id').all().map(u => {
     const jenjang = u.peran === 'PK' ? jenjangEfektifPK(u) : (u.jabatan_fungsional || null);
     return { ...u, jabatan_fungsional: jenjang, jabatan_fungsional_label: jenjang ? JABATAN_LABEL[jenjang] : null,
       jabatan: u.peran === 'PK' ? JABATAN_LABEL[jenjang] : u.jabatan,
-      peran_label: labelPeranSeksi(u.peran, u.seksi), fungsi: fungsiYangDipegang(u.id), peran_tambahan: peranTambahanUser(u.id),
+      peran_label: labelPeranUser(u), atasan: infoAtasanKasubsi(u), atasan_label: (infoAtasanKasubsi(u) || {}).label || null, fungsi: fungsiYangDipegang(u.id), peran_tambahan: peranTambahanUser(u.id),
       dua_fa_aktif: duaFaAktifV279(u.id) }; // v2.79 status saja, rahasia tidak pernah keluar
   }));
 });
 app.post('/api/users', requireAuth, requireAdminTuSaja('buat'), async (req, res) => { // v1.47 Kepala hanya melihat
-  const { username, password, nama, peran, seksi, jabatan_fungsional, nip, pangkat_golongan, jabatan, bagian, no_telp, email_google, jenis_kelamin } = req.body || {};
+  const { username, password, nama, peran, seksi, atasan_kasubsi_id, jabatan_fungsional, nip, pangkat_golongan, jabatan, bagian, no_telp, email_google, jenis_kelamin } = req.body || {};
   if (!username || !password || !nama || !peran) return res.status(400).json({ error: 'Username, password, nama, dan peran wajib diisi' });
   // v1.13 — NIP wajib untuk user baru (login pakai NIP); harus unik.
   const nipBaru = nip !== undefined && nip !== null ? String(nip).trim() : '';
@@ -14994,6 +15062,10 @@ app.post('/api/users', requireAuth, requireAdminTuSaja('buat'), async (req, res)
     && !['BKA', 'BKD'].includes(seksi)) {
     return res.status(400).json({ error: 'Seksi ' + labelPeranSeksi(peran, null) + ' wajib dipilih: Anak (BKA) atau Dewasa (BKD)' });
   }
+  // v4.59 — Fungsional Umum di bawah Kasubsi atasan pilihan
+  // Admin TU; seksi akunnya mengikuti seksi atasan.
+  const atasanBaru = validasiAtasanKasubsi(peran, atasan_kasubsi_id, null);
+  if (atasanBaru.error) return res.status(400).json({ error: atasanBaru.error });
   // v1.71 — peran PK selalu tersimpan jenjang efektif + jabatan
   // label lengkapnya (jenjang terpilih > teks jabatan lama >
   // pangkat/golongan > bawaan Ahli Pertama), walau form mengirim
@@ -15028,18 +15100,33 @@ app.post('/api/users', requireAuth, requireAdminTuSaja('buat'), async (req, res)
   try { hashAwal = await passwordV368.hashPasswordV368(password); }
   catch (e) { return res.status(503).json({ error: e.message }); }
   try {
-    const info = db.prepare('INSERT INTO users (username,nip,password_hash,nama,peran,seksi,jabatan_fungsional,pangkat_golongan,jabatan,bagian,no_telp,email_google,jenis_kelamin,must_change_password) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1)').run(username.trim(), nipBaru, hashAwal, nama.trim(), peran, ['KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'].includes(peran) ? seksi : 'UMUM', jab, pgBaru, jbBaru, bgBaru, noTelpBaru, emailGoogleBaru, jkBaru);
+    const info = db.prepare('INSERT INTO users (username,nip,password_hash,nama,peran,seksi,atasan_kasubsi_id,jabatan_fungsional,pangkat_golongan,jabatan,bagian,no_telp,email_google,jenis_kelamin,must_change_password) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)').run(username.trim(), nipBaru, hashAwal, nama.trim(), peran, ['KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'].includes(peran) ? seksi : (atasanBaru.atasan ? atasanBaru.atasan.seksi : 'UMUM'), atasanBaru.id, jab, pgBaru, jbBaru, bgBaru, noTelpBaru, emailGoogleBaru, jkBaru);
     res.json({ ok: true, id: info.lastInsertRowid });
   } catch (e) { res.status(400).json({ error: 'Username sudah dipakai' }); }
 });
 app.put('/api/users/:id', requireAuth, requireAdminTuSaja('ubah'), (req, res) => { // v1.47
   const target = db.prepare('SELECT * FROM users WHERE id=?').get(req.params.id);
   if (!target) return res.status(404).json({ error: 'User tidak ditemukan' });
-  const { nama, peran, seksi, aktif, jabatan_fungsional, nip, pangkat_golongan, jabatan, bagian, no_telp, email_google, jenis_kelamin } = req.body || {};
+  const { nama, peran, seksi, atasan_kasubsi_id, aktif, jabatan_fungsional, nip, pangkat_golongan, jabatan, bagian, no_telp, email_google, jenis_kelamin } = req.body || {};
   const namaBaru = nama !== undefined ? String(nama).trim() : target.nama;
   const peranBaru = peran !== undefined ? peran : target.peran;
   const pejabatSeksi = ['KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'].includes(peranBaru);
-  const seksiBaru = pejabatSeksi ? (seksi !== undefined ? seksi : target.seksi) : 'UMUM'; // v2.33 PK tanpa seksi; v2.36 Kepala/Admin UMUM
+  // v4.59 — Fungsional Umum di bawah Kasubsi atasan: pilihan
+  // atasan wajib bila peran dikirim/diubah ke Fungsional Umum
+  // atau atasan dikirim; ubah parsial lain (mis. aktif/nonaktif
+  // akun lama belum beratasan) tidak diblokir. Seksi akun
+  // mengikuti seksi atasan.
+  let atasanUbah = { id: null, atasan: null };
+  if (peranBaru === 'PEGAWAI') {
+    const atasanDikirim = atasan_kasubsi_id !== undefined ? atasan_kasubsi_id : target.atasan_kasubsi_id;
+    atasanUbah = validasiAtasanKasubsi(peranBaru, atasanDikirim, target.id);
+    if (atasanUbah.error && (peran !== undefined || atasan_kasubsi_id !== undefined)) {
+      return res.status(400).json({ error: atasanUbah.error });
+    }
+    if (atasanUbah.error) atasanUbah = { id: target.atasan_kasubsi_id || null, atasan: null };
+  }
+  const seksiBaru = pejabatSeksi ? (seksi !== undefined ? seksi : target.seksi)
+    : (atasanUbah.atasan ? atasanUbah.atasan.seksi : 'UMUM'); // v2.33 PK tanpa seksi; v2.36 Kepala/Admin UMUM; v4.59 Fungsional Umum mengikuti atasan
   const aktifBaru = aktif !== undefined ? (aktif ? 1 : 0) : target.aktif;
   // v1.13 — NIP bisa diisi/diubah Admin (kosong = belum diisi; user lama
   // tanpa NIP tetap login pakai Username sampai NIP-nya diisi). Harus unik.
@@ -15109,11 +15196,24 @@ app.put('/api/users/:id', requireAuth, requireAdminTuSaja('ubah'), (req, res) =>
   if (saya && !aktifBaru) return res.status(400).json({ error: 'Anda tidak bisa menonaktifkan akun Anda sendiri' });
   if (targetAdalahSatuSatunyaAdmin && !aktifBaru) return res.status(400).json({ error: 'Ditolak: ini satu-satunya Admin TU aktif — buat Admin TU lain dulu sebelum menonaktifkan' });
   if (targetAdalahSatuSatunyaAdmin && peranBaru !== 'ADMIN_TU') return res.status(400).json({ error: 'Ditolak: ini satu-satunya Admin TU aktif — buat Admin TU lain dulu sebelum mengubah perannya' });
+  // v4.59 — Kasubsi yang masih punya Fungsional Umum di bawahnya
+  // tidak bisa dinonaktifkan/diubah perannya sebelum bawahannya
+  // dipindah ke Kasubsi atasan lain oleh Admin TU.
+  if (String(target.peran || '').startsWith('KASUBSI')
+    && (!aktifBaru || !String(peranBaru || '').startsWith('KASUBSI'))) {
+    const bawahan = db.prepare("SELECT COUNT(*) c FROM users WHERE peran='PEGAWAI' AND atasan_kasubsi_id=?").get(target.id).c;
+    if (bawahan > 0) return res.status(400).json({ error: 'Kasubsi ini masih atasan langsung ' + bawahan + ' Fungsional Umum — pindahkan dulu atasan mereka ke Kasubsi lain di Manajemen User' });
+  }
   const jkUbah = jenis_kelamin !== undefined
     ? (['L', 'P'].includes(String(jenis_kelamin || '').toUpperCase())
       ? String(jenis_kelamin).toUpperCase() : null)
     : (target.jenis_kelamin || null);
-  db.prepare('UPDATE users SET nama=?, peran=?, seksi=?, aktif=?, jabatan_fungsional=?, nip=?, pangkat_golongan=?, jabatan=?, bagian=?, no_telp=?, email_google=?, jenis_kelamin=? WHERE id=?').run(namaBaru, peranBaru, seksiBaru, aktifBaru, jabBaru, nipBaru, pgBaru, jbBaru, bgBaru, noTelpBaru, emailGoogleBaru, jkUbah, req.params.id);
+  db.prepare('UPDATE users SET nama=?, peran=?, seksi=?, atasan_kasubsi_id=?, aktif=?, jabatan_fungsional=?, nip=?, pangkat_golongan=?, jabatan=?, bagian=?, no_telp=?, email_google=?, jenis_kelamin=? WHERE id=?').run(namaBaru, peranBaru, seksiBaru, atasanUbah.id, aktifBaru, jabBaru, nipBaru, pgBaru, jbBaru, bgBaru, noTelpBaru, emailGoogleBaru, jkUbah, req.params.id);
+  // v4.59 — seksi Fungsional Umum mengikuti Kasubsi atasannya
+  // bila atasan pindah seksi/subseksi.
+  if (String(peranBaru || '').startsWith('KASUBSI') && ['BKA', 'BKD'].includes(seksiBaru)) {
+    db.prepare("UPDATE users SET seksi=? WHERE peran='PEGAWAI' AND atasan_kasubsi_id=?").run(seksiBaru, target.id);
+  }
   res.json({ ok: true });
 });
 app.post('/api/users/:id/reset-password', requireAuth, requireAdminTuSaja('ubah'), async (req, res) => { // v1.47
@@ -37749,6 +37849,22 @@ function migrateV457() {
   seedHakAkses();
 }
 try { migrateV457(); } catch (e) { console.log('Migrasi v4.57 dilewati:', e.message); }
+// v4.59 — Fungsional Umum di bawah Kasubsi (Fayhsa 29 Des 2026
+// 22:46 WIB): kolom atasan langsung Kasubsi, nullable idempoten;
+// akun lama NULL = atasan belum diatur Admin TU (fail-closed).
+// Seksi akun beratasan diselaraskan ke seksi atasannya.
+function migrateV459() {
+  const cols = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
+  if (cols.length && !cols.includes('atasan_kasubsi_id')) {
+    db.exec('ALTER TABLE users ADD COLUMN atasan_kasubsi_id INTEGER REFERENCES users(id)');
+  }
+  db.exec('CREATE INDEX IF NOT EXISTS idx_users_atasan_kasubsi ON users(atasan_kasubsi_id)');
+  db.exec(`UPDATE users SET seksi = (SELECT a.seksi FROM users a WHERE a.id = users.atasan_kasubsi_id)
+    WHERE peran='PEGAWAI' AND atasan_kasubsi_id IS NOT NULL
+      AND EXISTS (SELECT 1 FROM users a WHERE a.id = users.atasan_kasubsi_id
+        AND a.peran LIKE 'KASUBSI%' AND a.seksi IN ('BKA','BKD'))`);
+}
+try { migrateV459(); } catch (e) { console.log('Migrasi v4.59 dilewati:', e.message); }
 function asesmenTerbaruLayananV427(kedudukanId) {
   try {
     return db.prepare(`SELECT a.*, u.nama AS petugas_nama FROM asesmen_klien a
