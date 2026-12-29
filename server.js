@@ -48,6 +48,7 @@ const gatewayWa = require('./lib/gateway-wa');
 const emailResend = require('./lib/email-resend');
 // v2.69 — asesmen PK RRI/Kriminogenik/ISPN (definisi + hitung server).
 const asesmenV269 = require('./lib/asesmen-v269');
+const asesmenSatuLayananV427 = require('./lib/asesmen-satu-layanan-v427');
 // v2.72 — PDF sungguhan dokumen asesmen, dibuat lokal (PDFKit).
 const pdfAsesmenV272 = require('./lib/pdf-asesmen-v272');
 // v2.98 — PDF sungguhan Cetak Profil Klien Profil 360, pola v2.72:
@@ -36881,6 +36882,76 @@ function migrateV269() {
   db.exec('CREATE INDEX IF NOT EXISTS idx_asesmen_kedudukan ON asesmen_klien(kedudukan_id, id)');
 }
 migrateV269();
+// v4.27 — asesmen per layanan satu saja (Fayhsa 29 Des 2026
+// 11:47 WIB): satu episode layanan satu asesmen; simpan ulang
+// memperbarui baris sama, snapshot sebelum ubah masuk riwayat
+// perubahan. Data dobel lama tidak dihapus tanpa persetujuan:
+// tampil satu terbaru, baris lama tetap tersimpan. Indeks unik
+// dicoba sebagai pagar; gagal karena dobel lama = dilewati
+// tercatat log, upsert server tetap menjaga tidak ada dobel baru.
+function migrateV427() {
+  db.exec(`CREATE TABLE IF NOT EXISTS asesmen_riwayat_perubahan (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    asesmen_id INTEGER NOT NULL,
+    klien_id INTEGER NOT NULL,
+    kedudukan_id INTEGER NOT NULL,
+    petugas_id INTEGER,
+    aksi TEXT NOT NULL,
+    snapshot_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+  )`);
+  db.exec('CREATE INDEX IF NOT EXISTS idx_asesmen_riwayat ON asesmen_riwayat_perubahan(asesmen_id, id)');
+  // Penyimpanan tiap instrumen dipisah: simpan/final/TTD
+  // RRI, Kriminogenik, ISPN sendiri-sendiri, satu tiap
+  // instrumen per layanan (baris asesmen layanan yang sama).
+  db.exec(`CREATE TABLE IF NOT EXISTS asesmen_instrumen_status (
+    asesmen_id INTEGER NOT NULL,
+    instrumen TEXT NOT NULL,
+    final_pada TEXT,
+    final_oleh_id INTEGER,
+    ttd_klien_png TEXT,
+    ttd_klien_pada TEXT,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    PRIMARY KEY (asesmen_id, instrumen)
+  )`);
+  const cols427 = db.prepare('PRAGMA table_info(asesmen_klien)').all().map(c => c.name);
+  if (cols427.length && !cols427.includes('final_pada')) {
+    db.exec('ALTER TABLE asesmen_klien ADD COLUMN final_pada TEXT');
+  }
+  if (cols427.length && !cols427.includes('final_oleh_id')) {
+    db.exec('ALTER TABLE asesmen_klien ADD COLUMN final_oleh_id INTEGER');
+  }
+  try {
+    db.exec('CREATE UNIQUE INDEX IF NOT EXISTS uq_asesmen_satu_layanan_v427 ON asesmen_klien(kedudukan_id)');
+  } catch (e) {
+    console.log('Indeks unik asesmen satu layanan v4.27 dilewati (data dobel lama):', e.message);
+  }
+}
+try { migrateV427(); } catch (e) { console.log('Migrasi v4.27 dilewati:', e.message); }
+function asesmenTerbaruLayananV427(kedudukanId) {
+  try {
+    return db.prepare(`SELECT a.*, u.nama AS petugas_nama FROM asesmen_klien a
+      LEFT JOIN users u ON u.id = CAST(a.petugas_id AS INTEGER)
+      WHERE a.kedudukan_id=? ORDER BY a.id DESC LIMIT 1`).get(kedudukanId) || null;
+  } catch (e) { return null; }
+}
+function asesmenCatatRiwayatV427(row, petugasId, aksi) {
+  if (!row) return;
+  try {
+    const snapshot = {
+      tgl_pelaksanaan: row.tgl_pelaksanaan, tujuan: row.tujuan, lokasi: row.lokasi,
+      jawaban: row.jawaban_json, demografi: row.demografi_json, hasil: row.hasil_json,
+      risiko_badge: row.risiko_badge, risiko_detail: row.risiko_detail,
+      petugas_id: row.petugas_id, ada_ttd_klien: !!row.ttd_klien_png,
+      ttd_klien_pada: row.ttd_klien_pada, updated_at: row.updated_at,
+    };
+    db.prepare(`INSERT INTO asesmen_riwayat_perubahan
+      (asesmen_id,klien_id,kedudukan_id,petugas_id,aksi,snapshot_json)
+      VALUES (?,?,?,?,?,?)`)
+      .run(row.id, row.klien_id, row.kedudukan_id, petugasId ? sid(petugasId) : null,
+        aksi, JSON.stringify(snapshot));
+  } catch (e) { /* riwayat gagal tidak menggagalkan simpan */ }
+}
 // v2.70 — kolom koordinat foto pelaksanaan di dokumen (idempoten;
 // dokumen lama NULL = koordinat tidak tercatat, tetap terbaca).
 function migrateV270() {
@@ -36956,6 +37027,47 @@ function migrateV394() {
   tambah('pendampingan');
 }
 try { migrateV394(); } catch (e) { console.log('Migrasi v3.94 dilewati:', e.message); }
+const ASESMEN_INSTRUMEN_V427 = ['RRI', 'KRIMINOGENIK', 'ISPN'];
+function asesmenInstrumenNormalV427(v) {
+  const x = String(v || '').trim().toUpperCase();
+  return ASESMEN_INSTRUMEN_V427.includes(x) ? x : null;
+}
+function asesmenStatusInstrumenV427(row) {
+  const hasil = {};
+  let tersimpan = [];
+  try {
+    tersimpan = row ? db.prepare(
+      'SELECT * FROM asesmen_instrumen_status WHERE asesmen_id=?').all(row.id) : [];
+  } catch (e) { tersimpan = []; }
+  // TTD klien sekali saja per layanan, dipakai tiga instrumen:
+  // TTD lama/per instrumen mana pun = sudah TTD untuk semua.
+  const ttdSekali = tersimpan.find(x => x.ttd_klien_png) || null;
+  const adaTtdSekali = !!(row && row.ttd_klien_png) || !!ttdSekali;
+  const ttdPadaSekali = (row && row.ttd_klien_pada)
+    || (ttdSekali && ttdSekali.ttd_klien_pada) || null;
+  for (const ins of ASESMEN_INSTRUMEN_V427) {
+    const t = tersimpan.find(x => x.instrumen === ins) || null;
+    hasil[ins.toLowerCase()] = {
+      final: !!(t && t.final_pada) || !!(row && row.final_pada),
+      final_pada: (t && t.final_pada) || (row && row.final_pada) || null,
+      ada_ttd_klien: adaTtdSekali,
+      ttd_klien_pada: ttdPadaSekali,
+    };
+  }
+  return hasil;
+}
+function asesmenSetStatusInstrumenV427(asesmenId, instrumen, kolom, nilai, petugasId) {
+  db.prepare(`INSERT INTO asesmen_instrumen_status
+      (asesmen_id,instrumen,${kolom},updated_at)
+      VALUES (?,?,?,datetime('now','localtime'))
+    ON CONFLICT(asesmen_id,instrumen) DO UPDATE SET
+      ${kolom}=excluded.${kolom}, updated_at=datetime('now','localtime')`)
+    .run(asesmenId, instrumen, nilai);
+  if (kolom === 'final_pada' && petugasId) {
+    db.prepare(`UPDATE asesmen_instrumen_status SET final_oleh_id=?
+      WHERE asesmen_id=? AND instrumen=?`).run(sid(petugasId), asesmenId, instrumen);
+  }
+}
 // v2.71 — label layanan asesmen mengikuti tahap episode yang
 // sedang berjalan, BUKAN status tersimpan kedudukan (koreksi
 // Fayhsa 22 Des 2026: klien masih Litmas CB tampil "CB Aktif").
@@ -37029,6 +37141,12 @@ function asesmenViewV269(r, layananLabel) {
     hasil: parse(r.hasil_json), risiko_badge: r.risiko_badge,
     risiko_detail: r.risiko_detail,
     ada_ttd_klien: !!r.ttd_klien_png, ttd_klien_pada: r.ttd_klien_pada,
+    jumlah_baris_layanan: r.jumlah_baris_layanan || 1,
+    jumlah_dobel_lama: r.jumlah_dobel_lama || 0,
+    jumlah_riwayat_perubahan: r.jumlah_riwayat_perubahan || 0,
+    final: !!r.final_pada, final_pada: r.final_pada || null,
+    final_oleh_id: r.final_oleh_id || null,
+    instrumen_status: asesmenStatusInstrumenV427(r),
     created_at: r.created_at, updated_at: r.updated_at,
   };
 }
@@ -37121,9 +37239,15 @@ app.get('/api/klien/:id/asesmen', requireAuth, (req, res) => {
   const layananOptions = asesmenLayananOptionsV269(k);
   let daftar = [];
   try {
-    daftar = db.prepare(`SELECT a.*, u.nama AS petugas_nama FROM asesmen_klien a
+    const semuaBaris427 = db.prepare(`SELECT a.*, u.nama AS petugas_nama,
+        (SELECT COUNT(*) FROM asesmen_riwayat_perubahan rp WHERE rp.asesmen_id=a.id)
+          AS jumlah_riwayat_perubahan
+      FROM asesmen_klien a
       LEFT JOIN users u ON u.id = CAST(a.petugas_id AS INTEGER)
-      WHERE a.klien_id IN (?, ?||'.0') ORDER BY a.id DESC`).all(sid(k.id), sid(k.id))
+      WHERE a.klien_id IN (?, ?||'.0') ORDER BY a.id DESC`).all(sid(k.id), sid(k.id));
+    // v4.27 satu layanan satu asesmen tampil terbaru; dobel lama
+    // tetap tersimpan (jumlah_dobel_lama), tidak dihapus.
+    daftar = asesmenSatuLayananV427.terbaruPerLayananV427(semuaBaris427)
       .map(r => asesmenViewV269(r,
         (layananOptions.find(l => String(l.id) === String(r.kedudukan_id)) || {}).label));
   } catch (e) { daftar = []; }
@@ -37182,6 +37306,23 @@ function asesmenSimpanV269(req, res, existing) {
   if (!ked) {
     return res.status(400).json({ error: 'Pilih layanan klien yang terdaftar dulu — asesmen menempel pada layanan itu' });
   }
+  // v4.27 satu layanan satu asesmen: simpan ulang (POST tanpa
+  // id / PUT baris lama) memperbarui baris terbaru layanan yang
+  // sama, server tidak membuat dobel baru. Final terkunci.
+  const kanonik427 = asesmenTerbaruLayananV427(ked.id);
+  const target427 = kanonik427 || existing || null;
+  const instrumen427 = asesmenInstrumenNormalV427(b.instrumen);
+  if (target427) {
+    const statusIns427 = asesmenStatusInstrumenV427(target427);
+    const terkunci427 = instrumen427
+      ? statusIns427[instrumen427.toLowerCase()].final
+      : ASESMEN_INSTRUMEN_V427.every(i => statusIns427[i.toLowerCase()].final);
+    if (terkunci427) {
+      return res.status(409).json({ error: 'Asesmen ' + (instrumen427 || 'layanan ini')
+        + ' sudah difinalisasi dan terkunci — tidak bisa diubah lagi. Dokumennya tetap bisa dilihat dan diunduh.' });
+    }
+  }
+  const diperbarui427 = !!target427;
   // v2.73 tanda tangan klien yang diambil sebelum simpan:
   // divalidasi SEBELUM menulis; tidak valid = tidak ada yang
   // tersimpan sama sekali (bukan asesmen tanpa tanda tangan).
@@ -37192,26 +37333,46 @@ function asesmenSimpanV269(req, res, existing) {
     return res.status(400).json({ error: 'Tanda tangan klien belum terbaca — silakan tanda tangan lagi, asesmen belum disimpan' });
   }
   const ttdHapus = b.ttd_klien_hapus === true && !ttdBaru;
-  const jawaban = (b.jawaban && typeof b.jawaban === 'object') ? b.jawaban : {};
-  const demografi = (b.demografi && typeof b.demografi === 'object') ? b.demografi : {};
+  let jawaban = (b.jawaban && typeof b.jawaban === 'object') ? b.jawaban : {};
+  let demografi = (b.demografi && typeof b.demografi === 'object') ? b.demografi : {};
+  if (instrumen427 && target427) {
+    // Simpan per instrumen: instrumen lain tidak ikut tertimpa.
+    const kunci427 = { RRI: ['rriA', 'rriB', 'rriC', 'rriD'],
+      KRIMINOGENIK: ['krim', 'krimB1', 'krimB2'],
+      ISPN: ['ispn', 'ispnTp', 'lamaPidanaBulan', 'sisaPidanaBulan'] }[instrumen427];
+    let lamaJ = {}, lamaD = {};
+    try { lamaJ = JSON.parse(target427.jawaban_json || '{}'); } catch (e) {}
+    try { lamaD = JSON.parse(target427.demografi_json || '{}'); } catch (e) {}
+    const gabungJ = { ...lamaJ };
+    for (const kk of kunci427) if (jawaban[kk] !== undefined) gabungJ[kk] = jawaban[kk];
+    jawaban = gabungJ;
+    if (instrumen427 !== 'ISPN') demografi = lamaD;
+  }
   const hasil = asesmenV269.hitungAsesmen(jawaban);
   const teks = (v, maks) => (v === null || v === undefined ? null : String(v).trim().slice(0, maks) || null);
   const oto425 = asesmenOtomatisV425(k, ked, b.tugas_id, b.litmas_id);
   const tgl = teks(b.tgl_pelaksanaan, 10) || oto425.tgl_pelaksanaan;
   const tujuan425 = teks(b.tujuan, 200) || oto425.tujuan;
   const lokasi425 = teks(b.lokasi, 200) || oto425.lokasi;
-  let id = existing ? existing.id : null;
+  let id = target427 ? target427.id : null;
   // v2.73 satu transaksi: asesmen + tanda tangan klien +
   // segarkan risiko tersimpan bersamaan atau tidak sama sekali.
   jalankanTransaksi(() => {
-    if (existing) {
+    if (target427) {
+      asesmenCatatRiwayatV427(target427, req.user.id,
+        existing ? 'diperbarui' : 'simpan-ulang-satu-layanan');
       db.prepare(`UPDATE asesmen_klien SET tgl_pelaksanaan=?, tujuan=?, lokasi=?,
           jawaban_json=?, demografi_json=?, hasil_json=?, risiko_badge=?, risiko_detail=?,
           petugas_id=?, updated_at=datetime('now','localtime') WHERE id=?`)
         .run(tgl, tujuan425, lokasi425,
           JSON.stringify(jawaban), JSON.stringify(demografi), JSON.stringify(hasil),
           hasil.risikoBadge, hasil.risikoDetail, sid(req.user.id), id);
-      if (ttdBaru) {
+      db.prepare(`UPDATE asesmen_klien SET
+          litmas_id=COALESCE(litmas_id, ?), tugas_id=COALESCE(tugas_id, ?)
+        WHERE id=?`).run(b.litmas_id ? Number(b.litmas_id) : null,
+          b.tugas_id ? Number(b.tugas_id) : null, id);
+      if (ttdBaru && !asesmenStatusInstrumenV427(target427).rri.ada_ttd_klien) {
+        // TTD sekali per layanan, dipakai RRI/Kriminogenik/ISPN.
         db.prepare("UPDATE asesmen_klien SET ttd_klien_png=?, ttd_klien_pada=datetime('now','localtime') WHERE id=?")
           .run(ttdBaru, id);
       } else if (ttdHapus) {
@@ -37233,11 +37394,12 @@ function asesmenSimpanV269(req, res, existing) {
     }
     asesmenSegarkanRisikoKlienV269(k.id);
   });
-  logAkt(k.id, req.user.id, existing ? 'Asesmen diperbarui' : 'Asesmen dicatat',
+  logAkt(k.id, req.user.id, diperbarui427 ? 'Asesmen diperbarui' : 'Asesmen dicatat',
     'Layanan ' + asesmenLabelLayananV271(k, ked)
     + (hasil.risikoDetail ? ' • ' + hasil.risikoDetail : ' • belum lengkap')
     + (ttdBaru ? ' • tanda tangan klien dicatat' : ''));
-  res.json({ ok: true, asesmen: asesmenViewV269(asesmenAmbilV269(id), asesmenLabelLayananV271(k, ked)) });
+  res.json({ ok: true, diperbarui_satu_layanan: diperbarui427,
+    asesmen: asesmenViewV269(asesmenAmbilV269(id), asesmenLabelLayananV271(k, ked)) });
 }
 app.post('/api/klien/:id/asesmen', requireAuth, (req, res) => asesmenSimpanV269(req, res, null));
 app.put('/api/asesmen/:id', requireAuth, (req, res) => {
@@ -37258,6 +37420,47 @@ app.get('/api/asesmen/:id', requireAuth, (req, res) => {
 // Tanda tangan klien dari modal layar penuh (tanpa skor): PNG
 // canvas jari, diperiksa magic + ukuran, tersimpan menempel
 // asesmen; isi gambar tidak pernah masuk audit/log.
+// v4.27 finalisasi asesmen: sesudah final terkunci view saja,
+// dokumen tetap; server menolak ubah/TTD ulang (409).
+app.post('/api/asesmen/:id/finalisasi', requireAuth, (req, res) => {
+  const r = asesmenAmbilV269(req.params.id);
+  if (!r) return res.status(404).json({ error: 'Asesmen tidak ditemukan' });
+  const k = db.prepare('SELECT * FROM klien WHERE id=?').get(r.klien_id);
+  if (!k || !asesmenBolehTulisV269(req.user, k)) {
+    return res.status(403).json({ error: 'Finalisasi asesmen hanya PK yang ditugaskan pada klien ini' });
+  }
+  const kanonik = asesmenTerbaruLayananV427(r.kedudukan_id) || r;
+  const instrumenFin = asesmenInstrumenNormalV427(req.body && req.body.instrumen);
+  const statusFin = asesmenStatusInstrumenV427(kanonik);
+  const sudahFinalFin = instrumenFin
+    ? statusFin[instrumenFin.toLowerCase()].final : !!kanonik.final_pada;
+  if (!sudahFinalFin) {
+    jalankanTransaksi(() => {
+      asesmenCatatRiwayatV427(kanonik, req.user.id,
+        'finalisasi' + (instrumenFin ? '-' + instrumenFin.toLowerCase() : ''));
+      if (instrumenFin) {
+        asesmenSetStatusInstrumenV427(kanonik.id, instrumenFin, 'final_pada',
+          new Date().toLocaleString('sv-SE').slice(0, 19), req.user.id);
+        const sesudah = asesmenStatusInstrumenV427(asesmenAmbilV269(kanonik.id));
+        if (ASESMEN_INSTRUMEN_V427.every(i => sesudah[i.toLowerCase()].final)) {
+          db.prepare(`UPDATE asesmen_klien SET final_pada=datetime('now','localtime'),
+              final_oleh_id=?, updated_at=datetime('now','localtime') WHERE id=?`)
+            .run(sid(req.user.id), kanonik.id);
+        }
+      } else {
+        db.prepare(`UPDATE asesmen_klien SET final_pada=datetime('now','localtime'),
+            final_oleh_id=?, updated_at=datetime('now','localtime') WHERE id=?`)
+          .run(sid(req.user.id), kanonik.id);
+      }
+    });
+    logAkt(k.id, req.user.id, 'Asesmen difinalisasi',
+      'Layanan ' + asesmenLabelLayananV271(k,
+        db.prepare('SELECT * FROM kedudukan_hukum WHERE id=?').get(r.kedudukan_id)));
+  }
+  const segar = asesmenAmbilV269(kanonik.id);
+  res.json({ ok: true, asesmen: asesmenViewV269(segar,
+    asesmenLabelLayananV271(k, db.prepare('SELECT * FROM kedudukan_hukum WHERE id=?').get(r.kedudukan_id))) });
+});
 app.post('/api/asesmen/:id/ttd-klien', requireAuth, (req, res) => {
   const r = asesmenAmbilV269(req.params.id);
   if (!r) return res.status(404).json({ error: 'Asesmen tidak ditemukan' });
@@ -37265,8 +37468,22 @@ app.post('/api/asesmen/:id/ttd-klien', requireAuth, (req, res) => {
   if (!k || !asesmenBolehTulisV269(req.user, k)) {
     return res.status(403).json({ error: 'Tanda tangan klien hanya dicatat PK yang ditugaskan pada klien ini' });
   }
+  const instrumenTtd = asesmenInstrumenNormalV427(req.body && req.body.instrumen);
+  const statusTtd = asesmenStatusInstrumenV427(r);
+  const finalTtd = instrumenTtd ? statusTtd[instrumenTtd.toLowerCase()].final : !!r.final_pada;
+  const sudahTtdIns = instrumenTtd
+    ? statusTtd[instrumenTtd.toLowerCase()].ada_ttd_klien : !!r.ttd_klien_png;
+  if (finalTtd) {
+    return res.status(409).json({ error: 'Asesmen ' + (instrumenTtd || '')
+      + ' sudah difinalisasi dan terkunci — tanda tangan tidak bisa diubah lagi' });
+  }
+  if (sudahTtdIns) {
+    // v4.27 sudah TTD klien tidak usah TTD lagi.
+    return res.json({ ok: true, sudah_ttd: true, asesmen: asesmenViewV269(asesmenAmbilV269(r.id), asesmenLabelLayananV271(k, db.prepare('SELECT * FROM kedudukan_hukum WHERE id=?').get(r.kedudukan_id))) });
+  }
   const dataUrl = asesmenValidasiTtdKlienV273((req.body && req.body.data_url) || '');
   if (!dataUrl) return res.status(400).json({ error: 'Tanda tangan belum terbaca — silakan tanda tangan lagi' });
+  // TTD sekali per layanan dipakai tiga instrumen.
   db.prepare("UPDATE asesmen_klien SET ttd_klien_png=?, ttd_klien_pada=datetime('now','localtime'), updated_at=datetime('now','localtime') WHERE id=?")
     .run(dataUrl, r.id);
   logAkt(k.id, req.user.id, 'Tanda tangan klien asesmen dicatat', '');
@@ -37278,6 +37495,9 @@ app.delete('/api/asesmen/:id/ttd-klien', requireAuth, (req, res) => {
   const k = db.prepare('SELECT * FROM klien WHERE id=?').get(r.klien_id);
   if (!k || !asesmenBolehTulisV269(req.user, k)) {
     return res.status(403).json({ error: 'Tanda tangan klien hanya diubah PK yang ditugaskan pada klien ini' });
+  }
+  if (r.final_pada) {
+    return res.status(409).json({ error: 'Asesmen sudah difinalisasi dan terkunci — tanda tangan tidak bisa diubah lagi' });
   }
   db.prepare("UPDATE asesmen_klien SET ttd_klien_png=NULL, ttd_klien_pada=NULL, updated_at=datetime('now','localtime') WHERE id=?").run(r.id);
   res.json({ ok: true, asesmen: asesmenViewV269(asesmenAmbilV269(r.id), asesmenLabelLayananV271(k, db.prepare('SELECT * FROM kedudukan_hukum WHERE id=?').get(r.kedudukan_id))) });
@@ -37461,11 +37681,16 @@ function asesmenModelDokumenV272(r, k, instrumen, opsi) {
         sel(arr[i] === 1 ? 1 : arr[i] === 0 ? 0 : '')] })),
         { kelas: 'total', cells: [sel('Jumlah Ya', 3), sel(arr.filter(v => v === 1).length)] }] },
   ];
+  // TTD klien hanya di consent/Lembar Persetujuan, sekali
+  // untuk layanan itu; dokumen RRI/Kriminogenik/ISPN hanya
+  // tanda tangan petugas, tanpa kolom klien.
   const tandaTangan = (kiriLabel) => ({ t: 'ttd', kiriLabel,
     petugasId: r.petugas_id, petugasNama: petugas.nama || '',
     petugasNip: petugas.nip || null,
     spesimen: spesimenTtdPngBufferV208(r.petugas_id),
-    klienNama: k.nama || '', ttdKlien });
+    tanpaKlien: instrumen !== 'persetujuan',
+    klienNama: k.nama || '',
+    ttdKlien: instrumen === 'persetujuan' ? ttdKlien : null });
   const bagian = [];
   if (instrumen === 'rri') {
     bagian.push({ t: 'h2', teks: 'INSTRUMEN PENILAIAN RISIKO RESIDIVISME INDONESIA (RRI)' },
@@ -37750,9 +37975,9 @@ function asesmenDokumenHTMLV269(r, k, instrumen, opsi) {
       <div class="ttd-ruang">${imgSpesimenTtdV208(r.petugas_id, 'max-width:190px;max-height:72px;display:block;margin:2px auto', blok.petugasNama || 'Petugas Asesmen')}</div>
       <div class="ttd-nama">${escHtml(blok.petugasNama)}</div>
       ${blok.petugasNip ? `<div>NIP. ${escHtml(blok.petugasNip)}</div>` : ''}</div>
-    <div class="ttd"><div>Narapidana/Klien Pemasyarakatan,</div>
+    ${blok.tanpaKlien ? '' : `<div class="ttd"><div>Narapidana/Klien Pemasyarakatan,</div>
       <div class="ttd-ruang">${blok.ttdKlien ? `<img src="data:image/png;base64,${blok.ttdKlien.toString('base64')}" alt="Tanda tangan klien" style="max-width:190px;max-height:72px;display:block;margin:2px auto">` : ''}</div>
-      <div class="ttd-nama">${escHtml(blok.klienNama)}</div></div>
+      <div class="ttd-nama">${escHtml(blok.klienNama)}</div></div>`}
   </div>`;
     }
     return '';
@@ -37852,6 +38077,18 @@ app.get('/api/asesmen/:id/dokumen', requireAuth, async (req, res) => {
     return res.status(400).json({ error: 'Dokumen asesmen dibuat terpisah per instrumen. '
       + 'Pilih salah satu: RRI, Kebutuhan Kriminogenik, ISPN, atau Lembar Persetujuan.' });
   }
+  // v4.27 TTD per instrumen: dokumen instrumen memakai TTD
+  // instrumen itu (lama menyeluruh tetap berlaku).
+  try {
+    const insDok = { rri: 'RRI', kriminogenik: 'KRIMINOGENIK', ispn: 'ISPN' }[instrumen];
+    if (insDok) {
+      if (!r.ttd_klien_png) {
+        const st = db.prepare(`SELECT ttd_klien_png FROM asesmen_instrumen_status
+          WHERE asesmen_id=? AND ttd_klien_png IS NOT NULL LIMIT 1`).get(r.id);
+        if (st && st.ttd_klien_png) r.ttd_klien_png = st.ttd_klien_png;
+      }
+    }
+  } catch (e) {}
   res.set('Cache-Control', 'no-store');
   // v2.72: unduhan = PDF sungguhan; tanpa parameter unduh/format
   // tetap pratinjau HTML A4 (modal + tombol Cetak peramban).

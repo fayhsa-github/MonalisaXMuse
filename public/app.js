@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.26';
+const APP_VERSION = 'v4.27';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -11644,7 +11644,33 @@ function openAsesmenModal() {
     </form>`,
     `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('asesmenForm').requestSubmit()">Simpan Asesmen</button>`);
 }
-async function submitAsesmen() {
+// v4.27 final terkunci: semua isian form asesmen nonaktif,
+// dokumen tetap bisa dibuka/diunduh.
+function asesmenKunciFinalV427() {
+  const panel = { rri: 'tabAsRri', kriminogenik: 'tabAsKrim', ispn: 'tabAsIspn' };
+  for (const [ins, id] of Object.entries(panel)) {
+    const st = (ASESMEN_FORM.instrumenStatus || {})[ins] || {};
+    if (!st.final && !ASESMEN_FORM.final) continue;
+    const el = document.getElementById(id);
+    if (el) el.querySelectorAll('input, select, textarea')
+      .forEach(x => { x.disabled = true; });
+  }
+}
+async function finalisasiAsesmenV427(instrumen) {
+  if (!ASESMEN_FORM || !ASESMEN_FORM.id || ASESMEN_FORM.final) return;
+  const label = instrumen === 'KRIMINOGENIK' ? 'Kriminogenik' : (instrumen || 'asesmen');
+  if (!confirm('Finalisasi ' + label + '? Sesudah final terkunci, tidak bisa diubah lagi. Dokumen tetap bisa dilihat dan diunduh.')) return;
+  try {
+    const d = await api('/api/asesmen/' + ASESMEN_FORM.id + '/finalisasi',
+      { method: 'POST', body: JSON.stringify({ instrumen: instrumen || null }) });
+    ASESMEN_FORM.final = !!d.asesmen.final;
+    ASESMEN_FORM.instrumenStatus = d.asesmen.instrumen_status || {};
+    toast(label + ' difinalisasi dan terkunci.');
+    if (CUR_VIEW === 'profil' && CUR_TAB === 'asesmen') loadAsesmenSection(ASESMEN_FORM.kid);
+    asesmenSegarkanAksiInstrumenV427();
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function submitAsesmen(instrumen) {
   const kid = pickedKlien('bkAsNew');
   if (!kid) { toast('Pilih klien dulu (Cari → pilih dari daftar).', 'err'); return; }
   const body = { klien_id: Number(kid), tanggal: $('#mAsTgl').value, tingkat_kemandirian: $('#mAsTingkat').value, keterampilan: $('#mAsKet').value.trim(), minat: $('#mAsMinat').value.trim(), catatan: $('#mAsCatatan').value.trim() };
@@ -19585,7 +19611,9 @@ async function loadAsesmenSection(kid) {
         || a.kedudukan_id;
       return `<tr>
         <td data-label="Tanggal"><b>${fmtTgl(a.tgl_pelaksanaan || a.created_at)}</b></td>
-        <td data-label="Layanan">${esc(layanan)}</td>
+        <td data-label="Layanan">${esc(layanan)}${a.final
+          ? ' <span class="badge">Final ✓</span>' : ''}${(a.jumlah_dobel_lama || a.jumlah_riwayat_perubahan)
+          ? `<div class="meta">Riwayat tersimpan${a.jumlah_dobel_lama ? ' • ' + a.jumlah_dobel_lama + ' baris lama' : ''}${a.jumlah_riwayat_perubahan ? ' • ' + a.jumlah_riwayat_perubahan + ' perubahan' : ''}</div>` : ''}</td>
         <td data-label="RRI">${asesmenSelHasilV277(
           rri.total === undefined ? '—' : String(rri.total) + (rri.lengkap ? '' : ' (' + (rri.terjawab || 0) + '/10)'),
           rri.kategori)}</td>
@@ -19601,7 +19629,7 @@ async function loadAsesmenSection(kid) {
         <td data-label="TTD Klien">${a.ada_ttd_klien
           ? '<span class="badge">Sudah ✓</span>' : '<span class="badge slate">Belum</span>'}</td>
         <td data-label="Dokumen"><div class="btn-row asesmen-dokumen-btn">
-          <button class="btn-aksi-asesmen-v304" onclick="openAsesmenModal(${kid}, ${a.id})">${d.boleh_isi ? '✎ Buka / Ubah' : '👁 Lihat'}</button>
+          <button class="btn-aksi-asesmen-v304" onclick="openAsesmenModal(${kid}, ${a.id})">${d.boleh_isi && !a.final ? '✎ Buka / Ubah' : '👁 Lihat'}</button>
           ${tombolDokumenAsesmenTerpisahV274(a.id)}
         </div></td></tr>`;
     }).join('');
@@ -19609,9 +19637,14 @@ async function loadAsesmenSection(kid) {
       <thead><tr><th>Tanggal</th><th>Layanan</th><th>RRI</th><th>Kriminogenik</th>
       <th>ISPN</th><th>Petugas</th><th>TTD Klien</th><th>Dokumen</th></tr></thead>
       <tbody>${baris}</tbody></table></div>` : '';
+    // v4.27 satu layanan satu asesmen: tombol baru hanya bila
+    // masih ada layanan terdaftar yang belum punya asesmen;
+    // layanan yang sudah ada cukup Buka/Ubah (final: Lihat).
+    const layananSudah427 = new Set((d.daftar || []).map(a => String(a.kedudukan_id)));
+    const layananBelum427 = (d.layanan || []).filter(l => !layananSudah427.has(String(l.id)));
     el.innerHTML = `<div class="section-label">Asesmen RRI • Kebutuhan Kriminogenik • ISPN</div>
-      <p class="hint">Asesmen menempel pada layanan klien yang terdaftar; risiko klien terintegrasi otomatis dari asesmen lengkap terakhir (utama RRI, cadangan ISPN).</p>
-      ${d.boleh_isi ? `<div class="btn-row noprint"><button class="primary sm" onclick="openAsesmenModal(${kid}, null)">+ Asesmen Baru</button></div>` : ''}
+      <p class="hint">Satu layanan satu asesmen; simpan ulang memperbarui yang sama. Risiko klien terintegrasi otomatis dari asesmen lengkap terakhir (utama RRI, cadangan ISPN).</p>
+      ${d.boleh_isi && layananBelum427.length ? `<div class="btn-row noprint"><button class="primary sm" onclick="openAsesmenModal(${kid}, null)">${(d.daftar || []).length ? '+ Asesmen Layanan Lain' : '+ Asesmen Baru'}</button></div>` : ''}
       ${tabel || emptyState('📋', 'Belum ada asesmen', 'Asesmen RRI, Kebutuhan Kriminogenik, dan ISPN untuk layanan terdaftar akan tampil di sini.')}`;
   } catch (e) {
     el.innerHTML = `<p class="muted small">Asesmen gagal dimuat: ${esc(e.message)}</p>`;
@@ -19933,6 +19966,25 @@ async function openAsesmenManualModal(asesmenId) {
 }
 // v2.78 — tab instrumen asesmen satu sumber untuk form klien
 // terdaftar dan form Asesmen Manual (soal/skor sama persis).
+// v4.27 simpan/final/TTD tiap instrumen sendiri-sendiri.
+function asesmenAksiInstrumenV427(ins, label) {
+  if (!ASESMEN_FORM || ASESMEN_FORM.manual) return '';
+  const st = (ASESMEN_FORM.instrumenStatus || {})[ins.toLowerCase()] || {};
+  if (st.final) return `<p class="hint" role="status" id="asesmenAksi${ins}">${label} sudah difinalisasi dan terkunci — hanya bisa dilihat, dokumen tetap bisa diunduh.</p>`;
+  return `<div class="btn-row asesmen-aksi-instrumen-v427" id="asesmenAksi${ins}">
+    ${st.ada_ttd_klien ? `<span class="badge">TTD klien ✓</span>`
+      : `<button type="button" class="ghost" onclick="openTtdKlienAsesmen('${ins}')">✍ Tanda Tangan Klien (sekali untuk 3 instrumen)</button>`}
+    ${ASESMEN_FORM.id ? `<button type="button" class="ghost" onclick="finalisasiAsesmenV427('${ins}')">Finalisasi ${label}</button>` : ''}
+    <button type="button" class="primary" onclick="submitAsesmen('${ins}')">Simpan ${label}</button>
+  </div>`;
+}
+function asesmenSegarkanAksiInstrumenV427() {
+  for (const [ins, label] of [['RRI', 'RRI'], ['KRIMINOGENIK', 'Kriminogenik'], ['ISPN', 'ISPN']]) {
+    const el = document.getElementById('asesmenAksi' + ins);
+    if (el) el.outerHTML = asesmenAksiInstrumenV427(ins, label);
+  }
+  asesmenKunciFinalV427();
+}
 function asesmenTabsHTMLV278(def, demo, fieldDemo, k) {
     let posKrim = 0;
     const krimHTML = def.krimGroups.map(g => {
@@ -19964,6 +20016,7 @@ function asesmenTabsHTMLV278(def, demo, fieldDemo, k) {
           ${asesmenSoalHTML('rriC', def.rriC, ASESMEN_FORM.jawaban.rriC, false)}
           <div class="section-label">Bagian D — Khusus Narkotika/Obat-obatan Terlarang</div>
           ${asesmenSoalHTML('rriD', def.rriD, ASESMEN_FORM.jawaban.rriD, false)}
+          ${asesmenAksiInstrumenV427('RRI', 'RRI')}
         </div>
         <div class="modal-tab-panel hidden" id="tabAsKrim">
           ${krimHTML}
@@ -19971,6 +20024,7 @@ function asesmenTabsHTMLV278(def, demo, fieldDemo, k) {
           ${asesmenSoalHTML('krimB1', def.krimB1, ASESMEN_FORM.jawaban.krimB1, false)}
           <div class="section-label">Bagian B.2 — Pertimbangan Lain/Faktor Kebutuhan Tambahan</div>
           ${asesmenSoalHTML('krimB2', def.krimB2, ASESMEN_FORM.jawaban.krimB2, false)}
+          ${asesmenAksiInstrumenV427('KRIMINOGENIK', 'Kriminogenik')}
         </div>
         <div class="modal-tab-panel hidden" id="tabAsIspn">
           <div class="section-label">Data Demografi &amp; Variabel Pidana</div>
@@ -19997,6 +20051,7 @@ function asesmenTabsHTMLV278(def, demo, fieldDemo, k) {
               placeholder="Ketik untuk mencari jenis tindak pidana" onchange="asesmenTp(${i}, this.value)">`).join('')}
           <datalist id="asTpList">${def.ispnTindakPidana.map(([nama]) => `<option value="${esc(nama)}">`).join('')}</datalist>
           ${ispnHTML}
+          ${asesmenAksiInstrumenV427('ISPN', 'ISPN')}
         </div>
         </div>
 `;
@@ -20011,7 +20066,13 @@ async function openAsesmenModal(kid, asesmenId, konteks) {
     const [def, d] = await Promise.all([
       asesmenDefinisiV269(),
       api('/api/klien/' + kid + '/asesmen' + (q425.toString() ? '?' + q425 : ''))]);
-    const lama = asesmenId ? (d.daftar || []).find(a => String(a.id) === String(asesmenId)) : null;
+    // v4.27 konteks tugas layanan yang sudah punya asesmen
+    // membuka baris yang sama (Buka/Ubah), bukan form baru.
+    const lama = asesmenId
+      ? (d.daftar || []).find(a => String(a.id) === String(asesmenId))
+      : (konteks.kedudukan_id
+        ? (d.daftar || []).find(a => String(a.kedudukan_id) === String(konteks.kedudukan_id))
+        : null);
     const j0 = (lama && lama.jawaban) || {};
     const isi = (arr, n) => Array.from({ length: n }, (_, i) => (Array.isArray(arr) && arr[i] !== undefined ? arr[i] : null));
     ASESMEN_FORM = {
@@ -20045,6 +20106,9 @@ async function openAsesmenModal(kid, asesmenId, konteks) {
       // tangan tidak dikosongkan diam-diam).
       ttdPending: null, ttdJawabanBerubah: false,
       otomatis: d.otomatis || null, // v4.25 layanan/tanggal/tempat/tujuan dari tugas
+      final: !!(lama && lama.final), // v4.27 final terkunci view saja
+      instrumenStatus: (lama && lama.instrumen_status) || {},
+      ttdPendingInstrumen: null,
     };
     const k = d.klien;
     const demo = ASESMEN_FORM.demografi;
@@ -20074,7 +20138,7 @@ async function openAsesmenModal(kid, asesmenId, konteks) {
         ${perluPilihLayanan425 ? `<label>Layanan klien yang terdaftar <span class="req">*</span></label>
         <select id="asLayanan" onchange="asesmenTtdSegarkanV273()">
           <option value="">— Pilih layanan terdaftar —</option>
-          ${(d.layanan || []).map(l => `<option value="${l.id}">${esc(l.label)}</option>`).join('')}
+          ${(d.layanan || []).filter(l => !(d.daftar || []).some(a => String(a.kedudukan_id) === String(l.id))).map(l => `<option value="${l.id}">${esc(l.label)}</option>`).join('')}
         </select>
         ${(d.layanan || []).length ? '' : '<p class="hint">Klien ini belum punya layanan terdaftar — daftarkan dulu lewat Wizard Registrasi.</p>'}`
         : `<input type="hidden" id="asLayanan" value="${esc(ASESMEN_FORM.kedudukan_id || oto.kedudukan_id || '')}">`}
@@ -20086,16 +20150,17 @@ async function openAsesmenModal(kid, asesmenId, konteks) {
         </div>
         <div id="asesmenRingkasan" class="asesmen-ringkasan" role="status"></div>
         ${asesmenTabsHTMLV278(def, demo, fieldDemo, k)}
-        ${d.boleh_isi ? `<p class="hint" id="asesmenTtdHint" role="status"></p>
+        ${lama && lama.final ? '<p class="hint" role="status">Asesmen sudah difinalisasi dan terkunci — hanya bisa dilihat, dokumen tetap bisa diunduh.</p>' : ''}
+        ${d.boleh_isi && !(lama && lama.final) ? `<p class="hint" id="asesmenTtdHint" role="status"></p>
         <div class="btn-row"><button class="ghost sm" id="asTtdHapusBtn" onclick="hapusTtdKlienAsesmenV273()" style="display:none">Hapus Tanda Tangan Klien</button></div>` : ''}
         <div class="btn-row" id="asesmenDokumenRow">
           ${lama ? tombolDokumenAsesmenTerpisahV274(lama.id) : ''}
         </div>
       </div>`,
       `<button class="ghost" onclick="closeModal()">Tutup</button>
-       ${d.boleh_isi ? `<button class="ghost" id="asTtdBtn" onclick="openTtdKlienAsesmen()">✍ Tanda Tangan Klien${ASESMEN_FORM.adaTtd ? ' ✓' : ''}</button>
-       <button class="primary" onclick="submitAsesmen()">Simpan Asesmen</button>` : ''}`,
+       ${d.boleh_isi && !ASESMEN_FORM.final ? '<span class="hint">Simpan, TTD, dan finalisasi per instrumen di tabnya masing-masing.</span>' : ''}`,
       { lebarAsesmen: true }); // v3.02 konsisten dengan Asesmen Manual
+    asesmenKunciFinalV427();
     asesmenSegarkanRingkasan();
     asesmenTtdSegarkanV273();
   } catch (e) { toast(e.message, 'err'); }
@@ -20151,7 +20216,7 @@ async function hapusTtdKlienAsesmenV273() {
   }
   if (!ASESMEN_FORM.id || !ASESMEN_FORM.adaTtd) return;
   try {
-    await api((ASESMEN_FORM.manual ? '/api/asesmen-manual/' : '/api/asesmen/')
+    const hasilTtd427 = await api((ASESMEN_FORM.manual ? '/api/asesmen-manual/' : '/api/asesmen/')
       + ASESMEN_FORM.id + '/ttd-klien', { method: 'DELETE' });
     ASESMEN_FORM.adaTtd = false;
     ASESMEN_FORM.ttdJawabanBerubah = false;
@@ -20178,6 +20243,11 @@ function asesmenTp(i, nilai) {
 async function submitAsesmen() {
   if (!ASESMEN_FORM) return;
   if (ASESMEN_FORM.manual) return submitAsesmenManualV278();
+  const stSubmit427 = instrumen
+    ? (ASESMEN_FORM.instrumenStatus || {})[instrumen.toLowerCase()] : null;
+  if (ASESMEN_FORM.final || (stSubmit427 && stSubmit427.final)) {
+    toast('Asesmen ' + (instrumen || '') + ' sudah difinalisasi dan terkunci.', 'err'); return;
+  }
   const layananEl = document.getElementById('asLayanan');
   const kedudukanId = ASESMEN_FORM.id ? ASESMEN_FORM.kedudukan_id : (layananEl && layananEl.value);
   if (!kedudukanId) { toast('Pilih layanan klien yang terdaftar dulu.', 'err'); return; }
@@ -20190,6 +20260,7 @@ async function submitAsesmen() {
     return el ? el.value.trim() : '';
   });
   const body = {
+    instrumen: instrumen || null,
     kedudukan_id: Number(kedudukanId),
     litmas_id: ASESMEN_FORM.litmas_id, tugas_id: ASESMEN_FORM.tugas_id,
     // v4.25 otomatis sesuai tugas, bukan isian manual dobel
@@ -20199,21 +20270,27 @@ async function submitAsesmen() {
     jawaban: ASESMEN_FORM.jawaban, demografi: demo,
     // v2.73 tanda tangan yang diambil sebelum simpan ikut
     // terkirim dan tersimpan bersamaan sekali simpan.
-    ...(ASESMEN_FORM.ttdPending ? { ttd_klien_data_url: ASESMEN_FORM.ttdPending } : {}),
+    ...(ASESMEN_FORM.ttdPending
+      && (!instrumen || ASESMEN_FORM.ttdPendingInstrumen === instrumen)
+      ? { ttd_klien_data_url: ASESMEN_FORM.ttdPending } : {}),
   };
-  const ttdIkutSimpan = !!ASESMEN_FORM.ttdPending;
+  const ttdIkutSimpan = !!ASESMEN_FORM.ttdPending
+    && (!instrumen || ASESMEN_FORM.ttdPendingInstrumen === instrumen);
   try {
     const d = ASESMEN_FORM.id
       ? await api('/api/asesmen/' + ASESMEN_FORM.id, { method: 'PUT', body: JSON.stringify(body) })
       : await api('/api/klien/' + ASESMEN_FORM.kid + '/asesmen', { method: 'POST', body: JSON.stringify(body) });
     ASESMEN_FORM.id = d.asesmen.id;
     ASESMEN_FORM.kedudukan_id = d.asesmen.kedudukan_id;
+    ASESMEN_FORM.instrumenStatus = d.asesmen.instrumen_status || {};
+    ASESMEN_FORM.final = !!d.asesmen.final;
     ASESMEN_FORM.ttdPending = null;
     ASESMEN_FORM.adaTtd = !!d.asesmen.ada_ttd_klien;
     ASESMEN_FORM.ttdJawabanBerubah = false;
     asesmenTtdSegarkanV273();
     const row = document.getElementById('asesmenDokumenRow');
     if (row) row.innerHTML = tombolDokumenAsesmenTerpisahV274(d.asesmen.id);
+    asesmenSegarkanAksiInstrumenV427();
     toast('Asesmen tersimpan.' + (ttdIkutSimpan && d.asesmen.ada_ttd_klien
       ? ' Tanda tangan klien ikut tersimpan ✓.' : '') + (d.asesmen.risiko_detail
       ? ' Risiko klien terintegrasi: ' + d.asesmen.risiko_detail + '.' : ' Belum lengkap, risiko klien belum berubah.'));
@@ -20283,8 +20360,19 @@ async function submitAsesmenManualV278() {
 // definisi server = dokumen Lembar Persetujuan), langkah 2
 // canvas tanda tangan jari. Hasil dan skor asesmen tidak
 // terlihat sama sekali di kedua langkah.
-function openTtdKlienAsesmen() {
+function openTtdKlienAsesmen(instrumen) {
   if (!ASESMEN_FORM) return;
+  if (!ASESMEN_FORM.manual) {
+    const stTtd427 = instrumen
+      ? (ASESMEN_FORM.instrumenStatus || {})[instrumen.toLowerCase()] : null;
+    if (ASESMEN_FORM.final || (stTtd427 && stTtd427.final)) {
+      toast('Asesmen ' + (instrumen || '') + ' sudah difinalisasi dan terkunci.', 'err'); return;
+    }
+    if (stTtd427 && stTtd427.ada_ttd_klien) {
+      toast('Klien sudah tanda tangan untuk asesmen layanan ini — dipakai RRI, Kriminogenik, dan ISPN, tidak perlu tanda tangan lagi.'); return;
+    }
+    ASESMEN_FORM.ttdPendingInstrumen = instrumen || null;
+  }
   // v2.73 bisa tanda tangan sebelum asesmen disimpan; yang
   // wajib sudah jelas klien + layanan terdaftarnya.
   const layananEl = document.getElementById('asLayanan');
@@ -20459,10 +20547,15 @@ async function simpanTtdKlienAsesmen() {
   try {
     await api((ASESMEN_FORM.manual ? '/api/asesmen-manual/' : '/api/asesmen/')
       + ASESMEN_FORM.id + '/ttd-klien', {
-      method: 'POST', body: JSON.stringify({ data_url: dataUrl }) });
+      method: 'POST', body: JSON.stringify({ data_url: dataUrl,
+        instrumen: ASESMEN_FORM.manual ? null : ASESMEN_FORM.ttdPendingInstrumen }) });
     ASESMEN_FORM.adaTtd = true;
+    if (hasilTtd427.asesmen && hasilTtd427.asesmen.instrumen_status) {
+      ASESMEN_FORM.instrumenStatus = hasilTtd427.asesmen.instrumen_status;
+    }
     ASESMEN_FORM.ttdJawabanBerubah = false;
     tutupTtdKlienAsesmen();
+    if (!ASESMEN_FORM.manual) asesmenSegarkanAksiInstrumenV427();
     asesmenTtdSegarkanV273();
     toast('Tanda tangan klien tersimpan dan tertempel di dokumen asesmen.');
     if (CUR_VIEW === 'profil' && CUR_TAB === 'asesmen') loadAsesmenSection(ASESMEN_FORM.kid);
