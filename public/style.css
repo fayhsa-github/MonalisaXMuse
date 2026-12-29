@@ -4854,3 +4854,35 @@ html[data-tema="gelap"] .sukses-lembar-kepala-v396 h3{color:var(--ink)}
   .lampiran-select-v398{grid-area:select;max-width:none;width:100%}
   .lampiran-hapus-v398{grid-area:hapus}
 }
+
+/* v4.01 — modal bukti ringkas: label pendek, grid sejajar,
+   jarak konsisten, HP satu kolom tidak sesak */
+.bukti-modal-v401 .bukti-klien-v401{margin:0 0 8px}
+.bukti-modal-v401 .hint{margin:6px 0 10px}
+.bukti-grid-v401{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.bukti-grid-v401 .foto-koordinat-v270{margin:0;padding:10px 12px}
+.bukti-field-v401{border:1px solid var(--border,#d8dee9);border-radius:12px;padding:10px 12px;background:var(--surface-2,transparent)}
+.bukti-full-v401{grid-column:1/-1}
+.bukti-grid-v401 label{display:block;margin:0 0 6px;font-weight:600}
+.bukti-grid-v401 input[type="file"]{width:100%;max-width:100%}
+.bukti-grid-v401 textarea{width:100%}
+.bukti-gps-v401{margin-top:6px;align-items:center;gap:8px}
+.foto-koordinat-manual-v401{margin-top:6px}
+.foto-koordinat-manual-v401 summary{cursor:pointer;font-size:.88em;color:var(--muted,#5b6b82)}
+@media (max-width:640px){.bukti-grid-v401{grid-template-columns:1fr;gap:10px}}
+
+/* v4.02 — checkpoint tanggal tahap + Detail tugas rapi */
+.checkpoint-v402{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px}
+.checkpoint-baris-v402{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:13px}
+.checkpoint-baris-v402 .checklist-tanda{color:var(--muted)}
+.checkpoint-baris-v402.sudah .checklist-tanda{color:var(--green,#1a7f4b)}
+.checkpoint-label-v402{flex:1}
+.checkpoint-tgl-v402{font-weight:600;white-space:nowrap}
+.checkpoint-baris-v402:not(.sudah) .checkpoint-tgl-v402{color:var(--muted);font-weight:400}
+.detail-tugas-v402 .section-label{margin:14px 0 6px}
+.detail-tugas-v402 .section-label:first-child{margin-top:0}
+.detail-ringkas-v402{display:grid;grid-template-columns:110px 1fr;gap:4px 12px}
+.detail-aksi-v402{flex-wrap:wrap;gap:8px}
+.checkpoint-rincian-v402{margin:2px 0 4px}
+.checkpoint-rincian-v402 summary{cursor:pointer;color:var(--muted)}
+@media (max-width:640px){.checkpoint-v402{grid-template-columns:1fr}.detail-ringkas-v402{grid-template-columns:1fr}.detail-ringkas-v402 dt{margin-top:6px}}

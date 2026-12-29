@@ -13336,3 +13336,16 @@ Bukti Tugas Saya terpisah, limpahan foto
 penjamin wajib. Web + mobile. Test v4.00 29/29,
 dokumen docs/paket/v4.00-dua-surat-tugas-litmas.md.
 Lokal belum push.
+
+## v4.01 — modal bukti ringkas + perencanaan view saja
+
+Fayhsa 29 Des 2026 08:32 WIB. Modal Unggah Bukti
+judul singkat, label pendek konsisten, grid
+sejajar, bantuan satu baris, HP satu kolom,
+koordinat manual terlipat. Perencanaan & Surat
+Perintah sudah diisi + bernomor tampil view saja
+web+mobile, server tolak ubah 409, sama persis
+idempoten, keperluan belum bernomor tetap bisa.
+Test v4.01 22/22, dokumen
+docs/paket/v4.01-modal-bukti-perencanaan-view.md.
+Lokal belum push.

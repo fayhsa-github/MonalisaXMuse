@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.00';
+const APP_VERSION = 'v4.01';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -4729,7 +4729,7 @@ async function renderDashboard(v) {
     <div class="card-head"><h3>Alur Proses Bisnis — Pipeline Monitoring</h3><span class="chip">Usulan Masuk → Alur Selesai</span></div>
     <p class="muted small">Sembilan tahap yang sama dengan Monitoring — tahap ditentukan otomatis, tidak diubah manual.</p>
     <div class="pipeline">${pipelineBeranda.map(p => `<div class="pipe-step ${p.jumlah ? 'active' : ''}"><div class="pipe-dot">${p.jumlah == null ? '—' : p.jumlah}</div><div class="pipe-label">${esc(p.label)}</div></div>`).join('')}</div>
-    <div class="grid" style="margin-top:14px">${pipelineBeranda.map(p => `<div style="background:var(--canvas-soft);border-radius:12px;padding:10px 12px"><b>${p.jumlah == null ? '—' : p.jumlah}</b> <span class="small muted">${esc(p.label)}</span></div>`).join('')}</div>
+    <div class="grid" style="margin-top:14px">${pipelineBeranda.map(p => `<div style="background:var(--canvas-soft);border-radius:12px;padding:10px 12px"><b>${p.jumlah == null ? '—' : p.jumlah}</b> <span class="small muted">${esc(p.label)}</span>${p.checkpoint_tanggal_label ? `<div class="small muted">${esc(p.checkpoint_tanggal_label)}</div>` : ''}</div>`).join('')}</div>
   </div>`}
 
   <div class="grid-2">
@@ -6467,7 +6467,7 @@ function kedudukanSectionHTML(k) {
   // (tgl_akhir turunan dari server), bukan status tersimpan 'Aktif'.
   const rowHTML = x => `<div class="list-row kedudukan-row"><div class="grow kedudukan-isi"><div class="kedudukan-judul"><b>${esc(x.jenis || '-')} — ${esc(programLabel(x.program))}</b>
     <span class="badge ${labelStatusKedudukan(k, x) === 'Aktif' ? '' : 'slate'}">${esc(x.is_aktif_baru ? 'Aktif Bimbingan' : labelStatusKedudukan(k, x))}</span></div>
-    <div class="meta">${fmtTgl(x.tgl_mulai)} s.d. ${fmtTgl(x.tgl_akhir_turunan || x.tgl_akhir)} • PK: ${esc(x.pk_nama || '-')}</div>${x.pasal_gabungan ? `<div class="meta">Pasal: ${esc(x.pasal_gabungan)}${(x.kategori_daftar_pasal || []).length ? ' • Kategori: ' + esc(x.kategori_daftar_pasal.join(' + ')) : ''}</div>` : ''}${x.tgl_akhir_turunan ? `<div class="meta">Fase akhir selesai — ${fmtTgl(x.tgl_akhir_turunan)}</div>` : ''}${(x.tgl_mulai_ditahan || x.tgl_sepertiga || x.tgl_setengah || x.tgl_duapertiga || x.tgl_ekspirasi) ? `<div class="meta">Tahapan pidana: ${[['Mulai Ditahan', x.tgl_mulai_ditahan], ['1/3 Masa Pidana', x.tgl_sepertiga], ['1/2 Masa Pidana', x.tgl_setengah], ['2/3 Masa Pidana', x.tgl_duapertiga], ['Ekspirasi (tanggal akhir)', x.tgl_ekspirasi]].filter(([, t]) => t).map(([l, t]) => l + ' ' + fmtTgl(t)).join(' • ')}</div>` : ''}${dasarHukumHTML(x)}${(() => { const daftar = (k.dokumen_usulan_per_kedudukan || []).filter(d => String(d.kedudukan_id) === String(x.id)); return daftar.length ? `<div class="meta">Lampiran usulan: ${daftar.map((du, i) => tombolPreviewHTML('/api/dokumen/' + du.id + '/download', esc((du.peran_lampiran === 'PENDUKUNG' ? 'Lampiran Pendukung' : 'Surat Usulan') + (daftar.length > 1 ? ' ' + (i + 1) : '')), du.jenis || 'Dokumen Usulan', 'linklike')).join(' • ')}</div>` : ''; })()}</div>
+    <div class="meta">${fmtTgl(x.tgl_mulai)} s.d. ${fmtTgl(x.tgl_akhir_turunan || x.tgl_akhir)} • PK: ${esc(x.pk_nama || '-')}</div>${checkpointTerakhirTeksV402(x) ? `<div class="meta">${checkpointTerakhirTeksV402(x)}</div><details class="checkpoint-rincian-v402"><summary class="small">Checkpoint tahap</summary>${checkpointDetailHTMLV402(x)}</details>` : ''}${x.pasal_gabungan ? `<div class="meta">Pasal: ${esc(x.pasal_gabungan)}${(x.kategori_daftar_pasal || []).length ? ' • Kategori: ' + esc(x.kategori_daftar_pasal.join(' + ')) : ''}</div>` : ''}${x.tgl_akhir_turunan ? `<div class="meta">Fase akhir selesai — ${fmtTgl(x.tgl_akhir_turunan)}</div>` : ''}${(x.tgl_mulai_ditahan || x.tgl_sepertiga || x.tgl_setengah || x.tgl_duapertiga || x.tgl_ekspirasi) ? `<div class="meta">Tahapan pidana: ${[['Mulai Ditahan', x.tgl_mulai_ditahan], ['1/3 Masa Pidana', x.tgl_sepertiga], ['1/2 Masa Pidana', x.tgl_setengah], ['2/3 Masa Pidana', x.tgl_duapertiga], ['Ekspirasi (tanggal akhir)', x.tgl_ekspirasi]].filter(([, t]) => t).map(([l, t]) => l + ' ' + fmtTgl(t)).join(' • ')}</div>` : ''}${dasarHukumHTML(x)}${(() => { const daftar = (k.dokumen_usulan_per_kedudukan || []).filter(d => String(d.kedudukan_id) === String(x.id)); return daftar.length ? `<div class="meta">Lampiran usulan: ${daftar.map((du, i) => tombolPreviewHTML('/api/dokumen/' + du.id + '/download', esc((du.peran_lampiran === 'PENDUKUNG' ? 'Lampiran Pendukung' : 'Surat Usulan') + (daftar.length > 1 ? ' ' + (i + 1) : '')), du.jenis || 'Dokumen Usulan', 'linklike')).join(' • ')}</div>` : ''; })()}</div>
     <div class="btn-row kedudukan-aksi noprint">
     ${bisaUbahAssignLayanan() && x.status === 'Aktif' && !x.legacy_json && !x.no_register_lama ? `<button class="ghost sm" onclick="openUbahAssignModal(${k.id}, ${x.id})">Ubah Assign Layanan</button>` : ''}
     ${bisaArsip() ? `<button class="ghost sm" onclick="openArsipModal('layanan', ${x.id}, '${esc((x.jenis || 'Layanan') + ' (' + programLabel(x.program) + ')')}', 'profil')">Arsipkan</button>` : ''}</div></div>`;
@@ -8490,7 +8490,7 @@ function tombolRencanaSprintHTML(t) {
   return `<button class="gold sm" onclick="openRencanaSprintModal(${t.id})">🗓 Perencanaan &amp; Surat Perintah</button>`;
 }
 let RENCANA_SPRINT_TUGAS = null;
-async function openRencanaSprintModal(tugasId) {
+async function openRencanaSprintModal(tugasId, kodePilihan) {
   const t = TGS_ROWS.find(x => x.id === tugasId);
   if (!t || !t.sprint_rencana) {
     toast('Tugas ini tidak memakai Surat Perintah perencanaan.', 'err');
@@ -8506,33 +8506,59 @@ async function openRencanaSprintModal(tugasId) {
       SP_JENIS_SPRINT = jenisDaftar;
     } catch (e) { jenisDaftar = []; }
   }
+  // v4.01 — sudah diisi + nomor terbit = view saja.
+  const kepPilih = (r.keperluan_sprint || [])
+    .find(k => k.kode === kodePilihan)
+    || (r.keperluan_sprint || [])[0] || null;
+  const terbit = (kepPilih && kepPilih.terbit)
+    || (r.sprint_terbit || []).find(x =>
+      (x.keperluan_sprint || null) === (kepPilih ? kepPilih.kode : null))
+    || null;
+  const terkunci = !!(terbit && terbit.nomor
+    && [terbit.jenis_sprint, terbit.menimbang, terbit.dasar,
+      terbit.untuk, terbit.tanggal_pelaksanaan, terbit.tempat]
+      .some(v => String(v || '').trim()));
+  const nilai = terkunci ? terbit : r;
+  const kunci = terkunci ? ' readonly' : '';
   openModal('Perencanaan & Surat Perintah — ' + (t.klien_nama || 'Tugas'),
     `<div class="form">
-      <p class="muted small">${esc(r.layanan_label || t.jenis_tugas || 'Tugas')} atas nama Anda. Tentukan tanggal pelaksanaan, jenis, dan isi Surat Perintah; nomor diambil dari Buku Surat Perintah dan PDF dibuat langsung, tanpa Google.</p>
+      ${terkunci
+        ? `<p class="muted small">Nomor <b>${esc(terbit.nomor)}</b> sudah terbit — hanya bisa dilihat.</p>`
+        : `<p class="muted small">${esc(r.layanan_label || t.jenis_tugas || 'Tugas')} atas nama Anda. Tentukan tanggal pelaksanaan, jenis, dan isi Surat Perintah; nomor diambil dari Buku Surat Perintah dan PDF dibuat langsung, tanpa Google.</p>`}
       <label>Jenis Surat Perintah</label>
-      <select id="rsJenis">${jenisDaftar.map(j =>
-        `<option value="${esc(j.kode_jenis)}" ${j.kode_jenis === r.jenis_sprint ? 'selected' : ''}>${esc(j.label)}</option>`).join('')}</select>
+      <select id="rsJenis" ${terkunci ? 'disabled' : ''}>${jenisDaftar.map(j =>
+        `<option value="${esc(j.kode_jenis)}" ${j.kode_jenis === (nilai.jenis_sprint || r.jenis_sprint) ? 'selected' : ''}>${esc(j.label)}</option>`).join('')}</select>
       ${(r.keperluan_sprint || []).length ? `<label style="margin-top:10px">Keperluan Surat Perintah</label>
-      <select id="rsKeperluan" onchange="rencanaKeperluanBerubah()">${keperluanSprintOptionsHTML(r.keperluan_sprint)}</select>
+      <select id="rsKeperluan" onchange="openRencanaSprintModal(${t.id}, this.value)">${(r.keperluan_sprint || []).map(k =>
+        `<option value="${esc(k.kode)}" ${kepPilih && k.kode === kepPilih.kode ? 'selected' : ''}>${esc(k.label)}${k.nomor ? ' • ' + esc(k.nomor) : ''}</option>`).join('')}</select>
       <p class="muted small" style="margin:4px 0 0">${esc(keperluanSprintHint(r))}</p>` : ''}
       <div class="form-grid" style="margin-top:10px">
         <div><label>Tanggal Pelaksanaan</label>
-          <input id="rsTglPelaksanaan" type="date" value="${hariIniLokalISO()}"></div>
+          <input id="rsTglPelaksanaan" type="date"${kunci} value="${esc(terkunci ? (terbit.tanggal_pelaksanaan || '') : hariIniLokalISO())}"></div>
         <div><label>Tempat Pelaksanaan</label>
-          <input id="rsTempat" value="${esc(r.tempat || '')}" placeholder="Contoh: Lapas/Rutan, rumah penjamin, Pengadilan Negeri…"></div>
+          <input id="rsTempat"${kunci} value="${esc(nilai.tempat || '')}" placeholder="Contoh: Lapas/Rutan, rumah penjamin, Pengadilan Negeri…"></div>
       </div>
       <label style="margin-top:10px">Perihal</label>
-      <input id="rsPerihal" value="${esc(r.perihal || '')}">
+      <input id="rsPerihal"${kunci} value="${esc(nilai.perihal || '')}">
       <label style="margin-top:10px">Menimbang</label>
-      <textarea id="rsMenimbang" rows="3">${esc(r.menimbang || '')}</textarea>
+      <textarea id="rsMenimbang" rows="3"${kunci}>${esc(nilai.menimbang || '')}</textarea>
       <label style="margin-top:10px">Dasar</label>
-      <textarea id="rsDasar" rows="3">${esc(r.dasar || '')}</textarea>
+      <textarea id="rsDasar" rows="3"${kunci}>${esc(nilai.dasar || '')}</textarea>
       <label style="margin-top:10px">Untuk (memerintahkan Pembimbing Kemasyarakatan)</label>
-      <textarea id="rsUntuk" rows="3">${esc(r.untuk || '')}</textarea>
+      <textarea id="rsUntuk" rows="3"${kunci}>${esc(nilai.untuk || '')}</textarea>
     </div>`,
-    `<button class="ghost" onclick="closeModal()">Batal</button>
+    terkunci
+      ? `<button class="ghost" onclick="closeModal()">Tutup</button>
+         <button class="primary" onclick="cetakSuratPerintah(${terbit.id}, '${esc(terbit.nomor)}')">⬇ Unduh PDF</button>`
+      : `<button class="ghost" onclick="closeModal()">Batal</button>
      <button class="primary" onclick="simpanRencanaSprint()">Ambil Nomor &amp; Buat PDF</button>`);
-  rencanaKeperluanBerubah(); // v4.00 tempat/perihal keperluan pertama
+  if (!terkunci && !kodePilihan) rencanaKeperluanBerubah();
+  else if (!terkunci && kepPilih) {
+    const elT = document.getElementById('rsTempat');
+    if (elT && kepPilih.tempat) elT.value = kepPilih.tempat;
+    const elP = document.getElementById('rsPerihal');
+    if (elP && r.perihal) elP.value = r.perihal + ' — ' + kepPilih.label;
+  }
 }
 function rencanaKeperluanBerubah() {
   const t = RENCANA_SPRINT_TUGAS;
@@ -14440,6 +14466,24 @@ function labelSuratDokumenHTML(d) {
   if (!baca || !baca.label_surat) return '';
   return `<div class="meta">Label surat: <b>${esc(baca.label_surat)}</b>${baca.barcode_qr_terbaca ? ' • barcode QR terbaca' : ''}</div>`;
 }
+// v4.02 — checkpoint tanggal tiap tahap (server satu
+// sumber): daftar ringkas hanya checkpoint terakhir,
+// rincian penuh di Detail. Tanggal kosong jujur '—'.
+function checkpointTerakhirTeksV402(x) {
+  const c = x && x.checkpoint_terakhir;
+  return c && c.tanggal_label
+    ? esc(c.label) + ' • ' + esc(c.tanggal_label) : '';
+}
+function checkpointDetailHTMLV402(x) {
+  const daftar = (x && x.checkpoint_tahap) || [];
+  if (!daftar.length) return '';
+  return `<div class="checkpoint-v402">${daftar.map(c =>
+    `<div class="checkpoint-baris-v402${c.sudah ? ' sudah' : ''}">
+      <span class="checklist-tanda">${c.sudah ? '✓' : '○'}</span>
+      <span class="checkpoint-label-v402">${esc(c.label)}</span>
+      <span class="checkpoint-tgl-v402">${c.tanggal_label
+        ? esc(c.tanggal_label) : '—'}</span></div>`).join('')}</div>`;
+}
 // v1.66 — checklist langkah alur tugas Litmas (turunan server).
 function checklistTugasHTML(t) {
   const pel = t.pelaksanaan;
@@ -14511,7 +14555,7 @@ function renderTugasSayaTable() {
       <td class="col-klien"><button class="linklike" onclick="show('profil',${t.klien_id})"><b>${esc(t.klien_nama || '-')}</b></button>${noRegTampil(t) ? `<br><span class="muted small">${esc(noRegTampil(t))}</span>` : ''}<span class="tugas-hp-only muted small">${esc(t.jenis_tugas || '')}${(t.litmas_no_tampil || t.litmas_no_permintaan) ? ' • Litmas ' + esc(t.litmas_no_tampil || t.litmas_no_permintaan) : ''}</span></td>
       <td class="col-litmas"><b>${esc(t.jenis_tugas || '-')}</b>${t.sifat_tugas === 'AD_HOC' ? ' <span class="badge slate">Ad-hoc (riwayat)</span>' : ''}${(t.litmas_no_tampil || t.litmas_no_permintaan) ? `<br><span class="muted small">Litmas ${esc(t.litmas_no_tampil || t.litmas_no_permintaan)}</span>` : ''}${deskripsiTugasBersih(t) ? `<br><span class="muted small">${esc(deskripsiTugasBersih(t))}</span>` : ''}${t.catatan_pk ? `<br><span class="small">Catatan saya: ${esc(t.catatan_pk)}</span>` : ''}</td>
       <td class="col-tenggat">${tenggatTugasHTML(t)}</td>
-      <td class="col-status">${tugasBadgeHTML(t)}${!t.progres_litmas_label && tahapTugasRingkas(t) ? `<br><span class="muted small">${esc(tahapTugasRingkas(t))}</span>` : ''}${t.pelaksanaan && t.pelaksanaan.aksi_berikutnya ? `<br><span class="small"><b>Berikutnya:</b> ${esc(t.pelaksanaan.aksi_berikutnya.label)}</span>` : ''}${(!t.progres_litmas_label || t.progres_litmas_label === 'Alur Selesai') && t.status === 'SELESAI' && t.tgl_selesai ? `<br><span class="muted small">Selesai ${fmtTgl(t.tgl_selesai)}</span>` : ''}<span class="tugas-hp-only muted small">${tenggatTugasHTML(t)}</span></td>
+      <td class="col-status">${tugasBadgeHTML(t)}${!t.progres_litmas_label && tahapTugasRingkas(t) ? `<br><span class="muted small">${esc(tahapTugasRingkas(t))}</span>` : ''}${t.pelaksanaan && t.pelaksanaan.aksi_berikutnya ? `<br><span class="small"><b>Berikutnya:</b> ${esc(t.pelaksanaan.aksi_berikutnya.label)}</span>` : ''}${(!t.progres_litmas_label || t.progres_litmas_label === 'Alur Selesai') && t.status === 'SELESAI' && t.tgl_selesai ? `<br><span class="muted small">Selesai ${fmtTgl(t.tgl_selesai)}</span>` : ''}${checkpointTerakhirTeksV402(t) ? `<br><span class="muted small">${checkpointTerakhirTeksV402(t)}</span>` : ''}<span class="tugas-hp-only muted small">${tenggatTugasHTML(t)}</span></td>
       <td class="col-aksi">${aksiTugasHTML(t)}</td>
     </tr>`).join('')}</tbody></table></div>`;
 }
@@ -14525,20 +14569,33 @@ function openDetailTugasModal(id) {
   if (!t) { toast('Tugas tidak ditemukan.', 'err'); return; }
   const desk = deskripsiTugasBersih(t);
   const pel = t.pelaksanaan;
+  // v4.02 — Detail rapi ber-bagian: Ringkasan /
+  // Checkpoint tahap / Bukti / Aksi. Label pendek,
+  // tidak penuh teks, HP satu kolom, tombol aksi
+  // sekali saja di bagian Aksi (tidak dobel).
   openModal('Detail Tugas — ' + (t.jenis_tugas || ''),
-    `<div class="form">
-      <dl class="kv">
+    `<div class="form detail-tugas-v402">
+      <div class="section-label">Ringkasan</div>
+      <dl class="kv detail-ringkas-v402">
         <dt>Klien</dt><dd><b>${esc(t.klien_nama || '-')}</b>${noRegTampil(t) ? ' • ' + esc(noRegTampil(t)) : ''}</dd>
         ${(t.litmas_no_tampil || t.litmas_no_permintaan) ? `<dt>Litmas</dt><dd>${esc(t.litmas_no_tampil || t.litmas_no_permintaan)}</dd>` : ''}
-        <dt>${t.deadline ? 'Tenggat Litmas' : 'Jadwal layanan'}</dt><dd>${tenggatTugasHTML(t)}</dd>
-        <dt>Status</dt><dd>${tugasBadgeHTML(t)}${!t.progres_litmas_label && tahapTugasRingkas(t) ? ' ' + esc(tahapTugasRingkas(t)) : ''}${(!t.progres_litmas_label || t.progres_litmas_label === 'Alur Selesai') && t.status === 'SELESAI' && t.tgl_selesai ? ' • Selesai ' + fmtTgl(t.tgl_selesai) : ''}</dd>
-        ${pel && pel.aksi_berikutnya ? `<dt>Langkah berikutnya</dt><dd><b>${esc(pel.aksi_berikutnya.label)}</b> — ${esc(pel.aksi_berikutnya.penjelasan || '')}</dd>` : ''}
-        <dt>Sifat tugas</dt><dd>${esc(t.sifat_label || '-')}</dd>
+        <dt>${t.deadline ? 'Tenggat' : 'Jadwal'}</dt><dd>${tenggatTugasHTML(t)}</dd>
+        <dt>Status</dt><dd>${tugasBadgeHTML(t)}${!t.progres_litmas_label && tahapTugasRingkas(t) ? ' ' + esc(tahapTugasRingkas(t)) : ''}</dd>
+        ${pel && pel.aksi_berikutnya ? `<dt>Berikutnya</dt><dd><b>${esc(pel.aksi_berikutnya.label)}</b></dd>` : ''}
         ${desk ? `<dt>Deskripsi</dt><dd>${esc(desk)}</dd>` : ''}
-        <dt>Catatan saya</dt><dd>${t.catatan_pk ? esc(t.catatan_pk) : '<span class="muted">Belum ada catatan khusus.</span>'} <button class="ghost sm" onclick="openCatatanPkModal(${t.id})">${t.catatan_pk ? 'Ubah Catatan' : '+ Catatan Khusus'}</button></dd>
+        <dt>Catatan saya</dt><dd>${t.catatan_pk ? esc(t.catatan_pk) : '<span class="muted">Belum ada.</span>'}</dd>
         ${t.pengingat_terakhir ? `<dt>Pengingat</dt><dd>${pengingatBadge(t.pengingat_terakhir)}${t.fonnte_aktif === 0 ? ' ' + fonnteNonaktifBadge(0) : ''}</dd>` : ''}
       </dl>
-      ${checklistTugasHTML(t)}
+      <div class="section-label">Checkpoint tahap</div>
+      ${checkpointDetailHTMLV402(t) || '<p class="muted small">Belum ada checkpoint tercatat.</p>'}
+      <div class="section-label">Bukti</div>
+      ${checklistTugasHTML(t) || '<p class="muted small">Bukti pelaksanaan tampil di sini sesudah diunggah.</p>'}
+      <div class="section-label">Aksi</div>
+      <div class="btn-row detail-aksi-v402">
+        ${t.litmas_id ? `<button class="primary sm" onclick="openLangkahTugasModal(${t.id})">📎 Unggah Bukti</button>` : ''}
+        <button class="ghost sm" onclick="openCatatanPkModal(${t.id})">${t.catatan_pk ? 'Ubah Catatan' : '+ Catatan Khusus'}</button>
+        <button class="ghost sm" onclick="closeModal(); show('profil',${t.klien_id})">Profil Klien →</button>
+      </div>
     </div>`);
 }
 // v3.97 — catatan khusus tugas ditulis PK pemilik sendiri
@@ -14613,33 +14670,39 @@ async function openLangkahTugasModal(id) {
   const pel = t.pelaksanaan || {};
   const perluRevisi = pel.tahap === 'PERLU_PERBAIKAN';
   const alurBaruModal = !!pel.alur_baru;
-  openModal('Unggah Bukti Pelaksanaan — Langkah Tugas ' + (t.jenis_tugas || ''),
-    `<div class="form">
-      <p class="muted small">Klien: <b>${esc(t.klien_nama || '-')}</b>${(t.litmas_no_tampil || t.litmas_no_permintaan) ? ' • Litmas ' + esc(t.litmas_no_tampil || t.litmas_no_permintaan) : ''}</p>
-      ${checklistTugasHTML(t)}
-      ${alurBaruModal ? '' : `<p class="hint">Unggah foto + surat Srikandi di sini.</p>`}
+  // v4.01 — modal bukti ringkas: judul singkat, label pendek,
+  // field grid sejajar, bantuan satu baris (checklist rinci
+  // tetap di Detail Tugas).
+  openModal('Unggah Bukti',
+    `<div class="form bukti-modal-v401">
+      <p class="muted small bukti-klien-v401"><b>${esc(t.klien_nama || '-')}</b>${(t.litmas_no_tampil || t.litmas_no_permintaan) ? ' • Litmas ' + esc(t.litmas_no_tampil || t.litmas_no_permintaan) : ''}${pel.label ? ' • ' + esc(pel.label) : ''}</p>
       <div class="modal-tabs-wrap">
-      ${modalTabsHTML(alurBaruModal ? [['tabLangkahBukti', '1. Bukti', 'camera'], ['tabLangkahDraft', '2. Draft & Anev', 'doc'], ['tabLangkahHasil', '3. Hasil/Penggalian (opsional)', 'book'], ['tabLangkahAsesmen', '4. Asesmen', 'chart']] : [['tabLangkahBukti', '1. Bukti', 'camera'], ['tabLangkahHasil', '2. Hasil/Penggalian (opsional)', 'book'], ['tabLangkahAsesmen', '3. Asesmen', 'chart']], (alurBaruModal && pel.foto && pel.surat_srikandi && !pel.laporan_draft) ? 'tabLangkahDraft' : 'tabLangkahBukti')}
+      ${modalTabsHTML(alurBaruModal ? [['tabLangkahBukti', '1. Bukti', 'camera'], ['tabLangkahDraft', '2. Draft & Anev', 'doc'], ['tabLangkahHasil', '3. Hasil', 'book'], ['tabLangkahAsesmen', '4. Asesmen', 'chart']] : [['tabLangkahBukti', '1. Bukti', 'camera'], ['tabLangkahHasil', '2. Hasil', 'book'], ['tabLangkahAsesmen', '3. Asesmen', 'chart']], (alurBaruModal && pel.foto && pel.surat_srikandi && !pel.laporan_draft) ? 'tabLangkahDraft' : 'tabLangkahBukti')}
       <div class="modal-tab-panel${alurBaruModal && pel.foto && pel.surat_srikandi && !pel.laporan_draft ? ' hidden' : ''}" id="tabLangkahBukti">
-      <div class="section-label">Foto pelaksanaan berkoordinat + surat tugas Srikandi</div>
-      <p class="hint">${pel.limpah ? 'Litmas limpahan: bukti penjamin wajib untuk lanjut tahap, foto wawancara klien tidak wajib.' : 'Bukti klien dan bukti penjamin terpisah: foto wawancara klien wajib untuk lanjut tahap, foto penjamin diminta — tidak menghalangi draft bila belum ditemui.'} Foto RT/RW/perwakilan wilayah diminta. Ambil koordinat GPS di lokasi foto, atau kosongkan bila tidak tersedia (tercatat jujur, unggahan tetap diterima).</p>
-      ${slotFotoKoordinatV270(t, 'foto_wawancara', pel.limpah ? 'Foto wawancara klien (tidak wajib — limpahan)' : 'Bukti klien — foto wawancara klien', pel.foto, !pel.limpah)}
-      ${slotFotoKoordinatV270(t, 'foto_penjamin', pel.limpah ? 'Bukti penjamin — foto penjamin (wajib)' : 'Bukti penjamin — foto penjamin', pel.foto_penjamin, !!pel.limpah)}
-      ${slotFotoKoordinatV270(t, 'foto_rt_rw', 'Foto RT/RW atau perwakilan wilayah', pel.foto_rt_rw, false)}
-      <label>Surat tugas dari Srikandi (PDF, maks 10MB)${pel.surat_srikandi ? ` — sudah ada ✓ ${tombolPreviewHTML(pel.surat_srikandi.download_url, '⬇ Unduh', 'Surat Tugas', 'linklike')}` : ''}</label>
-      <input id="mLangkahSurat" type="file" accept=".pdf,application/pdf">
-      <label>Catatan pelaksanaan (opsional)</label><textarea id="mLangkahCatatan" rows="2" placeholder="cth: Wawancara penjamin & kunjungan rumah selesai"></textarea>${aiTombolHTML('mLangkahCatatan', 'Catatan pelaksanaan tugas')}
-      <p class="hint">Label surat (nomor/barcode) dibaca dari PDF bila terbaca; tidak terbaca pun unggahan diterima.</p>
+      <p class="hint">${pel.limpah ? 'Limpahan: foto penjamin wajib.' : 'Foto klien wajib; foto penjamin & RT/RW bila ada.'} GPS otomatis saat foto dipilih.</p>
+      <div class="bukti-grid-v401">
+      ${slotFotoKoordinatV270(t, 'foto_wawancara', 'Foto klien', pel.foto, !pel.limpah)}
+      ${slotFotoKoordinatV270(t, 'foto_penjamin', 'Foto penjamin', pel.foto_penjamin, !!pel.limpah)}
+      ${slotFotoKoordinatV270(t, 'foto_rt_rw', 'Foto RT/RW', pel.foto_rt_rw, false)}
+      <div class="bukti-field-v401">
+        <label>Surat tugas Srikandi${pel.surat_srikandi ? ` ✓ ${tombolPreviewHTML(pel.surat_srikandi.download_url, '⬇ Unduh', 'Surat Tugas', 'linklike')}` : ''}</label>
+        <input id="mLangkahSurat" type="file" accept=".pdf,application/pdf">
+        <p class="hint">PDF, maks 10MB.</p>
+      </div>
+      <div class="bukti-field-v401 bukti-full-v401">
+        <label>Catatan</label>
+        <textarea id="mLangkahCatatan" rows="2" placeholder="Opsional"></textarea>${aiTombolHTML('mLangkahCatatan', 'Catatan pelaksanaan tugas')}
+      </div>
+      </div>
       <div class="modal-actions">${tombolAsesmenTugasV271(t, 'ghost')}<button class="primary" onclick="submitBuktiLangkah(${t.id}, ${t.litmas_id})">Unggah Bukti</button></div>
       </div>
       ${alurBaruModal ? `<div class="modal-tab-panel${pel.foto && pel.surat_srikandi && !pel.laporan_draft ? '' : ' hidden'}" id="tabLangkahDraft">
-      <div class="section-label">Laporan Litmas draft + pemeriksa Anev</div>
-      ${pel.laporan_draft ? `<p class="muted small">Laporan Litmas draft: <b>versi ${esc(pel.versi_draft || 1)}</b> ${tombolPreviewHTML(pel.laporan_draft.download_url, '⬇ Unduh', 'Laporan Litmas Draft', 'linklike')}${pel.pemeriksa ? ' • pemeriksa ' + esc(pel.pemeriksa.nama) : ''}. Unggahan revisi menggantikan draft sebelumnya (satu file saja) dan kembali ke pemeriksa Anev yang sama; versi tercatat di diskusi Anev.</p>` : '<p class="muted small">Belum ada laporan draft. Unggah draft sekalian memilih pemeriksa Anev (Pembimbing Kemasyarakatan Ahli Muda/Ahli Madya).</p>'}
-      <label>${perluRevisi ? 'File revisi laporan' : 'File laporan Litmas draft'} (PDF/DOC/DOCX, maks 10MB)</label>
+      ${pel.laporan_draft ? `<p class="muted small">Draft <b>versi ${esc(pel.versi_draft || 1)}</b> ${tombolPreviewHTML(pel.laporan_draft.download_url, '⬇ Unduh', 'Laporan Litmas Draft', 'linklike')}${pel.pemeriksa ? ' • Anev ' + esc(pel.pemeriksa.nama) : ''}</p>` : '<p class="hint">Unggah draft + pilih pemeriksa Anev.</p>'}
+      <label>${perluRevisi ? 'File revisi' : 'File draft'}</label>
       <input id="mLangkahDraft" type="file" accept=".pdf,.doc,.docx">
       ${pel.pemeriksa
-        ? `<p class="muted small">Pemeriksa Anev: <b>${esc(pel.pemeriksa.nama)}</b>${perluRevisi ? ' — revisi kembali ke pemeriksa yang sama.' : ' — menunggu/sedang memeriksa.'}</p>`
-        : `<label>Pilih pemeriksa Anev <span class="req">*</span></label><select id="mLangkahAnev"><option value="">Memuat calon pemeriksa…</option></select>`}
+        ? `<p class="muted small">Pemeriksa Anev: <b>${esc(pel.pemeriksa.nama)}</b></p>`
+        : `<label>Pemeriksa Anev <span class="req">*</span></label><select id="mLangkahAnev"><option value="">Memuat calon pemeriksa…</option></select>`}
       <div class="modal-actions"><button class="primary" onclick="submitDraftLangkah(${t.id}, ${t.litmas_id})">${perluRevisi ? 'Unggah Revisi Laporan' : 'Unggah Draft + Pilih Anev'}</button></div>
       <div class="modal-actions"><button class="ghost" onclick="closeModal(); openLitmasDetail(${t.litmas_id})">Diskusi Anev →</button>${pel.tahap === 'ANTRIAN_TPP' ? `<button class="primary" onclick="closeModal(); show('sidang', 'antrean')">Daftar Sidang TPP →</button>` : ''}</div>
       </div>` : ''}
@@ -14647,8 +14710,7 @@ async function openLangkahTugasModal(id) {
       ${hasilPenggalianFormHTML(t)}
       </div>
       <div class="modal-tab-panel hidden" id="tabLangkahAsesmen">
-        <div class="section-label">Asesmen RRI • Kebutuhan Kriminogenik • ISPN</div>
-        <p class="hint">Asesmen untuk layanan terdaftar klien ini; skor/kategori otomatis dan risiko klien terintegrasi dari hasil asesmen lengkap.</p>
+        <p class="hint">RRI • Kriminogenik • ISPN — skor otomatis.</p>
         <div class="btn-row"><button class="primary" onclick="openAsesmenModal(${t.klien_id}, null, {kedudukan_id: ${t.kedudukan_id || 'null'}, litmas_id: ${t.litmas_id || 'null'}, tugas_id: ${t.id}})">Buka Form Asesmen</button>
         <button class="ghost" onclick="closeModal(); show('profil', ${t.klien_id}); setTimeout(() => setProfileTab('asesmen'), 350)">Riwayat Asesmen di Profil 360</button></div>
       </div>
@@ -14820,29 +14882,32 @@ function koordinatFotoExtraV270(dok) {
 function slotFotoKoordinatV270(t, slot, label, dok, wajib) {
   const k = dok && dok.koordinat;
   return `<div class="foto-koordinat-v270">
-    <label>${esc(label)}${wajib ? ' <span class="req">*</span>' : ''} (JPG/PNG, maks 10MB)${dok
-      ? ` — sudah ada ✓ ${tombolPreviewHTML(dok.download_url, '⬇ Unduh', label, 'linklike')}${koordinatFotoExtraV270(dok)}` : ''}</label>
+    <label>${esc(label)}${wajib ? ' <span class="req">*</span>' : ''}${dok
+      ? ` ✓ ${tombolPreviewHTML(dok.download_url, '⬇ Unduh', label, 'linklike')}${koordinatFotoExtraV270(dok)}` : ''}</label>
     <input id="mFoto_${slot}" type="file" accept=".jpg,.jpeg,.png" capture="environment"
       onchange="fotoKoordinatPilihV270('${slot}')">
-    <div class="btn-row" style="margin-top:6px">
-      <button type="button" class="ghost sm" onclick="ambilGpsFotoV270('${slot}')">📍 Ambil koordinat GPS</button>
+    <div class="btn-row bukti-gps-v401">
+      <button type="button" class="ghost sm" onclick="ambilGpsFotoV270('${slot}')">📍 GPS</button>
       <span class="muted small" id="gpsStatus_${slot}"></span>
     </div>
-    <div class="foto-koordinat-grid-v270">
-      <label>Lintang (lat)<input id="mKoord_${slot}_lat" inputmode="decimal" placeholder="-6.2…" oninput="koordinatManualV270('${slot}')"></label>
-      <label>Bujur (lng)<input id="mKoord_${slot}_lng" inputmode="decimal" placeholder="106.8…" oninput="koordinatManualV270('${slot}')"></label>
-    </div>
+    <details class="foto-koordinat-manual-v401">
+      <summary>Koordinat manual</summary>
+      <div class="foto-koordinat-grid-v270">
+        <label>Lat<input id="mKoord_${slot}_lat" inputmode="decimal" placeholder="-6.2…" oninput="koordinatManualV270('${slot}')"></label>
+        <label>Lng<input id="mKoord_${slot}_lng" inputmode="decimal" placeholder="106.8…" oninput="koordinatManualV270('${slot}')"></label>
+      </div>
+    </details>
     <input type="hidden" id="mKoord_${slot}_sumber" value="">
     <input type="hidden" id="mKoord_${slot}_waktu" value="">
     <input type="hidden" id="mKoord_${slot}_akurasi" value="">
     ${dok ? `<details class="foto-koordinat-koreksi-v270">
-      <summary>Koreksi koordinat foto yang sudah terunggah</summary>
+      <summary>Koreksi koordinat</summary>
       <div class="foto-koordinat-grid-v270">
         <label>Lat<input id="mKoreksi_${slot}_lat" inputmode="decimal" value="${k ? esc(k.lat) : ''}"></label>
         <label>Lng<input id="mKoreksi_${slot}_lng" inputmode="decimal" value="${k ? esc(k.lng) : ''}"></label>
       </div>
       <button type="button" class="ghost sm" onclick="submitKoordinatFotoV270(${t.id}, ${t.litmas_id}, ${dok.id}, '${slot}')">Simpan Koordinat</button>
-      <span class="muted small">Kosongkan keduanya = koordinat tidak tercatat.</span>
+
     </details>` : ''}
   </div>`;
 }
@@ -16553,7 +16618,7 @@ async function loadMonitoringLitmas(awal, diam) {
   const pipe = document.getElementById('monlitPipeline');
   if (pipe) {
     pipe.innerHTML = pipeline.map(p => `<button type="button" class="monlit-tahap${MONLIT.tahap === p.tahap ? ' aktif' : ''}" onclick="saringTahapMonlit('${p.tahap}')" aria-pressed="${MONLIT.tahap === p.tahap}">
-      <span class="monlit-tahap-label">${esc(p.label)}</span>
+      <span class="monlit-tahap-label">${esc(p.label)}${p.checkpoint_tanggal_label ? `<br><span class="muted small">${esc(p.checkpoint_tanggal_label)}</span>` : ''}</span>
       <span class="progress monlit-tahap-bar"><i style="width:${Math.round(p.jumlah / maxTahap * 100)}%"></i></span>
       <b>${p.jumlah}</b></button>`).join('');
   }
@@ -16586,7 +16651,7 @@ async function loadMonitoringLitmas(awal, diam) {
     ${rows.map(x => `<tr class="clickable" onclick="show('alur',${x.alur_id})">
       <td><b>${esc(x.klien_nama || '—')}</b><br><span class="muted small">${esc(noRegTampil(x) || '')}${x.kategori ? ' • ' + esc(x.kategori) : ''}</span>${x.data_belum_lengkap && x.data_belum_lengkap.belum_lengkap ? `<br>${dataAnakBelumLengkapBadgeHTML(x.data_belum_lengkap)}<br><span class="muted small">Kurang: ${esc((x.data_belum_lengkap.kurang_label || []).join(', '))}</span>` : ''}</td>
       <td>${esc(x.jenis || 'Litmas')}${x.litmas_no ? `<br><span class="muted small">${esc(x.litmas_no)}</span>` : ''}${x.pasal_gabungan ? `<br><span class="muted small">Pasal: ${esc(x.pasal_gabungan)}</span>` : ''}</td>
-      <td>${alurTahapBadge(x.tahap)}<br><span class="muted small">Tahap ${x.tahap_urutan} dari 9${x.umur_tahap_hari !== null && x.umur_tahap_hari !== undefined && x.status !== 'SELESAI' ? ' • ' + x.umur_tahap_hari + ' hari di tahap ini' : ''}</span></td>
+      <td>${alurTahapBadge(x.tahap)}${checkpointTerakhirTeksV402(x) ? `<br><span class="muted small">${checkpointTerakhirTeksV402(x)}</span>` : ''}<br><span class="muted small">Tahap ${x.tahap_urutan} dari 9${x.umur_tahap_hari !== null && x.umur_tahap_hari !== undefined && x.status !== 'SELESAI' ? ' • ' + x.umur_tahap_hari + ' hari di tahap ini' : ''}</span></td>
       <td>${esc(x.pk_nama || 'Belum ada PK')}</td>
       <td>${x.deadline ? fmtTgl(x.deadline) : '—'}<br>${sisaHariBadgeV383(x)}</td>
       <td><b>${esc((x.penanggung_jawab || {}).peran || '—')}</b>${(x.penanggung_jawab || {}).nama ? `<br><span class="small">${esc(x.penanggung_jawab.nama)}</span>` : ''}<br><span class="muted small">${esc((x.penanggung_jawab || {}).aksi || '')}</span>${x.penanggung_jawab_kelengkapan ? `<br><span class="small"><b>Kelengkapan data: ${esc(x.penanggung_jawab_kelengkapan.peran)}</b>${x.penanggung_jawab_kelengkapan.nama ? ' — ' + esc(x.penanggung_jawab_kelengkapan.nama) : ''}<br><span class="muted">${esc(x.penanggung_jawab_kelengkapan.aksi)}${x.penanggung_jawab_kelengkapan.pemohon ? ' • Pemohon: ' + esc(x.penanggung_jawab_kelengkapan.pemohon) : ''}</span></span>` : ''}${x.nomor_surat_keluar ? `<br><span class="small">Nomor surat keluar: ${esc(x.nomor_surat_keluar)}</span>` : (x.status_surat_keluar === 'MENUNGGU_OPERATOR' ? '<br><span class="small">Nomor surat keluar menunggu Operator Persuratan</span>' : '')}</td>
@@ -16795,6 +16860,8 @@ async function renderAlurDetail(v, id) {
     <div class="divider"></div>
     <div class="section-label" style="margin-top:0">Tahap alur</div>
     <div class="mini-steps">${ALUR_TAHAP_LIST.map((t, i) => { const cur = ALUR_TAHAP_LIST.indexOf(a.tahap_monitoring || tahapMonitoringFE(a.tahap)); return `<div class="mini-step ${i < cur ? 'done' : i === cur ? 'active' : ''}"><div class="mini-dot">${i < cur ? '✓' : i + 1}</div><div class="mini-label">${ALUR_TAHAP_LABEL_FE[t]}</div></div>`; }).join('')}</div>
+    <div class="section-label">Checkpoint tahap</div>
+    ${checkpointDetailHTMLV402(a) || '<p class="muted small">Belum ada checkpoint tercatat.</p>'}
     ${a.klien_id ? `<p class="hint" style="margin-top:10px"><button class="linklike" onclick="show('profil',${a.klien_id})">Profil Klien 360 klien →</button></p>` : ''}
   </div>
   <div class="card anim-in-2"><div class="card-head"><div><h3>${a.litmas_id ? 'Dokumen Tugas — Surat Perintah (Sprint)' : 'Surat Tugas'}</h3><p class="muted" style="margin:0">${a.litmas_id ? 'Satu penunjukan = satu Surat Perintah (Sprint).' : 'Diterbitkan otomatis saat PK ditunjuk untuk layanan non-Litmas.'}</p></div>

@@ -385,6 +385,24 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   Tugas Saya terpisah klien/penjamin; limpahan
   foto penjamin wajib, foto klien tidak.
   Web + mobile sama. Test tools/test-v400.mjs.
+- Modal bukti ringkas + perencanaan view saja
+  (v4.01, Fayhsa 29 Des 2026 08:32 WIB): modal
+  Langkah Tugas judul "Unggah Bukti", tanpa
+  checklist rinci (tetap di Detail), bantuan satu
+  baris, label pendek konsisten (Foto klien/
+  penjamin/RT-RW, Surat tugas Srikandi, Catatan),
+  wajib bertanda *, field grid dua kolom sejajar
+  jarak konsisten, HP satu kolom; koordinat
+  manual terlipat, GPS satu tombol. Tab Draft/
+  Asesmen ikut ringkas. Perencanaan & Surat
+  Perintah yang sudah diisi + nomor terbit tampil
+  view saja web+mobile (baca-saja, tanpa simpan/
+  ubah, hanya Unduh PDF; keperluan belum bernomor
+  tetap bisa diisi); server menolak ubah isi
+  sesudah terbit 409, kiriman sama idempoten,
+  perencanaan kosong boleh diisi sekali lalu
+  terkunci, non-Litmas satu nomor per tugas.
+  Test tools/test-v401.mjs.
 - Field perkara/program hanya di Assign Layanan, sekali, tidak
   dobel di Data Klien. Penjamin identitas saja, boleh beda tiap
   perkara, riwayat disimpan (lama Tidak Aktif, tidak ditimpa);
@@ -3651,3 +3669,17 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   sebelum menyatakan perilaku kode.
 - Kalau ragu antara dua penafsiran, tanya dulu sebelum mengubah
   perilaku sistem. Jawaban singkat dulu, hasil kerja setelahnya.
+- Checkpoint tanggal tahap + Detail rapi (v4.02,
+  Fayhsa 29 Des 2026 08:36 WIB): tiap status/tahap
+  ada checkpoint tanggal turunan aktivitas
+  sebenarnya (registrasi, assign, penunjukan,
+  bukti, draft, anev, Layak, TPP, Srikandi, wajib
+  lapor terakhir, pengakhiran), format Indonesia,
+  belum tercapai kosong jujur, satu sumber server
+  lib/checkpoint-tahap-v402.js web+mobile sama.
+  Daftar ringkas hanya checkpoint terakhir;
+  rincian penuh di Detail (Detail Tugas ber-bagian
+  Ringkasan/Checkpoint tahap/Bukti/Aksi, label
+  pendek, HP satu kolom, tombol aksi sekali tidak
+  dobel). Modal Unggah Bukti fokus unggah saja.
+  Test tools/test-v402.mjs.
