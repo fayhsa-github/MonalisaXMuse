@@ -310,6 +310,19 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   menyebut kurangnya + arahan Ubah Data; PERLU_PERBAIKAN
   tetap boleh; Dewasa tidak berubah sama sekali.
   Melengkapi lewat Ubah Data v3.90 existing.
+  Mandatori Dewasa (v4.45, Fayhsa 29 Des 2026
+  20:35 WIB): registrasi baru + Ubah Data klien
+  Dewasa wajib nama, NIK 16 digit, tempat/tanggal
+  lahir, jenis kelamin, kewarganegaraan, agama,
+  pekerjaan terakhir, pendidikan terakhir, minat
+  dan bakat, kelurahan, alamat jalan; penjamin
+  Dewasa wajib nama, hubungan, agama, tempat/
+  tanggal lahir, pendidikan, pekerjaan, alamat
+  jalan, kelurahan, No HP format benar, No KTP
+  16 digit (lib/mandatori-dewasa-v445.js, gerbang
+  server + tanda wajib tampilan, pesan menyebut
+  field kurang). Anak tetap v3.95/v4.40; data lama
+  tidak dikunci retroaktif untuk dibuka.
   Fokus 2027 (v4.40, Fayhsa 29 Des 2026 19:38 WIB):
   penanda/panel/badge + gerbang anev Layak/Sidang TPP
   hanya episode registrasi 2027 ke depan (tahun per
