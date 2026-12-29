@@ -54,7 +54,7 @@ cek('query jadwalHariIni tidak berubah (manual + turunan, scope sama)',
 cek('CSS HP: teks membungkus + pager membungkus + aturan 640px',
   css.includes('.dash-tabel th,.dash-tabel td{padding:9px 10px;vertical-align:top;overflow-wrap:anywhere}')
   && css.includes('.dash-pager .btn-row{flex-wrap:wrap}')
-  && css.includes('@media(max-width:640px)') && css.includes('.dash-tabel{font-size:13px}'));
+  && css.includes('@media(max-width:640px)') && css.includes('.dash-tabel{font-size:var(--fs-13)}'));
 
 console.log('== vm: perilaku paginasi (data sintetis) ==');
 const awal = app.indexOf('const DASH_PER_HALAMAN = 10;');

@@ -11,7 +11,7 @@ const html = readFileSync('public/index.html', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check app.js', true); }
 catch { cek('node --check app.js', false); }
-cek('APP_VERSION v4.47', app.includes("APP_VERSION = 'v4.47'"));
+cek('APP_VERSION v4.48', app.includes("APP_VERSION = 'v4.48'"));
 
 const aturan = css.match(/html\[data-tema="terang"\] \.auth-v8 \.kartu \.logo-asli\{([^}]*)\}/);
 cek('aturan logo login tema terang ada', !!aturan);
