@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.56';
+const APP_VERSION = 'v4.57';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -2889,7 +2889,7 @@ function hakAksi(modul, aksi) { return HAK && HAK[modul] ? !!HAK[modul][aksi] : 
 const PERAN_TAB_ANTREAN_SIDANG_V179 = ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU'];
 let SIDANG_TAB = 'antrean'; // tab aktif menu Sidang TPP gabungan
 let SIDANG_DETAIL_ID = null; // id jadwal bila sedang di detail, selain itu null
-function bisaLihatTabAntreanSidang() { return !!ME && PERAN_TAB_ANTREAN_SIDANG_V179.includes(ME.peran); }
+function bisaLihatTabAntreanSidang() { return !!ME && (PERAN_TAB_ANTREAN_SIDANG_V179.includes(ME.peran) || peranTambahanSaya().some(t => ['OPERATOR_TPP','KASUBSI_REGISTRASI','KASUBSI_BIMKEMAS','KASUBSI_BIMKER'].includes(t.peran)) || punyaFungsiKode('OPERATOR_TPP')); } // v4.57 pegawai Operator TPP/bantu Kasubsi ikut antrean
 function bisaLihatTabJadwalSidang() { return hakLihat('sidang') !== false; }
 // Klik tab dalam halaman: tidak mengganti halaman dan tidak memaksa
 // scroll (pola tab Anev/Profil, v1.78); entri history + hash kini
@@ -2919,7 +2919,11 @@ async function loadFungsiSaya() {
 }
 function fungsiSayaList() { return (FUNGSI_SAYA && FUNGSI_SAYA.fungsi) || []; }
 // v1.11 — apakah user yang login memegang satu fungsi tugas tertentu.
-function punyaFungsiKode(kode) { return fungsiSayaList().some(f => f.kode === kode); }
+function punyaFungsiKode(kode) { // v4.57 peran tambahan setara fungsi operatornya (cermin server punyaFungsi)
+  if (fungsiSayaList().some(f => f.kode === kode)) return true;
+  const peta = { OPERATOR_TPP: 'OPERATOR_TPP', OPERATOR_REGISTRASI: 'KASUBSI_REGISTRASI', OPERATOR_BIMKEMAS: 'KASUBSI_BIMKEMAS', OPERATOR_BIMKER: 'KASUBSI_BIMKER', OPERATOR_PERSURATAN: 'OPERATOR_PERSURATAN' };
+  return !!peta[kode] && peranTambahanSaya().some(t => t.peran === peta[kode]);
+}
 // v1.47 — seluruh registrasi hanya Bagian Registrasi (Kasubsi
 // Registrasi/Operator Registrasi) + Admin TU; Kepala/Kasi/Kasubsi lain
 // hanya melihat. Menu Litmas hanya tampil: tidak ada tombol tambah
@@ -10531,9 +10535,10 @@ const PERAN_INFO = {
   KASUBSI_BIMKEMAS: { label: 'Kasubsi Bimbingan Kemasyarakatan Anak/Dewasa', desc: 'Pembimbingan, pengawasan, izin & kelompok layanan seksinya; Anak/Dewasa mengikuti Seksi yang dipilih.' },
   KASUBSI_BIMKER: { label: 'Kasubsi Bimbingan Kerja Anak/Dewasa', desc: 'Asesmen kerja, program & penempatan mitra kerja sosial seksinya; Anak/Dewasa mengikuti Seksi yang dipilih.' },
   PK: { label: 'Pembimbing Kemasyarakatan', desc: 'Membuat Litmas, mendampingi & membimbing klien Anak dan Dewasa — hanya melihat beban kasus sendiri.' },
+  PEGAWAI: { label: 'Pegawai', desc: 'Bukan pejabat dan bukan PK — Tata Usaha, operator, arsip, umum. Bawaan hanya Beranda, Surat Perintah nomor sendiri & Kritik & Saran; hak kerja diberi lewat Atur Fungsi Tugas (Operator Registrasi/TPP/Persuratan/Bimkemas/Bimker) atau Atur Peran Tambahan pembantu Kasubsi.' },
   ADMIN_TU: { label: 'Admin TU', desc: 'Mengelola user, data referensi & hak akses. Satu-satunya yang boleh mengubah hak akses.' },
 };
-const PERAN_BADGE = { KEPALA: 'gold', KASI: 'info', KASUBSI_REGISTRASI: 'violet', KASUBSI_BIMKEMAS: 'violet', KASUBSI_BIMKER: 'violet', PK: '', ADMIN_TU: 'danger' };
+const PERAN_BADGE = { KEPALA: 'gold', KASI: 'info', KASUBSI_REGISTRASI: 'violet', KASUBSI_BIMKEMAS: 'violet', KASUBSI_BIMKER: 'violet', PK: '', PEGAWAI: 'info', ADMIN_TU: 'danger' };
 let USERS_ALL = [];
 let USERS_FILTER = { q: '', peran: '', seksi: '' };
 function peranBadge(u) {
@@ -10758,7 +10763,7 @@ async function simpanPeranTambahan(id) {
 
 /* ---------- Hak Akses (v1.7 — hanya Admin TU) ---------- */
 const HAK_AKSI = [['boleh_lihat', 'Lihat', 'L', 'lihat'], ['boleh_buat', 'Tambah', 'B', 'buat'], ['boleh_ubah', 'Ubah', 'U', 'ubah'], ['boleh_hapus', 'Hapus', 'H', 'hapus']];
-const HAK_PERAN_SINGKAT = { KEPALA: 'Kepala Bapas', KASI: 'Kasi Bimbingan Klien Anak/Dewasa', KASUBSI_REGISTRASI: 'Kasubsi Registrasi Anak/Dewasa', KASUBSI_BIMKEMAS: 'Kasubsi Bimbingan Kemasyarakatan Anak/Dewasa', KASUBSI_BIMKER: 'Kasubsi Bimbingan Kerja Anak/Dewasa', PK: 'Pembimbing Kemasyarakatan', ADMIN_TU: 'Admin TU' }; // v2.36 = label generik server
+const HAK_PERAN_SINGKAT = { KEPALA: 'Kepala Bapas', KASI: 'Kasi Bimbingan Klien Anak/Dewasa', KASUBSI_REGISTRASI: 'Kasubsi Registrasi Anak/Dewasa', KASUBSI_BIMKEMAS: 'Kasubsi Bimbingan Kemasyarakatan Anak/Dewasa', KASUBSI_BIMKER: 'Kasubsi Bimbingan Kerja Anak/Dewasa', PK: 'Pembimbing Kemasyarakatan', PEGAWAI: 'Pegawai', ADMIN_TU: 'Admin TU' }; // v2.36 = label generik server
 let HAK_DATA = null;
 let HAK_AWAL = {};
 function hakLevel(f) {
