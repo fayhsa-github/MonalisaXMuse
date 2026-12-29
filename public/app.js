@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.39';
+const APP_VERSION = 'v4.42';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -3182,12 +3182,20 @@ function dataAnakBelumLengkapBadgeHTML(status) {
 function dataAnakBelumLengkapNoticeHTML(status, pemohon) {
   if (!status || !status.belum_lengkap) return '';
   const kurang = (status.kurang_label || []).join(', ');
+  // v4.40 — fokus registrasi 2027+: gerbang anev/TPP
+  // hanya 2027+; selain itu dimunculkan karena dicari
+  // di Registrasi dan tetap bisa diubah di sini.
+  const ekor = status.gerbang_berlaku || status.fokus_2027
+    ? '<br>Registrasi, assign layanan, penunjukan PK, dan '
+      + 'pekerjaan PK tetap jalan. Anev Layak dan pendaftaran '
+      + 'Sidang TPP menunggu data ini lengkap lewat Ubah Data.'
+    : '<br>Registrasi sebelum 2027 tidak difokuskan untuk '
+      + 'kelengkapan ini dan anev/Sidang TPP tidak menunggu; '
+      + 'data tetap bisa dilengkapi di sini lewat Ubah Data.';
   return `<div class="notice"><b>${esc(LABEL_DATA_ANAK_BELUM_LENGKAP_V395)}.</b>`
     + (pemohon ? ` Pemohon: <b>${esc(pemohon)}</b>.` : '')
     + (kurang ? `<br>Yang masih kurang: ${esc(kurang)}.` : '')
-    + '<br>Registrasi, assign layanan, penunjukan PK, dan '
-    + 'pekerjaan PK tetap jalan. Anev Layak dan pendaftaran '
-    + 'Sidang TPP menunggu data ini lengkap lewat Ubah Data.</div>';
+    + ekor + '</div>';
 }
 function fungsiChipHTML(f) {
   const oto = f.otomatis_dari_jabatan || f.otomatis;
@@ -4755,7 +4763,7 @@ async function showIsi(view, arg, opts) {
   if (view === 'dashboard') { setPage('Beranda', ''); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderDashboard(v); return; }
   if (view === 'klien') { setPage('Daftar Klien', 'Daftar klien — registrasi lewat menu Registrasi'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderKlien(v); return; }
   if (view === 'perbaikan') { setPage('Data Perlu Perbaikan', 'Baris impor untuk diverifikasi'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderPerbaikan(v); return; }
-  if (view === 'registrasi') { if (arg) { setPage('Detail Registrasi', 'Registrasi, klien, penjamin & layanan'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderRegistrasiDetail(v, arg); return; } setPage('Registrasi', 'Antrean penerimaan & penunjukan PK'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderRegistrasi(v); return; }
+  if (view === 'registrasi') { if (arg) { setPage('Detail Registrasi', 'Registrasi, klien, penjamin & layanan'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderRegistrasiDetail(v, arg); return; } setPage('Registrasi', 'Antrean penerimaan & penunjukan PK'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderRegistrasi(v, opts); return; }
   if (view === 'registrasi-wizard') { setPage('Wizard Registrasi', 'Data Klien → Penjamin → Assign Layanan + Penunjukan PK'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderRegWizard(v, arg); return; }
   if (view === 'tugas-saya') { setPage('Tugas Saya', 'Tugas jangka pendek Anda'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderTugasSaya(v); return; }
   if (view === 'klien-bimbingan') { setPage('Klien Bimbingan', 'Caseload Pembimbingan Anda'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderKlienBimbinganV404(v); return; }
@@ -12981,7 +12989,15 @@ function regGantiHalamanV439(page) {
   muatRegistrasiV439().then(renderRegistrasiTable)
     .catch(e => toast('Gagal memuat registrasi: ' + e.message, 'err'));
 }
-async function renderRegistrasi(v) {
+async function renderRegistrasi(v, opts) {
+  // v4.41 — masuk menu Registrasi dari navigasi mulai filter
+  // bawaan (semua data scope tampil); filter lama tidak
+  // nyangkut mengosongkan tabel. Kembali dari detail /
+  // Back-Forward mempertahankan filter + halaman.
+  if (!opts || (!opts.kembali && !opts.dariHistory)) {
+    Object.assign(REGF, { tahap: '', jenis_masuk: '', q: '', kategori: '',
+      status: '', pk: '', tahun: '', penjamin: '', layanan: '', page: 1 });
+  }
   try { await muatRegistrasiV439(); }
   catch (e) { v.innerHTML = `<div class="alert">Gagal memuat antrean registrasi: ${esc(e.message)}</div><p class="muted small">Coba muat ulang; bila tetap gagal, hubungi Admin TU.</p>`; return; }
   const meta = REG_META || { counts: {}, aktif: 0, pk: [], tahun: [], layanan: [] };
@@ -12992,10 +13008,9 @@ async function renderRegistrasi(v) {
     <div class="card-head"><div><h2>Registrasi</h2><p class="muted" style="margin:0">Klien → penjamin → layanan → PK. Langkah berubah otomatis mengikuti langkah wizard. Klik baris untuk lanjut.</p></div>
     ${bisaBagianRegistrasi() ? `<button class="gold" onclick="show('registrasi-wizard', {fresh:true})" title="Wizard Registrasi: data klien, penjamin, assign layanan, penunjukan PK">+ Registrasi Baru</button>` : ''}</div>
     <div class="grid" style="margin-top:14px">
-      ${['DITERIMA', 'TERDAFTAR', 'PENJAMIN', 'LAYANAN', 'PK_DITUGASKAN'].map(t => `<div class="stat tahap-card ${REGF.tahap === t ? 'selected' : ''}" data-tahap="${t}" onclick="regFilterTahap('${t}')"><b data-count="${counts[t] || 0}">0</b><span>${REG_TAHAP_LABEL[t]}</span><div class="stat-sub">${t === 'DITERIMA' ? 'berkas baru masuk' : t === 'TERDAFTAR' ? 'klien sudah terdaftar' : t === 'PENJAMIN' ? 'penjamin selesai' : t === 'LAYANAN' ? 'layanan ter-assign' : 'PK ditugaskan'}</div></div>`).join('')}
+      ${['DITERIMA', 'TERDAFTAR', 'PENJAMIN', 'LAYANAN', 'PK_DITUGASKAN'].map(t => `<div class="stat tahap-card ${REGF.tahap === t ? 'selected' : ''}" data-tahap="${t}" role="button" tabindex="0" aria-label="Filter tahap ${REG_TAHAP_LABEL[t]}, ${counts[t] || 0} registrasi aktif" onclick="regFilterTahap('${t}')"><b data-count="${counts[t] || 0}">${(counts[t] || 0).toLocaleString('id-ID')}</b><span>${REG_TAHAP_LABEL[t]}</span><div class="stat-sub">${t === 'DITERIMA' ? 'berkas baru masuk' : t === 'TERDAFTAR' ? 'klien sudah terdaftar' : t === 'PENJAMIN' ? 'penjamin selesai' : t === 'LAYANAN' ? 'layanan ter-assign' : 'PK ditugaskan'}</div></div>`).join('')}
     </div>
-    <p class="hint" style="margin-top:10px">${aktif} registrasi aktif • ${counts.SELESAI || 0} selesai • ${counts.DITOLAK || 0} ditolak${counts.DIBATALKAN ? ' • ' + counts.DIBATALKAN + ' dibatalkan' : ''}</p>
-    <div id="regAnakBelumLengkap"></div>
+    <p class="hint" style="margin-top:10px">Kartu di atas menghitung <b>registrasi aktif per tahap</b> dalam cakupan Anda${meta.scope_teks ? ' (' + esc(meta.scope_teks) + ')' : ''} — klik kartu untuk menyaring tabel. ${aktif ? aktif + ' registrasi aktif' : 'Saat ini tidak ada registrasi aktif dalam cakupan ini'} • ${counts.SELESAI || 0} selesai • ${counts.DITOLAK || 0} ditolak • ${counts.DIBATALKAN || 0} dibatalkan${meta.total != null ? ' • total ' + meta.total + ' registrasi dalam cakupan' : ''}. Klien lama tanpa baris antrean tidak masuk hitungan kartu — cari lewat Ubah Data Klien.</p>
     ${bisaBagianRegistrasi() ? `<div class="divider"></div>
     <div class="section-label">Ubah Data Klien</div>
     <p class="hint">Semua klien, termasuk klien lama yang tidak ada di antrean di atas. Cari nama atau nomor register, lalu klik Ubah Data — data klien, penjamin, dan assign layanan diubah di wizard yang sama tanpa membuat antrean baru.</p>
@@ -13003,6 +13018,7 @@ async function renderRegistrasi(v) {
     <div id="regUbahHasil">${regUbahHasilHTML()}</div>
     <div class="divider"></div>` : ''}
     <div class="section-label">Filter Registrasi</div>
+    ${meta.scope_teks ? `<p class="hint">Tabel menampilkan ${esc(meta.scope_teks)}.</p>` : ''}
     <div class="toolbar reg-filter-v439">
       <div class="search"><input placeholder="Cari klien / no registrasi / penjamin / PK / layanan…" value="${esc(REGF.q)}" oninput="REGF.q=this.value; REGF.page=1; debounced('reg', () => muatRegistrasiV439().then(renderRegistrasiTable))"></div>
       <select aria-label="Filter kategori" onchange="regFilterUbahV439('kategori', this.value)"><option value="">Semua kategori</option>${[['Dewasa', 'Klien Dewasa'], ['Anak', 'Klien Anak'], ['TANPA', 'Tanpa kategori / belum terikat']].map(([v2, l]) => `<option value="${v2}" ${REGF.kategori === v2 ? 'selected' : ''}>${l}</option>`).join('')}</select>
@@ -13016,6 +13032,7 @@ async function renderRegistrasi(v) {
       <button class="ghost sm" onclick="regResetFilterV439()">Reset filter</button>
     </div>
     <div id="regList"></div>
+    <div id="regAnakBelumLengkap"></div>
   </div>`;
   animateCounters(v);
   renderRegistrasiTable();
@@ -13025,22 +13042,50 @@ async function renderRegistrasi(v) {
 // anak berjalan yang datanya belum lengkap dari pemohon
 // (kepolisian). Server menentukan scope (seksi Anak /
 // Kepala / Admin TU); di luar scope panel tidak tampil.
+const REG_ANAK = { q: '', page: 1, limit: 20, total: 0, totalSemua: 0, totalPages: 1 }; // v4.42
 async function loadAnakBelumLengkapV395() {
   const el = document.getElementById('regAnakBelumLengkap');
   if (!el) return;
+  const p = new URLSearchParams({ page: REG_ANAK.page, limit: REG_ANAK.limit });
+  if (REG_ANAK.q) p.set('q', REG_ANAK.q);
   let d;
-  try { d = await api('/api/registrasi/anak-belum-lengkap'); }
+  try { d = await api('/api/registrasi/anak-belum-lengkap?' + p.toString()); }
   catch (e) { el.innerHTML = ''; return; }
   const rows = d.rows || [];
+  REG_ANAK.total = d.total || 0;
+  REG_ANAK.totalSemua = d.total_semua != null ? d.total_semua : REG_ANAK.total;
+  REG_ANAK.page = d.page || 1; REG_ANAK.limit = d.limit || REG_ANAK.limit;
+  REG_ANAK.totalPages = d.totalPages || 1;
+  const dari = REG_ANAK.total ? (REG_ANAK.page - 1) * REG_ANAK.limit + 1 : 0;
+  const sampai = Math.min(REG_ANAK.total, REG_ANAK.page * REG_ANAK.limit);
+  const pager = `<div class="pager reg-pager-v439 anak-pager-v442">
+    <span class="muted small">Menampilkan ${dari}–${sampai} dari ${REG_ANAK.total} data${REG_ANAK.q ? ' hasil pencarian' : ''}</span>
+    <div class="btn-row">
+      <label class="small muted">Per halaman
+        <select aria-label="Data anak per halaman" onchange="REG_ANAK.limit=Number(this.value); REG_ANAK.page=1; loadAnakBelumLengkapV395()">
+          ${[10,20,50,100].map(n => `<option value="${n}" ${REG_ANAK.limit === n ? 'selected' : ''}>${n}</option>`).join('')}
+        </select></label>
+      <button class="ghost sm" ${REG_ANAK.page <= 1 ? 'disabled' : ''} onclick="REG_ANAK.page--; loadAnakBelumLengkapV395()">← Sebelumnya</button>
+      <span class="small">Hal ${REG_ANAK.page} / ${REG_ANAK.totalPages}</span>
+      <button class="ghost sm" ${REG_ANAK.page >= REG_ANAK.totalPages ? 'disabled' : ''} onclick="REG_ANAK.page++; loadAnakBelumLengkapV395()">Berikutnya →</button>
+    </div></div>`;
   el.innerHTML = `<div class="divider"></div>
-  <div class="section-label">Data Anak Belum Lengkap (${rows.length})</div>
-  <p class="hint">${esc(LABEL_DATA_ANAK_BELUM_LENGKAP_V395)}. Penanggung jawab: <b>Bagian Registrasi</b> — meminta data ke pemohon, bukan ke PK. PK tetap bekerja; anev Layak + pendaftaran Sidang TPP menunggu lengkap. Lengkapi lewat Ubah Data Klien di bawah.</p>
-  ${rows.length ? rows.map(r => `<div class="list-row"><div class="grow"><b>${esc(r.nama || '-')}</b> ${kategoriBadge(r.kategori)} ${dataAnakBelumLengkapBadgeHTML(r.data_belum_lengkap)}
-    <div class="meta">No register: ${esc(noRegTampil(r) || '-')}${r.layanan ? ' • Layanan: ' + esc(r.layanan) : ''} • Pemohon: <b>${esc(r.pemohon || 'belum tercatat')}</b> • Penanggung jawab: Bagian Registrasi</div>
-    <div class="meta">Kurang: ${esc((r.kurang_label || []).join(', '))}</div></div>
-    ${bisaBagianRegistrasi() ? `<button class="ghost sm" onclick="regUbahDataKlien(${r.klien_id})">Ubah Data</button>` : ''}</div>`).join('')
-    : '<p class="muted small">Tidak ada data anak berjalan yang belum lengkap.</p>'}
-  <div class="divider"></div>`;
+  <div class="section-label">Data Anak Belum Lengkap (${REG_ANAK.totalSemua})</div>
+  <p class="hint">${esc(LABEL_DATA_ANAK_BELUM_LENGKAP_V395)}. Fokus registrasi <b>2027 ke depan</b>; data sebelum 2027 tidak masuk daftar ini, tetapi tetap bisa dicari dan diubah lewat Ubah Data Klien di atas. Penanggung jawab: <b>Bagian Registrasi</b> — meminta data ke pemohon, bukan ke PK. PK tetap bekerja; anev Layak + pendaftaran Sidang TPP registrasi 2027+ menunggu lengkap.</p>
+  <div class="toolbar anak-filter-v442"><div class="search"><input aria-label="Cari data anak belum lengkap" placeholder="Cari nama / no register / pemohon / layanan / data kurang…" value="${esc(REG_ANAK.q)}" oninput="REG_ANAK.q=this.value; REG_ANAK.page=1; debounced('reg-anak', loadAnakBelumLengkapV395)"></div>
+  ${REG_ANAK.q ? '<button class="ghost sm" onclick="REG_ANAK.q=\'\'; REG_ANAK.page=1; loadAnakBelumLengkapV395()">Reset pencarian</button>' : ''}</div>
+  ${rows.length ? `<div class="table-wrap tabel-rapi-v407 anak-table-wrap-v442"><table class="tabel-rapi-v407 anak-table-v442"><thead><tr><th>No</th><th>Klien</th><th>No Register</th><th>Layanan</th><th>Pemohon</th><th>Data Kurang</th><th>Aksi</th></tr></thead><tbody>
+    ${rows.map((r, i) => `<tr>
+      <td data-label="No">${dari + i}</td>
+      <td data-label="Klien"><b>${esc(r.nama || '-')}</b> ${kategoriBadge(r.kategori)}<div class="meta">${dataAnakBelumLengkapBadgeHTML(r.data_belum_lengkap)}</div></td>
+      <td data-label="No Register">${esc(noRegTampil(r) || '-')}</td>
+      <td data-label="Layanan">${esc(r.layanan || '-')}${r.program ? '<div class="meta">' + esc(programLabel(r.program)) + '</div>' : ''}</td>
+      <td data-label="Pemohon"><b>${esc(r.pemohon || 'belum tercatat')}</b><div class="meta">Penanggung jawab: Bagian Registrasi</div></td>
+      <td data-label="Data Kurang">${(r.kurang_label || []).map(x => `<span class="badge warn anak-kurang-v442">${esc(x)}</span>`).join(' ') || '-'}</td>
+      <td data-label="Aksi">${bisaBagianRegistrasi() ? `<button class="primary sm" onclick="regUbahDataKlien(${r.klien_id})">Ubah Data</button>` : '<span class="muted small">Bagian Registrasi</span>'}</td>
+    </tr>`).join('')}
+    </tbody></table></div>` + pager
+    : emptyState('✓', REG_ANAK.q ? 'Tidak ada data anak yang cocok' : 'Data anak sudah lengkap', REG_ANAK.q ? 'Coba kata kunci lain atau reset pencarian.' : 'Tidak ada data anak registrasi 2027 ke depan yang belum lengkap.', REG_ANAK.q ? '<p><button class="ghost sm" onclick="REG_ANAK.q=\'\'; REG_ANAK.page=1; loadAnakBelumLengkapV395()">Reset pencarian</button></p>' : '') + (REG_ANAK.q ? pager : '')}`;
 }
 function syncRegTahapCards() { document.querySelectorAll('.tahap-card').forEach(c => c.classList.toggle('selected', c.dataset.tahap === REGF.tahap)); }
 function regFilterTahap(t) {
