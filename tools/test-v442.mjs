@@ -14,7 +14,7 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' });
     cek('node --check ' + f, true); } catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.52'"));
+cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.53'"));
 // Kartu: VERIFIKASI lama masuk Diterima, total/aktif konsisten.
 const rows = [
   { tahap: 'VERIFIKASI_DOKUMEN' }, { tahap: 'DITERIMA' },
@@ -44,7 +44,7 @@ cek('200 data halaman 2 isi 20 dari 10 halaman',
   hal.rows.length === 20 && hal.rows[0].id === 21 && hal.totalPages === 10);
 cek('UI pencarian + pager anak',
   app.includes('REG_ANAK') && app.includes('Cari nama / no register / pemohon / layanan')
-  && app.includes('anak-pager-v442') && app.includes('Reset pencarian'));
+  && app.includes('anak-pager-v442') && app.includes('Reset filter'));
 cek('tabel anak kepala + badge kurang + aksi',
   app.includes('anak-table-v442') && app.includes('<th>Data Kurang</th>')
   && app.includes('anak-kurang-v442') && app.includes('Ubah Data'));

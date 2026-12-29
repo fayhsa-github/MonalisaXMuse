@@ -12,7 +12,7 @@ const server = readFileSync('server.js', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.52'"));
+cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.53'"));
 // Paragraf penjelasan panel hilang seluruhnya.
 for (const frag of [
   'Fokus registrasi <b>2027 ke depan</b>',
@@ -27,7 +27,7 @@ cek('judul panel + total tetap',
   panel.includes('Data Anak Belum Lengkap (${REG_ANAK.totalSemua})'));
 cek('pencarian + reset tetap',
   panel.includes('Cari nama / no register / pemohon / layanan')
-  && panel.includes('Reset pencarian'));
+  && panel.includes('Reset filter'));
 cek('paginasi tetap', panel.includes('anak-pager-v442')
   && panel.includes('Menampilkan ${dari}–${sampai} dari ${REG_ANAK.total}'));
 cek('tabel + aksi Ubah Data tetap',
