@@ -26980,10 +26980,8 @@ function validasiLampiranAssignV393(k, daftar, wajibLampiran, jenisLayanan, prog
   if (ids.length > MAKS_LAMPIRAN_ASSIGN_V393) {
     throw { status: 400, error: `Lampiran Assign Layanan maks ${MAKS_LAMPIRAN_ASSIGN_V393} berkas — hapus lampiran tambahan yang tidak perlu dulu.` };
   }
-  if (ids.length && !peran.includes('UTAMA')) {
-    throw { status: 400, error: 'Pilih satu berkas sebagai Surat Usulan utama — lampiran pendukung saja tidak memenuhi lampiran wajib. '
-      + lampiranAssignV386.pesanLampiranKurang(jenisLayanan, program) };
-  }
+  // v4.37 — lampiran opsional: pendukung saja boleh
+  // dilampirkan menyusul, tidak ada gerbang wajib utama.
   const baris = ids.map(id => db.prepare('SELECT * FROM dokumen WHERE id=?').get(id));
   for (const [i, dok] of baris.entries()) {
     if (!dok || Number(dok.klien_id) !== Number(k.id)
@@ -27181,9 +27179,16 @@ function assignLayananInternal(klienId, payload, user) {
   const dokUsulanLampiran = lampiranAssignV393(b);
   const dokUsulanIds = dokUsulanLampiran.map(x => x.id);
   const dokUsulanId = (dokUsulanLampiran.find(x => x.peran === 'UTAMA') || {}).id || null;
-  if (!dokUsulanId) throw { status: 400, error: 'Pilih satu berkas sebagai Surat Usulan utama — lampiran pendukung saja tidak memenuhi lampiran wajib. ' + lampiranAssignV386.pesanLampiranKurang(jenisLayanan, program) };
-  validasiLampiranAssignV393(k, dokUsulanLampiran, wajibLampiran,
-    jenisLayanan, program, kedAktifSama ? kedAktifSama.id : null);
+  // v4.37 — upload dokumen usulan TIDAK mandatory
+  // (Fayhsa 29 Des 2026 17:36 WIB): jenis layanan dipilih
+  // dulu, isian mengikuti jenisnya, lampiran opsional bisa
+  // menyusul. Lampiran yang dilampirkan tetap divalidasi
+  // kepemilikan/kelompoknya; field wajib per jenis dan
+  // gerbang anev/TPP kelengkapan tidak berubah.
+  if (dokUsulanLampiran.length) {
+    validasiLampiranAssignV393(k, dokUsulanLampiran, wajibLampiran,
+      jenisLayanan, program, kedAktifSama ? kedAktifSama.id : null);
+  }
   let kedudukanId, kedudukanBaru;
   if (kedAktifSama) {
     kedudukanId = kedAktifSama.id;
@@ -27560,13 +27565,9 @@ app.put('/api/klien/:id/layanan/:kedudukanId', requireAuth, requireRegistrasi('r
     const cocok = dokTertaut.filter(d => d.peran_lampiran === 'PENDUKUNG'
       || !d.kelompok_lampiran
       || d.kelompok_lampiran === wajibUbah.kelompok);
-    if (dokTertaut.length && !cocok.length) {
-      return res.status(400).json({ error: 'Lampiran tertaut episode ini tidak cocok kelompok layanan baru — lampirkan lampiran kelompok baru. Berkas lama tidak dibuang. '
-        + lampiranAssignV386.pesanLampiranKurang(jenisLayanan, program) });
-    }
-    if (pindahKelompok && !cocok.length) {
-      return res.status(400).json({ error: lampiranAssignV386.pesanLampiranKurang(jenisLayanan, program) });
-    }
+    // v4.37 — pindah kelompok tanpa lampiran baru boleh:
+    // lampiran opsional menyusul, berkas lama tidak dibuang.
+    void pindahKelompok;
     dokUbahIds = cocok.map(d => d.id);
     dokUbahLampiran = cocok.map((d, i) => ({ id: d.id, peran: d.peran_lampiran === 'PENDUKUNG' ? 'PENDUKUNG' : (i === 0 ? 'UTAMA' : 'PENDUKUNG') }));
   }

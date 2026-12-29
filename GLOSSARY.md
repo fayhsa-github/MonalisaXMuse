@@ -380,3 +380,4 @@ beda-beda oleh orang atau agen berikutnya.
   JavaScript, MIT) lokal server + font Tinos lokal,
   tanpa LibreOffice GUI/Word dan tanpa kirim dokumen
   keluar; gagal jatuh ke docx-preview browser.
+- **Lampiran usulan opsional** (v4.37): dokumen usulan Assign Layanan tidak wajib diunggah untuk menyimpan; jenis layanan dipilih dulu dan isian mengikuti jenisnya, lampiran bisa menyusul.

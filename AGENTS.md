@@ -3766,3 +3766,4 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   dibuang), ONLYOFFICE (server Docker besar) ditolak.
   Tanpa dependensi npm baru/aplikasi GUI di PC.
   Test tools/test-v436.mjs.
+- **Lampiran usulan opsional** (v4.37, Fayhsa 29 Des 2026 17:36 WIB): upload dokumen usulan Assign Layanan tidak mandatory; tahapan input pilih tahap + jenis layanan/usulan dulu, isian berikutnya menyesuaikan jenis itu, lampiran opsional bisa menyusul (bila dilampirkan tetap divalidasi kepemilikan/kelompok). Field wajib per jenis dan gerbang anev/TPP kelengkapan tetap. Test tools/test-v437.mjs.
