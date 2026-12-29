@@ -31717,6 +31717,41 @@ try {
     }
   }
 } catch (e) { console.log('v3.78 kolom sprint generik dilewati:', e.message); }
+// v4.06 — Surat Perintah yang sudah dibuat tidak dibuat lagi,
+// nomor jangan dobel (Fayhsa 29 Des 2026 09:12 WIB): indeks
+// unik parsial satu nomor TERCATAT per (Litmas, keperluan) dan
+// per (tugas, keperluan) sebagai pagar keras di database,
+// di atas idempoten kode ambilNomorBukuPerintahV237. CAST
+// menyamakan id teks/angka lama. Bila data lama terlanjur
+// dobel indeks gagal dibuat — dicatat jujur, server tetap
+// jalan, idempoten kode tetap menjaga nomor berikutnya.
+try {
+  const indeksUnikV406 = [
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_sprint_unik_litmas_kep_v406
+       ON buku_surat_perintah(CAST(litmas_id AS INTEGER), keperluan_sprint)
+       WHERE status='TERCATAT' AND litmas_id IS NOT NULL
+         AND keperluan_sprint IS NOT NULL`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_sprint_unik_litmas_v406
+       ON buku_surat_perintah(CAST(litmas_id AS INTEGER))
+       WHERE status='TERCATAT' AND litmas_id IS NOT NULL
+         AND keperluan_sprint IS NULL`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_sprint_unik_tugas_kep_v406
+       ON buku_surat_perintah(CAST(tugas_id AS INTEGER), keperluan_sprint)
+       WHERE status='TERCATAT' AND tugas_id IS NOT NULL
+         AND keperluan_sprint IS NOT NULL`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_sprint_unik_tugas_v406
+       ON buku_surat_perintah(CAST(tugas_id AS INTEGER))
+       WHERE status='TERCATAT' AND tugas_id IS NOT NULL
+         AND keperluan_sprint IS NULL
+         AND COALESCE(cara,'SPRINT')='SPRINT'`,
+  ];
+  for (const sql of indeksUnikV406) {
+    try { db.exec(sql); } catch (e) {
+      console.log('v4.06 indeks unik sprint dilewati (data lama '
+        + 'mungkin dobel):', e.message);
+    }
+  }
+} catch (e) { console.log('v4.06 indeks unik sprint dilewati:', e.message); }
 
 function adalahOperatorPersuratan(user) {
   return !!user && (user.peran === 'ADMIN_TU' || punyaFungsi(user.id, 'OPERATOR_PERSURATAN'));
@@ -32500,9 +32535,99 @@ function cekKunciPerencanaanV401(sudahAda, sprint, perihal) {
       + ' sudah terbit — perencanaan hanya bisa dilihat, tidak bisa diubah lagi.'
     : null;
 }
+// v4.06 — cari Surat Perintah TERCATAT yang sudah ada untuk
+// (Litmas|tugas, keperluan): satu sumber idempoten keras.
+// Keperluan persis menang; baris lama tanpa keperluan hanya
+// diklaim bila satu-satunya baris (keperluan berikutnya nomor
+// baru); tanpa keperluan diminta, baris pertama yang ada.
+function cariSprintTerbitV406(litmasId, tugasId, keperluan) {
+  const syarat = [];
+  const param = [];
+  if (litmasId) {
+    syarat.push(`CAST(litmas_id AS INTEGER)=CAST(? AS INTEGER)`);
+    param.push(sid(litmasId));
+  }
+  if (tugasId) {
+    syarat.push(`CAST(tugas_id AS INTEGER)=CAST(? AS INTEGER)`);
+    param.push(sid(tugasId));
+  }
+  if (!syarat.length) return null;
+  const rows = db.prepare(`SELECT * FROM buku_surat_perintah
+    WHERE status='TERCATAT' AND (${syarat.join(' OR ')})
+    ORDER BY id ASC`).all(...param);
+  if (!rows.length) return null;
+  if (keperluan) {
+    return rows.find(r => r.keperluan_sprint === keperluan)
+      || (rows.length === 1 && !rows[0].keperluan_sprint
+        ? rows[0] : null);
+  }
+  return rows[0];
+}
 function ambilNomorBukuPerintahV237(user, jenis, tanggalSurat, perihal, litmasId, sprint) {
   const tahun = Number(String(tanggalSurat).slice(0, 4));
   return jalankanTransaksi(() => {
+    // v4.06 — idempoten keras satu nomor per tugas+keperluan
+    // (dan per Litmas+keperluan): yang sudah bernomor tidak
+    // dibuat lagi, klik ulang/race mengembalikan nomor yang
+    // sama, klasifikasi apa pun. Ambil Nomor Saja tanpa
+    // tugas/Litmas tetap tiap ambil nomor baru (manual).
+    const tugasIdV406 = sprint && sprint.tugas_id
+      && String(sprint.cara || 'SPRINT').toUpperCase() === 'SPRINT'
+      ? sprint.tugas_id : null;
+    if (litmasId || tugasIdV406) {
+      const keperluanV406 = (sprint && sprint.keperluan_sprint) || null;
+      let adaV406 = cariSprintTerbitV406(
+        litmasId, tugasIdV406, keperluanV406);
+      if (adaV406) {
+        if (keperluanV406 && !adaV406.keperluan_sprint) {
+          try {
+            db.prepare(`UPDATE buku_surat_perintah
+              SET keperluan_sprint=? WHERE id=?`)
+              .run(keperluanV406, adaV406.id);
+            adaV406 = { ...adaV406, keperluan_sprint: keperluanV406 };
+          } catch (e) { /* kolom lama */ }
+        }
+        const kunciV406 = cekKunciPerencanaanV401(
+          adaV406, sprint, perihal);
+        if (kunciV406) return { error: kunciV406, statusHttp: 409 };
+        // Perencanaan lama masih kosong (nomor diambil dulu):
+        // isi sekali dari kiriman ini, nomor tetap yang sama.
+        if (sprint && !['jenis_sprint','menimbang','dasar','untuk',
+          'tanggal_pelaksanaan','tempat']
+          .some(k => String(adaV406[k] || '').trim())) {
+          try {
+            db.prepare(`UPDATE buku_surat_perintah SET jenis_sprint=?,
+              menimbang=?, dasar=?, untuk=?, tanggal_pelaksanaan=?,
+              tempat=?, tugas_id=COALESCE(tugas_id, ?),
+              litmas_id=COALESCE(litmas_id, ?),
+              deskripsi=COALESCE(deskripsi, ?),
+              unit_peminta=COALESCE(unit_peminta, ?),
+              cara=COALESCE(cara, ?),
+              keperluan_sprint=COALESCE(keperluan_sprint, ?)
+              WHERE id=?`)
+              .run(sprint.jenis_sprint || null,
+                sprint.menimbang || null, sprint.dasar || null,
+                sprint.untuk || null,
+                sprint.tanggal_pelaksanaan || null,
+                sprint.tempat || null, tugasIdV406,
+                litmasId || null, sprint.deskripsi || null,
+                sprint.unit_peminta || null, sprint.cara || null,
+                keperluanV406, adaV406.id);
+            adaV406 = db.prepare(
+              'SELECT * FROM buku_surat_perintah WHERE id=?')
+              .get(adaV406.id);
+          } catch (e) { /* isi lama tetap */ }
+        }
+        if (litmasId) {
+          try {
+            db.prepare(`UPDATE surat_perintah SET nomor=?
+              WHERE litmas_id IN (?, ?||'.0') AND nomor LIKE '%…..%'`)
+              .run(adaV406.nomor, sid(litmasId), sid(litmasId));
+          } catch (e) { /* sprint belum ada */ }
+        }
+        return { catatan: adaV406, sudahAda: true };
+      }
+    }
     // v4.01 — tugas non-Litmas: satu perencanaan bernomor per
     // tugas (+keperluan), klik ulang tidak menerbitkan baru.
     if (!litmasId && sprint && sprint.tugas_id
@@ -32596,7 +32721,9 @@ function ambilNomorBukuPerintahV237(user, jenis, tanggalSurat, perihal, litmasId
     const urut = urutBerikutnyaV237('buku_surat_perintah', jenis, tahun);
     const nomor = nomorPersuratanV237(jenis, urut, tahun);
     const sp = sprint || {};
-    const info = db.prepare(`INSERT INTO buku_surat_perintah
+    let info;
+    try {
+    info = db.prepare(`INSERT INTO buku_surat_perintah
       (tahun, urut, nomor, jenis_id, jenis_nama, klasifikasi, tanggal_surat, perihal,
        pic_id, pic_nama, litmas_id, jenis_sprint, menimbang, dasar, untuk,
        tanggal_pelaksanaan, tempat, tugas_id, deskripsi, unit_peminta, cara,
@@ -32609,6 +32736,15 @@ function ambilNomorBukuPerintahV237(user, jenis, tanggalSurat, perihal, litmasId
         sp.tugas_id || null, sp.deskripsi || null,
         sp.unit_peminta || null, sp.cara || null,
         sp.keperluan_sprint || null);
+    } catch (e) {
+      // v4.06 — race menabrak indeks unik (tugas/Litmas +
+      // keperluan yang sama baru saja terbit): kembalikan
+      // nomor yang sudah ada, jangan nomor dobel.
+      const adaRace = cariSprintTerbitV406(litmasId,
+        sp.tugas_id || null, sp.keperluan_sprint || null);
+      if (adaRace) return { catatan: adaRace, sudahAda: true };
+      throw e;
+    }
     if (litmasId && jenis.kode === 'PK.07.01') {
       try {
         db.prepare(`UPDATE surat_perintah SET nomor=?
