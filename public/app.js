@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.42';
+const APP_VERSION = 'v4.43';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -13038,6 +13038,9 @@ async function renderRegistrasi(v, opts) {
   renderRegistrasiTable();
   loadAnakBelumLengkapV395();
 }
+// v4.43 — paragraf penjelasan panel dihapus (Fayhsa
+// 29 Des 2026 20:22 WIB); judul + pencarian/paginasi/
+// tabel saja, aturan di baliknya tidak berubah.
 // v3.95 — panel daftar kelengkapan Bagian Registrasi:
 // anak berjalan yang datanya belum lengkap dari pemohon
 // (kepolisian). Server menentukan scope (seksi Anak /
@@ -13071,7 +13074,6 @@ async function loadAnakBelumLengkapV395() {
     </div></div>`;
   el.innerHTML = `<div class="divider"></div>
   <div class="section-label">Data Anak Belum Lengkap (${REG_ANAK.totalSemua})</div>
-  <p class="hint">${esc(LABEL_DATA_ANAK_BELUM_LENGKAP_V395)}. Fokus registrasi <b>2027 ke depan</b>; data sebelum 2027 tidak masuk daftar ini, tetapi tetap bisa dicari dan diubah lewat Ubah Data Klien di atas. Penanggung jawab: <b>Bagian Registrasi</b> — meminta data ke pemohon, bukan ke PK. PK tetap bekerja; anev Layak + pendaftaran Sidang TPP registrasi 2027+ menunggu lengkap.</p>
   <div class="toolbar anak-filter-v442"><div class="search"><input aria-label="Cari data anak belum lengkap" placeholder="Cari nama / no register / pemohon / layanan / data kurang…" value="${esc(REG_ANAK.q)}" oninput="REG_ANAK.q=this.value; REG_ANAK.page=1; debounced('reg-anak', loadAnakBelumLengkapV395)"></div>
   ${REG_ANAK.q ? '<button class="ghost sm" onclick="REG_ANAK.q=\'\'; REG_ANAK.page=1; loadAnakBelumLengkapV395()">Reset pencarian</button>' : ''}</div>
   ${rows.length ? `<div class="table-wrap tabel-rapi-v407 anak-table-wrap-v442"><table class="tabel-rapi-v407 anak-table-v442"><thead><tr><th>No</th><th>Klien</th><th>No Register</th><th>Layanan</th><th>Pemohon</th><th>Data Kurang</th><th>Aksi</th></tr></thead><tbody>
