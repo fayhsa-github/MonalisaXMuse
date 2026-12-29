@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.64';
+const APP_VERSION = 'v4.66';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -6006,7 +6006,7 @@ async function loadKlien() {
   const seq = ++_klienSeqV242; // v2.42 abaikan respons basi
   if (!KLIEN_ROWS.length) el.innerHTML = skeletonSection('tabel'); // v2.42 tabel lama tetap tampil saat mencari
   else el.style.opacity = '.55';
-  const qs = new URLSearchParams({ page: String(KLIEN_PAGE), limit: String(KLIEN_LIMIT) });
+  const qs = new URLSearchParams({ page: String(KLIEN_PAGE), limit: String(KLIEN_LIMIT), ringkas: '1' }); // v4.65
   if (KLIEN_FILTER.q) qs.set('q', KLIEN_FILTER.q);
   if (KLIEN_FILTER.program) qs.set('program', KLIEN_FILTER.program);
   if (KLIEN_FILTER.kategori) qs.set('kategori', KLIEN_FILTER.kategori);
@@ -11012,6 +11012,8 @@ function gotoPage(ns, p) {
   else if (ns === 'perbaikan-kategori') { PERB_KAT.page = p; loadPerbaikanKategoriList(); }
   else if (ns === 'mon') { MON.page = p; loadMonitoringList(); }
   else if (ns === 'monlit') { MONLIT.page = p; loadMonitoringLitmas(); }
+  else if (ns === 'tugassaya') { TGS.page = p; renderTugasSaya($('#appView')); }
+  else if (ns === 'tugaspk') { TUGPK.page = p; loadTugasPKList(); }
 }
 const _debTimers = {};
 function debounced(key, fn, ms) { clearTimeout(_debTimers[key]); _debTimers[key] = setTimeout(fn, ms || 250); } // v2.42: 400->250ms, terasa responsif
@@ -11341,7 +11343,7 @@ function pemohonLitmasHTML(l) {
 async function loadLitmasList() {
   const el = $('#litmasList'); if (!el) return;
   el.innerHTML = skeletonSection('tabel'); // v2.05
-  const qs = new URLSearchParams({ page: String(LITMAS.page), limit: String(LITMAS.limit) });
+  const qs = new URLSearchParams({ page: String(LITMAS.page), limit: String(LITMAS.limit), ringkas: '1' }); // v4.65
   if (LITMAS.q) qs.set('q', LITMAS.q);
   if (LITMAS.status) qs.set('status', LITMAS.status);
   if (LITMAS.pk_id) qs.set('pk_id', LITMAS.pk_id);
@@ -15253,7 +15255,7 @@ async function renderKlienBimbinganV404(v) {
   </div>`;
 }
 /* ---------- Tugas Saya (PK) ---------- */
-const TGS = { status: '' };
+const TGS = { status: '', page: 1, limit: 20, total: 0, totalPages: 1, hitung: null }; // v4.65 paginasi server
 let TGS_ROWS = [];
 async function renderTugasSaya(v) {
   // v1.65 — khusus PK (pejabat lewat Tugas PK); pengaman bila
@@ -15263,7 +15265,10 @@ async function renderTugasSaya(v) {
     return;
   }
   let rows = [];
-  try { rows = pagedRows(await api('/api/tugas?lingkup=tugas-saya')).rows; } // v4.04 jangka pendek
+  try { const d465 = await api('/api/tugas?lingkup=tugas-saya&ringkas=1&page=' + TGS.page + '&limit=' + TGS.limit + (TGS.status ? '&status=' + encodeURIComponent(TGS.status) : ''));
+    const pg465 = pagedRows(d465); rows = pg465.rows;
+    TGS.total = pg465.total; TGS.totalPages = pg465.totalPages; TGS.page = pg465.page;
+    TGS.hitung = d465.hitung_status || null; } // v4.65 paginasi + ringkas server
   catch (e) { v.innerHTML = `<div class="alert">Gagal memuat tugas: ${esc(e.message)}</div><p class="muted small">Coba muat ulang; bila tetap gagal, hubungi Admin TU.</p>`; return; }
   TGS_ROWS = rows;
   const notifHTML = await persuratanNotifikasiHTML(); // v2.37
@@ -15271,8 +15276,8 @@ async function renderTugasSaya(v) {
   <div class="card anim-in-1 card-tugas-saya-v420">
     <div class="card-head"><div><h2>Tugas Saya</h2><p class="muted" style="margin:0">Tugas jangka pendek Anda. Pembimbingan di menu Klien Bimbingan.</p></div></div>
     <div class="toolbar toolbar-tugas-saya">
-      <select onchange="TGS.status=this.value; renderTugasSayaTable()"><option value="">Semua status</option>${[['BARU', 'Tugas Baru'], ['DIPROSES', 'Tugas Diproses'], ['SELESAI', 'Tugas Selesai']].map(([val, lab]) => `<option value="${val}" ${TGS.status === val ? 'selected' : ''}>${lab}</option>`).join('')}</select>
-      <span class="meta-penanda">${rows.filter(t => t.status === 'BARU').length} baru • ${rows.filter(t => t.status === 'DIPROSES').length} diproses</span>
+      <select onchange="TGS.status=this.value; TGS.page=1; renderTugasSaya($('#appView'))"><option value="">Semua status</option>${[['BARU', 'Tugas Baru'], ['DIPROSES', 'Tugas Diproses'], ['SELESAI', 'Tugas Selesai']].map(([val, lab]) => `<option value="${val}" ${TGS.status === val ? 'selected' : ''}>${lab}</option>`).join('')}</select>
+      <span class="meta-penanda">${TGS.hitung ? TGS.hitung.BARU : rows.filter(t => t.status === 'BARU').length} baru • ${TGS.hitung ? TGS.hitung.DIPROSES : rows.filter(t => t.status === 'DIPROSES').length} diproses</span>
     </div>
     <div id="tugasSayaList"></div>
   </div>`;
@@ -15756,7 +15761,7 @@ function aksiTugasHTML(t) {
 }
 function renderTugasSayaTable() {
   const el = $('#tugasSayaList'); if (!el) return;
-  const rows = TGS_ROWS.filter(t => !TGS.status || t.status === TGS.status);
+  const rows = TGS_ROWS; // v4.65 status disaring server
   if (!rows.length) { el.innerHTML = emptyState('✅', 'Tidak ada tugas', TGS.status ? 'Tidak ada tugas berstatus ' + TGS.status + '.' : 'Belum ada tugas yang ditugaskan kepada Anda.'); return; }
   el.innerHTML = `<div class="table-wrap tugas-wrap tabel-rapi-v407"><table class="tugas-tabel">
     <thead><tr><th class="col-klien">Klien</th><th class="col-litmas">Litmas / Tugas</th><th class="col-tenggat">Tenggat</th><th class="col-status">Status</th><th class="col-aksi">Aksi</th></tr></thead>
@@ -15766,16 +15771,20 @@ function renderTugasSayaTable() {
       <td class="col-tenggat" data-label="Tenggat">${tenggatTugasHTML(t)}</td>
       <td class="col-status" data-label="Status">${tugasBadgeHTML(t)}${t.pelaksanaan && t.pelaksanaan.aksi_berikutnya ? `<span class="meta-v407 meta-berikut-v420"><b>Berikutnya:</b> ${esc(t.pelaksanaan.aksi_berikutnya.label)}</span>` : ''}${t.wajib_lapor_jatuh_tempo ? `<span class="meta-v407"><span class="meta-penanda warn">${esc(t.wajib_lapor_jatuh_tempo.label)}</span></span>` : ''}${checkpointTerakhirTeksV402(t) ? `<span class="meta-v407 meta-checkpoint-v420">${checkpointTerakhirTeksV402(t)}</span>` : ''}</td>
       <td class="col-aksi" data-label="Aksi">${aksiTugasHTML(t)}</td>
-    </tr>`).join('')}</tbody></table></div>`;
+    </tr>`).join('')}</tbody></table></div>${pagerHTML(TGS.total, TGS.page, TGS.totalPages, TGS.limit, 'tugassaya')}`;
 }
 // v1.76 — Detail tugas: tempat checklist rinci + deskripsi +
 // pengingat (bukan di daftar). v1.80 (Fayhsa 16 Des 2026 malam):
 // semua tombol di modal ini dihilangkan kecuali close (×) bawaan
 // modal + tombol Unduh checklist; aksi tugas lewat tombol di
 // tabel Tugas Saya.
-function openDetailTugasModal(id) {
-  const t = TGS_ROWS.find(x => x.id === id);
+async function openDetailTugasModal(id) {
+  let t = TGS_ROWS.find(x => x.id === id);
   if (!t) { toast('Tugas tidak ditemukan.', 'err'); return; }
+  try { const segar465 = await api('/api/tugas/' + id); // v4.65 detail saat dibuka
+    t = { ...t, ...segar465 };
+    TGS_ROWS = TGS_ROWS.map(x => x.id === id ? t : x);
+  } catch (e) { /* pakai baris daftar */ }
   const desk = deskripsiTugasBersih(t);
   const pel = t.pelaksanaan;
   // v4.05 — Detail Tugas pola baku standar UI
@@ -15879,11 +15888,9 @@ async function submitMulaiTugas(id) {
 async function openLangkahTugasModal(id) {
   let t = TGS_ROWS.find(x => x.id === id);
   if (!t) { toast('Tugas tidak ditemukan.', 'err'); return; }
-  try {
-    const rows = pagedRows(await api('/api/tugas')).rows;
-    TGS_ROWS = rows;
-    t = rows.find(x => x.id === id) || t;
-    if (CUR_VIEW === 'tugas-saya') renderTugasSayaTable();
+  try { const segar465 = await api('/api/tugas/' + id); // v4.65 detail saat dibuka, bukan semua tugas
+    t = { ...t, ...segar465 };
+    TGS_ROWS = TGS_ROWS.map(x => x.id === id ? t : x);
   } catch (e) { /* pakai data yang ada */ }
   const pel = t.pelaksanaan || {};
   const perluRevisi = pel.tahap === 'PERLU_PERBAIKAN';
@@ -16417,16 +16424,16 @@ async function uploadFinalisasiTugas(tugasId) {
 }
 
 /* ---------- Tugas PK (Kepala/Kasi/Kasubsi/Admin TU) ---------- */
-const TUGPK = { pk_id: '', status: '', q: '' };
+const TUGPK = { pk_id: '', status: '', q: '', page: 1, limit: 20, total: 0, totalPages: 1 }; // v4.65
 let TUGPK_ROWS = [];
 async function renderTugasPK(v) {
   v.innerHTML = `
   <div class="card anim-in-1">
     <div class="card-head"><div><h2>Tugas PK</h2><p class="muted" style="margin:0">Tugas lahir dari assign layanan + penunjukan PK. Klien Aktif Bimbingan dialihkan ke PK lain dari Profil Klien 360 (tombol Alihkan ke PK Lain).</p></div></div>
     <div class="toolbar">
-      <div class="search"><input placeholder="Cari nama klien / jenis tugas…" value="${esc(TUGPK.q)}" oninput="TUGPK.q=this.value; debounced('tugpk', renderTugasPKTable)"></div>
-      <select onchange="TUGPK.pk_id=this.value; loadTugasPKList()"><option value="">Semua PK</option>${PKLIST.map(p => `<option value="${p.id}" ${String(TUGPK.pk_id) === String(p.id) ? 'selected' : ''}>${esc(p.nama)}</option>`).join('')}</select>
-      <select onchange="TUGPK.status=this.value; loadTugasPKList()"><option value="">Semua status</option>${[['BARU', 'Tugas Baru'], ['DIPROSES', 'Tugas Diproses'], ['SELESAI', 'Tugas Selesai']].map(([val, lab]) => `<option value="${val}" ${TUGPK.status === val ? 'selected' : ''}>${lab}</option>`).join('')}</select>
+      <div class="search"><input placeholder="Cari nama klien / jenis tugas…" value="${esc(TUGPK.q)}" oninput="TUGPK.q=this.value; debounced('tugpk', ()=>{TUGPK.page=1; loadTugasPKList();})"></div>
+      <select onchange="TUGPK.pk_id=this.value; TUGPK.page=1; loadTugasPKList()"><option value="">Semua PK</option>${PKLIST.map(p => `<option value="${p.id}" ${String(TUGPK.pk_id) === String(p.id) ? 'selected' : ''}>${esc(p.nama)}</option>`).join('')}</select>
+      <select onchange="TUGPK.status=this.value; TUGPK.page=1; loadTugasPKList()"><option value="">Semua status</option>${[['BARU', 'Tugas Baru'], ['DIPROSES', 'Tugas Diproses'], ['SELESAI', 'Tugas Selesai']].map(([val, lab]) => `<option value="${val}" ${TUGPK.status === val ? 'selected' : ''}>${lab}</option>`).join('')}</select>
     </div>
     <div id="tugasPkList">${skeletonSection('daftar')}</div>
   </div>`;
@@ -16435,18 +16442,20 @@ async function renderTugasPK(v) {
 async function loadTugasPKList() {
   const el = $('#tugasPkList'); if (!el) return;
   el.innerHTML = skeletonSection('daftar'); // v2.05
-  const qs = new URLSearchParams();
+  const qs = new URLSearchParams({ ringkas: '1', page: String(TUGPK.page), limit: String(TUGPK.limit) }); // v4.65
   if (TUGPK.pk_id) qs.set('pk_id', TUGPK.pk_id);
   if (TUGPK.status) qs.set('status', TUGPK.status);
+  if (TUGPK.q) qs.set('q', TUGPK.q);
   try {
-    TUGPK_ROWS = pagedRows(await api('/api/tugas' + (qs.toString() ? '?' + qs.toString() : ''))).rows;
+    const pg465 = pagedRows(await api('/api/tugas?' + qs.toString()));
+    TUGPK_ROWS = pg465.rows; TUGPK.total = pg465.total;
+    TUGPK.totalPages = pg465.totalPages; TUGPK.page = pg465.page;
     renderTugasPKTable();
   } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat tugas: ${esc(e.message)}</div><p class="muted small">Coba muat ulang; bila tetap gagal, hubungi Admin TU.</p>`; }
 }
 function renderTugasPKTable() {
   const el = $('#tugasPkList'); if (!el) return;
-  const q = (TUGPK.q || '').toLowerCase();
-  const rows = TUGPK_ROWS.filter(t => !q || (t.klien_nama || '').toLowerCase().includes(q) || (t.jenis_tugas || '').toLowerCase().includes(q));
+  const rows = TUGPK_ROWS; // v4.65 pencarian disaring server
   if (!rows.length) { el.innerHTML = emptyState('📋', 'Tidak ada tugas yang cocok', 'Coba ubah kata kunci atau reset filter PK/status.'); return; }
   el.innerHTML = `<div class="table-wrap tabel-rapi-v407"><table class="tabel-rapi-v407"><thead><tr><th>Jenis Tugas</th><th>Klien</th><th>PK</th><th>Tenggat</th><th>Status</th><th></th></tr></thead><tbody>
   ${rows.map(t => { const d = daysUntil(t.deadline); return `<tr>
@@ -16456,7 +16465,7 @@ function renderTugasPKTable() {
     <td>${tenggatTugasHTML(t)}</td>
     <td>${tugasBadgeHTML(t)}${t.pelaksanaan && t.pelaksanaan.alur_baru && (!t.progres_litmas_label || t.pelaksanaan.rencana_tanggal_pelaksanaan || t.pelaksanaan.versi_draft) ? `<br><span class="muted small">${!t.progres_litmas_label ? esc(t.pelaksanaan.label) : ''}${t.pelaksanaan.rencana_tanggal_pelaksanaan ? (t.progres_litmas_label ? 'rencana ' : ' • rencana ') + fmtTgl(t.pelaksanaan.rencana_tanggal_pelaksanaan) : ''}${t.pelaksanaan.versi_draft ? ' • draft v' + esc(t.pelaksanaan.versi_draft) : ''}</span>` : ''}</td>
     <td>${t.status !== 'SELESAI' && t.sifat_tugas !== 'AD_HOC' && bisaBagianRegistrasi() ? `<button class="ghost sm" onclick="openAlihTugasModal(${t.id})">⇄ Alihkan</button>` : ''}</td></tr>`; }).join('')}
-  </tbody></table></div>`;
+  </tbody></table></div>${pagerHTML(TUGPK.total, TUGPK.page, TUGPK.totalPages, TUGPK.limit, 'tugaspk')}`;
 }
 // v1.91 — Alih PK klien pembimbingan aktif dari Profil Klien 360.
 // Satu pintu jelas untuk klien Aktif Bimbingan (tombol hanya tampil
@@ -17761,7 +17770,7 @@ async function renderMonitoring(v) {
 async function loadMonitoringList() {
   const el = $('#monList'); if (!el) return;
   el.innerHTML = skeletonSection('tabel'); // v2.05
-  const qs = new URLSearchParams({ page: String(MON.page), limit: '20', terdaftar: '1' }); // v1.56 sinkron tugas
+  const qs = new URLSearchParams({ page: String(MON.page), limit: '20', terdaftar: '1', ringkas: '1' }); // v4.65 ringkas
   if (MON.q) qs.set('q', MON.q);
   if (MON.tahap) qs.set('tahap', MON.tahap);
   try {
@@ -21741,19 +21750,14 @@ function monaTeksSapaanV335(teks) {
 }
 function monaSapaanV319() {
   const nama = ' ' + monaSapaanPenggunaV335();
-  // v3.70 — sapaan awal natural (Fayhsa 25 Des 2026 02:14
-  // WIB balasan Mona masih baku), contoh sesuai peran:
-  // PK caseload sendiri tanpa contoh "pknya siapa?".
+  // v4.66 — sapaan ringkas, tanpa daftar kemampuan panjang
+  // (Fayhsa 29 Des 2026 23:53 WIB).
   const contoh = ME && ME.peran === 'PK'
-    ? '"deadline Litmas terdekatku kapan?", "siapa yang wajib lapor '
-      + 'minggu ini?", atau "klienku yang berakhir tahun depan siapa saja?"'
-    : '"klien yang berakhir tahun depan siapa saja, pknya siapa?", '
-      + '"siapa yang wajib lapor minggu ini?", atau "Litmas yang lagi '
-      + 'berjalan apa saja?"';
-  return 'Halo' + nama + '! Aku Mona, teman kerjamu di sini 😊 Semangat ya hari ini! '
-    + 'Mau aku bantu cek apa hari ini? Coba tanya ' + contoh
-    + ' — atau sebut nama klien yang mau kamu periksa, langsung aku '
-    + 'cekkan sesuai hak aksesmu ya.';
+    ? '"bimbingannya siapa saja?" atau "siapa yang wajib lapor minggu ini?"'
+    : '"klien Aktif Bimbingan siapa saja?" atau "siapa yang wajib lapor minggu ini?"';
+  return 'Halo' + nama + '! Aku Mona 😊 Mau aku bantu cek apa? '
+    + 'Coba tanya ' + contoh
+    + ' — atau sebut nama kliennya, langsung aku cekkan ya.';
 }
 // v3.29 — tiga keadaan persis preview: tertutup (launcher
 // "Tanya Mona"), terbuka (panel), minimize (minibar putih
