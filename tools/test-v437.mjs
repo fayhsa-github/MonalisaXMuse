@@ -14,7 +14,7 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' });
     cek('node --check ' + f, true); } catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.59'"));
+cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.60'"));
 // Server: tanpa lampiran tidak ditolak
 cek('server tidak menolak assign tanpa dokumen usulan',
   !server.includes("if (!dokUsulanId) throw"));
