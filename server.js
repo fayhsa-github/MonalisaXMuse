@@ -5160,7 +5160,8 @@ function alurView(a) {
     ...checkpointEpisodeV402(null,
       { klien_id: a.klien_id, registrasi_id: a.registrasi_id,
         kedudukan_id: a.kedudukan_id, litmas_id: litmasIdEpisode,
-        alur_id: a.id }),
+        alur_id: a.id,
+        layanan: litmasIdEpisode ? 'LITMAS' : null }),
     litmas_id: litmasIdEpisode, tahap_label: ALUR_TAHAP_LABEL[a.tahap] || a.tahap, klien_nama: k ? k.nama : null, no_registrasi: k ? k.no_registrasi : null, no_register_lama: k ? k.no_register_lama : null, kategori: k ? k.kategori : null, pk_nama: pk ? pk.nama : null, litmas_no: l ? nomorLitmasTampil(l) : null, litmas_no_permintaan: l ? l.no_permintaan : null, litmas_no_registrasi: l ? (l.no_registrasi_litmas || null) : null, litmas_jenis: l ? l.jenis_litmas : null, litmas_status: l ? statusLitmasTurunanV177(l) : null, litmas_deadline: l ? l.deadline : null, surat_tugas: suratTugasTampil || null, sprint: l ? sprintView(l) : null };
 }
 function alurEvents(alurId) {
@@ -10368,7 +10369,8 @@ function detailTugasMobileV364(user, tugasId) {
   const cpMobileV402 = checkpointEpisodeV402(null,
     { klien_id: t.klien_id, registrasi_id: t.registrasi_id,
       kedudukan_id: t.kedudukan_id,
-      litmas_id: lit ? lit.id : t.litmas_id, alur_id: t.alur_id });
+      litmas_id: lit ? lit.id : t.litmas_id, alur_id: t.alur_id,
+      layanan: lit ? 'LITMAS' : null });
   return { ...dasar, langkah, bukti, berikutnya,
     ...cpMobileV402,
     sprint: sprintMobileV364(lit),
@@ -15765,7 +15767,12 @@ function klienDetail(k, user) {
       ...checkpointEpisodeV402(petaCpProfilV402,
         { klien_id: id, registrasi_id: reg ? reg.id : null,
           kedudukan_id: x.id,
-          litmas_id: litmasPerKedV402.get(String(x.id)) || null }),
+          litmas_id: litmasPerKedV402.get(String(x.id)) || null,
+          // Riwayat kedudukan: jenis Litmas = episode
+          // Litmas; Pembimbingan tertaut Litmas lama
+          // tetap Pembimbingan (klasifikasi lib v4.12).
+          layanan: /^litmas\b/i.test(String(x.jenis || ''))
+            ? 'LITMAS' : null }),
       registrasi_terkait: reg ? { id: reg.id, jenis_masuk: reg.jenis_masuk, tahap: reg.tahap, finalisasi_id: reg.finalisasi_id || null, dasar_hukum_jenis: reg.dasar_hukum_jenis, dasar_hukum_nomor: reg.dasar_hukum_nomor, dasar_hukum_tanggal: reg.dasar_hukum_tanggal, dasar_hukum_penerbit: reg.dasar_hukum_penerbit, dasar_hukum_dokumen_id: reg.dasar_hukum_dokumen_id } : null,
       // v3.94 — daftar pasal episode + gabungan jo.
       ...(() => { const t = tempelPasalGabunganV394({}, x.daftar_pasal_json, null, null);
@@ -15786,7 +15793,8 @@ function klienDetail(k, user) {
           pasal_utama: t.pasal_utama, kategori_daftar_pasal: t.kategori_daftar_pasal }; })(),
       ...checkpointEpisodeV402(petaCpProfilV402,
         { klien_id: id, litmas_id: l.id,
-          kedudukan_id: l.kedudukan_id || null }),
+          kedudukan_id: l.kedudukan_id || null,
+          layanan: 'LITMAS' }),
       pelaksanaan: statusPelaksanaanLitmas(l) }; // v1.67 bukti baca-saja satu sumber
   });
   // v1.22 — finalisasi + registrasi terkait level klien (untuk Profil Klien 360).
@@ -33256,7 +33264,8 @@ app.get('/api/tugas', requireAuth, (req, res) => {
         { klien_id: t.klien_id, registrasi_id: t.registrasi_id,
           kedudukan_id: t.kedudukan_id,
           litmas_id: litRow166 ? litRow166.id : t.litmas_id,
-          alur_id: t.alur_id }),
+          alur_id: t.alur_id,
+          layanan: litRow166 ? 'LITMAS' : null }),
       kelompok_tugas: kelompokTugasV404(t),
       wajib_lapor_jatuh_tempo: kelompokTugasV404(t) === 'PEMBIMBINGAN'
         ? wajibLaporJatuhTempoV404(t.klien_id) : null,
@@ -34364,6 +34373,7 @@ function petaCheckpointV402() {
     penunjukanReg: new Map(), penunjukanAlur: new Map(),
     buktiLit: new Map(), buktiAlur: new Map(),
     draftLit: new Map(), anevLit: new Map(),
+    anevMenungguLit: new Set(),
     layakLit: new Map(), tppLit: new Map(),
     srikandiLit: new Map(), wajlapKlien: new Map(),
     akhirKlien: new Map(), kedInfo: new Map(),
@@ -34403,12 +34413,21 @@ function petaCheckpointV402() {
   for (const r of aman(`SELECT alur_id, created_at
       FROM bukti_pelaksanaan`))
     minKe(p.buktiAlur, r.alur_id, r.created_at);
-  for (const r of aman(`SELECT litmas_id, tgl_ditugaskan
-      FROM anev_penugasan`))
+  for (const r of aman(`SELECT litmas_id, tgl_ditugaskan,
+      diterima_pada, status FROM anev_penugasan`)) {
     minKe(p.anevLit, r.litmas_id, r.tgl_ditugaskan);
+    // v4.12 — ditugaskan tapi pemeriksa belum menerima:
+    // tahap berikutnya Menunggu Anev.
+    if (r.status === 'DITUGASKAN' && !r.diterima_pada) {
+      const kk = kunci(r.litmas_id);
+      if (kk) p.anevMenungguLit.add(kk);
+    }
+  }
   for (const r of aman(`SELECT litmas_id, hasil, tgl_periksa,
       created_at FROM anev_litmas`)) {
     minKe(p.anevLit, r.litmas_id, r.created_at || r.tgl_periksa);
+    { const kk = kunci(r.litmas_id);
+      if (kk) p.anevMenungguLit.delete(kk); }
     if (r.hasil === 'LAYAK_SIDANG')
       maxKe(p.layakLit, r.litmas_id, r.tgl_periksa || r.created_at);
   }
@@ -34460,36 +34479,24 @@ function checkpointEpisodeV402(peta, o) {
       ambil(p.buktiAlur, e.alur_id)),
     draft: ambil(p.draftLit, e.litmas_id),
     anev: ambil(p.anevLit, e.litmas_id),
+    anev_menunggu: (() => { const k = p.kunci(e.litmas_id);
+      return !!(k && p.anevMenungguLit.has(k)); })(),
     layak: ambil(p.layakLit, e.litmas_id),
     tpp: ambil(p.tppLit, e.litmas_id),
     srikandi: ambil(p.srikandiLit, e.litmas_id),
     wajib_lapor: ambil(p.wajlapKlien, e.klien_id),
     pengakhiran: ambil(p.akhirKlien, e.klien_id),
   };
-  // v4.03 — checkpoint per layanan: Litmas berhenti
-  // Terkirim Srikandi; Pembimbingan wajib lapor +
-  // pengakhiran; layanan lain sesuai layanannya.
+  // v4.03 checkpoint per layanan + v4.12 klasifikasi:
+  // Litmas PB berprogram PB tidak boleh terbaca
+  // Pembimbingan; konteks episode eksplisit menang.
   const ked = (() => { const k = p.kunci(e.kedudukan_id);
     return k ? p.kedInfo.get(k) : null; })();
-  const program = String((ked && ked.program) || '').toUpperCase();
-  const jenisKed = String((ked && ked.jenis) || '').toLowerCase();
-  let layananCp = 'LAINNYA';
-  if (/^(PB|CB|CMB|ASIMILASI|ASS|PIB|PINDAH)$/.test(program)
-      || /pembimbingan/.test(jenisKed)) layananCp = 'PEMBIMBINGAN';
-  else if (program === 'LATIHAN_KERJA'
-      || /latihan kerja/.test(jenisKed)) layananCp = 'LATIHAN_KERJA';
-  else if (program === 'KERJA_SOSIAL'
-      || /kerja sosial/.test(jenisKed)) layananCp = 'KERJA_SOSIAL';
-  else if (program === 'AFTER_CARE' || program === 'AFTERCARE'
-      || /after ?care/.test(jenisKed)) layananCp = 'AFTER_CARE';
-  else if (program === 'PENGAWASAN'
-      || /pengawasan/.test(jenisKed)) layananCp = 'PENGAWASAN';
-  else if (program === 'PENDAMPINGAN'
-      || /pendampingan/.test(jenisKed)) layananCp = 'PENDAMPINGAN';
-  else if (e.litmas_id || program === 'LITMAS'
-      || /litmas|penelitian kemasyarakatan/.test(jenisKed)) {
-    layananCp = 'LITMAS';
-  }
+  const layananCp = checkpointV402.klasifikasiCheckpointV412({
+    layanan: e.layanan,
+    program: ked && ked.program,
+    jenis: ked && ked.jenis,
+  });
   const daftar = checkpointV402.susunCheckpointV402(fakta, layananCp);
   return { checkpoint_tahap: daftar,
     checkpoint_terakhir: checkpointV402
@@ -34517,7 +34524,7 @@ function monitoringProgresLitmasV383(user, query = {}) {
     checkpointEpisodeV402(petaCpV402, { klien_id: r.klien_id,
       registrasi_id: r.registrasi_id,
       kedudukan_id: r.kedudukan_id, litmas_id: r.litmas_id,
-      alur_id: r.id })]));
+      alur_id: r.id, layanan: 'LITMAS' })]));
   const agregatCpV402 = checkpointV402.agregatCheckpointTahapV402(
     [...cpPerAlurV402.values()].map(x => x.checkpoint_tahap));
   // Pipeline persis /api/monitoring (Beranda satu sumber).
@@ -34799,7 +34806,7 @@ function monitoringProgresLitmasV383(user, query = {}) {
         ? checkpointEpisodeV402(petaCpV402,
           { klien_id: r.klien_id, registrasi_id: r.registrasi_id,
             kedudukan_id: r.kedudukan_id, litmas_id: lit.id,
-            alur_id: r.id })
+            alur_id: r.id, layanan: 'LITMAS' })
         : cpPerAlurV402.get(r.id)),
     });
   }
@@ -34914,7 +34921,8 @@ app.get('/api/monitoring', requireAuth, requireMatrix('monitoring', 'lihat', 'KE
       checkpointEpisodeV402(petaCpMonV402,
         { klien_id: r.klien_id, registrasi_id: r.registrasi_id,
           kedudukan_id: r.kedudukan_id, litmas_id: r.litmas_id,
-          alur_id: r.id }).checkpoint_tahap));
+          alur_id: r.id,
+          layanan: r.litmas_id ? 'LITMAS' : null }).checkpoint_tahap));
   const perTahap = TAHAP_MONITORING_V161.map(({ tahap, label }) => ({
     tahap, label,
     jumlah: tahap === 'SELESAI' ? selesaiBulanIni

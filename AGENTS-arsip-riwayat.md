@@ -13395,3 +13395,14 @@ ringkas, chip keperluan, checklist timeline label pendek
 server terstruktur tanggal/meta/detail. Detail:
 docs/paket/v4.09-bukti-detail-tugas-rapi.md.
 Test 17/17, lokal belum push.
+
+## v4.12 — Checkpoint Detail Tugas Litmas benar (29 Des 2026)
+
+Screenshot Fayhsa 09:43 WIB: Litmas PB checkpoint terbaca
+Pembimbingan (Wajib Lapor/Pengakhiran), Assign tanpa
+tanggal, tahap Litmas hilang. Sebab program PB kedudukan
+mengalahkan jenis Litmas. Klasifikasi satu sumber +
+konteks eksplisit semua permukaan, Assign & Penunjukan PK
+satu checkpoint, Anev belum diterima = berikut Menunggu
+Anev. Detail: docs/paket/v4.12-checkpoint-detail-tugas-litmas.md.
+Test 33/33, lokal belum push antre sesudah v4.11.
