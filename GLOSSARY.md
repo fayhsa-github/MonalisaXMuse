@@ -339,3 +339,4 @@ beda-beda oleh orang atau agen berikutnya.
 - **Kartu HP** (v4.10): baris tabel di HP tampil kartu grid dua kolom penuh lebar berlabel data-label, nama token ink, tombol Aksi pill utuh. Di HP tombol Aksi rata kanan bawah kartu dan **kipas membuka kiri-atas di dalam layar** label utuh (v4.11); desktop kipas ke kiri kolom kanan.
 
 - **Assign & Penunjukan PK** (v4.12): satu checkpoint gabungan Assign Layanan + Penunjukan PK karena satu wizard registrasi; tanggalnya penunjukan yang menyelesaikan wizard (atau assign bila penunjukan belum tercatat). Episode Litmas PB/CB/CMB berprogram reintegrasi tetap checkpoint Litmas, bukan Pembimbingan; pemeriksa Anev belum menerima tampil tahap berikut **Menunggu Anev**.
+- **Surat Perintah di sistem** (v4.13): Surat Perintah dibuat PK di Monalisa (Tugas Saya, Perencanaan & Surat Perintah, nomor otomatis Buku Surat Perintah); draft/KONSEP Google dipensiunkan, notifikasi penunjukan berisi link login Monalisa tanpa lampiran draft.

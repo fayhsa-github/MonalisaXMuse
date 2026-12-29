@@ -27561,7 +27561,7 @@ function validasiLitmasV130(b) {
     // dengan yang sudah tersimpan (form lama memuat ulang nilainya)
     // diteruskan apa adanya oleh pemanggil berkonteks baris lama.
     if (!b.__sprintUrlLamaSama) {
-      return 'Tautan sprint tidak diisi manual — draft Surat Perintah dibuat otomatis saat PK ditunjuk. Bila belum ada, gunakan tombol Surat Perintah (Sprint) di menu Tugas Saya.';
+      return 'Tautan draft Surat Perintah tidak dipakai lagi — Surat Perintah dibuat di Monalisa dari menu Tugas Saya, Perencanaan & Surat Perintah, nomor otomatis dari Buku Surat Perintah.';
     }
   }
   return null;
@@ -27621,7 +27621,7 @@ function dataPesanLitmas(litmas, pk) {
     perkara: perkaraKlien(klien, litmas),
     pidana: klien ? klien.lama_pidana : null,
     tglDuapertiga: litmas ? (litmas.tgl_duapertiga || null) : null,
-    sprintUrl: litmas ? (litmas.sprint_url || null) : null,
+    // v4.13 — tanpa tautan draft Surat Perintah di notifikasi.
   };
 }
 // v1.53 — satu tampilan sprint: jalur utama draft Google Docs
@@ -27798,7 +27798,7 @@ async function kirimPengingatPenunjukanSegar(o) {
   const pk = db.prepare('SELECT * FROM users WHERE id=?').get(o.pkId);
   if (!litmas || !pk) return null;
   const data = dataPesanLitmas(litmas, pk);
-  if (o.alihTugas) data.sprintUrl = sprintUrlBolehIkutAlih(litmas, o);
+  // v4.13 — alih tugas pun tanpa tautan draft; link Monalisa saja.
   const pesan = fonnte.renderPesanPenunjukan({ ...data, alihTugas: !!o.alihTugas });
   const logWa = await kirimDanCatatPengingat({
     jenis: o.alihTugas ? 'ALIH_TUGAS' : 'PENUNJUKAN',
@@ -28677,25 +28677,13 @@ async function prosesSprintAppsScript(o) {
 // antre/menunggu backend menghilangkan WhatsApp kejadian itu beserta
 // baris lognya yang belum tertulis (lihat entri v1.39 di AGENTS.md).
 async function prosesPenunjukanSatuPesan(o) {
-  if (konfigurasiSprintApps().terkonfigurasi) {
-    let hasilSprint = null;
-    try {
-      hasilSprint = await prosesSprintAppsScript(o);
-    } catch (e) {
-      // prosesSprintAppsScript dirancang tidak melempar; bila tetap
-      // melempar, WhatsApp penunjukan tidak boleh ikut hilang.
-      console.log('v1.39 draft sprint dilewati, WhatsApp tetap dikirim:', e.message);
-    }
-    return kirimPengingatPenunjukanSegar({ ...o, hasilSprint });
-  }
-  const janjiWa = kirimPengingatPenunjukanSegar(o);
-  janjiWa.catch(() => {}); // penolakan ditangani await di bawah
-  try {
-    await prosesSprintAppsScript(o);
-  } catch (e) {
-    console.log('v1.39 draft sprint dilewati, WhatsApp tetap dikirim:', e.message);
-  }
-  return janjiWa;
+  // v4.13 (Fayhsa 29 Des 2026) — Surat Perintah dibuat di sistem
+  // Monalisa (Perencanaan & Surat Perintah, nomor otomatis Buku
+  // Surat Perintah). Template/backend Google satu format tidak
+  // dipakai lagi jalur penunjukan: draft tidak dibuat, notifikasi
+  // WA/email tanpa lampiran/tautan draft, berisi link login
+  // Monalisa + arahan membuat Surat Perintah di sistem.
+  return kirimPengingatPenunjukanSegar(o);
 }
 const antreanPenunjukan = new Map(); // kunci tugas -> { ekor, terakhir }
 function picuPenunjukanSatuPesan(o) {
@@ -28802,33 +28790,20 @@ app.get('/api/admin-sprint/log', requireAuth, (req, res) => {
         // (utuh/ter-encode berlapis) ke Admin TU/Kepala; wa_status
         // hanya nilai dikenal.
         alasan: baris.alasan ? sprintApps.bersihkanToken(baris.alasan, tokenLog) : baris.alasan,
-        sprint_url: baris.sprint_url ? sprintApps.bersihkanToken(baris.sprint_url, tokenLog) : baris.sprint_url,
+        sprint_url: null, // v4.13 tautan draft lama tidak ditampilkan lagi
         wa_status: sprintApps.waStatusSah(baris.wa_status),
         // TERKIRIM tanpa dokumen_id (file Word tidak terbaca) boleh
         // dikirim ulang untuk mengambil DOCX-nya; data terarsip tidak.
-        bisa_kirim_ulang: req.user.peran === 'ADMIN_TU' && !sprint_terarsip
-          && !!r.litmas_id && !!r.pk_id
-          && (r.status !== 'TERKIRIM' || !r.dokumen_id),
+        bisa_kirim_ulang: false, // v4.13 draft Google dipensiunkan
       };
     });
   res.json({ rows, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) });
 });
 app.post('/api/admin-sprint/log/:id/kirim-ulang', requireAuth, async (req, res) => {
   if (!gerbangAdminFonnteKelola(req, res, 'Hanya Admin TU yang bisa mengelola integrasi sprint')) return;
-  const log = db.prepare('SELECT * FROM sprint_integrasi_log WHERE id=?').get(req.params.id);
-  if (!log) return res.status(404).json({ error: 'Catatan sprint tidak ditemukan' });
-  // TERKIRIM yang sudah ber-dokumen tidak dikirim ulang; TERKIRIM
-  // tanpa dokumen_id boleh, khusus untuk mengambil file Word-nya.
-  // Litmas/klien terarsip ditolak di prosesSprintAppsScript (log
-  // DILEWATI, data terarsip tidak dikirim ke Google).
-  if (log.status === 'TERKIRIM' && log.dokumen_id) return res.status(400).json({ error: 'Draft sprint ini sudah dibuat' });
-  if (!log.litmas_id || !log.pk_id) return res.status(400).json({ error: 'Catatan ini tidak bisa dikirim ulang' });
-  const hasil = await prosesSprintAppsScript({
-    jenis: 'KIRIM_ULANG', litmasId: log.litmas_id, tugasId: log.tugas_id,
-    pkId: log.pk_id, requestId: log.request_id || undefined, actorId: req.user.id,
-    ambilDocxSusulan: log.status === 'TERKIRIM' && !log.dokumen_id,
-  });
-  res.json({ ok: true, id: hasil ? hasil.id : null, status: hasil ? hasil.status : 'GAGAL', alasan: hasil ? hasil.alasan : null });
+  // v4.13 — draft Surat Perintah Google dipensiunkan; Surat
+  // Perintah dibuat di sistem, kirim ulang draft tidak ada lagi.
+  return res.status(410).json({ error: 'Draft Surat Perintah Google tidak dipakai lagi — Surat Perintah dibuat di Monalisa dari Tugas Saya, Perencanaan & Surat Perintah.' });
 });
 
 
@@ -28938,7 +28913,7 @@ async function kirimEmailPenunjukanSegarV230(o) {
     noRegisterKlien: o.data.noRegisterKlien, namaKlien: o.data.namaWbp,
     jenisLabel: o.data.jenisLabel, asalSurat: o.data.asalSurat,
     deadline: o.litmas ? o.litmas.deadline : null,
-    sprintUrl: o.data.sprintUrl, alihTugas: !!o.alihTugas,
+    alihTugas: !!o.alihTugas,
   });
   return kirimDanCatatEmailV230({
     jenis, litmasId: o.litmas.id, tugasId: o.tugasId, pkId: o.pk.id,

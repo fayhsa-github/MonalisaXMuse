@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.12';
+const APP_VERSION = 'v4.13';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -1872,7 +1872,7 @@ function renderProfilModal() {
       <div class="form-grid">
         <div><label>Nomor HP (WhatsApp)</label><input id="mProfilNoTelp" type="tel" inputmode="tel" autocomplete="tel" data-no-hp placeholder="cth: 081234567890" value="${esc(m.no_telp || '')}"></div>
         <div><label>Email</label><input id="mProfilEmail" type="email" autocomplete="email" placeholder="cth: nama@contoh.com" value="${esc(m.email || '')}"></div>
-        <div><label>Email Google (Konsep Surat Perintah)</label><input id="mProfilEmailGoogle" type="email" placeholder="Contoh: nama@gmail.com" value="${esc(m.email_google || '')}"></div>
+        <div><label>Email Google</label><input id="mProfilEmailGoogle" type="email" placeholder="Contoh: nama@gmail.com" value="${esc(m.email_google || '')}"></div>
         <div><label>Alamat domisili</label><input id="mProfilAlamat" autocomplete="street-address" placeholder="Alamat tempat tinggal saat ini" value="${esc(m.alamat || '')}"></div>
       </div>
       <div id="profilKontakMsg"></div>
@@ -2804,30 +2804,12 @@ function fonnteNonaktifBadge(aktif) {
 // Perintah (Sprint) DRAFT/TERBIT + upload scan tanda tangan Kepala
 // (Registrasi/Admin TU, sprint DRAFT).
 function sprintButtonsHTML(litmasId, sprint, hentiPropagasi) {
-  if (!litmasId) return '';
-  // v1.71 (screenshot Fayhsa: tombol tugas berantakan) — SATU tombol
-  // Surat Perintah (Sprint) DRAFT/TERBIT: v1.74 membuka URL draft
-  // Google Docs (sprint.url dari server) di tab baru bila ada,
-  // bila tidak ada membuka halaman sprint existing. Tanpa label
-  // cadangan/jalur draft di permukaan tugas/Litmas/alur/
-  // monitoring/pengingat. Upload Scan TTD tetap untuk
-  // Registrasi/Admin TU bila DRAFT. Sprint belum ada: tombol hanya
-  // untuk yang boleh membuat susulan (Registrasi/Admin TU/Kepala/
-  // Kasi, gerbang server sama).
-  if (!sprint && !(bisaRegistrasi() || can(['ADMIN_TU', 'KEPALA', 'KASI']))) return '';
-  const status = sprint && sprint.status ? sprint.status : 'DRAFT';
-  const label = 'Surat Perintah ' + (status === 'DRAFT' ? 'KONSEP' : status);
-  const henti = hentiPropagasi ? 'event.stopPropagation(); ' : '';
-  let h = '';
-  if (sprint && sprint.url) {
-    h += `<a class="ghost sm noprint btnlike" href="${esc(sprint.url)}" target="_blank" rel="noopener" onclick="${henti}">${esc(label)}</a>`;
-  } else {
-    h += `<button class="ghost sm noprint" data-preview-url="/api/litmas/${litmasId}/sprint" data-preview-judul="Surat Perintah" data-preview-nama="Surat Perintah.html" onclick="${henti}">${esc(label)}</button>`; // v1.84 preview dulu
-  }
-  if (sprint && sprint.id && sprint.status === 'DRAFT' && (bisaRegistrasi() || can(['ADMIN_TU']))) {
-    h += `<label class="ghost sm noprint btnlike" style="cursor:pointer" onclick="${henti}">Unggah Pindaian Tanda Tangan<input type="file" accept=".pdf,.jpg,.jpeg,.png" style="display:none" onchange="uploadTtdSprint(${litmasId}, ${sprint.id}, this)"></label>`;
-  }
-  return h;
+  // v4.13 — Draft/KONSEP Surat Perintah Google dihapus dari semua
+  // permukaan. Surat Perintah dibuat di sistem lewat Tugas Saya,
+  // Perencanaan & Surat Perintah, nomor otomatis Buku Surat
+  // Perintah. Data draft lama tetap tersimpan historis di server,
+  // tidak ditampilkan/ditautkan lagi.
+  return '';
 }
 async function uploadTtdSprint(litmasId, sprintId, input) {
   const f = input && input.files && input.files[0];
@@ -8617,7 +8599,7 @@ function openAmbilNomorSprintModal(tugasId) {
     + (t.klien_nama ? ' — ' + t.klien_nama : '');
   openModal('Pengambilan Nomor Surat Perintah — ' + (t.klien_nama || 'Litmas'),
     `<div class="form">
-      <p class="muted small">Nomor Surat Perintah berikutnya diambil dari Buku Register Surat Perintah dan dikaitkan dengan tugas Penelitian Kemasyarakatan ini; nomor tersebut tercantum secara otomatis pada konsep Surat Perintah. Klasifikasi <b>PK.07.01</b> (Penelitian Kemasyarakatan), penulisan nomor ${esc(INST.kode_surat || 'WP.10.PAS.8')}/PK.07.01/nomor urut tanpa tahun, berurutan tanpa terlewat.</p>
+      <p class="muted small">Nomor Surat Perintah berikutnya diambil dari Buku Register Surat Perintah dan dikaitkan dengan tugas Penelitian Kemasyarakatan ini; nomor tersebut tercantum secara otomatis pada Surat Perintah di sistem. Klasifikasi <b>PK.07.01</b> (Penelitian Kemasyarakatan), penulisan nomor ${esc(INST.kode_surat || 'WP.10.PAS.8')}/PK.07.01/nomor urut tanpa tahun, berurutan tanpa terlewat.</p>
       <label>Perihal <span class="req">*</span></label>
       <input id="mSprintPerihal" value="${esc(perihalBawaan)}">
       <label style="margin-top:10px">Tanggal surat</label>
@@ -8638,7 +8620,7 @@ async function ambilNomorSprint(tugasId, litmasId) {
       toast('Tugas ini telah memiliki nomor Surat Perintah: ' + r.nomor);
     } else {
       suksesKartuTiketV396({ nomor: r.nomor, perihal,
-        detail: 'Nomor telah tercantum pada konsep Surat Perintah.',
+        detail: 'Nomor telah tercantum pada Surat Perintah di sistem.',
         onUnduh: r.catatan && r.catatan.id
           ? () => cetakSuratPerintah(r.catatan.id, r.nomor) : null });
     }
@@ -9102,7 +9084,7 @@ let ADMIN_SUBMENU = (() => { try { return localStorage.getItem('monalisa-admin-s
 let AF_RINGKAS_WA = '';
 const ADMIN_SUBMENU_DEF = [
   ['komunikasi', 'Komunikasi', 'chat', 'Pengingat WhatsApp dan email otomatis untuk penunjukan Pembimbing Kemasyarakatan.'],
-  ['dokumen', 'Dokumen', 'doc', 'Konsep Surat Perintah Google Docs yang dibagikan ke Pembimbing Kemasyarakatan, bersama riwayatnya.'],
+  ['dokumen', 'Dokumen', 'doc', 'Surat Perintah dibuat di sistem Monalisa; riwayat draft lama baca-saja.'],
   ['ai', 'AI', 'spark', 'Sempurnakan Kalimat khusus Pembimbing Kemasyarakatan — AI Lokal bawaan, Google API pilihan Admin TU.'],
   ['tampilan-login', 'Tampilan Login', 'camera', 'Slide Instagram yang bergantian di halaman login sesudah kutipan PASTI, sebelum berita pemasyarakatan.'],
   ['landing-page', 'Landing Page', 'globe', 'Isi halaman publik Bapas: pengumuman, pelatihan dan kegiatan, pejabat, mitra, statistik, Hubungi Kami, dan sambutan.'],
@@ -9259,8 +9241,8 @@ async function renderAdminFonnte(v) {
         `<div class="admin-grid">${kartuPenyediaWa + kartuWaStatus + kartuTokenWa + kartuUjiWa + kartuLogWa}</div>`)
       + (kelola ? kelompokAdmin('Email otomatis', `<div class="admin-grid">${kartuEmail}</div>`) : ''))
     + panelAdmin('dokumen', 'afRingkasDokumen',
-      afChipRingkas('Konsep Surat Perintah', 'memuat status…', false),
-      kelompokAdmin('Konsep Surat Perintah & riwayatnya', kartuSprint))
+      afChipRingkas('Surat Perintah', 'dibuat di sistem', true),
+      kelompokAdmin('Surat Perintah di sistem & riwayat lama', kartuSprint))
     + (kelola ? panelAdmin('ai', 'afRingkasAi',
       afChipRingkas('Penyedia AI', 'memuat status…', false),
       kelompokAdmin('Penyedia AI, Sempurnakan Kalimat PK, Chatbot Mona & aktivitas AI', kartuAi)) : '')
@@ -9952,85 +9934,27 @@ async function afHapusGoogleKey() {
 // pernah ditampilkan utuh); Kepala hanya melihat status + log.
 let AF_SPRINT_LOG = { status: '', page: 1 };
 const AF_SPRINT_JENIS_LABEL = { PENUNJUKAN: 'Penunjukan Pembimbing Kemasyarakatan', ALIH_TUGAS: 'Pengalihan Tugas', CALLBACK: 'Tanggapan Sistem', KIRIM_ULANG: 'Pengiriman Ulang' };
-function afWaSprintTeks(wa) {
-  if (!wa) return '';
-  if (wa === 'terkirim') return 'Tautan konsep Surat Perintah telah terkirim melalui WhatsApp';
-  if (wa.startsWith('gagal')) return 'Tautan konsep Surat Perintah gagal terkirim melalui WhatsApp';
-  return 'Pengiriman tautan konsep Surat Perintah melalui WhatsApp dilewati';
-}
 async function afMuatSprint() {
+  // v4.13 — Draft/KONSEP Surat Perintah Google dipensiunkan.
+  // Surat Perintah dibuat di sistem (Tugas Saya, Perencanaan &
+  // Surat Perintah, nomor otomatis Buku Surat Perintah);
+  // notifikasi WA/email berisi link login Monalisa tanpa
+  // lampiran/tautan draft. Riwayat lama baca-saja di bawah.
   const el = document.getElementById('afSprint');
   if (!el) return;
-  let d;
-  try { d = await api('/api/admin-sprint'); }
-  catch (e) { el.innerHTML = ''; return; }
-  const kelola = !!d.boleh_kelola;
-  const sp = d.sprint || {};
   afTulisRingkas('afRingkasDokumen',
-    afChipRingkas('Konsep Surat Perintah', sp.terkonfigurasi ? 'otomatis aktif' : 'belum diatur', !!sp.terkonfigurasi)
-    + afChipRingkas('Riwayat', 'bersama pengaturannya di submenu ini', true));
-  const tk = sp.token || {};
+    afChipRingkas('Surat Perintah', 'dibuat di sistem', true)
+    + afChipRingkas('Riwayat lama', 'baca-saja', true));
   el.innerHTML = `<div class="admin-grid">
-  <div class="card admin-kartu admin-kartu-sprint anim-in-3"><div class="card-head"><div><h3>Konsep Surat Perintah Google Docs</h3>
-    <p class="muted" style="margin:0">Setelah Pembimbing Kemasyarakatan ditunjuk, konsep Surat Perintah Google Docs dibagikan ke alamat emailnya dan tautannya disampaikan melalui WhatsApp. Apabila belum diatur, konsep Surat Perintah lokal tetap dibuat.</p></div>
-    <div class="btn-row">${sp.terkonfigurasi ? '<span class="badge">Pembuatan konsep Surat Perintah otomatis aktif</span>' : '<span class="badge warn">Belum diatur</span>'}</div></div>
-    <div class="admin-grup-label">Status</div>
-    <dl class="kv admin-kv-panjang">
-      <dt>Alamat layanan</dt><dd class="admin-nilai-panjang">${sp.url ? esc(sp.url) : 'Belum diisi'}</dd>
-      <dt>Kode Akses Rahasia</dt><dd class="admin-nilai-panjang">${tk.terpasang ? `Terpasang <b>${esc(tk.tersamar || '••••')}</b>` : 'Belum diisi'}${sp.diubah_oleh ? ` — terakhir diubah ${esc(sp.diubah_oleh)}${sp.diubah_pada ? ', ' + fmtTgl(sp.diubah_pada) : ''}` : ''}</dd>
-    </dl>
-    ${kelola ? `
-    <div class="admin-grup-label">Isian &amp; simpan</div>
-    <label>Alamat layanan konsep Surat Perintah (URL Web App)</label>
-    <input class="admin-input-panjang" id="afSprintUrl" placeholder="Tempelkan alamat layanan di sini" value="${esc(sp.url || '')}">
-    <label>Kode Akses Rahasia</label>
-    <input class="admin-input-panjang" id="afSprintToken" type="password" autocomplete="off" placeholder="${tk.terpasang ? 'Kosongkan bila tidak diganti' : 'Tempelkan kode akses rahasia di sini'}">
-    <p class="hint">Kode akses harus sama dengan layanan pendukung dan tidak ditampilkan secara utuh. Jaga cadangan data sebagaimana menjaga kata sandi.</p>
-    <div class="btn-row">
-      <button class="primary" onclick="afSimpanSprint()">Simpan Pengaturan Konsep Surat Perintah</button>
-      ${sp.terkonfigurasi || sp.url || tk.terpasang ? '<button class="ghost" onclick="afHapusSprint()">Hapus Pengaturan</button>' : ''}
-    </div>` : '<p class="muted small">Anda hanya bisa melihat status dan log. Pengaturan dilakukan Admin TU.</p>'}
+  <div class="card admin-kartu anim-in-3"><div class="card-head"><div><h3>Surat Perintah di Sistem</h3>
+    <p class="muted" style="margin:0">Surat Perintah dibuat PK di Monalisa dari menu Tugas Saya, Perencanaan &amp; Surat Perintah, dengan nomor otomatis dari Buku Surat Perintah. Draft Google tidak dibuat lagi; notifikasi WhatsApp dan email penunjukan berisi link login Monalisa tanpa lampiran draft.</p></div>
+    <div class="btn-row"><span class="badge">Aktif di sistem</span></div></div>
   </div>
-  <div class="card admin-kartu card-lebar anim-in-3"><div class="card-head"><div><h3>Riwayat Konsep Surat Perintah</h3>
-    <p class="muted" style="margin:0">Hasil pembuatan konsep Surat Perintah pada setiap penunjukan Pembimbing Kemasyarakatan, diurutkan dari yang terbaru.</p></div></div>
-    <div class="toolbar">
-      <select id="afSprintFilterStatus" onchange="AF_SPRINT_LOG.status = this.value; AF_SPRINT_LOG.page = 1; afMuatSprintLog()">
-        <option value="">Semua status</option>
-        <option value="TERKIRIM" ${AF_SPRINT_LOG.status === 'TERKIRIM' ? 'selected' : ''}>Terkirim</option>
-        <option value="GAGAL" ${AF_SPRINT_LOG.status === 'GAGAL' ? 'selected' : ''}>Gagal</option>
-        <option value="DILEWATI" ${AF_SPRINT_LOG.status === 'DILEWATI' ? 'selected' : ''}>Dilewati</option>
-      </select>
-    </div>
+  <div class="card admin-kartu card-lebar anim-in-3"><div class="card-head"><div><h3>Riwayat Draft Lama</h3>
+    <p class="muted" style="margin:0">Catatan pembuatan draft sebelum v4.13, baca-saja.</p></div></div>
     <div id="afSprintLog">${skeletonSection('tabel')}</div>
-  </div>
-  ${(d.audit || []).length ? `<div class="card admin-kartu anim-in-3"><div class="card-head"><div><h3>Riwayat Pengaturan Konsep Surat Perintah</h3>
-    <p class="muted" style="margin:0">Catatan mengenai petugas yang mengubah pengaturan konsep Surat Perintah dan waktu perubahannya. Nilai kode akses tidak dicatat.</p></div></div>
-    ${(d.audit || []).map(a => `<div class="list-row"><div class="grow"><b>${esc(a.aksi)}</b>
-      <div class="meta">${esc(a.user_nama || '—')} • ${fmtTgl(a.created_at)}${a.created_at ? ' ' + esc(String(a.created_at).slice(11, 16)) : ''}</div></div></div>`).join('')}
-  </div>` : ''}</div>`;
+  </div></div>`;
   afMuatSprintLog();
-}
-async function afSimpanSprint() {
-  const url = ((document.getElementById('afSprintUrl') || {}).value || '').trim();
-  const token = ((document.getElementById('afSprintToken') || {}).value || '').trim();
-  if (!url && !token) { toast('Isi alamat layanan konsep Surat Perintah dan kode akses rahasia terlebih dahulu.', 'err'); return; }
-  const body = {};
-  if (url) body.url = url;
-  if (token) body.token = token;
-  try {
-    await api('/api/admin-sprint/pengaturan', { method: 'PUT', body: JSON.stringify(body) });
-    toast('Pengaturan konsep Surat Perintah telah tersimpan.');
-    show('admin-fonnte');
-  } catch (e) { toast(e.message, 'err'); }
-}
-function afHapusSprint() {
-  confirmModal('Hapus pengaturan konsep Surat Perintah?', 'Alamat layanan dan kode akses rahasia akan dihapus. Pembuatan konsep Surat Perintah secara otomatis akan berhenti; Surat Perintah dalam Monalisa tetap berjalan sebagaimana biasa.', 'Hapus Pengaturan', async () => {
-    try {
-      await api('/api/admin-sprint/pengaturan', { method: 'DELETE' });
-      toast('Pengaturan konsep Surat Perintah telah dihapus.');
-      show('admin-fonnte');
-    } catch (e) { toast(e.message, 'err'); }
-  });
 }
 async function afMuatSprintLog() {
   const el = document.getElementById('afSprintLog');
@@ -10040,14 +9964,13 @@ async function afMuatSprintLog() {
   try {
     const d = await api('/api/admin-sprint/log?' + q.toString());
     const rows = d.rows || [];
-    if (!rows.length) { el.innerHTML = '<p class="muted">Belum ada catatan konsep Surat Perintah untuk saringan ini.</p>'; return; }
-    el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Waktu</th><th>Jenis</th><th>Tujuan</th><th>Status</th><th></th></tr></thead><tbody>
+    if (!rows.length) { el.innerHTML = '<p class="muted">Belum ada catatan draft lama.</p>'; return; }
+    el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Waktu</th><th>Jenis</th><th>Tujuan</th><th>Status</th></tr></thead><tbody>
       ${rows.map(r => `<tr>
         <td>${fmtTgl(r.created_at)}${r.created_at ? '<br><span class="muted small">' + esc(String(r.created_at).slice(11, 16)) + '</span>' : ''}</td>
         <td>${esc(AF_SPRINT_JENIS_LABEL[r.jenis] || r.jenis)}${r.klien_nama ? `<br><span class="muted small">${esc(r.klien_nama)}${r.litmas_no ? ' • ' + esc(r.litmas_no) : ''}</span>` : ''}</td>
-        <td>${r.pk_nama ? esc(r.pk_nama) : '<span class="muted">—</span>'}${r.sprint_url ? `<br><a href="${esc(r.sprint_url)}" target="_blank" rel="noopener">Konsep Surat Perintah</a>` : ''}</td>
-        <td>${afStatusBadge(r.status)}${r.alasan ? `<br><span class="muted small">${esc(r.alasan)}</span>` : ''}${r.wa_status ? `<br><span class="muted small">${esc(afWaSprintTeks(r.wa_status))}</span>` : ''}</td>
-        <td class="actions">${r.bisa_kirim_ulang ? `<button class="primary sm" onclick="afKirimUlangSprint(${r.id})">Kirim Ulang</button>` : ''}</td>
+        <td>${r.pk_nama ? esc(r.pk_nama) : '<span class="muted">—</span>'}</td>
+        <td>${afStatusBadge(r.status)}${r.alasan ? `<br><span class="muted small">${esc(r.alasan)}</span>` : ''}</td>
       </tr>`).join('')}
       </tbody></table></div>
       <div class="btn-row" style="margin-top:12px">
@@ -10058,15 +9981,6 @@ async function afMuatSprintLog() {
   } catch (e) {
     el.innerHTML = `<div class="alert">${esc(e.message)}</div>`;
   }
-}
-async function afKirimUlangSprint(id) {
-  try {
-    const d = await api('/api/admin-sprint/log/' + id + '/kirim-ulang', { method: 'POST', body: JSON.stringify({}) });
-    if (d.status === 'TERKIRIM') toast('Konsep Surat Perintah telah dibuat dan dibagikan kepada Pembimbing Kemasyarakatan.');
-    else toast('Konsep Surat Perintah belum dibuat' + (d.alasan ? ' — ' + d.alasan : '') + '.', 'err');
-    AF_SPRINT_LOG.page = 1;
-    afMuatSprintLog();
-  } catch (e) { toast(e.message, 'err'); }
 }
 
 /* ---------- Email otomatis Resend v2.30 (kartu Admin, Admin TU saja) ---------- */
@@ -10388,7 +10302,7 @@ function userFormModalHTML(u) {
       <div><label>Jenjang PK (khusus PK)</label><select id="uJabatan"><option value="">— Pembimbing Kemasyarakatan Ahli Pertama (bawaan) —</option>${['PK_PERTAMA', 'PK_MUDA', 'PK_MADYA', 'PK_UTAMA'].map(j => `<option value="${j}" ${u && u.jabatan_fungsional === j ? 'selected' : ''}>${JABATAN_LABEL_FE[j]}</option>`).join('')}</select></div>
       ${baru ? '' : `<div><label>Status</label><select id="uAktif"><option value="1" ${u.aktif ? 'selected' : ''}>Aktif</option><option value="0" ${!u.aktif ? 'selected' : ''} ${kunciPeran ? 'disabled' : ''}>Nonaktif</option></select></div>`}
     </div>
-    <p class="hint">Peran PK: jabatan otomatis mengikuti Jenjang PK; semua PK bisa tugas Anak dan Dewasa, seksi tidak dipakai untuk PK. Nomor telepon genggam untuk WhatsApp, alamat email Google untuk konsep Surat Perintah.</p>
+    <p class="hint">Peran PK: jabatan otomatis mengikuti Jenjang PK; semua PK bisa tugas Anak dan Dewasa, seksi tidak dipakai untuk PK. Nomor telepon genggam untuk WhatsApp, alamat email Google bila ada.</p>
     <label style="margin-top:10px">Peran (Hak Akses menu) <span class="req">*</span></label>
     <div class="role-grid">${Object.entries(PERAN_INFO).map(([k, x]) => `<label class="role-card${kunciPeran ? ' disabled' : ''}"><input type="radio" name="uPeran" value="${k}" ${peranAwal === k ? 'checked' : ''} ${kunciPeran ? 'disabled' : ''}><b>${x.label}</b><span>${x.desc}</span></label>`).join('')}</div>
     ${kunciPeran ? '<p class="hint">Peran dan status tidak bisa diubah di sini: ' + (saya ? 'ini akun Anda sendiri.' : 'ini satu-satunya Admin TU aktif — tambah Admin TU lain dulu.') + '</p>' : ''}
@@ -11120,7 +11034,7 @@ async function openLitmasDetail(id) {
         ${l.pasal54 ? `<dt>Pasal 54</dt><dd>${esc(l.pasal54)}</dd>` : ''}
         <dt>Progres</dt><dd>${esc(l.progres_litmas_label || l.status_tampilan || l.status)}${l.dianggap_selesai ? ' <span class="badge slate">Litmas historis</span>' : ''}</dd>
         ${l.rekomendasi ? `<dt>Rekomendasi</dt><dd>${esc(l.rekomendasi)}</dd>` : ''}
-        <dt>Sprint (Surat Perintah)</dt><dd>${l.sprint ? esc(l.sprint.nomor) + ' — ' + (l.sprint.status === 'TERBIT' ? 'Terbit' : 'Draf') : 'Belum dibuat'} ${sprintButtonsHTML(l.id, l.sprint)}</dd>
+        <dt>Surat Perintah</dt><dd>Dibuat di Tugas Saya — Perencanaan &amp; Surat Perintah, nomor otomatis dari Buku Surat Perintah.</dd>
         ${l.no_registrasi_litmas ? `<dt>No. Reg Litmas</dt><dd>${esc(l.no_registrasi_litmas)}</dd>` : ''}
         ${l.pengingat_terakhir ? `<dt>Pengingat WhatsApp</dt><dd>${pengingatBadge(l.pengingat_terakhir)} ${fonnteNonaktifBadge(l.fonnte_aktif)}</dd>` : ''}</dl>
       </div>
@@ -14426,7 +14340,7 @@ function regWizPenunjukanHTML(jenisTerpilih) {
   </div>
   <p class="hint"><b>Tugas otomatis di Tugas Saya PK:</b> ${esc(regWizJenisTugasOtomatis(jenisTerpilih))} — ${esc(regWizDeskripsiOtomatis(jenisTerpilih))} ${isLitmas
     ? 'Tenggat Litmas ' + hariLitmas + ' hari kerja dari tanggal diterima: <b>' + fmtTgl(dl) + '</b>.'
-    : 'Tanpa tenggat tugas; jadwal mengikuti layanan di atas.'} Catatan khusus bila perlu ditulis PK sendiri di Tugas Saya. Membuat tugas, konsep Surat Perintah, dan satu pesan WhatsApp kepada Pembimbing Kemasyarakatan tersebut.</p>`;
+    : 'Tanpa tenggat tugas; jadwal mengikuti layanan di atas.'} Catatan khusus bila perlu ditulis PK sendiri di Tugas Saya. Membuat tugas dan satu pesan WhatsApp berisi link login Monalisa kepada Pembimbing Kemasyarakatan tersebut; Surat Perintah dibuat PK di sistem dengan nomor otomatis dari Buku Surat Perintah.</p>`;
 }
 async function regWizFinish() {
   const pkId = (document.getElementById('wTugasPk') || {}).value || REGW.pkId;
@@ -14815,21 +14729,8 @@ function aksiTugasHTML(t) {
   else if (pel && pel.tahap === 'SELESAI' && !t.litmas_no_registrasi)
     utama = { kunci: 'noreg', label: 'Update No. Reg Litmas', ikon: '№',
       onclick: `openNomorRegLitmasModal(${t.id})` };
-  // 1) Surat Perintah KONSEP (draft sprint Litmas).
+  // v4.13 — tanpa lingkaran Draft/KONSEP Surat Perintah Google.
   const sprint = t.sprint;
-  let konsep;
-  if (t.litmas_id && sprint && sprint.url)
-    konsep = { label: 'Surat Perintah ' + (sprint.status === 'DRAFT' ? 'KONSEP' : sprint.status),
-      ikon: '📄', onclick: `window.open('${esc(sprint.url)}','_blank','noopener')` };
-  else if (t.litmas_id && (sprint || bisaRegistrasi() || can(['ADMIN_TU', 'KEPALA', 'KASI'])))
-    konsep = { label: 'Surat Perintah ' + ((sprint && sprint.status) === 'TERBIT' ? 'TERBIT' : 'KONSEP'),
-      ikon: '📄', attrs: { 'data-preview-url': '/api/litmas/' + t.litmas_id + '/sprint',
-        'data-preview-judul': 'Surat Perintah',
-        'data-preview-nama': 'Surat Perintah.html' } };
-  else
-    konsep = { label: 'Surat Perintah KONSEP', ikon: '📄', nonaktif: true,
-      alasan: t.litmas_id ? 'konsep belum dibuat Bagian Registrasi'
-        : 'tugas ini bukan Litmas' };
   // 2) Perencanaan & Surat Perintah; sudah bernomor = Lihat.
   const terbit = t.sprint_rencana
     ? ((t.sprint_rencana.keperluan_sprint || [])
@@ -14866,7 +14767,7 @@ function aksiTugasHTML(t) {
         onclick: `openAsesmenModal(${t.klien_id}, null, {kedudukan_id: ${t.kedudukan_id || 'null'}, litmas_id: ${t.litmas_id || 'null'}, tugas_id: ${t.id}})` }
     : { label: 'Asesmen', ikon: '📋', nonaktif: true,
         alasan: 'asesmen saat tugas dilaksanakan' };
-  const items = [konsep, rencana, unggah, asesmen];
+  const items = [rencana, unggah, asesmen];
   // Aksi tahap lain + permohonan nomor + no. reg: lingkaran
   // tambahan sebelum Detail, tidak ada yang hilang.
   if (utama && utama.kunci !== 'unggah')
@@ -14895,13 +14796,7 @@ function aksiTugasHTML(t) {
   // 5) Detail selalu terakhir.
   items.push({ label: 'Detail', ikon: 'ⓘ',
     onclick: `openDetailTugasModal(${t.id})` });
-  let ttd = '';
-  if (sprint && sprint.id && sprint.status === 'DRAFT'
-      && (bisaRegistrasi() || can(['ADMIN_TU']))) {
-    items.splice(1, 0, { label: 'Unggah Pindaian Tanda Tangan', ikon: '✍',
-      onclick: `document.getElementById('ttdSprintV408-${t.id}').click()` });
-    ttd = `<input id="ttdSprintV408-${t.id}" type="file" accept=".pdf,.jpg,.jpeg,.png" style="display:none" onchange="uploadTtdSprint(${t.litmas_id}, ${sprint.id}, this)">`;
-  }
+  const ttd = '';
   return fanAksiHTMLV408('tugas-' + t.id, items,
     'Aksi tugas ' + (t.klien_nama || '')) + ttd;
 }
