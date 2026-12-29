@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.43';
+const APP_VERSION = 'v4.44';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -12976,6 +12976,7 @@ async function muatRegistrasiV439() {
 function regFilterUbahV439(kunci, nilai) {
   REGF[kunci] = nilai; REGF.page = 1;
   if (kunci === 'tahap') syncRegTahapCards();
+  syncRegKartuV444();
   muatRegistrasiV439().then(renderRegistrasiTable)
     .catch(e => toast('Gagal memuat registrasi: ' + e.message, 'err'));
 }
@@ -12989,6 +12990,55 @@ function regGantiHalamanV439(page) {
   muatRegistrasiV439().then(renderRegistrasiTable)
     .catch(e => toast('Gagal memuat registrasi: ' + e.message, 'err'));
 }
+
+// v4.44 — kartu statistik Registrasi mengikuti isi
+// registrasi cakupan (Fayhsa 29 Des 2026 20:26 WIB):
+// hanya kelompok yang benar-benar ada yang tampil
+// (status/kategori/belum PK dari meta dasar yang sama
+// dengan tabel), tahap berjalan sebagai chip. Klik
+// menyaring tabel, klik lagi melepas.
+function regKartuStatistikV444(meta) {
+  const m = meta || {}, st = m.status || {}, kat = m.kategori || {};
+  const counts = m.counts || {};
+  const kartu = [{ kunci: '', nilai: '', angka: m.total || 0,
+    label: 'Total Registrasi', sub: 'semua registrasi dalam cakupan' }];
+  [['BERJALAN', 'Berjalan', 'masih dalam antrean tahap'],
+   ['SELESAI', 'Selesai', 'registrasi selesai'],
+   ['DITOLAK', 'Ditolak', 'berkas ditolak'],
+   ['DIBATALKAN', 'Dibatalkan', 'registrasi dibatalkan']]
+    .forEach(([k, l, sub]) => { if (st[k]) kartu.push(
+      { kunci: 'status', nilai: k, angka: st[k], label: l, sub }); });
+  [['Dewasa', 'Klien Dewasa'], ['Anak', 'Klien Anak'],
+   ['TANPA', 'Tanpa Kategori']].forEach(([k, l]) => {
+    if (kat[k]) kartu.push({ kunci: 'kategori', nilai: k,
+      angka: kat[k], label: l, sub: 'registrasi kategori ini' }); });
+  if (m.belum_pk) kartu.push({ kunci: 'pk', nilai: 'TANPA',
+    angka: m.belum_pk, label: 'Belum Ada PK',
+    sub: 'registrasi berjalan belum ditugaskan PK' });
+  const tahapAda = ['DITERIMA', 'TERDAFTAR', 'PENJAMIN', 'LAYANAN', 'PK_DITUGASKAN']
+    .filter(t => counts[t]);
+  return `<div class="grid reg-kartu-v444" style="margin-top:14px">
+    ${kartu.map(k => `<div class="stat tahap-card reg-stat-v444 ${k.kunci && REGF[k.kunci] === k.nilai ? 'selected' : ''}" data-filter-kunci="${k.kunci}" data-filter-nilai="${k.nilai}" role="button" tabindex="0" aria-label="Saring ${esc(k.label)}, ${k.angka} registrasi" onclick="regKartuFilterV444('${k.kunci}', '${k.nilai}')"><b>${Number(k.angka).toLocaleString('id-ID')}</b><span>${esc(k.label)}</span><div class="stat-sub">${esc(k.sub)}</div></div>`).join('')}
+  </div>
+  ${tahapAda.length ? `<div class="reg-tahap-chip-v444"><span class="small muted">Tahap berjalan:</span> ${tahapAda.map(t => `<button type="button" class="badge reg-chip-v444 ${REGF.tahap === t ? 'gold' : 'slate'}" data-tahap="${t}" onclick="regFilterTahap('${t}')">${REG_TAHAP_LABEL[t]} • ${counts[t]}</button>`).join(' ')}</div>` : ''}`;
+}
+function regKartuFilterV444(kunci, nilai) {
+  if (!kunci) { regResetFilterV439(); return; }
+  REGF[kunci] = REGF[kunci] === nilai ? '' : nilai;
+  REGF.page = 1;
+  syncRegKartuV444();
+  muatRegistrasiV439().then(renderRegistrasiTable)
+    .catch(e => toast('Gagal memuat registrasi: ' + e.message, 'err'));
+}
+function syncRegKartuV444() {
+  document.querySelectorAll('.reg-stat-v444').forEach(c => {
+    const k = c.dataset.filterKunci;
+    c.classList.toggle('selected', !!k && REGF[k] === c.dataset.filterNilai);
+  });
+  document.querySelectorAll('.reg-chip-v444').forEach(c =>
+    c.classList.toggle('gold', c.dataset.tahap === REGF.tahap));
+}
+
 async function renderRegistrasi(v, opts) {
   // v4.41 — masuk menu Registrasi dari navigasi mulai filter
   // bawaan (semua data scope tampil); filter lama tidak
@@ -13007,10 +13057,8 @@ async function renderRegistrasi(v, opts) {
   <div class="card anim-in-1">
     <div class="card-head"><div><h2>Registrasi</h2><p class="muted" style="margin:0">Klien → penjamin → layanan → PK. Langkah berubah otomatis mengikuti langkah wizard. Klik baris untuk lanjut.</p></div>
     ${bisaBagianRegistrasi() ? `<button class="gold" onclick="show('registrasi-wizard', {fresh:true})" title="Wizard Registrasi: data klien, penjamin, assign layanan, penunjukan PK">+ Registrasi Baru</button>` : ''}</div>
-    <div class="grid" style="margin-top:14px">
-      ${['DITERIMA', 'TERDAFTAR', 'PENJAMIN', 'LAYANAN', 'PK_DITUGASKAN'].map(t => `<div class="stat tahap-card ${REGF.tahap === t ? 'selected' : ''}" data-tahap="${t}" role="button" tabindex="0" aria-label="Filter tahap ${REG_TAHAP_LABEL[t]}, ${counts[t] || 0} registrasi aktif" onclick="regFilterTahap('${t}')"><b data-count="${counts[t] || 0}">${(counts[t] || 0).toLocaleString('id-ID')}</b><span>${REG_TAHAP_LABEL[t]}</span><div class="stat-sub">${t === 'DITERIMA' ? 'berkas baru masuk' : t === 'TERDAFTAR' ? 'klien sudah terdaftar' : t === 'PENJAMIN' ? 'penjamin selesai' : t === 'LAYANAN' ? 'layanan ter-assign' : 'PK ditugaskan'}</div></div>`).join('')}
-    </div>
-    <p class="hint" style="margin-top:10px">Kartu di atas menghitung <b>registrasi aktif per tahap</b> dalam cakupan Anda${meta.scope_teks ? ' (' + esc(meta.scope_teks) + ')' : ''} — klik kartu untuk menyaring tabel. ${aktif ? aktif + ' registrasi aktif' : 'Saat ini tidak ada registrasi aktif dalam cakupan ini'} • ${counts.SELESAI || 0} selesai • ${counts.DITOLAK || 0} ditolak • ${counts.DIBATALKAN || 0} dibatalkan${meta.total != null ? ' • total ' + meta.total + ' registrasi dalam cakupan' : ''}. Klien lama tanpa baris antrean tidak masuk hitungan kartu — cari lewat Ubah Data Klien.</p>
+    ${regKartuStatistikV444(meta)}
+    <p class="hint" style="margin-top:10px">Kartu mengikuti <b>isi registrasi dalam cakupan Anda</b>${meta.scope_teks ? ' (' + esc(meta.scope_teks) + ')' : ''} — hanya kelompok yang benar-benar ada yang tampil, klik kartu untuk menyaring tabel, klik lagi untuk melepas. Klien lama tanpa baris antrean tidak masuk hitungan — cari lewat Ubah Data Klien.</p>
     ${bisaBagianRegistrasi() ? `<div class="divider"></div>
     <div class="section-label">Ubah Data Klien</div>
     <p class="hint">Semua klien, termasuk klien lama yang tidak ada di antrean di atas. Cari nama atau nomor register, lalu klik Ubah Data — data klien, penjamin, dan assign layanan diubah di wizard yang sama tanpa membuat antrean baru.</p>
@@ -13089,7 +13137,7 @@ async function loadAnakBelumLengkapV395() {
     </tbody></table></div>` + pager
     : emptyState('✓', REG_ANAK.q ? 'Tidak ada data anak yang cocok' : 'Data anak sudah lengkap', REG_ANAK.q ? 'Coba kata kunci lain atau reset pencarian.' : 'Tidak ada data anak registrasi 2027 ke depan yang belum lengkap.', REG_ANAK.q ? '<p><button class="ghost sm" onclick="REG_ANAK.q=\'\'; REG_ANAK.page=1; loadAnakBelumLengkapV395()">Reset pencarian</button></p>' : '') + (REG_ANAK.q ? pager : '')}`;
 }
-function syncRegTahapCards() { document.querySelectorAll('.tahap-card').forEach(c => c.classList.toggle('selected', c.dataset.tahap === REGF.tahap)); }
+function syncRegTahapCards() { syncRegKartuV444(); }
 function regFilterTahap(t) {
   REGF.tahap = REGF.tahap === t ? '' : t;
   const sel = document.getElementById('regFilterTahap'); if (sel) sel.value = REGF.tahap;
@@ -13118,15 +13166,15 @@ function renderRegistrasiTable() {
     el.innerHTML = emptyState('📥', 'Tidak ada registrasi yang cocok', 'Coba ubah kata kunci atau reset filter pencarian / kategori / status / tahap / PK / tahun.', `<p><button class="ghost sm" onclick="regResetFilterV439()">Reset filter</button>${bisaBagianRegistrasi() ? ` <button class="gold sm" onclick="show('registrasi-wizard', {fresh:true})">+ Registrasi Baru</button>` : ''}</p>`) + pager;
     return;
   }
-  el.innerHTML = `<div class="table-wrap reg-table-wrap tabel-rapi-v407"><table class="reg-table tabel-rapi-v407"><thead><tr><th>No</th><th>Tgl Diterima</th><th>Klien</th><th>No Registrasi</th><th>Jenis Masuk</th><th>Tahap</th><th>PK</th><th>Petugas Penerima</th><th>Aksi</th></tr></thead><tbody>
+  el.innerHTML = `<div class="table-wrap reg-table-wrap tabel-rapi-v407"><table class="reg-table reg-table-v444 tabel-rapi-v407"><colgroup><col class="reg-col-no"><col class="reg-col-tgl"><col class="reg-col-klien"><col class="reg-col-noreg"><col class="reg-col-jenis"><col class="reg-col-tahap"><col class="reg-col-pk"><col class="reg-col-petugas"><col class="reg-col-aksi"></colgroup><thead><tr><th>No</th><th>Tgl Diterima</th><th>Klien</th><th>No Registrasi</th><th>Jenis Masuk</th><th>Tahap</th><th>PK</th><th>Petugas Penerima</th><th>Aksi</th></tr></thead><tbody>
   ${rows.map((r, i) => `<tr class="clickable" onclick="show('registrasi', ${r.id})">
     <td data-label="No">${dari + i}</td><td data-label="Tgl Diterima">${fmtTgl(r.tgl_diterima)}</td>
-    <td data-label="Klien"><b>${esc(r.klien_nama || '—')}</b>${r.klien_kategori ? ' ' + kategoriBadge(r.klien_kategori) : ''} ${dataAnakBelumLengkapBadgeHTML(r.data_belum_lengkap)}<div class="meta">Layanan: ${esc(regLayananJenis(r))}${r.layanan_program ? ' • ' + esc(programLabel(r.layanan_program)) : ''}<br>Penjamin: ${esc(r.penjamin_nama || (regPenjaminStatus(r) === 'DILEWATI' ? 'dilewati' : 'belum ada'))}${r.penjamin_hubungan ? ' (' + esc(r.penjamin_hubungan) + ')' : ''}</div></td><td data-label="No Registrasi">${esc(noRegTampil(r) || '—')}</td>
+    <td data-label="Klien" class="reg-sel-klien-v444"><span class="reg-nama-v444">${esc(r.klien_nama || '—')}</span>${r.klien_kategori ? ' ' + kategoriBadge(r.klien_kategori) : ''} ${dataAnakBelumLengkapBadgeHTML(r.data_belum_lengkap)}<span class="meta-v407">Layanan: ${esc(regLayananJenis(r))}${r.layanan_program ? ' • ' + esc(programLabel(r.layanan_program)) : ''}</span><span class="meta-v407">Penjamin: ${esc(r.penjamin_nama || (regPenjaminStatus(r) === 'DILEWATI' ? 'dilewati' : 'belum ada'))}${r.penjamin_hubungan ? ' (' + esc(r.penjamin_hubungan) + ')' : ''}</span></td><td data-label="No Registrasi" class="reg-sel-noreg-v444">${esc(noRegTampil(r) || '—')}</td>
     <td data-label="Jenis Masuk">${esc(JENIS_MASUK_LABEL[r.jenis_masuk] || r.jenis_masuk || '-')}</td>
     <td data-label="Tahap">${regTahapBadge(r.tahap)}</td>
     <td data-label="PK">${esc(r.pk_nama || 'Belum ada PK')}</td>
     <td data-label="Petugas Penerima">${esc(r.petugas_penerima || '-')}</td>
-    <td data-label="Aksi"><div class="btn-row">${bisaBagianRegistrasi() && !['SELESAI', 'DITOLAK', 'DIBATALKAN'].includes(r.tahap) ? `<button class="primary sm" onclick="event.stopPropagation(); regLanjutkan(${r.id})">Lanjutkan →</button>` : ''}${bisaBagianRegistrasi() && r.klien_id && r.tahap !== 'DIBATALKAN' ? `<button class="ghost sm" onclick="event.stopPropagation(); regUbahData(${r.id})">Ubah Data</button>` : ''}${regAksiSalahPilihHTML(r, 'list')}<button class="ghost sm" onclick="event.stopPropagation(); show('registrasi', ${r.id})">Lihat</button></div></td></tr>`).join('')}
+    <td data-label="Aksi" class="reg-sel-aksi-v444"><div class="btn-row reg-aksi-v444">${bisaBagianRegistrasi() && !['SELESAI', 'DITOLAK', 'DIBATALKAN'].includes(r.tahap) ? `<button class="primary sm" onclick="event.stopPropagation(); regLanjutkan(${r.id})">Lanjutkan →</button>` : ''}${bisaBagianRegistrasi() && r.klien_id && r.tahap !== 'DIBATALKAN' ? `<button class="ghost sm" onclick="event.stopPropagation(); regUbahData(${r.id})">Ubah Data</button>` : ''}${regAksiSalahPilihHTML(r, 'list')}<button class="ghost sm" onclick="event.stopPropagation(); show('registrasi', ${r.id})">Lihat</button></div></td></tr>`).join('')}
   </tbody></table></div>` + pager;
 }
 function regStepForTahap(tahap, hasKlien) {
