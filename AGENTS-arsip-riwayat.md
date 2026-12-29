@@ -13323,3 +13323,16 @@ sejenis: hanya satu kemunculan UI. Test v3.99
 7/7, dokumen
 docs/paket/v3.99-hapus-teks-cap-sidik-jari.md.
 Lokal belum push.
+
+## v4.00 — dua surat tugas Litmas bukan limpahan
+
+Fayhsa 29 Des 2026 08:27 WIB. Keperluan Surat
+Perintah Litmas Kunjungan Klien + Kunjungan
+Penjamin nomor/tanggal sendiri terbit terpisah;
+limpahan satu penjamin, kunjungan klien ditolak
+server; penanda data existing, ambigu PK koreksi.
+Kolom keperluan_sprint, idempoten per keperluan.
+Bukti Tugas Saya terpisah, limpahan foto
+penjamin wajib. Web + mobile. Test v4.00 29/29,
+dokumen docs/paket/v4.00-dua-surat-tugas-litmas.md.
+Lokal belum push.

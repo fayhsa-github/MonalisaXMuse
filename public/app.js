@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.99';
+const APP_VERSION = 'v4.00';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -8193,16 +8193,52 @@ async function persuratanBatalKeluar(id) {
 }
 let SP_JENIS_SPRINT = [];
 let SP_TUGAS_SPRINT = [];
+// v4.00 — keperluan surat tugas Litmas: bukan limpahan dua
+// (Kunjungan Klien + Kunjungan Penjamin, nomor/tanggal
+// sendiri), limpahan satu Kunjungan Penjamin, ambigu PK
+// mengoreksi pilihan sebelum terbit.
+function keperluanSprintOptionsHTML(daftar) {
+  return (daftar || []).map(k =>
+    `<option value="${esc(k.kode)}">${esc(k.label)}${k.nomor ? ' — sudah terbit ' + esc(k.nomor) : ''}</option>`).join('');
+}
+function keperluanSprintHint(t) {
+  if (!t || !(t.keperluan_sprint || []).length) return '';
+  if (t.limpah) return 'Litmas limpahan dari Bapas lain: satu Surat Perintah Kunjungan Penjamin saja.';
+  if (t.limpah_ambigu) return 'Asal usulan belum jelas limpahan atau bukan — periksa surat usulannya, lalu pilih keperluan yang benar sebelum terbit.';
+  return 'Litmas bukan limpahan: dua Surat Perintah terpisah, Kunjungan Klien dan Kunjungan Penjamin, masing-masing nomor dan tanggal pelaksanaan sendiri. Terbitkan satu per satu.';
+}
+function persuratanKeperluanBerubah() {
+  const selTugas = document.getElementById('spTugas');
+  const t = selTugas ? SP_TUGAS_SPRINT.find(
+    x => String(x.tugas_id) === String(selTugas.value)) : null;
+  const kode = document.getElementById('spKeperluan')?.value;
+  const k = t && (t.keperluan_sprint || []).find(x => x.kode === kode);
+  if (!k) return;
+  document.getElementById('spTempat').value = k.tempat || '';
+  const perihalEl = document.getElementById('spPerihal');
+  if (perihalEl && t.perihal) {
+    perihalEl.value = t.perihal + ' — ' + k.label;
+  }
+}
 function persuratanTugasSprintBerubah() {
   const id = document.getElementById('spTugas').value;
   const t = SP_TUGAS_SPRINT.find(x => String(x.tugas_id) === String(id));
+  const blok = document.getElementById('spBlokKeperluan');
+  if (blok) blok.style.display = t && (t.keperluan_sprint || []).length ? '' : 'none';
   if (!t) return;
+  const selKep = document.getElementById('spKeperluan');
+  if (selKep) {
+    selKep.innerHTML = keperluanSprintOptionsHTML(t.keperluan_sprint);
+    const hint = document.getElementById('spKeperluanHint');
+    if (hint) hint.textContent = keperluanSprintHint(t);
+  }
   document.getElementById('spJenisSprint').value = t.jenis_sprint || '';
   document.getElementById('spPerihal').value = t.perihal || '';
   document.getElementById('spMenimbang').value = t.menimbang || '';
   document.getElementById('spDasar').value = t.dasar || '';
   document.getElementById('spUntuk').value = t.untuk || '';
   if (t.tempat) document.getElementById('spTempat').value = t.tempat;
+  persuratanKeperluanBerubah(); // v4.00 tempat/perihal per keperluan
 }
 function persuratanJenisSprintBerubah() {
   const kode = document.getElementById('spJenisSprint').value;
@@ -8299,6 +8335,9 @@ async function renderSuratPerintah(v) {
           ${(d.jenis_sprint || []).map(j => `<option value="${esc(j.kode_jenis)}">${esc(j.label)} (${esc(j.kode)})</option>`).join('')}
         </select>
         <p class="muted small" style="margin:4px 0 0">Pilih jenisnya, isi di bawah terisi bawaan jenis itu dan bisa diubah — dokumen PDF dibuat langsung, tanpa Google Docs.</p></div>
+      <div id="spBlokKeperluan" style="display:none"><label>Keperluan Surat Perintah</label>
+        <select id="spKeperluan" onchange="persuratanKeperluanBerubah()"></select>
+        <p class="muted small" id="spKeperluanHint" style="margin:4px 0 0"></p></div>
     </div>
     <div style="margin-top:10px"><label>Menimbang</label>
       <textarea id="spMenimbang" rows="3" placeholder="Satu butir per baris"></textarea></div>
@@ -8323,7 +8362,7 @@ async function renderSuratPerintah(v) {
       <tbody>${d.rows.map(r => `<tr>
         <td><b>${esc(r.nomor)}</b></td>
         <td>${esc(r.jenis_nama || '-')}</td>
-        <td>${esc(r.perihal)}${r.cara === 'NOMOR_SAJA' ? ' <span class="badge">Nomor saja</span>' : ''}${r.deskripsi ? `<br><span class="muted small">${esc(r.deskripsi)}</span>` : ''}${r.unit_peminta ? `<br><span class="muted small">Atas nama/unit: ${esc(r.unit_peminta)}</span>` : ''}</td>
+        <td>${esc(r.perihal)}${r.keperluan_label ? ` <span class="badge">${esc(r.keperluan_label)}</span>` : ''}${r.cara === 'NOMOR_SAJA' ? ' <span class="badge">Nomor saja</span>' : ''}${r.deskripsi ? `<br><span class="muted small">${esc(r.deskripsi)}</span>` : ''}${r.unit_peminta ? `<br><span class="muted small">Atas nama/unit: ${esc(r.unit_peminta)}</span>` : ''}</td>
         <td>${fmtTgl(r.tanggal_surat)}</td>
         <td>${r.tanggal_pelaksanaan ? fmtTgl(r.tanggal_pelaksanaan) : '<span class="muted">Belum ditentukan</span>'}${r.tempat ? `<br><span class="muted small">${esc(r.tempat)}</span>` : ''}</td>
         <td>${esc(String(r.tanggal_dibuat || '').slice(0, 16))}</td>
@@ -8389,6 +8428,7 @@ async function persuratanAmbilPerintah() {
       tugas_id: tugasPilihan ? tugasPilihan.tugas_id : null,
       litmas_id: tugasPilihan ? tugasPilihan.litmas_id : null,
       jenis_sprint: document.getElementById('spJenisSprint').value || null,
+      keperluan_sprint: document.getElementById('spKeperluan')?.value || null,
       menimbang: document.getElementById('spMenimbang').value.trim() || null,
       dasar: document.getElementById('spDasar').value.trim() || null,
       untuk: document.getElementById('spUntuk').value.trim() || null,
@@ -8472,6 +8512,9 @@ async function openRencanaSprintModal(tugasId) {
       <label>Jenis Surat Perintah</label>
       <select id="rsJenis">${jenisDaftar.map(j =>
         `<option value="${esc(j.kode_jenis)}" ${j.kode_jenis === r.jenis_sprint ? 'selected' : ''}>${esc(j.label)}</option>`).join('')}</select>
+      ${(r.keperluan_sprint || []).length ? `<label style="margin-top:10px">Keperluan Surat Perintah</label>
+      <select id="rsKeperluan" onchange="rencanaKeperluanBerubah()">${keperluanSprintOptionsHTML(r.keperluan_sprint)}</select>
+      <p class="muted small" style="margin:4px 0 0">${esc(keperluanSprintHint(r))}</p>` : ''}
       <div class="form-grid" style="margin-top:10px">
         <div><label>Tanggal Pelaksanaan</label>
           <input id="rsTglPelaksanaan" type="date" value="${hariIniLokalISO()}"></div>
@@ -8489,6 +8532,16 @@ async function openRencanaSprintModal(tugasId) {
     </div>`,
     `<button class="ghost" onclick="closeModal()">Batal</button>
      <button class="primary" onclick="simpanRencanaSprint()">Ambil Nomor &amp; Buat PDF</button>`);
+  rencanaKeperluanBerubah(); // v4.00 tempat/perihal keperluan pertama
+}
+function rencanaKeperluanBerubah() {
+  const t = RENCANA_SPRINT_TUGAS;
+  const r = t && t.sprint_rencana;
+  const kode = document.getElementById('rsKeperluan')?.value;
+  const k = r && (r.keperluan_sprint || []).find(x => x.kode === kode);
+  if (!k) return;
+  document.getElementById('rsTempat').value = k.tempat || '';
+  if (r.perihal) document.getElementById('rsPerihal').value = r.perihal + ' — ' + k.label;
 }
 async function simpanRencanaSprint() {
   const t = RENCANA_SPRINT_TUGAS;
@@ -8500,6 +8553,7 @@ async function simpanRencanaSprint() {
       body: JSON.stringify({
         tugas_id: t.id,
         jenis_sprint: document.getElementById('rsJenis').value,
+        keperluan_sprint: document.getElementById('rsKeperluan')?.value || null,
         perihal,
         tanggal_surat: hariIniLokalISO(),
         tanggal_pelaksanaan:
@@ -14393,6 +14447,7 @@ function checklistTugasHTML(t) {
   return `<div class="langkah-tugas">
     <div class="meta"><b>${esc(pel.label)}</b>${pel.rencana_tanggal_pelaksanaan ? ' • Rencana pelaksanaan ' + fmtTgl(pel.rencana_tanggal_pelaksanaan) : ''}${pel.pemeriksa ? ' • Pemeriksa Anev ' + esc(pel.pemeriksa.nama) : ''}</div>
     ${pel.aksi_berikutnya ? `<div class="meta"><b>Langkah berikutnya:</b> ${esc(pel.aksi_berikutnya.label)} — ${esc(pel.aksi_berikutnya.penjelasan || '')}</div>` : ''}
+    ${(pel.keperluan_surat_tugas || []).length ? `<div class="meta">Surat tugas: ${(pel.keperluan_surat_tugas || []).map(k => `${esc(k.label)}${k.nomor ? ' <b>' + esc(k.nomor) + '</b>' : ' (belum terbit)'} • bukti ${k.bukti_ada ? '✓' : 'belum ada'}`).join(' &nbsp;|&nbsp; ')}${pel.limpah ? ' — Litmas limpahan, satu surat tugas' : pel.limpah_ambigu ? ' — asal usulan belum jelas, koreksi keperluan saat menerbitkan' : ' — dua surat tugas terpisah'}</div>` : ''}
     <ol class="checklist-langkah">${(pel.checklist || []).map(c =>
       `<li class="${c.selesai ? 'selesai' : ''}"><span class="checklist-tanda">${c.selesai ? '✓' : '○'}</span> ${esc(c.label)}${c.keterangan ? `<span class="muted small"> — ${esc(c.keterangan)}</span>` : ''}${c.unduh_url ? ` ${tombolPreviewHTML(c.unduh_url, '⬇ Unduh', c.label || 'Bukti Pelaksanaan', 'ghost sm')}` : ''}${c.peta_url ? ` <a class="ghost sm btn" href="${esc(c.peta_url)}" target="_blank" rel="noopener">📍 Peta</a>` : ''}</li>`).join('')}
     </ol>
@@ -14567,9 +14622,9 @@ async function openLangkahTugasModal(id) {
       ${modalTabsHTML(alurBaruModal ? [['tabLangkahBukti', '1. Bukti', 'camera'], ['tabLangkahDraft', '2. Draft & Anev', 'doc'], ['tabLangkahHasil', '3. Hasil/Penggalian (opsional)', 'book'], ['tabLangkahAsesmen', '4. Asesmen', 'chart']] : [['tabLangkahBukti', '1. Bukti', 'camera'], ['tabLangkahHasil', '2. Hasil/Penggalian (opsional)', 'book'], ['tabLangkahAsesmen', '3. Asesmen', 'chart']], (alurBaruModal && pel.foto && pel.surat_srikandi && !pel.laporan_draft) ? 'tabLangkahDraft' : 'tabLangkahBukti')}
       <div class="modal-tab-panel${alurBaruModal && pel.foto && pel.surat_srikandi && !pel.laporan_draft ? ' hidden' : ''}" id="tabLangkahBukti">
       <div class="section-label">Foto pelaksanaan berkoordinat + surat tugas Srikandi</div>
-      <p class="hint">Foto wawancara klien wajib untuk lanjut tahap. Foto penjamin dan foto RT/RW/perwakilan wilayah diminta — tidak menghalangi draft bila belum ditemui. Ambil koordinat GPS di lokasi foto, atau kosongkan bila tidak tersedia (tercatat jujur, unggahan tetap diterima).</p>
-      ${slotFotoKoordinatV270(t, 'foto_wawancara', 'Foto wawancara klien', pel.foto, true)}
-      ${slotFotoKoordinatV270(t, 'foto_penjamin', 'Foto penjamin', pel.foto_penjamin, false)}
+      <p class="hint">${pel.limpah ? 'Litmas limpahan: bukti penjamin wajib untuk lanjut tahap, foto wawancara klien tidak wajib.' : 'Bukti klien dan bukti penjamin terpisah: foto wawancara klien wajib untuk lanjut tahap, foto penjamin diminta — tidak menghalangi draft bila belum ditemui.'} Foto RT/RW/perwakilan wilayah diminta. Ambil koordinat GPS di lokasi foto, atau kosongkan bila tidak tersedia (tercatat jujur, unggahan tetap diterima).</p>
+      ${slotFotoKoordinatV270(t, 'foto_wawancara', pel.limpah ? 'Foto wawancara klien (tidak wajib — limpahan)' : 'Bukti klien — foto wawancara klien', pel.foto, !pel.limpah)}
+      ${slotFotoKoordinatV270(t, 'foto_penjamin', pel.limpah ? 'Bukti penjamin — foto penjamin (wajib)' : 'Bukti penjamin — foto penjamin', pel.foto_penjamin, !!pel.limpah)}
       ${slotFotoKoordinatV270(t, 'foto_rt_rw', 'Foto RT/RW atau perwakilan wilayah', pel.foto_rt_rw, false)}
       <label>Surat tugas dari Srikandi (PDF, maks 10MB)${pel.surat_srikandi ? ` — sudah ada ✓ ${tombolPreviewHTML(pel.surat_srikandi.download_url, '⬇ Unduh', 'Surat Tugas', 'linklike')}` : ''}</label>
       <input id="mLangkahSurat" type="file" accept=".pdf,application/pdf">

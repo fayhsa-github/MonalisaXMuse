@@ -372,6 +372,19 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   input file kosong sesudah render ulang; pendukung
   saja tetap tertolak, kelompok salah disebut sebabnya.
   Test tools/test-v399.mjs.
+- Dua surat tugas Litmas (v4.00, Fayhsa 29 Des 2026
+  08:27 WIB): bukan limpahan dua keperluan Surat
+  Perintah Kunjungan Klien (Lapas/Rutan/Kepolisian
+  asal usulan) + Kunjungan Penjamin (rumah
+  penjamin), nomor + tanggal pelaksanaan sendiri,
+  terbit terpisah, idempoten per keperluan;
+  limpahan satu Kunjungan Penjamin (kunjungan
+  klien ditolak server). Penanda limpahan data
+  existing saja; ambigu (pemohon kosong) PK
+  mengoreksi keperluan sebelum terbit. Bukti
+  Tugas Saya terpisah klien/penjamin; limpahan
+  foto penjamin wajib, foto klien tidak.
+  Web + mobile sama. Test tools/test-v400.mjs.
 - Field perkara/program hanya di Assign Layanan, sekali, tidak
   dobel di Data Klien. Penjamin identitas saja, boleh beda tiap
   perkara, riwayat disimpan (lama Tidak Aktif, tidak ditimpa);
