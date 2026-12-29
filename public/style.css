@@ -5482,3 +5482,10 @@ table.reg-table-v444 td{vertical-align:top;overflow-wrap:break-word;line-height:
   .reg-aksi-v444{justify-content:flex-end}
   .reg-kartu-v444 .stat{padding:14px}
 }
+
+/* v4.47 — logo form login tema terang jadi navy (Fayhsa
+   29 Des 2026 20:57 WIB): logo asli putih yang sama, hanya
+   diwarnai navy token --navy (#0B1F3A) lewat filter khusus
+   kartu login/ganti password tema terang. Tema gelap dan
+   logo lain (sidebar, loading, cek sesi) tidak berubah. */
+html[data-tema="terang"] .auth-v8 .kartu .logo-asli{filter:brightness(0) saturate(100%) invert(8%) sepia(42%) saturate(2600%) hue-rotate(196deg) brightness(90%) contrast(103%) drop-shadow(0 6px 12px rgba(11,31,58,.28))}
