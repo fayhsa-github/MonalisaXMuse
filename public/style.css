@@ -5649,3 +5649,73 @@ html[data-tema="gelap"] .auth-v8{--muted:#A3B4CD; --faint:#7E93AF; --gold-text:#
 #appView .tugas-tabel td::before,#appView .monlit-tabel td::before,
 #appView .tabel-rapi-v407 td::before{
   text-transform:none;letter-spacing:.01em}
+
+/* v4.54 — tab aktif terbaca + kartu statistik bergradasi
+   (Fayhsa 29 Des 2026 22:24-22:28 WIB): blok datar v4.52
+   mengganti latar tab aktif jadi navy/surface tetapi warna
+   font lama tertinggal (navy di atas navy, putih di atas
+   putih) dan pill admin/modal memanjang flex. Semua tab
+   tipe ini: lebar mengikuti isi, label+ikon aktif putih
+   di atas navy kontras AA terang+gelap, ikon emas.
+   Kartu statistik/ringkasan (.stat, attention-card)
+   gradasi halus navy-emas per tema; tabel/form tetap
+   datar hairline v4.52. Login/A4 tidak disentuh. */
+#appView .tab-adaptif button,#appView .tabs button,
+.modal .modal-tabs button,#appView .admin-submenu-item{
+  flex:0 1 auto;width:auto;color:var(--ink)}
+#appView .tab-adaptif button .tab-label,
+#appView .admin-submenu-item .admin-submenu-label{
+  color:inherit;opacity:1}
+#appView .tab-adaptif button:hover,#appView .tabs button:hover,
+.modal .modal-tabs button:hover,
+#appView .admin-submenu-item:hover{
+  background:var(--pastel-2);color:var(--navy)}
+html[data-tema="gelap"] #appView .tab-adaptif button:hover,
+html[data-tema="gelap"] #appView .tabs button:hover,
+html[data-tema="gelap"] .modal .modal-tabs button:hover,
+html[data-tema="gelap"] #appView .admin-submenu-item:hover{
+  background:var(--pastel-2);color:var(--gold-2)}
+#appView .tab-adaptif button.active,#appView .tabs button.active,
+#appView .tabs.ref-tabs.tab-adaptif button.active,
+.modal .modal-tabs button.active,
+#appView .admin-submenu-item.active{
+  flex:0 1 auto;width:auto;background:var(--navy);
+  border-color:var(--navy);color:#ffffff;
+  box-shadow:inset 0 -3px 0 var(--gold)}
+#appView .tab-adaptif button.active .tab-label,
+#appView .admin-submenu-item.active .admin-submenu-label{
+  color:#ffffff;opacity:1;max-width:280px}
+#appView .tab-adaptif button.active .tab-ikon,
+#appView .admin-submenu-item.active .admin-submenu-ikon{
+  color:var(--gold-2);background:transparent}
+#appView .tab-adaptif button.active .tab-count{
+  background:var(--gold);color:var(--navy)}
+html[data-tema="gelap"] #appView .tab-adaptif button.active,
+html[data-tema="gelap"] #appView .tabs button.active,
+html[data-tema="gelap"] .modal .modal-tabs button.active,
+html[data-tema="gelap"] #appView .admin-submenu-item.active{
+  background:#1E4A75;border-color:#1E4A75;color:#ffffff}
+html[data-tema="gelap"] #appView .tab-adaptif button.active .tab-label,
+html[data-tema="gelap"] #appView .admin-submenu-item.active .admin-submenu-label{
+  color:#ffffff}
+@media(max-width:640px){
+  #appView .admin-submenu-item.active{flex:0 1 auto}
+  #appView .tab-adaptif button.active .tab-label{max-width:280px;opacity:1}
+}
+/* Kartu statistik/ringkasan: gradasi halus navy-emas. */
+#appView .stat{
+  background:linear-gradient(135deg,#ffffff 0%,var(--pastel) 58%,var(--gold-soft) 135%);
+  border-color:var(--pastel-2);
+  box-shadow:0 6px 18px rgba(11,31,58,.07)}
+#appView .stat b{color:var(--ink)}
+#appView .stat span,#appView .stat .stat-sub{color:var(--muted)}
+#appView .card.attention-card{
+  background:linear-gradient(160deg,#FFFBEB 0%,var(--gold-soft) 55%,var(--pastel) 135%);
+  border-color:#E7CE6B;box-shadow:0 6px 18px rgba(11,31,58,.07)}
+html[data-tema="gelap"] #appView .stat{
+  background:linear-gradient(135deg,var(--surface) 0%,var(--pastel) 58%,#2A2410 135%);
+  border-color:var(--line);box-shadow:0 6px 18px rgba(0,0,0,.28)}
+html[data-tema="gelap"] #appView .card.attention-card{
+  background:linear-gradient(160deg,#2A2410 0%,var(--pastel) 60%,var(--surface) 135%);
+  border-color:#6B5A1E}
+@media print{#appView .stat,#appView .card.attention-card{background:#ffffff;box-shadow:none}}
