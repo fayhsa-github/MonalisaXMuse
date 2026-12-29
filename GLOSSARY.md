@@ -249,8 +249,12 @@ beda-beda oleh orang atau agen berikutnya.
 - **Isian Sidang TPP** — 26 field per usulan untuk laporan
   bulanan Operator TPP (v4.38): otomatis dari registrasi/
   Litmas/asesmen tampil deskripsi, sisanya PK mengisi;
-  snapshot per usulan. Perubahan sesudah diputuskan wajib
-  konfirmasi Kasi sesuai kategori klien (BKA/BKD).
+  snapshot per usulan. **Wajib lengkap untuk daftar (v4.61)**:
+  yang otomatis terisi dihitung lengkap dan tidak diisi lagi,
+  PK hanya isi yang belum otomatis + rekomendasi/deskripsi;
+  kurang tidak bisa didaftarkan, server menyebut fieldnya.
+  Perubahan sesudah diputuskan wajib konfirmasi Kasi sesuai
+  kategori klien (BKA/BKD).
 - **Info PK Sidang TPP** — kolom Nama PK + jenjang lengkap +
   jumlah peserta/antrean per PK di tabel jadwal, antrean,
   dan daftar peserta Sidang TPP (v4.55); tampilan filter PK
