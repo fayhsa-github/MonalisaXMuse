@@ -5528,3 +5528,20 @@ html[data-tema="gelap"] .auth-v8{--muted:#A3B4CD; --faint:#7E93AF; --gold-text:#
 /* Placeholder + hitungan tab adalah teks kecil: jangan dilemahkan opacity. */
 #appView ::placeholder,.modal ::placeholder{color:var(--faint);opacity:1}
 .tabs button .tab-count{opacity:1}
+
+/* v4.49 — Paket 2 audit UI/UX: badge tunggal per baris/kartu
+   (Fayhsa 29 Des 2026 memilih paket 2 sesudah paket 1 v4.48).
+   Badge pill hanya status utama baris/kartu (+ peringatan
+   tenggat lewat/hari ini). Kategori, risiko, tahap/penanda,
+   hitungan, dan keterangan lain menjadi teks meta kecil
+   .meta-penanda berwarna token *-text AA v4.48, tanpa latar
+   pill — informasi tidak hilang, hierarki satu yang menonjol.
+   Login dan dokumen/cetak A4 tidak disentuh. */
+.meta-penanda{display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-12);font-weight:600;color:var(--muted);line-height:1.45;white-space:normal}
+.meta-penanda.ok{color:var(--emerald-text)}
+.meta-penanda.warn{color:var(--amber-text)}
+.meta-penanda.danger{color:var(--red-text)}
+.meta-penanda.info{color:var(--sky-text)}
+.meta-penanda.violet{color:var(--violet-text)}
+.meta-penanda.gold{color:var(--gold-text)}
+.info-chips .meta-penanda{font-size:var(--fs-13)}
