@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.59';
+const APP_VERSION = 'v4.60';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -11567,13 +11567,14 @@ function pendampinganSectionHTML(k) {
 }
 
 /* ---------- 2. Sidang TPP ---------- */
-const SIDANG = { page: 1, limit: 20, q: '', status: '', pk_id: '' };
+const SIDANG = { page: 1, limit: 20, q: '', status: '' };
 let SIDANG_ROWS = [], SIDANG_CUR = null;
 // v4.55 — info PK Sidang TPP: kolom Nama PK (nama + jenjang
 // lengkap) di tabel jadwal, antrean, dan daftar peserta desktop
-// + HP (data-label kartu), ringkasan jumlah per PK, filter PK.
-let SIDANG_DETAIL_PK_FILTER = '', ANTREAN_PK_FILTER = '';
-let ANTREAN_CONTAINER = null, SIDANG_PK_OPTIONS = null;
+// + HP (data-label kartu), ringkasan jumlah per PK di kolom itu.
+// v4.60 (Fayhsa 29 Des 2026 23:00 WIB): tampilan filter PK
+// (dropdown Semua PK + chip nama PK) dihapus, kolom tetap.
+let ANTREAN_CONTAINER = null;
 function infoPkHTMLV455(x, jumlah, satuan) {
   if (!x || (!x.pk_nama && !x.pk_id))
     return '<span class="muted">Belum ada PK</span>';
@@ -11587,24 +11588,6 @@ function ringkasanPkHTMLV455(list) {
     return '<span class="muted small">Belum ada peserta</span>';
   return `<div class="pk-ringkasan-v455">${list.map(x =>
     `<div class="pk-ringkasan-baris-v455">${infoPkHTMLV455(x, x.jumlah_peserta, 'peserta')}</div>`).join('')}</div>`;
-}
-function opsiPkV455(list, terpilih, labelSemua) {
-  const unik = new Map();
-  for (const x of list || []) if (x && x.pk_id)
-    unik.set(String(x.pk_id), x);
-  return `<option value="">${esc(labelSemua || 'Semua PK')}</option>`
-    + [...unik.values()]
-      .sort((a, b) => String(a.pk_nama).localeCompare(String(b.pk_nama), 'id'))
-      .map(x => `<option value="${x.pk_id}" ${String(terpilih) === String(x.pk_id) ? 'selected' : ''}>${esc(x.pk_nama || 'PK')}${x.pk_jabatan_label ? ' — ' + esc(x.pk_jabatan_label) : ''}${x.jumlah_peserta ? ' (' + x.jumlah_peserta + ')' : ''}</option>`).join('');
-}
-function filterPkDetailV455(pkId) {
-  SIDANG_DETAIL_PK_FILTER = pkId || '';
-  if (SIDANG_DETAIL_ID) renderSidangDetail($('#appView'), SIDANG_DETAIL_ID);
-}
-function chipPkV455(list, satuan, onclickNama) {
-  if (!(list || []).length) return '';
-  return `<div class="pk-chip-baris-v455">${list.map(x =>
-    `<button type="button" class="pk-chip-v455" onclick="${onclickNama}('${x.pk_id || ''}')"><b>${esc(x.pk_nama || 'Belum ada PK')}</b>${x.pk_jabatan_label ? ' • ' + esc(x.pk_jabatan_label) : ''} • ${x.jumlah_peserta} ${esc(satuan)}</button>`).join('')}</div>`;
 }
 const SIDANG_STATUSES = ['Terjadwal', 'Berlangsung', 'Selesai', 'Ditunda'];
 // v1.52 — "Selesai" selalu berobjek; status sidang turunan keputusan peserta.
@@ -11671,7 +11654,6 @@ async function muatIsiTabSidang(tab, isi, bolehAntrean, bolehJadwal) {
     <div class="toolbar">
       <div class="search"><input id="sdQ" placeholder="Cari no sidang / ketua / tempat…" value="${esc(SIDANG.q)}" oninput="SIDANG.q=this.value; debounced('sidang', ()=>{SIDANG.page=1; loadSidangList();})"></div>
       <select onchange="SIDANG.status=this.value; SIDANG.page=1; loadSidangList()"><option value="">Semua status</option>${SIDANG_STATUSES.map(s => `<option value="${s}" ${SIDANG.status === s ? 'selected' : ''}>${sidangStatusLabel(s)}</option>`).join('')}</select>
-      <select id="sdPkFilter" aria-label="Filter PK" onchange="SIDANG.pk_id=this.value; SIDANG.page=1; loadSidangList()">${opsiPkV455(SIDANG_PK_OPTIONS || [], SIDANG.pk_id)}</select>
     </div>
     <div class="toolbar" style="margin-top:8px">
       <label style="margin:0">Laporan bulanan Operator TPP
@@ -11698,15 +11680,7 @@ async function loadSidangList() {
   const qs = new URLSearchParams({ page: String(SIDANG.page), limit: String(SIDANG.limit) });
   if (SIDANG.q) qs.set('q', SIDANG.q);
   if (SIDANG.status) qs.set('status', SIDANG.status);
-  if (SIDANG.pk_id) qs.set('pk_id', SIDANG.pk_id);
   try {
-    if (!SIDANG_PK_OPTIONS) {
-      try { const jadwalPk = await api('/api/sidang/jadwal');
-        SIDANG_PK_OPTIONS = jadwalPk.flatMap(j => j.ringkasan_pk || []);
-        const selPk = document.getElementById('sdPkFilter');
-        if (selPk) selPk.innerHTML = opsiPkV455(SIDANG_PK_OPTIONS, SIDANG.pk_id);
-      } catch (e) { SIDANG_PK_OPTIONS = []; }
-    }
     const d = await api('/api/sidang?' + qs.toString());
     const pg = pagedRows(d);
     SIDANG_ROWS = pg.rows; SIDANG.page = pg.page;
@@ -11756,7 +11730,6 @@ async function tutupBukaPendaftaran(sidangId, aksi) {
   } catch (e) { toast(e.message, 'err'); }
 }
 async function renderSidangDetail(v, id) {
-  if (String(SIDANG_DETAIL_ID) !== String(id)) SIDANG_DETAIL_PK_FILTER = '';
   SIDANG_DETAIL_ID = id;
   v.innerHTML = skeleton(3, false, 'detail');
   // v1.78 — segarkan fungsi tugas: Operator TPP yang baru diberi
@@ -11768,9 +11741,7 @@ async function renderSidangDetail(v, id) {
   try { s = await api('/api/sidang/' + id); SIDANG_CUR = s; }
   catch (e) { v.innerHTML = `<div class="alert">Gagal memuat sidang: ${esc(e.message)}</div><p><button class="ghost" onclick="show('sidang', 'jadwal', {kembali:true})">← Kembali ke Jadwal &amp; Hasil</button></p>`; return; }
   setPage('Sidang TPP — ' + (s.no_sidang || '#' + s.id), 'Peserta, keputusan & berita acara');
-  const pesertaTampilV455 = (s.items || []).filter(it =>
-    !SIDANG_DETAIL_PK_FILTER
-    || String(it.pk_id || '') === String(SIDANG_DETAIL_PK_FILTER));
+  const pesertaTampilV455 = s.items || [];
   v.innerHTML = `
   <div class="card anim-in-1">
     <button class="ghost sm noprint" onclick="show('sidang', 'jadwal', {kembali:true})">← Kembali ke Jadwal &amp; Hasil</button>
@@ -11795,8 +11766,6 @@ async function renderSidangDetail(v, id) {
       ${tombolPreviewHTML('/api/sidang/' + s.id + '/laporan?unduh=1', '⬇ Unduh Laporan', 'Laporan Sidang TPP', 'ghost sm')}` : ''}
       ${s.pendaftaran_terbuka ? `<button class="primary sm" onclick="openAjukanKlienModal(${s.id})">+ Daftarkan dari Antrean</button>` : ''}
     </div></div>
-    <div class="toolbar" style="margin-top:8px"><select aria-label="Filter PK peserta" onchange="SIDANG_DETAIL_PK_FILTER=this.value; renderSidangDetail($('#appView'), ${s.id})">${opsiPkV455(s.ringkasan_pk || [], SIDANG_DETAIL_PK_FILTER)}</select>${SIDANG_DETAIL_PK_FILTER ? `<button type="button" class="ghost sm" onclick="SIDANG_DETAIL_PK_FILTER=''; renderSidangDetail($('#appView'), ${s.id})">Reset filter</button>` : ''}</div>
-    ${chipPkV455(s.ringkasan_pk || [], 'peserta', 'filterPkDetailV455')}
     <p class="muted small">Hasil sidang tiap peserta tampil di kolom <b>Hasil Sidang</b>. Keputusan dicatat <b>Operator Sidang TPP/Admin TU</b> per peserta sesuai hasil sidang manusia (tombol Submit Keputusan) — penulis tidak mencatat keputusan kliennya sendiri.</p>
     ${(s.items || []).length ? (pesertaTampilV455.length ? `<div class="table-wrap"><table class="tabel-rapi-v407 sidang-tabel-v455"><thead><tr><th>Klien</th><th>Nama PK</th><th>Nomor Register Litmas</th><th>Rekomendasi</th><th>Hasil Sidang</th><th>Catatan Keputusan</th><th></th></tr></thead><tbody>
     ${pesertaTampilV455.map(it => { const diputuskan = ['Disetujui', 'Ditolak', 'Perlu Perbaikan'].includes(it.keputusan); return `<tr>
@@ -11807,7 +11776,7 @@ async function renderSidangDetail(v, id) {
       <td data-label="Hasil Sidang">${diputuskan ? keputusanBadge(it.keputusan) : '<span class="badge warn">Belum diputus</span>'}${it.tanggal_keputusan ? '<br><span class="muted small">' + fmtTgl(it.tanggal_keputusan) + '</span>' : ''}${it.tindak_lanjut ? '<br><span class="muted small">Tindak lanjut: ' + esc(it.tindak_lanjut) + '</span>' : ''}</td>
       <td data-label="Catatan Keputusan" class="small">${it.catatan_keputusan ? esc(it.catatan_keputusan) : '<span class="muted">' + (diputuskan ? 'Tanpa catatan keputusan' : 'Belum ada catatan keputusan') + '</span>'}</td>
       <td data-label="Aksi">${keteranganKeputusanPesertaHTML(it, s)}<div class="btn-row"><button class="ghost sm" onclick="openIsianTppModal(${s.id}, ${it.id})">Isian TPP</button>${bisaPutuskanSidangUI(it, s) ? `<button class="primary sm" onclick="openKeputusanModal(${s.id}, ${it.id})">${diputuskan ? 'Ubah Keputusan' : 'Submit Keputusan'}</button>` : ''}${tombolPreviewHTML('/api/sidang/' + s.id + '/laporan?sidang_klien_id=' + it.id, 'Laporan Peserta', 'Laporan Peserta Sidang TPP — ' + (it.klien_nama || ''), 'ghost sm', 'laporan-sidang-tpp-' + s.id + '-peserta-' + it.id + '.html')}</div></td></tr>`; }).join('')}
-    </tbody></table></div>` : emptyState('👥', 'Tidak ada peserta PK ini', 'Reset filter PK untuk melihat semua peserta terdaftar.')) : (s.jumlah_peserta
+    </tbody></table></div>` : emptyState('👥', 'Belum ada peserta terdaftar', 'Peserta Litmas hanya dari Antrean Sidang TPP (sudah Layak Sidang).')) : (s.jumlah_peserta
       ? emptyState('👥', 'Peserta caseload Anda belum terdaftar', 'Jadwal ini sudah berpeserta, tetapi belum ada peserta caseload Anda. Daftarkan Litmas lulus anev Anda dari Antrean Sidang TPP.')
       : emptyState('👥', 'Belum ada klien diajukan', 'Peserta Litmas hanya dari Antrean Sidang TPP (sudah Layak Sidang).'))}
   </div>
@@ -17943,10 +17912,6 @@ function loadRiwayatAnevList(el) {
     </tbody></table>`;
 }
 let ANTREAN_ROWS = [], JADWAL_SIDANG_ROWS = [];
-function filterPkAntreanV455(pkId) {
-  ANTREAN_PK_FILTER = pkId || '';
-  if (ANTREAN_CONTAINER) renderAntrianTPP(ANTREAN_CONTAINER, true);
-}
 async function renderAntrianTPP(v, dariCache) {
   ANTREAN_CONTAINER = v;
   let rows = ANTREAN_ROWS, jadwal = JADWAL_SIDANG_ROWS;
@@ -17956,28 +17921,15 @@ async function renderAntrianTPP(v, dariCache) {
     } catch (e) { v.innerHTML = `<div class="alert">Gagal memuat antrean: ${esc(e.message)}</div>`; return; }
     ANTREAN_ROWS = rows; JADWAL_SIDANG_ROWS = jadwal;
   }
-  const ringkasanAntreanPkV455 = (() => { const m = new Map();
-    for (const a of rows) { const kunci = String(a.pk_id_efektif || a.pk_id || 'tanpa-pk');
-      if (!m.has(kunci)) m.set(kunci, { pk_id: a.pk_id_efektif || a.pk_id || null,
-        pk_nama: a.pk_nama || 'Belum ada PK', pk_jabatan_label: a.pk_jabatan_label || null,
-        jumlah_peserta: 0 });
-      m.get(kunci).jumlah_peserta++; }
-    return [...m.values()].sort((a, b) => b.jumlah_peserta - a.jumlah_peserta
-      || String(a.pk_nama).localeCompare(String(b.pk_nama), 'id')); })();
-  const opsiAntreanPkV455 = [...ringkasanAntreanPkV455,
-    ...jadwal.flatMap(j => j.ringkasan_pk || [])];
-  const jadwalTampilV455 = jadwal.filter(j => !ANTREAN_PK_FILTER
-    || (j.ringkasan_pk || []).some(x => String(x.pk_id || '') === String(ANTREAN_PK_FILTER)));
-  const rowsTampilV455 = rows.filter(a => !ANTREAN_PK_FILTER
-    || String(a.pk_id_efektif || a.pk_id || '') === String(ANTREAN_PK_FILTER));
+  const jadwalTampilV455 = jadwal;
+  const rowsTampilV455 = rows;
   const operator = adalahOperatorTppUI();
   const jadwalTerbuka = jadwal.filter(j => j.pendaftaran_terbuka);
   // v1.79 — isi tab Antrean saja; judul menu, tab, dan tombol Buat
   // Jadwal ada di shell renderSidang. Pendaftaran tutup otomatis
   // saat waktu sidang tiba (aturan lama, tidak berubah).
   v.innerHTML = `
-    <div class="toolbar" style="margin-top:12px"><select aria-label="Filter PK antrean" onchange="filterPkAntreanV455(this.value)">${opsiPkV455(opsiAntreanPkV455, ANTREAN_PK_FILTER)}</select>${ANTREAN_PK_FILTER ? '<button type="button" class="ghost sm" onclick="filterPkAntreanV455(\'\')">Reset filter</button>' : ''}<button class="ghost sm" onclick="ANTREAN_PK_FILTER=''; gantiTabSidang('antrean')">↻ Muat ulang</button></div>
-    ${chipPkV455(ringkasanAntreanPkV455, 'antrean', 'filterPkAntreanV455')}
+    <div class="toolbar" style="margin-top:12px"><button class="ghost sm" onclick="gantiTabSidang('antrean')">↻ Muat ulang</button></div>
     <div class="section-label">Jadwal Sidang TPP</div>
     ${jadwalTampilV455.length ? `<div class="table-wrap"><table class="tabel-rapi-v407 sidang-tabel-v455"><thead><tr><th>No Sidang</th><th>Tanggal / Waktu</th><th>Tempat / Ruang</th><th>Nama PK</th><th>Peserta</th><th>Pendaftaran</th><th></th></tr></thead><tbody>
     ${jadwalTampilV455.slice(0, 20).map(j => `<tr>
@@ -17988,8 +17940,8 @@ async function renderAntrianTPP(v, dariCache) {
       <td data-label="Peserta">${j.jumlah_peserta || 0} peserta</td>
       <td data-label="Pendaftaran"><span class="badge ${j.pendaftaran_terbuka ? '' : 'danger'}">${esc(j.pendaftaran_label || '-')}</span></td>
       <td data-label="Aksi"><div class="btn-row"><button class="ghost sm" onclick="show('sidang', ${j.id})">Detail</button>${operator && j.pendaftaran_terbuka ? `<button class="ghost sm" onclick="tutupBukaPendaftaran(${j.id}, 'tutup')">Tutup</button>` : ''}${operator && !j.pendaftaran_terbuka ? `<button class="ghost sm" onclick="tutupBukaPendaftaran(${j.id}, 'buka')">Buka Lagi</button>` : ''}</div></td></tr>`).join('')}
-    </tbody></table></div>` : `<p class="muted small">${ANTREAN_PK_FILTER ? 'Tidak ada jadwal berpeserta PK ini.' : 'Belum ada jadwal sidang — Operator Sidang TPP membuat jadwalnya dulu.'}</p>`}
-    <div class="section-label">Kasus Layak Sidang (${rowsTampilV455.length}${ANTREAN_PK_FILTER ? ' dari ' + rows.length : ''})</div>
+    </tbody></table></div>` : `<p class="muted small">Belum ada jadwal sidang — Operator Sidang TPP membuat jadwalnya dulu.</p>`}
+    <div class="section-label">Kasus Layak Sidang (${rowsTampilV455.length})</div>
     ${rowsTampilV455.length ? `<div class="table-wrap"><table class="tabel-rapi-v407 sidang-tabel-v455"><thead><tr><th>Klien</th><th>Usulan / Litmas</th><th>Nama PK</th><th>Layak Sidang</th><th>Pilih Jadwal</th><th></th></tr></thead><tbody>
     ${rowsTampilV455.map(a => { const boleh = operator || a.boleh_daftar === 1 || (ME.peran === 'PK' && Number(a.pk_id_efektif ?? a.pk_id) === Number(ME.id)); return `<tr>
       <td data-label="Klien"><button class="linklike" onclick="show('profil',${a.klien_id})"><b>${esc(a.klien_nama || '—')}</b></button><br><span class="muted small">${esc(noRegTampil(a))} • ${esc(a.kategori || '')}</span></td>
@@ -18000,7 +17952,7 @@ async function renderAntrianTPP(v, dariCache) {
         ${jadwalTerbuka.length ? jadwalTerbuka.map(j => `<option value="${j.id}">${fmtTgl(j.tanggal)}${j.waktu ? ' ' + esc(j.waktu) : ''} — ${esc(j.tempat || j.no_sidang || '')}</option>`).join('') : (jadwal.length ? '<option value="">— Pendaftaran jadwal tutup —</option>' : '<option value="">— Belum ada jadwal terbuka —</option>')}
       </select></td>
       <td data-label="Aksi"><div class="btn-row"><button class="primary sm" ${boleh && jadwalTerbuka.length ? '' : 'disabled'} onclick="openDaftarSidangModal(${a.litmas_id})">Daftarkan</button><button class="ghost sm" onclick="show('alur',${a.id})">Alur →</button></div>${!boleh ? '<div class="muted small">Hanya PK pemilik kasus / Operator TPP yang mendaftarkan.</div>' : (!jadwalTerbuka.length ? `<div class="muted small">${jadwal.length ? 'Pendaftaran jadwal yang ada sudah tutup — Operator Sidang TPP bisa membuka lagi dari Detail jadwal.' : 'Belum ada jadwal terbuka — Operator Sidang TPP membuat jadwalnya dulu.'}</div>` : '')}</td></tr>`; }).join('')}
-    </tbody></table></div>` : emptyState('⚖️', ANTREAN_PK_FILTER ? 'Tidak ada antrean PK ini' : 'Antrean kosong', ANTREAN_PK_FILTER ? 'Reset filter PK untuk melihat semua kasus Layak Sidang.' : 'Belum ada kasus yang lolos anev dan menunggu pendaftaran sidang.')}`;
+    </tbody></table></div>` : emptyState('⚖️', 'Antrean kosong', 'Belum ada kasus yang lolos anev dan menunggu pendaftaran sidang.')}`;
 }
 function openDaftarSidangModal(litmasId) {
   const a = ANTREAN_ROWS.find(x => Number(x.litmas_id) === Number(litmasId));
