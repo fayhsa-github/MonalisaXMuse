@@ -385,16 +385,36 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   kategori server tetap) lalu kembali Assign.
   Test tools/test-v398.mjs.
 - Info sidik jari/foto penyerahan (v3.99, Fayhsa
-  29 Des 2026 07:49 WIB): hanya tampil bila wajib
-  (putusan hakim/SK PB/pelimpahan) "WAJIB sidik
-  jari & foto."; tidak wajib = kosong/tidak tampil,
-  tanpa teks "Tidak cap sidik jari (sesuai
-  standar)." Validasi wajib lampiran Assign mengakui
-  daftar lampiran terunggah ber-peran UTAMA
-  (REGW.lampiranUsulan/UBAH_ASSIGN.lampiran), bukan
-  input file kosong sesudah render ulang; pendukung
-  saja tetap tertolak, kelompok salah disebut sebabnya.
-  Test tools/test-v399.mjs.
+  29 Des 2026 07:49 WIB; tulisan info dihilangkan
+  v4.46): tanpa teks "Tidak cap sidik jari (sesuai
+  standar)" dan tanpa tulisan info sidik jari/foto di
+  form; aturan turunan server tetap. Validasi wajib
+  lampiran Assign mengakui daftar lampiran terunggah
+  ber-peran UTAMA (REGW.lampiranUsulan/
+  UBAH_ASSIGN.lampiran), bukan input file kosong
+  sesudah render ulang; pendukung saja tetap ditolak,
+  kelompok salah disebut sebabnya. Test
+  tools/test-v399.mjs.
+- Label dokumen Assign dinamis + Tanggal Registrasi
+  (v4.46, Fayhsa 29 Des 2026 20:41-20:44 WIB): field
+  gabungan "Nomor/Tanggal surat masuk / SK / putusan"
+  diganti label per jenis terpilih — Litmas Nomor/
+  Tanggal Surat Masuk, Pembimbingan pasca-ajudikasi
+  Dewasa Nomor/Tanggal SK, bimbingan Anak pasca-
+  ajudikasi (termasuk Latihan Kerja Anak) Nomor/
+  Tanggal Putusan, Pendampingan Surat Permintaan
+  Pendampingan, Kerja Sosial/Pengawasan Putusan,
+  After Care SK Kepala Bapas, pelimpahan Surat
+  Pelimpahan (lib/label-dokumen-assign-v446.js, cermin
+  app.js; chip pembaca dokumen + Ubah Assign mengikuti
+  jenis, klik-Pakai ke field yang sama, tidak menimpa
+  isian). Lokasi Serah Terima dihilangkan dari form
+  (kolom + data lama server tetap terbaca, form tidak
+  mengirimnya sehingga tidak tertimpa). "Tanggal mulai
+  layanan/pembimbingan" menjadi Tanggal Registrasi
+  (wizard semua jenis termasuk Latihan Kerja, Ubah
+  Assign, chip/lib pembaca dokumen). Nilai tersimpan
+  tidak berubah. Test tools/test-v446.mjs.
 - Dua surat tugas Litmas (v4.00, Fayhsa 29 Des 2026
   08:27 WIB): bukan limpahan dua keperluan Surat
   Perintah Kunjungan Klien (Lapas/Rutan/Kepolisian
