@@ -18,7 +18,7 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' });
     cek('node --check ' + f, true); } catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.61', app.includes("APP_VERSION = 'v4.61'"));
+cek('APP_VERSION v4.62', app.includes("APP_VERSION = 'v4.62'"));
 cek('26 field isian TPP', lib.FIELD_ISIAN_TPP_V438.length === 26);
 // Otomatis terisi = lengkap tanpa diisi PK; yang belum otomatis
 // saja yang kurang dan disebut labelnya.
@@ -41,17 +41,17 @@ cek('server satu hitungan + tolak menyebut field kurang',
   server.includes('function isianDaftarSidangV461')
   && server.includes('function tolakIsianDaftarKurangV461')
   && server.includes('isian_kurang: kurang')
-  && server.includes('Peserta belum bisa didaftarkan sebelum 26 isian lengkap'));
+  && server.includes("'. Peserta belum bisa didaftarkan sebelum ' + jumlah"));
 cek('semua pintu daftar server digerbang',
   ['kurangMobile', 'kurangDaftar', 'kurangAlur', 'kurangBaru']
-    .every(n => server.includes('tolakIsianDaftarKurangV461(res, ' + n + ')')));
+    .every(n => server.includes('tolakIsianDaftarKurangV461(res, ' + n + ',')));
 cek('insert peserta sendiri menolak kurang, tanpa fallback kosong',
-  server.includes("const { isian, kurang } = isianDaftarSidangV461(s, l, form);")
+  server.includes("const { isian, kurang, jenis_daftar } = isianDaftarSidangV461(s, l, form);")
   && !server.includes("info = db.prepare('INSERT INTO sidang_klien (sidang_id,litmas_id,klien_id) VALUES (?,?,?)')\n        .run(sid(s.id), sid(lit.id), sid(lit.klien_id));"));
 cek('jadwal baru divalidasi sebelum jadwal dibuat',
   server.indexOf('const kurangBaru') < server.indexOf('const no = b.no_sidang', server.indexOf('const kurangBaru')));
 cek('UI web tandai wajib + merah + sebut label',
-  app.includes('26 isian wajib lengkap sebelum bisa didaftarkan')
+  app.includes('isian wajib lengkap sebelum bisa didaftarkan')
   && app.includes('belum otomatis — wajib diisi PK')
   && app.includes('function tandaiKurangIsianTppV461')
   && app.includes("el.classList.toggle('invalid', kosong)")
@@ -61,7 +61,7 @@ cek('UI web rekomendasi + deskripsi wajib',
   (app.match(/Rekomendasi PK <span class="req">\*<\/span>/g) || []).length >= 3
   && (app.match(/Deskripsi usulan <span class="req">\*<\/span>/g) || []).length >= 3);
 cek('mobile terima otomatis + hanya isi belum otomatis',
-  server.includes('field_isian: sidangTppV438.FIELD_ISIAN_TPP_V438')
+  server.includes('field_isian: jenisDaftarMobile ? jenisDaftarMobile.field')
   && server.includes('isian_otomatis: isianOtomatis')
   && mobileApi.includes("'?tugas_id=' + encodeURIComponent(tugasId)")
   && mobile.includes('Yang otomatis terisi tidak usah diisi lagi')
