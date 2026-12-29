@@ -11958,7 +11958,18 @@ app.get('/api/mobile/v1/sidang-tpp', requireMobilePkV363, (req, res) => {
     .filter(sk => pesertaSidangMilikPk(sk, req.user.id))
     .slice(0, 100)
     .map(sk => pendaftaranSidangMobileV364(req.user, sk));
-  res.json({ ok: true, jadwal, pendaftaran_saya: pendaftaranSaya });
+  // v4.61 — form mobile menerima isian otomatis tugasnya:
+  // yang otomatis terisi dihitung lengkap dan tidak diisi lagi,
+  // PK hanya melengkapi field yang belum otomatis.
+  let isianOtomatis = null;
+  if (req.query.tugas_id) {
+    const { lit } = tugasLitmasMobileV364(req.user, req.query.tugas_id);
+    if (lit) isianOtomatis = isianOtomatisTppV438(null, lit, null);
+  }
+  res.json({ ok: true, jadwal, pendaftaran_saya: pendaftaranSaya,
+    field_isian: sidangTppV438.FIELD_ISIAN_TPP_V438
+      .map(([kunci, label]) => ({ kunci, label })),
+    isian_otomatis: isianOtomatis });
 });
 app.post('/api/mobile/v1/sidang-tpp/:jadwal_id/daftar',
   requireMobilePkV363, (req, res) => {
@@ -11999,19 +12010,9 @@ app.post('/api/mobile/v1/sidang-tpp/:jadwal_id/daftar',
     }
     const isianSalahform = validasiIsianManualV438(form.isian_manual || {});
     if (isianSalahform) return res.status(400).json({ error: isianSalahform });
-    let info;
-    try {
-      info = insertPesertaSidangV438(s, lit, form, req.user.id);
-    } catch (e) {
-      info = db.prepare('INSERT INTO sidang_klien (sidang_id,litmas_id,klien_id) VALUES (?,?,?)')
-        .run(sid(s.id), sid(lit.id), sid(lit.klien_id));
-      if (form.tingkat_risiko) {
-        try {
-          db.prepare('UPDATE sidang_klien SET tingkat_risiko=? WHERE id=?')
-            .run(form.tingkat_risiko, info.lastInsertRowid);
-        } catch (e2) { /* kolom lama */ }
-      }
-    }
+    const kurangMobile = isianDaftarSidangV461(s, lit, form).kurang;
+    if (kurangMobile.length) return tolakIsianDaftarKurangV461(res, kurangMobile);
+    const info = insertPesertaSidangV438(s, lit, form, req.user.id);
     simpanRisikoPesertaSidangV180(lit, form);
     if (antrean.alur) {
       setTahapAlur(antrean.alur.id, 'SIDANG_TPP', {
@@ -22068,13 +22069,36 @@ function isianPesertaTppV438(s, sk) {
   return { isian, isian_otomatis: otomatis,
     isian_kurang: sidangTppV438.fieldKurangTppV438(isian) };
 }
-function insertPesertaSidangV438(s, l, form, userId) {
+// v4.61 — semua 26 isian wajib lengkap sebelum bisa didaftarkan
+// (Fayhsa 29 Des 2026 23:03 WIB). Satu hitungan untuk semua
+// pintu daftar web/mobile/alur; server menolak menyebut field
+// yang kurang, tidak ada peserta setengah terisi yang tertulis.
+function isianDaftarSidangV461(s, l, form) {
   const otomatis = isianOtomatisTppV438(s, l, null);
   const isian = sidangTppV438.gabungIsianTppV438(otomatis, {
     ...(form.isian_manual || {}),
     rekomendasi: form.rekomendasi,
     deskripsi_usulan: form.deskripsi_usulan,
   });
+  return { isian, kurang: sidangTppV438.fieldKurangTppV438(isian) };
+}
+function tolakIsianDaftarKurangV461(res, kurang) {
+  return res.status(400).json({
+    error: 'Isian daftar Sidang TPP belum lengkap — lengkapi dulu: '
+      + kurang.map(k => k.label).join(', ')
+      + '. Peserta belum bisa didaftarkan sebelum 26 isian lengkap.',
+    isian_kurang: kurang,
+    wajib_kurang: kurang.map(k => ({ field: k.kunci, label: k.label,
+      pesan: k.label + ' wajib diisi.' })),
+  });
+}
+function insertPesertaSidangV438(s, l, form, userId) {
+  const { isian, kurang } = isianDaftarSidangV461(s, l, form);
+  if (kurang.length) {
+    throw { status: 400, isian_kurang: kurang,
+      error: 'Isian daftar Sidang TPP belum lengkap — lengkapi dulu: '
+        + kurang.map(k => k.label).join(', ') + '.' };
+  }
   return db.prepare(`INSERT INTO sidang_klien
     (sidang_id,litmas_id,klien_id,jenis_usulan,asal_permohonan,
      rekomendasi,deskripsi_usulan,kelengkapan,tingkat_risiko,
@@ -22237,16 +22261,9 @@ app.post('/api/sidang/:id/klien', requireAuth, (req, res) => {
   }
   const isianSalah = validasiIsianManualV438(form.isian_manual || {});
   if (isianSalah) return res.status(400).json({ error: isianSalah });
-  let info;
-  try {
-    info = insertPesertaSidangV438(s, l, form, req.user.id);
-  } catch (e) {
-    info = db.prepare('INSERT INTO sidang_klien (sidang_id,litmas_id,klien_id) VALUES (?,?,?)')
-      .run(sid(s.id), sid(l.id), sid(l.klien_id));
-    if (form.tingkat_risiko) {
-      try { db.prepare('UPDATE sidang_klien SET tingkat_risiko=? WHERE id=?').run(form.tingkat_risiko, info.lastInsertRowid); } catch (e2) { /* kolom lama */ }
-    }
-  }
+  const kurangDaftar = isianDaftarSidangV461(s, l, form).kurang;
+  if (kurangDaftar.length) return tolakIsianDaftarKurangV461(res, kurangDaftar);
+  const info = insertPesertaSidangV438(s, l, form, req.user.id);
   simpanRisikoPesertaSidangV180(l, form);
   const alur = antrean.alur;
   if (alur) {
@@ -35430,13 +35447,9 @@ app.post('/api/alur/:id/jadwal-sidang', requireAuth, (req, res) => {
     }
     const isianSalahform = validasiIsianManualV438(form.isian_manual || {});
     if (isianSalahform) return res.status(400).json({ error: isianSalahform });
-    let infoK;
-    try {
-      infoK = insertPesertaSidangV438(s, l, form, req.user.id);
-    } catch (e) {
-      infoK = db.prepare('INSERT INTO sidang_klien (sidang_id,litmas_id,klien_id) VALUES (?,?,?)')
-        .run(sid(s.id), sid(l.id), sid(l.klien_id));
-    }
+    const kurangAlur = isianDaftarSidangV461(s, l, form).kurang;
+    if (kurangAlur.length) return tolakIsianDaftarKurangV461(res, kurangAlur);
+    const infoK = insertPesertaSidangV438(s, l, form, req.user.id);
     simpanRisikoPesertaSidangV180(l, form);
     setTahapAlur(a.id, 'SIDANG_TPP', { eventJenis: 'SIDANG_DIJADWALKAN',
       judul: `Terdaftar Sidang TPP: ${s.tanggal}${s.waktu ? ' ' + s.waktu : ''}`,
@@ -35458,6 +35471,11 @@ app.post('/api/alur/:id/jadwal-sidang', requireAuth, (req, res) => {
   if (formBaru.tingkat_risiko_tidak_sah) {
     return res.status(400).json({ error: 'Tingkat risiko harus Rendah, Sedang, atau Tinggi.' });
   }
+  const isianSalahBaru = validasiIsianManualV438(formBaru.isian_manual || {});
+  if (isianSalahBaru) return res.status(400).json({ error: isianSalahBaru });
+  const kurangBaru = isianDaftarSidangV461(
+    { tanggal: b.tanggal }, l, formBaru).kurang;
+  if (kurangBaru.length) return tolakIsianDaftarKurangV461(res, kurangBaru);
   const no = b.no_sidang || ('TPP-' + String(b.tanggal).replace(/-/g, '') + '-' + String(Date.now()).slice(-4));
   let infoS;
   try {
@@ -35471,15 +35489,9 @@ app.post('/api/alur/:id/jadwal-sidang', requireAuth, (req, res) => {
     infoS = db.prepare('INSERT INTO sidang_tpp (no_sidang,tanggal,tempat,ketua,peserta,status,jenis_sidang,created_by) VALUES (?,?,?,?,?,?,?,?)')
       .run(no, b.tanggal, b.tempat || null, b.ketua || null, b.peserta || null, 'Terjadwal', 'LITMAS', sid(req.user.id));
   }
-  let infoK;
-  try {
-    infoK = insertPesertaSidangV438(
-      { id: infoS.lastInsertRowid, tanggal: b.tanggal }, l, formBaru,
-      req.user.id);
-  } catch (e) {
-    infoK = db.prepare('INSERT INTO sidang_klien (sidang_id,litmas_id,klien_id) VALUES (?,?,?)')
-      .run(sid(infoS.lastInsertRowid), sid(l.id), sid(l.klien_id));
-  }
+  const infoK = insertPesertaSidangV438(
+    { id: infoS.lastInsertRowid, tanggal: b.tanggal }, l, formBaru,
+    req.user.id);
   simpanRisikoPesertaSidangV180(l, formBaru);
   setTahapAlur(a.id, 'SIDANG_TPP', { eventJenis: 'SIDANG_DIJADWALKAN', judul: `Sidang TPP dijadwalkan: ${b.tanggal}${waktu ? ' ' + waktu : ''}`, catatan: `Sidang ${no}${b.tempat ? ' — ' + b.tempat : ''} — dijadwalkan Operator TPP ${req.user.nama}`, actorId: req.user.id, refTabel: 'sidang_tpp', refId: infoS.lastInsertRowid });
   logAkt(l.klien_id, req.user.id, 'Sidang TPP dijadwalkan', `Sidang ${no} tanggal ${b.tanggal} — Litmas ${l.no_permintaan || l.id}`);
