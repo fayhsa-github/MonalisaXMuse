@@ -167,6 +167,13 @@ tidak disalin.
   selalu konfirmasi menyebut akibatnya.
 - Label tombol tidak mirip satu sama lain dalam satu
   layar; bila dua aksi terasa sama, itu satu aksi.
+- **Sentuh HP ≥42px (v4.50):** web HP browser (≤860px)
+  semua target sentuh permukaan kerja — tombol, tab,
+  aksi baris/kartu, pager, filter, kaki/tab modal,
+  kipas/lembar aksi, item dropdown, field, label
+  centang/radio, tombol ikon — tinggi sentuh minimal
+  42px satu blok CSS akhir; desktop tidak membengkak,
+  login + cetak A4 tidak disentuh.
 - **Badge (v4.49):** satu badge status utama per
   baris/kartu; kategori, risiko, tahap, penanda, dan
   hitungan menjadi teks meta kecil `.meta-penanda`
@@ -180,7 +187,7 @@ tidak disalin.
 - **Kolom Aksi tabel (v4.08, gaya B pilihan Fayhsa):**
   satu tombol **Aksi** ringkas; klik memecah lingkaran
   **kipas ke kiri** (kolom Aksi di tepi kanan) berisi
-  aksi baris itu, lingkaran 40px/38px HP, label pill
+  aksi baris itu, lingkaran 40px desktop/42px HP (v4.50), label pill
   utuh di kiri lingkaran, langkah berikutnya emas,
   radius dibatasi layar. Di HP tombol Aksi rata kanan
   bawah kartu dan kipas membuka **kiri-atas di dalam
