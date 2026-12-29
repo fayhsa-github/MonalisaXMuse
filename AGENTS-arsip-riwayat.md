@@ -13527,3 +13527,23 @@ dasar tetap 40px, .sm 32px di luar media), login
 .auth-v8 + cetak A4 tidak disentuh. APP_VERSION v4.50,
 kunci versi test v4.00-v4.49 naik ke v4.50.
 Test tools/test-v450.mjs. Lokal belum push.
+
+## v4.52 — Paket 4 audit UI/UX: permukaan kerja datar (29 Des 2026)
+
+Audit unslop + UI/UX Pro Max v4.47 temuan 3-4:
+gradasi/glow di tabel/form/Admin dan kicker uppercase
+18 tempat. Fayhsa memilih Paket 4 sesudah Paket 3
+v4.50; nomor v4.51 sudah dipakai paket Alur Kasus
+dari kanal lain, jadi paket ini v4.52. Satu blok CSS
+akhir public/style.css: kepala tabel pastel solid,
+kartu Admin/form/modal datar hairline tanpa bayangan,
+tab aktif + bar laporan + balon chat/Mona navy solid,
+backdrop modal tanpa blur, kartu perhatian gold-soft
+solid. Kicker section-label/ringkas/Admin/Profil 360/
+side-nav/kepala tabel/label kartu HP/lembar aksi jadi
+sentence case letter-spacing .01em. Identitas
+navy-emas tetap; login/Beranda/success screen/dokumen
+A4 tidak disentuh. APP_VERSION v4.52, kunci versi
+test v4.00-v4.50 naik ke v4.52 (test v4.51 paket
+Alur Kasus tidak diubah isinya selain kunci versi).
+Test tools/test-v452.mjs. Lokal belum push.
