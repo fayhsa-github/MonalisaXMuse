@@ -251,6 +251,11 @@ beda-beda oleh orang atau agen berikutnya.
   Litmas/asesmen tampil deskripsi, sisanya PK mengisi;
   snapshot per usulan. Perubahan sesudah diputuskan wajib
   konfirmasi Kasi sesuai kategori klien (BKA/BKD).
+- **Filter Registrasi** — penyaringan menu Registrasi
+  (v4.39): pencarian, kategori, status turunan tahap
+  (Berjalan/Selesai/Ditolak/Dibatalkan), tahap, PK,
+  tahun diterima, jenis masuk, penjamin, layanan;
+  server-side + paginasi per halaman.
 - **Operator umum (Operator Persuratan)** — mencatat Nomor
   surat keluar di Buku Surat Keluar dari antrean otomatis
   sesudah Sidang TPP diputuskan, sebelum laporan final

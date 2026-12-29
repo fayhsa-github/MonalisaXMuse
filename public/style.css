@@ -5406,3 +5406,23 @@ html[data-tema="gelap"] .sukses-toast-v396{background:linear-gradient(135deg,#14
 .preview-docx-v435 section.docx-v435{box-shadow:0 3px 16px rgba(0,0,0,.45);margin:0 auto 22px}
 .preview-docx-v435 table{word-break:normal;overflow-wrap:normal}
 @media (max-width:640px){.preview-docx-v435{height:66dvh}}
+
+
+/* v4.39 — filter + paginasi menu Registrasi (Fayhsa
+   29 Des 2026 18:59 WIB): toolbar filter dan pager gaya
+   desktop yang sama di HP browser, hanya responsif. */
+.reg-filter-v439 select{flex:1 1 150px;min-width:0}
+.reg-filter-v439 .search{flex:2 1 240px}
+.reg-pager-v439 select{width:auto;min-width:64px;padding:6px 8px}
+.reg-pager-v439 label{display:inline-flex;align-items:center;gap:6px}
+@media(max-width:640px){
+  .reg-filter-v439 select{flex:1 1 calc(50% - 5px)}
+  .reg-filter-v439 .search{flex:1 1 100%}
+  .reg-pager-v439{flex-direction:column;align-items:stretch}
+  .reg-pager-v439 .btn-row{flex-wrap:wrap;justify-content:space-between}
+  table.reg-table td[data-label="Aksi"]{grid-column:1/-1;order:99;
+    margin:2px -16px -16px;padding:10px 16px;
+    border-top:1px solid var(--line);border-radius:0 0 18px 18px;
+    background:var(--surface-2)}
+  table.reg-table td[data-label="Aksi"]::before{display:none}
+}

@@ -115,6 +115,8 @@ const dataAnakV395 = require('./lib/data-anak-belum-lengkap-v395');
 const checkpointV402 = require('./lib/checkpoint-tahap-v402');
 // v4.38 — isian Sidang TPP + laporan bulanan Operator TPP.
 const sidangTppV438 = require('./lib/sidang-tpp-v438');
+// v4.39 — filter + paginasi menu Registrasi.
+const registrasiFilterV439 = require('./lib/registrasi-filter-v439');
 // v3.10 — AI lokal "Sempurnakan dengan AI" khusus PK: model
 // bahasa jalan lokal di PC (127.0.0.1 saja), teks draft PK
 // tidak pernah ke layanan luar; prompt terkunci di lib,
@@ -25838,15 +25840,12 @@ app.get('/api/registrasi', requireAuth, (req, res) => {
       params.push(...katScope, String(req.user.id));
     }
   }
-  // v1.52 — filter tahap memakai tahap turunan (disaring sesudah
-  // proyeksi di bawah), bukan cermin tersimpan.
-  if (req.query.jenis_masuk) { where += ' AND r.jenis_masuk = ?'; params.push(req.query.jenis_masuk); }
+  // v4.39 — filter pencarian/kategori/status/tahap/PK/tahun/
+  // jenis masuk/penjamin/layanan + paginasi server-side satu
+  // sumber lib/registrasi-filter-v439 (tahap turunan v1.52).
+  // Scope peran/kategori di atas tidak berubah. Tanpa
+  // page/limit tetap array legacy untuk pemanggil lama.
   const q = (req.query.q || '').trim();
-  // v1.83 (tambahan Fayhsa) — menu Registrasi: tiap baris membawa
-  // kategori klien, penjamin aktif, dan jenis layanan episode ini
-  // untuk kartu statistik + filter pencarian klien/penjamin/
-  // layanan. Scope baris tidak berubah (join hanya mengikuti
-  // klien/kedudukan baris yang sudah lolos scope di atas).
   const layananJenisSQL = `COALESCE(kh.jenis, (SELECT kh2.jenis FROM alur_kasus a183
       JOIN kedudukan_hukum kh2 ON kh2.id=a183.kedudukan_id
       WHERE a183.registrasi_id=r.id AND kh2.arsip_pada IS NULL
@@ -25855,51 +25854,50 @@ app.get('/api/registrasi', requireAuth, (req, res) => {
       JOIN kedudukan_hukum kh2 ON kh2.id=a183.kedudukan_id
       WHERE a183.registrasi_id=r.id AND kh2.arsip_pada IS NULL
       ORDER BY a183.id DESC LIMIT 1))`;
-  if (q) {
-    where += ` AND (k.nama LIKE ? OR k.no_registrasi LIKE ? OR k.no_register_lama LIKE ?
-      OR r.pemohon LIKE ? OR pj.nama LIKE ? OR ${layananJenisSQL} LIKE ?)`;
-    params.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`);
-  }
+  const pkIdSQL = `COALESCE(kh.pk_id, (SELECT kh2.pk_id FROM alur_kasus a439
+      JOIN kedudukan_hukum kh2 ON kh2.id=a439.kedudukan_id
+      WHERE a439.registrasi_id=r.id AND kh2.arsip_pada IS NULL
+        AND kh2.pk_id IS NOT NULL
+      ORDER BY a439.id DESC LIMIT 1), k.pk_id)`;
   const sql = `SELECT r.*, k.nama AS klien_nama, k.no_registrasi AS klien_no_registrasi, k.no_register_lama AS klien_no_register_lama, k.kategori AS klien_kategori,
       pj.nama AS penjamin_nama, pj.hubungan AS penjamin_hubungan,
-      ${layananJenisSQL} AS layanan_jenis, ${layananProgramSQL} AS layanan_program
+      ${layananJenisSQL} AS layanan_jenis, ${layananProgramSQL} AS layanan_program,
+      ${pkIdSQL} AS pk_id, upk.nama AS pk_nama
     FROM registrasi r LEFT JOIN klien k ON k.id=r.klien_id
     LEFT JOIN kedudukan_hukum kh ON kh.id=r.kedudukan_id AND kh.arsip_pada IS NULL
+    LEFT JOIN users upk ON upk.id=${pkIdSQL}
     LEFT JOIN penjamin pj ON pj.id=(SELECT p2.id FROM penjamin p2
       WHERE p2.klien_id=r.klien_id AND p2.status='Aktif' AND p2.arsip_pada IS NULL
       ORDER BY p2.id DESC LIMIT 1)
     WHERE (r.klien_id IS NULL OR k.arsip_pada IS NULL) AND ${where} ORDER BY r.id DESC`;
-  let semua = dedupeRegistrasiEpisodeV159(db.prepare(sql).all(...params).map(r => ({ ...registrasiTampil(r) }))); // v1.59 satu episode satu baris; kartu UI menghitung dari baris ini
+  let dasar = dedupeRegistrasiEpisodeV159(db.prepare(sql).all(...params).map(r => ({ ...registrasiTampil(r) }))); // v1.59 satu episode satu baris
   // v1.59 — baris Ditolak pelimpahan lama tanpa nama klien tidak
-  // tampil di daftar biasa (mengotori antrean + ringkasan); riwayat
-  // saja: tampil bila dicari (q) atau filter tahap Ditolak dipilih.
-  if (!q && req.query.tahap !== 'DITOLAK') {
-    semua = semua.filter(r => !(r.tahap === 'DITOLAK' && !r.klien_id
+  // tampil di daftar biasa; tampil bila dicari / filter Ditolak.
+  if (!q && req.query.tahap !== 'DITOLAK' && req.query.status !== 'DITOLAK') {
+    dasar = dasar.filter(r => !(r.tahap === 'DITOLAK' && !r.klien_id
       && !(r.klien_nama && String(r.klien_nama).trim())));
   }
-  if (req.query.tahap === 'DITERIMA') semua = semua.filter(r => ['DITERIMA', 'VERIFIKASI_DOKUMEN'].includes(r.tahap));
-  else if (req.query.tahap) semua = semua.filter(r => r.tahap === req.query.tahap);
-  // v1.83 — filter statistik Registrasi (kategori klien /
-  // penjamin / jenis layanan), definisi sama dengan kartu UI.
-  semua = semua.map(r => ({ ...r,
+  dasar = dasar.map(r => ({ ...r,
+    status_registrasi: registrasiFilterV439.statusRegistrasiV439(r),
+    tahun_registrasi: registrasiFilterV439.tahunRegistrasiV439(r),
     penjamin_status: r.penjamin_nama ? 'ADA' : (r.penjamin_dilewati ? 'DILEWATI' : 'BELUM'),
-    // v3.95 — penanda turunan per baris Anak (Dewasa null).
     data_belum_lengkap: r.klien_kategori === 'Anak' && r.klien_id
       ? statusDataAnakUntukKlienIdV395(r.klien_id) : null,
     layanan_jenis: r.layanan_jenis || 'Belum assign' }));
-  if (req.query.kategori) {
-    semua = semua.filter(r => req.query.kategori === 'TANPA'
-      ? !r.klien_kategori : r.klien_kategori === req.query.kategori);
+  const meta = registrasiFilterV439.opsiFilterRegistrasiV439(dasar);
+  const semua = registrasiFilterV439.saringRegistrasiV439(dasar, {
+    q, kategori: req.query.kategori, status: req.query.status,
+    tahap: req.query.tahap, jenis_masuk: req.query.jenis_masuk,
+    pk: req.query.pk, tahun: req.query.tahun,
+    penjamin: req.query.penjamin, layanan: req.query.layanan,
+  });
+  if (req.query.page == null && req.query.limit == null) {
+    return res.json(semua); // legacy: array
   }
-  if (req.query.penjamin) semua = semua.filter(r => r.penjamin_status === req.query.penjamin);
-  if (req.query.layanan) semua = semua.filter(r => r.layanan_jenis === req.query.layanan);
-  const total = semua.length;
-  let rows = semua;
-  if (!(req.query.page == null && req.query.limit == null)) {
-    const { limit, offset } = pageParams(req);
-    rows = semua.slice(offset, offset + limit);
-  }
-  res.json(pagedResult(req, rows, total));
+  const hasil = registrasiFilterV439.paginasiRegistrasiV439(
+    semua, req.query.page, req.query.limit);
+  res.json({ rows: hasil.rows, total: hasil.total, page: hasil.page,
+    limit: hasil.limit, totalPages: hasil.totalPages, meta });
 });
 // v3.95 — Data Anak Belum Lengkap (Fayhsa 29 Des 2026):
 // satu sumber status turunan untuk gerbang anev Layak,
