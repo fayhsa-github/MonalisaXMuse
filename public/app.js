@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.50';
+const APP_VERSION = 'v4.52';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -17943,11 +17943,11 @@ async function renderAlurDetail(v, id) {
     ${checkpointDetailHTMLV402(a) || '<p class="muted small">Belum ada checkpoint tercatat.</p>'}
     ${a.klien_id ? `<p class="hint" style="margin-top:10px"><button class="linklike" onclick="show('profil',${a.klien_id})">Profil Klien 360 klien →</button></p>` : ''}
   </div>
-  <div class="card anim-in-2"><div class="card-head"><div><h3>${a.litmas_id ? 'Dokumen Tugas — Surat Perintah (Sprint)' : 'Surat Tugas'}</h3><p class="muted" style="margin:0">${a.litmas_id ? 'Surat Perintah per keperluan kunjungan, nomor dari Buku Surat Perintah.' : 'Diterbitkan otomatis saat PK ditunjuk untuk layanan non-Litmas.'}</p></div>
+  <div class="card anim-in-2"><div class="card-head"><div><h3>${(a.litmas_id || a.episode_litmas) ? 'Dokumen Tugas — Surat Perintah (Sprint)' : 'Surat Tugas'}</h3><p class="muted" style="margin:0">${(a.litmas_id || a.episode_litmas) ? 'Surat Perintah per keperluan kunjungan, nomor dari Buku Surat Perintah.' : 'Diterbitkan otomatis saat PK ditunjuk untuk layanan non-Litmas.'}</p></div>
     ${st ? tombolPreviewHTML('/api/surat-tugas/' + st.id + '/cetak', '🖨 Cetak Surat Tugas', 'Surat Tugas ' + (st.nomor || ''), 'gold', 'Surat Tugas ' + (st.nomor || st.id) + '.html') : ''}</div>
     ${a.litmas_id ? `<p>${sprintButtonsHTML(a.litmas_id, a.sprint)}</p>
     ${(a.surat_perintah_keperluan || []).map(k => `<div class="meta">${k.nomor ? '✓' : '○'} Surat Perintah ${esc(k.label)}${k.nomor ? ' — <b>' + esc(k.nomor) + '</b>' : ' — belum terbit'}${k.tanggal_pelaksanaan ? ' • pelaksanaan ' + fmtTgl(k.tanggal_pelaksanaan) : ''}</div>`).join('')}` : ''}
-    ${st ? `${a.litmas_id ? '<p class="hint">Surat Tugas lama penunjukan ini — riwayat, tetap terbaca.</p>' : ''}<dl class="kv"><dt>Nomor</dt><dd><b>${esc(st.nomor)}</b> <span class="badge gold">DRAFT</span></dd><dt>PK</dt><dd>${esc(a.pk_nama || '-')}</dd><dt>Layanan / tugas</dt><dd>${esc(st.jenis_layanan || '-')}</dd><dt>Tanggal terbit</dt><dd>${fmtTgl(st.tgl_terbit)}</dd>${st.deadline ? `<dt>Tenggat Litmas</dt><dd>${fmtTgl(st.deadline)}</dd>` : ''}</dl>` : `<p class="muted">${a.litmas_id ? 'Belum ada Surat Perintah terbit untuk Litmas ini.' : 'Belum ada surat tugas — diterbitkan otomatis saat PK ditunjuk.'}</p>`}
+    ${st ? `${a.litmas_id ? '<p class="hint">Surat Tugas lama penunjukan ini — riwayat, tetap terbaca.</p>' : ''}<dl class="kv"><dt>Nomor</dt><dd><b>${esc(st.nomor)}</b> <span class="badge gold">DRAFT</span></dd><dt>PK</dt><dd>${esc(a.pk_nama || '-')}</dd><dt>Layanan / tugas</dt><dd>${esc(st.jenis_layanan || '-')}</dd><dt>Tanggal terbit</dt><dd>${fmtTgl(st.tgl_terbit)}</dd>${st.deadline ? `<dt>Tenggat Litmas</dt><dd>${fmtTgl(st.deadline)}</dd>` : ''}</dl>` : `<p class="muted">${(a.litmas_id || a.episode_litmas) ? 'Belum ada Surat Perintah terbit untuk Litmas ini.' : 'Belum ada surat tugas — diterbitkan otomatis saat PK ditunjuk.'}</p>`}
   </div>
   <div class="card anim-in-3"><div class="card-head"><div><h3>Bukti Pelaksanaan PK</h3></div></div>
     ${(a.tahap_bukti || []).length ? `<div class="meta">${a.tahap_bukti.map(t => `${t.selesai ? '✓' : '○'} ${esc(t.label)}: <b>${t.selesai ? 'Selesai' : 'Belum'}</b>${t.kurang && t.kurang.length ? ' (kurang ' + esc(t.kurang.join(' + ')) + ')' : ''}`).join(' • ')}</div>` : ''}
