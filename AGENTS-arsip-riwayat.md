@@ -13423,3 +13423,7 @@ manual, gerbang final 409. Detail:
 docs/paket/v4.14-dua-surat-srikandi.md. Lokal belum push.
 
 - v4.18 bukti dua tahap klien/penjamin (Fayhsa 29 Des 2026 10:38 WIB): lihat docs/paket/v4.18-bukti-dua-tahap.md.
+
+## v4.42 — Kartu Registrasi + Data Anak bawah (29 Des 2026)
+
+Screenshot Fayhsa 20:13 WIB kartu tahap semua 0 (antrean cakupan hanya baris terminal) + Data Anak Belum Lengkap (200) tanpa paginasi/pencarian di atas. Diagnosis: kartu hanya registrasi aktif per tahap cakupan, VERIFIKASI lama belum masuk Diterima, angka awal placeholder 0. Perbaikan hitungan/keterangan, panel anak pindah paling bawah sesudah daftar registrasi, tabel + pencarian + paginasi server. Test v4.42 14/14. Lokal belum push.
