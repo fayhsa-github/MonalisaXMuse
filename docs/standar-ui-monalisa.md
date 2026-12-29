@@ -112,8 +112,12 @@ tidak disalin.
   persuratan (Jenis Surat ≠ Klasifikasi).
 - Wajib ditandai `*` merah sesudah label dan
   ditegakkan di tampilan + server.
-- **Hint maks satu baris/satu kalimat**, hanya bila
-  mengubah cara mengisi (format, batas, sumber data).
+- **Hint maks satu baris/satu kalimat** (v4.53: 78
+  hint dua kalimat lebih dari 180 hint dipadatkan),
+  hanya bila mengubah cara mengisi (format, batas,
+  sumber data) atau menyebut kewajiban/peringatan
+  yang tidak boleh hilang. Dua fakta dalam satu hint
+  digabung titik koma/kurung, bukan kalimat kedua.
   Paragraf bantuan = form perlu disederhanakan.
 - Grid dua kolom desktop sejajar, jarak konsisten;
   **HP satu kolom**. Kelompok field berjudul bagian.
@@ -167,6 +171,19 @@ tidak disalin.
   selalu konfirmasi menyebut akibatnya.
 - Label tombol tidak mirip satu sama lain dalam satu
   layar; bila dua aksi terasa sama, itu satu aksi.
+- **Istilah tombol satu pola (v4.53):** **Simpan
+  Perubahan** hanya edit data tersimpan; **Simpan** /
+  **Simpan <Objek>** data baru/umum. **Reset filter**
+  satu istilah reset saringan+pencarian. **Batal**
+  keluar form tanpa simpan; **Tutup** menutup
+  detail/pratinjau/langkah; **Batalkan** membatalkan
+  nomor/registrasi tercatat. **Detail** rincian
+  baris/modal; **Lihat** dokumen/halaman (**Lihat
+  Surat Perintah** = pratinjau). **Unduh PDF** unduh
+  berkas; **Cetak** cetak langsung. Tambah baris/item
+  **+ Tambah <Objek>**; huruf objek konsisten
+  (**Hapus/Ganti/Unggah Foto**, **Reset Password**,
+  **← Kembali**), tanpa emoji pada Hapus/Simpan.
 - **Sentuh HP ≥42px (v4.50):** web HP browser (≤860px)
   semua target sentuh permukaan kerja — tombol, tab,
   aksi baris/kartu, pager, filter, kaki/tab modal,
