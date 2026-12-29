@@ -253,6 +253,10 @@ beda-beda oleh orang atau agen berikutnya.
   yang otomatis terisi dihitung lengkap dan tidak diisi lagi,
   PK hanya isi yang belum otomatis + rekomendasi/deskripsi;
   kurang tidak bisa didaftarkan, server menyebut fieldnya.
+  **Per jenis (v4.62)**: Litmas 26, Izin Keluar Negeri,
+  Pencabutan, Diversi, Pengadilan Anak, Lainnya (inti 16)
+  field wajibnya masing-masing; proses selain Litmas alur
+  bukti-draft-anev-Layak-daftar-keputusan sama seperti Litmas.
   Perubahan sesudah diputuskan wajib konfirmasi Kasi sesuai
   kategori klien (BKA/BKD).
 - **Info PK Sidang TPP** — kolom Nama PK + jenjang lengkap +
