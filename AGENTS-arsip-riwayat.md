@@ -13447,3 +13447,30 @@ Fayhsa 20:41-20:44 WIB: (1) field gabungan Assign Layanan/wizard "Nomor surat ma
 ## v4.47 — Logo login tema terang navy (29 Des 2026)
 
 Fayhsa 20:57 WIB: logo Monalisa di form login kalau tema terang warnanya jadi navy. Logo asli putih (logo-mark-putih.svg) di kartu login/ganti password diberi filter navy token --navy (#0B1F3A) khusus html[data-tema="terang"] .auth-v8 .kartu .logo-asli; tema gelap tetap putih seperti sekarang, logo sidebar/loading/cek sesi tidak disentuh, login lain tidak diubah. Test tools/test-v447.mjs. Lokal belum push.
+
+## v4.48 — Paket 1 audit UI/UX: kontras + tipografi (29 Des 2026)
+
+Audit keseluruhan unslop + UI/UX Pro Max v4.47, Fayhsa 21:23 WIB
+memilih Paket 1. Tipografi permukaan kerja dikunci satu tangga
+token --fs-12/13/15/17/20/26/34: 294 deklarasi font-size lama
+(25+ ukuran, setengah piksel 11,5/12,5/13,5/14,5) dipetakan ke
+tangga terdekat, relatif em/rem menjadi 13, inline JS kerja
+20/22 menjadi --fs-20, dropdown 15/13. Pengecualian: login
+.auth-v8, loading/cek sesi, dokumen/cetak A4 (.print-*/@media
+print), tooltip+pin peta, inisial avatar, glif ikon — bukan
+tipografi kerja, tidak disentuh. Kontras: --muted terang
+#4F637D, --faint #52657F, --gold-text #7A5C00; gelap --muted
+#A3B4CD, --faint #93A9C4, --gold-text #E7C65A; token status
+*-text emerald/amber/red/sky/violet terang+gelap. Semua
+dihitung WCAG AA >=4,5:1 terhadap permukaan terang
+putih/surface/bg/pastel/pastel-2/gold-soft/status-soft dan
+gelap bg/surface/surface-2/pastel/pastel-2/gold-soft/status-soft
+(min terang 4,68:1, min gelap 4,80:1). Emas identitas --gold
+#C9A227 tetap latar/garis/aksen; teks emas kecil (gold-text,
+linklike, eyebrow Profil 360, nama Mona, hitungan tab referensi,
+ikon tab Profil 360 aktif, label berikut lembar aksi) memakai
+--gold-text. Placeholder kerja + hitungan tab opacity 1.
+Login dikembalikan token lama di scope .auth-v8 dan cetak di
+@media print supaya tidak berubah; logo v4.47 tetap.
+Test tools/test-v448.mjs 39/39 (termasuk hitung rasio);
+kunci versi test v4.00-v4.47 naik ke v4.48. Lokal belum push.
