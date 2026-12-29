@@ -25,7 +25,7 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' });
     cek('node --check ' + f, true); } catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.45', app.includes("const APP_VERSION = 'v4.45';"));
+cek('APP_VERSION v4.46', app.includes("const APP_VERSION = 'v4.46';"));
 cek('menu Klien Bimbingan web PK', app.includes("'klien-bimbingan', 'Klien Bimbingan'")
   && app.includes('renderKlienBimbinganV404'));
 cek('Tugas Saya web lingkup jangka pendek',

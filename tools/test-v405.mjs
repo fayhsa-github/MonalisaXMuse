@@ -22,8 +22,8 @@ console.log('== Versi + sintaks ==');
 try { execFileSync('node', ['--check', 'public/app.js'],
   { stdio: 'pipe' }); cek('node --check app.js', true); }
 catch { cek('node --check app.js', false); }
-cek('APP_VERSION v4.45',
-  app.includes("const APP_VERSION = 'v4.45';"));
+cek('APP_VERSION v4.46',
+  app.includes("const APP_VERSION = 'v4.46';"));
 
 console.log('== Standar + skill ==');
 cek('dokumen standar ada', standar.length > 2000);
