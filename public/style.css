@@ -5615,3 +5615,37 @@ html[data-tema="gelap"] .auth-v8{--muted:#A3B4CD; --faint:#7E93AF; --gold-text:#
     min-height:42px;display:flex;align-items:center}
   #appView [role="button"],.modal [role="button"]{min-height:42px}
 }
+
+/* v4.52 Paket 4 audit UI/UX: permukaan kerja datar.
+   Gradasi/glow hanya login/Beranda/success; tabel/form/
+   Admin/menu kerja hairline + warna solid navy-emas.
+   Kicker uppercase jadi label sentence case. */
+#appView th,.modal th{background:var(--pastel);box-shadow:none;
+  text-transform:none;letter-spacing:.01em}
+#appView .table-wrap,#appView .reg-table-wrap,
+#appView .ref-table-wrap{box-shadow:none}
+#appView .admin-kartu,#appView .admin-seksi .card,
+.modal .card{box-shadow:none;background:var(--card)}
+#appView .admin-submenu-item.active{
+  background:var(--surface);box-shadow:inset 0 -3px 0 var(--gold)}
+#appView .admin-seksi-head h2::before{background:var(--gold)}
+#appView .card.attention-card{background:var(--gold-soft);
+  box-shadow:none}
+#appView .tabs button.active,#appView .tab-adaptif button.active,
+.modal .modal-tabs button.active{background:var(--navy);
+  box-shadow:none}
+#appView .bar-fill{background:var(--navy);box-shadow:none}
+#appView .chat-bubble.chat-me{background:var(--navy);
+  box-shadow:none}
+.mona-kepala,.mona-saya .mona-balon,.mona-tabel th{
+  background:var(--navy);box-shadow:none}
+.modal-backdrop{backdrop-filter:none;-webkit-backdrop-filter:none}
+#appView .section-label,#appView .ringkas-kepala h3,
+#appView .admin-grup-label,#appView .admin-kelompok-label,
+#appView .p360-eyebrow,#appView .p360-keterangan dt,
+#appView .side-nav .nav-label,.modal .section-label,
+.fan-lembar-judul-v416,.fan-lembar-berikut-v416{
+  text-transform:none;letter-spacing:.01em}
+#appView .tugas-tabel td::before,#appView .monlit-tabel td::before,
+#appView .tabel-rapi-v407 td::before{
+  text-transform:none;letter-spacing:.01em}
