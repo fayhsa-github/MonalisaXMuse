@@ -356,3 +356,6 @@ beda-beda oleh orang atau agen berikutnya.
 - **Status keperluan Surat Perintah** (v4.19): keadaan bernomor/belum tiap keperluan Kunjungan Klien/Penjamin dibaca dari semua baris Buku Surat Perintah tertaut tugas/Litmas; baris lama tanpa keperluan diklaim keperluan pertama yang belum terisi. Klaim yang sama dipakai jalur Ambil Nomor (v4.20) supaya toast terkunci hanya keperluan terpilih bernomor.
 - **Kartu HP satu permukaan** (v4.20): kartu tugas HP tanpa bingkai kartu halaman/table-wrap di sekelilingnya, Tenggat/Status sejajar atas, Aksi kaki kartu menyatu berbingkai sama.
 - **Surat Perintah per keperluan + Bukti Pelaksanaan** (v4.21): isi Untuk Kunjungan Klien (WBP di instansi asal) beda Kunjungan Penjamin (penjamin beralamat + pemerintah setempat) persis contoh Fayhsa; tiap PDF 2 halaman dilampiri Bukti Pelaksanaan Perjalanan Dinas Dalam Kota bernomor sama.
+- **Episode Alur Kasus** (v4.22): satu usulan/layanan beserta registrasi, kedudukan, Litmas, tugas, dan PK-nya sebagai satu kesatuan baca; baris alur lama yang tautannya belum lengkap dijembatani resolver episodeAlurV422 dari fakta tertaut, tanpa menggabungkan episode berbeda dan tanpa mengubah data lama.
+
+- **Thumbnail bukti** (v4.23): gambar kecil foto pelaksanaan di checklist Detail Tugas; klik pratinjau besar + unduh, aksesnya gerbang dokumen yang sama.

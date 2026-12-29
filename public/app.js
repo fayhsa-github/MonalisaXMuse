@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.21';
+const APP_VERSION = 'v4.22';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -14485,34 +14485,37 @@ function checklistTugasHTML(t) {
   const statusRingkas = String(pel.label || '').split(' — ')[0];
   const chipKepala = [
     pel.rencana_tanggal_pelaksanaan
-      ? 'Rencana: ' + fmtTgl(pel.rencana_tanggal_pelaksanaan) : null,
-    pel.pemeriksa ? 'Pemeriksa Anev: ' + pel.pemeriksa.nama : null,
+      ? 'Rencana ' + fmtTgl(pel.rencana_tanggal_pelaksanaan) : null,
+    pel.pemeriksa ? 'Anev ' + pel.pemeriksa.nama : null,
   ].filter(Boolean);
-  const keperluan = pel.keperluan_surat_tugas || [];
-  return `<div class="bukti-v409">
+  // v4.23 — chip ringkas satu baris: tahap + surat tugas
+  // digabung, tanpa mengulang bukti/surat Srikandi yang
+  // sudah ada di checklist di bawahnya.
+  const chipRingkas = [
+    ...(pel.tahap_bukti || []).map(x =>
+      esc(x.label.replace(/^Tahap /, '')) + ': <b>'
+      + (x.selesai ? 'Selesai' : 'Belum') + '</b>'),
+    ...(pel.keperluan_surat_tugas || []).map(k =>
+      esc(k.label) + ': ' + (k.nomor
+        ? '<b>' + esc(k.nomor) + '</b>' : 'belum terbit')),
+  ];
+  return `<div class="bukti-v409 bukti-v423">
     <div class="bukti-kepala-v409">
       <span class="badge">${esc(statusRingkas)}</span>
       ${chipKepala.map(c => `<span class="detail-chip-v405">${esc(c)}</span>`).join('')}
     </div>
-    ${(pel.tahap_bukti || []).length ? `<div class="bukti-surat-v409">
-      <span class="bukti-surat-label-v409">Tahap bukti</span>
-      ${(pel.tahap_bukti || []).map(x => `<span class="bukti-chip-v409${x.selesai ? ' terbit' : ''}">${esc(x.label)}: <b>${x.selesai ? 'Selesai' : 'Belum'}</b>${x.kurang && x.kurang.length ? ' <span class="bukti-chip-bukti-v409">kurang ' + esc(x.kurang.join(' + ')) + '</span>' : ''}</span>`).join('')}
-    </div>` : ''}
+    ${chipRingkas.length ? `<div class="bukti-chip-baris-v423">${chipRingkas.map(c => `<span class="bukti-chip-v409 bukti-chip-v423">${c}</span>`).join('')}${pel.limpah_ambigu ? '<span class="muted small">Asal usulan belum jelas — koreksi keperluan saat menerbitkan.</span>' : ''}</div>` : ''}
     ${pel.aksi_berikutnya ? `<p class="bukti-berikut-v409"><b>Berikutnya:</b> ${esc(pel.aksi_berikutnya.label)}${pel.aksi_berikutnya.penjelasan ? ' — ' + esc(pel.aksi_berikutnya.penjelasan) : ''}</p>` : ''}
-    ${keperluan.length ? `<div class="bukti-surat-v409">
-      <span class="bukti-surat-label-v409">Surat tugas</span>
-      ${keperluan.map(k => `<span class="bukti-chip-v409${k.nomor ? ' terbit' : ''}">${esc(k.label)}: ${k.nomor ? '<b>' + esc(k.nomor) + '</b>' : 'belum terbit'} <span class="bukti-chip-bukti-v409">${k.bukti_ada ? '✓ bukti' : 'bukti belum'} • ${k.surat_srikandi_ada ? '✓ surat Srikandi' : 'surat Srikandi belum'}</span></span>`).join('')}
-      ${pel.limpah_ambigu ? '<span class="muted small">Asal usulan belum jelas — koreksi keperluan saat menerbitkan.</span>' : ''}
-    </div>` : ''}
     <ol class="bukti-list-v409">${(pel.checklist || []).map(c => `
-      <li class="bukti-baris-v409${c.selesai ? ' selesai' : ''}">
+      <li class="bukti-baris-v409 bukti-baris-v423${c.selesai ? ' selesai' : ''}">
         <span class="bukti-tanda-v409">${c.selesai ? '✓' : ''}</span>
+        ${c.thumb_url ? `<button type="button" class="bukti-thumb-v423" data-preview-url="${esc(c.unduh_url)}" data-preview-judul="${esc(c.label)}" aria-label="Pratinjau ${esc(c.label)}" title="Klik untuk pratinjau"><img src="${esc(c.thumb_url)}" alt="${esc(c.label)}" loading="lazy"></button>` : ''}
         <span class="bukti-isi-v409">
           <span class="bukti-label-v409">${esc(c.label)}</span>
           ${(c.meta || c.keterangan) ? `<span class="bukti-meta-v409">${esc(c.meta || c.keterangan)}</span>` : ''}
           ${c.detail ? `<details class="bukti-detail-v409"><summary>Detail teknis</summary><span>${esc(c.detail)}</span></details>` : ''}
         </span>
-        <span class="bukti-kanan-v409">
+        <span class="bukti-kanan-v409 bukti-kanan-v423">
           <span class="bukti-tgl-v409">${c.tanggal ? fmtTgl(c.tanggal) : '—'}</span>
           <span class="badge bukti-badge-v409${c.selesai ? '' : ' belum'}">${c.selesai ? 'Selesai' : 'Belum'}</span>
           ${c.unduh_url ? tombolPreviewHTML(c.unduh_url, '⬇ Unduh', c.label || 'Bukti', 'ghost sm bukti-aksi-v409') : ''}
@@ -17271,12 +17274,14 @@ async function renderAlurDetail(v, id) {
     ${checkpointDetailHTMLV402(a) || '<p class="muted small">Belum ada checkpoint tercatat.</p>'}
     ${a.klien_id ? `<p class="hint" style="margin-top:10px"><button class="linklike" onclick="show('profil',${a.klien_id})">Profil Klien 360 klien →</button></p>` : ''}
   </div>
-  <div class="card anim-in-2"><div class="card-head"><div><h3>${a.litmas_id ? 'Dokumen Tugas — Surat Perintah (Sprint)' : 'Surat Tugas'}</h3><p class="muted" style="margin:0">${a.litmas_id ? 'Satu penunjukan = satu Surat Perintah (Sprint).' : 'Diterbitkan otomatis saat PK ditunjuk untuk layanan non-Litmas.'}</p></div>
+  <div class="card anim-in-2"><div class="card-head"><div><h3>${a.litmas_id ? 'Dokumen Tugas — Surat Perintah (Sprint)' : 'Surat Tugas'}</h3><p class="muted" style="margin:0">${a.litmas_id ? 'Surat Perintah per keperluan kunjungan, nomor dari Buku Surat Perintah.' : 'Diterbitkan otomatis saat PK ditunjuk untuk layanan non-Litmas.'}</p></div>
     ${st ? tombolPreviewHTML('/api/surat-tugas/' + st.id + '/cetak', '🖨 Cetak Surat Tugas', 'Surat Tugas ' + (st.nomor || ''), 'gold', 'Surat Tugas ' + (st.nomor || st.id) + '.html') : ''}</div>
-    ${a.litmas_id ? `<p>${sprintButtonsHTML(a.litmas_id, a.sprint)}</p>` : ''}
-    ${st ? `${a.litmas_id ? '<p class="hint">Surat Tugas lama penunjukan ini — riwayat, tetap terbaca.</p>' : ''}<dl class="kv"><dt>Nomor</dt><dd><b>${esc(st.nomor)}</b> <span class="badge gold">DRAFT</span></dd><dt>PK</dt><dd>${esc(a.pk_nama || '-')}</dd><dt>Layanan / tugas</dt><dd>${esc(st.jenis_layanan || '-')}</dd><dt>Tanggal terbit</dt><dd>${fmtTgl(st.tgl_terbit)}</dd>${st.deadline ? `<dt>Tenggat Litmas</dt><dd>${fmtTgl(st.deadline)}</dd>` : ''}</dl>` : `<p class="muted">${a.litmas_id ? 'Sprint lahir otomatis saat PK ditunjuk.' : 'Belum ada surat tugas — diterbitkan otomatis saat PK ditunjuk.'}</p>`}
+    ${a.litmas_id ? `<p>${sprintButtonsHTML(a.litmas_id, a.sprint)}</p>
+    ${(a.surat_perintah_keperluan || []).map(k => `<div class="meta">${k.nomor ? '✓' : '○'} Surat Perintah ${esc(k.label)}${k.nomor ? ' — <b>' + esc(k.nomor) + '</b>' : ' — belum terbit'}${k.tanggal_pelaksanaan ? ' • pelaksanaan ' + fmtTgl(k.tanggal_pelaksanaan) : ''}</div>`).join('')}` : ''}
+    ${st ? `${a.litmas_id ? '<p class="hint">Surat Tugas lama penunjukan ini — riwayat, tetap terbaca.</p>' : ''}<dl class="kv"><dt>Nomor</dt><dd><b>${esc(st.nomor)}</b> <span class="badge gold">DRAFT</span></dd><dt>PK</dt><dd>${esc(a.pk_nama || '-')}</dd><dt>Layanan / tugas</dt><dd>${esc(st.jenis_layanan || '-')}</dd><dt>Tanggal terbit</dt><dd>${fmtTgl(st.tgl_terbit)}</dd>${st.deadline ? `<dt>Tenggat Litmas</dt><dd>${fmtTgl(st.deadline)}</dd>` : ''}</dl>` : `<p class="muted">${a.litmas_id ? 'Belum ada Surat Perintah terbit untuk Litmas ini.' : 'Belum ada surat tugas — diterbitkan otomatis saat PK ditunjuk.'}</p>`}
   </div>
   <div class="card anim-in-3"><div class="card-head"><div><h3>Bukti Pelaksanaan PK</h3></div></div>
+    ${(a.tahap_bukti || []).length ? `<div class="meta">${a.tahap_bukti.map(t => `${t.selesai ? '✓' : '○'} ${esc(t.label)}: <b>${t.selesai ? 'Selesai' : 'Belum'}</b>${t.kurang && t.kurang.length ? ' (kurang ' + esc(t.kurang.join(' + ')) + ')' : ''}`).join(' • ')}</div>` : ''}
     ${a.pelaksanaan ? buktiPelaksanaanBacaSajaHTML({ pk_id: a.pk_id, pelaksanaan: a.pelaksanaan }) : ''}
     ${(a.bukti || []).length ? `<ul class="timeline">${a.bukti.map(b => `<li><b>${b.jenis === 'MULAI_KERJA' ? '▶️ Mulai kerja' : b.jenis === 'DOKUMEN' ? '📎 Dokumen' : b.jenis === 'LITMAS' ? '📄 Litmas dikirim' : '📝 Catatan'}</b> — ${esc(b.judul)}<br><span class="muted small">${fmtTgl(b.created_at)} oleh ${esc(b.created_nama || '—')}${b.catatan ? '<br>' + esc(b.catatan) : ''}</span></li>`).join('')}</ul>` : '<p class="muted small">Belum ada bukti pelaksanaan.</p>'}
   </div>
