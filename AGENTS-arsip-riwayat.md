@@ -13547,3 +13547,53 @@ A4 tidak disentuh. APP_VERSION v4.52, kunci versi
 test v4.00-v4.50 naik ke v4.52 (test v4.51 paket
 Alur Kasus tidak diubah isinya selain kunci versi).
 Test tools/test-v452.mjs. Lokal belum push.
+
+## v4.53 — Paket 5 audit UI/UX: hint satu kalimat + istilah tombol satu (29 Des 2026)
+
+Audit unslop + UI/UX Pro Max v4.47 temuan 6 dan 8:
+180 hint sebagian dua kalimat dan istilah tombol belum
+satu (Simpan/Simpan Perubahan/Simpan perubahan,
+Reset filter vs Reset pencarian, Lihat/Ubah/Detail
+campur). Fayhsa memilih Paket 5 sesudah Paket 4 v4.52.
+
+Hint: 78 hint dua kalimat lebih dipadatkan menjadi
+satu kalimat di public/app.js (Assign/Registrasi,
+wajib lapor, Admin AI/email/landing, Hak Akses,
+Laporan definisi, Sidang TPP/pengawasan/pemanggilan,
+asesmen, impor/perbaikan), makna wajib/peringatan
+hukum dipertahankan (mis. pasal utama jo., tenggat
+historis tidak dihitung ulang, wajib memastikan
+alasan ketidakpatuhan PAS-05, gerbang data anak,
+nomor surat keluar sebelum final Srikandi, token/API
+key dijaga seperti kata sandi). Sisa titik di hint
+hanya singkatan (mis./jo.) dan catatan dinamis data.
+
+Istilah tombol satu pola permukaan kerja:
+Simpan Perubahan hanya edit data tersimpan (termasuk
+form edit program/penempatan/pelaksanaan/status/
+transisi/user/referensi yang sebelumnya Simpan polos,
+landing Simpan perubahan jadi Simpan Perubahan);
+Simpan/Simpan <Objek> untuk data baru/umum (catatan
+latihan jadi Simpan Catatan). Reset filter satu
+istilah untuk reset saringan dan pencarian (panel
+Data Anak, empty state). Batal keluar form tanpa
+simpan (form monitoring + checklist pencabutan yang
+sebelumnya Tutup), Tutup menutup detail/pratinjau/
+langkah, Batalkan membatalkan nomor/registrasi
+tercatat. Detail untuk rincian baris/modal
+(Pendampingan, Registrasi), Lihat untuk dokumen/
+halaman; tombol Cetak PDF di Buku Surat Perintah
+yang sebenarnya membuka pratinjau menjadi Lihat
+Surat Perintah, Unduh PDF untuk unduh berkas, Cetak
+untuk cetak langsung. Pola huruf disamakan:
++ Tambah Pasal/Layanan Lain/Pemanggilan, Hapus/
+Ganti/Unggah Foto, Hapus Gambar Manual, Hapus API
+Key, Simpan Caption, Reset Password, ← Kembali,
+Hapus tanpa emoji. Standar UI docs/standar-ui-
+monalisa.md diperbarui (hint + istilah tombol).
+Login .auth-v8 dan dokumen/cetak A4 tidak disentuh;
+tidak ada perubahan server/logika/data.
+APP_VERSION v4.53, kunci versi test v4.00-v4.52 naik
+ke v4.53, test v4.42/v4.43 menyesuaikan istilah
+Reset filter. Test tools/test-v453.mjs.
+Lokal belum push.
