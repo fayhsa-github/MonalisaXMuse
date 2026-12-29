@@ -27,7 +27,7 @@ for (const f of ['public/app.js', 'server.js',
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' });
     cek('node --check ' + f, true); } catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.47', app.includes("const APP_VERSION = 'v4.47';"));
+cek('APP_VERSION v4.48', app.includes("const APP_VERSION = 'v4.48';"));
 
 console.log('== Unit checkpoint ==');
 const daftar = cp.susunCheckpointV402({
