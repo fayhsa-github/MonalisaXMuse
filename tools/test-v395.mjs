@@ -429,10 +429,16 @@ try {
       .includes('Hubungan penjamin dengan anak'),
     r.teks.slice(0, 250));
 
-  // --- dewasa data sama: tidak ada gerbang baru ---
+  // --- dewasa: mandatori v4.45 lengkap, tanpa penanda anak ---
   const dw = await api(sv.base, regDewasa.cookie, 'POST', '/api/klien',
-    { nama: 'Dewasa Uji 395', kategori: 'Dewasa', jenis_program: 'PB' });
-  cek('dewasa minimal tanpa penanda belum lengkap',
+    { nama: 'Dewasa Uji 395', kategori: 'Dewasa', jenis_program: 'PB',
+      nik: '1234567890123456', tempat_lahir: 'Jakarta',
+      tgl_lahir: '1990-01-01', jenis_kelamin: 'L',
+      kewarganegaraan: 'Indonesia', agama: 'Islam',
+      pekerjaan: 'Buruh', pendidikan_terakhir: 'SMA',
+      minat_bakat: 'Otomotif', kelurahan_id: kel.id,
+      alamat: 'Jl Uji 395 No 2' });
+  cek('dewasa mandatori lengkap tanpa penanda belum lengkap',
     dw.ok && !dw.json.data_belum_lengkap.belum_lengkap,
     dw.teks.slice(0, 200));
   r = await api(sv.base, regDewasa.cookie, 'POST',
