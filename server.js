@@ -119,6 +119,8 @@ const sidangTppV438 = require('./lib/sidang-tpp-v438');
 const registrasiFilterV439 = require('./lib/registrasi-filter-v439');
 // v4.40 — fokus Data Anak Belum Lengkap registrasi 2027+.
 const dataAnakV440 = require('./lib/data-anak-fokus-2027-v440');
+// v4.45 — mandatori registrasi Dewasa (klien + penjamin).
+const mandatoriDewasaV445 = require('./lib/mandatori-dewasa-v445');
 // v3.10 — AI lokal "Sempurnakan dengan AI" khusus PK: model
 // bahasa jalan lokal di PC (127.0.0.1 saja), teks draft PK
 // tidak pernah ke layanan luar; prompt terkunci di lib,
@@ -15441,6 +15443,13 @@ function buatKlienInternal(payload, user, opsi = {}) {
   const kurangKlien = wajibKurang(b, [['nama', 'Nama lengkap'], ['kategori', 'Kategori', 'pilih'],
     ...(opsi.historis ? [['jenis_program', 'Jenis program', 'pilih']] : [])]);
   if (kurangKlien.length) lemparWajib(kurangKlien);
+  // v4.45 — registrasi BARU Dewasa mandatori penuh daftar
+  // Fayhsa (identitas + alamat); Anak tetap v3.95/v4.40,
+  // historis/impor data lama tidak ditolak retroaktif.
+  if (!opsi.historis && b.kategori === 'Dewasa') {
+    const kurangDewasa = mandatoriDewasaV445.kurangKlienDewasaV445(b);
+    if (kurangDewasa.length) lemparWajib(kurangDewasa);
+  }
   // v3.90 — klien baru wizard hanya kategori seksi petugas
   // (historis perbaikan data lama scope-nya jalur perbaikan).
   if (!opsi.historis) lemparScopeKategoriBaru(user, b.kategori);
@@ -15681,6 +15690,18 @@ app.put('/api/klien/:id', requireAuth, requireRegistrasi('klien', 'ubah'), (req,
     return res.status(400).json({ error: 'Jenis kelamin harus L atau P.' });
   if (b.tgl_lahir && !tglISOValid(String(b.tgl_lahir).slice(0, 10)))
     return res.status(400).json({ error: 'Tanggal lahir tidak valid — pakai format tanggal yang benar.' });
+  // v4.45 — Ubah Data Dewasa: hasil gabungan sesudah ubahan
+  // wajib mandatori penuh; data lama tetap bisa dibuka,
+  // gerbang hanya saat simpan. Anak tidak berubah.
+  {
+    const gabung = { ...k };
+    for (const f of FIELD_IDENTITAS_KLIEN_V182)
+      if (b[f] !== undefined) gabung[f] = b[f];
+    if (gabung.kategori === 'Dewasa') {
+      const kurangDewasa = mandatoriDewasaV445.kurangKlienDewasaV445(gabung);
+      if (kurangDewasa.length) return tolakWajib(res, kurangDewasa);
+    }
+  }
   const nikBaru = b.nik === undefined ? undefined : (String(b.nik || '').trim() || null);
   if (nikBaru) {
     const bentrok = db.prepare('SELECT id, nama, no_registrasi, no_register_lama, kategori FROM klien WHERE nik=? AND id<>?').get(nikBaru, k.id);
@@ -26896,6 +26917,12 @@ function tambahPenjaminInternalTx(klienId, payload, user) {
     ...(k.kategori === 'Anak'
       ? [] : [['hubungan', 'Hubungan dengan klien']])]);
   if (kurangPj.length) lemparWajib(kurangPj);
+  // v4.45 — penjamin klien Dewasa mandatori penuh daftar
+  // Fayhsa; penjamin Anak tetap v3.95 (nama saja boleh).
+  if (k.kategori === 'Dewasa') {
+    const kurangPjDewasa = mandatoriDewasaV445.kurangPenjaminDewasaV445(b);
+    if (kurangPjDewasa.length) lemparWajib(kurangPjDewasa);
+  }
   const galatNik = galatNikPenjamin(b.no_ktp);
   if (galatNik) throw { status: 400, error: galatNik };
   const status = b.status || 'Aktif';
@@ -26974,6 +27001,18 @@ app.put('/api/klien/:id/penjamin/:pid', requireAuth, requireRegistrasi('registra
      ...(k.kategori === 'Anak'
        ? [] : [['hubungan', 'Hubungan dengan klien']])]);
   if ((b.nama !== undefined || b.hubungan !== undefined) && kurangPjUbah.length) return tolakWajib(res, kurangPjUbah);
+  // v4.45 — ubah identitas penjamin Dewasa: hasil gabungan
+  // wajib mandatori penuh. Ubah status saja (pakai/riwayat
+  // penjamin lama) tidak dikunci retroaktif.
+  if (k.kategori === 'Dewasa'
+    && ['nama','hubungan','agama','tempat_lahir','tgl_lahir','pendidikan_terakhir','pekerjaan','alamat','kelurahan','no_telp','no_ktp']
+      .some(f => b[f] !== undefined)) {
+    const gabungPj = { ...p };
+    for (const f of fields) if (b[f] !== undefined) gabungPj[f] = b[f];
+    if (b.kelurahan !== undefined && !gabungPj.kelurahan) gabungPj.kelurahan = null;
+    const kurangPjDewasa = mandatoriDewasaV445.kurangPenjaminDewasaV445(gabungPj);
+    if (kurangPjDewasa.length) return tolakWajib(res, kurangPjDewasa);
+  }
   const galatNikUbah = galatNikPenjamin(b.no_ktp, p.no_ktp);
   if (galatNikUbah) return res.status(400).json({ error: galatNikUbah });
   const sets = [], vals = [];
