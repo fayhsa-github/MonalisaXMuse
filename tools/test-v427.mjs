@@ -21,7 +21,7 @@ for (const f of ['public/app.js', 'server.js']) {
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.46', app.includes("APP_VERSION = 'v4.46'"));
+cek('APP_VERSION v4.47', app.includes("APP_VERSION = 'v4.47'"));
 const dedupe = lib427.terbaruPerLayananV427([
   { id: 2, kedudukan_id: 9 }, { id: 1, kedudukan_id: 9 },
   { id: 3, kedudukan_id: 10 }]);
