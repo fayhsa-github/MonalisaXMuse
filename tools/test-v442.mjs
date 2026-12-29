@@ -14,7 +14,7 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' });
     cek('node --check ' + f, true); } catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.43', app.includes("APP_VERSION = 'v4.43'"));
+cek('APP_VERSION v4.44', app.includes("APP_VERSION = 'v4.44'"));
 // Kartu: VERIFIKASI lama masuk Diterima, total/aktif konsisten.
 const rows = [
   { tahap: 'VERIFIKASI_DOKUMEN' }, { tahap: 'DITERIMA' },
@@ -29,7 +29,7 @@ cek('selesai/dibatalkan/total konsisten',
 cek('angka kartu tampil asli bukan placeholder 0',
   app.includes("toLocaleString('id-ID')}</b>") && !app.includes('data-count="${counts[t] || 0}">0</b>'));
 cek('keterangan kartu menyebut yang dihitung + cakupan',
-  app.includes('registrasi aktif per tahap') && app.includes('tidak masuk hitungan kartu'));
+  app.includes('isi registrasi dalam cakupan Anda') && app.includes('tidak masuk hitungan'));
 // Panel anak paling bawah sesudah daftar registrasi.
 cek('panel anak sesudah regList',
   app.indexOf('id="regList"') < app.indexOf('id="regAnakBelumLengkap"')
