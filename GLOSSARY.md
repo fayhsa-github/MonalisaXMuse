@@ -251,11 +251,17 @@ beda-beda oleh orang atau agen berikutnya.
   Litmas/asesmen tampil deskripsi, sisanya PK mengisi;
   snapshot per usulan. Perubahan sesudah diputuskan wajib
   konfirmasi Kasi sesuai kategori klien (BKA/BKD).
+- **Info PK Sidang TPP** — kolom Nama PK + jenjang lengkap +
+  jumlah peserta/antrean per PK di tabel jadwal, antrean,
+  dan daftar peserta Sidang TPP (v4.55), lengkap filter PK;
+  PK peserta = penulis Litmas/PK tugas terakhir/PK klien.
 - **Filter Registrasi** — penyaringan menu Registrasi
   (v4.39): pencarian, kategori, status turunan tahap
   (Berjalan/Selesai/Ditolak/Dibatalkan), tahap, PK,
   tahun diterima, jenis masuk, penjamin, layanan;
   server-side + paginasi per halaman.
+  Masuk menu filter bawaan semua; scope PK episode
+  (klien/kedudukan/alur/tugas) sejak v4.41.
 - **Operator umum (Operator Persuratan)** — mencatat Nomor
   surat keluar di Buku Surat Keluar dari antrean otomatis
   sesudah Sidang TPP diputuskan, sebelum laporan final
@@ -339,8 +345,8 @@ beda-beda oleh orang atau agen berikutnya.
 
 - **Daftar pasal (jo.)** — daftar pasal satu episode Assign Layanan (v3.94): bisa lebih dari satu pasal beda UU/tindak pidana (mis. Narkotika jo. TPPU), urutan tampil jo.; **pasal utama** = pasal pertama, kategori turunan + teks pasal lama mengikutinya, pasal lain tampil dengan UU/kategorinya sendiri.
 
-- **Data Anak Belum Lengkap** — penanda turunan (v3.95) untuk klien Anak yang field wajib-lengkapnya (nama, tanggal lahir, jenis kelamin, alamat, kelurahan/kecamatan, pasal/dugaan; penjamin aktif: nama, hubungan, no HP, alamat) belum terisi dari pemohon kepolisian; registrasi/assign/penunjukan PK/pekerjaan PK tetap jalan, kelengkapannya pekerjaan **Bagian Registrasi** dari pemohon lewat Ubah Data, anev Layak + pendaftaran Sidang TPP menunggu lengkap; hilang otomatis saat lengkap, tanpa status manual.
-- **Daftar Kelengkapan Registrasi Anak** — panel Data Anak Belum Lengkap di menu Registrasi (v3.95): anak berjalan yang datanya belum lengkap + daftar kurangnya + pemohon sumber data, hanya seksi Anak/Kepala/Admin TU/Operator Registrasi.
+- **Data Anak Belum Lengkap** — penanda turunan (v3.95) untuk klien Anak yang field wajib-lengkapnya (nama, tanggal lahir, jenis kelamin, alamat, kelurahan/kecamatan, pasal/dugaan; penjamin aktif: nama, hubungan, no HP, alamat) belum terisi dari pemohon kepolisian; registrasi/assign/penunjukan PK/pekerjaan PK tetap jalan, kelengkapannya pekerjaan **Bagian Registrasi** dari pemohon lewat Ubah Data, anev Layak + pendaftaran Sidang TPP menunggu lengkap; hilang otomatis saat lengkap, tanpa status manual. **Fokus 2027 (v4.40)**: penanda + gerbang hanya episode registrasi 2027 ke depan; sebelum 2027 tidak difokuskan/tanpa gerbang, tetapi tetap dimunculkan bila dicari di Registrasi → Ubah Data Klien dan tetap bisa diubah di sana.
+- **Daftar Kelengkapan Registrasi Anak** — panel Data Anak Belum Lengkap di menu Registrasi (v3.95, fokus registrasi 2027+ sejak v4.40): anak berjalan registrasi 2027 ke depan yang datanya belum lengkap + daftar kurangnya + pemohon sumber data, hanya seksi Anak/Kepala/Admin TU/Operator Registrasi.
 
 - **Success screen** — layar/kartu berhasil pilihan Fayhsa (v3.96): ring burst kalem Litmas selesai Srikandi, toast tenang wajib lapor, kartu tiket Surat Perintah terbit, lembar aksi berikut sesudah upload; order tracker tidak dipilih. Hanya sesudah server membuktikan berhasil.
 - **Tombol selesai wizard** — satu tombol emas di kaki Wizard Registrasi langkah Assign + Penunjukan PK (v3.97), label mengikuti keadaan belum/sudah assign; tidak ada tombol selesai kedua di badan langkah. **Penunjukan PK**: register cukup pilih PK, jenis + deskripsi tugas otomatis mengikuti layanan langsung tampil di Tugas Saya PK, catatan khusus ditulis PK pemilik sendiri. **Tenggat hanya Litmas** (Anak 3/Dewasa 7 hari kerja dari diterima); layanan lain mengikuti **jadwal layanan** (ekspirasi + wajib lapor, periode pengawasan + laporan, jadwal pemeriksaan/sidang, masa putusan, masa program), tanpa tenggat buatan.
@@ -391,3 +397,4 @@ beda-beda oleh orang atau agen berikutnya.
   tanpa LibreOffice GUI/Word dan tanpa kirim dokumen
   keluar; gagal jatuh ke docx-preview browser.
 - **Lampiran usulan opsional** (v4.37): dokumen usulan Assign Layanan tidak wajib diunggah untuk menyimpan; jenis layanan dipilih dulu dan isian mengikuti jenisnya, lampiran bisa menyusul.
+- **Sinkron Alur Kasus** (v4.51): tahap, checkpoint, PK, surat, bukti, dan timeline Alur Kasus membaca satu sumber episode yang sama dengan Monitoring/Tugas Saya untuk semua registrasi/layanan/kategori/tahun lama-baru; baris registrasi belum tertaut dijembatani resolver, tahap tidak mundur dari checkpoint, timeline tanpa kode mentah.
