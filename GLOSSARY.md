@@ -399,6 +399,8 @@ beda-beda oleh orang atau agen berikutnya.
 - **Lampiran usulan opsional** (v4.37): dokumen usulan Assign Layanan tidak wajib diunggah untuk menyimpan; jenis layanan dipilih dulu dan isian mengikuti jenisnya, lampiran bisa menyusul.
 - **Sinkron Alur Kasus** (v4.51): tahap, checkpoint, PK, surat, bukti, dan timeline Alur Kasus membaca satu sumber episode yang sama dengan Monitoring/Tugas Saya untuk semua registrasi/layanan/kategori/tahun lama-baru; baris registrasi belum tertaut dijembatani resolver, tahap tidak mundur dari checkpoint, timeline tanpa kode mentah.
 - **Fungsional Umum** (v4.57, label diganti v4.58; kode internal PEGAWAI): peran dasar bukan pejabat dan bukan PK
-  (TU/operator/arsip/umum); bawaan minimal, hak kerja lewat
+  (TU/operator/arsip/umum), berada di bawah Kasubsi atasan
+  langsung pilihan Admin TU (v4.59; seksi dan scope data
+  mengikuti atasan); bawaan minimal, hak kerja lewat
   Peran Tambahan Operator Persuratan/bantu Kasubsi Registrasi
   per seksi/Operator TPP atau Fungsi Tugas dari Admin TU.

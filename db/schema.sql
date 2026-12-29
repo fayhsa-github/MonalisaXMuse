@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS users (
   nama TEXT NOT NULL,
   peran TEXT NOT NULL CHECK (peran IN ('KEPALA','KASI','KASUBSI_REGISTRASI','KASUBSI_BIMKEMAS','KASUBSI_BIMKER','PK','PEGAWAI','ADMIN_TU')),
   seksi TEXT NOT NULL DEFAULT 'UMUM' CHECK (seksi IN ('UMUM','BKD','BKA')),
+  atasan_kasubsi_id INTEGER REFERENCES users(id), -- v4.59 Fungsional Umum di bawah Kasubsi atasan
   aktif INTEGER NOT NULL DEFAULT 1,
   must_change_password INTEGER NOT NULL DEFAULT 0,
   jabatan_fungsional TEXT CHECK (jabatan_fungsional IS NULL OR jabatan_fungsional IN ('PK_PERTAMA','PK_MUDA','PK_MADYA','PK_UTAMA')),
