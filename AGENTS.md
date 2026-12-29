@@ -347,6 +347,20 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   non-Litmas tidak ditampilkan sebagai tenggat
   resmi di Tugas Saya/Monitoring/Mona/mobile/
   pengingat. Test tools/test-v397.mjs.
+- Kartu lampiran Assign + ubah tahap registrasi
+  (v3.98, screenshot Fayhsa 29 Des 2026 07:46 WIB):
+  daftar lampiran wizard/Ubah Assign kartu baris
+  grid ikon+info+select peran+Hapus, label peran +
+  ukuran menonjol, nama berkas mentah kecil satu
+  baris ellipsis + tooltip, HP select baris sendiri,
+  tidak tumpang tindih; Profil berlabel peran.
+  Ringkasan klien/penjamin Assign/Penunjukan ada
+  tombol Ubah Data Klien/Penjamin: draft Assign +
+  lampiran + PK terpilih utuh, form klien lama+baru
+  sama, tombol Ubah penjamin selalu di wizard,
+  simpan PUT existing (nomor register tetap, scope
+  kategori server tetap) lalu kembali Assign.
+  Test tools/test-v398.mjs.
 - Field perkara/program hanya di Assign Layanan, sekali, tidak
   dobel di Data Klien. Penjamin identitas saja, boleh beda tiap
   perkara, riwayat disimpan (lama Tidak Aktif, tidak ditimpa);

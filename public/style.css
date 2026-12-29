@@ -4834,3 +4834,23 @@ html[data-tema="gelap"] .sukses-lembar-kepala-v396 h3{color:var(--ink)}
   .sukses-ring-v396-a,.sukses-ring-v396-b{animation:none;opacity:0}
 }
 @media print{.sukses-root-v396,.sukses-toast-v396{display:none!important}}
+
+/* v3.98 — kartu lampiran Assign/Ubah Assign: baris rapi
+   desktop+HP, nama berkas satu baris ellipsis, select
+   peran + Hapus tidak tumpang tindih nama. */
+.lampiran-assign-v393{display:grid;gap:8px;margin-top:8px}
+.lampiran-kartu-v398{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line-2);border-radius:10px;background:var(--canvas-soft,var(--surface,#fff))}
+.lampiran-kartu-v398.tidak-cocok{border-color:var(--danger,#c0392b)}
+.lampiran-ikon-v398{display:flex;color:var(--muted)}
+.lampiran-info-v398{display:grid;gap:2px;min-width:0}
+.lampiran-peran-v398{font-size:13px;font-weight:700}
+.lampiran-nama-v398{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lampiran-ingatan-v398{font-size:12.5px}
+.lampiran-select-v398{max-width:190px}
+@media (max-width:640px){
+  .lampiran-kartu-v398{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"ikon info hapus" "ikon select select"}
+  .lampiran-ikon-v398{grid-area:ikon}
+  .lampiran-info-v398{grid-area:info}
+  .lampiran-select-v398{grid-area:select;max-width:none;width:100%}
+  .lampiran-hapus-v398{grid-area:hapus}
+}

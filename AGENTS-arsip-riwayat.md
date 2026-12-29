@@ -13299,3 +13299,15 @@ lama non-Litmas tidak tampil resmi Tugas Saya/
 Monitoring/Mona/mobile/pengingat. Test v3.97 56/56,
 dokumen docs/paket/v3.97-satu-tombol-selesai-wizard.md.
 Belum push.
+
+## v3.98 — kartu lampiran + ubah tahap registrasi
+
+Screenshot Fayhsa 29 Des 2026 07:46 WIB nama berkas
+vertikal bertumpuk select; kartu grid ellipsis +
+tooltip, HP select baris sendiri, wizard+Ubah Assign
+satu komponen, Profil berlabel. Tombol Ubah Data
+Klien/Penjamin di ringkasan Assign, draft/lampiran/
+PK utuh, simpan lalu kembali Assign, klien lama+baru
+sama, scope kategori tetap. Test v3.98 18/18,
+dokumen docs/paket/v3.98-kartu-lampiran-ubah-registrasi.md.
+Lokal belum push.

@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.97';
+const APP_VERSION = 'v3.98';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -12906,8 +12906,8 @@ function regWizFootHTML() {
         ? (REGW.step === 0 ? `<button class="primary" onclick="regWizNext1()">✓ Simpan Data Klien &amp; Lanjut: Penjamin →</button>`
           : REGW.step === 1 ? `<button class="primary" onclick="regWizNext2()">Lanjut: Assign Layanan →</button>`
           : `<span class="btn-row"><button class="ghost" onclick="regWizSelesaiUbah()">Selesai — Kembali ke Antrean</button>${REGW.regId ? '<button class="gold" onclick="regWizSimpanUbahPenyerahan()">✓ Simpan Penyerahan Berkas</button>' : ''}</span>`)
-        : (REGW.step === 0 ? `<button class="primary" onclick="regWizNext1()">Lanjut: Penjamin →</button>`
-          : REGW.step === 1 ? `<button class="primary" onclick="regWizNext2()">Lanjut: Assign Layanan + Penunjukan PK →</button>`
+        : (REGW.step === 0 ? (REGW._ubahKlienRegistrasi ? `<button class="primary" onclick="regWizSimpanUbahKlienRegistrasi()">✓ Simpan Perubahan &amp; Kembali ke Assign Layanan</button>` : `<button class="primary" onclick="regWizNext1()">Lanjut: Penjamin →</button>`)
+          : REGW.step === 1 ? `<button class="primary" onclick="regWizNext2()">${REGW._kembaliKeAssign ? '✓ Kembali ke Assign Layanan' : 'Lanjut: Assign Layanan + Penunjukan PK →'}</button>`
           // v3.97 — SATU tombol selesai di kaki wizard, label +
           // aksi mengikuti keadaan: belum assign = assign +
           // penunjukan + selesai sekali jalan (termasuk klien
@@ -12987,6 +12987,28 @@ function regWizGo(i) {
   REGW._pulihkanDraft = true;
   regWizGantiPanel(); // v3.06 panel saja
 }
+// v3.98 — ubah klien/penjamin dari tahap Assign/
+// Penunjukan: draft langkah Assign disimpan, lampiran
+// (REGW.lampiranUsulan), isian layanan, dan PK terpilih
+// (REGW.pkId) tidak disentuh; sesudah simpan kembali ke
+// langkah Assign. Klien lama + baru sama; scope
+// kategori tetap ditegakkan server pada simpan.
+function regWizUbahDariAssign(step) {
+  if (!REGW || (step !== 0 && step !== 1)) return;
+  regWizSimpanDraft(); // draft Assign utuh
+  REGW._kembaliKeAssign = true;
+  if (step === 0) REGW._ubahKlienRegistrasi = true;
+  REGW.step = step;
+  REGW._pulihkanDraft = true;
+  regWizGantiPanel();
+}
+function regWizKembaliKeAssign() {
+  REGW._kembaliKeAssign = false;
+  REGW._ubahKlienRegistrasi = false;
+  REGW.step = 2;
+  REGW._pulihkanDraft = true;
+  refreshRegWizard();
+}
 /* --- Penyerahan berkas (bagian langkah Assign Layanan, v1.51) --- */
 // v3.93 — anti-dobel Assign Layanan (Fayhsa 28 Des 2026):
 // jenis penyerahan turunan jenis layanan terdeteksi/dipilih,
@@ -13006,9 +13028,20 @@ function ringkasanKlienPenjaminAssignHTML(k, penjaminList) {
   if (!k || !k.nama) return '';
   const pj = (penjaminList || []).find(x => (x.status || 'Aktif') === 'Aktif')
     || (k.penjamin_aktif || null);
+  // v3.98 — pada tahap registrasi data klien/penjamin
+  // masih bisa diubah (Fayhsa 29 Des 2026 07:46): tombol
+  // Ubah di ringkasan Assign/Penunjukan kembali ke tab
+  // Data Klien/Penjamin tanpa kehilangan lampiran,
+  // isian assign, dan PK terpilih; simpan lalu kembali.
+  const diWizard = typeof REGW !== 'undefined' && REGW
+    && Number(REGW.klienId) === Number(k.id);
+  const tombolUbah = diWizard
+    ? `<span class="btn-row" style="margin-top:8px"><button type="button" class="ghost sm" onclick="regWizUbahDariAssign(0)">Ubah Data Klien</button><button type="button" class="ghost sm" onclick="regWizUbahDariAssign(1)">Ubah Penjamin</button></span>`
+    : '';
   return `<div class="ok"><b>Klien terdaftar:</b> ${esc(k.nama)}${k.kategori ? ' • ' + esc(k.kategori) : ''}${noRegTampil(k) ? ' • ' + esc(noRegTampil(k)) : ''}`
     + (pj ? `<br><b>Penjamin aktif:</b> ${esc(pj.nama)}${pj.hubungan ? ' (' + esc(pj.hubungan) + ')' : ''}${pj.no_telp ? ' • ' + esc(pj.no_telp) : ''}` : '<br><b>Penjamin aktif:</b> belum ada')
-    + '<br><span class="muted">Data klien/penjamin mengikuti tab Data Klien dan Penjamin — tidak diisi lagi di sini; ubah lewat tab itu.</span></div>';
+    + '<br><span class="muted">Data klien/penjamin mengikuti tab Data Klien dan Penjamin — tidak diisi lagi di sini; masih bisa diubah selama tahap registrasi.</span>'
+    + tombolUbah + '</div>';
 }
 function regWizPenerimaanHTML() {
   // v1.51 — isian penyerahan di Assign Layanan hanya empat:
@@ -13175,6 +13208,17 @@ function regWizStep1HTML() {
     ${regWizKlienFormHTML(k)}
     <p class="hint">Simpan lewat tombol di bawah: Simpan Data Klien &amp; Lanjut: Penjamin.</p>`;
   }
+  if (k && REGW._ubahKlienRegistrasi) {
+    // v3.98 — ubah data klien di tengah registrasi:
+    // form sama mode Ubah Data, simpan PUT identitas,
+    // nomor register tetap, lalu kembali Assign.
+    return `<div class="ok"><b>Ubah Data Klien:</b> ${esc(k.nama)} (${esc(noRegTampil(k) || '-')}) • ${esc(k.kategori || '-')}</div>
+    ${dataAnakBelumLengkapNoticeHTML(k.data_belum_lengkap)}
+    <p class="hint">Lampiran, isian Assign Layanan, dan PK terpilih tidak hilang. Simpan perubahan lalu kembali ke Assign Layanan.</p>
+    ${regWizKlienFormHTML(k)}
+    <p><button type="button" class="primary" onclick="regWizSimpanUbahKlienRegistrasi()">✓ Simpan Perubahan &amp; Kembali ke Assign Layanan</button>
+    <button type="button" class="ghost" onclick="regWizKembaliKeAssign()">Batal — Kembali ke Assign Layanan</button></p>`;
+  }
   if (k) {
     return `<div class="ok"><b>${regWizTundaSimpan() ? 'Klien lama dipilih' : 'Klien terikat pada registrasi ini'}:</b> ${esc(k.nama)} (${esc(noRegTampil(k) || '-')}) • ${esc(k.kategori || '-')} • ${programLabel(k.jenis_program)} • Status: ${esc(k.status || '-')}</div>
     <p class="hint">Satu klien satu nomor register.${regWizTundaSimpan() ? ' Klien lama + penjamin lama belum tersimpan — registrasi baru tertulis saat Assign Layanan + Penunjukan PK selesai; meninggalkan wizard sekarang tidak meninggalkan antrean.' : ''}</p>
@@ -13243,6 +13287,7 @@ async function regWizSimpanUbahKlien(lanjut) {
     REGW.penjamin = REGW.klien.penjamin || REGW.penjamin;
     REGW.layanan = REGW.klien.kedudukan || REGW.layanan;
     toast('Data klien diperbarui — nomor registrasi tetap ' + (noRegTampil(REGW.klien) || noRegTampil(d) || '-') + '.');
+    if (REGW._kembaliKeAssign) { regWizKembaliKeAssign(); return; } // v3.98
     if (lanjut) REGW.step = 1;
     refreshRegWizard();
   } catch (e) { toast(e.message, 'err'); }
@@ -13281,6 +13326,9 @@ async function regWizPilihKlienLama(id) {
   if (seq !== REGW._pilihKlienSeq) return null;
   await regWizLoadKedudukan();
   return seq === REGW._pilihKlienSeq ? REGW.klien : null;
+}
+async function regWizSimpanUbahKlienRegistrasi() {
+  await regWizSimpanUbahKlien(false); // v3.98 kembali Assign di dalamnya
 }
 async function regWizNext1() {
   if (REGW.modeUbah) { await regWizSimpanUbahKlien(true); return; }
@@ -13404,7 +13452,7 @@ function regWizStep2HTML() {
     <div class="meta">Hubungan: ${esc(p.hubungan || '-')} • No HP: ${esc(p.no_telp || '-')}</div>
     <div class="meta">Alamat: ${esc(p.alamat || '-')}${penjaminKelKec(p) ? ' • ' + esc(penjaminKelKec(p)) : ''}</div>
     <div class="meta">${[p.agama, p.pendidikan_terakhir, p.pekerjaan].filter(Boolean).map(esc).join(' • ') || '-'}${p.tempat_lahir || p.tgl_lahir ? ' • Lahir: ' + esc([p.tempat_lahir, p.tgl_lahir ? fmtTgl(p.tgl_lahir) : ''].filter(Boolean).join(', ')) : ''}${p.no_ktp ? ' • KTP ' + esc(p.no_ktp) : ''}</div></div>
-    <span class="btn-row">${REGW.modeUbah ? `<button type="button" class="ghost sm" onclick="openUbahPenjaminModal(${REGW.klienId}, ${p.id})">Ubah</button>` : ''}${(p.status || 'Aktif') === 'Aktif' ? '<span class="badge">Dipakai</span>' : `<button type="button" class="primary sm" onclick="regWizPakaiPenjamin(${p.id})">Pakai penjamin ini</button>`}</span></div>`).join('')}
+    <span class="btn-row"><button type="button" class="ghost sm" onclick="openUbahPenjaminModal(${REGW.klienId}, ${p.id})">Ubah</button>${(p.status || 'Aktif') === 'Aktif' ? '<span class="badge">Dipakai</span>' : `<button type="button" class="primary sm" onclick="regWizPakaiPenjamin(${p.id})">Pakai penjamin ini</button>`}</span></div>`).join('')}
   <p class="hint">Penjamin lama terpilih jadi aktif; riwayat lain tetap tersimpan.</p>` : '<p class="muted small">Belum ada penjamin — daftarkan penjamin baru di bawah.</p>'}
   ${adaAktif ? '<div class="ok"><b>Penjamin aktif sudah ada</b> — lanjut Assign Layanan.</div>' : ''}
   </div>
@@ -13495,6 +13543,7 @@ async function regWizSkipPenjamin() {
   } catch (e) { toast(e.message, 'err'); }
 }
 async function regWizNext2() {
+  if (REGW._kembaliKeAssign) { regWizKembaliKeAssign(); return; } // v3.98
   if (REGW.modeUbah) { REGW.step = 2; refreshRegWizard(); return; } // v1.82 tab bebas, tanpa gerbang penjamin wajib
   if (regWizPerluPenjamin() && !(REGW.penjamin || []).some(p => (p.status || 'Aktif') === 'Aktif') && !REGW.penjaminSkipped) { toast('Program integrasi wajib minimal 1 penjamin aktif. Pilih penjamin existing atau daftarkan penjamin baru dulu.', 'err'); return; }
   REGW.step = 2; refreshRegWizard(); // tahap PENJAMIN otomatis dari penjamin/lewati
@@ -13640,14 +13689,21 @@ function daftarLampiranAssignHTML(items, jenis, hapusFn, peranFn) {
     const ukuran = it.file ? it.file.size : it.ukuran;
     const tidakCocok = it.peran === 'UTAMA' && it.kelompok
       && kelompok && it.kelompok !== kelompok;
-    return `<div class="list-row" style="align-items:center">
-      <div class="grow"><b>${esc(nama)}</b>
-      <div class="meta">${it.peran === 'UTAMA' ? 'Surat Usulan (utama)' : 'Lampiran Pendukung'}${ukuran ? ' • ' + fmtUkuranBerkasV393(ukuran) : ''}${it.id ? ' • sudah terunggah' : ''}${tidakCocok ? ' • <b>tidak cocok kelompok layanan ini</b> — ganti surat usulannya atau kembalikan jenis layanannya, berkas tidak dibuang' : ''}</div></div>
-      <select aria-label="Peran lampiran" onchange="${peranFn}(${i}, this.value)">
+    // v3.98 — kartu baris rapi: nama berkas panjang satu
+    // baris ellipsis + tooltip, tidak vertikal bertumpuk
+    // select peran (screenshot Fayhsa 29 Des 2026 07:46).
+    return `<div class="lampiran-kartu-v398${tidakCocok ? ' tidak-cocok' : ''}">
+      <span class="lampiran-ikon-v398" aria-hidden="true">${ico('clipboard', 18)}</span>
+      <div class="lampiran-info-v398">
+        <span class="lampiran-peran-v398">${it.peran === 'UTAMA' ? 'Surat Usulan (utama)' : 'Lampiran Pendukung'}${ukuran ? ' • ' + fmtUkuranBerkasV393(ukuran) : ''}${it.id ? ' • sudah terunggah' : ''}</span>
+        <span class="lampiran-nama-v398" title="${esc(nama)}">${esc(nama)}</span>
+        ${tidakCocok ? '<span class="lampiran-ingatan-v398"><b>tidak cocok kelompok layanan ini</b> — ganti surat usulannya atau kembalikan jenis layanannya, berkas tidak dibuang</span>' : ''}
+      </div>
+      <select class="lampiran-select-v398" aria-label="Peran lampiran" onchange="${peranFn}(${i}, this.value)">
         <option value="UTAMA" ${it.peran === 'UTAMA' ? 'selected' : ''}>Surat Usulan</option>
         <option value="PENDUKUNG" ${it.peran === 'PENDUKUNG' ? 'selected' : ''}>Lampiran Pendukung</option>
       </select>
-      <button type="button" class="ghost sm" onclick="${hapusFn}(${i})">Hapus</button>
+      <button type="button" class="ghost sm lampiran-hapus-v398" onclick="${hapusFn}(${i})">Hapus</button>
     </div>`;
   }).join('')}</div>`;
 }
@@ -15189,7 +15245,9 @@ async function submitUbahPenjamin(kid, pid) {
     await api('/api/klien/' + kid + '/penjamin/' + pid, { method: 'PUT', body: JSON.stringify(body) });
     closeModal(); toast('Penjamin diperbarui.');
     if (CUR_VIEW === 'registrasi-wizard' && REGW && Number(REGW.klienId) === Number(kid)) {
-      await regWizLoadPenjamin(); refreshRegWizard(); return; // v1.82
+      await regWizLoadPenjamin();
+      if (REGW._kembaliKeAssign) { regWizKembaliKeAssign(); return; } // v3.98
+      refreshRegWizard(); return; // v1.82
     }
     if (CUR_VIEW !== 'profil') return;
     await profil(kid);
