@@ -22,7 +22,7 @@ for (const f of ['public/app.js', 'server.js',
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.47', app.includes("APP_VERSION = 'v4.47'"));
+cek('APP_VERSION v4.48', app.includes("APP_VERSION = 'v4.48'"));
 const label = a => a.tahap.map(t => t.label).join('>');
 cek('urutan cukup Registrasi>Program Aktif>Bimbingan>Pembimbingan',
   label(lib.alurProsesKlienV428({ keaktifan: 'belum_aktif' }))
