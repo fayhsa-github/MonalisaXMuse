@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.03';
+const APP_VERSION = 'v4.04';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -2973,6 +2973,7 @@ function navItems() {
   const all = [
     ['dashboard', 'Beranda', 'home', 'Menu Utama'],
     ['tugas-saya', 'Tugas Saya', 'check', 'Menu Utama', ['PK']],
+    ['klien-bimbingan', 'Klien Bimbingan', 'users', 'Menu Utama', ['PK']], // v4.04 caseload Pembimbingan
     ['registrasi', 'Registrasi', 'clipboard', 'Menu Utama', ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'ADMIN_TU']],
     ['klien', 'Daftar Klien', 'users', 'Menu Utama'],
     ['perbaikan', 'Data Perlu Perbaikan', 'alert', 'Menu Utama'],
@@ -3022,7 +3023,7 @@ function navItems() {
   // saat login). Bila matriks belum dimuat, pakai daftar peran lama.
   return all.filter(([k, , , , roles]) => {
     // v1.65 — lantai Tugas Saya: khusus PK, pejabat lewat Tugas PK.
-    if (k === 'tugas-saya') {
+    if (k === 'tugas-saya' || k === 'klien-bimbingan') {
       if (!bisaTugasSaya()) return false;
       const mTugas = hakLihat(k);
       return mTugas !== null ? mTugas : true;
@@ -3189,7 +3190,7 @@ async function start(dariLogin) {
     // v1.59 — buka dari hash riwayat bila ada (mis. muat ulang di
     // halaman detail), selain itu Beranda seperti biasa.
     const mHash = /^#\/([a-z-]+)(?:\/(.+))?$/.exec(location.hash || '');
-    const viewHash = mHash && ['dashboard','klien','perbaikan','registrasi','tugas-saya','tugas-pk','profil','litmas','pendampingan','anev','sidang','antrian-tpp','alur','monitoring','monitoring-litmas','peta','bimker','pembimbingan','izin','pengawasan','tahap','kelompok','pelanggaran','laporan','agenda','referensi','users','hak-akses','fungsi','admin-fonnte','arsip','audit-log','kritik-saran','kelola-kritik','surat-keluar','surat-perintah'].includes(mHash[1]) ? mHash[1] : null;
+    const viewHash = mHash && ['dashboard','klien','perbaikan','registrasi','tugas-saya','klien-bimbingan','tugas-pk','profil','litmas','pendampingan','anev','sidang','antrian-tpp','alur','monitoring','monitoring-litmas','peta','bimker','pembimbingan','izin','pengawasan','tahap','kelompok','pelanggaran','laporan','agenda','referensi','users','hak-akses','fungsi','admin-fonnte','arsip','audit-log','kritik-saran','kelola-kritik','surat-keluar','surat-perintah'].includes(mHash[1]) ? mHash[1] : null;
     // v2.45 — transisi masuk tanpa kedip: tampilan awal DITUNGGU
     // selesai render di balik overlay (dulu show() tidak ditunggu,
     // finally langsung menjadwalkan overlay hilang sesudah minimum
@@ -4525,7 +4526,8 @@ async function showIsi(view, arg, opts) {
   if (view === 'perbaikan') { setPage('Data Perlu Perbaikan', 'Baris impor untuk diverifikasi'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderPerbaikan(v); return; }
   if (view === 'registrasi') { if (arg) { setPage('Detail Registrasi', 'Registrasi, klien, penjamin & layanan'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderRegistrasiDetail(v, arg); return; } setPage('Registrasi', 'Antrean penerimaan & penunjukan PK'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderRegistrasi(v); return; }
   if (view === 'registrasi-wizard') { setPage('Wizard Registrasi', 'Data Klien → Penjamin → Assign Layanan + Penunjukan PK'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderRegWizard(v, arg); return; }
-  if (view === 'tugas-saya') { setPage('Tugas Saya', 'Tugas Anda'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderTugasSaya(v); return; }
+  if (view === 'tugas-saya') { setPage('Tugas Saya', 'Tugas jangka pendek Anda'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderTugasSaya(v); return; }
+  if (view === 'klien-bimbingan') { setPage('Klien Bimbingan', 'Caseload Pembimbingan Anda'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderKlienBimbinganV404(v); return; }
   if (view === 'tugas-pk') { setPage('Tugas PK', 'Penugasan & pengalihan tugas'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderTugasPK(v); return; }
   if (view === 'profil') { await profil(arg); return; }
   if (view === 'asesmen-manual') { setPage('Asesmen Manual', 'Asesmen RRI, Kebutuhan Kriminogenik, dan ISPN isian manual tanpa klien terdaftar'); v.innerHTML = skeleton(3, false, skeletonJenisMenu(view, arg)); await renderAsesmenManual(v); return; }
@@ -7224,6 +7226,7 @@ async function submitWajibLapor(klienId, tanggalTurunan, kembali, jadwalId) {
     if (!r.ok) throw new Error(d.error || 'Wajib lapor gagal dicatat');
     closeModal(); suksesToastTenangV396('Wajib lapor tercatat: Hadir. Catatan Hasil Bimbingan siap dicetak di tab Jadwal & Bimbingan.');
     if (kembali === 'profil') { CUR_TAB = 'jadwal'; await profil(klienId); }
+    else if (kembali === 'klien-bimbingan') show('klien-bimbingan');
     else if (kembali === 'pembimbingan') loadPembimbinganList();
     else show('dashboard');
   } catch (e) { toast(e.message, 'err'); }
@@ -7234,6 +7237,7 @@ async function catatHasilWajlap(klienId, tanggalTurunan, st, kembali) {
     await api('/api/jadwal', { method: 'POST', body: JSON.stringify({ klien_id: klienId, jenis: 'Wajib Lapor', tanggal: tanggalTurunan, tanggal_turunan: tanggalTurunan, status: st }) });
     suksesToastTenangV396('Wajib lapor tercatat: ' + st + '.');
     if (kembali === 'profil') await profil(klienId);
+    else if (kembali === 'klien-bimbingan') show('klien-bimbingan');
     else if (kembali === 'pembimbingan') loadPembimbinganList();
     else show('dashboard');
   } catch (e) { toast(e.message, 'err'); }
@@ -14370,6 +14374,39 @@ async function regWizFinish() {
   } catch (e) { toast(e.message, 'err'); }
 }
 
+/* ---------- Klien Bimbingan (v4.04) ---------- */
+async function renderKlienBimbinganV404(v) {
+  if (!bisaTugasSaya()) {
+    v.innerHTML = `<div class="card anim-in-1"><div class="card-head"><h2>Klien Bimbingan</h2></div><p class="muted" style="margin:0">Menu Klien Bimbingan khusus PK, caseload pembimbingan sendiri.</p></div>`;
+    return;
+  }
+  let data;
+  try { data = await api('/api/klien-bimbingan'); }
+  catch (e) { v.innerHTML = `<div class="alert">Gagal memuat Klien Bimbingan: ${esc(e.message)}</div>`; return; }
+  const rows = data.klien || [];
+  const jatuh = rows.filter(k => k.wajib_lapor_jatuh_tempo).length;
+  const h7 = rows.filter(k => k.h7_pengakhiran).length;
+  v.innerHTML = `<div class="card anim-in-1">
+    <div class="card-head"><div><h2>Klien Bimbingan</h2>
+    <p class="muted" style="margin:0">Caseload Pembimbingan Anda yang Aktif Bimbingan. Tugas jangka pendek tetap di Tugas Saya.</p></div></div>
+    <div class="toolbar"><span class="chip">${rows.length} klien aktif</span>
+    <span class="chip">${jatuh} wajib lapor jatuh tempo</span>
+    <span class="chip">${h7} H-7 pengakhiran</span></div>
+    ${rows.length ? `<div class="table-wrap"><table>
+      <thead><tr><th>Klien</th><th>Program</th><th>Wajib Lapor Berikut</th><th>Akhir Bimbingan</th><th>Catatan Terakhir</th><th>Aksi</th></tr></thead>
+      <tbody>${rows.map(k => `<tr>
+        <td><button class="linklike" onclick="show('profil',${k.id})"><b>${esc(k.nama)}</b></button>${k.no_registrasi ? `<br><span class="muted small">${esc(k.no_registrasi)}</span>` : ''}</td>
+        <td>${esc(k.jenis || k.program || '-')}</td>
+        <td>${k.wajib_lapor_berikut ? fmtTgl(k.wajib_lapor_berikut) : '—'}${k.wajib_lapor_jatuh_tempo ? ' <span class="badge warn">Jatuh tempo</span>' : ''}</td>
+        <td>${k.tgl_akhir ? fmtTgl(k.tgl_akhir) : '—'}${k.h7_pengakhiran ? ' <span class="badge danger">H-7 pengakhiran</span>' : ''}</td>
+        <td>${k.catatan_terakhir ? fmtTgl(k.catatan_terakhir) : 'Belum ada'}${k.jumlah_catatan ? `<br><span class="muted small">${k.jumlah_catatan} catatan</span>` : ''}</td>
+        <td><div class="btn-row">
+          ${k.wajib_lapor_berikut ? `<button class="primary sm" onclick="openWajibLaporModal(${k.id}, '${k.wajib_lapor_berikut}', 'klien-bimbingan')">Catat Wajib Lapor</button>` : ''}
+          <button class="ghost sm" onclick="show('profil',${k.id})">Profil & Riwayat</button>
+        </div></td></tr>`).join('')}</tbody></table></div>`
+    : emptyState('👥', 'Belum ada klien bimbingan', 'Klien Aktif Bimbingan caseload Anda tampil di sini.')}
+  </div>`;
+}
 /* ---------- Tugas Saya (PK) ---------- */
 const TGS = { status: '' };
 let TGS_ROWS = [];
@@ -14381,13 +14418,13 @@ async function renderTugasSaya(v) {
     return;
   }
   let rows = [];
-  try { rows = pagedRows(await api('/api/tugas')).rows; }
+  try { rows = pagedRows(await api('/api/tugas?lingkup=tugas-saya')).rows; } // v4.04 jangka pendek
   catch (e) { v.innerHTML = `<div class="alert">Gagal memuat tugas: ${esc(e.message)}</div><p class="muted small">Coba muat ulang; bila tetap gagal, hubungi Admin TU.</p>`; return; }
   TGS_ROWS = rows;
   const notifHTML = await persuratanNotifikasiHTML(); // v2.37
   v.innerHTML = notifHTML + `
   <div class="card anim-in-1">
-    <div class="card-head"><div><h2>Tugas Saya</h2><p class="muted" style="margin:0">Tugas dari Penunjukan PK oleh Bagian Registrasi dan Admin TU. Tenggat hanya untuk Litmas; layanan lain mengikuti jadwal layanannya.</p></div></div>
+    <div class="card-head"><div><h2>Tugas Saya</h2><p class="muted" style="margin:0">Tugas jangka pendek: Litmas, Pendampingan, Pengawasan, Latihan Kerja, Kerja Sosial/After Care. Pembimbingan lama di menu Klien Bimbingan; wajib lapor jatuh tempo tetap muncul di sini.</p></div></div>
     <div class="toolbar toolbar-tugas-saya">
       <select onchange="TGS.status=this.value; renderTugasSayaTable()"><option value="">Semua status</option>${[['BARU', 'Tugas Baru'], ['DIPROSES', 'Tugas Diproses'], ['SELESAI', 'Tugas Selesai']].map(([val, lab]) => `<option value="${val}" ${TGS.status === val ? 'selected' : ''}>${lab}</option>`).join('')}</select>
       <span class="chip">${rows.filter(t => t.status === 'BARU').length} baru • ${rows.filter(t => t.status === 'DIPROSES').length} diproses</span>
@@ -14422,6 +14459,21 @@ function checkpointDetailHTMLV402(x) {
       <span class="checkpoint-label-v402">${esc(c.label)}</span>
       <span class="checkpoint-tgl-v402">${c.tanggal_label
         ? esc(c.tanggal_label) : '—'}</span></div>`).join('')}</div>`;
+}
+// v4.05 — timeline checkpoint vertikal Detail Tugas
+// (standar docs/standar-ui-monalisa.md §7): titik + garis,
+// selesai centang hijau + tanggal, tahap berikutnya titik
+// emas, belum tercapai redup tanggal '—' jujur.
+function checkpointTimelineHTMLV405(x) {
+  const daftar = (x && x.checkpoint_tahap) || [];
+  if (!daftar.length) return '';
+  const idxBerikut = daftar.findIndex(c => !c.sudah);
+  return `<ol class="timeline-v405">${daftar.map((c, i) =>
+    `<li class="timeline-baris-v405${c.sudah ? ' sudah' : i === idxBerikut ? ' berikut' : ''}">
+      <span class="timeline-titik-v405">${c.sudah ? '✓' : ''}</span>
+      <span class="timeline-label-v405">${esc(c.label)}</span>
+      <span class="timeline-tgl-v405">${c.tanggal_label
+        ? esc(c.tanggal_label) : '—'}</span></li>`).join('')}</ol>`;
 }
 // v1.66 — checklist langkah alur tugas Litmas (turunan server).
 function checklistTugasHTML(t) {
@@ -14494,7 +14546,7 @@ function renderTugasSayaTable() {
       <td class="col-klien"><button class="linklike" onclick="show('profil',${t.klien_id})"><b>${esc(t.klien_nama || '-')}</b></button>${noRegTampil(t) ? `<br><span class="muted small">${esc(noRegTampil(t))}</span>` : ''}<span class="tugas-hp-only muted small">${esc(t.jenis_tugas || '')}${(t.litmas_no_tampil || t.litmas_no_permintaan) ? ' • Litmas ' + esc(t.litmas_no_tampil || t.litmas_no_permintaan) : ''}</span></td>
       <td class="col-litmas"><b>${esc(t.jenis_tugas || '-')}</b>${t.sifat_tugas === 'AD_HOC' ? ' <span class="badge slate">Ad-hoc (riwayat)</span>' : ''}${(t.litmas_no_tampil || t.litmas_no_permintaan) ? `<br><span class="muted small">Litmas ${esc(t.litmas_no_tampil || t.litmas_no_permintaan)}</span>` : ''}${deskripsiTugasBersih(t) ? `<br><span class="muted small">${esc(deskripsiTugasBersih(t))}</span>` : ''}${t.catatan_pk ? `<br><span class="small">Catatan saya: ${esc(t.catatan_pk)}</span>` : ''}</td>
       <td class="col-tenggat">${tenggatTugasHTML(t)}</td>
-      <td class="col-status">${tugasBadgeHTML(t)}${!t.progres_litmas_label && tahapTugasRingkas(t) ? `<br><span class="muted small">${esc(tahapTugasRingkas(t))}</span>` : ''}${t.pelaksanaan && t.pelaksanaan.aksi_berikutnya ? `<br><span class="small"><b>Berikutnya:</b> ${esc(t.pelaksanaan.aksi_berikutnya.label)}</span>` : ''}${(!t.progres_litmas_label || t.progres_litmas_label === 'Alur Selesai') && t.status === 'SELESAI' && t.tgl_selesai ? `<br><span class="muted small">Selesai ${fmtTgl(t.tgl_selesai)}</span>` : ''}${checkpointTerakhirTeksV402(t) ? `<br><span class="muted small">${checkpointTerakhirTeksV402(t)}</span>` : ''}<span class="tugas-hp-only muted small">${tenggatTugasHTML(t)}</span></td>
+      <td class="col-status">${tugasBadgeHTML(t)}${!t.progres_litmas_label && tahapTugasRingkas(t) ? `<br><span class="muted small">${esc(tahapTugasRingkas(t))}</span>` : ''}${t.pelaksanaan && t.pelaksanaan.aksi_berikutnya ? `<br><span class="small"><b>Berikutnya:</b> ${esc(t.pelaksanaan.aksi_berikutnya.label)}</span>` : ''}${(!t.progres_litmas_label || t.progres_litmas_label === 'Alur Selesai') && t.status === 'SELESAI' && t.tgl_selesai ? `<br><span class="muted small">Selesai ${fmtTgl(t.tgl_selesai)}</span>` : ''}${t.wajib_lapor_jatuh_tempo ? `<br><span class="badge warn">${esc(t.wajib_lapor_jatuh_tempo.label)}</span>` : ''}${checkpointTerakhirTeksV402(t) ? `<br><span class="muted small">${checkpointTerakhirTeksV402(t)}</span>` : ''}<span class="tugas-hp-only muted small">${tenggatTugasHTML(t)}</span></td>
       <td class="col-aksi">${aksiTugasHTML(t)}</td>
     </tr>`).join('')}</tbody></table></div>`;
 }
@@ -14508,34 +14560,43 @@ function openDetailTugasModal(id) {
   if (!t) { toast('Tugas tidak ditemukan.', 'err'); return; }
   const desk = deskripsiTugasBersih(t);
   const pel = t.pelaksanaan;
-  // v4.02 — Detail rapi ber-bagian: Ringkasan /
-  // Checkpoint tahap / Bukti / Aksi. Label pendek,
-  // tidak penuh teks, HP satu kolom, tombol aksi
-  // sekali saja di bagian Aksi (tidak dobel).
-  openModal('Detail Tugas — ' + (t.jenis_tugas || ''),
-    `<div class="form detail-tugas-v402">
-      <div class="section-label">Ringkasan</div>
-      <dl class="kv detail-ringkas-v402">
-        <dt>Klien</dt><dd><b>${esc(t.klien_nama || '-')}</b>${noRegTampil(t) ? ' • ' + esc(noRegTampil(t)) : ''}</dd>
-        ${(t.litmas_no_tampil || t.litmas_no_permintaan) ? `<dt>Litmas</dt><dd>${esc(t.litmas_no_tampil || t.litmas_no_permintaan)}</dd>` : ''}
-        <dt>${t.deadline ? 'Tenggat' : 'Jadwal'}</dt><dd>${tenggatTugasHTML(t)}</dd>
-        <dt>Status</dt><dd>${tugasBadgeHTML(t)}${!t.progres_litmas_label && tahapTugasRingkas(t) ? ' ' + esc(tahapTugasRingkas(t)) : ''}</dd>
-        ${pel && pel.aksi_berikutnya ? `<dt>Berikutnya</dt><dd><b>${esc(pel.aksi_berikutnya.label)}</b></dd>` : ''}
+  // v4.05 — Detail Tugas pola baku standar UI
+  // (docs/standar-ui-monalisa.md §8): kepala ringkas
+  // status + tenggat, ringkasan label pendek, timeline
+  // checkpoint vertikal, bukti, aksi tetap di kaki
+  // sticky modal (satu utama, tidak dobel di badan).
+  openModal('Detail Tugas',
+    `<div class="form detail-tugas-v405">
+      <div class="detail-kepala-v405">
+        <div class="detail-kepala-utama-v405">
+          <b class="detail-nama-v405">${esc(t.klien_nama || '-')}</b>
+          ${tugasBadgeHTML(t)}
+        </div>
+        <div class="detail-kepala-meta-v405">
+          <span>${esc(t.jenis_tugas || 'Tugas')}</span>
+          ${noRegTampil(t) ? `<span>${esc(noRegTampil(t))}</span>` : ''}
+          ${(t.litmas_no_tampil || t.litmas_no_permintaan) ? `<span>Litmas ${esc(t.litmas_no_tampil || t.litmas_no_permintaan)}</span>` : ''}
+        </div>
+        <div class="detail-kepala-chip-v405">
+          <span class="detail-chip-v405">${t.deadline ? 'Tenggat' : 'Jadwal'}: <b>${tenggatTugasHTML(t)}</b></span>
+          ${!t.progres_litmas_label && tahapTugasRingkas(t) ? `<span class="detail-chip-v405">${esc(tahapTugasRingkas(t))}</span>` : ''}
+          ${pel && pel.aksi_berikutnya ? `<span class="detail-chip-v405 berikut">Berikutnya: <b>${esc(pel.aksi_berikutnya.label)}</b></span>` : ''}
+        </div>
+      </div>
+      ${desk || t.catatan_pk || t.pengingat_terakhir ? `<div class="section-label">Ringkasan</div>
+      <dl class="kv detail-ringkas-v405">
         ${desk ? `<dt>Deskripsi</dt><dd>${esc(desk)}</dd>` : ''}
         <dt>Catatan saya</dt><dd>${t.catatan_pk ? esc(t.catatan_pk) : '<span class="muted">Belum ada.</span>'}</dd>
         ${t.pengingat_terakhir ? `<dt>Pengingat</dt><dd>${pengingatBadge(t.pengingat_terakhir)}${t.fonnte_aktif === 0 ? ' ' + fonnteNonaktifBadge(0) : ''}</dd>` : ''}
-      </dl>
+      </dl>` : ''}
       <div class="section-label">Checkpoint tahap</div>
-      ${checkpointDetailHTMLV402(t) || '<p class="muted small">Belum ada checkpoint tercatat.</p>'}
+      ${checkpointTimelineHTMLV405(t) || '<p class="muted small">Belum ada checkpoint tercatat.</p>'}
       <div class="section-label">Bukti</div>
-      ${checklistTugasHTML(t) || '<p class="muted small">Bukti pelaksanaan tampil di sini sesudah diunggah.</p>'}
-      <div class="section-label">Aksi</div>
-      <div class="btn-row detail-aksi-v402">
-        ${t.litmas_id ? `<button class="primary sm" onclick="openLangkahTugasModal(${t.id})">📎 Unggah Bukti</button>` : ''}
-        <button class="ghost sm" onclick="openCatatanPkModal(${t.id})">${t.catatan_pk ? 'Ubah Catatan' : '+ Catatan Khusus'}</button>
-        <button class="ghost sm" onclick="closeModal(); show('profil',${t.klien_id})">Profil Klien →</button>
-      </div>
-    </div>`);
+      ${checklistTugasHTML(t) || '<p class="muted small">Bukti tampil di sini sesudah diunggah.</p>'}
+    </div>`,
+    `<button class="ghost" onclick="closeModal(); show('profil',${t.klien_id})">Profil Klien</button>
+     <button class="ghost" onclick="openCatatanPkModal(${t.id})">${t.catatan_pk ? 'Ubah Catatan' : '+ Catatan'}</button>
+     ${t.litmas_id ? `<button class="primary" onclick="openLangkahTugasModal(${t.id})">Unggah Bukti</button>` : `<button class="primary" onclick="closeModal()">Tutup</button>`}`);
 }
 // v3.97 — catatan khusus tugas ditulis PK pemilik sendiri
 // di Tugas Saya (bukan register, bukan menimpa deskripsi

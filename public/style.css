@@ -4886,3 +4886,41 @@ html[data-tema="gelap"] .sukses-lembar-kepala-v396 h3{color:var(--ink)}
 .checkpoint-rincian-v402{margin:2px 0 4px}
 .checkpoint-rincian-v402 summary{cursor:pointer;color:var(--muted)}
 @media (max-width:640px){.checkpoint-v402{grid-template-columns:1fr}.detail-ringkas-v402{grid-template-columns:1fr}.detail-ringkas-v402 dt{margin-top:6px}}
+
+/* v4.05 — Detail Tugas pola baku standar UI
+   (docs/standar-ui-monalisa.md §7-8): kepala ringkas,
+   timeline checkpoint vertikal, aksi kaki sticky.
+   Token saja, terang/gelap ikut variabel. */
+.detail-tugas-v405 .section-label{margin:16px 0 8px}
+.detail-kepala-v405{border:1px solid var(--hairline);border-radius:14px;padding:14px 16px;background:var(--canvas-soft)}
+.detail-kepala-utama-v405{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.detail-nama-v405{font-size:19px;line-height:1.25;min-width:0;overflow-wrap:anywhere}
+.detail-kepala-meta-v405{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px;color:var(--muted);font-size:13px}
+.detail-kepala-chip-v405{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.detail-chip-v405{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--hairline);border-radius:9999px;padding:5px 12px;font-size:13px;background:var(--card)}
+.detail-chip-v405.berikut{border-color:var(--gold);background:var(--gold-soft);color:var(--navy)}
+html[data-tema="gelap"] .detail-chip-v405.berikut{color:var(--gold-2)}
+.detail-ringkas-v405{display:grid;grid-template-columns:104px 1fr;gap:6px 12px;margin:0}
+.detail-ringkas-v405 dt{color:var(--muted);font-size:13px;font-weight:600}
+.detail-ringkas-v405 dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.timeline-v405{list-style:none;margin:0;padding:0}
+.timeline-baris-v405{position:relative;display:flex;align-items:baseline;gap:12px;padding:7px 0 7px 34px;font-size:14px}
+.timeline-baris-v405::before{content:"";position:absolute;left:10px;top:26px;bottom:-8px;width:2px;background:var(--hairline)}
+.timeline-baris-v405:last-child::before{display:none}
+.timeline-baris-v405.sudah::before{background:var(--emerald)}
+.timeline-titik-v405{position:absolute;left:0;top:5px;width:22px;height:22px;border-radius:50%;border:2px solid var(--hairline);background:var(--card);color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;z-index:1}
+.timeline-baris-v405.sudah .timeline-titik-v405{background:var(--emerald);border-color:var(--emerald)}
+.timeline-baris-v405.berikut .timeline-titik-v405{border-color:var(--gold);box-shadow:0 0 0 3px rgba(201,162,39,.22)}
+.timeline-baris-v405.berikut .timeline-label-v405{font-weight:700}
+.timeline-label-v405{flex:1;min-width:0}
+.timeline-baris-v405:not(.sudah):not(.berikut){color:var(--muted)}
+.timeline-tgl-v405{font-weight:600;white-space:nowrap;font-size:13px}
+.timeline-baris-v405:not(.sudah) .timeline-tgl-v405{color:var(--muted);font-weight:400}
+@media (max-width:640px){
+  .detail-kepala-v405{padding:12px}
+  .detail-nama-v405{font-size:17px}
+  .detail-ringkas-v405{grid-template-columns:1fr;gap:2px}
+  .detail-ringkas-v405 dt{margin-top:8px}
+  .detail-ringkas-v405 dt:first-child{margin-top:0}
+  .timeline-baris-v405{gap:8px}
+}

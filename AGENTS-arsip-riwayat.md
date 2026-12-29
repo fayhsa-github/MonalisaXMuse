@@ -13364,3 +13364,7 @@ pengakhiran, lain sesuai layanan. Test v4.03
 23/23, dokumen
 docs/paket/v4.03-perencanaan-otomatis-registrasi.md.
 Lokal belum push.
+
+v4.04 Tugas Saya jangka pendek + menu Klien Bimbingan caseload Pembimbingan, wajib lapor jatuh tempo tetap Tugas Saya. Test v4.04 15/15, dokumen docs/paket/v4.04-tugas-saya-jangka-pendek-klien-bimbingan.md. Lokal belum push.
+
+v4.05 standar UI Monalisa (skill monalisa_ui_standard + docs/standar-ui-monalisa.md, referensi GOV.UK/Carbon/Stripe diadaptasi) + Detail Tugas kepala ringkas, timeline checkpoint vertikal, aksi kaki sticky. Test v4.05 32/32, dokumen docs/paket/v4.05-standar-ui-detail-tugas.md. Lokal belum push.

@@ -3178,6 +3178,37 @@ function jadwalLayananTugasV397(t) {
   return { jenis: program || 'LAYANAN', label: 'Jadwal layanan',
     tanggal: akhir || null, ringkas };
 }
+// v4.04 (Fayhsa 29 Des 2026 09:07 WIB) — Tugas Saya hanya
+// jangka pendek; Pembimbingan caseload lama di Klien
+// Bimbingan. Data tugas tidak dipindah/dihapus.
+function kelompokTugasV404(t) {
+  if (!t) return 'JANGKA_PENDEK';
+  if (t.litmas_id) return 'JANGKA_PENDEK';
+  const ked = t.kedudukan_id
+    ? db.prepare('SELECT program, jenis FROM kedudukan_hukum WHERE id=?').get(t.kedudukan_id) : null;
+  const program = String((ked && ked.program) || '').toUpperCase();
+  const jenis = String((ked && ked.jenis) || t.jenis_tugas || '');
+  if (program === 'LATIHAN_KERJA' || /Latihan Kerja/i.test(jenis)) return 'JANGKA_PENDEK';
+  if (['PB','CB','CMB','ASIMILASI','ASS'].includes(program)
+      || /^Pembimbingan\b/i.test(jenis)
+      || /^Mulai Pembimbingan\b/i.test(String(t.jenis_tugas || '')))
+    return 'PEMBIMBINGAN';
+  return 'JANGKA_PENDEK';
+}
+function wajibLaporJatuhTempoV404(klienId) {
+  try {
+    const tgl = wajibLaporBerikutnya(klienId).tanggal;
+    if (!tgl) return null;
+    const batas = tambahHariKalender(hariIniLocal(), 7);
+    if (String(tgl).slice(0,10) > batas) return null;
+    return { tanggal: String(tgl).slice(0,10),
+      label: 'Wajib lapor ' + fmtTglID(tgl) };
+  } catch (e) { return null; }
+}
+function tampilDiTugasSayaV404(t) {
+  if (kelompokTugasV404(t) !== 'PEMBIMBINGAN') return true;
+  return !!wajibLaporJatuhTempoV404(t.klien_id);
+}
 function deadlineTugasResmiV397(t, jadwal) {
   const j = jadwal || jadwalLayananTugasV397(t);
   return j && j.jenis === 'LITMAS' ? (j.tanggal || null) : null;
@@ -10121,14 +10152,43 @@ function tugasMobilePkV363(user) {
       klien: { id: t.klien_id, nama: t.klien_nama,
         kategori: t.klien_kategori || null,
         no_registrasi: t.klien_no_registrasi || t.klien_no_register_lama || null },
+      kelompok_tugas: kelompokTugasV404(t),
+      wajib_lapor_jatuh_tempo: kelompokTugasV404(t) === 'PEMBIMBINGAN'
+        ? wajibLaporJatuhTempoV404(t.klien_id) : null,
       litmas: lit ? { id: lit.id, jenis: lit.jenis_litmas || null,
         no_tampil: nomorLitmasTampil(lit),
         status: statusLitmasTurunanV177(lit) } : null };
   });
 }
 app.get('/api/mobile/v1/tugas', requireMobilePkV363, (req, res) => {
-  const tugas = tugasMobilePkV363(req.user);
+  // v4.04 Tugas Saya mobile jangka pendek + wajib lapor jatuh tempo.
+  const tugas = tugasMobilePkV363(req.user)
+    .filter(t => t.kelompok_tugas !== 'PEMBIMBINGAN'
+      || t.wajib_lapor_jatuh_tempo);
   res.json({ ok: true, total: tugas.length, tugas });
+});
+app.get('/api/mobile/v1/klien-bimbingan', requireMobilePkV363, (req, res) => {
+  const rows = db.prepare(`SELECT k.id, k.nama, k.no_registrasi,
+      k.no_register_lama, k.kategori, k.jenis_program, k.tgl_akhir
+    FROM klien k WHERE k.arsip_pada IS NULL
+      AND ${caseloadKlienMobileV364SQL()} AND ${klienAktifSQL('k')}
+    ORDER BY k.nama COLLATE NOCASE ASC, k.id ASC`)
+    .all(req.user.id, req.user.id, req.user.id, req.user.id, req.user.id);
+  const hariIni = hariIniLocal();
+  const batasH7 = tambahHariKalender(hariIni, 7);
+  const klien = rows.map(k => {
+    const akhir = k.tgl_akhir || null;
+    return { id: k.id, nama: k.nama,
+      no_registrasi: noRegTampilServer(k) || k.no_registrasi || null,
+      kategori: k.kategori || null, program: k.jenis_program || null,
+      tgl_akhir: akhir,
+      h7_pengakhiran: !!(akhir && String(akhir).slice(0,10) >= hariIni
+        && String(akhir).slice(0,10) <= batasH7),
+      wajib_lapor_berikut: (() => { try {
+        return wajibLaporBerikutnya(k.id).tanggal; } catch (e) { return null; } })(),
+      wajib_lapor_jatuh_tempo: wajibLaporJatuhTempoV404(k.id) };
+  });
+  res.json({ ok: true, total: klien.length, klien });
 });
 function ringkasanMobileV363(user) {
   const tugas = tugasMobilePkV363(user);
@@ -10606,6 +10666,10 @@ app.get('/api/mobile/v1/klien', requireMobilePkV363, (req, res) => {
       status_label: keaktifanLabelV152('aktif'),
       program: (ked && ked.program) || k.jenis_program || null,
       wajib_lapor_berikut: wajibLaporBerikutnya(k.id).tanggal,
+      wajib_lapor_jatuh_tempo: wajibLaporJatuhTempoV404(k.id),
+      h7_pengakhiran: !!(((ked && ked.tgl_akhir) || k.tgl_akhir)
+        && String((ked && ked.tgl_akhir) || k.tgl_akhir).slice(0,10) >= hariIniLocal()
+        && String((ked && ked.tgl_akhir) || k.tgl_akhir).slice(0,10) <= tambahHariKalender(hariIniLocal(), 7)),
       tgl_akhir: (ked && ked.tgl_akhir) || k.tgl_akhir || null };
   });
   catatAuditV187({ user: req.user, aksi: 'Daftar Klien Mobile',
@@ -32963,11 +33027,62 @@ app.get('/api/tugas', requireAuth, (req, res) => {
           kedudukan_id: t.kedudukan_id,
           litmas_id: litRow166 ? litRow166.id : t.litmas_id,
           alur_id: t.alur_id }),
+      kelompok_tugas: kelompokTugasV404(t),
+      wajib_lapor_jatuh_tempo: kelompokTugasV404(t) === 'PEMBIMBINGAN'
+        ? wajibLaporJatuhTempoV404(t.klien_id) : null,
       hasil_penggalian: (litRow166 && (req.user.peran === 'ADMIN_TU'
         || (req.user.peran === 'PK' && Number(t.pk_id) === Number(req.user.id))))
         ? hasilPenggalianViewV192(litRow166) : null };
   });
+  if (req.query.lingkup === 'tugas-saya') {
+    rows = rows.filter(t => t.kelompok_tugas !== 'PEMBIMBINGAN'
+      || t.wajib_lapor_jatuh_tempo);
+    return res.json(pagedResult(req, rows, rows.length));
+  }
   res.json(pagedResult(req, rows, total));
+});
+// v4.04 — Klien Bimbingan: caseload Pembimbingan PK sendiri
+// (Aktif Bimbingan), satu sumber data existing.
+app.get('/api/klien-bimbingan', requireAuth, (req, res) => {
+  if (req.user.peran !== 'PK')
+    return res.status(403).json({ error: 'Menu Klien Bimbingan khusus PK — caseload pembimbingan Anda sendiri.' });
+  const rows = db.prepare(`SELECT k.id, k.nama, k.no_registrasi,
+      k.no_register_lama, k.kategori, k.jenis_program, k.tgl_akhir
+    FROM klien k
+    WHERE k.arsip_pada IS NULL
+      AND ${caseloadKlienMobileV364SQL()}
+      AND ${klienAktifSQL('k')}
+    ORDER BY k.nama COLLATE NOCASE ASC, k.id ASC`)
+    .all(req.user.id, req.user.id, req.user.id, req.user.id, req.user.id);
+  const hariIni = hariIniLocal();
+  const batasH7 = tambahHariKalender(hariIni, 7);
+  const klien = rows.map(k => {
+    const ked = db.prepare(`SELECT program, jenis, tgl_mulai, tgl_akhir,
+        tgl_ekspirasi FROM kedudukan_hukum
+      WHERE klien_id IN (?, ?||'.0') AND arsip_pada IS NULL
+        AND status='Aktif' ORDER BY id DESC LIMIT 1`)
+      .get(sid(k.id), sid(k.id)) || null;
+    const akhir = (ked && (ked.tgl_akhir || ked.tgl_ekspirasi)) || k.tgl_akhir || null;
+    const catatan = db.prepare(`SELECT COUNT(*) c, MAX(tanggal) terakhir
+      FROM catatan_bimbingan WHERE klien_id IN (?, ?||'.0')`)
+      .get(sid(k.id), sid(k.id));
+    const wajlap = (() => { try {
+      return wajibLaporBerikutnya(k.id).tanggal; } catch (e) { return null; } })();
+    return { id: k.id, nama: k.nama,
+      no_registrasi: noRegTampilServer(k) || k.no_registrasi || null,
+      kategori: k.kategori || null,
+      program: (ked && ked.program) || k.jenis_program || null,
+      jenis: (ked && ked.jenis) || null,
+      tgl_mulai: (ked && ked.tgl_mulai) || null,
+      tgl_akhir: akhir,
+      h7_pengakhiran: !!(akhir && String(akhir).slice(0,10) >= hariIni
+        && String(akhir).slice(0,10) <= batasH7),
+      wajib_lapor_berikut: wajlap,
+      wajib_lapor_jatuh_tempo: wajibLaporJatuhTempoV404(k.id),
+      catatan_terakhir: catatan.terakhir || null,
+      jumlah_catatan: catatan.c || 0 };
+  });
+  res.json({ ok: true, total: klien.length, klien });
 });
 // v1.54 — buat tugas/Penunjukan PK fungsi internal (endpoint +
 // wizard atomik + selesaikan-wizard). Gerbang Penunjukan PK hanya

@@ -3700,3 +3700,18 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   pengakhiran, layanan lain sesuai layanannya;
   Detail/Monitoring/Profil/mobile satu sumber.
   Test tools/test-v403.mjs.
+- **Tugas Saya jangka pendek / Klien Bimbingan** (v4.04): Tugas Saya hanya Litmas, Pendampingan, Pengawasan per periode, Latihan Kerja, Kerja Sosial/After Care; Pembimbingan caseload lama di menu **Klien Bimbingan** khusus PK caseload sendiri Aktif Bimbingan (wajib lapor berikut, H-7, Catatan Hasil Bimbingan, riwayat). Wajib lapor jatuh tempo ≤7 hari tetap muncul Tugas Saya/Beranda, selesai dicatat hilang. Data tidak dipindah. Test tools/test-v404.mjs.
+- Standar UI + Detail Tugas pola baku (v4.05,
+  Fayhsa 29 Des 2026 09:08 WIB): halaman/form/modal
+  mengikuti docs/standar-ui-monalisa.md + skill
+  monalisa_ui_standard (referensi adaptasi GOV.UK/
+  IBM Carbon/Stripe, tanpa salin merek): satu tombol
+  utama, tanya sekali, info sekali, label pendek
+  sentence case, hint maks satu baris, error dekat
+  field, HP satu kolom, token navy-emas Plus Jakarta
+  Sans spasi 4px, larangan dobel info/isi/tombol
+  mirip, nama berkas mentah, modal bertumpuk.
+  Detail Tugas: kepala ringkas nama+badge+chip
+  tenggat/berikutnya, timeline checkpoint vertikal
+  bertanggal (berikutnya emas), Bukti, aksi kaki
+  sticky satu utama. Test tools/test-v405.mjs.
