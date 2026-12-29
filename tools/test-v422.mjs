@@ -20,7 +20,7 @@ for (const f of ['public/app.js', 'server.js']) {
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.42', app.includes("APP_VERSION = 'v4.42'"));
+cek('APP_VERSION v4.43', app.includes("APP_VERSION = 'v4.43'"));
 cek('resolver episode satu sumber', server.includes('episodeAlurV422')
   && server.includes('surat_perintah_keperluan') && server.includes('tahap_bukti'));
 cek('detail surat dua keperluan + tahap bukti', app.includes('surat_perintah_keperluan')
