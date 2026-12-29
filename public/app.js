@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.52';
+const APP_VERSION = 'v4.53';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -2798,7 +2798,7 @@ function tampilBandingBackgroundV293(blobAsli, hasilDataUrl, pesan) {
       : '')
     + '</div><div id="bgBandingMsg"></div>';
   foot.innerHTML =
-    '<button class="ghost" onclick="tampilEditorCropFoto()">Kembali</button>'
+    '<button class="ghost" onclick="tampilEditorCropFoto()">← Kembali</button>'
     + '<button class="ghost" onclick="pilihFotoBackgroundV293(\'asli\')">Pakai foto asli</button>'
     + (hasilDataUrl
       ? '<button class="primary" onclick="pilihFotoBackgroundV293(\'hasil\')">Pakai hasil ini</button>'
@@ -3703,8 +3703,8 @@ function daftarPasalFieldHTML(prefix, nilai, sumber) {
   const gabungan = normalisasiDaftarPasalUI(daftar)
     .map(x => x.teks).join(' jo. ');
   return `<div class="full"><label>Pasal &amp; tindak pidana</label>${baris}
-    <div style="margin-top:8px"><button type="button" class="ghost sm" onclick="tambahPasalAssignUI('${prefix}','${sumber}')" ${daftar.length >= MAKS_PASAL_ASSIGN_V394 ? 'disabled' : ''}>+ Tambah pasal</button></div>
-    <p class="hint">Satu layanan bisa lebih dari satu pasal (jo.), termasuk beda UU/tindak pidana — mis. Narkotika jo. Pencucian Uang (TPPU). <b>Pasal pertama adalah pasal utama</b>: kategori turunan mengikuti pasal utama, pasal lain tetap tampil dengan UU dan kategorinya sendiri. Urutan di sini adalah urutan tampil jo.${gabungan ? ' Tampil: <b>' + esc(gabungan) + '</b>.' : ''}${catatan ? ' ' + esc(catatan) : ''}</p></div>`;
+    <div style="margin-top:8px"><button type="button" class="ghost sm" onclick="tambahPasalAssignUI('${prefix}','${sumber}')" ${daftar.length >= MAKS_PASAL_ASSIGN_V394 ? 'disabled' : ''}>+ Tambah Pasal</button></div>
+    <p class="hint">Satu layanan bisa lebih dari satu pasal (jo., termasuk beda UU/tindak pidana, mis. Narkotika jo. TPPU); <b>Pasal pertama adalah pasal utama</b> — kategori turunan mengikutinya, pasal lain tampil dengan UU/kategorinya sendiri, dan urutan di sini adalah urutan tampil jo.${gabungan ? '; tampil: <b>' + esc(gabungan) + '</b>' : ''}.${catatan ? ' ' + esc(catatan) : ''}</p></div>`;
 }
 function bacaDaftarPasalDOM(prefix) {
   const inputs = [...document.querySelectorAll(
@@ -5022,7 +5022,7 @@ async function renderDashboard(v) {
   <div class="grid-2">
     <div class="card anim-in-3"><h3>${bigData ? 'Klien Berjalan per Program' : 'Keaktifan Klien Berjalan'}</h3>
       ${bigData
-        ? (programParts.length ? donutSVG(programParts, programParts.reduce((a, p) => a + p.value, 0), 'klien berjalan') + '<p class="hint" style="margin-top:10px">Tanpa arsip Berakhir. Rekap historis lengkap di Laporan.</p>' : emptyState('📊', 'Belum ada klien berjalan', 'Belum ada klien berjalan yang bisa Anda akses.'))
+        ? (programParts.length ? donutSVG(programParts, programParts.reduce((a, p) => a + p.value, 0), 'klien berjalan') + '<p class="hint" style="margin-top:10px">Tanpa arsip Berakhir; rekap historis lengkap di Laporan.</p>' : emptyState('📊', 'Belum ada klien berjalan', 'Belum ada klien berjalan yang bisa Anda akses.'))
         : (keaktifanParts.length ? donutSVG(keaktifanParts, keaktifanParts.reduce((a, p) => a + p.value, 0), 'klien berjalan') + `<p class="hint" style="margin-top:10px">Arsip Berakhir terpisah: <b>${klienArsipDash}</b> klien — lihat lewat filter Arsip di menu Klien.</p>` : emptyState('📊', 'Belum ada klien berjalan', 'Belum ada klien berjalan yang bisa Anda akses.'))}</div>
     <div class="card anim-in-3"><h3>Klien Berjalan per Program</h3>${programParts.length ? barsHTML(programParts, Math.max(...programParts.map(p => p.value))) : emptyState('📈', 'Belum ada data program', 'Program klien akan muncul setelah ada registrasi.')}
     <p class="hint" style="margin-top:12px">PB/CB/CMB &amp; Asimilasi — UU 22/2022 • Pidana Pengawasan maks 36 bln &amp; Kerja Sosial 8–240 jam — KUHP UU 1/2023.</p></div>
@@ -5868,8 +5868,8 @@ async function renderPeta(v) {
       ? `<div id="petaMap" class="peta-map" role="application" aria-label="Peta sebaran klien ${esc(INST.kota)}">${skeletonSection('peta')}</div>`
       : `<div class="empty-state"><p><b>Peta wilayah belum tersedia untuk ${esc(INST.nama)}.</b></p><p class="muted">Berkas batas wilayah belum tersedia, jadi peta tidak ditampilkan. Angka sebaran per kecamatan dan kelurahan tetap bisa dilihat pada tabel di bawah.</p></div>`}
     <div class="peta-legenda" aria-label="Legenda warna peta"><span>Pin point &amp; warna wilayah — makin besar/gelap = makin banyak klien Aktif Bimbingan:</span>${PETA_WARNA.map(w => `<i style="background:${w}"></i>`).join('')}<span>sedikit → banyak</span></div>
-    <p class="hint hidden" id="petaTileWarn">⚠ Gambar peta gagal dimuat — mungkin perangkat sedang offline. Poligon &amp; tabel di bawah tetap menampilkan angka.</p>
-    <p class="hint hidden" id="petaGeoWarn">⚠ Batas wilayah gagal dimuat — menampilkan marker titik sebagai cadangan. Tabel di bawah tetap menampilkan angka.</p>
+    <p class="hint hidden" id="petaTileWarn">⚠ Gambar peta gagal dimuat (mungkin offline); poligon &amp; tabel di bawah tetap menampilkan angka.</p>
+    <p class="hint hidden" id="petaGeoWarn">⚠ Batas wilayah gagal dimuat sehingga marker titik dipakai sebagai cadangan; tabel di bawah tetap menampilkan angka.</p>
     <p class="hint hidden" id="petaLibWarn">⚠ Peta gagal dimuat — tabel di bawah tetap menampilkan angka.</p>
   </div>
   <div class="grid-2">
@@ -6368,7 +6368,7 @@ function openUpdateNoHpModal(kid) {
   const k = CUR_KLIEN;
   if (!k || Number(k.id) !== Number(kid)) { toast('Buka Profil Klien 360 klien ini dulu.', 'err'); return; }
   openModal('Perbarui Nomor HP — ' + k.nama,
-    `<p class="hint">Nomor lama tidak dihapus — tersimpan sebagai riwayat nomor lama. Nomor baru menjadi nomor aktif.</p>
+    `<p class="hint">Nomor lama tersimpan sebagai riwayat dan nomor baru menjadi nomor aktif.</p>
      <div class="form-grid"><div><label>Nomor HP aktif saat ini</label><input value="${esc(k.no_hp || '-')}" disabled></div>
      <div><label>Nomor HP baru</label><input id="hpBaruKlien" type="tel" inputmode="tel" data-no-hp placeholder="cth: 081234567890"></div></div>
      ${riwayatNoHpHTML(k)}`,
@@ -6390,7 +6390,7 @@ function openUpdatePekerjaanModal(kid) {
   const k = CUR_KLIEN;
   if (!k || Number(k.id) !== Number(kid)) { toast('Buka Profil Klien 360 klien ini dulu.', 'err'); return; }
   openModal('Perbarui Pekerjaan Terakhir — ' + k.nama,
-    `<p class="hint">Pekerjaan lama tidak dihapus — tersimpan sebagai riwayat pekerjaan lama. Pekerjaan baru menjadi pekerjaan terakhir yang aktif.</p>
+    `<p class="hint">Pekerjaan lama tersimpan sebagai riwayat dan pekerjaan baru menjadi pekerjaan terakhir yang aktif.</p>
      <div class="form-grid"><div><label>Pekerjaan terakhir saat ini</label><input value="${esc(k.pekerjaan || '-')}" disabled></div>
      <div><label>Pekerjaan terakhir baru</label><input id="pekerjaanBaruKlien" placeholder="cth: Wiraswasta" list="dl-pekerjaan"></div></div>
      ${riwayatPekerjaanHTML(k)}`,
@@ -6414,7 +6414,7 @@ function openUpdateNoHpPenjaminModal(kid, pid) {
   const pj = (k.penjamin || []).find(x => Number(x.id) === Number(pid));
   if (!pj) { toast('Penjamin tidak ditemukan di profil ini.', 'err'); return; }
   openModal('Perbarui Nomor HP Penjamin — ' + (pj.nama || ''),
-    `<p class="hint">Nomor lama penjamin tidak dihapus — tersimpan sebagai riwayat nomor lama. Nomor baru menjadi nomor aktif penjamin.</p>
+    `<p class="hint">Nomor lama penjamin tersimpan sebagai riwayat dan nomor baru menjadi nomor aktif penjamin.</p>
      <div class="form-grid"><div><label>Nomor HP penjamin saat ini</label><input value="${esc(pj.no_telp || '-')}" disabled></div>
      <div><label>Nomor HP penjamin baru</label><input id="hpBaruPenjamin" type="tel" inputmode="tel" data-no-hp placeholder="cth: 081234567890"></div></div>
      ${riwayatNoHpPenjaminHTML(pj)}`,
@@ -6460,7 +6460,7 @@ async function openPengingatWajlapModal(kid, penerimaAwal) {
     ? penerimaAwal : (nomorKlienAda || !nomorPenjaminAda ? 'klien' : 'penjamin');
   const isi = !d.tanggal
     ? `<p class="hint">${esc(d.pesan || 'Tanggal wajib lapor berikutnya belum bisa ditentukan.')}</p>`
-    : `<p class="hint">Wajib lapor berikutnya: <b>${fmtTgl(d.tanggal)}</b> (${esc(dasarWajlapTeksUI(d))})${d.lewat ? ' — <b>sudah lewat</b> dan belum tercatat hadir' : ''}${d.digeser ? `; tanggal asli ${fmtTgl(d.tanggal_asli)} jatuh hari libur, digeser ke hari kerja berikutnya` : ''}. Pengingat WhatsApp dikirim ke nomor yang dipilih.</p>
+    : `<p class="hint">Wajib lapor berikutnya: <b>${fmtTgl(d.tanggal)}</b> (${esc(dasarWajlapTeksUI(d))})${d.lewat ? ' — <b>sudah lewat</b> dan belum tercatat hadir' : ''}${d.digeser ? `; tanggal asli ${fmtTgl(d.tanggal_asli)} jatuh hari libur, digeser ke hari kerja berikutnya` : ''}; pengingat WhatsApp dikirim ke nomor yang dipilih.</p>
      <div class="form-grid">
        <div><label>Kirim pengingat ke</label>
          <label class="chk"><input type="radio" name="wajlapPenerima" value="klien" ${penerima === 'klien' ? 'checked' : ''} onchange="pengingatWajlapPilih()"> Nomor HP klien</label>
@@ -6473,10 +6473,10 @@ async function openPengingatWajlapModal(kid, penerimaAwal) {
        </div>
        <div id="wajlapNomorPenjamin" ${penerima === 'penjamin' ? '' : 'style="display:none"'}>
          ${!penjamin
-           ? `<label>Penjamin aktif</label><p class="hint">Belum ada penjamin aktif tercatat untuk klien ini.${bisaBagianRegistrasi() ? ' Tambahkan lewat tombol berikut, lalu kirim pengingatnya.' : ' Minta Bagian Registrasi melengkapi data penjamin di seksi Penjamin (tab Ringkasan), atau kirim pengingat ke nomor klien.'}</p>${bisaBagianRegistrasi() ? `<button class="ghost sm" onclick="openPenjaminModal(${k.id})">+ Tambah Penjamin</button>` : ''}`
+           ? `<label>Penjamin aktif</label><p class="hint">Belum ada penjamin aktif tercatat untuk klien ini${bisaBagianRegistrasi() ? ' — tambahkan lewat tombol berikut, lalu kirim pengingatnya.' : ' — minta Bagian Registrasi melengkapinya di seksi Penjamin (tab Ringkasan), atau kirim pengingat ke nomor klien.'}</p>${bisaBagianRegistrasi() ? `<button class="ghost sm" onclick="openPenjaminModal(${k.id})">+ Tambah Penjamin</button>` : ''}`
            : nomorPenjaminAda
              ? `<label>Nomor HP penjamin tercatat</label><input value="${esc(penjamin.no_telp)}" disabled><p class="hint">Kalimat pengingat disesuaikan untuk penjamin: menyapa penjamin dan meminta mengingatkan/mendampingi ${esc(k.nama || 'klien')}.</p>`
-             : `<label>Nomor HP penjamin</label><p class="hint">Nomor HP penjamin aktif (${esc(penjamin.nama || '-')}) belum diisi.${bisaBagianRegistrasi() ? ' Lengkapi lewat tombol berikut, lalu kirim pengingatnya.' : ' Minta Bagian Registrasi melengkapinya di seksi Penjamin (tab Ringkasan), atau kirim pengingat ke nomor klien.'}</p>${bisaBagianRegistrasi() ? `<button class="ghost sm" onclick="openUbahPenjaminModal(${k.id}, ${penjamin.id})">Lengkapi Nomor Penjamin</button>` : ''}`}
+             : `<label>Nomor HP penjamin</label><p class="hint">Nomor HP penjamin aktif (${esc(penjamin.nama || '-')}) belum diisi${bisaBagianRegistrasi() ? ' — lengkapi lewat tombol berikut, lalu kirim pengingatnya.' : ' — minta Bagian Registrasi melengkapinya di seksi Penjamin (tab Ringkasan), atau kirim pengingat ke nomor klien.'}</p>${bisaBagianRegistrasi() ? `<button class="ghost sm" onclick="openUbahPenjaminModal(${k.id}, ${penjamin.id})">Lengkapi Nomor Penjamin</button>` : ''}`}
        </div>
      </div>`;
   openModal('Kirim Pengingat Wajib Lapor — ' + k.nama, isi,
@@ -6641,7 +6641,7 @@ function tabBodyHTML(k, ks, ksPct) {
   if (CUR_TAB === 'pendampingan') return pendampinganSectionHTML(k);
   if (CUR_TAB === 'jadwal') return `
     <div class="card-head"><h3>Jadwal Pembimbingan — Wajib Lapor / Kunjungan Rumah / Konseling</h3><div class="btn-row noprint">${k.boleh_kirim_pengingat_wajlap ? `<button class="gold sm" onclick="openPengingatWajlapModal(${k.id})">Kirim Pengingat Wajib Lapor</button>` : ''}<button class="primary sm" onclick="openJadwalModal(${k.id})">+ Tambah Jadwal</button></div></div>
-    <p class="hint">Wajib Lapor bulanan terjadwal otomatis — berikutnya 1 bulan dari wajib lapor terakhir yang tercatat, atau berjangkar tanggal register/tanggal mulai bila belum ada yang tercatat; bila jatuh Sabtu, Minggu, libur nasional, atau cuti bersama, jadwal digeser ke hari kerja berikutnya. Catat hasilnya Hadir / Tidak Hadir pada tanggal jadwal itu, jangan membuat jadwal manual dobel.</p>
+    <p class="hint">Wajib Lapor bulanan terjadwal otomatis (1 bulan dari wajib lapor terakhir, atau berjangkar tanggal register/mulai bila belum ada; jatuh hari libur/cuti bersama digeser ke hari kerja berikutnya) — catat Hadir/Tidak Hadir pada tanggal jadwal itu dan jangan membuat jadwal manual dobel.</p>
     ${(k.jadwal || []).length ? k.jadwal.map(j => `<div class="list-row"><div class="grow"><b>${esc(jenisJadwalLabel(j.jenis))}</b> — ${fmtTgl(j.tanggal)} ${j.turunan ? '<span class="badge gold">Turunan</span>' : ''}<div class="meta">${esc(j.keterangan || 'Tanpa keterangan')}</div></div>${j.status === 'Terjadwal' ? (j.turunan
       ? `<button class="primary sm noprint" onclick="openWajibLaporModal(${k.id}, '${j.tanggal}', 'profil')">✓ Hadir</button><button class="ghost sm noprint" onclick="catatHasilWajlap(${k.id}, '${j.tanggal}', 'Tidak Hadir', 'profil')">Tidak Hadir</button>`
       : (j.jenis === 'Wajib Lapor'
@@ -6651,7 +6651,7 @@ function tabBodyHTML(k, ks, ksPct) {
     <div class="divider"></div><h3>Catatan Bimbingan Tercatat</h3>
     ${(k.catatan_bimbingan || []).filter(c => !String(c.jenis_catatan || '').startsWith('LATIHAN_KERJA')).length ? k.catatan_bimbingan.filter(c => !String(c.jenis_catatan || '').startsWith('LATIHAN_KERJA')).map(c => `<div class="list-row"><div class="grow"><b>${fmtTgl(c.tanggal)}</b>${c.pk_nama ? ' • PK: ' + esc(c.pk_nama) : ''}<div class="meta">${esc(c.catatan || '—')}</div></div><button class="primary sm noprint" onclick="cetakCatatanBimbingan(${c.id}, '${c.tanggal}')">🖨 Cetak Catatan Hasil Bimbingan</button></div>`).join('') : '<p class="muted small">Belum ada catatan bimbingan tercatat.</p>'}
     <div class="divider"></div><div class="card-head"><h3>Pelanggaran &amp; Pengawasan</h3>${klienSedangDibimbingUI(k) ? `<button class="ghost sm noprint" onclick="openPelanggaranModal(${k.id})">+ Catat Pelanggaran</button>` : ''}</div>
-    ${klienSedangDibimbingUI(k) ? '' : `<p class="hint">${PESAN_BELUM_TERDAFTAR_UI} Pengawasan, pencabutan, Bimker, izin, dan program pembimbingan belum bisa dilakukan untuk klien ini.</p>`}
+    ${klienSedangDibimbingUI(k) ? '' : `<p class="hint">${PESAN_BELUM_TERDAFTAR_UI.replace(/\.$/, '')}; pengawasan, pencabutan, Bimker, izin, dan program pembimbingan belum bisa dilakukan untuk klien ini.</p>`}
     ${(k.pelanggaran || []).length ? k.pelanggaran.map(p => `<div class="list-row"><div class="grow"><b>${esc(p.jenis)}</b> — ${fmtTgl(p.tanggal)}<div class="meta">${esc(p.keterangan || '')}</div><div class="meta">Tindak lanjut: ${esc(p.tindak_lanjut || '-')}</div></div></div>`).join('') : '<p class="muted small">Tidak ada pelanggaran tercatat.</p>'}
     ${(k.program_kerja || []).length ? `<div class="divider"></div><h3>Program Kerja / Bimbingan Kerja</h3>${k.program_kerja.map(p => `<div class="list-row"><div class="grow"><b>${esc(p.nama_program)}</b><div class="meta">${esc(p.jenis || '-')} • Mitra: ${esc(p.mitra_nama || '-')} • ${esc(p.status)}</div></div></div>`).join('')}` : ''}`;
   if (CUR_TAB === 'dokumen') return `
@@ -6698,7 +6698,7 @@ function openCatatLatihanModal(kid, jenisCatatan) {
       <div><label>Tempat</label><input id="latTempat" placeholder="Kosongkan bila di tempat pelaksanaan tercatat"></div>
       <div class="full"><label>${evaluasi ? 'Evaluasi akhir / laporan penyelesaian' : 'Catatan progres'} <span class="req">*</span></label><textarea id="latCatatan" rows="3" placeholder="${evaluasi ? 'Hasil akhir latihan, keterampilan yang dicapai, rekomendasi penyelesaian' : 'Progres sesi ini, atau alasan tidak hadir'}"></textarea></div>
     </div>`,
-    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="submitCatatLatihan(${kid},'${jenisCatatan}')">Simpan</button>`);
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="submitCatatLatihan(${kid},'${jenisCatatan}')">Simpan Catatan</button>`);
 }
 async function submitCatatLatihan(kid, jenisCatatan) {
   const v = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
@@ -6867,7 +6867,7 @@ function ubahAssignProgramFieldHTML() {
   const f = UBAH_ASSIGN.form;
   const jenis = f.jenis;
   if (LITMAS_SPESIFIK.has(jenis)) {
-    return `<p class="hint">Jenis Litmas: <b>${esc(jenis)}</b> — tenggat dihitung otomatis. Penunjukan PK di langkah Assign Layanan menerbitkan surat perintah dan pengingat.</p>`;
+    return `<p class="hint">Jenis Litmas: <b>${esc(jenis)}</b> — tenggat dihitung otomatis dan penunjukan PK di langkah Assign Layanan menerbitkan surat perintah serta pengingat.</p>`;
   }
   if (jenis.startsWith('Litmas')) {
     const guess = { 'Litmas Diversi': 'DIVERSI', 'Litmas Peradilan Anak': 'SIDANG', 'Litmas Anak <12 thn': 'ANAK_DIBAWAH_12', 'Litmas Sidang/Pengadilan': 'SIDANG' }[jenis] || '';
@@ -6887,7 +6887,7 @@ function ubahAssignBacaPanelHTML() {
   const d = b.deteksi;
   const clue = (b.clue || []).filter(c => !c.info);
   return `<p class="hint" style="margin:6px 0 0">${esc(b.pesan || '')}</p>
-  ${d && d.jenis_layanan ? `<p class="hint" style="margin:6px 0 0">Usulan terdeteksi: <b>${esc(judulAssignLayanan(d.jenis_layanan, d.tahap, 'Ubah Assign Layanan'))}</b> — ${esc(d.alasan)} (keyakinan ${esc(d.yakin)}). Koreksi jenis manual bila keliru.</p>` : ''}
+  ${d && d.jenis_layanan ? `<p class="hint" style="margin:6px 0 0">Usulan terdeteksi: <b>${esc(judulAssignLayanan(d.jenis_layanan, d.tahap, 'Ubah Assign Layanan'))}</b> — ${esc(d.alasan)} (keyakinan ${esc(d.yakin)}); koreksi jenis manual bila keliru.</p>` : ''}
   ${d && !d.jenis_layanan ? `<p class="hint" style="margin:6px 0 0">Jenis usulan belum terbaca pasti — pilih jenis layanan manual, lampiran dinilai gerbang kelompoknya saat simpan.</p>` : ''}
   ${clue.length ? `<div>${clue.map(c => `<span class="clue-surat-v303"><span class="clue-surat-teks-v303">${esc(labelClueSuratV446(c, UBAH_ASSIGN.form.jenis, (CUR_KLIEN && CUR_KLIEN.kategori) || (REGW && REGW.klien && REGW.klien.kategori), null))}: <b>${esc(c.tampil)}</b></span>${c.dipakai ? '<span class="clue-surat-terpakai-v303">Terpakai ✓</span>' : `<button type="button" class="ghost sm" onclick="pakaiClueUbahAssign('${c.field}')">Pakai</button>`}</span>`).join(' ')}</div>` : ''}`;
 }
@@ -7007,9 +7007,9 @@ function ubahAssignRender() {
     <div class="form-grid"><div class="full"><label>Lampiran dokumen usulan (opsional, bisa menyusul): ${esc(LAMPIRAN_ASSIGN_V386[kelompokLampiranAssign(f.jenis)] || 'Dokumen usulan')} <span class="muted">(PDF/JPG/PNG, maks ${MAKS_LAMPIRAN_ASSIGN_V393} berkas, tiap berkas maks 10 MB)</span></label>
     <input id="uAssignDokumenUsulan" type="file" multiple accept=".pdf,.jpg,.jpeg,.png" onchange="ubahAssignDokumenDipilih(this)">
     ${daftarLampiranAssignHTML(u.lampiran || [], f.jenis, 'ubahAssignHapusLampiran', 'ubahAssignPeranLampiran')}
-    <p class="hint" style="margin:4px 0 0">Satu usulan bisa dokumen terpisah: <b>Surat Usulan</b> utama + <b>Lampiran Pendukung</b>, mis. SK + lampiran daftar nama, atau surat permintaan + putusan. Semua berkas dibaca gabungan (utama dulu, pendukung melengkapi clue); pendukung tidak menggantikan surat usulan.</p>
+    <p class="hint" style="margin:4px 0 0">Satu usulan bisa dokumen terpisah (<b>Surat Usulan</b> utama + <b>Lampiran Pendukung</b>, mis. SK + daftar nama atau surat permintaan + putusan) dan semua berkas dibaca gabungan (utama dulu, pendukung melengkapi clue tanpa menggantikan surat usulan).</p>
     <div id="uBacaSuratPanel">${ubahAssignBacaPanelHTML()}</div>
-    <p class="hint" style="margin:4px 0 0">Pilih tahap dan jenis layanan dulu, isian menyesuaikan jenisnya. Lampiran opsional bisa menyusul; bila diunggah isinya dibaca untuk clue.</p></div></div>
+    <p class="hint" style="margin:4px 0 0">Pilih tahap dan jenis layanan dulu agar isian menyesuaikan jenisnya; lampiran opsional bisa menyusul dan bila diunggah isinya dibaca untuk clue.</p></div></div>
     <div class="form-grid">
       <div><label>Tahap <span class="req">*</span></label><select id="uAssignTahap" onchange="ubahAssignGantiTahap(this.value)">${Object.entries(TAHAP_LABEL).map(([v, l]) => `<option value="${v}" ${f.tahap === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div><label>Jenis layanan <span class="req">*</span></label><select id="uAssignJenis" onchange="ubahAssignGantiJenis(this.value)">${jenisList.map(j => `<option ${f.jenis === j ? 'selected' : ''}>${esc(j)}</option>`).join('')}</select></div>
@@ -7026,7 +7026,7 @@ function ubahAssignRender() {
       <div><label>Ekspirasi (tanggal akhir)</label><input id="uAssignTglEkspirasi" type="date" value="${esc(f.tglEkspirasi || '')}"></div>` : ''}
       ${ubahAssignProgram() === 'KERJA_SOSIAL' ? `<div><label>Total jam kerja sosial (8–240) <span class="req">*</span></label><input id="uAssignJam" type="number" min="8" max="240" placeholder="cth: 120" value="${esc(f.jam || '')}"></div><div><label>Mitra kerja sosial</label><select id="uAssignMitra">${opt(REFS.mitra, f.mitraId || '')}</select></div>` : ''}
       ${ubahAssignProgram() === 'PENGAWASAN' ? `<div><label>Jenis pengawasan <span class="req">*</span></label><select id="uAssignJenisPengawasan">${['Berkala', 'Insidentil', 'Berbasis Risiko', 'Terpadu'].map(j => `<option ${f.jenisPengawasan === j ? 'selected' : ''}>${j}</option>`).join('')}</select></div>` : ''}
-      ${ubahAssignProgram() === 'LATIHAN_KERJA' ? `<div><label>Pengadilan yang memutus <span class="req">*</span></label><input id="uLatihanPengadilan" placeholder="cth: PN Jakarta Barat" value="${esc(f.pengadilanLatihan || '')}"></div><div><label>Lama latihan kerja (bulan, 3–12) <span class="req">*</span></label><input id="uLatihanLama" type="number" min="3" max="12" step="1" placeholder="cth: 4" value="${esc(f.lamaLatihan || '')}"></div><div><label>Tempat pelaksanaan <span class="req">*</span></label><input id="uLatihanTempat" placeholder="${esc(INST.nama)}" value="${esc(f.tempatLatihan || INST.nama)}"></div><div><label>Bidang keterampilan <span class="req">*</span></label><input id="uLatihanBidang" placeholder="cth: pertukangan kayu" value="${esc(f.bidangLatihan || '')}"></div><div class="full"><p class="hint" style="margin:0">Khusus klien Anak; lama dihitung sejak Tanggal Registrasi. Tanggal selesai turunan: <b>${esc(tglSelesaiLatihanUI(f.tglMulai, f.lamaLatihan) ? fmtTgl(tglSelesaiLatihanUI(f.tglMulai, f.lamaLatihan)) : 'isi Tanggal Registrasi + lama latihan')}</b>.</p></div>` : ''}
+      ${ubahAssignProgram() === 'LATIHAN_KERJA' ? `<div><label>Pengadilan yang memutus <span class="req">*</span></label><input id="uLatihanPengadilan" placeholder="cth: PN Jakarta Barat" value="${esc(f.pengadilanLatihan || '')}"></div><div><label>Lama latihan kerja (bulan, 3–12) <span class="req">*</span></label><input id="uLatihanLama" type="number" min="3" max="12" step="1" placeholder="cth: 4" value="${esc(f.lamaLatihan || '')}"></div><div><label>Tempat pelaksanaan <span class="req">*</span></label><input id="uLatihanTempat" placeholder="${esc(INST.nama)}" value="${esc(f.tempatLatihan || INST.nama)}"></div><div><label>Bidang keterampilan <span class="req">*</span></label><input id="uLatihanBidang" placeholder="cth: pertukangan kayu" value="${esc(f.bidangLatihan || '')}"></div><div class="full"><p class="hint" style="margin:0">Khusus klien Anak, lama dihitung sejak Tanggal Registrasi dengan tanggal selesai turunan: <b>${esc(tglSelesaiLatihanUI(f.tglMulai, f.lamaLatihan) ? fmtTgl(tglSelesaiLatihanUI(f.tglMulai, f.lamaLatihan)) : 'isi Tanggal Registrasi + lama latihan')}</b>.</p></div>` : ''}
       ${ubahAssignProgram() === 'AFTER_CARE' ? `<div><label>No. SK Kepala Bapas <span class="req">*</span></label><input id="uAssignSkAfterCare" placeholder="cth: SK-002/2027" value="${esc(f.skAfterCare || '')}"></div><div><label>Tanggal akhir After Care (maks 6 bulan) <span class="req">*</span></label><input id="uAssignAkhirAfterCare" type="date" value="${esc(f.akhirAfterCare || '')}"></div>` : ''}
     </div>
     <div class="section-label">Perkara &amp; Program</div>
@@ -7338,7 +7338,7 @@ function openPengakhiranModal(kid) {
       <div id="wrapAkhirMeninggal" class="hidden"><div class="notice">Pengakhiran karena meninggal dunia wajib disertai surat pemberitahuan Penjamin/Keluarga (diketahui pemerintah setempat).</div></div>
       <label>Tanggal pengakhiran <span class="req">*</span></label><input id="mAkhirTgl" type="date" value="${today}" required>
       <label>Catatan / alasan rinci</label><textarea id="mAkhirCatatan" rows="2" placeholder="cth: masa pembimbingan berakhir sesuai SK"></textarea>
-      <p class="hint">Satu pintu pengakhiran: semua kedudukan aktif klien ini ikut ditutup dan klien menjadi Berakhir — Arsip. Bila jatuh tempo pada hari libur, pengakhiran diambil pada hari kerja berikutnya.</p>
+      <p class="hint">Satu pintu pengakhiran: semua kedudukan aktif klien ini ikut ditutup menjadi Berakhir — Arsip, dan bila jatuh tempo pada hari libur pengakhiran diambil pada hari kerja berikutnya.</p>
     </form>`,
     `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('akhirForm').requestSubmit()">Simpan Pengakhiran</button>`);
 }
@@ -7412,7 +7412,7 @@ function openUbahPerkaraModal(kid) {
   const isian = ([f, label, tipe, contoh]) =>
     `<div><label>${label}</label><input id="up_${f}" type="${tipe}" placeholder="${esc(contoh)}" value="${esc(k[f] || '')}"${f === 'asal' ? ' list="dl-lapas-rutan"' : ''}></div>`;
   openModal('Ubah Data Perkara — ' + k.nama,
-    `<p class="hint">Kosongkan field untuk menghapus isinya. Rincian perkara tambahan diisi bila perkara lebih dari satu.</p>
+    `<p class="hint">Kosongkan field untuk menghapus isinya; rincian perkara tambahan diisi bila perkara lebih dari satu.</p>
     <div class="form-grid">${pasalTindakFieldHTML('up', k.pasal || '', k.ref_tindak_pidana_id || '', catatanPerkaraLama(k))}</div>
     <div class="form-grid">${FIELD_PERKARA_MODAL_V157.map(isian).join('')}</div>
     <div style="margin-top:12px"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="upPerkaraLain" ${Number(k.perkara_lain) ? 'checked' : ''}> Perkara lain</label></div>
@@ -7612,7 +7612,7 @@ function litmasPenjaminHTML(p, l) {
     <option value="">— Belum dipilih —</option>
     ${pilihan.map(pj => `<option value="${pj.id}" ${String(terpilih) === String(pj.id) ? 'selected' : ''}>${esc(pj.nama)}${pj.hubungan ? ' (' + esc(pj.hubungan) + ')' : ''} — ${esc(pj.status || 'Aktif')}</option>`).join('')}
   </select>
-  <p class="hint">Penjamin terpilih jadi aktif; yang lama jadi riwayat. Penjamin baru dari wizard Registrasi / Profil Klien 360.</p>
+  <p class="hint">Penjamin terpilih jadi aktif dan yang lama jadi riwayat; penjamin baru dari wizard Registrasi / Profil Klien 360.</p>
   ${l && l.penjamin_arsip && !terpilih ? `<p class="hint">Catatan penjamin data lama (arsip): ${esc(l.penjamin_arsip.nama || '-')}.</p>` : ''}`;
 }
 
@@ -7760,7 +7760,7 @@ function openJadwalModal(kid) {
   const jenisPilihan = aktif ? JENIS_JADWAL : JENIS_JADWAL.filter(j => ['Pendampingan', 'Sidang'].includes(j));
   openModal('Tambah Jadwal',
     `<form id="jadwalForm" onsubmit="event.preventDefault(); submitJadwal(${kid})">
-      ${aktif ? '' : `<p class="hint">${PESAN_BELUM_TERDAFTAR_UI} Jadwal Wajib Lapor/Kunjungan Rumah/Konseling belum bisa dibuat; jadwal Pendampingan dan Sidang tetap bisa.</p>`}
+      ${aktif ? '' : `<p class="hint">${PESAN_BELUM_TERDAFTAR_UI.replace(/\.$/, '')}; jadwal Wajib Lapor/Kunjungan Rumah/Konseling belum bisa dibuat, sedangkan jadwal Pendampingan dan Sidang tetap bisa.</p>`}
       <label>Jenis jadwal <span class="req">*</span></label><select id="mJadJenis" onchange="jadwalJenisChange(${kid})">${jenisPilihan.map(j => `<option value="${j}">${jenisJadwalLabel(j)}</option>`).join('')}</select>
       <label>Tanggal <span class="req">*</span></label><input id="mJadTgl" type="date" value="${today}" required>
       <label>Keterangan</label><textarea id="mJadKet" rows="3" placeholder="cth: Wajib lapor bulanan di ${esc(INST.nama_singkat)}"></textarea>
@@ -8038,7 +8038,7 @@ async function cariRefBaru(key) {
     if (countEl) countEl.textContent = total + ' ' + cfg.plural;
     const tabCountEl = document.getElementById('refTabCount-' + key);
     if (tabCountEl) tabCountEl.textContent = '(' + total + ')';
-    if (!rows.length) { box.innerHTML = emptyState('📭', (q.trim() || f) ? 'Tidak ada hasil yang cocok' : 'Belum ada data', (q.trim() || f) ? 'Coba kata kunci lain atau hapus filter.' : (refBisa('buat') && !cfg.bacaSaja ? 'Tambah data baru dengan tombol + Tambah.' : '')); return; }
+    if (!rows.length) { box.innerHTML = emptyState('📭', (q.trim() || f) ? 'Tidak ada hasil yang cocok' : 'Belum ada data', (q.trim() || f) ? 'Coba kata kunci lain atau reset filter.' : (refBisa('buat') && !cfg.bacaSaja ? 'Tambah data baru dengan tombol + Tambah.' : '')); return; }
     const bisaUbah = refBisa('ubah') && !cfg.bacaSaja, bisaHapus = refBisa('hapus') && !cfg.bacaSaja;
     const manage = bisaUbah || bisaHapus;
     box.innerHTML = `<div class="table-wrap ref-table-wrap"><table class="ref-table"><thead><tr>${cfg.cols.map(([, l]) => `<th>${l}</th>`).join('')}${manage ? '<th><span class="sr-only">Aksi</span></th>' : ''}</tr></thead><tbody>
@@ -8058,7 +8058,7 @@ function openRefBaruEditor(key, id) {
     `<form id="refBaruForm" onsubmit="event.preventDefault(); simpanRefBaru('${key}', ${id || 'null'})">${cfg.fields.map(fieldHTML).join('')}
     ${key === 'tindak-pidana' ? '<p class="hint">Baris tanpa kategori/tindak pidana ditandai "perlu dilengkapi".</p>' : ''}
     ${key === 'jenis_litmas' ? '<p class="hint">Jenis Litmas resmi satu tabel — perubahan langsung dipakai tenggat &amp; daftar layanan wizard.</p>' : ''}</form>`,
-    `${row ? `<button class="danger" onclick="askHapusRefBaru('${key}', ${id})">Hapus</button>` : ''}<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('refBaruForm').requestSubmit()">Simpan</button>`);
+    `${row ? `<button class="danger" onclick="askHapusRefBaru('${key}', ${id})">Hapus</button>` : ''}<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('refBaruForm').requestSubmit()">${row ? 'Simpan Perubahan' : 'Simpan'}</button>`);
 }
 async function simpanRefBaru(key, id) {
   const cfg = REF_BARU_CFG[key];
@@ -8100,7 +8100,7 @@ function openArsipModal(jenis, id, label, after) {
   ARSIP_CTX = { jenis, id, label, after: after || 'profil' };
   openModal('Arsipkan ' + (ARSIP_JENIS_LABEL[jenis] || 'Data'),
     `<p>Arsipkan <b>${esc(label)}</b>?</p>
-     <p class="hint">Data terarsip hilang dari daftar/laporan, riwayat tetap ada, bisa dipulihkan di Arsip Data. Tercatat atas nama Anda.</p>
+     <p class="hint">Data terarsip hilang dari daftar/laporan (riwayat tetap ada dan bisa dipulihkan di Arsip Data) serta tercatat atas nama Anda.</p>
      <label>Alasan (boleh dikosongkan)</label>
      <textarea id="arsipAlasan" rows="2" placeholder="mis. salah input, data ganda, salah assign layanan"></textarea>`,
     `<button class="ghost" onclick="closeModal()">Batal</button><button class="danger solid" onclick="submitArsip()">Arsipkan</button>`);
@@ -8296,7 +8296,7 @@ async function loadAuditList(awal) {
         <td class="small">${esc(x.detail || '-')}</td></tr>`).join('')}
       </tbody></table></div>`
       : emptyState('🧾', 'Belum ada catatan', adaFilter
-        ? 'Tidak ada catatan yang cocok dengan filter. Coba ubah atau reset filter.'
+        ? 'Tidak ada catatan yang cocok dengan filter; coba ubah atau reset filter.'
         : 'Perubahan user akan tercatat di sini mulai sekarang.');
   const pager = document.getElementById('auditPager');
   if (pager) pager.innerHTML = `
@@ -8694,7 +8694,7 @@ async function renderSuratPerintah(v) {
         <td>${esc(String(r.tanggal_dibuat || '').slice(0, 16))}</td>
         <td>${esc(r.pic_nama || '-')}</td>
         <td>${persuratanStatusBadge(r.status)}${r.alasan_batal ? `<br><span class="muted small">${esc(r.alasan_batal)}</span>` : ''}</td>
-        <td>${r.status === 'TERCATAT' ? `${r.bisa_cetak === false ? '' : `<button class="primary sm" onclick="cetakSuratPerintah(${r.id}, '${esc(r.nomor)}')">🖨 Cetak PDF</button> `}<button class="ghost sm" onclick="persuratanBatalPerintah(${r.id})">Batalkan</button>` : ''}</td>
+        <td>${r.status === 'TERCATAT' ? `${r.bisa_cetak === false ? '' : `<button class="primary sm" onclick="cetakSuratPerintah(${r.id}, '${esc(r.nomor)}')">Lihat Surat Perintah</button> `}<button class="ghost sm" onclick="persuratanBatalPerintah(${r.id})">Batalkan</button>` : ''}</td>
       </tr>`).join('')}</tbody></table></div>`
       : emptyState('📗', 'Belum ada nomor', 'Nomor Surat Perintah yang Anda ambil akan tercatat di sini.')}
   </div>`;
@@ -9479,7 +9479,7 @@ async function renderAdminFonnte(v) {
     ${kelola ? `
     <label>Alamat gateway</label>
     <input class="admin-input-panjang" id="afGatewayUrl" type="url" autocomplete="off" placeholder="http://127.0.0.1:3100" value="${esc(gw.alamat || '')}">
-    <p class="hint">Satu PC dengan Monalisa: http://127.0.0.1:3100. Kunci API dibuat di halaman Gateway (menu Kunci API), tampil sekali di sana.</p>
+    <p class="hint">Satu PC dengan Monalisa (http://127.0.0.1:3100); kunci API dibuat di halaman Gateway (menu Kunci API) dan tampil sekali di sana.</p>
     <label>Kunci API gateway ${gw.ada_kunci ? '(kosongkan bila tidak diganti)' : ''}</label>
     <input class="admin-input-panjang" id="afGatewayKunci" type="password" autocomplete="off" placeholder="Tempel kunci API gateway di sini">
     <div class="btn-row">
@@ -9509,7 +9509,7 @@ async function renderAdminFonnte(v) {
     <div class="admin-grup-label">Isian &amp; simpan</div>
     <label>${t.sumber === 'admin' ? 'Ganti token' : 'Isi token perangkat'}</label>
     <input class="admin-input-panjang" id="afToken" type="password" autocomplete="off" placeholder="Tempel token perangkat di sini">
-    <p class="hint">Token di sini yang dipakai. Jaga cadangan data seperti kata sandi.</p>
+    <p class="hint">Token di sini yang dipakai; jaga cadangan data seperti kata sandi.</p>
     <div class="btn-row">
       <button class="primary" onclick="afSimpanToken()">Simpan Token</button>
       ${t.sumber === 'admin' ? '<button class="ghost" onclick="afHapusToken()">Hapus Token</button>' : ''}
@@ -9622,11 +9622,11 @@ async function afMuatSlideLogin() {
         <div class="meta">Caption: ${s.caption ? esc(s.caption) : '<i>belum ada — diambil dari postingan saat ambil ulang preview, atau isi sendiri di bawah</i>'}</div>
         <label>Caption slide (cuplikan tampil di login, maks 600 karakter)</label>
         <textarea id="afSlideCaption-${s.id}" rows="2" maxlength="600" placeholder="Caption postingan Instagram…">${esc(s.caption || '')}</textarea>
-        <div class="btn-row"><button class="ghost sm" onclick="afSimpanCaptionSlideLogin(${s.id})">Simpan caption</button></div></div>
+        <div class="btn-row"><button class="ghost sm" onclick="afSimpanCaptionSlideLogin(${s.id})">Simpan Caption</button></div></div>
       <div class="btn-row slide-login-aksi">
         <button class="ghost sm" onclick="afAmbilUlangPreviewSlideLogin(${s.id}, this)">Ambil ulang preview</button>
         <label class="ghost sm btnlike" style="cursor:pointer">${s.preview_ada_manual ? 'Ganti gambar manual' : 'Unggah gambar manual'}<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="afUnggahPreviewManualSlideLogin(${s.id}, this)"></label>
-        ${s.preview_ada_manual ? `<button class="ghost sm" onclick="afHapusPreviewManualSlideLogin(${s.id})">Hapus gambar manual</button>` : ''}
+        ${s.preview_ada_manual ? `<button class="ghost sm" onclick="afHapusPreviewManualSlideLogin(${s.id})">Hapus Gambar Manual</button>` : ''}
         <button class="ghost sm" ${i === 0 ? 'disabled' : ''} onclick="afGeserSlideLogin(${s.id},'naik')" aria-label="Naikkan urutan">Naik</button>
         <button class="ghost sm" ${i === daftar.length - 1 ? 'disabled' : ''} onclick="afGeserSlideLogin(${s.id},'turun')" aria-label="Turunkan urutan">Turun</button>
         <button class="ghost sm" onclick="afToggleSlideLogin(${s.id},${s.aktif ? 0 : 1})">${s.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>
@@ -9655,7 +9655,7 @@ async function afMuatSlideLogin() {
     <input id="afSlideJudul" maxlength="160" placeholder="Mis. Panen hasil pembimbingan kemandirian klien">
     <label>Tanggal postingan (boleh kosong)</label>
     <input id="afSlideTanggal" type="date">
-    <p class="hint">Tanggal kosong memakai tanggal hari ini. Urutan tampil mengikuti daftar di bawah; slide nonaktif tidak tampil di halaman login.</p>
+    <p class="hint">Tanggal kosong memakai tanggal hari ini; urutan tampil mengikuti daftar di bawah dan slide nonaktif tidak tampil di halaman login.</p>
     <div class="btn-row"><button class="primary" onclick="afTambahSlideLogin()">Tambah Slide</button></div>
   </div>
   <div class="card admin-kartu card-lebar anim-in-3"><div class="card-head"><div><h3>Daftar Slide, Preview &amp; Caption</h3>
@@ -9733,7 +9733,7 @@ async function afUnggahPreviewManualSlideLogin(id, input) {
   if (input) input.value = '';
 }
 function afHapusPreviewManualSlideLogin(id) {
-  confirmModal('Hapus gambar preview manual ini?',
+  confirmModal('Hapus gambar manual ini?',
     'Preview slide kembali ke gambar hasil pengambilan dari postingan Instagram bila ada; bila belum ada, halaman login menampilkan gambar cadangan.',
     'Hapus Gambar Manual', async () => {
       try {
@@ -9816,10 +9816,10 @@ async function afMuatLanding() {
         <input id="afLandingBeritaTanggal-${b.id}" type="date" value="${esc(String(b.tanggal || '').slice(0, 10))}">
         <label>Tautan (boleh kosong, http/https)</label>
         <input id="afLandingBeritaTautan-${b.id}" value="${esc(b.tautan || '')}" placeholder="https://…">
-        <div class="btn-row"><button class="ghost sm" onclick="afSimpanBeritaLanding(${b.id})">Simpan perubahan</button></div></div>
+        <div class="btn-row"><button class="ghost sm" onclick="afSimpanBeritaLanding(${b.id})">Simpan Perubahan</button></div></div>
       <div class="btn-row slide-login-aksi">
-        <label class="ghost sm btnlike" style="cursor:pointer">${b.foto ? 'Ganti foto' : 'Unggah foto'}<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="afUnggahFotoLanding('berita',${b.id},this)"></label>
-        ${b.foto ? `<button class="ghost sm" onclick="afHapusFotoLanding('berita',${b.id})">Hapus foto</button>` : ''}
+        <label class="ghost sm btnlike" style="cursor:pointer">${b.foto ? 'Ganti Foto' : 'Unggah Foto'}<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="afUnggahFotoLanding('berita',${b.id},this)"></label>
+        ${b.foto ? `<button class="ghost sm" onclick="afHapusFotoLanding('berita',${b.id})">Hapus Foto</button>` : ''}
         <button class="ghost sm" ${i === 0 ? 'disabled' : ''} onclick="afGeserLanding('berita',${b.id},'naik')" aria-label="Naikkan urutan">Naik</button>
         <button class="ghost sm" ${i === berita.length - 1 ? 'disabled' : ''} onclick="afGeserLanding('berita',${b.id},'turun')" aria-label="Turunkan urutan">Turun</button>
         <button class="ghost sm" onclick="afToggleLanding('berita',${b.id},${b.aktif ? 0 : 1})">${b.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>
@@ -9836,10 +9836,10 @@ async function afMuatLanding() {
         <input id="afLandingPejabatNama-${p.id}" maxlength="120" value="${esc(p.nama)}">
         <label>Jabatan</label>
         <input id="afLandingPejabatJabatan-${p.id}" maxlength="160" value="${esc(p.jabatan)}">
-        <div class="btn-row"><button class="ghost sm" onclick="afSimpanPejabatLanding(${p.id})">Simpan perubahan</button></div></div>
+        <div class="btn-row"><button class="ghost sm" onclick="afSimpanPejabatLanding(${p.id})">Simpan Perubahan</button></div></div>
       <div class="btn-row slide-login-aksi">
-        <label class="ghost sm btnlike" style="cursor:pointer">${p.foto ? 'Ganti foto' : 'Unggah foto'}<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="afUnggahFotoLanding('pejabat',${p.id},this)"></label>
-        ${p.foto ? `<button class="ghost sm" onclick="afHapusFotoLanding('pejabat',${p.id})">Hapus foto</button>` : ''}
+        <label class="ghost sm btnlike" style="cursor:pointer">${p.foto ? 'Ganti Foto' : 'Unggah Foto'}<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="afUnggahFotoLanding('pejabat',${p.id},this)"></label>
+        ${p.foto ? `<button class="ghost sm" onclick="afHapusFotoLanding('pejabat',${p.id})">Hapus Foto</button>` : ''}
         <button class="ghost sm" ${i === 0 ? 'disabled' : ''} onclick="afGeserLanding('pejabat',${p.id},'naik')" aria-label="Naikkan urutan">Naik</button>
         <button class="ghost sm" ${i === pejabat.length - 1 ? 'disabled' : ''} onclick="afGeserLanding('pejabat',${p.id},'turun')" aria-label="Turunkan urutan">Turun</button>
         <button class="ghost sm" onclick="afToggleLanding('pejabat',${p.id},${p.aktif ? 0 : 1})">${p.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>
@@ -9871,7 +9871,7 @@ async function afMuatLanding() {
     <input id="afLandingBeritaTanggal" type="date">
     <label>Tautan (boleh kosong, http/https)</label>
     <input id="afLandingBeritaTautan" placeholder="https://…">
-    <p class="hint">Foto ditambah sesudah berita tersimpan, lewat tombol Unggah foto di daftar bawah. Urutan tampil mengikuti daftar; yang nonaktif tidak tampil publik.</p>
+    <p class="hint">Foto ditambah sesudah berita tersimpan lewat tombol Unggah Foto di daftar bawah; urutan tampil mengikuti daftar dan yang nonaktif tidak tampil publik.</p>
     <div class="btn-row"><button class="primary" onclick="afTambahBeritaLanding()">Tambah Berita</button></div>
   </div>
   <div class="card admin-kartu card-lebar anim-in-3"><div class="card-head"><div><h3>Daftar Berita &amp; Kegiatan</h3>
@@ -10170,12 +10170,12 @@ async function afMuatAi() {
       <div class="alert"><b>Peringatan sebelum memakai Google API:</b> kalimat draft PK akan dikirim ke server Google untuk disempurnakan. Tingkat gratis Google memakai kiriman untuk pengembangan dan boleh ditinjau manusia, sehingga <b>tidak untuk data klien asli</b>. Tingkat berbayar tidak dipakai pengembangan, tetapi data tetap keluar kantor. Pastikan pemakaiannya sesuai izin pimpinan/IT.</div>
       <label>API key Google AI Studio</label>
       <input class="admin-input-panjang" id="afAiGoogleKey" type="password" autocomplete="off" placeholder="${gkey.terpasang ? 'Kosongkan bila tidak diganti' : 'Tempelkan API key dari Google AI Studio di sini'}">
-      <p class="hint">API key dimasukkan Admin TU sendiri, tersimpan di server, dan tidak ditampilkan utuh lagi. Jaga cadangan data sebagaimana menjaga kata sandi.</p>
+      <p class="hint">API key dimasukkan Admin TU sendiri, tersimpan di server, dan tidak ditampilkan utuh lagi; jaga cadangan data sebagaimana menjaga kata sandi.</p>
       <label>Model Gemini</label>
       <input id="afAiGoogleModel" value="${esc(google.model || 'gemini-helium')}" placeholder="gemini-helium">
-      <p class="hint">Bawaan gemini-helium, model Google yang ada tingkat gratisnya. Bila model utama sedang sibuk di server Google, sistem otomatis mencoba model cadangan Google (gemini-3.8-flash, lalu gemini-3.5-flash-lite) dan mencatat model yang dipakai di catatan pemakaian. Nama model lama yang tersimpan (gemini-4-hydrogen, gemini-3.8-flash, gemini-2.5-flash) otomatis diganti bawaan ini. Model gemini-4-carbon dan gemini-4-neon hanya untuk akun Google berbayar, tidak ada tingkat gratisnya.</p>
+      <p class="hint">Bawaan gemini-helium (ada tingkat gratisnya); bila model utama sibuk sistem otomatis mencoba model cadangan Google (gemini-3.8-flash, lalu gemini-3.5-flash-lite) dan mencatat model yang dipakai, nama model lama tersimpan (gemini-4-hydrogen, gemini-3.8-flash, gemini-2.5-flash) otomatis diganti bawaan ini, dan gemini-4-carbon/gemini-4-neon hanya untuk akun berbayar tanpa tingkat gratis.</p>
       <label><input type="checkbox" id="afAiKonfirmasiGoogle"> Saya sadar kalimat draft PK akan dikirim ke server Google dan setuju mengaktifkan Google API.</label>
-      ${gkey.terpasang ? '<div class="btn-row"><button class="ghost" onclick="afHapusGoogleKey()">Hapus API key Google</button></div>' : ''}
+      ${gkey.terpasang ? '<div class="btn-row"><button class="ghost" onclick="afHapusGoogleKey()">Hapus API Key Google</button></div>' : ''}
     </div>
   </div>
   <div class="card admin-kartu anim-in-2"><div class="card-head"><div><h3>Sempurnakan Kalimat PK</h3>
@@ -10188,7 +10188,7 @@ async function afMuatAi() {
     </dl>
     <div class="admin-grup-label">Saklar, batas &amp; simpan</div>
     <label><input type="checkbox" id="afAiAktif" ${a.saklar_aktif ? 'checked' : ''}> Fitur Sempurnakan dengan AI dihidupkan</label>
-    <p class="hint">Saklar yang sama juga mengatur chatbot Mona. Mona selalu memakai AI Lokal di komputer ini (tidak pernah Google API) dan hanya menjawab dari data sesuai hak akses pengguna yang login.</p>
+    <p class="hint">Saklar yang sama juga mengatur chatbot Mona, yang selalu memakai AI Lokal di komputer ini (tidak pernah Google API) dan hanya menjawab dari data sesuai hak akses pengguna yang login.</p>
     <label>Batas panjang isian (karakter, 200–8000)</label>
     <input id="afAiBatas" type="number" min="200" max="8000" step="100" value="${esc(String(a.batas_karakter || 2000))}">
     <div class="btn-row"><button class="primary" onclick="afSimpanAi()">Simpan Pengaturan AI</button></div>
@@ -10241,7 +10241,7 @@ async function afSimpanAi() {
   } catch (e) { toast(e.message, 'err'); }
 }
 async function afHapusGoogleKey() {
-  if (!confirm('Hapus API key Google? Bila penyedia sedang Google API, pilihan kembali ke AI Lokal.')) return;
+  if (!confirm('Hapus API Key Google? Bila penyedia sedang Google API, pilihan kembali ke AI Lokal.')) return;
   try {
     const d = await api('/api/admin-ai/google-api-key', { method: 'DELETE' });
     toast(d.kembali_lokal ? 'API key Google dihapus, penyedia kembali ke AI Lokal.' : 'API key Google dihapus.');
@@ -10333,7 +10333,7 @@ async function afMuatEmail() {
     <label>Nama pengirim</label>
     <input id="afEmailNama" placeholder="Monalisa Bapas Jakarta Barat" value="${esc(em.nama_pengirim || '')}">
     <label class="chk"><input id="afEmailAktif" type="checkbox" ${em.saklar_aktif ? 'checked' : ''}> Email otomatis aktif</label>
-    <p class="hint">Domain pengirim harus sudah terverifikasi di Resend. API key tidak tampil utuh; jaga cadangan data seperti kata sandi.</p>
+    <p class="hint">Domain pengirim harus sudah terverifikasi di Resend; API key tidak tampil utuh dan cadangan data dijaga seperti kata sandi.</p>
     <div class="btn-row">
       <button class="primary" onclick="afSimpanEmail()">Simpan Pengaturan Email</button>
       ${tk.terpasang ? '<button class="ghost" onclick="afHapusEmailKey()">Hapus API Key</button>' : ''}
@@ -10361,7 +10361,7 @@ async function afSimpanEmail() {
   } catch (e) { toast(e.message, 'err'); }
 }
 function afHapusEmailKey() {
-  confirmModal('Hapus API key email?', 'Email otomatis berhenti terkirim sampai API key diisi lagi. Penunjukan PK dan WhatsApp tetap berjalan seperti biasa.', 'Hapus API Key', async () => {
+  confirmModal('Hapus API Key email?', 'Email otomatis berhenti terkirim sampai API key diisi lagi. Penunjukan PK dan WhatsApp tetap berjalan seperti biasa.', 'Hapus API Key', async () => {
     try {
       await api('/api/admin-email/api-key', { method: 'DELETE' });
       toast('API key email dihapus.');
@@ -10580,7 +10580,7 @@ function renderUsersList() {
       <button class="ghost sm" onclick="openUserEditor(${u.id})">Ubah</button>
       ${can(['ADMIN_TU']) ? `<button class="ghost sm" onclick="openAturFungsiModal(${u.id})">Atur Fungsi Tugas</button>` : ''}
       ${ME && ME.peran === 'ADMIN_TU' ? `<button class="ghost sm" onclick="openAturPeranTambahanModal(${u.id})">Atur Peran Tambahan</button>` : ''}
-      <button class="ghost sm" onclick="openResetPwModal(${u.id},'${esc(u.username)}')">Reset password</button>
+      <button class="ghost sm" onclick="openResetPwModal(${u.id},'${esc(u.username)}')">Reset Password</button>
       ${u.dua_fa_aktif && u.id !== saya ? `<button class="ghost sm" onclick="askReset2faV279(${u.id},'${esc(u.nama)}')">Reset 2FA</button>` : ''}
       ${u.id === saya ? '' : `<button class="${u.aktif ? 'danger' : 'primary'} sm" onclick="askToggleAktif(${u.id}, ${u.aktif ? 0 : 1}, '${esc(u.nama)}')">${u.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>`}
     </td>` : (kepalaReset2fa ? `<td style="white-space:nowrap">${u.peran === 'ADMIN_TU' && u.dua_fa_aktif && u.id !== saya ? `<button class="ghost sm" onclick="askReset2faV279(${u.id},'${esc(u.nama)}')">Reset 2FA</button>` : ''}</td>` : '')}</tr>`).join('')}
@@ -10624,11 +10624,11 @@ function userFormModalHTML(u) {
       <div><label>Jenjang PK (khusus PK)</label><select id="uJabatan"><option value="">— Pembimbing Kemasyarakatan Ahli Pertama (bawaan) —</option>${['PK_PERTAMA', 'PK_MUDA', 'PK_MADYA', 'PK_UTAMA'].map(j => `<option value="${j}" ${u && u.jabatan_fungsional === j ? 'selected' : ''}>${JABATAN_LABEL_FE[j]}</option>`).join('')}</select></div>
       ${baru ? '' : `<div><label>Status</label><select id="uAktif"><option value="1" ${u.aktif ? 'selected' : ''}>Aktif</option><option value="0" ${!u.aktif ? 'selected' : ''} ${kunciPeran ? 'disabled' : ''}>Nonaktif</option></select></div>`}
     </div>
-    <p class="hint">Peran PK: jabatan otomatis mengikuti Jenjang PK; semua PK bisa tugas Anak dan Dewasa, seksi tidak dipakai untuk PK. Nomor telepon genggam untuk WhatsApp, alamat email Google bila ada.</p>
+    <p class="hint">Peran PK: jabatan otomatis mengikuti Jenjang PK dan semua PK bisa tugas Anak/Dewasa (seksi tidak dipakai untuk PK); nomor telepon genggam untuk WhatsApp dan alamat email Google bila ada.</p>
     <label style="margin-top:10px">Peran (Hak Akses menu) <span class="req">*</span></label>
     <div class="role-grid">${Object.entries(PERAN_INFO).map(([k, x]) => `<label class="role-card${kunciPeran ? ' disabled' : ''}"><input type="radio" name="uPeran" value="${k}" ${peranAwal === k ? 'checked' : ''} ${kunciPeran ? 'disabled' : ''}><b>${x.label}</b><span>${x.desc}</span></label>`).join('')}</div>
     ${kunciPeran ? '<p class="hint">Peran dan status tidak bisa diubah di sini: ' + (saya ? 'ini akun Anda sendiri.' : 'ini satu-satunya Admin TU aktif — tambah Admin TU lain dulu.') + '</p>' : ''}
-    <p class="hint">Peran menentukan Hak Akses menu. Pegawai yang membantu tugas Kasubsi bisa diberi Peran Tambahan lewat tombol Atur Peran Tambahan; Fungsi Tugas diatur terpisah lewat tombol Atur Fungsi Tugas.</p>`;
+    <p class="hint">Peran menentukan Hak Akses menu; pegawai pembantu Kasubsi diberi Peran Tambahan lewat tombol Atur Peran Tambahan dan Fungsi Tugas diatur terpisah lewat tombol Atur Fungsi Tugas.</p>`;
 }
 function openUserFormModal(id) {
   if (!userBisaUbah()) { toast('Hanya Admin TU yang bisa mengelola user.', 'err'); return; }
@@ -10636,7 +10636,7 @@ function openUserFormModal(id) {
   if (id && !u) { toast('User tidak ditemukan.', 'err'); return; }
   openModal(u ? 'Ubah User — @' + u.username : 'Tambah User',
     `<form id="userForm" onsubmit="event.preventDefault(); simpanUserForm(${u ? u.id : 'null'})">${userFormModalHTML(u)}</form>`,
-    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('userForm').requestSubmit()">${u ? 'Simpan' : 'Simpan User'}</button>`);
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('userForm').requestSubmit()">${u ? 'Simpan Perubahan' : 'Simpan User'}</button>`);
 }
 function openTambahUserModal() { openUserFormModal(null); }
 function openUserEditor(id) { openUserFormModal(id); }
@@ -10791,8 +10791,8 @@ async function renderHakAkses(v) {
   v.innerHTML = `<div class="card anim-in-1"><div class="card-head"><div><h2>Hak Akses</h2>
     <p class="muted" style="margin:0">Siapa boleh membuka modul apa, dan boleh apa di dalamnya. Perubahan berlaku <b>segera</b> untuk semua user yang sedang memakai sistem.</p></div>
     <div class="btn-row"><button class="ghost" onclick="resetHakAkses()">Kembalikan ke bawaan</button><button class="primary" onclick="simpanHakAkses()">Simpan Perubahan</button></div></div>
-  <p class="hint">Legenda: <b class="cb-lihat-txt">L</b> = Lihat • <b class="cb-buat-txt">B</b> = Tambah • <b class="cb-ubah-txt">U</b> = Ubah • <b class="cb-hapus-txt">H</b> = Hapus • Tingkat akses: <b>Lihat</b> &lt; <b>Kelola</b> &lt; <b>Penuh</b>. Baris <b>Hak Akses</b> terkunci — hanya Admin TU, tidak bisa diberikan ke peran lain dan tidak bisa dicabut dari Admin TU.</p>
-  <p class="hint"><b>Peran Tambahan</b> (Manajemen User → Atur Peran Tambahan): ${(d.peran_tambahan || []).map(t => esc(t.label)).join(' • ')}. Haknya gabungan tugas utama + baris peran Kasubsi di matriks ini (Anak/Dewasa mengikuti seksinya) atau hak fungsi Operator TPP/Operator Persuratan — tidak pernah membuka Manajemen User, Hak Akses, Fungsi Tugas, atau Kelola Kritik &amp; Saran.</p>
+  <p class="hint">Legenda: <b class="cb-lihat-txt">L</b> = Lihat • <b class="cb-buat-txt">B</b> = Tambah • <b class="cb-ubah-txt">U</b> = Ubah • <b class="cb-hapus-txt">H</b> = Hapus • Tingkat akses: <b>Lihat</b> &lt; <b>Kelola</b> &lt; <b>Penuh</b>; baris <b>Hak Akses</b> terkunci hanya Admin TU (tidak bisa diberikan ke peran lain atau dicabut dari Admin TU).</p>
+  <p class="hint"><b>Peran Tambahan</b> (Manajemen User → Atur Peran Tambahan): ${(d.peran_tambahan || []).map(t => esc(t.label)).join(' • ')}; haknya gabungan tugas utama + baris peran Kasubsi di matriks ini (Anak/Dewasa mengikuti seksinya) atau hak fungsi Operator TPP/Operator Persuratan — tidak pernah membuka Manajemen User, Hak Akses, Fungsi Tugas, atau Kelola Kritik &amp; Saran.</p>
   <div class="table-wrap"><table class="hak-table"><thead><tr><th>Modul</th>${peranList.map(p => `<th title="${esc(p.deskripsi)}">${esc(HAK_PERAN_SINGKAT[p.kode] || p.label)}<div class="th-sub">${esc(p.label)}</div></th>`).join('')}</tr></thead><tbody>
   ${d.modul.map(m => `<tr><td><b>${esc(m.label)}</b><div class="muted small">${esc(m.deskripsi)}</div>${m.kode === 'hak-akses' ? '<span class="badge gold">🔒 Terkunci</span>' : ''}</td>${peranList.map(p => `<td>${cellHTML(m, p)}</td>`).join('')}</tr>`).join('')}
   </tbody></table></div></div>
@@ -10821,7 +10821,7 @@ async function simpanHakAkses() {
     } catch (e) { toast(e.message, 'err'); }
   };
   const cabut = ubah.filter(u => u._cabut).length;
-  if (cabut) confirmModal('Simpan perubahan hak akses?', `Ada ${cabut} sel yang aksesnya DICABUT. Peran yang kehilangan akses langsung tidak bisa membuka modul/aksi itu lagi — termasuk menu yang hilang dari layar mereka. Lanjutkan?`, 'Ya, simpan', jalankan);
+  if (cabut) confirmModal('Simpan Perubahan hak akses?', `Ada ${cabut} sel yang aksesnya DICABUT. Peran yang kehilangan akses langsung tidak bisa membuka modul/aksi itu lagi — termasuk menu yang hilang dari layar mereka. Lanjutkan?`, 'Ya, simpan', jalankan);
   else jalankan();
 }
 function resetHakAkses() {
@@ -10849,7 +10849,7 @@ async function renderFungsi(v) {
   v.innerHTML = `<div class="card anim-in-1"><div class="card-head"><div><h2>Fungsi Tugas</h2>
     <p class="muted" style="margin:0">Satu pegawai boleh memegang <b>lebih dari satu fungsi</b> — haknya digabung (union) dengan hak peran. Fungsi hanya <b>menambah</b> izin, tidak pernah mencabut. Perubahan berlaku <b>segera</b>.</p></div>
     <div class="btn-row"><button class="ghost" onclick="resetFungsiHak()">Kembalikan ke bawaan</button><button class="primary" onclick="simpanFungsiHak()">Simpan Perubahan</button></div></div>
-  <p class="hint">Legenda: <b class="cb-lihat-txt">L</b> = Lihat • <b class="cb-buat-txt">S</b> = Submit • <b class="cb-ubah-txt">E</b> = Edit • <b class="cb-hapus-txt">H</b> = Hapus — <b>terkunci</b>: hapus hanya Kepala/Kasi/Admin TU (atur di matriks Hak Akses). Modul Manajemen User &amp; Hak Akses tidak bisa diberikan lewat fungsi.</p>
+  <p class="hint">Legenda: <b class="cb-lihat-txt">L</b> = Lihat • <b class="cb-buat-txt">S</b> = Submit • <b class="cb-ubah-txt">E</b> = Edit • <b class="cb-hapus-txt">H</b> = Hapus — <b>terkunci</b>: hapus hanya Kepala/Kasi/Admin TU (atur di matriks Hak Akses) dan modul Manajemen User &amp; Hak Akses tidak bisa diberikan lewat fungsi.</p>
   <div class="tabs tab-adaptif" role="tablist" aria-label="Fungsi Tugas">${d.fungsi.map(f => `<button type="button" role="tab" data-tab="${f.kode}" aria-selected="${f.kode === FUNGSI_PILIH}" aria-label="${esc(f.nama)}" title="${esc(f.nama)}" class="${f.kode === FUNGSI_PILIH ? 'active' : ''}" onclick="pilihFungsi('${f.kode}')">${tabIkonHTML(/TPP/.test(f.kode) ? 'gavel' : /PERSURATAN/.test(f.kode) ? 'doc' : /REGISTRASI/.test(f.kode) ? 'clipboard' : /BIMKER/.test(f.kode) ? 'briefcase' : /BIMKEMAS/.test(f.kode) ? 'users' : 'shield')}<span class="tab-label">${esc(f.nama)}</span>${f.otomatis ? '<span class="tab-count">Otomatis</span>' : ''}</button>`).join('')}</div>
   <div id="fungsiPanel">${fungsiPanelHTML()}</div></div>`;
 }
@@ -10996,7 +10996,7 @@ function klienPickerHTML(prefix, label, konteks) {
     <div id="${prefix}Saran" class="klien-saran dd-list hidden" role="listbox"></div>
   </div>
   <select id="${prefix}Sel" class="picker-sel hidden" aria-hidden="true" tabindex="-1"><option value="">— Cari klien dulu, lalu pilih dari daftar —</option></select>
-  <p class="hint">${terdaftar ? 'Hanya klien Aktif Bimbingan (terdaftar pembimbingan aktif) yang tampil. Klien yang baru Litmas atau sudah Berakhir harus registrasi pembimbingan dulu.' : 'Ketik nama/no registrasi, lalu klik saran.'}</p>`;
+  <p class="hint">${terdaftar ? 'Hanya klien Aktif Bimbingan (terdaftar pembimbingan aktif) yang tampil; klien yang baru Litmas atau sudah Berakhir harus registrasi pembimbingan dulu.' : 'Ketik nama/no registrasi, lalu klik saran.'}</p>`;
 }
 const PESAN_BELUM_TERDAFTAR_UI = 'Klien ini belum terdaftar layanan pembimbingan aktif — registrasi pembimbingan dulu berdasarkan SK reintegrasi/penetapan hakim.';
 function klienSedangDibimbingUI(k) { return !!k && k.keaktifan === 'aktif'; }
@@ -11322,7 +11322,7 @@ async function loadLitmasList() {
     const d = await api('/api/litmas?' + qs.toString());
     const pg = pagedRows(d);
     LITMAS_ROWS = pg.rows; LITMAS.page = pg.page; LITMAS_PERKAT = d.perKategori || null;
-    if (!pg.rows.length) { el.innerHTML = emptyState('📄', 'Tidak ada Litmas yang cocok', 'Coba ubah tahun Litmas (saat ini: ' + (LITMAS.tahun === 'semua' ? 'semua tahun' : LITMAS.tahun === 'tanpa' ? 'tanpa tahun register Litmas' : 'tahun ' + LITMAS.tahun) + ') atau hapus filter status / PK.'); return; }
+    if (!pg.rows.length) { el.innerHTML = emptyState('📄', 'Tidak ada Litmas yang cocok', 'Coba ubah tahun Litmas (saat ini: ' + (LITMAS.tahun === 'semua' ? 'semua tahun' : LITMAS.tahun === 'tanpa' ? 'tanpa tahun register Litmas' : 'tahun ' + LITMAS.tahun) + ') atau reset filter status/PK.'); return; }
     el.innerHTML = `${LITMAS_PERKAT ? `<p class="hint" style="margin:0 0 8px"><span class="meta-penanda info">Dewasa ${LITMAS_PERKAT.Dewasa || 0}</span> • <span class="meta-penanda violet">Anak ${LITMAS_PERKAT.Anak || 0}</span> <span class="muted">dari ${pg.total} Litmas hasil filter saat ini</span></p>` : ''}<div class="table-wrap"><table><thead><tr><th>Nomor Register Litmas</th><th>Klien</th><th>Kategori</th><th>Jenis Litmas</th><th>Pemohon</th><th>Tenggat</th><th>Kelengkapan</th><th>PK</th><th>Progres</th><th>Anev</th><th>Rekomendasi</th><th></th></tr></thead><tbody>
     ${pg.rows.map(l => { const jl = jenisLitmasByKode(l.jenis_litmas); return `<tr>
       <td><button class="linklike" onclick="openLitmasDetail(${l.id})">${esc(l.no_permintaan || '-')}</button>${l.no_registrasi_litmas ? `<br><span class="muted small">Nomor surat keluar: ${esc(l.no_registrasi_litmas)}</span>` : ''}</td>
@@ -11531,7 +11531,7 @@ function pendampinganSectionHTML(k) {
   const daftar = k.pendampingan || [];
   return `
     <div class="card-head"><h3>Pendampingan</h3>${bisaBagianRegistrasi() ? `<button class="primary sm noprint" onclick="show('registrasi-wizard', {fresh:true})" title="Wizard Registrasi: data klien, penjamin, assign layanan, penunjukan PK">+ Registrasi Baru</button>` : ''}</div>
-    ${daftar.length ? daftar.map(r => `<div class="list-row"><div class="grow"><b>${esc(r.no_register || 'Tanpa nomor')}</b> <span class="badge ${r.status === 'Selesai' ? '' : 'warn'}">${esc(r.status)}</span><div class="meta">${esc(r.jenis_label || JENIS_PENDAMPINGAN_LABEL[r.jenis] || r.jenis)} • ${fmtTgl(r.tgl_pendampingan || r.tgl_registrasi)} • PK: ${esc(r.pk_nama || 'PK belum tertaut')}${r.asal_permintaan ? ' • ' + esc(r.asal_permintaan) : ''}</div>${r.hasil ? `<div class="meta"><b>Hasil:</b> ${esc(r.hasil)}</div>` : ''}</div><div class="btn-row"><button class="ghost sm noprint" onclick="openPendampinganDetail(${r.id})">Lihat</button>${bisaArsip() ? `<button class="ghost sm noprint" onclick="openArsipModal('pendampingan', ${r.id}, '${esc(r.no_register || 'Pendampingan')}', 'profil')">Arsipkan</button>` : ''}</div></div>`).join('')
+    ${daftar.length ? daftar.map(r => `<div class="list-row"><div class="grow"><b>${esc(r.no_register || 'Tanpa nomor')}</b> <span class="badge ${r.status === 'Selesai' ? '' : 'warn'}">${esc(r.status)}</span><div class="meta">${esc(r.jenis_label || JENIS_PENDAMPINGAN_LABEL[r.jenis] || r.jenis)} • ${fmtTgl(r.tgl_pendampingan || r.tgl_registrasi)} • PK: ${esc(r.pk_nama || 'PK belum tertaut')}${r.asal_permintaan ? ' • ' + esc(r.asal_permintaan) : ''}</div>${r.hasil ? `<div class="meta"><b>Hasil:</b> ${esc(r.hasil)}</div>` : ''}</div><div class="btn-row"><button class="ghost sm noprint" onclick="openPendampinganDetail(${r.id})">Detail</button>${bisaArsip() ? `<button class="ghost sm noprint" onclick="openArsipModal('pendampingan', ${r.id}, '${esc(r.no_register || 'Pendampingan')}', 'profil')">Arsipkan</button>` : ''}</div></div>`).join('')
       : emptyState('🤝', 'Belum ada pendampingan', 'Pendampingan lahir dari Assign Layanan wizard Registrasi (Kepolisian, Kejaksaan, Pengadilan, termasuk Diversi).', '')}`;
 }
 
@@ -11969,7 +11969,7 @@ async function openAjukanKlienModal(sidangId) {
       <label>Deskripsi usulan</label><textarea id="ajkDeskripsi" rows="2" placeholder="Ringkasan usulan untuk sidang…"></textarea>${aiTombolHTML('ajkDeskripsi', 'Deskripsi usulan Sidang TPP')}
       <label>Kelengkapan berkas</label><select id="ajkKelengkapan"><option value="">— Pilih —</option><option>Lengkap</option><option>Belum Lengkap</option></select>
       <label>Tingkat risiko</label><select id="ajkRisiko"><option value="">— Pilih —</option><option>Rendah</option><option>Sedang</option><option>Tinggi</option></select>
-      <p class="hint">Belum ada di antrean? Selesaikan Litmas berbukti lalu lolos anev dulu — kasusnya masuk antrean otomatis.</p>
+      <p class="hint">Kasus masuk antrean otomatis sesudah Litmas berbukti lolos anev.</p>
     </form>`,
     `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('ajukanForm').requestSubmit()">Daftarkan ke Jadwal Ini</button>`);
   try {
@@ -12181,7 +12181,7 @@ function openProgramKerjaEditModal(id) {
       <label>Tanggal selesai</label><input id="mPrEditSelesai" type="date" value="${esc(p.tgl_selesai || '')}">
       <label>Penyelenggara</label><input id="mPrEditPenyelenggara" value="${esc(p.penyelenggara || '')}">
     </form>`,
-    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('progEditForm').requestSubmit()">Simpan</button>`);
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('progEditForm').requestSubmit()">Simpan Perubahan</button>`);
 }
 async function submitProgramKerjaEdit(id) {
   const body = { status: $('#mPrEditStatus').value, tgl_mulai: $('#mPrEditMulai').value || null, tgl_selesai: $('#mPrEditSelesai').value || null, penyelenggara: $('#mPrEditPenyelenggara').value.trim() };
@@ -12237,7 +12237,7 @@ function openPenempatanEditModal(id) {
       <label>Tanggal selesai</label><input id="mPnEditSelesai" type="date" value="${esc(p.tgl_selesai || '')}">
       <label>Catatan</label><textarea id="mPnEditCatatan" rows="2">${esc(p.catatan || '')}</textarea>
     </form>`,
-    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('penEditForm').requestSubmit()">Simpan</button>`);
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('penEditForm').requestSubmit()">Simpan Perubahan</button>`);
 }
 async function submitPenempatanEdit(id) {
   const body = { status: $('#mPnEditStatus').value, tgl_selesai: $('#mPnEditSelesai').value || null, catatan: $('#mPnEditCatatan').value.trim() };
@@ -12257,7 +12257,7 @@ async function openMonitoringModal(penId) {
       <label>Status penempatan saat ini</label><input id="mMonStatus" placeholder="cth: Bekerja baik / Perlu pendampingan">
       <label>Catatan monitoring <span class="req">*</span></label><textarea id="mMonCatatan" rows="3" placeholder="Hasil kunjungan / komunikasi dengan pemberi kerja…" required></textarea>
     </form>`,
-    `<button class="ghost" onclick="closeModal()">Tutup</button><button class="primary" onclick="document.getElementById('monForm').requestSubmit()">Simpan Monitoring</button>`);
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('monForm').requestSubmit()">Simpan Monitoring</button>`);
 }
 async function submitMonitoring(penId) {
   const body = { tanggal: $('#mMonTgl').value, status: $('#mMonStatus').value.trim(), catatan: $('#mMonCatatan').value.trim() };
@@ -12479,7 +12479,7 @@ async function loadPelanggaranList() {
     const d = await api('/api/pelanggaran?' + qs.toString());
     const pg = pagedRows(d);
     PEL_ROWS = pg.rows; PEL.page = pg.page;
-    if (!pg.rows.length) { el.innerHTML = emptyState('✅', 'Tidak ada pelanggaran yang cocok', 'Coba ubah kata kunci atau hapus filter tingkat.'); return; }
+    if (!pg.rows.length) { el.innerHTML = emptyState('✅', 'Tidak ada pelanggaran yang cocok', 'Coba ubah kata kunci atau reset filter tingkat.'); return; }
     el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Klien</th><th>Jenis Pelanggaran</th><th>Tingkat</th><th>Tindak Lanjut</th><th>Keterangan</th><th></th></tr></thead><tbody>
     ${pg.rows.map(p => `<tr><td>${fmtTgl(p.tanggal)}</td>
       <td><button class="linklike" onclick="show('profil',${p.klien_id})">${esc(p.klien_nama)}</button><br><span class="muted small">${esc(noRegTampil(p))}</span></td>
@@ -12499,7 +12499,7 @@ function openPelanggaranEditModal(id) {
       <label>Tindak lanjut</label><input id="mPelEditTindak" value="${esc(p.tindak_lanjut || '')}" placeholder="cth: Pemanggilan & pembinaan oleh PK">
       <label>Keterangan</label><textarea id="mPelEditKet" rows="3">${esc(p.keterangan || '')}</textarea>
     </form>`,
-    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('pelEditForm').requestSubmit()">Simpan</button>`);
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('pelEditForm').requestSubmit()">Simpan Perubahan</button>`);
 }
 async function submitPelanggaranEdit(id) {
   const body = { tingkat: $('#mPelEditTingkat').value, tindak_lanjut: $('#mPelEditTindak').value.trim(), keterangan: $('#mPelEditKet').value.trim() };
@@ -12557,7 +12557,7 @@ function openUsulanModal() {
       <label>Alasan usulan — Permenkumham 7/2022 Pasal 139 <span class="req">*</span></label><select id="mUsAlasan">${(ALASAN_PENCABUTAN.length ? ALASAN_PENCABUTAN : DEFAULT_ALASAN_PENCABUTAN).map(a => `<option>${esc(a)}</option>`).join('')}</select>
       <label>Catatan tambahan</label><textarea id="mUsCatatan" rows="2" placeholder="Uraian tambahan / bukti pendukung…"></textarea>
       <label>Tanggal usulan <span class="req">*</span></label><input id="mUsTgl" type="date" value="${todayISO(0)}" required>
-      <p class="hint">Usulan berstatus "Diajukan" sampai diputuskan Kepala Bapas / Kasi. Keputusan tidak mengubah status klien secara otomatis.</p>
+      <p class="hint">Usulan berstatus "Diajukan" sampai diputuskan Kepala Bapas / Kasi dan keputusan tidak mengubah status klien secara otomatis.</p>
     </form>`,
     `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('usulanForm').requestSubmit()">Ajukan Usulan</button>`);
 }
@@ -12591,7 +12591,7 @@ function openUsulanStatusModal(id) {
       ${canDecide ? '' : '<p class="hint">Hanya Kepala Bapas / Kasi yang dapat menyetujui atau menolak usulan.</p>'}
       <label>Catatan keputusan</label><textarea id="mUsCatatan" rows="2">${esc(u.catatan_keputusan || '')}</textarea>
     </form>`,
-    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('usStatusForm').requestSubmit()">Simpan</button>`);
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('usStatusForm').requestSubmit()">Simpan Perubahan</button>`);
 }
 async function submitUsulanStatus(id) {
   const body = { status: $('#mUsStatus').value, catatan_keputusan: $('#mUsCatatan').value.trim() };
@@ -12649,7 +12649,7 @@ async function loadPenutupanRekap() {
       ${rekap.map(r => `<tr><td><b>${esc(bukuLabel(r.buku || r.kode_buku))}</b></td><td><b>${r.jumlah}</b></td></tr>`).join('')}
       <tr><td><b>Total</b></td><td><b>${rekap.reduce((a, r) => a + (r.jumlah || 0), 0)}</b></td></tr>
     </tbody></table></div>` : '<p class="muted">Belum ada rekap untuk tahun ini.</p>'}
-    ${penutupan.length ? `<div class="section-label">Penutupan yang sudah dicatat</div>${penutupan.map(p => `<div class="list-row"><div class="grow"><b>Tutup ${fmtTgl(p.tanggal_tutup)}</b><div class="meta">${esc(p.catatan_ba || 'Tanpa catatan BA')}</div></div></div>`).join('')}` : '<p class="hint">Belum ada penutupan tahun ini. Penutupan tiap akhir tahun / pergantian Kepala Bapas.</p>'}`;
+    ${penutupan.length ? `<div class="section-label">Penutupan yang sudah dicatat</div>${penutupan.map(p => `<div class="list-row"><div class="grow"><b>Tutup ${fmtTgl(p.tanggal_tutup)}</b><div class="meta">${esc(p.catatan_ba || 'Tanpa catatan BA')}</div></div></div>`).join('')}` : '<p class="hint">Belum ada penutupan tahun ini; penutupan dilakukan tiap akhir tahun / pergantian Kepala Bapas.</p>'}`;
   } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat penutupan register: ${esc(e.message)}</div>`; }
 }
 async function submitPenutupan() {
@@ -12810,7 +12810,7 @@ async function loadLaporan() {
         <tr><td>Litmas Saja (non-reintegrasi)</td><td><b>${d.klienLitmasSaja ?? '—'}</b></td></tr>
       </tbody></table></div>
       ${d.litmasRincian ? `<p class="hint" style="margin-top:10px">Litmas klien terdaftar pembimbingan: <b>${d.litmasRincian.terdaftar.baris}</b> baris / ${d.litmasRincian.terdaftar.klien} klien (${d.litmasRincian.terdaftar.masuk} Masuk • ${d.litmasRincian.terdaftar.selesai} Selesai) • Litmas-only: <b>${d.litmasRincian.litmas_only.baris}</b> baris / ${d.litmasRincian.litmas_only.klien} klien (${d.litmasRincian.litmas_only.masuk} Masuk • ${d.litmasRincian.litmas_only.selesai} Selesai)</p>` : ''}
-      <p class="hint">Aktif Bimbingan = ada SK/penetapan + berjalan. Berakhir — Arsip = pernah dibimbing lalu berakhir / bebas murni, terarsip otomatis dan keluar dari hitungan aktif Beranda; di Laporan tetap terhitung historis. Belum Aktif Bimbingan = Litmas reintegrasi, belum pernah pembimbingan. Litmas Saja = Litmas non-reintegrasi, tidak masuk layanan bimbingan.</p></div>` : ''}
+      <p class="hint">Aktif Bimbingan = ada SK/penetapan + berjalan; Berakhir — Arsip = pernah dibimbing lalu berakhir/bebas murni (terarsip otomatis, keluar hitungan aktif Beranda, tetap terhitung historis di Laporan); Belum Aktif Bimbingan = Litmas reintegrasi belum pernah pembimbingan; Litmas Saja = Litmas non-reintegrasi di luar layanan bimbingan.</p></div>` : ''}
     <div class="grid-2" style="margin-top:16px">
       <div class="card" style="margin-bottom:0"><h3>Klien per Program</h3>${subStacked}${progParts.length ? stackedBarsHTML(progParts) : '<p class="muted">Belum ada data program.</p>'}</div>
       <div class="card" style="margin-bottom:0"><h3>Klien per Kecamatan</h3>${subStacked}${kecParts.length ? stackedBarsHTML(kecParts) : '<p class="muted">Belum ada data kecamatan.</p>'}</div>
@@ -12831,7 +12831,7 @@ async function loadLaporan() {
       <div><div class="section-label" style="margin-top:0">Rekap per PK</div>
         <div class="table-wrap"><table><tbody>${(d.perPK || []).map(p => `<tr><td>${esc(p.nama)}</td><td><b>${p.jumlah}</b></td></tr>`).join('') || '<tr><td colspan="2" class="muted">Belum ada data.</td></tr>'}</tbody></table></div></div>
     </div>`}
-    <p class="hint" style="margin-top:14px">Definisi: angka bulan ${esc(d.bulan)} memakai tanggal aslinya — klien baru dari tanggal register, Litmas masuk dari tanggal diterima, Litmas selesai dari tanggal kirim Srikandi, klien selesai dari tanggal pengakhiran/akhir bimbingan; bukan tanggal data dimasukkan. Yang tanggal aslinya kosong tidak dihitung pada bulan mana pun${(d.klienBaruTanpaTanggalRegister || d.litmasMasukTanpaTanggal || d.litmasSelesaiTanpaTanggal) ? ` (tanpa tanggal terbaca: klien ${d.klienBaruTanpaTanggalRegister || 0} • Litmas masuk ${d.litmasMasukTanpaTanggal || 0} • Litmas selesai ${d.litmasSelesaiTanpaTanggal || 0})` : ''}. Litmas dihitung sepanjang waktu per status; sidang bulan ini = sidang berpeserta dalam scope Anda.</p>
+    <p class="hint" style="margin-top:14px">Definisi: angka bulan ${esc(d.bulan)} memakai tanggal aslinya — klien baru dari tanggal register, Litmas masuk dari tanggal diterima, Litmas selesai dari tanggal kirim Srikandi, klien selesai dari tanggal pengakhiran/akhir bimbingan; bukan tanggal data dimasukkan, dan yang tanggal aslinya kosong tidak dihitung pada bulan mana pun${(d.klienBaruTanpaTanggalRegister || d.litmasMasukTanpaTanggal || d.litmasSelesaiTanpaTanggal) ? ` (tanpa tanggal terbaca: klien ${d.klienBaruTanpaTanggalRegister || 0} • Litmas masuk ${d.litmasMasukTanpaTanggal || 0} • Litmas selesai ${d.litmasSelesaiTanpaTanggal || 0})` : ''}; Litmas dihitung sepanjang waktu per status dan sidang bulan ini = sidang berpeserta dalam scope Anda.</p>
     ${isPK
       ? `<div class="notice" style="margin-top:14px"><b>Aktivitas beban kasus Anda — bulan ${esc(d.bulan)}:</b> Klien baru bulan ini <b>${d.klienBaruBulanIni ?? '—'}</b> • Litmas masuk bulan ini <b>${d.litmas_masuk_bulan ?? '—'}</b> • Litmas selesai bulan ini <b>${d.litmas_selesai_bulan ?? '—'}</b>.</div>`
       : (d.registrasiBulanIni !== undefined || d.litmas_masuk_bulan !== undefined || d.litmas_selesai_bulan !== undefined) ? `<div class="notice" style="margin-top:14px"><b>Pelaporan bulanan ke Kanwil (tembusan Kabid Bimkemas) — bulan ${esc(d.bulan)}:</b> Registrasi bulan ini <b>${d.registrasiBulanIni ?? d.klienBaruBulanIni ?? '—'}</b> • Litmas masuk bulan ini <b>${d.litmas_masuk_bulan ?? '—'}</b> • Litmas selesai bulan ini <b>${d.litmas_selesai_bulan ?? '—'}</b>.</div>` : `<p class="hint" style="margin-top:14px">Laporan pelaksanaan registrasi Klien + Litmas disampaikan Kepala Bapas setiap bulan ke Kanwil (tembusan Kabid Bimkemas).</p>`}
@@ -13123,10 +13123,10 @@ async function renderRegistrasi(v, opts) {
     <div class="card-head"><div><h2>Registrasi</h2><p class="muted" style="margin:0">Klien → penjamin → layanan → PK. Langkah berubah otomatis mengikuti langkah wizard. Klik baris untuk lanjut.</p></div>
     ${bisaBagianRegistrasi() ? `<button class="gold" onclick="show('registrasi-wizard', {fresh:true})" title="Wizard Registrasi: data klien, penjamin, assign layanan, penunjukan PK">+ Registrasi Baru</button>` : ''}</div>
     ${regKartuStatistikV444(meta)}
-    <p class="hint" style="margin-top:10px">Kartu mengikuti <b>isi registrasi dalam cakupan Anda</b>${meta.scope_teks ? ' (' + esc(meta.scope_teks) + ')' : ''} — hanya kelompok yang benar-benar ada yang tampil, klik kartu untuk menyaring tabel, klik lagi untuk melepas. Klien lama tanpa baris antrean tidak masuk hitungan — cari lewat Ubah Data Klien.</p>
+    <p class="hint" style="margin-top:10px">Kartu mengikuti <b>isi registrasi dalam cakupan Anda</b>${meta.scope_teks ? ' (' + esc(meta.scope_teks) + ')' : ''} — hanya kelompok yang benar-benar ada yang tampil, klik kartu untuk menyaring tabel dan klik lagi untuk melepas; klien lama tanpa baris antrean tidak masuk hitungan dan dicari lewat Ubah Data Klien.</p>
     ${bisaBagianRegistrasi() ? `<div class="divider"></div>
     <div class="section-label">Ubah Data Klien</div>
-    <p class="hint">Semua klien, termasuk klien lama yang tidak ada di antrean di atas. Cari nama atau nomor register, lalu klik Ubah Data — data klien, penjamin, dan assign layanan diubah di wizard yang sama tanpa membuat antrean baru.</p>
+    <p class="hint">Semua klien termasuk klien lama di luar antrean di atas; cari nama/nomor register lalu klik Ubah Data untuk mengubah data klien, penjamin, dan assign layanan di wizard yang sama tanpa antrean baru.</p>
     <div class="toolbar"><div class="search"><input id="regUbahCari" placeholder="Cari nama / no register / no register lama…" value="${esc(REG_UBAH.q)}" oninput="REG_UBAH.q=this.value; debounced('reg-ubah', () => cariKlienUbahV390(1))"></div></div>
     <div id="regUbahHasil">${regUbahHasilHTML()}</div>
     <div class="divider"></div>` : ''}
@@ -13188,7 +13188,7 @@ async function loadAnakBelumLengkapV395() {
   el.innerHTML = `<div class="divider"></div>
   <div class="section-label">Data Anak Belum Lengkap (${REG_ANAK.totalSemua})</div>
   <div class="toolbar anak-filter-v442"><div class="search"><input aria-label="Cari data anak belum lengkap" placeholder="Cari nama / no register / pemohon / layanan / data kurang…" value="${esc(REG_ANAK.q)}" oninput="REG_ANAK.q=this.value; REG_ANAK.page=1; debounced('reg-anak', loadAnakBelumLengkapV395)"></div>
-  ${REG_ANAK.q ? '<button class="ghost sm" onclick="REG_ANAK.q=\'\'; REG_ANAK.page=1; loadAnakBelumLengkapV395()">Reset pencarian</button>' : ''}</div>
+  ${REG_ANAK.q ? '<button class="ghost sm" onclick="REG_ANAK.q=\'\'; REG_ANAK.page=1; loadAnakBelumLengkapV395()">Reset filter</button>' : ''}</div>
   ${rows.length ? `<div class="table-wrap tabel-rapi-v407 anak-table-wrap-v442"><table class="tabel-rapi-v407 anak-table-v442"><thead><tr><th>No</th><th>Klien</th><th>No Register</th><th>Layanan</th><th>Pemohon</th><th>Data Kurang</th><th>Aksi</th></tr></thead><tbody>
     ${rows.map((r, i) => `<tr>
       <td data-label="No">${dari + i}</td>
@@ -13200,7 +13200,7 @@ async function loadAnakBelumLengkapV395() {
       <td data-label="Aksi">${bisaBagianRegistrasi() ? `<button class="primary sm" onclick="regUbahDataKlien(${r.klien_id})">Ubah Data</button>` : '<span class="muted small">Bagian Registrasi</span>'}</td>
     </tr>`).join('')}
     </tbody></table></div>` + pager
-    : emptyState('✓', REG_ANAK.q ? 'Tidak ada data anak yang cocok' : 'Data anak sudah lengkap', REG_ANAK.q ? 'Coba kata kunci lain atau reset pencarian.' : 'Tidak ada data anak registrasi 2027 ke depan yang belum lengkap.', REG_ANAK.q ? '<p><button class="ghost sm" onclick="REG_ANAK.q=\'\'; REG_ANAK.page=1; loadAnakBelumLengkapV395()">Reset pencarian</button></p>' : '') + (REG_ANAK.q ? pager : '')}`;
+    : emptyState('✓', REG_ANAK.q ? 'Tidak ada data anak yang cocok' : 'Data anak sudah lengkap', REG_ANAK.q ? 'Coba kata kunci lain atau reset filter.' : 'Tidak ada data anak registrasi 2027 ke depan yang belum lengkap.', REG_ANAK.q ? '<p><button class="ghost sm" onclick="REG_ANAK.q=\'\'; REG_ANAK.page=1; loadAnakBelumLengkapV395()">Reset filter</button></p>' : '') + (REG_ANAK.q ? pager : '')}`;
 }
 function syncRegTahapCards() { syncRegKartuV444(); }
 function regFilterTahap(t) {
@@ -13228,7 +13228,7 @@ function renderRegistrasiTable() {
       <button class="ghost sm" ${REGF.page >= REG_TOTAL_PAGES ? 'disabled' : ''} onclick="regGantiHalamanV439(${REGF.page + 1})">Berikutnya →</button>
     </div></div>`;
   if (!rows.length) {
-    el.innerHTML = emptyState('📥', 'Tidak ada registrasi yang cocok', 'Coba ubah kata kunci atau reset filter pencarian / kategori / status / tahap / PK / tahun.', `<p><button class="ghost sm" onclick="regResetFilterV439()">Reset filter</button>${bisaBagianRegistrasi() ? ` <button class="gold sm" onclick="show('registrasi-wizard', {fresh:true})">+ Registrasi Baru</button>` : ''}</p>`) + pager;
+    el.innerHTML = emptyState('📥', 'Tidak ada registrasi yang cocok', 'Coba ubah kata kunci atau reset filter kategori/status/tahap/PK/tahun.', `<p><button class="ghost sm" onclick="regResetFilterV439()">Reset filter</button>${bisaBagianRegistrasi() ? ` <button class="gold sm" onclick="show('registrasi-wizard', {fresh:true})">+ Registrasi Baru</button>` : ''}</p>`) + pager;
     return;
   }
   el.innerHTML = `<div class="table-wrap reg-table-wrap tabel-rapi-v407"><table class="reg-table reg-table-v444 tabel-rapi-v407"><colgroup><col class="reg-col-no"><col class="reg-col-tgl"><col class="reg-col-klien"><col class="reg-col-noreg"><col class="reg-col-jenis"><col class="reg-col-tahap"><col class="reg-col-pk"><col class="reg-col-petugas"><col class="reg-col-aksi"></colgroup><thead><tr><th>No</th><th>Tgl Diterima</th><th>Klien</th><th>No Registrasi</th><th>Jenis Masuk</th><th>Tahap</th><th>PK</th><th>Petugas Penerima</th><th>Aksi</th></tr></thead><tbody>
@@ -13239,7 +13239,7 @@ function renderRegistrasiTable() {
     <td data-label="Tahap">${regTahapBadge(r.tahap)}</td>
     <td data-label="PK">${esc(r.pk_nama || 'Belum ada PK')}</td>
     <td data-label="Petugas Penerima">${esc(r.petugas_penerima || '-')}</td>
-    <td data-label="Aksi" class="reg-sel-aksi-v444"><div class="btn-row reg-aksi-v444">${bisaBagianRegistrasi() && !['SELESAI', 'DITOLAK', 'DIBATALKAN'].includes(r.tahap) ? `<button class="primary sm" onclick="event.stopPropagation(); regLanjutkan(${r.id})">Lanjutkan →</button>` : ''}${bisaBagianRegistrasi() && r.klien_id && r.tahap !== 'DIBATALKAN' ? `<button class="ghost sm" onclick="event.stopPropagation(); regUbahData(${r.id})">Ubah Data</button>` : ''}${regAksiSalahPilihHTML(r, 'list')}<button class="ghost sm" onclick="event.stopPropagation(); show('registrasi', ${r.id})">Lihat</button></div></td></tr>`).join('')}
+    <td data-label="Aksi" class="reg-sel-aksi-v444"><div class="btn-row reg-aksi-v444">${bisaBagianRegistrasi() && !['SELESAI', 'DITOLAK', 'DIBATALKAN'].includes(r.tahap) ? `<button class="primary sm" onclick="event.stopPropagation(); regLanjutkan(${r.id})">Lanjutkan →</button>` : ''}${bisaBagianRegistrasi() && r.klien_id && r.tahap !== 'DIBATALKAN' ? `<button class="ghost sm" onclick="event.stopPropagation(); regUbahData(${r.id})">Ubah Data</button>` : ''}${regAksiSalahPilihHTML(r, 'list')}<button class="ghost sm" onclick="event.stopPropagation(); show('registrasi', ${r.id})">Detail</button></div></td></tr>`).join('')}
   </tbody></table></div>` + pager;
 }
 function regStepForTahap(tahap, hasKlien) {
@@ -13836,7 +13836,7 @@ function regWizKlienFormHTML(k) {
     <div><label>NIK <span class="req">*</span></label><input id="wNik" placeholder="16 digit NIK" maxlength="16" value="${esc(v.nik || '')}"></div>
     <div><label>Tempat lahir <span class="req">*</span></label><input id="wTempatLahir" placeholder="cth: Jakarta" value="${esc(v.tempat_lahir || '')}"></div>
     <div><label>Tanggal lahir <span class="req">*</span></label><input id="wLahir" type="date" value="${esc(lahir)}" onchange="perbaruiUmurOtomatis('wLahir','wUmurInfo','wKategori')"><p class="hint" id="wUmurInfo">${lahir ? 'Umur: ' + esc(umurLabel(lahir)) : 'Umur terisi otomatis dari tanggal lahir.'}</p></div>
-    <div><label>Jenis kelamin <span class="req">*</span></label><select id="wJk"><option value="" ${v.jenis_kelamin ? '' : 'selected'}>Belum diketahui</option><option value="L" ${v.jenis_kelamin === 'L' ? 'selected' : ''}>Laki-laki</option><option value="P" ${v.jenis_kelamin === 'P' ? 'selected' : ''}>Perempuan</option></select><p class="hint">Dewasa wajib dipilih. Anak: boleh belum diketahui dulu — masuk Data Belum Lengkap Bagian Registrasi.</p></div>
+    <div><label>Jenis kelamin <span class="req">*</span></label><select id="wJk"><option value="" ${v.jenis_kelamin ? '' : 'selected'}>Belum diketahui</option><option value="L" ${v.jenis_kelamin === 'L' ? 'selected' : ''}>Laki-laki</option><option value="P" ${v.jenis_kelamin === 'P' ? 'selected' : ''}>Perempuan</option></select><p class="hint">Dewasa wajib dipilih; Anak boleh belum diketahui dulu dan masuk Data Belum Lengkap Bagian Registrasi.</p></div>
     <div><label>Kewarganegaraan <span class="req">*</span></label><input id="wKewarganegaraan" placeholder="cth: Indonesia" value="${esc(v.kewarganegaraan || (k ? '' : 'Indonesia'))}"></div>
     <div><label>Agama <span class="req">*</span></label><select id="wAgama">${agamaOptions(v.agama || '')}</select></div>
     <div><label>Pekerjaan Terakhir <span class="req">*</span></label><input id="wPekerjaan" placeholder="Pilih / ketik pekerjaan" list="dl-pekerjaan" value="${esc(v.pekerjaan || '')}"></div>
@@ -13860,7 +13860,7 @@ function regWizStep1HTML() {
     // yang sama (nomor registrasi tetap, tanpa klien duplikat).
     return `<div class="ok"><b>Ubah Data Klien:</b> ${esc(k.nama)} (${esc(noRegTampil(k) || '-')}) • ${esc(k.kategori || '-')} • ${programLabel(k.jenis_program)} • Status: ${esc(k.status || '-')}</div>
     ${dataAnakBelumLengkapNoticeHTML(k.data_belum_lengkap)}
-    <p class="hint">Nomor registrasi tidak berubah. Perkara &amp; program diubah di tab Assign Layanan.</p>
+    <p class="hint">Nomor registrasi tidak berubah; perkara &amp; program diubah di tab Assign Layanan.</p>
     ${regWizKlienFormHTML(k)}
     <p class="hint">Simpan lewat tombol di bawah: Simpan Data Klien &amp; Lanjut: Penjamin.</p>`;
   }
@@ -13870,14 +13870,14 @@ function regWizStep1HTML() {
     // nomor register tetap, lalu kembali Assign.
     return `<div class="ok"><b>Ubah Data Klien:</b> ${esc(k.nama)} (${esc(noRegTampil(k) || '-')}) • ${esc(k.kategori || '-')}</div>
     ${dataAnakBelumLengkapNoticeHTML(k.data_belum_lengkap)}
-    <p class="hint">Lampiran, isian Assign Layanan, dan PK terpilih tidak hilang. Simpan perubahan lalu kembali ke Assign Layanan.</p>
+    <p class="hint">Lampiran, isian Assign Layanan, dan PK terpilih tidak hilang; simpan perubahan lalu kembali ke Assign Layanan.</p>
     ${regWizKlienFormHTML(k)}
     <p><button type="button" class="primary" onclick="regWizSimpanUbahKlienRegistrasi()">✓ Simpan Perubahan &amp; Kembali ke Assign Layanan</button>
     <button type="button" class="ghost" onclick="regWizKembaliKeAssign()">Batal — Kembali ke Assign Layanan</button></p>`;
   }
   if (k) {
     return `<div class="ok"><b>${regWizTundaSimpan() ? 'Klien lama dipilih' : 'Klien terikat pada registrasi ini'}:</b> ${esc(k.nama)} (${esc(noRegTampil(k) || '-')}) • ${esc(k.kategori || '-')} • ${programLabel(k.jenis_program)} • Status: ${esc(k.status || '-')}</div>
-    <p class="hint">Satu klien satu nomor register.${regWizTundaSimpan() ? ' Klien lama + penjamin lama belum tersimpan — registrasi baru tertulis saat Assign Layanan + Penunjukan PK selesai; meninggalkan wizard sekarang tidak meninggalkan antrean.' : ''}</p>
+    <p class="hint">Satu klien satu nomor register${regWizTundaSimpan() ? '; klien lama + penjamin lama belum tersimpan — registrasi baru tertulis saat Assign Layanan + Penunjukan PK selesai dan meninggalkan wizard sekarang tidak meninggalkan antrean.' : '.'}</p>
     <dl class="kv"><dt>Nama</dt><dd><b>${esc(k.nama)}</b></dd><dt>No registrasi</dt><dd>${esc(noRegTampil(k) || '-')}</dd><dt>Kategori</dt><dd>${esc(k.kategori || '-')}</dd><dt>Status</dt><dd>${esc(k.status || '-')}</dd><dt>NIK</dt><dd>${esc(k.nik || '-')}</dd><dt>Tempat, tgl lahir</dt><dd>${esc(k.tempat_lahir ? k.tempat_lahir + ', ' : '')}${fmtTgl(k.tgl_lahir)}</dd><dt>Alamat</dt><dd>${esc(k.alamat || '-')}</dd><dt>No HP</dt><dd>${esc(k.no_hp || '-')}</dd></dl>`;
   }
   if ((REGW.modeKlien || 'baru') === 'ada') {
@@ -14132,7 +14132,7 @@ function regWizStep2HTML() {
   ${k.kategori === 'Anak' ? (dataAnakBelumLengkapNoticeHTML(k.data_belum_lengkap)
     || `<div class="notice"><b>Penjamin anak belum lengkap tidak menghalangi:</b> simpan penjamin yang sudah diketahui namanya saja, atau lewati — dilengkapi Bagian Registrasi dari pemohon (kepolisian) lewat Ubah Data. Assign layanan + penunjukan PK tetap jalan.</div>`) : ''}
   ${regWizTundaSimpan() ? `<div class="notice"><b>Belum tersimpan.</b> Klien lama + penjamin lama baru tercatat saat Assign Layanan + Penunjukan PK selesai — meninggalkan wizard sekarang tidak meninggalkan antrean. Mendaftar penjamin baru langsung tersimpan dan masuk antrean.</div>` : ''}
-  ${perlu ? `<div class="notice"><b>Program integrasi wajib 1 penjamin aktif.</b></div>` : `<p class="hint">Tidak ada penjamin? Pakai tombol Lewati + alasan.</p>`}
+  ${perlu ? `<div class="notice"><b>Program integrasi wajib 1 penjamin aktif.</b></div>` : `<p class="hint">Bila tidak ada penjamin, pakai tombol Lewati + alasan.</p>`}
   <div class="modal-tabs-wrap">
   ${modalTabsHTML([['tabPjAda', 'Penjamin Ada (' + list.length + ')', 'users'], ['tabPjBaru', 'Penjamin Baru', 'user']], list.length ? 'tabPjAda' : 'tabPjBaru')}
   <div class="modal-tab-panel${list.length ? '' : ' hidden'}" id="tabPjAda">
@@ -14334,7 +14334,7 @@ function regWizStep3UbahHTML() {
   <p class="muted">Klien: <b>${esc(k.nama)}</b> (${esc(noRegTampil(k) || '-')}) • Kategori: <b>${esc(k.kategori || '-')}</b></p>
   ${layanan.length ? layanan.map(x => `<div class="list-row"><div class="grow"><b>${esc(x.jenis || '-')}</b> — ${esc(programLabel(x.program))}<div class="meta">${esc(TAHAP_LABEL[x.tahap] || x.tahap || '')} • ${fmtTgl(x.tgl_mulai)} s.d. ${fmtTgl(x.tgl_akhir)} • PK: ${esc(x.pk_nama || '-')}</div></div><span class="badge ${labelStatusKedudukan(k, x) === 'Aktif' ? '' : 'slate'}">${esc(labelStatusKedudukan(k, x))}</span>${bisaUbahAssignLayanan() && x.status === 'Aktif' && !x.legacy_json && !x.no_register_lama ? `<button class="ghost sm" onclick="openUbahAssignModal(${k.id}, ${x.id})">Ubah Assign Layanan</button>` : ''}</div>`).join('')
     : '<p class="muted small">Belum ada layanan yang di-assign pada klien ini.</p>'}
-  <p class="hint">Ubah Assign Layanan hanya selama alur belum berjalan (PK belum ditunjuk/surat belum terbit) — sesudah itu riwayat tidak diutak-atik. Tambah layanan baru lewat ${REGW.regId ? 'Lanjutkan pada list Registrasi' : 'Registrasi Baru'}, bukan dari Ubah Data.</p>`;
+  <p class="hint">Ubah Assign Layanan hanya selama alur belum berjalan (PK belum ditunjuk/surat belum terbit) karena sesudah itu riwayat tidak diutak-atik; tambah layanan baru lewat ${REGW.regId ? 'Lanjutkan pada list Registrasi' : 'Registrasi Baru'}, bukan dari Ubah Data.</p>`;
 }
 async function regWizSimpanUbahPenyerahan() {
   try {
@@ -14480,7 +14480,7 @@ function regWizLampiranPertamaHTML(jenis) {
   <div class="form-grid"><div class="full"><label>${esc(label)} <span class="muted">(opsional)</span> <span class="muted">(PDF/JPG/PNG, maks ${MAKS_LAMPIRAN_ASSIGN_V393} berkas, tiap berkas maks 10 MB)</span></label>
   <input id="wDokumenUsulan" type="file" multiple accept=".pdf,.jpg,.jpeg,.png" onchange="regWizDokumenUsulanDipilih(this)">
   ${daftarLampiranAssignHTML(items, jenis, 'regWizHapusLampiran', 'regWizPeranLampiran')}
-  <p class="hint" style="margin:4px 0 0">Satu usulan bisa dokumen terpisah: <b>Surat Usulan</b> utama + <b>Lampiran Pendukung</b>, mis. SK + lampiran daftar nama, atau surat permintaan + putusan. Pilih beberapa berkas sekaligus atau tambah bertahap, lalu tentukan peran tiap berkas. Semua berkas dibaca gabungan (utama dulu, pendukung melengkapi clue). ${lengkap ? 'Surat usulan sudah terlampir untuk kelompok layanan ini (tab Dokumen Profil 360).' : 'Lampiran tidak wajib untuk menyimpan — bisa diunggah menyusul lewat tab Dokumen. Bila diunggah sekarang, isinya dibaca dan clue-nya membantu pengisian.'} clue tidak mengisi sendiri, klik Pakai di samping field untuk memakai.${kelompok === 'pembimbingan' ? ' Penjamin mengikuti penjamin aktif Litmas (terbawa di langkah Penjamin); berubah berarti catat penjamin baru, lama jadi riwayat.' : ''}</p>
+  <p class="hint" style="margin:4px 0 0">Satu usulan bisa dokumen terpisah (<b>Surat Usulan</b> utama + <b>Lampiran Pendukung</b>, mis. SK + daftar nama atau surat permintaan + putusan); pilih beberapa berkas sekaligus/bertahap lalu tentukan peran tiap berkas, semua dibaca gabungan (utama dulu, pendukung melengkapi clue), dan clue tidak mengisi sendiri — klik Pakai di samping field untuk memakai${lengkap ? ' (surat usulan sudah terlampir untuk kelompok layanan ini di tab Dokumen Profil 360)' : ' (lampiran tidak wajib untuk menyimpan dan bisa menyusul lewat tab Dokumen; bila diunggah sekarang isinya dibaca untuk clue)'}${kelompok === 'pembimbingan' ? '; penjamin mengikuti penjamin aktif Litmas dari langkah Penjamin dan perubahan berarti penjamin baru tercatat, lama jadi riwayat' : ''}.</p>
   <div id="wBacaSuratPanel">${bacaSuratPanelHTMLV303()}</div></div></div>`;
 }
 function regWizHapusLampiran(i) {
@@ -14557,7 +14557,7 @@ function regWizStep3HTML() {
   <div class="section-label" style="margin-top:0">${esc(judulAssignLayanan(jenis, tahap))}</div>
   ${ringkasanKlienPenjaminAssignHTML(k, REGW.penjamin)}
   ${dataAnakBelumLengkapNoticeHTML(k.data_belum_lengkap, REGW.pemohon)}
-  ${lt ? `<div class="ok"><b>Layanan terakhir berhasil di-assign:</b> ${esc(lt.jenis_layanan)} — ${esc(programLabel(lt.program))}${lt.kedudukan_id ? ` • Kedudukan #${lt.kedudukan_id}` : ''}${lt.litmas_id ? ` • Litmas #${lt.litmas_id}${lt.deadline ? ' — tenggat ' + fmtTgl(lt.deadline) : ''}` : ''}${lt.jadwal_id ? ` • Jadwal pengenalan #${lt.jadwal_id}` : ''}<br><button class="ghost sm" style="margin-top:8px" onclick="regWizResetLayananForm()">+ Tambah layanan lain</button></div>` : ''}
+  ${lt ? `<div class="ok"><b>Layanan terakhir berhasil di-assign:</b> ${esc(lt.jenis_layanan)} — ${esc(programLabel(lt.program))}${lt.kedudukan_id ? ` • Kedudukan #${lt.kedudukan_id}` : ''}${lt.litmas_id ? ` • Litmas #${lt.litmas_id}${lt.deadline ? ' — tenggat ' + fmtTgl(lt.deadline) : ''}` : ''}${lt.jadwal_id ? ` • Jadwal pengenalan #${lt.jadwal_id}` : ''}<br><button class="ghost sm" style="margin-top:8px" onclick="regWizResetLayananForm()">+ Tambah Layanan Lain</button></div>` : ''}
   <div class="section-label">1. Tahap &amp; jenis layanan</div>
   <div class="form-grid">
     <div><label>Tahap <span class="req">*</span></label><select id="wLayananTahap" onchange="regWizGantiTahapManual(this.value)">${Object.entries(TAHAP_LABEL).map(([v, l]) => `<option value="${v}" ${tahap === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
@@ -14575,10 +14575,10 @@ function regWizStep3HTML() {
     ${jenis.startsWith('Litmas') ? `<div><label>Nomor register Litmas <span class="muted">(otomatis)</span></label><input id="wLayananNoPermintaan" placeholder="Kosongkan — terisi otomatis" value="${esc(f.noPermintaan || '')}" oninput="REGW.layananForm.noPermintaan=this.value"></div>` : ''}
     ${programJenis === 'KERJA_SOSIAL' ? `<div><label>Total jam kerja sosial (8–240) <span class="req">*</span></label><input id="wLayananJam" type="number" min="8" max="240" placeholder="cth: 120" value="${esc(f.jam || '')}" oninput="REGW.layananForm.jam=this.value; refreshRegWizard()"></div><div><label>Mitra kerja sosial</label><select id="wLayananMitra" onchange="REGW.layananForm.mitraId=this.value">${opt(REFS.mitra, f.mitraId || '')}</select></div>` : ''}
     ${programJenis === 'PENGAWASAN' ? `<div><label>Jenis pengawasan <span class="req">*</span></label><select id="wLayananJenisPengawasan" onchange="REGW.layananForm.jenisPengawasan=this.value; refreshRegWizard()">${['Berkala', 'Insidentil', 'Berbasis Risiko', 'Terpadu'].map(j => `<option ${f.jenisPengawasan === j ? 'selected' : ''}>${j}</option>`).join('')}</select></div><div><label>Masa pengawasan (bulan, maks 36)</label><input id="wLayananMasaPengawasan" type="number" min="1" max="36" placeholder="cth: 24" value="${esc((f.perkara || {}).masa_pengawasan_bulan || '')}" oninput="REGW.layananForm.perkara=REGW.layananForm.perkara||{}; REGW.layananForm.perkara.masa_pengawasan_bulan=this.value; refreshRegWizard()"></div>` : ''}
-    ${programJenis === 'LATIHAN_KERJA' ? `<div><label>Pengadilan yang memutus <span class="req">*</span></label><input id="wLatihanPengadilan" placeholder="cth: PN Jakarta Barat" value="${esc(f.pengadilanLatihan || (REGW.dasarHukum || {}).penerbit || '')}" oninput="REGW.layananForm.pengadilanLatihan=this.value"></div><div><label>Lama latihan kerja (bulan, 3–12) <span class="req">*</span></label><input id="wLatihanLama" type="number" min="3" max="12" step="1" placeholder="cth: 4" value="${esc(f.lamaLatihan || '')}" oninput="REGW.layananForm.lamaLatihan=this.value; refreshRegWizard()"></div><div><label>Tempat pelaksanaan <span class="req">*</span></label><input id="wLatihanTempat" placeholder="${esc(INST.nama)}" value="${esc(f.tempatLatihan || INST.nama)}" oninput="REGW.layananForm.tempatLatihan=this.value"></div><div><label>Bidang keterampilan <span class="req">*</span></label><input id="wLatihanBidang" placeholder="cth: pertukangan kayu" value="${esc(f.bidangLatihan || '')}" oninput="REGW.layananForm.bidangLatihan=this.value"></div><div class="full"><p class="hint" style="margin:0">Khusus klien Anak. Lama latihan dihitung sejak diregistrasikan di Bapas; nomor/tanggal putusan + pasal diisi di Perkara &amp; Program di bawah. Tanggal selesai turunan: <b>${esc(tglSelesaiLatihanUI(f.tglMulai || todayISO(0), f.lamaLatihan) ? fmtTgl(tglSelesaiLatihanUI(f.tglMulai || todayISO(0), f.lamaLatihan)) : 'isi lama latihan dulu')}</b>.</p></div>` : ''}
+    ${programJenis === 'LATIHAN_KERJA' ? `<div><label>Pengadilan yang memutus <span class="req">*</span></label><input id="wLatihanPengadilan" placeholder="cth: PN Jakarta Barat" value="${esc(f.pengadilanLatihan || (REGW.dasarHukum || {}).penerbit || '')}" oninput="REGW.layananForm.pengadilanLatihan=this.value"></div><div><label>Lama latihan kerja (bulan, 3–12) <span class="req">*</span></label><input id="wLatihanLama" type="number" min="3" max="12" step="1" placeholder="cth: 4" value="${esc(f.lamaLatihan || '')}" oninput="REGW.layananForm.lamaLatihan=this.value; refreshRegWizard()"></div><div><label>Tempat pelaksanaan <span class="req">*</span></label><input id="wLatihanTempat" placeholder="${esc(INST.nama)}" value="${esc(f.tempatLatihan || INST.nama)}" oninput="REGW.layananForm.tempatLatihan=this.value"></div><div><label>Bidang keterampilan <span class="req">*</span></label><input id="wLatihanBidang" placeholder="cth: pertukangan kayu" value="${esc(f.bidangLatihan || '')}" oninput="REGW.layananForm.bidangLatihan=this.value"></div><div class="full"><p class="hint" style="margin:0">Khusus klien Anak, lama latihan dihitung sejak diregistrasikan di Bapas (nomor/tanggal putusan + pasal diisi di Perkara &amp; Program di bawah) dengan tanggal selesai turunan: <b>${esc(tglSelesaiLatihanUI(f.tglMulai || todayISO(0), f.lamaLatihan) ? fmtTgl(tglSelesaiLatihanUI(f.tglMulai || todayISO(0), f.lamaLatihan)) : 'isi lama latihan dulu')}</b>.</p></div>` : ''}
     ${programJenis === 'AFTER_CARE' ? `<div><label>Tanggal akhir After Care (maks 6 bulan) <span class="req">*</span></label><input id="wLayananAkhirAfterCare" type="date" value="${esc(f.akhirAfterCare || '')}" onchange="REGW.layananForm.akhirAfterCare=this.value; refreshRegWizard()"></div><div><p class="hint" style="margin:0">Nomor + Tanggal SK Kepala Bapas diisi di Penyerahan Berkas di atas.</p></div>` : ''}
   </div>
-  ${layananAktif.length ? `<div class="section-label">Layanan yang Di-assign</div>${layananAktif.map(x => `<div class="list-row"><div class="grow"><b>${esc(x.jenis || '-')}</b> — ${esc(programLabel(x.program))}<div class="meta">${esc(TAHAP_LABEL[x.tahap] || x.tahap || '')} • ${fmtTgl(x.tgl_mulai)} s.d. ${fmtTgl(x.tgl_akhir)} • PK: ${esc(x.pk_nama || '-')}</div></div><span class="badge ${labelStatusKedudukan(k, x) === 'Aktif' ? '' : 'slate'}">${esc(labelStatusKedudukan(k, x))}</span>${bisaUbahAssignLayanan() && x.status === 'Aktif' && !x.legacy_json && !x.no_register_lama ? `<button class="ghost sm" onclick="openUbahAssignModal(${k.id}, ${x.id})">Ubah Assign Layanan</button>` : ''}</div>`).join('')}<p class="hint">Satu layanan aktif per tahap. Salah assign: Ubah Assign Layanan (sebelum PK ditunjuk).</p>` : ''}
+  ${layananAktif.length ? `<div class="section-label">Layanan yang Di-assign</div>${layananAktif.map(x => `<div class="list-row"><div class="grow"><b>${esc(x.jenis || '-')}</b> — ${esc(programLabel(x.program))}<div class="meta">${esc(TAHAP_LABEL[x.tahap] || x.tahap || '')} • ${fmtTgl(x.tgl_mulai)} s.d. ${fmtTgl(x.tgl_akhir)} • PK: ${esc(x.pk_nama || '-')}</div></div><span class="badge ${labelStatusKedudukan(k, x) === 'Aktif' ? '' : 'slate'}">${esc(labelStatusKedudukan(k, x))}</span>${bisaUbahAssignLayanan() && x.status === 'Aktif' && !x.legacy_json && !x.no_register_lama ? `<button class="ghost sm" onclick="openUbahAssignModal(${k.id}, ${x.id})">Ubah Assign Layanan</button>` : ''}</div>`).join('')}<p class="hint">Satu layanan aktif per tahap; salah assign diperbaiki lewat Ubah Assign Layanan sebelum PK ditunjuk.</p>` : ''}
   ${litmasJalan.length ? `<p class="notice"><b>Litmas belum selesai:</b> ${esc(litmasJalan[0].no_permintaan || ('Litmas #' + litmasJalan[0].id))} masih berjalan — selesaikan Litmas berjalan itu dulu sebelum assign layanan Litmas baru untuk klien ini. Layanan lain seperti Pendampingan atau Pembimbingan tetap bisa di-assign.</p>` : ''}
   <div class="section-label">3. Perkara &amp; Program</div>
   <p class="muted">Jenis program: <b>${esc(programLabel(programJenis) || programJenis || '-')}</b> <span class="muted">(otomatis dari jenis layanan)</span></p>
@@ -14592,7 +14592,7 @@ function regWizStep3HTML() {
   </div>` : ''}
   <div class="section-label">Penunjukan PK</div>
   ${regWizPenunjukanHTML(jenis)}
-  ${regWizTundaSimpan() ? '<p class="hint">Klien lama + penjamin lama: registrasi baru tertulis sekali jalan saat Assign Layanan + Penunjukan PK selesai. Layanan berikutnya didaftarkan lewat Registrasi Baru sesudah ini selesai.</p>' : ''}
+  ${regWizTundaSimpan() ? '<p class="hint">Klien lama + penjamin lama: registrasi baru tertulis sekali jalan saat Assign Layanan + Penunjukan PK selesai dan layanan berikutnya didaftarkan lewat Registrasi Baru sesudahnya.</p>' : ''}
   ${regWizTundaSimpan() ? '<p class="hint">Selesaikan lewat tombol emas di bawah: Assign Layanan + Penunjukan PK &amp; Selesaikan Registrasi (sekali jalan).</p>' : `<p><button class="ghost" ${litmasTerhalang ? 'disabled title="Selesaikan Litmas berjalan dulu"' : ''} onclick="regWizAssignLayanan(false)">Assign saja — tambah layanan lain</button></p><p class="hint">Selesaikan registrasi lewat tombol emas di bawah.</p>`}`
   : '<p class="notice"><b>Pilih tahap dan jenis layanan dulu.</b> Isian berikutnya tampil menyesuaikan jenis yang dipilih; lampiran dokumen usulan opsional dan bisa menyusul.</p>'}`;
 }
@@ -14612,10 +14612,10 @@ function bacaSuratPanelHTMLV303() {
   const d = b.deteksi;
   return `<div class="baca-surat-panel-v303">
     <p class="hint" style="margin:0">${esc(b.pesan || '')}${b.jenis_dokumen ? ' <b>(' + esc(b.jenis_dokumen) + ')</b>' : ''}</p>
-    ${d && d.jenis_layanan ? `<p class="hint" style="margin:6px 0 0">Usulan terdeteksi: <b>${esc(judulAssignLayanan(d.jenis_layanan, d.tahap))}</b> — ${esc(d.alasan)} (keyakinan ${esc(d.yakin)}). Judul dan field mengikuti usulan ini; bila keliru, koreksi jenis layanan manual di bawah.</p>` : ''}
-    ${d && !d.jenis_layanan && d.kelompok ? `<p class="hint" style="margin:6px 0 0">Kelompok usulan terdeteksi: <b>${esc((LAMPIRAN_ASSIGN_V386[d.kelompok] || d.kelompok))}</b> — ${esc(d.alasan)}. Pilih jenis layanannya:</p><p style="margin:6px 0 0">${(d.pilihan || []).map(j => `<button type="button" class="ghost sm" onclick="regWizPilihJenisDeteksi('${esc(j)}')">${esc(j)}</button>`).join(' ')}</p>` : ''}
+    ${d && d.jenis_layanan ? `<p class="hint" style="margin:6px 0 0">Usulan terdeteksi: <b>${esc(judulAssignLayanan(d.jenis_layanan, d.tahap))}</b> — ${esc(d.alasan)} (keyakinan ${esc(d.yakin)}); judul dan field mengikuti usulan ini dan bila keliru koreksi jenis layanan manual di bawah.</p>` : ''}
+    ${d && !d.jenis_layanan && d.kelompok ? `<p class="hint" style="margin:6px 0 0">Kelompok usulan terdeteksi: <b>${esc((LAMPIRAN_ASSIGN_V386[d.kelompok] || d.kelompok))}</b> — ${esc(d.alasan)}; pilih jenis layanannya:</p><p style="margin:6px 0 0">${(d.pilihan || []).map(j => `<button type="button" class="ghost sm" onclick="regWizPilihJenisDeteksi('${esc(j)}')">${esc(j)}</button>`).join(' ')}</p>` : ''}
     ${d && !d.kelompok ? `<p class="hint" style="margin:6px 0 0">Kelompok usulan belum dikenali dari isi surat — pilih tahap dan jenis layanan manual di bawah, lampiran tetap dinilai gerbang kelompoknya saat simpan.</p>${(d.pilihan || []).length ? `<p style="margin:6px 0 0">${d.pilihan.map(j => `<button type="button" class="ghost sm" onclick="regWizPilihJenisDeteksi('${esc(j)}')">${esc(j)}</button>`).join(' ')}</p>` : ''}` : ''}
-    ${berField.length ? `<p class="hint" style="margin:6px 0 0">${berField.length} clue field tersedia di samping field-nya — periksa, lalu klik <b>Pakai</b> untuk mengisi. Isian yang sudah ada tidak ditimpa tanpa klik.</p>` : ''}
+    ${berField.length ? `<p class="hint" style="margin:6px 0 0">${berField.length} clue field tersedia di samping field-nya — periksa lalu klik <b>Pakai</b> untuk mengisi karena isian yang sudah ada tidak ditimpa tanpa klik.</p>` : ''}
     ${info.length ? `<div class="baca-surat-info-v303">${info.map(c => `<span class="baca-surat-info-item-v303"><b>${esc(c.label)}:</b> ${esc(c.tampil)}${c.yakin !== 'tinggi' ? ' <span class="muted">(periksa lagi)</span>' : ''}</span>`).join('')}</div>` : ''}
   </div>`;
 }
@@ -15023,7 +15023,7 @@ function regWizPenunjukanHTML(jenisTerpilih) {
   </div>
   <p class="hint"><b>Tugas otomatis di Tugas Saya PK:</b> ${esc(regWizJenisTugasOtomatis(jenisTerpilih))} — ${esc(regWizDeskripsiOtomatis(jenisTerpilih))} ${isLitmas
     ? 'Tenggat Litmas ' + hariLitmas + ' hari kerja dari tanggal diterima: <b>' + fmtTgl(dl) + '</b>.'
-    : 'Tanpa tenggat tugas; jadwal mengikuti layanan di atas.'} Catatan khusus bila perlu ditulis PK sendiri di Tugas Saya. Membuat tugas dan satu pesan WhatsApp berisi link login Monalisa kepada Pembimbing Kemasyarakatan tersebut; Surat Perintah dibuat PK di sistem dengan nomor otomatis dari Buku Surat Perintah.</p>`;
+    : 'Tanpa tenggat tugas; jadwal mengikuti layanan di atas.'} Catatan khusus bila perlu ditulis PK sendiri di Tugas Saya; penunjukan ini membuat tugas dan satu pesan WhatsApp berisi link login Monalisa kepada PK tersebut, sedangkan Surat Perintah dibuat PK di sistem dengan nomor otomatis dari Buku Surat Perintah.</p>`;
 }
 async function regWizFinish() {
   const pkId = (document.getElementById('wTugasPk') || {}).value || REGW.pkId;
@@ -15683,7 +15683,7 @@ function openMulaiTugasModal(id) {
       <p class="muted small">Klien: <b>${esc(t.klien_nama || '-')}</b>${(t.litmas_no_tampil || t.litmas_no_permintaan) ? ' • Litmas ' + esc(t.litmas_no_tampil || t.litmas_no_permintaan) : ''} ${t.deadline ? ' • Tenggat Litmas ' + fmtTgl(t.deadline) : ''}</p>
       <label>Rencana tanggal pelaksanaan <span class="req">*</span></label>
       <input id="mRencanaPelaksanaan" type="date" min="${hariIniLokalISO()}" required>
-      <p class="hint">Isi tanggal pelaksanaan sendiri (hari ini atau tanggal berikutnya). Sesudah Mulai, unggah foto pelaksanaan + surat tugas dari Srikandi (PDF), lalu laporan Litmas draft sekalian memilih pemeriksa Anev.</p>
+      <p class="hint">Isi tanggal pelaksanaan sendiri (hari ini/tanggal berikutnya); sesudah Mulai unggah foto pelaksanaan + surat tugas dari Srikandi (PDF), lalu laporan Litmas draft sekalian memilih pemeriksa Anev.</p>
     </form>`,
     `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('mulaiTugasForm').requestSubmit()">▶ Mulai Pelaksanaan</button>`);
 }
@@ -15715,7 +15715,7 @@ async function openLangkahTugasModal(id) {
       <div class="modal-tabs-wrap">
       ${modalTabsHTML(alurBaruModal ? [['tabLangkahBukti', '1. Bukti', 'camera'], ['tabLangkahDraft', '2. Draft & Anev', 'doc'], ['tabLangkahHasil', '3. Hasil', 'book'], ['tabLangkahAsesmen', '4. Asesmen', 'chart']] : [['tabLangkahBukti', '1. Bukti', 'camera'], ['tabLangkahHasil', '2. Hasil', 'book'], ['tabLangkahAsesmen', '3. Asesmen', 'chart']], (alurBaruModal && pel.foto && pel.surat_srikandi_lengkap && !pel.laporan_draft) ? 'tabLangkahDraft' : 'tabLangkahBukti')}
       <div class="modal-tab-panel${alurBaruModal && pel.foto && pel.surat_srikandi_lengkap && !pel.laporan_draft ? ' hidden' : ''}" id="tabLangkahBukti">
-      <p class="hint">${pel.limpah ? 'Limpahan: satu tahap Kunjungan Penjamin.' : 'Dua tahap: Kunjungan Klien lalu Kunjungan Penjamin. Tiap tahap bisa diunggah sendiri.'} GPS otomatis saat foto dipilih.</p>
+      <p class="hint">${pel.limpah ? 'Limpahan: satu tahap Kunjungan Penjamin' : 'Dua tahap: Kunjungan Klien lalu Kunjungan Penjamin, tiap tahap bisa diunggah sendiri'}; GPS otomatis saat foto dipilih.</p>
       ${(() => {
         // v4.18 — bukti dua tahap (Fayhsa 10:38 WIB):
         // bukan limpahan Tahap Klien + Tahap Penjamin,
@@ -15735,7 +15735,7 @@ async function openLangkahTugasModal(id) {
             <label data-label-wajib="Surat tugas Srikandi ${esc(k.label)}">Surat tugas Srikandi — ${esc(k.label)}</label>
             ${dok ? `<p class="bukti-tersimpan-v417">✓ Tersimpan ${tombolPreviewHTML(dok.download_url, '⬇ Unduh', 'Surat Tugas ' + k.label, 'linklike')}</p>` : ''}
             <input id="${idField[k.kode]}" type="file" accept=".pdf,application/pdf"${dok ? ' data-tersimpan="1"' : ''}>
-            <p class="hint">PDF, maks 10MB.${dok ? ' Pilih berkas hanya bila mengganti.' : ''}</p>
+            <p class="hint">PDF, maks 10MB${dok ? '; pilih berkas hanya bila mengganti.' : '.'}</p>
           </div>`;
         };
         const tahapStatus = (kode) => (pel.tahap_bukti || [])
@@ -15919,7 +15919,7 @@ function hasilPenggalianFormHTML(t) {
   const h = t.hasil_penggalian || {};
   const area = (id, label, nilai, contoh) => `<label>${label} <span class="muted">(opsional)</span></label><textarea id="${id}" rows="3" placeholder="${esc(contoh)}">${esc(nilai || '')}</textarea>${aiTombolHTML(id, 'Hasil/Penggalian Litmas')}`;
   return `<div class="section-label">Hasil / Penggalian Litmas (tidak wajib)</div>
-      <p class="hint">Boleh kosong atau diisi sebagian — tidak menghalangi langkah berikutnya. Isi seperlunya saja, simpan kapan pun.</p>
+      <p class="hint">Boleh kosong/diisi sebagian tanpa menghalangi langkah berikutnya; isi seperlunya saja dan simpan kapan pun.</p>
       <label>Kelengkapan berkas <span class="muted">(opsional)</span></label>
       <select id="mHasilKelengkapan"><option value="">— Belum dicatat —</option>${['Lengkap', 'Belum Lengkap'].map(x => `<option ${h.kelengkapan === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
       <label>Rekomendasi PK <span class="muted">(opsional)</span></label><textarea id="mHasilRekomendasi" rows="3" placeholder="Rekomendasi hasil Litmas…">${esc(h.rekomendasi || '')}</textarea>
@@ -16176,12 +16176,12 @@ function openKirimSrikandiModal(id) {
       <p class="muted small">Litmas <b>${esc(t.litmas_no_permintaan || '')}</b> • Sidang ${esc(ps.no_sidang || '')} ${fmtTgl(ps.tanggal_sidang)} • Hasil sidang: ${keputusanBadge(ps.keputusan)}${ps.catatan_keputusan ? ' — ' + esc(ps.catatan_keputusan) : ''}</p>
       <p>${finalisasiBadge(ps.status)}${ps.tgl_kirim_srikandi ? ' <span class="muted small">terkirim ' + fmtTgl(ps.tgl_kirim_srikandi) + '</span>' : ''}</p>
       <p class="small">${ps.sidang_selesai ? '✅' : '⬜'} Sidang Selesai (semua peserta diputuskan) &nbsp;•&nbsp; ${terkirim ? '✅' : '⬜'} Terkirim via Srikandi &nbsp;•&nbsp; ${ps.dokumen_id && ps.nomor_surat_keluar ? '✅' : '⬜'} PDF bertandatangan + nomor surat keluar</p>
-      <p class="hint">Nomor surat keluar dicatat operator umum di Buku Surat Keluar, lalu laporan final Srikandi. Pengiriman dilakukan di aplikasi Srikandi; di sini PK mencatat kirim dan mengunggah PDF bertandatangan Kepala.</p>
+      <p class="hint">Nomor surat keluar dicatat operator umum di Buku Surat Keluar sebelum laporan final Srikandi; pengiriman dilakukan di aplikasi Srikandi dan di sini PK mencatat kirim serta mengunggah PDF bertandatangan Kepala.</p>
       <div class="row"><label>Nomor surat keluar<input value="${esc(ps.nomor_surat_keluar || 'Menunggu operator umum')}" readonly></label>
       <label>Perihal<input id="finPerihal" value="${esc(ps.perihal || '')}" placeholder="cth: Laporan Hasil Sidang TPP"></label></div>
       <div class="btn-row"><button class="ghost sm" onclick="simpanFinalisasiTugas(${t.id})">Simpan Perihal</button></div>
       <div class="row"><label>Upload PDF bertandatangan (dari Srikandi)<input type="file" id="finFile" accept="application/pdf" ${ps.nomor_surat_keluar ? '' : 'disabled'}></label></div>
-      <p class="hint">${ps.nomor_surat_keluar ? 'Nomor surat keluar sudah tercatat' + (ps.tanggal_nomor_surat_keluar ? ' ' + fmtTgl(ps.tanggal_nomor_surat_keluar) : '') + '. Maks 10 MB, PDF saja.' : 'Upload dibuka sesudah Nomor surat keluar tercatat oleh operator umum.'}</p>
+      <p class="hint">${ps.nomor_surat_keluar ? 'Nomor surat keluar sudah tercatat' + (ps.tanggal_nomor_surat_keluar ? ' ' + fmtTgl(ps.tanggal_nomor_surat_keluar) : '') + '; maks 10 MB, PDF saja.' : 'Upload dibuka sesudah Nomor surat keluar tercatat oleh operator umum.'}</p>
       <div class="btn-row"><button class="ghost sm" onclick="uploadFinalisasiTugas(${t.id})">Unggah PDF Bertandatangan</button>${ps.dokumen_id ? tombolPreviewHTML('/api/dokumen/' + ps.dokumen_id + '/download', 'Lihat PDF Final Srikandi', 'Laporan Hasil Sidang TPP (Srikandi)', 'ghost sm') : ''}</div>
     </div>`,
     `<button class="ghost" onclick="closeModal()">Tutup</button>
@@ -16265,7 +16265,7 @@ function renderTugasPKTable() {
   const el = $('#tugasPkList'); if (!el) return;
   const q = (TUGPK.q || '').toLowerCase();
   const rows = TUGPK_ROWS.filter(t => !q || (t.klien_nama || '').toLowerCase().includes(q) || (t.jenis_tugas || '').toLowerCase().includes(q));
-  if (!rows.length) { el.innerHTML = emptyState('📋', 'Tidak ada tugas yang cocok', 'Coba ubah kata kunci atau hapus filter PK / status.'); return; }
+  if (!rows.length) { el.innerHTML = emptyState('📋', 'Tidak ada tugas yang cocok', 'Coba ubah kata kunci atau reset filter PK/status.'); return; }
   el.innerHTML = `<div class="table-wrap tabel-rapi-v407"><table class="tabel-rapi-v407"><thead><tr><th>Jenis Tugas</th><th>Klien</th><th>PK</th><th>Tenggat</th><th>Status</th><th></th></tr></thead><tbody>
   ${rows.map(t => { const d = daysUntil(t.deadline); return `<tr>
     <td><b>${esc(t.jenis_tugas)}</b> <span class="badge ${t.sifat_tugas === 'AD_HOC' ? 'slate' : 'info'}">${esc(t.sifat_label || (t.sifat_tugas === 'AD_HOC' ? 'Ad-hoc (non-layanan, riwayat)' : 'Penunjukan PK (layanan)'))}</span>${t.deskripsi ? `<br><span class="muted small">${esc(t.deskripsi)}</span>` : ''}</td>
@@ -17586,7 +17586,7 @@ async function loadMonitoringList() {
     const d = await api('/api/alur?' + qs.toString());
     const pg = pagedRows(d);
     MON.page = pg.page;
-    if (!pg.rows.length) { el.innerHTML = emptyState('📋', 'Tidak ada alur yang cocok', 'Coba ubah kata kunci atau hapus filter tahap.'); return; }
+    if (!pg.rows.length) { el.innerHTML = emptyState('📋', 'Tidak ada alur yang cocok', 'Coba ubah kata kunci atau reset filter tahap.'); return; }
     el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Klien</th><th>Usulan</th><th>Tahap</th><th>PK</th><th>Surat Tugas</th><th>Tenggat Litmas</th></tr></thead><tbody>
     ${pg.rows.map(a => `<tr class="clickable" onclick="show('alur',${a.id})"><td><b>${esc(a.klien_nama || '—')}</b><br><span class="muted small">${esc(noRegTampil(a))}</span></td><td>${esc(a.jenis_usulan || '')}${a.litmas_no ? `<br><span class="muted small">${esc(a.litmas_no)}</span>` : ''}</td><td>${alurTahapBadge(a.tahap_monitoring || a.tahap)}</td><td>${esc(a.pk_nama || '-')}</td><td>${a.surat_tugas ? esc(a.surat_tugas.nomor) : '—'}${a.litmas_id ? `<br>${sprintButtonsHTML(a.litmas_id, a.sprint, true)}` : ''}</td><td>${a.litmas_deadline ? fmtTgl(a.litmas_deadline) + ((a.tahap_monitoring || a.tahap) === 'SELESAI' ? '' : ' ' + urgencyBadge(a.litmas_deadline)) : '—'}</td></tr>`).join('')}
     </tbody></table></div>${pagerHTML(pg.total, pg.page, pg.totalPages, pg.limit, 'mon')}`;
@@ -17720,7 +17720,7 @@ async function loadMonitoringLitmas(awal, diam) {
   MONLIT.page = d.page || 1;
   if (!rows.length) {
     el.innerHTML = emptyState('📋', 'Tidak ada Litmas yang cocok',
-      'Coba ubah kata kunci atau hapus filter tahun, jenis, PK, dan tahap.');
+      'Coba ubah kata kunci atau reset filter tahun/jenis/PK/tahap.');
     return;
   }
   el.innerHTML = `<div class="table-wrap monlit-wrap tabel-rapi-v407"><table class="monlit-tabel tabel-rapi-v407"><thead><tr>
@@ -18153,7 +18153,7 @@ async function loadPerbaikanList() {
     const d = await api('/api/perbaikan?' + qs.toString());
     const pg = pagedRows(d);
     PERB_ROWS = pg.rows; PERB.page = pg.page;
-    if (!pg.rows.length) { el.innerHTML = emptyState('🔍', 'Tidak ada baris yang cocok', PERB.arsip === 'arsip' ? 'Tidak ada baris Arsip Berakhir yang cocok.' : 'Coba ubah kata kunci atau hapus filter jenis / status. Baris klien yang sudah berakhir ada di filter Arsip Berakhir.'); return; }
+    if (!pg.rows.length) { el.innerHTML = emptyState('🔍', 'Tidak ada baris yang cocok', PERB.arsip === 'arsip' ? 'Tidak ada baris Arsip Berakhir yang cocok.' : 'Coba ubah kata kunci atau reset filter jenis/status. Baris klien yang sudah berakhir ada di filter Arsip Berakhir.'); return; }
     el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Nama / No Register</th><th>Jenis</th><th>Alasan perlu perbaikan</th><th>Sumber</th><th>Status</th><th class="actions">Aksi</th></tr></thead><tbody>
     ${pg.rows.map(r => `<tr>
       <td><div class="cell-name"><div class="avatar sm ${avClass(r.nama || r.no_register || '?')}">${initials(r.nama || '?')}</div><div><b>${esc(r.nama || '(tanpa nama)')}</b><span>${esc(r.no_register || '-')}</span>${r.arsip_berakhir ? '<span class="badge slate">Berakhir — Arsip</span>' : ''}</div></div></td>
@@ -18205,7 +18205,7 @@ async function bukaPerbaikan(id) {
     <h3>Data asli (legacy_json)</h3>
     <pre class="small perb-legacy">${esc(JSON.stringify(d.legacy_json || {}, null, 1))}</pre>`,
     menunggu && !arsipBerakhir ? `
-      ${bisaUbah ? `<button class="primary" onclick="simpanPerbaikan(${r.id})">💾 Simpan Perubahan</button>` : ''}
+      ${bisaUbah ? `<button class="primary" onclick="simpanPerbaikan(${r.id})">Simpan Perubahan</button>` : ''}
       ${bisaTerapkan ? `<button class="gold" onclick="perbTerapkanPanel(${r.id})">✓ Terapkan ke Data</button>` : ''}
       ${bisaUbah ? `<button class="danger" onclick="perbTolakPanel(${r.id})">✕ Tolak Baris</button>` : ''}
       <button class="ghost" onclick="closeModal()">Tutup</button>`
@@ -18321,16 +18321,16 @@ function perbTerapkanPanel(id) {
     <label class="chk"><input type="radio" name="pbMode" value="baru" checked> Buat <b>klien baru</b> dari data ini</label>
     <label class="chk"><input type="radio" name="pbMode" value="lama"> Tambahkan sebagai <b>kedudukan hukum</b> pada klien yang sudah ada</label>
     <div id="pbKlienBox" style="margin-top:10px">${klienPickerHTML('pbK', 'Klien yang sudah ada (bila pilih "kedudukan")')}</div>
-    <p class="hint">Bila memilih klien yang sudah ada, baris ini jadi kedudukan hukum barunya. Bila klien baru, nomor registrasi dibuat otomatis bila kosong.</p>`;
+    <p class="hint">Bila memilih klien yang sudah ada baris ini jadi kedudukan hukum barunya; bila klien baru nomor registrasi dibuat otomatis bila kosong.</p>`;
   } else if (r.jenis === 'LITMAS') {
     body = `<p class="muted">Litmas ini milik klien siapa?</p>
     <label class="chk"><input type="radio" name="pbMode" value="auto" checked> Otomatis — server mencocokkan nama + tgl lahir; bila tidak ada yang cocok, <b>buat klien baru</b> dari data ini</label>
     <label class="chk"><input type="radio" name="pbMode" value="lama"> Tautkan ke klien yang sudah ada (pilih di bawah)</label>
     <div id="pbKlienBox" style="margin-top:10px">${klienPickerHTML('pbK', 'Klien pemilik Litmas')}</div>
-    <p class="hint">Tenggat Litmas historis <b>tidak dihitung ulang</b>. Status diambil dari data baris (${esc(d.status || 'Masuk')}).</p>`;
+    <p class="hint">Tenggat Litmas historis <b>tidak dihitung ulang</b> dan status diambil dari data baris (${esc(d.status || 'Masuk')}).</p>`;
   } else if (r.jenis === 'KEDUDUKAN') {
     body = `<p class="muted">Kedudukan <b>${esc(d.program || '-')}</b> klien ini masih Aktif tanpa tanggal akhir, padahal fase akhir selesai tercatat <b>${fmtTgl(d.tgl_tahap_akhir)}</b> dan ada riwayat kedudukan lain yang lebih baru.</p>
-    <p class="hint">Terapkan menutup kedudukan itu dengan tanggal akhir <b>${fmtTgl(d.tgl_akhir || d.tgl_tahap_akhir)}</b> (ubah dulu di form bila tanggal yang benar berbeda). Bila pembimbingan ternyata masih berjalan, isi tanggal akhir masa depan — kedudukan tetap Aktif dengan tanggal akhir terisi.</p>`;
+    <p class="hint">Terapkan menutup kedudukan itu dengan tanggal akhir <b>${fmtTgl(d.tgl_akhir || d.tgl_tahap_akhir)}</b> (ubah dulu di form bila tanggal yang benar berbeda); bila pembimbingan ternyata masih berjalan isi tanggal akhir masa depan agar kedudukan tetap Aktif dengan tanggal akhir terisi.</p>`;
   } else {
     body = `<p class="muted">Sidang ini menaut ke Litmas yang mana?</p>
     <label>Cari Litmas (no register)</label>
@@ -18459,7 +18459,7 @@ function openIzinModal() {
       <label>Tujuan <span class="req">*</span></label><input id="mIzTujuan" placeholder="cth: Bandung / Mekkah, Arab Saudi" required>
       <label>Alasan / kepentingan</label><textarea id="mIzAlasan" rows="2" placeholder="cth: Menjenguk keluarga / Ibadah umroh / Berobat"></textarea>
       <label>Tanggal permohonan</label><input id="mIzTgl" type="date" value="${todayISO(0)}">
-      <p class="hint">Dokumen checklist dibuat otomatis per jenis izin. Lengkapi di Detail Izin sebelum Sidang TPP.</p>
+      <p class="hint">Dokumen checklist dibuat otomatis per jenis izin dan dilengkapi di Detail Izin sebelum Sidang TPP.</p>
     </form>`,
     `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('izinForm').requestSubmit()">Ajukan Izin</button>`);
 }
@@ -18632,7 +18632,7 @@ function openPengawasanModal() {
       </div>
       <label>Judul pengawasan</label><input id="mPngJudul" placeholder="Kosongkan — terisi otomatis dari jenis + program">
       <label>Hasil pengawasan</label><textarea id="mPngHasil" rows="3" placeholder="Hasil pengawasan awal (bisa dilengkapi sesudah pelaksanaan)"></textarea>${aiTombolHTML('mPngHasil', 'Hasil pengawasan')}
-      <p class="hint">Risiko pengawasan mengikuti isian daftar Sidang TPP terakhir klien. Pengawasan terpantau di Monitoring; status berubah otomatis mengikuti 5 langkah pelaksanaan.</p>
+      <p class="hint">Risiko pengawasan mengikuti isian daftar Sidang TPP terakhir klien; pengawasan terpantau di Monitoring dan statusnya berubah otomatis mengikuti 5 langkah pelaksanaan.</p>
     </form>`,
     `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('pengawasanForm').requestSubmit()">Simpan Pengawasan</button>`);
 }
@@ -18782,7 +18782,7 @@ function opsiRisikoKlasifikasiHTML(kosongLabel) {
 function openTransisiModal(kid, tahapKe) {
   openModal('Ajukan Transisi Tahap → ' + tahapKe,
     `<form id="trForm" onsubmit="event.preventDefault(); submitTransisi(${kid}, '${tahapKe}')">
-      <p class="hint">Transisi tahap diawali Litmas re-assessment + klasifikasi risiko baru, lalu dibahas di Sidang TPP. Bila Litmas & klasifikasi sudah siap, isi langsung (satu langkah); bila belum, ajukan dulu lalu lengkapi dari daftar riwayat.</p>
+      <p class="hint">Transisi tahap diawali Litmas re-assessment + klasifikasi risiko baru lalu dibahas di Sidang TPP; bila keduanya sudah siap isi langsung (satu langkah), bila belum ajukan dulu lalu lengkapi dari daftar riwayat.</p>
       <label>Litmas re-assessment (opsional — pilih Litmas yang sudah ada)</label><select id="mTrLitmas"><option value="">— Belum ada / buat Litmas dulu —</option></select>
       <label>Klasifikasi risiko re-assessment (opsional)</label><select id="mTrTingkat">${opsiRisikoKlasifikasiHTML('— Belum diklasifikasi —')}</select>
       <label>Sidang TPP tahap (opsional)</label><select id="mTrSidang"><option value="">— Belum ada sidang —</option></select>
@@ -18814,13 +18814,13 @@ async function submitTransisi(kid, tahapKe) {
 function openLengkapiTransisiModal(transisiId) {
   openModal('Lengkapi Transisi — Re-assessment & Sidang TPP',
     `<form id="trLengkapForm" onsubmit="event.preventDefault(); submitLengkapiTransisi(${transisiId})">
-      <p class="hint">Langkah 1: Litmas re-assessment + klasifikasi baru. Langkah 2: pilih Sidang TPP tahap.</p>
+      <p class="hint">Langkah 1 Litmas re-assessment + klasifikasi baru, lalu langkah 2 pilih Sidang TPP tahap.</p>
       <label>Litmas re-assessment</label><select id="mTrLLitmas"><option value="">— Pilih Litmas —</option></select>
       <label>Klasifikasi risiko re-assessment <span class="req">*</span></label><select id="mTrLTingkat">${opsiRisikoKlasifikasiHTML('— Pilih —')}</select>
       <label>Catatan klasifikasi</label><input id="mTrLCatatan" placeholder="cth: Risiko sedang — pengawasan lebih intensif">
       <label>Sidang TPP tahap (isi bila re-assessment sudah selesai)</label><select id="mTrLSidang"><option value="">— Belum ada sidang —</option></select>
     </form>`,
-    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('trLengkapForm').requestSubmit()">Simpan</button>`);
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('trLengkapForm').requestSubmit()">Simpan Perubahan</button>`);
   const kid = TAHAP_KLIEN ? TAHAP_KLIEN.id : null;
   if (kid) muatLitmasSidangOptionsLengkap(kid);
 }
@@ -18854,7 +18854,7 @@ function openKlasifikasiModal(kid) {
       </div>
       <label>Tanggal klasifikasi</label><input id="mKlTgl" type="date" value="${todayISO(0)}">
       <label>Catatan</label><textarea id="mKlCatatan" rows="2" placeholder="cth: Risiko sedang — fokus kemandirian + pengawasan lebih intensif"></textarea>
-      <p class="hint">Riwayat re-assessment fase saja — badge risiko mengikuti isian daftar Sidang TPP terakhir. Rendah → fokus kemandirian; Sedang → pengawasan lebih intensif; Tinggi → pengawasan lebih ketat + bimbingan kepribadian intensif.</p>
+      <p class="hint">Riwayat re-assessment fase saja (badge risiko mengikuti isian daftar Sidang TPP terakhir): Rendah → fokus kemandirian; Sedang → pengawasan lebih intensif; Tinggi → pengawasan lebih ketat + bimbingan kepribadian intensif.</p>
     </form>`,
     `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('klForm').requestSubmit()">Simpan Klasifikasi</button>`);
 }
@@ -18924,7 +18924,7 @@ function openKelompokModal() {
         <div><label>No. SK penetapan</label><input id="mKelSk" placeholder="cth: SK-001/2026"></div>
         <div><label>Tanggal SK</label><input id="mKelTglSk" type="date"></div>
       </div>
-      <p class="hint">Tingkat Wilayah: unsur Kanwil Ditjenpas, Kanwil Imigrasi, Pemda, Kejati, Kodam, Polda, Bapas, Lapas/Rutan/LPKA, tokoh masyarakat/agama/adat. Tingkat UPT: Bapas, Pemda, Kejari, Kodim, Polres, Kantor Imigrasi, Lapas/Rutan/LPKA, tokoh masyarakat/agama/adat.</p>
+      <p class="hint">Tingkat Wilayah: unsur Kanwil Ditjenpas, Kanwil Imigrasi, Pemda, Kejati, Kodam, Polda, Bapas, Lapas/Rutan/LPKA, tokoh masyarakat/agama/adat; tingkat UPT: Bapas, Pemda, Kejari, Kodim, Polres, Kantor Imigrasi, Lapas/Rutan/LPKA, tokoh masyarakat/agama/adat.</p>
     </form>`,
     `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('kelForm').requestSubmit()">Simpan Kelompok</button>`);
 }
@@ -19025,7 +19025,7 @@ async function loadPemanggilanList() {
       <td class="small">${esc(p.keterangan || '—')}</td>
       <td><div class="btn-row">${p.status === 'Terkirim' ? `<button class="primary sm" onclick="setPemanggilanStatus(${p.id}, 'Diterima')">Diterima</button><button class="danger sm" onclick="setPemanggilanStatus(${p.id}, 'Diabaikan')">Diabaikan</button>` : ''}<button class="ghost sm" onclick="cetakPemanggilan(${p.id})">🖨 Cetak Surat</button></div></td></tr>`).join('')}
     </tbody></table></div>
-    <p class="hint">Pemanggilan ke-1 → ke-2 → ke-3 (selama 30 hari). Bila ke-3 diabaikan: kunjungan rumah + surat keterangan pemerintah setempat → Sidang TPP → rekomendasi pencabutan sementara.</p>`;
+    <p class="hint">Pemanggilan ke-1 → ke-2 → ke-3 (selama 30 hari); bila ke-3 diabaikan: kunjungan rumah + surat keterangan pemerintah setempat → Sidang TPP → rekomendasi pencabutan sementara.</p>`;
   } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat pemanggilan: ${esc(e.message)}</div>`; }
 }
 function openPemanggilanModal() {
@@ -19039,9 +19039,9 @@ function openPemanggilanModal() {
         <div><label>Cara kirim</label><select id="mPmCara"><option>Surat</option><option>Langsung</option><option>Daring</option></select></div>
       </div>
       <label>Keterangan</label><textarea id="mPmKet" rows="2" placeholder="cth: Klien tidak wajib lapor bulan Desember tanpa alasan sah"></textarea>
-      <p class="hint">Nomor pemanggilan (1/2/3) dihitung otomatis. Maksimal 3.</p>
+      <p class="hint">Nomor pemanggilan (1/2/3) dihitung otomatis, maksimal 3.</p>
     </form>`,
-    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('pmForm').requestSubmit()">Tambah Pemanggilan</button>`);
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('pmForm').requestSubmit()">+ Tambah Pemanggilan</button>`);
 }
 async function loadPelanggaranForKlien2(prefix) {
   const kid = pickedKlien(prefix), sel = $('#pmPel');
@@ -19086,7 +19086,7 @@ async function cetakPemanggilan(id) {
 function openVerifikasiModal(usulanId) {
   openModal('Verifikasi Alasan Ketidakpatuhan',
     `<form id="verForm" onsubmit="event.preventDefault(); submitVerifikasi(${usulanId})">
-      <p class="hint">PK <b>wajib memastikan alasan ketidakpatuhan</b> sebelum usulan pencabutan diproses (PAS-05 Bab III.C.1). Verifikasi membuka tenggat <b>7 hari kerja</b> menuju Sidang TPP Bapas (muncul di Agenda).</p>
+      <p class="hint">PK <b>wajib memastikan alasan ketidakpatuhan</b> sebelum usulan pencabutan diproses (PAS-05 Bab III.C.1); verifikasi membuka tenggat <b>7 hari kerja</b> menuju Sidang TPP Bapas (muncul di Agenda).</p>
       <label>Alasan ketidakpatuhan yang sudah dipastikan <span class="req">*</span></label>
       <textarea id="mVerCatatan" rows="3" placeholder="cth: PK memastikan klien tidak lapor 3x tanpa alasan sah; sudah dikunjungi, penjamin dikonfirmasi" required></textarea>
     </form>`,
@@ -19105,7 +19105,7 @@ async function openDokumenChecklistModal(usulanId) {
     `<p class="muted small">Alasan: <b>${esc(d.alasan)}</b>${d.pelanggaran_jenis ? ' • Pelanggaran: ' + esc(d.pelanggaran_jenis) : ''}<br>Paket dokumen berbeda per alasan (PAS-05 Bab III.C.2.b). Centang dokumen yang sudah tersedia.</p>
     <div id="dokCheckList">${d.checklist.map((x, i) => `<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" data-dok="${esc(x.dokumen)}" ${x.ada ? 'checked' : ''}> ${esc(x.dokumen)}</label>`).join('')}</div>
     <p><button class="ghost sm" onclick="cetakBAP(${usulanId})">🖨 Cetak BAP (18 pertanyaan)</button> <button class="ghost sm" onclick="cetakLaporanRingkasEvaluasi(${usulanId})">🖨 Cetak Laporan Ringkas Evaluasi</button> <button class="ghost sm" onclick="cetakSuratPenghentian(${usulanId})">🖨 Cetak Surat Penghentian</button> <button class="ghost sm" onclick="cetakHomeVisitUsulan(${usulanId}, true)">🖨 Cetak Kunjungan Rumah — diketahui</button> <button class="ghost sm" onclick="cetakHomeVisitUsulan(${usulanId}, false)">🖨 Cetak Kunjungan Rumah — tidak diketahui</button> <button class="ghost sm" onclick="cetakCatatanBimbinganUsulan(${usulanId})">🖨 Catatan Hasil Bimbingan</button></p>`,
-    `<button class="ghost" onclick="closeModal()">Tutup</button><button class="primary" onclick="simpanDokumenChecklist(${usulanId})">Simpan Checklist</button>`);
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="simpanDokumenChecklist(${usulanId})">Simpan Checklist</button>`);
 }
 async function simpanDokumenChecklist(usulanId) {
   const boxes = document.querySelectorAll('#dokCheckList input[type=checkbox]');
@@ -19129,7 +19129,7 @@ function tetapkanPenghentian(usulanId) {
 function tetapkanDPO(usulanId) {
   openModal('Tetapkan DPO & Pengembalian Paksa',
     `<form id="dpoForm" onsubmit="event.preventDefault(); submitDPO(${usulanId})">
-      <p class="hint">Keberadaan tidak diketahui: usulkan DPO lewat Kepolisian. Diketahui: koordinasi pengembalian paksa ke Lapas/Rutan.</p>
+      <p class="hint">Keberadaan tidak diketahui: usulkan DPO lewat Kepolisian; diketahui: koordinasi pengembalian paksa ke Lapas/Rutan.</p>
       <label>Catatan pengembalian paksa / koordinasi</label><textarea id="mDpoCatatan" rows="2" placeholder="cth: Koordinasi Polsek ${esc(instKecContoh())} untuk pengembalian paksa ke Rutan ${esc(INST.kota)}"></textarea>
     </form>`,
     `<button class="ghost" onclick="closeModal()">Batal</button><button class="danger solid" onclick="document.getElementById('dpoForm').requestSubmit()">Tetapkan DPO</button>`);
@@ -20272,7 +20272,7 @@ async function loadAsesmenSection(kid) {
     const layananSudah427 = new Set((d.daftar || []).map(a => String(a.kedudukan_id)));
     const layananBelum427 = (d.layanan || []).filter(l => !layananSudah427.has(String(l.id)));
     el.innerHTML = `<div class="section-label">Asesmen RRI • Kebutuhan Kriminogenik • ISPN</div>
-      <p class="hint">Satu layanan satu asesmen; simpan ulang memperbarui yang sama. Risiko klien terintegrasi otomatis dari asesmen lengkap terakhir (utama RRI, cadangan ISPN).</p>
+      <p class="hint">Satu layanan satu asesmen (simpan ulang memperbarui yang sama); risiko klien terintegrasi otomatis dari asesmen lengkap terakhir (utama RRI, cadangan ISPN).</p>
       ${d.boleh_isi && layananBelum427.length ? `<div class="btn-row noprint"><button class="primary sm" onclick="openAsesmenModal(${kid}, null)">${(d.daftar || []).length ? '+ Asesmen Layanan Lain' : '+ Asesmen Baru'}</button></div>` : ''}
       ${tabel || emptyState('📋', 'Belum ada asesmen', 'Asesmen RRI, Kebutuhan Kriminogenik, dan ISPN untuk layanan terdaftar akan tampil di sini.')}`;
   } catch (e) {
@@ -20352,7 +20352,7 @@ async function renderAsesmenManual(v) {
           <button class="btn-aksi-asesmen-v304" onclick="openAsesmenManualModal(${a.id})">${d.boleh_isi && String(a.petugas_id) === String(ME && ME.id) ? '✎ Buka / Ubah' : '👁 Lihat'}</button>
           ${tombolDokumenAsesmenManualV278(a.id)}
           ${d.boleh_isi && String(a.petugas_id) === String(ME && ME.id)
-            ? `<button class="btn-aksi-asesmen-v304 hapus" onclick="hapusAsesmenManualV278(${a.id})">🗑 Hapus</button>` : ''}
+            ? `<button class="btn-aksi-asesmen-v304 hapus" onclick="hapusAsesmenManualV278(${a.id})">Hapus</button>` : ''}
         </div></td></tr>`;
     }).join('');
     v.innerHTML = `<div class="card">
@@ -20535,7 +20535,7 @@ async function openAsesmenManualModal(asesmenId) {
     const kManual = { pasal: idn.tindak_pidana || null, asal: idn.lokasi_pidana || null };
     openModal('Asesmen Manual' + (idn.nama ? ' — ' + idn.nama : ''),
       `<div class="form asesmen-form">
-        <p class="hint">Isian manual, tidak terhubung ke klien terdaftar. Data PK terisi otomatis dari akun Anda; umur, skor, kategori, dan penormaan ISPN terhitung otomatis.</p>
+        <p class="hint">Isian manual tidak terhubung ke klien terdaftar; data PK terisi otomatis dari akun Anda dan umur, skor, kategori, serta penormaan ISPN terhitung otomatis.</p>
         <div class="asesmen-identitas">
           <div>
             <button type="button" class="as-man-foto-kotak as-man-foto-klik-v302" id="asManFotoKotak" onclick="bukaFotoAsesmenManualV302()" title="Klik untuk melihat foto" aria-label="Lihat foto asesmen manual">
