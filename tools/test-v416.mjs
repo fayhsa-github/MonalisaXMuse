@@ -7,7 +7,7 @@ const css = readFileSync('public/style.css', 'utf8');
 let lulus = 0, gagal = 0;
 const cek = (n, ok) => { ok ? lulus++ : gagal++; console.log((ok ? '✓ ' : '✗ ') + n); };
 
-cek('APP_VERSION v4.46', app.includes("APP_VERSION = 'v4.46'"));
+cek('APP_VERSION v4.47', app.includes("APP_VERSION = 'v4.47'"));
 cek('HP <=640 lembar aksi bawah, bukan kipas',
   app.includes('if (window.innerWidth <= 640)')
   && app.includes("ov.classList.add('fan-lembar-overlay-v416')")
