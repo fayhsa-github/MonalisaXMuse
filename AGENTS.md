@@ -107,7 +107,8 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   (`noRegTampil`). Nomor permintaan Litmas pola standar
   `URUT/Lit.KODE/TANGGAL/BULAN_ROMAWI/TAHUN`; nomor registrasi
   Litmas `WP.10.PAS.8/PK.07.01/XXX/TAHUN` di-update PK di Tugas
-  Saya sesudah laporan final Srikandi ter-upload.
+  Saya sesudah Sidang TPP diputuskan, sebelum laporan
+  final Srikandi (urutan v4.14: nomor dulu, baru final).
 - Tanggal 2/3 masa pidana manual dari surat Lapas — dilarang
   dihitung otomatis. Fakta surat sumber tetap manual; yang bisa
   otomatis, otomatiskan. Field wajib ditandai + ditegakkan di
@@ -526,12 +527,14 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tidak lompat. Jenis surat bisa ditambah Admin/operator tanpa
   ubah kode (fondasi pengawasan/pendampingan/pemanggilan).
   dulu — modul matriks surat-keluar bawaan tertutup, Admin bisa
-  membuka ke peran lain lewat Hak Akses. PK meminta nomor
-  sesudah Sidang TPP selesai (tombol Minta Nomor Surat di Tugas
-  Saya, satu permintaan aktif per Litmas) → antrean operator
-  ber-lencana → operator mengeluarkan nomor → notifikasi DI
-  SISTEM saja ke PK (tanpa WA/email), nomor menempel di tugas
-  Litmas/finalisasi. Buku Surat Perintah: semua user mengambil
+  membuka ke peran lain lewat Hak Akses. Sesudah keputusan
+  Sidang TPP tercatat, antrean Nomor surat keluar untuk
+  operator umum dibuat otomatis (satu antrean aktif per
+  Litmas, tanpa tombol/isi manual PK) → operator umum
+  mencatat nomor di Buku Surat Keluar → notifikasi DI SISTEM
+  saja ke PK (tanpa WA/email), nomor + tanggal tercatat
+  menempel otomatis di checklist/finalisasi, baru laporan
+  final Srikandi boleh kirim/upload. Buku Surat Perintah: semua user mengambil
   nomor sendiri + mencatat (perihal, tanggal surat, tanggal
   dibuat, PIC), tiap user hanya melihat nomornya sendiri
   (server-side); nomor PK.07.01 mengisi draft sprint Litmas-nya
@@ -973,15 +976,15 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   penanggung jawab tahap sekarang + berikutnya
   (Registrasi/Kasubsi Registrasi seksi, PK, anev
   pemeriksa bernama, Operator TPP, Kepala/Kasi
-  memimpin Sidang TPP, Operator Persuratan,
+  memimpin Sidang TPP, Operator umum,
   PK Srikandi) + rantai peran di layar; pengawasan
   Kasubsi/Kasi/Kepala. Surat keluar di monitoring:
   sesudah Sidang TPP sebelum Srikandi tahap nomor
-  surat keluar Operator Persuratan — status
+  surat keluar operator umum — status
   BELUM_DIMINTA/MENUNGGU_OPERATOR/SUDAH_ADA +
   nomornya dari buku_surat_keluar/
   permintaan_nomor_surat tertaut Litmas; FINALISASI
-  tanpa nomor penanggungnya Operator Persuratan,
+  tanpa nomor penanggungnya operator umum,
   bernomor PK upload Srikandi.
 - Penunjukan PK menerbitkan sprint (Surat Perintah) draft +
   tepat SATU WhatsApp berisi notif + link draft Google Docs
@@ -3120,9 +3123,10 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   TPP hanya Litmas Layak caseload, jenis/asal otomatis,
   dobel/tertutup ditolak), finalisasi Litmas (tambahan
   21:24 WIB: upload laporan final Srikandi sesudah
-  peserta diputuskan -> tugas Selesai turunan, update
-  nomor registrasi Litmas ber-tahun sesudah final,
-  format/bentrok persis web), catat laporan wajib lapor
+  peserta diputuskan + Nomor surat keluar operator umum
+  tercatat -> tugas Selesai turunan; mobile hanya menampilkan
+  nomor/tanggal surat keluar, tanpa isian manual PK),
+  catat laporan wajib lapor
   dari HP (tambahan 21:25 WIB: klien Aktif Bimbingan
   caseload, jadwal Hadir tertaut turunan + catatan
   bimbingan pola web, dobel bulan/tanggal memperbarui
@@ -3723,3 +3727,4 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
 - **Kipas HP dalam layar** (v4.11, screenshot Fayhsa 29 Des 2026 09:42 WIB): HP tombol Aksi rata kanan bawah kartu, kipas membuka kiri-atas di dalam viewport label utuh (geometri murni fanGeometriV411, tepi item dijepit 8px; ruang kiri kurang busur atas/kanan), desktop tetap kipas kiri kolom kanan; kartu HP grid minmax(0,1fr) dua kolom seimbang melebar penuh. Test tools/test-v411.mjs.
 - **Checkpoint Litmas benar** (v4.12, screenshot Fayhsa 29 Des 2026 09:43 WIB): episode Litmas PB/CB/CMB kedudukannya berprogram PB/CB/CMB, klasifikasi checkpoint satu sumber klasifikasiCheckpointV412 (konteks episode eksplisit > jenis Litmas > program) supaya tidak terbaca Pembimbingan; konteks Litmas eksplisit Tugas/Detail alur/Monitoring+Beranda/Profil/mobile, riwayat Pembimbingan tertaut Litmas lama tetap Pembimbingan. Assign Layanan + Penunjukan PK satu checkpoint **Assign & Penunjukan PK** tanggal penunjukan/assign sebenarnya. Litmas: Registrasi, Assign & Penunjukan PK, Bukti, Draft, Anev, Layak, Sidang TPP, Terkirim Srikandi. Pemeriksa belum menerima = Anev tahap berikut emas Menunggu Anev. Test tools/test-v412.mjs.
 - **Surat Perintah di sistem, tanpa draft Google** (v4.13, Fayhsa 29 Des 2026 10:05 WIB): Draft/KONSEP Surat Perintah Google dihapus dari kipas aksi dan semua permukaan (sprintButtonsHTML kosong, Admin kartu Surat Perintah di Sistem + Riwayat Draft Lama baca-saja tanpa tautan/kirim ulang, endpoint kirim ulang 410); penunjukan/alih PK tidak membuat draft backend Google lagi (template satu format tidak dipakai jalur ini). Notifikasi WA/email penunjukan tanpa lampiran/tautan draft, berisi link login https://monalisa.elbar.my.id/ + arahan buat Surat Perintah dari Tugas Saya, Perencanaan & Surat Perintah, nomor otomatis Buku Surat Perintah. Data draft lama historis tersimpan, tidak ditampilkan. Test tools/test-v413.mjs.
+- **Dua surat + dua upload Srikandi + Nomor surat keluar operator umum** (v4.14, Fayhsa 29 Des 2026 10:11–10:15 WIB): kipas aksi menampilkan keperluan Litmas masing-masing (bernomor Lihat, belum Buat), modal Perencanaan chip status dua keperluan + bawaan belum bernomor; modal Unggah Bukti dua field Surat tugas Srikandi Kunjungan Klien/Penjamin (limpahan satu Penjamin), server jenis dokumen per keperluan idempoten, berkas lama diklaim keperluan cocok nomor/pertama kosong, checklist Detail dua baris, gerbang bukan limpahan dua surat. Urutan checklist sesudah Sidang TPP: **Nomor surat keluar** dulu, baru **Laporan final Srikandi**; nomor otomatis dari Buku Surat Keluar existing yang dicatat operator umum (antrean otomatis sesudah keputusan, checklist menunggu operator umum, nomor + tanggal tercatat terisi otomatis), bukan isian manual PK; gerbang server kirim/upload final 409 sebelum nomor tercatat. Test tools/test-v414.mjs.

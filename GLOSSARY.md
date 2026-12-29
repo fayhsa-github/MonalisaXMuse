@@ -181,8 +181,14 @@ beda-beda oleh orang atau agen berikutnya.
   Sidang TPP.
 - **Srikandi** — sistem persuratan resmi tempat laporan final
   Litmas di-upload; upload final Srikandi = Litmas Selesai.
-  Nomor registrasi Litmas di-update PK di Tugas Saya sesudah
-  upload itu.
+  Sebelumnya checklist **Nomor surat keluar** harus tercatat
+  oleh operator umum di Buku Surat Keluar (v4.14).
+- **Nomor surat keluar** — nomor laporan Litmas dari Buku
+  Surat Keluar existing, dicatat operator umum (fungsi
+  Operator Persuratan/Admin TU), bukan isian manual PK.
+  Sesudah Sidang TPP diputuskan antreannya otomatis;
+  checklist menunggu operator umum, lalu nomor + tanggal
+  tercatat terisi otomatis sebelum Laporan final Srikandi.
 - **Historis pasif** — Litmas lama tanpa tugas tertaut atau
   sudah terkirim Srikandi; dianggap selesai turunan, tanpa
   anev/TPP mundur, tanpa ubah data massal.
@@ -236,8 +242,10 @@ beda-beda oleh orang atau agen berikutnya.
   Tidak pernah Admin/Kepala/Kasi/PK.
 - **Operator TPP** — membuat jadwal Sidang TPP dan mencatat
   keputusan peserta sesuai sidang manusia.
-- **Operator Persuratan** — mengambil nomor Buku Surat Keluar
-  dan tahap surat keluar sebelum Srikandi.
+- **Operator umum (Operator Persuratan)** — mencatat Nomor
+  surat keluar di Buku Surat Keluar dari antrean otomatis
+  sesudah Sidang TPP diputuskan, sebelum laporan final
+  Srikandi; PK tidak meminta/mengisi nomor manual.
 - **Matriks Hak Akses** — tabel menu × peran yang menentukan
   siapa boleh membuka apa; ditegakkan server-side, hanya
   diubah Admin TU.
@@ -340,3 +348,4 @@ beda-beda oleh orang atau agen berikutnya.
 
 - **Assign & Penunjukan PK** (v4.12): satu checkpoint gabungan Assign Layanan + Penunjukan PK karena satu wizard registrasi; tanggalnya penunjukan yang menyelesaikan wizard (atau assign bila penunjukan belum tercatat). Episode Litmas PB/CB/CMB berprogram reintegrasi tetap checkpoint Litmas, bukan Pembimbingan; pemeriksa Anev belum menerima tampil tahap berikut **Menunggu Anev**.
 - **Surat Perintah di sistem** (v4.13): Surat Perintah dibuat PK di Monalisa (Tugas Saya, Perencanaan & Surat Perintah, nomor otomatis Buku Surat Perintah); draft/KONSEP Google dipensiunkan, notifikasi penunjukan berisi link login Monalisa tanpa lampiran draft.
+- **Surat tugas Srikandi per keperluan** (v4.14): upload PDF surat tugas Srikandi dua berkas Kunjungan Klien + Kunjungan Penjamin untuk Litmas bukan limpahan, satu Penjamin untuk limpahan; checklist Detail dua baris, kipas Buat/Lihat per keperluan. Checklist sesudah Sidang TPP: **Nomor surat keluar** operator umum dulu, baru **Laporan final Srikandi**.

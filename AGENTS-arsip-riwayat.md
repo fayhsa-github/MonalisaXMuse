@@ -13407,3 +13407,17 @@ satu checkpoint, Anev belum diterima = berikut Menunggu
 Anev. Detail: docs/paket/v4.12-checkpoint-detail-tugas-litmas.md.
 Test 33/33, lokal belum push antre sesudah v4.11.
 - v4.13 lokal 29 Des 2026: Surat Perintah di sistem, Draft/KONSEP Google dihapus kipas+permukaan, penunjukan tanpa backend Google, WA/email link Monalisa tanpa lampiran draft. Belum push.
+
+## v4.14 — Dua surat + dua upload Srikandi (29 Des 2026)
+
+Screenshot Fayhsa 10:11 WIB: Litmas bukan limpahan
+surat tugas baru satu, harusnya dua, upload Srikandi
+juga dua. Kipas per keperluan Buat/Lihat, modal
+Perencanaan status dua keperluan, modal bukti dua
+field, server jenis per keperluan idempoten, checklist
+dua baris. Tambahan 10:13–10:15 WIB: checklist Nomor
+surat keluar operator umum dulu baru Laporan final
+Srikandi; antrean otomatis sesudah keputusan, nomor +
+tanggal dari Buku Surat Keluar existing, PK tidak isi
+manual, gerbang final 409. Detail:
+docs/paket/v4.14-dua-surat-srikandi.md. Lokal belum push.

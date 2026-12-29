@@ -4752,6 +4752,97 @@ function litmasPunyaTugasV177(litmas) {
       WHERE litmas_id IN (?, ?||'.0') LIMIT 1`).get(sid(litmas.id), sid(litmas.id));
   } catch (e) { return false; }
 }
+// v4.14 koreksi Fayhsa — checklist Nomor surat keluar
+// dulu, baru Laporan final Srikandi. Nomor BUKAN isian
+// manual PK: sumbernya catatan operator umum di Buku
+// Surat Keluar existing (buku_surat_keluar tertaut
+// Litmas, lewat antrean permintaan_nomor_surat).
+// Checklist menunggu operator umum; sesudah tercatat,
+// nomor + tanggal tercatat terisi otomatis dari buku.
+function suratKeluarLitmasV414(litmasId) {
+  const kosong = { nomor: null, tanggal: null,
+    tanggal_surat: null, status: 'MENUNGGU_OPERATOR_UMUM',
+    permintaan_status: null };
+  if (!litmasId) return kosong;
+  try {
+    const buku = db.prepare(`SELECT nomor, tanggal_surat,
+        tanggal_dicatat FROM buku_surat_keluar
+      WHERE litmas_id IN (?, ?||'.0') AND status='TERCATAT'
+        AND TRIM(COALESCE(nomor,''))<>''
+      ORDER BY id DESC LIMIT 1`).get(sid(litmasId), sid(litmasId));
+    if (buku) return { nomor: buku.nomor,
+      tanggal: String(buku.tanggal_dicatat
+        || buku.tanggal_surat || '').slice(0, 10) || null,
+      tanggal_surat: buku.tanggal_surat || null,
+      status: 'TERCATAT', permintaan_status: 'SELESAI' };
+    const pn = db.prepare(`SELECT p.status, p.nomor,
+        p.dikeluarkan_pada, b.tanggal_surat,
+        b.tanggal_dicatat, b.status AS buku_status
+      FROM permintaan_nomor_surat p
+      LEFT JOIN buku_surat_keluar b ON b.id=p.buku_id
+      WHERE p.litmas_id IN (?, ?||'.0')
+      ORDER BY p.id DESC LIMIT 1`).get(sid(litmasId), sid(litmasId));
+    if (pn && pn.status === 'SELESAI' && pn.nomor
+        && pn.buku_status === 'TERCATAT') {
+      return { nomor: pn.nomor,
+        tanggal: String(pn.tanggal_dicatat
+          || pn.dikeluarkan_pada || pn.tanggal_surat || '')
+          .slice(0, 10) || null,
+        tanggal_surat: pn.tanggal_surat || null,
+        status: 'TERCATAT', permintaan_status: 'SELESAI' };
+    }
+    return { ...kosong,
+      permintaan_status: pn ? pn.status : null };
+  } catch (e) { return kosong; }
+}
+function nomorSuratKeluarAdaV414(lit) {
+  return !!suratKeluarLitmasV414(
+    lit && typeof lit === 'object' ? lit.id : lit).nomor;
+}
+// Antrean operator umum dibuat otomatis sesudah keputusan
+// Sidang TPP tercatat — PK tidak menekan tombol meminta
+// dan tidak mengetik nomor. Idempoten: satu antrean
+// MENUNGGU per Litmas; nomor batal membuka antrean baru.
+function pastikanAntreanNomorSuratKeluarV414(litmasId) {
+  if (!litmasId || !sidangDiputuskanLitmasV414(litmasId)
+      || nomorSuratKeluarAdaV414(litmasId)
+      || laporanFinalTeruploadV177(litmasId)) return null;
+  try {
+    const ada = db.prepare(`SELECT * FROM permintaan_nomor_surat
+      WHERE litmas_id=? AND status='MENUNGGU' LIMIT 1`)
+      .get(Number(litmasId));
+    if (ada) return ada;
+    const lit = db.prepare(
+      'SELECT id, pk_id FROM litmas WHERE id=?').get(litmasId);
+    if (!lit) return null;
+    const tugas = db.prepare(`SELECT id, pk_id FROM tugas_pk
+      WHERE litmas_id IN (?, ?||'.0')
+        AND status IN ('BARU','DIPROSES')
+      ORDER BY id DESC LIMIT 1`).get(sid(litmasId), sid(litmasId));
+    const pkId = (tugas && tugas.pk_id) || lit.pk_id;
+    if (!pkId) return null;
+    const info = db.prepare(`INSERT INTO permintaan_nomor_surat
+      (litmas_id, tugas_id, pk_id) VALUES (?,?,?)`)
+      .run(Number(litmasId), tugas ? tugas.id : null, sid(pkId));
+    return db.prepare(
+      'SELECT * FROM permintaan_nomor_surat WHERE id=?')
+      .get(info.lastInsertRowid);
+  } catch (e) {
+    try {
+      return db.prepare(`SELECT * FROM permintaan_nomor_surat
+        WHERE litmas_id=? AND status='MENUNGGU' LIMIT 1`)
+        .get(Number(litmasId)) || null;
+    } catch (e2) { return null; }
+  }
+}
+function sidangDiputuskanLitmasV414(litmasId) {
+  try {
+    return !!db.prepare(`SELECT 1 AS ada FROM sidang_klien
+      WHERE litmas_id IN (?, ?||'.0')
+      AND keputusan IN ('Disetujui','Ditolak','Perlu Perbaikan')
+      LIMIT 1`).get(sid(litmasId), sid(litmasId));
+  } catch (e) { return false; }
+}
 function laporanFinalTeruploadV177(litmasId) {
   if (litmasId == null) return false;
   try {
@@ -6761,10 +6852,9 @@ function migrateV195() {
   } catch (e) { console.log('Migrasi v1.95 dilewati:', e.message); }
 }
 migrateV195();
-// v1.85 — nomor registrasi Litmas final ber-tahun
-// (WP.10.PAS.8/PK.07.01/XXX/2026, Fayhsa 17 Des 2026): kolom baru
-// litmas.no_registrasi_litmas, diisi PK di Tugas Saya sesudah
-// laporan final Srikandi ter-upload. Beda dari no_permintaan
+// v1.85 kolom lama litmas.no_registrasi_litmas; sejak
+// v4.14 hanya cermin Nomor surat keluar operator umum
+// dari Buku Surat Keluar, bukan isian manual PK. Beda dari no_permintaan
 // (nomor permintaan/register awal existing, tetap terbaca) dan
 // dari nomor sprint tanpa tahun. Idempoten; baris lama NULL.
 function migrateV185() {
@@ -10249,7 +10339,7 @@ app.get('/api/mobile/v1/awal', requireMobilePkV363, (req, res) => {
 // 21:23-21:25 WIB dalam paket yang sama: Anev (pool pemeriksa,
 // kirim draft, chat penulis-pemeriksa) sampai Layak Sidang,
 // daftar Sidang TPP, finalisasi Litmas (upload laporan final
-// Srikandi + update nomor registrasi Litmas), catat laporan
+// Srikandi sesudah Nomor surat keluar operator umum), catat laporan
 // wajib lapor dari HP — klaim/putusan Anev, keputusan Sidang
 // TPP, registrasi/admin tetap manusia/web. Host publik tetap
 // 404 (penjaga v3.56).
@@ -11257,32 +11347,40 @@ function finalisasiMobileV364(lit) {
   const pel = statusPelaksanaanLitmas(lit);
   const kirim = pel.pengiriman_srikandi;
   const terupload = laporanFinalTeruploadV177(lit.id);
-  const nomor = lit.no_registrasi_litmas || null;
+  const suratKeluar = suratKeluarLitmasV414(lit.id);
+  const nomor = suratKeluar.nomor;
+  const dasar = { nomor_surat_keluar: nomor,
+    tanggal_nomor_surat_keluar: suratKeluar.tanggal,
+    status_nomor_surat_keluar: suratKeluar.status,
+    boleh_update_nomor: false };
   if (terupload) {
     return { boleh_upload_srikandi: false,
       status_label: 'Selesai — laporan final Srikandi ter-upload',
-      nomor_registrasi_litmas: nomor, boleh_update_nomor: true };
+      ...dasar };
   }
   if (!kirim) {
     return { boleh_upload_srikandi: false,
-      status_label: 'Belum terdaftar Sidang TPP',
-      nomor_registrasi_litmas: nomor, boleh_update_nomor: false };
+      status_label: 'Belum terdaftar Sidang TPP', ...dasar };
   }
   if (!kirim.diputuskan) {
     return { boleh_upload_srikandi: false,
-      status_label: 'Sidang TPP — menunggu keputusan',
-      nomor_registrasi_litmas: nomor, boleh_update_nomor: false };
+      status_label: 'Sidang TPP — menunggu keputusan', ...dasar };
   }
   if (kirim.status === 'SELESAI' || kirim.status_surat === 'SELESAI') {
     return { boleh_upload_srikandi: false,
-      status_label: 'Pengiriman Srikandi selesai',
-      nomor_registrasi_litmas: nomor, boleh_update_nomor: false };
+      status_label: 'Pengiriman Srikandi selesai', ...dasar };
+  }
+  // v4.14 — Nomor surat keluar operator umum dulu.
+  if (!nomor) {
+    return { boleh_upload_srikandi: false,
+      status_label: 'Nomor surat keluar menunggu operator umum, baru laporan final Srikandi',
+      ...dasar };
   }
   return { boleh_upload_srikandi: true,
     status_label: kirim.terkirim
       ? 'Terkirim Srikandi — upload laporan final dari Srikandi'
       : 'Sidang diputuskan — kirim via Srikandi lalu upload laporan final',
-    nomor_registrasi_litmas: nomor, boleh_update_nomor: false };
+    ...dasar };
 }
 function tugasLitmasMobileV364(user, tugasId) {
   const t = tugasMentahMobileV364(user, tugasId);
@@ -11685,6 +11783,11 @@ app.post('/api/mobile/v1/tugas/:id/srikandi', requireMobilePkV363,
         bersihkan();
         return res.status(409).json({ error: 'Laporan final Srikandi Litmas ini sudah ter-upload — tugas sudah Selesai.' });
       }
+      if (!nomorSuratKeluarAdaV414(lit)) { // v4.14 urutan
+        pastikanAntreanNomorSuratKeluarV414(lit.id);
+        bersihkan();
+        return res.status(409).json({ error: 'Nomor surat keluar menunggu operator umum dulu, baru upload laporan final Srikandi.' });
+      }
       const s = db.prepare('SELECT * FROM sidang_tpp WHERE id=?')
         .get(sk.sidang_id);
       if (!s) { bersihkan(); return res.status(404).json({ error: 'Sidang tidak ditemukan' }); }
@@ -11709,8 +11812,8 @@ app.post('/api/mobile/v1/tugas/:id/srikandi', requireMobilePkV363,
         f = db.prepare('SELECT * FROM finalisasi_laporan WHERE id=?')
           .get(ins.lastInsertRowid);
       }
-      const nomor = f.nomor_surat_keluar
-        || hasilBaca.nomor_surat_keluar || null;
+      const nomor = suratKeluarLitmasV414(lit.id).nomor
+        || f.nomor_surat_keluar || null;
       const perihal = f.perihal || hasilBaca.perihal || null;
       let statusBaru = f.status;
       if (f.status === 'DIKIRIM_SRIKANDI') statusBaru = 'MENUNGGU_TTD';
@@ -11768,61 +11871,14 @@ app.post('/api/mobile/v1/tugas/:id/srikandi', requireMobilePkV363,
       res.status(500).json({ error: 'Gagal mengunggah laporan. Coba lagi atau hubungi Admin TU.' });
     }
   });
+// v4.14 — pintu manual lama ditutup: Nomor surat keluar
+// dicatat operator umum di Buku Surat Keluar, bukan PK.
 app.post('/api/mobile/v1/tugas/:id/nomor-registrasi-litmas',
   requireMobilePkV363, (req, res) => {
     const { t, lit } = tugasLitmasMobileV364(req.user, req.params.id);
     if (!t) return res.status(404).json({ error: 'Tugas tidak ditemukan' });
-    if (!lit) {
-      return res.status(400).json({ error: 'Tugas ini tidak tertaut Litmas.' });
-    }
-    if (!laporanFinalTeruploadV177(lit.id)) {
-      return res.status(409).json({ error: 'Nomor reg Litmas diisi setelah laporan final Srikandi ter-upload.' });
-    }
-    const b = req.body && typeof req.body === 'object' ? req.body : {};
-    const tahun = tahunRegLitmasV185(lit.id);
-    const contoh = INSTANSI.kode_surat + '/PK.07.01/123/' + tahun;
-    let nomor = null;
-    if (b.nomor !== undefined && b.nomor !== null
-        && String(b.nomor).trim() !== '') {
-      nomor = configInstansi.nomorRegLitmasSah(b.nomor,
-        INSTANSI.kode_surat);
-    } else if (b.urutan !== undefined && b.urutan !== null
-        && String(b.urutan).trim() !== '') {
-      nomor = configInstansi.nomorRegLitmasDariUrutan(b.urutan,
-        tahun, INSTANSI.kode_surat);
-    }
-    if (!nomor) {
-      return res.status(400).json({ error: 'Format nomor reg Litmas salah — pakai ' + contoh + ' (urutan angka + tahun).' });
-    }
-    const bentrok = db.prepare(`SELECT id FROM litmas
-      WHERE CAST(id AS INTEGER) <> CAST(? AS INTEGER)
-        AND (no_registrasi_litmas=? OR no_permintaan=?) LIMIT 1`)
-      .get(sid(lit.id), nomor, nomor);
-    if (bentrok) {
-      return res.status(409).json({ error: 'Nomor reg Litmas ' + nomor + ' sudah dipakai Litmas lain.' });
-    }
-    const lama = lit.no_registrasi_litmas || null;
-    db.prepare('UPDATE litmas SET no_registrasi_litmas=? WHERE id=?')
-      .run(nomor, lit.id);
-    logAkt(lit.klien_id, req.user.id, 'Nomor reg Litmas',
-      'Nomor registrasi Litmas ' + (lama ? lama + ' → ' : '') + nomor
-        + ' (sesudah laporan final Srikandi)');
-    try {
-      const alur = cariAlurEpisode({ litmas_id: lit.id });
-      if (alur) {
-        catatAlur(alur.id, { jenis: 'NOMOR_REG_LITMAS',
-          judul: 'Nomor reg Litmas: ' + nomor,
-          catatan: 'Di-update PK sesudah laporan final Srikandi ter-upload.',
-          actorId: req.user.id, refTabel: 'litmas', refId: lit.id });
-      }
-    } catch (e) { /* event tidak menggagalkan update nomor */ }
-    catatAuditV187({ user: req.user,
-      aksi: 'Update Nomor Registrasi Litmas Mobile', modul: 'Mobile',
-      entitasId: t.id, entitasLabel: t.jenis_tugas,
-      detail: 'Nomor registrasi Litmas ' + nomor
-        + ' di-update dari aplikasi mobile', req, statusHttp: 200 });
-    res.json({ ok: true, nomor_registrasi_litmas: nomor,
-      tugas: detailTugasMobileV364(req.user, t.id) });
+    if (lit) pastikanAntreanNomorSuratKeluarV414(lit.id);
+    return res.status(409).json({ error: 'Nomor surat keluar dicatat operator umum di Buku Surat Keluar — PK tidak mengisi nomor manual.' });
   });
 
 // v3.75 — field form wajib lapor Catatan Hasil Bimbingan
@@ -16341,7 +16397,7 @@ function laporanKlienModelV298(k, user) {
   };
   const litmasRows = (d.litmas || []).map((l) => [
     (bersih(l.no_permintaan) || '—')
-      + (bersih(l.no_registrasi_litmas) ? '\nNo. Reg Litmas: ' + l.no_registrasi_litmas : ''),
+      + (bersih(l.no_registrasi_litmas) ? '\nNomor surat keluar: ' + l.no_registrasi_litmas : ''),
     namaJenisLitmas(l.jenis_litmas),
     bersih(l.pemohon) || '—',
     tgl(l.tgl_permintaan) || '—',
@@ -17940,10 +17996,20 @@ function hasilPenggalianViewV192(l) {
 // bukti-pelaksanaan bergerbang PK penulis/Registrasi, dan unggah
 // sprint bertanda tangan) — endpoint dokumen umum menolak jenis
 // ini supaya bukti tidak bisa dipalsukan peran lain.
-const JENIS_DOKUMEN_BUKTI_LITMAS_V147 = ['Surat Tugas Bertandatangan', 'Foto Bukti Pelaksanaan', 'Foto Wawancara Klien', 'Foto Penjamin', 'Foto RT/RW Perwakilan Wilayah', 'Sprint Bertandatangan', 'Surat Tugas Srikandi'];
+const JENIS_DOKUMEN_BUKTI_LITMAS_V147 = ['Surat Tugas Bertandatangan', 'Foto Bukti Pelaksanaan', 'Foto Wawancara Klien', 'Foto Penjamin', 'Foto RT/RW Perwakilan Wilayah', 'Sprint Bertandatangan', 'Surat Tugas Srikandi', 'Surat Tugas Srikandi Kunjungan Klien', 'Surat Tugas Srikandi Kunjungan Penjamin'];
 // v1.66 — jenis jalur khusus alur pelaksanaan: surat tugas dari
 // Srikandi (PDF) + laporan Litmas draft berversi (satu file aktif).
 const JENIS_SURAT_SRIKANDI_V166 = 'Surat Tugas Srikandi';
+// v4.14 — surat tugas Srikandi per keperluan kunjungan:
+// bukan limpahan dua berkas (klien + penjamin), limpahan
+// satu (penjamin). Jenis lama tanpa keperluan tetap sah
+// dan diklaim ke keperluan yang cocok (nomor terbaca =
+// nomor Buku Surat Perintah keperluan itu), selain itu
+// keperluan pertama yang belum ada.
+const JENIS_SURAT_SRIKANDI_KEPERLUAN_V414 = {
+  KUNJUNGAN_KLIEN: 'Surat Tugas Srikandi Kunjungan Klien',
+  KUNJUNGAN_PENJAMIN: 'Surat Tugas Srikandi Kunjungan Penjamin',
+};
 const JENIS_DRAFT_LITMAS_V166 = 'Laporan Litmas Draft';
 const JENIS_FOTO_PELAKSANAAN_V166 = 'Foto Bukti Pelaksanaan';
 // v2.70 — tiga foto pelaksanaan berkoordinat (Fayhsa 22 Des 2026:
@@ -18179,6 +18245,59 @@ function dokumenLitmasTerbaru(litmasId, jenis) {
       .get(sid(litmasId), sid(litmasId), jenis) || null;
   } catch (e) { return null; }
 }
+function dokumenLitmasSemuaV414(litmasId, jenis) {
+  try {
+    return db.prepare(`SELECT d.*, u.nama AS uploaded_nama FROM dokumen d
+      LEFT JOIN users u ON u.id=d.uploaded_by
+      WHERE d.litmas_id IN (?, ?||'.0') AND d.jenis=? ORDER BY d.id DESC`)
+      .all(sid(litmasId), sid(litmasId), jenis);
+  } catch (e) { return []; }
+}
+// v4.14 — peta surat tugas Srikandi per keperluan.
+// Berkas jenis baru menang; berkas lama tanpa keperluan
+// diklaim: nomor terbacanya sama dengan nomor Buku Surat
+// Perintah keperluan itu, selain itu keperluan relevan
+// pertama yang belum terisi (limpahan: penjamin saja).
+function suratSrikandiPerKeperluanV414(l, deteksi) {
+  const relevan = deteksi && deteksi.limpah
+    ? ['KUNJUNGAN_PENJAMIN']
+    : ['KUNJUNGAN_KLIEN', 'KUNJUNGAN_PENJAMIN'];
+  const hasil = { KUNJUNGAN_KLIEN: null, KUNJUNGAN_PENJAMIN: null };
+  for (const kode of relevan) {
+    hasil[kode] = dokumenLitmasTerbaru(l.id,
+      JENIS_SURAT_SRIKANDI_KEPERLUAN_V414[kode]);
+  }
+  const nomorBuku = {};
+  for (const kode of relevan) {
+    try {
+      const r = db.prepare(`SELECT nomor FROM buku_surat_perintah
+        WHERE litmas_id IN (?, ?||'.0') AND klasifikasi='PK.07.01'
+        AND keperluan_sprint=? AND status='TERCATAT'
+        ORDER BY id ASC LIMIT 1`).get(sid(l.id), sid(l.id), kode);
+      nomorBuku[kode] = r ? r.nomor : null;
+    } catch (e) { nomorBuku[kode] = null; }
+  }
+  const lama = dokumenLitmasSemuaV414(l.id, JENIS_SURAT_SRIKANDI_V166)
+    .slice().reverse(); // tertua dulu: klaim berurutan
+  for (const dok of lama) {
+    if (relevan.every(k => hasil[k])) break;
+    let baca = null;
+    try { baca = dok.keterangan_baca ? JSON.parse(dok.keterangan_baca) : null; }
+    catch (e) { baca = null; }
+    const cocok = relevan.find(k => !hasil[k] && nomorBuku[k]
+      && baca && baca.nomor_surat === nomorBuku[k]);
+    const tujuan = cocok || relevan.find(k => !hasil[k]);
+    if (tujuan) hasil[tujuan] = dok;
+  }
+  return hasil;
+}
+function suratSrikandiLengkapV414(l, deteksi) {
+  const peta = suratSrikandiPerKeperluanV414(l, deteksi);
+  if (deteksi && deteksi.limpah) return !!peta.KUNJUNGAN_PENJAMIN;
+  if (deteksi && deteksi.ambigu)
+    return !!(peta.KUNJUNGAN_KLIEN || peta.KUNJUNGAN_PENJAMIN);
+  return !!(peta.KUNJUNGAN_KLIEN && peta.KUNJUNGAN_PENJAMIN);
+}
 function dokumenViewV166(d) {
   if (!d) return null;
   let baca = null;
@@ -18197,7 +18316,12 @@ function statusPelaksanaanLitmas(l) {
   const fotoPenjamin = dokumenLitmasTerbaru(l.id, JENIS_FOTO_PENJAMIN_V270);
   const fotoRtRw = dokumenLitmasTerbaru(l.id, JENIS_FOTO_RT_RW_V270);
   const foto = fotoWawancara || fotoLama; // v2.70 foto utama; lama tetap sah
-  const surat = dokumenLitmasTerbaru(l.id, JENIS_SURAT_SRIKANDI_V166);
+  const deteksiLimpahV400 = suratTugasLitmasV400
+    .deteksiLimpahLitmasV400({ litmas: l, kedudukan: {}, teks: '' });
+  const suratPerKeperluanV414 = suratSrikandiPerKeperluanV414(l, deteksiLimpahV400);
+  const surat = suratPerKeperluanV414.KUNJUNGAN_KLIEN
+    || suratPerKeperluanV414.KUNJUNGAN_PENJAMIN || null;
+  const suratLengkapV414 = suratSrikandiLengkapV414(l, deteksiLimpahV400);
   // v4.09 — Laporan Final Srikandi (di-upload PK sesudah
   // sidang) berkas BERBEDA dari Surat Tugas Srikandi awal
   // di atas; jangan tertukar label/nomor/tanggalnya.
@@ -18213,6 +18337,11 @@ function statusPelaksanaanLitmas(l) {
   const terakhir = anevTerakhir(l.id);
   const layak = !!(terakhir && terakhir.hasil === 'LAYAK_SIDANG');
   const sudahSidang = litmasSudahSidang(l.id);
+  // v4.14 — keputusan tercatat: antrean nomor operator
+  // umum otomatis (juga menutup Litmas diputuskan sebelum
+  // v4.14 yang belum punya antrean).
+  pastikanAntreanNomorSuratKeluarV414(l.id);
+  const suratKeluarV414 = suratKeluarLitmasV414(l.id);
   // v1.77 — pengiriman Srikandi adalah action tugas PK: info peserta
   // sidang Litmas ini dibawa ke Tugas Saya (keputusan, status kirim,
   // syarat action). Gerbang tulis tetap endpoint finalisasi existing
@@ -18253,26 +18382,26 @@ function statusPelaksanaanLitmas(l) {
         status: statusKirim,
         status_surat: sk.status_surat || null,
         tgl_kirim_srikandi: sk.tgl_kirim_srikandi || null,
-        // v2.37 — nomor dari Operator Persuratan menempel di tugas
-        // Litmas untuk finalisasi (cadangan bila finalisasi kosong).
-        nomor_surat_keluar: sk.nomor_surat_keluar || (() => { try {
-          const pn = db.prepare(`SELECT nomor FROM permintaan_nomor_surat
-            WHERE litmas_id IN (?, ?||'.0') AND status='SELESAI'
-            ORDER BY id DESC LIMIT 1`).get(sid(l.id), sid(l.id));
-          return pn ? pn.nomor : null;
-        } catch (e) { return null; } })(),
+        // v4.14 — satu sumber Buku Surat Keluar operator
+        // umum; isian finalisasi/PDF tidak mengarang nomor.
+        nomor_surat_keluar: suratKeluarV414.nomor,
+        tanggal_nomor_surat_keluar: suratKeluarV414.tanggal,
+        status_nomor_surat_keluar: suratKeluarV414.status,
         permintaan_nomor: (() => { try {
           const pn = db.prepare(`SELECT status, nomor FROM permintaan_nomor_surat
             WHERE litmas_id IN (?, ?||'.0') ORDER BY id DESC LIMIT 1`)
             .get(sid(l.id), sid(l.id));
-          return pn ? { status: pn.status, nomor: pn.nomor } : null;
+          return pn ? { status: pn.status,
+            nomor: suratKeluarV414.nomor } : null;
         } catch (e) { return null; } })(),
         perihal: sk.perihal || null,
         dokumen_id: sk.dokumen_id || null,
         tgl_upload_final: sk.tgl_upload || null, // v4.09
         terkirim: terkirim ? 1 : 0,
-        boleh_kirim: (diputuskan && semuaDiputuskan && !terkirim) ? 1 : 0,
-        boleh_selesai: (terkirim && sk.dokumen_id && sk.nomor_surat_keluar
+        boleh_kirim: (diputuskan && semuaDiputuskan && !terkirim
+          && suratKeluarV414.nomor) ? 1 : 0,
+        boleh_selesai: (terkirim && sk.dokumen_id
+          && suratKeluarV414.nomor
           && statusKirim !== 'SELESAI') ? 1 : 0,
         laporan_terupload: laporanFinalTeruploadV177(l.id) ? 1 : 0, // v1.77 titik Selesai
       };
@@ -18281,8 +18410,6 @@ function statusPelaksanaanLitmas(l) {
   // v4.00 — keperluan surat tugas + bukti terpisah: bukan
   // limpahan bukti klien (foto wawancara) + bukti penjamin;
   // limpahan bukti penjamin saja.
-  const deteksiLimpahV400 = suratTugasLitmasV400
-    .deteksiLimpahLitmasV400({ litmas: l, kedudukan: {}, teks: '' });
   const keperluanSuratTugasV400 = suratTugasLitmasV400
     .keperluanSuratTugasLitmasV400({ deteksi: deteksiLimpahV400,
       pemohon: l.pemohon }).map(k => {
@@ -18299,7 +18426,8 @@ function statusPelaksanaanLitmas(l) {
       return { ...k, nomor: nomorTerbit ? nomorTerbit.nomor : null,
         tanggal_pelaksanaan: nomorTerbit
           ? nomorTerbit.tanggal_pelaksanaan : null,
-        bukti_ada: buktiAda ? 1 : 0 };
+        bukti_ada: buktiAda ? 1 : 0,
+        surat_srikandi_ada: suratPerKeperluanV414[k.kode] ? 1 : 0 };
     });
   const versiDraft = draft ? (draft.versi || 1) : 0;
   const perluPerbaikan = !!(terakhir && terakhir.hasil === 'PERLU_PERBAIKAN'
@@ -18322,18 +18450,13 @@ function statusPelaksanaanLitmas(l) {
   else if (perluPerbaikan) { tahap = 'PERLU_PERBAIKAN'; label = 'Perlu Perbaikan — unggah revisi laporan'; }
   else if (draft && penugasan) { tahap = 'ANEV'; label = penugasan.diterima_pada ? 'Laporan sedang diperiksa Anev' : 'Menunggu pemeriksa Anev menerima'; }
   else if (draft) { tahap = 'LITMAS_SELESAI_DRAFT'; label = 'Litmas Selesai Draft — menunggu pemeriksa Anev'; }
-  else if ((deteksiLimpahV400.limpah ? fotoPenjamin : foto) && surat) { tahap = 'BUKTI_LENGKAP'; label = 'Bukti lengkap — unggah laporan Litmas draft'; }
+  else if ((deteksiLimpahV400.limpah ? fotoPenjamin : foto) && suratLengkapV414) { tahap = 'BUKTI_LENGKAP'; label = 'Bukti lengkap — unggah laporan Litmas draft'; }
   else if (mulai) { tahap = 'PELAKSANAAN'; label = 'Pelaksanaan PK'; }
   const bacaSurat = surat ? dokumenViewV166(surat).keterangan_baca : null;
   // v1.77 — action PK berikutnya per tugas (turunan tahap aktivitas,
   // tampil di Tugas Saya): satu langkah jelas yang harus PK lakukan.
   const aksiBerikutnya = (() => {
     if (selesaiFinal177) {
-      // v1.85 — sesudah final Srikandi action berikutnya update
-      // nomor reg Litmas ber-tahun; status Selesai tidak terkunci
-      // hanya karena nomor belum diisi.
-      if (!(l.no_registrasi_litmas && String(l.no_registrasi_litmas).trim()))
-        return { kode: 'UPDATE_NOMOR_REG_LITMAS', label: 'Update Nomor Registrasi Litmas', penjelasan: 'Selesai — isi nomor reg Litmas ' + INSTANSI.kode_surat + '/PK.07.01/XXX/' + tahunRegLitmasV185(l.id) + '.' };
       return { kode: 'SELESAI', label: 'Selesai', penjelasan: 'Laporan final Srikandi sudah ter-upload.' };
     }
     if (tahap === 'BELUM_DIMULAI') return { kode: 'MULAI', label: 'Mulai tugas', penjelasan: 'Isi rencana tanggal pelaksanaan.' };
@@ -18346,6 +18469,9 @@ function statusPelaksanaanLitmas(l) {
     if (tahap === 'PERLU_PERBAIKAN') return { kode: 'UNGGAH_REVISI', label: 'Unggah revisi laporan', penjelasan: 'Perbaiki sesuai catatan Anev lalu unggah revisi.' };
     if (tahap === 'ANTRIAN_TPP') return { kode: 'DAFTAR_SIDANG', label: 'Daftar Sidang TPP', penjelasan: 'Layak Sidang — daftarkan ke jadwal Sidang TPP.' };
     if (tahap === 'SIDANG_TPP') {
+      if (pengirimanSrikandi && pengirimanSrikandi.diputuskan
+          && !suratKeluarV414.nomor)
+        return { kode: 'MENUNGGU_NOMOR_SURAT_KELUAR', label: 'Menunggu Nomor Surat Keluar', penjelasan: 'Nomor surat keluar dicatat operator umum dulu, baru kirim/upload laporan final Srikandi.' }; // v4.14
       if (pengirimanSrikandi && pengirimanSrikandi.terkirim)
         return { kode: 'UPLOAD_LAPORAN_SRIKANDI', label: 'Upload laporan final Srikandi', penjelasan: 'Sudah terkirim — upload PDF laporan final dari Srikandi agar tugas Selesai.' };
       if (pengirimanSrikandi && pengirimanSrikandi.diputuskan)
@@ -18394,6 +18520,25 @@ function statusPelaksanaanLitmas(l) {
     bacaSurat && bacaSurat.tanda_tangan_elektronik
       ? 'Tanda tangan elektronik terbaca' : null,
   ].filter(Boolean).join(' • ') : null;
+  // v4.14 — checklist surat tugas Srikandi dua baris
+  // keperluan (bukan limpahan), limpahan satu penjamin.
+  const barisSuratV414 = (deteksiLimpahV400.limpah
+    ? ['KUNJUNGAN_PENJAMIN']
+    : ['KUNJUNGAN_KLIEN', 'KUNJUNGAN_PENJAMIN']).map(kode => {
+    const dok = suratPerKeperluanV414[kode];
+    const baca = dok ? dokumenViewV166(dok).keterangan_baca : null;
+    const meta = dok ? (baca && baca.nomor_surat
+      ? 'No. ' + baca.nomor_surat : 'Nomor tidak terbaca') : null;
+    return { kode: 'SURAT_SRIKANDI_' + kode.replace('KUNJUNGAN_', ''),
+      label: 'Surat tugas Srikandi — '
+        + suratTugasLitmasV400.LABEL_KEPERLUAN[kode],
+      selesai: dok ? 1 : 0,
+      tanggal: (baca && baca.tanggal_surat) || tglDokV409(dok),
+      meta, keterangan: meta,
+      detail: dok ? ['Barcode ' + (baca && baca.barcode_terbaca
+        ? 'terbaca' : 'tidak terbaca')].join(' • ') : null,
+      unduh_url: dok ? '/api/dokumen/' + dok.id + '/download' : null };
+  });
   return {
     aksi_berikutnya: aksiBerikutnya,
     limpah: deteksiLimpahV400.limpah ? 1 : 0, // v4.00
@@ -18410,6 +18555,11 @@ function statusPelaksanaanLitmas(l) {
     foto_penjamin: dokumenViewV166(fotoPenjamin),
     foto_rt_rw: dokumenViewV166(fotoRtRw),
     surat_srikandi: dokumenViewV166(surat),
+    surat_srikandi_per_keperluan: {
+      KUNJUNGAN_KLIEN: dokumenViewV166(suratPerKeperluanV414.KUNJUNGAN_KLIEN),
+      KUNJUNGAN_PENJAMIN: dokumenViewV166(suratPerKeperluanV414.KUNJUNGAN_PENJAMIN),
+    }, // v4.14
+    surat_srikandi_lengkap: suratLengkapV414 ? 1 : 0,
     laporan_final_srikandi: dokumenViewV166(laporanFinal), // v4.09
     surat_terbaca: bacaSurat ? {
       nomor_surat: bacaSurat.nomor_surat || null,
@@ -18429,8 +18579,11 @@ function statusPelaksanaanLitmas(l) {
       diterima_pada: penugasan.diterima_pada || null } : null,
     hasil_anev_terakhir: terakhir ? terakhir.hasil : null,
     pengiriman_srikandi: pengirimanSrikandi,
-    no_registrasi_litmas: l.no_registrasi_litmas || null, // v1.85
-    tahun_reg_litmas: tahunRegLitmasV185(l.id), // v1.85 tahun turunan penyelesaian
+    nomor_surat_keluar: suratKeluarV414.nomor, // v4.14
+    tanggal_nomor_surat_keluar: suratKeluarV414.tanggal,
+    status_nomor_surat_keluar: suratKeluarV414.status,
+    no_registrasi_litmas: suratKeluarV414.nomor, // kolom lama = cermin nomor surat keluar
+    tahun_reg_litmas: tahunRegLitmasV185(l.id),
     // v4.09 label pendek + tanggal/meta/detail terpisah;
     // keterangan = meta ringkas (kompatibel konsumen lama).
     checklist: [
@@ -18465,14 +18618,7 @@ function statusPelaksanaanLitmas(l) {
         detail: detailFotoV409(fotoRtRw),
         unduh_url: fotoRtRw ? '/api/dokumen/' + fotoRtRw.id + '/download' : null,
         peta_url: fotoRtRw && koordinatViewV270(fotoRtRw) ? koordinatViewV270(fotoRtRw).peta_url : null },
-      { kode: 'SURAT_SRIKANDI', label: 'Surat tugas Srikandi', selesai: surat ? 1 : 0,
-        tanggal: (bacaSurat && bacaSurat.tanggal_surat) || tglDokV409(surat),
-        meta: surat ? (bacaSurat && bacaSurat.nomor_surat
-          ? 'No. ' + bacaSurat.nomor_surat : 'Nomor tidak terbaca') : null,
-        keterangan: surat ? (bacaSurat && bacaSurat.nomor_surat
-          ? 'No. ' + bacaSurat.nomor_surat : 'Nomor tidak terbaca') : null,
-        detail: detailSuratV409,
-        unduh_url: surat ? '/api/dokumen/' + surat.id + '/download' : null },
+      ...barisSuratV414, // v4.14 dua keperluan
       { kode: 'DRAFT_ANEV', label: 'Draft Litmas + Anev', selesai: draft ? 1 : 0,
         tanggal: tglDokV409(draft),
         meta: draft ? 'Versi ' + versiDraft : null,
@@ -18486,6 +18632,18 @@ function statusPelaksanaanLitmas(l) {
           ? 'Catatan Anev: ' + terakhir.catatan : null },
       { kode: 'SIDANG', label: 'Sidang TPP', selesai: sudahSidang ? 1 : 0,
         tanggal: null, meta: null, keterangan: null, detail: null },
+      // v4.14 urutan Fayhsa: Nomor surat keluar operator
+      // umum dulu, baru Laporan final Srikandi.
+      { kode: 'NOMOR_SURAT_KELUAR', label: 'Nomor surat keluar',
+        selesai: suratKeluarV414.nomor ? 1 : 0,
+        tanggal: suratKeluarV414.tanggal,
+        meta: suratKeluarV414.nomor
+          || 'Menunggu operator umum',
+        keterangan: suratKeluarV414.nomor
+          || 'Menunggu operator umum',
+        detail: suratKeluarV414.nomor
+          ? 'Tercatat di Buku Surat Keluar oleh operator umum'
+          : 'Otomatis terisi sesudah operator umum mencatatnya di Buku Surat Keluar' },
       // v4.09 koreksi Fayhsa: baris ini Laporan Final
       // Srikandi yang di-upload PK sesudah sidang — nomor
       // terbaca + tanggal upload + Unduh, tanpa perihal
@@ -18509,14 +18667,6 @@ function statusPelaksanaanLitmas(l) {
           : pengirimanSrikandi && pengirimanSrikandi.dokumen_id
             ? '/api/dokumen/' + pengirimanSrikandi.dokumen_id
               + '/download' : null },
-      { kode: 'NOMOR_REG_LITMAS', label: 'Nomor registrasi Litmas',
-        selesai: (l.no_registrasi_litmas && String(l.no_registrasi_litmas).trim()) ? 1 : 0,
-        tanggal: null,
-        meta: (l.no_registrasi_litmas && String(l.no_registrasi_litmas).trim())
-          || (selesaiFinal177 ? 'Belum diisi' : 'Diisi sesudah final Srikandi'),
-        keterangan: (l.no_registrasi_litmas && String(l.no_registrasi_litmas).trim())
-          || (selesaiFinal177 ? 'Belum diisi' : 'Diisi sesudah final Srikandi'),
-        detail: null },
     ],
   };
 }
@@ -18534,7 +18684,21 @@ function kekuranganPelaksanaanV166(l, wajibDraft) {
   } else if (!dokumenLitmasTerbaru(l.id, JENIS_FOTO_WAWANCARA_V270)
       && !dokumenLitmasTerbaru(l.id, JENIS_FOTO_PELAKSANAAN_V166))
     kurang.push('foto wawancara klien'); // v2.70 penjamin/RT-RW tidak menghalangi
-  if (!dokumenLitmasTerbaru(l.id, JENIS_SURAT_SRIKANDI_V166)) kurang.push('surat tugas dari Srikandi (PDF)');
+  // v4.14 — bukan limpahan dua surat tugas Srikandi.
+  const petaSuratKurangV414 = suratSrikandiPerKeperluanV414(l, deteksiKurangV400);
+  if (deteksiKurangV400.limpah) {
+    if (!petaSuratKurangV414.KUNJUNGAN_PENJAMIN)
+      kurang.push('surat tugas Srikandi Kunjungan Penjamin (PDF)');
+  } else if (deteksiKurangV400.ambigu) {
+    if (!petaSuratKurangV414.KUNJUNGAN_KLIEN
+        && !petaSuratKurangV414.KUNJUNGAN_PENJAMIN)
+      kurang.push('surat tugas dari Srikandi (PDF)');
+  } else {
+    if (!petaSuratKurangV414.KUNJUNGAN_KLIEN)
+      kurang.push('surat tugas Srikandi Kunjungan Klien (PDF)');
+    if (!petaSuratKurangV414.KUNJUNGAN_PENJAMIN)
+      kurang.push('surat tugas Srikandi Kunjungan Penjamin (PDF)');
+  }
   if (wajibDraft && !dokumenLitmasTerbaru(l.id, JENIS_DRAFT_LITMAS_V166)) kurang.push('laporan Litmas draft');
   return kurang;
 }
@@ -18753,6 +18917,8 @@ app.post('/api/litmas/:id/bukti-pelaksanaan', requireAuth, (req, res, next) => {
   uploadBuktiLitmas.fields([
     { name: 'surat_tugas', maxCount: 1 },
     { name: 'surat_srikandi', maxCount: 1 },
+    { name: 'surat_srikandi_klien', maxCount: 1 }, // v4.14
+    { name: 'surat_srikandi_penjamin', maxCount: 1 },
     { name: 'foto_bukti', maxCount: 1 },
     { name: 'foto_wawancara', maxCount: 1 }, // v2.70
     { name: 'foto_penjamin', maxCount: 1 },
@@ -18765,6 +18931,8 @@ app.post('/api/litmas/:id/bukti-pelaksanaan', requireAuth, (req, res, next) => {
 }, async (req, res) => {
   const berkas = [];
   for (const [field, jenis] of [['surat_tugas', 'Surat Tugas Bertandatangan'],
+      ['surat_srikandi_klien', JENIS_SURAT_SRIKANDI_KEPERLUAN_V414.KUNJUNGAN_KLIEN],
+      ['surat_srikandi_penjamin', JENIS_SURAT_SRIKANDI_KEPERLUAN_V414.KUNJUNGAN_PENJAMIN],
       ['surat_srikandi', JENIS_SURAT_SRIKANDI_V166],
       ['foto_wawancara', JENIS_FOTO_WAWANCARA_V270],
       ['foto_penjamin', JENIS_FOTO_PENJAMIN_V270],
@@ -18782,6 +18950,30 @@ app.post('/api/litmas/:id/bukti-pelaksanaan', requireAuth, (req, res, next) => {
   if (!(l.pk_id != null && String(l.pk_id) === String(req.user.id))) {
     bersihkan();
     return res.status(403).json({ error: 'Bukti pelaksanaan hanya diunggah PK penulis lewat Tugas Saya (Langkah Tugas) — menu Litmas, alur/Monitoring, dan Profil Klien hanya menampilkan bukti yang sama' });
+  }
+  // v4.14 — field lama satu surat dipetakan ke keperluan
+  // yang belum ada (limpahan: penjamin); field klien pada
+  // limpahan ditolak jujur.
+  const deteksiUploadV414 = suratTugasLitmasV400
+    .deteksiLimpahLitmasV400({ litmas: l, kedudukan: {}, teks: '' });
+  if (deteksiUploadV414.limpah
+      && berkas.some(x => x.field === 'surat_srikandi_klien')) {
+    bersihkan();
+    return res.status(400).json({ error: 'Litmas limpahan surat tugas Srikandinya satu, Kunjungan Penjamin saja.' });
+  }
+  for (const x of berkas) {
+    if (x.field !== 'surat_srikandi') continue;
+    const petaAda = suratSrikandiPerKeperluanV414(l, deteksiUploadV414);
+    const kodeTujuan = deteksiUploadV414.limpah ? 'KUNJUNGAN_PENJAMIN'
+      : !petaAda.KUNJUNGAN_KLIEN ? 'KUNJUNGAN_KLIEN'
+      : !petaAda.KUNJUNGAN_PENJAMIN ? 'KUNJUNGAN_PENJAMIN'
+      : 'KUNJUNGAN_KLIEN';
+    x.jenis = JENIS_SURAT_SRIKANDI_KEPERLUAN_V414[kodeTujuan];
+    x.keperluan_srikandi = kodeTujuan;
+  }
+  for (const x of berkas) {
+    if (x.field === 'surat_srikandi_klien') x.keperluan_srikandi = 'KUNJUNGAN_KLIEN';
+    if (x.field === 'surat_srikandi_penjamin') x.keperluan_srikandi = 'KUNJUNGAN_PENJAMIN';
   }
   if (alurBaruLitmas(l)) {
     const tugasBukti = db.prepare(`SELECT * FROM tugas_pk WHERE litmas_id IN (?, ?||'.0')
@@ -18810,7 +19002,7 @@ app.post('/api/litmas/:id/bukti-pelaksanaan', requireAuth, (req, res, next) => {
   for (const { f, field } of berkas) {
     const magic = magicFormatFile(f.path);
     const dariMime = formatDariMimeNama(f.mimetype, f.originalname);
-    if (field === 'surat_srikandi') {
+    if (field.startsWith('surat_srikandi')) {
       if (magic !== 'pdf' || dariMime !== 'pdf') {
         bersihkan();
         return res.status(400).json({ error: 'Surat tugas dari Srikandi wajib file PDF — unggah PDF surat tugasnya, bukan foto/scan gambar' });
@@ -18849,11 +19041,24 @@ app.post('/api/litmas/:id/bukti-pelaksanaan', requireAuth, (req, res, next) => {
   const alur = cariAlurTerbuka(l.klien_id, l.id);
   const dokumenIds = [];
   let suratTerbaca = null;
-  for (const { f, jenis, field, koordinat } of berkas) {
+  const suratTerbacaPerKeperluanV414 = {};
+  for (const x of berkas) {
+    const { f, jenis, field, koordinat } = x;
     let keteranganBaca = null;
-    if (field === 'surat_srikandi') {
+    if (field.startsWith('surat_srikandi')) {
       keteranganBaca = await bacaSuratTugasSrikandi(f.path);
-      suratTerbaca = keteranganBaca;
+      suratTerbaca = suratTerbaca || keteranganBaca;
+      if (x.keperluan_srikandi)
+        suratTerbacaPerKeperluanV414[x.keperluan_srikandi] = keteranganBaca;
+      // v4.14 idempoten per keperluan: berkas sama persis
+      // (nama + ukuran) yang sudah tersimpan tidak didobel.
+      const sudahAda = dokumenLitmasTerbaru(l.id, jenis);
+      if (sudahAda && sudahAda.nama_asli === f.originalname
+          && Number(sudahAda.ukuran) === Number(f.size)) {
+        try { fs.unlinkSync(f.path); } catch (e) {}
+        dokumenIds.push(sudahAda.id);
+        continue;
+      }
     }
     const dokumenIdBaru = simpanDokumenSatuPintu({ klienId: l.klien_id, litmasId: l.id, jenis, namaAsli: f.originalname, namaFile: f.filename, berkasSementara: f.path, fileObj: f, ukuran: f.size, mime: f.mimetype, uploadedBy: req.user.id, keteranganBaca, koordinat: koordinat || null });
     dokumenIds.push(dokumenIdBaru);
@@ -18868,7 +19073,7 @@ app.post('/api/litmas/:id/bukti-pelaksanaan', requireAuth, (req, res, next) => {
   let statusOtomatis173 = l.status;
   if (!alurBaruLitmas(l) && l.status !== 'Selesai') {
     const pelBukti173 = statusPelaksanaanLitmas(l);
-    if (pelBukti173.foto && pelBukti173.surat_srikandi) {
+    if (pelBukti173.foto && pelBukti173.surat_srikandi_lengkap) {
       db.prepare("UPDATE litmas SET status='Selesai', siap_review=1 WHERE id=?").run(l.id);
       db.prepare("UPDATE tugas_pk SET status='SELESAI', tgl_selesai=COALESCE(tgl_selesai,?) WHERE litmas_id IN (?, ?||'.0') AND status IN ('BARU','DIPROSES')")
         .run(hariIniLocal(), sid(l.id), sid(l.id));
@@ -18891,7 +19096,9 @@ app.post('/api/litmas/:id/bukti-pelaksanaan', requireAuth, (req, res, next) => {
     + (suratTerbaca ? ` — surat Srikandi: ${suratTerbaca.nomor_surat ? 'nomor ' + suratTerbaca.nomor_surat : 'nomor tidak terbaca'}, barcode ${suratTerbaca.barcode_terbaca ? 'terbaca' : 'tidak terbaca'}` : ''));
   res.json({ ok: true, dokumen_ids: dokumenIds, bukti_tercatat: true,
     litmas_status: statusOtomatis173,
-    surat_terbaca: suratTerbaca, pelaksanaan: statusPelaksanaanLitmas(l) });
+    surat_terbaca: suratTerbaca,
+    surat_terbaca_per_keperluan: suratTerbacaPerKeperluanV414,
+    pelaksanaan: statusPelaksanaanLitmas(l) });
 });
 
 // v2.70 — koreksi koordinat foto pelaksanaan oleh PK penulis:
@@ -19603,7 +19810,9 @@ function daftarAntreanAnev() {
       laporan_draft: dokumenViewV166(draft166),
       versi_draft: draft166 ? (draft166.versi || 1) : null,
       foto_ada: dokumenLitmasTerbaru(r.litmas_id, JENIS_FOTO_PELAKSANAAN_V166) ? 1 : 0,
-      surat_srikandi_ada: dokumenLitmasTerbaru(r.litmas_id, JENIS_SURAT_SRIKANDI_V166) ? 1 : 0,
+      surat_srikandi_ada: (dokumenLitmasTerbaru(r.litmas_id, JENIS_SURAT_SRIKANDI_V166)
+        || dokumenLitmasTerbaru(r.litmas_id, JENIS_SURAT_SRIKANDI_KEPERLUAN_V414.KUNJUNGAN_KLIEN)
+        || dokumenLitmasTerbaru(r.litmas_id, JENIS_SURAT_SRIKANDI_KEPERLUAN_V414.KUNJUNGAN_PENJAMIN)) ? 1 : 0,
       status_anev_label: { LOLOS: 'Layak Sidang', PERLU_PERBAIKAN: 'Perlu Perbaikan Litmas', DIPERIKSA: 'Diperiksa', MENUNGGU_DITERIMA: 'Menunggu pemeriksa menerima', MENUNGGU_PEMERIKSA: 'Menunggu pemeriksa' }[statusAnev],
       tgl_selesai: r.tgl_selesai_event || r.tgl_diterima || r.tgl_permintaan || null };
   });
@@ -20930,26 +21139,38 @@ app.put('/api/sidang/:id/finalisasi', requireAuth, (req, res) => {
   }
   // Q6: kirim Srikandi mensyaratkan Sidang Selesai (turunan: semua
   // peserta diputuskan) dulu, baru laporan dikirim.
+  // v4.14 — Nomor surat keluar operator umum dulu.
+  if (['DIKIRIM_SRIKANDI', 'SELESAI'].includes(statusBaru)) {
+    const belumNomor = pilihan.peserta.filter(sk => {
+      if (!sk.litmas_id) return false;
+      if (statusBaru === 'SELESAI'
+          && laporanFinalTeruploadV177(sk.litmas_id)) return false;
+      return !nomorSuratKeluarAdaV414(sk.litmas_id);
+    });
+    if (belumNomor.length) {
+      belumNomor.forEach(sk =>
+        pastikanAntreanNomorSuratKeluarV414(sk.litmas_id));
+      return res.status(409).json({ error: 'Nomor surat keluar menunggu operator umum dulu, baru kirim/upload laporan final Srikandi.' });
+    }
+  }
   const statusSidang = statusSidangTurunan(s);
   if (statusBaru === 'DIKIRIM_SRIKANDI' && statusSidang !== 'Selesai') {
     return res.status(400).json({ error: 'Laporan belum bisa dikirim via Srikandi — Sidang Selesai dulu (semua peserta diputuskan), baru laporan dikirim' });
   }
-  const nomor = b.nomor_surat_keluar !== undefined ? (String(b.nomor_surat_keluar).trim() || null) : f.nomor_surat_keluar;
-  // v1.52 (perbaikan verifier) — satu surat satu nomor: sesudah ada
-  // peserta tercatat terkirim, nomor surat keluar tidak ditimpa
-  // diam-diam oleh kiriman peserta susulan (peserta pertama sudah
-  // terkirim dengan nomor itu). Koreksi salah nomor hanya Admin TU
-  // beralasan tercatat.
-  const sudahAdaTerkirim = !!f.tgl_kirim_srikandi
-    || [...fpAda.values()].some(fp => fp.tgl_kirim_srikandi);
-  if (sudahAdaTerkirim && f.nomor_surat_keluar && nomor !== f.nomor_surat_keluar) {
-    const alasanKoreksiNomor = b.alasan_koreksi ? String(b.alasan_koreksi).trim() : '';
-    if (req.user.peran !== 'ADMIN_TU' || !alasanKoreksiNomor) {
-      return res.status(400).json({ error: 'Nomor surat keluar surat ini sudah tercatat terkirim untuk peserta sebelumnya — peserta susulan memakai nomor yang sama. Koreksi nomor hanya oleh Admin TU dengan alasan koreksi.' });
-    }
-    const pLog = pilihan.peserta[0] || pesertaSidangRows(s.id)[0] || null;
-    if (pLog) logAkt(pLog.klien_id, req.user.id, 'Koreksi nomor surat keluar finalisasi', `Nomor surat keluar ${f.nomor_surat_keluar} dikoreksi menjadi ${nomor || '-'} — alasan: ${alasanKoreksiNomor}`);
+  // v4.14 — nomor hanya dari Buku Surat Keluar operator
+  // umum; kiriman manual yang berbeda ditolak, koreksi
+  // dilakukan operator umum pada buku itu.
+  const nomorOperator = pilihan.peserta
+    .map(sk => sk.litmas_id
+      ? suratKeluarLitmasV414(sk.litmas_id).nomor : null)
+    .find(Boolean) || null;
+  const nomorDiminta = b.nomor_surat_keluar !== undefined
+    ? (String(b.nomor_surat_keluar).trim() || null) : undefined;
+  if (nomorDiminta !== undefined
+      && nomorDiminta !== (nomorOperator || f.nomor_surat_keluar || null)) {
+    return res.status(409).json({ error: 'Nomor surat keluar dicatat operator umum di Buku Surat Keluar — tidak diisi manual di finalisasi.' });
   }
+  const nomor = nomorOperator || f.nomor_surat_keluar || null;
   const perihal = b.perihal !== undefined ? (String(b.perihal).trim() || null) : f.perihal;
   const statusAkhir = statusBaru || f.status;
   // SELESAI per peserta mensyaratkan peserta itu pernah tercatat
@@ -21046,6 +21267,16 @@ app.post('/api/sidang/:id/finalisasi/upload', requireAuth, (req, res, next) => {
       fs.unlinkSync(req.file.path);
       return res.status(400).json({ error: 'Pengiriman Srikandi hanya untuk peserta yang sudah diputuskan Sidang TPP (Disetujui / Ditolak / Perlu Perbaikan)' });
     }
+    // v4.14 — Nomor surat keluar operator umum dulu.
+    if (pilihanUploadAwal.peserta.some(sk => sk.litmas_id
+        && !nomorSuratKeluarAdaV414(sk.litmas_id))) {
+      pilihanUploadAwal.peserta.forEach(sk => {
+        if (sk.litmas_id)
+          pastikanAntreanNomorSuratKeluarV414(sk.litmas_id);
+      });
+      fs.unlinkSync(req.file.path);
+      return res.status(409).json({ error: 'Nomor surat keluar menunggu operator umum dulu, baru upload laporan final Srikandi.' });
+    }
     const peserta = db.prepare('SELECT sk.klien_id, sk.litmas_id FROM sidang_klien sk WHERE sk.sidang_id IN (?, ?||\'.0\') ORDER BY sk.id').all(sid(s.id), sid(s.id));
     if (!peserta.length) { fs.unlinkSync(req.file.path); return res.status(400).json({ error: 'Sidang belum punya peserta — ajukan klien dulu sebelum pengiriman Srikandi' }); }
     // Dokumen wajib terikat ke satu klien: pilih peserta pertama yang bisa
@@ -21066,8 +21297,10 @@ app.post('/api/sidang/:id/finalisasi/upload', requireAuth, (req, res, next) => {
       const ins = db.prepare('INSERT INTO finalisasi_laporan (sidang_id,litmas_id,status) VALUES (?,?,?)').run(sid(s.id), sid(target.litmas_id), 'DRAFT_FINALISASI');
       f = db.prepare('SELECT * FROM finalisasi_laporan WHERE id=?').get(ins.lastInsertRowid);
     }
-    // Nilai yang sudah diisi manual menang; ekstraksi hanya mengisi yang kosong.
-    const nomor = f.nomor_surat_keluar || hasilBaca.nomor_surat_keluar || null;
+    // v4.14 — nomor dari Buku Surat Keluar operator umum,
+    // bukan ekstraksi/isi manual PDF final.
+    const nomor = suratKeluarLitmasV414(target.litmas_id).nomor
+      || f.nomor_surat_keluar || null;
     const perihal = f.perihal || hasilBaca.perihal || null;
     // v1.13 — upload TIDAK lagi auto-SELESAI: upload hanya mengisi dokumen
     // + nomor + perihal. Bila sebelumnya sudah DIKIRIM_SRIKANDI, status
@@ -21119,7 +21352,7 @@ app.post('/api/sidang/:id/finalisasi/upload', requireAuth, (req, res, next) => {
     } catch (e) { console.log('penutupan upload final dilewati:', e.message); }
   }
     } catch (e) { /* peserta eksplisit gagal dicatat tidak menggagalkan upload */ }
-    logAkt(target.klien_id, req.user.id, 'Laporan bertandatangan diunggah', `Sidang ${s.no_sidang || s.id}: ${req.file.originalname}${hasilBaca.nomor_surat_keluar ? ' — nomor ' + hasilBaca.nomor_surat_keluar : ' (nomor tidak terbaca dari PDF — isi manual)'}${statusBaru === 'MENUNGGU_TTD' ? ' — menunggu ditandai selesai (pastikan sudah tercatat terkirim via Srikandi)' : ''}`);
+    logAkt(target.klien_id, req.user.id, 'Laporan bertandatangan diunggah', `Sidang ${s.no_sidang || s.id}: ${req.file.originalname}${hasilBaca.nomor_surat_keluar ? ' — nomor ' + hasilBaca.nomor_surat_keluar : ' (nomor surat keluar dari Buku Surat Keluar operator umum)'}${statusBaru === 'MENUNGGU_TTD' ? ' — menunggu ditandai selesai (pastikan sudah tercatat terkirim via Srikandi)' : ''}`);
     // v1.22 — respons membawa boleh_registrasi (finalisasi SELESAI dan
     // belum punya registrasi B1) untuk mengaktifkan tombol jembatan di UI.
     const finBaru = finalisasiUntukUser(req.user, s.id,
@@ -21333,6 +21566,9 @@ app.put('/api/sidang-klien/:id', requireAuth, (req, res) => {
     + (catatan ? ` — catatan: ${catatan}` : '')
     + ` — dicatat Operator TPP ${req.user.nama}`);
   if (KEPUTUSAN_DIPUTUSKAN.includes(keputusan) && sk.litmas_id) {
+    // v4.14 — antrean Nomor surat keluar operator umum
+    // otomatis, tanpa tombol/isi manual PK.
+    pastikanAntreanNomorSuratKeluarV414(sk.litmas_id);
     try {
       const alurK = cariAlurTerbuka(null, sk.litmas_id);
       if (alurK) setTahapAlur(alurK.id, 'FINALISASI', { eventJenis: 'SIDANG_HASIL', judul: `Sidang TPP: ${keputusan} — masuk finalisasi laporan`, catatan: `Keputusan sidang ${keputusan}${tindakLanjut ? ' — tindak lanjut: ' + tindakLanjut : ''} — laporan difinalisasi via Srikandi`, actorId: req.user.id, refTabel: 'sidang_klien', refId: sk.id });
@@ -24668,6 +24904,8 @@ app.get('/api/dokumen/jenis-referensi', requireAuth, (req, res) => {
 const LABEL_UNDUHAN_BUKTI_V180 = {
   [JENIS_FOTO_PELAKSANAAN_V166]: 'Foto Pelaksanaan Tugas',
   [JENIS_SURAT_SRIKANDI_V166]: 'Surat Tugas',
+  [JENIS_SURAT_SRIKANDI_KEPERLUAN_V414.KUNJUNGAN_KLIEN]: 'Surat Tugas Kunjungan Klien',
+  [JENIS_SURAT_SRIKANDI_KEPERLUAN_V414.KUNJUNGAN_PENJAMIN]: 'Surat Tugas Kunjungan Penjamin',
   [JENIS_DRAFT_LITMAS_V166]: 'Laporan Litmas Draft',
 };
 function namaUnduhanDokumenV180(d) {
@@ -32110,14 +32348,16 @@ app.post('/api/permintaan-nomor/:id/keluarkan', requireAuth, gerbangBukuSuratKel
     db.prepare(`UPDATE permintaan_nomor_surat SET status='SELESAI', buku_id=?,
         nomor=?, dikeluarkan_oleh=?, dikeluarkan_pada=datetime('now','localtime')
       WHERE id=?`).run(info.lastInsertRowid, nomor, sid(req.user.id), sid(p.id));
-    // Nomor menempel di finalisasi Litmas bila barisnya sudah ada
-    // dan nomornya masih kosong (tidak menimpa koreksi PK).
+    // Nomor operator umum menempel otomatis: finalisasi +
+    // kolom cermin lama Litmas (label tampil Nomor surat
+    // keluar). PK tidak mengisi/menimpa nomor ini.
     try {
       db.prepare(`UPDATE finalisasi_laporan SET nomor_surat_keluar=?
-        WHERE litmas_id IN (?, ?||'.0')
-          AND (nomor_surat_keluar IS NULL OR TRIM(nomor_surat_keluar)='')`)
+        WHERE litmas_id IN (?, ?||'.0')`)
         .run(nomor, sid(p.litmas_id), sid(p.litmas_id));
-    } catch (e) { /* finalisasi belum ada — nomor tetap di permintaan */ }
+      db.prepare(`UPDATE litmas SET no_registrasi_litmas=?
+        WHERE id=?`).run(nomor, p.litmas_id);
+    } catch (e) { /* nomor tetap sah di Buku Surat Keluar */ }
     return { nomor, bukuId: info.lastInsertRowid };
   });
   // Notifikasi DI SISTEM saja ke PK (tanpa WhatsApp/email).
@@ -33475,57 +33715,14 @@ app.get('/api/tugas/:id', requireAuth, (req, res) => {
       ? hasilPenggalianViewV192(tampilanTugas.litmas) : null, // v1.92
     tgl_selesai: tampilanTugas.status_turunan === 'SELESAI' ? t.tgl_selesai : null });
 });
-// v1.85 — Update nomor registrasi Litmas ber-tahun
-// (WP.10.PAS.8/PK.07.01/XXX/2026) sebagai action PK di Tugas Saya,
-// sesudah laporan final Srikandi ter-upload (titik Selesai v1.77).
-// Satu pintu: hanya endpoint ini yang menulis
-// litmas.no_registrasi_litmas; Ubah Data Litmas Registrasi tetap
-// mengurus no_permintaan, tidak tumpang tindih. Status Selesai
-// tidak terkunci nomor ini. PK pemilik tugas saja (Admin TU boleh
-// mengoreksi lewat pintu yang sama); PK lain 403.
+// v4.14 — pintu manual lama ditutup: Nomor surat keluar
+// dicatat operator umum di Buku Surat Keluar, bukan PK.
 app.put('/api/tugas/:id/nomor-reg-litmas', requireAuth, (req, res) => {
   const t = db.prepare('SELECT * FROM tugas_pk WHERE id=?').get(req.params.id);
-  if (!t || (req.user.peran !== 'ADMIN_TU' && (barisTerarsip('klien', t.klien_id) || barisTerarsip('litmas', t.litmas_id) || barisTerarsip('kedudukan_hukum', t.kedudukan_id)))) {
-    return res.status(404).json({ error: 'Tugas tidak ditemukan' });
-  }
-  if (req.user.peran !== 'ADMIN_TU' && !(req.user.peran === 'PK' && Number(t.pk_id) === Number(req.user.id))) {
-    return res.status(403).json({ error: 'Nomor reg Litmas hanya di-update PK pemilik tugas ini di Tugas Saya.' });
-  }
+  if (!t) return res.status(404).json({ error: 'Tugas tidak ditemukan' });
   const litmas = tampilanTugasV183(t).litmas;
-  if (!litmas) return res.status(400).json({ error: 'Tugas ini tidak tertaut Litmas.' });
-  if (litmasAtauKlienTerarsip(litmas) && req.user.peran !== 'ADMIN_TU') {
-    return res.status(404).json({ error: 'Litmas tidak ditemukan' });
-  }
-  if (!laporanFinalTeruploadV177(litmas.id)) {
-    return res.status(409).json({ error: 'Nomor reg Litmas diisi setelah laporan final Srikandi ter-upload.' });
-  }
-  const b = req.body || {};
-  const tahun = tahunRegLitmasV185(litmas.id);
-  const contoh = INSTANSI.kode_surat + '/PK.07.01/123/' + tahun;
-  let nomor = null;
-  if (b.nomor !== undefined && b.nomor !== null && String(b.nomor).trim() !== '') {
-    nomor = configInstansi.nomorRegLitmasSah(b.nomor, INSTANSI.kode_surat);
-  } else if (b.urutan !== undefined && b.urutan !== null && String(b.urutan).trim() !== '') {
-    nomor = configInstansi.nomorRegLitmasDariUrutan(b.urutan, tahun, INSTANSI.kode_surat);
-  }
-  if (!nomor) {
-    return res.status(400).json({ error: 'Format nomor reg Litmas salah — pakai ' + contoh + ' (urutan angka + tahun).' });
-  }
-  const bentrok = db.prepare(`SELECT id FROM litmas
-    WHERE CAST(id AS INTEGER) <> CAST(? AS INTEGER)
-      AND (no_registrasi_litmas=? OR no_permintaan=?) LIMIT 1`)
-    .get(sid(litmas.id), nomor, nomor);
-  if (bentrok) return res.status(409).json({ error: 'Nomor reg Litmas ' + nomor + ' sudah dipakai Litmas lain.' });
-  const lama = litmas.no_registrasi_litmas || null;
-  db.prepare('UPDATE litmas SET no_registrasi_litmas=? WHERE id=?').run(nomor, litmas.id);
-  logAkt(litmas.klien_id, req.user.id, 'Nomor reg Litmas',
-    'Nomor registrasi Litmas ' + (lama ? lama + ' → ' : '') + nomor + ' (sesudah laporan final Srikandi)');
-  try {
-    const alur = cariAlurEpisode({ litmas_id: litmas.id });
-    if (alur) catatAlur(alur.id, { jenis: 'NOMOR_REG_LITMAS', judul: 'Nomor reg Litmas: ' + nomor,
-      catatan: 'Di-update PK sesudah laporan final Srikandi ter-upload.', actorId: req.user.id, refTabel: 'litmas', refId: litmas.id });
-  } catch (e) { /* event tidak menggagalkan update nomor */ }
-  res.json({ ok: true, litmas_id: litmas.id, no_registrasi_litmas: nomor, tahun_reg_litmas: tahun });
+  if (litmas) pastikanAntreanNomorSuratKeluarV414(litmas.id);
+  return res.status(409).json({ error: 'Nomor surat keluar dicatat operator umum di Buku Surat Keluar — PK tidak mengisi nomor manual.' });
 });
 // v1.92 — Simpan Hasil/Penggalian Litmas satu pintu dari Langkah
 // Tugas (Tugas Saya PK penulis). TIDAK mandatory: kiriman kosong/
@@ -34679,7 +34876,7 @@ function monitoringProgresLitmasV383(user, query = {}) {
     const pkPj = { peran: 'PK penanggung jawab', nama: pkNamaBaris };
     const anevPj = { peran: 'Anev pemeriksa', nama: anevNama };
     const operatorTpp = { peran: 'Operator TPP', nama: null };
-    const operatorPersuratan = { peran: 'Operator Persuratan',
+    const operatorPersuratan = { peran: 'Operator umum (persuratan)',
       nama: null };
     const PETA_PJ = {
       USULAN_MASUK: [
@@ -34710,7 +34907,7 @@ function monitoringProgresLitmasV383(user, query = {}) {
            { ...kepala, aksi: 'Litmas selesai, arsip dan tindak lanjut' }]
         : [{ ...operatorPersuratan,
              aksi: statusSuratKeluar === 'MENUNGGU_OPERATOR'
-               ? 'Permintaan nomor menunggu: terbitkan nomor surat keluar'
+               ? 'Antrean otomatis menunggu: catat nomor surat keluar'
                : 'Menerbitkan nomor surat keluar Litmas' },
            { ...pkPj, aksi: 'Upload laporan final ke Srikandi' }],
       SELESAI: [
@@ -34849,7 +35046,7 @@ function monitoringProgresLitmasV383(user, query = {}) {
     rantai_peran: ['Bagian Registrasi (Kasubsi Registrasi)',
       'PK penanggung jawab', 'Anev pemeriksa', 'Operator TPP',
       'Kepala/Kasi memimpin Sidang TPP',
-      'Operator Persuratan (nomor surat keluar)',
+      'Operator umum (nomor surat keluar)',
       'PK upload Srikandi', 'Selesai'],
     diperbarui_pada: new Date().toLocaleTimeString('id-ID',
       { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
