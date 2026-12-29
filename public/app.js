@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v3.98';
+const APP_VERSION = 'v3.99';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -13080,7 +13080,9 @@ function regWizPenyerahanInfo() {
   REGW.jenisMasuk = { LITMAS: 'PERMINTAAN_LITMAS', PENDAMPINGAN: 'PERMINTAAN_PENDAMPINGAN', PUTUSAN_HAKIM: 'PENYERAHAN_PUTUSAN', SK_PB: 'SK_PB', PELIMPAHAN: 'PELIMPAHAN' }[REGW.jenisPenyerahan] || REGW.jenisMasuk;
   const dhWrap = document.getElementById('wWrapDasarHukum');
   if (dhWrap) dhWrap.classList.toggle('hidden', !['SK_PB', 'PENYERAHAN_PUTUSAN'].includes(REGW.jenisMasuk));
-  if (info) info.textContent = wajib ? 'WAJIB sidik jari & foto.' : 'Tidak cap sidik jari (sesuai standar).';
+  // v3.99 — info sidik jari/foto hanya tampil bila wajib;
+  // tidak wajib = kosong/tidak tampil (Fayhsa 29 Des 2026).
+  if (info) { info.textContent = wajib ? 'WAJIB sidik jari & foto.' : ''; info.classList.toggle('hidden', !wajib); }
   if (wrap) wrap.classList.toggle('hidden', !lEl || lEl.value !== 'Pos Bapas');
 }
 function regWizReadStep0() {
@@ -14119,6 +14121,16 @@ async function regWizAssignLayanan(selesaikan) {
   if (utamaItem.id && utamaItem.kelompok
     && utamaItem.kelompok !== kelompokLampiranAssign(jenis)) {
     toast('Surat usulan "' + (utamaItem.file ? utamaItem.file.name : 'utama') + '" tidak cocok kelompok layanan ini — ganti surat usulannya atau kembalikan jenis layanannya. Berkas tidak dibuang.', 'err'); return;
+  }
+  // v3.99 — sebab sebenarnya bila isi surat utama terbaca
+  // kelompok lain dari jenis akhir: sebut dua kelompoknya,
+  // jangan tampil seolah lampiran belum diunggah.
+  const detUtama = utamaItem.baca && utamaItem.baca.deteksi;
+  if (detUtama && detUtama.kelompok && detUtama.yakin !== 'rendah'
+    && detUtama.kelompok !== kelompokLampiranAssign(jenis)) {
+    toast('Lampiran sudah terunggah, tapi surat utamanya terbaca ' + (LAMPIRAN_ASSIGN_V386[detUtama.kelompok] || detUtama.kelompok)
+      + ', sedangkan jenis layanan yang dipilih butuh ' + (LAMPIRAN_ASSIGN_V386[kelompokLampiranAssign(jenis)] || 'dokumen usulan')
+      + '. Koreksi jenis layanannya atau ganti surat usulannya — berkas tidak dibuang.', 'err'); return;
   }
   for (const it of lampiranItems) {
     if (it.file && !/\.(pdf|jpe?g|png)$/i.test(it.file.name)) { toast('Lampiran harus PDF/JPG/PNG.', 'err'); return; }
@@ -18661,7 +18673,19 @@ function nilaiKontrol(kontrol) {
     return [...grup].some(r => r.checked) ? 'terpilih' : '';
   }
   if (kontrol.type === 'checkbox') return kontrol.checked ? 'tercentang' : '';
-  if (kontrol.type === 'file') return kontrol.files && kontrol.files.length ? 'berkas' : '';
+  if (kontrol.type === 'file') {
+    if (kontrol.files && kontrol.files.length) return 'berkas';
+    // v3.99 — lampiran Assign sudah terunggah ke daftar
+    // REGW.lampiranUsulan lalu input file ter-render ulang
+    // kosong ("No files selected"); validasi wajib harus
+    // mengakui daftar itu, bukan input kosongnya. Gerbang
+    // kelompok v3.86 tetap dinilai regWizAssignLayanan/server.
+    if (kontrol.id === 'wDokumenUsulan' && typeof REGW !== 'undefined' && REGW
+      && (REGW.lampiranUsulan || []).some(x => x.peran === 'UTAMA')) return 'berkas';
+    if (kontrol.id === 'uAssignDokumenUsulan' && typeof UBAH_ASSIGN !== 'undefined' && UBAH_ASSIGN
+      && (UBAH_ASSIGN.lampiran || []).some(x => x.peran === 'UTAMA')) return 'berkas';
+    return '';
+  }
   return String(kontrol.value ?? '').trim();
 }
 function pesanWajibUI(label, kontrol) {

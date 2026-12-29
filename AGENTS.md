@@ -361,6 +361,17 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   simpan PUT existing (nomor register tetap, scope
   kategori server tetap) lalu kembali Assign.
   Test tools/test-v398.mjs.
+- Info sidik jari/foto penyerahan (v3.99, Fayhsa
+  29 Des 2026 07:49 WIB): hanya tampil bila wajib
+  (putusan hakim/SK PB/pelimpahan) "WAJIB sidik
+  jari & foto."; tidak wajib = kosong/tidak tampil,
+  tanpa teks "Tidak cap sidik jari (sesuai
+  standar)." Validasi wajib lampiran Assign mengakui
+  daftar lampiran terunggah ber-peran UTAMA
+  (REGW.lampiranUsulan/UBAH_ASSIGN.lampiran), bukan
+  input file kosong sesudah render ulang; pendukung
+  saja tetap tertolak, kelompok salah disebut sebabnya.
+  Test tools/test-v399.mjs.
 - Field perkara/program hanya di Assign Layanan, sekali, tidak
   dobel di Data Klien. Penjamin identitas saja, boleh beda tiap
   perkara, riwayat disimpan (lama Tidak Aktif, tidak ditimpa);

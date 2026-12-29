@@ -13311,3 +13311,15 @@ PK utuh, simpan lalu kembali Assign, klien lama+baru
 sama, scope kategori tetap. Test v3.98 18/18,
 dokumen docs/paket/v3.98-kartu-lampiran-ubah-registrasi.md.
 Lokal belum push.
+
+## v3.99 — hapus teks cap sidik jari
+
+Fayhsa 29 Des 2026 07:49 WIB: teks "Tidak cap
+sidik jari (sesuai standar)." dihilangkan. Info
+sidik jari/foto penyerahan wizard hanya tampil
+bila wajib (putusan/SK PB/pelimpahan); tidak
+wajib kosong + elemen disembunyikan. Sapu teks
+sejenis: hanya satu kemunculan UI. Test v3.99
+7/7, dokumen
+docs/paket/v3.99-hapus-teks-cap-sidik-jari.md.
+Lokal belum push.
