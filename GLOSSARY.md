@@ -413,3 +413,4 @@ beda-beda oleh orang atau agen berikutnya.
   mengikuti atasan); bawaan minimal, hak kerja lewat
   Peran Tambahan Operator Persuratan/bantu Kasubsi Registrasi
   per seksi/Operator TPP atau Fungsi Tugas dari Admin TU.
+- **Klien lama layanan baru** (v4.63): klien migrasi/historis/Berakhir menerima layanan baru sebagai episode registrasi baru di klien sama, semua layanan termasuk Pidana Pengawasan lewat wizard; riwayat lama utuh tidak ditimpa/dipaksa alur baru, status Selesai hidup lagi mengikuti episode baru.
