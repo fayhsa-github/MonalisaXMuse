@@ -35,7 +35,7 @@ cek('tidak ada langkah penerimaan tersendiri di wizard',
 cek('isian penyerahan 4 tampil di langkah Assign Layanan, tanpa checklist (v1.51)',
   app.includes('regWizPenerimaanHTML()') && app.includes('regWizSimpanPenerimaan')
   && !app.includes('regWizChecklistRowHTML') && app.includes('wJenisPenyerahan')
-  && app.includes('wPemohon') && app.includes('wTglDiterima') && app.includes('wLokasiSerah'));
+  && app.includes('wPemohon') && app.includes('wTglDiterima') && !app.includes('wLokasiSerah'));
 cek('tidak ada dropdown ubah tahap manual di Detail Registrasi',
   !app.includes('Ubah tahap') && !app.includes('regTahapSel') && !app.includes('regUbahTahap')
   && app.includes('Tahap saat ini'));

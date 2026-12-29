@@ -46,7 +46,7 @@ cek('UI pernyataan penjamin tidak bisa diisi, riwayat hanya bila ada',
   && app.includes('Pernyataan penjamin (riwayat)'));
 cek('Assign Layanan isian penyerahan hanya 4 (jenis penyerahan, pemohon, tanggal diterima, lokasi)',
   app.includes('id="wJenisPenyerahan"') && app.includes('id="wPemohon"')
-  && app.includes('id="wTglDiterima"') && app.includes('id="wLokasiSerah"')
+  && app.includes('id="wTglDiterima"') && !app.includes('id="wLokasiSerah"')
   && !app.includes('id="wJenisMasuk"') && !app.includes('id="wPetugas"')
   && !app.includes('id="wCatatan"')
   && app.includes('isian penyerahan di Assign Layanan hanya empat'));

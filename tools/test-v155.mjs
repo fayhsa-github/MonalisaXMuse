@@ -73,7 +73,7 @@ cek('bintang login + ganti password + profil password',
   && app.includes('mProfilPwLama') && app.includes('Password lama <span class="req">'));
 cek('bintang field kunci wizard/assign/litmas/izin/penjamin',
   app.includes('Pemohon <span class="req">')
-  && app.includes('Tanggal mulai layanan / pembimbingan <span class="req">')
+  && app.includes('Tanggal Registrasi <span class="req">')
   && app.includes('Hubungan dengan klien <span class="req">')
   && app.includes('Tanggal berangkat <span class="req">')
   && app.includes('Tanggal pulang <span class="req">'));
