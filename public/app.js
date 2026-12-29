@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.44';
+const APP_VERSION = 'v4.45';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -13766,15 +13766,15 @@ function regWizKlienFormHTML(k) {
   return `<div class="section-label" style="margin-top:0">Identitas</div>
   <div class="form-grid">
     <div><label>Nama lengkap <span class="req">*</span></label><input id="wNama" placeholder="Nama lengkap klien" autocomplete="off" value="${esc(v.nama || '')}"${k ? '' : ` oninput="debounced('w-nama', () => saranNamaWizard('wNama','wNamaSaran'), 350)"`}><div id="wNamaSaran"></div></div>
-    <div><label>NIK</label><input id="wNik" placeholder="16 digit NIK" maxlength="16" value="${esc(v.nik || '')}"></div>
-    <div><label>Tempat lahir</label><input id="wTempatLahir" placeholder="cth: Jakarta" value="${esc(v.tempat_lahir || '')}"></div>
-    <div><label>Tanggal lahir</label><input id="wLahir" type="date" value="${esc(lahir)}" onchange="perbaruiUmurOtomatis('wLahir','wUmurInfo','wKategori')"><p class="hint" id="wUmurInfo">${lahir ? 'Umur: ' + esc(umurLabel(lahir)) : 'Umur terisi otomatis dari tanggal lahir.'}</p></div>
-    <div><label>Jenis kelamin</label><select id="wJk"><option value="" ${v.jenis_kelamin ? '' : 'selected'}>Belum diketahui</option><option value="L" ${v.jenis_kelamin === 'L' ? 'selected' : ''}>Laki-laki</option><option value="P" ${v.jenis_kelamin === 'P' ? 'selected' : ''}>Perempuan</option></select><p class="hint">Anak: boleh belum diketahui dulu — masuk Data Belum Lengkap Bagian Registrasi.</p></div>
-    <div><label>Kewarganegaraan</label><input id="wKewarganegaraan" placeholder="cth: Indonesia" value="${esc(v.kewarganegaraan || (k ? '' : 'Indonesia'))}"></div>
-    <div><label>Agama</label><select id="wAgama">${agamaOptions(v.agama || '')}</select></div>
-    <div><label>Pekerjaan Terakhir</label><input id="wPekerjaan" placeholder="Pilih / ketik pekerjaan" list="dl-pekerjaan" value="${esc(v.pekerjaan || '')}"></div>
-    <div><label>Pendidikan terakhir</label><input id="wPendidikan" placeholder="Pilih / ketik pendidikan" list="dl-pendidikan" value="${esc(v.pendidikan_terakhir || '')}"></div>
-    <div><label>Minat dan bakat</label><input id="wMinatBakat" placeholder="cth: Otomotif / Menjahit" value="${esc(v.minat_bakat || '')}"></div>
+    <div><label>NIK <span class="req">*</span></label><input id="wNik" placeholder="16 digit NIK" maxlength="16" value="${esc(v.nik || '')}"></div>
+    <div><label>Tempat lahir <span class="req">*</span></label><input id="wTempatLahir" placeholder="cth: Jakarta" value="${esc(v.tempat_lahir || '')}"></div>
+    <div><label>Tanggal lahir <span class="req">*</span></label><input id="wLahir" type="date" value="${esc(lahir)}" onchange="perbaruiUmurOtomatis('wLahir','wUmurInfo','wKategori')"><p class="hint" id="wUmurInfo">${lahir ? 'Umur: ' + esc(umurLabel(lahir)) : 'Umur terisi otomatis dari tanggal lahir.'}</p></div>
+    <div><label>Jenis kelamin <span class="req">*</span></label><select id="wJk"><option value="" ${v.jenis_kelamin ? '' : 'selected'}>Belum diketahui</option><option value="L" ${v.jenis_kelamin === 'L' ? 'selected' : ''}>Laki-laki</option><option value="P" ${v.jenis_kelamin === 'P' ? 'selected' : ''}>Perempuan</option></select><p class="hint">Dewasa wajib dipilih. Anak: boleh belum diketahui dulu — masuk Data Belum Lengkap Bagian Registrasi.</p></div>
+    <div><label>Kewarganegaraan <span class="req">*</span></label><input id="wKewarganegaraan" placeholder="cth: Indonesia" value="${esc(v.kewarganegaraan || (k ? '' : 'Indonesia'))}"></div>
+    <div><label>Agama <span class="req">*</span></label><select id="wAgama">${agamaOptions(v.agama || '')}</select></div>
+    <div><label>Pekerjaan Terakhir <span class="req">*</span></label><input id="wPekerjaan" placeholder="Pilih / ketik pekerjaan" list="dl-pekerjaan" value="${esc(v.pekerjaan || '')}"></div>
+    <div><label>Pendidikan terakhir <span class="req">*</span></label><input id="wPendidikan" placeholder="Pilih / ketik pendidikan" list="dl-pendidikan" value="${esc(v.pendidikan_terakhir || '')}"></div>
+    <div><label>Minat dan bakat <span class="req">*</span></label><input id="wMinatBakat" placeholder="cth: Otomotif / Menjahit" value="${esc(v.minat_bakat || '')}"></div>
     <div><label>Kategori <span class="req">*</span></label><select id="wKategori"><option ${v.kategori === 'Anak' ? '' : 'selected'}>Dewasa</option><option ${v.kategori === 'Anak' ? 'selected' : ''}>Anak</option></select><p class="hint">Mengikuti umur otomatis bila tanggal lahir diisi.</p></div>
     <div><label>No HP klien</label><input id="wHp" type="tel" inputmode="tel" data-no-hp placeholder="08xxxxxxxxxx" value="${esc(v.no_hp || '')}"></div>
     <div><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="wResidivis" ${residivis ? 'checked' : ''}> Residivis (tanda R)</label><p class="hint">Dicentang bila klien pernah menjalani pidana sebelumnya.</p></div>
@@ -13782,8 +13782,8 @@ function regWizKlienFormHTML(k) {
   </div>
   <div class="section-label">Alamat</div>
   <div class="form-grid">
-    <div><label>Kelurahan</label><select id="wKel" onchange="perbaruiWilayahOtomatis('wKel','wWilayahInfo')">${opt(REFS.kelurahan, v.kelurahan_id || '')}</select><p class="hint" id="wWilayahInfo">${esc(wilayahOtomatisTeks(wilayahDariKelurahan(v.kelurahan_id)))}</p></div>
-    <div class="full"><label>Alamat jalan</label><input id="wAlamat" placeholder="Jl. … No. …, RT/RW" value="${esc(v.alamat || '')}"></div>
+    <div><label>Kelurahan <span class="req">*</span></label><select id="wKel" onchange="perbaruiWilayahOtomatis('wKel','wWilayahInfo')">${opt(REFS.kelurahan, v.kelurahan_id || '')}</select><p class="hint" id="wWilayahInfo">${esc(wilayahOtomatisTeks(wilayahDariKelurahan(v.kelurahan_id)))}</p></div>
+    <div class="full"><label>Alamat jalan <span class="req">*</span></label><input id="wAlamat" placeholder="Jl. … No. …, RT/RW" value="${esc(v.alamat || '')}"></div>
   </div>`;
 }
 function regWizStep1HTML() {
@@ -13835,8 +13835,9 @@ function regWizKlienPayload() {
     // v3.95 — anak belum diketahui jenis kelaminnya
     // tersimpan kosong jujur (Data Belum Lengkap), tidak
     // dikarang Laki-laki; Dewasa perilaku lama persis.
-    jenis_kelamin: v('wJk')
-      || ((v('wKategori') || 'Dewasa') === 'Anak' ? null : 'L'),
+    // v4.45 — Dewasa jenis kelamin mandatori, tidak
+    // dikarang Laki-laki; kosong ditolak validasi.
+    jenis_kelamin: v('wJk') || null,
     kategori: v('wKategori') || 'Dewasa',
     tempat_lahir: v('wTempatLahir') || null, kewarganegaraan: v('wKewarganegaraan') || null,
     agama: v('wAgama') || null, pekerjaan: v('wPekerjaan') || null,
@@ -13850,6 +13851,34 @@ function regWizKlienPayload() {
     jenis_penyerahan: REGW.jenisPenyerahan, lokasi_serah_terima: REGW.lokasiSerah,
     pk_id: null, asesmen_risiko: null, catatan: REGW.catatan || null, // v1.95 risiko hanya dari isian daftar Sidang TPP; klien baru Belum dinilai
   };
+}
+// v4.45 — mandatori Dewasa di tampilan (cermin
+// lib/mandatori-dewasa-v445.js server): pesan menyebut
+// field yang kurang sebelum kirim. Anak tidak memakai.
+function mandatoriDewasaKlienKurangUI(b) {
+  if (!b || b.kategori !== 'Dewasa') return [];
+  const spec = [['nama','Nama lengkap klien'],['nik','NIK klien'],
+    ['tempat_lahir','Tempat lahir klien'],['tgl_lahir','Tanggal lahir klien'],
+    ['jenis_kelamin','Jenis kelamin klien'],['kewarganegaraan','Kewarganegaraan klien'],
+    ['agama','Agama klien'],['pekerjaan','Pekerjaan Terakhir klien'],
+    ['pendidikan_terakhir','Pendidikan terakhir klien'],['minat_bakat','Minat dan bakat klien'],
+    ['kelurahan_id','Kelurahan klien'],['alamat','Alamat jalan klien']];
+  const kurang = spec.filter(([f]) => !String(b[f] ?? '').trim()).map(([, l]) => l);
+  if (b.nik && !/^\d{16}$/.test(String(b.nik).trim())) kurang.push('NIK klien harus 16 digit angka');
+  return kurang;
+}
+function mandatoriDewasaPenjaminKurangUI(b, kategori) {
+  if (kategori !== 'Dewasa') return [];
+  const spec = [['nama','Nama penjamin'],['hubungan','Hubungan dengan klien'],
+    ['agama','Agama penjamin'],['tempat_lahir','Tempat lahir penjamin'],
+    ['tgl_lahir','Tanggal lahir penjamin'],['pendidikan_terakhir','Pendidikan penjamin'],
+    ['pekerjaan','Pekerjaan penjamin'],['alamat','Alamat jalan penjamin'],
+    ['kelurahan','Kelurahan penjamin'],['no_telp','No HP penjamin'],['no_ktp','No KTP penjamin']];
+  const kurang = spec.filter(([f]) => !String(b[f] ?? '').trim()).map(([, l]) => l);
+  if (b.no_ktp && !/^\d{16}$/.test(String(b.no_ktp).trim())) kurang.push('No KTP penjamin harus 16 digit angka');
+  if (b.no_telp && !/^(08\d{8,12}|628\d{7,12})$/.test(String(b.no_telp).replace(/[\s.\-()]/g, '').replace(/^\+/, '')))
+    kurang.push('No HP penjamin formatnya belum benar (08xxxxxxxxxx)');
+  return kurang;
 }
 // v3.90 — muat detail klien wizard: mode Ubah Data tanpa
 // baris registrasi lewat endpoint Bagian Registrasi
@@ -13870,6 +13899,8 @@ async function regWizSimpanUbahKlien(lanjut) {
   delete b.pk_id; delete b.asesmen_risiko; delete b.catatan;
   delete b.jenis_penyerahan; delete b.lokasi_serah_terima;
   if (!b.nama) { toast('Nama lengkap wajib diisi.', 'err'); return; }
+  const kurangUbah445 = mandatoriDewasaKlienKurangUI(b);
+  if (kurangUbah445.length) { toast('Mandatori Dewasa belum lengkap: ' + kurangUbah445.join(', ') + '.', 'err'); return; }
   try {
     const d = await api('/api/klien/' + REGW.klienId, { method: 'PUT', body: JSON.stringify(b) });
     REGW.klien = await api(regWizDetailKlienURL(REGW.klienId));
@@ -13948,6 +13979,8 @@ async function regWizNext1() {
   }
   const b = regWizKlienPayload();
   if (!b.nama) { toast('Nama lengkap wajib diisi.', 'err'); return; }
+  const kurangBaru445 = mandatoriDewasaKlienKurangUI(b);
+  if (kurangBaru445.length) { toast('Mandatori Dewasa belum lengkap: ' + kurangBaru445.join(', ') + '.', 'err'); return; }
   if (REGW._simpanKlien) return; // klik ganda tidak melahirkan klien kedua
   REGW._simpanKlien = true;
   try {
@@ -14056,6 +14089,8 @@ async function regWizAddPenjamin() {
   if (!REGW.klienId) { toast('Pilih klien dulu di tab Data Klien — isian penjamin tidak hilang.', 'err'); return; }
   const body = penjaminFormBody('wPj');
   if (!body.nama) { toast('Nama penjamin wajib diisi.', 'err'); return; }
+  const kurangPj445 = mandatoriDewasaPenjaminKurangUI(body, REGW.klien && REGW.klien.kategori);
+  if (kurangPj445.length) { toast('Mandatori penjamin Dewasa belum lengkap: ' + kurangPj445.join(', ') + '.', 'err'); return; }
   try {
     // v3.01 — penjamin BARU adalah pengecualian keputusan
     // Fayhsa: data baru langsung tersimpan per tab dan
@@ -16251,17 +16286,17 @@ function penjaminFormHTML(p, pj) {
   <div class="modal-tab-panel" id="${p}TabIdentitas"><div class="form-grid">
     <div><label>Nama penjamin <span class="req">*</span></label><input id="${p}Nama" placeholder="Nama lengkap penjamin" value="${esc(v.nama || '')}"></div>
     <div><label>Hubungan dengan klien <span class="req">*</span></label><input id="${p}Hubungan" placeholder="Pilih / ketik hubungan" list="dl-hubungan" value="${esc(v.hubungan || '')}"></div>
-    <div><label>Agama penjamin</label><select id="${p}Agama">${agamaOptions(v.agama || '')}</select></div>
-    <div><label>Tempat lahir</label><input id="${p}TempatLahir" placeholder="cth: Jakarta" value="${esc(v.tempat_lahir || '')}"></div>
-    <div><label>Tanggal lahir</label><input id="${p}TglLahir" type="date" value="${esc(v.tgl_lahir || '')}" onchange="perbaruiUmurOtomatis('${p}TglLahir','${p}UmurInfo')"><p class="hint" id="${p}UmurInfo">${v.tgl_lahir ? 'Umur: ' + umurLabel(v.tgl_lahir) : 'Umur otomatis.'}</p></div>
-    <div><label>Pendidikan penjamin</label><input id="${p}Pendidikan" placeholder="Pilih / ketik pendidikan" list="dl-pendidikan" value="${esc(v.pendidikan_terakhir || '')}"></div>
-    <div><label>Pekerjaan penjamin</label><input id="${p}Pekerjaan" placeholder="Pilih / ketik pekerjaan" list="dl-pekerjaan" value="${esc(v.pekerjaan || '')}"></div>
+    <div><label>Agama penjamin <span class="req">*</span></label><select id="${p}Agama">${agamaOptions(v.agama || '')}</select></div>
+    <div><label>Tempat lahir <span class="req">*</span></label><input id="${p}TempatLahir" placeholder="cth: Jakarta" value="${esc(v.tempat_lahir || '')}"></div>
+    <div><label>Tanggal lahir <span class="req">*</span></label><input id="${p}TglLahir" type="date" value="${esc(v.tgl_lahir || '')}" onchange="perbaruiUmurOtomatis('${p}TglLahir','${p}UmurInfo')"><p class="hint" id="${p}UmurInfo">${v.tgl_lahir ? 'Umur: ' + umurLabel(v.tgl_lahir) : 'Umur otomatis.'}</p></div>
+    <div><label>Pendidikan penjamin <span class="req">*</span></label><input id="${p}Pendidikan" placeholder="Pilih / ketik pendidikan" list="dl-pendidikan" value="${esc(v.pendidikan_terakhir || '')}"></div>
+    <div><label>Pekerjaan penjamin <span class="req">*</span></label><input id="${p}Pekerjaan" placeholder="Pilih / ketik pekerjaan" list="dl-pekerjaan" value="${esc(v.pekerjaan || '')}"></div>
   </div></div>
   <div class="modal-tab-panel hidden" id="${p}TabAlamat"><div class="form-grid">
-    <div class="full"><label>Alamat jalan penjamin</label><input id="${p}Alamat" placeholder="Jl. … No. …, RT/RW" value="${esc(v.alamat || '')}"></div>
-    <div><label>Kelurahan penjamin</label><input id="${p}Kelurahan" placeholder="Pilih / ketik kelurahan" list="dl-kelurahan" value="${esc(v.kelurahan || '')}" oninput="perbaruiKecamatanPenjamin('${p}')"><p class="hint" id="${p}KecamatanInfo">${esc(v.kecamatan ? 'Kecamatan ' + v.kecamatan : 'Kecamatan otomatis.')}</p></div>
-    <div><label>No HP penjamin</label><input id="${p}Telp" type="tel" inputmode="tel" data-no-hp placeholder="08xxxxxxxxxx" value="${esc(v.no_telp || '')}"></div>
-    <div><label>No KTP</label><input id="${p}Ktp" placeholder="16 digit NIK penjamin" inputmode="numeric" maxlength="16" pattern="[0-9]{16}" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,16)" value="${esc(v.no_ktp || '')}"></div>
+    <div class="full"><label>Alamat jalan penjamin <span class="req">*</span></label><input id="${p}Alamat" placeholder="Jl. … No. …, RT/RW" value="${esc(v.alamat || '')}"></div>
+    <div><label>Kelurahan penjamin <span class="req">*</span></label><input id="${p}Kelurahan" placeholder="Pilih / ketik kelurahan" list="dl-kelurahan" value="${esc(v.kelurahan || '')}" oninput="perbaruiKecamatanPenjamin('${p}')"><p class="hint" id="${p}KecamatanInfo">${esc(v.kecamatan ? 'Kecamatan ' + v.kecamatan : 'Kecamatan otomatis.')}</p></div>
+    <div><label>No HP penjamin <span class="req">*</span></label><input id="${p}Telp" type="tel" inputmode="tel" data-no-hp placeholder="08xxxxxxxxxx" value="${esc(v.no_telp || '')}"></div>
+    <div><label>No KTP <span class="req">*</span></label><input id="${p}Ktp" placeholder="16 digit NIK penjamin" inputmode="numeric" maxlength="16" pattern="[0-9]{16}" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,16)" value="${esc(v.no_ktp || '')}"></div>
     <div><label>No KK</label><input id="${p}Kk" placeholder="No Kartu Keluarga" value="${esc(v.no_kk || '')}"></div>
   </div></div>
   </div>`;
@@ -16345,6 +16380,10 @@ function openUbahPenjaminModal(kid, pid) {
 async function submitUbahPenjamin(kid, pid) {
   const body = penjaminFormBody('mPj');
   if (!body.nama) { toast('Nama penjamin wajib diisi.', 'err'); return; }
+  const kurangPj445 = mandatoriDewasaPenjaminKurangUI(body,
+    (CUR_KLIEN && Number(CUR_KLIEN.id) === Number(kid) && CUR_KLIEN.kategori)
+    || (REGW && REGW.klien && REGW.klien.kategori));
+  if (kurangPj445.length) { toast('Mandatori penjamin Dewasa belum lengkap: ' + kurangPj445.join(', ') + '.', 'err'); return; }
   try {
     await api('/api/klien/' + kid + '/penjamin/' + pid, { method: 'PUT', body: JSON.stringify(body) });
     closeModal(); toastTersimpan('Penjamin diperbarui.');
@@ -16361,6 +16400,10 @@ async function submitPenjamin(kid) {
   if (!kid) { toast('Pilih klien dulu — penjamin hanya bisa didaftarkan untuk klien yang sudah dipilih/terdaftar.', 'err'); return; }
   const body = penjaminFormBody('mPj');
   if (!body.nama) { toast('Nama penjamin wajib diisi.', 'err'); return; }
+  const kurangPj445 = mandatoriDewasaPenjaminKurangUI(body,
+    (CUR_KLIEN && Number(CUR_KLIEN.id) === Number(kid) && CUR_KLIEN.kategori)
+    || (REGW && REGW.klien && REGW.klien.kategori));
+  if (kurangPj445.length) { toast('Mandatori penjamin Dewasa belum lengkap: ' + kurangPj445.join(', ') + '.', 'err'); return; }
   try {
     await api('/api/klien/' + kid + '/penjamin', { method: 'POST', body: JSON.stringify(body) });
     closeModal(); toastTersimpan('Penjamin ditambahkan.');
