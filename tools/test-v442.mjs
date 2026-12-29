@@ -14,7 +14,7 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' });
     cek('node --check ' + f, true); } catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.44', app.includes("APP_VERSION = 'v4.44'"));
+cek('APP_VERSION v4.45', app.includes("APP_VERSION = 'v4.45'"));
 // Kartu: VERIFIKASI lama masuk Diterima, total/aktif konsisten.
 const rows = [
   { tahap: 'VERIFIKASI_DOKUMEN' }, { tahap: 'DITERIMA' },
