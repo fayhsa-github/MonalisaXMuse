@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.62';
+const APP_VERSION = 'v4.63';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -14429,7 +14429,7 @@ async function regWizNext2() {
 const LAYANAN_PER_TAHAP = {
   PRA_AJUDIKASI: ['Litmas Diversi', 'Litmas Peradilan Anak', 'Litmas Anak <12 thn', 'Litmas Perawatan LPAS', 'Pendampingan Kepolisian', 'Pendampingan Kejaksaan', 'Pendampingan Pengadilan', 'Pendampingan Diversi Kepolisian', 'Pendampingan Diversi Kejaksaan', 'Pendampingan Diversi Pengadilan', 'Pra-Penuntutan'],
   AJUDIKASI: ['Litmas Sidang/Pengadilan', 'Diversi Pengadilan'],
-  PASCA_AJUDIKASI: ['Litmas PB', 'Litmas CB', 'Litmas CMB', 'Litmas Asimilasi', 'Litmas CMK', 'Litmas Mutasi', 'Litmas Pembinaan Awal', 'Litmas Grasi', 'Litmas Perubahan Pidana', 'Litmas Pembinaan LPKA', 'Pembimbingan PB', 'Pembimbingan CB', 'Pembimbingan CMB', 'Pembimbingan Asimilasi', 'Pembimbingan Latihan Kerja Anak', 'Pidana Kerja Sosial', 'After Care'],
+  PASCA_AJUDIKASI: ['Litmas PB', 'Litmas CB', 'Litmas CMB', 'Litmas Asimilasi', 'Litmas CMK', 'Litmas Mutasi', 'Litmas Pembinaan Awal', 'Litmas Grasi', 'Litmas Perubahan Pidana', 'Litmas Pembinaan LPKA', 'Pembimbingan PB', 'Pembimbingan CB', 'Pembimbingan CMB', 'Pembimbingan Asimilasi', 'Pembimbingan Latihan Kerja Anak', 'Pidana Pengawasan', 'Pidana Kerja Sosial', 'After Care'],
 };
 const LAYANAN_PROGRAM = {
   'Litmas Diversi': 'DIVERSI', 'Litmas Peradilan Anak': 'PERADILAN_ANAK', 'Litmas Anak <12 thn': 'ANAK_DI_BAWAH_12', 'Litmas Perawatan LPAS': 'PERAWATAN_LPAS',
@@ -14748,7 +14748,7 @@ function regWizStep3HTML() {
   <div id="wLayananProgramWrap">${regWizProgramFieldHTML(jenis)}</div>
   ${adaJenis ? regWizLampiranPertamaHTML(jenis) : ''}
   ${adaJenis ? regWizPenerimaanHTML() : ''}
-  ${jenis === 'Pidana Pengawasan' ? '<p class="notice">Usulan terdeteksi <b>Pidana Pengawasan</b> — pengawasannya dibuat lewat menu Pengawasan (form tersendiri), bukan Assign Layanan wizard ini.</p>' : ''}
+  ${jenis === 'Pidana Pengawasan' ? '<p class="notice"><b>Pidana Pengawasan</b> diregistrasi sebagai episode layanan baru di wizard ini (klien lama juga bisa) — menu Pengawasan menjalankan dan memantau episodenya.</p>' : ''}
   ${adaJenis ? `
   <div class="section-label">2. Isian ${esc(jenis)}</div>
   <div class="form-grid">
