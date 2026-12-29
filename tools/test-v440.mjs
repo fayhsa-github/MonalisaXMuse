@@ -15,7 +15,7 @@ for (const f of ['public/app.js', 'server.js',
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' });
     cek('node --check ' + f, true); } catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.42', app.includes("APP_VERSION = 'v4.42'"));
+cek('APP_VERSION v4.43', app.includes("APP_VERSION = 'v4.43'"));
 const anakKurang = { id: 1, kategori: 'Anak', nama: 'Anak Contoh' };
 const s2026 = lib.statusDataAnakV440(anakKurang, null,
   { tahun_registrasi: 2026 });
@@ -72,9 +72,8 @@ cek('server daftar registrasi + Monitoring per tahun episode',
   server.includes('tahunRegistrasiV439(r)')
   && server.includes('statusAnakEpisodeV440(r, lit)')
   && server.includes('lit.tahun_noreg'));
-cek('UI panel + notice fokus 2027',
-  app.includes('Fokus registrasi <b>2027 ke depan</b>')
-  && app.includes('tetap bisa dicari dan diubah lewat Ubah Data Klien')
+cek('UI notice fokus 2027 (paragraf panel dihapus v4.43)',
+  !app.includes('Fokus registrasi <b>2027 ke depan</b>')
   && app.includes('Registrasi sebelum 2027 tidak difokuskan'));
 console.log(`\n${lulus}/${lulus + gagal} lulus`);
 process.exit(gagal ? 1 : 0);
