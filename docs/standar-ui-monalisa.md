@@ -55,10 +55,10 @@ tidak disalin.
 | Peran | Token |
 |---|---|
 | Navy utama | `--navy #0B1F3A`, turunan `--navy-2..4` |
-| Emas aksen/utama | `--gold #C9A227`, `--gold-2 #E7CE6B` |
-| Tinta / redup | `--ink` / `--muted` |
+| Emas aksen/utama | `--gold #C9A227` latar/garis/aksen; teks emas kecil `--gold-text` (#7A5C00 terang, #E7C65A gelap) |
+| Tinta / redup | `--ink` / `--muted` / `--faint` (teks kecil AA ≥4,5:1 terang+gelap, v4.48) |
 | Latar / kartu / garis | `--canvas-soft` / `--card` / `--hairline` |
-| Status | `--emerald` beres, `--amber` perhatian, `--red` bahaya/lewat, `--sky` info, `--violet` khusus; latar `-soft` |
+| Status | `--emerald` beres, `--amber` perhatian, `--red` bahaya/lewat, `--sky` info, `--violet` khusus; latar `-soft`, teks kecil token `*-text` AA |
 | Font | Plus Jakarta Sans lokal (`--font`), tanpa CDN |
 | Spasi | kelipatan 4px: `--sp-1..6` = 8/12/16/20/24/32 |
 | Radius | kartu 12–14px, field 10px, tombol pill |
@@ -67,11 +67,21 @@ tidak disalin.
 - Selalu variabel CSS, tidak hardcode putih/hitam
   untuk permukaan netral, supaya tema terang/gelap
   per perangkat ikut (modal, kaki modal, kartu).
-- Hierarki tipe terbatas: judul halaman 26px,
-  judul bagian `.section-label` (kecil, kapital,
-  redup, berjarak), label field 14–15px semibold,
-  isi 15px, kecil/meta 13px redup. Bedakan dengan
-  bobot + warna sebelum menambah ukuran baru.
+- Hierarki tipe satu tangga (v4.48): permukaan kerja
+  hanya token `--fs-12/13/15/17/20/26/34`
+  (meta 12, kecil/label/tabel 13, isi 15, subjudul 17,
+  judul kartu/angka menengah 20, judul halaman 26,
+  angka statistik 34). Tanpa setengah piksel dan tanpa
+  ukuran sekali pakai; bedakan dengan bobot + warna
+  sebelum memakai tangga berikutnya. Pengecualian:
+  login, loading, dokumen/cetak A4, tooltip/pin peta,
+  inisial avatar, glif ikon.
+- Kontras teks kecil (v4.48): `--muted`, `--faint`,
+  `--gold-text`, dan status `*-text` wajib WCAG AA
+  ≥4,5:1 di permukaan terang dan gelap; emas identitas
+  `--gold` tidak dipakai sebagai teks kecil di latar
+  terang. Placeholder dan hitungan tab tidak
+  dilemahkan opacity.
 - Logo/aset asli hanya dianimasikan/diberi bingkai,
   tidak digambar ulang atau diganti warnanya.
 
