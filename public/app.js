@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.35';
+const APP_VERSION = 'v4.36';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -943,12 +943,13 @@ function tombolDokumenAsesmenManualV278(id) {
         { unduhUrl: url + '&format=pdf', cetak: true });
     }).join('');
 }
-// v4.35 — pratinjau DOCX rapi (kata Fayhsa 29 Des 2026
-// 13:24 WIB, tabel sempit teks pecah): urutan tampil
-// 1) PDF printout LibreOffice headless lokal server bila
-//    terpasang (paling setia), 2) docx-preview (docxjs,
-//    Apache-2.0) + JSZip vendor lokal di browser, 3) HTML
-//    konverter lama v4.34. Semua lokal, tanpa CDN/kirim keluar.
+// v4.36 — pratinjau DOCX rapi tanpa LibreOffice GUI
+// (kata Fayhsa 29 Des 2026 13:54 WIB, konversi Word
+// pakai tools GitHub saja): urutan tampil 1) PDF printout
+// Reamkit murni JavaScript lokal server + font lokal,
+// 2) docx-preview (docxjs, Apache-2.0) + JSZip vendor
+// lokal di browser, 3) HTML konverter lama v4.34.
+// Semua lokal, tanpa CDN/kirim keluar.
 let janjiDocxPreviewV435 = null;
 function muatDocxPreviewV435() {
   if (window.docx && window.docx.renderAsync && window.JSZip) {
@@ -1127,7 +1128,7 @@ async function bukaPreviewFile(url, judul, namaCadangan, opsi) {
         ? '<p class="muted small" style="margin:0 0 10px">Pratinjau dokumen A4 — isinya mengikuti data terakhir. PDF dibuat saat itu juga saat diunduh dan tidak disimpan di server.</p>' : '')
         + `<iframe class="preview-file-frame" id="previewFileFrame" sandbox="allow-scripts allow-modals" src="${sesi.blobUrl}" title="Pratinjau ${esc(judul || 'file')}"></iframe>`;
     } else if (jenis === 'docx') {
-      // v4.35 — urutan rapi: PDF LibreOffice lokal server,
+      // v4.36 — urutan rapi: PDF Reamkit lokal server,
       // lalu docx-preview vendor lokal di browser, terakhir
       // HTML konverter lama. Semua sesudah gerbang hak akses
       // unduh yang sama; dokumen tidak dikirim keluar.

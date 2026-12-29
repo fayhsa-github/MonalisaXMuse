@@ -3751,3 +3751,18 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
 - **Web HP sama desktop** (v4.33, Fayhsa 29 Des 2026 12:21 WIB): browser HP hanya responsif satu kolom/kartu baris/drawer/lembar aksi, bahasa visual persis desktop (token, warna teks, radius kartu/modal/tabel, tombol, chip, tab terang+gelap); mobile apps Expo memang beda tidak disamakan. Test tools/test-v433.mjs.
 - **Pratinjau DOCX printout A4** (v4.34, Fayhsa 29 Des 2026 13:18 WIB): view DOCX lembar putih A4 latar gelap seperti penampil PDF; konverter lokal membaca sectPr ukuran+margin, header/footer kop berulang, styles.xml font/judul, rata/spasi/indent, numbering, tabel grid/gabung sel/arsir, gambar extent; pisah halaman = lembar baru. Modal toolbar zoom pas lebar/100%, Cetak A4, Download asli; sandbox tanpa skrip, gerbang hak akses unduh sama. Test tools/test-v434.mjs.
 - **Pratinjau DOCX rapi gabungan** (v4.35, Fayhsa 29 Des 2026 13:24 WIB): tabel lebar v4.34 masih pecah, urutan tampil semua lokal tanpa kirim keluar — 1) LibreOffice headless PC DOCX→PDF printout bila terpasang (profil sekali pakai, temp dibersihkan, antre 1, batas waktu/ukuran, proksi buntu, cache memori kecil), 2) docx-preview (Apache-2.0) + JSZip (MIT) vendor lokal browser dimuat malas, altChunk/komentar mati, DOM dibersihkan unsur aktif/tautan/gambar/gaya eksternal, 3) HTML v4.34. mammoth ditolak (semantik, format tabel dibuang). Tanpa dependensi npm baru; LibreOffice tidak ikut repo, belum terpasang di PC = jalur docx-preview jalan. Test tools/test-v435.mjs.
+- **Konversi DOCX tools GitHub tanpa LibreOffice GUI**
+  (v4.36, Fayhsa 29 Des 2026 13:54 WIB): jalur
+  LibreOffice v4.35 dilepas; pratinjau DOCX urutan
+  1) PDF printout Reamkit (GitHub alex-krassavin/
+  reamkit, MIT) murni JavaScript lokal server vendor
+  satu berkas + font Tinos subset Latin lokal
+  (callerFontProvider, fetch jaringan tidak pernah
+  dipakai, dokumen tidak keluar/disimpan, batas
+  ukuran/ZIP/zip-bomb, antre 1, cache memori kecil),
+  2) docx-preview vendor lokal browser, 3) HTML
+  v4.34. officegen (membuat, bukan konversi),
+  docx2pdf (wajib Word GUI), Pandoc (struktur, gaya
+  dibuang), ONLYOFFICE (server Docker besar) ditolak.
+  Tanpa dependensi npm baru/aplikasi GUI di PC.
+  Test tools/test-v436.mjs.
