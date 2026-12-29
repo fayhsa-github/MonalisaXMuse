@@ -119,6 +119,8 @@ const sidangTppV438 = require('./lib/sidang-tpp-v438');
 const registrasiFilterV439 = require('./lib/registrasi-filter-v439');
 // v4.40 — fokus Data Anak Belum Lengkap registrasi 2027+.
 const dataAnakV440 = require('./lib/data-anak-fokus-2027-v440');
+// v4.51 — sinkron Alur Kasus satu sumber episode.
+const alurSinkronV451 = require('./lib/alur-kasus-sinkron-v451');
 // v4.45 — mandatori registrasi Dewasa (klien + penjamin).
 const mandatoriDewasaV445 = require('./lib/mandatori-dewasa-v445');
 // v3.10 — AI lokal "Sempurnakan dengan AI" khusus PK: model
@@ -5051,6 +5053,16 @@ function tahapAlurTurunan(a) {
     const sprintAda = a.litmas_id ? db.prepare('SELECT 1 AS ada FROM surat_perintah WHERE litmas_id IN (?, ?||\'.0\') LIMIT 1').get(sid(a.litmas_id), sid(a.litmas_id)) : null;
     if ((surat || sprintAda) && ALUR_TAHAP_AWAL.includes(a.tahap)) return 'SURAT_TUGAS';
     if (a.kedudukan_id) return 'LAYANAN';
+    // v4.51 — fakta episode menang dari tahap tersimpan:
+    // tugas tertaut registrasi/alur = PK sudah ditunjuk
+    // (Pelaksanaan), registrasi ada = bukan Usulan Masuk.
+    const tugasEp451 = db.prepare(`SELECT 1 AS ada FROM tugas_pk
+      WHERE (CAST(alur_id AS INTEGER)=? AND ? IS NOT NULL)
+        OR (? IS NOT NULL AND registrasi_id IN (?, ?||'.0'))
+      LIMIT 1`).get(a.id || null, a.id || null,
+        a.registrasi_id || null, sid(a.registrasi_id), sid(a.registrasi_id));
+    if (tugasEp451) return 'PELAKSANAAN';
+    if (a.registrasi_id && a.tahap === 'USULAN_MASUK') return 'REGISTRASI';
   } catch (e) { /* fakta belum lengkap: cadangan tersimpan */ }
   return a.tahap || 'USULAN_MASUK';
 }
@@ -5079,6 +5091,8 @@ function tahapAlurTurunanSQL(alias = 'a') {
     WHEN ${lit}='Diproses' OR EXISTS (SELECT 1 FROM tugas_pk t WHERE t.litmas_id IN (CAST(${alias}.litmas_id AS TEXT), CAST(${alias}.litmas_id AS TEXT)||'.0') AND t.status IN ('DIPROSES','SELESAI')) THEN 'PELAKSANAAN'
     WHEN ${alias}.tahap IN ('USULAN_MASUK','REGISTRASI','PENJAMIN','LAYANAN') AND (EXISTS (SELECT 1 FROM surat_tugas st WHERE st.alur_id=${alias}.id) OR EXISTS (SELECT 1 FROM surat_perintah sp WHERE sp.litmas_id IN (CAST(${alias}.litmas_id AS TEXT), CAST(${alias}.litmas_id AS TEXT)||'.0'))) THEN 'SURAT_TUGAS'
     WHEN ${alias}.kedudukan_id IS NOT NULL THEN 'LAYANAN'
+    WHEN EXISTS (SELECT 1 FROM tugas_pk t451 WHERE CAST(t451.alur_id AS INTEGER)=${alias}.id OR (${alias}.registrasi_id IS NOT NULL AND t451.registrasi_id IN (CAST(${alias}.registrasi_id AS TEXT), CAST(${alias}.registrasi_id AS TEXT)||'.0'))) THEN 'PELAKSANAAN'
+    WHEN ${alias}.registrasi_id IS NOT NULL AND ${alias}.tahap='USULAN_MASUK' THEN 'REGISTRASI'
     ELSE COALESCE(${alias}.tahap,'USULAN_MASUK') END)`;
 }
 function statusAlurTurunan(a, tahapTurunan) {
@@ -5332,9 +5346,30 @@ function episodeAlurV422(a) {
             WHERE t.litmas_id IN (CAST(l.id AS TEXT), CAST(l.id AS TEXT)||'.0'))
           AND (? IS NULL OR substr(l.created_at,1,10) >= date(?,'-1 day'))
         ORDER BY l.id DESC`).all(sid(klienId), sid(klienId), sejak, sejak);
-      if (kandidat.length === 1) {
-        litmasId = kandidat[0].id;
-        pkId = pkId || kandidat[0].pk_id || null;
+      // v4.51 — kandidat banyak (riwayat lama) dipersempit
+      // ke Litmas/tugas lahir di jendela registrasi ini;
+      // tunggal sesudah dipersempit = episode ini, tetap
+      // tidak menggabung multi-episode berbeda.
+      let terpilih451 = kandidat.length === 1 ? kandidat : [];
+      if (kandidat.length > 1 && sejak) {
+        terpilih451 = db.prepare(`SELECT l.id, l.pk_id FROM litmas l
+          WHERE l.id IN (${kandidat.map(() => '?').join(',')})
+            AND substr(l.created_at,1,10) BETWEEN date(?,'-1 day') AND date(?,'+7 day')
+          ORDER BY l.id DESC`).all(...kandidat.map(x => x.id), sejak, sejak);
+        if (terpilih451.length !== 1) {
+          terpilih451 = db.prepare(`SELECT DISTINCT l.id, l.pk_id
+            FROM litmas l JOIN tugas_pk t
+              ON t.litmas_id IN (CAST(l.id AS TEXT), CAST(l.id AS TEXT)||'.0')
+            WHERE l.id IN (${kandidat.map(() => '?').join(',')})
+              AND substr(COALESCE(t.tgl_dibuat,t.created_at),1,10)
+                BETWEEN date(?,'-1 day') AND date(?,'+7 day')`)
+            .all(...kandidat.map(x => x.id), sejak, sejak);
+        }
+      }
+      if (terpilih451.length === 1) {
+        const terpilihEp451 = terpilih451[0];
+        litmasId = terpilihEp451.id;
+        pkId = pkId || terpilihEp451.pk_id || null;
         const t3 = db.prepare(`SELECT * FROM tugas_pk
           WHERE litmas_id IN (?, ?||'.0') ORDER BY id DESC LIMIT 1`)
           .get(sid(litmasId), sid(litmasId));
@@ -5345,6 +5380,18 @@ function episodeAlurV422(a) {
     if (litmasId && !pkId) {
       const l = db.prepare('SELECT pk_id FROM litmas WHERE id=?').get(litmasId);
       if (l) pkId = l.pk_id || null;
+    }
+    if (!pkId && (registrasiId || kedudukanId || litmasId)) {
+      const t451 = db.prepare(`SELECT pk_id FROM tugas_pk WHERE
+        (? IS NOT NULL AND registrasi_id IN (?, ?||'.0'))
+        OR (? IS NOT NULL AND kedudukan_id IN (?, ?||'.0'))
+        OR (? IS NOT NULL AND litmas_id IN (?, ?||'.0'))
+        ORDER BY CASE status WHEN 'DIPROSES' THEN 0
+          WHEN 'BARU' THEN 1 ELSE 2 END, id DESC LIMIT 1`)
+        .get(registrasiId, sid(registrasiId), sid(registrasiId),
+          kedudukanId, sid(kedudukanId), sid(kedudukanId),
+          litmasId, sid(litmasId), sid(litmasId));
+      if (t451) pkId = t451.pk_id || null;
     }
     return { alur: { ...a, klien_id: klienId, registrasi_id: registrasiId,
         kedudukan_id: kedudukanId, litmas_id: litmasId, pk_id: pkId },
@@ -5365,20 +5412,36 @@ function alurView(a) {
   const st = a.id ? suratTugasEpisode(a) : null;
   const suratTugasTampil = st && !l
     ? { ...st, deadline: null } : st; // v3.97 batas hanya Litmas
-  return { ...a,
-    ...checkpointEpisodeV402(null,
-      { klien_id: a.klien_id, registrasi_id: a.registrasi_id,
-        kedudukan_id: a.kedudukan_id, litmas_id: litmasIdEpisode,
-        alur_id: a.id,
-        layanan: litmasIdEpisode ? 'LITMAS' : null }),
+  // v4.51 — satu sumber episode semua registrasi/layanan/
+  // kategori/tahun lama-baru: layanan dari jenis usulan
+  // bila tautan Litmas/kedudukan belum lengkap, checkpoint
+  // penuh layanannya, tahap tidak mundur dari checkpoint.
+  const reg451 = a.registrasi_id
+    ? db.prepare('SELECT jenis_masuk FROM registrasi WHERE id=?').get(a.registrasi_id) : null;
+  const layanan451 = litmasIdEpisode ? 'LITMAS'
+    : alurSinkronV451.layananDariJenisV451(a.jenis_usulan, reg451 && reg451.jenis_masuk);
+  const cp451 = checkpointEpisodeV402(null,
+    { klien_id: a.klien_id, registrasi_id: a.registrasi_id,
+      kedudukan_id: a.kedudukan_id, litmas_id: litmasIdEpisode,
+      alur_id: a.id, layanan: layanan451 });
+  const tahapMon451 = alurSinkronV451.tahapSinkronV451(
+    a.tahap_monitoring, cp451.checkpoint_tahap);
+  return { ...a, ...cp451,
+    layanan_episode: layanan451,
+    episode_litmas: layanan451 === 'LITMAS',
+    tahap_monitoring: tahapMon451,
+    tahap_monitoring_label: LABEL_TAHAP_MONITORING_V161[tahapMon451]
+      || a.tahap_monitoring_label,
     litmas_id: litmasIdEpisode, tahap_label: ALUR_TAHAP_LABEL[a.tahap] || a.tahap, klien_nama: k ? k.nama : null, no_registrasi: k ? k.no_registrasi : null, no_register_lama: k ? k.no_register_lama : null, kategori: k ? k.kategori : null, pk_nama: pk ? pk.nama : null, litmas_no: l ? nomorLitmasTampil(l) : null, litmas_no_permintaan: l ? l.no_permintaan : null, litmas_no_registrasi: l ? (l.no_registrasi_litmas || null) : null, litmas_jenis: l ? l.jenis_litmas : null, litmas_status: l ? statusLitmasTurunanV177(l) : null, litmas_deadline: l ? l.deadline : null, surat_tugas: suratTugasTampil || null, sprint: l ? sprintView(l) : null };
 }
 function alurEvents(alurId) {
   return db.prepare(`SELECT e.*, u.nama AS actor_nama FROM alur_event e LEFT JOIN users u ON u.id=e.actor_id WHERE e.alur_id=? ORDER BY e.created_at, e.id`).all(alurId)
     // v1.85 — judul event sprint lama ber-tahun tampil tanpa tahun
     // (data riwayat tidak diubah); event lain apa adanya.
-    .map(e => e.jenis === 'SURAT_PERINTAH'
-      ? { ...e, judul: configInstansi.teksNomorSprintTampil(e.judul) } : e);
+    .map(e => ({ ...e, judul: alurSinkronV451.judulTimelineV451(
+      e.jenis === 'SURAT_PERINTAH'
+        ? configInstansi.teksNomorSprintTampil(e.judul) : e.judul,
+      e.jenis) })); // v4.51 tanpa kode mentah
 }
 // v1.54 — cermin SQL statusAlurTurunan: pembaca massal (Monitoring/
 // dashboard/antrean) tidak lagi menyaring kolom status tersimpan.
@@ -34894,14 +34957,25 @@ app.get('/api/alur/:id', requireAuth, requireMatrix('alur', 'lihat', 'KEPALA', '
       judul: cp.label, catatan: null, actor_nama: null,
       created_at: cp.tanggal });
   }
-  events = events.sort((x, y) =>
+  // v4.51 — timeline bersih: tanpa dobel judul+tanggal sama.
+  const kunciEv451 = new Set();
+  events = events.filter(e => {
+    const k = String(e.created_at).slice(0, 10) + '|'
+      + String(e.judul || '').toLowerCase();
+    if (kunciEv451.has(k)) return false;
+    kunciEv451.add(k); return true;
+  }).sort((x, y) =>
     String(x.created_at).localeCompare(String(y.created_at)));
   res.json({ ...v, events, bukti, sidang: sidang || null, finalisasi,
     pelaksanaan: pelaksanaan422,
     surat_perintah_keperluan: pelaksanaan422
       ? (pelaksanaan422.keperluan_surat_tugas || []) : [],
     tahap_bukti: pelaksanaan422
-      ? (pelaksanaan422.tahap_bukti || []) : [] }); // v1.67 baca-saja + v4.22
+      ? (pelaksanaan422.tahap_bukti || [])
+      : (v.episode_litmas ? [{ label: 'Bukti Pelaksanaan',
+          selesai: !!(v.checkpoint_tahap || [])
+            .find(c => c.kode === 'bukti' && c.sudah),
+          kurang: [] }] : []) }); // v4.51 sinkron bukti
 });
 app.get('/api/alur/:id/surat-tugas', requireAuth, (req, res) => {
   const a = alurUntukUser(req.user, req.params.id);
