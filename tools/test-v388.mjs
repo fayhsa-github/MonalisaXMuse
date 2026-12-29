@@ -56,7 +56,7 @@ cek('status-kalender: program pasca+pembimbingan + label latihan',
     { jenis: 'Pembimbingan', program: 'LATIHAN_KERJA' }) === true);
 cek('UI wizard: pilihan layanan + field latihan + selesai turunan',
   app.includes("'Pembimbingan Latihan Kerja Anak': 'LATIHAN_KERJA'")
-  && app.includes('Tanggal registrasi / mulai latihan kerja')
+  && app.includes('Tanggal Registrasi <span class="req">')
   && app.includes('Lama latihan kerja (bulan, 3–12)')
   && app.includes('Tanggal selesai turunan')
   && app.includes('latihanKerjaSectionHTML')

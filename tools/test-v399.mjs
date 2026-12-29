@@ -1,6 +1,8 @@
 // Uji v3.99 — hapus teks "Tidak cap sidik jari
 // (sesuai standar)." (Fayhsa 29 Des 2026 07:49 WIB).
 // Info sidik jari/foto hanya tampil bila wajib.
+// v4.46 — tulisan info itu dihilangkan seluruhnya dari
+// form (Fayhsa 29 Des 2026); aturan turunan server tetap.
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 let lulus = 0, gagal = 0;
@@ -14,19 +16,17 @@ const server = readFileSync('server.js', 'utf8');
 console.log('== Versi + sintaks ==');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check app.js', true); } catch { cek('node --check app.js', false); }
-cek('APP_VERSION v3.99', app.includes("const APP_VERSION = 'v3.99';"));
+cek('APP_VERSION v4.46', app.includes("const APP_VERSION = 'v4.46';"));
 
-console.log('== Teks dihapus, info hanya bila wajib ==');
+console.log('== Teks dihapus seluruhnya (v4.46) ==');
 cek('teks "Tidak cap sidik jari" tidak ada di app.js',
   !app.includes('Tidak cap sidik jari'));
 cek('teks sejenis tidak ada di server.js',
   !server.includes('Tidak cap sidik jari') && !server.includes('sesuai standar'));
-cek('info wajib tetap tampil',
-  app.includes("info.textContent = wajib ? 'WAJIB sidik jari & foto.' : '';"));
-cek('elemen info disembunyikan bila tidak wajib',
-  app.includes("info.classList.toggle('hidden', !wajib)"));
-cek('penentu wajib tidak berubah (putusan/SK PB/pelimpahan)',
-  app.includes("const wajib = ['PUTUSAN_HAKIM', 'SK_PB', 'PELIMPAHAN'].includes(REGW.jenisPenyerahan);"));
+cek('tulisan WAJIB sidik jari tidak tampil lagi (v4.46)',
+  !app.includes('WAJIB sidik jari') && !app.includes('wPenyerahanInfo'));
+cek('aturan turunan wajib sidik jari server tetap (v4.46)',
+  server.includes('wajibSidikJariDariPenyerahan'));
 
 
 console.log('== Lampiran terunggah diakui validasi simpan ==');

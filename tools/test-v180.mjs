@@ -137,8 +137,8 @@ cek('Langkah Penerimaan SLA hilang dari UI',
 cek('Jenis penyerahan + Lokasi serah terima tidak ditampilkan di Profil/cetak',
   !app.includes('<dt>Jenis penyerahan</dt>') && !app.includes('<dt>Lokasi serah terima</dt>')
   && !app.includes("baris('Jenis Penyerahan'"));
-cek('isian wizard Jenis penyerahan/Lokasi tetap ada (data tetap dicatat)',
-  app.includes('id="wJenisPenyerahan"') && app.includes('id="wLokasiSerah"'));
+cek('isian wizard Lokasi serah terima dihilangkan v4.46 (data lama server utuh)',
+  !app.includes('id="wLokasiSerah"'));
 cek('Program & Pembimbingan Profil hanya klien aktif',
   app.includes("const program = k.keaktifan === 'aktif' ? [")); // v1.96 blok program clean satu gerbang aktif
 cek('Checklist Verifikasi Surat tidak tampil di mana pun',
