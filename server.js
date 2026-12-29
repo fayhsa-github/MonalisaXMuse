@@ -63,6 +63,7 @@ const pdfSuratPerintahV378 = require('./lib/pdf-surat-perintah-v378');
 // v4.00 — dua surat tugas Litmas bukan limpahan (kunjungan
 // klien + kunjungan penjamin), limpahan satu penjamin saja.
 const suratTugasLitmasV400 = require('./lib/surat-tugas-litmas-v400');
+const statusKeperluanSprintV419 = require('./lib/status-keperluan-sprint-v419');
 // v4.18 — bukti dua tahap klien/penjamin, limpahan satu tahap.
 const buktiDuaTahapV418 = require('./lib/bukti-dua-tahap-v418');
 // v2.79 — verifikasi 2 langkah (TOTP) lokal, pilihan di Profil
@@ -32492,39 +32493,50 @@ function tugasSprintPkV378(user) {
             .get(pid) || null;
         } catch (e) { return null; }
       })();
-      const keperluanSprint = adaLitmas
+      // v4.19 — status keperluan dari SEMUA baris Buku Surat
+      // Perintah tertaut tugas dan/atau Litmas (baris lama
+      // tanpa keperluan_sprint diklaim keperluan belum
+      // terisi), bukan hanya litmas_id + keperluan persis.
+      const barisSprintV419 = (() => {
+        try {
+          return db.prepare(`SELECT id, nomor, perihal,
+            jenis_sprint, menimbang, dasar, untuk, tempat,
+            tanggal_surat, tanggal_pelaksanaan, keperluan_sprint
+            FROM buku_surat_perintah
+            WHERE status='TERCATAT' AND (
+              tugas_id IN (?, ?||'.0')
+              OR (? IS NOT NULL AND litmas_id IN (?, ?||'.0')))
+            ORDER BY id ASC`)
+            .all(sid(t.id), sid(t.id),
+              lit ? sid(lit.id) : null,
+              lit ? sid(lit.id) : null, lit ? sid(lit.id) : null);
+        } catch (e) { return []; }
+      })();
+      const keperluanDasarV419 = adaLitmas
         ? suratTugasLitmasV400.keperluanSuratTugasLitmasV400({
           deteksi: deteksiLimpah,
           pemohon: lit && lit.pemohon,
           penjaminNama: penjaminSprint && penjaminSprint.nama,
           penjaminAlamat: penjaminSprint && penjaminSprint.alamat,
-        }).map(k => {
-          let nomorTerbit = null;
-          try {
-            const row = lit && db.prepare(`SELECT id, nomor, perihal,
-              jenis_sprint, menimbang, dasar, untuk, tempat,
-              tanggal_surat, tanggal_pelaksanaan
-              FROM buku_surat_perintah
-              WHERE litmas_id IN (?, ?||'.0') AND klasifikasi='PK.07.01'
-              AND keperluan_sprint=? AND status='TERCATAT'
-              ORDER BY id ASC LIMIT 1`).get(sid(lit.id), sid(lit.id), k.kode);
-            if (row) nomorTerbit = row;
-          } catch (e) { /* kolom belum ada di DB sangat lama */ }
-          return { ...k,
-            nomor: nomorTerbit ? nomorTerbit.nomor : null,
-            // v4.01 — perencanaan terbit tampil view saja.
-            terbit: nomorTerbit ? { id: nomorTerbit.id,
-              nomor: nomorTerbit.nomor, perihal: nomorTerbit.perihal,
-              jenis_sprint: nomorTerbit.jenis_sprint,
-              menimbang: nomorTerbit.menimbang,
-              dasar: nomorTerbit.dasar, untuk: nomorTerbit.untuk,
-              tempat: nomorTerbit.tempat,
-              tanggal_surat: nomorTerbit.tanggal_surat,
-              tanggal_pelaksanaan: nomorTerbit.tanggal_pelaksanaan }
-              : null,
-            tanggal_pelaksanaan: nomorTerbit
-              ? nomorTerbit.tanggal_pelaksanaan : null };
         }) : [];
+      const petaSprintV419 = statusKeperluanSprintV419
+        .petakanStatusKeperluanV419(keperluanDasarV419, barisSprintV419);
+      const keperluanSprint = keperluanDasarV419.map(k => {
+        const nomorTerbit = petaSprintV419.perKode[k.kode] || null;
+        return { ...k,
+          nomor: nomorTerbit ? nomorTerbit.nomor : null,
+          terbit: nomorTerbit ? { id: nomorTerbit.id,
+            nomor: nomorTerbit.nomor, perihal: nomorTerbit.perihal,
+            jenis_sprint: nomorTerbit.jenis_sprint,
+            menimbang: nomorTerbit.menimbang,
+            dasar: nomorTerbit.dasar, untuk: nomorTerbit.untuk,
+            tempat: nomorTerbit.tempat,
+            tanggal_surat: nomorTerbit.tanggal_surat,
+            tanggal_pelaksanaan: nomorTerbit.tanggal_pelaksanaan }
+            : null,
+          tanggal_pelaksanaan: nomorTerbit
+            ? nomorTerbit.tanggal_pelaksanaan : null };
+      });
       const noreg = noRegTampilServer(klien);
       const dasar = [...definisi.dasar];
       if (lit && (lit.pemohon || lit.no_permintaan)) {
@@ -32568,16 +32580,7 @@ function tugasSprintPkV378(user) {
         limpah_penanda: deteksiLimpah ? deteksiLimpah.penanda : [],
         keperluan_sprint: keperluanSprint,
         // v4.01 — baris terbit tertaut tugas ini (view saja).
-        sprint_terbit: (() => {
-          try {
-            return db.prepare(`SELECT id, nomor, perihal,
-              jenis_sprint, menimbang, dasar, untuk, tempat,
-              tanggal_surat, tanggal_pelaksanaan, keperluan_sprint
-              FROM buku_surat_perintah
-              WHERE tugas_id IN (?, ?||'.0') AND status='TERCATAT'
-              ORDER BY id ASC`).all(sid(t.id), sid(t.id));
-          } catch (e) { return []; }
-        })(),
+        sprint_terbit: petaSprintV419.rows,
         deadline: deadlineTugasResmiV397(t),
       });
     }

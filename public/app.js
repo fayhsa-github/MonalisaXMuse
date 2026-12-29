@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.18';
+const APP_VERSION = 'v4.19';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -8235,9 +8235,12 @@ function terbitPilihanBukuV406(t, kode) {
   if (!t) return null;
   const kep = (t.keperluan_sprint || []).find(k => k.kode === kode);
   if (kep && kep.terbit && kep.terbit.nomor) return kep.terbit;
+  const daftar = t.keperluan_sprint || [];
   return (t.sprint_terbit || []).find(x =>
     (x.keperluan_sprint || null) === (kode || null)
-    || (!kode && !(t.keperluan_sprint || []).length)) || null;
+    || (!x.keperluan_sprint && kode
+      && daftar[0] && daftar[0].kode === kode)
+    || (!kode && !daftar.length)) || null;
 }
 function persuratanPerbaruiTombolV406() {
   const tombol = document.getElementById('spTombolAmbil');
@@ -8510,27 +8513,21 @@ function tombolRencanaSprintHTML(t) {
   return `<button class="gold sm" onclick="openRencanaSprintModal(${t.id})">🗓 Perencanaan &amp; Surat Perintah</button>`;
 }
 let RENCANA_SPRINT_TUGAS = null;
+let RENCANA_KEPERLUAN_KODE_V419 = null;
 // v4.03 — Perencanaan Litmas/non-Litmas: PK hanya memilih
 // Keperluan Surat Perintah + Tanggal Pelaksanaan; jenis,
 // perihal, tempat, menimbang, dasar, untuk otomatis dari
 // registrasi, tampil ringkas baca-saja.
 function ringkasanOtomatisRencanaHTML(t, r, kepPilih, terbit) {
-  const perihal = terbit ? terbit.perihal
-    : (r.perihal || '') + (kepPilih ? ' — ' + kepPilih.label : '');
+  // v4.19 — ringkas: nama klien sudah di judul modal, cukup
+  // jenis/pemohon satu baris + tempat kunjungan.
   const tempat = terbit ? terbit.tempat
     : (kepPilih && kepPilih.tempat) || r.tempat || '—';
-  const baris = [
-    ['Layanan', r.layanan_label || t.jenis_tugas || 'Tugas'],
-    ['Klien', t.klien_nama || r.klien_nama || '—'],
-    ...(r.jenis_litmas ? [['Jenis Litmas', r.jenis_litmas]] : []),
-    ...(r.pemohon ? [['Pemohon', r.pemohon]] : []),
-    ['Perihal', perihal || '—'],
-    ['Tempat', tempat],
-  ];
-  return `<div class="muted small" style="margin-top:10px">`
-    + baris.map(([k, v]) =>
-      `<div><b>${esc(k)}:</b> ${esc(v)}</div>`).join('')
-    + `<div style="margin-top:4px">Isi Surat Perintah otomatis mengikuti registrasi.</div></div>`;
+  const meta = [r.jenis_litmas ? 'Litmas ' + r.jenis_litmas : null,
+    r.pemohon].filter(Boolean).join(' • ');
+  return `<div class="rencana-ringkasan-v419">`
+    + (meta ? `<div>${esc(meta)}</div>` : '')
+    + `<div><b>Tempat:</b> ${esc(tempat)}</div></div>`;
 }
 async function openRencanaSprintModal(tugasId, kodePilihan) {
   const t = TGS_ROWS.find(x => x.id === tugasId);
@@ -8553,24 +8550,21 @@ async function openRencanaSprintModal(tugasId, kodePilihan) {
     || null;
   // v4.06 — sudah bernomor = view saja, isi kosong pun tidak
   // dibuat lagi (nomor jangan dobel).
+  RENCANA_KEPERLUAN_KODE_V419 = kepPilih ? kepPilih.kode : null;
   const terkunci = !!(terbit && terbit.nomor);
   openModal('Perencanaan & Surat Perintah — ' + (t.klien_nama || 'Tugas'),
     `<div class="form">
       ${terkunci
         ? `<p class="muted small">Nomor <b>${esc(terbit.nomor)}</b> sudah terbit — tidak dibuat lagi, hanya bisa dilihat.</p>`
-        : `<p class="muted small">Pilih keperluan dan tanggal pelaksanaan saja; isi Surat Perintah otomatis mengikuti registrasi.</p>`}
+        : `<p class="muted small">Pilih keperluan, lalu tanggal pelaksanaan. Isi surat otomatis dari registrasi.</p>`}
       ${(r.keperluan_sprint || []).length ? `<div class="keperluan-grid-v417">${(r.keperluan_sprint || []).map(k =>
-        `<div class="keperluan-kartu-v417${kepPilih && k.kode === kepPilih.kode ? ' aktif' : ''}">
+        `<div class="keperluan-kartu-v417${kepPilih && k.kode === kepPilih.kode ? ' aktif' : ''}" role="button" tabindex="0" aria-pressed="${kepPilih && k.kode === kepPilih.kode ? 'true' : 'false'}" onclick="openRencanaSprintModal(${t.id}, '${esc(k.kode)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openRencanaSprintModal(${t.id}, '${esc(k.kode)}')}">
           <b>${esc(k.label)}</b>
           <span>${k.terbit && k.terbit.nomor ? '✓ ' + esc(k.terbit.nomor) : 'Belum dibuat'}</span>
           ${k.terbit && k.terbit.nomor
-            ? `<span class="btn-row"><button type="button" class="ghost sm" onclick="cetakSuratPerintah(${k.terbit.id}, '${esc(k.terbit.nomor)}')">Lihat</button><button type="button" class="ghost sm" onclick="unduhPdfPreviewFileV272('/api/surat-perintah/${k.terbit.id}/cetak?format=pdf', 'surat-perintah-${esc(String(k.terbit.nomor).replace(/[^A-Za-z0-9._-]+/g, '-'))}.pdf')">⬇ Unduh</button></span>`
-            : `<button type="button" class="ghost sm" onclick="openRencanaSprintModal(${t.id}, '${esc(k.kode)}')">Pilih keperluan ini</button>`}
-        </div>`).join('')}</div>
-      <label>Keperluan Surat Perintah</label>
-      <select id="rsKeperluan" onchange="openRencanaSprintModal(${t.id}, this.value)">${(r.keperluan_sprint || []).map(k =>
-        `<option value="${esc(k.kode)}" ${kepPilih && k.kode === kepPilih.kode ? 'selected' : ''}>${esc(k.label)}${k.terbit && k.terbit.nomor ? ' • sudah terbit ' + esc(k.terbit.nomor) : ' • belum dibuat'}</option>`).join('')}</select>
-      <p class="muted small" style="margin:4px 0 0">${esc(keperluanSprintHint(r))}</p>` : ''}
+            ? `<span class="btn-row"><button type="button" class="ghost sm" onclick="event.stopPropagation();cetakSuratPerintah(${k.terbit.id}, '${esc(k.terbit.nomor)}')">Lihat</button><button type="button" class="ghost sm" onclick="event.stopPropagation();unduhPdfPreviewFileV272('/api/surat-perintah/${k.terbit.id}/cetak?format=pdf', 'surat-perintah-${esc(String(k.terbit.nomor).replace(/[^A-Za-z0-9._-]+/g, '-'))}.pdf')">⬇ Unduh</button></span>`
+            : ''}
+        </div>`).join('')}</div>` : ''}
       ${ringkasanOtomatisRencanaHTML(t, r, kepPilih, terkunci ? terbit : null)}
       <div style="margin-top:10px"><label>Tanggal Pelaksanaan</label>
         <input id="rsTglPelaksanaan" type="date"${terkunci ? ' readonly' : ''} value="${esc(terkunci ? (terbit.tanggal_pelaksanaan || '') : hariIniLokalISO())}"></div>
@@ -8588,7 +8582,7 @@ async function simpanRencanaSprint() {
   if (!t || SIMPAN_RENCANA_JALAN_V406) return;
   SIMPAN_RENCANA_JALAN_V406 = true;
   const r0 = t.sprint_rencana || {};
-  const kode = document.getElementById('rsKeperluan')?.value || null;
+  const kode = RENCANA_KEPERLUAN_KODE_V419 || null;
   const kep = (r0.keperluan_sprint || []).find(k => k.kode === kode);
   const perihal = (r0.perihal || '') + (kep ? ' — ' + kep.label : '');
   try {

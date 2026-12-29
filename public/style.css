@@ -5155,3 +5155,8 @@ html[data-tema="gelap"] .bukti-chip-v409.terbit{color:var(--gold-2)}
 .bukti-tahap-v418{border:1px solid var(--border,#d8dee9);border-radius:14px;padding:12px;margin:0 0 12px}
 .bukti-tahap-kepala-v418{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}
 .bukti-tahap-v418 .modal-actions{margin-top:10px}
+
+/* v4.19 modal Perencanaan ringkas */
+.keperluan-kartu-v417{cursor:pointer}
+.keperluan-kartu-v417:focus-visible{outline:2px solid var(--gold,#c9a227);outline-offset:2px}
+.rencana-ringkasan-v419{margin-top:2px;font-size:.92em;color:var(--muted,#5b6b82);display:flex;flex-direction:column;gap:2px}

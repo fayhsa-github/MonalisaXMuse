@@ -352,3 +352,5 @@ beda-beda oleh orang atau agen berikutnya.
 
 - **Bukti tersimpan** (v4.17): foto/surat bukti pelaksanaan yang sudah ada di server diakui validasi modal Unggah Bukti (penanda data-tersimpan), tidak dituntut unggah ulang; label pendek, status tersimpan baris sendiri.
 - **Tahap bukti** (v4.18): bukti pelaksanaan Litmas bukan limpahan dua tahap Kunjungan Klien + Kunjungan Penjamin, limpahan satu tahap Penjamin; status Selesai/Belum per tahap, gerbang draft sesudah semua tahap selesai.
+
+- **Status keperluan Surat Perintah** (v4.19): keadaan bernomor/belum tiap keperluan Kunjungan Klien/Penjamin dibaca dari semua baris Buku Surat Perintah tertaut tugas/Litmas; baris lama tanpa keperluan diklaim keperluan pertama yang belum terisi.
