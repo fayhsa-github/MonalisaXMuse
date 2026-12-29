@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.37';
+const APP_VERSION = 'v4.38';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -11531,6 +11531,12 @@ async function muatIsiTabSidang(tab, isi, bolehAntrean, bolehJadwal) {
       <div class="search"><input id="sdQ" placeholder="Cari no sidang / ketua / tempat…" value="${esc(SIDANG.q)}" oninput="SIDANG.q=this.value; debounced('sidang', ()=>{SIDANG.page=1; loadSidangList();})"></div>
       <select onchange="SIDANG.status=this.value; SIDANG.page=1; loadSidangList()"><option value="">Semua status</option>${SIDANG_STATUSES.map(s => `<option value="${s}" ${SIDANG.status === s ? 'selected' : ''}>${sidangStatusLabel(s)}</option>`).join('')}</select>
     </div>
+    <div class="toolbar" style="margin-top:8px">
+      <label style="margin:0">Laporan bulanan Operator TPP
+        <input id="sdBulanLaporan" type="month" value="${hariIniLokalISO().slice(0, 7)}" onchange="segarkanTautanLaporanBulananTpp()"></label>
+      <button type="button" class="ghost sm" onclick="bukaLaporanBulananTpp()">🖨 Laporan Bulanan</button>
+      <a id="sdCsvLaporan" class="btn ghost sm" href="/api/sidang/laporan-bulanan?format=csv&bulan=${hariIniLokalISO().slice(0, 7)}" download>⬇ Ekspor CSV</a>
+    </div>
     <div id="sidangList">${skeletonSection('tabel')}</div>`;
   loadSidangAntreanCard();
   loadSidangList();
@@ -11635,13 +11641,14 @@ async function renderSidangDetail(v, id) {
       ${s.pendaftaran_terbuka ? `<button class="primary sm" onclick="openAjukanKlienModal(${s.id})">+ Daftarkan dari Antrean</button>` : ''}
     </div></div>
     <p class="muted small">Hasil sidang tiap peserta tampil di kolom <b>Hasil Sidang</b>. Keputusan dicatat <b>Operator Sidang TPP/Admin TU</b> per peserta sesuai hasil sidang manusia (tombol Submit Keputusan) — penulis tidak mencatat keputusan kliennya sendiri.</p>
-    ${(s.items || []).length ? `<div class="table-wrap"><table><thead><tr><th>Klien</th><th>Nomor Register Litmas</th><th>Hasil Sidang</th><th>Catatan Keputusan</th><th></th></tr></thead><tbody>
+    ${(s.items || []).length ? `<div class="table-wrap"><table><thead><tr><th>Klien</th><th>Nomor Register Litmas</th><th>Rekomendasi</th><th>Hasil Sidang</th><th>Catatan Keputusan</th><th></th></tr></thead><tbody>
     ${s.items.map(it => { const diputuskan = ['Disetujui', 'Ditolak', 'Perlu Perbaikan'].includes(it.keputusan); return `<tr>
       <td><button class="linklike" onclick="show('profil',${it.klien_id})">${esc(it.klien_nama)}</button>${it.jenis_usulan ? '<br><span class="muted small">Usulan ' + esc(it.jenis_usulan) + (it.asal_permohonan ? ' • asal ' + esc(it.asal_permohonan) : '') + '</span>' : ''}${it.tingkat_risiko ? '<br>' + risikoBadge(it.tingkat_risiko) : ''}${it.pasal_gabungan ? '<br><span class="muted small">Pasal: ' + esc(it.pasal_gabungan) + ((it.kategori_daftar_pasal || []).length ? ' • ' + esc(it.kategori_daftar_pasal.join(' + ')) : '') + '</span>' : ''}</td>
       <td>${esc(it.litmas_no || it.no_permintaan || '-')}</td>
+      <td class="small">${it.rekomendasi ? esc(it.rekomendasi) : '<span class="muted">Belum ada rekomendasi</span>'}${(it.isian_kurang || []).length ? '<br><span class="badge warn">Isian kurang ' + it.isian_kurang.length + '</span>' : ''}</td>
       <td>${diputuskan ? keputusanBadge(it.keputusan) : '<span class="badge warn">Belum diputus</span>'}${it.tanggal_keputusan ? '<br><span class="muted small">' + fmtTgl(it.tanggal_keputusan) + '</span>' : ''}${it.tindak_lanjut ? '<br><span class="muted small">Tindak lanjut: ' + esc(it.tindak_lanjut) + '</span>' : ''}</td>
       <td class="small">${it.catatan_keputusan ? esc(it.catatan_keputusan) : '<span class="muted">' + (diputuskan ? 'Tanpa catatan keputusan' : 'Belum ada catatan keputusan') + '</span>'}</td>
-      <td>${keteranganKeputusanPesertaHTML(it, s)}<div class="btn-row">${bisaPutuskanSidangUI(it, s) ? `<button class="primary sm" onclick="openKeputusanModal(${s.id}, ${it.id})">${diputuskan ? 'Ubah Keputusan' : 'Submit Keputusan'}</button>` : ''}${tombolPreviewHTML('/api/sidang/' + s.id + '/laporan?sidang_klien_id=' + it.id, 'Laporan Peserta', 'Laporan Peserta Sidang TPP — ' + (it.klien_nama || ''), 'ghost sm', 'laporan-sidang-tpp-' + s.id + '-peserta-' + it.id + '.html')}</div></td></tr>`; }).join('')}
+      <td>${keteranganKeputusanPesertaHTML(it, s)}<div class="btn-row"><button class="ghost sm" onclick="openIsianTppModal(${s.id}, ${it.id})">Isian TPP</button>${bisaPutuskanSidangUI(it, s) ? `<button class="primary sm" onclick="openKeputusanModal(${s.id}, ${it.id})">${diputuskan ? 'Ubah Keputusan' : 'Submit Keputusan'}</button>` : ''}${tombolPreviewHTML('/api/sidang/' + s.id + '/laporan?sidang_klien_id=' + it.id, 'Laporan Peserta', 'Laporan Peserta Sidang TPP — ' + (it.klien_nama || ''), 'ghost sm', 'laporan-sidang-tpp-' + s.id + '-peserta-' + it.id + '.html')}</div></td></tr>`; }).join('')}
     </tbody></table></div>` : (s.jumlah_peserta
       ? emptyState('👥', 'Peserta caseload Anda belum terdaftar', 'Jadwal ini sudah berpeserta, tetapi belum ada peserta caseload Anda. Daftarkan Litmas lulus anev Anda dari Antrean Sidang TPP.')
       : emptyState('👥', 'Belum ada klien diajukan', 'Peserta Litmas hanya dari Antrean Sidang TPP (sudah Layak Sidang).'))}
@@ -11754,14 +11761,137 @@ async function saveTanggapanPk(id) {
     if (CUR_VIEW === 'sidang' && SIDANG_DETAIL_ID) await renderSidangDetail($('#appView'), id);
   } catch (e) { toast(e.message, 'err'); }
 }
+
+// ---------- v4.38 — Isian Sidang TPP (Fayhsa 29 Des 2026) ----------
+// Yang otomatis dari registrasi/Litmas/asesmen tampil sebagai
+// deskripsi; yang kosong diisi PK. Satu definisi field di UI,
+// server tetap penentu snapshot + laporan bulanan.
+const FIELD_ISIAN_TPP_V438 = [
+  ['no_register_litmas', 'No Register Litmas'],
+  ['nama_klien', 'Nama Klien'],
+  ['lama_pidana_denda_subsider', 'Lama Pidana, Denda, & Subsider'],
+  ['perkara', 'Perkara'],
+  ['asal_permohonan', 'Asal Permohonan'],
+  ['nama_pk', 'Nama PK'],
+  ['tanggal_sidang', 'Tanggal Sidang TPP'],
+  ['tanggal_lahir_klien', 'Tanggal Lahir Klien'],
+  ['jenis_kelamin_klien', 'Jenis Kelamin Klien'],
+  ['pekerjaan_klien', 'Pekerjaan Klien'],
+  ['jenis_usulan', 'Jenis Usulan'],
+  ['nama_penjamin', 'Nama Penjamin/ Orangtua'],
+  ['hubungan_penjamin', 'Hubungan Penjamin/ Wali Dengan Klien'],
+  ['pekerjaan_penjamin', 'Pekerjaan Penjamin/ Orangtua'],
+  ['alamat_penjamin', 'Alamat Penjamin/ Orangtua'],
+  ['tanggal_ditahan', 'Tanggal Ditahan'],
+  ['tanggal_setengah', 'Tanggal 1/2 Masa Pidana'],
+  ['tanggal_duapertiga', 'Tanggal 2/3 Masa Pidana'],
+  ['tanggal_ekspirasi', 'Tanggal Ekspirasi'],
+  ['rekomendasi', 'Rekomendasi'],
+  ['nilai_rri', 'Nilai RRI'],
+  ['deskripsi_usulan', 'Deskripsi Usulan'],
+  ['residivisme', 'Residivisme'],
+  ['skor_ispn', 'Skor ISPN'],
+  ['kategori', 'Kategori'],
+  ['kriminogenik', 'Kriminogenik'],
+];
+const FIELD_TANGGAL_TPP_V438 = ['tanggal_sidang', 'tanggal_lahir_klien',
+  'tanggal_ditahan', 'tanggal_setengah', 'tanggal_duapertiga',
+  'tanggal_ekspirasi'];
+function isianTppFormHTML(prefix, otomatis, nilai) {
+  const o = otomatis || {}, n = nilai || {};
+  const deskripsi = FIELD_ISIAN_TPP_V438
+    .filter(([k]) => o[k] && !['rekomendasi', 'deskripsi_usulan'].includes(k))
+    .map(([k, label]) => `<dt>${esc(label)}</dt><dd>${esc(FIELD_TANGGAL_TPP_V438.includes(k) ? fmtTgl(o[k]) : o[k])}</dd>`)
+    .join('');
+  const kosong = FIELD_ISIAN_TPP_V438
+    .filter(([k]) => !o[k] && !['rekomendasi', 'deskripsi_usulan'].includes(k))
+    .map(([k, label]) => {
+      const tipe = FIELD_TANGGAL_TPP_V438.includes(k) ? 'date' : 'text';
+      return `<label>${esc(label)} <span class="muted small">(belum otomatis — isi PK)</span></label>`
+        + `<input id="${prefix}Isian-${k}" type="${tipe}" value="${esc(n[k] || '')}">`;
+    }).join('');
+  return `<div class="section-label">Isian Sidang TPP — otomatis dari registrasi, Litmas &amp; asesmen</div>
+    ${deskripsi ? `<dl class="kv">${deskripsi}</dl>` : '<p class="muted small">Belum ada isian otomatis.</p>'}
+    ${kosong}`;
+}
+function bacaIsianTppForm(prefix) {
+  const isian = {};
+  for (const [k] of FIELD_ISIAN_TPP_V438) {
+    const el = document.getElementById(prefix + 'Isian-' + k);
+    if (el && el.value.trim()) isian[k] = el.value.trim();
+  }
+  return isian;
+}
+function konfirmasiKasiTppHTML(prefix, kategori) {
+  const seksi = kategori === 'Anak'
+    ? 'Kasi Bimbingan Klien Anak (BKA)' : 'Kasi Bimbingan Klien Dewasa (BKD)';
+  return `<div class="notice" style="margin-top:12px">Usulan ini <b>sudah diputuskan</b> — perubahan per usulan wajib <b>konfirmasi ${esc(seksi)}</b> sesuai kategori klien.</div>
+    <label><input type="checkbox" id="${prefix}KonfirmasiKasi" style="width:auto"> Sudah dikonfirmasi ${esc(seksi)}</label>
+    <label>Nama Kasi yang mengonfirmasi <span class="req">*</span></label>
+    <input id="${prefix}KonfirmasiKasiNama" placeholder="Nama Kasi">
+    <label>Catatan konfirmasi</label>
+    <input id="${prefix}KonfirmasiKasiCatatan" placeholder="cth: dikonfirmasi saat sidang / arahan Kasi">`;
+}
+function bacaKonfirmasiKasiTpp(prefix) {
+  const centang = document.getElementById(prefix + 'KonfirmasiKasi');
+  if (!centang) return {};
+  return {
+    konfirmasi_kasi: centang.checked,
+    konfirmasi_kasi_nama: (document.getElementById(prefix + 'KonfirmasiKasiNama') || {}).value || '',
+    konfirmasi_kasi_catatan: (document.getElementById(prefix + 'KonfirmasiKasiCatatan') || {}).value || '',
+  };
+}
+function segarkanTautanLaporanBulananTpp() {
+  const bulan = (document.getElementById('sdBulanLaporan') || {}).value
+    || hariIniLokalISO().slice(0, 7);
+  const a = document.getElementById('sdCsvLaporan');
+  if (a) a.href = '/api/sidang/laporan-bulanan?format=csv&bulan=' + bulan;
+}
+function bukaLaporanBulananTpp() {
+  const bulan = (document.getElementById('sdBulanLaporan') || {}).value
+    || hariIniLokalISO().slice(0, 7);
+  bukaPreviewFile('/api/sidang/laporan-bulanan?bulan=' + bulan,
+    'Laporan Bulanan Sidang TPP ' + bulan,
+    'laporan-bulanan-sidang-tpp-' + bulan + '.html',
+    { unduhUrl: '/api/sidang/laporan-bulanan?format=csv&bulan=' + bulan,
+      cetak: true });
+}
+function openIsianTppModal(sidangId, skId) {
+  const it = (SIDANG_CUR && SIDANG_CUR.items || []).find(x => x.id === skId);
+  if (!it) { toast('Peserta sidang tidak ditemukan.', 'err'); return; }
+  const diputuskan = ['Disetujui', 'Ditolak', 'Perlu Perbaikan']
+    .includes(it.keputusan);
+  openModal('Isian Sidang TPP — ' + (it.klien_nama || ''),
+    `<form id="isianTppForm" onsubmit="event.preventDefault(); submitIsianTpp(${sidangId}, ${skId})">
+      <p class="muted small">Isian ini dipakai <b>laporan bulanan Operator Sidang TPP</b>. Yang otomatis tampil sebagai deskripsi; yang kosong dilengkapi PK.</p>
+      ${isianTppFormHTML('it', it.isian_otomatis || {}, it.isian || {})}
+      <label>Rekomendasi PK</label><textarea id="itRekomendasi" rows="2">${esc(it.rekomendasi || '')}</textarea>
+      <label>Deskripsi usulan</label><textarea id="itDeskripsi" rows="2">${esc(it.deskripsi_usulan || '')}</textarea>
+      <label>Kelengkapan berkas</label><select id="itKelengkapan"><option value="">— Pilih —</option><option ${it.kelengkapan === 'Lengkap' ? 'selected' : ''}>Lengkap</option><option ${it.kelengkapan === 'Belum Lengkap' ? 'selected' : ''}>Belum Lengkap</option></select>
+      ${diputuskan ? konfirmasiKasiTppHTML('it', it.kategori_klien || (it.isian || {}).kategori) : ''}
+    </form>`,
+    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('isianTppForm').requestSubmit()">Simpan Isian TPP</button>`);
+}
+async function submitIsianTpp(sidangId, skId) {
+  const body = { isian: bacaIsianTppForm('it'),
+    rekomendasi: $('#itRekomendasi').value.trim(),
+    deskripsi_usulan: $('#itDeskripsi').value.trim(),
+    kelengkapan: $('#itKelengkapan').value,
+    ...bacaKonfirmasiKasiTpp('it') };
+  try {
+    await api('/api/sidang-klien/' + skId + '/isian',
+      { method: 'PUT', body: JSON.stringify(body) });
+    closeModal(); toastTersimpan('Isian Sidang TPP tersimpan.');
+    if (CUR_VIEW === 'sidang') await renderSidangDetail($('#appView'), sidangId);
+  } catch (e) { toast(e.message, 'err'); }
+}
 async function openAjukanKlienModal(sidangId) {
   openModal('Daftarkan Peserta Sidang TPP',
     `<form id="ajukanForm" onsubmit="event.preventDefault(); submitAjukanKlien(${sidangId})">
       <p class="muted small">Peserta hanya Litmas <b>lulus anev</b> dari Antrean Sidang TPP${modeSimulasi() ? ' (Mode Simulasi: semua tahun wajib lulus anev nyata)' : ' (historis pasif dianggap lulus; episode aktif wajib Layak nyata)'}. PK hanya mendaftarkan Litmas caseload sendiri; satu Litmas satu pendaftaran.</p>
       <label>Kasus dalam antrean <span class="req">*</span></label>
       <select id="ajkSel" onchange="isiFormDaftarSidang()" style="margin-top:8px"><option value="">— Memuat antrean… —</option></select>
-      <label>Jenis usulan <span class="muted small">(otomatis dari registrasi)</span></label><input id="ajkJenisUsulan" readonly>
-      <label>Asal permohonan <span class="muted small">(otomatis dari registrasi)</span></label><input id="ajkAsal" readonly>
+      <div id="ajkIsianTpp"></div>
       <label>Rekomendasi PK</label><textarea id="ajkRekomendasi" rows="2"></textarea>
       <label>Deskripsi usulan</label><textarea id="ajkDeskripsi" rows="2" placeholder="Ringkasan usulan untuk sidang…"></textarea>${aiTombolHTML('ajkDeskripsi', 'Deskripsi usulan Sidang TPP')}
       <label>Kelengkapan berkas</label><select id="ajkKelengkapan"><option value="">— Pilih —</option><option>Lengkap</option><option>Belum Lengkap</option></select>
@@ -11785,8 +11915,13 @@ function isiFormDaftarSidang() {
   const r = AJK_ROWS.find(x => String(x.litmas_id) === String(sel && sel.value));
   if (!r) return;
   const isi = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
-  isi('ajkJenisUsulan', r.litmas_jenis);
-  isi('ajkAsal', r.litmas_pemohon);
+  const wadah = document.getElementById('ajkIsianTpp');
+  if (wadah) {
+    wadah.innerHTML = isianTppFormHTML('ajk', {
+      ...(r.isian_otomatis || {}),
+      tanggal_sidang: (SIDANG_CUR && SIDANG_CUR.tanggal) || null,
+    }, {});
+  }
   isi('ajkRekomendasi', r.litmas_rekomendasi);
   isi('ajkKelengkapan', r.litmas_kelengkapan);
   isi('ajkRisiko', r.tingkat_risiko || r.klien_asesmen_risiko);
@@ -11800,7 +11935,8 @@ async function submitAjukanKlien(sidangId) {
     rekomendasi: $('#ajkRekomendasi').value.trim(),
     deskripsi_usulan: $('#ajkDeskripsi').value.trim(),
     kelengkapan: $('#ajkKelengkapan').value,
-    tingkat_risiko: $('#ajkRisiko').value || null };
+    tingkat_risiko: $('#ajkRisiko').value || null,
+    isian: bacaIsianTppForm('ajk') };
   try {
     await api('/api/sidang/' + sidangId + '/klien', { method: 'POST', body: JSON.stringify(body) });
     closeModal(); toastTersimpan('Peserta terdaftar pada jadwal Sidang TPP ini.');
@@ -11818,12 +11954,14 @@ function openKeputusanModal(sidangId, skId) {
       <label>Tanggal keputusan <span class="req">*</span></label><input id="mKepTanggal" type="date" value="${esc(it.tanggal_keputusan || (SIDANG_CUR && SIDANG_CUR.tanggal) || hariIniLokalISO())}" required>
       <label>Tindak lanjut</label><select id="mKepTindak"><option value="">— Pilih —</option>${['Program Aktif', 'Kembali ke PK'].map(t => `<option ${it.tindak_lanjut === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
       <label>Catatan / alasan keputusan</label><textarea id="mKepCatatan" rows="3" placeholder="Alasan / pertimbangan sidang (wajib bila Ditolak / Perlu Perbaikan)…">${esc(it.catatan_keputusan || '')}</textarea>
+      ${['Disetujui', 'Ditolak', 'Perlu Perbaikan'].includes(it.keputusan) ? konfirmasiKasiTppHTML('mKep', it.kategori_klien || (it.isian || {}).kategori) : ''}
     </form>`,
     `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('kepForm').requestSubmit()">Simpan Keputusan</button>`);
 }
 async function submitKeputusan(sidangId, skId) {
   const body = { keputusan: $('#mKepKeputusan').value, tanggal_keputusan: $('#mKepTanggal').value,
-    tindak_lanjut: $('#mKepTindak').value || null, catatan_keputusan: $('#mKepCatatan').value.trim() };
+    tindak_lanjut: $('#mKepTindak').value || null, catatan_keputusan: $('#mKepCatatan').value.trim(),
+    ...bacaKonfirmasiKasiTpp('mKep') };
   if (!body.tanggal_keputusan) { toast('Tanggal keputusan wajib diisi.', 'err'); return; }
   if (['Ditolak', 'Perlu Perbaikan'].includes(body.keputusan) && !body.catatan_keputusan) {
     toast('Catatan/alasan wajib diisi bila Ditolak atau Perlu Perbaikan.', 'err'); return;
@@ -17517,8 +17655,7 @@ function openDaftarSidangModal(litmasId) {
   openModal('Daftarkan ke Sidang TPP — ' + (a.klien_nama || ''),
     `<form id="daftarSidangForm" onsubmit="event.preventDefault(); submitDaftarSidang(${litmasId}, ${jadwalId})">
       <p class="muted small">Litmas <b>${esc(a.litmas_no || '')}</b> • Jadwal: <b>${fmtTgl(j.tanggal)}${j.waktu ? ' ' + esc(j.waktu) + ' WIB' : ''}</b> — ${esc(j.tempat || '')}</p>
-      <label>Jenis usulan <span class="muted small">(otomatis dari registrasi)</span></label><input id="dsJenisUsulan" value="${esc(a.litmas_jenis || '')}" readonly>
-      <label>Asal permohonan <span class="muted small">(otomatis dari registrasi)</span></label><input id="dsAsal" value="${esc(a.litmas_pemohon || '')}" readonly>
+      ${isianTppFormHTML('ds', { ...(a.isian_otomatis || {}), tanggal_sidang: j.tanggal }, {})}
       <label>Rekomendasi PK</label><textarea id="dsRekomendasi" rows="2">${esc(a.litmas_rekomendasi || '')}</textarea>
       <label>Deskripsi usulan</label><textarea id="dsDeskripsi" rows="2" placeholder="Ringkasan usulan untuk sidang…"></textarea>
       <label>Kelengkapan berkas</label><select id="dsKelengkapan"><option value="">— Pilih —</option><option ${a.litmas_kelengkapan === 'Lengkap' ? 'selected' : ''}>Lengkap</option><option ${a.litmas_kelengkapan === 'Belum Lengkap' ? 'selected' : ''}>Belum Lengkap</option></select>
@@ -17533,7 +17670,8 @@ async function submitDaftarSidang(litmasId, jadwalId) {
     rekomendasi: $('#dsRekomendasi').value.trim(),
     deskripsi_usulan: $('#dsDeskripsi').value.trim(),
     kelengkapan: $('#dsKelengkapan').value,
-    tingkat_risiko: $('#dsRisiko').value || null };
+    tingkat_risiko: $('#dsRisiko').value || null,
+    isian: bacaIsianTppForm('ds') };
   try {
     await api('/api/sidang/' + jadwalId + '/klien', { method: 'POST', body: JSON.stringify(body) });
     closeModal(); toast('Terdaftar pada jadwal Sidang TPP — tahap Monitoring menjadi Sidang TPP.');

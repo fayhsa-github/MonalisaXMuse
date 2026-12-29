@@ -113,6 +113,8 @@ const dataAnakV395 = require('./lib/data-anak-belum-lengkap-v395');
 // fakta tanggalnya diambil server dari aktivitas
 // sebenarnya di bawah (petaCheckpointV402).
 const checkpointV402 = require('./lib/checkpoint-tahap-v402');
+// v4.38 — isian Sidang TPP + laporan bulanan Operator TPP.
+const sidangTppV438 = require('./lib/sidang-tpp-v438');
 // v3.10 — AI lokal "Sempurnakan dengan AI" khusus PK: model
 // bahasa jalan lokal di PC (127.0.0.1 saja), teks draft PK
 // tidak pernah ke layanan luar; prompt terkunci di lib,
@@ -3781,6 +3783,17 @@ function migrateV166() {
     tambah('sidang_klien', 'tanggal_keputusan', 'TEXT');
     tambah('sidang_klien', 'keputusan_dicatat_oleh', 'INTEGER');
     tambah('sidang_klien', 'keputusan_dicatat_pada', 'TEXT');
+    // v4.38 — snapshot isian TPP per usulan + jejak ubah
+    // keputusan berkonfirmasi Kasi kategori.
+    tambah('sidang_klien', 'isian_json', 'TEXT');
+    tambah('sidang_klien', 'isian_diisi_oleh', 'INTEGER');
+    tambah('sidang_klien', 'isian_diisi_pada', 'TEXT');
+    tambah('sidang_klien', 'keputusan_diubah_oleh', 'INTEGER');
+    tambah('sidang_klien', 'keputusan_diubah_pada', 'TEXT');
+    tambah('sidang_klien', 'konfirmasi_kasi_nama', 'TEXT');
+    tambah('sidang_klien', 'konfirmasi_kasi_oleh', 'INTEGER');
+    tambah('sidang_klien', 'konfirmasi_kasi_pada', 'TEXT');
+    tambah('sidang_klien', 'konfirmasi_kasi_catatan', 'TEXT');
   } catch (e) { console.log('Migrasi v1.66 dilewati:', e.message); }
 }
 migrateV166();
@@ -11817,19 +11830,16 @@ app.post('/api/mobile/v1/sidang-tpp/:jadwal_id/daftar',
     }
     const form = formPesertaSidangV177({
       deskripsi_usulan: b.deskripsi, rekomendasi: b.rekomendasi,
-      kelengkapan: b.kelengkapan, risiko: b.risiko }, lit);
+      kelengkapan: b.kelengkapan, risiko: b.risiko,
+      isian: b.isian }, lit);
     if (form.tingkat_risiko_tidak_sah) {
       return res.status(400).json({ error: 'Tingkat risiko harus Rendah, Sedang, atau Tinggi.' });
     }
+    const isianSalahform = validasiIsianManualV438(form.isian_manual || {});
+    if (isianSalahform) return res.status(400).json({ error: isianSalahform });
     let info;
     try {
-      info = db.prepare(`INSERT INTO sidang_klien
-        (sidang_id,litmas_id,klien_id,jenis_usulan,asal_permohonan,rekomendasi,deskripsi_usulan,kelengkapan,tingkat_risiko,didaftarkan_oleh,didaftarkan_pada)
-        VALUES (?,?,?,?,?,?,?,?,?,?,datetime('now','localtime'))`)
-        .run(sid(s.id), sid(lit.id), sid(lit.klien_id),
-          form.jenis_usulan, form.asal_permohonan, form.rekomendasi,
-          form.deskripsi_usulan, form.kelengkapan,
-          form.tingkat_risiko, sid(req.user.id));
+      info = insertPesertaSidangV438(s, lit, form, req.user.id);
     } catch (e) {
       info = db.prepare('INSERT INTO sidang_klien (sidang_id,litmas_id,klien_id) VALUES (?,?,?)')
         .run(sid(s.id), sid(lit.id), sid(lit.klien_id));
@@ -20938,6 +20948,69 @@ app.post('/api/sidang/:id/pendaftaran/buka', requireAuth, (req, res) => {
   const baru = db.prepare('SELECT * FROM sidang_tpp WHERE id=?').get(s.id);
   res.json({ ok: true, ...sidangViewV166(baru) });
 });
+// v4.38 — laporan bulanan Operator Sidang TPP: semua peserta
+// sidang pada bulan pilihan, 26 isian + keputusan, ekspor CSV
+// atau cetak HTML. Scope mengikuti peran (operator/Kepala semua,
+// Kasi/Kasubsi kategori seksinya, PK caseload sendiri).
+app.get('/api/sidang/laporan-bulanan', requireAuth, (req, res) => {
+  const bulan = String(req.query.bulan || '').trim()
+    || hariIniLocal().slice(0, 7);
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(bulan)) {
+    return res.status(400).json({ error: 'Bulan laporan tidak valid — pilih bulan yang benar.' });
+  }
+  const operator = adalahOperatorTpp(req.user);
+  const kat = kategoriScopeUser(req.user);
+  if (!operator && req.user.peran !== 'KEPALA' && !kat.length
+      && req.user.peran !== 'PK') {
+    return res.status(403).json({ error: 'Laporan bulanan Sidang TPP untuk Operator Sidang TPP dan pejabat berwenang.' });
+  }
+  let rows = db.prepare(`SELECT sk.*, s.tanggal AS tanggal_sidang_jadwal,
+      s.no_sidang, k.nama AS klien_nama, k.kategori AS klien_kategori,
+      k.pk_id AS klien_pk_id, l.pk_id AS litmas_pk_id
+    FROM sidang_klien sk
+    JOIN sidang_tpp s ON CAST(s.id AS INTEGER)=CAST(sk.sidang_id AS INTEGER)
+    JOIN klien k ON CAST(k.id AS INTEGER)=CAST(sk.klien_id AS INTEGER)
+    LEFT JOIN litmas l ON CAST(l.id AS INTEGER)=CAST(sk.litmas_id AS INTEGER)
+    WHERE substr(s.tanggal,1,7)=? AND k.arsip_pada IS NULL
+    ORDER BY s.tanggal, s.id, sk.id`).all(bulan);
+  if (!operator && req.user.peran !== 'KEPALA') {
+    rows = rows.filter(it => (kat.length && kat.includes(it.klien_kategori))
+      || (req.user.peran === 'PK'
+        && pesertaSidangMilikPk(it, req.user.id)));
+  }
+  const data = rows.map(it => {
+    const s = { id: it.sidang_id, tanggal: it.tanggal_sidang_jadwal };
+    return { ...it, ...isianPesertaTppV438(s, it) };
+  });
+  if (String(req.query.format || '').toLowerCase() === 'csv') {
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition',
+      `attachment; filename="laporan-bulanan-sidang-tpp-${bulan}.csv"`);
+    return res.send(sidangTppV438.laporanBulananCsvV438(data));
+  }
+  const namaBulan = new Date(bulan + '-01T00:00:00')
+    .toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+  const kepala = sidangTppV438.FIELD_ISIAN_TPP_V438
+    .map(([, label]) => `<th>${escHtml(label)}</th>`).join('');
+  const isi = data.map((r, i) => '<tr><td>' + (i + 1) + '</td>'
+    + sidangTppV438.KUNCI_ISIAN_TPP_V438
+      .map(kunci => `<td>${escHtml(r.isian[kunci] || '-')}</td>`).join('')
+    + `<td><b>${escHtml(r.keputusan || 'Belum diputuskan')}</b></td>`
+    + `<td>${escHtml(r.catatan_keputusan || '-')}</td></tr>`).join('');
+  res.send(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">
+<title>Laporan Bulanan Sidang TPP ${escHtml(namaBulan)}</title>
+<style>@page{size:A4 landscape;margin:10mm}body{font-family:Arial,sans-serif;color:#111}
+h1{font-size:15px;text-align:center;margin:0;color:#0B1F3A}
+.sub{text-align:center;font-size:12px;margin:4px 0 12px}
+table{border-collapse:collapse;width:100%;font-size:9px}
+th,td{border:1px solid #999;padding:4px;vertical-align:top;text-align:left}
+th{background:#0B1F3A;color:#fff}</style></head><body>
+<h1>LAPORAN BULANAN SIDANG TPP</h1>
+<div class="sub">Bapas Kelas I Jakarta Barat • ${escHtml(namaBulan)} • ${data.length} usulan</div>
+<table><thead><tr><th>No</th>${kepala}<th>Keputusan</th><th>Catatan Keputusan</th></tr></thead>
+<tbody>${isi || '<tr><td colspan="29">Tidak ada peserta Sidang TPP bulan ini.</td></tr>'}</tbody></table>
+</body></html>`);
+});
 app.get('/api/sidang/:id', requireAuth, (req, res) => {
   const s = db.prepare('SELECT * FROM sidang_tpp WHERE id=?').get(req.params.id);
   if (!s) return res.status(404).json({ error: 'Sidang tidak ditemukan' });
@@ -20977,7 +21050,9 @@ app.get('/api/sidang/:id', requireAuth, (req, res) => {
         it.litmas_daftar_pasal_json, it.litmas_pasal,
         it.litmas_ref_tindak_pidana_id),
       boleh_putuskan: gerbang ? 0 : 1,
-      keterangan_keputusan: gerbang ? gerbang.keterangan : null };
+      keterangan_keputusan: gerbang ? gerbang.keterangan : null,
+      ...isianPesertaTppV438(s, it),
+      kategori_klien: kategoriPesertaTppV438(it) };
   });
   const statusTurunan = statusSidangTurunan(s);
   const tampil = sidangViewV166(s, req.user);
@@ -21497,6 +21572,214 @@ app.post('/api/sidang/:id/finalisasi/upload', requireAuth, (req, res, next) => {
     res.status(500).json({ error: 'Gagal mengunggah laporan. Coba lagi atau hubungi Admin TU.' });
   }
 });
+
+// ---------- v4.38 — Isian Sidang TPP satu sumber ----------
+// Fayhsa 29 Des 2026 18:53 WIB: 26 isian Sidang TPP untuk
+// laporan bulanan Operator TPP. Yang bisa otomatis dari
+// registrasi/Litmas/asesmen tampil sebagai deskripsi (tidak
+// diinput dobel), sisanya PK mengisi. Snapshot per usulan di
+// sidang_klien.isian_json; peserta lama tanpa snapshot dihitung
+// ulang dari data sumber saat dibaca.
+function kedudukanEpisodeLitmasV438(l) {
+  if (!l) return null;
+  try {
+    const alur = db.prepare(`SELECT kedudukan_id FROM alur_kasus
+      WHERE litmas_id IN (?, ?||'.0') AND kedudukan_id IS NOT NULL
+      ORDER BY id DESC LIMIT 1`).get(sid(l.id), sid(l.id));
+    if (alur && alur.kedudukan_id) {
+      const ked = db.prepare('SELECT * FROM kedudukan_hukum WHERE id=?')
+        .get(alur.kedudukan_id);
+      if (ked) return ked;
+    }
+    return db.prepare(`SELECT * FROM kedudukan_hukum
+      WHERE klien_id IN (?, ?||'.0') AND arsip_pada IS NULL
+        AND (jenis LIKE 'Litmas%' OR program=?)
+      ORDER BY (tgl_mulai_ditahan IS NULL), id DESC LIMIT 1`)
+      .get(sid(l.klien_id), sid(l.klien_id), l.jenis_litmas || '') || null;
+  } catch (e) { return null; }
+}
+function asesmenEpisodeV438(l, ked) {
+  if (!l) return null;
+  try {
+    let row = null;
+    if (ked) row = db.prepare(`SELECT * FROM asesmen_klien
+      WHERE kedudukan_id IN (?, ?||'.0')
+      ORDER BY id DESC LIMIT 1`).get(sid(ked.id), sid(ked.id));
+    if (!row) row = db.prepare(`SELECT * FROM asesmen_klien
+      WHERE litmas_id IN (?, ?||'.0')
+      ORDER BY id DESC LIMIT 1`).get(sid(l.id), sid(l.id));
+    if (!row) return null;
+    try { return JSON.parse(row.hasil_json || '{}'); } catch (e) { return {}; }
+  } catch (e) { return null; }
+}
+function residivismeKlienV438(k) {
+  if (!k) return null;
+  if (Number(k.residivis) === 1) return 'Ya';
+  try {
+    const n = db.prepare(`SELECT COUNT(*) c FROM kedudukan_hukum
+      WHERE klien_id IN (?, ?||'.0') AND arsip_pada IS NULL
+        AND COALESCE(status,'') NOT IN ('Batal','Dibatalkan')`)
+      .get(sid(k.id), sid(k.id)).c;
+    if (n > 1) return 'Ya';
+  } catch (e) { /* tabel lama */ }
+  return k.residivis === 0 || k.residivis === '0' ? 'Tidak' : null;
+}
+function isianOtomatisTppV438(s, l, sk) {
+  const k = l ? db.prepare('SELECT * FROM klien WHERE id=?').get(l.klien_id)
+    : (sk ? db.prepare('SELECT * FROM klien WHERE id=?').get(sk.klien_id) : null);
+  const ked = kedudukanEpisodeLitmasV438(l);
+  const pj = l ? penjaminUntukLitmas(l)
+    : (k ? penjaminAktifKlien(k.id) : null);
+  const reg = dataRegistrasiPesertaSidangV177(l);
+  const asesmen = sidangTppV438.ringkasAsesmenTppV438(
+    asesmenEpisodeV438(l, ked));
+  let pkNama = null;
+  const pkId = (l && l.pk_id) || (k && k.pk_id) || null;
+  if (pkId) {
+    const u = db.prepare('SELECT nama FROM users WHERE id=?').get(pkId);
+    pkNama = u ? u.nama : null;
+  }
+  if (!pkNama && l) {
+    const t = db.prepare(`SELECT u.nama FROM tugas_pk t
+      JOIN users u ON CAST(u.id AS INTEGER)=CAST(t.pk_id AS INTEGER)
+      WHERE t.litmas_id IN (?, ?||'.0') ORDER BY t.id DESC LIMIT 1`)
+      .get(sid(l.id), sid(l.id));
+    pkNama = t ? t.nama : null;
+  }
+  const pasalObj = l ? tempelPasalGabunganV394({},
+    l.daftar_pasal_json, l.pasal, l.ref_tindak_pidana_id) : {};
+  const perkara = sidangTppV438.gabungV438([
+    (l && (l.perkara_utama || l.kategori_tindak_pidana))
+      || (k && k.perkara_utama),
+    pasalObj.pasal_gabungan || (l && l.pasal) || (k && k.pasal),
+  ], ' — ');
+  const alamatPj = pj ? sidangTppV438.gabungV438(
+    [pj.alamat, pj.kelurahan, pj.kecamatan], ', ') : null;
+  return {
+    no_register_litmas: (l && l.no_permintaan)
+      || (sk && sk.no_register_litmas_lama)
+      || (k && k.no_register_litmas_lama) || null,
+    nama_klien: k ? k.nama : null,
+    lama_pidana_denda_subsider:
+      sidangTppV438.lamaPidanaDendaSubsiderV438(k),
+    perkara,
+    asal_permohonan: reg.asal_permohonan
+      || (sk && sk.asal_permohonan) || null,
+    nama_pk: pkNama,
+    tanggal_sidang: s ? String(s.tanggal || '').slice(0, 10) || null : null,
+    tanggal_lahir_klien: k ? k.tgl_lahir : null,
+    jenis_kelamin_klien: k
+      ? sidangTppV438.labelJenisKelaminV438(k.jenis_kelamin) : null,
+    pekerjaan_klien: k ? k.pekerjaan : null,
+    jenis_usulan: reg.jenis_usulan || (sk && sk.jenis_usulan) || null,
+    nama_penjamin: pj ? pj.nama : ((l && l.penjamin_nama)
+      || (k && k.penjamin_nama) || null),
+    hubungan_penjamin: pj ? pj.hubungan : ((l && l.penjamin_hubungan)
+      || (k && k.penjamin_hubungan) || null),
+    pekerjaan_penjamin: pj ? (pj.pekerjaan || null) : null,
+    alamat_penjamin: alamatPj || (l && l.penjamin_alamat)
+      || (k && k.penjamin_alamat) || null,
+    tanggal_ditahan: ked ? ked.tgl_mulai_ditahan : null,
+    tanggal_setengah: ked ? ked.tgl_setengah : null,
+    // 2/3 dari surat Lapas, tidak pernah dihitung otomatis.
+    tanggal_duapertiga: (l && l.tgl_duapertiga)
+      || (ked && ked.tgl_duapertiga) || null,
+    tanggal_ekspirasi: (ked && (ked.tgl_ekspirasi || ked.tgl_akhir))
+      || (k && k.tgl_akhir) || null,
+    rekomendasi: (sk && sk.rekomendasi) || (l && l.rekomendasi) || null,
+    nilai_rri: asesmen.nilai_rri || (sk && sk.rri_kategori) || null,
+    deskripsi_usulan: sk ? sk.deskripsi_usulan : null,
+    residivisme: residivismeKlienV438(k),
+    skor_ispn: asesmen.skor_ispn
+      || (sk && sk.ispn_nilai != null ? String(sk.ispn_nilai) : null),
+    kategori: k ? k.kategori : null,
+    kriminogenik: asesmen.kriminogenik
+      || (sk && sk.faktor_kriminogenik) || null,
+  };
+}
+function isianManualDariBodyV438(b) {
+  const sumber = (b && typeof b.isian === 'object' && b.isian)
+    ? b.isian : (b || {});
+  const manual = {};
+  for (const kunci of sidangTppV438.KUNCI_ISIAN_TPP_V438) {
+    const v = sidangTppV438.bersihV438(sumber[kunci]);
+    if (v) manual[kunci] = v.slice(0, 2000);
+  }
+  if (b && b.rekomendasi) manual.rekomendasi = String(b.rekomendasi).trim();
+  if (b && b.deskripsi_usulan) {
+    manual.deskripsi_usulan = String(b.deskripsi_usulan).trim();
+  }
+  return manual;
+}
+function validasiIsianManualV438(manual) {
+  for (const kunci of sidangTppV438.FIELD_TANGGAL_TPP_V438) {
+    const v = manual[kunci];
+    if (v && (!/^\d{4}-\d{2}-\d{2}$/.test(v)
+        || dayjs(v).format('YYYY-MM-DD') !== v)) {
+      const label = sidangTppV438.FIELD_ISIAN_TPP_V438
+        .find(([k2]) => k2 === kunci)[1];
+      return label + ' tidak valid — pilih tanggal yang benar.';
+    }
+  }
+  return null;
+}
+function isianPesertaTppV438(s, sk) {
+  const l = sk && sk.litmas_id
+    ? db.prepare('SELECT * FROM litmas WHERE id=?').get(sk.litmas_id) : null;
+  const otomatis = isianOtomatisTppV438(s, l, sk);
+  let snapshot = {};
+  try { snapshot = JSON.parse((sk && sk.isian_json) || '{}') || {}; }
+  catch (e) { snapshot = {}; }
+  const isian = sidangTppV438.gabungIsianTppV438(otomatis, snapshot);
+  if (sk && sk.rekomendasi) isian.rekomendasi = sk.rekomendasi;
+  if (sk && sk.deskripsi_usulan) isian.deskripsi_usulan = sk.deskripsi_usulan;
+  return { isian, isian_otomatis: otomatis,
+    isian_kurang: sidangTppV438.fieldKurangTppV438(isian) };
+}
+function insertPesertaSidangV438(s, l, form, userId) {
+  const otomatis = isianOtomatisTppV438(s, l, null);
+  const isian = sidangTppV438.gabungIsianTppV438(otomatis, {
+    ...(form.isian_manual || {}),
+    rekomendasi: form.rekomendasi,
+    deskripsi_usulan: form.deskripsi_usulan,
+  });
+  return db.prepare(`INSERT INTO sidang_klien
+    (sidang_id,litmas_id,klien_id,jenis_usulan,asal_permohonan,
+     rekomendasi,deskripsi_usulan,kelengkapan,tingkat_risiko,
+     didaftarkan_oleh,didaftarkan_pada,isian_json,isian_diisi_oleh,
+     isian_diisi_pada)
+    VALUES (?,?,?,?,?,?,?,?,?,?,datetime('now','localtime'),?,?,
+     datetime('now','localtime'))`)
+    .run(sid(s.id), sid(l.id), sid(l.klien_id), form.jenis_usulan,
+      form.asal_permohonan, form.rekomendasi, form.deskripsi_usulan,
+      form.kelengkapan, form.tingkat_risiko, sid(userId),
+      JSON.stringify(isian), sid(userId));
+}
+function kategoriPesertaTppV438(sk) {
+  const k = sk ? db.prepare('SELECT kategori FROM klien WHERE id=?')
+    .get(sk.klien_id) : null;
+  return k ? k.kategori : null;
+}
+// Perubahan sesudah diputuskan per usulan wajib konfirmasi Kasi
+// sesuai kategori klien (Anak = Kasi BKA, Dewasa = Kasi BKD),
+// dicatat operator: nama Kasi + catatan konfirmasi.
+function gerbangKonfirmasiKasiV438(b, sk) {
+  const kategori = kategoriPesertaTppV438(sk);
+  const seksi = kategori === 'Anak' ? 'BKA' : 'BKD';
+  const setuju = b && (b.konfirmasi_kasi === true
+    || b.konfirmasi_kasi === 1 || b.konfirmasi_kasi === '1'
+    || b.konfirmasi_kasi === 'true');
+  const nama = sidangTppV438.bersihV438(b && b.konfirmasi_kasi_nama);
+  if (!setuju || !nama) {
+    return { status: 400, error: 'Usulan ini sudah diputuskan — '
+      + 'perubahan per usulan wajib konfirmasi Kasi '
+      + (kategori === 'Anak' ? 'Bimbingan Klien Anak' : 'Bimbingan Klien Dewasa')
+      + ' (' + seksi + '). Centang konfirmasi dan isi nama Kasi yang mengonfirmasi.' };
+  }
+  return { kategori, seksi, nama,
+    catatan: sidangTppV438.bersihV438(b.konfirmasi_kasi_catatan) };
+}
+
 // v1.77 — form Daftarkan Peserta Sidang TPP: jenis usulan + asal
 // permohonan OTOMATIS dari data registrasi/assign layanan (Fayhsa:
 // PK tidak mengisi lagi). Audit field form vs data existing:
@@ -21545,6 +21828,7 @@ function formPesertaSidangV177(b, l) {
     kelengkapan: bersih(b && b.kelengkapan, l && l.kelengkapan),
     tingkat_risiko: risikoCocok,
     tingkat_risiko_tidak_sah: !!risikoTeks && !risikoCocok,
+    isian_manual: isianManualDariBodyV438(b),
   };
 }
 // v1.95 — risiko satu sumber: nilai badge klien (asesmen_risiko,
@@ -21619,13 +21903,11 @@ app.post('/api/sidang/:id/klien', requireAuth, (req, res) => {
   if (form.tingkat_risiko_tidak_sah) {
     return res.status(400).json({ error: 'Tingkat risiko harus Rendah, Sedang, atau Tinggi.' });
   }
+  const isianSalah = validasiIsianManualV438(form.isian_manual || {});
+  if (isianSalah) return res.status(400).json({ error: isianSalah });
   let info;
   try {
-    info = db.prepare(`INSERT INTO sidang_klien
-      (sidang_id,litmas_id,klien_id,jenis_usulan,asal_permohonan,rekomendasi,deskripsi_usulan,kelengkapan,tingkat_risiko,didaftarkan_oleh,didaftarkan_pada)
-      VALUES (?,?,?,?,?,?,?,?,?,?,datetime('now','localtime'))`)
-      .run(sid(s.id), sid(l.id), sid(l.klien_id), form.jenis_usulan, form.asal_permohonan,
-        form.rekomendasi, form.deskripsi_usulan, form.kelengkapan, form.tingkat_risiko, sid(req.user.id));
+    info = insertPesertaSidangV438(s, l, form, req.user.id);
   } catch (e) {
     info = db.prepare('INSERT INTO sidang_klien (sidang_id,litmas_id,klien_id) VALUES (?,?,?)')
       .run(sid(s.id), sid(l.id), sid(l.klien_id));
@@ -21684,11 +21966,39 @@ app.put('/api/sidang-klien/:id', requireAuth, (req, res) => {
     return res.status(400).json({ error: 'Tanggal keputusan tidak valid — pilih tanggal yang benar.' });
   }
   const tindakLanjut = req.body.tindak_lanjut ?? sk.tindak_lanjut;
+  // v4.38 — keputusan yang sudah diputuskan masih bisa diubah
+  // per usulan dengan konfirmasi Kasi sesuai kategori klien.
+  const sudahDiputuskan = KEPUTUSAN_DIPUTUSKAN.includes(sk.keputusan);
+  const berubah = keputusan !== sk.keputusan
+    || catatan !== sk.catatan_keputusan
+    || (tindakLanjut || null) !== (sk.tindak_lanjut || null)
+    || tglKeputusan !== (sk.tanggal_keputusan || sidangRow.tanggal);
+  let konfirmasiKasi = null;
+  if (sudahDiputuskan && berubah) {
+    konfirmasiKasi = gerbangKonfirmasiKasiV438(req.body, sk);
+    if (konfirmasiKasi.error) {
+      return res.status(konfirmasiKasi.status)
+        .json({ error: konfirmasiKasi.error });
+    }
+  }
   try {
     db.prepare(`UPDATE sidang_klien SET keputusan=?, catatan_keputusan=?, tindak_lanjut=?,
-      tanggal_keputusan=?, keputusan_dicatat_oleh=?, keputusan_dicatat_pada=datetime('now','localtime')
+      tanggal_keputusan=?, keputusan_dicatat_oleh=?, keputusan_dicatat_pada=datetime('now','localtime'),
+      keputusan_diubah_oleh=CASE WHEN ? THEN ? ELSE keputusan_diubah_oleh END,
+      keputusan_diubah_pada=CASE WHEN ? THEN datetime('now','localtime') ELSE keputusan_diubah_pada END,
+      konfirmasi_kasi_nama=CASE WHEN ? THEN ? ELSE konfirmasi_kasi_nama END,
+      konfirmasi_kasi_oleh=CASE WHEN ? THEN ? ELSE konfirmasi_kasi_oleh END,
+      konfirmasi_kasi_pada=CASE WHEN ? THEN datetime('now','localtime') ELSE konfirmasi_kasi_pada END,
+      konfirmasi_kasi_catatan=CASE WHEN ? THEN ? ELSE konfirmasi_kasi_catatan END
       WHERE id=?`)
-      .run(keputusan, catatan, tindakLanjut, tglKeputusan, sid(req.user.id), sk.id);
+      .run(keputusan, catatan, tindakLanjut, tglKeputusan, sid(req.user.id),
+        konfirmasiKasi ? 1 : 0, sid(req.user.id),
+        konfirmasiKasi ? 1 : 0,
+        konfirmasiKasi ? 1 : 0, konfirmasiKasi ? konfirmasiKasi.nama : null,
+        konfirmasiKasi ? 1 : 0, sid(req.user.id),
+        konfirmasiKasi ? 1 : 0,
+        konfirmasiKasi ? 1 : 0,
+        konfirmasiKasi ? konfirmasiKasi.catatan : null, sk.id);
   } catch (e) {
     db.prepare('UPDATE sidang_klien SET keputusan=?, catatan_keputusan=?, tindak_lanjut=? WHERE id=?')
       .run(keputusan, catatan, tindakLanjut, sk.id);
@@ -21697,6 +22007,10 @@ app.put('/api/sidang-klien/:id', requireAuth, (req, res) => {
     `Sidang ${sidangRow.no_sidang || sidangRow.id} — keputusan hasil sidang: ${keputusan} (${tglKeputusan})`
     + (tindakLanjut ? `, tindak lanjut: ${tindakLanjut}` : '')
     + (catatan ? ` — catatan: ${catatan}` : '')
+    + (konfirmasiKasi
+      ? ` — perubahan per usulan dikonfirmasi Kasi ${konfirmasiKasi.seksi} ${konfirmasiKasi.nama}`
+        + (konfirmasiKasi.catatan ? ' (' + konfirmasiKasi.catatan + ')' : '')
+      : '')
     + ` — dicatat Operator TPP ${req.user.nama}`);
   if (KEPUTUSAN_DIPUTUSKAN.includes(keputusan) && sk.litmas_id) {
     // v4.14 — antrean Nomor surat keluar operator umum
@@ -21709,6 +22023,68 @@ app.put('/api/sidang-klien/:id', requireAuth, (req, res) => {
   }
   res.json({ ok: true, keputusan, tanggal_keputusan: tglKeputusan,
     status_sidang: statusSidangTurunan(sidangRow) });
+});
+
+// v4.38 — ubah isian TPP per usulan: PK pemilik/operator sebelum
+// diputuskan; sesudah diputuskan wajib konfirmasi Kasi kategori.
+app.put('/api/sidang-klien/:id/isian', requireAuth, (req, res) => {
+  const sk = db.prepare('SELECT * FROM sidang_klien WHERE id=?')
+    .get(req.params.id);
+  if (!sk) return res.status(404).json({ error: 'Peserta sidang tidak ditemukan' });
+  const s = db.prepare('SELECT * FROM sidang_tpp WHERE id=?').get(sk.sidang_id);
+  if (!s) return res.status(404).json({ error: 'Jadwal sidang peserta ini tidak ditemukan' });
+  const l = sk.litmas_id
+    ? db.prepare('SELECT * FROM litmas WHERE id=?').get(sk.litmas_id) : null;
+  const k = db.prepare('SELECT * FROM klien WHERE id=?').get(sk.klien_id);
+  const milikPk = req.user.peran === 'PK' && pesertaSidangMilikPk(
+    { litmas_id: sk.litmas_id, litmas_pk_id: l && l.pk_id,
+      klien_pk_id: k && k.pk_id }, req.user.id);
+  if (!adalahOperatorTpp(req.user) && !milikPk) {
+    return res.status(403).json({ error: 'Isian Sidang TPP diubah PK pemilik usulan atau Operator Sidang TPP.' });
+  }
+  const b = req.body || {};
+  const manual = isianManualDariBodyV438(b);
+  const salah = validasiIsianManualV438(manual);
+  if (salah) return res.status(400).json({ error: salah });
+  let konfirmasiKasi = null;
+  if (KEPUTUSAN_DIPUTUSKAN.includes(sk.keputusan)) {
+    konfirmasiKasi = gerbangKonfirmasiKasiV438(b, sk);
+    if (konfirmasiKasi.error) {
+      return res.status(konfirmasiKasi.status)
+        .json({ error: konfirmasiKasi.error });
+    }
+  }
+  const otomatis = isianOtomatisTppV438(s, l, sk);
+  const isian = sidangTppV438.gabungIsianTppV438(otomatis, manual);
+  const rekomendasi = manual.rekomendasi || sk.rekomendasi || null;
+  const deskripsi = manual.deskripsi_usulan || sk.deskripsi_usulan || null;
+  const kelengkapan = sidangTppV438.bersihV438(b.kelengkapan)
+    || sk.kelengkapan || null;
+  isian.rekomendasi = rekomendasi;
+  isian.deskripsi_usulan = deskripsi;
+  db.prepare(`UPDATE sidang_klien SET isian_json=?, rekomendasi=?,
+    deskripsi_usulan=?, kelengkapan=?, isian_diisi_oleh=?,
+    isian_diisi_pada=datetime('now','localtime'),
+    konfirmasi_kasi_nama=CASE WHEN ? THEN ? ELSE konfirmasi_kasi_nama END,
+    konfirmasi_kasi_oleh=CASE WHEN ? THEN ? ELSE konfirmasi_kasi_oleh END,
+    konfirmasi_kasi_pada=CASE WHEN ? THEN datetime('now','localtime') ELSE konfirmasi_kasi_pada END,
+    konfirmasi_kasi_catatan=CASE WHEN ? THEN ? ELSE konfirmasi_kasi_catatan END
+    WHERE id=?`)
+    .run(JSON.stringify(isian), rekomendasi, deskripsi, kelengkapan,
+      sid(req.user.id),
+      konfirmasiKasi ? 1 : 0, konfirmasiKasi ? konfirmasiKasi.nama : null,
+      konfirmasiKasi ? 1 : 0, sid(req.user.id),
+      konfirmasiKasi ? 1 : 0,
+      konfirmasiKasi ? 1 : 0,
+      konfirmasiKasi ? konfirmasiKasi.catatan : null, sk.id);
+  logAkt(sk.klien_id, req.user.id, 'Isian Sidang TPP diperbarui',
+    `Sidang ${s.no_sidang || s.id} — isian usulan diperbarui oleh ${req.user.nama}`
+    + (konfirmasiKasi
+      ? ` — dikonfirmasi Kasi ${konfirmasiKasi.seksi} ${konfirmasiKasi.nama}`
+      : ''));
+  const baruSk = db.prepare('SELECT * FROM sidang_klien WHERE id=?').get(sk.id);
+  res.json({ ok: true, ...isianPesertaTppV438(s, baruSk),
+    rekomendasi, deskripsi_usulan: deskripsi, kelengkapan });
 });
 // v1.66 — laporan hasil Sidang TPP per jadwal / per peserta:
 // dokumen cetak saja (kop Bapas existing), bisa diunduh. Hanya
@@ -34504,7 +34880,12 @@ app.get('/api/antrian-tpp', requireAuth, requireMatrixOrFungsi('sidang', 'lihat'
     // lalu PK tugas, lalu pk_id alur, lalu PK klien.
     const pkEfektif = r.litmas_pk_id ?? r.tugas_pk_id ?? r.pk_id
       ?? r.klien_pk_id ?? null;
+    const litBaris = litmasIdEpisode
+      ? db.prepare('SELECT * FROM litmas WHERE id=?').get(litmasIdEpisode)
+      : null;
     return { ...proyeksiAlur(r), litmas_id: litmasIdEpisode,
+      isian_otomatis: litBaris
+        ? isianOtomatisTppV438(null, litBaris, null) : {},
       pk_id_efektif: pkEfektif,
       pk_nama: namaPk(pkEfektif) || r.pk_nama || null,
       boleh_daftar: (adalahOperatorTpp(req.user)
@@ -34554,15 +34935,11 @@ app.post('/api/alur/:id/jadwal-sidang', requireAuth, (req, res) => {
     if (form.tingkat_risiko_tidak_sah) {
       return res.status(400).json({ error: 'Tingkat risiko harus Rendah, Sedang, atau Tinggi.' });
     }
+    const isianSalahform = validasiIsianManualV438(form.isian_manual || {});
+    if (isianSalahform) return res.status(400).json({ error: isianSalahform });
     let infoK;
     try {
-      infoK = db.prepare(`INSERT INTO sidang_klien
-        (sidang_id,litmas_id,klien_id,jenis_usulan,asal_permohonan,rekomendasi,deskripsi_usulan,kelengkapan,tingkat_risiko,didaftarkan_oleh,didaftarkan_pada)
-        VALUES (?,?,?,?,?,?,?,?,?,?,datetime('now','localtime'))`)
-        .run(sid(s.id), sid(l.id), sid(l.klien_id),
-          form.jenis_usulan, form.asal_permohonan,
-          form.rekomendasi, form.deskripsi_usulan,
-          form.kelengkapan, form.tingkat_risiko, sid(req.user.id));
+      infoK = insertPesertaSidangV438(s, l, form, req.user.id);
     } catch (e) {
       infoK = db.prepare('INSERT INTO sidang_klien (sidang_id,litmas_id,klien_id) VALUES (?,?,?)')
         .run(sid(s.id), sid(l.id), sid(l.klien_id));
@@ -34603,12 +34980,9 @@ app.post('/api/alur/:id/jadwal-sidang', requireAuth, (req, res) => {
   }
   let infoK;
   try {
-    infoK = db.prepare(`INSERT INTO sidang_klien
-      (sidang_id,litmas_id,klien_id,jenis_usulan,asal_permohonan,rekomendasi,deskripsi_usulan,kelengkapan,tingkat_risiko,didaftarkan_oleh,didaftarkan_pada)
-      VALUES (?,?,?,?,?,?,?,?,?,?,datetime('now','localtime'))`)
-      .run(sid(infoS.lastInsertRowid), sid(l.id), sid(l.klien_id),
-        formBaru.jenis_usulan, formBaru.asal_permohonan, formBaru.rekomendasi,
-        formBaru.deskripsi_usulan, formBaru.kelengkapan, formBaru.tingkat_risiko, sid(req.user.id));
+    infoK = insertPesertaSidangV438(
+      { id: infoS.lastInsertRowid, tanggal: b.tanggal }, l, formBaru,
+      req.user.id);
   } catch (e) {
     infoK = db.prepare('INSERT INTO sidang_klien (sidang_id,litmas_id,klien_id) VALUES (?,?,?)')
       .run(sid(infoS.lastInsertRowid), sid(l.id), sid(l.klien_id));

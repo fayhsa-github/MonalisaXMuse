@@ -246,6 +246,11 @@ beda-beda oleh orang atau agen berikutnya.
   Tidak pernah Admin/Kepala/Kasi/PK.
 - **Operator TPP** — membuat jadwal Sidang TPP dan mencatat
   keputusan peserta sesuai sidang manusia.
+- **Isian Sidang TPP** — 26 field per usulan untuk laporan
+  bulanan Operator TPP (v4.38): otomatis dari registrasi/
+  Litmas/asesmen tampil deskripsi, sisanya PK mengisi;
+  snapshot per usulan. Perubahan sesudah diputuskan wajib
+  konfirmasi Kasi sesuai kategori klien (BKA/BKD).
 - **Operator umum (Operator Persuratan)** — mencatat Nomor
   surat keluar di Buku Surat Keluar dari antrean otomatis
   sesudah Sidang TPP diputuskan, sebelum laporan final
