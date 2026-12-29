@@ -1309,7 +1309,7 @@ const PERAN_DESKRIPSI = {
   KASUBSI_BIMKEMAS: 'Kasubsi Bimbingan Kemasyarakatan Anak/Dewasa — pembimbingan, pengawasan & izin seksinya',
   KASUBSI_BIMKER: 'Kasubsi Bimbingan Kerja Anak/Dewasa — asesmen kerja & penempatan mitra seksinya',
   PK: 'Pembimbing Kemasyarakatan — Litmas, pendampingan & bimbingan klien Anak dan Dewasa; hanya melihat beban kasus sendiri',
-  PEGAWAI: 'Pegawai — bukan pejabat dan bukan PK (Tata Usaha, operator, arsip, umum); haknya hanya dari Fungsi Tugas/Peran Tambahan yang diberikan Admin TU',
+  PEGAWAI: 'Fungsional Umum — bukan pejabat dan bukan PK (Tata Usaha, operator, arsip, umum); haknya hanya dari Fungsi Tugas/Peran Tambahan yang diberikan Admin TU',
   ADMIN_TU: 'Admin TU — mengelola user, data referensi & hak akses sistem',
 };
 // Modul = satu baris matriks. `menu` = kunci menu di app.js (null = tanpa menu,
@@ -7757,7 +7757,7 @@ function catatAuditMutasiV187(req, res, respons) {
 }
 
 // ---------- Helpers ----------
-const PERAN_LABEL = { KEPALA: 'Kepala Bapas', KASI: 'Kasi Bimbingan Klien', KASUBSI_REGISTRASI: 'Kasubsi Registrasi', KASUBSI_BIMKEMAS: 'Kasubsi Bimbingan Kemasyarakatan', KASUBSI_BIMKER: 'Kasubsi Bimbingan Kerja', PK: 'Pembimbing Kemasyarakatan', PEGAWAI: 'Pegawai', ADMIN_TU: 'Admin TU' };
+const PERAN_LABEL = { KEPALA: 'Kepala Bapas', KASI: 'Kasi Bimbingan Klien', KASUBSI_REGISTRASI: 'Kasubsi Registrasi', KASUBSI_BIMKEMAS: 'Kasubsi Bimbingan Kemasyarakatan', KASUBSI_BIMKER: 'Kasubsi Bimbingan Kerja', PK: 'Pembimbing Kemasyarakatan', PEGAWAI: 'Fungsional Umum', ADMIN_TU: 'Admin TU' };
 // v2.34 — label pejabat struktural selalu jelas seksinya: Kasi
 // Bimbingan Klien Anak/Dewasa dan keenam Kasubsi (Registrasi,
 // Bimbingan Kemasyarakatan, Bimbingan Kerja x Anak/Dewasa).
