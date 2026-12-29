@@ -135,6 +135,10 @@ beda-beda oleh orang atau agen berikutnya.
 - **Litmas** — Penelitian Kemasyarakatan oleh PK. Tenggat
   7 hari kerja (dewasa) / 3 hari kerja (anak); cuti bersama
   = hari non-kerja.
+- **Nomor Register Litmas** — nomor register episode Litmas
+  (kolom pertama menu Litmas, v4.29); bukan nomor
+  permintaan pemohon. Nomor surat pemohon adalah data
+  asal, tampil di kolom Pemohon/detail.
 - **Usulan Litmas** — permintaan Litmas masuk; dokumen
   usulannya wajib diunggah di Assign Layanan.
 - **Wizard Registrasi** — satu-satunya pintu registrasi:

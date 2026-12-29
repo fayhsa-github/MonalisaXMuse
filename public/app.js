@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.28';
+const APP_VERSION = 'v4.29';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -6753,7 +6753,7 @@ function ubahAssignRender() {
     <div id="uAssignProgramWrap">${ubahAssignProgramFieldHTML()}</div>
     <div class="form-grid">
       <div><label>Tanggal mulai <span class="req">*</span></label><input id="uAssignMulai" type="date" value="${esc(f.tglMulai || '')}"></div>
-      <div><label>Nomor Permintaan Litmas</label><input id="uAssignNoPermintaan" placeholder="cth: 426/Lit.PB/08/XII/2026" value="${esc(f.noPermintaan || '')}"></div>
+      <div><label>Nomor Register Litmas</label><input id="uAssignNoPermintaan" placeholder="cth: 426/Lit.PB/08/XII/2026" value="${esc(f.noPermintaan || '')}"></div>
       <div><label>Pemohon ${(f.jenis || '').startsWith('Litmas') ? '<span class="req">*</span>' : ''}</label><input id="uAssignPemohon" placeholder="cth: Lapas / Pengadilan pemohon" value="${esc(f.pemohon || '')}" list="dl-upt-aph"></div>
     ${['litmas_pasca', 'pembimbingan'].includes(kelompokLampiranAssign(f.jenis)) ? `<div><label>Mulai Ditahan</label><input id="uAssignTglDitahan" type="date" value="${esc(f.tglDitahan || '')}"></div>
       <div><label>1/3 Masa Pidana</label><input id="uAssignTglSepertiga" type="date" value="${esc(f.tglSepertiga || '')}"></div>
@@ -7452,7 +7452,7 @@ async function openLitmasRevisiModal(id) {
         <p class="hint">Penunjukan PK: <b>${esc(l.pk_nama || 'belum ditunjuk')}</b> — ganti PK lewat alih tugas resmi di menu Tugas PK, bukan lewat Ubah Data Litmas.</p>
         ${litmasExtraFieldsHTML('mLitRev', l, todayISO(0))}
         <label>Jalur KUHAP (UU 20/2025)</label><select id="mLitRevJalur">${JALUR_KUHAP.map(j => `<option ${l.jalur_kuhap === j ? 'selected' : ''}>${j}</option>`).join('')}</select>
-        <label>Alasan koreksi (wajib bila mengubah tahun nomor sesudah anev berjalan — khusus Admin TU)</label><input id="mLitRevAlasan" placeholder="cth: salah ketik nomor permintaan dari surat pemohon">
+        <label>Alasan koreksi (wajib bila mengubah tahun nomor sesudah anev berjalan — khusus Admin TU)</label><input id="mLitRevAlasan" placeholder="cth: salah ketik nomor register Litmas">
       </form>`,
       `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('litRevisiForm').requestSubmit()">Simpan Ubah Data</button>`);
     updateLitmasTenggat('mLitRev');
@@ -10978,8 +10978,8 @@ async function renderLitmas(v) {
     <div class="card-head"><div><h2>Litmas</h2><p class="muted" style="margin:0">${modeSimulasi() ? 'Mode Simulasi: alur penuh semua tahun; filter tahun tampilan tetap bisa diganti.' : 'Filter awal <b>tahun 2027</b>; episode tugas aktif semua tahun tetap berjalan — ganti filter untuk melihatnya.'} Klik nomor untuk detail.</p></div>
     <div class="btn-row"><button class="ghost" onclick="cetakDariElemen('litmasPrint', 'Laporan Litmas')">🖨 Cetak</button></div></div>
     <div class="toolbar">
-      <div class="search"><input id="litQ" placeholder="Cari nama klien / no registrasi / no permintaan…" value="${esc(LITMAS.q)}" oninput="LITMAS.q=this.value; debounced('litmas', ()=>{LITMAS.page=1; loadLitmasList();})"></div>
-      <select id="litTahun" title="Filter awal 2027 — Litmas tahun lain tetap ada; ganti filter untuk melihatnya." onchange="LITMAS.tahun=this.value; LITMAS.page=1; loadLitmasList()"><option value="2027" ${LITMAS.tahun === '2027' ? 'selected' : ''}>Tahun 2027</option><option value="semua" ${LITMAS.tahun === 'semua' ? 'selected' : ''}>Semua tahun</option><option value="tanpa" ${LITMAS.tahun === 'tanpa' ? 'selected' : ''}>Tanpa tahun permintaan</option></select>
+      <div class="search"><input id="litQ" placeholder="Cari nama klien / no registrasi / nomor register Litmas…" value="${esc(LITMAS.q)}" oninput="LITMAS.q=this.value; debounced('litmas', ()=>{LITMAS.page=1; loadLitmasList();})"></div>
+      <select id="litTahun" title="Filter awal 2027 — Litmas tahun lain tetap ada; ganti filter untuk melihatnya." onchange="LITMAS.tahun=this.value; LITMAS.page=1; loadLitmasList()"><option value="2027" ${LITMAS.tahun === '2027' ? 'selected' : ''}>Tahun 2027</option><option value="semua" ${LITMAS.tahun === 'semua' ? 'selected' : ''}>Semua tahun</option><option value="tanpa" ${LITMAS.tahun === 'tanpa' ? 'selected' : ''}>Tanpa tahun register Litmas</option></select>
       <select onchange="LITMAS.status=this.value; LITMAS.page=1; loadLitmasList()"><option value="">Semua status</option>${['Masuk', 'Diproses', 'Selesai'].map(s => `<option value="${s}" ${LITMAS.status === s ? 'selected' : ''}>${s === 'Selesai' ? 'Litmas Selesai' : s}</option>`).join('')}</select>
       <select onchange="LITMAS.kategori=this.value; LITMAS.page=1; loadLitmasList()"><option value="">Dewasa &amp; Anak</option><option ${LITMAS.kategori === 'Dewasa' ? 'selected' : ''}>Dewasa</option><option ${LITMAS.kategori === 'Anak' ? 'selected' : ''}>Anak</option></select>
       <select onchange="LITMAS.kecamatan=this.value; LITMAS.page=1; loadLitmasList()"><option value="">Semua kecamatan</option>${(REFS.kecamatan || []).map(x => `<option value="${x.id}" ${String(LITMAS.kecamatan) === String(x.id) ? 'selected' : ''}>${esc(x.nama)}</option>`).join('')}</select>
@@ -11006,8 +11006,24 @@ async function isiOpsiTahunLitmas() {
     const cur = LITMAS.tahun;
     sel.innerHTML = tahun.map(y => `<option value="${esc(y)}" ${cur === y ? 'selected' : ''}>Tahun ${esc(y)}</option>`).join('')
       + `<option value="semua" ${cur === 'semua' ? 'selected' : ''}>Semua tahun</option>`
-      + `<option value="tanpa" ${cur === 'tanpa' ? 'selected' : ''}>Tanpa tahun permintaan (${t.tanpaTahun || 0})</option>`;
+      + `<option value="tanpa" ${cur === 'tanpa' ? 'selected' : ''}>Tanpa tahun register Litmas (${t.tanpaTahun || 0})</option>`;
   } catch (e) { /* opsi dasar tetap dipakai */ }
+}
+// v4.29 — kolom Pemohon ringkas: instansi pemohon, nomor
+// permintaan pemohon (data asal), tanggal permintaan, dan
+// keterangan pemohon lain yang ada (surat masuk/pelimpahan,
+// diterima, antar-Bapas). Kolom pertama = Nomor Register Litmas.
+function pemohonLitmasHTML(l) {
+  const baris = [];
+  if (l.pemohon) baris.push(`<b>${esc(l.pemohon)}</b>`);
+  if (l.no_surat_permintaan) baris.push(`No. permintaan: ${esc(l.no_surat_permintaan)}`);
+  if (l.tgl_permintaan) baris.push(`Tgl permintaan: ${fmtTgl(l.tgl_permintaan)}`);
+  if (l.no_surat_masuk && l.no_surat_masuk !== l.no_surat_permintaan) baris.push(`Surat masuk: ${esc(l.no_surat_masuk)}`);
+  if (l.no_surat_pelimpahan) baris.push(`Pelimpahan: ${esc(l.no_surat_pelimpahan)}${l.tgl_surat_pelimpahan ? ' (' + fmtTgl(l.tgl_surat_pelimpahan) + ')' : ''}`);
+  if (l.tgl_diterima) baris.push(`Diterima: ${fmtTgl(l.tgl_diterima)}`);
+  if (l.bapas_asal || l.bapas_tujuan) baris.push(`${esc(l.bapas_asal || '-')} → ${esc(l.bapas_tujuan || '-')}`);
+  if (!baris.length) return '-';
+  return baris[0] + baris.slice(1).map(x => `<br><span class="muted small">${x}</span>`).join('');
 }
 async function loadLitmasList() {
   const el = $('#litmasList'); if (!el) return;
@@ -11027,14 +11043,14 @@ async function loadLitmasList() {
     const d = await api('/api/litmas?' + qs.toString());
     const pg = pagedRows(d);
     LITMAS_ROWS = pg.rows; LITMAS.page = pg.page; LITMAS_PERKAT = d.perKategori || null;
-    if (!pg.rows.length) { el.innerHTML = emptyState('📄', 'Tidak ada Litmas yang cocok', 'Coba ubah tahun Litmas (saat ini: ' + (LITMAS.tahun === 'semua' ? 'semua tahun' : LITMAS.tahun === 'tanpa' ? 'tanpa tahun permintaan' : 'tahun ' + LITMAS.tahun) + ') atau hapus filter status / PK.'); return; }
-    el.innerHTML = `${LITMAS_PERKAT ? `<p class="hint" style="margin:0 0 8px"><span class="badge info">Dewasa ${LITMAS_PERKAT.Dewasa || 0}</span> <span class="badge violet">Anak ${LITMAS_PERKAT.Anak || 0}</span> <span class="muted">dari ${pg.total} Litmas hasil filter saat ini</span></p>` : ''}<div class="table-wrap"><table><thead><tr><th>No Permintaan</th><th>Klien</th><th>Kategori</th><th>Jenis Litmas</th><th>Pemohon</th><th>Tenggat</th><th>Kelengkapan</th><th>PK</th><th>Progres</th><th>Anev</th><th>Rekomendasi</th><th></th></tr></thead><tbody>
+    if (!pg.rows.length) { el.innerHTML = emptyState('📄', 'Tidak ada Litmas yang cocok', 'Coba ubah tahun Litmas (saat ini: ' + (LITMAS.tahun === 'semua' ? 'semua tahun' : LITMAS.tahun === 'tanpa' ? 'tanpa tahun register Litmas' : 'tahun ' + LITMAS.tahun) + ') atau hapus filter status / PK.'); return; }
+    el.innerHTML = `${LITMAS_PERKAT ? `<p class="hint" style="margin:0 0 8px"><span class="badge info">Dewasa ${LITMAS_PERKAT.Dewasa || 0}</span> <span class="badge violet">Anak ${LITMAS_PERKAT.Anak || 0}</span> <span class="muted">dari ${pg.total} Litmas hasil filter saat ini</span></p>` : ''}<div class="table-wrap"><table><thead><tr><th>Nomor Register Litmas</th><th>Klien</th><th>Kategori</th><th>Jenis Litmas</th><th>Pemohon</th><th>Tenggat</th><th>Kelengkapan</th><th>PK</th><th>Progres</th><th>Anev</th><th>Rekomendasi</th><th></th></tr></thead><tbody>
     ${pg.rows.map(l => { const jl = jenisLitmasByKode(l.jenis_litmas); return `<tr>
       <td><button class="linklike" onclick="openLitmasDetail(${l.id})">${esc(l.no_permintaan || '-')}</button>${l.no_registrasi_litmas ? `<br><span class="muted small">Nomor surat keluar: ${esc(l.no_registrasi_litmas)}</span>` : ''}</td>
       <td><button class="linklike" onclick="show('profil',${l.klien_id})">${esc(l.klien_nama || '-')}</button><br><span class="muted small">${esc(noRegTampil(l))}</span></td>
       <td>${kategoriBadge(l.klien_kategori)}</td>
       <td>${l.jenis_litmas ? esc(jl ? jl.nama : l.jenis_litmas) + (jl ? `<br><span class="muted small">${jl.hari_kerja} hari kerja • ${esc(jl.kategori || '')}</span>` : '') : '-'}</td>
-      <td>${esc(l.pemohon || '-')}</td>
+      <td>${pemohonLitmasHTML(l)}</td>
       <td>${fmtTgl(l.deadline)}${l.progres_litmas_label === 'Alur Selesai' || l.dianggap_selesai ? '' : '<br>' + (l.sisa_hari_kerja !== undefined && l.sisa_hari_kerja !== null ? sisaHariKerjaBadge(l.sisa_hari_kerja) : urgencyBadge(l.deadline))}</td>
       <td>${l.kelengkapan ? `<span class="badge ${l.kelengkapan === 'Lengkap' ? '' : 'danger'}">${esc(l.kelengkapan)}</span>` : '-'}</td>
       <td>${esc(l.pk_nama || '-')}</td>
@@ -11044,9 +11060,9 @@ async function loadLitmasList() {
       <td>${bisaBagianRegistrasi() ? ` <button class="ghost sm" onclick="openLitmasRevisiModal(${l.id})">Ubah Data Litmas</button>` : ''}</td></tr>`; }).join('')}
     </tbody></table></div>${pagerHTML(pg.total, pg.page, pg.totalPages, pg.limit, 'litmas')}`;
     const pr = $('#litmasPrint');
-    if (pr) pr.innerHTML = `<h2>Laporan Litmas — ${esc(INST.nama)}</h2><p class="muted">Dicetak ${new Date().toLocaleDateString('id-ID')} • Tahun ${LITMAS.tahun === 'semua' ? 'semua' : LITMAS.tahun === 'tanpa' ? 'tanpa tahun permintaan' : LITMAS.tahun} • Halaman ${pg.page} dari ${pg.totalPages} • Total ${pg.total} Litmas</p>
-    <table class="print-table"><thead><tr><th>No Permintaan</th><th>Klien</th><th>Pemohon</th><th>Tenggat</th><th>Rekomendasi</th></tr></thead><tbody>
-    ${pg.rows.map(l => `<tr><td>${esc(l.no_permintaan || '-')}${l.no_registrasi_litmas ? `<br>Nomor surat keluar: ${esc(l.no_registrasi_litmas)}` : ''}</td><td>${esc(l.klien_nama || '-')}</td><td>${esc(l.pemohon || '-')}</td><td>${fmtTgl(l.deadline)}</td><td>${esc(l.rekomendasi || '—')}</td></tr>`).join('')}
+    if (pr) pr.innerHTML = `<h2>Laporan Litmas — ${esc(INST.nama)}</h2><p class="muted">Dicetak ${new Date().toLocaleDateString('id-ID')} • Tahun ${LITMAS.tahun === 'semua' ? 'semua' : LITMAS.tahun === 'tanpa' ? 'tanpa tahun register Litmas' : LITMAS.tahun} • Halaman ${pg.page} dari ${pg.totalPages} • Total ${pg.total} Litmas</p>
+    <table class="print-table"><thead><tr><th>Nomor Register Litmas</th><th>Klien</th><th>Pemohon</th><th>Tenggat</th><th>Rekomendasi</th></tr></thead><tbody>
+    ${pg.rows.map(l => `<tr><td>${esc(l.no_permintaan || '-')}${l.no_registrasi_litmas ? `<br>Nomor surat keluar: ${esc(l.no_registrasi_litmas)}` : ''}</td><td>${esc(l.klien_nama || '-')}</td><td>${pemohonLitmasHTML(l)}</td><td>${fmtTgl(l.deadline)}</td><td>${esc(l.rekomendasi || '—')}</td></tr>`).join('')}
     </tbody></table>`;
   } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat Litmas: ${esc(e.message)}</div>`; }
 }
@@ -11067,6 +11083,10 @@ async function openLitmasDetail(id) {
       <div class="section-label" style="margin-top:0">Alur Litmas</div>${litmasMiniStepper(l)}
       <dl class="kv" style="margin-top:14px">
         <dt>Klien</dt><dd><b>${esc(l.klien_nama)}</b> (${esc(noRegTampil(l) || '-')})</dd>
+        <dt>Nomor Register Litmas</dt><dd><b>${esc(l.no_permintaan || '-')}</b></dd>
+        ${l.no_surat_permintaan ? `<dt>Nomor surat pemohon</dt><dd>${esc(l.no_surat_permintaan)} <span class="muted small">(data asal)</span></dd>` : ''}
+        ${l.no_surat_masuk ? `<dt>Nomor surat masuk</dt><dd>${esc(l.no_surat_masuk)} <span class="muted small">(data asal)</span></dd>` : ''}
+        ${l.no_surat_pelimpahan ? `<dt>Nomor surat pelimpahan</dt><dd>${esc(l.no_surat_pelimpahan)}${l.tgl_surat_pelimpahan ? ' (' + fmtTgl(l.tgl_surat_pelimpahan) + ')' : ''} <span class="muted small">(data asal)</span></dd>` : ''}
         ${l.jenis_litmas ? `<dt>Jenis Litmas</dt><dd>${esc(jl ? jl.nama : l.jenis_litmas)}${jl ? ` • ${jl.hari_kerja} hari kerja` : ''}</dd>` : ''}
         ${l.pemohon ? `<dt>Pemohon</dt><dd>${esc(l.pemohon)}</dd>` : ''}
         ${l.tgl_permintaan ? `<dt>Tanggal permintaan</dt><dd>${fmtTgl(l.tgl_permintaan)}</dd>` : ''}
@@ -11409,7 +11429,7 @@ async function renderSidangDetail(v, id) {
       ${s.pendaftaran_terbuka ? `<button class="primary sm" onclick="openAjukanKlienModal(${s.id})">+ Daftarkan dari Antrean</button>` : ''}
     </div></div>
     <p class="muted small">Hasil sidang tiap peserta tampil di kolom <b>Hasil Sidang</b>. Keputusan dicatat <b>Operator Sidang TPP/Admin TU</b> per peserta sesuai hasil sidang manusia (tombol Submit Keputusan) — penulis tidak mencatat keputusan kliennya sendiri.</p>
-    ${(s.items || []).length ? `<div class="table-wrap"><table><thead><tr><th>Klien</th><th>No Permintaan Litmas</th><th>Hasil Sidang</th><th>Catatan Keputusan</th><th></th></tr></thead><tbody>
+    ${(s.items || []).length ? `<div class="table-wrap"><table><thead><tr><th>Klien</th><th>Nomor Register Litmas</th><th>Hasil Sidang</th><th>Catatan Keputusan</th><th></th></tr></thead><tbody>
     ${s.items.map(it => { const diputuskan = ['Disetujui', 'Ditolak', 'Perlu Perbaikan'].includes(it.keputusan); return `<tr>
       <td><button class="linklike" onclick="show('profil',${it.klien_id})">${esc(it.klien_nama)}</button>${it.jenis_usulan ? '<br><span class="muted small">Usulan ' + esc(it.jenis_usulan) + (it.asal_permohonan ? ' • asal ' + esc(it.asal_permohonan) : '') + '</span>' : ''}${it.tingkat_risiko ? '<br>' + risikoBadge(it.tingkat_risiko) : ''}${it.pasal_gabungan ? '<br><span class="muted small">Pasal: ' + esc(it.pasal_gabungan) + ((it.kategori_daftar_pasal || []).length ? ' • ' + esc(it.kategori_daftar_pasal.join(' + ')) : '') + '</span>' : ''}</td>
       <td>${esc(it.litmas_no || it.no_permintaan || '-')}</td>
@@ -17156,7 +17176,7 @@ async function renderAnev(v) {
     <div class="btn-row"><button class="ghost" onclick="cetakDariElemen('anevPrint', 'Antrean Anev')">🖨 Cetak</button><button class="ghost" onclick="show('anev')">↻ Muat ulang</button></div></div>
     <div class="tabs noprint tab-adaptif" role="tablist" aria-label="Anev" style="margin-top:12px">${tabs.map(([t, l]) => `<button type="button" role="tab" class="${ANEV.tab === t ? 'active' : ''}" data-tab="${t}" aria-selected="${ANEV.tab === t}" aria-label="${l}" title="${l}" onclick="gantiTabAnev('${t}')">${tabIkonHTML({ ditugaskanSaya: 'clipboard', menungguPemeriksa: 'clock', litmasSaya: 'doc', semua: 'users', riwayat: 'history' }[t])}<span class="tab-label">${l}</span><span class="tab-count">${t === 'riwayat' ? (d.riwayat || []).length : (d.hitungan || {})[t] || 0}</span></button>`).join('')}</div>
     <div class="toolbar">
-      <div class="search"><input id="anevQ" placeholder="Cari nama klien / no registrasi / no permintaan / penulis…" value="${esc(ANEV.q)}" oninput="ANEV.q=this.value; debounced('anev', loadAnevList)"></div>
+      <div class="search"><input id="anevQ" placeholder="Cari nama klien / no registrasi / nomor register Litmas / penulis…" value="${esc(ANEV.q)}" oninput="ANEV.q=this.value; debounced('anev', loadAnevList)"></div>
       <select onchange="ANEV.status=this.value; loadAnevList()"><option value="">Semua status anev</option>${[['MENUNGGU_PEMERIKSA', 'Menunggu pemeriksa'], ['MENUNGGU_DITERIMA', 'Menunggu diterima'], ['DIPERIKSA', 'Diperiksa'], ['PERLU_PERBAIKAN', 'Perlu Perbaikan Litmas'], ['LOLOS', 'Layak Sidang']].map(([val, lab]) => `<option value="${val}" ${ANEV.status === val ? 'selected' : ''}>${lab}</option>`).join('')}</select>
       <select onchange="ANEV.kategori=this.value; loadAnevList()"><option value="">Dewasa &amp; Anak</option><option ${ANEV.kategori === 'Dewasa' ? 'selected' : ''}>Dewasa</option><option ${ANEV.kategori === 'Anak' ? 'selected' : ''}>Anak</option></select>
     </div>
@@ -17193,7 +17213,7 @@ function loadAnevList() {
   if (!rows.length) {
     el.innerHTML = emptyState('✅', 'Antrean kosong', ANEV.tab === 'semua' ? modeSimulasi() ? 'Tidak ada Litmas yang menunggu anev dalam cakupan Anda (Mode Simulasi: semua tahun).' : 'Tidak ada Litmas episode aktif yang menunggu anev dalam cakupan Anda.' : 'Tidak ada Litmas pada tab ini.');
   } else {
-    el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>No Permintaan</th><th>Klien</th><th>Jenis Litmas</th><th>Penulis</th><th>Pemeriksa</th><th>Tenggat</th><th>Menunggu sejak</th><th>Status</th><th></th></tr></thead><tbody>
+    el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Nomor Register Litmas</th><th>Klien</th><th>Jenis Litmas</th><th>Penulis</th><th>Pemeriksa</th><th>Tenggat</th><th>Menunggu sejak</th><th>Status</th><th></th></tr></thead><tbody>
     ${rows.map(r => { const jl = jenisLitmasByKode(r.jenis_litmas); return `<tr>
       <td><button class="linklike" onclick="openLitmasDetail(${r.litmas_id})">${esc(r.no_permintaan || '-')}</button></td>
       <td><b>${esc(r.klien_nama || '-')}</b><br><span class="muted small">${esc(noRegTampil(r) || '')}</span> ${kategoriBadge(r.kategori)}</td>
@@ -17213,7 +17233,7 @@ function loadAnevList() {
   }
   const pr = document.getElementById('anevPrint');
   if (pr) pr.innerHTML = `<h2>Anev — Pemeriksaan Litmas</h2><p class="muted">Dicetak ${new Date().toLocaleDateString('id-ID')} • ${rows.length} Litmas</p>
-    <table class="print-table"><thead><tr><th>No Permintaan</th><th>Klien</th><th>Kategori</th><th>Penulis</th><th>Pemeriksa</th><th>Status</th></tr></thead><tbody>
+    <table class="print-table"><thead><tr><th>Nomor Register Litmas</th><th>Klien</th><th>Kategori</th><th>Penulis</th><th>Pemeriksa</th><th>Status</th></tr></thead><tbody>
     ${rows.map(r => `<tr><td>${esc(r.no_permintaan || '-')}</td><td>${esc(r.klien_nama || '-')}</td><td>${esc(r.kategori || '-')}</td><td>${esc(r.penulis_nama || '-')}</td><td>${esc(r.pemeriksa_nama || '-')}</td><td>${esc(r.status_anev_label || '-')}</td></tr>`).join('')}
     </tbody></table>`;
 }

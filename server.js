@@ -17811,7 +17811,7 @@ app.get('/api/litmas', requireAuth, (req, res) => {
   if (req.query.pk_kosong === '1') { where += ' AND l.pk_id IS NULL'; }
   // Filter tahap kedudukan: klien yang punya kedudukan pada tahap itu.
   if (req.query.tahap) { where += ' AND EXISTS (SELECT 1 FROM kedudukan_hukum kh WHERE kh.klien_id=k.id AND kh.tahap=? AND kh.arsip_pada IS NULL)'; params.push(req.query.tahap); }
-  if (q) { where += ' AND (k.nama LIKE ? OR k.no_registrasi LIKE ? OR l.no_permintaan LIKE ? OR l.no_registrasi_litmas LIKE ?)'; params.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`); } // v1.85 nomor reg final ikut dicari
+  if (q) { where += ' AND (k.nama LIKE ? OR k.no_registrasi LIKE ? OR l.no_permintaan LIKE ? OR l.no_registrasi_litmas LIKE ? OR l.no_surat_permintaan LIKE ? OR l.no_surat_masuk LIKE ? OR l.no_surat_pelimpahan LIKE ?)'; params.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`); } // v4.29 nomor register Litmas; nomor permintaan pemohon data asal tetap ikut dicari
   // v1.20.5 tambahan — filter TAHUN di tampilan saja (keputusan Fayhsa 10 Des
   // 2026 19:18 WIB): Litmas 2026 disembunyikan dari tampilan 2027 TANPA
   // mengubah data sama sekali (TIDAK ada penandaan massal Selesai).
@@ -24410,7 +24410,7 @@ function perbaikanTerapkanLitmas(d, body, req, perbaikanId) {
   }
   perbaikanPenjamin(klienId, { ...d, penjamin_hp: d.penjamin_no_telp }, normRef, req.user.id);
   let noPermintaan = (d.no_permintaan || '').trim();
-  if (noPermintaan && db.prepare('SELECT 1 FROM litmas WHERE no_permintaan=?').get(noPermintaan)) throw new Error(`Nomor Permintaan Litmas ${noPermintaan} sudah ada di data Litmas — ubah dulu nomornya atau pilih Litmas yang sudah ada`);
+  if (noPermintaan && db.prepare('SELECT 1 FROM litmas WHERE no_permintaan=?').get(noPermintaan)) throw new Error(`Nomor Register Litmas ${noPermintaan} sudah ada di data Litmas — ubah dulu nomornya atau pilih Litmas yang sudah ada`);
   if (!noPermintaan) {
     // v1.42 — nomor pola standar; kategori dari klien pemiliknya.
     const katKlien = (db.prepare('SELECT kategori FROM klien WHERE id=?').get(klienId) || {}).kategori || kategori;
@@ -24772,7 +24772,7 @@ app.put('/api/perbaikan/:id', requireAuth, requireMatrix('perbaikan', 'ubah', ..
   }
   if (row.jenis === 'KLIEN' && !(data.nama || '').trim()) return res.status(400).json({ error: 'Nama klien tidak boleh kosong' });
   if (row.jenis === 'LITMAS' && !(data.klien_nama || '').trim()) return res.status(400).json({ error: 'Nama klien tidak boleh kosong' });
-  if (row.jenis === 'SIDANG_TPP' && !(data.klien_nama || '').trim() && !(data.no_register_litmas || '').trim()) return res.status(400).json({ error: 'Nama klien dan nomor permintaan Litmas tidak boleh dua-duanya kosong' });
+  if (row.jenis === 'SIDANG_TPP' && !(data.klien_nama || '').trim() && !(data.no_register_litmas || '').trim()) return res.status(400).json({ error: 'Nama klien dan nomor register Litmas tidak boleh dua-duanya kosong' });
   { const galatTarget = perbaikanTargetGalat(req.user, row, data, {});
     if (galatTarget) return res.status(403).json({ error: galatTarget }); }
   let nama = row.nama, noRegister = row.no_register;
