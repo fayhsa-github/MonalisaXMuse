@@ -5390,3 +5390,11 @@ html[data-tema="gelap"] .sukses-toast-v396{background:linear-gradient(135deg,#14
   .mona-jendela{background:var(--surface);color:var(--ink);border-radius:20px}
   .pager{background:var(--surface-2);border:1px solid var(--line);border-radius:16px;color:var(--ink)}
 }
+
+/* v4.34 — pratinjau DOCX printout A4: toolbar zoom di atas
+   lembar, bingkai gelap seperti penampil PDF. */
+.docx-toolbar-v434{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 8px}
+.docx-toolbar-v434 button{min-width:38px}
+.docx-zoom-label-v434{min-width:48px;text-align:center;font-weight:700;color:var(--ink)}
+.preview-file-frame.preview-docx-v434{background:#454f5e;border-color:#454f5e;height:min(72dvh,760px)}
+@media (max-width:640px){.preview-file-frame.preview-docx-v434{height:66dvh}}

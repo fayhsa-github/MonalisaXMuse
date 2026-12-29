@@ -373,3 +373,4 @@ beda-beda oleh orang atau agen berikutnya.
 - **Bukti Pelaksanaan Sprint** (v4.31): lampiran halaman kedua PDF Surat Perintah per keperluan, tabel satu kesatuan satu pelaksana satu baris (Hari/Tanggal/pengesah diisi saat pelaksanaan, cukup ruang TTD + stempel), cetak HTML sama.
 - **Kartu HP tabel** (v4.32): baris tabel di HP jadi kartu tanpa header tabel di atasnya, label per sel, Aksi di kaki kartu menyatu.
 - **Web HP** (v4.33): Monalisa di browser HP, tampilan sama desktop hanya responsif; beda dari Monalisa Mobile (aplikasi Expo).
+- **Pratinjau DOCX printout** (v4.34): view DOCX lembar putih A4 berkop seperti hasil cetak (ukuran/margin/font/tabel dari dokumen), zoom + Cetak + Download asli, konversi lokal aman.

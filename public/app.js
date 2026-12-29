@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.33';
+const APP_VERSION = 'v4.34';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -943,6 +943,26 @@ function tombolDokumenAsesmenManualV278(id) {
         { unduhUrl: url + '&format=pdf', cetak: true });
     }).join('');
 }
+// v4.34 — zoom pratinjau DOCX printout A4: iframe sandbox
+// allow-same-origin (tanpa skrip) supaya zoom + posisi gulir
+// diatur dari modal; isi HTML hasil konversi lokal server.
+function zoomDocxV434(aksi) {
+  const frame = document.getElementById('previewFileFrame');
+  if (!frame || !frame.contentDocument) return;
+  const doc = frame.contentDocument;
+  const lembar = doc.querySelector('.halaman');
+  const lebarLembar = lembar ? lembar.offsetWidth + 24 : 820;
+  let zoom = Number(frame.dataset.zoomDocx || 1);
+  if (aksi === 'pas') zoom = Math.min(1, frame.clientWidth / lebarLembar);
+  else if (aksi === '100') zoom = 1;
+  else if (aksi === '+') zoom = Math.min(2, zoom + 0.1);
+  else if (aksi === '-') zoom = Math.max(0.25, zoom - 0.1);
+  zoom = Math.round(zoom * 100) / 100;
+  frame.dataset.zoomDocx = String(zoom);
+  doc.documentElement.style.zoom = String(zoom);
+  const label = document.getElementById('zoomDocxLabel');
+  if (label) label.textContent = Math.round(zoom * 100) + '%';
+}
 function cetakPreviewFileV272() {
   const frame = document.getElementById('previewFileFrame');
   if (frame && frame.contentWindow) {
@@ -1019,7 +1039,16 @@ async function bukaPreviewFile(url, judul, namaCadangan, opsi) {
         const htmlDocx = await rd.blob();
         if (PREVIEW_FILE !== sesi) return;
         sesi.docxUrl = URL.createObjectURL(htmlDocx);
-        body.innerHTML = meta + `<iframe class="preview-file-frame" id="previewFileFrame" sandbox="" src="${sesi.docxUrl}" title="Pratinjau ${esc(judul || 'dokumen')}"></iframe>`;
+        // v4.34 — tampilan printout halaman A4 + toolbar zoom.
+        body.innerHTML = meta
+          + '<div class="docx-toolbar-v434" role="group" aria-label="Zoom pratinjau dokumen">'
+          + '<button type="button" class="ghost sm" onclick="zoomDocxV434(\'-\')" aria-label="Perkecil">−</button>'
+          + '<span id="zoomDocxLabel" class="docx-zoom-label-v434">100%</span>'
+          + '<button type="button" class="ghost sm" onclick="zoomDocxV434(\'+\')" aria-label="Perbesar">+</button>'
+          + '<button type="button" class="ghost sm" onclick="zoomDocxV434(\'pas\')">Pas lebar</button>'
+          + '<button type="button" class="ghost sm" onclick="zoomDocxV434(\'100\')">100%</button>'
+          + '</div>'
+          + `<iframe class="preview-file-frame preview-docx-v434" id="previewFileFrame" sandbox="allow-same-origin" src="${sesi.docxUrl}" title="Pratinjau ${esc(judul || 'dokumen')}" onload="zoomDocxV434('pas')"></iframe>`;
       } catch (eDocx) {
         body.innerHTML = meta + `<div class="preview-file-keterangan"><p><b>Pratinjau isi DOCX belum bisa ditampilkan.</b></p><p class="muted">Berkas tetap bisa diunduh — klik tombol <b>Download</b> di bawah ini.</p></div>`;
       }
@@ -1033,7 +1062,7 @@ async function bukaPreviewFile(url, judul, namaCadangan, opsi) {
       // yang tidak berhak hanya pratinjau + Download.
       + (opsi.fotoKlien && opsi.fotoKlien.boleh
         ? `<label class="ghost" style="cursor:pointer;display:inline-flex;align-items:center">Ganti Foto<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="unggahFotoKlien(${opsi.fotoKlien.id}, this)"></label><button class="ghost" onclick="hapusFotoKlien(${opsi.fotoKlien.id})">Hapus Foto</button>` : '')
-      + (opsi.cetak && jenis === 'html'
+      + ((opsi.cetak && jenis === 'html') || jenis === 'docx'
         ? '<button class="ghost" onclick="cetakPreviewFileV272()">🖨 Cetak</button>' : '')
       + (opsi.unduhUrl
         ? `<button class="primary" onclick="unduhPdfPreviewFileV272('${esc(opsi.unduhUrl)}', '${esc(nama)}')">⬇ Unduh PDF</button>`
