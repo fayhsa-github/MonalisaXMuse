@@ -63,6 +63,8 @@ const pdfSuratPerintahV378 = require('./lib/pdf-surat-perintah-v378');
 // v4.00 — dua surat tugas Litmas bukan limpahan (kunjungan
 // klien + kunjungan penjamin), limpahan satu penjamin saja.
 const suratTugasLitmasV400 = require('./lib/surat-tugas-litmas-v400');
+// v4.18 — bukti dua tahap klien/penjamin, limpahan satu tahap.
+const buktiDuaTahapV418 = require('./lib/bukti-dua-tahap-v418');
 // v2.79 — verifikasi 2 langkah (TOTP) lokal, pilihan di Profil
 // Saya; rahasia/kode tidak pernah ke layanan luar.
 const totpV279 = require('./lib/totp-v279');
@@ -10462,6 +10464,7 @@ function detailTugasMobileV364(user, tugasId) {
       litmas_id: lit ? lit.id : t.litmas_id, alur_id: t.alur_id,
       layanan: lit ? 'LITMAS' : null });
   return { ...dasar, langkah, bukti, berikutnya,
+    tahap_bukti: lit ? statusPelaksanaanLitmas(lit).tahap_bukti : [], // v4.18
     ...cpMobileV402,
     sprint: sprintMobileV364(lit),
     anev: anevMobileV364(user, lit),
@@ -18322,6 +18325,12 @@ function statusPelaksanaanLitmas(l) {
   const surat = suratPerKeperluanV414.KUNJUNGAN_KLIEN
     || suratPerKeperluanV414.KUNJUNGAN_PENJAMIN || null;
   const suratLengkapV414 = suratSrikandiLengkapV414(l, deteksiLimpahV400);
+  // v4.18 — status bukti per tahap satu sumber.
+  const tahapBuktiV418 = buktiDuaTahapV418.tahapBuktiV418({
+    limpah: deteksiLimpahV400.limpah, ambigu: deteksiLimpahV400.ambigu,
+    fotoKlien: !!foto, suratKlien: !!suratPerKeperluanV414.KUNJUNGAN_KLIEN,
+    fotoPenjamin: !!fotoPenjamin, fotoRtRw: !!fotoRtRw,
+    suratPenjamin: !!suratPerKeperluanV414.KUNJUNGAN_PENJAMIN });
   // v4.09 — Laporan Final Srikandi (di-upload PK sesudah
   // sidang) berkas BERBEDA dari Surat Tugas Srikandi awal
   // di atas; jangan tertukar label/nomor/tanggalnya.
@@ -18450,7 +18459,7 @@ function statusPelaksanaanLitmas(l) {
   else if (perluPerbaikan) { tahap = 'PERLU_PERBAIKAN'; label = 'Perlu Perbaikan — unggah revisi laporan'; }
   else if (draft && penugasan) { tahap = 'ANEV'; label = penugasan.diterima_pada ? 'Laporan sedang diperiksa Anev' : 'Menunggu pemeriksa Anev menerima'; }
   else if (draft) { tahap = 'LITMAS_SELESAI_DRAFT'; label = 'Litmas Selesai Draft — menunggu pemeriksa Anev'; }
-  else if ((deteksiLimpahV400.limpah ? fotoPenjamin : foto) && suratLengkapV414) { tahap = 'BUKTI_LENGKAP'; label = 'Bukti lengkap — unggah laporan Litmas draft'; }
+  else if (tahapBuktiV418.every(t => t.selesai)) { tahap = 'BUKTI_LENGKAP'; label = 'Bukti lengkap — unggah laporan Litmas draft'; }
   else if (mulai) { tahap = 'PELAKSANAAN'; label = 'Pelaksanaan PK'; }
   const bacaSurat = surat ? dokumenViewV166(surat).keterangan_baca : null;
   // v1.77 — action PK berikutnya per tugas (turunan tahap aktivitas,
@@ -18460,9 +18469,12 @@ function statusPelaksanaanLitmas(l) {
       return { kode: 'SELESAI', label: 'Selesai', penjelasan: 'Laporan final Srikandi sudah ter-upload.' };
     }
     if (tahap === 'BELUM_DIMULAI') return { kode: 'MULAI', label: 'Mulai tugas', penjelasan: 'Isi rencana tanggal pelaksanaan.' };
-    if (tahap === 'PELAKSANAAN') return { kode: 'UNGGAH_BUKTI', label: 'Unggah bukti pelaksanaan', penjelasan: deteksiLimpahV400.limpah
-      ? 'Foto penjamin, RT/RW, dan surat Srikandi.'
-      : 'Foto klien, penjamin, RT/RW, dan surat Srikandi.' }; // v4.09 satu baris
+    if (tahap === 'PELAKSANAAN') return { kode: 'UNGGAH_BUKTI', label: 'Unggah bukti pelaksanaan', penjelasan: (() => {
+      const belum = tahapBuktiV418.filter(t => !t.selesai);
+      return belum.length
+        ? 'Selesaikan ' + belum.map(t => t.label).join(' dan ')
+          + ': ' + belum.flatMap(t => t.kurang).join(' + ') + '.'
+        : 'Bukti per tahap lengkap.'; })() }; // v4.18 per tahap
     if (tahap === 'BUKTI_LENGKAP') return { kode: 'UNGGAH_DRAFT', label: 'Unggah draft Litmas', penjelasan: 'Unggah draft lalu pilih pemeriksa Anev.' };
     if (tahap === 'LITMAS_SELESAI_DRAFT') return { kode: 'PILIH_ANEV', label: 'Pilih pemeriksa Anev', penjelasan: 'Draft sudah ter-upload, tentukan pemeriksa.' };
     if (tahap === 'ANEV') return { kode: 'MENUNGGU_ANEV', label: 'Menunggu Anev', penjelasan: 'Pantau chat Anev; revisi bila diminta.' };
@@ -18544,6 +18556,7 @@ function statusPelaksanaanLitmas(l) {
     limpah: deteksiLimpahV400.limpah ? 1 : 0, // v4.00
     limpah_ambigu: deteksiLimpahV400.ambigu ? 1 : 0,
     keperluan_surat_tugas: keperluanSuratTugasV400,
+    tahap_bukti: tahapBuktiV418, // v4.18
     alur_baru: alurBaruLitmas(l) ? 1 : 0,
     tahap, label,
     rencana_tanggal_pelaksanaan: rencana,
@@ -18674,31 +18687,22 @@ function statusPelaksanaanLitmas(l) {
 // dikunci gerbang baru (dianggap lulus anev, living documents).
 function kekuranganPelaksanaanV166(l, wajibDraft) {
   if (!alurBaruLitmas(l)) return [];
-  const kurang = [];
   const deteksiKurangV400 = suratTugasLitmasV400
     .deteksiLimpahLitmasV400({ litmas: l, kedudukan: {}, teks: '' });
-  if (deteksiKurangV400.limpah) {
-    // v4.00 limpahan: bukti penjamin yang wajib, bukan klien.
-    if (!dokumenLitmasTerbaru(l.id, JENIS_FOTO_PENJAMIN_V270))
-      kurang.push('foto penjamin (Litmas limpahan)');
-  } else if (!dokumenLitmasTerbaru(l.id, JENIS_FOTO_WAWANCARA_V270)
-      && !dokumenLitmasTerbaru(l.id, JENIS_FOTO_PELAKSANAAN_V166))
-    kurang.push('foto wawancara klien'); // v2.70 penjamin/RT-RW tidak menghalangi
-  // v4.14 — bukan limpahan dua surat tugas Srikandi.
   const petaSuratKurangV414 = suratSrikandiPerKeperluanV414(l, deteksiKurangV400);
-  if (deteksiKurangV400.limpah) {
-    if (!petaSuratKurangV414.KUNJUNGAN_PENJAMIN)
-      kurang.push('surat tugas Srikandi Kunjungan Penjamin (PDF)');
-  } else if (deteksiKurangV400.ambigu) {
-    if (!petaSuratKurangV414.KUNJUNGAN_KLIEN
-        && !petaSuratKurangV414.KUNJUNGAN_PENJAMIN)
-      kurang.push('surat tugas dari Srikandi (PDF)');
-  } else {
-    if (!petaSuratKurangV414.KUNJUNGAN_KLIEN)
-      kurang.push('surat tugas Srikandi Kunjungan Klien (PDF)');
-    if (!petaSuratKurangV414.KUNJUNGAN_PENJAMIN)
-      kurang.push('surat tugas Srikandi Kunjungan Penjamin (PDF)');
-  }
+  // v4.18 — gerbang draft sesuai tahap: semua tahap bukti
+  // (klien + penjamin, limpahan penjamin saja) selesai
+  // menurut item wajibnya; foto penjamin bukan limpahan +
+  // RT/RW diminta tidak menghalangi (v2.70).
+  const kurang = buktiDuaTahapV418.kekuranganTahapV418(
+    buktiDuaTahapV418.tahapBuktiV418({
+      limpah: deteksiKurangV400.limpah, ambigu: deteksiKurangV400.ambigu,
+      fotoKlien: !!(dokumenLitmasTerbaru(l.id, JENIS_FOTO_WAWANCARA_V270)
+        || dokumenLitmasTerbaru(l.id, JENIS_FOTO_PELAKSANAAN_V166)),
+      suratKlien: !!petaSuratKurangV414.KUNJUNGAN_KLIEN,
+      fotoPenjamin: !!dokumenLitmasTerbaru(l.id, JENIS_FOTO_PENJAMIN_V270),
+      fotoRtRw: !!dokumenLitmasTerbaru(l.id, JENIS_FOTO_RT_RW_V270),
+      suratPenjamin: !!petaSuratKurangV414.KUNJUNGAN_PENJAMIN }));
   if (wajibDraft && !dokumenLitmasTerbaru(l.id, JENIS_DRAFT_LITMAS_V166)) kurang.push('laporan Litmas draft');
   return kurang;
 }

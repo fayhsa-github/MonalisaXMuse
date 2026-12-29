@@ -13421,3 +13421,5 @@ Srikandi; antrean otomatis sesudah keputusan, nomor +
 tanggal dari Buku Surat Keluar existing, PK tidak isi
 manual, gerbang final 409. Detail:
 docs/paket/v4.14-dua-surat-srikandi.md. Lokal belum push.
+
+- v4.18 bukti dua tahap klien/penjamin (Fayhsa 29 Des 2026 10:38 WIB): lihat docs/paket/v4.18-bukti-dua-tahap.md.
