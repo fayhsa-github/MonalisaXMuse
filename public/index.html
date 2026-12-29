@@ -41,7 +41,7 @@ try{if(localStorage.getItem('monalisa-sesi')==='1'){document.documentElement.cla
    mengizinkan overlay sesudah login tampil normal. */
 (function(){
 window.__monalisaMasukEksplisitV211=false;
-setTimeout(function(){try{document.documentElement.classList.remove('sesi-mungkin-aktif');}catch(e){}},800);
+setTimeout(function(){try{document.documentElement.classList.remove('sesi-mungkin-aktif');}catch(e){}},12000); /* v4.26 failsafe hanya bila app.js/cek sesi mati total; bukan 0,8 dtk yang melepas login+gedung selagi sesi dicek */
 function diDalamAuth(el){var n=el;while(n){if(n.id==='loginView'||n.id==='changePwView')return true;n=n.parentNode;}return false;}
 try{document.addEventListener('submit',function(e){if(e&&diDalamAuth(e.target))window.__monalisaMasukEksplisitV211=true;},true);}catch(e){}
 function bersihkan(){
@@ -92,6 +92,14 @@ bersihkan();
      dan campuran versi lama (penjaga <head> v2.11 membuang
      overlay asing tanpa aksi Masuk eksplisit). -->
 <div id="toastRoot" aria-live="polite"></div>
+<!-- v4.26 — layar netral cek sesi: HANYA tampil bila penanda
+     perangkat sesi-mungkin-aktif (refresh selagi login).
+     Logo asli + penanda memuat singkat; tanpa form login,
+     tanpa gedung. Tanpa penanda tidak tampil sama sekali
+     (login langsung seperti sebelumnya). Dilepas app.js
+     begitu cek /api/me menjawab: sesi aktif = aplikasi,
+     sesi habis = halaman login bergedung. -->
+<div id="cekSesiV426" role="status" aria-label="Memuat Monalisa"><img src="logo-mark-putih.svg" alt="Logo MONALISA"><span class="cek-sesi-putar-v426" aria-hidden="true"></span></div>
 
 <div id="modalRoot" class="modal-root hidden">
   <div class="modal-backdrop" onclick="if(event.target===this) closeModal()"></div>
@@ -376,6 +384,7 @@ bersihkan();
      tetap mematikan animasi lewat CSS. -->
 <script>(function(){
 function tampilkanLogin(paksa){try{
+try{if(localStorage.getItem('monalisa-sesi')==='1')return;}catch(e){} /* v4.26 penanda sesi ada = cek sesi belum menjawab/sesi aktif: jangan tampilkan login+gedung */
 var login=document.getElementById('loginView');
 var shell=document.getElementById('appShell');
 var ganti=document.getElementById('changePwView');
