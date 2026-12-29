@@ -360,3 +360,5 @@ beda-beda oleh orang atau agen berikutnya.
 
 - **Thumbnail bukti** (v4.23): gambar kecil foto pelaksanaan di checklist Detail Tugas; klik pratinjau besar + unduh, aksesnya gerbang dokumen yang sama.
 - **Pratinjau DOCX** (v4.24): isi draft Litmas DOCX ditampilkan di modal pratinjau hasil konversi lokal server, berkas asli tetap bisa diunduh; bagian Bukti Detail tanpa teks kepala, langsung checklist.
+- **Asesmen otomatis tugas** (v4.25): layanan/tanggal/tempat/tujuan asesmen klien terdaftar turunan episode/tugas Litmas, bukan isian manual PK; foto klien di tengah modal keterangan di bawahnya.
+- **Layar netral cek sesi** (v4.26): logo+penanda memuat singkat saat refresh selagi sesi dicek; bukan halaman login, tanpa gedung.

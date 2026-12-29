@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.24';
+const APP_VERSION = 'v4.25';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -2483,6 +2483,13 @@ async function selesaiFotoKlienV293(catatan) {
   bersihkanCropFoto();
   closeModal();
   toast(catatan || 'Foto klien tersimpan.');
+  // v4.25 — ganti foto dari modal Asesmen kembali ke form itu.
+  if (ASESMEN_FORM && !ASESMEN_FORM.manual && String(ASESMEN_FORM.kid) === String(kid)) {
+    await openAsesmenModal(kid, ASESMEN_FORM.id, {
+      kedudukan_id: ASESMEN_FORM.kedudukan_id,
+      litmas_id: ASESMEN_FORM.litmas_id, tugas_id: ASESMEN_FORM.tugas_id });
+    return;
+  }
   await profil(kid); // avatar Profil 360/asesmen/daftar segar, satu sumber
 }
 // v3.02 — selesai foto Asesmen Manual: pilihan (hasil gradasi
@@ -6062,12 +6069,20 @@ function unggahFotoKlien(kid, input) {
   // Gerbang hak foto klien tetap di server endpoint existing.
   return bukaEditorCropFoto(input, { jenis: 'klien', kid });
 }
-async function hapusFotoKlien(kid) {
+async function hapusFotoKlien(kid, dariAsesmen) {
   if (!confirm('Hapus foto klien ini dari Profil Klien 360 dan daftar klien?')) return;
   try {
     await api('/api/klien/' + kid + '/foto', { method: 'DELETE' });
     toast('Foto klien dihapus.');
     closeModal(); // v2.92 — hapus dari dalam pratinjau foto: tutup dulu
+    // v4.25 — hapus dari modal Asesmen: kembali ke form asesmen
+    // yang sama (konteks tugas utuh), bukan Profil Klien.
+    if (dariAsesmen && ASESMEN_FORM) {
+      await openAsesmenModal(kid, ASESMEN_FORM.id, {
+        kedudukan_id: ASESMEN_FORM.kedudukan_id,
+        litmas_id: ASESMEN_FORM.litmas_id, tugas_id: ASESMEN_FORM.tugas_id });
+      return;
+    }
     await profil(kid);
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -19628,9 +19643,10 @@ function asesmenSegarkanRingkasan() {
   if (!el || !ASESMEN_FORM || !ASESMEN_DEF) return;
   const h = asesmenHitungUI(ASESMEN_DEF, ASESMEN_FORM.jawaban);
   const angka = n => n.toFixed(2).replace('.', ',');
-  el.innerHTML = `<b>RRI:</b> ${h.rri.total} (${h.rri.terjawab}/10) ${h.rri.kategori ? '• ' + h.rri.kategori : ''}
-    &nbsp; <b>Kriminogenik:</b> ${h.krim.total} (${h.krim.terjawab}/30) ${h.krim.kategori ? '• ' + h.krim.kategori : ''}
-    &nbsp; <b>ISPN:</b> ${angka(h.ispn.nilaiFinal)} • ${h.ispn.rekomendasi} (${h.ispn.terjawab}/31)`;
+  const chip = (nama, nilai, sub) => `<span class="asesmen-skor-chip"><b>${nama}</b> ${nilai}<small>${sub}</small></span>`;
+  el.innerHTML = chip('RRI', h.rri.total, (h.rri.terjawab) + '/10' + (h.rri.kategori ? ' • ' + h.rri.kategori : ''))
+    + chip('Kriminogenik', h.krim.total, (h.krim.terjawab) + '/30' + (h.krim.kategori ? ' • ' + h.krim.kategori : ''))
+    + chip('ISPN', angka(h.ispn.nilaiFinal), h.ispn.rekomendasi + ' • ' + h.ispn.terjawab + '/31');
 }
 // ---------- v2.78 — Menu Asesmen Manual ----------
 // Fayhsa: menu khusus asesmen yang tidak ada kaitannya dengan
@@ -19936,7 +19952,7 @@ function asesmenTabsHTMLV278(def, demo, fieldDemo, k) {
         + `<label>Catatan PK — ${esc(dm.short)}</label>
            <textarea id="asCatatanDim${di}" rows="2">${esc(((demo.catatan_dimensi || [])[di]) || '')}</textarea>`;
     }).join('');
-  return `        <div class="modal-tabs-wrap">
+  return `        <div class="modal-tabs-wrap asesmen-tabs-v425">
         ${modalTabsHTML([['tabAsRri', 'RRI', 'shield'], ['tabAsKrim', 'Kriminogenik', 'chart'], ['tabAsIspn', 'ISPN', 'clipboard']], 'tabAsRri')}
         <div class="modal-tab-panel" id="tabAsRri">
           <p class="hint">Pedoman Penggunaan dan Penilaian Instrumen Asesmen Risiko Residivisme Indonesia dan Instrumen Asesmen Kebutuhan Kriminogenik versi 02 Tahun 2021.</p>
@@ -19988,8 +20004,13 @@ function asesmenTabsHTMLV278(def, demo, fieldDemo, k) {
 async function openAsesmenModal(kid, asesmenId, konteks) {
   konteks = konteks || {};
   try {
+    const q425 = new URLSearchParams();
+    if (konteks.kedudukan_id) q425.set('kedudukan_id', konteks.kedudukan_id);
+    if (konteks.litmas_id) q425.set('litmas_id', konteks.litmas_id);
+    if (konteks.tugas_id) q425.set('tugas_id', konteks.tugas_id);
     const [def, d] = await Promise.all([
-      asesmenDefinisiV269(), api('/api/klien/' + kid + '/asesmen')]);
+      asesmenDefinisiV269(),
+      api('/api/klien/' + kid + '/asesmen' + (q425.toString() ? '?' + q425 : ''))]);
     const lama = asesmenId ? (d.daftar || []).find(a => String(a.id) === String(asesmenId)) : null;
     const j0 = (lama && lama.jawaban) || {};
     const isi = (arr, n) => Array.from({ length: n }, (_, i) => (Array.isArray(arr) && arr[i] !== undefined ? arr[i] : null));
@@ -20023,38 +20044,46 @@ async function openAsesmenModal(kid, asesmenId, konteks) {
       // sesudah klien tanda tangan (peringatan jujur, tanda
       // tangan tidak dikosongkan diam-diam).
       ttdPending: null, ttdJawabanBerubah: false,
+      otomatis: d.otomatis || null, // v4.25 layanan/tanggal/tempat/tujuan dari tugas
     };
     const k = d.klien;
     const demo = ASESMEN_FORM.demografi;
     const fieldDemo = (id, label, nilai) => `<label>${label}</label>
       <input id="asDemo_${id}" value="${esc(nilai || '')}">`;
-    openModal('Asesmen — ' + (k.nama || ''),
+    const oto = ASESMEN_FORM.otomatis || {};
+    const layananLabel425 = (lama && lama.layanan_label) || oto.layanan_label
+      || ((d.layanan || []).find(l => String(l.id) === String(ASESMEN_FORM.kedudukan_id)) || {}).label || '';
+    const perluPilihLayanan425 = !lama && !ASESMEN_FORM.kedudukan_id;
+    const tgl425 = (lama && lama.tgl_pelaksanaan) || oto.tgl_pelaksanaan || hariIniLokalISO();
+    const tujuan425 = (lama && lama.tujuan) || oto.tujuan || '';
+    const lokasi425 = (lama && lama.lokasi) || oto.lokasi || '';
+    ASESMEN_FORM.otomatisIsi = { tgl_pelaksanaan: tgl425, tujuan: tujuan425, lokasi: lokasi425 };
+    openModal('Asesmen',
       `<div class="form asesmen-form">
-        <div class="asesmen-identitas">
-          ${k.foto_url ? `<img class="asesmen-foto" src="${esc(k.foto_url)}" alt="Foto klien">`
-            : '<div class="asesmen-foto asesmen-foto-kosong">Belum ada<br>foto klien</div>'}
-          <dl class="kv">
-            <dt>Nama klien</dt><dd><b>${esc(k.nama || '')}</b></dd>
-            <dt>No. Register</dt><dd>${esc(k.no_registrasi || '')}</dd>
-            <dt>Tanggal lahir</dt><dd>${fmtTgl(k.tgl_lahir)}</dd>
-            <dt>Jenis kelamin</dt><dd>${k.jenis_kelamin === 'P' ? 'Perempuan' : k.jenis_kelamin === 'L' ? 'Laki-laki' : '-'}</dd>
-            <dt>Petugas asesmen</dt><dd>${esc(d.petugas.nama || '')}${d.petugas.ada_spesimen_ttd ? ' • spesimen TTD tertempel otomatis' : ' • belum ada spesimen TTD di Profil Saya'}</dd>
-          </dl>
+        <div class="asesmen-kepala-v425">
+          ${k.foto_url ? `<img class="asesmen-foto asesmen-foto-tengah-v425" src="${esc(k.foto_url)}" alt="Foto klien">`
+            : '<div class="asesmen-foto asesmen-foto-kosong asesmen-foto-tengah-v425">Belum ada<br>foto klien</div>'}
+          <div class="asesmen-keterangan-v425"><b>${esc(k.nama || '')}</b>
+            <span>${esc(k.no_registrasi || '')} • ${fmtTgl(k.tgl_lahir)} • ${k.jenis_kelamin === 'P' ? 'Perempuan' : k.jenis_kelamin === 'L' ? 'Laki-laki' : '-'}</span>
+            <span>Petugas: ${esc(d.petugas.nama || '')}${d.petugas.ada_spesimen_ttd ? ' • spesimen TTD otomatis' : ''}</span></div>
+          ${k.boleh_upload_foto ? `<div class="btn-row asesmen-foto-tombol-v425">
+            <label class="ghost sm" style="cursor:pointer;display:inline-flex;align-items:center">${k.foto_url ? 'Ganti Foto' : 'Unggah Foto'}<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="unggahFotoKlien(${kid}, this)"></label>
+            ${k.foto_url ? `<button type="button" class="ghost sm" onclick="hapusFotoKlien(${kid}, true)">Hapus Foto</button>` : ''}
+          </div>` : ''}
         </div>
-        ${k.boleh_upload_foto ? `<label class="ghost sm" style="cursor:pointer;display:inline-block">Ganti Foto Klien (geser &amp; zoom)<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="unggahFotoKlien(${kid}, this)"></label>
-        <p class="hint">Foto satu sumber dengan Profil Klien 360. Simpan asesmen dulu sebelum mengganti foto.</p>` : ''}
-        <label>Layanan klien yang terdaftar <span class="req">*</span></label>
-        <select id="asLayanan" ${lama ? 'disabled' : ''} onchange="asesmenTtdSegarkanV273()">
+        ${perluPilihLayanan425 ? `<label>Layanan klien yang terdaftar <span class="req">*</span></label>
+        <select id="asLayanan" onchange="asesmenTtdSegarkanV273()">
           <option value="">— Pilih layanan terdaftar —</option>
-          ${(d.layanan || []).map(l => `<option value="${l.id}" ${String(ASESMEN_FORM.kedudukan_id) === String(l.id) ? 'selected' : ''}>${esc(l.label)}</option>`).join('')}
+          ${(d.layanan || []).map(l => `<option value="${l.id}">${esc(l.label)}</option>`).join('')}
         </select>
-        ${(d.layanan || []).length ? '' : '<p class="hint">Klien ini belum punya layanan terdaftar — daftarkan dulu lewat Wizard Registrasi.</p>'}
-        <label>Tanggal pelaksanaan asesmen</label>
-        <input id="asTgl" type="date" value="${esc((lama && lama.tgl_pelaksanaan) || hariIniLokalISO())}">
-        <label>Tujuan asesmen</label>
-        <input id="asTujuan" value="${esc((lama && lama.tujuan) || '')}" placeholder="cth: Perencanaan program re-integrasi PB">
-        <label>Lokasi pelaksanaan</label>
-        <input id="asLokasi" value="${esc((lama && lama.lokasi) || '')}" placeholder="cth: Bapas Kelas I Jakarta Barat">
+        ${(d.layanan || []).length ? '' : '<p class="hint">Klien ini belum punya layanan terdaftar — daftarkan dulu lewat Wizard Registrasi.</p>'}`
+        : `<input type="hidden" id="asLayanan" value="${esc(ASESMEN_FORM.kedudukan_id || oto.kedudukan_id || '')}">`}
+        <div class="asesmen-otomatis-v425" role="status">
+          ${layananLabel425 ? `<span><b>Layanan</b> ${esc(layananLabel425)}</span>` : ''}
+          <span><b>Tanggal</b> ${fmtTgl(tgl425)}</span>
+          ${lokasi425 ? `<span><b>Tempat</b> ${esc(lokasi425)}</span>` : ''}
+          ${tujuan425 ? `<span><b>Tujuan</b> ${esc(tujuan425)}</span>` : ''}
+        </div>
         <div id="asesmenRingkasan" class="asesmen-ringkasan" role="status"></div>
         ${asesmenTabsHTMLV278(def, demo, fieldDemo, k)}
         ${d.boleh_isi ? `<p class="hint" id="asesmenTtdHint" role="status"></p>
@@ -20163,9 +20192,10 @@ async function submitAsesmen() {
   const body = {
     kedudukan_id: Number(kedudukanId),
     litmas_id: ASESMEN_FORM.litmas_id, tugas_id: ASESMEN_FORM.tugas_id,
-    tgl_pelaksanaan: document.getElementById('asTgl').value || null,
-    tujuan: document.getElementById('asTujuan').value.trim() || null,
-    lokasi: document.getElementById('asLokasi').value.trim() || null,
+    // v4.25 otomatis sesuai tugas, bukan isian manual dobel
+    tgl_pelaksanaan: (ASESMEN_FORM.otomatisIsi || {}).tgl_pelaksanaan || null,
+    tujuan: (ASESMEN_FORM.otomatisIsi || {}).tujuan || null,
+    lokasi: (ASESMEN_FORM.otomatisIsi || {}).lokasi || null,
     jawaban: ASESMEN_FORM.jawaban, demografi: demo,
     // v2.73 tanda tangan yang diambil sebelum simpan ikut
     // terkirim dan tersimpan bersamaan sekali simpan.

@@ -1538,8 +1538,9 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   Masuk/ganti password (minimum 3,4 dtk, failsafe 5 dtk,
   dibuang dari dokumen sesudah hilang). Boot/refresh sesi
   aktif langsung masuk aplikasi tanpa overlay dan tanpa
-  kedip form (penanda perangkat `monalisa-sesi` menyembunyikan
-  form sesaat selagi cek sesi, batas 0,8 detik di <head>;
+  kedip form/login+gedung (v4.26: penanda perangkat `monalisa-sesi`
+  menyembunyikan seluruh shell login termasuk gedung selagi
+  cek sesi, layar netral logo singkat, failsafe 12 detik;
   penanda dihapus saat logout/sesi berakhir). Selama penanda
   aktif timeline animasi masuk DIBEKUKAN CSS
   (`animation-play-state:paused`, v2.12) supaya urutan masuk
@@ -3739,3 +3740,5 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
 
 - **Bukti Detail thumbnail** (v4.23, screenshot Fayhsa 29 Des 2026 11:19 WIB): chip tahap/surat satu baris ringkas tanpa dobel checklist; foto bukti thumbnail kecil klik pratinjau besar + unduh, thumbnail server ?thumb=1 gerbang hak akses sama endpoint unduh dokumen (sharp 160px); checklist rata tanggal/badge/Unduh/Peta sejajar, HP kanan sejajar isi. Test tools/test-v423.mjs.
 - **Kepala Bukti hilang + pratinjau DOCX** (v4.24, Fayhsa 29 Des 2026 11:28 WIB): bagian Bukti Detail Tugas langsung checklist thumbnail tanpa teks kepala status/rencana/pemeriksa/chip/Berikutnya (info tahap di kepala Detail + checkpoint); draft Litmas DOCX klik pratinjau isi + Download asli, konversi lokal server lib/docx-preview-v424.js tanpa dependensi/kirim keluar, gerbang hak akses persis unduh dokumen, HTML sandbox no-store. Test tools/test-v424.mjs.
+- **Modal Asesmen rapi otomatis tugas** (v4.25, Fayhsa 29 Des 2026 11:33 WIB): foto klien tengah keterangan bawahnya + Ganti/Hapus Foto seperti Profil Klien (kembali ke form asesmen), layanan/tanggal/tempat/tujuan otomatis sesuai tugas satu sumber server asesmenOtomatisV425 tampil ringkasan baca-saja tanpa input manual dobel (pilih layanan hanya tanpa konteks), judul singkat, skor chip, tab berlabel HP. Test tools/test-v425.mjs.
+- **Refresh tanpa login+gedung** (v4.26, Fayhsa 29 Des 2026 11:35 WIB): refresh sesi aktif layar netral logo+penanda memuat singkat selagi cek /api/me, seluruh shell login termasuk gedung sembunyi; login bergedung hanya sesi benar habis/belum login. Test tools/test-v426.mjs.

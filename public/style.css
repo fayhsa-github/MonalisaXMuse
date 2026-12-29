@@ -304,6 +304,18 @@ html[data-tema="terang"] .auth-v8 .kaki{border-top-color:rgba(11,31,58,.16)}
    app.js begitu sesi dipastikan, atau failsafe inline
    0,8 detik. Tanpa penanda tidak ada yang disembunyikan. */
 html.sesi-mungkin-aktif .auth-v8 .bar-atas,html.sesi-mungkin-aktif .auth-v8 .kiri,html.sesi-mungkin-aktif .auth-v8 .kartu{opacity:0;pointer-events:none}
+/* v4.26 — refresh sesi aktif: SELURUH shell login termasuk
+   panggung gedung disembunyikan selagi cek sesi (sebelumnya
+   hanya form, jadi gedung kelihatan sesaat), diganti layar
+   netral logo + penanda memuat singkat. Gedung hanya halaman
+   login/ganti password yang benar-benar tampil. */
+html.sesi-mungkin-aktif .auth-v8{visibility:hidden!important}
+#cekSesiV426{display:none}
+html.sesi-mungkin-aktif #cekSesiV426{display:flex;position:fixed;inset:0;z-index:999;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:linear-gradient(160deg,var(--navy-3,#16365E),var(--navy,#0B1F3A) 70%)}
+#cekSesiV426 img{width:84px;height:84px;object-fit:contain}
+.cek-sesi-putar-v426{width:26px;height:26px;border-radius:50%;border:3px solid rgba(231,206,107,.3);border-top-color:var(--gold-2,#E7CE6B);animation:cekSesiPutarV426 .8s linear infinite}
+@keyframes cekSesiPutarV426{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.cek-sesi-putar-v426{animation:none}}
 /* v2.12 — AKAR animasi login tidak terlihat sesudah v2.11:
    penanda sesi menyembunyikan bar/kutipan/kartu (opacity 0)
    selagi cek sesi, tetapi timeline animasi masuk tetap jalan
@@ -5209,4 +5221,22 @@ html[data-tema="gelap"] .bukti-chip-v409.terbit{color:var(--gold-2)}
   .bukti-thumb-v423{width:46px;height:46px}
   .bukti-kanan-v423{flex-wrap:wrap;width:100%;justify-content:flex-start;padding-left:64px}
   .bukti-baris-v423:not(:has(.bukti-thumb-v423)) .bukti-kanan-v423{padding-left:0}
+}
+
+/* v4.25 — modal Asesmen rapi: foto tengah keterangan bawah,
+   ringkasan otomatis tugas, skor chip, tab berlabel di HP. */
+.asesmen-kepala-v425{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;margin-bottom:12px}
+.asesmen-foto-tengah-v425{width:96px;height:128px}
+.asesmen-keterangan-v425{display:flex;flex-direction:column;gap:2px}
+.asesmen-keterangan-v425 b{font-size:16px}
+.asesmen-keterangan-v425 span{color:var(--muted);font-size:13px}
+.asesmen-foto-tombol-v425{justify-content:center;margin:0}
+.asesmen-otomatis-v425{display:flex;flex-wrap:wrap;gap:6px 14px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin:10px 0;font-size:13px;background:var(--canvas-soft)}
+.asesmen-ringkasan{display:flex;flex-wrap:wrap;gap:8px}
+.asesmen-skor-chip{display:inline-flex;align-items:baseline;gap:6px;border:1px solid var(--line);border-radius:999px;padding:5px 12px;background:var(--canvas-soft)}
+.asesmen-skor-chip small{color:var(--muted);font-size:11.5px}
+@media(max-width:640px){
+  .asesmen-tabs-v425 .modal-tabs.tab-adaptif button{flex:1 1 0;gap:5px;padding:9px 4px;font-size:12px;min-width:0}
+  .asesmen-tabs-v425 .tab-adaptif button:not(.active) .tab-label{max-width:none;opacity:1}
+  .asesmen-tabs-v425 .tab-ikon{display:none}
 }

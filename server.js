@@ -37074,6 +37074,46 @@ app.get('/api/asesmen/definisi', requireAuth, (req, res) => {
     consent: asesmenV269.CONSENT_ASESMEN,
   });
 });
+// v4.25 — isian asesmen otomatis sesuai tugas (Fayhsa 29 Des
+// 2026): layanan dari kedudukan episode, tanggal dari rencana
+// pelaksanaan tugas/surat perintah (selain itu hari ini),
+// tempat dari asal usulan Litmas, tujuan dari layanan.
+// PK tidak mengisi manual dobel; server mengisi yang kosong
+// saat simpan dengan sumber yang sama.
+function asesmenOtomatisV425(k, ked, tugasId, litmasId) {
+  let tugas = null, litmas = null;
+  try {
+    if (tugasId) tugas = db.prepare('SELECT * FROM tugas_pk WHERE id=? AND klien_id IN (?, ?||\'.0\')')
+      .get(Number(tugasId), sid(k.id), sid(k.id)) || null;
+  } catch (e) { tugas = null; }
+  try {
+    const lid = litmasId || (tugas && tugas.litmas_id) || null;
+    if (lid) litmas = db.prepare('SELECT * FROM litmas WHERE id=? AND klien_id IN (?, ?||\'.0\')')
+      .get(Number(lid), sid(k.id), sid(k.id)) || null;
+  } catch (e) { litmas = null; }
+  if (!ked && tugas && tugas.kedudukan_id) {
+    try { ked = db.prepare('SELECT * FROM kedudukan_hukum WHERE id=? AND arsip_pada IS NULL').get(tugas.kedudukan_id) || null; } catch (e) {}
+  }
+  const label = ked ? asesmenLabelLayananV271(k, ked) : null;
+  let tgl = (tugas && tugas.rencana_tanggal_pelaksanaan) || null;
+  if (!tgl && tugas) {
+    try {
+      const sp = db.prepare(`SELECT tanggal_pelaksanaan FROM buku_surat_perintah
+        WHERE tugas_id=? AND tanggal_pelaksanaan IS NOT NULL AND status<>'BATAL'
+        ORDER BY id DESC LIMIT 1`).get(tugas.id);
+      tgl = sp ? sp.tanggal_pelaksanaan : null;
+    } catch (e) {}
+  }
+  if (!tgl) tgl = new Date().toLocaleDateString('en-CA');
+  const tempat = (litmas && (litmas.asal || litmas.pemohon)) || k.asal || 'Bapas Kelas I Jakarta Barat';
+  const tujuan = label
+    ? (String(label).startsWith('Litmas')
+      ? 'Penelitian Kemasyarakatan ' + String(label).replace(/^Litmas\s*/, '')
+      : 'Asesmen ' + label)
+    : null;
+  return { kedudukan_id: ked ? ked.id : null, layanan_label: label,
+    tgl_pelaksanaan: tgl, tujuan, lokasi: tempat };
+}
 app.get('/api/klien/:id/asesmen', requireAuth, (req, res) => {
   const k = klienUntukFotoHpV159(req);
   if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
@@ -37100,6 +37140,9 @@ app.get('/api/klien/:id/asesmen', requireAuth, (req, res) => {
       boleh_upload_foto: bolehKelolaFotoKlienV159(req.user, k),
     },
     layanan: layananOptions,
+    otomatis: asesmenOtomatisV425(k,
+      layananOptions.find(l => String(l.id) === String(req.query.kedudukan_id || '')) || null,
+      req.query.tugas_id || null, req.query.litmas_id || null),
     daftar,
     boleh_isi: asesmenBolehTulisV269(req.user, k),
     petugas: { id: req.user.id, nama: req.user.nama, nip: req.user.nip || null,
@@ -37153,7 +37196,10 @@ function asesmenSimpanV269(req, res, existing) {
   const demografi = (b.demografi && typeof b.demografi === 'object') ? b.demografi : {};
   const hasil = asesmenV269.hitungAsesmen(jawaban);
   const teks = (v, maks) => (v === null || v === undefined ? null : String(v).trim().slice(0, maks) || null);
-  const tgl = teks(b.tgl_pelaksanaan, 10);
+  const oto425 = asesmenOtomatisV425(k, ked, b.tugas_id, b.litmas_id);
+  const tgl = teks(b.tgl_pelaksanaan, 10) || oto425.tgl_pelaksanaan;
+  const tujuan425 = teks(b.tujuan, 200) || oto425.tujuan;
+  const lokasi425 = teks(b.lokasi, 200) || oto425.lokasi;
   let id = existing ? existing.id : null;
   // v2.73 satu transaksi: asesmen + tanda tangan klien +
   // segarkan risiko tersimpan bersamaan atau tidak sama sekali.
@@ -37162,7 +37208,7 @@ function asesmenSimpanV269(req, res, existing) {
       db.prepare(`UPDATE asesmen_klien SET tgl_pelaksanaan=?, tujuan=?, lokasi=?,
           jawaban_json=?, demografi_json=?, hasil_json=?, risiko_badge=?, risiko_detail=?,
           petugas_id=?, updated_at=datetime('now','localtime') WHERE id=?`)
-        .run(tgl, teks(b.tujuan, 200), teks(b.lokasi, 200),
+        .run(tgl, tujuan425, lokasi425,
           JSON.stringify(jawaban), JSON.stringify(demografi), JSON.stringify(hasil),
           hasil.risikoBadge, hasil.risikoDetail, sid(req.user.id), id);
       if (ttdBaru) {
@@ -37180,7 +37226,7 @@ function asesmenSimpanV269(req, res, existing) {
            ttd_klien_png,ttd_klien_pada)
           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,CASE WHEN ? IS NULL THEN NULL ELSE datetime('now','localtime') END)`)
         .run(sid(k.id), sid(ked.id), litmasId || null, tugasId || null, sid(req.user.id),
-          tgl, teks(b.tujuan, 200), teks(b.lokasi, 200),
+          tgl, tujuan425, lokasi425,
           JSON.stringify(jawaban), JSON.stringify(demografi), JSON.stringify(hasil),
           hasil.risikoBadge, hasil.risikoDetail, ttdBaru, ttdBaru);
       id = info.lastInsertRowid;
