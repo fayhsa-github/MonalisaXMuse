@@ -5090,3 +5090,52 @@ html[data-tema="gelap"] .bukti-chip-v409.terbit{color:var(--gold-2)}
   .fan-aksi-v408{display:flex;justify-content:flex-end;width:100%}
   .fan-label-v408{max-width:118px}
 }
+
+/* v4.15 — ikon kipas SVG kontras + Klien Bimbingan kipas
+   ke kanan (screenshot Fayhsa 29 Des 2026 10:21 WIB):
+   ikon currentColor terang di lingkaran navy, gelap di
+   emas, border emas agar lingkaran terbaca di tema
+   gelap. Klien Bimbingan kolom Aksi di kiri, kipas
+   menyebar ke kanan label di kanan lingkaran, tidak
+   menimpa header Catatan Terakhir. Tugas Saya tetap
+   kipas ke kiri. */
+.fan-lingkaran-v408{background:var(--navy-3,#16365e);color:#fff;border:2px solid var(--gold-2,#e7ce6b)}
+.fan-item-v408.emas .fan-lingkaran-v408{background:var(--gold,#c9a227);color:#231a00;border-color:#fff3c4}
+.fan-item-v408.nonaktif .fan-lingkaran-v408{background:#64748b;color:#fff;border-color:#cbd5e1}
+.fan-ikon-v415{width:21px;height:21px;display:block;color:inherit}
+.bimbingan-tabel-v415 .col-aksi-bimbingan-v415{width:96px;text-align:left}
+.fan-item-v408.kanan-v415{flex-direction:row-reverse;transform:translate(-20px,-50%) scale(.45)}
+.fan-item-v408.kanan-v415.buka{transform:translate(-20px,-50%) scale(1)}
+.fan-item-v408.kanan-v415 .fan-label-v408{text-align:left}
+@media(max-width:640px){
+  .fan-ikon-v415{width:20px;height:20px}
+  .fan-item-v408.kanan-v415{transform:translate(-19px,-50%) scale(.45)}
+  .fan-item-v408.kanan-v415.buka{transform:translate(-19px,-50%) scale(1)}
+  .bimbingan-tabel-v415 td.col-aksi-bimbingan-v415{grid-column:1/-1;order:99;text-align:left;width:auto}
+  .bimbingan-tabel-v415 td.col-aksi-bimbingan-v415::before{display:none}
+  .bimbingan-tabel-v415 .fan-aksi-v408{display:flex;justify-content:flex-start;width:100%}
+}
+
+/* v4.16 — mobile Tugas Saya rapi (screenshot Fayhsa
+   29 Des 2026 10:24 WIB): kartu rata atas, kipas HP
+   jadi lembar aksi bawah, label horizontal wrap kata
+   bukan huruf, tombol Aksi utuh dalam kartu. */
+.fan-label-v408{overflow-wrap:normal;word-break:normal;hyphens:none}
+@media(max-width:640px){
+  .tugas-tabel tr,.monlit-tabel tr,.tabel-rapi-v407 tr{align-items:start}
+  .tugas-tabel td,.monlit-tabel td,.tabel-rapi-v407 td{align-self:start}
+  .tugas-tabel .col-tenggat,.tugas-tabel .col-status{align-self:start}
+  .tugas-tabel .col-aksi{box-sizing:border-box;padding-right:2px}
+  .fan-tombol-v408{max-width:100%;white-space:nowrap}
+  .fan-lembar-overlay-v416{background:rgba(11,31,58,.45);display:flex;align-items:flex-end}
+  .fan-lembar-v416{position:relative;inset:auto;width:100%;max-height:82dvh;overflow-y:auto;box-sizing:border-box;padding:14px 16px calc(14px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0;background:var(--card,#fff);color:var(--ink);box-shadow:0 -8px 32px rgba(11,31,58,.30)}
+  .fan-lembar-judul-v416{font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:0 0 10px;overflow-wrap:anywhere}
+  .fan-lembar-item-v416{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;min-height:52px;padding:6px 8px;border:0;border-radius:12px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+  .fan-lembar-item-v416:hover,.fan-lembar-item-v416:focus-visible{background:var(--pastel,rgba(22,48,92,.08));outline:none}
+  .fan-lembar-item-v416.emas .fan-lingkaran-v408{background:var(--gold,#c9a227);color:#231a00;border-color:#fff3c4}
+  .fan-lembar-item-v416.nonaktif{cursor:not-allowed;color:var(--muted)}
+  .fan-lembar-item-v416.nonaktif .fan-lingkaran-v408{background:#64748b;color:#fff;border-color:#cbd5e1}
+  .fan-lembar-label-v416{flex:1;min-width:0;font-size:14.5px;font-weight:600;line-height:1.35;overflow-wrap:normal;word-break:normal;hyphens:none}
+  .fan-lembar-berikut-v416{display:block;font-size:11.5px;font-weight:650;color:var(--gold,#c9a227);text-transform:uppercase;letter-spacing:.04em}
+  .fan-lembar-tutup-v416{width:100%;min-height:44px;margin-top:10px;border:1px solid var(--hairline);border-radius:999px;background:none;color:var(--ink);font:inherit;font-weight:650;cursor:pointer}
+}

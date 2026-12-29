@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.14';
+const APP_VERSION = 'v4.15';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -14377,15 +14377,16 @@ async function renderKlienBimbinganV404(v) {
     <div class="toolbar"><span class="chip">${rows.length} klien aktif</span>
     <span class="chip">${jatuh} wajib lapor jatuh tempo</span>
     <span class="chip">${h7} H-7 pengakhiran</span></div>
-    ${rows.length ? `<div class="table-wrap tabel-rapi-v407"><table class="tabel-rapi-v407">
-      <thead><tr><th>Klien</th><th>Program</th><th>Wajib Lapor Berikut</th><th>Akhir Bimbingan</th><th>Catatan Terakhir</th><th>Aksi</th></tr></thead>
+    ${rows.length ? `<div class="table-wrap tabel-rapi-v407"><table class="tabel-rapi-v407 bimbingan-tabel-v415">
+      <thead><tr><th class="col-aksi-bimbingan-v415">Aksi</th><th>Klien</th><th>Program</th><th>Wajib Lapor Berikut</th><th>Akhir Bimbingan</th><th>Catatan Terakhir</th></tr></thead>
       <tbody>${rows.map(k => `<tr>
+        <td class="col-aksi-bimbingan-v415" data-label="Aksi">${aksiKlienBimbinganHTMLV408(k)}</td>
         <td data-label="Klien"><button class="linklike nama-klien-v407" onclick="show('profil',${k.id})"><b>${esc(k.nama)}</b></button>${k.no_registrasi ? `<br><span class="muted small">${esc(k.no_registrasi)}</span>` : ''}</td>
         <td data-label="Program">${esc(k.jenis || k.program || '-')}</td>
         <td data-label="Wajib Lapor Berikut">${k.wajib_lapor_berikut ? fmtTgl(k.wajib_lapor_berikut) : '—'}${k.wajib_lapor_jatuh_tempo ? ' <span class="badge warn">Jatuh tempo</span>' : ''}</td>
         <td data-label="Akhir Bimbingan">${k.tgl_akhir ? fmtTgl(k.tgl_akhir) : '—'}${k.h7_pengakhiran ? ' <span class="badge danger">H-7 pengakhiran</span>' : ''}</td>
         <td data-label="Catatan Terakhir">${k.catatan_terakhir ? fmtTgl(k.catatan_terakhir) : 'Belum ada'}${k.jumlah_catatan ? `<br><span class="muted small">${k.jumlah_catatan} catatan</span>` : ''}</td>
-        <td data-label="Aksi">${aksiKlienBimbinganHTMLV408(k)}</td></tr>`).join('')}</tbody></table></div>`
+        </tr>`).join('')}</tbody></table></div>`
     : emptyState('👥', 'Belum ada klien bimbingan', 'Klien Aktif Bimbingan caseload Anda tampil di sini.')}
   </div>`;
 }
@@ -14573,9 +14574,27 @@ function tombolAsesmenTugasV271(t, kelas) {
 // ke tombol Aksi. Pola sama Klien Bimbingan; Monitoring
 // tanpa kolom Aksi (baris klik) tidak dipaksakan.
 const FAN_AKSI_V408 = {};
-function fanAksiHTMLV408(id, items, labelAria) {
-  FAN_AKSI_V408[id] = items;
-  return `<span class="fan-aksi-v408"><button type="button" class="fan-tombol-v408" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(labelAria || 'Aksi')}" onclick="toggleFanAksiV408(this,'${id}')">Aksi <span aria-hidden="true">‹</span></button></span>`;
+// v4.15 — ikon lingkaran kipas SVG currentColor (screenshot
+// Fayhsa 29 Des 2026 10:21 WIB: ikon emoji/glyph tidak
+// kelihatan di tema gelap). Stroke terang di lingkaran
+// navy, gelap di lingkaran emas, ukuran jelas 21px.
+function fanIkonSVGV415(ikon) {
+  const jalur = {
+    '📎': '<path d="m21 12.5-8.7 8.7a5.5 5.5 0 0 1-7.8-7.8L13 5a3.7 3.7 0 0 1 5.2 5.2l-8.2 8.2a1.85 1.85 0 0 1-2.6-2.6L14.5 8.7"/>',
+    'ⓘ': '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>',
+    '⚖': '<path d="M12 3v18"/><path d="M5 21h14"/><path d="M12 6H5m7 0h7"/><path d="m5 6-2.5 6a3.5 3.5 0 0 0 5 0L5 6Zm14 0-2.5 6a3.5 3.5 0 0 0 5 0L19 6Z"/>',
+    '✉': '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+    '👁': '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/>',
+    '🗓': '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4m8-4v4M3 10h18"/>',
+    '📋': '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4a3 3 0 0 1 6 0M9 11h6M9 15h4"/>',
+    '✓': '<path d="m4.5 12.5 5 5 10-11"/>',
+  }[ikon] || '<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>';
+  return `<svg class="fan-ikon-v415" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${jalur}</svg>`;
+}
+function fanAksiHTMLV408(id, items, labelAria, arah) {
+  FAN_AKSI_V408[id] = { items, arah: arah === 'kanan' ? 'kanan' : 'kiri' };
+  const kanan = arah === 'kanan';
+  return `<span class="fan-aksi-v408${kanan ? ' fan-kanan-v415' : ''}"><button type="button" class="fan-tombol-v408" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(labelAria || 'Aksi')}" onclick="toggleFanAksiV408(this,'${id}')">Aksi <span aria-hidden="true">${kanan ? '›' : '‹'}</span></button></span>`;
 }
 function tutupFanAksiV408(kembaliFokus) {
   const ov = document.querySelector('.fan-overlay-v408');
@@ -14594,15 +14613,26 @@ function tutupFanAksiV408(kembaliFokus) {
 // atas/kanan. Desktop tetap kipas ke kiri kolom kanan.
 // x = pusat lingkaran; tepi kiri item (label+lingkaran)
 // dijepit >= 8px, tepi kanan <= lebar layar - 8px.
-function fanGeometriV411(cx, cy0, jumlah, vw, vh) {
+function fanGeometriV411(cx, cy0, jumlah, vw, vh, arahFan) {
   const hp = vw <= 640;
   const lingkaran = hp ? 38 : 40;
   const labelMaks = hp ? 118 : 172;
   const lebarItem = labelMaks + 8 + lingkaran;
-  const xMin = lebarItem - lingkaran / 2 + 8;
-  const xMaks = Math.max(xMin, vw - 8 - lingkaran / 2);
+  const kanan = arahFan === 'kanan';
+  // v4.15 — kipas kanan (Klien Bimbingan, tombol Aksi di
+  // kiri): lingkaran di kiri label, item melebar ke kanan;
+  // tepi kiri item >= 8px, tepi kanan <= lebar layar - 8px.
+  const xMin = kanan ? 8 + lingkaran / 2
+    : lebarItem - lingkaran / 2 + 8;
+  const xMaks = Math.max(xMin, kanan
+    ? vw - 8 - (lebarItem - lingkaran / 2)
+    : vw - 8 - lingkaran / 2);
   let radius, sudutAwal, sebar, arah;
-  if (hp) {
+  if (kanan) {
+    radius = Math.max(60, Math.min(88, vw * 0.24, vh * 0.30));
+    sebar = Math.min(110, Math.max(56, (jumlah - 1) * 55));
+    sudutAwal = -sebar / 2; arah = 1;
+  } else if (hp) {
     radius = Math.max(56, Math.min(92, vw * 0.27, vh * 0.30));
     if (cx - xMin >= radius * 0.55) {
       sudutAwal = 282; arah = -1;
@@ -14625,13 +14655,13 @@ function fanGeometriV411(cx, cy0, jumlah, vw, vh) {
       y: Math.max(30, Math.min(vh - 30, cy + Math.sin(sudut) * radius)),
     };
   });
-  return { hp, radius, xMin, xMaks, lebarItem, lingkaran, points };
+  return { hp, kanan, radius, xMin, xMaks, lebarItem, lingkaran, points };
 }
 function toggleFanAksiV408(btn, id) {
   const sudah = document.querySelector('.fan-overlay-v408');
   if (sudah && sudah._tombol === btn) { tutupFanAksiV408(true); return; }
   tutupFanAksiV408(false);
-  const items = FAN_AKSI_V408[id] || [];
+  const fan = FAN_AKSI_V408[id] || {}; const items = fan.items || fan || []; const arahFan = fan.arah || 'kiri';
   if (!items.length) return;
   const ov = document.createElement('div');
   ov.className = 'fan-overlay-v408';
@@ -14644,21 +14674,78 @@ function toggleFanAksiV408(btn, id) {
   ov.appendChild(menu);
   document.body.appendChild(ov);
   btn.setAttribute('aria-expanded', 'true');
+  // v4.16 — HP sempit: lembar aksi bawah rapi (screenshot
+  // Fayhsa 29 Des 2026 10:24 WIB: label kipas panjang
+  // huruf bertumpuk vertikal keluar kartu, lingkaran
+  // menimpa Status). Baris lingkaran + label horizontal
+  // wrap kata, enam aksi dua keperluan muat digulir.
+  if (window.innerWidth <= 640) {
+    ov.classList.add('fan-lembar-overlay-v416');
+    menu.className = 'fan-lembar-v416';
+    const judul = document.createElement('div');
+    judul.className = 'fan-lembar-judul-v416';
+    judul.textContent = btn.getAttribute('aria-label') || 'Aksi';
+    menu.appendChild(judul);
+    const elsLembar = items.map(it => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'fan-lembar-item-v416' + (it.emas ? ' emas' : '')
+        + (it.nonaktif ? ' nonaktif' : '');
+      b.setAttribute('role', 'menuitem');
+      if (it.nonaktif) { b.disabled = true; b.title = it.alasan || ''; }
+      if (it.attrs) Object.entries(it.attrs)
+        .forEach(([k, v]) => b.setAttribute(k, v));
+      b.innerHTML = `<span class="fan-lingkaran-v408" aria-hidden="true">${fanIkonSVGV415(it.ikon)}</span>`
+        + `<span class="fan-lembar-label-v416">${esc(it.label)}`
+        + (it.emas ? ' <span class="fan-lembar-berikut-v416">langkah berikutnya</span>' : '')
+        + '</span>';
+      b.setAttribute('aria-label', it.label
+        + (it.emas ? ' (langkah berikutnya)' : '')
+        + (it.nonaktif && it.alasan ? ' — ' + it.alasan : ''));
+      if (it.onclick) b.setAttribute('onclick', it.onclick);
+      b.addEventListener('click', () => tutupFanAksiV408(false));
+      menu.appendChild(b);
+      return b;
+    });
+    const tutup = document.createElement('button');
+    tutup.type = 'button';
+    tutup.className = 'fan-lembar-tutup-v416';
+    tutup.textContent = 'Tutup';
+    tutup.addEventListener('click', () => tutupFanAksiV408(true));
+    menu.appendChild(tutup);
+    ov.addEventListener('click', e => {
+      if (e.target === ov) tutupFanAksiV408(true);
+    });
+    ov.addEventListener('keydown', e => {
+      const aktif = elsLembar.filter(b => !b.disabled);
+      const idx = aktif.indexOf(document.activeElement);
+      if (e.key === 'Escape') { e.preventDefault(); tutupFanAksiV408(true); }
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const d = e.key === 'ArrowDown' ? 1 : -1;
+        (aktif[(idx + d + aktif.length) % aktif.length] || aktif[0])?.focus();
+      }
+    });
+    const pertamaLembar = elsLembar.find((b, i) => items[i].emas && !b.disabled)
+      || elsLembar.find(b => !b.disabled);
+    setTimeout(() => pertamaLembar && pertamaLembar.focus(), 60);
+    return;
+  }
   const r = btn.getBoundingClientRect();
   const cx = r.left + r.width / 2, cy0 = r.top + r.height / 2;
   const geo = fanGeometriV411(cx, cy0, items.length,
-    window.innerWidth, window.innerHeight);
+    window.innerWidth, window.innerHeight, arahFan);
   const els = items.map((it, i) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'fan-item-v408' + (it.emas ? ' emas' : '')
+    b.className = 'fan-item-v408' + (arahFan === 'kanan' ? ' kanan-v415' : '') + (it.emas ? ' emas' : '')
       + (it.nonaktif ? ' nonaktif' : '');
     b.setAttribute('role', 'menuitem');
     if (it.nonaktif) { b.disabled = true; b.title = it.alasan || ''; }
     if (it.attrs) Object.entries(it.attrs)
       .forEach(([k, v]) => b.setAttribute(k, v));
     b.innerHTML = `<span class="fan-label-v408">${esc(it.label)}</span>`
-      + `<span class="fan-lingkaran-v408" aria-hidden="true">${it.ikon || '•'}</span>`;
+      + `<span class="fan-lingkaran-v408" aria-hidden="true">${fanIkonSVGV415(it.ikon)}</span>`;
     b.setAttribute('aria-label', it.label
       + (it.emas ? ' (langkah berikutnya)' : '')
       + (it.nonaktif && it.alasan ? ' — ' + it.alasan : ''));
@@ -14695,7 +14782,12 @@ function toggleFanAksiV408(btn, id) {
   setTimeout(() => pertama && pertama.focus(), 60);
 }
 window.addEventListener('resize', () => tutupFanAksiV408(false));
-window.addEventListener('scroll', () => tutupFanAksiV408(false), true);
+window.addEventListener('scroll', e => {
+  // v4.16 — gulir di dalam lembar aksi HP tidak menutupnya.
+  if (e.target && e.target.closest
+    && e.target.closest('.fan-lembar-v416')) return;
+  tutupFanAksiV408(false);
+}, true);
 function aksiKlienBimbinganHTMLV408(k) {
   return fanAksiHTMLV408('bimbingan-' + k.id, [
     k.wajib_lapor_berikut
@@ -14705,7 +14797,7 @@ function aksiKlienBimbinganHTMLV408(k) {
           alasan: 'belum ada jadwal wajib lapor berikutnya' },
     { label: 'Profil & Riwayat', ikon: 'ⓘ',
       onclick: `show('profil',${k.id})` },
-  ], 'Aksi klien bimbingan ' + (k.nama || ''));
+  ], 'Aksi klien bimbingan ' + (k.nama || ''), 'kanan'); // v4.15 sebar ke kanan
 }
 function aksiTugasHTML(t) {
   const pel = t.pelaksanaan; const alurBaru = !!(pel && pel.alur_baru);

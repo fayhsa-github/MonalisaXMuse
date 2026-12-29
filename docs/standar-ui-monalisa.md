@@ -167,9 +167,19 @@ tidak disalin.
   radius dibatasi layar. Di HP tombol Aksi rata kanan
   bawah kartu dan kipas membuka **kiri-atas di dalam
   viewport** (label utuh, tepi item dijepit 8px; ruang
-  kiri kurang busur atas/kanan) — v4.11. Klik luar/Esc menutup,
+  kiri kurang busur atas/kanan) — v4.11. Ikon lingkaran
+  kipas SVG `currentColor` terang di navy / gelap di
+  emas + border emas, terbaca dua tema (v4.15).
+  Klien Bimbingan kolom Aksi di kiri, kipas menyebar
+  **ke kanan** label di kanan lingkaran (v4.15);
+  Tugas Saya tetap kipas ke kiri. Klik luar/Esc menutup,
   keyboard panah berpindah. Tabel tanpa kolom Aksi
-  (baris klik) tidak dipaksakan.
+  (baris klik) tidak dipaksakan. **HP (<=640px) kipas
+  diganti lembar aksi bawah** (v4.16): baris lingkaran
+  + label horizontal wrap kata (tidak pernah huruf
+  bertumpuk), langkah berikutnya emas, Tutup,
+  safe-area, bisa digulir; kartu HP rata atas dan
+  tombol Aksi utuh dalam kartu.
 
 ## 7. Checkpoint / timeline tahap
 
