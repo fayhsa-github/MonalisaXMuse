@@ -18,7 +18,7 @@ for (const f of ['public/app.js', 'server.js']) {
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.45', app.includes("APP_VERSION = 'v4.45'"));
+cek('APP_VERSION v4.46', app.includes("APP_VERSION = 'v4.46'"));
 cek('tidak ada label No/Nomor Permintaan di permukaan web',
   !/No Permintaan|Nomor Permintaan|no permintaan|nomor permintaan Litmas/.test(app));
 cek('kolom pertama Litmas + cetak Nomor Register Litmas',
