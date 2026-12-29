@@ -117,6 +117,8 @@ const checkpointV402 = require('./lib/checkpoint-tahap-v402');
 const sidangTppV438 = require('./lib/sidang-tpp-v438');
 // v4.39 — filter + paginasi menu Registrasi.
 const registrasiFilterV439 = require('./lib/registrasi-filter-v439');
+// v4.40 — fokus Data Anak Belum Lengkap registrasi 2027+.
+const dataAnakV440 = require('./lib/data-anak-fokus-2027-v440');
 // v3.10 — AI lokal "Sempurnakan dengan AI" khusus PK: model
 // bahasa jalan lokal di PC (127.0.0.1 saja), teks draft PK
 // tidak pernah ke layanan luar; prompt terkunci di lib,
@@ -11823,7 +11825,7 @@ app.post('/api/mobile/v1/sidang-tpp/:jadwal_id/daftar',
     // v3.95 — gerbang belakang anak belum lengkap yang
     // sama persis jalur web (satu definisi server).
     const gerbangAnakMobile =
-      gerbangDataAnakBelumLengkapV395(lit.klien_id);
+      gerbangDataAnakBelumLengkapV395(lit.klien_id, lit);
     if (gerbangAnakMobile) {
       return res.status(400).json({
         error: dataAnakV395.pesanGerbangDataAnakV395(
@@ -15872,7 +15874,7 @@ function tempelPasalGabunganV394(obj, jsonTeks, pasalTeks, refId) {
     daftar.map(x => x.kategori).filter(Boolean))];
   return obj;
 }
-function klienDetail(k, user) {
+function klienDetail(k, user, opsiDataAnakV440) {
   const id = k.id;
   // v1.20.5 — ketahanan tipe kolom (pola v1.20.1): tabel hasil ekspor
   // (kedudukan_hukum, litmas, penjamin) mendeklarasikan klien_id sebagai
@@ -16074,10 +16076,11 @@ function klienDetail(k, user) {
   // Riwayat klasifikasi tetap terbaca di menu Fase/Profil 360.
   return {
     ...k,
-    // v3.95 — Data Anak Belum Lengkap turunan (penjamin
-    // aktif yang sama dengan tampilan Profil); Dewasa
-    // berlaku=false, tidak ada penanda.
-    data_belum_lengkap: dataAnakV395.statusDataAnakV395(k, pjAktifDetail),
+    // v3.95+v4.40 — Data Anak Belum Lengkap turunan;
+    // penanda Profil hanya registrasi 2027+, pintu Ubah
+    // Data Registrasi memunculkan juga selain 2027.
+    data_belum_lengkap: statusDataAnakUntukKlienV395(
+      k, opsiDataAnakV440, pjAktifDetail),
     // v1.59 — foto terbaru + riwayat nomor HP + hak aksi pemakai ini
     // (gerbang server tetap penentu; bendera hanya untuk tombol UI).
     foto: fotoKlien,
@@ -20290,7 +20293,7 @@ app.post('/api/litmas/:id/anev', requireAuth, requirePemeriksaAnev, (req, res) =
   // boleh (revisi draft PK tidak dihambat data register).
   // Dewasa tidak kena gerbang ini sama sekali.
   if (hasil === 'LAYAK_SIDANG') {
-    const gerbangAnak = gerbangDataAnakBelumLengkapV395(l.klien_id);
+    const gerbangAnak = gerbangDataAnakBelumLengkapV395(l.klien_id, l);
     if (gerbangAnak) {
       return res.status(400).json({
         error: dataAnakV395.pesanGerbangDataAnakV395(
@@ -21892,7 +21895,7 @@ app.post('/api/sidang/:id/klien', requireAuth, (req, res) => {
   // v3.95 — gerbang belakang yang sama di pendaftaran
   // peserta Sidang TPP (mis. Layak sebelum v3.95): anak
   // belum lengkap ditolak menyebut kurangnya.
-  const gerbangAnakSidang = gerbangDataAnakBelumLengkapV395(l.klien_id);
+  const gerbangAnakSidang = gerbangDataAnakBelumLengkapV395(l.klien_id, l);
   if (gerbangAnakSidang) {
     return res.status(400).json({
       error: dataAnakV395.pesanGerbangDataAnakV395(
@@ -25825,9 +25828,25 @@ app.get('/api/registrasi', requireAuth, (req, res) => {
   // terlihat (belum terikat klien).
   // v1.10 — PK pemegang fungsi Operator Registrasi melihat antrean penuh
   // seperti staff (bukan hanya caseload-nya).
+  // v4.41 — PK episode registrasi: penunjukan PK menempel di
+  // kedudukan/alur/tugas episode, klien.pk_id bisa kosong atau
+  // PK lain (klien beberapa episode). Scope lama hanya
+  // klien.pk_id membuat registrasi PK itu sendiri hilang dari
+  // tabel filter. Satu predikat untuk PK murni + pengecualian
+  // caseload sendiri pada scope kategori seksi.
+  const pkEpisodeSQL = `(k.pk_id = ? OR kh.pk_id = ?
+    OR EXISTS (SELECT 1 FROM alur_kasus a441
+      JOIN kedudukan_hukum kh441 ON kh441.id=a441.kedudukan_id
+      WHERE a441.registrasi_id=r.id AND kh441.pk_id=?
+        AND kh441.arsip_pada IS NULL)
+    OR EXISTS (SELECT 1 FROM tugas_pk t441
+      WHERE t441.registrasi_id=r.id AND t441.pk_id=?))`;
+  const pkEpisodeParams = Array(4).fill(String(req.user.id));
+  let scopeTeksV441 = 'semua registrasi';
   if (req.user.peran === 'PK' && !punyaFungsi(req.user.id, 'OPERATOR_REGISTRASI')
       && !punyaPeran(req.user, 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER')) {
-    where += ' AND k.pk_id = ?'; params.push(String(req.user.id));
+    where += ` AND ${pkEpisodeSQL}`; params.push(...pkEpisodeParams);
+    scopeTeksV441 = 'registrasi klien caseload Anda sendiri';
   } else {
     // v3.90 — baca antrean ikut scope kategori satu sumber
     // (kategoriScopeUser): Kasi/Kasubsi + peran tambahan Kasubsi
@@ -25836,8 +25855,12 @@ app.get('/api/registrasi', requireAuth, (req, res) => {
     // Kasubsi melihat semua kategori.
     const katScope = kategoriScopeUser(req.user);
     if (katScope.length) {
-      where += ` AND (r.klien_id IS NULL OR k.kategori IN (${katScope.map(() => '?').join(',')}) OR k.pk_id = ?)`;
-      params.push(...katScope, String(req.user.id));
+      where += ` AND (r.klien_id IS NULL OR k.kategori IN (${katScope.map(() => '?').join(',')}) OR ${pkEpisodeSQL})`;
+      params.push(...katScope, ...pkEpisodeParams);
+      const katNyata = katScope.filter(k => k === 'Anak' || k === 'Dewasa');
+      scopeTeksV441 = katNyata.length
+        ? `registrasi kategori ${katNyata.join(' + ')} sesuai seksi Anda, registrasi PK Anda sendiri, dan yang belum terikat klien`
+        : 'registrasi PK Anda sendiri dan yang belum terikat klien (seksi peran tambahan belum Anak/Dewasa — minta Admin TU memeriksa peran tambahan)';
     }
   }
   // v4.39 — filter pencarian/kategori/status/tahap/PK/tahun/
@@ -25882,9 +25905,12 @@ app.get('/api/registrasi', requireAuth, (req, res) => {
     tahun_registrasi: registrasiFilterV439.tahunRegistrasiV439(r),
     penjamin_status: r.penjamin_nama ? 'ADA' : (r.penjamin_dilewati ? 'DILEWATI' : 'BELUM'),
     data_belum_lengkap: r.klien_kategori === 'Anak' && r.klien_id
-      ? statusDataAnakUntukKlienIdV395(r.klien_id) : null,
+      ? statusDataAnakUntukKlienIdV395(r.klien_id,
+        { tahun_registrasi: registrasiFilterV439.tahunRegistrasiV439(r) })
+      : null,
     layanan_jenis: r.layanan_jenis || 'Belum assign' }));
-  const meta = registrasiFilterV439.opsiFilterRegistrasiV439(dasar);
+  const meta = { ...registrasiFilterV439.opsiFilterRegistrasiV439(dasar),
+    scope_teks: scopeTeksV441 }; // v4.41 keterangan scope tampil di UI
   const semua = registrasiFilterV439.saringRegistrasiV439(dasar, {
     q, kategori: req.query.kategori, status: req.query.status,
     tahap: req.query.tahap, jenis_masuk: req.query.jenis_masuk,
@@ -25905,26 +25931,80 @@ app.get('/api/registrasi', requireAuth, (req, res) => {
 // Monitoring, dan detail klien. Tanpa kolom status
 // manual: lengkap = field wajib-lengkap lib terisi,
 // penanda hilang otomatis. Dewasa tidak pernah kena.
-function statusDataAnakUntukKlienV395(klien) {
-  if (!klien || klien.kategori !== 'Anak') {
-    return dataAnakV395.statusDataAnakV395(klien, null);
-  }
-  return dataAnakV395.statusDataAnakV395(
-    klien, penjaminAktifKlien(klien.id));
+// v4.40 — tahun registrasi terbaru klien (episode mana
+// pun): registrasi diterima, Litmas diterima/terdaftar,
+// Pendampingan terdaftar. Penentu fokus 2027+ bila
+// pemanggil tidak menyebut episode/tahunnya sendiri.
+function tahunRegistrasiKlienV440(klienId) {
+  if (klienId === null || klienId === undefined || klienId === '') return null;
+  const idS = sid(klienId);
+  const tahun = [];
+  const ambil = (sql) => {
+    try {
+      for (const r of db.prepare(sql).all(idS, idS)) {
+        const t = dataAnakV440.tahunDariNilaiV440(r.tgl);
+        if (t) tahun.push(t);
+      }
+    } catch (e) { /* tabel/kolom lama */ }
+  };
+  ambil(`SELECT COALESCE(NULLIF(trim(COALESCE(tgl_diterima,'')),''), created_at) AS tgl
+    FROM registrasi WHERE klien_id IN (?, ?||'.0')
+      AND dibatalkan_pada IS NULL`);
+  ambil(`SELECT COALESCE(NULLIF(trim(COALESCE(tgl_diterima,'')),''),
+      NULLIF(trim(COALESCE(tgl_registrasi,'')),''),
+      NULLIF(trim(COALESCE(tgl_permintaan,'')),'')) AS tgl
+    FROM litmas WHERE klien_id IN (?, ?||'.0') AND arsip_pada IS NULL`);
+  ambil(`SELECT COALESCE(NULLIF(trim(COALESCE(tgl_registrasi,'')),''),
+      NULLIF(trim(COALESCE(tgl_pendampingan,'')),'')) AS tgl
+    FROM pendampingan WHERE klien_id IN (?, ?||'.0')
+      AND arsip_pada IS NULL`);
+  return tahun.length ? Math.max(...tahun) : null;
 }
-function statusDataAnakUntukKlienIdV395(klienId) {
+function statusDataAnakUntukKlienV395(klien, opsi, penjaminAktif) {
+  const o = { ...(opsi || {}) };
+  if (o.tahun_registrasi === undefined
+      && o.tanggal_registrasi === undefined && klien && klien.id) {
+    o.tahun_registrasi = tahunRegistrasiKlienV440(klien.id);
+  }
+  if (!klien || klien.kategori !== 'Anak') {
+    return dataAnakV440.statusDataAnakV440(klien, null, o);
+  }
+  return dataAnakV440.statusDataAnakV440(klien,
+    penjaminAktif !== undefined
+      ? penjaminAktif : penjaminAktifKlien(klien.id), o);
+}
+function statusDataAnakUntukKlienIdV395(klienId, opsi) {
   if (klienId === null || klienId === undefined || klienId === '') {
-    return dataAnakV395.statusDataAnakV395(null, null);
+    return dataAnakV440.statusDataAnakV440(null, null, opsi);
   }
   const k = db.prepare('SELECT * FROM klien WHERE id=?').get(klienId);
-  return statusDataAnakUntukKlienV395(k);
+  return statusDataAnakUntukKlienV395(k, opsi);
 }
-// Gerbang belakang server-side: mengembalikan status bila
-// anak belum lengkap (pemanggil menolak dengan pesan lib),
-// null bila boleh lanjut (termasuk semua Dewasa).
-function gerbangDataAnakBelumLengkapV395(klienId) {
-  const status = statusDataAnakUntukKlienIdV395(klienId);
-  return status.belum_lengkap ? status : null;
+// Gerbang belakang server-side v4.40: hanya episode
+// Litmas registrasi 2027+ yang ditolak anev Layak /
+// daftar Sidang TPP; sebelum 2027 boleh lanjut (data
+// tetap bisa dilengkapi lewat Registrasi bila dicari).
+// Tahun episode: registrasi tertaut alur, lalu tanggal
+// Litmas diterima/terdaftar/permintaan.
+function gerbangDataAnakBelumLengkapV395(klienId, litmas) {
+  let tahun = null;
+  if (litmas && litmas.id) {
+    try {
+      const reg = db.prepare(`SELECT r.tgl_diterima, r.created_at
+        FROM alur_kasus a JOIN registrasi r ON r.id=a.registrasi_id
+        WHERE a.litmas_id IN (?, ?||'.0')
+          AND r.dibatalkan_pada IS NULL
+        ORDER BY r.id DESC LIMIT 1`).get(sid(litmas.id), sid(litmas.id));
+      if (reg) tahun = dataAnakV440.tahunDariNilaiV440(
+        reg.tgl_diterima, reg.created_at);
+    } catch (e) { /* alur lama */ }
+    if (!tahun) tahun = dataAnakV440.tahunDariNilaiV440(
+      litmas.tgl_diterima, litmas.tgl_registrasi,
+      litmas.tgl_permintaan);
+  }
+  const status = statusDataAnakUntukKlienIdV395(klienId,
+    tahun ? { tahun_registrasi: tahun } : undefined);
+  return status.gerbang_berlaku ? status : null;
 }
 // Scope daftar kelengkapan: hanya seksi Anak, Kepala,
 // Admin TU, dan Operator Registrasi fungsi (Bagian
@@ -26002,13 +26082,27 @@ app.get('/api/registrasi/anak-belum-lengkap', requireAuth, (req, res) => {
       sumber_pemohon: pemohon,
       penanggung_jawab: dataAnakV395.PENANGGUNG_JAWAB_V395,
       sumber_data: dataAnakV395.SUMBER_DATA_V395,
+      tahun_registrasi: status.tahun_registrasi,
       data_belum_lengkap: status,
       kurang: status.kurang,
       kurang_label: status.kurang_label,
       label: status.label,
     });
   }
-  res.json({ rows: daftar, total: daftar.length,
+  // v4.42 — paginasi + pencarian server-side daftar
+  // kelengkapan: nama/no register/pemohon/layanan/kurang.
+  const qAnak = String(req.query.q || '').trim().toLowerCase();
+  const tersaring = qAnak ? daftar.filter(r =>
+    [r.nama, r.no_registrasi, r.no_register_lama, r.pemohon,
+     r.layanan, r.program, (r.kurang_label || []).join(' ')]
+      .some(x => String(x || '').toLowerCase().includes(qAnak)))
+    : daftar;
+  const halAnak = registrasiFilterV439.paginasiRegistrasiV439(
+    tersaring, req.query.page, req.query.limit);
+  res.json({ rows: halAnak.rows, total: halAnak.total,
+    total_semua: daftar.length, page: halAnak.page,
+    limit: halAnak.limit, totalPages: halAnak.totalPages,
+    tahun_fokus: dataAnakV440.TAHUN_FOKUS_DATA_ANAK_V440,
     label: dataAnakV395.LABEL_BELUM_LENGKAP_V395,
     penanggung_jawab: dataAnakV395.PENANGGUNG_JAWAB_V395,
     sumber_data: dataAnakV395.SUMBER_DATA_V395,
@@ -26076,9 +26170,11 @@ app.get('/api/registrasi/cari-klien-ubah', requireAuth,
           keaktifan_label: statusKalender.labelKeaktifanProgram(
             keaktifan, k.program_aktif),
           ada_registrasi: k.ada_registrasi ? 1 : 0,
-          // v3.95 — penanda turunan di pintu Ubah Data.
+          // v3.95+v4.40 — dicari di Registrasi: penanda
+          // muncul juga selain 2027, tetap bisa diubah.
           data_belum_lengkap: k.kategori === 'Anak'
-            ? statusDataAnakUntukKlienV395(k) : null };
+            ? statusDataAnakUntukKlienV395(k,
+              { konteks: 'pencarian-registrasi' }) : null };
       });
     res.json({ rows, total, page, limit,
       totalPages: Math.max(1, Math.ceil(total / limit)) });
@@ -26100,7 +26196,8 @@ app.get('/api/registrasi/klien-ubah/:id', requireAuth,
       return res.status(403).json(
         { error: 'Klien ini bukan seksi Anda' });
     }
-    res.json(klienDetail(k, req.user));
+    res.json(klienDetail(k, req.user,
+      { konteks: 'ubah-data-registrasi' }));
   });
 // v1.54 — buat registrasi fungsi internal; kunci_idempoten yang
 // sama mengembalikan registrasi yang sama (wizard diulang aman).
@@ -35409,18 +35506,26 @@ function monitoringProgresLitmasV383(user, query = {}) {
   const petaNamaPk = new Map(db.prepare(
     "SELECT id, nama FROM users WHERE peran='PK'").all()
     .map(u => [Number(u.id), u.nama]));
-  // v3.95 — status Data Anak Belum Lengkap per klien Anak
-  // dalam scope Monitoring ini saja (satu definisi lib,
-  // penanggung jawab Bagian Registrasi bukan PK).
-  const petaDataAnakV395 = new Map();
+  // v3.95+v4.40 — Data Anak Belum Lengkap Monitoring
+  // per episode: penanda hanya tahun registrasi Litmas
+  // 2027+ (tahun_noreg episode ini), bukan tahun klien.
+  const petaKlienAnakV440 = new Map();
   for (const r of scoped) {
     if (r.kategori !== 'Anak' || !r.klien_id) continue;
     const kid = Number(r.klien_id);
-    if (!petaDataAnakV395.has(kid)) {
-      petaDataAnakV395.set(kid,
-        statusDataAnakUntukKlienIdV395(kid));
+    if (!petaKlienAnakV440.has(kid)) {
+      const kk = db.prepare('SELECT * FROM klien WHERE id=?').get(kid);
+      petaKlienAnakV440.set(kid, kk ? { klien: kk,
+        penjamin: penjaminAktifKlien(kid) } : null);
     }
   }
+  const statusAnakEpisodeV440 = (r, lit) => {
+    const entri = petaKlienAnakV440.get(Number(r.klien_id));
+    if (!entri) return null;
+    return statusDataAnakUntukKlienV395(entri.klien,
+      { tahun_registrasi: (lit && lit.tahun_noreg)
+        || r.litmas_tahun_noreg || null }, entri.penjamin);
+  };
   // Peran selain PK jelas tiap tahap (Fayhsa 25 Des
   // 2026 21:45 WIB): anev pemeriksa, surat keluar
   // operator persuratan, pejabat seksi + Kepala.
@@ -35635,11 +35740,10 @@ function monitoringProgresLitmasV383(user, query = {}) {
       // data anak pekerjaan Bagian Registrasi dari
       // pemohon, PK tetap bekerja pada tahapnya.
       data_belum_lengkap: r.kategori === 'Anak'
-        ? (petaDataAnakV395.get(Number(r.klien_id)) || null)
-        : null,
+        ? statusAnakEpisodeV440(r, lit) : null,
       penanggung_jawab_kelengkapan: r.kategori === 'Anak'
-        && petaDataAnakV395.get(Number(r.klien_id))
-        && petaDataAnakV395.get(Number(r.klien_id)).belum_lengkap
+        && statusAnakEpisodeV440(r, lit)
+        && statusAnakEpisodeV440(r, lit).belum_lengkap
         ? { peran: 'Bagian Registrasi (Kasubsi Registrasi Anak)',
             nama: kasubsiReg.nama,
             aksi: 'Melengkapi data anak dari pemohon (kepolisian) lewat Ubah Data',
