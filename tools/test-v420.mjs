@@ -20,7 +20,7 @@ for (const f of ['public/app.js', 'server.js']) {
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.57'"));
+cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.58'"));
 const css = readFileSync('public/style.css', 'utf8');
 cek('kartu HP satu permukaan + Aksi kaki kartu menyatu',
   app.includes('card-tugas-saya-v420')
