@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.61';
+const APP_VERSION = 'v4.62';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -329,6 +329,9 @@ const DEFAULT_JENIS_LITMAS = [
   { kode: 'PENGAWASAN', nama: 'Litmas Pidana Pengawasan', hari_kerja: 7, tahap: 'PASCA_AJUDIKASI', kategori: 'Dewasa' },
   { kode: 'KERJA_SOSIAL', nama: 'Litmas Pidana Kerja Sosial', hari_kerja: 7, tahap: 'PASCA_AJUDIKASI', kategori: 'Dewasa' },
   { kode: 'ANTAR_BAPAS', nama: 'Litmas Antar-Bapas', hari_kerja: 3, tahap: 'PRA_AJUDIKASI', kategori: 'Umum' },
+  { kode: 'IZIN_KELUAR_NEGERI', nama: 'Izin Keluar Negeri', hari_kerja: 7, tahap: 'PASCA_AJUDIKASI', kategori: 'Umum' },
+  { kode: 'PENCABUTAN', nama: 'Pencabutan', hari_kerja: 7, tahap: 'PASCA_AJUDIKASI', kategori: 'Umum' },
+  { kode: 'LAINNYA', nama: 'Lainnya — Sidang TPP', hari_kerja: 7, tahap: 'PASCA_AJUDIKASI', kategori: 'Umum' },
 ];
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -11924,27 +11927,119 @@ const FIELD_ISIAN_TPP_V438 = [
 const FIELD_TANGGAL_TPP_V438 = ['tanggal_sidang', 'tanggal_lahir_klien',
   'tanggal_ditahan', 'tanggal_setengah', 'tanggal_duapertiga',
   'tanggal_ekspirasi'];
-function isianTppFormHTML(prefix, otomatis, nilai) {
+// v4.62 — isian daftar Sidang TPP dibedakan per jenis
+// (Fayhsa 29 Des 2026 23:06-23:07 WIB), cermin definisi
+// server lib/sidang-tpp-jenis-v462.js. Proses selain Litmas
+// (izin keluar negeri/pencabutan/diversi/pengadilan anak/
+// lainnya) alur bukti-draft-anev-Layak-daftar-keputusan sama.
+const FIELD_KHUSUS_TPP_V462 = [
+  ['tujuan_negara', 'Negara Tujuan'],
+  ['alasan_izin_keluar_negeri', 'Alasan Izin Keluar Negeri'],
+  ['tanggal_berangkat', 'Tanggal Berangkat'],
+  ['tanggal_kembali', 'Tanggal Kembali'],
+  ['alamat_selama_izin', 'Alamat Selama Izin'],
+  ['alasan_pencabutan', 'Alasan Pencabutan'],
+  ['pelanggaran_pembimbingan', 'Pelanggaran Pembimbingan'],
+  ['tanggal_pelanggaran', 'Tanggal Pelanggaran'],
+  ['kesepakatan_diversi', 'Kesepakatan Diversi'],
+  ['pihak_korban', 'Pihak Korban'],
+  ['tanggal_kejadian', 'Tanggal Kejadian'],
+  ['nama_pengadilan', 'Nama Pengadilan'],
+  ['nomor_perkara_pengadilan', 'Nomor Perkara Pengadilan'],
+  ['tanggal_sidang_pengadilan', 'Tanggal Sidang Pengadilan'],
+];
+const FIELD_SEMUA_TPP_V462 = [...FIELD_ISIAN_TPP_V438,
+  ...FIELD_KHUSUS_TPP_V462];
+const INTI_TPP_V462 = ['nama_klien', 'perkara', 'asal_permohonan',
+  'nama_pk', 'tanggal_sidang', 'tanggal_lahir_klien',
+  'jenis_kelamin_klien', 'pekerjaan_klien', 'jenis_usulan',
+  'nama_penjamin', 'hubungan_penjamin', 'pekerjaan_penjamin',
+  'alamat_penjamin', 'rekomendasi', 'deskripsi_usulan', 'kategori'];
+const JENIS_DAFTAR_TPP_V462 = {
+  LITMAS: { label: 'Litmas',
+    field: FIELD_ISIAN_TPP_V438.map(([k]) => k) },
+  IZIN_KELUAR_NEGERI: { label: 'Izin Keluar Negeri',
+    field: [...INTI_TPP_V462, 'no_register_litmas',
+      'lama_pidana_denda_subsider', 'tanggal_ekspirasi',
+      'residivisme', 'nilai_rri', 'skor_ispn', 'kriminogenik',
+      'tujuan_negara', 'alasan_izin_keluar_negeri',
+      'tanggal_berangkat', 'tanggal_kembali', 'alamat_selama_izin'] },
+  PENCABUTAN: { label: 'Pencabutan',
+    field: [...INTI_TPP_V462, 'no_register_litmas',
+      'lama_pidana_denda_subsider', 'tanggal_ekspirasi',
+      'residivisme', 'nilai_rri', 'skor_ispn', 'kriminogenik',
+      'alasan_pencabutan', 'pelanggaran_pembimbingan',
+      'tanggal_pelanggaran'] },
+  DIVERSI: { label: 'Diversi',
+    field: [...INTI_TPP_V462, 'no_register_litmas', 'residivisme',
+      'kriminogenik', 'kesepakatan_diversi', 'pihak_korban',
+      'tanggal_kejadian'] },
+  PENGADILAN_ANAK: { label: 'Pengadilan Anak',
+    field: [...INTI_TPP_V462, 'no_register_litmas', 'residivisme',
+      'skor_ispn', 'kriminogenik', 'nama_pengadilan',
+      'nomor_perkara_pengadilan', 'tanggal_sidang_pengadilan'] },
+  LAINNYA: { label: 'Lainnya', field: [...INTI_TPP_V462] },
+};
+for (const j of Object.values(JENIS_DAFTAR_TPP_V462)) {
+  const himpunan = new Set(j.field);
+  j.field = FIELD_SEMUA_TPP_V462.map(([k]) => k)
+    .filter(k => himpunan.has(k));
+}
+const FIELD_TANGGAL_TPP_V462 = [...FIELD_TANGGAL_TPP_V438,
+  'tanggal_berangkat', 'tanggal_kembali', 'tanggal_pelanggaran',
+  'tanggal_kejadian', 'tanggal_sidang_pengadilan'];
+const ISIAN_TPP_STATE_V462 = {};
+function jenisDaftarTppDariKodeV462(kode) {
+  return JENIS_DAFTAR_TPP_V462[kode] ? kode : 'LITMAS';
+}
+function gantiJenisDaftarTppV462(prefix, kode) {
+  const st = ISIAN_TPP_STATE_V462[prefix];
+  if (!st) return;
+  // Simpan isian manual yang sudah diketik sebelum ganti jenis.
+  st.nilai = { ...st.nilai, ...bacaIsianTppForm(prefix) };
+  st.jenis = jenisDaftarTppDariKodeV462(kode);
+  const wadah = document.getElementById(prefix + 'IsianWadah');
+  if (wadah) wadah.outerHTML = isianTppFormHTML(
+    prefix, st.otomatis, st.nilai, st.jenis);
+}
+function bacaJenisDaftarTppV462(prefix) {
+  const el = document.getElementById(prefix + 'JenisDaftar');
+  return el ? el.value
+    : ((ISIAN_TPP_STATE_V462[prefix] || {}).jenis || 'LITMAS');
+}
+function isianTppFormHTML(prefix, otomatis, nilai, jenisKode) {
   const o = otomatis || {}, n = nilai || {};
-  const deskripsi = FIELD_ISIAN_TPP_V438
+  const kode = jenisDaftarTppDariKodeV462(jenisKode
+    || (ISIAN_TPP_STATE_V462[prefix] || {}).jenis);
+  ISIAN_TPP_STATE_V462[prefix] = { otomatis: o, nilai: n, jenis: kode };
+  const jenis = JENIS_DAFTAR_TPP_V462[kode];
+  const labelField = new Map(FIELD_SEMUA_TPP_V462);
+  const fieldJenis = jenis.field.map(k => [k, labelField.get(k)]);
+  const deskripsi = fieldJenis
     .filter(([k]) => o[k] && !['rekomendasi', 'deskripsi_usulan'].includes(k))
-    .map(([k, label]) => `<dt>${esc(label)}</dt><dd>${esc(FIELD_TANGGAL_TPP_V438.includes(k) ? fmtTgl(o[k]) : o[k])}</dd>`)
+    .map(([k, label]) => `<dt>${esc(label)}</dt><dd>${esc(FIELD_TANGGAL_TPP_V462.includes(k) ? fmtTgl(o[k]) : o[k])}</dd>`)
     .join('');
-  const kosong = FIELD_ISIAN_TPP_V438
+  const kosong = fieldJenis
     .filter(([k]) => !o[k] && !['rekomendasi', 'deskripsi_usulan'].includes(k))
     .map(([k, label]) => {
-      const tipe = FIELD_TANGGAL_TPP_V438.includes(k) ? 'date' : 'text';
+      const tipe = FIELD_TANGGAL_TPP_V462.includes(k) ? 'date' : 'text';
       return `<label>${esc(label)} <span class="req">*</span> <span class="muted small">(belum otomatis — wajib diisi PK)</span></label>`
         + `<input id="${prefix}Isian-${k}" type="${tipe}" value="${esc(n[k] || '')}" required aria-required="true" data-isian-tpp="${k}" data-label-isian-tpp="${esc(label)}">`;
     }).join('');
-  return `<div class="section-label">Isian Sidang TPP — 26 isian wajib lengkap sebelum bisa didaftarkan</div>
-    <p class="muted small">Yang otomatis dari registrasi, Litmas &amp; asesmen tampil sebagai deskripsi; yang bertanda <span class="req">*</span> wajib dilengkapi PK.</p>
+  const opsiJenis = Object.entries(JENIS_DAFTAR_TPP_V462)
+    .map(([k, j]) => `<option value="${k}" ${k === kode ? 'selected' : ''}>${esc(j.label)}</option>`).join('');
+  return `<div id="${prefix}IsianWadah">
+    <div class="section-label">Isian Sidang TPP — ${esc(jenis.label)}: ${jenis.field.length} isian wajib lengkap sebelum bisa didaftarkan</div>
+    <label>Jenis daftar Sidang TPP <span class="req">*</span></label>
+    <select id="${prefix}JenisDaftar" onchange="gantiJenisDaftarTppV462('${prefix}', this.value)">${opsiJenis}</select>
+    <p class="muted small">Isian mengikuti jenis daftarnya. Yang otomatis dari registrasi, proses &amp; asesmen tampil sebagai deskripsi; yang bertanda <span class="req">*</span> wajib dilengkapi PK.</p>
     ${deskripsi ? `<dl class="kv">${deskripsi}</dl>` : '<p class="muted small">Belum ada isian otomatis.</p>'}
-    ${kosong}`;
+    ${kosong}</div>`;
 }
-// v4.61 — tandai field daftar Sidang TPP yang masih kosong di
-// modal (merah + aria-invalid), sebut labelnya, fokus ke yang
-// pertama. Server tetap penentu akhir 26 isian lengkap.
+// v4.61+v4.62 — tandai field daftar Sidang TPP yang masih
+// kosong di modal (merah + aria-invalid), sebut labelnya,
+// fokus ke yang pertama. Server penentu akhir kelengkapan
+// per jenis daftar.
 function tandaiKurangIsianTppV461(prefix, idRekomendasi, idDeskripsi) {
   const kurang = [];
   const periksa = (el, label) => {
@@ -11959,9 +12054,12 @@ function tandaiKurangIsianTppV461(prefix, idRekomendasi, idDeskripsi) {
   periksa(document.getElementById(idRekomendasi), 'Rekomendasi');
   periksa(document.getElementById(idDeskripsi), 'Deskripsi Usulan');
   if (kurang.length) {
-    toast('Isian daftar Sidang TPP belum lengkap — lengkapi dulu: '
+    const jenis = JENIS_DAFTAR_TPP_V462[bacaJenisDaftarTppV462(prefix)];
+    toast('Isian daftar Sidang TPP (' + jenis.label
+      + ') belum lengkap — lengkapi dulu: '
       + kurang.map(k => k.label).join(', ')
-      + '. Peserta belum bisa didaftarkan sebelum 26 isian lengkap.', 'err');
+      + '. Peserta belum bisa didaftarkan sebelum ' + jenis.field.length
+      + ' isian ' + jenis.label + ' lengkap.', 'err');
     kurang[0].el.focus();
     return false;
   }
@@ -11969,7 +12067,7 @@ function tandaiKurangIsianTppV461(prefix, idRekomendasi, idDeskripsi) {
 }
 function bacaIsianTppForm(prefix) {
   const isian = {};
-  for (const [k] of FIELD_ISIAN_TPP_V438) {
+  for (const [k] of FIELD_SEMUA_TPP_V462) {
     const el = document.getElementById(prefix + 'Isian-' + k);
     if (el && el.value.trim()) isian[k] = el.value.trim();
   }
@@ -12017,7 +12115,7 @@ function openIsianTppModal(sidangId, skId) {
   openModal('Isian Sidang TPP — ' + (it.klien_nama || ''),
     `<form id="isianTppForm" onsubmit="event.preventDefault(); submitIsianTpp(${sidangId}, ${skId})">
       <p class="muted small">Isian ini dipakai <b>laporan bulanan Operator Sidang TPP</b>. Yang otomatis tampil sebagai deskripsi; yang kosong dilengkapi PK.</p>
-      ${isianTppFormHTML('it', it.isian_otomatis || {}, it.isian || {})}
+      ${isianTppFormHTML('it', it.isian_otomatis || {}, it.isian || {}, (it.jenis_daftar || {}).kode)}
       <label>Rekomendasi PK <span class="req">*</span></label><textarea id="itRekomendasi" required aria-required="true" rows="2">${esc(it.rekomendasi || '')}</textarea>
       <label>Deskripsi usulan <span class="req">*</span></label><textarea id="itDeskripsi" required aria-required="true" rows="2">${esc(it.deskripsi_usulan || '')}</textarea>
       <label>Kelengkapan berkas</label><select id="itKelengkapan"><option value="">— Pilih —</option><option ${it.kelengkapan === 'Lengkap' ? 'selected' : ''}>Lengkap</option><option ${it.kelengkapan === 'Belum Lengkap' ? 'selected' : ''}>Belum Lengkap</option></select>
@@ -12028,6 +12126,7 @@ function openIsianTppModal(sidangId, skId) {
 async function submitIsianTpp(sidangId, skId) {
   if (!tandaiKurangIsianTppV461('it', 'itRekomendasi', 'itDeskripsi')) return;
   const body = { isian: bacaIsianTppForm('it'),
+    jenis_daftar_tpp: bacaJenisDaftarTppV462('it'),
     rekomendasi: $('#itRekomendasi').value.trim(),
     deskripsi_usulan: $('#itDeskripsi').value.trim(),
     kelengkapan: $('#itKelengkapan').value,
@@ -12074,7 +12173,7 @@ function isiFormDaftarSidang() {
     wadah.innerHTML = isianTppFormHTML('ajk', {
       ...(r.isian_otomatis || {}),
       tanggal_sidang: (SIDANG_CUR && SIDANG_CUR.tanggal) || null,
-    }, {});
+    }, {}, (r.jenis_daftar || {}).kode);
   }
   isi('ajkRekomendasi', r.litmas_rekomendasi);
   isi('ajkKelengkapan', r.litmas_kelengkapan);
@@ -12091,6 +12190,7 @@ async function submitAjukanKlien(sidangId) {
     deskripsi_usulan: $('#ajkDeskripsi').value.trim(),
     kelengkapan: $('#ajkKelengkapan').value,
     tingkat_risiko: $('#ajkRisiko').value || null,
+    jenis_daftar_tpp: bacaJenisDaftarTppV462('ajk'),
     isian: bacaIsianTppForm('ajk') };
   try {
     await api('/api/sidang/' + sidangId + '/klien', { method: 'POST', body: JSON.stringify(body) });
@@ -17991,7 +18091,7 @@ function openDaftarSidangModal(litmasId) {
   openModal('Daftarkan ke Sidang TPP — ' + (a.klien_nama || ''),
     `<form id="daftarSidangForm" onsubmit="event.preventDefault(); submitDaftarSidang(${litmasId}, ${jadwalId})">
       <p class="muted small">Litmas <b>${esc(a.litmas_no || '')}</b> • Jadwal: <b>${fmtTgl(j.tanggal)}${j.waktu ? ' ' + esc(j.waktu) + ' WIB' : ''}</b> — ${esc(j.tempat || '')}</p>
-      ${isianTppFormHTML('ds', { ...(a.isian_otomatis || {}), tanggal_sidang: j.tanggal }, {})}
+      ${isianTppFormHTML('ds', { ...(a.isian_otomatis || {}), tanggal_sidang: j.tanggal }, {}, (a.jenis_daftar || {}).kode)}
       <label>Rekomendasi PK <span class="req">*</span></label><textarea id="dsRekomendasi" required aria-required="true" rows="2">${esc(a.litmas_rekomendasi || '')}</textarea>
       <label>Deskripsi usulan <span class="req">*</span></label><textarea id="dsDeskripsi" required aria-required="true" rows="2" placeholder="Ringkasan usulan untuk sidang…"></textarea>
       <label>Kelengkapan berkas</label><select id="dsKelengkapan"><option value="">— Pilih —</option><option ${a.litmas_kelengkapan === 'Lengkap' ? 'selected' : ''}>Lengkap</option><option ${a.litmas_kelengkapan === 'Belum Lengkap' ? 'selected' : ''}>Belum Lengkap</option></select>
@@ -18008,6 +18108,7 @@ async function submitDaftarSidang(litmasId, jadwalId) {
     deskripsi_usulan: $('#dsDeskripsi').value.trim(),
     kelengkapan: $('#dsKelengkapan').value,
     tingkat_risiko: $('#dsRisiko').value || null,
+    jenis_daftar_tpp: bacaJenisDaftarTppV462('ds'),
     isian: bacaIsianTppForm('ds') };
   try {
     await api('/api/sidang/' + jadwalId + '/klien', { method: 'POST', body: JSON.stringify(body) });
