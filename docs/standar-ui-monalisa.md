@@ -164,7 +164,10 @@ tidak disalin.
   **kipas ke kiri** (kolom Aksi di tepi kanan) berisi
   aksi baris itu, lingkaran 40px/38px HP, label pill
   utuh di kiri lingkaran, langkah berikutnya emas,
-  radius dibatasi layar. Klik luar/Esc menutup,
+  radius dibatasi layar. Di HP tombol Aksi rata kanan
+  bawah kartu dan kipas membuka **kiri-atas di dalam
+  viewport** (label utuh, tepi item dijepit 8px; ruang
+  kiri kurang busur atas/kanan) — v4.11. Klik luar/Esc menutup,
   keyboard panah berpindah. Tabel tanpa kolom Aksi
   (baris klik) tidak dipaksakan.
 

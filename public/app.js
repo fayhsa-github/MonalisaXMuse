@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.10';
+const APP_VERSION = 'v4.11';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -14540,10 +14540,14 @@ function checkpointDetailHTMLV402(x) {
 function checkpointTimelineHTMLV405(x) {
   const daftar = (x && x.checkpoint_tahap) || [];
   if (!daftar.length) return '';
-  const idxBerikut = daftar.findIndex(c => !c.sudah);
+  // v4.12 — berikut eksplisit server (Menunggu Anev)
+  // menang atas tahap belum pertama.
+  const idxBerikut = daftar.findIndex(c => c.berikut);
+  const idxBelum = daftar.findIndex(c => !c.sudah);
+  const idxEmas = idxBerikut >= 0 ? idxBerikut : idxBelum;
   return `<ol class="timeline-v405">${daftar.map((c, i) =>
-    `<li class="timeline-baris-v405${c.sudah ? ' sudah' : i === idxBerikut ? ' berikut' : ''}">
-      <span class="timeline-titik-v405">${c.sudah ? '✓' : ''}</span>
+    `<li class="timeline-baris-v405${i === idxEmas ? ' berikut' : c.sudah ? ' sudah' : ''}">
+      <span class="timeline-titik-v405">${c.sudah && i !== idxEmas ? '✓' : ''}</span>
       <span class="timeline-label-v405">${esc(c.label)}</span>
       <span class="timeline-tgl-v405">${c.tanggal_label
         ? esc(c.tanggal_label) : '—'}</span></li>`).join('')}</ol>`;
@@ -14665,6 +14669,46 @@ function tutupFanAksiV408(kembaliFokus) {
     if (kembaliFokus) btn.focus();
   }
 }
+// v4.11 — geometri kipas (screenshot Fayhsa 29 Des 2026
+// 09:42 WIB): HP tombol Aksi rata kanan bawah kartu,
+// kipas membuka ke kiri-atas DI DALAM viewport, label
+// utuh tidak keluar layar; ruang kiri kurang = busur
+// atas/kanan. Desktop tetap kipas ke kiri kolom kanan.
+// x = pusat lingkaran; tepi kiri item (label+lingkaran)
+// dijepit >= 8px, tepi kanan <= lebar layar - 8px.
+function fanGeometriV411(cx, cy0, jumlah, vw, vh) {
+  const hp = vw <= 640;
+  const lingkaran = hp ? 38 : 40;
+  const labelMaks = hp ? 118 : 172;
+  const lebarItem = labelMaks + 8 + lingkaran;
+  const xMin = lebarItem - lingkaran / 2 + 8;
+  const xMaks = Math.max(xMin, vw - 8 - lingkaran / 2);
+  let radius, sudutAwal, sebar, arah;
+  if (hp) {
+    radius = Math.max(56, Math.min(92, vw * 0.27, vh * 0.30));
+    if (cx - xMin >= radius * 0.55) {
+      sudutAwal = 282; arah = -1;
+      sebar = Math.min(118, Math.max(56, (jumlah - 1) * 29));
+    } else {
+      sudutAwal = 318; arah = -1;
+      sebar = Math.min(132, Math.max(64, (jumlah - 1) * 33));
+    }
+  } else {
+    radius = Math.max(64, Math.min(96, vw * 0.26, vh * 0.34));
+    sebar = Math.min(152, Math.max(64, (jumlah - 1) * 38));
+    sudutAwal = 180 - sebar / 2; arah = 1;
+  }
+  const cy = Math.max(radius + 34, Math.min(cy0, vh - radius - 34));
+  const points = Array.from({ length: jumlah }, (_, i) => {
+    const sudut = (sudutAwal + (jumlah > 1
+      ? arah * sebar * i / (jumlah - 1) : 0)) * Math.PI / 180;
+    return {
+      x: Math.max(xMin, Math.min(xMaks, cx + Math.cos(sudut) * radius)),
+      y: Math.max(30, Math.min(vh - 30, cy + Math.sin(sudut) * radius)),
+    };
+  });
+  return { hp, radius, xMin, xMaks, lebarItem, lingkaran, points };
+}
 function toggleFanAksiV408(btn, id) {
   const sudah = document.querySelector('.fan-overlay-v408');
   if (sudah && sudah._tombol === btn) { tutupFanAksiV408(true); return; }
@@ -14684,11 +14728,8 @@ function toggleFanAksiV408(btn, id) {
   btn.setAttribute('aria-expanded', 'true');
   const r = btn.getBoundingClientRect();
   const cx = r.left + r.width / 2, cy0 = r.top + r.height / 2;
-  const radius = Math.max(64, Math.min(96,
-    window.innerWidth * 0.26, window.innerHeight * 0.34));
-  const sebar = Math.min(152, Math.max(64, (items.length - 1) * 38));
-  const cy = Math.max(radius + 34, Math.min(cy0,
-    window.innerHeight - radius - 34));
+  const geo = fanGeometriV411(cx, cy0, items.length,
+    window.innerWidth, window.innerHeight);
   const els = items.map((it, i) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -14705,12 +14746,7 @@ function toggleFanAksiV408(btn, id) {
       + (it.nonaktif && it.alasan ? ' — ' + it.alasan : ''));
     if (it.onclick) b.setAttribute('onclick', it.onclick);
     b.addEventListener('click', () => tutupFanAksiV408(false));
-    const sudut = (180 - sebar / 2
-      + (items.length > 1 ? sebar * i / (items.length - 1) : 0))
-      * Math.PI / 180;
-    const x = Math.max(150, cx + Math.cos(sudut) * radius);
-    const y = Math.max(30, Math.min(window.innerHeight - 30,
-      cy + Math.sin(sudut) * radius));
+    const x = geo.points[i].x, y = geo.points[i].y;
     b.style.left = cx + 'px'; b.style.top = cy0 + 'px';
     b.style.transitionDelay = (i * 24) + 'ms';
     menu.appendChild(b);

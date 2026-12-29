@@ -5078,3 +5078,15 @@ html[data-tema="gelap"] .bukti-chip-v409.terbit{color:var(--gold-2)}
   .fan-tombol-v408{white-space:nowrap;min-width:max-content}
   .monlit-tabel td:first-child,.tabel-rapi-v407 td:first-child{grid-column:1/-1}
 }
+
+/* v4.11 — kipas HP di dalam layar (screenshot Fayhsa
+   29 Des 2026 09:42 WIB): tombol Aksi rata kanan bawah
+   kartu, isi kartu melebar penuh ke kanan, Tenggat dan
+   Status dua kolom seimbang, label kipas utuh. */
+@media(max-width:640px){
+  .tugas-tabel tr,.monlit-tabel tr,.tabel-rapi-v407 tr{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .tugas-tabel .col-tenggat,.tugas-tabel .col-status{min-width:0;width:auto}
+  .tugas-tabel .col-aksi,.tabel-rapi-v407 td:has(.fan-aksi-v408){grid-column:1/-1;text-align:right}
+  .fan-aksi-v408{display:flex;justify-content:flex-end;width:100%}
+  .fan-label-v408{max-width:118px}
+}
