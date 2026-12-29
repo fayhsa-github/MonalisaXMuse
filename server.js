@@ -18190,6 +18190,11 @@ function statusPelaksanaanLitmas(l) {
   const fotoRtRw = dokumenLitmasTerbaru(l.id, JENIS_FOTO_RT_RW_V270);
   const foto = fotoWawancara || fotoLama; // v2.70 foto utama; lama tetap sah
   const surat = dokumenLitmasTerbaru(l.id, JENIS_SURAT_SRIKANDI_V166);
+  // v4.09 — Laporan Final Srikandi (di-upload PK sesudah
+  // sidang) berkas BERBEDA dari Surat Tugas Srikandi awal
+  // di atas; jangan tertukar label/nomor/tanggalnya.
+  const laporanFinal = dokumenLitmasTerbaru(l.id,
+    'Laporan Hasil Sidang TPP (Srikandi)');
   const draft = dokumenLitmasTerbaru(l.id, JENIS_DRAFT_LITMAS_V166);
   const tugas = (() => { try {
     return db.prepare(`SELECT * FROM tugas_pk WHERE litmas_id IN (?, ?||'.0')
@@ -18210,7 +18215,7 @@ function statusPelaksanaanLitmas(l) {
           sk.keputusan, sk.catatan_keputusan, sk.tanggal_keputusan,
           s.no_sidang, s.tanggal AS tanggal_sidang, s.waktu AS waktu_sidang,
           f.id AS finalisasi_id, f.status AS status_surat,
-          f.nomor_surat_keluar, f.perihal, f.dokumen_id,
+          f.nomor_surat_keluar, f.perihal, f.dokumen_id, f.tgl_upload,
           fp.status AS status_peserta, fp.tgl_kirim_srikandi
         FROM sidang_klien sk
         JOIN sidang_tpp s ON CAST(s.id AS INTEGER)=CAST(sk.sidang_id AS INTEGER)
@@ -18256,6 +18261,7 @@ function statusPelaksanaanLitmas(l) {
         } catch (e) { return null; } })(),
         perihal: sk.perihal || null,
         dokumen_id: sk.dokumen_id || null,
+        tgl_upload_final: sk.tgl_upload || null, // v4.09
         terkirim: terkirim ? 1 : 0,
         boleh_kirim: (diputuskan && semuaDiputuskan && !terkirim) ? 1 : 0,
         boleh_selesai: (terkirim && sk.dokumen_id && sk.nomor_surat_keluar
@@ -18324,8 +18330,8 @@ function statusPelaksanaanLitmas(l) {
     }
     if (tahap === 'BELUM_DIMULAI') return { kode: 'MULAI', label: 'Mulai tugas', penjelasan: 'Isi rencana tanggal pelaksanaan.' };
     if (tahap === 'PELAKSANAAN') return { kode: 'UNGGAH_BUKTI', label: 'Unggah bukti pelaksanaan', penjelasan: deteksiLimpahV400.limpah
-      ? 'Litmas limpahan: foto penjamin (berkoordinat) + foto RT/RW + PDF surat tugas Srikandi.'
-      : 'Bukti klien: foto wawancara klien (berkoordinat). Bukti penjamin: foto penjamin. Ditambah foto RT/RW + PDF surat tugas Srikandi.' };
+      ? 'Foto penjamin, RT/RW, dan surat Srikandi.'
+      : 'Foto klien, penjamin, RT/RW, dan surat Srikandi.' }; // v4.09 satu baris
     if (tahap === 'BUKTI_LENGKAP') return { kode: 'UNGGAH_DRAFT', label: 'Unggah draft Litmas', penjelasan: 'Unggah draft lalu pilih pemeriksa Anev.' };
     if (tahap === 'LITMAS_SELESAI_DRAFT') return { kode: 'PILIH_ANEV', label: 'Pilih pemeriksa Anev', penjelasan: 'Draft sudah ter-upload, tentukan pemeriksa.' };
     if (tahap === 'ANEV') return { kode: 'MENUNGGU_ANEV', label: 'Menunggu Anev', penjelasan: 'Pantau chat Anev; revisi bila diminta.' };
@@ -18340,6 +18346,46 @@ function statusPelaksanaanLitmas(l) {
     }
     return { kode: 'MULAI', label: 'Mulai tugas', penjelasan: 'Isi rencana tanggal pelaksanaan.' };
   })();
+  // v4.09 — checklist Bukti terstruktur ringkas (standar UI
+  // §8): label pendek, tanggal ISO terpisah (UI format
+  // Indonesia), meta satu frasa, detail teknis (koordinat
+  // mentah, perihal surat panjang, catatan anev) terpisah
+  // untuk dilipat UI — tidak lagi kalimat panjang dobel.
+  const tglDokV409 = d => {
+    const s = String((d && d.created_at) || '').slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null;
+  };
+  const koordRingkasV409 = d => {
+    const k = koordinatViewV270(d);
+    if (!k) return 'Koordinat tidak tercatat';
+    return k.sumber === 'GPS' ? 'GPS tercatat'
+      : k.sumber === 'EXIF' ? 'Koordinat dari foto'
+      : 'Koordinat tercatat';
+  };
+  const detailFotoV409 = d => (d ? koordinatTeksV270(d) : null);
+  const bacaFinalV409 = laporanFinal
+    ? dokumenViewV166(laporanFinal).keterangan_baca : null;
+  const nomorFinalV409 = (pengirimanSrikandi
+      && pengirimanSrikandi.nomor_surat_keluar)
+    || (bacaFinalV409 && (bacaFinalV409.nomor_surat
+      || bacaFinalV409.nomor_surat_keluar)) || null;
+  const tglUploadFinalV409 = (pengirimanSrikandi
+      && pengirimanSrikandi.tgl_upload_final)
+    || tglDokV409(laporanFinal);
+  const detailFinalV409 = laporanFinal ? [
+    pengirimanSrikandi && pengirimanSrikandi.keputusan
+      ? 'Keputusan: ' + pengirimanSrikandi.keputusan : null,
+    bacaFinalV409 && bacaFinalV409.barcode_terbaca === false
+      ? 'Barcode tidak terbaca' : null,
+  ].filter(Boolean).join(' • ') || null : null;
+  const detailSuratV409 = surat ? [
+    bacaSurat && bacaSurat.label_surat
+      ? 'Perihal: ' + bacaSurat.label_surat : null,
+    'Barcode ' + (bacaSurat && bacaSurat.barcode_terbaca
+      ? 'terbaca' : 'tidak terbaca'),
+    bacaSurat && bacaSurat.tanda_tangan_elektronik
+      ? 'Tanda tangan elektronik terbaca' : null,
+  ].filter(Boolean).join(' • ') : null;
   return {
     aksi_berikutnya: aksiBerikutnya,
     limpah: deteksiLimpahV400.limpah ? 1 : 0, // v4.00
@@ -18356,6 +18402,7 @@ function statusPelaksanaanLitmas(l) {
     foto_penjamin: dokumenViewV166(fotoPenjamin),
     foto_rt_rw: dokumenViewV166(fotoRtRw),
     surat_srikandi: dokumenViewV166(surat),
+    laporan_final_srikandi: dokumenViewV166(laporanFinal), // v4.09
     surat_terbaca: bacaSurat ? {
       nomor_surat: bacaSurat.nomor_surat || null,
       barcode_terbaca: !!bacaSurat.barcode_terbaca,
@@ -18376,45 +18423,92 @@ function statusPelaksanaanLitmas(l) {
     pengiriman_srikandi: pengirimanSrikandi,
     no_registrasi_litmas: l.no_registrasi_litmas || null, // v1.85
     tahun_reg_litmas: tahunRegLitmasV185(l.id), // v1.85 tahun turunan penyelesaian
+    // v4.09 label pendek + tanggal/meta/detail terpisah;
+    // keterangan = meta ringkas (kompatibel konsumen lama).
     checklist: [
-      { kode: 'MULAI', label: 'Mulai + rencana tanggal pelaksanaan', selesai: mulai ? 1 : 0,
-        keterangan: rencana ? 'Rencana ' + rencana : null },
-      { kode: 'FOTO', label: deteksiLimpahV400.limpah ? 'Foto wawancara klien (tidak wajib — Litmas limpahan)' : 'Bukti klien — foto wawancara klien', selesai: (deteksiLimpahV400.limpah || foto) ? 1 : 0,
-        keterangan: foto ? 'Terunggah ' + String(foto.created_at || '').slice(0, 10)
-          + ' • ' + koordinatTeksV270(foto) : null,
+      { kode: 'MULAI', label: 'Rencana pelaksanaan', selesai: mulai ? 1 : 0,
+        tanggal: rencana || null, meta: null, keterangan: null, detail: null },
+      { kode: 'FOTO', label: 'Foto klien', selesai: (deteksiLimpahV400.limpah || foto) ? 1 : 0,
+        tanggal: tglDokV409(foto),
+        meta: foto ? koordRingkasV409(foto)
+          : deteksiLimpahV400.limpah ? 'Tidak wajib — Litmas limpahan' : null,
+        keterangan: foto ? koordRingkasV409(foto)
+          : deteksiLimpahV400.limpah ? 'Tidak wajib — Litmas limpahan' : null,
+        detail: detailFotoV409(foto),
         unduh_url: foto ? '/api/dokumen/' + foto.id + '/download' : null,
         peta_url: foto && koordinatViewV270(foto) ? koordinatViewV270(foto).peta_url : null }, // v2.70
-      { kode: 'FOTO_PENJAMIN', label: deteksiLimpahV400.limpah ? 'Bukti penjamin — foto penjamin (wajib, Litmas limpahan)' : 'Bukti penjamin — foto penjamin', selesai: fotoPenjamin ? 1 : 0,
-        keterangan: fotoPenjamin ? 'Terunggah ' + String(fotoPenjamin.created_at || '').slice(0, 10)
-          + ' • ' + koordinatTeksV270(fotoPenjamin) : 'Diminta — tidak menghalangi draft',
+      { kode: 'FOTO_PENJAMIN', label: 'Foto penjamin', selesai: fotoPenjamin ? 1 : 0,
+        tanggal: tglDokV409(fotoPenjamin),
+        meta: fotoPenjamin ? koordRingkasV409(fotoPenjamin)
+          : deteksiLimpahV400.limpah ? 'Wajib — Litmas limpahan'
+          : 'Diminta — tidak menghalangi draft',
+        keterangan: fotoPenjamin ? koordRingkasV409(fotoPenjamin)
+          : deteksiLimpahV400.limpah ? 'Wajib — Litmas limpahan'
+          : 'Diminta — tidak menghalangi draft',
+        detail: detailFotoV409(fotoPenjamin),
         unduh_url: fotoPenjamin ? '/api/dokumen/' + fotoPenjamin.id + '/download' : null,
         peta_url: fotoPenjamin && koordinatViewV270(fotoPenjamin) ? koordinatViewV270(fotoPenjamin).peta_url : null },
-      { kode: 'FOTO_RT_RW', label: 'Foto RT/RW atau perwakilan wilayah', selesai: fotoRtRw ? 1 : 0,
-        keterangan: fotoRtRw ? 'Terunggah ' + String(fotoRtRw.created_at || '').slice(0, 10)
-          + ' • ' + koordinatTeksV270(fotoRtRw) : 'Diminta — tidak menghalangi draft',
+      { kode: 'FOTO_RT_RW', label: 'Foto RT/RW', selesai: fotoRtRw ? 1 : 0,
+        tanggal: tglDokV409(fotoRtRw),
+        meta: fotoRtRw ? koordRingkasV409(fotoRtRw)
+          : 'Diminta — tidak menghalangi draft',
+        keterangan: fotoRtRw ? koordRingkasV409(fotoRtRw)
+          : 'Diminta — tidak menghalangi draft',
+        detail: detailFotoV409(fotoRtRw),
         unduh_url: fotoRtRw ? '/api/dokumen/' + fotoRtRw.id + '/download' : null,
         peta_url: fotoRtRw && koordinatViewV270(fotoRtRw) ? koordinatViewV270(fotoRtRw).peta_url : null },
-      { kode: 'SURAT_SRIKANDI', label: 'Surat tugas dari Srikandi (PDF)', selesai: surat ? 1 : 0,
-        keterangan: surat ? (bacaSurat && bacaSurat.label_surat ? bacaSurat.label_surat
-          : bacaSurat && bacaSurat.nomor_surat ? 'Nomor terbaca: ' + bacaSurat.nomor_surat
-          : 'Nomor/barcode tidak terbaca dari file') : null,
+      { kode: 'SURAT_SRIKANDI', label: 'Surat tugas Srikandi', selesai: surat ? 1 : 0,
+        tanggal: (bacaSurat && bacaSurat.tanggal_surat) || tglDokV409(surat),
+        meta: surat ? (bacaSurat && bacaSurat.nomor_surat
+          ? 'No. ' + bacaSurat.nomor_surat : 'Nomor tidak terbaca') : null,
+        keterangan: surat ? (bacaSurat && bacaSurat.nomor_surat
+          ? 'No. ' + bacaSurat.nomor_surat : 'Nomor tidak terbaca') : null,
+        detail: detailSuratV409,
         unduh_url: surat ? '/api/dokumen/' + surat.id + '/download' : null },
-      { kode: 'DRAFT_ANEV', label: 'Laporan Litmas draft + pilih pemeriksa Anev', selesai: draft ? 1 : 0,
-        keterangan: draft ? ('Versi ' + versiDraft + (penugasan ? ' • pemeriksa ' + penugasan.pemeriksa_nama : '')) : null,
+      { kode: 'DRAFT_ANEV', label: 'Draft Litmas + Anev', selesai: draft ? 1 : 0,
+        tanggal: tglDokV409(draft),
+        meta: draft ? 'Versi ' + versiDraft : null,
+        keterangan: draft ? 'Versi ' + versiDraft : null, detail: null,
         unduh_url: draft ? '/api/dokumen/' + draft.id + '/download' : null },
-      { kode: 'LAYAK', label: 'Layak Sidang (putusan Anev)', selesai: layak ? 1 : 0,
-        keterangan: perluPerbaikan ? 'Perlu perbaikan: ' + (terakhir.catatan || '') : null },
-      { kode: 'SIDANG', label: 'Daftar Sidang TPP', selesai: sudahSidang ? 1 : 0, keterangan: null },
-      { kode: 'KIRIM_SRIKANDI', label: 'Kirim + upload laporan final Srikandi (action Tugas Saya)',
+      { kode: 'LAYAK', label: 'Layak Sidang', selesai: layak ? 1 : 0,
+        tanggal: null,
+        meta: perluPerbaikan ? 'Perlu perbaikan' : null,
+        keterangan: perluPerbaikan ? 'Perlu perbaikan' : null,
+        detail: perluPerbaikan && terakhir.catatan
+          ? 'Catatan Anev: ' + terakhir.catatan : null },
+      { kode: 'SIDANG', label: 'Sidang TPP', selesai: sudahSidang ? 1 : 0,
+        tanggal: null, meta: null, keterangan: null, detail: null },
+      // v4.09 koreksi Fayhsa: baris ini Laporan Final
+      // Srikandi yang di-upload PK sesudah sidang — nomor
+      // terbaca + tanggal upload + Unduh, tanpa perihal
+      // panjang; beda dari Surat Tugas Srikandi awal.
+      { kode: 'KIRIM_SRIKANDI', label: 'Laporan final Srikandi',
         selesai: selesaiFinal177 ? 1 : 0, // v1.77 catat kirim saja belum selesai
-        keterangan: pengirimanSrikandi
-          ? ('Keputusan: ' + pengirimanSrikandi.keputusan
-            + (pengirimanSrikandi.tgl_kirim_srikandi ? ' • terkirim ' + pengirimanSrikandi.tgl_kirim_srikandi : ''))
-          : null },
-      { kode: 'NOMOR_REG_LITMAS', label: 'Update nomor registrasi Litmas (sesudah final Srikandi)',
+        tanggal: tglUploadFinalV409,
+        meta: laporanFinal
+          ? (nomorFinalV409 ? 'No. ' + nomorFinalV409
+            : 'Nomor tidak terbaca')
+          : pengirimanSrikandi && pengirimanSrikandi.terkirim
+            ? 'Terkirim — belum di-upload' : null,
+        keterangan: laporanFinal
+          ? (nomorFinalV409 ? 'No. ' + nomorFinalV409
+            : 'Nomor tidak terbaca')
+          : pengirimanSrikandi && pengirimanSrikandi.terkirim
+            ? 'Terkirim — belum di-upload' : null,
+        detail: detailFinalV409,
+        unduh_url: laporanFinal
+          ? '/api/dokumen/' + laporanFinal.id + '/download'
+          : pengirimanSrikandi && pengirimanSrikandi.dokumen_id
+            ? '/api/dokumen/' + pengirimanSrikandi.dokumen_id
+              + '/download' : null },
+      { kode: 'NOMOR_REG_LITMAS', label: 'Nomor registrasi Litmas',
         selesai: (l.no_registrasi_litmas && String(l.no_registrasi_litmas).trim()) ? 1 : 0,
+        tanggal: null,
+        meta: (l.no_registrasi_litmas && String(l.no_registrasi_litmas).trim())
+          || (selesaiFinal177 ? 'Belum diisi' : 'Diisi sesudah final Srikandi'),
         keterangan: (l.no_registrasi_litmas && String(l.no_registrasi_litmas).trim())
-          || (selesaiFinal177 ? 'Belum diisi — action di Tugas Saya' : 'Diisi setelah laporan final Srikandi ter-upload') },
+          || (selesaiFinal177 ? 'Belum diisi' : 'Diisi sesudah final Srikandi'),
+        detail: null },
     ],
   };
 }
