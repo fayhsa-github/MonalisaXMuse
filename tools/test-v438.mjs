@@ -17,7 +17,7 @@ for (const f of ['public/app.js', 'server.js', 'lib/sidang-tpp-v438.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' });
     cek('node --check ' + f, true); } catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.61'"));
+cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.62'"));
 cek('26 field isian TPP', lib.FIELD_ISIAN_TPP_V438.length === 26);
 cek('label field persis daftar Fayhsa',
   lib.FIELD_ISIAN_TPP_V438[0][1] === 'No Register Litmas'
@@ -53,7 +53,7 @@ cek('2/3 tidak dihitung otomatis',
   server.includes('2/3 dari surat Lapas, tidak pernah dihitung otomatis'));
 cek('laporan bulanan + ekspor CSV server',
   server.includes("app.get('/api/sidang/laporan-bulanan'")
-  && server.includes('laporanBulananCsvV438'));
+  && server.includes('laporanBulananCsvV462'));
 cek('ubah isian per usulan server',
   server.includes("app.put('/api/sidang-klien/:id/isian'"));
 cek('konfirmasi Kasi kategori server',
