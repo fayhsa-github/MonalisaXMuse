@@ -27495,7 +27495,7 @@ app.put('/api/klien/:id/penjamin/:pid', requireAuth, requireRegistrasi('registra
 const LAYANAN_PER_TAHAP = {
   PRA_AJUDIKASI: ['Litmas Diversi', 'Litmas Peradilan Anak', 'Litmas Anak <12 thn', 'Litmas Perawatan LPAS', 'Pendampingan Kepolisian', 'Pendampingan Kejaksaan', 'Pendampingan Pengadilan', 'Pendampingan Diversi Kepolisian', 'Pendampingan Diversi Kejaksaan', 'Pendampingan Diversi Pengadilan', 'Pra-Penuntutan'],
   AJUDIKASI: ['Litmas Sidang/Pengadilan', 'Diversi Pengadilan'],
-  PASCA_AJUDIKASI: ['Litmas PB', 'Litmas CB', 'Litmas CMB', 'Litmas Asimilasi', 'Litmas CMK', 'Litmas Mutasi', 'Litmas Pembinaan Awal', 'Litmas Grasi', 'Litmas Perubahan Pidana', 'Litmas Pembinaan LPKA', 'Pembimbingan PB', 'Pembimbingan CB', 'Pembimbingan CMB', 'Pembimbingan Asimilasi', 'Pembimbingan Latihan Kerja Anak', 'Pidana Kerja Sosial', 'After Care'],
+  PASCA_AJUDIKASI: ['Litmas PB', 'Litmas CB', 'Litmas CMB', 'Litmas Asimilasi', 'Litmas CMK', 'Litmas Mutasi', 'Litmas Pembinaan Awal', 'Litmas Grasi', 'Litmas Perubahan Pidana', 'Litmas Pembinaan LPKA', 'Pembimbingan PB', 'Pembimbingan CB', 'Pembimbingan CMB', 'Pembimbingan Asimilasi', 'Pembimbingan Latihan Kerja Anak', 'Pidana Pengawasan', 'Pidana Kerja Sosial', 'After Care'],
 };
 const LAYANAN_PROGRAM = {
   'Litmas Diversi': 'DIVERSI',
@@ -27580,11 +27580,11 @@ function tafsirJenisLayanan(k, b) {
     return { error: pesanWajib(kurang), wajib_kurang: kurang };
   }
   if (ALIAS_LAYANAN_V149[jenisLayanan]) jenisLayanan = ALIAS_LAYANAN_V149[jenisLayanan];
-  // v1.55 — Pengawasan form tersendiri di menu Pengawasan, tidak
-  // lagi di-assign lewat wizard (data pengawasan lama tetap terbaca).
-  if (jenisLayanan === 'Pidana Pengawasan') {
-    return { error: 'Pengawasan dibuat lewat menu Pengawasan (form tersendiri), bukan Assign Layanan wizard Registrasi.' };
-  }
+  // v4.63 — Pidana Pengawasan sebagai layanan yang diterima
+  // klien (termasuk klien lama yang kembali) diregistrasi
+  // sebagai episode baru lewat Assign Layanan wizard, sama
+  // layanan lain; menu Pengawasan menjalankan/memantau
+  // episodenya + pengawasan program klien Aktif Bimbingan.
   let program;
   if (jenisLayanan === 'Pembimbingan') {
     // Alias lama generik: program kiriman menentukan nama kanoniknya.
@@ -27719,8 +27719,11 @@ function pastikanCatatanKerjaLayanan(k, b, jenisLayanan, program, kedudukanId, u
         // sumber (isian daftar Sidang TPP terakhir); kiriman
         // risiko_saat/klasifikasi fase tidak menjadi sumber lain.
         const risiko = risikoBadgeKlienV195(k);
-        const info = db.prepare('INSERT INTO pengawasan (klien_id,kedudukan_id,jenis_pengawasan,judul,risiko_saat,tgl_mulai,pk_id,created_by) VALUES (?,?,?,?,?,?,?,?)')
-          .run(sid(k.id), sid(kedudukanId), b.jenis_pengawasan || 'Berkala', bersih(b.judul_pengawasan) || jenisLayanan, risiko, b.tgl_mulai || hariIniLocal(), pkId, sid(userId));
+        // v4.63 — catatan pengawasan episode registrasi
+        // membawa program + periode akhirnya (menu
+        // Pengawasan memantau episode ini).
+        const info = db.prepare('INSERT INTO pengawasan (klien_id,kedudukan_id,program,jenis_pengawasan,judul,risiko_saat,tgl_mulai,tgl_akhir,pk_id,created_by) VALUES (?,?,?,?,?,?,?,?,?,?)')
+          .run(sid(k.id), sid(kedudukanId), 'PENGAWASAN', b.jenis_pengawasan || 'Berkala', bersih(b.judul_pengawasan) || jenisLayanan, risiko, b.tgl_mulai || hariIniLocal(), b.tgl_akhir || b.tgl_ekspirasi || null, pkId, sid(userId));
         hasil.pengawasan_id = info.lastInsertRowid;
       }
     } else if (program === 'KERJA_SOSIAL') {
@@ -28006,6 +28009,18 @@ function assignLayananInternal(klienId, payload, user) {
   // turunan); Pendampingan wajib asal permintaan (CSV Pendampingan).
   // Tanggal mulai adalah field otomatis: kosong = hari assign.
   if (!b.tgl_mulai) b.tgl_mulai = hariIniLocal();
+  // v4.63 — Pidana Pengawasan: masa pengawasan (bulan, maks
+  // 36) menentukan tanggal akhir episode bila tanggal akhir/
+  // ekspirasi tidak diisi manual dari putusan.
+  if (program === 'PENGAWASAN' && !b.tgl_akhir && !b.tgl_ekspirasi
+      && b.masa_pengawasan_bulan !== undefined
+      && b.masa_pengawasan_bulan !== null && b.masa_pengawasan_bulan !== '') {
+    const masa = Number(b.masa_pengawasan_bulan);
+    if (!Number.isInteger(masa) || masa < 1 || masa > 36) {
+      throw { status: 400, error: 'Masa pengawasan harus bilangan bulat 1–36 bulan (KUHP Pasal 75) — periksa putusannya.' };
+    }
+    b.tgl_akhir = tambahBulanKalender(b.tgl_mulai, masa);
+  }
   const kurangAssign = wajibKurang(
     { ...b, jenis_layanan: jenisLayanan, asal_kunci: b.asal_permintaan || b.pemohon,
       tgl_akhir_kunci: b.tgl_akhir || b.tgl_ekspirasi },
@@ -28086,8 +28101,19 @@ function assignLayananInternal(klienId, payload, user) {
   // 'Pembimbingan' untuk program kerja (Pendampingan/Pengawasan/
   // Kerja Sosial/After Care) juga dipakai ulang lalu jenisnya
   // diselaraskan, supaya tidak ada episode ganda.
+  // v4.63 — klien lama menerima layanan baru = episode
+  // registrasi BARU: kedudukan riwayat/migrasi (legacy_json/
+  // no_register_lama) atau yang masa berjalannya sudah lewat
+  // (tgl_akhir < hari ini, Berakhir turunan walau status
+  // tersimpan 'Aktif') TIDAK dipakai ulang dan tanggal
+  // riwayatnya tidak ditimpa — episode baru lahir baris
+  // sendiri, riwayat lama utuh apa adanya. Pakai ulang
+  // hanya episode berjalan yang sama (assign ulang wizard/
+  // kedudukan awal klien baru).
   const kedAktifSama = db.prepare(`SELECT * FROM kedudukan_hukum WHERE arsip_pada IS NULL
     AND klien_id IN (?, ?||'.0') AND program=? AND ${tahapTurunanSQL('kedudukan_hukum')}=? AND status='Aktif'
+    AND legacy_json IS NULL AND no_register_lama IS NULL
+    AND (tgl_akhir IS NULL OR TRIM(tgl_akhir)='' OR tgl_akhir >= date('now','localtime'))
     AND (jenis=? OR (jenis='Pembimbingan' AND program IN ('PENDAMPINGAN','PENGAWASAN','KERJA_SOSIAL','AFTER_CARE')))
     ORDER BY id DESC LIMIT 1`).get(sid(k.id), sid(k.id), program, tahap, jenisKed);
   // v1.59 — gerbang Litmas berjalan: assign Litmas BARU ditolak
@@ -28134,7 +28160,7 @@ function assignLayananInternal(klienId, payload, user) {
   if (kedAktifSama) {
     kedudukanId = kedAktifSama.id;
     kedudukanBaru = false;
-    db.prepare('UPDATE kedudukan_hukum SET jenis=?, tgl_mulai=COALESCE(?,tgl_mulai), tgl_akhir=COALESCE(?,tgl_akhir) WHERE id=?')
+    db.prepare('UPDATE kedudukan_hukum SET jenis=?, tgl_mulai=COALESCE(tgl_mulai,?), tgl_akhir=COALESCE(?,tgl_akhir) WHERE id=?')
       .run(jenisKed, b.tgl_mulai || null, b.tgl_akhir || null, kedudukanId);
     aktifkanKedudukan(k, { tahap, jenis: jenisKed, program }, user.id);
   } else {
@@ -28160,6 +28186,22 @@ function assignLayananInternal(klienId, payload, user) {
         b.tgl_duapertiga || null, b.tgl_ekspirasi || null, b.tgl_ekspirasi || b.tgl_akhir || null, kedudukanId);
   } catch (e) { /* abaikan */ }
   if (latihan) simpanEpisodeLatihan(k.id, kedudukanId, latihan);
+  // v4.63 — klien lama yang pembimbingannya sudah berakhir
+  // (status tersimpan 'Selesai') menerima layanan baru:
+  // status cerminnya hidup lagi mengikuti episode baru ini,
+  // supaya turunan Aktif Bimbingan + gerbang layanan
+  // (pengawasan/izin/bimker) tidak terkunci status lama.
+  // Riwayat pengakhiran (alasan/tanggal/catatan) tidak
+  // dihapus — tetap terbaca sebagai riwayat episode lama.
+  if (k.status === 'Selesai') {
+    try {
+      db.prepare("UPDATE klien SET status='Registrasi', updated_at=datetime('now','localtime') WHERE id=?")
+        .run(k.id);
+      k.status = 'Registrasi';
+      logAkt(k.id, user.id, 'Klien lama menerima layanan baru',
+        `${jenisLayanan} (${program}) — episode registrasi baru, riwayat lama tetap apa adanya`);
+    } catch (e) { /* kolom lama */ }
+  }
   // v1.52 — cermin klien.status tidak lagi ditulis saat assign.
   // v1.22 — layanan dari registrasi B1: isi registrasi.kedudukan_id
   // (tautan episode untuk dasar hukum, §3.7) + ikat ke alur B-nya
