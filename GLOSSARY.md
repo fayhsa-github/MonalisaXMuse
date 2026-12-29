@@ -355,3 +355,4 @@ beda-beda oleh orang atau agen berikutnya.
 
 - **Status keperluan Surat Perintah** (v4.19): keadaan bernomor/belum tiap keperluan Kunjungan Klien/Penjamin dibaca dari semua baris Buku Surat Perintah tertaut tugas/Litmas; baris lama tanpa keperluan diklaim keperluan pertama yang belum terisi. Klaim yang sama dipakai jalur Ambil Nomor (v4.20) supaya toast terkunci hanya keperluan terpilih bernomor.
 - **Kartu HP satu permukaan** (v4.20): kartu tugas HP tanpa bingkai kartu halaman/table-wrap di sekelilingnya, Tenggat/Status sejajar atas, Aksi kaki kartu menyatu berbingkai sama.
+- **Surat Perintah per keperluan + Bukti Pelaksanaan** (v4.21): isi Untuk Kunjungan Klien (WBP di instansi asal) beda Kunjungan Penjamin (penjamin beralamat + pemerintah setempat) persis contoh Fayhsa; tiap PDF 2 halaman dilampiri Bukti Pelaksanaan Perjalanan Dinas Dalam Kota bernomor sama.

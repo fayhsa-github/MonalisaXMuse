@@ -16774,6 +16774,13 @@ p.isi{text-align:justify;margin:0 0 5px;white-space:pre-wrap}
 <div class="ttd-kol"><div>&nbsp;</div><div><b>Pembimbing Kemasyarakatan</b></div>
 ${ttd(model.ttdPk, 'Pembimbing Kemasyarakatan')}<div><b>${escHtml(model.namaPk || '(........................)')}</b></div></div>
 </div></div>
+${model.buktiPelaksanaan ? `<div style="page-break-before:always">
+<h2 class="judul" style="text-decoration:none">BUKTI PELAKSANAAN PERJALANAN DINAS DALAM KOTA</h2>
+<p style="text-align:center;color:#5B6B7E">${escHtml(model.buktiPelaksanaan.keperluanLabel || '')}${model.buktiPelaksanaan.tempat ? ' — ' + escHtml(model.buktiPelaksanaan.tempat) : ''}</p>
+<p><b>Nomor</b> : ${escHtml(model.nomor || '—')}<br><b>Tanggal</b> : ${escHtml(model.buktiPelaksanaan.tanggal || '')}</p>
+<table border="1" cellspacing="0" cellpadding="6"><thead><tr><th>No</th><th>Pelaksana SPD</th><th>Hari</th><th>Tanggal</th><th>Pejabat / Petugas yang mengesahkan<br><small>Nama / Jabatan / Tanda Tangan dan Stempel</small></th></tr></thead>
+<tbody><tr style="height:86px"><td>1</td><td>${escHtml(model.buktiPelaksanaan.nama || '—')}${model.buktiPelaksanaan.nip ? '<br>NIP. ' + escHtml(model.buktiPelaksanaan.nip) : ''}${model.buktiPelaksanaan.jabatan ? '<br>' + escHtml(model.buktiPelaksanaan.jabatan) : ''}</td><td></td><td></td><td></td></tr>
+<tr style="height:54px"><td>2</td><td></td><td></td><td></td><td></td></tr></tbody></table></div>` : ''}
 </body></html>`;
 }
 app.get('/api/catatan-bimbingan/:id/cetak', requireAuth, async (req, res) => {
@@ -32578,6 +32585,7 @@ function tugasSprintPkV378(user) {
         jenis_litmas: (lit && lit.jenis_litmas)
           || (ked && ked.jenis) || null,
         penjamin_nama: penjaminSprint && penjaminSprint.nama || null,
+        penjamin_alamat: penjaminSprint && penjaminSprint.alamat || null,
         limpah: deteksiLimpah ? (deteksiLimpah.limpah ? 1 : 0) : null,
         limpah_ambigu: deteksiLimpah ? (deteksiLimpah.ambigu ? 1 : 0) : null,
         limpah_penanda: deteksiLimpah ? deteksiLimpah.penanda : [],
@@ -32627,6 +32635,16 @@ function isiOtomatisRencanaV403(tugas, keperluanKode,
   tanggalPelaksanaan) {
   const kep = (tugas.keperluan_sprint || [])
     .find(k => k.kode === keperluanKode) || null;
+  // v4.21 — isi Untuk dibedakan Kunjungan Klien vs Penjamin
+  // persis contoh Fayhsa (pihak ditemui + alamat penjamin).
+  const untukKeperluanV421 = kep
+    ? pdfSuratPerintahV378.untukKeperluanLitmasV421({
+      keperluan: keperluanKode, jenisLitmas: tugas.jenis_litmas,
+      jenisSprint: tugas.jenis_sprint, kategori: tugas.kategori,
+      klienNama: tugas.klien_nama,
+      penjaminNama: tugas.penjamin_nama,
+      penjaminAlamat: tugas.penjamin_alamat,
+      tempat: kep.tempat || tugas.tempat }) : null;
   return {
     perihal: (tugas.perihal || '')
       + (kep ? ' — ' + kep.label : ''),
@@ -32635,7 +32653,7 @@ function isiOtomatisRencanaV403(tugas, keperluanKode,
       jenis_sprint: tugas.jenis_sprint,
       menimbang: tugas.menimbang || null,
       dasar: tugas.dasar || null,
-      untuk: tugas.untuk || null,
+      untuk: untukKeperluanV421 || tugas.untuk || null,
       tanggal_pelaksanaan: tanggalPelaksanaan || null,
       tempat: (kep && kep.tempat) || tugas.tempat || null,
       keperluan_sprint: keperluanKode || null,
@@ -32702,13 +32720,42 @@ function suratPerintahModelV378(r) {
       .replace(/^\d+[.)]\s*/, '')).filter(Boolean);
   };
   const tglPelaksanaan = r.tanggal_pelaksanaan || r.tanggal_surat;
-  const untuk = pecah(r.untuk, [definisi.untuk]);
-  untuk.push('Pelaksanaan kegiatan dimulai pada tanggal '
-    + fmtTglID(tglPelaksanaan)
-    + (r.tempat ? ' di ' + r.tempat : '') + ';');
+  // v4.21 — baris lama pun dicetak dibedakan per keperluan:
+  // data klien/penjamin/Litmas dibaca dari tautan baris ini.
+  const dataV421 = (() => {
+    if (!r.keperluan_sprint) return null;
+    try {
+      const lit = r.litmas_id ? db.prepare(
+        'SELECT * FROM litmas WHERE id=?').get(r.litmas_id) : null;
+      const tugas = r.tugas_id ? db.prepare(
+        'SELECT * FROM tugas_pk WHERE id=?').get(r.tugas_id) : null;
+      const klienId = (lit && lit.klien_id) || (tugas && tugas.klien_id);
+      const klien = klienId ? db.prepare(
+        'SELECT nama, kategori FROM klien WHERE id=?').get(klienId) : null;
+      const penjaminId = lit && lit.penjamin_id;
+      const penjamin = penjaminId ? db.prepare(
+        'SELECT nama, alamat FROM penjamin WHERE id=?').get(penjaminId) : null;
+      return { lit, klien, penjamin };
+    } catch (e) { return null; }
+  })();
+  const untukV421 = dataV421
+    ? pdfSuratPerintahV378.untukKeperluanLitmasV421({
+      keperluan: r.keperluan_sprint,
+      jenisLitmas: dataV421.lit && dataV421.lit.jenis_litmas,
+      jenisSprint: r.jenis_sprint,
+      kategori: dataV421.klien && dataV421.klien.kategori,
+      klienNama: dataV421.klien && dataV421.klien.nama,
+      penjaminNama: dataV421.penjamin && dataV421.penjamin.nama,
+      penjaminAlamat: dataV421.penjamin && dataV421.penjamin.alamat,
+      tempat: r.tempat }) : null;
+  const untuk = untukV421 ? [untukV421] : pecah(r.untuk, [definisi.untuk]);
+  untuk.push('Pelaksanaan kegiatan wawancara dan observasi langsung dimulai pada tanggal '
+    + fmtTglID(tglPelaksanaan) + ';');
   untuk.push('Melaksanakan surat perintah ini dengan profesional dan penuh integritas;');
   untuk.push('Tidak menerima SUAP dan GRATIFIKASI dari pihak manapun;');
-  untuk.push(definisi.lapor);
+  if (r.keperluan_sprint) untuk.push('Mendorong satuan kerja yang menjadi lokus kegiatan untuk memperhatikan pengisian Survei Persepsi Anti Korupsi dan Survei Persepsi Kualitas Pelayanan (SPAK-SPKP);');
+  untuk.push(definisi.lapor.replace('Kepala Balai Pemasyarakatan.',
+    'Kepala ' + (INSTANSI.nama_panjang || INSTANSI.nama) + '.'));
   return {
     judul: 'Surat Perintah — ' + definisi.label,
     kop: { logo: asesmenLogoBufferV272(), baris: [
@@ -32735,6 +32782,16 @@ function suratPerintahModelV378(r) {
       + fmtTglID(r.tanggal_surat),
     namaKepala: INSTANSI.nama_kepala || null,
     ttdKepala: logoTtdKepalaV375.logoTtdElektronikKepalaBufferV375(),
+    // v4.21 — printout Bukti Pelaksanaan Perjalanan Dinas
+    // Dalam Kota sekalian di PDF yang sama, per keperluan.
+    buktiPelaksanaan: r.keperluan_sprint ? {
+      keperluanLabel: suratTugasLitmasV400
+        .LABEL_KEPERLUAN[r.keperluan_sprint] || null,
+      tempat: r.tempat || null,
+      tanggal: fmtTglID(tglPelaksanaan),
+      nama: (pk && pk.nama) || r.pic_nama || null,
+      nip: (pk && pk.nip) || null, jabatan,
+    } : null,
   };
 }
 function suratPerintahHTMLV378(model) {
@@ -32798,6 +32855,13 @@ ${daftar('Untuk', model.untuk)}
 <img class="ttd-logo-kepala" src="${logoTtdKepalaV375.logoTtdElektronikKepalaDataUrlV375()}" alt="Ditandatangani secara elektronik oleh Kepala">
 <div><b>${escHtml(model.namaKepala || '(........................)')}</b></div></div>
 </div></div>
+${model.buktiPelaksanaan ? `<div style="page-break-before:always">
+<h2 class="judul" style="text-decoration:none">BUKTI PELAKSANAAN PERJALANAN DINAS DALAM KOTA</h2>
+<p style="text-align:center;color:#5B6B7E">${escHtml(model.buktiPelaksanaan.keperluanLabel || '')}${model.buktiPelaksanaan.tempat ? ' — ' + escHtml(model.buktiPelaksanaan.tempat) : ''}</p>
+<p><b>Nomor</b> : ${escHtml(model.nomor || '—')}<br><b>Tanggal</b> : ${escHtml(model.buktiPelaksanaan.tanggal || '')}</p>
+<table border="1" cellspacing="0" cellpadding="6"><thead><tr><th>No</th><th>Pelaksana SPD</th><th>Hari</th><th>Tanggal</th><th>Pejabat / Petugas yang mengesahkan<br><small>Nama / Jabatan / Tanda Tangan dan Stempel</small></th></tr></thead>
+<tbody><tr style="height:86px"><td>1</td><td>${escHtml(model.buktiPelaksanaan.nama || '—')}${model.buktiPelaksanaan.nip ? '<br>NIP. ' + escHtml(model.buktiPelaksanaan.nip) : ''}${model.buktiPelaksanaan.jabatan ? '<br>' + escHtml(model.buktiPelaksanaan.jabatan) : ''}</td><td></td><td></td><td></td></tr>
+<tr style="height:54px"><td>2</td><td></td><td></td><td></td><td></td></tr></tbody></table></div>` : ''}
 </body></html>`;
 }
 async function kirimPdfSuratPerintahV378(res, r) {
