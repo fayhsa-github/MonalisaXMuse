@@ -5545,3 +5545,73 @@ html[data-tema="gelap"] .auth-v8{--muted:#A3B4CD; --faint:#7E93AF; --gold-text:#
 .meta-penanda.violet{color:var(--violet-text)}
 .meta-penanda.gold{color:var(--gold-text)}
 .info-chips .meta-penanda{font-size:var(--fs-13)}
+
+/* v4.50 — Paket 3 audit UI/UX: sentuh HP seragam >=42px
+   (Fayhsa 29 Des 2026 memilih paket 3 sesudah paket 2 v4.49).
+   Audit: target sentuh web HP 32-46px belum seragam, standar
+   >=42px. Sapu khusus layar sempit (<=860px, web HP browser):
+   tombol/tab/aksi/pager/filter/modal/kipas aksi/dropdown item/
+   tombol ikon semua tinggi sentuh minimal 42px. Desktop tidak
+   berubah (di luar media ini), login .auth-v8 dan cetak A4
+   tidak disentuh (scope #appView/.modal/#toastRoot + screen). */
+@media screen and (max-width:860px){
+  /* Tombol umum permukaan kerja + modal + toast */
+  #appView button,.modal button,#toastRoot button,
+  #appView a.btnlike,#appView label.btnlike,
+  .modal a.btnlike,.modal label.btnlike,
+  #appView .btnlike,.modal .btnlike{min-height:42px}
+  /* Tab semua varian + navigasi drawer + menu pengguna */
+  #appView .tabs button,#appView .modal-tabs button,
+  .modal .modal-tabs button,#appView .p360-tabs button,
+  #appView .side-nav button,#appView .user-dropdown button,
+  #appView .tab-adaptif button{min-height:42px}
+  /* Pager + filter + toolbar */
+  #appView .pager button,#appView .pager select,
+  #appView .reg-pager-v439 select,#appView .toolbar button,
+  #appView .toolbar select,#appView .ref-toolbar button,
+  #appView .chk,#appView .tb-toggle{min-height:42px}
+  /* Item dropdown/picker yang diketuk */
+  #appView .ss-item,#appView .dd-item,
+  #appView .klien-saran-item,.modal .ss-item,
+  .modal .dd-item,.modal .klien-saran-item{
+    min-height:42px;display:flex;align-items:center}
+  /* Kipas aksi + lembar aksi + aksi baris/kartu */
+  #appView .fan-tombol-v408{min-height:42px}
+  #appView .fan-lingkaran-v408{width:42px;height:42px}
+  #appView .menu-aksi-isi-v407 button,
+  #appView .menu-aksi-isi-v407 a.btnlike,
+  #appView .bukti-aksi-v409,
+  #appView .clue-surat-v303 .ghost.sm,
+  #appView .reg-chip-v444{min-height:42px}
+  /* Modal: kaki + tutup + tab */
+  .modal .modal-foot button,.modal .modal-actions button{
+    min-height:42px}
+  /* Form: field, pilihan asesmen, centang/radio berlabel, range */
+  #appView input,#appView select,.modal input,.modal select{
+    min-height:42px}
+  #appView textarea,.modal textarea{min-height:42px}
+  #appView .asesmen-opt,.modal .asesmen-opt{min-height:42px}
+  #appView label:has(>input[type=checkbox]),
+  #appView label:has(>input[type=radio]),
+  .modal label:has(>input[type=checkbox]),
+  .modal label:has(>input[type=radio]){
+    min-height:42px;display:inline-flex;align-items:center;gap:8px}
+  #appView input[type=checkbox],#appView input[type=radio],
+  .modal input[type=checkbox],.modal input[type=radio]{
+    width:22px;height:22px;flex:none}
+  #appView input[type=range],.modal input[type=range]{
+    min-height:42px}
+  /* Tombol ikon kecil: tema, Mona, tutup toast */
+  #appView .tema-toggle{width:42px;height:42px;min-height:42px}
+  .mona-minimize,.mona-kepala-tombol,.mona-teaser-tutup,
+  .toast-tutup-v430{width:42px;height:42px;min-height:42px}
+  /* Titik langkah wizard yang bisa diketuk: area sentuh
+     diperluas tanpa membesarkan lingkarannya */
+  #appView .wz-dot{position:relative}
+  #appView .wz-dot::after{content:"";position:absolute;
+    inset:-8px;border-radius:50%}
+  /* Ringkasan lipatan + peran tombol lain */
+  #appView summary,.modal summary{
+    min-height:42px;display:flex;align-items:center}
+  #appView [role="button"],.modal [role="button"]{min-height:42px}
+}
