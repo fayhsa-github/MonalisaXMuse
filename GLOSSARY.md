@@ -374,3 +374,4 @@ beda-beda oleh orang atau agen berikutnya.
 - **Kartu HP tabel** (v4.32): baris tabel di HP jadi kartu tanpa header tabel di atasnya, label per sel, Aksi di kaki kartu menyatu.
 - **Web HP** (v4.33): Monalisa di browser HP, tampilan sama desktop hanya responsif; beda dari Monalisa Mobile (aplikasi Expo).
 - **Pratinjau DOCX printout** (v4.34): view DOCX lembar putih A4 berkop seperti hasil cetak (ukuran/margin/font/tabel dari dokumen), zoom + Cetak + Download asli, konversi lokal aman.
+- **Pratinjau DOCX rapi** (v4.35): urutan tampil DOCX semua lokal — PDF LibreOffice headless PC bila terpasang, lalu docx-preview vendor lokal di browser, terakhir HTML v4.34; tabel lebar tidak pecah, dokumen tidak dikirim keluar.

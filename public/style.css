@@ -5398,3 +5398,11 @@ html[data-tema="gelap"] .sukses-toast-v396{background:linear-gradient(135deg,#14
 .docx-zoom-label-v434{min-width:48px;text-align:center;font-weight:700;color:var(--ink)}
 .preview-file-frame.preview-docx-v434{background:#454f5e;border-color:#454f5e;height:min(72dvh,760px)}
 @media (max-width:640px){.preview-file-frame.preview-docx-v434{height:66dvh}}
+
+/* v4.35 — render docx-preview lokal: wadah gulir bingkai
+   gelap seperti penampil PDF, lembar dokumen apa adanya. */
+.preview-docx-v435{background:#454f5e;border:1px solid #454f5e;border-radius:12px;height:min(72dvh,760px);overflow:auto}
+.preview-docx-v435 .docx-v435-wrapper{background:#454f5e;padding:22px 12px 34px}
+.preview-docx-v435 section.docx-v435{box-shadow:0 3px 16px rgba(0,0,0,.45);margin:0 auto 22px}
+.preview-docx-v435 table{word-break:normal;overflow-wrap:normal}
+@media (max-width:640px){.preview-docx-v435{height:66dvh}}

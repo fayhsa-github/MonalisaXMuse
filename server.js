@@ -70,6 +70,9 @@ const statusKeperluanSprintV419 = require('./lib/status-keperluan-sprint-v419');
 const buktiDuaTahapV418 = require('./lib/bukti-dua-tahap-v418');
 // v4.24 — pratinjau isi DOCX draft Litmas, konversi lokal server.
 const docxPreviewV424 = require('./lib/docx-preview-v424');
+// v4.35 — DOCX ke PDF printout LibreOffice headless lokal
+// bila terpasang; tidak ada = cadangan docx-preview browser.
+const docxPdfV435 = require('./lib/docx-pdf-libreoffice-v435');
 // v2.79 — verifikasi 2 langkah (TOTP) lokal, pilihan di Profil
 // Saya; rahasia/kode tidak pernah ke layanan luar.
 const totpV279 = require('./lib/totp-v279');
@@ -25062,7 +25065,7 @@ function namaUnduhanDokumenV180(d) {
   const ext = extAsli ? extAsli[0].toLowerCase() : extMime;
   return label + ' - ' + nomor + (tanggal ? ' - ' + tanggal : '') + ext;
 }
-app.get('/api/dokumen/:id/download', requireAuth, (req, res) => {
+app.get('/api/dokumen/:id/download', requireAuth, async (req, res) => {
   const d = db.prepare('SELECT * FROM dokumen WHERE id=?').get(req.params.id);
   if (!d) return res.status(404).send('Dokumen tidak ditemukan');
   const k = getKlienFor(req.user, d.klien_id);
@@ -25093,6 +25096,26 @@ app.get('/api/dokumen/:id/download', requireAuth, (req, res) => {
         .catch(() => res.sendFile(berkasUnduh));
     }
     return res.sendFile(berkasUnduh);
+  }
+  // v4.35 — pratinjau DOCX paling rapi: LibreOffice headless
+  // lokal PC mengubah DOCX menjadi PDF printout (tabel lebar
+  // mengikuti mesin tata letak office). Gerbang hak akses
+  // persis unduh di atas; dokumen tidak dikirim keluar, hasil
+  // hanya memori + temp dibersihkan. Tidak terpasang/gagal =
+  // 501 jujur, browser jatuh ke docx-preview lokal.
+  if (String(req.query.preview || '') === 'docx-pdf'
+      && (String(d.mime || '').includes('wordprocessingml')
+        || /\.docx$/i.test(String(d.nama_asli || d.nama_file || '')))) {
+    const pdf = await docxPdfV435.docxKePdfLibreOffice(
+      fs.readFileSync(berkasUnduh));
+    if (!pdf) {
+      return res.status(501).json({
+        error: 'Penampil PDF dokumen belum tersedia di server ini' });
+    }
+    res.set('Cache-Control', 'private, no-store');
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.set('Content-Disposition', 'inline; filename="pratinjau-dokumen.pdf"');
+    return res.type('application/pdf').send(pdf);
   }
   // v4.24 — pratinjau isi DOCX (draft Litmas di Detail/Bukti):
   // gerbang hak akses persis unduh di atas, konversi lokal

@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.34';
+const APP_VERSION = 'v4.35';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -943,32 +943,131 @@ function tombolDokumenAsesmenManualV278(id) {
         { unduhUrl: url + '&format=pdf', cetak: true });
     }).join('');
 }
-// v4.34 — zoom pratinjau DOCX printout A4: iframe sandbox
-// allow-same-origin (tanpa skrip) supaya zoom + posisi gulir
-// diatur dari modal; isi HTML hasil konversi lokal server.
-function zoomDocxV434(aksi) {
+// v4.35 — pratinjau DOCX rapi (kata Fayhsa 29 Des 2026
+// 13:24 WIB, tabel sempit teks pecah): urutan tampil
+// 1) PDF printout LibreOffice headless lokal server bila
+//    terpasang (paling setia), 2) docx-preview (docxjs,
+//    Apache-2.0) + JSZip vendor lokal di browser, 3) HTML
+//    konverter lama v4.34. Semua lokal, tanpa CDN/kirim keluar.
+let janjiDocxPreviewV435 = null;
+function muatDocxPreviewV435() {
+  if (window.docx && window.docx.renderAsync && window.JSZip) {
+    return Promise.resolve(true);
+  }
+  if (!janjiDocxPreviewV435) {
+    const muat = (src) => new Promise((resolve) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.onload = () => resolve(true);
+      s.onerror = () => resolve(false);
+      document.head.appendChild(s);
+    });
+    janjiDocxPreviewV435 = muat('vendor/jszip.min.js')
+      .then((ok) => (ok ? muat('vendor/docx-preview.min.js') : false))
+      .then((ok) => !!(ok && window.docx && window.docx.renderAsync));
+  }
+  return janjiDocxPreviewV435;
+}
+// Isi DOCX adalah masukan tak tepercaya: sesudah render,
+// buang unsur aktif + atribut kejadian, tautan hanya
+// http/https/mailto/tel/jangkar, gambar hanya data/blob.
+function bersihkanRenderDocxV435(akar) {
+  akar.querySelectorAll('script,iframe,object,embed,form,base,meta,link')
+    .forEach((el) => el.remove());
+  akar.querySelectorAll('*').forEach((el) => {
+    [...el.attributes].forEach((a) => {
+      const nama = a.name.toLowerCase();
+      if (nama.startsWith('on') || nama === 'formaction'
+        || nama === 'xlink:href') el.removeAttribute(a.name);
+    });
+    if (el.tagName === 'A') {
+      const href = String(el.getAttribute('href') || '').trim();
+      if (!/^(https?:|mailto:|tel:|#)/i.test(href)) {
+        el.removeAttribute('href');
+      } else if (/^https?:/i.test(href)) {
+        el.target = '_blank';
+        el.rel = 'noopener noreferrer';
+      }
+    }
+    if (el.tagName === 'IMG') {
+      const src = String(el.getAttribute('src') || '').trim();
+      if (!/^(data:image\/|blob:)/i.test(src)) el.removeAttribute('src');
+    }
+    if (el.tagName === 'STYLE') {
+      el.textContent = String(el.textContent || '')
+        .replace(/@import[^;]+;/gi, '')
+        .replace(/url\(\s*(?!data:|blob:)[^)]*\)/gi, 'none');
+    }
+  });
+}
+function toolbarZoomDocxV435() {
+  return '<div class="docx-toolbar-v434" role="group" aria-label="Zoom pratinjau dokumen">'
+    + '<button type="button" class="ghost sm" onclick="zoomDocxV435(\'-\')" aria-label="Perkecil">−</button>'
+    + '<span id="zoomDocxLabel" class="docx-zoom-label-v434">100%</span>'
+    + '<button type="button" class="ghost sm" onclick="zoomDocxV435(\'+\')" aria-label="Perbesar">+</button>'
+    + '<button type="button" class="ghost sm" onclick="zoomDocxV435(\'pas\')">Pas lebar</button>'
+    + '<button type="button" class="ghost sm" onclick="zoomDocxV435(\'100\')">100%</button>'
+    + '</div>';
+}
+// Zoom berlaku untuk render docx-preview (div) maupun HTML
+// cadangan v4.34 (iframe sandbox tanpa skrip).
+function zoomDocxV435(aksi) {
+  const wadah = document.getElementById('previewDocxV435');
   const frame = document.getElementById('previewFileFrame');
-  if (!frame || !frame.contentDocument) return;
-  const doc = frame.contentDocument;
-  const lembar = doc.querySelector('.halaman');
-  const lebarLembar = lembar ? lembar.offsetWidth + 24 : 820;
-  let zoom = Number(frame.dataset.zoomDocx || 1);
-  if (aksi === 'pas') zoom = Math.min(1, frame.clientWidth / lebarLembar);
+  const target = wadah || frame;
+  if (!target) return;
+  let lebarLembar = 820;
+  if (wadah) {
+    const lembar = wadah.querySelector('section');
+    if (lembar) lebarLembar = lembar.offsetWidth + 24;
+  } else if (frame.contentDocument) {
+    const lembar = frame.contentDocument.querySelector('.halaman');
+    if (lembar) lebarLembar = lembar.offsetWidth + 24;
+  }
+  let zoom = Number(target.dataset.zoomDocx || 1);
+  if (aksi === 'pas') zoom = Math.min(1, target.clientWidth / lebarLembar);
   else if (aksi === '100') zoom = 1;
   else if (aksi === '+') zoom = Math.min(2, zoom + 0.1);
   else if (aksi === '-') zoom = Math.max(0.25, zoom - 0.1);
   zoom = Math.round(zoom * 100) / 100;
-  frame.dataset.zoomDocx = String(zoom);
-  doc.documentElement.style.zoom = String(zoom);
+  target.dataset.zoomDocx = String(zoom);
+  if (wadah) {
+    const isi = wadah.firstElementChild;
+    if (isi) isi.style.zoom = String(zoom);
+  } else if (frame.contentDocument) {
+    frame.contentDocument.documentElement.style.zoom = String(zoom);
+  }
   const label = document.getElementById('zoomDocxLabel');
   if (label) label.textContent = Math.round(zoom * 100) + '%';
 }
+function zoomDocxV434(aksi) { zoomDocxV435(aksi); }
 function cetakPreviewFileV272() {
   const frame = document.getElementById('previewFileFrame');
   if (frame && frame.contentWindow) {
     frame.contentWindow.focus();
     frame.contentWindow.print();
+    return;
   }
+  // Render docx-preview: cetak salinan bersihnya di iframe
+  // sesaat tanpa skrip (gambar/font data URL ikut).
+  const wadah = document.getElementById('previewDocxV435');
+  if (!wadah) return;
+  const cetak = document.createElement('iframe');
+  cetak.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  cetak.setAttribute('sandbox', 'allow-same-origin allow-modals');
+  cetak.srcdoc = '<!doctype html><html lang="id"><head><meta charset="utf-8">'
+    + '<style>body{margin:0;background:#fff}'
+    + '.docx-v435-wrapper{background:#fff!important;padding:0!important}'
+    + '@page{margin:12mm}</style></head><body>'
+    + wadah.innerHTML + '</body></html>';
+  cetak.onload = () => {
+    try {
+      cetak.contentWindow.focus();
+      cetak.contentWindow.print();
+    } catch (e) { /* unduh asli tetap jalan */ }
+    setTimeout(() => cetak.remove(), 1500);
+  };
+  document.body.appendChild(cetak);
 }
 async function unduhPdfPreviewFileV272(url, nama) {
   try {
@@ -1028,29 +1127,70 @@ async function bukaPreviewFile(url, judul, namaCadangan, opsi) {
         ? '<p class="muted small" style="margin:0 0 10px">Pratinjau dokumen A4 — isinya mengikuti data terakhir. PDF dibuat saat itu juga saat diunduh dan tidak disimpan di server.</p>' : '')
         + `<iframe class="preview-file-frame" id="previewFileFrame" sandbox="allow-scripts allow-modals" src="${sesi.blobUrl}" title="Pratinjau ${esc(judul || 'file')}"></iframe>`;
     } else if (jenis === 'docx') {
-      // v4.24 — isi DOCX (draft Litmas) dikonversi lokal di
-      // server Monalisa sesudah gerbang hak akses unduh yang
-      // sama; tidak dikirim keluar. Gagal konversi jujur
-      // keterangan + Download berkas asli tetap ada.
+      // v4.35 — urutan rapi: PDF LibreOffice lokal server,
+      // lalu docx-preview vendor lokal di browser, terakhir
+      // HTML konverter lama. Semua sesudah gerbang hak akses
+      // unduh yang sama; dokumen tidak dikirim keluar.
+      const pisah = url.includes('?') ? '&' : '?';
+      let tampil = false;
       try {
-        const urlDocx = url + (url.includes('?') ? '&' : '?') + 'preview=docx';
-        const rd = await fetch(urlDocx, { credentials: 'same-origin' });
-        if (!rd.ok) throw new Error('konversi gagal');
-        const htmlDocx = await rd.blob();
-        if (PREVIEW_FILE !== sesi) return;
-        sesi.docxUrl = URL.createObjectURL(htmlDocx);
-        // v4.34 — tampilan printout halaman A4 + toolbar zoom.
         body.innerHTML = meta
-          + '<div class="docx-toolbar-v434" role="group" aria-label="Zoom pratinjau dokumen">'
-          + '<button type="button" class="ghost sm" onclick="zoomDocxV434(\'-\')" aria-label="Perkecil">−</button>'
-          + '<span id="zoomDocxLabel" class="docx-zoom-label-v434">100%</span>'
-          + '<button type="button" class="ghost sm" onclick="zoomDocxV434(\'+\')" aria-label="Perbesar">+</button>'
-          + '<button type="button" class="ghost sm" onclick="zoomDocxV434(\'pas\')">Pas lebar</button>'
-          + '<button type="button" class="ghost sm" onclick="zoomDocxV434(\'100\')">100%</button>'
-          + '</div>'
-          + `<iframe class="preview-file-frame preview-docx-v434" id="previewFileFrame" sandbox="allow-same-origin" src="${sesi.docxUrl}" title="Pratinjau ${esc(judul || 'dokumen')}" onload="zoomDocxV434('pas')"></iframe>`;
-      } catch (eDocx) {
-        body.innerHTML = meta + `<div class="preview-file-keterangan"><p><b>Pratinjau isi DOCX belum bisa ditampilkan.</b></p><p class="muted">Berkas tetap bisa diunduh — klik tombol <b>Download</b> di bawah ini.</p></div>`;
+          + '<p class="muted" style="margin:12px 0">Menyiapkan tampilan printout…</p>';
+        const rp = await fetch(url + pisah + 'preview=docx-pdf',
+          { credentials: 'same-origin' });
+        if (PREVIEW_FILE !== sesi) return;
+        if (rp.ok && String(rp.headers.get('content-type') || '')
+          .includes('application/pdf')) {
+          const pdfDocx = await rp.blob();
+          if (PREVIEW_FILE !== sesi) return;
+          sesi.docxUrl = URL.createObjectURL(pdfDocx);
+          body.innerHTML = meta
+            + `<iframe class="preview-file-frame preview-docx-v434" id="previewFileFrame" src="${sesi.docxUrl}" title="Pratinjau ${esc(judul || 'dokumen')}"></iframe>`;
+          tampil = true;
+        }
+      } catch (ePdf) { /* jatuh ke docx-preview */ }
+      if (!tampil) {
+        try {
+          if (!(await muatDocxPreviewV435())) throw new Error('penampil belum termuat');
+          if (PREVIEW_FILE !== sesi) return;
+          body.innerHTML = meta + toolbarZoomDocxV435()
+            + '<div class="preview-docx-v435" id="previewDocxV435"'
+            + ` role="document" aria-label="Pratinjau ${esc(judul || 'dokumen')}"></div>`;
+          const wadah = document.getElementById('previewDocxV435');
+          await window.docx.renderAsync(blob, wadah, wadah, {
+            className: 'docx-v435',
+            inWrapper: true,
+            breakPages: true,
+            ignoreLastRenderedPageBreak: false,
+            experimental: true,
+            useBase64URL: true,
+            renderHeaders: true,
+            renderFooters: true,
+            renderFootnotes: true,
+            renderEndnotes: true,
+            renderComments: false,
+            renderAltChunks: false,
+          });
+          if (PREVIEW_FILE !== sesi) return;
+          bersihkanRenderDocxV435(wadah);
+          zoomDocxV435('pas');
+          tampil = true;
+        } catch (eRender) { /* jatuh ke HTML lama */ }
+      }
+      if (!tampil) {
+        try {
+          const rd = await fetch(url + pisah + 'preview=docx',
+            { credentials: 'same-origin' });
+          if (!rd.ok || !String(rd.headers.get('content-type') || '')
+            .includes('text/html')) throw new Error('konversi gagal');
+          const htmlDocx = await rd.blob();
+          if (PREVIEW_FILE !== sesi) return;
+          sesi.docxUrl = URL.createObjectURL(htmlDocx);
+          body.innerHTML = meta + toolbarZoomDocxV435()
+            + `<iframe class="preview-file-frame preview-docx-v434" id="previewFileFrame" sandbox="allow-same-origin" src="${sesi.docxUrl}" title="Pratinjau ${esc(judul || 'dokumen')}" onload="zoomDocxV435('pas')"></iframe>`;
+        } catch (eDocx) {
+          body.innerHTML = meta + `<div class="preview-file-keterangan"><p><b>Pratinjau isi DOCX belum bisa ditampilkan.</b></p><p class="muted">Berkas tetap bisa diunduh — klik tombol <b>Download</b> di bawah ini.</p></div>`;
+        }
       }
     } else {
       body.innerHTML = meta + `<div class="preview-file-keterangan"><p><b>Pratinjau tidak tersedia untuk format ${esc(labelFormatV184(r.headers.get('content-type') || blob.type, nama))}.</b></p><p class="muted">File tetap bisa diunduh — klik tombol <b>Download</b> di bawah ini.</p></div>`;
