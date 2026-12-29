@@ -323,6 +323,30 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   gagal/antre offline tetap galat/kabar existing.
   Ambil Nomor Saja tanpa PDF tetap toast. Test
   tools/test-v396.mjs.
+- Satu tombol selesai Wizard Registrasi (v3.97,
+  screenshot + keputusan Fayhsa 29 Des 2026
+  06:51-06:55 WIB): langkah Assign + Penunjukan PK
+  hanya tombol emas kaki wizard adaptif belum/sudah
+  assign (tunda-simpan sekali jalan), tombol selesai
+  badan langkah dilarang dobel, Assign saja ghost,
+  Kembali tetap, mode Ubah Klien satu tombol simpan.
+  Register cukup pilih PK: input Jenis + Deskripsi
+  tugas dihapus, server membuat jenis mengikuti
+  layanan + deskripsi ringkas layanan/klien/jadwal
+  langsung tampil Tugas Saya PK web+mobile;
+  catatan khusus ditulis PK pemilik sendiri di
+  Tugas Saya (catatan_pk), bukan register, tidak
+  menimpa deskripsi otomatis. Tenggat hanya Litmas
+  (Anak 3/Dewasa 7 hari kerja dari diterima);
+  layanan lain tanpa tenggat buatan +7, mengikuti
+  jadwal layanannya (Pembimbingan ekspirasi + wajib
+  lapor, Pengawasan periode + laporan, Pendampingan
+  jadwal pemeriksaan/sidang, Latihan Kerja masa
+  putusan, Kerja Sosial/After Care masa program)
+  tampil ringkasan baca-saja. Deadline generik lama
+  non-Litmas tidak ditampilkan sebagai tenggat
+  resmi di Tugas Saya/Monitoring/Mona/mobile/
+  pengingat. Test tools/test-v397.mjs.
 - Field perkara/program hanya di Assign Layanan, sekali, tidak
   dobel di Data Klien. Penjamin identitas saja, boleh beda tiap
   perkara, riwayat disimpan (lama Tidak Aktif, tidak ditimpa);

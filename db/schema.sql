@@ -642,6 +642,7 @@ CREATE TABLE IF NOT EXISTS tugas_pk (
   sifat_tugas TEXT,
   alur_id INTEGER REFERENCES alur_kasus(id),
   rencana_tanggal_pelaksanaan TEXT,
+  catatan_pk TEXT, -- v3.97 catatan khusus PK pemilik tugas
   created_at TEXT DEFAULT (datetime('now','localtime'))
 );
 

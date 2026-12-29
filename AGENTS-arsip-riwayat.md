@@ -13274,3 +13274,28 @@ server membuktikan berhasil; gagal/antre offline
 tetap galat/kabar existing; Ambil Nomor Saja tetap
 toast tanpa PDF. Test v3.96 28/28, dokumen
 docs/paket/v3.96-success-screen.md. Belum push.
+
+## v3.97 — satu tombol selesai + tenggat hanya Litmas + tugas otomatis
+
+Screenshot Fayhsa 29 Des 2026 06:51 WIB dua tombol
+selesai mirip dobel + tenggat terbaca 01/08/2027;
+keputusan 06:54 WIB tenggat hanya Litmas, layanan
+lain ikut jadwal layanannya; tambahan 06:55 WIB
+jenis + deskripsi otomatis di Tugas Saya. Kaki
+wizard satu tombol emas adaptif belum/sudah assign
+(tunda-simpan sekali jalan), tombol navy badan
+dihapus, Assign saja ghost tetap, mode Ubah Klien
+satu tombol simpan. Register cukup pilih PK: input
+Jenis/Deskripsi tugas dihapus, server membuat jenis
+mengikuti layanan + deskripsi ringkas tampil Tugas
+Saya web+mobile, catatan khusus PK pemilik sendiri
+(catatan_pk). Tenggat Litmas Anak 3/Dewasa 7 hari
+kerja dari diterima; Pembimbingan ekspirasi + wajib
+lapor, Pengawasan periode + laporan, Pendampingan
+jadwal pemeriksaan/sidang, Latihan Kerja masa
+putusan, Kerja Sosial/After Care masa program —
+ringkasan baca-saja, tanpa +7. Deadline generik
+lama non-Litmas tidak tampil resmi Tugas Saya/
+Monitoring/Mona/mobile/pengingat. Test v3.97 56/56,
+dokumen docs/paket/v3.97-satu-tombol-selesai-wizard.md.
+Belum push.

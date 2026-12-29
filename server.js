@@ -1884,6 +1884,7 @@ function migrateV111() {
     addCol('users', 'jabatan_fungsional', "TEXT CHECK (jabatan_fungsional IS NULL OR jabatan_fungsional IN ('PK_PERTAMA','PK_MUDA','PK_MADYA','PK_UTAMA'))");
     // Tautan tugas -> alur (diisi saat surat tugas diterbitkan).
     addCol('tugas_pk', 'alur_id', 'INTEGER REFERENCES alur_kasus(id)');
+    addCol('tugas_pk', 'catatan_pk', 'TEXT'); // v3.97 catatan khusus PK pemilik tugas
   } catch (e) { console.log('Migrasi v1.11: tabel alur dilewati:', e.message); return; }
   // Modul matriks baru (INSERT OR IGNORE — aman bila Admin sudah mengubah
   // matriks; seedHakAkses memakai HAK_AKSES_DEFAULT yang sudah ditambah
@@ -3074,6 +3075,138 @@ function sifatTugasDari(t) {
   if (t && t.sifat_tugas) return t.sifat_tugas;
   return (t && (t.litmas_id || t.kedudukan_id || t.registrasi_id)) ? 'LAYANAN' : 'AD_HOC';
 }
+
+// v3.97 (keputusan Fayhsa 29 Des 2026 06:54 WIB) — tenggat
+// tugas HANYA Litmas. Layanan lain tidak punya tenggat tugas
+// buatan +7 hari: jadwalnya mengikuti layanan itu sendiri.
+// Nilai deadline lama non-Litmas di database tidak ditampilkan
+// sebagai tenggat resmi di permukaan mana pun (data lama tidak
+// dihapus massal); tugas baru non-Litmas deadline-nya NULL.
+function jadwalLayananTugasV397(t) {
+  if (!t) return null;
+  const lit = t.litmas_id
+    ? db.prepare('SELECT * FROM litmas WHERE id=?').get(t.litmas_id)
+    : (typeof litmasUntukTugasV183 === 'function'
+      ? litmasUntukTugasV183(t) : null);
+  if (lit) return { jenis: 'LITMAS', label: 'Tenggat Litmas',
+    tanggal: lit.deadline || null,
+    ringkas: lit.deadline
+      ? 'Tenggat Litmas ' + fmtTglID(lit.deadline)
+      : 'Tenggat Litmas belum tercatat' };
+  const ked = t.kedudukan_id
+    ? db.prepare('SELECT * FROM kedudukan_hukum WHERE id=?')
+      .get(t.kedudukan_id) : null;
+  const program = String((ked && ked.program) || '').toUpperCase();
+  const jenis = String((ked && ked.jenis) || t.jenis_tugas || '');
+  const mulai = ked && ked.tgl_mulai;
+  const akhir = ked && (ked.tgl_akhir || ked.tgl_ekspirasi);
+  const periode = (mulai || akhir)
+    ? [mulai ? fmtTglID(mulai) : 'mulai belum tercatat',
+       akhir ? fmtTglID(akhir) : 'akhir belum tercatat'].join(' s.d. ')
+    : 'periode belum tercatat';
+  const terkait = (tabel) => {
+    if (!t.kedudukan_id) return null;
+    try { return db.prepare(`SELECT * FROM ${tabel}
+      WHERE kedudukan_id IN (?, ?||'.0') ORDER BY id DESC LIMIT 1`)
+      .get(sid(t.kedudukan_id), sid(t.kedudukan_id)) || null; }
+    catch (e) { return null; }
+  };
+  let ringkas;
+  if (program === 'LATIHAN_KERJA' || /Latihan Kerja/i.test(jenis)) {
+    ringkas = 'Masa putusan latihan kerja ' + periode
+      + (ked && ked.lama_latihan_bulan
+        ? ' (' + ked.lama_latihan_bulan + ' bulan sejak registrasi)' : '');
+  } else if (program === 'PENGAWASAN' || /Pengawasan/i.test(jenis)) {
+    const png = terkait('pengawasan');
+    const akhirPng = png && (png.tgl_akhir || png.tgl_selesai);
+    ringkas = 'Periode pengawasan '
+      + ((png && png.tgl_mulai) || mulai
+        ? fmtTglID((png && png.tgl_mulai) || mulai) : 'mulai belum tercatat')
+      + ' s.d. ' + (akhirPng || akhir ? fmtTglID(akhirPng || akhir)
+        : 'akhir belum tercatat')
+      + (png && png.jenis_pengawasan
+        ? ' • ' + png.jenis_pengawasan : '')
+      + ' • laporan pengawasan mengikuti periode ini';
+  } else if (program === 'PENDAMPINGAN' || /Pendampingan|Diversi/i.test(jenis)) {
+    const pdp = terkait('pendampingan');
+    let jadwal = pdp && pdp.tgl_pendampingan;
+    if (!jadwal && t.klien_id) {
+      try { const j = db.prepare(`SELECT tanggal FROM jadwal
+        WHERE klien_id=? AND jenis IN ('Pendampingan','Sidang')
+          AND status='Terjadwal' AND tanggal>=?
+        ORDER BY tanggal ASC LIMIT 1`).get(t.klien_id, hariIniLocal());
+        jadwal = j && j.tanggal; } catch (e) { /* jadwal lama */ }
+    }
+    ringkas = jadwal
+      ? 'Jadwal pemeriksaan/sidang pendampingan ' + fmtTglID(jadwal)
+      : 'Jadwal pemeriksaan/sidang pendampingan mengikuti jadwal '
+        + 'pemeriksaan/sidang yang tercatat'
+        + (mulai ? ' • mulai ' + fmtTglID(mulai) : '');
+  } else if (program === 'KERJA_SOSIAL' || /Kerja Sosial/i.test(jenis)) {
+    const ks = terkait('kerja_sosial');
+    ringkas = 'Masa program kerja sosial ' + periode
+      + (ks && ks.total_jam
+        ? ' • ' + (ks.jam_selesai || 0) + '/' + ks.total_jam + ' jam' : '');
+  } else if (program === 'AFTER_CARE' || /After Care/i.test(jenis)) {
+    const ac = terkait('after_care');
+    ringkas = 'Masa program After Care '
+      + ((ac && ac.tgl_mulai) || mulai
+        ? fmtTglID((ac && ac.tgl_mulai) || mulai) : 'mulai belum tercatat')
+      + ' s.d. ' + ((ac && ac.tgl_akhir) || akhir
+        ? fmtTglID((ac && ac.tgl_akhir) || akhir) : 'akhir belum tercatat');
+  } else if (/Pembimbingan/i.test(jenis)
+      || ['PB','CB','CMB','ASIMILASI','ASS'].includes(program)) {
+    let wajlap = null;
+    try { wajlap = t.klien_id
+      ? wajibLaporBerikutnya(t.klien_id).tanggal : null; } catch (e) {}
+    ringkas = 'Masa bimbingan s.d. ekspirasi '
+      + (akhir ? fmtTglID(akhir) : 'belum tercatat')
+      + ' • wajib lapor berkala'
+      + (wajlap ? ', berikutnya ' + fmtTglID(wajlap) : '');
+  } else {
+    ringkas = 'Jadwal layanan ' + periode;
+  }
+  return { jenis: program || 'LAYANAN', label: 'Jadwal layanan',
+    tanggal: akhir || null, ringkas };
+}
+function deadlineTugasResmiV397(t, jadwal) {
+  const j = jadwal || jadwalLayananTugasV397(t);
+  return j && j.jenis === 'LITMAS' ? (j.tanggal || null) : null;
+}
+
+
+// v3.97 (tambahan Fayhsa) — jenis + deskripsi tugas otomatis
+// mengikuti layanan; register cukup memilih PK. Deskripsi
+// ringkas layanan/klien tampil di Tugas Saya PK; catatan
+// khusus ditulis PK pemilik sendiri (catatan_pk), bukan register.
+function jenisDeskripsiTugasOtomatisV397(ked, lit, klien) {
+  const jenisLayanan = lit
+    ? 'Litmas' + (lit.jenis_litmas ? ' ' + lit.jenis_litmas : '')
+    : ((ked && ked.jenis) || 'Layanan');
+  let jenisTugas;
+  if (lit || String(jenisLayanan).startsWith('Litmas'))
+    jenisTugas = 'Laksanakan ' + jenisLayanan;
+  else if (String(jenisLayanan).startsWith('Pembimbingan'))
+    jenisTugas = 'Mulai ' + jenisLayanan;
+  else if (String(jenisLayanan).startsWith('Pendampingan'))
+    jenisTugas = 'Lakukan ' + jenisLayanan;
+  else if (jenisLayanan === 'Pidana Pengawasan')
+    jenisTugas = 'Lakukan Pengawasan';
+  else if (jenisLayanan === 'Pidana Kerja Sosial')
+    jenisTugas = 'Laksanakan Pidana Kerja Sosial';
+  else if (jenisLayanan === 'After Care')
+    jenisTugas = 'Lakukan After Care';
+  else jenisTugas = 'Tindaklanjuti ' + jenisLayanan;
+  const jadwal = jadwalLayananTugasV397({
+    klien_id: klien && klien.id,
+    kedudukan_id: ked && ked.id, litmas_id: lit && lit.id });
+  const deskripsi = jenisLayanan
+    + (ked && ked.program ? ' — ' + ked.program : '')
+    + (klien && klien.kategori ? ' • klien ' + klien.kategori : '')
+    + (jadwal && jadwal.ringkas ? '. ' + jadwal.ringkas : '') + '.';
+  return { jenisTugas, deskripsi };
+}
+
 function sinkronPkEpisode(o) {
   const pkId = sid(o.pkId);
   db.prepare("UPDATE klien SET pk_id=?, tgl_tunjuk_pk=COALESCE(tgl_tunjuk_pk,?), updated_at=datetime('now','localtime') WHERE id=?")
@@ -3106,9 +3239,10 @@ function penunjukanPkResmi(o) {
   const k = o.klien;
   const pk = o.pk;
   const litmasRow = o.litmasId ? db.prepare('SELECT * FROM litmas WHERE id=?').get(o.litmasId) : null;
-  // Tenggat tugas diturunkan dari Litmas terkait; tanpa Litmas
-  // memakai isian penunjukan atau +7 hari kerja.
-  const deadline = (litmasRow && litmasRow.deadline) || o.deadline || tambahHariKerja(hariIniLocal(), 7);
+  // v3.97 — tenggat hanya Litmas terkait. Layanan lain
+  // deadline NULL (jadwal layanannya sendiri); isian deadline
+  // non-Litmas dari klien lama diabaikan server.
+  const deadline = litmasRow ? (litmasRow.deadline || null) : null;
   // Tugas berjalan episode yang sama dipakai ulang (alih di tempat).
   let tugas = null;
   if (o.tugasId) tugas = db.prepare("SELECT * FROM tugas_pk WHERE id=? AND status IN ('BARU','DIPROSES')").get(o.tugasId);
@@ -3180,7 +3314,7 @@ function penunjukanPkResmi(o) {
     try { db.prepare('UPDATE surat_tugas SET pk_id=?, deadline=? WHERE id=?').run(sid(pk.id), deadline, suratTugas.id); suratTugas.pk_id = pk.id; suratTugas.deadline = deadline; } catch (e) { /* abaikan */ }
   }
   logAkt(k.id, o.actorId, alih ? 'Penunjukan PK dialihkan' : 'Penunjukan PK',
-    `${o.jenisTugas} — PK ${pk.nama}, tenggat ${deadline || '-'}` + (alih && o.alasanAlih ? ` — alasan: ${o.alasanAlih}` : ''));
+    `${o.jenisTugas} — PK ${pk.nama}` + (deadline ? `, tenggat Litmas ${deadline}` : ', jadwal mengikuti layanan') + (alih && o.alasanAlih ? ` — alasan: ${o.alasanAlih}` : ''));
   // Sprint + satu pengingat WhatsApp penunjukan/alih (Litmas saja;
   // kegagalan tercatat dan tidak menggagalkan penunjukan).
   if (o.litmasId && litmasRow) {
@@ -4980,7 +5114,9 @@ function alurView(a) {
   const litmasIdEpisode = a.litmas_id || (saudara.find(r => r.litmas_id) || {}).litmas_id || null;
   const l = litmasIdEpisode ? db.prepare('SELECT * FROM litmas WHERE id=?').get(litmasIdEpisode) : null;
   const st = a.id ? suratTugasEpisode(a) : null;
-  return { ...a, litmas_id: litmasIdEpisode, tahap_label: ALUR_TAHAP_LABEL[a.tahap] || a.tahap, klien_nama: k ? k.nama : null, no_registrasi: k ? k.no_registrasi : null, no_register_lama: k ? k.no_register_lama : null, kategori: k ? k.kategori : null, pk_nama: pk ? pk.nama : null, litmas_no: l ? nomorLitmasTampil(l) : null, litmas_no_permintaan: l ? l.no_permintaan : null, litmas_no_registrasi: l ? (l.no_registrasi_litmas || null) : null, litmas_jenis: l ? l.jenis_litmas : null, litmas_status: l ? statusLitmasTurunanV177(l) : null, litmas_deadline: l ? l.deadline : null, surat_tugas: st || null, sprint: l ? sprintView(l) : null };
+  const suratTugasTampil = st && !l
+    ? { ...st, deadline: null } : st; // v3.97 batas hanya Litmas
+  return { ...a, litmas_id: litmasIdEpisode, tahap_label: ALUR_TAHAP_LABEL[a.tahap] || a.tahap, klien_nama: k ? k.nama : null, no_registrasi: k ? k.no_registrasi : null, no_register_lama: k ? k.no_register_lama : null, kategori: k ? k.kategori : null, pk_nama: pk ? pk.nama : null, litmas_no: l ? nomorLitmasTampil(l) : null, litmas_no_permintaan: l ? l.no_permintaan : null, litmas_no_registrasi: l ? (l.no_registrasi_litmas || null) : null, litmas_jenis: l ? l.jenis_litmas : null, litmas_status: l ? statusLitmasTurunanV177(l) : null, litmas_deadline: l ? l.deadline : null, surat_tugas: suratTugasTampil || null, sprint: l ? sprintView(l) : null };
 }
 function alurEvents(alurId) {
   return db.prepare(`SELECT e.*, u.nama AS actor_nama FROM alur_event e LEFT JOIN users u ON u.id=e.actor_id WHERE e.alur_id=? ORDER BY e.created_at, e.id`).all(alurId)
@@ -9942,7 +10078,7 @@ function tugasMobilePkV363(user) {
   // pk_id sendiri, klien/Litmas/kedudukan terarsip tidak tampil,
   // status turunan tampilanTugasV183 yang sama.
   const rows = db.prepare(`SELECT t.id, t.jenis_tugas, t.deskripsi,
-      t.status, t.deadline, t.klien_id, t.litmas_id, t.kedudukan_id,
+      t.status, t.deadline, t.catatan_pk, t.klien_id, t.litmas_id, t.kedudukan_id,
       t.registrasi_id, k.nama AS klien_nama, k.kategori AS klien_kategori,
       k.no_registrasi AS klien_no_registrasi,
       k.no_register_lama AS klien_no_register_lama
@@ -9953,18 +10089,21 @@ function tugasMobilePkV363(user) {
       AND (t.kedudukan_id IS NULL OR NOT EXISTS (SELECT 1 FROM kedudukan_hukum kha
         WHERE kha.id=CAST(t.kedudukan_id AS INTEGER) AND kha.arsip_pada IS NOT NULL))
     ORDER BY CASE t.status WHEN 'BARU' THEN 0 WHEN 'DIPROSES' THEN 1 ELSE 2 END,
-      (t.deadline IS NULL), t.deadline ASC, t.id DESC`).all(user.id);
+      t.id DESC`).all(user.id);
   const sprintMap = new Map(tugasSprintPkV378(user)
     .map(x => [Number(x.tugas_id), x]));
   return rows.map(t => {
     const tampilan = tampilanTugasV183(t);
     const lit = tampilan.litmas;
+    const jadwalLayanan = jadwalLayananTugasV397(t);
     return { id: t.id, jenis_tugas: t.jenis_tugas,
       sprint_rencana: sprintMap.get(Number(t.id)) || null,
-      deskripsi: t.deskripsi || null,
+      deskripsi: t.deskripsi || null, catatan_pk: t.catatan_pk || null,
       status: tampilan.status_turunan,
       status_label: tampilan.progres_litmas_label || tampilan.status_turunan,
-      deadline: t.deadline || (lit ? lit.deadline : null) || null,
+      // v3.97 deadline hanya Litmas; non-Litmas jadwal layanan.
+      deadline: deadlineTugasResmiV397(t, jadwalLayanan),
+      jadwal_layanan: jadwalLayanan,
       klien: { id: t.klien_id, nama: t.klien_nama,
         kategori: t.klien_kategori || null,
         no_registrasi: t.klien_no_registrasi || t.klien_no_register_lama || null },
@@ -10161,6 +10300,18 @@ app.get('/api/mobile/v1/tugas/:id', requireMobilePkV363, (req, res) => {
   const tugas = detailTugasMobileV364(req.user, req.params.id);
   if (!tugas) return res.status(404).json({ error: 'Tugas tidak ditemukan' });
   res.json({ ok: true, tugas });
+});
+// v3.97 — catatan khusus PK pemilik sendiri dari Tugas Saya mobile.
+app.put('/api/mobile/v1/tugas/:id/catatan-pk', requireMobilePkV363, (req, res) => {
+  const t = tugasMentahMobileV364(req.user, req.params.id);
+  if (!t) return res.status(404).json({ error: 'Tugas tidak ditemukan' });
+  const catatan = String((req.body || {}).catatan_pk || '').trim().slice(0, 2000) || null;
+  try { db.prepare('UPDATE tugas_pk SET catatan_pk=? WHERE id=?').run(catatan, t.id); }
+  catch (e) { return res.status(400).json({ error: 'Catatan belum bisa disimpan. Coba lagi.' }); }
+  logAkt(t.klien_id, req.user.id, 'Catatan tugas PK',
+    `Catatan khusus tugas ${t.jenis_tugas} diperbarui PK pemilik (mobile)`);
+  res.json({ ok: true, id: t.id, catatan_pk: catatan,
+    tugas: detailTugasMobileV364(req.user, t.id) });
 });
 app.post('/api/mobile/v1/tugas/:id/bukti', requireMobilePkV363, (req, res, next) => {
   // Multer bukti Litmas existing (folder sementara + batas 10 MB +
@@ -13970,9 +14121,12 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   const tugasParams = req.user.peran === 'PK' ? [req.user.id]
     : katTugasBeranda;
   const tugasBaruJumlah = db.prepare(`SELECT COUNT(*) c FROM tugas_pk t JOIN klien k ON k.id=t.klien_id WHERE t.status='BARU' AND k.arsip_pada IS NULL AND (t.litmas_id IS NULL OR NOT EXISTS (SELECT 1 FROM litmas la WHERE la.id=CAST(t.litmas_id AS INTEGER) AND la.arsip_pada IS NOT NULL)) AND ${tugasWhere}`).get(...tugasParams).c;
-  const tugasBaruItems = db.prepare(`SELECT t.id, t.jenis_tugas, t.deadline, k.nama AS klien_nama, u.nama AS pk_nama
+  const tugasBaruItems = db.prepare(`SELECT t.id, t.jenis_tugas, t.deadline, t.litmas_id, t.kedudukan_id, t.registrasi_id, t.klien_id, k.nama AS klien_nama, u.nama AS pk_nama
     FROM tugas_pk t JOIN klien k ON k.id=t.klien_id LEFT JOIN users u ON u.id=t.pk_id
-    WHERE t.status='BARU' AND k.arsip_pada IS NULL AND (t.litmas_id IS NULL OR NOT EXISTS (SELECT 1 FROM litmas la WHERE la.id=CAST(t.litmas_id AS INTEGER) AND la.arsip_pada IS NOT NULL)) AND ${tugasWhere} ORDER BY (t.deadline IS NULL), t.deadline ASC, t.id ASC LIMIT 5`).all(...tugasParams);
+    WHERE t.status='BARU' AND k.arsip_pada IS NULL AND (t.litmas_id IS NULL OR NOT EXISTS (SELECT 1 FROM litmas la WHERE la.id=CAST(t.litmas_id AS INTEGER) AND la.arsip_pada IS NOT NULL)) AND ${tugasWhere} ORDER BY t.id DESC LIMIT 5`).all(...tugasParams)
+    .map(t => { const jadwalLayanan = jadwalLayananTugasV397(t);
+      return { ...t, deadline: deadlineTugasResmiV397(t, jadwalLayanan),
+        jadwal_layanan: jadwalLayanan }; });
   // v1.6 — ringkasan modul baru (PAS-05/2026 + Standar Bimbingan 2016).
   // v1.93 — kartu aktif Beranda hanya klien berjalan: catatan
   // izin/pengawasan/pencabutan milik klien arsip Berakhir (sisa
@@ -15532,7 +15686,9 @@ function klienDetail(k, user) {
       // tautan kedudukan/registrasi), satu sumber tampilanTugasV183.
       const tampilanTugas = tampilanTugasV183(t);
       const progresTugas = tampilanTugas.progres_litmas_label;
-      return { ...t, sifat_tugas: sifat,
+      const jadwalLayanan = jadwalLayananTugasV397(t);
+      return { ...t, deadline: deadlineTugasResmiV397(t, jadwalLayanan),
+        jadwal_layanan: jadwalLayanan, sifat_tugas: sifat,
         sifat_label: sifat === 'AD_HOC' ? 'Ad-hoc (non-layanan, riwayat)' : 'Penunjukan PK (layanan)',
         status_turunan: tampilanTugas.status_turunan,
         status_tampilan: progresTugas || tampilanTugas.status_turunan,
@@ -16876,7 +17032,7 @@ app.post('/api/klien/:id/alih-pk', requireAuth, requireRegistrasi(), (req, res) 
     }
     // 3) Episode pembimbingan aktif tanpa tugas berjalan tertaut
     //    (klien aktif historis): tugas penunjukan baru untuk PK baru,
-    //    tenggat mengikuti akhir pembimbingan episode itu.
+    //    jadwal mengikuti masa bimbingan episode itu (v3.97).
     for (const ked of episodeAktif) {
       if (kedudukanSudah.has(String(ked.id))) continue;
       const r = alihSatu({
@@ -29347,25 +29503,30 @@ function faktaMonaV319(user, lingkup, opsiFakta) {
       .get(...litParams).c;
     let tugasBerikut = null;
     if (user.peran === 'PK') {
-      tugasBerikut = db.prepare(`SELECT t.jenis_tugas, t.deadline, k.nama AS klien_nama
+      tugasBerikut = db.prepare(`SELECT t.jenis_tugas, t.deadline, t.litmas_id, t.kedudukan_id, t.registrasi_id, t.klien_id, k.nama AS klien_nama
         FROM tugas_pk t JOIN klien k ON k.id=t.klien_id
         WHERE t.pk_id = ? AND t.status IN ('BARU','DIPROSES') AND k.arsip_pada IS NULL
-        ORDER BY (t.deadline IS NULL), t.deadline ASC, t.id ASC LIMIT 1`)
+        ORDER BY t.id ASC LIMIT 1`)
         .get(String(user.id)) || null;
+      if (tugasBerikut) {
+        const jadwalBerikut = jadwalLayananTugasV397(tugasBerikut);
+        tugasBerikut.deadline = deadlineTugasResmiV397(tugasBerikut, jadwalBerikut);
+        tugasBerikut.jadwal_layanan = jadwalBerikut;
+      }
     }
     const fakta = 'Ringkasan beban di ' + cakupan + ': klien Aktif Bimbingan '
       + ringkas.aktif + ', Litmas berjalan ' + litmasJalan
       + ', klien berjalan seluruhnya ' + ringkas.berjalan + '.'
       + (tugasBerikut ? ' Tugas berikutnya: ' + tugasBerikut.jenis_tugas
         + ' untuk klien ' + tugasBerikut.klien_nama
-        + (tugasBerikut.deadline ? ', tenggat ' + fmtTglID(tugasBerikut.deadline) : '') + '.' : '');
+        + (tugasBerikut.jadwal_layanan ? ', ' + tugasBerikut.jadwal_layanan.ringkas.toLowerCase() : '') + '.' : '');
     const jawaban = 'Baik, Bapak/Ibu. Ringkasan di ' + cakupan + ' saat ini:\n'
       + '- Klien Aktif Bimbingan: ' + ringkas.aktif + '\n'
       + '- Litmas berjalan: ' + litmasJalan + '\n'
       + '- Klien berjalan seluruhnya: ' + ringkas.berjalan
       + (tugasBerikut ? '\n- Tugas berikutnya: ' + tugasBerikut.jenis_tugas
         + ' untuk klien ' + tugasBerikut.klien_nama
-        + (tugasBerikut.deadline ? ' (tenggat ' + fmtTglID(tugasBerikut.deadline) + ')' : '')
+        + (tugasBerikut.jadwal_layanan ? ' (' + tugasBerikut.jadwal_layanan.ringkas + ')' : '')
         + ', rinciannya di menu Tugas Saya.' : '')
       + '\nDasarnya dari data ' + cakupan + ' per hari ini (' + fmtTglID(hariIni)
       + '); angka lengkapnya selalu bisa Bapak/Ibu lihat di Beranda.';
@@ -29624,21 +29785,25 @@ function faktaMonaV319(user, lingkup, opsiFakta) {
   }
   if (lingkup === 'tugas-saya') {
     const rows = user.peran === 'PK'
-      ? db.prepare(`SELECT t.jenis_tugas, t.deadline, t.status, k.nama AS klien_nama
+      ? db.prepare(`SELECT t.jenis_tugas, t.deadline, t.litmas_id, t.kedudukan_id, t.registrasi_id, t.klien_id, t.status, k.nama AS klien_nama
           FROM tugas_pk t JOIN klien k ON k.id = t.klien_id
           WHERE t.pk_id = ? AND t.status IN ('BARU','DIPROSES')
             AND k.arsip_pada IS NULL
-          ORDER BY (t.deadline IS NULL), t.deadline ASC, k.nama ASC`)
+          ORDER BY k.nama ASC, t.id ASC`)
           .all(String(user.id))
-      : db.prepare(`SELECT t.jenis_tugas, t.deadline, t.status, k.nama AS klien_nama
+      : db.prepare(`SELECT t.jenis_tugas, t.deadline, t.litmas_id, t.kedudukan_id, t.registrasi_id, t.klien_id, t.status, k.nama AS klien_nama
           FROM tugas_pk t JOIN klien k ON k.id = t.klien_id
           WHERE t.status IN ('BARU','DIPROSES') AND ${s.where}
-          ORDER BY (t.deadline IS NULL), t.deadline ASC, k.nama ASC`)
+          ORDER BY k.nama ASC, t.id ASC`)
           .all(...s.params);
+    for (const r of rows) {
+      r.jadwal_layanan = jadwalLayananTugasV397(r);
+      r.deadline = deadlineTugasResmiV397(r, r.jadwal_layanan);
+    }
     const tampil = rows.slice(0, 15);
     const daftar = tampil.map(r => '- ' + r.jenis_tugas + ' — ' + r.klien_nama
       + ', status ' + r.status
-      + (r.deadline ? ', tenggat ' + fmtTglID(r.deadline) : ', tenggat belum tercatat'));
+      + ', ' + r.jadwal_layanan.ringkas.toLowerCase());
     const pengantar = rows.length
       ? 'Baik, Bapak/Ibu. Tugas berjalan di ' + cakupan + ' ada '
         + rows.length + ' tugas:' : null;
@@ -29654,9 +29819,9 @@ function faktaMonaV319(user, lingkup, opsiFakta) {
         + '\n' + penutup
       : 'Baik, Bapak/Ibu. Untuk hak akses Bapak/Ibu, di ' + cakupan
         + ' tidak ada tugas berjalan per hari ini (' + fmtTglID(hariIni) + ').';
-    const tabel = rows.length ? { total: rows.length, kolom: ['Tugas', 'Klien', 'Status', 'Tenggat'],
+    const tabel = rows.length ? { total: rows.length, kolom: ['Tugas', 'Klien', 'Status', 'Jadwal / Tenggat Litmas'],
       baris: tampil.map(r => [r.jenis_tugas, r.klien_nama, r.status,
-        r.deadline ? fmtTglID(r.deadline) : 'Belum tercatat']) } : null;
+        r.jadwal_layanan.ringkas]) } : null;
     return { fakta: jawaban, jawaban, tabel, pengantar: pengantar || jawaban, penutup };
   }
   const jawaban = 'Halo, Bapak/Ibu. Saya Mona, asisten di MONALISA. '
@@ -31818,7 +31983,7 @@ function tugasSprintPkV378(user) {
           + ' yang dimaksud: ' + (klien.nama || '—')
           + (noreg ? ' (' + noreg + ')' : '') + '.',
         tempat: (lit && lit.pemohon) || null,
-        deadline: t.deadline || null,
+        deadline: deadlineTugasResmiV397(t),
       });
     }
     return hasil;
@@ -32428,7 +32593,7 @@ app.get('/api/tugas', requireAuth, (req, res) => {
   if (req.query.klien_id) { where += ' AND t.klien_id = ?'; params.push(req.query.klien_id); }
   const sql = `SELECT t.*, k.nama AS klien_nama, k.no_registrasi AS klien_no_registrasi, k.no_register_lama AS klien_no_register_lama, u.nama AS pk_nama
     FROM tugas_pk t JOIN klien k ON k.id=t.klien_id LEFT JOIN users u ON u.id=t.pk_id
-    WHERE ${where} ORDER BY CASE t.status WHEN 'BARU' THEN 0 WHEN 'DIPROSES' THEN 1 ELSE 2 END, (t.deadline IS NULL), t.deadline ASC, t.id DESC`;
+    WHERE ${where} ORDER BY CASE t.status WHEN 'BARU' THEN 0 WHEN 'DIPROSES' THEN 1 ELSE 2 END, t.id DESC`;
   const total = db.prepare(`SELECT COUNT(*) c FROM tugas_pk t JOIN klien k ON k.id=t.klien_id WHERE ${where}`).get(...params).c;
   let rows;
   if (req.query.page == null && req.query.limit == null) rows = db.prepare(sql).all(...params);
@@ -32447,7 +32612,9 @@ app.get('/api/tugas', requireAuth, (req, res) => {
     const tampilanTugas = tampilanTugasV183(t);
     const litRow166 = tampilanTugas.litmas;
     const tugasStatusTurunan177 = tampilanTugas.status_turunan;
-    return { ...t, status: tugasStatusTurunan177,
+    const jadwalLayanan = jadwalLayananTugasV397(t);
+    return { ...t, deadline: deadlineTugasResmiV397(t, jadwalLayanan),
+      jadwal_layanan: jadwalLayanan, status: tugasStatusTurunan177,
       sprint_rencana: sprintRencanaMapV378.get(Number(t.id)) || null,
       status_tersimpan: t.status,
       status_turunan: tugasStatusTurunan177,
@@ -32492,7 +32659,7 @@ function buatTugasInternal(payload, user) {
   if (!adalahBagianRegistrasi(user)) {
     throw { status: 403, error: 'Penunjukan PK hanya oleh Bagian Registrasi dan Admin TU — Kepala/Kasi/Kasubsi lain hanya melihat' };
   }
-  const kurangTugas = wajibKurang(b, [['klien_id', 'Klien', 'pilih'], ['pk_id', 'PK yang ditunjuk', 'pilih'], ['jenis_tugas', 'Jenis tugas', 'pilih']]);
+  const kurangTugas = wajibKurang(b, [['klien_id', 'Klien', 'pilih'], ['pk_id', 'PK yang ditunjuk', 'pilih']]); // v3.97 jenis/deskripsi otomatis
   if (kurangTugas.length) lemparWajib(kurangTugas);
   const pk = db.prepare("SELECT * FROM users WHERE id=? AND peran='PK' AND aktif=1").get(b.pk_id);
   if (!pk) throw { status: 400, error: 'PK tidak ditemukan / tidak aktif' };
@@ -32582,14 +32749,20 @@ function buatTugasInternal(payload, user) {
         litmasId ? sid(litmasId) : null, sid(litmasId), sid(litmasId));
     if (alurReg) registrasiId = alurReg.registrasi_id;
   }
+  const kedOtomatis = kedudukanId
+    ? db.prepare('SELECT * FROM kedudukan_hukum WHERE id=?').get(kedudukanId) : kedRow;
+  const litOtomatis = litmasId
+    ? db.prepare('SELECT * FROM litmas WHERE id=?').get(litmasId) : litmasRow;
+  const otomatis = jenisDeskripsiTugasOtomatisV397(kedOtomatis, litOtomatis, k);
   const hasil = penunjukanPkResmi({
     klien: k, pk, actorId: user.id,
     registrasiId, kedudukanId,
-    litmasId, jenisTugas: b.jenis_tugas,
-    deskripsi: b.deskripsi || null, deadline: b.deadline || null,
+    litmasId, jenisTugas: String(b.jenis_tugas || '').trim() || otomatis.jenisTugas,
+    deskripsi: String(b.deskripsi || '').trim() || otomatis.deskripsi,
+    deadline: null,
     alasanAlih: b.alasan_alih || null,
   });
-  return { ok: true, id: hasil.tugasId, deadline: hasil.deadline, sifat_tugas: 'LAYANAN', sifat_label: 'Penunjukan PK (layanan)', alih: hasil.alih, surat_tugas: hasil.suratTugas };
+  return { ok: true, id: hasil.tugasId, deadline: hasil.deadline, jenis_tugas: String(b.jenis_tugas || '').trim() || otomatis.jenisTugas, deskripsi: String(b.deskripsi || '').trim() || otomatis.deskripsi, sifat_tugas: 'LAYANAN', sifat_label: 'Penunjukan PK (layanan)', alih: hasil.alih, surat_tugas: hasil.suratTugas };
 }
 app.post('/api/tugas', requireAuth, requireMatrixOrFungsi('tugas-pk', 'buat', ['OPERATOR_REGISTRASI'], ...TUGAS_BUAT_ROLES), (req, res) => { // v1.64 tanpa tautan layanan ditolak buatTugasInternal untuk semua peran
   try { res.json(buatTugasInternal(req.body || {}, req.user)); }
@@ -32627,7 +32800,10 @@ app.get('/api/tugas/:id', requireAuth, (req, res) => {
   }
   // v1.83 — label progres Litmas turunan yang sama dengan daftar.
   const tampilanTugas = tampilanTugasV183(t);
-  res.json({ ...t, status: tampilanTugas.status_turunan, status_tersimpan: t.status,
+  const jadwalLayanan = jadwalLayananTugasV397(t);
+  res.json({ ...t, deadline: deadlineTugasResmiV397(t, jadwalLayanan),
+    jadwal_layanan: jadwalLayanan,
+    status: tampilanTugas.status_turunan, status_tersimpan: t.status,
     status_turunan: tampilanTugas.status_turunan,
     progres_litmas_label: tampilanTugas.progres_litmas_label,
     status_tampilan: tampilanTugas.progres_litmas_label || tampilanTugas.status_turunan,
@@ -32756,6 +32932,15 @@ app.put('/api/tugas/:id', requireAuth, (req, res) => {
   if (req.user.peran === 'PK' && !operatorAlih) {
     if (t.pk_id !== req.user.id) return res.status(403).json({ error: 'Tugas ini bukan milik Anda' });
     if (b.pk_id !== undefined && Number(b.pk_id) !== t.pk_id) return res.status(403).json({ error: 'PK tidak boleh mengalihkan tugas' });
+    // v3.97 — catatan khusus ditulis PK pemilik sendiri di
+    // Tugas Saya, tidak menimpa deskripsi otomatis layanan.
+    if (b.catatan_pk !== undefined && !b.status) {
+      const catatan = String(b.catatan_pk || '').trim().slice(0, 2000) || null;
+      try { db.prepare('UPDATE tugas_pk SET catatan_pk=? WHERE id=?').run(catatan, t.id); }
+      catch (e) { return res.status(400).json({ error: 'Catatan belum bisa disimpan. Coba lagi.' }); }
+      logAkt(t.klien_id, req.user.id, 'Catatan tugas PK', `Catatan khusus tugas ${t.jenis_tugas} diperbarui PK pemilik`);
+      return res.json({ ok: true, id: t.id, catatan_pk: catatan });
+    }
     const statusBaru = b.status;
     if (!statusBaru) return res.status(400).json({ error: 'status wajib diisi' });
     // v1.66 — DIPROSES -> DIPROSES boleh khusus memperbarui rencana
@@ -33050,7 +33235,7 @@ app.get('/api/alur/:id/surat-tugas', requireAuth, (req, res) => {
   if (a === 'forbidden') return res.status(403).json({ error: 'Alur ini bukan beban kasus Anda / bukan seksi Anda' });
   const st = db.prepare('SELECT * FROM surat_tugas WHERE alur_id=? ORDER BY id DESC LIMIT 1').get(a.id);
   if (!st) return res.status(404).json({ error: 'Alur ini belum punya surat tugas' });
-  res.json(st);
+  res.json({ ...st, deadline: a.litmas_id ? st.deadline : null }); // v3.97
 });
 // Cetak surat tugas (halaman print-friendly). DRAFT — template resmi
 // menyusul dari Fayhsa; penanda DRAFT tercetak jelas di halaman.
@@ -33079,7 +33264,7 @@ app.get('/api/surat-tugas/:id/cetak', requireAuth, (req, res) => {
     <tr><td>Layanan / tugas</td><td>${escHtml(st.jenis_layanan || '-')}</td></tr>
     ${lit ? `<tr><td>Litmas</td><td>${escHtml(lit.no_permintaan || '')} — ${escHtml(lit.jenis_litmas || '')} • Tenggat ${escHtml(lit.deadline || '-')}</td></tr>` : ''}
     <tr><td>Tanggal terbit</td><td>${escHtml(tglTerbit)}</td></tr>
-    <tr><td>Batas pelaksanaan</td><td>${escHtml(st.deadline || '-')}</td></tr>
+    ${lit ? `<tr><td>Tenggat Litmas</td><td>${escHtml(lit.deadline || '-')}</td></tr>` : ''}
   </tbody></table>
   <p>Untuk melaksanakan tugas sebagaimana dimaksud di atas sesuai ketentuan peraturan perundang-undangan yang berlaku, dan melaporkan hasil pelaksanaan tugas kepada Kepala Bapas melalui Kasi/Kasubsi yang membidangi.</p>
   <div class="ttd"><div>${escHtml(INSTANSI.kota)}, ${escHtml(tglTerbit)}<br><b>Kepala ${escHtml(INSTANSI.nama)}</b><br><br><br><br>(........................)</div>
