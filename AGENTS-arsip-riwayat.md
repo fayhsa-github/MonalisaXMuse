@@ -13597,3 +13597,27 @@ APP_VERSION v4.53, kunci versi test v4.00-v4.52 naik
 ke v4.53, test v4.42/v4.43 menyesuaikan istilah
 Reset filter. Test tools/test-v453.mjs.
 Lokal belum push.
+
+## v4.54 — Tab aktif terbaca + kartu statistik bergradasi
+
+Fayhsa 29 Des 2026 22:24-22:28 WIB: tab Admin API aktif
+labelnya ada tetapi warna font tidak sesuai latar jadi
+tidak terbaca dan pill memanjang; sempurnakan semua tab
+tipe seperti itu, yang penting kelihatan jelas. Kartu
+Pengawasan & Izin tanpa gradasi tidak keren, sempurnakan
+disesuaikan tema terang dan gelap.
+Sebab: blok datar v4.52 mengganti latar tab aktif jadi
+navy/surface tanpa warna font (tab adaptif font navy di
+atas navy, submenu Admin font putih di atas surface).
+Perbaikan satu blok CSS akhir v4.54: semua tab adaptif/
+tabs/ref/modal/Admin lebar mengikuti isi flex 0 1 auto,
+label+ikon aktif putih di atas navy (tema gelap biru
+#1E4A75) kontras AA dihitung test, ikon emas, hitungan
+emas-navy, hover pastel. Kartu statistik/ringkasan .stat
++ attention-card gradasi halus putih-pastel-gold-soft
+terang dan surface-pastel-emas gelap tema gelap, teks
+ink/muted kontras; tabel/form tetap datar hairline
+v4.52, login + cetak A4 tidak disentuh (cetak stat
+putih). APP_VERSION v4.54, kunci versi test v4.00-v4.53
+naik ke v4.54, test v4.52 bloknya dibatasi sebelum
+v4.54. Test tools/test-v454.mjs. Lokal belum push.
