@@ -5189,3 +5189,24 @@ html[data-tema="gelap"] .bukti-chip-v409.terbit{color:var(--gold-2)}
     display:flex;justify-content:flex-end;width:100%}
   .card-tugas-saya-v420 .fan-tombol-v408{min-width:128px;justify-content:center}
 }
+
+/* v4.23 — Bukti Detail Tugas rapi + thumbnail foto
+   (screenshot Fayhsa 29 Des 2026 11:19 WIB): chip tahap/
+   surat satu baris ringkas tanpa dobel checklist, foto
+   thumbnail kecil klik pratinjau besar + unduh, baris
+   checklist rata tanggal/badge/Unduh/Peta sejajar kanan,
+   HP kanan turun sejajar isi. Token tema saja. */
+.bukti-chip-baris-v423{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px}
+.bukti-chip-v423{padding:3px 10px;font-size:12.5px;white-space:nowrap}
+.bukti-baris-v423{align-items:flex-start}
+.bukti-thumb-v423{flex:0 0 auto;width:52px;height:52px;padding:0;border:1px solid var(--hairline);border-radius:10px;overflow:hidden;background:var(--card);cursor:pointer}
+.bukti-thumb-v423 img{width:100%;height:100%;object-fit:cover;display:block}
+.bukti-thumb-v423:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.bukti-kanan-v423{flex:0 0 auto;flex-wrap:nowrap;align-items:center;padding-top:2px}
+.bukti-kanan-v423 .bukti-aksi-v409{white-space:nowrap}
+@media(max-width:640px){
+  .bukti-chip-v423{white-space:normal}
+  .bukti-thumb-v423{width:46px;height:46px}
+  .bukti-kanan-v423{flex-wrap:wrap;width:100%;justify-content:flex-start;padding-left:64px}
+  .bukti-baris-v423:not(:has(.bukti-thumb-v423)) .bukti-kanan-v423{padding-left:0}
+}
