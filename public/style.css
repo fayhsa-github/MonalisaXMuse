@@ -5721,16 +5721,12 @@ html[data-tema="gelap"] #appView .card.attention-card{
 @media print{#appView .stat,#appView .card.attention-card{background:#ffffff;box-shadow:none}}
 
 /* v4.55 — info PK Sidang TPP: kolom Nama PK + jenjang di tabel
-   jadwal/antrean/peserta, ringkasan jumlah per PK, filter PK.
-   Desktop tabel utuh; HP kartu tabel-rapi berlabel Nama PK. */
+   jadwal/antrean/peserta, ringkasan jumlah per PK di kolom itu.
+   v4.60 chip filter PK dihapus. Desktop tabel utuh; HP kartu
+   tabel-rapi berlabel Nama PK. */
 #appView table.sidang-tabel-v455{table-layout:auto;width:100%}
 .pk-ringkasan-v455{display:flex;flex-direction:column;gap:8px;min-width:170px}
 .pk-ringkasan-baris-v455{line-height:1.35}
-.pk-chip-baris-v455{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}
-.pk-chip-v455{border:1px solid var(--hairline);background:var(--pastel);color:var(--ink);
-  border-radius:999px;padding:6px 12px;font-size:var(--fs-13);cursor:pointer;text-align:left}
-.pk-chip-v455:hover{border-color:var(--gold);background:var(--gold-soft)}
 @media(max-width:640px){
   .pk-ringkasan-v455{min-width:0}
-  .pk-chip-v455{width:100%;border-radius:12px}
 }
