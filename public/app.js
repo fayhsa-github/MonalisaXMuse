@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.19';
+const APP_VERSION = 'v4.20';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -14406,7 +14406,7 @@ async function renderTugasSaya(v) {
   TGS_ROWS = rows;
   const notifHTML = await persuratanNotifikasiHTML(); // v2.37
   v.innerHTML = notifHTML + `
-  <div class="card anim-in-1">
+  <div class="card anim-in-1 card-tugas-saya-v420">
     <div class="card-head"><div><h2>Tugas Saya</h2><p class="muted" style="margin:0">Tugas jangka pendek Anda. Pembimbingan di menu Klien Bimbingan.</p></div></div>
     <div class="toolbar toolbar-tugas-saya">
       <select onchange="TGS.status=this.value; renderTugasSayaTable()"><option value="">Semua status</option>${[['BARU', 'Tugas Baru'], ['DIPROSES', 'Tugas Diproses'], ['SELESAI', 'Tugas Selesai']].map(([val, lab]) => `<option value="${val}" ${TGS.status === val ? 'selected' : ''}>${lab}</option>`).join('')}</select>
@@ -14918,7 +14918,7 @@ function renderTugasSayaTable() {
       <td class="col-klien" data-label="Klien"><button class="linklike nama-klien-v407" onclick="show('profil',${t.klien_id})"><b>${esc(t.klien_nama || '-')}</b></button>${noRegTampil(t) ? `<span class="meta-v407">${esc(noRegTampil(t))}</span>` : ''}</td>
       <td class="col-litmas" data-label="Litmas / Tugas"><b>${esc(t.jenis_tugas || '-')}</b>${t.sifat_tugas === 'AD_HOC' ? ' <span class="badge slate">Ad-hoc</span>' : ''}${(t.litmas_no_tampil || t.litmas_no_permintaan) ? `<span class="meta-v407">Litmas ${esc(t.litmas_no_tampil || t.litmas_no_permintaan)}</span>` : ''}</td>
       <td class="col-tenggat" data-label="Tenggat">${tenggatTugasHTML(t)}</td>
-      <td class="col-status" data-label="Status">${tugasBadgeHTML(t)}${t.pelaksanaan && t.pelaksanaan.aksi_berikutnya ? `<span class="meta-v407"><b>Berikutnya:</b> ${esc(t.pelaksanaan.aksi_berikutnya.label)}</span>` : ''}${t.wajib_lapor_jatuh_tempo ? `<span class="meta-v407"><span class="badge warn">${esc(t.wajib_lapor_jatuh_tempo.label)}</span></span>` : ''}${checkpointTerakhirTeksV402(t) ? `<span class="meta-v407">${checkpointTerakhirTeksV402(t)}</span>` : ''}</td>
+      <td class="col-status" data-label="Status">${tugasBadgeHTML(t)}${t.pelaksanaan && t.pelaksanaan.aksi_berikutnya ? `<span class="meta-v407 meta-berikut-v420"><b>Berikutnya:</b> ${esc(t.pelaksanaan.aksi_berikutnya.label)}</span>` : ''}${t.wajib_lapor_jatuh_tempo ? `<span class="meta-v407"><span class="badge warn">${esc(t.wajib_lapor_jatuh_tempo.label)}</span></span>` : ''}${checkpointTerakhirTeksV402(t) ? `<span class="meta-v407 meta-checkpoint-v420">${checkpointTerakhirTeksV402(t)}</span>` : ''}</td>
       <td class="col-aksi" data-label="Aksi">${aksiTugasHTML(t)}</td>
     </tr>`).join('')}</tbody></table></div>`;
 }

@@ -11035,7 +11035,10 @@ app.post('/api/mobile/v1/tugas/:id/ambil-nomor-sprint',
     }
     const hasil = ambilNomorBukuPerintahV237(req.user, jenis,
       tanggalSurat, perihal, Number(lit.id),
-      { keperluan_sprint: cekKepMobile.keperluan });
+      { keperluan_sprint: cekKepMobile.keperluan,
+        daftar_keperluan_sprint: suratTugasLitmasV400
+          .keperluanSuratTugasLitmasV400({ deteksi: deteksiMobile })
+          .map(k => k.kode) });
     const sprint = sprintMobileV364(lit);
     const tautanDraft = sprint ? sprint.tautan_draft : null;
     catatAuditV187({ user: req.user, aksi: 'Ambil Nomor Sprint Mobile',
@@ -32636,6 +32639,11 @@ function isiOtomatisRencanaV403(tugas, keperluanKode,
       tanggal_pelaksanaan: tanggalPelaksanaan || null,
       tempat: (kep && kep.tempat) || tugas.tempat || null,
       keperluan_sprint: keperluanKode || null,
+      // v4.20 — daftar keperluan tugas ini supaya klaim baris
+      // lama di jalur Ambil Nomor sama persis status modal
+      // v4.19 (limpahan satu Penjamin, bukan limpahan dua).
+      daftar_keperluan_sprint: (tugas.keperluan_sprint || [])
+        .map(k => k.kode),
       cara: 'SPRINT',
     },
   };
@@ -32861,10 +32869,16 @@ function cekKunciPerencanaanV401(sudahAda, sprint, perihal) {
 }
 // v4.06 — cari Surat Perintah TERCATAT yang sudah ada untuk
 // (Litmas|tugas, keperluan): satu sumber idempoten keras.
-// Keperluan persis menang; baris lama tanpa keperluan hanya
-// diklaim bila satu-satunya baris (keperluan berikutnya nomor
-// baru); tanpa keperluan diminta, baris pertama yang ada.
-function cariSprintTerbitV406(litmasId, tugasId, keperluan) {
+// v4.20 — klaim baris lama memakai pemetaan status modal
+// v4.19 yang sama (petakanStatusKeperluanV419 + daftar
+// keperluan tugas): baris lama tunggal tanpa keperluan yang
+// di modal tampil Kunjungan Klien bernomor TIDAK lagi
+// mengklaim Kunjungan Penjamin di jalur Ambil Nomor, jadi
+// toast terkunci hanya untuk keperluan terpilih yang memang
+// bernomor dan keperluan belum bernomor bisa ambil nomor.
+// Tanpa keperluan diminta, baris pertama yang ada.
+function cariSprintTerbitV406(litmasId, tugasId, keperluan,
+    daftarKeperluan) {
   const syarat = [];
   const param = [];
   if (litmasId) {
@@ -32881,9 +32895,16 @@ function cariSprintTerbitV406(litmasId, tugasId, keperluan) {
     ORDER BY id ASC`).all(...param);
   if (!rows.length) return null;
   if (keperluan) {
-    return rows.find(r => r.keperluan_sprint === keperluan)
-      || (rows.length === 1 && !rows[0].keperluan_sprint
-        ? rows[0] : null);
+    const daftar = (daftarKeperluan && daftarKeperluan.length
+      ? daftarKeperluan
+      : ['KUNJUNGAN_KLIEN', 'KUNJUNGAN_PENJAMIN'])
+      .map(kode => ({ kode }));
+    if (!daftar.some(k => k.kode === keperluan)) {
+      return rows.find(r => r.keperluan_sprint === keperluan) || null;
+    }
+    return statusKeperluanSprintV419
+      .petakanStatusKeperluanV419(daftar, rows)
+      .perKode[keperluan] || null;
   }
   return rows[0];
 }
@@ -32901,7 +32922,8 @@ function ambilNomorBukuPerintahV237(user, jenis, tanggalSurat, perihal, litmasId
     if (litmasId || tugasIdV406) {
       const keperluanV406 = (sprint && sprint.keperluan_sprint) || null;
       let adaV406 = cariSprintTerbitV406(
-        litmasId, tugasIdV406, keperluanV406);
+        litmasId, tugasIdV406, keperluanV406,
+        sprint && sprint.daftar_keperluan_sprint);
       if (adaV406) {
         if (keperluanV406 && !adaV406.keperluan_sprint) {
           try {
@@ -32992,9 +33014,16 @@ function ambilNomorBukuPerintahV237(user, jenis, tanggalSurat, perihal, litmasId
         WHERE litmas_id IN (?, ?||'.0') AND klasifikasi='PK.07.01'
           AND status='TERCATAT' ORDER BY id ASC`)
         .all(sid(litmasId), sid(litmasId));
+      // v4.20 — klaim sama status modal v4.19, bukan baris
+      // lama pertama untuk keperluan apa pun.
       let sudahAda = keperluan
-        ? barisLitmas.find(r => r.keperluan_sprint === keperluan)
-          || barisLitmas.find(r => !r.keperluan_sprint) || null
+        ? statusKeperluanSprintV419.petakanStatusKeperluanV419(
+            ((sprint && sprint.daftar_keperluan_sprint
+              && sprint.daftar_keperluan_sprint.length)
+              ? sprint.daftar_keperluan_sprint
+              : ['KUNJUNGAN_KLIEN', 'KUNJUNGAN_PENJAMIN'])
+              .map(kode => ({ kode })), barisLitmas)
+            .perKode[keperluan] || null
         : barisLitmas[0] || null;
       if (sudahAda && keperluan && !sudahAda.keperluan_sprint
           && barisLitmas.length === 1) {
@@ -33065,7 +33094,8 @@ function ambilNomorBukuPerintahV237(user, jenis, tanggalSurat, perihal, litmasId
       // keperluan yang sama baru saja terbit): kembalikan
       // nomor yang sudah ada, jangan nomor dobel.
       const adaRace = cariSprintTerbitV406(litmasId,
-        sp.tugas_id || null, sp.keperluan_sprint || null);
+        sp.tugas_id || null, sp.keperluan_sprint || null,
+        sp.daftar_keperluan_sprint);
       if (adaRace) return { catatan: adaRace, sudahAda: true };
       throw e;
     }

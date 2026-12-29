@@ -5160,3 +5160,32 @@ html[data-tema="gelap"] .bukti-chip-v409.terbit{color:var(--gold-2)}
 .keperluan-kartu-v417{cursor:pointer}
 .keperluan-kartu-v417:focus-visible{outline:2px solid var(--gold,#c9a227);outline-offset:2px}
 .rencana-ringkasan-v419{margin-top:2px;font-size:.92em;color:var(--muted,#5b6b82);display:flex;flex-direction:column;gap:2px}
+
+/* v4.20 — kartu HP Tugas Saya satu permukaan (screenshot
+   Fayhsa 29 Des 2026 11:00 WIB, audit paket C bagian
+   kartu): bingkai kartu halaman + bingkai table-wrap
+   dilepas di HP supaya kartu tugas tidak kartu-di-dalam-
+   kartu menurun; Tenggat/Status satu baris sejajar atas;
+   Aksi kaki kartu selebar kartu berbingkai sama (garis
+   atas hairline, radius bawah kartu), tombol kanan. */
+@media(max-width:640px){
+  .card-tugas-saya-v420{border:0;background:transparent;box-shadow:none;padding:0;margin-bottom:12px}
+  .card-tugas-saya-v420 .tugas-wrap{border:0;border-radius:0;max-height:none;overflow:visible;background:transparent}
+  .card-tugas-saya-v420 .tugas-tabel tr{
+    grid-template-areas:"klien klien" "litmas litmas" "tenggat status" "aksi aksi";
+    gap:8px 16px;padding:14px 0 0;overflow:hidden}
+  .card-tugas-saya-v420 .tugas-tabel .col-klien{grid-area:klien;padding:0 16px}
+  .card-tugas-saya-v420 .tugas-tabel .col-litmas{grid-area:litmas;padding:0 16px}
+  .card-tugas-saya-v420 .tugas-tabel .col-litmas::before{display:none}
+  .card-tugas-saya-v420 .tugas-tabel .col-tenggat{grid-area:tenggat;align-self:start;padding:0 0 12px 16px}
+  .card-tugas-saya-v420 .tugas-tabel .col-status{grid-area:status;align-self:start;padding:0 16px 12px 0}
+  .card-tugas-saya-v420 .tugas-tabel .col-tenggat::before,
+  .card-tugas-saya-v420 .tugas-tabel .col-status::before{min-height:14px;margin-bottom:4px}
+  .card-tugas-saya-v420 .meta-checkpoint-v420{display:none}
+  .card-tugas-saya-v420 .tugas-tabel .col-aksi{grid-area:aksi;align-self:stretch;
+    border-top:1px solid var(--hairline);padding:10px 16px 12px;
+    background:var(--canvas-soft);border-radius:0 0 14px 14px}
+  .card-tugas-saya-v420 .tugas-tabel .col-aksi .fan-aksi-v408{
+    display:flex;justify-content:flex-end;width:100%}
+  .card-tugas-saya-v420 .fan-tombol-v408{min-width:128px;justify-content:center}
+}
