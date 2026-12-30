@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 let lulus=0,gagal=0; const cek=(n,ok)=>{ok?lulus++:gagal++;console.log((ok?'✓ ':'✗ ')+n)};
 const app=readFileSync('public/app.js','utf8'), server=readFileSync('server.js','utf8');
 for(const f of ['public/app.js','server.js']){try{execFileSync('node',['--check',f],{stdio:'pipe'});cek('node --check '+f,true)}catch{cek('node --check '+f,false)}}
-cek('APP_VERSION v4.56',app.includes("APP_VERSION = 'v4.73'"));
+cek('APP_VERSION v4.56',app.includes("APP_VERSION = 'v4.74'"));
 cek('server helper PK nama+jenjang',server.includes('function pkInfoJadwalV456')&&server.includes('labelJabatanPK(u)'));
 cek('dashboard tenggat+jadwal+akhir bawa PK',(server.match(/pkInfoJadwalV456/g)||[]).length>=6);
 cek('agenda semua ref_type bawa PK',server.includes("it.ref_type === 'litmas'")&&server.includes("it.ref_type === 'sidang'")&&server.includes("it.ref_type === 'alur'")&&server.includes('pkInfoDariKlienV456'));

@@ -19411,7 +19411,7 @@ function koordinatTeksV270(d) {
 // jenis jalur khusus hanya lahir dari jalurnya masing-masing.
 const JENIS_DOKUMEN_UMUM_V153 = ['Surat Permintaan Litmas', 'Putusan Pengadilan', 'KTP', 'Surat Penjamin', 'Foto Klien (3 posisi)', 'Sidik Jari (Daktiloskopi)', 'Dokumen Penerimaan Klien', 'Dokumen Lain'];
 const JENIS_DOKUMEN_USULAN_V168 = 'Dokumen Usulan'; // v1.68 wajib saat Assign Layanan baru
-const JENIS_DOKUMEN_JALUR_KHUSUS_V153 = [...JENIS_DOKUMEN_BUKTI_LITMAS_V147, 'Sprint Litmas', 'Laporan Hasil Sidang TPP (Srikandi)', 'Bukti Pelaksanaan', 'Laporan Litmas Draft', 'Lampiran Chat Anev', JENIS_DOKUMEN_USULAN_V168, JENIS_LAPORAN_PENDAMPINGAN_V468]; // v4.73 lampiran chat anev satu pintu chat // v4.68 laporan pendampingan satu pintu Tugas Saya
+const JENIS_DOKUMEN_JALUR_KHUSUS_V153 = [...JENIS_DOKUMEN_BUKTI_LITMAS_V147, 'Sprint Litmas', 'Laporan Hasil Sidang TPP (Srikandi)', 'Bukti Pelaksanaan', 'Laporan Litmas Draft', 'Lampiran Chat Anev', 'Foto Wajib Lapor Kiosk', JENIS_DOKUMEN_USULAN_V168, JENIS_LAPORAN_PENDAMPINGAN_V468]; // v4.73 lampiran chat anev satu pintu chat // v4.68 laporan pendampingan satu pintu Tugas Saya
 const JENIS_DOKUMEN_REFERENSI_V153 = [...JENIS_DOKUMEN_UMUM_V153, ...JENIS_DOKUMEN_JALUR_KHUSUS_V153];
 function jenisDokumenKanonik(jenis) {
   const j = String(jenis || '').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -41346,6 +41346,400 @@ app.get('/api/asesmen-manual/:id/dokumen', requireAuth, async (req, res) => {
   }
   res.type('html');
   return res.send(asesmenDokumenHTMLV269(r, kManual, instrumen, opsi));
+});
+
+
+// ---------- v4.74 — Modul Wajib Lapor Kiosk Lobby ----------
+// Fayhsa 30 Des 2026 20:11-20:34 WIB: pintu kiosk
+// monalisa.elbar.my.id/wajiblapor TANPA login, cukup pindai
+// barcode QR sekali pakai yang di-generate PK penanggung
+// jawab dari Profil Klien (bisa diunduh/dicetak, acak,
+// sekali pakai lalu hangus). Sesudah pindai tampil biodata
+// klien + jadwal wajib lapornya, photo box kamera kiosk
+// (timer 10 detik, ulangi sampai oke, selesai ucapan terima
+// kasih), bukti masuk antrean validasi PK penanggung jawab;
+// PK mengisi form seperti form wajib lapor lalu submit
+// menjadi Catatan Hasil Bimbingan. Rekapitulasi harian di
+// /wajiblapor/rekapitulasi khusus petugas login, dipilih per
+// tanggal: foto, nama klien, waktu, nama PK. Pengaman
+// pengganti login: token acak 128-bit hanya hash-nya yang
+// disimpan, terikat satu klien + jadwal wajib lapornya,
+// masa berlaku sampai sehari sesudah jadwal, sesi kiosk
+// 10 menit, batas percobaan pindai gagal per alamat, halaman
+// tidak pernah menampilkan data klien lain.
+const qrKioskV474 = require('./lib/qr-kiosk-v474');
+function pastikanTabelKioskV474() {
+  db.exec(`CREATE TABLE IF NOT EXISTS barcode_wajib_lapor_kiosk (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    klien_id INTEGER NOT NULL REFERENCES klien(id),
+    pk_id INTEGER REFERENCES users(id),
+    token_hash TEXT NOT NULL UNIQUE,
+    status TEXT NOT NULL DEFAULT 'AKTIF',
+    jadwal_tanggal TEXT,
+    jadwal_tanggal_asli TEXT,
+    berlaku_sampai TEXT,
+    sesi_hash TEXT,
+    sesi_sampai INTEGER,
+    dibuat_oleh INTEGER REFERENCES users(id),
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    dipakai_pada TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_barcode_kiosk_klien
+    ON barcode_wajib_lapor_kiosk(klien_id, status);
+  CREATE TABLE IF NOT EXISTS wajib_lapor_kiosk (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    barcode_id INTEGER REFERENCES barcode_wajib_lapor_kiosk(id),
+    klien_id INTEGER NOT NULL REFERENCES klien(id),
+    pk_id INTEGER REFERENCES users(id),
+    tanggal TEXT NOT NULL,
+    waktu TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    foto_dokumen_id INTEGER REFERENCES dokumen(id),
+    status TEXT NOT NULL DEFAULT 'MENUNGGU_VALIDASI',
+    jadwal_id INTEGER REFERENCES jadwal(id),
+    catatan_bimbingan_id INTEGER REFERENCES catatan_bimbingan(id),
+    divalidasi_oleh INTEGER REFERENCES users(id),
+    divalidasi_pada TEXT,
+    alasan_tolak TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_wajlap_kiosk_pk_status
+    ON wajib_lapor_kiosk(pk_id, status);
+  CREATE INDEX IF NOT EXISTS idx_wajlap_kiosk_tanggal
+    ON wajib_lapor_kiosk(tanggal);`);
+}
+pastikanTabelKioskV474();
+const hashTokenKioskV474 = (token) =>
+  crypto.createHash('sha256').update(String(token)).digest('hex');
+const percobaanScanKioskV474 = new Map(); // ip -> [waktu gagal]
+function scanKioskDibatasiV474(req) {
+  const ip = String(req.ip || req.socket.remoteAddress || '?');
+  const kini = Date.now();
+  const daftar = (percobaanScanKioskV474.get(ip) || [])
+    .filter(t => kini - t < 10 * 60 * 1000);
+  percobaanScanKioskV474.set(ip, daftar);
+  return daftar.length >= 20;
+}
+function catatScanGagalKioskV474(req) {
+  const ip = String(req.ip || req.socket.remoteAddress || '?');
+  const daftar = percobaanScanKioskV474.get(ip) || [];
+  daftar.push(Date.now());
+  percobaanScanKioskV474.set(ip, daftar);
+}
+function pkPenanggungJawabKioskV474(k) {
+  const pk = pkPembimbinganV191(k);
+  return pk && pk.id ? pk : { id: null, nama: null };
+}
+// Generate barcode: hanya PK penanggung jawab klien ini,
+// dari Profil Klien. Barcode aktif lama dibatalkan supaya
+// satu klien satu barcode hidup.
+function buatBarcodeKioskV474(req, res) {
+  const k = getKlienFor(req.user, req.params.id);
+  if (!k || k === 'forbidden')
+    return res.status(404).json({ error: 'Klien tidak ditemukan' });
+  const pk = pkPenanggungJawabKioskV474(k);
+  if (req.user.peran !== 'PK' || !pk.id
+      || String(pk.id) !== String(req.user.id))
+    return res.status(403).json({ error: 'Barcode wajib lapor hanya dibuat PK penanggung jawab klien ini dari Profil Klien.' });
+  if (klienKeaktifan(k.id) !== 'aktif')
+    return res.status(409).json({ error: 'Barcode wajib lapor hanya untuk klien Aktif Bimbingan.' });
+  const jadwal = wajibLaporBerikutnya(k.id);
+  if (!jadwal.tanggal)
+    return res.status(409).json({ error: jadwal.pesan || 'Jadwal wajib lapor berikutnya belum bisa dihitung.' });
+  const hariIni = hariIniLocal();
+  const dasarBerlaku = jadwal.tanggal > hariIni ? jadwal.tanggal : hariIni;
+  const berlakuSampai = db.prepare("SELECT date(?, '+1 day') d")
+    .get(dasarBerlaku).d;
+  const token = crypto.randomBytes(16).toString('base64url');
+  const isiBarcode = 'WL1.' + token;
+  let barcodeId = null;
+  jalankanTransaksi(() => {
+    db.prepare(`UPDATE barcode_wajib_lapor_kiosk
+      SET status='DIBATALKAN', sesi_hash=NULL, sesi_sampai=NULL
+      WHERE klien_id IN (?, ?||'.0') AND status='AKTIF'`)
+      .run(sid(k.id), sid(k.id));
+    barcodeId = db.prepare(`INSERT INTO barcode_wajib_lapor_kiosk
+      (klien_id,pk_id,token_hash,status,jadwal_tanggal,
+       jadwal_tanggal_asli,berlaku_sampai,dibuat_oleh)
+      VALUES (?,?,?,'AKTIF',?,?,?,?)`)
+      .run(sid(k.id), sid(pk.id), hashTokenKioskV474(token),
+        jadwal.tanggal, jadwal.tanggal_asli || jadwal.tanggal,
+        berlakuSampai, sid(req.user.id)).lastInsertRowid;
+  });
+  logAkt(k.id, req.user.id, 'Barcode wajib lapor kiosk dibuat',
+    `Jadwal ${jadwal.tanggal}, berlaku sampai ${berlakuSampai}`);
+  res.json({ ok: true, barcode_id: barcodeId, isi_barcode: isiBarcode,
+    matriks_qr: qrKioskV474.matriksQr(isiBarcode),
+    klien_nama: k.nama, no_registrasi: k.no_registrasi,
+    pk_nama: pk.nama, jadwal_tanggal: jadwal.tanggal,
+    berlaku_sampai: berlakuSampai });
+}
+function statusBarcodeKioskV474(req, res) {
+  const k = getKlienFor(req.user, req.params.id);
+  if (!k || k === 'forbidden')
+    return res.status(404).json({ error: 'Klien tidak ditemukan' });
+  const b = db.prepare(`SELECT id, status, jadwal_tanggal,
+      berlaku_sampai, created_at, dipakai_pada
+    FROM barcode_wajib_lapor_kiosk
+    WHERE klien_id IN (?, ?||'.0') ORDER BY id DESC LIMIT 1`)
+    .get(sid(k.id), sid(k.id));
+  const pk = pkPenanggungJawabKioskV474(k);
+  res.json({ ok: true, barcode: b || null,
+    boleh_buat: req.user.peran === 'PK' && !!pk.id
+      && String(pk.id) === String(req.user.id)
+      && klienKeaktifan(k.id) === 'aktif' });
+}
+function batalBarcodeKioskV474(req, res) {
+    const k = getKlienFor(req.user, req.params.id);
+    if (!k || k === 'forbidden')
+      return res.status(404).json({ error: 'Klien tidak ditemukan' });
+    const pk = pkPenanggungJawabKioskV474(k);
+    if (req.user.peran !== 'PK' || !pk.id
+        || String(pk.id) !== String(req.user.id))
+      return res.status(403).json({ error: 'Hanya PK penanggung jawab yang membatalkan barcode klien ini.' });
+    const r = db.prepare(`UPDATE barcode_wajib_lapor_kiosk
+      SET status='DIBATALKAN', sesi_hash=NULL, sesi_sampai=NULL
+      WHERE klien_id IN (?, ?||'.0') AND status='AKTIF'`)
+      .run(sid(k.id), sid(k.id));
+    logAkt(k.id, req.user.id, 'Barcode wajib lapor kiosk dibatalkan',
+      r.changes ? 'Barcode aktif dibatalkan PK' : 'Tidak ada barcode aktif');
+    res.json({ ok: true, dibatalkan: r.changes });
+}
+// Pindai di kiosk: tanpa login, barcode adalah kuncinya.
+app.post('/api/wajiblapor/scan', (req, res) => {
+  if (scanKioskDibatasiV474(req))
+    return res.status(429).json({ error: 'Terlalu banyak percobaan pindai. Minta bantuan petugas lobby.' });
+  const isi = String((req.body || {}).kode || '').trim();
+  const cocok = /^WL1\.([A-Za-z0-9_-]{16,64})$/.exec(isi);
+  const gagal = (pesan) => {
+    catatScanGagalKioskV474(req);
+    return res.status(404).json({ error: pesan });
+  };
+  if (!cocok) return gagal('Barcode tidak dikenal. Pastikan barcode wajib lapor dari PK Anda.');
+  const b = db.prepare(`SELECT * FROM barcode_wajib_lapor_kiosk
+    WHERE token_hash=?`).get(hashTokenKioskV474(cocok[1]));
+  if (!b) return gagal('Barcode tidak dikenal. Pastikan barcode wajib lapor dari PK Anda.');
+  if (b.status === 'DIPAKAI')
+    return gagal('Barcode ini sudah dipakai. Minta barcode baru ke PK Anda.');
+  if (b.status !== 'AKTIF')
+    return gagal('Barcode ini sudah tidak berlaku. Minta barcode baru ke PK Anda.');
+  if (b.berlaku_sampai && hariIniLocal() > b.berlaku_sampai)
+    return gagal('Barcode ini sudah kedaluwarsa. Minta barcode baru ke PK Anda.');
+  const k = db.prepare('SELECT * FROM klien WHERE id=? AND arsip_pada IS NULL')
+    .get(b.klien_id);
+  if (!k || klienKeaktifan(k.id) !== 'aktif')
+    return gagal('Wajib lapor kiosk hanya untuk klien Aktif Bimbingan. Minta bantuan petugas lobby.');
+  const pk = pkPenanggungJawabKioskV474(k);
+  const sesi = crypto.randomBytes(16).toString('base64url');
+  db.prepare(`UPDATE barcode_wajib_lapor_kiosk
+    SET sesi_hash=?, sesi_sampai=? WHERE id=?`)
+    .run(hashTokenKioskV474(sesi), Date.now() + 10 * 60 * 1000, b.id);
+  const jadwal = wajibLaporBerikutnya(k.id);
+  res.json({ ok: true, sesi,
+    klien: { nama: k.nama, no_registrasi: k.no_registrasi,
+      kategori: k.kategori, jenis_program: k.jenis_program,
+      pk_nama: pk.nama || null },
+    jadwal: { tanggal: b.jadwal_tanggal,
+      tanggal_asli: b.jadwal_tanggal_asli,
+      berikutnya: jadwal.tanggal,
+      lewat: b.jadwal_tanggal && b.jadwal_tanggal < hariIniLocal() ? 1 : 0,
+      berlaku_sampai: b.berlaku_sampai } });
+});
+// Kirim foto photo box: sesi kiosk dari pindai yang sah,
+// barcode hangus sesudah foto tersimpan.
+app.post('/api/wajiblapor/foto', (req, res, next) => {
+  uploadBuktiLitmas.single('foto')(req, res, (err) => {
+    if (err) return res.status(400).json({ error: 'Foto tidak bisa dikirim — ulangi pengambilan foto.' });
+    next();
+  });
+}, (req, res) => {
+  const bersihkan = () => {
+    if (req.file) { try { fs.unlinkSync(req.file.path); } catch (e) {} }
+  };
+  const sesi = String((req.body || {}).sesi || '').trim();
+  if (!sesi || !req.file) {
+    bersihkan();
+    return res.status(400).json({ error: 'Sesi kiosk atau foto tidak ada — pindai barcode lagi.' });
+  }
+  const b = db.prepare(`SELECT * FROM barcode_wajib_lapor_kiosk
+    WHERE sesi_hash=?`).get(hashTokenKioskV474(sesi));
+  if (!b || b.status !== 'AKTIF' || !b.sesi_sampai
+      || Date.now() > b.sesi_sampai) {
+    bersihkan();
+    return res.status(401).json({ error: 'Sesi kiosk berakhir — pindai barcode lagi.' });
+  }
+  const k = db.prepare('SELECT * FROM klien WHERE id=? AND arsip_pada IS NULL')
+    .get(b.klien_id);
+  if (!k || klienKeaktifan(k.id) !== 'aktif') {
+    bersihkan();
+    return res.status(409).json({ error: 'Wajib lapor kiosk hanya untuk klien Aktif Bimbingan.' });
+  }
+  const pk = pkPenanggungJawabKioskV474(k);
+  const fotoDokumenId = simpanDokumenSatuPintu({ klienId: k.id,
+    jenis: 'Foto Wajib Lapor Kiosk',
+    namaAsli: req.file.originalname || 'foto-wajib-lapor-kiosk.jpg',
+    namaFile: req.file.filename, berkasSementara: req.file.path,
+    fileObj: req.file, ukuran: req.file.size,
+    mime: req.file.mimetype, uploadedBy: pk.id || b.pk_id });
+  let kioskId = null;
+  jalankanTransaksi(() => {
+    const r = db.prepare(`UPDATE barcode_wajib_lapor_kiosk
+      SET status='DIPAKAI', dipakai_pada=datetime('now','localtime'),
+          sesi_hash=NULL, sesi_sampai=NULL
+      WHERE id=? AND status='AKTIF'`).run(b.id);
+    if (!r.changes) throw new Error('barcode sudah dipakai');
+    kioskId = db.prepare(`INSERT INTO wajib_lapor_kiosk
+      (barcode_id,klien_id,pk_id,tanggal,foto_dokumen_id)
+      VALUES (?,?,?,?,?)`)
+      .run(b.id, sid(k.id), sid(pk.id || b.pk_id), hariIniLocal(),
+        sid(fotoDokumenId)).lastInsertRowid;
+  });
+  logAkt(k.id, pk.id || b.pk_id, 'Wajib lapor kiosk lobby',
+    'Foto kiosk tersimpan, menunggu validasi PK');
+  res.json({ ok: true, id: kioskId,
+    pesan: 'Terima kasih, wajib lapor Anda sudah tercatat dan menunggu validasi PK.' });
+});
+// Antrean validasi PK penanggung jawab.
+function antreanKioskV474(req, res) {
+  if (req.user.peran !== 'PK') return res.json({ ok: true, antrean: [] });
+  const antrean = db.prepare(`SELECT w.id, w.tanggal, w.waktu,
+      w.foto_dokumen_id, k.id AS klien_id, k.nama AS klien_nama,
+      k.no_registrasi
+    FROM wajib_lapor_kiosk w JOIN klien k ON k.id=w.klien_id
+    WHERE w.pk_id IN (?, ?||'.0') AND w.status='MENUNGGU_VALIDASI'
+    ORDER BY w.waktu ASC, w.id ASC`)
+    .all(sid(req.user.id), sid(req.user.id));
+  res.json({ ok: true, antrean });
+}
+function barisKioskUntukPkV474(req, res) {
+  const w = db.prepare('SELECT * FROM wajib_lapor_kiosk WHERE id=?')
+    .get(req.params.id);
+  if (!w) { res.status(404).json({ error: 'Bukti wajib lapor kiosk tidak ditemukan' }); return null; }
+  if (req.user.peran !== 'PK' || String(w.pk_id) !== String(req.user.id)) {
+    res.status(403).json({ error: 'Validasi hanya oleh PK penanggung jawab klien ini.' });
+    return null;
+  }
+  if (w.status !== 'MENUNGGU_VALIDASI') {
+    res.status(409).json({ error: 'Bukti ini sudah diproses (' + w.status + ').' });
+    return null;
+  }
+  return w;
+}
+// Validasi = isi form wajib lapor -> jadwal Hadir + Catatan
+// Hasil Bimbingan berfoto kiosk (pola catat wajib lapor
+// mobile/web, dedupe bulan yang sama).
+function validasiKioskV474(req, res) {
+  const w = barisKioskUntukPkV474(req, res);
+  if (!w) return;
+  const k = db.prepare('SELECT * FROM klien WHERE id=?').get(w.klien_id);
+  if (!k) return res.status(404).json({ error: 'Klien tidak ditemukan' });
+  const b = req.body || {};
+  const tanggal = tanggalWajlapValid(b.tanggal) || w.tanggal;
+  const catatan = String(b.saran || b.catatan || '').trim().slice(0, 2000)
+    || 'Wajib lapor di kiosk lobby, divalidasi PK';
+  const fieldCb = fieldCatatanBimbinganV375({
+    ...b,
+    jam_pelaksanaan: b.jam_pelaksanaan
+      || String(w.waktu || '').slice(11, 16),
+    tempat_bimbingan: b.tempat_bimbingan || 'Lobby layanan publik Bapas',
+  });
+  const kejadian = kejadianWajlapUntukTanggal(k, tanggal);
+  const tautAsli = kejadian ? kejadian.tanggal_asli : tanggal;
+  let jadwalId = null, catatanId = null;
+  jalankanTransaksi(() => {
+    const ada = db.prepare(`SELECT * FROM jadwal
+      WHERE klien_id IN (?, ?||'.0') AND jenis='Wajib Lapor'
+        AND (strftime('%Y-%m', COALESCE(tanggal_wajib_lapor_turunan, tanggal)) = strftime('%Y-%m', ?)
+          OR tanggal_wajib_lapor_turunan IN (?, ?)
+          OR tanggal = ?)
+        AND status<>'Dibatalkan'
+      ORDER BY id DESC LIMIT 1`)
+      .get(sid(k.id), sid(k.id), tautAsli, tanggal, tautAsli, tanggal);
+    if (ada) {
+      jadwalId = ada.id;
+      db.prepare(`UPDATE jadwal SET status='Hadir', tanggal=?,
+          tanggal_wajib_lapor_turunan=?,
+          keterangan=COALESCE(?,keterangan) WHERE id=?`)
+        .run(tanggal, tautAsli, catatan, ada.id);
+    } else {
+      jadwalId = db.prepare(`INSERT INTO jadwal
+        (klien_id,jenis,tanggal,keterangan,status,tanggal_wajib_lapor_turunan,created_by)
+        VALUES (?,'Wajib Lapor',?,?,'Hadir',?,?)`)
+        .run(sid(k.id), tanggal, catatan, tautAsli,
+          sid(req.user.id)).lastInsertRowid;
+    }
+    catatanId = simpanCatatanBimbinganV375({ jadwalId,
+      klienId: k.id, tanggal, catatan, field: fieldCb,
+      createdBy: req.user.id });
+    if (w.foto_dokumen_id)
+      db.prepare('UPDATE catatan_bimbingan SET foto_dokumen_id=? WHERE id=?')
+        .run(sid(w.foto_dokumen_id), sid(catatanId));
+    db.prepare(`UPDATE wajib_lapor_kiosk SET status='TERVALIDASI',
+        jadwal_id=?, catatan_bimbingan_id=?, divalidasi_oleh=?,
+        divalidasi_pada=datetime('now','localtime') WHERE id=?`)
+      .run(sid(jadwalId), sid(catatanId), sid(req.user.id), w.id);
+  });
+  logAkt(k.id, req.user.id, 'Wajib lapor kiosk divalidasi',
+    `Wajib lapor ${tanggal} — Hadir (kiosk lobby)`);
+  res.json({ ok: true, jadwal_id: jadwalId,
+    catatan_bimbingan_id: catatanId,
+    wajib_lapor_berikut: wajibLaporBerikutnya(k.id).tanggal });
+}
+function tolakKioskV474(req, res) {
+  const w = barisKioskUntukPkV474(req, res);
+  if (!w) return;
+  const alasan = String((req.body || {}).alasan || '').trim().slice(0, 500);
+  if (!alasan)
+    return res.status(400).json({ error: 'Alasan penolakan wajib diisi.' });
+  db.prepare(`UPDATE wajib_lapor_kiosk SET status='DITOLAK',
+      alasan_tolak=?, divalidasi_oleh=?,
+      divalidasi_pada=datetime('now','localtime') WHERE id=?`)
+    .run(alasan, sid(req.user.id), w.id);
+  logAkt(w.klien_id, req.user.id, 'Wajib lapor kiosk ditolak', alasan);
+  res.json({ ok: true });
+}
+// Rekapitulasi harian petugas login, dipilih per tanggal:
+// foto, nama klien, waktu wajib lapor, nama PK. Scope peran
+// sama klienScope (PK caseload sendiri, seksi kategorinya,
+// Kepala/Admin TU seluruh Bapas, Fungsional Umum fail-closed).
+app.get('/api/wajiblapor/rekapitulasi', requireAuth, (req, res) => {
+  const tanggal = tanggalWajlapValid(req.query.tanggal) || hariIniLocal();
+  const s = klienScope(req.user);
+  const rows = db.prepare(`SELECT w.id, w.tanggal, w.waktu, w.status,
+      w.foto_dokumen_id, w.alasan_tolak,
+      k.id AS klien_id, k.nama AS klien_nama, k.no_registrasi,
+      k.kategori, u.nama AS pk_nama
+    FROM wajib_lapor_kiosk w
+    JOIN klien k ON k.id=w.klien_id
+    LEFT JOIN users u ON u.id=w.pk_id
+    WHERE w.tanggal=? AND ${s.where}
+    ORDER BY w.waktu ASC, w.id ASC`).all(tanggal, ...s.params);
+  res.json({ ok: true, tanggal, rows });
+});
+// Pintu web (sesi cookie) + Mobile PK (token Bearer,
+// Fayhsa 30 Des 2026 20:39 WIB generate barcode bisa di
+// Mobile PK) memakai handler yang sama persis.
+app.post('/api/klien/:id/barcode-wajib-lapor', requireAuth, buatBarcodeKioskV474);
+app.get('/api/klien/:id/barcode-wajib-lapor', requireAuth, statusBarcodeKioskV474);
+app.post('/api/klien/:id/barcode-wajib-lapor/batal', requireAuth, batalBarcodeKioskV474);
+app.get('/api/wajiblapor/antrean', requireAuth, antreanKioskV474);
+app.post('/api/wajiblapor/:id/validasi', requireAuth, validasiKioskV474);
+app.post('/api/wajiblapor/:id/tolak', requireAuth, tolakKioskV474);
+app.post('/api/mobile/v1/klien/:id/barcode-wajib-lapor', requireMobilePkV363, buatBarcodeKioskV474);
+app.get('/api/mobile/v1/klien/:id/barcode-wajib-lapor', requireMobilePkV363, statusBarcodeKioskV474);
+app.post('/api/mobile/v1/klien/:id/barcode-wajib-lapor/batal', requireMobilePkV363, batalBarcodeKioskV474);
+app.get('/api/mobile/v1/wajiblapor/antrean', requireMobilePkV363, antreanKioskV474);
+app.post('/api/mobile/v1/wajiblapor/:id/validasi', requireMobilePkV363, validasiKioskV474);
+app.post('/api/mobile/v1/wajiblapor/:id/tolak', requireMobilePkV363, tolakKioskV474);
+// Halaman kiosk + rekapitulasi (satu berkas, JS membedakan
+// alamat) dan jsQR lokal untuk pindai kamera.
+app.get(['/wajiblapor', '/wajiblapor/rekapitulasi'], (req, res) => {
+  res.type('html').set('Cache-Control', 'no-store');
+  res.sendFile(path.join(__dirname, 'public', 'wajiblapor.html'));
+});
+app.get('/wajiblapor/jsqr.js', (req, res) => {
+  res.type('application/javascript; charset=utf-8')
+    .set('Cache-Control', 'no-cache');
+  res.sendFile(path.join(__dirname, 'lib', 'jsqr.js'));
 });
 
 app.all('/api/*', (req, res) => res.status(404).json({ error: 'Tidak ditemukan' }));

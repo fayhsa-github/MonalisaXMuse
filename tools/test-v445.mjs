@@ -12,7 +12,7 @@ try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   execFileSync('node', ['--check', 'server.js'], { stdio: 'pipe' });
   cek('node --check app.js + server.js', true); }
 catch { cek('node --check app.js + server.js', false); }
-cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.73'"));
+cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.74'"));
 
 const lib = createRequire(import.meta.url)('../lib/mandatori-dewasa-v445.js');
 const klienLengkap = { nama: 'Klien Karangan', nik: '1234567890123456',

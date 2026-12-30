@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.73';
+const APP_VERSION = 'v4.74';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -5039,6 +5039,8 @@ async function renderDashboard(v) {
       <div style="background:var(--canvas-soft);border-radius:12px;padding:12px 14px"><span class="badge violet">Anak</span> <b style="font-size:var(--fs-20)">${d.perKategori.Anak.berjalan != null ? d.perKategori.Anak.berjalan : d.perKategori.Anak.total - d.perKategori.Anak.berakhir}</b> <span class="muted small">klien berjalan</span><div class="small" style="margin-top:6px">Aktif Bimbingan: <b>${d.perKategori.Anak.aktif}</b> • Belum Aktif Bimbingan: <b>${d.perKategori.Anak.belum_aktif || 0}</b> • Litmas Saja: <b>${d.perKategori.Anak.litmas_saja || 0}</b></div><div class="small muted">Arsip Berakhir: ${d.perKategori.Anak.berakhir} • Total termasuk arsip: ${d.perKategori.Anak.total}</div></div>
     </div></div>` : ''}
 
+  ${isPK ? '<div id="antreanKioskV474"></div>' : ''}
+
   ${dashboardPetaHTML()}
 
   ${dashboardRegTugasHTML(d)}
@@ -5078,6 +5080,7 @@ async function renderDashboard(v) {
     ${d.pengakhiranH7 !== undefined && d.pengakhiranH7 !== null ? `<div class="notice"><b>${d.pengakhiranH7} pengingat pengakhiran H-7 sudah jatuh tempo</b> — surat pemberitahuan H-7 (SE 208) perlu dikirim sebelum jatuh tempo. Bila H-7 jatuh Sabtu, Minggu, libur nasional, atau cuti bersama, pengingat dimajukan ke hari kerja sebelumnya.</div>` : ''}
     ${d.akhirBimbingan.length ? d.akhirBimbingan.map(x => `<div class="list-row"><div class="avatar sm ${avClass(x.nama)}">${initials(x.nama)}</div><div class="grow"><b>${esc(x.nama)}</b> <span class="muted">• ${esc(noRegTampil(x))}</span><div class="meta">${programLabel(x.jenis_program)} • Berakhir ${fmtTgl(x.tgl_akhir)} • Pengingat H-7 ${fmtTgl(x.tgl_pengingat_h7 || tanggalPengingatH7(x.tgl_akhir))} • ${pkJadwalHTML(x)}</div></div><button class="ghost sm" onclick="show('profil',${x.id})">Profil Klien 360 →</button></div>`).join('') : emptyState('🎉', 'Tidak ada klien yang hampir selesai', 'Tidak ada klien yang masa bimbingannya berakhir dalam 30 hari.')}</div>`;
   animateCounters(v);
+  if (isPK) muatAntreanKioskV474(); // v4.74 antrean validasi kiosk
 }
 
 /* ---------- v1.20.2: Peta Sebaran Klien — poligon GeoJSON (Leaflet lokal) ---------- */
@@ -6676,7 +6679,7 @@ function tabBodyHTML(k, ks, ksPct) {
       ${(l.no_surat_masuk || l.no_surat_permintaan || l.no_surat_pelimpahan) ? `<div class="meta">${[l.no_surat_masuk ? 'Surat masuk: ' + esc(l.no_surat_masuk) : '', l.no_surat_permintaan ? 'Surat permintaan: ' + esc(l.no_surat_permintaan) : '', l.no_surat_pelimpahan ? 'Surat pelimpahan: ' + esc(l.no_surat_pelimpahan) + (l.tgl_surat_pelimpahan ? ' (' + fmtTgl(l.tgl_surat_pelimpahan) + ')' : '') : '', l.tgl_registrasi ? 'Registrasi Litmas: ' + fmtTgl(l.tgl_registrasi) : ''].filter(Boolean).join(' • ')}</div>` : ''}${(l.jalur_kuhap || l.pasal54) ? `<div class="meta">${[l.jalur_kuhap ? 'Jalur KUHAP: ' + esc(l.jalur_kuhap) : '', l.pasal54 ? 'Pasal 54: ' + esc(l.pasal54) : ''].filter(Boolean).join(' • ')}</div>` : ''}${(l.penjamin_tertaut || l.penjamin_nama) ? `<div class="meta">Penjamin: ${esc((l.penjamin_tertaut && l.penjamin_tertaut.nama) || l.penjamin_nama)}${(l.penjamin_tertaut ? l.penjamin_tertaut.surat_pernyataan_kesanggupan : l.penjamin_pernyataan) ? ' • pernyataan penjamin diterima' : ''}</div>` : ''}${l.penilaian_mutu ? `<div class="meta">Penilaian mutu: ${esc(l.penilaian_mutu)}</div>` : ''}${l.rekomendasi ? `<div class="meta"><b>Rekomendasi:</b> ${esc(l.rekomendasi)}</div>` : ''}${l.terkirim_srikandi ? `<div class="meta">Terkirim Srikandi${l.tgl_kirim_srikandi ? ' (' + fmtTgl(l.tgl_kirim_srikandi) + ')' : ''}${l.finalisasi_status ? ' ' + finalisasiBadge(l.finalisasi_status) : ''}</div>` : ''}${l.terkirim_srikandi && l.finalisasi_status === 'SELESAI' && !l.registrasi_b1_id ? `<div style="margin-top:6px"><button class="gold sm noprint" onclick="openRegistrasiB1Modal(${l.finalisasi_id}, ${k.id})">Tambah Registrasi Klien Aktif →</button></div>` : ''}${l.registrasi_b1_id ? `<div class="meta">Sudah diregistrasi sebagai klien aktif — <a href="#" onclick="event.preventDefault(); show('registrasi',${l.registrasi_b1_id})">Registrasi #${l.registrasi_b1_id}</a></div>` : ''}${l.pelaksanaan ? `<div class="meta">Bukti pelaksanaan: foto wawancara ${l.pelaksanaan.foto ? '✓' : 'belum ada'} • foto penjamin ${l.pelaksanaan.foto_penjamin ? '✓' : 'belum ada'} • foto RT/RW ${l.pelaksanaan.foto_rt_rw ? '✓' : 'belum ada'} • surat tugas ${l.pelaksanaan.surat_srikandi ? '✓' : 'belum ada'}${l.pelaksanaan.laporan_draft ? ' • laporan draft ✓' : ''}</div>` : ''}${l.no_registrasi_litmas ? `<div class="meta">Nomor surat keluar: <b>${esc(l.no_registrasi_litmas)}</b></div>` : ''}${l.pengingat_terakhir ? `<div class="meta">${pengingatBadge(l.pengingat_terakhir)}</div>` : ''}</div><div class="btn-row litmas-aksi">${sprintButtonsHTML(l.id, l.sprint)}${bisaBagianRegistrasi() ? `<button class="ghost sm noprint" onclick="openLitmasRevisiModal(${l.id})">Ubah Data Litmas</button>` : ''}${bisaArsip() ? `<button class="ghost sm noprint" onclick="openArsipModal('litmas', ${l.id}, '${esc(l.no_permintaan || 'Litmas')}', 'profil')">Arsipkan</button>` : ''}</div></div>`; }).join('') : emptyState('📄', 'Belum ada Litmas', 'Litmas masuk lewat Registrasi.', '')}`;
   if (CUR_TAB === 'pendampingan') return pendampinganSectionHTML(k);
   if (CUR_TAB === 'jadwal') return `
-    <div class="card-head"><h3>Jadwal Pembimbingan — Wajib Lapor / Kunjungan Rumah / Konseling</h3><div class="btn-row noprint">${k.boleh_kirim_pengingat_wajlap ? `<button class="gold sm" onclick="openPengingatWajlapModal(${k.id})">Kirim Pengingat Wajib Lapor</button>` : ''}<button class="primary sm" onclick="openJadwalModal(${k.id})">+ Tambah Jadwal</button></div></div>
+    <div class="card-head"><h3>Jadwal Pembimbingan — Wajib Lapor / Kunjungan Rumah / Konseling</h3><div class="btn-row noprint">${k.boleh_kirim_pengingat_wajlap ? `<button class="gold sm" onclick="openPengingatWajlapModal(${k.id})">Kirim Pengingat Wajib Lapor</button>` : ''}${ME && ME.peran === 'PK' && k.keaktifan === 'aktif' ? `<button class="gold sm" onclick="openBarcodeKioskModal(${k.id})">Barcode Wajib Lapor Kiosk</button>` : ''}<button class="primary sm" onclick="openJadwalModal(${k.id})">+ Tambah Jadwal</button></div></div>
     <p class="hint">Wajib Lapor bulanan terjadwal otomatis (1 bulan dari wajib lapor terakhir, atau berjangkar tanggal register/mulai bila belum ada; jatuh hari libur/cuti bersama digeser ke hari kerja berikutnya) — catat Hadir/Tidak Hadir pada tanggal jadwal itu dan jangan membuat jadwal manual dobel.</p>
     ${(k.jadwal || []).length ? k.jadwal.map(j => `<div class="list-row"><div class="grow"><b>${esc(jenisJadwalLabel(j.jenis))}</b> — ${fmtTgl(j.tanggal)} ${j.turunan ? '<span class="badge gold">Turunan</span>' : ''}<div class="meta">${esc(j.keterangan || 'Tanpa keterangan')} • PK: ${esc(k.pk_nama || 'belum ada PK')}</div></div>${j.status === 'Terjadwal' ? (j.turunan
       ? `<button class="primary sm noprint" onclick="openWajibLaporModal(${k.id}, '${j.tanggal}', 'profil')">✓ Hadir</button><button class="ghost sm noprint" onclick="catatHasilWajlap(${k.id}, '${j.tanggal}', 'Tidak Hadir', 'profil')">Tidak Hadir</button>`
@@ -7580,6 +7583,186 @@ async function submitWajibLapor(klienId, tanggalTurunan, kembali, jadwalId) {
     else if (kembali === 'klien-bimbingan') show('klien-bimbingan');
     else if (kembali === 'pembimbingan') loadPembimbinganList();
     else show('dashboard');
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+
+// v4.74 — Barcode wajib lapor kiosk lobby (Fayhsa 30 Des
+// 2026 20:11-20:34 WIB): PK penanggung jawab generate dari
+// Profil Klien tab Jadwal & Bimbingan, QR acak sekali pakai
+// bisa diunduh PNG untuk diberikan ke klien; antrean
+// validasi bukti kiosk tampil di Beranda PK, validasi =
+// form wajib lapor menjadi Catatan Hasil Bimbingan.
+let BARCODE_KIOSK_V474 = null;
+async function openBarcodeKioskModal(klienId) {
+  openModal('Barcode Wajib Lapor Kiosk',
+    '<p class="hint">Memuat status barcode…</p>',
+    '<button class="ghost" onclick="closeModal()">Tutup</button>');
+  try {
+    const d = await api('/api/klien/' + klienId + '/barcode-wajib-lapor');
+    const b = d.barcode;
+    const statusTeks = !b ? 'Belum ada barcode dibuat untuk klien ini.'
+      : b.status === 'AKTIF'
+        ? `Barcode aktif untuk jadwal ${fmtTgl(b.jadwal_tanggal)}, berlaku sampai ${fmtTgl(b.berlaku_sampai)}. Membuat barcode baru membatalkan yang lama.`
+        : b.status === 'DIPAKAI'
+          ? `Barcode terakhir sudah dipakai di kiosk${b.dipakai_pada ? ' pada ' + esc(String(b.dipakai_pada).slice(0, 16)) : ''}.`
+          : 'Barcode terakhir sudah dibatalkan/kedaluwarsa.';
+    openModal('Barcode Wajib Lapor Kiosk',
+      `<p class="hint">Barcode QR acak <b>sekali pakai</b> untuk wajib lapor klien di kiosk lobby
+       (<b>monalisa.elbar.my.id/wajiblapor</b>, tanpa login). Berikan hasil unduhannya ke klien;
+       sesudah dipindai dan foto tersimpan, barcode hangus.</p>
+       <p>${esc(statusTeks)}</p>
+       <div id="barcodeKioskIsi" style="text-align:center"></div>`,
+      `<button class="ghost" onclick="closeModal()">Tutup</button>
+       ${b && b.status === 'AKTIF' ? `<button class="danger" onclick="batalBarcodeKiosk(${klienId})">Batalkan Barcode Aktif</button>` : ''}
+       <button class="primary" ${d.boleh_buat ? '' : 'disabled title="Hanya PK penanggung jawab klien Aktif Bimbingan"'}
+         onclick="buatBarcodeKiosk(${klienId})">Buat Barcode Baru</button>`);
+  } catch (e) { toast(e.message, 'err'); closeModal(); }
+}
+async function buatBarcodeKiosk(klienId) {
+  try {
+    const d = await api('/api/klien/' + klienId + '/barcode-wajib-lapor',
+      { method: 'POST', body: '{}' });
+    BARCODE_KIOSK_V474 = d;
+    const isi = document.getElementById('barcodeKioskIsi');
+    if (isi) isi.innerHTML = `
+      <canvas id="barcodeKioskKanvas" width="300" height="300"
+        style="background:#fff;border:1px solid var(--border);border-radius:12px"></canvas>
+      <p><b>${esc(d.klien_nama)}</b> • ${esc(d.no_registrasi || '')}<br>
+      Jadwal wajib lapor ${fmtTgl(d.jadwal_tanggal)} • berlaku sampai ${fmtTgl(d.berlaku_sampai)}</p>
+      <p class="hint">Kode: ${esc(d.isi_barcode)}</p>
+      <button class="gold" onclick="unduhBarcodeKiosk()">Unduh Barcode (PNG)</button>`;
+    gambarQrKioskV474(document.getElementById('barcodeKioskKanvas'),
+      d.matriks_qr, 300);
+    toastTersimpan('Barcode wajib lapor dibuat.');
+  } catch (e) { toast(e.message, 'err'); }
+}
+function gambarQrKioskV474(kanvas, matriks, ukuran) {
+  if (!kanvas || !matriks) return;
+  const ctx = kanvas.getContext('2d');
+  const n = matriks.length, tepi = 2;
+  const sel = ukuran / (n + tepi * 2);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, ukuran, ukuran);
+  ctx.fillStyle = '#0f2347';
+  matriks.forEach((baris, y) => {
+    [...baris].forEach((v, x) => {
+      if (v === '1') ctx.fillRect((x + tepi) * sel, (y + tepi) * sel,
+        Math.ceil(sel), Math.ceil(sel));
+    });
+  });
+}
+function unduhBarcodeKiosk() {
+  const d = BARCODE_KIOSK_V474;
+  if (!d) return;
+  const kanvas = document.createElement('canvas');
+  kanvas.width = 900; kanvas.height = 1240;
+  const ctx = kanvas.getContext('2d');
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 900, 1240);
+  ctx.fillStyle = '#16305c'; ctx.fillRect(0, 0, 900, 150);
+  ctx.fillStyle = '#e7c65a'; ctx.fillRect(0, 150, 900, 10);
+  ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center';
+  ctx.font = '800 44px sans-serif';
+  ctx.fillText('Wajib Lapor Kiosk', 450, 72);
+  ctx.font = '400 30px sans-serif';
+  ctx.fillText('Bapas Kelas I Jakarta Barat', 450, 118);
+  const qr = document.createElement('canvas');
+  qr.width = 640; qr.height = 640;
+  gambarQrKioskV474(qr, d.matriks_qr, 640);
+  ctx.drawImage(qr, 130, 200);
+  ctx.fillStyle = '#14213d';
+  ctx.font = '800 40px sans-serif';
+  ctx.fillText(d.klien_nama || '', 450, 920);
+  ctx.font = '400 30px sans-serif';
+  ctx.fillText(d.no_registrasi || '', 450, 968);
+  ctx.fillText('Jadwal wajib lapor: ' + fmtTgl(d.jadwal_tanggal), 450, 1030);
+  ctx.fillText('Berlaku sampai: ' + fmtTgl(d.berlaku_sampai), 450, 1078);
+  ctx.font = '400 25px sans-serif'; ctx.fillStyle = '#5b6b8c';
+  ctx.fillText('Barcode sekali pakai — pindai di lobby:', 450, 1146);
+  ctx.fillText('monalisa.elbar.my.id/wajiblapor', 450, 1188);
+  const a = document.createElement('a');
+  a.download = 'barcode-wajib-lapor-'
+    + String(d.no_registrasi || 'klien').replace(/[^A-Za-z0-9._-]+/g, '-')
+    + '.png';
+  a.href = kanvas.toDataURL('image/png');
+  a.click();
+}
+async function batalBarcodeKiosk(klienId) {
+  try {
+    await api('/api/klien/' + klienId + '/barcode-wajib-lapor/batal',
+      { method: 'POST', body: '{}' });
+    toastTersimpan('Barcode aktif dibatalkan.');
+    openBarcodeKioskModal(klienId);
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function muatAntreanKioskV474() {
+  const el = document.getElementById('antreanKioskV474');
+  if (!el) return;
+  try {
+    const d = await api('/api/wajiblapor/antrean');
+    const rows = d.antrean || [];
+    if (!rows.length) { el.innerHTML = ''; return; }
+    el.innerHTML = `<div class="card anim-in-2">
+      <div class="card-head"><div><h3>Wajib Lapor Kiosk Menunggu Validasi</h3>
+      <p class="muted" style="margin:0">Klien sudah wajib lapor di lobby — periksa fotonya, isi catatan, lalu validasi menjadi Catatan Hasil Bimbingan.</p></div>
+      <span class="badge warn">${rows.length}</span></div>
+      ${rows.map(w => `<div class="list-row">
+        ${w.foto_dokumen_id ? `<img src="/api/dokumen/${w.foto_dokumen_id}/download?thumb=1" alt="Foto kiosk ${esc(w.klien_nama)}" style="width:86px;height:64px;object-fit:cover;border-radius:10px">` : ''}
+        <div class="grow"><b>${esc(w.klien_nama)}</b> <span class="muted">• ${esc(w.no_registrasi || '')}</span>
+        <div class="meta">Wajib lapor kiosk ${fmtTgl(w.tanggal)} pukul ${esc(String(w.waktu || '').slice(11, 16))} WIB</div></div>
+        <button class="primary sm" onclick="openValidasiKioskModal(${w.id}, ${w.klien_id}, '${esc(w.klien_nama)}', '${w.tanggal}', '${esc(String(w.waktu || '').slice(11, 16))}')">Validasi</button>
+        <button class="ghost sm" onclick="openTolakKioskModal(${w.id})">Tolak</button>
+      </div>`).join('')}
+    </div>`;
+  } catch (e) { el.innerHTML = ''; }
+}
+function openValidasiKioskModal(id, klienId, nama, tanggal, jam) {
+  const tempatBawaan = 'Lobby layanan publik ' + (INST.nama_panjang || INST.nama || '');
+  const alamatBawaan = INST.alamat_kop || INST.alamat_surat_tugas || INST.alamat || '';
+  openModal('Validasi Wajib Lapor Kiosk — ' + nama,
+    `<div class="form-grid">
+      <div><label>Tanggal pelaksanaan <span class="req">*</span></label><input id="kioskTgl" type="date" value="${tanggal || todayISO(0)}"></div>
+      <div><label>Jam pelaksanaan</label><input id="kioskJam" type="time" value="${jam || ''}"></div>
+    </div>
+    <label>Materi Bimbingan</label><textarea id="kioskMateri" rows="2" placeholder="cth: Kemandirian"></textarea>
+    <label>Saran / catatan bimbingan</label><textarea id="kioskSaran" rows="4" placeholder="Hasil pertemuan, perkembangan klien, saran PK…"></textarea>${typeof aiTombolHTML === 'function' ? aiTombolHTML('kioskSaran', 'Saran wajib lapor', true) : ''}
+    <label>Tempat dilaksanakan Bimbingan</label><input id="kioskTempat" value="${esc(tempatBawaan)}">
+    <label>Alamat kegiatan Bimbingan</label><input id="kioskAlamat" value="${esc(alamatBawaan)}">
+    <p class="hint">Foto kiosk menjadi foto dokumentasi Catatan Hasil Bimbingan.</p>`,
+    `<button class="ghost" onclick="closeModal()">Batal</button>
+     <button class="primary" onclick="submitValidasiKiosk(${id})">Validasi &amp; Simpan Catatan</button>`);
+}
+async function submitValidasiKiosk(id) {
+  try {
+    await api('/api/wajiblapor/' + id + '/validasi', { method: 'POST',
+      body: JSON.stringify({
+        tanggal: $('#kioskTgl').value,
+        jam_pelaksanaan: $('#kioskJam').value,
+        materi_bimbingan: $('#kioskMateri').value.trim(),
+        saran: $('#kioskSaran').value.trim(),
+        tempat_bimbingan: $('#kioskTempat').value.trim(),
+        alamat_kegiatan: $('#kioskAlamat').value.trim() }) });
+    closeModal();
+    suksesToastTenangV396('Wajib lapor kiosk tervalidasi. Catatan Hasil Bimbingan siap dicetak di Profil Klien tab Jadwal & Bimbingan.');
+    muatAntreanKioskV474();
+  } catch (e) { toast(e.message, 'err'); }
+}
+function openTolakKioskModal(id) {
+  openModal('Tolak Bukti Wajib Lapor Kiosk',
+    `<label>Alasan penolakan <span class="req">*</span></label>
+     <textarea id="kioskAlasanTolak" rows="3" placeholder="cth: foto bukan klien yang bersangkutan"></textarea>
+     <p class="hint">Jadwal wajib lapor klien kembali belum terpenuhi; buat barcode baru dari Profil Klien bila klien datang lagi.</p>`,
+    `<button class="ghost" onclick="closeModal()">Batal</button>
+     <button class="danger" onclick="submitTolakKiosk(${id})">Tolak Bukti</button>`);
+}
+async function submitTolakKiosk(id) {
+  const alasan = $('#kioskAlasanTolak').value.trim();
+  if (!alasan) { toast('Alasan penolakan wajib diisi.', 'err'); return; }
+  try {
+    await api('/api/wajiblapor/' + id + '/tolak',
+      { method: 'POST', body: JSON.stringify({ alasan }) });
+    closeModal();
+    toastTersimpan('Bukti wajib lapor kiosk ditolak.');
+    muatAntreanKioskV474();
   } catch (e) { toast(e.message, 'err'); }
 }
 

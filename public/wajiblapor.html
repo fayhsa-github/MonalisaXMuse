@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wajib Lapor — Monalisa Bapas Kelas I Jakarta Barat</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+@font-face{font-family:'Plus Jakarta Sans';src:url('/fonts/PlusJakartaSans-latin-wght.woff2') format('woff2');font-weight:200 800}
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--navy:#16305c;--navy2:#0f2347;--emas:#c9a227;--emas2:#e7c65a;--ink:#14213d;--redup:#5b6b8c;--garis:#d8e0ee}
+body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:linear-gradient(150deg,#0f2347,#16305c 55%,#24457c);color:#fff;min-height:100vh;overflow-x:hidden}
+.latar{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+.blob{position:absolute;border-radius:50%;filter:blur(2px);opacity:.5;animation:melayang 14s ease-in-out infinite alternate}
+.blob.a{width:46vmax;height:46vmax;left:-14vmax;top:-18vmax;background:radial-gradient(circle at 35% 35%,rgba(231,198,90,.55),rgba(201,162,39,0) 65%)}
+.blob.b{width:38vmax;height:38vmax;right:-12vmax;bottom:-16vmax;background:radial-gradient(circle at 60% 40%,rgba(90,140,220,.6),rgba(36,69,124,0) 65%);animation-delay:-6s}
+.blob.c{width:20vmax;height:20vmax;right:16vmax;top:-8vmax;background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.28),rgba(255,255,255,0) 65%);animation-delay:-3s}
+@keyframes melayang{from{transform:translate(0,0) scale(1)}to{transform:translate(4vmax,3vmax) scale(1.12)}}
+.cincin{position:absolute;border:2px solid rgba(231,198,90,.35);border-radius:50%;animation:denyut 5s ease-out infinite}
+.cincin.a{width:34vmin;height:34vmin;right:6vmin;top:10vmin}
+.cincin.b{width:34vmin;height:34vmin;right:6vmin;top:10vmin;animation-delay:2.5s}
+@keyframes denyut{0%{transform:scale(.55);opacity:.8}100%{transform:scale(1.25);opacity:0}}
+@media (prefers-reduced-motion:reduce){.blob,.cincin,.geser{animation:none!important}}
+main{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:28px 28px 40px;min-height:100vh;display:flex;flex-direction:column}
+.kepala{display:flex;align-items:center;justify-content:space-between;gap:20px}
+.kepala .logo-monalisa{height:54px;background:rgba(255,255,255,.94);border-radius:14px;padding:7px 14px}
+.kepala .logo-kemen{height:64px;background:rgba(255,255,255,.94);border-radius:14px;padding:6px 12px}
+.layar{display:none;flex:1;flex-direction:column;justify-content:center;padding:34px 0 10px}
+.layar.aktif{display:flex}
+h1{font-size:clamp(38px,6vw,68px);line-height:1.08;font-weight:800;letter-spacing:-.5px}
+h1 .emas{color:var(--emas2)}
+.sub{font-size:clamp(17px,2.2vw,23px);color:#dbe6f7;margin-top:16px;max-width:760px;line-height:1.55}
+.langkah{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px;margin-top:38px}
+.kartu-langkah{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.22);border-radius:22px;padding:24px;backdrop-filter:blur(6px)}
+.kartu-langkah .nomor{width:46px;height:46px;border-radius:50%;background:linear-gradient(140deg,var(--emas2),var(--emas));color:var(--navy2);font-weight:800;font-size:21px;display:flex;align-items:center;justify-content:center;margin-bottom:14px}
+.kartu-langkah h3{font-size:20px;margin-bottom:8px}
+.kartu-langkah p{color:#dbe6f7;line-height:1.55;font-size:16px}
+.aturan{margin-top:26px;background:rgba(15,35,71,.55);border:1px solid rgba(231,198,90,.45);border-radius:22px;padding:22px 26px}
+.aturan h3{color:var(--emas2);font-size:19px;margin-bottom:10px}
+.aturan li{margin:6px 0 6px 20px;color:#e8effa;line-height:1.55;font-size:16.5px}
+.tombol-besar{margin-top:34px;align-self:flex-start;background:linear-gradient(140deg,var(--emas2),var(--emas));color:var(--navy2);border:0;border-radius:999px;padding:20px 42px;font:inherit;font-size:22px;font-weight:800;cursor:pointer;box-shadow:0 14px 34px rgba(0,0,0,.35)}
+.tombol-besar:active{transform:scale(.98)}
+.jam{color:#bcd0ee;font-size:17px;margin-top:20px}
+.panel{background:#fff;color:var(--ink);border-radius:26px;padding:34px;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.panel h2{font-size:32px;color:var(--navy);margin-bottom:8px}
+.panel p{color:var(--redup);line-height:1.55;font-size:17px}
+video.kamera{width:100%;max-height:52vh;object-fit:cover;border-radius:20px;background:#0b1830;margin-top:20px}
+.bingkai-pindai{position:relative;margin-top:20px}
+.bingkai-pindai video{margin-top:0}
+.garis-pindai{position:absolute;left:12%;right:12%;height:4px;border-radius:4px;background:var(--emas2);box-shadow:0 0 18px var(--emas2);animation:geser 2.4s ease-in-out infinite alternate;pointer-events:none}
+@keyframes geser{from{top:14%}to{top:84%}}
+.biodata{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;margin-top:22px}
+.biodata div{background:#f2f6fd;border:1px solid var(--garis);border-radius:16px;padding:16px 18px}
+.biodata small{display:block;color:var(--redup);font-size:13px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;margin-bottom:5px}
+.biodata b{font-size:20px;color:var(--navy)}
+.aksi{display:flex;gap:14px;flex-wrap:wrap;margin-top:26px}
+.tombol{border:0;border-radius:999px;padding:16px 32px;font:inherit;font-size:18px;font-weight:800;cursor:pointer}
+.tombol.utama{background:linear-gradient(140deg,var(--emas2),var(--emas));color:var(--navy2)}
+.tombol.navy{background:var(--navy);color:#fff}
+.tombol.garis{background:#fff;color:var(--navy);border:2px solid var(--garis)}
+.tombol:disabled{opacity:.55;cursor:wait}
+.galat{display:none;margin-top:18px;background:#fdecec;border:1px solid #f3b8b8;color:#8c1d1d;border-radius:16px;padding:16px 18px;font-size:17px;line-height:1.5}
+.galat.tampil{display:block}
+.hitung-mundur{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:150px;font-weight:800;color:#fff;text-shadow:0 8px 40px rgba(0,0,0,.6);pointer-events:none}
+.hitung-mundur.tampil{display:flex}
+img.hasil-foto{width:100%;max-height:54vh;object-fit:cover;border-radius:20px;margin-top:20px}
+.terima-kasih{text-align:center;padding:30px 10px}
+.terima-kasih .centang{width:110px;height:110px;margin:0 auto 24px;border-radius:50%;background:linear-gradient(140deg,#2e9e62,#1c7a49);display:flex;align-items:center;justify-content:center;font-size:58px;color:#fff}
+.manual{margin-top:22px;border-top:1px solid var(--garis);padding-top:18px}
+.manual label{font-size:15px;color:var(--redup);font-weight:700}
+.manual .baris{display:flex;gap:10px;margin-top:8px;flex-wrap:wrap}
+.manual input{flex:1;min-width:240px;font:inherit;font-size:17px;padding:13px 16px;border:2px solid var(--garis);border-radius:14px}
+table.rekap{width:100%;border-collapse:collapse;margin-top:20px;font-size:16.5px}
+table.rekap th{text-align:left;color:var(--redup);font-size:13px;text-transform:uppercase;letter-spacing:.4px;padding:10px;border-bottom:2px solid var(--garis)}
+table.rekap td{padding:12px 10px;border-bottom:1px solid var(--garis);vertical-align:middle}
+table.rekap img{width:86px;height:64px;object-fit:cover;border-radius:12px;background:#e8eef8}
+.lencana{display:inline-block;border-radius:999px;padding:4px 12px;font-size:13.5px;font-weight:800}
+.lencana.menunggu{background:#fdf3d7;color:#7a5c00}
+.lencana.valid{background:#e2f4e8;color:#17663c}
+.lencana.tolak{background:#fdecec;color:#8c1d1d}
+input[type=date]{font:inherit;font-size:17px;padding:12px 14px;border:2px solid var(--garis);border-radius:14px}
+.kaki{color:#9db6dd;font-size:14.5px;text-align:center;padding-top:18px}
+@media (max-width:640px){main{padding:18px}.kepala .logo-monalisa{height:42px}.kepala .logo-kemen{height:50px}.panel{padding:22px}}
+</style>
+</head>
+<body>
+<div class="latar" aria-hidden="true">
+  <div class="blob a"></div><div class="blob b"></div><div class="blob c"></div>
+  <div class="cincin a"></div><div class="cincin b"></div>
+</div>
+<main>
+  <header class="kepala">
+    <img class="logo-monalisa" src="/logo.svg" alt="Monalisa — Bapas Kelas I Jakarta Barat">
+    <img class="logo-kemen" src="/logo-kemenimipas.png" alt="Kementerian Imigrasi dan Pemasyarakatan">
+  </header>
+
+  <!-- Layar diam: informasi wajib lapor, motion graphic tanpa suara -->
+  <section class="layar aktif" id="layarDiam">
+    <h1>Wajib Lapor,<br><span class="emas">semudah pindai barcode.</span></h1>
+    <p class="sub">Selamat datang di lobby Bapas Kelas I Jakarta Barat. Wajib lapor adalah janji baik kita bersama — Anda datang tepat waktu, kami mendampingi perjalanan Anda kembali ke masyarakat.</p>
+    <div class="langkah">
+      <div class="kartu-langkah"><div class="nomor">1</div><h3>Siapkan barcode Anda</h3><p>Barcode wajib lapor dibuatkan PK Anda dan hanya bisa dipakai satu kali. Bawa cetakannya atau tampilkan dari HP.</p></div>
+      <div class="kartu-langkah"><div class="nomor">2</div><h3>Pindai di layar ini</h3><p>Hadapkan barcode ke kamera. Nama dan jadwal wajib lapor Anda akan tampil untuk dicocokkan petugas lobby.</p></div>
+      <div class="kartu-langkah"><div class="nomor">3</div><h3>Foto bersama petugas</h3><p>Photo box memberi waktu 10 detik mengatur posisi. Foto bisa diulang sampai Anda puas.</p></div>
+      <div class="kartu-langkah"><div class="nomor">4</div><h3>Selesai, terima kasih</h3><p>Bukti kehadiran masuk ke PK Anda untuk divalidasi menjadi catatan bimbingan. Tidak perlu antre lama.</p></div>
+    </div>
+    <div class="aturan">
+      <h3>Aturan wajib lapor, dengan ramah kami ingatkan</h3>
+      <ul>
+        <li>Datang sesuai jadwal wajib lapor dari PK Anda; bila berhalangan, kabari PK sebelum jadwalnya.</li>
+        <li>Barcode bersifat pribadi dan sekali pakai — jangan diberikan ke orang lain.</li>
+        <li>Sampaikan perubahan alamat, nomor HP, atau pekerjaan kepada PK Anda.</li>
+        <li>Tidak wajib lapor berulang tanpa kabar dapat berakibat usulan pencabutan program.</li>
+      </ul>
+    </div>
+    <button class="tombol-besar" id="tombolMulai">Mulai Wajib Lapor</button>
+    <div class="jam" id="jamDiam"></div>
+  </section>
+
+  <!-- Pindai barcode -->
+  <section class="layar" id="layarPindai">
+    <div class="panel">
+      <h2>Pindai barcode wajib lapor Anda</h2>
+      <p>Hadapkan barcode dari PK Anda ke kamera, jaga tetap di dalam bingkai sampai terbaca.</p>
+      <div class="bingkai-pindai">
+        <video class="kamera" id="videoPindai" autoplay muted playsinline></video>
+        <div class="garis-pindai"></div>
+      </div>
+      <div class="galat" id="galatPindai" role="alert"></div>
+      <div class="manual">
+        <label for="kodeManual">Kamera bermasalah? Petugas dapat memasukkan kode barcode</label>
+        <div class="baris">
+          <input id="kodeManual" autocomplete="off" placeholder="WL1.…">
+          <button class="tombol navy" id="tombolManual">Periksa Kode</button>
+        </div>
+      </div>
+      <div class="aksi"><button class="tombol garis" data-kembali>Batal</button></div>
+    </div>
+  </section>
+
+  <!-- Biodata + jadwal -->
+  <section class="layar" id="layarBiodata">
+    <div class="panel">
+      <h2 id="sapaBiodata">Selamat datang</h2>
+      <p>Petugas lobby, mohon cocokkan orangnya dengan biodata ini sebelum lanjut foto.</p>
+      <div class="biodata" id="isiBiodata"></div>
+      <div class="aksi">
+        <button class="tombol utama" id="tombolKeFoto">Data Sesuai — Lanjut Foto</button>
+        <button class="tombol garis" data-kembali>Bukan Saya / Batal</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Photo box -->
+  <section class="layar" id="layarFoto">
+    <div class="panel">
+      <h2>Photo box wajib lapor</h2>
+      <p>Klien dan petugas lobby, silakan berpose bersama. Klik tombol foto, Anda punya <b>10 detik</b> mengatur posisi sebelum kamera mengambil gambar.</p>
+      <div class="bingkai-pindai">
+        <video class="kamera" id="videoFoto" autoplay muted playsinline></video>
+        <div class="hitung-mundur" id="hitungMundur"></div>
+      </div>
+      <img class="hasil-foto" id="hasilFoto" alt="Hasil foto wajib lapor" hidden>
+      <div class="galat" id="galatFoto" role="alert"></div>
+      <div class="aksi">
+        <button class="tombol utama" id="tombolAmbil">Ambil Foto</button>
+        <button class="tombol navy" id="tombolUlangi" hidden>Ulangi Foto</button>
+        <button class="tombol utama" id="tombolSelesai" hidden>Foto Sudah Oke — Selesai</button>
+        <button class="tombol garis" data-kembali>Batal</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Terima kasih -->
+  <section class="layar" id="layarTerimaKasih">
+    <div class="panel terima-kasih">
+      <div class="centang">✓</div>
+      <h2>Terima kasih!</h2>
+      <p id="pesanTerimaKasih">Wajib lapor Anda sudah tercatat dan menunggu validasi PK. Sampai jumpa pada jadwal berikutnya, tetap semangat menjalani program bimbingan.</p>
+    </div>
+  </section>
+
+  <!-- Rekapitulasi petugas -->
+  <section class="layar" id="layarRekap">
+    <div class="panel">
+      <h2>Rekapitulasi Wajib Lapor Kiosk</h2>
+      <p>Laporan harian wajib lapor lobby — khusus petugas yang sudah login Monalisa.</p>
+      <div class="aksi" style="align-items:center">
+        <input type="date" id="tanggalRekap">
+        <button class="tombol navy" id="tombolRekap">Tampilkan</button>
+      </div>
+      <div class="galat" id="galatRekap" role="alert"></div>
+      <div id="isiRekap"></div>
+    </div>
+  </section>
+
+  <footer class="kaki">Monalisa — Monitoring Evaluasi Kinerja Pelayanan Publik • Bapas Kelas I Jakarta Barat</footer>
+</main>
+<canvas id="kanvas" hidden></canvas>
+<script src="/wajiblapor/jsqr.js"></script>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g,
+  c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtTgl = (iso) => {
+  if (!iso) return '-';
+  const d = new Date(String(iso).slice(0, 10) + 'T00:00:00');
+  return isNaN(d) ? iso : d.toLocaleDateString('id-ID',
+    { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+};
+let aliranKamera = null, pindaiJalan = false, sesiKiosk = null;
+let fotoBlob = null, timerDiam = null, timerTerimaKasih = null;
+
+function tampilLayar(id) {
+  document.querySelectorAll('.layar').forEach(el =>
+    el.classList.toggle('aktif', el.id === id));
+  clearTimeout(timerDiam);
+  if (id !== 'layarDiam' && id !== 'layarRekap')
+    timerDiam = setTimeout(kembaliDiam, 3 * 60 * 1000);
+}
+async function nyalakanKamera(video) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
+    throw new Error('Kamera tidak tersedia di perangkat ini.');
+  if (!aliranKamera)
+    aliranKamera = await navigator.mediaDevices.getUserMedia(
+      { video: { facingMode: 'user', width: { ideal: 1280 } }, audio: false });
+  video.srcObject = aliranKamera;
+  await video.play().catch(() => {});
+}
+function matikanKamera() {
+  pindaiJalan = false;
+  if (aliranKamera) aliranKamera.getTracks().forEach(t => t.stop());
+  aliranKamera = null;
+}
+function kembaliDiam() {
+  matikanKamera();
+  sesiKiosk = null; fotoBlob = null;
+  $('kodeManual').value = '';
+  tampilLayar('layarDiam');
+}
+document.querySelectorAll('[data-kembali]').forEach(b =>
+  b.addEventListener('click', kembaliDiam));
+
+function galat(id, pesan) {
+  const el = $(id);
+  el.textContent = pesan || '';
+  el.classList.toggle('tampil', !!pesan);
+}
+
+async function periksaKode(kode) {
+  galat('galatPindai', '');
+  const r = await fetch('/api/wajiblapor/scan', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ kode }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'Barcode tidak bisa diperiksa.');
+  sesiKiosk = d.sesi;
+  pindaiJalan = false;
+  $('sapaBiodata').textContent = 'Selamat datang, ' + (d.klien.nama || '');
+  const j = d.jadwal || {};
+  $('isiBiodata').innerHTML = [
+    ['Nama klien', d.klien.nama],
+    ['No registrasi', d.klien.no_registrasi],
+    ['Kategori', d.klien.kategori],
+    ['Program', d.klien.jenis_program],
+    ['PK penanggung jawab', d.klien.pk_nama || '-'],
+    ['Jadwal wajib lapor', fmtTgl(j.tanggal) + (j.lewat ? ' (sudah lewat)' : '')],
+    ['Barcode berlaku sampai', fmtTgl(j.berlaku_sampai)],
+  ].map(([label, nilai]) =>
+    `<div><small>${esc(label)}</small><b>${esc(nilai || '-')}</b></div>`).join('');
+  tampilLayar('layarBiodata');
+}
+
+async function mulaiPindai() {
+  tampilLayar('layarPindai');
+  galat('galatPindai', '');
+  try { await nyalakanKamera($('videoPindai')); }
+  catch (e) {
+    galat('galatPindai', 'Kamera belum bisa dibuka (' + e.message
+      + '). Petugas dapat memasukkan kode barcode di bawah.');
+    return;
+  }
+  pindaiJalan = true;
+  const video = $('videoPindai'), kanvas = $('kanvas');
+  const ctx = kanvas.getContext('2d', { willReadFrequently: true });
+  let detektor = null;
+  try {
+    if ('BarcodeDetector' in window)
+      detektor = new BarcodeDetector({ formats: ['qr_code'] });
+  } catch (e) { detektor = null; }
+  const putaran = async () => {
+    if (!pindaiJalan) return;
+    try {
+      let isi = null;
+      if (detektor) {
+        const hasil = await detektor.detect(video);
+        if (hasil && hasil[0]) isi = hasil[0].rawValue;
+      } else if (window.jsQR && video.videoWidth) {
+        kanvas.width = video.videoWidth; kanvas.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0);
+        const gambar = ctx.getImageData(0, 0, kanvas.width, kanvas.height);
+        const hasil = window.jsQR(gambar.data, gambar.width, gambar.height);
+        if (hasil) isi = hasil.data;
+      }
+      if (isi) {
+        pindaiJalan = false;
+        try { await periksaKode(isi); }
+        catch (e) {
+          galat('galatPindai', e.message);
+          setTimeout(mulaiPindai, 3500);
+        }
+        return;
+      }
+    } catch (e) { /* bingkai berikutnya */ }
+    setTimeout(putaran, 220);
+  };
+  putaran();
+}
+$('tombolMulai').addEventListener('click', mulaiPindai);
+$('tombolManual').addEventListener('click', async () => {
+  try { await periksaKode($('kodeManual').value.trim()); }
+  catch (e) { galat('galatPindai', e.message); }
+});
+
+$('tombolKeFoto').addEventListener('click', async () => {
+  tampilLayar('layarFoto');
+  $('hasilFoto').hidden = true;
+  $('videoFoto').hidden = false;
+  $('tombolAmbil').hidden = false;
+  $('tombolUlangi').hidden = true;
+  $('tombolSelesai').hidden = true;
+  galat('galatFoto', '');
+  try { await nyalakanKamera($('videoFoto')); }
+  catch (e) { galat('galatFoto', 'Kamera belum bisa dibuka: ' + e.message); }
+});
+$('tombolAmbil').addEventListener('click', () => {
+  const video = $('videoFoto');
+  if (!video.videoWidth) {
+    galat('galatFoto', 'Kamera belum siap — tunggu sebentar lalu coba lagi.');
+    return;
+  }
+  $('tombolAmbil').disabled = true;
+  const hitung = $('hitungMundur');
+  let sisa = 10;
+  hitung.textContent = sisa;
+  hitung.classList.add('tampil');
+  const jeda = setInterval(() => {
+    sisa -= 1;
+    if (sisa > 0) { hitung.textContent = sisa; return; }
+    clearInterval(jeda);
+    hitung.classList.remove('tampil');
+    $('tombolAmbil').disabled = false;
+    const kanvas = $('kanvas');
+    kanvas.width = video.videoWidth; kanvas.height = video.videoHeight;
+    kanvas.getContext('2d').drawImage(video, 0, 0);
+    kanvas.toBlob((blob) => {
+      fotoBlob = blob;
+      $('hasilFoto').src = URL.createObjectURL(blob);
+      $('hasilFoto').hidden = false;
+      $('videoFoto').hidden = true;
+      $('tombolAmbil').hidden = true;
+      $('tombolUlangi').hidden = false;
+      $('tombolSelesai').hidden = false;
+    }, 'image/jpeg', 0.88);
+  }, 1000);
+});
+$('tombolUlangi').addEventListener('click', () => {
+  fotoBlob = null;
+  $('hasilFoto').hidden = true;
+  $('videoFoto').hidden = false;
+  $('tombolAmbil').hidden = false;
+  $('tombolUlangi').hidden = true;
+  $('tombolSelesai').hidden = true;
+});
+$('tombolSelesai').addEventListener('click', async () => {
+  if (!fotoBlob || !sesiKiosk) return;
+  const tombol = $('tombolSelesai');
+  tombol.disabled = true;
+  try {
+    const fd = new FormData();
+    fd.append('sesi', sesiKiosk);
+    fd.append('foto', fotoBlob, 'foto-wajib-lapor-kiosk.jpg');
+    const r = await fetch('/api/wajiblapor/foto', { method: 'POST', body: fd });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Foto gagal terkirim.');
+    if (d.pesan) $('pesanTerimaKasih').textContent = d.pesan
+      + ' Sampai jumpa pada jadwal berikutnya, tetap semangat menjalani program bimbingan.';
+    matikanKamera();
+    sesiKiosk = null; fotoBlob = null;
+    tampilLayar('layarTerimaKasih');
+    clearTimeout(timerTerimaKasih);
+    timerTerimaKasih = setTimeout(kembaliDiam, 12000);
+  } catch (e) { galat('galatFoto', e.message); }
+  finally { tombol.disabled = false; }
+});
+
+function jamJalan() {
+  const el = $('jamDiam');
+  if (el) el.textContent = new Date().toLocaleString('id-ID',
+    { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+      hour: '2-digit', minute: '2-digit' }) + ' WIB';
+}
+jamJalan(); setInterval(jamJalan, 30000);
+
+// Rekapitulasi: /wajiblapor/rekapitulasi (petugas login).
+async function muatRekap() {
+  galat('galatRekap', '');
+  const tanggal = $('tanggalRekap').value;
+  const r = await fetch('/api/wajiblapor/rekapitulasi?tanggal='
+    + encodeURIComponent(tanggal));
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    galat('galatRekap', r.status === 401
+      ? 'Silakan login Monalisa dulu di alamat petugas, lalu buka lagi halaman rekapitulasi ini.'
+      : (d.error || 'Rekapitulasi gagal dimuat.'));
+    $('isiRekap').innerHTML = '';
+    return;
+  }
+  const lencana = (s) => s === 'TERVALIDASI'
+    ? '<span class="lencana valid">Tervalidasi</span>'
+    : s === 'DITOLAK' ? '<span class="lencana tolak">Ditolak</span>'
+    : '<span class="lencana menunggu">Menunggu validasi PK</span>';
+  $('isiRekap').innerHTML = d.rows.length
+    ? `<table class="rekap"><thead><tr><th>Foto</th><th>Nama klien</th>
+       <th>Waktu wajib lapor</th><th>Nama PK</th><th>Status</th></tr></thead>
+       <tbody>${d.rows.map(w => `<tr>
+         <td>${w.foto_dokumen_id
+           ? `<img src="/api/dokumen/${w.foto_dokumen_id}/download?thumb=1" alt="Foto wajib lapor ${esc(w.klien_nama)}">`
+           : '-'}</td>
+         <td><b>${esc(w.klien_nama)}</b><br><small>${esc(w.no_registrasi || '')} • ${esc(w.kategori || '')}</small></td>
+         <td>${esc(fmtTgl(w.tanggal))}<br><small>pukul ${esc(String(w.waktu || '').slice(11, 16))} WIB</small></td>
+         <td>${esc(w.pk_nama || '-')}</td>
+         <td>${lencana(w.status)}${w.alasan_tolak
+           ? `<br><small>${esc(w.alasan_tolak)}</small>` : ''}</td>
+       </tr>`).join('')}</tbody></table>`
+    : '<p style="margin-top:18px">Belum ada wajib lapor kiosk pada tanggal ini.</p>';
+}
+if (location.pathname.replace(/\/$/, '') === '/wajiblapor/rekapitulasi') {
+  tampilLayar('layarRekap');
+  $('tanggalRekap').value = new Date().toLocaleDateString('en-CA');
+  $('tombolRekap').addEventListener('click', muatRekap);
+  muatRekap();
+}
+</script>
+</body>
+</html>
