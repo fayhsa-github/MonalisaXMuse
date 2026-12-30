@@ -15,7 +15,7 @@ for (const f of ['public/app.js', 'server.js', 'lib/registrasi-filter-v439.js'])
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' });
     cek('node --check ' + f, true); } catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.80'"));
+cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.81'"));
 const rows = [
   { id: 1, tahap: 'LAYANAN', klien_nama: 'Contoh Satu', klien_kategori: 'Dewasa',
     pk_id: 7, pk_nama: 'PK Contoh', tgl_diterima: '2026-01-05',

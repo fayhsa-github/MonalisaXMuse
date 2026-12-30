@@ -42195,7 +42195,20 @@ const serverHttpV211 = app.listen(PORT, () => {
     sapuPengingatTenggat(hariIniLocal()).catch(e => console.log('v1.30 sapu uji dilewati:', e.message));
   }
 });
-serverHttpV211.on('upgrade', tanganiUpgradeWsV473); // v4.73
+// v4.81 — upgrade websocket tidak boleh menjatuhkan proses
+// server (error tak tertangani di handler upgrade = server
+// mati = semua permintaan berikutnya dijawab gerbang
+// tunnel non-JSON "Permintaan gagal" di Mobile, screenshot
+// Fayhsa 31 Des 2026 00:30 WIB): gagal cukup socket itu
+// ditutup, klien jatuh ke polling, server tetap hidup.
+serverHttpV211.on('upgrade', (req, socket, head) => {
+  try { tanganiUpgradeWsV473(req, socket, head); }
+  catch (e) {
+    console.error('Upgrade websocket chat anev gagal:',
+      e && e.message ? e.message : e);
+    try { socket.destroy(); } catch (err) {}
+  }
+});
 serverHttpV211.on('error', (err) => {
   if (err && err.code === 'EADDRINUSE') {
     console.error(`MONALISA ${versiAplikasiDiDiskV211() || ''} TIDAK jalan: port ${PORT} sudah dipakai instance lain. `
