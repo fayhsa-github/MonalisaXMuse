@@ -230,6 +230,16 @@ beda-beda oleh orang atau agen berikutnya.
   otomatis). Formnya ber-templat kalimat Hasil + Tindak
   Lanjut per tahap kepolisian/kejaksaan/pengadilan
   (tahapan sidang) yang bisa diedit PK (v4.69).
+- **Pelaksanaan Pendampingan** (v4.70) — satu tombol/modal
+  Tugas Saya berisi unggah bukti -> isi form laporan ->
+  generate laporan; nomor metode Buku Surat Keluar, tanpa
+  Sidang TPP/asesmen; generate = selesai otomatis.
+- **Klien baru dari data lama** (v4.70) — klien Berakhir
+  masuk Litmas lagi dibuat klien baru nomor register baru
+  terisi data lama, tertaut klien_sebelumnya_id.
+- **Referensi ayat/huruf** (v4.70) — rincian pasal KUHP
+  2023 per ayat + huruf + deskripsi perbuatan, bisa
+  dicari/dipilih di Assign Layanan.
 - **Tugas selesai otomatis** (v4.68) — status tugas turunan
   action penutup alur layanannya, tidak pernah dinyatakan
   Selesai manual.

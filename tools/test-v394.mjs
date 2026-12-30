@@ -30,24 +30,24 @@ for (const f of ['public/app.js', 'server.js',
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v3.94 satu sumber (regresi v393 versi saja)',
-  app.includes("const APP_VERSION = 'v3.94';")
+cek('APP_VERSION satu sumber (versi naik sejak v3.94)',
+  /const APP_VERSION = 'v\d+\.\d+';/.test(app)
   && (app.match(/const APP_VERSION =/g) || []).length === 1);
 cek('anti-dobel v3.93 dipertahankan',
   !/id="wLayananNoSuratPermintaan"|id="wDhNomor"|id="wJenisPenyerahan"/.test(app)
   && app.includes('v.lama_pidana = v.vonis'));
-cek('gerbang lampiran v3.86/v3.93 utuh',
-  app.includes('Assign Layanan tidak bisa disimpan sampai lampiran lengkap')
-  && server.includes('lampiran pendukung saja tidak memenuhi lampiran wajib'));
+cek('lampiran opsional v4.37 + OCR beda jenis tidak memblokir v4.70',
+  !app.includes('Assign Layanan tidak bisa disimpan sampai lampiran lengkap')
+  && app.includes('TIDAK memblokir simpan'));
 
 console.log('== UI daftar pasal Assign + Ubah Assign ==');
 cek('tambah + hapus pasal, label utama/jo.',
   app.includes('tambahPasalAssignUI') && app.includes('hapusPasalAssignUI')
-  && app.includes('+ Tambah pasal') && app.includes('Pasal utama')
+  && app.includes('+ Tambah Pasal') && app.includes('Pasal utama')
   && app.includes('Pasal jo. ke-'));
 cek('hint aturan pasal utama dinyatakan',
   app.includes('Pasal pertama adalah pasal utama')
-  && app.includes('Narkotika jo. Pencucian Uang (TPPU)'));
+  && app.includes('Narkotika jo. TPPU'));
 cek('tiap pasal autocomplete referensi sendiri',
   app.includes('data-daftar-pasal="${prefix}"')
   && app.includes("pasangAutocompletePasal('${idPasal}','${idInfo}',null,'${idRef}')"));
