@@ -12359,6 +12359,68 @@ function tugasLitmasMobileV364(user, tugasId) {
   if (!t) return { t: null, lit: null };
   return { t, lit: litmasUntukTugasV183(t) };
 }
+// v4.82 — antrean menu Anev Mobile: satu sumber
+// daftarAntreanAnev + barisAnevUntukUser web. PK pemeriksa
+// pool melihat Ditugaskan ke Saya + Menunggu Pemeriksa yang
+// sah ia klaim; semua PK melihat Litmas Saya. tugas_id =
+// tugas penulis (pintu chat + unduh draft existing).
+function barisAnevMobileV482(user, r) {
+  const b = barisAnevUntukUser(user, r);
+  let tugasId = null;
+  try {
+    const t = db.prepare(`SELECT id FROM tugas_pk
+      WHERE litmas_id IN (?, ?||'.0')
+        AND jenis_tugas<>'Perbaiki Litmas (Anev)'
+      ORDER BY id DESC LIMIT 1`).get(sid(r.litmas_id), sid(r.litmas_id));
+    tugasId = t ? t.id : null;
+  } catch (e) { /* abaikan */ }
+  const draft = dokumenLitmasTerbaru(r.litmas_id,
+    JENIS_DRAFT_LITMAS_V166);
+  return { litmas_id: r.litmas_id, tugas_id: tugasId,
+    klien_nama: r.klien_nama, kategori: r.kategori,
+    no_registrasi: r.no_register_lama || r.no_registrasi || null,
+    no_permintaan: r.no_permintaan || null,
+    jenis_litmas: r.jenis_litmas || null,
+    penulis_nama: r.penulis_nama || null,
+    pemeriksa_nama: r.pemeriksa_nama || null,
+    status_anev: r.status_anev,
+    status_label: r.status_anev_label,
+    hasil_terakhir: r.anev_hasil_terakhir || null,
+    deadline: r.deadline || null,
+    tgl_selesai: r.tgl_selesai || null,
+    diterima_pada: r.diterima_pada || null,
+    adalah_penulis: b.adalah_penulis,
+    adalah_pemeriksa: b.adalah_pemeriksa,
+    boleh_klaim: b.boleh_klaim, boleh_terima: b.boleh_terima,
+    boleh_putuskan: b.boleh_putuskan,
+    draft: draft ? { id: draft.id,
+      label: 'Laporan Litmas Draft'
+        + (draft.versi ? ' versi ' + draft.versi : ''),
+      nama: draft.nama_asli || null,
+      versi: draft.versi || 1 } : null };
+}
+app.get('/api/mobile/v1/anev/antrean', requireMobilePkV363,
+  (req, res) => {
+    const pool = adalahPemeriksaAnev(req.user);
+    const semua = daftarAntreanAnev()
+      .map(r => barisAnevMobileV482(req.user, r));
+    const ditugaskanSaya = pool ? semua.filter(r =>
+      r.adalah_pemeriksa && r.status_anev !== 'LOLOS') : [];
+    const menungguPemeriksa = pool
+      ? semua.filter(r => r.boleh_klaim) : [];
+    const litmasSaya = semua.filter(r => r.adalah_penulis);
+    res.json({ ok: true, adalah_pemeriksa_pool: pool,
+      ditugaskan_saya: ditugaskanSaya,
+      menunggu_pemeriksa: menungguPemeriksa,
+      litmas_saya: litmasSaya,
+      hitungan: { ditugaskan_saya: ditugaskanSaya.length,
+        menunggu_pemeriksa: menungguPemeriksa.length,
+        litmas_saya: litmasSaya.length,
+        badge: pool
+          ? ditugaskanSaya.length + menungguPemeriksa.length
+          : litmasSaya.filter(r =>
+            r.status_anev === 'PERLU_PERBAIKAN').length } });
+  });
 app.get('/api/mobile/v1/anev/pemeriksa', requireMobilePkV363,
   (req, res) => {
     const { t, lit } = tugasLitmasMobileV364(req.user,
@@ -12485,18 +12547,7 @@ app.post('/api/mobile/v1/tugas/:id/anev/kirim-draft',
         berkasSementara: req.file.path, fileObj: req.file,
         ukuran: req.file.size, mime: req.file.mimetype,
         uploadedBy: req.user.id, versi });
-      const lamaRows = db.prepare(`SELECT * FROM dokumen
-        WHERE litmas_id IN (?, ?||'.0') AND jenis=? AND id<>?`)
-        .all(sid(lit.id), sid(lit.id), JENIS_DRAFT_LITMAS_V166,
-          dokumenIdBaru);
-      for (const dLama of lamaRows) {
-        try {
-          db.prepare('UPDATE bukti_pelaksanaan SET dokumen_id=? WHERE dokumen_id=?')
-            .run(sid(dokumenIdBaru), dLama.id);
-        } catch (e) { /* abaikan */ }
-        db.prepare('DELETE FROM dokumen WHERE id=?').run(dLama.id);
-        hapusBerkasUploadsV177(dLama.nama_file);
-      }
+      // v4.82 — riwayat versi draft dipertahankan, sama web.
       if (!penugasanLama) {
         db.prepare('INSERT INTO anev_penugasan (litmas_id,pemeriksa_id,ditugaskan_oleh) VALUES (?,?,?)')
           .run(sid(lit.id), sid(pemeriksa.id), sid(req.user.id));
@@ -20510,15 +20561,11 @@ app.post('/api/litmas/:id/laporan-draft', requireAuth, (req, res, next) => {
       namaFile: req.file.filename, berkasSementara: req.file.path, fileObj: req.file,
       ukuran: req.file.size, mime: req.file.mimetype,
       uploadedBy: req.user.id, versi });
-    // Satu file aktif: baris draft lama dihapus (file di disk
-    // sesudah transaksi), rujukan bukti dialihkan ke file aktif.
-    const lamaRows = db.prepare(`SELECT * FROM dokumen WHERE litmas_id IN (?, ?||'.0')
-      AND jenis=? AND id<>?`).all(sid(l.id), sid(l.id), JENIS_DRAFT_LITMAS_V166, dokumenIdBaru);
-    for (const dLama of lamaRows) {
-      try { db.prepare('UPDATE bukti_pelaksanaan SET dokumen_id=? WHERE dokumen_id=?').run(sid(dokumenIdBaru), dLama.id); } catch (e) { /* abaikan */ }
-      db.prepare('DELETE FROM dokumen WHERE id=?').run(dLama.id);
-      hapusBerkasUploadsV177(dLama.nama_file); // v1.77 klasifikasi + lama
-    }
+    // v4.82 — riwayat versi draft dipertahankan (Fayhsa
+    // 31 Des 2026): dokumen awal tetap ada, revisi menjadi
+    // versi berikutnya; alur/detail tampil dokumen terakhir
+    // saja (dokumenLitmasTerbaru), versi lama hanya riwayat
+    // lampiran chat anev.
     if (!penugasanLama) {
       db.prepare('INSERT INTO anev_penugasan (litmas_id,pemeriksa_id,ditugaskan_oleh) VALUES (?,?,?)')
         .run(sid(l.id), sid(pemeriksa.id), sid(req.user.id));
@@ -21363,7 +21410,7 @@ app.post('/api/litmas/:id/anev/assign', requireAuth, (req, res) => {
 // Klaim/menerima: pemeriksa yang dipilih penulis menerima tugasnya,
 // atau pemeriksa pool mengambil Litmas yang belum ditugaskan dari
 // antrean Menunggu pemeriksa. Putusan wajib sesudah langkah ini.
-app.post('/api/litmas/:id/anev/klaim', requireAuth, requirePemeriksaAnev, (req, res) => {
+function klaimAnevHandlerV482(req, res) {
   const l = db.prepare('SELECT * FROM litmas WHERE id=?').get(req.params.id);
   if (!l || litmasAtauKlienTerarsip(l)) return res.status(404).json({ error: 'Litmas tidak ditemukan' });
   if (l.pk_id && Number(l.pk_id) === Number(req.user.id)) return res.status(403).json({ error: 'PK penulis Litmas tidak boleh memeriksa (anev) Litmas-nya sendiri — minta pemeriksa lain' });
@@ -21415,10 +21462,17 @@ app.post('/api/litmas/:id/anev/klaim', requireAuth, requirePemeriksaAnev, (req, 
     logAkt(l.klien_id, req.user.id, 'Anev diklaim', `Litmas ${l.no_permintaan || l.id} — pemeriksa anev: ${req.user.nama}`);
   }
   res.json({ ok: true, id: hasilKlaim.id, penugasan: anevPenugasanAktif(l.id) });
-});
+}
+app.post('/api/litmas/:id/anev/klaim', requireAuth, requirePemeriksaAnev, klaimAnevHandlerV482);
+// v4.82 — menu Anev Mobile (Fayhsa 31 Des 2026 00:40 WIB):
+// antrean + klaim + putusan Mobile memakai handler dan
+// gerbang yang sama persis web (satu sumber, hasil mutlak
+// pemeriksa, tidak memeriksa sendiri, jenjang >= penulis).
+app.post('/api/mobile/v1/anev/:id/klaim', requireMobilePkV363,
+  requirePemeriksaAnev, klaimAnevHandlerV482);
 // Putusan anev — MUTLAK pemeriksa yang ditugaskan dan sudah
 // mengklaim/menerima. Tidak ada override peran mana pun.
-app.post('/api/litmas/:id/anev', requireAuth, requirePemeriksaAnev, (req, res) => {
+function putusanAnevHandlerV482(req, res) {
   const l = db.prepare('SELECT * FROM litmas WHERE id=?').get(req.params.id);
   if (!l || litmasAtauKlienTerarsip(l)) return res.status(404).json({ error: 'Litmas tidak ditemukan' });
   if (l.pk_id && Number(l.pk_id) === Number(req.user.id)) return res.status(403).json({ error: 'PK penulis Litmas tidak boleh memeriksa (anev) Litmas-nya sendiri — minta pemeriksa lain' });
@@ -21511,7 +21565,10 @@ app.post('/api/litmas/:id/anev', requireAuth, requirePemeriksaAnev, (req, res) =
   } catch (e) { console.log('v1.31 alur (anev) dilewati:', e.message); }
   logAkt(l.klien_id, req.user.id, 'Anev Litmas', `Litmas ${l.no_permintaan || l.id}: ${ANEV_HASIL_LABEL[hasil]} oleh ${req.user.nama}${catatan ? ' — ' + catatan : ''}`);
   res.json({ ok: true, id: info.lastInsertRowid, status: anevStatusDariHasil(hasil) });
-});
+}
+app.post('/api/litmas/:id/anev', requireAuth, requirePemeriksaAnev, putusanAnevHandlerV482);
+app.post('/api/mobile/v1/anev/:id/putusan', requireMobilePkV363,
+  requirePemeriksaAnev, putusanAnevHandlerV482);
 
 // ---------- v1.12 — Chat diskusi anev per Litmas (Fayhsa 17:59 WIB) ----------
 // PK dan pemeriksa berdiskusi sampai Litmas benar-benar disetujui anev.

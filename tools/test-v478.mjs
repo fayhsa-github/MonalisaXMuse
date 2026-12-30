@@ -26,7 +26,7 @@ for (const f of ['public/app.js', 'server.js',
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.78', app.includes("APP_VERSION = 'v4.81'"));
+cek('APP_VERSION v4.78', app.includes("APP_VERSION = 'v4.82'"));
 cek('menu web+mobile terkunci + sumber menu',
   app.includes("sumber: 'MENU_SURAT_PERINTAH'")
   && app.includes('sudah dibuat dari tugas, tidak dibuat lagi di menu ini')

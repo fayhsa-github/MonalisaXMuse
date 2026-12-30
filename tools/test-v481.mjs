@@ -31,7 +31,7 @@ for (const f of ['public/app.js', 'server.js',
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.81', app.includes("APP_VERSION = 'v4.81'"));
+cek('APP_VERSION v4.81', app.includes("APP_VERSION = 'v4.82'"));
 cek('mobile pesan 502/503/504 jujur bukan generik',
   mobileApi.includes('pesanGalatStatus')
   && mobileApi.includes('Server Monalisa belum bisa dijangkau sesaat'));
@@ -42,7 +42,7 @@ cek('mobile ambil chat coba ulang 3x galat sesaat saja',
 cek('mobile penyegaran chat diam tidak menimpa tampil',
   mobileApp.includes('muat(diam)')
   && mobileApp.includes('pesanRef.current')
-  && mobileApp.includes('chat anev coba ulang otomatis'));
+  && mobileApp.includes('menu anev mobile'));
 cek('server guard upgrade websocket tidak jatuhkan proses',
   server.includes("serverHttpV211.on('upgrade', (req, socket, head)")
   && server.includes('Upgrade websocket chat anev gagal'));

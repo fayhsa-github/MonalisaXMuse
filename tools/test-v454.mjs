@@ -10,7 +10,7 @@ const css = readFileSync('public/style.css', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'],
   { stdio: 'pipe' }); cek('node --check app.js', true); }
 catch { cek('node --check app.js', false); }
-cek('APP_VERSION v4.54', app.includes("APP_VERSION = 'v4.81'"));
+cek('APP_VERSION v4.54', app.includes("APP_VERSION = 'v4.82'"));
 const blok = css.slice(css.indexOf('/* v4.54'));
 cek('blok v4.54 ada di akhir CSS', blok.length > 1200);
 // Tab semua tipe: adaptif, tabs, ref, modal, admin submenu.

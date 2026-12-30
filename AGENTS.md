@@ -804,6 +804,17 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   PK (mis. Operator) tetap berlaku, `FUNGSI_SAYA` tetap dimuat,
   API/hak akses/menu Fungsi Tugas tidak berubah. Peran lain
   tetap melihat kartu itu persis seperti sebelumnya.
+- Menu Anev Mobile (v4.82, Fayhsa 31 Des 2026 00:40 WIB):
+  tab Anev Mobile antrean Ditugaskan ke Saya + Menunggu
+  Pemeriksa (pool Muda/Madya) + Litmas Saya (penulis),
+  klaim/terima, baca/unduh draft, chat + unggah/unduh
+  lampiran, putusan Layak/Perlu Perbaikan berkonfirmasi;
+  server /api/mobile/v1/anev/antrean|klaim|putusan memakai
+  handler + gerbang yang sama persis web. Riwayat versi
+  draft dipertahankan web+Mobile: dokumen awal tetap ada,
+  revisi versi berikutnya, alur/detail dokumen terakhir
+  saja, versi lama hanya riwayat lampiran chat anev.
+  Test tools/test-v482.mjs.
 - Anev hanya PK Muda/Madya (PK Pertama tidak, PK Utama dilewati,
   pejabat/Admin TU memantau baca-saja). Penulis memilih pemeriksa
   (semua PK boleh Anak+Dewasa; jenjang minimal sederajat; tidak
