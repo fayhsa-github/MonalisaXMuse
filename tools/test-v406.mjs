@@ -26,7 +26,7 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' });
     cek('node --check ' + f, true); } catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.50', app.includes("const APP_VERSION = 'v4.77';"));
+cek('APP_VERSION v4.50', app.includes("const APP_VERSION = 'v4.78';"));
 cek('server idempoten keras + indeks unik parsial',
   server.includes('cariSprintTerbitV406')
   && server.includes('idx_sprint_unik_litmas_kep_v406')
@@ -39,7 +39,7 @@ cek('web modal bernomor Lihat + Unduh, tanpa Buat lagi',
 cek('web buku tombol Ambil hilang bila sudah bernomor',
   app.includes('spBlokSudahTerbit')
   && app.includes('persuratanPerbaruiTombolV406')
-  && app.includes('sudah terbit untuk keperluan ini — tidak dibuat lagi'));
+  && app.includes('sudah dibuat dari tugas — tidak dibuat lagi lewat menu Surat Perintah'));
 cek('mobile bernomor view saja + Lihat/Unduh',
   mobile.includes('return terbit && terbit.nomor ? terbit : null;')
   && mobile.includes('terbitDaftarV406')

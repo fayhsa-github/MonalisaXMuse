@@ -12138,6 +12138,11 @@ app.post('/api/mobile/v1/surat-perintah/ambil',
     if (gerbangMobile.error) {
       return res.status(400).json({ error: gerbangMobile.error });
     }
+    const kunciMenuMobileV478 = kunciMenuSprintDariTugasV478(
+      b, gerbangMobile.tugas);
+    if (kunciMenuMobileV478) {
+      return res.status(409).json({ error: kunciMenuMobileV478 });
+    }
     const litmasIdMobile = gerbangMobile.tugas.litmas_id || null;
     const cekKeperluanMobile = validasiKeperluanTugasV400(
       gerbangMobile.tugas,
@@ -30297,8 +30302,12 @@ function renderSprintHTML(sprint, litmas) {
   // v1.42 — kelurahan/kecamatan penjamin aktif menyusul alamat utuh
   // pada sprint lokal bila terisi; kosong = teks tidak berubah.
   const kelKecPenjamin = [
-    penjaminAktif && penjaminAktif.kelurahan ? 'Kelurahan ' + penjaminAktif.kelurahan : '',
-    penjaminAktif && penjaminAktif.kecamatan ? 'Kecamatan ' + penjaminAktif.kecamatan : '',
+    penjaminAktif && penjaminAktif.kelurahan
+      && !new RegExp('Kelurahan\\s+' + penjaminAktif.kelurahan, 'i').test(alamatDasarPenjamin)
+      ? 'Kelurahan ' + penjaminAktif.kelurahan : '',
+    penjaminAktif && penjaminAktif.kecamatan
+      && !new RegExp('Kecamatan\\s+' + penjaminAktif.kecamatan, 'i').test(alamatDasarPenjamin)
+      ? 'Kecamatan ' + penjaminAktif.kecamatan : '',
   ].filter(Boolean).join(', ');
   const alamatPenjamin = [alamatDasarPenjamin, kelKecPenjamin].filter(Boolean).join(', ') || '—';
   const jenisLabel = fonnte.labelJenisBersih(labelJenisLitmas(litmas.jenis_litmas)) || '—';
@@ -30308,14 +30317,16 @@ function renderSprintHTML(sprint, litmas) {
   const nomorSprintTampil = configInstansi.nomorSprintTampil(sprint.nomor); // v1.85 tanpa tahun
   const tglSprint = fmtTglID(sprint.tgl_sprint) || '—';
   const tglMulai = fmtTglID(sprint.tgl_mulai_pelaksanaan || sprint.tgl_sprint) || '—';
-  const tglPermintaan = litmas.tgl_permintaan ? fmtTglID(litmas.tgl_permintaan) : '—';
-  const kop = `<div class="kop">
+  const tglPermintaan = (litmas.tgl_permintaan || litmas.tgl_surat_pelimpahan) ? fmtTglID(litmas.tgl_permintaan || litmas.tgl_surat_pelimpahan) : '—';
+  const nomorSuratPemohon = litmas.no_surat_permintaan || litmas.no_surat_masuk || litmas.no_surat_pelimpahan || litmas.no_permintaan || '—'; // v4.78 Dasar c nomor surat pemohon, bukan register Litmas
+  const logoKop = asesmenLogoDataUrlV269();
+  const kop = `<div class="kop">${logoKop ? `<img class="kop-logo" src="${logoKop}" alt="Logo Kementerian Imigrasi dan Pemasyarakatan">` : ''}<div class="kop-teks">
     <div>KEMENTERIAN IMIGRASI DAN PEMASYARAKATAN REPUBLIK INDONESIA</div>
     <div>DIREKTORAT JENDERAL PEMASYARAKATAN</div>
     ${INSTANSI.kanwil ? `<div>${escHtmlSprint(INSTANSI.kanwil.toUpperCase())}</div>` : ''}
     <div class="kop-bapas">${escHtmlSprint(INSTANSI.nama_panjang.toUpperCase())}</div>
     <div class="kop-alamat">${escHtmlSprint(INSTANSI.alamat_kop)}${INSTANSI.telepon ? ` Telepon : ${escHtmlSprint(INSTANSI.telepon)}` : ''}${(INSTANSI.website || INSTANSI.email) ? `<br>
-    ${[INSTANSI.website ? 'website: ' + escHtmlSprint(INSTANSI.website) : '', INSTANSI.email ? 'Pos-el : ' + escHtmlSprint(INSTANSI.email) : ''].filter(Boolean).join('; ')}` : ''}</div>
+    ${[INSTANSI.website ? 'website: ' + escHtmlSprint(INSTANSI.website) : '', INSTANSI.email ? 'Pos-el : ' + escHtmlSprint(INSTANSI.email) : ''].filter(Boolean).join('; ')}` : ''}</div></div>
   </div><hr class="kop-garis">`;
   const halaman = (untukSatu) => `<section class="halaman">
     ${kop}
@@ -30324,15 +30335,15 @@ function renderSprintHTML(sprint, litmas) {
     <p class="kepala">KEPALA ${escHtmlSprint(INSTANSI.nama_panjang.toUpperCase())}</p>
     <table class="isi"><tbody>
       <tr><td class="label">Menimbang</td><td class="titik">:</td><td>
-        <ol>
+        <ol type="a">
           <li>bahwa sebagai syarat pelaksanaan penempatan tahanan, perawatan tahanan, pembinaan awal, pemberian asimilasi, cuti mengunjungi keluarga, pembebasan bersyarat, cuti menjelang bebas, dan cuti bersyarat bagi warga binaan pemasyarakatan diperlukan laporan penelitian kemasyarakatan;</li>
           <li>bahwa berdasarkan pertimbangan diatas perlu memerintahkan Pembimbing Kemasyarakatan untuk melaksanakan pengumpulan data dan informasi guna penyusunan Laporan Penelitian Kemasyarakatan.</li>
         </ol></td></tr>
       <tr><td class="label">Dasar</td><td class="titik">:</td><td>
-        <ol>
+        <ol type="a">
           <li>Undang-Undang Nomor 22 Tahun 2022 tentang Pemasyarakatan;</li>
           <li>Peraturan Menteri Hukum dan Hak Asasi Manusia Nomor 7 Tahun 2022 tentang Perubahan Kedua atas Peraturan Menteri Hukum dan Hak Asasi Manusia Nomor 3 Tahun 2018 tentang Syarat dan Tata Cara Pemberian Remisi, Asimilasi, Cuti Mengunjungi Keluarga, Pembebasan Bersyarat, Cuti Menjelang Bebas, dan Cuti Bersyarat;</li>
-          <li>Surat dari ${escHtmlSprint(litmas.pemohon || '—')} Nomor : ${escHtmlSprint(litmas.no_permintaan || '—')} Tanggal ${escHtmlSprint(tglPermintaan)} Perihal Permintaan Permohonan Pembuatan Litmas ${escHtmlSprint(jenisLabel)} untuk Narapidana a.n ${escHtmlSprint(klien.nama || '—')}${nomorRegisterResmi(klien.no_register_lama || klien.no_registrasi) ? ` (Nomor Registrasi Klien: ${escHtmlSprint(klien.no_register_lama || klien.no_registrasi)})` : ''}.</li>
+          <li>Surat dari ${escHtmlSprint(litmas.pemohon || '—')} Nomor : ${escHtmlSprint(nomorSuratPemohon)} Tanggal ${escHtmlSprint(tglPermintaan)} Perihal Permintaan Permohonan Pembuatan Litmas ${escHtmlSprint(jenisLabel)} untuk Narapidana a.n <b>${escHtmlSprint(klien.nama || '—')}.</b></li>
         </ol></td></tr>
     </tbody></table>
     <p class="memerintahkan">MEMERINTAHKAN</p>
@@ -30341,7 +30352,7 @@ function renderSprintHTML(sprint, litmas) {
         <table class="kepada"><tbody>
           <tr><td>Nama</td><td>:</td><td>${escHtmlSprint(pk ? pk.nama : '—')}</td></tr>
           <tr><td>NIP</td><td>:</td><td>${escHtmlSprint(pk && pk.nip ? pk.nip : '—')}</td></tr>
-          <tr><td>Pangkat/Golongan</td><td>:</td><td>${escHtmlSprint(pk && pk.pangkat_golongan ? pk.pangkat_golongan : '—')}</td></tr>
+          <tr><td>Pangkat / Golongan</td><td>:</td><td>${escHtmlSprint(pk && pk.pangkat_golongan ? pk.pangkat_golongan : '—')}</td></tr>
           <tr><td>Jabatan</td><td>:</td><td>${escHtmlSprint(jabatanPk)}</td></tr>
         </tbody></table></td></tr>
       <tr><td class="label">Untuk</td><td class="titik">:</td><td>
@@ -30354,60 +30365,63 @@ function renderSprintHTML(sprint, litmas) {
           <li>Segera melaporkan hasil Penelitian Kemasyarakatan kepada Kepala ${escHtmlSprint(INSTANSI.nama_panjang)}.</li>
         </ol></td></tr>
     </tbody></table>
+    <div class="ttd-wrap"><div class="ttd-kiri">\${ttd_pengirim}</div>
     <div class="ttd">
-      <p>${escHtmlSprint(INSTANSI.kota_ttd)}, ${escHtmlSprint(tglSprint)}<br>Kepala,</p>
-      <div class="ruang-ttd"></div>
+      <p>${escHtmlSprint(INSTANSI.kota_ttd)}, ${escHtmlSprint(tglSprint)}<br><b>Kepala,</b></p>
+      <img class="ttd-logo-kepala" src="${logoTtdKepalaV375.logoTtdElektronikKepalaDataUrlV375()}" alt="Ditandatangani secara elektronik oleh Kepala">
       <p class="nama-kepala">${escHtmlSprint(INSTANSI.nama_kepala || '(........................)')}</p>
-    </div>
+    </div></div>
   </section>`;
   const untukWbp = `Melaksanakan penggalian data dan informasi dalam rangka pembuatan Laporan Penelitian Kemasyarakatan (Litmas) untuk usulan ${escHtmlSprint(jenisLabel)}. Penggalian data dan informasi dilakukan dalam bentuk wawancara dan observasi langsung terhadap Warga Binaan Pemasyarakatan bernama ${escHtmlSprint(klien.nama || '—')} yang bersangkutan;`;
   const untukPenjamin = `Melaksanakan penggalian data dan informasi dalam rangka pembuatan Laporan Penelitian Kemasyarakatan (Litmas) untuk usulan ${escHtmlSprint(jenisLabel)}. Penggalian data dan informasi dilakukan dalam bentuk wawancara dan observasi langsung terhadap:
-        <ol class="sub">
+        <ol class="sub" type="a">
           <li>Penanggung Jawab/Penjamin bernama ${escHtmlSprint(namaPenjamin)} yang Beralamat di ${escHtmlSprint(alamatPenjamin)}; serta</li>
           <li>Pemerintah Setempat yang berada di lingkungan tempat tinggal Penanggung Jawab/Penjamin.</li>
         </ol>`;
-  const buktiSpd = () => `<section class="halaman">
-    ${kop}
-    <h1>BUKTI PELAKSANAAN PERJALANAN DINAS DALAM KOTA</h1>
-    <p class="nomor">${escHtmlSprint(INSTANSI.nama_panjang.toUpperCase())}</p>
-    <table class="isi"><tbody>
-      <tr><td class="label">Nomor</td><td class="titik">:</td><td>${escHtmlSprint(nomorSprintTampil)}</td></tr>
-      <tr><td class="label">Tanggal</td><td class="titik">:</td><td>${escHtmlSprint(tglSprint)}</td></tr>
+  const buktiSpd = () => `<section class="halaman bukti">
+    <h1 class="judul-bukti">BUKTI PELAKSANAAN PERJALANAN DINAS DALAM KOTA<br>${escHtmlSprint(INSTANSI.nama_panjang.toUpperCase())}</h1>
+    <table class="isi nomor-bukti"><tbody>
+      <tr><td class="label-bukti"><b>Nomor</b></td><td class="titik">:</td><td>${escHtmlSprint(nomorSprintTampil)}</td></tr>
+      <tr><td class="label-bukti"><b>Tanggal</b></td><td class="titik">:</td><td>${escHtmlSprint(tglMulai)}</td></tr>
     </tbody></table>
     <table class="spd"><thead>
-      <tr><th rowspan="2">No</th><th rowspan="2">Pelaksana SPD</th><th rowspan="2">Hari</th><th rowspan="2">Tanggal</th><th colspan="3">Pejabat/Petugas yang mengesahkan</th></tr>
+      <tr><th rowspan="2">No</th><th rowspan="2">Pelaksana SPD</th><th rowspan="2">Hari</th><th rowspan="2">Tanggal</th><th colspan="3">Pejabat / Petugas yang mengesahkan</th></tr>
       <tr><th>Nama</th><th>Jabatan</th><th>Tanda Tangan dan Stempel</th></tr>
     </thead><tbody>
-      <tr><td>1</td><td>${escHtmlSprint(pk ? pk.nama : '—')}<br>NIP. ${escHtmlSprint(pk && pk.nip ? pk.nip : '—')}<br>${escHtmlSprint(jabatanPk)}</td><td></td><td></td><td></td><td></td><td class="ruang-stempel"></td></tr>
+      <tr class="isi-spd"><td><b>1</b></td><td>${escHtmlSprint(pk ? pk.nama : '—')}<br>NIP. ${escHtmlSprint(pk && pk.nip ? pk.nip : '—')}<br>${escHtmlSprint(jabatanPk)}</td><td></td><td></td><td></td><td></td><td class="ruang-stempel"></td></tr>
     </tbody></table>
   </section>`;
   return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">
 <title>Surat Perintah ${escHtmlSprint(nomorSprintTampil)}</title>
 <style>
-body{font-family:"Times New Roman",Times,serif;color:#111;margin:0;background:#f4f4f4}
-.halaman{background:#fff;max-width:760px;margin:24px auto;padding:36px 44px;box-shadow:0 1px 6px rgba(0,0,0,.15);font-size:14px;line-height:1.5}
-.kop{text-align:center;line-height:1.35}
+body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:0;background:#f4f4f4}
+.halaman{background:#fff;max-width:760px;margin:24px auto;padding:30px 44px;box-shadow:0 1px 6px rgba(0,0,0,.15);font-size:13px;line-height:1.45}
+.kop{display:flex;gap:10px;align-items:center;line-height:1.35}.kop-logo{width:76px;height:76px;object-fit:contain;flex:none}.kop-teks{text-align:center;flex:1}
 .kop-bapas{font-weight:bold;font-size:16px}
 .kop-alamat{font-size:12px}
-.kop-garis{border:0;border-top:3px double #111;margin:10px 0 18px}
+.kop-garis{border:0;border-top:1.6px solid #111;margin:6px 0 14px}
 h1{font-size:16px;text-align:center;margin:0;text-decoration:underline}
 .nomor{text-align:center;margin:4px 0 14px}
-.kepala{text-align:center;font-weight:bold;margin:0 0 14px}
+.kepala{font-weight:bold;margin:0 0 14px 104px}
 table.isi{width:100%;border-collapse:collapse}
 table.isi td{vertical-align:top;padding:3px 0}
-td.label{width:110px}
+td.label{width:86px}
 td.titik{width:16px}
 ol{margin:0;padding-left:22px}
 ol.sub{padding-left:22px}
 .memerintahkan{text-align:center;font-weight:bold;margin:16px 0}
 table.kepada{border-collapse:collapse}
 table.kepada td{padding:1px 6px 1px 0;vertical-align:top}
-.ttd{margin-left:auto;width:300px;margin-top:28px}
+.ttd-wrap{display:flex;margin-top:20px}.ttd-kiri{flex:1;padding:64px 0 0 48px}.ttd{flex:0 0 42%}.ttd-logo-kepala{width:165px;max-width:100%;max-height:40px;object-fit:contain;object-position:left;display:block;margin:4px 0}
 .ruang-ttd{height:84px}
-.nama-kepala{font-weight:bold;text-decoration:underline;margin:0}
-table.spd{width:100%;border-collapse:collapse;margin-top:16px}
-table.spd th,table.spd td{border:1px solid #111;padding:8px;vertical-align:top;text-align:left}
-.ruang-stempel{height:72px;min-width:130px}
+.nama-kepala{font-weight:bold;margin:0}
+h1.judul-bukti{text-decoration:none;font-size:14px;line-height:1.4;margin-top:22px}
+table.nomor-bukti{margin:42px 0 30px}td.label-bukti{width:62px}
+table.spd{width:100%;border-collapse:collapse;table-layout:fixed}
+table.spd th,table.spd td{border:1px solid #111;padding:5px;vertical-align:top;text-align:left}
+table.spd th{background:#D9D9D9;text-align:center;vertical-align:middle;height:30px}
+table.spd tr.isi-spd td{height:450px}
+.ruang-stempel{min-width:130px}
 .noprint{text-align:center;margin:18px}
 @page{size:A4;margin:14mm 12mm}
 @media print{body{background:#fff}.halaman{box-shadow:none;margin:0;padding:0;max-width:none;page-break-after:always}.halaman:last-of-type{page-break-after:auto}.noprint{display:none!important}}
@@ -34647,14 +34661,26 @@ function tugasSprintPkV378(user, hanyaTugasIds) {
         ? suratTugasLitmasV400.deteksiLimpahLitmasV400(
           { litmas: lit || {}, kedudukan: ked || {}, teks })
         : null;
+      // v4.78 — data penjamin sprint jangan salah: penjamin
+      // tertaut episode Litmas/kedudukan (satu sumber
+      // penjaminUntukLitmas/Kedudukan), alamat lengkap +
+      // kelurahan/kecamatan tanpa dobel; salinan Litmas hanya
+      // cadangan bila baris penjamin tidak ada.
       const penjaminSprint = (() => {
-        const pid = (lit && lit.penjamin_id)
-          || (ked && ked.penjamin_id) || null;
-        if (!pid) return null;
-        try {
-          return db.prepare('SELECT nama, alamat FROM penjamin WHERE id=?')
-            .get(pid) || null;
-        } catch (e) { return null; }
+        const pj = lit ? penjaminUntukLitmas(lit)
+          : (ked ? penjaminUntukKedudukan(ked) : null);
+        const nama = (pj && pj.nama) || (lit && lit.penjamin_nama) || null;
+        const alamatDasar = (pj && pj.alamat)
+          || (lit && lit.penjamin_alamat) || '';
+        const bagian = [alamatDasar];
+        for (const [label, nilai] of [['Kelurahan', pj && pj.kelurahan],
+          ['Kecamatan', pj && pj.kecamatan]]) {
+          if (nilai && !new RegExp(label + '\\s+' + String(nilai)
+            .replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
+            .test(alamatDasar)) bagian.push(label + ' ' + nilai);
+        }
+        const alamat = bagian.filter(Boolean).join(', ') || null;
+        return nama || alamat ? { nama, alamat } : null;
       })();
       // v4.19 — status keperluan dari SEMUA baris Buku Surat
       // Perintah tertaut tugas dan/atau Litmas (baris lama
@@ -34702,15 +34728,29 @@ function tugasSprintPkV378(user, hanyaTugasIds) {
       });
       const noreg = noRegTampilServer(klien);
       const dasar = [...definisi.dasar];
-      if (lit && (lit.pemohon || lit.no_permintaan)) {
+      if (lit && (lit.pemohon || lit.no_surat_permintaan
+        || lit.no_surat_masuk || lit.no_surat_pelimpahan)) {
+        // v4.78 — nomor Dasar c = nomor surat pemohon
+        // (no_surat_permintaan/masuk/pelimpahan), BUKAN nomor
+        // register Litmas (no_permintaan). Tanggal = tanggal
+        // surat pemohon (tgl_permintaan / pelimpahan).
+        const nomorSuratPemohon = lit.no_surat_permintaan
+          || lit.no_surat_masuk || lit.no_surat_pelimpahan || null;
+        const tglSuratPemohon = lit.tgl_permintaan
+          || lit.tgl_surat_pelimpahan || null;
+        const labelUsulanDasar = pdfSuratPerintahV378
+          .labelUsulanV421(lit.jenis_litmas);
         dasar[dasar.length - 1] = 'Surat dari '
           + (lit.pemohon || 'instansi pemohon')
-          + (lit.no_permintaan ? ' Nomor: ' + lit.no_permintaan : '')
-          + (lit.tgl_permintaan
-            ? ' Tanggal ' + fmtTglID(lit.tgl_permintaan) : '')
-          + ' Perihal Permintaan ' + definisi.label
-          + (klien.nama ? ' untuk ' + (anak ? 'Anak' : 'Klien')
-            + ' a.n. ' + klien.nama : '') + '.';
+          + (nomorSuratPemohon
+            ? ' Nomor : ' + nomorSuratPemohon : '')
+          + (tglSuratPemohon
+            ? ' Tanggal ' + fmtTglID(tglSuratPemohon) : '')
+          + ' Perihal Permintaan Permohonan Pembuatan Litmas'
+          + (labelUsulanDasar ? ' ' + labelUsulanDasar : '')
+          + (klien.nama ? ' untuk '
+            + (anak ? 'Anak' : 'Narapidana')
+            + ' a.n **' + klien.nama + '.**' : '') + '';
       }
       hasil.push({
         tugas_id: t.id, litmas_id: lit ? lit.id : null,
@@ -34745,6 +34785,10 @@ function tugasSprintPkV378(user, hanyaTugasIds) {
         keperluan_sprint: keperluanSprint,
         // v4.01 — baris terbit tertaut tugas ini (view saja).
         sprint_terbit: petaSprintV419.rows,
+        // v4.78 — sudah ada sprint dari tugas ini: menu Surat
+        // Perintah tidak membuat lagi untuk klien/episode ini.
+        sprint_dari_tugas_terbit: barisSprintV419.length ? 1 : 0,
+        sprint_dari_tugas_nomor: barisSprintV419.map(r => r.nomor),
         deadline: deadlineTugasResmiV397(t),
       });
     }
@@ -34757,6 +34801,23 @@ function tugasSprintPkV378(user, hanyaTugasIds) {
 // ditugaskan ke PK itu. Tanpa tugas tertaut ditolak jujur
 // sebelum nomor diambil, nomor tidak terbakar; ambil
 // nomor saja tanpa tugas jalurnya sendiri di atas.
+// v4.78 — menu Surat Perintah: klien/episode yang sprint-nya
+// sudah dibuat dari tugas tidak dibuat lagi lewat menu ini
+// (keperluan apa pun); keperluan berikutnya lewat Tugas Saya.
+// Ambil Nomor Saja tanpa tugas (bukan dari situ) tetap boleh.
+function kunciMenuSprintDariTugasV478(b, tugas) {
+  if (!b || String(b.sumber || '').toUpperCase()
+    !== 'MENU_SURAT_PERINTAH') return null;
+  if (tugas && tugas.sprint_dari_tugas_terbit) {
+    return 'Surat Perintah klien ini sudah dibuat dari tugas'
+      + ((tugas.sprint_dari_tugas_nomor || []).length
+        ? ' (' + tugas.sprint_dari_tugas_nomor.join(', ') + ')' : '')
+      + ' — tidak dibuat lagi lewat menu Surat Perintah. '
+      + 'Lihat di register, atau lanjutkan keperluan berikutnya '
+      + 'dari Tugas Saya. Nomor belum diambil.';
+  }
+  return null;
+}
 function gerbangTugasSprintV378(user, b) {
   if (!b || !b.tugas_id) {
     return { error: 'Belum ada penugasan yang dipilih — Surat Perintah hanya dibuat dari tugas yang ditugaskan kepada Anda. Pilih tugas dulu, nomor belum diambil.' };
@@ -34861,9 +34922,24 @@ function suratPerintahModelV378(r) {
   const definisi = pdfSuratPerintahV378
     .definisiJenisSprintV378(r.jenis_sprint)
     || pdfSuratPerintahV378.definisiJenisSprintV378('LAINNYA');
-  const pk = r.pic_id
+  // v4.78 petugas sprint disesuaikan: sprint Litmas petugasnya
+  // PK pelaksana tugas/Litmas (Kepada + Pelaksana SPD halaman
+  // 2), bukan pembuat nomor bila dibuatkan orang lain.
+  const petugasIdV478 = (() => {
+    if (!r.keperluan_sprint) return r.pic_id;
+    try {
+      const t = r.tugas_id ? db.prepare(
+        'SELECT pk_id FROM tugas_pk WHERE id=?').get(r.tugas_id) : null;
+      if (t && t.pk_id) return t.pk_id;
+      const l = r.litmas_id ? db.prepare(
+        'SELECT pk_id FROM litmas WHERE id=?').get(r.litmas_id) : null;
+      if (l && l.pk_id) return l.pk_id;
+    } catch (e) { /* pakai pic */ }
+    return r.pic_id;
+  })();
+  const pk = petugasIdV478
     ? db.prepare('SELECT * FROM users WHERE CAST(id AS INTEGER)=CAST(? AS INTEGER)')
-      .get(sid(r.pic_id)) : null;
+      .get(sid(petugasIdV478)) : null;
   const jabatan = pk && pk.peran === 'PK' ? labelJabatanPK(pk)
     : (pk && pk.jabatan) || 'Pembimbing Kemasyarakatan';
   const pecah = (teks, bawaan) => {
@@ -34885,9 +34961,24 @@ function suratPerintahModelV378(r) {
       const klienId = (lit && lit.klien_id) || (tugas && tugas.klien_id);
       const klien = klienId ? db.prepare(
         'SELECT nama, kategori FROM klien WHERE id=?').get(klienId) : null;
-      const penjaminId = lit && lit.penjamin_id;
-      const penjamin = penjaminId ? db.prepare(
-        'SELECT nama, alamat FROM penjamin WHERE id=?').get(penjaminId) : null;
+      const tugasRow = tugas;
+      const ked = tugasRow && tugasRow.kedudukan_id
+        ? db.prepare('SELECT * FROM kedudukan_hukum WHERE id=?')
+          .get(tugasRow.kedudukan_id) : null;
+      const pj = lit ? penjaminUntukLitmas(lit)
+        : (ked ? penjaminUntukKedudukan(ked) : null);
+      const alamatDasar = (pj && pj.alamat)
+        || (lit && lit.penjamin_alamat) || '';
+      const bagianAlamat = [alamatDasar];
+      for (const [label, nilai] of [['Kelurahan', pj && pj.kelurahan],
+        ['Kecamatan', pj && pj.kecamatan]]) {
+        if (nilai && !new RegExp(label + '\\s+' + String(nilai)
+          .replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
+          .test(alamatDasar)) bagianAlamat.push(label + ' ' + nilai);
+      }
+      const penjamin = {
+        nama: (pj && pj.nama) || (lit && lit.penjamin_nama) || null,
+        alamat: bagianAlamat.filter(Boolean).join(', ') || null };
       return { lit, klien, penjamin };
     } catch (e) { return null; }
   })();
@@ -34910,24 +35001,54 @@ function suratPerintahModelV378(r) {
   untuk.push(definisi.lapor.replace('Kepala Balai Pemasyarakatan.',
     'Kepala ' + (INSTANSI.nama_panjang || INSTANSI.nama) + '.'));
   return {
+    formatPenjaminV478: ['KUNJUNGAN_PENJAMIN','KUNJUNGAN_KLIEN']
+      .includes(r.keperluan_sprint), // v4.78 kedua sprint Litmas persis lampiran Fayhsa (penjamin + klien Lapas/Rutan), halaman 1-2
     judul: 'Surat Perintah — ' + definisi.label,
     kop: { logo: asesmenLogoBufferV272(), baris: [
       { teks: 'KEMENTERIAN IMIGRASI DAN PEMASYARAKATAN REPUBLIK INDONESIA', bold: true, ukuran: 10.5 },
-      { teks: 'DIREKTORAT JENDERAL PEMASYARAKATAN', bold: false, ukuran: 10.5 },
-      { teks: String(INSTANSI.kanwil || 'Kantor Wilayah Daerah Khusus Jakarta').toUpperCase(), bold: false, ukuran: 10.5 },
+      { teks: 'DIREKTORAT JENDERAL PEMASYARAKATAN', bold: true, ukuran: 10.5 },
+      { teks: String(INSTANSI.kanwil || 'Kantor Wilayah Daerah Khusus Jakarta').toUpperCase(), bold: true, ukuran: 10.5 },
       { teks: String(INSTANSI.nama_panjang || INSTANSI.nama).toUpperCase(), bold: true, ukuran: 12.5 },
-      { teks: INSTANSI.alamat_kop || INSTANSI.alamat || '', bold: false, ukuran: 9 },
-      { teks: 'Telepon: ' + (INSTANSI.telepon || '-')
-        + (INSTANSI.email ? ', Pos-el: ' + INSTANSI.email : ''), bold: false, ukuran: 9 },
+      // v4.78 kop sprint Litmas persis lampiran halaman 1.
+      { teks: (INSTANSI.alamat_kop || INSTANSI.alamat || '')
+          + (INSTANSI.telepon ? ' Telepon : ' + INSTANSI.telepon : ''),
+        bold: false, ukuran: 9 },
+      { teks: [INSTANSI.website ? 'website: ' + INSTANSI.website : '',
+          INSTANSI.email ? 'Pos-el : ' + INSTANSI.email : '']
+          .filter(Boolean).join('; '), bold: false, ukuran: 9 },
     ].filter((b) => String(b.teks || '').trim()) },
     nomor: r.nomor,
     namaInstansiPanjang: INSTANSI.nama_panjang || INSTANSI.nama,
     menimbang: pecah(r.menimbang, definisi.menimbang),
-    dasar: pecah(r.dasar, definisi.dasar),
+    dasar: (() => {
+      const dasarModel = pecah(r.dasar, definisi.dasar);
+      const lit = dataV421 && dataV421.lit;
+      if (['KUNJUNGAN_PENJAMIN','KUNJUNGAN_KLIEN']
+        .includes(r.keperluan_sprint) && lit
+        && (lit.pemohon || lit.no_surat_permintaan
+          || lit.no_surat_masuk || lit.no_surat_pelimpahan)) {
+        const nomorSurat = lit.no_surat_permintaan
+          || lit.no_surat_masuk || lit.no_surat_pelimpahan;
+        const tglSurat = lit.tgl_permintaan
+          || lit.tgl_surat_pelimpahan;
+        const usulan = pdfSuratPerintahV378
+          .labelUsulanV421(lit.jenis_litmas);
+        dasarModel[dasarModel.length - 1] = 'Surat dari '
+          + (lit.pemohon || 'instansi pemohon')
+          + (nomorSurat ? ' Nomor : ' + nomorSurat : '')
+          + (tglSurat ? ' Tanggal ' + fmtTglID(tglSurat) : '')
+          + ' Perihal Permintaan Permohonan Pembuatan Litmas'
+          + (usulan ? ' ' + usulan : '')
+          + (dataV421.klien && dataV421.klien.nama
+            ? ' untuk Narapidana a.n **'
+              + dataV421.klien.nama + '.**' : '') + '';
+      }
+      return dasarModel;
+    })(),
     kepada: [
       ['Nama', (pk && pk.nama) || r.pic_nama || 'Belum tercatat'],
       ['NIP', (pk && pk.nip) || 'Belum tercatat'],
-      ['Pangkat/Golongan', (pk && pk.pangkat_golongan) || 'Belum tercatat'],
+      ['Pangkat / Golongan', (pk && pk.pangkat_golongan) || 'Belum tercatat'],
       ['Jabatan', jabatan],
     ],
     untuk,
@@ -34954,14 +35075,23 @@ function suratPerintahHTMLV378(model) {
   const fontIsi = beban <= 1600 ? 10.5 : beban <= 2200 ? 9.8
     : beban <= 2900 ? 9.2 : beban <= 3700 ? 8.6
     : beban <= 4600 ? 8 : 7.4;
-  const daftar = (label, butir) => `<tr><td class="label">${label}</td>
-    <td class="titik">:</td><td><ol>${butir.map(t =>
-      `<li>${escHtml(t)}</li>`).join('')}</ol></td></tr>`;
+  const tebalNama = (t) => escHtml(t)
+    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+  const daftar = (label, butir) => {
+    const huruf = model.formatPenjaminV478
+      && (label === 'Menimbang' || label === 'Dasar');
+    return `<tr><td class="label">${label}</td>
+    <td class="titik">:</td><td><ol${huruf ? ' type="a"' : ''}>${butir.map(t =>
+      `<li>${String(t).split('\n').map(baris =>
+        /^[ab]\)/.test(baris)
+          ? `<span style="display:block;margin-left:18px;text-indent:-18px">${tebalNama(baris)}</span>`
+          : tebalNama(baris)).join('')}</li>`).join('')}</ol></td></tr>`;
+  };
   return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">
 <title>${escHtml(model.judul)}</title>
 <style>
 @page{size:A4 portrait;margin:10mm 12mm}
-body{font-family:Arial,Helvetica,sans-serif;color:#16283C;font-size:${fontIsi}pt;line-height:1.35;margin:0}
+body{font-family:Arial,Helvetica,sans-serif;color:${model.formatPenjaminV478 ? '#111' : '#16283C'};font-size:${fontIsi}pt;line-height:1.35;margin:0}
 .kop{display:flex;gap:10px;align-items:center;border-bottom:3px double #0B1F3A;padding-bottom:5px}
 .kop-logo{width:76px;height:76px;object-fit:contain;flex:none}
 .kop-teks{text-align:center;flex:1;color:#0B1F3A}
@@ -35008,7 +35138,20 @@ ${daftar('Untuk', model.untuk)}
 <img class="ttd-logo-kepala" src="${logoTtdKepalaV375.logoTtdElektronikKepalaDataUrlV375()}" alt="Ditandatangani secara elektronik oleh Kepala">
 <div><b>${escHtml(model.namaKepala || '(........................)')}</b></div></div>
 </div></div>
-${model.buktiPelaksanaan ? `<div style="page-break-before:always">
+${model.buktiPelaksanaan && model.formatPenjaminV478 ? `<div style="page-break-before:always;color:#111;padding:22px 13px 0">
+<h2 style="text-align:center;font-size:11.5pt;margin:0;line-height:1.4">BUKTI PELAKSANAAN PERJALANAN DINAS DALAM KOTA<br>${escHtml(String(model.namaInstansiPanjang || '').toUpperCase())}</h2>
+<table style="margin:42px 0 30px;font-size:10.5pt"><tbody>
+<tr><td style="width:62px"><b>Nomor</b></td><td>: ${escHtml(model.nomor || '-')}</td></tr>
+<tr><td><b>Tanggal</b></td><td>: ${escHtml(model.buktiPelaksanaan.tanggal || '')}</td></tr>
+</tbody></table>
+<table border="1" cellspacing="0" cellpadding="5" style="width:100%;border-collapse:collapse;table-layout:fixed;border-color:#111;font-size:9.5pt">
+<colgroup><col style="width:5%"><col style="width:32.6%"><col style="width:7%"><col style="width:8.8%"><col style="width:14.4%"><col style="width:10.9%"><col style="width:21.3%"></colgroup>
+<thead>
+<tr style="background:#D9D9D9;height:30px"><th rowspan="2">No</th><th rowspan="2">Pelaksana SPD</th><th rowspan="2">Hari</th><th rowspan="2">Tanggal</th><th colspan="3">Pejabat / Petugas yang mengesahkan</th></tr>
+<tr style="background:#D9D9D9;height:30px"><th>Nama</th><th>Jabatan</th><th>Tanda Tangan<br>dan Stempel</th></tr>
+</thead>
+<tbody><tr style="height:450px"><td style="vertical-align:top"><b>1</b></td><td style="vertical-align:top;font-size:10pt">${escHtml(model.buktiPelaksanaan.nama || '-')}${model.buktiPelaksanaan.nip ? '<br>NIP. ' + escHtml(model.buktiPelaksanaan.nip) : ''}${model.buktiPelaksanaan.jabatan ? '<br>' + escHtml(model.buktiPelaksanaan.jabatan) : ''}</td><td></td><td></td><td></td><td></td><td></td></tr></tbody></table></div>`
+: model.buktiPelaksanaan ? `<div style="page-break-before:always">
 <h2 class="judul" style="text-decoration:none">BUKTI PELAKSANAAN PERJALANAN DINAS DALAM KOTA</h2>
 <p style="text-align:center;color:#5B6B7E">${escHtml(model.buktiPelaksanaan.keperluanLabel || '')}${model.buktiPelaksanaan.tempat ? ' — ' + escHtml(model.buktiPelaksanaan.tempat) : ''}</p>
 <p><b>Nomor</b> : ${escHtml(model.nomor || '—')}<br><b>Tanggal</b> : ${escHtml(model.buktiPelaksanaan.tanggal || '')}</p>
@@ -35380,6 +35523,10 @@ app.post('/api/surat-perintah', requireAuth, (req, res) => {
   }
   const gerbang = gerbangTugasSprintV378(req.user, b);
   if (gerbang.error) return res.status(400).json({ error: gerbang.error });
+  const kunciMenuV478 = kunciMenuSprintDariTugasV478(b, gerbang.tugas);
+  if (kunciMenuV478) {
+    return res.status(409).json({ error: kunciMenuV478 });
+  }
   let litmasId = Number(b.litmas_id) || gerbang.tugas.litmas_id || null;
   if (litmasId && !pkPunyaTugasLitmasV241(req.user, litmasId)) {
     return res.status(403).json({ error: 'Penelitian Kemasyarakatan tersebut bukan tugas Anda' });

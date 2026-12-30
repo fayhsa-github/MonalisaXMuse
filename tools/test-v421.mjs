@@ -3,9 +3,9 @@ import {createRequire} from 'node:module'; const require=createRequire(import.me
 const lib=require('../lib/pdf-surat-perintah-v378.js'); let n=0; const ok=(c,m)=>{assert(c,m);n++;console.log('ok',m)};
 const klien=lib.untukKeperluanLitmasV421({keperluan:'KUNJUNGAN_KLIEN',jenisLitmas:'PB',klienNama:'Klien Contoh',tempat:'Lapas Contoh'});
 const penjamin=lib.untukKeperluanLitmasV421({keperluan:'KUNJUNGAN_PENJAMIN',jenisLitmas:'PB',penjaminNama:'Penjamin Contoh',penjaminAlamat:'Jalan Contoh 1'});
-ok(klien.includes('Pembebasan Bersyarat')&&klien.includes('Warga Binaan Pemasyarakatan bernama Klien Contoh')&&klien.includes('di Lapas Contoh'),'klien: WBP di instansi asal');
+ok(klien.includes('Pembebasan Bersyarat')&&klien.includes('Warga Binaan Pemasyarakatan bernama Klien Contoh')&&klien.endsWith('yang bersangkutan;')&&!klien.includes('Lapas Contoh'),'klien: WBP yang bersangkutan persis lampiran v4.78');
 ok(!klien.includes('Penanggung Jawab'),'klien tanpa penjamin');
-ok(penjamin.includes('Penanggung Jawab/Penjamin bernama Penjamin Contoh')&&penjamin.includes('beralamat di Jalan Contoh 1')&&penjamin.includes('Pemerintah setempat'),'penjamin + alamat + pemerintah setempat');
+ok(penjamin.includes('Penanggung Jawab/Penjamin bernama Penjamin Contoh')&&penjamin.includes('Beralamat di Jalan Contoh 1')&&penjamin.includes('Pemerintah Setempat'),'penjamin + alamat + pemerintah setempat');
 ok(klien!==penjamin,'isi dua surat beda');
 const model=(kep,untuk)=>({judul:'Surat Perintah',kop:{baris:[{teks:'BALAI PEMASYARAKATAN',bold:true,ukuran:12}]},nomor:'WP.10.PAS.8/PK.07.01/1',namaInstansiPanjang:'Balai Pemasyarakatan Kelas I Jakarta Barat',menimbang:['a;'],dasar:['b;'],kepada:[['Nama','PK Contoh'],['NIP','123'],['Jabatan','Pembimbing Kemasyarakatan Ahli Muda']],untuk:[untuk],kotaTanggal:'Jakarta, 29 Desember 2026',namaKepala:'Kepala Contoh',buktiPelaksanaan:{keperluanLabel:kep,tempat:'Tempat Contoh',tanggal:'29 Desember 2026',nama:'PK Contoh',nip:'123',jabatan:'Pembimbing Kemasyarakatan Ahli Muda'}});
 function teksPdf(buf){let out=buf.toString('latin1');for(const m of buf.toString('latin1').matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)){try{out+=zlib.inflateSync(Buffer.from(m[1],'latin1')).toString('latin1')}catch{}}return out}
@@ -18,5 +18,5 @@ ok(teksPdf(pdfK).includes('BUKTI')||teksPdf(pdfK).length>0,'halaman bukti ada');
 const server=fs.readFileSync('server.js','utf8'), app=fs.readFileSync('public/app.js','utf8');
 ok(server.includes('untukKeperluanLitmasV421')&&server.includes('buktiPelaksanaan')&&server.includes('SPAK-SPKP'),'server membedakan + lampiran bukti + SPAK');
 ok(server.includes('BUKTI PELAKSANAAN PERJALANAN DINAS DALAM KOTA'),'cetak HTML ada bukti pelaksanaan');
-ok(app.includes("APP_VERSION = 'v4.77'"),'APP_VERSION v4.50');
+ok(app.includes("APP_VERSION = 'v4.78'"),'APP_VERSION v4.50');
 console.log(`\n${n}/${n} lulus`);

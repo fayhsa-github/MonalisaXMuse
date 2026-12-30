@@ -5,7 +5,7 @@ let lulus=0,gagal=0; const cek=(n,ok)=>{ok?lulus++:gagal++;console.log((ok?'✓ 
 const app=readFileSync('public/app.js','utf8'), server=readFileSync('server.js','utf8'), schema=readFileSync('db/schema.sql','utf8');
 const agents=readFileSync('AGENTS.md','utf8'), glos=readFileSync('GLOSSARY.md','utf8');
 for(const f of ['public/app.js','server.js']){try{execFileSync('node',['--check',f],{stdio:'pipe'});cek('node --check '+f,true)}catch{cek('node --check '+f,false)}}
-cek('APP_VERSION v4.59',app.includes("APP_VERSION = 'v4.77'"));
+cek('APP_VERSION v4.59',app.includes("APP_VERSION = 'v4.78'"));
 cek('kolom atasan_kasubsi_id schema segar',schema.includes('atasan_kasubsi_id INTEGER REFERENCES users(id)'));
 cek('migrasi v4.59 kolom+indeks+sinkron seksi',server.includes('function migrateV459()')&&server.includes('idx_users_atasan_kasubsi'));
 cek('helper atasan valid Kasubsi aktif berseksi',server.includes('function atasanKasubsiDariId')&&server.includes("startsWith('KASUBSI')")&&server.includes("['BKA', 'BKD'].includes(a.seksi)"));

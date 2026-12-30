@@ -1,4 +1,4 @@
-// v4.77 — UI/UX web wajib lapor kiosk satu layar
+// v4.78 — UI/UX web wajib lapor kiosk satu layar
 // (Fayhsa 30 Des 2026 21:11 WIB): satu page tanpa scroll
 // responsive, tombol wajib lapor + kamera preview barcode
 // dan foto semenarik mungkin, idle motion graphic logo.
@@ -14,7 +14,7 @@ const html = readFileSync('public/wajiblapor.html', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'],
   { stdio: 'pipe' }); cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v4.77', app.includes("APP_VERSION = 'v4.77'"));
+cek('APP_VERSION v4.78', app.includes("APP_VERSION = 'v4.78'"));
 
 // Satu layar tanpa scroll.
 cek('body 100dvh overflow hidden',

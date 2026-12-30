@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.77';
+const APP_VERSION = 'v4.78';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -8805,12 +8805,16 @@ function persuratanPerbaruiTombolV406() {
     ? SP_TUGAS_SPRINT.find(x => String(x.tugas_id) === String(selTugas.value))
     : null;
   const kode = document.getElementById('spKeperluan')?.value || null;
+  // v4.78 menu: sudah ada sprint dari tugas = tidak buat lagi
+  // keperluan apa pun di menu ini (Tugas Saya tetap bisa).
   const terbit = cara !== 'NOMOR_SAJA'
-    ? terbitPilihanBukuV406(t, kode) : null;
+    ? (t && t.sprint_dari_tugas_terbit
+      ? ((t.sprint_terbit || [])[0] || terbitPilihanBukuV406(t, kode))
+      : terbitPilihanBukuV406(t, kode)) : null;
   if (terbit && terbit.nomor) {
     tombol.style.display = 'none';
     blok.style.display = '';
-    blok.innerHTML = `<p class="muted small" style="margin:0 0 8px">Nomor <b>${esc(terbit.nomor)}</b> sudah terbit untuk keperluan ini — tidak dibuat lagi.</p>`
+    blok.innerHTML = `<p class="muted small" style="margin:0 0 8px">Nomor <b>${esc(terbit.nomor)}</b> sudah dibuat dari tugas — tidak dibuat lagi lewat menu Surat Perintah. Keperluan berikutnya dari Tugas Saya.</p>`
       + `<button class="ghost" onclick="cetakSuratPerintah(${terbit.id}, '${esc(terbit.nomor)}')">Lihat Surat Perintah</button> `
       + `<button class="primary" onclick="unduhPdfPreviewFileV272('/api/surat-perintah/${terbit.id}/cetak?format=pdf', 'surat-perintah-${esc(String(terbit.nomor).replace(/[^A-Za-z0-9._-]+/g, '-'))}.pdf')">⬇ Unduh PDF</button>`;
   } else {
@@ -8867,7 +8871,7 @@ async function renderSuratPerintah(v) {
       ${ME && ME.peran === 'PK' ? `<div id="spBlokTugas"><label>Tugas yang Ditugaskan kepada Anda (selain pembimbingan klien)</label>
         <select id="spTugas" onchange="persuratanTugasSprintBerubah()"><option value="">— Pilih tugas yang ditugaskan kepada Anda —</option>
         ${(d.tugas_sprint || []).length
-          ? d.tugas_sprint.map(t => `<option value="${t.tugas_id}">${esc(t.layanan_label || t.jenis_tugas || 'Tugas')} • ${esc(t.klien_nama || 'Klien')}${t.kategori ? ' (' + esc(t.kategori) + ')' : ''}</option>`).join('')
+          ? d.tugas_sprint.map(t => `<option value="${t.tugas_id}"${t.sprint_dari_tugas_terbit ? ' disabled' : ''}>${esc(t.layanan_label || t.jenis_tugas || 'Tugas')} • ${esc(t.klien_nama || 'Klien')}${t.kategori ? ' (' + esc(t.kategori) + ')' : ''}${t.sprint_dari_tugas_terbit ? ' — sudah dibuat dari tugas, tidak dibuat lagi di menu ini' : ''}</option>`).join('')
           : '<option value="" disabled>Tidak ada tugas Litmas/Pendampingan/Pengawasan/Limpah/Anak yang berjalan</option>'}
         </select>
         <p class="muted small" style="margin:4px 0 0">Memilih tugas mengisi isi Surat Perintah otomatis dari registrasi, dokumen PDF-nya dibuat langsung. Tugas pembimbingan klien tidak memakai Surat Perintah ber-PDF ini. Tidak ada tugas? Pakai cara Ambil Nomor Saja di bawah — tercatat di buku tanpa PDF.</p>
@@ -8985,9 +8989,12 @@ async function persuratanAmbilPerintah() {
   const kodeKep = document.getElementById('spKeperluan')?.value || null;
   const kepPilihan = tugasPilihan
     && (tugasPilihan.keperluan_sprint || []).find(k => k.kode === kodeKep);
-  const terbitBuku = terbitPilihanBukuV406(tugasPilihan, kodeKep);
+  const terbitBuku = tugasPilihan && tugasPilihan.sprint_dari_tugas_terbit
+    ? ((tugasPilihan.sprint_terbit || [])[0]
+      || terbitPilihanBukuV406(tugasPilihan, kodeKep))
+    : terbitPilihanBukuV406(tugasPilihan, kodeKep);
   if (terbitBuku && terbitBuku.nomor) {
-    toast('Nomor ' + terbitBuku.nomor + ' sudah terbit untuk keperluan ini — tidak dibuat lagi.');
+    toast('Nomor ' + terbitBuku.nomor + ' sudah dibuat dari tugas — tidak dibuat lagi lewat menu Surat Perintah.');
     cetakSuratPerintah(terbitBuku.id, terbitBuku.nomor);
     return;
   }
@@ -8996,6 +9003,7 @@ async function persuratanAmbilPerintah() {
       + (kepPilihan ? ' — ' + kepPilihan.label : '') : '';
   try {
     const r = await api('/api/surat-perintah', { method: 'POST', body: JSON.stringify({
+      sumber: 'MENU_SURAT_PERINTAH',
       tanggal_surat: document.getElementById('spTanggal').value,
       tugas_id: tugasPilihan ? tugasPilihan.tugas_id : null,
       keperluan_sprint: kodeKep,

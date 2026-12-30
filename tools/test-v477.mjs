@@ -1,4 +1,4 @@
-// v4.77 — nomor HP klien di kiosk + notifikasi WhatsApp
+// v4.78 — nomor HP klien di kiosk + notifikasi WhatsApp
 // lokal foto ke PK (Fayhsa 30 Des 2026 21:28 WIB).
 // Sandbox generik, gateway mock capture.
 import { readFileSync, mkdtempSync, cpSync, mkdirSync,
@@ -26,7 +26,7 @@ for (const f of ['public/app.js', 'server.js',
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.77', app.includes("APP_VERSION = 'v4.77'"));
+cek('APP_VERSION v4.78', app.includes("APP_VERSION = 'v4.78'"));
 
 // --- Integrasi sandbox ---
 
