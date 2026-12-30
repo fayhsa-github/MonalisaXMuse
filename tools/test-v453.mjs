@@ -11,7 +11,7 @@ const agents = readFileSync('AGENTS.md', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'],
   { stdio: 'pipe' }); cek('node --check app.js', true); }
 catch { cek('node --check app.js', false); }
-cek('APP_VERSION v4.53', app.includes("APP_VERSION = 'v4.79'"));
+cek('APP_VERSION v4.53', app.includes("APP_VERSION = 'v4.80'"));
 
 // Hint: tidak ada lagi hint dua kalimat (singkatan
 // mis./jo./cth. dan alamat IP bukan akhir kalimat).

@@ -15,7 +15,7 @@ const app = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'
 const server = fs.readFileSync(new URL('../server.js', import.meta.url), 'utf8');
 const mobile = fs.readFileSync(new URL('../../monalisa-mobile/App.js', import.meta.url), 'utf8');
 
-cek('APP_VERSION v4.50', app.includes("const APP_VERSION = 'v4.79';"));
+cek('APP_VERSION v4.50', app.includes("const APP_VERSION = 'v4.80';"));
 
 const wa = fonnte.renderPesanPenunjukan({
   namaPk: 'PK Contoh', noRegister: '1/2026', namaWbp: 'Klien Contoh',

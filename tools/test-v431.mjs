@@ -19,17 +19,20 @@ ok((teks.match(/\/Type\s*\/Page[^s]/g)||[]).length>=2,'PDF 2 halaman sprint+bukt
 const sumber=fs.readFileSync('lib/pdf-surat-perintah-v378.js','utf8');
 const server=fs.readFileSync('server.js','utf8');
 const app=fs.readFileSync('public/app.js','utf8');
-ok(sumber.includes("selTabel(['1',pelaksana,'','',''],118,false)"),
- 'PDF satu baris isi lima sel sejajar ruang TTD/stempel');
+ok(sumber.includes('const kolom=[24,151.5,38.5,54.5,71.5,58.5,75.5]')
+ && sumber.includes('const hIsi=352'),
+ 'PDF tabel tujuh kolom persis lampiran v4.80');
 ok(!sumber.includes("barisTabel(['2'")&&!sumber.includes('Sub-kepala kolom pengesah'),
  'PDF tanpa baris pemisah kosong dan tanpa baris 2 kosong');
-ok(sumber.includes("Pejabat / Petugas yang mengesahkan\\nNama / Jabatan / Tanda Tangan dan Stempel"),
- 'PDF keterangan pengesah di dalam sel kepala satu baris');
-ok((server.match(/height:118px/g)||[]).length===2,
- 'HTML cetak dua permukaan satu baris isi 118px sama PDF');
+ok(sumber.includes("'Pejabat / Petugas yang mengesahkan'")
+ && sumber.includes("'Tanda Tangan\\ndan Stempel'"),
+ 'PDF kepala dua tingkat pengesah persis lampiran v4.80');
+ok((server.match(/buktiSpdHTMLV480/g)||[]).length>=4
+ && server.includes('height:352pt'),
+ 'HTML cetak semua permukaan helper tabel persis lampiran v4.80');
 ok(!server.includes('<tr style="height:54px"><td>2</td>'),
  'HTML tanpa baris 2 kosong');
 ok((server.match(/table-layout:fixed/g)||[]).length>=2,
  'HTML tabel satu kesatuan lebar kolom tetap sejajar');
-ok(app.includes("APP_VERSION = 'v4.79'"),'APP_VERSION v4.50');
+ok(app.includes("APP_VERSION = 'v4.80'"),'APP_VERSION v4.50');
 console.log(`\n${n}/${n} lulus`);

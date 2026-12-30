@@ -26,7 +26,7 @@ for (const f of ['public/app.js', 'server.js',
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.78', app.includes("APP_VERSION = 'v4.79'"));
+cek('APP_VERSION v4.78', app.includes("APP_VERSION = 'v4.80'"));
 cek('menu web+mobile terkunci + sumber menu',
   app.includes("sumber: 'MENU_SURAT_PERINTAH'")
   && app.includes('sudah dibuat dari tugas, tidak dibuat lagi di menu ini')
@@ -240,7 +240,7 @@ try {
     && html.includes('background:#D9D9D9')
     && html.includes('<th colspan="3">Pejabat / Petugas yang mengesahkan</th>')
     && html.includes('<th>Nama</th><th>Jabatan</th><th>Tanda Tangan<br>dan Stempel</th>')
-    && html.includes('height:450px')
+    && html.includes('height:352pt')
     && !html.includes('Kunjungan Penjamin —'));
   cek('petugas sprint disesuaikan PK pelaksana (Kepada + SPD)',
     html.includes('Fayhsa') && html.includes('198001012010011001')
