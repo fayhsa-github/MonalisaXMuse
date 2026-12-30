@@ -10,7 +10,7 @@ const css = readFileSync('public/style.css', 'utf8');
 const idx = readFileSync('public/index.html', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' }); cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.83'"));
+cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.84'"));
 cek('layar netral logo hanya penanda sesi',
   idx.includes('id="cekSesiV426"') && idx.includes('logo-mark-putih.svg')
   && css.includes('#cekSesiV426{display:none}')

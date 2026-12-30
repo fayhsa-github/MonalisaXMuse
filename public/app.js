@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.83';
+const APP_VERSION = 'v4.84';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -671,6 +671,34 @@ function toastGagalSimpan(galat) {
   const alasan = typeof galat === 'string' ? galat
     : ((galat && galat.message) || 'Terjadi kesalahan — coba lagi.');
   toast(alasan, 'err', { simpan: true });
+}
+/* v4.84 — salin jadi centang (Magic UI native, video Salah
+   Prompt): tombol salin nomor surat/barcode berubah centang
+   sesaat sesudah tersalin, lalu kembali. Clipboard API dengan
+   cadangan textarea; gagal = toast jujur, tidak pura-pura. */
+function tombolSalinV484(teks, label) {
+  return '<button type="button" class="ghost sm tombol-salin-v484" data-salin-v484="'
+    + esc(teks) + '" onclick="salinTeksV484(this)" title="Salin">'
+    + '<span class="salin-ikon-v484" aria-hidden="true">⧉</span> '
+    + esc(label || 'Salin') + '</button>';
+}
+async function salinTeksV484(btn) {
+  const teks = btn.dataset.salinV484 || '';
+  let ok = false;
+  try { await navigator.clipboard.writeText(teks); ok = true; }
+  catch {
+    const ta = document.createElement('textarea');
+    ta.value = teks; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    ta.remove();
+  }
+  if (!ok) { toast('Gagal menyalin — salin manual ya.', 'err'); return; }
+  const ikon = btn.querySelector('.salin-ikon-v484');
+  btn.classList.add('tersalin-v484');
+  if (ikon) ikon.textContent = '✓';
+  setTimeout(() => { btn.classList.remove('tersalin-v484');
+    if (ikon) ikon.textContent = '⧉'; }, 1600);
 }
 /* ---------- v3.96 — Success screen pilihan Fayhsa
    (29 Des 2026 01:26 WIB, dari video Choma Dhova Dev):
@@ -4744,18 +4772,38 @@ if (typeof window !== 'undefined' && window.addEventListener) {
 // logo M kini di chip kartu layout v8 tanpa shine; shine overlay
 // loading + skeleton dashboard tidak berubah.
 function animateCounters(root) {
-  // v1.55 — count-up angka dashboard sekali saja per elemen saat
-  // tampil (penanda dataset), format ribuan id-ID; reduced-motion
-  // langsung angka akhir tanpa animasi.
+  // v4.84 — NumberFlow native (video Salah Prompt, Fayhsa
+  // 31 Des 2026 02:09 WIB): angka kartu statistik bergulir
+  // per digit kayak odometer, tanpa library. Nilai berubah
+  // pada render berikut = digit bergulir ke nilai baru.
+  // reduced-motion = angka akhir langsung, teks biasa.
   (root || document).querySelectorAll('[data-count]').forEach(el => {
-    if (el.dataset.sudahHitung) return;
-    el.dataset.sudahHitung = '1';
     const target = Number(el.dataset.count) || 0;
     const fmt = (x) => Math.round(x).toLocaleString('id-ID');
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = fmt(target); return; }
-    const t0 = performance.now(), dur = 750;
-    const step = now => { const p = Math.min((now - t0) / dur, 1); el.textContent = fmt(target * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(step); };
-    requestAnimationFrame(step);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      el.textContent = fmt(target); el.dataset.sudahHitung = '1'; return;
+    }
+    const teks = fmt(target);
+    const lama = el.dataset.nilaiAkhirV484;
+    if (lama === teks && el.querySelector('.nf-digit-v484')) return;
+    el.dataset.sudahHitung = '1'; el.dataset.nilaiAkhirV484 = teks;
+    el.setAttribute('aria-label', teks);
+    el.innerHTML = teks.split('').map(ch => /[0-9]/.test(ch)
+      ? '<span class="nf-digit-v484" aria-hidden="true"><span class="nf-kolom-v484" style="transform:translateY(-' + ch + 'em)">'
+        + '0123456789'.split('').map(d => '<span>' + d + '</span>').join('')
+        + '</span></span>'
+      : '<span aria-hidden="true">' + ch + '</span>').join('');
+    // mulai dari 0 pada tampil pertama: paksa reflow lalu gulir
+    if (lama == null) {
+      const kolom = el.querySelectorAll('.nf-kolom-v484');
+      kolom.forEach(k => { k.style.transition = 'none'; k.style.transform = 'translateY(0)'; });
+      void el.offsetWidth;
+      kolom.forEach((k, i) => {
+        k.style.transition = '';
+        k.style.transitionDelay = (i * 45) + 'ms';
+        k.style.transform = 'translateY(-' + teks.replace(/[^0-9]/g, '')[i] + 'em)';
+      });
+    }
   });
 }
 
@@ -8719,7 +8767,7 @@ async function renderSuratKeluar(v) {
     ${d.rows && d.rows.length ? `<div class="table-wrap"><table>
       <thead><tr><th>Nomor</th><th>Tingkat Keamanan</th><th>Klasifikasi</th><th>Tanggal Surat</th><th>Tanggal Pencatatan</th><th>Perihal</th><th>Tujuan Surat</th><th>Penanggung Jawab</th><th>Status</th><th>Aksi</th></tr></thead>
       <tbody>${d.rows.map(r => `<tr>
-        <td><b>${esc(r.nomor)}</b></td>
+        <td><b>${esc(r.nomor)}</b> ${tombolSalinV484(r.nomor)}</td>
         <td>${esc(r.tingkat_keamanan ? r.tingkat_keamanan + ' — ' + (r.tingkat_keamanan_label || '') : '-')}</td>
         <td>${esc(r.jenis_nama || '-')}</td>
         <td>${fmtTgl(r.tanggal_surat)}</td>
@@ -13693,7 +13741,7 @@ function regKartuStatistikV444(meta) {
   const tahapAda = ['DITERIMA', 'TERDAFTAR', 'PENJAMIN', 'LAYANAN', 'PK_DITUGASKAN']
     .filter(t => counts[t]);
   return `<div class="grid reg-kartu-v444" style="margin-top:14px">
-    ${kartu.map(k => `<div class="stat tahap-card reg-stat-v444 ${k.kunci && REGF[k.kunci] === k.nilai ? 'selected' : ''}" data-filter-kunci="${k.kunci}" data-filter-nilai="${k.nilai}" role="button" tabindex="0" aria-label="Saring ${esc(k.label)}, ${k.angka} registrasi" onclick="regKartuFilterV444('${k.kunci}', '${k.nilai}')"><b>${Number(k.angka).toLocaleString('id-ID')}</b><span>${esc(k.label)}</span><div class="stat-sub">${esc(k.sub)}</div></div>`).join('')}
+    ${kartu.map(k => `<div class="stat tahap-card reg-stat-v444 ${k.kunci && REGF[k.kunci] === k.nilai ? 'selected' : ''}" data-filter-kunci="${k.kunci}" data-filter-nilai="${k.nilai}" role="button" tabindex="0" aria-label="Saring ${esc(k.label)}, ${k.angka} registrasi" onclick="regKartuFilterV444('${k.kunci}', '${k.nilai}')"><b data-count="${k.angka}">0</b><span>${esc(k.label)}</span><div class="stat-sub">${esc(k.sub)}</div></div>`).join('')}
   </div>
   ${tahapAda.length ? `<div class="reg-tahap-chip-v444"><span class="small muted">Tahap berjalan:</span> ${tahapAda.map(t => `<button type="button" class="badge reg-chip-v444 ${REGF.tahap === t ? 'gold' : 'slate'}" data-tahap="${t}" onclick="regFilterTahap('${t}')">${REG_TAHAP_LABEL[t]} • ${counts[t]}</button>`).join(' ')}</div>` : ''}`;
 }

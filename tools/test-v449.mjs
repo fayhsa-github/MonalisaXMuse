@@ -11,7 +11,7 @@ const css = readFileSync('public/style.css', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check app.js', true); }
 catch { cek('node --check app.js', false); }
-cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.83'"));
+cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.84'"));
 
 // --- CSS meta-penanda: teks kecil token AA, tanpa pill ---
 const blok = css.slice(css.indexOf('/* v4.49 — Paket 2 audit'));

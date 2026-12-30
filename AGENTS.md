@@ -822,6 +822,25 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   langganan mati 404/410 dibersihkan; gagal push tidak
   menggagalkan alur, WhatsApp tetap jalur cadangan.
   Test tools/test-v483.mjs.
+- Efek 9 library animasi native (v4.84, Fayhsa 31 Des 2026
+  02:09 WIB, video Salah Prompt, urutan rekomendasi):
+  Monalisa vanilla, TANPA library/dependensi baru, efek
+  ditiru native. (1) Token easing satu sumber
+  --ease-standar-v484 cubic-bezier(.22,1,.36,1) +
+  --ease-pegas-v484 cubic-bezier(.34,1.56,.64,1) untuk
+  masuk/modal/toast/gulir; Animate UI: tombol terasa
+  ditekan, tab halus, checkbox custom centang membal
+  (gelap: emas + centang navy, kontras dijaga).
+  (2) NumberFlow odometer per digit kartu statistik
+  data-count (animateCounters, aria-label angka utuh,
+  reduced-motion angka langsung) + salin jadi centang
+  (tombolSalinV484/salinTeksV484, clipboard + cadangan,
+  gagal toast jujur) terpasang nomor Register Surat
+  Perintah. (3) Pegas kipas aksi + hover kartu statistik.
+  dnd kit dilewati (risiko urutan data resmi); Liquid
+  Glass/React Bits/affectUI belum dipasang. Warna/tulisan/
+  ikon efek wajib kontras terang+gelap (Fayhsa 02:11 WIB).
+  Test tools/test-v484.mjs.
 - Menu Anev Mobile (v4.82, Fayhsa 31 Des 2026 00:40 WIB):
   tab Anev Mobile antrean Ditugaskan ke Saya + Menunggu
   Pemeriksa (pool Muda/Madya) + Litmas Saya (penulis),

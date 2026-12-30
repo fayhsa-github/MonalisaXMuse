@@ -5732,3 +5732,91 @@ html[data-tema="gelap"] #appView .card.attention-card{
 @media(max-width:640px){
   .pk-ringkasan-v455{min-width:0}
 }
+
+/* ============================================================
+   v4.84 — efek 9 library animasi native (video Salah Prompt,
+   Fayhsa 31 Des 2026 02:09 WIB, urutan rekomendasi):
+   1) token easing Bézier + Animate UI (saklar/centang/tombol),
+   2) NumberFlow odometer + salin jadi centang,
+   3) pegas Motion untuk section collapse + kipas aksi.
+   Monalisa vanilla: TANPA library/dependensi baru, efeknya
+   ditiru CSS/JS native. dnd kit sengaja dilewati (risiko
+   salah sentuh urutan data resmi). reduced-motion mematikan.
+   ============================================================ */
+:root{
+  --ease-standar-v484:cubic-bezier(.22,1,.36,1);
+  --ease-pegas-v484:cubic-bezier(.34,1.56,.64,1);
+  --dur-cepat-v484:.18s; --dur-sedang-v484:.32s; --dur-lambat-v484:.5s;
+}
+/* 1a. Easing satu rasa: masuk halaman/kartu/modal/toast */
+.anim-in,.anim-in-1,.anim-in-2,.anim-in-3,.anim-in-4,.anim-in-5,
+.view-enter{animation-timing-function:var(--ease-standar-v484)}
+.modal{animation:popIn .32s var(--ease-pegas-v484) both}
+.toast{animation:slideInRight .38s var(--ease-pegas-v484) both}
+.toast.out{transition:opacity var(--dur-sedang-v484) var(--ease-standar-v484),transform var(--dur-sedang-v484) var(--ease-standar-v484)}
+#appView .gulir-siap{transition:opacity .7s var(--ease-standar-v484),transform .7s var(--ease-standar-v484)}
+/* 1b. Animate UI: tombol terasa ditekan, tab bergeser halus */
+button,.btn{transition:background-color var(--dur-cepat-v484) var(--ease-standar-v484),color var(--dur-cepat-v484) var(--ease-standar-v484),border-color var(--dur-cepat-v484) var(--ease-standar-v484),box-shadow var(--dur-cepat-v484) var(--ease-standar-v484),transform var(--dur-cepat-v484) var(--ease-pegas-v484)}
+button:active:not(:disabled),.btn:active{transform:scale(.97)}
+.modal-tabs button,.tab-adaptif button,.tabs button{transition:background-color var(--dur-sedang-v484) var(--ease-standar-v484),color var(--dur-sedang-v484) var(--ease-standar-v484),transform var(--dur-cepat-v484) var(--ease-pegas-v484)}
+/* 1c. Animate UI: checkbox custom, centang membal pegas */
+#appView input[type=checkbox],.modal input[type=checkbox]{
+  appearance:none;-webkit-appearance:none;flex:none;cursor:pointer;
+  width:19px;height:19px;margin:0;border:2px solid var(--muted,#64748D);
+  border-radius:6px;background:var(--card,#fff);display:inline-grid;place-content:center;
+  transition:background-color var(--dur-cepat-v484) var(--ease-standar-v484),border-color var(--dur-cepat-v484) var(--ease-standar-v484)}
+#appView input[type=checkbox]::before,.modal input[type=checkbox]::before{
+  content:"";width:11px;height:11px;transform:scale(0);
+  transition:transform var(--dur-sedang-v484) var(--ease-pegas-v484);
+  clip-path:polygon(14% 44%,0 65%,50% 100%,100% 16%,80% 0%,43% 62%);
+  background:#fff}
+#appView input[type=checkbox]:checked,.modal input[type=checkbox]:checked{
+  background:var(--navy,#0B1F3A);border-color:var(--navy,#0B1F3A)}
+#appView input[type=checkbox]:checked::before,.modal input[type=checkbox]:checked::before{transform:scale(1)}
+#appView input[type=checkbox]:disabled,.modal input[type=checkbox]:disabled{opacity:.45;cursor:not-allowed}
+#appView input[type=checkbox]:focus-visible,.modal input[type=checkbox]:focus-visible{
+  outline:3px solid rgba(201,162,39,.45);outline-offset:2px}
+#appView input[type=radio],.modal input[type=radio]{accent-color:var(--navy,#0B1F3A)}
+/* 2a. NumberFlow: digit odometer kartu statistik */
+.nf-digit-v484{display:inline-block;height:1em;overflow:hidden;vertical-align:-.12em}
+.nf-kolom-v484{display:flex;flex-direction:column;line-height:1;
+  transition:transform .8s var(--ease-standar-v484)}
+.nf-kolom-v484>span{height:1em;line-height:1}
+/* 2b. Salin jadi centang */
+.tombol-salin-v484 .salin-ikon-v484{display:inline-block;
+  transition:transform var(--dur-sedang-v484) var(--ease-pegas-v484)}
+.tombol-salin-v484.tersalin-v484{color:var(--emerald,#0E9F6E);border-color:var(--emerald,#0E9F6E)}
+.tombol-salin-v484.tersalin-v484 .salin-ikon-v484{transform:scale(1.35)}
+/* 3. Pegas Motion: kipas aksi + chevron section + kartu hover */
+.fan-item-v408{transition:left .34s var(--ease-pegas-v484),top .34s var(--ease-pegas-v484),transform .34s var(--ease-pegas-v484),opacity .2s var(--ease-standar-v484)}
+details>summary{transition:color var(--dur-cepat-v484) var(--ease-standar-v484)}
+#appView .stat.clickable,#appView .tahap-card{transition:transform var(--dur-sedang-v484) var(--ease-pegas-v484),box-shadow var(--dur-sedang-v484) var(--ease-standar-v484)}
+#appView .stat.clickable:hover,#appView .tahap-card:hover{transform:translateY(-3px)}
+@media(prefers-reduced-motion:reduce){
+  .anim-in,.anim-in-1,.anim-in-2,.anim-in-3,.anim-in-4,.anim-in-5,
+  .view-enter,.modal,.toast{animation:none}
+  button,.btn,.modal-tabs button,.tab-adaptif button,.tabs button,
+  .fan-item-v408,.nf-kolom-v484,#appView .stat.clickable,
+  #appView .tahap-card,.tombol-salin-v484 .salin-ikon-v484,
+  #appView input[type=checkbox]::before,.modal input[type=checkbox]::before{transition:none}
+  button:active:not(:disabled),.btn:active,
+  #appView .stat.clickable:hover,#appView .tahap-card:hover{transform:none}
+}
+/* v4.84 kontras (Fayhsa 31 Des 2026 02:11 WIB): tulisan +
+   ikon efek baru tetap kelihatan terang/gelap. Checkbox
+   tercentang gelap = emas + centang navy; tombol salin
+   mengikuti warna teks tombol, tersalin hijau terang di
+   gelap; odometer mewarisi warna angka kartu statistik. */
+html[data-tema="gelap"] #appView input[type=checkbox],
+html[data-tema="gelap"] .modal input[type=checkbox]{
+  border-color:#94A3B8;background:#0F2A4A}
+html[data-tema="gelap"] #appView input[type=checkbox]:checked,
+html[data-tema="gelap"] .modal input[type=checkbox]:checked{
+  background:var(--gold,#C9A227);border-color:var(--gold,#C9A227)}
+html[data-tema="gelap"] #appView input[type=checkbox]::before,
+html[data-tema="gelap"] .modal input[type=checkbox]::before{background:#0B1F3A}
+.tombol-salin-v484{color:var(--ink);background:var(--card,#fff)}
+.tombol-salin-v484 .salin-ikon-v484{color:inherit;font-weight:800}
+html[data-tema="gelap"] .tombol-salin-v484{color:#F1F5F9;background:#16365E;border-color:#2A4A73}
+html[data-tema="gelap"] .tombol-salin-v484.tersalin-v484{color:#34D399;border-color:#34D399}
+.nf-digit-v484,.nf-kolom-v484>span{color:inherit}
