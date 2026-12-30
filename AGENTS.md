@@ -370,6 +370,59 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   non-Litmas tidak ditampilkan sebagai tenggat
   resmi di Tugas Saya/Monitoring/Mona/mobile/
   pengingat. Test tools/test-v397.mjs.
+- Tugas selesai otomatis + laporan pendampingan sistem
+  (v4.68, Fayhsa 30 Des 2026 11:42-11:46 WIB): tidak ada
+  tombol Selesai tugas web/mobile, server menolak SELESAI
+  manual sebelum action penutup alurnya tercatat
+  (satu definisi lib/tugas-selesai-otomatis-v468.js:
+  Pendampingan laporan digenerate sistem, Litmas final
+  Srikandi, Pengawasan lima langkah, Kerja Sosial jam
+  penuh, After Care masa lewat, Latihan Kerja evaluasi
+  akhir, Pembimbingan pengakhiran). Laporan pendampingan
+  diisi PK pemilik langsung di sistem (form Tugas Saya
+  web+mobile, identitas otomatis, I Waktu/Tempat
+  Pemeriksaan, II Hasil Pemeriksaan, III Tindak Lanjut),
+  digenerate PDF persis contoh bernomor Buku Surat Keluar
+  PK.07.02 — tanpa upload manual, tanpa Srikandi/anev/TPP;
+  draft bisa dilanjutkan, generate final terkunci +
+  tugas/catatan pendampingan Selesai otomatis. Hasil
+  tercatat/dokumen lama historis tetap menutup. Test
+  tools/test-v468.mjs.
+  Templat + format standar laporan pendampingan dan
+  Generate nomor register per jenis (v4.69, Fayhsa
+  30 Des 2026 11:53-12:02 WIB): form web+mobile + PDF
+  mengikuti format standar SKHK Pendampingan/Sidang TPP
+  (PAS-218.PK.01.04.03 TH 2019) per tahap — Kepolisian
+  pemeriksaan awal (A Waktu/Tempat, B Hasil pemeriksaan),
+  Kejaksaan pelimpahan perkara, Pengadilan persidangan
+  (B Peserta Sidang Hakim/JPU/PK/Penasihat Hukum,
+  C Hasil Sidang), Diversi (B Peserta, C Hasil
+  Kesepakatan); Tindak Lanjut bagian tambahan Monalisa
+  sesudah bagian standar. Templat Hasil + Tindak Lanjut
+  16 kalimat mengikuti tahap (Kepolisian termasuk anak
+  <12 tahun, tindak lanjutnya PK menyusun Litmas untuk
+  diversi/pengadilan; Kejaksaan; Pengadilan tahapan
+  sidang dakwaan/saksi-anak/tuntutan/pembelaan-
+  rekomendasi/putusan/ditunda; Diversi termasuk
+  pelaksanaan kesepakatan; Lainnya), satu sumber
+  lib/templat-laporan-pendampingan-v469.js (templat +
+  peta format) dikirim server ke web+mobile+PDF. Pakai
+  Templat mengisi kedua field sekaligus, teks bisa
+  diedit, tulisan PK tidak ditimpa. Modal keputusan
+  Sidang TPP ada Pakai Templat Keputusan format standar
+  hasil Sidang TPP. Registrasi semua jenis layanan
+  (Pendampingan/Litmas/lainnya) field Nomor Register
+  [jenis] + tombol Generate di sampingnya (wizard + Ubah
+  Assign): nomor server per jenis layanan + tahun
+  URUT/KODE/TANGGAL/BULAN_ROMAWI/TAHUN kode unik per
+  jenis, reservasi atomik tidak dobel/tidak dipakai
+  ulang, klik berulang tidak membakar, ganti jenis
+  kosong lagi, manual dobel ditolak, kosong terbit
+  otomatis saat simpan, assign ulang mempertahankan,
+  tersimpan kedudukan.no_register_layanan sama persis
+  litmas.no_permintaan/pendampingan.no_register; urutan
+  Litmas per jenis Litmas. Templat tidak mengambil
+  keputusan hukum. Test tools/test-v469.mjs.
 - Kartu lampiran Assign + ubah tahap registrasi
   (v3.98, screenshot Fayhsa 29 Des 2026 07:46 WIB):
   daftar lampiran wizard/Ubah Assign kartu baris
@@ -3832,3 +3885,4 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
 - **Alur Kasus persis menu Litmas + satu modul sumber episode** (v4.64, Fayhsa 29 Des 2026 23:27–23:31 WIB): episode Litmas yang sama tampil sama persis di Alur Kasus, menu Litmas, Detail Tugas, Monitoring, Beranda, Mona, mobile — nama klien benar (bukan penjamin), PK penunjuk, tahap label progres menu Litmas, checkpoint tanggal sama Detail Tugas (Registrasi = registrasi asal episode paling awal semua tautan, bukti saudara milik Litmas episode), surat/bukti/timeline episode. Baris alur registrasi salah ikat klien penjamin/belum tertaut dijembatani tautan kuat kedudukan/Litmas/registrasi walau klien beda (jembatan tugas lemah tetap klien sama, multi-episode tidak digabung); tautan otoritatif assign/penunjukan/wizard mengoreksi ikatan salah lama. Keputusan murni episode SATU MODUL lib/alur-episode-v464.js (tahap Monitoring 9 + pemetaan, cermin SQL dibangkitkan dari peta sama, label progres, checkpoint v4.02 satu pintu, tenggat tugas, hari kerja Litmas, badge risiko, hitung per tahap pipeline) — tidak dihitung ulang di permukaan lain; status klien/kalender tetap lib/status-kalender.js, caseload/scope satu predikat server. Data lama dibaca apa adanya: tahap turunan sejauh bukti ada, checkpoint kosong jujur tidak dikarang, episode baru alur penuh. Test tools/test-v464.mjs.
 - **Paginasi server + payload ringkas daftar** (v4.65, Fayhsa 29 Des 2026 23:50 WIB, perbaikan load urutan 1): daftar Klien/Litmas/Tugas/Alur mode `?ringkas=1` selalu berpaginasi server (Klien 50, lain 20, limit maks 100) payload whitelist field tabel+aksi saja (lib/paginasi-ringkas-v465.js; tanpa legacy_json/NIK/alamat/checklist rinci/hasil penggalian), rincian penuh dimuat saat detail dibuka per id; tanpa ringkas perilaku lama utuh untuk picker/mobile. UI Daftar Klien/menu Litmas/Daftar Alur Monitoring/Tugas Saya/Tugas PK memakai ringkas; Tugas Saya+PK berpaginasi, status/pencarian disaring server, hitungan status dari server; lingkup Tugas Saya disaring SQL sebelum perkayaan; peta Surat Perintah hanya tugas halaman. Ukur sandbox 2.000 episode: empat daftar 98-290 ms, 12-43 KB (lama 0,4-13,6 dtk, 1,3-13,2 MB). Test tools/test-v465.mjs.
 - **Mona typo bimbingan + sapaan ringkas** (v4.66, Fayhsa 29 Des 2026 23:53–23:54 WIB): typo wajar kata bimbingan (bimhigannya/bimhingan/pembimhigan) dinormalisasi sebelum klasifikasi Mona; "bimhigannya?"/"bimbingannya?" dijawab data klien Aktif Bimbingan caseload penanya, klien bernama "sudah aktif belum bimhigannya" dijawab status Aktif/Belum Aktif/Berakhir klien itu dalam scope hak akses/caseload (nama mirip PK lain tidak bocor, ambigu diminta memilih), panduan murni dan pengakhiran tetap lingkupnya. Sapaan awal web + jawaban bantuan Mona ringkas (sapa + mau cek apa + dua contoh pendek sesuai peran), tidak lagi daftar kemampuan panjang. Test tools/test-v466.mjs.
+- **Asesmen mandatori semua per instrumen** (v4.67, Fayhsa 29 Des 2026: "asesmen isiannya mandatory semua ya, kalo gak diisi gak bisa di simpan", "simpan dan finalisasi tiap bagian asesmen ya, jangan sekaligus", isi PDF sesuai form, ttd PK kanan bawah): semua isian manual RRI (Bagian A/B/C/D), Kriminogenik (30 soal + B.1/B.2), ISPN (demografi, lama/sisa pidana, tindak pidana 1 dari daftar master, 31 indikator, catatan PK tiap dimensi — tulis "Tidak ada" bila memang tidak ada) wajib lengkap sebelum instrumen itu bisa disimpan/difinalisasi; penegakan UI (tanda *, yang kurang disebut + disorot) DAN server (`lib/asesmen-mandatori-v467.js` satu sumber label, penolakan 400 `isian_kurang` label manusiawi), isian otomatis/terhitung (skor/kategori/identitas registrasi/layanan-tanggal-tempat-tujuan tugas/umur/data PK) bukan isian manual. Simpan + finalisasi terpisah per instrumen di asesmen terdaftar DAN Asesmen Manual (paritas form sama; manual identitas + tanggal/tujuan/lokasi juga wajib, status final `asesmen_manual_instrumen_status`), kiriman tanpa instrumen ditolak server jangan sekaligus, instrumen final terkunci view saja (manual berinstrumen final tidak bisa dihapus), instrumen lain tidak tertimpa/terkunci. Finalisasi menyimpan isian terbaru form dulu satu transaksi atomik lalu mengunci; masih kosong ditolak menyebut yang kurang, tidak terkunci, data lama utuh, isian form tidak hilang. Data lama belum lengkap tidak dihapus, tetap bisa dibuka, simpan/finalisasi berikutnya wajib lengkap. Consent + TTD klien sekali per layanan dan risiko satu sumber (RRI utama, ISPN cadangan) tidak berubah. Dokumen/PDF per instrumen sesuai isian form (centang/skor/kategori/demografi/catatan), ttd PK nama + spesimen di kanan bawah tiap dokumen instrumen (Lembar Persetujuan klien kiri, PK kanan). Test tools/test-v467.mjs.
