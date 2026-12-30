@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.72';
+const APP_VERSION = 'v4.73';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -11294,9 +11294,43 @@ async function submitAnevAssign(litmasId) {
 }
 // Chat diskusi anev v1.12: penulis + pemeriksa menulis, pejabat/
 // Admin TU membaca saja (ditegakkan server).
-async function loadDiskusiAnev(litmasId) {
+// v4.73 — chat anev realtime websocket ringan (Fayhsa
+// 30 Des 2026 19:28 WIB): pesan baru tampil seketika;
+// websocket gagal/putus jatuh ke polling 20 detik selama
+// kotak chat tampil. Isian yang sedang diketik dijaga.
+let wsDiskusiAnevV473 = null;
+let pollingDiskusiAnevV473 = null;
+function hentikanRealtimeDiskusiAnevV473() {
+  if (wsDiskusiAnevV473) { try { wsDiskusiAnevV473.close(); } catch (e) {} wsDiskusiAnevV473 = null; }
+  if (pollingDiskusiAnevV473) { clearInterval(pollingDiskusiAnevV473); pollingDiskusiAnevV473 = null; }
+}
+function mulaiRealtimeDiskusiAnevV473(litmasId) {
+  hentikanRealtimeDiskusiAnevV473();
+  const mulaiPolling = () => {
+    if (pollingDiskusiAnevV473) return;
+    pollingDiskusiAnevV473 = setInterval(() => {
+      if (!document.getElementById('diskusiAnevBox')) { hentikanRealtimeDiskusiAnevV473(); return; }
+      const inp = document.getElementById('mDiskusiPesan');
+      if (inp && inp.value.trim()) return; // jangan ganggu mengetik
+      loadDiskusiAnev(litmasId, true);
+    }, 20000);
+  };
+  try {
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    wsDiskusiAnevV473 = new WebSocket(proto + '//' + location.host
+      + '/ws/chat-anev?litmas_id=' + encodeURIComponent(litmasId));
+    wsDiskusiAnevV473.onmessage = () => {
+      if (!document.getElementById('diskusiAnevBox')) { hentikanRealtimeDiskusiAnevV473(); return; }
+      loadDiskusiAnev(litmasId, true);
+    };
+    wsDiskusiAnevV473.onclose = () => { wsDiskusiAnevV473 = null; mulaiPolling(); };
+    wsDiskusiAnevV473.onerror = () => { try { wsDiskusiAnevV473.close(); } catch (e) {} };
+  } catch (e) { mulaiPolling(); }
+}
+async function loadDiskusiAnev(litmasId, segarkanSaja) {
   const el = document.getElementById('diskusiAnevBox');
   if (!el) return;
+  const isianLama = (document.getElementById('mDiskusiPesan') || {}).value || '';
   try {
     const d = await api('/api/litmas/' + litmasId + '/diskusi');
     const rows = d.pesan || [];
@@ -11305,6 +11339,9 @@ async function loadDiskusiAnev(litmasId) {
       : `<div class="chat-bubble ${Number(m.pengirim_id) === Number(ME.id) ? 'chat-me' : 'chat-other'}"><div class="chat-meta"><b>${esc(m.pengirim_nama || '—')}</b> • ${fmtTgl(m.created_at)} ${String(m.created_at || '').slice(11, 16)}</div>${esc(m.pesan)}</div>`).join('')
       : '<p class="muted small">Belum ada pesan — mulai diskusi dengan pemeriksa di sini.</p>'}</div>
       ${d.boleh_tulis ? `<div class="chat-input-row"><input id="mDiskusiPesan" maxlength="2000" placeholder="Tulis pesan untuk pemeriksa / PK…" onkeydown="if(event.key==='Enter') submitDiskusiAnev(${litmasId})"><button class="primary" onclick="submitDiskusiAnev(${litmasId})">Kirim</button></div>` : '<p class="muted small">Riwayat diskusi tersimpan permanen — Anda hanya bisa membaca riwayat ini.</p>'}`;
+    const inpBaru = document.getElementById('mDiskusiPesan');
+    if (inpBaru && isianLama) inpBaru.value = isianLama;
+    if (!segarkanSaja) mulaiRealtimeDiskusiAnevV473(litmasId);
   } catch (e) { el.innerHTML = `<p class="muted small">Diskusi tidak bisa dimuat: ${esc(e.message)}</p>`; }
 }
 async function submitDiskusiAnev(litmasId) {

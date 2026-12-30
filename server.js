@@ -81,6 +81,7 @@ const docxPdfV436 = require('./lib/docx-pdf-reamkit-v436');
 const totpV279 = require('./lib/totp-v279');
 // v3.63 — fondasi Monalisa Mobile tahap 1 (token sesi per perangkat).
 const mobileV363 = require('./lib/mobile-v363');
+const chatAnevWsV473 = require('./lib/chat-anev-ws-v473'); // v4.73 websocket chat anev
 // v3.64 — Monalisa Mobile tahap 2 (detail tugas, bukti lapangan
 // berkoordinat + antre offline idempoten, profil klien ringkas,
 // Mona mobile) di atas fondasi v3.63.
@@ -390,12 +391,13 @@ app.get('/hari-libur-skb.js', (req, res) => {
 // MONALISA_SESSION_IDLE_MS (milidetik) bila kebijakan kantor beda.
 const SESSION_IDLE_MS = Number(process.env.MONALISA_SESSION_IDLE_MS) > 0
   ? Number(process.env.MONALISA_SESSION_IDLE_MS) : 4 * 60 * 60 * 1000;
-app.use(session({
+const sesiMiddlewareV473 = session({
   secret: process.env.SESSION_SECRET || 'monalisa-dev-secret-ganti-di-env',
   resave: false, saveUninitialized: false,
   cookie: { httpOnly: true, sameSite: 'lax', maxAge: 12 * 60 * 60 * 1000 },
   rolling: true
-}));
+});
+app.use(sesiMiddlewareV473);
 // v1.89 — kompresi gzip respons teks (dipasang SESUDAH session:
 // pembungkus end session meng-flush header, jadi gzip harus
 // membungkus end itu supaya header Content-Encoding sempat dipasang) (tanpa dependensi baru, zlib
@@ -6533,9 +6535,28 @@ function anevPenugasanAktif(litmasId) {
 function tambahPesanSistemAnev(litmas, pesan) {
   try {
     const alur = cariAlurTerbuka(litmas.klien_id, litmas.id);
-    db.prepare(`INSERT INTO diskusi_anev (litmas_id,alur_id,pengirim_id,pesan,sistem) VALUES (?,?,NULL,?,1)`)
+    const infoSistem = db.prepare(`INSERT INTO diskusi_anev (litmas_id,alur_id,pengirim_id,pesan,sistem) VALUES (?,?,NULL,?,1)`)
       .run(sid(litmas.id), sid(alur ? alur.id : null), pesan);
+    siarkanPesanChatAnevV473(litmas.id, { id: infoSistem.lastInsertRowid,
+      pengirim_id: null, sistem: 1, pesan,
+      created_at: new Date().toISOString() }); // v4.73
   } catch (e) { console.log('v1.12 pesan sistem anev dilewati:', e.message); }
+}
+// v4.73 — siarkan pemberitahuan pesan chat anev baru ke
+// klien websocket yang membuka chat Litmas ini (web +
+// Mobile); isi pesan ikut supaya tampil seketika, gerbang
+// baca sudah ditegakkan saat handshake.
+function siarkanPesanChatAnevV473(litmasId, row) {
+  try {
+    chatAnevWsV473.siarkanChatAnevV473(litmasId, {
+      jenis: 'pesan_baru', litmas_id: Number(litmasId),
+      pesan: { id: row.id, pengirim_id: row.pengirim_id,
+        pengirim_nama: row.sistem ? null : (row.pengirim_nama || '—'),
+        sistem: !!row.sistem, pesan: row.pesan,
+        teks: row.pesan, dibuat_pada: row.created_at,
+        created_at: row.created_at },
+    });
+  } catch (e) {}
 }
 // Scope chat v1.31 + v1.66 (Fayhsa 15 Des 2026): riwayat diskusi
 // anev-PK PERMANEN per Litmas — tidak hilang sesudah Layak/Sidang/
@@ -12529,6 +12550,47 @@ function tugasChatAnevMobileV364(user, tugasId) {
   }
   return { t, lit };
 }
+// v4.73 — lampiran chat anev Mobile (Fayhsa 30 Des 2026
+// 19:26 WIB): lampiran yang sudah terunggah (draft Litmas
+// versi aktif + lampiran chat) tampil di chat dan bisa
+// diunduh Mobile; gerbangnya persis chat (penulis +
+// pemeriksa, PK lain 404). Unggah lampiran chat hanya
+// selama chat boleh tulis.
+const JENIS_LAMPIRAN_CHAT_ANEV_V473 = 'Lampiran Chat Anev';
+function lampiranChatAnevMobileV473(lit) {
+  try {
+    return db.prepare(`SELECT d.*, u.nama AS pengunggah_nama
+      FROM dokumen d LEFT JOIN users u ON u.id=d.uploaded_by
+      WHERE d.litmas_id IN (?, ?||'.0')
+        AND d.jenis IN (?, ?) ORDER BY d.id ASC`)
+      .all(sid(lit.id), sid(lit.id),
+        JENIS_DRAFT_LITMAS_V166, JENIS_LAMPIRAN_CHAT_ANEV_V473)
+      .map(d => ({ id: d.id,
+        label: d.jenis === JENIS_DRAFT_LITMAS_V166
+          ? 'Laporan Litmas Draft'
+            + (d.versi ? ' versi ' + d.versi : '')
+          : 'Lampiran Chat Anev',
+        nama: d.nama_asli || null, mime: d.mime || null,
+        ukuran: d.ukuran || null,
+        pengunggah_nama: d.pengunggah_nama || null,
+        dibuat_pada: d.created_at || null }));
+  } catch (e) { return []; }
+}
+const uploadLampiranChatAnevV473 = multer({
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => cb(null, FOLDER_SEMENTARA_V177),
+    filename: (req, file, cb) => cb(null,
+      namaBerkasUploadsV177(file.originalname)),
+  }),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const ok = ['application/pdf', 'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'image/jpeg', 'image/png'].includes(file.mimetype)
+      || /\.(pdf|doc|docx|jpe?g|png)$/i.test(file.originalname || '');
+    cb(ok ? null : new Error('jenis file tidak didukung'), ok);
+  },
+});
 function pesanChatAnevMobileV364(user, r) {
   return { id: r.id,
     pengirim_nama: r.sistem ? 'Sistem' : (r.pengirim_nama || '—'),
@@ -12544,6 +12606,7 @@ app.get('/api/mobile/v1/tugas/:id/anev/chat', requireMobilePkV363,
       WHERE d.litmas_id=? ORDER BY d.id ASC`).all(lit.id);
     res.json({ ok: true,
       pesan: rows.map(r => pesanChatAnevMobileV364(req.user, r)),
+      lampiran: lampiranChatAnevMobileV473(lit), // v4.73
       readonly: !bolehDiskusiAnev(req.user, lit, true) });
   });
 app.post('/api/mobile/v1/tugas/:id/anev/chat', requireMobilePkV363,
@@ -12568,12 +12631,86 @@ app.post('/api/mobile/v1/tugas/:id/anev/chat', requireMobilePkV363,
     const row = db.prepare(`SELECT d.*, u.nama AS pengirim_nama
       FROM diskusi_anev d LEFT JOIN users u ON u.id=d.pengirim_id
       WHERE d.id=?`).get(info.lastInsertRowid);
+    siarkanPesanChatAnevV473(lit.id, row); // v4.73 realtime
     catatAuditV187({ user: req.user, aksi: 'Chat Anev Mobile',
       modul: 'Mobile', entitasId: t.id, entitasLabel: t.jenis_tugas,
       detail: 'Pesan chat Anev dikirim dari aplikasi mobile'
         + ' (isi chat tidak dicatat)', req, statusHttp: 200 });
     res.json({ ok: true,
       pesan: pesanChatAnevMobileV364(req.user, row) });
+  });
+app.post('/api/mobile/v1/tugas/:id/anev/chat/lampiran',
+  requireMobilePkV363, (req, res, next) => {
+    uploadLampiranChatAnevV473.single('lampiran')(req, res, (err) => {
+      if (err) {
+        return res.status(400).json({ error: 'Lampiran tidak bisa diunggah — pastikan PDF/DOC/DOCX/JPG/PNG dan ukurannya tidak lebih dari 10MB' });
+      }
+      next();
+    });
+  }, async (req, res) => {
+    const bersihkan = () => {
+      if (req.file) { try { fs.unlinkSync(req.file.path); } catch (e) {} }
+    };
+    const { t, lit } = tugasChatAnevMobileV364(req.user, req.params.id);
+    if (!t) { bersihkan(); return res.status(404).json({ error: 'Tugas tidak ditemukan' }); }
+    if (!bolehDiskusiAnev(req.user, lit, true)) {
+      bersihkan();
+      return res.status(409).json({ error: 'Chat Anev sudah read-only — lampiran baru tidak bisa diunggah, lampiran lama tetap bisa diunduh.' });
+    }
+    if (!req.file) {
+      return res.status(400).json({ error: 'Berkas lampiran wajib dipilih (PDF/DOC/DOCX/JPG/PNG, maks 10MB)' });
+    }
+    const ext = (String(req.file.originalname || '')
+      .match(/\.(pdf|docx?|jpe?g|png)$/i) || [])[1];
+    const formatWajib = ext ? ext.toLowerCase().replace('jpeg', 'jpg')
+      : formatDariMimeNama(req.file.mimetype, req.file.originalname);
+    const magic = magicFormatFile(req.file.path);
+    const magicCocok = magic === formatWajib
+      || (formatWajib === 'jpg' && magic === 'jpeg')
+      || (formatWajib === 'doc' && magic === 'docx' ? false : false);
+    if (!['pdf', 'doc', 'docx', 'jpg', 'png'].includes(formatWajib)
+        || !magicCocok) {
+      bersihkan();
+      return res.status(400).json({ error: 'Lampiran wajib PDF/DOC/DOCX/JPG/PNG sungguhan sesuai format filenya — file yang diunggah tidak sesuai' });
+    }
+    await kompresBerkasGambarV259(req.file, 1920);
+    const dokumenIdBaru = simpanDokumenSatuPintu({
+      klienId: lit.klien_id, litmasId: lit.id,
+      jenis: JENIS_LAMPIRAN_CHAT_ANEV_V473,
+      namaAsli: req.file.originalname,
+      namaFile: req.file.filename,
+      berkasSementara: req.file.path, fileObj: req.file,
+      ukuran: req.file.size, mime: req.file.mimetype,
+      uploadedBy: req.user.id });
+    tambahPesanSistemAnev(lit,
+      'Lampiran chat anev diunggah oleh ' + req.user.nama
+      + ' — bisa diunduh dari chat anev web/Mobile.');
+    catatAuditV187({ user: req.user, aksi: 'Lampiran Chat Anev Mobile',
+      modul: 'Mobile', entitasId: t.id, entitasLabel: t.jenis_tugas,
+      detail: 'Lampiran chat Anev diunggah dari aplikasi mobile'
+        + ' (nama file tidak dicatat)', req, statusHttp: 200 });
+    const rows = db.prepare(`SELECT d.*, u.nama AS pengirim_nama
+      FROM diskusi_anev d LEFT JOIN users u ON u.id=d.pengirim_id
+      WHERE d.litmas_id=? ORDER BY d.id ASC`).all(lit.id);
+    res.json({ ok: true, id: dokumenIdBaru,
+      lampiran: lampiranChatAnevMobileV473(lit),
+      pesan: rows.map(r => pesanChatAnevMobileV364(req.user, r)) });
+  });
+app.get('/api/mobile/v1/tugas/:id/anev/chat/lampiran/:dokumenId/unduh',
+  requireMobilePkV363, (req, res) => {
+    const { t, lit } = tugasChatAnevMobileV364(req.user, req.params.id);
+    if (!t) return res.status(404).json({ error: 'Tugas tidak ditemukan' });
+    const d = db.prepare(`SELECT * FROM dokumen
+      WHERE id=? AND litmas_id IN (?, ?||'.0') AND jenis IN (?, ?)`)
+      .get(req.params.dokumenId, sid(lit.id), sid(lit.id),
+        JENIS_DRAFT_LITMAS_V166, JENIS_LAMPIRAN_CHAT_ANEV_V473) || null;
+    if (!d) return res.status(404).json({ error: 'Lampiran tidak ditemukan' });
+    const berkas = pathUploadsAmanV177(d.nama_file);
+    if (!berkas || !fs.existsSync(berkas)) {
+      return res.status(404).json({ error: 'Lampiran tidak ditemukan' });
+    }
+    res.set('Cache-Control', 'private, no-store');
+    return res.download(berkas, namaUnduhanDokumenV180(d));
   });
 function pendaftaranSidangMobileV364(user, sk) {
   const diputuskan = KEPUTUSAN_DIPUTUSKAN.includes(sk.keputusan);
@@ -19274,7 +19411,7 @@ function koordinatTeksV270(d) {
 // jenis jalur khusus hanya lahir dari jalurnya masing-masing.
 const JENIS_DOKUMEN_UMUM_V153 = ['Surat Permintaan Litmas', 'Putusan Pengadilan', 'KTP', 'Surat Penjamin', 'Foto Klien (3 posisi)', 'Sidik Jari (Daktiloskopi)', 'Dokumen Penerimaan Klien', 'Dokumen Lain'];
 const JENIS_DOKUMEN_USULAN_V168 = 'Dokumen Usulan'; // v1.68 wajib saat Assign Layanan baru
-const JENIS_DOKUMEN_JALUR_KHUSUS_V153 = [...JENIS_DOKUMEN_BUKTI_LITMAS_V147, 'Sprint Litmas', 'Laporan Hasil Sidang TPP (Srikandi)', 'Bukti Pelaksanaan', 'Laporan Litmas Draft', JENIS_DOKUMEN_USULAN_V168, JENIS_LAPORAN_PENDAMPINGAN_V468]; // v4.68 laporan pendampingan satu pintu Tugas Saya
+const JENIS_DOKUMEN_JALUR_KHUSUS_V153 = [...JENIS_DOKUMEN_BUKTI_LITMAS_V147, 'Sprint Litmas', 'Laporan Hasil Sidang TPP (Srikandi)', 'Bukti Pelaksanaan', 'Laporan Litmas Draft', 'Lampiran Chat Anev', JENIS_DOKUMEN_USULAN_V168, JENIS_LAPORAN_PENDAMPINGAN_V468]; // v4.73 lampiran chat anev satu pintu chat // v4.68 laporan pendampingan satu pintu Tugas Saya
 const JENIS_DOKUMEN_REFERENSI_V153 = [...JENIS_DOKUMEN_UMUM_V153, ...JENIS_DOKUMEN_JALUR_KHUSUS_V153];
 function jenisDokumenKanonik(jenis) {
   const j = String(jenis || '').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -21398,6 +21535,7 @@ app.post('/api/litmas/:id/diskusi', requireAuth, requireMatrix('litmas', 'lihat'
   const info = db.prepare(`INSERT INTO diskusi_anev (litmas_id,alur_id,pengirim_id,pesan,sistem) VALUES (?,?,?, ?,0)`)
     .run(sid(l.id), sid(alur ? alur.id : null), sid(req.user.id), pesan);
   const row = db.prepare(`SELECT d.*, u.nama AS pengirim_nama FROM diskusi_anev d LEFT JOIN users u ON u.id=d.pengirim_id WHERE d.id=?`).get(info.lastInsertRowid);
+  siarkanPesanChatAnevV473(l.id, row); // v4.73 realtime
   res.json({ ok: true, id: info.lastInsertRowid, pesan: { id: row.id, pengirim_id: row.pengirim_id, pengirim_nama: row.pengirim_nama, sistem: false, pesan: row.pesan, created_at: row.created_at } });
 });
 
@@ -41291,6 +41429,74 @@ try {
 // tampil terisi begitu versi ini live.
 try { pastikanTabelLandingV348(); }
 catch (e) { console.log('Landing v3.49 start dilewati:', e.message); }
+// v4.73 — handshake websocket chat anev-PK (Fayhsa 30 Des
+// 2026 19:28 WIB): /ws/chat-anev?litmas_id= (web, cookie
+// sesi) atau ?tugas_id= (Mobile, header Authorization
+// Bearer token akses). Gerbang baca persis chat
+// (bolehDiskusiAnev / tugasChatAnevMobileV364); gagal =
+// socket ditutup, klien jatuh ke polling. Hanya dorong
+// pemberitahuan; kirim pesan tetap HTTP existing.
+function tolakUpgradeWsV473(socket, kode) {
+  try { socket.write('HTTP/1.1 ' + kode + ' Error\r\nConnection: close\r\n\r\n'); } catch (e) {}
+  socket.destroy();
+}
+function terimaUpgradeWsV473(req, socket, lit) {
+  const kunci = req.headers['sec-websocket-key'];
+  if (!kunci) return tolakUpgradeWsV473(socket, 400);
+  socket.write('HTTP/1.1 101 Switching Protocols\r\n'
+    + 'Upgrade: websocket\r\nConnection: Upgrade\r\n'
+    + 'Sec-WebSocket-Accept: '
+    + chatAnevWsV473.kunciTerimaWs(kunci) + '\r\n\r\n');
+  chatAnevWsV473.daftarWsV473(lit.id, socket);
+}
+function tanganiUpgradeWsV473(req, socket) {
+  let url;
+  try { url = new URL(req.url, 'http://localhost'); }
+  catch (e) { return tolakUpgradeWsV473(socket, 400); }
+  if (url.pathname !== '/ws/chat-anev') {
+    return tolakUpgradeWsV473(socket, 404);
+  }
+  const tugasId = url.searchParams.get('tugas_id');
+  if (tugasId) { // Mobile: token akses Bearer
+    const cocok = /^Bearer\s+(.+)$/i.exec(req.headers.authorization || '');
+    if (!cocok) return tolakUpgradeWsV473(socket, 401);
+    const sesi = db.prepare('SELECT * FROM mobile_sesi WHERE akses_hash=?')
+      .get(mobileV363.hashTokenV363(cocok[1].trim()));
+    if (!sesi || sesi.dicabut_pada || Date.now() > sesi.akses_sampai) {
+      return tolakUpgradeWsV473(socket, 401);
+    }
+    const u = db.prepare('SELECT * FROM users WHERE id=? AND aktif=1')
+      .get(sesi.user_id);
+    if (!u || u.peran !== 'PK' || u.must_change_password) {
+      return tolakUpgradeWsV473(socket, 403);
+    }
+    const { t, lit } = tugasChatAnevMobileV364(u, tugasId);
+    if (!t) return tolakUpgradeWsV473(socket, 404);
+    return terimaUpgradeWsV473(req, socket, lit);
+  }
+  // Web: cookie sesi existing lewat middleware sesi.
+  const resPalsu = { setHeader() {}, getHeader() { return undefined; },
+    end() {}, on() {} };
+  sesiMiddlewareV473(req, resPalsu, () => {
+    const userId = req.session && req.session.userId;
+    const terakhir = Number((req.session || {}).terakhirAktif || 0);
+    if (!userId || (terakhir && Date.now() - terakhir > SESSION_IDLE_MS)) {
+      return tolakUpgradeWsV473(socket, 401);
+    }
+    const u = db.prepare('SELECT * FROM users WHERE id=? AND aktif=1')
+      .get(userId);
+    if (!u) return tolakUpgradeWsV473(socket, 401);
+    const lit = db.prepare('SELECT * FROM litmas WHERE id=?')
+      .get(url.searchParams.get('litmas_id'));
+    if (!lit || (u.peran !== 'ADMIN_TU' && litmasAtauKlienTerarsip(lit))) {
+      return tolakUpgradeWsV473(socket, 404);
+    }
+    if (!bolehDiskusiAnev(u, lit, false)) {
+      return tolakUpgradeWsV473(socket, 403);
+    }
+    terimaUpgradeWsV473(req, socket, lit);
+  });
+}
 const serverHttpV211 = app.listen(PORT, () => {
   // v3.26 — slide login lama tanpa berkas unduhan dicoba
   // segera saat server start di latar (tidak menahan login).
@@ -41313,6 +41519,7 @@ const serverHttpV211 = app.listen(PORT, () => {
     sapuPengingatTenggat(hariIniLocal()).catch(e => console.log('v1.30 sapu uji dilewati:', e.message));
   }
 });
+serverHttpV211.on('upgrade', tanganiUpgradeWsV473); // v4.73
 serverHttpV211.on('error', (err) => {
   if (err && err.code === 'EADDRINUSE') {
     console.error(`MONALISA ${versiAplikasiDiDiskV211() || ''} TIDAK jalan: port ${PORT} sudah dipakai instance lain. `
