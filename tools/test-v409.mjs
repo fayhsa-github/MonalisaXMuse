@@ -9,7 +9,7 @@ const server = readFileSync('server.js', 'utf8');
 let lulus = 0, gagal = 0;
 const cek = (nama, ok) => { ok ? lulus++ : gagal++;
   console.log((ok ? '✓ ' : '✗ ') + nama); };
-cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.75'"));
+cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.76'"));
 cek('kepala status ringkas + chip rencana/pemeriksa',
   app.includes('bukti-kepala-v409')
   && app.includes("split(' — ')[0]")

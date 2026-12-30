@@ -2,91 +2,231 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Wajib Lapor — Monalisa Bapas Kelas I Jakarta Barat</title>
 <link rel="icon" href="/favicon.svg">
 <style>
 @font-face{font-family:'Plus Jakarta Sans';src:url('/fonts/PlusJakartaSans-latin-wght.woff2') format('woff2');font-weight:200 800}
 *{box-sizing:border-box;margin:0;padding:0}
-:root{--navy:#16305c;--navy2:#0f2347;--emas:#c9a227;--emas2:#e7c65a;--ink:#14213d;--redup:#5b6b8c;--garis:#d8e0ee}
-body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:linear-gradient(150deg,#0f2347,#16305c 55%,#24457c);color:#fff;min-height:100vh;overflow-x:hidden}
+:root{--navy:#16305c;--navy2:#0f2347;--navy3:#24457c;--emas:#c9a227;--emas2:#e7c65a;--emas3:#f6df8f;--ink:#14213d;--redup:#5b6b8c;--garis:#d8e0ee;--hijau:#1c9e5f}
+html,body{height:100%}
+body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#fff;height:100dvh;overflow:hidden;
+  background:radial-gradient(1100px 620px at 88% -10%,rgba(231,198,90,.28),transparent 60%),
+    radial-gradient(900px 700px at -10% 110%,rgba(70,130,220,.35),transparent 60%),
+    linear-gradient(150deg,#0b1c3a,#16305c 55%,#24457c)}
+/* ---------- latar motion graphic ---------- */
 .latar{position:fixed;inset:0;overflow:hidden;pointer-events:none}
-.blob{position:absolute;border-radius:50%;filter:blur(2px);opacity:.5;animation:melayang 14s ease-in-out infinite alternate}
+.latar::before{content:'';position:absolute;inset:0;
+  background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);
+  background-size:54px 54px;
+  -webkit-mask-image:radial-gradient(80% 70% at 50% 40%,#000,transparent);
+  mask-image:radial-gradient(80% 70% at 50% 40%,#000,transparent)}
+.blob{position:absolute;border-radius:50%;filter:blur(2px);opacity:.55;animation:melayang 14s ease-in-out infinite alternate}
 .blob.a{width:46vmax;height:46vmax;left:-14vmax;top:-18vmax;background:radial-gradient(circle at 35% 35%,rgba(231,198,90,.55),rgba(201,162,39,0) 65%)}
 .blob.b{width:38vmax;height:38vmax;right:-12vmax;bottom:-16vmax;background:radial-gradient(circle at 60% 40%,rgba(90,140,220,.6),rgba(36,69,124,0) 65%);animation-delay:-6s}
 .blob.c{width:20vmax;height:20vmax;right:16vmax;top:-8vmax;background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.28),rgba(255,255,255,0) 65%);animation-delay:-3s}
 @keyframes melayang{from{transform:translate(0,0) scale(1)}to{transform:translate(4vmax,3vmax) scale(1.12)}}
 .cincin{position:absolute;border:2px solid rgba(231,198,90,.35);border-radius:50%;animation:denyut 5s ease-out infinite}
-.cincin.a{width:34vmin;height:34vmin;right:6vmin;top:10vmin}
-.cincin.b{width:34vmin;height:34vmin;right:6vmin;top:10vmin;animation-delay:2.5s}
+.cincin.a{width:34vmin;height:34vmin;right:5vmin;top:9vmin}
+.cincin.b{width:34vmin;height:34vmin;right:5vmin;top:9vmin;animation-delay:2.5s}
 @keyframes denyut{0%{transform:scale(.55);opacity:.8}100%{transform:scale(1.25);opacity:0}}
-@media (prefers-reduced-motion:reduce){.blob,.cincin,.geser{animation:none!important}}
-main{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:28px 28px 40px;min-height:100vh;display:flex;flex-direction:column}
-.kepala{display:flex;align-items:center;justify-content:space-between;gap:20px}
-.kepala .logo-monalisa{height:54px;background:rgba(255,255,255,.94);border-radius:14px;padding:7px 14px}
-.kepala .logo-kemen{height:64px;background:rgba(255,255,255,.94);border-radius:14px;padding:6px 12px}
-.layar{display:none;flex:1;flex-direction:column;justify-content:center;padding:34px 0 10px}
-.layar.aktif{display:flex}
-h1{font-size:clamp(38px,6vw,68px);line-height:1.08;font-weight:800;letter-spacing:-.5px}
-h1 .emas{color:var(--emas2)}
-.sub{font-size:clamp(17px,2.2vw,23px);color:#dbe6f7;margin-top:16px;max-width:760px;line-height:1.55}
-.langkah{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px;margin-top:38px}
-.kartu-langkah{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.22);border-radius:22px;padding:24px;backdrop-filter:blur(6px)}
-.kartu-langkah .nomor{width:46px;height:46px;border-radius:50%;background:linear-gradient(140deg,var(--emas2),var(--emas));color:var(--navy2);font-weight:800;font-size:21px;display:flex;align-items:center;justify-content:center;margin-bottom:14px}
-.kartu-langkah h3{font-size:20px;margin-bottom:8px}
-.kartu-langkah p{color:#dbe6f7;line-height:1.55;font-size:16px}
-.aturan{margin-top:26px;background:rgba(15,35,71,.55);border:1px solid rgba(231,198,90,.45);border-radius:22px;padding:22px 26px}
-.aturan h3{color:var(--emas2);font-size:19px;margin-bottom:10px}
-.aturan li{margin:6px 0 6px 20px;color:#e8effa;line-height:1.55;font-size:16.5px}
-.tombol-besar{margin-top:34px;align-self:flex-start;background:linear-gradient(140deg,var(--emas2),var(--emas));color:var(--navy2);border:0;border-radius:999px;padding:20px 42px;font:inherit;font-size:22px;font-weight:800;cursor:pointer;box-shadow:0 14px 34px rgba(0,0,0,.35)}
+.partikel{position:absolute;width:7px;height:7px;border-radius:50%;background:var(--emas2);opacity:.0;animation:naik 9s linear infinite}
+@keyframes naik{0%{transform:translateY(24px);opacity:0}18%{opacity:.75}100%{transform:translateY(-46vh);opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* ---------- rangka satu layar tanpa scroll ---------- */
+main{position:relative;z-index:1;height:100dvh;max-width:1320px;margin:0 auto;
+  padding:clamp(10px,2vh,24px) clamp(14px,3vw,42px) clamp(8px,1.6vh,18px);
+  display:flex;flex-direction:column;overflow:hidden}
+.kepala{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none}
+.kepala .logo-monalisa{height:clamp(38px,6.4vh,56px);background:rgba(255,255,255,.95);border-radius:14px;padding:6px 14px;box-shadow:0 10px 26px rgba(0,0,0,.28)}
+.kepala .logo-kemen{height:clamp(44px,7.4vh,66px);background:rgba(255,255,255,.95);border-radius:14px;padding:5px 12px;box-shadow:0 10px 26px rgba(0,0,0,.28)}
+.layar{display:none;flex:1;min-height:0;flex-direction:column;justify-content:center;overflow:hidden;padding-top:clamp(8px,1.8vh,20px)}
+.layar.aktif{display:flex;animation:masuk .45s cubic-bezier(.2,.9,.25,1)}
+@keyframes masuk{from{opacity:0;transform:translateY(16px) scale(.995)}to{opacity:1;transform:none}}
+.kaki{flex:none;color:#9db6dd;font-size:clamp(11.5px,1.6vh,14.5px);text-align:center;padding-top:clamp(6px,1.4vh,16px)}
+/* ---------- layar diam / idle ---------- */
+.diam-grid{display:grid;grid-template-columns:1.04fr .96fr;gap:clamp(16px,3vw,44px);align-items:center;min-height:0;flex:1}
+.lencana-atas{display:inline-flex;align-items:center;gap:9px;background:rgba(231,198,90,.14);border:1px solid rgba(231,198,90,.5);
+  color:var(--emas3);border-radius:999px;padding:7px 16px;font-size:clamp(12.5px,1.8vh,15px);font-weight:800;letter-spacing:.4px}
+.lencana-atas .titik{width:9px;height:9px;border-radius:50%;background:var(--emas2);box-shadow:0 0 0 0 rgba(231,198,90,.7);animation:pulse 1.8s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 11px rgba(231,198,90,0)}100%{box-shadow:0 0 0 0 rgba(231,198,90,0)}}
+h1{font-size:clamp(34px,min(5.4vw,9.5vh),70px);line-height:1.05;font-weight:800;letter-spacing:-.8px;margin-top:clamp(10px,2vh,20px)}
+h1 .emas{background:linear-gradient(100deg,var(--emas3),var(--emas2) 45%,var(--emas));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{font-size:clamp(15px,min(1.7vw,2.6vh),21px);color:#dbe6f7;margin-top:clamp(8px,1.8vh,16px);line-height:1.5;max-width:600px}
+.tombol-besar{position:relative;overflow:hidden;margin-top:clamp(16px,3.4vh,34px);display:inline-flex;align-items:center;gap:14px;
+  background:linear-gradient(140deg,var(--emas3),var(--emas2) 45%,var(--emas));color:var(--navy2);border:0;border-radius:999px;
+  padding:clamp(15px,2.6vh,22px) clamp(28px,3.4vw,46px);font:inherit;font-size:clamp(19px,min(2.2vw,3.2vh),25px);font-weight:800;cursor:pointer;
+  box-shadow:0 18px 40px rgba(201,162,39,.38),inset 0 1px 0 rgba(255,255,255,.65);transition:transform .15s}
+.tombol-besar:hover{transform:translateY(-2px) scale(1.01)}
 .tombol-besar:active{transform:scale(.98)}
-.jam{color:#bcd0ee;font-size:17px;margin-top:20px}
-.panel{background:#fff;color:var(--ink);border-radius:26px;padding:34px;box-shadow:0 24px 60px rgba(0,0,0,.35)}
-.panel h2{font-size:32px;color:var(--navy);margin-bottom:8px}
-.panel p{color:var(--redup);line-height:1.55;font-size:17px}
-video.kamera{width:100%;max-height:52vh;object-fit:cover;border-radius:20px;background:#0b1830;margin-top:20px}
-.bingkai-pindai{position:relative;margin-top:20px}
-.bingkai-pindai video{margin-top:0}
-.garis-pindai{position:absolute;left:12%;right:12%;height:4px;border-radius:4px;background:var(--emas2);box-shadow:0 0 18px var(--emas2);animation:geser 2.4s ease-in-out infinite alternate;pointer-events:none}
-@keyframes geser{from{top:14%}to{top:84%}}
-.biodata{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;margin-top:22px}
-.biodata div{background:#f2f6fd;border:1px solid var(--garis);border-radius:16px;padding:16px 18px}
-.biodata small{display:block;color:var(--redup);font-size:13px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;margin-bottom:5px}
-.biodata b{font-size:20px;color:var(--navy)}
-.aksi{display:flex;gap:14px;flex-wrap:wrap;margin-top:26px}
-.tombol{border:0;border-radius:999px;padding:16px 32px;font:inherit;font-size:18px;font-weight:800;cursor:pointer}
-.tombol.utama{background:linear-gradient(140deg,var(--emas2),var(--emas));color:var(--navy2)}
-.tombol.navy{background:var(--navy);color:#fff}
-.tombol.garis{background:#fff;color:var(--navy);border:2px solid var(--garis)}
-.tombol:disabled{opacity:.55;cursor:wait}
-.galat{display:none;margin-top:18px;background:#fdecec;border:1px solid #f3b8b8;color:#8c1d1d;border-radius:16px;padding:16px 18px;font-size:17px;line-height:1.5}
-.galat.tampil{display:block}
-.hitung-mundur{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:150px;font-weight:800;color:#fff;text-shadow:0 8px 40px rgba(0,0,0,.6);pointer-events:none}
+.tombol-besar::after{content:'';position:absolute;top:0;bottom:0;width:44%;left:-60%;transform:skewX(-22deg);
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);animation:kilau 2.8s ease-in-out infinite}
+@keyframes kilau{0%,55%{left:-60%}100%{left:130%}}
+.tombol-besar svg{width:1.25em;height:1.25em;flex:none}
+.jam{display:flex;align-items:center;gap:9px;color:#bcd0ee;font-size:clamp(13.5px,2vh,17px);margin-top:clamp(10px,2.2vh,20px);font-weight:600}
+.jam svg{width:1.1em;height:1.1em;color:var(--emas2)}
+.diam-kanan{display:flex;flex-direction:column;gap:clamp(10px,1.8vh,18px);min-height:0}
+.langkah{display:grid;grid-template-columns:1fr 1fr;gap:clamp(9px,1.6vh,16px)}
+.kartu-langkah{background:linear-gradient(160deg,rgba(255,255,255,.13),rgba(255,255,255,.06));
+  border:1px solid rgba(255,255,255,.22);border-radius:20px;padding:clamp(12px,2.2vh,22px);
+  backdrop-filter:blur(8px);box-shadow:0 14px 32px rgba(0,0,0,.22);animation:naikKartu .7s cubic-bezier(.2,.9,.25,1) both}
+.kartu-langkah:nth-child(2){animation-delay:.08s}.kartu-langkah:nth-child(3){animation-delay:.16s}.kartu-langkah:nth-child(4){animation-delay:.24s}
+@keyframes naikKartu{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+.kartu-langkah .nomor{width:clamp(34px,5vh,46px);height:clamp(34px,5vh,46px);border-radius:14px;
+  background:linear-gradient(140deg,var(--emas3),var(--emas));color:var(--navy2);font-weight:800;
+  font-size:clamp(16px,2.6vh,21px);display:flex;align-items:center;justify-content:center;margin-bottom:clamp(7px,1.4vh,13px);
+  box-shadow:0 8px 18px rgba(201,162,39,.4)}
+.kartu-langkah h3{font-size:clamp(15.5px,2.4vh,19.5px);margin-bottom:5px}
+.kartu-langkah p{color:#dbe6f7;line-height:1.45;font-size:clamp(12.5px,1.9vh,15.5px)}
+.aturan{background:rgba(11,28,58,.62);border:1px solid rgba(231,198,90,.45);border-radius:20px;
+  padding:clamp(12px,2.2vh,20px) clamp(16px,2vw,24px);backdrop-filter:blur(8px)}
+.aturan h3{color:var(--emas2);font-size:clamp(14.5px,2.2vh,18px);margin-bottom:7px;display:flex;align-items:center;gap:9px}
+.aturan h3 svg{width:1.15em;height:1.15em}
+.aturan ul{list-style:none}
+.aturan li{position:relative;padding-left:22px;margin:clamp(3px,.8vh,6px) 0;color:#e8effa;line-height:1.42;font-size:clamp(12.5px,1.9vh,15.5px)}
+.aturan li::before{content:'';position:absolute;left:2px;top:.52em;width:8px;height:8px;border-radius:3px;background:var(--emas2);transform:rotate(45deg)}
+/* ---------- panel langkah aktif ---------- */
+.panel{flex:1;min-height:0;display:flex;flex-direction:column;background:linear-gradient(180deg,#fff,#f4f8ff);
+  color:var(--ink);border-radius:26px;padding:clamp(16px,3vh,32px) clamp(18px,3vw,36px);
+  box-shadow:0 28px 64px rgba(0,0,0,.38);overflow:hidden}
+.panel h2{font-size:clamp(23px,min(3vw,4.4vh),34px);color:var(--navy);letter-spacing:-.4px}
+.panel p{color:var(--redup);line-height:1.45;font-size:clamp(14.5px,2.2vh,17.5px);margin-top:5px}
+.kepala-panel{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;flex:none;flex-wrap:wrap}
+.progres{display:flex;align-items:center;gap:0;flex:none;margin-top:4px}
+.progres .tahap{display:flex;flex-direction:column;align-items:center;gap:5px;width:74px;text-align:center}
+.progres .bulat{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-weight:800;font-size:15px;background:#e6edf8;color:var(--redup);border:2px solid var(--garis);transition:all .3s}
+.progres .tahap small{font-size:11.5px;font-weight:700;color:var(--redup)}
+.progres .garis-progres{width:34px;height:3px;border-radius:3px;background:var(--garis);margin-bottom:22px}
+.progres .tahap.selesai .bulat{background:var(--hijau);border-color:var(--hijau);color:#fff}
+.progres .tahap.kini .bulat{background:linear-gradient(140deg,var(--emas3),var(--emas));border-color:var(--emas);color:var(--navy2);
+  box-shadow:0 0 0 6px rgba(231,198,90,.25)}
+.progres .tahap.kini small{color:var(--navy)}
+/* kamera */
+.bingkai-pindai{position:relative;flex:1;min-height:0;margin-top:clamp(12px,2.4vh,22px);border-radius:22px;overflow:hidden;
+  background:radial-gradient(600px 300px at 50% 0%,#1d3a6e,#0b1830);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 18px 40px rgba(15,35,71,.3)}
+.bingkai-pindai video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#videoFoto{transform:scaleX(-1)}
+.sudut{position:absolute;width:52px;height:52px;border:5px solid var(--emas2);pointer-events:none;z-index:3;
+  filter:drop-shadow(0 4px 10px rgba(0,0,0,.45))}
+.sudut.kiri-atas{left:18px;top:18px;border-right:0;border-bottom:0;border-radius:18px 0 0 0}
+.sudut.kanan-atas{right:18px;top:18px;border-left:0;border-bottom:0;border-radius:0 18px 0 0}
+.sudut.kiri-bawah{left:18px;bottom:18px;border-right:0;border-top:0;border-radius:0 0 0 18px}
+.sudut.kanan-bawah{right:18px;bottom:18px;border-left:0;border-top:0;border-radius:0 0 18px 0}
+.garis-pindai{position:absolute;left:14%;right:14%;height:4px;border-radius:4px;z-index:2;
+  background:linear-gradient(90deg,transparent,var(--emas2),transparent);
+  box-shadow:0 0 22px var(--emas2);animation:geser 2.4s ease-in-out infinite alternate;pointer-events:none}
+@keyframes geser{from{top:13%}to{top:85%}}
+.status-kamera{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:4;white-space:nowrap;
+  display:inline-flex;align-items:center;gap:9px;background:rgba(11,28,58,.78);color:#fff;backdrop-filter:blur(6px);
+  border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:9px 18px;font-size:14.5px;font-weight:700}
+.status-kamera .titik{width:9px;height:9px;border-radius:50%;background:#ff5d5d;animation:pulse 1.6s infinite}
+.hitung-mundur{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;z-index:5;
+  background:radial-gradient(circle at 50% 50%,rgba(11,28,58,.12),rgba(11,28,58,.42));pointer-events:none}
 .hitung-mundur.tampil{display:flex}
-img.hasil-foto{width:100%;max-height:54vh;object-fit:cover;border-radius:20px;margin-top:20px}
-.terima-kasih{text-align:center;padding:30px 10px}
-.terima-kasih .centang{width:110px;height:110px;margin:0 auto 24px;border-radius:50%;background:linear-gradient(140deg,#2e9e62,#1c7a49);display:flex;align-items:center;justify-content:center;font-size:58px;color:#fff}
-.manual{margin-top:22px;border-top:1px solid var(--garis);padding-top:18px}
-.manual label{font-size:15px;color:var(--redup);font-weight:700}
-.manual .baris{display:flex;gap:10px;margin-top:8px;flex-wrap:wrap}
-.manual input{flex:1;min-width:240px;font:inherit;font-size:17px;padding:13px 16px;border:2px solid var(--garis);border-radius:14px}
-table.rekap{width:100%;border-collapse:collapse;margin-top:20px;font-size:16.5px}
-table.rekap th{text-align:left;color:var(--redup);font-size:13px;text-transform:uppercase;letter-spacing:.4px;padding:10px;border-bottom:2px solid var(--garis)}
-table.rekap td{padding:12px 10px;border-bottom:1px solid var(--garis);vertical-align:middle}
-table.rekap img{width:86px;height:64px;object-fit:cover;border-radius:12px;background:#e8eef8}
-.lencana{display:inline-block;border-radius:999px;padding:4px 12px;font-size:13.5px;font-weight:800}
+.hitung-mundur .angka{font-size:clamp(90px,24vh,170px);line-height:1;font-weight:800;color:#fff;
+  text-shadow:0 10px 44px rgba(0,0,0,.65);animation:detak 1s ease-in-out infinite}
+@keyframes detak{0%{transform:scale(1.14)}100%{transform:scale(1)}}
+.hitung-mundur .pesan{color:#fff;font-weight:800;font-size:clamp(16px,2.6vh,21px);text-shadow:0 4px 18px rgba(0,0,0,.7);margin-top:6px}
+.bilah-hitung{width:min(420px,72%);height:9px;border-radius:9px;background:rgba(255,255,255,.3);margin-top:16px;overflow:hidden}
+.bilah-hitung i{display:block;height:100%;width:100%;border-radius:9px;background:linear-gradient(90deg,var(--emas3),var(--emas))}
+.kilat{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:6}
+.kilat.nyala{animation:kilatFoto .45s ease-out}
+@keyframes kilatFoto{0%{opacity:.92}100%{opacity:0}}
+img.hasil-foto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+/* biodata */
+.biodata{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(9px,1.8vh,16px);margin-top:clamp(12px,2.6vh,24px);flex:1;align-content:center;min-height:0}
+.biodata div{background:linear-gradient(160deg,#f2f6fd,#e9f0fb);border:1px solid var(--garis);border-radius:18px;
+  padding:clamp(11px,2.2vh,19px) clamp(14px,1.8vw,20px);animation:naikKartu .55s cubic-bezier(.2,.9,.25,1) both}
+.biodata div:nth-child(2){animation-delay:.06s}.biodata div:nth-child(3){animation-delay:.12s}
+.biodata div:nth-child(4){animation-delay:.18s}.biodata div:nth-child(5){animation-delay:.24s}
+.biodata div:nth-child(6){animation-delay:.3s}.biodata div:nth-child(7){animation-delay:.36s}
+.biodata div.jadwal{background:linear-gradient(150deg,#fdf6dd,#f9ecc0);border-color:rgba(201,162,39,.55)}
+.biodata small{display:block;color:var(--redup);font-size:12px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;margin-bottom:5px}
+.biodata b{font-size:clamp(16px,min(1.9vw,2.9vh),22px);color:var(--navy);line-height:1.25}
+/* tombol aksi */
+.aksi{display:flex;gap:13px;flex-wrap:wrap;margin-top:clamp(12px,2.6vh,24px);flex:none;align-items:center}
+.tombol{position:relative;overflow:hidden;border:0;border-radius:999px;padding:clamp(13px,2.3vh,18px) clamp(22px,2.8vw,36px);
+  font:inherit;font-size:clamp(16px,2.5vh,19.5px);font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:11px;
+  transition:transform .15s,box-shadow .15s}
+.tombol svg{width:1.2em;height:1.2em;flex:none}
+.tombol:hover{transform:translateY(-2px)}
+.tombol:active{transform:scale(.98)}
+.tombol.utama{background:linear-gradient(140deg,var(--emas3),var(--emas2) 45%,var(--emas));color:var(--navy2);
+  box-shadow:0 14px 30px rgba(201,162,39,.4),inset 0 1px 0 rgba(255,255,255,.65)}
+.tombol.utama::after{content:'';position:absolute;top:0;bottom:0;width:42%;left:-60%;transform:skewX(-22deg);
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);animation:kilau 3.2s ease-in-out infinite}
+.tombol.navy{background:linear-gradient(140deg,var(--navy3),var(--navy));color:#fff;box-shadow:0 12px 26px rgba(22,48,92,.35)}
+.tombol.garis{background:#fff;color:var(--navy);border:2px solid var(--garis)}
+.tombol:disabled{opacity:.55;cursor:wait;transform:none}
+.galat{display:none;margin-top:14px;background:#fdecec;border:1px solid #f3b8b8;color:#8c1d1d;border-radius:16px;
+  padding:13px 17px;font-size:clamp(14px,2.1vh,16.5px);line-height:1.45;flex:none}
+.galat.tampil{display:block;animation:masuk .3s}
+.manual{margin-top:clamp(10px,2vh,18px);border-top:1px dashed var(--garis);padding-top:clamp(9px,1.8vh,15px);flex:none}
+.manual label{font-size:14px;color:var(--redup);font-weight:700}
+.manual .baris{display:flex;gap:10px;margin-top:8px}
+.manual input{flex:1;min-width:0;font:inherit;font-size:16px;padding:12px 16px;border:2px solid var(--garis);border-radius:14px}
+.manual input:focus{outline:3px solid rgba(231,198,90,.55);border-color:var(--emas)}
+/* terima kasih */
+.terima-kasih{text-align:center;align-items:center;justify-content:center}
+.terima-kasih .centang{width:clamp(88px,16vh,124px);height:clamp(88px,16vh,124px);margin:0 auto clamp(14px,3vh,26px);border-radius:50%;
+  background:linear-gradient(140deg,#2e9e62,#17663c);display:flex;align-items:center;justify-content:center;color:#fff;
+  box-shadow:0 0 0 14px rgba(28,158,95,.16),0 22px 44px rgba(23,102,60,.4);animation:munculCentang .6s cubic-bezier(.2,1.4,.4,1) both}
+.terima-kasih .centang svg{width:56%;height:56%}
+@keyframes munculCentang{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+.terima-kasih p{max-width:640px}
+/* rekap */
+#isiRekap{flex:1;min-height:0;overflow:auto;margin-top:14px;border:1px solid var(--garis);border-radius:18px}
+table.rekap{width:100%;border-collapse:collapse;font-size:15.5px}
+table.rekap th{position:sticky;top:0;background:#eef3fb;text-align:left;color:var(--redup);font-size:12px;
+  text-transform:uppercase;letter-spacing:.4px;padding:11px 12px;border-bottom:2px solid var(--garis);z-index:1}
+table.rekap td{padding:11px 12px;border-bottom:1px solid var(--garis);vertical-align:middle}
+table.rekap img{width:86px;height:62px;object-fit:cover;border-radius:12px;background:#e8eef8}
+.lencana{display:inline-block;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:800;white-space:nowrap}
 .lencana.menunggu{background:#fdf3d7;color:#7a5c00}
 .lencana.valid{background:#e2f4e8;color:#17663c}
 .lencana.tolak{background:#fdecec;color:#8c1d1d}
-input[type=date]{font:inherit;font-size:17px;padding:12px 14px;border:2px solid var(--garis);border-radius:14px}
-.kaki{color:#9db6dd;font-size:14.5px;text-align:center;padding-top:18px}
-@media (max-width:640px){main{padding:18px}.kepala .logo-monalisa{height:42px}.kepala .logo-kemen{height:50px}.panel{padding:22px}}
+input[type=date]{font:inherit;font-size:16.5px;padding:12px 14px;border:2px solid var(--garis);border-radius:14px}
+/* ---------- responsive: tetap satu layar ---------- */
+@media (max-width:900px){
+  .diam-grid{grid-template-columns:1fr;gap:clamp(10px,2vh,18px);align-content:center}
+  .sub{max-width:none}
+  .biodata{grid-template-columns:1fr 1fr}
+  .progres .tahap{width:58px}.progres .garis-progres{width:18px}
+}
+@media (max-width:560px){
+  .kepala .logo-monalisa{height:36px;padding:5px 10px}
+  .kepala .logo-kemen{height:42px;padding:4px 9px}
+  .kartu-langkah p{display:none}
+  .aturan li:nth-child(n+3){display:none}
+  .progres{display:none}
+  .manual .baris{flex-direction:row}
+  .tombol{flex:1;justify-content:center;padding-left:14px;padding-right:14px}
+  .aksi .tombol.garis{flex:0 1 auto}
+}
+@media (max-height:640px){
+  .kartu-langkah p{display:none}
+  .aturan li{font-size:12.5px}
+  .sub{display:none}
+  .kaki{display:none}
+}
+@media (max-height:500px){
+  .aturan{display:none}
+  .langkah{grid-template-columns:repeat(4,1fr)}
+  .kartu-langkah h3{font-size:13.5px}
+}
 </style>
 </head>
 <body>
 <div class="latar" aria-hidden="true">
   <div class="blob a"></div><div class="blob b"></div><div class="blob c"></div>
   <div class="cincin a"></div><div class="cincin b"></div>
+  <span class="partikel" style="left:12%;bottom:8%"></span>
+  <span class="partikel" style="left:26%;bottom:4%;animation-delay:-2.5s"></span>
+  <span class="partikel" style="left:58%;bottom:6%;animation-delay:-5s"></span>
+  <span class="partikel" style="left:78%;bottom:3%;animation-delay:-7s"></span>
+  <span class="partikel" style="left:90%;bottom:10%;animation-delay:-3.6s"></span>
 </div>
 <main>
   <header class="kepala">
@@ -96,35 +236,57 @@ input[type=date]{font:inherit;font-size:17px;padding:12px 14px;border:2px solid 
 
   <!-- Layar diam: informasi wajib lapor, motion graphic tanpa suara -->
   <section class="layar aktif" id="layarDiam">
-    <h1>Wajib Lapor,<br><span class="emas">semudah pindai barcode.</span></h1>
-    <p class="sub">Selamat datang di lobby Bapas Kelas I Jakarta Barat. Wajib lapor adalah janji baik kita bersama — Anda datang tepat waktu, kami mendampingi perjalanan Anda kembali ke masyarakat.</p>
-    <div class="langkah">
-      <div class="kartu-langkah"><div class="nomor">1</div><h3>Siapkan barcode Anda</h3><p>Barcode wajib lapor dibuatkan PK Anda dan hanya bisa dipakai satu kali. Bawa cetakannya atau tampilkan dari HP.</p></div>
-      <div class="kartu-langkah"><div class="nomor">2</div><h3>Pindai di layar ini</h3><p>Hadapkan barcode ke kamera. Nama dan jadwal wajib lapor Anda akan tampil untuk dicocokkan petugas lobby.</p></div>
-      <div class="kartu-langkah"><div class="nomor">3</div><h3>Foto bersama petugas</h3><p>Photo box memberi waktu 10 detik mengatur posisi. Foto bisa diulang sampai Anda puas.</p></div>
-      <div class="kartu-langkah"><div class="nomor">4</div><h3>Selesai, terima kasih</h3><p>Bukti kehadiran masuk ke PK Anda untuk divalidasi menjadi catatan bimbingan. Tidak perlu antre lama.</p></div>
+    <div class="diam-grid">
+      <div>
+        <span class="lencana-atas"><span class="titik"></span>LAYANAN WAJIB LAPOR LOBBY</span>
+        <h1>Wajib Lapor,<br><span class="emas">semudah pindai barcode.</span></h1>
+        <p class="sub">Selamat datang di lobby Bapas Kelas I Jakarta Barat. Wajib lapor adalah janji baik kita bersama — Anda datang tepat waktu, kami mendampingi perjalanan Anda kembali ke masyarakat.</p>
+        <button class="tombol-besar" id="tombolMulai">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10"/></svg>
+          Mulai Wajib Lapor
+        </button>
+        <div class="jam">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <span id="jamDiam"></span>
+        </div>
+      </div>
+      <div class="diam-kanan">
+        <div class="langkah">
+          <div class="kartu-langkah"><div class="nomor">1</div><h3>Siapkan barcode Anda</h3><p>Barcode wajib lapor dibuatkan PK Anda dan hanya bisa dipakai satu kali. Bawa cetakannya atau tampilkan dari HP.</p></div>
+          <div class="kartu-langkah"><div class="nomor">2</div><h3>Pindai di layar ini</h3><p>Hadapkan barcode ke kamera. Nama dan jadwal wajib lapor Anda akan tampil untuk dicocokkan petugas lobby.</p></div>
+          <div class="kartu-langkah"><div class="nomor">3</div><h3>Foto bersama petugas</h3><p>Photo box memberi waktu 10 detik mengatur posisi. Foto bisa diulang sampai Anda puas.</p></div>
+          <div class="kartu-langkah"><div class="nomor">4</div><h3>Selesai, terima kasih</h3><p>Bukti kehadiran masuk ke PK Anda untuk divalidasi menjadi catatan bimbingan. Tidak perlu antre lama.</p></div>
+        </div>
+        <div class="aturan">
+          <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3l7 3v5c0 5-3.2 8.4-7 10-3.8-1.6-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>
+            Aturan wajib lapor, dengan ramah kami ingatkan</h3>
+          <ul>
+            <li>Datang sesuai jadwal wajib lapor dari PK Anda; bila berhalangan, kabari PK sebelum jadwalnya.</li>
+            <li>Barcode bersifat pribadi dan sekali pakai — jangan diberikan ke orang lain.</li>
+            <li>Sampaikan perubahan alamat, nomor HP, atau pekerjaan kepada PK Anda.</li>
+            <li>Tidak wajib lapor berulang tanpa kabar dapat berakibat usulan pencabutan program.</li>
+          </ul>
+        </div>
+      </div>
     </div>
-    <div class="aturan">
-      <h3>Aturan wajib lapor, dengan ramah kami ingatkan</h3>
-      <ul>
-        <li>Datang sesuai jadwal wajib lapor dari PK Anda; bila berhalangan, kabari PK sebelum jadwalnya.</li>
-        <li>Barcode bersifat pribadi dan sekali pakai — jangan diberikan ke orang lain.</li>
-        <li>Sampaikan perubahan alamat, nomor HP, atau pekerjaan kepada PK Anda.</li>
-        <li>Tidak wajib lapor berulang tanpa kabar dapat berakibat usulan pencabutan program.</li>
-      </ul>
-    </div>
-    <button class="tombol-besar" id="tombolMulai">Mulai Wajib Lapor</button>
-    <div class="jam" id="jamDiam"></div>
   </section>
 
   <!-- Pindai barcode -->
   <section class="layar" id="layarPindai">
     <div class="panel">
-      <h2>Pindai barcode wajib lapor Anda</h2>
-      <p>Hadapkan barcode dari PK Anda ke kamera, jaga tetap di dalam bingkai sampai terbaca.</p>
+      <div class="kepala-panel">
+        <div>
+          <h2>Pindai barcode wajib lapor Anda</h2>
+          <p>Hadapkan barcode dari PK Anda ke kamera, jaga tetap di dalam bingkai sampai terbaca.</p>
+        </div>
+        <div class="progres" data-progres="1"></div>
+      </div>
       <div class="bingkai-pindai">
-        <video class="kamera" id="videoPindai" autoplay muted playsinline></video>
+        <video id="videoPindai" autoplay muted playsinline></video>
         <div class="garis-pindai"></div>
+        <span class="sudut kiri-atas"></span><span class="sudut kanan-atas"></span>
+        <span class="sudut kiri-bawah"></span><span class="sudut kanan-bawah"></span>
+        <div class="status-kamera"><span class="titik"></span><span id="statusPindai">Kamera mencari barcode…</span></div>
       </div>
       <div class="galat" id="galatPindai" role="alert"></div>
       <div class="manual">
@@ -141,11 +303,19 @@ input[type=date]{font:inherit;font-size:17px;padding:12px 14px;border:2px solid 
   <!-- Biodata + jadwal -->
   <section class="layar" id="layarBiodata">
     <div class="panel">
-      <h2 id="sapaBiodata">Selamat datang</h2>
-      <p>Petugas lobby, mohon cocokkan orangnya dengan biodata ini sebelum lanjut foto.</p>
+      <div class="kepala-panel">
+        <div>
+          <h2 id="sapaBiodata">Selamat datang</h2>
+          <p>Petugas lobby, mohon cocokkan orangnya dengan biodata ini sebelum lanjut foto.</p>
+        </div>
+        <div class="progres" data-progres="2"></div>
+      </div>
       <div class="biodata" id="isiBiodata"></div>
       <div class="aksi">
-        <button class="tombol utama" id="tombolKeFoto">Data Sesuai — Lanjut Foto</button>
+        <button class="tombol utama" id="tombolKeFoto">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+          Data Sesuai — Lanjut Foto
+        </button>
         <button class="tombol garis" data-kembali>Bukan Saya / Batal</button>
       </div>
     </div>
@@ -154,18 +324,40 @@ input[type=date]{font:inherit;font-size:17px;padding:12px 14px;border:2px solid 
   <!-- Photo box -->
   <section class="layar" id="layarFoto">
     <div class="panel">
-      <h2>Photo box wajib lapor</h2>
-      <p>Klien dan petugas lobby, silakan berpose bersama. Klik tombol foto, Anda punya <b>10 detik</b> mengatur posisi sebelum kamera mengambil gambar.</p>
-      <div class="bingkai-pindai">
-        <video class="kamera" id="videoFoto" autoplay muted playsinline></video>
-        <div class="hitung-mundur" id="hitungMundur"></div>
+      <div class="kepala-panel">
+        <div>
+          <h2>Photo box wajib lapor</h2>
+          <p>Klien dan petugas lobby, silakan berpose bersama. Klik tombol foto, Anda punya <b>10 detik</b> mengatur posisi.</p>
+        </div>
+        <div class="progres" data-progres="3"></div>
       </div>
-      <img class="hasil-foto" id="hasilFoto" alt="Hasil foto wajib lapor" hidden>
+      <div class="bingkai-pindai">
+        <video id="videoFoto" autoplay muted playsinline></video>
+        <img class="hasil-foto" id="hasilFoto" alt="Hasil foto wajib lapor" hidden>
+        <span class="sudut kiri-atas"></span><span class="sudut kanan-atas"></span>
+        <span class="sudut kiri-bawah"></span><span class="sudut kanan-bawah"></span>
+        <div class="status-kamera" id="statusFoto"><span class="titik"></span>Siap berpose bersama petugas</div>
+        <div class="hitung-mundur" id="hitungMundur">
+          <div class="angka" id="angkaHitung">10</div>
+          <div class="pesan">Atur posisi… senyum!</div>
+          <div class="bilah-hitung"><i id="bilahHitung"></i></div>
+        </div>
+        <div class="kilat" id="kilatFoto"></div>
+      </div>
       <div class="galat" id="galatFoto" role="alert"></div>
       <div class="aksi">
-        <button class="tombol utama" id="tombolAmbil">Ambil Foto</button>
-        <button class="tombol navy" id="tombolUlangi" hidden>Ulangi Foto</button>
-        <button class="tombol utama" id="tombolSelesai" hidden>Foto Sudah Oke — Selesai</button>
+        <button class="tombol utama" id="tombolAmbil">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+          Ambil Foto
+        </button>
+        <button class="tombol navy" id="tombolUlangi" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg>
+          Ulangi Foto
+        </button>
+        <button class="tombol utama" id="tombolSelesai" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg>
+          Foto Sudah Oke — Selesai
+        </button>
         <button class="tombol garis" data-kembali>Batal</button>
       </div>
     </div>
@@ -174,7 +366,9 @@ input[type=date]{font:inherit;font-size:17px;padding:12px 14px;border:2px solid 
   <!-- Terima kasih -->
   <section class="layar" id="layarTerimaKasih">
     <div class="panel terima-kasih">
-      <div class="centang">✓</div>
+      <div class="centang">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>
+      </div>
       <h2>Terima kasih!</h2>
       <p id="pesanTerimaKasih">Wajib lapor Anda sudah tercatat dan menunggu validasi PK. Sampai jumpa pada jadwal berikutnya, tetap semangat menjalani program bimbingan.</p>
     </div>
@@ -183,11 +377,15 @@ input[type=date]{font:inherit;font-size:17px;padding:12px 14px;border:2px solid 
   <!-- Rekapitulasi petugas -->
   <section class="layar" id="layarRekap">
     <div class="panel">
-      <h2>Rekapitulasi Wajib Lapor Kiosk</h2>
-      <p>Laporan harian wajib lapor lobby — khusus petugas yang sudah login Monalisa.</p>
-      <div class="aksi" style="align-items:center">
-        <input type="date" id="tanggalRekap">
-        <button class="tombol navy" id="tombolRekap">Tampilkan</button>
+      <div class="kepala-panel">
+        <div>
+          <h2>Rekapitulasi Wajib Lapor Kiosk</h2>
+          <p>Laporan harian wajib lapor lobby — khusus petugas yang sudah login Monalisa.</p>
+        </div>
+        <div class="aksi" style="margin-top:0;align-items:center">
+          <input type="date" id="tanggalRekap">
+          <button class="tombol navy" id="tombolRekap">Tampilkan</button>
+        </div>
       </div>
       <div class="galat" id="galatRekap" role="alert"></div>
       <div id="isiRekap"></div>
@@ -210,6 +408,14 @@ const fmtTgl = (iso) => {
     { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 };
 let aliranKamera = null, pindaiJalan = false, sesiKiosk = null;
+document.querySelectorAll('[data-progres]').forEach(el => {
+  const kini = Number(el.dataset.progres);
+  el.innerHTML = ['Pindai', 'Cocokkan', 'Foto', 'Selesai'].map((label, i) =>
+    (i ? '<span class="garis-progres"></span>' : '')
+    + '<span class="tahap ' + (i + 1 < kini ? 'selesai' : i + 1 === kini ? 'kini' : '')
+    + '"><span class="bulat">' + (i + 1 < kini ? '✓' : i + 1)
+    + '</span><small>' + label + '</small></span>').join('');
+});
 let fotoBlob = null, timerDiam = null, timerTerimaKasih = null;
 
 function tampilLayar(id) {
@@ -267,8 +473,8 @@ async function periksaKode(kode) {
     ['PK penanggung jawab', d.klien.pk_nama || '-'],
     ['Jadwal wajib lapor', fmtTgl(j.tanggal) + (j.lewat ? ' (sudah lewat)' : '')],
     ['Barcode berlaku sampai', fmtTgl(j.berlaku_sampai)],
-  ].map(([label, nilai]) =>
-    `<div><small>${esc(label)}</small><b>${esc(nilai || '-')}</b></div>`).join('');
+  ].map(([label, nilai], i) =>
+    `<div${i === 5 ? ' class="jadwal"' : ''}><small>${esc(label)}</small><b>${esc(nilai || '-')}</b></div>`).join('');
   tampilLayar('layarBiodata');
 }
 
@@ -282,6 +488,7 @@ async function mulaiPindai() {
     return;
   }
   pindaiJalan = true;
+  $('statusPindai').textContent = 'Kamera mencari barcode…';
   const video = $('videoPindai'), kanvas = $('kanvas');
   const ctx = kanvas.getContext('2d', { willReadFrequently: true });
   let detektor = null;
@@ -305,6 +512,7 @@ async function mulaiPindai() {
       }
       if (isi) {
         pindaiJalan = false;
+        $('statusPindai').textContent = 'Barcode terbaca, memeriksa…';
         try { await periksaKode(isi); }
         catch (e) {
           galat('galatPindai', e.message);
@@ -341,19 +549,29 @@ $('tombolAmbil').addEventListener('click', () => {
     return;
   }
   $('tombolAmbil').disabled = true;
-  const hitung = $('hitungMundur');
+  const hitung = $('hitungMundur'), angka = $('angkaHitung');
+  const bilah = $('bilahHitung');
   let sisa = 10;
-  hitung.textContent = sisa;
+  angka.textContent = sisa;
+  bilah.style.transition = 'none'; bilah.style.width = '100%';
   hitung.classList.add('tampil');
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    bilah.style.transition = 'width 10s linear'; bilah.style.width = '0%';
+  }));
   const jeda = setInterval(() => {
     sisa -= 1;
-    if (sisa > 0) { hitung.textContent = sisa; return; }
+    if (sisa > 0) { angka.textContent = sisa; return; }
     clearInterval(jeda);
     hitung.classList.remove('tampil');
     $('tombolAmbil').disabled = false;
+    const kilat = $('kilatFoto');
+    kilat.classList.remove('nyala'); void kilat.offsetWidth;
+    kilat.classList.add('nyala');
     const kanvas = $('kanvas');
     kanvas.width = video.videoWidth; kanvas.height = video.videoHeight;
-    kanvas.getContext('2d').drawImage(video, 0, 0);
+    const ctxFoto = kanvas.getContext('2d');
+    ctxFoto.translate(kanvas.width, 0); ctxFoto.scale(-1, 1);
+    ctxFoto.drawImage(video, 0, 0);
     kanvas.toBlob((blob) => {
       fotoBlob = blob;
       $('hasilFoto').src = URL.createObjectURL(blob);
@@ -362,11 +580,13 @@ $('tombolAmbil').addEventListener('click', () => {
       $('tombolAmbil').hidden = true;
       $('tombolUlangi').hidden = false;
       $('tombolSelesai').hidden = false;
+      $('statusFoto').lastChild.textContent = 'Hasil foto — ulangi bila belum oke';
     }, 'image/jpeg', 0.88);
   }, 1000);
 });
 $('tombolUlangi').addEventListener('click', () => {
   fotoBlob = null;
+  $('statusFoto').lastChild.textContent = 'Siap berpose bersama petugas';
   $('hasilFoto').hidden = true;
   $('videoFoto').hidden = false;
   $('tombolAmbil').hidden = false;
