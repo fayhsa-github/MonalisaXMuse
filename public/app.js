@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.69';
+const APP_VERSION = 'v4.70';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -3559,23 +3559,25 @@ function kodeRegisterLitmas(jenisKode, namaJenis, kategori) {
 // Historis + padanan aktifnya (pasal historis tidak diganti diam-diam).
 function labelRefTindakPidana(r) {
   if (!r) return '—';
-  let t = r.nama_baku || r.tindak_pidana || r.perkara || '—';
+  // v4.70 — deskripsi ayat/huruf tampil di pilihan
+  // referensi supaya petugas memilih yang persis.
+  let t = r.deskripsi || r.nama_baku || r.tindak_pidana || r.perkara || '—';
   if (r.status === 'HISTORIS') {
     t += ' (historis)';
-    if (r.padanan_pasal) t += ' → padanan Pasal ' + r.padanan_pasal + (r.padanan_ayat ? ' ayat (' + r.padanan_ayat + ')' : '') + ' ' + (r.padanan_undang_undang || '');
+    if (r.padanan_pasal) t += ' → padanan Pasal ' + r.padanan_pasal + (r.padanan_ayat ? ' ayat (' + r.padanan_ayat + ')' : '') + (r.padanan_huruf ? ' huruf ' + r.padanan_huruf : '') + ' ' + (r.padanan_undang_undang || '') + (r.padanan_deskripsi ? ' — ' + r.padanan_deskripsi : '');
     else if (r.padanan && r.padanan.pasal) t += ' → padanan Pasal ' + r.padanan.pasal + (r.padanan.ayat ? ' ayat (' + r.padanan.ayat + ')' : '') + ' ' + (r.padanan.undang_undang || '');
   }
   return t;
 }
 function pasalRefHTML(ref, pasalTeks) {
-  const dasar = pasalTeks || (ref && ref.pasal ? 'Pasal ' + ref.pasal + (ref.ayat ? ' ayat (' + ref.ayat + ')' : '') : '-');
+  const dasar = pasalTeks || (ref && ref.pasal ? 'Pasal ' + ref.pasal + (ref.ayat ? ' ayat (' + ref.ayat + ')' : '') + (ref.huruf ? ' huruf ' + ref.huruf : '') : '-');
   if (!ref) return esc(dasar);
   let t = esc(dasar);
   if (ref.undang_undang) t += ' ' + esc(ref.undang_undang);
   if (ref.status === 'HISTORIS') {
     t += ' <span class="badge slate">historis</span>';
     const p = ref.padanan;
-    if (p && p.pasal) t += `<div class="meta">Padanan berlaku: Pasal ${esc(p.pasal)}${p.ayat ? ' ayat (' + esc(p.ayat) + ')' : ''} ${esc(p.undang_undang || '')}${p.nama_baku ? ' — ' + esc(p.nama_baku) : ''}</div>`;
+    if (p && p.pasal) t += `<div class="meta">Padanan berlaku: Pasal ${esc(p.pasal)}${p.ayat ? ' ayat (' + esc(p.ayat) + ')' : ''}${p.huruf ? ' huruf ' + esc(p.huruf) : ''} ${esc(p.undang_undang || '')}${p.deskripsi || p.nama_baku ? ' — ' + esc(p.deskripsi || p.nama_baku) : ''}</div>`;
   }
   return t;
 }
@@ -3587,7 +3589,7 @@ function pasalRefHTML(ref, pasalTeks) {
 // dari baris itu. Nilai lama perkara_utama/uu/tindak tetap tersimpan
 // di database dan tampil sebagai catatan lama (tidak ditimpa form).
 function pasalTindakFieldHTML(prefix, nilaiPasal, refId, catatanLama) {
-  return `<div class="full"><label>Pasal &amp; tindak pidana</label><input id="${prefix}Pasal" value="${esc(nilaiPasal || '')}" placeholder="Ketik nomor pasal / nama tindak pidana, pilih dari referensi" onfocus="pasangAutocompletePasal('${prefix}Pasal','${prefix}PasalInfo',null,'${prefix}RefTpId')"><input type="hidden" id="${prefix}RefTpId" value="${esc(refId || '')}"><p class="hint" id="${prefix}PasalInfo">${catatanLama ? esc(catatanLama) : 'Tindak pidana, UU, dan kategori terisi otomatis dari pilihan referensi.'}</p></div>`;
+  return `<div class="full"><label>Pasal &amp; tindak pidana</label><input id="${prefix}Pasal" value="${esc(nilaiPasal || '')}" placeholder="Ketik pasal/ayat/huruf/deskripsi, mis. 477 ayat 1 huruf f" onfocus="pasangAutocompletePasal('${prefix}Pasal','${prefix}PasalInfo',null,'${prefix}RefTpId')"><input type="hidden" id="${prefix}RefTpId" value="${esc(refId || '')}"><p class="hint" id="${prefix}PasalInfo">${catatanLama ? esc(catatanLama) : 'Tindak pidana, UU, dan kategori terisi otomatis dari pilihan referensi.'}</p></div>`;
 }
 // v3.94 — satu Assign Layanan bisa lebih dari satu pasal
 // (Fayhsa 28 Des 2026 23:05 WIB): daftar pasal jo., tiap
@@ -3614,7 +3616,7 @@ function pisahPasalJoUI(teksMentah) {
       .replace(/\b(?:UU|UNDANG-UNDANG)\s*(?:NO\.?|NOMOR)?\s*[0-9]+\s*(?:TAHUN|\/)\s*[0-9]{4}/i, '')
       .replace(/\s+/g, ' ').trim();
     if (!bersih) continue;
-    const m = bersih.match(/(?:pasal|psl\.?)?\s*([0-9]+[A-Za-z]?)(?:\s*ayat\s*\(?\s*([0-9]+[A-Za-z]?)\s*\)?)?/i);
+    const m = bersih.match(/(?:pasal|psl\.?)?\s*([0-9]+[A-Za-z]?)(?:\s*ayat\s*\(?\s*([0-9]+[A-Za-z]?)\s*\)?)?(?:\s*huruf\s*([a-z]))?/i);
     if (!m || !/pasal|psl|^[0-9]/i.test(bersih)) {
       if (!items.length) return [{ teks }];
       continue;
@@ -3623,7 +3625,10 @@ function pisahPasalJoUI(teksMentah) {
       ? ' ' + bersih.match(/\b(KUHP|KUHAP|UU SPPA|SPPA)\b/i)[1].toUpperCase() : '';
     items.push({ teks: 'Pasal ' + m[1]
       + (m[2] ? ' ayat (' + m[2] + ')' : '')
+      + (m[3] ? ' huruf ' + m[3].toLowerCase() : '')
       + (uuSeg ? ' ' + uuSeg : suffix),
+      ayat: m[2] || null,
+      huruf: m[3] ? m[3].toLowerCase() : null,
       tindak_pidana: items.length === 0 && tindak
         && !/pasal|psl/i.test(tindak) ? tindak : null,
       uu: uuSeg || null });
@@ -3647,7 +3652,9 @@ function normalisasiDaftarPasalUI(input) {
       ref_tindak_pidana_id: Number(o.ref_tindak_pidana_id || o.ref_id || 0) || null,
       tindak_pidana: o.tindak_pidana || null, uu: o.uu || o.undang_undang || null,
       kategori: o.kategori || o.kategori_nama || null,
-      padanan_teks: o.padanan_teks || null };
+      padanan_teks: o.padanan_teks || null,
+      ayat: o.ayat || null, huruf: o.huruf || null,
+      deskripsi: o.deskripsi || null };
     const kunci = kunciPasalUI(item);
     if (terlihat.has(kunci)) continue;
     terlihat.add(kunci); hasil.push(item);
@@ -3696,13 +3703,13 @@ function daftarPasalFieldHTML(prefix, nilai, sumber) {
     const idPasal = idBarisPasalUI(prefix, i, 'Pasal');
     const idRef = idBarisPasalUI(prefix, i, 'RefTpId');
     const idInfo = idBarisPasalUI(prefix, i, 'PasalInfo');
-    const infoAwal = [item.tindak_pidana, item.uu,
+    const infoAwal = [item.deskripsi, item.tindak_pidana, item.uu,
       item.kategori ? 'Kategori: ' + item.kategori : '',
       item.padanan_teks ? 'Padanan berlaku: ' + item.padanan_teks : '']
       .filter(Boolean).join(' • ');
     return `<div style="display:flex;gap:8px;align-items:flex-start;margin-top:${i ? 8 : 0}px">
       <div style="flex:1"><label>${i === 0 ? 'Pasal utama' : 'Pasal jo. ke-' + (i + 1)}</label>
-      <input id="${idPasal}" data-daftar-pasal="${prefix}" value="${esc(item.teks || '')}" placeholder="Ketik nomor pasal / nama tindak pidana, pilih dari referensi" onfocus="pasangAutocompletePasal('${idPasal}','${idInfo}',null,'${idRef}')">
+      <input id="${idPasal}" data-daftar-pasal="${prefix}" value="${esc(item.teks || '')}" placeholder="Ketik pasal/ayat/huruf/deskripsi, mis. 477 ayat 1 huruf f" onfocus="pasangAutocompletePasal('${idPasal}','${idInfo}',null,'${idRef}')">
       <input type="hidden" id="${idRef}" value="${esc(item.ref_tindak_pidana_id || '')}">
       <p class="hint" id="${idInfo}">${esc(infoAwal || 'Tindak pidana, UU, dan kategori terisi otomatis dari pilihan referensi.')}</p></div>
       <button type="button" class="ghost sm" style="margin-top:22px" onclick="hapusPasalAssignUI('${prefix}','${sumber}',${i})" ${daftar.length <= 1 && !item.teks ? 'disabled' : ''}>Hapus</button>
@@ -4060,7 +4067,7 @@ function pasangAutocompletePasal(inputId, infoId, tindakId, hiddenId) {
     if (!dl) return;
     try {
       const d = await api('/api/ref-form/tindak-pidana?q=' + encodeURIComponent(q) + '&limit=' + (q ? 20 : 100) + '&untuk_form=1'); // v1.68 baris awal referensi ada yang tanpa pasal
-      dl.innerHTML = (d.rows || []).filter(r => r.pasal).map(r => `<option value="Pasal ${esc(r.pasal || '')}${r.ayat ? ' ayat (' + esc(r.ayat) + ')' : ''} (${esc(r.undang_undang || '')})">${esc(labelRefTindakPidana(r))}</option>`).join('');
+      dl.innerHTML = (d.rows || []).filter(r => r.pasal).map(r => `<option value="Pasal ${esc(r.pasal || '')}${r.ayat ? ' ayat (' + esc(r.ayat) + ')' : ''}${r.huruf ? ' huruf ' + esc(r.huruf) : ''} (${esc(r.undang_undang || '')})">${esc(labelRefTindakPidana(r))}</option>`).join('');
       if (typeof segarkanDropdownSaran === 'function') segarkanDropdownSaran(inp); // v1.68
     } catch (e) { console.warn('saran pasal gagal', e && e.message); }
   };
@@ -4069,8 +4076,9 @@ function pasangAutocompletePasal(inputId, infoId, tindakId, hiddenId) {
   inp.addEventListener('focus', () => { if (!inp.value.trim()) muatSaranPasal(''); });
   if (!inp.value.trim()) muatSaranPasal('');
   inp.addEventListener('input', () => debounced('pasal-' + inputId, () => {
-    const q = inp.value.trim().replace(/^pasal\s+/i, '');
-    muatSaranPasal(q);
+    // v4.70 — kueri utuh diteruskan: server mengenali
+    // "477 ayat 1 huruf f" dan kata deskripsi.
+    muatSaranPasal(inp.value.trim());
   }, 300));
   inp.addEventListener('change', () => pilihPasalDariInput(inputId, infoId, tindakId, hiddenId));
 }
@@ -4080,21 +4088,36 @@ async function pilihPasalDariInput(inputId, infoId, tindakId, hiddenId) {
   if (!inp) return;
   const setInfo = t => { if (info) info.textContent = t; };
   const v = inp.value.trim();
-  const m = v.match(/pasal\s+(\S+)\s*\(([^)]+)\)/i) || v.match(/^(\S+)\s*\(([^)]+)\)/);
-  const pasal = m ? m[1] : v.replace(/^pasal\s+/i, '').split(/\s+/)[0];
+  // v4.70 — ayat/huruf dari pilihan/ketikan dicocokkan
+  // persis ke baris referensinya.
+  const ayatM = v.match(/ayat\s*\(?\s*(\d+[A-Za-z]?)\s*\)?/i);
+  const hurufM = v.match(/huruf\s*([a-z])\b/i);
+  const ayatPilih = ayatM ? ayatM[1] : '';
+  const hurufPilih = hurufM ? hurufM[1].toLowerCase() : '';
+  const tanpaAyatHuruf = v
+    .replace(/ayat\s*\(?\s*\d+[A-Za-z]?\s*\)?/i, ' ')
+    .replace(/huruf\s*[a-z]\b/i, ' ').replace(/\s+/g, ' ').trim();
+  const m = tanpaAyatHuruf.match(/pasal\s+(\S+)\s*\(([^)]+)\)/i)
+    || tanpaAyatHuruf.match(/^(\S+)\s*\(([^)]+)\)/);
+  const pasal = m ? m[1]
+    : tanpaAyatHuruf.replace(/^pasal\s+/i, '').split(/\s+/)[0];
   const uu = m ? m[2] : '';
   if (!pasal) { setInfo(''); return; }
   try {
     // v1.68 — satu field: bisa ketik nomor pasal atau nama tindak
     // pidana/perkara; nama persis dicocokkan ke baris referensi.
     const cariNama = !m && !/^\d/.test(pasal);
-    const d = await api('/api/ref-form/tindak-pidana?q=' + encodeURIComponent(cariNama ? v : pasal) + '&limit=20&untuk_form=1');
+    const kueri = (ayatPilih || hurufPilih) ? v
+      : (cariNama ? v : pasal);
+    const d = await api('/api/ref-form/tindak-pidana?q=' + encodeURIComponent(kueri) + '&limit=50&untuk_form=1');
     const rows = cariNama
-      ? (d.rows || []).filter(r => [r.nama_baku, r.tindak_pidana, r.perkara].some(n => String(n || '').trim().toLowerCase() === v.toLowerCase()))
-      : (d.rows || []).filter(r => String(r.pasal || '').toLowerCase() === pasal.toLowerCase());
+      ? (d.rows || []).filter(r => [r.deskripsi, r.nama_baku, r.tindak_pidana, r.perkara].some(n => String(n || '').trim().toLowerCase() === v.toLowerCase()))
+      : (d.rows || []).filter(r => String(r.pasal || '').toLowerCase() === pasal.toLowerCase()
+        && (!ayatPilih || String(r.ayat || '') === ayatPilih)
+        && (!hurufPilih || String(r.huruf || '').toLowerCase() === hurufPilih));
     if (!rows.length) { setInfo('"' + v + '" tidak ada di referensi tindak pidana — disimpan apa adanya; hubungi Admin TU untuk melengkapinya.'); return; }
     const r = (uu && rows.find(x => (x.undang_undang || '').toLowerCase().includes(uu.toLowerCase()))) || rows[0];
-    inp.value = `Pasal ${r.pasal}${r.ayat ? ' ayat (' + r.ayat + ')' : ''} ${r.undang_undang || ''}`.trim();
+    inp.value = `Pasal ${r.pasal}${r.ayat ? ' ayat (' + r.ayat + ')' : ''}${r.huruf ? ' huruf ' + r.huruf : ''} ${r.undang_undang || ''}`.trim();
     if (hiddenId) { const h = document.getElementById(hiddenId); if (h) h.value = r.id; }
     if (tindakId) {
       const sel = document.getElementById(tindakId);
@@ -4105,7 +4128,7 @@ async function pilihPasalDariInput(inputId, infoId, tindakId, hiddenId) {
         } else sel.value = r.tindak_pidana;
       }
     }
-    setInfo(`Pasal ${r.pasal}${r.ayat ? ' ayat (' + r.ayat + ')' : ''} ${r.undang_undang || ''} → ${labelRefTindakPidana(r)}${rows.length > 1 ? ' — ada ' + rows.length + ' aturan untuk pasal ini; bila aturan salah, ketik "Pasal ' + r.pasal + ' (UU …)" lalu pilih lagi.' : ''}`);
+    setInfo(`Pasal ${r.pasal}${r.ayat ? ' ayat (' + r.ayat + ')' : ''}${r.huruf ? ' huruf ' + r.huruf : ''} ${r.undang_undang || ''} → ${labelRefTindakPidana(r)}${rows.length > 1 && !ayatPilih && !hurufPilih ? ' — ada ' + rows.length + ' rincian ayat/huruf pasal ini; ketik ayat/hurufnya (mis. "Pasal ' + r.pasal + ' ayat 1 huruf a") atau kata deskripsinya lalu pilih yang persis.' : ''}`);
   } catch (e) { setInfo(''); }
 }
 function opt(list, val, label) {
@@ -6903,7 +6926,7 @@ function ubahAssignBacaPanelHTML() {
   const clue = (b.clue || []).filter(c => !c.info);
   return `<p class="hint" style="margin:6px 0 0">${esc(b.pesan || '')}</p>
   ${d && d.jenis_layanan ? `<p class="hint" style="margin:6px 0 0">Usulan terdeteksi: <b>${esc(judulAssignLayanan(d.jenis_layanan, d.tahap, 'Ubah Assign Layanan'))}</b> — ${esc(d.alasan)} (keyakinan ${esc(d.yakin)}); koreksi jenis manual bila keliru.</p>` : ''}
-  ${d && !d.jenis_layanan ? `<p class="hint" style="margin:6px 0 0">Jenis usulan belum terbaca pasti — pilih jenis layanan manual, lampiran dinilai gerbang kelompoknya saat simpan.</p>` : ''}
+  ${d && !d.jenis_layanan ? `<p class="hint" style="margin:6px 0 0">Jenis usulan belum terbaca pasti — pilih jenis layanan manual, jenis layanan pilihan petugas yang berlaku saat simpan.</p>` : ''}
   ${clue.length ? `<div>${clue.map(c => `<span class="clue-surat-v303"><span class="clue-surat-teks-v303">${esc(labelClueSuratV446(c, UBAH_ASSIGN.form.jenis, (CUR_KLIEN && CUR_KLIEN.kategori) || (REGW && REGW.klien && REGW.klien.kategori), null))}: <b>${esc(c.tampil)}</b></span>${c.dipakai ? '<span class="clue-surat-terpakai-v303">Terpakai ✓</span>' : `<button type="button" class="ghost sm" onclick="pakaiClueUbahAssign('${c.field}')">Pakai</button>`}</span>`).join(' ')}</div>` : ''}`;
 }
 function pakaiClueUbahAssign(field) {
@@ -7863,14 +7886,15 @@ async function renderReferensi(v) {
 const KATEGORI_TP_LABEL = { 1: 'Politik / Makar / Keamanan Negara', 2: 'Pidana Khusus (UU sektoral, korupsi, terorisme, pembunuhan)', 3: 'Pemalsuan / Penipuan / Kesusilaan / Mata Uang', 4: 'Terhadap Orang & Lalu Lintas', 5: 'Ketertiban / Harta Benda', 6: 'Pelanggaran / Penadahan / Perjudian', 7: 'Ketentuan Umum Pidana' };
 const REF_BARU_CFG = {
   'tindak-pidana': { label: 'Tindak Pidana (Pasal)', plural: 'pasal',
-    cols: [['pasal', 'Pasal'], ['ayat', 'Ayat'], ['undang_undang', 'UU'], ['nama_baku', 'Nama Baku'], ['status', 'Lapis'], ['padanan_pasal', 'Padanan'], ['kategori_nama', 'Kategori'], ['perkara', 'Perkara']],
+    cols: [['pasal', 'Pasal'], ['ayat', 'Ayat'], ['huruf', 'Huruf'], ['undang_undang', 'UU'], ['deskripsi', 'Deskripsi'], ['nama_baku', 'Nama Baku'], ['status', 'Lapis'], ['padanan_pasal', 'Padanan'], ['kategori_nama', 'Kategori'], ['perkara', 'Perkara']],
     fields: [
       { k: 'perkara', l: 'Perkara' }, { k: 'pasal', l: 'Pasal (nomor saja, cth: 362)' },
       { k: 'undang_undang', l: 'Undang-Undang (cth: KUHP / UU No. 1 Tahun 2023)' },
       { k: 'aturan_uu', l: 'Aturan UU' }, { k: 'pasal_uu_perkara', l: 'Pasal UU Perkara' },
       { k: 'kategori', l: 'Kategori', type: 'select', opts: [['', '— belum dilengkapi —'], ['1', '1 — Politik / Makar / Keamanan Negara'], ['2', '2 — Pidana Khusus'], ['3', '3 — Pemalsuan / Penipuan / Kesusilaan / Mata Uang'], ['4', '4 — Terhadap Orang & Lalu Lintas'], ['5', '5 — Ketertiban / Harta Benda'], ['6', '6 — Pelanggaran / Penadahan / Perjudian'], ['7', '7 — Ketentuan Umum Pidana']] },
       { k: 'tindak_pidana', l: 'Tindak Pidana' }, { k: 'nama_baku', l: 'Nama Baku' },
-      { k: 'ayat', l: 'Ayat (cth: 1)' },
+      { k: 'ayat', l: 'Ayat (cth: 1)' }, { k: 'huruf', l: 'Huruf (cth: f)' },
+      { k: 'deskripsi', l: 'Deskripsi perbuatan ayat/huruf ini' },
       { k: 'dasar_hukum', l: 'Dasar Hukum', type: 'select', opts: [['', '— otomatis dari UU —'], ['KUHP_LAMA', 'KUHP lama'], ['KUHP_BARU', 'KUHP UU 1/2023'], ['UU_KHUSUS', 'UU khusus']] },
       { k: 'status', l: 'Lapis', type: 'select', opts: [['', '— otomatis —'], ['AKTIF', 'Aktif (2026+)'], ['HISTORIS', 'Historis'], ['NONAKTIF', 'Nonaktif (salah catat)']] }],
     filter: { label: 'Lapis', opts: [['', 'Semua lapis'], ['AKTIF', 'Aktif (2026+)'], ['HISTORIS', 'Historis'], ['NONAKTIF', 'Nonaktif'], ['perlu', '⚠ Perlu dilengkapi']] } },
@@ -11559,7 +11583,7 @@ async function openPendampinganDetail(id) {
       ${(ME && (ME.peran === 'PK' || bisaBagianRegistrasi())) ? `<div class="divider"></div><h3>Catat Pelaksanaan</h3>
       <label>Hasil pendampingan</label><textarea id="pendHasil" rows="2" placeholder="Hasil tercatat = selesai otomatis; atau isi Laporan Pendampingan di Tugas Saya (digenerate sistem, tanpa Srikandi)">${esc(r.hasil || '')}</textarea>${aiTombolHTML('pendHasil', 'Hasil pendampingan')}
       <label>Tanggal pendampingan (wajib bila hasil diisi)</label><input id="pendTglHasil" type="date" value="${esc(r.tgl_pendampingan || '')}">
-      <p class="btn-row"><button class="primary sm" onclick="submitPendampinganHasil(${r.id})">Simpan Pelaksanaan</button>${(ME && ME.peran === 'PK' && r.tugas_id && r.status !== 'Selesai') ? `<button class="gold sm" onclick="openLaporanPendampinganModal(${r.tugas_id})">Isi Laporan Pendampingan</button>` : ''}</p>` : ''}`,
+      <p class="btn-row"><button class="primary sm" onclick="submitPendampinganHasil(${r.id})">Simpan Pelaksanaan</button>${(ME && ME.peran === 'PK' && r.tugas_id && r.status !== 'Selesai') ? `<button class="gold sm" onclick="openLaporanPendampinganModal(${r.tugas_id})">Pelaksanaan Pendampingan</button>` : ''}</p>` : ''}`,
       `<button class="ghost" onclick="closeModal()">Tutup</button>${bisaArsip() ? `<button class="ghost" onclick="closeModal(); openArsipModal('pendampingan', ${r.id}, '${esc(r.no_register || 'Pendampingan')}', 'pendampingan')">Arsipkan</button>` : ''}<button class="primary" onclick="closeModal(); show('profil',${r.klien_id})">Profil Klien 360 →</button>`);
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -14063,6 +14087,7 @@ async function regWizSimpanPenerimaan() {
   await api('/api/registrasi/' + REGW.regId, { method: 'PUT', body: JSON.stringify({
     jenis_masuk: REGW.jenisMasuk, tgl_diterima: REGW.tglDiterima,
     pemohon: REGW.pemohon || '', petugas_penerima: REGW.petugas || '', catatan: REGW.catatan || '',
+    klien_sebelumnya_id: REGW.klienSebelumnyaId || null, // v4.70
     jenis_penyerahan: REGW.jenisPenyerahan,
     no_surat_masuk: REGW.noSuratMasuk || null, tgl_surat_masuk: REGW.tglSuratMasuk || null,
     ...dhBody,
@@ -14130,21 +14155,29 @@ function regWizStep1HTML() {
     <button type="button" class="ghost" onclick="regWizKembaliKeAssign()">Batal — Kembali ke Assign Layanan</button></p>`;
   }
   if (k) {
+    // v4.70 (Fayhsa 30 Des 2026 12:16 WIB) — klien berakhir
+    // masuk lagi usulan Litmas: klien BARU nomor register
+    // baru, data lama dipakai mengisi form klien baru.
+    const berakhir470 = k.keaktifan === 'berakhir' && !REGW.modeUbah;
     return `<div class="ok"><b>${regWizTundaSimpan() ? 'Klien lama dipilih' : 'Klien terikat pada registrasi ini'}:</b> ${esc(k.nama)} (${esc(noRegTampil(k) || '-')}) • ${esc(k.kategori || '-')} • ${programLabel(k.jenis_program)} • Status: ${esc(k.status || '-')}</div>
-    <p class="hint">Satu klien satu nomor register${regWizTundaSimpan() ? '; klien lama + penjamin lama belum tersimpan — registrasi baru tertulis saat Assign Layanan + Penunjukan PK selesai dan meninggalkan wizard sekarang tidak meninggalkan antrean.' : '.'}</p>
+    ${berakhir470 ? `<div class="notice"><b>Klien ini sudah Berakhir.</b> Usulan Litmas baru dibuat sebagai <b>klien baru dengan nomor register klien baru</b> — data lama dipakai mengisi formnya, riwayat lama tetap utuh.</div>
+    <p><button type="button" class="primary" onclick="regWizKlienBaruDariLama()">Buat Klien Baru dari Data Lama — Nomor Register Baru</button></p>` : ''}
+    <p class="hint">${berakhir470 ? 'Pilihan di atas untuk usulan Litmas baru; memakai klien lama ini apa adanya tetap bisa untuk layanan episode baru.' : 'Satu klien satu nomor register'}${regWizTundaSimpan() ? '; klien lama + penjamin lama belum tersimpan — registrasi baru tertulis saat Assign Layanan + Penunjukan PK selesai dan meninggalkan wizard sekarang tidak meninggalkan antrean.' : '.'}</p>
     <dl class="kv"><dt>Nama</dt><dd><b>${esc(k.nama)}</b></dd><dt>No registrasi</dt><dd>${esc(noRegTampil(k) || '-')}</dd><dt>Kategori</dt><dd>${esc(k.kategori || '-')}</dd><dt>Status</dt><dd>${esc(k.status || '-')}</dd><dt>NIK</dt><dd>${esc(k.nik || '-')}</dd><dt>Tempat, tgl lahir</dt><dd>${esc(k.tempat_lahir ? k.tempat_lahir + ', ' : '')}${fmtTgl(k.tgl_lahir)}</dd><dt>Alamat</dt><dd>${esc(k.alamat || '-')}</dd><dt>No HP</dt><dd>${esc(k.no_hp || '-')}</dd></dl>`;
   }
   if ((REGW.modeKlien || 'baru') === 'ada') {
     return `${regWizModeKlienHTML()}
-    <p class="muted">Klien lama: layanan baru ditambahkan, nomor register tetap.</p>
+    <p class="muted">Klien lama: layanan baru ditambahkan, nomor register tetap. Klien yang sudah <b>Berakhir</b> masuk usulan Litmas lagi dibuatkan klien baru nomor register baru dari data lamanya.</p>
     ${klienPickerHTML('wKlienAda', 'Klien yang sudah ada <span class="req">*</span>')}`;
   }
+  const dariLama470 = REGW.klienBaruDariLama || null;
   return `${regWizModeKlienHTML()}
+  ${dariLama470 ? `<div class="notice"><b>Klien baru dari data lama:</b> ${esc(dariLama470.nama)} (${esc(noRegTampil(dariLama470) || '-')}) sudah Berakhir — form terisi data lamanya, periksa/perbarui lalu simpan. Nomor register klien <b>baru</b> diterbitkan server; klien lama + riwayatnya tidak berubah.</div>` : ''}
   <div class="notice"><b>Klien Anak data belum lengkap tetap bisa diregistrasi:</b> cukup nama anak + kategori Anak dulu, lalu surat usulan wajib, pemohon, dan pasal/dugaan di Assign Layanan. Field lain yang belum ada dari pemohon (kepolisian) tidak menghalangi lanjut/simpan/assign/penunjukan PK — ditandai <b>${esc(LABEL_DATA_ANAK_BELUM_LENGKAP_V395)}</b>.</div>
   <p class="muted">Penyerahan berkas diisi di Assign Layanan.</p>
-  ${regWizKlienFormHTML(null)}
+  ${regWizKlienFormHTML(dariLama470)}
   <p class="hint">Perkara &amp; program diisi sekali di Assign Layanan.</p>
-  <p class="hint">NIK sudah terdaftar: pakai klien lama.</p>`;
+  <p class="hint">${dariLama470 ? 'NIK sama dengan klien lama berakhir ini diterima untuk klien baru.' : 'NIK sudah terdaftar: pakai klien lama; klien berakhir masuk Litmas lagi dibuatkan klien baru dari data lamanya.'}</p>`;
 }
 function regWizKlienPayload() {
   const v = id => { const el = document.getElementById(id); return el ? el.value : ''; };
@@ -14256,6 +14289,7 @@ async function regWizPilihKlienLama(id) {
   const gantiKlien = REGW.klienId && Number(REGW.klienId) !== Number(k.id);
   REGW.klien = k;
   REGW.klienId = k.id;
+  REGW.klienBaruDariLama = null; REGW.klienSebelumnyaId = null; // v4.70
   REGW.modeKlien = 'ada';
   REGW.klienLama = true;
   REGW.penjaminDipilihId = null;
@@ -14266,6 +14300,21 @@ async function regWizPilihKlienLama(id) {
   if (seq !== REGW._pilihKlienSeq) return null;
   await regWizLoadKedudukan();
   return seq === REGW._pilihKlienSeq ? REGW.klien : null;
+}
+// v4.70 — beralih dari klien lama berakhir ke form klien
+// baru terisi data lama; belum menulis apa pun sampai simpan.
+function regWizKlienBaruDariLama() {
+  const k = REGW.klien;
+  if (!k) return;
+  REGW.klienBaruDariLama = k;
+  REGW.klienSebelumnyaId = k.id;
+  REGW.klien = null; REGW.klienId = null;
+  REGW.klienLama = false; REGW.modeKlien = 'baru';
+  REGW.penjamin = []; REGW.penjaminDipilihId = null;
+  REGW.penjaminSkipped = false; REGW.penjaminSkippedAlasan = '';
+  REGW.layananTerakhir = null;
+  REGW.step = 0; refreshRegWizard();
+  toast('Form klien baru terisi data lama — periksa, lalu simpan untuk nomor register baru.');
 }
 async function regWizSimpanUbahKlienRegistrasi() {
   await regWizSimpanUbahKlien(false); // v3.98 kembali Assign di dalamnya
@@ -14313,6 +14362,7 @@ async function regWizNext1() {
     if (!d || !d.id) throw new Error('Server tidak mengembalikan id klien.');
     REGW.klienId = d.id;
     REGW.klienLama = false;
+    REGW.klienBaruDariLama = null; REGW.klienSebelumnyaId = null; // v4.70
     try { REGW.klien = await api('/api/klien/' + d.id); } catch (e) { REGW.klien = { id: d.id, nama: b.nama, kategori: b.kategori }; }
     await regWizPastikanRegistrasi();
     await regWizLoadPenjamin();
@@ -14322,14 +14372,24 @@ async function regWizNext1() {
     const dup = e.data && e.data.duplikat_klien;
     if (e.status === 409 && dup) {
       window._regWizDup = dup;
+      const dupBerakhir470 = dup.keaktifan === 'berakhir';
       openModal('NIK Sudah Terdaftar',
         `<p>NIK sudah terdaftar sebagai <b>${esc(dup.nama)}</b> (${esc(noRegTampil(dup))}, ${esc(dup.kategori)}).</p>
-        <p class="muted">Satu orang = satu klien; assign layanan baru pada klien lama.</p>`,
-        `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="regWizUseDupKlien()">Assign Layanan Baru pada klien ini</button>`);
+        <p class="muted">${dupBerakhir470 ? 'Klien lama ini sudah <b>Berakhir</b> — usulan Litmas baru dibuat sebagai klien baru nomor register baru, data lamanya dipakai mengisi form.' : 'Satu orang = satu klien; assign layanan baru pada klien lama.'}</p>`,
+        `<button class="ghost" onclick="closeModal()">Batal</button>${dupBerakhir470 ? '<button class="primary" onclick="regWizUseDupBaruDariLama()">Buat Klien Baru dari Data Lama</button>' : ''}<button class="${dupBerakhir470 ? 'ghost' : 'primary'}" onclick="regWizUseDupKlien()">Assign Layanan Baru pada klien ini</button>`);
       return;
     }
     toast(e.message, 'err');
   } finally { REGW._simpanKlien = false; }
+}
+async function regWizUseDupBaruDariLama() {
+  const dup = window._regWizDup;
+  if (!dup) { closeModal(); return; }
+  closeModal();
+  try {
+    REGW.klien = await api('/api/klien/' + dup.id);
+    regWizKlienBaruDariLama();
+  } catch (e) { toast(e.message, 'err'); }
 }
 async function regWizUseDupKlien() {
   const dup = window._regWizDup;
@@ -14641,7 +14701,7 @@ function daftarLampiranAssignHTML(items, jenis, hapusFn, peranFn) {
       <div class="lampiran-info-v398">
         <span class="lampiran-peran-v398">${it.peran === 'UTAMA' ? 'Surat Usulan (utama)' : 'Lampiran Pendukung'}${ukuran ? ' • ' + fmtUkuranBerkasV393(ukuran) : ''}${it.id ? ' • sudah terunggah' : ''}</span>
         <span class="lampiran-nama-v398" title="${esc(nama)}">${esc(nama)}</span>
-        ${tidakCocok ? '<span class="lampiran-ingatan-v398"><b>tidak cocok kelompok layanan ini</b> — ganti surat usulannya atau kembalikan jenis layanannya, berkas tidak dibuang</span>' : ''}
+        ${tidakCocok ? '<span class="lampiran-ingatan-v398">terbaca kelompok lain dari jenis layanan terpilih — <b>tetap bisa disimpan</b>, jenis layanan pilihan petugas yang berlaku</span>' : ''}
       </div>
       <select class="lampiran-select-v398" aria-label="Peran lampiran" onchange="${peranFn}(${i}, this.value)">
         <option value="UTAMA" ${it.peran === 'UTAMA' ? 'selected' : ''}>Surat Usulan</option>
@@ -14924,7 +14984,7 @@ function bacaSuratPanelHTMLV303() {
     <p class="hint" style="margin:0">${esc(b.pesan || '')}${b.jenis_dokumen ? ' <b>(' + esc(b.jenis_dokumen) + ')</b>' : ''}</p>
     ${d && d.jenis_layanan ? `<p class="hint" style="margin:6px 0 0">Usulan terdeteksi: <b>${esc(judulAssignLayanan(d.jenis_layanan, d.tahap))}</b> — ${esc(d.alasan)} (keyakinan ${esc(d.yakin)}); judul dan field mengikuti usulan ini dan bila keliru koreksi jenis layanan manual di bawah.</p>` : ''}
     ${d && !d.jenis_layanan && d.kelompok ? `<p class="hint" style="margin:6px 0 0">Kelompok usulan terdeteksi: <b>${esc((LAMPIRAN_ASSIGN_V386[d.kelompok] || d.kelompok))}</b> — ${esc(d.alasan)}; pilih jenis layanannya:</p><p style="margin:6px 0 0">${(d.pilihan || []).map(j => `<button type="button" class="ghost sm" onclick="regWizPilihJenisDeteksi('${esc(j)}')">${esc(j)}</button>`).join(' ')}</p>` : ''}
-    ${d && !d.kelompok ? `<p class="hint" style="margin:6px 0 0">Kelompok usulan belum dikenali dari isi surat — pilih tahap dan jenis layanan manual di bawah, lampiran tetap dinilai gerbang kelompoknya saat simpan.</p>${(d.pilihan || []).length ? `<p style="margin:6px 0 0">${d.pilihan.map(j => `<button type="button" class="ghost sm" onclick="regWizPilihJenisDeteksi('${esc(j)}')">${esc(j)}</button>`).join(' ')}</p>` : ''}` : ''}
+    ${d && !d.kelompok ? `<p class="hint" style="margin:6px 0 0">Kelompok usulan belum dikenali dari isi surat — pilih tahap dan jenis layanan manual di bawah, jenis layanan pilihan petugas yang berlaku saat simpan.</p>${(d.pilihan || []).length ? `<p style="margin:6px 0 0">${d.pilihan.map(j => `<button type="button" class="ghost sm" onclick="regWizPilihJenisDeteksi('${esc(j)}')">${esc(j)}</button>`).join(' ')}</p>` : ''}` : ''}
     ${berField.length ? `<p class="hint" style="margin:6px 0 0">${berField.length} clue field tersedia di samping field-nya — periksa lalu klik <b>Pakai</b> untuk mengisi karena isian yang sudah ada tidak ditimpa tanpa klik.</p>` : ''}
     ${info.length ? `<div class="baca-surat-info-v303">${info.map(c => `<span class="baca-surat-info-item-v303"><b>${esc(c.label)}:</b> ${esc(c.tampil)}${c.yakin !== 'tinggi' ? ' <span class="muted">(periksa lagi)</span>' : ''}</span>`).join('')}</div>` : ''}
   </div>`;
@@ -15116,22 +15176,11 @@ async function regWizAssignLayanan(selesaikan) {
   }
   if (program === 'KERJA_SOSIAL' && (!body.total_jam_kerja_sosial || body.total_jam_kerja_sosial < 8 || body.total_jam_kerja_sosial > 240)) { toast('Pidana Kerja Sosial: total jam 8–240 jam (KUHP Pasal 85).', 'err'); return; }
   const lampiranItems = REGW.lampiranUsulan || [];
-  const utamaItem = lampiranItems.find(x => x.peran === 'UTAMA');
   // v4.37 — tanpa lampiran tetap bisa simpan (opsional).
-  if (utamaItem && utamaItem.id && utamaItem.kelompok
-    && utamaItem.kelompok !== kelompokLampiranAssign(jenis)) {
-    toast('Surat usulan "' + (utamaItem.file ? utamaItem.file.name : 'utama') + '" tidak cocok kelompok layanan ini — ganti surat usulannya atau kembalikan jenis layanannya. Berkas tidak dibuang.', 'err'); return;
-  }
-  // v3.99 — sebab sebenarnya bila isi surat utama terbaca
-  // kelompok lain dari jenis akhir: sebut dua kelompoknya,
-  // jangan tampil seolah lampiran belum diunggah.
-  const detUtama = utamaItem && utamaItem.baca && utamaItem.baca.deteksi;
-  if (detUtama && detUtama.kelompok && detUtama.yakin !== 'rendah'
-    && detUtama.kelompok !== kelompokLampiranAssign(jenis)) {
-    toastTersimpan('Lampiran sudah terunggah, tapi surat utamanya terbaca ' + (LAMPIRAN_ASSIGN_V386[detUtama.kelompok] || detUtama.kelompok)
-      + ', sedangkan jenis layanan yang dipilih butuh ' + (LAMPIRAN_ASSIGN_V386[kelompokLampiranAssign(jenis)] || 'dokumen usulan')
-      + '. Koreksi jenis layanannya atau ganti surat usulannya — berkas tidak dibuang.', 'err'); return;
-  }
+  // v4.70 (Fayhsa 30 Des 2026 12:11 WIB) — hasil OCR/
+  // bacaan upload berbeda kelompok dari jenis layanan
+  // TIDAK memblokir simpan; jenis pilihan petugas yang
+  // berlaku, peringatan hanya di kartu lampiran.
   for (const it of lampiranItems) {
     if (it.file && !/\.(pdf|jpe?g|png)$/i.test(it.file.name)) { toast('Lampiran harus PDF/JPG/PNG.', 'err'); return; }
     if (it.file && it.file.size > 10 * 1024 * 1024) { toast('Lampiran maks 10 MB per berkas.', 'err'); return; }
@@ -15814,7 +15863,7 @@ function aksiTugasHTML(t) {
     if (layanan468 === 'PENDAMPINGAN'
         || /Pendampingan/i.test(t.jenis_tugas || ''))
       utama = { kunci: 'laporan-pendampingan',
-        label: 'Isi Laporan Pendampingan', ikon: '📝',
+        label: 'Pelaksanaan Pendampingan', ikon: '📝',
         onclick: `openLaporanPendampinganModal(${t.id})` };
     else if (layanan468 === 'PENGAWASAN')
       utama = { kunci: 'langkah-pengawasan',
@@ -15890,13 +15939,21 @@ function aksiTugasHTML(t) {
                 : ((t.selesai_otomatis
                     && t.selesai_otomatis.langkah_berikutnya)
                   || 'selesai otomatis sesuai alur layanan ini') };
-  // 4) Asesmen (hanya tugas DIPROSES, v2.71).
-  const asesmen = t.klien_id && t.status === 'DIPROSES'
+  // 4) Asesmen (hanya tugas DIPROSES, v2.71). v4.70 —
+  // pendampingan TANPA asesmen (Fayhsa 30 Des 2026 12:15
+  // WIB): lingkaran Asesmen dihilangkan, diganti Unggah
+  // Bukti Pendampingan; Surat Perintah + Laporan tetap.
+  const pendampingan470 = (t.selesai_otomatis
+      && t.selesai_otomatis.layanan === 'PENDAMPINGAN')
+    || /Pendampingan/i.test(t.jenis_tugas || '');
+  const asesmen = pendampingan470
+    ? null // v4.70 ralat 12:23: bukti+form+generate satu modal Pelaksanaan Pendampingan, tanpa asesmen
+    : t.klien_id && t.status === 'DIPROSES'
     ? { label: 'Asesmen', ikon: '📋',
         onclick: `openAsesmenModal(${t.klien_id}, null, {kedudukan_id: ${t.kedudukan_id || 'null'}, litmas_id: ${t.litmas_id || 'null'}, tugas_id: ${t.id}})` }
     : { label: 'Asesmen', ikon: '📋', nonaktif: true,
         alasan: 'asesmen saat tugas dilaksanakan' };
-  const items = [...rencanaItems, unggah, asesmen]; // v4.14
+  const items = [...rencanaItems, unggah, asesmen].filter(Boolean); // v4.14
   // Aksi tahap lain + status Nomor surat keluar: lingkaran
   // tambahan sebelum Detail, tidak ada yang hilang.
   if (utama && utama.kunci !== 'unggah'
@@ -15992,7 +16049,7 @@ async function openDetailTugasModal(id) {
      <button class="ghost" onclick="openCatatanPkModal(${t.id})">${t.catatan_pk ? 'Ubah Catatan' : '+ Catatan'}</button>
      ${t.litmas_id ? `<button class="primary" onclick="openLangkahTugasModal(${t.id})">Unggah Bukti</button>`
        : (t.selesai_otomatis && t.selesai_otomatis.layanan === 'PENDAMPINGAN' && t.status !== 'SELESAI')
-         ? `<button class="primary" onclick="openLaporanPendampinganModal(${t.id})">Isi Laporan Pendampingan</button>`
+         ? `<button class="primary" onclick="openLaporanPendampinganModal(${t.id})">Pelaksanaan Pendampingan</button>`
          : (t.selesai_otomatis && t.selesai_otomatis.laporan_pendampingan)
            ? `<button class="primary" data-preview-url="${esc(t.selesai_otomatis.laporan_pendampingan.download_url)}" data-preview-judul="Laporan Pendampingan" data-preview-nama="Laporan Pendampingan.pdf">Lihat Laporan Pendampingan</button>`
            : `<button class="primary" onclick="closeModal()">Tutup</button>`}`);
@@ -16101,13 +16158,47 @@ function pakaiTemplatLaporanPendampinganV469() {
   const hasil = document.getElementById('mLapPdpHasil');
   if (hasil) hasil.focus();
 }
+// v4.70 — unggah bukti pendampingan dari Tugas Saya
+// (foto/PDF tertaut episode); tugas yang dipulihkan dari
+// Selesai manual lama bisa bukti + laporan lagi.
+function openBuktiPendampinganModal(tugasId) {
+  // v4.70 ralat Fayhsa 30 Des 2026 12:23 WIB: unggah bukti
+  // tidak modal sendiri — satu modal Pelaksanaan
+  // Pendampingan (bukti -> form laporan -> generate).
+  return openLaporanPendampinganModal(tugasId);
+}
+async function submitBuktiPendampingan(tugasId) {
+  const input = document.getElementById('mBuktiPdpFile');
+  const berkas = input && input.files && input.files[0];
+  if (!berkas) { toast('Pilih berkas bukti dulu.', 'err'); return; }
+  const fd = new FormData();
+  fd.append('file', berkas);
+  const catatan = document.getElementById('mBuktiPdpCatatan');
+  if (catatan && catatan.value.trim()) fd.append('catatan', catatan.value.trim());
+  try {
+    const r = await fetch('/api/tugas/' + tugasId + '/bukti-pendampingan',
+      { method: 'POST', body: fd, credentials: 'same-origin' });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Bukti belum bisa diunggah.');
+    const statusEl = document.getElementById('mLapPdpBuktiStatus');
+    if (statusEl) {
+      statusEl.textContent = '✓ Bukti terunggah — lanjutkan isi form laporan lalu Generate Laporan.';
+      input.value = '';
+      toastTersimpan('Bukti pendampingan tersimpan — lanjutkan form laporan di modal ini.');
+    } else {
+      closeModal();
+      toastTersimpan('Bukti pendampingan tersimpan.');
+      if (CUR_VIEW === 'tugas-saya') renderTugasSaya($('#appView'));
+    }
+  } catch (e) { toast(e.message, 'err'); }
+}
 async function openLaporanPendampinganModal(tugasId) {
   let d;
   try { d = await api('/api/tugas/' + tugasId + '/laporan-pendampingan'); }
   catch (e) { toast(e.message, 'err'); return; }
   const idn = d.identitas || {}; const lap = d.laporan || {};
   if (lap.status === 'FINAL') {
-    openModal('Laporan Pendampingan',
+    openModal('Pelaksanaan Pendampingan',
       `<div class="form">
         <p>Laporan pendampingan sudah digenerate di sistem${lap.nomor_laporan ? ' — Nomor <b>' + esc(lap.nomor_laporan) + '</b>' : ''}. Tugas selesai otomatis, tanpa Srikandi.</p>
         <dl class="kv">
@@ -16127,9 +16218,17 @@ async function openLaporanPendampinganModal(tugasId) {
     format: d.format_standar || [] };
   const tahapAwal = lap.tahap || (d.pilihan_tahap || [])[0] || '';
   const formatAwal = formatStandarLapPdpV469(tahapAwal);
-  openModal('Laporan Pendampingan',
+  openModal('Pelaksanaan Pendampingan',
     `<form id="laporanPendampinganForm" onsubmit="event.preventDefault(); submitLaporanPendampingan(${tugasId}, true)">
-      <p class="hint">Diisi langsung di sistem — identitas terisi otomatis, laporan digenerate PDF oleh sistem. Generate laporan = pendampingan selesai otomatis, tanpa upload manual dan tanpa Srikandi.</p>
+      <p class="hint">Alur dalam modal ini: <b>1. unggah bukti</b> → <b>2. isi form laporan</b> → <b>3. generate laporan</b>. Nomor laporan metode Buku Surat Keluar; generate = pendampingan selesai otomatis, <b>tanpa Sidang TPP</b> dan tanpa Srikandi.</p>
+      <div class="section-label">1. Bukti Pendampingan</div>
+      <p class="hint" id="mLapPdpBuktiStatus">${d.bukti_ada ? '✓ Bukti sudah terunggah — boleh unggah tambahan bila perlu.' : 'Bukti belum terunggah — unggah foto pelaksanaan (JPG/PNG) atau PDF bukti dulu; draft form tetap bisa disimpan sebelum bukti.'}</p>
+      <label>Berkas bukti</label>
+      <input id="mBuktiPdpFile" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png">
+      <label>Catatan bukti</label>
+      <textarea id="mBuktiPdpCatatan" rows="2" placeholder="Opsional"></textarea>
+      <p class="btn-row"><button type="button" class="ghost sm" onclick="submitBuktiPendampingan(${tugasId})">Unggah Bukti</button></p>
+      <div class="section-label">2. Form Laporan Pendampingan</div>
       <dl class="kv">
         <dt>Nama</dt><dd><b>${esc(idn.nama || 'Belum tercatat')}</b></dd>
         <dt>No Register</dt><dd>${esc(idn.no_register || 'Belum tercatat')}</dd>
@@ -18818,7 +18917,7 @@ function perbFieldInput(key, label, type, d, req, nonaktif) {
     return `<div><label>${label}${reqMark}</label><select id="${id}"${dis}>${agamaOptions(String(v || ''))}</select></div>`;
   }
   if (type === 'pasal-ref') { // v1.68 satu field pasal & tindak pidana; tindak/perkara/uu lama di data tidak dikirim = utuh
-    return `<div><label>${label}${reqMark}</label><input id="${id}"${dis} value="${esc(v)}" placeholder="Ketik nomor pasal / nama tindak pidana, pilih dari referensi" onfocus="pasangAutocompletePasal('${id}','${id}_info',null,'${id}_ref')"><input type="hidden" id="${id}_ref"><p class="hint" id="${id}_info"></p></div>`;
+    return `<div><label>${label}${reqMark}</label><input id="${id}"${dis} value="${esc(v)}" placeholder="Ketik pasal/ayat/huruf/deskripsi, mis. 477 ayat 1 huruf f" onfocus="pasangAutocompletePasal('${id}','${id}_info',null,'${id}_ref')"><input type="hidden" id="${id}_ref"><p class="hint" id="${id}_info"></p></div>`;
   }
   if (type.startsWith('saran:')) { // v1.68 dropdown saran referensi, nilai lama tetap utuh
     return `<div><label>${label}${reqMark}</label><input id="${id}"${dis} list="${type.slice(6)}" placeholder="Pilih / ketik" value="${esc(v)}"></div>`;
