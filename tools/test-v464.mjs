@@ -23,7 +23,7 @@ for (const f of ['public/app.js', 'server.js',
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' });
     cek('node --check ' + f, true); } catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.64', app.includes("APP_VERSION = 'v4.76'"));
+cek('APP_VERSION v4.64', app.includes("APP_VERSION = 'v4.77'"));
 
 // --- Modul satu sumber ---
 const modul = require('../lib/alur-episode-v464.js');

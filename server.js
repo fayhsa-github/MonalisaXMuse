@@ -41537,13 +41537,115 @@ app.post('/api/wajiblapor/scan', (req, res) => {
   res.json({ ok: true, sesi,
     klien: { nama: k.nama, no_registrasi: k.no_registrasi,
       kategori: k.kategori, jenis_program: k.jenis_program,
-      pk_nama: pk.nama || null },
+      pk_nama: pk.nama || null,
+      // v4.77 nomor HP tampil tersamar di layar publik kiosk;
+      // klien/petugas dapat mengisi/mengubahnya di sesi ini.
+      ada_no_hp: !!String(k.no_hp || '').trim(),
+      no_hp_tersamar: samarkanNoHpKioskV477(k.no_hp) },
     jadwal: { tanggal: b.jadwal_tanggal,
       tanggal_asli: b.jadwal_tanggal_asli,
       berikutnya: jadwal.tanggal,
       lewat: b.jadwal_tanggal && b.jadwal_tanggal < hariIniLocal() ? 1 : 0,
       berlaku_sampai: b.berlaku_sampai } });
 });
+// v4.77 (Fayhsa 30 Des 2026 21:28 WIB) — nomor HP klien di
+// layar biodata kiosk: belum ada bisa diisi, sudah ada dan
+// berubah bisa diubah, dalam sesi pindai yang sah saja.
+// Nomor lama tersimpan riwayat (pola v2.25), sumber
+// 'Wajib lapor kiosk', dicatat atas nama PK penanggung jawab.
+function samarkanNoHpKioskV477(noHp) {
+  const d = String(noHp || '').replace(/\D/g, '');
+  if (!d) return null;
+  if (d.length <= 6) return '•••' + d.slice(-2);
+  return d.slice(0, 4) + '••••' + d.slice(-3);
+}
+function barcodeSesiKioskV477(sesi) {
+  if (!sesi) return null;
+  const b = db.prepare(`SELECT * FROM barcode_wajib_lapor_kiosk
+    WHERE sesi_hash=?`).get(hashTokenKioskV474(sesi));
+  if (!b || b.status !== 'AKTIF' || !b.sesi_sampai
+      || Date.now() > b.sesi_sampai) return null;
+  return b;
+}
+app.post('/api/wajiblapor/no-hp', (req, res) => {
+  const b = barcodeSesiKioskV477(String((req.body || {}).sesi || '').trim());
+  if (!b) return res.status(401).json({ error: 'Sesi kiosk berakhir — pindai barcode lagi.' });
+  const k = db.prepare('SELECT * FROM klien WHERE id=? AND arsip_pada IS NULL')
+    .get(b.klien_id);
+  if (!k || klienKeaktifan(k.id) !== 'aktif')
+    return res.status(409).json({ error: 'Wajib lapor kiosk hanya untuk klien Aktif Bimbingan.' });
+  const mentah = String((req.body || {}).no_hp ?? '').trim();
+  const kanonis = fonnte.normalisasiNoTelp(mentah);
+  if (!kanonis)
+    return res.status(400).json({ error: 'Nomor HP tidak valid — gunakan nomor HP Indonesia, contoh 0812xxxxxxxx.' });
+  const lama = String(k.no_hp || '').trim();
+  if (lama && fonnte.normalisasiNoTelp(lama) === kanonis)
+    return res.json({ ok: true, tidak_berubah: true,
+      ada_no_hp: true, no_hp_tersamar: samarkanNoHpKioskV477(lama) });
+  const pk = pkPenanggungJawabKioskV474(k);
+  jalankanTransaksi(() => {
+    if (lama) {
+      const adaLama = db.prepare("SELECT id FROM riwayat_no_hp_klien WHERE klien_id IN (?, ?||'.0') AND TRIM(no_hp)=? LIMIT 1")
+        .get(String(k.id), String(k.id), lama);
+      if (!adaLama)
+        db.prepare('INSERT INTO riwayat_no_hp_klien (klien_id, no_hp, sumber, aktif, dicatat_oleh) VALUES (?,?,?,?,?)')
+          .run(sid(k.id), lama, 'Data awal', 0, null);
+    }
+    db.prepare("UPDATE riwayat_no_hp_klien SET aktif=0 WHERE klien_id IN (?, ?||'.0')")
+      .run(String(k.id), String(k.id));
+    db.prepare('INSERT INTO riwayat_no_hp_klien (klien_id, no_hp, sumber, aktif, dicatat_oleh) VALUES (?,?,?,?,?)')
+      .run(sid(k.id), kanonis, 'Wajib lapor kiosk', 1, sid(pk.id || b.pk_id));
+    db.prepare("UPDATE klien SET no_hp=?, updated_at=datetime('now','localtime') WHERE id=?")
+      .run(kanonis, k.id);
+  });
+  logAkt(k.id, pk.id || b.pk_id, 'Nomor HP klien diperbarui',
+    lama ? 'Nomor HP diubah dari layar wajib lapor kiosk; nomor lama tersimpan riwayat'
+      : 'Nomor HP diisi dari layar wajib lapor kiosk');
+  res.json({ ok: true, ada_no_hp: true,
+    no_hp_tersamar: samarkanNoHpKioskV477(kanonis) });
+});
+// v4.77 notifikasi WhatsApp sesudah foto kiosk tersimpan:
+// lewat API WhatsApp lokal (Gateway Sendiri, bukan Fonnte),
+// foto terlampir + ucapan terima kasih + tanggal/waktu
+// kedatangan. Sementara (2026) dikirim ke nomor PK
+// penanggung jawab, BUKAN ke klien; mulai 2027 ke nomor HP
+// klien (Fayhsa 30 Des 2026 21:28 WIB). Gagal kirim tidak
+// menggagalkan wajib lapor — tercatat jujur di aktivitas.
+async function notifikasiWaKioskV477({ k, pk, fotoDokumenId, waktu }) {
+  const keKlien = hariIniLocal() >= '2027-01-01';
+  let tujuan = null, labelTujuan = 'PK penanggung jawab';
+  if (keKlien) { tujuan = k.no_hp; labelTujuan = 'klien'; }
+  else if (pk && pk.id) {
+    const u = db.prepare('SELECT no_telp FROM users WHERE id=?').get(pk.id);
+    tujuan = u && u.no_telp;
+  }
+  const d = fotoDokumenId
+    ? db.prepare('SELECT * FROM dokumen WHERE id=?').get(fotoDokumenId) : null;
+  const berkas = d ? pathUploadsAmanV177(d.nama_file) : null;
+  const tanggalWaktu = String(waktu || '').slice(0, 16);
+  const pesan = 'Terima kasih, ' + k.nama + ' sudah melakukan wajib lapor '
+    + 'di lobby Bapas Kelas I Jakarta Barat pada ' + tanggalWaktu + ' WIB. '
+    + 'Foto wajib lapor terlampir. Bukti ini menunggu validasi PK '
+    + 'penanggung jawab Anda. Sampai jumpa pada jadwal berikutnya, '
+    + 'tetap semangat menjalani program bimbingan.';
+  let hasil;
+  try {
+    const g = konfigurasiGatewayWa();
+    hasil = await gatewayWa.kirimGatewayGambar({ target: tujuan,
+      message: pesan, alamat: g.alamat, kunci: g.kunci,
+      mimetype: (d && d.mime) || 'image/jpeg',
+      mediaBase64: berkas && fs.existsSync(berkas)
+        ? fs.readFileSync(berkas).toString('base64') : '' });
+  } catch (e) {
+    hasil = { ok: false, alasan: 'pengiriman WhatsApp gagal' };
+  }
+  logAkt(k.id, pk && pk.id, 'Notifikasi WhatsApp wajib lapor kiosk',
+    hasil.ok ? 'Terkirim lewat WhatsApp lokal ke ' + labelTujuan
+      + (keKlien ? '' : ' (sementara sampai 2027, belum ke klien)')
+      : 'Belum terkirim ke ' + labelTujuan + ': '
+        + (hasil.alasan || 'gateway belum diatur'));
+  return hasil;
+}
 // Kirim foto photo box: sesi kiosk dari pindai yang sah,
 // barcode hangus sesudah foto tersimpan.
 app.post('/api/wajiblapor/foto', (req, res, next) => {
@@ -41595,6 +41697,13 @@ app.post('/api/wajiblapor/foto', (req, res, next) => {
   });
   logAkt(k.id, pk.id || b.pk_id, 'Wajib lapor kiosk lobby',
     'Foto kiosk tersimpan, menunggu validasi PK');
+  const barisKiosk = db.prepare('SELECT waktu FROM wajib_lapor_kiosk WHERE id=?')
+    .get(kioskId);
+  // Notifikasi jalan di latar: layar terima kasih tidak
+  // menunggu gateway; hasil tercatat di aktivitas klien.
+  notifikasiWaKioskV477({ k, pk: { id: pk.id || b.pk_id, nama: pk.nama },
+    fotoDokumenId, waktu: barisKiosk && barisKiosk.waktu })
+    .catch(() => {});
   res.json({ ok: true, id: kioskId,
     pesan: 'Terima kasih, wajib lapor Anda sudah tercatat dan menunggu validasi PK.' });
 });
