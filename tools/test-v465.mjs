@@ -20,7 +20,7 @@ for (const f of ['public/app.js', 'server.js',
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' });
     cek('node --check ' + f, true); } catch { cek('node --check ' + f, false); }
 }
-cek("APP_VERSION v4.65", app.includes("APP_VERSION = 'v4.66'"));
+cek("APP_VERSION v4.65", app.includes("APP_VERSION = 'v4.69'"));
 
 const modul = require('../lib/paginasi-ringkas-v465.js');
 const gemuk = { id: 1, nama: 'Uji', legacy_json: 'x'.repeat(5000),
