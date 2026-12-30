@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.85';
+const APP_VERSION = 'v4.86';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -3343,6 +3343,37 @@ function toggleSidebar(force) {
 }
 
 /* ---------- Shell ---------- */
+
+// v4.86 — audit menu PK (Fayhsa 31 Des 2026 02:38 WIB): menu khusus
+// pekerjaan PK hanya peran utama PK. Pejabat (Kepala/Kasi/semua
+// Kasubsi), operator (Fungsional Umum + fungsi/peran tambahan), dan
+// peran tambahan Kasubsi tidak memunculkannya; PK yang membantu
+// Kasubsi/operator tetap melihat menu PK-nya. Admin TU tetap lihat
+// Anev/Asesmen Manual untuk pengelolaan sistem. Kasubsi Registrasi
+// (utama/tambahan, bukan PK/Bimkemas/Bimker/Kasi/Kepala/Admin) juga
+// tidak melihat menu domain Bimkemas/Bimker.
+const MENU_PK_V486 = ['tugas-saya', 'klien-bimbingan', 'asesmen-manual', 'anev'];
+const MENU_DOMAIN_BIMKEMAS_BIMKER_V486 = ['pembimbingan', 'izin', 'pengawasan', 'tahap', 'kelompok', 'bimker', 'pelanggaran'];
+function adalahPejabatV486() {
+  return !!ME && ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'].includes(ME.peran);
+}
+function menuPkTersembunyiV486(k) {
+  if (!MENU_PK_V486.includes(k)) return false;
+  if (ME && ME.peran === 'PK') return false;
+  if (ME && ME.peran === 'ADMIN_TU' && ['anev', 'asesmen-manual'].includes(k)) return false;
+  return true;
+}
+function hanyaRegistrasiV486() {
+  if (!ME || ['PK', 'KEPALA', 'KASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'ADMIN_TU'].includes(ME.peran)) return false;
+  const tambahan = peranTambahanSaya().map(t => t.peran);
+  if (tambahan.some(r => ['KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'].includes(r))) return false;
+  return ME.peran === 'KASUBSI_REGISTRASI' || tambahan.includes('KASUBSI_REGISTRASI')
+    || punyaFungsiKode('OPERATOR_REGISTRASI');
+}
+function menuTersembunyiAuditV486(k) {
+  return menuPkTersembunyiV486(k)
+    || (MENU_DOMAIN_BIMKEMAS_BIMKER_V486.includes(k) && hanyaRegistrasiV486());
+}
 function navItems() {
   const all = [
     ['dashboard', 'Beranda', 'home', 'Menu Utama'],
@@ -3396,6 +3427,8 @@ function navItems() {
   // v1.7 — menu dirender dari matriks hak akses (GET /api/hak-akses/saya
   // saat login). Bila matriks belum dimuat, pakai daftar peran lama.
   return all.filter(([k, , , , roles]) => {
+    // v4.86 — lantai audit menu PK + domain Registrasi (di atas matriks).
+    if (menuTersembunyiAuditV486(k)) return false;
     // v1.65 — lantai Tugas Saya: khusus PK, pejabat lewat Tugas PK.
     if (k === 'tugas-saya' || k === 'klien-bimbingan') {
       if (!bisaTugasSaya()) return false;
@@ -4927,6 +4960,12 @@ async function showIsi(view, arg, opts) {
   // ke Beranda; pejabat melihat tugas lewat menu Tugas PK.
   if (ME && view === 'tugas-saya' && !bisaTugasSaya()) {
     toast('Menu Tugas Saya khusus PK. Tugas PK bisa dilihat lewat menu Tugas PK.', 'err');
+    return show('dashboard');
+  }
+  // v4.86 — alamat langsung menu PK/domain Registrasi untuk
+  // pejabat/operator diarahkan sopan ke Beranda.
+  if (ME && menuTersembunyiAuditV486(view)) {
+    toast('Menu itu khusus pekerjaan PK/peran lain. Progresnya bisa dipantau lewat Monitoring.', 'err');
     return show('dashboard');
   }
   // v1.20.3 — token navigasi + ganti simpul #appView. Tiap pindah menu menaikkan
@@ -18388,7 +18427,7 @@ function dashboardV16HTML(d, opts) {
     <div class="stat accent-green"><div class="stat-icon">${ico('shield', 20)}</div><b data-count="${d.pengawasanAktif || 0}">0</b><span>Pengawasan aktif</span><div class="stat-sub"><button class="linklike" onclick="show('pengawasan')">Lihat pengawasan →</button></div></div>
     <div class="stat accent-amber"><div class="stat-icon">${ico('clock', 20)}</div><b data-count="${d.transisiJatuhTempo || 0}">0</b><span>Transisi tahap jatuh tempo</span><div class="stat-sub"><button class="linklike" onclick="show('tahap')">Re-assessment →</button></div></div>
     <div class="stat accent-red"><div class="stat-icon">${ico('alert', 20)}</div><b data-count="${d.verifikasiPencabutan || 0}">0</b><span>Usulan pencabutan belum terverifikasi</span><div class="stat-sub">Verifikasi maks 7 hari kerja • <button class="linklike" onclick="show('pelanggaran')">Buka →</button></div></div>
-    <div class="stat accent-amber"><div class="stat-icon">${ico('doc', 20)}</div><b data-count="${d.litmasMenungguAnev || 0}">0</b><span>Litmas menunggu Anev</span><div class="stat-sub">Periksa dulu sebelum Sidang TPP • <button class="linklike" onclick="show('anev')">Buka Anev →</button></div></div>
+    <div class="stat accent-amber"><div class="stat-icon">${ico('doc', 20)}</div><b data-count="${d.litmasMenungguAnev || 0}">0</b><span>Litmas menunggu Anev</span><div class="stat-sub">Periksa dulu sebelum Sidang TPP • ${menuPkTersembunyiV486('anev') ? '<button class="linklike" onclick="show(\'monitoring-litmas\')">Monitoring Litmas →</button>' : '<button class="linklike" onclick="show(\'anev\')">Buka Anev →</button>'}</div></div>
     <div class="stat accent-red"><div class="stat-icon">${ico('gavel', 20)}</div><b data-count="${d.sidangMenungguFinalisasi || 0}">0</b><span>Laporan menunggu pengiriman Srikandi</span><div class="stat-sub">Menunggu unggah laporan bertandatangan di Tugas Saya PK • <button class="linklike" onclick="show('sidang', 'jadwal')">Buka Sidang →</button></div></div>
   </div>
   ${infografisBebanPKHTML(beban)}</div>`;
@@ -18548,7 +18587,7 @@ async function renderMonitoring(v) {
   <div class="card anim-in-3"><h3>Alur butuh perhatian</h3>
     ${perhatian.length ? perhatian.map(p => `<div class="list-row clickable" onclick="show('alur',${p.alur_id})"><div class="grow"><b>${esc(p.klien_nama || '—')}</b> <span class="muted">• ${esc(noRegTampil(p))}</span><div class="meta">${esc(p.pesan)} — sejak ${fmtTgl(p.sejak)}</div></div><span class="badge danger">Perhatian</span></div>`).join('') : emptyState('✅', 'Tidak ada alur bermasalah', 'Semua alur berjalan sesuai tenggat.')}
   </div>
-  <div class="card anim-in-4"><div class="card-head"><div><h3>Progress Anev</h3><p class="muted" style="margin:0">${modeSimulasi() ? 'Semua tahun (Mode Simulasi)' : 'Episode tugas aktif semua tahun'} — pemeriksa Ahli Muda/Madya.</p></div><button class="gold sm" onclick="show('anev')">Buka Anev →</button></div>
+  <div class="card anim-in-4"><div class="card-head"><div><h3>Progress Anev</h3><p class="muted" style="margin:0">${modeSimulasi() ? 'Semua tahun (Mode Simulasi)' : 'Episode tugas aktif semua tahun'} — pemeriksa Ahli Muda/Madya.</p></div>${menuPkTersembunyiV486('anev') ? '<button class="gold sm" onclick="show(\'monitoring-litmas\')">Monitoring Litmas →</button>' : '<button class="gold sm" onclick="show(\'anev\')">Buka Anev →</button>'}</div>
     ${m.anevRingkasan ? `<div class="grid-2">${(m.anevRingkasan.perKategori || []).map(k => `<div style="background:var(--canvas-soft);border-radius:12px;padding:12px 14px"><span class="badge ${k.kategori === 'Anak' ? 'violet' : 'info'}">${esc(k.kategori)}</span>
       <div class="small" style="margin-top:8px">Menunggu pemeriksa: <b>${k.menungguPemeriksa}</b> • Diperiksa: <b>${k.diperiksa}</b> • Perlu perbaikan: <b>${k.perluPerbaikan}</b></div>
       <div class="small">Putusan bulan ini — Layak Sidang: <b>${k.lolosBulanIni}</b> • Perlu perbaikan: <b>${k.perluPerbaikanBulanIni}</b>${k.menungguTerlamaSejak ? ` • Menunggu terlama sejak ${fmtTgl(k.menungguTerlamaSejak)}` : ''}</div></div>`).join('')}</div>

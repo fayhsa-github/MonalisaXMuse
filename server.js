@@ -1363,7 +1363,7 @@ const MODUL_HAK_AKSES = [
   { kode: 'perbaikan', label: 'Data Perlu Perbaikan', deskripsi: 'Baris impor yang perlu diverifikasi manual (klien, Litmas, Sidang TPP) — dibenahi lalu diterapkan ke data', menu: 'perbaikan', cakupan: 'Lihat: tampil di menu & ringkasan. Buat: menerapkan perbaikan ke data (tulis klien/Litmas/sidang). Ubah: mengedit data baris & menolak. Hapus: tidak dipakai — baris yang ditolak tetap tersimpan sebagai riwayat.' },
   { kode: 'litmas', label: 'Litmas', deskripsi: 'Penelitian kemasyarakatan, tenggat & anev', menu: 'litmas', cakupan: 'Lihat: tampil di menu (menu Litmas hanya tampil, tanpa tombol tambah). Buat: hanya Bagian Registrasi dan Admin TU (Kasubsi Registrasi Anak/Dewasa / Operator Registrasi) dan Admin TU lewat wizard registrasi; PK tidak membuat Litmas — ditunjuk lewat pk_id dan Litmas muncul otomatis di akunnya. Ubah: PK penulis mencatat pelaksanaan Litmas-nya (bukti surat tugas bertanda tangan + foto); ubah data Litmas hanya jalur revisi Registrasi/Admin TU. Gerbang Anev aturan khusus v1.31: pemeriksa Pembimbing Kemasyarakatan Ahli Muda/Ahli Madya dipilih penulis lalu mengklaim/menerima; hasil mutlak pemeriksa; penulis tidak boleh memeriksa sendiri; pejabat hanya memantau progres.' },
   { kode: 'pendampingan', label: 'Pendampingan', deskripsi: 'Pendampingan anak dan dewasa di Kepolisian, Kejaksaan & Pengadilan (termasuk Diversi)', menu: 'pendampingan', cakupan: 'Lihat: tampil di menu; PK hanya pendampingan yang PK-nya dia atau kliennya beban kasus dia. Buat: hanya Registrasi (fungsi OPERATOR_REGISTRASI + peran pengelola registrasi); impor massal hanya lewat skrip impor.' },
-  { kode: 'anev', label: 'Anev — Pemeriksaan Litmas', deskripsi: 'Persetujuan laporan Litmas sebelum Sidang TPP oleh Pembimbing Kemasyarakatan Ahli Muda/Ahli Madya', menu: 'anev', cakupan: 'Lihat: antrean anev sesuai peran (pemeriksa, penulis, atau monitoring pejabat/Admin TU). Putusan hanya pemeriksa Pembimbing Kemasyarakatan Ahli Muda/Ahli Madya yang ditugaskan dan sudah mengklaim/menerima — aturan khusus, bukan matriks; hasil mutlak pemeriksa.' },
+  { kode: 'anev', label: 'Anev — Pemeriksaan Litmas', deskripsi: 'Persetujuan laporan Litmas sebelum Sidang TPP oleh Pembimbing Kemasyarakatan Ahli Muda/Ahli Madya', menu: 'anev', cakupan: 'Lihat: menu khusus PK (penulis/pemeriksa) + Admin TU; pejabat/operator memantau progres lewat Monitoring Litmas (v4.86). Putusan hanya pemeriksa Pembimbing Kemasyarakatan Ahli Muda/Ahli Madya yang ditugaskan dan sudah mengklaim/menerima — aturan khusus, bukan matriks; hasil mutlak pemeriksa.' },
   { kode: 'sidang', label: 'Sidang TPP', deskripsi: 'Sidang TPP — tab Antrean (Layak anev belum terdaftar) & Jadwal & Hasil (jadwal, peserta, keputusan)', menu: 'sidang', cakupan: 'Lihat: menu Sidang TPP bertab Antrean | Jadwal & Hasil — tab Jadwal & Hasil mengikuti lihat modul ini, tab Antrean semua peran seperti menu Antrean lama (v1.79, satu menu). Buat: membuat jadwal sidang. Keputusan peserta di-submit Operator TPP/Admin TU sesuai hasil sidang manusia — PK penulis tidak bisa memutuskan kliennya sendiri, Kepala baca-saja; Pengiriman Srikandi hanya action Tugas Saya PK pemilik.' },
   { kode: 'pembimbingan', label: 'Pembimbingan', deskripsi: 'Jadwal, catatan bimbingan & evaluasi berkala', menu: 'pembimbingan', cakupan: 'Lihat: tampil di menu. Jadwal & evaluasi tetap terbuka.' },
   { kode: 'izin', label: 'Izin Luar Kota/Negeri', deskripsi: 'Permohonan izin, dokumen & pengawasan pelaksanaan', menu: 'izin', cakupan: 'Buat/Ubah: permohonan, langkah alur & pengawasan pelaksanaan. Keputusan TPP di dalam alur tetap Kepala/Kasi.' },
@@ -1400,7 +1400,7 @@ const MODUL_HAK_AKSES = [
   { kode: 'surat-perintah', label: 'Buku Register Surat Perintah', deskripsi: 'Pengambilan dan pencatatan nomor Surat Perintah; setiap pengguna hanya melihat nomor atas namanya sendiri', menu: 'surat-perintah', cakupan: 'Lihat/Buat/Ubah: semua peran untuk nomor atas namanya sendiri (disaring berdasarkan pemilik di server; nomor pengguna lain tidak pernah tampil). Hapus: tidak digunakan; nomor yang dibatalkan tetap tercatat.' },
   // v2.78 — menu Asesmen Manual (Fayhsa: menu khusus asesmen
   // yang tidak ada kaitannya dengan klien terdaftar, isian manual).
-  { kode: 'asesmen-manual', label: 'Asesmen Manual', deskripsi: 'Asesmen RRI, Kebutuhan Kriminogenik, dan ISPN isian manual tanpa klien terdaftar', menu: 'asesmen-manual', cakupan: 'Lihat: PK hanya asesmen manual miliknya, pejabat/Admin TU melihat semua. Buat/Ubah/Hapus: hanya PK pemilik asesmen manual itu (lantai server); tidak menempel klien/layanan dan tidak mengubah risiko klien mana pun.' },
+  { kode: 'asesmen-manual', label: 'Asesmen Manual', deskripsi: 'Asesmen RRI, Kebutuhan Kriminogenik, dan ISPN isian manual tanpa klien terdaftar', menu: 'asesmen-manual', cakupan: 'Lihat: menu khusus PK (hanya asesmen manual miliknya) + Admin TU; pejabat/operator tidak melihat menu ini (v4.86). Buat/Ubah/Hapus: hanya PK pemilik asesmen manual itu (lantai server); tidak menempel klien/layanan dan tidak mengubah risiko klien mana pun.' },
 ];
 // Seed = hasil audit (perilaku lama). Format: modul → peran → [lihat,buat,ubah,hapus].
 // Semua peran (urutan PERAN_ALL): KEPALA, KASI, KASUBSI_REGISTRASI,
@@ -1421,16 +1421,16 @@ const HAK_AKSES_DEFAULT = {
   'pendampingan': { 'KEPALA': [1, 0, 0, 0], 'KASI': [1, 0, 0, 0], 'KASUBSI_REGISTRASI': [1, 1, 0, 0], 'KASUBSI_BIMKEMAS': [1, 0, 0, 0], 'KASUBSI_BIMKER': [1, 0, 0, 0], 'PK': [1, 0, 0, 0], 'PEGAWAI': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 0, 0] }, // v1.47: buat pendampingan hanya Registrasi/Admin TU
   // v1.31 — Anev: semua peran lihat (isi disaring server per peran);
   // aksi tulis diatur gerbang jabatan/penugasan, bukan matriks.
-  'anev':        { 'KEPALA': [1, 0, 0, 0], 'KASI': [1, 0, 0, 0], 'KASUBSI_REGISTRASI': [1, 0, 0, 0], 'KASUBSI_BIMKEMAS': [1, 0, 0, 0], 'KASUBSI_BIMKER': [1, 0, 0, 0], 'PK': [1, 0, 0, 0], 'PEGAWAI': [0, 0, 0, 0], 'ADMIN_TU': [1, 0, 0, 0] },
+  'anev':        { 'KEPALA': [0, 0, 0, 0], 'KASI': [0, 0, 0, 0], 'KASUBSI_REGISTRASI': [0, 0, 0, 0], 'KASUBSI_BIMKEMAS': [0, 0, 0, 0], 'KASUBSI_BIMKER': [0, 0, 0, 0], 'PK': [1, 0, 0, 0], 'PEGAWAI': [0, 0, 0, 0], 'ADMIN_TU': [1, 0, 0, 0] }, // v4.86 menu PK: pejabat/operator pantau lewat Monitoring Litmas
   'sidang':      { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 1, 1, 0], 'KASUBSI_REGISTRASI': [1, 0, 0, 0], 'KASUBSI_BIMKEMAS': [1, 1, 1, 0], 'KASUBSI_BIMKER': [1, 0, 0, 0], 'PK': [1, 0, 0, 0], 'PEGAWAI': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 0] }, // v1.47: ubah sidang/keputusan bukan PK/Kasubsi Registrasi Anak/Dewasa/Kasubsi Bimbingan Kerja Anak/Dewasa
-  'pembimbingan': { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 1, 1, 0], 'KASUBSI_REGISTRASI': [1, 1, 1, 0], 'KASUBSI_BIMKEMAS': [1, 1, 1, 0], 'KASUBSI_BIMKER': [1, 1, 1, 0], 'PK': [1, 1, 1, 0], 'PEGAWAI': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 0] },
-  'izin':        { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 1, 1, 0], 'KASUBSI_REGISTRASI': [1, 0, 0, 0], 'KASUBSI_BIMKEMAS': [1, 1, 1, 0], 'KASUBSI_BIMKER': [1, 0, 0, 0], 'PK': [1, 1, 1, 0], 'PEGAWAI': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 0] },
-  'pengawasan':  { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 1, 1, 0], 'KASUBSI_REGISTRASI': [1, 0, 0, 0], 'KASUBSI_BIMKEMAS': [1, 1, 1, 0], 'KASUBSI_BIMKER': [1, 0, 0, 0], 'PK': [1, 1, 1, 0], 'PEGAWAI': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 0] },
-  'tahap':       { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 1, 1, 0], 'KASUBSI_REGISTRASI': [1, 1, 1, 0], 'KASUBSI_BIMKEMAS': [1, 1, 1, 0], 'KASUBSI_BIMKER': [1, 1, 1, 0], 'PK': [1, 1, 1, 0], 'PEGAWAI': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 0] },
-  'kelompok':    { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 1, 1, 0], 'KASUBSI_REGISTRASI': [1, 0, 0, 0], 'KASUBSI_BIMKEMAS': [1, 1, 1, 0], 'KASUBSI_BIMKER': [1, 0, 0, 0], 'PK': [0, 0, 0, 0], 'PEGAWAI': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 0] },
+  'pembimbingan': { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 1, 1, 0], 'KASUBSI_REGISTRASI': [0, 0, 0, 0], 'KASUBSI_BIMKEMAS': [1, 1, 1, 0], 'KASUBSI_BIMKER': [1, 1, 1, 0], 'PK': [1, 1, 1, 0], 'PEGAWAI': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 0] },
+  'izin':        { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 1, 1, 0], 'KASUBSI_REGISTRASI': [0, 0, 0, 0], 'KASUBSI_BIMKEMAS': [1, 1, 1, 0], 'KASUBSI_BIMKER': [1, 0, 0, 0], 'PK': [1, 1, 1, 0], 'PEGAWAI': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 0] },
+  'pengawasan':  { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 1, 1, 0], 'KASUBSI_REGISTRASI': [0, 0, 0, 0], 'KASUBSI_BIMKEMAS': [1, 1, 1, 0], 'KASUBSI_BIMKER': [1, 0, 0, 0], 'PK': [1, 1, 1, 0], 'PEGAWAI': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 0] },
+  'tahap':       { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 1, 1, 0], 'KASUBSI_REGISTRASI': [0, 0, 0, 0], 'KASUBSI_BIMKEMAS': [1, 1, 1, 0], 'KASUBSI_BIMKER': [1, 1, 1, 0], 'PK': [1, 1, 1, 0], 'PEGAWAI': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 0] },
+  'kelompok':    { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 1, 1, 0], 'KASUBSI_REGISTRASI': [0, 0, 0, 0], 'KASUBSI_BIMKEMAS': [1, 1, 1, 0], 'KASUBSI_BIMKER': [1, 0, 0, 0], 'PK': [0, 0, 0, 0], 'PEGAWAI': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 0] },
   'tugas-pk':    { 'KEPALA': [1, 0, 0, 0], 'KASI': [1, 0, 0, 0], 'KASUBSI_REGISTRASI': [1, 1, 1, 0], 'KASUBSI_BIMKEMAS': [1, 0, 0, 0], 'KASUBSI_BIMKER': [1, 0, 0, 0], 'PK': [0, 0, 0, 0], 'PEGAWAI': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 0] }, // v1.64: tugas ad-hoc ditutup; Kepala/pejabat hanya melihat, penunjukan layanan hanya Bagian Registrasi/Admin TU
-  'bimker':      { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 1, 1, 0], 'KASUBSI_REGISTRASI': [1, 0, 0, 0], 'KASUBSI_BIMKEMAS': [1, 0, 0, 0], 'KASUBSI_BIMKER': [1, 1, 1, 0], 'PK': [1, 1, 1, 0], 'PEGAWAI': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 0] },
-  'pelanggaran': { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 1, 1, 0], 'KASUBSI_REGISTRASI': [1, 0, 0, 0], 'KASUBSI_BIMKEMAS': [1, 1, 1, 0], 'KASUBSI_BIMKER': [1, 0, 0, 0], 'PK': [1, 1, 1, 0], 'PEGAWAI': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 0] },
+  'bimker':      { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 1, 1, 0], 'KASUBSI_REGISTRASI': [0, 0, 0, 0], 'KASUBSI_BIMKEMAS': [1, 0, 0, 0], 'KASUBSI_BIMKER': [1, 1, 1, 0], 'PK': [1, 1, 1, 0], 'PEGAWAI': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 0] },
+  'pelanggaran': { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 1, 1, 0], 'KASUBSI_REGISTRASI': [0, 0, 0, 0], 'KASUBSI_BIMKEMAS': [1, 1, 1, 0], 'KASUBSI_BIMKER': [1, 0, 0, 0], 'PK': [1, 1, 1, 0], 'PEGAWAI': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 0] },
   'laporan':     { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 0, 0, 0], 'KASUBSI_REGISTRASI': [1, 0, 0, 0], 'KASUBSI_BIMKEMAS': [1, 0, 0, 0], 'KASUBSI_BIMKER': [1, 0, 0, 0], 'PK': [1, 0, 0, 0], 'PEGAWAI': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 0] },
   'agenda':      { 'KEPALA': [1, 0, 0, 0], 'KASI': [1, 0, 0, 0], 'KASUBSI_REGISTRASI': [1, 0, 0, 0], 'KASUBSI_BIMKEMAS': [1, 0, 0, 0], 'KASUBSI_BIMKER': [1, 0, 0, 0], 'PK': [1, 0, 0, 0], 'PEGAWAI': [0, 0, 0, 0], 'ADMIN_TU': [1, 0, 0, 0] },
   // v1.11 — Alur Kasus: semua peran lihat + tulis dalam scope-nya (PK hanya
@@ -1455,7 +1455,7 @@ const HAK_AKSES_DEFAULT = {
   // surat perintah semua peran (nomor sendiri saja di server).
   'surat-keluar': { 'KEPALA': [0, 0, 0, 0], 'KASI': [0, 0, 0, 0], 'KASUBSI_REGISTRASI': [0, 0, 0, 0], 'KASUBSI_BIMKEMAS': [0, 0, 0, 0], 'KASUBSI_BIMKER': [0, 0, 0, 0], 'PK': [0, 0, 0, 0], 'PEGAWAI': [0, 0, 0, 0], 'ADMIN_TU': [1, 1, 1, 0] },
   'surat-perintah': { 'KEPALA': [1, 1, 1, 0], 'KASI': [1, 1, 1, 0], 'KASUBSI_REGISTRASI': [1, 1, 1, 0], 'KASUBSI_BIMKEMAS': [1, 1, 1, 0], 'KASUBSI_BIMKER': [1, 1, 1, 0], 'PK': [1, 1, 1, 0], 'PEGAWAI': [1, 1, 1, 0], 'ADMIN_TU': [1, 1, 1, 0] },
-  'asesmen-manual': { 'KEPALA': [1, 0, 0, 0], 'KASI': [1, 0, 0, 0], 'KASUBSI_REGISTRASI': [1, 0, 0, 0], 'KASUBSI_BIMKEMAS': [1, 0, 0, 0], 'KASUBSI_BIMKER': [1, 0, 0, 0], 'PK': [1, 1, 1, 1], 'PEGAWAI': [0, 0, 0, 0], 'ADMIN_TU': [1, 0, 0, 0] },
+  'asesmen-manual': { 'KEPALA': [0, 0, 0, 0], 'KASI': [0, 0, 0, 0], 'KASUBSI_REGISTRASI': [0, 0, 0, 0], 'KASUBSI_BIMKEMAS': [0, 0, 0, 0], 'KASUBSI_BIMKER': [0, 0, 0, 0], 'PK': [1, 1, 1, 1], 'PEGAWAI': [0, 0, 0, 0], 'ADMIN_TU': [1, 0, 0, 0] }, // v4.86 menu PK
 };
 // v1.47 — ATURAN INTI peran/alur (keputusan Fayhsa, audit menyeluruh
 // 13 Des 2026): lantai keamanan yang TIDAK bisa dibuka matriks/fungsi.
@@ -1499,8 +1499,35 @@ const ATURAN_INTI_MATRIKS_V147 = {
   'audit-log': { lihat: ['ADMIN_TU'], buat: [], ubah: [], hapus: [] },
   'kritik-saran': { lihat: ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'PEGAWAI'], buat: ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'PEGAWAI'], ubah: [], hapus: [] },
   'kelola-kritik': { lihat: ['ADMIN_TU'], buat: [], ubah: ['ADMIN_TU'], hapus: [] },
-  'asesmen-manual': { buat: ['PK'], ubah: ['PK'], hapus: ['PK'] },
+  // v4.86 — audit menu PK (Fayhsa 31 Des 2026 02:38 WIB): menu
+  // khusus pekerjaan PK tidak muncul untuk pejabat (Kepala/Kasi/
+  // semua Kasubsi) dan operator (Fungsional Umum/fungsi/peran
+  // tambahan); hanya peran utama PK + Admin TU (sistem). Kasubsi
+  // Registrasi juga tanpa menu domain Bimkemas/Bimker.
+  anev: { lihat: ['PK', 'ADMIN_TU'] },
+  pembimbingan: { lihat: ['KEPALA', 'KASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU'], buat: ['KEPALA', 'KASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU'], ubah: ['KEPALA', 'KASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU'] },
+  izin: { lihat: ['KEPALA', 'KASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU'] },
+  pengawasan: { lihat: ['KEPALA', 'KASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU'] },
+  tahap: { lihat: ['KEPALA', 'KASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU'], buat: ['KEPALA', 'KASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU'], ubah: ['KEPALA', 'KASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU'] },
+  kelompok: { lihat: ['KEPALA', 'KASI', 'KASUBSI_BIMKEMAS', 'ADMIN_TU'] },
+  bimker: { lihat: ['KEPALA', 'KASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU'] },
+  pelanggaran: { lihat: ['KEPALA', 'KASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU'] },
+  'asesmen-manual': { lihat: ['PK', 'ADMIN_TU'], buat: ['PK'], ubah: ['PK'], hapus: ['PK'] },
 };
+const PERAN_PEJABAT_V486 = ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'];
+const MENU_PK_V486 = ['tugas-saya', 'klien-bimbingan', 'asesmen-manual', 'anev'];
+const MENU_DOMAIN_BIMKEMAS_BIMKER_V486 = ['pembimbingan', 'izin', 'pengawasan', 'tahap', 'kelompok', 'bimker', 'pelanggaran'];
+function hanyaRegistrasiV486(user) {
+  if (!user || ['PK', 'KEPALA', 'KASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'ADMIN_TU'].includes(user.peran)) return false;
+  const tambahan = peranTambahanUser(user.id).map(t => t.peran);
+  if (tambahan.some(r => ['KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'].includes(r))) return false;
+  try {
+    const kodeFungsi = fungsiYangDipegang(user.id).map(f => f.kode);
+    if (kodeFungsi.some(k => ['OPERATOR_BIMKEMAS', 'OPERATOR_BIMKER'].includes(k))) return false;
+    return user.peran === 'KASUBSI_REGISTRASI' || tambahan.includes('KASUBSI_REGISTRASI')
+      || kodeFungsi.includes('OPERATOR_REGISTRASI');
+  } catch (e) { return user.peran === 'KASUBSI_REGISTRASI'; }
+}
 const KOLOM_AKSI_MATRIKS = { lihat: 'boleh_lihat', buat: 'boleh_buat', ubah: 'boleh_ubah', hapus: 'boleh_hapus' };
 function langgarAturanIntiMatriks(modul, peran, flags) {
   const aturan = ATURAN_INTI_MATRIKS_V147[modul];
@@ -1701,7 +1728,7 @@ const FUNGSI_HAK_DEFAULT = {
 // (keputusan/persetujuan pejabat).
 FUNGSI_HAK_DEFAULT.PEJABAT = {};
 for (const m of MODUL_HAK_AKSES) {
-  if (['users', 'hak-akses', 'tugas-saya', 'fungsi', 'admin-fonnte', 'arsip', 'audit-log', 'kelola-kritik', 'surat-keluar'].includes(m.kode)) continue; // v2.37 buku surat keluar operator/Admin saja, bukan semua pejabat // v1.65 Tugas Saya khusus PK; v2.36 modul administrasi terkunci
+  if (['users', 'hak-akses', 'tugas-saya', 'anev', 'asesmen-manual', 'fungsi', 'admin-fonnte', 'arsip', 'audit-log', 'kelola-kritik', 'surat-keluar'].includes(m.kode)) continue; // v4.86 menu PK bukan Pejabat // v2.37 buku surat keluar operator/Admin saja, bukan semua pejabat // v1.65 Tugas Saya khusus PK; v2.36 modul administrasi terkunci
   FUNGSI_HAK_DEFAULT.PEJABAT[m.kode] = ['sidang', 'pengawasan', 'izin', 'pelanggaran'].includes(m.kode) ? [1, 1, 1, 0] : [1, 0, 0, 0];
 }
 function seedFungsiTugas() {
@@ -1835,6 +1862,11 @@ function migrateV147() {
       if (h.modul === 'tugas-saya') {
         hapus = 0;
         if (kode !== 'TUGAS_PK') { lihat = 0; submit = 0; edit = 0; }
+      }
+      // v4.86 — menu PK Anev/Asesmen Manual lewat fungsi hanya
+      // TUGAS_PK; Pejabat/operator lama dicabut.
+      if (['anev', 'asesmen-manual'].includes(h.modul) && kode !== 'TUGAS_PK') {
+        lihat = 0; submit = 0; edit = 0; hapus = 0;
       }
       if (lihat !== h.boleh_lihat || submit !== h.boleh_submit || edit !== h.boleh_edit || hapus !== h.boleh_hapus) {
         db.prepare('UPDATE fungsi_hak SET boleh_lihat=?, boleh_submit=?, boleh_edit=?, boleh_hapus=? WHERE fungsi_id=? AND modul=?')
@@ -4233,6 +4265,14 @@ function bolehAkses(user, modul, aksi) {
   // (pemilik ditegakkan endpoint), peran tambahan tidak membuka.
   if (modul === 'asesmen-manual' && aksi !== 'lihat'
     && (!user || user.peran !== 'PK')) return false;
+  // v4.86 — lantai menu PK: Anev/Asesmen Manual lihat hanya peran
+  // utama PK + Admin TU (pejabat/operator/peran tambahan tidak).
+  if (['anev', 'asesmen-manual'].includes(modul) && aksi === 'lihat'
+    && (!user || !['PK', 'ADMIN_TU'].includes(user.peran))) return false;
+  // v4.86 — Kasubsi/operator Registrasi saja tanpa menu domain
+  // Bimkemas/Bimker (matriks/peran tambahan lama tidak membuka).
+  if (MENU_DOMAIN_BIMKEMAS_BIMKER_V486.includes(modul)
+    && user && hanyaRegistrasiV486(user)) return false;
   try {
     // v2.35 — hak gabungan peran utama + peran tambahan; modul
     // users/hak-akses tidak pernah ikut dari peran tambahan.
@@ -4320,6 +4360,16 @@ function fungsiHak(userId) {
     const u = db.prepare('SELECT peran FROM users WHERE id=?').get(userId);
     if (!u || u.peran !== 'PK') delete out['tugas-saya'];
     else out['tugas-saya'].hapus = 0;
+  }
+  // v4.86 — lantai menu PK + domain Registrasi di hak fungsi.
+  {
+    const u = db.prepare('SELECT * FROM users WHERE id=?').get(userId);
+    if (!u || !['PK', 'ADMIN_TU'].includes(u.peran)) {
+      delete out.anev; delete out['asesmen-manual'];
+    }
+    if (u && hanyaRegistrasiV486(u)) {
+      for (const modul of MENU_DOMAIN_BIMKEMAS_BIMKER_V486) delete out[modul];
+    }
   }
   return out;
 }
@@ -6901,6 +6951,17 @@ app.get('/api/hak-akses/saya', requireAuth, (req, res) => {
       ubah: pk && !!r.ubah,
       hapus: false,
     };
+  }
+  // v4.86 — lantai audit menu PK + domain Registrasi di hak efektif.
+  if (!['PK', 'ADMIN_TU'].includes(req.user.peran)) {
+    for (const modul of ['anev', 'asesmen-manual']) {
+      out[modul] = { lihat: false, buat: false, ubah: false, hapus: false };
+    }
+  }
+  if (hanyaRegistrasiV486(req.user)) {
+    for (const modul of MENU_DOMAIN_BIMKEMAS_BIMKER_V486) {
+      out[modul] = { lihat: false, buat: false, ubah: false, hapus: false };
+    }
   }
   // v2.36 — lantai modul administrasi di hak efektif: union
   // matriks/fungsi/peran tambahan tidak pernah mengalahkan

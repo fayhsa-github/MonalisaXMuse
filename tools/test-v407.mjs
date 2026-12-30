@@ -5,7 +5,7 @@ const css = readFileSync('public/style.css', 'utf8');
 let lulus = 0, gagal = 0;
 const cek = (nama, ok) => { ok ? lulus++ : gagal++;
   console.log((ok ? '✓ ' : '✗ ') + nama); };
-cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.85'"));
+cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.86'"));
 cek('header tenggat pendek tidak terpotong',
   app.includes('<th class="col-tenggat">Tenggat</th>')
 );

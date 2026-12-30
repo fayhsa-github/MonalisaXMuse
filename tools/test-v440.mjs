@@ -15,7 +15,7 @@ for (const f of ['public/app.js', 'server.js',
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' });
     cek('node --check ' + f, true); } catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.85'"));
+cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.86'"));
 const anakKurang = { id: 1, kategori: 'Anak', nama: 'Anak Contoh' };
 const s2026 = lib.statusDataAnakV440(anakKurang, null,
   { tahun_registrasi: 2026 });

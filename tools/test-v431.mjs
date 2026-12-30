@@ -34,5 +34,5 @@ ok(!server.includes('<tr style="height:54px"><td>2</td>'),
  'HTML tanpa baris 2 kosong');
 ok((server.match(/table-layout:fixed/g)||[]).length>=2,
  'HTML tabel satu kesatuan lebar kolom tetap sejajar');
-ok(app.includes("APP_VERSION = 'v4.85'"),'APP_VERSION v4.50');
+ok(app.includes("APP_VERSION = 'v4.86'"),'APP_VERSION v4.50');
 console.log(`\n${n}/${n} lulus`);

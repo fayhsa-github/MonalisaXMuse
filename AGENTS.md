@@ -577,6 +577,20 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
 
 - Menu Tugas Saya khusus PK; pejabat melihat Tugas PK. Tidak ada
   tugas ad-hoc — tugas hanya dari layanan terdaftar.
+- Audit menu PK pejabat + operator (v4.86, Fayhsa 31 Des 2026
+  02:38 WIB): menu khusus pekerjaan PK (Tugas Saya, Klien
+  Bimbingan, Anev, Asesmen Manual) hanya peran utama PK
+  (Admin TU tetap lihat Anev/Asesmen Manual); pejabat
+  Kepala/Kasi/semua Kasubsi dan operator (Fungsional Umum/
+  fungsi/peran tambahan) tidak melihatnya walau matriks/
+  fungsi lama memberi — lantai nav + alamat langsung +
+  matriks aturan inti + fungsi + hak efektif + endpoint.
+  Kasubsi/operator Registrasi saja juga tanpa menu domain
+  Bimkemas/Bimker (Pembimbingan, Izin, Pengawasan, Fase,
+  Kelompok, Bimker, Pelanggaran); Bimkemas/Bimker tetap
+  domainnya, PK ber-peran tambahan tetap menu PK, progres
+  anev pejabat lewat Monitoring Litmas.
+  Test tools/test-v486.mjs.
 - **Semua PK sama, tanpa beda Anak/Dewasa (v2.33)**: PK tidak
   digolongkan PK Anak/PK Dewasa dan tidak dibatasi seksi
   BKA/BKD — penunjukan/alih PK, pool anev, filter, dan laporan
