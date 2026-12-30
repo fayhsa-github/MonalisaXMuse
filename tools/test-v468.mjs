@@ -27,7 +27,7 @@ for (const f of ['public/app.js', 'server.js',
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.68', app.includes("APP_VERSION = 'v4.69'"));
+cek('APP_VERSION v4.68', app.includes("APP_VERSION = 'v4.70'"));
 
 // --- Unit modul murni ---
 const lib = require(path.join(akar, 'lib/tugas-selesai-otomatis-v468.js'));
@@ -301,6 +301,24 @@ try {
     && !x.body.laporan.nomor_laporan
     && x.body.status_tugas === 'DIPROSES',
     JSON.stringify(x.body).slice(0, 500));
+  // v4.70 alur: generate sebelum bukti ditolak.
+  x = await panggil(pk.cookie, 'POST',
+    '/api/tugas/' + tugasPdp + '/laporan-pendampingan',
+    { aksi: 'final', ...isian });
+  cek('generate sebelum bukti ditolak alur bukti dulu',
+    x.r.status === 400
+    && /Unggah bukti/.test(x.body.error || '')
+    && /tanpa Sidang TPP/.test(x.body.error || ''),
+    JSON.stringify(x.body));
+  const fdBukti468 = new FormData();
+  fdBukti468.append('file', new Blob(['%PDF-1.4 bukti468'],
+    { type: 'application/pdf' }), 'bukti-contoh468.pdf');
+  const rBukti468 = await fetch(sv.base + '/api/tugas/' + tugasPdp
+    + '/bukti-pendampingan',
+    { method: 'POST', headers: { Cookie: pk.cookie },
+      body: fdBukti468 });
+  cek('unggah bukti pendampingan sebelum generate',
+    rBukti468.ok, String(rBukti468.status));
   // Generate final: nomor PK.07.02 + tugas SELESAI otomatis.
   x = await panggil(pk.cookie, 'POST',
     '/api/tugas/' + tugasPdp + '/laporan-pendampingan',

@@ -30,7 +30,7 @@ for (const f of ['public/app.js', 'server.js',
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.69', app.includes("APP_VERSION = 'v4.69'"));
+cek('APP_VERSION v4.70', app.includes("APP_VERSION = 'v4.70'"));
 
 // --- Unit modul templat satu sumber ---
 const lib = require(path.join(akar,
@@ -99,12 +99,19 @@ cek('kode nomor register unik per jenis + format pola register',
     !== libNomor.kodeNomorRegisterLayananV469('Pendampingan Kejaksaan')
   && libNomor.kodeNomorRegisterLayananV469('Litmas PB', 'Anak')
     === 'Lit.PB.An'
-  && libNomor.formatNomorRegisterLayananV469(7, 'Pdp.Pol', '2026-12-30')
-    === '7/Pdp.Pol/30/XII/2026'
+  && libNomor.kodeNomorRegisterLayananV469(
+      'Pendampingan Kepolisian', 'Anak') === 'PEND.POL.A'
+  && libNomor.kodeNomorRegisterLayananV469(
+      'Pendampingan Diversi Kejaksaan', 'Dewasa')
+    === 'PEND.DIV.KJ.D'
+  && libNomor.formatNomorRegisterLayananV469(7, 'PEND.POL.A', '2026-12-30')
+    === '7/PEND.POL.A/30/XII/2026'
   && libNomor.urutNomorRegisterLayananV469(
-    '7/Pdp.Pol/30/XII/2026', 'Pdp.Pol', 2026) === 7
+    '7/PEND.POL.A/30/XII/2026', 'PEND.POL.A', 2026) === 7
   && libNomor.urutNomorRegisterLayananV469(
-    '7/Pdp.Kjk/30/XII/2026', 'Pdp.Pol', 2026) === null);
+    '9/Pendampingan.Pol/30/XII/2026', 'PEND.POL.A', 2026) === 9
+  && libNomor.urutNomorRegisterLayananV469(
+    '7/PEND.KJ.A/30/XII/2026', 'PEND.POL.A', 2026) === null);
 
 // --- Sweep web/mobile/server ---
 cek('web pemilih templat mengikuti tahap, tidak menimpa tulisan',
@@ -313,7 +320,7 @@ try {
     && gPdp1.body.nomor !== gPdp2.body.nomor
     && gPdp2.body.urut === gPdp1.body.urut + 1
     && gLit.body.nomor.includes('/Lit.Div/')
-    && gPdp1.body.nomor.includes('/Pdp.PN/'),
+    && gPdp1.body.nomor.includes('/PEND.PN.A/'),
     JSON.stringify([gPdp1.body, gPdp2.body, gLit.body]));
   x = await panggilAdmin('POST', '/api/klien/' + klien + '/layanan',
     { jenis_layanan: 'Pendampingan Pengadilan',

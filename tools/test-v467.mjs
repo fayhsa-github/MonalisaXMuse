@@ -30,7 +30,7 @@ for (const f of ['public/app.js', 'server.js',
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.67', app.includes("APP_VERSION = 'v4.69'"));
+cek('APP_VERSION v4.67', app.includes("APP_VERSION = 'v4.70'"));
 
 // --- Data generik lengkap ---
 const jawabanLengkap = {
