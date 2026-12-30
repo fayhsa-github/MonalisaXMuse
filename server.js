@@ -41608,7 +41608,9 @@ function antreanKioskV474(req, res) {
     WHERE w.pk_id IN (?, ?||'.0') AND w.status='MENUNGGU_VALIDASI'
     ORDER BY w.waktu ASC, w.id ASC`)
     .all(sid(req.user.id), sid(req.user.id));
-  res.json({ ok: true, antrean });
+  res.json({ ok: true, antrean: antrean.map(w => ({ ...w,
+    thumbnail_url: w.foto_dokumen_id
+      ? '/api/mobile/v1/wajiblapor/' + w.id + '/foto' : null })) });
 }
 function barisKioskUntukPkV474(req, res) {
   const w = db.prepare('SELECT * FROM wajib_lapor_kiosk WHERE id=?')
@@ -41730,6 +41732,33 @@ app.post('/api/mobile/v1/klien/:id/barcode-wajib-lapor/batal', requireMobilePkV3
 app.get('/api/mobile/v1/wajiblapor/antrean', requireMobilePkV363, antreanKioskV474);
 app.post('/api/mobile/v1/wajiblapor/:id/validasi', requireMobilePkV363, validasiKioskV474);
 app.post('/api/mobile/v1/wajiblapor/:id/tolak', requireMobilePkV363, tolakKioskV474);
+// v4.75 foto kiosk untuk antrean validasi Mobile PK
+// (Fayhsa 30 Des 2026 21:03 WIB): token PK penanggung
+// jawab saja, gambar diperkecil server, cache private.
+app.get('/api/mobile/v1/wajiblapor/:id/foto', requireMobilePkV363,
+  (req, res) => {
+    const w = db.prepare('SELECT * FROM wajib_lapor_kiosk WHERE id=?')
+      .get(req.params.id);
+    if (!w || String(w.pk_id) !== String(req.user.id)
+      || !w.foto_dokumen_id)
+      return res.status(404).json({ error: 'Foto wajib lapor kiosk tidak ditemukan' });
+    const d = db.prepare('SELECT * FROM dokumen WHERE id=?')
+      .get(w.foto_dokumen_id);
+    if (!d || !String(d.mime || '').startsWith('image/'))
+      return res.status(404).json({ error: 'Foto wajib lapor kiosk tidak ditemukan' });
+    const berkas = pathUploadsAmanV177(d.nama_file);
+    if (!berkas || !fs.existsSync(berkas))
+      return res.status(404).json({ error: 'Foto wajib lapor kiosk tidak ditemukan' });
+    res.set('Cache-Control', 'private, max-age=300');
+    if (sharpV259) {
+      return sharpV259(berkas).rotate()
+        .resize({ width: 720, height: 720, fit: 'inside' })
+        .jpeg({ quality: 78 }).toBuffer()
+        .then(buf => { res.type('image/jpeg').send(buf); })
+        .catch(() => res.sendFile(berkas));
+    }
+    return res.sendFile(berkas);
+  });
 // Halaman kiosk + rekapitulasi (satu berkas, JS membedakan
 // alamat) dan jsQR lokal untuk pindai kamera.
 app.get(['/wajiblapor', '/wajiblapor/rekapitulasi'], (req, res) => {
