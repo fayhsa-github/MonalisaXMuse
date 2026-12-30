@@ -24,7 +24,7 @@ for (const f of ['public/app.js', 'server.js',
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' });
     cek('node --check ' + f, true); } catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.66', app.includes("APP_VERSION = 'v4.78'"));
+cek('APP_VERSION v4.66', app.includes("APP_VERSION = 'v4.79'"));
 const mona = require(path.join(akar, 'lib', 'chatbot-mona-v319.js'));
 const klas = q => mona.klasifikasikanMonaV319(q);
 cek('typo bimhigannya = data bimbingan caseload',

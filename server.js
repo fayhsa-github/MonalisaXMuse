@@ -34942,11 +34942,15 @@ function suratPerintahModelV378(r) {
       .get(sid(petugasIdV478)) : null;
   const jabatan = pk && pk.peran === 'PK' ? labelJabatanPK(pk)
     : (pk && pk.jabatan) || 'Pembimbing Kemasyarakatan';
-  const pecah = (teks, bawaan) => {
+  const pecah = (teks, bawaan, huruf = false) => {
     const isi = String(teks || '').trim();
     if (!isi) return bawaan;
+    // v4.79 awalan penomoran yang sudah diketik petugas
+    // (1. / a. / a)) dibuang supaya tidak dobel dengan
+    // huruf a. b. c. yang dirender Menimbang/Dasar.
     return isi.split(/\n+/).map(x => x.trim()
-      .replace(/^\d+[.)]\s*/, '')).filter(Boolean);
+      .replace(huruf ? /^(?:\d+|[a-z])[.)]\s*/i
+        : /^\d+[.)]\s*/, '')).filter(Boolean);
   };
   const tglPelaksanaan = r.tanggal_pelaksanaan || r.tanggal_surat;
   // v4.21 — baris lama pun dicetak dibedakan per keperluan:
@@ -35019,9 +35023,9 @@ function suratPerintahModelV378(r) {
     ].filter((b) => String(b.teks || '').trim()) },
     nomor: r.nomor,
     namaInstansiPanjang: INSTANSI.nama_panjang || INSTANSI.nama,
-    menimbang: pecah(r.menimbang, definisi.menimbang),
+    menimbang: pecah(r.menimbang, definisi.menimbang, true),
     dasar: (() => {
-      const dasarModel = pecah(r.dasar, definisi.dasar);
+      const dasarModel = pecah(r.dasar, definisi.dasar, true);
       const lit = dataV421 && dataV421.lit;
       if (['KUNJUNGAN_PENJAMIN','KUNJUNGAN_KLIEN']
         .includes(r.keperluan_sprint) && lit
@@ -35078,8 +35082,9 @@ function suratPerintahHTMLV378(model) {
   const tebalNama = (t) => escHtml(t)
     .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
   const daftar = (label, butir) => {
-    const huruf = model.formatPenjaminV478
-      && (label === 'Menimbang' || label === 'Dasar');
+    // v4.79 Menimbang/Dasar selalu huruf a. b. c. semua
+    // jenis sprint; Untuk tetap angka.
+    const huruf = label === 'Menimbang' || label === 'Dasar';
     return `<tr><td class="label">${label}</td>
     <td class="titik">:</td><td><ol${huruf ? ' type="a"' : ''}>${butir.map(t =>
       `<li>${String(t).split('\n').map(baris =>
