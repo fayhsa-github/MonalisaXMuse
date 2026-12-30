@@ -2,7 +2,7 @@ import assert from 'node:assert'; import fs from 'node:fs';
 let n=0; const ok=(c,m)=>{assert(c,m);n++;console.log('ok',m)};
 const css=fs.readFileSync('public/style.css','utf8');
 const app=fs.readFileSync('public/app.js','utf8');
-ok(app.includes("APP_VERSION = 'v4.69'"),'APP_VERSION v4.50');
+ok(app.includes("APP_VERSION = 'v4.70'"),'APP_VERSION v4.50');
 ok(css.includes('table.tabel-rapi-v407 thead{display:none}'),'HP header tabel kartu hilang');
 ok(css.includes('.bimbingan-tabel-v415 td.col-aksi-bimbingan-v415{grid-column:1/-1;order:99'),'Aksi Klien Bimbingan kaki kartu');
 ok(css.includes('border-radius:0 0 14px 14px;background:var(--canvas-soft)'),'Aksi menyatu bingkai kartu');
