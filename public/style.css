@@ -2853,6 +2853,8 @@ html[data-tema="gelap"] .peta-sorot-cahaya-v268{filter:drop-shadow(0 0 6px rgba(
 .asesmen-foto-kosong{display:flex;align-items:center;justify-content:center;text-align:center;color:var(--muted);font-size:var(--fs-12);background:var(--canvas-soft)}
 .asesmen-ringkasan{position:sticky;top:0;z-index:2;background:var(--card);border:1px solid var(--line);border-left:4px solid #C9A227;border-radius:10px;padding:9px 12px;margin:12px 0;font-size:var(--fs-13)}
 .asesmen-q{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0}
+.asesmen-q-kurang-v467{border-color:var(--red-text);box-shadow:0 0 0 1px var(--red-text)} /* v4.67 isian wajib kosong */
+.asesmen-isian-kurang-v467{border-color:var(--red-text)!important;box-shadow:0 0 0 1px var(--red-text)}
 .asesmen-q-teks{margin-bottom:8px;line-height:1.45}
 .asesmen-opts{display:flex;flex-wrap:wrap;gap:8px}
 .asesmen-opt{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:999px;padding:7px 12px;cursor:pointer;min-height:38px}

@@ -1149,3 +1149,27 @@ CREATE INDEX IF NOT EXISTS idx_finalisasi_peserta_litmas_status ON finalisasi_pe
 CREATE INDEX IF NOT EXISTS idx_tugas_pk_status189 ON tugas_pk(pk_id, status);
 CREATE INDEX IF NOT EXISTS idx_sidang_klien_sidang_cast ON sidang_klien(CAST(sidang_id AS INTEGER), keputusan);
 CREATE INDEX IF NOT EXISTS idx_sidang_klien_klien_cast ON sidang_klien(CAST(klien_id AS INTEGER));
+
+-- v4.68 — Laporan pendampingan diisi PK langsung di sistem,
+-- digenerate PDF-nya (tanpa upload manual/Srikandi); FINAL
+-- bernomor Buku Surat Keluar PK.07.02 menutup alur otomatis.
+CREATE TABLE IF NOT EXISTS laporan_pendampingan_v468 (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  tugas_id INTEGER, pendampingan_id INTEGER,
+  klien_id INTEGER, kedudukan_id INTEGER,
+  status TEXT NOT NULL DEFAULT 'DRAFT'
+    CHECK (status IN ('DRAFT','FINAL')),
+  nomor_laporan TEXT, buku_id INTEGER,
+  tahap TEXT, tanggal_pemeriksaan TEXT,
+  tempat_pemeriksaan TEXT, instansi TEXT,
+  pihak_hadir TEXT, hasil_pemeriksaan TEXT,
+  kondisi_anak TEXT, tindak_lanjut TEXT, dasar_hukum TEXT,
+  hasil_ringkas TEXT,
+  dibuat_oleh INTEGER, final_pada TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_lap_pdp_tugas
+  ON laporan_pendampingan_v468(tugas_id, status);
+CREATE INDEX IF NOT EXISTS idx_lap_pdp_episode
+  ON laporan_pendampingan_v468(kedudukan_id, klien_id, status);
