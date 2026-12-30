@@ -21,7 +21,7 @@ for (const f of ['public/app.js', 'server.js']) {
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.66'"));
+cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.69'"));
 const dedupe = lib427.terbaruPerLayananV427([
   { id: 2, kedudukan_id: 9 }, { id: 1, kedudukan_id: 9 },
   { id: 3, kedudukan_id: 10 }]);
@@ -149,10 +149,12 @@ try {
     && daftar1.json.daftar[0].id === idBaru
     && daftar1.json.daftar[0].jumlah_dobel_lama === 1, daftar1.teks);
 
-  const jawabanRri = { rriA: Array(10).fill(1), rriB: Array(4).fill(null),
-    rriC: Array(3).fill(null), rriD: Array(3).fill(null),
-    krim: Array(30).fill(null), krimB1: Array(9).fill(null),
-    krimB2: Array(9).fill(null), ispn: Array(31).fill(null),
+  // v4.67 isian mandatori semua: payload uji dilengkapi
+  // (B/C/D + B.1/B.2 dijawab) agar maksud uji v4.27 tetap.
+  const jawabanRri = { rriA: Array(10).fill(1), rriB: Array(4).fill(0),
+    rriC: Array(3).fill(0), rriD: Array(3).fill(0),
+    krim: Array(30).fill(null), krimB1: Array(9).fill(0),
+    krimB2: Array(9).fill(0), ispn: Array(31).fill(null),
     ispnTp: Array(4).fill(null) };
   const simpanRri = await api(sv.base, pk.cookie, 'POST',
     `/api/klien/${kid}/asesmen`,
