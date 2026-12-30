@@ -130,7 +130,7 @@ ok(!zipAman(bom) && await docxKePdfReamkit(bom) === null,
 
 const app = fs.readFileSync('public/app.js', 'utf8');
 const server = fs.readFileSync('server.js', 'utf8');
-ok(app.includes("APP_VERSION = 'v4.71'"), 'APP_VERSION v4.50');
+ok(app.includes("APP_VERSION = 'v4.72'"), 'APP_VERSION v4.50');
 ok(server.includes("require('./lib/docx-pdf-reamkit-v436')")
   && !server.includes('docx-pdf-libreoffice')
   && !fs.existsSync('lib/docx-pdf-libreoffice-v435.js'),

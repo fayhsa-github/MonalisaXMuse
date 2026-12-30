@@ -1607,7 +1607,9 @@ migrateV18();
 // v1.8.1 (jawaban Fayhsa 2 Des 2026 14:50): 4 UPT baru (Polres Jakarta
 // Barat, Bapas Serang, Polsek Metro Taman Sari, Polsek Ciledug) masuk ke
 // DB lama lewat upsert dari JSON (idempotent, aman di-start ulang).
-function migrateV181() {
+// v4.72 nama unik: dulu migrateV181 tertimpa migrateV181
+// tanggapan PK di bawah, upsert ref UPT tidak pernah jalan.
+function migrateV181RefUpt() {
   try {
     const p = path.join(__dirname, 'db', 'ref-upt-aph.json');
     if (!fs.existsSync(p)) return;
@@ -1618,7 +1620,7 @@ function migrateV181() {
     if (n > 0) console.log(`Migrasi v1.8.1: ref_upt_aph ditambah ${n} baris seed baru`);
   } catch (e) { console.log('Migrasi v1.8.1: upsert ref_upt_aph dilewati:', e.message); }
 }
-migrateV181();
+migrateV181RefUpt();
 
 // ---------- Migrasi v1.9 — tabel Data Perlu Perbaikan ----------
 // (keputusan Fayhsa 2 Des 2026 14:23 WIB §11g: 519 baris manual

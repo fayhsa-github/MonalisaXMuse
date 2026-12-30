@@ -454,6 +454,16 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   thumbnail token PK pemilik tugas + dokumen bukti
   tugas itu, diperkecil 240x240 cache private.
   Test tools/test-v471.mjs.
+- Download Catatan Hasil Bimbingan + nama fungsi unik
+  (v4.72, Fayhsa 30 Des 2026 19:10 WIB): sebab "Klien
+  tidak ditemukan" nama fungsi cetakCatatanBimbingan
+  dobel, versi lama (klienId) menimpa v3.75 (catatanId)
+  sehingga id catatan terkirim sebagai id klien; kini
+  cetakCatatanHasilBimbinganV375. Sapuan dobel sekelas:
+  openAsesmenKemandirianModal, migrateV181RefUpt
+  (upsert ref UPT kini benar-benar jalan, idempoten).
+  app.js/server.js tanpa nama fungsi dobel, dijaga test.
+  Test tools/test-v472.mjs.
 - Kartu lampiran Assign + ubah tahap registrasi
   (v3.98, screenshot Fayhsa 29 Des 2026 07:46 WIB):
   daftar lampiran wizard/Ubah Assign kartu baris

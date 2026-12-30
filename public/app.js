@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.71';
+const APP_VERSION = 'v4.72';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -6685,7 +6685,7 @@ function tabBodyHTML(k, ks, ksPct) {
         : `<button class="primary sm noprint" onclick="setJadwal(${j.id},'Hadir')">✓ Hadir</button><button class="ghost sm noprint" onclick="setJadwal(${j.id},'Tidak Hadir')">Tidak Hadir</button>`)) : `<span class="badge">${esc(j.status)}</span>`}</div>`).join('') : emptyState('🗓', 'Belum ada jadwal', 'Tambah jadwal Kunjungan Rumah, Konseling, Pendampingan, atau Sidang lewat tombol + Tambah Jadwal di atas. Wajib Lapor bulanan muncul otomatis dari wajib lapor terakhir / tanggal register / tanggal mulai.')}
     ${latihanKerjaSectionHTML(k)}
     <div class="divider"></div><h3>Catatan Bimbingan Tercatat</h3>
-    ${(k.catatan_bimbingan || []).filter(c => !String(c.jenis_catatan || '').startsWith('LATIHAN_KERJA')).length ? k.catatan_bimbingan.filter(c => !String(c.jenis_catatan || '').startsWith('LATIHAN_KERJA')).map(c => `<div class="list-row"><div class="grow"><b>${fmtTgl(c.tanggal)}</b>${c.pk_nama ? ' • PK: ' + esc(c.pk_nama) : ''}<div class="meta">${esc(c.catatan || '—')}</div></div><button class="primary sm noprint" onclick="cetakCatatanBimbingan(${c.id}, '${c.tanggal}')">🖨 Cetak Catatan Hasil Bimbingan</button></div>`).join('') : '<p class="muted small">Belum ada catatan bimbingan tercatat.</p>'}
+    ${(k.catatan_bimbingan || []).filter(c => !String(c.jenis_catatan || '').startsWith('LATIHAN_KERJA')).length ? k.catatan_bimbingan.filter(c => !String(c.jenis_catatan || '').startsWith('LATIHAN_KERJA')).map(c => `<div class="list-row"><div class="grow"><b>${fmtTgl(c.tanggal)}</b>${c.pk_nama ? ' • PK: ' + esc(c.pk_nama) : ''}<div class="meta">${esc(c.catatan || '—')}</div></div><button class="primary sm noprint" onclick="cetakCatatanHasilBimbinganV375(${c.id}, '${c.tanggal}')">🖨 Cetak Catatan Hasil Bimbingan</button></div>`).join('') : '<p class="muted small">Belum ada catatan bimbingan tercatat.</p>'}
     <div class="divider"></div><div class="card-head"><h3>Pelanggaran &amp; Pengawasan</h3>${klienSedangDibimbingUI(k) ? `<button class="ghost sm noprint" onclick="openPelanggaranModal(${k.id})">+ Catat Pelanggaran</button>` : ''}</div>
     ${klienSedangDibimbingUI(k) ? '' : `<p class="hint">${PESAN_BELUM_TERDAFTAR_UI.replace(/\.$/, '')}; pengawasan, pencabutan, Bimker, izin, dan program pembimbingan belum bisa dilakukan untuk klien ini.</p>`}
     ${(k.pelanggaran || []).length ? k.pelanggaran.map(p => `<div class="list-row"><div class="grow"><b>${esc(p.jenis)}</b> — ${fmtTgl(p.tanggal)}<div class="meta">${esc(p.keterangan || '')}</div><div class="meta">Tindak lanjut: ${esc(p.tindak_lanjut || '-')}</div></div></div>`).join('') : '<p class="muted small">Tidak ada pelanggaran tercatat.</p>'}
@@ -7505,7 +7505,10 @@ function cetakLaporanKlien() {
 // v3.75 — Catatan Hasil Bimbingan otomatis PDF pola contoh
 // Fayhsa 25 Des 2026: pratinjau A4 berkop Monalisa, Cetak +
 // Unduh PDF, dari catatan bimbingan tercatat.
-function cetakCatatanBimbingan(catatanId, tanggal) {
+// v4.72 nama unik: dulu cetakCatatanBimbingan tertimpa
+// fungsi lama cetakCatatanBimbingan(klienId) di bawah,
+// id catatan terkirim sebagai id klien -> Klien tidak ditemukan.
+function cetakCatatanHasilBimbinganV375(catatanId, tanggal) {
   const k = CUR_KLIEN; if (!k) return;
   const url = '/api/catatan-bimbingan/' + catatanId + '/cetak';
   bukaPreviewFile(url, 'Catatan Hasil Bimbingan — ' + (k.nama || ''),
@@ -12311,7 +12314,7 @@ async function renderBimker(v) {
   v.innerHTML = `
   <div class="card anim-in-1">
     <div class="card-head"><div><h2>Bimbingan Kerja</h2><p class="muted" style="margin:0">Asesmen, program, penempatan, rekap mitra.</p></div>
-    <button class="gold" onclick="openAsesmenModal()">+ Asesmen Kemandirian</button></div>
+    <button class="gold" onclick="openAsesmenKemandirianModal()">+ Asesmen Kemandirian</button></div>
     <div class="section-label" style="margin-top:0">Asesmen kemandirian klien</div>
     ${klienPickerHTML('bkAs', 'Lihat asesmen klien', 'terdaftar_pembimbingan')}
     <p><button class="ghost" onclick="BIMKER.klienId=pickedKlien('bkAs'); loadBimkerAsesmen()">Tampilkan Asesmen</button>
@@ -12341,7 +12344,9 @@ async function loadBimkerAsesmen() {
     el.innerHTML = rows.slice(0, 10).map(a => `<div class="list-row"><div class="avatar sm ${avClass(a.klien_nama)}">${initials(a.klien_nama)}</div><div class="grow"><b>${esc(a.klien_nama)}</b> — ${fmtTgl(a.tanggal)}<div class="meta">Keterampilan: ${esc(a.keterampilan || '-')} • Minat: ${esc(a.minat || '-')}</div>${a.catatan ? `<div class="meta">${esc(a.catatan)}</div>` : ''}</div><span class="badge ${a.tingkat_kemandirian === 'Mandiri' ? '' : a.tingkat_kemandirian === 'Cukup Mandiri' ? 'info' : 'warn'}">${esc(a.tingkat_kemandirian || '—')}</span></div>`).join('');
   } catch (e) { el.innerHTML = `<div class="alert">Gagal memuat asesmen: ${esc(e.message)}</div>`; }
 }
-function openAsesmenModal() {
+// v4.72 nama unik: dulu openAsesmenModal() tertimpa
+// openAsesmenModal(kid,...) form asesmen layanan.
+function openAsesmenKemandirianModal() {
   openModal('Asesmen Kemandirian Kerja',
     `<form id="asesmenForm" onsubmit="event.preventDefault(); submitAsesmenKerjaV467()">
       ${klienPickerHTML('bkAsNew', 'Klien <span class="req">*</span>', 'terdaftar_pembimbingan')}

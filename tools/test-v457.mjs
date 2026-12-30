@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 let lulus=0,gagal=0; const cek=(n,ok)=>{ok?lulus++:gagal++;console.log((ok?'✓ ':'✗ ')+n)};
 const app=readFileSync('public/app.js','utf8'), server=readFileSync('server.js','utf8'), schema=readFileSync('db/schema.sql','utf8');
 for(const f of ['public/app.js','server.js']){try{execFileSync('node',['--check',f],{stdio:'pipe'});cek('node --check '+f,true)}catch{cek('node --check '+f,false)}}
-cek('APP_VERSION v4.57',app.includes("APP_VERSION = 'v4.71'"));
+cek('APP_VERSION v4.57',app.includes("APP_VERSION = 'v4.72'"));
 cek('PERAN_ALL ada PEGAWAI',server.includes("'PK', 'PEGAWAI', 'ADMIN_TU'"));
 cek('deskripsi pegawai bukan pejabat bukan PK',server.includes('PEGAWAI: \'Fungsional Umum — bukan pejabat dan bukan PK'));
 cek('matriks bawaan minimal dashboard/surat-perintah/kritik',server.includes("'dashboard':")&&server.includes("'PEGAWAI': [1, 0, 0, 0]")&&server.includes("'surat-keluar':")&&server.includes("'PEGAWAI': [0, 0, 0, 0]"));
