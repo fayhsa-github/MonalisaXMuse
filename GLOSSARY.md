@@ -224,7 +224,15 @@ beda-beda oleh orang atau agen berikutnya.
 - **Pendampingan** — layanan mendampingi klien (termasuk
   anak/diversi/sidang pengadilan), menu tersendiri; klien
   belum terdaftar pembimbingan hanya menerima Pendampingan
-  + Litmas.
+  + Litmas. Ditutup **Laporan Pendampingan** yang diisi PK
+  di sistem + digenerate PDF-nya (v4.68, tanpa upload
+  manual/Srikandi/tombol Selesai — generate = selesai
+  otomatis). Formnya ber-templat kalimat Hasil + Tindak
+  Lanjut per tahap kepolisian/kejaksaan/pengadilan
+  (tahapan sidang) yang bisa diedit PK (v4.69).
+- **Tugas selesai otomatis** (v4.68) — status tugas turunan
+  action penutup alur layanannya, tidak pernah dinyatakan
+  Selesai manual.
 
 ## Peran
 
@@ -417,3 +425,5 @@ beda-beda oleh orang atau agen berikutnya.
 - **Satu modul sumber episode** (v4.64): keputusan murni alur episode (tahap Monitoring + pemetaan, label progres Litmas, checkpoint, tenggat, hari kerja Litmas, badge risiko, hitungan per tahap) hanya di `lib/alur-episode-v464.js`, dipakai Alur Kasus, menu Litmas, Detail Tugas, Monitoring, Beranda, Mona, dan mobile lewat field API server; permukaan lain tidak menghitung ulang.
 - **Payload ringkas daftar** (v4.65): mode `?ringkas=1` daftar Klien/Litmas/Tugas/Alur — berpaginasi server, hanya field tabel+aksi (`lib/paginasi-ringkas-v465.js`); rincian penuh dimuat saat detail dibuka per id.
 - **Typo bimbingan Mona** (v4.66): ejaan bimhigannya dan sejenisnya diluruskan Mona jadi bimbingannya sebelum klasifikasi; tanpa nama = data Aktif Bimbingan caseload penanya, dengan nama klien = status bimbingan klien itu dalam scope hak akses.
+- **Templat + format standar laporan pendampingan** (v4.69): kalimat Hasil + Tindak Lanjut per tahap (Kepolisian/Kejaksaan/Pengadilan tahapan sidang/Diversi) dan judul/bagian laporan mengikuti SKHK Pendampingan (PAS-218.PK.01.04.03 TH 2019), satu sumber `lib/templat-laporan-pendampingan-v469.js` untuk form web+mobile dan PDF; teks bisa diedit PK, tidak menimpa tulisan yang sudah ada.
+- **Nomor register layanan per jenis** (v4.69): nomor register episode layanan (Pendampingan/Litmas/lainnya) diterbitkan server per jenis layanan + tahun lewat tombol Generate di samping field registrasi, format URUT/KODE/TANGGAL/BULAN_ROMAWI/TAHUN, tidak dobel; tersimpan di `kedudukan_hukum.no_register_layanan`.
