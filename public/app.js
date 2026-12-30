@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.82';
+const APP_VERSION = 'v4.83';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -2138,6 +2138,9 @@ function renderProfilModal() {
       <span class="muted small">Gambar dengan jari/mouse di kotak putih di atas.</span>
     </p>`}
     <div class="divider"></div>
+    <h3>Notifikasi HP</h3>
+    <div id="profilNotifikasi"><p class="muted small">Memuat status notifikasi…</p></div>
+    <div class="divider"></div>
     <h3>Verifikasi 2 Langkah</h3>
     <div id="profil2fa"><p class="muted small">Memuat status verifikasi 2 langkah…</p></div>
     <div class="divider"></div>
@@ -2151,6 +2154,7 @@ function renderProfilModal() {
     </form>`,
     `<button class="ghost" onclick="closeModal()">Tutup</button>`);
   pasangCanvasSpesimenV208();
+  muatStatusNotifikasiV483();
   muatStatus2faV279();
 }
 /* v2.79 — Verifikasi 2 Langkah di Profil Saya (pilihan tiap
@@ -2241,6 +2245,101 @@ async function matikan2faV279() {
   } catch (e) {
     if (msg) msg.innerHTML = '<div class="alert">' + esc(e.message) + '</div>';
   }
+}
+/* v4.83 — Notifikasi HP (Web Push, Fayhsa 31 Des 2026):
+   izin HANYA diminta sesudah tombol Aktifkan ditekan.
+   Isi notifikasi umum (chat anev + validasi kiosk), tanpa
+   nama/data klien. iPhone: wajib Tambah ke Layar Utama. */
+function urlB64KeUint8V483(s) {
+  const pad = '='.repeat((4 - s.length % 4) % 4);
+  const b64 = (s + pad).replace(/-/g, '+').replace(/_/g, '/');
+  const mentah = atob(b64);
+  return Uint8Array.from(mentah, c => c.charCodeAt(0));
+}
+async function registrasiSwV483() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)
+      || !('Notification' in window)) return null;
+  return navigator.serviceWorker.register('/sw.js');
+}
+async function muatStatusNotifikasiV483() {
+  const box = document.getElementById('profilNotifikasi');
+  if (!box) return;
+  const iphone = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const terpasang = window.matchMedia
+    && window.matchMedia('(display-mode: standalone)').matches;
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)
+      || !('Notification' in window)) {
+    box.innerHTML = '<p class="muted small">Perangkat/browser ini belum mendukung notifikasi HP.'
+      + (iphone && !terpasang
+        ? ' Di iPhone, tambahkan Monalisa ke Layar Utama dulu (tombol Bagikan → Tambah ke Layar Utama), lalu buka dari ikon itu dan aktifkan di sini.'
+        : ' Coba dari Chrome di HP Android, atau pasang Monalisa ke Layar Utama.')
+      + '</p>';
+    return;
+  }
+  try {
+    const reg = await registrasiSwV483();
+    const sub = reg ? await reg.pushManager.getSubscription() : null;
+    const d = await api('/api/profil/notifikasi');
+    const izin = Notification.permission;
+    if (sub && izin === 'granted') {
+      box.innerHTML = `<p class="muted small"><span class="badge"><span class="dot"></span>Aktif di perangkat ini</span> HP ini akan berbunyi untuk pesan chat anev baru dan bukti wajib lapor kiosk yang menunggu validasi, walau Monalisa ditutup. Isi notifikasi umum, tanpa nama/data klien. Perangkat aktif akun Anda: <b>${esc(String(d.jumlah_perangkat || 0))}</b>.</p>
+        <div id="profilNotifikasiMsg"></div>
+        <p class="btn-row" style="margin-top:8px">
+          <button type="button" class="primary sm" onclick="tesNotifikasiV483()">Kirim Tes</button>
+          <button type="button" class="ghost sm" onclick="matikanNotifikasiV483()">Matikan di Perangkat Ini</button>
+        </p>`;
+    } else if (izin === 'denied') {
+      box.innerHTML = '<p class="muted small">Izin notifikasi diblokir browser di perangkat ini. Buka pengaturan situs/browser untuk Monalisa, izinkan Notifikasi, lalu kembali ke sini.</p>';
+    } else {
+      box.innerHTML = `<p class="muted small">Aktifkan supaya HP ini berbunyi untuk pesan chat anev baru dan bukti wajib lapor kiosk yang menunggu validasi, walau Monalisa ditutup. Isi notifikasi umum, tanpa nama/data klien.${iphone && !terpasang ? ' Di iPhone, tambahkan Monalisa ke Layar Utama dulu lalu buka dari ikon itu.' : ''}</p>
+        <div id="profilNotifikasiMsg"></div>
+        <p style="margin-top:8px"><button type="button" class="primary sm" onclick="aktifkanNotifikasiV483()">Aktifkan Notifikasi</button></p>`;
+    }
+  } catch (e) {
+    box.innerHTML = '<p class="muted small">Status notifikasi tidak bisa dimuat — tutup lalu buka lagi Profil Saya.</p>';
+  }
+}
+async function aktifkanNotifikasiV483() {
+  const msg = document.getElementById('profilNotifikasiMsg');
+  try {
+    const reg = await registrasiSwV483();
+    if (!reg) throw new Error('Perangkat ini belum mendukung notifikasi HP.');
+    const izin = await Notification.requestPermission();
+    if (izin !== 'granted') {
+      throw new Error('Izin notifikasi belum diberikan — aktifkan lewat tombol ini bila sudah siap.');
+    }
+    const d = await api('/api/profil/notifikasi');
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true,
+        applicationServerKey: urlB64KeUint8V483(d.kunci_publik) });
+    }
+    await api('/api/profil/notifikasi/langganan',
+      { method: 'POST', body: JSON.stringify({ langganan: sub.toJSON() }) });
+    toast('Notifikasi HP aktif di perangkat ini.');
+    muatStatusNotifikasiV483();
+  } catch (e) {
+    if (msg) msg.innerHTML = '<div class="alert">' + esc(e.message) + '</div>';
+  }
+}
+async function matikanNotifikasiV483() {
+  try {
+    const reg = await registrasiSwV483();
+    const sub = reg ? await reg.pushManager.getSubscription() : null;
+    if (sub) {
+      await api('/api/profil/notifikasi/langganan',
+        { method: 'DELETE', body: JSON.stringify({ endpoint: sub.endpoint }) });
+      await sub.unsubscribe();
+    }
+    toast('Notifikasi dimatikan di perangkat ini.');
+    muatStatusNotifikasiV483();
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function tesNotifikasiV483() {
+  try {
+    await api('/api/profil/notifikasi/tes', { method: 'POST' });
+    toast('Notifikasi tes dikirim — periksa HP ini.');
+  } catch (e) { toast(e.message, 'err'); }
 }
 // v2.08 (+v2.18 anti-scroll sentuh) — canvas spesimen tanda tangan Profil Saya: transparan
 // (tanpa latar putih di hasil PNG), pointer jari+mouse, hasil

@@ -804,6 +804,24 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   PK (mis. Operator) tetap berlaku, `FUNGSI_SAYA` tetap dimuat,
   API/hak akses/menu Fungsi Tugas tidak berubah. Peran lain
   tetap melihat kartu itu persis seperti sebelumnya.
+- Web Push petugas (v4.83, Fayhsa 31 Des 2026 01:52 WIB,
+  video Nucho): HP petugas bunyi walau web ditutup, tanpa
+  Play Store/APK/dependensi baru (VAPID + aes128gcm manual
+  lib/web-push-v483.js, service worker public/sw.js tanpa
+  cache data, manifest standalone untuk iPhone Layar
+  Utama). Aktifkan/matikan per perangkat hanya lewat tombol
+  Profil Saya (izin sesudah klik), khusus petugas login;
+  klien/landing/kiosk tidak menerima. Pemicu awal: pesan
+  chat anev baru ke pihak lain (penulis<->pemeriksa) +
+  bukti wajib lapor kiosk menunggu validasi ke PK.
+  Isi notifikasi SELALU umum tanpa nama/data klien/isi
+  chat (lewat layanan push browser di luar PC); ketuk
+  membuka Monalisa, sesi login yang memeriksa. Kunci VAPID
+  env VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY atau dibuat sekali
+  disimpan pengaturan (rahasia, backup DB rahasia);
+  langganan mati 404/410 dibersihkan; gagal push tidak
+  menggagalkan alur, WhatsApp tetap jalur cadangan.
+  Test tools/test-v483.mjs.
 - Menu Anev Mobile (v4.82, Fayhsa 31 Des 2026 00:40 WIB):
   tab Anev Mobile antrean Ditugaskan ke Saya + Menunggu
   Pemeriksa (pool Muda/Madya) + Litmas Saya (penulis),

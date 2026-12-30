@@ -82,6 +82,7 @@ const totpV279 = require('./lib/totp-v279');
 // v3.63 — fondasi Monalisa Mobile tahap 1 (token sesi per perangkat).
 const mobileV363 = require('./lib/mobile-v363');
 const chatAnevWsV473 = require('./lib/chat-anev-ws-v473'); // v4.73 websocket chat anev
+const webPushV483 = require('./lib/web-push-v483'); // v4.83 web push petugas
 // v3.64 — Monalisa Mobile tahap 2 (detail tugas, bukti lapangan
 // berkoordinat + antre offline idempoten, profil klien ringkas,
 // Mona mobile) di atas fondasi v3.63.
@@ -2350,6 +2351,114 @@ function konfigurasiGatewayWa() {
 function gatewayWaAktif() {
   const g = konfigurasiGatewayWa();
   return !!gatewayWa.alamatBersih(g.alamat) && !!g.kunci;
+}
+// ---------- v4.83 — Web Push petugas (Fayhsa 31 Des 2026
+// 01:52 WIB, video Nucho): HP petugas bunyi walau web
+// ditutup, tanpa Play Store/APK. Khusus petugas login yang
+// mengaktifkan sendiri di Profil Saya (izin hanya sesudah
+// tombol ditekan); klien/landing/kiosk tidak menerima.
+// Isi notifikasi SELALU umum tanpa nama/data klien (lewat
+// layanan push browser di luar PC); ketuk membuka Monalisa
+// dan sesi login yang memeriksa. Kunci VAPID: env
+// VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY bila diisi, selain itu
+// dibuat sekali + disimpan tabel pengaturan (rahasia,
+// backup DB = rahasia seperti token Fonnte).
+let tabelWebPushSiapV483 = false;
+function siapkanWebPushV483() {
+  if (tabelWebPushSiapV483) return;
+  db.exec(`CREATE TABLE IF NOT EXISTS pengaturan (
+    kunci TEXT PRIMARY KEY, nilai TEXT, diubah_pada TEXT);
+  CREATE TABLE IF NOT EXISTS web_push_langganan (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT NOT NULL,
+    endpoint TEXT NOT NULL UNIQUE,
+    p256dh TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    perangkat TEXT,
+    dibuat_pada TEXT DEFAULT (datetime('now','localtime')),
+    terakhir_pada TEXT);
+  CREATE INDEX IF NOT EXISTS idx_web_push_user
+    ON web_push_langganan(user_id);`);
+  tabelWebPushSiapV483 = true;
+}
+let kunciVapidCacheV483 = null;
+function kunciVapidV483() {
+  if (kunciVapidCacheV483) return kunciVapidCacheV483;
+  const envPub = String(process.env.VAPID_PUBLIC_KEY || '').trim();
+  const envPriv = String(process.env.VAPID_PRIVATE_KEY || '').trim();
+  if (envPub && envPriv && webPushV483.kunciPublikMentah(envPub)) {
+    kunciVapidCacheV483 = { publik: envPub, privat: envPriv };
+    return kunciVapidCacheV483;
+  }
+  siapkanWebPushV483();
+  const baca = (k) => {
+    const r = db.prepare('SELECT nilai FROM pengaturan WHERE kunci=?')
+      .get(k);
+    return r && r.nilai ? String(r.nilai).trim() : '';
+  };
+  let publik = baca('vapid_publik_v483');
+  let privat = baca('vapid_privat_v483');
+  if (!publik || !privat || !webPushV483.kunciPublikMentah(publik)) {
+    const baru = webPushV483.buatKunciVapid();
+    publik = baru.publik; privat = baru.privat;
+    const simpan = db.prepare(`INSERT INTO pengaturan
+      (kunci,nilai,diubah_pada) VALUES (?,?,datetime('now','localtime'))
+      ON CONFLICT(kunci) DO UPDATE SET nilai=excluded.nilai,
+        diubah_pada=excluded.diubah_pada`);
+    simpan.run('vapid_publik_v483', publik);
+    simpan.run('vapid_privat_v483', privat);
+  }
+  kunciVapidCacheV483 = { publik, privat };
+  return kunciVapidCacheV483;
+}
+/* Kirim notifikasi umum ke semua perangkat user-user ini.
+   Jalan di latar, tidak pernah menggagalkan pekerjaan utama;
+   langganan mati (404/410) dibersihkan. */
+function kirimWebPushKeUserV483(userIds, isi) {
+  try {
+    const ids = [...new Set((userIds || [])
+      .filter(x => x !== null && x !== undefined && x !== '')
+      .map(String))];
+    if (!ids.length) return;
+    siapkanWebPushV483();
+    const rows = db.prepare(`SELECT * FROM web_push_langganan
+      WHERE user_id IN (${ids.map(() => '?').join(',')})`).all(...ids);
+    if (!rows.length) return;
+    const kunci = kunciVapidV483();
+    const subjek = String(process.env.VAPID_SUBJECT || '').trim()
+      || 'https://monalisa.elbar.my.id';
+    const payload = JSON.stringify({ judul: 'MONALISA',
+      isi: String(isi || 'Ada pemberitahuan baru di Monalisa.'),
+      url: '/', tag: 'monalisa-' + Date.now() });
+    for (const r of rows) {
+      webPushV483.kirimWebPushV483(r, payload, kunci, subjek)
+        .then((hasil) => {
+          if (hasil.status === 404 || hasil.status === 410) {
+            try { db.prepare('DELETE FROM web_push_langganan WHERE id=?')
+              .run(r.id); } catch (e) {}
+          } else if (hasil.status >= 200 && hasil.status < 300) {
+            try { db.prepare(`UPDATE web_push_langganan
+              SET terakhir_pada=datetime('now','localtime')
+              WHERE id=?`).run(r.id); } catch (e) {}
+          }
+        }).catch(() => {});
+    }
+  } catch (e) { /* notifikasi tidak boleh mengganggu alur */ }
+}
+/* Chat anev: kabari pihak lain (penulis <-> pemeriksa aktif),
+   bukan pengirimnya. Isi umum, tanpa isi chat/nama klien. */
+function notifikasiChatAnevV483(lit, pengirimId) {
+  try {
+    const penerima = [];
+    if (lit && lit.pk_id) penerima.push(lit.pk_id);
+    const tugasan = lit ? anevPenugasanAktif(lit.id) : null;
+    if (tugasan && tugasan.pemeriksa_id) {
+      penerima.push(tugasan.pemeriksa_id);
+    }
+    kirimWebPushKeUserV483(
+      penerima.filter(id => String(id) !== String(pengirimId)),
+      'Ada pesan baru di chat anev. Ketuk untuk membuka Monalisa.');
+  } catch (e) {}
 }
 // v3.91 failover (Fayhsa 28 Des 2026 21:37 WIB): pilihan Fonnte +
 // saklar cadangan menyala (bawaan menyala bila gateway
@@ -10653,6 +10762,61 @@ function duaFaPeriksaKodeV279(r, kode) {
   return gagal();
 }
 // Status untuk Profil Saya: TIDAK PERNAH memuat rahasia/kode.
+// v4.83 — langganan Web Push akun login sendiri (Profil Saya).
+app.get('/api/profil/notifikasi', requireAuth, (req, res) => {
+  siapkanWebPushV483();
+  const jumlah = db.prepare(`SELECT COUNT(*) c FROM web_push_langganan
+    WHERE user_id IN (?, ?||'.0')`)
+    .get(sid(req.user.id), sid(req.user.id)).c;
+  res.json({ ok: true, kunci_publik: kunciVapidV483().publik,
+    jumlah_perangkat: jumlah });
+});
+app.post('/api/profil/notifikasi/langganan', requireAuth, (req, res) => {
+  const sub = (req.body || {}).langganan || {};
+  const endpoint = String(sub.endpoint || '').trim();
+  const keys = sub.keys || {};
+  const p256dh = String(keys.p256dh || '').trim();
+  const auth = String(keys.auth || '').trim();
+  if (!webPushV483.endpointSah(endpoint) || !p256dh || !auth
+      || webPushV483.dariB64url(p256dh).length !== 65
+      || webPushV483.dariB64url(auth).length < 16) {
+    return res.status(400).json({
+      error: 'Langganan notifikasi tidak sah — coba aktifkan lagi.' });
+  }
+  siapkanWebPushV483();
+  db.prepare(`INSERT INTO web_push_langganan
+    (user_id,endpoint,p256dh,auth,perangkat)
+    VALUES (?,?,?,?,?)
+    ON CONFLICT(endpoint) DO UPDATE SET
+      user_id=excluded.user_id, p256dh=excluded.p256dh,
+      auth=excluded.auth, perangkat=excluded.perangkat`)
+    .run(sid(req.user.id), endpoint, p256dh, auth,
+      String(req.headers['user-agent'] || '').slice(0, 200));
+  res.json({ ok: true });
+});
+app.delete('/api/profil/notifikasi/langganan', requireAuth, (req, res) => {
+  const endpoint = String((req.body || {}).endpoint || '').trim();
+  siapkanWebPushV483();
+  if (endpoint) {
+    db.prepare(`DELETE FROM web_push_langganan
+      WHERE endpoint=? AND user_id IN (?, ?||'.0')`)
+      .run(endpoint, sid(req.user.id), sid(req.user.id));
+  }
+  res.json({ ok: true });
+});
+app.post('/api/profil/notifikasi/tes', requireAuth, (req, res) => {
+  siapkanWebPushV483();
+  const jumlah = db.prepare(`SELECT COUNT(*) c FROM web_push_langganan
+    WHERE user_id IN (?, ?||'.0')`)
+    .get(sid(req.user.id), sid(req.user.id)).c;
+  if (!jumlah) {
+    return res.status(409).json({ error:
+      'Belum ada perangkat aktif — aktifkan notifikasi dulu di perangkat ini.' });
+  }
+  kirimWebPushKeUserV483([req.user.id],
+    'Notifikasi Monalisa aktif di perangkat ini. Terima kasih.');
+  res.json({ ok: true, jumlah_perangkat: jumlah });
+});
 app.get('/api/profil/verifikasi-2-langkah', requireAuth, (req, res) => {
   const r = duaFaBarisV279(req.user.id);
   res.json({ aktif: !!(r && r.aktif),
@@ -12688,6 +12852,7 @@ app.post('/api/mobile/v1/tugas/:id/anev/chat', requireMobilePkV363,
       FROM diskusi_anev d LEFT JOIN users u ON u.id=d.pengirim_id
       WHERE d.id=?`).get(info.lastInsertRowid);
     siarkanPesanChatAnevV473(lit.id, row); // v4.73 realtime
+    notifikasiChatAnevV483(lit, req.user.id); // v4.83 web push
     catatAuditV187({ user: req.user, aksi: 'Chat Anev Mobile',
       modul: 'Mobile', entitasId: t.id, entitasLabel: t.jenis_tugas,
       detail: 'Pesan chat Anev dikirim dari aplikasi mobile'
@@ -12738,6 +12903,7 @@ app.post('/api/mobile/v1/tugas/:id/anev/chat/lampiran',
       berkasSementara: req.file.path, fileObj: req.file,
       ukuran: req.file.size, mime: req.file.mimetype,
       uploadedBy: req.user.id });
+    notifikasiChatAnevV483(lit, req.user.id); // v4.83 web push
     tambahPesanSistemAnev(lit,
       'Lampiran chat anev diunggah oleh ' + req.user.nama
       + ' — bisa diunduh dari chat anev web/Mobile.');
@@ -21597,6 +21763,7 @@ app.post('/api/litmas/:id/diskusi', requireAuth, requireMatrix('litmas', 'lihat'
     .run(sid(l.id), sid(alur ? alur.id : null), sid(req.user.id), pesan);
   const row = db.prepare(`SELECT d.*, u.nama AS pengirim_nama FROM diskusi_anev d LEFT JOIN users u ON u.id=d.pengirim_id WHERE d.id=?`).get(info.lastInsertRowid);
   siarkanPesanChatAnevV473(l.id, row); // v4.73 realtime
+  notifikasiChatAnevV483(l, req.user.id); // v4.83 web push
   res.json({ ok: true, id: info.lastInsertRowid, pesan: { id: row.id, pengirim_id: row.pengirim_id, pengirim_nama: row.pengirim_nama, sistem: false, pesan: row.pesan, created_at: row.created_at } });
 });
 
@@ -41902,6 +42069,8 @@ app.post('/api/wajiblapor/foto', (req, res, next) => {
     .get(kioskId);
   // Notifikasi jalan di latar: layar terima kasih tidak
   // menunggu gateway; hasil tercatat di aktivitas klien.
+  kirimWebPushKeUserV483([pk.id || b.pk_id], // v4.83 web push
+    'Ada bukti wajib lapor kiosk menunggu validasi. Ketuk untuk membuka Monalisa.');
   notifikasiWaKioskV477({ k, pk: { id: pk.id || b.pk_id, nama: pk.nama },
     fotoDokumenId, waktu: barisKiosk && barisKiosk.waktu })
     .catch(() => {});
