@@ -96,7 +96,11 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   kerja (dewasa) / 3 hari kerja (anak); cuti bersama = hari
   non-kerja; deadline tersimpan tidak dihitung ulang otomatis.
 - Satu klien = satu nomor register seumur hidup; usulan baru =
-  alur baru di bawah klien sama. Nomor register resmi
+  alur baru di bawah klien sama. Pengecualian v4.70 (Fayhsa
+  30 Des 2026 12:16 WIB): klien Berakhir masuk lagi usulan
+  Litmas dibuat klien baru nomor register baru dari data lama
+  (tautan klien_sebelumnya_id, lama utuh); belum Berakhir
+  tetap episode baru di klien sama. Nomor register resmi
   `NNNN/KODE/BULAN_ROMAWI/TAHUN` (DW Dewasa, AN Anak, AB hanya
   terbukti <12 tahun), urutan per tipe klien (DW/AN/AB urut
   sendiri-sendiri), tiap tipe mulai dari 1 tiap awal tahun
@@ -423,6 +427,24 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   litmas.no_permintaan/pendampingan.no_register; urutan
   Litmas per jenis Litmas. Templat tidak mengambil
   keputusan hukum. Test tools/test-v469.mjs.
+- Referensi KUHP 2023 ayat/huruf/deskripsi + OCR tidak
+  memblokir + modal Pelaksanaan Pendampingan + nomor
+  pendampingan standar (v4.70, Fayhsa 30 Des 2026
+  12:10-12:23 WIB): 140 rincian ayat/huruf/deskripsi
+  lib/ref-pasal-kuhp2023-v470.js idempoten, Assign bisa
+  cari/pilih per ayat/huruf/deskripsi, jo. mempertahankan
+  ayat/huruf; OCR beda kelompok hanya peringatan, simpan
+  jalan jenis petugas berlaku; tugas pendampingan SELESAI
+  manual tanpa action penutup dipulihkan DIPROSES,
+  pendampingan tanpa asesmen, satu tombol Pelaksanaan
+  Pendampingan membuka modal unggah bukti -> form laporan
+  -> generate (draft boleh sebelum bukti, generate wajib
+  bukti, nomor metode Buku Surat Keluar PK.07.02, tanpa
+  Sidang TPP/anev/Srikandi, selesai otomatis); nomor
+  registrasi Pendampingan standar PEND.POL.A/KJ.A/PN.A/
+  DIV.*.A (Dewasa .D belum terkonfirmasi contoh).
+  ALUR_TAHAP_AWAL didefinisikan (500 Ubah Assign lama).
+  Test tools/test-v470.mjs.
 - Kartu lampiran Assign + ubah tahap registrasi
   (v3.98, screenshot Fayhsa 29 Des 2026 07:46 WIB):
   daftar lampiran wizard/Ubah Assign kartu baris
