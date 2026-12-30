@@ -445,6 +445,15 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   DIV.*.A (Dewasa .D belum terkonfirmasi contoh).
   ALUR_TAHAP_AWAL didefinisikan (500 Ubah Assign lama).
   Test tools/test-v470.mjs.
+- Mobile thumbnail bukti + chip jenis bukti rapi
+  (v4.71, Fayhsa 30 Des 2026 17:26 WIB): chip jenis
+  bukti Tambah Bukti Foto flex sama rata satu baris
+  di dalam kartu (tidak keluar layar); kartu Bukti
+  Pelaksanaan thumbnail foto 64x64; server bukti
+  mobile thumbnail_url gambar saja, endpoint
+  thumbnail token PK pemilik tugas + dokumen bukti
+  tugas itu, diperkecil 240x240 cache private.
+  Test tools/test-v471.mjs.
 - Kartu lampiran Assign + ubah tahap registrasi
   (v3.98, screenshot Fayhsa 29 Des 2026 07:46 WIB):
   daftar lampiran wizard/Ubah Assign kartu baris

@@ -11237,9 +11237,14 @@ function tugasMentahMobileV364(user, tugasId) {
         WHERE kha.id=CAST(t.kedudukan_id AS INTEGER) AND kha.arsip_pada IS NOT NULL))`)
     .get(tugasId, user.id) || null;
 }
-function buktiViewMobileV364(d) {
+function buktiViewMobileV364(d, tugasId) {
   const koord = koordinatViewV270(d);
   return { id: d.id, jenis_label: d.jenis,
+    // v4.71 thumbnail foto bukti Detail Tugas mobile:
+    // hanya gambar, jalur token mobile tugas pemilik.
+    thumbnail_url: tugasId && String(d.mime || '').startsWith('image/')
+      ? '/api/mobile/v1/tugas/' + tugasId + '/bukti/' + d.id + '/thumbnail'
+      : null,
     catatan: d.catatan_mobile || d.catatan_bukti || null,
     latitude: koord ? koord.lat : null,
     longitude: koord ? koord.lng : null,
@@ -11266,7 +11271,7 @@ function daftarBuktiTugasMobileV364(t, lit) {
     .all(...JENIS_BUKTI_MOBILE_V364,
       lit ? sid(lit.id) : null, lit ? sid(lit.id) : null,
       lit ? sid(lit.id) : null, t.id, t.id);
-  return rows.map(buktiViewMobileV364);
+  return rows.map(d => buktiViewMobileV364(d, t.id));
 }
 // Sprint (Surat Perintah) tugas Litmas untuk aplikasi: satu
 // sumber sprintView web (nomor draft + tautan draft Google Docs
@@ -11377,6 +11382,37 @@ app.get('/api/mobile/v1/tugas/:id', requireMobilePkV363, (req, res) => {
   if (!tugas) return res.status(404).json({ error: 'Tugas tidak ditemukan' });
   res.json({ ok: true, tugas });
 });
+// v4.71 — thumbnail foto Bukti Pelaksanaan Detail Tugas
+// mobile (Fayhsa 30 Des 2026 17:26 WIB): token PK pemilik
+// tugas saja, dokumen harus termasuk daftar bukti tugas
+// itu, gambar diperkecil server, cache private.
+app.get('/api/mobile/v1/tugas/:id/bukti/:dokumenId/thumbnail',
+  requireMobilePkV363, (req, res) => {
+    const t = tugasMentahMobileV364(req.user, req.params.id);
+    if (!t) return res.status(404).json({ error: 'Tugas tidak ditemukan' });
+    const lit = litmasUntukTugasV183(t);
+    const ada = daftarBuktiTugasMobileV364(t, lit)
+      .some(b => Number(b.id) === Number(req.params.dokumenId));
+    if (!ada) return res.status(404).json({ error: 'Foto bukti tidak ditemukan' });
+    const d = db.prepare('SELECT * FROM dokumen WHERE id=?')
+      .get(req.params.dokumenId);
+    if (!d || !String(d.mime || '').startsWith('image/')) {
+      return res.status(404).json({ error: 'Foto bukti tidak ditemukan' });
+    }
+    const berkas = pathUploadsAmanV177(d.nama_file);
+    if (!berkas || !fs.existsSync(berkas)) {
+      return res.status(404).json({ error: 'Foto bukti tidak ditemukan' });
+    }
+    res.set('Cache-Control', 'private, max-age=300');
+    if (sharpV259) {
+      return sharpV259(berkas).rotate()
+        .resize({ width: 240, height: 240, fit: 'cover' })
+        .jpeg({ quality: 72 }).toBuffer()
+        .then(buf => { res.type('image/jpeg').send(buf); })
+        .catch(() => res.sendFile(berkas));
+    }
+    return res.sendFile(berkas);
+  });
 // v3.97 — catatan khusus PK pemilik sendiri dari Tugas Saya mobile.
 app.put('/api/mobile/v1/tugas/:id/catatan-pk', requireMobilePkV363, (req, res) => {
   const t = tugasMentahMobileV364(req.user, req.params.id);
@@ -11425,7 +11461,7 @@ app.post('/api/mobile/v1/tugas/:id/bukti', requireMobilePkV363, (req, res, next)
           NULL AS catatan_bukti FROM dokumen d WHERE d.id=?`)
         .get(sudah.id, sudah.id, sudah.dokumen_id);
       return res.json({ ok: true, sudah_ada: true,
-        bukti: dok ? buktiViewMobileV364(dok) : null,
+        bukti: dok ? buktiViewMobileV364(dok, req.params.id) : null,
         tugas: detailTugasMobileV364(req.user, t.id) });
     }
   }
@@ -11523,7 +11559,7 @@ app.post('/api/mobile/v1/tugas/:id/bukti', requireMobilePkV363, (req, res, next)
   const dokBaru = db.prepare(`SELECT d.*, ? AS catatan_mobile,
       ? AS diambil_pada_mobile, NULL AS catatan_bukti
     FROM dokumen d WHERE d.id=?`).get(catatan, diambilPada, Number(dokumenId));
-  res.json({ ok: true, bukti: buktiViewMobileV364(dokBaru),
+  res.json({ ok: true, bukti: buktiViewMobileV364(dokBaru, req.params.id),
     tugas: detailTugasMobileV364(req.user, t.id) });
 });
 // Caseload PK mobile satu predikat untuk daftar + profil klien:
