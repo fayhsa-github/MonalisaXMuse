@@ -822,6 +822,21 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   langganan mati 404/410 dibersihkan; gagal push tidak
   menggagalkan alur, WhatsApp tetap jalur cadangan.
   Test tools/test-v483.mjs.
+- Efek animasi Mobile (v4.85, Fayhsa 31 Des 2026 02:32
+  WIB, lanjutan v4.84): yang cocok saja — easing pegas
+  satu rasa persis token web (EASE_STANDAR_V485 +
+  EASE_PEGAS_V485, Muncul easing standar), angka
+  bergulir per digit KartuAngka Beranda
+  (AngkaBergulir, aria angka utuh), SaklarPegas
+  menggantikan Switch biometrik (thumb meluncur,
+  nyala emas + thumb navy centang emas, kontras
+  terang/gelap), TombolSalin jadi centang nomor sprint
+  Detail Tugas + daftar Surat Perintah (Clipboard
+  bawaan react-native, tanpa dependensi baru), chevron
+  section Langkah/Checkpoint berputar pegas + rincian
+  Muncul. Aurora/kaca landing+kiosk saja; dnd kit
+  tetap dilewati. Reduced-motion dihormati.
+  Test tools/test-v485.mjs.
 - Efek 9 library animasi native (v4.84, Fayhsa 31 Des 2026
   02:09 WIB, video Salah Prompt, urutan rekomendasi):
   Monalisa vanilla, TANPA library/dependensi baru, efek

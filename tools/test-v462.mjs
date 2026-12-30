@@ -19,7 +19,7 @@ for (const f of ['public/app.js', 'server.js',
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' });
     cek('node --check ' + f, true); } catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.64', app.includes("APP_VERSION = 'v4.84'"));
+cek('APP_VERSION v4.64', app.includes("APP_VERSION = 'v4.85'"));
 cek('enam jenis daftar', lib.KODE_JENIS_V462.join(',')
   === 'LITMAS,IZIN_KELUAR_NEGERI,PENCABUTAN,DIVERSI,PENGADILAN_ANAK,LAINNYA');
 cek('Litmas tetap 26 field', lib.infoJenisDaftarTppV462('LITMAS')

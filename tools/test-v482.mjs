@@ -22,7 +22,7 @@ const mobileApi = readFileSync('../monalisa-mobile/src/api.js', 'utf8');
 try { execFileSync('node', ['--check', 'server.js'],
   { stdio: 'pipe' }); cek('node --check server.js', true); }
 catch { cek('node --check server.js', false); }
-cek('APP_VERSION v4.84', app.includes("APP_VERSION = 'v4.84'"));
+cek('APP_VERSION v4.84', app.includes("APP_VERSION = 'v4.85'"));
 cek('server antrean+klaim+putusan Mobile handler bersama web',
   server.includes("'/api/mobile/v1/anev/antrean'")
   && server.includes("'/api/mobile/v1/anev/:id/klaim'")

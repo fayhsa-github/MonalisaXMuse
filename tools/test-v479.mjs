@@ -25,7 +25,7 @@ for (const f of ['public/app.js', 'server.js',
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.79', app.includes("APP_VERSION = 'v4.84'"));
+cek('APP_VERSION v4.79', app.includes("APP_VERSION = 'v4.85'"));
 const akar = process.cwd();
 const dir = mkdtempSync(path.join(tmpdir(), 'monalisa-v479-'));
 for (const f of ['server.js', 'hari-libur-skb-2026-2027.json'])

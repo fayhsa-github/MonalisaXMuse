@@ -30,7 +30,7 @@ for (const f of ['public/app.js', 'server.js',
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.71', app.includes("APP_VERSION = 'v4.84'"));
+cek('APP_VERSION v4.71', app.includes("APP_VERSION = 'v4.85'"));
 
 // --- Unit modul templat satu sumber ---
 const lib = require(path.join(akar,
