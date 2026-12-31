@@ -11,7 +11,7 @@ const app = readFileSync('public/app.js', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v5.09', app.includes("APP_VERSION = 'v5.21'"));
+cek('APP_VERSION v5.09', app.includes("APP_VERSION = 'v5.22'"));
 
 const awal = app.indexOf('async function openKirimSrikandiModal(id)');
 const akhir = app.indexOf('async function uploadFinalisasiTugas', awal);

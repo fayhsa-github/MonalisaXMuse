@@ -14,7 +14,7 @@ const css = readFileSync('public/style.css', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v5.17', app.includes("APP_VERSION = 'v5.21'"));
+cek('APP_VERSION v5.17', app.includes("APP_VERSION = 'v5.22'"));
 
 // Simulasi keadaan Detail Tugas.
 const awal = app.indexOf('function detailTugasKeadaanV517(t) {');

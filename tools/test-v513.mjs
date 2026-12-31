@@ -40,5 +40,5 @@ ok(akhir('LITMAS') === 'srikandi' && akhir('PEMBIMBINGAN') === 'pengakhiran', 'L
 const daftar = cp.susunCheckpointV402({ registrasi: '2026-12-01', laporan_pendampingan: '2026-12-31' }, 'PENDAMPINGAN');
 ok(daftar.at(-1).sudah && daftar.at(-1).label === 'Laporan Pendampingan', 'susun checkpoint penutup');
 ok(s.includes('laporanPdpKed') && s.includes('evaluasiAkhirKed'), 'peta checkpoint penutup server');
-ok(app.includes("APP_VERSION = 'v5.21'"), 'versi');
+ok(app.includes("APP_VERSION = 'v5.22'"), 'versi');
 console.log(`test-v513 ${n}/${n}`);
