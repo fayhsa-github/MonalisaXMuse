@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v5.29';
+const APP_VERSION = 'v5.30';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -6862,7 +6862,7 @@ function tabBodyHTML(k, ks, ksPct) {
       <div style="flex:1;min-width:220px"><p><b>${ks.jam_selesai}/${ks.total_jam} jam</b> • ${ksPct}% selesai • Status: ${esc(ks.status)}</p>
       <p class="muted small">Mitra: ${esc(ks.mitra_nama || '-')}</p>
       <div class="progress"><i style="width:${ksPct}%"></i></div>
-      <div class="btn-row noprint" style="margin-top:10px"><label style="margin:0">Update jam selesai:</label><input id="ksJam" type="number" min="0" max="${ks.total_jam}" value="${ks.jam_selesai}" style="width:110px"><button class="primary sm" onclick="updateKs(${ks.id})">Simpan Progres</button></div></div></div>`
+      <div class="btn-row noprint" style="margin-top:10px"><label style="margin:0">Update jam selesai:</label><input id="ksJam" type="number" min="${ks.jam_selesai}" max="${ks.total_jam}" value="${ks.jam_selesai}" style="width:110px"><input id="ksTgl" type="date" aria-label="Tanggal pelaksanaan"><input id="ksCatatan" type="text" placeholder="Catatan sesi" style="min-width:180px"><button class="primary sm" onclick="updateKs(${ks.id})">Simpan Progres</button></div></div></div>`
     : (k.program_kerja || []).length ? `<div class="divider"></div><h3>Program Kerja</h3>${k.program_kerja.map(p => `<div class="list-row"><div class="grow"><b>${esc(p.nama_program)}</b><div class="meta">${esc([p.jenis, p.mitra_nama ? 'Mitra: ' + p.mitra_nama : '', p.status].filter(Boolean).join(' • '))}</div></div></div>`).join('')}` : ''}`;
   }
   if (CUR_TAB === 'litmas') return `
@@ -7717,7 +7717,7 @@ function cetakCatatanHasilBimbinganV375(catatanId, tanggal) {
 // status berubah otomatis mengikuti pembimbingan (keputusan Fayhsa
 // 11 Des 2026 12:37 WIB); PUT /api/klien/:id/status kini menolak (410).
 async function updateKs(id) {
-  try { await api('/api/kerja-sosial/' + id + '/progres', { method: 'PUT', body: JSON.stringify({ jam_selesai: Number($('#ksJam').value) }) }); toastTersimpan('Progres kerja sosial tersimpan.'); await profil(window._klienId); }
+  try { await api('/api/kerja-sosial/' + id + '/progres', { method: 'PUT', body: JSON.stringify({ jam_selesai: Number($('#ksJam').value), tanggal_pelaksanaan: ($('#ksTgl') || {}).value || null, catatan: ($('#ksCatatan') || {}).value || '' }) }); toastTersimpan('Progres kerja sosial tersimpan.'); await profil(window._klienId); }
   catch (e) { toast(e.message, 'err'); }
 }
 async function setJadwal(id, st) {
@@ -20035,12 +20035,18 @@ async function openPengawasanDetailModal(id) {
     <div class="section-label">Dokumen output pengawasan</div>
     ${DOK_PENGAWASAN.map(([f, label]) => `<label>${label}</label><textarea id="pngDok_${f}" rows="2" placeholder="Isi ${label.toLowerCase()}…">${esc(p[f] || '')}</textarea>`).join('')}
     <p><button class="ghost sm" onclick="simpanDokPengawasan(${p.id})">Simpan Dokumen Output</button> <button class="ghost sm" onclick="cetakLaporanPengawasan(${p.id})">🖨 Cetak Laporan Pengawasan Klien Ini</button></p>
-    <p class="hint">Status pengawasan berubah otomatis: Selesai begitu 5 langkah selesai.</p>`,
+    <p class="hint">Tiap langkah wajib dokumen outputnya terisi. Status Selesai begitu 5 langkah selesai.</p>`,
     `<button class="ghost" onclick="closeModal()">Tutup</button>`);
 }
 async function selesaikanLangkahPengawasan(id, langkah) {
-  try { await api('/api/pengawasan/' + id + '/langkah', { method: 'PUT', body: JSON.stringify({ langkah }) }); toast('Langkah selesai.'); closeModal(); loadPengawasanList(); }
-  catch (e) { toast(e.message, 'err'); }
+  try {
+    // v5.30 — dokumen output tersimpan dulu, langkah wajib buktinya.
+    const bodyDok = {};
+    for (const [f] of DOK_PENGAWASAN) { const el = document.getElementById('pngDok_' + f); if (el) bodyDok[f] = el.value.trim(); }
+    await api('/api/pengawasan/' + id, { method: 'PUT', body: JSON.stringify(bodyDok) });
+    await api('/api/pengawasan/' + id + '/langkah', { method: 'PUT', body: JSON.stringify({ langkah }) });
+    toast('Langkah selesai.'); closeModal(); loadPengawasanList();
+  } catch (e) { toast(e.message, 'err'); }
 }
 async function simpanDokPengawasan(id) {
   const body = {};

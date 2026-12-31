@@ -833,6 +833,9 @@ async function kompresBufferPngV259(buf, maksLebar, maksTinggi) {
 }
 const db = new DatabaseSync(path.join(__dirname, 'data', 'monalisa.db'));
 db.exec('PRAGMA foreign_keys = ON');
+// v5.30 — antre sebentar saat berkas DB dipakai proses lain,
+// bukan langsung SQLITE_BUSY (penerbitan nomor dua operator).
+try { db.exec('PRAGMA busy_timeout = 5000'); } catch (e) {}
 // v1.43 — setelan baca per koneksi (tidak mengubah berkas data):
 // cache halaman lebih besar + tabel sementara di memori supaya
 // pindai agregat Beranda/Laporan tidak bolak-balik ke disk di HP.
@@ -2080,7 +2083,7 @@ function migrateV113() {
     if (def && def.sql && !def.sql.includes('KEPALA_BAPAS')) {
       db.exec('PRAGMA foreign_keys=OFF');
       try {
-        db.exec('BEGIN');
+        db.exec('BEGIN IMMEDIATE'); // v5.30 klaim tulis di muka
         db.exec(`CREATE TABLE izin_baru (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   klien_id INTEGER NOT NULL REFERENCES klien(id) ON DELETE CASCADE,
@@ -5223,6 +5226,26 @@ function perluPerbaikanTppTerakhirV512(litmasId) {
       .get(sid(litmasId), sid(litmasId));
     return sk && sk.keputusan === 'Perlu Perbaikan' ? sk : null;
   } catch (e) { return null; }
+}
+// v5.30 Paket C — kunci bukti Litmas sesudah dinilai:
+// Layak Anev mengunci bukti wajib (Foto Korban opsional boleh
+// menyusul sebelum keputusan), keputusan Sidang TPP/final
+// Srikandi mengunci semua. Loop Perlu Perbaikan TPP membuka
+// lagi untuk revisi. Mengganti bukti sesudah dinilai membuat
+// bukti tampil bukan bukti yang dinilai anev/TPP.
+function buktiLitmasTerkunciV530(litmas) {
+  if (!litmas) return null;
+  if (laporanFinalTeruploadV177(litmas.id))
+    return 'Bukti Litmas sudah terkunci — laporan final Srikandi sudah terunggah, bukti tidak bisa diganti lagi.';
+  if (perluPerbaikanTppTerakhirV512(litmas.id)) return null;
+  if (sidangDiputuskanLitmasV414(litmas.id))
+    return 'Bukti Litmas sudah terkunci — Sidang TPP sudah diputuskan, bukti yang dinilai tidak bisa diganti lagi.';
+  const terakhir = anevTerakhir(litmas.id);
+  if (terakhir && terakhir.hasil === 'LAYAK_SIDANG')
+    return 'LAYAK';
+  if (litmasSudahSidang(litmas.id))
+    return 'Bukti Litmas sudah terkunci — Litmas sudah diajukan ke Sidang TPP, bukti yang dinilai tidak bisa diganti lagi.';
+  return null;
 }
 // Sah mengklaim dari antrean Menunggu pemeriksa (tanpa penugasan):
 // pool + bukan penulis + jenjang cukup + noreg >=2027 + Litmas
@@ -9556,6 +9579,20 @@ function bolehUpdateNoHpKlienV159(user, k) {
 // jawab pembimbingannya dan ditolak server. Gerbang Aktif
 // Bimbingan tetap terpisah sesudahnya (409), jadi PK penanggung
 // jawab klien yang belum aktif bimbingan menerima 409, bukan 403.
+// v5.30 — episode pembimbingan sah belum diakhiri walau
+// tanggal akhirnya sudah lewat (petugas terlambat tidak
+// terkunci): kedudukan Aktif, belum pengakhiran, bukan
+// episode Ditolak TPP (status kedudukan bukan Aktif).
+function episodePembimbinganBelumDiakhiriV530(k) {
+  if (!k || k.status === 'Selesai') return null;
+  try {
+    return db.prepare(`SELECT * FROM kedudukan_hukum
+      WHERE klien_id IN (?, ?||'.0') AND status='Aktif'
+        AND arsip_pada IS NULL
+        AND program IN ('PB','CB','CMB','ASIMILASI','ASS','DIVERSI','LATIHAN_KERJA')
+      ORDER BY id DESC LIMIT 1`).get(sid(k.id), sid(k.id)) || null;
+  } catch (e) { return null; }
+}
 function bolehPengakhiranV197(user, k) {
   if (!user || !k || k === 'forbidden') return false;
   if (k.arsip_pada && user.peran !== 'ADMIN_TU') return false;
@@ -11830,6 +11867,18 @@ app.post('/api/mobile/v1/tugas/:id/bukti', requireMobilePkV363, (req, res, next)
     bersihkan();
     return res.status(403).json({ error: 'Bukti pelaksanaan hanya diunggah PK penulis Litmas lewat Langkah Tugas.' });
   }
+  // v5.30 — kunci bukti sama web: sesudah Layak hanya Foto
+  // Korban opsional, sesudah keputusan/final semua terkunci.
+  if (lit) {
+    const kunciMobile530 = buktiLitmasTerkunciV530(lit);
+    const jenisKorban530 = jenis === JENIS_FOTO_KORBAN_V489;
+    if (kunciMobile530 && !(kunciMobile530 === 'LAYAK' && jenisKorban530)) {
+      bersihkan();
+      return res.status(409).json({ error: kunciMobile530 === 'LAYAK'
+        ? 'Bukti Litmas sudah terkunci — sudah Layak Anev, bukti wajib yang dinilai tidak bisa diganti lagi. Foto Korban opsional tetap boleh menyusul sebelum keputusan Sidang TPP.'
+        : kunciMobile530 });
+    }
+  }
   const magic = magicFormatFile(req.file.path);
   const dariMime = formatDariMimeNama(req.file.mimetype, req.file.originalname);
   if (!['jpg', 'png'].includes(magic) || magic !== dariMime) {
@@ -11890,7 +11939,7 @@ app.post('/api/mobile/v1/tugas/:id/bukti', requireMobilePkV363, (req, res, next)
   if (t.status === 'BARU') {
     db.prepare("UPDATE tugas_pk SET status='DIPROSES' WHERE id=? AND status='BARU'").run(t.id);
   }
-  if (lit && alurBaruLitmas(lit)) {
+  if (lit && alurBaruLitmas(lit) && !laporanFinalTeruploadV177(lit.id)) {
     db.prepare(`UPDATE tugas_pk SET status='DIPROSES', tgl_selesai=NULL
       WHERE litmas_id IN (?, ?||'.0') AND status='SELESAI'
         AND jenis_tugas<>'Perbaiki Litmas (Anev)'`).run(sid(lit.id), sid(lit.id));
@@ -12860,7 +12909,7 @@ app.post('/api/mobile/v1/tugas/:id/anev/kirim-draft',
     const draftAktif = dokumenLitmasTerbaru(lit.id,
       JENIS_DRAFT_LITMAS_V166);
     if (draftAktif
-        && !perluPerbaikanTppTerakhirV512(l.id)
+        && !perluPerbaikanTppTerakhirV512(lit.id)
         && !(terakhir && terakhir.hasil === 'PERLU_PERBAIKAN'
           && (draftAktif.versi || 1)
             <= (terakhir.versi_diperiksa || draftAktif.versi || 1))) {
@@ -18936,7 +18985,8 @@ function episodePembimbinganAktifV191(k) {
 // PK penanggung jawab pembimbingan saat ini: PK episode
 // pembimbingan aktif, cadangan caseload klien.pk_id.
 function pkPembimbinganV191(k) {
-  const ep = episodePembimbinganAktifV191(k).find(x => x.pk_id);
+  const ep = episodePembimbinganAktifV191(k).find(x => x.pk_id)
+    || episodePembimbinganBelumDiakhiriV530(k);
   const id = (ep && ep.pk_id) || k.pk_id || null;
   if (!id) return { id: null, nama: null };
   const u = db.prepare('SELECT id, nama FROM users WHERE id=?').get(Number(String(id).replace(/\.0$/, '')));
@@ -19428,7 +19478,7 @@ app.post('/api/klien/:id/pengakhiran', requireAuth, (req, res) => { // v1.97 ger
   // sudah lewat tetapi belum ditutup tetap diakhiri lewat
   // pintu yang sama (petugas terlambat tidak terkunci).
   if (!klienSedangDibimbing(k.id)
-    && !(k.status !== 'Selesai' && episodeLatihanBelumDiakhiri(k.id))
+    && !episodePembimbinganBelumDiakhiriV530(k)
     && tolakBelumTerdaftar(res, k.id, 'pengakhiran pembimbingan')) return;
   const tgl = b.tgl_pengakhiran || hariIniLocal();
   if (!tglISOValid(String(tgl).slice(0, 10))) return res.status(400).json({ error: 'Tanggal pengakhiran tidak valid — pakai format tanggal yang benar.' });
@@ -20794,6 +20844,18 @@ app.post('/api/litmas/:id/bukti-pelaksanaan', requireAuth, (req, res, next) => {
     bersihkan();
     return res.status(403).json({ error: 'Bukti pelaksanaan hanya diunggah PK penulis lewat Tugas Saya (Langkah Tugas) — menu Litmas, alur/Monitoring, dan Profil Klien hanya menampilkan bukti yang sama' });
   }
+  // v5.30 — kunci bukti sesudah Layak/TPP (Foto Korban
+  // opsional boleh menyusul sesudah Layak, sebelum keputusan).
+  const kunciBukti530 = buktiLitmasTerkunciV530(l);
+  if (kunciBukti530 === 'LAYAK'
+      && berkas.some(x => x.field !== 'foto_korban')) {
+    bersihkan();
+    return res.status(409).json({ error: 'Bukti Litmas sudah terkunci — sudah Layak Anev, bukti wajib yang dinilai tidak bisa diganti lagi. Foto Korban opsional tetap boleh menyusul sebelum keputusan Sidang TPP.' });
+  }
+  if (kunciBukti530 && kunciBukti530 !== 'LAYAK') {
+    bersihkan();
+    return res.status(409).json({ error: kunciBukti530 });
+  }
   // v4.14 — field lama satu surat dipetakan ke keperluan
   // yang belum ada (limpahan: penjamin); field klien pada
   // limpahan ditolak jujur.
@@ -20959,6 +21021,11 @@ app.put('/api/litmas/:id/bukti-foto/:dokumenId/koordinat', requireAuth, (req, re
   if (!d || ![JENIS_FOTO_WAWANCARA_V270, JENIS_FOTO_PENJAMIN_V270,
       JENIS_FOTO_RT_RW_V270, JENIS_FOTO_KORBAN_V489, JENIS_FOTO_PELAKSANAAN_V166].includes(d.jenis))
     return res.status(404).json({ error: 'Foto pelaksanaan tidak ditemukan' });
+  const kunciKoord530 = buktiLitmasTerkunciV530(l);
+  if (kunciKoord530 && !(kunciKoord530 === 'LAYAK'
+      && d.jenis === JENIS_FOTO_KORBAN_V489))
+    return res.status(409).json({ error: kunciKoord530 === 'LAYAK'
+      ? 'Koordinat bukti sudah terkunci — Litmas sudah Layak Anev.' : kunciKoord530 });
   const koord = validasiKoordinatV270(
     { koordinat_lat: (req.body || {}).koordinat_lat,
       koordinat_lng: (req.body || {}).koordinat_lng,
@@ -21848,10 +21915,19 @@ app.put('/api/pendampingan/:id', requireAuth, (req, res) => {
   // alur (tanpa Srikandi); hasil kosong tidak membuka lagi.
   const adaLaporan468 = !!laporanPendampinganEpisodeV468(
     { kedudukan_id: r.kedudukan_id, klien_id: r.klien_id, pk_id: r.pk_id });
+  // v5.30 Paket C — hasil teks saja tidak menutup alur:
+  // transisi kosong->terisi tanpa laporan FINAL ditolak,
+  // diarahkan bukti -> generate Laporan Pendampingan
+  // (nomor PK.07.02 + PDF). Hasil historis yang sudah
+  // terisi tetap terbaca Selesai dan boleh dikoreksi.
+  if (hasil && String(hasil).trim()
+      && !(r.hasil && String(r.hasil).trim()) && !adaLaporan468) {
+    return res.status(400).json({ error: 'Hasil pendampingan saja tidak menutup alur — unggah bukti lalu generate Laporan Pendampingan di Tugas Saya (nomor PK.07.02 + PDF), selesai otomatis tanpa Srikandi.' });
+  }
   const statusTurunan = adaLaporan468
     || (hasil && String(hasil).trim()) ? 'Selesai' : 'Berjalan';
   if (b.status !== undefined && b.status !== statusTurunan) {
-    return res.status(400).json({ error: 'Status pendampingan berubah otomatis dari alurnya — selesai saat laporan pendampingan digenerate di sistem atau hasil pelaksanaan tercatat.' });
+    return res.status(400).json({ error: 'Status pendampingan berubah otomatis dari alurnya — selesai saat laporan pendampingan digenerate di sistem (nomor PK.07.02 + PDF).' });
   }
   const sets = ['hasil=?', 'status=?']; const vals = [hasil, statusTurunan];
   // v1.56 — nama penyidik/jaksa/hakim + file penetapan urusan
@@ -22052,6 +22128,19 @@ function putusanAnevHandlerV482(req, res) {
   const terakhir = anevTerakhir(l.id);
   if (terakhir && terakhir.hasil === 'LAYAK_SIDANG' && !perluPerbaikanTppTerakhirV512(l.id)) return res.status(400).json({ error: 'Litmas ini sudah dinyatakan Layak Sidang (hasil mutlak pemeriksa) — putusan tidak bisa diubah' });
   if (litmasSudahSidang(l.id) && !perluPerbaikanTppTerakhirV512(l.id)) return res.status(400).json({ error: 'Litmas ini sudah diajukan ke Sidang TPP' });
+  // v5.30 — revisi wajib: putusan berikutnya hanya atas
+  // draft versi lebih baru dari yang diperiksa Perlu
+  // Perbaikan (anev maupun loop TPP), bukan draft sama.
+  const versiDraft530 = draftAktif166 ? (draftAktif166.versi || 1) : null;
+  if (terakhir && terakhir.hasil === 'PERLU_PERBAIKAN' && versiDraft530
+      && versiDraft530 <= (terakhir.versi_diperiksa || versiDraft530)) {
+    return res.status(409).json({ error: 'Revisi draft belum diunggah — putusan Anev berikutnya menunggu laporan revisi PK penulis (versi lebih baru dari yang diperiksa).' });
+  }
+  if (perluPerbaikanTppTerakhirV512(l.id) && terakhir
+      && terakhir.hasil === 'LAYAK_SIDANG' && versiDraft530
+      && versiDraft530 <= (terakhir.versi_diperiksa || versiDraft530)) {
+    return res.status(409).json({ error: 'Revisi draft sesudah Sidang TPP Perlu Perbaikan belum diunggah — Anev memeriksa lagi hanya atas laporan revisi versi lebih baru.' });
+  }
   const hasil = String((req.body || {}).hasil || '').toUpperCase();
   if (!hasil) return tolakWajib(res, [{ field: 'hasil', label: 'Hasil anev', pesan: 'Hasil anev wajib dipilih.' }]);
   if (!['LAYAK_SIDANG', 'PERLU_PERBAIKAN'].includes(hasil)) return res.status(400).json({ error: 'hasil harus LAYAK_SIDANG atau PERLU_PERBAIKAN' });
@@ -24422,6 +24511,33 @@ app.post('/api/catatan-bimbingan', requireAuth, (req, res) => {
     if (!epLat) {
       return res.status(409).json({ error: 'Klien ini tidak punya episode Pembimbingan Latihan Kerja Anak yang belum diakhiri.' });
     }
+    // v5.30 — sesi dalam masa episode; evaluasi akhir
+    // hanya di/akhir masa, satu per episode, sesudah sesi.
+    const tglLat530 = String(b.tanggal).slice(0, 10);
+    if (tglLat530 > hariIniLocal()
+        || (epLat.tgl_mulai && tglLat530 < String(epLat.tgl_mulai).slice(0, 10))) {
+      return res.status(400).json({ error: 'Tanggal sesi/evaluasi latihan kerja wajib sejak tanggal mulai episode dan tidak sesudah hari ini.' });
+    }
+    if (jenisCatatan === 'LATIHAN_KERJA_EVALUASI_AKHIR') {
+      if (!epLat.tgl_akhir || hariIniLocal() < String(epLat.tgl_akhir).slice(0, 10)
+          || tglLat530 < String(epLat.tgl_akhir).slice(0, 10)) {
+        return res.status(400).json({ error: 'Evaluasi akhir latihan kerja dicatat di akhir masa putusan — masa latihan episode ini belum berakhir.' });
+      }
+      const sudahEval530 = db.prepare(`SELECT 1 AS ada FROM catatan_bimbingan
+        WHERE jenis_catatan='LATIHAN_KERJA_EVALUASI_AKHIR'
+          AND kedudukan_id IN (?, ?||'.0') LIMIT 1`)
+        .get(sid(epLat.id), sid(epLat.id));
+      if (sudahEval530) {
+        return res.status(409).json({ error: 'Evaluasi akhir latihan kerja episode ini sudah tercatat — satu evaluasi per episode.' });
+      }
+      const adaSesi530 = db.prepare(`SELECT 1 AS ada FROM catatan_bimbingan
+        WHERE jenis_catatan='LATIHAN_KERJA_SESI'
+          AND kedudukan_id IN (?, ?||'.0') LIMIT 1`)
+        .get(sid(epLat.id), sid(epLat.id));
+      if (!adaSesi530) {
+        return res.status(400).json({ error: 'Evaluasi akhir latihan kerja wajib sesudah sesi latihan tercatat.' });
+      }
+    }
     const kehadiran = jenisCatatan === 'LATIHAN_KERJA_SESI'
       ? String(b.kehadiran || '').trim() : null;
     if (jenisCatatan === 'LATIHAN_KERJA_SESI'
@@ -25168,6 +25284,20 @@ app.put('/api/kerja-sosial/:id/progres', requireAuth, (req, res) => {
   if (!boleh) return res.status(403).json({ error: 'Catat progres kerja sosial hanya PK beban kasus atau Bagian Registrasi.' });
   const jam = Number(req.body.jam_selesai);
   if (!(jam >= 0) || jam > ks.total_jam) return res.status(400).json({ error: `Jam selesai tidak boleh melebihi total ${ks.total_jam} jam (Pasal 85).` });
+  // v5.30 — jam tidak mundur dan kenaikan wajib sesi
+  // bertanggal + catatan pelaksanaan (bukan angka absolut).
+  if (jam < Number(ks.jam_selesai || 0)) {
+    return res.status(400).json({ error: 'Jam kerja sosial tidak bisa diturunkan — koreksi jam yang salah catat lewat Bagian Registrasi dengan alasan tercatat.' });
+  }
+  if (jam > Number(ks.jam_selesai || 0)) {
+    const tglSesi530 = String(req.body.tanggal_pelaksanaan || '').slice(0, 10);
+    const catatanSesi530 = String(req.body.catatan || '').trim();
+    if (!tglISOValid(tglSesi530) || tglSesi530 > hariIniLocal()
+        || (ks.tgl_mulai && tglSesi530 < String(ks.tgl_mulai).slice(0, 10))
+        || !catatanSesi530) {
+      return res.status(400).json({ error: 'Kenaikan jam kerja sosial wajib tanggal pelaksanaan (sejak mulai, tidak sesudah hari ini) dan catatan pelaksanaan sesi.' });
+    }
+  }
   const statusTurunan = jam >= ks.total_jam ? 'Selesai' : 'Berjalan';
   if (req.body.status !== undefined && req.body.status !== statusTurunan) {
     return res.status(400).json({ error: 'Status kerja sosial berubah otomatis dari jam selesai.' });
@@ -25175,7 +25305,7 @@ app.put('/api/kerja-sosial/:id/progres', requireAuth, (req, res) => {
   db.prepare('UPDATE kerja_sosial SET jam_selesai=?, status=?, tgl_selesai=? WHERE id=?')
     .run(jam, statusTurunan, statusTurunan === 'Selesai' ? hariIniLocal() : null, ks.id);
   sinkronTugasSelesaiOtomatisV468({ kedudukanId: ks.kedudukan_id, klienId: ks.klien_id, actorId: req.user.id }); // v4.68
-  logAkt(ks.klien_id, req.user.id, 'Progres kerja sosial', `Jam selesai ${jam}/${ks.total_jam} — status turunan ${statusTurunan}`);
+  logAkt(ks.klien_id, req.user.id, 'Progres kerja sosial', `Jam selesai ${jam}/${ks.total_jam} — status turunan ${statusTurunan}` + (req.body.tanggal_pelaksanaan ? `, sesi ${String(req.body.tanggal_pelaksanaan).slice(0, 10)}: ${String(req.body.catatan || '').trim().slice(0, 200)}` : ''));
   res.json({ ok: true, status: statusTurunan, status_turunan: statusTurunan });
 });
 app.post('/api/program-kerja', requireAuth, (req, res) => {
@@ -35218,8 +35348,32 @@ app.post('/api/surat-keluar/:id/batal', requireAuth, gerbangBukuSuratKeluar('uba
   if (!r) return res.status(404).json({ error: 'Catatan Surat Keluar tidak ditemukan' });
   if (r.status === 'BATAL') return res.json({ ok: true, nomor: r.nomor, catatan: barisBukuKeluarV237(r) });
   const alasan = String((req.body || {}).alasan || '').trim() || null;
-  db.prepare("UPDATE buku_surat_keluar SET status='BATAL', alasan_batal=? WHERE id=?")
-    .run(alasan, sid(r.id));
+  // v5.30 — batal wajib alasan; nomor yang sudah tercetak
+  // di PDF final Srikandi tidak bisa dibatalkan diam-diam.
+  if (!alasan) return res.status(400).json({ error: 'Alasan pembatalan nomor Surat Keluar wajib diisi.' });
+  if (r.litmas_id && laporanFinalTeruploadV177(r.litmas_id)) {
+    return res.status(409).json({ error: 'Nomor Surat Keluar ini sudah tercetak di laporan final Srikandi yang terunggah — tidak bisa dibatalkan. Koreksi nomor resmi lewat pencatatan baru beralasan, bukan batal.' });
+  }
+  jalankanTransaksi(() => {
+    db.prepare("UPDATE buku_surat_keluar SET status='BATAL', alasan_batal=? WHERE id=?")
+      .run(alasan, sid(r.id));
+    // Antrean pengganti lahir lagi + cermin nomor batal
+    // dibersihkan dalam transaksi yang sama.
+    if (r.permintaan_id) {
+      db.prepare(`UPDATE permintaan_nomor_surat
+        SET status='MENUNGGU', buku_id=NULL, nomor=NULL
+        WHERE id=? AND status='SELESAI'`).run(sid(r.permintaan_id));
+    }
+    if (r.litmas_id) {
+      try {
+        db.prepare(`UPDATE finalisasi_laporan SET nomor_surat_keluar=NULL
+          WHERE litmas_id IN (?, ?||'.0') AND nomor_surat_keluar=?`)
+          .run(sid(r.litmas_id), sid(r.litmas_id), r.nomor);
+        db.prepare(`UPDATE litmas SET no_registrasi_litmas=NULL
+          WHERE id=? AND no_registrasi_litmas=?`).run(r.litmas_id, r.nomor);
+      } catch (e) { /* cermin lama */ }
+    }
+  });
   const baru = db.prepare('SELECT * FROM buku_surat_keluar WHERE id=?').get(sid(r.id));
   res.json({ ok: true, nomor: baru.nomor, catatan: barisBukuKeluarV237(baru) });
 });
@@ -35303,7 +35457,9 @@ app.post('/api/permintaan-nomor/:id/keluarkan', requireAuth, gerbangBukuSuratKel
   const tingkat = tingkatKeamananV256(jenis, b.tingkat_keamanan);
   if (!tingkat) return res.status(400).json({ error: 'Tingkat keamanan tidak dikenal (SR Sangat Rahasia, R Rahasia, T Terbatas, B Biasa)' });
   const tahun = Number(tanggalSurat.slice(0, 4));
-  const hasil = jalankanTransaksi(() => {
+  let hasil;
+  try {
+  hasil = jalankanTransaksi(() => {
     const urut = urutBerikutnyaV237('buku_surat_keluar', jenis, tahun);
     const nomor = nomorPersuratanV237(jenis, urut, tahun, tingkat);
     const info = db.prepare(`INSERT INTO buku_surat_keluar
@@ -35312,9 +35468,14 @@ app.post('/api/permintaan-nomor/:id/keluarkan', requireAuth, gerbangBukuSuratKel
       VALUES (?,?,?,?,?,?,?,?,?,?,?,'PERMINTAAN_PK',?,?,?,?)`)
       .run(tahun, urut, nomor, jenis.id, jenis.nama, jenis.kode, tanggalSurat, perihal, tujuan,
         sid(p.pk_id), pk ? pk.nama : null, sid(p.id), p.litmas_id, sid(req.user.id), tingkat);
-    db.prepare(`UPDATE permintaan_nomor_surat SET status='SELESAI', buku_id=?,
+    const klaim530 = db.prepare(`UPDATE permintaan_nomor_surat SET status='SELESAI', buku_id=?,
         nomor=?, dikeluarkan_oleh=?, dikeluarkan_pada=datetime('now','localtime')
-      WHERE id=?`).run(info.lastInsertRowid, nomor, sid(req.user.id), sid(p.id));
+      WHERE id=? AND status='MENUNGGU'`).run(info.lastInsertRowid, nomor, sid(req.user.id), sid(p.id));
+    if (!klaim530.changes) {
+      const e530 = new Error('Permintaan nomor sudah dikeluarkan operator lain');
+      e530.kode530 = 'SUDAH_DIKELUARKAN';
+      throw e530;
+    }
     // Nomor operator umum menempel otomatis: finalisasi +
     // kolom cermin lama Litmas (label tampil Nomor surat
     // keluar). PK tidak mengisi/menimpa nomor ini.
@@ -35327,6 +35488,14 @@ app.post('/api/permintaan-nomor/:id/keluarkan', requireAuth, gerbangBukuSuratKel
     } catch (e) { /* nomor tetap sah di Buku Surat Keluar */ }
     return { nomor, bukuId: info.lastInsertRowid };
   });
+  } catch (e) {
+    if (e && e.kode530 === 'SUDAH_DIKELUARKAN') {
+      const segar530 = db.prepare('SELECT * FROM permintaan_nomor_surat WHERE id=?').get(sid(p.id));
+      return res.json({ ok: true, sudah_ada: true, nomor: segar530 && segar530.nomor,
+        permintaan: { id: p.id, status: segar530 && segar530.status, nomor: segar530 && segar530.nomor } });
+    }
+    throw e;
+  }
   // Notifikasi DI SISTEM saja ke PK (tanpa WhatsApp/email).
   buatNotifikasiSistemV237(p.pk_id, 'NOMOR_SURAT_KELUAR',
     'Nomor Surat Keluar Penelitian Kemasyarakatan Anda telah diterbitkan',
@@ -36352,6 +36521,7 @@ app.post('/api/surat-perintah/:id/batal', requireAuth, (req, res) => {
   }
   if (r.status === 'BATAL') return res.json({ ok: true, nomor: r.nomor, catatan: barisBukuPerintahV237(r) });
   const alasan = String((req.body || {}).alasan || '').trim() || null;
+  if (!alasan) return res.status(400).json({ error: 'Alasan pembatalan nomor Surat Perintah wajib diisi.' });
   db.prepare("UPDATE buku_surat_perintah SET status='BATAL', alasan_batal=? WHERE id=?")
     .run(alasan, sid(r.id));
   const baru = db.prepare('SELECT * FROM buku_surat_perintah WHERE id=?').get(sid(r.id));
@@ -39559,8 +39729,13 @@ app.put('/api/pengawasan/:id', requireAuth, requireMatrixOrFungsi('pengawasan', 
       && !PROGRAM_PENGAWASAN_V155.includes(String(b.program).toUpperCase())) {
     return res.status(400).json({ error: 'Program pengawasan harus PB, CB, CMB, Diversi, Asimilasi, Pidana Pengawasan, Kerja Sosial, After Care, atau Lainnya.' });
   }
+  // v5.30 — tgl_selesai turunan langkah, bukan diisi manual.
+  if (b.tgl_selesai !== undefined
+      && String(b.tgl_selesai || '') !== String(row.tgl_selesai || '')) {
+    return res.status(400).json({ error: 'Tanggal selesai pengawasan berubah otomatis dari 5 langkahnya — tidak diisi manual.' });
+  }
   const sets = [], vals = [];
-  for (const f of ['judul', 'program', 'tgl_mulai', 'tgl_akhir', 'tgl_selesai', 'rencana_pengawasan', 'berita_acara_kunjungan', 'catatan_hasil', 'laporan_pengawasan', 'laporan_monitoring']) {
+  for (const f of ['judul', 'program', 'tgl_mulai', 'tgl_akhir', 'rencana_pengawasan', 'berita_acara_kunjungan', 'catatan_hasil', 'laporan_pengawasan', 'laporan_monitoring']) {
     if (b[f] !== undefined) { sets.push(`${f}=?`); vals.push(b[f] === '' ? null : b[f]); }
   }
   if (b.status !== undefined) {
@@ -39593,7 +39768,35 @@ app.put('/api/pengawasan/:id/langkah', requireAuth, requireMatrixOrFungsi('penga
       return res.status(400).json({ error: `Langkah "${LANGKAH_PENGAWASAN[i][1]}" harus diselesaikan dulu sebelum "${label}"` });
   }
   if (row[col] === 'Selesai') return res.status(400).json({ error: `Langkah "${label}" sudah selesai` });
-  db.prepare(`UPDATE pengawasan SET ${col}='Selesai', ${colTgl}=? WHERE id=?`).run(hariIniLocal(), row.id);
+  // v5.30 — langkah selesai wajib dokumen outputnya terisi
+  // (bukan klik habis) + tanggal pelaksanaan sah berurutan.
+  const BUKTI_LANGKAH530 = { persiapan: ['rencana_pengawasan', 'Rencana Pengawasan'],
+    lapangan: ['berita_acara_kunjungan', 'Berita Acara Kunjungan'],
+    pencatatan: ['catatan_hasil', 'Catatan Hasil Pengawasan'],
+    pelaporan: ['laporan_pengawasan', 'Laporan Pengawasan'],
+    monitoring: ['laporan_monitoring', 'Laporan Monitoring'] };
+  const [fieldBukti530, labelBukti530] = BUKTI_LANGKAH530[b.langkah] || [];
+  const isiBukti530 = String(b[fieldBukti530] !== undefined
+    ? b[fieldBukti530] : (row[fieldBukti530] || '')).trim();
+  if (!isiBukti530) {
+    return res.status(400).json({ error: `Langkah "${label}" belum bisa selesai — isi dulu ${labelBukti530} sebagai bukti langkah ini.` });
+  }
+  const tglLangkah530 = String(b.tanggal_pelaksanaan || hariIniLocal()).slice(0, 10);
+  if (!tglISOValid(tglLangkah530) || tglLangkah530 > hariIniLocal()
+      || (row.tgl_mulai && tglLangkah530 < String(row.tgl_mulai).slice(0, 10))) {
+    return res.status(400).json({ error: 'Tanggal pelaksanaan langkah pengawasan wajib sejak tanggal mulai pengawasan dan tidak sesudah hari ini.' });
+  }
+  for (let i = 0; i < idx; i++) {
+    const tglSebelum530 = row[LANGKAH_PENGAWASAN[i][3]];
+    if (tglSebelum530 && tglLangkah530 < String(tglSebelum530).slice(0, 10)) {
+      return res.status(400).json({ error: 'Tanggal pelaksanaan langkah pengawasan tidak boleh sebelum langkah sebelumnya.' });
+    }
+  }
+  if (b[fieldBukti530] !== undefined) {
+    db.prepare(`UPDATE pengawasan SET ${fieldBukti530}=? WHERE id=?`)
+      .run(isiBukti530, row.id);
+  }
+  db.prepare(`UPDATE pengawasan SET ${col}='Selesai', ${colTgl}=? WHERE id=?`).run(tglLangkah530, row.id);
   const segar = db.prepare('SELECT * FROM pengawasan WHERE id=?').get(row.id);
   const semuaSelesai = LANGKAH_PENGAWASAN.every(([, , c]) => segar[c] === 'Selesai');
   if (semuaSelesai) db.prepare("UPDATE pengawasan SET status='Selesai', tgl_selesai=COALESCE(tgl_selesai,?) WHERE id=?").run(hariIniLocal(), row.id);
@@ -40374,6 +40577,12 @@ app.put('/api/after-care/:id', requireAuth, (req, res) => {
   const k = getKlienFor(req.user, ac.klien_id);
   if (!k || k === 'forbidden') return res.status(403).json({ error: 'Tidak berhak atas klien ini' });
   const b = req.body || {};
+  // v5.30 — tanggal akhir After Care terkunci dari assign:
+  // memajukannya ke masa lalu bukan jalan selesai seketika.
+  if (b.tgl_akhir !== undefined && b.tgl_akhir
+      && String(b.tgl_akhir).slice(0, 10) !== String(ac.tgl_akhir || '').slice(0, 10)) {
+    return res.status(400).json({ error: 'Tanggal akhir After Care terkunci dari Assign Layanan — perubahan masa program lewat koreksi Assign Layanan Bagian Registrasi, bukan edit tanggal di menu ini.' });
+  }
   if (b.tgl_akhir && b.tgl_akhir > tambahBulanKalender(ac.tgl_mulai, 6)) return res.status(400).json({ error: 'After Care maksimal 6 bulan dari tgl_mulai' });
   const tglAkhirBaru = b.tgl_akhir || ac.tgl_akhir;
   const statusTurunan = tglAkhirBaru && tglAkhirBaru < hariIniLocal() ? 'Selesai' : 'Aktif';

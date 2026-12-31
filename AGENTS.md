@@ -493,6 +493,24 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tetap terbaca, Litmas/Pendampingan berjalan tetap
   dikerjakan dari Tugas Saya.
   Test tools/test-v490.mjs.
+- Paket C tutup bypass (v5.30, Fayhsa 31 Des 2026
+  17:42 WIB): hasil Pendampingan teks saja tidak menutup
+  alur (transisi kosong->terisi tanpa laporan FINAL
+  ditolak, historis tetap Selesai); bukti Litmas
+  terkunci sesudah Layak Anev (Foto Korban opsional boleh
+  menyusul) dan semua terkunci sesudah Sidang
+  TPP/final Srikandi, loop Perlu Perbaikan membuka lagi,
+  web+Mobile+koordinat satu helper; revisi Anev wajib
+  draft versi lebih baru; langkah Pengawasan wajib
+  dokumen output + tanggal sah; jam Kerja Sosial
+  monoton naik wajib tanggal+catatan sesi; tanggal akhir
+  After Care terkunci dari assign; evaluasi akhir
+  Latihan Kerja di akhir masa + ada sesi + satu per
+  episode; pembimbingan lewat tanggal akhir tetap bisa
+  diakhiri; batal nomor wajib alasan dan nomor tercetak
+  final Srikandi tidak bisa dibatalkan; penerbitan nomor
+  BEGIN IMMEDIATE + klaim permintaan atomik.
+  Test tools/test-v530.mjs.
 - Nomor sprint per keperluan (v5.29, Fayhsa 31 Des 2026
   17:15-17:19 WIB): nomor sprint tugas diambil otomatis
   saat **Generate PDF** dari Tugas Saya/Detail Tugas
