@@ -83,6 +83,7 @@ const totpV279 = require('./lib/totp-v279');
 const mobileV363 = require('./lib/mobile-v363');
 const chatAnevWsV473 = require('./lib/chat-anev-ws-v473'); // v4.73 websocket chat anev
 const kopSuratV487 = require('./lib/kop-surat-v487'); // v4.87 kop semua surat satu sumber
+const urutNomorKlasifikasiV488 = require('./lib/urut-nomor-klasifikasi-v488'); // v4.88 urut per kode klasifikasi
 const webPushV483 = require('./lib/web-push-v483'); // v4.83 web push petugas
 // v3.64 — Monalisa Mobile tahap 2 (detail tugas, bukti lapangan
 // berkoordinat + antre offline idempoten, profil klien ringkas,
@@ -34555,11 +34556,29 @@ function daftarJenisSuratV237(buku, hanyaAktif, cari) {
       const lama = perKode.get(j.kode);
       if (!lama || (j.aktif && !lama.aktif)) perKode.set(j.kode, j);
     }
+    // v4.88 (Fayhsa 31 Des 2026 10:34 WIB): tiap kode klasifikasi
+    // lengkap urutan nomornya sendiri (PK.07.01 sendiri,
+    // SA.02.03 sendiri, semua klasifikasi) — daftar membawa
+    // nomor urut berikutnya kode itu (Surat Keluar ber-tahun:
+    // tahun berjalan; tanpa tahun: lintas tahun) supaya form
+    // bisa menampilkannya sebelum nomor diambil.
+    let petaUrutV488 = new Map();
+    try {
+      const tabelBukuV488 = buku === 'PERINTAH'
+        ? 'buku_surat_perintah' : 'buku_surat_keluar';
+      petaUrutV488 = urutNomorKlasifikasiV488.petaUrutTerbesarV488(
+        db.prepare(`SELECT tahun, urut, nomor, klasifikasi
+          FROM ${tabelBukuV488}`).all());
+    } catch (e) { /* buku belum ada: urut mulai 1 */ }
+    const tahunIniV488 = Number(hariIniLocal().slice(0, 4));
     return [...perKode.values()]
       .map(j => ({ id: j.id, buku: j.buku,
         nama: (j.nama && String(j.nama).trim()) || j.kode, kode: j.kode,
         bidang: j.bidang || null, grup: j.grup || null,
         ber_tahun: j.ber_tahun ? 1 : 0, aktif: j.aktif ? 1 : 0,
+        urut_berikutnya: urutNomorKlasifikasiV488
+          .urutBerikutnyaDariPetaV488(petaUrutV488, j.kode,
+            tahunIniV488, !!j.ber_tahun),
         label: j.kode + ' — ' + ((j.nama && String(j.nama).trim()) || j.kode)
           + (j.bidang ? ' · ' + j.bidang : '') }));
   } catch (e) { return []; }
@@ -34582,17 +34601,28 @@ function tanggalPersuratanSah(v) {
   const s = String(v || '').trim();
   return /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) ? s : null;
 }
-// Nomor berikutnya satu antrean per jenis+buku (+tahun bila jenis
-// ber-tahun). WAJIB dipanggil di dalam jalankanTransaksi:
-// urut = MAX(urut lingkup itu)+1, baris batal ikut terhitung
+// Nomor berikutnya satu antrean per KODE KLASIFIKASI lengkap
+// di buku itu (+tahun bila jenis ber-tahun) — v4.88 (Fayhsa
+// 31 Des 2026 10:34 WIB): PK.07.01 urutnya sendiri, SA.02.03
+// sendiri, berlaku semua klasifikasi, kedua buku (Surat
+// Keluar + Surat Perintah, termasuk laporan pendampingan
+// PK.07.02). Kunci kode, bukan jenis_id: baris jenis duplikat
+// berkode sama / kode jenis pernah diubah / klasifikasi baris
+// lama kosong tidak memecah urutan (nomor terbit ikut terbaca,
+// lib/urut-nomor-klasifikasi-v488.js). WAJIB dipanggil di
+// dalam jalankanTransaksi; baris batal ikut terhitung
 // sehingga urutan tidak pernah lompat/dobel.
 function urutBerikutnyaV237(tabel, jenis, tahun) {
-  const r = jenis.ber_tahun
-    ? db.prepare(`SELECT COALESCE(MAX(urut),0) AS m FROM ${tabel}
-        WHERE jenis_id=? AND tahun=?`).get(jenis.id, tahun)
-    : db.prepare(`SELECT COALESCE(MAX(urut),0) AS m FROM ${tabel}
-        WHERE jenis_id=?`).get(jenis.id);
-  return Number(r.m) + 1;
+  const tabelSah = ['buku_surat_keluar', 'buku_surat_perintah']
+    .includes(tabel) ? tabel : 'buku_surat_keluar';
+  const rows = jenis.ber_tahun
+    ? db.prepare(`SELECT tahun, urut, nomor, klasifikasi
+        FROM ${tabelSah} WHERE tahun=?`).all(tahun)
+    : db.prepare(`SELECT tahun, urut, nomor, klasifikasi
+        FROM ${tabelSah}`).all();
+  return urutNomorKlasifikasiV488
+    .urutTerbesarKlasifikasiV488(rows, jenis.kode, tahun,
+      !!jenis.ber_tahun) + 1;
 }
 const TINGKAT_KEAMANAN_V256 = {
   SR: 'Sangat Rahasia', R: 'Rahasia', T: 'Terbatas', B: 'Biasa',
@@ -35870,8 +35900,11 @@ function validasiJenisSuratV237(b) {
   const kode = String(b.kode || '').trim().toUpperCase();
   if (!['KELUAR', 'PERINTAH'].includes(buku)) return { error: 'Buku wajib KELUAR atau PERINTAH' };
   if (!nama || nama.length > 120) return { error: 'Nama jenis surat wajib diisi (maks 120 karakter)' };
-  if (!/^[A-Z]{2}\.\d{2}\.\d{2}$/.test(kode)) {
-    return { error: 'Kode klasifikasi harus berbentuk PK.07.04 (2 huruf + 2 angka + 2 angka)' };
+  // v4.88: kode resmi 3 tingkat (PK.07.04) dan 2 tingkat
+  // (KS.03, 17 kode Lampiran II) sama-sama sah dan masing-
+  // masing urutan nomornya sendiri.
+  if (!urutNomorKlasifikasiV488.kodeKlasifikasiSahV488(kode)) {
+    return { error: 'Kode klasifikasi harus berbentuk PK.07.04 (2 huruf + 2 angka + 2 angka) atau KS.03 (2 huruf + 2 angka)' };
   }
   // Buku PERINTAH selalu tanpa tahun (format Fayhsa), apa pun kiriman form.
   return { buku, nama, kode, ber_tahun: buku === 'PERINTAH' ? 0 : (b.ber_tahun ? 1 : 0),

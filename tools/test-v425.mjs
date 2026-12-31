@@ -12,7 +12,7 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.87'"));
+cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.88'"));
 const awal = app.indexOf('async function openAsesmenModal');
 const seg = app.slice(awal, app.indexOf('// v2.73 indikator', awal));
 cek('foto tengah keterangan bawah + Ganti/Hapus seperti Profil',

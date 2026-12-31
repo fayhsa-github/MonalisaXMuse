@@ -19,7 +19,7 @@ for (const f of ['public/app.js', 'server.js']) {
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.73', app.includes("APP_VERSION = 'v4.87'"));
+cek('APP_VERSION v4.73', app.includes("APP_VERSION = 'v4.88'"));
 cek('Mobile tanpa tombol Buka Draft Surat Perintah',
   !mob.includes('Buka Draft') && !mob.includes('tautan_draft) && ('));
 cek('lokasi bukti klik map geo + cadangan Google Maps',

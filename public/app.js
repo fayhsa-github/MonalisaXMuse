@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.87';
+const APP_VERSION = 'v4.88';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -8745,7 +8745,7 @@ function persuratanJenisOptions(daftar) {
     return '<option value="" disabled selected>Klasifikasi belum tersedia — hubungi Admin TU</option>';
   }
   return aktif.map(j =>
-    `<option value="${j.id}" data-kode="${esc(j.kode || '')}"${j.kode === 'PK.07.01' ? ' selected' : ''}>${esc(j.label || ((j.kode || '') + ' — ' + (j.nama || j.kode || '')))}</option>`).join('');
+    `<option value="${j.id}" data-kode="${esc(j.kode || '')}" data-urut-berikutnya="${j.urut_berikutnya || 1}" data-ber-tahun="${j.ber_tahun ? 1 : 0}"${j.kode === 'PK.07.01' ? ' selected' : ''}>${esc(j.label || ((j.kode || '') + ' — ' + (j.nama || j.kode || '')))}</option>`).join('');
 }
 // v2.56: tingkat keamanan Surat Keluar dipilih operator —
 // SR Sangat Rahasia, R Rahasia, T Terbatas, B Biasa. Bawaan T
@@ -8756,11 +8756,38 @@ function persuratanTingkatOptions(terpilih) {
   return daftar.map(([kode, label]) =>
     `<option value="${kode}"${kode === (terpilih || 'T') ? ' selected' : ''}>${label}</option>`).join('');
 }
+// v4.88 (Fayhsa 31 Des 2026 10:34 WIB): tiap kode klasifikasi
+// lengkap urutan nomornya sendiri (PK.07.01 sendiri, SA.02.03
+// sendiri, semua klasifikasi, kedua buku).
+function persuratanHintUrutV488(sel) {
+  const opt = sel && sel.selectedOptions && sel.selectedOptions[0];
+  if (!opt || !opt.dataset || !opt.dataset.kode) return '';
+  const lingkup = opt.dataset.berTahun === '1'
+    ? 'tahun ini' : 'lintas tahun';
+  return 'Nomor urut berikutnya untuk ' + opt.dataset.kode + ' ('
+    + lingkup + '): ' + (opt.dataset.urutBerikutnya || 1)
+    + ' — urutan kode klasifikasi ini sendiri.';
+}
 function persuratanJenisKeluarBerubah(sel) {
   const opt = sel && sel.selectedOptions && sel.selectedOptions[0];
   const kode = (opt && opt.dataset && opt.dataset.kode) || '';
   const tingkat = document.getElementById('skTingkat');
   if (tingkat) tingkat.value = kode.startsWith('PK.') ? 'T' : 'B';
+  const hint = document.getElementById('skUrutHint');
+  if (hint) hint.textContent = persuratanHintUrutV488(sel);
+}
+function persuratanJenisPerintahBerubah(sel) {
+  const hint = document.getElementById('spUrutHint');
+  if (hint) hint.textContent = persuratanHintUrutV488(sel);
+}
+function persuratanHintUrutAwalV488(daftar) {
+  const aktif = (daftar || []).filter(j => j.aktif);
+  const j = aktif.find(x => x.kode === 'PK.07.01') || aktif[0];
+  if (!j) return '';
+  return 'Nomor urut berikutnya untuk ' + j.kode + ' ('
+    + (j.ber_tahun ? 'tahun ini' : 'lintas tahun') + '): '
+    + (j.urut_berikutnya || 1)
+    + ' — urutan kode klasifikasi ini sendiri.';
 }
 async function renderSuratKeluar(v) {
   let d;
@@ -8785,11 +8812,12 @@ async function renderSuratKeluar(v) {
   </div>
   <div class="card anim-in-1" style="margin-top:14px">
     <div class="card-head"><div><h2>Pencatatan Surat Keluar</h2>
-      <p class="muted small" style="margin:0">Nomor ditentukan oleh sistem secara berurutan tanpa terlewat dan tidak diketik secara manual. Penulisan nomor: WP.10.PAS.8/tingkat keamanan/kode klasifikasi/nomor urut/tahun — tingkat keamanan dipilih operator: SR Sangat Rahasia, R Rahasia, T Terbatas, B Biasa (bawaan T untuk klasifikasi klien/Penelitian Kemasyarakatan), khusus Surat Keluar.</p></div></div>
+      <p class="muted small" style="margin:0">Nomor ditentukan oleh sistem secara berurutan tanpa terlewat dan tidak diketik secara manual. Setiap kode klasifikasi lengkap nomor urutnya sendiri — misalnya PK.07.01 sendiri dan SA.02.03 sendiri — berlaku untuk semua klasifikasi. Penulisan nomor: WP.10.PAS.8/tingkat keamanan/kode klasifikasi/nomor urut/tahun — tingkat keamanan dipilih operator: SR Sangat Rahasia, R Rahasia, T Terbatas, B Biasa (bawaan T untuk klasifikasi klien/Penelitian Kemasyarakatan) dan tidak memisahkan urutan, khusus Surat Keluar.</p></div></div>
     <div class="form-grid">
       <div><label>Klasifikasi — cari kode, nama, atau bidang</label>
         <input id="skJenisCari" placeholder="Contoh: keuangan, KU.01, kepegawaian, umum…" oninput="persuratanSaringJenis(this.value)">
-        <select id="skJenis" style="margin-top:6px" onchange="persuratanJenisKeluarBerubah(this)">${persuratanJenisOptions(d.jenis)}</select></div>
+        <select id="skJenis" style="margin-top:6px" onchange="persuratanJenisKeluarBerubah(this)">${persuratanJenisOptions(d.jenis)}</select>
+        <p class="muted small" id="skUrutHint" style="margin:4px 0 0">${esc(persuratanHintUrutAwalV488(d.jenis))}</p></div>
       <div><label>Tingkat Keamanan</label><select id="skTingkat">${persuratanTingkatOptions('T')}</select></div>
       <div><label>Tanggal Surat</label><input id="skTanggal" type="date" value="${hariIniLokalISO()}"></div>
       <div><label>Tujuan Surat</label><input id="skTujuan" placeholder="Contoh: Kepala Lapas/Ketua Pengadilan"></div>
@@ -8821,7 +8849,7 @@ async function renderSuratKeluar(v) {
   </div>
   <div class="card anim-in-1" style="margin-top:14px">
     <div class="card-head"><div><h2>Klasifikasi Surat</h2>
-      <p class="muted small" style="margin:0">Jenis surat terdiri atas Surat Keluar dan Surat Perintah. Seluruh klasifikasi arsip terdaftar untuk kedua jenis surat tersebut (Surat Keluar memuat tahun, Surat Perintah tanpa tahun). Klasifikasi lain, misalnya untuk pemanggilan klien, dapat ditambahkan beserta kode klasifikasinya; urutan nomor setiap klasifikasi tetap berurutan tanpa terlewat.</p></div></div>
+      <p class="muted small" style="margin:0">Jenis surat terdiri atas Surat Keluar dan Surat Perintah. Seluruh klasifikasi arsip terdaftar untuk kedua jenis surat tersebut (Surat Keluar memuat tahun, Surat Perintah tanpa tahun). Klasifikasi lain, misalnya untuk pemanggilan klien, dapat ditambahkan beserta kode klasifikasinya; setiap kode klasifikasi lengkap (misalnya PK.07.01 dan SA.02.03) memiliki urutan nomornya masing-masing, berurutan tanpa terlewat.</p></div></div>
     <div><label>Cari Klasifikasi</label><input id="jsCari" placeholder="Contoh: keuangan, KU, kepegawaian, umum, PK.07…" oninput="debounced('jenis-surat', () => persuratanMuatJenis(this.value), 200)"></div>
     <div id="persuratanJenisList"><p class="muted small">Memuat klasifikasi surat…</p></div>
     <div class="form-grid" style="margin-top:10px">
@@ -8857,6 +8885,10 @@ function persuratanSaringJenis(q, idSel) {
       ? terlihat + ' klasifikasi' + (kata ? ' cocok dengan pencarian.' : ' tersedia — ketik untuk mencari.')
       : 'Tidak ada klasifikasi yang cocok — coba kata/kode lain.';
   }
+  // v4.88: pilihan bisa berpindah karena saringan — hint urut
+  // berikutnya mengikuti kode terpilih, tidak basi.
+  if ((idSel || 'skJenis') === 'skJenis') persuratanJenisKeluarBerubah(sel);
+  else persuratanJenisPerintahBerubah(sel);
 }
 let _jenisSuratCacheV242 = null; // v2.42: muat sekali, saring lokal
 async function persuratanMuatJenis(q) {
@@ -9047,11 +9079,12 @@ async function renderSuratPerintah(v) {
   v.innerHTML = `
   <div class="card anim-in-1">
     <div class="card-head"><div><h2>Pengambilan Nomor Surat Perintah</h2>
-      <p class="muted small" style="margin:0">Nomor ditentukan oleh sistem secara berurutan tanpa terlewat dan tidak diketik secara manual. Penulisan nomor: WP.10.PAS.8/kode klasifikasi/nomor urut (tanpa tahun); klasifikasi bawaan PK.07.01 (Penelitian Kemasyarakatan). Setiap pengguna hanya dapat melihat nomor yang dicatat atas namanya sendiri.</p></div></div>
+      <p class="muted small" style="margin:0">Nomor ditentukan oleh sistem secara berurutan tanpa terlewat dan tidak diketik secara manual. Setiap kode klasifikasi lengkap nomor urutnya sendiri — misalnya PK.07.01 sendiri dan SA.02.03 sendiri — berlaku untuk semua klasifikasi. Penulisan nomor: WP.10.PAS.8/kode klasifikasi/nomor urut (tanpa tahun); klasifikasi bawaan PK.07.01 (Penelitian Kemasyarakatan). Setiap pengguna hanya dapat melihat nomor yang dicatat atas namanya sendiri.</p></div></div>
     <div class="form-grid">
       <div><label>Klasifikasi — cari kode, nama, atau bidang</label>
         <input id="spJenisCari" placeholder="Contoh: keuangan, KU.01, kepegawaian, umum…" oninput="persuratanSaringJenis(this.value, 'spJenis')">
-        <select id="spJenis" style="margin-top:6px">${persuratanJenisOptions(d.jenis)}</select>
+        <select id="spJenis" style="margin-top:6px" onchange="persuratanJenisPerintahBerubah(this)">${persuratanJenisOptions(d.jenis)}</select>
+        <p class="muted small" id="spUrutHint" style="margin:4px 0 0">${esc(persuratanHintUrutAwalV488(d.jenis))}</p>
         <p class="muted small" id="spJenisHint" style="margin:4px 0 0">${(d.jenis || []).filter(j => j.aktif).length ? (d.jenis || []).filter(j => j.aktif).length + ' klasifikasi tersedia; ketik untuk mencari.' : 'Klasifikasi belum tersedia; hubungi Admin TU.'}</p></div>
       <div><label>Tanggal Surat</label><input id="spTanggal" type="date" value="${hariIniLokalISO()}"></div>
       ${ME && ME.peran === 'PK' ? `<div id="spBlokTugas"><label>Tugas yang Ditugaskan kepada Anda (selain pembimbingan klien)</label>

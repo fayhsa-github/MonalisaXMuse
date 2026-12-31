@@ -18,7 +18,7 @@ for (const f of ['public/app.js', 'server.js',
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.71', app.includes("APP_VERSION = 'v4.87'"));
+cek('APP_VERSION v4.71', app.includes("APP_VERSION = 'v4.88'"));
 cek('bukti mobile thumbnail_url gambar saja',
   server.includes('thumbnail_url: tugasId')
   && server.includes("startsWith('image/')"));

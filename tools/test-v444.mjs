@@ -13,7 +13,7 @@ const css = readFileSync('public/style.css', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.87'"));
+cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.88'"));
 
 // Meta kartu dari baris dasar yang sama dengan tabel.
 const lib = createRequire(import.meta.url)('../lib/registrasi-filter-v439.js');

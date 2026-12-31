@@ -31,7 +31,7 @@ for (const f of ['public/app.js', 'server.js',
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.81', app.includes("APP_VERSION = 'v4.87'"));
+cek('APP_VERSION v4.81', app.includes("APP_VERSION = 'v4.88'"));
 cek('mobile pesan 502/503/504 jujur bukan generik',
   mobileApi.includes('pesanGalatStatus')
   && mobileApi.includes('Server Monalisa belum bisa dijangkau sesaat'));
