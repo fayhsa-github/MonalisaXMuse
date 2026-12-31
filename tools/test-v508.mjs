@@ -13,7 +13,7 @@ for (const f of ['public/app.js', 'server.js']) {
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v5.08', app.includes("APP_VERSION = 'v5.26'"));
+cek('APP_VERSION v5.08', app.includes("APP_VERSION = 'v5.27'"));
 const modal = app.slice(app.indexOf('async function openKirimSrikandiModal'),
   app.indexOf('/* ---------- Tugas PK'));
 cek('satu tombol Unggah PDF & Selesaikan',
