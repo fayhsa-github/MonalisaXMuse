@@ -134,6 +134,9 @@ const statusSumberV513 = require('./lib/status-sumber-v513'); // v5.13 satu sumb
 const jenjangPkV532 = require('./lib/jenjang-pk-v532');
 const uploadsKlasifikasiV532 =
   require('./lib/uploads-klasifikasi-v532');
+// v5.33 — Paket A fondasi aman tahap 1: pembatas login web,
+// rahasia sesi tanpa fallback hardcoded, header keamanan.
+const fondasiAmanV533 = require('./lib/fondasi-aman-v533');
 const pdfLaporanPendampinganV468 = require('./lib/pdf-laporan-pendampingan-v468');
 // v4.69 — templat kalimat laporan pendampingan kepolisian/
 // kejaksaan/pengadilan (tahapan sidang) satu sumber server
@@ -329,6 +332,20 @@ const PORT = process.env.PORT || 3000;
 const MODE_SIMULASI = process.env.MONALISA_MODE_SIMULASI === '1';
 const LABEL_MODE_SIMULASI = 'Mode Simulasi — alur penuh Anev + Sidang TPP untuk semua tahun';
 const app = express();
+// v5.33 — di belakang Cloudflare Tunnel permintaan tiba dari
+// loopback dengan X-Forwarded-Proto/For: percaya proxy HANYA
+// dari loopback supaya req.secure (cookie Secure auto) dan
+// req.ip (pembatas login) membaca alamat asli, sedangkan
+// kiriman langsung dari LAN tidak bisa memalsukan header itu.
+app.set('trust proxy', 'loopback');
+// v5.33 — header keamanan dasar semua respons (lib fondasi).
+app.use((req, res, next) => {
+  for (const [nama, nilai] of
+    Object.entries(fondasiAmanV533.HEADER_KEAMANAN_V533)) {
+    res.set(nama, nilai);
+  }
+  next();
+});
 // v1.37 — callback sprint membawa DOCX base64; batas khusus jalur ini
 // lebih besar dari batas umum. Error parse di jalur ini dijawab umum
 // (tanpa detail internal, aturan 7).
@@ -403,10 +420,24 @@ app.get('/hari-libur-skb.js', (req, res) => {
 // MONALISA_SESSION_IDLE_MS (milidetik) bila kebijakan kantor beda.
 const SESSION_IDLE_MS = Number(process.env.MONALISA_SESSION_IDLE_MS) > 0
   ? Number(process.env.MONALISA_SESSION_IDLE_MS) : 4 * 60 * 60 * 1000;
+// v5.33 — rahasia sesi TIDAK lagi fallback hardcoded di kode:
+// SESSION_SECRET env (>=32 karakter) dipakai apa adanya;
+// kosong/pendek = rahasia acak sementara per proses (sesi
+// lama gugur saat restart, aplikasi tetap jalan). Cookie
+// Secure 'auto': hanya terkirim lewat HTTPS (tunnel), akses
+// HTTP lokal/LAN tetap bisa login.
+const rahasiaSesiV533 = fondasiAmanV533
+  .rahasiaSesiV533(process.env.SESSION_SECRET);
+if (rahasiaSesiV533.sumber !== 'env') {
+  console.log('SESSION_SECRET belum diatur cukup panjang — '
+    + 'memakai rahasia sesi acak sementara; atur SESSION_SECRET '
+    + 'di .env supaya sesi tidak gugur saat restart.');
+}
 const sesiMiddlewareV473 = session({
-  secret: process.env.SESSION_SECRET || 'monalisa-dev-secret-ganti-di-env',
+  secret: rahasiaSesiV533.rahasia,
   resave: false, saveUninitialized: false,
-  cookie: { httpOnly: true, sameSite: 'lax', maxAge: 12 * 60 * 60 * 1000 },
+  cookie: { httpOnly: true, sameSite: 'lax', secure: 'auto',
+    maxAge: 12 * 60 * 60 * 1000 },
   rolling: true
 });
 app.use(sesiMiddlewareV473);
@@ -10958,6 +10989,12 @@ app.post('/api/users/:id/reset-2fa', requireAuth, (req, res) => {
 });
 
 // ---------- Auth ----------
+// v5.33 — pembatas login web (Paket A fondasi): angka sama
+// persis Mobile v3.63, 10 gagal per IP+identitas dalam
+// 15 menit lalu 429 sebelum password diperiksa. Login
+// berhasil membersihkan riwayat gagal identitas itu.
+const pembatasLoginWebV533 =
+  fondasiAmanV533.buatPembatasLoginV533();
 app.post('/api/login', async (req, res) => {
   // v2.47 — login Username ATAU NIP untuk semua akun (Fayhsa 20 Des 2026:
   // "jangan dikunci pake nomor aja, kan bisa aja admin yang mau logon").
@@ -10966,6 +11003,10 @@ app.post('/api/login', async (req, res) => {
   const { nip, username, password } = req.body || {};
   const kunci = String(nip || '').trim();
   const namaPengguna = String(username || '').trim();
+  const identitasLoginV533 = kunci || namaPengguna;
+  if (pembatasLoginWebV533.terkunci(req.ip, identitasLoginV533)) {
+    return res.status(429).json({ error: 'Terlalu banyak percobaan masuk — coba lagi dalam beberapa menit.' });
+  }
   let u = kunci ? db.prepare('SELECT * FROM users WHERE nip=?').get(kunci) : null;
   if (!u && namaPengguna) u = db.prepare('SELECT * FROM users WHERE username=?').get(namaPengguna);
   let passwordBenar = false;
@@ -10973,6 +11014,7 @@ app.post('/api/login', async (req, res) => {
     password, u && u.aktif ? u.password_hash : null); }
   catch (e) { return res.status(503).json({ error: e.message }); }
   if (!u || !u.aktif || !passwordBenar) {
+    pembatasLoginWebV533.catatGagal(req.ip, identitasLoginV533);
     // v1.87 — login gagal tercatat di Audit Log tanpa password dan
     // tanpa identitas yang diketik (bisa berupa NIP); akun yang
     // dikenal dicatat sebagai user-nya supaya bisa ditelusuri.
@@ -10982,6 +11024,7 @@ app.post('/api/login', async (req, res) => {
       req, statusHttp: 401 });
     return res.status(401).json({ error: 'Username/NIP atau password salah, atau akun nonaktif' });
   }
+  pembatasLoginWebV533.bersihkan(req.ip, identitasLoginV533);
   // v2.79 — pengguna yang mengaktifkan verifikasi 2 langkah:
   // password benar belum masuk aplikasi. Sesi setengah jalan
   // (pending2faUserId, tanpa userId) tidak bisa mengakses API

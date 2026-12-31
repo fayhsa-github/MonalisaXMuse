@@ -493,6 +493,20 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tetap terbaca, Litmas/Pendampingan berjalan tetap
   dikerjakan dari Tugas Saya.
   Test tools/test-v490.mjs.
+- Paket A fondasi aman tahap 1 (v5.33, Fayhsa
+  31 Des 2026 18:35 WIB): login web rate-limit sama
+  Mobile (10 gagal/IP+identitas/15 menit lalu 429,
+  berhasil membersihkan); rahasia sesi tanpa fallback
+  hardcoded (SESSION_SECRET env >=32, kosong = acak
+  sementara per proses + kabar log); cookie Secure
+  auto + trust proxy loopback saja; header keamanan
+  dasar (nosniff/frame/referrer/permissions kamera+
+  lokasi sendiri, CSP belum); `npm test` runner resmi
+  sejak v5.00 lingkungan anak disanitasi; pin versi/
+  penanda bundle persis di test lama dilarang (cek
+  format); manifest snapshot rilis
+  tools/manifest-rilis.mjs tanpa rahasia/data.
+  Test tools/test-v533.mjs.
 - Paket E monolit (v5.32, Fayhsa 31 Des 2026
   18:29 WIB): pecah monolit per domain TANPA ubah
   perilaku, satu domain murni per tahap ke lib/

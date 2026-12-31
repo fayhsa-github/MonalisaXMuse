@@ -12,7 +12,7 @@
     "pdfkit": "^0.21.0",
     "sharp": "^0.35.6"
   },
-  "description": "MONALISA \u2014 Sistem Bapas Kelas I Jakarta Barat: Litmas, Registrasi, Bimbingan Klien & Bimbingan Kerja. Database lokal SQLite, siap GitHub & publish.",
+  "description": "MONALISA — Sistem Bapas Kelas I Jakarta Barat: Litmas, Registrasi, Bimbingan Klien & Bimbingan Kerja. Database lokal SQLite, siap GitHub & publish.",
   "engines": {
     "node": ">=22"
   },
@@ -20,7 +20,8 @@
   "name": "monalisa",
   "scripts": {
     "dev": "node server.js",
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node tools/jalankan-test.mjs"
   },
   "version": "1.0.0",
   "optionalDependencies": {
