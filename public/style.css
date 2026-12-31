@@ -5858,3 +5858,36 @@ html[data-tema="gelap"] .tombol-salin-v484.tersalin-v484{color:#34D399;border-co
 .detail-tugas-v517 .timeline-tgl-v405{font-variant-numeric:tabular-nums}
 @media (max-width:640px){.detail-meta-v517{grid-template-columns:1fr 1fr}}
 @media (prefers-reduced-motion:reduce){.detail-progres-v517 span{transition:none}}
+
+/* v5.20 — Tugas Saya/Tugas PK profesional premium:
+   kepala navy-emas, ringkasan, filter segmented, chip
+   layanan + fase satu pola semua layanan/peran. */
+.tugas-premium-v520{overflow:hidden}
+.tugas-kepala-v520{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;margin:-4px -4px 16px;padding:20px 22px;border-radius:16px;background:linear-gradient(120deg,var(--navy-900),var(--navy-3) 68%,var(--navy-4));color:#fff;box-shadow:var(--shadow)}
+.tugas-kepala-v520 h2{margin:0;color:#fff;letter-spacing:-.01em}
+.tugas-kepala-v520 p{margin:4px 0 0;color:#D8E4F2;font-size:var(--fs-13)}
+.tugas-ringkas-v520{display:flex;gap:10px}
+.tugas-ringkas-v520 span{min-width:76px;padding:10px 14px;border:1px solid rgba(231,206,107,.45);border-radius:14px;background:rgba(255,255,255,.08);text-align:center}
+.tugas-ringkas-v520 b{display:block;font-size:22px;line-height:1.1;color:var(--gold-2);font-variant-numeric:tabular-nums}
+.tugas-ringkas-v520 small{font-size:var(--fs-12);color:#D8E4F2}
+.tugas-filter-v520{display:inline-flex;flex-wrap:wrap;gap:4px;margin:0 0 14px;padding:4px;border:1px solid var(--hairline);border-radius:999px;background:var(--canvas-soft)}
+.tugas-filter-v520 button{min-height:40px;padding:8px 18px;border:0;border-radius:999px;background:transparent;color:var(--muted);font:inherit;font-size:var(--fs-13);font-weight:650;cursor:pointer}
+.tugas-filter-v520 button.aktif{background:var(--navy);color:#fff;box-shadow:var(--shadow-sm)}
+.tugas-filter-v520 button:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+.layanan-chip-v520{display:inline-block;margin:0 8px 4px 0;padding:2px 9px;border-radius:999px;background:var(--gold-soft);color:var(--gold-deep);font-size:var(--fs-12);font-weight:700;vertical-align:1px}
+.fase-tugas-v520{display:inline-block;margin-top:6px;padding:3px 10px;border:1px solid var(--hairline);border-radius:999px;background:var(--canvas-soft);color:var(--ink-2);font-size:var(--fs-12);font-weight:650}
+.fase-tugas-v520.selesai{border-color:transparent;background:var(--emerald-soft);color:var(--emerald)}
+.tugas-premium-v520 .tugas-tabel tbody tr{transition:background .18s ease}
+.tugas-premium-v520 .tugas-tabel tbody tr:hover{background:var(--canvas-soft)}
+.alur-strip-v520{display:flex;gap:0;margin:16px 0 4px;padding:0;list-style:none}
+.alur-strip-v520 li{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;position:relative;text-align:center;font-size:var(--fs-12);color:var(--muted);padding:0 4px}
+.alur-strip-v520 li::before{content:"";position:absolute;top:13px;left:-50%;width:100%;height:2px;background:var(--hairline)}
+.alur-strip-v520 li:first-child::before{display:none}
+.alur-strip-v520 li.sudah::before{background:var(--emerald)}
+.alur-titik-v520{position:relative;z-index:1;display:grid;place-items:center;width:27px;height:27px;border-radius:50%;border:2px solid var(--hairline);background:var(--card);font-weight:700;font-size:var(--fs-12)}
+.alur-strip-v520 li.sudah{color:var(--emerald);font-weight:650}
+.alur-strip-v520 li.sudah .alur-titik-v520{border-color:var(--emerald);background:var(--emerald);color:#fff}
+.alur-strip-v520 li.kini{color:var(--ink);font-weight:700}
+.alur-strip-v520 li.kini .alur-titik-v520{border-color:var(--gold);background:var(--gold);color:#231a00;box-shadow:0 0 0 4px var(--gold-soft)}
+@media (max-width:640px){.tugas-kepala-v520{padding:16px}.tugas-ringkas-v520{width:100%}.tugas-ringkas-v520 span{flex:1;min-width:0}.tugas-filter-v520{display:flex;width:100%;box-sizing:border-box}.tugas-filter-v520 button{flex:1;padding:8px 6px}.alur-strip-v520 li{font-size:11px}}
+@media (prefers-reduced-motion:reduce){.tugas-premium-v520 .tugas-tabel tbody tr{transition:none}}

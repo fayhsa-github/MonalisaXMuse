@@ -493,6 +493,14 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tetap terbaca, Litmas/Pendampingan berjalan tetap
   dikerjakan dari Tugas Saya.
   Test tools/test-v490.mjs.
+- Tugas selesai tombol Detail langsung (v5.19, Fayhsa
+  31 Des 2026 16:00 WIB): baris Tugas Saya yang tugasnya
+  sudah selesai tombolnya langsung **Detail**, tanpa menu
+  Aksi yang isinya cuma Detail. Pengecualian Litmas
+  diputuskan + bernomor surat keluar tetapi PDF final
+  belum terunggah: menu Aksi tetap tampil berisi Kirim
+  Srikandi + Detail (v5.15).
+  Test tools/test-v519.mjs.
 - Label Detail Tugas (v5.18, Fayhsa 31 Des 2026
   16:00 WIB): kepala Detail Tugas tanpa label jenis
   tugas; nomor dibedakan tegas **No. Register Klien**,
@@ -4298,3 +4306,4 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
 - **Mobile Daftar TPP perkara sembunyi + risiko urut** (v4.99, Fayhsa 31 Des 2026 13:56 WIB): field Perkara tidak dimunculkan di form Mobile Daftar Sidang TPP (otomatis dari registrasi; belum terbaca = kotak peringatan lengkapi di Assign Layanan, bukan form ketik ulang, gerbang kelengkapan tetap); field hasil risiko belum otomatis tampil berurutan Hasil Risiko (RRI) → Kriminogenik → Skor ISPN pada posisi risiko pertama, urutan kolom laporan bulanan tidak berubah. Test tools/test-v499.mjs.
 - **Paket 1 kritis alur audit** (v5.12, Fayhsa 31 Des 2026 15:24 WIB): Srikandi Mobile tidak 500 (perihal dari Litmas tugas, peserta langsung SELESAI satu langkah sama web); satu Litmas berjalan tetap menghalangi Litmas baru sesudah draft/anev/TPP sampai PDF final Srikandi ter-upload (status turunan, UI status_tampilan); finalisasi sebagian peserta tidak menimpa nomor/perihal/dokumen surat bersama peserta lain; Sidang TPP Ditunda boleh daftar ulang, Perlu Perbaikan wajib revisi draft + anev Layak sesudah sidang itu sebelum daftar ulang (web+Mobile); pipeline Monitoring 9 tahap hanya episode Litmas, non-Litmas tidak menggelembungkan Pelaksanaan. Test tools/test-v512.mjs.
 - **Paket 2 satu sumber status audit** (v5.13, Fayhsa 31 Des 2026 15:38 WIB "lanjut"): status tugas BARU/DIPROSES/SELESAI satu definisi murni lib/status-sumber-v513.js — tampilan, filter, hitungan, urutan Tugas Saya (status tersimpan disinkronkan ke turunan untuk lingkup daftar sebelum SQL membaca), Mona tugas berikutnya, urutan Mobile sama; predikat Litmas berjalan satu teks SQL untuk Beranda, statistik publik, menu Litmas berjalan=1, Mona beban+daftar (draft selesai menunggu anev/TPP/Srikandi tetap berjalan, gerbang satu Litmas varian lalu-bertugas predikat sama); checkpoint penutup layanan non-Litmas = action penutup v4.68 (Laporan Pendampingan/Pengawasan Selesai/Jam Kerja Sosial Penuh/Masa After Care Berakhir/Evaluasi Akhir) tanggal aktivitas sebenarnya. Test tools/test-v513.mjs.
+- **Tugas Saya profesional premium tiap peran** (v5.20, Fayhsa 31 Des 2026 16:02 WIB): satu pola alur awal sampai akhir `polaAlurTugasV520` untuk semua layanan jangka pendek — Litmas Pelaksanaan→Draft & Anev→Sidang TPP→Srikandi, Pendampingan Pelaksanaan→Laporan→Selesai, Pengawasan Periode→Langkah→Selesai, layanan lain Mulai→Pelaksanaan→Selesai; Pendampingan/Pengawasan/tugas lain mengikuti pola yang sama (chip layanan, pill fase, Berikutnya, strip alur Detail), tanpa pola tampilan sendiri. PK mengerjakan langkah berikutnya di Tugas Saya; pejabat/Admin TU memantau fase sama di Tugas PK tanpa aksi PK; Registrasi dapat mengalihkan; operator tetap tanpa menu PK. Kepala navy-emas + ringkasan Baru/Diproses/Selesai + filter segmented. Test tools/test-v520.mjs.

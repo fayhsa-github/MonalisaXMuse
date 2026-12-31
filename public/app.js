@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v5.18';
+const APP_VERSION = 'v5.20';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -16023,6 +16023,77 @@ async function renderKlienBimbinganV404(v) {
     : emptyState('👥', 'Belum ada klien bimbingan', 'Klien Aktif Bimbingan caseload Anda tampil di sini.')}
   </div>`;
 }
+
+// v5.20 — Tugas Saya profesional premium tiap peran
+// (Fayhsa 31 Des 2026 16:02 WIB): SATU pola alur awal
+// sampai akhir untuk semua layanan jangka pendek —
+// Litmas, Pendampingan, Pengawasan, dan layanan lain
+// mengikuti pola yang sama. PK mengerjakan langkah
+// berikutnya; pejabat memantau fase yang sama di Tugas
+// PK (Registrasi dapat mengalihkan), tanpa aksi PK.
+function polaAlurTugasV520(t) {
+  const pel = (t && t.pelaksanaan) || {};
+  const ps = pel.pengiriman_srikandi || {};
+  const kode = String((t && t.selesai_otomatis
+    && t.selesai_otomatis.layanan) || '').toUpperCase();
+  const jenis = String((t && t.jenis_tugas) || '');
+  const layanan = (t && t.litmas_id) || /Litmas/i.test(jenis)
+    ? 'Litmas'
+    : kode === 'PENDAMPINGAN' || /Pendampingan/i.test(jenis)
+      ? 'Pendampingan'
+    : kode === 'PENGAWASAN' || /Pengawasan/i.test(jenis)
+      ? 'Pengawasan'
+    : kode === 'KERJA_SOSIAL' || /Kerja Sosial/i.test(jenis)
+      ? 'Kerja Sosial'
+    : kode === 'LATIHAN_KERJA' || /Latihan Kerja/i.test(jenis)
+      ? 'Latihan Kerja Anak'
+    : kode === 'AFTER_CARE' || /After Care/i.test(jenis)
+      ? 'After Care' : 'Tugas';
+  const tahapAlur = layanan === 'Litmas'
+    ? ['Pelaksanaan', 'Draft & Anev', 'Sidang TPP', 'Srikandi']
+    : layanan === 'Pendampingan'
+      ? ['Pelaksanaan', 'Laporan', 'Selesai']
+    : layanan === 'Pengawasan'
+      ? ['Periode', 'Langkah Pengawasan', 'Selesai']
+      : ['Mulai', 'Pelaksanaan', 'Selesai'];
+  const selesai = !!t && (t.status === 'SELESAI'
+    || t.status_turunan === 'SELESAI'
+    || t.progres_litmas_label === 'Alur Selesai' || !!ps.dokumen_id)
+    && !(ps.diputuskan && ps.keputusan !== 'Perlu Perbaikan'
+      && !ps.dokumen_id && ps.nomor_surat_keluar);
+  let fase = 'Pelaksanaan', idx = 0;
+  if (selesai) { fase = 'Selesai'; idx = tahapAlur.length - 1; }
+  else if (ps.diputuskan && ps.keputusan !== 'Perlu Perbaikan') {
+    fase = ps.nomor_surat_keluar ? 'Kirim Srikandi'
+      : 'Menunggu nomor surat keluar';
+    idx = tahapAlur.length - 1;
+  } else if (pel.tahap === 'SIDANG_TPP') {
+    fase = 'Menunggu keputusan Sidang TPP'; idx = 2;
+  } else if (pel.tahap === 'ANTRIAN_TPP') {
+    fase = 'Daftar Sidang TPP'; idx = 2;
+  } else if (pel.tahap === 'ANEV' || pel.laporan_draft) {
+    fase = 'Draft & Anev'; idx = 1;
+  } else if (t && t.status === 'BARU') {
+    fase = 'Baru — belum dimulai'; idx = 0;
+  } else if (layanan !== 'Litmas') idx = 1;
+  const berikutnya = selesai ? ''
+    : (pel.aksi_berikutnya && pel.aksi_berikutnya.label)
+      || (t && t.selesai_otomatis
+        && t.selesai_otomatis.langkah_berikutnya) || fase;
+  return { layanan, tahapAlur, fase, idx, selesai, berikutnya };
+}
+function faseTugasHTMLV520(t) {
+  const p = polaAlurTugasV520(t);
+  return `<span class="fase-tugas-v520${p.selesai ? ' selesai' : ''}">${esc(p.fase)}</span>`
+    + (p.berikutnya && p.berikutnya !== p.fase
+      ? `<span class="meta-v407 meta-berikut-v420"><b>Berikutnya:</b> ${esc(p.berikutnya)}</span>` : '');
+}
+function alurStripTugasHTMLV520(t) {
+  const p = polaAlurTugasV520(t);
+  return `<ol class="alur-strip-v520" aria-label="Alur ${esc(p.layanan)}">${p.tahapAlur.map((label, i) =>
+    `<li class="${i < p.idx || p.selesai ? 'sudah' : i === p.idx ? 'kini' : ''}"><span class="alur-titik-v520">${i < p.idx || p.selesai ? '✓' : i + 1}</span><span>${esc(label)}</span></li>`).join('')}</ol>`;
+}
+
 /* ---------- Tugas Saya (PK) ---------- */
 const TGS = { status: '', page: 1, limit: 20, total: 0, totalPages: 1, hitung: null }; // v4.65 paginasi server
 let TGS_ROWS = [];
@@ -16041,12 +16112,22 @@ async function renderTugasSaya(v) {
   catch (e) { v.innerHTML = `<div class="alert">Gagal memuat tugas: ${esc(e.message)}</div><p class="muted small">Coba muat ulang; bila tetap gagal, hubungi Admin TU.</p>`; return; }
   TGS_ROWS = rows;
   const notifHTML = await persuratanNotifikasiHTML(); // v2.37
+  const hitung520 = TGS.hitung || { BARU: rows.filter(t => t.status === 'BARU').length,
+    DIPROSES: rows.filter(t => t.status === 'DIPROSES').length,
+    SELESAI: rows.filter(t => t.status === 'SELESAI').length };
   v.innerHTML = notifHTML + `
-  <div class="card anim-in-1 card-tugas-saya-v420">
-    <div class="card-head"><div><h2>Tugas Saya</h2><p class="muted" style="margin:0">Tugas jangka pendek Anda. Pembimbingan di menu Klien Bimbingan.</p></div></div>
-    <div class="toolbar toolbar-tugas-saya">
-      <select onchange="TGS.status=this.value; TGS.page=1; renderTugasSaya($('#appView'))"><option value="">Semua status</option>${[['BARU', 'Tugas Baru'], ['DIPROSES', 'Tugas Diproses'], ['SELESAI', 'Tugas Selesai']].map(([val, lab]) => `<option value="${val}" ${TGS.status === val ? 'selected' : ''}>${lab}</option>`).join('')}</select>
-      <span class="meta-penanda">${TGS.hitung ? TGS.hitung.BARU : rows.filter(t => t.status === 'BARU').length} baru • ${TGS.hitung ? TGS.hitung.DIPROSES : rows.filter(t => t.status === 'DIPROSES').length} diproses</span>
+  <div class="card anim-in-1 card-tugas-saya-v420 tugas-premium-v520">
+    <div class="tugas-kepala-v520">
+      <div><h2>Tugas Saya</h2><p>Tugas jangka pendek Anda, dari awal sampai selesai. Pembimbingan di menu Klien Bimbingan.</p></div>
+      <div class="tugas-ringkas-v520" aria-label="Ringkasan tugas">
+        <span><b>${hitung520.BARU || 0}</b><small>Baru</small></span>
+        <span><b>${hitung520.DIPROSES || 0}</b><small>Diproses</small></span>
+        <span><b>${hitung520.SELESAI || 0}</b><small>Selesai</small></span>
+      </div>
+    </div>
+    <div class="tugas-filter-v520" role="group" aria-label="Filter status tugas">
+      ${[['', 'Semua'], ['BARU', 'Baru'], ['DIPROSES', 'Diproses'], ['SELESAI', 'Selesai']].map(([val, lab]) =>
+        `<button type="button" class="${TGS.status === val ? 'aktif' : ''}" aria-pressed="${TGS.status === val}" onclick="TGS.status='${val}'; TGS.page=1; renderTugasSaya($('#appView'))">${lab}</button>`).join('')}
     </div>
     <div id="tugasSayaList"></div>
   </div>`;
@@ -16480,7 +16561,24 @@ function aksiKlienBimbinganHTMLV408(k) {
       onclick: `show('profil',${k.id})` },
   ], 'Aksi klien bimbingan ' + (k.nama || ''), 'kanan'); // v4.15 sebar ke kanan
 }
+// v5.19 (Fayhsa 31 Des 2026 16:00 WIB "kalo dah selesai
+// langsung aja detail tombolnya") — tugas yang sudah
+// selesai tidak lagi membuka menu Aksi yang isinya cuma
+// Detail: tombolnya langsung Detail. Pengecualian: Litmas
+// diputuskan + bernomor tetapi PDF final belum terunggah
+// masih butuh pilihan Kirim Srikandi (v5.15), jadi menu
+// Aksi tetap tampil untuk keadaan itu.
+function tugasSelesaiDetailLangsungV519(t) {
+  if (!t) return false;
+  const ps = (t.pelaksanaan && t.pelaksanaan.pengiriman_srikandi) || {};
+  if (ps.diputuskan && ps.keputusan !== 'Perlu Perbaikan'
+      && !ps.dokumen_id && ps.nomor_surat_keluar) return false;
+  return t.status === 'SELESAI' || t.status_turunan === 'SELESAI'
+    || t.progres_litmas_label === 'Alur Selesai' || !!ps.dokumen_id;
+}
 function aksiTugasHTML(t) {
+  if (tugasSelesaiDetailLangsungV519(t))
+    return `<button type="button" class="fan-tombol-v408 aksi-pill-tombol-v514 detail-langsung-v519" aria-label="Detail tugas ${esc(t.klien_nama || '')}" onclick="openDetailTugasModal(${t.id})">Detail</button>`;
   const pel = t.pelaksanaan; const alurBaru = !!(pel && pel.alur_baru);
   // Aksi utama sesuai tahap (langkah berikutnya, emas).
   let utama = null;
@@ -16662,9 +16760,9 @@ function renderTugasSayaTable() {
     <thead><tr><th class="col-klien">Klien</th><th class="col-litmas">Litmas / Tugas</th><th class="col-tenggat">Tenggat</th><th class="col-status">Status</th><th class="col-aksi">Aksi</th></tr></thead>
     <tbody>${rows.map(t => `<tr>
       <td class="col-klien" data-label="Klien"><button class="linklike nama-klien-v407" onclick="show('profil',${t.klien_id})"><b>${esc(t.klien_nama || '-')}</b></button>${noRegTampil(t) ? `<span class="meta-v407">${esc(noRegTampil(t))}</span>` : ''}</td>
-      <td class="col-litmas" data-label="Litmas / Tugas"><b>${esc(t.jenis_tugas || '-')}</b>${t.sifat_tugas === 'AD_HOC' ? ' <span class="meta-penanda">Ad-hoc</span>' : ''}${(t.litmas_no_tampil || t.litmas_no_permintaan) ? `<span class="meta-v407">Litmas ${esc(t.litmas_no_tampil || t.litmas_no_permintaan)}</span>` : ''}</td>
+      <td class="col-litmas" data-label="Litmas / Tugas"><span class="layanan-chip-v520">${esc(polaAlurTugasV520(t).layanan)}</span><b>${esc(t.jenis_tugas || '-')}</b>${t.sifat_tugas === 'AD_HOC' ? ' <span class="meta-penanda">Ad-hoc</span>' : ''}${(t.litmas_no_tampil || t.litmas_no_permintaan) ? `<span class="meta-v407">Litmas ${esc(t.litmas_no_tampil || t.litmas_no_permintaan)}</span>` : ''}</td>
       <td class="col-tenggat" data-label="Tenggat">${tenggatTugasHTML(t)}</td>
-      <td class="col-status" data-label="Status">${tugasBadgeHTML(t)}${t.pelaksanaan && t.pelaksanaan.aksi_berikutnya ? `<span class="meta-v407 meta-berikut-v420"><b>Berikutnya:</b> ${esc(t.pelaksanaan.aksi_berikutnya.label)}</span>` : ''}${t.wajib_lapor_jatuh_tempo ? `<span class="meta-v407"><span class="meta-penanda warn">${esc(t.wajib_lapor_jatuh_tempo.label)}</span></span>` : ''}${checkpointTerakhirTeksV402(t) ? `<span class="meta-v407 meta-checkpoint-v420">${checkpointTerakhirTeksV402(t)}</span>` : ''}</td>
+      <td class="col-status" data-label="Status">${tugasBadgeHTML(t)}${faseTugasHTMLV520(t)}${t.wajib_lapor_jatuh_tempo ? `<span class="meta-v407"><span class="meta-penanda warn">${esc(t.wajib_lapor_jatuh_tempo.label)}</span></span>` : ''}${checkpointTerakhirTeksV402(t) ? `<span class="meta-v407 meta-checkpoint-v420">${checkpointTerakhirTeksV402(t)}</span>` : ''}</td>
       <td class="col-aksi" data-label="Aksi">${aksiTugasHTML(t)}</td>
     </tr>`).join('')}</tbody></table></div>${pagerHTML(TGS.total, TGS.page, TGS.totalPages, TGS.limit, 'tugassaya')}`;
 }
@@ -16777,6 +16875,7 @@ async function openDetailTugasModal(id) {
       </div>
       ${ringkasan517 ? `<div class="section-label">Ringkasan</div>
       <dl class="kv detail-ringkas-v405">${ringkasan517}</dl>` : ''}
+      ${alurStripTugasHTMLV520(t)}
       <div class="detail-progres-kepala-v517">
         <span class="section-label">Progres tahap</span>
         ${keadaan517.progresTotal ? `<span class="muted small">${keadaan517.progresSelesai} dari ${keadaan517.progresTotal} tahap selesai</span>` : ''}
@@ -17629,8 +17728,8 @@ const TUGPK = { pk_id: '', status: '', q: '', page: 1, limit: 20, total: 0, tota
 let TUGPK_ROWS = [];
 async function renderTugasPK(v) {
   v.innerHTML = `
-  <div class="card anim-in-1">
-    <div class="card-head"><div><h2>Tugas PK</h2><p class="muted" style="margin:0">Tugas lahir dari assign layanan + penunjukan PK. Klien Aktif Bimbingan dialihkan ke PK lain dari Profil Klien 360 (tombol Alihkan ke PK Lain).</p></div></div>
+  <div class="card anim-in-1 tugas-premium-v520">
+    <div class="tugas-kepala-v520"><div><h2>Tugas PK</h2><p>Pantau fase tugas PK dari awal sampai selesai.${bisaBagianRegistrasi() ? ' Bagian Registrasi dapat mengalihkan penunjukan.' : ''}</p></div></div>
     <div class="toolbar">
       <div class="search"><input placeholder="Cari nama klien / jenis tugas…" value="${esc(TUGPK.q)}" oninput="TUGPK.q=this.value; debounced('tugpk', ()=>{TUGPK.page=1; loadTugasPKList();})"></div>
       <select onchange="TUGPK.pk_id=this.value; TUGPK.page=1; loadTugasPKList()"><option value="">Semua PK</option>${PKLIST.map(p => `<option value="${p.id}" ${String(TUGPK.pk_id) === String(p.id) ? 'selected' : ''}>${esc(p.nama)}</option>`).join('')}</select>
@@ -17664,7 +17763,7 @@ function renderTugasPKTable() {
     <td><button class="linklike" onclick="show('profil',${t.klien_id})">${esc(t.klien_nama || '-')}</button><br><span class="muted small">${esc(noRegTampil(t))}</span></td>
     <td>${esc(t.pk_nama || '-')}</td>
     <td>${tenggatTugasHTML(t)}</td>
-    <td>${tugasBadgeHTML(t)}${t.pelaksanaan && t.pelaksanaan.alur_baru && (!t.progres_litmas_label || t.pelaksanaan.rencana_tanggal_pelaksanaan || t.pelaksanaan.versi_draft) ? `<br><span class="muted small">${!t.progres_litmas_label ? esc(t.pelaksanaan.label) : ''}${t.pelaksanaan.rencana_tanggal_pelaksanaan ? (t.progres_litmas_label ? 'rencana ' : ' • rencana ') + fmtTgl(t.pelaksanaan.rencana_tanggal_pelaksanaan) : ''}${t.pelaksanaan.versi_draft ? ' • draft v' + esc(t.pelaksanaan.versi_draft) : ''}</span>` : ''}</td>
+    <td>${tugasBadgeHTML(t)}${faseTugasHTMLV520(t)}${t.pelaksanaan && t.pelaksanaan.alur_baru && (!t.progres_litmas_label || t.pelaksanaan.rencana_tanggal_pelaksanaan || t.pelaksanaan.versi_draft) ? `<br><span class="muted small">${!t.progres_litmas_label ? esc(t.pelaksanaan.label) : ''}${t.pelaksanaan.rencana_tanggal_pelaksanaan ? (t.progres_litmas_label ? 'rencana ' : ' • rencana ') + fmtTgl(t.pelaksanaan.rencana_tanggal_pelaksanaan) : ''}${t.pelaksanaan.versi_draft ? ' • draft v' + esc(t.pelaksanaan.versi_draft) : ''}</span>` : ''}</td>
     <td>${t.status !== 'SELESAI' && t.sifat_tugas !== 'AD_HOC' && bisaBagianRegistrasi() ? `<button class="ghost sm" onclick="openAlihTugasModal(${t.id})">⇄ Alihkan</button>` : ''}</td></tr>`; }).join('')}
   </tbody></table></div>${pagerHTML(TUGPK.total, TUGPK.page, TUGPK.totalPages, TUGPK.limit, 'tugaspk')}`;
 }
