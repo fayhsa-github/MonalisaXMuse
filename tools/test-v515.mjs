@@ -16,9 +16,9 @@ for (const f of ['public/app.js', 'server.js']) {
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v5.15', app.includes("APP_VERSION = 'v5.18'"));
+cek('APP_VERSION v5.15', app.includes("APP_VERSION = 'v5.20'"));
 
-const awal = app.indexOf('function aksiTugasHTML(t) {');
+const awal = app.indexOf('function tugasSelesaiDetailLangsungV519(t) {');
 const akhir = app.indexOf('\nfunction renderTugasSayaTable()', awal);
 const buat = new Function('fanAksiHTMLV408', 'esc',
   app.slice(awal, akhir) + '\nreturn aksiTugasHTML;');

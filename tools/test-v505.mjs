@@ -12,7 +12,7 @@ const server = readFileSync('server.js', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v5.07', app.includes("APP_VERSION = 'v5.18'"));
+cek('APP_VERSION v5.07', app.includes("APP_VERSION = 'v5.20'"));
 cek('kipas tidak memasukkan penanda menunggu-surat-keluar',
   app.includes("utama.kunci !== 'menunggu-surat-keluar'"));
 cek('tidak ada tombol menunggu kedua di kipas',
@@ -23,7 +23,7 @@ cek('tombol info nomor terbit hilang dari kipas (v5.14)',
   !app.includes("'Nomor surat keluar ' + ps.nomor_surat_keluar"));
 
 // Simulasi aksiTugasHTML dengan stub kipas.
-const awal = app.indexOf('function aksiTugasHTML(t) {');
+const awal = app.indexOf('function tugasSelesaiDetailLangsungV519(t) {');
 const akhir = app.indexOf('\nfunction renderTugasSayaTable()', awal);
 const kode = app.slice(awal, akhir);
 const buat = new Function('fanAksiHTMLV408', 'esc',

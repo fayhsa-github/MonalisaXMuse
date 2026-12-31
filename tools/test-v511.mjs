@@ -12,14 +12,14 @@ const app = readFileSync('public/app.js', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v5.14', app.includes("APP_VERSION = 'v5.18'"));
+cek('APP_VERSION v5.14', app.includes("APP_VERSION = 'v5.20'"));
 cek('tidak ada item info nomor surat keluar di kipas',
   !app.includes("'Nomor surat keluar ' + ps.nomor_surat_keluar"));
 cek('nomor tetap tampil di modal Kirim Srikandi',
   app.includes('Nomor surat keluar <b>${esc(ps.nomor_surat_keluar)}</b>'));
 
 // Simulasi aksiTugasHTML dengan stub kipas.
-const awal = app.indexOf('function aksiTugasHTML(t) {');
+const awal = app.indexOf('function tugasSelesaiDetailLangsungV519(t) {');
 const akhir = app.indexOf('\nfunction renderTugasSayaTable()', awal);
 const buat = new Function('fanAksiHTMLV408', 'esc',
   app.slice(awal, akhir) + '\nreturn aksiTugasHTML;');
