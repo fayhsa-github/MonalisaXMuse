@@ -502,6 +502,24 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   ramai arsip/residivis hanya non-PK. Dashboard server
   `pendampinganBerjalan` scope + status turunan persis
   menu Pendampingan. Test tools/test-v491.mjs.
+- Rumah tiap daftar (v4.92, Fayhsa 31 Des 2026 11:55
+  WIB): **Daftar Klien hanya klien Aktif Bimbingan dan
+  Berakhir** (bawaan Aktif Bimbingan, Berakhir lewat
+  filter; konteks server `?daftar=1` termasuk pencarian
+  + saran nama, nilai lama belum_aktif/litmas_saja/
+  semua tidak membuka himpunan lain; picker Registrasi/
+  episode baru/cek nama lama tanpa konteks tidak
+  berubah). **Litmas daftar semua Litmas** (bawaan
+  semua tahun + semua status, filter tetap ada).
+  **Pendampingan daftar klien pendampingan** dan
+  **Pengawasan daftar klien yang dilakukan pengawasan**:
+  satu klien satu baris (`?per_klien=1`), wakil episode
+  terakhir yang cocok filter + jumlah episode/berjalan
+  + status ringkas; detail episode terakhir tetap
+  dibuka dari barisnya, riwayat lengkap di Profil.
+  Tanpa `per_klien` daftar episode lama tetap untuk
+  pemanggil lain. Pengawasan dapat dicari nama/nomor.
+  Test tools/test-v492.mjs.
 - Download Catatan Hasil Bimbingan + nama fungsi unik
   (v4.72, Fayhsa 30 Des 2026 19:10 WIB): sebab "Klien
   tidak ditemukan" nama fungsi cetakCatatanBimbingan
