@@ -493,6 +493,18 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tetap terbaca, Litmas/Pendampingan berjalan tetap
   dikerjakan dari Tugas Saya.
   Test tools/test-v490.mjs.
+- Isian Sidang TPP tersimpan otomatis (v5.04, Fayhsa
+  31 Des 2026 14:48 WIB): modal Isian TPP peserta yang
+  belum diputuskan menyimpan snapshot isian (otomatis dari
+  registrasi/proses/asesmen + manual PK) saat dibuka dan
+  setiap isian diubah (debounce, status "Tersimpan
+  otomatis" + jam, flush saat modal ditutup), tanpa tombol
+  Simpan; kosong eksplisit mengosongkan, simpan otomatis
+  tidak membanjiri audit log. Peserta sudah diputuskan
+  tetap simpan manual + konfirmasi Kasi; penampil selain
+  PK pemilik/Operator hanya lihat (boleh_ubah_isian
+  server). Pendaftaran peserta memang sudah men-snapshot
+  isian_json otomatis sejak v4.38. Test tools/test-v504.mjs.
 - Mobile Daftar Sidang TPP sudah peserta (v5.03, Fayhsa
   31 Des 2026 14:44 WIB): Litmas yang sudah jadi peserta
   Sidang TPP tidak ditawari Daftar lagi — tombol Daftar

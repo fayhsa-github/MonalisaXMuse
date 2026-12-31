@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v5.03';
+const APP_VERSION = 'v5.04';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -853,6 +853,11 @@ function closeModal() {
     return;
   }
   if (typeof bersihkanCropFoto === 'function') bersihkanCropFoto();
+  // v5.04 — X/Escape/backdrop modal Isian Sidang TPP tetap
+  // menyimpan otomatis isian terakhir sebelum modal dibersihkan.
+  if (typeof flushSimpanOtomatisIsianTppV504 === 'function') {
+    flushSimpanOtomatisIsianTppV504();
+  }
   const m = document.querySelector('.modal');
   if (m) m.classList.remove('modal-preview', 'modal-asesmen-lebar'); // v3.02
   $('#modalRoot').classList.add('hidden'); $('#modalBody').innerHTML = ''; $('#modalFoot').innerHTML = '';
@@ -12619,6 +12624,95 @@ function bukaLaporanBulananTpp() {
     { unduhUrl: '/api/sidang/laporan-bulanan?format=csv&bulan=' + bulan,
       cetak: true });
 }
+// v5.04 — Isian Sidang TPP tersimpan otomatis (Fayhsa
+// 31 Des 2026 14:48 WIB): modal peserta yang belum diputuskan
+// menyimpan snapshot isian (yang otomatis dari registrasi/
+// proses/asesmen + isian manual PK) saat dibuka dan setiap
+// isian diubah, tanpa tombol Simpan. Peserta yang sudah
+// diputuskan tetap simpan manual + konfirmasi Kasi.
+let ISIAN_TPP_AUTOSAVE_V504 = null;
+function bodyIsianTppV504(otomatis) {
+  return { isian: bacaIsianTppForm('it'),
+    jenis_daftar_tpp: bacaJenisDaftarTppV462('it'),
+    rekomendasi: $('#itRekomendasi').value.trim(),
+    deskripsi_usulan: $('#itDeskripsi').value.trim(),
+    kelengkapan: $('#itKelengkapan').value,
+    ...(otomatis ? { simpan_otomatis: true }
+      : bacaKonfirmasiKasiTpp('it')) };
+}
+function statusSimpanOtomatisTppV504(teks, galat) {
+  const el = document.getElementById('itSimpanOtomatisStatus');
+  if (!el) return;
+  el.textContent = teks;
+  el.style.color = galat ? 'var(--danger, #e5534b)' : '';
+}
+async function simpanOtomatisIsianTppV504() {
+  const st = ISIAN_TPP_AUTOSAVE_V504;
+  if (!st) return true;
+  if (st.berjalan) { st.antre = true; return st.berjalan; }
+  st.berjalan = (async () => {
+    let ok = true;
+    do {
+      st.antre = false; st.kotor = false;
+      // Body dibaca sinkron sebelum await supaya flush saat
+      // modal ditutup tidak kehilangan isian terakhir.
+      const body = bodyIsianTppV504(true);
+      statusSimpanOtomatisTppV504('Menyimpan otomatis…');
+      try {
+        await api('/api/sidang-klien/' + st.skId + '/isian',
+          { method: 'PUT', body: JSON.stringify(body) });
+        const jam = new Date().toLocaleTimeString('id-ID',
+          { hour: '2-digit', minute: '2-digit' });
+        statusSimpanOtomatisTppV504('Tersimpan otomatis ' + jam);
+      } catch (e) {
+        ok = false; st.kotor = true;
+        statusSimpanOtomatisTppV504(
+          'Gagal menyimpan otomatis — perubahan belum tersimpan, '
+          + 'ubah isian untuk mencoba lagi.', true);
+        toast(e.message, 'err');
+      }
+    } while (st.antre && ok);
+    st.berjalan = null;
+    return ok;
+  })();
+  return st.berjalan;
+}
+function jadwalSimpanOtomatisIsianTppV504() {
+  const st = ISIAN_TPP_AUTOSAVE_V504;
+  if (!st) return;
+  st.kotor = true;
+  statusSimpanOtomatisTppV504('Menyimpan otomatis…');
+  clearTimeout(st.timer);
+  st.timer = setTimeout(() => { simpanOtomatisIsianTppV504(); }, 600);
+}
+function flushSimpanOtomatisIsianTppV504() {
+  const st = ISIAN_TPP_AUTOSAVE_V504;
+  if (!st || !document.getElementById('isianTppForm')) return;
+  clearTimeout(st.timer);
+  if (st.kotor || st.berjalan) {
+    simpanOtomatisIsianTppV504().then(ok => {
+      if (ok && CUR_VIEW === 'sidang') {
+        renderSidangDetail($('#appView'), st.sidangId).catch(() => {});
+      }
+    });
+  }
+  ISIAN_TPP_AUTOSAVE_V504 = null;
+}
+async function tutupIsianTppV504() {
+  const st = ISIAN_TPP_AUTOSAVE_V504;
+  if (st) {
+    clearTimeout(st.timer);
+    const ok = await simpanOtomatisIsianTppV504();
+    if (!ok) return; // tetap terbuka, status galat terlihat
+    ISIAN_TPP_AUTOSAVE_V504 = null;
+    closeModal();
+    if (CUR_VIEW === 'sidang') {
+      await renderSidangDetail($('#appView'), st.sidangId);
+    }
+    return;
+  }
+  closeModal();
+}
 function openIsianTppModal(sidangId, skId) {
   const it = (SIDANG_CUR && SIDANG_CUR.items || []).find(x => x.id === skId);
   if (!it) { toast('Peserta sidang tidak ditemukan.', 'err'); return; }
@@ -12626,26 +12720,48 @@ function openIsianTppModal(sidangId, skId) {
     .includes(it.keputusan);
   openModal('Isian Sidang TPP — ' + (it.klien_nama || ''),
     `<form id="isianTppForm" onsubmit="event.preventDefault(); submitIsianTpp(${sidangId}, ${skId})">
-      <p class="muted small">Isian ini dipakai <b>laporan bulanan Operator Sidang TPP</b>. Yang otomatis tampil sebagai deskripsi; yang kosong dilengkapi PK.</p>
+      <p class="muted small">Isian ini dipakai <b>laporan bulanan Operator Sidang TPP</b> dan <b>tersimpan otomatis</b>. Yang otomatis tampil sebagai deskripsi; yang kosong dilengkapi PK${diputuskan ? ' — usulan sudah diputuskan, perubahan wajib konfirmasi Kasi lalu Simpan' : ', tidak perlu tombol simpan'}.</p>
       ${isianTppFormHTML('it', it.isian_otomatis || {}, it.isian || {}, (it.jenis_daftar || {}).kode)}
       <label>Rekomendasi PK <span class="req">*</span></label><textarea id="itRekomendasi" required aria-required="true" rows="2">${esc(it.rekomendasi || '')}</textarea>
       <label>Deskripsi usulan <span class="req">*</span></label><textarea id="itDeskripsi" required aria-required="true" rows="2">${esc(it.deskripsi_usulan || '')}</textarea>
       <label>Kelengkapan berkas</label><select id="itKelengkapan"><option value="">— Pilih —</option><option ${it.kelengkapan === 'Lengkap' ? 'selected' : ''}>Lengkap</option><option ${it.kelengkapan === 'Belum Lengkap' ? 'selected' : ''}>Belum Lengkap</option></select>
       ${diputuskan ? konfirmasiKasiTppHTML('it', it.kategori_klien || (it.isian || {}).kategori) : ''}
     </form>`,
-    `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('isianTppForm').requestSubmit()">Simpan Isian TPP</button>`);
+    diputuskan
+      ? `<button class="ghost" onclick="closeModal()">Batal</button><button class="primary" onclick="document.getElementById('isianTppForm').requestSubmit()">Simpan Isian TPP</button>`
+      : `<span id="itSimpanOtomatisStatus" class="muted small" role="status" style="margin-right:auto">Tersimpan otomatis</span><button class="primary" onclick="tutupIsianTppV504()">Tutup</button>`);
+  if (!diputuskan && it.boleh_ubah_isian === 0) {
+    // Penampil selain PK pemilik/Operator: hanya lihat,
+    // tidak ada simpan otomatis yang menabrak hak ubah.
+    const formLihat = document.getElementById('isianTppForm');
+    if (formLihat) formLihat.querySelectorAll('input, select, textarea')
+      .forEach(el => { el.disabled = true; });
+    statusSimpanOtomatisTppV504(
+      'Hanya lihat — isian diubah PK pemilik usulan atau Operator Sidang TPP.');
+  } else if (!diputuskan) {
+    ISIAN_TPP_AUTOSAVE_V504 = { sidangId, skId, timer: null,
+      berjalan: null, kotor: true, antre: false };
+    const form = document.getElementById('isianTppForm');
+    if (form) {
+      form.addEventListener('input', jadwalSimpanOtomatisIsianTppV504);
+      form.addEventListener('change', jadwalSimpanOtomatisIsianTppV504);
+    }
+    // Snapshot isian otomatis langsung tersimpan saat dibuka,
+    // peserta lama tanpa snapshot tidak menunggu tombol Simpan.
+    simpanOtomatisIsianTppV504();
+  }
 }
 async function submitIsianTpp(sidangId, skId) {
+  // Belum diputuskan: Enter di form cukup menyimpan otomatis.
+  if (ISIAN_TPP_AUTOSAVE_V504) {
+    clearTimeout(ISIAN_TPP_AUTOSAVE_V504.timer);
+    await simpanOtomatisIsianTppV504();
+    return;
+  }
   if (!tandaiKurangIsianTppV461('it', 'itRekomendasi', 'itDeskripsi')) return;
-  const body = { isian: bacaIsianTppForm('it'),
-    jenis_daftar_tpp: bacaJenisDaftarTppV462('it'),
-    rekomendasi: $('#itRekomendasi').value.trim(),
-    deskripsi_usulan: $('#itDeskripsi').value.trim(),
-    kelengkapan: $('#itKelengkapan').value,
-    ...bacaKonfirmasiKasiTpp('it') };
   try {
     await api('/api/sidang-klien/' + skId + '/isian',
-      { method: 'PUT', body: JSON.stringify(body) });
+      { method: 'PUT', body: JSON.stringify(bodyIsianTppV504(false)) });
     closeModal(); toastTersimpan('Isian Sidang TPP tersimpan.');
     if (CUR_VIEW === 'sidang') await renderSidangDetail($('#appView'), sidangId);
   } catch (e) { toast(e.message, 'err'); }

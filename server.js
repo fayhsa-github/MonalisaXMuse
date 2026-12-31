@@ -22818,6 +22818,11 @@ app.get('/api/sidang/:id', requireAuth, (req, res) => {
         it.litmas_ref_tindak_pidana_id),
       ...pkPesertaSidangV455(it),
       boleh_putuskan: gerbang ? 0 : 1,
+      // v5.04 — simpan otomatis Isian TPP hanya PK pemilik
+      // usulan/Operator; penampil lain hanya lihat.
+      boleh_ubah_isian: (adalahOperatorTpp(req.user)
+        || (req.user.peran === 'PK'
+          && pesertaSidangMilikPk(it, req.user.id))) ? 1 : 0,
       keterangan_keputusan: gerbang ? gerbang.keterangan : null,
       ...isianPesertaTppV438(s, it),
       kategori_klien: kategoriPesertaTppV438(it) };
@@ -23909,10 +23914,24 @@ app.put('/api/sidang-klien/:id/isian', requireAuth, (req, res) => {
     eksplisit: b.jenis_daftar_tpp, jenisSidang: s.jenis_sidang,
     jenisUsulan: sk.jenis_usulan || otomatis.jenis_usulan,
     jenisLitmas: l && l.jenis_litmas, kategori: otomatis.kategori });
-  const rekomendasi = manual.rekomendasi || sk.rekomendasi || null;
-  const deskripsi = manual.deskripsi_usulan || sk.deskripsi_usulan || null;
-  const kelengkapan = sidangTppV438.bersihV438(b.kelengkapan)
-    || sk.kelengkapan || null;
+  // v5.04 — simpan otomatis modal Isian TPP (Fayhsa 31 Des
+  // 2026 14:48 WIB): snapshot isian otomatis + manual tersimpan
+  // tanpa tombol Simpan; field yang dikirim eksplisit kosong
+  // memang dikosongkan, bukan jatuh ke nilai lama. Gerbang
+  // konfirmasi Kasi sesudah diputuskan tetap berlaku di atas.
+  const simpanOtomatis = b.simpan_otomatis === true
+    || b.simpan_otomatis === 1 || b.simpan_otomatis === '1';
+  const ada = kunci => Object.prototype.hasOwnProperty.call(b, kunci);
+  const rekomendasi = ada('rekomendasi')
+    ? sidangTppV438.bersihV438(b.rekomendasi)
+    : (manual.rekomendasi || sk.rekomendasi || null);
+  const deskripsi = ada('deskripsi_usulan')
+    ? sidangTppV438.bersihV438(b.deskripsi_usulan)
+    : (manual.deskripsi_usulan || sk.deskripsi_usulan || null);
+  const kelengkapan = ada('kelengkapan')
+    ? sidangTppV438.bersihV438(b.kelengkapan)
+    : (sidangTppV438.bersihV438(b.kelengkapan)
+      || sk.kelengkapan || null);
   isian.rekomendasi = rekomendasi;
   isian.deskripsi_usulan = deskripsi;
   db.prepare(`UPDATE sidang_klien SET isian_json=?, rekomendasi=?,
@@ -23930,14 +23949,20 @@ app.put('/api/sidang-klien/:id/isian', requireAuth, (req, res) => {
       konfirmasiKasi ? 1 : 0,
       konfirmasiKasi ? 1 : 0,
       konfirmasiKasi ? konfirmasiKasi.catatan : null, sk.id);
-  logAkt(sk.klien_id, req.user.id, 'Isian Sidang TPP diperbarui',
-    `Sidang ${s.no_sidang || s.id} — isian usulan diperbarui oleh ${req.user.nama}`
-    + (konfirmasiKasi
-      ? ` — dikonfirmasi Kasi ${konfirmasiKasi.seksi} ${konfirmasiKasi.nama}`
-      : ''));
+  // Simpan otomatis tidak membanjiri audit log tiap ketikan;
+  // isian_diisi_oleh/pada tetap tercatat di baris peserta.
+  if (!simpanOtomatis) {
+    logAkt(sk.klien_id, req.user.id, 'Isian Sidang TPP diperbarui',
+      `Sidang ${s.no_sidang || s.id} — isian usulan diperbarui oleh ${req.user.nama}`
+      + (konfirmasiKasi
+        ? ` — dikonfirmasi Kasi ${konfirmasiKasi.seksi} ${konfirmasiKasi.nama}`
+        : ''));
+  }
   const baruSk = db.prepare('SELECT * FROM sidang_klien WHERE id=?').get(sk.id);
   res.json({ ok: true, ...isianPesertaTppV438(s, baruSk),
-    rekomendasi, deskripsi_usulan: deskripsi, kelengkapan });
+    rekomendasi, deskripsi_usulan: deskripsi, kelengkapan,
+    tersimpan_otomatis: simpanOtomatis,
+    isian_diisi_pada: baruSk.isian_diisi_pada || null });
 });
 // v1.66 — laporan hasil Sidang TPP per jadwal / per peserta:
 // dokumen cetak saja (kop Bapas existing), bisa diunduh. Hanya
