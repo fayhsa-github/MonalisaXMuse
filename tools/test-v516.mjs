@@ -15,7 +15,7 @@ for (const f of ['public/app.js', 'server.js']) {
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v5.16', app.includes("APP_VERSION = 'v5.31'"));
+cek('APP_VERSION v5.16', app.includes("APP_VERSION = 'v5.32'"));
 
 // Simulasi pendaftaranSidang server dengan stub status +
 // jam sekarang (31 Des 2026 15:53, kasus Fayhsa).

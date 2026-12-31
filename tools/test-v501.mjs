@@ -10,7 +10,7 @@ const mobile = readFileSync('../monalisa-mobile/App.js', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v5.01', app.includes("APP_VERSION = 'v5.31'"));
+cek('APP_VERSION v5.01', app.includes("APP_VERSION = 'v5.32'"));
 const a = mobile.indexOf('function LaporanPendampinganMobile');
 const layar = mobile.slice(a, mobile.indexOf('// ---------- Tab Klien', a));
 cek('bawah nama tanpa rincian jenis/tenggat/deskripsi',
