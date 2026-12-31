@@ -466,6 +466,16 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   pesan baru ke pembuka chat Litmas itu), gagal/putus
   fallback polling 20 detik web+Mobile.
   Test tools/test-v473.mjs.
+- Bukti ke korban Litmas (v4.89, Fayhsa 31 Des 2026
+  11:01 WIB): tambahan slot Foto Korban di bukti
+  pelaksanaan tugas Litmas saja (web Langkah Tugas tahap
+  Penjamin + Mobile chip Foto korban), TIDAK mandatori —
+  tampil checklist/tahap sebagai diminta, tidak masuk
+  kekurangan, tidak menghalangi draft/anev/TPP/Srikandi,
+  limpahan juga opsional. Berkoordinat pola foto lain,
+  jenis dokumen jalur khusus bukti Litmas. Mobile bukti
+  wajib lengkap tetap bisa tambah Foto Korban saja.
+  Test tools/test-v489.mjs.
 - Download Catatan Hasil Bimbingan + nama fungsi unik
   (v4.72, Fayhsa 30 Des 2026 19:10 WIB): sebab "Klien
   tidak ditemukan" nama fungsi cetakCatatanBimbingan

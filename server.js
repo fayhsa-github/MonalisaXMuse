@@ -697,6 +697,7 @@ const SLUG_JENIS_DOKUMEN_V177 = {
   'Foto Wawancara Klien': 'foto-wawancara-klien', // v2.70
   'Foto Penjamin': 'foto-penjamin', // v2.70
   'Foto RT/RW Perwakilan Wilayah': 'foto-rt-rw-perwakilan-wilayah', // v2.70
+  'Foto Korban': 'foto-korban', // v4.89
   'Sprint Bertandatangan': 'sprint-bertandatangan',
   'Surat Tugas Srikandi': 'surat-tugas-srikandi',
   'Sprint Litmas': 'sprint-litmas',
@@ -11475,7 +11476,7 @@ function migrateV364() {
 }
 try { migrateV364(); } catch (e) { console.log('Migrasi v3.64 dilewati:', e.message); }
 const JENIS_BUKTI_MOBILE_V364 = ['Foto Wawancara Klien', 'Foto Penjamin',
-  'Foto RT/RW Perwakilan Wilayah', 'Foto Bukti Pelaksanaan', 'Bukti Pelaksanaan'];
+  'Foto RT/RW Perwakilan Wilayah', 'Foto Korban', 'Foto Bukti Pelaksanaan', 'Bukti Pelaksanaan']; // v4.89
 function tugasMentahMobileV364(user, tugasId) {
   // Persis penyaring daftar v3.63: hanya tugas pk_id sendiri,
   // klien/Litmas/kedudukan terarsip tidak ditemukan (404).
@@ -11722,7 +11723,7 @@ app.post('/api/mobile/v1/tugas/:id/bukti', requireMobilePkV363, (req, res, next)
   const jenis = mobileV364.jenisBuktiMobileV364(b.jenis_bukti, !!lit);
   if (!jenis) {
     bersihkan();
-    return res.status(400).json({ error: 'jenis_bukti tidak dikenal — pilihan: Foto Wawancara Klien, Foto Penjamin, Foto RT/RW Perwakilan Wilayah, Foto Bukti Pelaksanaan, atau Bukti Pelaksanaan.' });
+    return res.status(400).json({ error: 'jenis_bukti tidak dikenal — pilihan: Foto Wawancara Klien, Foto Penjamin, Foto RT/RW Perwakilan Wilayah, Foto Korban, Foto Bukti Pelaksanaan, atau Bukti Pelaksanaan.' });
   }
   // Satu pintu Langkah Tugas: bukti Litmas hanya PK penulisnya,
   // persis gerbang web /api/litmas/:id/bukti-pelaksanaan.
@@ -19516,7 +19517,7 @@ function hasilPenggalianViewV192(l) {
 // bukti-pelaksanaan bergerbang PK penulis/Registrasi, dan unggah
 // sprint bertanda tangan) — endpoint dokumen umum menolak jenis
 // ini supaya bukti tidak bisa dipalsukan peran lain.
-const JENIS_DOKUMEN_BUKTI_LITMAS_V147 = ['Surat Tugas Bertandatangan', 'Foto Bukti Pelaksanaan', 'Foto Wawancara Klien', 'Foto Penjamin', 'Foto RT/RW Perwakilan Wilayah', 'Sprint Bertandatangan', 'Surat Tugas Srikandi', 'Surat Tugas Srikandi Kunjungan Klien', 'Surat Tugas Srikandi Kunjungan Penjamin'];
+const JENIS_DOKUMEN_BUKTI_LITMAS_V147 = ['Surat Tugas Bertandatangan', 'Foto Bukti Pelaksanaan', 'Foto Wawancara Klien', 'Foto Penjamin', 'Foto RT/RW Perwakilan Wilayah', 'Foto Korban', 'Sprint Bertandatangan', 'Surat Tugas Srikandi', 'Surat Tugas Srikandi Kunjungan Klien', 'Surat Tugas Srikandi Kunjungan Penjamin'];
 // v1.66 — jenis jalur khusus alur pelaksanaan: surat tugas dari
 // Srikandi (PDF) + laporan Litmas draft berversi (satu file aktif).
 const JENIS_SURAT_SRIKANDI_V166 = 'Surat Tugas Srikandi';
@@ -19549,6 +19550,7 @@ const JENIS_FOTO_PELAKSANAAN_V166 = 'Foto Bukti Pelaksanaan';
 const JENIS_FOTO_WAWANCARA_V270 = 'Foto Wawancara Klien';
 const JENIS_FOTO_PENJAMIN_V270 = 'Foto Penjamin';
 const JENIS_FOTO_RT_RW_V270 = 'Foto RT/RW Perwakilan Wilayah';
+const JENIS_FOTO_KORBAN_V489 = 'Foto Korban'; // v4.89 tambahan bukti ke korban, Litmas saja, tidak mandatori
 const SUMBER_KOORDINAT_V270 = ['GPS', 'EXIF', 'MANUAL'];
 const LABEL_SUMBER_KOORDINAT_V270 = { GPS: 'GPS perangkat', EXIF: 'EXIF foto', MANUAL: 'manual' };
 // Validasi koordinat kiriman: keduanya ada atau keduanya kosong.
@@ -19836,6 +19838,7 @@ function statusPelaksanaanLitmas(l) {
   const fotoWawancara = dokumenLitmasTerbaru(l.id, JENIS_FOTO_WAWANCARA_V270);
   const fotoPenjamin = dokumenLitmasTerbaru(l.id, JENIS_FOTO_PENJAMIN_V270);
   const fotoRtRw = dokumenLitmasTerbaru(l.id, JENIS_FOTO_RT_RW_V270);
+  const fotoKorban = dokumenLitmasTerbaru(l.id, JENIS_FOTO_KORBAN_V489); // v4.89
   const foto = fotoWawancara || fotoLama; // v2.70 foto utama; lama tetap sah
   const deteksiLimpahV400 = suratTugasLitmasV400
     .deteksiLimpahLitmasV400({ litmas: l, kedudukan: {}, teks: '' });
@@ -19847,7 +19850,7 @@ function statusPelaksanaanLitmas(l) {
   const tahapBuktiV418 = buktiDuaTahapV418.tahapBuktiV418({
     limpah: deteksiLimpahV400.limpah, ambigu: deteksiLimpahV400.ambigu,
     fotoKlien: !!foto, suratKlien: !!suratPerKeperluanV414.KUNJUNGAN_KLIEN,
-    fotoPenjamin: !!fotoPenjamin, fotoRtRw: !!fotoRtRw,
+    fotoPenjamin: !!fotoPenjamin, fotoRtRw: !!fotoRtRw, fotoKorban: !!fotoKorban,
     suratPenjamin: !!suratPerKeperluanV414.KUNJUNGAN_PENJAMIN });
   // v4.09 — Laporan Final Srikandi (di-upload PK sesudah
   // sidang) berkas BERBEDA dari Surat Tugas Srikandi awal
@@ -20085,6 +20088,7 @@ function statusPelaksanaanLitmas(l) {
     foto_wawancara: dokumenViewV166(fotoWawancara),
     foto_penjamin: dokumenViewV166(fotoPenjamin),
     foto_rt_rw: dokumenViewV166(fotoRtRw),
+    foto_korban: dokumenViewV166(fotoKorban), // v4.89 opsional
     surat_srikandi: dokumenViewV166(surat),
     surat_srikandi_per_keperluan: {
       KUNJUNGAN_KLIEN: dokumenViewV166(suratPerKeperluanV414.KUNJUNGAN_KLIEN),
@@ -20152,6 +20156,16 @@ function statusPelaksanaanLitmas(l) {
         unduh_url: fotoRtRw ? '/api/dokumen/' + fotoRtRw.id + '/download' : null,
         thumb_url: fotoRtRw ? '/api/dokumen/' + fotoRtRw.id + '/download?thumb=1' : null, // v4.23
         peta_url: fotoRtRw && koordinatViewV270(fotoRtRw) ? koordinatViewV270(fotoRtRw).peta_url : null },
+      { kode: 'FOTO_KORBAN', label: 'Foto korban', selesai: fotoKorban ? 1 : 0,
+        tanggal: tglDokV409(fotoKorban),
+        meta: fotoKorban ? koordRingkasV409(fotoKorban)
+          : 'Tidak wajib — bila ada kunjungan ke korban',
+        keterangan: fotoKorban ? koordRingkasV409(fotoKorban)
+          : 'Tidak wajib — bila ada kunjungan ke korban',
+        detail: detailFotoV409(fotoKorban),
+        unduh_url: fotoKorban ? '/api/dokumen/' + fotoKorban.id + '/download' : null,
+        thumb_url: fotoKorban ? '/api/dokumen/' + fotoKorban.id + '/download?thumb=1' : null,
+        peta_url: fotoKorban && koordinatViewV270(fotoKorban) ? koordinatViewV270(fotoKorban).peta_url : null },
       ...barisSuratV414, // v4.14 dua keperluan
       { kode: 'DRAFT_ANEV', label: 'Draft Litmas + Anev', selesai: draft ? 1 : 0,
         tanggal: tglDokV409(draft),
@@ -20223,6 +20237,7 @@ function kekuranganPelaksanaanV166(l, wajibDraft) {
       suratKlien: !!petaSuratKurangV414.KUNJUNGAN_KLIEN,
       fotoPenjamin: !!dokumenLitmasTerbaru(l.id, JENIS_FOTO_PENJAMIN_V270),
       fotoRtRw: !!dokumenLitmasTerbaru(l.id, JENIS_FOTO_RT_RW_V270),
+      fotoKorban: !!dokumenLitmasTerbaru(l.id, JENIS_FOTO_KORBAN_V489), // v4.89 opsional, bukan kekurangan
       suratPenjamin: !!petaSuratKurangV414.KUNJUNGAN_PENJAMIN }));
   if (wajibDraft && !dokumenLitmasTerbaru(l.id, JENIS_DRAFT_LITMAS_V166)) kurang.push('laporan Litmas draft');
   return kurang;
@@ -20448,6 +20463,7 @@ app.post('/api/litmas/:id/bukti-pelaksanaan', requireAuth, (req, res, next) => {
     { name: 'foto_wawancara', maxCount: 1 }, // v2.70
     { name: 'foto_penjamin', maxCount: 1 },
     { name: 'foto_rt_rw', maxCount: 1 },
+    { name: 'foto_korban', maxCount: 1 }, // v4.89 opsional
     { name: 'file', maxCount: 1 },
   ])(req, res, (err) => {
     if (err) { console.error('Upload bukti Litmas ditolak:', err.message); return res.status(400).json({ error: 'File tidak bisa diunggah — pastikan PDF/JPG/PNG dan ukurannya tidak lebih dari 10MB' }); }
@@ -20462,6 +20478,7 @@ app.post('/api/litmas/:id/bukti-pelaksanaan', requireAuth, (req, res, next) => {
       ['foto_wawancara', JENIS_FOTO_WAWANCARA_V270],
       ['foto_penjamin', JENIS_FOTO_PENJAMIN_V270],
       ['foto_rt_rw', JENIS_FOTO_RT_RW_V270],
+      ['foto_korban', JENIS_FOTO_KORBAN_V489],
       ['foto_bukti', 'Foto Bukti Pelaksanaan'], ['file', 'Foto Bukti Pelaksanaan']]) {
     const f = req.files && req.files[field] && req.files[field][0];
     if (f) berkas.push({ f, jenis, field });
@@ -20518,7 +20535,7 @@ app.post('/api/litmas/:id/bukti-pelaksanaan', requireAuth, (req, res, next) => {
       return res.status(400).json({ error: 'Surat tugas yang dihitung adalah PDF surat tugas dari Srikandi — unggah foto pelaksanaan + PDF surat Srikandi dari Tugas Saya (Langkah Tugas), bukan surat tugas bertanda tangan' });
     }
   }
-  if (!berkas.length) return res.status(400).json({ error: 'Unggah foto wawancara klien / penjamin / RT-RW dan/atau surat tugas dari Srikandi (PDF)' });
+  if (!berkas.length) return res.status(400).json({ error: 'Unggah foto wawancara klien / penjamin / RT-RW / korban dan/atau surat tugas dari Srikandi (PDF)' });
   // v1.66 validasi keras format (magic bytes semua field, B):
   // surat Srikandi wajib PDF sungguhan; foto pelaksanaan (field
   // foto_bukti maupun file) wajib JPG/PNG sungguhan; surat tugas
@@ -20532,7 +20549,7 @@ app.post('/api/litmas/:id/bukti-pelaksanaan', requireAuth, (req, res, next) => {
         bersihkan();
         return res.status(400).json({ error: 'Surat tugas dari Srikandi wajib file PDF — unggah PDF surat tugasnya, bukan foto/scan gambar' });
       }
-    } else if (['foto_bukti', 'file', 'foto_wawancara', 'foto_penjamin', 'foto_rt_rw'].includes(field)) {
+    } else if (['foto_bukti', 'file', 'foto_wawancara', 'foto_penjamin', 'foto_rt_rw', 'foto_korban'].includes(field)) {
       if (!['jpg', 'png'].includes(magic) || magic !== dariMime) {
         bersihkan();
         return res.status(400).json({ error: 'Foto pelaksanaan wajib gambar JPG/PNG sungguhan — file yang diunggah bukan gambar JPG/PNG' });
@@ -20551,6 +20568,7 @@ app.post('/api/litmas/:id/bukti-pelaksanaan', requireAuth, (req, res, next) => {
   // membuang metadata.
   const LABEL_FOTO_V270 = { foto_wawancara: 'Foto wawancara klien',
     foto_penjamin: 'Foto penjamin', foto_rt_rw: 'Foto RT/RW atau perwakilan wilayah',
+    foto_korban: 'Foto korban',
     foto_bukti: 'Foto pelaksanaan', file: 'Foto pelaksanaan' };
   for (const x of berkas) {
     if (!LABEL_FOTO_V270[x.field]) continue;
@@ -20638,7 +20656,7 @@ app.put('/api/litmas/:id/bukti-foto/:dokumenId/koordinat', requireAuth, (req, re
   const d = db.prepare('SELECT * FROM dokumen WHERE id=? AND litmas_id IN (?, ?||\'.0\')')
     .get(sid(req.params.dokumenId), sid(l.id), sid(l.id));
   if (!d || ![JENIS_FOTO_WAWANCARA_V270, JENIS_FOTO_PENJAMIN_V270,
-      JENIS_FOTO_RT_RW_V270, JENIS_FOTO_PELAKSANAAN_V166].includes(d.jenis))
+      JENIS_FOTO_RT_RW_V270, JENIS_FOTO_KORBAN_V489, JENIS_FOTO_PELAKSANAAN_V166].includes(d.jenis))
     return res.status(404).json({ error: 'Foto pelaksanaan tidak ditemukan' });
   const koord = validasiKoordinatV270(
     { koordinat_lat: (req.body || {}).koordinat_lat,
