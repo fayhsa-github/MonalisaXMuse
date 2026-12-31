@@ -62,7 +62,7 @@ cek('ambigu tanpa surat tertahan',
     .includes('surat tugas dari Srikandi (PDF)'));
 
 // Web: dua seksi tahap + unggah per tahap + status.
-cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v5.08'"));
+cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v5.09'"));
 cek('modal dua seksi tahap', app.includes('data-tahap-bukti="KLIEN"')
   && app.includes('data-tahap-bukti="PENJAMIN"')
   && app.includes('Tahap 1 — Kunjungan Klien')

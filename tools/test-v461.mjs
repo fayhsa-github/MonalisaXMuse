@@ -18,7 +18,7 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' });
     cek('node --check ' + f, true); } catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.64', app.includes("APP_VERSION = 'v5.08'"));
+cek('APP_VERSION v4.64', app.includes("APP_VERSION = 'v5.09'"));
 cek('26 field isian TPP', lib.FIELD_ISIAN_TPP_V438.length === 26);
 // Otomatis terisi = lengkap tanpa diisi PK; yang belum otomatis
 // saja yang kurang dan disebut labelnya.

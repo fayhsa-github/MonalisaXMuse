@@ -10,7 +10,7 @@ const app = readFileSync('public/app.js', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v5.07', app.includes("APP_VERSION = 'v5.08'"));
+cek('APP_VERSION v5.07', app.includes("APP_VERSION = 'v5.09'"));
 cek('penanda tahap lanjut v5.06', app.includes('tahapLanjutV506'));
 
 const awal = app.indexOf('function aksiTugasHTML(t) {');
