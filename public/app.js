@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v5.09';
+const APP_VERSION = 'v5.10';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -16952,11 +16952,9 @@ async function openLangkahTugasModal(id) {
   // tetap di Detail Tugas).
   openModal('Unggah Bukti',
     `<div class="form bukti-modal-v401">
-      <p class="muted small bukti-klien-v401"><b>${esc(t.klien_nama || '-')}</b>${(t.litmas_no_tampil || t.litmas_no_permintaan) ? ' • Litmas ' + esc(t.litmas_no_tampil || t.litmas_no_permintaan) : ''}${pel.label ? ' • ' + esc(pel.label) : ''}</p>
       <div class="modal-tabs-wrap">
       ${modalTabsHTML(alurBaruModal ? [['tabLangkahBukti', '1. Bukti', 'camera'], ['tabLangkahDraft', '2. Draft & Anev', 'doc'], ['tabLangkahHasil', '3. Hasil', 'book'], ['tabLangkahAsesmen', '4. Asesmen', 'chart']] : [['tabLangkahBukti', '1. Bukti', 'camera'], ['tabLangkahHasil', '2. Hasil', 'book'], ['tabLangkahAsesmen', '3. Asesmen', 'chart']], (alurBaruModal && pel.foto && pel.surat_srikandi_lengkap && !pel.laporan_draft) ? 'tabLangkahDraft' : 'tabLangkahBukti')}
       <div class="modal-tab-panel${alurBaruModal && pel.foto && pel.surat_srikandi_lengkap && !pel.laporan_draft ? ' hidden' : ''}" id="tabLangkahBukti">
-      <p class="hint">${pel.limpah ? 'Limpahan: satu tahap Kunjungan Penjamin' : 'Dua tahap: Kunjungan Klien lalu Kunjungan Penjamin, tiap tahap bisa diunggah sendiri'}; GPS otomatis saat foto dipilih.</p>
       ${(() => {
         // v4.18 — bukti dua tahap (Fayhsa 10:38 WIB):
         // bukan limpahan Tahap Klien + Tahap Penjamin,
@@ -16976,7 +16974,7 @@ async function openLangkahTugasModal(id) {
             <label data-label-wajib="Surat tugas Srikandi ${esc(k.label)}">Surat tugas Srikandi — ${esc(k.label)}</label>
             ${dok ? `<p class="bukti-tersimpan-v417">✓ Tersimpan ${tombolPreviewHTML(dok.download_url, '⬇ Unduh', 'Surat Tugas ' + k.label, 'linklike')}</p>` : ''}
             <input id="${idField[k.kode]}" type="file" accept=".pdf,application/pdf"${dok ? ' data-tersimpan="1"' : ''}>
-            <p class="hint">PDF, maks 10MB${dok ? '; pilih berkas hanya bila mengganti.' : '.'}</p>
+            ${dok ? '' : '<p class="hint">PDF, maks 10MB.</p>'}
           </div>`;
         };
         const tahapStatus = (kode) => (pel.tahap_bukti || [])
@@ -16989,21 +16987,32 @@ async function openLangkahTugasModal(id) {
             <span class="badge${selesai ? '' : ' belum'}">${selesai ? 'Selesai' : 'Belum'}</span>
             ${st && st.kurang && st.kurang.length
               ? `<span class="muted small">Kurang: ${esc(st.kurang.join(' + '))}</span>` : ''}
-            ${st && st.diminta && st.diminta.length
-              ? `<span class="muted small">Diminta: ${esc(st.diminta.join(', '))} (tidak menghalangi draft)</span>` : ''}
           </div>`;
         };
-        const tahapKlien = pel.limpah ? '' : `<section class="bukti-tahap-v418" data-tahap-bukti="KLIEN">
-          ${kepalaTahap('KLIEN', 'Tahap 1 — Kunjungan Klien')}
-          <div class="bukti-grid-v401">
+        // v5.10 — tahap Selesai tampil ringkas: daftar
+        // tersimpan saja, form ganti berkas terlipat.
+        const barisTersimpan = (label, dok, foto) => dok
+          ? `<p class="bukti-tersimpan-v417">${esc(label)} ✓ ${tombolPreviewHTML(dok.download_url, '⬇ Unduh', label, 'linklike')}${foto ? koordinatFotoExtraV270(dok) : ''}</p>` : '';
+        const suratDok = (kode) => (pel.surat_srikandi_per_keperluan || {})[kode] || null;
+        const bungkusTahap = (kode, ringkas, isi) => {
+          const st = tahapStatus(kode);
+          if (!(st && st.selesai)) return isi;
+          return ringkas
+            + `<details class="bukti-ganti-v510"><summary>Ganti berkas</summary>${isi}</details>`;
+        };
+        const isiKlien = `<div class="bukti-grid-v401">
           ${slotFotoKoordinatV270(t, 'foto_wawancara', 'Foto klien', pel.foto, true)}
           ${suratField('KUNJUNGAN_KLIEN')}
           </div>
-          <div class="modal-actions"><button class="primary" onclick="submitBuktiLangkah(${t.id}, ${t.litmas_id}, 'KLIEN')">Unggah Tahap Klien</button></div>
+          <div class="modal-actions"><button class="primary" onclick="submitBuktiLangkah(${t.id}, ${t.litmas_id}, 'KLIEN')">Unggah Tahap Klien</button></div>`;
+        const tahapKlien = pel.limpah ? '' : `<section class="bukti-tahap-v418" data-tahap-bukti="KLIEN">
+          ${kepalaTahap('KLIEN', 'Tahap 1 — Kunjungan Klien')}
+          ${bungkusTahap('KLIEN',
+            barisTersimpan('Foto klien', pel.foto, true)
+            + barisTersimpan('Surat tugas Srikandi', suratDok('KUNJUNGAN_KLIEN'), false),
+            isiKlien)}
         </section>`;
-        const tahapPenjamin = `<section class="bukti-tahap-v418" data-tahap-bukti="PENJAMIN">
-          ${kepalaTahap('PENJAMIN', pel.limpah ? 'Tahap Kunjungan Penjamin' : 'Tahap 2 — Kunjungan Penjamin')}
-          <div class="bukti-grid-v401">
+        const isiPenjamin = `<div class="bukti-grid-v401">
           ${slotFotoKoordinatV270(t, 'foto_penjamin', 'Foto penjamin', pel.foto_penjamin, !!pel.limpah)}
           ${slotFotoKoordinatV270(t, 'foto_rt_rw', 'Foto RT/RW', pel.foto_rt_rw, false)}
           ${slotFotoKoordinatV270(t, 'foto_korban', 'Foto korban (tidak wajib)', pel.foto_korban, false)}
@@ -17013,7 +17022,15 @@ async function openLangkahTugasModal(id) {
             <textarea id="mLangkahCatatan" rows="2" placeholder="Opsional"></textarea>${aiTombolHTML('mLangkahCatatan', 'Catatan pelaksanaan tugas')}
           </div>
           </div>
-          <div class="modal-actions">${tombolAsesmenTugasV271(t, 'ghost')}<button class="primary" onclick="submitBuktiLangkah(${t.id}, ${t.litmas_id}, 'PENJAMIN')">Unggah Tahap Penjamin</button></div>
+          <div class="modal-actions"><button class="primary" onclick="submitBuktiLangkah(${t.id}, ${t.litmas_id}, 'PENJAMIN')">Unggah Tahap Penjamin</button></div>`;
+        const tahapPenjamin = `<section class="bukti-tahap-v418" data-tahap-bukti="PENJAMIN">
+          ${kepalaTahap('PENJAMIN', pel.limpah ? 'Tahap Kunjungan Penjamin' : 'Tahap 2 — Kunjungan Penjamin')}
+          ${bungkusTahap('PENJAMIN',
+            barisTersimpan('Foto penjamin', pel.foto_penjamin, true)
+            + barisTersimpan('Foto RT/RW', pel.foto_rt_rw, true)
+            + barisTersimpan('Foto korban', pel.foto_korban, true)
+            + barisTersimpan('Surat tugas Srikandi', suratDok('KUNJUNGAN_PENJAMIN'), false),
+            isiPenjamin)}
         </section>`;
         return tahapKlien + tahapPenjamin;
       })()}

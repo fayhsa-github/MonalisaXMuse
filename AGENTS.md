@@ -493,6 +493,15 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tetap terbaca, Litmas/Pendampingan berjalan tetap
   dikerjakan dari Tugas Saya.
   Test tools/test-v490.mjs.
+- Modal Unggah Bukti ringkas (v5.10, Fayhsa
+  31 Des 2026 15:14 WIB): tanpa baris nama/Litmas/
+  status dan tanpa hint dua tahap/Diminta di modal;
+  tahap bukti yang sudah Selesai tampil daftar
+  tersimpan saja (label + Unduh + Peta), form unggah/
+  GPS/koordinat manual/koreksi/catatan terlipat di
+  "Ganti berkas". Tahap belum selesai form seperti
+  biasa; tombol Asesmen dobel di tahap Penjamin
+  dihapus (tab Asesmen tetap). Test tools/test-v510.mjs.
 - Modal Kirim Srikandi ringkas teks (v5.09, Fayhsa
   31 Des 2026 15:07 WIB): modal tidak penuh teks —
   tanpa baris Litmas/hasil sidang, tanpa perihal,

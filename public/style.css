@@ -5171,6 +5171,11 @@ html[data-tema="gelap"] .bukti-chip-v409.terbit{color:var(--gold-2)}
 .bukti-tahap-kepala-v418{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}
 .bukti-tahap-v418 .modal-actions{margin-top:10px}
 
+/* v5.10 — tahap bukti Selesai ringkas, ganti berkas terlipat */
+.bukti-ganti-v510{margin-top:8px}
+.bukti-ganti-v510>summary{cursor:pointer;font-size:var(--fs-13);color:var(--muted,#5b6b82)}
+.bukti-ganti-v510[open]>summary{margin-bottom:10px}
+
 /* v4.19 modal Perencanaan ringkas */
 .keperluan-kartu-v417{cursor:pointer}
 .keperluan-kartu-v417:focus-visible{outline:2px solid var(--gold,#c9a227);outline-offset:2px}
