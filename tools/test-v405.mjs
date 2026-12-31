@@ -23,7 +23,7 @@ try { execFileSync('node', ['--check', 'public/app.js'],
   { stdio: 'pipe' }); cek('node --check app.js', true); }
 catch { cek('node --check app.js', false); }
 cek('APP_VERSION v4.50',
-  app.includes("const APP_VERSION = 'v4.99';"));
+  app.includes("const APP_VERSION = 'v5.00';"));
 
 console.log('== Standar + skill ==');
 cek('dokumen standar ada', standar.length > 2000);

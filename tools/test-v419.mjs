@@ -42,7 +42,7 @@ p = petakanStatusKeperluanV419([{ kode: 'KUNJUNGAN_PENJAMIN' }],
 cek('limpahan baris lama klaim penjamin',
   p.perKode.KUNJUNGAN_PENJAMIN.nomor === 'N11');
 
-cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v4.99'"));
+cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v5.00'"));
 cek('server status semua baris tugas ATAU litmas tanpa saring klasifikasi',
   server.includes('petakanStatusKeperluanV419(keperluanDasarV419, barisSprintV419)')
   && server.includes("tugas_id IN (?, ?||'.0')")

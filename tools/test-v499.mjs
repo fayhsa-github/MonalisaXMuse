@@ -1,4 +1,4 @@
-// v4.99 — Mobile Daftar Sidang TPP: perkara tidak
+// v5.00 — Mobile Daftar Sidang TPP: perkara tidak
 // dimunculkan, hasil risiko diurutkan RRI, Kriminogenik,
 // ISPN (Fayhsa 31 Des 2026 13:56 WIB).
 import { readFileSync } from 'node:fs';
@@ -13,7 +13,7 @@ for (const f of ['public/app.js', 'server.js']) {
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.99', app.includes("APP_VERSION = 'v4.99'"));
+cek('APP_VERSION v5.00', app.includes("APP_VERSION = 'v5.00'"));
 const a = mobile.indexOf('Form Daftar Sidang TPP');
 const b = mobile.indexOf('// ---------- Layar Sidang TPP:', a);
 const layar = mobile.slice(a, b);
@@ -31,8 +31,8 @@ cek('label Hasil Risiko (RRI) tampil',
 cek('urutan risiko disisipkan berurutan di daftar field',
   layar.includes('...risikoBelum,')
   && layar.includes('idxRisiko'));
-cek('penanda bundle TPP risiko urut',
-  mobile.includes('Bundle 31 Des 2026 · TPP risiko urut'));
+cek('penanda bundle TPP dropdown kriminogenik',
+  mobile.includes('Bundle 31 Des 2026 · TPP dropdown kriminogenik'));
 // Simulasi urutan: field mentah acak master -> risiko berurutan.
 const URUT = ['nilai_rri', 'kriminogenik', 'skor_ispn'];
 const mentah = ['perkaraX', 'nilai_rri', 'residivisme', 'skor_ispn',
