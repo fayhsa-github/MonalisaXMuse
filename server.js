@@ -1361,7 +1361,7 @@ const PERAN_DESKRIPSI = {
 // pada modul itu — kejujuran UI: modul yang endpoint-nya terbuka tidak
 // diklaim ditegakkan.
 const MODUL_HAK_AKSES = [
-  { kode: 'dashboard', label: 'Beranda', deskripsi: 'Ringkasan, KPI & pengingat hari ini', menu: 'dashboard', cakupan: 'Lihat: tampil di menu. Tidak ada aksi tulis.' },
+  { kode: 'dashboard', label: 'Beranda', deskripsi: 'Satu dashboard bertab Ringkasan, Monitoring & Peta Sebaran', menu: 'dashboard', cakupan: 'Lihat: tampil di menu. Tab Monitoring/Peta mengikuti hak lihat modulnya masing-masing. Tidak ada aksi tulis.' },
   { kode: 'tugas-saya', label: 'Tugas Saya', deskripsi: 'Tugas pembimbingan yang ditugaskan kepada PK', menu: 'tugas-saya', cakupan: 'Khusus PK: lihat menu + ubah status tugas miliknya. Pejabat/Admin TU tidak melihat menu ini — tugas PK dilihat lewat menu Tugas PK.' }, // v1.65
   { kode: 'registrasi', label: 'Registrasi', deskripsi: 'Antrean penerimaan, verifikasi, penjamin, layanan & penunjukan PK', menu: 'registrasi', cakupan: 'Buat/Ubah: antrean registrasi, penjamin & assign layanan — hanya Bagian Registrasi dan Admin TU (Kasubsi Registrasi Anak/Dewasa / Operator Registrasi) dan Admin TU; Kepala/Kasi/Kasubsi lain hanya melihat.' },
   { kode: 'klien', label: 'Daftar Klien', deskripsi: 'Daftar klien, Profil Klien 360, kedudukan hukum, pelimpahan & pengakhiran', menu: 'klien', cakupan: 'Buat: klien baru, pelimpahan & pengakhiran. Pengakhiran satu pintu: pejabat existing/Kasubsi Registrasi Anak/Dewasa/Admin TU atau PK penanggung jawab klien caseload sendiri (aturan khusus server, bukan matriks). Kedudukan hukum & status/tahapan tetap memakai aturan lama.' },
@@ -1382,7 +1382,7 @@ const MODUL_HAK_AKSES = [
   { kode: 'agenda', label: 'Agenda & Pengingat', deskripsi: 'Agenda gabungan: Litmas, jadwal, sidang & akhir bimbingan', menu: 'agenda', cakupan: 'Lihat: tampil di menu. Tidak ada aksi tulis.' },
   // v1.11 — Alur Otomatis + Monitoring Real-Time (Fayhsa 17:01 + 17:10 WIB).
   { kode: 'alur', label: 'Alur Kasus', deskripsi: 'Alur otomatis satu usulan/layanan: registrasi → surat tugas → pelaksanaan → anev → sidang TPP → finalisasi → selesai', menu: null, cakupan: 'Lihat: daftar & detail alur + timeline. Buat/Ubah: bukti pelaksanaan & penjadwalan sidang — PK hanya untuk caseload-nya sendiri. Hapus: tidak dipakai.' },
-  { kode: 'monitoring', label: 'Monitoring', deskripsi: 'Monitoring real-time pekerjaan PK: pipeline per tahap, beban per PK & alur yang butuh perhatian', menu: 'monitoring', cakupan: 'Lihat: tampil di menu. PK hanya melihat ringkasan caseload-nya sendiri. Tidak ada aksi tulis.' },
+  { kode: 'monitoring', label: 'Monitoring', deskripsi: 'Tab Monitoring di Dashboard: pipeline per tahap, beban per PK & alur yang butuh perhatian', menu: null, cakupan: 'Lihat: tab Monitoring di Beranda. PK hanya melihat ringkasan caseload-nya sendiri. Tidak ada aksi tulis.' },
   { kode: 'monitoring-litmas', label: 'Monitoring Progres Litmas', deskripsi: 'Progres khusus Litmas per tahap: usulan, registrasi, pelaksanaan, draft, anev, Sidang TPP, Srikandi, selesai', menu: 'monitoring-litmas', cakupan: 'Lihat: menu tersendiri. PK hanya caseload-nya sendiri, Kasi/Kasubsi hanya seksinya (Anak/Dewasa), Kepala/Admin TU seluruh Bapas. Tidak ada aksi tulis dan tidak dikaitkan ke Profil Klien.' },
   { kode: 'referensi', label: 'Referensi', deskripsi: 'Master data dropdown: pasal, UPT/APH, pendidikan, pekerjaan, hubungan, kode Litmas', menu: 'referensi', cakupan: 'Lihat: pejabat dan Registrasi (baca-saja); PK tidak melihat menu ini — pilihan form tetap tersedia untuk semua user. Buat/Ubah/Hapus: hanya Admin TU.' }, // v1.63
   { kode: 'users', label: 'Manajemen User', deskripsi: 'Akun pengguna, peran, seksi & status aktif', menu: 'users', cakupan: 'Lihat: Kepala dan Admin TU melihat daftar. Buat/Ubah/Hapus (tambah, ubah peran/seksi, reset password, aktif/nonaktif): hanya Admin TU — Kepala hanya melihat, kecuali mereset verifikasi 2 langkah akun Admin TU yang terkunci (v3.01).' },
@@ -1392,7 +1392,7 @@ const MODUL_HAK_AKSES = [
   // di UI/API kini baris matriks juga, dengan lantai aturan inti yang
   // sama persis seperti gerbang endpoint-nya (tidak bisa dibuka
   // matriks/fungsi/peran tambahan).
-  { kode: 'peta', label: 'Peta Sebaran Klien', deskripsi: 'Peta sebaran klien per wilayah', menu: 'peta', cakupan: 'Lihat: tampil di menu; isi mengikuti scope klien akun login (PK hanya caseload-nya). Tidak ada aksi tulis.' },
+  { kode: 'peta', label: 'Peta Sebaran Klien', deskripsi: 'Tab Peta Sebaran di Dashboard: sebaran klien per wilayah', menu: null, cakupan: 'Lihat: tab Peta Sebaran di Beranda; isi mengikuti scope klien akun login (PK hanya caseload-nya). Tidak ada aksi tulis.' },
   { kode: 'fungsi', label: 'Fungsi Tugas', deskripsi: 'Hak per fungsi tugas (Operator TPP/Registrasi/Bimkemas/Bimker, Pejabat, Tugas PK)', menu: 'fungsi', cakupan: 'Lihat/Ubah: hanya Admin TU — terkunci, tidak bisa diberikan ke peran lain, lewat fungsi, atau peran tambahan.' },
   { kode: 'admin-fonnte', label: 'Admin API', deskripsi: 'Pengaturan Admin TU: Komunikasi, Dokumen, AI, Tampilan Login, Landing Page, Catatan & Riwayat', menu: 'admin-fonnte', cakupan: 'Lihat: Kepala dan Admin TU (status/log). Buat/Ubah/Hapus (token, pengaturan, uji, kirim ulang): hanya Admin TU.' },
   { kode: 'arsip', label: 'Arsip Data', deskripsi: 'Arsip data salah input + pemulihan', menu: 'arsip', cakupan: 'Lihat/Buat/Ubah: hanya Admin TU — terkunci, tidak bisa diberikan ke peran lain, lewat fungsi, atau peran tambahan.' },
@@ -24488,7 +24488,7 @@ app.get('/api/laporan', requireAuth, (req, res) => {
 // Aktif = definisi baru v1.22 (§2.1: kedudukan Aktif PASCA turunan +
 // tgl_akhir belum lewat, Q7); Berakhir/Selesai = bukan aktif.
 // Klien tanpa kecamatan_id masuk bucket tanpaWilayah (bukan dihilangkan).
-app.get('/api/peta-sebaran', requireAuth, (req, res) => {
+app.get('/api/peta-sebaran', requireAuth, requireMatrix('peta', 'lihat', 'KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER', 'PK', 'ADMIN_TU'), (req, res) => {
   const s = klienScope(req.user);
   // v1.43 — seluruh agregat wilayah dari SATU query partisi scope
   // yang sama dengan Beranda/Laporan (dulu agg() 65 wilayah x

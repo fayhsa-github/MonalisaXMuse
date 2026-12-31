@@ -493,6 +493,19 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tetap terbaca, Litmas/Pendampingan berjalan tetap
   dikerjakan dari Tugas Saya.
   Test tools/test-v490.mjs.
+- Dashboard satu pintu (v4.97, Fayhsa 31 Des 2026
+  13:19 WIB): Beranda bertab **Ringkasan / Monitoring /
+  Peta Sebaran**; menu Monitoring + Peta Sebaran terpisah
+  dihapus (Monitoring Progres Litmas tetap menu sendiri),
+  alamat/tautan lama `#/monitoring` + `#/peta` masuk tab
+  Dashboard yang sama. Ringkasan sederhana hanya memuat
+  `/api/dashboard` (kartu inti, perhatian, tenggat/jadwal,
+  akhir bimbingan; tanpa pipeline/donut/program/agenda/
+  pintasan dobel), panel Monitoring/Peta dimuat malas saat
+  tab dibuka. Hak tab + endpoint mengikuti modul
+  Monitoring/Peta masing-masing (matriks menu null);
+  Fungsional Umum polos tanpa tab keduanya.
+  Test tools/test-v497.mjs.
 - Modal dari kipas aksi tampil di atas kipas (v4.96,
   Fayhsa 31 Des 2026 12:55 WIB): openModal +
   bukaPreviewFile menutup kipas aksi dulu, modal-root
@@ -510,8 +523,8 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   (sub mendekati tenggat/belum Srikandi), Pendampingan
   berjalan (Kepolisian/Kejaksaan/Pengadilan), Klien Aktif
   Bimbingan (sub jadwal hari ini + berakhir 30 hari);
-  klik membuka menu/filter terkait. Kartu klien berjalan
-  ramai arsip/residivis hanya non-PK. Dashboard server
+  klik membuka menu/filter terkait. Non-PK empat kartu
+  inti sejak v4.97 tanpa arsip/residivis. Dashboard server
   `pendampinganBerjalan` scope + status turunan persis
   menu Pendampingan. Test tools/test-v491.mjs.
 - Alur Proses Klien ujung Berakhir Bimbingan (v4.93,
