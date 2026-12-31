@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.99';
+const APP_VERSION = 'v5.00';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -12497,11 +12497,45 @@ function isianTppFormHTML(prefix, otomatis, nilai, jenisKode) {
     .filter(([k]) => o[k] && !['rekomendasi', 'deskripsi_usulan'].includes(k))
     .map(([k, label]) => `<dt>${esc(label)}</dt><dd>${esc(FIELD_TANGGAL_TPP_V462.includes(k) ? fmtTgl(o[k]) : o[k])}</dd>`)
     .join('');
-  const kosong = fieldJenis
-    .filter(([k]) => !o[k] && !['rekomendasi', 'deskripsi_usulan'].includes(k))
-    .map(([k, label]) => {
+  // v5.00 (Fayhsa 31 Des 2026 14:12 WIB) — field pilihan
+  // pasti jadi dropdown; hasil risiko urut RRI,
+  // Kriminogenik, ISPN (Kriminogenik sesudah RRI).
+  const PILIHAN_TPP_V500 = {
+    nilai_rri: ['Rendah', 'Sedang', 'Tinggi', 'Sangat Tinggi'],
+    kriminogenik: ['Rendah', 'Sedang', 'Tinggi', 'Sangat Tinggi'],
+    skor_ispn: ['Minimum', 'Medium', 'Maksimum', 'Super Maksimum'],
+    residivisme: ['Ya', 'Tidak'],
+    jenis_kelamin_klien: ['Laki-laki', 'Perempuan'],
+    kategori: ['Dewasa', 'Anak'],
+    jenis_usulan: ['PB', 'CB', 'CMB', 'Asimilasi', 'Diversi'],
+  };
+  const LABEL_TPP_V500 = { nilai_rri: 'Hasil Risiko (RRI)' };
+  const URUT_RISIKO_V500 = ['nilai_rri', 'kriminogenik', 'skor_ispn'];
+  const mentahKosong = fieldJenis
+    .filter(([k]) => !o[k] && !['rekomendasi', 'deskripsi_usulan'].includes(k));
+  const idxRisikoV500 = mentahKosong
+    .findIndex(([k]) => URUT_RISIKO_V500.includes(k));
+  const kosongUrut = idxRisikoV500 < 0 ? mentahKosong : [
+    ...mentahKosong.slice(0, idxRisikoV500)
+      .filter(([k]) => !URUT_RISIKO_V500.includes(k)),
+    ...URUT_RISIKO_V500
+      .map(k => mentahKosong.find(([kk]) => kk === k)).filter(Boolean),
+    ...mentahKosong.slice(idxRisikoV500)
+      .filter(([k]) => !URUT_RISIKO_V500.includes(k)),
+  ];
+  const kosong = kosongUrut
+    .map(([k, labelAwal]) => {
+      const label = LABEL_TPP_V500[k] || labelAwal;
+      const kepala = `<label>${esc(label)} <span class="req">*</span> <span class="muted small">(belum otomatis — wajib diisi PK)</span></label>`;
+      if (PILIHAN_TPP_V500[k]) {
+        return kepala + `<select id="${prefix}Isian-${k}" required aria-required="true" data-isian-tpp="${k}" data-label-isian-tpp="${esc(label)}">`
+          + '<option value="">— Pilih —</option>'
+          + PILIHAN_TPP_V500[k].map(opsi =>
+            `<option ${n[k] === opsi ? 'selected' : ''}>${esc(opsi)}</option>`).join('')
+          + '</select>';
+      }
       const tipe = FIELD_TANGGAL_TPP_V462.includes(k) ? 'date' : 'text';
-      return `<label>${esc(label)} <span class="req">*</span> <span class="muted small">(belum otomatis — wajib diisi PK)</span></label>`
+      return kepala
         + `<input id="${prefix}Isian-${k}" type="${tipe}" value="${esc(n[k] || '')}" required aria-required="true" data-isian-tpp="${k}" data-label-isian-tpp="${esc(label)}">`;
     }).join('');
   const opsiJenis = Object.entries(JENIS_DAFTAR_TPP_V462)

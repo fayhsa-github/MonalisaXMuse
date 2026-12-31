@@ -23622,7 +23622,14 @@ function formPesertaSidangV177(b, l) {
   // v1.80 — tingkat risiko pilihan PK saat mendaftarkan peserta:
   // Rendah/Sedang/Tinggi (tidak peka huruf); kosong = tidak diubah
   // (risiko lama klien tetap), nilai lain ditandai tidak sah.
-  const risikoMentah = b && (b.tingkat_risiko ?? b.risiko ?? b.asesmen_risiko);
+  // v5.00: field Risiko bebas Mobile dihapus (Kriminogenik
+  // sesudah RRI); tingkat risiko badge diturunkan dari
+  // Hasil Risiko (RRI) manual bila tidak dikirim terpisah.
+  const risikoDariRri = b && b.isian
+    ? ({ 'Sangat Tinggi': 'Tinggi' })[b.isian.nilai_rri]
+      || b.isian.nilai_rri : null;
+  const risikoMentah = b && (b.tingkat_risiko ?? b.risiko
+    ?? b.asesmen_risiko ?? risikoDariRri);
   const risikoTeks = risikoMentah === undefined || risikoMentah === null
     ? '' : String(risikoMentah).trim();
   const risikoCocok = ['Rendah', 'Sedang', 'Tinggi']

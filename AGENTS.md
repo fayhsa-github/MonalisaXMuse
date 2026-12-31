@@ -493,6 +493,16 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tetap terbaca, Litmas/Pendampingan berjalan tetap
   dikerjakan dari Tugas Saya.
   Test tools/test-v490.mjs.
+- TPP dropdown + Kriminogenik sesudah RRI (v5.00,
+  Fayhsa 31 Des 2026 14:12 WIB): field Daftar Sidang
+  TPP pilihan pasti jadi dropdown web+Mobile (RRI +
+  Kriminogenik Rendah/Sedang/Tinggi/Sangat Tinggi, ISPN
+  Minimum/Medium/Maksimum/Super Maksimum, Residivisme
+  Ya/Tidak, jenis kelamin, kategori, jenis usulan,
+  kelengkapan); field Risiko bebas bawah Mobile
+  dihapus, Kriminogenik sesudah Hasil Risiko (RRI)
+  sebelum ISPN web+Mobile, tingkat risiko badge
+  diturunkan dari RRI manual. Test tools/test-v500.mjs.
 - Dashboard satu pintu (v4.97, Fayhsa 31 Des 2026
   13:19 WIB): Beranda bertab **Ringkasan / Monitoring /
   Peta Sebaran**; menu Monitoring + Peta Sebaran terpisah
