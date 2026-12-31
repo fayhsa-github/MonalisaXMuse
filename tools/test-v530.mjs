@@ -23,7 +23,7 @@ for (const f of ['public/app.js', 'server.js']) {
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v5.30', app.includes("APP_VERSION = 'v5.30'"));
+cek('APP_VERSION v5.30', app.includes("APP_VERSION = 'v5.31'"));
 cek('kunci bukti satu helper web+mobile+koordinat',
   server.includes('function buktiLitmasTerkunciV530')
   && (server.match(/buktiLitmasTerkunciV530\(/g) || []).length >= 4);

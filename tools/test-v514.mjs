@@ -12,7 +12,7 @@ const css = readFileSync('public/style.css', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v5.14', app.includes("APP_VERSION = 'v5.30'"));
+cek('APP_VERSION v5.14', app.includes("APP_VERSION = 'v5.31'"));
 cek('aksiTugasHTML memakai mode pill',
   app.includes("'kiri', 'pill') + ttd; // v5.14"));
 cek('tombol Aksi pill berpanah bawah',
