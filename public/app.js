@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v5.08';
+const APP_VERSION = 'v5.09';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -17432,14 +17432,17 @@ async function openKirimSrikandiModal(id) {
   // Tidak ada lagi checklist, Catat Dikirim, Sudah
   // Ditandatangani, atau Catat Selesai terpisah.
   const selesai508 = ps.status === 'SELESAI' || !!ps.dokumen_id;
+  // v5.09 — modal tidak penuh teks (Fayhsa 31 Des 2026
+  // 15:07 WIB): tanpa baris Litmas/hasil sidang (sudah di
+  // baris Tugas Saya), tanpa perihal, hint satu frasa.
+  // Tinggal nomor surat keluar + pilihan PDF.
   openModal('Kirim Srikandi — ' + (t.klien_nama || ''),
     `<div class="form">
-      <p class="muted small">Litmas <b>${esc(t.litmas_no_permintaan || '')}</b> • Hasil sidang: ${keputusanBadge(ps.keputusan)}</p>
-      ${ps.nomor_surat_keluar ? `<p class="muted small">Nomor surat keluar <b>${esc(ps.nomor_surat_keluar)}</b>${ps.perihal ? ' — ' + esc(ps.perihal) : ''}</p>` : '<p class="muted small">Nomor surat keluar menunggu operator umum.</p>'}
+      ${ps.nomor_surat_keluar ? `<p class="muted small">Nomor surat keluar <b>${esc(ps.nomor_surat_keluar)}</b></p>` : ''}
       ${selesai508
-        ? `<p class="small">PDF bertandatangan sudah terunggah${ps.tgl_kirim_srikandi ? ' • terkirim ' + fmtTgl(ps.tgl_kirim_srikandi) : ''}.</p>`
-        : `<div class="row"><label>PDF bertandatangan dari Srikandi<input type="file" id="finFile" accept="application/pdf" ${ps.nomor_surat_keluar ? '' : 'disabled'}></label></div>
-      <p class="hint">${ps.nomor_surat_keluar ? 'Unggah PDF-nya, Litmas langsung selesai. Maks 10 MB, PDF saja.' : 'Unggahan dibuka sesudah nomor surat keluar tercatat oleh operator umum.'}</p>`}
+        ? `<p class="small">Sudah terunggah${ps.tgl_kirim_srikandi ? ' • ' + fmtTgl(ps.tgl_kirim_srikandi) : ''}</p>`
+        : `<div class="row"><label>PDF bertandatangan<input type="file" id="finFile" accept="application/pdf" ${ps.nomor_surat_keluar ? '' : 'disabled'}></label></div>
+      <p class="hint">${ps.nomor_surat_keluar ? 'Maks 10 MB, PDF saja.' : 'Menunggu nomor surat keluar operator.'}</p>`}
     </div>`,
     `<button class="ghost" onclick="closeModal()">Tutup</button>
      ${ps.dokumen_id ? tombolPreviewHTML('/api/dokumen/' + ps.dokumen_id + '/download', 'Lihat PDF Final Srikandi', 'Laporan Hasil Sidang TPP (Srikandi)', 'ghost') : ''}

@@ -493,6 +493,15 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tetap terbaca, Litmas/Pendampingan berjalan tetap
   dikerjakan dari Tugas Saya.
   Test tools/test-v490.mjs.
+- Modal Kirim Srikandi ringkas teks (v5.09, Fayhsa
+  31 Des 2026 15:07 WIB): modal tidak penuh teks —
+  tanpa baris Litmas/hasil sidang, tanpa perihal,
+  tanpa penjelasan; tinggal nomor surat keluar +
+  pilihan PDF bertandatangan + hint satu frasa
+  ("Maks 10 MB, PDF saja." / "Menunggu nomor surat
+  keluar operator."). Sudah terunggah cukup
+  "Sudah terunggah • tanggal" + Lihat PDF.
+  Test tools/test-v509.mjs.
 - Kirim Srikandi satu langkah (v5.08, Fayhsa 31 Des 2026
   15:07 WIB): modal Kirim Srikandi hanya menampilkan
   nomor/perihal otomatis Buku Surat Keluar + unggah PDF
