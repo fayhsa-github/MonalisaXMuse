@@ -534,6 +534,16 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   Tanpa `per_klien` daftar episode lama tetap untuk
   pemanggil lain. Pengawasan dapat dicari nama/nomor.
   Test tools/test-v492.mjs.
+- Nomor surat keluar Litmas sesudah keputusan Sidang TPP
+  (v4.95, Fayhsa 31 Des 2026 12:36 WIB): nomor dibuat/
+  diterbitkan operator dan pemberitahuan PK hanya sesudah
+  keputusan Sidang TPP Litmas itu tercatat (keputusan
+  baris sidang terakhir Disetujui/Ditolak/Perlu
+  Perbaikan). Antrean lama sebelum keputusan tidak
+  tampil di Buku Register Surat Keluar + badge, endpoint
+  terbitkan menolak 409 tanpa membakar nomor,
+  pemberitahuan lama ditahan tampil + badge sampai
+  keputusan tercatat. Test tools/test-v495.mjs.
 - Download Catatan Hasil Bimbingan + nama fungsi unik
   (v4.72, Fayhsa 30 Des 2026 19:10 WIB): sebab "Klien
   tidak ditemukan" nama fungsi cetakCatatanBimbingan

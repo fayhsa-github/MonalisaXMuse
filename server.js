@@ -5078,6 +5078,11 @@ function pastikanAntreanNomorSuratKeluarV414(litmasId) {
   }
 }
 function sidangDiputuskanLitmasV414(litmasId) {
+  // v4.95 (Fayhsa 31 Des 2026 12:36 WIB): nomor surat keluar
+  // Litmas + pemberitahuannya hanya sesudah keputusan Sidang
+  // TPP. Keputusan yang berlaku adalah baris sidang terakhir;
+  // keputusan lama tidak membuka nomor bila sidang berikutnya
+  // belum diputuskan.
   try {
     const sk = db.prepare(`SELECT keputusan FROM sidang_klien
       WHERE litmas_id IN (?, ?||'.0')
@@ -34866,7 +34871,11 @@ app.get('/api/surat-keluar', requireAuth, gerbangBukuSuratKeluar('lihat'), (req,
     LEFT JOIN litmas l ON l.id=p.litmas_id
     LEFT JOIN klien k ON k.id IN (CAST(l.klien_id AS TEXT), CAST(l.klien_id AS TEXT)||'.0')
     WHERE p.status='MENUNGGU' ORDER BY p.id`).all();
-  const antreanSiap = antrean;
+  // v4.95: antrean lama yang terbentuk sebelum keputusan
+  // Sidang TPP tidak ditampilkan ke operator sampai
+  // keputusannya tercatat.
+  const antreanSiap = antrean.filter(p =>
+    sidangDiputuskanLitmasV414(p.litmas_id));
   res.json({ tahun, jenis: daftarJenisSuratV237('KELUAR', false),
     rows: rows.map(barisBukuKeluarV237),
     antrean: antreanSiap.map(p => ({ id: p.id, litmas_id: p.litmas_id, tugas_id: p.tugas_id,
@@ -34876,8 +34885,8 @@ app.get('/api/surat-keluar', requireAuth, gerbangBukuSuratKeluar('lihat'), (req,
 app.get('/api/surat-keluar/badge', requireAuth, (req, res) => {
   if (!bolehBukuSuratKeluar(req.user, 'lihat')) return res.json({ menunggu: 0 });
   const menunggu = db.prepare(
-    "SELECT COUNT(*) AS c FROM permintaan_nomor_surat WHERE status='MENUNGGU'")
-    .get().c;
+    "SELECT litmas_id FROM permintaan_nomor_surat WHERE status='MENUNGGU'")
+    .all().filter(p => sidangDiputuskanLitmasV414(p.litmas_id)).length;
   res.json({ menunggu });
 });
 app.post('/api/surat-keluar', requireAuth, gerbangBukuSuratKeluar('buat'), (req, res) => {
@@ -34969,6 +34978,13 @@ app.post('/api/permintaan-nomor', requireAuth, (req, res) => {
 app.post('/api/permintaan-nomor/:id/keluarkan', requireAuth, gerbangBukuSuratKeluar('buat'), (req, res) => {
   const p = db.prepare('SELECT * FROM permintaan_nomor_surat WHERE id=?').get(sid(req.params.id));
   if (!p) return res.status(404).json({ error: 'Permohonan nomor tidak ditemukan' });
+  // v4.95 gerbang terakhir di server: operator tidak dapat
+  // menerbitkan nomor (dan PK tidak menerima pemberitahuan)
+  // sebelum keputusan Sidang TPP Litmas ini tercatat, walau
+  // antreannya sudah terbentuk lebih dulu. Nomor tidak terbakar.
+  if (!sidangDiputuskanLitmasV414(p.litmas_id)) {
+    return res.status(409).json({ error: 'Nomor Surat Keluar Penelitian Kemasyarakatan diterbitkan sesudah keputusan Sidang TPP tercatat' });
+  }
   if (p.status === 'SELESAI') {
     return res.json({ ok: true, sudah_ada: true, nomor: p.nomor,
       permintaan: { id: p.id, status: p.status, nomor: p.nomor } });
@@ -36118,18 +36134,33 @@ app.put('/api/jenis-surat/:id', requireAuth, gerbangKelolaJenisSurat, (req, res)
 });
 
 // --- Notifikasi di sistem (punya sendiri saja) ---
+function notifikasiTampilV495(r) {
+  // v4.95: pemberitahuan nomor surat keluar lama yang
+  // terlanjur terbentuk sebelum keputusan Sidang TPP
+  // ditahan tampilannya sampai keputusan itu tercatat.
+  if (!r || r.jenis !== 'NOMOR_SURAT_KELUAR'
+      || r.ref_tabel !== 'permintaan_nomor_surat' || !r.ref_id) return true;
+  try {
+    const p = db.prepare(
+      'SELECT litmas_id FROM permintaan_nomor_surat WHERE id=?')
+      .get(sid(r.ref_id));
+    return !p || sidangDiputuskanLitmasV414(p.litmas_id);
+  } catch (e) { return true; }
+}
 app.get('/api/notifikasi', requireAuth, (req, res) => {
   const rows = db.prepare(`SELECT * FROM notifikasi_sistem
     WHERE user_id IN (?, ?||'.0') ORDER BY id DESC LIMIT 50`)
-    .all(sid(req.user.id), sid(req.user.id));
+    .all(sid(req.user.id), sid(req.user.id))
+    .filter(notifikasiTampilV495);
   res.json({ rows: rows.map(r => ({ id: r.id, jenis: r.jenis, judul: r.judul,
       isi: r.isi, dibaca: !!r.dibaca_pada, created_at: r.created_at })),
     belum_dibaca: rows.filter(r => !r.dibaca_pada).length });
 });
 app.get('/api/notifikasi/badge', requireAuth, (req, res) => {
-  const c = db.prepare(`SELECT COUNT(*) AS c FROM notifikasi_sistem
+  const c = db.prepare(`SELECT * FROM notifikasi_sistem
     WHERE user_id IN (?, ?||'.0') AND dibaca_pada IS NULL`)
-    .get(sid(req.user.id), sid(req.user.id)).c;
+    .all(sid(req.user.id), sid(req.user.id))
+    .filter(notifikasiTampilV495).length;
   res.json({ belum_dibaca: c });
 });
 app.post('/api/notifikasi/baca', requireAuth, (req, res) => {

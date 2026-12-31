@@ -23,7 +23,7 @@ for (const f of ['public/app.js', 'server.js']) {
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.78', app.includes("APP_VERSION = 'v4.94'"));
+cek('APP_VERSION v4.78', app.includes("APP_VERSION = 'v4.95'"));
 cek('mobile antrean + layar validasi kiosk',
   mobileApp.includes('Wajib Lapor Kiosk Menunggu Validasi')
   && mobileApp.includes('function LayarValidasiKiosk')

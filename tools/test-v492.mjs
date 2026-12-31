@@ -21,7 +21,7 @@ for (const f of ['public/app.js', 'server.js',
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.92', app.includes("APP_VERSION = 'v4.94'"));
+cek('APP_VERSION v4.92', app.includes("APP_VERSION = 'v4.95'"));
 const { keaktifanDaftarKlienV492, kelompokPerKlienV492 } =
   require('../lib/daftar-menu-v492.js');
 cek('unit Daftar Klien hanya aktif/berakhir',

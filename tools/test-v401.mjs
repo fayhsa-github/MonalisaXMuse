@@ -24,7 +24,7 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' });
     cek('node --check ' + f, true); } catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.50', app.includes("const APP_VERSION = 'v4.94';"));
+cek('APP_VERSION v4.50', app.includes("const APP_VERSION = 'v4.95';"));
 const css = readFileSync('public/style.css', 'utf8');
 console.log('== Modal bukti ringkas ==');
 cek('judul modal singkat Unggah Bukti',
