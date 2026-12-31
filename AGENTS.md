@@ -493,6 +493,17 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tetap terbaca, Litmas/Pendampingan berjalan tetap
   dikerjakan dari Tugas Saya.
   Test tools/test-v490.mjs.
+- Detail Tugas Mobile ringkas (v5.01, Fayhsa
+  31 Des 2026 14:24 WIB): teks rincian di bawah label
+  dihilangkan supaya tidak terlihat penuh — bawah nama
+  klien (jenis tugas/kategori/nomor/tenggat/deskripsi),
+  label + rincian bawah nomor Surat Perintah, ringkasan
+  perencanaan terbit/belum, penjelasan Anev/finalisasi/
+  pendampingan, rincian bawah label Langkah/Checkpoint,
+  catatan/waktu bukti, Diminta tahap bukti, penjelasan
+  Tambah Bukti. Yang tinggal label, nilai penting
+  (nomor, pemeriksa, Kurang, lokasi), form, dan tombol.
+  Test tools/test-v501.mjs.
 - TPP dropdown + Kriminogenik sesudah RRI (v5.00,
   Fayhsa 31 Des 2026 14:12 WIB): field Daftar Sidang
   TPP pilihan pasti jadi dropdown web+Mobile (RRI +
