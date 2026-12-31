@@ -22514,16 +22514,34 @@ function sekarangLocal() {
 }
 function pendaftaranSidang(s) {
   if (!s) return { terbuka: false, status: 'TUTUP', label: 'Pendaftaran tutup' };
+  // v5.16 — sidang selesai (semua peserta diputuskan) menutup
+  // pendaftaran sendiri, mengalahkan buka manual operator:
+  // tidak perlu tombol tutup, dan tidak bisa dibuka lagi.
+  if (statusSidangTurunan(s) === 'Selesai') {
+    return { terbuka: false, status: 'TUTUP_SELESAI',
+      label: 'Pendaftaran tutup — sidang sudah selesai' };
+  }
+  const waktuSidang = String(s.tanggal || '').slice(0, 10)
+    + ' ' + (/^\d{2}:\d{2}$/.test(String(s.waktu || '')) ? s.waktu : '23:59');
   if (s.pendaftaran_dibuka_manual) {
-    return { terbuka: true, status: 'DIBUKA_LAGI',
-      label: 'Pendaftaran dibuka lagi oleh operator' };
+    // Buka lagi sebelum waktu sidang hanya berlaku sampai
+    // waktu sidang tiba, lalu tutup otomatis seperti biasa.
+    // Buka lagi sesudah waktu sidang (pendaftaran susulan
+    // disengaja operator) tetap terbuka sampai ditutup
+    // operator atau sidang selesai.
+    const dibukaLagi = String(s.pendaftaran_dibuka_lagi_pada || '')
+      .slice(0, 16);
+    if (waktuSidang > sekarangLocal() || dibukaLagi > waktuSidang) {
+      return { terbuka: true, status: 'DIBUKA_LAGI',
+        label: 'Pendaftaran dibuka lagi oleh operator' };
+    }
+    return { terbuka: false, status: 'TUTUP_OTOMATIS',
+      label: 'Pendaftaran tutup otomatis — waktu sidang sudah tiba' };
   }
   if (s.pendaftaran_ditutup_pada) {
     return { terbuka: false, status: 'TUTUP_MANUAL',
       label: 'Pendaftaran ditutup operator' };
   }
-  const waktuSidang = String(s.tanggal || '').slice(0, 10)
-    + ' ' + (/^\d{2}:\d{2}$/.test(String(s.waktu || '')) ? s.waktu : '23:59');
   if (waktuSidang <= sekarangLocal()) {
     return { terbuka: false, status: 'TUTUP_OTOMATIS',
       label: 'Pendaftaran tutup otomatis — waktu sidang sudah tiba' };

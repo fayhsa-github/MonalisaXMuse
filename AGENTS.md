@@ -493,6 +493,17 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tetap terbaca, Litmas/Pendampingan berjalan tetap
   dikerjakan dari Tugas Saya.
   Test tools/test-v490.mjs.
+- Sidang TPP selesai tutup pendaftaran sendiri (v5.16,
+  Fayhsa 31 Des 2026 15:53 WIB): status sidang turunan
+  Selesai (semua peserta diputuskan) menutup pendaftaran
+  otomatis mengalahkan buka manual operator, label
+  "Pendaftaran tutup — sidang sudah selesai", tanpa
+  tombol tutup dan tombol Buka Lagi hilang. Buka lagi
+  sebelum waktu sidang berlaku sampai waktu sidang tiba
+  lalu tutup otomatis; buka lagi sesudah waktu sidang
+  (susulan operator) terbuka sampai ditutup operator
+  atau sidang selesai. Satu sumber pendaftaranSidang
+  server untuk web/Mobile/alur. Test tools/test-v516.mjs.
 - Pilihan Kirim Srikandi tidak boleh tertelan tahap
   (v5.15, Fayhsa 31 Des 2026 15:42 WIB): peserta
   diputuskan final tahap server FINALISASI (Perlu

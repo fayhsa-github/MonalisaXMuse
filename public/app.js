@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v5.15';
+const APP_VERSION = 'v5.16';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -12247,7 +12247,7 @@ async function renderSidangDetail(v, id) {
     <div class="card-head"><h3>Peserta terdaftar (${s.jumlah_peserta ?? (s.items || []).length})</h3>
     <div class="btn-row">
       ${adalahOperatorTppUI() && s.pendaftaran_terbuka ? `<button class="ghost sm" onclick="tutupBukaPendaftaran(${s.id}, 'tutup')">Tutup Pendaftaran</button>` : ''}
-      ${adalahOperatorTppUI() && !s.pendaftaran_terbuka ? `<button class="ghost sm" onclick="tutupBukaPendaftaran(${s.id}, 'buka')">Buka Lagi Pendaftaran</button>` : ''}
+      ${adalahOperatorTppUI() && !s.pendaftaran_terbuka && s.status !== 'Selesai' ? `<button class="ghost sm" onclick="tutupBukaPendaftaran(${s.id}, 'buka')">Buka Lagi Pendaftaran</button>` : ''}
       ${(!ME || ME.peran !== 'PK' || adalahOperatorTppUI() || (s.items || []).length) ? `${tombolPreviewHTML('/api/sidang/' + s.id + '/laporan', '🖨 Laporan Sidang', 'Laporan Sidang TPP', 'ghost sm', 'laporan-sidang-tpp-' + s.id + '.html')}
       ${tombolPreviewHTML('/api/sidang/' + s.id + '/laporan?unduh=1', '⬇ Unduh Laporan', 'Laporan Sidang TPP', 'ghost sm')}` : ''}
       ${s.pendaftaran_terbuka ? `<button class="primary sm" onclick="openAjukanKlienModal(${s.id})">+ Daftarkan dari Antrean</button>` : ''}
@@ -19206,7 +19206,7 @@ async function renderAntrianTPP(v, dariCache) {
       <td data-label="Nama PK">${ringkasanPkHTMLV455(j.ringkasan_pk)}</td>
       <td data-label="Peserta">${j.jumlah_peserta || 0} peserta</td>
       <td data-label="Pendaftaran"><span class="badge ${j.pendaftaran_terbuka ? '' : 'danger'}">${esc(j.pendaftaran_label || '-')}</span></td>
-      <td data-label="Aksi"><div class="btn-row"><button class="ghost sm" onclick="show('sidang', ${j.id})">Detail</button>${operator && j.pendaftaran_terbuka ? `<button class="ghost sm" onclick="tutupBukaPendaftaran(${j.id}, 'tutup')">Tutup</button>` : ''}${operator && !j.pendaftaran_terbuka ? `<button class="ghost sm" onclick="tutupBukaPendaftaran(${j.id}, 'buka')">Buka Lagi</button>` : ''}</div></td></tr>`).join('')}
+      <td data-label="Aksi"><div class="btn-row"><button class="ghost sm" onclick="show('sidang', ${j.id})">Detail</button>${operator && j.pendaftaran_terbuka ? `<button class="ghost sm" onclick="tutupBukaPendaftaran(${j.id}, 'tutup')">Tutup</button>` : ''}${operator && !j.pendaftaran_terbuka && j.status !== 'Selesai' ? `<button class="ghost sm" onclick="tutupBukaPendaftaran(${j.id}, 'buka')">Buka Lagi</button>` : ''}</div></td></tr>`).join('')}
     </tbody></table></div>` : `<p class="muted small">Belum ada jadwal sidang — Operator Sidang TPP membuat jadwalnya dulu.</p>`}
     <div class="section-label">Kasus Layak Sidang (${rowsTampilV455.length})</div>
     ${rowsTampilV455.length ? `<div class="table-wrap"><table class="tabel-rapi-v407 sidang-tabel-v455"><thead><tr><th>Klien</th><th>Usulan / Litmas</th><th>Nama PK</th><th>Layak Sidang</th><th>Pilih Jadwal</th><th></th></tr></thead><tbody>
