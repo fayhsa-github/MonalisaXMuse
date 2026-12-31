@@ -122,7 +122,7 @@ ok(await docxKePdfLibreOffice(Buffer.alloc(0)) === null,
 const app = fs.readFileSync('public/app.js', 'utf8');
 const css = fs.readFileSync('public/style.css', 'utf8');
 const server = fs.readFileSync('server.js', 'utf8');
-ok(app.includes("APP_VERSION = 'v5.06'"), 'APP_VERSION v4.50');
+ok(app.includes("APP_VERSION = 'v5.07'"), 'APP_VERSION v4.50');
 ok(app.includes("preview=docx-pdf") && app.includes('renderAsync')
   && app.includes('renderAltChunks: false')
   && app.includes('renderComments: false'),
