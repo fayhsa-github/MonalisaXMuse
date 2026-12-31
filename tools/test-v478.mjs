@@ -26,7 +26,7 @@ for (const f of ['public/app.js', 'server.js',
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.78', app.includes("APP_VERSION = 'v4.86'"));
+cek('APP_VERSION v4.78', app.includes("APP_VERSION = 'v4.87'"));
 cek('menu web+mobile terkunci + sumber menu',
   app.includes("sumber: 'MENU_SURAT_PERINTAH'")
   && app.includes('sudah dibuat dari tugas, tidak dibuat lagi di menu ini')
@@ -214,8 +214,10 @@ try {
     sv.base + '/api/surat-perintah/' + idPenjamin + '/cetak',
     { headers: { Cookie: pk.cookie } });
   const html = await rCetak.text();
-  cek('cetak penjamin: kop website/pos-el + huruf a/b/c',
-    html.includes('website: https://bapasjakbar.kemenkumham.go.id')
+  cek('cetak penjamin: kop nota dinas alamat/telepon/pos-el + huruf a/b/c',
+    html.includes('Jalan Palmerah Barat V No. 12 Palmerah, Jakarta Barat, 11480')
+    && html.includes('Telepon : 021-5483734')
+    && !html.includes('website:')
     && html.includes('Pos-el : bapas.jakbar@kemenimipas.go.id')
     && html.includes('<ol type="a">'));
   cek('cetak penjamin: Dasar c nomor surat pemohon, bukan register',
@@ -252,7 +254,7 @@ try {
     { headers: { Cookie: pk.cookie } });
   const htmlKlien = await rKlien.text();
   cek('cetak klien: kop + huruf a/b/c + Dasar c surat pemohon',
-    htmlKlien.includes('website: https://bapasjakbar.kemenkumham.go.id')
+    htmlKlien.includes('Pos-el : bapas.jakbar@kemenimipas.go.id') && !htmlKlien.includes('website:')
     && htmlKlien.includes('<ol type="a">')
     && htmlKlien.includes('Nomor : WP.10.PAS.3/B/PK.07.01/227/2026')
     && htmlKlien.includes('untuk Narapidana a.n <b>Klien Contoh478 Bin Penjamin Contoh478.</b>')

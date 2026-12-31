@@ -82,6 +82,7 @@ const totpV279 = require('./lib/totp-v279');
 // v3.63 — fondasi Monalisa Mobile tahap 1 (token sesi per perangkat).
 const mobileV363 = require('./lib/mobile-v363');
 const chatAnevWsV473 = require('./lib/chat-anev-ws-v473'); // v4.73 websocket chat anev
+const kopSuratV487 = require('./lib/kop-surat-v487'); // v4.87 kop semua surat satu sumber
 const webPushV483 = require('./lib/web-push-v483'); // v4.83 web push petugas
 // v3.64 — Monalisa Mobile tahap 2 (detail tugas, bukti lapangan
 // berkoordinat + antre offline idempoten, profil klien ringkas,
@@ -17722,6 +17723,16 @@ app.get('/api/klien/:id', requireAuth, (req, res) => {
   res.json(klienDetail(k, req.user));
 });
 
+// v4.87 kop semua surat satu sumber (lib/kop-surat-v487.js),
+// format persis lampiran Nota Dinas Penyampaian Email Dinas
+// (Fayhsa 31 Des 2026 09:22 WIB): logo kiri, empat baris
+// instansi, alamat, Telepon, Pos-el email dinas, garis ganda
+// hitam; tanpa website/laman, tanpa faksimile.
+function kopBarisSuratV487() { return kopSuratV487.kopBarisSuratV487(INSTANSI); }
+function kopSuratHTMLV487() {
+  return kopSuratV487.kopSuratHTMLV487(INSTANSI, asesmenLogoDataUrlV269(), escHtml);
+}
+
 // ---------- v2.98 — Cetak Profil Klien Profil 360 rapi A4 ----------
 // Fayhsa 22 Des 2026 21:55 WIB: "Kita rapihin ini yuk" + PDF
 // cetakan tombol Cetak Profil Klien Ini (judul Profil
@@ -17946,18 +17957,7 @@ function laporanKlienModelV298(k, user) {
   const dicetak = fmtTglID(hariIniLocal());
   return {
     judul: 'Profil Klien — ' + (d.nama || ''),
-    kop: {
-      logo: asesmenLogoBufferV272(),
-      baris: [
-        { teks: 'KEMENTERIAN IMIGRASI DAN PEMASYARAKATAN REPUBLIK INDONESIA', bold: true, ukuran: 10.5 },
-        { teks: 'DIREKTORAT JENDERAL PEMASYARAKATAN', bold: false, ukuran: 10.5 },
-        { teks: String(INSTANSI.kanwil || 'Kantor Wilayah Daerah Khusus Jakarta').toUpperCase(), bold: false, ukuran: 10.5 },
-        { teks: String(INSTANSI.nama_panjang || INSTANSI.nama).toUpperCase(), bold: true, ukuran: 12.5 },
-        { teks: INSTANSI.alamat_kop || INSTANSI.alamat || '', bold: false, ukuran: 9 },
-        { teks: 'Telepon: ' + (INSTANSI.telepon || '-')
-          + (INSTANSI.email ? ', Pos-el: ' + INSTANSI.email : ''), bold: false, ukuran: 9 },
-      ].filter((b) => bersih(b.teks)),
-    },
+    kop: { logo: asesmenLogoBufferV272(), baris: kopBarisSuratV487() },
     kepala,
     bagian: [
       { judul: 'Identitas', jenis: 'kv', rows: identitas },
@@ -18038,7 +18038,7 @@ function laporanKlienHTMLV298(model) {
 <style>
 @page{size:A4 portrait;margin:9mm 11mm}
 body{font-family:Arial,Helvetica,sans-serif;color:#16283C;font-size:9.5pt;line-height:1.32;margin:0}
-.kop{display:flex;gap:10px;align-items:center;border-bottom:3px double #0B1F3A;padding-bottom:5px}
+.kop{display:flex;gap:10px;align-items:center;border-bottom:4px double #111;padding-bottom:5px}
 .kop-logo{width:58px;height:58px;object-fit:contain;flex:none}
 .kop-teks{text-align:center;flex:1;color:#0B1F3A}
 .kop-tebal{font-weight:bold}
@@ -18176,15 +18176,7 @@ function catatanBimbinganModelV375(cb, k, user) {
   })();
   return {
     judul: 'Catatan Hasil Bimbingan — ' + (d.nama || ''),
-    kop: { logo: asesmenLogoBufferV272(), baris: [
-      { teks: 'KEMENTERIAN IMIGRASI DAN PEMASYARAKATAN REPUBLIK INDONESIA', bold: true, ukuran: 10.5 },
-      { teks: 'DIREKTORAT JENDERAL PEMASYARAKATAN', bold: false, ukuran: 10.5 },
-      { teks: String(INSTANSI.kanwil || 'Kantor Wilayah Daerah Khusus Jakarta').toUpperCase(), bold: false, ukuran: 10.5 },
-      { teks: String(INSTANSI.nama_panjang || INSTANSI.nama).toUpperCase(), bold: true, ukuran: 12.5 },
-      { teks: INSTANSI.alamat_kop || INSTANSI.alamat || '', bold: false, ukuran: 9 },
-      { teks: 'Telepon: ' + (INSTANSI.telepon || '-')
-        + (INSTANSI.email ? ', Pos-el: ' + INSTANSI.email : ''), bold: false, ukuran: 9 },
-    ].filter((b) => bersih(b.teks)) },
+    kop: { logo: asesmenLogoBufferV272(), baris: kopBarisSuratV487() },
     statusKlien,
     baris: [
       ['1. Nama', d.nama || 'Belum tercatat'],
@@ -18239,7 +18231,7 @@ function catatanBimbinganHTMLV375(model) {
 <style>
 @page{size:A4 portrait;margin:9mm 11mm}
 body{font-family:Arial,Helvetica,sans-serif;color:#16283C;font-size:9.5pt;line-height:1.32;margin:0}
-.kop{display:flex;gap:10px;align-items:center;border-bottom:3px double #0B1F3A;padding-bottom:5px}
+.kop{display:flex;gap:10px;align-items:center;border-bottom:4px double #111;padding-bottom:5px}
 .kop-logo{width:76px;height:76px;object-fit:contain;flex:none}
 .kop-teks{text-align:center;flex:1;color:#0B1F3A}
 .kop-tebal{font-weight:bold}
@@ -22815,8 +22807,7 @@ app.get('/api/sidang/:id/rekap-absensi-pk', requireAuth, (req, res) => {
   @page{size:A4 landscape;margin:14mm 12mm}
   tr{break-inside:avoid}thead{display:table-header-group}
   @media print{body{margin:0;max-width:none;padding:0}.noprint{display:none!important}}</style></head><body>
-  <h1>${escHtml(INSTANSI.nama_panjang.toUpperCase())}</h1>
-  <p class="sub">${escHtml(INSTANSI.alamat_kop || INSTANSI.alamat_surat_tugas || '')}${INSTANSI.telepon ? ' • Telepon ' + escHtml(INSTANSI.telepon) : ''}</p><hr>
+  ${kopSuratHTMLV487()}
   <h2>REKAP ABSENSI PESERTA SIDANG TPP</h2>
   <p class="sub">MONALISA • ${escHtml(INSTANSI.nama)}</p>
   <table class="kv"><tbody>
@@ -23785,8 +23776,7 @@ app.get('/api/sidang/:id/laporan', requireAuth, (req, res) => {
   .muted{color:#555;font-size:12px}@page{size:A4;margin:14mm 12mm}
   tr{break-inside:avoid}thead{display:table-header-group}
   @media print{body{margin:0;max-width:none;padding:0}.noprint{display:none!important}}</style></head><body>
-  <h1>${escHtml(INSTANSI.nama_panjang.toUpperCase())}</h1>
-  <p class="sub">${escHtml(INSTANSI.alamat_kop || INSTANSI.alamat_surat_tugas || '')}${INSTANSI.telepon ? ' • Telepon ' + escHtml(INSTANSI.telepon) : ''}</p><hr>
+  ${kopSuratHTMLV487()}
   <h2>${judul}</h2>
   <p class="sub">MONALISA • ${escHtml(INSTANSI.nama)}</p>
   <table class="kv"><tbody>
@@ -30627,14 +30617,7 @@ function renderSprintHTML(sprint, litmas) {
   const tglPermintaan = (litmas.tgl_permintaan || litmas.tgl_surat_pelimpahan) ? fmtTglID(litmas.tgl_permintaan || litmas.tgl_surat_pelimpahan) : '—';
   const nomorSuratPemohon = litmas.no_surat_permintaan || litmas.no_surat_masuk || litmas.no_surat_pelimpahan || litmas.no_permintaan || '—'; // v4.78 Dasar c nomor surat pemohon, bukan register Litmas
   const logoKop = asesmenLogoDataUrlV269();
-  const kop = `<div class="kop">${logoKop ? `<img class="kop-logo" src="${logoKop}" alt="Logo Kementerian Imigrasi dan Pemasyarakatan">` : ''}<div class="kop-teks">
-    <div>KEMENTERIAN IMIGRASI DAN PEMASYARAKATAN REPUBLIK INDONESIA</div>
-    <div>DIREKTORAT JENDERAL PEMASYARAKATAN</div>
-    ${INSTANSI.kanwil ? `<div>${escHtmlSprint(INSTANSI.kanwil.toUpperCase())}</div>` : ''}
-    <div class="kop-bapas">${escHtmlSprint(INSTANSI.nama_panjang.toUpperCase())}</div>
-    <div class="kop-alamat">${escHtmlSprint(INSTANSI.alamat_kop)}${INSTANSI.telepon ? ` Telepon : ${escHtmlSprint(INSTANSI.telepon)}` : ''}${(INSTANSI.website || INSTANSI.email) ? `<br>
-    ${[INSTANSI.website ? 'website: ' + escHtmlSprint(INSTANSI.website) : '', INSTANSI.email ? 'Pos-el : ' + escHtmlSprint(INSTANSI.email) : ''].filter(Boolean).join('; ')}` : ''}</div></div>
-  </div><hr class="kop-garis">`;
+  const kop = `<div class="kop">${logoKop ? `<img class="kop-logo" src="${logoKop}" alt="Logo Kementerian Imigrasi dan Pemasyarakatan">` : ''}<div class="kop-teks">${kopBarisSuratV487().map((b) => `<div${b.bold ? ' class="kop-tebal"' : ''} style="font-size:${b.ukuran}pt">${escHtmlSprint(b.teks)}</div>`).join('')}</div></div><hr class="kop-garis">`;
   const halaman = (untukSatu) => `<section class="halaman">
     ${kop}
     <h1>SURAT PERINTAH</h1>
@@ -30695,9 +30678,9 @@ function renderSprintHTML(sprint, litmas) {
 body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:0;background:#f4f4f4}
 .halaman{background:#fff;max-width:760px;margin:24px auto;padding:30px 44px;box-shadow:0 1px 6px rgba(0,0,0,.15);font-size:13px;line-height:1.45}
 .kop{display:flex;gap:10px;align-items:center;line-height:1.35}.kop-logo{width:76px;height:76px;object-fit:contain;flex:none}.kop-teks{text-align:center;flex:1}
-.kop-bapas{font-weight:bold;font-size:16px}
+.kop-bapas{font-weight:bold;font-size:16px}.kop-tebal{font-weight:bold}
 .kop-alamat{font-size:12px}
-.kop-garis{border:0;border-top:1.6px solid #111;margin:6px 0 14px}
+.kop-garis{border:0;height:3px;border-top:2.4px solid #111;border-bottom:.8px solid #111;margin:6px 0 14px}
 h1{font-size:16px;text-align:center;margin:0;text-decoration:underline}
 .nomor{text-align:center;margin:4px 0 14px}
 .kepala{font-weight:bold;margin:0 0 14px 104px}
@@ -35299,19 +35282,7 @@ function suratPerintahModelV378(r) {
     formatPenjaminV478: ['KUNJUNGAN_PENJAMIN','KUNJUNGAN_KLIEN']
       .includes(r.keperluan_sprint), // v4.78 kedua sprint Litmas persis lampiran Fayhsa (penjamin + klien Lapas/Rutan), halaman 1-2
     judul: 'Surat Perintah — ' + definisi.label,
-    kop: { logo: asesmenLogoBufferV272(), baris: [
-      { teks: 'KEMENTERIAN IMIGRASI DAN PEMASYARAKATAN REPUBLIK INDONESIA', bold: true, ukuran: 10.5 },
-      { teks: 'DIREKTORAT JENDERAL PEMASYARAKATAN', bold: true, ukuran: 10.5 },
-      { teks: String(INSTANSI.kanwil || 'Kantor Wilayah Daerah Khusus Jakarta').toUpperCase(), bold: true, ukuran: 10.5 },
-      { teks: String(INSTANSI.nama_panjang || INSTANSI.nama).toUpperCase(), bold: true, ukuran: 12.5 },
-      // v4.78 kop sprint Litmas persis lampiran halaman 1.
-      { teks: (INSTANSI.alamat_kop || INSTANSI.alamat || '')
-          + (INSTANSI.telepon ? ' Telepon : ' + INSTANSI.telepon : ''),
-        bold: false, ukuran: 9 },
-      { teks: [INSTANSI.website ? 'website: ' + INSTANSI.website : '',
-          INSTANSI.email ? 'Pos-el : ' + INSTANSI.email : '']
-          .filter(Boolean).join('; '), bold: false, ukuran: 9 },
-    ].filter((b) => String(b.teks || '').trim()) },
+    kop: { logo: asesmenLogoBufferV272(), baris: kopBarisSuratV487() },
     nomor: r.nomor,
     namaInstansiPanjang: INSTANSI.nama_panjang || INSTANSI.nama,
     menimbang: pecah(r.menimbang, definisi.menimbang, true),
@@ -35388,7 +35359,7 @@ function suratPerintahHTMLV378(model) {
 <style>
 @page{size:A4 portrait;margin:10mm 12mm}
 body{font-family:Arial,Helvetica,sans-serif;color:${model.formatPenjaminV478 ? '#111' : '#16283C'};font-size:${fontIsi}pt;line-height:1.35;margin:0}
-.kop{display:flex;gap:10px;align-items:center;border-bottom:3px double #0B1F3A;padding-bottom:5px}
+.kop{display:flex;gap:10px;align-items:center;border-bottom:4px double #111;padding-bottom:5px}
 .kop-logo{width:76px;height:76px;object-fit:contain;flex:none}
 .kop-teks{text-align:center;flex:1;color:#0B1F3A}
 .kop-tebal{font-weight:bold}
@@ -36596,15 +36567,7 @@ function modelLaporanPendampinganV468(lap, t) {
         month: 'long', year: 'numeric' }) : null;
   return {
     judul: 'Laporan Pendampingan — ' + (idn.nama || ''),
-    kop: { logo: asesmenLogoBufferV272(), baris: [
-      { teks: 'KEMENTERIAN IMIGRASI DAN PEMASYARAKATAN REPUBLIK INDONESIA', bold: true, ukuran: 10.5 },
-      { teks: 'DIREKTORAT JENDERAL PEMASYARAKATAN', bold: false, ukuran: 10.5 },
-      { teks: String(INSTANSI.kanwil || 'Kantor Wilayah Daerah Khusus Jakarta').toUpperCase(), bold: false, ukuran: 10.5 },
-      { teks: String(INSTANSI.nama_panjang || INSTANSI.nama).toUpperCase(), bold: true, ukuran: 12.5 },
-      { teks: INSTANSI.alamat_kop || INSTANSI.alamat || '', bold: false, ukuran: 9 },
-      { teks: 'Telepon: ' + (INSTANSI.telepon || '-')
-        + (INSTANSI.email ? ', Pos-el: ' + INSTANSI.email : ''), bold: false, ukuran: 9 },
-    ].filter((b) => bersih(b.teks)) },
+    kop: { logo: asesmenLogoBufferV272(), baris: kopBarisSuratV487() },
     tahap: lap.tahap || idn.jenis_pendampingan,
     formatStandar: templatLaporanPendampinganV469
       .formatStandarUntukTahapV469(lap.tahap),
@@ -37395,8 +37358,7 @@ app.get('/api/surat-tugas/:id/cetak', requireAuth, (req, res) => {
   const tglTerbit = new Date((st.tgl_terbit || hariIniLocal()) + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
   res.type('html').send(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Surat Tugas ${escHtml(st.nomor)}</title>
   <style>body{font-family:Georgia,serif;max-width:720px;margin:32px auto;padding:0 24px;color:#111}h1{font-size:15px;text-align:center;margin:0}h2{font-size:17px;text-align:center;margin:6px 0 2px}.sub{text-align:center;font-size:13px}.draft{display:inline-block;border:2px solid #b00;color:#b00;padding:2px 10px;font-weight:bold;letter-spacing:2px;margin:10px auto}table{width:100%;border-collapse:collapse;margin:16px 0}td{padding:6px 8px;vertical-align:top;font-size:14px}td:first-child{width:170px}.ttd{display:flex;justify-content:space-between;margin-top:56px;text-align:center;font-size:14px}.muted{color:#555;font-size:12px}@page{size:A4;margin:14mm 12mm}h1{color:#0B1F3A}hr{border:0;border-top:2px solid #C9A227}table{font-variant-numeric:tabular-nums}tr{break-inside:avoid}@media print{body{margin:0;max-width:none;padding:0}.noprint{display:none!important}}</style></head><body>
-  <h1>${escHtml(INSTANSI.nama_panjang.toUpperCase())}</h1>
-  <p class="sub">${escHtml(INSTANSI.alamat_surat_tugas)} • Direktorat Jenderal Pemasyarakatan</p><hr>
+  ${kopSuratHTMLV487()}
   <div style="text-align:center"><span class="draft">DRAFT — TEMPLATE RESMI MENYUSUL</span></div>
   <h2>SURAT TUGAS</h2>
   <p class="sub">Nomor: <b>${escHtml(st.nomor)}</b></p>
@@ -39716,8 +39678,7 @@ app.get('/api/klien/:id/dokumen-pembimbingan', requireAuth, (req, res) => {
   @page{size:A4;margin:14mm 12mm}
   tr{break-inside:avoid}thead{display:table-header-group}
   @media print{body{margin:0;max-width:none;padding:0}.noprint{display:none!important}}</style></head><body>
-  <h1>${escHtml(INSTANSI.nama_panjang.toUpperCase())}</h1>
-  <p class="sub">${escHtml(INSTANSI.alamat_kop || INSTANSI.alamat_surat_tugas || '')}${INSTANSI.telepon ? ' • Telepon ' + escHtml(INSTANSI.telepon) : ''}</p><hr>
+  ${kopSuratHTMLV487()}
   <h2>${judul}</h2>
   <p class="sub">Standar Bimbingan Klien Pemasyarakatan 2016 • MONALISA • ${escHtml(INSTANSI.nama)}</p>
   ${isi}
@@ -41082,12 +41043,9 @@ function asesmenModelDokumenV272(r, k, instrumen, opsi) {
       + ({ rri: 'RRI', kriminogenik: 'Kebutuhan Kriminogenik',
         ispn: 'ISPN', persetujuan: 'Lembar Persetujuan' }[instrumen] || '')
       + ' — ' + (k.nama || ''),
-    // v2.99 — laman + pos-el kop asesmen dari config instansi
-    // satu sumber (pos-el bapas.jakbar@kemenimipas.go.id),
-    // bukan teks tertanam; pratinjau HTML + PDF membaca ini.
-    kop: { logo: asesmenLogoBufferV272(),
-      laman: INSTANSI.website ? String(INSTANSI.website).replace(/^https?:\/\//, '') : null,
-      posel: INSTANSI.email || null },
+    // v4.87 kop asesmen satu sumber kopBarisSuratV487
+    // (pos-el email dinas di baris kop, tanpa laman).
+    kop: { logo: asesmenLogoBufferV272(), baris: kopBarisSuratV487() },
     halamanIdentitas,
     rapatV284: instrumen === 'rri' || instrumen === 'kriminogenik' || instrumen === 'ispn', // v2.84 RRI, v2.86 Kriminogenik, v2.87 ISPN rapat
     tanpaRahasia: instrumen === 'ispn' || instrumen === 'persetujuan', // v2.87 ISPN, v2.88 Persetujuan: kotak RAHASIA dihapus
@@ -41120,16 +41078,7 @@ function asesmenDokumenHTMLV269(r, k, instrumen, opsi) {
   const model = asesmenModelDokumenV272(r, k, instrumen, opsi);
   const logo = asesmenLogoDataUrlV269();
   const kop = `<div class="kop">${logo ? `<img class="kop-logo" src="${logo}" alt="Logo Kementerian Imigrasi dan Pemasyarakatan">` : ''}
-    <div class="kop-teks">
-      <div>KEMENTERIAN IMIGRASI DAN PEMASYARAKATAN REPUBLIK INDONESIA</div>
-      <div>DIREKTORAT JENDERAL PEMASYARAKATAN</div>
-      <div>KANTOR WILAYAH DAERAH KHUSUS JAKARTA</div>
-      <div class="kop-bapas">BALAI PEMASYARAKATAN KELAS I JAKARTA BARAT</div>
-      <div class="kop-alamat">Jalan Palmerah Barat V No. 12 Palmerah, Jakarta Barat, 11480<br>
-      Telepon: 021-5483734, Faksimile: 021-5483734<br>
-      ${[model.kop.laman ? 'Laman: ' + escHtml(model.kop.laman) : '',
-        model.kop.posel ? 'Pos-el: ' + escHtml(model.kop.posel) : '']
-        .filter(Boolean).join(', ')}</div>
+    <div class="kop-teks">${model.kop.baris.map((b) => `<div${b.bold ? ' class="kop-bapas"' : ' class="kop-alamat"'} style="font-size:${b.ukuran}pt">${escHtml(b.teks)}</div>`).join('')}
     </div></div>${model.tanpaRahasia ? '' : `
     <div class="rahasia">R A H A S I A</div>`}`;
   const kvHTML = (rows) => `<table class="kv"><tbody>${rows.map(([l, v]) =>
@@ -41184,7 +41133,7 @@ function asesmenDokumenHTMLV269(r, k, instrumen, opsi) {
 <style>
 @page{size:A4 portrait;margin:${model.rapatV284 ? '12mm 16mm' : '16mm'}}
 body{font-family:Arial,Helvetica,sans-serif;color:#111;font-size:11pt;line-height:1.45;margin:0}
-.kop{display:flex;gap:14px;align-items:flex-start;border-bottom:3px double #0B1F3A;padding-bottom:8px}
+.kop{display:flex;gap:14px;align-items:flex-start;border-bottom:4px double #111;padding-bottom:8px}
 .kop-logo{width:104px;height:104px;object-fit:contain;flex:none;margin-top:-8px}
 .kop-teks{text-align:center;flex:1;font-size:11pt}
 .kop-bapas{font-weight:bold;font-size:13pt}

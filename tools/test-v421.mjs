@@ -18,5 +18,5 @@ ok(teksPdf(pdfK).includes('BUKTI')||teksPdf(pdfK).length>0,'halaman bukti ada');
 const server=fs.readFileSync('server.js','utf8'), app=fs.readFileSync('public/app.js','utf8');
 ok(server.includes('untukKeperluanLitmasV421')&&server.includes('buktiPelaksanaan')&&server.includes('SPAK-SPKP'),'server membedakan + lampiran bukti + SPAK');
 ok(server.includes('BUKTI PELAKSANAAN PERJALANAN DINAS DALAM KOTA'),'cetak HTML ada bukti pelaksanaan');
-ok(app.includes("APP_VERSION = 'v4.86'"),'APP_VERSION v4.50');
+ok(app.includes("APP_VERSION = 'v4.87'"),'APP_VERSION v4.50');
 console.log(`\n${n}/${n} lulus`);

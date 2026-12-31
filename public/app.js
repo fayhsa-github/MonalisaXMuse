@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v4.86';
+const APP_VERSION = 'v4.87';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -13543,7 +13543,7 @@ async function loadLaporan() {
     ${isPK ? '' : infografisBebanPKHTML((d.perPK || []).filter(p => p.beban_lebih), 'PK tetap bisa ditugaskan dengan alasan')}`;
     animateCounters(el);
     const pr = $('#lapPrint');
-    if (pr) pr.innerHTML = `<p class="muted" style="margin:0">${esc(INST.nama_panjang)}</p><h2>${isPK ? 'Laporan Beban Kasus PK' : 'Laporan Bulanan'} — ${esc(d.bulan)}</h2><p class="muted">${isPK ? 'Beban Kasus: ' + esc((ME && ME.nama) || '') + ' • ' : ''}Dicetak ${new Date().toLocaleDateString('id-ID')}</p>
+    if (pr) pr.innerHTML = kopSuratHTMLV487() + `<h2>${isPK ? 'Laporan Beban Kasus PK' : 'Laporan Bulanan'} — ${esc(d.bulan)}</h2><p class="muted">${isPK ? 'Beban Kasus: ' + esc((ME && ME.nama) || '') + ' • ' : ''}Dicetak ${new Date().toLocaleDateString('id-ID')}</p>
     <table class="print-table"><tbody>
       <tr><td>Total klien termasuk arsip</td><td><b>${d.totalKlien}</b></td></tr>
       <tr><td>Keaktifan — Aktif Bimbingan / Berakhir — Arsip / Belum Aktif Bimbingan / Litmas Saja</td><td><b>${d.klienAktif ?? '—'} / ${d.klienBerakhir ?? '—'} / ${d.klienBelumAktif ?? '—'} / ${d.klienLitmasSaja ?? '—'}</b></td></tr>
@@ -18358,6 +18358,19 @@ try { mulaiCarouselLoginV320(); } catch (e) { /* v3.20 carousel gagal tidak mena
 // Spesimen PK lain tidak diambil dari browser — dokumen server
 // (orientasi/kartu/rekap/surat tugas) yang menempelkan spesimen
 // PK terkaitnya.
+// v4.87 kop surat satu pola app.js, format lampiran nota dinas.
+function kopSuratHTMLV487() {
+  const baris = [
+    ['KEMENTERIAN IMIGRASI DAN PEMASYARAKATAN REPUBLIK INDONESIA', 1, 11],
+    ['DIREKTORAT JENDERAL PEMASYARAKATAN', 1, 11],
+    [String(INST.kanwil || 'Kantor Wilayah Daerah Khusus Jakarta').toUpperCase(), 1, 11],
+    [String(INST.nama_panjang || INST.nama || '').toUpperCase(), 1, 13],
+    [INST.alamat_kop || INST.alamat || '', 0, 9.5],
+    [INST.telepon ? 'Telepon : ' + INST.telepon : '', 0, 9.5],
+    [INST.email ? 'Pos-el : ' + INST.email : '', 0, 9.5],
+  ].filter(([t]) => String(t || '').trim());
+  return `<div style="display:flex;gap:12px;align-items:center;font-family:Arial,Helvetica,sans-serif;color:#111"><img src="/logo-kemenimipas.png" alt="Logo Kementerian Imigrasi dan Pemasyarakatan" style="width:84px;height:84px;object-fit:contain;flex:none"><div style="text-align:center;flex:1;line-height:1.35">${baris.map(([t, b, u]) => `<div style="font-size:${u}pt${b ? ';font-weight:bold' : ''}">${esc(t)}</div>`).join('')}</div></div><div style="border-top:2.4px solid #111;border-bottom:.8px solid #111;height:3px;margin:6px 0 14px"></div>`;
+}
 function cetakV16(judul, subjudul, isiHTML) {
   const sayaPk = ME && ME.peran === 'PK';
   const ttdPkHTML = sayaPk && ME.spesimen_ttd_url
@@ -18365,9 +18378,7 @@ function cetakV16(judul, subjudul, isiHTML) {
     : '<br><br><br><br>(........................)';
   let el = document.getElementById('v16Print');
   if (!el) { el = document.createElement('div'); el.id = 'v16Print'; el.className = 'print-only'; document.body.appendChild(el); }
-  el.innerHTML = `<p style="text-align:center;margin-bottom:0"><b>${esc(INST.nama_panjang.toUpperCase())}</b></p>
-  <p style="text-align:center;margin-top:0" class="muted">${esc(INST.alamat_surat_tugas)} • Direktorat Jenderal Pemasyarakatan</p>
-  <hr>
+  el.innerHTML = kopSuratHTMLV487() + `
   <h2 style="text-align:center">${esc(judul)}</h2>
   ${subjudul ? `<p style="text-align:center" class="muted">${esc(subjudul)}</p>` : ''}
   ${isiHTML}
