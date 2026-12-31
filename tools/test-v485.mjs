@@ -11,7 +11,7 @@ const cek=(n,ok,i='')=>{ok?lulus++:gagal++;console.log((ok?'✓ ':'✗ ')+n+(ok?
 const app=readFileSync('public/app.js','utf8');
 const mob=readFileSync('../monalisa-mobile/App.js','utf8');
 const pkg=readFileSync('../monalisa-mobile/package.json','utf8');
-cek('APP_VERSION v4.85',app.includes("APP_VERSION = 'v5.15'"));
+cek('APP_VERSION v4.85',app.includes("APP_VERSION = 'v5.16'"));
 cek('token easing standar + pegas persis web v4.84',
   mob.includes('Easing.bezier(0.22, 1, 0.36, 1)')
   && mob.includes('Easing.bezier(0.34, 1.56, 0.64, 1)'));
