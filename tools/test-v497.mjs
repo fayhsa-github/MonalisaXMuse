@@ -1,4 +1,4 @@
-// v4.97 — sederhanakan dashboard, Monitoring dan Peta
+// v4.98 — sederhanakan dashboard, Monitoring dan Peta
 // Sebaran satu dashboard (Fayhsa 31 Des 2026 13:19 WIB):
 // Beranda bertab Ringkasan/Monitoring/Peta Sebaran, menu
 // Monitoring + Peta terpisah hilang, alamat lama masuk tab
@@ -20,7 +20,7 @@ for (const f of ['public/app.js', 'server.js']) {
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.97', app.includes("APP_VERSION = 'v4.97'"));
+cek('APP_VERSION v4.98', app.includes("APP_VERSION = 'v4.98'"));
 const potong = (awal, akhir) => {
   const a = app.indexOf(awal); if (a < 0) return '';
   const b = app.indexOf(akhir, a + awal.length);

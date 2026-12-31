@@ -23,7 +23,7 @@ for (const f of ['public/app.js', 'server.js',
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.90', app.includes("APP_VERSION = 'v4.97'"));
+cek('APP_VERSION v4.90', app.includes("APP_VERSION = 'v4.98'"));
 const { labelLayananDaftarV490 } = require('../lib/daftar-klien-v490.js');
 const hariIni = '2026-12-31';
 cek('belum aktif: Pendampingan + Litmas Reintegrasi PB satu baris label',

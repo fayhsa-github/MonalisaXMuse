@@ -20,7 +20,7 @@ for (const f of ['public/app.js', 'server.js', 'lib/bukti-dua-tahap-v418.js', 'l
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' }); cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.90', app.includes("APP_VERSION = 'v4.97'"));
+cek('APP_VERSION v4.90', app.includes("APP_VERSION = 'v4.98'"));
 const { tahapBuktiV418, kekuranganTahapV418 } = require('../lib/bukti-dua-tahap-v418.js');
 const lengkapTanpaKorban = tahapBuktiV418({ fotoKlien: 1, suratKlien: 1, suratPenjamin: 1 });
 cek('tanpa korban tahap selesai, kekurangan kosong (tidak mandatori)',
