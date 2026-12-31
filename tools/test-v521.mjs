@@ -21,7 +21,7 @@ for (const f of ['public/app.js', 'server.js']) {
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v5.21', app.includes("APP_VERSION = 'v5.22'"));
+cek('APP_VERSION v5.21', app.includes("APP_VERSION = 'v5.26'"));
 cek('panel: hint hilang + tandai per baris + semua',
   app.includes('Hilang sesudah dibaca atau tindak lanjutnya selesai.')
   && app.includes('Tandai Semua Dibaca')

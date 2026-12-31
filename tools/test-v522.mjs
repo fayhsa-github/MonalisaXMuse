@@ -12,11 +12,11 @@ const server = readFileSync('server.js', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v5.22', app.includes("APP_VERSION = 'v5.22'"));
+cek('APP_VERSION v5.22', app.includes("APP_VERSION = 'v5.26'"));
 // Potong fungsi renderMonitoring saja (Monitoring Progres
 // Litmas menu sendiri tetap punya pipeline tahapnya).
 const mon = app.slice(app.indexOf('async function renderMonitoring('),
-  app.indexOf('async function loadMonitoringList()'));
+  app.indexOf('/* ---------- v3.83'));
 cek('renderMonitoring ada', mon.length > 500);
 cek('kartu Pipeline Alur Litmas hilang',
   !mon.includes('<h3>Pipeline Alur Litmas</h3>'));
@@ -34,12 +34,11 @@ cek('kode Chart.js Monitoring hilang seluruhnya',
   && !app.includes('chart.umd.min.js')
   && !app.includes('hancurkanGrafikMonitoring')
   && !app.includes('perbaruiWarnaGrafikTema'));
-cek('isi Monitoring lain tetap: perhatian, anev, beban, layanan, daftar',
+cek('isi Monitoring lain tetap: perhatian, anev, beban, layanan (daftar alur hilang v5.24)',
   mon.includes('<h3>Alur butuh perhatian</h3>')
   && mon.includes('<h3>Progress Anev</h3>')
   && mon.includes('<h3>Beban per PK</h3>')
   && mon.includes('<h3>Layanan Terpantau</h3>')
-  && mon.includes('<h3>Daftar Alur Kasus</h3>')
   && mon.includes('Alur selesai bulan ini'));
 cek('skeleton tab Monitoring bukan siluet grafik lagi',
   app.includes("monitoring: 'daftar'")
