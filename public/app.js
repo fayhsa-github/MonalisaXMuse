@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v5.10';
+const APP_VERSION = 'v5.12';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -15221,7 +15221,7 @@ async function regWizLoadKedudukan() {
 // status Masuk/Diproses dan bukan Litmas lalu yang dianggap selesai.
 function litmasBerjalanKlienUI(k) {
   return ((k && k.litmas) || []).filter(l =>
-    ['Masuk', 'Diproses'].includes(l.status)
+    ['Masuk', 'Diproses'].includes(l.status_tampilan || l.status) // v5.12
     && (!l.dianggap_selesai || l.pk_id));
 }
 // v1.82 — tab Assign Layanan mode Ubah Data: penyerahan berkas bisa
@@ -16554,7 +16554,7 @@ function aksiTugasHTML(t) {
   // (antrean TPP / sidang / finalisasi) tidak lagi
   // memunculkan tombol tahap lama (Surat Perintah, Unggah
   // Bukti, Asesmen); yang tampil hanya aksi tahap itu
-  // (Daftar Sidang TPP / Kirim Srikandi / nomor terbit)
+  // (Daftar Sidang TPP / Kirim Srikandi)
   // + Detail. Tahap awal tetap sprint + bukti + asesmen.
   const tahapLanjutV506 = !!(t.litmas_id && pel && (
     ['ANTRIAN_TPP', 'SIDANG_TPP', 'FINALISASI'].includes(pel.tahap)
@@ -16573,14 +16573,11 @@ function aksiTugasHTML(t) {
       && utama.kunci !== 'menunggu-surat-keluar')
     items.push({ label: utama.label, ikon: utama.ikon, emas: true,
       onclick: utama.onclick });
-  const ps = pel && pel.pengiriman_srikandi;
-  if (t.litmas_id && ps && ps.diputuskan && ps.status !== 'SELESAI'
-      && !(utama && utama.kunci === 'menunggu-surat-keluar')) {
-    if (ps.nomor_surat_keluar)
-      items.push({ label: 'Nomor surat keluar ' + ps.nomor_surat_keluar, ikon: '✉',
-        nonaktif: true, alasan: 'tercatat oleh operator umum' });
-    // v5.05 — belum bernomor: tanpa tombol menunggu di kipas.
-  }
+  // v5.11 (Fayhsa 31 Des 2026 15:23 WIB) — tombol info
+  // Nomor surat keluar tidak dimunculkan di kipas: nomor
+  // terbaca di kolom Litmas / Tugas, pemberitahuan, dan
+  // modal Kirim Srikandi. Kipas final bernomor tinggal
+  // Kirim Srikandi + Detail.
   if (!items.some(i => i.emas)) {
     const belum = rencanaItems.find(i => i.onclick
       && (i.label.startsWith('Buat Surat Perintah')

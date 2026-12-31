@@ -493,6 +493,12 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tetap terbaca, Litmas/Pendampingan berjalan tetap
   dikerjakan dari Tugas Saya.
   Test tools/test-v490.mjs.
+- Tombol info Nomor surat keluar hilang dari kipas
+  Tugas Saya (v5.11, Fayhsa 31 Des 2026 15:23 WIB):
+  kipas tahap final bernomor tinggal Kirim Srikandi +
+  Detail; nomor terbaca di kolom Litmas/Tugas,
+  pemberitahuan, dan modal Kirim Srikandi.
+  Test tools/test-v511.mjs.
 - Modal Unggah Bukti ringkas (v5.10, Fayhsa
   31 Des 2026 15:14 WIB): tanpa baris nama/Litmas/
   status dan tanpa hint dua tahap/Diminta di modal;
@@ -542,7 +548,7 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   Unggah Bukti, Asesmen) — antrean TPP hanya Daftar
   Sidang TPP + Detail, sidang menunggu keputusan dan
   final belum bernomor hanya Detail, final bernomor
-  Kirim Srikandi + nomor terbit + Detail. Tahap awal
+  Kirim Srikandi + Detail (v5.11). Tahap awal
   tetap sprint + bukti + asesmen; non-Litmas tidak
   berubah. Test tools/test-v506.mjs.
 - Tombol menunggu nomor surat keluar hilang dari kipas
@@ -4237,3 +4243,4 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
 - **Urutan nomor per kode klasifikasi lengkap** (v4.88, Fayhsa 31 Des 2026 10:34 WIB): tiap kode klasifikasi 3 tingkat urutan nomornya sendiri (PK.07.01 sendiri, SA.02.03 sendiri), berlaku semua klasifikasi kedua buku (Surat Keluar per tahun, Surat Perintah lintas tahun, termasuk laporan pendampingan PK.07.02 + antrean nomor Litmas); kode 2 tingkat resmi (KS.03 dst) urut kodenya sendiri dan sah ditambah/diubah. Kunci urutan kode klasifikasi, bukan jenis_id (lib/urut-nomor-klasifikasi-v488.js): baris jenis duplikat berkode sama, kode jenis pernah diubah, klasifikasi baris lama kosong/rusak tidak memecah urutan — nomor terbit ikut terbaca, batal tidak dipakai ulang, tingkat keamanan tidak memisah urutan. Daftar klasifikasi membawa urut_berikutnya per kode, form kedua buku menampilkannya. Test tools/test-v488.mjs.
 - **Mobile Daftar Sidang TPP rapi + perkara otomatis** (v4.98, Fayhsa 31 Des 2026 13:52 WIB): tulisan isian otomatis tidak dimunculkan sebagai daftar teks lepas di Mobile, cukup satu kotak ringkasan hitungan otomatis + form field belum otomatis bertanda *; perkara isian Sidang TPP otomatis dari perkara utama/tindak pidana tertaut/kategori tindak pidana klien digabung pasal tanpa dobel, satu sumber server web+Mobile. Test tools/test-v498.mjs.
 - **Mobile Daftar TPP perkara sembunyi + risiko urut** (v4.99, Fayhsa 31 Des 2026 13:56 WIB): field Perkara tidak dimunculkan di form Mobile Daftar Sidang TPP (otomatis dari registrasi; belum terbaca = kotak peringatan lengkapi di Assign Layanan, bukan form ketik ulang, gerbang kelengkapan tetap); field hasil risiko belum otomatis tampil berurutan Hasil Risiko (RRI) → Kriminogenik → Skor ISPN pada posisi risiko pertama, urutan kolom laporan bulanan tidak berubah. Test tools/test-v499.mjs.
+- **Paket 1 kritis alur audit** (v5.12, Fayhsa 31 Des 2026 15:24 WIB): Srikandi Mobile tidak 500 (perihal dari Litmas tugas, peserta langsung SELESAI satu langkah sama web); satu Litmas berjalan tetap menghalangi Litmas baru sesudah draft/anev/TPP sampai PDF final Srikandi ter-upload (status turunan, UI status_tampilan); finalisasi sebagian peserta tidak menimpa nomor/perihal/dokumen surat bersama peserta lain; Sidang TPP Ditunda boleh daftar ulang, Perlu Perbaikan wajib revisi draft + anev Layak sesudah sidang itu sebelum daftar ulang (web+Mobile); pipeline Monitoring 9 tahap hanya episode Litmas, non-Litmas tidak menggelembungkan Pelaksanaan. Test tools/test-v512.mjs.
