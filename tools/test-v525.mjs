@@ -11,7 +11,7 @@ const css = readFileSync('public/style.css', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v5.28', app.includes("APP_VERSION = 'v5.29'"));
+cek('APP_VERSION v5.28', app.includes("APP_VERSION = 'v5.30'"));
 // Sorotan wilayah: dua lapis di fitur GeoJSON yang sama.
 const sorot = app.slice(app.indexOf('function petaSorotTampilV268'),
   app.indexOf('const PETA_TT_FRAME_V266'));

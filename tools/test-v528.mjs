@@ -12,7 +12,7 @@ const mobile = readFileSync('../monalisa-mobile/App.js', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v5.28', app.includes("APP_VERSION = 'v5.29'"));
+cek('APP_VERSION v5.28', app.includes("APP_VERSION = 'v5.30'"));
 // Bagian Beranda tambahan tanpa kartu Surat Perintah.
 const beranda = mobile.slice(
   mobile.indexOf('function BagianBerandaTambahan'),

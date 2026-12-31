@@ -11,7 +11,7 @@ const app = readFileSync('public/app.js', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v5.23', app.includes("APP_VERSION = 'v5.29'"));
+cek('APP_VERSION v5.23', app.includes("APP_VERSION = 'v5.30'"));
 // Potong fungsi renderPeta saja.
 const awalPeta = app.indexOf('async function renderPeta(');
 const peta = app.slice(awalPeta,
