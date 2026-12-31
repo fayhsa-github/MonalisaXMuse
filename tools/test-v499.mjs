@@ -13,7 +13,7 @@ for (const f of ['public/app.js', 'server.js']) {
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v5.00', app.includes("APP_VERSION = 'v5.02'"));
+cek('APP_VERSION v5.00', app.includes("APP_VERSION = 'v5.04'"));
 const a = mobile.indexOf('Form Daftar Sidang TPP');
 const b = mobile.indexOf('// ---------- Layar Sidang TPP:', a);
 const layar = mobile.slice(a, b);
@@ -32,7 +32,7 @@ cek('urutan risiko disisipkan berurutan di daftar field',
   layar.includes('...risikoBelum,')
   && layar.includes('idxRisiko'));
 cek('penanda bundle TPP dropdown kriminogenik',
-  mobile.includes('Bundle 31 Des 2026 · detail tugas ringkas'));
+  mobile.includes('Bundle 31 Des 2026 · TPP sudah peserta'));
 // Simulasi urutan: field mentah acak master -> risiko berurutan.
 const URUT = ['nilai_rri', 'kriminogenik', 'skor_ispn'];
 const mentah = ['perkaraX', 'nilai_rri', 'residivisme', 'skor_ispn',

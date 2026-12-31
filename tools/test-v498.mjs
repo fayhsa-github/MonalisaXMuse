@@ -16,7 +16,7 @@ for (const f of ['public/app.js', 'server.js']) {
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v5.00', app.includes("APP_VERSION = 'v5.02'"));
+cek('APP_VERSION v5.00', app.includes("APP_VERSION = 'v5.04'"));
 const a = mobile.indexOf('Form Daftar Sidang TPP');
 const b = mobile.indexOf('// ---------- Layar Sidang TPP:', a);
 const layar = mobile.slice(a, b);
@@ -29,7 +29,7 @@ cek('ringkasan hitungan otomatis rapi satu kotak',
 cek('field belum otomatis tetap form bertanda *',
   layar.includes('fieldBelumOtomatis.map'));
 cek('penanda bundle TPP dropdown kriminogenik',
-  mobile.includes('Bundle 31 Des 2026 · detail tugas ringkas'));
+  mobile.includes('Bundle 31 Des 2026 · TPP sudah peserta'));
 cek('perkara otomatis dari perkara utama/tindak pidana/kategori',
   server.includes('perkaraKlien(k, l)')
   && server.includes('k.kategori_tindak_pidana')

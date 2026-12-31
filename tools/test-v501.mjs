@@ -10,7 +10,7 @@ const mobile = readFileSync('../monalisa-mobile/App.js', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v5.01', app.includes("APP_VERSION = 'v5.02'"));
+cek('APP_VERSION v5.01', app.includes("APP_VERSION = 'v5.04'"));
 const a = mobile.indexOf('function LaporanPendampinganMobile');
 const layar = mobile.slice(a, mobile.indexOf('// ---------- Tab Klien', a));
 cek('bawah nama tanpa rincian jenis/tenggat/deskripsi',
@@ -51,6 +51,6 @@ cek('tambah bukti + pendampingan tanpa penjelasan/rincian identitas',
   && !layar.includes('Tempat / Tanggal Lahir:')
   && !layar.includes('Format laporan mengikuti standar'));
 cek('penanda bundle detail tugas ringkas',
-  mobile.includes('Bundle 31 Des 2026 · detail tugas ringkas'));
+  mobile.includes('Bundle 31 Des 2026 · TPP sudah peserta'));
 console.log(`\n${lulus}/${lulus + gagal} lulus`);
 process.exit(gagal ? 1 : 0);

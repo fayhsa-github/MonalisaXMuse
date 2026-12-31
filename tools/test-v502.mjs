@@ -1,4 +1,4 @@
-// v5.02 — Ubah Assign Layanan koreksi sejenis sesudah
+// v5.03 — Ubah Assign Layanan koreksi sejenis sesudah
 // berjalan (Fayhsa 31 Des 2026 14:32 WIB): Litmas PB antre
 // Sidang TPP, PK sudah ditunjuk, simpan perbaikan data
 // dengan jenis yang sama ditolak seolah jenisnya diganti.
@@ -20,7 +20,7 @@ for (const f of ['public/app.js', 'server.js']) {
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v5.02', app.includes("APP_VERSION = 'v5.02'"));
+cek('APP_VERSION v5.04', app.includes("APP_VERSION = 'v5.04'"));
 cek('server: koreksi sejenis dikenali jenis+program sama',
   server.includes('const koreksiSejenisV502 =')
   && server.includes('jenisKedudukanLayanan(jenisLayanan, program, isLitmas) === ked.jenis'));
