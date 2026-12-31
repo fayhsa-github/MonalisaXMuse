@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v5.16';
+const APP_VERSION = 'v5.18';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -16673,6 +16673,50 @@ function renderTugasSayaTable() {
 // semua tombol di modal ini dihilangkan kecuali close (×) bawaan
 // modal + tombol Unduh checklist; aksi tugas lewat tombol di
 // tabel Tugas Saya.
+// v5.17 — Detail Tugas profesional (Fayhsa 31 Des 2026
+// 15:56 WIB "buat yang lebih professional"): keadaan tugas
+// satu definisi untuk kepala, progres, bukti, dan aksi kaki
+// modal. Selesai = status SELESAI, label Alur Selesai, atau
+// dokumen final Srikandi peserta ini sudah terunggah —
+// tugas selesai tidak lagi ditawari Unggah Bukti.
+function detailTugasKeadaanV517(t) {
+  const pel = (t && t.pelaksanaan) || {};
+  const ps = pel.pengiriman_srikandi || {};
+  const checkpoint = (t && t.checkpoint_tahap) || [];
+  const progresSelesai = checkpoint.filter(c => c.sudah).length;
+  const selesai = !!t && (t.status === 'SELESAI'
+    || t.status_turunan === 'SELESAI'
+    || t.progres_litmas_label === 'Alur Selesai'
+    || !!ps.dokumen_id);
+  return { selesai, ps, checkpoint, progresSelesai,
+    progresTotal: checkpoint.length,
+    persen: checkpoint.length
+      ? Math.round(progresSelesai / checkpoint.length * 100) : 0 };
+}
+// v5.18 — label nomor Detail Tugas (Fayhsa 31 Des 2026
+// 16:00 WIB): nomor register klien, nomor register Litmas,
+// dan nomor surat keluar adalah tiga nomor berbeda. Nomor
+// WP.10.PAS.8/... adalah nomor surat, bukan nomor register
+// Litmas; label jenis tugas tidak ditampilkan di kepala.
+function detailTugasNomorV518(t) {
+  const ps = ((t && t.pelaksanaan) || {}).pengiriman_srikandi || {};
+  const nomorSurat = String(ps.nomor_surat_keluar
+    || (t && t.litmas_no_registrasi) || '').trim();
+  const noRegisterLitmas = String(
+    (t && t.litmas_no_permintaan) || '').trim();
+  const checkpoint = (t && t.checkpoint_tahap) || [];
+  const checkpointTerakhir = [...checkpoint].reverse()
+    .find(c => c.sudah && (c.tanggal_label || c.tanggal));
+  return {
+    noRegisterLitmas: noRegisterLitmas
+      && noRegisterLitmas !== nomorSurat ? noRegisterLitmas : '',
+    nomorSurat,
+    selesaiTanggal: ps.tgl_kirim_srikandi
+      || (t && t.tgl_selesai) || '',
+    selesaiTanggalLabel: checkpointTerakhir
+      ? (checkpointTerakhir.tanggal_label || '') : '',
+  };
+}
 async function openDetailTugasModal(id) {
   let t = TGS_ROWS.find(x => x.id === id);
   if (!t) { toast('Tugas tidak ditemukan.', 'err'); return; }
@@ -16682,44 +16726,76 @@ async function openDetailTugasModal(id) {
   } catch (e) { /* pakai baris daftar */ }
   const desk = deskripsiTugasBersih(t);
   const pel = t.pelaksanaan;
-  // v4.05 — Detail Tugas pola baku standar UI
-  // (docs/standar-ui-monalisa.md §8): kepala ringkas
-  // status + tenggat, ringkasan label pendek, timeline
-  // checkpoint vertikal, bukti, aksi tetap di kaki
-  // sticky modal (satu utama, tidak dobel di badan).
+  // v5.17 — kepala meta berlabel, bar progres tahap,
+  // ringkasan hanya yang bermakna, bukti final tampil,
+  // aksi kaki mengikuti keadaan (selesai: Lihat PDF Final
+  // / Tutup, bukan Unggah Bukti).
+  const keadaan517 = detailTugasKeadaanV517(t);
+  const ps517 = keadaan517.ps;
+  const nomor518 = detailTugasNomorV518(t);
+  const meta517 = [
+    noRegTampil(t)
+      ? ['No. Register Klien', esc(noRegTampil(t))] : null,
+    nomor518.noRegisterLitmas
+      ? ['No. Register Litmas', esc(nomor518.noRegisterLitmas)] : null,
+    nomor518.nomorSurat
+      ? ['Nomor Surat Keluar', esc(nomor518.nomorSurat)] : null,
+    [t.deadline ? 'Tenggat' : 'Jadwal', tenggatTugasHTML(t)],
+    keadaan517.selesai
+      ? ['Selesai', nomor518.selesaiTanggal
+          ? fmtTgl(nomor518.selesaiTanggal)
+          : (nomor518.selesaiTanggalLabel
+              ? esc(nomor518.selesaiTanggalLabel)
+              : 'Tanggal belum tercatat')]
+      : (pel && pel.aksi_berikutnya
+          ? ['Berikutnya', esc(pel.aksi_berikutnya.label)] : null),
+  ].filter(Boolean);
+  const ringkasan517 = [
+    desk ? `<dt>Deskripsi</dt><dd>${esc(desk)}</dd>` : '',
+    t.catatan_pk ? `<dt>Catatan saya</dt><dd>${esc(t.catatan_pk)}</dd>` : '',
+    (!keadaan517.selesai && t.pengingat_terakhir)
+      ? `<dt>Pengingat</dt><dd>${pengingatBadge(t.pengingat_terakhir)}${t.fonnte_aktif === 0 ? ' ' + fonnteNonaktifBadge(0) : ''}</dd>` : '',
+  ].join('');
+  const bukti517 = checklistTugasHTML(t)
+    || (ps517.dokumen_id
+      ? `<div class="detail-bukti-final-v517">
+           <span class="detail-bukti-final-label-v517">Laporan Final Srikandi</span>
+           <span class="muted small">${ps517.tgl_kirim_srikandi ? 'Terkirim ' + fmtTgl(ps517.tgl_kirim_srikandi) : 'Sudah terunggah'}${ps517.nomor_surat_keluar ? ' • ' + esc(ps517.nomor_surat_keluar) : ''}</span>
+           ${tombolPreviewHTML('/api/dokumen/' + ps517.dokumen_id + '/download', 'Lihat PDF', 'Laporan Hasil Sidang TPP (Srikandi)', 'ghost sm')}
+         </div>`
+      : '<p class="muted small">Belum ada bukti terunggah.</p>');
   openModal('Detail Tugas',
-    `<div class="form detail-tugas-v405">
-      <div class="detail-kepala-v405">
+    `<div class="form detail-tugas-v405 detail-tugas-v517">
+      <div class="detail-kepala-v405 detail-kepala-v517">
         <div class="detail-kepala-utama-v405">
           <b class="detail-nama-v405">${esc(t.klien_nama || '-')}</b>
           ${tugasBadgeHTML(t)}
         </div>
-        <div class="detail-kepala-meta-v405">
-          <span>${esc(t.jenis_tugas || 'Tugas')}</span>
-          ${noRegTampil(t) ? `<span>${esc(noRegTampil(t))}</span>` : ''}
-          ${(t.litmas_no_tampil || t.litmas_no_permintaan) ? `<span>Litmas ${esc(t.litmas_no_tampil || t.litmas_no_permintaan)}</span>` : ''}
-        </div>
-        <div class="detail-kepala-chip-v405">
-          <span class="meta-penanda">${t.deadline ? 'Tenggat' : 'Jadwal'}: <b>${tenggatTugasHTML(t)}</b></span>
-          ${!t.progres_litmas_label && tahapTugasRingkas(t) ? `<span class="meta-penanda">${esc(tahapTugasRingkas(t))}</span>` : ''}
-          ${pel && pel.aksi_berikutnya ? `<span class="meta-penanda gold">Berikutnya: <b>${esc(pel.aksi_berikutnya.label)}</b></span>` : ''}
-        </div>
+        <dl class="detail-meta-v517">${meta517.map(([label, nilai]) =>
+          `<div class="detail-meta-baris-v517"><dt>${label}</dt><dd>${nilai}</dd></div>`).join('')}
+        </dl>
       </div>
-      ${desk || t.catatan_pk || t.pengingat_terakhir ? `<div class="section-label">Ringkasan</div>
-      <dl class="kv detail-ringkas-v405">
-        ${desk ? `<dt>Deskripsi</dt><dd>${esc(desk)}</dd>` : ''}
-        <dt>Catatan saya</dt><dd>${t.catatan_pk ? esc(t.catatan_pk) : '<span class="muted">Belum ada.</span>'}</dd>
-        ${t.pengingat_terakhir ? `<dt>Pengingat</dt><dd>${pengingatBadge(t.pengingat_terakhir)}${t.fonnte_aktif === 0 ? ' ' + fonnteNonaktifBadge(0) : ''}</dd>` : ''}
-      </dl>` : ''}
-      <div class="section-label">Checkpoint tahap</div>
+      ${ringkasan517 ? `<div class="section-label">Ringkasan</div>
+      <dl class="kv detail-ringkas-v405">${ringkasan517}</dl>` : ''}
+      <div class="detail-progres-kepala-v517">
+        <span class="section-label">Progres tahap</span>
+        ${keadaan517.progresTotal ? `<span class="muted small">${keadaan517.progresSelesai} dari ${keadaan517.progresTotal} tahap selesai</span>` : ''}
+      </div>
+      ${keadaan517.progresTotal ? `<div class="detail-progres-v517" role="progressbar" aria-valuenow="${keadaan517.persen}" aria-valuemin="0" aria-valuemax="100" aria-label="Progres tahap ${keadaan517.persen} persen"><span style="width:${keadaan517.persen}%"></span></div>` : ''}
       ${checkpointTimelineHTMLV405(t) || '<p class="muted small">Belum ada checkpoint tercatat.</p>'}
       <div class="section-label">Bukti</div>
-      ${checklistTugasHTML(t) || '<p class="muted small">Bukti tampil di sini sesudah diunggah.</p>'}
+      ${bukti517}
     </div>`,
     `<button class="ghost" onclick="closeModal(); show('profil',${t.klien_id})">Profil Klien</button>
      <button class="ghost" onclick="openCatatanPkModal(${t.id})">${t.catatan_pk ? 'Ubah Catatan' : '+ Catatan'}</button>
-     ${t.litmas_id ? `<button class="primary" onclick="openLangkahTugasModal(${t.id})">Unggah Bukti</button>`
-       : (t.selesai_otomatis && t.selesai_otomatis.layanan === 'PENDAMPINGAN' && t.status !== 'SELESAI')
+     ${keadaan517.selesai
+       ? (ps517.dokumen_id
+           ? tombolPreviewHTML('/api/dokumen/' + ps517.dokumen_id + '/download', 'Lihat PDF Final Srikandi', 'Laporan Hasil Sidang TPP (Srikandi)', 'primary')
+           : (t.selesai_otomatis && t.selesai_otomatis.laporan_pendampingan)
+             ? `<button class="primary" data-preview-url="${esc(t.selesai_otomatis.laporan_pendampingan.download_url)}" data-preview-judul="Laporan Pendampingan" data-preview-nama="Laporan Pendampingan.pdf">Lihat Laporan Pendampingan</button>`
+             : `<button class="primary" onclick="closeModal()">Tutup</button>`)
+       : t.litmas_id ? `<button class="primary" onclick="openLangkahTugasModal(${t.id})">Unggah Bukti</button>`
+       : (t.selesai_otomatis && t.selesai_otomatis.layanan === 'PENDAMPINGAN')
          ? `<button class="primary" onclick="openLaporanPendampinganModal(${t.id})">Pelaksanaan Pendampingan</button>`
          : (t.selesai_otomatis && t.selesai_otomatis.laporan_pendampingan)
            ? `<button class="primary" data-preview-url="${esc(t.selesai_otomatis.laporan_pendampingan.download_url)}" data-preview-judul="Laporan Pendampingan" data-preview-nama="Laporan Pendampingan.pdf">Lihat Laporan Pendampingan</button>`

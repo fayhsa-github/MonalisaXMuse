@@ -493,6 +493,30 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tetap terbaca, Litmas/Pendampingan berjalan tetap
   dikerjakan dari Tugas Saya.
   Test tools/test-v490.mjs.
+- Label Detail Tugas (v5.18, Fayhsa 31 Des 2026
+  16:00 WIB): kepala Detail Tugas tanpa label jenis
+  tugas; nomor dibedakan tegas **No. Register Klien**,
+  **No. Register Litmas** (episode Litmas), dan
+  **Nomor Surat Keluar** (nomor WP.10.PAS.8/... adalah
+  nomor surat, bukan nomor register Litmas). Tugas
+  selesai meta **Selesai** berisi tanggal selesai
+  (kirim Srikandi/tanggal selesai/checkpoint terakhir),
+  bukan "Berikutnya: Selesai" tanpa tanggal.
+  Test tools/test-v518.mjs.
+- Detail Tugas profesional (v5.17, Fayhsa 31 Des 2026
+  15:56 WIB): kepala eyebrow jenis tugas + nama + badge,
+  meta berlabel (No. Register / No. Litmas / Tenggat /
+  Berikutnya atau Keadaan selesai), bar progres tahap +
+  hitungan tahap selesai di atas timeline checkpoint,
+  ringkasan hanya yang bermakna (catatan/pengingat kosong
+  atau tugas selesai tidak dimunculkan), bagian Bukti
+  menampilkan Laporan Final Srikandi + Lihat PDF bila
+  checklist kosong tetapi dokumen final terunggah (kosong
+  jujur "Belum ada bukti terunggah"). Aksi kaki mengikuti
+  keadaan satu definisi detailTugasKeadaanV517: selesai =
+  Lihat PDF Final Srikandi / Lihat Laporan Pendampingan /
+  Tutup, tidak pernah Unggah Bukti; belum selesai seperti
+  biasa. Test tools/test-v517.mjs.
 - Sidang TPP selesai tutup pendaftaran sendiri (v5.16,
   Fayhsa 31 Des 2026 15:53 WIB): status sidang turunan
   Selesai (semua peserta diputuskan) menutup pendaftaran

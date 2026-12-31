@@ -5841,3 +5841,20 @@ html[data-tema="gelap"] .tombol-salin-v484.tersalin-v484{color:#34D399;border-co
   .aksi-pill-item-v514{min-height:52px;font-size:var(--fs-15);text-align:center}
 }
 @media(prefers-reduced-motion:reduce){.aksi-pill-item-v514{transition:none}}
+
+/* v5.17 — Detail Tugas profesional: kepala meta berlabel,
+   bar progres tahap, bukti final satu baris. Token saja. */
+.detail-kepala-v517{border-left:4px solid var(--gold)}
+.detail-meta-v517{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 16px;margin:14px 0 0;padding-top:12px;border-top:1px solid var(--hairline)}
+.detail-meta-baris-v517 dt{font-size:var(--fs-12);font-weight:600;color:var(--muted);margin:0 0 2px}
+.detail-meta-baris-v517 dd{margin:0;font-size:var(--fs-13);font-weight:600;overflow-wrap:anywhere}
+.detail-progres-kepala-v517{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:16px 0 8px}
+.detail-progres-kepala-v517 .section-label{margin:0}
+.detail-progres-v517{height:6px;border-radius:9999px;background:var(--hairline);overflow:hidden;margin-bottom:12px}
+.detail-progres-v517 span{display:block;height:100%;border-radius:9999px;background:var(--emerald);transition:width .4s ease}
+.detail-bukti-final-v517{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;border:1px solid var(--hairline);border-radius:12px;padding:10px 12px;background:var(--canvas-soft)}
+.detail-bukti-final-label-v517{font-weight:700;font-size:var(--fs-13)}
+.detail-bukti-final-v517 .ghost{margin-left:auto}
+.detail-tugas-v517 .timeline-tgl-v405{font-variant-numeric:tabular-nums}
+@media (max-width:640px){.detail-meta-v517{grid-template-columns:1fr 1fr}}
+@media (prefers-reduced-motion:reduce){.detail-progres-v517 span{transition:none}}
