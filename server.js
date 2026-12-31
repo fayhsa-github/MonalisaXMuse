@@ -23381,10 +23381,18 @@ function isianOtomatisTppV438(s, l, sk) {
   }
   const pasalObj = l ? tempelPasalGabunganV394({},
     l.daftar_pasal_json, l.pasal, l.ref_tindak_pidana_id) : {};
+  // v4.98 — perkara otomatis dari perkara utama, tindak pidana
+  // tertaut (referensi/tabel tindak pidana), atau kategori tindak
+  // pidana klien; PK tidak mengetik ulang perkara yang sudah ada.
+  const pasalPerkara = pasalObj.pasal_gabungan
+    || (l && l.pasal) || (k && k.pasal) || null;
+  const namaPerkara = (l && l.perkara_utama)
+    || (k && k.perkara_utama)
+    || perkaraKlien(k, l)
+    || (k && k.kategori_tindak_pidana) || null;
   const perkara = sidangTppV438.gabungV438([
-    (l && (l.perkara_utama || l.kategori_tindak_pidana))
-      || (k && k.perkara_utama),
-    pasalObj.pasal_gabungan || (l && l.pasal) || (k && k.pasal),
+    namaPerkara,
+    pasalPerkara && namaPerkara !== pasalPerkara ? pasalPerkara : null,
   ], ' — ');
   const alamatPj = pj ? sidangTppV438.gabungV438(
     [pj.alamat, pj.kelurahan, pj.kecamatan], ', ') : null;
