@@ -29901,6 +29901,15 @@ app.put('/api/klien/:id/layanan/:kedudukanId', requireAuth, requireRegistrasi('r
   const errTahapanUbah = validasiTahapanPidana(b, ked);
   if (errTahapanUbah) return res.status(400).json({ error: errTahapanUbah });
 
+  // v5.02 — koreksi data assign yang jenis + programnya SAMA
+  // (mis. nomor register, pemohon, tanggal tahapan pidana,
+  // perkara) boleh disimpan walau PK sudah ditunjuk / alur
+  // sudah berjalan (kasus Fayhsa 31 Des 2026: Litmas PB antre
+  // Sidang TPP ditolak seolah jenisnya diganti). Yang tetap
+  // ditolak sesudah berjalan hanya MENGGANTI jenis layanan.
+  const koreksiSejenisV502 =
+    jenisKedudukanLayanan(jenisLayanan, program, isLitmas) === ked.jenis
+    && String(ked.program || '') === String(program || '');
   // Alur + Litmas tertaut assign ini (tautan utama lewat alur_kasus;
   // cadangan: Litmas Masuk sejenis yang dibuat sejak kedudukan ini).
   let alur = cariAlurEpisode({ kedudukan_id: ked.id });
@@ -29914,6 +29923,14 @@ app.put('/api/klien/:id/layanan/:kedudukanId', requireAuth, requireRegistrasi('r
     const jangkarKed = String(ked.created_at || ked.tgl_mulai || hariIniLocal()).slice(0, 10);
     litmasLama = db.prepare("SELECT * FROM litmas WHERE klien_id IN (?, ?||'.0') AND jenis_litmas=? AND status='Masuk' AND arsip_pada IS NULL AND date(created_at) >= date(?) ORDER BY id DESC LIMIT 1")
       .get(sid(k.id), sid(k.id), ked.program, jangkarKed) || null;
+    // v5.02 — koreksi sejenis: Litmas tertaut yang sudah lewat
+    // status Masuk (mis. antre Sidang TPP) tetap Litmas assign
+    // ini; tanpa ini koreksi tertolak gerbang Litmas berjalan
+    // lain / malah membuat baris Litmas baru.
+    if (!litmasLama && koreksiSejenisV502) {
+      litmasLama = db.prepare("SELECT * FROM litmas WHERE klien_id IN (?, ?||'.0') AND jenis_litmas=? AND arsip_pada IS NULL AND date(created_at) >= date(?) ORDER BY id DESC LIMIT 1")
+        .get(sid(k.id), sid(k.id), ked.program, jangkarKed) || null;
+    }
   }
   if (!alur && litmasLama) alur = cariAlurTerbuka(k.id, litmasLama.id);
 
@@ -29927,15 +29944,15 @@ app.put('/api/klien/:id/layanan/:kedudukanId', requireAuth, requireRegistrasi('r
   const tugasAda = adaBaris("SELECT 1 AS ada FROM tugas_pk WHERE kedudukan_id IN (?, ?||'.0') LIMIT 1", sid(ked.id), sid(ked.id))
     || (litmasLama && adaBaris("SELECT 1 AS ada FROM tugas_pk WHERE litmas_id IN (?, ?||'.0') LIMIT 1", sid(litmasLama.id), sid(litmasLama.id)))
     || (alur && adaBaris("SELECT 1 AS ada FROM tugas_pk WHERE alur_id IN (?, ?||'.0') LIMIT 1", sid(alur.id), sid(alur.id)));
-  if (tugasAda)
+  if (!koreksiSejenisV502 && tugasAda)
     return tolak('Assign layanan ini sudah berjalan: PK sudah ditunjuk sehingga jenis layanannya tidak bisa diubah.');
-  if (alur && !ALUR_TAHAP_AWAL.includes(tahapAlurTurunan(alur)))
+  if (!koreksiSejenisV502 && alur && !ALUR_TAHAP_AWAL.includes(tahapAlurTurunan(alur)))
     return tolak('Assign layanan ini sudah berjalan: alurnya sudah melewati tahap assign layanan sehingga jenis layanannya tidak bisa diubah.');
-  if (alur && adaBaris("SELECT 1 AS ada FROM surat_tugas WHERE alur_id IN (?, ?||'.0') LIMIT 1", sid(alur.id), sid(alur.id)))
+  if (!koreksiSejenisV502 && alur && adaBaris("SELECT 1 AS ada FROM surat_tugas WHERE alur_id IN (?, ?||'.0') LIMIT 1", sid(alur.id), sid(alur.id)))
     return tolak('Assign layanan ini sudah berjalan: surat tugas sudah terbit sehingga jenis layanannya tidak bisa diubah.');
-  if (alur && adaBaris("SELECT 1 AS ada FROM bukti_pelaksanaan WHERE alur_id IN (?, ?||'.0') LIMIT 1", sid(alur.id), sid(alur.id)))
+  if (!koreksiSejenisV502 && alur && adaBaris("SELECT 1 AS ada FROM bukti_pelaksanaan WHERE alur_id IN (?, ?||'.0') LIMIT 1", sid(alur.id), sid(alur.id)))
     return tolak('Assign layanan ini sudah berjalan: pelaksanaan sudah tercatat sehingga jenis layanannya tidak bisa diubah.');
-  if (litmasLama) {
+  if (!koreksiSejenisV502 && litmasLama) {
     if (litmasLama.status !== 'Masuk' || litmasLama.siap_review || litmasLama.legacy_json)
       return tolak('Litmas pada assign ini sudah diproses sehingga jenis layanannya tidak bisa diubah.');
     const litmasBerjalan = ['surat_perintah', 'pengingat_log', 'anev_litmas', 'anev_penugasan', 'sidang_klien', 'finalisasi_laporan', 'dokumen']
@@ -29951,7 +29968,7 @@ app.put('/api/klien/:id/layanan/:kedudukanId', requireAuth, requireRegistrasi('r
     if (berjalanLain.length) return res.status(409).json({ error: pesanLitmasBerjalanV159(berjalanLain[0]) });
   }
   const regTertaut = db.prepare('SELECT * FROM registrasi WHERE kedudukan_id=? ORDER BY id DESC LIMIT 1').get(ked.id) || null;
-  if (regTertaut && (regTertaut.tahap === 'PK_DITUGASKAN' || regTertaut.tahap === 'SELESAI'))
+  if (!koreksiSejenisV502 && regTertaut && (regTertaut.tahap === 'PK_DITUGASKAN' || regTertaut.tahap === 'SELESAI'))
     return tolak('Registrasi untuk assign ini sudah selesai / PK sudah ditugaskan sehingga jenis layanannya tidak bisa diubah.');
   // v3.86 — ubah assign berpindah kelompok wajib lampiran
   // kelompok baru lengkap sebelum disimpan. Dokumen tertaut
@@ -30089,15 +30106,17 @@ app.put('/api/klien/:id/layanan/:kedudukanId', requireAuth, requireRegistrasi('r
       const infoJad = db.prepare("INSERT INTO jadwal (klien_id,jenis,tanggal,keterangan,status,created_by) VALUES (?,?,?,?,'Terjadwal',?)")
         .run(sid(k.id), 'Pendampingan', b.tgl_mulai || ked.tgl_mulai || hariIniLocal(), 'Pengenalan bimbingan', sid(req.user.id));
       jadwalId = infoJad.lastInsertRowid;
-    } else if (!perluJadwal && jadwalPengenalan.length) {
+    } else if (!perluJadwal && jadwalPengenalan.length && !koreksiSejenisV502) {
       for (const j of jadwalPengenalan) db.prepare('DELETE FROM jadwal WHERE id=?').run(j.id);
       catatanArtefak.push(`${jadwalPengenalan.length} jadwal pengenalan bimbingan yang belum berjalan dihapus`);
       jadwalId = null;
     }
     // (c) Catatan menu kerja mengikuti jenis baru: yang lama belum
     // berjalan dibersihkan, yang baru dibuat/ditautkan (v1.49).
-    catatanArtefak.push(...bersihkanCatatanKerjaLama(ked.id, program));
-    if (ked.program === 'KERJA_SOSIAL' && program !== 'KERJA_SOSIAL') {
+    // v5.02 — koreksi sejenis tidak membersihkan artefak
+    // layanan lain yang mungkin sudah berjalan.
+    if (!koreksiSejenisV502) catatanArtefak.push(...bersihkanCatatanKerjaLama(ked.id, program));
+    if (!koreksiSejenisV502 && ked.program === 'KERJA_SOSIAL' && program !== 'KERJA_SOSIAL') {
       const ksLama = db.prepare("SELECT id FROM kerja_sosial WHERE klien_id IN (?, ?||'.0') AND kedudukan_id IS NULL AND status='Berjalan' AND COALESCE(jam_selesai,0)=0 AND (date(created_at) >= date(?) OR tgl_mulai = ?)").all(sid(k.id), sid(k.id), jangkarArtefak, ked.tgl_mulai || jangkarArtefak);
       for (const ks of ksLama) db.prepare('DELETE FROM kerja_sosial WHERE id=?').run(ks.id);
       if (ksLama.length) catatanArtefak.push(`${ksLama.length} baris kerja sosial lama yang belum berjalan dihapus`);
@@ -30145,7 +30164,9 @@ app.put('/api/klien/:id/layanan/:kedudukanId', requireAuth, requireRegistrasi('r
     simpanDaftarPasalEpisodeV394(ked.id, litmasId, b.__daftarPasalV394); // v3.94
     // (e) Alur + audit: perubahan selalu tercatat.
     const alasan = b.alasan ? String(b.alasan).trim() : '';
-    const catatan = `${labelLama} (${ked.program || '-'}) diubah menjadi ${jenisLayanan} (${program}, ${tahapTurunan})`
+    const catatan = (koreksiSejenisV502
+      ? `${jenisLayanan} (${program}, ${tahapTurunan}) data assign diperbaiki (jenis layanan sama)`
+      : `${labelLama} (${ked.program || '-'}) diubah menjadi ${jenisLayanan} (${program}, ${tahapTurunan})`)
       + (litmasId ? ` — Litmas #${litmasId}, tenggat ${deadlineLitmas}` : '')
       + (catatanArtefak.length ? ' — ' + catatanArtefak.join('; ') : '')
       + (alasan ? ` — alasan: ${alasan}` : '');

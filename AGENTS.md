@@ -493,6 +493,15 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tetap terbaca, Litmas/Pendampingan berjalan tetap
   dikerjakan dari Tugas Saya.
   Test tools/test-v490.mjs.
+- Ubah Assign Layanan koreksi sejenis (v5.02, Fayhsa
+  31 Des 2026 14:32 WIB): memperbaiki data assign yang
+  jenis + programnya sama (nomor register, pemohon,
+  tanggal tahapan pidana, perkara) boleh disimpan walau
+  PK sudah ditunjuk / alur berjalan / Litmas antre Sidang
+  TPP; yang ditolak 409 sesudah berjalan hanya mengganti
+  jenis layanan. Koreksi sejenis tidak membersihkan
+  artefak berjalan dan tidak menggeser tahap alur.
+  Test tools/test-v502.mjs.
 - Detail Tugas Mobile ringkas (v5.01, Fayhsa
   31 Des 2026 14:24 WIB): teks rincian di bawah label
   dihilangkan supaya tidak terlihat penuh — bawah nama
