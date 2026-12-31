@@ -127,6 +127,7 @@ const paginasiRingkasV465 = require('./lib/paginasi-ringkas-v465'); // v4.65
 // sistem + digenerate PDF-nya, tanpa tombol Selesai, tanpa
 // upload manual, tanpa Srikandi (Fayhsa 30 Des 2026 11:46).
 const tugasSelesaiOtomatisV468 = require('./lib/tugas-selesai-otomatis-v468');
+const statusSumberV513 = require('./lib/status-sumber-v513'); // v5.13 satu sumber status
 const pdfLaporanPendampinganV468 = require('./lib/pdf-laporan-pendampingan-v468');
 // v4.69 — templat kalimat laporan pendampingan kepolisian/
 // kejaksaan/pengadilan (tahapan sidang) satu sumber server
@@ -5963,18 +5964,49 @@ function tampilanTugasV183(t) {
     // Bukti, dan Laporan Pendampingan tetap bisa dikerjakan.
     // Selesai hanya dari action penutup alurnya (laporan
     // digenerate / hasil tercatat), bukan klik manual lama.
-    const pulih470 = t.status === 'SELESAI' && !otomatis.selesai
-      && otomatis.layanan === 'PENDAMPINGAN';
     return { litmas: null, progres_litmas_label: null,
       selesai_otomatis: otomatis,
-      status_turunan: otomatis.selesai ? 'SELESAI'
-        : (pulih470 ? 'DIPROSES' : t.status) };
+      status_turunan: statusSumberV513.statusTugasTurunanV513({
+        statusTersimpan: t.status, adaLitmas: false,
+        otomatisSelesai: otomatis.selesai,
+        layanan: otomatis.layanan }) };
   }
   const selesaiFinal = laporanFinalTeruploadV177(lit.id);
   return { litmas: lit, progres_litmas_label: progresLitmasV183(lit),
     selesai_otomatis: selesaiOtomatisTugasV468(t),
-    status_turunan: selesaiFinal ? 'SELESAI'
-      : (t.status === 'SELESAI' ? 'DIPROSES' : t.status) };
+    status_turunan: statusSumberV513.statusTugasTurunanV513({
+      statusTersimpan: t.status, adaLitmas: true,
+      selesaiFinal }) };
+}
+// v5.13 — predikat Litmas berjalan SATU teks untuk Beranda,
+// publik, menu Litmas, Mona (lib/status-sumber-v513.js).
+function litmasBerjalanSQLV513(laluBolehBertugas) {
+  return statusSumberV513.litmasBerjalanSQLV513('l', {
+    punyaTugasSQL: litmasPunyaTugasSQL,
+    finalSQL: laporanFinalTeruploadSQL,
+    laluSQL: LITMAS_LALU_SQL, laluBolehBertugas });
+}
+// v5.13 — status tersimpan disinkronkan ke turunan sebelum
+// filter/hitungan/urutan SQL membaca t.status, supaya
+// ketiganya sepakat dengan status tampil. Hanya baris yang
+// berbeda yang ditulis; riwayat tidak dihapus.
+function sinkronStatusTugasV513(rows) {
+  let berubah = 0;
+  for (const t of rows || []) {
+    const turunan = tampilanTugasV183(t).status_turunan;
+    if (!turunan || turunan === t.status) continue;
+    if (turunan === 'SELESAI') {
+      db.prepare(`UPDATE tugas_pk SET status='SELESAI',
+        tgl_selesai=COALESCE(tgl_selesai,?) WHERE id=?`)
+        .run(hariIniLocal(), t.id);
+    } else {
+      db.prepare(`UPDATE tugas_pk SET status=?, tgl_selesai=NULL
+        WHERE id=?`).run(turunan, t.id);
+    }
+    t.status = turunan;
+    berubah++;
+  }
+  return berubah;
 }
 // v1.83 (tambahan Fayhsa: Layanan/Kedudukan Litmas PB masih
 // berlabel Aktif) — label kedudukan episode Litmas tidak pernah
@@ -9290,12 +9322,7 @@ function litmasBerjalanKlienV159(klienId) {
     // tetap menghalangi Litmas baru klien sama.
     return db.prepare(`SELECT l.* FROM litmas l
       WHERE l.klien_id IN (?, ?||'.0') AND l.arsip_pada IS NULL
-        AND ((l.status IN ('Masuk','Diproses')
-          AND (NOT ${LITMAS_LALU_SQL}
-            OR EXISTS (SELECT 1 FROM tugas_pk t159
-              WHERE t159.litmas_id IN (CAST(l.id AS TEXT), CAST(l.id AS TEXT)||'.0'))))
-          OR (l.status='Selesai' AND ${litmasPunyaTugasSQL('l.id')}
-            AND NOT ${laporanFinalTeruploadSQL('l.id')}))
+        AND ${litmasBerjalanSQLV513(true)}
       ORDER BY l.id ASC`).all(sid(klienId), sid(klienId));
   } catch (e) { return []; }
 }
@@ -11397,7 +11424,11 @@ function tugasMobilePkV363(user) {
       litmas: lit ? { id: lit.id, jenis: lit.jenis_litmas || null,
         no_tampil: nomorLitmasTampil(lit),
         status: statusLitmasTurunanV177(lit) } : null };
-  });
+  // v5.13 — urutan mengikuti status turunan tampil, bukan
+  // status tersimpan (sama daftar Tugas Saya web).
+  }).sort((a, b) => ({ BARU: 0, DIPROSES: 1, SELESAI: 2 }[a.status] ?? 2)
+    - ({ BARU: 0, DIPROSES: 1, SELESAI: 2 }[b.status] ?? 2)
+    || b.id - a.id);
 }
 app.get('/api/mobile/v1/tugas', requireMobilePkV363, (req, res) => {
   // v4.04 Tugas Saya mobile jangka pendek + wajib lapor jatuh tempo.
@@ -14645,9 +14676,7 @@ app.get('/api/publik/statistik', (req, res) => {
   const scopeGlobal = { where: 'k.arsip_pada IS NULL', params: [] };
   const barisPartisiPublik = barisPartisiKlien(scopeGlobal);
   const ringkas = ringkasPartisi(barisPartisiPublik);
-  const litmasBerjalan = db.prepare(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE (l.status IN ('Masuk','Diproses')
-    OR (l.status='Selesai' AND ${litmasPunyaTugasSQL('l.id')}
-      AND NOT ${laporanFinalTeruploadSQL('l.id')})) AND NOT ${LITMAS_LALU_SQL} AND l.arsip_pada IS NULL AND ${scopeGlobal.where}`).get().c;
+  const litmasBerjalan = db.prepare(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE ${litmasBerjalanSQLV513()} AND l.arsip_pada IS NULL AND ${scopeGlobal.where}`).get().c;
   const layanan = layananAktifPublikV227(ringkas, barisPartisiPublik, litmasBerjalan);
   const tahun = Number(db.prepare("SELECT strftime('%Y','now','localtime') t").get().t);
   const litmasTahunIni = db.prepare(`SELECT l.id, l.status FROM litmas l JOIN klien k ON k.id=l.klien_id
@@ -15666,9 +15695,7 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   // fallback tgl_diterima/tgl_permintaan, atau tahun tidak terbaca)
   // yang dihitung berjalan; Litmas lalu
   // (tahun < 2027) dianggap sudah selesai dan TIDAK dihitung berjalan.
-  const litmasJalan = q(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE (l.status IN ('Masuk','Diproses')
-    OR (l.status='Selesai' AND ${litmasPunyaTugasSQL('l.id')}
-      AND NOT ${laporanFinalTeruploadSQL('l.id')})) AND NOT ${LITMAS_LALU_SQL} AND l.arsip_pada IS NULL AND ${s.where}`, s.params).c; // v1.77 belum upload final = berjalan
+  const litmasJalan = q(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id WHERE ${litmasBerjalanSQLV513()} AND l.arsip_pada IS NULL AND ${s.where}`, s.params).c; // v5.13 predikat satu sumber
   // v4.91 — kartu Beranda PK sederhana: Pendampingan berjalan
   // dihitung scope menu Pendampingan yang sama (PK pemilik
   // pendampingan/caseload), status turunan belum Selesai sama
@@ -19412,9 +19439,7 @@ app.get('/api/litmas', requireAuth, (req, res) => {
   // litmasJalan di dashboard; bila berjalan=1, param tahun DIABAIKAN
   // (default tahun=2027 akan memotong Litmas tanpa tgl_permintaan yang
   // justru termasuk berjalan).
-  if (req.query.berjalan === '1') { where += ` AND (l.status IN ('Masuk','Diproses')
-      OR (l.status='Selesai' AND ${litmasPunyaTugasSQL('l.id')}
-        AND NOT ${laporanFinalTeruploadSQL('l.id')})) AND NOT ${LITMAS_LALU_SQL}`; }
+  if (req.query.berjalan === '1') { where += ` AND ${litmasBerjalanSQLV513()}`; }
   else if (req.query.tahun === 'tanpa') { where += ` AND ${tahunLitmasSQL('l')} IS NULL`; }
   else if (req.query.tahun && req.query.tahun !== 'semua' && /^\d{4}$/.test(req.query.tahun)) { where += ` AND ${tahunLitmasSQL('l')}=?`; params.push(Number(req.query.tahun)); }
   // v1.25 §8.1 — drill-down rincian Litmas (b)/(c): klien terdaftar
@@ -32780,10 +32805,13 @@ function faktaMonaV319(user, lingkup, opsiFakta) {
   if (lingkup === 'beban') {
     const ringkas = ringkasPartisi(baris);
     const litmasJalan = db.prepare(`SELECT COUNT(*) c FROM litmas l JOIN klien k ON k.id=l.klien_id
-      WHERE l.status IN ('Masuk','Diproses') AND l.arsip_pada IS NULL AND ${litWhere}`)
-      .get(...litParams).c;
+      WHERE ${litmasBerjalanSQLV513()} AND l.arsip_pada IS NULL AND ${litWhere}`)
+      .get(...litParams).c; // v5.13 sama Beranda
     let tugasBerikut = null;
     if (user.peran === 'PK') {
+      try { sinkronStatusTugasV513(db.prepare(
+        'SELECT * FROM tugas_pk WHERE pk_id=?').all(String(user.id))); }
+      catch (e) { /* lanjut status tersimpan */ }
       tugasBerikut = db.prepare(`SELECT t.jenis_tugas, t.deadline, t.litmas_id, t.kedudukan_id, t.registrasi_id, t.klien_id, k.nama AS klien_nama
         FROM tugas_pk t JOIN klien k ON k.id=t.klien_id
         WHERE t.pk_id = ? AND t.status IN ('BARU','DIPROSES') AND k.arsip_pada IS NULL
@@ -32856,7 +32884,7 @@ function faktaMonaV319(user, lingkup, opsiFakta) {
   if (lingkup === 'litmas-berjalan') {
     const rows = db.prepare(`SELECT l.deadline, l.jenis_litmas, l.status, k.nama AS klien_nama, k.kategori, u.nama AS pk_nama
       FROM litmas l JOIN klien k ON k.id=l.klien_id LEFT JOIN users u ON u.id=l.pk_id
-      WHERE l.status IN ('Masuk','Diproses') AND l.arsip_pada IS NULL AND ${litWhere}
+      WHERE ${litmasBerjalanSQLV513()} AND l.arsip_pada IS NULL AND ${litWhere}
       ORDER BY (l.deadline IS NULL), l.deadline ASC, k.nama ASC`).all(...litParams)
       .filter(r => !kategoriMonaV345 || r.kategori === kategoriMonaV345);
     const tampil = rows.slice(0, 15);
@@ -36512,6 +36540,12 @@ app.get('/api/tugas', requireAuth, (req, res) => {
       : ` AND NOT ${pembimbingan465}`;
     if (klienPemb465.length) params.push(...klienPemb465);
   }
+  // v5.13 — filter/hitungan/urutan membaca t.status; sinkronkan
+  // dulu ke turunan tampil untuk lingkup daftar ini.
+  try {
+    sinkronStatusTugasV513(db.prepare(`SELECT t.* FROM tugas_pk t
+      JOIN klien k ON k.id=t.klien_id WHERE ${where}`).all(...params));
+  } catch (e) { /* daftar tetap jalan dari status tersimpan */ }
   if (ringkas465) {
     hitungStatus465 = { BARU: 0, DIPROSES: 0, SELESAI: 0 };
     for (const r of db.prepare(`SELECT t.status AS status, COUNT(*) c
@@ -38214,6 +38248,10 @@ function petaCheckpointV402() {
     layakLit: new Map(), tppLit: new Map(),
     srikandiLit: new Map(), wajlapKlien: new Map(),
     akhirKlien: new Map(), kedInfo: new Map(),
+    // v5.13 checkpoint penutup per layanan (kedudukan)
+    laporanPdpKed: new Map(), pengawasanSelesaiKed: new Map(),
+    jamPenuhKed: new Map(), masaAfterCareKed: new Map(),
+    evaluasiAkhirKed: new Map(),
   };
   const tglRegistrasi464 = new Map();
   for (const r of aman(`SELECT id, kedudukan_id, tgl_diterima,
@@ -38314,6 +38352,39 @@ function petaCheckpointV402() {
   for (const r of aman(`SELECT id, tgl_pengakhiran FROM klien
       WHERE tgl_pengakhiran IS NOT NULL`))
     maxKe(p.akhirKlien, r.id, r.tgl_pengakhiran);
+  // v5.13 — tanggal action penutup tiap layanan, kunci
+  // kedudukan episode (satu definisi selesai v4.68).
+  pastikanTabelLaporanPendampinganV468();
+  for (const r of aman(`SELECT kedudukan_id, final_pada, created_at
+      FROM laporan_pendampingan_v468 WHERE status='FINAL'
+        AND kedudukan_id IS NOT NULL`))
+    minKe(p.laporanPdpKed, r.kedudukan_id, r.final_pada || r.created_at);
+  for (const r of aman(`SELECT kedudukan_id, status,
+      langkah_persiapan_tgl, langkah_lapangan_tgl,
+      langkah_pencatatan_tgl, langkah_pelaporan_tgl,
+      langkah_monitoring_tgl, updated_at FROM pengawasan
+      WHERE kedudukan_id IS NOT NULL`)) {
+    const tglLangkah = [r.langkah_persiapan_tgl, r.langkah_lapangan_tgl,
+      r.langkah_pencatatan_tgl, r.langkah_pelaporan_tgl,
+      r.langkah_monitoring_tgl].filter(Boolean).sort();
+    if (r.status === 'Selesai' || tglLangkah.length === 5)
+      minKe(p.pengawasanSelesaiKed, r.kedudukan_id,
+        tglLangkah[tglLangkah.length - 1] || r.updated_at);
+  }
+  for (const r of aman(`SELECT kedudukan_id, total_jam, jam_selesai,
+      updated_at FROM kerja_sosial WHERE kedudukan_id IS NOT NULL`))
+    if (Number(r.total_jam) > 0
+        && Number(r.jam_selesai || 0) >= Number(r.total_jam))
+      minKe(p.jamPenuhKed, r.kedudukan_id, r.updated_at);
+  for (const r of aman(`SELECT kedudukan_id, tgl_akhir FROM after_care
+      WHERE kedudukan_id IS NOT NULL AND tgl_akhir IS NOT NULL`))
+    if (String(r.tgl_akhir).slice(0, 10) < hariIniLocal())
+      minKe(p.masaAfterCareKed, r.kedudukan_id, r.tgl_akhir);
+  for (const r of aman(`SELECT kedudukan_id, tanggal
+      FROM catatan_bimbingan
+      WHERE jenis_catatan='LATIHAN_KERJA_EVALUASI_AKHIR'
+        AND kedudukan_id IS NOT NULL`))
+    minKe(p.evaluasiAkhirKed, r.kedudukan_id, r.tanggal);
   p.kunci = kunci;
   return p;
 }
@@ -38347,6 +38418,11 @@ function checkpointEpisodeV402(peta, o) {
     srikandi: ambil(p.srikandiLit, e.litmas_id),
     wajib_lapor: ambil(p.wajlapKlien, e.klien_id),
     pengakhiran: ambil(p.akhirKlien, e.klien_id),
+    laporan_pendampingan: ambil(p.laporanPdpKed, e.kedudukan_id),
+    pengawasan_selesai: ambil(p.pengawasanSelesaiKed, e.kedudukan_id),
+    jam_kerja_sosial: ambil(p.jamPenuhKed, e.kedudukan_id),
+    masa_after_care: ambil(p.masaAfterCareKed, e.kedudukan_id),
+    evaluasi_akhir: ambil(p.evaluasiAkhirKed, e.kedudukan_id),
   };
   // v4.03 checkpoint per layanan + v4.12 klasifikasi:
   // Litmas PB berprogram PB tidak boleh terbaca
