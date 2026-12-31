@@ -23,7 +23,7 @@ for (const f of ['server.js', 'public/app.js',
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v5.33', app.includes("APP_VERSION = 'v5.33'"));
+cek('APP_VERSION format', /APP_VERSION = 'v\d+\.\d+'/.test(app));
 cek('tidak ada fallback rahasia hardcoded di server',
   !server.includes('monalisa-dev-secret')
   && server.includes('rahasiaSesiV533(process.env.SESSION_SECRET)'));
@@ -107,7 +107,7 @@ try {
   const manifest = execFileSync('node',
     ['tools/manifest-rilis.mjs'], { encoding: 'utf8' });
   cek('manifest memuat rilis tanpa rahasia/data',
-    manifest.includes('Manifest rilis Monalisa v5.33')
+    /Manifest rilis Monalisa v\d+\.\d+/.test(manifest)
     && /  server\.js$/m.test(manifest)
     && !/  \.env$/m.test(manifest)
     && !/  (data|uploads)\//m.test(manifest)

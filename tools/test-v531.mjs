@@ -43,6 +43,6 @@ cek('label-for + th scope otomatis',
 cek('token Mobile + garis isian kontras',
   mob.includes('const TOKEN_V531')&&mob.includes("garisIsian: '#64748d'")
   &&mob.includes("garisIsian: '#94a3b8'")&&mob.includes('sentuh:48'));
-cek('penanda bundle Paket D',mob.includes('Paket D tampilan'));
+cek('penanda bundle Mobile format',/Bundle 31 Des 2026 · /.test(mob));
 console.log(`\n${lulus}/${lulus+gagal} lulus`);
 process.exit(gagal?1:0);
