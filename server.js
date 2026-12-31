@@ -12552,6 +12552,11 @@ function anevMobileV364(user, lit) {
   const pemeriksaNama = (penugasan && penugasan.pemeriksa_nama)
     || (terakhir && terakhir.pemeriksa_nama) || null;
   return { status_label: statusLabel,
+    // v5.03 (Fayhsa 31 Des 2026 14:44 WIB) — sudah peserta
+    // Sidang TPP: tombol Daftar tidak ditawarkan lagi,
+    // walau hasil anev tetap Layak Sidang.
+    sudah_sidang_tpp: !!sudahSidang,
+    boleh_daftar_tpp: !!(layak && !sudahSidang),
     pemeriksa_nama: pemeriksaNama,
     hasil_label: dianggapLulus ? 'Layak Sidang'
       : (terakhir ? (ANEV_HASIL_LABEL[terakhir.hasil] || terakhir.hasil)
@@ -13033,6 +13038,25 @@ function pendaftaranSidangMobileV364(user, sk) {
     jenis_usulan: sk.jenis_usulan || null,
     asal_permohonan: sk.asal_permohonan || null };
 }
+// v5.03 — peserta Sidang TPP Litmas ini (bila sudah ada):
+// satu sumber status terdaftar untuk form Mobile, supaya
+// PK tidak mengisi form lalu ditolak dobel di akhir.
+function pesertaLitmasMobileV503(lit) {
+  if (!lit) return null;
+  const sk = db.prepare(`SELECT sk.*, s.tanggal AS tanggal_sidang,
+      s.no_sidang, s.jenis_sidang, k.nama AS klien_nama,
+      k.pk_id AS klien_pk_id, l.pk_id AS litmas_pk_id
+    FROM sidang_klien sk
+    JOIN sidang_tpp s ON CAST(s.id AS INTEGER)=CAST(sk.sidang_id AS INTEGER)
+    JOIN klien k ON CAST(k.id AS INTEGER)=CAST(sk.klien_id AS INTEGER)
+    LEFT JOIN litmas l ON CAST(l.id AS INTEGER)=CAST(sk.litmas_id AS INTEGER)
+    WHERE sk.litmas_id IN (?, ?||'.0')
+    ORDER BY sk.id DESC LIMIT 1`).get(sid(lit.id), sid(lit.id));
+  if (!sk) return null;
+  return { ...pendaftaranSidangMobileV364(null, sk),
+    judul: jenisSidangLabelV152(sk.jenis_sidang)
+      + (sk.no_sidang ? ' ' + sk.no_sidang : '') };
+}
 app.get('/api/mobile/v1/sidang-tpp', requireMobilePkV363, (req, res) => {
   const dari = db.prepare(
     "SELECT date('now','localtime','-7 days') d").get().d;
@@ -13062,9 +13086,11 @@ app.get('/api/mobile/v1/sidang-tpp', requireMobilePkV363, (req, res) => {
   // yang otomatis terisi dihitung lengkap dan tidak diisi lagi,
   // PK hanya melengkapi field yang belum otomatis.
   let isianOtomatis = null, jenisDaftarMobile = null;
+  let pendaftaranTugasV503 = null;
   if (req.query.tugas_id) {
     const { lit } = tugasLitmasMobileV364(req.user, req.query.tugas_id);
     if (lit) {
+      pendaftaranTugasV503 = pesertaLitmasMobileV503(lit);
       isianOtomatis = isianOtomatisTppV438(null, lit, null);
       jenisDaftarMobile = sidangTppV462.infoJenisDaftarTppV462(
         sidangTppV462.tentukanJenisDaftarTppV462({
@@ -13074,6 +13100,8 @@ app.get('/api/mobile/v1/sidang-tpp', requireMobilePkV363, (req, res) => {
     }
   }
   res.json({ ok: true, jadwal, pendaftaran_saya: pendaftaranSaya,
+    sudah_peserta: !!pendaftaranTugasV503,
+    pendaftaran_tugas: pendaftaranTugasV503,
     jenis_daftar: jenisDaftarMobile,
     field_isian: jenisDaftarMobile ? jenisDaftarMobile.field
       : sidangTppV438.FIELD_ISIAN_TPP_V438
@@ -13090,6 +13118,13 @@ app.post('/api/mobile/v1/sidang-tpp/:jadwal_id/daftar',
     if (!t) return res.status(404).json({ error: 'Tugas tidak ditemukan' });
     if (!lit) {
       return res.status(400).json({ error: 'Tugas ini bukan tugas Penelitian Kemasyarakatan — peserta Sidang TPP hanya dari Litmas.' });
+    }
+    const pesertaAdaV503 = pesertaLitmasMobileV503(lit);
+    if (pesertaAdaV503) {
+      return res.status(409).json({
+        error: 'Litmas ini sudah jadi peserta Sidang TPP — tidak diajukan dobel ke sidang lain',
+        kode: 'SUDAH_PESERTA_TPP', sudah_peserta: true,
+        pendaftaran: pesertaAdaV503 });
     }
     const pendaftaran = pendaftaranSidang(s);
     if (!pendaftaran.terbuka) {

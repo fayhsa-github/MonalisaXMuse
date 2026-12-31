@@ -493,6 +493,14 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tetap terbaca, Litmas/Pendampingan berjalan tetap
   dikerjakan dari Tugas Saya.
   Test tools/test-v490.mjs.
+- Mobile Daftar Sidang TPP sudah peserta (v5.03, Fayhsa
+  31 Des 2026 14:44 WIB): Litmas yang sudah jadi peserta
+  Sidang TPP tidak ditawari Daftar lagi — tombol Daftar
+  mengikuti boleh_daftar_tpp server (anev Layak DAN belum
+  peserta), form Mobile menampilkan status terdaftar
+  (jadwal + keputusan), POST daftar dobel ditolak 409
+  berkode SUDAH_PESERTA_TPP + pendaftaran existing.
+  Test tools/test-v503.mjs.
 - Ubah Assign Layanan koreksi sejenis (v5.02, Fayhsa
   31 Des 2026 14:32 WIB): memperbaiki data assign yang
   jenis + programnya sama (nomor register, pemohon,
