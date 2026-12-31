@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v5.05';
+const APP_VERSION = 'v5.06';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -16427,7 +16427,9 @@ function aksiTugasHTML(t) {
   const pel = t.pelaksanaan; const alurBaru = !!(pel && pel.alur_baru);
   // Aksi utama sesuai tahap (langkah berikutnya, emas).
   let utama = null;
-  if (alurBaru && pel.tahap === 'ANTRIAN_TPP')
+  if (alurBaru && pel.tahap === 'SIDANG_TPP')
+    utama = null; // v5.06 sudah peserta, menunggu keputusan
+  else if (alurBaru && pel.tahap === 'ANTRIAN_TPP')
     utama = { kunci: 'tpp', label: 'Daftar Sidang TPP', ikon: '⚖',
       onclick: `show('sidang', 'antrean')` };
   else if (pel && pel.pengiriman_srikandi && pel.pengiriman_srikandi.diputuskan && !pel.pengiriman_srikandi.nomor_surat_keluar)
@@ -16547,7 +16549,18 @@ function aksiTugasHTML(t) {
         onclick: `openAsesmenModal(${t.klien_id}, null, {kedudukan_id: ${t.kedudukan_id || 'null'}, litmas_id: ${t.litmas_id || 'null'}, tugas_id: ${t.id}})` }
     : { label: 'Asesmen', ikon: '📋', nonaktif: true,
         alasan: 'asesmen saat tugas dilaksanakan' };
-  const items = [...rencanaItems, unggah, asesmen].filter(Boolean); // v4.14
+  // v5.06 (Fayhsa 31 Des 2026 15:02 WIB) — tombol kipas
+  // disesuaikan status progres: tahap lanjut Litmas
+  // (antrean TPP / sidang / finalisasi) tidak lagi
+  // memunculkan tombol tahap lama (Surat Perintah, Unggah
+  // Bukti, Asesmen); yang tampil hanya aksi tahap itu
+  // (Daftar Sidang TPP / Kirim Srikandi / nomor terbit)
+  // + Detail. Tahap awal tetap sprint + bukti + asesmen.
+  const tahapLanjutV506 = !!(t.litmas_id && pel && (
+    ['ANTRIAN_TPP', 'SIDANG_TPP', 'FINALISASI'].includes(pel.tahap)
+    || (pel.pengiriman_srikandi && pel.pengiriman_srikandi.diputuskan)));
+  const items = tahapLanjutV506 ? []
+    : [...rencanaItems, unggah, asesmen].filter(Boolean); // v4.14
   // Aksi tahap lain + status Nomor surat keluar: lingkaran
   // tambahan sebelum Detail, tidak ada yang hilang.
   // v5.05 (Fayhsa 31 Des 2026 14:58 WIB) — tombol

@@ -493,6 +493,16 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tetap terbaca, Litmas/Pendampingan berjalan tetap
   dikerjakan dari Tugas Saya.
   Test tools/test-v490.mjs.
+- Tombol kipas Tugas Saya mengikuti status progres
+  (v5.06, Fayhsa 31 Des 2026 15:02 WIB): tahap lanjut
+  Litmas (Antrean Sidang TPP / Sidang TPP / Finalisasi)
+  tidak memunculkan tombol tahap lama (Surat Perintah,
+  Unggah Bukti, Asesmen) — antrean TPP hanya Daftar
+  Sidang TPP + Detail, sidang menunggu keputusan dan
+  final belum bernomor hanya Detail, final bernomor
+  Kirim Srikandi + nomor terbit + Detail. Tahap awal
+  tetap sprint + bukti + asesmen; non-Litmas tidak
+  berubah. Test tools/test-v506.mjs.
 - Tombol menunggu nomor surat keluar hilang dari kipas
   Tugas Saya (v5.05, Fayhsa 31 Des 2026 14:58 WIB):
   sesudah keputusan Sidang TPP dan sebelum nomor surat
