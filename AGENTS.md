@@ -493,6 +493,16 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tetap terbaca, Litmas/Pendampingan berjalan tetap
   dikerjakan dari Tugas Saya.
   Test tools/test-v490.mjs.
+- Paket E monolit (v5.32, Fayhsa 31 Des 2026
+  18:29 WIB): pecah monolit per domain TANPA ubah
+  perilaku, satu domain murni per tahap ke lib/
+  (tanpa database/express/env di lib), nama fungsi
+  server tetap, bukti test perilaku lama persis +
+  regresi + boot sandbox. Tahap 1: jenjang PK
+  (lib/jenjang-pk-v532.js) + klasifikasi uploads
+  (lib/uploads-klasifikasi-v532.js); peta domain +
+  urutan berikutnya di docs/paket/
+  v5.32-paket-e-monolit.md. Test tools/test-v532.mjs.
 - Paket D tampilan (v5.31, Fayhsa 31 Des 2026
   18:21 WIB): token dibekukan blok akhir style.css
   (--sentuh 44px, --fokus, --garis-input, radius),

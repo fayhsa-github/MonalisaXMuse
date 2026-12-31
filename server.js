@@ -128,6 +128,12 @@ const paginasiRingkasV465 = require('./lib/paginasi-ringkas-v465'); // v4.65
 // upload manual, tanpa Srikandi (Fayhsa 30 Des 2026 11:46).
 const tugasSelesaiOtomatisV468 = require('./lib/tugas-selesai-otomatis-v468');
 const statusSumberV513 = require('./lib/status-sumber-v513'); // v5.13 satu sumber status
+// v5.32 — Paket E monolit tahap 1: domain jenjang PK +
+// klasifikasi uploads dipindah utuh ke lib murni,
+// nama + perilaku di server tidak berubah.
+const jenjangPkV532 = require('./lib/jenjang-pk-v532');
+const uploadsKlasifikasiV532 =
+  require('./lib/uploads-klasifikasi-v532');
 const pdfLaporanPendampinganV468 = require('./lib/pdf-laporan-pendampingan-v468');
 // v4.69 — templat kalimat laporan pendampingan kepolisian/
 // kejaksaan/pengadilan (tahapan sidang) satu sumber server
@@ -683,92 +689,15 @@ fs.mkdirSync(path.join(__dirname, 'uploads'), { recursive: true });
 // klasifikasi hanya sesudah lolos validasi; yang ditolak dihapus
 // dari _sementara seperti sebelumnya. Sisa di _sementara (mis.
 // server mati di tengah unggah) tidak dirujuk DB dan boleh dihapus.
-const FOLDER_UPLOADS_V177 = path.join(__dirname, 'uploads');
-const FOLDER_SEMENTARA_V177 = path.join(FOLDER_UPLOADS_V177, '_sementara');
-fs.mkdirSync(FOLDER_SEMENTARA_V177, { recursive: true });
-const SLUG_JENIS_DOKUMEN_V177 = {
-  'Surat Permintaan Litmas': 'surat-permintaan-litmas',
-  'Putusan Pengadilan': 'putusan-pengadilan',
-  'KTP': 'ktp',
-  'Surat Penjamin': 'surat-penjamin',
-  'Foto Klien (3 posisi)': 'foto-klien',
-  'Sidik Jari (Daktiloskopi)': 'sidik-jari',
-  'Dokumen Penerimaan Klien': 'dokumen-penerimaan-klien',
-  'Dokumen Lain': 'dokumen-lain',
-  'Surat Tugas Bertandatangan': 'surat-tugas-bertandatangan',
-  'Foto Bukti Pelaksanaan': 'foto-bukti-pelaksanaan',
-  'Foto Wawancara Klien': 'foto-wawancara-klien', // v2.70
-  'Foto Penjamin': 'foto-penjamin', // v2.70
-  'Foto RT/RW Perwakilan Wilayah': 'foto-rt-rw-perwakilan-wilayah', // v2.70
-  'Foto Korban': 'foto-korban', // v4.89
-  'Sprint Bertandatangan': 'sprint-bertandatangan',
-  'Surat Tugas Srikandi': 'surat-tugas-srikandi',
-  'Sprint Litmas': 'sprint-litmas',
-  'Laporan Hasil Sidang TPP (Srikandi)': 'laporan-sidang-tpp-srikandi',
-  'Bukti Pelaksanaan': 'bukti-pelaksanaan',
-  'Laporan Litmas Draft': 'laporan-litmas-draft',
-  'Dokumen Usulan': 'dokumen-usulan',
-};
-function idFolderUploadsV177(id) {
-  let t = String(id ?? '').trim();
-  const m = t.match(/^(\d+)\.0+$/); // id legacy TEXT '123.0' = klien 123
-  if (m) t = m[1];
-  t = t.replace(/[^0-9A-Za-z_-]/g, '_').replace(/^[_-]+|[_-]+$/g, '');
-  return t || 'tanpa-id';
-}
-// Nama berkas unik + aman: cap waktu + acak + nama asli yang
-// dibersihkan (pemisah folder/traversal dari nama kiriman hilang,
-// nama klien mentah tidak pernah jadi path).
-function namaBerkasUploadsV177(namaAsli, awalan) {
-  let aman = String(namaAsli || 'berkas').replace(/[^a-zA-Z0-9._-]/g, '_')
-    .replace(/^\.+/, '').slice(0, 120) || 'berkas';
-  const acak = Math.random().toString(36).slice(2, 10);
-  return `${Date.now()}-${acak}-${awalan ? awalan + '-' : ''}${aman}`;
-}
-function folderKlienV177(klienId, jenis) {
-  const slug = SLUG_JENIS_DOKUMEN_V177[jenis] || 'dokumen-lain';
-  return `klien/${idFolderUploadsV177(klienId)}/${slug}`;
-}
-function folderPenggunaV177(userId) {
-  return `pengguna/${idFolderUploadsV177(userId)}/foto-profil`;
-}
-// v2.08 — spesimen tanda tangan per pengguna, folder sendiri.
-function folderSpesimenTtdV208(userId) {
-  return `pengguna/${idFolderUploadsV177(userId)}/spesimen-ttd`;
-}
-// Resolver satu pintu path tersimpan -> path disk. Menerima path
-// klasifikasi v1.77 DAN nama polos lama di akar uploads/. Menolak
-// (null) path absolut, segmen kosong/'.'/'..', dan backslash,
-// sehingga nilai DB/nama kiriman tidak bisa keluar dari uploads/.
-function pathUploadsAmanV177(pathRelatif) {
-  const t = String(pathRelatif || '').trim();
-  if (!t || t.includes('\\') || t.includes('\0') || path.isAbsolute(t)) return null;
-  const segmen = t.split('/');
-  if (segmen.some(x => !x || x === '.' || x === '..')) return null;
-  const penuh = path.resolve(FOLDER_UPLOADS_V177, ...segmen);
-  if (penuh !== FOLDER_UPLOADS_V177
-      && !penuh.startsWith(FOLDER_UPLOADS_V177 + path.sep)) return null;
-  return penuh;
-}
-function hapusBerkasUploadsV177(pathRelatif) {
-  const penuh = pathUploadsAmanV177(pathRelatif);
-  if (!penuh) return;
-  try { fs.unlinkSync(penuh); } catch (e) { /* sudah tidak ada */ }
-}
-// Pindah berkas sementara multer ke folder klasifikasi; mengembalikan
-// path relatif untuk disimpan di DB. fileObj (req.file) diperbarui
-// path/filename-nya supaya pembersih handler sesudah ini menghapus
-// berkas final, bukan sisa sementara yang sudah berpindah.
-function pindahKeKlasifikasiV177(berkasSementara, folderRelatif, namaBerkas, fileObj) {
-  const rel = `${folderRelatif}/${namaBerkas}`;
-  const tujuan = pathUploadsAmanV177(rel);
-  if (!tujuan) throw new Error('path klasifikasi upload tidak sah');
-  fs.mkdirSync(path.dirname(tujuan), { recursive: true });
-  try { fs.renameSync(berkasSementara, tujuan); }
-  catch (e) { fs.copyFileSync(berkasSementara, tujuan); fs.unlinkSync(berkasSementara); }
-  if (fileObj) { fileObj.path = tujuan; fileObj.filename = rel; }
-  return rel;
-}
+const {
+  FOLDER_UPLOADS_V177, FOLDER_SEMENTARA_V177,
+  SLUG_JENIS_DOKUMEN_V177, idFolderUploadsV177,
+  namaBerkasUploadsV177, folderKlienV177,
+  folderPenggunaV177, folderSpesimenTtdV208,
+  pathUploadsAmanV177, hapusBerkasUploadsV177,
+  pindahKeKlasifikasiV177,
+} = uploadsKlasifikasiV532.buatKlasifikasiUploadsV532(
+  path.join(__dirname, 'uploads'));
 
 // ---------- v2.59 — kompresi gambar server-side ----------
 // Fayhsa: semua hasil lampiran gambar/foto disimpan di server
@@ -4764,45 +4693,12 @@ const tahapMonitoringDariLabelV464 =
   alurEpisode464.tahapMonitoringDariLabel;
 const tahapLamaUntukMonitoring =
   alurEpisode464.tahapLamaUntukMonitoring;
-const JABATAN_FUNGSIONAL = ['PK_PERTAMA', 'PK_MUDA', 'PK_MADYA', 'PK_UTAMA'];
-// v1.71 (penyesuaian Fayhsa 16 Des 2026) — label jabatan PK SELALU
-// jenjang lengkap Pembimbing Kemasyarakatan Ahli Pertama/Muda/Madya/
-// Utama di semua permukaan (profil, daftar user, sprint/surat
-// perintah, surat tugas, pool/beban anev, Monitoring). Kode jenjang
-// dan eligibility anev tidak berubah.
-const JABATAN_LABEL = { PK_PERTAMA: 'Pembimbing Kemasyarakatan Ahli Pertama', PK_MUDA: 'Pembimbing Kemasyarakatan Ahli Muda', PK_MADYA: 'Pembimbing Kemasyarakatan Ahli Madya', PK_UTAMA: 'Pembimbing Kemasyarakatan Ahli Utama' };
-const JABATAN_PERINGKAT = { PK_PERTAMA: 1, PK_MUDA: 2, PK_MADYA: 3, PK_UTAMA: 4 };
-const JENJANG_DARI_KATA_V171 = { pertama: 'PK_PERTAMA', muda: 'PK_MUDA', madya: 'PK_MADYA', utama: 'PK_UTAMA' };
-// Varian teks jabatan lama: "Pembimbing Kemasyarakatan [Ahli]
-// Pertama/Muda/Madya/Utama" dan "PK [Ahli] Pertama/...". Teks
-// generik "Pembimbing Kemasyarakatan" saja bukan jenjang.
-function jenjangDariTeksJabatan(teks) {
-  const t = String(teks || '').trim().toLowerCase().replace(/\s+/g, ' ').replace(/\.+$/, '');
-  const m = t.match(/^(?:pembimbing kemasyarakatan|pk)(?: ahli)? (pertama|muda|madya|utama)$/);
-  return m ? JENJANG_DARI_KATA_V171[m[1]] : null;
-}
-// Derivasi pangkat/golongan: III/a–III/b Ahli Pertama, III/c–III/d
-// Ahli Muda, IV/a–IV/c Ahli Madya, IV/d–IV/e Ahli Utama.
-function jenjangDariPangkat(pangkat) {
-  const m = String(pangkat || '').match(/\b(III|IV)\s*\/\s*([a-eA-E])\b/);
-  if (!m) return null;
-  const gol = m[1] + '/' + m[2].toLowerCase();
-  if (['III/a', 'III/b'].includes(gol)) return 'PK_PERTAMA';
-  if (['III/c', 'III/d'].includes(gol)) return 'PK_MUDA';
-  if (['IV/a', 'IV/b', 'IV/c'].includes(gol)) return 'PK_MADYA';
-  if (['IV/d', 'IV/e'].includes(gol)) return 'PK_UTAMA';
-  return null;
-}
-// SATU sumber jenjang efektif PK: jabatan_fungsional valid > varian
-// teks jabatan lama > pangkat/golongan > bawaan Ahli Pertama.
-function jenjangEfektifPK(userRow) {
-  if (!userRow) return 'PK_PERTAMA';
-  if (JABATAN_FUNGSIONAL.includes(userRow.jabatan_fungsional)) return userRow.jabatan_fungsional;
-  return jenjangDariTeksJabatan(userRow.jabatan)
-    || jenjangDariPangkat(userRow.pangkat_golongan)
-    || 'PK_PERTAMA';
-}
-function labelJabatanPK(userRow) { return JABATAN_LABEL[jenjangEfektifPK(userRow)]; }
+const {
+  JABATAN_FUNGSIONAL, JABATAN_LABEL, JABATAN_PERINGKAT,
+  jenjangDariTeksJabatan, jenjangDariPangkat,
+  jenjangEfektifPK, labelJabatanPK, peringkatJabatan,
+  JABATAN_ANEV, adalahPemeriksaAnev,
+} = jenjangPkV532;
 // v4.56 — info PK penanggung jawab untuk semua jadwal/agenda:
 // nama + jenjang lengkap dari akun PK sumber penugasan yang sama.
 function pkInfoJadwalV456(pkId) {
@@ -4815,11 +4711,6 @@ function pkInfoDariKlienV456(klienId) {
   const k = db.prepare('SELECT pk_id FROM klien WHERE id=?').get(Math.trunc(Number(klienId)) || klienId);
   return pkInfoJadwalV456(k && k.pk_id);
 }
-function peringkatJabatan(userRow) {
-  if (!userRow) return 1;
-  if (userRow.peran && userRow.peran !== 'PK') return JABATAN_PERINGKAT[userRow.jabatan_fungsional] || 1;
-  return JABATAN_PERINGKAT[jenjangEfektifPK(userRow)] || 1;
-}
 // ---------- v1.31 — Anev: pool PK Muda/Madya, hasil mutlak ----------
 // Aturan Fayhsa (final): pemeriksa = semua PK aktif berjabatan
 // fungsional PK Muda/PK Madya saja (PK Utama tidak ada/dilewati, PK
@@ -4830,16 +4721,6 @@ function peringkatJabatan(userRow) {
 // override Kepala/Kasi/pejabat/penulis/Admin). Semua PK boleh tugas
 // Anak+Dewasa, begitu juga anev — tanpa batas seksi; yang tetap:
 // jenjang pemeriksa >= penulis dan tidak memeriksa sendiri.
-const JABATAN_ANEV = ['PK_MUDA', 'PK_MADYA'];
-const PEJABAT_BACA_ANEV = ['KEPALA', 'KASI', 'KASUBSI_REGISTRASI', 'KASUBSI_BIMKEMAS', 'KASUBSI_BIMKER'];
-function adalahPemeriksaAnev(userRow) {
-  // v1.72 — pool dari jenjang EFEKTIF (jabatan_fungsional valid >
-  // teks jabatan > pangkat, helper v1.71), bukan kolom mentah saja:
-  // PK Ahli Muda/Madya yang jabatan_fungsional-nya belum terisi
-  // tetapi pangkat/teks jabatannya jelas tidak lagi hilang dari pool.
-  return !!userRow && userRow.peran === 'PK' && Number(userRow.aktif) !== 0
-    && JABATAN_ANEV.includes(jenjangEfektifPK(userRow));
-}
 function requirePemeriksaAnev(req, res, next) {
   if (!adalahPemeriksaAnev(req.user)) {
     return res.status(403).json({ error: 'Pemeriksaan anev dilakukan oleh Pembimbing Kemasyarakatan Ahli Muda/Ahli Madya yang ditugaskan — peran Anda hanya bisa melihat progresnya.' });
