@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v5.20';
+const APP_VERSION = 'v5.21';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -9415,21 +9415,33 @@ async function ambilNomorSprint(tugasId, litmasId) {
     }
   } catch (e) { toast(e.message, 'err'); }
 }
-// Panel notifikasi di sistem (mis. nomor surat keluar terbit).
+// Panel pemberitahuan di Tugas Saya (mis. nomor surat keluar
+// terbit). v5.21 (Fayhsa 31 Des 2026 16:09 WIB "pemberitahuan
+// di tugas saya itu gak ilang sampe kapan ?"): panel hanya
+// berisi pemberitahuan yang belum dibaca dan tindak lanjutnya
+// belum selesai (server satu sumber) — sudah dibaca atau
+// tindak lanjut selesai langsung hilang dari Tugas Saya,
+// tidak menunggu apa pun. Riwayat tetap tersimpan di server.
 async function persuratanNotifikasiHTML() {
   try {
     const d = await api('/api/notifikasi');
     if (!d.rows || !d.rows.length) return '';
     return `<div class="card anim-in-1" style="margin-bottom:14px">
-      <div class="card-head"><div><h2>Pemberitahuan</h2></div>
-      ${d.belum_dibaca ? `<button class="ghost sm" onclick="persuratanBacaNotifikasi()">Tandai Telah Dibaca</button>` : ''}</div>
-      ${d.rows.slice(0, 5).map(n => `<p style="margin:6px 0">${n.dibaca ? '' : '<span class="badge warn">Baru</span> '}<b>${esc(n.judul)}</b>${n.isi ? `<br><span class="muted small">${esc(n.isi)}</span>` : ''}<br><span class="muted small">${esc(String(n.created_at || '').slice(0, 16))}</span></p>`).join('')}
+      <div class="card-head"><div><h2>Pemberitahuan <span class="badge warn">${d.rows.length} baru</span></h2>
+      <p class="muted small" style="margin:2px 0 0">Hilang sesudah dibaca atau tindak lanjutnya selesai.</p></div>
+      <button class="ghost sm" onclick="persuratanBacaNotifikasi()">Tandai Semua Dibaca</button></div>
+      ${d.rows.slice(0, 5).map(n => `<div style="display:flex;gap:10px;align-items:flex-start;justify-content:space-between;margin:8px 0">
+        <p style="margin:0"><span class="badge warn">Baru</span> <b>${esc(n.judul)}</b>${n.jumlah > 1 ? ` <span class="badge">×${n.jumlah}</span>` : ''}${n.isi ? `<br><span class="muted small">${esc(n.isi)}</span>` : ''}<br><span class="muted small">${esc(String(n.created_at || '').slice(0, 16))}</span></p>
+        <button class="ghost sm" onclick="persuratanBacaNotifikasi(${n.id})">Tandai dibaca</button>
+      </div>`).join('')}
+      ${d.rows.length > 5 ? `<p class="muted small" style="margin:6px 0 0">+${d.rows.length - 5} pemberitahuan baru lain — tandai yang tampil dibaca untuk melihat berikutnya.</p>` : ''}
     </div>`;
   } catch (e) { return ''; }
 }
-async function persuratanBacaNotifikasi() {
+async function persuratanBacaNotifikasi(id) {
   try {
-    await api('/api/notifikasi/baca', { method: 'POST', body: JSON.stringify({}) });
+    await api('/api/notifikasi/baca', { method: 'POST',
+      body: JSON.stringify(id ? { id } : {}) });
     refreshNotifikasiBadge();
     await renderTugasSaya(document.querySelector('#appView'));
   } catch (e) { toast(e.message, 'err'); }

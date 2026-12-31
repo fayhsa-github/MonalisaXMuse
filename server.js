@@ -35045,6 +35045,13 @@ function nomorPersuratanV237(jenis, urut, tahun, tingkat) {
 }
 function buatNotifikasiSistemV237(userId, jenis, judul, isi, refTabel, refId) {
   try {
+    // v5.21: pemberitahuan sama yang belum dibaca tidak
+    // ditumpuk lagi (nomor sama terbit ulang = satu baris).
+    const sudahAda = db.prepare(`SELECT id FROM notifikasi_sistem
+      WHERE user_id IN (?, ?||'.0') AND jenis=? AND judul=?
+        AND COALESCE(isi,'')=COALESCE(?,'') AND dibaca_pada IS NULL
+      LIMIT 1`).get(sid(userId), sid(userId), jenis, judul, isi || null);
+    if (sudahAda) return;
     db.prepare(`INSERT INTO notifikasi_sistem (user_id, jenis, judul, isi, ref_tabel, ref_id)
       VALUES (?,?,?,?,?,?)`).run(sid(userId), jenis, judul, isi || null, refTabel || null, refId || null);
   } catch (e) { console.error('Notifikasi sistem gagal:', e.message); }
@@ -36352,39 +36359,77 @@ app.put('/api/jenis-surat/:id', requireAuth, gerbangKelolaJenisSurat, (req, res)
 });
 
 // --- Notifikasi di sistem (punya sendiri saja) ---
-function notifikasiTampilV495(r) {
-  // v4.95: pemberitahuan nomor surat keluar lama yang
-  // terlanjur terbentuk sebelum keputusan Sidang TPP
-  // ditahan tampilannya sampai keputusan itu tercatat.
-  if (!r || r.jenis !== 'NOMOR_SURAT_KELUAR'
+function notifikasiTampilV521(r) {
+  // v5.21 (Fayhsa 31 Des 2026 16:09 WIB): pemberitahuan hanya
+  // tampil selama belum dibaca DAN tindak lanjutnya belum
+  // selesai. Sudah dibaca = langsung hilang dari Tugas Saya
+  // (riwayat tetap tersimpan, tidak dihapus).
+  if (!r || r.dibaca_pada) return false;
+  if (r.jenis !== 'NOMOR_SURAT_KELUAR'
       || r.ref_tabel !== 'permintaan_nomor_surat' || !r.ref_id) return true;
   try {
     const p = db.prepare(
       'SELECT litmas_id FROM permintaan_nomor_surat WHERE id=?')
       .get(sid(r.ref_id));
-    return !p || sidangDiputuskanLitmasV414(p.litmas_id);
+    if (!p) return true;
+    // v4.95: pemberitahuan lama sebelum keputusan Sidang TPP
+    // ditahan sampai keputusan itu tercatat.
+    if (!sidangDiputuskanLitmasV414(p.litmas_id)) return false;
+    // v5.21: PDF final Srikandi sudah terunggah = tindak
+    // lanjut selesai, pemberitahuan nomor hilang sendiri
+    // walau belum sempat ditandai dibaca.
+    if (laporanFinalTeruploadV177(p.litmas_id)) return false;
+    return true;
   } catch (e) { return true; }
 }
-app.get('/api/notifikasi', requireAuth, (req, res) => {
+const notifikasiTampilV495 = notifikasiTampilV521;
+// Baris tampil satu definisi untuk panel + badge: belum
+// dibaca, tindak lanjut belum selesai, duplikat persis
+// (jenis+judul+isi sama) digabung satu baris berjumlah.
+function notifikasiTampilRowsV521(userId) {
   const rows = db.prepare(`SELECT * FROM notifikasi_sistem
-    WHERE user_id IN (?, ?||'.0') ORDER BY id DESC LIMIT 50`)
-    .all(sid(req.user.id), sid(req.user.id))
-    .filter(notifikasiTampilV495);
+    WHERE user_id IN (?, ?||'.0') AND dibaca_pada IS NULL
+    ORDER BY id DESC LIMIT 200`)
+    .all(sid(userId), sid(userId))
+    .filter(notifikasiTampilV521);
+  const perKunci = new Map();
+  for (const r of rows) {
+    const kunci = [r.jenis, r.judul, r.isi || ''].join('\u0000');
+    if (perKunci.has(kunci)) perKunci.get(kunci).jumlah++;
+    else perKunci.set(kunci, { ...r, jumlah: 1 });
+  }
+  return [...perKunci.values()];
+}
+app.get('/api/notifikasi', requireAuth, (req, res) => {
+  const rows = notifikasiTampilRowsV521(req.user.id);
   res.json({ rows: rows.map(r => ({ id: r.id, jenis: r.jenis, judul: r.judul,
-      isi: r.isi, dibaca: !!r.dibaca_pada, created_at: r.created_at })),
-    belum_dibaca: rows.filter(r => !r.dibaca_pada).length });
+      isi: r.isi, dibaca: false, jumlah: r.jumlah,
+      created_at: r.created_at })),
+    belum_dibaca: rows.length });
 });
 app.get('/api/notifikasi/badge', requireAuth, (req, res) => {
-  const c = db.prepare(`SELECT * FROM notifikasi_sistem
-    WHERE user_id IN (?, ?||'.0') AND dibaca_pada IS NULL`)
-    .all(sid(req.user.id), sid(req.user.id))
-    .filter(notifikasiTampilV495).length;
-  res.json({ belum_dibaca: c });
+  res.json({ belum_dibaca: notifikasiTampilRowsV521(req.user.id).length });
 });
 app.post('/api/notifikasi/baca', requireAuth, (req, res) => {
-  db.prepare(`UPDATE notifikasi_sistem SET dibaca_pada=datetime('now','localtime')
-    WHERE user_id IN (?, ?||'.0') AND dibaca_pada IS NULL`)
-    .run(sid(req.user.id), sid(req.user.id));
+  const id = req.body && req.body.id ? sid(req.body.id) : null;
+  if (id) {
+    // Satu pemberitahuan (+ duplikat persisnya) ditandai
+    // dibaca, lalu hilang dari panel.
+    const r = db.prepare(`SELECT * FROM notifikasi_sistem
+      WHERE id=? AND user_id IN (?, ?||'.0')`)
+      .get(id, sid(req.user.id), sid(req.user.id));
+    if (r) {
+      db.prepare(`UPDATE notifikasi_sistem
+        SET dibaca_pada=datetime('now','localtime')
+        WHERE user_id IN (?, ?||'.0') AND dibaca_pada IS NULL
+          AND jenis=? AND judul=? AND COALESCE(isi,'')=COALESCE(?,'')`)
+        .run(sid(req.user.id), sid(req.user.id), r.jenis, r.judul, r.isi);
+    }
+  } else {
+    db.prepare(`UPDATE notifikasi_sistem SET dibaca_pada=datetime('now','localtime')
+      WHERE user_id IN (?, ?||'.0') AND dibaca_pada IS NULL`)
+      .run(sid(req.user.id), sid(req.user.id));
+  }
   res.json({ ok: true });
 });
 
