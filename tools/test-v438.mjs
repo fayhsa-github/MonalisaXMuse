@@ -17,7 +17,7 @@ for (const f of ['public/app.js', 'server.js', 'lib/sidang-tpp-v438.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' });
     cek('node --check ' + f, true); } catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v5.04'"));
+cek('APP_VERSION v4.50', app.includes("APP_VERSION = 'v5.05'"));
 cek('26 field isian TPP', lib.FIELD_ISIAN_TPP_V438.length === 26);
 cek('label field persis daftar Fayhsa',
   lib.FIELD_ISIAN_TPP_V438[0][1] === 'No Register Litmas'

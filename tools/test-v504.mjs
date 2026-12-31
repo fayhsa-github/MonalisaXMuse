@@ -19,7 +19,7 @@ for (const f of ['public/app.js', 'server.js']) {
     cek('node --check ' + f, true); }
   catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v5.04', app.includes("APP_VERSION = 'v5.04'"));
+cek('APP_VERSION v5.05', app.includes("APP_VERSION = 'v5.05'"));
 cek('modal belum diputuskan: status tersimpan otomatis + Tutup, tanpa Simpan',
   app.includes('id="itSimpanOtomatisStatus"')
   && app.includes('tutupIsianTppV504()')

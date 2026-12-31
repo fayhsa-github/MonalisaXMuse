@@ -20,7 +20,7 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' });
     cek('node --check ' + f, true); } catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.50', app.includes("const APP_VERSION = 'v5.04';"));
+cek('APP_VERSION v4.50', app.includes("const APP_VERSION = 'v5.05';"));
 const fan = app.slice(app.indexOf('function aksiTugasHTML(t)'),
   app.indexOf('function renderTugasSayaTable()'));
 cek('kipas dua keperluan Buat/Lihat per label',
@@ -53,7 +53,7 @@ cek('nomor surat keluar operator umum, bukan manual PK',
   server.includes('suratKeluarLitmasV414')
   && server.includes('pastikanAntreanNomorSuratKeluarV414')
   && server.includes('Nomor surat keluar menunggu operator umum dulu')
-  && app.includes('Menunggu Nomor Surat Keluar')
+  && !app.includes("items.push({ label: 'Menunggu Nomor Surat Keluar'") // v5.05 tombol menunggu hilang dari kipas
   && !app.includes('openNomorRegLitmasModal')
   && !app.includes('persuratanMintaNomor')
   && mobile.includes('Nomor surat keluar menunggu operator umum')

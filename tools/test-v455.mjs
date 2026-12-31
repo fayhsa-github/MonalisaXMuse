@@ -13,7 +13,7 @@ for (const f of ['public/app.js', 'server.js']) {
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' });
     cek('node --check ' + f, true); } catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.55', app.includes("APP_VERSION = 'v5.04'"));
+cek('APP_VERSION v4.55', app.includes("APP_VERSION = 'v5.05'"));
 cek('server satu definisi PK peserta + jenjang',
   server.includes('function pkPesertaSidangV455')
   && server.includes('labelJabatanPK(u)')
