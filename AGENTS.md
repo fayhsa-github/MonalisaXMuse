@@ -493,6 +493,15 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tetap terbaca, Litmas/Pendampingan berjalan tetap
   dikerjakan dari Tugas Saya.
   Test tools/test-v490.mjs.
+- Pipeline + Grafik Monitoring hilang (v5.22, Fayhsa
+  31 Des 2026 16:14 WIB): tab Monitoring Dashboard tanpa
+  kartu Pipeline Alur Litmas dan tanpa Grafik Monitoring
+  (kasus per tahap/distribusi/beban PK); kode Chart.js
+  Monitoring dibuang seluruhnya, skeleton tab siluet daftar.
+  Isi lain tetap (ringkasan, Alur butuh perhatian, Progress
+  Anev, tabel Beban per PK, Layanan Terpantau, Daftar Alur
+  Kasus); server perTahap + pipeline menu Monitoring
+  Progres Litmas tetap. Test tools/test-v522.mjs.
 - Tugas selesai tombol Detail langsung (v5.19, Fayhsa
   31 Des 2026 16:00 WIB): baris Tugas Saya yang tugasnya
   sudah selesai tombolnya langsung **Detail**, tanpa menu

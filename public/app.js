@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v5.21';
+const APP_VERSION = 'v5.22';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -95,7 +95,6 @@ function terapkanTema(tema, simpan, diam) {
   document.documentElement.style.colorScheme = t === 'gelap' ? 'dark' : 'light';
   if (simpan) { try { localStorage.setItem(TEMA_KUNCI_V188, t); } catch (e) { /* tema tetap berlaku sesi ini */ } }
   sinkronTombolTema();
-  perbaruiWarnaGrafikTema();
 }
 function toggleTema() {
   terapkanTema(temaAktif() === 'gelap' ? 'terang' : 'gelap', true);
@@ -109,31 +108,6 @@ function toggleTema() {
       });
     }
   } catch (e) { /* murni tampilan */ }
-}
-/* Grafik Chart.js yang sudah tergambar: warna teks/grid/batang navy
-   disesuaikan di tempat (tanpa memuat ulang halaman/data). */
-function perbaruiWarnaGrafikTema() {
-  if (typeof Chart === 'undefined') return;
-  const gelap = temaAktif() === 'gelap';
-  Chart.defaults.color = gelap ? '#9FB0C6' : '#64748D';
-  let daftarGrafik = [];
-  try { daftarGrafik = MON_CHARTS || []; } catch (e) { return; }
-  const grid = gelap ? '#243A5C' : '#E3E8EE';
-  daftarGrafik.forEach(ch => {
-    try {
-      const skala = ch.options && ch.options.scales;
-      if (skala) Object.values(skala).forEach(sc => {
-        if (sc.grid) sc.grid.color = grid;
-        if (sc.ticks) sc.ticks.color = gelap ? '#9FB0C6' : '#64748D';
-      });
-      const legenda = ch.options && ch.options.plugins && ch.options.plugins.legend;
-      if (legenda && legenda.labels) legenda.labels.color = gelap ? '#C9D6E8' : '#64748D';
-      const ds = ch.data && ch.data.datasets && ch.data.datasets[0];
-      if (ds && ch.canvas && ch.canvas.id === 'chPK') ds.backgroundColor = gelap ? '#7FA8D9' : '#16305c';
-      if (ds && ch.canvas && ch.canvas.id === 'chDonat') ds.borderColor = gelap ? '#12233C' : '#fff';
-      ch.update('none');
-    } catch (e) { /* grafik lama sudah dibuang */ }
-  });
 }
 if (window.matchMedia) {
   const mqTema = matchMedia('(prefers-color-scheme: dark)');
@@ -4404,7 +4378,7 @@ const SKELETON_JENIS_MENU = {
   'registrasi-wizard': 'wizard', klien: 'tabel-stat',
   perbaikan: 'tabel-stat', profil: 'profil', litmas: 'tabel-stat',
   pendampingan: 'tabel', anev: 'tab-tabel', sidang: 'tab-tabel',
-  alur: 'grafik', monitoring: 'grafik', 'monitoring-litmas': 'grafik', peta: 'peta',
+  alur: 'grafik', monitoring: 'daftar', 'monitoring-litmas': 'grafik', peta: 'peta',
   bimker: 'tab-tabel', pembimbingan: 'daftar', izin: 'tabel',
   pengawasan: 'daftar', tahap: 'tabel-stat', kelompok: 'tabel',
   pelanggaran: 'tabel', laporan: 'grafik', agenda: 'daftar',
@@ -4420,7 +4394,7 @@ function skeletonJenisMenu(view, arg) {
   if (adaArg && ['registrasi', 'alur', 'izin', 'kelompok'].includes(view)) return 'detail';
   if (view === 'sidang' && adaArg && arg !== 'antrean' && arg !== 'jadwal') return 'detail';
   // v4.97 tab Dashboard memakai siluet isinya masing-masing.
-  if (view === 'dashboard' && arg === 'monitoring') return 'grafik';
+  if (view === 'dashboard' && arg === 'monitoring') return 'daftar';
   if (view === 'dashboard' && arg === 'peta') return 'peta';
   return SKELETON_JENIS_MENU[view] || 'umum';
 }
@@ -5066,7 +5040,6 @@ async function showIsi(view, arg, opts) {
   if (opts && opts.dariHistory && typeof opts.scrollY === 'number') scrollPulih = opts.scrollY;
   scrollKeAtasInstant();
   if (scrollPulih !== null) pulihkanScrollDaftar(scrollPulih, mySeq);
-  hancurkanGrafikMonitoring(); // v1.18 — buang instance Chart halaman lama (anti bocor).
   hancurkanPeta(); // v1.20 — buang instance Leaflet halaman lama.
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.nav === view));
   const vLama = document.getElementById('appView');
@@ -5208,7 +5181,7 @@ async function renderDashboard(v, tabAwal) {
     ${bisaBagianRegistrasi() ? `<button class="gold" onclick="show('registrasi-wizard', {fresh:true})" title="Wizard Registrasi: data klien, penjamin, assign layanan, penunjukan PK">+ Registrasi Baru</button>` : ''}</div>
     ${dashboardTabsHTMLV497(tab)}
   </div>
-  <div id="dashboardPanelV497">${skeletonSection(tab === 'peta' ? 'peta' : tab === 'monitoring' ? 'grafik' : 'statistik')}</div>`;
+  <div id="dashboardPanelV497">${skeletonSection(tab === 'peta' ? 'peta' : tab === 'monitoring' ? 'daftar' : 'statistik')}</div>`;
   const panel = document.getElementById('dashboardPanelV497');
   if (!panel) return;
   panel.dataset.navSeq = v.dataset.navSeq || '';
@@ -18912,114 +18885,12 @@ function alurTahapBadge(tahap) {
 function alurEventIcon(jenis) {
   return { USULAN: '📥', REGISTRASI: '📋', PENJAMIN: '👤', LAYANAN: '📌', SURAT_TUGAS: '✉️', MULAI_KERJA: '▶️', BUKTI_DOKUMEN: '📎', CATATAN_KEMAJUAN: '📝', LITMAS_DIKIRIM: '📄', ANEV_DITUGASKAN: '🔍', ANEV_HASIL: '✅', ANTRIAN_TPP: '⏳', SIDANG_DIJADWALKAN: '⚖️', SIDANG_HASIL: '⚖️', FINALISASI: '📤', SELESAI: '🎉', DITOLAK: '✖️' }[jenis] || '•';
 }
-/* ---------- v1.18 — Grafik Monitoring (Chart.js lokal) ---------- */
-// Chart.js v4.4.7 UMD (window.Chart). Semua grafik memakai respons
-// GET /api/monitoring yang sudah ada — tanpa endpoint baru.
-// v1.61 — batang + donat memakai array pipeline 9 tahap yang sama.
-// Instance lama selalu dihancurkan dulu supaya "Muat ulang" tidak
-// menumpuk instance / bocor memori.
-let MON_CHARTS = [];
-const MON_PALETTE = ['#16305c', '#c9a227', '#0E9F6E', '#0284C7', '#7C3AED', '#D97706', '#DC2626', '#64748B'];
-function hancurkanGrafikMonitoring() { MON_CHARTS.forEach(c => { try { c.destroy(); } catch (e) {} }); MON_CHARTS = []; }
-function tampilkanGrafikKosong(canvasId, emptyId, kosong) {
-  const cv = document.getElementById(canvasId), em = document.getElementById(emptyId);
-  if (cv) cv.style.display = kosong ? 'none' : '';
-  if (em) em.classList.toggle('hidden', !kosong);
-  // v2.05 — skeleton grafik section ini hilang begitu grafik
-  // digambar / dinyatakan kosong, di frame yang sama.
-  const lapis = cv && cv.parentElement
-    ? cv.parentElement.querySelector('.skel-grafik-lapis') : null;
-  if (lapis) lapis.remove();
-}
-// v1.61 — grafik memakai array pipeline yang SAMA dengan pipeline
-// per tahap di atasnya (satu respons /api/monitoring, diteruskan
-// apa adanya): tanpa memuat ulang data, tanpa hitung ulang.
-// v1.89 — library grafik dimuat malas saat Monitoring pertama
-// dibuka (pola Leaflet peta), bukan di halaman awal: Beranda/login
-// tidak lagi mengunduh + mem-parse ±206 KB yang hanya dipakai
-// grafik Monitoring. Gagal muat = pesan kosong existing di bawah.
-let _chartJanji189 = null;
-function muatChart189() {
-  if (typeof Chart !== 'undefined') return Promise.resolve(true);
-  if (!_chartJanji189) {
-    _chartJanji189 = new Promise(res => {
-      const sc = document.createElement('script');
-      sc.src = 'vendor/chart.umd.min.js';
-      sc.onload = () => res(typeof Chart !== 'undefined');
-      sc.onerror = () => { _chartJanji189 = null; res(false); };
-      document.head.appendChild(sc);
-    });
-  }
-  return _chartJanji189;
-}
-function renderMonitoringCharts(m, pipeline) {
-  hancurkanGrafikMonitoring();
-  if (typeof Chart === 'undefined') {
-    // Muat dulu; gambar ulang hanya bila kanvas Monitoring ini
-    // masih di dokumen (pengguna belum pindah menu).
-    muatChart189().then(ok => {
-      if (ok && document.getElementById('chTahap')) renderMonitoringCharts(m, pipeline);
-      else if (!ok) renderMonitoringChartsGagal189();
-    });
-    return;
-  }
-  renderMonitoringChartsIsi189(m, pipeline);
-}
-function renderMonitoringChartsGagal189() {
-  document.querySelectorAll('.skel-grafik-lapis').forEach(el => el.remove()); // v2.05
-  ['chTahapEmpty', 'chPKEmpty', 'chDonatEmpty'].forEach(id => { const el = document.getElementById(id); if (el) { el.classList.remove('hidden'); el.textContent = 'Grafik tidak tersedia — library grafik gagal dimuat. Tabel di bawah tetap bisa dipakai.'; } });
-}
-function renderMonitoringChartsIsi189(m, pipeline) {
-  Chart.defaults.font.family = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
-  Chart.defaults.font.size = 12;
-  Chart.defaults.color = temaAktif() === 'gelap' ? '#9FB0C6' : '#64748D';
-  const gridTema = temaAktif() === 'gelap' ? '#243A5C' : '#E3E8EE';
-  const perTahap = pipeline || [];
-  const totalTahap = perTahap.reduce((s, p) => s + (p.jumlah || 0), 0);
-  // (a) Batang kasus per tahap (horizontal — label tahap panjang).
-  tampilkanGrafikKosong('chTahap', 'chTahapEmpty', totalTahap === 0);
-  if (totalTahap > 0) {
-    try {
-      MON_CHARTS.push(new Chart(document.getElementById('chTahap'), {
-        type: 'bar',
-        data: { labels: perTahap.map(p => p.label), datasets: [{ data: perTahap.map(p => p.jumlah), backgroundColor: perTahap.map((_, i) => MON_PALETTE[i % MON_PALETTE.length]), borderRadius: 6 }] },
-        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' ' + c.parsed.x + ' kasus' } } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: gridTema } }, y: { grid: { color: gridTema } } } }
-      }));
-    } catch (e) { tampilkanGrafikKosong('chTahap', 'chTahapEmpty', true); document.getElementById('chTahapEmpty').textContent = 'Grafik kasus per tahap gagal dimuat — tabel pipeline di atas tetap bisa dipakai.'; }
-  }
-  // (b) Batang beban per PK — kolom `aktif`.
-  const perPK = m.perPK || [];
-  const totalAktif = perPK.reduce((s, p) => s + (p.aktif || 0), 0);
-  tampilkanGrafikKosong('chPK', 'chPKEmpty', perPK.length === 0 || totalAktif === 0);
-  if (perPK.length && totalAktif > 0) {
-    try {
-      MON_CHARTS.push(new Chart(document.getElementById('chPK'), {
-        type: 'bar',
-        data: { labels: perPK.map(p => p.nama), datasets: [{ data: perPK.map(p => p.aktif), backgroundColor: temaAktif() === 'gelap' ? '#7FA8D9' : '#16305c', borderColor: '#c9a227', borderWidth: 1, borderRadius: 6 }] },
-        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' ' + c.parsed.x + ' alur aktif' } } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: gridTema } }, y: { grid: { color: gridTema } } } }
-      }));
-    } catch (e) { tampilkanGrafikKosong('chPK', 'chPKEmpty', true); document.getElementById('chPKEmpty').textContent = 'Grafik beban per PK gagal dimuat — tabel beban per PK di bawah tetap bisa dipakai.'; }
-  }
-  // (c) Donat distribusi tahap — hanya tahap yang punya alur berjalan.
-  const isi = perTahap.filter(p => (p.jumlah || 0) > 0);
-  tampilkanGrafikKosong('chDonat', 'chDonatEmpty', isi.length === 0);
-  if (isi.length) {
-    try {
-      MON_CHARTS.push(new Chart(document.getElementById('chDonat'), {
-        type: 'doughnut',
-        data: { labels: isi.map(p => p.label), datasets: [{ data: isi.map(p => p.jumlah), backgroundColor: isi.map((_, i) => MON_PALETTE[i % MON_PALETTE.length]), borderWidth: 2, borderColor: temaAktif() === 'gelap' ? '#12233C' : '#fff' }] },
-        options: { responsive: true, maintainAspectRatio: false, cutout: '55%', plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, padding: 10, color: temaAktif() === 'gelap' ? '#C9D6E8' : '#64748D' } }, tooltip: { callbacks: { label: c => ' ' + c.label + ': ' + c.parsed + ' alur (' + Math.round(c.parsed / totalTahap * 100) + '%)' } } } }
-      }));
-    } catch (e) { tampilkanGrafikKosong('chDonat', 'chDonatEmpty', true); document.getElementById('chDonatEmpty').textContent = 'Grafik distribusi tahap gagal dimuat — tabel pipeline di atas tetap bisa dipakai.'; }
-  }
-}
 let MON = { q: '', tahap: '', page: 1 };
 async function renderMonitoring(v, tertanamDashboard) {
   const mySeq = Number(v.dataset.navSeq || 0); // v1.20.3 — token navigasi dari show().
   let m;
   try { m = await api('/api/monitoring'); } catch (e) { v.innerHTML = `<div class="alert">Gagal memuat monitoring: ${esc(e.message)}</div>`; return; }
-  const pipeline = m.perTahap || []; // v1.61 satu sumber: pipeline + grafik
-  const maxTahap = Math.max(1, ...pipeline.map(p => p.jumlah));
+  // v5.22 — Pipeline Alur Litmas + Grafik Monitoring dihapus (Fayhsa 31 Des 2026 16:14 WIB).
   const perhatian = m.butuhPerhatian || [];
   MON = { q: '', tahap: '', page: 1 };
   v.innerHTML = `
@@ -19029,16 +18900,6 @@ async function renderMonitoring(v, tertanamDashboard) {
     <div class="grid" style="margin-top:12px">
       <div class="stat accent-green"><div class="stat-icon">${ico('check', 20)}</div><b data-count="${m.selesaiBulanIni || 0}">0</b><span>Alur selesai bulan ini</span><div class="stat-sub">Usulan → selesai penuh</div></div>
       <div class="stat ${perhatian.length ? 'accent-red' : 'accent-green'}"><div class="stat-icon">${ico('alert', 20)}</div><b data-count="${perhatian.length}">0</b><span>Alur butuh perhatian</span><div class="stat-sub">${perhatian.length ? 'Tenggat lewat / anev belum ditugaskan / antrean lama' : 'Tidak ada alur yang bermasalah'}</div></div>
-    </div>
-  </div>
-  <div class="card anim-in-2"><h3>Pipeline Alur Litmas</h3>
-    ${pipeline.map(p => `<div style="display:flex;align-items:center;gap:10px;margin:7px 0"><span style="width:190px" class="small">${esc(p.label)}</span><div class="progress" style="flex:1"><i style="width:${Math.round(p.jumlah / maxTahap * 100)}%"></i></div><b style="width:44px;text-align:right">${p.jumlah}</b></div>`).join('')}
-  </div>
-  <div class="card anim-in-2"><h3>Grafik Monitoring</h3>
-    <div class="charts-grid">
-      <div class="chart-box"><h4>Kasus per tahap</h4><div class="chart-canvas-wrap tall"><canvas id="chTahap" aria-label="Grafik batang kasus per tahap"></canvas><div class="skel-grafik-lapis" data-skeleton-section="grafik" role="status" aria-label="Memuat">${skeletonSection('grafik')}</div></div><p class="muted chart-empty hidden" id="chTahapEmpty">Belum ada alur yang berjalan — grafik muncul begitu ada kasus masuk.</p></div>
-      <div class="chart-box"><h4>Distribusi tahap</h4><div class="chart-canvas-wrap"><canvas id="chDonat" aria-label="Grafik donat distribusi tahap"></canvas><div class="skel-grafik-lapis" data-skeleton-section="grafik" role="status" aria-label="Memuat">${skeletonSection('grafik')}</div></div><p class="muted chart-empty hidden" id="chDonatEmpty">Belum ada alur yang berjalan — grafik muncul begitu ada kasus masuk.</p></div>
-      <div class="chart-box wide"><h4>Beban per PK — alur aktif</h4><div class="chart-canvas-wrap"><canvas id="chPK" aria-label="Grafik batang beban per PK"></canvas><div class="skel-grafik-lapis" data-skeleton-section="grafik" role="status" aria-label="Memuat">${skeletonSection('grafik')}</div></div><p class="muted chart-empty hidden" id="chPKEmpty">Belum ada PK dengan alur aktif — grafik muncul begitu ada kasus ditugaskan.</p></div>
     </div>
   </div>
   <div class="card anim-in-3"><h3>Alur butuh perhatian</h3>
@@ -19080,7 +18941,6 @@ async function renderMonitoring(v, tertanamDashboard) {
     v.appendChild(wadah);
     loadPengingatGagal();
   }
-  renderMonitoringCharts(m, pipeline); // v1.61 — grafik dari array pipeline yang sama, tanpa muat ulang.
   loadMonitoringList();
   animateCounters(v);
 }
