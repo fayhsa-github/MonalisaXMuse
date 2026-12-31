@@ -17,7 +17,7 @@ const css = readFileSync('public/style.css', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek("APP_VERSION v4.96", app.includes("APP_VERSION = 'v5.07'"));
+cek("APP_VERSION v4.96", app.includes("APP_VERSION = 'v5.08'"));
 
 const potong = (awal, akhir) => {
   const a = app.indexOf(awal); if (a < 0) return '';

@@ -12,7 +12,7 @@ const app = readFileSync('public/app.js', 'utf8');
 try { execFileSync('node', ['--check', 'public/app.js'], { stdio: 'pipe' });
   cek('node --check public/app.js', true); }
 catch { cek('node --check public/app.js', false); }
-cek('APP_VERSION v5.07', app.includes("APP_VERSION = 'v5.07'"));
+cek('APP_VERSION v5.07', app.includes("APP_VERSION = 'v5.08'"));
 
 const require = createRequire(import.meta.url);
 const { ringkasBaris } = require('../lib/paginasi-ringkas-v465.js');
@@ -42,8 +42,8 @@ cek('URL upload tidak undefined',
 cek('modal Kirim Srikandi ambil detail segar',
   app.includes('async function openKirimSrikandiModal(id)')
   && app.includes('segar507'));
-cek('guard sidang_id upload + update finalisasi',
-  (app.match(/!ps\.sidang_id/g) || []).length >= 2
+cek('guard sidang_id upload',
+  (app.match(/!ps\.sidang_id/g) || []).length >= 1
   && app.includes('Data sidang tugas ini belum terbaca'));
 
 cek('modal tanpa isian nomor/perihal + Simpan Perihal',

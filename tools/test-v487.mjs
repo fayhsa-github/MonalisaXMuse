@@ -15,7 +15,7 @@ const cek = (n, ok, i = '') => { ok ? lulus++ : gagal++;
 const app = readFileSync('public/app.js', 'utf8');
 const server = readFileSync('server.js', 'utf8');
 const config = readFileSync('lib/config-instansi.js', 'utf8');
-cek('APP_VERSION v4.87', app.includes("APP_VERSION = 'v5.07'"));
+cek('APP_VERSION v4.87', app.includes("APP_VERSION = 'v5.08'"));
 
 const kop = require('../lib/kop-surat-v487.js');
 const instansi = require('../lib/config-instansi.js').BAWAAN;
