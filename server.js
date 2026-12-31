@@ -5002,23 +5002,23 @@ function litmasPunyaTugasV177(litmas) {
 // Checklist menunggu operator umum; sesudah tercatat,
 // nomor + tanggal tercatat terisi otomatis dari buku.
 function suratKeluarLitmasV414(litmasId) {
-  const kosong = { nomor: null, tanggal: null,
+  const kosong = { nomor: null, tanggal: null, perihal: null,
     tanggal_surat: null, status: 'MENUNGGU_OPERATOR_UMUM',
     permintaan_status: null };
   if (!litmasId) return kosong;
   try {
-    const buku = db.prepare(`SELECT nomor, tanggal_surat,
+    const buku = db.prepare(`SELECT nomor, tanggal_surat, perihal,
         tanggal_dicatat FROM buku_surat_keluar
       WHERE litmas_id IN (?, ?||'.0') AND status='TERCATAT'
         AND TRIM(COALESCE(nomor,''))<>''
       ORDER BY id DESC LIMIT 1`).get(sid(litmasId), sid(litmasId));
-    if (buku) return { nomor: buku.nomor,
+    if (buku) return { nomor: buku.nomor, perihal: buku.perihal || null,
       tanggal: String(buku.tanggal_dicatat
         || buku.tanggal_surat || '').slice(0, 10) || null,
       tanggal_surat: buku.tanggal_surat || null,
       status: 'TERCATAT', permintaan_status: 'SELESAI' };
     const pn = db.prepare(`SELECT p.status, p.nomor,
-        p.dikeluarkan_pada, b.tanggal_surat,
+        p.dikeluarkan_pada, b.tanggal_surat, b.perihal AS buku_perihal,
         b.tanggal_dicatat, b.status AS buku_status
       FROM permintaan_nomor_surat p
       LEFT JOIN buku_surat_keluar b ON b.id=p.buku_id
@@ -5026,7 +5026,7 @@ function suratKeluarLitmasV414(litmasId) {
       ORDER BY p.id DESC LIMIT 1`).get(sid(litmasId), sid(litmasId));
     if (pn && pn.status === 'SELESAI' && pn.nomor
         && pn.buku_status === 'TERCATAT') {
-      return { nomor: pn.nomor,
+      return { nomor: pn.nomor, perihal: pn.buku_perihal || null,
         tanggal: String(pn.tanggal_dicatat
           || pn.dikeluarkan_pada || pn.tanggal_surat || '')
           .slice(0, 10) || null,
@@ -13249,7 +13249,8 @@ app.post('/api/mobile/v1/tugas/:id/srikandi', requireMobilePkV363,
       }
       const nomor = suratKeluarLitmasV414(lit.id).nomor
         || f.nomor_surat_keluar || null;
-      const perihal = f.perihal || hasilBaca.perihal || null;
+      const perihal = suratKeluarLitmasV414(target.litmas_id).perihal
+      || f.perihal || hasilBaca.perihal || null; // v5.07
       let statusBaru = f.status;
       if (f.status === 'DIKIRIM_SRIKANDI') statusBaru = 'MENUNGGU_TTD';
       // v3.90 — sama web: baris bersama hanya ditimpa bila
@@ -20096,7 +20097,7 @@ function statusPelaksanaanLitmas(l) {
           return pn ? { status: pn.status,
             nomor: suratKeluarV414.nomor } : null;
         } catch (e) { return null; } })(),
-        perihal: sk.perihal || null,
+        perihal: suratKeluarV414.perihal || sk.perihal || null, // v5.07 tidak diisi ulang
         dokumen_id: sk.dokumen_id || null,
         tgl_upload_final: sk.tgl_upload || null, // v4.09
         terkirim: terkirim ? 1 : 0,
@@ -23152,7 +23153,13 @@ app.put('/api/sidang/:id/finalisasi', requireAuth, (req, res) => {
     return res.status(409).json({ error: 'Nomor surat keluar dicatat operator umum di Buku Surat Keluar — tidak diisi manual di finalisasi.' });
   }
   const nomor = nomorOperator || f.nomor_surat_keluar || null;
-  const perihal = b.perihal !== undefined ? (String(b.perihal).trim() || null) : f.perihal;
+  const perihalOperator = pilihan.peserta
+    .map(sk => sk.litmas_id
+      ? suratKeluarLitmasV414(sk.litmas_id).perihal : null)
+    .find(Boolean) || null; // v5.07 perihal Buku Surat Keluar
+  const perihal = b.perihal !== undefined
+    ? (String(b.perihal).trim() || null)
+    : (perihalOperator || f.perihal);
   const statusAkhir = statusBaru || f.status;
   // SELESAI per peserta mensyaratkan peserta itu pernah tercatat
   // terkirim (tgl kirim peserta sudah tersimpan) + PDF + nomor.

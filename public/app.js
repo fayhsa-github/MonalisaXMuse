@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v5.06';
+const APP_VERSION = 'v5.07';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -17411,8 +17411,17 @@ async function submitDraftLangkah(tugasId, litmasId) {
 // Menu Sidang TPP hanya menampilkan status. Gerbang server tetap
 // endpoint finalisasi existing (keputusan ada, Sidang Selesai untuk
 // kirim, PK pemilik kasus/caseload).
-function openKirimSrikandiModal(id) {
-  const t = TGS_ROWS.find(x => x.id === id);
+async function openKirimSrikandiModal(id) {
+  let t = TGS_ROWS.find(x => x.id === id);
+  // v5.07 — detail segar saat modal dibuka (pola Detail/
+  // Langkah Tugas): baris daftar ringkas tidak boleh jadi
+  // satu-satunya sumber sidang_id modal ini.
+  if (t) {
+    try { const segar507 = await api('/api/tugas/' + id);
+      t = { ...t, ...segar507 };
+      TGS_ROWS = TGS_ROWS.map(x => x.id === id ? t : x);
+    } catch (e) { /* pakai baris daftar */ }
+  }
   const ps = t && t.pelaksanaan && t.pelaksanaan.pengiriman_srikandi;
   if (!t || !ps) { toast('Pengiriman Srikandi tampil sesudah peserta sidang diputuskan.', 'err'); return; }
   const terkirim = !!ps.terkirim;
@@ -17421,10 +17430,7 @@ function openKirimSrikandiModal(id) {
       <p class="muted small">Litmas <b>${esc(t.litmas_no_permintaan || '')}</b> • Sidang ${esc(ps.no_sidang || '')} ${fmtTgl(ps.tanggal_sidang)} • Hasil sidang: ${keputusanBadge(ps.keputusan)}${ps.catatan_keputusan ? ' — ' + esc(ps.catatan_keputusan) : ''}</p>
       <p>${finalisasiBadge(ps.status)}${ps.tgl_kirim_srikandi ? ' <span class="muted small">terkirim ' + fmtTgl(ps.tgl_kirim_srikandi) + '</span>' : ''}</p>
       <p class="small">${ps.sidang_selesai ? '✅' : '⬜'} Sidang Selesai (semua peserta diputuskan) &nbsp;•&nbsp; ${terkirim ? '✅' : '⬜'} Terkirim via Srikandi &nbsp;•&nbsp; ${ps.dokumen_id && ps.nomor_surat_keluar ? '✅' : '⬜'} PDF bertandatangan + nomor surat keluar</p>
-      <p class="hint">Nomor surat keluar dicatat operator umum di Buku Surat Keluar sebelum laporan final Srikandi; pengiriman dilakukan di aplikasi Srikandi dan di sini PK mencatat kirim serta mengunggah PDF bertandatangan Kepala.</p>
-      <div class="row"><label>Nomor surat keluar<input value="${esc(ps.nomor_surat_keluar || 'Menunggu operator umum')}" readonly></label>
-      <label>Perihal<input id="finPerihal" value="${esc(ps.perihal || '')}" placeholder="cth: Laporan Hasil Sidang TPP"></label></div>
-      <div class="btn-row"><button class="ghost sm" onclick="simpanFinalisasiTugas(${t.id})">Simpan Perihal</button></div>
+      ${ps.nomor_surat_keluar ? `<p class="muted small">Nomor surat keluar <b>${esc(ps.nomor_surat_keluar)}</b>${ps.perihal ? ' — ' + esc(ps.perihal) : ''}</p>` : '<p class="muted small">Nomor surat keluar menunggu operator umum.</p>'}
       <div class="row"><label>Upload PDF bertandatangan (dari Srikandi)<input type="file" id="finFile" accept="application/pdf" ${ps.nomor_surat_keluar ? '' : 'disabled'}></label></div>
       <p class="hint">${ps.nomor_surat_keluar ? 'Nomor surat keluar sudah tercatat' + (ps.tanggal_nomor_surat_keluar ? ' ' + fmtTgl(ps.tanggal_nomor_surat_keluar) : '') + '; maks 10 MB, PDF saja.' : 'Upload dibuka sesudah Nomor surat keluar tercatat oleh operator umum.'}</p>
       <div class="btn-row"><button class="ghost sm" onclick="uploadFinalisasiTugas(${t.id})">Unggah PDF Bertandatangan</button>${ps.dokumen_id ? tombolPreviewHTML('/api/dokumen/' + ps.dokumen_id + '/download', 'Lihat PDF Final Srikandi', 'Laporan Hasil Sidang TPP (Srikandi)', 'ghost sm') : ''}</div>
@@ -17439,7 +17445,7 @@ function openKirimSrikandiModal(id) {
 async function updateFinalisasiTugas(tugasId, body) {
   const t = TGS_ROWS.find(x => x.id === tugasId);
   const ps = t && t.pelaksanaan && t.pelaksanaan.pengiriman_srikandi;
-  if (!ps) return;
+  if (!ps || !ps.sidang_id) { toast('Data sidang tugas ini belum terbaca — muat ulang Tugas Saya lalu coba lagi.', 'err'); return; } // v5.07
   try {
     await api('/api/sidang/' + ps.sidang_id + '/finalisasi', { method: 'PUT',
       body: JSON.stringify({ ...body, peserta_ids: [ps.sidang_klien_id] }) });
@@ -17455,14 +17461,11 @@ async function updateFinalisasiTugas(tugasId, body) {
 function kirimSrikandiTugas(tugasId) {
   confirmModal('Catat Sudah Dikirim via Srikandi', 'Pastikan laporan sudah dikirim melalui aplikasi Srikandi (di luar Monalisa). Monalisa hanya akan mencatat tanggal kirim hari ini dan siapa pengirimnya. Lanjutkan?', 'Ya, Sudah Dikirim', () => updateFinalisasiTugas(tugasId, { status: 'DIKIRIM_SRIKANDI' }));
 }
-async function simpanFinalisasiTugas(tugasId) {
-  await updateFinalisasiTugas(tugasId, { perihal: $('#finPerihal').value.trim() });
-}
 async function uploadFinalisasiTugas(tugasId) {
   const t = TGS_ROWS.find(x => x.id === tugasId);
   const ps = t && t.pelaksanaan && t.pelaksanaan.pengiriman_srikandi;
   const f = $('#finFile');
-  if (!ps) return;
+  if (!ps || !ps.sidang_id) { toast('Data sidang tugas ini belum terbaca — muat ulang Tugas Saya lalu coba lagi.', 'err'); return; } // v5.07
   if (!f || !f.files.length) { toast('Pilih file PDF bertandatangan dulu.', 'err'); return; }
   const fd = new FormData(); fd.append('file', f.files[0]);
   fd.append('peserta_ids', JSON.stringify([ps.sidang_klien_id]));

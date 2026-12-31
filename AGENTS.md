@@ -493,6 +493,19 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tetap terbaca, Litmas/Pendampingan berjalan tetap
   dikerjakan dari Tugas Saya.
   Test tools/test-v490.mjs.
+- Modal Kirim Srikandi tidak boleh bergantung baris
+  daftar ringkas saja (v5.07, Fayhsa 31 Des 2026 15:06
+  WIB): payload ringkas Tugas Saya membawa semua field
+  pengiriman_srikandi yang dipakai modal (sidang_id,
+  sidang_klien_id, no_sidang, keputusan, perihal,
+  boleh_kirim/selesai, dst.) dan modal mengambil detail
+  tugas segar saat dibuka; upload/update tanpa sidang_id
+  berhenti pesan jujur, tidak memanggil endpoint
+  undefined ("Sidang tidak ditemukan"). Nomor surat
+  keluar + perihal tidak diisi lagi di modal Kirim
+  Srikandi: tampil teks saja, perihal satu sumber Buku
+  Surat Keluar operator (finalisasi/upload mengambilnya
+  otomatis). Test tools/test-v507.mjs.
 - Tombol kipas Tugas Saya mengikuti status progres
   (v5.06, Fayhsa 31 Des 2026 15:02 WIB): tahap lanjut
   Litmas (Antrean Sidang TPP / Sidang TPP / Finalisasi)
