@@ -6,7 +6,7 @@
 // "versi aplikasinya juga di munculin setlah login ya"): kaki
 // sidebar di bawah tombol Keluar (desktop + drawer HP) dan kaki
 // halaman (.app-foot), semua [data-app-version] dari sumber ini.
-const APP_VERSION = 'v5.07';
+const APP_VERSION = 'v5.08';
 /* v2.11 — bersihkan overlay/gerbang ASING (markup versi lama
    dari campuran cache/tab/instance lama) begitu app.js jalan,
    sebelum apa pun: dulu boot belum login tidak pernah membuang
@@ -17424,42 +17424,26 @@ async function openKirimSrikandiModal(id) {
   }
   const ps = t && t.pelaksanaan && t.pelaksanaan.pengiriman_srikandi;
   if (!t || !ps) { toast('Pengiriman Srikandi tampil sesudah peserta sidang diputuskan.', 'err'); return; }
-  const terkirim = !!ps.terkirim;
+  // v5.08 — satu langkah (Fayhsa 31 Des 2026 15:07 WIB
+  // "di sederhanakan lagi aja prosesnya"): nomor + perihal
+  // otomatis dari Buku Surat Keluar, PK cukup unggah PDF
+  // bertandatangan dari Srikandi — unggahan itu sekaligus
+  // mencatat terkirim dan menyelesaikan Litmas/tugas.
+  // Tidak ada lagi checklist, Catat Dikirim, Sudah
+  // Ditandatangani, atau Catat Selesai terpisah.
+  const selesai508 = ps.status === 'SELESAI' || !!ps.dokumen_id;
   openModal('Kirim Srikandi — ' + (t.klien_nama || ''),
     `<div class="form">
-      <p class="muted small">Litmas <b>${esc(t.litmas_no_permintaan || '')}</b> • Sidang ${esc(ps.no_sidang || '')} ${fmtTgl(ps.tanggal_sidang)} • Hasil sidang: ${keputusanBadge(ps.keputusan)}${ps.catatan_keputusan ? ' — ' + esc(ps.catatan_keputusan) : ''}</p>
-      <p>${finalisasiBadge(ps.status)}${ps.tgl_kirim_srikandi ? ' <span class="muted small">terkirim ' + fmtTgl(ps.tgl_kirim_srikandi) + '</span>' : ''}</p>
-      <p class="small">${ps.sidang_selesai ? '✅' : '⬜'} Sidang Selesai (semua peserta diputuskan) &nbsp;•&nbsp; ${terkirim ? '✅' : '⬜'} Terkirim via Srikandi &nbsp;•&nbsp; ${ps.dokumen_id && ps.nomor_surat_keluar ? '✅' : '⬜'} PDF bertandatangan + nomor surat keluar</p>
+      <p class="muted small">Litmas <b>${esc(t.litmas_no_permintaan || '')}</b> • Hasil sidang: ${keputusanBadge(ps.keputusan)}</p>
       ${ps.nomor_surat_keluar ? `<p class="muted small">Nomor surat keluar <b>${esc(ps.nomor_surat_keluar)}</b>${ps.perihal ? ' — ' + esc(ps.perihal) : ''}</p>` : '<p class="muted small">Nomor surat keluar menunggu operator umum.</p>'}
-      <div class="row"><label>Upload PDF bertandatangan (dari Srikandi)<input type="file" id="finFile" accept="application/pdf" ${ps.nomor_surat_keluar ? '' : 'disabled'}></label></div>
-      <p class="hint">${ps.nomor_surat_keluar ? 'Nomor surat keluar sudah tercatat' + (ps.tanggal_nomor_surat_keluar ? ' ' + fmtTgl(ps.tanggal_nomor_surat_keluar) : '') + '; maks 10 MB, PDF saja.' : 'Upload dibuka sesudah Nomor surat keluar tercatat oleh operator umum.'}</p>
-      <div class="btn-row"><button class="ghost sm" onclick="uploadFinalisasiTugas(${t.id})">Unggah PDF Bertandatangan</button>${ps.dokumen_id ? tombolPreviewHTML('/api/dokumen/' + ps.dokumen_id + '/download', 'Lihat PDF Final Srikandi', 'Laporan Hasil Sidang TPP (Srikandi)', 'ghost sm') : ''}</div>
+      ${selesai508
+        ? `<p class="small">PDF bertandatangan sudah terunggah${ps.tgl_kirim_srikandi ? ' • terkirim ' + fmtTgl(ps.tgl_kirim_srikandi) : ''}.</p>`
+        : `<div class="row"><label>PDF bertandatangan dari Srikandi<input type="file" id="finFile" accept="application/pdf" ${ps.nomor_surat_keluar ? '' : 'disabled'}></label></div>
+      <p class="hint">${ps.nomor_surat_keluar ? 'Unggah PDF-nya, Litmas langsung selesai. Maks 10 MB, PDF saja.' : 'Unggahan dibuka sesudah nomor surat keluar tercatat oleh operator umum.'}</p>`}
     </div>`,
     `<button class="ghost" onclick="closeModal()">Tutup</button>
-     ${!terkirim ? (ps.boleh_kirim
-        ? `<button class="gold" onclick="kirimSrikandiTugas(${t.id})">Catat Sudah Dikirim via Srikandi</button>`
-        : `<button class="gold" disabled title="${ps.nomor_surat_keluar ? 'Sidang Selesai dulu (semua peserta diputuskan) sebelum laporan dikirim.' : 'Nomor surat keluar menunggu operator umum dulu.'}">Catat Sudah Dikirim via Srikandi</button>`) : ''}
-     ${terkirim && ps.status !== 'MENUNGGU_TTD' && ps.status !== 'SELESAI' ? `<button class="gold" onclick="updateFinalisasiTugas(${t.id}, {status:'MENUNGGU_TTD'})">Sudah Ditandatangani di Srikandi</button>` : ''}
-     ${ps.boleh_selesai ? `<button class="primary" onclick="updateFinalisasiTugas(${t.id}, {status:'SELESAI'})">Catat Pengiriman Srikandi Selesai</button>` : ''}`);
-}
-async function updateFinalisasiTugas(tugasId, body) {
-  const t = TGS_ROWS.find(x => x.id === tugasId);
-  const ps = t && t.pelaksanaan && t.pelaksanaan.pengiriman_srikandi;
-  if (!ps || !ps.sidang_id) { toast('Data sidang tugas ini belum terbaca — muat ulang Tugas Saya lalu coba lagi.', 'err'); return; } // v5.07
-  try {
-    await api('/api/sidang/' + ps.sidang_id + '/finalisasi', { method: 'PUT',
-      body: JSON.stringify({ ...body, peserta_ids: [ps.sidang_klien_id] }) });
-    closeModal();
-    if (CUR_VIEW === 'tugas-saya') await renderTugasSaya($('#appView'));
-    if (body && body.status === 'SELESAI') {
-      suksesRingBurstV396({ judul: 'Litmas Selesai',
-        pesan: 'Pengiriman Srikandi selesai' + (t.klien_nama ? ' — ' + t.klien_nama : '') + '. Kerja bagus!',
-        detail: t.litmas_no_permintaan ? 'Litmas ' + t.litmas_no_permintaan : '' });
-    } else toastTersimpan('Pengiriman Srikandi diperbarui.');
-  } catch (e) { toast(e.message, 'err'); }
-}
-function kirimSrikandiTugas(tugasId) {
-  confirmModal('Catat Sudah Dikirim via Srikandi', 'Pastikan laporan sudah dikirim melalui aplikasi Srikandi (di luar Monalisa). Monalisa hanya akan mencatat tanggal kirim hari ini dan siapa pengirimnya. Lanjutkan?', 'Ya, Sudah Dikirim', () => updateFinalisasiTugas(tugasId, { status: 'DIKIRIM_SRIKANDI' }));
+     ${ps.dokumen_id ? tombolPreviewHTML('/api/dokumen/' + ps.dokumen_id + '/download', 'Lihat PDF Final Srikandi', 'Laporan Hasil Sidang TPP (Srikandi)', 'ghost') : ''}
+     ${!selesai508 ? `<button class="primary" ${ps.nomor_surat_keluar ? '' : 'disabled'} onclick="uploadFinalisasiTugas(${t.id})">Unggah PDF &amp; Selesaikan</button>` : ''}`);
 }
 async function uploadFinalisasiTugas(tugasId) {
   const t = TGS_ROWS.find(x => x.id === tugasId);
@@ -17475,10 +17459,9 @@ async function uploadFinalisasiTugas(tugasId) {
     if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
     closeModal();
     if (CUR_VIEW === 'tugas-saya') await renderTugasSaya($('#appView'));
-    suksesLembarAksiV396({ judul: 'PDF bertandatangan terunggah',
-      pesan: 'Lanjutkan pencatatan pengiriman Srikandi dari Tugas Saya.',
-      aksi: [{ label: 'Kembali ke Tugas Saya', utama: true,
-        fn: () => { if (CUR_VIEW !== 'tugas-saya') show('tugas-saya'); } }] });
+    suksesRingBurstV396({ judul: 'Litmas Selesai',
+      pesan: 'PDF bertandatangan terunggah' + (t.klien_nama ? ' — ' + t.klien_nama : '') + '. Kerja bagus!',
+      detail: t.litmas_no_permintaan ? 'Litmas ' + t.litmas_no_permintaan : '' });
   } catch (e) { toast(e.message, 'err'); }
 }
 

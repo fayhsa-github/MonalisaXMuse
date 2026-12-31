@@ -493,6 +493,17 @@ tetap pejabat berwenang yang memutuskan + menandatangani.
   tetap terbaca, Litmas/Pendampingan berjalan tetap
   dikerjakan dari Tugas Saya.
   Test tools/test-v490.mjs.
+- Kirim Srikandi satu langkah (v5.08, Fayhsa 31 Des 2026
+  15:07 WIB): modal Kirim Srikandi hanya menampilkan
+  nomor/perihal otomatis Buku Surat Keluar + unggah PDF
+  bertandatangan; satu tombol Unggah PDF & Selesaikan.
+  Unggahan server langsung mencatat peserta SELESAI +
+  tanggal kirim hari ini (surat bersama SELESAI bila
+  semua peserta diputuskan selesai), Litmas/tugas
+  selesai. Tanpa checklist dan tanpa tombol Catat
+  Dikirim / Sudah Ditandatangani / Catat Selesai
+  terpisah. Nomor surat keluar operator tetap wajib
+  sebelum unggah. Test tools/test-v508.mjs.
 - Modal Kirim Srikandi tidak boleh bergantung baris
   daftar ringkas saja (v5.07, Fayhsa 31 Des 2026 15:06
   WIB): payload ringkas Tugas Saya membawa semua field

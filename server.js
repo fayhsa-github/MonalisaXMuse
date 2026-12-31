@@ -23289,13 +23289,14 @@ app.post('/api/sidang/:id/finalisasi/upload', requireAuth, (req, res, next) => {
     // bukan ekstraksi/isi manual PDF final.
     const nomor = suratKeluarLitmasV414(target.litmas_id).nomor
       || f.nomor_surat_keluar || null;
-    const perihal = f.perihal || hasilBaca.perihal || null;
-    // v1.13 — upload TIDAK lagi auto-SELESAI: upload hanya mengisi dokumen
-    // + nomor + perihal. Bila sebelumnya sudah DIKIRIM_SRIKANDI, status
-    // jadi MENUNGGU_TTD; SELESAI hanya lewat PUT eksplisit setelah kedua
-    // syarat (§6) terpenuhi.
-    let statusBaru = f.status;
-    if (f.status === 'DIKIRIM_SRIKANDI') statusBaru = 'MENUNGGU_TTD';
+    const perihal = suratKeluarLitmasV414(target.litmas_id).perihal
+      || f.perihal || hasilBaca.perihal || null; // v5.07/v5.08 buku dulu
+    // v5.08 — satu langkah (Fayhsa 31 Des 2026 15:07 WIB):
+    // unggah PDF bertandatangan sekaligus mencatat terkirim
+    // + SELESAI untuk peserta terpilih. Tidak ada lagi tahap
+    // Catat Dikirim / Menunggu TTD / Catat Selesai terpisah;
+    // nomor surat keluar sudah wajib ada sebelum unggah.
+    const statusBaru = 'SELESAI';
     // v3.90 — baris surat bersama hanya ditimpa pilihan semua
     // peserta; pilihan sebagian hanya mengisi penunjuk dokumen
     // yang masih kosong + nomor/perihal kosong, status bersama
@@ -23318,9 +23319,27 @@ app.post('/api/sidang/:id/finalisasi/upload', requireAuth, (req, res, next) => {
       const fpAdaUpload = new Map(db.prepare('SELECT * FROM finalisasi_peserta WHERE finalisasi_id=?').all(f.id)
         .map(x => [String(x.sidang_klien_id), x]));
       for (const sk of pilihanUpload.peserta) {
-        const fp = fpAdaUpload.get(String(sk.id));
-        const statusPeserta = fp && fp.status === 'DIKIRIM_SRIKANDI' ? 'MENUNGGU_TTD' : (fp ? fp.status : statusBaru);
-        catatPesertaFinalisasi(f, [sk], statusPeserta, null, null);
+        // v5.08 — peserta terpilih langsung SELESAI, tanggal
+        // kirim hari ini (yang lama dipertahankan catatPeserta).
+        catatPesertaFinalisasi(f, [sk], 'SELESAI',
+          hariIniLocal(), req.user.id);
+      }
+      // Surat bersama ikut SELESAI bila semua peserta yang
+      // sudah diputuskan selesai; peserta lain tidak ikut.
+      const fpSesudah = new Map(db.prepare(
+        'SELECT * FROM finalisasi_peserta WHERE finalisasi_id=?')
+        .all(f.id).map(x => [String(x.sidang_klien_id), x]));
+      const diputuskan508 = pesertaSidangRows(s.id).filter(
+        sk => KEPUTUSAN_DIPUTUSKAN.includes(sk.keputusan));
+      if (diputuskan508.length && diputuskan508.every(sk => {
+        const fp = fpSesudah.get(String(sk.id));
+        return fp && fp.status === 'SELESAI';
+      })) {
+        db.prepare(`UPDATE finalisasi_laporan SET status='SELESAI',
+          tgl_kirim_srikandi=COALESCE(tgl_kirim_srikandi,?),
+          dikirim_oleh=COALESCE(dikirim_oleh,?),
+          updated_at=datetime('now','localtime') WHERE id=?`)
+          .run(hariIniLocal(), sid(req.user.id), f.id);
       }
       // v1.77 — titik SELESAI: laporan final Srikandi ter-upload.
   // Peserta terpilih: Litmas Selesai, tugas PK Selesai, alur Selesai.
@@ -23340,7 +23359,7 @@ app.post('/api/sidang/:id/finalisasi/upload', requireAuth, (req, res, next) => {
     } catch (e) { console.log('penutupan upload final dilewati:', e.message); }
   }
     } catch (e) { /* peserta eksplisit gagal dicatat tidak menggagalkan upload */ }
-    logAkt(target.klien_id, req.user.id, 'Laporan bertandatangan diunggah', `Sidang ${s.no_sidang || s.id}: ${req.file.originalname}${hasilBaca.nomor_surat_keluar ? ' — nomor ' + hasilBaca.nomor_surat_keluar : ' (nomor surat keluar dari Buku Surat Keluar operator umum)'}${statusBaru === 'MENUNGGU_TTD' ? ' — menunggu ditandai selesai (pastikan sudah tercatat terkirim via Srikandi)' : ''}`);
+    logAkt(target.klien_id, req.user.id, 'Laporan bertandatangan diunggah', `Sidang ${s.no_sidang || s.id}: ${req.file.originalname}${hasilBaca.nomor_surat_keluar ? ' — nomor ' + hasilBaca.nomor_surat_keluar : ' (nomor surat keluar dari Buku Surat Keluar operator umum)'} — pengiriman Srikandi selesai (v5.08 satu langkah)`);
     // v1.22 — respons membawa boleh_registrasi (finalisasi SELESAI dan
     // belum punya registrasi B1) untuk mengaktifkan tombol jembatan di UI.
     const finBaru = finalisasiUntukUser(req.user, s.id,
