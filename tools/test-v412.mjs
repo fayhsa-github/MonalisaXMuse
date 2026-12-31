@@ -27,7 +27,7 @@ for (const f of ['public/app.js', 'server.js',
   try { execFileSync('node', ['--check', f], { stdio: 'pipe' });
     cek('node --check ' + f, true); } catch { cek('node --check ' + f, false); }
 }
-cek('APP_VERSION v4.50', app.includes("const APP_VERSION = 'v4.96';"));
+cek('APP_VERSION v4.50', app.includes("const APP_VERSION = 'v4.97';"));
 cek('Litmas PB berprogram PB = LITMAS',
   cp.klasifikasiCheckpointV412({ program: 'PB', jenis: 'Litmas PB' }) === 'LITMAS');
 cek('Pembimbingan PB tetap PEMBIMBINGAN',
